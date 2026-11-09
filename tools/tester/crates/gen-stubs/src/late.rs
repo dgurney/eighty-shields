@@ -1343,8 +1343,6 @@ fn late_7(t: &mut Tables) {
     t.game("main_gui_command_tooltip", g(1, rl(&["and eax, 0x3f", "imul eax, eax, 0x104", "lea eax, [ecx+eax+0x4258]",
         "ret 4"])).this().game());
     t.game("unit_icon_index", g(3, rl(&["and eax, 7", "ret"])).game());
-    // A text's width: none for an empty one, so that the callers that cut a text to fit stop at its start.
-    t.game("surface_text_width", g(1, rl(&["mov ecx, dword ptr [esp+4]", "cmp byte ptr [ecx], 0", "jne 1f", "xor eax, eax", "1:", "ret 4"])).this().game());
     // An improvement's icon, whose sprite the drawing's stub only names.
     t.game("city_form_building_icon", g(2, rl(&[&format!("mov eax, {FONT:#x}"), "ret 8"])).this().game());
     // A tile's place on the screen: the queue's value's ten low bits its x and
