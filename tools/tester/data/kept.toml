@@ -625,7 +625,10 @@ demographics_surface_delete = { frame = [], registers = [] }
 destroyed_city_sprites_destroy = { frame = [], registers = [] }
 destroyed_city_sprites_initialize = { frame = [], registers = [] }
 diplomacy_by_affinity = { frame = [], registers = [] }
+diplomacy_form_accept_deal = { frame = [], registers = [] }
+diplomacy_form_advise_trade = { frame = [], registers = [] }
 diplomacy_form_ai_mood = { frame = [], registers = [] }
+diplomacy_form_ask_peace = { frame = [], registers = [] }
 diplomacy_form_assemble_tradable_items = { frame = [], registers = [] }
 diplomacy_form_close = { frame = [], registers = [] }
 diplomacy_form_confirm_war = { frame = [], registers = [] }
@@ -639,6 +642,7 @@ diplomacy_form_open = { frame = [], registers = [] }
 diplomacy_form_poll = { frame = [], registers = [] }
 diplomacy_form_print_ai_message = { frame = [], registers = [] }
 diplomacy_form_print_message = { frame = [], registers = [] }
+diplomacy_form_propose_deal = { frame = [], registers = [] }
 diplomacy_form_reset_our_message_choices = { frame = [], registers = [] }
 diplomacy_form_route_key = { frame = [], registers = [] }
 diplomacy_form_send_chat = { frame = [], registers = [] }
@@ -1303,6 +1307,7 @@ movie_player_delete = { frame = [], registers = [] }
 movie_player_destruct = { frame = [], registers = [] }
 movie_player_frame = { frame = [], registers = [] }
 movie_player_play = { frame = [], registers = [] }
+mp_send_alliance_peace = { frame = [], registers = [] }
 mp_send_goals = { frame = [], registers = [] }
 mp_send_spaceship_choice = { frame = [], registers = [] }
 name_list_add_first = { frame = [], registers = [] }
@@ -1469,6 +1474,7 @@ player_cancel_deals = { frame = [], registers = [] }
 player_cancel_pact = { frame = [], registers = [] }
 player_cannot_plot_war_against = { frame = [], registers = [] }
 player_capital_loss_turns = { frame = [], registers = [] }
+player_capitals_share_landmass = { frame = [], registers = [] }
 player_capture_camp = { frame = [], registers = [] }
 player_capture_city = { frame = [], registers = [] }
 player_check_contact = { frame = [], registers = [] }

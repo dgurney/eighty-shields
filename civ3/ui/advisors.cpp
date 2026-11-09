@@ -158,14 +158,16 @@ uint32_t new_sprites(rc::Cpu& c, uint32_t depth) {
 	return block + 4;
 }
 
+} // namespace
+
 // The section `name` of the script, read where it opens, its lines (past
 // a leading '#') walked for the first one whose condition is not one
 // (script_line_condition gives -1) and that one's text made `into`; the
 // conditions' values kept (advice_value) from advisors_evaluate's second
 // result (at `value_at`, its first at `other_at`), with the line's parse
 // position at `line_at`. Whether the section opened.
-bool say_script(rc::Cpu& c, uint32_t depth, uint32_t name, uint32_t into, uint32_t line_at, uint32_t other_at,
-                uint32_t value_at) {
+bool advisor_say_script(rc::Cpu& c, uint32_t depth, uint32_t name, uint32_t into, uint32_t line_at, uint32_t other_at,
+                        uint32_t value_at) {
 	const uint32_t prefs = globals::prefs_value;
 	const uint32_t script = direct_at<paths::scenario_resolve>(
 	    c, depth, Scenario(c, globals::scenario), gaddr<const char>(rc::rd32(c.mem, globals::script_file)), true).addr;
@@ -190,7 +192,7 @@ bool say_script(rc::Cpu& c, uint32_t depth, uint32_t name, uint32_t into, uint32
 
 // The section `name` of the script, its lines (past a leading '#')
 // skipped while script_line_skip says so, the next one's text made `into`.
-void say_skipping(rc::Cpu& c, uint32_t depth, AdvisorWords self, uint32_t name, uint32_t into) {
+void advisor_say_skipping(rc::Cpu& c, uint32_t depth, uint32_t self, uint32_t name, uint32_t into) {
 	const uint32_t prefs = globals::prefs_value;
 	const uint32_t script = direct_at<paths::scenario_resolve>(
 	    c, depth, Scenario(c, globals::scenario), gaddr<const char>(rc::rd32(c.mem, globals::script_file)), true).addr;
@@ -200,12 +202,14 @@ void say_skipping(rc::Cpu& c, uint32_t depth, AdvisorWords self, uint32_t name, 
 		if (rc::rd8(c.mem, rc::rd32(c.mem, prefs)) == '#') rc::wr32(c.mem, prefs, rc::rd32(c.mem, prefs) + 1);
 		return rc::rd32(c.mem, prefs);
 	};
-	while (static_cast<uint8_t>(method_at(c, depth, civ3_script_line_skip, self.addr, {line()}))) {
+	while (static_cast<uint8_t>(method_at(c, depth, civ3_script_line_skip, self, {line()}))) {
 		rc::wr32(c.mem, prefs, rc::rd32(c.mem, prefs) - 1);
 		call_at(c, depth, civ3_text_read_line);
 	}
 	call_at(c, depth, civ3_process_text_snippet, {rc::rd32(c.mem, prefs), into});
 }
+
+namespace {
 
 // A civilization's name (Civilization::get_name) or leader's title.
 uint32_t race_text(rc::Cpu& c, uint32_t depth, int32_t p, uint32_t slot) {
@@ -227,11 +231,11 @@ bool foreign_advisor_word(rc::Cpu& c, AdvisorWords self, uint32_t text, int32_t 
 	const auto param = [&](uint32_t index, uint32_t s) { call_at(c, depth, civ3_text_param_string, {index, s, ~0u, ~0u}); };
 	const auto adjective = [&](int32_t p) { return method_at(c, depth, civ3_player_civ_adjective, player(c, p).addr); };
 	const auto skipping = [&](uint32_t name) {
-		say_skipping(c, depth, self, name, text);
+		advisor_say_skipping(c, depth, self.addr, name, text);
 		return true;
 	};
 	const auto script = [&](uint32_t name) {
-		say_script(c, depth, name, text, line_at, other_at, value_at);
+		advisor_say_script(c, depth, name, text, line_at, other_at, value_at);
 		return true;
 	};
 	// The more, the less or the same of a count of the two players': the
@@ -336,7 +340,7 @@ bool foreign_advisor_word(rc::Cpu& c, AdvisorWords self, uint32_t text, int32_t 
 		param(0, method_at(c, depth, civ3_culture_compare_text, globals::unknown_00a4cfe8,
 		                   {u32(player(c, me()).culture().total()), u32(them.culture().total())}));
 		param(1, adjective(other));
-		say_script(c, depth, globals::str_dipl_their_cultural, text, line_at, other_at, value_at);
+		advisor_say_script(c, depth, globals::str_dipl_their_cultural, text, line_at, other_at, value_at);
 		Field<int32_t> value(c.mem, globals::advice_value);
 		if (value.get() == 0)
 			value = 2;
@@ -390,14 +394,14 @@ bool advisor_quip(rc::Cpu& c, AdvisorWords self, int32_t advisor) {
 			import_at(c, depth, imports::GetLocalTime, {time_at});
 			const uint16_t hour = rc::rd16(c.mem, time_at + 8);
 			if (hour >= 0x17 || hour <= 6) {
-				say_skipping(c, depth, self, globals::str_quip_timesleep, words(advisor));
+				advisor_say_skipping(c, depth, self.addr, globals::str_quip_timesleep, words(advisor));
 				said = true;
 			}
 			break;
 		}
 		case 2: // the cultural advisor's mystery
 			if (advisor != 4) break;
-			say_skipping(c, depth, self, globals::str_quip_mysterious, words(4));
+			advisor_say_skipping(c, depth, self.addr, globals::str_quip_mysterious, words(4));
 			said = true;
 			break;
 		case 3: // the foreign advisor on another civilization the player has met
@@ -407,7 +411,7 @@ bool advisor_quip(rc::Cpu& c, AdvisorWords self, int32_t advisor) {
 				if (!in_game(p) || p == me() || p == 0 || !met(p)) continue;
 				call_at(c, depth, civ3_text_param_string, {0, race_text(c, depth, me(), biq::Civilization::get_name), ~0u, ~0u});
 				call_at(c, depth, civ3_text_param_string, {1, race_text(c, depth, p, biq::Civilization::get_name), ~0u, ~0u});
-				say_skipping(c, depth, self, globals::str_quip_goodevil, words(3));
+				advisor_say_skipping(c, depth, self.addr, globals::str_quip_goodevil, words(3));
 				said = true;
 			}
 			break;
@@ -432,7 +436,7 @@ bool advisor_quip(rc::Cpu& c, AdvisorWords self, int32_t advisor) {
 				}
 			}
 			if (!said) break;
-			say_script(c, depth, globals::str_quip_militarynuke, words(advisor), line_at, frame + 0x34, frame + 0x20);
+			advisor_say_script(c, depth, globals::str_quip_militarynuke, words(advisor), line_at, frame + 0x34, frame + 0x20);
 			break;
 		}
 		case 5: // the domestic advisor on a city of the player's in disorder
@@ -441,24 +445,24 @@ bool advisor_quip(rc::Cpu& c, AdvisorWords self, int32_t advisor) {
 				city = cities.object(id);
 				if (!city || City(c, city).owner() != u32(me()) || !(City(c, city).status() & 1)) continue;
 				call_at(c, depth, civ3_text_param_string, {0, city + 0x1e0, ~0u, ~0u});
-				say_script(c, depth, globals::str_quip_disordernews, words(0), line_at, frame + 0x38, frame + 0x24);
+				advisor_say_script(c, depth, globals::str_quip_disordernews, words(0), line_at, frame + 0x38, frame + 0x24);
 				said = true;
 			}
 			break;
 		case 6: // the science advisor's carrot
 			if (advisor != 5) break;
-			say_script(c, depth, globals::str_quip_carrot, words(5), line_at, frame + 0x3c, frame + 0x28);
+			advisor_say_script(c, depth, globals::str_quip_carrot, words(5), line_at, frame + 0x3c, frame + 0x28);
 			said = true;
 			break;
 		case 7: // the trade advisor angry
 			if (advisor != 1) break;
-			say_script(c, depth, globals::str_quip_advisorangry, words(1), line_at, frame + 0x40, frame + 0x2c);
+			advisor_say_script(c, depth, globals::str_quip_advisorangry, words(1), line_at, frame + 0x40, frame + 0x2c);
 			said = true;
 			break;
 		default: // an advisor's default, on the player's civilization
 			call_at(c, depth, civ3_text_param_string,
 			        {0, race_text(c, depth, me(), biq::Civilization::get_leader_title), ~0u, ~0u});
-			say_script(c, depth, globals::str_quip_advisorranddef, words(advisor), line_at, frame + 0x44, frame + 0x30);
+			advisor_say_script(c, depth, globals::str_quip_advisorranddef, words(advisor), line_at, frame + 0x44, frame + 0x30);
 			said = true;
 			break;
 		}
