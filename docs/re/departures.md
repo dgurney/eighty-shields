@@ -3,8 +3,8 @@
 Where the rewrite deliberately differs from `Civ3Conquests.exe`. Each case is an
 original read of memory that nothing set, whose leftover value decides an output
 (AGENTS.md, "Unset reads that decide something aren't reproduced"). The rewrite takes
-the sensible reading instead. Each has a `known.KNOWN` entry in
-`tools/recomp/tests/known.py` that allows the difference only in the states that reach
+the sensible reading instead. Each has an entry in `KNOWN`,
+`tools/tester/crates/gen/src/known/table.rs`, that allows the difference only in the states that reach
 the unset read, and only in the outputs it decides.
 
 Add a case here when you make a new departure. Anything that differs from the
@@ -32,7 +32,9 @@ The result decides the move that follows:
 Real games reach this: `4 MP Middle Ages.biq`, and the golden master's aiflag session
 (`saves/middle_ages_flags.SAV`, #292).
 
-`known.CAPTIVE_UNSEARCHED`.
+The entries of `unit_ai_captive_home`, of `unit_ai_take_captive_home` with the attackers,
+the defenders and the armies that take it, and of `unit_ai_naval_transport`: 0x0044f637
+ran, 0x0044f5b5 did not.
 
 ## The naval transport's port search
 
@@ -42,7 +44,7 @@ the map ended on (the in-bounds check at 0x0045b809). If none of its three scans
 (their stores at 0x0045a759, 0x0045aa43 and 0x0045b06d), that tile's x and y are
 unset. The rewrite takes no tile, which decides the port and the transport's move.
 
-`known.PORT_UNSCANNED`.
+The entry of `unit_ai_naval_transport`: 0x0045b809 ran, none of the three stores did.
 
 ## The map's first region choice
 

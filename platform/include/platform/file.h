@@ -7,9 +7,9 @@
 // guest memory, which platform::vfs resolves to the host's files. Reads and
 // writes take a guest buffer by its address, or a host buffer. Every
 // function takes the CPU of the calling guest thread, whose memory the
-// guest addresses are in: the tester (tools/recomp/tests/) compiles
+// guest addresses are in: the tester (tools/tester/platform/) compiles
 // hand-written code against its own definitions of these functions, over
-// the file system of its guest memory (files.py), whose calls run as guest
+// the file system of its guest memory (tools/tester/crates/gen-world/src/files.rs), whose calls run as guest
 // code on that CPU.
 #pragma once
 

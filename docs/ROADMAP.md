@@ -37,7 +37,7 @@ The engine work runs in phases:
 |---|---|---|
 | 1 | Static recompiler; runtime; Win32 HLE; boots to the menu; loads saves; plays turns | done |
 | 2 | Engine: Vulkan presenter, sound.dll replacement (miniaudio), Bink movies (FFmpeg), the game's OpenGL lines | in progress |
-| 3 | Verification: instruction-level differential testing of the lifter against Unicorn; deterministic replay mode with golden-master game-state hashes | in progress |
+| 3 | Verification: instruction-level differential testing of the lifter against the original code run on the CPU; deterministic replay mode with golden-master game-state hashes | in progress |
 | 4 | Polish: settings UI/hotkeys (fullscreen toggle, scaling), performance, robustness over long games, scenario and mod testing | |
 | 5 | macOS port (Metal via SDL_GPU, Apple Silicon) | runs on Apple silicon, also as a self-contained app; x86-64 Macs untested |
 
@@ -85,7 +85,7 @@ every step, as OpenRCT2 did:
    - **function-level differential tests:** run the hand-written and recompiled
      versions on the same inputs, which works well for pure functions (the
      tester's `overrides` suite runs both against the original code under
-     Unicorn, from the same states).
+     the reference, from the same states).
 
    The finished program is the original's game logic, not its memory, so
    the golden master checks by value (#103): a state hash from the typed

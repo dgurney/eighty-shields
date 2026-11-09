@@ -310,9 +310,9 @@
 #   the city screen, the six advisors and the science advisor's choice, a
 #   few turns, the preferences, retiring with the end-of-game screens and
 #   the Hall of Fame, then the Hall of Fame from the main menu (#240). A
-#   hash takes each screen. It was the stack audit's (tools/tests/menus.txt)
-#   but for its save, which the Save dialog's listing of the install's
-#   Saves folder would make depend on the install.
+#   hash takes each screen. It was the stack audit's but for its save, which
+#   the Save dialog's listing of the install's Saves folder would make depend
+#   on the install.
 # - interface: saves/xerxes_espionage.SAV: the main screen's controls that
 #   the other sessions don't use (#240). From the military advisor's units
 #   the player picks a Pikeman in Logrono, activates it from the tile's
@@ -715,7 +715,7 @@ session aiflag 3 autosaves=5 save=saves/middle_ages_flags.SAV script=$aiflag
 # each at 80, 70 and 60% water) or Random, the climate, the temperature and
 # the age by theirs (each of three, or the one Random of all three), and the
 # seed typed in -> OK -> the Player Setup's OK; the start's message is
-# dismissed and the state hashed. tools/tests/seed-check.sh plays it too.
+# dismissed and the state hashed. `civ3-tester golden seeds` plays it too.
 played = key shift+RETURN;wait idle$(returns 4);hash;quit
 pacific = wait idle;click 290 509;wait idle;click 290 509;wait idle;click 177 637;wait idle
 pacific += ;click 220 397;wait idle;click 972 744;wait idle;click 968 740;wait idle;click 964 723;wait idle;hash

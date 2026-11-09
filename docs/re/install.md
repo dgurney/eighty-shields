@@ -56,7 +56,6 @@ for f in Civ3Conquests.exe jgl.dll; do
 		-postScript Decompile.java "$PWD/re/exports/$f.c"
 	tools/tests/recomp.sh trim-ghidra "re/exports/$f.tsv" "game_gog/Conquests/$f" "tools/tester/data/$f.meta"
 done
-python3 tools/recomp/python_data.py   # the Python tester's JSON, for as long as it exists
 ```
 
 `git config diff.recomp.textconv "tools/tests/recomp.sh dump"` makes `git diff` show a

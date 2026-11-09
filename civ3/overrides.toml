@@ -4,7 +4,7 @@
 # [<name>] is the function `civ3_<name>` that a CIV3_* macro defines in civ3/.
 #   address     its entry
 #   args        how the tester's overrides suite calls it
-#               (tools/recomp/tests/gen_overrides.py): the stack arguments in
+#               (tools/tester/crates/gen-core/src/make_args.rs): the stack arguments in
 #               order, and register arguments as "<register>=<kind>", the x87
 #               stack's top as "st0=double" and the control word's rounding
 #               control as "cw=rounding"
@@ -61,11 +61,9 @@
 #               recompiler does not take the code after a call to it for the
 #               caller's when it checks a hand-written caller
 #   test        the tester's dedicated test that runs it, instead of states
-#               of its args: "dcl" (tools/recomp/tests/dcl.py), "flc"
-#               (tools/recomp/tests/flc.py), "heap"
-#               (tools/recomp/tests/heap.py), "pcx"
-#               (tools/recomp/tests/pcx.py) or "text"
-#               (tools/recomp/tests/text.py); such an entry has no args,
+#               of its args: "dcl", "flc", "pcx" or "text"
+#               (tools/tester/crates/gen-dedicated/src/<test>.rs) or "heap"
+#               (tools/tester/crates/gen-core/src/heap.rs); such an entry has no args,
 #               returns, globals, thread or precision
 #   dropped     true for an entry of a library that is dropped rather than
 #               rewritten (tools/tester/data/areas.toml, its `issue`): it
@@ -1826,7 +1824,7 @@ str_music_volume = { address = 0x0072c3fc, size = 13 }
 # 0x2c bytes each [guess: OK's and close's, as other screens have them]; the
 # Campaigns screen's pictures; the high scores' file, its modes and format,
 # and a high score's vtable. The two strings in place have the image's
-# padding after them, as the tester writes them (hall_of_fame.py).
+# padding after them, as the tester writes them (tools/tester/crates/gen-files/src/hall_of_fame.rs).
 campaign_record = { address = 0x009b9c08, size = 0x34 }
 campaign_record_vtable = { address = 0x00668dac, size = 0x14 }
 campaign_entry_vtable = { address = 0x00668d98, size = 0x14 }
@@ -3087,7 +3085,7 @@ level = "native"
 # a world's map (map-world) with the map's vtable of copies of the two
 # lookups, a few cities of a few players on its tiles, with their culture
 # and founding dates, the tiles' territories and marks, and the players'
-# culture totals (tools/recomp/tests/territory.py).
+# culture totals (tools/tester/crates/gen-cities/src/territory.rs).
 [map_tile_unchecked]
 address = 0x005dc1b0
 args = ["ecx=claim-map", "claim-tile-index"]
@@ -3221,7 +3219,7 @@ level = "readable"
 # calls through it, or guests that answer as its terrain and feature
 # methods do where it compares their results, and where it indexes the
 # scenario's rules with one, a terrain or a player (tile_terrain_index,
-# tile_player_index), with the rules it reads (tools/recomp/tests/tile_rules.py).
+# tile_player_index), with the rules it reads (tools/tester/crates/gen-rules/src/tile_rules.rs).
 # The tile's own set_flags, clear_flags and set_resource
 # stay recompiled (tile.h), and get_unit is dataio_size. Callers read only
 # al of the bools that set al alone, ax of the words, and nothing of eax
@@ -3812,7 +3810,7 @@ level = "readable"
 
 # The players' queries of techs, wonders and sight
 # (civ3/game/player_queries.cpp). A query-player writes the rules
-# and game state they read to their globals (tests/player_queries.py); the
+# and game state they read to their globals (tools/tester/crates/gen-units/src/player_queries.rs); the
 # sight's map is a world's. Callers read only al of the bools but the
 # sight's, which is 0 or 1 in eax.
 [player_has_tech]
@@ -3947,7 +3945,7 @@ recompiled = true
 
 
 # Who holds a tile (civ3/game/occupancy.cpp). The places are around the unit
-# of a world of units (tests/unit_queries.py) on a world's map, whose tiles
+# of a world of units (tools/tester/crates/gen-units/src/unit_queries.rs) on a world's map, whose tiles
 # answer the owners of a city and a building from their fields. Their
 # callers' tests have them as the tester's stubs.
 [city_owner_at]
@@ -3996,7 +3994,7 @@ globals = { map = "map-world" }
 level = "native"
 
 # The players (civ3/game/player.cpp). The tester's player is a
-# player with lists, arrays and records of its own (players.py); its write
+# player with lists, arrays and records of its own (tools/tester/crates/gen-world/src/players.rs); its write
 # writes to a player-buffer, and its read reads player-records, which set
 # the save's format, the scenario's counts and its version too. The
 # constructors' arrays of lists are zeroed by the tester's stub of the C++
@@ -4039,7 +4037,7 @@ level = "readable"
 # the arrays by type and by landmass; and the constructor's exception
 # handler.
 # A TripleList's methods (civ3/game/diplomacy_deals.cpp), on a list of a
-# few nodes whose deletion is a callback (city_turn.py's triple-list).
+# few nodes whose deletion is a callback (tools/tester/crates/gen-cities/src/city_turn.rs's triple-list).
 [triple_list_construct]
 address = 0x0051c800
 args = ["ecx=buffer:16"]
@@ -4162,7 +4160,7 @@ recompiled = true
 
 # The units' queries (civ3/game/unit_queries.cpp): its abilities, those of
 # the units in an army, its moves, hit points, strengths and sight. A
-# query-unit is a unit of a world (tests/unit_queries.py): the scenario's
+# query-unit is a unit of a world (tools/tester/crates/gen-units/src/unit_queries.rs): the scenario's
 # unit types and experience levels, the unit list and the units on each tile,
 # a world's map whose tiles hold stacks of them, and the players and
 # alliances that sight reads.
@@ -4337,8 +4335,8 @@ recompiled = true
 # and the weakest one's for a stealth attack, of a place mostly the unit's
 # own, where its stack is; and C3X's Fighter_begin and the set-up against a
 # given defender, of a unit of a world, a direction and another unit, mostly
-# one of its tile, else none or itself. The Fighter is the game's (dates.py's
-# fighter).
+# one of its tile, else none or itself. The Fighter is the game's
+# (tools/tester/crates/gen-rules/src/dates.rs's fighter).
 [fighter_choose_defender]
 address = 0x004a1740
 args = ["ecx=fighter", "query-at-x", "query-at-y"]
@@ -4443,7 +4441,7 @@ recompiled = true
 # Fighter_cause_collateral_damage), the bombard of a city (C3X's
 # Fighter_damage_city_by_bombardment), of a tile (C3X's
 # Fighter_do_bombard_tile) and a unit's automatic bombardment. The worlds are
-# the unit queries' with cities around the unit (bombard.py); the Fighter in
+# the unit queries' with cities around the unit (tools/tester/crates/gen-moves/src/bombard.rs); the Fighter in
 # ecx is not read but for the defender's choice, which is the original's.
 # Its one caller passes its own unit, `this` (0x005b4de1, from ecx at
 # 0x005b4dcc): never none.
@@ -5777,7 +5775,7 @@ recompiled = true
 # a list member's destructor of the popup.
 # Contact, war and peace (civ3/game/diplomacy_war.cpp),
 # in a production phase's world with the players' diplomacy, their deals
-# and units (city_turn.py's phase-diplomat, phase-dealer and
+# and units (tools/tester/crates/gen-cities/src/city_turn.rs's phase-diplomat, phase-dealer and
 # phase-reviewer) toward another of its players (phase-other).
 [player_make_contact]
 address = 0x00501cd0
@@ -5819,7 +5817,7 @@ recompiled = true
 
 # The civilizations' name getters (biq::Civilization's slots 8 to 0x18),
 # which the tester copies into the vtables of its worlds' RACE records
-# (tests/city_turn.py's CIV_COPIED), so that the AI's words and the
+# (tools/tester/crates/gen-cities/src/city_turn.rs's CIV_COPIED), so that the AI's words and the
 # advisors' name a civilization as the game does.
 [civilization_get_adjective]
 address = 0x00403630
@@ -6789,7 +6787,7 @@ level = "native"
 # GAME's flags of the screens it shows or not, the scenario's file and a
 # campaign; retirement, on the main screen (whose turn timer and flag at
 # 0x2e198 alone it reaches), with the popup's answer from the stubs' queue.
-# The screens and the files are the stubs' (gen_overrides.END_STUBS).
+# The screens and the files are the stubs' (tools/tester/crates/gen-stubs/src/late.rs, END_STUBS).
 [game_end]
 address = 0x004f0e60
 args = ["only-of:0,1,2,3,4,5,6,7,8", "phase-other"]
@@ -7041,7 +7039,7 @@ returns = "none"
 level = "native"
 
 # The cities' queries (civ3/game/city_queries.cpp). The worlds are
-# city_queries.py's, on a map-world; the owner's methods that work on its
+# tools/tester/crates/gen-units/src/city_queries.rs's, on a map-world; the owner's methods that work on its
 # trade, the map's of the water around a place and the table look-up are the
 # tester's stubs.
 [city_has_improvement]
@@ -7497,7 +7495,7 @@ recompiled = true
 # an event of the replay.
 # The replay log (civ3/game/replay.cpp, #230): its constructor and
 # destructor, the entries' addition, and the records' write, read and size of
-# the log, its turns and their entries, over replay.py's objects, whose
+# the log, its turns and their entries, over tools/tester/crates/gen-files/src/replay.rs's objects, whose
 # nested turns and entries step over their records, as do those that the
 # reads and the constructor make (by the vtable globals). The clear that the
 # destructor and the log's read call stays recompiled.
@@ -8072,7 +8070,7 @@ level = "native"
 
 # The diplomacy's queries (civ3/game/diplomacy.cpp),
 # in a production phase's world with the players' diplomacy
-# (city_turn.py's phase-diplomat) toward another of its players
+# (tools/tester/crates/gen-cities/src/city_turn.rs's phase-diplomat) toward another of its players
 # (phase-other).
 [player_contact_count]
 address = 0x00500f00
@@ -8177,7 +8175,7 @@ level = "native"
 
 # The deals (civ3/game/diplomacy_deals.cpp),
 # in a production phase's world with the players' diplomacy and their
-# deals (city_turn.py's phase-dealer) toward another of its players.
+# deals (tools/tester/crates/gen-cities/src/city_turn.rs's phase-dealer) toward another of its players.
 [player_deal_holds]
 address = 0x00500a60
 args = ["ecx=phase-dealer", "phase-other", "deal-kind", "deal-sub"]
@@ -8255,8 +8253,8 @@ recompiled = true
 
 # The AI's attitude and war plans (civ3/game/attitude.cpp), in a world of the
 # start of a player's turn with the relations, units of the players' races,
-# cultures, governments and ranks that they read (city_turn.py's
-# phase-negotiator), toward another of its players (phase-other). The player's
+# cultures, governments and ranks that they read
+# (tools/tester/crates/gen-cities/src/city_turn.rs's phase-negotiator), toward another of its players (phase-other). The player's
 # slots that they call (attitude_toward, mood_toward, compare_races and slot_44)
 # are callbacks.
 [diplomacy_by_affinity]
@@ -8271,7 +8269,7 @@ address = 0x00440100
 args = ["ecx=phase-negotiator", "phase-other", "bool"]
 globals = { map = "map-world", flavor_relation_type = "one-of:0,1,2,3,4", flavor_relation_portion = "one-of:0x3f666666,0x3f800000,0x3e99999a" }
 # Not 64-bit precision, which the double model does not have and the game
-# never runs this at (tests/known.py): one state's sums truncate apart there,
+# never runs this at (tools/tester/crates/gen/src/known/table.rs): one state's sums truncate apart there,
 # as the recompiled original's do.
 precision = [24, 53]
 level = "native"
@@ -8342,7 +8340,7 @@ returns = "none"
 level = "native"
 
 # The AI's evaluations of a player (civ3/game/player_ai.cpp), in a production
-# phase's world with what they read (city_turn.py's phase-valuer): a
+# phase's world with what they read (tools/tester/crates/gen-cities/src/city_turn.rs's phase-valuer): a
 # government's value and the best, the government's update, the turn's
 # revolution and mobilization, a tech's value, the suggested research and the
 # value of another's map.
@@ -8401,7 +8399,7 @@ globals = { map = "map-world" }
 level = "native"
 
 # The AI's city sites and its settlers (civ3/game/ai_city_sites.cpp), in the
-# moves' world (unit_move.py's move-unit), whose unit the site's value, which
+# moves' world (tools/tester/crates/gen-moves/src/unit_move.rs's move-unit), whose unit the site's value, which
 # reads no `this`, takes for the game. The data holds an instruction of the
 # site's value among its words: "L1D\0" at 0x00730a68.
 [game_city_site_ok]
@@ -8554,8 +8552,8 @@ level = "native"
 # The workers' automation (civ3/game/ai_workers.cpp): a change of terrain's
 # and irrigation's worth, the city's job for a worker and its best tile (its
 # slots 0x3c and 0x40), the player's counts of workers bound for a tile, in
-# the moves' world (unit_move.py's move-city, whose terrains and tiles they
-# read) or a production phase's (city_turn.py's phase-player), and the
+# the moves' world (tools/tester/crates/gen-moves/src/unit_move.rs's move-city, whose terrains and tiles they
+# read) or a production phase's (tools/tester/crates/gen-cities/src/city_turn.rs's phase-player), and the
 # terraformers' move function.
 [city_ai_terraform_pays]
 address = 0x0042bbb0
@@ -9195,7 +9193,7 @@ recompiled = true
 
 # The AI's value of a deal (civ3/game/diplomacy_value.cpp), in a production
 # phase's world with the players' diplomacy and what the values read
-# (city_turn.py's phase-valuer), with its deals' lists, resources, cities
+# (tools/tester/crates/gen-cities/src/city_turn.rs's phase-valuer), with its deals' lists, resources, cities
 # and units (trade-list, phase-good, phase-city-id, phase-unit-id).
 [player_peace_value]
 address = 0x004390a0
@@ -9375,7 +9373,7 @@ level = "native"
 # unit at (x, y) that a player sees, other than the barbarians [guess: its
 # use], a city's upkeep of a turn (its improvements, pollution, culture and
 # yields) [guess: its extent], and an airbase's airlift of the turn
-# cleared (its byte at 0x30, unit_commands.py's).
+# cleared (its byte at 0x30, tools/tester/crates/gen-units/src/unit_commands.rs's).
 [popup_1468_destruct]
 address = 0x00425a30
 recompiled = true
@@ -10392,7 +10390,7 @@ returns = "al"
 level = "native"
 
 # The path search (civ3/game/path_search.cpp): the cost of a unit's step. The
-# net's kind makes a units' world (tests/path_search.py), on whose map the
+# net's kind makes a units' world (tools/tester/crates/gen-units/src/path_search.rs), on whose map the
 # places are; the queries of who holds a tile and the count of its units are
 # the tester's stubs.
 [trade_net_movement_cost]
@@ -10440,7 +10438,7 @@ recompiled = true
 
 # The scenario's unit types, terrains and resources (civ3/game/biq/). Their
 # records and sections are read from streams of the stdio world on BIQ data
-# (rules.py's kinds), the sections' readers and the resizes take the
+# (tools/tester/crates/gen-rules/src/rules.rs's kinds), the sections' readers and the resizes take the
 # scenario's fields where it has them, rules-scenario, of each version the
 # readers tell apart, and the records' methods records of their own with
 # valid lists and bits.
@@ -10769,7 +10767,7 @@ heap = 0x4000
 # The scenario's other sections (civ3/game/biq/): their records'
 # constructors, resets and setters, the resize functions that allocate the
 # arrays, the record readers and the sections' readers, and the GAME and RULE
-# objects'. Their kinds are sections.py's: a record of random bytes with its
+# objects'. Their kinds are tools/tester/crates/gen-rules/src/sections.rs's: a record of random bytes with its
 # arrays (section-object), the scenario with the sections' arrays and a
 # version (section-scenario), and a stream on a
 # file of a record or of a section (section-file).
@@ -11266,7 +11264,7 @@ recompiled = true
 
 # The conversions that _cfltcvt_init puts in _cfltcvt_tab, which _output
 # calls through it: the tester copies them by name for the table it gives
-# (tools/recomp/tests/gen_overrides.py, CFLTCVT_TABLE).
+# (tools/tester/crates/gen-core/src/generate.rs, CFLTCVT_TABLE).
 [_cfltcvt]
 address = 0x0064e1da
 recompiled = true
@@ -11458,7 +11456,7 @@ level = "readable"
 # The heap (civ3/crt/heap.cpp): operator new
 # and delete, malloc and the rest. The runtime has a small-block heap too
 # but never uses it (it chooses the process heap). The heap's test runs
-# them (tools/recomp/tests/heap.py).
+# them (tools/tester/crates/gen-core/src/heap.rs).
 [operator_new]
 address = 0x00649a8b
 test = "heap"
@@ -12165,7 +12163,7 @@ level = "native"
 # Civilization III and Play the World, the scenario's folder and the
 # resolver, on the platform's install root and the C runtime's _access, fopen
 # and fread. The scenario is the tester's (paths-scenario,
-# tools/recomp/tests/paths.py), with files of the stdio
+# tools/tester/crates/gen-world/src/paths.rs), with files of the stdio
 # world at the places it gives. No caller reads the folders' size, in
 # whose slot the registry read leaves the value's.
 
@@ -12223,7 +12221,7 @@ level = "native"
 # Saved games written and read, and files compressed and decompressed
 # (civ3/game/save.cpp), on the mapped file, the C runtime's streams and the DCL.
 # The files are the stdio world's, among them saved games of each format,
-# compressed or not (tools/recomp/tests/saves.py); what decompresses or
+# compressed or not (tools/tester/crates/gen-files/src/saves.rs); what decompresses or
 # compresses gets a heap that holds the DCL's work buffers. What a save and a
 # load call of the game and the screen are stubs, and so is the save's size for
 # save_game, and save_game for the Save dialog's saver.
@@ -12302,7 +12300,7 @@ level = "native"
 # The autosave and the removal of the autosaves at a new game's start, on the
 # preferences, the C runtime's remove and directory search, and save_game,
 # which the tester stubs. Their strings are short ones of the tests' own
-# (tools/recomp/tests/autosaves.py), with files of the stdio world at the
+# (tools/tester/crates/gen-files/src/autosaves.rs), with files of the stdio world at the
 # paths they make, and Max Autosaves is among the INI file's keys; the date's
 # formatters are stubs that add a letter of two. The INI file's name and
 # section are strings of the states, which the INI file's stubs ignore: the
@@ -12419,9 +12417,9 @@ recompiled = true
 # The scenario file read (civ3/game/biq/scenario_file.cpp): the load
 # sequence, the loader, VER#'s reader and the sum of a file, on the C
 # runtime's streams. The scenario is the sections' readers'
-# (tools/recomp/tests/sections.py) and the files are the stdio world's, among
+# (tools/tester/crates/gen-rules/src/sections.rs) and the files are the stdio world's, among
 # them BIQ files of sections in any order, with the files of the default
-# rules and conquests.mb (tools/recomp/tests/scenario_file.py). The section
+# rules and conquests.mb (tools/tester/crates/gen-moves/src/scenario_file.rs). The section
 # readers that the loader calls (#160's) and the swap of two players are
 # stubs: a section that its reader does not read the loader skips.
 # decompress's work buffer does not fit in the suite's heap, so the sequence
@@ -12460,8 +12458,8 @@ returns = "none"
 level = "native"
 
 # The readers of the map's sections (civ3/game/biq/map_sections.cpp), which
-# read into the game's map: the scenario is sections.py's, the file a
-# section of the map's (sections.py's "map" format, whose records the
+# read into the game's map: the scenario is tools/tester/crates/gen-rules/src/sections.rs's, the file a
+# section of the map's (that file's "map" format, whose records the
 # readers give on), and for TILE's a map whose tiles' vtables have the five
 # methods it calls (map-tiles); the others' map is the state's bytes. What
 # they call of the map's, a tile's and a landmass's is a stub (below).
@@ -12559,8 +12557,8 @@ recompiled = true
 
 # The scenario file written (civ3/game/biq/scenario_writer.cpp): the writer,
 # VER#'s writer and the fifteen section writers that the writer calls, on the C
-# runtime's streams. The scenario is sections.py's with every section's count
-# small or negative (biqfile-written, tools/recomp/tests/scenario_file.py), the
+# runtime's streams. The scenario is tools/tester/crates/gen-rules/src/sections.rs's with every section's count
+# small or negative (biqfile-written, tools/tester/crates/gen-moves/src/scenario_file.rs), the
 # file a stream of the stdio world (the writer's a path of it, which it opens),
 # and the map, for the map's sections, a map of a few tiles and landmasses
 # (map-tiles). In the writer's tests the section writers are stubs, which
@@ -13302,7 +13300,7 @@ level = "native"
 # The start-up's folders, language, labels and fonts (civ3/game/install.cpp),
 # on the C runtime's _mkdir, _chmod and remove, with files of the stdio world
 # at the folders' and the stale font file's names
-# (tools/recomp/tests/startup.py). The preferences' Language is
+# (tools/tester/crates/gen-files/src/startup.rs). The preferences' Language is
 # among the INI file's keys, and the text reader's line holds a number for
 # the language; what they call of the text reader, the labels, the popups,
 # the palette and the fonts are stubs, which log their arguments.
@@ -13385,7 +13383,7 @@ recompiled = true
 # of its folder, or a copy of the current directory, the game's folder, which
 # the tester's GetCurrentDirectoryA answers as the platform names it; the
 # file's folder, name and section are null, empty, short or long
-# (tools/recomp/tests/ini_file.py).
+# (tools/tester/crates/gen-files/src/ini_file.rs).
 
 [ini_file_path]
 address = 0x004278b0
@@ -13397,7 +13395,7 @@ level = "native"
 # The engine's Windows file box (civ3/engine/file_dialog.cpp): the Save and
 # Load screens' dialogs where conquests.ini has WindowsFileBox, on the host's
 # dialogs. The tester's GetSaveFileNameA and GetOpenFileNameA answer as its
-# platform's dialog does (tools/recomp/tests/file_dialog.py): cancelled, a
+# platform's dialog does (tools/tester/crates/gen-files/src/file_dialog.rs): cancelled, a
 # path or a name.
 
 [file_dialog_save]
@@ -13448,8 +13446,8 @@ level = "native"
 
 # The AI's negotiations (civ3/game/ai_diplomacy.cpp): the player's slots 0x70
 # to 0x80 and 0xa0, and the proposals, demands and warnings they and the
-# start of its turn make, in a world of the deals (city_turn.py's
-# phase-dealer) or of the start of a player's turn (phase-negotiator,
+# start of its turn make, in a world of the deals
+# (tools/tester/crates/gen-cities/src/city_turn.rs's phase-dealer) or of the start of a player's turn (phase-negotiator,
 # phase-reviewer), toward another of its players (phase-other). The
 # valuations of items and the deals' screen are
 # stubs.
@@ -13609,7 +13607,7 @@ recompiled = true
 # mission's cost, level of cost and safety, record and payment, the nine
 # starts and their dispatch, and the AI's choice of a mission, in a
 # production phase's world with the players' diplomacy and what espionage
-# reads (city_turn.py's phase-spy), against another of its players.
+# reads (tools/tester/crates/gen-cities/src/city_turn.rs's phase-spy), against another of its players.
 [espionage_cost]
 address = 0x00523e40
 args = ["ecx=phase-spy", "espionage-mission", "phase-city-id"]
@@ -13901,7 +13899,7 @@ level = "native"
 # site (civ3/game/map_placement.cpp; #224): a city's (the map's slot 0x64), a
 # barbarian camp's (0x40) and a goody hut's (0x48), the resources, the goody
 # huts and the start locations, in the placement's world
-# (tools/recomp/tests/map_placement.py).
+# (tools/tester/crates/gen-maps/src/map_placement.rs).
 [map_city_site_blocked]
 address = 0x005f3160
 args = ["ecx=site-map", "site-x", "site-y", "site-player", "only-of:1"]
@@ -14081,7 +14079,7 @@ level = "native"
 # once the game starts (C3X's Map_place_scenario_things, which the game loop
 # calls) with its camps, colonies, cities and units, and the tiles revealed
 # (C3X's Map_process_after_placing), in a scenario's world of the game's map,
-# its records and players (tools/recomp/tests/map_scenario.py). The golden
+# its records and players (tools/tester/crates/gen-moves/src/map_scenario.rs). The golden
 # master's pacific, scenario and scenariolist sessions run each of them.
 [map_set_up_scenario]
 address = 0x005d1840
@@ -15359,7 +15357,7 @@ globals = { jgl = "drawing-jgl" }
 # the controls keep their rows and lines in. The compiler inlines its count,
 # cursor's id and name and staged add, and its sort inlines strcmp and the
 # swap of two nodes. The list (name-list) has nodes and items as the scenario
-# list's (scenario_list.py); the add, the arena list's destructor and the
+# list's (tools/tester/crates/gen-files/src/scenario_list.rs); the add, the arena list's destructor and the
 # arena's allocation are the game's. Its four calls push 1.
 [name_list_construct]
 address = 0x0059cb60
@@ -15583,7 +15581,7 @@ level = "native"
 
 # The file browser (civ3/ui/file_browser.cpp), which keeps the folder it
 # shows to itself rather than change the process's current directory (#169).
-# Its tests (file_browser.py) give it a window whose slots are callbacks, a
+# Its tests (tools/tester/crates/gen-ui/src/file_browser.rs) give it a window whose slots are callbacks, a
 # text field and a list box (text-field's and list-box's) of names of the
 # file system's, and model the original's current directory as the browser's
 # folder, where the hand-written one keeps it (the stubs of

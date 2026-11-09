@@ -4,7 +4,7 @@
 // name (platform/vfs.h), and blocks until the player has chosen.
 //
 // Hand-written code calls it with the CPU of the calling guest thread, as it
-// does the file API: the tester (tools/recomp/tests/) has definitions of its
+// does the file API: the tester (tools/tester/platform/) has definitions of its
 // own, which answer as its stubs of Windows' dialogs do.
 #pragma once
 

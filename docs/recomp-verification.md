@@ -2,14 +2,11 @@
 
 The recompiler (`tools/tester/crates/recomp`) must reproduce every instruction exactly:
 results, flags (lazy and fused paths), memory effects and x87 behaviour.
-`tools/recomp/tests` checks this differentially: x86 code goes through the
-real lifter, the generated C++ is compiled with the game's flags, and the
-result is compared with Unicorn running the original bytes from the same
-random initial state. Register-only x87 instructions also run on the host
-CPU (an AMD Zen 5, in 64-bit mode, where these encodings behave the same),
-which is the reference where QEMU's x87 emulation is inexact. See
-`tools/tester/README.md` for how to run it; `python -m recomp.tests`
-runs everything in about two minutes on eight cores.
+`civ3-tester` checks this differentially: x86 code goes through the real
+lifter, the generated C++ is compiled with the game's flags, and the result
+is compared with the original bytes running on the host CPU from the same
+random initial state. `tools/tester/README.md` says how to run it and how the
+reference runs those bytes.
 
 ## What is compared
 
@@ -26,31 +23,30 @@ runs everything in about two minutes on eight cores.
   block (flags live across blocks, liveness). Flags an instruction leaves
   undefined are masked per instruction and, for shifts and rotates, per count
   class; AF is never compared (not modelled). After `pushfd` every other
-  EFLAGS bit is compared: Unicorn runs the code in user mode with Windows'
+  EFLAGS bit is compared: the reference holds to user mode with Windows'
   segment selectors, so `popfd` changes NT, AC and ID but neither IF nor
   IOPL, as for the game.
-- x87: TOP, the stack registers Unicorn reports non-empty (exactly, as 80-bit
-  values), the control word, and the status-word condition codes the
+- x87: TOP, the stack registers the reference holds non-empty (exactly, as
+  80-bit values), the control word, and the status-word condition codes the
   instruction defines (C0-C3 after compares, `fxam` and `fprem`; C2 after
-  `fsin`/`fcos`/`fptan`/`fsincos`). C1 is compared only against the host
-  CPU, because QEMU leaves it unchanged where the x87 clears it. Unicorn
-  runs with precision control 53 bits (control word 0x027F, Windows'
-  default).
+  `fsin`/`fcos`/`fptan`/`fsincos`). States start with precision control 53
+  bits (control word 0x027F, Windows' default) unless a test sets another.
 - Status: both sides finish, or both trap the same way (#DE, faults). A
   state where both trap only compares the kind of trap; one where a whole
-  function runs into Unicorn's limit (2 million translation blocks),
+  function runs into the reference's limit (2 million blocks),
   returns through a slot that did not hold its return address or runs out
   of demand pages on a load (which the compiled code may have dropped),
-  compares nothing. Every state is time-limited on both sides: lifted code
-  that runs for 2 s of CPU time fails the state, and so does a snippet
-  (anything but a whole function) that runs into Unicorn's limit.
+  compares nothing. Every state is limited on both sides: lifted code that
+  runs past its time limit fails the state, and so does a snippet (anything
+  but a whole function) that runs into the reference's limit.
   These are counted separately, and a test that compares no state fails
   unless it expects a trap (`tools/tester/README.md`).
 - Lifter warnings: the diagnostics the game build writes to
   `*_warnings.txt`, for the test code. Flags read after a `div` (undefined,
   and masked) and lift errors whose trap the test's known difference allows
   are expected; any other warning fails the run.
-- Known differences (`tools/recomp/tests/known.py`): where the double model
+- Known differences (`tools/tester/crates/gen/src/known.rs`, with the entries in
+  `known/table.rs`): where the double model
   or the lifter differs by design, the test's entry allows exactly that
   difference and the driver checks it in every state: one x87 register
   within a tolerance (the reference rounded to the nearest double for
@@ -79,85 +75,34 @@ runs everything in about two minutes on eight cores.
 | x87 | every x87 format, operand form, rounding mode; compare idioms; transcendentals; environment |
 | blocks | real game basic blocks (4,000 sampled per default run) |
 | funcs | whole game functions with their callees and tail-jump targets |
+| overrides | every hand-written function, and its recompiled original, against the original's bytes |
 
-The default run (`python -m recomp.tests`, seed 1, 48 states per test, fewer
-for branch variants) has 56,205 tests and compares 2,017,840 states; "not
-compared" counts states that trapped the same way on both sides (such as the
-#DE cases) or were inconclusive (all in funcs). Every test compares at least
-one state, and every test passes. Of the compared states, 8,338 differ
-within a known difference's bound (`known.py`): the untranslated
-`shld`/`shrd r16` in the sweep, x87 values held as doubles in the x87 and
-forms suites, and 47 in five game functions (the Cyrix check, two parts of
-jgl's CRT `exp()` and the FDIV workaround, see below). The exe's own code
-adds `movdqu` to the forms (the FLC palette copy).
+The default run (`civ3-tester`, seed 1, 48 states per test, fewer for branch
+variants) has 64,626 tests and compares 4,306,068 states; another 2,214
+states trapped the same way on both sides (such as the #DE cases) and 508
+were inconclusive (all in funcs). Every test compares at least one state, and
+every test passes. Of the compared states, 10,634 differ within a known
+difference's bound: 6,624 the untranslated `shld`/`shrd r16` in the sweep;
+2,428 x87 values held as doubles in the x87 and forms suites and in game
+blocks; 76 in six game functions (the Cyrix check, the CRT's raising of a
+floating-point exception, jgl's `pow` test of an integer exponent, two parts of
+jgl's CRT `exp()` and the FDIV workaround, see below); and 1,506 in the
+overrides suite.
 
 The sweep draws its random registers from the same random stream as the
 forms, so its test count moves slightly when the set of forms changes.
 
-Before demand-mapped memory, wild pointers faulted on both sides and such
-states counted as passes: in funcs 415 of 1,751 tests compared no state
-(24,076 of 42,024 states), in blocks 211 of 5,384 (27,110 of 172,288). A bug
-planted in the runtime's 32-bit loads below 0x10000000 passed that tester
-and fails 1,397 groups of the edge, blocks and funcs suites in this one.
+The lifted side starts every state with random `c.rflags`, so a missing
+publish of flags passed between functions reads wrong flags. `civ3-tester
+selfcheck` plants bugs in the lifter's flag passing and requires the
+flag-passing tests to fail: entry flags not published at tail jumps (40
+tests) or only at conditional ones (28), flag returns not passed on to
+tail-jump targets (78), and a callee's entry flags not counted as read by its
+call (15). The funcs suite includes functions whose call trees have tail
+jumps.
 
-Before the known differences were bounded, the list matched whole groups
-by name, and bugs planted in `fild m64` sign handling (read as unsigned),
-the constants (`fldl2e`/`fldl2t` swapped), `fxam` (infinity classified as
-NaN), the `fsin`/`fcos` range check, `fptan` (no 1.0 pushed), `fsincos`
-(sin and cos swapped) and entry-flag publishing at tail and conditional
-tail jumps all passed; NaN compares reported as equal and `f2xm1` without
-the -1 failed only by chance. Each of these now fails the run.
-
-Flags passed between functions in `c.rflags` were tested only in part: with
-the entry-flag publishes at tail jumps deleted, 6 of the 14 tail-jump tests
-still passed (the lifted side started with `c.rflags` all clear, and `jb`,
-`jl` and `jo` jump only when ZF, the flag the target reads, is clear anyway;
-after `test`, `jb` and `jo` never jump), and nothing tested flags returned
-through tail jumps or passed on by a function that does not write them; the
-funcs suite left out functions with tail jumps. The lifted side now starts
-with random `c.rflags`, and bugs planted in the tail-jump publishes (all,
-or only those at conditional tail jumps), in passing flag returns on to
-tail-jump targets, in revisiting a function's callers when its entry flags
-change, or in counting a callee's entry flags as read by its call fail 40,
-28, 78, 16 and 14 of the 158 flag-passing tests (`civ3-tester
-selfcheck` plants all but the fourth).
-The funcs suite now includes the 230 functions whose call trees have tail
-jumps (219 tail jumps and 12 conditional ones in their lifted code).
-
-In x87 game blocks, any memory word that was part of a float or double NaN
-on both sides compared equal, whatever stored it: random memory holds many
-small negative integers, which are NaNs as floats, so a bug planted in the
-runtime's 32-bit stores of 0xFF800002 and above failed only 116 of 1,044
-x87 blocks (314 without the rule). Now only a float or double that Unicorn
-stored with `fst`/`fstp`, and nothing wrote over, may hold another NaN, also
-at unaligned addresses; the same bug fails 311. Such stores in the subnormal
-range, which the x87 rounds twice, may also differ by one step (a known
-difference of the blocks, which only larger runs show).
-
-Most seeds but 1 failed the funcs suite for reasons of the tester's own: a
-wild store into the page with the descriptors Unicorn enters user mode with
-made every later state #GP in Unicorn (183 to 243 failing tests with seed
-3, depending on how `-j` splits the tests); a function whose stores moved
-its return address to another instruction in the code returned there in
-Unicorn but not in the lifted code; and functions that loop over element
-ranges compared no state when no random state ended their loops. With the
-descriptor page reset for every state, such returns inconclusive and
-related arguments for range loops, funcs runs with seeds 2 to 31 compare a
-state in every test but 00500a60 (a list walk) with seed 30, and fail only
-with seed 10, in 005e2180, whose x87 products of random memory operands
-exceed the double range.
-
-Besides the default run, two longer campaigns ran with 160 states per test,
-with the first round's lifter and function discovery: seed 2 (forms, edge,
-sweep, x87 and 60,000 sampled blocks: 130,780 tests, 7.35 million states)
-and seed 3 (60,000 other sampled blocks, all functions, x87: 85,268 tests,
-2.75 million states). With that round's default run, that is about 272,000
-tests and 12.1 million executed states. The campaigns found no further
-lifter bugs, only more instances of the known differences below.
-
-**Instruction forms.** `cfg.Program.discover()` finds about 11,000
-functions (765,000 instructions) in `Civ3Conquests.exe` and 962 (133,000)
-in `jgl.dll`; their distinct instructions fall into about 700 forms (iced
+**Instruction forms.** `Program::discover` (`cfg.rs`) finds the code of
+`Civ3Conquests.exe` and `jgl.dll`: 887,872 instructions in 712 forms (iced
 `Code`, operand classes, addressing shape, prefixes, same-register flag).
 
 - All forms but the two groups below are tested directly; `fnsave` and `frstor` (one
@@ -175,11 +120,9 @@ in `jgl.dll`; their distinct instructions fall into about 700 forms (iced
   0x62d100, 0x642210 and 0x642290, behind a `cpuid` check the runtime
   answers with "no". All of these but the traps are the CPU-info library's,
   which only the build without hand-written code still runs: the others
-  drop it. The other forms excluded before (`in`, `out`, `iretd`,
-  `retf`, `into`, `sti`, `str`, `aam`, `salc`) only occurred in data decoded
-  as code, which the stricter code-pointer scan (fix 10) no longer finds.
+  drop it.
 
-**Edge cases** (`gen_edge.py`): shift and rotate counts 0, 1, 2, 7-9, 15-17,
+**Edge cases** (`tools/tester/crates/gen/src/gen_edge.rs`): shift and rotate counts 0, 1, 2, 7-9, 15-17,
 31-33 and CL ranges for 8/16/32-bit registers, high-byte registers and memory;
 `shld`/`shrd`; `mul`/`imul` (1-3 operands) with edge values; `div`/`idiv`
 of every size including overflow and division by zero (both sides must trap);
@@ -205,7 +148,7 @@ without writing them, also a recursive one;
 pointer, and into an outer call of a recursive function), an SEH `__except`
 block and a C++ catch continuation reached the way MSVC's CRT reaches them.
 
-**x87** (`gen_x87.py`): `fld`/`fst`/`fstp` of m32/m64/m80 (also with
+**x87** (`tools/tester/crates/gen/src/gen_x87.rs`): `fld`/`fst`/`fstp` of m32/m64/m80 (also with
 NaN, infinities and zeros, and with values at the ends of the double
 range), `fild` m16/m32/m64 (m64 also above 2^53), `fist`/`fistp`
 m16/m32/m64 and `frndint` in all four rounding modes on ties and range
@@ -219,7 +162,7 @@ and unordered operands, followed by `fnstsw ax` + `sahf` or `test ah,`
 0x01/0x05/0x40/0x41/0x44/0x45 or `and ah,`/`cmp ah,` and every branch;
 `fchs`/`fabs`/`fsqrt`/`fxch`/`fld st(i)`/`fstp st(i)`; the constants;
 `fsin`/`fcos`/`fptan`/`fsincos`/`fpatan`/`fyl2x`/`fyl2xp1`/`f2xm1`/
-`fscale`/`fprem`/`fprem1`/`fxtract` (with the host CPU as reference),
+`fscale`/`fprem`/`fprem1`/`fxtract`,
 `fscale` with every pairing of zeros, infinities, NaNs and finite values
 and `fxtract` of each, out-of-range trigonometric operands, `fprem` with
 small and large quotients, partial remainders and loops; `fldcw`/`fnstcw`/
@@ -229,10 +172,10 @@ small and large quotients, partial remainders and loops; `fldcw`/`fnstcw`/
 (two NaN operands with tied and different significands, real indefinite
 from invalid operations, signs and payloads through loads, stores, `fchs`,
 `fabs`, `fxam` and the transcendentals). `runtime/test/guest_test.cpp`
-(ctest) adds the cases QEMU gets wrong (below) and runs the NaN and atomic
-checks with ARM64's code paths too.
+(ctest) checks the x87 NaN bit patterns against what an x87 does and the
+locked instructions on unaligned addresses, also with ARM64's code paths.
 
-**Game code** (`gen_blocks.py`, `gen_funcs.py`): straight-line runs of real
+**Game code** (`tools/tester/crates/gen/src/gen_blocks.rs`, `gen_funcs.rs`): straight-line runs of real
 basic blocks (absolute operands relocated, base registers pointed into
 memory filled with a mix of pointers and random values, the block's own
 conditional branch as the final consumer), and whole functions: the
@@ -240,28 +183,31 @@ functions whose call trees (callees and tail-jump targets) need no imports,
 switch tables or indirect calls, copied byte for byte with their callees and
 run with their real control flow
 (loops, flags across blocks, x87 code with the globals' real initial values).
-Some of them have no test of their own: those that cannot be called from
+A block's run ends before `fprem`, `fprem1`, `fyl2x` and `fyl2xp1`, which the
+forms and x87 suites test; its x87 registers never start at +-2^63 where it
+has a trigonometric instruction, and in blocks and functions an x87 register
+that holds a NaN on both sides compares equal, whichever NaN (memory stays
+exact).
+Some functions have no test of their own: those that cannot be called from
 the test wrapper (they pop their return address, load `esp` from memory or
 return through another stack slot: case labels, epilogues and SEH helpers
 found by the code-pointer scan), and 2 that loop over tables that no random
-state ends (`gen_funcs.NEEDS_RELATED_INPUTS`). A few are in the call tree of
-a tested function (exe 0x443300, jgl 0x1005f33e); the others are not tested
-at all: exe 0x648e40, 0x649b03, 0x649c61 and 0x649d98; jgl 0x1004daac,
-0x1004dc6c, 0x1004ddd8, 0x10052b4b, 0x100532f0 and 0x100598ae; and the
-fragments of jgl's `_adj_fdiv` dispatch table (0x1005f354 to 0x1005f7d2).
-The summary counts them and the report lists them. 14 whose loops end only for related
-arguments (13 over element ranges, and jgl's Huffman table builder) get
-them in every state (`gen_funcs.RELATED_INPUTS`), and the reserve states of
-the others get arguments in the shape of element ranges.
+state ends (`gen_funcs::NEEDS_RELATED_INPUTS`). In the default run that is 69
+functions, 3 of them in the call tree of a tested function and 66 not tested
+at all, among them the fragments of jgl's `_adj_fdiv` dispatch table. The
+summary counts them and the report lists them. Those whose loops end only for
+related arguments (mostly over element ranges, and jgl's Huffman table
+builder) get them in every state (`gen_funcs::RELATED_INPUTS`), and the
+reserve states of the others get arguments in the shape of element ranges.
 
 **Static checks** (`civ3-tester assumptions`): game code that
 returns through a stack slot other than the one its caller's `call` wrote,
 functions that read flags on entry and consumers of undefined flags (with
-the recompiler's own flag liveness, `emit.analyze_flags`, so flags read
+the recompiler's own flag liveness, `emit::analyze_flags`, so flags read
 through callees count), and precision-control changes. Most control words
 the game loads are computed, from the saved one or from the arguments of
 the CRT's `_control87`, so the check runs each function that loads one
-under Unicorn from random states, and its callers where the result depends
+under the reference from random states, and its callers where the result depends
 on the inputs. Results are under "Game code and the design assumptions"
 below.
 
@@ -296,7 +242,7 @@ turns without a trap.
    across a function call", which reports through `OutputDebugStringA` and a
    `MessageBoxA` it loads at run time; and jgl's CRT math dispatchers (0x10050949,
    0x10050952), which test the ZF that `__fload_withFB` (0x10059855) returns for NaN/infinity
-   arguments, never took their special-value paths. Fix: `emit.analyze_flags` computes
+   arguments, never took their special-value paths. Fix: `emit::analyze_flags` computes
    `prog.flag_entry_funcs` (functions whose entry block reads flags;
    `pushfd` alone does not count); a direct call or tail jump to such a
    function materialises the flags and stores them in `c.rflags`, and the
@@ -352,7 +298,7 @@ turns without a trap.
 
 9. **Flags read on entry, the remaining cases** (`emit.rs`). Flag-entry
    functions, flag call sites and flag-returning functions are now computed
-   together to one fixed point (`emit.analyze_flags`, which also keeps each
+   together to one fixed point (`emit::analyze_flags`, which also keeps each
    function's liveness for the lifter instead of computing it twice). A
    flag-entry function that is also reached indirectly (a scanned code
    pointer, an export, the entry point or a jump-table target) is a
@@ -369,9 +315,9 @@ turns without a trap.
     first three bytes and the four bytes before it are printable is text; a
     candidate is accepted only at an instruction start of a function not
     found by the scan, or as a plausible head outside every function; and
-    scan-derived entries (`Program.scanned`) are only reached through
+    scan-derived entries (`Program::scanned`) are only reached through
     indirect calls, never splitting another function's code
-    (`Program.is_boundary`). Calls out of scan-derived functions are still
+    (`Program::is_boundary`). Calls out of scan-derived functions are still
     followed, because 24 exe and 3 jgl functions (e.g. jgl's `exp` helper
     0x1005952e and `_adj_fdiv` 0x1005f230) are only reached that way, but
     their targets count as scan-derived too. Ghidra's computed-jump targets
@@ -424,8 +370,8 @@ turns without a trap.
     outside code", "call to unknown target"; none in the game), and
     metadata that contradicts the image (a function entry outside the code,
     a computed-jump target that is neither code nor an IAT slot) is a
-    recompiler error instead of being skipped. `python -m recomp.tests.unit`
-    checks these.
+    recompiler error instead of being skipped. The recompiler's unit tests
+    (`cargo test -p civ3-recomp --release --locked` from `tools/tester`) check these.
 
 17. **Precision-control warning** (`cpu.cpp`). The warn-once flag is now
     atomic (guest threads call `fldcw` concurrently), and `fnsave` resets
@@ -445,7 +391,7 @@ turns without a trap.
     Dwords in data that point into the code but follow text, which the scan
     does not take as entries, now count as code pointers for fix 9's check
     (158 exe values, none a flag-entry function), so a real pointer in a
-    `{char name[4]; fn}` table is seen. `python -m recomp.tests.unit` covers
+    `{char name[4]; fn}` table is seen. The recompiler's unit tests cover
     the error, the warning and the text-like pointer.
 
 19. **Switch-table bounds could still come from another path or slot**
@@ -465,8 +411,8 @@ turns without a trap.
     switch target is a join point for another switch. Two exe switches lost
     their bound (0x50e8ab and 0x5dee82, whose loop back to the jump also
     compares); both tables end after their last entry, so neither gained a
-    target. `gen_edge.py` has a differential test for each case (all fail
-    with the old search), and `python -m recomp.tests.unit` checks that
+    target. `crates/gen/src/gen_edge.rs` has a differential test for each case (all
+    fail without these stops), and the recompiler's unit tests check that
     valid bounds are still found.
 
 20. **Jumps back into a running function** (`cfg.rs`, `lift.rs`,
@@ -490,10 +436,10 @@ turns without a trap.
     "Calls"). Only these functions' generated code changed; the warnings
     and the golden-master hashes did not. A temporary call of LoadPNG on
     a file that is not a PNG now logs libpng's error and returns 1 (it
-    trapped at 0x10007c5d before). The `gen_edge.py` tests "non-local jump"
+    trapped at 0x10007c5d before). The `gen_edge.rs` tests "non-local jump"
     all fail without the runtime's resume, the recursive one also when the
     running call is picked by esp alone, the SEH one when `__finally`
-    blocks are resume points too; `python -m recomp.tests.unit` covers
+    blocks are resume points too; the recompiler's unit tests cover
     finding the resume points. Resume points are entered from outside the
     function's own code, so a switch-bound search (fix 19) stops at them
     too; in the game the instruction before each one is a call or jump,
@@ -505,11 +451,10 @@ turns without a trap.
     0x100594e0) and returning from 0x10059502 or 0x100596ea, i.e. to its
     caller's caller. The lifted `ret` returned to the C++ caller 0x100593e1,
     which carried on after the call (`fld1; faddp; ...`) with esp 4 bytes
-    too high and a different x87 stack. The stack-depth analysis of
-    `tests/assumptions.py` moved into the recompiler (`stack.rs`, which the
-    check now uses too; since fix 22 it follows every path, and also lists
-    the infeasible paths described under "Game code and the design
-    assumptions"). A `ret` of a directly called
+    too high and a different x87 stack. The stack-depth analysis is the
+    recompiler's (`stack.rs`, which `civ3-tester assumptions` uses too; since
+    fix 22 it follows every path, and also lists the infeasible paths
+    described under "Game code and the design assumptions"). A `ret` of a directly called
     function at a known depth other than its entry's becomes
     `rc::return_far`, which throws `rc::Return` to the running call whose
     return address is in the popped slot; the calls that can own that slot
@@ -523,11 +468,11 @@ turns without a trap.
     warnings and the golden-master hashes did not change. The game does not
     reach this code: 0x100593e1 is listed only in the CRT's `exp` dispatch
     table (0x1006ee2a), which no code or data in jgl.dll refers to, and
-    jgl's `pow` calls the `exp()` core 0x10059810 directly. The `gen_edge.py`
+    jgl's `pow` calls the `exp()` core 0x10059810 directly. The `gen_edge.rs`
     tests "far return" (to the caller's caller, two calls up, with `ret 4`,
     and after a tail jump) all fail without `rc::return_far`, the last one
     also when a tail jump counts like a call in the search for the calls
-    to register; `python -m recomp.tests.unit` covers the analysis.
+    to register; the recompiler's unit tests cover the analysis.
 
 22. **A `ret` reached at several depths** (`stack.rs`, `emit.rs`,
     `lift.rs`). The depth analysis of fix 21 kept the depth of the first
@@ -546,7 +491,7 @@ turns without a trap.
     warnings and the golden-master hashes did not change (no called
     function in the game has such a `ret` as the recompiler sees it); the
     unit tests (both path orders, a loop pushing on every pass) and the
-    `gen_edge.py` tests "far return: shared ret" fail without it.
+    `gen_edge.rs` tests "far return: shared ret" fail without it.
 
 23. **Resume points that resume no running call** (`cfg.rs`, `lift.rs`,
     `stack.rs`, `guest.h`). After fix 20 the code-pointer scan still made
@@ -565,17 +510,15 @@ turns without a trap.
     function without a frame pointer is a recompiler error. All 25 functions
     with resume points in the game have frame pointers, so only the
     function table and the resume tables changed; the warnings and the
-    golden-master hashes did not. The `gen_edge.py` test "non-local jump:
+    golden-master hashes did not. The `gen_edge.rs` test "non-local jump:
     longjmp to an outer activation of a recursive function without a frame
-    pointer" fails with the old esp rule; `python -m recomp.tests.unit`
-    covers the scan and the depths.
+    pointer" fails with esp alone as the rule; the recompiler's unit tests
+    cover the scan and the depths.
 
 24. **`popfd` changed IF and dropped NT** (`runtime/include/rc/guest.h`).
     In user mode `popfd` leaves IF set and IOPL 0, and changes NT, AC and
-    ID; the runtime took IF from the popped value and dropped NT. Found once
-    the tester compared every EFLAGS bit with Unicorn in user mode (it ran
-    in ring 0, where `popfd` may clear IF, and compared only the arithmetic
-    flags and DF). In the game, the 286 check 0x6423b0 sets bits 12-15 with
+    ID; the runtime took IF from the popped value and dropped NT. The tester
+    compares every EFLAGS bit but AF. In the game, the 286 check 0x6423b0 sets bits 12-15 with
     `popf` and sees a 286 where none stick, which the runtime made it do;
     it is part of the CPU-info code whose output nothing reads, which is
     dropped now.
@@ -675,7 +618,7 @@ From `civ3-tester assumptions` and the function tests:
 
 All by design (doubles for x87, AF not modelled, flags dead across calls
 except where handled). The test report lists them as "known", each bounded
-as `tools/recomp/tests/known.py` says:
+as `tools/tester/crates/gen/src/known/table.rs` says:
 
 - x87 values outside the double exponent range overflow, underflow or lose
   subnormal precision (the x87 has a 15-bit exponent).
@@ -711,32 +654,3 @@ as `tools/recomp/tests/known.py` says:
   between two NaNs (the x87 prefers the other, quiet one).
 - ARM64's NaN and unaligned-atomic code paths are tested on x86-64 (forced,
   see above), not on ARM64 hardware.
-
-## Unicorn/QEMU limitations met on the way
-
-Unicorn 2.1 (QEMU 5.0) was the reference everywhere except where noted:
-`fprem`/`fprem1` are computed in double precision (wrong for large exponent
-differences), `fsin`/`fcos` treat exactly +-2^63 as in range,
-`f2xm1`/`fyl2x` use double-precision libm, `fyl2x` of a negative number
-leaves the stack unchanged, `fscale` of +-0 by +inf or of +-inf by -inf
-returns its operand instead of a NaN, `fxtract` of an infinity or a NaN
-gives the exponent 16384, and compares leave C1 unchanged (the x87 clears
-it); these are checked against the host CPU instead. QEMU also keeps
-signalling NaNs on `fld m32`/`fld m64` and quiets a signalling memory
-operand before choosing between two NaNs, where the x87 quiets on load and
-prefers the quiet operand (checked on the host CPU; the NaN tests use quiet
-memory operands, and `guest_test` covers these cases). Game blocks, which
-only run under Unicorn, end before `fprem`, `fprem1`, `fyl2x` and `fyl2xp1`,
-their x87 registers never start at +-2^63, and a NaN that `fst`/`fstp`
-stores compares equal to any NaN, for QEMU's NaN handling above.
-`idiv` of INT64_MIN by -1 raises SIGFPE in the host (the driver recovers and
-counts it as #DE); an exception that stops emulation makes the next one a
-double fault unless the CPU context is restored; EFLAGS cannot be read back
-reliably after `uc_emu_start` (the snippets observe flags with `pushfd`);
-32-bit mode has no FS base register (FS is loaded from a GDT); Unicorn
-starts in ring 0, where `popfd` can clear IF, and QEMU takes the privilege
-level from SS, which a register write cannot load with a ring-3 selector,
-so the driver enters each snippet with an `iretd`; with a code
-hook installed (which Unicorn's own instruction limit uses), CF is lost
-across `rep` string instructions, so the driver's limit counts translation
-blocks instead.

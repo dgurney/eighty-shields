@@ -202,7 +202,7 @@ template <auto Fn, class R, class... P> struct Native<Fn, R (*)(rc::Cpu&, P...)>
 #if defined(CIV3_TESTER) || defined(CIV3_SHADOW)
 		// Through the adapter, or what takes its place: the stub of a
 		// function that needs the rest of the process (the allocator), or a
-		// planted bug (tools/recomp/tests/gen_overrides.py), or in the
+		// planted bug (tools/tester/crates/tester/src/selfcheck), or in the
 		// shadow build the shadow check (civ3/state/shadow.cpp). Its result
 		// is where the adapter leaves it, as a direct call leaves it.
 		adapter_of<Fn>(c);

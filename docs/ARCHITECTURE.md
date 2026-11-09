@@ -44,6 +44,7 @@ example), as `hle/src/autotest.cpp` does for the `.data` section.
 | Path | What |
 |---|---|
 | `tools/tester/crates/recomp/` | The recompiler: `pe.rs` (PE loader), `cfg.rs` (function discovery, CFGs), `lift.rs` (x86 to C++), `emit.rs` (output). Configure builds it with cargo and runs it; `tools/tests/recomp.sh` runs its other commands. |
+| `tools/tester/` | `civ3-tester`, the differential tester and the golden master's tool, and its reference, the original code run on the host CPU (`crates/engine/src/dbt/`); `README.md` says how they work. |
 | `tools/tester/data/` | The recompiler's data. `*.meta` holds trimmed Ghidra metadata (function entries, switch tables), so builds don't need Ghidra; `recomp dump` prints it and the other binary files. |
 | `tools/ghidra/` | Headless Ghidra scripts used for reverse engineering. |
 | `tools/gdb/` | gdb pretty-printers for the typed views. |
@@ -119,10 +120,9 @@ example), as `hle/src/autotest.cpp` does for the `.data` section.
   memory holds text that FreeType rendered, the libraries' versions differ, and
   the x87 transcendentals use the host libm (Apple's, not glibc's).
   Before that, ARM64 had run on aarch64 Linux under qemu-user only
-  (`tools/tests/container.sh arm64 ...`, Fedora 45 containers): `guest_test`,
-  the recompiler's difftest (without the x87 tests in which Unicorn is
-  wrong, `tools/tester/README.md`) and the golden master, whose hashes
-  match x86-64's, also on a CPU without LSE and LSE2 (`QEMU_CPU=cortex-a72`).
+  (`tools/tests/container.sh arm64 ...`, Fedora 45 containers): `guest_test`
+  and the golden master, whose hashes match x86-64's, also on a CPU without
+  LSE and LSE2 (`QEMU_CPU=cortex-a72`).
   The recompiler's x86 decoder is iced-x86 1.21.0 (pinned in
   `tools/tester/Cargo.toml`). qemu-user on an x86-64 host keeps x86's
   memory ordering, so it cannot show ordering bugs: guest memory is accessed
@@ -131,10 +131,10 @@ example), as `hle/src/autotest.cpp` does for the `.data` section.
   synchronises through Win32 objects and locked instructions.
   Apple silicon is weakly ordered, and a few
   turns of real-time play showed nothing, which is little evidence for so
-  rare a failure. The difftest's driver is Linux-only (`memfd_create`, ELF
-  binutils, a `long double` wider than a double, 4 KiB pages), so it needs
-  Linux. Linux ARM64's unsigned `char` makes no difference: the x86-64 game
-  built with `-funsigned-char` gives the same hashes. x86-64 Macs are
+  rare a failure. The tester needs x86-64 Linux: its reference runs the
+  original code on the CPU, and it uses `memfd_create`, ELF binutils and
+  4 KiB pages. Linux ARM64's unsigned `char` makes no difference: the x86-64
+  game built with `-funsigned-char` gives the same hashes. x86-64 Macs are
   untested.
 
   iPadOS (the `ipad` presets, README "iPad") is the same ARM64 code, with
@@ -373,7 +373,7 @@ true`, the C runtime's `exit`, hand-written or recompiled): the CFG runs on
 past the call, into the next function where nothing else follows (the arena
 allocation), but the original never gets there. Nor does code shared with
 a function that is hand-written too, which keeps no recompiled copy, or one
-that nothing can reach (`overrides.reachable`: no entry, export, code
+that nothing can reach (`overrides.rs`'s `reachable`: no entry, export, code
 pointer or switch table leads to it, nor a call or jump from code that one
 does), whose copy never runs. The generated code is the same either way.
 
@@ -381,9 +381,9 @@ Configuring with `-DCIV3_OVERRIDES=OFF` builds every function from the
 recompiled code, without `civ3/`: the reference that a golden-master
 difference can be bisected against. Every override is checked twice:
 
-- `tools/recomp/tests`' `overrides` suite runs the hand-written function
-  and the recompiled original from the same states against the original
-  code under Unicorn (`tools/tester/README.md`);
+- the tester's `overrides` suite runs the hand-written function and the
+  recompiled original from the same states against the original code under
+  its reference (`tools/tester/README.md`);
 - `civ3-tester golden` gives the same hashes and saved games with
   overrides on and off (or against a baseline from before the override), on
   the same machine. `civ3-tester golden check [<build>]` brings a build tree's
@@ -407,7 +407,7 @@ leave memory as it was. The switch came with #102: hand-written code no
 longer keeps the bytes of the original's frames that only don't-care reads
 read ("What a hand-written function keeps"). What a heap with another
 layout has to keep of the original's is in `docs/re/heap.md`, "What the game
-reads". The `overrides` suite compares guest state under Unicorn, which
+reads". The `overrides` suite compares guest state under its reference, which
 holds until whole subsystems are native.
 
 ### Dropped libraries
@@ -645,7 +645,7 @@ const Tile t = civ3::direct<civ3::map::tile>(c, map, index);
   that on read `c.eax` (operator delete's, which free's path sets).
 - **In the tester a direct call goes through the adapter**, `civ3_<name>`, which
   `CIV3_NATIVE` names: there a stub takes the place of a function that needs the rest
-  of the process (the allocator and the array iterators, `gen_overrides.STUBS`), and a
+  of the process (the allocator and the array iterators, `tools/tester/crates/gen-stubs`), and a
   planted bug the place of the function it is planted in, for its callers as for its
   own tests. The adapter leaves the call as a direct call does, so the two paths give
   the same state. The coverage build counts direct calls as calls of the adapter.
@@ -879,12 +879,12 @@ CFG and across calls:
   entry and leave what any of them leaves, and every one of them has the reads after
   every indirect call. Those reads are `maybe`, kept apart from the `known` ones.
 
-So the JSON says, for each function that a caller reads a register of or that is
+So the file says, for each function that a caller reads a register of or that is
 reachable through a pointer (`indirect`), what its callers read after it returns
 (`known`, `maybe`, `pushed` or `maybe_pushed`, each part under the strongest), and
 which call sites and tail jumps read it; and for each call site with reads, the first
 instructions that read them, how (`use`, `store`, `push`, `call` for a callee's entry,
-`ret` for the caller's callers, `tail`). `registers.Result.trace` follows `ret`, `call`
+`ret` for the caller's callers, `tail`). `Analysis::trace` follows `ret`, `call`
 and `tail` to the instructions that read the value in the end, which is what the report
 counts. Each module is analysed alone: its indirect calls into another module (the
 exe's of jgl's interfaces, jgl's of the exe's callbacks) and into the HLE's host
@@ -898,9 +898,9 @@ the original's registers passes them on as the original does. They are of three 
 `tile_at`, whose callers call it back to back, so that it reads the upper half
 of the ecx it left itself) and whose result is truncated later; a private convention
 (`_chkstk` keeps ecx, and the methods with large frames that call it keep `this` in
-ecx past it); and a result (edx of the 64-bit helpers). `python -m recomp.tests.unit`
-has the rules on small images, and `python -m recomp.tests.registers` hand-picked
-functions and sites.
+ecx past it); and a result (edx of the 64-bit helpers). `cargo test -p civ3-recomp
+--release --locked`, from `tools/tester`, has the rules on small images, and hand-picked
+functions and sites of the game's exe.
 
 ## Display and presentation
 
@@ -1234,6 +1234,10 @@ functions and sites.
 - `ctest --test-dir build` runs the unit tests, among them
   `runtime/test/guest_test.cpp` (NaN bit patterns and unaligned atomics, also
   with ARM64's code paths forced).
-- `cd tools && .venv/bin/python -m recomp.tests` checks the recompiler
-  instruction by instruction against Unicorn (`tools/tester/README.md`,
-  `docs/recomp-verification.md`).
+- `civ3-tester` (`tools/tester/target/release/civ3-tester`, built with
+  `cargo build --release -p civ3-tester` from `tools/tester`) checks the
+  recompiler instruction by instruction against its reference, the original
+  code run on the host CPU by a small x86-32 to x86-64 translator
+  (`tools/tester/crates/engine/src/dbt/`): `tools/tester/README.md`,
+  `docs/recomp-verification.md`. `civ3-tester selfcheck` checks that it
+  catches the bugs it plants.

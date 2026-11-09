@@ -1,6 +1,6 @@
 // Guest execution model shared by the recompiled game code and the runtime.
 //
-// The recompiler (tools/recomp) turns every guest x86 function into a C++
+// The recompiler (tools/tester/crates/recomp) turns every guest x86 function into a C++
 // function `void <module>_<address>(rc::Cpu&)`. This header provides the
 // guest CPU context and the inline helpers the generated code is built from.
 // Guest memory is a flat 4 GiB host reservation; guest address A lives at
@@ -318,7 +318,7 @@ template <class T, class F> inline T atomic_update_unaligned(uint8_t* p, F f) {
 		}
 	}
 	// Fault (on an unmapped or read-only page) before taking the lock, not
-	// while holding it: the difftest driver recovers from guest faults.
+	// while holding it: the tester recovers from guest faults.
 	__atomic_fetch_or(p, uint8_t{0}, __ATOMIC_RELAXED);
 	__atomic_fetch_or(p + sizeof(T) - 1, uint8_t{0}, __ATOMIC_RELAXED);
 	unaligned_atomic_lock();

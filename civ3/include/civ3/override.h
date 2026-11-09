@@ -19,7 +19,7 @@
 // civ3::entries::<name>. Guest function pointers (callbacks, vtables) and
 // imports are called with civ3::call_indirect and its variants.
 //
-// The code runs in the tester's driver too (tools/recomp/tests), which has
+// The code runs in the tester too (tools/tester), which has
 // guest memory of its own and none of the HLE: guest memory is `c.mem`, never
 // rc::mem(), and only rc/guest.h and the log (rc/log.h) are available. The
 // tester writes a civ3_names.h of its own, with the addresses where it keeps
