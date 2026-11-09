@@ -291,6 +291,15 @@ const STARTUP: [&str; 18] = [
     "sprite_global_register",
 ];
 
+/// The atexit table's entries, and what only they call, whose code tests jgl before it uses it
+/// (palette_release, sprite_release; opengl_destruct does not read it): the exit finds jgl released,
+/// by engine_shutdown's engine_release_jgl (0x006204fb) at WinMain's end, but now and then
+/// loaded (exit_inputs::JGL_WHY).
+const AT_EXIT: [&str; 6] = [
+    "palette_primary_destruct", "palette_secondary_destruct", "palette_list_global_destruct", "palette_list_destruct",
+    "sprite_global_destruct", "opengl_destruct",
+];
+
 pub fn world(cx: &mut Cx) -> R<World> {
     if cx.ctx.unit_kinds.contains("engine-font-table") || cx.ctx.unit_kinds.contains("engine-font-delete") {
         cx.lay.compact = true;
@@ -339,7 +348,8 @@ pub fn world(cx: &mut Cx) -> R<World> {
         cx.st.write(cx.places[name] + 4, &d(free));
     }
     let at_start = STARTUP.contains(&cx.ctx.function.as_str());
-    cx.st.write(cx.places["jgl"], &d(if at_start { 0 } else { jgl }));
+    let released = AT_EXIT.contains(&cx.ctx.function.as_str()) && cx.rng.random() < 0.75;
+    cx.st.write(cx.places["jgl"], &d(if at_start || released { 0 } else { jgl }));
     let w = World { jgl, palette, new_sprite: sprite, format: fmt, font_pool: false };
     cx.ctx.set(w);
     cx.ctx.drawing = true;
@@ -630,6 +640,7 @@ pub fn module() -> Module {
         hold_allocations(cx);
         value(cx, k.base, edge)
     });
+    m.reached_args = crate::exit_inputs::reached_args();
     m.stubs = Some(|| Contribution {
         module: "ui.drawing",
         game_stubs: stubs(),

@@ -891,8 +891,15 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let obj = place(cx, 4)?;
             write_table(cx, obj, &[(0xC, "thiscall0")])?;
             if base == "engine-jgl-release" {
+                // engine_shutdown's (0x006204fb) jgl, or none where engine_load_jgl releases the
+                // module it opened (0x006343fa, 0x0063440b), before jgl is written. Both release a
+                // module: engine_load_jgl's open returns first where it fails (0x006343e7), and
+                // engine_shutdown runs only after engine_start's load (no direct call path from
+                // WinMain's calls before it, 0x0056c31a, or from the C runtime's initializers
+                // reaches error_message, whose exit runs it, 0x0056c540).
                 let released = if edge == Some(1) || edge.is_none() && cx.rng.randrange_to(2) != 0 { obj } else { 0 };
-                keys(cx).jgl_module = if released != 0 || cx.rng.randrange_to(2) != 0 { 0x10000 } else { 0 };
+                // The module's handle, of the platform's (an address, as the games' are).
+                keys(cx).jgl_module = place(cx, 4)?;
                 return int(released);
             }
             let which = match edge {
@@ -918,7 +925,10 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         }
         "window-captured" => int(keys(cx).captured),
         "engine-jgl" => {
-            if edge == Some(0) || edge.is_none() && cx.rng.randrange_to(2) != 0 {
+            // engine_ui_shutdown's one call, engine_shutdown's (0x006204e7), runs only after
+            // engine_start's load (engine-jgl-release's), with jgl.
+            let shutdown = cx.ctx.function == "engine_ui_shutdown";
+            if !shutdown && (edge == Some(0) || edge.is_none() && cx.rng.randrange_to(2) != 0) {
                 return int(0);
             }
             let obj = place(cx, 4)?;

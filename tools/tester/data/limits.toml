@@ -305,6 +305,16 @@ why = "a city's rally point, a tile of the map or -1 for none (civ3/include/civ3
 mask = 0x3ff
 why = "a unit's status flags (0x005b3ab4, 0x005c74b1, 0x0056be83): bit 2 the attack this turn, bit 3 the air recon's, bits 7 and 8 the sentry's; the code ORs bits 0 to 9 into words at 0x48, of units and of objects not told apart from them, and sets none above"
 
+["units[]|x"]
+lo = 0
+hi = 361
+why = "a unit's tile's x: 0 to the map's width less one, the new game's setup making a map 16..362 tiles wide (game_set_up, 0x0054e140, clamp_int), as kind:map-x"
+
+["units[]|y"]
+lo = 0
+hi = 361
+why = "a unit's tile's y: 0 to the map's height less one, the new game's setup making a map 16..362 tiles high (game_set_up, 0x0054e140, clamp_int), as kind:map-y"
+
 ["units[]|job"]
 lo = -1
 hi = 12
@@ -939,6 +949,21 @@ why = "whether the map is zoomed out, a byte that the zoom key toggles and the z
 values = [0, 1]
 why = "a byte of the main screen (+0x2fac4), 0 as it is made, which its writers set to 1, by the address (0x0041f8f1, advisors_can_close's 0x0049d2e5, civ3/game/map_buildings.cpp) and through the screen (0x004dbb84, 0x004e2598)"
 
+["g:main_screen+0x2e1b0"]
+lo = 0
+hi = 8191
+why = "the main screen's mouse x (main_screen.h's mouse_x): 0 as its constructor sets it (0x004df1cf), then each mouse move's (0x004eb71d), a window message's place on a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
+
+["g:main_screen+0x2e1b4"]
+lo = 0
+hi = 8191
+why = "the main screen's mouse y (main_screen.h's mouse_y): 0 as its constructor sets it (0x004df1d5), then each mouse move's (0x004eb723), a window message's place on a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
+
+["g:main_screen+0x2e194"]
+lo = 0
+hi = 10
+why = "the main menu's highlighted line (main_screen.h's main_menu_line): Up takes 1 off it down to 0, whether item 0 shows or not, and Down adds 1 up to 10 (0x004e0688, 0x004e06b8; civ3/ui/main_screen.cpp), Escape and a click set the last item or the one under the mouse (0x004e06dd, 0x0054edfd)"
+
 ["g:scenario_custom_music"]
 values = [0, 1]
 why = "whether a scenario has its own music: 0x0054e6a6 sets it by a setne's result, 0x005a2954 to 1"
@@ -951,6 +976,30 @@ why = "the scenario's rule that biq_rules_reset clamps to 1..1000 (civ3/game/biq
 ["g:game+0x28"]
 values = [0, 1, 2, 3, 12, 13, 14, 15]
 why = "the game's debug_bits: 1 Clean Map and 2 the turn's units moved, each by the main screen, and 4 and 8 together, which only the debug toggle sets, at a new game's start of a scenario with its debug flag (0x004eb970 and 0x004e05f0 set 1, 0x004dfb90 2, main_screen_debug_start, 0x004e3210, 4 and 8)"
+
+["g:game+0x2c"]
+lo = 0
+hi = 2147483646
+why = "game.h's difficulty, a DIFF record's index, as game|difficulty"
+
+["g:saved_search_folder"]
+lo = -2147483648
+hi = 2147483647
+why = "the saved game's search folder, 0x100 bytes that serialize_game_data copies from the save's file with no check (0x00590c47..0x00590c5d), which the last load leaves; nothing else in the game writes it but the network load's clear (0x005932c5), so any bytes of a save's file"
+
+["scenario_run:s2"]
+lo = -2147483648
+hi = 2147483647
+why = "conquests.ini's QuickStart, which WinMain reads with prefs_read_int and passes on unchecked (0x0056c237; civ3/game/win_main.cpp, quick_start)"
+
+["win_main:s0"]
+values = [4194304]
+why = "the module's handle that the C runtime's start-up passes (GetModuleHandleA(0), 0x0064cac4): the image's base, 0x00400000 (hle/src/k32_process.cpp), an address of the image, which the record counts as a pointer and WinMain does not read"
+
+["game_allocate_continents:s0"]
+lo = 0
+hi = 2147483647
+why = "the GAME record's continent count, which game_read passes from the save's block unchecked (0x00538a06; civ3/game/game_record.cpp, game_read); the negative counts it would allocate for are no draws of the tests' (README, \"Reachable states\")"
 
 # The C runtime's arguments of characters, counts and handles, which the
 # sessions pass few of, by what the game's callers pass.

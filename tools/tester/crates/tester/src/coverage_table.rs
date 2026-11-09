@@ -129,6 +129,46 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the scratch surface has one static constructor and one exit callback, which nothing else calls; bit 0 of 0x00caa840, which nothing else writes, is clear until that single call",
     },
     Unreachable {
+        name: "sprite_global_destruct",
+        blocks: &[0x005FC418],
+        reason: "the static sprite's exit callback, which atexit registers once (0x005fc3e0) and nothing else calls; bit 0 of its guard 0x00cab278, which nothing else writes (0x005fc408), is clear until that single call",
+    },
+    Unreachable {
+        name: "engine_cursor_sprite_destroy",
+        blocks: &[0x006342B8],
+        reason: "the cursor sprite's exit callback, which atexit registers once (0x00634280) and nothing else calls; bit 0 of its guard 0x00ccd5b0, which nothing else writes (0x006342a8), is clear until that single call",
+    },
+    Unreachable {
+        name: "engine_destruct_surface_a",
+        blocks: &[0x0060338E],
+        reason: "the pending surface's exit callback, which atexit registers once (0x00603360) and nothing else calls; bit 0 of 0x00cacb38, which only it writes (0x00603380; the screen surface's callback, 0x006033d0, sets bit 1), is clear until that single call",
+    },
+    Unreachable {
+        name: "engine_destruct_surface_b",
+        blocks: &[0x006033DE],
+        reason: "the screen surface's exit callback, which atexit registers once (0x006033b0) and nothing else calls; bit 1 of 0x00cacb38, which only it writes (0x006033d0; the pending surface's callback, 0x00603380, sets bit 0), is clear until that single call",
+    },
+    Unreachable {
+        name: "font_delete",
+        blocks: &[0x0062BD18, 0x0062BD2A, 0x0062BD33],
+        reason: "the scalar delete: its one call is font_table_release's delete[] of the table's fonts (0x0062bd4c pushes 3), and no font is made by operator new alone (the others are the static font and members, constructed in place: 0x0051f683, 0x0051f693, font_global_construct, debug_window_construct)",
+    },
+    Unreachable {
+        name: "engine_ui_shutdown",
+        blocks: &[0x00606A0F],
+        reason: "the return without jgl: its one call, engine_shutdown's (0x006204e7), runs only after engine_start's load, as no direct call path from WinMain's calls before engine_start (0x0056c31a) or from the C runtime's initializers reaches error_message, whose exit runs it (0x0056c540)",
+    },
+    Unreachable {
+        name: "startup_load_art",
+        blocks: &[0x0054B9AE],
+        reason: "the old tables' delete: its one call, startup_init's (0x005508a4), which the scenario's start-up runs once (0x004c8da3, from the run's one call by WinMain, 0x0056c4fe), comes before any explosion tables; interface_load_art makes them anew with its own copy (0x0054ba28)",
+    },
+    Unreachable {
+        name: "improvement_art_free",
+        blocks: &[0x0054C5C9],
+        reason: "the free of the improvements' art: its one call (0x004c91e0) in the scenario's run comes right after interface_art_free's (0x004c91db), which frees it and clears improvement_art (0x0054ba97)",
+    },
+    Unreachable {
         name: "direct_draw_shutdown",
         blocks: &[0x0062F2FE],
         reason: "no instruction writes 0x00ccca08 but this one's clear, and no code takes its address: the DirectDraw object is never made",
