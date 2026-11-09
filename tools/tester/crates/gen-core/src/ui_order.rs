@@ -173,6 +173,7 @@ pub const UI_ORDER: &[&str] = &[
     "diplomacy-civ",
     "diplomacy-other",
     "diplomacy-no-audience",
+    "diplomacy-city",
     "world-setup",
     "player-setup",
     "civilopedia",

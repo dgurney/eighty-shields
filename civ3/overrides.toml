@@ -1736,6 +1736,9 @@ str_diplomacy_file = { address = 0x00729bf4, size = 19 }
 # The names of its sections ("AIWILLRETURNHOME" to "AIFIRSTCONTACT"), which
 # hand-written code writes itself, as the original does from its code.
 str_ai_sections = { address = 0x00729d68, size = 0x423 }
+# The names of the sections of the player's words ("USEREXIT" to
+# "USERACCEPT"), likewise.
+str_user_sections = { address = 0x0072a18c, size = 0x1b7 }
 str_close_paren = { address = 0x00683fd4, size = 2 }
 str_open_paren = { address = 0x00683fd8, size = 2 }
 str_heap_shortage = { address = 0x0072fe20, size = 33 }
@@ -18885,9 +18888,25 @@ level = "native"
 address = 0x0050ea80
 recompiled = true
 
+# The player's words (civ3/ui/diplomacy_messages.cpp), as the AI's above:
+# each of its messages, and the city that 0x43 names, which
+# diplomacy_form_reset_our_message_choices finds among the world's (0x00516579)
+# or not (-1); the other messages' callers pass 0 or what the form keeps.
 [diplomacy_form_print_message]
 address = 0x005157e0
-recompiled = true
+args = ["ecx=diplomacy-form", "only-of:0x35,0x36,0x37,0x38,0x39,0x3a,0x3b,0x3c,0x3d,0x3e,0x3f,0x40,0x41,0x42,0x43,0x44,0x45,0x46,0x47,0x48,0x49,0x4a,0x4b,0x4c,0x4d", "diplomacy-city"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7", "game+0x28" = "only-of:0,0xc,0xd", str_diplomacy_file = "image", str_user_sections = "image", str_space = "image", text_labels = "label-table", text_buffer = "text-buffer", _pctype = "image:-2:0x202", __mb_cur_max = "image" }
+returns = "none"
+level = "native"
+
+# The leader's art by the AI's mood, of what the offers on the table are
+# to it.
+[diplomacy_form_ai_mood]
+address = 0x0051b4f0
+args = ["ecx=diplomacy-form"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "none"
+level = "native"
 
 # Wrapped text and the paragraph cursor (civ3/engine/text_flow.cpp).
 [surface_draw_text_in]
@@ -19074,10 +19093,6 @@ recompiled = true
 
 [diplomacy_form_ai_answer]
 address = 0x00517b70
-recompiled = true
-
-[diplomacy_form_ai_mood]
-address = 0x0051b4f0
 recompiled = true
 
 [advisor_say]

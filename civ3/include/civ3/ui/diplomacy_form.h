@@ -131,6 +131,28 @@ void diplomacy_form_assemble_tradable_items(rc::Cpu& c, DiplomacyForm self);
 // name after it, with a debugging flag [guess] outside a network game).
 void diplomacy_form_print_ai_message(rc::Cpu& c, DiplomacyForm self, int32_t message, int32_t arg);
 
+// The player's words (0x005157e0), the messages from 0x35: the name of the
+// other's leader, the offers of a side or a city where the words take one
+// as their parameter, and their section of Text\diplomacy.txt, read as the
+// AI's are.
+void diplomacy_form_print_message(rc::Cpu& c, DiplomacyForm self, int32_t message, int32_t arg);
+
+// The words of a section of Text\diplomacy.txt in temp_str, for the two
+// functions above, whose frames have the section's name 0x100 below their
+// entry esp and the line's parse position under it (their calls go below
+// words_depth). The section's head groups its lines by the other's
+// civilization, the players' power [guess] and the other's mood; the
+// meetings so far pick the line in its group. Outside a network game the
+// debugging flag [guess] adds the section's name.
+constexpr uint32_t words_depth = 0x118;
+void diplomacy_form_print_section(rc::Cpu& c, DiplomacyForm self);
+
+// The leader's art set by the AI's mood (0x0051b4f0): 50 less three times
+// its attitude toward the player, within 20 and 80, then by what it makes
+// of the offers on the table (20 more for those it accepts, none, 10 or 20
+// less by how far it is from that), within 0 and 100.
+void diplomacy_form_ai_mood(rc::Cpu& c, DiplomacyForm self);
+
 // The screen opened with a player (0x00505f40, C3X's
 // DiploForm_do_diplomacy): a war the player starts confirmed first (and
 // refused while a pending deal of a network game is busy), an AI's
@@ -153,3 +175,5 @@ CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_draw_tradeable_items, diplomacy_f
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_assemble_tradable_items, diplomacy_form_assemble_tradable_items);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_do_diplomacy, diplomacy_form_do_diplomacy);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_print_ai_message, diplomacy_form_print_ai_message);
+CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_print_message, diplomacy_form_print_message);
+CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_ai_mood, diplomacy_form_ai_mood);
