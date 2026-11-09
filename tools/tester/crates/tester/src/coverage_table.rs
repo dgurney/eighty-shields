@@ -4,6 +4,11 @@ use super::Unreachable;
 
 pub static EXCEPTIONS: &[Unreachable] = &[
     Unreachable {
+        name: "advisor_word",
+        blocks: &[0x0042B2F9],
+        reason: "the answer for no advisor (6): its one call (0x0049e201) is in advisor_draw, which has already left (0x0049e101) for a screen whose slot 0x170, a constant of its class, gives 6",
+    },
+    Unreachable {
         name: "demographics_draw",
         blocks: &[0x004FD27F, 0x004FD298],
         reason: "the null test of its `this` that the form's cast compiles to: it is called through the screen's vtable (0x0066bf68) on demographics_screen, never null",

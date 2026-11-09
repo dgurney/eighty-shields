@@ -243,7 +243,10 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             // The texts of tooltips: one line, lines cut at '^', and "^^" for a '^' of the text.
             let texts: [&[u8]; 4] = [b"Tip", b"Line one^Line two", b"A^^B^C", b"^Lead^^^Tail"];
             let e = edge_or_randrange(cx, edge, 4);
-            int(string(cx, texts[e])?)
+            let a = string(cx, texts[e])?;
+            // The sessions' text pointers fell in a citizen's bytes, a sample: a window keeps its own tip.
+            reached_bytes(cx, a, "a window's tooltip text (button_set_tooltip, advisors_hover_tabs), not a citizen's bytes", texts[e].len() as i64 + 1);
+            int(a)
         }
         "window-tip-anchor" => {
             let e = edge_or_randrange(cx, edge, 3);

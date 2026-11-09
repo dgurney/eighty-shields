@@ -13,6 +13,7 @@ pub fn input(w: &str) -> Option<&'static str> {
         "g:multiplayer_state" => "a network game's state (civ3/net/multiplayer.cpp)",
         "g:mp_object+0x3a268" => "a network game's queue of messages (civ3/game/animation_queue.cpp)",
         "g:mp_object+0x6a268" => "a network game's queue of moves (civ3/game/animation_queue.cpp)",
+        "g:mp_object+0x2060" => "a network game's counter, which the session's reset clears (0x00468377, 0x004686bf) and 0x00469439 adds 1 to; mp_send_goals sends only past 2 (civ3/ui/advisor_tree.cpp)",
         "g:language" => "a localized install's language (the cities' \"New\" in its tongue, unit_move.rs's NEW_LABELS)",
         "g:game+0x28" => "the debug mode's bits (game.h's debug_bits; city_founding.cpp, combat_units.cpp)",
         "g:save_major" => "an older save's format, which the load reads (civ3/game/city.cpp, player.cpp: the save version's checks)",

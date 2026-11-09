@@ -5434,7 +5434,7 @@ level = "native"
 
 [advisors_key]
 address = 0x0049d330
-args = ["ecx=advisors-window", "span:0,255", "only-of:0xd,0x1b,0x41,0x70,0x71,0x72,0x73,0x74,0x75,0x76,0x77,0x78,0x79,0x7a,0x7b"]
+args = ["ecx=advisors-window", "span:0,127", "only-of:0xd,0x1b,0x41,0x70,0x71,0x72,0x73,0x74,0x75,0x76,0x77,0x78,0x79,0x7a,0x7b"]
 level = "native"
 
 [advisors_mouse_down]
@@ -5461,7 +5461,7 @@ level = "native"
 [advisors_draw]
 address = 0x0049d8d0
 args = ["ecx=advisors-window"]
-globals = { screen_player = "one-of:0,1,2", science_advisor_page = "only-of:0,1,2,3" }
+globals = { screen_player = "one-of:1,2", science_advisor_page = "only-of:0,1,2,3" }
 returns = "none"
 level = "native"
 
@@ -5474,13 +5474,13 @@ level = "native"
 
 [advisors_button]
 address = 0x0049e7b0
-args = ["ecx=advisors-window", "one-of:0,1,2"]
+args = ["ecx=advisors-window", "one-of:-2,-1,0"]
 returns = "none"
 level = "native"
 
 [advisors_pass_on]
 address = 0x0049e7e0
-args = ["ecx=advisors-window", "span:0,10", "span:0,10", "span:0,10"]
+args = ["ecx=advisors-window", "only-of:-120,120", "span:0,10", "span:0,10"]
 returns = "none"
 level = "native"
 
@@ -5592,7 +5592,7 @@ level = "native"
 
 [advisor_word]
 address = 0x0042b2f0
-args = ["ecx=advisor-words", "only-of:0,1,2,3,4,5,6"]
+args = ["ecx=advisor-words", "only-of:0,1,2,3,4,5"]
 level = "native"
 
 [advisors_refresh]
@@ -7104,13 +7104,13 @@ recompiled = true
 
 [demographics_key]
 address = 0x004fd2d0
-args = ["ecx=demographics-self", "span:0,255", "only-of:0xd,0x1b,0x41,0x70,0x75,0x79,0x7a"]
+args = ["ecx=demographics-self", "span:0,127", "only-of:0xd,0x1b,0x41,0x70,0x75,0x79,0x7a"]
 globals = { map = "map-world", screen_player = "trader-screen" }
 level = "native"
 
 [demographics_button]
 address = 0x00500760
-args = ["ecx=demographics-self", "one-of:0,1"]
+args = ["ecx=demographics-self", "one-of:-2,-1,0"]
 globals = { map = "map-world", screen_player = "trader-screen" }
 returns = "none"
 level = "native"
@@ -7926,7 +7926,7 @@ recompiled = true
 [spaceship_screen_draw]
 address = 0x005a3e80
 args = ["ecx=spaceship-screen"]
-globals = { map = "map-world", screen_player = "only-of:0,1,2", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "only-of:1024,1280", screen_height = "only-of:768,1024" }
+globals = { map = "map-world", screen_player = "only-of:1,2", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "only-of:1024,1280", screen_height = "only-of:768,1024" }
 returns = "none"
 level = "native"
 
@@ -7961,7 +7961,7 @@ level = "native"
 [spaceship_screen_click]
 address = 0x005a4b70
 args = ["ecx=spaceship-screen", "span:0,8", "span:0,8"]
-globals = { map = "map-world", screen_player = "only-of:0,1,2", multiplayer_state = "only-of:0,0,0,4,5", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "only-of:1024,1280", screen_height = "only-of:768,1024" }
+globals = { map = "map-world", screen_player = "only-of:1,2", multiplayer_state = "only-of:0,0,0,4,5", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "only-of:1024,1280", screen_height = "only-of:768,1024" }
 returns = "none"
 level = "native"
 states = 4096
@@ -7976,14 +7976,14 @@ level = "native"
 [spaceship_screen_button]
 address = 0x005a5370
 args = ["ecx=spaceship-screen", "only-of:0xfc,0xfd,0xfe,0,5"]
-globals = { map = "map-world", screen_player = "only-of:0,1,2", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "only-of:1024,1280", screen_height = "only-of:768,1024" }
+globals = { map = "map-world", screen_player = "only-of:1,2", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "only-of:1024,1280", screen_height = "only-of:768,1024" }
 returns = "none"
 level = "native"
 
 [spaceship_screen_parts_popup]
 address = 0x005a5400
 args = ["ecx=spaceship-screen"]
-globals = { map = "map-world", screen_player = "only-of:0,1,2", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "only-of:1024,1280", screen_height = "only-of:768,1024" }
+globals = { map = "map-world", screen_player = "only-of:1,2", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer", screen_width = "only-of:1024,1280", screen_height = "only-of:768,1024" }
 returns = "none"
 level = "native"
 
@@ -8157,7 +8157,7 @@ recompiled = true
 [wonder_splash_draw]
 address = 0x005cfc70
 args = ["ecx=wonders-splash"]
-globals = { jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:0,1,2", map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
+globals = { jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:1,2", map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "none"
 level = "native"
 
@@ -8175,7 +8175,7 @@ recompiled = true
 [wonders_screen_draw]
 address = 0x005d0940
 args = ["ecx=wonders-screen"]
-globals = { jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:0,1,2", map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
+globals = { jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:1,2", map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "none"
 level = "native"
 
@@ -8189,14 +8189,14 @@ level = "native"
 [wonders_screen_fill]
 address = 0x005d0b30
 args = ["ecx=wonders-screen"]
-globals = { jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:0,1,2", map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
+globals = { jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:1,2", map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "none"
 level = "native"
 
 [wonders_screen_draw_row]
 address = 0x005d0cc0
 args = ["ecx=wonders-screen", "wonders-player", "wonders-building", "only-of:0,1"]
-globals = { jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:0,1,2", map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
+globals = { jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:1,2", map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "none"
 level = "native"
 
@@ -8216,7 +8216,7 @@ level = "native"
 
 [wonders_screen_button]
 address = 0x005d1530
-args = ["ecx=wonders-screen", "only-of:1,2,3,4"]
+args = ["ecx=wonders-screen", "only-of:-2,-1,4"]
 globals = { map = "map-world" }
 returns = "none"
 level = "native"
@@ -10011,7 +10011,7 @@ level = "native"
 
 [espionage_screen_on_button]
 address = 0x0052b000
-args = ["ecx=espionage-form", "only-of:-1,0,1"]
+args = ["ecx=espionage-form", "only-of:-2,-1,0"]
 globals = { map = "map-world", screen_player = "espionage-screen" }
 returns = "none"
 level = "native"
@@ -17276,8 +17276,8 @@ level = "readable"
 
 [scroll_bar_arrow_click]
 address = 0x0060df80
-args = ["ecx=control-scroll-bar", "control-scroll-step"]
-globals = { "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x64" = "pointer-or-null", feedback_project = "only-of:0", scroll_bar_keyed = "only-of:0,1" }
+args = ["ecx=control-scroll-bar", "only-of:1,2"]
+globals = { "ui_defaults+0x80" = "engine-control-ui-pressed", "ui_defaults+0x64" = "pointer", feedback_project = "only-of:0", scroll_bar_keyed = "only-of:0,1" }
 returns = "none"
 level = "readable"
 
@@ -17537,7 +17537,7 @@ recompiled = true
 
 [advisor_say_snippet]
 address = 0x0042b580
-args = ["ecx=advisor-words", "only-of:0,1,2,3,4,5,6", "string"]
+args = ["ecx=advisor-words", "only-of:2", "string"]
 returns = "none"
 level = "native"
 
@@ -18070,7 +18070,7 @@ level = "native"
 
 [culture_advisor_command]
 address = 0x004f93e0
-args = ["ecx=culture-form", "only-of:0,0x17,3"]
+args = ["ecx=culture-form", "only-of:0,0x17,-1"]
 globals = { map = "map-world", scenario_custom_music = "bool" }
 returns = "none"
 level = "native"
@@ -18126,7 +18126,7 @@ level = "native"
 
 [culture_advisor_draw_map]
 address = 0x004fb100
-args = ["ecx=culture-form", "bool", "culture-map-x", "culture-map-y"]
+args = ["ecx=culture-form", "only-of:1", "culture-map-x", "culture-map-y"]
 globals = { map = "map-world", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4", scenario_border_factor = "one-of:1,10" }
 returns = "none"
 level = "native"
@@ -18277,7 +18277,7 @@ recompiled = true
 
 [city_draw_order_icon]
 address = 0x004c0c00
-args = ["ecx=domestic-order-city", "only-of:0", "only-of:5", "only-of:9"]
+args = ["ecx=domestic-order-city", "pointer", "only-of:861", "only-of:305,350,395,440,485,530,575,620,665"]
 globals = { map = "map-world" }
 returns = "none"
 level = "native"
@@ -18368,7 +18368,7 @@ level = "native"
 
 [domestic_advisor_scrolled]
 address = 0x00520ff0
-args = ["ecx=domestic-form", "only-of:0,1", "only-of:0,3"]
+args = ["ecx=domestic-form", "only-of:0", "only-of:0,3"]
 globals = { map = "map-world" }
 returns = "none"
 level = "native"
@@ -18403,14 +18403,14 @@ level = "native"
 
 [domestic_advisor_wheel]
 address = 0x00522830
-args = ["ecx=domestic-form", "only-of:-120,0,120", "domestic-x", "domestic-y"]
+args = ["ecx=domestic-form", "only-of:-120,120", "domestic-x", "domestic-y"]
 globals = { map = "map-world" }
 returns = "none"
 level = "native"
 
 [domestic_advisor_command]
 address = 0x00522aa0
-args = ["ecx=domestic-form", "only-of:0,1,2,3,4,7"]
+args = ["ecx=domestic-form", "only-of:0,1,2,3,4,-1"]
 globals = { map = "map-world" }
 returns = "none"
 level = "native"
@@ -18499,14 +18499,14 @@ level = "native"
 
 [military_unit_captured]
 address = 0x00575aa0
-args = ["ecx=military-form", "only-of:0,1,2,3,31", "query-unit"]
+args = ["ecx=military-form", "only-of:1,2,3,31", "query-unit"]
 globals = { map = "map-world" }
 returns = "al"
 level = "native"
 
 [military_draw_text_in]
 address = 0x00576740
-args = ["ecx=drawing-text-surface", "engine-font-or-null", "string-or-null", "drawing-text-rect"]
+args = ["ecx=drawing-text-surface", "engine-font-or-null", "string", "drawing-text-rect"]
 returns = "none"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 level = "native"
@@ -18602,13 +18602,13 @@ level = "native"
 
 [military_advisor_scroll_tracked]
 address = 0x005748f0
-args = ["ecx=military-form", "span:0,0x1a", "span:0,9"]
+args = ["ecx=military-form", "only-of:0,1,2,3,4,5,6,7,8,9,0xc,0xd,0xe,0xf,0x10,0x11,0x14,0x15,0x16,0x17", "span:0,9"]
 returns = "none"
 level = "native"
 
 [military_advisor_scroll_set]
 address = 0x00574ae0
-args = ["ecx=military-form", "span:0,0x1a", "span:0,9"]
+args = ["ecx=military-form", "only-of:0,1,2,3,4,5,6,7,8,9,0xc,0xd,0xe,0xf,0x10,0x11,0x14,0x15,0x16,0x17", "span:0,9"]
 returns = "none"
 level = "native"
 
@@ -23864,7 +23864,7 @@ level = "readable"
 
 [drop_list_slot_90]
 address = 0x006222e0
-args = ["ecx=drop-list-form", "int32"]
+args = ["ecx=drop-list-form", "span:1,255"]
 level = "readable"
 
 [drop_list_slot_98]

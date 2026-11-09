@@ -81,13 +81,13 @@ fn signed32(v: i64) -> i64 {
     v as u32 as i32 as i64
 }
 
-const MOUSE_WHY: &str = "captured pointer dispatch at0x605890..0x605e40 forwards translated client coordinates; window_to_client subtracts the window origin without clipping, including positions outside its rectangle";
+pub const MOUSE_WHY: &str = "captured pointer dispatch at0x605890..0x605e40 forwards translated client coordinates; window_to_client subtracts the window origin without clipping, including positions outside its rectangle";
 
-fn mouse_x(v: i64) -> bool {
+pub fn mouse_x(v: i64) -> bool {
     (-257..=1280).contains(&signed32(v))
 }
 
-fn mouse_y(v: i64) -> bool {
+pub fn mouse_y(v: i64) -> bool {
     (-257..=1024).contains(&signed32(v))
 }
 

@@ -163,6 +163,8 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "engine-font-text" => {
             let text = *cx.rng.choice_ref(&[&b""[..], &b"one"[..], &b"one two"[..], &b"two  spaces"[..], &b"longword followed by small words"[..]]);
             let a = string(cx, text)?;
+            // The sessions' text pointers fell in a citizen's bytes, a sample: font_text_width measures any string.
+            reached_bytes(cx, a, "a text of any of font_text_width's callers, not a citizen's bytes", text.len() as i64 + 1);
             keys(cx).text_length = text.len() as i64;
             int(a)
         }

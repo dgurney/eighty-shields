@@ -277,8 +277,10 @@ pub fn module() -> Module {
         KindDecl::new("advisor-words", 11),
         KindDecl::new("quip-advisor", 48),
     ];
-    common::module("advisors", kinds, |cx, k: &Kind, edge| {
+    let mut m = common::module("advisors", kinds, |cx, k: &Kind, edge| {
         begin(cx, k);
         value(cx, k.base, edge)
-    })
+    });
+    m.reached_args = crate::advisor_inputs::reached_args();
+    m
 }

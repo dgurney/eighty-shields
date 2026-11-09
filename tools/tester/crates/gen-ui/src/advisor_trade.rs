@@ -184,7 +184,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let others: Vec<i64> = (1..cq::PLAYERS).filter(|p| *p != t.me).collect();
             int(cx.rng.choice(&others))
         }
-        "trade-scroll" => int(cx.rng.choice(&[0, 1, 2, 3])),
+        "trade-scroll" => int(cx.rng.choice(&[0, 1, 2])),
         "trade-position" => int(cx.rng.randrange_to(12)),
         "trade-id" => int(cx.rng.choice(&[10, 10, 0, 22])),
         "trade-flags" => int(cx.rng.choice(&[0, 1])),

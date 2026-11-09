@@ -897,6 +897,19 @@ lo = 0
 hi = 1
 why = "whether the map is zoomed out, a byte that the zoom key toggles and the zoom commands set to 0 or 1 (civ3/ui/main_screen.cpp, the Z key and the zoom's command; the city screen clears it while it shows)"
 
+["g:map_redraw"]
+values = [0, 1]
+why = "a byte of the main screen (+0x2fac4), 0 as it is made, which its writers set to 1, by the address (0x0041f8f1, advisors_can_close's 0x0049d2e5, civ3/game/map_buildings.cpp) and through the screen (0x004dbb84, 0x004e2598)"
+
+["g:scenario_custom_music"]
+values = [0, 1]
+why = "whether a scenario has its own music: 0x0054e6a6 sets it by a setne's result, 0x005a2954 to 1"
+
+["g:scenario_road_movement_rate"]
+lo = 1
+hi = 1000
+why = "the scenario's rule that biq_rules_reset clamps to 1..1000 (civ3/game/biq/game_rules.cpp), as scenario|rules.road_movement_rate's limit"
+
 ["g:game+0x28"]
 values = [0, 1, 2, 3, 12, 13, 14, 15]
 why = "the game's debug_bits: 1 Clean Map and 2 the turn's units moved, each by the main screen, and 4 and 8 together, which only the debug toggle sets, at a new game's start of a scenario with its debug flag (0x004eb970 and 0x004e05f0 set 1, 0x004dfb90 2, main_screen_debug_start, 0x004e3210, 4 and 8)"

@@ -2,6 +2,7 @@
 //! screens, the front end, the map's view and the file browser.
 
 pub mod advisor_form;
+pub mod advisor_inputs;
 pub mod advisor_spaceship;
 pub mod advisor_wonders;
 pub mod advisor_military;
