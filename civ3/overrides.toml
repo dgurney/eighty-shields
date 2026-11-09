@@ -1810,6 +1810,29 @@ str_diplomacy_file = { address = 0x00729bf4, size = 19 }
 # The names of its sections ("AIWILLRETURNHOME" to "AIFIRSTCONTACT"), which
 # hand-written code writes itself, as the original does from its code.
 str_ai_sections = { address = 0x00729d68, size = 0x423 }
+# The Civilopedia's concepts of the strategic and the luxury resources, and
+# the popup that asks an offer of gold's amount.
+str_gcon_resources_strategic = { address = 0x006840a4, size = 16 }
+str_gcon_resources_luxury = { address = 0x00684080, size = 16 }
+str_askgold = { address = 0x00729d44, size = 8 }
+# The diplomacy screen's pictures' names, and the sections of
+# Text\diplomacy.txt with its lists' names.
+str_art_diplomacy_talk_offer = { address = 0x00729cd4, size = 29 }
+str_art_diplomacy_consider = { address = 0x00729cb8, size = 27 }
+str_art_diplomacy_counter = { address = 0x00729c9c, size = 26 }
+str_art_diplomacy_up_arrow = { address = 0x00729c80, size = 26 }
+str_art_diplomacy_down_arrow = { address = 0x00729c64, size = 28 }
+str_art_diplomacy_mp_counter = { address = 0x00729c48, size = 28 }
+str_art_diplomacy_icons = { address = 0x00729c28, size = 30 }
+str_art_diplomacy_box = { address = 0x00729c08, size = 29 }
+str_anger_at_levels = { address = 0x00729be4, size = 16 }
+str_headings = { address = 0x00729bd8, size = 9 }
+str_agreements = { address = 0x00729bcc, size = 11 }
+str_alliances = { address = 0x00729bc0, size = 10 }
+str_embargoes = { address = 0x00729bb4, size = 10 }
+str_maps = { address = 0x00729bac, size = 5 }
+str_communications = { address = 0x00729b9c, size = 15 }
+str_gold = { address = 0x00729b94, size = 5 }
 # The names of the sections of the player's words ("USEREXIT" to
 # "USERACCEPT"), likewise.
 str_user_sections = { address = 0x0072a18c, size = 0x1b7 }
@@ -2823,9 +2846,8 @@ scroll_bar_live_defaults = { address = 0x00cad4e8, size = 0x44 }
 scroll_bar_keyed = { address = 0x00cad4e4 }
 scroll_bar_child = { address = 0x00cad52c }
 str_mousescroll = { address = 0x0072a464, size = 12 }
-# The diplomacy screen's clicks (civ3/ui/diplomacy_click.cpp): the keys of
-# the popups that ask how much gold and whether to end a deal with peace.
-str_askgold = { address = 0x00729d44, size = 8 }
+# The diplomacy screen's clicks (civ3/ui/diplomacy_click.cpp): the key of
+# the popup that asks whether to end a deal with peace.
 str_confirm_renegotiate_peace = { address = 0x00729d1c, size = 24 }
 
 [imports]
@@ -19034,10 +19056,29 @@ args = ["ecx=diplomacy-form", "only-of:0,0xd,0x1b,0x41,0x48,0x60,0x61,0x68,0x6e"
 globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "only-of:0,0,0,4", "game+0x339" = "only-of:0,0,1", "popup_vtable+0x170" = "callback:thiscall6", str_none = "image" }
 level = "native"
 
+# Its right click, anywhere on the screen: on the lists' rows, the table's
+# offers, or neither.
+[diplomacy_form_right_click]
+address = 0x0050b830
+args = ["ecx=diplomacy-form", "diplomacy-x", "diplomacy-y"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "only-of:0,0,4", "radio_button_sprites+0x1c" = "only-of:20", str_gcon_agreements = "image", str_gcon_resources_strategic = "image", str_gcon_resources_luxury = "image", str_askgold = "image", str_notenoughgold = "image", __lookuptable = "image", __nullstring = "image:strings" }
+returns = "none"
+level = "native"
+
 [diplomacy_form_route_key]
 address = 0x00507290
 args = ["ecx=diplomacy-form", "only-of:9,9,0xd,0x1b,0x41", "bool"]
 globals = { map = "map-world", screen_player = "trader-screen", voice_ready = "only-of:0,0,1", voice_client = "object:voice_set_targets@0x2c" }
+returns = "none"
+level = "native"
+
+# Its pictures and names, as a game starts: each kept path none, the
+# name's or another's, each list none (before the first game) or the last
+# game's.
+[diplomacy_form_load_art]
+address = 0x00504da0
+args = ["ecx=diplomacy-form"]
+globals = { str_diplomacy_file = "image", str_art_diplomacy_talk_offer = "image", str_art_diplomacy_consider = "image", str_art_diplomacy_counter = "image", str_art_diplomacy_up_arrow = "image", str_art_diplomacy_down_arrow = "image", str_art_diplomacy_mp_counter = "image", str_art_diplomacy_icons = "image", str_art_diplomacy_box = "image", str_anger_at_levels = "image", str_headings = "image", str_agreements = "image", str_alliances = "image", str_embargoes = "image", str_maps = "image", str_communications = "image", str_gold = "image" }
 returns = "none"
 level = "native"
 

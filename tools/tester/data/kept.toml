@@ -646,6 +646,7 @@ diplomacy_form_handle_left_click = { frame = [], registers = [] }
 diplomacy_form_init = { frame = [], registers = [] }
 diplomacy_form_key = { frame = [], registers = [] }
 diplomacy_form_leave = { frame = [], registers = [] }
+diplomacy_form_load_art = { frame = [], registers = [] }
 diplomacy_form_mouse_move = { frame = [], registers = [] }
 diplomacy_form_open = { frame = [], registers = [] }
 diplomacy_form_other_is_person = { frame = [], registers = [] }
@@ -654,6 +655,7 @@ diplomacy_form_print_ai_message = { frame = [], registers = [] }
 diplomacy_form_print_message = { frame = [], registers = [] }
 diplomacy_form_propose_deal = { frame = [], registers = [] }
 diplomacy_form_reset_our_message_choices = { frame = [], registers = [] }
+diplomacy_form_right_click = { frame = [], registers = [] }
 diplomacy_form_route_key = { frame = [], registers = [] }
 diplomacy_form_run = { frame = [], registers = [] }
 diplomacy_form_send_chat = { frame = [], registers = [] }
