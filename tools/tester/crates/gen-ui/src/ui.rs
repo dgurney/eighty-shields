@@ -973,57 +973,6 @@ fn menu_bar(cx: &mut Cx, n: i64) -> R<()> {
     Ok(())
 }
 
-/// The order in which the kinds draw for a group of addresses: the slots' order of a hash table built
-/// by adding `items` in turn, which depends on their values and how the table grew. A change of it
-/// changes every later state. The items are addresses, so never 0, which marks a free slot here, and
-/// each is its own hash.
-fn set_order(items: &[i64]) -> Vec<i64> {
-    const LINEAR_PROBES: u64 = 9;
-    const PERTURB_SHIFT: u32 = 5;
-    // A clean insertion: no dummies exist in a set that only grows.
-    fn slot(table: &[u64], hash: u64) -> usize {
-        let mask = table.len() as u64 - 1;
-        let mut perturb = hash;
-        let mut i = hash & mask;
-        loop {
-            let probes = if i + LINEAR_PROBES <= mask { LINEAR_PROBES } else { 0 };
-            for j in 0..=probes {
-                if table[(i + j) as usize] == 0 || table[(i + j) as usize] == hash {
-                    return (i + j) as usize;
-                }
-            }
-            perturb >>= PERTURB_SHIFT;
-            i = i.wrapping_mul(5).wrapping_add(1).wrapping_add(perturb) & mask;
-        }
-    }
-    let mut table = vec![0u64; 8];
-    let mut used = 0u64;
-    for item in items {
-        let hash = *item as u64;
-        let k = slot(&table, hash);
-        if table[k] == hash {
-            continue;
-        }
-        table[k] = hash;
-        used += 1;
-        let mask = table.len() as u64 - 1;
-        if used * 5 >= mask * 3 {
-            let minused = if used > 50000 { used * 2 } else { used * 4 };
-            let mut size = 8;
-            while size <= minused {
-                size <<= 1;
-            }
-            let mut grown = vec![0u64; size as usize];
-            for h in table.iter().filter(|h| **h != 0) {
-                let k = slot(&grown, *h);
-                grown[k] = *h;
-            }
-            table = grown;
-        }
-    }
-    table.into_iter().filter(|h| *h != 0).map(|h| h as i64).collect()
-}
-
 fn main_screen_menu(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let a = main_screen_keys(cx, edge)?;
     let q = cx.ctx.get::<Query>().expect("a unit's world").clone();
@@ -1046,7 +995,9 @@ fn main_screen_menu(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let mut members = vec![q.unit];
     members.extend_from_slice(&q.stack);
     members.extend_from_slice(&q.near);
-    for u in set_order(&members) {
+    members.sort_unstable();
+    members.dedup();
+    for u in members {
         if mem.read(cx.st, u + 0x74, 1).is_none() {
             let name: &[u8] = cx.rng.choice(&[b"\0".as_slice(), b"\0".as_slice(), b"Explorer\0".as_slice()]);
             cx.st.write(u + 0x74, name);
@@ -1331,7 +1282,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "label-table" => {
             // Each label its own text, its offset in the table.
             let labels = place(cx, 8 * LABELS)?;
-            let text: Vec<u8> = (0..LABELS).flat_map(|k| format!("L{:03x}:\0\0", 4 * k).into_bytes()).collect();
+            let text: Vec<u8> = (0..LABELS).flat_map(|k| format!("L{:03x}:\0\0\0", 4 * k).into_bytes()).collect();
             cx.st.write(labels, &text);
             let a = place(cx, 4 * LABELS)?;
             let pointers: Vec<i64> = (0..LABELS).map(|k| labels + 8 * k).collect();
@@ -1509,29 +1460,4 @@ pub fn module() -> Module {
     m.copies = vec![CopyRule { slot: "scenario_list", names: &[], bases: &["popup-texts", "name-list", "list-box", "list-box-base"] }];
     m.hooks = vec![Hook { slot: "map_cities", when: |name, _| matches!(name, "city_at" | "main_screen_right_click_tile"), run: map_cities }];
     m
-}
-
-#[cfg(test)]
-mod tests {
-    use super::set_order;
-
-    // Each list and the slots' order of its table, which the states' draws depend on: tables of each
-    // size the growth goes through, addresses that collide in them, and a repeat in the last.
-    const CASES: &[(&[i64], &[i64])] = &[
-        (&[553655540], &[553655540]),
-        (&[553662168, 553663272, 553660928], &[553662168, 553660928, 553663272]),
-        (&[553651156, 553661300, 553656516, 553655924, 553658448], &[553656516, 553658448, 553661300, 553655924, 553651156]),
-        (&[553649104, 553648716, 553651248, 553662540, 553652092, 553657956, 553648624, 553660880, 553655732], &[553657956, 553648716, 553662540, 553649104, 553651248, 553648624, 553660880, 553655732, 553652092]),
-        (&[562036736, 553725952, 564764672, 555077632, 561324032, 564637696, 558317568, 560476160, 562896896], &[562036736, 553725952, 555077632, 561324032, 564764672, 564637696, 558317568, 560476160, 562896896]),
-        (&[569204736, 568922112, 554528768, 561537024, 559947776, 565542912, 560316416, 560693248, 554876928, 563150848, 564211712, 556982272, 566710272, 564973568], &[569204736, 568922112, 554528768, 561537024, 559947776, 565542912, 560316416, 560693248, 554876928, 563150848, 564211712, 566710272, 564973568, 556982272]),
-        (&[567128064, 563593216, 558751744, 568496128, 553979904, 557187072, 556793856, 560263168, 567984128, 563748864, 564416512, 563331072, 555331584, 554356736, 556105728, 557228032, 561057792, 557981696, 553811968, 566611968, 563888128], &[567128064, 563593216, 568496128, 553979904, 558751744, 557187072, 556793856, 560263168, 567984128, 563748864, 564416512, 557981696, 563888128, 553811968, 557228032, 554356736, 561057792, 556105728, 555331584, 563331072, 566611968]),
-        (&[553653520, 553661732, 553652984, 553654456, 553649332, 553649348, 553649608, 553651548, 553657676, 553658560, 553652112, 553648384, 553657980, 553654172, 553654220, 553658324, 553655556, 553650216, 553663844, 553657752, 553656056, 553661768, 553657544, 553650352, 553662328, 553654456, 553651124, 553658408, 553650656, 553653224, 553663012, 553651872, 553661528, 553658132, 553652216, 553660016, 553651240, 553650728, 553660244, 553658436], &[553648384, 553655556, 553653520, 553652112, 553662328, 553658132, 553657752, 553654172, 553651872, 553661732, 553663012, 553650216, 553658408, 553651240, 553650728, 553650352, 553649332, 553651124, 553654456, 553658560, 553649348, 553658436, 553649608, 553661768, 553657544, 553657676, 553654220, 553656056, 553658324, 553660244, 553661528, 553652216, 553651548, 553650656, 553663844, 553653224, 553660016, 553652984, 553657980]),
-    ];
-
-    #[test]
-    fn set_order_is_the_slots_order_of_the_grown_table() {
-        for (items, order) in CASES {
-            assert_eq!(set_order(items), *order);
-        }
-    }
 }

@@ -171,8 +171,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             // strlen of the text, which every caller passes (or its own count, which its callers
             // gave as strlen), or a wrapped line's count, less.
             let n = keys(cx).text_length;
-            // A one-byte text has no shorter count, but its states take the draw like any other.
-            if n != 0 && edge.is_none() && PARTIAL_COUNTS.contains(&cx.ctx.function.as_str()) && cx.rng.randrange_to(4) == 0 && n > 1 {
+            if n > 1 && edge.is_none() && PARTIAL_COUNTS.contains(&cx.ctx.function.as_str()) && cx.rng.randrange_to(4) == 0 {
                 return int(cx.rng.randrange(1, n));
             }
             if n == 0 {

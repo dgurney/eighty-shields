@@ -448,8 +448,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             }
             let button = cx.lay.place(cx.rng, 4 * BUTTON_SLOTS, 0)?;
             let thiscall0 = cx.guests["thiscall0"].entry();
-            let slots: Vec<u8> = (0..BUTTON_SLOTS).flat_map(|k| d(if k == 2 { thiscall0 } else { cx.rng.getrandbits(32) })).collect();
-            cx.st.write(button, &slots);
+            cx.st.write32(button + 8, thiscall0);
             screen.put_u32(NEXT_BUTTON, button);
             let a = cx.lay.place(cx.rng, SCREEN_SIZE as i64, 0)?;
             cx.st.write_sparse(a, &screen);
@@ -458,16 +457,8 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
                 let vt = cx.lay.place(cx.rng, IMAGE_SLOTS, 0)?;
                 let width = cx.guests["surface_width"].entry();
                 let height = cx.guests["surface_height"].entry();
-                let slots: Vec<u8> = (0..IMAGE_SLOTS / 4)
-                    .flat_map(|k| {
-                        d(match k {
-                            0x36 => width,
-                            0x37 => height,
-                            _ => cx.rng.getrandbits(32),
-                        })
-                    })
-                    .collect();
-                cx.st.write(vt, &slots);
+                cx.st.write32(vt + 0xD8, width);
+                cx.st.write32(vt + 0xDC, height);
                 image = cx.lay.place(cx.rng, 0x10, 0)?;
                 cx.st.write32(image, vt);
             }

@@ -119,9 +119,8 @@ pub const CONTINENTS: i64 = 13;
 pub const CIV_FULL_SLOTS: i64 = 9;
 pub const CIV_AGGRESSION: i64 = 0x20;
 pub const PLAYER_RACE: i64 = 0x20;
-// A civilization's leader's title (a text's address) and its vtable's slot of the title, which
-// player_leader_title asks where the leader has no custom name.
-pub const CIV_TITLE: i64 = 0x910;
+// A civilization's vtable's slot of its leader's title, which player_leader_title asks where the
+// leader has no custom name.
 pub const CIV_LEADER_TITLE: i64 = 0x14;
 pub const PLAYER_B30: i64 = 0xB30;
 pub const PLAYER_DB0: i64 = 0xDB0;
@@ -750,12 +749,9 @@ pub fn espionage_world(cx: &mut Cx, k: i64, player: i64) -> R<i64> {
     words[(CIV_AGGRESSION / 4) as usize] = cx.guests["thiscall0"].entry();
     let mut civ = Sparse::new((CIV_SIZE * 2) as usize);
     let vtable = place(cx, &le_words(words))?;
-    let title = place(cx, b"Leader\0")?;
     for i in 0..2 {
         let at = CIV_SIZE * i;
         civ.put_u32(at as usize, vtable);
-        civ.put_u32((at + CIV_TITLE) as usize, title);
-        // (The title's field is the gender's too, CIV_LEADER_GENDER: this write is the one that stays.)
         let gender = cx.rng.randrange_to(2);
         civ.put_u32((at + CIV_LEADER_GENDER) as usize, gender);
     }

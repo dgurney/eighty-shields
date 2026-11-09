@@ -1566,9 +1566,8 @@ fn air(cx: &mut Cx) -> R<()> {
         let counts = place(cx, &bytes)?;
         cx.st.write32(players + PLAYER_SIZE * k + PLAYER_UNIT_TYPE_COUNTS, counts);
     }
-    let mut at = 0;
     for t in 0..r.n {
-        at = r.types + uq::TYPE_SIZE * t;
+        let at = r.types + uq::TYPE_SIZE * t;
         cx.st.write32(at + TYPE_POPULATION_COST, cx.rng.choice(&[0, 0, 1, 2]));
         // Kings, and ships that sink at sea or in the ocean, now and then.
         let mut abilities = read32(cx.st, at + uq::TYPE_ABILITIES);
@@ -1596,9 +1595,10 @@ fn air(cx: &mut Cx) -> R<()> {
         let terrain = read32(cx.st, t + TILE_TERRAIN) & !0xF000;
         let v = terrain | cx.rng.choice(&[SEA_TERRAIN, OCEAN, JUNGLE]) << 12;
         cx.st.write32(t + TILE_TERRAIN, v);
-        // `at` is the last type of the loop above.
+        // Now and then of the air class: an air unit at sea is on a carrier.
         if cx.rng.random() < 0.3 {
-            cx.st.write32(at + uq::TYPE_UNIT_CLASS, AIR_CLASS);
+            let own = read32(cx.st, q.unit + uq::UNIT_TYPE);
+            cx.st.write32(r.types + uq::TYPE_SIZE * own + uq::TYPE_UNIT_CLASS, AIR_CLASS);
         }
     }
     let mut around = neighbours(q.x, q.y);
@@ -1735,7 +1735,10 @@ fn found(cx: &mut Cx) -> R<()> {
     // The city list with room, its free slots on its free list; the cities' names, grace, timers (the vector of
     // none, of fewer than the buildings, as many or more) and population; the cities' vtable with the AI's unit
     // types, which the stub's new city (HUT_CITY) has too.
-    let items: Vec<i64> = cities.iter().map(|a| if cx.rng.random() < 0.1 { 0 } else { a + ITEM }).collect();
+    // The unit's owner keeps its capital in the list, which the AI's moves look up unchecked
+    // (unit_ai_naval_transport).
+    let capital = read32(cx.st, players + PLAYER_SIZE * query(cx.ctx).owner + 0x2C);
+    let items: Vec<i64> = cities.iter().enumerate().map(|(i, a)| if i as i64 != capital && cx.rng.random() < 0.1 { 0 } else { a + ITEM }).collect();
     list_of(cx, cx.places["city_list"], &items)?;
     let vtable = city_vtable(cx, &[(BEST_UNIT_SLOT, "thiscall0"), (DEFENDER_SLOT, "thiscall2")])?;
     let hut = read32(cx.st, HUT_CITY);

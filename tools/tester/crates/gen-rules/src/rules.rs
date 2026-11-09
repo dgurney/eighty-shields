@@ -690,10 +690,8 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             stream(cx, &data)?
         }
         "biq-unread" => {
-            let (count, total) = match cx.ctx.get::<IntListStream>() {
-                Some(s) => (s.0, s.1),
-                None => (cx.rng.randrange_to(4), 0),
-            };
+            let s = cx.ctx.get::<IntListStream>().expect("a biq-unread needs its int-list-stream");
+            let (count, total) = (s.0, s.1);
             let e = match edge {
                 Some(e) => e as i64,
                 None => cx.rng.randrange_to(UNREAD_EDGES + 2),
@@ -745,7 +743,9 @@ pub fn module() -> Module {
         ],
         numeric: vec![("record-count", &RECORD_COUNT_EDGES), ("resource-count", &RESOURCE_COUNT_EDGES)],
         numeric_fn: Some(numeric),
-        looping: Some(Loop::First(&[])),
+        // The scenario first: a section's stream is of the scenario's version; the stream before its
+        // read's count.
+        looping: Some(Loop::First(&["rules-scenario", "int-list-stream"])),
         value: Some(value),
         ..Module::default()
     }

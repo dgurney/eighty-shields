@@ -638,14 +638,14 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>, shown: bool) -> R<i64> {
     );
     t.governments = place_sparse(cx, &govs)?;
     uq::scenario_array(cx, "governments", t.governments, GOVS);
-    // The AI also reads these tile and trade modifiers when comparing governments; they are booleans in the
-    // editor.
+    // The AI also reads its transition flag and these tile and trade modifiers when comparing governments;
+    // they are booleans in the editor.
     for i in 0..GOVS {
         let g = t.governments + GOV_SIZE * i;
-        let v = cx.rng.randrange_to(2);
-        cx.st.write32(g + 0x10, v);
-        let v = cx.rng.randrange_to(2);
-        cx.st.write32(g + 0x1C, v);
+        for field in [0x10, 0x1C, 0x20] {
+            let v = cx.rng.randrange_to(2);
+            cx.st.write32(g + field, v);
+        }
     }
     // The difficulties' optimal cities and corruption, and the world sizes' optimal cities, as the editor's
     // limits give them (data/limits.toml).

@@ -704,7 +704,7 @@ fn tribe(rng: &mut Random, owner_: i64) -> i64 {
 pub fn city_ids(rng: &mut Random, n: i64) -> Vec<u8> {
     let mut out = Vec::with_capacity(4 * n.max(1) as usize);
     for _ in 0..n.max(1) {
-        let v = if rng.random() < 0.8 { rng.randrange_to(CITIES) } else { rng.randrange(-1, 2 * CITIES) };
+        let v = if rng.random() < 0.8 { rng.randrange_to(CITIES) } else { -1 };
         out.extend_from_slice(&(v as i32).to_le_bytes());
     }
     out
@@ -1250,6 +1250,7 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
     }
     let armies: Vec<i64> = army_of.iter().filter(|(_, a)| *a).map(|(t, _)| *t).collect();
     let transports = cx.rng.random() < 0.35;
+    let first_other = stack.len();
     for _ in 0..cx.rng.randrange_to(if transports { 4 } else { 3 }) {
         let other = rest.remove(0);
         let any = cx.rng.randrange(-1, UNIT_IDS + 2);
@@ -1354,7 +1355,7 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
         let carriers: Vec<i64> = (0..ntypes).filter(|t| *t != own).collect();
         let carrier = cx.rng.choice(&carriers);
         let restricted = 1 << ARMY | 1 << 8 | 1 << 0x0E | 1 << 0x18 | 1 << 0x17;
-        for other in stack.iter().skip(members as usize + 1) {
+        for other in &stack[first_other..] {
             put32(unit_mut(&mut units, *other), UNIT_TYPE, carrier);
         }
         let t = types + TYPE_SIZE * carrier;
@@ -1542,7 +1543,7 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
         let (n, shared) = (BATTLE_LABELS / 4, 4);
         let mut texts = Vec::new();
         for k in 0..n + shared {
-            texts.extend_from_slice(format!("L{:03x}\0\0\0", 4 * k).as_bytes());
+            texts.extend_from_slice(format!("L{:03x}\0\0\0\0", 4 * k).as_bytes());
         }
         let texts = place(cx, &texts)?;
         let table = le_words((0..LABELS_REACH / 4).map(|k| texts + 8 * if k < n { k } else { n + k % shared }));
@@ -1913,20 +1914,15 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
 }
 
 fn game_setup(cx: &mut Cx, edge: Option<usize>) -> Result<Val, GenError> {
-    let e = match edge {
-        Some(e) => e,
-        None => cx.rng.randrange_to(SETUP_COUNTS.len() as i64) as usize,
-    };
     let count = match edge {
-        Some(_) => SETUP_COUNTS[e],
+        Some(e) => SETUP_COUNTS[e],
         None => cx.rng.choice(&[0, 1, 2, 3, 3, 32]),
     };
-    let n = if count < 0x80000000 { count } else { 0 };
-    let civ_ids: Vec<i64> = (0..n).map(|_| cx.rng.randrange_to(8)).collect();
+    let civ_ids: Vec<i64> = (0..count).map(|_| cx.rng.randrange_to(8)).collect();
     let mut data = Sparse::new(0x14);
     let civs_at = place(cx, &or_empty(le_words(civ_ids.iter().copied())))?;
-    let mut alliances = Vec::with_capacity(n.max(1) as usize);
-    for _ in 0..n.max(1) {
+    let mut alliances = Vec::with_capacity(count.max(1) as usize);
+    for _ in 0..count.max(1) {
         alliances.push(cx.rng.choice(&[0, 1, 2, M32]));
     }
     let alliances_at = place(cx, &le_words(alliances))?;

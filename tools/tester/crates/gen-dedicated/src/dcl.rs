@@ -799,7 +799,7 @@ fn dcl_tests(core: &mut Gen) -> Vec<Test> {
     let plain = par_map(files.len(), jobs, |k| decode(&tables, &codes, &files[k].data));
     let dir = core.data_dir.join("dcl");
     for (f, plain) in files.iter().zip(plain) {
-        let name = corpus::basename(&f.path).to_owned();
+        let name = f.name.clone();
         let key = f.hex();
         let packed: Arc<str> = Arc::from(dir.join(format!("{key}.dcl")).to_str().unwrap());
         let case = Case { fun: Fun::Explode, data: Input::File(packed, f.data.clone()), chunk: 0, mode: BINARY, dict_size: 0x1000 };

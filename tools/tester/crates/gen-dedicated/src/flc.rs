@@ -938,7 +938,7 @@ fn flc_tests(core: &mut Gen) -> Vec<Test> {
     let mut cases: Vec<(String, Arc<Vec<Case>>)> = vec![("edge cases".to_owned(), Arc::new(edge_cases(&mut rng)))];
     let dir = core.data_dir.join("flc");
     for f in corpus::scan(&core.corpus, corpus_wanted, corpus_keep) {
-        cases.push((corpus::basename(&f.path).to_owned(), Arc::new(vec![corpus_case(&f, &dir)])));
+        cases.push((f.name.clone(), Arc::new(vec![corpus_case(&f, &dir)])));
     }
     let world = Arc::new(World {
         mapped_file_vtable: at["mapped_file_vtable"],

@@ -826,13 +826,13 @@ fn edge_cases(rng: &mut Random, at: &Places) -> Vec<(String, Case)> {
     cases.push(("global reader".to_owned(), Case::new(files_.clone(), &s)));
     // The search path: found in each folder, in none, with a drive, the buffer itself; and fopen along it.
     let search_files = vec![
-        file(b"s\\t\\a.txt", b"#K\r\nsearch\r\n", 13),
-        file(b"b\\t\\b.txt", b"#K\r\nbase\r\n", 11),
-        file(b"l\\t\\c.txt", b"#K\r\nlast\r\n", 11),
-        file(b"t\\d.txt", b"#K\r\nhere\r\n", 11),
-        file(b"C:\\d.txt", b"#K\r\ndrive\r\n", 12),
-        file(b"s\\t\\d.txt", b"#K\r\nfirst\r\n", 12),
-        file(b"l\\t\\d.txt", b"#K\r\nlast d\r\n", 13),
+        file(b"s\\t\\a.txt", b"#K\r\nsearch\r\n", 12),
+        file(b"b\\t\\b.txt", b"#K\r\nbase\r\n", 10),
+        file(b"l\\t\\c.txt", b"#K\r\nlast\r\n", 10),
+        file(b"t\\d.txt", b"#K\r\nhere\r\n", 10),
+        file(b"C:\\d.txt", b"#K\r\ndrive\r\n", 11),
+        file(b"s\\t\\d.txt", b"#K\r\nfirst\r\n", 11),
+        file(b"l\\t\\d.txt", b"#K\r\nlast d\r\n", 12),
     ];
     let v = |b: &[u8]| b.to_vec();
     // The last: a search folder that the name runs past the search buffer from.
