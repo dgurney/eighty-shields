@@ -103,6 +103,16 @@ issue = 301
 code = [[0x0063a5d0, 0x0063acb0], [0x00648510, 0x006486d0]]
 unreachable = [0x0063a5d0]
 
+# A city row's other form on the military advisor's screen, one unit's picture.
+# Its only call (0x00572561) runs when 0x00572340's third argument is 0, and
+# the only call of that function (0x00572293) pushes 1; neither function's
+# address is stored anywhere in the image.
+[libraries.military_city_unit]
+title = "Unused military advisor row"
+issue = 276
+code = [[0x00573b20, 0x00573d27]]
+unreachable = [0x00573b20]
+
 # The older engine network/voice managers have no producer. The three
 # UI bridges and the poll callback retain their live zero-manager paths.
 # Their manager cell 0x00cccbc8 has no store, and the four unreachable

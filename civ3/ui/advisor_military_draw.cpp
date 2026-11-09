@@ -339,7 +339,7 @@ void military_advisor_draw_city_row(rc::Cpu& c, uint32_t self, City city, int32_
 	// The original's third argument picks another drawing, 0x00573b20, by its
 	// only call (0x00572561, under the test at 0x0057254e). Its only caller
 	// (the call at 0x00572293) always pushes 1, so that code never runs and
-	// this one doesn't call it. The same caller shows only rows that pass
+	// is dropped (areas.toml). The same caller shows only rows that pass
 	// `seen`, so the original's byte that `more` stands for (frame +0x13) is
 	// always set before it is read.
 	bool more = scroll > 0;
