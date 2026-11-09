@@ -11,6 +11,21 @@ use civ3_gen::harness::M32;
 
 const REG_NAMES: [&str; 8] = h::REG_NAMES;
 
+/// The copies of game functions of all the tests, as the driver's run of them will have
+/// them (driver_test); None if two of them overlap.
+pub fn zones(tests: &[Test]) -> Option<Vec<civ3_engine::dbt::context::Zone>> {
+    let mut seen = std::collections::BTreeMap::new();
+    for t in tests.iter().filter(|t| t.keeps.is_some()) {
+        for s in h::copies_of(&t.snip) {
+            let (_, entry_off, size) = s.copy_of.unwrap();
+            seen.insert(((s.entry() - entry_off) as u32, size as u32), s.entry() as u32);
+        }
+    }
+    let zones: Vec<civ3_engine::dbt::context::Zone> =
+        seen.into_iter().map(|((base, size), entry)| civ3_engine::dbt::context::Zone { base, size, entry }).collect();
+    zones.windows(2).all(|z| z[0].base + z[0].size <= z[1].base).then_some(zones)
+}
+
 fn reg_index(name: &str) -> u32 {
     REG_NAMES.iter().position(|r| *r == name).unwrap_or_else(|| panic!("no register {name}")) as u32
 }

@@ -304,7 +304,7 @@ impl Runner {
     fn new(prog: &Program, sites: impl Iterator<Item = u32>) -> Runner {
         let (code_fd, size) = driver::code_file(&prog.img.mem);
         let base = prog.img.base;
-        let layout = Layout { code_base: base, code_fd, code_size: size, fs_base: 0, regions: [Vec::new(), Vec::new()], image: Vec::new() };
+        let layout = Layout { code_base: base, code_fd, code_size: size, fs_base: 0, regions: [Vec::new(), Vec::new()], image: Vec::new(), zones: None };
         driver::setup(layout, Box::new(TextSink::new()));
         let gl = driver::g();
         // A wild pointer stops a run, as it does on a map of only these regions.

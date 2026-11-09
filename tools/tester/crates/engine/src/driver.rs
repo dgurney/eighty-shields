@@ -33,6 +33,7 @@ use std::os::raw::{c_char, c_int};
 use std::time::{Duration, Instant};
 
 use crate::compare::{Final, Sides, diff, to_f80};
+use crate::dbt::context::Zone;
 use crate::dbt::{Engine, Mode, Stop, X87};
 use crate::fillcheck::{Apart, FillCounts, FillDiff, FillRun, FillTrace, SECOND_FILL, compare_fills, traced_copies, traced_masked, where_apart};
 use crate::folds::Folds;
@@ -78,6 +79,8 @@ pub struct Globals {
     pub second_fill: FillRun,
     /// The region pages of the running state, sorted.
     pub state_pages: Vec<u32>,
+    /// Whether the engine has the zones.
+    pub sparse_events: bool,
     pub engine: Box<Engine>,
     pub folds: Box<Folds>,
     pub code_base: u32,
@@ -378,7 +381,10 @@ pub fn mode_of(t: &Test, gl: &Globals, trace: bool) -> Mode {
         log_writes: writes,
         trace,
         print: gl.cfg.print,
+        sparse_blocks: false,
     };
+    // Those without the zones, and those that look at each block, have every event.
+    mode.sparse_blocks = mode.log_blocks && gl.sparse_events && !gl.folds.reaches_any() && !trace;
     if trace {
         mode.cover = false;
         mode.log_blocks = true;
@@ -855,6 +861,9 @@ pub struct Layout {
     /// and the words of a region don't depend on which.
     pub regions: [Vec<(u32, u32)>; 2],
     pub image: Vec<(u32, Vec<u8>)>,
+    /// The copies of game functions of all the tests this process may run, by base, each
+    /// once; None where that is not known or they overlap, which runs every block's event.
+    pub zones: Option<Vec<Zone>>,
 }
 
 /// A memory file with `code`, in whole pages.
@@ -926,7 +935,9 @@ pub fn setup(layout: Layout, sink: Box<dyn Sink>) {
 
     let side_ptr: *mut Side = &mut *reference;
     let fill_ptr: *mut Fill = &mut *fill;
-    let engine = Engine::new(code, code_base, fs_base, side_ptr, fill_ptr);
+    let mut engine = Engine::new(code, code_base, fs_base, side_ptr, fill_ptr);
+    let sparse_events = layout.zones.is_some();
+    engine.zones = layout.zones.unwrap_or_default();
 
     let cfg = Config {
         show: std::env::var("DIFFTEST_SHOW").ok().and_then(|v| v.parse().ok()).unwrap_or(4),
@@ -949,6 +960,7 @@ pub fn setup(layout: Layout, sink: Box<dyn Sink>) {
         first_fill: FillRun::default(),
         second_fill: FillRun::default(),
         state_pages: Vec::new(),
+        sparse_events,
         engine,
         folds: Box::new(Folds::new(reaches)),
         code_base,
@@ -1046,6 +1058,7 @@ fn run_text(path: &str, max_print: u32) -> i32 {
                         fs_base: hx(word(2)) as u32,
                         regions: [regions.clone(), regions],
                         image: std::mem::take(&mut image),
+                        zones: None,
                     },
                     Box::new(TextSink::new()),
                 );

@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use iced_x86::{Decoder, DecoderOptions, InstructionInfoFactory, OpAccess, OpKind, Register};
 
-use super::context::{Context, Mode, Stop, Watch};
+use super::context::{Context, Mode, Stop, Watch, Zone};
 use super::translate::{
     COVER_PAGES, HELP_CPUID, HELP_FLDENV, HELP_FRSTOR, HELP_KIND, HELP_LDMXCSR, HELP_PRINT, HELP_STRING, HELP_TRAP,
     HELP_UNSUPPORTED, HELP_WATCH, StringKind, StringOp, Translations, Translator,
@@ -176,6 +176,8 @@ pub struct Engine {
     /// The blocks the run ran, the way in included.
     pub blocks: u64,
     pub watch: Watch,
+    /// The copies of game functions of all the process's tests, by base.
+    pub zones: Vec<Zone>,
     /// EFLAGS at a run's start.
     pub entry_flags: u64,
     running: bool,
@@ -222,6 +224,7 @@ impl Engine {
             eip: 0,
             blocks: 0,
             watch: Watch::default(),
+            zones: Vec::new(),
             entry_flags: 0x202,
             running: false,
         });
@@ -250,6 +253,7 @@ impl Engine {
                 out_size: HOST_CODE,
                 used: 0,
                 starts: HashMap::new(),
+                bodies: HashMap::new(),
                 tbs: Vec::new(),
                 sites: Vec::new(),
                 ops: Vec::new(),
@@ -261,7 +265,7 @@ impl Engine {
 
     fn translate(&mut self, guest: u32) -> u64 {
         let t = self.translations[self.current].as_mut().expect("translations of the mode");
-        Translator::new(t, self.code, self.code_base, self.fs_base, &self.watch).translate(guest)
+        Translator::new(t, self.code, self.code_base, self.fs_base, &self.watch, &self.zones).translate(guest)
     }
 
     fn in_code(&self, a: u32) -> bool {

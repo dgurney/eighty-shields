@@ -17,10 +17,13 @@ pub struct Mode {
     pub trace: bool,
     /// Prints each instruction with the registers (DIFFTEST_TRACE).
     pub print: bool,
+    /// With `log_blocks`: leaves out the blocks that only Folds reads and that change
+    /// nothing for it (Zone), which are most of a run's events.
+    pub sparse_blocks: bool,
 }
 
 impl Mode {
-    pub const COUNT: usize = 32;
+    pub const COUNT: usize = 64;
 
     pub fn index(self) -> usize {
         self.cover as usize
@@ -28,11 +31,24 @@ impl Mode {
             | (self.log_writes as usize) << 2
             | (self.trace as usize) << 3
             | (self.print as usize) << 4
+            | (self.sparse_blocks as usize) << 5
     }
 
     pub fn of_index(k: usize) -> Self {
-        Self { cover: k & 1 != 0, log_blocks: k & 2 != 0, log_writes: k & 4 != 0, trace: k & 8 != 0, print: k & 16 != 0 }
+        Self { cover: k & 1 != 0, log_blocks: k & 2 != 0, log_writes: k & 4 != 0, trace: k & 8 != 0, print: k & 16 != 0, sparse_blocks: k & 32 != 0 }
     }
+}
+
+/// A copy of a game function, of any test of the process. A run's events tell Folds of
+/// the block it enters when its copy or frame may change. One that a direct jump reaches
+/// from a block that leaves esp as it found it, within the same zone, and that is no copy's
+/// entry, cannot change them: Folds would find that it stays in its copy or the code
+/// between copies, with the same esp as the block before, which it has looked at.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Zone {
+    pub base: u32,
+    pub size: u32,
+    pub entry: u32,
 }
 
 /// What a check asks of its runs beyond the tests' instrumentation. By default

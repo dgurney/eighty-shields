@@ -435,6 +435,7 @@ pub struct Plan<'a> {
     pub code_base: u32,
     pub fs_base: u32,
     pub regions: [Vec<(u32, u32)>; 2],
+    pub zones: Option<Vec<civ3_engine::dbt::context::Zone>>,
     /// Where to keep the specs of the tests whose group or description this
     /// matches, for debugging; the layout's lines come first.
     pub keep: Option<KeepSpecs>,
@@ -471,6 +472,7 @@ fn worker(plan: &Plan, patches: &mut Patches, shared: &Shared, index: usize, sta
             fs_base: plan.fs_base,
             regions: plan.regions.clone(),
             image: plan.image.clone(),
+            zones: plan.zones.clone(),
         },
         unsafe { Box::from_raw(sink) },
     );

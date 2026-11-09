@@ -392,6 +392,7 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
         code_base: h::CODE_BASE as u32,
         fs_base: h::FS_BASE as u32,
         regions: [small, big],
+        zones: conv::zones(&tests),
         keep,
         planted: planted_runs,
     };

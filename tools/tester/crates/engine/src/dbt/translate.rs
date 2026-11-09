@@ -16,7 +16,7 @@ use iced_x86::{
 
 use super::context::{
     LOG_BLOCK, LOG_EIP, LOG_FLOAT, LOG_RANGE, LOG_READ, LOG_WRITE, Mode, OFF_ARG, OFF_BASE, OFF_CW_TEMP, OFF_GUEST_CW,
-    OFF_GUEST_MXCSR, OFF_HELPER, OFF_HELPER_RSP, OFF_UNBASE, OFF_VIRTUAL_FLAGS, Watch,
+    OFF_GUEST_MXCSR, OFF_HELPER, OFF_HELPER_RSP, OFF_UNBASE, OFF_VIRTUAL_FLAGS, Watch, Zone,
 };
 
 const AC: u32 = 0x40000;
@@ -103,6 +103,8 @@ pub struct Translations {
     pub out_size: usize,
     pub used: usize,
     pub starts: HashMap<u32, u32>,
+    /// With Mode::sparse_blocks: where a block goes on after its event.
+    pub bodies: HashMap<u32, u32>,
     /// By host address.
     pub tbs: Vec<Tb>,
     pub sites: Vec<StringSite>,
@@ -118,12 +120,18 @@ pub struct Translator<'a> {
     code_base: u32,
     fs_base: u32,
     watch: &'a Watch,
+    /// By base.
+    zones: &'a [Zone],
     mode: Mode,
     out_base: u64,
-    fixups: Vec<(u32, u32)>,
+    /// (where the rel32 goes, the block it reaches, whether past its event)
+    fixups: Vec<(u32, u32, bool)>,
     work: Vec<u32>,
     /// A `jmp` ending what was written last, and its target's guest address.
     tail_jump: Option<(usize, u32)>,
+    /// The block being written, and whether it leaves esp as it found it.
+    block_start: u32,
+    block_keeps_esp: bool,
     factory: InstructionInfoFactory,
     encoder: Encoder,
 }
@@ -132,7 +140,7 @@ pub struct Translator<'a> {
 struct Short(usize);
 
 impl<'a> Translator<'a> {
-    pub fn new(t: &'a mut Translations, code: &'a [u8], code_base: u32, fs_base: u32, watch: &'a Watch) -> Self {
+    pub fn new(t: &'a mut Translations, code: &'a [u8], code_base: u32, fs_base: u32, watch: &'a Watch, zones: &'a [Zone]) -> Self {
         let out_base = t.out as u64;
         let mode = t.mode;
         Self {
@@ -141,11 +149,14 @@ impl<'a> Translator<'a> {
             code_base,
             fs_base,
             watch,
+            zones,
             mode,
             out_base,
             fixups: Vec::new(),
             work: Vec::new(),
             tail_jump: None,
+            block_start: 0,
+            block_keeps_esp: false,
             factory: InstructionInfoFactory::new(),
             encoder: Encoder::new(64),
         }
@@ -166,8 +177,8 @@ impl<'a> Translator<'a> {
             }
         }
         // Branches to blocks not translated when they were written.
-        for (at, target) in std::mem::take(&mut self.fixups) {
-            let to = self.t.starts[&target];
+        for (at, target, past_event) in std::mem::take(&mut self.fixups) {
+            let to = if past_event { self.t.bodies[&target] } else { self.t.starts[&target] };
             let rel = to as i64 - (at as i64 + 4);
             unsafe { self.t.out.add(at as usize).cast::<i32>().write_unaligned(rel as i32) };
         }
@@ -331,16 +342,34 @@ impl<'a> Translator<'a> {
         self.tail_jump = Some((at, target));
     }
 
+    /// The zone an address is in, and which of the gaps between zones where in none.
+    fn zone_of(&self, a: u32) -> (usize, bool) {
+        let k = self.zones.partition_point(|z| z.base <= a);
+        (k, k != 0 && a.wrapping_sub(self.zones[k - 1].base) < self.zones[k - 1].size)
+    }
+
+    /// Whether Folds has no need of the event of a block `target` that the block being
+    /// written runs into, or a rep's further iterations (Zone).
+    fn event_needless(&self, target: u32) -> bool {
+        let zone = self.zone_of(target);
+        self.mode.sparse_blocks
+            && self.block_keeps_esp
+            && zone == self.zone_of(self.block_start)
+            && !(zone.1 && self.zones[zone.0 - 1].entry == target)
+    }
+
     fn rel32(&mut self, target: u32) {
         let at = self.pos();
-        match self.t.starts.get(&target) {
+        let past_event = self.event_needless(target);
+        let known = if past_event { self.t.bodies.get(&target) } else { self.t.starts.get(&target) };
+        match known {
             Some(&to) => {
                 let rel = to as i64 - (at as i64 + 4);
                 self.raw(&(rel as i32).to_le_bytes());
             }
             None => {
                 self.raw(&[0; 4]);
-                self.fixups.push((at, target));
+                self.fixups.push((at, target, past_event));
                 self.work.push(target);
             }
         }
@@ -390,6 +419,12 @@ impl<'a> Translator<'a> {
     }
 
     fn block_prologue(&mut self, guest: u32, size: u32) {
+        // First, for a jump that needs no event to go past.
+        if self.mode.sparse_blocks {
+            self.log(LOG_BLOCK | guest, Register::ESP);
+            let body = self.pos();
+            self.t.bodies.insert(guest, body);
+        }
         // The limit's probe: a load from memory that reads as zero, which a
         // guard page ends. A load dirties nothing however long a run is.
         let lea = MemoryOperand::new(Register::R11, Register::None, 1, 1, 1, false, Register::None);
@@ -398,7 +433,7 @@ impl<'a> Translator<'a> {
         if self.mode.cover {
             self.cover(guest, size);
         }
-        if self.mode.log_blocks {
+        if self.mode.log_blocks && !self.mode.sparse_blocks {
             self.log(LOG_BLOCK | guest, Register::ESP);
         }
         self.must(&Instruction::with2(Code::Mov_r8_rm8, Register::R8L, Self::m(Register::R11, 0)).unwrap());
@@ -815,9 +850,20 @@ impl<'a> Translator<'a> {
         if self.mode.cover {
             self.cover(guest, len);
         }
-        if self.mode.log_blocks {
+        if self.mode.log_blocks && !self.event_needless(guest) {
             self.log(LOG_BLOCK | guest, Register::ESP);
         }
+    }
+
+    /// Whether the instructions leave esp as they found it.
+    fn keep_esp(&mut self, insns: &[Instruction]) -> bool {
+        insns.iter().all(|i| {
+            !i.is_invalid()
+                && !self.factory.info(i).used_registers().iter().any(|r| {
+                    matches!(r.register(), Register::ESP | Register::SP)
+                        && matches!(r.access(), OpAccess::Write | OpAccess::CondWrite | OpAccess::ReadWrite | OpAccess::ReadCondWrite)
+                })
+        })
     }
 
     fn block(&mut self, guest: u32) {
@@ -840,11 +886,13 @@ impl<'a> Translator<'a> {
         if let Some((at, target)) = self.tail_jump.take()
             && target == guest
             && at + 5 == self.t.used
-            && self.fixups.last() == Some(&(at as u32 + 1, guest))
+            && self.fixups.last() == Some(&(at as u32 + 1, guest, false))
         {
             self.fixups.pop();
             self.t.used = at;
         }
+        self.block_start = guest;
+        self.block_keeps_esp = self.mode.sparse_blocks && self.keep_esp(&insns);
         let start = self.pos();
         self.t.starts.insert(guest, start);
         unsafe { *self.t.table.add(guest as usize) = self.out_base + start as u64 };
