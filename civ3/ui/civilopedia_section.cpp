@@ -8,6 +8,7 @@
 #include "civ3/override.h"
 #include "civ3/ui/civilopedia_entry.h"
 #include "civ3/ui/civilopedia_form.h"
+#include "civ3/ui/civilopedia_page.h"
 
 CIV3_HAND_WRITTEN(list_part_set_bounds_rect);
 CIV3_HAND_WRITTEN(list_set_alternate_text_style);
@@ -28,7 +29,7 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
+using namespace civilopedia_page;
 
 Civilopedia the_form(rc::Cpu& c) { return {c, globals::civilopedia}; }
 
@@ -64,10 +65,9 @@ constexpr uint32_t small_icons[0x11] = {
     globals::str_civilopedia_lux_small,       globals::str_civilopedia_resources_small,
     globals::str_civilopedia_resources_small};
 
-uint32_t icon_of(CivilopediaSection self, const uint32_t (&icons)[0x11]) {
-	const uint32_t number = u32(self.entry().record());
-	return number <= 0x10 ? icons[number] : 0;
-}
+// The title's green and the small picture's red, each in the display's two
+// formats.
+constexpr uint32_t green565 = 0x80008000, green555 = 0x80004000, red565 = 0x8000f800, red555 = 0x80007c00;
 
 } // namespace
 
@@ -107,6 +107,9 @@ CivilopediaSection civilopedia_section_construct(rc::Cpu& c, CivilopediaSection 
 	e.more_lines() = 0;
 	self.paged() = 0;
 	self.listed() = 0;
+	// The original leaves this as the heap had it, and its first choice
+	// reads it (docs/re/departures.md, "A section's head's chosen row").
+	self.chosen() = -1;
 	// Its name and key copied whole, then cut to their fields.
 	copy_str(c, e.name().addr, name.addr);
 	rc::wr8(c.mem, e.name().addr + 0x3f, 0);
@@ -126,7 +129,8 @@ void civilopedia_section_destruct(rc::Cpu& c, CivilopediaSection self) {
 	e.vtable() = globals::civilopedia_section_vtable;
 	self.paged() = 0;
 	self.listed() = 0;
-	civilopedia::free_texts(c, e);
+	free_texts(c, e);
+	free_allowed(c, e);
 	const uint32_t list = self.list().addr;
 	direct<list_box_clear>(c, self.list().box());
 	call_method(c, civ3_tagged_list_box_destruct, list + list_form_at);
@@ -149,7 +153,7 @@ void civilopedia_section_choose(rc::Cpu& c, int32_t id) {
 		return;
 	}
 	self.paged() = 1;
-	self.page() = civilopedia::first_letter(c, form.entry(id).name().addr);
+	self.page() = civilopedia_first_letter(c, form.entry(id).name().addr);
 	self.chosen() = id;
 	form.step()->page() = self.page();
 	direct<civilopedia_draw_alphabet>(c, form);
@@ -164,7 +168,9 @@ void civilopedia_section_page(rc::Cpu& c, CivilopediaSection self) {
 	const Civilopedia form = the_form(c);
 	const CivilopediaEntry e = self.entry();
 	const ListBox list = self.list().box();
-	civilopedia::draw_head(c, depth, e, true, 0x43);
+	const Page p(c, depth);
+	p.head(e, green565, green555);
+	p.plain_blue_links();
 	if (form.step()->page() != 0) {
 		self.paged() = 1;
 		self.page() = static_cast<int8_t>(form.step()->page());
@@ -174,7 +180,7 @@ void civilopedia_section_page(rc::Cpu& c, CivilopediaSection self) {
 	int32_t rows = -1, row = 0, last = -1, chosen = -1;
 	bool found = false;
 	const auto count = [&](int32_t id, CivilopediaEntry entry) {
-		const int8_t letter = civilopedia::first_letter(c, entry.name().addr);
+		const int8_t letter = civilopedia_first_letter(c, entry.name().addr);
 		++rows;
 		if (self.paged() && letter >= self.page() && !found) {
 			self.page() = letter;
@@ -238,7 +244,7 @@ void civilopedia_section_page(rc::Cpu& c, CivilopediaSection self) {
 		}
 	}
 	if (self.paged() && !found) {
-		self.page() = civilopedia::first_letter(c, form.entry(last).name().addr);
+		self.page() = civilopedia_first_letter(c, form.entry(last).name().addr);
 		row = rows - 1;
 		chosen = last;
 	}
@@ -260,17 +266,25 @@ void civilopedia_section_page(rc::Cpu& c, CivilopediaSection self) {
 	if (!self.listed()) self.listed() = 1;
 }
 
+// As civilopedia_page::draw_file, but the sprite is released before the
+// surface.
 void civilopedia_section_picture(rc::Cpu& c, CivilopediaSection self, int32_t x, int32_t y) {
-	civilopedia::draw_picture(c, 0x2f4, c.esp - 0x2c4, c.esp - 0x2f0, icon_of(self, large_icons), 0x80, the_form(c).surface(),
-	                          x + 1, y + 1, true);
+	constexpr uint32_t depth = icon_depth;
+	const uint32_t surface = c.esp - icon_surface_at, sprite = c.esp - icon_sprite_at;
+	method_at(c, depth, civ3_surface_construct, surface);
+	method_at(c, depth, civ3_sprite_construct, sprite);
+	method_at(c, depth, civ3_surface_init, surface, {0x80, 0x80, 0, 1, 0, 0});
+	cut_whole(c, depth, surface, sprite, large_icons[u32(self.entry().record())]);
+	method_at(c, depth, civ3_sprite_draw, sprite, {form_surface(c), u32(x + 1), u32(y + 1), 0});
+	method_at(c, depth, civ3_sprite_release, sprite);
+	method_at(c, depth, civ3_surface_release, surface);
+	end_sprite(c, depth, sprite);
+	method_at(c, depth, civ3_surface_destruct, surface);
 }
 
 void civilopedia_section_icon(rc::Cpu& c, CivilopediaSection self, int32_t x, int32_t y, uint32_t form) {
-	constexpr uint32_t depth = 0x2fc;
-	const uint32_t surface = c.esp - 0x2c4, sprite = c.esp - 0x2f0;
-	civilopedia::draw_icon_square(c, depth, form, x, y);
-	civilopedia::draw_picture(c, depth, surface, sprite, icon_of(self, small_icons), 0x20, form ? form + Form::surface_at : 0,
-	                          x + 2, y + 2, false);
+	small_ground(c, form, x, y, red565, red555);
+	draw_file_sized(c, small_icons[u32(self.entry().record())], 0x20, window_surface(form), x + 2, y + 2);
 }
 
 void civilopedia_section_leave(rc::Cpu& c, CivilopediaSection self) {

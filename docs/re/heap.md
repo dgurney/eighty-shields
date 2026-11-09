@@ -141,6 +141,13 @@ The readers by what they read:
   keep what the heap held, which is why the path's bytes reach the saves.
   Where it is 0x10, the unit of the player whose turn it is takes the go-to's
   branch. A later heap has to keep the dword's value, or that it is neither.
+- **A Civilopedia section's head's chosen row** (`+0x134`). The list's
+  callback of a choice (0x004d5ed0) compares the row's entry with it at
+  0x004d5ee4, and for the first choice in a head never left it is the
+  heap's: the constructor (0x004d5c30) does not set it. Where it happens to
+  be the row's entry, the list closes and the entry opens. The hand-written
+  constructor sets it to none (`docs/re/departures.md`, "A section's head's
+  chosen row"), so a later heap has nothing to keep for it.
 
 The others don't depend on what they read:
 

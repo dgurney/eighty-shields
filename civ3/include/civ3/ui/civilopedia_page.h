@@ -147,16 +147,21 @@ struct Page {
 	int32_t wrapped(uint32_t text, int32_t x, int32_t y, int32_t width) const {
 		return s32(method_at(c, depth, civ3_surface_draw_wrapped_at, surface, {text, u32(x), u32(y), u32(width)}));
 	}
-	// An entry's paragraphs down the page from `x`: each wrapped, or fitted
-	// where it starts with '^', without it unless `keep_caret`.
-	void paragraphs(Field<uint32_t> lines, Field<int32_t> count, bool keep_caret = false, int32_t x = 0x36) const {
-		int32_t y = 0x77;
+	// An entry's paragraphs down the page from (x, y): each wrapped, or
+	// fitted where it starts with '^', without it unless `keep_caret`. The y
+	// after them.
+	int32_t paragraphs_from(int32_t x, int32_t y, Field<uint32_t> lines, Field<int32_t> count, bool keep_caret) const {
 		for (int32_t i = 0; i < count; ++i) {
 			const uint32_t line = rc::rd32(c.mem, lines + 4 * u32(i));
 			const bool fitted = rc::rd8(c.mem, line) == '^';
 			y = s32(method_at(c, depth, fitted ? civ3_surface_draw_text_fit : civ3_surface_draw_wrapped_at, surface,
 			                  {fitted && !keep_caret ? line + 1 : line, u32(x), u32(y), 0x1a3}));
 		}
+		return y;
+	}
+	// The same from the page's top.
+	void paragraphs(Field<uint32_t> lines, Field<int32_t> count, bool keep_caret = false, int32_t x = 0x36) const {
+		paragraphs_from(x, 0x77, lines, count, keep_caret);
 	}
 
 	// "<label>: <number>".
@@ -202,16 +207,21 @@ struct Page {
 		add_link(place, x, y);
 	}
 
-	// The page's head: the bar of the entry's kind, its large picture, and
-	// its name at `name_y` in the title's colour (the one of the display's
-	// format).
-	void head(CivilopediaEntry self, uint32_t rgb565_colour, uint32_t rgb555_colour, int32_t name_y = 0x43) const {
-		draw_sprite(pedia.bars()[u32(self.kind())], 0x1a, 0x3c);
-		virtual_at(c, depth, self.addr, CivilopediaEntry::picture_slot, {0x20a, 0x30});
+	// The bar of the entry's kind, and its name on it at `y` in the title's
+	// colour (the one of the display's format).
+	void bar(CivilopediaEntry self) const { draw_sprite(pedia.bars()[u32(self.kind())], 0x1a, 0x3c); }
+	void title(CivilopediaEntry self, uint32_t rgb565_colour, uint32_t rgb555_colour, int32_t y) const {
 		text_colour(rgb565() ? rgb565_colour : rgb555_colour);
-		text_in(font(title_font), self.name().addr, 0x33, name_y);
+		text_in(font(title_font), self.name().addr, 0x33, y);
 		rgb565();
 		text_colour(black);
+	}
+	// The page's head: the bar, the entry's large picture and its name at
+	// `name_y`.
+	void head(CivilopediaEntry self, uint32_t rgb565_colour, uint32_t rgb555_colour, int32_t name_y = 0x43) const {
+		bar(self);
+		virtual_at(c, depth, self.addr, CivilopediaEntry::picture_slot, {0x20a, 0x30});
+		title(self, rgb565_colour, rgb555_colour, name_y);
 	}
 
 	// The entry's two texts read from the texts' file, where either is not
@@ -330,18 +340,22 @@ inline void end_sprite(rc::Cpu& c, uint32_t depth, uint32_t sprite) {
 	method_at(c, depth, civ3_sprite_release, sprite);
 }
 
-// A picture file drawn whole at (x, y) of `target`.
-inline void draw_file(rc::Cpu& c, uint32_t name, uint32_t target, int32_t x, int32_t y) {
+// A picture file drawn whole at (x, y) of `target`, read through a surface
+// of `side` pixels square.
+inline void draw_file_sized(rc::Cpu& c, uint32_t name, uint32_t side, uint32_t target, int32_t x, int32_t y) {
 	const uint32_t surface = c.esp - icon_surface_at, sprite = c.esp - icon_sprite_at;
 	method_at(c, icon_depth, civ3_surface_construct, surface);
 	method_at(c, icon_depth, civ3_sprite_construct, sprite);
-	method_at(c, icon_depth, civ3_surface_init, surface, {0x80, 0x80, 0, 1, 0, 0});
+	method_at(c, icon_depth, civ3_surface_init, surface, {side, side, 0, 1, 0, 0});
 	cut_whole(c, icon_depth, surface, sprite, name);
 	method_at(c, icon_depth, civ3_sprite_draw, sprite, {target, u32(x), u32(y), 0});
 	method_at(c, icon_depth, civ3_surface_release, surface);
 	method_at(c, icon_depth, civ3_sprite_release, sprite);
 	end_sprite(c, icon_depth, sprite);
 	method_at(c, icon_depth, civ3_surface_destruct, surface);
+}
+inline void draw_file(rc::Cpu& c, uint32_t name, uint32_t target, int32_t x, int32_t y) {
+	draw_file_sized(c, name, 0x80, target, x, y);
 }
 
 // A sprite drawn to a square of `size` at (x, y) of `target`, scaled from

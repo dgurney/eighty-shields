@@ -16,6 +16,7 @@ differs from the original and isn't listed here is a bug.
 | [The shade tables without a palette](#the-shade-tables-without-a-palette) | The explosions' palette PCX can't be opened | No colours | The number of tables |
 | [The military advisor's cursor](#the-military-advisors-cursor) | The pointer leaves the leaders' panel for no region | No region | The cursor's shape |
 | [The advisors' sorts past their bounds](#the-advisors-sorts-past-their-bounds) | No city passes the sort's bound | The first row | A stray -1 past the list |
+| [A section's head's chosen row](#a-sections-heads-chosen-row) | The first row chosen in the list of a Civilopedia section never left | Nothing chosen | The head's `chosen` until it is set |
 | [The diplomacy screen's feedback over its lists](#the-diplomacy-screens-feedback-over-its-lists) | Force feedback on, the mouse on a list's row while the two don't trade | No row | The feedback's effect |
 
 ## Adding a case
@@ -163,6 +164,25 @@ reasons cite these sections by title, so a renamed section means updating them t
   leftover past the list differs: the original's stray word (domestic) or dword (cultural) -1
   in the screen's memory.
 - **Known:** `domestic_advisor_sort` and `culture_advisor_sort`.
+
+## A section's head's chosen row
+
+- **Where:** `civilopedia_section_choose`, 0x004d5ed0, which a Civilopedia section's head gives
+  its list as the callback of a row's choice (0x004d64e2).
+- **When:** the first row chosen in the list of a head whose page was never left. The head's
+  constructor (0x004d5c30) sets no `chosen` (0x134) in the block that `operator new` gave it;
+  only leaving its page (0x004d6d26) and a choice (0x004d5ef2, 0x004d5f97) set it. So it is
+  unset where the Civilopedia opens at an entry and a click on a letter of its alphabet
+  (0x004cc900) opens that entry's section's head, whose page chooses the letter's first row as
+  it is drawn (0x004d67f6), and where a head opens for the first time and a row is clicked.
+- **Original:** compares the row's entry with what the heap left there (0x004d5ee4). Where the
+  two happen to be the same it takes the choice for the row's second: it closes the list and
+  opens the entry.
+- **Rewrite:** the constructor sets none chosen (-1), so a first choice marks its row.
+- **Differs:** those four bytes of each head from its construction until its page is left or a
+  row is chosen; and the first choice's outcome, only where the heap's dword was the row's
+  entry.
+- **Known:** `civilopedia_section_construct`, the four bytes in every state.
 
 ## The diplomacy screen's feedback over its lists
 
