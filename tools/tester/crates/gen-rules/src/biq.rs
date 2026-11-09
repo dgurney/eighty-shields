@@ -2,7 +2,6 @@
 //! in a file, as a stream of the stdio world reads them, the scenario's arrays of them, and
 //! records in memory with lists of their own:
 //!
-//! - biq-count: an array's or list's count;
 //! - biq-tech: a constructed TECH record, including the heap bytes its init leaves intact and
 //!   a short read can retain;
 //! - biq-length: the count of a record's own array, for the setters that allocate it, as their
@@ -66,7 +65,6 @@ const VERSION_MINOR: i64 = 0x8DC;
 // takes, whose major is 2 to 12 (scenario_load_file, 0x00594290).
 const VERSIONS: [(i64, i64); 10] = [(12, 8), (2, 7), (2, 8), (2, 9), (11, 17), (11, 18), (11, 19), (4, 0), (2, 0), (12, 0)];
 
-const COUNT_EDGES: [i64; 9] = [0, 1, 2, 3, 5, 8, M32, 0x80000000, 0xFFFFFFF0];
 const RECORD_EDGES: i64 = 3;
 // The governments' vtable, and edge states of as many records.
 const GOVERNMENT_VTABLE: i64 = 0x00665454;
@@ -112,20 +110,6 @@ const SOURCE_GUESTS: [(&str, Option<i64>); 6] = [
 ];
 // The deleting destructor of a government of an old array.
 const GOVERNMENT_GUESTS: [(&str, Option<i64>); 1] = [("thiscall1", Some(0x00))];
-
-fn count(rng: &mut Random, edge: Option<usize>) -> i64 {
-    if let Some(e) = edge {
-        return COUNT_EDGES[e];
-    }
-    let r = rng.random();
-    if r < 0.85 {
-        rng.randrange_to(9)
-    } else if r < 0.95 {
-        rng.choice(&COUNT_EDGES)
-    } else {
-        -rng.randrange(1, 9) & M32
-    }
-}
 
 /// One of `options`, or `dword`.
 fn one_or_dword(rng: &mut Random, options: &[i64]) -> i64 {
@@ -689,7 +673,6 @@ fn section(rng: &mut Random, tag: &str, edge: Option<usize>) -> Vec<u8> {
 fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
     let param = k.text.split_once(':').map_or("", |p| p.1);
     let a = match k.base {
-        "biq-count" => count(cx.rng, edge),
         "biq-tech" => {
             // init sets the fields below, but leaves icon, flavours and format as the heap held
             // them. A short read can retain part of flavours.
@@ -786,7 +769,6 @@ pub fn module() -> Module {
     Module {
         name: "biq",
         kinds: vec![
-            KindDecl::new("biq-count", COUNT_EDGES.len() as i64).param(),
             KindDecl::new("biq-length", LENGTH_EDGES.len() as i64).param(),
             KindDecl::new("biq-government", GOVERNMENT_EDGES).param(),
             KindDecl::new("biq-tech", 1).param(),

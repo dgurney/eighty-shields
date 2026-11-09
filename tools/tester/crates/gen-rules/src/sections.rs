@@ -25,8 +25,6 @@
 //!   section's records each ending where its length says, but for the last);
 //! - section-version: a float version, as the loader passes the GAME reader: that of each of
 //!   VERSIONS;
-//! - section-count: a count of records for a resize function: mostly a few, and among the edge
-//!   cases those the loader expects or allocates, negative ones and one too many to allocate;
 //! - section-labels (a global): the text labels' table, the pointers to the strings that TFRM's
 //!   reader copies its added jobs' names from.
 
@@ -341,10 +339,6 @@ const OTHER_ARRAYS: [(usize, usize); 8] = [
     (0x8BC, 0x3E20),
 ];
 const LABELS: usize = 0x314; // the labels' table, as far as TFRM's reader indexes it
-
-// The counts of section-count: few, those the loader expects or allocates, negative and too many
-// to allocate.
-const COUNTS: [i64; 14] = [0, 1, 2, 3, 4, 5, 6, 8, 9, 13, 14, M32, 0x80000000, 0x10000];
 
 /// An array of a record: its pointer's and its count's offsets, and its element's size.
 pub type ArrayAt = (usize, usize, i64);
@@ -911,7 +905,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
     let param = k.text.split_once(':').map_or("", |p| p.1);
     // The readers and the resize functions allocate their arrays unchecked: the game would crash
     // where an allocation failed.
-    if matches!(k.base, "section-file" | "section-count" | "section-scenario") {
+    if matches!(k.base, "section-file" | "section-scenario") {
         cx.ctx.allocations_hold = true;
     }
     let a = match k.base {
@@ -954,13 +948,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             let w = cx.world.as_deref().expect("a stream's kind has the stdio world");
             files::read_stream(cx.rng, cx.lay, cx.st, w, &data, None)?
         }
-        "section-labels" => labels(cx.rng, cx.lay, cx.st)?,
-        _ => match edge {
-            // section-count.
-            Some(e) => COUNTS[e],
-            None if cx.rng.random() < 0.9 => cx.rng.randrange_to(7),
-            None => cx.rng.choice(&COUNTS),
-        },
+        _ => labels(cx.rng, cx.lay, cx.st)?,
     };
     Ok(Val::Int(a))
 }
@@ -977,7 +965,6 @@ pub fn module() -> Module {
             KindDecl::new("section-file", SECTION_FILE_EDGES).param().files(),
             KindDecl::new("section-version", float_versions().len() as i64).param(),
             KindDecl::new("section-labels", 1).param(),
-            KindDecl::new("section-count", COUNTS.len() as i64).param(),
         ],
         // The scenario first: its version says which counts its files have.
         looping: Some(Loop::First(&["section-scenario"])),

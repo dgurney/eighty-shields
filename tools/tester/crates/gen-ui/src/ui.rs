@@ -1328,12 +1328,6 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             cx.st.write(a, &[POPUP_LINES[e], &[0]].concat());
             int(a)
         }
-        "short-names" => {
-            let a = place(cx, 0x1000)?;
-            let names: Vec<u8> = b"Name\0".iter().copied().cycle().take(0x1000).collect();
-            cx.st.write(a, &names);
-            int(a)
-        }
         "label-table" => {
             // Each label its own text, its offset in the table.
             let labels = place(cx, 8 * LABELS)?;
@@ -1406,13 +1400,10 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let a = string(cx, LIST_BOX_TEXTS[e])?;
             int(a)
         }
-        "text-field" | "text-field-made" => {
+        "text-field" => {
             let a = place(cx, 0x1970)?;
             write_table(cx, a, &[(0x124, "thiscall0")])?;
-            let mut e = edge_or_randrange(cx, edge, 3);
-            if base == "text-field-made" {
-                e += 1;
-            }
+            let e = edge_or_randrange(cx, edge, 3);
             let mut buffer = 0;
             if e != 0 {
                 buffer = place(cx, 0x40)?;
@@ -1421,24 +1412,6 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             cx.st.write(a + 0x1934, &d(buffer));
             let v = cx.rng.choice(&[0, 1, 4, 12, 0x3F]);
             cx.st.write(a + 0x193C, &d(v));
-            int(a)
-        }
-        "control-list" => {
-            let n = edge_or_randrange(cx, edge, 4);
-            let mut nodes = Vec::with_capacity(n);
-            for _ in 0..n {
-                nodes.push(place(cx, 0x10)?);
-            }
-            for (k, node) in nodes.iter().enumerate() {
-                let first = cx.rng.getrandbits(32);
-                let third = cx.rng.getrandbits(32);
-                cx.st.write(*node, &words(&[first, 0x11 + k as i64, third, nodes[(k + 1) % n]]));
-            }
-            let a = place(cx, 0x14)?;
-            let k = if n != 0 { cx.rng.randrange_to(n as i64) } else { 0 };
-            let head = cx.rng.getrandbits(32);
-            let (first, cursor) = if n != 0 { (nodes[0], nodes[k as usize]) } else { (0, cx.rng.getrandbits(32)) };
-            cx.st.write(a, &words(&[head, first, cursor, n as i64, k]));
             int(a)
         }
         "name-list-memory" => {
@@ -1499,8 +1472,6 @@ fn kinds() -> Vec<KindDecl> {
         KindDecl::new("name-item", 2),
         KindDecl::new("name-list-memory", 1),
         kind("text-field", 3, &["thiscall0"]),
-        KindDecl::new("control-list", 4),
-        kind("text-field-made", 2, &["thiscall0"]),
         kind("list-box", 4, LIST_GUESTS),
         kind("list-box-base", 4, LIST_GUESTS),
         kind("list-box-parent", 1, &["thiscall0", "thiscall1", "thiscall2"]),
@@ -1523,7 +1494,6 @@ fn kinds() -> Vec<KindDecl> {
         kind("tile-info", 1, &["thiscall0", "thiscall1", "thiscall3", "thiscall6"]).wide(),
         KindDecl::new("label-table", 1).wide(),
         KindDecl::new("text-buffer", 1),
-        KindDecl::new("short-names", 1),
         KindDecl::new("popup-line", POPUP_LINES.len() as i64 + 1),
         KindDecl::new("debug-unit-types", 1),
         KindDecl::new("debug-experience", 1),

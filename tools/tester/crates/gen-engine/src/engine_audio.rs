@@ -158,7 +158,6 @@ pub struct World {
     pub member: i64,
     pub addition: i64,
     pub initialized: i64,
-    pub module: i64,
     pub midi: i64,
     pub input: i64,
     pub live: bool,
@@ -449,7 +448,6 @@ pub fn world(cx: &mut Cx, edge: Option<usize>) -> R<World> {
         member: proxy,
         addition,
         initialized,
-        module,
         midi: devices[0],
         input: devices[1],
         live,
@@ -534,7 +532,6 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             }
             return int(w.initialized);
         }
-        "audio-module-state" => return int(w.module),
         "audio-inner" => return int(w.inner),
         "audio-add-member" => return int(w.addition),
         "audio-object-out" => {
@@ -647,10 +644,10 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
 }
 
 fn kinds() -> Vec<KindDecl> {
-    const NAMES: [&str; 39] = [
+    const NAMES: [&str; 38] = [
         "audio-proxy", "audio-proxy-memory", "audio-device", "audio-device-memory", "audio-channel", "audio-channel-index", "audio-volume", "audio-pan", "audio-pitch",
         "audio-time", "audio-flags", "audio-loop", "audio-type", "audio-frequency", "audio-filename", "audio-delete", "audio-member", "audio-linked-proxy", "audio-state",
-        "audio-module-state", "audio-object-out", "audio-inner", "audio-add-member", "audio-channel-memory", "audio-list", "audio-playlist", "audio-amb", "audio-create-name",
+        "audio-object-out", "audio-inner", "audio-add-member", "audio-channel-memory", "audio-list", "audio-playlist", "audio-amb", "audio-create-name",
         "audio-create-type", "audio-external-position", "audio-fade-target", "audio-fade-start", "audio-fade-duration", "audio-policy-static-state", "audio-static-state",
         "audio-playlist-proxy", "audio-playlist-proxy-memory", "audio-input-device", "audio-midi-device",
     ];

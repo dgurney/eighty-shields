@@ -18,8 +18,6 @@
 //! - view-x, view-y: a tile of the map-world to draw, as the renderer's slots are called with wrapped
 //!   places on the map: mostly any, else on an edge; around-x and around-y, the tile that slot 21 draws
 //!   around, the same or -1 for none, as the screen's drawing asks;
-//! - screen-rect: a rectangle of the screen whose tiles slot 21 draws (a window's or a box's, left, top,
-//!   right, bottom in 1024 by 768), or none;
 //! - city-hud: the main screen of the cities' boxes (map_view.cpp's main_screen_draw_city_hud) in a
 //!   city-world (city_queries), which it needs before it: its player one of the world's cities' owners
 //!   mostly, its fonts, the tiles it shows around the world's map; the world's cities named, their food,
@@ -412,29 +410,6 @@ fn animator(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
 
 fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     match base {
-        "screen-rect" => {
-            // None, the whole screen or a box of it.
-            let e = match edge {
-                Some(e) => e,
-                None => pick(cx.rng, &[1.0, 1.0, 4.0]),
-            };
-            if e == 0 {
-                return int(0);
-            }
-            let (left, top) = if e == 1 {
-                (0, 0)
-            } else {
-                let left = cx.rng.randrange_to(1024);
-                (left, cx.rng.randrange_to(768))
-            };
-            let (right, bottom) = if e == 1 {
-                (1024, 768)
-            } else {
-                let right = cx.rng.randrange(left, 1025);
-                (right, cx.rng.randrange(top, 769))
-            };
-            int(place_bytes(cx, &words(&[left, top, right, bottom]))?)
-        }
         "map-view" => int(map_view(cx, edge)?),
         "map-renderer" => int(renderer(cx, edge, None)?),
         "art-renderer" => int(art_renderer(cx, edge)?),
@@ -475,7 +450,6 @@ pub fn module() -> Module {
         KindDecl::new("around-y", 4),
         kind("city-hud", 3, &["thiscall0", "thiscall1", "thiscall3", "hash_key_index", "drawing_get_clip"]).wide(),
         kind("animator", 3, &["thiscall3"]).wide(),
-        KindDecl::new("screen-rect", 3),
     ];
     let mut m = common::module("map_view", kinds, |cx, k: &Kind, edge| {
         begin(cx, k);

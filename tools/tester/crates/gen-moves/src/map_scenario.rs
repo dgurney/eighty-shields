@@ -232,7 +232,7 @@ fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<(), GenError> {
         return Ok(());
     }
     let m = cx.ctx.world_map.clone().expect("a scen- world needs a map-world for its map");
-    let (width, height) = (m.width, m.height);
+    let width = m.width;
     let tiles = m.tiles.clone();
     let count = tiles.len() as i64;
     // 0: the usual; 1: no SLOC records and few of the others; 2: a busy one.
@@ -573,17 +573,15 @@ fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<(), GenError> {
         let k = rng.choice(&[2, 3, 3]);
         let (mut x, mut y) = where_(rng, &city_spots, width, count);
         let mut o = owner(rng, k, ncivs);
-        // A record of a player that is none (a slot below 0) or of a civilization without a player, which
-        // the start does not place, is on a tile without a city (the tiles are a pool's): the cities on
-        // the map at a new game are those that records of players in play placed, and the wonders'
-        // placement takes the player of a record at a city's tile unchecked.
-        let on_city = !(0 <= x && x < width && 0 <= y && y < height) || city_tiles.contains(&tiles[((width >> 1) * y + (x >> 1)) as usize]);
-        if (k == 3 && o < 0 || k == 2 && !has_player(o)) && on_city {
+        // A record of a civilization without a player, which the start does not place, is on a tile
+        // without a city (the tiles are a pool's): the cities on the map at a new game are those that
+        // records of players in play placed, and the wonders' placement takes the player of a record at
+        // a city's tile unchecked.
+        let on_city = city_tiles.contains(&tiles[((width >> 1) * y + (x >> 1)) as usize]);
+        if k == 2 && !has_player(o) && on_city {
             let free: Vec<i64> = (0..count).filter(|i| !city_tiles.contains(&tiles[*i as usize])).collect();
             if !free.is_empty() {
                 (x, y) = spot(width, rng.choice(&free));
-            } else if k == 3 {
-                o = rng.randrange_to(PLAYERS + 1);
             } else {
                 o = (0..ncivs).find(|c| has_player(*c)).unwrap_or(o);
             }

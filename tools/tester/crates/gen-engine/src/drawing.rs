@@ -393,7 +393,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             }
             value(cx, "drawing-flc", if edge == Some(1) { Some(0) } else { edge })
         }
-        "drawing-font-or-null" | "drawing-palette-or-null" | "drawing-surface-or-null" => {
+        "drawing-font-or-null" | "drawing-palette-or-null" => {
             if random_null(cx) {
                 return int(0);
             }
@@ -610,11 +610,11 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
 }
 
 fn kinds() -> Vec<KindDecl> {
-    const FOURS: [&str; 37] = [
+    const FOURS: [&str; 34] = [
         "drawing-surface", "drawing-surface-live", "drawing-font", "drawing-palette", "drawing-palette-memory", "drawing-jgl",
-        "drawing-font-or-null", "drawing-palette-or-null", "drawing-quads", "drawing-rect-or-null", "drawing-line-start", "drawing-line-end",
-        "drawing-line-across", "drawing-surface-or-null", "drawing-surface-pixels", "drawing-frame-rect", "drawing-sprite",
-        "drawing-sprite-memory", "drawing-player", "drawing-player-memory", "drawing-flc", "drawing-flc-or-null", "drawing-list-memory",
+        "drawing-font-or-null", "drawing-palette-or-null", "drawing-quads", "drawing-line-start", "drawing-line-end",
+        "drawing-line-across", "drawing-surface-pixels", "drawing-frame-rect", "drawing-sprite",
+        "drawing-sprite-memory", "drawing-player", "drawing-player-memory", "drawing-flc-or-null", "drawing-list-memory",
         "drawing-node-memory", "drawing-item-memory", "drawing-list", "drawing-list-base", "drawing-item", "drawing-list-state",
         "drawing-palette-state", "drawing-sprite-state", "drawing-rect", "drawing-frame-area", "drawing-alloc-list", "drawing-surface-pixels-live",
         "drawing-palette-first", "drawing-palette-count",

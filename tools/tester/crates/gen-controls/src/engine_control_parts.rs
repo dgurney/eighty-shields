@@ -42,7 +42,6 @@ pub const GRID_PART: i64 = 0x6E4;
 
 #[derive(Clone, Copy, Default)]
 struct ScrollBar {
-    obj: i64,
     thumb: [i64; 4],
     across: bool,
 }
@@ -197,7 +196,7 @@ fn scroll_bar(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     pack_into("<II", &mut data, 0x13B8, &[first, second]);
     cx.st.write(obj, &data);
     pointer_state(cx, edge, obj);
-    keys(cx).scroll_bar = ScrollBar { obj, thumb, across };
+    keys(cx).scroll_bar = ScrollBar { thumb, across };
     Ok(obj)
 }
 
@@ -787,16 +786,6 @@ fn script_lines(cx: &mut Cx, key: Option<&[u8]>) -> R<()> {
     Ok(())
 }
 
-/// The control, else the scroll bar.
-fn own_control(cx: &mut Cx) -> i64 {
-    let k = keys(cx);
-    if k.control != 0 {
-        k.control
-    } else {
-        k.scroll_bar.obj
-    }
-}
-
 /// A button whose surface is a drawing surface (8 by 8), drawn by one of its ways: pictures of its
 /// states (blended through an alpha sprite over a canvas, or not), fills of its states' colours, the nine
 /// pieces of a frame, or frame lines; its text or none.
@@ -990,7 +979,6 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "control-grid-form" => int(grid(cx, edge)? + 0xE0),
         "control-grid-part" => int(grid(cx, edge)? + 0x658),
         "control-grid-vpart" => int(grid(cx, edge)? + GRID_PART),
-        "control-grid-surface" => int(grid(cx, edge)? + GRID_FORM + 0x274),
         "control-grid-names" => int(grid(cx, edge)? + 0x78 + 0x28),
         "control-list-box-shell" => {
             // A box as its class's constructor finds it: of operator new's for a complete one, or
@@ -1217,14 +1205,6 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let points = [near - 1, near, (near + far).div_euclid(2), far, far + 1, -5];
             int(edge_or_choice(cx, edge, &points) & M32)
         }
-        "control-scroll-length" => int(match edge {
-            Some(e) => [60, 120, 300, 480][e],
-            None => cx.rng.randrange(20, 600),
-        }),
-        "control-scroll-thickness" => int(match edge {
-            Some(e) => [10, 20][e],
-            None => cx.rng.choice(&[10, 16, 20]),
-        }),
         "control-scroll-style" => int(edge_or_choice(cx, edge, &[0, 1, 2, 3])),
         "control-scroll-id" => int(match edge {
             Some(e) => [0, 1, 7][e],
@@ -1244,26 +1224,11 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "engine-control-input" => int(control(cx, edge, true)?),
         // A point over the control or off it, in its own coordinates.
         "engine-control-pointer" => int(edge_or_choice(cx, edge, &[0, 5, 19, 20, -1, 300]) & M32),
-        "engine-control-ui-pointer" => {
-            // The window under the mouse: the control, another or none.
-            let own = own_control(cx);
-            int(match edge {
-                Some(e) => [own, 0, own, 4][e],
-                None => cx.rng.choice(&[own, own, 0, 4]),
-            })
-        }
         // Its only writers: the left press's routing sets 1 (0x00608a91), the right press's 0 (0x00608c1a).
         "engine-control-ui-pressed" => int(edge_or_randrange(cx, edge, 2) as i64),
         "engine-control-ui-hook" => {
             let hook = entry(cx, "cdecl0");
             int(edge_or_choice(cx, edge, &[0, hook]))
-        }
-        "engine-control-ui-input" => {
-            let own = own_control(cx);
-            int(match edge {
-                Some(e) => [own, 0, 4][e],
-                None => cx.rng.choice(&[own, 0, 0, 4]),
-            })
         }
         "engine-control-state" | "engine-control-event" => int(edge_or_randrange(cx, edge, 3) as i64),
         "engine-region-owner" => int(engine_windows::value_int(cx, "window-tree", edge)?),
@@ -1306,22 +1271,19 @@ fn kinds() -> Vec<KindDecl> {
         kind("engine-control-drawn", 8, &join(&[&control, d3, d3, &["control_parent_draws_text", "control_rect_8x8", "control_surface_state"]])),
         kind("engine-control-part", 2, &control),
         KindDecl::new("engine-control-pointer", 6),
-        KindDecl::new("engine-control-ui-pointer", 4),
         KindDecl::new("engine-control-ui-pressed", 2),
         kind("engine-control-ui-hook", 2, &["cdecl0"]),
-        KindDecl::new("engine-control-ui-input", 3),
         KindDecl::new("engine-control-state", 3),
         KindDecl::new("engine-control-event", 3),
         kind("control-scroll-bar", 8, &join(&[&control, surface_size])),
         kind("control-scroll-bar-drawn", 6, &join(&[&control, d3, d3, surface_size])),
         kind("control-scroll-parent", 2, engine_windows::TREE),
     ];
-    const PLAIN: [(&str, i64); 7] = [
-        ("control-scroll-key", 6), ("control-scroll-step", 3), ("control-scroll-point", 6), ("control-scroll-length", 4), ("control-scroll-thickness", 2), ("control-scroll-style", 4), ("control-scroll-id", 3),
+    const PLAIN: [(&str, i64); 5] = [
+        ("control-scroll-key", 6), ("control-scroll-step", 3), ("control-scroll-point", 6), ("control-scroll-style", 4), ("control-scroll-id", 3),
     ];
     out.extend(PLAIN.iter().map(|(b, e)| KindDecl::new(b, *e)));
     out.extend([
-        KindDecl::new("control-scroll-rect", 1),
         kind("control-popup", 4, LIST_PART),
         kind("control-popup-or-null", 3, LIST_PART),
         kind("control-popup-drawn", 4, &join(&[LIST_PART, d3, d3, &["control_rect_8x8"]])),
@@ -1332,7 +1294,6 @@ fn kinds() -> Vec<KindDecl> {
         kind("control-grid", 6, &grid),
         kind("control-grid-form", 4, &grid),
         kind("control-grid-part", 4, &grid),
-        kind("control-grid-surface", 2, &grid),
         kind("control-grid-names", 3, &grid),
         kind("control-grid-picture", 2, &grid),
         kind("control-grid-vpart", 4, &grid),

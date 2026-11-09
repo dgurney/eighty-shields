@@ -10,7 +10,7 @@
 
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::pack::pack_into;
-use civ3_gen::state::{Sparse, M32};
+use civ3_gen::state::Sparse;
 use civ3_gen_core::registry::Module;
 use civ3_gen_stubs::answers;
 use civ3_gen_stubs::guest::{g, l, rl, Guest};
@@ -230,10 +230,9 @@ pub fn make_world(cx: &mut Cx) -> R<()> {
 }
 
 fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
-    world(cx, if base == "pointer-world" { edge } else { None })?;
+    world(cx, None)?;
     let windows = keys(cx).windows.clone();
     match base {
-        "pointer-world" => int(0),
         "pointer-x" | "pointer-y" => {
             // A caller's local: the pointer's place on the screen, often over a window's frame
             // or client area.
@@ -249,11 +248,6 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let slots = engine_window_parts::jgl_slots_with(&[(0x2C, "pointer_cursor_pos")]);
             write_table(cx, jgl, &slots)?;
             int(jgl)
-        }
-        "pointer-coordinate" => {
-            // The cursor update's point: jgl's (-1), or a place on the screen.
-            let mode = edge_or_randrange(cx, edge, 3);
-            int(if mode == 0 { M32 } else { cx.rng.randrange(-8, 1024) & M32 })
         }
         "pointer-screen" => {
             let x = point(cx, false);
@@ -316,9 +310,9 @@ fn imports() -> Vec<(String, Vec<(String, ImportStub)>)> {
 
 pub fn module() -> Module {
     let names = guests();
-    const KINDS: [(&str, i64); 13] = [
-        ("pointer-world", 4), ("pointer-x", 4), ("pointer-y", 4), ("pointer-screen", 1), ("pointer-defaults", 4), ("pointer-roots", 1),
-        ("pointer-root-count", 1), ("pointer-window", 4), ("pointer-window-or-null", 3), ("pointer-coordinate", 3), ("pointer-cursor-sprite", 2),
+    const KINDS: [(&str, i64); 11] = [
+        ("pointer-x", 4), ("pointer-y", 4), ("pointer-screen", 1), ("pointer-defaults", 4), ("pointer-roots", 1),
+        ("pointer-root-count", 1), ("pointer-window", 4), ("pointer-window-or-null", 3), ("pointer-cursor-sprite", 2),
         ("pointer-cursor-size", 1), ("pointer-jgl", 1),
     ];
     let kinds = KINDS.iter().map(|(b, e)| kind(b, *e, &names)).collect();

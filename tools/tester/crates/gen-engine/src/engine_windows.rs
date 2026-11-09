@@ -55,7 +55,6 @@ pub struct Manager {
     pub roots: Vec<i64>,
     pub all: Vec<i64>,
     pub spare: i64,
-    pub top: i64,
     pub order: Vec<i64>,
     pub screen: i64,
 }
@@ -170,7 +169,7 @@ fn shown(cx: &mut Cx, mut a: i64) -> bool {
 }
 
 /// The manager's drawing order of a shown window's tree: the windows drawn in their parents
-/// first, those of flag 0x20 after, the window last. The world has no top window (`top` is 0).
+/// first, those of flag 0x20 after, the window last. The world has no top window.
 fn append_order(cx: &mut Cx, a: i64, order: &mut Vec<i64>) {
     let count = word(cx, a + 0x22C);
     let array = word(cx, a + 0x224);
@@ -229,7 +228,7 @@ pub fn manager(cx: &mut Cx, edge: Option<usize>) -> R<()> {
     cx.st.write(screen, &[0; 0x24]);
     write_table(cx, screen, &[(0xD0, "drawing_get_clip"), (0xD4, "drawing_clip")])?;
     cx.st.write(screen + 8, &d(clip));
-    cx.ctx.set(Manager { roots, all, spare, top: 0, order, screen });
+    cx.ctx.set(Manager { roots, all, spare, order, screen });
     Ok(())
 }
 
@@ -695,7 +694,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             cx.ctx.get_mut::<Manager>().unwrap().order.clear();
             int(obj)
         }
-        "window-manager-roots" | "window-manager-count" | "window-manager-order" | "window-manager-draw-count" | "window-manager-top"
+        "window-manager-roots" | "window-manager-count" | "window-manager-order" | "window-manager-draw-count"
         | "window-manager-target" | "window-manager-self" | "window-new-root" | "window-position" | "window-screen-jgl" => {
             // A window of the manager's needs at least one root.
             let edge_of_manager = match base {
@@ -721,7 +720,6 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
                     Ok(Val::Bytes(whole(&words(&list))))
                 }
                 "window-manager-draw-count" => int(m.order.len() as i64),
-                "window-manager-top" => int(m.top),
                 "window-screen-jgl" => {
                     // jgl's screen surface, from engine_start (0x0056c31a passes flag 0x8000)
                     // before any window until engine_shutdown releases it (0x006204e7); after
@@ -1054,7 +1052,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             list.extend_from_slice(&keys(cx).tree_targets);
             int(cx.rng.choice(&list))
         }
-        "engine-timer" | "engine-timer-configured" | "timer-tick-object" | "engine-timer-caret" | "engine-timer-plain" | "engine-timer-method"
+        "engine-timer" | "timer-tick-object" | "engine-timer-caret" | "engine-timer-plain" | "engine-timer-method"
         | "timer-start-periodic" | "timer-start-window" => int(timer(cx, base, edge)?),
         _ => panic!("engine_windows: no kind {base}"),
     }
@@ -1125,7 +1123,7 @@ const KEY_INPUT: &[&str] = &["thiscall0", "window_key_one", "window_key_two", "w
 
 fn kinds() -> Vec<KindDecl> {
     let table: &[(&'static str, i64, &'static [&'static str])] = &[
-        ("engine-timer", 8, TIMER_GUESTS), ("engine-timer-configured", 8, TIMER_GUESTS), ("timer-tick-object", 8, TIMER_GUESTS),
+        ("engine-timer", 8, TIMER_GUESTS), ("timer-tick-object", 8, TIMER_GUESTS),
         ("engine-timer-caret", 8, TIMER_GUESTS), ("engine-timer-plain", 8, TIMER_GUESTS), ("engine-timer-method", 8, TIMER_GUESTS),
         ("timer-start-periodic", 8, TIMER_GUESTS), ("timer-start-window", 8, TIMER_GUESTS),
         ("engine-jgl", 2, &["thiscall0", "jgl_hwnd", "engine_pump"]),
@@ -1137,7 +1135,7 @@ fn kinds() -> Vec<KindDecl> {
         ("window-title", 4, &["thiscall0", "thiscall1", "thiscall2", "thiscall4", "drawing_height"]),
         ("window-capture", 4, TREE), ("window-capture-rect", 2, PLAIN_GUESTS), ("window-captured", 2, PLAIN_GUESTS),
         ("window-raw-key-input", 4, KEY_INPUT), ("engine-form", 4, LIFETIME), ("engine-form-surface", 4, LIFETIME), ("engine-form-frame", 6, LIFETIME),
-        ("window-focus-ring", 5, THIS1), ("window-show-target", 4, TREE), ("engine-jgl-loader", 4, &["thiscall0", "engine_jgl_factory"]),
+        ("window-show-target", 4, TREE), ("engine-jgl-loader", 4, &["thiscall0", "engine_jgl_factory"]),
         ("engine-jgl-name", 1, PLAIN_GUESTS), ("engine-jgl-release", 2, THIS0), ("engine-jgl-module", 2, PLAIN_GUESTS),
         ("window-pixel", 8, PLAIN_GUESTS), ("window-extent", 6, PLAIN_GUESTS), ("window-rectangle", 8, PLAIN_GUESTS),
         ("window-control-list", 5, THIS1), ("window-control-member", 5, THIS1), ("window-focus-member", 4, THIS1), ("window-lifetime", 6, LIFETIME),
@@ -1145,7 +1143,7 @@ fn kinds() -> Vec<KindDecl> {
         ("window-input-secondary", 2, PLAIN_GUESTS), ("window-lifetime-reference", 3, PLAIN_GUESTS), ("window-tooltip-owner", 3, PLAIN_GUESTS),
         ("window-resource-defaults", 2, PLAIN_GUESTS), ("window-scroll-width", 2, PLAIN_GUESTS),
         ("window-drawing-start", 4, MANAGER), ("window-manager-roots", 5, MANAGER), ("window-manager-count", 1, MANAGER),
-        ("window-manager-order", 1, MANAGER), ("window-manager-draw-count", 1, MANAGER), ("window-manager-top", 1, MANAGER),
+        ("window-manager-order", 1, MANAGER), ("window-manager-draw-count", 1, MANAGER),
         ("window-new-root", 4, MANAGER), ("window-manager-target", 4, MANAGER), ("window-manager-self", 4, MANAGER), ("window-position", 4, MANAGER),
         ("window-position-x", 5, MANAGER), ("window-position-y", 5, MANAGER), ("window-parent-clip", 3, MANAGER), ("window-screen-jgl", 2, MANAGER),
         ("timer-method-user", 4, &[]), ("timer-window-user", 2, &[]), ("timer-repeat-user", 2, &[]), ("timer-method-argument", 1, &[]),

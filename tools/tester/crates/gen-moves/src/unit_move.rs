@@ -420,7 +420,6 @@ struct AttackTo(i64);
 struct Buildings(Vec<(&'static str, Vec<i64>)>);
 struct Work(i64);
 struct JobTile;
-struct FlagsKind(i64);
 struct Flags(i64);
 struct Found(i64);
 struct Capture {
@@ -3310,11 +3309,6 @@ pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
             let any = cx.rng.randrange_to(JOBS);
             return Ok([first, any, JOBS - 1][e]);
         }
-        "move-flags-kind" => {
-            let e = edge.unwrap_or_else(|| pick(cx.rng, &[8.0, 1.0, 1.0])) as i64;
-            cx.ctx.set(FlagsKind(e));
-            return Ok(e);
-        }
         "move-flags" => {
             // A worker job's adds (TFRM's, JOB_ADDS), which its end passes (set_flags_by(0, adds, x, y, unit)).
             let v = match edge {
@@ -3477,9 +3471,8 @@ pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
                 return Ok(q.unit);
             }
             let mut e = edge.unwrap_or_else(|| pick(cx.rng, &[4.0, 1.0]));
-            let kind = cx.ctx.get::<FlagsKind>().map_or(0, |f| f.0);
             let flags = cx.ctx.get::<Flags>().map_or(0, |f| f.0);
-            if kind == 0 && flags & (AIRFIELD | RADAR | OUTPOST) != 0 {
+            if flags & (AIRFIELD | RADAR | OUTPOST) != 0 {
                 e = 0;
             }
             Ok([q.unit, 0][e])
@@ -3650,7 +3643,6 @@ pub fn module() -> Module {
             KindDecl::new("move-type", 3),
             KindDecl::new("move-job", 3),
             world("move-tile", 2),
-            KindDecl::new("move-flags-kind", 3),
             KindDecl::new("move-flags", JOB_ADDS.len() as i64),
             KindDecl::new("move-terrain", 2),
             KindDecl::new("move-building-id", 1),

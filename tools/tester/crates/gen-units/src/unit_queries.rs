@@ -1795,7 +1795,7 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
             }
             t
         }
-        "query-game-setup" | "game-setup" => return game_setup(cx, base, edge),
+        "query-game-setup" => return game_setup(cx, edge),
         "query-civ" => {
             let civ_ids = &cx.ctx.get::<Setup>().expect("a query-civ needs a query-game-setup before it").0;
             let e = weighted_edge(cx.rng, edge, &[6., 2., 1.]);
@@ -1913,37 +1913,28 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
     Ok(Val::Int(v))
 }
 
-fn game_setup(cx: &mut Cx, base: &str, edge: Option<usize>) -> Result<Val, GenError> {
+fn game_setup(cx: &mut Cx, edge: Option<usize>) -> Result<Val, GenError> {
     let e = match edge {
         Some(e) => e,
         None => cx.rng.randrange_to(SETUP_COUNTS.len() as i64) as usize,
     };
-    let mut count = match edge {
+    let count = match edge {
         Some(_) => SETUP_COUNTS[e],
         None => cx.rng.choice(&[0, 1, 2, 3, 3, 32]),
     };
-    // The game's own: a scenario's count and alliances, 0 (none) to 4, by which the victory check indexes
-    // its five sums.
-    let own = base == "game-setup";
-    if own && count >= 0x80000000 {
-        count = 3;
-    }
     let n = if count < 0x80000000 { count } else { 0 };
     let civ_ids: Vec<i64> = (0..n).map(|_| cx.rng.randrange_to(8)).collect();
     let mut data = Sparse::new(0x14);
     let civs_at = place(cx, &or_empty(le_words(civ_ids.iter().copied())))?;
     let mut alliances = Vec::with_capacity(n.max(1) as usize);
     for _ in 0..n.max(1) {
-        alliances.push(if own { cx.rng.choice(&[0, 1, 2, 3, 4]) } else { cx.rng.choice(&[0, 1, 2, M32]) });
+        alliances.push(cx.rng.choice(&[0, 1, 2, M32]));
     }
     let alliances_at = place(cx, &le_words(alliances))?;
     put32(&mut data, SETUP_CIVS, civs_at);
     put32(&mut data, SETUP_ALLIANCES, alliances_at);
     put32(&mut data, SETUP_COUNT, count);
     cx.ctx.set(Setup(civ_ids));
-    if own {
-        return Ok(Val::Bytes(data));
-    }
     Ok(Val::Int(place_sparse(cx, &data)?))
 }
 
@@ -2107,7 +2098,6 @@ pub fn module() -> Module {
             KindDecl::new("query-x", PLACE_EDGES).wide(),
             KindDecl::new("query-y", PLACE_EDGES).wide(),
             KindDecl::new("query-game-setup", setups).wide(),
-            KindDecl::new("game-setup", setups).wide(),
             KindDecl::new("query-civ", CIV_EDGES).wide(),
             KindDecl::new("query-at-x", 2).guests(CIV_GUEST).wide(),
             KindDecl::new("query-at-y", 2).wide(),

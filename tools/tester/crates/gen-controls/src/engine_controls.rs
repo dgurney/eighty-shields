@@ -67,11 +67,11 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "engine-rect" => int(engine_rect(cx, edge)?),
         "engine-rect-x" => int(cx.ctx.get::<RectQuery>().unwrap().0 & M32),
         "engine-rect-y" => int(cx.ctx.get::<RectQuery>().unwrap().1 & M32),
-        "engine-output" | "engine-rect-output" => {
+        "engine-output" => {
             if edge == Some(0) || edge.is_none() && cx.rng.randrange_to(4) == 0 {
                 return int(0);
             }
-            int(output(cx, if base == "engine-rect-output" { 16 } else { 4 })?)
+            int(output(cx, 4)?)
         }
         _ => panic!("engine_controls: no kind {base}"),
     }
@@ -151,9 +151,9 @@ fn reached_args() -> Vec<ReachedArg> {
 }
 
 fn kinds() -> Vec<KindDecl> {
-    const PLAIN: [(&str, i64); 18] = [
+    const PLAIN: [(&str, i64); 17] = [
         ("engine-regions", 8), ("engine-region-x", 1), ("engine-region-y", 1), ("engine-rect", 8), ("engine-rect-x", 1), ("engine-rect-y", 1), ("engine-output", 2),
-        ("engine-rect-output", 2), ("engine-output-required", 1), ("engine-rect-output-required", 1), ("engine-region-id", 6), ("engine-region-detail", 2),
+        ("engine-output-required", 1), ("engine-rect-output-required", 1), ("engine-region-id", 6), ("engine-region-detail", 2),
         ("engine-scroll-position", 6), ("engine-regions-cleared", 8), ("engine-regions-adding", 8), ("engine-regions-growing", 8), ("engine-region-entry", 4),
         ("engine-region-delete-flags", 1),
     ];

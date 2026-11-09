@@ -535,7 +535,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
                 None => {
                     // Mostly three tiles or more from the map's edges, where a course has
                     // room to go on.
-                    let v = if n > 14 && cx.rng.random() < 0.7 { cx.rng.randrange(6, n - 7) } else { cx.rng.randrange_to(n - 1) };
+                    let v = if cx.rng.random() < 0.7 { cx.rng.randrange(6, n - 7) } else { cx.rng.randrange_to(n - 1) };
                     if cx.rng.random() < 0.8 {
                         v | 1
                     } else {

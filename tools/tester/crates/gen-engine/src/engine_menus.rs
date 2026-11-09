@@ -251,17 +251,6 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
                 }
             })
         }
-        "menu-hooks" => {
-            let e = match edge {
-                Some(e) => e as i64,
-                None => cx.rng.choice(&[0, 0, 0, 1, 2]),
-            };
-            let item = if e == 1 { entry(cx, "menu_item_hook") } else { 0 };
-            let draw = if e == 2 { entry(cx, "menu_draw_hook") } else { 0 };
-            let mut data = Sparse::new(8);
-            data.put(0, &words(&[item, draw]));
-            Ok(Val::Bytes(data))
-        }
         "menu-object" => int(menu(cx, edge)?),
         // The menu's surface part, whose vtable's deleting destructor (0x0061b780) is called with it.
         "menu-surface" => int(menu(cx, edge)? + 0x274),
@@ -438,7 +427,7 @@ fn kinds() -> Vec<KindDecl> {
     let e = EDGES.len() as i64;
     let mut out = vec![
         kind("menu-object", e, this0), kind("menu-drawn", e, &drawn), kind("menu-surface", e, this0), kind("menu-window", 1, this0), kind("menu-font", 2, &fonts),
-        kind("menu-default-font", 1, &fonts), kind("menu-hooks", 3, &["menu_item_hook", "menu_draw_hook"]),
+        kind("menu-default-font", 1, &fonts),
     ];
     const PLAIN: [(&str, i64); 17] = [
         ("menu-draw-index", 3), ("menu-chosen", 3), ("menu-x", 4), ("menu-y", 6), ("menu-char", 6), ("menu-key", 9), ("menu-memory", 1), ("menu-slot", 3), ("menu-measure-text", 5),
