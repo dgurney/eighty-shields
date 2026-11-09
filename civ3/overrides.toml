@@ -519,10 +519,10 @@ str_summary_barbarian_explosion_city = { address = 0x0072c9bc, size = 33 }
 players_era = { address = 0x00a52f8c }
 # A byte that, set, has the person's achievements announced [guess].
 achievements_on = { address = 0x00c9c45c, size = 1 }
-# The diplomats' screen (diplomacy_screen_open's), the governments'
+# The espionage screen (espionage_screen_open's), the governments'
 # pictures (0x2c bytes by tech), the units' art (unit_refresh_art's) and
 # the era's splash (era_splash_show's).
-diplomacy_screen = { address = 0x00a422f8 }
+espionage_screen = { address = 0x00a422f8 }
 government_pictures = { address = 0x00c9449c }
 unit_art = { address = 0x0073da40 }
 era_splash = { address = 0x00a40820 }
@@ -761,6 +761,22 @@ city_cursor = { address = 0x00a5247c }
 city_cursor_x = { address = 0x00a52214 }
 city_cursor_y = { address = 0x00a521b4 }
 str_mouseoverright = { address = 0x00684004, size = 15 }
+str_hyphen = { address = 0x0072ad54, size = 2 }
+str_more_civs = { address = 0x0072ad88, size = 15 }
+str_gcon_agreements = { address = 0x00729d4c, size = 16 }
+str_gcon_trade = { address = 0x0072ae8c, size = 11 }
+player_palettes = { address = 0x0073da44, size = 0x80 }
+leader_pictures = { address = 0x00b38ca0 }
+foreign_tab_sprite = { address = 0x00b3ee2c, size = 0x2c }
+foreign_close_sprites = { address = 0x00b3e638, size = 0x84 }
+foreign_deals_width = { address = 0x00b3f3f0 }
+advisor_background = { address = 0x009b000c, size = 0x2b8 }
+popups_off_player = { address = 0x00a36098 }
+str_espionage_cost = { address = 0x0072ad48, size = 9 }
+str_gcon_espionage_missions = { address = 0x0072ad58, size = 24 }
+str_art_espionage_background = { address = 0x0072ad24, size = 33 }
+str_art_espionage_parts = { address = 0x0072ad00, size = 36 }
+str_art_espionage_parts2 = { address = 0x0072acd8, size = 37 }
 # The city screen's culture count: its text, the culture, the next power
 # of the border factor.
 str_culture_count = { address = 0x00683fdc, size = 10 }
@@ -9329,8 +9345,124 @@ recompiled = true
 
 
 
-[diplomacy_screen_open]
+[espionage_screen_open]
 address = 0x0052b170
+recompiled = true
+
+[espionage_screen_setup]
+address = 0x00528f20
+args = ["ecx=espionage-form", "espionage-row"]
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", mp_diplomacy_busy = "bool", "game+0x28" = "one-of:0,1,4,0xc", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4", ok_button_sprites = "image", close_button_sprites = "image", str_art_espionage_background = "image", str_art_espionage_parts = "image", str_art_espionage_parts2 = "image" }
+returns = "none"
+level = "native"
+
+[espionage_screen_draw]
+address = 0x00529740
+args = ["ecx=espionage-form"]
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", mp_diplomacy_busy = "bool", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4", str_space = "image", str_hyphen = "image", str_espionage_cost = "image" }
+returns = "none"
+level = "native"
+
+[espionage_screen_city_state]
+address = 0x0052ba10
+args = ["ecx=espionage-form", "espionage-city", "span:0,12"]
+globals = { map = "map-world", screen_player = "espionage-screen" }
+returns = "eax"
+level = "native"
+
+[espionage_screen_close]
+address = 0x0052b070
+args = ["ecx=espionage-form"]
+globals = { map = "map-world", screen_player = "espionage-screen" }
+returns = "none"
+level = "native"
+
+[espionage_screen_on_button]
+address = 0x0052b000
+args = ["ecx=espionage-form", "only-of:-1,0,1"]
+globals = { map = "map-world", screen_player = "espionage-screen" }
+returns = "none"
+level = "native"
+
+[espionage_screen_on_key]
+address = 0x0052b030
+args = ["ecx=espionage-form", "only-of:0", "only-of:0xd,0x1b,0x41"]
+globals = { map = "map-world", screen_player = "espionage-screen" }
+returns = "eax"
+level = "native"
+
+[espionage_screen_scrolled]
+address = 0x0052b210
+args = ["ecx=espionage-form", "only-of:0,1", "span:0,20"]
+globals = { map = "map-world", screen_player = "espionage-screen" }
+returns = "none"
+level = "native"
+
+[espionage_screen_on_wheel]
+address = 0x0052b230
+args = ["ecx=espionage-form", "only-of:-1,0,1", "only-of:-1,0,0x100,0x184,0x185,0x2be,0x300,0x3f0,0x3f1", "only-of:0x3d,0x3e,0x5d,0x5e,0x100,0x1a9,0x1aa,0x2c8,0x2c9"]
+globals = { map = "map-world", screen_player = "espionage-screen" }
+returns = "none"
+level = "native"
+
+[espionage_screen_on_move]
+address = 0x0052b320
+args = ["ecx=espionage-form", "espionage-x", "espionage-y"]
+globals = { map = "map-world", screen_player = "espionage-screen", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000", str_mouseoverright = "image" }
+returns = "none"
+level = "native"
+
+[espionage_screen_on_right]
+address = 0x0052b480
+args = ["ecx=espionage-form", "espionage-x", "espionage-y"]
+globals = { map = "map-world", screen_player = "espionage-screen", screen_width = "only-of:1024", screen_height = "only-of:768", str_gcon_espionage_missions = "image" }
+returns = "none"
+level = "native"
+
+[espionage_screen_on_left]
+address = 0x0052b570
+args = ["ecx=espionage-form", "espionage-x", "espionage-y"]
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", mp_diplomacy_busy = "bool", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[espionage_screen_delete]
+address = 0x0052bc20
+args = ["ecx=espionage-form", "only-of:0,1"]
+globals = { map = "map-world", screen_player = "espionage-screen" }
+returns = "eax"
+level = "readable"
+
+[espionage_screen_base_delete]
+address = 0x0052bae0
+args = ["ecx=espionage-form-base", "only-of:0,1"]
+globals = { map = "map-world", screen_player = "espionage-screen" }
+returns = "eax"
+level = "readable"
+
+[player_knows_building_with_flags]
+address = 0x0055ab00
+args = ["ecx=espionage-owner", "only-of:0x80"]
+globals = { map = "map-world", screen_player = "espionage-screen" }
+returns = "al"
+level = "native"
+
+[espionage_screen_destruct]
+address = 0x00528db0
+recompiled = true
+
+[espionage_can_run]
+address = 0x00528be0
+recompiled = true
+
+[window_scroll_notice]
+address = 0x00589050
+args = ["ecx=object:0x10:thiscall2@0xe4", "only-of:0,1", "span:0,20"]
+returns = "eax"
+level = "readable"
+
+[civilopedia_find_key]
+address = 0x004cbab0
 recompiled = true
 
 [era_splash_show]
@@ -16869,6 +17001,42 @@ address = 0x0061e360
 args = ["ecx=check-box", "check-box-mask"]
 returns = "none"
 level = "native"
+
+[advisor_form_on_move]
+address = 0x0049e050
+recompiled = true
+
+[advisor_form_on_left]
+address = 0x0049dfc0
+recompiled = true
+
+[advisor_form_draw_frame]
+address = 0x0049e0f0
+recompiled = true
+
+[advisor_form_poll]
+address = 0x0049e350
+recompiled = true
+
+[advisors_on_move]
+address = 0x0049e430
+recompiled = true
+
+[player_text_color]
+address = 0x0055a430
+recompiled = true
+
+[text_fit_case]
+address = 0x005cda40
+recompiled = true
+
+[deal_item_text]
+address = 0x0050e6a0
+recompiled = true
+
+[foreign_advisor_destruct]
+address = 0x0052e230
+recompiled = true
 
 [foreign_advisor_arrange]
 address = 0x0052fb40

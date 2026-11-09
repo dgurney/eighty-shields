@@ -24,7 +24,7 @@ fn game_stubs_2_0(t: &mut Tables) {
     // and a city of a player's to name, none or the world's (NEAREST_CITY)
     // as the queue's bit 0 says.
     t.game("civilopedia_open", g(2, rl(&["ret 8"])).this().game());
-    t.game("diplomacy_screen_open", g(1, rl(&["ret 4"])).this().game());
+    t.game("espionage_screen_open", g(1, rl(&["ret 4"])).this().game());
     t.game("map_reveal", g(1, rl(&["ret 4"])).this().game());
     t.game("era_splash_show", g(1, rl(&["ret 4"])).this().game());
     t.game("unit_refresh_art", g(1, rl(&["ret 4"])).this().game());

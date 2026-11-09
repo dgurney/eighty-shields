@@ -70,7 +70,7 @@ CIV3_RECOMPILED(main_screen_move_unit);
 CIV3_RECOMPILED(civilopedia_link);
 CIV3_RECOMPILED(civilopedia_show_entry);
 CIV3_HAND_WRITTEN(diplomacy_form_do_diplomacy);
-CIV3_RECOMPILED(diplomacy_screen_open);
+CIV3_RECOMPILED(espionage_screen_open);
 CIV3_HAND_WRITTEN(main_screen_confirm_revolution);
 CIV3_RECOMPILED(message_log_open);
 CIV3_RECOMPILED(load_game_check);
@@ -1570,7 +1570,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 		if (cur) issue(0x20);
 		return 1;
 	case 'E':
-		if (capital()) method_at(c, depth, civ3_diplomacy_screen_open, globals::diplomacy_screen, {none});
+		if (capital()) method_at(c, depth, civ3_espionage_screen_open, globals::espionage_screen, {none});
 		return 1;
 	case 'f':
 		if (!cur) return 1;

@@ -367,7 +367,8 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("tile_resource_visible_to", index("scenario_good_count", "the resource the player sees, or none", true));
     d.insert("culture_opinion", span(0, 3,
         "an opinion of the CULT records (five in the rules), as the moods' worlds have"));
-    d.insert("civilopedia_link", count("an entry's index in its civilopedia's table"));
+    d.insert("civilopedia_find_key", span(-1, 0x7ff, "an entry's index by its key, or -1"));
+    d.insert("civilopedia_link", span(0, 0x7ff, "an entry's index in its civilopedia's table"));
     // Counts, amounts and strengths.
     d.insert("city_air_defence", count("a strength"));
     d.insert("city_bombard_defence", count("a strength"));

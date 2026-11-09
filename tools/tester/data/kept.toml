@@ -559,6 +559,19 @@ espionage_expose_spy = { frame = [], registers = [] }
 espionage_investigate_city = { frame = [], registers = [] }
 espionage_plant_spy = { frame = [], registers = [] }
 espionage_sabotage_production = { frame = [], registers = [] }
+espionage_screen_base_delete = { frame = [], registers = [] }
+espionage_screen_city_state = { frame = [], registers = [] }
+espionage_screen_close = { frame = [], registers = [] }
+espionage_screen_delete = { frame = [], registers = [] }
+espionage_screen_draw = { frame = [], registers = [] }
+espionage_screen_on_button = { frame = [], registers = [] }
+espionage_screen_on_key = { frame = [], registers = [] }
+espionage_screen_on_left = { frame = [], registers = [] }
+espionage_screen_on_move = { frame = [], registers = [] }
+espionage_screen_on_right = { frame = [], registers = [] }
+espionage_screen_on_wheel = { frame = [], registers = [] }
+espionage_screen_scrolled = { frame = [], registers = [] }
+espionage_screen_setup = { frame = [], registers = [] }
 espionage_set_up = { frame = [], registers = ["ecx"] }
 espionage_spread_propaganda = { frame = [], registers = [] }
 espionage_start = { frame = [], registers = [] }
@@ -1136,6 +1149,7 @@ player_hut_kind = { frame = [], registers = [] }
 player_hut_outcome = { frame = [], registers = [] }
 player_improvements_maintenance = { frame = [], registers = [] }
 player_in_science_age = { frame = [], registers = [] }
+player_knows_building_with_flags = { frame = [], registers = [] }
 player_knows_tech_with_flags = { frame = [], registers = [] }
 player_landmass_has_site = { frame = [], registers = [] }
 player_limit_rates = { frame = [], registers = [] }
@@ -2247,6 +2261,7 @@ window_run_modal = { frame = [], registers = [] }
 window_scroll_h_page = { frame = [], registers = [] }
 window_scroll_h_range = { frame = [], registers = [] }
 window_scroll_h_to = { frame = [], registers = [] }
+window_scroll_notice = { frame = [], registers = [] }
 window_scroll_v_page = { frame = [], registers = [] }
 window_scroll_v_range = { frame = [], registers = [] }
 window_scroll_v_to = { frame = [], registers = [] }

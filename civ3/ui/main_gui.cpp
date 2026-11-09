@@ -25,7 +25,7 @@ CIV3_RECOMPILED(navigator_draw);
 CIV3_RECOMPILED(window_redraw_rect);
 CIV3_RECOMPILED(button_set_text);
 CIV3_HAND_WRITTEN(diplomacy_form_do_diplomacy);
-CIV3_RECOMPILED(diplomacy_screen_open);
+CIV3_RECOMPILED(espionage_screen_open);
 CIV3_RECOMPILED(palace_view_show);
 CIV3_RECOMPILED(victory_status_show);
 CIV3_RECOMPILED(spaceship_screen_update);
@@ -141,7 +141,7 @@ void main_gui_button_press(rc::Cpu& c, MainGui self, int32_t button) {
 		call_method(c, civ3_diplomacy_form_do_diplomacy, globals::diplomacy_form,
 		            {0xffffffff, 0, 0xffffffff, 1, 0, 0, 0, 0});
 		return;
-	case 2: call_method(c, civ3_diplomacy_screen_open, globals::diplomacy_screen, {0xffffffff}); return;
+	case 2: call_method(c, civ3_espionage_screen_open, globals::espionage_screen, {0xffffffff}); return;
 	case 3:
 		if (!Field<uint8_t>(c.mem, globals::game_setup_unknown_1a72))
 			call_method(c, civ3_palace_view_show, globals::palace_view,
