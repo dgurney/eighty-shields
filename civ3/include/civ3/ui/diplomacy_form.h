@@ -5,6 +5,7 @@
 
 #include "civ3/engine/pcx.h"
 #include "civ3/native.h"
+#include "civ3/ui/leader_art.h"
 #include "civ3/ui/regions.h"
 #include "civ3/view.h"
 
@@ -38,6 +39,7 @@ struct DiplomacyFormLayout {
 	embed<RegionMap> boxes;            // 0x13e0, its 16 boxes that the mouse is told in [guess]
 	uint8_t pad8[0x193c - 0x1440];
 	embed<Surface> leader_surface;     // 0x193c, which the leader's art is drawn into
+	embed<LeaderArt> leader;           // 0x1bf4, the other party's animated head
 };
 static_assert(offsetof(DiplomacyFormLayout, other) == 0x0e98);
 static_assert(offsetof(DiplomacyFormLayout, meeting) == 0x0ea8);
@@ -49,11 +51,12 @@ static_assert(offsetof(DiplomacyFormLayout, tradable_cities) == 0x13c4);
 static_assert(offsetof(DiplomacyFormLayout, tradable_units) == 0x13c8);
 static_assert(offsetof(DiplomacyFormLayout, boxes) == 0x13e0);
 static_assert(offsetof(DiplomacyFormLayout, leader_surface) == 0x193c);
+static_assert(offsetof(DiplomacyFormLayout, leader) == 0x1bf4);
 
 struct DiplomacyForm : View<DiplomacyForm, DiplomacyFormLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, other, meeting, outcome, unknown_ecc, unknown_ed0, mode, unknown_ee9, tradable_cities,
-	            tradable_units, boxes, leader_surface)
+	            tradable_units, boxes, leader_surface, leader)
 
 	// The offers by player (C3X's TradeOfferList, 16 bytes: a count at 4,
 	// the first and last items at 8 and 0xc, an item's next at its 0x10):

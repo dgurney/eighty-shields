@@ -2086,15 +2086,15 @@ str_player_list_bar = { address = 0x0072c5a0, size = 37 }
 str_player_list_arrow_alpha = { address = 0x0072c570, size = 45 }
 str_player_list_arrows_rollover = { address = 0x0072c53c, size = 49 }
 str_player_list_arrows_select = { address = 0x0072c50c, size = 47 }
-# The player setup screen's pictures (art\playersetup), its leader's mood and speed
-# [guess], and the scenario's leaders (LEAD records, 0x6c bytes), their
-# count, its human leader [guess], its civilizations' count and its
-# setup's turn limit.
+# The player setup screen's pictures (art\playersetup), the era (-1: the
+# first) and mood its leader's art is loaded with, and the scenario's
+# leaders (LEAD records, 0x6c bytes), their count, its human leader
+# [guess], its civilizations' count and its setup's turn limit.
 str_player_setup_background = { address = 0x0072d058, size = 32 }
 str_player_setup_leader = { address = 0x0072d038, size = 30 }
 str_player_setup_custom_leader = { address = 0x0072d010, size = 37 }
-player_setup_leader_mood = { address = 0x0072d00c }
-player_setup_leader_speed = { address = 0x0072d008 }
+player_setup_leader_era = { address = 0x0072d00c }
+player_setup_leader_mood = { address = 0x0072d008 }
 scenario_leaders = { address = 0x009c71dc }
 scenario_leader_count = { address = 0x009c3dac }
 scenario_human_leader = { address = 0x009c3d74 }
@@ -2575,6 +2575,7 @@ str_get_graphsy_object_ptr = { address = 0x007390a0, size = 23 }
 engine_left_down_callback = { address = 0x00cad374, size = 4 }
 
 flc_player_vtable = { address = 0x00665450 }
+leader_art_vtable = { address = 0x0066a630 }
 sprite_temporary_surface = { address = 0x00caa848, size = 0x2b8 }
 sprite_default_colors = { address = 0x00caae14 }
 
@@ -20679,21 +20680,106 @@ recompiled = true
 address = 0x00469880
 recompiled = true
 
+# A leader's animated head (civ3/ui/leader_art.cpp), the diplomacy screen's
+# and the player setup screen's: an object whose two animations are closed
+# or open, at a frame of theirs. flc_open's stub leaves the animation as the
+# state has it, opened or not.
+[leader_art_construct]
+address = 0x004c8050
+args = ["ecx=leader-art-memory"]
+returns = "eax"
+level = "native"
+
+[leader_art_delete]
+address = 0x004c80d0
+args = ["ecx=leader-art", "only-of:0,1"]
+globals = { jgl = "drawing-jgl" }
+returns = "eax"
+level = "native"
+
+[leader_art_destruct]
+address = 0x004c80f0
+args = ["ecx=leader-art"]
+globals = { jgl = "drawing-jgl" }
+returns = "none"
+level = "native"
+
 [leader_art_load]
 address = 0x004c8220
-recompiled = true
+args = ["ecx=leader-art", "leader-art-who", "leader-art-is-civilization", "leader-art-era"]
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl" }
+returns = "eax"
+level = "native"
 
-[leader_art_start]
+[leader_art_draw]
 address = 0x004c8400
-recompiled = true
+args = ["ecx=leader-art", "leader-art-since", "drawing-surface"]
+globals = { jgl = "drawing-jgl", window_palette = "only-of:0" }
+returns = "eax"
+level = "native"
+
+[leader_art_files]
+address = 0x004c8470
+args = ["ecx=leader-art", "pointer:4", "pointer:4", "leader-art-who", "leader-art-is-civilization", "leader-art-era"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "eax"
+level = "native"
 
 [leader_art_reset]
 address = 0x004c8590
-recompiled = true
+args = ["ecx=leader-art"]
+returns = "eax"
+level = "native"
 
-[leader_art_set_speed]
+[leader_art_advance]
+address = 0x004c85a0
+args = ["ecx=leader-art", "leader-art-ms"]
+globals = { jgl = "drawing-jgl" }
+returns = "eax"
+level = "native"
+
+[leader_art_set_mood]
 address = 0x004c8880
-recompiled = true
+args = ["ecx=leader-art", "span:0,100"]
+returns = "none"
+level = "native"
+
+[leader_art_close]
+address = 0x004c8980
+args = ["ecx=leader-art"]
+globals = { jgl = "drawing-jgl" }
+returns = "none"
+level = "native"
+
+[leader_art_mood_up]
+address = 0x004c89a0
+args = ["ecx=leader-art"]
+returns = "none"
+level = "native"
+
+[leader_art_mood_down]
+address = 0x004c8ad0
+args = ["ecx=leader-art"]
+returns = "none"
+level = "native"
+
+[leader_art_rest_frame]
+address = 0x004c8c00
+args = ["ecx=leader-art", "leader-art-frame"]
+returns = "eax"
+level = "native"
+
+[leader_art_set_low]
+address = 0x004c8d10
+args = ["ecx=leader-art", "leader-art-frame"]
+returns = "none"
+level = "native"
+
+[leader_art_set_high]
+address = 0x004c8d40
+args = ["ecx=leader-art", "leader-art-frame"]
+returns = "none"
+level = "native"
 
 [diplomacy_form_idle]
 address = 0x0051b4e0
