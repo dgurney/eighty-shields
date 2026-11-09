@@ -824,6 +824,7 @@ font_create = { frame = [], registers = [] }
 font_create_file = { frame = [], registers = [] }
 font_delete = { frame = [], registers = [] }
 font_destruct = { frame = [], registers = [] }
+font_get = { frame = [], registers = [] }
 font_global_construct = { frame = [], registers = [] }
 font_global_destruct = { frame = [], registers = [] }
 font_global_initialize = { frame = [], registers = [] }
@@ -2367,6 +2368,7 @@ triple_list_construct = { frame = [], registers = [] }
 triple_list_destruct = { frame = [], registers = [] }
 triple_list_remove = { frame = [], registers = [] }
 triple_node_construct = { frame = [], registers = [] }
+ui_styles_init = { frame = [], registers = [] }
 unit_add_path_step = { frame = [], registers = [] }
 unit_add_to_army = { frame = [], registers = [] }
 unit_after_win = { frame = [], registers = [] }

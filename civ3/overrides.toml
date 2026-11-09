@@ -733,6 +733,9 @@ file_browser_vtable = { address = 0x00668d78 }
 str_jackal_pcx = { address = 0x00730400, size = 11 }
 str_listbox = { address = 0x007309b8, size = 8 }
 menu_bar_open = { address = 0x00730a48 }
+# The menu bar's colours, which ui_styles_init sets and no code reads.
+menu_bar_defaults = { address = 0x00730a2c, size = 0x1c }
+menu_bar_colors = { address = 0x00cc3fc8, size = 8 }
 # The point the menu bar's hover last saw.
 menu_bar_hover_x = { address = 0x00cc3fc4 }
 menu_bar_hover_y = { address = 0x00cc3fc0 }
@@ -14117,9 +14120,13 @@ args = ["ecx=list-box-base", "one-of:0x80000000,0x8000ffb9,0x80007fd9", "only-of
 level = "readable"
 returns = "none"
 
+# The font table's font of a size and a style; the style is of the table's
+# eight (font_table_create), which the callers' pushes of 0 to 5 and of
+# registers stay within.
 [font_get]
 address = 0x0054cad0
-recompiled = true
+args = ["engine-font-query-size", "span:0,7"]
+level = "readable"
 
 [scenario_reload]
 address = 0x0059b480
@@ -14217,8 +14224,18 @@ globals = { window_frame_initial = "image" }
 returns = "none"
 level = "readable"
 
+# The interface's styles (civ3/ui/ui_styles.cpp), which fonts_init sets
+# once the font slots are made, and game_start each time the title shows:
+# control_metrics' word is 0 until title_load_art sets it to 0x23.
 [ui_styles_init]
 address = 0x0054cc30
+args = []
+globals = { jgl = "object:jgl_is_rgb565@0xb4", fonts = "table:0x19:pointer-or-null", "control_metrics+0xc" = "one-of:0,0x23" }
+returns = "none"
+level = "readable"
+
+[color_red_byte]
+address = 0x005508d0
 recompiled = true
 
 # The static constructors of the interface's global art, in the C
