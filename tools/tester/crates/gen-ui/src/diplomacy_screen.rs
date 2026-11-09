@@ -34,6 +34,7 @@ use civ3_gen_units::city_queries::CityQuery;
 use civ3_gen_units::{place as place_bytes, place_sparse, read32};
 use civ3_gen_world::cx::Cx;
 
+use crate::diplomacy_window;
 use crate::ui::snapshot;
 
 // Up to the end of its chat's text field (a field of 0x1970 bytes at CHAT).
@@ -140,9 +141,10 @@ fn section(cx: &mut Cx) -> R<()> {
     Ok(())
 }
 
-fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+pub fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let mut data = Sparse::new(FORM_SIZE);
-    data.put(0, &d(table(cx, &[(0x110, "window_run"), (0x124, "thiscall0"), (0x170, "thiscall1")])?));
+    let slots = [&[(0x110, "window_run"), (0x124, "thiscall0"), (0x170, "thiscall1")], diplomacy_window::SLOTS].concat();
+    data.put(0, &d(table(cx, &slots)?));
     data.put(CHAT, &d(table(cx, &[(0x4, "thiscall1"), (0x8, "thiscall0"), (0x124, "thiscall0")])?));
     // The chat's text and the most characters it takes, which the screen made it with.
     let chat_text = place(cx, 0x100)?;
@@ -275,6 +277,7 @@ fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         data.put(OUR_COUNTS + 4 * k, &d(ours));
         data.put(THEIR_COUNTS + 4 * k, &d(theirs));
     }
+    diplomacy_window::fields(cx, &mut data)?;
     place_sparse(cx, &data)
 }
 
@@ -327,6 +330,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let list = offer_list(cx)?;
             int(place_bytes(cx, &list)?)
         }
+        "diplomacy-form-surface" | "voice-peer" => diplomacy_window::value(cx, base, edge),
         _ => panic!("diplomacy_screen: no kind {base}"),
     }
 }
@@ -339,6 +343,8 @@ pub fn module() -> Module {
         civ3_gen_core::registry::KindDecl::new("diplomacy-other", 2),
         civ3_gen_core::registry::KindDecl::new("diplomacy-no-audience", 2),
         civ3_gen_core::registry::KindDecl::new("diplomacy-city", 2),
+        kind("diplomacy-form-surface", 5, &["thiscall0", "thiscall1", "thiscall3"]).wide(),
+        civ3_gen_core::registry::KindDecl::new("voice-peer", 4),
     ];
     common::module("diplomacy_screen", kinds, |cx, k: &Kind, edge| {
         begin(cx, k);
