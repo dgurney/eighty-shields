@@ -376,6 +376,7 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
     // a table by this answer hold 1024 places.
     d.insert("civilopedia_link", span(0, 0x3ff, "an entry's index, of a table the worlds make this long"));
     d.insert("player_text_color", span(-(1 << 0x1f), MOST, "a colour, which only the drawing reads"));
+    d.insert("player_dim_color", span(-(1 << 0x1f), MOST, "a colour, which only the drawing reads"));
     d.insert("civilopedia_find_key", span(-1, 0x7ff, "an entry's index by its key, or -1"));
     // Counts, amounts and strengths.
     d.insert("city_air_defence", count("a strength"));

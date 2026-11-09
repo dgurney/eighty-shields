@@ -137,7 +137,7 @@ fn section(cx: &mut Cx) -> R<()> {
     Ok(())
 }
 
-fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+pub(crate) fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let mut data = Sparse::new(FORM_SIZE);
     data.put(0, &d(table(cx, &[(0x110, "window_run"), (0x124, "thiscall0"), (0x170, "thiscall1")])?));
     data.put(CHAT, &d(table(cx, &[(0x4, "thiscall1"), (0x8, "thiscall0"), (0x124, "thiscall0")])?));

@@ -163,7 +163,7 @@ void diplomacy_form_close(rc::Cpu& c, DiplomacyForm self) {
 	if (multiplayer() && (the_game(c).human_players() & (1u << (player(c, self.other()).id() & 31))))
 		direct<text_field_set_text>(c, TextField(c, self.addr + DiplomacyForm::chat_at), gaddr<int8_t>(globals::str_none));
 	if (self.mode() != 2) {
-		self.unknown_ee9() = 0;
+		self.their_proposal() = 0;
 		// Each side's offers to the other deleted, the lists emptied.
 		for (const uint32_t at : {DiplomacyForm::their_offers_at, DiplomacyForm::our_offers_at}) {
 			const uint32_t list = self.addr + at + u32(self.other()) * DiplomacyForm::offer_list_size;
@@ -177,8 +177,8 @@ void diplomacy_form_close(rc::Cpu& c, DiplomacyForm self) {
 			rc::wr32(c.mem, list + 4, 0);
 		}
 		if (self.meeting()) end_deals();
-		self.unknown_ecc() = 0;
-		self.unknown_ed0() = 0;
+		self.first_their_offer() = 0;
+		self.first_our_offer() = 0;
 	}
 	call_virtual(c, self.addr, DiplomacyForm::close_slot, {0});
 	call_method(c, civ3_window_refresh, globals::message_log);
@@ -395,10 +395,10 @@ void diplomacy_form_draw_tradeable_items(rc::Cpu& c, DiplomacyForm self, int32_t
 		return (the_game(c).human_players() & (1u << (player(c, self.other()).id() & 31))) != 0;
 	};
 	// The room of the list, less where a network game with a person shows
-	// the chat's lines.
-	const auto room = [&](int32_t full, int32_t chat) {
+	// the expressions, four radio buttons high.
+	const auto room = [&](int32_t full, int32_t with_expressions) {
 		return multiplayer() && person()
-		           ? static_cast<int32_t>(u32(chat) - u32(Field<int32_t>(c.mem, globals::chat_lines).get()) * 4)
+		           ? static_cast<int32_t>(u32(with_expressions) - u32(Sprite(c, globals::radio_button_sprites).height().get()) * 4)
 		           : full;
 	};
 	method_at(c, depth, civ3_surface_set_font, surface, {call_at(c, depth, civ3_font_get, {0xe, 0, 0}), 0, 0, 0});
@@ -787,12 +787,12 @@ void diplomacy_form_assemble_tradable_items(rc::Cpu& c, DiplomacyForm self) {
 			if (restart) break;
 		}
 		if (restart) {
-			self.unknown_ee9() = 0;
+			self.their_proposal() = 0;
 			empty(list(DiplomacyForm::their_offers_at));
 			empty(list(DiplomacyForm::our_offers_at));
 			if (self.meeting()) method_at(c, depth, civ3_diplomacy_form_end_meeting, f);
-			self.unknown_ecc() = 0;
-			self.unknown_ed0() = 0;
+			self.first_their_offer() = 0;
+			self.first_our_offer() = 0;
 			continue;
 		}
 		break;
@@ -1018,12 +1018,12 @@ void diplomacy_form_do_diplomacy(rc::Cpu& c, DiplomacyForm self, int32_t message
 		}
 	};
 	const auto start_trade = [&] {
-		self.unknown_ee9() = 0;
+		self.their_proposal() = 0;
 		direct_at<triple_list::clear>(c, depth, theirs_list());
 		direct_at<triple_list::clear>(c, depth, ours_list());
 		if (self.meeting()) method_at(c, depth, civ3_diplomacy_form_end_meeting, f);
-		self.unknown_ecc() = 0;
-		self.unknown_ed0() = 0;
+		self.first_their_offer() = 0;
+		self.first_our_offer() = 0;
 	};
 	if (person(other()) && multiplayer()) {
 		self.mode() = 2;
@@ -1037,16 +1037,16 @@ void diplomacy_form_do_diplomacy(rc::Cpu& c, DiplomacyForm self, int32_t message
 	} else if ((our_offers && rc::rd32(c.mem, our_offers + 4)) || (their_offers && rc::rd32(c.mem, their_offers + 4))) {
 		start_trade();
 		self.mode() = 3;
-		self.unknown_ee9() = 1;
+		self.their_proposal() = 1;
 		if (our_offers) copy(our_offers, theirs_list);
 		if (their_offers) copy(their_offers, ours_list);
 	} else if (their_proposal) {
 		start_trade();
 		self.mode() = 4;
-		self.unknown_ee9() = 0;
+		self.their_proposal() = 0;
 	} else {
 		self.mode() = theirs_list().count() || ours_list().count() ? 2 : 1;
-		self.unknown_ee9() = 0;
+		self.their_proposal() = 0;
 	}
 	self.meeting() = meeting;
 	rc::wr32(c.mem, f + 0xef0, import_at(c, depth, imports::timeGetTime));
@@ -1103,7 +1103,7 @@ void diplomacy_form_do_diplomacy(rc::Cpu& c, DiplomacyForm self, int32_t message
 	switch (message) {
 	case 2: self.outcome() = 1; break;
 	case 5:
-		self.unknown_ee9() = 0;
+		self.their_proposal() = 0;
 		self.outcome() = 3;
 		break;
 	case 6: self.outcome() = 2; break;
@@ -1115,7 +1115,7 @@ void diplomacy_form_do_diplomacy(rc::Cpu& c, DiplomacyForm self, int32_t message
 	direct_at<diplomacy_form_reset_our_message_choices>(c, depth, self);
 	// The trade ended, its lists emptied inline (each offer deleted).
 	const auto ends = [&] {
-		self.unknown_ee9() = 0;
+		self.their_proposal() = 0;
 		for (const TripleList& list : {theirs_list(), ours_list()}) {
 			for (uint32_t o = list.head().get(); o;) {
 				const uint32_t next = rc::rd32(c.mem, o + 0x10);
@@ -1127,8 +1127,8 @@ void diplomacy_form_do_diplomacy(rc::Cpu& c, DiplomacyForm self, int32_t message
 			list.count() = 0;
 		}
 		if (self.meeting()) method_at(c, depth, civ3_diplomacy_form_end_meeting, f);
-		self.unknown_ecc() = 0;
-		self.unknown_ed0() = 0;
+		self.first_their_offer() = 0;
+		self.first_our_offer() = 0;
 	};
 	if (self.outcome() == 3) {
 		if (!theirs_list().count() || !ours_list().count()) {
