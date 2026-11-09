@@ -85,6 +85,7 @@ struct Civ(i64);
 /// next and previous at 0x10 and 0x14).
 fn offer_list(cx: &mut Cx) -> R<Vec<u8>> {
     let item_vtable = table(cx, &[(0, "thiscall1")])?;
+    let goods = snapshot(cx).read(cx.st, cx.places["scenario_good_count"], 4).map(|g| i32::from_le_bytes(g.try_into().unwrap()) as i64);
     let n = cx.rng.choice(&[0, 0, 1, 2, 3]);
     let mut places = Vec::with_capacity(n);
     for _ in 0..n {
@@ -94,10 +95,16 @@ fn offer_list(cx: &mut Cx) -> R<Vec<u8>> {
         let mut data = Sparse::new(0x18);
         data.put(0, &d(item_vtable));
         let kind = cx.rng.choice(&[0, 0, 1, 3, 5, 7, 7, 8, 10]);
-        data.put(4, &d(kind));
-        // One of its category's items, which the form's lists have.
+        // One of its category's items, which the form's lists have: a resource one of the world's GOOD
+        // records, which the assembly lists (gold where it has none).
         let item: i64 = cx.rng.choice(&[0, 0, 1, 2]);
-        data.put(8, &d(item.rem_euclid(ITEM_COUNTS[kind as usize])));
+        let (kind, most) = match (kind, goods) {
+            (5, Some(0)) => (7, ITEM_COUNTS[7]),
+            (5, Some(n)) => (5, n.min(ITEM_COUNTS[5])),
+            _ => (kind, ITEM_COUNTS[kind as usize]),
+        };
+        data.put(4, &d(kind));
+        data.put(8, &d(item.rem_euclid(most)));
         data.put(0xC, &d(cx.rng.choice(&[0, 10, 1000])));
         data.put(0x10, &d(places.get(k + 1).copied().unwrap_or(0)));
         data.put(0x14, &d(if k != 0 { places[k - 1] } else { 0 }));
@@ -155,7 +162,10 @@ pub fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     // Its surface's font, which the screen sets before it draws, whose line height the lists divide by.
     data.put(SURFACE + SURFACE_FONT, &d(font_with(cx, false)?));
     let screen = cx.ctx.screen_player.map(|me| (me, cx.ctx.phase_id.expect("a trader-screen's AI")));
-    if screen.is_some() {
+    if cx.ctx.function == "diplomacy_form_advise_trade" {
+        // The advisors' script, whose sections the foreign advisor's word on trade reads.
+        crate::advisors::quip_lines(cx)?;
+    } else if screen.is_some() {
         section(cx)?;
     }
     // The game's popup form, whose refusal of a meeting it shows.

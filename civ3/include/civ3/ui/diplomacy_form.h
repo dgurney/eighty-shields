@@ -71,7 +71,9 @@ struct DiplomacyFormLayout {
 	int32_t trade_state;               // 0x0eec, 1 while the two trade, 2 while the table shows their deals in force
 	uint8_t pad7[0xef4 - 0xef0];
 	int32_t advice_stays;              // 0x0ef4, 1 from the AI's answer (diplomacy_form_ai_answer), else 0
-	uint8_t pad8[0xf03 - 0xef8];
+	uint8_t pad8[0xeff - 0xef8];
+	uint8_t can_ask_peace;             // 0x0eff, until the AI refuses peace [guess]
+	uint8_t pad11[0xf03 - 0xf00];
 	// The lists of what each side can trade, by category (Category): whether
 	// it is expanded, opened on each side, and the items of each side that
 	// it has and has not offered.
@@ -87,7 +89,11 @@ struct DiplomacyFormLayout {
 	embed<TripleList> their_offers[32]; // 0x0f80
 	embed<TripleList> our_offers[32];  // 0x1180
 	embed<TripleList> our_choices;     // 0x1380, what the player can say: a message, its argument and the lines it takes
-	uint8_t pad10[0x139c - 0x1390];
+	// The other party's words: the message, its argument and the lines it
+	// takes.
+	int32_t their_message;             // 0x1390
+	int32_t their_message_arg;         // 0x1394
+	int32_t their_message_lines;       // 0x1398
 	gaddr<TradableItem> categories;    // 0x139c, the categories' names, 11
 	// Each category's items (C3X's tradable_diplo_agreements to
 	// tradable_units); the cities' and the units' are 0x200 and 0x2000 by
@@ -123,6 +129,7 @@ static_assert(offsetof(DiplomacyFormLayout, advice_fades) == 0x0ee8);
 static_assert(offsetof(DiplomacyFormLayout, unknown_ee9) == 0x0ee9);
 static_assert(offsetof(DiplomacyFormLayout, trade_state) == 0x0eec);
 static_assert(offsetof(DiplomacyFormLayout, advice_stays) == 0x0ef4);
+static_assert(offsetof(DiplomacyFormLayout, can_ask_peace) == 0x0eff);
 static_assert(offsetof(DiplomacyFormLayout, expanded) == 0x0f03);
 static_assert(offsetof(DiplomacyFormLayout, our_open) == 0x0f0e);
 static_assert(offsetof(DiplomacyFormLayout, their_open) == 0x0f19);
@@ -132,6 +139,7 @@ static_assert(offsetof(DiplomacyFormLayout, book_cursor) == 0x0f7c);
 static_assert(offsetof(DiplomacyFormLayout, their_offers) == 0x0f80);
 static_assert(offsetof(DiplomacyFormLayout, our_offers) == 0x1180);
 static_assert(offsetof(DiplomacyFormLayout, our_choices) == 0x1380);
+static_assert(offsetof(DiplomacyFormLayout, their_message) == 0x1390);
 static_assert(offsetof(DiplomacyFormLayout, categories) == 0x139c);
 static_assert(offsetof(DiplomacyFormLayout, items) == 0x13a0);
 static_assert(offsetof(DiplomacyFormLayout, moods) == 0x13cc);
@@ -149,8 +157,8 @@ struct DiplomacyForm : View<DiplomacyForm, DiplomacyFormLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, paths, other, messages_said, drawn_advice, open, meeting, outcome, first_ours, first_theirs,
 	            first_their_offer, first_our_offer, mode, fade_time, advice_shade, advice_time, advice_fades, unknown_ee9,
-	            trade_state, advice_stays, expanded, our_open, their_open, our_counts, their_counts, book_cursor,
-	            their_offers, our_offers, our_choices, categories, items, moods, boxes, talk_art, proposal_art, trade_art,
+	            trade_state, advice_stays, can_ask_peace, expanded, our_open, their_open, our_counts, their_counts, book_cursor,
+	            their_offers, our_offers, our_choices, their_message, their_message_arg, their_message_lines, categories, items, moods, boxes, talk_art, proposal_art, trade_art,
 	            up_arrow, down_arrow, person_art, expanded_icons, icons, advice_box, leader_surface, leader)
 
 	// `paths`' pictures and words, in the order the form keeps them.
