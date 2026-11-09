@@ -4,6 +4,16 @@ use super::Unreachable;
 
 pub static EXCEPTIONS: &[Unreachable] = &[
     Unreachable {
+        name: "trade_paint",
+        blocks: &[0x005AB89F, 0x005AB8D0, 0x005AB8E0],
+        reason: "its surface's and the advisors' jgl surface are never null at a paint but where jgl failed to make them: paint runs only from window_open and window_refresh, of a form window_create made, whose surface_init sets them before any open (the advisors' at 0x0049dba1, the screens' by window_set_rect at 0x0049dc4a, at the same fixed sizes), independent of the art, and only surface_init's failure, whose result those callers ignore, releases one; the interface's tests hold allocations and jgl's failures (common.rs, hold_allocations)",
+    },
+    Unreachable {
+        name: "trade_draw_heading",
+        blocks: &[0x005ABA00],
+        reason: "the advisors' jgl surface is never null at a paint but where jgl failed to make it at 0x0049dba1: see trade_paint's",
+    },
+    Unreachable {
         name: "ring_remove_at",
         blocks: &[0x005AA07C, 0x005AA08B],
         reason: "the compiler's fixes of a negative remainder: a ring's start is 0 to 255 (player_start.cpp and the tree's clear set 0, player_research.cpp's pop keeps it modulo 256) and its one caller, the tech tree's can-close (0x005a7410), passes an index from 0 up, so start + index never has the sign",

@@ -26,6 +26,9 @@ use crate::advisor_tree::{form_surface, player_ids};
 
 const SIZE: usize = 0x6000;
 const PLAYER_RECEIVED: i64 = 0x1618;
+// The map's sprites of the resources that the goods' icons index (GOOD 0x48): a record's icon is its own
+// field, which many records can share.
+const ICONS: i64 = 24;
 
 const LABELS: [usize; 8] = [0x5B8, 0x6BC, 0x7C0, 0x8C4, 0x9C8, 0xACC, 0xDD8, 0x10E4];
 
@@ -38,12 +41,7 @@ struct Trade {
 /// What `advisors` the global holds that the screen reads: its surface.
 fn advisors(cx: &mut Cx) -> R<()> {
     let at = cx.places["advisors"];
-    form_surface(cx, at + 0x274)?;
-    // Before its first art is read it has no jgl surface, which its paint's readers test for.
-    if cx.rng.random() < 0.1 {
-        cx.st.write32(at + 0x278, 0);
-    }
-    Ok(())
+    form_surface(cx, at + 0x274)
 }
 
 fn form(cx: &mut Cx) -> R<i64> {
@@ -88,9 +86,15 @@ fn form(cx: &mut Cx) -> R<i64> {
     data.put(0x2B2C, &read(cx, regions, 0x60));
     // The world's goods' icons: each its own, of the map's sprites (map_resource_sprite's stub) at 0x3eac and
     // the small ones at 0x3eb0, whose shadows are shaded by resource_shade.
-    // Now and then as many as a scenario may have, past the world's, so that their icons squeeze.
+    // The count nothing bounds: the GOOD reader takes it from the file (scenario_file.cpp's records, then
+    // resources_resize, which makes none for 0) and the advisor's loops (0x005aca80, 0x005ace20, 0x005ad0a0,
+    // 0x005ad320, 0x005ad6a0, 0x005ac050) run to it unchecked. Drawn from none to more than fit the boxes,
+    // never below the world's, whose players and cities refer to its records, but for none where it has none.
     let world_goods = read32(cx.st, cx.places["scenario_good_count"]);
-    let n_goods = if cx.rng.random() < 0.4 { world_goods.max(26) } else { world_goods };
+    let n_goods = world_goods.max(cx.rng.choice(&[0, 0, 0, 12, 26, 64, 160]));
+    if n_goods > 26 {
+        reached_bytes(cx, cx.places["scenario_good_count"], "the GOOD reader takes the count from the file unbounded (scenario_file.cpp's records, resources_resize); real scenarios' 26 is a sample", 4);
+    }
     let old_goods = read32(cx.st, cx.places["scenario_goods"]);
     let mut goods_data = Sparse::new((0x5C * n_goods.max(1)) as usize);
     for k in 0..n_goods {
@@ -100,7 +104,7 @@ fn form(cx: &mut Cx) -> R<i64> {
                 record = old.to_vec();
             }
         }
-        record[0x48..0x4C].copy_from_slice(&d(k));
+        record[0x48..0x4C].copy_from_slice(&d(k % ICONS));
         // No tech needed, for those past the world's.
         if k >= world_goods {
             record[0x4C..0x50].copy_from_slice(&d(-1));
@@ -113,7 +117,7 @@ fn form(cx: &mut Cx) -> R<i64> {
     let grid = cx.places["map_grid_object"];
     for at in [0x3EAC, 0x3EB0] {
         let mut sprites = Vec::new();
-        for _ in 0..n_goods.max(1) {
+        for _ in 0..ICONS {
             let sprite = drawing::value_int(cx, "drawing-sprite", None)?;
             sprites.extend_from_slice(&read(cx, sprite, 0x2C));
         }
