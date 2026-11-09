@@ -961,6 +961,20 @@ fn field_finding(st: &State, own: &Segments, a: i64, rule: &Rule, f: &Field) -> 
     Some(why)
 }
 
+// The first of the sorted `offs` from `k` on that is not below `to`. A gap in a state's
+// writes is mostly short: a binary search over all the fields left pays for the long ones.
+#[inline]
+fn skip_to(offs: &[i64], k: usize, to: i64) -> usize {
+    let mut step = 1;
+    let mut from = k;
+    while from + step < offs.len() && offs[from + step] < to {
+        from += step;
+        step *= 2;
+    }
+    let end = (from + step).min(offs.len());
+    from + offs[from..end].partition_point(|o| *o < to)
+}
+
 #[derive(Default)]
 struct MulHash(u64);
 
@@ -1358,7 +1372,7 @@ impl Check<'_> {
         }
         let (offs, slots) = (&table.offs[..], &table.slots[..]);
         let n = offs.len();
-        let mut k = offs.partition_point(|o| *o < lo_at - at);
+        let mut k = if lo_at == at { 0 } else { offs.partition_point(|o| *o < lo_at - at) };
         let mut run = self.s.runs.hi.partition_point(|h| *h <= lo_at);
         let unlabelled = label.is_empty();
         let st = self.st;
@@ -1379,7 +1393,7 @@ impl Check<'_> {
             }
             let run_lo = runs.lo[run];
             if run_lo > addr {
-                k += offs[k..].partition_point(|o| *o < run_lo - at);
+                k = skip_to(offs, k, run_lo - at);
                 continue;
             }
             let slot = slots[k] as usize;
