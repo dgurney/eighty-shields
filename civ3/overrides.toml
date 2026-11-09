@@ -5174,13 +5174,25 @@ globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image"
 returns = "none"
 level = "readable"
 
-[console_show]
+# The main menu (civ3/ui/main_menu.cpp), which the main screen's keys and
+# clicks reach while console_open is set: a pick of an item, or of the one
+# under the mouse (-1), and the menu's drawing. The highlighted line is
+# the key handler's, 0 to 10; the mouse is on the screen; the world seed is
+# any (WorldSeed); the title's button is 0x27 high as title_load_art cuts it,
+# 0 where its file did not load, and the title's background the size of
+# its file, 0 where it did not load.
+[main_menu_pick]
 address = 0x0054ec40
-recompiled = true
+args = ["span:-1,10"]
+globals = { screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", text_labels = "label-table", text_buffer = "text-buffer", "new_game+0x1b8" = "int32", "main_screen+0x2e1b0" = "span:0,1023", "main_screen+0x2e1b4" = "span:0,767", "title_button_sprites+0x1c" = "one-of:0,0x27" }
+dead_args = true
+level = "readable"
 
-[console_scroll]
+[main_menu_draw]
 address = 0x0054ee20
-recompiled = true
+args = []
+globals = { jgl = "object:jgl_is_rgb565@0xb4", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", text_labels = "label-table", text_buffer = "text-buffer", "new_game+0x1b8" = "int32", "main_screen+0x2e1b0" = "span:0,1023", "main_screen+0x2e1b4" = "span:0,767", "title_button_sprites+0x1c" = "one-of:0,0x27", "main_screen+0x2e194" = "span:0,10", "title_background_sprite+0x18" = "one-of:0,1024", "title_background_sprite+0x1c" = "one-of:0,768", version_text = "main-menu-version", version_remark = "main-menu-remark" }
+level = "readable"
 
 [mp_key_down]
 address = 0x0046a3e0

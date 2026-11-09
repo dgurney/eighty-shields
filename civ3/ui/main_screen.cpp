@@ -46,8 +46,8 @@ CIV3_HAND_WRITTEN(get_popup_form);
 CIV3_RECOMPILED(tooltip_hide);
 CIV3_RECOMPILED(tutorial_key_check);
 CIV3_RECOMPILED(main_screen_timer_poll);
-CIV3_RECOMPILED(console_show);
-CIV3_RECOMPILED(console_scroll);
+CIV3_HAND_WRITTEN(main_menu_pick);
+CIV3_HAND_WRITTEN(main_menu_draw);
 CIV3_RECOMPILED(mp_key_down);
 CIV3_RECOMPILED(context_menu_reset);
 CIV3_RECOMPILED(context_menu_draw_item);
@@ -1328,22 +1328,22 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 	if (rc::rd32(c.mem, globals::quit_game)) return 1;
 	if (rc::rd8(c.mem, globals::console_open)) {
 		switch (key) {
-		case 0x0d: call_at(c, depth, civ3_console_show, {u32(self.console_line())}); break;
+		case 0x0d: call_at(c, depth, civ3_main_menu_pick, {u32(self.main_menu_line())}); break;
 		case 0x26: {
-			const int32_t line = self.console_line() - 1;
-			self.console_line() = line < 0 ? 0 : line;
-			call_at(c, depth, civ3_console_scroll);
+			const int32_t line = self.main_menu_line() - 1;
+			self.main_menu_line() = line < 0 ? 0 : line;
+			call_at(c, depth, civ3_main_menu_draw);
 			break;
 		}
 		case 0x28: {
-			const int32_t line = self.console_line() + 1;
-			self.console_line() = line > 10 ? 10 : line;
-			call_at(c, depth, civ3_console_scroll);
+			const int32_t line = self.main_menu_line() + 1;
+			self.main_menu_line() = line > 10 ? 10 : line;
+			call_at(c, depth, civ3_main_menu_draw);
 			break;
 		}
 		case 0x1b:
-			self.console_line() = 10;
-			call_at(c, depth, civ3_console_show, {10});
+			self.main_menu_line() = 10;
+			call_at(c, depth, civ3_main_menu_pick, {10});
 			break;
 		}
 		return 1;

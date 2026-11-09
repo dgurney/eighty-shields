@@ -1020,8 +1020,10 @@ load_game = { frame = [], registers = [] }
 main_gui_button_press = { frame = [], registers = [] }
 main_gui_click_status_panel = { frame = [], registers = [] }
 main_gui_set_up_command_buttons = { frame = [], registers = [] }
+main_menu_draw = { frame = [], registers = [] }
 main_menu_music = { frame = [], registers = [] }
 main_menu_new_game = { frame = [], registers = [] }
+main_menu_pick = { frame = [], registers = [] }
 main_screen_assemble_units = { frame = [], registers = [] }
 main_screen_confirm_population_unit = { frame = [], registers = [] }
 main_screen_confirm_revolution = { frame = [], registers = [] }

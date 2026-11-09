@@ -552,7 +552,7 @@ addresses = [0x00536080, 0x005366c0, 0x00537540, 0x005882e0, 0x00588610]
 
 # The start-up and the end (#282): WinMain, the global object's static
 # constructor, its initialisation, run and teardown, the interface's styles and
-# fonts and the console; the art and texts loaded at the start (the interface's,
+# fonts and the main menu; the art and texts loaded at the start (the interface's,
 # the Civilopedia's icons and the main GUI's) and the fonts' table's static
 # constructor; and the static constructors of the global surfaces, sprites and
 # popups, entries 0x0068018c to 0x00680288 of the C runtime's table of
@@ -560,7 +560,7 @@ addresses = [0x00536080, 0x005366c0, 0x00537540, 0x005882e0, 0x00588610]
 [subsystems.startup]
 title = "the start-up, the art it loads and the end"
 issue = 282
-entries = ["ui_styles_init", "font_get", "console_show", "console_scroll",
+entries = ["ui_styles_init", "font_get", "main_menu_pick", "main_menu_draw",
            # Static constructors whose names cities' city_* would take.
            "city_icon_sprites_initialize", "city_icon_sprites_destroy", "city_sprites_initialize",
            "city_sprites_destroy"]

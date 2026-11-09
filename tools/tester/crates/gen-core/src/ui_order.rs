@@ -171,6 +171,8 @@ pub const UI_ORDER: &[&str] = &[
     "setup-human-leader",
     "main-loop",
     "title-art",
+    "main-menu-version",
+    "main-menu-remark",
     "pedia-techs",
     "pedia-buildings",
     "pedia-goods",

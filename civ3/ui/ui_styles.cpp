@@ -62,7 +62,7 @@ constexpr uint32_t key = 0x80000000;  // the colour key's flag alone: black
 // menus' look (context_menu_input.cpp's `look`), the list boxes', the text
 // fields' and the scroll bars' (scroll_bar_input.cpp's set_defaults).
 namespace popup {
-constexpr uint32_t frame_2 = 0x08, button_setting_5fc = 0x7c, button_settings_0 = 0x80, button_settings_1 = 0x84;
+constexpr uint32_t unknown_1fdc_2 = 0x08, button_setting_5fc = 0x7c, button_settings_0 = 0x80, button_settings_1 = 0x84;
 }
 namespace control {
 constexpr uint32_t setting_5fc = 0x0, setting_600 = 0x4, setting_604 = 0x8, setting_608 = 0xc;
@@ -143,7 +143,7 @@ CIV3_CDECL(ui_styles_init) {
 
 	// More of the popups'.
 	rgb565(c);
-	wr32(c, globals::popup_defaults + popup::frame_2, key);
+	wr32(c, globals::popup_defaults + popup::unknown_1fdc_2, key);
 	wr32(c, globals::popup_defaults + popup::button_settings_0, pick(c, 0x8000dc71, 0x80006e31));
 	wr32(c, globals::popup_defaults + popup::button_settings_1, pick(c, 0x8000dc71, 0x80006e31));
 	wr32(c, globals::popup_button_settings + 4, pick(c, 0x80007264, 0x80003924));
