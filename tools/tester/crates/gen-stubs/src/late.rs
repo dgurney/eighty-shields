@@ -429,8 +429,6 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x00522890, "domestic_advisor_arrange", 0, true),
     (0x005741c0, "military_advisor_arrange", 0, true),
     (0x00577a40, "military_advisor_destruct", 0, true),
-    (0x00604b10, "window_to_screen", 2, true),
-    (0x0057a760, "map_wrapped_offset", 6, false),
     (0x005771d0, "unit_rows_out_of_range", 0, true),
     (0x005778e0, "unit_rows_reset", 0, true),
     (0x005fcc50, "surface_copy_area", 7, true),
