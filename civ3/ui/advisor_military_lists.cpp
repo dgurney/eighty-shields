@@ -9,6 +9,13 @@
 #include "civ3/ui/advisor_military.h"
 #include "civ3/ui/advisor_military_text.h"
 
+CIV3_RECOMPILED(advisors_draw_common);
+CIV3_RECOMPILED(military_advisor_arrange);
+CIV3_RECOMPILED(rgb_color);
+CIV3_HAND_WRITTEN(form_clear);
+CIV3_HAND_WRITTEN(opengl_init);
+CIV3_HAND_WRITTEN(play_sound_effect);
+CIV3_HAND_WRITTEN(surface_copy_same_area);
 CIV3_HAND_WRITTEN(id_list_object);
 CIV3_RECOMPILED(int_copy);
 CIV3_RECOMPILED(int_vector_at);
@@ -224,7 +231,91 @@ void military_advisor_draw_type_row(rc::Cpu& c, uint32_t self, int32_t i, int32_
 	text_clear(c);
 }
 
+void military_advisor_draw(rc::Cpu& c, uint32_t self) {
+	constexpr uint32_t depth = 0x10;
+	const uint32_t surface = self + Form::surface_at;
+	method_at(c, depth, civ3_opengl_init, globals::opengl_renderer, {self ? surface : 0});
+	for (uint32_t k = 0; k < 6; ++k) {
+		for (const uint32_t at : {0x3d48u, 0x8f98u, 0x6670u, 0xb8c0u}) virtual_at(c, depth, self + at + k * 0x6d4, 8);
+	}
+	for (uint32_t k = 0; k < 2; ++k) {
+		for (const uint32_t at : {0xe1e8u, 0xefa0u}) virtual_at(c, depth, self + at + k * 0x6d4, 8);
+	}
+	const uint32_t image = rc::rd32(c.mem, self + 0x278);
+	method_at(c, depth, civ3_form_clear, self, {image ? virtual_at(c, depth, image, 0xc0) : 0xffu});
+	const auto background = [&] { return rc::rd32(c.mem, globals::advisor_background + 4); };
+	uint32_t width = 0, height = 0;
+	if (background()) {
+		height = virtual_at(c, depth, background(), 0xdc);
+		if (background()) width = virtual_at(c, depth, background(), 0xd8);
+	}
+	method_at(c, depth, civ3_surface_copy_same_area, globals::advisor_background,
+	          {self ? surface : 0, 0x42, rc::rd32(c.mem, self + 0x35ec), width - 0x42, height});
+	const auto say_hidden = [&] {
+		text_clear(c);
+		text_add(c, self + 0x1228);
+		direct_at<advisor_say_snippet>(c, depth, AdvisorWords(c, globals::advisor_words), 2, temp);
+	};
+	const auto sees = [&](int32_t owner) { return owner == me(c) || debug_bit(c, depth, 8) || (player(c, me(c)).contact()[u32(owner)] & embassy); };
+	const auto map = [&](bool redraw, int32_t x, int32_t y) { direct_at<military_advisor_draw_map>(c, depth, self, redraw, x, y); };
+	const uint32_t unit = rc::rd32(c.mem, self + 0x35b4), city = rc::rd32(c.mem, self + 0x35bc);
+	const auto fire = [&](uint32_t last_at, uint32_t now) {
+		if (rc::rd32(c.mem, self + last_at) != now) call_at(c, depth, civ3_play_sound_effect, {0xf});
+		rc::wr32(c.mem, self + last_at, now);
+	};
+	const auto refused = [&] {
+		map(false, -1, -1);
+		get_font(c, depth, 0x14);
+		set_style(c, depth, surface, call_at(c, depth, civ3_rgb_color, {0xed, 0x1c, 0x24}));
+		say_hidden();
+	};
+	if (unit) {
+		if (sees(static_cast<int32_t>(rc::rd32(c.mem, unit + 0x34)))) {
+			fire(0x35b8, unit);
+			map(true, static_cast<int32_t>(rc::rd32(c.mem, unit + 0x24)), static_cast<int32_t>(rc::rd32(c.mem, unit + 0x28)));
+		} else {
+			refused();
+		}
+	} else if (city) {
+		if (sees(rc::rd8(c.mem, city + 0x28))) {
+			fire(0x35c0, city);
+			map(true, static_cast<int16_t>(rc::rd16(c.mem, city + 0x24)), static_cast<int16_t>(rc::rd16(c.mem, city + 0x26)));
+		} else {
+			refused();
+		}
+	} else {
+		map(false, -1, -1);
+	}
+	direct_at<military_advisor_draw_titles>(c, depth, self);
+	direct_at<military_advisor_draw_maintenance>(c, depth, self);
+	direct_at<military_advisor_draw_tabs>(c, depth, self);
+	direct_at<military_advisor_draw_leaders>(c, depth, self);
+	direct_at<military_advisor_draw_panel_headings>(c, depth, self);
+	direct_at<military_advisor_draw_taken_units>(c, depth, self);
+	if (rc::rd8(c.mem, self + 0x35f2))
+		direct_at<military_advisor_draw_cities>(c, depth, self, me(c));
+	else
+		direct_at<military_advisor_list_by_type>(c, depth, self, me(c));
+	const int32_t shown = shown_player(c, self);
+	if (rc::rd8(c.mem, self + 0x35f3)) {
+		if (shown > 0) {
+			if (shown == me(c) || debug_bit(c, depth, 8) || (player(c, me(c)).contact()[u32(shown)] & embassy)) {
+				direct_at<military_advisor_draw_cities>(c, depth, self, shown_player(c, self));
+			} else {
+				get_font(c, depth, 0x14);
+				style_red(c, depth, surface);
+				say_hidden();
+			}
+		}
+	} else if (shown > 0) {
+		direct_at<military_advisor_list_by_type>(c, depth, self, shown);
+	}
+	call_method(c, civ3_military_advisor_arrange, self);
+	call_method(c, civ3_advisors_draw_common, self);
+}
+
 } // namespace civ3::ui
 
 CIV3_ADAPTER(military_advisor_list_by_type, civ3::ui::military_advisor_list_by_type);
 CIV3_ADAPTER(military_advisor_draw_type_row, civ3::ui::military_advisor_draw_type_row);
+CIV3_ADAPTER(military_advisor_draw, civ3::ui::military_advisor_draw);

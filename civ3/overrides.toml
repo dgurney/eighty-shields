@@ -17008,6 +17008,13 @@ level = "native"
 
 [military_advisor_draw]
 address = 0x005736d0
+args = ["ecx=military-form"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4,thiscall0@0x150,thiscall2_null@0x7c", default_font = "engine-font", color_schemes = "image", unit_icons = "image", advisor_background = "image", map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7", "game+0x28" = "only-of:0,1,0xc,0xd" }
+returns = "none"
+level = "native"
+
+[advisors_draw_common]
+address = 0x0049e0f0
 recompiled = true
 
 [military_advisor_wheel]
@@ -17055,10 +17062,6 @@ globals = { "game+0x28" = "only-of:0,1,0xc,0xd", scenario_road_movement_rate = "
 states = 1024
 returns = "none"
 level = "native"
-
-[military_advisor_draw_captured]
-address = 0x00573b20
-recompiled = true
 
 [military_advisor_reset]
 address = 0x0056da90

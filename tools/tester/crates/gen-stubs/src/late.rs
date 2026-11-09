@@ -402,6 +402,7 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x00522890, "domestic_advisor_arrange", 0, true),
     (0x005741c0, "military_advisor_arrange", 0, true),
     (0x00577a40, "military_advisor_destruct", 0, true),
+    (0x0049e0f0, "advisors_draw_common", 0, true),
     (0x00604b10, "window_to_screen", 2, true),
     (0x0057a760, "navigator_tile_to_pixel", 6, false),
     (0x005771d0, "unit_rows_out_of_range", 0, true),

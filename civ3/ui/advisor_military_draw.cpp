@@ -30,7 +30,6 @@ CIV3_RECOMPILED(game_has_debug_bit);
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(window_fill_rect);
 CIV3_HAND_WRITTEN(window_redraw_rect);
-CIV3_RECOMPILED(military_advisor_draw_captured);
 CIV3_HAND_WRITTEN(clamp_int);
 CIV3_HAND_WRITTEN(player_free_unit_count);
 CIV3_HAND_WRITTEN(player_maintenance_free_units);
@@ -310,7 +309,7 @@ void military_advisor_draw_map(rc::Cpu& c, uint32_t self, bool redraw, int32_t x
 	if (redraw) method_at(c, depth, civ3_window_redraw_rect, self, {rect, 0});
 }
 
-void military_advisor_draw_city_row(rc::Cpu& c, uint32_t self, City city, int32_t row, bool live, uint32_t) {
+void military_advisor_draw_city_row(rc::Cpu& c, uint32_t self, City city, int32_t row, bool, uint32_t) {
 	// What city_draw_units and city_order_turns are given, and the palette,
 	// where the original's frame has them.
 	constexpr uint32_t depth = 0x38c;
@@ -337,15 +336,15 @@ void military_advisor_draw_city_row(rc::Cpu& c, uint32_t self, City city, int32_
 	draw_text_at(c, depth, surface, font12, u32(rect(name_rect, 0) + 0xa), u32(name_y));
 	text_clear(c);
 	style_gold(c, depth, surface);
-	// Its callers give only rows they may show (military_advisor_draw_cities,
-	// the only one, passes `live` as 1 after the same test as `seen`), so
-	// what the original's unset byte would decide below is never decided by
-	// it: `more` is always the scroll's or the units' here.
+	// The original's third argument picks another drawing, 0x00573b20, by its
+	// only call (0x00572561, under the test at 0x0057254e). Its only caller
+	// (the call at 0x00572293) always pushes 1, so that code never runs and
+	// this one doesn't call it. The same caller shows only rows that pass
+	// `seen`, so the original's byte that `more` stands for (frame +0x13) is
+	// always set before it is read.
 	bool more = scroll > 0;
 	const auto seen = [&] { return mine() || debug_bit(c, depth, 8) || (player(c, me(c)).contact()[u32(owner())] & embassy); };
-	if (!live)
-		method_at(c, depth, civ3_military_advisor_draw_captured, self, {city.addr, rest});
-	else if (seen())
+	if (seen())
 		more = static_cast<uint8_t>(method_at(c, depth, civ3_city_draw_units, city.addr, {surface, rest, u32(scroll), drawn_at, 1, more_at}));
 	const auto sees_orders = [&] {
 		return mine() || static_cast<uint8_t>(method_at(c, depth, civ3_game_has_debug_bit, globals::game, {8})) ||

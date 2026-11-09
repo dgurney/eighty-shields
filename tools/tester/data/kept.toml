@@ -932,6 +932,7 @@ menu_sound_initialize = { frame = [], registers = [] }
 military_advisor_choose_player = { frame = [], registers = [] }
 military_advisor_closing = { frame = [], registers = [] }
 military_advisor_delete = { frame = [], registers = [] }
+military_advisor_draw = { frame = [], registers = [] }
 military_advisor_draw_cities = { frame = [], registers = [] }
 military_advisor_draw_city_row = { frame = [], registers = [] }
 military_advisor_draw_leaders = { frame = [], registers = [] }

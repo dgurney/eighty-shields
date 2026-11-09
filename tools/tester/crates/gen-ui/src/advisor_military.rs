@@ -16,9 +16,11 @@ use civ3_gen::state::Sparse;
 use civ3_gen_checks::invariants;
 use civ3_gen_controls::ui_parts::begin;
 use civ3_gen_core::registry::Module;
-use civ3_gen_stubs::consts::ART_SIZE;
+use civ3_gen_stubs::consts::{ART_SIZE, SPAWNED_UNIT};
 use civ3_gen_engine::common::{self, *};
 use civ3_gen_units::city_queries::CityQuery;
+use civ3_gen_units::unit_queries::FULL_UNIT_SIZE;
+use civ3_gen_world::world::unit_init;
 use civ3_gen_units::{place as place_bytes, place_sparse};
 use civ3_gen_world::cx::Cx;
 
@@ -120,6 +122,15 @@ fn world(cx: &mut Cx) -> R<()> {
         }
     }
     let types = q.types.max(1);
+    // The unit that a player's new unit's stub gives (SPAWNED_UNIT), an upgrade's, whole: the upgrade
+    // reads it (0x005c082b) past what the cities' world's smaller one holds.
+    let mut spawned = Sparse::new(FULL_UNIT_SIZE as usize);
+    unit_init(&mut spawned);
+    spawned.put(0x38D, &[0]);
+    spawned.put_u32(0x40, cx.rng.randrange_to(types));
+    spawned.put_u32(0x34, me);
+    let spawned = place_sparse(cx, &spawned)?;
+    cx.st.write(SPAWNED_UNIT, &d(spawned));
     if q.types_at != 0 {
         for t in 0..types {
             let record = q.types_at + 0x138 * t;
@@ -152,8 +163,8 @@ fn world(cx: &mut Cx) -> R<()> {
             let unit = object - 0x1C;
             // Its moves and state, which a new unit's constructor clears.
             zero_unset(cx, unit + 0x44, 0x2C);
-            // Not fortified: the upgrade's spawned unit, its stub's, can't take it on (0x005c0826).
-            cx.st.write32(unit + 0x64, 0);
+            // Fortified or not, which the menu's first label tells.
+            cx.st.write32(unit + 0x64, cx.rng.choice(&[0, 0, 1]));
             cx.st.write(unit + 0x74, if cx.rng.random() < 0.5 { &b"Alexander\0"[..] } else { &b"\0"[..] });
             if cx.rng.random() < 0.4 {
                 cx.st.write32(unit + 0x34, me);
@@ -174,8 +185,7 @@ fn form(cx: &mut Cx) -> R<i64> {
     world(cx)?;
     let mut data = Sparse::new(FORM_SIZE);
     // What the make (0x0056da90) clears: its pointer's state, its lists' pages and scrolls, the bars'
-    // ranges, the cursor's flag (0x28d34, set only with a region under the pointer: docs/re/departures.md,
-    // "The military advisor's cursor"), and its rectangles.
+    // ranges, the cursor's flag (0x28d34, which the pointer's kind sets), and its rectangles.
     data.put(0x5B4, &[0xFF; 4]);
     data.put(0x35B4, &[0; 0x50]);
     data.put(0x3CD8, &[0; 0x70]);
@@ -340,7 +350,7 @@ fn art(cx: &mut Cx) -> R<()> {
         cx.st.write(icons, &d(at));
     }
     if let Some(&back) = cx.places.get("advisor_background") {
-        let image = table(cx, &[(0xD8, "art_size")])?;
+        let image = table(cx, &[(0xD8, "art_size"), (0xDC, "art_size")])?;
         let image = place_bytes(cx, &d(image))?;
         cx.st.write(back + 4, &d(if cx.rng.random() < 0.8 { image } else { 0 }));
     }
@@ -369,6 +379,7 @@ fn tile_marks(cx: &mut Cx) {
         "military_advisor_draw_map" => (Some(0), None),
         "military_advisor_draw_city_row" => (None, Some(0)),
         "military_advisor_draw_cities" => (None, Some(0x30)),
+        "military_advisor_draw" => (Some(0x20), Some(0x18 + 0x30)),
                 _ => return,
     };
     if let Some(depth) = map {
@@ -427,6 +438,8 @@ const SPOTS: [(i64, i64); 15] = [
 ];
 // The areas of the map (REGION_RECTS) that SPOTS begins with.
 const SPOTS_ON_REGIONS: usize = 7;
+// The mouse move's region local, below its entry's esp.
+const REGION_LOCAL: i64 = 4;
 struct Pointer(i64);
 #[derive(Clone)]
 struct FormAt(i64);
@@ -435,11 +448,17 @@ fn pointer_x(cx: &mut Cx) -> i64 {
     let k = cx.rng.randrange_to(SPOTS.len() as i64 + 3) as usize;
     let (x, y) = if k < SPOTS.len() { SPOTS[k] } else { (cx.rng.randrange_to(1024), cx.rng.randrange_to(768)) };
     cx.ctx.set(Pointer(y));
-    // The leaders' cursor stays only over their areas, as the map found one: docs/re/departures.md.
-    if k < SPOTS_ON_REGIONS {
+    // The leaders' cursor, set while the pointer was over their areas (0x0056fc52), is still set when
+    // it next moves, to anywhere. Off every region the original reads its region local unset, whatever
+    // earlier code left: 6 or 7 keeps the cursor (docs/re/departures.md, "The military advisor's cursor").
+    if cx.ctx.function == "military_advisor_mouse_move" {
         if let Some(form) = cx.ctx.get::<FormAt>().cloned() {
             let cursor = cx.rng.randrange_to(2) as u8;
             cx.st.write(form.0 + 0x28D34, &[cursor]);
+            if k >= SPOTS_ON_REGIONS {
+                let stale = cx.rng.choice(&[6, 7, 0, 3]);
+                cx.st.write(ESP0 - ESP_SHIFT - REGION_LOCAL, &d(stale));
+            }
         }
     }
     x

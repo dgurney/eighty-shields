@@ -97,9 +97,12 @@ void military_advisor_unit_menu(rc::Cpu& c, uint32_t self, int32_t x, int32_t y,
 // 0x184).
 void military_advisor_reset(rc::Cpu& c, uint32_t self);
 
+// The screen's whole draw (0x005736d0, its form's slot 0x58).
+void military_advisor_draw(rc::Cpu& c, uint32_t self);
+
 // A city's row in a list (0x00572340), and the rows of a player's cities
 // from the list's scroll (0x00572190).
-void military_advisor_draw_city_row(rc::Cpu& c, uint32_t self, City city, int32_t row, bool live, uint32_t unused);
+void military_advisor_draw_city_row(rc::Cpu& c, uint32_t self, City city, int32_t row, bool, uint32_t unused);
 void military_advisor_draw_cities(rc::Cpu& c, uint32_t self, int32_t player);
 
 } // namespace civ3::ui
@@ -134,3 +137,4 @@ CIV3_NATIVE(thiscall, civ3::ui::military_advisor_left_click, military_advisor_le
 CIV3_NATIVE(thiscall, civ3::ui::military_advisor_choose_player, military_advisor_choose_player);
 CIV3_NATIVE(thiscall, civ3::ui::military_advisor_unit_menu, military_advisor_unit_menu);
 CIV3_NATIVE(thiscall, civ3::ui::military_advisor_reset, military_advisor_reset);
+CIV3_NATIVE(thiscall, civ3::ui::military_advisor_draw, military_advisor_draw);
