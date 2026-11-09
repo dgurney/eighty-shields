@@ -137,7 +137,7 @@ int32_t wrap(bool wraps, int32_t size, int32_t v) {
 }
 
 int32_t screen_player(const Cpu& c) { return Field<int32_t>(c.mem, civ3::globals::screen_player); }
-bool popups_off(const Cpu& c) { return Field<uint8_t>(c.mem, civ3::globals::popups_off) != 0; }
+bool diplomacy_open(const Cpu& c) { return Field<uint8_t>(c.mem, civ3::globals::diplomacy_form_open) != 0; }
 template <class T> Field<T> nth(const Cpu& c, uint32_t first, int32_t q) { return {c.mem, first + u32(q) * player_size}; }
 uint32_t player_at(int32_t q) { return civ3::globals::players + u32(q) * player_size; }
 
@@ -313,8 +313,9 @@ void unlock_technology(rc::Cpu& c, Player p, int32_t t, uint32_t researched_arg,
 		if (multiplayer(c, inner) && p.id() == screen_player(c))
 			method_at(c, inner, civ3_mp_send_research, globals::mp_object, {u32(p.research())});
 	}
-	// What the screen's player hears of, outside a popup-less game.
-	const auto told = [&] { return p.id() == screen_player(c) && !popups_off(c) && (researched || !silent); };
+	// What the screen's player hears of, but while the diplomacy screen is
+	// open.
+	const auto told = [&] { return p.id() == screen_player(c) && !diplomacy_open(c) && (researched || !silent); };
 	if (game.human_players() & bit(p.id())) {
 		if (told() && !multiplayer(c, inner))
 			direct_at<main_screen::new_government_available>(c, inner, gaddr<void>(globals::main_screen), t);
@@ -442,7 +443,7 @@ void enter_new_era(rc::Cpu& c, Player p, uint32_t silent, uint32_t local_arg) {
 	if (p.id() == screen_player(c)) {
 		call_at(c, depth, civ3_initialize_map_music, {u32(p.id()), u32(p.era()), 1});
 		call_at(c, depth, civ3_advisor_close);
-		if (!popups_off(c) && !multiplayer(c, depth) && game.turn() > 0) {
+		if (!diplomacy_open(c) && !multiplayer(c, depth) && game.turn() > 0) {
 			call_at(c, depth, civ3_play_sound_effect, {sound_new_era});
 			method_at(c, depth, civ3_era_splash_show, globals::era_splash, {u32(p.era())});
 		}
@@ -557,7 +558,7 @@ void barbarian_uprising(rc::Cpu& c, Player p) {
 		if (Ptr<Continent>(c.mem, globals::map_continents)[u32(int32_t{landmass})].tile_count() <= lake_tiles) continue;
 		spawn(rules(c).barbarian_sea_unit(), nx, ny, tile_at(c, inner, x, y));
 	}
-	if (erupted <= 0 || popups_off(c)) return;
+	if (erupted <= 0 || diplomacy_open(c)) return;
 	const City city{c, method_at(c, depth, civ3_player_city_for_message, player_at(screen_player(c)), {none, 0})};
 	if (!city) return;
 	text_param(c, depth, 0, city.name().addr);
