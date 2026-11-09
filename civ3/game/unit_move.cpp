@@ -76,7 +76,6 @@ CIV3_RECOMPILED(colony_remove);
 CIV3_RECOMPILED(airfield_transfer);
 CIV3_RECOMPILED(airfield_remove);
 CIV3_RECOMPILED(find_nearest_city);
-CIV3_RECOMPILED(id_list_grow);
 CIV3_RECOMPILED(int_vector_size);
 CIV3_RECOMPILED(replay_add);
 CIV3_RECOMPILED(get_popup_form);
@@ -309,32 +308,6 @@ void leave_tile(Cpu& c, const Unit& u, const Tile& t) {
 	list.slots()[u32(at)].next() = list.free_head();
 	list.free_head() = at;
 	list.free_count() += 1;
-}
-
-// The unit put first on its tile's list, in a free slot, or a new one after
-// the last, the list grown where it is full.
-void enter_tile(Cpu& c, const Unit& u, const Tile& t) {
-	const TileUnits list = civ3::the_tile_units(c);
-	const int32_t id = u.id();
-	const auto first = static_cast<int32_t>(t.call_virtual(c, Tile::get_unit));
-	if (!list.slots().get()) {
-		t.unit() = -1;
-		return;
-	}
-	if (list.last() == minus(list.capacity(), 1) && list.free_count() == 0)
-		civ3::call_method(c, civ3_id_list_grow, list.addr);
-	int32_t slot;
-	if (list.free_count() > 0) {
-		slot = list.free_head();
-		list.free_head() = list.slots()[u32(slot)].next();
-		list.free_count() -= 1;
-	} else {
-		slot = list.last() == -1 ? 0 : plus(list.last(), 1);
-		list.last() = slot;
-	}
-	list.slots()[u32(slot)].next() = first;
-	list.slots()[u32(slot)].unit() = id;
-	t.unit() = slot;
 }
 
 // The city whose area a tile is in, or none.
@@ -658,7 +631,7 @@ void move(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	}
 	if (!in_bounds(c, 0, u.x(), u.y())) return;
 	const Tile to = tile_there(c, 0, u.x(), u.y());
-	enter_tile(c, u, to);
+	civ3::tile_units::enter(c, u, to);
 	if (to.city_area() != -1) {
 		const City city = area_city(c, to);
 		if (city && is_enemy(c, city, u)) {

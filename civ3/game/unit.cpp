@@ -13,6 +13,7 @@ CIV3_RECOMPILED(unit_escorters_reset);
 CIV3_RECOMPILED(unit_set_escortee);
 CIV3_RECOMPILED(unit_add_escorter);
 CIV3_RECOMPILED(animation_construct);
+CIV3_RECOMPILED(id_list_grow);
 
 namespace {
 
@@ -218,6 +219,31 @@ int32_t get(rc::Cpu& c, TileUnits list, int32_t slot, gaddr<int32_t> next) {
 	}
 	if (next.addr) rc::wr32(c.mem, next.addr, 0xFFFFFFFFu);
 	return list.no_unit();
+}
+
+void enter(rc::Cpu& c, Unit u, Tile t) {
+	const auto u32 = [](int32_t v) { return static_cast<uint32_t>(v); };
+	const TileUnits list = the_tile_units(c);
+	const int32_t id = u.id();
+	const auto first = static_cast<int32_t>(t.call_virtual(c, Tile::get_unit));
+	if (!list.slots().get()) {
+		t.unit() = -1;
+		return;
+	}
+	if (list.last() == static_cast<int32_t>(u32(list.capacity()) - 1) && list.free_count() == 0)
+		call_method(c, civ3_id_list_grow, list.addr);
+	int32_t slot;
+	if (list.free_count() > 0) {
+		slot = list.free_head();
+		list.free_head() = list.slots()[u32(slot)].next();
+		list.free_count() -= 1;
+	} else {
+		slot = list.last() == -1 ? 0 : static_cast<int32_t>(u32(list.last()) + 1);
+		list.last() = slot;
+	}
+	list.slots()[u32(slot)].next() = first;
+	list.slots()[u32(slot)].unit() = id;
+	t.unit() = slot;
 }
 
 } // namespace civ3::tile_units
