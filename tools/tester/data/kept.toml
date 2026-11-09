@@ -61,6 +61,9 @@ _write_lk = { frame = [], registers = [] }
 advisor_advice = { frame = [], registers = [] }
 advisor_close = { frame = [], registers = [] }
 advisor_quip = { frame = [], registers = [] }
+advisors_can_close = { frame = [], registers = [] }
+advisors_poll = { frame = [], registers = [] }
+advisors_refresh = { frame = [], registers = [] }
 airfield_remove = { frame = [], registers = [] }
 airfield_transfer = { frame = [], registers = [] }
 ambient_sound_destroy = { frame = [], registers = [] }

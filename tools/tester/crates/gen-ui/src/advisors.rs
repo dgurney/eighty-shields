@@ -172,6 +172,29 @@ fn form(cx: &mut Cx) -> R<i64> {
     place_sparse(cx, &data)
 }
 
+// The advisors' form: its screens (0x574, by index, six and two that are empty places) and the one shown
+// (0x2510), each screen a window whose slots the form's methods call.
+const FORM_SCREENS: usize = 0x574;
+const FORM_CURRENT: usize = 0x2510;
+
+fn advisors_form(cx: &mut Cx) -> R<i64> {
+    let mut data = Sparse::new(FORM_CURRENT + 0x10);
+    data.put(0, &d(table(cx, &[(0x124, "thiscall0")])?));
+    let screen = table(cx, &[(0x4, "thiscall1"), (0x8, "thiscall0"), (0x118, "thiscall0"), (0x124, "thiscall0"), (0x178, "thiscall0"), (0x17C, "thiscall0")])?;
+    let shown = cx.rng.randrange_to(7);
+    for k in 0..8 {
+        // The form's constructor makes the six; one with no screen is the index 6's place.
+        let there = k < 6 || cx.rng.random() < 0.3;
+        let at = if there { place_bytes(cx, &[0; 0x280])? } else { 0 };
+        if there {
+            cx.st.write(at, &d(screen));
+        }
+        data.put(FORM_SCREENS + 4 * k, &d(at));
+    }
+    data.put(FORM_CURRENT, &d(shown));
+    place_sparse(cx, &data)
+}
+
 fn advisor_words(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let mut data = Sparse::new(WORDS_SIZE);
     let kind = edge_or_randrange(cx, edge, 11);
@@ -206,6 +229,7 @@ fn quip_lines(cx: &mut Cx) -> R<()> {
 fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     match base {
         "advisor-form" => int(form(cx)?),
+        "advisors-form" => int(advisors_form(cx)?),
         "advisor-words" => {
             // The players' military units (player.h, 0x190), which the foreign advisor's words weigh against
             // each other: a game's few to many.
@@ -249,6 +273,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
 pub fn module() -> Module {
     let kinds = vec![
         kind("advisor-form", 1, &["thiscall0", "thiscall1", "thiscall4", "advisor_kind", "art_size"]).wide(),
+        kind("advisors-form", 1, &["thiscall0", "thiscall1"]),
         KindDecl::new("advisor-words", 11),
         KindDecl::new("quip-advisor", 48),
     ];

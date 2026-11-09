@@ -61,6 +61,7 @@ pub const UI_ORDER: &[&str] = &[
     "city-form-good-count",
     "city-form-city",
     "advisor-form",
+    "advisors-form",
     "advisor-words",
     "quip-advisor",
     "diplomacy-form",

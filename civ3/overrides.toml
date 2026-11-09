@@ -536,6 +536,8 @@ research_screen_state = { address = 0x00cc3658 }
 # (advisors_open's).
 tech_pictures = { address = 0x00c91cf0 }
 advisors = { address = 0x009afd98 }
+# Set when an advisor's screen closed, for the map view's next redraw [guess].
+advisors_redraw = { address = 0x00a281c4 }
 picker_vtable = { address = 0x00669064 }
 # The engine's three static check box sprites (civ3/engine/radio_sprites.cpp),
 # 0x2c bytes each.
@@ -5334,9 +5336,17 @@ args = ["ecx=window-shown-form", "window-form-rect", "only-of:0"]
 globals = { scroll_bar_width = "window-scroll-width", jgl = "window-jgl" }
 level = "readable"
 
+[advisors_poll]
+address = 0x0049d300
+args = ["ecx=advisors-form"]
+returns = "eax"
+level = "native"
+
 [advisors_refresh]
 address = 0x0049d240
-recompiled = true
+args = ["ecx=advisors-form"]
+returns = "none"
+level = "native"
 
 [main_screen_group_move]
 address = 0x004ed2d0
@@ -16192,7 +16202,10 @@ recompiled = true
 
 [advisors_can_close]
 address = 0x0049d2b0
-recompiled = true
+args = ["ecx=advisors-form"]
+globals = { advisors_redraw = "bool" }
+returns = "al"
+level = "native"
 
 [city_draw_citizens]
 address = 0x004bf660
