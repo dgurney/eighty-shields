@@ -93,7 +93,7 @@ fn parts_of(r: R) -> Option<(u32, u32)> {
     })
 }
 
-/// registers.MASK; 0 for a register it lacks.
+/// A register's parts as bits of all three registers' mask; 0 for any other register.
 pub fn mask(r: R) -> u32 {
     parts_of(r).map_or(0, |(k, parts)| parts << (3 * k))
 }
@@ -1074,7 +1074,7 @@ impl<'a> Analysis<'a> {
         out
     }
 
-    /// (function, instruction, how) of `trace`, in the order `sorted` gives its tuples.
+    /// `trace`, sorted by function, instruction and how.
     pub fn trace_sorted(
         &self,
         fva: u32,

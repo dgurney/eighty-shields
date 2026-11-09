@@ -1,4 +1,4 @@
-//! engine_window_pointer.py: the pointer's window and cursor (issue #296): the window under the
+//! The pointer's window and cursor (issue #296): the window under the
 //! pointer found from the windows that hold it, the modal window or the roots, by a hit test of
 //! each window's tree, and the cursor it shows.
 //!
@@ -23,20 +23,18 @@ use crate::{drawing, engine_window_parts};
 // The RGB565 colour key's pixel (color_key 0x8000f81f).
 const KEY16: i64 = 0xF81F;
 
-/// `_guests()`.
 pub fn guests() -> Vec<&'static str> {
     let mut names = engine_window_parts::guests();
     names.extend_from_slice(&["window_color_key", "pointer_part", "pointer_cursor_pos"]);
     names
 }
 
-/// The `ctx` keys of the pointer's world.
+/// What the kinds of the pointer's world tell each other.
 #[derive(Default)]
 pub struct Keys {
     surfaces: Vec<i64>,
     cursors: Vec<i64>,
     pub windows: Vec<i64>,
-    /// `"pointer-roots" in ctx`.
     pub roots: Option<Vec<i64>>,
 }
 
@@ -192,7 +190,7 @@ fn world(cx: &mut Cx, edge: Option<usize>) -> R<()> {
     Ok(())
 }
 
-/// `rng.choice(windows) if windows and rng.randrange(2) else 0`.
+/// One of the windows, or none half of the time.
 pub fn pick(cx: &mut Cx) -> i64 {
     let windows = keys(cx).windows.clone();
     if !windows.is_empty() && cx.rng.randrange_to(2) != 0 { cx.rng.choice(&windows) } else { 0 }
@@ -226,7 +224,7 @@ pub fn defaults(cx: &mut Cx, edge: Option<usize>) -> R<Sparse> {
     Ok(result)
 }
 
-/// `value(..., "pointer-world", None, ...)`.
+/// The pointer's world.
 pub fn make_world(cx: &mut Cx) -> R<()> {
     world(cx, None)
 }

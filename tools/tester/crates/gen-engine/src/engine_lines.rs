@@ -1,4 +1,4 @@
-//! engine_lines.py: line-renderer objects and the selected software graphics format.
+//! Line-renderer objects and the selected software graphics format.
 
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::pack::{pack_into, unpack1};

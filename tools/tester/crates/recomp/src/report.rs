@@ -88,8 +88,7 @@ fn folder_area(folder: &str) -> Option<&'static str> {
     })
 }
 
-/// `glob(os.path.join(src, "**", "*.cpp"), recursive=True)`, sorted: not what is
-/// under a hidden name.
+/// The .cpp files under `src`, sorted: not what is under a hidden name.
 fn cpp_files(src: &str) -> Vec<String> {
     fn walk(dir: &Path, out: &mut Vec<String>) {
         let Ok(entries) = std::fs::read_dir(dir) else {
@@ -603,7 +602,7 @@ pub fn report(
     let hand_imports = handwritten_imports(src)?;
     let mut iats: Vec<&crate::pe::Import> = Vec::new();
     {
-        // prog.iat's dict: an address's last import, in the place of its first.
+        // An address's last import, in the place of its first.
         let mut seen: OrdMap<u32, usize> = OrdMap::new();
         for (k, imp) in prog.img.imports.iter().enumerate() {
             seen.insert(imp.iat, k);

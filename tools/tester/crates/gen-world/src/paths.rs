@@ -89,7 +89,7 @@ pub const ORDER: [&str; 7] = ["paths-folders", "paths-fantasy", "paths-fantasy-f
 /// The kinds whose files are the stdio world's.
 pub const WORLD: [&str; 2] = ["paths-name", "paths-copy"];
 
-/// `ctx["paths"]`: the scenario's folder and those of Civilization III and Play the World.
+/// The scenario's folder and those of Civilization III and Play the World.
 #[derive(Clone, Copy, Default, Debug)]
 pub struct Paths {
     pub dir: &'static [u8],
@@ -246,7 +246,7 @@ fn scenario_file(rng: &mut Random, lay: &mut Layout, st: &mut State, edge: Optio
     Ok(a)
 }
 
-/// `bytes.swapcase` of a byte.
+/// The byte in the other ASCII case.
 #[inline]
 pub fn swapcase(c: u8) -> u8 {
     if c.is_ascii_alphabetic() { c ^ 0x20 } else { c }

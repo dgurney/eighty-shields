@@ -1,8 +1,6 @@
-//! How module crates reach the overrides suite. Python's modules import
-//! gen_overrides for constants and it imports them for their kinds; here a
-//! module crate depends on this one, and hands it a `Module` that the top
-//! crate registers. Nothing depends on the order of registration: where order
-//! decides the bytes (draws, dict order) core names it, in `SLOTS`.
+//! How module crates reach the overrides suite: a module crate depends on this one, and
+//! hands it a `Module` that the top crate registers. Nothing depends on the order of
+//! registration: where order decides the bytes (draws, tables) core names it, in `SLOTS`.
 
 use civ3_gen::args::{Kind, Val, Where};
 use civ3_gen::harness::{GenError, GenResult, Test};
@@ -17,17 +15,17 @@ pub use crate::generate::Gen;
 /// edge state (`picks[j]`).
 pub type ValueFn = fn(&mut Cx, &Kind, Option<usize>) -> Result<Val, GenError>;
 
-/// One entry of a Python module's KINDS.
+/// One of a module's kinds.
 #[derive(Clone, Copy)]
 pub struct KindDecl {
     pub base: &'static str,
-    /// Its edge cases, KINDS' value: 0 for a kind of none.
+    /// Its edge cases: 0 for a kind of none.
     pub edges: i64,
-    /// GUESTS.get(base, ()).
+    /// The guests it needs.
     pub guests: &'static [(&'static str, Option<i64>)],
-    /// In gen_overrides.WIDE_KINDS.
+    /// Its tests take the wide layout: the deep stack, the BIG region and roomy files.
     pub wide: bool,
-    /// Needs the stdio world (the module's WORLD, rules.STREAM_KINDS, ...).
+    /// Needs the stdio world.
     pub files: bool,
     /// Takes a parameter (`section-file:...`), as biq's and sections' do.
     pub param: bool,
@@ -58,10 +56,10 @@ impl KindDecl {
 /// How make_args goes through a module's kinds in its slot.
 #[derive(Clone, Copy)]
 pub enum Loop {
-    /// `for j, k in sorted(enumerate(args), key=base not in first): if base in KINDS`.
-    /// `first` empty: `for j, k in enumerate(args)`.
+    /// The arguments in order, those of the kinds in `first` before the others, each of
+    /// this module's kinds made in its turn. `first` empty: just in order.
     First(&'static [&'static str]),
-    /// `for base in order: for j, k in enumerate(args): if k.base == base`.
+    /// Kind by kind in `order`, each kind's arguments in order.
     Order(&'static [&'static str]),
     /// The module's hook does it (path_search, which threads a value through).
     None,
@@ -78,8 +76,7 @@ pub struct Phase<'a, 'b> {
     pub name: &'a str,
 }
 
-/// Code of a module at a slot of make_args (`SLOTS`), where its Python is
-/// a statement of make_args rather than a kind's maker.
+/// Code of a module at a slot of make_args (`SLOTS`) that is no kind's maker.
 #[derive(Clone, Copy)]
 pub struct Hook {
     pub slot: &'static str,
@@ -89,19 +86,19 @@ pub struct Hook {
 }
 
 /// The copies of game methods a kind's objects call through their vtables:
-/// generate()'s `*_methods` lists. Slots in Python's order, `COPY_SLOTS`.
+/// generate()'s `*_methods` lists. Slots in `COPY_SLOTS`' order.
 #[derive(Clone, Copy)]
 pub struct CopyRule {
     pub slot: &'static str,
-    /// Names of hand-written functions, in the Python tuple's order. An empty
+    /// Names of hand-written functions, in the order their copies join. An empty
     /// list adds only `bases` to a slot another module named.
     pub names: &'static [&'static str],
     /// The kinds that need them.
     pub bases: &'static [&'static str],
 }
 
-/// A dedicated test group's builder (dcl.dcl_tests and so on): it uses `Gen`
-/// as Python's get `prepare`, `copies`, `relocated`, `guest`.
+/// A dedicated test group's builder (dcl::dcl_tests and so on): it uses `Gen`'s
+/// `prepare`, `copies`, `relocated`, `guest`.
 #[derive(Clone, Copy)]
 pub struct Dedicated {
     /// One of `DEDICATED`.
@@ -114,16 +111,16 @@ pub struct Dedicated {
 /// All a module crate gives core.
 #[derive(Default)]
 pub struct Module {
-    /// The Python module's name; also the slot its `value` runs at unless
+    /// The module's name; also the slot its `value` runs at unless
     /// `slot` says otherwise.
     pub name: &'static str,
     pub slot: Option<&'static str>,
-    /// KINDS, in dict order.
+    /// Its kinds.
     pub kinds: Vec<KindDecl>,
-    /// NUMERIC: kinds with edge values, and the random draw of each.
+    /// Kinds with edge values, and the random draw of each.
     pub numeric: Vec<(&'static str, &'static [i64])>,
     pub numeric_fn: Option<fn(&mut civ3_gen::random::Random, &str) -> i64>,
-    /// `biq.guests(text)`: a kind's guests by its whole text, over `kinds`' `guests`.
+    /// A kind's guests by its whole text (biq::guests), over `kinds`' `guests`.
     pub kind_guests: Option<fn(&str) -> Vec<(&'static str, Option<i64>)>>,
     pub looping: Option<Loop>,
     pub value: Option<ValueFn>,
@@ -132,7 +129,7 @@ pub struct Module {
     pub dedicated: Vec<Dedicated>,
     /// Its guests (stubs, callbacks, imports), by their stage.
     pub stubs: Option<fn() -> Contribution>,
-    /// REACHED_ARGS' entries it owns.
+    /// The reached arguments it owns (reached.rs has the others).
     pub reached_args: Vec<ReachedArg>,
     /// What generate() does first: (game directory, a directory for its data).
     pub init: Option<fn(&std::path::Path, &std::path::Path)>,
@@ -148,8 +145,9 @@ pub struct ReachedArg {
     pub why: &'static str,
 }
 
-/// make_args' order of the modules' work: what comes before what here is
-/// Python's order of statements, which decides each state's draws and writes.
+/// make_args' order of the modules' work. It decides each state's draws and writes: a
+/// change of order changes every later state, and so the default run's recorded
+/// known-difference counts and the coverage.
 pub const SLOTS: &[&str] = &[
     "rules",
     "player_queries",

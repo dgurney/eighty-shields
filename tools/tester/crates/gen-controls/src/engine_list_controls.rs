@@ -1,4 +1,4 @@
-//! engine_list_controls.py: list-part searches and whole-buffer arenas made by interface controls.
+//! List-part searches and whole-buffer arenas made by interface controls.
 
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::pack::{pack_into, unpack1};
@@ -10,10 +10,10 @@ use civ3_gen_world::cx::Cx;
 
 use crate::ui_parts::{begin, list_box, LIST_BOX_BASE};
 
-/// `GUESTS["control-list-part"]`.
+/// The list part's guests.
 pub const LIST_PART: &[&str] = &["thiscall0", "thiscall1", "thiscall2", "cdecl1"];
 
-/// `ctx["control-list-ids"]`.
+/// The list's ids.
 struct ListIds(Vec<i64>);
 
 /// `control-arena`.

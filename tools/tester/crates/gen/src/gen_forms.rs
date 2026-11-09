@@ -1,5 +1,5 @@
-//! gen_forms.py: tests for every distinct instruction form the recompiler
-//! finds in the game, grouped by isa.form_key. For each form a few real
+//! Tests for every distinct instruction form the recompiler
+//! finds in the game, grouped by isa::form_key. For each form a few real
 //! instances (the game's own bytes) run from random states inside the
 //! observation templates.
 
@@ -13,8 +13,8 @@ use crate::values::*;
 use iced_x86::{ConditionCode, Decoder, DecoderOptions, Encoder, FlowControl as F, Instruction, InstructionInfoFactory, OpAccess, OpKind, Register as R};
 use std::collections::{BTreeMap, HashMap};
 
-/// lift.TRAP_MNEMONICS, and what gen_forms.EXCLUDED adds to them: not
-/// translated on purpose, or only in CPU-feature probes.
+/// The lifter's trap mnemonics and a few more: not translated on purpose, or
+/// only in CPU-feature probes.
 pub fn excluded(mn: &str) -> bool {
     crate::lift::is_trap_mnemonic(mn)
         || matches!(
@@ -54,8 +54,8 @@ pub struct Form {
 
 const MAX_KEEP: usize = 64;
 
-/// Decodes every function the recompiler discovers in both binaries, in the
-/// order Python's dict of forms has them.
+/// Decodes every function the recompiler discovers in both binaries, each form
+/// where its first instance comes.
 pub fn collect_forms(programs: &[Program]) -> Vec<Form> {
     let mut forms: Vec<Form> = Vec::new();
     let mut index: HashMap<FormKey, u32> = HashMap::new();
@@ -195,7 +195,7 @@ struct FormTests<'a> {
 impl FormTests<'_> {
     fn skip(&mut self, reason: &'static str, group: &str, count: usize) {
         let list = self.skipped.entry(reason).or_default();
-        // dict(lst): the last count, at the first place.
+        // The last count, at the first place.
         match list.iter_mut().find(|(g, _)| g == group) {
             Some(e) => e.1 = count,
             None => list.push((group.to_owned(), count)),
@@ -245,15 +245,14 @@ impl FormTests<'_> {
         let mut mo = mem_op(&i);
         let code = vec![format!("{}  # {i}", byte_line(&raw))];
         // Instructions that load esp, or move it or write esp-relative memory,
-        // run on a stack below the snippet's frame (templates.ESP_SHIFT).
+        // run on a stack below the snippet's frame (templates::ESP_SHIFT).
         let esp_write = mn == "leave" || (!esp_implicit(mn) && {
             let info = self.info.info(&i);
             (0..i.op_count()).any(|k| {
                 i.op_kind(k) == OpKind::Register && full_reg(i.op_register(k)) == Some(ESP) && is_write(info.op_access(k))
             })
         });
-        // The closures below read `mo` when a state is made, by when Python's
-        // has this esp_delta: it goes in first here, as they copy it.
+        // The closures below copy `mo`, so its esp_delta goes in first.
         let wrap = esp_write || esp_implicit(mn) || mo.is_some_and(|m| m.base == Some(ESP));
         if wrap && let Some(m) = &mut mo {
             m.esp_delta = 4 - t::ESP_SHIFT;
@@ -496,7 +495,7 @@ pub struct FormsInfo {
 
 pub fn generate(programs: &[Program], rng: &mut Random, instances: usize) -> (Vec<Test>, FormsInfo) {
     let mut forms = collect_forms(programs);
-    // sorted(forms, key=-count): a stable sort, ties in the dict's order.
+    // By count, descending: a stable sort, ties where they first came.
     forms.sort_by_key(|f| std::cmp::Reverse(f.count));
     let mut ft = FormTests { rng, k: instances, kb: 2, tests: Vec::new(), branch_tests: HashMap::new(), info: InstructionInfoFactory::new(), skipped: BTreeMap::new(), tested: false };
     let mut info = FormsInfo { forms: forms.len(), ..Default::default() };
@@ -513,7 +512,7 @@ pub fn generate(programs: &[Program], rng: &mut Random, instances: usize) -> (Ve
     (ft.tests, info)
 }
 
-/// gen_blocks.JCC_CC.
+/// The condition's suffix in a jcc's mnemonic.
 pub fn jcc_name(c: ConditionCode) -> Option<&'static str> {
     Some(match c {
         ConditionCode::o => "o",

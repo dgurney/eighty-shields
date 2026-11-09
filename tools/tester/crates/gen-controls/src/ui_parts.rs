@@ -1,5 +1,5 @@
-//! What the controls' modules take from ui.py, whose crate sits above this one: the list box,
-//! its fonts and the popup's choices' layout. gen-ui's `ui.py` uses them from here.
+//! What the controls' modules share with gen-ui's ui, whose crate sits above this one: the list
+//! box, its fonts and the popup's choices' layout. ui uses them from here.
 
 use civ3_gen::args::Kind;
 use civ3_gen::state::Sparse;
@@ -24,28 +24,28 @@ pub const CHOICES_VBTABLES: [(i64, [i64; 3]); 5] =
 /// take no choice.
 pub const CHOICE_KINDS: [i64; 9] = [2, 1, 4, 8, 16, 0, 3, 17, 0x80000001];
 
-/// Whether the kind being made has `drawing_font_measure`: Python's `guests` is that kind's own,
-/// and a font gets a measuring jgl font only where it is there.
+/// Whether the kind being made has `drawing_font_measure`: a font gets a measuring jgl font only
+/// where it is there.
 struct Measures(bool);
 
-/// What ui.value does before any module's, and the kind's guests for what depends on them. Every
+/// What the interface's values do first, and the kind's guests for what depends on them. Every
 /// module that reaches `font` or `list_box_bytes` calls this first.
 pub fn begin(cx: &mut Cx, k: &Kind) {
     hold_allocations(cx);
     cx.ctx.set(Measures(k.guests.iter().any(|g| g.0 == "drawing_font_measure")));
 }
 
-/// `"drawing_font_measure" in guests`.
+/// Whether the kind being made has `drawing_font_measure`.
 pub fn measures(cx: &Cx) -> bool {
     cx.ctx.get::<Measures>().unwrap().0
 }
 
-/// `a | b` of a vtable's slots: `table` lets a slot in both take `b`'s.
+/// A vtable's slots, `a`'s then `b`'s: `table` lets a slot in both take `b`'s.
 pub fn slots_with<'a>(a: Slots<'a>, b: Slots<'a>) -> Vec<(i64, &'a str)> {
     [a, b].concat()
 }
 
-/// Guest lists one after another, repeats kept, as tuples add.
+/// Guest lists one after another, repeats kept.
 pub fn join(parts: &[&[&'static str]]) -> Vec<&'static str> {
     parts.concat()
 }
@@ -60,7 +60,7 @@ pub fn font(cx: &mut Cx) -> R<i64> {
     font_with(cx, measuring)
 }
 
-/// `font`, whose `measuring` is that of its caller's `guests`, which a caller may not pass.
+/// A font whose `measuring` the caller gives.
 pub fn font_with(cx: &mut Cx, measuring: bool) -> R<i64> {
     let jgl_font = place(cx, 0x24)?;
     if measuring {
@@ -93,7 +93,6 @@ fn holder(cx: &mut Cx) -> R<i64> {
     Ok(h)
 }
 
-/// `list_box_parent`.
 pub fn list_box_parent(cx: &mut Cx) -> R<i64> {
     let a = place(cx, 0x100)?;
     let mut obj = Sparse::new(0x100);
@@ -106,7 +105,6 @@ pub fn list_box_parent(cx: &mut Cx) -> R<i64> {
     Ok(a)
 }
 
-/// `list_box`.
 pub fn list_box(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let a = place(cx, LIST_BOX_SIZE as i64)?;
     let obj = list_box_bytes(cx, edge, None, &[])?;

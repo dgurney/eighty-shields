@@ -1,4 +1,4 @@
-//! engine_picker_shown.py: the picker's states for its draw, creation, choices and input
+//! The picker's states for its draw, creation, choices and input
 //! (civ3/ui/picker.cpp).
 //!
 //! - picker-shown: a picker as its screen has it made, created and drawn: engine_picker's picker with
@@ -44,7 +44,7 @@ use crate::engine_picker::{self, BUTTON, CHOICES_PART, DROP, DROP_FORM, FIELD, N
 use crate::ui_parts::{begin, join, list_box_bytes, slots_with, Row, LIST_BOX_SIZE};
 use crate::{engine_check_box_form, engine_drop_list as dl, engine_list_box as lb};
 
-/// `ctx["picker-defaults"]`, `ctx["picker-jgl"]`, `ctx["picker-screen"]`, `ctx["picker-shown"]`.
+/// What the kinds of a state tell each other.
 #[derive(Default)]
 struct Keys {
     defaults: Option<([i64; 3], [i64; 3])>,
@@ -239,7 +239,7 @@ fn picker(cx: &mut Cx, edge: Option<usize>, made: bool) -> R<i64> {
     let bsurface = jgl_surface(cx, bsize, bsize)?;
     let button_jgl = read(cx, bsurface + 4, 4);
     cx.st.write(a + BUTTON + 0x278, &button_jgl);
-    // Its drop list: a list box (ui.py's) 4 bytes on from its own word, with the picker's rows where it
+    // Its drop list: a list box (ui's) 4 bytes on from its own word, with the picker's rows where it
     // shows its choices in it, its picker at +0x60, its form's parent the screen.
     drop_list(cx, a, flags, width, owner)?;
     cx.st.write(a + CHOICES_PART + 0x30, &d(width));
@@ -266,7 +266,7 @@ fn picker(cx: &mut Cx, edge: Option<usize>, made: bool) -> R<i64> {
     cx.st.write(a + 0x14, &pack("<ii", &[list_height, bsize]));
     cx.st.write(a + 0x34AC, &d(owner));
     // The name of its current choice, which the stub of picker_selected_text answers
-    // (engine_text.PICKER_ANSWER).
+    // (marks::ui::engine_text::PICKER_ANSWER).
     let name = place(cx, 16)?;
     let mut text = cx.rng.choice(&NAMES).to_vec();
     text.push(0);
@@ -290,7 +290,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "picker-shown-drop-form" | "picker-shown-drop-vbase" => return int(picker(cx, edge, false)? + DROP_FORM),
         _ => {}
     }
-    // Python draws this for each of the rest, whether it uses it or not.
+    // Drawn for each of the rest, whether it uses it or not.
     let e = edge_or_randrange(cx, edge, 3);
     match base {
         "picker-x" => {

@@ -1,4 +1,4 @@
-//! The record of real games' values and the check against it (RealValues in unit.py). A
+//! The record of real games' values and the check against it. A
 //! test's record here is one session's, in the file's format.
 
 use super::*;
@@ -174,7 +174,7 @@ fn labels(found: &[(String, String)]) -> HashSet<&str> {
     found.iter().map(|(i, _)| i.as_str()).collect()
 }
 
-/// `ranges._field_finding` of one field, written by itself.
+/// `field_finding` of one field, written by itself.
 fn finding(data: &[(i64, Vec<u8>)], at: i64, f: &Field, limit: Option<&'static Limit>, scenario: Option<(i64, i64)>) -> Option<String> {
     let mut st = State::default();
     for (a, d) in data {
@@ -210,9 +210,8 @@ fn limit(lo: Option<i64>, hi: Option<i64>, even: bool, mask: Option<i64>, values
 }
 
 // `fields_of`'s sweep over the sorted fields and runs skips what it can and takes passing
-// values on the fast path; what Python's held it against was its own loop of every field
-// without either, which is here as the reference. Python's field of type i and size 8 is
-// a double here: `make_rule` refuses an integer of 8 bytes, which ranges.bin has none of.
+// values on the fast path; a loop of every field without either is the reference. A field
+// of size 8 is a double: `make_rule` refuses an integer of 8 bytes, which ranges.bin has none of.
 #[test]
 fn field_scan_matches_a_plain_loop() {
     let mut rng = Random::from_int(11);
@@ -289,8 +288,7 @@ fn field_scan_matches_a_plain_loop() {
     assert!(found_any, "the states have values outside the record");
 }
 
-// Python's limit of 0.5..40.5 has no counterpart: a Limit's bounds are integers, and
-// limits.toml has no others (`limits` refuses them).
+// A Limit's bounds are integers: limits.toml has no others (`limits` refuses them).
 #[test]
 fn field_passes_match_the_full_check() {
     const VALUES: [i64; 21] = [

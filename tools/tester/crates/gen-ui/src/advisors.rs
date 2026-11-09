@@ -1,4 +1,4 @@
-//! advisors.py: the advisors' screens (civ3/ui/advisors.cpp).
+//! The advisors' screens (civ3/ui/advisors.cpp).
 //!
 //! - advisor-form: an advisor's form: its vtable's refresh (0x124) and slot 0x170 (which advisor it
 //!   is, what the queue gives), its buttons' (show at 4 with 0, hide at 8, refresh at 0x124) at the
@@ -73,8 +73,8 @@ const QUIP_HEADS: [&[u8]; 3] = [b"#advisor Domestic Angry", b"#advisor Military 
 fn form(cx: &mut Cx) -> R<i64> {
     let mut data = Sparse::new(FORM_SIZE);
     // The labels' file (labels_file, text\Labels.txt) with the advisors' sections, which their screens
-    // read their texts from, in the game's folder (gen_overrides.SEARCH_FOLDERS), as the one file of a
-    // file system of the files.py stubs (files.FS_PTR).
+    // read their texts from, in the game's folder (make_args::SEARCH_FOLDERS), as the one file of a
+    // file system of the file stubs (files_stubs::FS_PTR).
     let mut labels = Vec::new();
     for name in LABEL_SECTIONS {
         labels.extend_from_slice(format!("#{name}\r\n").as_bytes());
@@ -133,7 +133,7 @@ fn form(cx: &mut Cx) -> R<i64> {
         sprites.put(0x2C * k + 0x20, &[0; 0xC]);
     }
     data.put(CULTURE_SPRITES, &d(place_sparse(cx, &sprites)?));
-    // The picture that pcx_read's stub gives its art (hall_of_fame.HOF_IMAGE): its width and height
+    // The picture that pcx_read's stub gives its art (marks::hall_of_fame::HOF_IMAGE): its width and height
     // (slots 0xd8 and 0xdc), of a size from ART_SIZE.
     let image = table(cx, &[(0xD8, "art_size"), (0xDC, "art_size")])?;
     let mut bytes = d(image).to_vec();
@@ -184,7 +184,7 @@ fn advisor_words(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     place_sparse(cx, &data)
 }
 
-/// The section the global text reader's stub reads (gen_overrides.TEXT_LINES): its lines and how many,
+/// The section the global text reader's stub reads (consts::TEXT_LINES): its lines and how many,
 /// and the reader's line, which prefs_value points to in the game.
 fn quip_lines(cx: &mut Cx) -> R<()> {
     let heads = cx.rng.randrange_to(4);

@@ -1,4 +1,4 @@
-generated = "python -m recomp audit --kept (tools/recomp/audit.py); docs/re/stack.md explains it"
+generated = "recomp audit --kept (tools/tester/crates/recomp/src/audit.rs); docs/re/stack.md explains it"
 
 [hand-written]
 __doserrno = { frame = [], registers = [] }

@@ -1,4 +1,4 @@
-//! flc.py: the overrides suite's test of the engine's FLC decoder (civ3/engine/flc.cpp): the
+//! The overrides suite's test of the engine's FLC decoder (civ3/engine/flc.cpp): the
 //! overrides that overrides.toml marks `test = "flc"`.
 //!
 //! The decoder works on objects of the rest of the engine through their methods: the mapped
@@ -11,7 +11,7 @@
 //! player's constructor and its setup after open, which here gives the player the world's sprite
 //! and cache, and the sprite's copy from the cache); operator new and delete are the other
 //! tests' stubs, which allocate from the world's heap. The mapped file (which the text test
-//! tests) maps the world's file, which a file system of files.py's holds. The jgl sprite's
+//! tests) maps the world's file, which a file system (gen-world's files) holds. The jgl sprite's
 //! `written`, which the handlers call after writing the pixels, goes on with an FNV-1a hash of
 //! the sprite's pixels in the call log, and the jgl palette's SetRGB with one of the entries, so
 //! that the pixels and the palette are compared after every chunk.
@@ -38,7 +38,7 @@
 //!   counts that are wrong (README.md, "Reachable states").
 //!
 //! The comparisons are those of the rest of the suite: the hand-written functions and the
-//! recompiled ones, each against the originals under Unicorn from the same states; the memory,
+//! recompiled ones, each against the originals from the same states; the memory,
 //! which holds the call log, and the frames below the driver. The palette loader copies with SSE2
 //! only when the CPU-info library has set its flag. That library is dropped
 //! (civ3/libs/cpu_info.cpp), so the states leave the flag at 0, as the game does.
@@ -77,7 +77,7 @@ pub const W_JGL_PALETTE: i64 = BIG + 0x20;
 const W_SPRITE: i64 = BIG + 0x24;
 const W_CACHE: i64 = BIG + 0x28;
 // The jgl palette that the palette's constructor gives a palette: none, as the game's does. The
-// pcx test, which shares the stub, sets one (pcx.py).
+// pcx test, which shares the stub, sets one (pcx).
 pub const FLC_WORLD_MARK: i64 = 0x20000160;
 pub const W_CONSTRUCTED_JGL: i64 = 0x20000164;
 pub const FLC_WORLD_MAGIC: i64 = 0x464c4357;
@@ -109,7 +109,7 @@ const SCRIPT: i64 = BIG + 0x4000;
 const LOG_AREA: i64 = BIG + 0x10000;
 const LOG_AREA_SIZE: i64 = 0x10000;
 const PAL_STORE: i64 = BIG + 0x20000; // the jgl palette's entries
-// The file system of files.py, with the file the mapped file maps (files.one_file).
+// The file system, with the file the mapped file maps (files::one_file).
 const FS_AT: i64 = BIG + 0x20400;
 const PIX_MAIN: i64 = BIG + 0x21000; // 0x20000 bytes each, past the largest frame
 const PIX_TARGET: i64 = BIG + 0x41000;
@@ -155,7 +155,7 @@ const COPY: i64 = 4;
 const CACHED: i64 = 2;
 const OWN_PALETTE: i64 = 1;
 const FROM_LIST: i64 = 2;
-// Unicorn's (translation blocks) and the lifted code's (seconds) limits: the largest FLCs have
+// The original's (translation blocks) and the lifted code's (seconds) limits: the largest FLCs have
 // hundreds of frames.
 const LIMITS: (i64, i64) = (0x80000000, 60);
 
@@ -457,7 +457,7 @@ fn guests() -> Vec<(&'static str, Guest, i64, i64)> {
     ]
 }
 
-/// pcx.py's are the same.
+/// pcx's are the same.
 pub fn palette_make_body() -> Vec<String> {
     lines!["cmp dword ptr [ecx+4], 0", "jne 1f", format!("mov eax, dword ptr [{W_JGL_PALETTE:#x}]"), "mov dword ptr [ecx+4], eax", "1:", "ret"]
 }
@@ -531,7 +531,7 @@ fn stubs() -> Vec<(&'static str, Guest)> {
     ]
 }
 
-/// flc.stubs(), as the suite's GAME_STUBS.
+/// `stubs()`, as the suite's game stubs.
 pub fn contribution() -> Contribution {
     Contribution { module: "flc", game_stubs: stubs().into_iter().map(|(n, s)| (n.to_owned(), s)).collect(), ..Contribution::default() }
 }
@@ -934,7 +934,6 @@ fn flc_tests(core: &mut Gen) -> Vec<Test> {
     let rec: HashMap<&str, String> = DRIVEN.iter().zip(&vas).map(|(n, va)| (*n, core.root_copy(*va).name.clone())).collect();
     let sides = [("hand-written", driver("FLC_drive_hand_written", &hand, &kept), own_copies), ("recompiled", driver("FLC_drive_recompiled", &rec, &kept), Vec::new())];
 
-    // The states' seed, which their kept Unicorn results are of.
     let mut rng = Random::from_str("flc:gog");
     let mut cases: Vec<(String, Arc<Vec<Case>>)> = vec![("edge cases".to_owned(), Arc::new(edge_cases(&mut rng)))];
     let dir = core.data_dir.join("flc");

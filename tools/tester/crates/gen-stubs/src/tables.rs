@@ -1,7 +1,6 @@
-//! The tables of guest functions, built in the order gen_overrides.py's module level builds
-//! them: `Tables::base()` is everything up to the first module's join, `finish()` the rest,
-//! which replays the Python's statements with each module's contribution in its place. A key
-//! written twice keeps the later write, so the order decides who owns a key.
+//! The tables of guest functions, built in one fixed order: `Tables::base()` is everything up
+//! to the first contribution's join, `finish()` the rest, with each contribution in its
+//! place. A key written twice keeps the later write, so the order decides who owns a key.
 
 use civ3_gen::util::OrdMap;
 
@@ -29,8 +28,9 @@ impl ImportStub {
     }
 }
 
-/// What a Python module adds to the tables, by its Python name (`ui.engine_windows`). `finish`
-/// puts each list where the Python's module level does, so a module says nothing of the order.
+/// What a module adds to the tables, under a label (`ui.engine_windows`): a key of the tables'
+/// fixed order, not a path of anything. `finish` puts each list at its label's place, so a
+/// module says nothing of the order.
 #[derive(Default)]
 pub struct Contribution {
     pub module: &'static str,
@@ -38,7 +38,7 @@ pub struct Contribution {
     pub game_stubs: Vec<(String, Guest)>,
     /// Its `callbacks()`, then its `list_callbacks()`.
     pub callbacks: Vec<(String, Guest)>,
-    /// Its `imports()` that go to IMPORT_STUBS.
+    /// Its `imports()` that go to `Tables::import_stubs`.
     pub import_stubs: Vec<(String, Guest)>,
     /// By test: `loader_imports()`, heap's `import_stubs()`, and engine_window_pointer's
     /// `imports()` as "window_cursor_update".
@@ -47,14 +47,14 @@ pub struct Contribution {
 
 #[derive(Default)]
 pub struct Tables {
-    /// STUBS: the game functions stubbed, by entry. Complete without any contribution, since
+    /// The game functions stubbed, by entry. Complete without any contribution, since
     /// whether a function is stubbed or copied decides every test's closure.
     pub stubs: OrdMap<i64, String>,
     pub game_stubs: OrdMap<String, Guest>,
     pub callbacks: OrdMap<String, Guest>,
     pub import_stubs: OrdMap<String, Guest>,
     pub test_import_stubs: OrdMap<String, OrdMap<String, ImportStub>>,
-    /// GENERIC_CALLBACKS, sorted: those generic_check wraps. A set in Python, only asked of.
+    /// The callbacks generic_check wraps, sorted.
     pub generic_callbacks: Vec<String>,
 }
 
@@ -89,7 +89,7 @@ impl Tables {
         self.game_stubs.get_mut(&name.to_string()).unwrap_or_else(|| panic!("no game stub {name}"))
     }
 
-    /// `TEST_IMPORT_STUBS[test] = {...}`: a test's stubs replace what it had.
+    /// A test's stubs replace what it had.
     pub(crate) fn test_import(&mut self, test: &str, stubs: Vec<(&str, ImportStub)>) {
         let mut own = OrdMap::default();
         for (name, stub) in stubs {
@@ -126,7 +126,7 @@ impl Tables {
         }
     }
 
-    /// Everything the Python's module level does before its first module's join.
+    /// Everything before the first contribution's join.
     pub fn base() -> Tables {
         let mut t = Tables::default();
         crate::import_stubs::import_stubs(&mut t);
@@ -142,7 +142,7 @@ impl Tables {
     /// The rest of the tables, with `contributions` joined each at its place.
     pub fn finish(mut self, contributions: Vec<Contribution>) -> Tables {
         let mut c = contributions;
-        // heap's import_stubs() is in TEST_IMPORT_STUBS's literal, which is before all of these.
+        // heap's import_stubs() come before all of these.
         self.join_test_imports(&mut c, "heap");
         self.join_callbacks(&mut c, "ui.engine_windows");
         self.join_callbacks(&mut c, "ui.engine_window_parts");
@@ -169,7 +169,7 @@ impl Tables {
         // lines, which gives the y below them, and a picker's choice.
         // The text parameters' fill of a line (a UI stub, which writes nothing),
         // which copies the line where the popup's script reader's states read it
-        // (engine_control_parts.SCRIPT_LINE_MARK before the global reader's line),
+        // (marks::ui::engine_control_parts::SCRIPT_LINE_MARK before the global reader's line),
         // so that its '#' words reach the reader.
         self.game("process_text_snippet", g(2, rl(&["push eax", "push esi", "push edi", "mov esi, dword ptr [esp+16]",
             "mov edi, dword ptr [esp+20]", "test esi, esi", "jz 8f", "test edi, edi", "jz 8f",
@@ -280,7 +280,7 @@ impl Tables {
         ]);
         self.callback("engine_pump", g(0, rl(&["and eax, 1",
             "ret"])).this().returns(answers::boolean("jgl's filtered event pumps return whether they dispatched a message")));
-        // Pending additions after policy activation; apply before CALLBACKS assembly.
+        // Pending additions after policy activation; apply before the callbacks' assembly.
 
         for (addr, name, n, this) in POLICY_UI_STUBS {
             self.stub(*addr, name);
@@ -317,7 +317,7 @@ impl Tables {
         for c in &c {
             if !(c.game_stubs.is_empty() && c.callbacks.is_empty() && c.import_stubs.is_empty()
                 && c.test_import_stubs.is_empty()) {
-                panic!("{} contributes what the Python's module level does not join", c.module);
+                panic!("{} contributes what the tables' order does not join", c.module);
             }
         }
         self
@@ -333,9 +333,8 @@ impl Tables {
     }
 }
 
-/// PROCESS["files"]: the stubs that read the file system, those of the file functions but
-/// GetFileType, which _ioinit asks of the standard handles too, and SetStdHandle. A set in
-/// Python, only asked of.
+/// The stubs that read the file system, those of the file functions but GetFileType, which
+/// _ioinit asks of the standard handles too, and SetStdHandle, sorted.
 pub fn process_files() -> Vec<&'static str> {
     let mut names: Vec<&'static str> = crate::files_stubs::stub_bodies(0, &[]).items.iter().map(|(name, _)| *name)
         .filter(|name| *name != "SetStdHandle" && *name != "GetFileType")

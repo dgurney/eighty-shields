@@ -1,4 +1,4 @@
-//! engine_leftovers.py: worlds of the engine's last functions: the progress window's paint and
+//! Worlds of the engine's last functions: the progress window's paint and
 //! step (civ3/engine/progress_window.cpp), over engine_legacy's progress window, and the menu bar's
 //! hover (civ3/ui/menu_bar.cpp).
 //!
@@ -38,7 +38,7 @@
 //! - shade-tables-out: the explosion palette's global (0x009c7344), as its callers pass it: no tables
 //!   yet (they free and clear it first), now and then made already.
 //! - shade-jgl: jgl with its pixel format (slot 0xb4, shade_format: 1 for RGB565, 2 for 555, the same
-//!   for the whole run) and, through the FLC world's mark that palette_construct's stub reads (flc.py),
+//!   for the whole run) and, through the FLC world's mark that palette_construct's stub reads (flc),
 //!   the palette's jgl palette, whose entries (slot 0x10, shade_entries) are a palette of the PCX's
 //!   transparent blue (0, 0, 255) with some colours among it: none, a few, and more than the 16 the
 //!   tables take.
@@ -79,11 +79,10 @@ const COLOURS: [[i64; 3]; 2] = [[0x8000FFFF, 0x8000B676, 0x8000FFBB], [0x80007FF
 // Escape, a letter, the keypad's 5), and an arrow with the Shift bit, as the window's key slot
 // passes them.
 const GRID_KEYS: [i64; 12] = [0x25, 0x26, 0x27, 0x28, 0x62, 0x64, 0x66, 0x68, 0x0D, 0x1B, 0x41, 0x10026];
-// flc.py's, whose crate this one does not depend on.
+// flc's, whose crate this one does not depend on.
 const FLC_WORLD_MARK: i64 = 0x20000160;
 const FLC_WORLD_MAGIC: i64 = 0x464C4357;
 
-/// `_guests()`.
 pub fn guests() -> Vec<&'static str> {
     let mut names = engine_legacy::progress_guests();
     names.extend(pointer::guests());
@@ -91,17 +90,15 @@ pub fn guests() -> Vec<&'static str> {
     distinct(&names)
 }
 
-/// The `ctx` keys of the kinds.
+/// What the kinds of a state tell each other.
 #[derive(Default)]
 struct Keys {
     hover: (i64, i64),
     last: (i64, i64),
-    /// `"sink-drag-result" in ctx`.
     drag_result: Option<Sparse>,
     dragged: i64,
-    /// `ctx.get("sink-host")`: width, height, title, border and flags.
+    /// Width, height, title, border and flags.
     host: Option<(i64, i64, i64, i64, i64)>,
-    /// `"sink-corner" in ctx`.
     corner: Option<(i64, i64)>,
     grid_point: (i64, i64),
 }
@@ -193,7 +190,7 @@ pub fn grid_value(cx: &mut Cx, base: &str, edge: Option<usize>, make_grid: fn(&m
     }
 }
 
-/// `rng.choice(windows) if windows and rng.randrange(2) else 0`.
+/// One of the windows, or none half of the time.
 fn pick(cx: &mut Cx) -> i64 {
     pointer::pick(cx)
 }

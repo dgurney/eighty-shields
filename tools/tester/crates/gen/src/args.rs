@@ -1,10 +1,9 @@
 //! An override's arguments as the state makers see them: the kind each comes
-//! from, where it goes and the value made for it (gen_overrides.py's `Kind`
-//! and `vals`).
+//! from, where it goes and the value made for it.
 
 use crate::state::Sparse;
 
-/// An argument kind of overrides.toml, parsed (gen_overrides.parse_kind).
+/// An argument kind of overrides.toml, parsed.
 #[derive(Clone, Debug, Default)]
 pub struct Kind {
     pub text: &'static str,
@@ -33,7 +32,7 @@ impl Kind {
         Kind { text, base, span: Some((0, 0)), ..Kind::default() }
     }
 
-    /// `Kind.callbacks`, in no order: callers sort.
+    /// Its guests' names, in no order: callers sort.
     pub fn callbacks(&self, out: &mut Vec<&'static str>) {
         out.extend(self.guests.iter().map(|g| g.0));
         if let Some(e) = &self.entry {
@@ -69,8 +68,7 @@ pub enum Val {
 }
 
 impl Val {
-    /// The int a kind is known to give; panics on another, as Python's
-    /// arithmetic would.
+    /// The int a kind is known to give; panics on another.
     #[inline]
     pub fn int(&self) -> i64 {
         match self {

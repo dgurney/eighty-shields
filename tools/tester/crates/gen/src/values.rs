@@ -1,6 +1,6 @@
-//! values.py: value distributions and state constraints shared by the
-//! generators. The order of the draws in an expression is Python's left to
-//! right: a tuple's elements are all drawn before `choice` picks among them.
+//! Value distributions and state constraints shared by the generators. An
+//! expression's draws go left to right: a list's elements are all drawn before
+//! `choice` picks among them.
 
 use crate::harness::*;
 use crate::isa::{full_reg, MemOp};
@@ -62,8 +62,8 @@ pub fn rand_double(rng: &mut Random, special: Option<Special>) -> f64 {
     rng.uniform(-1e4, 1e4)
 }
 
-/// `struct.pack("<f", ...)` of a double: the C cast, with Python's
-/// OverflowError an infinity, as `f32` makes it.
+/// A double's bits as a float: the C cast, a value too large an infinity, as
+/// `f32` makes it.
 #[inline]
 pub fn f32_bits(v: f64) -> u32 {
     (v as f32).to_bits()
@@ -74,7 +74,7 @@ pub fn dbits(v: f64) -> u64 {
     v.to_bits()
 }
 
-/// Up to 16 bytes, for what Python packs into a small bytes object.
+/// Up to 16 bytes, for what is packed small, without an allocation.
 #[derive(Clone, Copy)]
 pub struct Le {
     b: [u8; 16],
@@ -155,7 +155,7 @@ pub fn rand_int(rng: &mut Random, bits: u32) -> i64 {
     (v >> rng.randint(0, bits as i64 - 2)) as i64
 }
 
-/// What an operand holds, by values.mem_value's names (and "cw").
+/// What an operand holds, by mem_value's names (and "cw").
 #[derive(Clone, Copy, PartialEq)]
 pub enum Kind {
     F32,
@@ -190,7 +190,7 @@ pub struct X87Opts {
     pub pc: i64,
     /// Whether C1 may start set.
     pub c1: bool,
-    /// No +-2^63, which QEMU's fsin/fcos/fptan/fsincos take as in range.
+    /// No +-2^63 on the stack: halved where one is drawn.
     pub avoid_2p63: bool,
     /// Whether the exception flags (IE to PE, all masked) may start set.
     pub exceptions: bool,

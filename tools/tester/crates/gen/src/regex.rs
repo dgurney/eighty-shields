@@ -1,4 +1,4 @@
-//! The tester's patterns, as `re.search` asks of them.
+//! The tester's patterns, each searched for in a text.
 
 pub struct Regex(regex::Regex);
 
@@ -7,7 +7,6 @@ impl Regex {
         Regex(regex::Regex::new(pattern).unwrap_or_else(|e| panic!("{e}")))
     }
 
-    /// `re.search(pattern, text) is not None`.
     pub fn search(&self, text: &str) -> bool {
         self.0.is_match(text)
     }
@@ -18,7 +17,7 @@ mod tests {
     use super::Regex;
 
     #[test]
-    fn python_cases() {
+    fn pattern_cases() {
         let cases: &[(&str, &str, bool)] = &[
             (r"^(shld|shrd) r16, r16, imm \|", "shrd r16, r16, imm | x", true),
             (r"^(shld|shrd) r16, r16, imm \|", " shrd r16, r16, imm | x", false),

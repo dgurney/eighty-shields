@@ -1,7 +1,7 @@
-//! The part of frame.py the overrides suite reads: a function's depths as the
-//! walk follows them (`_run`, `_states`) and `Exposure`.
+//! The part of the frame analysis the overrides suite reads: a function's depths as
+//! the walk follows them (`Run`, `states`) and `Exposure`.
 //!
-//! esp and ebp are followed as stack.py does, `__chkstk` included, but a call
+//! esp and ebp are followed as civ3_recomp::stack does, `__chkstk` included, but a call
 //! whose callee's pops are not known (one through a pointer) is taken to pop
 //! the arguments pushed for it, unless the caller pops them itself: the pushes
 //! since the last call, but for those that save a callee-saved register the
@@ -66,7 +66,7 @@ struct State {
     saved: u8,
 }
 
-/// `_run`: steps through a block's instructions from a state.
+/// Steps through a block's instructions from a state.
 struct Run {
     st: State,
     chkstk: Sp, // eax, when it holds the constant __chkstk allocates
@@ -138,7 +138,7 @@ fn block_index(func: &Function, va: u32) -> Option<usize> {
     func.blocks.binary_search_by_key(&va, |b| b.start).ok()
 }
 
-/// `_states`: the state of each block (by index) reached at one known esp (and
+/// The state of each block (by index) reached at one known esp (and
 /// ebp, and argument count), or None where a return is not at the entry esp.
 fn states(depths: &mut Depths, info: &mut InstructionInfoFactory, prog: &Program, func: &Function) -> Option<Vec<Option<State>>> {
     let n = func.blocks.len();
@@ -147,8 +147,8 @@ fn states(depths: &mut Depths, info: &mut InstructionInfoFactory, prog: &Program
     let entry = block_index(func, func.entry).unwrap();
     seen[entry].push(first);
     let mut work = vec![(entry, first)];
-    // Python's list of work and the cap of 4 decide which states count, so
-    // this visits in its order.
+    // The order of the work list, last in first out, and the cap of 4 decide which
+    // states count.
     while let Some((k, st)) = work.pop() {
         let b = &func.blocks[k];
         let insns = prog.block_insns(b);

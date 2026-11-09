@@ -1,4 +1,4 @@
-//! gen_overrides.parse_kind and parse_args: what overrides.toml's argument
+//! What overrides.toml's argument
 //! kinds mean, and the edge values of the numeric ones.
 
 use crate::registry::Registry;
@@ -141,7 +141,7 @@ pub fn double_edges() -> &'static [i64] {
     })
 }
 
-/// NUMERIC, with the module crates' too.
+/// A numeric kind's edge values, the module crates' too.
 pub fn numeric_edges(reg: &Registry, base: &str) -> Option<&'static [i64]> {
     Some(match base {
         "int32" => &INT32_EDGES,
@@ -221,7 +221,7 @@ pub fn edge_turns(base: &str) -> Option<i64> {
     })
 }
 
-/// formats.KINDS' entry.
+/// A format kind's edge count (`formats::KINDS`).
 pub fn format_turns(base: &str) -> Option<i64> {
     formats::KINDS.iter().find(|(b, _)| *b == base).map(|(_, n)| *n)
 }

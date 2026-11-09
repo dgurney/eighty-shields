@@ -1,4 +1,4 @@
-//! engine_text_field_group.py: the text field group's states (civ3/ui/text_field_group.cpp).
+//! The text field group's states (civ3/ui/text_field_group.cpp).
 //!
 //! - text-field-group-memory: the memory the popup's choices construct it in (their member at 0x17c,
 //!   `this` the group; its vbptr and virtual bases the choices' own where it is not the most derived
@@ -31,7 +31,7 @@ const SIZE: i64 = PART + 0x100;
 const TEXTS: [&[u8]; 3] = [b"", b"Rome", b"A default text of a field"];
 const NAMES: [&[u8]; 4] = [b"Name:", b"Password:", b"", b"A longer label of a field"];
 
-/// `ctx["text-field-group-parent"]`.
+/// The group's parent.
 struct Parent(i64);
 
 /// A form's text surface at `at` whose jgl surface is `width` by `height`.

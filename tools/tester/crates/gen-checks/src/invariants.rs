@@ -14,7 +14,7 @@
 //! test to read as a player, a unit, a city or a tile, which it names
 //! (`register`). Invariants of one world's objects that only that world knows
 //! for what they are stay with it (a unit's army chain ends:
-//! unit_queries.make_world); these hold for every state.
+//! unit_queries::make_world); these hold for every state.
 //!
 //! The layouts are the typed views' (civ3/include/civ3/game/).
 
@@ -104,8 +104,8 @@ const KNOWN_REGIONS: [(i64, i64); 5] = [
     (DEEP_STACK, DEEP_STACK + DEEP_STACK_SIZE),
 ];
 
-/// The named globals the checks read, resolved once for a test. `any` is the
-/// truth of Python's dict: the checks do nothing for a test with no globals.
+/// The named globals the checks read, resolved once for a test. `any`: whether the test
+/// has any; the checks do nothing for a test with no globals.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Places {
     pub any: bool,
@@ -179,7 +179,7 @@ impl World<'_> {
     // Whether the n bytes at a hold some of an object the state placed or
     // wrote, or lie outside the regions that only those give. A record of
     // which the code reads some fields can be those fields alone, at places
-    // of their own (unit_queries.place_strided).
+    // of their own (unit_queries::place_strided).
     fn placed(&mut self, a: i64, n: i64) -> bool {
         if !PLACED_REGIONS.iter().any(|(lo, hi)| *lo <= a && a < *hi) {
             return KNOWN_REGIONS.iter().any(|(lo, hi)| *lo <= a && a < *hi);
@@ -339,9 +339,8 @@ fn relations(w: &World, base: i64) -> GenResult {
 }
 
 // A player's treasury (the sum of its two words, at the players' or at their
-// named globals) is never negative. Python's is a set of the two places, which
-// overrides.toml makes one (players is 0x00a52e98, players_gold_key 0x00a52edc);
-// were they two, its order would be the ints' hash order.
+// named globals) is never negative. overrides.toml makes the two places one (players
+// is 0x00a52e98, players_gold_key 0x00a52edc), which is checked once.
 fn treasuries(w: &World) -> GenResult {
     let a = w.places.players.map(|p| p + PLAYER_GOLD_KEY);
     let b = w.places.players_gold_key.filter(|g| Some(*g) != a);
@@ -538,7 +537,7 @@ pub fn mutual(
 }
 
 /// The players' `at_war` rows: each pair at war both ways with a chance of
-/// `share` (Python's default is 1/3), none with itself, and every player at
+/// `share`, none with itself, and every player at
 /// war with the barbarians (player 0), as reset_relations makes them
 /// (civ3/game/player_start.cpp).
 pub fn wars(rng: &mut Random, share: f64, players: usize) -> Vec<Vec<u8>> {
@@ -551,7 +550,7 @@ pub fn wars(rng: &mut Random, share: f64, players: usize) -> Vec<Vec<u8>> {
 }
 
 /// The players' `contact` dwords by other: contact (bit 1) both ways with a
-/// chance of `share` (Python's default is 0.75), the other bits each side's
+/// chance of `share`, the other bits each side's
 /// `own()`, none toward itself.
 pub fn contacts(
     rng: &mut Random,
@@ -590,8 +589,7 @@ pub fn row_both_ways(
 /// Writes the other players' entries toward the players `rows` of the by-other
 /// field `m` (a `mutual` one) in the players' array at `players`: for a world
 /// that writes those players' rows alone, as another world may have set the
-/// others' before it. `rows` ascending: Python's is a set of them, whose small
-/// ints iterate so.
+/// others' before it. `rows` ascending.
 pub fn toward(st: &mut State, players: i64, field: i64, m: &[Vec<i64>], rows: &[usize], size: usize) {
     for o in 0..m.len() {
         if rows.contains(&o) {

@@ -1,14 +1,9 @@
-//! The overrides suite's drawing and the engine's windows: drawing, engine_audio,
-//! engine_audio_policy, engine_fonts, engine_lines, engine_movies, engine_surface_text,
-//! engine_text, engine_windows, engine_window_parts, engine_window_drawing,
-//! engine_window_pointer, engine_window_create, engine_menus, engine_leftovers, engine_legacy
-//! and engine_drawing_helpers. crates/gen-core/PORTING.md says what a module crate gives core.
-//! engine_drawing_extras.py has no port: nothing imports it, and no test names its kinds.
+//! The overrides suite's drawing and the engine's windows, fonts, sound, movies, menus and text.
 //!
 //! What this crate shares with the controls' above it:
 //! - engine_regions holds what these modules need of engine_controls;
-//! - common::module and common::kind are how a module of ui.py joins its one order of kinds
-//!   and its guests, and common::hold_allocations what ui.value does first;
+//! - common::module and common::kind are how a module of the interface joins its one order of
+//!   kinds and its guests, and common::hold_allocations what the interface's values do first;
 //! - the kinds that need that crate's makers are its to register: engine_surface_text::run_lists
 //!   takes engine_picker's picker for drawing-run-lists, and engine_leftovers::grid_value
 //!   engine_control_parts' control-grid for control-grid-input and its neighbours.

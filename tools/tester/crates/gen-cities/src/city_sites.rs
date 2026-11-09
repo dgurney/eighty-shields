@@ -1,4 +1,4 @@
-//! city_sites.py: open city sites beyond the movement world's existing cities, for game_city_site_ok's
+//! Open city sites beyond the movement world's existing cities, for game_city_site_ok's
 //! even states (a statement of make_args, not a kind).
 
 use crate::city_turn::{set_map_word, NO_OCCUPIERS, R};

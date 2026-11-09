@@ -2105,7 +2105,7 @@ mod overrides_list {
     }
 }
 
-/// import_alias_test.py: decorated imports keep their exact export names and
+/// Decorated imports keep their exact export names and
 /// usable C++ aliases.
 mod import_aliases {
     use super::*;
@@ -3453,7 +3453,7 @@ mod output_cache {
     }
 }
 
-/// tools/recomp/tests/registers.py's checks of the real exe; skipped without the
+/// The register analysis's checks of the real exe; skipped without the
 /// install (CIV3_DIR, or the checkout's game_gog/).
 mod install {
     use super::*;

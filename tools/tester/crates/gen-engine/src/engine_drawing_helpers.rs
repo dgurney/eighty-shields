@@ -1,4 +1,4 @@
-//! engine_drawing_helpers.py: bounded buffers for drawing helpers; the signed counts include
+//! Bounded buffers for drawing helpers; the signed counts include
 //! no-write cases.
 
 use civ3_gen::args::{Kind, Val};
@@ -7,7 +7,7 @@ use civ3_gen_world::cx::Cx;
 
 use crate::common::*;
 
-/// The `ctx` keys of the kinds.
+/// What the kinds of a state tell each other.
 #[derive(Default)]
 struct Keys {
     swap_second: i64,

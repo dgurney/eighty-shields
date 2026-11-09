@@ -1,4 +1,4 @@
-//! diplomacy_screen.py: the diplomacy screen (civ3/ui/diplomacy_form.cpp).
+//! The diplomacy screen (civ3/ui/diplomacy_form.cpp).
 //!
 //! - diplomacy-form: the screen (diplomacy_form.h): its vtable's close (slot 0x170) and refresh
 //!   (0x124), the other party (one of the first players), whether they meet, the outcome, the mode,
@@ -17,7 +17,7 @@
 //! - diplomacy-other: the other party of the open screen, of such a world: mostly its AI, else another
 //!   civilization.
 //!
-//! The screen's player is the trader-screen of a players' world (city_turn.py), whose AI is mostly the
+//! The screen's player is the trader-screen of a players' world (city_turn), whose AI is mostly the
 //! other party; the world's civilizations have the text each has in Text\diplomacy.txt (or none, -1),
 //! which the AI's words read.
 
@@ -74,7 +74,6 @@ const WORDS: [&[u8]; 6] = [b"\"Greetings.\"", b"\"I, $AI0, greet you.\"", b"\"We
 const HEAD: [&str; 4] = ["#civ", "#power", "#mood", "#random"];
 const SECTION_LINES: i64 = 96;
 
-/// `ctx["diplomacy-civ"]`.
 struct Civ(i64);
 
 /// A list (16 bytes: a count at 4, the first and last items at 8 and 0xc) of up to three offers (0x18
@@ -106,7 +105,7 @@ fn offer_list(cx: &mut Cx) -> R<Vec<u8>> {
 }
 
 /// The section of Text\diplomacy.txt that the AI's words read, as the global text reader's stub gives
-/// it (gen_overrides.TEXT_LINES): its head (#civ, #power and #mood, 0 or 1, and #random, the lines of a
+/// it (consts::TEXT_LINES): its head (#civ, #power and #mood, 0 or 1, and #random, the lines of a
 /// group), each now and then left out, then its words, as many as the groups of the most lines that
 /// the head can pick need; and the reader's line, which prefs_value points to in the game.
 fn section(cx: &mut Cx) -> R<()> {

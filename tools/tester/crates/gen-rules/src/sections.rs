@@ -1,4 +1,4 @@
-//! sections.py: the scenario's records for the states: the records of the other sections,
+//! The scenario's records for the states: the records of the other sections,
 //! VER#'s and the GAME and RULE objects in memory (world.rs), the scenario object that the
 //! sections' resize functions and readers work on, and BIQ files of records and sections on a
 //! stream of the stdio world (files.rs), for their readers (civ3/game/biq/). The kinds
@@ -547,7 +547,7 @@ pub fn record_object_bytes(rng: &mut Random, lay: &mut Layout, st: &mut State, n
                     Some(e) => e,
                     None => rng.choices_weighted(&[0usize, 1, 2, 3, 4, 5], &[3.0, 3.0, 3.0, 3.0, 1.0, 6.0], 1)[0],
                 };
-                // Python's list draws its last item whichever is taken.
+                // The last option is drawn whichever is taken.
                 let few = rng.randrange(1, 4);
                 let n = [0, 1, 3, 2, 4, few][e];
                 counts.push((*cnt, n));
@@ -561,7 +561,7 @@ pub fn record_object_bytes(rng: &mut Random, lay: &mut Layout, st: &mut State, n
     Ok(data)
 }
 
-/// The cultures' lowest ratio of conquests.biq's. Python's min goes through them for each state.
+/// The cultures' lowest ratio of conquests.biq's.
 fn lowest_culture_ratio() -> i64 {
     static LOWEST: OnceLock<i64> = OnceLock::new();
     *LOWEST.get_or_init(|| {
@@ -709,7 +709,7 @@ fn count_of(counts: &[(char, i64)], key: char) -> i64 {
     counts.iter().find(|c| c.0 == key).unwrap_or_else(|| panic!("no count {key}")).1
 }
 
-/// The count keys of a format, in its order (a dict's), each once.
+/// The count keys of a format, in its order, each once.
 pub fn format_keys(fmt: &[Item]) -> Vec<char> {
     let mut keys = Vec::new();
     for item in fmt {
@@ -747,9 +747,7 @@ pub fn record_bytes(rng: &mut Random, fmt: &[Item], counts: &[(char, i64)]) -> V
 /// each count of COUNT_EDGES (with `small`, as a section's records have them, a few).
 fn record_file(rng: &mut Random, name: &str, edge: Option<usize>, small: bool) -> (Vec<u8>, usize) {
     let fmt = format(name);
-    // In the format's order: a set's order of strings changes from one process to the next
-    // (PYTHONHASHSEED), and with it which count each random number went to, so that no two runs
-    // had the same states.
+    // In the format's order, so that every run gives each count the same random number.
     let keys = format_keys(fmt);
     let mut counts: Vec<(char, i64)>;
     if small {
@@ -908,7 +906,7 @@ fn labels(rng: &mut Random, lay: &mut Layout, st: &mut State) -> Result<i64, Gen
     Ok(table)
 }
 
-// `ctx["scenario-version"]`: the state's scenario's, which tells a section's file.
+// The state's scenario's version, which tells a section's file.
 struct ScenarioVersion(f64);
 
 fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {

@@ -1,5 +1,5 @@
 //! The recompiler's function discovery in the shape the generators ask of it, and the
-//! stack depths they ask of it (stack.py, assumptions.Checker).
+//! stack depths they ask of it.
 
 use crate::harness::mnemonic_name;
 use iced_x86::{Instruction, InstructionInfoFactory, OpAccess, OpKind, Register as R, FlowControl as F};
@@ -38,7 +38,7 @@ pub struct Block {
 
 pub struct Function {
     pub entry: u32,
-    /// In address order, as `fn.blocks` is.
+    /// In address order.
     pub blocks: Vec<Block>,
     pub calls: Vec<u32>,
     pub trap_reasons: Vec<String>,
@@ -82,7 +82,8 @@ impl Image {
         self.base <= va && va < self.base + self.size
     }
 
-    /// `img.read`: a slice of the memory, by Python's slice rules.
+    /// A slice of the memory: an offset below its base counts from its end, and the
+    /// span stops at its end.
     pub fn read(&self, va: i64, n: i64) -> &[u8] {
         let (off, len) = (va - self.base, self.mem.len() as i64);
         let clamp = |v: i64| if v < 0 { (v + len).max(0) } else { v.min(len) };
@@ -100,7 +101,7 @@ pub struct Program {
     pub exe: &'static str,
     pub img: Image,
     pub names: HashMap<u32, String>,
-    /// In the recompiler's dict order.
+    /// In the recompiler's order.
     pub functions: Vec<Function>,
     pub by_entry: HashMap<u32, u32>,
     pub insns: Vec<Instruction>,
@@ -187,17 +188,16 @@ impl Program {
         &self.insns[b.insns.start as usize..b.insns.end as usize]
     }
 
-    /// `prog.iat.get(slot)`: the import whose IAT slot is at `slot`.
+    /// The import whose IAT slot is at `slot`.
     pub fn import_at(&self, slot: u32) -> Option<&Import> {
         self.iat.get(&slot).map(|k| &self.img.imports[*k as usize])
     }
 
-    /// `b.last`.
     pub fn last(&self, b: &Block) -> &Instruction {
         &self.insns[b.insns.end as usize - 1]
     }
 
-    /// `prog.iat.get(slot)`, as an index in `img.imports`.
+    /// The import whose IAT slot is at `slot`, as an index in `img.imports`.
     pub fn import_index(&self, slot: u32) -> Option<u32> {
         self.iat.get(&slot).copied()
     }
@@ -231,8 +231,7 @@ fn signed(v: u64) -> i64 {
 const CHKSTK: [u8; 6] = [0x51, 0x3D, 0x00, 0x10, 0x00, 0x00];
 const MAX_STATES: usize = 8;
 
-/// assumptions.Checker: stack.StackDepths over a program, with the imports'
-/// pops known only from their decorated names (the tester passes no others).
+/// Stack depths over a program, with the imports' pops known only from their decorated names (the tester passes no others).
 pub struct Depths<'a> {
     prog: &'a Program,
     pops: HashMap<u32, Option<i64>>,
@@ -417,7 +416,7 @@ impl<'a> Depths<'a> {
     }
 }
 
-/// gen_funcs.simple's and targets' question: what `f` calls or tail-jumps to.
+/// What `f` calls or tail-jumps to.
 pub fn targets(f: &Function) -> HashSet<u32> {
     let mut out: HashSet<u32> = f.calls.iter().copied().collect();
     out.extend(f.blocks.iter().filter(|b| matches!(b.kind, Kind::Tail | Kind::Tailcc)).map(|b| b.target));

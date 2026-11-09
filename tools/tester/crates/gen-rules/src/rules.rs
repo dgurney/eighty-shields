@@ -1,4 +1,4 @@
-//! rules.py: the scenario's rules (civ3/game/biq/): unit types, terrains and resources,
+//! The scenario's rules (civ3/game/biq/): unit types, terrains and resources,
 //! their records as a BIQ file has them, which a stream of the stdio world reads, and the
 //! scenario's fields that the sections' readers and resizes use. The kinds, whose edge
 //! cases combine:
@@ -142,7 +142,7 @@ fn bits(rng: &mut Random) -> i64 {
     if r < 0.7 {
         rng.getrandbits(32) & rng.getrandbits(32)
     } else {
-        // Python's tuple draws its last item before the choice.
+        // The last option is drawn before the choice, whichever is taken.
         let bit = 1 << rng.randrange_to(32);
         rng.choice(&[0, M32, bit])
     }
@@ -185,7 +185,7 @@ pub fn unit_type_fields(rng: &mut Random, lists: [i64; 3]) -> Vec<Vec<u8>> {
     let cost_format = if rng.random() < 0.6 {
         7
     } else {
-        // Python's tuple draws its last item before the choice.
+        // The last option is drawn before the choice, whichever is taken.
         let last = small(rng);
         rng.choice(&[0, 6, 8, M32, last])
     };
@@ -196,7 +196,7 @@ pub fn unit_type_fields(rng: &mut Random, lists: [i64; 3]) -> Vec<Vec<u8>> {
     f.push(small_field(rng));
     f.extend(int_list_fields(rng, lists[1]));
     f.extend(int_list_fields(rng, lists[2]));
-    // Python's unpack and pack of the float keep a NaN's bits: these are its random bytes.
+    // Now and then any float's bits, a NaN's too.
     let strength = if rng.random() < 0.9 {
         rng.choice(&[0.0f32, 1.0, 0.5, 2.0]).to_le_bytes().to_vec()
     } else {
@@ -225,7 +225,7 @@ pub fn terrain_fields(rng: &mut Random, count: i64) -> Vec<Vec<u8>> {
     f.push(name(rng, 32));
     f.push(small_field(rng));
     f.push(bits_field(rng));
-    // Python's tuple draws its last item before the choice.
+    // The last option is drawn before the choice, whichever is taken.
     let last = small(rng);
     f.push(i32le(rng.choice(&[50, 0, last])));
     f
@@ -588,7 +588,7 @@ fn scenario(rng: &mut Random, lay: &mut Layout, st: &mut State, edge: Option<usi
     lay.push_span((base, base + 4));
     for f in &SCENARIO_FIELDS {
         lay.push_span((base + f.1, base + f.1 + f.2));
-        // The scenario is those fields alone (ranges.check's parts).
+        // The scenario is those fields alone (ranges::check's parts).
         st.parts.push(vec![base + f.1, base + f.1 + f.2]);
     }
     const PATH: &[u8] = b"C:\\Civ3\\Conquests\\Scenarios\\x.biq";
@@ -613,15 +613,14 @@ fn scenario(rng: &mut Random, lay: &mut Layout, st: &mut State, edge: Option<usi
     let terrains = old_array(rng, lay, st, old, TERRAIN.size, terrain)?;
     st.write_le(base + scenario_field("unit_types"), units, 4);
     st.write_le(base + scenario_field("terrains"), terrains, 4);
-    // Python's tuple draws its last item before the choice.
+    // The last option is drawn before the choice, whichever is taken.
     let any = DATA + rng.randrange_to(DATA_SIZE);
     st.write_le(base + scenario_field("resources"), rng.choice(&[0, any]), 4);
     Ok((base, version < 10.0))
 }
 
-// `ctx["int-list"]`: the count and bytes of the state's int-list-stream.
+// The count and bytes of the state's int-list-stream.
 struct IntListStream(i64, i64);
-// `ctx["rules-old-actions"]`.
 struct OldActions(bool);
 
 fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
@@ -676,7 +675,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             let count = match edge {
                 Some(e) => INT_LIST_COUNTS[e],
                 None => {
-                    // Python's list holds this before the choice.
+                    // Drawn before the choice, whichever is taken.
                     let last = small(cx.rng).rem_euclid(16);
                     let mut counts = INT_LIST_COUNTS.to_vec();
                     counts.push(last);
@@ -690,7 +689,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             stream(cx, &data)?
         }
         "biq-unread" => {
-            // The default of Python's ctx.get is drawn whether or not it is used.
+            // The default is drawn whether or not it is used.
             let default = cx.rng.randrange_to(4);
             let (count, total) = cx.ctx.get::<IntListStream>().map_or((default, 0), |s| (s.0, s.1));
             let e = match edge {

@@ -1,4 +1,4 @@
-//! pcx.py: the overrides suite's test of the engine's PCX decoders and of its surface
+//! The overrides suite's test of the engine's PCX decoders and of its surface
 //! (civ3/engine/pcx.cpp and surface.cpp): the overrides that overrides.toml marks `test = "pcx"`.
 //!
 //! The decoders, the dotted lines and the surface's methods work on jgl's object, surfaces and
@@ -12,7 +12,7 @@
 //! and the flc test's stubs where it has them (shared by entry: the palette's constructor and
 //! destructor), with that test's places for what they read; operator new and delete are the other
 //! tests' stubs, which allocate from the world's heap. The mapped file (which the text test tests) maps
-//! the world's file, which a file system of files.py's holds, found by its whole name, or fails as the
+//! the world's file, which a file system (gen-world's files) holds, found by its whole name, or fails as the
 //! state says. The jgl surface's unlock, which the decoders call after writing, goes on with an FNV-1a
 //! hash of the surface's pixels in the call log, and the jgl palette's SetRGB with one of the colours it
 //! is given, so that the pixels and the palette are compared after every call.
@@ -78,7 +78,7 @@ const VT_PALETTE: i64 = flc::VT_PALETTE;
 const W_DELEGATE: i64 = BIG + 0x30;
 const W_CREATE: i64 = BIG + 0x34;
 const W_PITCH_EXTRA: i64 = BIG + 0x38;
-// The file system of files.py with the file the mapped file maps (files.one_file), whose record's bytes
+// The file system with the file the mapped file maps (files::one_file), whose record's bytes
 // and size a script sets.
 const FS_AT: i64 = BIG + 0x22000;
 const W_DATA: i64 = FS_AT + f_::F_DATA;
@@ -182,7 +182,7 @@ const OP_SIZE: i64 = 48;
 const SCRIPT_MAX: i64 = (LOG_AREA - SCRIPT) / OP_SIZE;
 
 const PREFIX: &[u8] = b"monkey sweats on a tuesday\0";
-// Unicorn's (translation blocks) and the lifted code's (seconds) limits: the largest files have millions
+// The original's (translation blocks) and the lifted code's (seconds) limits: the largest files have millions
 // of pixels.
 const LIMITS: (i64, i64) = (0x80000000, 120);
 // The reader's flags: the surface's own palette, or one of the palette list.
@@ -412,7 +412,7 @@ fn guests() -> Vec<(&'static str, Guest, i64, i64)> {
 /// The game functions that the test stubs, by their overrides.toml names: their Guests, and the flc test's
 /// stubs of the palette's constructor and destructor. The tables that the surface holds are left as they
 /// are. The table's destructor is the popups' destructors' part too, which every test shares
-/// (gen_overrides.POPUP_PARTS): this is its stub in the tables by then, game_stubs_2's unrecorded.
+/// (consts::POPUP_PARTS): this is its stub in the tables by then, game_stubs_2's unrecorded.
 fn stubs() -> Vec<(&'static str, Guest)> {
     let [construct, destruct] = flc::palette_stubs();
     vec![
@@ -425,7 +425,7 @@ fn stubs() -> Vec<(&'static str, Guest)> {
     ]
 }
 
-/// pcx.stubs(), as the suite's GAME_STUBS.
+/// `stubs()`, as the suite's game stubs.
 pub fn contribution() -> Contribution {
     Contribution { module: "pcx", game_stubs: stubs().into_iter().map(|(n, s)| (n.to_owned(), s)).collect(), ..Contribution::default() }
 }
@@ -1176,7 +1176,6 @@ fn pcx_tests(core: &mut Gen) -> Vec<Test> {
     let rec: HashMap<&str, String> = NAMES.iter().zip(&vas).map(|(n, va)| (*n, core.root_copy(*va).name.clone())).collect();
     let sides = [("hand-written", driver("PCX_drive_hand_written", &hand, &kept), own_copies), ("recompiled", driver("PCX_drive_recompiled", &rec, &kept), Vec::new())];
 
-    // The states' seed, which their kept Unicorn results are of.
     let mut rng = Random::from_str("pcx:gog");
     let mut cases: Vec<(String, Vec<Case>)> = vec![("edge cases".to_owned(), edge_cases(&mut rng)), ("lines".to_owned(), line_cases()), ("surface".to_owned(), surface_cases(&mut rng)), ("reader".to_owned(), read_cases(&mut rng))];
     let dir = core.data_dir.join("pcx");

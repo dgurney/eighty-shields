@@ -1,4 +1,4 @@
-//! engine_menus.py: the context menu's states for the overrides suite
+//! The context menu's states for the overrides suite
 //! (civ3/ui/context_menu_items.cpp).
 //!
 //! - menu-object: a menu (ecx) as its constructor and its adds leave it: the form's part of
@@ -69,7 +69,7 @@ const MENU_SLOTS: Slots = &[(0x8, "thiscall0"), (0x10, "thiscall0"), (0x78, "thi
 // Its rectangle on its surface, as window_create sized it from the items.
 const WIDTH: i64 = 120;
 
-/// The `ctx` keys of the kinds.
+/// What the kinds of a state tell each other.
 #[derive(Default)]
 struct Keys {
     ids: Vec<i64>,

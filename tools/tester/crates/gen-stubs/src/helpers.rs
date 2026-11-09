@@ -1,4 +1,4 @@
-//! gen_overrides.py's builders of stubs' code.
+//! Builders of stubs' code.
 
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -53,7 +53,7 @@ pub fn world_object(slot: i64) -> Vec<String> {
     world_object_or(slot, &l(&["xor eax, eax"]))
 }
 
-/// `body[:-1]`.
+/// The body without its last line.
 pub fn but_last(mut body: Vec<String>) -> Vec<String> {
     body.pop();
     body
@@ -119,8 +119,7 @@ pub fn counted(wide: bool, string: i64, count: i64) -> Vec<String> {
 /// queue's next result is 0 (the queue gives each first state's), or for a count of 0 or
 /// below; otherwise it gives the count, with cchDst 0 the count needed, with a cchDst below it
 /// 0, and else copies the units as they are (bytes to words, for a sort key of LCMapStringW,
-/// where the flags' byte at [esp+sortkey] has LCMAP_SORTKEY, words to bytes). Python's `fails`
-/// stays true at all its call sites.
+/// where the flags' byte at [esp+sortkey] has LCMAP_SORTKEY, words to bytes).
 pub fn nls_copy(wide_in: bool, wide_out: bool, cch: i64, nargs: i64, sortkey: Option<i64>) -> Vec<String> {
     let (unit_in, step_in) = if wide_in { ("word", 2) } else { ("byte", 1) };
     let copy = l(&[&format!("movzx edx, {unit_in} ptr [esi]"), &format!("add esi, {step_in}")]);
@@ -149,7 +148,6 @@ pub fn nls_copy(wide_in: bool, wide_out: bool, cch: i64, nargs: i64, sortkey: Op
 /// GetStringTypeW(info, src, cch, types) or GetStringTypeA(lcid, info, src, cch, types), src at
 /// [esp+src]: it fails when the queue's next result is 0 or for a count of 0 or below, else
 /// gives each unit the type of its low two bits (C1_UPPER, C1_LOWER, both or neither), and 1.
-/// Python's `fails` stays true at all its call sites.
 pub fn string_type(wide: bool, src: i64, nargs: i64) -> Vec<String> {
     let (unit, step) = if wide { ("word", 2) } else { ("byte", 1) };
     cat(&[
@@ -378,7 +376,7 @@ pub fn pointed_copy(at: i64) -> Vec<String> {
 }
 
 // A result that is -1 (for an odd value of the queue's, so that searches go on about half the time)
-// or a player's index: one of the first four with bit 9, as world.player_object's mostly are, so that
+// or a player's index: one of the first four with bit 9, as world::player_object's mostly are, so that
 // they meet, else of the first eight.
 pub static OWNER: LazyLock<Vec<String>> = LazyLock::new(|| {
     l(&[

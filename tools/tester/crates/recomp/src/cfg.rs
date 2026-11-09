@@ -20,7 +20,7 @@
 use crate::bail;
 use crate::metadata::Metadata;
 use crate::pe::{Image, Import};
-use crate::util::{FxMap, FxSet, OrdMap, Res, python_set_order};
+use crate::util::{FxMap, FxSet, OrdMap, Res, open_addressing_order};
 use iced_x86::{
     Decoder, DecoderOptions, FlowControl as F, Instruction, InstructionInfoFactory, Mnemonic,
     OpAccess, OpKind, Register as R,
@@ -35,7 +35,7 @@ pub const SETJMP_NAMES: [&str; 4] = ["__setjmp3", "_setjmp3", "__setjmp", "_setj
 /// FuncInfo signatures of MSVC's C++ exception handling.
 pub const FUNCINFO_MAGIC: [u32; 3] = [0x19930520, 0x19930521, 0x19930522];
 
-/// cfg.MNEMONIC: iced's name of a mnemonic, in lower case.
+/// iced's name of a mnemonic, in lower case.
 pub fn mnemonic_name(m: Mnemonic) -> &'static str {
     static NAMES: OnceLock<Vec<&'static str>> = OnceLock::new();
     NAMES.get_or_init(|| {
@@ -45,7 +45,7 @@ pub fn mnemonic_name(m: Mnemonic) -> &'static str {
     })[m as usize]
 }
 
-/// cfg.REGISTER.
+/// iced's name of a register, in lower case.
 pub fn register_name(r: R) -> &'static str {
     static NAMES: OnceLock<Vec<&'static str>> = OnceLock::new();
     NAMES.get_or_init(|| {
@@ -71,7 +71,6 @@ pub fn is_write_access(a: OpAccess) -> bool {
     )
 }
 
-/// `RegisterInfo(r).full_register32`.
 pub fn full32(r: R) -> R {
     r.full_register32()
 }
@@ -1283,7 +1282,7 @@ impl Program {
                 let mut work = vec![v];
                 while let Some(va) = work.pop() {
                     let f = self.build_function(va)?;
-                    let calls = python_set_order(&f.calls);
+                    let calls = open_addressing_order(&f.calls);
                     self.insert_function(f);
                     self.cover(va, &mut covered);
                     // Functions called only from scan-derived code (e.g. from a
@@ -1462,7 +1461,7 @@ impl Program {
     }
 }
 
-/// `list(dict.fromkeys(xs))`.
+/// `xs` without its repeats, each in the place of its first.
 pub fn unique(xs: &[u32]) -> Vec<u32> {
     let mut seen: FxSet<u32> = FxSet::default();
     xs.iter().copied().filter(|x| seen.insert(*x)).collect()

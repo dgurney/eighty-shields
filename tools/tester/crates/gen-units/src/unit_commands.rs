@@ -1,8 +1,8 @@
-//! unit_commands.py: the commands (civ3/game/unit_commands.cpp). gen_overrides registers the kinds among its
+//! The commands (civ3/game/unit_commands.cpp). Core registers the kinds among its
 //! combined ones, whose edge cases combine:
 //!
-//! - command-unit: a unit of a world of units and cities (city_queries.py's city-world-units, around
-//!   unit_queries.py's query-unit), with what the commands read made as the game makes it: its types' telepad
+//! - command-unit: a unit of a world of units and cities (city_queries' city-world-units, around
+//!   unit_queries' query-unit), with what the commands read made as the game makes it: its types' telepad
 //!   and stealth lists (a few types each, or none), the types they are strategies of and their ranges and
 //!   bombard ranges; the units as large as the game's, with their animation's unknown_24; its moves used
 //!   mostly few, its great leader's kind, its captive's race mostly none, its vtable callbacks' (its AI's
@@ -24,7 +24,7 @@
 //! - command-list, command-list-int: a unit type's list of ints (IntList), a few or none, and an int, mostly
 //!   one in it;
 //! - command-type: a unit type: mostly the unit's, else another of the world's; and the game's popup form that
-//!   get_popup_form's stub gives (city_turn.POPUP_FORM), as unit_move.py's world has it, whose popups tell of
+//!   get_popup_form's stub gives (marks::city_turn::POPUP_FORM), as unit_move's world has it, whose popups tell of
 //!   the upgrade of all of a type's units.
 //!
 //! The kinds but the first need it first among the arguments (ecx, or x), but for command and the lists, which
@@ -104,7 +104,7 @@ pub const TILE_CITY: i64 = 0x1A;
 const COMMAND_EDGES: i64 = 6;
 // A city's order: its record and its kind (city.h).
 const CITY_ORDER: i64 = 0x4C;
-// Why a unit type has telepads and their range (ranges.reached).
+// Why a unit type has telepads and their range (`mark_reached`).
 const TELEPADS: &str = "a scenario's PRTO record's telepads, which its reader reads (unit_type_read, 0x005e54b0)";
 const FIRST: &[&str] = &["command-unit", "command-list"];
 pub const COMMAND_GUESTS: &[(&str, Option<i64>)] =
@@ -112,10 +112,10 @@ pub const COMMAND_GUESTS: &[(&str, Option<i64>)] =
 pub const COMMAND_TYPE_GUEST: &[(&str, Option<i64>)] = &[("thiscall6", None)];
 // unit_type_has_action's actions, as its five calls pass them.
 const ASKED_ACTIONS: [i64; 4] = [0x10000004, 0x10000020, 0x10008000, 0x30000010];
-// The game's popup form's (city_turn.py's POPUP_SLOTS and POPUP_TEXT): its vtable's slots and text method.
+// The game's popup form's (city_turn's POPUP_SLOTS and POPUP_TEXT): its vtable's slots and text method.
 pub const POPUP_SLOTS: i64 = 0x5E;
 pub const POPUP_TEXT: i64 = 0x170;
-// The global of the nearest city's distance (city_turn.NEAREST_DISTANCE).
+// The global of the nearest city's distance.
 pub const NEAREST_DISTANCE: &str = "unknown_009e5ce4";
 
 /// The actions the check knows, by word (UnitType::Actions).
@@ -128,17 +128,17 @@ pub static COMMANDS: LazyLock<Vec<i64>> = LazyLock::new(|| {
     all
 });
 
-/// `ctx["command"]`: the world's city.
+/// The world's city.
 pub struct Command {
     pub city: i64,
 }
-/// `ctx["command-target"]`.
+/// The command's target.
 struct Target((i64, i64));
-/// `ctx["list"]`.
+/// The command's list.
 struct IntList(Vec<i64>);
 
 /// An IntList at `at` holding `ints` in a vector of its own; with `why`, a list that real games never had but
-/// the game reaches so (its reason, ranges.reached).
+/// the game reaches so (its reason, `mark_reached`).
 pub fn int_list(cx: &mut Cx, at: i64, ints: &[i64], why: &str) -> Result<(), GenError> {
     // An empty list's vector has no block (as the reset leaves it).
     let first = if ints.is_empty() { 0 } else { place(cx, &le_words(ints.iter().copied()))? };
@@ -190,7 +190,7 @@ pub fn types(cx: &mut Cx, r: UnitRules) -> Result<(), GenError> {
     Ok(())
 }
 
-/// A vtable's seven slots of a player's table, its key_index a callback (city_queries.py's).
+/// A vtable's seven slots of a player's table, its key_index a callback (city_queries').
 fn table_vtable(cx: &mut Cx) -> Result<i64, GenError> {
     let entry = cx.guests["hash_key_index"].entry();
     let words: Vec<i64> = (0..7).map(|k| if k == 6 { entry } else { cx.rng.getrandbits(32) }).collect();
@@ -208,7 +208,7 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
         None => pick(cx.rng, &[1., 1., 1., 9.]),
     };
     types(cx, r)?;
-    // The city that find_nearest_city's stub gives (gen_overrides): one of the world's list, as the game's search
+    // The city that find_nearest_city's stub gives: one of the world's list, as the game's search
     // finds, here the world's own; and its distance and steps, which the stub leaves as the world has them, at
     // least 1.
     cx.st.write32(NEAREST_CITY, city);
@@ -316,7 +316,7 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
 
     // The players.
     uq::player_ids(cx);
-    // Their treaties and wars, both ways and none with itself (invariants.relations), which a command against
+    // Their treaties and wars, both ways and none with itself (invariants::relations), which a command against
     // another's unit asks.
     let treaties = invariants::mutual(cx.rng, &mut |rng| rng.choice(&[0, 0, 1, 4, 5, 2]), 32, 0, None, 0);
     let wars = invariants::wars(cx.rng, 1.0 / 3.0, invariants::PLAYERS);
@@ -365,7 +365,7 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
         cx.st.write32(rest_at + off, gold - key);
     }
     // The players' governments and tables of the improvements they have without building them, which a city's count
-    // of its improvements reads (city_queries.py's, as its own worlds have them).
+    // of its improvements reads (city_queries', as its own worlds have them).
     let vtable = table_vtable(cx)?;
     for k in 0..PLAYERS {
         let government = cx.rng.randrange_to(4);
@@ -468,7 +468,7 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
             let rules = cx.ctx.get::<UnitRules>().copied();
             if let (Some(q), Some(r)) = (cx.ctx.get::<Query>().filter(|q| q.whole), rules) {
                 let at = r.types + TYPE_SIZE * q.unit_type + TYPE_ACTIONS;
-                // (Python's reads by the byte, here by the word: only whole dwords write these.)
+                // (By the word: only whole dwords write these.)
                 let words: Vec<i64> = (0..5).map(|w| cx.st.read_word32(at + 4 * w).unwrap_or(0)).collect();
                 own = COMMANDS.iter().copied().filter(|c| words[(c >> 28) as usize] & c & 0x0FFFFFFF != 0).collect();
             }

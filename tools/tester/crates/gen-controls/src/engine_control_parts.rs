@@ -1,4 +1,4 @@
-//! engine_control_parts.py: the states of the engine's first controls (0x0060a0f0..0x00616000):
+//! The states of the engine's first controls (0x0060a0f0..0x00616000):
 //! region maps with tooltips and their hover timer, buttons, scroll bars, popups and picture grids.
 //!
 //! A region map's tooltips are the copies region_map_add makes; its owner is the window that the
@@ -40,7 +40,6 @@ pub const GRID_AT: i64 = 0xA0;
 pub const GRID_FORM: i64 = 0x16C;
 pub const GRID_PART: i64 = 0x6E4;
 
-/// `ctx["control-scroll-bar"]`.
 #[derive(Clone, Copy, Default)]
 struct ScrollBar {
     obj: i64,
@@ -48,14 +47,14 @@ struct ScrollBar {
     across: bool,
 }
 
-/// The `ctx` keys of the kinds.
+/// What the kinds of a state tell each other.
 #[derive(Default)]
 struct Keys {
     scroll_bar: ScrollBar,
-    /// `ctx["engine-control"]`, or 0.
+    /// The control, or 0.
     control: i64,
     regions_count: i64,
-    /// `ctx["control-grid"]`'s ids.
+    /// The control grid's ids.
     grid_ids: Vec<i64>,
     list_box_complete: i64,
 }
@@ -788,7 +787,7 @@ fn script_lines(cx: &mut Cx, key: Option<&[u8]>) -> R<()> {
     Ok(())
 }
 
-/// `ctx.get("engine-control") or ctx.get("control-scroll-bar", (0,))[0]`.
+/// The control, else the scroll bar.
 fn own_control(cx: &mut Cx) -> i64 {
     let k = keys(cx);
     if k.control != 0 {
@@ -1272,7 +1271,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     }
 }
 
-/// `GUESTS["control-grid"]`.
+/// The control grid's guests.
 fn grid_guests() -> Vec<&'static str> {
     join(&[LIST_PART, drawing::GUEST_NAMES, drawing::GUEST_NAMES, engine_windows::TREE, &["thiscall1", "control_grid_draw_hook"]])
 }

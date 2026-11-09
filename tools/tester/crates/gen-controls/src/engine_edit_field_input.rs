@@ -1,4 +1,4 @@
-//! engine_edit_field_input.py: the edit field's states for its paint, input and making
+//! The edit field's states for its paint, input and making
 //! (civ3/ui/edit_field.cpp, edit_field_paint.cpp, edit_field_input.cpp).
 //!
 //! - edit-field-memory: the memory its constructor is given (a member of a screen, or a block of the
@@ -50,23 +50,21 @@ const SCROLL: usize = 0x574;
 const LIMITS: [i64; 5] = [0x1F, 0x3F, 10, 0x104, 0x20];
 const WORDS: &[u8] = b"Leonardo da Vinci of the Roman Empire, a name the player typed and then some more words ";
 
-/// The `ctx` keys of the kinds.
+/// What the kinds of a state tell each other.
 #[derive(Default)]
 struct Keys {
-    /// `ctx["edit-field-parent"]`, 0 for not yet.
+    /// The parent, 0 for not yet.
     parent: i64,
-    /// `ctx["edit-field-shown"]`, 0 for not yet.
+    /// The shown field, 0 for not yet.
     shown: i64,
-    /// `ctx["edit-field-scrolled"]`: a field the wheel scrolled, whose position is 1.
+    /// A field the wheel scrolled, whose position is 1.
     scrolled: bool,
     line_total: i64,
-    /// `ctx["edit-field-text"]`'s length.
+    /// The text's length.
     text_length: i64,
     starts: Vec<i64>,
     size: (i64, i64),
-    /// `ctx.get("edit-field-wrapped-count", ...)`.
     wrapped_count: Option<i64>,
-    /// `ctx.get("edit-field-character-key", 0x41)`.
     character_key: Option<i64>,
 }
 
@@ -135,7 +133,7 @@ fn scroll(cx: &mut Cx, a: i64, obj: &mut Sparse, height: i64, field_rows: i64) -
     let t = table(cx, &[(0xD8, "drawing_width"), (0xDC, "drawing_height")])?;
     cx.st.write(jgl, &words(&[t, 0, 0, width, height]));
     obj.put(s + 0x278, &d(jgl));
-    // The tester's mark, for its position's stub (gen_overrides).
+    // The tester's mark, for its position's stub.
     obj.put(s + 0x298, &d(LINE_MARK));
     let lines = keys(cx).line_total;
     let scrolled = keys(cx).scrolled;
@@ -145,14 +143,14 @@ fn scroll(cx: &mut Cx, a: i64, obj: &mut Sparse, height: i64, field_rows: i64) -
     // Its range: its lines past its rows where it is shown for them, else empty, as the paint leaves
     // it (its position then 0).
     let top = if shown && lines > field_rows { lines - field_rows + 1 } else { 0 };
-    // Python's `ctx.get`'s default is drawn whether or not it is used.
+    // The default is drawn whether or not it is used.
     let drawn = cx.rng.randrange_to(top.max(0) + 1);
     let position = if scrolled { 1 } else { drawn };
     obj.put(s + 0x580, &words(&[0, top, 0, position]));
     Ok(())
 }
 
-/// Where the wrap's stub starts its lines (gen_overrides): every 4 + (the text's length & 15)
+/// Where the wrap's stub starts its lines: every 4 + (the text's length & 15)
 /// characters; one line for a field of one line, whose methods wrap nothing.
 fn starts_of(n: i64, rows: i64) -> Vec<i64> {
     if rows <= 1 {

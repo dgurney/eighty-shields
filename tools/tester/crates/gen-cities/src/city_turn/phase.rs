@@ -1,5 +1,5 @@
 //! A phase-player's world: what a player's production phase, its money, its government, the world's
-//! turn and the game's end read, over a turn-city's world (city_turn.py's phase_world and money,
+//! turn and the game's end read, over a turn-city's world (phase_world and money,
 //! with the small worlds they call).
 
 use super::*;
@@ -138,7 +138,7 @@ pub const PLAYER_FLAGS: i64 = 0x40;
 pub const PLAYER_FLAG_VALUES: [i64; 14] = [0, 0, 4, 6, 100, 204, 248, 249, 252, 256, 260, 488, 493, 508];
 pub const PLAYER_GOVERNMENT: i64 = 0xA0;
 pub const GAME_UN_VOTED: i64 = 0x278;
-// The game's unknown_060 and its table of tribes used (unit_move.py's).
+// The game's unknown_060 and its table of tribes used (unit_move's).
 pub const GAME_60: i64 = 0x60;
 pub const GAME_RACES: i64 = 0x6C;
 pub const GAME_TRIBES: i64 = 0x70;
@@ -179,7 +179,7 @@ pub const JOB_SIZE: i64 = 0x74;
 pub const JOB_TECH: i64 = 0x48;
 pub const JOB_RESOURCES: i64 = 0x4C;
 
-/// A real GAME record's object, each file's (real_biq.game_setup), once.
+/// A real GAME record's object, each file's (real_biq::game_setup), once.
 static GAMES: LazyLock<Vec<Vec<u8>>> = LazyLock::new(|| real_biq::file_records("GAME").iter().filter_map(|b| real_biq::game_setup(b)).map(|g| g.0).collect());
 /// The real TECH records in memory, and those of them with flags (a few techs of a scenario's have each
 /// one), once.
@@ -286,7 +286,7 @@ pub fn phase_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     };
     let player = players + cq::PLAYER_SIZE * k;
     let first_four: Vec<usize> = (0..cq::PLAYERS as usize).collect();
-    // Contact (bit 1, invariants.contacts) and now and then the other bit a game's have (0x40, a military map
+    // Contact (bit 1, invariants::contacts) and now and then the other bit a game's have (0x40, a military map
     // seen; real games' are 0 to 0x41).
     let contacts = invariants::contacts(cx.rng, &mut |rng| rng.choice(&[0, 0, 0x40]), 0.75, invariants::PLAYERS);
     invariants::toward(cx.st, players, PLAYER_CONTACT, &contacts, &first_four, 4);
@@ -311,7 +311,7 @@ pub fn phase_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         let paid = choice_bytes(cx.rng, 4, &[0, 0, 0, 3, 50], 32);
         cx.st.write(base + PLAYER_E30, &paid);
         cx.st.write(cx.places["players_unknown_e30"] + cq::PLAYER_SIZE * j, &paid);
-        // Contact is both ways (invariants.relations): bit 1 of `contacts`.
+        // Contact is both ways (invariants::relations): bit 1 of `contacts`.
         cx.st.write(base + PLAYER_CONTACT, &le_words(contacts[j as usize].iter().copied()));
         let d90 = choice_bytes(cx.rng, 1, &[0, 0, 1], 32);
         cx.st.write(base + PLAYER_D90, &d90);
@@ -696,7 +696,7 @@ pub fn victory_locations(cx: &mut Cx) -> R<()> {
         obj.put_le(VICTORY_Y as usize, t / half, 2);
         let holder = if cx.rng.random() < 0.5 { -1 } else { cx.rng.randrange_to(cq::PLAYERS) };
         obj.put_u32(VICTORY_HOLDER as usize, holder);
-        // Placed only where it is kept: Python's conditional draws its test first.
+        // Placed only where it is kept: the test is drawn first.
         items.push(if cx.rng.random() < 0.9 { place_sparse(cx, &obj)? + UNIT_ITEM } else { 0 });
     }
     let slots = if items.is_empty() { 0 } else { place(cx, &le_words(items.iter().flat_map(|i| [-1, *i])))? };
@@ -718,7 +718,7 @@ pub fn victory_locations(cx: &mut Cx) -> R<()> {
 }
 
 /// A global's dword as the state's last write of it leaves it; none where the test has no such global or no
-/// write holds it (Python's KeyError, either way).
+/// write holds it.
 fn global_word(cx: &mut Cx, name: &str, off: i64) -> Option<i64> {
     let at = *cx.places.get(name)?;
     cx.st.read_word32(at + off)
@@ -957,7 +957,7 @@ pub fn money(cx: &mut Cx, q: &CityQuery, k: i64, player: i64) -> R<()> {
         let a = place_sparse(cx, &u)?;
         items.push(if cx.rng.random() < 0.05 { 0 } else { a + UNIT_ITEM });
     }
-    // Its slots to a game list's capacity (unit_queries.capacity), empty past the units, including when no units
+    // Its slots to a game list's capacity (unit_queries::capacity), empty past the units, including when no units
     // remain.
     let freed: Vec<usize> = (0..items.len()).filter(|i| items[*i] == 0).collect();
     let next_free = |i: usize| match freed.iter().position(|f| *f == i) {
@@ -1179,7 +1179,7 @@ pub fn money(cx: &mut Cx, q: &CityQuery, k: i64, player: i64) -> R<()> {
         victory_civilizations(cx)?;
     }
     if leads != 0 {
-        // Real scenarios' LEAD records (real_biq.leader), their start techs and units this world's records; else a
+        // Real scenarios' LEAD records (real_biq::leader), their start techs and units this world's records; else a
         // few fields of their own.
         let civ_count = turn(cx.ctx).civ_count;
         let mut data = vec![0u8; (LEAD_SIZE * (leads + 1)) as usize];
@@ -1225,12 +1225,12 @@ pub fn money(cx: &mut Cx, q: &CityQuery, k: i64, player: i64) -> R<()> {
         }
     }
     // The city a player names in a message (its stub), and the name of a leader that the stub of a player's gives
-    // (hall_of_fame.HOF_LEADER).
+    // (marks::hall_of_fame::HOF_LEADER).
     cx.st.write32(NEAREST_CITY, q.cities[q.own as usize]);
     let leader = place(cx, b"Leader\0")?;
     cx.st.write32(HOF_LEADER, leader);
     // The players' contacts where the original reads them by another player. Contact is both ways
-    // (invariants.relations), the other bits each side's.
+    // (invariants::relations), the other bits each side's.
     let first_four: Vec<usize> = (0..cq::PLAYERS as usize).collect();
     let contacts = invariants::contacts(cx.rng, &mut |rng| rng.choice(&[0, 0, 0x40]), 1. / 2., invariants::PLAYERS);
     invariants::toward(cx.st, players, PLAYER_CONTACT, &contacts, &first_four, 4);

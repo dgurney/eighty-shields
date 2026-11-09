@@ -1,5 +1,5 @@
 //! The stack audit's and the heap audit's findings that the tests read:
-//! tools/tester/data/kept.toml (`python -m recomp audit --kept`, docs/re/stack.md)
+//! tools/tester/data/kept.toml (`recomp audit --kept`, docs/re/stack.md)
 //! and the readers of heap-reads.toml and stack-reads.toml.
 
 use crate::overrides::Ranges;
@@ -66,13 +66,13 @@ fn parse_kept(t: &Table) -> Kept {
     }
 }
 
-/// `Build.masked_readers`' list, sorted and unique: the heap audit's readers
+/// The masked readers, sorted and unique: the heap audit's readers
 /// whose class is masked, whose fields keep some of the heap's bits, which the
 /// game masks out of every decision, and the readers of the stack's unset bytes
 /// whose copies nothing reads (stack-reads.toml, each with its evidence).
 pub fn masked_readers(root: &Path) -> Vec<i64> {
     let heap = read(&data_file(root, "heap-reads.toml"));
-    // As heap_audit.classes()' dict: an address in two classes is the later's.
+    // An address in two classes is the later's.
     let mut class: HashMap<i64, &str> = HashMap::new();
     for (c, ips) in &heap.items {
         for ip in ips.as_array().expect("heap-reads.toml: a class is a list") {

@@ -1,11 +1,11 @@
-//! file_browser.py: the file browser (civ3/ui/file_browser.cpp).
+//! The file browser (civ3/ui/file_browser.cpp).
 //!
 //! The original keeps the folder it shows in the process's current directory; the hand-written browser
 //! keeps it in its `folder` (FOLDER). The stubs model the current directory where the hand-written
-//! browser keeps it: CWD_PTR (files.py) points at the browser's folder, which GetCurrentDirectoryA copies
+//! browser keeps it: CWD_PTR (files_stubs) points at the browser's folder, which GetCurrentDirectoryA copies
 //! out and SetCurrentDirectoryA resolves a path against and sets, where it is at most FOLDER_MAX bytes
-//! (gen_overrides.py); and the tester's definitions of the platform's file functions take a path in that
-//! folder by its name in it (tests/platform/file.cpp), as the stubs take the original's names, which are
+//! (import_stubs); and the tester's definitions of the platform's file functions take a path in that
+//! folder by its name in it (tools/tester/platform/file.cpp), as the stubs take the original's names, which are
 //! relative to it. So the original's moves and the hand-written browser's leave the same folder in the
 //! same place, and their searches find the same files: the hand-written browser's search of "<folder>\*"
 //! is the original's of ".\*". The file system has no folders of its own: every folder is there, with
@@ -433,7 +433,7 @@ pub fn module() -> Module {
         ],
         looping: Some(Loop::Order(ORDER)),
         value: Some(|cx, k: &Kind, edge| {
-            // Its fonts take this kind's guests, but file_browser.value is no ui.value: it doesn't say that
+            // Its fonts take this kind's guests, but its value isn't the interface's: it doesn't say that
             // allocations hold.
             let held = cx.ctx.allocations_hold;
             begin(cx, k);

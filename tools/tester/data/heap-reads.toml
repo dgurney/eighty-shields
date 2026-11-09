@@ -1,7 +1,7 @@
 # The classes of the heap audit's readers that their instruction alone does
 # not give (docs/re/heap.md, "Classes"), by reading instruction, from their
 # code and from what the heap poison (tools/tests/stack-poison.sh heap:a5)
-# changed. `python -m recomp heap-audit` gives them their class.
+# changed. `recomp heap-audit` gives them their class.
 #
 #   copy    copies the bytes into another object or a temporary, which a
 #           later reader is listed for if anything reads them there

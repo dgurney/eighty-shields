@@ -22,7 +22,7 @@ const TAG_STR: u8 = 5;
 const TAG_LIST: u8 = 6;
 const TAG_MAP: u8 = 7;
 
-/// A tree in the order it was built, as a Python dict keeps its keys.
+/// A tree in the order it was built: a map keeps its keys in that order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Value {
     Null,
@@ -150,7 +150,7 @@ impl Value {
         matches!(self, Value::Null)
     }
 
-    /// Python's truth: an empty container, zero, "" and null are false.
+    /// An empty container, zero, "" and null are false.
     pub fn truthy(&self) -> bool {
         match self {
             Value::Null => false,

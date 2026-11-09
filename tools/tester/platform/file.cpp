@@ -1,12 +1,12 @@
 // The tester's definitions of the platform's file API (platform/file.h),
 // which hand-written code calls in its tests: the file system of the state's
 // guest memory that the stubs of the Win32 file functions work on
-// (files.py), its file and handle records and its failure countdown, as
+// (tools/tester/crates/gen-stubs/src/files_stubs.rs), its file and handle records and its failure countdown, as
 // those stubs leave them. A platform handle or search is a handle record.
 //
 // The two sides of a test leave the same records behind where the platform
 // does what Windows' functions do, and the stubs keep the platform's rules
-// rather than Windows' where the two differ (files.py). Each failure is a
+// rather than Windows' where the two differ (tools/tester/crates/gen-stubs/src/files_stubs.rs). Each failure is a
 // Win32 error that the stubs' last error gets, as a stub's would, and that
 // error_of() turns into the platform's.
 

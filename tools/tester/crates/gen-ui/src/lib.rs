@@ -1,5 +1,5 @@
-//! The overrides suite's screens: ui, advisors, city_screen, diplomacy_screen, front_end,
-//! map_view and file_browser. crates/gen-core/PORTING.md says what a module crate gives core.
+//! The overrides suite's screens: the interface's objects, the advisors, the city and diplomacy
+//! screens, the front end, the map's view and the file browser.
 
 pub mod advisors;
 pub mod city_screen;

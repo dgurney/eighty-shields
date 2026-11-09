@@ -53,7 +53,7 @@ fn recompile(argv: &[String]) -> i32 {
         args.flag("--coverage"),
         args.flag("--shadow"),
     );
-    let py_bool = |b: bool| if b { "True" } else { "False" };
+    let key_bool = |b: bool| if b { "True" } else { "False" };
     let mut key = String::new();
     if let Some(dir) = &cache_dir {
         let files = [
@@ -64,9 +64,9 @@ fn recompile(argv: &[String]) -> i32 {
         ];
         let options = [
             format!("prefix={prefix}"),
-            format!("stack-audit={}", py_bool(stack_audit)),
-            format!("coverage={}", py_bool(coverage)),
-            format!("shadow={}", py_bool(shadow)),
+            format!("stack-audit={}", key_bool(stack_audit)),
+            format!("coverage={}", key_bool(coverage)),
+            format!("shadow={}", key_bool(shadow)),
         ];
         let restored = cache::key(&files, &options).and_then(|k| {
             key = k;

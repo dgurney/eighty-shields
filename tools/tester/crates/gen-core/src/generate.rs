@@ -1,6 +1,6 @@
-//! gen_overrides.generate: every hand-written function of overrides.toml against
+//! Every hand-written function of overrides.toml against
 //! the original code, in two tests from the same states; and what the dedicated
-//! tests get of it (`Gen`, Python's `prepare`, `copies`, `guest`, `relocated`).
+//! tests get of it (`Gen`: `prepare`, `copies`, `guest`, `relocated`).
 
 use crate::kinds::{parse_args, parse_kind, world_turns, IMAGE_MAX};
 use crate::make_args::{make_args, NumericFns, Spec, COMMAND_WORLDS, HEAP_SIZE};
@@ -36,7 +36,7 @@ pub const EXE: &str = "Civ3Conquests.exe";
 /// get_overlays jumps to the base's `ret 4`, 59 KiB on.
 const COPY_MAX: i64 = 0x10000;
 const RANDOM_STATES: i64 = 64;
-/// The file functions' states (files.make_world) have more to go through.
+/// The file functions' states (files::make_world) have more to go through.
 const WORLD_STATES: i64 = 256;
 const X87_CONDITIONS: i64 = 0x4500;
 const X87_EXCEPTIONS: i64 = 0x003F;
@@ -51,28 +51,28 @@ fn precision_control(bits: i64) -> i64 {
     }
 }
 
-/// The tests whose states run long by design, with limits of their own (Unicorn's
-/// translation blocks, the lifted code's CPU seconds).
+/// The tests whose states run long by design, with limits of their own (the
+/// reference's blocks, the lifted code's CPU seconds).
 fn limits_of(name: &str) -> Option<(i64, i64)> {
     Some(match name {
         // The land's step, which fills two or three noise maps for each of its maps
-        // and may make several (map_generation.py).
+        // and may make several (map_generation.rs).
         "map_make_land" => (0x8000000, 120),
         // The Civilopedia's reading of the install's file, line by line through its
-        // hundreds of sections (front_end.PEDIA).
+        // hundreds of sections (front_end::PEDIA).
         "civilopedia_read" => (0x40000000, 600),
         // The rivers' steps, which trace up to a few rivers of up to 20 edges, each
-        // edge weighing the 98 tiles around three ahead of it (map_rivers.py); the
+        // edge weighing the 98 tiles around three ahead of it (map_rivers.rs); the
         // chokepoints' pass, which searches paths between the tiles around each land
         // tile of a river-world, and the regions' walks over a terrain-map's landmasses.
         "map_make_rivers" | "map_river_course" | "map_river_fork" | "map_mark_chokepoints" | "map_make_regions" => (0x8000000, 120),
         // The passes over a whole map the game makes, of 128 tiles at least
-        // (map_generation.SIDE_MIN): the borders' recomputation, which weighs every
+        // (objects::SIDE_MIN): the borders' recomputation, which weighs every
         // city's claim on each tile, and the start locations' search of the tiles.
         "territory_recompute_borders" | "scenario_start_locations_from_tiles" | "map_place_scenario_start_locations" => (0x1000000, 30),
         // The bombers' AI, which weighs each tile of its operational range, up to real
         // games' 16 (a square of 33 tiles a side), by its bombardment value and the
-        // enemies' air danger there (unit_move.py).
+        // enemies' air danger there (unit_move.rs).
         "unit_ai_air_bombard" => (0x1000000, 30),
         // The explosions' shade tables, which fill 15 to 31 tables of 32768 colours,
         // asking jgl's pixel format twice for each (0x0062c090).
@@ -97,13 +97,13 @@ pub fn set_registry(reg: &'static Registry) {
 pub struct Prepared {
     pub closure: Vec<i64>,
     pub copied: Vec<i64>,
-    /// IAT slot -> import, in dict order.
+    /// IAT slot -> import, in the order found.
     pub imports: OrdMap<i64, String>,
     /// The import stubs by name, sorted.
     pub stub_of: Vec<(String, Snip)>,
 }
 
-/// What generate() keeps for its tests and the dedicated ones: Python's locals.
+/// What generate() keeps for its tests and the dedicated ones.
 pub struct Gen<'a> {
     pub reg: &'static Registry,
     pub tables: &'static Tables,
@@ -247,7 +247,7 @@ impl<'a> Gen<'a> {
 
     /// `prepare`: the functions `roots` call, copied or stubbed. `own` are stubs of a
     /// dedicated test's own (entry -> tag and guest), of functions that only its tests
-    /// reach, for which it sets up a world (flc.py). `globals` are the override's, for
+    /// reach, for which it sets up a world (flc.rs). `globals` are the override's, for
     /// its import calls.
     pub fn prepare(&mut self, roots: &[i64], name: &str, globals: &[(String, String)], own: &[(i64, String, Guest)]) -> Prepared {
         let tables = self.tables;
@@ -323,7 +323,7 @@ impl<'a> Gen<'a> {
                     }
                 };
                 if let Some(problem) = answer_problem(answer_reads(&self.reads, *f) as i64, *f, &tag, &g) {
-                    panic!("override {name}: its game stub of {problem} (answers.py)");
+                    panic!("override {name}: its game stub of {problem} (answers.rs)");
                 }
                 let mut g = g;
                 if g.game {
@@ -375,7 +375,7 @@ impl<'a> Gen<'a> {
         import_calls(self.prog, self.tables, name, globals, funcs)
     }
 
-    /// `init.update(infos[f][4])` for each of `copied`.
+    /// The initial bytes of each of `copied`, a later one's over an earlier one's.
     pub fn init_of(&self, copied: &[i64]) -> Vec<(i64, Vec<u8>)> {
         let mut init: OrdMap<i64, Vec<u8>> = OrdMap::default();
         for f in copied {
@@ -386,7 +386,7 @@ impl<'a> Gen<'a> {
         init.items
     }
 
-    /// `{relocated(a): stub_of[n] for a, n in imports.items()}`.
+    /// Each import's slot, at its place in the tester, with its stub.
     pub fn slots_of(&self, p: &Prepared) -> Vec<(i64, Snip)> {
         p.imports.iter().map(|(a, n)| (game_place(*a), p.stub_of.iter().find(|(m, _)| m == n).unwrap().1.clone())).collect()
     }
@@ -414,7 +414,7 @@ impl<'a> Gen<'a> {
 /// call esi`). Other indirect calls reach what the states point them to: callbacks,
 /// or nothing, and so do tail jumps through a pointer in an object (`jmp
 /// [edx+0x114]`, a vtable's slot). Switch tables are copied with their function
-/// (gen_funcs.function_info); tail jumps through the sound DLL export table use the
+/// (gen_funcs::function_info); tail jumps through the sound DLL export table use the
 /// audio world's initialized callback slots. Other global jumps would need the game.
 pub fn import_calls(prog: &Program, tables: &Tables, name: &str, globals: &[(String, String)], funcs: &[i64]) -> OrdMap<i64, String> {
     let audio = |g: &str| globals.iter().find(|(n, _)| n == g).map(|(_, k)| k.as_str());
@@ -503,7 +503,7 @@ pub fn closure_copies(copies: &HashMap<i64, Snip>, closure: &[i64], roots: &[i64
 }
 
 /// answer_reads: the parts of eax that the callers of the function at `va` are known
-/// to read after it returns, as a value or by a push (registers.py).
+/// to read after it returns, as a value or by a push (registers.rs).
 fn answer_reads(res: &registers::Analysis, va: i64) -> u64 {
     let v = res.ret.get(&(va as u32)).copied().unwrap_or(0);
     (v >> registers::VALUE_KNOWN | v >> registers::PUSH_KNOWN) & registers::ALL & 7
@@ -557,7 +557,7 @@ fn check_answers(res: &registers::Analysis, tables: &Tables) {
             bad.extend(answer_problem(answer_reads(res, *va) as i64, *va, name, g));
         }
     }
-    assert!(bad.is_empty(), "game stubs that answer no declared range (answers.py): {}", bad.join("; "));
+    assert!(bad.is_empty(), "game stubs that answer no declared range (answers.rs): {}", bad.join("; "));
 }
 
 pub fn popup_masks() -> Masks {
@@ -573,7 +573,7 @@ pub fn import_slots(slots: Vec<(i64, Snip)>) -> Con {
     })
 }
 
-/// `literal_prefix`'s use in `matching`: whether a filter can match a description, which
+/// Whether a filter can match a description, which
 /// starts with a side's name, by what it is anchored to. Taking one for possible costs only
 /// tests that the filter then drops.
 pub fn sides_possible(pattern: &str) -> bool {
@@ -617,7 +617,7 @@ fn matching(game: &Overrides, test_only: &Overrides, pattern: &Regex) -> HashSet
     out
 }
 
-/// __main__'s default of --corpus.
+/// The default of --corpus.
 fn default_corpus(root: &Path, game_dir: &Path) -> Vec<String> {
     let gog = root.join("game_gog");
     let mut corpus = vec![game_dir.to_str().unwrap().to_owned()];
@@ -681,7 +681,7 @@ pub fn generate(reg: &'static Registry, tables: &'static Tables, prog: &Program,
     let all_names: HashMap<String, i64> = game.items.iter().map(|ov| (ov.name.clone(), ov.entry as i64)).collect();
     // The copies take the copies of these instead of the game's (BY_GAME_ENTRY).
     let by_game_entry: HashSet<u32> = BY_GAME_ENTRY.iter().filter_map(|n| names.entries.get(&(*n).to_owned()).copied()).collect();
-    // The flc test's world stubs these (flc.stubs()), whose stubs keep O_<entry>: where
+    // The flc test's world stubs these (flc::stubs()), whose stubs keep O_<entry>: where
     // another test copies one of them as a root, its copy is P_<entry>, as a stubbed
     // function's is.
     let world_stubbed: HashSet<u32> = ["palette_construct", "flc_player_construct", "flc_player_attach", "sprite_copy", "palette_destruct"].iter().filter_map(|n| names.entries.get(&(*n).to_owned()).copied()).collect();
@@ -714,8 +714,8 @@ pub fn generate(reg: &'static Registry, tables: &'static Tables, prog: &Program,
     };
     let masked = masked_readers(root);
     let pattern = filter.map(Regex::new);
-    // A filtered run makes a dedicated test only if the filter can pick it, as Python's
-    // does: the others' files would be read for nothing.
+    // A filtered run makes a dedicated test only if the filter can pick it: the others'
+    // files would be read for nothing.
     let sides = filter.is_none_or(sides_possible);
     let dedicated_on = |group: &str| sides || pattern.as_ref().is_none_or(|p| p.search(group));
     let corpus = match corpus {
@@ -771,7 +771,7 @@ pub fn generate(reg: &'static Registry, tables: &'static Tables, prog: &Program,
         let made = crate::sequence::sequence_tests(&mut g);
         add(&mut tests, made);
     }
-    // dcl, heap, flc, text, pcx, in Python's order: each makes tests whichever others
+    // dcl, heap, flc, text, pcx, in `DEDICATED`'s order: each makes tests whichever others
     // are made.
     for group in crate::registry::DEDICATED {
         if !dedicated_on(group) {
@@ -844,7 +844,7 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path, named_places: &HashMa
     // A world's tiles hold copies of the game's methods in their vtable.
     let tile_slots: Vec<&str> = world::TILE_WORLD_SLOTS.iter().map(|(_, n)| n.strip_prefix("copy:").unwrap_or(n)).collect();
     let tile_methods = if has(&|k| k.base == "map-world") { entries(&tile_slots) } else { Vec::new() };
-    // And the slots of the modules' objects (registry::COPY_SLOTS, Python's order).
+    // And the slots of the modules' objects (in registry::COPY_SLOTS' order).
     let mut slot_methods: Vec<(&'static str, &Vec<&'static str>, Vec<i64>)> = Vec::new();
     for slot in COPY_SLOTS {
         let (names, bases) = reg.copies.get(slot).unwrap();
@@ -1087,8 +1087,8 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path, named_places: &HashMa
         all_deps.push(own.clone());
         all_deps.extend(deps.iter().cloned());
         let snip = Snippet::with_deps(lines, all_deps).share();
-        // As in gen_funcs: a few registers may be in use on entry, and C1 starts clear
-        // (QEMU's compares leave it alone). An argument in ST(0) needs it in use.
+        // As in gen_funcs: a few registers may be in use on entry, and C1 starts clear.
+        // An argument in ST(0) needs ST(0) in use.
         let x87 = has_x87.then(|| x87_state(st0, 3, X87Opts { c1: false, exceptions: clears, pc: precision_control(*bits), ..X87Opts::default() }));
         let gen_ = Arc::new(StateGen { cons: vec![init.clone(), slots_con.clone(), sites_con.clone()], x87, df: false, indexed: vec![args.clone()] });
         let at = format!(" against {EXE}:{:08x}{}", ov.entry, if many { format!(" at {bits}-bit precision") } else { String::new() });

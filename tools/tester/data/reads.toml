@@ -1,7 +1,7 @@
 # The reads of dead stack and of scratch registers that change the game
 # (docs/re/stack.md, "What the reads change"): what the stack audit's
 # poison experiment (tools/tests/stack-poison.sh) found, bisected to the
-# reading instructions. `python -m recomp audit` gives them their class.
+# reading instructions. `recomp audit` gives them their class.
 #
 #   save   reads of dead stack whose bytes reach a saved game and change
 #          the game when it is loaded: none. The game's date (Game+0x370)

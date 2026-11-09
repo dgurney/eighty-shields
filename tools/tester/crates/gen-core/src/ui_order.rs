@@ -1,6 +1,6 @@
-//! ui.py's ORDER: the one order in which make_args makes every kind of the interface's
-//! modules, across the crates they are ported to (Python builds it from their ORDERs, with
-//! the form being made's kinds before window_reset's). Generated once from the Python.
+//! The one order in which make_args makes every kind of the interface's modules, across
+//! their crates, with the form being made's kinds before window_reset's. It decides the
+//! draws of every state with such a kind.
 
 pub const UI_ORDER: &[&str] = &[
     "popup-texts",

@@ -185,7 +185,7 @@ impl Image {
         let mut mem = vec![0u8; size as usize];
         let n = headers.min(raw.len()).min(mem.len());
         mem[..n].copy_from_slice(&raw[..n]);
-        // Sections in address order, as pefile sorts them.
+        // Sections in address order.
         let mut heads = Vec::with_capacity(nsections);
         for k in 0..nsections {
             let s = opt + optional_size + 40 * k;
@@ -203,7 +203,7 @@ impl Image {
         heads.sort_by_key(|h| h.0);
         let mut sections = Vec::with_capacity(nsections);
         for (rva, name, vsize, raw_size, pointer, flags) in heads {
-            // pefile rounds a pointer down to the hard-coded file alignment.
+            // The loader rounds a pointer down to its hard-coded file alignment.
             let start = if file_alignment < 0x200 {
                 pointer
             } else {
@@ -358,8 +358,8 @@ impl Image {
         self.section_of(va).is_some_and(|s| s.executable)
     }
 
-    /// `n` bytes of the image, by a Python slice's rules: what lies outside
-    /// is cut off, and an address below the base counts from the end.
+    /// `n` bytes of the image: what lies outside is cut off, and an address
+    /// below the base counts from the end.
     pub fn read(&self, va: u64, n: u64) -> &[u8] {
         let off = va as i64 - self.base as i64;
         let len = self.mem.len() as i64;

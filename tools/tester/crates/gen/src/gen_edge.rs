@@ -1,4 +1,4 @@
-//! gen_edge.py: hand-written edge cases: shift/rotate counts, multiply/divide
+//! Hand-written edge cases: shift/rotate counts, multiply/divide
 //! edges, bit tests with far offsets, string instructions with rep and DF=1,
 //! atomics, high-byte registers, flag idioms, calls, returns, loops, switch
 //! jumps, jumps back into a running function and returns past the caller.
@@ -73,7 +73,7 @@ struct F {
     traps: bool,
 }
 
-/// `" ; ".join(c.split("#")[0].strip() for c in code)`.
+/// The code's lines without their comments, joined by " ; ".
 fn describe(code: &[String]) -> String {
     let parts: Vec<&str> = code.iter().map(|c| c.split('#').next().unwrap().trim()).collect();
     parts.join(" ; ")
@@ -144,7 +144,7 @@ impl Edge {
         );
     }
 
-    /// `Edge.add` with only what most tests give.
+    /// A test with only what most tests give.
     fn test(&mut self, snip: Snip, group: &str, desc: impl Into<String>, g: std::sync::Arc<StateGen>) -> &mut Test {
         self.tests.push(Test::new(snip, "edge", group, desc, g));
         self.tests.last_mut().unwrap()
@@ -1173,7 +1173,7 @@ impl Edge {
         self.test(Self::top(&outer, &[mid.clone(), plain.clone(), helper.clone()], &[]), "far return", "ret after a tail jump to the caller's caller", odd());
     }
 
-    /// Flags passed between functions in c.rflags (emit.analyze_flags):
+    /// Flags passed between functions in c.rflags (civ3_recomp::emit::analyze_flags):
     /// returned by a callee, also through its tail jumps, and read on entry
     /// by a callee, also through tail jumps, conditional tail jumps and
     /// functions that pass them on without writing them.
@@ -1402,7 +1402,7 @@ impl Edge {
     /// changes NT, AC and ID but leaves IF set and IOPL 0.
     fn system_flags(&mut self) {
         // pushfd leaves EFLAGS, with the unmodelled AF, in the slot below
-        // the shifted stack (templates.save_esp).
+        // the shifted stack (templates::save_esp).
         let slot = Masks::from([(ESP0 + 4 - t::ESP_SHIFT - 4, M32 & !AF)]);
         let none = Masks::new();
         for v in [0x2, IF, IOPL, NT, AC, ID, AC | ID, IF | IOPL | NT | AC | ID, M32 & !0x100, M32 & !0x100 & !IF] {

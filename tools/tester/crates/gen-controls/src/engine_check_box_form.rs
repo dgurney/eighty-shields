@@ -1,4 +1,4 @@
-//! engine_check_box_form.py: the check box's form's states (civ3/ui/check_box_form.cpp).
+//! The check box's form's states (civ3/ui/check_box_form.cpp).
 //!
 //! - check-box-shown: a box as its attach and its parent's open leave it, `this` its form:
 //!   engine_check_box's box with rows (a box is shown with its rows, the preferences' and the game's
@@ -30,7 +30,7 @@ use crate::ui_parts::{begin, join};
 
 const KEYS: [i64; 15] = [0x20, 0x25, 0x26, 0x27, 0x28, 0x62, 0x64, 0x66, 0x68, 0x0D, 0x1B, 0x41, 0x09, 0x21, 0x69];
 
-/// `ctx["check-box-cells"]`.
+/// The check box's cells.
 struct Cells {
     columns: i64,
     rows: i64,

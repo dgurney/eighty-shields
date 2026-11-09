@@ -1,12 +1,12 @@
-//! text.py: the overrides suite's test of the engine's text files, search path and mapped files
+//! The overrides suite's test of the engine's text files, search path and mapped files
 //! (civ3/engine/files.cpp): the overrides that overrides.toml marks `test = "text"`.
 //!
 //! The text reader reads its files through the C runtime's streams, and finds them along the
 //! search path; the mapped file maps them. The originals do so through Windows' file functions,
 //! the hand-written ones through the platform's file API. Random states of the functions' arguments
-//! would open no file, so the test builds a world: the file system of files.py (whose stubs of
+//! would open no file, so the test builds a world: the file system of gen-world's files (whose stubs of
 //! CreateFileA, ReadFile, CreateFileMappingA, MapViewOfFile and the others the originals run on, and
-//! the platform's file API in the tester, tests/platform/file.cpp, the hand-written functions) with
+//! the platform's file API in the tester, tools/tester/platform/file.cpp, the hand-written functions) with
 //! the test's files, their bytes in the BIG region; the C runtime's handle table and streams, all
 //! free; the search path's folders and the key indexes; text readers and mapped files; and stubs of
 //! its own of FindFirstFileA and FindClose (marks::text), which compare whole paths, as the search
@@ -33,7 +33,7 @@
 //!   system's room and failing to be made.
 //!
 //! The comparisons are those of the rest of the suite: the hand-written functions and the recompiled
-//! ones, each against the originals under Unicorn from the same states; the memory, which holds the
+//! ones, each against the originals from the same states; the memory, which holds the
 //! call log, the file system and the streams, and the frames below the driver.
 
 use crate::common::*;
@@ -123,7 +123,7 @@ const OP_GPOOL: i64 = 18;
 const OP_SIZE: i64 = 36;
 const SCRIPT_MAX: i64 = (SCRIPT_END - SCRIPT) / OP_SIZE;
 
-// Unicorn's (translation blocks) and the lifted code's (seconds) limits: the largest files are read
+// The original's (translation blocks) and the lifted code's (seconds) limits: the largest files are read
 // whole and searched many times.
 const LIMITS: (i64, i64) = (0x80000000, 120);
 // How many bytes the searches of a file of the installs go through, at most, in all: its keys are looked
@@ -774,13 +774,13 @@ fn edge_cases(rng: &mut Random, at: &Places) -> Vec<(String, Case)> {
             s.open(READER, T(b"t\\a"), T(k)).read(READER, 2);
         }
         s.read_all(READER, 10);
-        cases.push((format!("last line {}", bytes_repr(tail)), Case::new(vec![file(b"t\\a.txt", &data, data.len())], &s)));
+        cases.push((format!("last line {}", quoted_bytes(tail)), Case::new(vec![file(b"t\\a.txt", &data, data.len())], &s)));
     }
     for data in [&b""[..], b"#ONLY", b"\r\n", b" ", b"\x1a"] {
         let mut s = script();
         s.construct(READER).open(READER, T(b"t\\a"), T(b"ONLY")).read(READER, 2);
         s.open(READER, T(b"t\\a"), Null).read_all(READER, 4);
-        cases.push((format!("file {}", bytes_repr(data)), Case { before: b"\t\t \x0b\x0c\r\n ".to_vec(), ..Case::new(vec![file(b"t\\a.txt", data, data.len())], &s) }));
+        cases.push((format!("file {}", quoted_bytes(data)), Case { before: b"\t\t \x0b\x0c\r\n ".to_vec(), ..Case::new(vec![file(b"t\\a.txt", data, data.len())], &s) }));
     }
     // Blank lines whose trimming runs back past the line's start, into the bytes before the buffer:
     // spaces, then a stop, or spaces all the way.
@@ -788,7 +788,7 @@ fn edge_cases(rng: &mut Random, at: &Places) -> Vec<(String, Case)> {
     for before in [&b"x"[..], b" ", b"a \t", &[b' '; 0x20], b"\x85 \x0b"] {
         let mut s = script();
         s.construct(READER).open(READER, T(b"t\\a"), T(b"K")).read_all(READER, 8);
-        cases.push((format!("blank lines after {}", bytes_repr(before)), Case { before: before.to_vec(), ..Case::new(vec![file(b"t\\a.txt", blank, blank.len())], &s) }));
+        cases.push((format!("blank lines after {}", quoted_bytes(before)), Case { before: before.to_vec(), ..Case::new(vec![file(b"t\\a.txt", blank, blank.len())], &s) }));
     }
     // Names: with a dot or not, in other case, a prefix of the open file's (taken for it), none, not
     // found; through the thunks and the reader.
@@ -875,7 +875,7 @@ fn edge_cases(rng: &mut Random, at: &Places) -> Vec<(String, Case)> {
     s.open(READER, T(b"t\\b"), T(b"CITY")).read(READER, 1).open(READER, T(b"T\\A"), T(b"CITY"));
     cases.push(("key indexes".to_owned(), Case { indexes: idx, ..Case::new(files_.clone(), &s) }));
     // Reads that fail short of the end, in open's search and in read_line; and the streams without a
-    // buffer, which read a byte at a time. The errors are the platform's (files.FAIL_ERRORS).
+    // buffer, which read a byte at a time. The errors are the platform's (files_stubs::FAIL_ERRORS).
     for (after, error) in [(1, f_::ERROR_ACCESS_DENIED), (2, 1), (3, f_::ERROR_DISK_FULL)] {
         let mut s = script();
         s.construct(READER).open(READER, T(b"t\\a"), T(b"AFTER_SPLIT")).read(READER, 2);
@@ -991,7 +991,6 @@ fn text_tests(core: &mut Gen) -> Vec<Test> {
     let rec: HashMap<&str, String> = DRIVEN.iter().zip(&vas).map(|(n, va)| (*n, core.root_copy(*va).name.clone())).collect();
     let sides = [("hand-written", driver("TEXT_drive_hand_written", &hand, &kept), own_copies), ("recompiled", driver("TEXT_drive_recompiled", &rec, &kept), Vec::new())];
 
-    // The states' seed, which their kept Unicorn results are of.
     let mut rng = Random::from_str("text:gog");
     let reader = at["text_reader"];
     let mut cases: Vec<(String, Case)> = edge_cases(&mut rng, &at).into_iter().map(|(n, c)| (format!("edge case {n}"), c)).collect();

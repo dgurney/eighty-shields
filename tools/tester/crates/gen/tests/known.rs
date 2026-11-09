@@ -1,4 +1,4 @@
-//! known.py's serialization of an allowance.
+//! An allowance's spec lines.
 
 use civ3_gen::known::{Allow, InitialBase, InitialBytes, spec_lines};
 use std::collections::HashMap;

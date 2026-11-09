@@ -1,6 +1,6 @@
 //! The TOML the repository's data files use: tables, dotted keys, inline
-//! tables, arrays, strings, integers and booleans, in document order as
-//! tomllib's dicts keep it. No crate: this much takes less than its build.
+//! tables, arrays, strings, integers and booleans, in document order. No crate:
+//! this much takes less than its build.
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {

@@ -1,4 +1,4 @@
-//! city_queries.py: the cities' queries (civ3/game/city_queries.cpp). gen_overrides registers the
+//! The cities' queries (civ3/game/city_queries.cpp). Core registers the
 //! kinds among its combined ones, whose edge cases combine:
 //!
 //! - city-world: the address of a city of a world, which the kind writes to the named globals the
@@ -18,7 +18,7 @@
 //!   tile of its own. Its improvements are a few of the world's buildings, its resources some of the
 //!   GOODs', its size around the levels' and its yields small;
 //! - city-world-units: the cities of such a world, around the unit of a units' world
-//!   (unit_queries.py's query-unit), with its rules and players, for the tiles a city controls;
+//!   (unit_queries' query-unit), with its rules and players, for the tiles a city controls;
 //! - city-building: a BLDG record of the world, the first, the last or any (a world that asks of one
 //!   has one at least); city-building-or-none: such a record, or none (-1);
 //! - city-resource, city-unit-type: a GOOD or PRTO record of the world: mostly one it has, else -1,
@@ -44,7 +44,7 @@ use civ3_gen_core::registry::{Hook, KindDecl, Loop, Module, Phase};
 use civ3_gen_world::cx::{Ctx, Cx};
 use civ3_gen_world::objects::WorldMap;
 
-// A city (civ3/include/civ3/game/city.h), as far as the queries and the city's turn (city_turn.py)
+// A city (civ3/include/civ3/game/city.h), as far as the queries and the city's turn (city_turn)
 // read it (up to its extra shields), the rest random bytes.
 pub const CITY_SIZE: i64 = 0x3C0;
 pub const CITY_ITEM: i64 = 0x1C;
@@ -133,7 +133,7 @@ pub const GAME_KNOWN: i64 = 0x4F4;
 pub const GAME_WONDER_CITIES: i64 = 0x4F8;
 pub const KNOWN: i64 = 20;
 // The map's landmasses (map.h's Continent) as many as the stubs of the largest adjacent sea give
-// (gen_overrides' OWNER), and their tile counts.
+// (OWNER), and their tile counts.
 pub const CONTINENT_SIZE: i64 = 0x28;
 pub const CONTINENT_TILES: i64 = 0x24;
 pub const CONTINENTS: i64 = 8;
@@ -174,7 +174,7 @@ pub enum Table {
 }
 
 // A city's buildings are as many as the scenario's BLDG records, which every scenario file of the
-// install has 20 to 83 of (real_biq.counts): the world has the fewest of them, as the cities' arrays
+// install has 20 to 83 of (real_biq::counts): the world has the fewest of them, as the cities' arrays
 // and the tables have room for.
 const CITY_WORLDS: [(i64, Capital, Table); 6] = [
     (20, Capital::Other, Table::Keys),
@@ -198,7 +198,6 @@ pub const BOTH_GUESTS: &[(&str, Option<i64>)] = &[("hash_key_index", None), ("th
 // The kinds that make a world, before those that take from it.
 const FIRST: &[&str] = &["city-world", "city-world-units", "city-at-x", "city-bitmap"];
 
-/// `ctx["city-query"]`.
 #[derive(Clone, Default)]
 pub struct CityQuery {
     pub n: i64,
@@ -221,7 +220,7 @@ pub struct CityQuery {
     pub government: i64,
 }
 
-/// `ctx["cities-needed"]`: a world whose kinds need a city the list has (a spy's target's capital),
+/// A world whose kinds need a city the list has (a spy's target's capital),
 /// which a kind above sets before the world is made.
 pub struct CitiesNeeded;
 
@@ -315,7 +314,7 @@ pub fn unit_types(rng: &mut Random, n: i64, goods: i64) -> Sparse {
         let upgrade = if !later.is_empty() && rng.random() < 0.6 { rng.choice(&later) } else { M32 };
         put32(&mut data, at + TYPE_UPGRADE_TO, upgrade);
         // Only an ability from 32 on reads more_abilities, which no caller asks for
-        // (coverage.EXCEPTIONS, unit_type_has_ability).
+        // (coverage_table::EXCEPTIONS, unit_type_has_ability).
         let abilities = unit_queries::few(rng, &ABILITIES, 0.3);
         put32(&mut data, at + TYPE_ABILITIES, abilities);
         put32(&mut data, at + TYPE_MORE_ABILITIES, 0);
@@ -450,7 +449,7 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>, units: bool) -> Result<i64, 
     let goods = cx.rng.randrange(1, 8);
     let mut ntypes = cx.rng.randrange(2, 7);
     if units {
-        // A units' world's own rules: its PRTO records, and its BLDG records (unit_queries.wonders'), which
+        // A units' world's own rules: its PRTO records, and its BLDG records (unit_queries::wonders'), which
         // the cities' improvements are of.
         ntypes = cx.ctx.get::<UnitRules>().expect("the units' world's rules").n;
         n = read32(cx.st, cx.places["scenario_building_count"]);
@@ -460,7 +459,7 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>, units: bool) -> Result<i64, 
     // The rules, the largest objects first; a units' world keeps its own, as the tiles a city controls need
     // no more.
     let (mut buildings_at, mut types_at) = (0, 0);
-    // The GOOD records' count, of the goods the world's records and tiles name (invariants.tile).
+    // The GOOD records' count, of the goods the world's records and tiles name (invariants::tile).
     cx.st.write32(cx.places["scenario_good_count"], goods);
     if !units {
         cx.st.write32(cx.places["scenario_building_count"], n);
@@ -528,7 +527,7 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>, units: bool) -> Result<i64, 
     let top = (0..count).filter(|c| items[*c as usize] != 0).max().unwrap_or(-1);
     let last = if cx.rng.random() < 0.95 || needed { count - 1 } else { cx.rng.randrange(top, count) };
     // The free slots below the last chained, each to the next (id_list.h), and the list's room past its
-    // slots (unit_queries.capacity).
+    // slots (unit_queries::capacity).
     let free: Vec<i64> = (0..last).filter(|c| items[*c as usize] == 0).collect();
     let next_free = |cid: i64| match free.iter().position(|f| *f == cid) {
         Some(k) if k + 1 < free.len() => free[k + 1],
@@ -584,7 +583,7 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>, units: bool) -> Result<i64, 
     let mine = |k: i64| -> Vec<i64> { (0..count).filter(|c| owners[*c as usize] == k && items[*c as usize] != 0 && *c <= last).collect() };
     if units {
         // Each player's capital, its first city in the list or none, as a player has one where it has cities
-        // (invariants.cities).
+        // (invariants::cities).
         for k in 0..PLAYERS {
             let capital = mine(k).first().copied().unwrap_or(-1);
             set_player(cx, k, PLAYER_CAPITAL, capital);
@@ -635,10 +634,10 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>, units: bool) -> Result<i64, 
         if k == city_owner {
             cx.ctx.get_mut::<CityQuery>().expect("set above").government = government;
         }
-        // A capital is none or a city of the player's own (invariants.cities).
+        // A capital is none or a city of the player's own (invariants::cities).
         let mine = mine(k);
         let cap = if k == city_owner {
-            // Drawn whichever the capital is: Python builds the whole dict of the three.
+            // Drawn whichever the capital is.
             let others: Vec<i64> = mine.iter().copied().filter(|c| *c != own).collect();
             let other = if others.is_empty() { -1 } else { cx.rng.choice(&others) };
             match capital {
@@ -721,7 +720,7 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
         "city-world" | "city-world-units" => make_world(cx, edge, base == "city-world-units")?,
         "city-unbuilt" => {
             // The game's operator new gives a city its bytes and the constructor's allocations of its parts
-            // are never checked, so none fails (gen_overrides.make_args).
+            // are never checked, so none fails (make_args).
             cx.ctx.allocations_hold = true;
             cx.lay.place(cx.rng, CITY_OBJECT_SIZE, 0)?
         }
@@ -770,7 +769,7 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
             // Or none (-1), a BLDG record's requirement of none, which whether a city has an improvement
             // answers.
             let e = weighted_edge(cx.rng, edge, &[1., 1., 1., 10.]);
-            // None only where real games' callers pass it (ranges.recorded_outside).
+            // None only where real games' callers pass it (ranges::recorded_outside).
             let none = if cx.ctx.negative_kinds.contains(base) { M32 } else { cx.rng.randrange_to(q.n) };
             let any = cx.rng.randrange_to(q.n);
             [none, 0, q.n - 1, any][e]

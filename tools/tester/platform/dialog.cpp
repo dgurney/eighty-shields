@@ -1,5 +1,5 @@
 // The tester's definition of the platform's file dialogs (platform/dialog.h):
-// the answer of the state (file_dialog.py), as the tester's stubs of
+// the answer of the state (tools/tester/crates/gen-files/src/file_dialog.rs), as the tester's stubs of
 // GetSaveFileNameA and GetOpenFileNameA give it.
 
 #include "platform/dialog.h"

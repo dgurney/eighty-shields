@@ -1,4 +1,4 @@
-//! tile_rules.py: the scenario's rules that a tile's methods look up
+//! The scenario's rules that a tile's methods look up
 //! (civ3/game/tile_methods.cpp):
 //!
 //! - rule-jobs: the scenario's worker jobs (a global, scenario_worker_jobs), JOBS of
@@ -153,7 +153,6 @@ pub fn terrains(rng: &mut Random, lay: &mut Layout, st: &mut State, places: &Pla
             let n = rng.randrange_to(4) as usize;
             *b = rng.sample(&[0u8, 1, 2, 3, 4, 6, 7], n).iter().map(|x| 1u8 << x).sum();
         }
-        // In the order Python's dict literal draws them.
         let resource_bits = place_bytes(rng, lay, st, &bits)?;
         let irrigation = rng.randrange_to(2);
         let mining = rng.randrange_to(3);

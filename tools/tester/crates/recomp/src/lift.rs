@@ -35,7 +35,7 @@ pub const ALL_FLAGS: u8 = 31;
 pub const FLAGS: [&str; 5] = ["cf", "pf", "zf", "sf", "of"];
 const FLAG_BITS: [u32; 5] = [RF::CF, RF::PF, RF::ZF, RF::SF, RF::OF];
 
-/// The flags of a mask in sorted order, as Python's sorted set of names.
+/// The flags of a mask, their names in sorted order.
 pub fn flag_names(flags: u8) -> Vec<&'static str> {
     [(CF, "cf"), (OF, "of"), (PF, "pf"), (SF, "sf"), (ZF, "zf")]
         .into_iter()
@@ -252,7 +252,6 @@ fn is_jcc(m: M) -> bool {
     )
 }
 
-/// lift.TRAP_MNEMONICS.
 pub fn is_trap_mnemonic(mn: &str) -> bool {
     matches!(
         mn,
@@ -321,12 +320,12 @@ pub fn is_trap_mnemonic(mn: &str) -> bool {
     )
 }
 
-/// `f"{v & 0xFFFFFFFF:x}u"` with its 0x.
+/// The low 32 bits as an unsigned C++ literal in hexadecimal.
 pub fn hexu(v: u64) -> String {
     format!("0x{:x}u", v & 0xFFFFFFFF)
 }
 
-/// An instruction as Python's `str(i)` prints it, by iced's default formatter.
+/// An instruction as iced's MASM formatter prints it.
 pub fn instruction_text(i: &Instruction) -> String {
     thread_local! {
         static FORMATTER: RefCell<MasmFormatter> = RefCell::new(MasmFormatter::new());

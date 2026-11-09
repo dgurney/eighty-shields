@@ -1,4 +1,4 @@
-//! GAME_STUBS: game functions that need the rest of the process, by name.
+//! Game functions that need the rest of the process, by name.
 
 use crate::guest::*;
 use crate::helpers::*;
@@ -22,7 +22,7 @@ fn game_stubs_1_0(t: &mut Tables) {
     t.game("player_wonder_built", g(0, rl(&["ret"])).this().game());
     // Whether a player can research a tech: 0 or 1 in eax, as the game's
     // gives it, which its callers test whole (the AI's production choice); but in the
-    // negotiations' world (city_turn.IMPORTS_MARK_AT) never one it knows (the
+    // negotiations' world (marks::city_turn::IMPORTS_MARK_AT) never one it knows (the
     // game's mask of who knows each tech, Game+0x4f4), as the game's check,
     // which the AI's trades of techs end by.
     t.game("player_can_research", g(1, rl(&["and eax, 1", &format!("cmp dword ptr [{:#x}], {:#x}",
@@ -35,7 +35,7 @@ fn game_stubs_1_0(t: &mut Tables) {
     // Great Library pushes its flag of the research from a register whose
     // upper bytes are whatever the code left there (edx).
     t.game("mp_unlock_technology", g(5, rl(&["ret 20"])).this().game().bytes(&[2, 3, 4]));
-    // A new tech: in the negotiations' world (city_turn.IMPORTS_MARK_AT), the
+    // A new tech: in the negotiations' world (marks::city_turn::IMPORTS_MARK_AT), the
     // player knows it then (the game's mask of who knows each tech,
     // Game+0x4f4, of a tech of the scenario's), as the game's gives it, which
     // the AI's trades of techs end by.
@@ -93,7 +93,7 @@ fn game_stubs_1_1(t: &mut Tables) {
         "mov dword ptr [eax+12], 0x564153", "pop eax", "3:", "ret"])).game());
     t.game("save_game", g(3, rl(&["ret"])).game());
     // The autosaves' formatters of a date (civ3/game/save.cpp): they add a
-    // letter of two (autosaves.DATES) to the path, so that the path is one
+    // letter of two (autosaves::DATES) to the path, so that the path is one
     // that the world's files can have: by the parity of the low byte of the
     // date's year (Date+0x68, which the turn sets), or of the result for the
     // current turn's.
@@ -325,7 +325,7 @@ fn game_stubs_1_4(t: &mut Tables) {
     // looked for, the wait for escorts, a city founded and joined, the unit
     // disbanded and loaded.
     t.game("unit_set_escortee", g(1, rl(&["ret 4"])).this().game());
-    // A transport is none or a unit of the moves' world (unit_move.TRANSPORT),
+    // A transport is none or a unit of the moves' world (marks::unit_move::TRANSPORT),
     // as the queue's bit 0 says.
     t.game("unit_find_transport", g(2, cat(&[&RESULT, &l(&["test al, 1", "mov eax, 0", "jnz 5f"]),
         &world_object(unit_move::TRANSPORT), &l(&["5:", "ret 8"])])).this().game());

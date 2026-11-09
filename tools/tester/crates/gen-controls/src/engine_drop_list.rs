@@ -1,4 +1,4 @@
-//! engine_drop_list.py: the picker's drop list's states (civ3/ui/drop_list.cpp).
+//! The picker's drop list's states (civ3/ui/drop_list.cpp).
 //!
 //! - drop-list, drop-list-form, drop-list-surface, drop-list-part: a drop list as its picker has it
 //!   shown, by its form, its form's surface or its list's part, which its thunks are called with:

@@ -1,4 +1,4 @@
-//! territory.py: territory (civ3/game/territory.cpp). gen_overrides registers the kinds among its combined ones, whose
+//! Territory (civ3/game/territory.cpp). Core registers the kinds among its combined ones, whose
 //! edge cases combine:
 //!
 //! - claim-map: the game's map, a world's (map-world, which the test's globals make first), with the map's vtable of
@@ -27,7 +27,7 @@
 //!   tech of a few or none), resources and their techs, and the players that know each tech; the players' ids, wars and
 //!   tiles discovered, the game's players and the main screen's player; and the city nearest a tile, which
 //!   find_nearest_city's stub gives (none or one of the cities), with the distance it leaves;
-//! - bounce-player, bounce-other: the player of a unit of a world of units (unit_queries.py's query-unit), which stands in
+//! - bounce-player, bounce-other: the player of a unit of a world of units (unit_queries' query-unit), which stands in
 //!   the territory of bounce-other, another civilization (never the barbarians, as a deal's other side is), the tiles'
 //!   territory mostly none, the player's or that one's; and that civilization, else another of the first or any; the city
 //!   nearest a tile is one of that world's.
@@ -150,7 +150,6 @@ pub const GAME_PLAYER_BITS: i64 = 0x68;
 pub const PLAYER_ID: i64 = 0x1C;
 pub const PLAYER_AT_WAR: i64 = 0xD30;
 
-/// `ctx["claim"]`.
 struct Claim {
     cities: Vec<i64>,
     owners: Vec<i64>,
@@ -159,7 +158,6 @@ struct Claim {
     y: Option<i64>,
 }
 
-/// `ctx["bounce"]`.
 struct Bounce(i64);
 
 /// A founding date: its unit (years, months or weeks), a month, a week and a year, each of a few.
@@ -471,7 +469,7 @@ pub fn bounce_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         cx.st.write(m.tiles[((m.width >> 1) * q.y + (q.x >> 1)) as usize] + TILE_TERRITORY, &[other as u8]);
     }
     cx.ctx.set(Bounce(other));
-    // The city that find_nearest_city's stub gives: one of the world's list (unit_queries.wonders).
+    // The city that find_nearest_city's stub gives: one of the world's list (unit_queries::wonders).
     let slots = read32(cx.st, cx.places["city_list"] + LIST_SLOTS);
     let at = slots + 8 * cx.rng.randrange_to(uq::CITIES) + 4;
     let v = read32(cx.st, at) - CITY_ITEM;

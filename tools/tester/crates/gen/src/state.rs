@@ -1,6 +1,6 @@
 //! A state: what a test's run starts from. Writes are flat, so that making a
 //! state allocates nothing once its buffers have grown, and the driver takes
-//! it as it is. `encode` is the Python tester's wire format, for the oracle.
+//! it as it is. `encode` writes it as a spec file's records, its wire format.
 
 use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
@@ -26,7 +26,7 @@ struct Write {
     is_shared: bool,
 }
 
-/// Where `ranges.reached` says a value is: an address or an input's name.
+/// Where `State::mark_reached` says a value is: an address or an input's name.
 #[derive(Clone)]
 pub enum Where {
     Address(i64),
@@ -79,7 +79,7 @@ pub struct State {
     /// (address, size): after `files`, before `writes`.
     pub zeros: Vec<(u32, i64)>,
     pub reached: Vec<(Where, i64, String)>,
-    /// (input, why, edge): what ranges.check found outside the real games' values.
+    /// (input, why, edge): what ranges::check found outside the real games' values.
     pub ranges: Vec<(String, String, bool)>,
     /// (lo, hi) or (lo, hi, the record's start): place_strided's partial records.
     pub parts: Vec<Vec<i64>>,
@@ -118,14 +118,13 @@ impl State {
         }
     }
 
-    /// `ranges.reached`: a value of the state is an edge case the game reaches,
+    /// A value of the state is an edge case the game reaches,
     /// for the reason `why`: `size` bytes at an address, or an input by its name
     /// in the record (eax, s<n> for the n-th stack dword, g:<global>).
     pub fn mark_reached(&mut self, at: Where, why: impl Into<String>, size: i64) {
         self.reached.push((at, size, why.into()));
     }
 
-    /// `State.write` of bytes.
     #[inline]
     pub fn write(&mut self, addr: i64, data: &[u8]) {
         self.reserve(addr, data.len()).copy_from_slice(data);
@@ -141,7 +140,7 @@ impl State {
         &mut self.bytes[loc..]
     }
 
-    /// `v.to_bytes(n, "little")` at `addr`.
+    /// `v`'s low n bytes, little-endian, at `addr`.
     #[inline]
     pub fn write_le(&mut self, addr: i64, v: i64, n: usize) {
         let b = v.to_le_bytes();
@@ -160,7 +159,7 @@ impl State {
         self.shared.push(data);
     }
 
-    /// `State.write` of a Sparse: each run of the bytes it sets.
+    /// Writes a Sparse: each run of the bytes it sets.
     pub fn write_sparse(&mut self, addr: i64, data: &Sparse) {
         for (off, run) in data.runs() {
             self.write(addr + off as i64, run);
@@ -182,7 +181,6 @@ impl State {
         self.zeros.push(((addr & M32) as u32, size));
     }
 
-    /// `len(st.writes)`.
     pub fn writes_len(&self) -> usize {
         self.writes.len()
     }
@@ -258,7 +256,7 @@ impl State {
     }
 
     /// The latest write containing the whole span, as generators read it;
-    /// None where Python's raises KeyError. Partial later writes are
+    /// None where no write does. Partial later writes are
     /// deliberately not combined with that write.
     pub fn read_written(&mut self, addr: i64, size: usize) -> Option<&[u8]> {
         let (k, off) = self.find(addr, size)?;
@@ -287,7 +285,7 @@ impl State {
         })
     }
 
-    /// The Python tester's wire records of the state (state.write_state).
+    /// The state's records in a spec file.
     pub fn encode(&self, out: &mut Vec<u8>) {
         out.push(b'S');
         out.push(b' ');
@@ -346,12 +344,12 @@ pub fn push_hex(out: &mut Vec<u8>, v: u64) {
     }
 }
 
-/// `f"{v:x}"` of a Python int: a negative one has a sign, not two's complement.
+/// Hex in which a negative value has a sign, not two's complement.
 pub fn signed_hex(v: i64) -> String {
     if v < 0 { format!("-{:x}", v.unsigned_abs()) } else { format!("{v:x}") }
 }
 
-/// An object of which a state sets some bytes: State.write_sparse writes only
+/// An object of which a state sets some bytes: State::write_sparse writes only
 /// those, and the driver fills the others. Reading a byte not set is an
 /// error: a state maker cannot take a decision from what the driver gives
 /// another value.
@@ -380,7 +378,7 @@ impl Sparse {
         self.set[at..at + bytes.len()].fill(1);
     }
 
-    /// `pack_into` of one integer of n bytes, which wraps as `Struct.set` does.
+    /// One integer in n bytes, wrapped to them.
     #[inline]
     pub fn put_le(&mut self, at: usize, v: i64, n: usize) {
         self.put(at, &v.to_le_bytes()[..n]);
@@ -391,7 +389,7 @@ impl Sparse {
         self.put_le(at, v, 4);
     }
 
-    /// `self[lo:hi]`: panics on a byte not set, Python's KeyError.
+    /// The bytes lo..hi: panics on a byte not set.
     pub fn get(&self, lo: usize, hi: usize) -> &[u8] {
         assert!(!self.set[lo..hi].contains(&0), "bytes {lo:#x}..{hi:#x} of a Sparse are not all set: the driver fills them");
         &self.data[lo..hi]

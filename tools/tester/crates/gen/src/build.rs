@@ -1,5 +1,5 @@
-//! Build.assemble, and making a run's tests: what __main__.py does before it
-//! compiles anything.
+//! Assembling snippets, and making a run's tests: what comes before anything is
+//! compiled.
 
 use crate::harness::*;
 use crate::program::Program;
@@ -84,8 +84,8 @@ pub struct Made {
     pub untested: Vec<((&'static str, u32), String)>,
 }
 
-/// The run's tests: as __main__.py makes them, one suite after the other from
-/// one stream, filtered and numbered.
+/// The run's tests: one suite after the other from one stream, filtered and
+/// numbered.
 pub fn make_tests(o: &Options, programs: &[Program], suite: Option<&dyn OverridesSuite>) -> Made {
     let mut forms = None;
     let mut untested = Vec::new();
@@ -169,7 +169,7 @@ pub fn link_variants(tests: Vec<Test>, keep: &[bool]) -> Vec<Test> {
     out
 }
 
-/// __main__.py's order of assembly: the overrides suite's tests over files
+/// The order of assembly: the overrides suite's tests over files
 /// first, then the others as they came.
 pub fn assembly_order(tests: &[Test]) -> Vec<usize> {
     let rank = |t: &Test| -> usize {
@@ -195,7 +195,7 @@ fn sh(cmd: &mut Command) -> String {
     String::from_utf8(out.stdout).unwrap()
 }
 
-/// Build.assemble: all snippets in one fake code section, with GNU as, linked
+/// All snippets in one fake code section, with GNU as, linked
 /// at CODE_BASE so that absolute references are final.
 pub fn assemble(snippets: &[Snip], dir: &Path) -> Assembled {
     std::fs::create_dir_all(dir).unwrap();
@@ -239,7 +239,7 @@ pub fn assemble(snippets: &[Snip], dir: &Path) -> Assembled {
     Assembled { code, symbols, code_path: bin }
 }
 
-/// What Build.lift is given, from assembled snippets.
+/// What the lifter is given, from assembled snippets.
 pub fn lift_request(snippets: &[Snip], symbols: &HashMap<String, u32>) -> crate::lift::Request {
     let mut r = crate::lift::Request::default();
     let mut seen = HashSet::new();

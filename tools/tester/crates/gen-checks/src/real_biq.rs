@@ -69,7 +69,7 @@ fn tag_index(tag: &str) -> Option<usize> {
     TAGS.iter().position(|t| t.as_slice() == tag.as_bytes())
 }
 
-/// `data.find(tag, from)`.
+/// The first `tag` in `data` at or after `from`.
 fn find(data: &[u8], tag: &[u8; 4], from: usize) -> Option<usize> {
     let hay = data.get(from..)?;
     hay.windows(4).position(|w| w == tag).map(|k| k + from)
@@ -87,7 +87,7 @@ pub fn parse(data: &[u8]) -> Vec<Option<Vec<Vec<u8>>>> {
         let n = i32_at(data, o + 4).expect("eight bytes were checked");
         o += 8;
         if TAGS[index] == FLAV {
-            // `x > 0`: an offset of 0 is no next section, as Python's filter has it.
+            // `x > 0`: an offset of 0 is no next section.
             let next = TAGS.iter().filter(|t| **t != FLAV).filter_map(|t| find(data, t, o)).filter(|x| *x > 0).min();
             let Some(next) = next else { break };
             o = next;
@@ -168,8 +168,7 @@ impl Bits<'_> {
     }
 }
 
-/// A binary-mode DCL stream's bytes, or None where Python's
-/// raises ValueError.
+/// A binary-mode DCL stream's bytes, or None for what is no such stream.
 pub fn explode(data: &[u8]) -> Option<Vec<u8>> {
     if data.len() < 2 || data[0] != 0 || !(4..=6).contains(&data[1]) {
         return None;
@@ -227,7 +226,7 @@ fn biq() -> &'static Biq {
     LOADED.get().unwrap_or(&NOTHING)
 }
 
-/// What `glob(dir/*.biq)` then `sorted` give: a dot file isn't matched.
+/// The folder's `*.biq` files, sorted: a dot file isn't matched.
 fn scenario_files(dir: &Path) -> Vec<String> {
     let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
     let mut out: Vec<String> = entries
@@ -262,7 +261,7 @@ fn read_all(game_dir: &str) -> Biq {
             }
         }
         let parsed = parse(&raw);
-        // Python's `if not _first`: the first file that has any section.
+        // The first file that has any section.
         if !have_first && parsed.iter().any(Option::is_some) {
             have_first = true;
             for (k, recs) in parsed.iter().enumerate() {
@@ -400,7 +399,7 @@ pub const LEADER_SIZE: usize = 0x6C;
 /// shorter than its fields.
 pub fn leader(body: &[u8]) -> Option<(Vec<u8>, Vec<u8>, Vec<u8>)> {
     let (custom, human) = (i32_at(body, 0)?, i32_at(body, 4)?);
-    // Python's slices of a negative count never have its length: None.
+    // A negative count: None.
     let units_n = usize::try_from(i32_at(body, 0x30)?).ok()?;
     let mut o = 0x34;
     let units = body.get(o..o + 8 * units_n)?;
@@ -728,7 +727,7 @@ fn decoded_spans(tag: &str) -> Vec<(usize, usize)> {
     }
 }
 
-// int.from_bytes: no bytes make 0.
+// Little-endian: no bytes make 0.
 fn number(b: &[u8], signed: bool) -> i64 {
     let mut word = [if signed && b.last().is_some_and(|l| l & 0x80 != 0) { 0xFF } else { 0 }; 8];
     word[..b.len()].copy_from_slice(b);
@@ -739,7 +738,7 @@ type Cache = RwLock<Option<HashMap<(&'static str, usize, usize, bool), &'static 
 static FIELD_VALUES: Cache = RwLock::new(None);
 static NESTED_VALUES: Cache = RwLock::new(None);
 
-// Python's functools.cache: each distinct field's list is made once and kept.
+// Each distinct field's list is made once and kept.
 fn cached(
     cache: &Cache,
     key: (&'static str, usize, usize, bool),
@@ -803,7 +802,7 @@ pub fn nested_values(key: &'static str, offset: usize, size: usize, signed: bool
             let data = if stride == 8 { units } else { techs };
             let mut at = 0;
             while at + stride <= data.len() {
-                // A slice past the end is short, as Python's.
+                // A slice past the end is short.
                 out.push(number(&data[at + offset..(at + offset + size).min(data.len())], signed));
                 at += stride;
             }

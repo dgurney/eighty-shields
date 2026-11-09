@@ -1,5 +1,4 @@
-//! The overrides suite's map generation: its kinds and worlds. A module crate:
-//! crates/gen-core/PORTING.md says what one gives core, and `modules()` is all the top
+//! The overrides suite's map generation: its kinds and worlds. `modules()` is all the top
 //! crate takes of it.
 
 pub mod map_generation;

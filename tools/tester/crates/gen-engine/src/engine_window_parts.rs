@@ -1,4 +1,4 @@
-//! engine_window_parts.py: the window manager's smaller methods (issue #296): the cursor a
+//! The window manager's smaller methods (issue #296): the cursor a
 //! window shows, its caption buttons, its frame's surfaces, the tooltip's rectangle and the
 //! form's forwarders. Windows come from engine_windows' trees, so their geometry and style
 //! follow creation.
@@ -25,7 +25,6 @@ use crate::engine_windows;
 const CURSOR_SPRITES: i64 = 0x00A52240;
 const CURSOR_SPRITE_COUNT: i64 = 16;
 
-/// `_guests()`.
 pub fn guests() -> Vec<&'static str> {
     let mut names = vec![
         "cdecl0", "cdecl1", "cdecl2", "thiscall0", "thiscall1", "thiscall2", "thiscall3", "thiscall4", "drawing_height", "drawing_get_clip",
@@ -37,7 +36,7 @@ pub fn guests() -> Vec<&'static str> {
     distinct(&names)
 }
 
-/// The drawing world's jgl object (drawing.world), which it puts at the jgl global, with all
+/// The drawing world's jgl object (drawing::world), which it puts at the jgl global, with all
 /// its slots (IsRGB565, 0xb4, which the text asks for an RGB colour, among them) and the window
 /// system's too: its window's SetWindowPos (0x28), ScreenToClient (0x2c), the blit of a
 /// rectangle (0x30) and GetWindowRect (0x38), the present's (0xa4) and the screen's size.
@@ -47,29 +46,26 @@ pub const JGL_SLOTS: Slots = &[
     (0x28, "thiscall4"), (0x2C, "thiscall2"), (0x30, "thiscall1"), (0x38, "window_host_rect"), (0xA4, "thiscall1"), (0xA8, "jgl_width"), (0xAC, "jgl_height"),
 ];
 
-/// `dict(JGL_SLOTS) | more`.
+/// jgl's slots and `more`, which a slot in both takes.
 pub fn jgl_slots_with<'a>(more: Slots<'a>) -> Vec<(i64, &'a str)> {
     let mut out: Vec<(i64, &'a str)> = JGL_SLOTS.to_vec();
     out.extend_from_slice(more);
     out
 }
 
-/// The `ctx` keys of these kinds.
+/// What the kinds of a state tell each other.
 #[derive(Default)]
 pub struct Keys {
-    /// `ctx.get("window-jgl")`: 0 before the window system's jgl is made.
+    /// 0 before the window system's jgl is made.
     window_jgl: i64,
     cursor_current: i64,
-    /// `ctx.get("window-cursor-size") or (32, 32)`: unset takes the sprites' size, and a set
-    /// (0, 0) stays.
+    /// Unset takes the sprites' size, and a set (0, 0) stays.
     cursor_size: Option<(i64, i64)>,
-    /// `"window-redraw-windows" in ctx`.
     redraw_windows: Option<Vec<i64>>,
     registration_parent: i64,
     modal_target: i64,
     modal_windows: Vec<i64>,
     hit_size: (i64, i64),
-    /// `"window-typed" in ctx`.
     typed: Option<([u8; 10], i64, i64)>,
     route_target: i64,
     route_other: i64,
@@ -81,7 +77,7 @@ fn keys<'a>(cx: &'a mut Cx) -> &'a mut Keys {
     cx.ctx.get_or_insert_with(Keys::default)
 }
 
-/// `_surface`: a live drawing surface's bytes, for an object embedded or at a global; its jgl
+/// A live drawing surface's bytes, for an object embedded or at a global; its jgl
 /// surface also takes the present's slot 0xc4 (end of a clip).
 pub fn surface(cx: &mut Cx) -> R<Vec<u8>> {
     let at = drawing::value_int(cx, "drawing-surface-live", Some(2))?;
@@ -124,7 +120,7 @@ fn sprite(k: i64) -> i64 {
     game_place(CURSOR_SPRITES + 0x2C * k)
 }
 
-/// `(edge == n) if edge is not None else rng.randrange(m)`, the draw's truth.
+/// Whether the edge is `n`, or a draw below `m` is not 0.
 fn edge_is_or_draw(cx: &mut Cx, edge: Option<usize>, n: usize, m: i64) -> bool {
     match edge {
         Some(e) => e == n,
@@ -132,7 +128,7 @@ fn edge_is_or_draw(cx: &mut Cx, edge: Option<usize>, n: usize, m: i64) -> bool {
     }
 }
 
-/// `(edge == 0) if edge is not None else rng.randrange(m) == 0`.
+/// Whether the edge is 0, or a draw below `m` is.
 pub fn edge_zero_or_one_in(cx: &mut Cx, edge: Option<usize>, m: i64) -> bool {
     match edge {
         Some(e) => e == 0,
@@ -354,8 +350,8 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             int(form)
         }
         "surface-color" => {
-            // A surface colour: a palette index, or bit 31 and an RGB value. The tuple's draws
-            // come whichever it takes.
+            // A surface colour: a palette index, or bit 31 and an RGB value. All are drawn,
+            // whichever is taken.
             let mode = edge_or_randrange(cx, edge, 4);
             let index = cx.rng.randrange_to(256);
             let rgb = 0x80000000 | cx.rng.randrange_to(0x10000);
@@ -509,7 +505,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "engine-file-window-title" => {
             // The file window's title (file_window_title, none before the start loads it), and
             // the "jackal" text's FILEWIN entry that the text reader's stub gives the load
-            // (gen_overrides.TEXT_LINES): a title, or the end of the file.
+            // (consts::TEXT_LINES): a title, or the end of the file.
             let title: &[u8] = if edge_is_or_draw(cx, edge, 1, 4) { b"Choose a file" } else { b"" };
             let at = string(cx, title)?;
             cx.st.write(TEXT_LINES, &d(at));
@@ -720,7 +716,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     }
 }
 
-/// `(edge == 0) if edge is not None else rng.randrange(2)`.
+/// Whether the edge is 0, or a draw below 2 is not 0.
 fn edge_zero_or_one_draw(cx: &mut Cx, edge: Option<usize>) -> bool {
     match edge {
         Some(e) => e == 0,
@@ -728,7 +724,7 @@ fn edge_zero_or_one_draw(cx: &mut Cx, edge: Option<usize>) -> bool {
     }
 }
 
-/// The drawing world's jgl with the window system's slots (`_window_jgl`), which the surfaces'
+/// The drawing world's jgl with the window system's slots (`window_jgl`), which the surfaces'
 /// world puts at the global.
 pub fn jgl(cx: &mut Cx) -> R<i64> {
     drawing::value(cx, "drawing-jgl", None)?;

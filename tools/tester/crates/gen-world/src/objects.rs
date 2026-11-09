@@ -1,4 +1,4 @@
-//! The argument kinds' objects: gen_overrides.py's makers of a kind's value that build
+//! The argument kinds' objects: the makers of a kind's value that build
 //! on the game's objects (world.rs) and the stdio world (files.rs), and their edge
 //! tables. `make_args` calls them.
 
@@ -33,7 +33,7 @@ pub const ID_LIST_ITEM: i64 = 0x1C;
 pub const ID_SLOTS: i64 = 9;
 pub const ID_CAPACITY: i64 = 100;
 /// The owner of the objects of the lists whose objects have one: a city's byte, a unit's
-/// dword and a map building's byte (city.h, unit.h, tile.h), in dict order.
+/// dword and a map building's byte (city.h, unit.h, tile.h).
 pub const ID_LIST_OWNERS: [(&str, (i64, i64)); 6] = [
     ("city_list", (0x28, 1)), ("unit_list", (0x34, 4)), ("colony_list", (0x2C, 1)), ("airbase_list", (0x2C, 1)),
     ("radar_tower_list", (0x2C, 1)), ("outpost_list", (0x2C, 1)),
@@ -100,7 +100,7 @@ pub const DOUBLE_EDGES: [u64; 38] = [
 /// The rounding controls: to nearest, down, up and towards zero.
 pub const ROUNDING_EDGES: [i64; 4] = [0, 1, 2, 3];
 
-// The C runtime's file functions' numbers (files.py): _open's flags (each access, invalid
+// The C runtime's file functions' numbers (files.rs): _open's flags (each access, invalid
 // ones, text and binary, appending, creating, truncating, exclusive, temporary and the
 // hints), share flags, permission modes, seek origins, Win32 errors (the ones _dosmaperr's
 // table lists, its ranges of EACCES and ENOEXEC and those around them), _setmode's modes,
@@ -146,7 +146,7 @@ pub const FILE_NUMERIC: [(&str, &[i64]); 11] = [
     ("file-offset", &FILE_OFFSET_EDGES),
 ];
 
-/// `FILE_NUMERIC.get(base)`.
+/// A file kind's edge values.
 pub fn file_numeric_edges(base: &str) -> Option<&'static [i64]> {
     FILE_NUMERIC.iter().find(|(n, _)| *n == base).map(|(_, e)| *e)
 }
@@ -241,8 +241,8 @@ pub const MAP_SEED: i64 = 0x1EC;
 pub const GAME_RANDOM: i64 = 0x5C;
 /// The edge maps: width, height and the wrap flags, with as many tiles as they give.
 /// Small maps that wrap either way, both or neither, the smallest the game makes, and the
-/// largest (362, whose tile count fills the word; its tiles take the BIG region,
-/// WIDE_KINDS). The game's maps have an even width and height of 16 to 362 (SIDE_MIN), as
+/// largest (362, whose tile count fills the word; its tiles take the BIG region, a
+/// wide kind's). The game's maps have an even width and height of 16 to 362 (SIDE_MIN), as
 /// many tiles as their size gives and their tiles: one without tiles, smaller, of an odd
 /// side or whose size overflows the index arithmetic no game makes.
 pub const MAP_EDGES: [(i64, i64, i64); 8] = [(20, 16, 1), (20, 16, 2), (20, 16, 3), (20, 16, 0), (16, 16, 3), (64, 40, 7), (362, 362, 4), (100, 50, 5)];
@@ -384,7 +384,7 @@ pub const CITY_GUESTS: [(&str, i64); 3] = [("record_write", 0x08), ("record_read
 /// A guest function's edge results.
 pub const RESULT_EDGES: [i64; 6] = [0, 1, 10, 0xFFFF, M32, 0x80000000];
 
-// A map's sides (map_generation.py): the even ones the new game's setup makes.
+// A map's sides (map_generation.rs): the even ones the new game's setup makes.
 pub const SIDE_MIN: i64 = 16;
 pub const SIDE_MAX: i64 = 362;
 
@@ -495,7 +495,7 @@ pub fn dword_numeric(rng: &mut Random, k: &Kind) -> i64 {
     }
 }
 
-/// `k.edges() is not None`, of a kind of DWORD_KINDS.
+/// Whether a kind of DWORD_KINDS has edge values.
 fn dword_is_numeric(base: &str) -> bool {
     matches!(base, "int32" | "index" | "records" | "enum" | "span" | "player-id" | "char") || file_numeric_edges(base).is_some()
 }
@@ -654,7 +654,7 @@ fn id_slots(rng: &mut Random, st: &mut State, lay: &mut Layout, k: &Kind, guests
         write_words(st, vtable, &table);
     }
     let mut words = Vec::with_capacity(2 * ID_CAPACITY as usize);
-    // The list's objects keep what every list's do (invariants.id_list): an object's id
+    // The list's objects keep what every list's do (invariants::id_list): an object's id
     // is its slot, and a city's or a unit's owner is a player; each object is at least as
     // large as those fields.
     if list_name == Some("tile_units") {
@@ -696,7 +696,7 @@ fn id_slots(rng: &mut Random, st: &mut State, lay: &mut Layout, k: &Kind, guests
         }
         st.write_sparse(block + size * i, &data);
         // Each object a placement of its own in the block, for the range check, which
-        // reads no field past it (ranges.check).
+        // reads no field past it (ranges::check).
         lay.push_span((block + size * i, block + size * (i + 1)));
         // A free slot links to the next free one, -1 at the last (id_list.h), a slot in
         // use has -1 there.
@@ -719,7 +719,7 @@ fn id_slots(rng: &mut Random, st: &mut State, lay: &mut Layout, k: &Kind, guests
     Ok(a)
 }
 
-/// `b"".join(rng.choice(pool).to_bytes(4, "little") for _ in range(n))` at `a`.
+/// `n` dwords, each a choice of `pool`, at `a`.
 #[inline]
 fn write_choices(rng: &mut Random, st: &mut State, a: i64, pool: &[i64], n: i64) {
     let out = st.reserve(a, 4 * n as usize);
@@ -1155,7 +1155,7 @@ pub fn game_object(rng: &mut Random, lay: &mut Layout, st: &mut State) -> Result
     for off in GAME_ARRAYS {
         let at = lay.place(rng, 4 * GAME_ARRAY, 0)?;
         data.put_u32(off as usize, at);
-        // Their elements as the real games have them (ranges.json): those the code reads
+        // Their elements as the real games have them (ranges.bin): those the code reads
         // decide (the city that has a wonder, who knows a tech).
         if off == GAME_PER_BUILDING_FLAGS {
             let out = st.reserve(at, 4 * GAME_ARRAY as usize);
@@ -1214,7 +1214,7 @@ pub fn history_object(rng: &mut Random, lay: &mut Layout, st: &mut State, edge: 
 /// The trade network (trade-net): random bytes, and as its connections of the first
 /// TRADE_CITIES cities, mostly none, a player's bit or two, or random bits; and the 32
 /// players' wars, which the removal of a city's connections asks of each player in the game,
-/// both ways as a game's (invariants.wars).
+/// both ways as a game's (invariants::wars).
 pub fn trade_net_object(rng: &mut Random, lay: &mut Layout, st: &mut State, places: &Places) -> Result<i64, GenError> {
     let wars = invariants::wars(rng, 1.0 / 3.0, 32);
     let players = places["players"];
@@ -1340,7 +1340,7 @@ pub fn map_tiles_object(rng: &mut Random, lay: &mut Layout, st: &mut State, edge
     Ok((data, width, height, count))
 }
 
-/// `ctx["world-map"]`: a world's map's size, tiles and pool, for the units' worlds.
+/// A world's map's size, tiles and pool, for the units' worlds.
 #[derive(Clone, Debug)]
 pub struct WorldMap {
     pub width: i64,
@@ -1418,7 +1418,7 @@ pub fn map_world_object(rng: &mut Random, lay: &mut Layout, st: &mut State, edge
     // Its seed, which the renderers vary the art by, in the real games' range: from the tiles'
     // place, so that the other draws stay as they were.
     data.put_u32(MAP_SEED as usize, tiles * 0x9E3779B1 % 187637349);
-    // And its world size, a WSIZ index of the five (city_turn.py).
+    // And its world size, a WSIZ index of the five (city_turn.rs).
     data.put_u32(MAP_WORLD_SIZE as usize, rng.randrange_to(5));
     Ok((data, width, height, count))
 }
@@ -1441,7 +1441,7 @@ fn on_map(size: i64) -> ([i64; 5], usize) {
 }
 
 /// A coordinate on a map `size` tiles across (its width or height): on the map, as the game's
-/// callers pass them (the record of real games has no other, ranges.py), its edges and middle
+/// callers pass them (the record of real games has no other, ranges.rs), its edges and middle
 /// among the edge cases; with `off` 1 (map-x:off), of a function that the game also calls off the
 /// map (a neighbour of an edge tile to wrap, a test of the bounds), one on the map or a few tiles
 /// off it; with `off` 2 (map-x:none), of one whose callers pass -1 for none, on the map or -1.
@@ -1742,7 +1742,7 @@ pub fn record_tile(rng: &mut Random) -> Vec<u8> {
 }
 
 /// A value of a one-of kind: its edge-th, or mostly one of them, else (one-of, not only-of) one of
-/// `other`, the values outside them that real games pass (ranges.recorded_outside).
+/// `other`, the values outside them that real games pass (ranges::recorded_outside).
 pub fn one_of(rng: &mut Random, k: &Kind, edge: Option<usize>, other: &[i64]) -> i64 {
     if let Some(e) = edge {
         return k.values[e];

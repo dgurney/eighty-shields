@@ -1,4 +1,4 @@
-//! engine_check_box.py: the check box's states (civ3/ui/check_box.cpp).
+//! The check box's states (civ3/ui/check_box.cpp).
 //!
 //! - check-box: a box as its constructor and its adds leave it: its vbtable (the form at 0x20, the
 //!   list's part at 0x598), its fields and pictures, its form's vtable (its refresh), and its list's
@@ -33,10 +33,10 @@ pub const RADIO_FORM: i64 = 0x28;
 pub const RADIO_BASE: i64 = 0x5A0;
 pub const NAMES: [&[u8]; 6] = [b"Mute music", b"Show animations", b"Always renegotiate deals", b"x", b"Show animations|F2", b"|right"];
 
-/// `ctx["check-box-ids"]`, which the box's kinds read and engine_choice_draw counts.
+/// The rows' ids, which the box's kinds read and engine_choice_draw counts.
 pub struct Ids(pub Vec<i64>);
 
-/// `ctx["check-box-most-derived"]`, `ctx["radio-list-most-derived"]`, `ctx["popup-choices-most-derived"]`.
+/// The most derived objects of the check box, the radio list and the popup's choices.
 #[derive(Default)]
 struct Derived {
     check_box: i64,
@@ -48,7 +48,7 @@ fn derived<'a>(cx: &'a mut Cx) -> &'a mut Derived {
     cx.ctx.get_or_insert_with(Derived::default)
 }
 
-/// `rng.sample(range(0, 40), n)`.
+/// `n` different ids below 40.
 pub fn sample_ids(cx: &mut Cx, n: usize) -> Vec<i64> {
     cx.rng.sample_indices(40, n).into_iter().map(|i| i as i64).collect()
 }
@@ -71,7 +71,7 @@ pub fn rows_without_arena(cx: &mut Cx, ids: &[i64], names: &[&'static [u8]]) -> 
     Ok(b)
 }
 
-/// `box`: a check box or, of the radio list's layout, a radio list.
+/// A check box or, of the radio list's layout, a radio list.
 pub fn make(cx: &mut Cx, edge: Option<usize>, size: i64, form: i64, base: i64) -> R<i64> {
     let (uform, ubase) = (form as usize, base as usize);
     let a = place(cx, size)?;
@@ -124,12 +124,12 @@ pub fn make(cx: &mut Cx, edge: Option<usize>, size: i64, form: i64, base: i64) -
     Ok(a)
 }
 
-/// `box` of its defaults: a check box.
+/// `make` of its defaults: a check box.
 pub fn check_box(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     make(cx, edge, SIZE, FORM, BASE)
 }
 
-/// The popup's choices (ui.py's popup-choices), with each member's vbtable (CHOICES_VBTABLES), its
+/// The popup's choices (ui's popup-choices), with each member's vbtable (CHOICES_VBTABLES), its
 /// rows' count in the shared list part and the picture grid's count at 0x128.
 fn choices(cx: &mut Cx, edge: Option<usize>, memory: bool) -> R<i64> {
     let a = place(cx, CHOICES_SIZE)?;
@@ -271,7 +271,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     }
 }
 
-/// `GUESTS["check-box"]` and those like it.
+/// The check box's guests and those like it.
 pub fn box_guests() -> Vec<&'static str> {
     join(&[&["thiscall0", "cdecl1", "menu_surface_rect", "menu_surface_area"], drawing::GUEST_NAMES, drawing::GUEST_NAMES])
 }

@@ -1,4 +1,4 @@
-//! engine_text.py: script substitutions in states made by the engine's parameter setters.
+//! Script substitutions in states made by the engine's parameter setters.
 //!
 //! The syntax is file input: the text reader accepts custom script sections without validating
 //! tokens. These cases include every token and selector, invalid token indices that return an
@@ -42,12 +42,11 @@ const ARRAYS: [(&str, usize); 13] = [
     ("text_param_saved_choices", 0x50), ("text_param_saved_links", 0xA50),
 ];
 
-/// The `ctx` keys of the kinds: `"snippet-parameters" in ctx` is `Some`.
+/// What the kinds of a state tell each other.
 struct Parameters {
     picker: i64,
 }
 
-/// `ctx["text-list-item"]`.
 struct ListItem(i64);
 
 pub fn parameters(cx: &mut Cx) -> R<()> {
@@ -139,7 +138,7 @@ pub fn parameters(cx: &mut Cx) -> R<()> {
         data.pack_into("<i", 0x580 + i * 0x1C, &[i as i64]);
     }
     cx.st.write_sparse(popup, &data);
-    // A picker of the screens' (engine_picker.py) as far as snippet_picker_text reads it: its
+    // A picker of the screens' (engine_picker) as far as snippet_picker_text reads it: its
     // choices in its drop list (flags 0), whose list part's rows hold its chosen id's, named
     // "Selected".
     let picker = place(cx, 0x34BC)?;

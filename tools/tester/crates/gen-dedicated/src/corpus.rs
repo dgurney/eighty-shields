@@ -1,7 +1,7 @@
 //! The install's files that the dedicated tests run over: each content once, smallest
-//! first, read once and held in memory. A state names its file by the path of a link
-//! Python keeps in the build directory; here nothing is written there, and the driver
-//! takes the bytes held (State::write_file_shared).
+//! first, read once and held in memory. A state names its file by a path in the build
+//! directory; nothing is written there, and the driver takes the bytes held
+//! (State::write_file_shared).
 
 use civ3_gen::build::par_map;
 use std::sync::Arc;
@@ -22,7 +22,7 @@ fn join(dir: &str, name: &str) -> String {
     if dir.ends_with('/') { format!("{dir}{name}") } else { format!("{dir}/{name}") }
 }
 
-/// `os.walk(root, followlinks=True)`'s files, in no order.
+/// The files under `dir`, through links too, in no order.
 fn walk(dir: &str, out: &mut Vec<String>) {
     let Ok(entries) = std::fs::read_dir(dir) else { return };
     for e in entries {
@@ -69,7 +69,6 @@ pub fn scan(roots: &[String], wanted: fn(&str) -> bool, keep: fn(&[u8]) -> bool)
     out
 }
 
-/// `os.path.basename`.
 pub fn basename(path: &str) -> &str {
     path.rsplit('/').next().unwrap()
 }
@@ -88,8 +87,8 @@ fn normal_parts(path: &str) -> Vec<&str> {
     parts
 }
 
-/// `os.path.relpath(path)`: text.py names its tests, and seeds their states, by a path
-/// relative to the current directory.
+/// `path` relative to the current directory, by which text names its tests and seeds their
+/// states.
 pub fn relpath(path: &str) -> String {
     let cwd = std::env::current_dir().unwrap();
     let cwd = cwd.to_str().unwrap();

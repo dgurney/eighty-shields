@@ -1,6 +1,6 @@
-//! The game stubs' answers (Answers in unit.py): fit() maps any result into its range,
-//! keeping one in it, and check() traps outside it. Python ran them under Unicorn; here
-//! each is a small 32-bit program of its own, assembled and run on the CPU, which says
+//! The game stubs' answers: fit() maps any result into its range, keeping one in it,
+//! and check() traps outside it. Each is a small 32-bit program of its own, assembled
+//! and run on the CPU, which says
 //! what it leaves in eax or dies of the trap.
 
 #![cfg(all(target_os = "linux", target_arch = "x86_64"))]

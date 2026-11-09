@@ -1,4 +1,4 @@
-//! gen_x87.py: loads and stores of every format, arithmetic in all operand
+//! Loads and stores of every format, arithmetic in all operand
 //! forms, compares feeding fnstsw/sahf/test ah, fist/frndint under every
 //! rounding mode, constants, transcendentals and the control/environment
 //! instructions.
@@ -7,7 +7,7 @@ use crate::harness::*;
 use crate::lines;
 use crate::random::Random;
 use crate::templates as t;
-use crate::util::{ldexp, float_repr};
+use crate::util::{ldexp, float_text};
 use crate::values::*;
 use std::sync::Arc;
 
@@ -84,8 +84,7 @@ fn half_values(rng: &mut Random) -> f64 {
     rand_double(rng, None)
 }
 
-/// fsin/fcos operands except exactly +-2^63, for which Unicorn computes the
-/// function (the host CPU, like the lifter, reports out of range).
+/// fsin/fcos operands except exactly +-2^63, which the out-of-range tests have.
 fn trig_operand(rng: &mut Random) -> f64 {
     loop {
         let v = if rng.random() < 0.7 { rand_double(rng, None) } else { rng.uniform(-1e6, 1e6) };
@@ -252,8 +251,7 @@ impl X87Tests {
     }
 
     /// Comparison idioms: the result reaches EFLAGS through fnstsw/sahf.
-    /// `x87`, where given, replaces the generator of all these tests, as
-    /// Python's assignment to the one they share does.
+    /// `x87`, where given, replaces the generator of all these tests.
     fn flags_add(&mut self, group: &str, code: &[String], cons: Vec<Con>, d: (i64, i64), special: Option<Special>, all_cc: bool, x87: Option<Con>) {
         let x = x87.unwrap_or_else(|| x87_state(d.0, d.1, X87Opts { special, ..X87Opts::default() }));
         let g = StateGen::with(cons, Some(x), false);
@@ -420,8 +418,7 @@ impl X87Tests {
             ("fxam", "fxam", 1),
         ];
         for (name, ins, need) in cmps {
-            // Compares also clear C1, which QEMU leaves alone; the host CPU
-            // is the reference for these.
+            // Compares also clear C1.
             for (special, suffix) in [(None, "")].into_iter().chain(SPECIALS) {
                 self.add(
                     format!("{name}{suffix}"),
@@ -533,7 +530,7 @@ impl X87Tests {
                         nstates: 4,
                         nan_any: x.is_nan() && s.is_nan(),
                         x87gen: Some(operands(vec![x, s], (2, 8))),
-                        desc: Some(format!("fscale with st0={}, st1={}", float_repr(x), float_repr(s))),
+                        desc: Some(format!("fscale with st0={}, st1={}", float_text(x), float_text(s))),
                         ..A::default()
                     },
                 );
@@ -546,7 +543,7 @@ impl X87Tests {
                 A {
                     nstates: 4,
                     x87gen: Some(operands(vec![x], (1, 7))),
-                    desc: Some(format!("fxtract with st0={}", float_repr(x))),
+                    desc: Some(format!("fxtract with st0={}", float_text(x))),
                     ..A::default()
                 },
             );
@@ -565,8 +562,8 @@ impl X87Tests {
         for op in ["fsin", "fcos"] {
             let code = lines![op, "fnstsw ax", "sahf"];
             self.flags_add(&format!("{op} + fnstsw ax ; sahf"), &code, Vec::new(), (1, 8), None, false, Some(tos(trig_operand, 0, (1, 8))));
-            // (Unicorn computes the function for exactly +-2^63, which the
-            // host CPU treats as out of range like any larger operand.)
+            // (Exactly +-2^63 is out of range like any larger operand: the
+            // out-of-range test below has it.)
             self.flags_add(
                 &format!("{op} + fnstsw ax ; sahf (|x| > 2^63)"),
                 &code,

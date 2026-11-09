@@ -1,8 +1,7 @@
 //! The bytes a state writes, latest write first, without a byte map per
 //! state: the writes sorted by address and swept once into segments, each a
-//! span of bytes whose latest write is one write. Python's two `Memory`
-//! classes are byte maps by page; these give the same answers for every read,
-//! `start` included: a byte's latest write has an index from `start` on exactly
+//! span of bytes whose latest write is one write. These give a byte map's answers
+//! for every read, `start` included: a byte's latest write has an index from `start` on exactly
 //! when any write from `start` on has it, so one sweep serves both.
 //!
 //! A `Memory` keeps its buffers from state to state. It holds no borrow of the
@@ -167,7 +166,7 @@ pub struct Memory {
     indexed: usize,
     heap: BinaryHeap<(u32, i64)>,
     pub(crate) all: Segments,
-    // invariants.Memory's placements, sorted when first asked.
+    // The placements, sorted when first asked.
     spans: Vec<(i64, i64)>,
     sorted: bool,
     pub(crate) scratch: crate::invariants::Scratch,
@@ -184,14 +183,14 @@ impl Memory {
         self.sorted = true;
     }
 
-    /// `Memory.read`: the `n` bytes at `a` as of the last `sync`, or None where the state leaves one
+    /// The `n` bytes at `a` as of the last `sync`, or None where the state leaves one
     /// to the fill.
     pub fn read(&self, st: &State, a: i64, n: usize) -> Option<Vec<u8>> {
         let mut out = vec![0; n];
         self.all.read(st, a, &mut out).then_some(out)
     }
 
-    /// Takes in the writes appended since the last call; `Memory.update`.
+    /// Takes in the writes appended since the last call.
     pub fn sync(&mut self, st: &State) {
         let count = st.write_count();
         if self.indexed == count {
@@ -333,7 +332,7 @@ mod tests {
 
     use civ3_gen::state::Sparse;
 
-    // Each byte's latest write, as Python's byte maps hold them.
+    // Each byte's latest write.
     fn byte_map(writes: &[(i64, Vec<u8>)]) -> std::collections::HashMap<i64, u8> {
         let mut out = std::collections::HashMap::new();
         for (at, data) in writes {
@@ -352,9 +351,7 @@ mod tests {
     }
 
     // The state's flat writes in their order, with what reading them and the wire give.
-    // What it held against was Python's source and extension copies of the same; a list
-    // of the writes and a byte map stand in for them here. Python's value of up to 66
-    // bits masks to 32 as one of 63 does.
+    // A list of the writes and a byte map are what it is held against.
     #[test]
     fn flat_state_writes() {
         let mut st = State::default();
@@ -443,10 +440,7 @@ mod tests {
         }
     }
 
-    // RealValues.test_native_snapshots_keep_known_bytes, of what it asks of any reader: a
-    // read of bytes the state partly set is none. Python's two classes told an empty read
-    // apart, which nothing here asks: `word` takes 1, 2 or 4 bytes, and the packing of its
-    // result into a Python int is gone.
+    // A read of bytes the state partly set is none.
     #[test]
     fn snapshots_keep_known_bytes() {
         let mut rng = Random::from_int(7);
@@ -495,7 +489,7 @@ mod tests {
         }
     }
 
-    // Against what Python's byte maps are: latest write wins by byte, for all
+    // Against byte maps: latest write wins by byte, for all
     // writes and for those from `start` on, with writes added in two steps.
     #[test]
     fn sweep_is_latest_write_by_byte() {

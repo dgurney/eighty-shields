@@ -1,4 +1,4 @@
-//! engine_controls.py's kinds: reachable engine geometry and hit-region tables. Its makers of
+//! The kinds of reachable engine geometry and hit-region tables. Their makers of
 //! region maps, rectangles and scroll bars are in gen-engine's engine_regions, whose windows use
 //! them.
 
@@ -12,7 +12,6 @@ use civ3_gen_world::cx::Cx;
 
 use crate::ui_parts::begin;
 
-/// `ctx["engine-region-delete-flags"]`.
 struct DeleteFlags(i64);
 
 /// `engine-output` and the like: a local of the callers, `size` bytes of it, of random bytes.

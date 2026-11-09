@@ -1,6 +1,6 @@
-//! Constants and small helpers of Python modules not ported with this crate, which
-//! the core's stubs use: each under its Python module's name, for that module's port
-//! to take from here.
+//! Constants and small helpers of test modules that the core's stubs use, each under
+//! its module's name: core's stubs come below the module crates, which take them from
+//! here.
 
 use std::sync::LazyLock;
 
@@ -19,10 +19,10 @@ pub mod city_turn {
     pub const SPAWNED_UNIT: i64 = DATA + 0x78;
     pub const POPUP_FORM: i64 = DATA + 0x7C;
     // The city that the stub of the nearest city gives where its result's bit 0 is
-    // clear (a razing's, unit_move.py).
+    // clear (a razing's, unit_move.rs).
     pub const NEAREST_CITY: i64 = DATA + 0x90;
     // 1 where the stub of a tile's occupier gives none (-1) whatever its result (a
-    // new start's tiles with no one around, unit_move.py).
+    // new start's tiles with no one around, unit_move.rs).
     pub const NO_OCCUPIERS: i64 = DATA + 0x94;
     // The cities that the AI's choices of a city to spread propaganda in or to
     // sabotage pick from (their stubs): a count, then each city the list has, its id
@@ -39,7 +39,7 @@ pub mod drawing {
     use crate::answers;
     use crate::guest::{g, Guest};
 
-    /// The sprite's constructor, of drawing.py's stubs: the flc, text and pcx tests reach it,
+    /// The sprite's constructor, of drawing.rs's stubs: the flc, text and pcx tests reach it,
     /// and need nothing else of that module.
     pub fn sprite_construct() -> Guest {
         let mut body = vec!["mov dword ptr [ecx], {sprite_vtable}".to_owned()];
@@ -123,9 +123,9 @@ pub mod map_placement {
     pub const SITE_RECORDS: i64 = 0x240;
     pub const GOOD_SIZE: i64 = 0x5C;
     pub const TERR_SIZE: i64 = 0xF0;
-    // int.from_bytes(b"TERR", "little")
+    // "TERR", little-endian.
     pub const TERR_TAG: i64 = 0x52524554;
-    // The guests that gen_overrides adds to its CALLBACKS: the AI's value of a site,
+    // The guests the callbacks' table adds: the AI's value of a site,
     // small (-3 to 12) so that the start locations' sort, which runs through every
     // value between the least and the greatest, ends soon; the resources' site check,
     // whose fourth argument the callee reads as a byte; and the scenario's records, as
@@ -171,7 +171,7 @@ pub mod text {
     use super::lines;
     use crate::files_stubs::{find_file, ERROR_FILE_NOT_FOUND};
 
-    /// The test's stubs of the Win32 functions that files.py's do otherwise, as (name,
+    /// The test's stubs of the Win32 functions that files_stubs.rs's do otherwise, as (name,
     /// body, stack arguments); `last_error` is the stubs' last error. The original's
     /// search path asks FindFirstFileA whether a file is there, which the platform's
     /// attributes tell the hand-written one (the file whose name is the whole path): a

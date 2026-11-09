@@ -1,6 +1,6 @@
 # The game's own limits of fields and inputs, for the overrides suite's
-# check of its states against real games' values (tools/recomp/tests/
-# ranges.py, README.md, "Real values"): a value inside its field's limit
+# check of its states against real games' values (tools/tester/crates/gen-checks/src/ranges.rs,
+# tools/tester/README.md, "Real values"): a value inside its field's limit
 # passes even where no session had it. Each entry is where the game allows
 # the range: a reader's or a reset's clamp (the scenario editor's limits,
 # which the resets give the defaults through clamp_int), or the code that
@@ -1087,7 +1087,7 @@ why = "game.h's player_bits, a bit per player in the game: the barbarians and up
 ["game|unknown_144"]
 lo = 0
 hi = 31
-why = "the game's last player's index (map_scenario.py's GAME_LAST_PLAYER, which the new game's start sets): the players are up to 31 civilizations after the barbarians (civ3/game/new_game.cpp, players_max)"
+why = "the game's last player's index (tools/tester/crates/gen-moves/src/map_scenario.rs's GAME_LAST_PLAYER, which the new game's start sets): the players are up to 31 civilizations after the barbarians (civ3/game/new_game.cpp, players_max)"
 
 ["scenario.colonies[]|x"]
 lo = -2147483648
@@ -1653,12 +1653,12 @@ why = "the version the loader passes the GAME reader, major + minor * 0.01 of th
 ["_findnext:s0"]
 lo = 256
 hi = 279
-why = "a directory search's handle as _findfirst returned it, which the one caller (0x00593ac0) compared with -1: FindFirstFileA's, the HLE's from 0x58000000 or the tester's stdio world's, its handle records 0x100 to 0x117 (files.py, HANDLE_BASE and NHANDLES)"
+why = "a directory search's handle as _findfirst returned it, which the one caller (0x00593ac0) compared with -1: FindFirstFileA's, the HLE's from 0x58000000 or the tester's stdio world's, its handle records 0x100 to 0x117 (tools/tester/crates/gen-stubs/src/files_stubs.rs, HANDLE_BASE and NHANDLES)"
 
 ["_findclose:s0"]
 lo = 256
 hi = 279
-why = "a directory search's handle as _findfirst returned it, which the one caller (0x00593ac0) compared with -1: FindFirstFileA's, the HLE's from 0x58000000 or the tester's stdio world's, its handle records 0x100 to 0x117 (files.py, HANDLE_BASE and NHANDLES)"
+why = "a directory search's handle as _findfirst returned it, which the one caller (0x00593ac0) compared with -1: FindFirstFileA's, the HLE's from 0x58000000 or the tester's stdio world's, its handle records 0x100 to 0x117 (tools/tester/crates/gen-stubs/src/files_stubs.rs, HANDLE_BASE and NHANDLES)"
 
 ["_lock_file2:s0"]
 lo = 0

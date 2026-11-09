@@ -56,7 +56,7 @@ use civ3_gen::args::{Kind, Val, Where as ArgWhere};
 use civ3_gen::harness::{self, game_place, ABS_SIZE, IMAGE_BASE};
 use civ3_gen::state::{State, Where, M32};
 use civ3_gen::toml::{self, Value};
-use civ3_gen::util::float_repr;
+use civ3_gen::util::float_text;
 
 use crate::memory::{Memory, Runs, Segments};
 use crate::real_biq;
@@ -337,7 +337,7 @@ pub fn tester_pointer(v: i64) -> bool {
     TESTER.iter().any(|(lo, hi)| *lo <= v && v < *hi)
 }
 
-/// Python's `signed`.
+/// `v`'s low `size` bytes as a signed number.
 #[inline]
 pub fn signed(v: i64, size: u32) -> i64 {
     let bits = 8 * size;
@@ -414,7 +414,7 @@ struct Flat {
     size: i64,
 }
 
-// How a base's objects are found (Walker.__call__'s branches).
+// How a base's objects are found.
 enum Walk {
     Nothing,
     Static(i64),
@@ -542,8 +542,8 @@ impl Tables {
         let mut parents = vec![false; rec.bases.len()];
         for (id, b) in rec.bases.iter().enumerate() {
             if (b.kind == b'e' || b.kind == b'h') && !rec.str(b.parent).is_empty() {
-                // Python's dict of children takes any parent's name; those
-                // without a base are never looked up.
+                // Any parent's name takes children; those without a base are
+                // never looked up.
                 if let Some(p) = rec.base_id(rec.str(b.parent)) {
                     children[p].push(id as u32);
                     parents[p] = true;
@@ -662,7 +662,7 @@ fn flatten(
             out.extend(fields.iter().map(|(o, slot)| (at + o, *slot)));
         }
     }
-    // Stable, as Python's: equal offsets keep their order.
+    // Stable: equal offsets keep their order.
     out.sort_by_key(|e| e.0);
     memo[id] = Some(out);
 }
@@ -826,7 +826,7 @@ fn in_limit(limit: Option<&Limit>, v: i64) -> bool {
     lo <= v && v <= hi && !(limit.even && v % 2 != 0)
 }
 
-// A float against a limit, as Python's int(v) and comparisons take it.
+// A float against a limit: a mask takes it truncated, values and bounds as it is.
 fn float_in_limit(limit: Option<&Limit>, x: f64) -> bool {
     let Some(limit) = limit else { return false };
     if let Some(mask) = limit.mask {
@@ -912,7 +912,7 @@ fn field_finding(st: &State, own: &Segments, a: i64, rule: &Rule, f: &Field) -> 
         if lo.as_f64() <= x && x <= hi.as_f64() || float_in_limit(limit, x) {
             return None;
         }
-        return Some(format!("{}, outside {}..{}", float_repr(x), lo.repr(), hi.repr()));
+        return Some(format!("{}, outside {}..{}", float_text(x), lo.text(), hi.text()));
     }
     let raw = own.word(st, a, size)?;
     if f.kind == b'p' {
@@ -1071,7 +1071,7 @@ impl Check<'_> {
         if k == 0 { M32 + 1 } else { s.points[k - 1].1 }
     }
 
-    // `owned.get((base, o), record_parts.get(o))`.
+    // The object's own spans, else those of the record it is in.
     #[inline]
     fn spans_of(&self, base: usize, o: i64) -> Option<Spans> {
         let s = &*self.s;
@@ -1135,14 +1135,14 @@ impl Check<'_> {
         a as usize..b as usize
     }
 
-    // Walker.__call__: the tester's objects of the base that the state has, kept
+    // The tester's objects of the base that the state has, kept
     // in `found`. A base's walk needs its parent's, and it reads the count's
     // holder's: both walked first, as what they find depends on nothing else.
     fn walk(&mut self, id: usize) {
         if self.s.addrs[id].0 != NOT_WALKED {
             return;
         }
-        // Empty while it is being walked, as Python's `addrs[key] = []`.
+        // Empty while it is being walked.
         self.s.addrs[id] = (0, 0);
         let t = self.t;
         match &t.walks[id] {
@@ -1202,10 +1202,8 @@ impl Check<'_> {
         self.s.addrs[id] = (start, self.s.found.len() as u32);
     }
 
-    // Elements in place in their parent: those the state writes. Python's loop
-    // uses `lo` and `hi` for the elements' span and again for the parts' in its
-    // comprehensions, whose own scope keeps the outer ones: existing behaviour,
-    // kept for now, which the span the next parent is tested on shows.
+    // Elements in place in their parent: those the state writes. Each parent is tested
+    // on the elements' span (`lo`, `hi`), whatever spans its parts have.
     fn walk_elements(&mut self, id: usize, parent: usize, offsets: &[i64], lo: i64, hi: i64, size: i64) {
         let keep = self.t.parents[id];
         for k in self.range_of(parent) {
@@ -1293,7 +1291,7 @@ impl Check<'_> {
         }
     }
 
-    // `(key, first) in owned`: a pointed array's is only ever typed.
+    // Whether the state owns it: a pointed array's is only ever typed.
     fn is_owned(&self, id: usize, at: i64) -> bool {
         !self.s.typed.is_empty() && self.s.typed.contains_key(&object_key(id, at))
     }
@@ -1575,7 +1573,7 @@ impl Plan {
             let mut names: Vec<&str> = pointees.iter().map(|p| place(p).0).collect();
             names.sort_unstable();
             names.dedup();
-            // Python's max keeps the first of the greatest.
+            // The first of the greatest.
             let total: u64 = pointees.iter().map(|p| p.1).sum();
             let top = pointees.iter().fold(None, |m: Option<&(u32, u64)>, p| match m {
                 Some(best) if best.1 >= p.1 => Some(best),

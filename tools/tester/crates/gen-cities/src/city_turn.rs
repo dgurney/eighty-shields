@@ -1,5 +1,5 @@
-//! city_turn.py: the city's turn (civ3/game/city_yields.cpp) and the phases of a player's turn.
-//! gen_overrides registers the kinds among its combined ones:
+//! The city's turn (civ3/game/city_yields.cpp) and the phases of a player's turn.
+//! Core registers the kinds among its combined ones:
 //!
 //! - turn-city: the address of a city of a cities' world (city_queries' city-world) with what the
 //!   city's turn reads beyond the queries: the GOVT records' corruption and police, the DIFF records'
@@ -21,10 +21,6 @@
 //!
 //! The world also has the unit and the popup that core's stubs of a player's new unit and the game's
 //! popup give (SPAWNED_UNIT, POPUP_FORM).
-//!
-//! Python's dicts of offsets are constants here: `CITY["order_type"][0]` is `CITY_ORDER_TYPE`,
-//! `PHASE["gold_key"]` is `PHASE_GOLD_KEY`, and `ctx["city-query"]`'s keys that this module adds are
-//! `Turn`'s fields.
 
 mod phase;
 mod worlds;
@@ -86,8 +82,8 @@ pub const GOOD_SIZE: i64 = 0x5C;
 pub const GOOD_TYPE: i64 = 0x3C;
 pub const TECH_SIZE: i64 = 0x74;
 pub const TECH_FLAGS: i64 = 0x68;
-// A player's fields (player.h) that the turn reads, and the named globals the original reads them at
-// (city_queries.PLAYER's way); "" for none.
+// A player's fields (player.h) that the turn reads, and the named globals the original reads them at;
+// "" for none.
 pub const PLAYER_FIELD_RACE: (i64, &str) = (0x20, "");
 pub const PLAYER_FIELD_DIFFICULTY: (i64, &str) = (0x30, "players_difficulty");
 pub const PLAYER_FIELD_LUXURY_RATE: (i64, &str) = (0x1A4, "players_luxury_rate");
@@ -185,7 +181,7 @@ pub const POPUP_NO_IMAGE: i64 = 0x1590;
 // are that large.
 pub const POPUP_SHOWN: i64 = 0x1FDC;
 pub use civ3_gen_stubs::marks::city_turn::{IMPORTS_LEFT, IMPORTS_MARK, IMPORTS_MARK_AT, NEAREST_CITY, NO_OCCUPIERS, POPUP_FORM, SPAWNED_UNIT, SPY_CITIES};
-// The leader's name that the stub of a player's gives (hall_of_fame.py's).
+// The leader's name that the stub of a player's gives (hall_of_fame's).
 pub const HOF_LEADER: i64 = DATA + 0x80;
 // The missions on a player that ask a person on the screen whom to target when they are given the spy's
 // owner itself: the embassy's, the spy's planting and the exposure (espionage.h's mission).
@@ -355,7 +351,7 @@ const TRIPLE_GUESTS: Guests = &[
     ("city_defenders_wanted", None),
 ];
 
-/// What this module adds to `ctx["city-query"]`, once its world has them.
+/// What this module adds to the city query, once its world has them.
 #[derive(Default)]
 pub struct Turn {
     pub governments: i64,
@@ -387,26 +383,18 @@ pub struct Turn {
 
 /// A deal's item: its kind, sub-kind and amount.
 pub type Item = (i64, i64, i64);
-/// `q["deals"]`: each (player, other)'s deals, each its end and its items.
+/// Each (player, other)'s deals, each its end and its items.
 pub type Deals = HashMap<(i64, i64), Vec<(i64, Vec<Item>)>>;
 
-/// `ctx["phase-player"]`.
 pub struct PhasePlayer(pub i64);
-/// `ctx["spy-world"]`.
 pub struct SpyWorld;
-/// `ctx["deals-world"]`.
 pub struct DealsWorld;
-/// `ctx["phase-other"]`.
 struct PhaseOther(i64);
-/// `ctx["tile-y"]`.
 struct TileY(i64);
-/// `ctx["triple-nodes"]`.
 struct TripleNodes(Vec<i64>);
-/// `ctx["espionage-mission"]`.
 struct EspionageMission(i64);
-/// `ctx["spy-asks"]`.
 struct SpyAsks(bool);
-/// `ctx["deal-kind"]` and `ctx["deal-held"]`.
+/// The deal's kind and what it holds.
 #[derive(Default)]
 struct Deal {
     kind: Option<i64>,
@@ -426,7 +414,7 @@ pub fn float_bytes(rng: &mut Random, population: &[f32], count: usize) -> Vec<u8
     (0..count).flat_map(|_| rng.choice(population).to_le_bytes()).collect()
 }
 
-/// `records(rng, n, size, fields)`: n records of random bytes (the driver's fill) but for `fields`: an
+/// `n` records of random bytes (the driver's fill) but for `fields`: an
 /// offset and the value of the record's index, drawn in the order given.
 pub fn records(rng: &mut Random, n: i64, size: i64, fields: &mut [(i64, &mut dyn FnMut(&mut Random, i64) -> i64)]) -> Sparse {
     let mut data = Sparse::new((size * n) as usize);
@@ -438,7 +426,7 @@ pub fn records(rng: &mut Random, n: i64, size: i64, fields: &mut [(i64, &mut dyn
     data
 }
 
-/// `records(rng, CTZNS, CTZN_SIZE, ((CTZN_CONSTRUCTION, lambda i: rng.choice((0, 1, 2))),))`.
+/// The CTZN records: random bytes but for their construction, 0 to 2.
 pub fn ctzn_records(rng: &mut Random) -> Sparse {
     records(rng, CTZNS, CTZN_SIZE, &mut [(CTZN_CONSTRUCTION, &mut |rng, _| rng.choice(&[0, 1, 2]))])
 }
@@ -688,7 +676,7 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>, shown: bool) -> R<i64> {
     // and their leader genders and government preferences.
     let unit_rules = cx.ctx.get::<UnitRules>().is_some();
     if unit_rules {
-        // A units' world's civilizations (unit_queries.rules), which its units' and players' races are of:
+        // A units' world's civilizations (unit_queries::rules), which its units' and players' races are of:
         // their vtables this one.
         t.civ = read32(cx.st, cx.places["scenario_civilizations"]);
         t.civ_count = uq::CIVS;
@@ -895,7 +883,7 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>, shown: bool) -> R<i64> {
         }
         if cx.rng.random() < 0.7 {
             // A completed expensive unit, as a city can accumulate while production is waiting on its
-            // population to grow. The cost stub's maximum is 2000 (answers.py, player_unit_cost).
+            // population to grow. The cost stub's maximum is 2000 (answers, player_unit_cost).
             cx.st.write32(city + cq::CITY_SHIELDS, 2000);
         }
     }
@@ -1038,7 +1026,7 @@ fn reviewer_block(cx: &mut Cx, player: i64) -> R<(i64, i64)> {
     Ok((block, n))
 }
 
-/// `value()`'s, before the capitals are settled.
+/// The kinds' values, before the capitals are settled.
 fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
     match base {
         "turn-faces" => {
@@ -1598,7 +1586,7 @@ fn around_city(cx: &mut Cx, base: &str, edge: Option<usize>, x: i64, y: i64, n: 
     }
 }
 
-/// `ctx.setdefault("map-words", {})[w] = v`.
+/// A word of the map's, which make_args writes over the map global's.
 pub fn set_map_word(ctx: &mut Ctx, w: i64, v: i64) {
     match ctx.map_words.iter_mut().find(|e| e.0 == w) {
         Some(e) => e.1 = v,

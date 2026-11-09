@@ -1,4 +1,4 @@
-//! engine_windows.py: engine timers and window geometry, as their constructors and setters
+//! Engine timers and window geometry, as their constructors and setters
 //! leave them. The timer's API handles are opaque; its object and intervals come from
 //! timer_configure_callback/method and start/stop (0x00620500 onward).
 
@@ -21,10 +21,10 @@ const POINT_AFTER_BUTTONS: [&str; 2] = ["window_route_left_down", "window_route_
 // engine_shutdown has released jgl's screen surface.
 const SHUTDOWN_REACHED: [&str; 3] = ["window_unregister_root", "windows_update", "windows_refresh_clips"];
 
-/// The `ctx` keys of the windows' worlds.
+/// What the kinds of the windows' worlds tell each other.
 #[derive(Default)]
 pub struct Keys {
-    /// `ctx.setdefault`'s: drawn at every call, kept from the first.
+    /// Drawn at every call, kept from the first.
     scroll_width: Option<i64>,
     pub tree_targets: Vec<i64>,
     pub dispatch_initial: i64,
@@ -49,7 +49,7 @@ pub fn keys<'a>(cx: &'a mut Cx) -> &'a mut Keys {
     cx.ctx.get_or_insert_with(Keys::default)
 }
 
-/// `ctx`'s window manager's world: `"window-manager-roots" in ctx` is whether it is made.
+/// The window manager's world, once it is made.
 #[derive(Clone)]
 pub struct Manager {
     pub roots: Vec<i64>,
@@ -64,14 +64,13 @@ fn manager_of(cx: &Cx) -> Manager {
     cx.ctx.get::<Manager>().unwrap().clone()
 }
 
-/// `ctx.setdefault("window-scroll-width", rng.choice((10, 20)))`: the draw comes whether set or
-/// not, as an argument's does.
+/// The scroll bars' width: the draw comes whether it is set or not.
 pub fn scroll_width(cx: &mut Cx) -> i64 {
     let drawn = cx.rng.choice(&[10, 20]);
     *keys(cx).scroll_width.get_or_insert(drawn)
 }
 
-/// `_window`: a window tree of `edge` or a random number of children below its root, and one of
+/// A window tree of `edge` or a random number of children below its root, and one of
 /// its windows.
 pub fn window(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let bar_width = scroll_width(cx);
@@ -187,7 +186,7 @@ fn append_order(cx: &mut Cx, a: i64, order: &mut Vec<i64>) {
     }
 }
 
-/// `_manager`: the window manager's roots, of a count that the caller has drawn.
+/// The window manager's roots, of a count that the caller has drawn.
 pub fn manager(cx: &mut Cx, edge: Option<usize>) -> R<()> {
     if cx.ctx.get::<Manager>().is_some() {
         return Ok(());
@@ -230,7 +229,7 @@ pub fn manager(cx: &mut Cx, edge: Option<usize>) -> R<()> {
     Ok(())
 }
 
-/// The slots of the pointer dispatch's windows, which `_route_target` adds to.
+/// The slots of the pointer dispatch's windows, which the window-route kinds' targets add to.
 pub const POINTER_SLOTS: Slots = &[
     (0x30, "window_region_handled"), (0x34, "window_region_handled"), (0x38, "window_region_handled"), (0x3C, "window_region_handled"),
     (0x40, "window_region_handled"), (0x44, "window_region_handled"), (0x48, "window_region_handled"), (0x4C, "window_region_handled"),

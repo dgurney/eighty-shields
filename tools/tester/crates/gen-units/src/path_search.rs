@@ -1,7 +1,7 @@
-//! path_search.py: the path search's movement cost (civ3/game/path_search.cpp). gen_overrides registers
+//! The path search's movement cost (civ3/game/path_search.cpp). Core registers
 //! the kinds among its combined ones, whose edge cases combine:
 //!
-//! - path-net: the trade network (trade_net.h) of a units' world (unit_queries.py's query-unit), which
+//! - path-net: the trade network (trade_net.h) of a units' world (unit_queries' query-unit), which
 //!   the kind makes: its map width mostly the map's, and among the edge cases a little more and 0. The
 //!   world gains what the movement cost reads beyond the units' queries: its units' vtables, whose
 //!   is_enemy_of_player (0x3c) is the callback thiscall2, mostly not automated, and on the unit's tile
@@ -14,7 +14,7 @@
 //!   percent) and whose terrains are mostly passable; and the tiles' territories, mostly of the first
 //!   players or none, and always of one of the 32, and their terrains, a third of them water. Its wonders
 //!   include those of safe sea travel, and its unit types the abilities of moving and sinking that the
-//!   cost asks about (unit_queries.py);
+//!   cost asks about (unit_queries);
 //! - path-search-net: the same for the search, with its arrays (the kept pair and the other the same two)
 //!   and their next free records, its width the map's and the reset key, so the search clears the arrays;
 //! - path-x, path-y: a place on the map, the unit's or any (with a city there for a search along roads,
@@ -24,7 +24,7 @@
 //! - path-goal-x, path-goal-y: the search's destination: any place on the map, else the start or none (-1,
 //!   -1);
 //!
-//! (a place off the map only for an input that real games' callers pass so, ranges.recorded_outside's
+//! (a place off the map only for an input that real games' callers pass so, ranges::recorded_outside's
 //! negative values);
 //! - path-walker: a unit's path of random bytes and its length, around its 0x100 bytes;
 //! - path-unit: the world's unit, another unit of its world or none (0);
@@ -142,7 +142,6 @@ const ORDER: &[&str] = &[
     "path-steps",
 ];
 
-/// `ctx["path"]`.
 struct Path {
     steps: i64,
     /// Whether it is a search's net, which has its arrays.
@@ -258,7 +257,7 @@ fn make_net(cx: &mut Cx, edge: Option<usize>, search: bool) -> Result<i64, GenEr
 
     // The first players' wars, treaties and relations, where `players` has them and at their named globals,
     // which the tester may keep apart: the code reads the treaties at both. Wars and treaties are both ways,
-    // and none with itself (invariants.relations): a right of passage now and then, a pact (bits 1 and 4) at
+    // and none with itself (invariants::relations): a right of passage now and then, a pact (bits 1 and 4) at
     // random, as real games' (never both: their values are 0 to 4 and 6).
     let wars = invariants::mutual(cx.rng, &mut |rng| rng.choice(&[0, 0, 1]), OTHERS as usize, 0, None, 0);
     let treaties = invariants::mutual(

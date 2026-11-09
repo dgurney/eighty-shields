@@ -1,6 +1,5 @@
-//! The overrides suite (gen_overrides.py): an override's arguments become states,
-//! and the states with the copies of the original become tests. PORTING.md's
-//! addendum in crates/gen says how module crates add to it.
+//! The overrides suite: an override's arguments become states, and the states with the
+//! copies of the original become tests. ADDING.md says how module crates add to it.
 
 pub mod generate;
 pub mod heap;

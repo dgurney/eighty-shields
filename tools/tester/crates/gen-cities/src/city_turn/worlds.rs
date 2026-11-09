@@ -1,5 +1,5 @@
 //! The worlds over a phase-player's: what its government, plague, diplomacy, deals, units, attitude,
-//! espionage and the value of a deal read (city_turn.py's *_world functions).
+//! espionage and the value of a deal read.
 
 use super::*;
 use civ3_gen::harness::M32;
@@ -11,7 +11,7 @@ use civ3_gen_world::world;
 // What its government reads (#195): the GOVT records' resettlement and tech, the scenario's count of them and
 // the RULE's golden age, the player's mobilization, weariness by player, at_war, treaties, relations (the 14th
 // by player), scientific age and turns of a lost capital, its vtable's best government, the airbases' list and
-// its objects (unit_commands.py's).
+// its objects (unit_commands').
 pub const GOV_RESETTLE: i64 = 0x28;
 pub const GOV_TECH: i64 = 0x1B8;
 pub const SCENARIO_GOVERNMENTS: i64 = 0x8A0;
@@ -266,7 +266,7 @@ pub fn reviewer_world(cx: &mut Cx, k: i64, player: i64, base: i64, n: i64) -> R<
     cx.st.write32(game + GAME_HUMANS, humans);
     let v = cx.rng.choice(&[0u8, 0, 0, 1]);
     cx.st.write(game + GAME_OFFLINE_MP, &[v]);
-    // Its contact with each is the other's with it (invariants.relations).
+    // Its contact with each is the other's with it (invariants::relations).
     let row: Vec<i64> = (0..32).map(|_| cx.rng.choice(&[1, 1, 1, 0, 0x21, 3, 5, 0x11])).collect();
     let rng = &mut *cx.rng;
     invariants::row_both_ways(cx.st, cx.places["players"], k as usize, PLAYER_CONTACT, &row, &mut || rng.choice(&[0, 0, 0x20, 8]), invariants::CONTACT, 4);
@@ -335,7 +335,7 @@ pub fn game_setup_list(cx: &mut Cx) -> R<()> {
     Ok(())
 }
 
-/// The scenario's flavours as its reader leaves them (biq.py's FLAV object): up to 7, each with a relation to every
+/// The scenario's flavours as its reader leaves them (biq's FLAV object): up to 7, each with a relation to every
 /// one, a value up to 100, which the affinities read without checks.
 pub fn game_flavors(cx: &mut Cx) -> R<i64> {
     let n = cx.rng.choice(&[0, 3, 7, 7]);
@@ -362,13 +362,13 @@ pub fn game_flavors(cx: &mut Cx) -> R<i64> {
 pub fn negotiator_world(cx: &mut Cx, k: i64, units: &[i64]) -> R<()> {
     let players = cx.places["players"];
     let scenario = cx.places.get("scenario").copied();
-    // Of the GOVT records the world has (government_world's count, which the governments index: invariants.players).
+    // Of the GOVT records the world has (government_world's count, which the governments index: invariants::players).
     let govs = match scenario.and_then(|s| cx.st.read_word32(s + SCENARIO_GOVERNMENTS)) {
         Some(v) => GOVS.min(v),
         None => GOVS,
     };
     let first_four: Vec<usize> = (0..cq::PLAYERS as usize).collect();
-    // Contact both ways (invariants.relations), the other bits each side's.
+    // Contact both ways (invariants::relations), the other bits each side's.
     let contacts = invariants::contacts(cx.rng, &mut |rng| rng.choice(&[0, 0, 8, 0x10, 0x20, 0x30]), 5. / 8., invariants::PLAYERS);
     invariants::toward(cx.st, players, PLAYER_CONTACT, &contacts, &first_four, 4);
     for j in 0..cq::PLAYERS {
@@ -475,7 +475,7 @@ pub fn negotiator_world(cx: &mut Cx, k: i64, units: &[i64]) -> R<()> {
 pub fn diplomacy_world(cx: &mut Cx) -> R<()> {
     let q = query(cx.ctx).clone();
     let players = cx.places["players"];
-    // As many landmasses as the map's tiles are on (world.world_tile's two), or more.
+    // As many landmasses as the map's tiles are on (world::world_tile's two), or more.
     let landmasses = cx.rng.choice(&[2, 2, 3]);
     turn(cx.ctx).landmasses = landmasses;
     if let Some(&at) = cx.places.get("map_landmass_count") {
@@ -503,7 +503,7 @@ pub fn diplomacy_world(cx: &mut Cx) -> R<()> {
         let embassy: Vec<u8> = (0..32).map(|o| u8::from(j != 0 && o != 0 && o != j && cx.rng.random() < embassy_chance)).collect();
         let spy = choice_bytes(cx.rng, 1, &[0, 0, 0, 1], 32);
         let db0 = choice_bytes(cx.rng, 4, &[0, 0, 0x1FF, 0x200, 0x240], 32);
-        // Wars and treaties both ways, none with itself (invariants.relations).
+        // Wars and treaties both ways, none with itself (invariants::relations).
         let at_war = &wars[j as usize];
         let treaty = le_words(treaties[j as usize].iter().copied());
         // Alliances and embargoes against each, by the players' bits.
@@ -678,7 +678,7 @@ pub fn espionage_world(cx: &mut Cx, k: i64, player: i64) -> R<i64> {
         cx.st.write32(a + cq::CITY_CITIZENS, (last_citizen(&data) + 1).max(1));
     }
     // The others' capitals, which the starts set missions up against: one of the player's own cities that the city list
-    // has (invariants.cities), or none for a player without cities, out of the game. A start's target is another that
+    // has (invariants::cities), or none for a player without cities, out of the game. A start's target is another that
     // has one (spy-target), as the game offers no other: a world whose cities are all the spy's owner's or the
     // barbarians' gives one that is not its own city another player.
     let listed: Vec<i64> = if q.listed.is_empty() { vec![0] } else { q.listed.clone() };
@@ -1101,7 +1101,7 @@ pub fn trade_list(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     for i in 0..n {
         let mut kind = if rng.random() < 0.95 { rng.randrange_to(11) } else { rng.choice(&[11, -1]) };
         let other = rng.randrange_to(cq::PLAYERS);
-        // Python's dict of the sub-kinds draws them all, whichever the kind, and the default of its get.
+        // All the sub-kinds are drawn, whichever the kind, and the one of a kind with none.
         let by_kind = [
             rng.choice(&[0, 1, 2, 2, 3]),
             other,
@@ -1150,7 +1150,7 @@ pub fn government_world(cx: &mut Cx, k: i64, player: i64) -> R<()> {
     let q = query(cx.ctx).clone();
     let scenario = cx.places["scenario"];
     let players = cx.places["players"];
-    // The GOVT records, now and then only as many as the players' governments need (invariants.players: a player's
+    // The GOVT records, now and then only as many as the players' governments need (invariants::players: a player's
     // government is a record's).
     let held = 1 + (0..cq::PLAYERS).map(|j| read32(cx.st, players + cq::PLAYER_SIZE * j + cq::PLAYER_GOVERNMENT.0)).max().expect("players");
     let v = if cx.rng.random() < 0.9 { GOVS } else { held };
@@ -1202,7 +1202,7 @@ pub fn government_world(cx: &mut Cx, k: i64, player: i64) -> R<()> {
     cx.st.write32(player + PLAYER_CAPITAL_LOSS, v);
     let bytes = choice_bytes(cx.rng, 4, &[0, 0, 1, 19, 30, 31, 100, -1, 2000], 32);
     cx.st.write(player + PLAYER_WEARINESS, &bytes);
-    // Its treaties with each are the other's with it, and wars are both ways, none with itself (invariants.relations).
+    // Its treaties with each are the other's with it, and wars are both ways, none with itself (invariants::relations).
     let row: Vec<i64> = (0..32)
         .map(|_| {
             let word = cx.rng.getrandbits(32);
@@ -1227,7 +1227,7 @@ pub fn government_world(cx: &mut Cx, k: i64, player: i64) -> R<()> {
         let mut obj = Sparse::new(AIRBASE_SIZE as usize);
         let owner = if cx.rng.random() < 0.6 { k } else { cx.rng.randrange_to(cq::PLAYERS) };
         obj.put(AIRBASE_OWNER as usize, &[owner as u8]);
-        // Placed only where it is kept: Python's conditional draws its test first.
+        // Placed only where it is kept: the test is drawn first.
         items.push(if cx.rng.random() < 0.1 { 0 } else { place_sparse(cx, &obj)? + UNIT_ITEM });
     }
     list_of(cx, "airbase_list", &items)
@@ -1337,7 +1337,7 @@ pub fn plague_world(cx: &mut Cx, q: &CityQuery) -> R<()> {
             obj.put_u32((UNIT_ITEM + 4) as usize, i);
             let owner = cx.rng.randrange_to(cq::PLAYERS);
             obj.put(AIRBASE_OWNER as usize, &[owner as u8]);
-            // Placed only where it is kept: Python's conditional draws its test first.
+            // Placed only where it is kept: the test is drawn first.
             items.push(if cx.rng.random() < 0.1 { 0 } else { place_sparse(cx, &obj)? + UNIT_ITEM });
         }
         list_of(cx, "colony_list", &items)?;

@@ -1,5 +1,4 @@
-//! gen_overrides.REACHED_INPUTS, REACHED_KINDS and REACHED_ARGS: values outside
-//! the record that the game reaches all the same, each with how. Each why is the
+//! Values outside the record that the game reaches all the same, each with how. Each why is the
 //! evidence: keep it with its entry.
 
 use crate::registry::Registry;
@@ -14,7 +13,7 @@ pub fn input(w: &str) -> Option<&'static str> {
         "g:multiplayer_state" => "a network game's state (civ3/net/multiplayer.cpp)",
         "g:mp_object+0x3a268" => "a network game's queue of messages (civ3/game/animation_queue.cpp)",
         "g:mp_object+0x6a268" => "a network game's queue of moves (civ3/game/animation_queue.cpp)",
-        "g:language" => "a localized install's language (the cities' \"New\" in its tongue, unit_move.py's NEW_LABELS)",
+        "g:language" => "a localized install's language (the cities' \"New\" in its tongue, unit_move.rs's NEW_LABELS)",
         "g:game+0x28" => "the debug mode's bits (game.h's debug_bits; city_founding.cpp, combat_units.cpp)",
         "g:save_major" => "an older save's format, which the load reads (civ3/game/city.cpp, player.cpp: the save version's checks)",
         "g:save_minor" => "an older save's format, which the load reads (civ3/game/city.cpp, player.cpp: the save version's checks)",

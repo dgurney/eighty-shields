@@ -24,9 +24,9 @@ pub fn discover(game_dir: &str, exe: &str) -> Res<Program> {
     Ok(prog)
 }
 
-/// `harness.check_warnings`' question of a warning of a flag's read, which only
-/// the lifter's blocks can answer: the mnemonic of what last set the flag (or
-/// was a call) before the read, in its block.
+/// What the tester's check of the warnings asks of a warning of a flag's read,
+/// which only the lifter's blocks can answer: the mnemonic of what last set the
+/// flag (or was a call) before the read, in its block.
 fn flag_provider(prog: &Program, warning: &str) -> String {
     fn hex8(s: &str) -> Option<u32> {
         if s.len() != 8
@@ -101,17 +101,16 @@ pub struct LiftRequest {
     pub flag_bug: FlagBug,
 }
 
-/// What Build.lift gives: the warnings, each with the mnemonic that
-/// `harness.check_warnings` asks of its flag read ("" for others), and the lifted
-/// functions by entry, in address order.
+/// What a lift gives: the warnings, each with the mnemonic that the tester's check
+/// of them asks of its flag read ("" for others), and the lifted functions by entry,
+/// in address order.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Lifted {
     pub warnings: Vec<(String, String)>,
     pub funcs: Vec<(u32, String)>,
 }
 
-/// Lifts assembled snippets: the same functions, in the same order, with the same
-/// warnings, as Build.lift. On the calling thread's rayon pool.
+/// Lifts assembled snippets, on the calling thread's rayon pool.
 pub fn lift_tests(code: &[u8], request: &LiftRequest) -> Res<(Lifted, Program)> {
     let size = (code.len() as u32 + 0xFFF) & !0xFFF;
     let mut mem = code.to_vec();

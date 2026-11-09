@@ -1,4 +1,5 @@
-//! `Random` against what CPython 3.14's gave (pyrandom_fixture.py).
+//! `Random` against random.txt, recorded draws of this generator: each line a seed,
+//! or a draw with its arguments and what it gave.
 
 use civ3_gen::random::Random;
 

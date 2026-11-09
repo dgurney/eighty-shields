@@ -1,5 +1,5 @@
 //! What the rest of the crate shares: its error, a map that keeps its first
-//! insertion's order, and what stands in for Python's formatting.
+//! insertion's order, and the formatting of its messages and reports.
 
 use std::fmt;
 use std::hash::Hash;
@@ -113,7 +113,7 @@ impl<K: Hash + Eq + Clone, V> FromIterator<(K, V)> for OrdMap<K, V> {
     }
 }
 
-/// `f"{n:,}"`.
+/// `n` with a comma between each three digits.
 pub fn commas(n: i64) -> String {
     let digits = n.unsigned_abs().to_string();
     let mut out = String::with_capacity(digits.len() + digits.len() / 3 + 1);
@@ -129,18 +129,20 @@ pub fn commas(n: i64) -> String {
     out
 }
 
-/// `f"{n:+d}"`.
+/// `n` with its sign, + too.
 pub fn signed(n: i64) -> String {
     format!("{n:+}")
 }
 
-/// The order Python iterates a set of integers in, given the order they were
-/// added: discovery's scan builds the functions a new one calls in that order,
-/// and which become entries depends on what was built before them.
-pub fn python_set_order(items: &[u32]) -> Vec<u32> {
+/// The order an open-addressing hash set of integers iterates in, given the order
+/// they were added. It is kept because it fixes the order functions are discovered
+/// in, and so the generated code: discovery's scan builds the functions a new one
+/// calls in this order, and which become entries depends on what was built before
+/// them.
+pub fn open_addressing_order(items: &[u32]) -> Vec<u32> {
     const LINEAR_PROBES: usize = 9;
     const PERTURB_SHIFT: usize = 5;
-    // setobject.c's table, with 0 as an empty slot: code addresses are not 0.
+    // The table has 0 as its empty slot: code addresses are not 0.
     fn insert_clean(table: &mut [u32], key: u32) {
         let mask = table.len() - 1;
         let mut perturb = key as usize;
@@ -204,8 +206,7 @@ pub fn python_set_order(items: &[u32]) -> Vec<u32> {
     table.into_iter().filter(|k| *k != 0).collect()
 }
 
-/// The root of the checkout this binary was built from, as Python's modules
-/// found theirs from `__file__`; `CIV3R_RECOMP_ROOT` names another.
+/// The root of the checkout this binary was built from; `CIV3R_RECOMP_ROOT` names another.
 pub fn repo_root() -> std::path::PathBuf {
     if let Some(r) = std::env::var_os("CIV3R_RECOMP_ROOT") {
         return r.into();
@@ -228,12 +229,12 @@ pub fn data_dir() -> std::path::PathBuf {
     repo_root().join("tools").join("tester").join("data")
 }
 
-/// A path as Python's messages print it.
+/// A path as the messages print it.
 pub fn path_str(p: &std::path::Path) -> String {
     p.to_string_lossy().into_owned()
 }
 
-/// `str(OSError)`, which the reports' commands print as their error.
+/// An I/O error with its number and path, which the reports' commands print as their error.
 pub fn os_error(e: &std::io::Error, path: &str) -> RecompileError {
     let text = e.to_string();
     let text = text.split(" (os error").next().unwrap_or(&text);
@@ -251,15 +252,14 @@ pub fn read_text(path: &str) -> Res<String> {
     std::fs::read_to_string(path).map_err(|e| os_error(&e, path))
 }
 
-/// What `os.path.basename` gives of either kind of separator's path in the
-/// module's name (`registers.to_json` normalises first).
+/// The last part of a path, after the last `/` or the host's separator.
 pub fn basename(path: &str) -> &str {
     path.rsplit(['/', std::path::MAIN_SEPARATOR])
         .next()
         .unwrap_or(path)
 }
 
-/// `os.path.splitext(os.path.basename(p))[0]`.
+/// The last part of a path without its extension; a name's leading dots start none.
 pub fn stem(path: &str) -> &str {
     let b = basename(path);
     match b.rfind('.') {
@@ -268,8 +268,8 @@ pub fn stem(path: &str) -> &str {
     }
 }
 
-/// `textwrap.wrap(text, width, initial_indent=indent, subsequent_indent=indent)`
-/// for text of words without hyphens or tabs.
+/// The words of `text` in lines of at most `width` bytes, each starting with
+/// `indent`; a longer word has a line of its own.
 pub fn wrap(text: &str, width: usize, indent: &str) -> Vec<String> {
     let mut lines = Vec::new();
     let mut line = String::new();
@@ -290,7 +290,7 @@ pub fn wrap(text: &str, width: usize, indent: &str) -> Vec<String> {
     lines
 }
 
-/// `fnmatch.fnmatchcase`.
+/// Whether `name` matches a shell pattern (`*`, `?`, `[a-c]`, `[!a]`), case included.
 pub fn fnmatch(name: &str, pattern: &str) -> bool {
     fn set(p: &[char], c: char) -> Option<(bool, usize)> {
         let mut k = 1;
@@ -368,16 +368,16 @@ mod tests {
 
     #[test]
     fn small_set_orders() {
-        // What CPython 3.14 gives for these: list({...}) after adding them in turn.
-        assert_eq!(python_set_order(&[3, 1, 2]), [1, 2, 3]);
-        assert_eq!(python_set_order(&[9, 1]), [9, 1]);
-        assert_eq!(python_set_order(&[1, 9, 1]), [1, 9]);
+        // These orders fix the generated code: a change here changes the order of discovery.
+        assert_eq!(open_addressing_order(&[3, 1, 2]), [1, 2, 3]);
+        assert_eq!(open_addressing_order(&[9, 1]), [9, 1]);
+        assert_eq!(open_addressing_order(&[1, 9, 1]), [1, 9]);
         assert_eq!(
-            python_set_order(&[0x67ed9f, 0x506936, 0x57023e, 0x61fc2c, 0x41eb38, 0x5ddcc2]),
+            open_addressing_order(&[0x67ed9f, 0x506936, 0x57023e, 0x61fc2c, 0x41eb38, 0x5ddcc2]),
             &[0x5ddcc2, 0x61fc2c, 0x506936, 0x41eb38, 0x57023e, 0x67ed9f]
         );
         assert_eq!(
-            python_set_order(&[
+            open_addressing_order(&[
                 0x50007a, 0x436190, 0x4a19da, 0x474ec4, 0x57db76, 0x5e153a, 0x4fd7d9, 0x586e56,
                 0x62dcfa, 0x4696bf, 0x64cb73, 0x500508, 0x40e6dc, 0x4deee6, 0x5a2f25, 0x51f30a,
                 0x4bb720, 0x58fc8a, 0x4a46f4, 0x44aa87
@@ -389,7 +389,7 @@ mod tests {
             ]
         );
         assert_eq!(
-            python_set_order(&[
+            open_addressing_order(&[
                 0x48f190, 0x679c1a, 0x679457, 0x5c8830, 0x482bd7, 0x4886a2, 0x402d14, 0x40670c,
                 0x4d77bb, 0x4dda71, 0x4aad64, 0x4ab7ae, 0x5293f9, 0x5422dd, 0x4cca9a, 0x6292a3,
                 0x4d2b1b, 0x4bb075, 0x4ca9aa, 0x5896bb, 0x532f5b, 0x417168, 0x572dbc, 0x5a9dd4,

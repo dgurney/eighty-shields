@@ -1,4 +1,4 @@
-//! dates.py: the game's dates and the time scale they are counted on
+//! The game's dates and the time scale they are counted on
 //! (civ3/game/turn_loop.cpp, date_set_turn):
 //!
 //! - date: a Date (civ3/include/civ3/game/game.h) as a city's founding or the game's
@@ -85,7 +85,7 @@ pub fn timescale(rng: &mut Random, st: &mut State, places: &Places, edge: Option
             st.write32(a + at, units[k]);
         }
     }
-    // All three are drawn before the first is written, as Python's tuple is.
+    // All three are drawn before the first is written.
     let year = if rng.random() < 0.8 { -4000 } else { rng.choice(&[324, 1941]) };
     let month = rng.choice(&[1, 1, 12]);
     for (name, v) in [("game_setup_start_year", year), ("game_setup_start_month", month), ("game_setup_start_week", 1)] {

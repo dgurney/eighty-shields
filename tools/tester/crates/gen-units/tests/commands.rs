@@ -1,5 +1,3 @@
-//! TesterOverrides.test_command_coordinates_share_the_selected_destination in unit.py.
-
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::layout::Layout;
 use civ3_gen::random::Random;

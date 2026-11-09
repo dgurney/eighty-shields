@@ -1,4 +1,4 @@
-//! templates.py: snippets that make the effects of tested code observable.
+//! Snippets that make the effects of tested code observable.
 //! Every template starts with `popfd` (random initial flags) and ends with
 //! `ret`.
 
@@ -15,8 +15,8 @@ macro_rules! lines {
 
 pub const CLEAR_PUSHED: &str = "mov dword ptr [esp-4], 0";
 
-/// The test's next assembler-local label. The number is global, as Python's
-/// module's: the order in which tests are made decides the text.
+/// The test's next assembler-local label. The number is global: the order in
+/// which tests are made decides the text.
 pub fn label(name: &str) -> String {
     let n = LABEL.fetch_add(1, Ordering::Relaxed) + 1;
     format!(".L{name}{n}")

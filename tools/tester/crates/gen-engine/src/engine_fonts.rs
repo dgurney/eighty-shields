@@ -1,4 +1,4 @@
-//! engine_fonts.py: font objects and tables made by the engine, with jgl method contracts.
+//! Font objects and tables made by the engine, with jgl method contracts.
 
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::pack::{pack, unpack1};
@@ -24,7 +24,7 @@ pub fn guests() -> Vec<&'static str> {
 const FONT_SLOTS: Slots = &[(4, "font_make_file"), (8, "font_make"), (0x10, "font_measure")];
 const OWNER_SLOTS: Slots = &[(0, "drawing_ok1")];
 
-/// The `ctx` keys of the kinds.
+/// What the kinds of a state tell each other.
 #[derive(Default)]
 struct Keys {
     text_length: i64,
@@ -80,8 +80,7 @@ fn callbacks() -> Vec<(String, Guest)> {
     ]
 }
 
-/// `font` with what Python's defaults leave out: its tables, and whether it has its jgl font;
-/// `None` for one drawn.
+/// A font of its tables and whether it has its jgl font; `None` for those drawn.
 fn font_with(cx: &mut Cx, tables: Option<(i64, i64)>, force_live: Option<bool>) -> R<i64> {
     let address = place(cx, 0x20)?;
     let live = match force_live {
@@ -102,17 +101,15 @@ fn font_with(cx: &mut Cx, tables: Option<(i64, i64)>, force_live: Option<bool>) 
     Ok(address)
 }
 
-/// `font(rng, lay, st, guests)`.
 pub fn font(cx: &mut Cx) -> R<i64> {
     font_with(cx, None, None)
 }
 
-/// `font(rng, lay, st, guests, force_live=True)`.
+/// A font with its jgl font.
 pub fn font_live(cx: &mut Cx) -> R<i64> {
     font_with(cx, None, Some(true))
 }
 
-/// `world`.
 pub fn world(cx: &mut Cx, pool_count: i64) -> R<drawing::World> {
     let w = drawing::world(cx)?;
     if w.font_pool {

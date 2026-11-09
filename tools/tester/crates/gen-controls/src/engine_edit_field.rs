@@ -1,4 +1,4 @@
-//! engine_edit_field.py: the edit field's and the text field group's states
+//! The edit field's and the text field group's states
 //! (civ3/ui/edit_field.cpp).
 //!
 //! - edit-field: an edit field (0x19a4 bytes) as its creation and its text's setter leave it: its
@@ -26,10 +26,10 @@ const GROUP_SIZE: i64 = 0x88;
 const LIMITS: [i64; 5] = [0x1F, 0x3F, 1, 8, 0x104];
 const WORDS: &[u8] = b"Leonardo da Vinci of the Roman Empire, a name the player typed ";
 
-/// The `ctx` keys of the kinds.
+/// What the kinds of a state tell each other.
 #[derive(Default)]
 struct Keys {
-    /// `ctx["edit-field"]`: its address, buffer, text's length and limit.
+    /// Its address, buffer, text's length and limit.
     field: (i64, i64, i64, i64),
     line_count: i64,
     group_count: i64,

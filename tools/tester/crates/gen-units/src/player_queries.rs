@@ -1,7 +1,7 @@
-//! player_queries.py: the players' queries of techs and wonders (civ3/game/player_queries.cpp).
-//! gen_overrides registers the kinds among its combined ones, whose edge cases combine:
+//! The players' queries of techs and wonders (civ3/game/player_queries.cpp).
+//! Core registers the kinds among its combined ones, whose edge cases combine:
 //!
-//! - query-player: the address of a player (world.PLAYER) of random bytes but its id, government
+//! - query-player: the address of a player (world::PLAYER) of random bytes but its id, government
 //!   and small wonders' cities, with the rules and the game state its queries read, which the
 //!   kind writes to their named globals: the scenario's TECH count and records, and its BLDG count
 //!   and records, of a few or none each (QUERY_WORLDS); the game's masks of the players that know
@@ -29,7 +29,7 @@ use civ3_gen_world::cx::Cx;
 use civ3_gen_world::world::PLAYER;
 
 // The worlds of the edge states: tech count, building count and the city list's last slot. A
-// section's count is never negative (invariants.scenario_sections).
+// section's count is never negative (invariants::scenario_sections).
 const QUERY_WORLDS: [(i64, i64, i64); 7] = [(4, 6, 7), (0, 0, 7), (1, 1, 0), (4, 6, 3), (4, 6, 1), (4, 6, M32), (8, 12, 15)];
 const WONDER_FLAGS_CALLED: [i64; 13] = [1, 2, 4, 8, 16, 32, 64, 128, 512, 2048, 4096, 8192, 16384];
 const SMALL_FLAGS_CALLED: [i64; 9] = [1, 2, 4, 8, 16, 32, 64, 128, 256];
@@ -65,7 +65,7 @@ pub const CITY_SIZE: i64 = 0x2C;
 pub const CITY_ITEM: i64 = 0x1C;
 pub const CITY_OWNER: i64 = 0x28;
 
-/// `ctx["query"]` of a query-player's world.
+/// The query of a query-player's world.
 pub struct PlayerWorld {
     pub player: i64,
     pub techs: i64,
@@ -130,7 +130,7 @@ fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<PlayerWorld, GenError>
             items.push((-1, 0));
         } else {
             let mut city = Sparse::new(CITY_SIZE as usize);
-            // The player's, else another of the 32 (invariants.city_record).
+            // The player's, else another of the 32 (invariants::city_record).
             let owner = if cx.rng.random() < 0.6 { pid } else { cx.rng.randrange_to(32) };
             city.put(CITY_OWNER as usize, &[owner as u8]);
             let a = place_sparse(cx, &city)?;

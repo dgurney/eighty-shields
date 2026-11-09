@@ -1,5 +1,4 @@
-//! gen_overrides.Layout: disjoint placements in the data region, with its
-//! random draws exactly Python's.
+//! Disjoint placements in the data region, drawn from the state's stream.
 
 use crate::harness::{GenError, BIG, DATA, DATA_SIZE, FIXED_SLOTS_END};
 use crate::random::Random;
@@ -7,8 +6,8 @@ use crate::random::Random;
 pub const DATA_END: i64 = DATA + DATA_SIZE;
 pub const WIDE_ROOM: i64 = 0x80000;
 
-/// Disjoint placements in the data region, and with `wide` (a test of
-/// WIDE_KINDS, Test.big) in the first WIDE_ROOM bytes of the BIG region once
+/// Disjoint placements in the data region, and with `wide` (a test of a wide
+/// kind, `Test::big`) in the first WIDE_ROOM bytes of the BIG region once
 /// the data region is full, and in the next WIDE_ROOM bytes for an object
 /// that the first have no room left for.
 pub struct Layout {
@@ -48,18 +47,18 @@ impl Layout {
         }
     }
 
-    /// `lay.used`: the spans in the order they were taken.
+    /// The spans in the order they were taken.
     pub fn used(&self) -> &[(i64, i64)] {
         &self.used
     }
 
-    /// `lay.used.append(span)`: a strided record's part, or a block's object.
+    /// Takes a span: a strided record's part, or a block's object.
     pub fn push_span(&mut self, span: (i64, i64)) {
         self.used.push(span);
         self.dirty = true;
     }
 
-    /// `del lay.used[n:]`: a speculative placement taken back.
+    /// Drops the spans from the n-th on: a speculative placement taken back.
     pub fn truncate(&mut self, n: usize) {
         self.used.truncate(n);
         self.dirty = true;
@@ -186,7 +185,6 @@ impl Layout {
         Ok(lo)
     }
 
-    /// `lay.place(size, align)`.
     #[inline]
     pub fn place(&mut self, rng: &mut Random, size: i64, align: i64) -> Result<i64, GenError> {
         self.place_at(rng, size, align, None)
@@ -235,7 +233,7 @@ mod tests {
         }
     }
 
-    // The first fit as Python had it before its index: from the base, past one placement
+    // The first fit without the index: from the base, past one placement
     // after another in their order, as long as this one is taken.
     fn original(lay: &mut Layout, base: i64, end: i64, size: i64, align: i64) -> Option<i64> {
         let mut lo = (base + if base == DATA { FIXED_SLOTS_END } else { 0x100 }) | align;

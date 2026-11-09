@@ -1,5 +1,5 @@
-//! The makers of engine_controls.py that the windows' kinds call: its region maps, rectangles
-//! and scroll bars. The crate of the controls sits above this one, so it takes them from here.
+//! The makers of region maps, rectangles and scroll bars that the windows' kinds call. The crate
+//! of the controls sits above this one, so it takes them from here.
 //!
 //! Regions are appended by surface markup and popup layout (0x005fe8d0, 0x00610df0), through
 //! region_map_add (0x0060f150). They may overlap; the last one wins. Queries come from mouse
@@ -11,11 +11,11 @@ use civ3_gen_world::cx::Cx;
 
 use crate::common::{d, entry, place, words, R};
 
-/// `ctx["engine-region-query"]`, of the last map made.
+/// The query of the last map made.
 pub struct RegionQuery(pub i64, pub i64);
-/// `ctx["engine-rect-query"]`, of the last rectangle made.
+/// The query of the last rectangle made.
 pub struct RectQuery(pub i64, pub i64);
-/// `ctx["engine-scroll-bounds"]`, of the last bar made.
+/// The bounds of the last bar made.
 pub struct ScrollBounds(pub i64, pub i64);
 
 /// Which `engine-regions` kind: the plain map, or the map as its clear, its add or its growth

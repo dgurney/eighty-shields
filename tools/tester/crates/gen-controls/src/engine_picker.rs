@@ -1,4 +1,4 @@
-//! engine_picker.py: the picker's states (civ3/ui/picker.cpp).
+//! The picker's states (civ3/ui/picker.cpp).
 //!
 //! - picker: a picker as its constructor, its creation and its adds leave it: its flags, its choice,
 //!   its popup (its form's vtable and its choices' vbtable, whose list part's rows are a name list), its
@@ -46,10 +46,9 @@ pub const DROP_FORM: i64 = DROP_VBPTR + 0x64;
 const DROP_PART: i64 = DROP_VBPTR + 0x5DC;
 const ROWS: i64 = 0xC0;
 pub const NAMES: [&[u8]; 4] = [b"Rome", b"Very Large", b"Regent", b"x"];
-/// `_GUESTS`.
 pub const GUESTS: &[&str] = &["thiscall0", "thiscall1", "picker_surface_width", "picker_surface_height"];
 
-/// `ctx["picker-ids"]`.
+/// The picker's ids.
 pub struct Ids(pub Vec<i64>);
 
 fn callbacks() -> Vec<(String, Guest)> {

@@ -1,4 +1,4 @@
-//! ini_file.py: the engine's INI file (civ3/engine/ini_file.cpp), the object whose path its
+//! The engine's INI file (civ3/engine/ini_file.cpp), the object whose path its
 //! reads take, of its folder and its name, and its section.
 //!
 //! - ini-file: the file, its folder null (the current directory's copy is made then), empty

@@ -1,4 +1,4 @@
-//! engine_text_fields.py: the text reader's fields and buffers, the key indexes' objects and the string
+//! The text reader's fields and buffers, the key indexes' objects and the string
 //! pool, as the game makes them (civ3/engine/text_fields.cpp).
 //!
 //! A reader's line is what read_line leaves: at most 0x1fe bytes, trimmed, of the game's text files'
@@ -44,7 +44,7 @@ const SCRIPT_LINES: [&[u8]; 16] = [
     b"comment ; x", b"x", b"y",
 ];
 
-/// `ctx["text-pool"]`: the pool's buffer and size.
+/// The pool's buffer and size.
 struct Pool(i64, i64);
 
 fn place_sparse(cx: &mut Cx, data: &Sparse) -> R<i64> {
@@ -131,7 +131,7 @@ fn reader_fields(cx: &mut Cx, edge: Option<usize>) -> R<Sparse> {
     Ok(data)
 }
 
-/// A pool's bytes: `<I4B5I`, of its vtable, four zero bytes and five words.
+/// A pool's bytes: its vtable, four zero bytes and five words.
 fn pool_bytes(vtable: i64, fields: [i64; 5]) -> Sparse {
     let mut data = Sparse::new(0x1C);
     data.put(0, &d(vtable));
@@ -151,7 +151,7 @@ fn pool(cx: &mut Cx, edge: Option<usize>) -> R<Sparse> {
     Ok(pool_bytes(cx.places["string_pool_vtable"], [buffer, buffer + used, size, size - used, 1]))
 }
 
-/// `struct.pack("<iI4B4I", 0, arena_vtable, 0, 0, 0, 0, 0, 0, 0, 0)`.
+/// An empty arena's bytes: a zero, its vtable, and zeros.
 fn empty_arena(cx: &Cx) -> Vec<u8> {
     let mut bytes = words(&[0, cx.places["arena_vtable"]]);
     bytes.extend_from_slice(&[0; 20]);

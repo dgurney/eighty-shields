@@ -1,4 +1,4 @@
-//! saves.py: saved games and the files compressed through PKWARE's DCL (civ3/game/save.cpp): the
+//! Saved games and the files compressed through PKWARE's DCL (civ3/game/save.cpp): the
 //! files of the stdio world made saved games of each format, compressed or not, the temporary
 //! file that compress and decompress write through, the streams the DCL's callbacks get, and the
 //! names and GUIDs that a save and a load take.
@@ -319,7 +319,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             if e == 2 {
                 return Ok(Val::Int(0));
             }
-            // Python's dict.get draws its default whether the key is there or not.
+            // The default is drawn whether it is used or not.
             let drawn = cx.rng.randbytes(GUID);
             let kept = cx.ctx.get::<Guid>().map(|g| &g.0);
             let mut g = kept.unwrap_or(&drawn).clone();

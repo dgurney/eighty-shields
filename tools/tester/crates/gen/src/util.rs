@@ -1,9 +1,9 @@
-//! What Python's dict and float give the ported code.
+//! An insertion-ordered map, and floats' shortest text and scaling.
 
 use std::collections::HashMap;
 use std::hash::Hash;
 
-/// A dict: iterates in insertion order, a second insertion keeps the first's
+/// A map that iterates in insertion order: a second insertion keeps the first's
 /// place and takes the new value.
 #[derive(Clone)]
 pub struct OrdMap<K, V> {
@@ -53,8 +53,9 @@ impl<K: Eq + Hash + Clone, V> OrdMap<K, V> {
     }
 }
 
-/// `repr(float)`: the shortest digits that read back the same value.
-pub fn float_repr(v: f64) -> String {
+/// The shortest digits that read back the same value: plain from 1e-4 to below
+/// 1e16, else with an exponent of at least two digits.
+pub fn float_text(v: f64) -> String {
     if v.is_nan() {
         return "nan".into();
     }
@@ -84,8 +85,8 @@ pub fn float_repr(v: f64) -> String {
     format!("{sign}{}{frac}e{es}{:02}", &digits[..1], exp.abs())
 }
 
-/// `math.ldexp`. Exact where the result is normal, as one multiplication by
-/// a power of two is correctly rounded; Python's OverflowError is a panic.
+/// x times 2^e. Exact where the result is normal, as one multiplication by
+/// a power of two is correctly rounded; a result too large panics.
 pub fn ldexp(x: f64, e: i64) -> f64 {
     if x == 0.0 || !x.is_finite() {
         return x;
@@ -121,10 +122,10 @@ pub fn ldexp(x: f64, e: i64) -> f64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{ldexp, float_repr};
+    use super::{ldexp, float_text};
 
     #[test]
-    fn repr_as_python() {
+    fn float_text_forms() {
         for (v, s) in [
             (0.0, "0.0"),
             (-0.0, "-0.0"),
@@ -141,7 +142,7 @@ mod tests {
             (0.1, "0.1"),
             (2.5, "2.5"),
         ] {
-            assert_eq!(float_repr(v), s);
+            assert_eq!(float_text(v), s);
         }
     }
 

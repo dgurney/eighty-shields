@@ -1,4 +1,4 @@
-//! GAME_STUBS: game functions that need the rest of the process, by name.
+//! Game functions that need the rest of the process, by name.
 
 use civ3_gen::harness::{POPUP_CHOICES_MAX, SLOT_POPUP_CHOICES, SLOT_POPUP_VTABLE};
 use crate::consts::*;
@@ -138,7 +138,7 @@ fn game_stubs_0_0(t: &mut Tables) {
     t.game("text_param_string", g(4, rl(&["ret"])).game());
     // As the game's: the start of the buffer for a label at or before it,
     // none for one past its end, else the label; where the world sets no
-    // buffer (ui.TEXT_BUFFER_MARK) and gives labels of its own, which are
+    // buffer (marks::ui::TEXT_BUFFER_MARK) and gives labels of its own, which are
     // the buffer's texts in the game, the label.
     t.game("text_buffer_check_ptr", g(1, l(&["mov eax, dword ptr [esp+4]", &format!("cmp dword ptr [{:#x}], {:#x}",
         ui::TEXT_BUFFER_MARK, ui::TEXT_BUFFER_MAGIC), "jne 6f", "cmp eax, dword ptr [ecx+8]", "ja 5f",
@@ -197,7 +197,7 @@ fn game_stubs_0_1(t: &mut Tables) {
     t.game("player_ai_tech_value", g(3, rl(&["ret 12"])).this().game());
     // Whether a player can import a resource from another: the result, but
     // where the state counts the imports a negotiation finds
-    // (city_turn.IMPORTS_LEFT), none past them, as each trade made takes its
+    // (marks::city_turn::IMPORTS_LEFT), none past them, as each trade made takes its
     // resource off what the other lacks.
     t.game("player_can_import_from", g(5, rl(&[&format!("cmp dword ptr [{:#x}], {:#x}", city_turn::IMPORTS_MARK_AT,
         city_turn::IMPORTS_MARK), "jne 5f", &format!("cmp dword ptr [{:#x}], 0", city_turn::IMPORTS_LEFT), "jg 4f",
@@ -210,7 +210,7 @@ fn game_stubs_0_1(t: &mut Tables) {
     // allow_kings): what the queue gives, but always for the worlds' first
     // two types, which stand for the Workers and the defender that every
     // civilization can build from the start in every real scenario
-    // (unit_queries.unit_types), so that a city can always build both.
+    // (unit_queries::unit_types), so that a city can always build both.
     t.game("player_can_build_unit", g(3, cat(&[&l(&[&format!("cmp dword ptr [esp+4], {}", unit_queries::STARTING),
         "jb 1f"]), &RESULT, &l(&["and eax, 1", "ret 0xc", "1:", "mov eax, 1", "ret 0xc"])])).this().game());
     t.game("player_can_build_improvement", g(2, rl(&["ret 8"])).this().game());
@@ -276,7 +276,7 @@ fn game_stubs_0_1(t: &mut Tables) {
 fn game_stubs_0_2(t: &mut Tables) {
     t.game("animator_run", g(0, rl(&["ret"])).this().game());
     // The animator's wait returns nothing its callers read, and takes no
-    // result: a pause more or fewer (known.py, the battle's) leaves the
+    // result: a pause more or fewer (known.rs, the battle's) leaves the
     // results of the calls after it as they were.
     t.game("animator_wait", g(2, l(&["xor eax, eax", "ret 8"])).this().game());
     t.game("animator_play_unit", g(3, rl(&["ret 12"])).this().game());
@@ -455,7 +455,7 @@ fn game_stubs_0_4(t: &mut Tables) {
     t.game("government_leader_title", g(2, rl(&["ret 8"])).this().game());
     // The player whose race the civilization is, by the result: one of the
     // 32, or -1 for none, as the game's search of the players gives; in the
-    // scenario map's world (map_scenario.RACE_SEARCH_AT), whose players and
+    // scenario map's world (marks::map_scenario::RACE_SEARCH_AT), whose players and
     // civilizations in play are the game's, the search itself: the first of
     // the players up to the game's last (0x144) whose race is the
     // civilization's id.
@@ -635,7 +635,7 @@ fn game_stubs_0_6(t: &mut Tables) {
     // the first list's cursor fields (0x13f0), which they leave alone, whose
     // base is at 0x24, as name_list_vbtable's, and both lists empty (their
     // counts at 0x10); and its list of choices at 0x1468 the class's five
-    // (ui.CHOICES_VBTABLES), which the inline destructors read too, in
+    // (marks::ui::CHOICES_VBTABLES), which the inline destructors read too, in
     // slots of the tester's.
     // Its vtable a table whose slot 0x170, which the text's setters call
     // (popup_set_text_key and popup_form_set_text, or their code inlined),

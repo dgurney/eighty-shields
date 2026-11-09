@@ -1,4 +1,4 @@
-//! engine_list_box_draw.py: the list box's measure and its row's draw (civ3/ui/list_box_draw.cpp).
+//! The list box's measure and its row's draw (civ3/ui/list_box_draw.cpp).
 //!
 //! - list-box-measured: a list box (engine_list_box's) as its owner leaves it for the measure: its
 //!   rows' texts (some with a part after a '|') and lines (what their adds left, at least one) and its
@@ -36,7 +36,7 @@ const NAMES: [&[u8]; 7] = [
     engine_choice_draw::NAMES[0], engine_choice_draw::NAMES[1], engine_choice_draw::NAMES[2], engine_choice_draw::NAMES[3], engine_choice_draw::NAMES[4], b"apple", b"Zebra",
 ];
 
-/// `ctx["list-box-top"]` and `ctx["list-box-row"]`.
+/// The list box's top and row.
 #[derive(Default)]
 struct Keys {
     top: i64,

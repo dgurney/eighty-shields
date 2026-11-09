@@ -1,10 +1,10 @@
-//! scenario_list.py: the scenario list (civ3/game/scenario_list.cpp): the scenario screen with
+//! The scenario list (civ3/game/scenario_list.cpp): the scenario screen with
 //! its list box, the screen's three name lists and Conquests!' search's static one, with their
 //! nodes and items, the files of the stdio world that the folders' listings find, the scenario's
 //! folders of Civilization III and Play the World, and Latest Scenario in the preferences' table.
 //!
 //! The world's names are 15 bytes at most and compared exactly, and its listings match a pattern's
-//! last component only (tests/platform/file.cpp), so that every folder's listing of "*.BIQ" finds
+//! last component only (tools/tester/platform/file.cpp), so that every folder's listing of "*.BIQ" finds
 //! the same files: the scenarios' names are short, with their extensions in upper case, the case
 //! the patterns have. The name lists' vtable holds copies of the game's fill of an item and free of
 //! its name (COPIED), which the lists' add and the search's emptying call; their nodes' and items'
@@ -103,7 +103,7 @@ const FORMAT_KEY: &[u8] = b"Prefs Format";
 const COPIED: [&str; 2] = ["name_list_fill_item", "name_list_free_item"];
 const SCREEN_GUESTS: &[(&str, Option<i64>)] = &[("thiscall0", None), ("thiscall4", None)];
 
-/// What the kinds of a state tell each other, from `ctx`'s "slist-" keys.
+/// What the kinds of a state tell each other.
 struct Lists {
     /// The BIQ files of the world, which the search lists.
     biq: Vec<Vec<u8>>,
@@ -391,7 +391,7 @@ fn latest(cx: &mut Cx, edge: Option<usize>) -> Vec<i64> {
 fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
     // An item whose name the heap cannot copy keeps a null one, which the sort and the searches
     // then read, and the C runtime's atexit needs the thread's data: neither an allocation nor
-    // TlsSetValue fails (gen_overrides.make_args).
+    // TlsSetValue fails (make_args).
     cx.ctx.allocations_hold = true;
     Ok(match k.base {
         "slist-screen" | "slist-campaign-screen" => Val::Int(screen(cx, edge, k.base == "slist-campaign-screen")?),

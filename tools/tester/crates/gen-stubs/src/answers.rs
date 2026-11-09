@@ -17,8 +17,8 @@
 
 use civ3_gen::util::OrdMap;
 
-// Where the state's memory is: the data regions and the stacks (harness.DATA to
-// harness.CODE_BASE), where every object a test makes is. A pointer that a stub
+// Where the state's memory is: the data regions and the stacks (harness::DATA to
+// harness::CODE_BASE), where every object a test makes is. A pointer that a stub
 // answers points there.
 pub const STATE_LO: i64 = 0x20000000;
 pub const STATE_HI: i64 = 0x30000000;
@@ -115,7 +115,7 @@ pub fn has_labels(body: &[String], labels: &[&str]) -> bool {
     body.iter().any(|line| line.ends_with(':') && labels.contains(&line.trim_end_matches(':')))
 }
 
-/// `f"{v:+#x}"`: Rust's would show a negative as two's complement.
+/// Hex with its sign and `0x`: Rust's would show a negative as two's complement.
 fn plus_hex(v: i64) -> String {
     if v < 0 { format!("-{:#x}", -v) } else { format!("+{v:#x}") }
 }
@@ -267,7 +267,7 @@ pub fn status(why: &'static str) -> Returns {
     one_of(&INTERFACE_ERRORS, why)
 }
 
-/// An empty `why` is the constructor's, as Python's `why or ...`.
+/// An empty `why` is the constructor's.
 pub fn this(why: &'static str) -> Returns {
     pointer(if why.is_empty() { "the object it constructs (this)" } else { why }, false)
 }
@@ -547,7 +547,7 @@ pub fn returns() -> OrdMap<&'static str, Returns> {
 }
 
 // The functions that give a C++ bool, 0 or 1 in al, of which their callers read al alone
-// (registers.py): their tests, flags and searches.
+// (gen-config's registers.rs): their tests, flags and searches.
 const BOOLS: &[&str] = &[
     "advisor_quip", "advisors_can_close", "animation_info_has", "campaign_chosen", "campaign_record_add",
     "campaign_record_all_won", "citizen_update_resistance", "city_can_conduct_espionage", "city_can_draft",
@@ -576,7 +576,7 @@ const BOOLS: &[&str] = &[
     "unit_prepare_bombard", "unit_prepare_nuke", "unit_site_unclaimed",
 ];
 
-// The answers of the callbacks that stand for one game method each (CALLBACKS), whose callers
+// The answers of the callbacks that stand for one game method each (`Tables::callbacks`), whose callers
 // read their results; the generic ones (thiscall1, ...) answer none (generic_check).
 fn callback_returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("jgl_hwnd", span(-(1 << 0x1f), MOST, "the window's handle, which only Windows reads"));

@@ -1,4 +1,4 @@
-//! heap.py: the C runtime's heap, driven by scripts of operations over a world of
+//! The C runtime's heap, driven by scripts of operations over a world of
 //! its imports (HeapAlloc and the rest as guest code), rather than states of one
 //! call: what a block's size, its neighbours and the free lists do shows over many
 //! calls. Each operation's result and the registers it leaves are noted, with a
@@ -48,7 +48,7 @@ const SCRIPT_MAX: usize = 0xF000 / OP_SIZE as usize;
 const SLOTS: i64 = BIG + 0x10000; // each operation's result
 const QUEUE: i64 = BIG + 0x20000; // the generic stubs' results (EnterCriticalSection's)
 // The heap of the stubs of malloc and free, which realloc and operator delete call
-// (gen_overrides.GAME_STUBS).
+// (the game stubs).
 const STUB_HEAP: i64 = BIG + 0x30000;
 const STUB_HEAP_SIZE: i64 = 0x10000;
 use civ3_gen_stubs::marks::heap::{STACKS, STACK_TOP, WINDOWS};
@@ -90,7 +90,7 @@ fn block_op(op: i64) -> bool {
 }
 const NULL_REF: i64 = M32;
 use civ3_gen_stubs::consts::{FNV_BASIS, FNV_PRIME};
-// Unicorn's (translation blocks) and the lifted code's (seconds) limits: the scripts
+// The reference's (blocks) and the lifted code's (seconds) limits: the scripts
 // that fill regions run thousands of calls.
 const LIMITS: (i64, i64) = (0x80000000, 60);
 const RANDOM_STATES: usize = 48;
@@ -236,7 +236,7 @@ pub fn import_stubs() -> Vec<(&'static str, Guest)> {
     ]
 }
 
-/// heap.import_stubs, as the suite's TEST_IMPORT_STUBS["heap"].
+/// `import_stubs`, as the test's own import stubs.
 pub fn contribution() -> Contribution {
     let stubs = import_stubs().into_iter().map(|(n, s)| (n.to_owned(), ImportStub::Fixed(s))).collect();
     Contribution { module: "heap", test_import_stubs: vec![("heap".to_owned(), stubs)], ..Contribution::default() }
@@ -809,7 +809,7 @@ pub fn heap_tests(core: &mut Gen) -> Vec<Test> {
         ("recompiled", driver("HEAP_drive_recompiled", &rec, &kept).share(), Vec::new()),
     ];
     let deps = core.closure_copies(&p.closure, &vas);
-    // The states' seed, which their kept Unicorn results are of.
+    // The states' seed.
     let mut rng = Random::from_str("heap:gog");
     let edge = edge_cases(&mut rng, &at);
     let random: Vec<Case> = (0..RANDOM_STATES).map(|_| random_case(&mut rng, &at)).collect();

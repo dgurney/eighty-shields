@@ -1,7 +1,7 @@
-//! CPython 3.14's `random.Random`, draw for draw: the generators' states are
-//! proved against the Python ones byte for byte, so every rejection, every
-//! word consumed and every float must be its own. tests/random.rs checks
-//! it against values of the real interpreter.
+//! A Mersenne Twister (MT19937) and the draws made from it. The rules are part of
+//! what a test is: how a seed becomes the key, which words a draw takes and which it
+//! rejects, how a float comes of two words. The tests' states depend on them word for
+//! word, so tests/random.txt pins them.
 
 use sha2::{Digest, Sha512};
 
@@ -15,7 +15,7 @@ pub struct Random {
 }
 
 impl Random {
-    /// `random.Random(str)`: the string and its SHA-512, as one big-endian
+    /// Seeds from a string: the string and its SHA-512, as one big-endian
     /// integer that seeds the generator.
     pub fn from_str(seed: &str) -> Self {
         Self::from_bytes(seed.as_bytes())
@@ -29,7 +29,7 @@ impl Random {
         Self::from_key(&big_endian_words(&all))
     }
 
-    /// `random.Random(int)`: its absolute value's 32-bit words, low first.
+    /// Seeds from an integer: its absolute value's 32-bit words, low first.
     pub fn from_int(seed: i128) -> Self {
         let mut n = seed.unsigned_abs();
         let mut key = Vec::with_capacity(4);
@@ -115,8 +115,8 @@ impl Random {
         (a * 67108864.0 + b) * (1.0 / 9007199254740992.0)
     }
 
-    /// `getrandbits(k)`, k at most 63: an i64, as Python's arithmetic on it
-    /// goes on signed.
+    /// `k` random bits, at most 63, as an i64: what is done with them goes on
+    /// signed.
     #[inline]
     pub fn getrandbits(&mut self, k: u32) -> i64 {
         debug_assert!(k <= 63);
@@ -149,7 +149,7 @@ impl Random {
         out
     }
 
-    /// `randbytes(n)`: whole words, low first, the last one's top bytes.
+    /// `n` bytes: whole words, low first, the last one's top bytes.
     pub fn randbytes(&mut self, n: usize) -> Vec<u8> {
         let mut out = Vec::with_capacity(n);
         self.randbytes_into(n, &mut out);
@@ -169,8 +169,8 @@ impl Random {
         }
     }
 
-    /// `_randbelow(n)`. Rejects as Python does: n a power of two takes a bit
-    /// more than it needs, and half of the draws are thrown away.
+    /// A value below `n`, by rejection from n's bit length: n a power of two takes
+    /// a bit more than it needs, and half of the draws are thrown away.
     #[inline]
     pub fn randbelow(&mut self, n: u64) -> u64 {
         let k = 64 - n.leading_zeros();
@@ -193,13 +193,13 @@ impl Random {
         r
     }
 
-    /// `randrange(n)`.
+    /// A value in 0..stop.
     pub fn randrange_to(&mut self, stop: i64) -> i64 {
         assert!(stop > 0, "empty range for randrange()");
         self.randbelow(stop as u64) as i64
     }
 
-    /// `randrange(start, stop)`.
+    /// A value in start..stop.
     #[inline]
     pub fn randrange(&mut self, start: i64, stop: i64) -> i64 {
         let width = stop as i128 - start as i128;
@@ -207,19 +207,19 @@ impl Random {
         (start as i128 + self.randbelow_u128(width as u128) as i128) as i64
     }
 
-    /// `randrange(start, stop, step)`.
+    /// A value of start, start + step and so on, before stop.
     pub fn randrange_step(&mut self, start: i64, stop: i64, step: i64) -> i64 {
         let width = stop as i128 - start as i128;
         let step = step as i128;
         assert!(step != 0, "zero step for randrange()");
         let top = if step > 0 { width + step - 1 } else { width + step + 1 };
-        // Floor division, as Python's.
+        // Floor division.
         let n = top / step - ((top % step != 0 && (top < 0) != (step < 0)) as i128);
         assert!(n > 0, "empty range in randrange({start}, {stop}, {step})");
         (start as i128 + step * self.randbelow_u128(n as u128) as i128) as i64
     }
 
-    /// `randint(a, b)`.
+    /// A value in a..=b.
     #[inline]
     pub fn randint(&mut self, a: i64, b: i64) -> i64 {
         let width = b as i128 - a as i128 + 1;
@@ -239,14 +239,14 @@ impl Random {
         &seq[self.randbelow(seq.len() as u64) as usize]
     }
 
-    /// `choices(population, k=k)`.
+    /// `k` items of `population`, with replacement: one float each.
     pub fn choices<T: Copy>(&mut self, population: &[T], k: usize) -> Vec<T> {
         let n = population.len() as f64;
         (0..k).map(|_| population[(self.random() * n).floor() as usize]).collect()
     }
 
-    /// `choices(population, weights, k=k)`, given the weights' running totals
-    /// (`itertools.accumulate`), which Python compares each draw with.
+    /// `k` items of `population` by weight, given the weights' running totals,
+    /// which each draw is compared with.
     pub fn choices_cum<T: Copy>(&mut self, population: &[T], cum_weights: &[f64], k: usize) -> Vec<T> {
         assert_eq!(population.len(), cum_weights.len(), "The number of weights does not match the population");
         let total = cum_weights[cum_weights.len() - 1];
@@ -273,8 +273,7 @@ impl Random {
         self.choices_cum(population, &cum, k)
     }
 
-    /// `sample(range(n), k)`: the positions a sample of a population of n
-    /// takes.
+    /// The positions of a sample of `k`, without repeats, from a population of n.
     pub fn sample_indices(&mut self, n: usize, k: usize) -> Vec<usize> {
         assert!(k <= n, "Sample larger than population or is negative");
         let mut setsize = 21usize;
@@ -326,7 +325,7 @@ impl Random {
 }
 
 /// The 32-bit words, low first, of the big-endian integer `bytes` holds,
-/// without the leading zeros' words (Python's key has none).
+/// without the leading zeros' words.
 fn big_endian_words(bytes: &[u8]) -> Vec<u32> {
     let mut key = Vec::with_capacity(bytes.len() / 4 + 1);
     for chunk in bytes.rchunks(4) {

@@ -1,6 +1,5 @@
-//! What overrides.toml's kinds mean and which it may not have (TesterOverrides in unit.py).
-//! Python's messages name the override (`[f] has a kind`); parse_kind's here say the kind
-//! alone, and a kind's parts it cannot read (a callback, a number) say those.
+//! What overrides.toml's kinds mean and which it may not have. parse_kind's messages say
+//! the kind alone, and a kind's parts it cannot read (a callback, a number) say those.
 
 mod common;
 

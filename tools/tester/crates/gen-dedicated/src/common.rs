@@ -12,8 +12,7 @@ use std::sync::Arc;
 pub const EXE: &str = "Civ3Conquests.exe";
 pub const FNV_PRIME: i64 = 0x01000193;
 
-/// Bytes a state writes: its own, or a file of the installs, named by the path of Python's
-/// link to it.
+/// Bytes a state writes: its own, or a file of the installs, with the path that names it.
 #[derive(Clone)]
 pub enum Input {
     Bytes(Arc<[u8]>),
@@ -35,7 +34,6 @@ impl Input {
         }
     }
 
-    /// `st.write_file` or `st.write`.
     pub fn write(&self, st: &mut State, at: i64) {
         match self {
             Input::Bytes(b) => st.write_shared(at, b.clone()),
@@ -44,7 +42,7 @@ impl Input {
     }
 }
 
-/// `b"".join((v & M32).to_bytes(4, "little") for v in vals)` as one write.
+/// The dwords as one write.
 pub fn w32(st: &mut State, a: i64, vals: &[i64]) {
     for (k, v) in st.reserve(a, 4 * vals.len()).chunks_exact_mut(4).zip(vals) {
         k.copy_from_slice(&((*v & M32) as u32).to_le_bytes());
@@ -150,7 +148,7 @@ pub fn dedicated_test(snip: Snip, group: &str, desc: String, gen_: Arc<StateGen>
     test
 }
 
-/// `init.update(infos[f][4])` for each of `copied`, then what the copies' code takes the
+/// The initial data of each of `copied`, then what the copies' code takes the
 /// address of (data_refs' immediates): the list's constructors inlined in its add take
 /// their vbtables' addresses as immediates and read the virtual base's offset through them,
 /// so a test wants the image's bytes of what an address taken points to.
@@ -204,8 +202,8 @@ pub fn generic_stubs(st: &mut State, heap: (i64, i64), news_left: i64, log: (i64
     st.write(queue, &[0; 0x40]);
 }
 
-/// `repr(bytes)`.
-pub fn bytes_repr(b: &[u8]) -> String {
+/// The bytes as a quoted, escaped text, by which tests are named.
+pub fn quoted_bytes(b: &[u8]) -> String {
     let quote = if b.contains(&b'\'') && !b.contains(&b'"') { '"' } else { '\'' };
     let mut out = format!("b{quote}");
     for c in b {

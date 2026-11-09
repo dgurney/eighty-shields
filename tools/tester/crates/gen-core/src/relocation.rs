@@ -1,6 +1,5 @@
 //! Where the tester keeps the game's data, and what a copy of a game function
-//! needs relocated (gen_overrides.ImageData, Relocation, data_refs, relocate):
-//! each address of the image at harness.game_place's, a fixed distance from the
+//! needs relocated: each address of the image at harness::game_place's, a fixed distance from the
 //! game's, so that every address keeps its distance from every other: code
 //! reaches a field from its object's address (`scenario + 0x878`, the BLDG
 //! count), a table's end from its start, and the import table's slots from one
@@ -44,7 +43,7 @@ const UNWRITTEN: [(&str, &str); 1] = [("ansi_empty", "advisor_words")];
 /// section but code and resources, at its relocated place, with each of its dwords
 /// that points into the image's data relocated as the copies' references are
 /// (data_refs). Pointers to code stay the game's, as the copies' immediates do.
-/// Every overrides state starts with these bytes (harness.OPT_IMAGE), but where it
+/// Every overrides state starts with these bytes (harness::OPT_IMAGE), but where it
 /// writes others; the uninitialised data after a section's raw data (.bss) is the
 /// generators' and the fill's, which the game sets at run time. The image has no
 /// relocations: a dword points into the data where its value is an address of the
@@ -67,7 +66,7 @@ fn textual(d: &[u8]) -> bool {
 // strings, or where it is no address MSVC gives the data it points to (all aligned).
 fn is_text(raw: &[u8], o: usize, v: i64) -> bool {
     let near = |lo: i64, hi: i64| -> &[u8] {
-        // Python's slice: a negative start counts from the end.
+        // A negative start counts from the end.
         let n = raw.len() as i64;
         let clamp = |x: i64| if x < 0 { (x + n).max(0) } else { x.min(n) };
         let (a, b) = (clamp(lo), clamp(hi));

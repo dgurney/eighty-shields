@@ -1,5 +1,4 @@
-//! The values make_args writes, over the edge states and some random ones
-//! (TesterOverrides and OverrideCallPreparation in unit.py).
+//! The values make_args writes, over the edge states and some random ones.
 
 mod common;
 
@@ -36,8 +35,7 @@ fn state(f: &IndexedCon, rng: &mut Random, index: i64) -> State {
     st
 }
 
-/// The byte's value after all of the state's writes; panics on one it leaves to the fill,
-/// as Python's dict of bytes does.
+/// The byte's value after all of the state's writes; panics on one it leaves to the fill.
 fn byte(st: &State, a: i64) -> u8 {
     for k in (0..st.write_count()).rev() {
         let (at, data) = st.write_at(k);
@@ -57,7 +55,7 @@ fn rd(st: &State, a: i64) -> i64 {
     rd_n(st, a, 4)
 }
 
-/// `dict(st.writes)`: the latest write at each address, in the order of the first.
+/// The latest write at each address, in the order of the first.
 fn writes(st: &State) -> Vec<(i64, Vec<u8>)> {
     let mut out: Vec<(i64, Vec<u8>)> = Vec::new();
     for (at, data) in st.writes() {
@@ -334,7 +332,7 @@ fn budget_rect(cx: &mut Cx, _: &Kind, _: Option<usize>) -> Result<Val, civ3_gen:
 }
 
 // A kind that sets an allocation budget starts in the game's initialized thread: its budget
-// fails neither _getptd nor TlsSetValue. Python patched ui.value for the module's maker.
+// fails neither _getptd nor TlsSetValue.
 #[test]
 fn explicit_allocation_budget_has_a_ready_thread() {
     let reg: &'static Registry = Box::leak(Box::new(Registry::new(vec![Module {
@@ -367,7 +365,6 @@ fn map_world_object_counts_its_tiles() {
     let mut st = State::default();
     let tile = civ3_gen_world::world::TILE.size;
     let places = HashMap::from([("dummy_tile".to_owned(), lay.place(&mut rng, tile, 0).unwrap())]);
-    // Python's defaultdict names whatever the object asks of it.
     let mut names: Vec<&str> = civ3_gen_world::world::TILE_WORLD_SLOTS.iter().map(|(_, n)| *n).collect();
     names.extend(["tile_overlays", "tile_terrain_type", "tile_has_building_guest", "tile_city_owner_guest", "tile_building_owner_guest", "thiscall4", "thiscall1", "thiscall0", "tile_set_terrain", "tile_terrain_rule"]);
     let guests = guests_of(&names);

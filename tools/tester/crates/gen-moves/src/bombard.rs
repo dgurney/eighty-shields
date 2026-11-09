@@ -1,5 +1,5 @@
-//! bombard.py: bombardment (civ3/game/bombard.cpp), nuclear and missile strikes, interceptions and kill
-//! credit. The kinds are described in bombard.py's docstring.
+//! Bombardment (civ3/game/bombard.cpp), nuclear and missile strikes, interceptions and kill
+//! credit.
 
 use crate::unit_move::{self, read_bytes, MOVE_GUESTS};
 use civ3_gen::args::{Kind, Val};
@@ -57,19 +57,15 @@ fn keep_zeros(_game: &Path, data: &Path) {
     let _ = ZEROS_PATH.set(path.to_str().expect("a UTF-8 path").to_owned());
 }
 
-/// `ctx["bombard"]`.
 struct Bombard {
     city: i64,
     x: i64,
     y: i64,
     target: (i64, i64),
 }
-/// `ctx["credit-winner"]`, `ctx["credit-loser"]`.
 struct CreditWinner(i64);
 struct CreditLoser(i64);
-/// `ctx["strike-target"]`.
 struct StrikeTarget((i64, i64));
-/// `ctx["air"]`.
 struct Air {
     rival: i64,
     x: i64,
@@ -156,7 +152,7 @@ fn make_world(cx: &mut Cx, edge: Option<usize>, strike: bool) -> R<i64> {
     // The target of its automatic bombardment.
     let width = world_map(cx.ctx).width;
     let near: Vec<(i64, i64)> = q.near_units.iter().map(|n| (n.1, n.2)).collect();
-    // The tuple draws its third item before the choice.
+    // The third option is drawn before the choice, whichever is taken.
     let third = if near.is_empty() { (q.x, q.y) } else { cx.rng.choice(&near) };
     let last = ((q.x + 3).rem_euclid(width), if q.y > 0 { q.y - 1 } else { q.y + 1 });
     let target = cx.rng.choice(&[(x, y), (x, y), third, (-1, -1), last]);
@@ -479,7 +475,7 @@ fn chains(cx: &mut Cx, m: &WorldMap, ids: &[(i64, i64)]) -> R<()> {
     let mut seen = Vec::new();
     let mut entries: Vec<(i64, i64)> = Vec::new();
     for tile in &tiles {
-        // A dict of the tiles: a tile the pool names twice has one chain.
+        // A tile the pool names twice has one chain.
         if seen.contains(tile) {
             continue;
         }
@@ -538,7 +534,7 @@ fn animation_world(cx: &mut Cx) -> R<()> {
 }
 
 /// The affected players of the strike's nine tiles, as prepare_nuke records them: territory and holder, whose world-tile city
-/// and building methods use unknown_21/22 for their owners (gen_overrides.py).
+/// and building methods use unknown_21/22 for their owners (the stubs' OWNER).
 fn victims(cx: &mut Cx) -> i64 {
     let q = query(cx.ctx);
     let m = world_map(cx.ctx);
@@ -721,7 +717,7 @@ fn air_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     Ok(aircraft[0])
 }
 
-/// The queue's entries (the module's doc), of animations or of moves: none, or a few whose times rise, mostly around the stubs'
+/// The queue's entries, of animations or of moves: none, or a few whose times rise, mostly around the stubs'
 /// timeGetTime (the queue's results, mostly small), the rest 0. Its first time, which the global's dword is.
 fn queue(cx: &mut Cx, edge: Option<usize>, moves: bool) -> i64 {
     let base = cx.places["mp_object"];

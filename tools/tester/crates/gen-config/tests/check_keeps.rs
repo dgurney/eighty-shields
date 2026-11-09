@@ -1,4 +1,4 @@
-//! OverridesList.test_check_keeps in unit.py.
+//! `check_keeps`: an override's keeps against what later code reads of it.
 
 use civ3_gen_config::kept::{Kept, KeptEntry};
 use civ3_gen_config::overrides::{Override, check_keeps, load_text};

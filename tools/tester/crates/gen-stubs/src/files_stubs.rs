@@ -1,4 +1,4 @@
-//! files.py's asm half: the places and records of the overrides suite's file
+//! The asm half of the file world: the places and records of the overrides suite's file
 //! system, an in-memory one in guest memory that the stubs of the Win32 file
 //! functions run on, so that both sides run the same stubs over the same files
 //! and the files are compared with the rest of memory.
@@ -9,14 +9,14 @@ use civ3_gen::util::OrdMap;
 use crate::guest::{cat, l};
 
 // Where the stubs find the file system (the data region's first bytes are the
-// stubs' process state, gen_overrides.TLS and on).
+// stubs' process state, TLS and on).
 pub const FS_PTR: i64 = DATA + 0x58;
 // The current directory where CWD_MARK holds CWD_MAGIC (the file browser's
-// tests, file_browser.py): where it is, the browser's folder, which
+// tests, file_browser.rs): where it is, the browser's folder, which
 // GetCurrentDirectoryA gives and SetCurrentDirectoryA sets, and in which the
 // tester's definitions of the platform's file functions take a path by its
 // name in it, as the stubs take a relative name. Elsewhere it is the game's
-// folder (ini_file.GAME_FOLDER). The mark keeps the other tests, whose data
+// folder (marks::ini_file::GAME_FOLDER). The mark keeps the other tests, whose data
 // region holds random words there, as they were.
 pub const CWD_PTR: i64 = DATA + 0xA4;
 pub const CWD_MARK: i64 = DATA + 0xA8;
@@ -149,7 +149,6 @@ pub fn header(last: i64) -> String {
         ("ATTR_READONLY", ATTR_READONLY), ("ATTR_DIRECTORY", ATTR_DIRECTORY), ("ATTR_NORMAL", ATTR_NORMAL),
         ("GENERIC_READ", GENERIC_READ), ("GENERIC_WRITE", GENERIC_WRITE), ("TYPE_DISK", TYPE_DISK),
         ("DIALOG_ANSWER", DATA + 0x88), ("CWD_PTR", CWD_PTR), ("CWD_MARK", CWD_MARK), ("CWD_MAGIC", CWD_MAGIC),
-        // Python takes them from its globals, in the order they are defined.
         ("error_file_not_found", ERROR_FILE_NOT_FOUND), ("error_path_not_found", ERROR_PATH_NOT_FOUND),
         ("error_too_many_open_files", ERROR_TOO_MANY_OPEN_FILES), ("error_access_denied", ERROR_ACCESS_DENIED),
         ("error_invalid_handle", ERROR_INVALID_HANDLE), ("error_file_exists", ERROR_FILE_EXISTS),
@@ -201,7 +200,7 @@ pub fn free_file() -> Vec<String> {
 }
 
 /// The handle record of the handle in eax, in eax: 0 if it is not one, or not of `kind` (0: any kind
-/// but free, as Python's falsy None). Keeps all but eax, flags.
+/// but free). Keeps all but eax, flags.
 pub fn handle_record(kind: i64) -> Vec<String> {
     let check = if kind != 0 {
         l(&[&format!("cmp dword ptr [eax+{H_KIND}], {kind}"), "je 47f"])
@@ -626,7 +625,7 @@ pub const BUFSIZ: i64 = 0x1000;
 // The large files' capacity, beyond the C runtime's buffer.
 pub const BIG_FILE: i64 = 0x1400;
 // Every file's capacity in a roomy world (make_world), as a disk has room for a whole scenario's sections
-// (scenario_file.py's writer).
+// (scenario_file.rs's writer).
 pub const ROOMY_CAP: i64 = 0x4000;
 
 // The profile table's keys, and values that the preferences' atoi reads otherwise than a plain parse would

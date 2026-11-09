@@ -1,10 +1,7 @@
-//! The overrides suite's engine controls: engine_controls, engine_control_parts, engine_check_box,
-//! engine_check_box_form, engine_choice_draw, engine_drop_list, engine_edit_field,
-//! engine_edit_field_input, engine_list_box, engine_list_box_draw, engine_list_controls,
-//! engine_picker, engine_picker_shown, engine_text_fields and engine_text_field_group.
-//! crates/gen-core/PORTING.md says what a module crate gives core.
+//! The overrides suite's engine controls: region maps, buttons, scroll bars, check boxes and radio
+//! lists, drop lists, edit fields, list boxes, pickers, and the text reader's fields.
 //!
-//! What gen-ui above takes from here: ui_parts holds what these modules need of ui.py (its list
+//! What gen-ui above takes from here: ui_parts holds what these modules share with it (the list
 //! box, font and choices' layout), and ui_parts::begin is what its kinds' makers call first, as
 //! a font's jgl font depends on the kind's guests.
 

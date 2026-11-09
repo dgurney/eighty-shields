@@ -1,22 +1,6 @@
 //! A state that `NoRoom` ends is made again from the numbers drawn after it,
-//! with Sparse runs, zeros and files on the wire: what no suite ported so far
-//! reaches. The expected values are Python's:
-//!
-//!     def c(rng, st):
-//!         st.write(0x20000100, rng.randbytes(5))
-//!         if rng.random() < 0.5:
-//!             raise NoRoom("full")
-//!         s = Sparse(16)
-//!         s[2:4] = b"\1\2"
-//!         s.pack_into("<I", 8, rng.getrandbits(32))
-//!         st.write(0x20000200, s)
-//!         st.write32(0x20000300, -1)
-//!         st.write_zeros(0x20000400, 0x20)
-//!         st.write_file(0x20000500, "a/b")
-//!     g = StateGen([c])
-//!     rng = random.Random("noroom")
-//!     for k in range(32): hash write_state of g.make(rng, k)
-//!     then rng.getrandbits(32)
+//! with Sparse runs, zeros and files on the wire. The expected values are recorded:
+//! the hash of the 32 states' records, and the draw after them.
 
 use civ3_gen::harness::{GenError, StateGen};
 use civ3_gen::random::Random;
@@ -25,7 +9,7 @@ use sha2::{Digest, Sha256};
 use std::sync::Arc;
 
 #[test]
-fn as_python() {
+fn remade_states_and_the_next_draw() {
     let c: civ3_gen::harness::Con = Arc::new(|rng, st| {
         let b = rng.randbytes(5);
         st.write(0x20000100, &b);

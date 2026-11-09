@@ -1,4 +1,4 @@
-//! replay.py: the replay log (civ3/game/replay.cpp): the log, a turn and an entry, the ecx of
+//! The replay log (civ3/game/replay.cpp): the log, a turn and an entry, the ecx of
 //! their functions, and the bytes their reads read and their writes write.
 //!
 //! - replay: the log (replay.h's Replay), its DataIO's FOURCC RPLS, with one to three turns in

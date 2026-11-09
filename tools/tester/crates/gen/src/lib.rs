@@ -1,5 +1,5 @@
-//! Makes the tester's tests and the states they start from. PORTING.md says
-//! how the Python generators map to this code and how to prove a port.
+//! Makes the tester's tests and the states they start from. Adding a kind or a test
+//! module: crates/gen-core/ADDING.md.
 
 pub mod args;
 pub mod build;

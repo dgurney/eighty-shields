@@ -1,4 +1,4 @@
-//! startup.py: the start-up's folders, language, labels and fonts (civ3/game/install.cpp): the
+//! The start-up's folders, language, labels and fonts (civ3/game/install.cpp): the
 //! language, the text labels' table with the popups' OK and Cancel, and files of the stdio
 //! world at the names of the folders that the start-up makes and of the stale font file it
 //! removes. All of them globals:

@@ -1,4 +1,4 @@
-//! autosaves.py: the autosaves (civ3/game/save.cpp): the folder and the name's prefix that the
+//! The autosaves (civ3/game/save.cpp): the folder and the name's prefix that the
 //! autosave and the removal of the autosaves build their paths from, the text labels' table with
 //! the label the names hold, and files of the stdio world at the paths they build.
 //!
@@ -40,7 +40,7 @@ const TABLE: usize = 0x308;
 const DATES: [&[u8]; 2] = [b"a", b"b"];
 const EXTENSION: &[u8] = b".SAV";
 
-/// "autosaves-folder", "autosaves-prefix" and "autosaves-timescale" of the state's ctx.
+/// The folder, the prefix and the time scale of the state's autosaves.
 #[derive(Default)]
 struct Made {
     folder: &'static [u8],

@@ -34,7 +34,7 @@ use std::fmt::Write as _;
 
 pub const MAGIC: &[u8; 8] = b"CIV3RNG1";
 
-/// A field's or a limit's bound: Python's int or float, whose repr differ.
+/// A field's or a limit's bound: an integer or a float, whose texts differ.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Num {
     Int(i64),
@@ -56,16 +56,16 @@ impl Num {
         }
     }
 
-    /// Python's repr.
-    pub fn repr(self) -> String {
+    /// As the check's findings show it.
+    pub fn text(self) -> String {
         match self {
             Num::Int(v) => v.to_string(),
-            Num::Float(v) => civ3_gen::util::float_repr(v),
+            Num::Float(v) => civ3_gen::util::float_text(v),
         }
     }
 }
 
-/// `values`: absent, JSON's null or a list (a range of `Record::values`).
+/// `values`: absent, null or a list (a range of `Record::values`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Values {
     Absent,
@@ -112,7 +112,7 @@ pub struct Input {
     pub lo: Option<i64>,
     pub hi: Option<i64>,
     pub values: Values,
-    /// A range of `Record::pointees`; None for a key the JSON has not.
+    /// A range of `Record::pointees`; None for a key the record has not.
     pub pointees: Option<(u32, u32)>,
 }
 
@@ -309,8 +309,7 @@ impl RawRecord {
         &self.inputs[f.inputs.0 as usize..f.inputs.1 as usize]
     }
 
-    /// A function by name: dumps sorts them, as Python's strs sort, by bytes
-    /// here too (UTF-8 keeps code points' order).
+    /// A function by name: the file has them sorted, by bytes.
     pub fn function(&self, name: &str) -> Option<&Function> {
         let at = self.functions.partition_point(|f| self.str(f.name) < name);
         self.functions.get(at).filter(|f| self.str(f.name) == name)

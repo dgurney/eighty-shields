@@ -1,4 +1,4 @@
-//! harness.py: the guest's layout, the state generators' common draws, and
+//! The guest's layout, the state generators' common draws, and
 //! what a test is. `Test::states` hands a test's states out one at a time,
 //! each straight from its generator: the driver takes them from there, in
 //! the thread that runs them, without a wire between.
@@ -115,7 +115,7 @@ pub fn game_place(a: i64) -> i64 {
     if (IMAGE_BASE..IMAGE_BASE + ABS_SIZE).contains(&a) { ABS + a - IMAGE_BASE } else { ABS + (a & 0xFFFF) }
 }
 
-/// `f"0x{v & M32:x}"`.
+/// The low 32 bits, in hex with `0x`.
 pub fn hb(v: i64) -> String {
     format!("0x{:x}", v & M32)
 }
@@ -182,13 +182,13 @@ pub fn data_target(rng: &mut Random, size: i64) -> i64 {
     t
 }
 
-/// What ends a state's making early, as Python's exceptions do.
+/// What ends a state's making early.
 #[derive(Debug)]
 pub enum GenError {
     /// A state's placements fragmented its region past fitting one more:
     /// `StateGen::make` makes it again from the numbers drawn after it.
     NoRoom(String),
-    /// An invariant the state breaks (invariants.InvalidState), or a value
+    /// An invariant the state breaks (civ3_gen_checks::invariants), or a value
     /// out of its field's range: the run stops, naming the test and the state.
     Invalid(String),
 }
@@ -208,8 +208,7 @@ pub fn con<F: Fn(&mut Random, &mut State) + Send + Sync + 'static>(f: F) -> Con 
 pub const MAKE_TRIES: usize = 8;
 
 /// Random initial state plus constraints, applied in order. Generators are
-/// shared by tests, as Python's objects are; the state's draws come from the
-/// test's own stream.
+/// shared by tests; the state's draws come from the test's own stream.
 #[derive(Default, Clone)]
 pub struct StateGen {
     pub cons: Vec<Con>,
@@ -261,8 +260,7 @@ impl StateGen {
     }
 }
 
-/// A snippet being made: `share` gives the shared one a test takes, which a
-/// dict of `Snippet` objects would alias in Python.
+/// A snippet being made: `share` gives the shared one a test takes.
 #[derive(Default)]
 pub struct Snippet {
     pub lines: Vec<String>,
@@ -272,7 +270,7 @@ pub struct Snippet {
     pub symbol: String,
     /// Callees assembled and lifted with this one.
     pub deps: Vec<Snip>,
-    /// The targets of its switch jumps, by label, in dict order.
+    /// The targets of its switch jumps, by label, in the order added.
     pub switches: Vec<(String, Vec<String>)>,
     /// (game address of its first byte, offset of its entry, size).
     pub copy_of: Option<(i64, i64, i64)>,
@@ -332,7 +330,7 @@ impl Snippet {
     }
 }
 
-/// `snip` and its callees, each once, by the object as `id()` tells them.
+/// `snip` and its callees, each once, by the object's identity.
 fn reachable(snip: &Snip) -> Vec<Snip> {
     let mut out = Vec::new();
     let mut seen = HashSet::new();
@@ -366,7 +364,7 @@ pub fn copies_of(snip: &Snip) -> Vec<Snip> {
     out
 }
 
-/// Build.masked_readers: where the test's copies have the readers of new heap
+/// Where the test's copies have the readers of new heap
 /// memory that the heap audit lists as masked, sorted, each once.
 pub fn masked_readers(t: &Test, masked: &[i64]) -> Vec<i64> {
     let mut out = Vec::new();
@@ -431,7 +429,7 @@ pub struct Test {
     pub masks: Masks,
     pub gpr_masks: Masks,
     pub opts: i64,
-    /// 0: the run's number, as `t.nstates or nstates`.
+    /// 0: the run's number.
     pub nstates: usize,
     pub sw_mask: i64,
     pub traps: bool,
@@ -535,7 +533,7 @@ impl Test {
         States { test: self, rng: self.state_rng(seed), state: State::default(), k: 0, n, end }
     }
 
-    /// The spec lines of a test before its states (Build.head): its T line
+    /// The spec lines of a test before its states: its T line
     /// without its id and first state, and without the U line.
     pub fn head(&self, symbols: &HashMap<String, u32>) -> Vec<String> {
         let opts = self.opts | if self.traps { OPT_TRAPS } else { 0 } | if self.suite == "overrides" { OPT_COVER } else { 0 };
@@ -606,8 +604,7 @@ pub struct States<'a> {
 }
 
 impl States<'_> {
-    /// The next state, as Build.write_spec makes it; its index is `index()`
-    /// less one. A state's failure is the run's: it panics naming both.
+    /// The next state; its index is `index()` less one. A state's failure is the run's: it panics naming both.
     pub fn next(&mut self) -> Option<&mut State> {
         if self.k >= self.end {
             return None;
@@ -633,8 +630,8 @@ impl States<'_> {
     }
 }
 
-/// `dict.fromkeys(s for t in order for s in [t.snip] + t.snip.deps)`, in
-/// `order`: what is assembled and lifted.
+/// Each test's snippet and its deps, each once, in `order`: what is assembled and
+/// lifted.
 pub fn snippets_of<'a>(order: impl Iterator<Item = &'a Test>) -> Vec<Snip> {
     let mut seen = HashSet::new();
     let mut out = Vec::new();
@@ -648,19 +645,17 @@ pub fn snippets_of<'a>(order: impl Iterator<Item = &'a Test>) -> Vec<Snip> {
     out
 }
 
-// Tables of what Python spells by name.
+// Instructions' and registers' names, as iced names them in lower case.
 
 fn names<T: Copy + std::fmt::Debug>(values: impl Iterator<Item = T>) -> Vec<&'static str> {
     values.map(|v| &*Box::leak(format!("{v:?}").to_lowercase().into_boxed_str())).collect()
 }
 
-/// cfg.MNEMONIC.
 pub fn mnemonic_name(m: Mnemonic) -> &'static str {
     static NAMES: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
     NAMES.get_or_init(|| names(Mnemonic::values()))[m as usize]
 }
 
-/// cfg.REGISTER.
 pub fn register_name(r: Register) -> &'static str {
     static NAMES: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
     NAMES.get_or_init(|| names(Register::values()))[r as usize]

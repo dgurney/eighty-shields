@@ -1,6 +1,6 @@
-//! scenario_file.py: the scenario object that the loader and the load sequence read a file into,
+//! The scenario object that the loader and the load sequence read a file into,
 //! their request masks and the BIQ files of the stdio world, the scenario that the writer writes,
-//! and the scenario in a saved game. The kinds are described in scenario_file.py's docstring.
+//! and the scenario in a saved game.
 
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{GenError, M32};
@@ -86,12 +86,12 @@ enum Written {
     Terrain,
     /// A real scenario's record of the tag, where the install has them.
     Simple(&'static str),
-    /// sections.py's object of that name.
+    /// sections' object of that name.
     Object(&'static str),
 }
 
 // The count and array of each section of an array of records that the writer writes, those whose
-// counts sections.py's scenario leaves as random bytes, with a record's size. sections.py's follow
+// counts sections' scenario leaves as random bytes, with a record's size. sections' follow
 // them (WRITTEN).
 const WRITTEN_OWN: [(i64, i64, i64, Written); 8] = [
     (0x878, 0xBA4, 0x110, Written::Simple("BLDG")),
@@ -158,7 +158,7 @@ const ORDER: &[&str] = &[
     "biqfile-out-name", "biqfile-embedded", "biqfile-data", "biqfile-copy", "biqfile-record-scenario", "biqfile-record",
 ];
 
-/// `ctx["biqfile"]`, with the defaults that Python's `.get`s give.
+/// The state's BIQ file.
 #[derive(Clone)]
 struct Biqfile {
     version: Version,
@@ -195,7 +195,7 @@ fn version_value(major: i64, minor: i64) -> f64 {
     minor as f64 * f32_of(0.01) + signed as f64
 }
 
-/// A field of n bytes without a NUL (biq.text has a name and NULs).
+/// A field of n bytes without a NUL (biq::text has a name and NULs).
 fn unterminated(rng: &mut Random, n: usize) -> Vec<u8> {
     (0..n).map(|_| rng.choice(b"abcXYZ ")).collect()
 }
@@ -437,7 +437,7 @@ fn biq_file(rng: &mut Random, version: Version, mask: Mask, kind: &str) -> (Vec<
     let mut f = BiqFile::new(version, mask);
     let mut magic: [u8; 4] = *rng.choice(&MAGICS);
     if kind == "bad-magic" {
-        // Python's tuple draws its last item before the choice.
+        // The last option is drawn before the choice, whichever is taken.
         let drawn = rng.randbytes(4);
         let last: [u8; 4] = [drawn[0], drawn[1], drawn[2], drawn[3]];
         magic = rng.choice(&[*b"BICY", *b"bic ", *b"CIV3", last]);
@@ -566,7 +566,7 @@ fn loaded_kinds(rng: &mut Random) -> [u8; 3] {
     [kind, loaded, rng.choice(&[0, 1, 1])]
 }
 
-// Why a scenario has civ3F.bix's rules or a first human leader past its first (ranges.reached).
+// Why a scenario has civ3F.bix's rules or a first human leader past its first (`mark_reached`).
 const RULES_KIND_2: &str = "civ3F.bix's default rules (scenario.h's rules_kind 2)";
 const LATER_LEADER: &str = "a scenario's first human leader past its first";
 
@@ -644,7 +644,7 @@ fn written_record(rng: &mut Random, lay: &mut Layout, st: &mut State, how: Writt
 /// them, the RULE and GAME objects' arrays of a few elements or none, FLAV's object, the first human
 /// player one of the LEAD records or -1, and the default rules' kinds.
 fn written(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
-    // The arrays that sections.py's scenario places are replaced below: their room is given back.
+    // The arrays that sections' scenario places are replaced below: their room is given back.
     let mark = cx.lay.used().len();
     let (obj, _) = sections::scenario_object(cx.rng, cx.lay, cx.st, edge)?;
     cx.lay.truncate(mark + 1);
@@ -704,7 +704,7 @@ fn mask(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
         None => rng.choice(&MASKS),
     };
     if m.is_none() || edge.is_none() && rng.random() < 0.4 {
-        // Each tuple draws its last two items before the choice.
+        // The last two options of each are drawn before the choice, whichever is taken.
         m = Some(std::array::from_fn(|_| {
             let bits = rng.getrandbits(32);
             let one = 1 << rng.randrange_to(17);
@@ -719,7 +719,7 @@ fn mask(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
     Ok(a)
 }
 
-/// `zlib.adler32`.
+/// Adler-32.
 fn adler32(data: &[u8]) -> i64 {
     let (mut a, mut b) = (1u32, 0u32);
     for x in data {
@@ -871,7 +871,7 @@ fn record_scenario(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
     data.put(8, b"BIC ");
     let rng = &mut *cx.rng;
     let kinds = match edge {
-        // The list's last tuple draws whichever is chosen.
+        // The last option's bit is drawn whichever is chosen.
         Some(e) => {
             let last = rng.getrandbits(1);
             [[1, 1, 1], [2, 1, 1], [0, 0, last]][e]

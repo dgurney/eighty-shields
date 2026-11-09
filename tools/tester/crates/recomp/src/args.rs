@@ -1,5 +1,5 @@
-//! The commands' arguments, as argparse takes them: options before, between or
-//! after the positional arguments, `--name value` or `--name=value`.
+//! The commands' arguments: options before, between or after the positional
+//! arguments, `--name value` or `--name=value`.
 
 use crate::util::FxMap;
 

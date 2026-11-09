@@ -1,6 +1,6 @@
-//! map_view.py: the map's view (civ3/ui/map_renderer.cpp, map_view.cpp and animator.cpp).
+//! The map's view (civ3/ui/map_renderer.cpp, map_view.cpp and animator.cpp).
 //!
-//! - map-view: the map_zoomed byte, 0 or 1, and the map-world's own vtable (gen_overrides' map words),
+//! - map-view: the map_zoomed byte, 0 or 1, and the map-world's own vtable (`Ctx::map_words`),
 //!   whose lookups of a tile are copies of the game's (map_tile_xy, map_tile_unchecked) and whose zoom
 //!   (slot 0x28) reads the map_zoomed byte as the game's does, which every drawing asks; it needs a
 //!   map-world before it;
@@ -8,7 +8,7 @@
 //!   callbacks of their arguments, of the map global, its grid and a mode's range shown or not, the range
 //!   small and around a tile on the map or off it;
 //! - art-renderer: the renderer of map-renderer whose art is read anew (slot 72): the picture that
-//!   pcx_read's stub gives (hall_of_fame.HOF_IMAGE) a jgl surface whose pixels are the fog's own (so that
+//!   pcx_read's stub gives (marks::hall_of_fame::HOF_IMAGE) a jgl surface whose pixels are the fog's own (so that
 //!   copying the exe's fog over them changes nothing) and whose width and height are a few cells of the
 //!   resources' or none, and the old cells' arrays none or an object whose deleting destructor is a
 //!   callback;
@@ -21,7 +21,7 @@
 //! - screen-rect: a rectangle of the screen whose tiles slot 21 draws (a window's or a box's, left, top,
 //!   right, bottom in 1024 by 768), or none;
 //! - city-hud: the main screen of the cities' boxes (map_view.cpp's main_screen_draw_city_hud) in a
-//!   city-world (city_queries.py), which it needs before it: its player one of the world's cities' owners
+//!   city-world (city_queries), which it needs before it: its player one of the world's cities' owners
 //!   mostly, its fonts, the tiles it shows around the world's map; the world's cities named, their food,
 //!   growth, governor and size small, and the game's preferences and debug bits those the boxes test;
 //! - animator: the animator (animator.h) of the main screen global, with a few timers, animations on the
@@ -90,7 +90,7 @@ const RENDERER_GRID_COLOR: usize = 0x2C0;
 const RENDERER_RANGE: usize = 0x2D0;
 // The resources' cells and their shadows', arrays of sprites (slot 72).
 const RENDERER_CELLS: i64 = 0x3EAC;
-// The map's vtable: its zoom and its lookups of a tile (territory.py's).
+// The map's vtable: its zoom and its lookups of a tile (territory's).
 const MAP_ZOOMED: i64 = 0x28;
 const MAP_TILE_XY: i64 = 0x30;
 const MAP_TILE_UNCHECKED: i64 = 0x34;
@@ -101,7 +101,7 @@ const SURFACE_SIZE: usize = 0x2B8;
 const JGL_RESET_CLIP: i64 = 0xC4;
 const JGL_GET_CLIP: i64 = 0xC8;
 const JGL_TINT: i64 = 0x48;
-// The main screen (ui.py's), its surface, player, tiles shown, middle tile and fonts.
+// The main screen (ui's), its surface, player, tiles shown, middle tile and fonts.
 const SCREEN_SURFACE: i64 = 0x274;
 const SCREEN_PLAYER: i64 = 0x4DBC;
 const SCREEN_TILES: i64 = 0x4E70;
@@ -447,7 +447,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
                 Some(e) => e,
                 None => pick(cx.rng, &[8.0, 1.0, 1.0, if base.starts_with("around") { 6.0 } else { 0.0 }]),
             };
-            // Made whole before it is indexed, as Python's list is.
+            // Drawn whichever is taken.
             let any = cx.rng.randrange_to(size);
             int([any, 0, size - 1, M32][e])
         }

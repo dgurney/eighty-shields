@@ -1,14 +1,14 @@
-//! engine_legacy.py: kinds for the engine's leftovers that its other modules do not cover: the
+//! Kinds for the engine's leftovers that its other modules do not cover: the
 //! debug window (civ3/engine/debug_window.cpp).
 //!
 //! - debug-window: the static debug window (0x00cccbd8) as the process's exit finds it: its form
-//!   as engine-form's (engine_windows.py), its font made or not (a jgl font of `jgl`'s), the dword
+//!   as engine-form's (engine_windows), its font made or not (a jgl font of `jgl`'s), the dword
 //!   its reset clears, and its timer stopped, as closing the window leaves it.
 //! - debug-window-surface: the same, by its surface's place (+0x274), which the surface's deleting
 //!   destructor is called with.
 //! - debug-window-in-place (a global): the same, at the static's own address.
 //! - file-window-title (a global): the file window's title, a heap block or none, and jackal.txt's
-//!   #FILEWIN section that the global text reader's stub reads (gen_overrides.TEXT_LINES): a title,
+//!   #FILEWIN section that the global text reader's stub reads (consts::TEXT_LINES): a title,
 //!   an empty line, a long one, or no line.
 //! - paragraph-list: a name list of paragraphs as the popups' script leaves them: none to six nodes,
 //!   each item's name a text of the markup's and its unknown_8 a kind of 0 to 3, the cursor on any.
@@ -27,16 +27,16 @@
 //!   to that many done, the scale of its bar's area over them, and colours.
 //! - progress-window-surface: the same, by its surface's place (+0x274).
 //! - capture-surface: an 8-bit surface of 128 by 160 pixels for the sprite captures, its jgl
-//!   surface's slots drawing.py's: its pixels transparent (0xff, or of the ranged capture's 239 to
+//!   surface's slots drawing's: its pixels transparent (0xff, or of the ranged capture's 239 to
 //!   255) all over, none, at bordered edges of any width around an opaque middle, or scattered; or
-//!   without a jgl surface. (A jgl surface always has its pixels: drawing.py's lock.)
+//!   without a jgl surface. (A jgl surface always has its pixels: drawing's lock.)
 //! - menu-bar-window: the menu bar's window: its close and redraw slots callbacks, a callback for
 //!   its choices or none, a menu of its up to four open or none (-1), its flags, and its parent with
 //!   a sound hook, without one, or none.
 //! - sink-screen, sink-window, sink-captured (globals): what the event sink's globals point to: the
 //!   screen object (its slot 0xc), the window that takes input (its key and character slots), the
 //!   window that holds the mouse (window_capture is a stub); or none.
-//! - paragraph-surface: a text-flow surface (engine_surface_text.py's) whose paragraph hook is none
+//! - paragraph-surface: a text-flow surface (engine_surface_text's) whose paragraph hook is none
 //!   or a callback of (id, kind).
 
 use civ3_gen::args::{Kind, Val};
@@ -57,7 +57,7 @@ const FONT: usize = 0x574;
 const PENDING: usize = 0x594;
 const TIMER: usize = 0x598;
 
-// scenario_list.py's, whose crate this one does not depend on: its lists' sizes and fields, and
+// scenario_list's, whose crate this one does not depend on: its lists' sizes and fields, and
 // the tags a list can be left with.
 const LIST_SIZE: usize = 0x30;
 const NODE_SIZE: i64 = 0x1C;
@@ -71,7 +71,7 @@ const TAG_CONQUESTS: i64 = 0x51434942;
 const TAG_PTW: i64 = 0x58434942;
 const TAG_CIV3: i64 = 0x20434942;
 
-/// `scenario_list.constructed`: a list as its constructor leaves it, its item's fields stale.
+/// A list as its constructor leaves it, its item's fields stale.
 fn constructed_list(cx: &mut Cx) -> [u8; LIST_SIZE] {
     let mut b = [0u8; LIST_SIZE];
     b[0..4].copy_from_slice(&d(cx.places["name_list_vtable"]));
@@ -87,7 +87,7 @@ fn constructed_list(cx: &mut Cx) -> [u8; LIST_SIZE] {
     b
 }
 
-/// `scenario_list.string`: a text at a random alignment.
+/// A text at a random alignment.
 fn list_string(cx: &mut Cx, s: &[u8]) -> R<i64> {
     let align = cx.rng.randrange_to(4);
     let a = cx.lay.place(cx.rng, s.len() as i64 + 1, align)?;
@@ -340,7 +340,7 @@ fn dropdown_surface(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
 fn debug_window(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     let e = edge_or_randrange(cx, edge, 4);
     let mut data = vec![0u8; SIZE];
-    // The form, as engine-form's (engine_windows.py): its two vtables and its background
+    // The form, as engine-form's (engine_windows): its two vtables and its background
     // surface or none.
     pack_into("<I", &mut data, 0, &[cx.places["form_vtable"]]);
     pack_into("<I", &mut data, 0x274, &[cx.places["form_surface_vtable"]]);
@@ -473,7 +473,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     }
 }
 
-/// `GUESTS["progress-window"]`, which engine_leftovers' take too.
+/// The progress window's guests, which engine_leftovers' take too.
 pub fn progress_guests() -> Vec<&'static str> {
     let mut names = flow_guests();
     names.extend_from_slice(&["thiscall0", "thiscall1"]);

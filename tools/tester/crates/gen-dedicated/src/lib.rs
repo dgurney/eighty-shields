@@ -1,5 +1,5 @@
-//! The overrides suite's dedicated tests over the install's files: dcl, text, flc and pcx.
-//! crates/gen-core/PORTING.md says what a module crate gives core.
+//! The overrides suite's dedicated tests over the install's files: PKWARE's DCL, text files, FLCs
+//! and PCXs.
 
 pub mod common;
 pub mod corpus;

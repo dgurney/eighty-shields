@@ -1,4 +1,4 @@
-//! gen_sweep.py: every integer instruction the lifter translates, in every
+//! Every integer instruction the lifter translates, in every
 //! operand size and kind, with register operands that repeat or share a
 //! register. Most of these encodings never occur in the game.
 

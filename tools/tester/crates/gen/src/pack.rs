@@ -1,7 +1,5 @@
-//! `struct.pack` and friends for integers, by Python's format strings, so that
-//! a format ports as it stands and nothing is allocated for it. Values wrap to
-//! their field's width: a Python run that gets as far as a port's has no
-//! value out of range, as `struct.error` would have ended it.
+//! Packing integers by little-endian format strings (`<IH`), with nothing allocated
+//! for a format. Values wrap to their field's width.
 
 /// Iterates a little-endian format's fields as (kind, byte size).
 fn fields(fmt: &str) -> impl Iterator<Item = (u8, usize)> + '_ {
@@ -37,34 +35,34 @@ fn fields(fmt: &str) -> impl Iterator<Item = (u8, usize)> + '_ {
     })
 }
 
-/// `struct.calcsize`, of a little-endian format.
+/// A little-endian format's size in bytes.
 pub fn calcsize(fmt: &str) -> usize {
     fields(fmt).map(|(_, n)| n).sum()
 }
 
-/// `struct.pack_into(fmt, buf, at, *values)`, of integers.
+/// Packs integers into `buf` at `at`.
 pub fn pack_into(fmt: &str, buf: &mut [u8], at: usize, values: &[i64]) {
     let mut at = at;
     let mut next = values.iter();
     for (kind, size) in fields(fmt) {
         assert!(!matches!(kind, b'f' | b'd' | b's' | b'c'), "pack_into takes integers");
         if kind != b'x' {
-            let v = *next.next().expect("struct.pack: too few values");
+            let v = *next.next().expect("pack: too few values");
             buf[at..at + size].copy_from_slice(&v.to_le_bytes()[..size]);
         }
         at += size;
     }
-    assert!(next.next().is_none(), "struct.pack: too many values");
+    assert!(next.next().is_none(), "pack: too many values");
 }
 
-/// `struct.pack(fmt, *values)`, of integers.
+/// The packed integers, in a new buffer.
 pub fn pack(fmt: &str, values: &[i64]) -> Vec<u8> {
     let mut out = vec![0; calcsize(fmt)];
     pack_into(fmt, &mut out, 0, values);
     out
 }
 
-/// `struct.unpack_from` of one integer field.
+/// One integer field at `at`.
 pub fn unpack1(fmt: &str, data: &[u8], at: usize) -> i64 {
     let (kind, size) = fields(fmt).next().expect("an empty format");
     let mut word = [0u8; 8];
@@ -79,14 +77,14 @@ pub fn unpack1(fmt: &str, data: &[u8], at: usize) -> i64 {
 }
 
 impl crate::state::Sparse {
-    /// `Sparse.pack_into`.
+    /// Packs integers at `at`, which sets those bytes.
     pub fn pack_into(&mut self, fmt: &str, at: usize, values: &[i64]) {
         let n = calcsize(fmt);
         pack_into(fmt, &mut self.data, at, values);
         self.set[at..at + n].fill(1);
     }
 
-    /// `Sparse.unpack_from`, of one integer field.
+    /// One integer field at `at`: its bytes must be set.
     pub fn unpack1(&self, fmt: &str, at: usize) -> i64 {
         let n = calcsize(fmt);
         unpack1(fmt, self.get(at, at + n), 0)
@@ -94,15 +92,15 @@ impl crate::state::Sparse {
 }
 
 impl crate::state::State {
-    /// `st.write(addr, struct.pack(fmt, *values))`.
+    /// Writes packed integers, packed in place.
     pub fn write_packed(&mut self, addr: i64, fmt: &str, values: &[i64]) {
         let n = calcsize(fmt);
         pack_into(fmt, self.reserve(addr, n), 0, values);
     }
 }
 
-/// state.choice_bytes: `count` choices of `population`, each packed in `size`
-/// bytes, with Python's rejections.
+/// `count` choices of `population`, each packed in `size` bytes, with each choice's
+/// rejections.
 pub fn choice_bytes(rng: &mut crate::random::Random, size: usize, population: &[i64], count: usize) -> Vec<u8> {
     let mut out = Vec::with_capacity(size * count);
     for _ in 0..count {

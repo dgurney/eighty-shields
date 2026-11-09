@@ -1,8 +1,8 @@
-//! drawing.py: reachable engine drawing objects for the overrides suite.
+//! Reachable engine drawing objects for the overrides suite.
 //!
 //! jgl's methods have the same interface as the real objects; their callbacks log every
 //! argument and return the success code or geometry of that object. The word after an engine
-//! palette's allocation is fixture bookkeeping for its make callback, as ui.py's main-screen
+//! palette's allocation is fixture bookkeeping for its make callback, as ui's main-screen
 //! fixture keeps a stub's unit.
 
 use civ3_gen::args::{Kind, Val};
@@ -29,18 +29,18 @@ pub const GUEST_NAMES: &[&str] = &[
     "drawing_free_palette_item", "drawing_text_out", "drawing_rgb565", "drawing_font_measure",
 ];
 
-/// `ctx["drawing"]`: jgl's world.
+/// jgl's world.
 #[derive(Clone, Copy)]
 pub struct World {
     pub jgl: i64,
     pub palette: i64,
     pub new_sprite: i64,
     pub format: i64,
-    /// `"font_pool" in w`: engine_fonts' world is made on it.
+    /// Whether engine_fonts' world is made on it.
     pub font_pool: bool,
 }
 
-/// `ctx` keys of this module's kinds, read by the kinds after them.
+/// What this module's kinds tell the kinds after them.
 #[derive(Default)]
 struct Keys {
     frame_surface: i64,
@@ -51,14 +51,14 @@ fn keys<'a>(cx: &'a mut Cx) -> &'a mut Keys {
     cx.ctx.get_or_insert_with(Keys::default)
 }
 
-/// `w["sprite_slots"]`.
+/// A sprite's slots.
 pub const SPRITE_SLOTS: Slots = &[
     (4, "drawing_sprite_create"), (0xC, "drawing_ok1"), (0x10, "drawing_ok1"), (0x18, "drawing_ok1"), (0x44, "drawing_ok4"),
     (0x50, "drawing_ok6"), (0x58, "drawing_ok5"), (0x5C, "drawing_ok4"), (0x74, "drawing_ok5"), (0x7C, "drawing_ok5"),
     (0x84, "drawing_ok5"), (0x88, "drawing_ok9"), (0x8C, "drawing_ok6"), (0x94, "drawing_ok6"),
 ];
 
-/// `w["surface_slots"]`.
+/// A surface's slots.
 pub const SURFACE_SLOTS: Slots = &[
     (0x24, "drawing_ok1"), (0x34, "drawing_clip_rect"), (0x38, "drawing_ok8"), (0x40, "drawing_stretch_rects"),
     (0x44, "drawing_fill_rect"), (0x48, "drawing_tint_rect"), (0x54, "drawing_shade_rect"), (0x58, "drawing_tint_rect"),
@@ -70,7 +70,7 @@ pub const SURFACE_SLOTS: Slots = &[
     (0x10, "drawing_pixels"), (0x14, "drawing_pixel8"), (0x1C, "drawing_pixel16"),
 ];
 
-/// `dict(w["surface_slots"]) | more`.
+/// A surface's slots and `more`, which a slot in both takes.
 pub fn surface_slots_with<'a>(more: Slots<'a>) -> Vec<(i64, &'a str)> {
     let mut out: Vec<(i64, &'a str)> = SURFACE_SLOTS.to_vec();
     out.extend_from_slice(more);
@@ -265,7 +265,7 @@ fn imports() -> Vec<(String, Guest)> {
     vec![("IntersectRect".to_owned(), g(3, body).unrecorded().returns(answers::one_of(&[0, 1], "Win32 reports a nonempty intersection")))]
 }
 
-/// `font`: a surface's font, with its jgl font, whose slot 0x10 measures text
+/// A surface's font, with its jgl font, whose slot 0x10 measures text
 /// (font_text_width_n).
 pub fn font(cx: &mut Cx) -> R<i64> {
     let jgl = place(cx, 0x24)?;
@@ -291,7 +291,6 @@ const STARTUP: [&str; 18] = [
     "sprite_global_register",
 ];
 
-/// `world`.
 pub fn world(cx: &mut Cx) -> R<World> {
     if cx.ctx.unit_kinds.contains("engine-font-table") || cx.ctx.unit_kinds.contains("engine-font-delete") {
         cx.lay.compact = true;
@@ -347,7 +346,7 @@ pub fn world(cx: &mut Cx) -> R<World> {
     Ok(w)
 }
 
-/// `value`, for int kinds. Those that give bytes are `state`.
+/// `value`, for int kinds.
 pub fn value_int(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
     value(cx, base, edge).map(|v| v.int())
 }

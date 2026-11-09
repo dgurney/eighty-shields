@@ -157,27 +157,30 @@ pub struct Names {
     pub entries: OrdMap<String, u32>,
 }
 
-/// A TOML value as Python's `repr` prints what tomllib gives for it.
-pub fn repr(v: &Value) -> String {
+/// A TOML value as the recompiler's messages print it.
+pub fn toml_text(v: &Value) -> String {
     match v {
-        Value::String(s) => repr_str(s),
+        Value::String(s) => quoted(s),
         Value::Integer(n) => n.to_string(),
         Value::Boolean(true) => "True".into(),
         Value::Boolean(false) => "False".into(),
         Value::Float(x) => x.to_string(),
         Value::Datetime(d) => d.to_string(),
-        Value::Array(a) => format!("[{}]", a.iter().map(repr).collect::<Vec<_>>().join(", ")),
+        Value::Array(a) => format!(
+            "[{}]",
+            a.iter().map(toml_text).collect::<Vec<_>>().join(", ")
+        ),
         Value::Table(t) => format!(
             "{{{}}}",
             t.iter()
-                .map(|(k, x)| format!("{}: {}", repr_str(k), repr(x)))
+                .map(|(k, x)| format!("{}: {}", quoted(k), toml_text(x)))
                 .collect::<Vec<_>>()
                 .join(", ")
         ),
     }
 }
 
-pub fn repr_str(s: &str) -> String {
+pub fn quoted(s: &str) -> String {
     let quote = if s.contains('\'') && !s.contains('"') {
         '"'
     } else {
@@ -213,7 +216,7 @@ fn is_int(v: Option<&Value>) -> Option<i64> {
     v.and_then(|x| x.as_integer())
 }
 
-/// Python's `int(text, 0)`: a decimal or a prefixed number.
+/// A decimal or a prefixed number (0x, 0o, 0b).
 pub fn parse_int(text: &str) -> Option<i64> {
     let t = text.trim();
     let (neg, t) = t
@@ -266,12 +269,11 @@ fn read(path: &str) -> Res<Table> {
     parse_table(&read_text(path)?).map_err(|e| RecompileError(format!("{path}: {e}")))
 }
 
-/// tomllib.load of a text.
 pub fn parse_table(text: &str) -> Result<Table, String> {
     text.parse::<Table>().map_err(|e| e.to_string())
 }
 
-/// `globals_` of a table, checked: name -> (address, size).
+/// The `globals` of a table, checked: name -> (address, size).
 fn globals_of(path: &str, table: &Table) -> Res<OrdMap<String, (i64, i64)>> {
     let mut out = OrdMap::new();
     let Some(spec) = table.get("globals") else {
@@ -306,7 +308,10 @@ fn globals_of(path: &str, table: &Table) -> Res<OrdMap<String, (i64, i64)>> {
                 } else {
                     "an address"
                 };
-                bail!("{path}: global {name} has {key} = {}, not {what}", repr(a));
+                bail!(
+                    "{path}: global {name} has {key} = {}, not {what}",
+                    toml_text(a)
+                );
             }
         }
         out.insert(
@@ -377,7 +382,7 @@ pub fn global_field(path: &str, name: &str, text: &str) -> Res<(String, i64)> {
     if !is_c_name(g) || offset < 0 {
         bail!(
             "{path}: [{name}] sets {}, not a global or <global>+<offset>",
-            repr_str(text)
+            quoted(text)
         );
     }
     Ok((g.to_string(), offset))
@@ -392,7 +397,7 @@ fn keeps_of(path: &str, name: &str, keeps: &Value) -> Res<(Vec<(i64, i64)>, Vec<
     let Some(table) = table else {
         bail!(
             "{path}: [{name}] has keeps = {}, not a table of frame and registers",
-            repr(keeps)
+            toml_text(keeps)
         );
     };
     let empty = Value::Array(Vec::new());
@@ -411,7 +416,7 @@ fn keeps_of(path: &str, name: &str, keeps: &Value) -> Res<(Vec<(i64, i64)>, Vec<
     let Some(ranges) = ranges else {
         bail!(
             "{path}: [{name}] keeps frame = {}, not a list of [offset, length]",
-            repr(frame)
+            toml_text(frame)
         );
     };
     let regs = table.get("registers").unwrap_or(&empty);
@@ -425,7 +430,7 @@ fn keeps_of(path: &str, name: &str, keeps: &Value) -> Res<(Vec<(i64, i64)>, Vec<
     if !valid {
         bail!(
             "{path}: [{name}] keeps registers = {}, not parts of ecx and edx",
-            repr(regs)
+            toml_text(regs)
         );
     }
     Ok((ranges, parts.unwrap()))
@@ -437,7 +442,7 @@ fn flag_of(path: &str, name: &str, spec: &Table, key: &str) -> Res<bool> {
         Some(Value::Boolean(b)) => Ok(*b),
         Some(v) => bail!(
             "{path}: [{name}] has {key} = {}, not true or false",
-            repr(v)
+            toml_text(v)
         ),
     }
 }
@@ -519,7 +524,7 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
         {
             bail!(
                 "{path}: [{name}] has test = {}, not one of {}",
-                repr(test.unwrap()),
+                toml_text(test.unwrap()),
                 TESTS.join(", ")
             );
         }
@@ -528,7 +533,7 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
         if !recompiled && !LEVELS.contains(&level_text) {
             let what = match level {
                 None => "no level".to_string(),
-                Some(v) => format!("level = {}", repr(v)),
+                Some(v) => format!("level = {}", toml_text(v)),
             };
             bail!(
                 "{path}: [{name}] has {what}, not one of {}",
@@ -561,7 +566,7 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
             Some(Value::String(s)) if RETURNS.contains(&s.as_str()) => s.as_str(),
             Some(v) => bail!(
                 "{path}: [{name}] returns {}, not one of {}",
-                repr(v),
+                toml_text(v),
                 RETURNS.join(", ")
             ),
         };
@@ -578,7 +583,7 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
         if !valid {
             bail!(
                 "{path}: [{name}] has precision = {}, not a list of distinct precision controls of {} bits",
-                repr(precision_value),
+                toml_text(precision_value),
                 PRECISIONS.map(|p| p.to_string()).join(", ")
             );
         }
@@ -590,7 +595,7 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
         let Some(sets) = sets else {
             bail!(
                 "{path}: [{name}] has globals = {}, not a table of kinds",
-                repr(sets_value)
+                toml_text(sets_value)
             );
         };
         let fields_value = spec.get("thread").unwrap_or(&no_table);
@@ -600,7 +605,7 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
         let Some(fields) = fields else {
             bail!(
                 "{path}: [{name}] has thread = {}, not a table of kinds",
-                repr(fields_value)
+                toml_text(fields_value)
             );
         };
         let mut thread = Vec::new();
@@ -608,7 +613,7 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
             let Some(n) = parse_int(off) else {
                 bail!(
                     "{path}: [{name}] sets thread field {}, not a byte offset",
-                    repr_str(off)
+                    quoted(off)
                 );
             };
             thread.push((n, kind.as_str().unwrap().to_string()));
@@ -623,7 +628,7 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
                 Some(l) => Ok(l),
                 None => bail!(
                     "{path}: [{name}] has {key} = {}, not a list of {what}",
-                    repr(v)
+                    toml_text(v)
                 ),
             }
         };
@@ -635,7 +640,7 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
                 Some(Value::Integer(n)) if *n >= 0 => Ok(*n),
                 Some(v) => bail!(
                     "{path}: [{name}] has {key} = {}, not a number of {what}",
-                    repr(v)
+                    toml_text(v)
                 ),
             }
         };
@@ -643,7 +648,10 @@ pub fn load_table(path: &str, table: &Table) -> Res<Overrides> {
         let heap = count("heap", "bytes")?;
         let entry = match spec.get("address") {
             Some(Value::Integer(n)) if 0 < *n && *n < 1 << 32 => *n as u32,
-            Some(v) => bail!("{path}: [{name}] has address = {}, not an address", repr(v)),
+            Some(v) => bail!(
+                "{path}: [{name}] has address = {}, not an address",
+                toml_text(v)
+            ),
             None => bail!("{path}: [{name}] has address = None, not an address"),
         };
         for field in sets.keys() {
@@ -717,7 +725,7 @@ pub fn load_strays(path: &str) -> Res<OrdMap<u32, Vec<i64>>> {
         let Some(list) = list else {
             bail!(
                 "{path}: [strays] has {key} = {}, not a list of addresses",
-                repr(places)
+                toml_text(places)
             );
         };
         out.insert(va as u32, list);

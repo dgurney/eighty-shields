@@ -1,4 +1,4 @@
-//! GAME_STUBS: game functions that need the rest of the process, by name.
+//! Game functions that need the rest of the process, by name.
 
 use crate::consts::*;
 use crate::guest::*;
@@ -32,7 +32,7 @@ fn game_stubs_2_0(t: &mut Tables) {
         &world_object(NEAREST_CITY), &l(&["5:", "ret 8"])])).this().game());
     // And the popup's destructor's, which it inlines.
     t.game("popup_base_destruct", g(0, rl(&["ret"])).this().game());
-    // as pcx.py's
+    // as pcx.rs's
     t.game("table_destruct", g(0, l(&["ret"])).this().game());
     t.game("popup_1674_destruct", g(0, rl(&["ret"])).this().game());
     t.game("popup_1bec_destruct", g(0, rl(&["ret"])).this().game());
@@ -43,7 +43,7 @@ fn game_stubs_2_0(t: &mut Tables) {
     // What the campaigns' record and the high scores call (civ3/game/hall_of_fame.cpp):
     // the resolver, which finds a file as it is named; the Campaigns
     // screen's surface, sprites, window and buttons, whose PCX read gives the
-    // surface the image of its slot (hall_of_fame.HOF_IMAGE); and a player's
+    // surface the image of its slot (marks::hall_of_fame::HOF_IMAGE); and a player's
     // leader's name, its slot's (HOF_LEADER). The call log has them with
     // their objects and arguments.
     t.game("scenario_resolve", g(2, l(&["mov eax, dword ptr [esp+4]", "ret 8"])).this().game());
@@ -91,7 +91,7 @@ fn game_stubs_2_1(t: &mut Tables) {
     t.game("window_set_bounds", g(5, rl(&["ret 20"])).this().game());
     t.game("window_set_font", g(3, rl(&["ret 12"])).this().game());
     t.game("window_set_text_color", g(4, rl(&["ret 16"])).this().game());
-    // A font of the table (ui.py's font): one the stub writes at FONT, its
+    // A font of the table (ui.rs's font): one the stub writes at FONT, its
     // jgl font itself, as the surface's set_font takes it.
     t.game("font_get", g(3, rl(&[&format!("mov dword ptr [{:#x}], {FONT:#x}", FONT + 4),
         &format!("mov dword ptr [{:#x}], 10", FONT + 8), &format!("mov dword ptr [{:#x}], 12", FONT + 0xc),

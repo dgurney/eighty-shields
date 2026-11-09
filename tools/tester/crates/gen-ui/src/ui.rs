@@ -1,8 +1,7 @@
-//! ui.py: the interface's objects (civ3/ui/): popups with their text's list and their list of
+//! The interface's objects (civ3/ui/): popups with their text's list and their list of
 //! choices, context menus, name lists, text fields, list boxes, forms, the main screen and its
-//! interface, the tile's info form, the text labels' table, keys. Its module docstring says what
-//! each kind holds. The list box, its fonts and the choices' layout are in gen-controls' ui_parts,
-//! as the controls below this crate take them too.
+//! interface, the tile's info form, the text labels' table, keys. The list box, its fonts and the
+//! choices' layout are in gen-controls' ui_parts, as the controls below this crate take them too.
 
 use std::sync::OnceLock;
 
@@ -102,24 +101,24 @@ const GUI_SCREEN: [i64; 2] = [1024, 768];
 const KEY_NAMED: [i64; 6] = [0x0D, 0x1B, 0x08, 0x2E, 0x12, 0];
 const KEY_MARKS: [i64; 3] = [0x20, 0xBC, 0xBE];
 
-/// `ctx["gui"]`: the main interface's status panel.
+/// The main interface's status panel.
 struct Gui([i64; 4]);
-/// `_window_controls`: the controls of the window made in this state. A module global in Python,
-/// which only window-control reads, and its one function has a window before it.
+/// The controls of the window made in this state, which only window-control reads, and its one
+/// function has a window before it.
 struct WindowControls(Vec<i64>);
-/// `_screen_units`: the same of main-screen-units, for main-screen-unit.
+/// The same of main-screen-units, for main-screen-unit.
 struct ScreenUnits(Vec<i64>);
-/// `ctx["text-labels"]`: where the labels' text is, and how long.
+/// Where the labels' text is, and how long.
 struct TextLabels(i64, i64);
 
-/// `invariants.Memory(st.writes)`: what the state holds now, which later writes don't change.
+/// What the state holds now, which later writes don't change.
 pub fn snapshot(cx: &Cx) -> Memory {
     let mut mem = Memory::default();
     mem.sync(cx.st);
     mem
 }
 
-/// `Memory.s32`.
+/// The signed dword at `a`.
 fn s32(mem: &Memory, cx: &Cx, a: i64) -> Option<i64> {
     mem.read(cx.st, a, 4).map(|b| i32::from_le_bytes([b[0], b[1], b[2], b[3]]) as i64)
 }
@@ -456,7 +455,6 @@ fn show(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     Ok(a)
 }
 
-/// `game_popup`.
 pub fn game_popup(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let a = place(cx, 0x26B4)?;
     let mut obj = Sparse::new(0x26B4);
@@ -557,7 +555,7 @@ fn name_list(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     Ok(a)
 }
 
-/// `control`: a control of a window's list, whose slot 0xf0 is a callback.
+/// A control of a window's list, whose slot 0xf0 is a callback.
 pub fn control(cx: &mut Cx) -> R<i64> {
     let a = place(cx, 4)?;
     write_table(cx, a, &[(0xF0, "thiscall1")])?;
@@ -580,7 +578,7 @@ fn window(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     }
     let bits = cx.rng.getrandbits(32);
     obj.put(0x9C, &d(cx.rng.choice(&[0, 2, bits])));
-    // Its style: made and not open, open, or any (-1 here, Python's None).
+    // Its style: made and not open, open, or any (-1).
     let style = match edge {
         Some(e) => [4, 1, -1][e],
         None => cx.rng.choice(&[4, 5, 6, 7, -1]),
@@ -655,7 +653,6 @@ fn window(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     Ok(a)
 }
 
-/// `main_screen`.
 fn main_screen(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     // Random bytes but the fields below: the driver's fill's, as the object is too large to write
     // whole into every state.
@@ -860,7 +857,6 @@ fn bombard_defence(cx: &mut Cx, unit: i64, rules: UnitRules) {
     }
 }
 
-/// `main_screen_keys`.
 fn main_screen_keys(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let a = main_screen(cx, None)?;
     // The map's renderer (map_grid_object, a global object), whose redraw of the whole map (its slot
@@ -902,7 +898,7 @@ fn main_screen_keys(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     if let (true, Some(r)) = (unit != 0, rules) {
         bombard_defence(cx, unit, r);
     }
-    // The unit that a player's new unit's stub gives (city_turn.SPAWNED_UNIT, an upgrade's or a
+    // The unit that a player's new unit's stub gives (marks::city_turn::SPAWNED_UNIT, an upgrade's or a
     // rescued captive's): of a type of a units' world.
     if let Some(r) = rules {
         let mut spawned = Sparse::new(FULL_UNIT_SIZE as usize);
@@ -977,10 +973,10 @@ fn menu_bar(cx: &mut Cx, n: i64) -> R<()> {
     Ok(())
 }
 
-/// CPython's iteration order of a set of ints built by adding `items` in turn: the order that
-/// Python's `for u in {...}` draws in, which depends on their values and how the table grew.
-/// (setobject.c: set_add_entry, set_table_resize and set_insert_clean.) The items are addresses, so
-/// never 0, which marks a free slot here, and each is its own hash.
+/// The order in which the kinds draw for a group of addresses: the slots' order of a hash table built
+/// by adding `items` in turn, which depends on their values and how the table grew. A change of it
+/// changes every later state. The items are addresses, so never 0, which marks a free slot here, and
+/// each is its own hash.
 fn set_order(items: &[i64]) -> Vec<i64> {
     const LINEAR_PROBES: u64 = 9;
     const PERTURB_SHIFT: u32 = 5;
@@ -1028,7 +1024,6 @@ fn set_order(items: &[i64]) -> Vec<i64> {
     table.into_iter().filter(|h| *h != 0).map(|h| h as i64).collect()
 }
 
-/// `main_screen_menu`.
 fn main_screen_menu(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let a = main_screen_keys(cx, edge)?;
     let q = cx.ctx.get::<Query>().expect("a unit's world").clone();
@@ -1058,7 +1053,7 @@ fn main_screen_menu(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         }
     }
     // The world's cities are records of the few fields the units' queries read
-    // (player_queries.CITY_SIZE); the menu of a city's tile reads its rally point too (city.h, 0x1d8
+    // (player_queries::CITY_SIZE); the menu of a city's tile reads its rally point too (city.h, 0x1d8
     // and 0x1dc), which it offers to clear: each city whole, its owner kept, and its rally point -1,
     // as a new city has and an improvement's order leaves, or a tile of the map.
     let Some(lst) = cx.places.get("city_list").copied() else { return Ok(a) };
@@ -1172,7 +1167,7 @@ fn gui_point(cx: &mut Cx, axis: usize, edge: Option<usize>) -> i64 {
         Some(e) => e,
         None => pick(cx.rng, &[3.0, 6.0, 1.0, 1.0, 1.0]),
     };
-    // All of them are drawn, as Python's list is made before it is indexed.
+    // All of them are drawn before one is taken.
     let on_edge = cx.rng.choice(&edges);
     let on_edge = on_edge + cx.rng.choice(&[-1, 0, 0, 1]);
     let inside = cx.rng.randrange(lo, hi + 1);
@@ -1244,7 +1239,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "main-gui" => int(main_gui(cx, edge)?),
         "debug-unit-types" => {
             // The scenario's unit types (PRTO), three, as their reader leaves real scenarios'
-            // (rules.unit_type).
+            // (rules::unit_type).
             let mut records = Vec::with_capacity(3);
             for _ in 0..3 {
                 records.push(rules::unit_type(cx.rng, cx.lay, cx.st, None)?);
@@ -1356,7 +1351,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             // (text_buffer_check_ptr).
             let TextLabels(start, size) = *cx.ctx.get::<TextLabels>().expect("a text-buffer global needs a label-table before it");
             // Marked as a world's buffer, which text_buffer_check_ptr's stub checks labels against
-            // (gen_overrides.TEXT_BUFFER_MARK).
+            // (TEXT_BUFFER_MARK).
             cx.st.write(TEXT_BUFFER_MARK, &d(TEXT_BUFFER_MAGIC));
             let mut buf = Sparse::new(TEXT_BUFFER_SIZE);
             buf.put(8, &d(start));
@@ -1478,7 +1473,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     }
 }
 
-/// `ctx.setdefault("map-words", {})[w] = v`.
+/// A word of the map's, which make_args writes over the map global's.
 pub fn set_map_word(cx: &mut Cx, w: i64, v: i64) {
     match cx.ctx.map_words.iter_mut().find(|e| e.0 == w) {
         Some(e) => e.1 = v,
@@ -1486,7 +1481,7 @@ pub fn set_map_word(cx: &mut Cx, w: i64, v: i64) {
     }
 }
 
-/// `GUESTS` of a list box's kinds, and the list of those on a window.
+/// The guests of a list box's kinds, and the list of those on a window.
 const LIST_GUESTS: &[&str] = &["thiscall0", "thiscall1", "thiscall2", "cdecl1"];
 
 fn kinds() -> Vec<KindDecl> {
@@ -1551,8 +1546,8 @@ pub fn module() -> Module {
 mod tests {
     use super::set_order;
 
-    // Each list and the order CPython 3.14 iterates `{a[0], *a[1:k], *a[k:]}` in: tables of each size the
-    // growth goes through, addresses that collide in them, and a repeat in the last.
+    // Each list and the slots' order of its table, which the states' draws depend on: tables of each
+    // size the growth goes through, addresses that collide in them, and a repeat in the last.
     const CASES: &[(&[i64], &[i64])] = &[
         (&[553655540], &[553655540]),
         (&[553662168, 553663272, 553660928], &[553662168, 553660928, 553663272]),
@@ -1565,7 +1560,7 @@ mod tests {
     ];
 
     #[test]
-    fn sets_iterate_as_cpython_does() {
+    fn set_order_is_the_slots_order_of_the_grown_table() {
         for (items, order) in CASES {
             assert_eq!(set_order(items), *order);
         }

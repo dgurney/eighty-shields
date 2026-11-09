@@ -1,4 +1,4 @@
-//! The tester's copies of functions with switch tables (SwitchCopy in unit.py), on small
+//! The tester's copies of functions with switch tables, on small
 //! images the recompiler discovers.
 
 use civ3_gen::gen_funcs::{FunctionInfo, copy_snippet, function_info};

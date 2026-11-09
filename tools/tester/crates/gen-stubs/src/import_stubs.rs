@@ -1,4 +1,4 @@
-//! IMPORT_STUBS: Win32 functions, by name. TlsGetValue clears the last error, as Windows'
+//! Win32 functions, by name. TlsGetValue clears the last error, as Windows'
 //! does (the C runtime saves and restores it around the call).
 
 use crate::consts::*;
@@ -12,7 +12,7 @@ fn import_stubs_0(t: &mut Tables) {
     // does (the C runtime saves and restores it around the call).
     // Not logged: the originals ask it after the file functions fail, and the
     // platform's file API, which hand-written code calls instead, has no last
-    // error (files.PLATFORM_STUBS). The calls that read the last error show
+    // error (files_stubs::PLATFORM_STUBS). The calls that read the last error show
     // what they make of it.
     t.import("GetLastError", g(0, l(&[&format!("mov eax, dword ptr [{LAST_ERROR:#x}]"), "ret"])).unrecorded());
     t.import("SetLastError", g(1, l(&["mov eax, dword ptr [esp+4]", &format!("mov dword ptr [{LAST_ERROR:#x}], eax"),
@@ -109,8 +109,8 @@ fn import_stubs_1(t: &mut Tables) {
     // CharUpperA(s): s's ASCII letters in upper case, in place; s. Both sides
     // call it, so its case mapping need not be the HLE's code page 1252.
     // GetCurrentDirectoryA(size, buffer): the current directory where the
-    // stubs keep one (files.CWD_PTR, the file browser's folder), else the
-    // game's folder, as the platform names it (ini_file.GAME_FOLDER), where
+    // stubs keep one (files_stubs::CWD_PTR, the file browser's folder), else the
+    // game's folder, as the platform names it (marks::ini_file::GAME_FOLDER), where
     // it fits, and its length, else the size it needs. Not logged:
     // hand-written code takes the platform's name for it, or the browser's.
     t.import("GetCurrentDirectoryA", g(2, cat(&[&l(&[&format!("cmp dword ptr [{:#x}], {:#x}", files_stubs::CWD_MARK,
@@ -125,7 +125,7 @@ fn import_stubs_1(t: &mut Tables) {
     // the path resolved from it as Windows resolves one (platform::path,
     // without the dots and spaces that end a component, which the file
     // browser's tests do not give it), in its own frame, and
-    // set where it is at most file_browser.FOLDER_MAX bytes (every folder is
+    // set where it is at most marks::file_browser::FOLDER_MAX bytes (every folder is
     // there: the file system has none of its own); 1, or 0 for one too long.
     // Not logged: the hand-written browser keeps its folder itself.
     t.import("SetCurrentDirectoryA", g(1, set_current_directory()).unrecorded());

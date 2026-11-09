@@ -1,4 +1,4 @@
-//! engine_window_drawing.py: the windows' and forms' drawing methods (issue #296): their frame
+//! The windows' and forms' drawing methods (issue #296): their frame
 //! surfaces made and drawn, their backgrounds and surfaces drawn into the screen. Windows come
 //! from engine_windows' trees, so their geometry, flags and style follow creation.
 
@@ -19,14 +19,13 @@ use crate::{drawing, engine_windows};
 // flags 0x30000000).
 const FORM_SPRITES: usize = 11;
 
-/// `_guests()`.
 pub fn guests() -> Vec<&'static str> {
     let mut names = engine_window_parts::guests();
     names.extend_from_slice(&["window_color_key", "window_title_hook", "window_new_surface", "jgl_hwnd"]);
     names
 }
 
-/// `"window-jgl-surfaces" in ctx`: the jgl with its surfaces' slots.
+/// The jgl with its surfaces' slots.
 struct JglSurfaces(i64);
 
 /// A frame surface (a Surface of the window's, made by window_create and sized by
@@ -132,7 +131,7 @@ fn window(cx: &mut Cx, edge: Option<usize>, form: bool) -> R<i64> {
     Ok(a)
 }
 
-/// `_jgl`: the window system's jgl (engine_window_parts), which also makes surfaces (slot 0x7c,
+/// The window system's jgl (engine_window_parts), which also makes surfaces (slot 0x7c,
 /// a live jgl surface whose create, slot 4, succeeds) and destroys them (0x8c), for the surfaces
 /// that the drawing makes again (surface_init).
 pub fn jgl(cx: &mut Cx) -> R<i64> {

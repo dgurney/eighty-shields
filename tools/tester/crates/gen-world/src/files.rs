@@ -73,7 +73,7 @@ pub const BUFSIZ: i64 = 0x1000;
 /// The large files' capacity, beyond the C runtime's buffer.
 pub const BIG_FILE: i64 = 0x1400;
 /// Every file's capacity in a roomy world (make_world), as a disk has room for a
-/// whole scenario's sections (scenario_file.py's writer).
+/// whole scenario's sections (scenario_file.rs's writer).
 pub const ROOMY_CAP: i64 = 0x4000;
 
 /// The profile table's keys. The autosave reads Max Autosaves, the new-game setup's
@@ -253,7 +253,7 @@ pub fn text_read_boundary(rng: &mut Random, lay: &mut Layout, st: &mut State, w:
 }
 
 /// A file system of one file (the first record), for the tests whose world has a
-/// file the engine's mapped file maps (flc.py, pcx.py): its name (cut where a
+/// file the engine's mapped file maps (flc.rs, pcx.rs): its name (cut where a
 /// record's ends, so that a longer one is found by no path), its bytes and size,
 /// whether it is there, and whether its mapping or its view fails. Its records'
 /// places are the file system's place plus F_NAME, F_ATTR, F_SIZE and F_DATA.
@@ -281,7 +281,7 @@ pub fn one_file(name: &[u8], data: i64, size: i64, exists: bool, map_fails: bool
 /// places (_iob, __pioinfo, _nhandle, __piob and _nstream). Without `streams` the
 /// stream globals are left alone; without `large` every file is small, for a test
 /// whose heap needs the room; with `roomy` each has ROOMY_CAP bytes of room, in a
-/// block of its own (the tests of WIDE_KINDS, gen_overrides.py).
+/// block of its own (the tests of wide kinds, `KindDecl::wide`).
 pub fn make_world(rng: &mut Random, lay: &mut Layout, st: &mut State, places: &Places, streams: bool, large: bool, roomy: bool) -> Result<World, GenError> {
     const NF: usize = NFILES as usize;
     let mut w = World::default();
@@ -676,13 +676,13 @@ const READ_CUM: [f64; 6] = [2.0, 4.0, 5.0, 6.0, 8.0, 10.0];
 const WRITE_CUM: [f64; 6] = [3.0, 6.0, 7.0, 8.0, 9.0, 10.0];
 
 /// A stream that reads a file of `data` from its start, for the readers of a file's
-/// records (biq.py, rules.py, sections.py): one of the world's files rewritten to
+/// records (biq.rs, rules.rs, sections.rs): one of the world's files rewritten to
 /// hold it, with bytes after its size that a read must not reach, opened for
 /// reading through the last handle record and an entry of the handle table's first
 /// block, with the stream's buffer not made yet, the C runtime's own (of fseek's
 /// small size, in room for the whole of it), the program's or none. No ReadFile
 /// fails: the reads' errors are the C runtime's tests'. With `other`, a stream of
-/// write_stream's open beside it (gen_overrides' streams of a copy), it is on
+/// write_stream's open beside it (the streams of a copy), it is on
 /// another file, handle record and entry.
 pub fn read_stream(rng: &mut Random, lay: &mut Layout, st: &mut State, w: &World, data: &[u8], other: Option<i64>) -> Result<i64, GenError> {
     const BUFFERS: [(i64, i64); 6] = [(IOREAD, 0), (IOREAD | IOMYBUF, 0x200), (IOREAD | IOYOURBUF, 0x200), (IOREAD | IOYOURBUF, 0x40), (IOREAD | IOYOURBUF, 0x13), (IOREAD | IONBF, 2)];
@@ -731,7 +731,7 @@ fn write_stream_record(st: &mut State, a: i64, ptr: i64, cnt: i64, base: i64, fl
 /// block, with the stream's buffer not made yet (nothing written to it yet), the C
 /// runtime's own (of fseek's small size, as the region has little room to spare) or
 /// the program's, part full, or none. Its file has room for what a record writes
-/// (ROOMY_CAP with `roomy`, the tests of gen_overrides.WIDE_KINDS), or now and then
+/// (ROOMY_CAP with `roomy`, the tests of wide kinds), or now and then
 /// little, as a full disk leaves it. No WriteFile fails otherwise: the writes' errors
 /// are the C runtime's tests'.
 pub fn write_stream(rng: &mut Random, lay: &mut Layout, st: &mut State, w: &World, roomy: bool) -> Result<i64, GenError> {
@@ -929,10 +929,9 @@ pub fn time_zone(rng: &mut Random, fs: &mut [u8]) -> [u8; 16] {
 }
 
 /// FileTimeToSystemTime's SYSTEMTIME of the FILETIME t, or None for one it refuses
-/// (and those past what Python's dates hold: past the year 9999).
+/// (and those past the year 9999).
 pub fn system_time(t: u64) -> Option<[u8; 16]> {
-    // The days from 1601-01-01 to 9999-12-31 (date.max.toordinal() less
-    // date(1601, 1, 1).toordinal()).
+    // The days from 1601-01-01 to 9999-12-31, as the difference of their day numbers.
     const MAX_DAYS: u64 = 3652059 - 584389;
     if t >= 1 << 63 {
         return None;

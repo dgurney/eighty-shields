@@ -1,4 +1,4 @@
-//! gen_overrides.py's places of the stubs' process state, in the tester's slots.
+//! The places of the stubs' process state, in the tester's slots.
 
 use civ3_gen::harness::{DATA, M32, OUT};
 
@@ -27,7 +27,7 @@ pub const INT32_EDGES: [i64; 5] = [0, 1, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF];
 
 // Where the stubs of functions that end the process (exit) read, unmapped on both
 // sides: the driver compares the states of a run that faults there as those of
-// one that returned (driver.cpp, kExit).
+// one that returned (crates/engine/src/driver.rs, `EXIT`).
 pub const EXIT: i64 = 0x0E0E0000;
 // The call log of the Guest functions (record()), next to it: the number of
 // calls, an FNV-1a hash of every dword recorded, and the next free dword and the
@@ -45,7 +45,7 @@ pub const RESULTS_SIZE: i64 = 0x100;
 // The game popup on a stack that popup_construct's stub was given last, or 0: a
 // stub's argument that points into it while its frame lives is logged by its
 // offset in it plus POPUP_ARGUMENT (popup_anchored()), which the depths of the
-// calls that lead to the stub leave alone, rather than as heap.STACK_ARGUMENT, so
+// calls that lead to the stub leave alone, rather than as marks::heap::STACK_ARGUMENT, so
 // that a pointer to the wrong member of a popup on the stack fails. The stubs of
 // its destructor's last steps drop it. Each side keeps its own popup's address,
 // which memory does not compare.
@@ -63,7 +63,7 @@ pub const POPUP_ARGUMENT: i64 = 0x57AD0000;
 // pairs and a zero, or 0 for none. The array iterators' stubs call the copies.
 pub const POINTED_TABLE: i64 = DATA + 0x74;
 // The objects that the stubs of a player's new unit and of the game's popup give,
-// of a city's world (city_turn.py).
+// of a city's world (city_turn.rs).
 pub const SPAWNED_UNIT: i64 = crate::marks::city_turn::SPAWNED_UNIT;
 pub const POPUP_FORM: i64 = crate::marks::city_turn::POPUP_FORM;
 pub const NEAREST_CITY: i64 = crate::marks::city_turn::NEAREST_CITY;
@@ -83,7 +83,7 @@ pub const FONT: i64 = DATA + 0xC0;
 pub const MENU_TEXT_HASH: i64 = DATA + 0xE8;
 // The table of the return addresses of the indirect calls in an overrides test's
 // copies whose callers read the result (answer_sites_table), and its mark: a
-// generic callback (CALLBACKS without a declared answer) called from one of them
+// generic callback (one without a declared answer) called from one of them
 // faults (generic_check), as its result is the queue's.
 pub const ANSWER_SITES: i64 = DATA + 0x118;
 pub const ANSWER_SITES_MARK: i64 = DATA + 0x11C;
@@ -91,7 +91,7 @@ pub const ANSWER_SITES_MAGIC: i64 = 0x534E4141;
 // Where a generic callback reached from such a call reads, unmapped (the overrides
 // tests have no demand pages): ANSWER_FAULT plus the call's return address's offset
 // in the code, which the report gives as the game address of the call
-// (report.answer_site).
+// (crates/tester/src/report.rs, `answer_sites`).
 pub const ANSWER_FAULT: i64 = 0x0E100000;
 // The citizen that the stub of a city's list's add gives (city_add_citizen), whose
 // init is a stub too: room in OUT that no slot has.
@@ -99,7 +99,7 @@ pub const CITIZEN: i64 = OUT + 0x780;
 // The pixels that the stub of a jgl surface's LockBits gives (surface_lock_bits).
 pub const SURFACE_BITS: i64 = OUT + 0x7C0;
 // The lines of a script's section that the global text reader's stub reads
-// (text_read_line's), where a state has one (diplomacy_screen.py's): the next of
+// (text_read_line's), where a state has one (diplomacy_screen.rs's): the next of
 // them (NUL-terminated, one after another), how many are left and the reader's
 // line, which each read copies the next into, as the game's reader reads it into
 // the buffer that prefs_value points to. With no lines (none, 0) the stub gives the
@@ -113,11 +113,11 @@ pub const TEXT_LINE_AT: i64 = DATA + 0xF8;
 // which the data region's fill never has.
 pub const PCX_HOLD: i64 = DATA + 0xFC;
 pub const PCX_HOLD_MAGIC: i64 = 0x444C4F48;
-// The map's art's picture (map_view.py's art-renderer): the pixels its jgl surface
+// The map's art's picture (map_view.rs's art-renderer): the pixels its jgl surface
 // gives, and its width and height.
 pub const ART_PIXELS: i64 = DATA + 0xB8;
 pub const ART_SIZE: i64 = DATA + 0xBC;
-// The address of the map_zoomed byte, which the map's zoom (map_view.py's map-view,
+// The address of the map_zoomed byte, which the map's zoom (map_view.rs's map-view,
 // the map's slot 0x28, 0x005e0930) reads as the game's does.
 pub const MAP_ZOOMED: i64 = DATA + 0xB4;
 // The C runtime's per-thread data block (_tiddata) and rand's state in it.
@@ -135,7 +135,7 @@ pub const ENDS: [&str; 1] = ["_amsg_exit"];
 // (civ3::entries), for code that calls them through the pointer: the DCL's
 // callbacks, which compress and decompress give implode and explode. The copies of
 // the originals pass their copies' entries instead of the game's
-// (gen_funcs.function_info's pointers), and so does hand-written code in the tester,
+// (gen_funcs::function_info's pointers), and so does hand-written code in the tester,
 // whose civ3::entries has them (copy_entries): both sides keep the same pointers,
 // and call the original callbacks' copies, whose hand-written functions have their
 // own tests. And the Civilopedia's order of its entries, which its reading gives
@@ -150,7 +150,7 @@ pub const PLAYER_NAMES: i64 = OUT + 0x190;
 pub const STUB_FRAME: i64 = 0x100;
 // A new game's set-up (game_set_up), which answers whether the player backed out of
 // it (to the world setup, or the menu that game_start's loop shows again), else
-// plays it: where GAME_QUIT_MARK holds GAME_QUIT_MAGIC plus a count (front_end.py's
+// plays it: where GAME_QUIT_MARK holds GAME_QUIT_MAGIC plus a count (front_end.rs's
 // main-loop), the player backs out at most that many more times, as the screens' and
 // the main loop's ends need a player who does not back out for ever. The mark keeps
 // the other tests, whose data region holds random words there, as they were.

@@ -46,7 +46,7 @@ pub fn signed32(v: u64) -> i64 {
     v as u32 as i32 as i64
 }
 
-/// The depths of a walk: `{ret address: depths}`, `{(tail jump, target, depth)}`.
+/// The depths of a walk: each ret's by its address, and each tail jump's (address, target, depth).
 pub type Walk = (OrdMap<u32, BTreeSet<Depth>>, FxSet<(u32, u32, i64)>);
 
 pub struct StackDepths<'a> {
@@ -214,10 +214,10 @@ impl<'a> StackDepths<'a> {
         (nesp, nebp)
     }
 
-    /// `({ret address: depths}, {(tail jump address, target, depth)})` over
-    /// every path through the function. A depth is None where it is unknown on
-    /// some path. A block reached with more than MAX_STATES depths (a loop that
-    /// moves esp) is taken to be at an unknown depth.
+    /// Each ret's depths by its address, and each tail jump's (address, target,
+    /// depth), over every path through the function. A depth is None where it
+    /// is unknown on some path. A block reached with more than MAX_STATES depths
+    /// (a loop that moves esp) is taken to be at an unknown depth.
     pub fn walk(&mut self, f: &Function) -> Walk {
         let (rets, tails, _) = self.walk_states(f);
         (rets, tails)

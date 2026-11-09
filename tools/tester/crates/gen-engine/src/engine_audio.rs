@@ -1,4 +1,4 @@
-//! engine_audio.py: the exe's sound headers after startup or load, with DLL method boundaries.
+//! The exe's sound headers after startup or load, with DLL method boundaries.
 //!
 //! Stored channel volumes are 0..127; setter inputs include unchecked INI integers. Pan is
 //! -63..63, and channels are 0/1 or 16 (unassigned). Device and proxy nulls describe before
@@ -97,7 +97,7 @@ fn callbacks() -> Vec<(String, Guest)> {
     out
 }
 
-/// `guests` as `table` takes them: the policy's world replaces four.
+/// The guests as `sound_table` takes them: the policy's world replaces four.
 #[derive(Clone, Copy)]
 pub struct Methods {
     pub ok: [i64; 5],
@@ -127,7 +127,7 @@ impl Methods {
     }
 }
 
-/// `table`: a sound's vtable.
+/// A sound's vtable.
 pub fn sound_table(cx: &mut Cx, m: &Methods, playlist: bool) -> R<i64> {
     let slots: [(usize, usize); 47] = [
         (0x4, 1), (0x8, 1), (0xC, 0), (0x10, 1), (0x14, 0), (0x18, 1), (0x1C, 0), (0x20, 0), (0x28, 0), (0x30, 0), (0x34, 3), (0x38, 0), (0x3C, 0), (0x40, 1),
@@ -147,7 +147,6 @@ pub fn sound_table(cx: &mut Cx, m: &Methods, playlist: bool) -> R<i64> {
     Ok(at)
 }
 
-/// `ctx["audio"]`.
 #[derive(Clone, Copy)]
 pub struct World {
     pub proxy: i64,
@@ -165,16 +164,13 @@ pub struct World {
     pub live: bool,
 }
 
-/// `ctx["audio-create-type"]`.
 struct CreateType(i64);
-/// `ctx["audio-fade-target"]`; `"audio-fade-target" in ctx` is whether it is set.
 struct FadeTarget(i64);
 
 fn is_function(cx: &Cx, names: &[&str]) -> bool {
     names.contains(&cx.ctx.function.as_str())
 }
 
-/// `world`.
 pub fn world(cx: &mut Cx, edge: Option<usize>) -> R<World> {
     if let Some(w) = cx.ctx.get::<World>() {
         return Ok(*w);
@@ -377,7 +373,7 @@ pub fn world(cx: &mut Cx, edge: Option<usize>) -> R<World> {
     if let Some(a) = cx.places.get("sound_last") {
         cx.st.write(*a, &d(live_sounds.last().copied().unwrap_or(0)));
     }
-    // `places.get(name, lay.place(4, 0))`: the default is placed whether it is taken or not.
+    // The default is placed whether it is taken or not.
     let spare = place(cx, 4)?;
     cx.st.write(FIRST_CELL, &d(cx.places.get("sound_first").copied().unwrap_or(spare)));
     let spare = place(cx, 4)?;

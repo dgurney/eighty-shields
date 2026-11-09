@@ -1,4 +1,4 @@
-//! What each kind's maker works with: Python's `ctx` dict and the arguments
+//! What each kind's maker works with: the state's shared `Ctx` and the arguments
 //! every `value()` takes.
 
 use civ3_gen::harness::Snip;
@@ -40,7 +40,7 @@ pub struct Ctx {
     pub unit_kinds: HashSet<&'static str>,
     /// "government-vtable".
     pub government_vtable: Option<i64>,
-    /// "map-words": words of the map global that kinds set, in dict order.
+    /// "map-words": words of the map global that kinds set, in the order set.
     pub map_words: Vec<(i64, i64)>,
     /// "claim"'s "vtable".
     pub claim_vtable: Option<i64>,
@@ -62,7 +62,7 @@ pub struct Ctx {
 }
 
 impl Ctx {
-    /// A module's key, if set: `key in ctx` is `ctx.get::<T>().is_some()`.
+    /// A module's key, if set.
     pub fn get<T: Any + Send>(&self) -> Option<&T> {
         let id = TypeId::of::<T>();
         self.ext.iter().find(|(k, _)| *k == id).map(|(_, v)| v.downcast_ref().unwrap())
@@ -82,7 +82,7 @@ impl Ctx {
         }
     }
 
-    /// `ctx.setdefault(key, default)`.
+    /// A module's key, set to `f()` first if it isn't.
     pub fn get_or_insert_with<T: Any + Send>(&mut self, f: impl FnOnce() -> T) -> &mut T {
         if self.get::<T>().is_none() {
             self.set(f());

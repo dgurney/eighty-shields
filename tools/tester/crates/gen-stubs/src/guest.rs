@@ -1,4 +1,4 @@
-//! gen_overrides.py's Guest: a guest function that the tester maps for the rest of the
+//! `Guest`: a guest function that the tester maps for the rest of the
 //! process, an import stub, a game function's stub or a callback, and the code each
 //! one's call runs before its body.
 
@@ -21,14 +21,14 @@ pub struct Guest {
     pub body: Vec<String>,
     /// thiscall: ecx is recorded too.
     pub this: bool,
-    /// The CALLBACKS whose labels (C_<name>) the body uses.
+    /// The callbacks whose labels (C_<name>) the body uses.
     pub callbacks: Vec<String>,
     /// Whether each call is recorded.
     pub recorded: bool,
     /// Whether it stands for a game function, whose frames or its callees' later code
-    /// may read (kept.json): where it does, the call log also has the esp it is called
+    /// may read (kept.toml): where it does, the call log also has the esp it is called
     /// with (`depth`), which those frames are below, and the callee-saved registers it
-    /// saves there (`saves`), which prepare() works out (frame.Exposure).
+    /// saves there (`saves`), which prepare() works out (frame::Exposure).
     pub game: bool,
     pub depth: bool,
     pub saves: Vec<String>,
@@ -111,7 +111,7 @@ pub fn rl(lines: &[&str]) -> Vec<String> {
     out
 }
 
-/// Python's `a + b + c` of tuples of lines.
+/// Lists of lines, one after another.
 pub fn cat(parts: &[&[String]]) -> Vec<String> {
     parts.concat()
 }
@@ -200,7 +200,7 @@ pub fn answer_sites_table(name: &str, copied: &[(i64, Snip)], sites: &HashMap<i6
     let mut lines = vec![format!("{name}:"), "ret".to_string()];
     for (f, copy) in copied {
         for (off, al) in sites.get(f).map_or(&[][..], |s| &s[..]) {
-            // As Python's `#x`: a negative offset is a minus and its size.
+            // A negative offset is a minus and its size.
             let sign = if *off < 0 { "-" } else { "" };
             lines.push(format!(".long {} + {sign}{:#x}, {}", copy.name, off.abs(), *al as i64));
         }
@@ -219,7 +219,7 @@ pub fn answer_sites_init(table: Snip) -> Con {
     })
 }
 
-/// registers.names: the parts of eax, ecx and edx as register names.
+/// The parts of eax, ecx and edx as register names.
 fn register_names(parts: i64) -> Vec<String> {
     let mut out = Vec::new();
     for (k, r) in ["eax", "ecx", "edx"].iter().enumerate() {

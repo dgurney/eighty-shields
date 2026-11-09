@@ -1,4 +1,4 @@
-//! front_end.py: the front end (civ3/ui/front_end.cpp, civ3/ui/civilopedia.cpp).
+//! The front end (civ3/ui/front_end.cpp, civ3/ui/civilopedia.cpp).
 //!
 //! - world-setup: the world setup screen: its vtable's run (0x110) and redraw (0x124), its two buttons
 //!   and the seed's text field (shown, 4; hidden, 8; and others), the seed's text and the choices.
@@ -7,18 +7,18 @@
 //! - civilopedia: the Civilopedia: its vtable's run (0x110) and redraw (0x124), the entry shown, the
 //!   kinds' tables of entries, the history's step, whether it opened, and its entries (a vtable whose
 //!   0x14 leaves a page, a key of KEYS, a kind and its page); and for the three, the picture that
-//!   pcx_read's stub gives (hall_of_fame.HOF_IMAGE); and its two scroll bars' vtables (8).
+//!   pcx_read's stub gives (marks::hall_of_fame::HOF_IMAGE); and its two scroll bars' vtables (8).
 //! - pedia-row, pedia-kind: an index of the kinds' tables of entries (their rows, 8 each, and the 0x11
 //!   kinds), which a link looks up: the game's links name only those.
 //! - setup-leaders, setup-human-leader: a scenario's LEAD record (one, as the player setup reads only
 //!   the human's: whether it has its own name, the name, its gender and its difficulty, -2 for any) and
 //!   the human's index among them, none (-1) or the first.
 //! - main-loop: quit_game, mostly 0 (now and then 1, a quit before the loop shows the menu again), and
-//!   the times the player backs out of a new game's set-up (gen_overrides.GAME_QUIT_MARK), none to three
+//!   the times the player backs out of a new game's set-up (consts::GAME_QUIT_MARK), none to three
 //!   more, so that the main loop of a quick start and the world setup's loop end as the game's do; and
-//!   the game's popup (get_popup_form's stub's, city_turn.POPUP_FORM), in which the loop shows its
+//!   the game's popup (get_popup_form's stub's, marks::city_turn::POPUP_FORM), in which the loop shows its
 //!   messages (its text, 0x170, and its showing's slot, 0x184); and where a pending join is
-//!   (gen_overrides.GAME_JOIN_AT), which the session's run ends.
+//!   (consts::GAME_JOIN_AT), which the session's run ends.
 //! - title-art: the popups' background surface that the title's art set last (popup_13dc's, none or
 //!   popup_background_surface), and the picture that pcx_read's stub gives the art's surface.
 //! - pedia-key: one of KEYS, or another.
@@ -48,7 +48,7 @@ use civ3_gen_world::files::one_file;
 
 use crate::ui;
 
-// The text files' key indexes (text.py's): how many, their size and count.
+// The text files' key indexes (text's): how many, their size and count.
 const TEXT_INDEXES: i64 = 4;
 const TEXT_INDEX_SIZE: i64 = 0x124;
 const TEXT_INDEX_COUNT: i64 = 0x108;
@@ -93,21 +93,21 @@ struct Pedia {
 static PEDIA: OnceLock<Option<Pedia>> = OnceLock::new();
 
 /// Finds the install's Civilopedia.txt for the reading's states. The driver takes the bytes held here,
-/// so the link Python makes is no more than a name on the wire.
+/// so `link` is no more than a name on the wire.
 fn pedia_text(game_dir: &Path, data_dir: &Path) {
     let path = game_dir.join("Conquests").join("Text").join("Civilopedia.txt");
     let found = std::fs::read(path).ok().map(|text| Pedia { link: data_dir.join("civilopedia.txt").to_str().unwrap().to_owned(), text: text.into() });
     PEDIA.set(found).ok().expect("one generation a run");
 }
 
-/// `ctx["pedia-read"]`: the file's texts are read by this state.
+/// Whether this state reads the file's texts.
 struct PediaRead(bool);
 
 fn controls(cx: &mut Cx) -> R<i64> {
     table(cx, &[(0x4, "thiscall1"), (0x8, "thiscall0"), (0xf0, "thiscall1"), (0x124, "thiscall0")])
 }
 
-/// The picture that pcx_read's stub gives the art (hall_of_fame.HOF_IMAGE): its width and height (slots
+/// The picture that pcx_read's stub gives the art (marks::hall_of_fame::HOF_IMAGE): its width and height (slots
 /// 0xd8 and 0xdc), of a size from ART_SIZE.
 fn picture(cx: &mut Cx) -> R<()> {
     let image = table(cx, &[(0xD8, "art_size"), (0xDC, "art_size")])?;
@@ -277,7 +277,7 @@ fn records(cx: &mut Cx, base: &str) -> R<i64> {
     };
     let terrains = real_biq::first_file_records("TERR");
     for k in 0..n {
-        // A terrain record whole, conquests.biq's k'th as its reader leaves it (real_biq.terrain), which the
+        // A terrain record whole, conquests.biq's k'th as its reader leaves it (real_biq::terrain), which the
         // Civilopedia's terrain entry copies, its resources' bits its own.
         if base == "pedia-terrains" && k < terrains.len() {
             if let Some((mut rec, bits)) = real_biq::terrain(&terrains[k]) {
@@ -310,7 +310,7 @@ fn pedia_file(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         return string(cx, if read { b"i.txt" } else { b"none" });
     }
     // Few states read it: a reading looks each concept up through the whole file, hundreds of millions of
-    // Unicorn's blocks.
+    // blocks.
     let mut e = match edge {
         Some(e) => e,
         None => pick(cx.rng, &[60.0, 1.0, 10.0, 10.0, 10.0]),
@@ -343,7 +343,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             int(world_setup(cx)?)
         }
         "player-setup" => int(player_setup(cx)?),
-        // Its history's steps are allocated unchecked, as ui.value's hold says of all of these.
+        // Its history's steps are allocated unchecked, as the interface's hold of allocations says of all of these.
         "civilopedia" => int(civilopedia(cx)?),
         "setup-leaders" => {
             let mut lead = Sparse::new(LEAD_SIZE);

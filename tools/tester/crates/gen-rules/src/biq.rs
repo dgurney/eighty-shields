@@ -1,4 +1,4 @@
-//! biq.py: the states for the scenario's records of group 2 (civ3/game/biq/): their records
+//! The states for the scenario's records of group 2 (civ3/game/biq/): their records
 //! in a file, as a stream of the stdio world reads them, the scenario's arrays of them, and
 //! records in memory with lists of their own:
 //!
@@ -177,8 +177,7 @@ fn government(rng: &mut Random, lay: &mut Layout, st: &mut State, edge: Option<u
     Ok(obj)
 }
 
-/// The install's GOVT records that are whole: their fields and relations. Python makes them
-/// again for each state, from the same files.
+/// The install's GOVT records that are whole: their fields and relations.
 fn real_governments() -> &'static [(Vec<u8>, Vec<u8>)] {
     static RECORDS: OnceLock<Vec<(Vec<u8>, Vec<u8>)>> = OnceLock::new();
     RECORDS.get_or_init(|| real_biq::file_records("GOVT").iter().filter_map(|r| real_biq::government(r)).collect())
@@ -225,7 +224,7 @@ fn civilization(rng: &mut Random, lay: &mut Layout, st: &mut State, edge: Option
             st.mark_reached(
                 Where::Address(obj + c.offset(borrowed, 0)),
                 "a local RACE record that its reader's caller cleans up with set_*(0, borrowed 1) \
-                 (0x00596340, 0x0059b4f0; coverage._RACE_LISTS)",
+                 (0x00596340, 0x0059b4f0; coverage_table.rs)",
                 4,
             );
         }
@@ -282,7 +281,7 @@ pub fn civilization_bytes(rng: &mut Random, lay: &mut Layout, st: &mut State, ed
         };
         let n = rng.randrange(1, 4);
         // None, or of its own; borrowed only where none, as the readers' clean-up of a local
-        // record leaves it (set_*(0, borrowed 1), coverage._RACE_LISTS: no caller borrows a
+        // record leaves it (set_*(0, borrowed 1), coverage_table.rs: no caller borrows a
         // list it has).
         let at = if e == 1 { names(rng, lay, st, n, size)? } else { 0 };
         c.set(&mut data, names_field, at);
@@ -311,7 +310,7 @@ fn flavor(rng: &mut Random, lay: &mut Layout, st: &mut State) -> Result<Vec<u8>,
         let at = lay.place(rng, 4 * capacity.max(1), 0)?;
         let ints: Vec<u8> = (0..capacity.max(1))
             .flat_map(|_| {
-                // Python's tuple draws its last item before the choice.
+                // The last option is drawn before the choice, whichever is taken.
                 let any = dword(rng);
                 d(rng.choice(&[50, 100, any]))
             })
@@ -418,7 +417,7 @@ fn scenario(rng: &mut Random, lay: &mut Layout, st: &mut State, tag: &str, edge:
     };
     for (lo, hi) in spans {
         lay.push_span((lo, hi));
-        // The scenario is those spans alone (ranges.check's parts).
+        // The scenario is those spans alone (ranges::check's parts).
         st.parts.push(vec![lo, hi]);
     }
     let mut window = Sparse::new((WINDOW.1 - WINDOW.0) as usize);
@@ -462,7 +461,7 @@ pub fn fields(rng: &mut Random, tag: &str, case: usize, assigned: bool) -> Vec<V
             // makes of one below it.
             for (k, w) in dw[..24].iter().enumerate() {
                 if k == 21 {
-                    // Python's tuple draws its last item before the choice.
+                    // The last option is drawn before the choice, whichever is taken.
                     let any = dword(rng);
                     out.push(d(rng.choice(&[-1, -2, -0x80000000, 0, 3, any])));
                 } else {
@@ -473,7 +472,7 @@ pub fn fields(rng: &mut Random, tag: &str, case: usize, assigned: bool) -> Vec<V
             out.extend((0..4).map(|_| d(rng.getrandbits(32))));
             out.push(dw[26].clone());
             out.push(dw[27].clone());
-            // Python's list and its tuple draw their last items before the choices.
+            // The last options are drawn before the choices, whichever are taken.
             let any = rng.getrandbits(32);
             let other = rng.choice(&[1, 2, 3, 5, -1, any]);
             out.push(d([4, 0, other][case]));

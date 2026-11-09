@@ -1,4 +1,4 @@
-//! engine_window_create.py: a form made (issue #296): window_create and window_create_base, on
+//! A form made (issue #296): window_create and window_create_base, on
 //! a form as its constructor or an earlier making leaves it, with the arguments that the callers
 //! pass and the window manager's roots.
 
@@ -14,10 +14,9 @@ use civ3_gen_world::cx::Cx;
 use crate::common::*;
 use crate::{drawing, engine_window_drawing, engine_windows};
 
-/// `ctx["create-parent"]`.
 struct CreateParent(i64);
 
-/// `pick`: the edge's option, or a random one where the edge is past them or none.
+/// The edge's option, or a random one where the edge is past them or none.
 fn pick<T: Copy>(cx: &mut Cx, edge: Option<usize>, options: &[T]) -> T {
     match edge {
         Some(e) if e < options.len() => options[e],

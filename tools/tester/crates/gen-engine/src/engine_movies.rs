@@ -1,4 +1,4 @@
-//! engine_movies.py: short, valid Bink streams and buffers for the engine's movie loop.
+//! Short, valid Bink streams and buffers for the engine's movie loop.
 
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::DATA;

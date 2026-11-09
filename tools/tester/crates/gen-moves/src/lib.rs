@@ -1,5 +1,4 @@
-//! The overrides suite's moves, bombardments and scenarios: unit_move, bombard, map_scenario and
-//! scenario_file. A module crate: crates/gen-core/PORTING.md says what one gives core.
+//! The overrides suite's moves, bombardments and scenarios.
 
 pub mod bombard;
 pub mod map_scenario;

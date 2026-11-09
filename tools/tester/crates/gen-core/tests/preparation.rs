@@ -1,5 +1,5 @@
 //! What a test's copies need prepared, and where the game's data is kept
-//! (OverrideCallPreparation, Filter and test_places in unit.py, and image_data_test.py).
+//! and which sides a filter can pick.
 
 mod common;
 
@@ -67,7 +67,7 @@ fn world_stubbed_root_uses_its_original_copy() {
     const OTHER: i64 = 0x405000;
     let snip = |name: &str| Snippet::named(vec!["ret".to_owned()], name).share();
     let (original, stub, child) = (snip("P_root"), snip("O_root"), snip("O_child"));
-    // A world-specific stub is absent from the generic STUBS table. Its original still has a
+    // A world-specific stub is absent from the generic stubs table. Its original still has a
     // negative key, even without a stub copy.
     let without = HashMap::from([(-TEXT, original.clone()), (OTHER, child.clone())]);
     let with = HashMap::from([(-TEXT, original.clone()), (TEXT, stub), (OTHER, child.clone())]);
@@ -79,8 +79,7 @@ fn world_stubbed_root_uses_its_original_copy() {
     }
 }
 
-// `literal_prefix` itself is Python's; its use in `matching` is what `sides_possible` does: a
-// filter can pick a side's description unless it is anchored to other text.
+// A filter can pick a side's description unless it is anchored to other text.
 #[test]
 fn filter_sides() {
     for p in ["^override fighter_fight$", "^dcl$"] {

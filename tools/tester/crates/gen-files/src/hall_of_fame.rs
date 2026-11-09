@@ -1,4 +1,4 @@
-//! hall_of_fame.py: the campaigns' record and the high scores (civ3/game/hall_of_fame.cpp): the
+//! The campaigns' record and the high scores (civ3/game/hall_of_fame.cpp): the
 //! record with its vector of entries, the files of the stdio world that its file, the folder of
 //! Conquests!' scenarios, Labels.txt and HighScores.cv3 are, the scenario's civilizations and
 //! difficulties that a win's entry names, the Campaigns screen and the Hall of Fame's lists.
@@ -374,7 +374,7 @@ fn score_file(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Vec<i64>, Ge
 fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
     // The vectors of entries and the lists' nodes are allocated without a check, and the C runtime's
     // streams need the thread's data: neither an allocation nor TlsSetValue fails
-    // (gen_overrides.make_args).
+    // (make_args).
     cx.ctx.allocations_hold = true;
     Ok(match k.base {
         "hof-difficulty" => Val::Int(match edge {

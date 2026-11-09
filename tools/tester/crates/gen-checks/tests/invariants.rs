@@ -1,5 +1,5 @@
-//! The game's invariants that every overrides state keeps (Invariants in unit.py), and
-//! the question whether a state wrote the wars' rows (TesterOverrides.test_war_row_intersections).
+//! The game's invariants that every overrides state keeps, and the question whether a
+//! state wrote the wars' rows.
 
 use civ3_gen::harness::{DATA, GenError};
 use civ3_gen::pack::pack;
@@ -98,7 +98,7 @@ fn section_array() {
     assert_eq!(broken(&st, &[]).as_deref(), Some("section-array"));
     let records = DATA + 0x1000;
     assert_eq!(broken(&st, &[(records, records + 3 * size)]), None);
-    // Only the fields the code reads, apart (unit_queries.place_strided).
+    // Only the fields the code reads, apart (unit_queries::place_strided).
     let fields: Vec<(i64, i64)> = (0..3).map(|k| (records + size * k + 8, records + size * k + 12)).collect();
     assert_eq!(broken(&st, &fields), None);
     assert_eq!(broken(&st, &[(records, records + 2 * size)]).as_deref(), Some("section-array"));

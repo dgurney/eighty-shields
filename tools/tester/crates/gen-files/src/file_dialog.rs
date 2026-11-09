@@ -1,6 +1,6 @@
-//! file_dialog.py: the engine's Windows file box (civ3/engine/file_dialog.cpp): the dialog's
+//! The engine's Windows file box (civ3/engine/file_dialog.cpp): the dialog's
 //! object, and the answer that the tester's stubs of GetSaveFileNameA and GetOpenFileNameA
-//! give, which its definition of the platform's dialog (tests/platform/dialog.cpp) gives too.
+//! give, which its definition of the platform's dialog (tools/tester/platform/dialog.cpp) gives too.
 //!
 //! - file-dialog: the object, its file and name to start at empty or set, its filter (its end
 //!   at the empty string after it), extension and folder, and the answer: none (cancelled), a
@@ -121,7 +121,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
 pub fn module() -> Module {
     Module {
         name: "file_dialog",
-        // gen_overrides' one loop goes through the ini file's and these.
+        // One loop goes through the ini file's kinds and these.
         slot: Some("ini_file"),
         kinds: vec![
             KindDecl::new("file-dialog", ANSWERS.len() as i64),

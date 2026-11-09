@@ -1,4 +1,4 @@
-//! CALLBACKS: guest functions that arguments and globals point to (callback:<name>), by
+//! Guest functions that arguments and globals point to (callback:<name>), by
 //! calling convention: they return the next result. compare(a, b) is a comparator (qsort's)
 //! that orders elements by their first byte, unsigned, so that sorted, reversed and equal
 //! elements behave as with a real one.
@@ -124,19 +124,19 @@ fn callbacks_1(t: &mut Tables) {
     // record's slots 0 and 0x20, civilization.h).
     t.callback("civ_has_trait", g(1, rl(&["ret 4"])).this());
     t.callback("civ_aggression", g(0, rl(&["ret"])).this());
-    // The map's art's picture's pixels and size (map_view.py's art-renderer).
+    // The map's art's picture's pixels and size (map_view.rs's art-renderer).
     t.callback("art_pixels", g(0, l(&[&format!("mov eax, dword ptr [{ART_PIXELS:#x}]"), "ret"])).this());
     t.callback("art_size", g(0, l(&[&format!("mov eax, dword ptr [{ART_SIZE:#x}]"), "ret"])).this());
     t.callback("map_zoom", g(0, l(&["push edx", &format!("mov edx, dword ptr [{MAP_ZOOMED:#x}]"),
         "mov al, byte ptr [edx]", "pop edx", "ret"])).this());
-    // A slot that mostly succeeds (ui.py's popup-show, its slot 0x184,
+    // A slot that mostly succeeds (ui.rs's popup-show, its slot 0x184,
     // whose error ends the showing): 0, but the queue's value when its
     // three low bits are 0.
     // A jgl object's new surface that fails, so that the pictures a test
     // reads leave their surfaces without one.
     t.callback("thiscall2_null", g(2, l(&["xor eax, eax", "ret 8"])).this());
     t.callback("thiscall0_ok", g(0, rl(&["test al, 7", "jz 5f", "xor eax, eax", "5:", "ret"])).this());
-    // A context menu's modal loop (ui.py's context-menu, its slot 0x110):
+    // A context menu's modal loop (ui.rs's context-menu, its slot 0x110):
     // the item it chooses, -1 to 6, from the queue.
     t.callback("menu_run", g(3, rl(&["and eax, 7", "dec eax", "mov dword ptr [ecx+0x2190], eax", "ret 12"])).this());
     // A city's choice of a unit type (city.h's best_attacker, best_defender
@@ -155,7 +155,7 @@ fn callbacks_1(t: &mut Tables) {
     // players' arrays by): one of the moves' world's four landmasses.
     t.callback("thiscall0_landmass", g(0, rl(&["and eax, 3", "ret"])).this());
     // A player's choice of a unit to disband (player.h's slot_34, which a
-    // player's maintenance asks): none or the world's unit (city_turn.py's
+    // player's maintenance asks): none or the world's unit (city_turn.rs's
     // SPAWNED_UNIT), as the queue's bit 0 says.
     // An AI's choice of research (player.h's choose_research, slot 0x58): a
     // tech of the phase-player's world's five, its count or -1.
@@ -178,12 +178,12 @@ fn callbacks_2(t: &mut Tables) {
     t.callback("map_record", g(3, rl(&["and eax, 0x80000007", "ret 12"])).this());
     // A hash table's key_index(key) (player.h's PlayerHash): the key masked
     // with the table's mask, the bucket count less one in the cities'
-    // worlds (city_queries.py).
+    // worlds (city_queries.rs).
     t.callback("hash_key_index", g(1, l(&["mov eax, dword ptr [esp+4]", "and eax, dword ptr [ecx+0x10]",
         "ret 4"])).this());
     // A DataIO's record methods as a record of its size would have them: the
     // size plus 8, its record's bytes, from size() and write(bytes) or
-    // read(bytes); 0 for a size of -8, a failure (players.py).
+    // read(bytes); 0 for a size of -8, a failure (players.rs).
     t.callback("record0", g(0, l(&["mov eax, dword ptr [ecx+12]", "add eax, 8", "ret"])).this());
     t.callback("record1", g(1, l(&["mov eax, dword ptr [ecx+12]", "add eax, 8", "ret 4"])).this());
     // A DataIO's write(bytes) and read(bytes), which return the next result:
@@ -191,7 +191,7 @@ fn callbacks_2(t: &mut Tables) {
     t.callback("dataio_write", g(1, rl(&["ret 4"])).this());
     t.callback("dataio_read", g(1, rl(&["ret 4"])).this());
     // A getter of an object's field, which answers with the object itself
-    // (a civilization's texts, biq.py).
+    // (a civilization's texts, biq.rs).
     t.callback("getter", g(0, l(&["mov eax, ecx", "ret"])).this());
     // A world's tiles' get_overlays(player), as the tile's own (map.h): the
     // overlays for player 0 or one who sees the tile now, else the low byte
@@ -210,7 +210,7 @@ fn callbacks_2(t: &mut Tables) {
         "and dword ptr [ecx+0x2c], 0xffff0fff", "mov edx, eax", "shl edx, 12", "or dword ptr [ecx+0x2c], edx",
         "cmp eax, 4", "jb 5f", "cmp eax, 11", "jb 6f", "5:", "and dword ptr [ecx+0x2c], 0xfffff0ff", "shl eax, 8",
         "or dword ptr [ecx+0x2c], eax", "6:", "pop edx", "ret 12"])).this());
-    // The map's slots that the map generation's steps call (map_generation.py):
+    // The map's slots that the map generation's steps call (map_generation.rs):
     // its landmasses' list completed and sorted, added to and cleared, the
     // terrain's reset, the landmasses found again and the terrain's fixes,
     // each logged; and its
@@ -227,7 +227,7 @@ fn callbacks_2(t: &mut Tables) {
     t.callback("map_continent_count", g(0, l(&["movzx eax, word ptr [ecx+0x230]", "test eax, eax", "jnz 5f",
         "mov eax, dword ptr [ecx+0x228]", "sub eax, dword ptr [ecx+0x224]", "inc eax", "5:",
         "ret"])).this().unrecorded());
-    // The map's slots that what the generation places calls (map_placement.py):
+    // The map's slots that what the generation places calls (map_placement.rs):
     // the AI's value of a site, small; the resources' site check, whose
     // fourth argument its callee reads as a byte; and the scenario's GOOD and
     // TERR records, from the world's.
@@ -237,7 +237,7 @@ fn callbacks_2(t: &mut Tables) {
     t.callback("map_hut_site_ok", g(2, rl(&["ret 8"])).this());
     t.callback("map_site_record", g(3, map_placement::SITE_RECORD.clone()).this());
     // A river map's tiles' methods that the lakes' and rivers' steps call
-    // (map_rivers.py): add_rivers and clear_rivers, which set and clear the
+    // (map_rivers.rs): add_rivers and clear_rivers, which set and clear the
     // bits of `rivers` (a byte the callers push with what they like above
     // it), each logged; and whether the tile is a landmark (bit 29 of its
     // features), as the game's.
@@ -259,14 +259,14 @@ fn callbacks_2(t: &mut Tables) {
         "ret"])).this().unrecorded());
     // A tile's terrain type or base terrain from the queue of results, for
     // the tests of a tile of random bytes: one of the 14, which index the
-    // scenario's terrains (tile_rules.py).
+    // scenario's terrains (tile_rules.rs).
     t.callback("tile_terrain_index", g(0, rl(&["and eax, 15", "cmp eax, 13", "jbe 5f", "sub eax, 8", "5:",
         "ret"])).this());
     // The owner of a tile's city or building from the queue of results: none
     // (-1) or one of the 32 players.
     t.callback("tile_player_index", g(0, rl(&["and eax, 0x3f", "cmp eax, 32", "jb 5f", "or eax, -1", "5:",
         "ret"])).this());
-    // The map's TERR record of a terrain (tile_rules.py's rule-map).
+    // The map's TERR record of a terrain (tile_rules.rs's rule-map).
     t.callback("rule_terrain_record", g(3, tile_rules::RECORD.clone()).this());
     // The tile's terrain's TERR record's 0x70 (Tile::terrain_rule_70), a
     // terrain to turn it into, which the workers' AI indexes the terrains
@@ -293,7 +293,7 @@ fn callbacks_2(t: &mut Tables) {
     t.callback("tile_features", g(0, l(&["mov eax, dword ptr [ecx+0x30]", "ret"])).this().unrecorded());
     t.callback("compare", g(2, l(&["mov eax, dword ptr [esp+4]", "mov edx, dword ptr [esp+8]",
         "movzx eax, byte ptr [eax]", "movzx edx, byte ptr [edx]", "sub eax, edx", "ret"])));
-    // The record methods of a city's parts and citizens (cities.py): a write
+    // The record methods of a city's parts and citizens (cities.rs): a write
     // that writes nothing and returns up to 0x3c bytes, 0 now and then; a
     // read that steps over the record at its argument, returning its size
     // with the header (0 for a size of -8), and copies its bytes to the
@@ -304,7 +304,7 @@ fn callbacks_2(t: &mut Tables) {
         "mov eax, dword ptr [esi+4]", "test eax, eax", "js 5f", "mov edx, dword ptr [ecx+12]", "cmp edx, eax",
         "jbe 6f", "mov edx, eax", "6:", "mov edi, dword ptr [ecx+0x14]", "add esi, 8", "mov ecx, edx", "rep movsb",
         "5:", "add eax, 8", "pop edi", "pop esi", "ret 4"])).this());
-    // The campaigns' record's read (hall_of_fame.py): up to three entries in
+    // The campaigns' record's read (hall_of_fame.rs): up to three entries in
     // use, named "a" and "b" by turns, with a score and a difficulty, from
     // the next result.
     t.callback("campaign_read", g(1, rl(&["push ebx", "push esi", "mov ebx, eax", "mov edx, eax", "and edx, 3",

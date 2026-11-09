@@ -209,7 +209,7 @@ impl Globals {
     }
 }
 
-/// `min(n)` or `rng.choice(n)` of a section's counts, or `fallback` where the install
+/// The least of a section's counts or a choice of them, or `fallback` where the install
 /// has no BIQ files.
 fn pick_count(rng: &mut Random, tag: &str, fallback: i64, mode: CountsMode) -> i64 {
     let counts = real_biq::counts(tag);
@@ -231,13 +231,13 @@ fn counts(rng: &mut Random, mode: CountsMode, g: &mut Globals) {
     g.buildings = pick_count(rng, "BLDG", 83, mode);
     g.goods = pick_count(rng, "GOOD", 26, mode);
     // A file's unit types (its PRTO records) and its base types among them, those that
-    // are no strategy's copy (real_biq.unit_counts).
+    // are no strategy's copy (real_biq::unit_counts).
     let pairs = real_biq::unit_counts();
     let pairs: &[(i64, i64)] = if pairs.is_empty() { &[(141, 124)] } else { pairs };
     (g.unit_types, g.base_unit_types) = match mode {
         CountsMode::Least => *pairs.iter().min().unwrap(),
         CountsMode::Bases => {
-            // The first of the largest, as Python's max.
+            // The first of the largest.
             let mut best = pairs[0];
             for p in pairs {
                 if p.0 - p.1 > best.0 - best.1 {
@@ -274,7 +274,7 @@ const ARRAYS_ALLOCATED: Field = PLAYER.f("arrays_allocated");
 const LANDMASS_COUNT: Field = PLAYER.f("landmass_count");
 const RECORD_VERSION: Field = PLAYER.f("record_version");
 
-/// The arrays by their fields, in `array_sizes`' dict order.
+/// The arrays by their fields, in `array_sizes`' order.
 const ARRAYS: [Field; 16] = [
     PLAYER.f("building_counts"), PLAYER.f("unknown_15e0"), PLAYER.f("unknown_15e4"), PLAYER.f("unknown_15e8"),
     PLAYER.f("unknown_15ec"), PLAYER.f("unit_type_counts"), PLAYER.f("unknown_15f4"), PLAYER.f("unknown_15f8"),
@@ -389,7 +389,7 @@ pub fn make(rng: &mut Random, lay: &mut Layout, st: &mut State, guests: &Guests,
     let start = if matches!(ch.ring, RingMode::Below | RingMode::BelowEmpty) {
         -rng.randrange(1, 256)
     } else {
-        // Both of these are drawn, as a dict and its .get's default are.
+        // Both of these are drawn, whichever is used.
         let wraps = rng.randrange(200, 256);
         let any = rng.randrange_to(256);
         if ch.ring == RingMode::Wraps { wraps } else { any }
@@ -546,7 +546,7 @@ pub fn record(rng: &mut Random, data: &Sparse, g: &Globals, ch: &Choices) -> Vec
         }
         rng.randbytes_into(r as usize, &mut out);
     }
-    // Both are drawn, as a dict and its .get's default are.
+    // Both are drawn, whichever is used.
     let wraps = rng.randrange(250, 300);
     let any = rng.randrange(1, 6);
     let ring = match ch.ring {

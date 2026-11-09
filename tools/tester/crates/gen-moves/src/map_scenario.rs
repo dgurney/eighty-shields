@@ -1,5 +1,4 @@
-//! map_scenario.py: a scenario's map at a new game (civ3/game/map_scenario.cpp). The kinds are
-//! described in map_scenario.py's docstring.
+//! A scenario's map at a new game (civ3/game/map_scenario.cpp).
 
 use crate::unit_move::continent_records;
 use civ3_gen::args::{Kind, Val};
@@ -88,7 +87,7 @@ const CITY_SLOTS: i64 = 0x70 / 4;
 // A victory location (a map building, tile.h): its x and y.
 const VICTORY_SIZE: usize = 0x30;
 const VICTORY_X: usize = 0x24;
-// The tile's fields (world.TILE) and the bits the code asks.
+// The tile's fields (world::TILE) and the bits the code asks.
 const TILE_TRIBE: i64 = 0x18;
 const TILE_CITY: i64 = 0x1A;
 const TILE_UNKNOWN_22: i64 = 0x22;
@@ -136,7 +135,6 @@ const MP_CIV: usize = 0x628;
 const MP_KIND: usize = 0x630;
 const WORLD_GUESTS: &[(&str, Option<i64>)] = &[("thiscall0", None), ("thiscall1", None), ("thiscall4", None), ("map_continent_count", None)];
 
-/// `ctx["scen"]`.
 struct Scen {
     ncivs: i64,
     colonies: Vec<Sparse>,
@@ -228,7 +226,7 @@ fn spot(width: i64, i: i64) -> (i64, i64) {
     ((i % half) * 2 + (i / half) % 2, i / half)
 }
 
-/// The world (the module's doc), once per state.
+/// The world, once per state.
 fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<(), GenError> {
     if cx.ctx.get::<Scen>().is_some() {
         return Ok(());
@@ -525,7 +523,7 @@ fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<(), GenError> {
     ] {
         cx.st.write32(scenario + off, v);
         // The copies reach a named global of the scenario's at its own place where the tester gives it
-        // one (gen_overrides.Relocation), the hand-written code through the scenario: both have the
+        // one (gen-core's relocation), the hand-written code through the scenario: both have the
         // value.
         if let Some((_, name)) = SCENARIO_NAMES.iter().find(|(o, _)| *o == off) {
             if let Some(at) = cx.places.get(*name).copied() {
@@ -669,7 +667,7 @@ fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<(), GenError> {
             // real reset leaves for the alliances and embassies to add to.
             cx.st.write(at + 0xEB0, &[0; 32 * 4 * 2]);
         }
-        // A player's id is its index (invariants.players), and its race one of the scenario's
+        // A player's id is its index (invariants::players), and its race one of the scenario's
         // civilizations, whose city names the placements take (the new game gives every player one).
         let rng = &mut *cx.rng;
         let tiles_explored = rng.randrange_to(80);
@@ -828,7 +826,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             for i in 0..MP_RECORDS {
                 let at = MP_RECORD * i;
                 for off in MP_TEXTS {
-                    // The tuple draws its last item before the choice.
+                    // The last option is drawn before the choice, whichever is taken.
                     let name = rng.choice(&NAMES);
                     let mut text = rng.choice(&[b"" as &[u8], b"", name]).to_vec();
                     text.push(0);

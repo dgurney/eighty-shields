@@ -1,6 +1,6 @@
-//! gen_overrides.make_args: the state constraint that sets up an override's
+//! The state constraint that sets up an override's
 //! arguments, globals and thread fields, with the process around them. The
-//! statements' order is Python's: it decides the draws and the writes.
+//! statements' order decides the draws and the writes (`registry::SLOTS`).
 
 use crate::kinds::*;
 use crate::registry::{Hook, Loop, Phase, Registry, ValueFn, SLOTS};
@@ -48,7 +48,7 @@ const STALE_BELOW_PLAYERS: [&str; 2] = ["city_remove_population", "unit_despawn"
 const PLAYER_TALLY: i64 = 0x1F4;
 const TALLY_ROW: i64 = 0x4C;
 /// The main screen's functions that read the selected unit's world (the
-/// commands' world, unit_commands.make_world) though no input names a unit.
+/// commands' world, unit_commands::make_world) though no input names a unit.
 pub const COMMAND_WORLDS: [&str; 8] = [
     "main_screen_unit_at",
     "main_screen_perform_action",
@@ -70,7 +70,7 @@ const SEARCH_FOLDERS: [(&str, &[u8]); 3] = [("search_path_folder", b""), ("searc
 const GAME_RANDOM: i64 = 0x5C;
 
 /// `then(rng, layout, state, index, world)`: the rest of a state (a call
-/// sequence's operations). The world is None without `files`, as in Python.
+/// sequence's operations). The world is None without `files`.
 pub type Then = Arc<dyn Fn(&mut Random, &mut Layout, &mut State, i64, Option<&mut files::World>) -> GenResult + Send + Sync>;
 
 /// make_args' arguments.
@@ -113,8 +113,7 @@ impl Spec {
     }
 }
 
-/// What the second pass does with an argument: Python's chain of `elif`s,
-/// resolved once per test.
+/// What the second pass does with an argument, resolved once per test.
 #[derive(Clone)]
 enum Pass {
     Edges(Arc<[i64]>),
@@ -141,7 +140,7 @@ enum Pass {
     Nothing,
 }
 
-/// A slot's calls of its modules' makers for this test, in Python's order.
+/// A slot's calls of its modules' makers for this test, in the slot's order.
 struct Plan {
     calls: Vec<(usize, ValueFn)>,
     hooks: Vec<fn(&mut Phase) -> GenResult>,
@@ -167,7 +166,7 @@ struct Made {
     plan: Option<ranges::Plan>,
 }
 
-/// The module crates' NUMERIC makers.
+/// The module crates' numeric kinds' makers.
 pub struct NumericFns {
     pub by_base: Vec<(&'static str, fn(&mut Random, &str) -> i64)>,
 }
@@ -433,7 +432,7 @@ pub fn make_args(reg: &'static Registry, s: Spec) -> (IndexedCon, i64) {
             let mut calls = Vec::new();
             if mods.len() > 1 {
                 if let Some(Loop::Order(order)) = reg.modules[mods[0]].looping {
-                    // ui.py's: one order across its modules' crates, each kind made by
+                    // `UI_ORDER`: one order across its modules' crates, each kind made by
                     // its own module.
                     for base in order {
                         for (j, b) in bases.iter().enumerate().filter(|(_, b)| *b == base) {
@@ -477,7 +476,7 @@ pub fn make_args(reg: &'static Registry, s: Spec) -> (IndexedCon, i64) {
         .collect();
 
     // The kinds that make a unit's world first, which the zone of control's
-    // kinds make otherwise (unit_queries.zoc).
+    // kinds make otherwise (unit_queries::zoc).
     let mut unit_kinds: HashSet<&'static str> = bases.iter().copied().collect();
     if unit_kinds.contains("strike-order-unit") || unit_kinds.contains("credit-unit") {
         unit_kinds.insert("move-unit");
@@ -558,7 +557,7 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
     // No script's lines for the text reader's stub, unless a kind sets them.
     st.write(TEXT_LINES, &[0; 4]);
     st.write(UNITS_COUNTED, &[0; 4]);
-    // Nor the text buffer's mark (ui.TEXT_BUFFER_MARK), unless a kind sets it:
+    // Nor the text buffer's mark (marks::ui::TEXT_BUFFER_MARK), unless a kind sets it:
     // its stub reads it.
     st.write(marks::ui::TEXT_BUFFER_MARK, &[0; 4]);
     // Nor a scenario map's search of races (race_player's stub), unless its kind
@@ -750,8 +749,7 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
             }
             Pass::Count(turns) => {
                 let e = if edge { index % turns } else { rng.randrange_to(*turns) };
-                // The list is built first in Python, so each draw in it happens
-                // whichever is picked.
+                // Each draw of the list happens whichever is picked.
                 let d1 = rng.randrange(2, 17);
                 let d2 = rng.randrange_to(2 * n_first + 9);
                 let d3 = rng.randrange(17, 201);
@@ -1029,7 +1027,7 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
     slot!("scenario_list");
     slot!("ui");
     slot!("file_browser");
-    // And the words of the map global that they set (ui.py's tile-info).
+    // And the words of the map global that they set (ui.rs's tile-info).
     map_words(args, &mut vals, ctx);
     slot!("startup");
     slot!("ini_file");
@@ -1083,7 +1081,7 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
         if let Some(j) = elements {
             vals[j] = Val::Int(num);
         }
-        // Random bytes, ordered by the first byte of each element (CALLBACKS'
+        // Random bytes, ordered by the first byte of each element (the callbacks'
         // compare): random, all equal, sorted, reversed, the middle one the only
         // smallest, or all equal but the last. Written whole, not as the keys
         // alone: a write of each key would take more of the spec than the elements'
@@ -1369,7 +1367,7 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
             results[0] = RESULT_EDGES[(index % RESULT_EDGES.len() as i64) as usize];
         }
         // A kind's own first results, where its function's first calls would
-        // otherwise mostly end it (ui.py's main-screen-keys).
+        // otherwise mostly end it (ui.rs's main-screen-keys).
         for (k, r) in ctx.first_results.iter().enumerate() {
             results[k] = *r;
         }
@@ -1421,7 +1419,7 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
     // The plain text run's palette (text_palette), which WinMain sets to the static
     // palette once the screen's mode is set, before any text is drawn, and that
     // palette's jgl palette, which nothing sets after its constructor's 0, in the
-    // states of jgl's world (drawing.world), which any drawing needs. No kind sets
+    // states of jgl's world (drawing::world), which any drawing needs. No kind sets
     // them (the copies' read of text_palette starts it at the image's 0).
     if ctx.drawing {
         st.write32(places["text_palette"], places["static_palette"]);
@@ -1435,7 +1433,7 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
     if ctx.pcx_reads_hold {
         st.write32(PCX_HOLD, PCX_HOLD_MAGIC);
     }
-    // No text buffer's mark where no kind set one (ui.TEXT_BUFFER_MARK):
+    // No text buffer's mark where no kind set one (marks::ui::TEXT_BUFFER_MARK):
     // text_buffer_check_ptr's stub then takes labels as they are.
     if !st.contains_write(marks::ui::TEXT_BUFFER_MARK) {
         st.write(marks::ui::TEXT_BUFFER_MARK, &[0; 4]);

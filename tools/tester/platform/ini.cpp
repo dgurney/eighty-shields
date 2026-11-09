@@ -1,6 +1,6 @@
 // The tester's definitions of the platform's INI files (platform/ini.h) that
 // hand-written code calls: the profile table of the state's file system
-// (files.py, FS_PROFILE), whatever the file and the section, as the stubs of
+// (tools/tester/crates/gen-stubs/src/files_stubs.rs, FS_PROFILE), whatever the file and the section, as the stubs of
 // GetPrivateProfileStringA and WritePrivateProfileStringA leave it.
 
 #include "platform/ini.h"

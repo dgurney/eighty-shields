@@ -1,5 +1,4 @@
-//! The overrides suite's city turns, players' phases and territory: city_turn, territory and
-//! city_sites. A module crate: crates/gen-core/PORTING.md says what one gives core.
+//! The overrides suite's city turns, players' phases, territory and open city sites.
 
 pub mod city_sites;
 pub mod city_turn;

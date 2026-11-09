@@ -1,6 +1,5 @@
 //! The game's files in the overrides suite's states: saves, autosaves, the scenario list,
-//! the hall of fame, the file dialog, the ini file, the start-up and the replay. A module
-//! crate: crates/gen-core/PORTING.md says what one gives core.
+//! the hall of fame, the file dialog, the ini file, the start-up and the replay.
 
 pub mod autosaves;
 pub mod file_dialog;
@@ -30,7 +29,7 @@ pub fn modules() -> Vec<Module> {
     ]
 }
 
-/// A string of the data region at a random alignment, the `string` of each Python module.
+/// A string of the data region at a random alignment.
 pub fn string(rng: &mut Random, lay: &mut Layout, st: &mut State, s: &[u8]) -> Result<i64, GenError> {
     let al = rng.randrange_to(4);
     let a = lay.place(rng, s.len() as i64 + 1, al)?;
@@ -48,14 +47,14 @@ pub fn words(data: &[u8]) -> Vec<i64> {
     data.chunks_exact(4).map(|w| u32::from_le_bytes([w[0], w[1], w[2], w[3]]) as i64).collect()
 }
 
-/// `s.ljust(n, b"\0")`.
+/// `s` padded with NULs to at least `n` bytes.
 pub fn ljust(s: &[u8], n: i64) -> Vec<u8> {
     let mut out = s.to_vec();
     out.resize(out.len().max(n as usize), 0);
     out
 }
 
-/// `s.rsplit(b".", 1)[0]`.
+/// `s` before its last dot, or all of it without one.
 fn stem(s: &[u8]) -> &[u8] {
     match s.iter().rposition(|b| *b == b'.') {
         Some(k) => &s[..k],

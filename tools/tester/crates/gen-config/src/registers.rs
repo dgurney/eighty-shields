@@ -1,4 +1,4 @@
-//! Which scratch registers callers read after each call (registers.py).
+//! Which scratch registers callers read after each call.
 //!
 //! MSVC treats eax, ecx and edx as clobbered by a call, so a caller that reads
 //! one of them after a call, before writing it, reads what the callee left
@@ -31,9 +31,9 @@
 //! bit; clamps compose and join into clamps, so a function's summary, a
 //! block's effect and the dependence of a call site on what its caller's
 //! callers read are each a pair (lo, hi). Everything is a least fixed point of
-//! monotone clamps, so the order of the work lists doesn't reach the results:
-//! they differ from Python's for speed. Only the sites' order does, and that
-//! is Python's.
+//! monotone clamps, so the order of the work lists doesn't reach the results.
+//! Only the sites' order does: function by function, each one's blocks in their
+//! order, a block's calls from last to first.
 
 use civ3_gen::program::{Function, Kind, Program};
 use civ3_gen::util::OrdMap;
@@ -137,7 +137,7 @@ fn parse_one(n: &str) -> Option<u64> {
     None
 }
 
-/// `parse`, with None where Python raises ValueError.
+/// `parse`, with None for a name it doesn't know.
 pub fn try_parse(text: &[String]) -> Option<u64> {
     text.iter().try_fold(0, |out, n| Some(out | parse_one(n)?))
 }
@@ -270,7 +270,7 @@ pub enum SiteKind {
 pub struct Site {
     pub caller: u32,
     pub ip: u32,
-    /// The address after the call: `ins.next`, which Python searches for.
+    /// The address after the call.
     pub next: u32,
     pub kind: SiteKind,
     /// The callee, or the import's index in `img.imports`; unset for an
@@ -286,7 +286,7 @@ impl Site {
 }
 
 /// What the callers of each function read after it returns (`ret`, a level
-/// vector), and the call sites, in Python's order.
+/// vector), and the call sites, in the order the head of this file gives.
 pub struct Analysis {
     pub ret: HashMap<u32, u64>,
     pub sites: Vec<Site>,
@@ -426,7 +426,7 @@ impl<'a> Solver<'a> {
             let from = self.tails.len() as u32;
             match b.kind {
                 Kind::Tail | Kind::Tailcc => {
-                    // Python's propagate() takes every such target for a function.
+                    // Every such target is taken for a function.
                     let k = prog.by_entry.get(&b.target).unwrap_or_else(|| panic!("{:08x} tail-jumps to {:08x}, no function", f.entry, b.target));
                     self.tails.push(*k);
                 }
@@ -673,7 +673,7 @@ impl<'a> Solver<'a> {
     }
 }
 
-/// `registers.analyze(prog, readers=False)`.
+/// What the program's callers read, and its call sites.
 pub fn analyze(prog: &Program) -> Analysis {
     let mut s = Solver::new(prog);
     s.summaries();

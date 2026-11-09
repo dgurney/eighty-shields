@@ -1,7 +1,7 @@
-//! engine_list_box.py: the list box's states, as its form's part's methods and its vtables' thunks
+//! The list box's states, as its form's part's methods and its vtables' thunks
 //! see it (civ3/ui/list_box_form.cpp).
 //!
-//! - list-box-form, list-box-surface, list-box-part: a list box (ui.py's list-box) as it is shown, by
+//! - list-box-form, list-box-surface, list-box-part: a list box (ui's list-box) as it is shown, by
 //!   its form, its form's surface or its list's part, which its thunks are called with: its vtordisps
 //!   zero (a list box is the most derived class of the objects the engine makes of it), its own
 //!   vtable (its row's draw at slot 0), its form's vtable (the slots its methods call of it) and
@@ -25,7 +25,7 @@ pub const BASE: i64 = 0x5DC;
 pub const FORM_SLOTS: Slots = &[(0x20, "thiscall0"), (0x24, "thiscall1"), (0x78, "thiscall2"), (0x98, "thiscall2"), (0xE8, "thiscall2")];
 pub const PARENT_SLOTS: Slots = &[(0x20, "thiscall0"), (0x24, "thiscall1"), (0x74, "thiscall2"), (0x100, "thiscall2"), (0x104, "thiscall1"), (0x108, "thiscall2"), (0x10C, "thiscall1")];
 
-/// `ctx["list-box-rows"]`.
+/// The list box's rows.
 struct Rows(i64);
 
 pub fn rows(cx: &Cx) -> i64 {
@@ -36,7 +36,6 @@ pub fn set_rows(cx: &mut Cx, n: i64) {
     cx.ctx.set(Rows(n));
 }
 
-/// `box`.
 pub fn make(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let (form, base) = (FORM as usize, BASE as usize);
     let a = place(cx, LIST_BOX_SIZE as i64)?;
@@ -90,7 +89,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     }
 }
 
-/// `_G`, which the drop list's kinds share.
+/// The guests that the drop list's kinds share.
 pub fn guests() -> Vec<&'static str> {
     join(&[&["thiscall0", "thiscall1", "thiscall2", "cdecl1"], &engine_choice_draw::list_guests()])
 }

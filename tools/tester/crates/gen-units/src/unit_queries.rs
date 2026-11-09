@@ -1,4 +1,4 @@
-//! unit_queries.py: the units' queries (civ3/game/unit_queries.cpp). gen_overrides registers the
+//! The units' queries (civ3/game/unit_queries.cpp). Core registers the
 //! kinds among its combined ones, whose edge cases combine:
 //!
 //! - query-unit: the address of a unit of a world, which the kind writes to the named globals the
@@ -90,7 +90,7 @@ pub const TYPE_NAME: i64 = 0x08;
 pub const UNIT_NAME: i64 = 0x74;
 pub const UNIT_NAME_SIZE: i64 = 0x3C;
 // The game's size of a unit, which the moves' worlds have (full()), and the commands'
-// (unit_commands.py), whose screen reads its animation.
+// (unit_commands), whose screen reads its animation.
 pub const FULL_UNIT_SIZE: i64 = 0x404;
 pub const UNIT_ID: i64 = 0x20;
 pub const UNIT_X: i64 = 0x24;
@@ -124,8 +124,7 @@ pub const UNIT_ESCORTERS: i64 = 0x220;
 pub const UNIT_TOP_DEFENDER: i64 = 0x1D0;
 // A unit type (civ3/include/civ3/game/biq/unit_type.h) and its abilities.
 pub const TYPE_SIZE: i64 = 0x138;
-// The tile's word whose bits 12 to 15 are its terrain (the stub of its terrain_type,
-// gen_overrides.CALLBACKS).
+// The tile's word whose bits 12 to 15 are its terrain (the stub of its terrain_type).
 pub const TILE_TERRAIN: i64 = 0x2C;
 pub const TYPE_ZONE_OF_CONTROL: i64 = 0x04;
 pub const TYPE_BOMBARD_STRENGTH: i64 = 0x48;
@@ -140,7 +139,7 @@ pub const TYPE_UNIT_CLASS: i64 = 0x9C;
 pub const TYPE_HIT_POINT_BONUS: i64 = 0xA4;
 pub const TYPE_REQUIRES_SUPPORT: i64 = 0xD0;
 pub const TYPE_MORE_ABILITIES: i64 = 0x130;
-// Its words of which the moves' worlds change some bits (unit_move.py), and keep the others: its
+// Its words of which the moves' worlds change some bits (unit_move), and keep the others: its
 // strategies and its special and worker actions; its five words of actions (orders, special and
 // worker actions, air missions and the mix), each of the bits an action's id gives its word.
 pub const TYPE_WORDS: [i64; 6] = [0x8C, 0xA8, 0xAC, 0xB0, 0xB4, 0xB8];
@@ -179,7 +178,7 @@ pub const TESTED: [i64; 5] = [ARMY, RADAR, INVISIBLE, DETECTS, HIDDEN];
 // The abilities under which player_can_build_unit (0x0056a7c0) asks more than a unit type's tech,
 // race and resources: a king's, an army's and 0x10's.
 pub const ALWAYS_EXCLUDED: i64 = (1 << 0x1D) | (1 << ARMY) | (1 << 0x10);
-// Why a unit has a network game's battle's fields (ranges.reached).
+// Why a unit has a network game's battle's fields (`mark_reached`).
 const NETWORK_BATTLE: &str = "a network game's battle's opponent, player and byte (civ3/game/fight.cpp, civ3/game/unit_move.cpp)";
 // A great leader's ability (0x13), which its hurry and army ask (unit_commands.cpp,
 // can_hurry_production).
@@ -292,13 +291,13 @@ pub const NEIGHBOURS: [(i64, i64); 8] = [(1, -1), (2, 0), (1, 1), (0, 2), (-1, 1
 pub const CIV_GUEST: &[(&str, Option<i64>)] = &[("thiscall1", None)];
 // The kinds that make a world, before those that take from it.
 const FIRST: &[&str] = &["query-unit", "query-bombarder", "battle-unit", "query-unit-type", "query-game-setup", "query-at-x"];
-// The kinds of unit_move.py whose worlds are a move's.
+// The kinds of unit_move whose worlds are a move's.
 pub const MOVE_WORLDS: [&str; 23] = [
     "move-game", "move-unit", "strike-unit", "attack-unit", "air-defence-unit", "move-owner", "move-map", "move-tile", "move-city",
     "move-colony", "move-airbase", "move-radar-tower", "move-outpost", "found-unit", "found-owner", "found-city", "capture-owner",
     "capture-loser", "capture-city", "capture-citizen", "flip-city", "leader-unit", "production-city",
 ];
-// The kinds of unit_move.py whose worlds are the founding's and the AI's.
+// The kinds of unit_move whose worlds are the founding's and the AI's.
 pub const FOUND_WORLDS: [&str; 6] = ["found-unit", "found-owner", "found-city", "air-defence-unit", "leader-unit", "production-city"];
 // The flags of a unit's status that the game sets (0x005b3ab4, 0x005c74b1 and 0x0056be83, and the
 // values of real games' units): bit 1, the air recon's bit 3, bits 4 to 6 and the sentry's 7 and 8,
@@ -308,7 +307,7 @@ const STATUSES: [i64; 11] = [0, 0, 0, 2, 8, 16, 32, 64, 128, 256, 66];
 pub const ESCORTER_SLOTS: i64 = 10;
 const SMALL_WONDER_FLAGS: [i64; 13] = [0, 0, 1, 4, 5, 8, 16, 32, 64, 128, 256, 1025, 1026];
 // The scenario's arrays' counts that a global names (the others by the record's offsets,
-// ranges.static_field), and the scenario's field of each (ranges._SCENARIO_ARRAYS).
+// ranges::static_field), and the scenario's field of each (ranges::SCENARIO_ARRAYS).
 const COUNT_GLOBALS: [(&str, &str); 7] = [
     ("buildings", "scenario_building_count"),
     ("civilizations", "scenario_civilization_count"),
@@ -348,14 +347,14 @@ const SCENARIO_ARRAYS: [(&str, &str); 23] = [
 static STRATEGY_BITS: LazyLock<i64> = LazyLock::new(|| ranges::bits("scenario.unit_types[]|ai_strategies"));
 static ACTION_BITS: LazyLock<i64> = LazyLock::new(|| ranges::bits("scenario.unit_types[]|actions[]"));
 
-/// `ctx["unit-rules"]`: the unit types and their count.
+/// The unit types and their count.
 #[derive(Clone, Copy)]
 pub struct UnitRules {
     pub types: i64,
     pub n: i64,
 }
 
-/// `ctx["query"]` of a unit's world. A query-unit-type's has only `owners`, and `whole` false.
+/// The query of a unit's world. A query-unit-type's has only `owners`, and `whole` false.
 #[derive(Clone, Default)]
 pub struct Query {
     pub owners: Vec<i64>,
@@ -369,23 +368,21 @@ pub struct Query {
     pub unit: i64,
     pub stack: Vec<i64>,
     pub near: Vec<i64>,
-    /// `q["ids"]`: (address, id), in the order of the dict.
+    /// (address, id).
     pub ids: Vec<(i64, i64)>,
     pub defended: Vec<i64>,
     /// (address, x, y, type).
     pub near_units: Vec<(i64, i64, i64, i64)>,
 }
 
-/// `ctx["place"]`: the x and y of the query-x and query-y.
+/// The x and y of the query-x and query-y.
 #[derive(Default)]
 pub struct Place(pub [i64; 2]);
-/// `ctx["step"]`.
 struct Step((i64, i64));
-/// `ctx["pass"]`.
 struct Pass((i64, i64));
-/// `ctx["setup"]`: the playable civilizations of a query-game-setup.
+/// The playable civilizations of a query-game-setup.
 struct Setup(Vec<i64>);
-/// `ctx["filter"]`: the filter (-1 before one is made) and its arguments so far.
+/// The filter (-1 before one is made) and its arguments so far.
 struct Filter(i64, i64);
 
 type Units = OrdMap<i64, Sparse>;
@@ -395,7 +392,7 @@ fn has_kind(ctx: &Ctx, kinds: &[&str]) -> bool {
 }
 
 /// The scenario's array `name` (its global scenario_<name>) at `address`, and its count of `n`
-/// records, as the scenario always has one with its array (ranges.ARRAY_COUNTS).
+/// records, as the scenario always has one with its array (ranges::array_counts).
 pub fn scenario_array(cx: &mut Cx, name: &str, address: i64, n: i64) {
     cx.st.write32(cx.places[&format!("scenario_{name}")], address);
     let named = COUNT_GLOBALS.iter().find(|(a, _)| *a == name).and_then(|(_, g)| cx.places.get(*g).copied());
@@ -546,7 +543,7 @@ pub fn unit_types(rng: &mut Random, n: i64) -> Sparse {
         put32(&mut data, at + TYPE_HIT_POINT_BONUS, bonus);
         let abilities = few(rng, &ABILITIES, 0.25);
         put32(&mut data, at + TYPE_ABILITIES, abilities);
-        // Only an ability from 32 on reads it, which no caller asks for (coverage.EXCEPTIONS,
+        // Only an ability from 32 on reads it, which no caller asks for (coverage_table::EXCEPTIONS,
         // unit_type_has_ability).
         put32(&mut data, at + TYPE_MORE_ABILITIES, 0);
         // Its name, which a unit without one of its own shows.
@@ -558,7 +555,7 @@ pub fn unit_types(rng: &mut Random, n: i64) -> Sparse {
         data.put((at + TYPE_RESOURCES) as usize, &[0xFF; 12]);
         // The civilizations that can build it: every one but the barbarians (RACE 0), as most PRTO
         // records have it, or a few of them, as a civilization's unique unit's; it needs no tech
-        // unless a world gives it one (unit_move.found).
+        // unless a world gives it one (unit_move::found).
         let available = if rng.random() < 0.7 { ALL_BUT_BARBARIANS } else { rng.getrandbits(32) & !1 };
         put32(&mut data, at + TYPE_AVAILABLE_TO, available);
         put32(&mut data, at + TYPE_REQUIRED_TECH, -1);
@@ -607,7 +604,7 @@ pub fn zoc(ctx: &Ctx) -> bool {
     has_kind(ctx, &["query-pass-x", "battle-unit", "attack-direction"]) || battle_world(ctx) || full(ctx)
 }
 
-/// Whether the world is a battle's: a battle-unit's, or an attack's move (unit_move.py's
+/// Whether the world is a battle's: a battle-unit's, or an attack's move (unit_move's
 /// attack-unit).
 pub fn battle_world(ctx: &Ctx) -> bool {
     has_kind(ctx, &["battle-unit", "attack-unit"])
@@ -618,7 +615,7 @@ pub fn full(ctx: &Ctx) -> bool {
     has_kind(ctx, &MOVE_WORLDS)
 }
 
-/// A spawned unit (world.unit_init) with the fields the queries read chosen as the game's units
+/// A spawned unit (world::unit_init) with the fields the queries read chosen as the game's units
 /// have them: a type, a level, its army or transport, its flags of the attack this turn and the
 /// others the game sets (the record's), moves used in thirds, its orders (unit_set_state,
 /// 0x005b3040: the states up to 0x22) and whom it escorts.
@@ -715,10 +712,10 @@ pub fn city_ids(rng: &mut Random, n: i64) -> Vec<u8> {
 }
 
 /// The wonders that a unit type's move points count (the players' queries' count_wonders_with_flag,
-/// player_queries.py): a few buildings, great and small wonders mostly, whose flags are mostly the
-/// ships' moves and safe sea travel (path_search.py), none obsolete, the cities of the great ones and
+/// player_queries): a few buildings, great and small wonders mostly, whose flags are mostly the
+/// ships' moves and safe sea travel (path_search), none obsolete, the cities of the great ones and
 /// the city list, of cities mostly of the first players: as many buildings as a scenario has
-/// (city_queries.BUILDING_COUNTS), the others plain improvements. The buildings' count.
+/// (city_queries::BUILDING_COUNTS), the others plain improvements. The buildings' count.
 pub fn wonders(cx: &mut Cx) -> Result<i64, GenError> {
     let n = cx.rng.choice(&cq::BUILDING_COUNTS);
     let chosen = if cx.rng.random() < 0.85 { cx.rng.randrange(1, 4) } else { 0 };
@@ -801,7 +798,7 @@ pub fn player_ids(cx: &mut Cx) {
     }
 }
 
-/// `choice_bytes(rng, "<h" or "<i", population, count)`.
+/// `count` draws of `population`, each of `width` bytes.
 fn choice_bytes(rng: &mut Random, population: &[i64], width: usize, count: usize) -> Vec<u8> {
     let mut out = Vec::with_capacity(width * count);
     for _ in 0..count {
@@ -817,7 +814,7 @@ pub fn players(cx: &mut Cx, buildings: i64) -> Result<(), GenError> {
     player_ids(cx);
     let at_players = cx.places["players"];
     let named = |name: &str| cx.places.get(name).copied();
-    // Contact both ways (invariants.relations), the other bits each side's, of the seven that the
+    // Contact both ways (invariants::relations), the other bits each side's, of the seven that the
     // game sets (player.h's Contact, the values of real games').
     let contacts = invariants::contacts(
         cx.rng,
@@ -897,7 +894,7 @@ pub fn players(cx: &mut Cx, buildings: i64) -> Result<(), GenError> {
         }
         // Its table of the improvements it has without building them (a city's has_improvement asks it),
         // empty, as a game's start leaves it: the worlds of cities give theirs keys
-        // (city_queries.hash_table).
+        // (city_queries::hash_table).
         let table = le_words([vtable, 0, 0, 0, cq::HASH_MASK]);
         cx.st.write(at + PLAYER_HASH, &table);
         if let Some(g) = hash_at {
@@ -960,7 +957,7 @@ pub fn rules(cx: &mut Cx, rate: Option<i64>) -> Result<UnitRules, GenError> {
     let data = unit_types(cx.rng, n);
     let types = place_sparse(cx, &data)?;
     cx.st.write32(cx.places["scenario_unit_types"], types);
-    // Their count, which the units' types index (invariants.unit_record).
+    // Their count, which the units' types index (invariants::unit_record).
     cx.st.write32(cx.places["scenario_unit_type_count"], n);
     let mut levels = Sparse::new((EXPR_SIZE * LEVELS) as usize);
     for i in 0..LEVELS {
@@ -1085,7 +1082,7 @@ pub fn rules(cx: &mut Cx, rate: Option<i64>) -> Result<UnitRules, GenError> {
     Ok(r)
 }
 
-/// `b"".join(...) or bytes(4)`.
+/// `data`, or four zero bytes where it is empty.
 fn or_empty(data: Vec<u8>) -> Vec<u8> {
     if data.is_empty() { vec![0; 4] } else { data }
 }
@@ -1324,8 +1321,7 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
             let own_type = type_of(&units, uid);
             let kinds: Vec<i64> = (0..ntypes).filter(|t| *t != own_type && !armies.contains(t)).collect();
             if defending_army {
-                // A defending army needs its own members at the attacked tile. The old battle worlds gave
-                // only the attacker an army, leaving every defender-change path untested.
+                // A defending army needs its own members at the attacked tile.
                 put32(unit_mut(&mut units, other), UNIT_TYPE, own_type);
                 let army_type = types + TYPE_SIZE * own_type;
                 cx.st.write32(army_type + TYPE_UNIT_CLASS, 0);
@@ -1566,7 +1562,7 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
         }
     }
     // The unit list's slots: the units and empty slots (no slot holds an item without its object, one at 0,
-    // which no game has: invariants.id_list).
+    // which no game has: invariants::id_list).
     let mut addresses = [0; UNIT_IDS as usize];
     let mut list = Vec::with_capacity(UNIT_IDS as usize);
     for i in 0..UNIT_IDS {
@@ -1754,7 +1750,7 @@ fn query(ctx: &Ctx) -> &Query {
     ctx.get::<Query>().expect("an argument of a unit's world needs its query-unit before it")
 }
 
-/// `pick or fallback or [q["unit"]]`.
+/// `first`, else the stack, else the unit.
 fn unit_pick(q: &Query, first: &[i64]) -> Vec<i64> {
     if !first.is_empty() {
         first.to_vec()
@@ -1900,7 +1896,7 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
         "query-terrain" => {
             let e = weighted_edge(cx.rng, edge, &[1., 1., 6.]);
             // A tile's terrain, as the callers pass (none, -1, only where real games' callers pass it,
-            // ranges.recorded_outside).
+            // ranges::recorded_outside).
             let none = cx.ctx.negative_kinds.contains("query-terrain") && cx.rng.random() < 0.1;
             let t = if none { M32 } else { cx.rng.randrange_to(TERRAINS) };
             [0, TERRAINS - 1, t][e] & M32

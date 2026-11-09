@@ -1,5 +1,5 @@
 # The areas of Civ3Conquests.exe that the progress report counts
-# (tools/recomp/report.py, docs/ARCHITECTURE.md, "Levels of hand-written
+# (tools/tester/crates/recomp/src/report.rs, docs/ARCHITECTURE.md, "Levels of hand-written
 # code").
 #
 # The linker lays out the code as the game's objects, with a few of the

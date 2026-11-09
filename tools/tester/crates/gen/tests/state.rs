@@ -1,5 +1,5 @@
 //! What the wire carries of a state, its lookups of its own writes and the packed
-//! bytes generators put in it (TesterOverrides in unit.py).
+//! bytes generators put in it.
 
 use civ3_gen::pack::{choice_bytes, pack};
 use civ3_gen::random::Random;
@@ -8,8 +8,6 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 #[test]
 fn wire_bytes() {
-    // Python's seed of 9 + (1 << 90) and register of 1 << 70 reach the wire as 9 and
-    // 0; the fields' types here hold no more than those.
     let mut st = State::default();
     st.seed = 9;
     st.regs = [-1, 0, 1, 15, 16, 0xFFFFFFFF, 0, 8];
@@ -61,8 +59,7 @@ fn written_lookup() {
     }
 }
 
-// A value out of its field's range wraps here rather than raising struct.error (pack.rs),
-// and a negative offset is no usize: Python's cases of those have no counterpart.
+// A value out of its field's range wraps (pack.rs).
 #[test]
 fn sparse_packed_bytes_and_mask() {
     let mut sparse = Sparse::new(12);
@@ -83,8 +80,7 @@ fn sparse_packed_bytes_and_mask() {
     assert_eq!(runs(&sparse), [(3, packed)]);
 }
 
-// The bytes and the draws of a batch are those of one choice after another. A count of
-// -1, which Python takes as none, is no usize.
+// The bytes and the draws of a batch are those of one choice after another.
 #[test]
 fn batched_choices_preserve_bytes_and_draws() {
     let float_bits = |v: f32| v.to_bits() as i64;

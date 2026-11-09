@@ -1,13 +1,13 @@
-//! city_screen.py: the city screen (civ3/ui/city_form.cpp).
+//! The city screen (civ3/ui/city_form.cpp).
 //!
-//! - city-form: the screen (city_form.h) of a city-world (city_queries.py), which it needs before it:
+//! - city-form: the screen (city_form.h) of a city-world (city_queries), which it needs before it:
 //!   its vtable's slots that the hand-written methods call callbacks, its city one of the world's (its
 //!   name, order, queue and yields the world's, small), shown or not, its surface's jgl surface a
 //!   callback object or none, its food's sprites and boxes, its citizens' panel, its texts of the turns,
 //!   the production queue's box (a virtual base whose vbtable gives its window and list), the draft
 //!   button, the mouse's state (the region it was over, the cursor, the tip, the rows) and its boxes on
 //!   the screen; and what its methods reach of the game: the advisors' and the map renderer's slots that
-//!   it calls, the game's popup form (city_turn.POPUP_FORM) with its set-up, the improvements' icons (a
+//!   it calls, the game's popup form (marks::city_turn::POPUP_FORM) with its set-up, the improvements' icons (a
 //!   sprite a BLDG record, of a small size) and the small icons' sizes;
 //! - city-form-key: a key of the screen's (its cases, others now and then), with Shift or Ctrl now and
 //!   then;
@@ -89,7 +89,7 @@ const GOODS: usize = 26;
 const GOOD_COUNTS: [i64; 3] = [17, 18, 26];
 const KEYS: [i64; 16] = [0x2E, 0x1B, 0x0D, 0x25, 0x64, 0x70, 0x75, 0x27, 0x66, b'G' as i64, b'Q' as i64, b'S' as i64, b'A' as i64, b'B' as i64, b'H' as i64, b'X' as i64];
 
-/// `ctx["city-form"]`.
+/// The city screen.
 struct Form {
     boxes: [usize; 3],
     data: Sparse,
@@ -440,7 +440,7 @@ fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
             cx.st.write(p + PLAYER_RATES, &words(&[lux, sci, 10 - lux - sci]));
         }
     }
-    // The picture that pcx_read's stub gives its art (hall_of_fame.HOF_IMAGE): its width and height (slots
+    // The picture that pcx_read's stub gives its art (marks::hall_of_fame::HOF_IMAGE): its width and height (slots
     // 0xd8 and 0xdc), of a size from ART_SIZE.
     let image = table(cx, &[(0xD8, "art_size"), (0xDC, "art_size")])?;
     let mut bytes = d(image).to_vec();

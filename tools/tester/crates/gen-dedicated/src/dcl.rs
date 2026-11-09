@@ -1,4 +1,4 @@
-//! dcl.py: the overrides suite's test of PKWARE's Data Compression Library
+//! The overrides suite's test of PKWARE's Data Compression Library
 //! (civ3/dcl/dcl.cpp): implode, explode and the CRC-32 that their callbacks run, the
 //! overrides that overrides.toml marks `test = "dcl"`.
 //!
@@ -11,7 +11,7 @@
 //! and of the longest length; streams encoded from random literals and repetitions in every
 //! mode and dictionary size, through every code; and corrupt ones: truncated, with bad
 //! headers, with random bytes after a valid header. Each is a state of a pair of tests, the
-//! hand-written functions and the recompiled ones, each against the original under Unicorn:
+//! hand-written functions and the recompiled ones, each against the original:
 //! the output, the return codes, the work buffer and the frames are compared.
 //!
 //! The data is in the BIG region, whose tests run in driver processes of their own: the
@@ -27,7 +27,7 @@
 //! output and counts all. Each call appends to the call log the callback's tag and the
 //! arguments with *size, and goes on with an FNV-1a hash of them, so that a call with another
 //! argument, or one more or less, fails the state. A local of the library's is logged as a
-//! stack address, not where it is (heap.stack_masked). The hand-written tests' callbacks call
+//! stack address, not where it is. The hand-written tests' callbacks call
 //! the hand-written crc32, the recompiled tests' the recompiled one.
 
 use crate::common::*;
@@ -91,8 +91,8 @@ const EDGE_CHUNKS: [i64; 6] = [0, 1, 5, 0x7FF, 0x801, 0xFFF];
 const BAD_MODES: [i64; 4] = [2, 0xFF, 0x100, M32];
 const BAD_DICTS: [i64; 6] = [0, 0x200, 0x401, 0xFFF, 0x2000, M32];
 const RANDOM_STATES: usize = 64;
-// Unicorn's (translation blocks) and the lifted code's (seconds) limits: implode runs about a
-// second a megabyte under Unicorn, a few hundred million blocks for the largest save.
+// The original's (translation blocks) and the lifted code's (seconds) limits: implode runs a few
+// hundred million blocks for the largest save.
 const LIMITS: (i64, i64) = (0x80000000, 600);
 
 #[derive(Clone, Copy, PartialEq)]
@@ -223,7 +223,7 @@ fn encode(t: &Tables, mode: i64, dict_bits: i64, ops: &[Op]) -> Vec<u8> {
 const NO_CODE: u16 = u16::MAX;
 
 /// A prefix code's table by (bits, code), flat as a file's decoding asks it for each bit it
-/// reads. Of equal codes the last counts, as in Python's dict.
+/// reads. Of equal codes the last counts.
 fn code_table(n: usize, code: impl Fn(usize) -> (usize, usize)) -> Vec<u16> {
     let mut table = vec![NO_CODE; 17 << 16];
     for k in 0..n {
@@ -814,7 +814,7 @@ fn dcl_tests(core: &mut Gen) -> Vec<Test> {
         groups.push((Fun::Implode, name, Arc::new(vec![case])));
     }
 
-    // ecx and edx as gen_overrides compares them: all of them with `frame`, else the parts
+    // ecx and edx as the suite compares them: all of them with `frame`, else the parts
     // each function's `keeps` lists.
     let masks = |fun: Fun| -> Masks {
         let (a, b) = kept_bits(&by_name[fun.name()]);

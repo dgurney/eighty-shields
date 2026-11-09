@@ -102,7 +102,7 @@ fn overrides_path() -> String {
     path_str(&repo_root().join("civ3").join("overrides.toml"))
 }
 
-/// `f"{v:x}"` of what may be negative.
+/// Hexadecimal, with a minus sign where it is negative.
 fn signed_hex(v: i64) -> String {
     if v < 0 {
         format!("-{:x}", -v)
@@ -515,7 +515,7 @@ pub fn load_logs(paths: &[String]) -> Res<Logs> {
     Ok(logs)
 }
 
-/// The `*.tsv` of a directory, sorted, as `glob` finds them: none with a hidden name.
+/// The `*.tsv` of a directory, sorted: none with a hidden name.
 pub fn tsv_files(dir: &str) -> Vec<String> {
     let mut out: Vec<String> = std::fs::read_dir(dir)
         .into_iter()
@@ -1159,7 +1159,7 @@ pub fn markdown(r: &Value) -> String {
     out.join("\n")
 }
 
-/// A JSON-free spelling of what TOML writes of a list of numbers.
+/// What TOML writes of a list of pairs of numbers.
 fn toml_ranges(v: &Value) -> String {
     let items: Vec<String> = v
         .list()

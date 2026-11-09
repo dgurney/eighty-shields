@@ -609,7 +609,7 @@ pub fn arguments_end(f: &Function, depths: &mut StackDepths) -> Option<i64> {
 /// frame of one that `kept` lacks, or in its callees', where it calls them with
 /// the value still there. Calls through pointers are not followed: their code
 /// is not known (the allocator's new handler, which runs only when memory runs
-/// out, a virtual method; tests/README.md has why that is harmless). Nor are
+/// out, a virtual method; tools/tester/README.md has why that is harmless). Nor are
 /// calls of `ends`, which end the process, after which nothing reads a frame. A
 /// save at a depth the walk cannot follow counts wherever it may be.
 pub struct Exposure<'a> {

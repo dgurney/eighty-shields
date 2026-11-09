@@ -1,10 +1,10 @@
-//! isa.py: instruction facts the test generators need: form keys, memory
+//! Instruction facts the test generators need: form keys, memory
 //! operands, undefined flags, x87 stack effects.
 
 use crate::harness::*;
 use iced_x86::{Code, Instruction, OpKind, Register as R};
 
-/// Keeps the enum's values comparable as Python compares its ints.
+/// Whether a register's enum value is in the range.
 fn between(r: R, lo: R, hi: R) -> bool {
     (lo as u32..=hi as u32).contains(&(r as u32))
 }

@@ -17,7 +17,7 @@
 
 use crate::bail;
 use crate::cfg::{Function, Program};
-use crate::overrides::{Overrides, parse_table, repr};
+use crate::overrides::{Overrides, parse_table, toml_text};
 use crate::util::{
     FxMap, FxSet, OrdMap, RecompileError, Res, data_dir, fnmatch, path_str, read_text,
 };
@@ -626,7 +626,7 @@ pub fn unhashed(table: &Table) -> Res<Vec<(i64, i64)>> {
                 Some(range) => out.push(range),
                 None => bail!(
                     "{areas}: library {name} has output {}, not [address, size] of a library that an issue drops",
-                    repr(r)
+                    toml_text(r)
                 ),
             }
         }

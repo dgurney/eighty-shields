@@ -1,4 +1,4 @@
-//! civ3/overrides.toml and the tester's own (overrides.py): the hand-written
+//! civ3/overrides.toml and the tester's own: the hand-written
 //! functions and the recompiled ones they call, by name, with the function's
 //! entry and what the overrides suite needs to call it.
 //!
@@ -15,7 +15,7 @@ use crate::kept::Kept;
 use crate::registers;
 use civ3_gen::program::{Function, Image, Kind, Program};
 use civ3_gen::toml::{self, Table, Value};
-use civ3_gen::util::{OrdMap, float_repr};
+use civ3_gen::util::{OrdMap, float_text};
 use iced_x86::{FlowControl as F, OpKind};
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
@@ -26,8 +26,8 @@ pub use civ3_recomp::overrides::{LEVELS, Override, PRECISIONS, RESERVED, RETURNS
 /// (offset from the entry esp, length).
 pub type Ranges = Vec<(i64, i64)>;
 
-/// `overrides.load`'s dict: `items` in its order, with the lookup and
-/// `sorted(t.items())`'s order.
+/// A document's entries: `items` in its order, with the lookup by address and the
+/// order by address.
 pub struct Overrides {
     pub items: Vec<Override>,
     index: HashMap<u32, u32>,
@@ -64,7 +64,7 @@ pub struct Names {
     pub entries: OrdMap<String, u32>,
 }
 
-/// civ3/overrides.toml (`TOML` in Python), under the repository's root.
+/// civ3/overrides.toml, under the repository's root.
 pub fn game_toml(root: &Path) -> PathBuf {
     root.join("civ3").join("overrides.toml")
 }
@@ -79,8 +79,8 @@ fn is_identifier(s: &str) -> bool {
     !b.is_empty() && !b[0].is_ascii_digit() && b.iter().all(|c| c.is_ascii_alphanumeric() || *c == b'_')
 }
 
-fn py_str(s: &str) -> String {
-    // repr(): single quotes, unless the text has them and no double ones.
+fn quoted(s: &str) -> String {
+    // Single quotes, unless the text has them and no double ones.
     let q = if s.contains('\'') && !s.contains('"') { '"' } else { '\'' };
     let mut out = String::with_capacity(s.len() + 2);
     out.push(q);
@@ -101,16 +101,16 @@ fn py_str(s: &str) -> String {
     out
 }
 
-/// `{v!r}` of what tomllib reads, as the errors show it.
-fn repr(v: &Value) -> String {
+/// A value of the document as the errors show it.
+fn value_text(v: &Value) -> String {
     match v {
         Value::Int(v) => v.to_string(),
-        Value::Float(v) => float_repr(*v),
+        Value::Float(v) => float_text(*v),
         Value::Bool(v) => (if *v { "True" } else { "False" }).to_owned(),
-        Value::Str(s) => py_str(s),
-        Value::Array(a) => format!("[{}]", a.iter().map(repr).collect::<Vec<_>>().join(", ")),
+        Value::Str(s) => quoted(s),
+        Value::Array(a) => format!("[{}]", a.iter().map(value_text).collect::<Vec<_>>().join(", ")),
         Value::Table(t) => {
-            format!("{{{}}}", t.items.iter().map(|(k, v)| format!("{}: {}", py_str(k), repr(v))).collect::<Vec<_>>().join(", "))
+            format!("{{{}}}", t.items.iter().map(|(k, v)| format!("{}: {}", quoted(k), value_text(v))).collect::<Vec<_>>().join(", "))
         }
     }
 }
@@ -140,7 +140,7 @@ fn globals_of(path: &str, table: &Table) -> Result<OrdMap<String, NamedGlobal>, 
         for (key, a) in &place.items {
             if !matches!(a, Value::Int(v) if 0 < *v && *v < 1 << 32) {
                 let what = if key == "size" { "a size" } else { "an address" };
-                return Err(format!("{path}: global {name} has {key} = {}, not {what}", repr(a)));
+                return Err(format!("{path}: global {name} has {key} = {}, not {what}", value_text(a)));
             }
         }
         let int = |key: &str| place.get(key).and_then(Value::as_int);
@@ -196,7 +196,7 @@ fn indexed(table: civ3_recomp::overrides::Overrides) -> Overrides {
     Overrides { items, index, by_va }
 }
 
-/// `load` of a document, its error for what Python raises RecompileError for.
+/// `load` of a document, with its error.
 pub fn load_text(path: &str, text: &str) -> Result<Overrides, String> {
     use civ3_recomp::overrides as o;
     let table = o::parse_table(text)?;
@@ -213,7 +213,7 @@ pub fn load(path: &Path) -> Overrides {
     civ3_recomp::overrides::load(&path.to_string_lossy()).map(indexed).unwrap_or_else(|e| panic!("{}", e.0))
 }
 
-/// `img.section_of`, as an index in `img.sections`.
+/// The section holding `va`, as an index in `img.sections`.
 fn section_of(img: &Image, va: i64) -> Option<usize> {
     img.sections.iter().position(|s| s.va as i64 <= va && va < s.va as i64 + s.vsize as i64)
 }

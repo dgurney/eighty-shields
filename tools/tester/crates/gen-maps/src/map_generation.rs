@@ -30,7 +30,7 @@
 //!   the world's settings as the World Setup screen leaves them (0 to 2, random, and the
 //!   barbarians' -1 to 4), now and then outside; the landmasses' list three or more records
 //!   whose sizes mostly suit the final landmass, as the land's step asks, so that it makes
-//!   one map (the original's loop of up to ten would run past Unicorn's limits), and their
+//!   one map (the original's loop of up to ten would outlast a state's block limit), and their
 //!   count none where the word of it is 0 and the indices give none. Allocations do not
 //!   fail: the steps use their blocks unchecked. In the edge states the final landmass and
 //!   ocean coverage and the wrapping go through GEN_EDGES.

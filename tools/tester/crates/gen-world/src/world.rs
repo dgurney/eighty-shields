@@ -36,7 +36,7 @@ impl Field {
         Field { off, fmt, n, width }
     }
 
-    /// `Struct.offset`: of an array's element.
+    /// The offset of an array's element.
     #[inline]
     pub const fn offset(self, index: i64) -> i64 {
         assert!(0 <= index && index < self.n, "an array's element past its end");
@@ -44,7 +44,7 @@ impl Field {
     }
 
     /// The bytes of `value` wrapped to the field's width. A float field's is
-    /// the float of the wrapped signed value, as `struct.pack` makes of an int.
+    /// the float of the wrapped signed value.
     #[inline]
     fn encode(self, v: i64) -> [u8; 8] {
         if self.fmt == b'f' {
@@ -55,26 +55,26 @@ impl Field {
         v.to_le_bytes()
     }
 
-    /// `Struct.set` of the field (its first element).
+    /// Sets the field (its first element).
     #[inline]
     pub fn set(self, data: &mut Sparse, value: i64) {
         self.set_in(data, value, 0, 0);
     }
 
-    /// `Struct.set` of an element of an array.
+    /// Sets an element of an array.
     #[inline]
     pub fn set_at(self, data: &mut Sparse, value: i64, index: i64) {
         self.set_in(data, value, index, 0);
     }
 
-    /// `Struct.set` of the structure at `at` in the bytes.
+    /// Sets it in the structure at `at` in the bytes.
     #[inline]
     pub fn set_in(self, data: &mut Sparse, value: i64, index: i64, at: i64) {
         let o = (at + self.offset(index)) as usize;
         data.put(o, &self.encode(value)[..self.width as usize]);
     }
 
-    /// `Struct.set` in a bytearray.
+    /// Sets it in plain bytes.
     #[inline]
     pub fn put(self, data: &mut [u8], value: i64, index: i64, at: i64) {
         let o = (at + self.offset(index)) as usize;
@@ -82,15 +82,14 @@ impl Field {
         data[o..o + n].copy_from_slice(&self.encode(value)[..n]);
     }
 
-    /// `Struct.get` of an integer field: panics on bytes not set, as Python's
-    /// KeyError ends the run.
+    /// An integer field's value: panics on bytes not set.
     #[inline]
     pub fn get(self, data: &Sparse, index: i64) -> i64 {
         let o = self.offset(index) as usize;
         self.decode(data.get(o, o + self.width as usize))
     }
 
-    /// `Struct.get` of an integer field from bytes.
+    /// An integer field's value, from plain bytes.
     #[inline]
     pub fn read(self, data: &[u8], index: i64) -> i64 {
         let o = self.offset(index) as usize;
@@ -151,7 +150,7 @@ impl Struct {
         self.f(field).offset(index)
     }
 
-    /// `Struct.set` by name: a scan of the fields, for what isn't per state or
+    /// Sets a field by name: a scan of the fields, for what isn't per state or
     /// has a name that isn't known at compile time.
     pub fn set(&self, data: &mut Sparse, field: &str, value: i64) {
         self.f(field).set(data, value);
@@ -161,7 +160,7 @@ impl Struct {
         self.f(field).set_at(data, value, index);
     }
 
-    /// `Struct.__post_init__`'s check, at compile time.
+    /// That each field fits the structure's bytes, at compile time.
     pub const fn check(&self) {
         let mut k = 0;
         while k < self.fields.len() {
@@ -176,7 +175,7 @@ const fn fourcc(tag: &[u8; 4]) -> i64 {
     u32::from_le_bytes(*tag) as i64
 }
 
-/// `b"".join(w.to_bytes(4, "little") for w in words)` at `a`, in place.
+/// The words at `a`, little-endian, in place.
 #[inline]
 pub fn write_words(st: &mut State, a: i64, words: &[i64]) {
     let out = st.reserve(a, 4 * words.len());
@@ -185,7 +184,7 @@ pub fn write_words(st: &mut State, a: i64, words: &[i64]) {
     }
 }
 
-/// `buf[:] = rng.randbytes(len(buf))`, without a buffer of its own.
+/// Fills `buf` as `randbytes` of its size would, without a buffer of its own.
 #[inline]
 pub fn fill_random(rng: &mut Random, buf: &mut [u8]) {
     let mut chunks = buf.chunks_exact_mut(4);
@@ -200,21 +199,21 @@ pub fn fill_random(rng: &mut Random, buf: &mut [u8]) {
     }
 }
 
-/// `rng.randbytes(n)` at `a`, written in place.
+/// `n` random bytes at `a`, written in place.
 #[inline]
 pub fn write_random(rng: &mut Random, st: &mut State, a: i64, n: usize) {
     fill_random(rng, st.reserve(a, n));
 }
 
-/// `v.to_bytes(n, "little")` into `buf` at `at`.
+/// `v`'s low n bytes, little-endian, into `buf` at `at`.
 #[inline]
 pub fn put_le(buf: &mut [u8], at: i64, v: i64, n: usize) {
     let at = at as usize;
     buf[at..at + n].copy_from_slice(&v.to_le_bytes()[..n]);
 }
 
-/// The index `rng.choices(population, cum_weights=cum)[0]` takes: as
-/// Python's, without the list a `choices` call makes.
+/// The index one weighted choice takes, given the running totals, without the list a
+/// `choices_cum` call makes.
 #[inline]
 pub fn pick_cum(rng: &mut Random, cum: &[f64]) -> usize {
     let x = rng.random() * cum[cum.len() - 1];
@@ -295,7 +294,7 @@ pub const CITY_CITIZEN_RECORD: i64 = 0x12C;
 pub const CITY_CITIZEN_INDEX: i64 = 0x138 - 0x20;
 
 // The scenario's GOVT and RACE records (civ3/include/civ3/game/biq/), with the
-// lists that biq.py gives them.
+// lists that biq.rs gives them.
 pub const GOVERNMENT: Struct = Struct {
     name: "Government",
     size: 0x1E8,
@@ -632,7 +631,7 @@ pub fn method_tile(rng: &mut Random) -> Sparse {
     const { TILE.f("art") }.set(&mut data, rng.randrange_to(8));
     const { TILE.f("unknown_34") }.set(&mut data, rng.choice(&[0, 0, 0, 1]));
     const { TILE.f("rivers") }.set(&mut data, rng.choice(&[0, 0, 1, 2, 3, 0x88]));
-    // None, else a player's (invariants.tile).
+    // None, else a player's (invariants::tile).
     let any = rng.randrange_to(32);
     const { TILE.f("territory") }.set(&mut data, rng.choice(&[0, 0, 1, 2, any]));
     let kind = rng.randrange_to(15);
@@ -696,7 +695,7 @@ pub fn player_object(rng: &mut Random, edge: Option<usize>) -> Sparse {
     // screen's player's advisor closes.
     let tiles = if rng.random() < 0.3 { rng.choice(&[34, 54, 74]) } else { rng.randrange_to(200) };
     const { PLAYER.f("tiles_discovered") }.set(&mut data, tiles);
-    // At war with others only (invariants.relations), a bool as the game keeps it.
+    // At war with others only (invariants::relations), a bool as the game keeps it.
     for k in 0..32 {
         let v = if k == index { 0 } else { rng.choice(&[0, 1, 1]) };
         AT_WAR.set_at(&mut data, v, k);
@@ -755,7 +754,7 @@ pub fn unit_init_sized(data: &mut Sparse, size: i64) {
     }
 }
 
-/// UNIT_INIT's fields in a unit's first `size` bytes, of a bytearray.
+/// UNIT_INIT's fields in a unit's first `size` bytes, plain ones.
 pub fn unit_init_bytes(data: &mut [u8], size: i64) {
     for (off, width, v) in UNIT_INIT {
         if off + width <= size {
@@ -805,7 +804,7 @@ pub const UNIT_RECORD_ROOM: i64 = 0x200;
 /// last is `last`, and escorters at some of the ids `ids` (its escorters' vector)
 /// that the list has: objects with an id and the id of the unit they escort,
 /// mostly `unit`'s; without `listed`, the slots only, all free. As in every list
-/// by id, an object's id is its slot (invariants.id_list).
+/// by id, an object's id is its slot (invariants::id_list).
 #[allow(clippy::too_many_arguments)]
 pub fn escorter_objects(
     rng: &mut Random,
@@ -879,7 +878,7 @@ pub fn escorter_ids(rng: &mut Random, kind: Escorters) -> Vec<i64> {
 }
 
 /// A spawned unit's fields as (offset, value): an id, a tile, a player as its
-/// owner (invariants.unit_record) and a civilization's race, no tribe, a type and
+/// owner (invariants::unit_record) and a civilization's race, no tribe, a type and
 /// a level of experience.
 #[inline]
 fn spawn_fields(rng: &mut Random) -> [(i64, i64); 8] {

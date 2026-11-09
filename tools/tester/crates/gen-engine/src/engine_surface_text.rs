@@ -1,4 +1,4 @@
-//! engine_surface_text.py: fonts and bounded text spans passed to the surface adapters.
+//! Fonts and bounded text spans passed to the surface adapters.
 //!
 //! `drawing-run-lists` needs engine_picker's picker, whose crate sits above this one: that crate
 //! registers the kind with `run_lists`.
@@ -67,13 +67,12 @@ fn count_slot(function: &str) -> Option<&'static str> {
     slots.get(function).copied()
 }
 
-/// The `ctx` keys of the kinds.
+/// What the kinds of a state tell each other.
 #[derive(Default)]
 struct Keys {
     text_length: i64,
-    /// `"text_flow" in ctx`: x, y, width, used and the held text.
+    /// X, y, width, used and the held text.
     flow: Option<(i64, i64, i64, i64, &'static [u8])>,
-    /// `ctx.pop("run-surface", False)`.
     run_surface: bool,
     markup_length: i64,
     scan_length: i64,
@@ -134,7 +133,7 @@ fn spots(cx: &mut Cx, added: i64, most: i64, reset: i64) -> R<[u8; 0x60]> {
 fn text_value(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let e = edge_or_randrange(cx, edge, 6);
     let mut s = if e < 4 {
-        // The tuple's random text is drawn whichever it takes.
+        // The random text is drawn whichever is taken.
         let random = text(cx.rng, 0x100);
         match e {
             0 => Vec::new(),
@@ -328,8 +327,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
 }
 
 /// `drawing-run-lists`: the text's drop-down lists (text_param_lists): mostly none, or a picker
-/// at the index the texts' drop-downs name (0 and 1). `picker` is engine_picker's
-/// `picker(rng, lay, st, None, places, guests, ctx, True)`.
+/// at the index the texts' drop-downs name (0 and 1). `picker` is engine_picker's.
 pub fn run_lists(cx: &mut Cx, picker: fn(&mut Cx) -> R<i64>) -> R<Val> {
     cx.lay.compact = true;
     let mut lists = whole(&[0; 0x50]);

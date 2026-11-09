@@ -1,4 +1,4 @@
-//! TEST_IMPORT_STUBS: imports stubbed otherwise for some overrides' tests, by the override's
+//! Imports stubbed otherwise for some overrides' tests, by the override's
 //! name, as the stub or as a function of the places of the named globals (civ3_names.h) that
 //! makes it: _lock's EnterCriticalSection, so that a copy of another function that takes it is
 //! refused rather than stubbed unawares.
@@ -27,11 +27,11 @@ pub(crate) fn pt_in_rect() -> Guest {
     ]))
 }
 
-/// The campaigns' record's tests (hall_of_fame.py) list a folder with FindFirstFileA's wildcards, as
+/// The campaigns' record's tests (hall_of_fame.rs) list a folder with FindFirstFileA's wildcards, as
 /// the platform's directory search does, and find files along the search path, as the platform's
 /// attributes tell the hand-written one, as the text test's stubs do: a pattern without a wildcard
 /// takes the text test's stubs, whose FindClose of that search does nothing, and one with them
-/// files.py's.
+/// files_stubs.rs's.
 pub fn find_either() -> Vec<(&'static str, ImportStub)> {
     let generic = files_stubs::stub_bodies(LAST_ERROR, &RESULT);
     let whole = text::import_stub_bodies(LAST_ERROR);
@@ -55,10 +55,10 @@ pub fn find_either() -> Vec<(&'static str, ImportStub)> {
 }
 
 pub(crate) fn test_imports(t: &mut Tables) {
-    // The FLC decoder's test (flc.py), the text test (text.py) and the pcx test (pcx.py) find their
+    // The FLC decoder's test (flc.rs), the text test (text.rs) and the pcx test (pcx.rs) find their
     // files by their whole paths, along the search path, which the platform's attributes tell the
     // hand-written one. And a load, which maps its file along the search path. And the city screen's
-    // art, which resolves its pictures and labels along it. The heap's test (heap.py) has a process
+    // art, which resolves its pictures and labels along it. The heap's test (heap.rs) has a process
     // heap and address space of its own, which heap's contribution brings.
     for test in ["flc", "text", "pcx", "load_game", "city_form_load_art"] {
         t.test_import(test, text_stubs());
@@ -103,7 +103,7 @@ pub(crate) fn test_imports(t: &mut Tables) {
         ("RegQueryValueExA", ImportStub::Fixed(g(6, l(&["mov eax, 2", "ret 24"])).unrecorded())),
         ("RegCloseKey", ImportStub::Fixed(g(1, l(&["xor eax, eax", "ret 4"])).unrecorded())),
     ]);
-    // The terrain's fixes' clock (map_terrain.py): a year of today's, 2003 on, as every game's is, so that its
+    // The terrain's fixes' clock (map_terrain.rs): a year of today's, 2003 on, as every game's is, so that its
     // Extras chore runs. SYSTEMTIME is fully written by Windows. In particular, the advisors read its hour to
     // choose their sleeping quip.
     t.test_import("map_fix_terrain", vec![("GetLocalTime", ImportStub::Fixed(g(1, l(&[

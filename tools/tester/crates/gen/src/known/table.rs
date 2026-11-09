@@ -1,5 +1,4 @@
-//! known.py's table, its addresses as numbers (game_place's, M1). Generated once from the Python, for the
-//! port: `known.rs` has what it means.
+//! The known differences' table, its addresses as numbers (game_place's, M1): `known.rs` has what it means.
 
 use super::*;
 

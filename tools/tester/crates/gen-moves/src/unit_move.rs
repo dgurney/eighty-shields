@@ -1,6 +1,5 @@
-//! unit_move.py: the moves, the founding and the taking of cities, a culture flip and the workers'
-//! jobs (civ3/game/unit_move.cpp and those beside it). The kinds are described in unit_move.py's
-//! docstring.
+//! The moves, the founding and the taking of cities, a culture flip and the workers'
+//! jobs (civ3/game/unit_move.cpp and those beside it).
 
 use civ3_gen::args::{Kind, Val, Where as ArgWhere};
 use civ3_gen::harness::{GenError, GenResult, DATA, DATA_SIZE, ESP0, M32, SLOT_GOODS};
@@ -82,7 +81,7 @@ const OUTPOST: i64 = 1 << 31;
 // words.
 const COLONIES: i64 = 6;
 // Why the players and the game have more of the colonies, airbases, radar towers and outposts than
-// the sessions built (ranges.reached).
+// the sessions built (`mark_reached`).
 const BUILT: &str = "the players build as many as they like";
 const PLACES: i64 = 4;
 const PLACE_SIZE: usize = 0x2C;
@@ -372,7 +371,7 @@ const PLAYER_DIFFICULTY: i64 = 0x30;
 const PLAYER_CULTURE_TOTAL: i64 = 0x183C;
 const PLAYER_CAPITAL_LOSS: i64 = 0x15C8;
 const DIFF_QUELLED: i64 = 0x78;
-// Why a RULE section's unit or resource is any record (ranges.reached).
+// Why a RULE section's unit or resource is any record (`mark_reached`).
 const RULE_RECORD: &str = "a scenario's RULE section names any of its PRTO and GOOD records (biq_rules_read, 0x005e78e0)";
 // A scenario's CITY record: its name of 24 bytes at 2, and its buildings' array at 0x20.
 const SCEN_CITY_NAME: usize = 0x02;
@@ -413,25 +412,17 @@ static EMPTY_QUEUE: LazyLock<Arc<[u8]>> = LazyLock::new(|| vec![0u8; QUEUE_SIZE]
 static NO_MOVES: LazyLock<Arc<[u8]>> = LazyLock::new(|| vec![0xFFu8; QUEUE_SIZE].into());
 static CITY_RECORDS: LazyLock<Vec<(Vec<u8>, Vec<Vec<i64>>)>> = LazyLock::new(|| real_biq::file_records("CITY").iter().filter_map(|b| real_biq::mapped("CITY", b)).collect());
 
-/// `ctx["move"]`.
 struct Move;
-/// `ctx["move-to"]`.
 #[derive(Clone, Copy)]
 struct MoveTo(i64, i64);
-/// `ctx["attack-to"]`.
 struct AttackTo(i64);
-/// `ctx["buildings"]`: each list's objects.
+/// Each list's objects.
 struct Buildings(Vec<(&'static str, Vec<i64>)>);
-/// `ctx["jobs"]`.
 struct Work(i64);
-/// `ctx["job-tile"]`.
 struct JobTile;
-/// `ctx["move-flags-kind"]`, `ctx["move-flags"]`.
 struct FlagsKind(i64);
 struct Flags(i64);
-/// `ctx["found"]`.
 struct Found(i64);
-/// `ctx["capture"]`.
 struct Capture {
     taker: i64,
     loser: i64,
@@ -439,26 +430,19 @@ struct Capture {
     citizens: Vec<i64>,
     players: i64,
 }
-/// `ctx["cancel-group"]`.
 struct CancelGroup;
-/// `ctx["capture-victim-player"]`.
 struct VictimPlayer(i64);
-/// `ctx["ai-profile"]`.
 struct AiProfile(i64);
-/// `ctx["ai-stack"]`.
 struct AiStack(Vec<i64>);
-/// `ctx["ai-home-terrain"]`.
 struct AiHome(i64);
-/// `ctx["worker-road"]`.
 struct WorkerRoad;
-/// `ctx["naval-sea"]`.
 struct NavalSea(i64);
 
 fn w16(st: &mut State, a: i64, v: i64) {
     st.write_le(a, v & 0xFFFF, 2);
 }
 
-/// `struct.pack("<hh", x, y)`.
+/// `x` and `y` as two shorts.
 fn shorts(x: i64, y: i64) -> [u8; 4] {
     let (x, y) = ((x as u16).to_le_bytes(), (y as u16).to_le_bytes());
     [x[0], x[1], y[0], y[1]]
@@ -523,7 +507,7 @@ fn all_units(q: &Query) -> Vec<i64> {
     units
 }
 
-/// `q["stack"] + q["near"] or [q["unit"]]`.
+/// The stack and the near units, or the unit without them.
 fn others_of(q: &Query) -> Vec<i64> {
     let mut units: Vec<i64> = q.stack.iter().chain(&q.near).copied().collect();
     if units.is_empty() {
@@ -888,7 +872,7 @@ fn city_vtable(cx: &mut Cx, others: &[(i64, &str)]) -> R<i64> {
     place(cx, &le_words(words))
 }
 
-/// The moves' world, and its unit (the module's doc).
+/// The moves' world, and its unit.
 pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     // The popup's room first, while the region has it in one piece (finds): that of one that is shown for
     // a capture's world, whose functions show it.
@@ -1050,7 +1034,7 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         // Its unknown_5c (1 in a new city), the radius of the tiles around it that the workers' search walks.
         cx.st.write32(city + CITY_LEVEL, cx.rng.choice(&[1, 1, 0, 2]));
     }
-    // The name of a leader that the stub of a player's gives (hall_of_fame.HOF_LEADER), which a hut's message
+    // The name of a leader that the stub of a player's gives (marks::hall_of_fame::HOF_LEADER), which a hut's message
     // names.
     let a = place(cx, b"Leader\0")?;
     cx.st.write32(HOF_LEADER, a);
@@ -1062,7 +1046,7 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         let points = [rng.choice(&[0, 0, 25, 300]), rng.choice(&[0, 0, 1]), 0, rng.choice(&[0, 0, 50])];
         cx.st.write(players + PLAYER_SIZE * k + PLAYER_VICTORY_POINTS, &dwords(&points));
     }
-    // The game's fighter, which an attack fights with, as the start or the last battle left it (dates.py's
+    // The game's fighter, which an attack fights with, as the start or the last battle left it (dates'
     // fighter kind).
     let fought = cx.rng.random() < 0.7;
     let fighter = dates::fighter(cx.rng, fought);
@@ -1075,7 +1059,7 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     // The nearest city that a unit's search of worker jobs asks for: one of the world's; its distance and
     // steps (find_nearest_city's stub leaves them as the world has them), at least 1, as no two players'
     // cities share a tile; and, unless a capture's world says otherwise, units and territory of someone's on
-    // the map (city_turn.NO_OCCUPIERS).
+    // the map (marks::city_turn::NO_OCCUPIERS).
     if !cities.is_empty() {
         cx.st.write32(NEAREST_CITY, cx.rng.choice(&cities));
     }
@@ -1103,7 +1087,7 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     }
 
     // The players: capitals mostly the world's cities, treaties, wars and the barbarian attacks they have
-    // heard of. Treaties and wars are both ways, and none with itself (invariants.relations).
+    // heard of. Treaties and wars are both ways, and none with itself (invariants::relations).
     let ncities = cities.len() as i64;
     let treaties = invariants::mutual(cx.rng, &mut |rng| rng.choice(&[0, 0, 1, 4, 5, 2]), 32, 0, None, 0);
     let wars = invariants::wars(cx.rng, 1.0 / 3.0, invariants::PLAYERS);
@@ -1180,7 +1164,7 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         let a = place_sparse(cx, &govs)?;
         uq::scenario_array(cx, "governments", a, GOVERNMENTS);
     }
-    // What a city's happiness, which a military unit's police change, reads as city_turn.py's worlds have it:
+    // What a city's happiness, which a military unit's police change, reads as city_turn's worlds have it:
     // the rules it divides by and the players' counts of their buildings.
     for name in ["scenario_citizens_per_happy_face", "scenario_draft_turn_penalty", "scenario_riot_chance"] {
         if let Some(a) = cx.places.get(name) {
@@ -1283,7 +1267,7 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
             let t = r.types + uq::TYPE_SIZE * read32(cx.st, other + uq::UNIT_TYPE);
             let bit = cx.rng.choice(&[10, 13]);
             cx.st.write32(t + TYPE_STRATEGIES, 1 << bit);
-            // The tuple draws its last item before the choice.
+            // The last option is drawn before the choice, whichever is taken.
             let any_x = cx.rng.randrange_to(m.width);
             let any_y = cx.rng.randrange_to(m.height);
             let (mut tx, ty) = cx.rng.choice(&[(ux, uy), (0, 0), (m.width - 1, m.height - 1), (any_x, any_y)]);
@@ -1593,7 +1577,7 @@ fn air(cx: &mut Cx) -> R<()> {
         cx.st.write32(at + uq::TYPE_ABILITIES, abilities);
         cx.st.write32(at + TYPE_AIR_DEFENCE, cx.rng.choice(&[0, 0, 1, 4]));
         // Its operational range, mostly small, else up to real games' largest, 16 (the recorded sessions' PRTO
-        // records; the AI's walks of the tiles in a longer one outlast Unicorn's limit).
+        // records; the AI's walks of the tiles in a longer one outlast a state's block limit).
         let range = if cx.rng.random() < 0.95 { cx.rng.choice(&[0, 1, 4, 8]) } else { cx.rng.randrange_to(17) };
         cx.st.write32(at + TYPE_RANGE, range);
     }
@@ -1611,7 +1595,7 @@ fn air(cx: &mut Cx) -> R<()> {
         let terrain = read32(cx.st, t + TILE_TERRAIN) & !0xF000;
         let v = terrain | cx.rng.choice(&[SEA_TERRAIN, OCEAN, JUNGLE]) << 12;
         cx.st.write32(t + TILE_TERRAIN, v);
-        // `at` is the last type of the loop above, as in Python, whose variable outlives it.
+        // `at` is the last type of the loop above.
         if cx.rng.random() < 0.3 {
             cx.st.write32(at + uq::TYPE_UNIT_CLASS, AIR_CLASS);
         }
@@ -1651,10 +1635,10 @@ fn name_field(name: &[u8]) -> Vec<u8> {
     ljust(&name[..name.len().min(CITY_NAME_SIZE - 1)], CITY_NAME_SIZE)
 }
 
-/// What the founding of a city reads beyond the moves' world (the module's doc).
+/// What the founding of a city reads beyond the moves' world.
 fn found(cx: &mut Cx) -> R<()> {
     // A new city's object and the city list's growth are blocks of operator new that the game never checks,
-    // so no allocation fails (gen_overrides.make_args).
+    // so no allocation fails (make_args).
     cx.ctx.allocations_hold = true;
     // The RULE's cities per army, which the AI's production choice divides by: 1 at least, as the editor
     // allows it.
@@ -2297,7 +2281,7 @@ fn found_value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
             let used: Vec<i64> = (0..items.len() as i64).filter(|i| items[*i as usize] != 0).collect();
             if e == 6 {
                 // The list holds 512 cities: none is made, nothing reads the slots past its own, which hold none
-                // here, but the list's slots and capacity are its last's (invariants.id_list).
+                // here, but the list's slots and capacity are its last's (invariants::id_list).
                 let n = 0x200 + read32(cx.st, lst + 0x0C);
                 let mut words = Vec::new();
                 for (i, item) in items.iter().enumerate() {
@@ -2402,7 +2386,7 @@ fn capture_citizens(cx: &mut Cx, city: i64, races: &[i64], least: i64, holes: bo
     Ok(items.into_iter().filter(|i| *i != 0).map(|i| i - ITEM).collect())
 }
 
-/// What the taking of a city reads beyond the founding's world (the module's doc): a city of the world, its owner
+/// What the taking of a city reads beyond the founding's world: a city of the world, its owner
 /// and its taker, as the edge's kind of capture has them (CAPTURE_FIRST's).
 fn capture(cx: &mut Cx, edge: Option<usize>) -> R<()> {
     let q = query(cx.ctx);
@@ -2895,7 +2879,7 @@ fn flip(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
 }
 
 /// A TERR record's landmark's yields (food, shields, commerce), bonuses (irrigation, mining, road), movement cost and
-/// defence, as real rules' landmarks have them (tile_rules.landmark).
+/// defence, as real rules' landmarks have them (tile_rules::terrains).
 fn landmark(rng: &mut Random) -> [i64; 8] {
     [
         rng.randrange_to(4),
@@ -2932,7 +2916,7 @@ fn jobs(cx: &mut Cx) -> R<()> {
             let d = rng.choice(&[0, 0, 0, 1]);
             terrs.put_u32((at + TERR_CITIES) as usize, a | b << 8 | c << 16 | d << 24);
             terrs.put((at + TERR_ALLOW) as usize, &choice_bytes(rng, 1, &[0, 1, 1], 4));
-            // Its bonuses and yields, as the constructor clamps them and real rules have them (tile_rules.terrains'),
+            // Its bonuses and yields, as the constructor clamps them and real rules have them (tile_rules::terrains'),
             // which the AI's worth of a terraforming weighs.
             let yields = [
                 (0x4C, rng.randrange_to(2)),
@@ -2968,7 +2952,7 @@ fn jobs(cx: &mut Cx) -> R<()> {
         let a = place_sparse(cx, &tfrm)?;
         uq::scenario_array(cx, "worker_jobs", a, JOBS);
     }
-    // The map's words, which gen_overrides writes over the map global's: its jobs' records (map.h's MapJob), whose
+    // The map's words, which make_args writes over the map global's: its jobs' records (map.h's MapJob), whose
     // overlay bits the map's constructor gives, of those real games' maps have.
     let mut map_words = Vec::new();
     for j in 0..JOBS {
@@ -3282,7 +3266,7 @@ pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
             let u = make_world(cx, edge)?;
             return Ok(if base == "move-game" { cx.places["game"] } else { u });
         }
-        // A move's world with a battle's (unit_queries.py's battle-unit).
+        // A move's world with a battle's (unit_queries' battle-unit).
         "attack-unit" => return make_world(cx, edge),
         "strike-unit" => {
             // A unit that can strike (unit_can_precision_strike) has a bombard strength, by which the strike's bombard
@@ -3454,7 +3438,7 @@ pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
             let e = edge.unwrap_or_else(|| pick(cx.rng, &[2.0, 2.0, 2.0, 12.0]));
             // A killer is a player as its callers give it, by which the score and the sight index the players: the
             // barbarians (0) for none. Any other player is one of the 32, by which the code indexes them. None (-1) only
-            // where real games' callers pass it (ranges.recorded_outside).
+            // where real games' callers pass it (ranges::recorded_outside).
             let killer = base == "move-killer";
             let anyone = !killer && cx.rng.random() >= 0.95;
             let none = !killer && cx.ctx.negative_kinds.contains(base);

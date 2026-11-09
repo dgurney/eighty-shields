@@ -1,4 +1,4 @@
-//! gen_funcs.py: whole game functions with their real control flow. A
+//! Whole game functions with their real control flow. A
 //! function qualifies if it and every function it calls or tail-jumps to have
 //! no switch tables or traps. They are copied byte for byte (relative
 //! branches stay valid), with absolute memory operands relocated into ABS and
@@ -69,8 +69,8 @@ fn element_range(step: i64, first: i64, last: i64, end: Option<i64>, dest: Optio
     con(move |rng, st| {
         let a = DATA + rng.randrange_step(0x400, 0x4000, 4);
         let b = a + step * rng.randrange(0, 8);
-        // A dict of the writes, whose order Python keeps; keys that coincide
-        // take the place of the first.
+        // The writes in their order; keys that coincide take the place of the
+        // first.
         let mut writes: [(i64, i64); 4] = [(0, 0); 4];
         let mut n = 2;
         writes[0] = (arg_addr(first), a);
@@ -182,14 +182,14 @@ pub fn entry_problem(prog: &Program, func: &Function, ch: &mut Depths, frame_lea
     None
 }
 
-/// function_info's tuple.
+/// What `function_info` finds of a function.
 pub struct FunctionInfo {
     pub lo: i64,
     pub raw: Vec<u8>,
-    /// offset -> (opcode bytes before the 32-bit offset, target), in dict order.
+    /// offset -> (opcode bytes before the 32-bit offset, target), in the order found.
     pub branches: OrdMap<i64, (Vec<u8>, i64)>,
     pub has_x87: bool,
-    /// Relocated address -> the game's initial bytes there, in dict order.
+    /// Relocated address -> the game's initial bytes there, in the order found.
     pub globals: OrdMap<i64, Vec<u8>>,
     pub problem: Option<&'static str>,
     /// Offset of the table's address in the jump -> targets (None: no target).
@@ -567,7 +567,7 @@ pub fn generate(programs: &[Program], rng: &mut Random, n: usize) -> (Vec<Test>,
         }
         let init = globals_init(init.items);
         // x87 arguments: a few registers may be in use on entry. C1 starts
-        // clear: QEMU's compares leave it alone, the x87's clear it.
+        // clear.
         let x87 = has_x87.then(|| x87_state(0, 3, X87Opts { c1: false, ..X87Opts::default() }));
         let related = related_inputs(&key);
         let mut cons = vec![con(pointer_regs), init.clone()];

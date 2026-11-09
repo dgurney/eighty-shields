@@ -1,5 +1,4 @@
-//! The call sequence over the stdio world (gen_overrides.SEQUENCE and
-//! sequence_tests): the hand-written functions it calls, by name, with the kinds
+//! The call sequence over the stdio world: the hand-written functions it calls, by name, with the kinds
 //! of their arguments. A stream is mostly one that an fopen before it returned, and
 //! a handle that one's _file; the others are as in make_args. The functions
 //! overrides.toml does not list as hand-written are left out.
@@ -199,7 +198,6 @@ fn allows(mode: Option<&[u8]>, use_: u8) -> bool {
     if mode.contains(&b'+') {
         return true;
     }
-    // Python: mode[:1] == (b"r" if use == "r" else mode[:1] if mode[:1] in b"wa" else b"?").
     let c = mode[0];
     if use_ == b'r' { c == b'r' } else { c == b'w' || c == b'a' }
 }

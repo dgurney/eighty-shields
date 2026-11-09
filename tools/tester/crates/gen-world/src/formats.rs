@@ -38,7 +38,7 @@ pub fn numeric(rng: &mut Random) -> i64 {
 // Doubles at the edges of the conversions' rounding: halves at each digit, around
 // the 17 significant digits that MSVC 6 keeps, powers of ten where %g changes
 // style, the limits of the range, denormals, infinities and NaNs (no signalling
-// ones: QEMU's fld does not quiet them, the tester's README).
+// ones).
 pub const EDGE_DOUBLES: [f64; 68] = [
     0.0, -0.0, 0.5, -0.5, 1.5, 2.5, 0.05, 0.15, 0.25, 0.35, 0.45, 0.005, 9.5, 99.5, 999.95, 0.95,
     0.000123456, 1e-5, 1e-4, 9.9999999e-5, 0.0001, 123456.5, 999999.5, 1234567.0, 9999995.0,
@@ -67,8 +67,7 @@ const DOUBLE_BITS: [u64; EDGE_DOUBLES.len() + NAN_BITS.len()] = {
     out
 };
 
-/// `10.0 ** k` for k from -12 to 11, which are these (Python's pow gives the nearest
-/// double of each); a table, as `powi` multiplies and rounds differently.
+/// 10^k for k from -12 to 11, the nearest double of each; a table, as `powi` multiplies and rounds differently.
 const POWERS_OF_TEN: [f64; 24] = [
     1e-12, 1e-11, 1e-10, 1e-9, 1e-8, 1e-7, 1e-6, 1e-5, 1e-4, 1e-3, 1e-2, 1e-1, 1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7,
     1e8, 1e9, 1e10, 1e11,

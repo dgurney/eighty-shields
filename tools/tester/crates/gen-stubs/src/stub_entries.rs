@@ -31,7 +31,7 @@ pub const ENGINE_WINDOW_PARTS: &[(i64, &str)] = &[
     (0x00630820, "legacy_network_key_other"),
 ];
 
-// ui.engine_surface_text.STUB_ENTRIES.
+// engine_surface_text.rs's.
 pub const ENGINE_SURFACE_TEXT: &[(i64, &str)] = &[
     (0x005fe590, "surface_text_width_n"),
     (0x005ff1f0, "surface_draw_text_in_rect"),

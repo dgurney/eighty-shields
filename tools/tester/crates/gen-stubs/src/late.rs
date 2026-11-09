@@ -1,5 +1,5 @@
-//! The stubs and entries that gen_overrides.py's module level adds after GAME_STUBS's literal,
-//! up to the answers' application, in its order.
+//! The stubs and entries added after the game stubs' tables, up to the answers'
+//! application, in the tables' fixed order.
 
 use crate::answers;
 use crate::consts::*;
@@ -1013,7 +1013,7 @@ fn late_2(t: &mut Tables) {
         t.game(name, g(*n, rl(&[&ret_n(4 * n)])).this_if(*this).game().bytes(bytes));
         t.stub(*addr, name);
     }
-    // A scenario's map (map_scenario.py, #225): what its functions call that
+    // A scenario's map (map_scenario.rs, #225): what its functions call that
     // needs the rest of the process (the progress dialog, the resources'
     // counts, the tiles' survey, the redraws, the game's array per landmass,
     // the trade network's set-up, a colony, a victory location and the
@@ -1058,7 +1058,7 @@ fn late_3(t: &mut Tables) {
     }
     // The screen of the players' choices fills the screen player's civilization
     // and the others' as a person chose them (map_scenario's setup-mode, at
-    // map_scenario.SETUP_CHOICES; its result too), where the state gives them.
+    // marks::map_scenario::SETUP_CHOICES; its result too), where the state gives them.
 
     t.game("player_setup_screen_run", g(4, cat(&[&l(&[&format!("mov eax, dword ptr [{:#x}]",
         map_scenario::SETUP_CHOICES), "test eax, eax", "jz 6f", "push esi", "push edi", "push ecx", "mov esi, eax",
@@ -1068,7 +1068,7 @@ fn late_3(t: &mut Tables) {
         "ret 16", "6:"]), &RESULT, &l(&["ret 16"])])).this().game().bytes(&[3]));
     // The check that the GAME section allows a civilization: as the game's (none
     // listed allows any) where the state set up the section's list
-    // (map_scenario.PLAYABLE_SETUP holds its address), else a result.
+    // (marks::map_scenario::PLAYABLE_SETUP holds its address), else a result.
 
 }
 
@@ -1128,7 +1128,7 @@ fn late_4(t: &mut Tables) {
     // the setter does (its bounds' clamp; the fixture's bars are not reversed),
     // whose paint scrolls until its caret's line is shown and reads the
     // position back (civ3/ui/edit_field_paint.cpp): its form's surface has
-    // engine_edit_field_input.LINE_MARK at +0x24, which the engine never reads.
+    // marks::ui::engine_edit_field_input::LINE_MARK at +0x24, which the engine never reads.
     // The others' bars are left as before.
     t.game("scroll_bar_set_position", g(1, rl(&[&format!("cmp dword ptr [ecx+0x298], {:#x}",
         ui::engine_edit_field_input::LINE_MARK), "jne 8f", "push edx", "mov edx, dword ptr [esp+8]",
@@ -1140,7 +1140,7 @@ fn late_4(t: &mut Tables) {
     // lines, its text's start and then every 4 + (its length & 15) characters
     // of it, at most 0x400 (its callers' locals), and their count, as the wrap
     // writes them: the same lines for each wrap of a text, as the game's for a
-    // field's width (engine_edit_field_input._starts).
+    // field's width (engine_edit_field_input::starts_of).
     t.game("surface_wrap", g(4, rl(&["cmp dword ptr [esp+12], 0", "je 9f", "cmp dword ptr [esp+16], 0", "je 9f",
         "push eax", "push ebx", "push esi", "push edi", "push ecx", "push edx", "mov esi, dword ptr [esp+28]",
         "mov edi, dword ptr [esp+36]", "mov dword ptr [edi], esi", "mov ecx, 1", "mov edx, esi", "1:",
@@ -1185,7 +1185,7 @@ fn late_5(t: &mut Tables) {
     // A new game's set-up (game_set_up), which answers whether the player
     // backed out of it (to the world setup, or the menu that game_start's loop
     // shows again), else plays it: where GAME_QUIT_MARK holds GAME_QUIT_MAGIC
-    // plus a count (front_end.py's main-loop), the player backs out at most that
+    // plus a count (front_end.rs's main-loop), the player backs out at most that
     // many more times, as the screens' and the main loop's ends need a player
     // who does not back out for ever. The mark keeps the other tests, whose data
     // region holds random words there, as they were. GAME_QUIT_AT is quit_game's
@@ -1271,7 +1271,7 @@ fn late_6(t: &mut Tables) {
         body.push("ret 4".into());
         t.game(name, g(1, body).this().game());
     }
-    // The unit the main screen shows at a tile: the one that ui.py's
+    // The unit the main screen shows at a tile: the one that ui.rs's
     // main-screen holds at 0x5000, or none, the same at each call.
     t.game("main_screen_unit_at", g(3, rl(&["mov eax, dword ptr [ecx+0x5000]", "ret 12"])).this().game());
     // Whether the main screen hides a unit from its player, a query of the unit
@@ -1319,9 +1319,9 @@ fn late_7(t: &mut Tables) {
     // one in eight of the queue's values.
     t.game("main_screen_issue_command", g(2, rl(&["and eax, 1", "ret 8"])).this().game());
     t.game("main_screen_move_unit", g(3, rl(&["test al, 7", "setz al", "movzx eax, al", "ret 12"])).this().game());
-    // A command button's tooltip: one of the interface's command texts (ui.py's
+    // A command button's tooltip: one of the interface's command texts (ui.rs's
     // main-gui), as the original builds one of them into a buffer; a unit
-    // type's icon, one of the eight sprites of ui.py's gui-icons.
+    // type's icon, one of the eight sprites of ui.rs's gui-icons.
     t.game("main_gui_command_tooltip", g(1, rl(&["and eax, 0x3f", "imul eax, eax, 0x104", "lea eax, [ecx+eax+0x4258]",
         "ret 4"])).this().game());
     t.game("unit_icon_index", g(3, rl(&["and eax, 7", "ret"])).game());
@@ -1343,14 +1343,14 @@ fn late_7(t: &mut Tables) {
     // out-parameter (0043dbc0, 0043de10); begin_turn passes that on to the UI.
     offers(t);
     // The FLC's constructor, which the end's Historical Ranking passes to an
-    // iterator, calls the FLC player's: the flc test's stub of it (flc.stubs),
+    // iterator, calls the FLC player's: the flc test's stub of it (flc::stubs),
     // which every test shares.
     t.stub(0x005f7b30, "flc_player_construct");
     t.game("flc_player_construct", g(0, l(&["mov eax, ecx", "ret"])).this().game());
     // A surface's line height is its font's ascent and descent, or its height,
     // which every font has (1 to 32 pixels here): never 0, which the lists of
     // the diplomacy screen divide their room by.
-    // The edit field's surfaces (engine_edit_field_input.LINE_MARK at +0x24,
+    // The edit field's surfaces (marks::ui::engine_edit_field_input::LINE_MARK at +0x24,
     // which the engine never reads) keep one line height, at +0x2c, which
     // nothing reads either: the field measures its lines again in each method,
     // and its font's height does not change between them.

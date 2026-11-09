@@ -1,4 +1,4 @@
-//! engine_choice_draw.py: the radio list's and the check box's states as they are drawn
+//! The radio list's and the check box's states as they are drawn
 //! (civ3/ui/choice_lists_draw.cpp), and the list box's paint, mouse and keys
 //! (civ3/ui/list_box_input.cpp).
 //!
@@ -48,10 +48,10 @@ pub const NAMES: [&[u8]; 5] = [b"Mute music", b"Show animations|F2", b"Always re
 // and 0x0041b8fe sets 10 for its list. Nothing writes a part's own row height (+0x4c, -1) either.
 const RADIO_GAP: i64 = 6;
 const RADIO_MOST: [i64; 2] = [18, 10];
-// The drawing font's baseline height (drawing.font's live one).
+// The drawing font's baseline height (drawing::font's live one).
 const LIVE_BASELINE: i64 = 12;
 
-/// The `ctx` keys of the kinds.
+/// What the kinds of a state tell each other.
 #[derive(Default)]
 struct Keys {
     choice_count: i64,
@@ -81,7 +81,7 @@ pub fn surface_bytes(cx: &mut Cx, size: Option<(i64, i64)>) -> R<Vec<u8>> {
     let mut data = read(cx, surface, 0x2B8);
     if let Some((w, h)) = size {
         // Its jgl surface also gives its rectangle (slot 0xd0 into a rectangle, 0xd4 its address),
-        // as engine_menus.drawn's.
+        // as engine_menus::drawn's.
         drawing::world(cx)?;
         let jgl = unpack1("<I", &data, 4);
         let pixels = place(cx, 0xA00)?;
@@ -130,7 +130,7 @@ fn radio_images(cx: &mut Cx) -> R<[i64; 3]> {
 
 /// A font with its jgl font, as the font table's are (list_font_defaults, the default font:
 /// 0x0054d3e0 makes them all from LSANS.TTF), with the drawing font's metrics. With the drawing
-/// world's guests, its jgl font measures text (slot 0x10, which font_text_width_n calls), as ui.font's.
+/// world's guests, its jgl font measures text (slot 0x10, which font_text_width_n calls), as ui_parts::font's.
 fn live_font(cx: &mut Cx) -> R<i64> {
     let jgl = place(cx, 0x24)?;
     cx.st.write(jgl, &[0; 0x24]);
@@ -250,7 +250,7 @@ pub fn complete(cx: &mut Cx, edge: Option<usize>, member: i64, form: i64, part: 
     Ok(())
 }
 
-/// `[first] * front + list(range(n))`.
+/// `front` of `first`, then 0 to below `n`.
 fn with_none(front: usize, first: i64, n: i64) -> Vec<i64> {
     let mut out = vec![first; front];
     out.extend(0..n);
@@ -461,7 +461,7 @@ pub fn list_value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     }
 }
 
-/// `LIST_GUESTS`, which the list box's kinds share.
+/// The guests that the list box's kinds share.
 pub fn list_guests() -> Vec<&'static str> {
     join(&[drawing::GUEST_NAMES, &["thiscall0", "thiscall1", "thiscall2", "cdecl1", "choice_parent_paint", "list_box_paint_hook", "menu_surface_rect", "menu_surface_area"]])
 }

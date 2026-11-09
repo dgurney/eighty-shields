@@ -1,4 +1,4 @@
-//! known.py: where the recompiled code differs from the CPU by design, and
+//! Where the recompiled code differs from the CPU by design, and
 //! exactly how much, as the driver's spec lines say it.
 
 use crate::harness::*;
@@ -18,7 +18,7 @@ pub const ST: i64 = 8;
 pub const X87CTL: i64 = 16;
 pub const FP_RANGE: i64 = 32;
 
-/// A tolerance mode's number (driver.cpp: Tol::Mode).
+/// A tolerance mode's number (crates/engine/src/spec.rs, `Tol`).
 pub fn mode(name: &str) -> i64 {
     match name {
         "nearest" => 0,
@@ -132,7 +132,7 @@ fn reg_index(name: &str) -> usize {
     REG_NAMES.iter().position(|r| *r == name).unwrap_or_else(|| panic!("no register {name}"))
 }
 
-// gen_overrides.py's call log and stub results, in the data region's fixed slots.
+// The overrides suite's call log and stub results, in the data region's fixed slots.
 pub const LOG_COUNT: i64 = DATA + 0x20;
 const LOG_END: i64 = DATA + 0x2C;
 const RESULTS: i64 = DATA + 0x30;
@@ -156,7 +156,7 @@ pub fn call_words(c: &Call, places: &HashMap<String, i64>) -> Vec<i64> {
 }
 
 /// A precondition in the test's code: any copy may be the one the state runs, so one
-/// alternative for each: (all, starts, none), with itertools.product's order.
+/// alternative for each: (all, starts, none), the last position turning fastest.
 pub fn ran_choices(r: &Ran, copies: &[Snip]) -> Vec<(Vec<i64>, Vec<i64>, Vec<i64>)> {
     let code = |game: i64| -> Vec<i64> {
         copies

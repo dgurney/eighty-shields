@@ -1,4 +1,4 @@
-//! engine_audio_policy.py: music policy worlds with separate DLL allocations and constructed
+//! Music policy worlds with separate DLL allocations and constructed
 //! preferences.
 
 use civ3_gen::args::{Kind, Val};
@@ -70,18 +70,17 @@ fn callbacks() -> Vec<(String, Guest)> {
     ]
 }
 
-/// `ctx["audio-policy"]`, of which only its playlist is read.
+/// The policy's world, of which only its playlist is read.
 struct Policy {
     playlist: i64,
 }
 
-/// The `ctx` keys of the kinds.
+/// What the kinds of a state tell each other.
 #[derive(Default)]
 struct Keys {
     preference_flags: i64,
     enable: i64,
     preferences: i64,
-    /// `ctx.get("audio-toggle")`.
     toggle: Option<i64>,
 }
 
@@ -89,7 +88,7 @@ fn keys<'a>(cx: &'a mut Cx) -> &'a mut Keys {
     cx.ctx.get_or_insert_with(Keys::default)
 }
 
-/// `raw`: a sound of the DLL's own allocation.
+/// A sound of the DLL's own allocation.
 fn raw(cx: &mut Cx, kind: i64, playing: i64, wave_vt: i64, playlist_vt: i64) -> R<i64> {
     let at = place(cx, 0x230)?;
     let mut data = vec![0u8; 0x230];
@@ -207,7 +206,7 @@ fn policy_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     if current_present {
         channels[0].push(current);
     }
-    // The tuple's draws come whichever of its globals the test has.
+    // All are drawn, whichever of its globals the test has.
     let globals = [
         ("map_music", if current_present { current } else { 0 }),
         ("map_music_previous", if active { previous } else { 0 }),

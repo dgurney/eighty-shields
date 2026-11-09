@@ -1,5 +1,5 @@
 //! The overrides suite as the tester runs it: core's own module, and the hook into
-//! civ3-gen's run of the other suites.
+//! the run's other suites (`civ3_gen::build`).
 
 use crate::generate::{copy_entries, generate, resolve, Generated};
 use crate::registry::{Dedicated, KindDecl, Module, Registry};

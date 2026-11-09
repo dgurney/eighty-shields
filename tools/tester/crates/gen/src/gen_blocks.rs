@@ -1,4 +1,4 @@
-//! gen_blocks.py: real basic blocks sampled from the game, run as
+//! Real basic blocks sampled from the game, run as
 //! straight-line sequences. Calls, traps and instructions the tester cannot
 //! set up end a segment; the longest remaining run of a block is used.
 
@@ -35,13 +35,12 @@ fn usable(i: &Instruction) -> bool {
     if mn == "popfd" || mn == "popf" {
         return false; // pops whatever a register held: TF would single-step
     }
-    // Unicorn (QEMU) computes these in double precision, unlike the x87; the
-    // forms and x87 suites check them against the host CPU.
+    // The forms and x87 suites check these.
     !matches!(mn, "fprem" | "fprem1" | "fyl2x" | "fyl2xp1")
 }
 
-/// A set of the eight registers, as Python's sets of their numbers are: its
-/// iteration is ascending, as CPython's is for such small ints.
+/// A set of the eight registers, a bit each: it iterates in ascending order, which
+/// reaches the order of the state's draws.
 type Regs = u8;
 
 fn written_regs(info: &mut InstructionInfoFactory, i: &Instruction) -> Regs {
@@ -381,7 +380,6 @@ impl BlockTests {
             if lo > hi {
                 return;
             }
-            // QEMU's compares leave C1 set.
             x87 = Some(x87_state(lo, hi, X87Opts { c1: false, avoid_2p63: has_trig, ..X87Opts::default() }));
             opts |= OPT_X87 | OPT_NAN_ANY;
         }
