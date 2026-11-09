@@ -41,12 +41,16 @@ fn game_stubs_2_0(t: &mut Tables) {
     t.game("button_destruct", g(0, rl(&["ret"])).this().game());
     t.game("arena_destruct", g(0, rl(&["ret"])).this().game());
     // What the campaigns' record and the high scores call (civ3/game/hall_of_fame.cpp):
-    // the resolver, which finds a file as it is named; the Campaigns
+    // the resolver, which finds a file as it is named (or, where a state marks a name,
+    // at the path it gives: marks::interface_art::RESOLVE_MARK); the Campaigns
     // screen's surface, sprites, window and buttons, whose PCX read gives the
     // surface the image of its slot (marks::hall_of_fame::HOF_IMAGE); and a player's
     // leader's name, its slot's (HOF_LEADER). The call log has them with
     // their objects and arguments.
-    t.game("scenario_resolve", g(2, l(&["mov eax, dword ptr [esp+4]", "ret 8"])).this().game());
+    t.game("scenario_resolve", g(2, l(&["mov eax, dword ptr [esp+4]",
+        &format!("cmp dword ptr [{:#x}], {:#x}", interface_art::RESOLVE_MARK, interface_art::RESOLVE_MAGIC), "jne 1f",
+        &format!("cmp eax, dword ptr [{:#x}]", interface_art::RESOLVE_NAME), "jne 1f",
+        &format!("mov eax, dword ptr [{:#x}]", interface_art::RESOLVE_PATH), "1:", "ret 8"])).this().game());
     // A resource's icon (the city screen's), as the game's gives it: the
     // icon's sprite (0x2c bytes) among the map's of the resources, the small
     // ones (0x3eb0) for a nonzero second argument, else the map's (0x3eac).
@@ -123,7 +127,7 @@ fn game_stubs_2_1(t: &mut Tables) {
     t.game("labels_load", g(0, rl(&["ret"])).game());
     t.game("popup_set_cancel_text", g(1, rl(&["ret"])).game());
     t.game("popup_set_ok_text", g(1, rl(&["ret"])).game());
-    t.game("explosion_palette_load", g(0, rl(&["ret"])).game());
+    t.game("startup_load_art", g(0, rl(&["ret"])).game());
     t.game("fonts_init", g(0, rl(&["ret"])).game());
     t.game("script_set_path", g(1, rl(&["ret"])).game());
     t.game("control_set_default_fonts", g(3, rl(&["ret"])).game());

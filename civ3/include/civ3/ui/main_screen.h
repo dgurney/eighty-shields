@@ -224,12 +224,34 @@ struct MainGuiLayout {
 	uint8_t unknown_584;               // 0x00584, the status panel's end of the turn is shown [guess]
 	uint8_t open;                      // 0x00585, set once it opened (C3X's is_enabled)
 	uint8_t pad1[0x1294 - 0x586];
-	// The texts of its own buttons, and of the commands (by
-	// CommandButton::text: a command's index among all 59 of them, plus 6),
-	// 0x104 bytes each.
-	char labels[29][0x104];            // 0x01294
-	uint8_t pad2[0x4258 - 0x3008];
-	char command_texts[65][0x104];     // 0x04258
+	// The texts of its own buttons, Text\labels.txt's #INTERFACE_LABELS
+	// (main_gui_load_art), 0x104 bytes each.
+	char labels[26][0x104];            // 0x01294
+	uint8_t pad2[0x2f0c - 0x2cfc];
+	// The paths of the pictures that main_gui_load_art read last, each as the
+	// scenario resolved it: it reads one again only where the scenario
+	// resolves it to another path, case aside. The x_cycle buttons' four
+	// (normal, rollover, select, alpha), the next turn's two (color, alpha),
+	// the global warming's, the boxes' six (right, left and trans, each color
+	// and alpha), the menu buttons' and their alpha, the player list's
+	// arrows' three (alpha, rollover, select) and its bar.
+	char loaded_cycle_buttons[4][0x104]; // 0x02f0c
+	char loaded_next_turn[2][0x104];   // 0x0331c
+	char loaded_global_warming[0x104]; // 0x03524
+	char loaded_boxes[6][0x104];       // 0x03628
+	char loaded_menu_buttons[2][0x104]; // 0x03c40
+	char loaded_player_list_arrows[3][0x104]; // 0x03e48
+	char loaded_player_list_bar[0x104]; // 0x04154
+	// The commands' texts are at command_texts by CommandButton::text, a
+	// command's index among all 59 of them plus 6, which reaches
+	// unit_actions; the six before it are these paths: the player list's
+	// parts', Text\labels.txt's, and the normal, alpha, rollover and
+	// highlighted buttons'.
+	char loaded_player_list_parts[0x104]; // 0x04258
+	char loaded_labels[0x104];         // 0x0435c
+	char loaded_buttons[4][0x104];     // 0x04460: normal, alpha, rollover, highlighted
+	// The commands' texts, Text\labels.txt's #UNIT_ACTIONS.
+	char unit_actions[59][0x104];      // 0x04870
 	// Its buttons: the advisors', the menu's, the map's (geography),
 	// the Civilopedia's, then the map navigator's eight.
 	embed<Button> advisors_button;     // 0x0845c
@@ -251,7 +273,11 @@ struct MainGuiLayout {
 	int32_t status_top;                // 0x13fec
 	int32_t status_right;              // 0x13ff0
 	int32_t status_bottom;             // 0x13ff4
-	uint8_t pad8[0x14130 - 0x13ff8];
+	uint8_t pad8[0x140d8 - 0x13ff8];
+	// The game's end's picture (Art\interface\gameEnd.pcx) and the player
+	// list's divider [guess: a line one pixel wide], sprites of 0x2c bytes.
+	uint8_t game_end_image[0x2c];      // 0x140d8
+	uint8_t player_list_divider[0x2c]; // 0x14104
 	uint8_t images[0x16c80 - 0x14130]; // 0x14130, its sprites, 0x2c bytes each: the buttons' alpha first
 	uint8_t timer[0x16ce4 - 0x16c80];  // 0x16c80, a timer (main_screen_timer_poll's)
 	embed<CommandButton> command_buttons[42]; // 0x16ce4
@@ -259,7 +285,17 @@ struct MainGuiLayout {
 static_assert(offsetof(MainGuiLayout, unknown_584) == 0x584);
 static_assert(offsetof(MainGuiLayout, open) == 0x585);
 static_assert(offsetof(MainGuiLayout, labels) == 0x1294);
-static_assert(offsetof(MainGuiLayout, command_texts) == 0x4258);
+static_assert(offsetof(MainGuiLayout, loaded_cycle_buttons) == 0x2f0c);
+static_assert(offsetof(MainGuiLayout, loaded_next_turn) == 0x331c);
+static_assert(offsetof(MainGuiLayout, loaded_global_warming) == 0x3524);
+static_assert(offsetof(MainGuiLayout, loaded_boxes) == 0x3628);
+static_assert(offsetof(MainGuiLayout, loaded_menu_buttons) == 0x3c40);
+static_assert(offsetof(MainGuiLayout, loaded_player_list_arrows) == 0x3e48);
+static_assert(offsetof(MainGuiLayout, loaded_player_list_bar) == 0x4154);
+static_assert(offsetof(MainGuiLayout, loaded_player_list_parts) == 0x4258);
+static_assert(offsetof(MainGuiLayout, loaded_labels) == 0x435c);
+static_assert(offsetof(MainGuiLayout, loaded_buttons) == 0x4460);
+static_assert(offsetof(MainGuiLayout, unit_actions) == 0x4870);
 static_assert(offsetof(MainGuiLayout, advisors_button) == 0x845c);
 static_assert(offsetof(MainGuiLayout, map_button) == 0x9204);
 static_assert(offsetof(MainGuiLayout, civilopedia_button) == 0x98d8);
@@ -271,15 +307,20 @@ static_assert(offsetof(MainGuiLayout, navigator) == 0x10720);
 static_assert(offsetof(MainGuiLayout, navigator_rect) == 0x13f38);
 static_assert(offsetof(MainGuiLayout, status_left) == 0x13fe8);
 static_assert(offsetof(MainGuiLayout, status_bottom) == 0x13ff4);
+static_assert(offsetof(MainGuiLayout, game_end_image) == 0x140d8);
+static_assert(offsetof(MainGuiLayout, player_list_divider) == 0x14104);
 static_assert(offsetof(MainGuiLayout, images) == 0x14130);
 static_assert(offsetof(MainGuiLayout, timer) == 0x16c80);
 static_assert(offsetof(MainGuiLayout, command_buttons) == 0x16ce4);
 
 struct MainGui : View<MainGui, MainGuiLayout> {
 	using View::View;
-	CIV3_FIELDS(form, unknown_584, open, labels, command_texts, advisors_button, menu_button, map_button,
-	            civilopedia_button, navigator_buttons, city_mode, like_units, unit_mode, navigator, navigator_rect,
-	            status_left, status_top, status_right, status_bottom, images, timer, command_buttons)
+	CIV3_FIELDS(form, unknown_584, open, labels, loaded_cycle_buttons, loaded_next_turn, loaded_global_warming,
+	            loaded_boxes, loaded_menu_buttons, loaded_player_list_arrows, loaded_player_list_bar,
+	            loaded_player_list_parts, loaded_labels, loaded_buttons, unit_actions, advisors_button, menu_button,
+	            map_button, civilopedia_button, navigator_buttons, city_mode, like_units, unit_mode, navigator,
+	            navigator_rect, status_left, status_top, status_right, status_bottom, game_end_image,
+	            player_list_divider, images, timer, command_buttons)
 
 	// A sprite of `images`, by its index.
 	static constexpr uint32_t sprite_size = 0x2c;
@@ -288,6 +329,16 @@ struct MainGui : View<MainGui, MainGuiLayout> {
 	// pressed [C3X's]) of all 59 commands', from the orders' first; and the
 	// buttons' alpha.
 	static constexpr uint32_t command_row = 59, command_images = 60, alpha_image = 0;
+	// The other pictures that main_gui_load_art cuts, by their first index:
+	// the menu buttons' third column, the console's buttons, the x_cycle
+	// buttons (eight parts, each of the four pictures), the next turn's
+	// states and their alpha, the menu buttons' alpha and their first two
+	// columns, the boxes, the global warming's states and the player list's
+	// pieces.
+	static constexpr uint32_t menu_third_images = 1, console_images = 4, cycle_images = 7, next_turn_images = 39,
+	                          next_turn_alpha_images = 42, menu_alpha_images = 45, menu_first_images = 48,
+	                          menu_second_images = 51, box_images = 54, global_warming_images = 237,
+	                          player_list_images = 240;
 	// The buttons' indexes that main_gui_button_press takes past the
 	// command buttons' (C3X's Main_GUI_Buttons), from the map's.
 	static constexpr int32_t first_button = 0x2a;

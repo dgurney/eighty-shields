@@ -1,0 +1,346 @@
+//! The art and texts the interface loads at the start and after a scenario loads
+//! (civ3/ui/interface_art.cpp). Each picture loader resolves a picture's name (scenario_resolve's stub
+//! gives the name back), reads the picture again only where that path differs, case aside, from the one
+//! it kept, and cuts its sprites from what pcx_read's stub reads (marks::hall_of_fame::HOF_IMAGE, of a
+//! size from ART_SIZE, as front_end's title art).
+//!
+//! - art-loaded:<what>: a path a loader keeps of the picture it read last, 0x104 bytes: none yet (the
+//!   zeros the start leaves), the path the scenario resolves the picture's name to (the name), or a
+//!   scenario's own path of it; the cities' and their walls' (city-art,
+//!   city-walls), which the five culture groups' pictures take turns in, none yet or the last group's,
+//!   which each load leaves there. Its first in a state also gives the picture that pcx_read reads.
+//! - art-shade-tables: the explosions' shade tables, none yet (the start) or those a load made.
+//! - art-map-renderer: the map's renderer (map_grid_object, a global object), its slot 0x120 that loads its
+//!   images a callback.
+//! - art-unit-icons: the units' icons, none yet or those a load before made: a count before them, the
+//!   first sprite's vtable's deleting destructor (slot 0) a callback; and the picture pcx_read reads.
+//! - art-unit-type-count: the scenario's unit types, as many as a real scenario file has.
+//! - art-improvement: a building's art record as the vector constructor leaves it.
+//! - art-improvement-kind, art-improvement-number: what the load's calls of the record's set-up pass.
+//! - art-improvement-memory: the record's bytes before its constructor.
+//! - art-pedia-icons: no file (0), which the buildings' art's load's only caller passes; and the world
+//!   the load reads: the scenario's buildings, their Civilopedia keys, and Text\PediaIcons.txt in the
+//!   stdio world, with an entry of each kind for some keys, the others missing.
+//! - art-improvements: the buildings' art the last load made, or none yet.
+//! - main-gui-art: the main screen's interface, with the paths of its pictures as art-loaded's, and
+//!   Text\labels.txt in the stdio world, with each of its two sections or none.
+
+use civ3_gen::args::{Kind, Val};
+use civ3_gen::state::Sparse;
+use civ3_gen_checks::real_biq;
+use civ3_gen_core::registry::{KindDecl, Module};
+use civ3_gen_engine::common::{self, *};
+use civ3_gen_files::hall_of_fame::free_stream;
+use civ3_gen_files::saves::set_file;
+use civ3_gen_stubs::consts::ART_SIZE;
+use civ3_gen_stubs::files_stubs::{ATTR_NORMAL, FS_FAIL};
+use civ3_gen_stubs::marks::hall_of_fame::HOF_IMAGE;
+use civ3_gen_stubs::marks::interface_art::{RESOLVE_MAGIC, RESOLVE_MARK, RESOLVE_NAME, RESOLVE_PATH};
+use civ3_gen_units::{place as place_bytes, place_sparse};
+use civ3_gen_world::cx::Cx;
+
+const PATH_SIZE: usize = 0x104;
+const SPRITE_SIZE: i64 = 0x2C;
+const RECORD_SIZE: i64 = 0x40;
+const BUILDING_SIZE: usize = 0x110;
+const BUILDING_KEY: usize = 0x64;
+// The text files' key indexes (text_indexes, four of 0x124 bytes) and their counts.
+const TEXT_INDEXES: i64 = 4;
+const TEXT_INDEX_SIZE: i64 = 0x124;
+const TEXT_INDEX_COUNT: i64 = 0x108;
+// The main screen's interface (civ3/include/civ3/ui/main_screen.h), as far as its art's load writes it.
+const GUI_SIZE: usize = 0x16C80;
+const GUI_LABELS: usize = 0x1294;
+const GUI_LOADED_LABELS: usize = 0x435C;
+
+/// The names of the pictures whose paths art-loaded gives, by the global that holds the name (the
+/// image's strings, which scenario_resolve's stub gives back).
+const NAMES: &[(&str, &[u8])] = &[
+    ("str_city_destroyed", b"art\\Cities\\destroy.pcx"),
+    ("str_domestic_icons_aux", b"art\\Advisors\\domestic_icons_aux.pcx"),
+    ("str_foreign_tabs", b"art\\Advisors\\foreignTAB.pcx"),
+    ("str_more_civs_button", b"art\\Advisors\\MoreCivs_but.pcx"),
+    ("str_movement_leds", b"art\\interface\\MovementLED.pcx"),
+    // What city_icons_file points to.
+    ("city-icons", b"art\\Cities\\city icons.pcx"),
+    // The last culture group's, which each load of the cities leaves (civ3/ui/interface_art.cpp,
+    // cities_load_art): the first group's own path never is there as a load starts.
+    ("city-art", b"Art\\Cities\\rASIAN.pcx"),
+    ("city-walls", b"Art\\Cities\\ASIANWALL.pcx"),
+];
+
+/// The main screen's interface's pictures (main_gui_load_art): where it keeps each path, and the name.
+const GUI_NAMES: &[(usize, &[u8])] = &[
+    (0x2F0C, b"art\\interface\\x_cycle button normal.pcx"),
+    (0x3010, b"art\\interface\\x_cycle button rollover.pcx"),
+    (0x3114, b"art\\interface\\x_cycle button select.pcx"),
+    (0x3218, b"art\\interface\\x_cycle button alpha.pcx"),
+    (0x331C, b"art\\interface\\nextturn states color.pcx"),
+    (0x3420, b"art\\interface\\nextturn states alpha.pcx"),
+    (0x3524, b"art\\interface\\GlobalWarming.pcx"),
+    (0x3628, b"art\\interface\\box right color.pcx"),
+    (0x372C, b"art\\interface\\box right alpha.pcx"),
+    (0x3830, b"art\\interface\\box left color.pcx"),
+    (0x3934, b"art\\interface\\box left alpha.pcx"),
+    (0x3A38, b"art\\interface\\box trans color.pcx"),
+    (0x3B3C, b"art\\interface\\box trans alpha.pcx"),
+    (0x3C40, b"art\\interface\\menuButtons.pcx"),
+    (0x3D44, b"art\\interface\\menuButtonsAlpha.pcx"),
+    (0x3E48, b"art\\multiplayer\\x_playerlist arrow_alpha.pcx"),
+    (0x3F4C, b"art\\multiplayer\\x_playerlist arrows rollover.pcx"),
+    (0x4050, b"art\\multiplayer\\x_playerlist arrows select.pcx"),
+    (0x4154, b"art\\multiplayer\\x_playerlist bar.pcx"),
+    (0x4258, b"art\\multiplayer\\x_playerlist parts.pcx"),
+    (0x4460, b"art\\interface\\NormButtons.pcx"),
+    (0x4564, b"art\\interface\\ButtonAlpha.pcx"),
+    (0x4668, b"art\\interface\\RollOverButtons.pcx"),
+    (0x476C, b"art\\interface\\HighlightedButtons.pcx"),
+];
+const LABELS_PATH: &[u8] = b"text\\labels.txt";
+// Where the resolver finds Text\PediaIcons.txt (marks::interface_art::RESOLVE_MARK).
+const PEDIA_PATH: &[u8] = b"t\\icons.txt";
+// The buildings' keys: the game's, one more, and none (empty), each entry #ICON_ and the key.
+const KEYS: [&[u8]; 4] = [b"BLDG_Palace", b"BLDG_Temple", b"BLDG_Wall", b""];
+
+/// What the kinds of a state tell each other.
+#[derive(Default)]
+struct Keys {
+    picture: bool,
+    buildings: i64,
+}
+
+/// The picture that pcx_read's stub reads into a surface, a jgl surface whose width and height (slots
+/// 0xd8 and 0xdc) are ART_SIZE's; once a state.
+fn picture(cx: &mut Cx) -> R<()> {
+    if cx.ctx.get_or_insert_with(Keys::default).picture {
+        return Ok(());
+    }
+    cx.ctx.get_or_insert_with(Keys::default).picture = true;
+    let image = table(cx, &[(0xD8, "art_size"), (0xDC, "art_size")])?;
+    let mut bytes = d(image).to_vec();
+    bytes.resize(0x40, 0);
+    let at = place_bytes(cx, &bytes)?;
+    cx.st.write(HOF_IMAGE, &d(at));
+    cx.st.write(ART_SIZE, &d(cx.rng.choice(&[0, 22, 50, 100, 300])));
+    Ok(())
+}
+
+/// A kept path, 0x104 bytes: none, `name` (found in the current folder, as the resolver's stub finds
+/// it now), or a scenario's folder's (another path, which a load of another scenario kept).
+fn loaded(cx: &mut Cx, name: &[u8], edge: Option<usize>, last_only: bool) -> Vec<u8> {
+    let e = if last_only { edge_or_randrange(cx, edge, 2) * 2 } else { edge_or_randrange(cx, edge, 3) };
+    let text: Vec<u8> = match e {
+        0 => Vec::new(),
+        1 => name.to_vec(),
+        _ => [&b"Scenarios\\Mod\\"[..], name].concat(),
+    };
+    let mut bytes = text;
+    bytes.resize(PATH_SIZE, 0);
+    bytes
+}
+
+/// Text\PediaIcons.txt's entries for the keys: for each a kind (or none of the kinds), its number or
+/// none, and its large then small pictures' lines (some none: '#' or empty), or no entry.
+fn pedia_icons(cx: &mut Cx, keys: &[&[u8]]) -> Vec<u8> {
+    let mut text = b"; the buildings' icons\r\n".to_vec();
+    let mut seen: Vec<&[u8]> = Vec::new();
+    for key in keys {
+        if seen.contains(key) {
+            continue;
+        }
+        seen.push(key);
+        if cx.rng.random() < 0.15 {
+            continue;
+        }
+        let (kind, n): (&[u8], i64) = *cx.rng.choice_ref(&[(&b"SINGLE"[..], 1), (b"ERA", 4), (b"CULTURE", 5), (b"OTHER", 0)]);
+        text.extend_from_slice(b"#ICON_");
+        text.extend_from_slice(key);
+        text.extend_from_slice(b"\r\n");
+        text.extend_from_slice(kind);
+        text.extend_from_slice(b"\r\n");
+        if cx.rng.random() < 0.5 {
+            text.extend_from_slice(cx.rng.choice(&[&b"0"[..], b"3", b"12"]));
+            text.extend_from_slice(b"\r\n");
+        }
+        for size in ["large", "small"] {
+            for k in 0..n {
+                let line: Vec<u8> = match cx.rng.randrange_to(8) {
+                    0 => Vec::new(),
+                    1 => b"#".to_vec(),
+                    _ => format!("art\\civilopedia\\icons\\buildings\\{}{k}{size}.pcx", String::from_utf8_lossy(key)).into_bytes(),
+                };
+                text.extend_from_slice(&line);
+                text.extend_from_slice(b"\r\n");
+            }
+        }
+    }
+    text
+}
+
+/// The stdio world's file at `path` holding `data`, on a free stream and handle, which the reader's open
+/// takes: no failure of the stdio world's, as the game's files read whole.
+fn text_file(cx: &mut Cx, path: &'static [u8], data: &[u8]) -> R<()> {
+    let w = cx.world.as_deref_mut().expect("a text file needs the stdio world");
+    cx.st.write32(w.fs + FS_FAIL, 0);
+    free_stream(cx.rng, cx.lay, cx.st, cx.places, w)?;
+    let i = (0..w.files.len()).find(|i| w.records[*i].2 >= data.len() as i64).expect("a file of the world with room for the text");
+    set_file(cx.st, w, i, Some(data), Some(path), Some(ATTR_NORMAL));
+    // No key indexes: the reader seeks its keys line by line.
+    if let Some(indexes) = cx.places.get("text_indexes").copied() {
+        for k in 0..TEXT_INDEXES {
+            cx.st.write(indexes + TEXT_INDEX_SIZE * k + TEXT_INDEX_COUNT, &d(0));
+        }
+    }
+    Ok(())
+}
+
+/// The scenario's buildings with their keys, as many as one of the scenario files with the fewest has,
+/// and their art's file; no file named (0), as the load's only caller passes.
+fn improvements(cx: &mut Cx) -> R<i64> {
+    let mut fewest: Vec<i64> = real_biq::counts("BLDG").to_vec();
+    fewest.sort_unstable();
+    fewest.dedup();
+    fewest.truncate(2);
+    if fewest.is_empty() {
+        fewest.push(3);
+    }
+    let n = cx.rng.choice(&fewest);
+    cx.st.write(cx.places["scenario_building_count"], &d(n));
+    let mut data = Sparse::new(BUILDING_SIZE * n as usize);
+    let mut keys: Vec<&[u8]> = Vec::new();
+    for k in 0..n as usize {
+        let key: &[u8] = cx.rng.choice(&KEYS);
+        keys.push(key);
+        data.put(BUILDING_SIZE * k + BUILDING_KEY, &[key, &[0]].concat());
+    }
+    let at = place_sparse(cx, &data)?;
+    cx.st.write(cx.places["scenario_buildings"], &d(at));
+    cx.st.write(cx.places["scenario_era_count"], &d(4));
+    let text = pedia_icons(cx, &keys);
+    // The file's place, as the resolver finds it: one that the tester's file system can name.
+    let path = string(cx, PEDIA_PATH)?;
+    cx.st.write(RESOLVE_MARK, &d(RESOLVE_MAGIC));
+    cx.st.write(RESOLVE_NAME, &d(cx.places["str_pedia_icons"]));
+    cx.st.write(RESOLVE_PATH, &d(path));
+    text_file(cx, PEDIA_PATH, &text)?;
+    cx.ctx.get_or_insert_with(Keys::default).buildings = n;
+    Ok(0)
+}
+
+/// The buildings' art the last load made, or none yet: a count before its records, which the
+/// destructor's iterator's stub takes as they are.
+fn old_improvements(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    if edge_or_randrange(cx, edge, 2) == 0 {
+        return Ok(0);
+    }
+    let n = cx.ctx.get_or_insert_with(Keys::default).buildings.max(1);
+    let count = cx.rng.choice(&[1, 3, n]);
+    let block = place(cx, RECORD_SIZE * count + 4)?;
+    cx.st.write(block, &d(count));
+    Ok(block + 4)
+}
+
+/// The main screen's interface: its kept paths, its labels as an earlier load left them, and
+/// Text\labels.txt with its sections, each or none.
+fn main_gui(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    picture(cx)?;
+    let mut data = Sparse::new(GUI_SIZE);
+    for (at, name) in GUI_NAMES {
+        let path = loaded(cx, name, None, false);
+        data.put(*at, &path);
+    }
+    let path = loaded(cx, LABELS_PATH, edge, false);
+    data.put(GUI_LOADED_LABELS, &path);
+    for k in 0..26 {
+        data.put(GUI_LABELS + PATH_SIZE * k, format!("Label {k}\0").as_bytes());
+    }
+    let mut text = b"; the interface's labels\r\n".to_vec();
+    for (section, n) in [("INTERFACE_LABELS", 26), ("UNIT_ACTIONS", 59)] {
+        if cx.rng.random() < 0.2 {
+            continue;
+        }
+        text.extend_from_slice(format!("#{section}\r\n").as_bytes());
+        for k in 0..n {
+            text.extend_from_slice(format!("{section} {k}\r\n").as_bytes());
+        }
+    }
+    text_file(cx, LABELS_PATH, &text)?;
+    place_sparse(cx, &data)
+}
+
+fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
+    match k.base {
+        "art-loaded" => {
+            picture(cx)?;
+            let what = k.text.split_once(':').map_or("", |p| p.1);
+            let name = NAMES.iter().find(|n| n.0 == what).unwrap_or_else(|| panic!("art-loaded: no picture {what}")).1;
+            let last_only = matches!(what, "city-art" | "city-walls");
+            Ok(Val::Bytes(whole(&loaded(cx, name, edge, last_only))))
+        }
+        "art-shade-tables" => int(if edge_or_randrange(cx, edge, 2) == 0 { 0 } else { place(cx, 0x10)? }),
+        "art-map-renderer" => int(table(cx, &[(0x120, "thiscall0")])?),
+        "art-unit-icons" => {
+            picture(cx)?;
+            if edge_or_randrange(cx, edge, 2) == 0 {
+                return int(0);
+            }
+            let n = cx.rng.choice(&[1, 9, 81]);
+            let block = place(cx, SPRITE_SIZE * n + 4)?;
+            cx.st.write(block, &d(n));
+            write_table(cx, block + 4, &[(0, "thiscall1")])?;
+            int(block + 4)
+        }
+        "art-unit-type-count" => {
+            let counts: Vec<i64> = real_biq::counts("PRTO").iter().copied().filter(|n| *n > 0).collect();
+            int(if counts.is_empty() { 1 } else { cx.rng.choice(&counts) })
+        }
+        "art-era-count" => int(4),
+        "art-improvement" => {
+            let at = place(cx, RECORD_SIZE)?;
+            cx.st.write(at, &words(&[-1, -1, -1]));
+            cx.st.write(at + 0x38, &words(&[0, 0]));
+            int(at)
+        }
+        "art-improvement-kind" => int(edge_or_randrange(cx, edge, 3) as i64),
+        "art-improvement-number" => {
+            let n = cx.rng.choice(&[0, 1, 12, 82, -1, 0x7FFF_FFFF]);
+            if !(0..=82).contains(&n) {
+                reached(cx, "s1", "an entry's number is atoi's of its line (improvement_art_load, 0x0054c0b6), any int");
+            }
+            int(n)
+        }
+        "art-improvement-memory" => {
+            let at = place(cx, RECORD_SIZE)?;
+            let bytes = cx.rng.randbytes(RECORD_SIZE as usize);
+            cx.st.write(at, &bytes);
+            int(at)
+        }
+        "art-pedia-icons" => int(improvements(cx)?),
+        "art-improvements" => int(old_improvements(cx, edge)?),
+        "main-gui-art" => int(main_gui(cx, edge)?),
+        b => panic!("interface_art: no kind {b}"),
+    }
+}
+
+pub fn module() -> Module {
+    let names: &[&'static str] = &["art_size", "thiscall0", "thiscall1"];
+    let kinds = vec![
+        kind("art-loaded", 3, names).param(),
+        KindDecl::new("art-shade-tables", 2),
+        kind("art-map-renderer", 1, names),
+        kind("art-unit-icons", 2, names),
+        KindDecl::new("art-unit-type-count", 1),
+        KindDecl::new("art-era-count", 1),
+        KindDecl::new("art-improvement", 1),
+        KindDecl::new("art-improvement-kind", 3),
+        KindDecl::new("art-improvement-number", 1),
+        KindDecl::new("art-improvement-memory", 1),
+        KindDecl::new("art-pedia-icons", 1).files().wide(),
+        KindDecl::new("art-improvements", 2),
+        kind("main-gui-art", 3, names).files().wide(),
+    ];
+    common::module("interface_art", kinds, |cx, k: &Kind, edge| {
+        hold_allocations(cx);
+        value(cx, k, edge)
+    })
+}

@@ -18,6 +18,7 @@ pub mod diplomacy_screen;
 pub mod file_browser;
 pub mod front_end;
 pub mod main_menu;
+pub mod interface_art;
 pub mod map_view;
 pub mod start_up;
 pub mod ui;
@@ -43,6 +44,7 @@ pub fn modules() -> Vec<Module> {
         diplomacy_screen::module(),
         front_end::module(),
         main_menu::module(),
+        interface_art::module(),
         file_browser::module(),
         start_up::module(),
     ]

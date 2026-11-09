@@ -568,6 +568,20 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x0061f5b0, "text_field_reset", 0, true),
     (0x0060c660, "list_part_set_allocation", 1, true),
     (0x0060c7a0, "list_part_set_arena", 1, true),
+    // The interface's art (civ3/ui/interface_art.cpp): what interface_load_art
+    // and startup_load_art call, the title's art, the explosions' shade
+    // tables, the controls' and cursors' art, and the other loaders.
+    (0x0054b180, "title_load_art", 0, false),
+    (0x0062c090, "shade_tables_make", 2, false),
+    (0x0054a550, "controls_load_art", 0, false),
+    (0x0054aec0, "cursors_load_art", 0, false),
+    (0x005497d0, "cities_load_art", 0, false),
+    (0x0054ac00, "domestic_load_aux_icon", 0, false),
+    (0x0054b780, "cities_load_icons", 0, false),
+    (0x0054b890, "movement_leds_load", 0, false),
+    (0x0054acd0, "foreign_advisor_load_art", 0, false),
+    (0x0054bef0, "improvement_art_load", 1, false),
+    (0x0054a2c0, "units_load_art", 0, false),
 ];
 /// The scenario's start-up's (civ3/game/start_up.cpp, #282): the functions it calls that have it as
 /// their only caller, whose tests are their own (the screens' start-ups, the start-up's folders and
@@ -1052,7 +1066,7 @@ fn late_0(t: &mut Tables) {
         (0x004256f0, "city_form_building_icon"), (0x0054cad0, "font_get"), (0x0059b480, "scenario_reload"), (0x0059ed20, "scenario_screen_describe"),
         (0x0060e6b0, "text_open"), (0x0060e6d0, "text_read_line"), (0x0060e6a0, "text_close"),
         (0x00628af0, "language_set"), (0x005506a0, "labels_load"), (0x00610aa0, "popup_set_cancel_text"),
-        (0x00610a10, "popup_set_ok_text"), (0x0054b9a0, "explosion_palette_load"), (0x0054d3e0, "fonts_init"),
+        (0x00610a10, "popup_set_ok_text"), (0x0054b9a0, "startup_load_art"), (0x0054d3e0, "fonts_init"),
         (0x00613760, "script_set_path"), (0x0060cb20, "control_set_default_fonts"),
         (0x00613ae0, "popup_set_heading_fonts"), (0x006139e0, "popup_set_default_fonts"),
         (0x0060b2b0, "button_set_default_fonts"), (0x0062bbb0, "font_table_create"),

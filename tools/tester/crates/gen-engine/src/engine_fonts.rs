@@ -155,10 +155,10 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         reached(cx, "s0", "tech chooser56c82b/56c9f0 reads its font size through read_ini_int585b00 and forwards EDI unchanged at56c837/847/857 and56c9fc/ca0c/ca1c; no clamp bounds the INI integer");
         return int(wrapped_or_choice(cx, edge, &[-2147483648, -1, 6, 8, 16, 24, 43, 2147483647]) & M32);
     }
-    if matches!(base, "engine-font-table" | "engine-font-delete") {
+    if matches!(base, "engine-font-table" | "engine-font-table-state" | "engine-font-delete") {
         cx.lay.compact = true;
     }
-    world(cx, if base == "engine-font-table" { 320 } else { 4 })?;
+    world(cx, if matches!(base, "engine-font-table" | "engine-font-table-state") { 320 } else { 4 })?;
     match base {
         "engine-font-text" => {
             let text = *cx.rng.choice_ref(&[&b""[..], &b"one"[..], &b"one two"[..], &b"two  spaces"[..], &b"longword followed by small words"[..]]);
@@ -225,6 +225,24 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             cx.st.write(a, &pack("<IiiiiI", &[0, count, step, maximum, minimum, if edge != Some(0) { fonts + 4 } else { 0 }]));
             int(a)
         }
+        "engine-font-table-state" => {
+            // The interface's fonts' table (font_table, a global object) as fonts_init's make leaves it
+            // (font_table_create's 6 to 42 by 1, of 8 styles), or as its static constructor leaves it where
+            // the start ends before fonts_init (startup_init returns first where labels_load fails,
+            // 0x004c8da3): no fonts.
+            let (minimum, maximum, step) = (6, 42, 1);
+            let count = (maximum - minimum) / step + 1;
+            let vtable = cx.places["font_table_vtable"];
+            let bytes = if edge_or_randrange(cx, edge, 2) == 0 {
+                pack("<IiiiiI", &[vtable, 0, step, maximum, minimum, 0])
+            } else {
+                let fonts = place(cx, count * 8 * 0x20 + 4)?;
+                cx.st.write(fonts, &d(count * 8));
+                font_array(cx, fonts + 4, count * 8, |_| true)?;
+                pack("<IiiiiI", &[vtable, count, step, maximum, minimum, fonts + 4])
+            };
+            Ok(Val::Bytes(whole(&bytes)))
+        }
         "engine-font-delete" => {
             let flag = edge_or_randrange(cx, edge, 4) as i64 & 3;
             keys(cx).delete_flag = flag;
@@ -247,13 +265,14 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
 
 fn kinds() -> Vec<KindDecl> {
     let names = guests();
-    const FOURS: [&str; 14] = [
+    const FOURS: [&str; 15] = [
         "engine-font", "engine-font-memory", "engine-font-table", "engine-font-table-memory", "engine-font-width", "engine-font-delete", "engine-font-delete-flags",
         "engine-font-or-null", "engine-font-state", "engine-font-file", "engine-font-face", "engine-font-default-face", "engine-font-text", "engine-font-text-count",
+        "engine-font-table-state",
     ];
     let mut out: Vec<KindDecl> = FOURS.iter().map(|b| kind(b, 4, &names)).collect();
     out.push(kind("engine-font-query-size", 8, &names));
-    for wide in ["engine-font-table", "engine-font-delete"] {
+    for wide in ["engine-font-table", "engine-font-table-state", "engine-font-delete"] {
         let d = out.iter_mut().find(|d| d.base == wide).unwrap();
         *d = d.wide();
     }

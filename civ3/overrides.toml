@@ -2013,6 +2013,69 @@ round_button_sprites = { address = 0x00b3dc60, size = 0x18c }
 # ones each.
 city_sprites = { address = 0x00b3cea0, size = 0xdc0 }
 unknown_0074cedc = { address = 0x0072ff68 }
+# The interface's art that interface_load_art and main_gui_load_art read
+# (civ3/ui/interface_art.cpp): each picture's path, the path it last read of
+# it, where it keeps one, and the sprites it cuts, 0x2c bytes each. The
+# explosions' shade tables (shade_tables_make's); the cities' (three sizes by
+# four eras by five culture groups), their walls (by era and group) and a
+# destroyed city's three; the planes' six each [what: not known]; the
+# domestic advisor's treasury icon's, the foreign advisor's second tab, the
+# cities' three icons, the units' movement LEDs, and the pointer to the
+# cities' icons' file name.
+explosion_shade_tables = { address = 0x009c7344 }
+str_explosion_palette = { address = 0x0072c25c, size = 25 }
+str_city_destroyed = { address = 0x0072bf08, size = 23 }
+str_units_32 = { address = 0x0072bfd4, size = 23 }
+str_planes = { address = 0x0072bfbc, size = 21 }
+str_small_planes = { address = 0x0072bfa4, size = 23 }
+str_domestic_icons_aux = { address = 0x0072c0c8, size = 36 }
+str_foreign_tabs = { address = 0x0072c10c, size = 28 }
+str_more_civs_button = { address = 0x0072c0ec, size = 30 }
+str_movement_leds = { address = 0x0072c23c, size = 30 }
+city_icons_file = { address = 0x0072be6c }
+loaded_city_art = { address = 0x00b40908, size = 0x104 }
+loaded_city_walls = { address = 0x00b40b18, size = 0x104 }
+loaded_city_destroyed = { address = 0x00b40a10, size = 0x104 }
+loaded_domestic_aux_icon = { address = 0x00b41670, size = 0x104 }
+loaded_foreign_tabs = { address = 0x00b41568, size = 0x104 }
+loaded_more_civs_button = { address = 0x00b420c0, size = 0x104 }
+loaded_city_icons = { address = 0x00b41148, size = 0x104 }
+loaded_movement_leds = { address = 0x00b41778, size = 0x104 }
+city_art_sprites = { address = 0x00b3cea0, size = 0xa50 }
+city_wall_sprites = { address = 0x00b3d8f0, size = 0x370 }
+city_destroyed_sprites = { address = 0x00b3e7d0, size = 0x84 }
+planes_sprites = { address = 0x00b3e530, size = 0x108 }
+small_planes_sprites = { address = 0x00b3e428, size = 0x108 }
+foreign_second_tab_sprite = { address = 0x00b3ee58, size = 0x2c }
+city_icon_sprites = { address = 0x00b3e6c0, size = 0x84 }
+movement_led_sprites = { address = 0x00b3e3a0, size = 0x84 }
+# What main_gui_load_art reads (the main GUI keeps the paths it read last):
+# Text\labels.txt and its two sections, and the pictures of art\interface and
+# art\multiplayer, the boxes' six names 0x104 bytes apart.
+str_main_gui_labels = { address = 0x006860cc, size = 16 }
+str_interface_labels = { address = 0x0072c824, size = 17 }
+str_unit_actions = { address = 0x0072c814, size = 13 }
+str_menu_buttons = { address = 0x0072c7f4, size = 30 }
+str_menu_buttons_alpha = { address = 0x0072c7d0, size = 35 }
+interface_box_files = { address = 0x0066d538, size = 0x618 }
+str_next_turn_color = { address = 0x0072c7a8, size = 40 }
+str_next_turn_alpha = { address = 0x0072c780, size = 40 }
+str_norm_buttons = { address = 0x0072c760, size = 30 }
+str_rollover_buttons = { address = 0x0072c73c, size = 34 }
+str_highlighted_buttons = { address = 0x0072c714, size = 37 }
+str_button_alpha = { address = 0x0072c6f4, size = 30 }
+str_art_global_warming = { address = 0x0072c6d4, size = 32 }
+str_game_end = { address = 0x0072c6b8, size = 26 }
+str_console_buttons = { address = 0x0072c694, size = 33 }
+str_cycle_normal = { address = 0x0072c640, size = 40 }
+str_cycle_rollover = { address = 0x0072c668, size = 42 }
+str_cycle_select = { address = 0x0072c5f0, size = 40 }
+str_cycle_alpha = { address = 0x0072c618, size = 39 }
+str_player_list_parts = { address = 0x0072c5c8, size = 39 }
+str_player_list_bar = { address = 0x0072c5a0, size = 37 }
+str_player_list_arrow_alpha = { address = 0x0072c570, size = 45 }
+str_player_list_arrows_rollover = { address = 0x0072c53c, size = 49 }
+str_player_list_arrows_select = { address = 0x0072c50c, size = 47 }
 # The player setup screen's pictures (art\playersetup), its leader's mood and speed
 # [guess], and the scenario's leaders (LEAD records, 0x6c bytes), their
 # count, its human leader [guess], its civilizations' count and its
@@ -14472,9 +14535,129 @@ level = "readable"
 address = 0x005506a0
 recompiled = true
 
-[explosion_palette_load]
+# The interface's art and texts loaded at the start and after a scenario
+# loads (civ3/ui/interface_art.cpp; 0x0059a760 calls interface_load_art
+# and main_gui_load_art). Each picture loader's states give its pictures'
+# paths as the game leaves them (none read yet, the path the scenario
+# resolves the name to, another one) and the picture pcx_read's stub reads.
+[startup_load_art]
 address = 0x0054b9a0
+args = []
+globals = { explosion_shade_tables = "art-shade-tables", str_explosion_palette = "image" }
+returns = "none"
+level = "native"
+
+[interface_load_art]
+address = 0x0054b9f0
+args = []
+globals = { explosion_shade_tables = "art-shade-tables", map_grid_object = "art-map-renderer", str_explosion_palette = "image" }
+returns = "none"
+level = "native"
+
+[cities_load_art]
+address = 0x005497d0
+args = []
+globals = { loaded_city_art = "art-loaded:city-art", loaded_city_walls = "art-loaded:city-walls", loaded_city_destroyed = "art-loaded:str_city_destroyed", str_city_destroyed = "image" }
+returns = "none"
+level = "native"
+
+[units_load_art]
+address = 0x0054a2c0
+args = []
+globals = { unit_icons = "art-unit-icons", scenario_unit_type_count = "art-unit-type-count", str_units_32 = "image", str_planes = "image", str_small_planes = "image" }
+returns = "none"
+level = "native"
+heap = 0x8000
+
+[domestic_load_aux_icon]
+address = 0x0054ac00
+args = []
+globals = { loaded_domestic_aux_icon = "art-loaded:str_domestic_icons_aux", str_domestic_icons_aux = "image" }
+returns = "none"
+level = "native"
+
+[foreign_advisor_load_art]
+address = 0x0054acd0
+args = []
+globals = { loaded_foreign_tabs = "art-loaded:str_foreign_tabs", loaded_more_civs_button = "art-loaded:str_more_civs_button", str_foreign_tabs = "image", str_more_civs_button = "image" }
+returns = "none"
+level = "native"
+
+[cities_load_icons]
+address = 0x0054b780
+args = []
+globals = { loaded_city_icons = "art-loaded:city-icons", city_icons_file = "image:strings" }
+returns = "none"
+level = "native"
+
+[movement_leds_load]
+address = 0x0054b890
+args = []
+globals = { loaded_movement_leds = "art-loaded:str_movement_leds", str_movement_leds = "image" }
+returns = "none"
+level = "native"
+
+# Its only caller (0x0054b9f0, interface_load_art) passes no file (push 0),
+# and does not read the argument's slot, which holds the default name
+# (Text\PediaIcons.txt) after it.
+[improvement_art_load]
+address = 0x0054bef0
+args = ["art-pedia-icons"]
+globals = { improvement_art = "art-improvements", str_pedia_icons = "image", str_pedia_icons_missing_entry = "image", str_none = "image", text_reader_vtable = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image", __pioinfo = "stdio-world" }
+returns = "none"
+level = "native"
+dead_args = true
+heap = 0x10000
+
+[improvement_art_init]
+address = 0x0054bba0
+args = ["ecx=art-improvement", "art-improvement-kind", "art-improvement-number"]
+globals = { scenario_era_count = "art-era-count" }
+returns = "none"
+level = "native"
+
+[improvement_art_construct]
+address = 0x0054c820
+args = ["ecx=art-improvement-memory"]
+level = "readable"
+
+[main_gui_load_art]
+address = 0x00556670
+args = ["ecx=main-gui-art"]
+globals = { str_main_gui_labels = "image", str_interface_labels = "image", str_unit_actions = "image", str_menu_buttons = "image", str_menu_buttons_alpha = "image", interface_box_files = "image", str_next_turn_color = "image", str_next_turn_alpha = "image", str_norm_buttons = "image", str_rollover_buttons = "image", str_highlighted_buttons = "image", str_button_alpha = "image", str_art_global_warming = "image", str_game_end = "image", str_console_buttons = "image", str_cycle_normal = "image", str_cycle_rollover = "image", str_cycle_select = "image", str_cycle_alpha = "image", str_player_list_parts = "image", str_player_list_bar = "image", str_player_list_arrow_alpha = "image", str_player_list_arrows_rollover = "image", str_player_list_arrows_select = "image", text_reader_vtable = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image", __pioinfo = "stdio-world" }
+returns = "none"
+level = "native"
+
+# What the interface's art calls that stays recompiled: the controls' art
+# (the city view's buttons, the pull-down arrows, the scroll bars, the
+# buttons and the exit box), the cursors' art, and a building's art
+# record's destructor, which the vector iterators call.
+[controls_load_art]
+address = 0x0054a550
 recompiled = true
+
+[cursors_load_art]
+address = 0x0054aec0
+recompiled = true
+
+[improvement_art_destruct]
+address = 0x0054bac0
+recompiled = true
+
+# The fonts' table's static constructor and the destructor it gives atexit
+# (civ3/ui/font_table.cpp).
+[font_table_static_initialize]
+address = 0x0054c880
+args = []
+globals = { font_table_vtable = "image", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+level = "readable"
+
+[font_table_static_destroy]
+address = 0x0054c8a0
+args = []
+globals = { font_table = "engine-font-table-state", font_table_vtable = "image", jgl = "drawing-jgl" }
+returns = "none"
+level = "readable"
 
 [control_set_default_fonts]
 address = 0x60cb20
