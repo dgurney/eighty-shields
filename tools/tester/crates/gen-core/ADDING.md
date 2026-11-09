@@ -9,7 +9,7 @@ of the hand-written function against its original.
 
 ```
 civ3-gen       (crates/gen)   random, state, harness, layout, args, toml, known
-gen-config     overrides.toml, kept.toml, register and frame analyses
+gen-config     overrides.toml, kept.toml, what the suite asks of the recompiler's analyses
 gen-stubs      Guest, the stub and callback tables, answers, consts, marks
 gen-checks     invariants, ranges (ranges.bin), real_biq
 gen-world      Ctx and Cx, world, files, formats, cities, players, paths, objects

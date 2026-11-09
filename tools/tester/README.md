@@ -417,7 +417,7 @@ unit is in no chain of armies that comes back to it
 The stubs of game functions answer what the real function can return,
 not what the queue of results gives, which is any dword (#270). Each game
 stub whose function's callers read its result (the recompiler's analysis
-of the callers' reads, `crates/gen-config/src/registers.rs`: a known read of al, as a
+of the callers' reads, `crates/recomp/src/registers.rs`: a known read of al, as a
 value or by a push; reads of the bits above it alone are merges, what a function
 that returns nothing leaves under a byte its caller writes) declares the
 range of that result (`crates/gen-stubs/src/answers.rs`: a bool in al, a span, some
@@ -950,7 +950,7 @@ The game functions' stubs whose function, or a function it calls, has a frame th
 `kept.toml` lists the stack audit's reads that matter (the save class's frames, `docs/re/stack.md`, none since
 #131, which made the date's reads don't-care), would also note the esp they are called with, which those frames
 are below, and the callee-saved registers that the function or its callees save there while they still hold its
-caller's values (`civ3_gen_config::frame::Exposure`, none today; calls through pointers are not followed, nor
+caller's values (`civ3_recomp::frame::Exposure`, none today; calls through pointers are not followed, nor
 calls of the functions that end the process, after which nothing reads a frame). So a caller that calls them at
 another depth fails. Elsewhere a hand-written function may call higher than the original and hold any values in
 the callee-saved registers: what the stubs and callbacks stand for would save them in bytes that only don't-care

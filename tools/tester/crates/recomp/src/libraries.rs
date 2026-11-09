@@ -96,6 +96,12 @@ fn ints(v: Option<&Value>) -> Vec<i64> {
         .unwrap_or_default()
 }
 
+/// The C runtime's code of data/areas.toml, [start, end).
+pub fn crt(table: &Table) -> (u32, u32) {
+    let crt = ints(table.get("crt"));
+    (crt[0] as u32, crt[1] as u32)
+}
+
 /// The statically linked libraries of data/areas.toml; `entries` are the entries
 /// of overrides.toml's functions, by name.
 pub fn libraries(
@@ -103,8 +109,8 @@ pub fn libraries(
     table: &Table,
     entries: &OrdMap<String, u32>,
 ) -> Res<Vec<Library>> {
-    let crt = ints(table.get("crt"));
-    let (crt_lo, crt_hi) = (crt[0], crt[1]);
+    let (crt_lo, crt_hi) = crt(table);
+    let (crt_lo, crt_hi) = (i64::from(crt_lo), i64::from(crt_hi));
     let areas = areas_path();
     let mut out = Vec::new();
     let mut callers: FxMap<u32, FxSet<u32>> = FxMap::default();

@@ -16,9 +16,8 @@ use civ3_gen::templates as t;
 use civ3_gen::util::OrdMap;
 use civ3_gen::values::{x87_state, X87Opts};
 use civ3_gen_checks::ranges;
-use civ3_gen_config::frame::{Exposure, ENDS};
+use civ3_recomp::frame::Exposure;
 use civ3_gen_config::kept::{load_kept, masked_readers, Kept};
-use civ3_gen_config::libraries;
 use civ3_gen_config::overrides::{self as ov_toml, Override, Overrides};
 use civ3_gen_config::registers;
 use civ3_gen_stubs::consts::*;
@@ -112,7 +111,7 @@ pub struct Gen<'a> {
     pub game: Overrides,
     pub test_only: Overrides,
     pub kept: Kept,
-    pub reads: registers::Analysis,
+    pub reads: registers::Analysis<'a>,
     pub read_sites: HashMap<i64, Vec<(i64, bool)>>,
     pub crt: (u32, u32),
     /// copies[va], or copies[-va] for the own copy of a function that others stub.
@@ -506,7 +505,7 @@ pub fn closure_copies(copies: &HashMap<i64, Snip>, closure: &[i64], roots: &[i64
 /// to read after it returns, as a value or by a push (registers.rs).
 fn answer_reads(res: &registers::Analysis, va: i64) -> u64 {
     let v = res.ret.get(&(va as u32)).copied().unwrap_or(0);
-    (v >> registers::VALUE_KNOWN | v >> registers::PUSH_KNOWN) & registers::ALL & 7
+    (v >> registers::VALUE_KNOWN | v >> registers::PUSH_KNOWN) & u64::from(registers::ALL) & 7
 }
 
 fn has_test_import(tables: &Tables, test: &str, name: &str) -> bool {
@@ -648,9 +647,10 @@ pub fn generate(reg: &'static Registry, tables: &'static Tables, prog: &Program,
     let img = &prog.img;
     check_fits(img);
     // What the callers of the stubbed functions read of their results.
-    let reads = registers::analyze(prog);
-    let areas = libraries::load_areas(root);
-    let crt = libraries::crt(&areas);
+    let source = civ3_recomp::testlift::discover(game_dir.to_str().unwrap(), EXE).unwrap_or_else(|e| panic!("{}", e.0));
+    let reads = registers::analyze(&source, false);
+    let areas = civ3_recomp::libraries::load_areas().unwrap_or_else(|e| panic!("{}", e.0));
+    let crt = civ3_recomp::libraries::crt(&areas);
     let read_sites: HashMap<i64, Vec<(i64, bool)>> = registers::read_sites(&reads, crt).items.into_iter().map(|(k, v)| (k as i64, v)).collect();
     let toml_path = ov_toml::game_toml(root);
     let test_toml_path = ov_toml::test_toml(root);
@@ -676,7 +676,8 @@ pub fn generate(reg: &'static Registry, tables: &'static Tables, prog: &Program,
     let keeps: HashMap<i64, (i64, Vec<(i64, i64)>)> = frames.keeps.iter().map(|(va, v)| (*va as i64, v.clone())).collect();
     let mut ends = noreturn.clone();
     ends.extend(game.items.iter().filter(|ov| ENDS.contains(&ov.name.as_str())).map(|ov| ov.entry));
-    let exposure = Exposure::new(prog, &frames.read, ends);
+    let kept_bytes = frames.read.iter().map(|(va, ranges)| (*va, ranges.iter().flat_map(|(o, n)| *o..*o + *n).collect())).collect();
+    let exposure = Exposure::new(&source, kept_bytes, ends.into_iter().collect());
     let names = ov_toml::game_names(root, img);
     let all_names: HashMap<String, i64> = game.items.iter().map(|ov| (ov.name.clone(), ov.entry as i64)).collect();
     // The copies take the copies of these instead of the game's (BY_GAME_ENTRY).

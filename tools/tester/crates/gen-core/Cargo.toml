@@ -6,6 +6,7 @@ publish.workspace = true
 description = "The overrides suite: its kinds, states and tests, and the registry of modules"
 
 [dependencies]
+civ3-recomp.workspace = true
 civ3-gen.workspace = true
 civ3-gen-config.workspace = true
 civ3-gen-stubs.workspace = true

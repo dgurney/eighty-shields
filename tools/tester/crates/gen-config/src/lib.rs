@@ -1,8 +1,6 @@
-//! What the overrides suite reads of the recompiler's data: overrides.toml, kept.toml,
-//! areas.toml, and the register and frame analyses.
+//! What the overrides suite reads of the recompiler's data, overrides.toml and kept.toml, and
+//! what it asks of the recompiler's analyses.
 
-pub mod frame;
 pub mod kept;
-pub mod libraries;
 pub mod overrides;
 pub mod registers;

@@ -490,7 +490,7 @@ pub struct FrameTables {
     /// not here has rets that pop different sizes, and keeps all of it.
     pub keeps: OrdMap<u32, (i64, Ranges)>,
     /// What the stack audit found read of each function's frame, for
-    /// frame::Exposure.
+    /// civ3_recomp::frame::Exposure.
     pub read: HashMap<u32, Ranges>,
 }
 
