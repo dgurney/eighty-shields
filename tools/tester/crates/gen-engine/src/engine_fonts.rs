@@ -244,19 +244,19 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             Ok(Val::Bytes(whole(&bytes)))
         }
         "engine-font-delete" => {
-            let flag = edge_or_randrange(cx, edge, 4) as i64 & 3;
-            keys(cx).delete_flag = flag;
-            if flag & 2 != 0 {
-                let count = 296;
-                cx.lay.compact = true;
-                let a = place(cx, count * 0x20 + 4)?;
-                cx.st.write(a, &d(count));
-                let some = cx.rng.randrange(1, count + 1);
-                let created = cx.rng.choice(&[1, count, some]);
-                font_array(cx, a + 4, count, |i| i < created)?;
-                return int(a + 4);
-            }
-            int(font(cx)?)
+            // Its one call, font_table_release's delete[] (0x0062bd4c pushes 3), of the table's
+            // fonts, an array of new[]: no font is made by operator new alone, the others being
+            // the static font and members, constructed in place (0x0051f683, 0x0051f693,
+            // font_global_construct, debug_window_construct) and destroyed by font_destruct.
+            keys(cx).delete_flag = 3;
+            let count = 296;
+            cx.lay.compact = true;
+            let a = place(cx, count * 0x20 + 4)?;
+            cx.st.write(a, &d(count));
+            let some = cx.rng.randrange(1, count + 1);
+            let created = cx.rng.choice(&[1, count, some]);
+            font_array(cx, a + 4, count, |i| i < created)?;
+            int(a + 4)
         }
         "engine-font-delete-flags" => int(keys(cx).delete_flag),
         _ => panic!("engine_fonts: no kind {base}"),

@@ -13334,18 +13334,27 @@ level = "native"
 # answer as the Windows file box's dialogs do, as is the load
 # (tools/tester/crates/gen-files/src/save_dialogs.rs). Their callers pass a
 # buffer of 0x100 or 0xfe bytes (0x00592c7a, 0x00473062), whose size nothing
-# reads.
+# reads. The Save dialog's callers run in a game's turns, where game_loop has
+# cleared no_game_running (0x004f6238; it sets it only around game_start,
+# 0x004f621d, and startup_init at the start, 0x00550787): save_game_dialog's
+# (Ctrl+S and mp_key_down's, which main_screen_key_down takes only off the
+# main menu, after its console_open block, civ3/ui/main_screen.cpp; the
+# PBEM turn's end, 0x004f5e93; map_m_key, 0x0056c955) and the network
+# save's (0x00473040, from mp_key_down and map_m_key). The Load command's
+# cursor_handle is 0, as the sessions had it at 56 of their 57 calls: no
+# instruction writes it by its address (its ten references are SetCursor's
+# argument).
 [save_file_dialog]
 address = 0x00592380
 args = ["save-dialog-out", "only-of:0x100,0xfe"]
-globals = { _pctype = "image:-2:0x202", prefs_file = "string", prefs_section = "string", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", str_windows_file_box = "image", str_latest_save = "image", save_extension = "image:strings", text_labels = "label-table", no_game_running = "only-of:0,1", screen_player = "only-of:1", file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image", file_browser_vtable = "image", sprite_vtable = "image", list_box_look = "image", list_box_settings = "image", file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", jgl = "drawing-jgl", timer_vtable = "image", form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image", button_vtable = "vtable:thiscall0@0x170", button_part_vtable = "image", scroll_bar_vtable = "image", scroll_bar_part_vtable = "image", edit_field_vtable = "image", edit_field_surface_vtable = "image", file_window_vtable = "image", file_window_surface_vtable = "image", file_dialog_vtable = "image" }
+globals = { _pctype = "image:-2:0x202", prefs_file = "string", prefs_section = "string", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", str_windows_file_box = "image", str_latest_save = "image", save_extension = "image:strings", text_labels = "label-table", no_game_running = "only-of:0", screen_player = "only-of:1", file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image", file_browser_vtable = "image", sprite_vtable = "image", list_box_look = "image", list_box_settings = "image", file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", jgl = "drawing-jgl", timer_vtable = "image", form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image", button_vtable = "vtable:thiscall0@0x170", button_part_vtable = "image", scroll_bar_vtable = "image", scroll_bar_part_vtable = "image", edit_field_vtable = "image", edit_field_surface_vtable = "image", file_window_vtable = "image", file_window_surface_vtable = "image", file_dialog_vtable = "image" }
 heap = 0x3000
 level = "native"
 
 [load_game_dialog]
 address = 0x00592d90
 args = ["load-dialog-path"]
-globals = { _pctype = "image:-2:0x202", prefs_file = "string", prefs_section = "string", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", str_windows_file_box = "image", str_latest_save = "image", save_extension = "image:strings", text_labels = "label-table", no_game_running = "only-of:0,1", screen_player = "dialog-screen-player", file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image", file_browser_vtable = "image", sprite_vtable = "image", list_box_look = "image", list_box_settings = "image", file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", jgl = "drawing-jgl", timer_vtable = "image", form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image", button_vtable = "vtable:thiscall0@0x170", button_part_vtable = "image", scroll_bar_vtable = "image", scroll_bar_part_vtable = "image", edit_field_vtable = "image", edit_field_surface_vtable = "image", file_window_vtable = "image", file_window_surface_vtable = "image", file_dialog_vtable = "image", mp_preferences_enabled = "bool", script_path = "saves-popup", cursor_busy_flag = "only-of:0,1", saved_search_folder = "dialog-search-folder", search_path_folder = "image", search_path_base = "image", "game+0x2c" = "only-of:0,3,7", scenario_difficulties = "dialog-difficulties", save_major = "only-of:0x18,0x16,0x11,0xe", cursor_handle = "only-of:0xcc7f00", str_loadgame = "image" }
+globals = { _pctype = "image:-2:0x202", prefs_file = "string", prefs_section = "string", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", str_windows_file_box = "image", str_latest_save = "image", save_extension = "image:strings", text_labels = "label-table", no_game_running = "only-of:0,1", screen_player = "dialog-screen-player", file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image", file_browser_vtable = "image", sprite_vtable = "image", list_box_look = "image", list_box_settings = "image", file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", jgl = "drawing-jgl", timer_vtable = "image", form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image", button_vtable = "vtable:thiscall0@0x170", button_part_vtable = "image", scroll_bar_vtable = "image", scroll_bar_part_vtable = "image", edit_field_vtable = "image", edit_field_surface_vtable = "image", file_window_vtable = "image", file_window_surface_vtable = "image", file_dialog_vtable = "image", mp_preferences_enabled = "bool", script_path = "saves-popup", cursor_busy_flag = "only-of:0,1", saved_search_folder = "dialog-search-folder", search_path_folder = "image", search_path_base = "image", "game+0x2c" = "only-of:0,3,7", scenario_difficulties = "dialog-difficulties", save_major = "only-of:0x18,0x16,0x11,0xe", cursor_handle = "only-of:0", str_loadgame = "image" }
 heap = 0x3000
 level = "native"
 
@@ -14447,11 +14456,12 @@ level = "readable"
 returns = "none"
 
 # The font table's font of a size and a style; the style is of the table's
-# eight (font_table_create), which the callers' pushes of 0 to 5 and of
-# registers stay within.
+# eight (font_table_create), of which its 367 calls push 0 to 5 or a register
+# their function zeroed (xor, as at 0x0041b01d, 0x005426f4 and 0x005a349d),
+# and its hand-written callers the same constants: 0 to 5.
 [font_get]
 address = 0x0054cad0
-args = ["engine-font-query-size", "span:0,7"]
+args = ["engine-font-query-size", "span:0,5"]
 level = "readable"
 
 [scenario_reload]
@@ -22110,11 +22120,14 @@ recompiled = true
 # with the module, no previous instance, the command line after the
 # program's name and SW_SHOWDEFAULT, none of which it reads; and what it
 # sets up before the run: the AI's flavours' preferences, the units' art and
-# its tables, lists and dimmed colours.
+# its tables, lists and dimmed colours. The preferences' reader's next
+# (text_reader+0x20c) is 0 as the start-up calls it, before any line is
+# read; the preferences' reads set it before anything reads it
+# (civ3/game/prefs.cpp, line).
 [win_main]
 address = 0x0056bf90
 args = ["only-of:0x400000", "only-of:0", "win-command-args", "only-of:10"]
-globals = { prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", "text_reader+0x20c" = "prefs-line", "text_reader+0x218" = "buffer:0x200", _pctype = "image:-2:0x202", str_zero = "image", str_one = "image", jgl = "win-jgl", conquests_mb_path = "image:strings", str_conquests_biq = "image", str_instance_mutex = "image", str_no_sound = "image", str_video_mode = "image", str_keep_res = "image", str_quick_start = "image", str_refresh = "image", str_yumbo = "image", str_no_force_feedback = "image", str_no_ai_patrol = "image", str_voice_quality = "image", str_newline = "image", str_jgl_dll = "image", str_window_title = "image", unknown_0074cf90 = "image", instance_mutex = "win-prefs:main", engine_cursor_sprite = "image", text_buffer = "image", file_window_title = "image", direct_draw = "image", direct_draw_surface = "image", direct_draw_clipper = "image", feedback_project = "only-of:0", feedback_device = "only-of:0", sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
+globals = { prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", "text_reader+0x20c" = "only-of:0", "text_reader+0x218" = "buffer:0x200", _pctype = "image:-2:0x202", str_zero = "image", str_one = "image", jgl = "win-jgl", conquests_mb_path = "image:strings", str_conquests_biq = "image", str_instance_mutex = "image", str_no_sound = "image", str_video_mode = "image", str_keep_res = "image", str_quick_start = "image", str_refresh = "image", str_yumbo = "image", str_no_force_feedback = "image", str_no_ai_patrol = "image", str_voice_quality = "image", str_newline = "image", str_jgl_dll = "image", str_window_title = "image", unknown_0074cf90 = "image", instance_mutex = "win-prefs:main", engine_cursor_sprite = "image", text_buffer = "image", file_window_title = "image", direct_draw = "image", direct_draw_surface = "image", direct_draw_clipper = "image", feedback_project = "only-of:0", feedback_device = "only-of:0", sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
 level = "readable"
 
 [flavor_prefs_read]
@@ -22191,10 +22204,12 @@ args = []
 returns = "none"
 level = "readable"
 
+# Its guard's bit (0x00ccd5b0) is set by it alone (0x006342a8), and atexit
+# registers it once (0x00634280).
 [engine_cursor_sprite_destroy]
 address = 0x00634290
 args = []
-globals = { engine_cursor_sprite = "image", engine_cursor_sprite_guard = "only-of:0,1", sprite_vtable = "image" }
+globals = { engine_cursor_sprite = "image", engine_cursor_sprite_guard = "only-of:0", sprite_vtable = "image" }
 returns = "none"
 level = "readable"
 
@@ -22559,7 +22574,7 @@ address = 0x005fc210
 args = ["ecx=drawing-list-base"]
 level = "readable"
 returns = "none"
-globals = { jgl = "drawing-jgl", object_arena = "one-of:0,0x21000000", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image" }
+globals = { jgl = "drawing-jgl", object_arena = "only-of:0", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image" }
 
 [palette_list_delete]
 address = 0x005fc370
@@ -22592,7 +22607,7 @@ address = 0x0062f3e0
 args = ["ecx=drawing-list", "drawing-item"]
 level = "readable"
 returns = "none"
-globals = { jgl = "drawing-jgl", object_arena = "one-of:0,0x21000000", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image" }
+globals = { jgl = "drawing-jgl", object_arena = "only-of:0", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image" }
 
 [palette_primary_initialize]
 address = 0x005fbe40
@@ -22620,7 +22635,7 @@ address = 0x005fbe70
 args = []
 level = "readable"
 returns = "none"
-globals = { jgl = "drawing-jgl", object_arena = "one-of:0,0x21000000", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image", palette_primary = "drawing-palette-state" }
+globals = { jgl = "drawing-jgl", object_arena = "only-of:0", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image", palette_primary = "drawing-palette-state" }
 
 [palette_secondary_initialize]
 address = 0x005fbe80
@@ -22648,7 +22663,7 @@ address = 0x005fbeb0
 args = []
 level = "readable"
 returns = "none"
-globals = { jgl = "drawing-jgl", object_arena = "one-of:0,0x21000000", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image", palette_secondary = "drawing-palette-state" }
+globals = { jgl = "drawing-jgl", object_arena = "only-of:0", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image", palette_secondary = "drawing-palette-state" }
 
 [palette_list_global_initialize]
 address = 0x005fbec0
@@ -22671,12 +22686,18 @@ level = "readable"
 returns = "none"
 globals = { object_arena = "only-of:0", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image" }
 
+# The palette list's exit callback: its guard's bit (0x00caad88) is set by it
+# alone (0x005fbefe), and atexit registers it once (0x005fbee0), so the bit is
+# clear at its one call. operator new's arena (object_arena) is 0, as the
+# sessions had it at every call of these destructors and the palette list's
+# free: nothing they run reads what it holds, and the arena objects' deleting
+# destructors write it first (0x00401000, 0x00402170, 0x004021b0).
 [palette_list_global_destruct]
 address = 0x005fbef0
 args = []
 level = "readable"
 returns = "none"
-globals = { jgl = "drawing-jgl", object_arena = "one-of:0,0x21000000", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image", palette_list = "drawing-list-state", palette_list_destroyed = "only-of:0,1" }
+globals = { jgl = "drawing-jgl", object_arena = "only-of:0", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image", palette_list = "drawing-list-state", palette_list_destroyed = "only-of:0" }
 
 [sprite_global_initialize]
 address = 0x005fc3c0
@@ -22699,12 +22720,14 @@ level = "readable"
 returns = "none"
 globals = { object_arena = "only-of:0", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image" }
 
+# The static sprite's exit callback: its guard's bit (0x00cab278) is set by it
+# alone (0x005fc408), and atexit registers it once (0x005fc3e0).
 [sprite_global_destruct]
 address = 0x005fc3f0
 args = []
 level = "readable"
 returns = "none"
-globals = { jgl = "drawing-jgl", object_arena = "one-of:0,0x21000000", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image", sprite_global = "drawing-sprite-state", sprite_global_destroyed = "only-of:0,1" }
+globals = { jgl = "drawing-jgl", object_arena = "only-of:0", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image", sprite_global = "drawing-sprite-state", sprite_global_destroyed = "only-of:0" }
 
 [sound_mixer_enable]
 address = 0x005f9380
@@ -24000,10 +24023,11 @@ args = []
 globals = { sprite_temporary_destructed = "only-of:0", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
 level = "readable"
 
+# The scratch surface as its static constructor left it (engine-static-surface).
 [sprite_temporary_destroy]
 address = 0x005f7e30
 args = []
-globals = { sprite_temporary_surface = "only-of:0", sprite_temporary_destructed = "only-of:0" }
+globals = { sprite_temporary_surface = "engine-static-surface", surface_vtable = "image", sprite_temporary_destructed = "only-of:0" }
 returns = "none"
 level = "readable"
 
@@ -24138,10 +24162,16 @@ globals = { window_static_guards = "only-of:0", window_jgl_hook = "engine-jgl-ho
 returns = "none"
 level = "readable"
 
+# The start-up surfaces' exit callbacks, registered once each in the C
+# runtime's initializers' order (0x00680368: the jgl hook's 0x00603320, a's
+# 0x00603340, then b's 0x00603390), so that the exit runs b's first, on no
+# guard bit, and a's after it, on b's bit 2: each bit of 0x00cacb38 is set by
+# its callback alone (0x00603380, 0x006033d0). The hook and the surfaces are
+# as those initializers left them (engine-jgl-hook, engine-static-surface).
 [engine_destruct_surface_a]
 address = 0x00603370
 args = []
-globals = { window_static_guards = "only-of:0,1,2,3", window_jgl_hook = "only-of:0", window_jgl_hook_vtable = "image", window_pending_surface = "only-of:0", window_screen_surface = "only-of:0" }
+globals = { window_static_guards = "only-of:2", window_jgl_hook = "engine-jgl-hook", window_jgl_hook_vtable = "image", window_pending_surface = "engine-static-surface", window_screen_surface = "engine-static-surface", surface_vtable = "image" }
 returns = "none"
 level = "readable"
 
@@ -24169,7 +24199,7 @@ level = "readable"
 [engine_destruct_surface_b]
 address = 0x006033c0
 args = []
-globals = { window_static_guards = "only-of:0,1,2,3", window_jgl_hook = "only-of:0", window_jgl_hook_vtable = "image", window_pending_surface = "only-of:0", window_screen_surface = "only-of:0" }
+globals = { window_static_guards = "only-of:0", window_jgl_hook = "engine-jgl-hook", window_jgl_hook_vtable = "image", window_pending_surface = "engine-static-surface", window_screen_surface = "engine-static-surface", surface_vtable = "image" }
 returns = "none"
 level = "readable"
 
@@ -25419,10 +25449,15 @@ args = []
 globals = { text_sprites = "image", str_jackal_pcx = "image" }
 level = "readable"
 
+# Its one call, engine_shutdown's (0x006204c9), runs with jgl loaded: every
+# call of engine_shutdown (WinMain's end, 0x0056c50d; engine_start's at its
+# window's failure; error_message's, 0x0056c540) follows engine_start's load,
+# as no direct call path from WinMain's calls before engine_start
+# (0x0056c31a) or from the C runtime's initializers reaches error_message.
 [text_sprites_release]
 address = 0x0061dcf0
 args = []
-globals = { text_sprites = "image", jgl = "only-of:0" }
+globals = { text_sprites = "image", jgl = "object:thiscall1@0x94" }
 level = "readable"
 
 # The check box's form's methods and its vtables' thunks

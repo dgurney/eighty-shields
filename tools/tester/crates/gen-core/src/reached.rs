@@ -42,6 +42,10 @@ pub fn kind(base: &str) -> Option<(Test, &'static str)> {
     })
 }
 
+/// The title's sprites as their static constructors leave them, where the title's picture does
+/// not read.
+const TITLE_WHY: &str = "the title's pictures (Art\\Title, which scenario_resolve may take from a scenario's folder) cut through sprite_from_surface, which returns before its capture for a surface without a jgl surface, where pcx_read failed, or not of 8 bits (civ3/engine/sprites.cpp), leaving the static sprite's 0; the background's size is that surface's, 0 without one (civ3/ui/front_end.cpp, title_load_art)";
+
 /// One function's arguments of which some values are of games that the real
 /// games' sessions do not play: which values, and the caller that passes them.
 const ARGS: &[(&str, &str, Test, &str)] = &[
@@ -99,6 +103,20 @@ const ARGS: &[(&str, &str, Test, &str)] = &[
     ("prefs_read_int", "s1", |v| v == 0xffffffff, "the call at 0x00586f58 pushes -1"),
     ("save_game", "s2", |v| v != 0, "a network game's save passes the GUID of its caller's structure (0x0046fc5b)"),
     ("decompress_file", "s1", |v| v != 0, "the multiplayer transfers decompress MPSave.tmp, MPRules.tmp and MPScenario.tmp to their own names (0x00493357, 0x004934dd, 0x00493604)"),
+    ("compress_file", "s1", |v| v != 0, "the multiplayer transfers compress the files they decompressed again, to the names 0x00685280, 0x00685284 and 0x00685288 point to (0x00493368, 0x004934ee, 0x00493615); save_game passes none (0x00591dbf)"),
+    ("load_game_dialog", "s0", |v| v != 0, "a network game's loads pass a path: the session's saves' names (0x00478f52, 0x00493ac8), one a player sent (0x00491209), and the host's empty buffer, which it chooses a file into (0x004852a6); the main menu's and the main screen's keys' pass none (0x0054fc9f, 0x004e1566, 0x004e2a9d)"),
+    ("save_file_dialog", "s1", |v| v == 0xfe, "the network game's save passes its buffer's 0xfe (0x00473062), save_game_dialog its 0x100 (0x00592c74)"),
+    ("save_game_dialog", "g:turn_waiting", |v| v == 0, "Ctrl+S (0x004e1b1e) and the map's M key (map_m_key, 0x0056c955) test only a PBEM game before the call (0x004e1b11), and the main screen takes keys while the turn runs, as its status panel takes clicks (main_gui_click_status_panel's); the PBEM turn's end calls it too (0x004f5e93)"),
+    ("scenario_run", "g:text_labels", |v| v != 0, "the table that the start-up's labels_load (0x005506a0, under scenario_start_up, 0x004c8da0, a stub here) loads before the run reads labels, and text_labels_free frees at its end (civ3/game/scenario_life.cpp); the game enters the run with none"),
+    ("win_main", "g:jgl", |v| v != 0, "the jgl object that engine_start (0x00620310, a stub here) loads before WinMain calls its slots (civ3/game/win_main.cpp); the game enters with none"),
+    ("win_main", "g:sound_initialized", |v| v != 0, "what sound_open_device (0x005f9c50, a stub here) sets before WinMain's end calls sound_shutdown (0x0056c508); the game enters with 0"),
+    ("sound_shutdown", "g:sound_initialized", |v| v == 0, "WinMain's end calls it (0x0056c508) whether or not the sound opened: not with conquests.ini's NoSound (0x0056c483 skips sound_open_device; civ3/game/win_main.cpp), nor where sound_open_device fails and closes the library (civ3/engine/audio.cpp, close_library)"),
+    ("engine_release_jgl", "g:jgl", |v| v == 0, "engine_load_jgl releases the module it opened where GetGraphsyObjectPtr is missing or gives none (0x006343fa, 0x0063440b; civ3/engine/startup.cpp), before it or engine_start writes jgl (0x00634410, 0x0062032a): the loader's 0, as WinMain's one call of engine_start (0x0056c31a) is its one load"),
+    ("ui_styles_init", "g:control_metrics+0xc", |v| v == 0, "title_load_art returns before it sets the controls' metrics where the popups' background does not read (0x0054b208; civ3/ui/front_end.cpp), and the start runs it (startup_load_art, 0x005508a4) before fonts_init's ui_styles_init (0x005508a9)"),
+    ("main_menu_pick", "g:title_button_sprites+0x1c", |v| v == 0, TITLE_WHY),
+    ("main_menu_draw", "g:title_button_sprites+0x1c", |v| v == 0, TITLE_WHY),
+    ("main_menu_draw", "g:title_background_sprite+0x18", |v| v == 0, TITLE_WHY),
+    ("main_menu_draw", "g:title_background_sprite+0x1c", |v| v == 0, TITLE_WHY),
 ];
 
 /// The entries of a function's input, of core's and of the modules'.

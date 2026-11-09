@@ -36,7 +36,7 @@
 //!   16 pixels (jackal.pcx's, 0x006290d0) with their jgl sprites; row-icon-form: the form a list box
 //!   draws its rows in, with its surface, or none.
 //! - shade-tables-out: the explosion palette's global (0x009c7344), as its callers pass it: no tables
-//!   yet (they free and clear it first), now and then made already.
+//!   yet (they free and clear it first).
 //! - shade-jgl: jgl with its pixel format (slot 0xb4, shade_format: 1 for RGB565, 2 for 555, the same
 //!   for the whole run) and, through the FLC world's mark that palette_construct's stub reads (flc),
 //!   the palette's jgl palette, whose entries (slot 0x10, shade_entries) are a palette of the PCX's
@@ -463,12 +463,11 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             int(block + 0x743)
         }
         "shade-tables-out" => {
+            // The explosion palette's global, the scenario's explosion_palette, which both
+            // callers free and clear just before the call (0x0054b9c3, 0x0054ba13): no tables.
             let a = place(cx, 4)?;
-            let made = match edge {
-                Some(e) => e == 0,
-                None => cx.rng.randrange_to(8) == 0,
-            };
-            cx.st.write(a, &d(if made { 0x20000400 } else { 0 }));
+            cx.st.write(a, &d(0));
+            reached_bytes(cx, a, "the explosion palette's tables, which both callers of the make free and clear just before it (0x0054b9c3, 0x0054ba13); the walks see them made", 4);
             int(a)
         }
         "shade-jgl" => {

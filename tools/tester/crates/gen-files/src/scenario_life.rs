@@ -278,7 +278,9 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
         "life-improvement-art" => {
             // The improvements' art, which the interface's art makes with new[] of 0x40-byte
             // entries, a count before them, or none (before it is made, and after it is freed).
-            if edge == Some(0) || edge.is_none() && cx.rng.random() < 0.2 {
+            // improvement_art_free's one call (0x004c91e0) comes right after interface_art_free's
+            // (0x004c91db), which frees it and clears the global (0x0054ba97): none.
+            if cx.ctx.function == "improvement_art_free" || edge == Some(0) || edge.is_none() && cx.rng.random() < 0.2 {
                 0
             } else {
                 let n = cx.rng.randrange(1, 4);

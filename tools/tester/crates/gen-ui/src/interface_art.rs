@@ -9,7 +9,8 @@
 //!   scenario's own path of it; the cities' and their walls' (city-art,
 //!   city-walls), which the five culture groups' pictures take turns in, none yet or the last group's,
 //!   which each load leaves there. Its first in a state also gives the picture that pcx_read reads.
-//! - art-shade-tables: the explosions' shade tables, none yet (the start) or those a load made.
+//! - art-shade-tables: the explosions' shade tables, none yet at the start (startup_load_art's) and
+//!   those the start made after (interface_load_art's).
 //! - art-map-renderer: the map's renderer (map_grid_object, a global object), its slot 0x120 that loads its
 //!   images a callback.
 //! - art-unit-icons: the units' icons, none yet or those a load before made: a count before them, the
@@ -277,7 +278,19 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
             let last_only = matches!(what, "city-art" | "city-walls");
             Ok(Val::Bytes(whole(&loaded(cx, name, edge, last_only))))
         }
-        "art-shade-tables" => int(if edge_or_randrange(cx, edge, 2) == 0 { 0 } else { place(cx, 0x10)? }),
+        "art-shade-tables" => {
+            if cx.ctx.function == "startup_load_art" {
+                // Its one call, startup_init's (0x005508a4), which the scenario's start-up runs
+                // once (0x004c8da3, from the run's one call by WinMain, 0x0056c4fe), before any
+                // tables: interface_load_art makes them anew with its own copy (0x0054ba28).
+                let at = cx.places["explosion_shade_tables"];
+                reached_bytes(cx, at, "the explosion palette's tables before the start's make, the first (startup_init's startup_load_art, 0x005508a4); the walks see them made", 4);
+                return int(0);
+            }
+            // Those the start made: shade_tables_make always makes them, or its fills write
+            // through operator new's null (civ3/engine/shade_tables.cpp).
+            int(place(cx, 0x10)?)
+        }
         "art-map-renderer" => int(table(cx, &[(0x120, "thiscall0")])?),
         "art-unit-icons" => {
             picture(cx)?;
@@ -304,9 +317,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
         "art-improvement-kind" => int(edge_or_randrange(cx, edge, 3) as i64),
         "art-improvement-number" => {
             let n = cx.rng.choice(&[0, 1, 12, 82, -1, 0x7FFF_FFFF]);
-            if !(0..=82).contains(&n) {
-                reached(cx, "s1", "an entry's number is atoi's of its line (improvement_art_load, 0x0054c0b6), any int");
-            }
+            reached(cx, "s1", "an entry's number is atoi's of its line (improvement_art_load, 0x0054c0b6), any int, or else the building's index, of as many as the scenario's BLDG records, whose count its reader takes from the file");
             int(n)
         }
         "art-improvement-memory" => {

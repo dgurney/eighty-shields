@@ -642,6 +642,13 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "audio-type" => &[1, 5],
         "audio-frequency" => &[0],
         "audio-flags" => &[0, 0x102, 0x506],
+        // The game's deletes of a wave pass 1, operator delete's: the virtual slot-0 calls that
+        // push 0, an explicit destructor's, are the campaign list's (0x004a87e1, 0x004aabc1,
+        // 0x004aaeac, 0x004ab047, 0x004ab3e3, 0x004ab430), and those that push a register the
+        // name, palette and campaign lists', the FLC's, the windows' and the list boxes'
+        // (0x00401315 to 0x006335b3) or callbacks of more arguments (0x006232df, 0x00628413):
+        // none a sound's.
+        "audio-delete" if function == "sound_wave_delete" => &[1],
         "audio-delete" => &[0, 1],
         _ => panic!("engine_audio: no kind {base}"),
     };
