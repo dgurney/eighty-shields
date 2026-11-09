@@ -16,6 +16,7 @@
 #include "civ3/override.h"
 #include "civ3/ui/civilopedia_entry.h"
 #include "civ3/ui/civilopedia_section.h"
+#include "civ3/ui/civilopedia_records.h"
 #include "civ3/ui/controls.h"
 
 CIV3_HAND_WRITTEN(window_shown);
@@ -46,8 +47,6 @@ CIV3_RECOMPILED(terrain_name);
 CIV3_RECOMPILED(civilopedia_clear);
 CIV3_HAND_WRITTEN(civilopedia_building_construct);
 CIV3_HAND_WRITTEN(civilopedia_good_construct);
-CIV3_RECOMPILED(civilopedia_worker_job_construct);
-CIV3_RECOMPILED(civilopedia_terrain_construct);
 
 namespace civ3::ui {
 
@@ -208,13 +207,14 @@ void civilopedia_show(rc::Cpu& c, Civilopedia self) {
 	button(0x3d30, 3, 0x24c - up.width() / 2, 0x14b, up);
 	button(0x4ad8, 2, 0x243 - back.width() / 2 - back.width(), 0x15b, back);
 	button(0x4404, 1, next.width() / 2 + 0xa + 0x24c, 0x15b, next);
-	// The scroll bars of its text and of its list.
-	const uint32_t text_bar = globals::civilopedia_text_scroll, list_bar = globals::civilopedia_list_scroll;
-	method_at(c, depth, civ3_scroll_bar_create, text_bar, {0x1b, 0x228, 0x14, 0x96, f, 0, 0});
-	virtual_at(c, depth, text_bar, 8);
-	method_at(c, depth, civ3_scroll_bar_create, list_bar, {0x94, 0x208, 0x12c, 0x14, f, 1, 0});
-	rc::wr32(c.mem, list_bar + 0x5dc, globals::unknown_00b617b0);
-	virtual_at(c, depth, list_bar, 8);
+	// The scroll bars of a tech's page: of the rows and of the columns of
+	// what it allows.
+	const uint32_t row_bar = globals::civilopedia_row_scroll, column_bar = globals::civilopedia_column_scroll;
+	method_at(c, depth, civ3_scroll_bar_create, row_bar, {0x1b, 0x228, 0x14, 0x96, f, 0, 0});
+	virtual_at(c, depth, row_bar, 8);
+	method_at(c, depth, civ3_scroll_bar_create, column_bar, {0x94, 0x208, 0x12c, 0x14, f, 1, 0});
+	rc::wr32(c.mem, column_bar + 0x5dc, globals::unknown_00b617b0);
+	virtual_at(c, depth, column_bar, 8);
 	method_at(c, depth, civ3_window_open, f, {0});
 	call_at(c, depth, civ3_play_sound_effect, {0x15});
 	call_at(c, depth, civ3_close_popups, {0});
@@ -420,17 +420,16 @@ void civilopedia_read(rc::Cpu& c, Civilopedia self, uint32_t texts, uint32_t ico
 			return e;
 		};
 	};
-	const auto constructed = [&](uint32_t size, auto construct, bool with_flag) {
-		return [&, size, with_flag, construct](int32_t i, uint32_t) {
+	const auto constructed = [&](uint32_t size, auto construct) {
+		return [&, size, construct](int32_t i, uint32_t) {
 			const uint32_t e = alloc(size);
-			if (!e) return 0u;
-			return with_flag ? method_at(c, depth, construct, e, {u32(i), 0}) : method_at(c, depth, construct, e, {u32(i)});
+			return e ? method_at(c, depth, construct, e, {u32(i)}) : 0u;
 		};
 	};
 	records(techs, globals::scenario_techs, 0x74, 0x24, at(4), inline_entry(globals::civilopedia_tech_vtable, 6, 4, 0x24));
 	records(buildings, globals::scenario_buildings, 0x110, 0x64, at(0x44),
-	        constructed(0x130, civ3_civilopedia_building_construct, false));
-	records(goods, globals::scenario_goods, 0x5c, 0x1c, at(4), constructed(0x130, civ3_civilopedia_good_construct, false));
+	        constructed(0x130, civ3_civilopedia_building_construct));
+	records(goods, globals::scenario_goods, 0x5c, 0x1c, at(4), constructed(0x130, civ3_civilopedia_good_construct));
 	for (int32_t i = 0; i < unit_types; ++i) {
 		const uint32_t rec = types + 0x138 * u32(i);
 		if (static_cast<int32_t>(rc::rd32(c.mem, rec + 0xa0)) != -1) continue;
@@ -442,15 +441,19 @@ void civilopedia_read(rc::Cpu& c, Civilopedia self, uint32_t texts, uint32_t ico
 			add(inline_entry(globals::civilopedia_unit_vtable, 9, 8, 0x28)(i, rec));
 		}
 	}
-	records(jobs, globals::scenario_worker_jobs, 0x74, 0x24, at(4),
-	        constructed(0x134, civ3_civilopedia_worker_job_construct, true));
-	{
-		// And one more worker job's (flag 1) [guess: the join city].
+	const auto job = [&](int32_t i, uint8_t made) {
 		const uint32_t e = alloc(0x134);
-		add(e ? method_at(c, depth, civ3_civilopedia_worker_job_construct, e, {u32(std::max(jobs, 0)), 1}) : 0);
-	}
+		return e ? direct_at<civilopedia_worker_job_construct>(c, depth, CivilopediaMadeEntry(c, e), i, made).addr : 0;
+	};
+	records(jobs, globals::scenario_worker_jobs, 0x74, 0x24, at(4), [&](int32_t i, uint32_t) { return job(i, 0); });
+	// And one more worker job's, the game's own: the colony's.
+	add(job(std::max(jobs, 0), 1));
 	// The terrains, their names asked of the records, and those up to 17
-	// that the scenario has not (flag 1).
+	// that the scenario has not, the game's own.
+	const auto terrain = [&](int32_t i, uint8_t made) {
+		const uint32_t e = alloc(0x134);
+		return e ? direct_at<civilopedia_terrain_construct>(c, depth, CivilopediaMadeEntry(c, e), i, made).addr : 0;
+	};
 	for (int32_t i = 0; i < terrains; ++i) {
 		const uint32_t rec = rc::rd32(c.mem, globals::scenario_terrains) + 0xf0 * u32(i);
 		if (!rc::rd8(c.mem, rec + 0x2c)) {
@@ -458,14 +461,10 @@ void civilopedia_read(rc::Cpu& c, Civilopedia self, uint32_t texts, uint32_t ico
 			if (e) invalid(e, method_at(c, depth, civ3_terrain_name, rec));
 			add(e);
 		} else {
-			const uint32_t e = alloc(0x134);
-			add(e ? method_at(c, depth, civ3_civilopedia_terrain_construct, e, {u32(i), 0}) : 0);
+			add(terrain(i, 0));
 		}
 	}
-	for (int32_t i = std::max(terrains, 0); i < 0x11; ++i) {
-		const uint32_t e = alloc(0x134);
-		add(e ? method_at(c, depth, civ3_civilopedia_terrain_construct, e, {u32(i), 1}) : 0);
-	}
+	for (int32_t i = std::max(terrains, 0); i < 0x11; ++i) add(terrain(i, 1));
 	records(governments, globals::scenario_governments, 0x1e8, 0x6c, at(0x2c),
 	        inline_entry(globals::civilopedia_government_vtable, 4, 0x2c, 0x6c));
 	// The civilizations but the barbarians, their names asked of the

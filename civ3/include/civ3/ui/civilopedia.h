@@ -123,6 +123,23 @@ struct CivilopediaRecordEntry : View<CivilopediaRecordEntry, CivilopediaRecordEn
 	CIV3_FIELDS(entry, record_at)
 };
 
+// A terrain's or a worker job's entry (0x134 bytes), whose record is the
+// scenario's, or its own, of the heap, for what the game makes up.
+struct CivilopediaMadeEntryLayout {
+	embed<CivilopediaEntry> entry;     // 0x000
+	uint8_t made;                      // 0x12c, the record is its own
+	uint8_t pad0[3];
+	uint32_t record_at;                // 0x130, its record
+};
+static_assert(offsetof(CivilopediaMadeEntryLayout, made) == 0x12c);
+static_assert(offsetof(CivilopediaMadeEntryLayout, record_at) == 0x130);
+static_assert(sizeof(CivilopediaMadeEntryLayout) == 0x134);
+
+struct CivilopediaMadeEntry : View<CivilopediaMadeEntry, CivilopediaMadeEntryLayout> {
+	using View::View;
+	CIV3_FIELDS(entry, made, record_at)
+};
+
 // A step of the pages' history (0x10 bytes, operator new's).
 struct CivilopediaStepLayout {
 	uint32_t previous;                 // 0x0

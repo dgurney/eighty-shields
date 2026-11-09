@@ -21,6 +21,7 @@
 #include <cstring>
 
 CIV3_RECOMPILED(color_from_rgb);
+CIV3_RECOMPILED(crt_isprint);
 CIV3_RECOMPILED(format_text);
 CIV3_RECOMPILED(resource_is_luxury);
 CIV3_RECOMPILED(resource_is_strategic);
@@ -134,20 +135,27 @@ struct Page {
 	void text(uint32_t text, int32_t x, int32_t y) const {
 		if (text) method_at(c, depth, civ3_surface_draw_text, surface, {text, u32(x), u32(y), length(text)});
 	}
+	void text_right(uint32_t text, int32_t x, int32_t y) const {
+		method_at(c, depth, civ3_surface_draw_text_right, surface, {text, u32(x), u32(y), length(text)});
+	}
+	// A text on one line of a width from (x, y): the y after it.
+	int32_t fitted(uint32_t text, int32_t x, int32_t y, int32_t width) const {
+		return s32(method_at(c, depth, civ3_surface_draw_text_fit, surface, {text, u32(x), u32(y), u32(width)}));
+	}
 	int32_t text_width(uint32_t text) const { return s32(method_at(c, depth, civ3_surface_text_width, surface, {text})); }
 	// A text wrapped to a width from (x, y): the y after it.
 	int32_t wrapped(uint32_t text, int32_t x, int32_t y, int32_t width) const {
 		return s32(method_at(c, depth, civ3_surface_draw_wrapped_at, surface, {text, u32(x), u32(y), u32(width)}));
 	}
-	// An entry's paragraphs down the page: each wrapped, or fitted where it
-	// starts with '^', without it unless `keep_caret`.
-	void paragraphs(Field<uint32_t> lines, Field<int32_t> count, bool keep_caret = false) const {
+	// An entry's paragraphs down the page from `x`: each wrapped, or fitted
+	// where it starts with '^', without it unless `keep_caret`.
+	void paragraphs(Field<uint32_t> lines, Field<int32_t> count, bool keep_caret = false, int32_t x = 0x36) const {
 		int32_t y = 0x77;
 		for (int32_t i = 0; i < count; ++i) {
 			const uint32_t line = rc::rd32(c.mem, lines + 4 * u32(i));
 			const bool fitted = rc::rd8(c.mem, line) == '^';
 			y = s32(method_at(c, depth, fitted ? civ3_surface_draw_text_fit : civ3_surface_draw_wrapped_at, surface,
-			                  {fitted && !keep_caret ? line + 1 : line, 0x36, u32(y), 0x1a3}));
+			                  {fitted && !keep_caret ? line + 1 : line, u32(x), u32(y), 0x1a3}));
 		}
 	}
 
@@ -171,9 +179,9 @@ struct Page {
 	}
 
 	// The entry at `place` shown as a link at (x, y), its small picture and
-	// its name.
-	void draw_link(int32_t place, int32_t x, int32_t y) const {
-		direct_at<civilopedia_entry_draw_link>(c, depth, pedia.entry(place), x, y, 0);
+	// its name, in a style of civilopedia_entry_draw_link's.
+	void draw_link(int32_t place, int32_t x, int32_t y, int32_t style = 0) const {
+		direct_at<civilopedia_entry_draw_link>(c, depth, pedia.entry(place), x, y, style);
 	}
 	// The picture's place made a link to the entry, one more of the
 	// surface's. The page takes a link more than the surface has targets
@@ -189,18 +197,19 @@ struct Page {
 		                          0x24, 0x24, gaddr<const char>(0u));
 		++s.link_count();
 	}
-	void link_at(int32_t place, int32_t x, int32_t y) const {
-		draw_link(place, x, y);
+	void link_at(int32_t place, int32_t x, int32_t y, int32_t style = 0) const {
+		draw_link(place, x, y, style);
 		add_link(place, x, y);
 	}
 
 	// The page's head: the bar of the entry's kind, its large picture, and
-	// its name in the title's colour (the one of the display's format).
-	void head(CivilopediaEntry self, uint32_t rgb565_colour, uint32_t rgb555_colour) const {
+	// its name at `name_y` in the title's colour (the one of the display's
+	// format).
+	void head(CivilopediaEntry self, uint32_t rgb565_colour, uint32_t rgb555_colour, int32_t name_y = 0x43) const {
 		draw_sprite(pedia.bars()[u32(self.kind())], 0x1a, 0x3c);
 		virtual_at(c, depth, self.addr, CivilopediaEntry::picture_slot, {0x20a, 0x30});
 		text_colour(rgb565() ? rgb565_colour : rgb555_colour);
-		text_in(font(title_font), self.name().addr, 0x33, 0x43);
+		text_in(font(title_font), self.name().addr, 0x33, name_y);
 		rgb565();
 		text_colour(black);
 	}
@@ -228,6 +237,20 @@ struct Page {
 		Field<uint32_t>(c.mem, reader) = globals::text_reader_vtable;
 		method_at(c, depth, civ3_text_reader_base_destruct, reader);
 	}
+	// Whether none of the text's lines has something to show: a printable
+	// character that is no mark of the text's.
+	bool blank(CivilopediaEntry self) const {
+		for (int32_t i = 0; i < self.line_count(); ++i) {
+			const uint32_t line = rc::rd32(c.mem, self.lines() + 4 * u32(i));
+			if (!line) continue;
+			const uint32_t n = length(line);
+			for (uint32_t k = 0; k < n; ++k) {
+				const auto ch = static_cast<int8_t>(rc::rd8(c.mem, line + k));
+				if (call_at(c, depth, civ3_crt_isprint, {u32(ch)}) && !std::strchr("^{}[]", ch)) return false;
+			}
+		}
+		return true;
+	}
 	// Whether the page shows the second text rather than the entry's facts.
 	static bool describes(CivilopediaEntry self) { return self.shown_more() && self.more_count() != 0; }
 };
@@ -254,11 +277,9 @@ inline void allow_by(rc::Cpu& c, CivilopediaEntry self, int32_t kind, int32_t in
 	if (place != -1) allow(c, self, place);
 }
 
-// An entry's end: its lines and their arrays freed, its text's then its
-// second text's, and its list of what it allows; `vtable` its class's
-// while it does, then the base's.
-inline void destruct(rc::Cpu& c, CivilopediaEntry self, uint32_t vtable) {
-	self.vtable() = vtable;
+// An entry's lines and their arrays freed, its text's then its second
+// text's.
+inline void free_texts(rc::Cpu& c, CivilopediaEntry self) {
 	const auto free = [&](uint32_t block) { direct<crt::operator_delete>(c, gaddr<void>(block)); };
 	const auto free_paragraphs = [&](Field<uint32_t> lines, Field<int32_t> count) {
 		if (!lines) return;
@@ -268,10 +289,20 @@ inline void destruct(rc::Cpu& c, CivilopediaEntry self, uint32_t vtable) {
 	};
 	free_paragraphs(self.lines(), self.line_count());
 	free_paragraphs(self.more_lines(), self.more_count());
+}
+// Its list of what it allows freed.
+inline void free_allowed(rc::Cpu& c, CivilopediaEntry self) {
 	while (const uint32_t first = self.allowed().get()) {
 		self.allowed().set(CivilopediaAllowed(c, first).next().get());
-		free(first);
+		direct<crt::operator_delete>(c, gaddr<void>(first));
 	}
+}
+// An entry's end: its texts and its list of what it allows freed; `vtable`
+// its class's while it does, then the base's.
+inline void destruct(rc::Cpu& c, CivilopediaEntry self, uint32_t vtable) {
+	self.vtable() = vtable;
+	free_texts(c, self);
+	free_allowed(c, self);
 	self.vtable() = globals::civilopedia_entry_vtable;
 }
 

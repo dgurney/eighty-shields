@@ -1,6 +1,8 @@
 // The Civilopedia's entries of the scenario's resources, governments,
-// buildings and unit types (civ3/include/civ3/ui/civilopedia.h has the
-// entry). Each class has the same six methods, its vtable's slots:
+// buildings, unit types, techs, terrains and worker jobs
+// (civ3/include/civ3/ui/civilopedia.h has the entry). Each class has the
+// same six methods, its vtable's slots (a terrain's has no link, and only a
+// tech's a leave of its own):
 //
 // - delete (flags): its destructor, and the entry freed where flags' bit 0
 //   says so; returns the entry.
@@ -77,6 +79,60 @@ void civilopedia_unit_link(rc::Cpu& c, CivilopediaEntry self);
 void civilopedia_unit_picture(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y);
 void civilopedia_unit_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, uint32_t window);
 
+// A tech's (vtable 0x0066afbc), made inline by the Civilopedia's reading. Its
+// page shows the techs it requires, each a link in the box of as many; the
+// techs it allows likewise (their names, each a link, where they are more
+// than four); itself between them; and a row of links per run of a kind in
+// the rest of what it allows, three rows of four at a time by the form's two
+// scroll bars. The cover-ups go over the rows where it allows techs alone,
+// and over its text where that has nothing to show. Its pictures are the
+// tech's own: the large one tech_picture's, the small one the tech tree's.
+CivilopediaEntry civilopedia_tech_delete(rc::Cpu& c, CivilopediaEntry self, uint32_t flags);
+void civilopedia_tech_destruct(rc::Cpu& c, CivilopediaEntry self);
+void civilopedia_tech_page(rc::Cpu& c, CivilopediaEntry self);
+// Its small picture at (x, y) of the page and its name, by style: beside
+// the picture with its cost under it (1) or alone (2), under the picture to
+// its right (3) or its left (4), cut with an ellipsis where it is wider than
+// 0x82, on one line of that width (5), which is all its page asks for, or
+// centred.
+void civilopedia_tech_draw_link(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, int32_t style);
+void civilopedia_tech_link(rc::Cpu& c, CivilopediaEntry self);
+void civilopedia_tech_picture(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y);
+void civilopedia_tech_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, uint32_t window);
+// Slot 0x14, its page left: the two scroll bars closed and the rows back at
+// their start.
+void civilopedia_tech_leave(rc::Cpu& c, CivilopediaEntry self);
+
+// A terrain's (vtable 0x0066b04c): its page shows its movement cost and
+// defensive bonus, its yield of food, shields and commerce, each number by
+// its icon, and the bonuses of irrigation, mining and roads.
+// The constructor takes the TERR record's index, the entry's name the
+// terrain's (terrain_name); or, where `made`, an index past the scenario's,
+// for a record of its own: a river (0, 0 and 1 of food, shields and
+// commerce), grassland with one more shield, or the coast with one more
+// food, each with the bonuses, defence and movement of its terrain, clamped
+// as a record's are. One further past has a record as constructed and no
+// name.
+CivilopediaMadeEntry civilopedia_terrain_construct(rc::Cpu& c, CivilopediaMadeEntry self, int32_t index, uint8_t made);
+CivilopediaMadeEntry civilopedia_terrain_delete(rc::Cpu& c, CivilopediaMadeEntry self, uint32_t flags);
+void civilopedia_terrain_destruct(rc::Cpu& c, CivilopediaMadeEntry self);
+void civilopedia_terrain_page(rc::Cpu& c, CivilopediaMadeEntry self);
+void civilopedia_terrain_picture(rc::Cpu& c, CivilopediaMadeEntry self, int32_t x, int32_t y);
+void civilopedia_terrain_icon(rc::Cpu& c, CivilopediaMadeEntry self, int32_t x, int32_t y, uint32_t window);
+
+// A worker job's (vtable 0x0066b064): it requires its tech and resources (up
+// to the first of the two that is none), and shows its turns.
+// The constructor takes the TFRM record's index; or, where `made`, the
+// index past the scenario's, for a record of its own as constructed: "Build
+// Colony", under TFRM_Build_Colony.
+CivilopediaMadeEntry civilopedia_worker_job_construct(rc::Cpu& c, CivilopediaMadeEntry self, int32_t index, uint8_t made);
+CivilopediaMadeEntry civilopedia_worker_job_delete(rc::Cpu& c, CivilopediaMadeEntry self, uint32_t flags);
+void civilopedia_worker_job_destruct(rc::Cpu& c, CivilopediaMadeEntry self);
+void civilopedia_worker_job_page(rc::Cpu& c, CivilopediaMadeEntry self);
+void civilopedia_worker_job_link(rc::Cpu& c, CivilopediaMadeEntry self);
+void civilopedia_worker_job_picture(rc::Cpu& c, CivilopediaMadeEntry self, int32_t x, int32_t y);
+void civilopedia_worker_job_icon(rc::Cpu& c, CivilopediaMadeEntry self, int32_t x, int32_t y, uint32_t window);
+
 } // namespace civ3::ui
 
 CIV3_NATIVE(thiscall, civ3::ui::civilopedia_good_construct, civilopedia_good_construct);
@@ -105,3 +161,24 @@ CIV3_NATIVE(thiscall, civ3::ui::civilopedia_unit_page, civilopedia_unit_page);
 CIV3_NATIVE(thiscall, civ3::ui::civilopedia_unit_link, civilopedia_unit_link);
 CIV3_NATIVE(thiscall, civ3::ui::civilopedia_unit_picture, civilopedia_unit_picture);
 CIV3_NATIVE(thiscall, civ3::ui::civilopedia_unit_icon, civilopedia_unit_icon);
+CIV3_NATIVE(thiscall, civ3::ui::civilopedia_tech_delete, civilopedia_tech_delete);
+CIV3_NATIVE(thiscall, civ3::ui::civilopedia_tech_destruct, civilopedia_tech_destruct);
+CIV3_NATIVE(thiscall, civ3::ui::civilopedia_tech_page, civilopedia_tech_page);
+CIV3_NATIVE(thiscall, civ3::ui::civilopedia_tech_draw_link, civilopedia_tech_draw_link);
+CIV3_NATIVE(thiscall, civ3::ui::civilopedia_tech_link, civilopedia_tech_link);
+CIV3_NATIVE(thiscall, civ3::ui::civilopedia_tech_picture, civilopedia_tech_picture);
+CIV3_NATIVE(thiscall, civ3::ui::civilopedia_tech_icon, civilopedia_tech_icon);
+CIV3_NATIVE(thiscall, civ3::ui::civilopedia_tech_leave, civilopedia_tech_leave);
+CIV3_NATIVE(thiscall, civ3::ui::civilopedia_terrain_construct, civilopedia_terrain_construct);
+CIV3_NATIVE(thiscall, civ3::ui::civilopedia_terrain_delete, civilopedia_terrain_delete);
+CIV3_NATIVE(thiscall, civ3::ui::civilopedia_terrain_destruct, civilopedia_terrain_destruct);
+CIV3_NATIVE(thiscall, civ3::ui::civilopedia_terrain_page, civilopedia_terrain_page);
+CIV3_NATIVE(thiscall, civ3::ui::civilopedia_terrain_picture, civilopedia_terrain_picture);
+CIV3_NATIVE(thiscall, civ3::ui::civilopedia_terrain_icon, civilopedia_terrain_icon);
+CIV3_NATIVE(thiscall, civ3::ui::civilopedia_worker_job_construct, civilopedia_worker_job_construct);
+CIV3_NATIVE(thiscall, civ3::ui::civilopedia_worker_job_delete, civilopedia_worker_job_delete);
+CIV3_NATIVE(thiscall, civ3::ui::civilopedia_worker_job_destruct, civilopedia_worker_job_destruct);
+CIV3_NATIVE(thiscall, civ3::ui::civilopedia_worker_job_page, civilopedia_worker_job_page);
+CIV3_NATIVE(thiscall, civ3::ui::civilopedia_worker_job_link, civilopedia_worker_job_link);
+CIV3_NATIVE(thiscall, civ3::ui::civilopedia_worker_job_picture, civilopedia_worker_job_picture);
+CIV3_NATIVE(thiscall, civ3::ui::civilopedia_worker_job_icon, civilopedia_worker_job_icon);

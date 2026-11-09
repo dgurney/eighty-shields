@@ -4,6 +4,20 @@ use super::Unreachable;
 
 pub static EXCEPTIONS: &[Unreachable] = &[
     Unreachable {
+        name: "civilopedia_tech_draw_link",
+        blocks: &[
+            0x004D2227, 0x004D224E, 0x004D227D, 0x004D22FD, 0x004D2308, 0x004D2359, 0x004D237E, 0x004D2386, 0x004D23B5, 0x004D23CC,
+            0x004D23D6, 0x004D2409, 0x004D240C, 0x004D2416, 0x004D2444, 0x004D2483, 0x004D24A9, 0x004D24B1, 0x004D24DD, 0x004D24F4,
+            0x004D24FE, 0x004D2532, 0x004D2535, 0x004D253F, 0x004D256D, 0x004D25D8, 0x004D2601, 0x004D2622,
+        ],
+        reason: "every style but 5: its one call (0x004d1ca8, the tech's page) asks for style 5 (0x004d1c9a)",
+    },
+    Unreachable {
+        name: "civilopedia_tech_icon",
+        blocks: &[0x004D2789],
+        reason: "the null test of the form that its cast to the form's surface compiles to: an entry's small picture is drawn by its label on the Civilopedia itself (0x004cdc0c and 0x004d220e push its address), and by the lists of a section's page (0x004d5ea0, their item's hook) on the list's own window, an address in the list (0x00423ed1)",
+    },
+    Unreachable {
         name: "city_form_init",
         blocks: &[0x004170D9, 0x004170E4, 0x004170EB, 0x004170F1, 0x004174CB],
         reason: "the citizens' row of a city's size, and the null test of the production queue's window that the form's cast compiles to: its one call (0x004c8e5d) is the scenario's start-up's, which the scenario's run (0x004c9189), called once by WinMain (0x0056c4fe), runs before any city screen opens, so the city is the one the screen's constructor cleared (0x00416691); and the window is the global city_form's member at 0x9134, never null",
