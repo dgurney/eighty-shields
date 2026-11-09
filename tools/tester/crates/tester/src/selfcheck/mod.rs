@@ -17,7 +17,6 @@ pub mod plants;
 
 use crate::work::{PlantedRun, Shared};
 use civ3_gen::harness::Test;
-use civ3_gen_core::generate::Waited;
 use civ3_gen_core::registry::Module;
 use plants::{Plant, PLANTS};
 use std::collections::{HashMap, HashSet};
@@ -86,8 +85,6 @@ struct Bug {
     plant: &'static Plant,
     code: String,
     group: String,
-    /// What it waits on: no test of its function can be made yet.
-    waits: String,
 }
 
 /// The C++ spellings of native functions, for calls in planted code.
@@ -140,19 +137,12 @@ impl Rounds {
         Rounds { bugs: Vec::new(), rounds: Vec::new() }
     }
 
-    pub fn new(root: &Path, modules: &[Module], tests: &[Test], waits: &[(String, Waited)]) -> Rounds {
+    pub fn new(root: &Path, modules: &[Module]) -> Rounds {
         let groups = Groups::new(root, modules);
-        let made: HashSet<&str> = tests.iter().map(|t| t.group.as_str()).collect();
         let bugs: Vec<Bug> = PLANTS
             .iter()
             .map(|plant| {
-                let group = groups.of(plant.name);
-                let waited = group.strip_prefix("override ").unwrap_or(&group);
-                let waits = match waits.iter().find(|(name, _)| name == waited) {
-                    Some((_, w)) if !made.contains(group.as_str()) => w.what.clone(),
-                    _ => String::new(),
-                };
-                Bug { plant, code: plant.source(root), group, waits }
+                Bug { plant, code: plant.source(root), group: groups.of(plant.name) }
             })
             .collect();
         let native = native_names(root);
@@ -163,11 +153,7 @@ impl Rounds {
                 None => rounds.push(vec![k]),
             }
         }
-        // A round with none of its tests made has nothing to run. One with some has all
-        // its bugs on, waiting or not, so that what it shows does not change as
-        // modules land.
-        rounds.retain(|r| r.iter().any(|k| bugs[*k].waits.is_empty()));
-        eprintln!("{} planted bugs in {} rounds that can run", bugs.len(), rounds.len());
+        eprintln!("{} planted bugs in {} rounds", bugs.len(), rounds.len());
         Rounds { bugs, rounds }
     }
 
@@ -209,18 +195,13 @@ impl Rounds {
                 failing[bug][side] += shared.slot(run.first_slot + v).counts.fail;
             }
         }
-        let (mut bad, mut waiting) = (0, 0);
+        let mut bad = 0;
         for (k, b) in self.bugs.iter().enumerate() {
             let what = format!("overrides suite, {} {}", b.plant.name, b.plant.bug);
-            if !b.waits.is_empty() {
-                println!("wait {what}: its tests wait on {}", b.waits);
-                waiting += 1;
-                continue;
-            }
             let [hand, recompiled] = failing[k];
             bad += report((hand > 0) == b.plant.fails && recompiled == 0, &what, format!("failing states: hand-written {hand}, recompiled {recompiled}"));
         }
-        eprintln!("planted bugs: {} run, {waiting} waiting on modules not ported, {bad} not as they must be", self.bugs.len() - waiting);
+        eprintln!("planted bugs: {} run, {bad} not as they must be", self.bugs.len());
         bad
     }
 }

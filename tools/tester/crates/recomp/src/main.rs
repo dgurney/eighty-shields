@@ -6,8 +6,7 @@
 //! `recomp report` is the readable source's progress report, `recomp audit` the
 //! stack audit's, `recomp heap-audit` the heap audit's, `recomp value-coverage` what
 //! the value hash leaves out, `recomp ranges` the record of real games' values, `recomp handwritten-sources <repo>` the hand-written
-//! code's files, a line each, `recomp dump-programs` and `lift-tests` what the
-//! tester asks of the recompiler by file, `recomp trim-ghidra` the metadata of a
+//! code's files, a line each, `recomp trim-ghidra` the metadata of a
 //! Ghidra export, and `recomp dump <file>` any of the binary files as text.
 
 use civ3_recomp::args::Args;
@@ -18,7 +17,7 @@ use civ3_recomp::overrides::{self, Overrides};
 use civ3_recomp::pe::Image;
 use civ3_recomp::util::{RecompileError, Res, basename, read_file, read_text};
 use civ3_recomp::{
-    audit, cache, heap_audit, libraries, ranges, registers, report, testlift, value_coverage,
+    audit, cache, heap_audit, libraries, ranges, registers, report, value_coverage,
 };
 use md5::{Digest, Md5};
 use std::time::Instant;
@@ -208,24 +207,6 @@ fn trim(argv: &[String]) -> Res<()> {
     std::fs::write(dst, meta.encode()).map_err(|e| RecompileError(format!("{dst}: {e}")))
 }
 
-fn lift_tests(argv: &[String]) -> Res<()> {
-    let mut positional = Vec::new();
-    let mut jobs = std::thread::available_parallelism().map_or(1, |n| n.get());
-    let mut k = 0;
-    while k < argv.len() {
-        if argv[k] == "-j" {
-            jobs = argv[k + 1]
-                .parse()
-                .map_err(|_| RecompileError("-j takes a number".into()))?;
-            k += 2;
-        } else {
-            positional.push(argv[k].clone());
-            k += 1;
-        }
-    }
-    testlift::run_lift_tests(&positional[0], &positional[1], jobs)
-}
-
 fn exit_of(result: Res<()>) -> i32 {
     match result {
         Ok(()) => 0,
@@ -246,8 +227,6 @@ usage: recomp --input <pe> --metadata <meta> --prefix <prefix> --out <dir> [--ov
        recomp ranges probes <exe>
        recomp ranges merge [--out <file>] <session>...
        recomp handwritten-sources <repo>
-       recomp dump-programs <game dir> <out>
-       recomp lift-tests <request> <response> [-j N]
        recomp trim-ghidra <export> <binary> <meta>
        recomp dump <file>";
 
@@ -268,10 +247,6 @@ fn main() {
             println!("{}", overrides::sources(&rest[0]).join("\n"));
             0
         }
-        Some("dump-programs") if rest.len() >= 2 => {
-            exit_of(testlift::run_dump_programs(&rest[0], &rest[1]))
-        }
-        Some("lift-tests") if rest.len() >= 2 => exit_of(lift_tests(rest)),
         Some("trim-ghidra") => exit_of(trim(rest)),
         Some("dump") if rest.len() == 1 => match civ3_recomp::dump_file(&rest[0]) {
             Ok(text) => {

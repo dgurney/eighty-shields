@@ -749,7 +749,7 @@ fn dcl_tests(core: &mut Gen) -> Vec<Test> {
     }
     let vas: Vec<i64> = NAMES.iter().map(|n| by_name[*n].entry as i64).collect();
     let implode = &by_name["implode"];
-    let p = core.prepare(&vas, &implode.name, &implode.globals, &[]).unwrap_or_else(|w| panic!("dcl waits on {w:?}"));
+    let p = core.prepare(&vas, &implode.name, &implode.globals, &[]);
     assert!(p.imports.is_empty() && !p.copied.iter().any(|f| core.infos[f].has_x87), "dcl: the library calls imports or uses the x87, which its test does not set up");
     let img = &core.prog.img;
     let size_of = |n: &str| core.names.sizes.get(&n.to_owned()).copied().unwrap_or(4);

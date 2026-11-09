@@ -12,9 +12,8 @@ mod report;
 mod selfcheck;
 mod work;
 
-use civ3_gen::build::{self, Options};
+use civ3_gen::build::{self, Options, OverridesSuite};
 use civ3_golden::heavy;
-use civ3_gen::cli::OverridesSuite;
 use civ3_gen::harness as h;
 use civ3_gen_core::registry::Module;
 use civ3_gen_core::suite::Suite;
@@ -323,8 +322,7 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
     }
     let order = build::assembly_order(&tests);
     let snippets = h::snippets_of(order.iter().map(|k| &tests[*k]));
-    let waits = suite.waits.lock().unwrap().len();
-    eprintln!("{} tests, {} snippets{}", tests.len(), snippets.len(), if waits == 0 { String::new() } else { format!("; {waits} overrides wait on modules not ported") });
+    eprintln!("{} tests, {} snippets", tests.len(), snippets.len());
     phases.done("made the tests");
     eprintln!("building in {}", build_dir.display());
     let assembled = build::assemble(&snippets, &build_dir);
@@ -348,7 +346,7 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
         defines: a.defines.clone(),
         cxx: std::env::var("CXX").unwrap_or_else(|_| "g++".to_owned()),
     };
-    let rounds = if selfcheck_only { selfcheck::Rounds::new(&root, &modules(), &tests, &suite.waits.lock().unwrap()) } else { selfcheck::Rounds::none() };
+    let rounds = if selfcheck_only { selfcheck::Rounds::new(&root, &modules()) } else { selfcheck::Rounds::none() };
     let planted = rounds.sources();
     let hand = cxx::HandWritten {
         names: hand_names.clone(),

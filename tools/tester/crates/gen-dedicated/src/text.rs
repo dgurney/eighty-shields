@@ -941,7 +941,7 @@ fn text_tests(core: &mut Gen) -> Vec<Test> {
         return Vec::new();
     }
     let vas: Vec<i64> = DRIVEN.iter().map(|n| by_name[*n].entry as i64).collect();
-    let p = core.prepare(&vas, "text", &[], &[]).unwrap_or_else(|w| panic!("text waits on {w:?}"));
+    let p = core.prepare(&vas, "text", &[], &[]);
     let deps = core.closure_copies(&p.closure, &vas);
     assert!(!p.copied.iter().any(|f| core.infos[f].has_x87), "text: the reader uses the x87, which its test does not set up");
     let img = &core.prog.img;

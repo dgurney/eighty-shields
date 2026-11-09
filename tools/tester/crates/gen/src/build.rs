@@ -58,10 +58,22 @@ pub struct Options {
     pub corpus: Corpus,
 }
 
-impl Options {
-    pub fn needs_programs(&self) -> bool {
-        self.suites.iter().any(|s| matches!(s.as_str(), "forms" | "blocks" | "funcs" | "overrides"))
-    }
+/// The overrides suite, which lives in crates above this one.
+pub trait OverridesSuite: Sync {
+    /// The tests that `filter` can pick (and maybe more).
+    fn generate(&self, programs: &[Program], o: &Options) -> Vec<Test>;
+    /// The game addresses of the readers the heap audit masks.
+    fn masked(&self) -> Vec<i64>;
+    /// (entry, C++ name), by the entries of the assembled copies, of the hand-written
+    /// functions and the recompiled ones overrides.toml names.
+    fn lift_names(&self, snippets: &[Snip]) -> (Vec<(u32, String)>, Vec<(u32, String)>);
+    /// Where each named global is: (start, size, name), for the report.
+    fn places(&self) -> Vec<(i64, i64, String)>;
+    /// The image's initialised data at its places in the tester, once.
+    fn image(&self) -> Vec<(i64, Vec<u8>)>;
+    /// What the assembled tests decide of the tester's sources: civ3_names.h, and
+    /// the source that goes with it.
+    fn sources(&self, snippets: &[Snip]) -> (String, String);
 }
 
 /// A run's tests, and what the report says of the code they don't test.
@@ -74,7 +86,7 @@ pub struct Made {
 
 /// The run's tests: as __main__.py makes them, one suite after the other from
 /// one stream, filtered and numbered.
-pub fn make_tests(o: &Options, programs: &[Program], suite: Option<&dyn crate::cli::OverridesSuite>) -> Made {
+pub fn make_tests(o: &Options, programs: &[Program], suite: Option<&dyn OverridesSuite>) -> Made {
     let mut forms = None;
     let mut untested = Vec::new();
     let mut rng = Random::from_int(o.seed as i128);
@@ -111,7 +123,7 @@ pub fn make_tests(o: &Options, programs: &[Program], suite: Option<&dyn crate::c
         add(made);
     }
     if on("overrides") {
-        let s = suite.expect("this program has no overrides suite: use civ3-gen-all");
+        let s = suite.expect("the overrides suite");
         add(s.generate(programs, o));
     }
     let mut keep = vec![true; tests.len()];

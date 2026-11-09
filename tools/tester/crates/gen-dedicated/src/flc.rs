@@ -907,7 +907,7 @@ fn flc_tests(core: &mut Gen) -> Vec<Test> {
     }
     let own: Vec<(i64, String, Guest)> = stubs().into_iter().map(|(n, s)| (*core.names.entries.get(&n.to_owned()).unwrap() as i64, n.to_owned(), s)).collect();
     let vas: Vec<i64> = DRIVEN.iter().map(|n| by_name[*n].entry as i64).collect();
-    let p = core.prepare(&vas, "flc", &[], &own).unwrap_or_else(|w| panic!("flc waits on {w:?}"));
+    let p = core.prepare(&vas, "flc", &[], &own);
     let deps = core.closure_copies(&p.closure, &vas);
     assert!(!p.copied.iter().any(|f| core.infos[f].has_x87), "flc: the decoder uses the x87, which its test does not set up");
     let init = globals_init(init_with_taken(core, &p, &[]));

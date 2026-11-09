@@ -353,7 +353,6 @@ fn unknown_jump(prog: &Program, b: &civ3_gen::program::Block) -> bool {
 /// The functions an indirect call can reach (by index): those the code points
 /// at, the exports, the entry, and switch targets outside their functions.
 fn indirect_targets(prog: &Program) -> Vec<u32> {
-    assert!(!prog.code_pointers.is_empty(), "the programs' dump has no code pointers: rerun `python -m recomp dump-programs`");
     let mut out: Vec<u32> = prog.code_pointers.iter().chain(&prog.exports).copied().collect();
     out.push(prog.img.entry);
     for f in &prog.functions {

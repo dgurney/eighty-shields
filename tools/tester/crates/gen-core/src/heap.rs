@@ -779,7 +779,7 @@ pub fn heap_tests(core: &mut Gen) -> Vec<Test> {
     let missing: Vec<&str> = DRIVEN.iter().filter(|n| !by_name.contains_key(**n)).copied().collect();
     assert!(missing.is_empty(), "heap: overrides.toml has test = \"heap\" for some, but not for {missing:?}, which its driver calls");
     let vas: Vec<i64> = DRIVEN.iter().map(|n| by_name[*n].entry as i64).collect();
-    let p = core.prepare(&vas, "heap", &[], &[]).unwrap_or_else(|w| panic!("heap waits on {w:?}"));
+    let p = core.prepare(&vas, "heap", &[], &[]);
     assert!(!p.copied.iter().any(|f| core.infos[f].has_x87), "heap: the heap uses the x87, which its test does not set up");
     let init = globals_init(core.init_of(&p.copied));
     let at: Places = (*core.globals_at).clone();

@@ -5,7 +5,7 @@
 
 use civ3_gen::args::{Kind, Where};
 use civ3_gen_config::overrides::Override;
-use civ3_gen_core::kinds::{Waits, parse_args};
+use civ3_gen_core::kinds::parse_args;
 use civ3_gen_core::registry::Registry;
 use civ3_gen_core::suite::core_module;
 use civ3_gen_stubs::tables::Tables;
@@ -29,7 +29,7 @@ pub fn tables() -> &'static Tables {
     T.get_or_init(|| Box::leak(Box::new(Tables::base().finish(registry().modules.iter().filter_map(|m| m.stubs).map(|f| f()).collect()))))
 }
 
-pub fn try_kinds(args: &[&str], sets: &[(&str, &str)], thread: &[(i64, &str)]) -> Result<Vec<(Where, Kind)>, Waits> {
+pub fn kinds(args: &[&str], sets: &[(&str, &str)], thread: &[(i64, &str)]) -> Vec<(Where, Kind)> {
     let mut ov = Override::new("f", 1, "eax");
     ov.args = args.iter().map(|a| (*a).to_owned()).collect();
     ov.globals = sets.iter().map(|(g, k)| ((*g).to_owned(), (*k).to_owned())).collect();
@@ -37,6 +37,3 @@ pub fn try_kinds(args: &[&str], sets: &[(&str, &str)], thread: &[(i64, &str)]) -
     parse_args(registry(), tables(), &ov, "x.toml", &HashMap::from([("g".to_owned(), G)]))
 }
 
-pub fn kinds(args: &[&str], sets: &[(&str, &str)], thread: &[(i64, &str)]) -> Vec<(Where, Kind)> {
-    try_kinds(args, sets, thread).unwrap_or_else(|w| panic!("waits on {}", w.0))
-}

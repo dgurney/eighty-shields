@@ -23,7 +23,6 @@ use civ3_gen_config::overrides::{self as ov_toml, Override, Overrides};
 use civ3_gen_config::registers;
 use civ3_gen_stubs::consts::*;
 use civ3_gen_stubs::guest::{answer_problem, answer_sites_init, answer_sites_table, guest_snippet, Guest};
-use civ3_gen_stubs::owners;
 use civ3_gen_stubs::tables::{process_files, Tables};
 use civ3_gen_world::cx::Places;
 use civ3_gen_world::{files, world};
@@ -94,38 +93,6 @@ pub fn set_registry(reg: &'static Registry) {
     let _ = REGISTRY.set(reg);
 }
 
-/// A test that can't be made yet: the Python module it waits on and why.
-#[derive(Clone, Debug)]
-pub struct Waited {
-    pub module: &'static str,
-    pub what: String,
-    /// The tests it stands for, 0 where not known (a dedicated group's).
-    pub tests: usize,
-}
-
-/// The modules all of an override's kinds wait on: the first that `parse_args` met is one,
-/// and a stub of another module may show up once these are ported.
-fn kind_owners(reg: &Registry, tables: &Tables, ov: &Override) -> Vec<&'static str> {
-    let mut out = Vec::new();
-    let args = ov.args.iter().map(|a| a.rsplit_once('=').map_or(a.as_str(), |x| x.1));
-    let globals = ov.globals.iter().map(|g| g.1.as_str());
-    let thread = ov.thread.iter().map(|t| t.1.as_str());
-    for text in args.chain(globals).chain(thread) {
-        if let Err(w) = parse_kind(reg, tables, text) {
-            if !out.contains(&w.0) {
-                out.push(w.0);
-            }
-        }
-    }
-    out
-}
-
-impl From<crate::kinds::Waits> for Waited {
-    fn from(w: crate::kinds::Waits) -> Waited {
-        Waited { module: w.0, what: "a kind".to_owned(), tests: 0 }
-    }
-}
-
 /// `prepare`'s results.
 pub struct Prepared {
     pub closure: Vec<i64>,
@@ -170,7 +137,6 @@ pub struct Gen<'a> {
     recompiled: HashMap<u32, String>,
     entry_names: HashMap<u32, String>,
     entry_constants: HashMap<u32, Vec<i64>>,
-    pub waits: Vec<(String, Waited)>,
 }
 
 /// generate's results.
@@ -181,8 +147,6 @@ pub struct Generated {
     /// copy label -> C++ name of a recompiled function overrides.toml names.
     pub named: HashMap<String, String>,
     pub header: String,
-    /// (function, what it waits on): not made.
-    pub waits: Vec<(String, Waited)>,
     pub masked: Vec<i64>,
     /// Where each named global is: (start, size, name), for the report.
     pub places: Vec<(i64, i64, String)>,
@@ -265,9 +229,9 @@ impl<'a> Gen<'a> {
         snip
     }
 
-    fn info(&mut self, f: i64) -> Result<Arc<FunctionInfo>, Waited> {
+    fn info(&mut self, f: i64) -> Arc<FunctionInfo> {
         if let Some(i) = self.infos.get(&f) {
-            return Ok(i.clone());
+            return i.clone();
         }
         let func = self.function(f);
         let (prog, image) = (self.prog, &self.image);
@@ -278,14 +242,14 @@ impl<'a> Gen<'a> {
         seal(prog, func, &mut info);
         let info = Arc::new(info);
         self.infos.insert(f, info.clone());
-        Ok(info)
+        info
     }
 
     /// `prepare`: the functions `roots` call, copied or stubbed. `own` are stubs of a
     /// dedicated test's own (entry -> tag and guest), of functions that only its tests
     /// reach, for which it sets up a world (flc.py). `globals` are the override's, for
     /// its import calls.
-    pub fn prepare(&mut self, roots: &[i64], name: &str, globals: &[(String, String)], own: &[(i64, String, Guest)]) -> Result<Prepared, Waited> {
+    pub fn prepare(&mut self, roots: &[i64], name: &str, globals: &[(String, String)], own: &[(i64, String, Guest)]) -> Prepared {
         let tables = self.tables;
         let own_of = |f: i64| own.iter().find(|o| o.0 == f);
         let is_stub = |f: i64| tables.stubs.contains(&f);
@@ -309,9 +273,9 @@ impl<'a> Gen<'a> {
             }
         }
         let copied: Vec<i64> = closure.iter().copied().filter(|f| !stubbed(*f)).collect();
-        let imports = self.import_calls(name, globals, &copied)?;
+        let imports = self.import_calls(name, globals, &copied);
         for f in &copied {
-            self.info(*f)?;
+            self.info(*f);
         }
         // A function that its callers only tail-jump to returns from them through its
         // return address, as in the game.
@@ -354,7 +318,7 @@ impl<'a> Gen<'a> {
                     Some((_, tag, g)) => (tag.clone(), g.clone()),
                     None => {
                         let tag = tables.stubs.get(f).unwrap().clone();
-                        let g = tables.game_stubs.get(&tag).cloned().ok_or_else(|| Waited { module: owners::game_stub(&tag), what: format!("stub {tag}"), tests: 0 })?;
+                        let g = tables.game_stubs.get(&tag).cloned().unwrap_or_else(|| panic!("no game stub {tag}"));
                         (tag, g)
                     }
                 };
@@ -400,14 +364,14 @@ impl<'a> Gen<'a> {
             let hex: String = n.bytes().map(|b| format!("{b:02x}")).collect();
             let own = has_test_import(tables, name, &n);
             let label_ = if own { format!("I_{name}_{hex}") } else { format!("I_{hex}") };
-            let g = tables.import_stub(name, &n, &self.globals_at).ok_or_else(|| Waited { module: owners::import_stub(&n), what: format!("import {n}"), tests: 0 })?;
+            let g = tables.import_stub(name, &n, &self.globals_at).unwrap_or_else(|| panic!("no stub of the import {n}"));
             stub_of.push((n, self.guest(&label_, &g)));
         }
-        Ok(Prepared { closure, copied, imports, stub_of })
+        Prepared { closure, copied, imports, stub_of }
     }
 
     /// See [`import_calls`].
-    fn import_calls(&self, name: &str, globals: &[(String, String)], funcs: &[i64]) -> Result<OrdMap<i64, String>, Waited> {
+    fn import_calls(&self, name: &str, globals: &[(String, String)], funcs: &[i64]) -> OrdMap<i64, String> {
         import_calls(self.prog, self.tables, name, globals, funcs)
     }
 
@@ -452,7 +416,7 @@ impl<'a> Gen<'a> {
 /// [edx+0x114]`, a vtable's slot). Switch tables are copied with their function
 /// (gen_funcs.function_info); tail jumps through the sound DLL export table use the
 /// audio world's initialized callback slots. Other global jumps would need the game.
-pub fn import_calls(prog: &Program, tables: &Tables, name: &str, globals: &[(String, String)], funcs: &[i64]) -> Result<OrdMap<i64, String>, Waited> {
+pub fn import_calls(prog: &Program, tables: &Tables, name: &str, globals: &[(String, String)], funcs: &[i64]) -> OrdMap<i64, String> {
     let audio = |g: &str| globals.iter().find(|(n, _)| n == g).map(|(_, k)| k.as_str());
     let mut out = OrdMap::default();
     for f in funcs {
@@ -487,16 +451,14 @@ pub fn import_calls(prog: &Program, tables: &Tables, name: &str, globals: &[(Str
                     }
                     let Some(imp) = prog.import_at(disp as u32) else { continue };
                     if !tables.import_stubs.contains(&imp.name) && !has_test_import(tables, name, &imp.name) {
-                        let module = owners::import_stub(&imp.name);
-                        assert!(module != "gen_overrides", "override {name}: {f:08x} calls {}!{}, which has no stub", imp.dll, imp.name);
-                        return Err(Waited { module, what: format!("{}!{}", imp.dll, imp.name), tests: 0 });
+                        panic!("override {name}: {f:08x} calls {}!{}, which has no stub", imp.dll, imp.name);
                     }
                     out.insert(imp.iat as i64, imp.name.clone());
                 }
             }
         }
     }
-    Ok(out)
+    out
 }
 
 /// `root_copy`: the copy of a dedicated test's root `va` that its driver calls: at
@@ -791,7 +753,6 @@ pub fn generate(reg: &'static Registry, tables: &'static Tables, prog: &Program,
         recompiled,
         entry_names,
         entry_constants,
-        waits: Vec::new(),
     };
     let mut tests: Vec<Test> = Vec::new();
     let order: Vec<(bool, u32)> = g.game.sorted().map(|ov| (true, ov.entry)).chain(g.test_only.sorted().map(|ov| (false, ov.entry))).collect();
@@ -803,23 +764,12 @@ pub fn generate(reg: &'static Registry, tables: &'static Tables, prog: &Program,
             continue;
         }
         let path = if is_game { &toml_path } else { &test_toml_path };
-        match override_tests(&mut g, &ov, path, &named_places, &all_names, &noreturn) {
-            Ok(made) => add(&mut tests, made),
-            Err(mut w) => {
-                let mut owners = kind_owners(reg, tables, &ov);
-                if !owners.contains(&w.module) {
-                    owners.insert(0, w.module);
-                }
-                w.what = format!("{} ({})", owners.join(","), w.what);
-                w.tests = 2 * ov.precision.len();
-                g.waits.push((ov.name.clone(), w));
-            }
-        }
+        let made = override_tests(&mut g, &ov, path, &named_places, &all_names, &noreturn);
+        add(&mut tests, made);
     }
     if dedicated_on("sequence") {
-        if let Err(w) = crate::sequence::sequence_tests(&mut g).map(|made| add(&mut tests, made)) {
-            g.waits.push(("sequence".to_owned(), w));
-        }
+        let made = crate::sequence::sequence_tests(&mut g);
+        add(&mut tests, made);
     }
     // dcl, heap, flc, text, pcx, in Python's order: each makes tests whichever others
     // are made.
@@ -827,10 +777,8 @@ pub fn generate(reg: &'static Registry, tables: &'static Tables, prog: &Program,
         if !dedicated_on(group) {
             continue;
         }
-        match reg.dedicated(group) {
-            Some(d) => add(&mut tests, (d.make)(&mut g)),
-            None => g.waits.push((group.to_owned(), Waited { module: group, what: "its dedicated test".to_owned(), tests: 0 })),
-        }
+        let d = reg.dedicated(group).unwrap_or_else(|| panic!("no module makes the {group} test"));
+        add(&mut tests, (d.make)(&mut g));
     }
     // Every state starts from the image's initialised data (ImageData).
     for t in &mut tests {
@@ -838,7 +786,7 @@ pub fn generate(reg: &'static Registry, tables: &'static Tables, prog: &Program,
     }
     let places = g.globals_at.iter().map(|(n, a)| (*a, g.names.sizes.get(n).copied().unwrap_or(4), n.clone())).collect();
     let image = g.image.spans.iter().map(|(a, data)| (game_place(*a), data.clone())).collect();
-    Generated { tests, hand_written: g.hand_written, named: g.named, header, waits: g.waits, masked, places, image }
+    Generated { tests, hand_written: g.hand_written, named: g.named, header, masked, places, image }
 }
 
 /// `resolve`: generate's functions (copy label -> C++ name) by the entries of the
@@ -882,18 +830,12 @@ fn add(tests: &mut Vec<Test>, made: Vec<Test>) {
     }));
 }
 
-fn override_tests(g: &mut Gen, ov: &Override, path: &Path, named_places: &HashMap<i64, i64>, all_names: &HashMap<String, i64>, noreturn: &Arc<HashSet<u32>>) -> Result<Vec<Test>, Waited> {
+fn override_tests(g: &mut Gen, ov: &Override, path: &Path, named_places: &HashMap<i64, i64>, all_names: &HashMap<String, i64>, noreturn: &Arc<HashSet<u32>>) -> Vec<Test> {
     let (reg, tables, prog) = (g.reg, g.tables, g.prog);
     let img = &prog.img;
     let va = ov.entry as i64;
     let path_text = path.to_string_lossy();
-    // make_args' statements for one function by its name, whatever its kinds.
-    for (name, slot, module) in [("city_at", "map_cities", "ui"), ("main_screen_right_click_tile", "map_cities", "ui"), ("game_city_site_ok", "city_sites", "city_sites"), ("city_sell_replaced", "sell_replaced", "unit_move")] {
-        if ov.name == name && !reg.modules.iter().flat_map(|m| m.hooks.iter()).any(|h| h.slot == slot) {
-            return Err(Waited { module, what: format!("the statement of make_args at {slot}"), tests: 0 });
-        }
-    }
-    let args_ = parse_args(reg, tables, ov, &path_text, &g.globals_at)?;
+    let args_ = parse_args(reg, tables, ov, &path_text, &g.globals_at);
     let has = |p: &dyn Fn(&Kind) -> bool| args_.iter().any(|(_, k)| p(k));
     let entries = |names: &[&str]| -> Vec<i64> { names.iter().map(|n| *all_names.get(*n).unwrap_or_else(|| panic!("override {}: no function {n}", ov.name))).collect() };
     // printf's and scanf's table of conversions holds the copies of the functions it
@@ -916,7 +858,7 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path, named_places: &HashMa
             roots.push(*f);
         }
     }
-    let p = g.prepare(&roots, &ov.name, &ov.globals, &[])?;
+    let p = g.prepare(&roots, &ov.name, &ov.globals, &[]);
     // The callbacks: of the kinds, of a command world, of the import stubs and of the
     // game stubs reached, sorted.
     let mut wanted: Vec<&'static str> = Vec::new();
@@ -924,14 +866,14 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path, named_places: &HashMa
         k.callbacks(&mut wanted);
     }
     if COMMAND_WORLDS.contains(&ov.name.as_str()) {
-        parse_kind(reg, tables, "command-unit")?.callbacks(&mut wanted);
+        parse_kind(reg, tables, "command-unit").callbacks(&mut wanted);
     }
     for (n, _) in &p.stub_of {
         wanted.extend(tables.import_stub(&ov.name, n, &g.globals_at).unwrap().callbacks.iter().map(|c| crate::kinds::intern(c)));
     }
     for f in &p.closure {
         if let Some(n) = tables.stubs.get(f) {
-            let gs = tables.game_stubs.get(n).ok_or_else(|| Waited { module: owners::game_stub(n), what: format!("stub {n}"), tests: 0 })?;
+            let gs = tables.game_stubs.get(n).unwrap_or_else(|| panic!("no game stub {n}"));
             wanted.extend(gs.callbacks.iter().map(|c| crate::kinds::intern(c)));
         }
     }
@@ -939,7 +881,7 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path, named_places: &HashMa
     wanted.dedup();
     let mut callbacks: Vec<(&'static str, Snip)> = Vec::with_capacity(wanted.len());
     for n in &wanted {
-        let c = tables.callbacks.get(&(*n).to_owned()).ok_or_else(|| Waited { module: owners::callback(n), what: format!("callback {n}"), tests: 0 })?;
+        let c = tables.callbacks.get(&(*n).to_owned()).unwrap_or_else(|| panic!("no callback {n}"));
         callbacks.push((*n, g.guest(&format!("C_{n}"), c)));
     }
     let audio_roots: Vec<i64> = slot_methods.iter().find(|s| s.0 == "audio").unwrap().2.clone();
@@ -1171,5 +1113,5 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path, named_places: &HashMa
         out.push(variant);
         out.push(test);
     }
-    Ok(out)
+    out
 }

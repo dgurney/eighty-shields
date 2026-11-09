@@ -1,7 +1,6 @@
 //! gen_overrides.parse_kind and parse_args: what overrides.toml's argument
 //! kinds mean, and the edge values of the numeric ones.
 
-use crate::owners::KIND_OWNERS;
 use crate::registry::Registry;
 use civ3_gen::args::{Kind, Where};
 use civ3_gen::harness::M32;
@@ -278,14 +277,8 @@ pub fn parse_int(v: &str) -> i64 {
     if neg { -n } else { n }
 }
 
-/// Why a kind can't be made: a config error is a panic, a module that isn't
-/// ported is this.
-#[derive(Debug, Clone)]
-pub struct Waits(pub &'static str);
-
-/// parse_kind: the kind `text` names. A kind of a module not yet ported is
-/// `Err(Waits(module))`.
-pub fn parse_kind(reg: &Registry, tables: &Tables, text: &str) -> Result<Kind, Waits> {
+/// parse_kind: the kind `text` names. One that nothing makes is an error in the toml.
+pub fn parse_kind(reg: &Registry, tables: &Tables, text: &str) -> Kind {
     let text: &'static str = intern(text);
     let (base, param) = text.split_once(':').unwrap_or((text, ""));
     let base = intern(base);
@@ -296,7 +289,7 @@ pub fn parse_kind(reg: &Registry, tables: &Tables, text: &str) -> Result<Kind, W
         if !(1..=BUFFER_MAX).contains(&n) {
             refuse();
         }
-        return Ok(Kind { n, ..k(base) });
+        return Kind { n, ..k(base) };
     }
     if matches!(base, "pointer" | "pointer-or-null" | "zeros") && !param.is_empty() {
         let (size, option) = param.split_once(':').unwrap_or((param, ""));
@@ -304,17 +297,17 @@ pub fn parse_kind(reg: &Registry, tables: &Tables, text: &str) -> Result<Kind, W
         if !(n > 0 && n <= ARRAY_MAX) || !matches!(option, "" | "whole") || (!option.is_empty() && base == "zeros") {
             refuse();
         }
-        return Ok(Kind { n, whole: !option.is_empty(), ..k(base) });
+        return Kind { n, whole: !option.is_empty(), ..k(base) };
     }
     if base == "onexit" && param.is_empty() {
-        return Ok(Kind { guests: objects::FUNCTIONS.iter().map(|g| (*g, None)).collect(), ..k(base) });
+        return Kind { guests: objects::FUNCTIONS.iter().map(|g| (*g, None)).collect(), ..k(base) };
     }
     if base == "count" && param == "reads" {
-        return Ok(Kind { reads: true, ..k(base) });
+        return Kind { reads: true, ..k(base) };
     }
     // only-of: a one-of whose random states take no other value either (n).
     if matches!(base, "map-x" | "map-y" | "tile-index") && matches!(param, "off" | "none") {
-        return Ok(Kind { n: if param == "off" { 1 } else { 2 }, ..k(base) });
+        return Kind { n: if param == "off" { 1 } else { 2 }, ..k(base) };
     }
     // span:<lo>,<hi>: a number the game gives from lo to hi, both included.
     if base == "span" && !param.is_empty() {
@@ -323,16 +316,16 @@ pub fn parse_kind(reg: &Registry, tables: &Tables, text: &str) -> Result<Kind, W
         if !(-0x80000000 <= lo && lo <= hi && hi <= 0x7FFFFFFF) {
             refuse();
         }
-        return Ok(Kind { values: vec![lo, hi], ..k(base) });
+        return Kind { values: vec![lo, hi], ..k(base) };
     }
     if matches!(base, "one-of" | "only-of") && !param.is_empty() {
         let values = param.split(',').map(|v| parse_int(v) & M32).collect();
-        return Ok(Kind { values, n: (base == "only-of") as i64, ..k("one-of") });
+        return Kind { values, n: (base == "only-of") as i64, ..k("one-of") };
     }
     // A map of tiles without callbacks for its tiles has its own vtable's lookup
     // all the same.
     if base == "map-tiles" && param.is_empty() {
-        return Ok(Kind { guests: vec![("map_record", None)], ..k(base) });
+        return Kind { guests: vec![("map_record", None)], ..k(base) };
     }
     if base == "map-world" && param.is_empty() {
         let guests = [
@@ -347,67 +340,64 @@ pub fn parse_kind(reg: &Registry, tables: &Tables, text: &str) -> Result<Kind, W
             "tile_set_terrain",
             "tile_terrain_rule",
         ];
-        return Ok(Kind { guests: guests.iter().map(|g| (*g, None)).collect(), ..k(base) });
+        return Kind { guests: guests.iter().map(|g| (*g, None)).collect(), ..k(base) };
     }
     if let Some((m, d)) = reg.kinds.get(base) {
         if d.param || param.is_empty() {
             let guests = reg.modules[*m].kind_guests.map_or_else(|| d.guests.to_vec(), |f| f(text));
-            return Ok(Kind { guests, ..k(base) });
+            return Kind { guests, ..k(base) };
         }
     }
     if base == "tile-io" && param.is_empty() {
-        return Ok(Kind { guests: objects::TILE_IO_GUESTS.iter().map(|(g, o)| (*g, Some(*o))).collect(), ..k(base) });
+        return Kind { guests: objects::TILE_IO_GUESTS.iter().map(|(g, o)| (*g, Some(*o))).collect(), ..k(base) };
     }
     if base == "player" && param.is_empty() {
-        return Ok(Kind { guests: civ3_gen_world::players::GUESTS.iter().map(|(g, o)| (*g, Some(*o))).collect(), ..k(base) });
+        return Kind { guests: civ3_gen_world::players::GUESTS.iter().map(|(g, o)| (*g, Some(*o))).collect(), ..k(base) };
     }
     if matches!(base, "player-buffer" | "player-records" | "player-count") && param.is_empty() {
-        return Ok(k(base));
+        return k(base);
     }
     if base == "unit" && param.is_empty() {
-        return Ok(Kind { guests: objects::UNIT_GUESTS.iter().map(|(g, o)| (*g, Some(*o))).collect(), ..k(base) });
+        return Kind { guests: objects::UNIT_GUESTS.iter().map(|(g, o)| (*g, Some(*o))).collect(), ..k(base) };
     }
     if base == "city" && param.is_empty() {
-        return Ok(Kind { guests: objects::CITY_GUESTS.iter().map(|(g, o)| (*g, Some(*o))).collect(), ..k(base) });
-    }
-    if let Some(m) = owner_of(base).filter(|_| !reg.numeric.contains_key(base)) {
-        return Err(Waits(m));
+        return Kind { guests: objects::CITY_GUESTS.iter().map(|(g, o)| (*g, Some(*o))).collect(), ..k(base) };
     }
     if combined(reg, base).is_some() && param.is_empty() {
-        return Ok(k(base));
+        return k(base);
     }
     let numeric = numeric_edges(reg, base).is_some();
     if numeric || edge_turns(base).is_some() && !matches!(base, "callback" | "callback-or-null" | "object" | "id-slots" | "tile") {
         if !param.is_empty() {
             refuse();
         }
-        return Ok(k(base));
+        return k(base);
     }
     if base == "rand-hit" {
         let n = parse_int(param);
         if !(1..=0x8000).contains(&n) {
             refuse();
         }
-        return Ok(Kind { n, ..k(base) });
+        return Kind { n, ..k(base) };
     }
     if base == "player-id" && param.is_empty() {
-        return Ok(Kind { values: vec![0, 31], ..k(base) });
+        return Kind { values: vec![0, 31], ..k(base) };
     }
     if matches!(base, "enum" | "records") {
         let n = parse_int(param);
         if !(1..=ENUM_MAX).contains(&n) {
             refuse();
         }
-        return Ok(Kind { n, ..k(base) });
+        return Kind { n, ..k(base) };
     }
     if matches!(base, "callback" | "callback-or-null") {
         if !tables.callbacks.contains(&param.to_owned()) {
-            return callback_waits(param);
+            panic!("no callback {param}");
         }
-        return Ok(Kind { guests: vec![(intern(param), None)], ..k(base) });
+        return Kind { guests: vec![(intern(param), None)], ..k(base) };
     }
     if base == "tile" && param.is_empty() {
-        return Ok(k(base));
+        return k(base);
     }
     if matches!(base, "object" | "vtable" | "id-slots" | "tile" | "map-tiles") {
         let mut guests: Vec<(&'static str, Option<i64>)> = Vec::new();
@@ -429,7 +419,7 @@ pub fn parse_kind(reg: &Registry, tables: &Tables, text: &str) -> Result<Kind, W
                     refuse();
                 }
                 if !tables.callbacks.contains(&g.to_owned()) {
-                    return callback_waits(g);
+                    panic!("no callback {g}");
                 }
                 guests.push((intern(g), Some(o)));
             }
@@ -438,48 +428,35 @@ pub fn parse_kind(reg: &Registry, tables: &Tables, text: &str) -> Result<Kind, W
         if base == "map-tiles" {
             guests.push(("map_record", None));
         }
-        return Ok(Kind { guests, n, ..k(base) });
+        return Kind { guests, n, ..k(base) };
     }
     if base == "table" {
         let (n, entry) = param.split_once(':').unwrap_or_else(|| refuse());
         let n = parse_int(n);
-        let entry = parse_kind(reg, tables, entry)?;
+        let entry = parse_kind(reg, tables, entry);
         if !(1..=TABLE_MAX).contains(&n) || !is_dword_kind(entry.base) {
             refuse();
         }
-        return Ok(Kind { n, entry: Some(Box::new(entry)), ..k(base) });
+        return Kind { n, entry: Some(Box::new(entry)), ..k(base) };
     }
     if matches!(base, "stdio-world" | "cfltcvt-table" | "count-out") && param.is_empty() {
-        return Ok(k(base));
+        return k(base);
     }
     if base == "image" {
         if param.is_empty() {
-            return Ok(Kind { span: None, ..k(base) });
+            return Kind { span: None, ..k(base) };
         }
         if param == "strings" {
-            return Ok(Kind { span: None, strings: true, ..k(base) });
+            return Kind { span: None, strings: true, ..k(base) };
         }
         let (lo, hi) = param.split_once(':').unwrap_or_else(|| refuse());
         let span = (parse_int(lo), parse_int(hi));
         if !(0 < span.1 - span.0 && span.1 - span.0 <= IMAGE_MAX) {
             refuse();
         }
-        return Ok(Kind { span: Some(span), ..k(base) });
+        return Kind { span: Some(span), ..k(base) };
     }
     refuse()
-}
-
-/// A callback that core has no body of: its module's, or a mistake in the toml.
-fn callback_waits(name: &str) -> Result<Kind, Waits> {
-    match civ3_gen_stubs::owners::callback(name) {
-        "gen_overrides" => panic!("no callback {name}"),
-        m => Err(Waits(m)),
-    }
-}
-
-/// The Python module of a kind no registered module has.
-fn owner_of(base: &str) -> Option<&'static str> {
-    KIND_OWNERS.iter().find(|(k, _)| *k == base).map(|(_, m)| *m)
 }
 
 /// parse_args: (where, kind) per argument, global and thread field an override
@@ -490,7 +467,7 @@ pub fn parse_args(
     ov: &civ3_gen_config::overrides::Override,
     path: &str,
     globals_at: &std::collections::HashMap<String, i64>,
-) -> Result<Vec<(Where, Kind)>, Waits> {
+) -> Vec<(Where, Kind)> {
     let mut out: Vec<(Where, String)> = Vec::new();
     const X87_ARGS: [&str; 2] = ["st0", "cw"];
     for a in &ov.args {
@@ -514,7 +491,7 @@ pub fn parse_args(
     }
     let mut parsed = Vec::with_capacity(out.len());
     for (w, text) in out {
-        let k = parse_kind(reg, tables, &text)?;
+        let k = parse_kind(reg, tables, &text);
         // Tables and the image's data are globals' own; thread fields are dwords.
         if matches!(k.base, "table" | "image" | "stdio-world" | "onexit" | "cfltcvt-table" | "vtable") && !matches!(w, Where::Global(_)) {
             panic!("{path}: [{}] has the kind {text:?}, which only a global can have", ov.name);
@@ -578,5 +555,5 @@ pub fn parse_args(
             panic!("{path}: [{n}] has {what} in a global");
         }
     }
-    Ok(parsed)
+    parsed
 }

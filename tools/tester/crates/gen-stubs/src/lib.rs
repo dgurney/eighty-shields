@@ -12,6 +12,6 @@ pub mod helpers;
 mod import_stubs;
 pub mod late;
 pub mod marks;
-pub mod owners;
+pub mod stub_entries;
 pub mod tables;
 pub mod test_imports;

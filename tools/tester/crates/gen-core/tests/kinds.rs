@@ -6,11 +6,11 @@ mod common;
 
 use civ3_gen::args::Where;
 use civ3_gen_core::kinds::edges;
-use common::{G, kinds, registry, try_kinds};
+use common::{G, kinds, registry};
 use std::panic::catch_unwind;
 
 fn refusal(args: &'static [&'static str], sets: &'static [(&'static str, &'static str)], thread: &'static [(i64, &'static str)]) -> String {
-    let raised = catch_unwind(|| try_kinds(args, sets, thread).is_ok()).expect_err("refused");
+    let raised = catch_unwind(|| kinds(args, sets, thread)).expect_err("refused");
     raised.downcast_ref::<String>().cloned().or_else(|| raised.downcast_ref::<&str>().map(|s| (*s).to_owned())).expect("a message")
 }
 

@@ -4,7 +4,7 @@
 //! a handle that one's _file; the others are as in make_args. The functions
 //! overrides.toml does not list as hand-written are left out.
 
-use crate::generate::{Gen, Waited};
+use crate::generate::Gen;
 use crate::kinds::parse_kind;
 use crate::make_args::{make_args, numeric, NumericFns, Spec};
 use civ3_gen::args::Kind;
@@ -444,13 +444,13 @@ fn sequence_ops(rng: &mut Random, lay: &mut Layout, st: &mut State, w: &mut file
 /// The call sequence's two tests, of the recompiled functions and of the hand-written
 /// ones (its variant), against the same runs of the originals, if overrides.toml lists
 /// any of its functions as hand-written.
-pub fn sequence_tests(core: &mut Gen) -> Result<Vec<Test>, Waited> {
+pub fn sequence_tests(core: &mut Gen) -> Vec<Test> {
     let seq: Vec<(&'static str, i64)> = SEQUENCE.iter().filter_map(|(n, _)| core.hand_written_entry(n).map(|va| (*n, va))).collect();
     if seq.is_empty() {
-        return Ok(Vec::new());
+        return Vec::new();
     }
     let vas: Vec<i64> = seq.iter().map(|s| s.1).collect();
-    let p = core.prepare(&vas, "sequence", &[], &[])?;
+    let p = core.prepare(&vas, "sequence", &[], &[]);
     assert!(!p.copied.iter().any(|f| core.infos[f].has_x87), "the call sequence's functions use the x87, which its tests do not set up");
     let init = core.init_of(&p.copied);
     let slots = core.slots_of(&p);
@@ -476,7 +476,7 @@ pub fn sequence_tests(core: &mut Gen) -> Result<Vec<Test>, Waited> {
     let names: Vec<&'static str> = seq.iter().map(|s| s.0).collect();
     static KINDS: OnceLock<Vec<(&'static str, Vec<Kind>)>> = OnceLock::new();
     let (reg, tables) = (core.reg, core.tables);
-    let all = KINDS.get_or_init(|| SEQUENCE.iter().map(|(n, ks)| (*n, ks.iter().map(|k| parse_kind(reg, tables, k).unwrap()).collect())).collect());
+    let all = KINDS.get_or_init(|| SEQUENCE.iter().map(|(n, ks)| (*n, ks.iter().map(|k| parse_kind(reg, tables, k)).collect())).collect());
     let kinds: Vec<Vec<Kind>> = names.iter().map(|n| all.iter().find(|(m, _)| m == n).unwrap().1.clone()).collect();
     let fns = Arc::new(core.numeric_fns());
     let mut spec = Spec::new(Vec::new(), core.globals_at.clone());
@@ -525,5 +525,5 @@ pub fn sequence_tests(core: &mut Gen) -> Result<Vec<Test>, Waited> {
     variant.desc = format!("hand-written {at}");
     variant.variant_of = Some(1);
     variant.redirect = originals.into_iter().zip(own).collect();
-    Ok(vec![variant, test])
+    vec![variant, test]
 }

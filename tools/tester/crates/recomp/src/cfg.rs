@@ -119,7 +119,7 @@ pub enum Kind {
 }
 
 impl Kind {
-    /// The order of testlift's dump.
+    /// Its place in `civ3_gen::program`'s table of kinds.
     pub fn index(self) -> u32 {
         self as u32
     }

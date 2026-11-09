@@ -6,7 +6,6 @@ pub mod generate;
 pub mod heap;
 pub mod kinds;
 pub mod make_args;
-pub mod owners;
 pub mod reached;
 pub mod registry;
 pub mod relocation;

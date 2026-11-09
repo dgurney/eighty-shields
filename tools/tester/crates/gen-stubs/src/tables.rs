@@ -10,7 +10,7 @@ use crate::guest::*;
 use crate::helpers::*;
 use crate::late::POLICY_UI_STUBS;
 use crate::marks::*;
-use crate::owners;
+use crate::stub_entries;
 use crate::test_imports;
 
 /// An import stub of a test: as it is, or made of the places of the named globals.
@@ -56,8 +56,6 @@ pub struct Tables {
     pub test_import_stubs: OrdMap<String, OrdMap<String, ImportStub>>,
     /// GENERIC_CALLBACKS, sorted: those generic_check wraps. A set in Python, only asked of.
     pub generic_callbacks: Vec<String>,
-    /// The Python modules that have contributed.
-    pub contributed: Vec<&'static str>,
 }
 
 fn take<T>(c: &mut [Contribution], module: &str, field: fn(&mut Contribution) -> &mut Vec<T>) -> Option<Vec<T>> {
@@ -141,11 +139,9 @@ impl Tables {
         t
     }
 
-    /// The rest of the module level, with `contributions` joined where Python joins each. An
-    /// entry whose final value is an uncontributed module's is left out: what `owner` names.
+    /// The rest of the tables, with `contributions` joined each at its place.
     pub fn finish(mut self, contributions: Vec<Contribution>) -> Tables {
         let mut c = contributions;
-        self.contributed = c.iter().map(|c| c.module).collect();
         // heap's import_stubs() is in TEST_IMPORT_STUBS's literal, which is before all of these.
         self.join_test_imports(&mut c, "heap");
         self.join_callbacks(&mut c, "ui.engine_windows");
@@ -223,7 +219,7 @@ impl Tables {
         self.join_imports(&mut c, "ui.engine_movies");
         self.join_game_stubs(&mut c, "ui.engine_movies");
         self.join_game_stubs(&mut c, "ui.engine_window_parts");
-        self.stubs_list(owners::STUB_ENTRIES_ENGINE_WINDOW_PARTS);
+        self.stubs_list(stub_entries::ENGINE_WINDOW_PARTS);
         self.stubs_list(&[
             (0x00626980, "pump_keyboard"), (0x006269e0, "pump_mouse"),
         ]);
@@ -259,7 +255,7 @@ impl Tables {
         self.join_game_stubs(&mut c, "ui.drawing");
         self.game("sprite_construct", drawing::sprite_construct());
         self.join_game_stubs(&mut c, "ui.engine_surface_text");
-        self.stubs_list(owners::STUB_ENTRIES_ENGINE_SURFACE_TEXT);
+        self.stubs_list(stub_entries::ENGINE_SURFACE_TEXT);
         self.game("atexit", g(1, l(&["xor eax, eax", "ret"])).game().returns(answers::one_of(&[0],
             "the CRT records the destructor for process exit")));
         self.stub(0x0064a46e, "atexit");
@@ -324,39 +320,7 @@ impl Tables {
                 panic!("{} contributes what the Python's module level does not join", c.module);
             }
         }
-        self.leave_out_waiting();
         self
-    }
-
-    fn waits(&self, owner: &str) -> bool {
-        !self.contributed.iter().any(|m| *m == owner)
-    }
-
-    /// Drops the entries whose final value belongs to a module that has not contributed: they
-    /// still hold what the core wrote before the module's write, or nothing.
-    fn leave_out_waiting(&mut self) {
-        let waits = |t: &Tables, table: &[(&str, &str)], name: &str| {
-            table.iter().any(|(k, owner)| *k == name && t.waits(owner))
-        };
-        let keep = |t: &Tables, map: &OrdMap<String, Guest>, table: &[(&str, &str)]| {
-            let mut out = OrdMap::default();
-            for (name, g) in map.iter() {
-                if !waits(t, table, name) {
-                    out.insert(name.clone(), g.clone());
-                }
-            }
-            out
-        };
-        self.game_stubs = keep(self, &self.game_stubs, owners::GAME_STUBS);
-        self.callbacks = keep(self, &self.callbacks, owners::CALLBACKS);
-        self.import_stubs = keep(self, &self.import_stubs, owners::IMPORT_STUBS);
-        let mut tests = OrdMap::default();
-        for (test, own) in self.test_import_stubs.iter() {
-            if !waits(self, owners::TEST_IMPORT_STUBS, test) {
-                tests.insert(test.clone(), own.clone());
-            }
-        }
-        self.test_import_stubs = tests;
     }
 
     /// `import_stubs(ov, places)`'s answer for one import: the test's own, else the common one.

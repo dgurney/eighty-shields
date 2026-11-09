@@ -7,7 +7,6 @@ members = [
     "crates/gen-checks",
     "crates/gen-world",
     "crates/gen-core",
-    "crates/gen-all",
     "crates/gen-rules",
     "crates/gen-maps",
     "crates/gen-files",

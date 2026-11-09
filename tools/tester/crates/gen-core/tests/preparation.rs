@@ -5,57 +5,31 @@ mod common;
 
 use civ3_gen::harness::{ABS, ABS_SIZE, IMAGE_BASE, Snippet, game_place};
 use civ3_gen::pack::pack;
-use civ3_gen::program::{Image, Program, Section, read_dump};
+use civ3_gen::program::{Block, Function, Image, Kind, NO_TARGET, Program, Section};
 use civ3_gen_config::overrides::{Names, Overrides, check_test_only, load_text};
 use civ3_gen_core::generate::{closure_copies, import_calls, root_copy, sides_possible};
 use civ3_gen_core::relocation::{ImageData, check_fits};
 use common::tables;
+use iced_x86::{Decoder, DecoderOptions};
 use std::collections::HashMap;
 use std::panic::catch_unwind;
 use std::path::Path;
 use std::sync::Arc;
 
-/// A program whose one function is `jmp [slot]` at `site`, as a dump gives it: the block a
-/// computed jump, no switch's.
+/// A program whose one function is `jmp [slot]` at `site`: the block a computed jump, no switch's.
 fn tail_jump(site: u32, slot: u32) -> Program {
-    fn u32_(out: &mut Vec<u8>, v: u32) {
-        out.extend_from_slice(&v.to_le_bytes());
-    }
-    fn text(out: &mut Vec<u8>, s: &str) {
-        u32_(out, s.len() as u32);
-        out.extend_from_slice(s.as_bytes());
-    }
     let base = site & !0xFFF;
     let mut mem = vec![0u8; 0x2000];
     let at = (site - base) as usize;
     mem[at..at + 2].copy_from_slice(&[0xFF, 0x25]);
     mem[at + 2..at + 6].copy_from_slice(&slot.to_le_bytes());
-    let mut out = Vec::new();
-    u32_(&mut out, 1);
-    text(&mut out, "unit.exe");
-    for v in [base, mem.len() as u32, site] {
-        u32_(&mut out, v);
-    }
-    u32_(&mut out, mem.len() as u32);
-    out.extend_from_slice(&mem);
-    u32_(&mut out, 1); // a section of code
-    text(&mut out, ".text");
-    for v in [base, mem.len() as u32, mem.len() as u32, 1, 0] {
-        u32_(&mut out, v);
-    }
-    u32_(&mut out, 0); // imports
-    u32_(&mut out, 0); // names
-    u32_(&mut out, 1); // functions
-    u32_(&mut out, site);
-    u32_(&mut out, 1); // blocks
-    const JMPI: u32 = 6;
-    for v in [site, JMPI, u32::MAX, 1, 0, 0] {
-        u32_(&mut out, v); // start, kind, target, instructions, succs, switch
-    }
-    for _ in 0..5 {
-        u32_(&mut out, 0); // calls, trap reasons, resumes and the exception handlers' two
-    }
-    read_dump(&out).remove(0)
+    let insn = Decoder::with_ip(32, &mem[at..], site as u64, DecoderOptions::NONE).decode();
+    let section = Section { name: ".text".to_owned(), va: base, vsize: mem.len() as u32, raw_size: mem.len() as u32, executable: true, writable: false };
+    let size = mem.len() as i64;
+    let img = Image { base: base as i64, size, entry: site, mem, sections: vec![section], imports: Vec::new() };
+    let block = Block { start: site, kind: Kind::Jmpi, target: NO_TARGET, succs: Vec::new(), switch: Vec::new(), insns: 0..1 };
+    let function = Function { entry: site, blocks: vec![block], calls: Vec::new(), trap_reasons: Vec::new(), resumes: Vec::new(), eh_resumes: Vec::new(), eh_filters: Vec::new() };
+    Program::new("unit.exe", img, HashMap::new(), vec![function], vec![insn], Vec::new(), Vec::new())
 }
 
 fn jumps_ok(site: u32, slot: u32, globals: &[(&str, &str)]) -> bool {
@@ -63,7 +37,6 @@ fn jumps_ok(site: u32, slot: u32, globals: &[(&str, &str)]) -> bool {
     let prog = tail_jump(site, slot);
     match catch_unwind(|| import_calls(&prog, tables(), "sound_export", &globals, &[site as i64])) {
         Ok(calls) => {
-            let calls = calls.unwrap_or_else(|w| panic!("waits on {}", w.module));
             assert!(calls.is_empty());
             true
         }

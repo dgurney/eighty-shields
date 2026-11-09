@@ -2,8 +2,6 @@
 //! reports made from its analyses (docs/ARCHITECTURE.md). The `recomp` binary is
 //! its command line; the tester calls it in-process:
 //!
-//! - [`testlift::dump_programs`] gives the discovery of both binaries, in the bytes
-//!   `recomp dump-programs` writes, which `civ3_gen::program::read_dump` reads;
 //! - [`testlift::discover`] gives one binary's [`cfg::Program`];
 //! - [`testlift::lift_tests`] lifts assembled snippets from a
 //!   [`testlift::LiftRequest`] and gives [`testlift::Lifted`], the warnings with

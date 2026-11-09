@@ -1,9 +1,8 @@
-//! The recompiler's function discovery in the shape the generators ask of it, from
-//! `civ3_recomp` in this process or from its dump (`recomp dump-programs`), and the
+//! The recompiler's function discovery in the shape the generators ask of it, and the
 //! stack depths they ask of it (stack.py, assumptions.Checker).
 
 use crate::harness::mnemonic_name;
-use iced_x86::{Decoder, DecoderOptions, Instruction, InstructionInfoFactory, OpAccess, OpKind, Register as R, FlowControl as F};
+use iced_x86::{Instruction, InstructionInfoFactory, OpAccess, OpKind, Register as R, FlowControl as F};
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
@@ -106,41 +105,10 @@ pub struct Program {
     pub by_entry: HashMap<u32, u32>,
     pub insns: Vec<Instruction>,
     iat: HashMap<u32, u32>,
-    /// cfg.Program.code_pointers, sorted: what indirect calls may reach
-    /// (registers.py). Empty for a dump from before the lists that follow the
-    /// programs.
+    /// The recompiler's code pointers, sorted: what indirect calls may reach.
     pub code_pointers: Vec<u32>,
-    /// `img.exports`' addresses, sorted, with the same dumps' exception.
+    /// The image's exports' addresses, sorted.
     pub exports: Vec<u32>,
-}
-
-struct Reader<'a> {
-    data: &'a [u8],
-    at: usize,
-}
-
-impl<'a> Reader<'a> {
-    fn u32(&mut self) -> u32 {
-        let v = u32::from_le_bytes(self.data[self.at..self.at + 4].try_into().unwrap());
-        self.at += 4;
-        v
-    }
-
-    fn blob(&mut self) -> &'a [u8] {
-        let n = self.u32() as usize;
-        let b = &self.data[self.at..self.at + n];
-        self.at += n;
-        b
-    }
-
-    fn text(&mut self) -> String {
-        String::from_utf8(self.blob().to_vec()).unwrap()
-    }
-
-    fn many(&mut self) -> Vec<u32> {
-        let n = self.u32() as usize;
-        (0..n).map(|_| self.u32()).collect()
-    }
 }
 
 /// The recompiler's discovery of the game's two binaries, in this process, on the
@@ -201,99 +169,16 @@ pub fn from_recomp(exe: &'static str, p: civ3_recomp::cfg::Program) -> Program {
         .collect();
     let imports = i.imports.into_iter().map(|m| Import { dll: m.dll, name: m.name, iat: m.iat }).collect();
     let img = Image { base: i.base as i64, size: i.size as i64, entry: i.entry, mem: i.mem, sections, imports };
-    let by_entry = functions.iter().enumerate().map(|(k, f)| (f.entry, k as u32)).collect();
-    let iat = img.imports.iter().enumerate().map(|(k, m)| (m.iat, k as u32)).collect();
-    Program { exe, img, names, functions, by_entry, insns, iat, code_pointers, exports }
-}
-
-/// The two binaries' programs from a dump.
-pub fn read_dump(data: &[u8]) -> Vec<Program> {
-    let mut r = Reader { data, at: 0 };
-    let n = r.u32();
-    let mut programs: Vec<Program> = (0..n).map(|_| read_program(&mut r)).collect();
-    if r.at < data.len() {
-        for p in &mut programs {
-            p.code_pointers = r.many();
-            p.exports = r.many();
-        }
-    }
-    programs
-}
-
-fn read_program(r: &mut Reader) -> Program {
-    let exe: &'static str = Box::leak(r.text().into_boxed_str());
-    let (base, size, entry) = (r.u32() as i64, r.u32() as i64, r.u32());
-    let mem = r.blob().to_vec();
-    let sections: Vec<Section> = (0..r.u32())
-        .map(|_| Section {
-            name: r.text(),
-            va: r.u32(),
-            vsize: r.u32(),
-            raw_size: r.u32(),
-            executable: r.u32() != 0,
-            writable: r.u32() != 0,
-        })
-        .collect();
-    let imports: Vec<Import> = (0..r.u32()).map(|_| Import { dll: r.text(), name: r.text(), iat: r.u32() }).collect();
-    let names: HashMap<u32, String> = (0..r.u32()).map(|_| (r.u32(), r.text())).collect();
-    let img = Image { base, size, entry, mem, sections, imports };
-    // As cfg.Program.decode does, a decoder over each code section.
-    let mut decoders: Vec<(u32, u32, Decoder)> = img
-        .sections
-        .iter()
-        .filter(|s| s.executable)
-        .map(|s| {
-            let data = img.read(s.va as i64, s.vsize as i64);
-            (s.va, s.vsize, Decoder::with_ip(32, data, s.va as u64, DecoderOptions::NONE))
-        })
-        .collect();
-    let nfunctions = r.u32();
-    let mut functions = Vec::with_capacity(nfunctions as usize);
-    let mut insns = Vec::with_capacity(1 << 20);
-    for _ in 0..nfunctions {
-        let entry = r.u32();
-        let nblocks = r.u32();
-        let mut blocks = Vec::with_capacity(nblocks as usize);
-        for _ in 0..nblocks {
-            let start = r.u32();
-            let kind = KINDS[r.u32() as usize];
-            let target = r.u32();
-            let n = r.u32();
-            let succs = r.many();
-            let switch = r.many();
-            let from = insns.len() as u32;
-            if n != 0 {
-                let (va, _, dec) = decoders
-                    .iter_mut()
-                    .find(|(va, size, _)| *va <= start && start < *va + *size)
-                    .expect("an instruction outside the code sections");
-                dec.set_position((start - *va) as usize).unwrap();
-                dec.set_ip(start as u64);
-                for _ in 0..n {
-                    insns.push(dec.decode());
-                }
-            }
-            blocks.push(Block { start, kind, target, succs, switch, insns: from..insns.len() as u32 });
-        }
-        let calls = r.many();
-        let trap_reasons: Vec<String> = (0..r.u32()).map(|_| r.text()).collect();
-        functions.push(Function {
-            entry,
-            blocks,
-            calls,
-            trap_reasons,
-            resumes: r.many(),
-            eh_resumes: r.many(),
-            eh_filters: r.many(),
-        });
-    }
-    drop(decoders);
-    let by_entry = functions.iter().enumerate().map(|(k, f)| (f.entry, k as u32)).collect();
-    let iat = img.imports.iter().enumerate().map(|(k, i)| (i.iat, k as u32)).collect();
-    Program { exe, img, names, functions, by_entry, insns, iat, code_pointers: Vec::new(), exports: Vec::new() }
+    Program::new(exe, img, names, functions, insns, code_pointers, exports)
 }
 
 impl Program {
+    pub fn new(exe: &'static str, img: Image, names: HashMap<u32, String>, functions: Vec<Function>, insns: Vec<Instruction>, code_pointers: Vec<u32>, exports: Vec<u32>) -> Program {
+        let by_entry = functions.iter().enumerate().map(|(k, f)| (f.entry, k as u32)).collect();
+        let iat = img.imports.iter().enumerate().map(|(k, m)| (m.iat, k as u32)).collect();
+        Program { exe, img, names, functions, by_entry, insns, iat, code_pointers, exports }
+    }
+
     pub fn function(&self, entry: u32) -> Option<&Function> {
         self.by_entry.get(&entry).map(|k| &self.functions[*k as usize])
     }

@@ -3,7 +3,6 @@
 
 pub mod args;
 pub mod build;
-pub mod cli;
 pub mod gen_blocks;
 pub mod gen_edge;
 pub mod gen_forms;
@@ -15,7 +14,6 @@ pub mod isa;
 pub mod known;
 pub mod layout;
 pub mod lift;
-pub mod oracle;
 pub mod pack;
 pub mod program;
 pub mod pyrandom;

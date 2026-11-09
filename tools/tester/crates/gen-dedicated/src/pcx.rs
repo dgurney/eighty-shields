@@ -1146,7 +1146,7 @@ fn pcx_tests(core: &mut Gen) -> Vec<Test> {
     }
     let own: Vec<(i64, String, Guest)> = stubs().into_iter().map(|(n, s)| (*core.names.entries.get(&n.to_owned()).unwrap() as i64, n.to_owned(), s)).collect();
     let vas: Vec<i64> = NAMES.iter().map(|n| by_name[*n].entry as i64).collect();
-    let p = core.prepare(&vas, "pcx", &[], &own).unwrap_or_else(|w| panic!("pcx waits on {w:?}"));
+    let p = core.prepare(&vas, "pcx", &[], &own);
     let deps = core.closure_copies(&p.closure, &vas);
     assert!(!p.copied.iter().any(|f| core.infos[f].has_x87), "pcx: the decoders use the x87, which their test does not set up");
     // The reader's extension, with its bytes.
