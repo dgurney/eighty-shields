@@ -1001,7 +1001,7 @@ struct Click {
 
 	// A deal in force ended, to make it anew: its items, the other's after
 	// its head `theirs_head` and the player's after `ours_head`, go back on
-	// the table. Not before the deal's turn [guess], nor in a meeting
+	// the table. Not before the deal's end (its head's turn), nor in a meeting
 	// without the war that leaving it is; peace asks first.
 	void renegotiate(TripleNode theirs_head, TripleNode ours_head) const {
 		const int32_t theirs_items = theirs_head.item()[1], ours_items = ours_head.item()[1];

@@ -14,8 +14,8 @@
 //!   world's with the era their global holds.
 //! - leader-art-since: the time of the last drawing, any tick count.
 //! - leader-art-ms: the milliseconds a drawing says have passed.
-//! - leader-art-frame: a frame as the steps pass it on: one of the animation's, or up to 5 off its
-//!   ends.
+//! - leader-art-frame: a frame as a step passes it on: the mood's frame of the animation to
+//!   leader_art_rest_frame, and 5 less and more than a frame to the sway's two setters.
 
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::state::{Sparse, M32};
@@ -207,8 +207,8 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             };
             cx.ctx.set(Who { civilization });
             if civilization {
-                // One of the world's two RACE records.
-                return int(edge_or_randrange(cx, edge.map(|e| e - 2), 2) as i64);
+                // One of the world's civilizations' two RACE records (the first is the barbarians').
+                return int(1 + edge_or_randrange(cx, edge.map(|e| e - 2), 2) as i64);
             }
             let others: Vec<i64> = (1..4).filter(|j| *j != me && *j != ai).collect();
             int(match edge {
@@ -239,10 +239,20 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             Some(e) => [0, 50, 51, 100, 101, 1000][e],
             None => cx.rng.choice(&[0, 1, 16, 33, 50, 51, 99, 100, 101, 250, 1000]),
         }),
-        "leader-art-frame" => int(match edge {
-            Some(e) => [-5, 0, 4, 5, 9, 10, 15, 16, 19, 20, 25, 26, 74, 75, 79, 80, 85, 86, 94, 95, 99, 100, 105, 106][e],
-            None => cx.rng.randrange(-5, 146),
-        }),
+        "leader-art-frame" => {
+            // A step's frame for a mood, and the sway's ends 5 either side of the frame it rests at for
+            // that.
+            let shift = match cx.ctx.function.as_str() {
+                "leader_art_set_low" => -5,
+                "leader_art_set_high" => 5,
+                _ => 0,
+            };
+            int(shift
+                + match edge {
+                    Some(e) => [0, 4, 5, 9, 10, 15, 16, 19, 20, 25, 26, 74, 75, 79, 80, 85, 86, 94, 95, 99, 100, 105, 106, 140][e],
+                    None => cx.rng.randrange_to(146),
+                })
+        }
         _ => panic!("leader_art: no kind {base}"),
     }
 }
