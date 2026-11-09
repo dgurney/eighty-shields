@@ -12,7 +12,7 @@ use civ3_gen_core::registry::{KindDecl, Loop, Module};
 use civ3_gen_rules::{biq, rules, sections};
 use civ3_gen_stubs::files_stubs::{
     ATTR_ARCHIVE, ATTR_DIRECTORY, ATTR_READONLY, FILE_SIZE, FS_FAIL, FS_MAP_FAIL, FS_VIEW_FAIL, F_ATTR, F_CAP, F_DATA, F_NAME,
-    F_SIZE, F_TYPE, NAME_MAX, NFILES, TYPE_DISK,
+    F_SIZE, F_TYPE, NFILES, TYPE_DISK,
 };
 use civ3_gen_units::read32;
 use civ3_gen_world::cx::{Ctx, Cx};
@@ -542,7 +542,6 @@ fn put_file(rng: &mut Random, lay: &mut Layout, st: &mut State, w: &mut World, i
     }
     let mut rec = vec![0u8; FILE_SIZE as usize];
     rec[F_NAME as usize..F_NAME as usize + name.len()].copy_from_slice(name);
-    debug_assert!(name.len() as i64 <= NAME_MAX);
     for (off, v) in [(F_ATTR, ATTR_ARCHIVE), (F_SIZE, size), (F_DATA, at), (F_CAP, cap), (F_TYPE, TYPE_DISK)] {
         rec[off as usize..off as usize + 4].copy_from_slice(&d(v));
     }

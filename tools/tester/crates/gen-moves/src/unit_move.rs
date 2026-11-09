@@ -1,10 +1,536 @@
-//! unit_move.py: the moves (civ3/game/unit_move.cpp).
+//! unit_move.py: the moves, the founding and the taking of cities, a culture flip and the workers'
+//! jobs (civ3/game/unit_move.cpp and those beside it). The kinds are described in unit_move.py's
+//! docstring.
 
+use civ3_gen::args::{Kind, Val, Where as ArgWhere};
+use civ3_gen::harness::{GenError, GenResult, DATA, DATA_SIZE, ESP0, M32, SLOT_GOODS};
+use civ3_gen::pack::choice_bytes;
 use civ3_gen::pyrandom::Random;
-use civ3_gen::state::Sparse;
+use civ3_gen::state::{Sparse, State, Where};
+use civ3_gen::templates::ESP_SHIFT;
+use civ3_gen_checks::memory::Memory;
+use civ3_gen_checks::{invariants, ranges, real_biq};
+use civ3_gen_cities::city_turn as ct;
+use civ3_gen_cities::territory;
+use civ3_gen_core::registry::{CopyRule, Hook, KindDecl, Loop, Module, Phase};
+use civ3_gen_rules::dates;
+use civ3_gen_stubs::marks::city_turn::{NEAREST_CITY, NO_OCCUPIERS, POPUP_FORM, SPAWNED_UNIT};
+use civ3_gen_stubs::marks::hall_of_fame::HOF_LEADER;
+use civ3_gen_stubs::marks::unit_move::{CITY_MADE, CITY_MADE_MARK, HUT_CITY, TRANSPORT};
+use civ3_gen_units::city_queries::{self as cq, CityQuery};
+use civ3_gen_units::unit_commands;
+use civ3_gen_units::unit_queries::{self as uq, Query, UnitRules};
+use civ3_gen_units::{le_words, ljust, pick, place, place_sparse, read32, slots};
+use civ3_gen_world::cx::{Ctx, Cx};
+use civ3_gen_world::objects::WorldMap;
+use civ3_gen_world::world;
+use std::sync::{Arc, LazyLock};
 
+type R<T> = Result<T, GenError>;
+
+// The unit's fields (unit.h) beyond the queries': its place before, its orders, the go-to's path and
+// its length, its escortee and its flag's captive, its group move, its escorters' vector (first, last,
+// end), its animation's bytes that set_state and the moves read.
+const UNIT_PREVIOUS: i64 = 0x2C;
+const UNIT_STATE: i64 = 0x64;
+const UNIT_PATH: i64 = 0xC0;
+const UNIT_PATH_LENGTH: i64 = 0x1C0;
+const UNIT_ESCORTEE: i64 = 0x1C4;
+const UNIT_CAPTIVE_TYPE: i64 = 0x1EA;
+const UNIT_GROUP_MOVE: i64 = 0x1E8;
+const UNIT_ESCORTERS_FIRST: i64 = 0x220;
+const UNIT_24D: i64 = 0x24D;
+const UNIT_AUTOMATED: i64 = 0x68;
+const UNIT_VTABLE: i64 = 0x00;
+const UNIT_SLOTS: i64 = 0x70 / 4;
+const STEP_END_SLOT: i64 = 0x28;
+const AI_LIKES_SLOT: i64 = 0x2C;
+const STEP_SLOT: i64 = 0x4C;
+const SET_TARGET_SLOT: i64 = 0x60;
+const CLEAR_ORDERS_SLOT: i64 = 0x68;
+const AI_QUERY_SLOT: i64 = 0x24;
+const ORDERS_SLOT: i64 = 0x5C;
+// The unit's methods beyond those, by their arguments' callbacks.
+const UNIT_METHODS: [(i64, &str); 12] = [
+    (0x10, "thiscall0"),
+    (0x18, "thiscall0"),
+    (0x1C, "thiscall0"),
+    (0x20, "thiscall0"),
+    (0x38, "thiscall1"),
+    (0x44, "thiscall0"),
+    (0x48, "thiscall1"),
+    (0x50, "thiscall3"),
+    (0x54, "thiscall0"),
+    (0x58, "thiscall2"),
+    (0x64, "thiscall0"),
+    (0x6C, "thiscall1"),
+];
+// A tile's (map.h): its overlays and their bits of a goody hut, a camp, an airfield, a radar tower and
+// an outpost; its building's id, its territory and the city whose area it is in.
+const TILE_OVERLAYS: i64 = 0x28;
+const TILE_BUILDING: i64 = 0x1C;
+const TILE_TERRITORY: i64 = 0x05;
+const TILE_AREA: i64 = 0x6C;
+const TILE_RESOURCE: i64 = 0x08;
+const TILE_TRIBE: i64 = 0x18;
+const HUT: i64 = 1 << 5;
+const CAMP: i64 = 1 << 7;
+const AIRFIELD: i64 = 1 << 29;
+const RADAR: i64 = 1 << 30;
+const OUTPOST: i64 = 1 << 31;
+// The colonies' and victory locations' lists (id_list.h) and their objects: a location's place as
+// words.
+const COLONIES: i64 = 6;
+// Why the players and the game have more of the colonies, airbases, radar towers and outposts than
+// the sessions built (ranges.reached).
+const BUILT: &str = "the players build as many as they like";
+const PLACES: i64 = 4;
+const PLACE_SIZE: usize = 0x2C;
+const PLACE_X: usize = 0x24;
+const PLACE_Y: usize = 0x28;
+const ITEM: i64 = 0x1C;
+// The players' (player.h): treaties by other, and the game's players, its flags' gold and score
+// (unknown_340[10], unknown_36c) and unknown_514.
+const PLAYER_SIZE: i64 = 0x20E4;
+const PLAYER_TREATIES: i64 = 0xF30;
+const PLAYER_BUILDING_COUNTS: i64 = 0x15DC;
+const PLAYERS: i64 = 4;
+const GAME_PLAYERS: i64 = 0x68;
+const GAME_FLAG_SCORE: i64 = 0x368;
+const GAME_FLAG_GOLD: i64 = 0x36C;
+const GAME_514: i64 = 0x514;
+// What units find (unit_finds.cpp): the players' vtables, whose AI's liking of a tech (slot 0x54) a hut
+// asks, their era and research; the civilizations' records (0x974 bytes: has_trait first, the tribes'
+// names at 0x14 of the first, the culture group at 0x90c); the techs' records (0x74 bytes: era,
+// prerequisites, flags); the game's turn, cities and the tribes it uses (bytes from 0x70).
+const PLAYER_SLOTS: i64 = 0x40;
+const PLAYER_TECH_LIKING: i64 = 0x54;
+const PLAYER_ERA: i64 = 0xF4;
+const PLAYER_RESEARCH: i64 = 0xFC;
+const CIV_SIZE: i64 = 0x974;
+const CIV_NAMES: i64 = 0x14;
+const CIV_GROUP: i64 = 0x90C;
+const CIV_LEADER_GENDER: i64 = 0x910;
+const TECH_SIZE: i64 = 0x74;
+const TECH_ERA: i64 = 0x48;
+const TECH_PREREQS: i64 = 0x58;
+const TECH_FLAGS: i64 = 0x68;
+const TECHS: i64 = 8;
+const BUILDING_REQUIRED_TECH: i64 = 0xDC;
+const TYPE_REQUIRED_TECH: i64 = 0x74;
+// The AI's strategy of air defence (UnitType::ai_strategies' bit).
+const AIR_DEFENCE: i64 = 7;
+// The most resources a world names (city_queries' counts are below it).
+const GOODS_MAX: i64 = 8;
+const GAME_TURN: i64 = 0x54;
+const GAME_CITIES: i64 = 0x38;
+const GAME_TRIBES: i64 = 0x70;
+const TRIBES: usize = 0x4C;
+const GAME_60: i64 = 0x60;
+const GAME_RACES: i64 = 0x6C;
+const PLAYER_UNITS_BY_STRATEGY: i64 = 0x108;
+const PLAYER_FLAG_UNITS: i64 = 0x11D0;
+// The buildings' objects (tile.h's MapBuilding): id, place and owner, and an airbase's byte of its
+// airlift; their tiles' overlay bits.
+const BUILDING_SIZE: usize = 0x34;
+const BUILDING_ID: usize = 0x20;
+const BUILDING_X: i64 = 0x24;
+const BUILDING_Y: i64 = 0x28;
+const BUILDING_OWNER: i64 = 0x2C;
+const BUILDING_BITS: [(&str, i64); 4] = [("colony_list", 0), ("airbase_list", AIRFIELD), ("radar_tower_list", RADAR), ("outpost_list", OUTPOST)];
+// A city's vtable (city.h), in dwords: its methods that the moves and the tiles' recomputation of a
+// city call are city_turn's callbacks.
+const CITY_SLOTS: i64 = 0x40;
+const CITY_INSTRUCT_SLOT: i64 = 0x3C;
+// The AI's other slots that the production choice and the city's turn call (ai_production.cpp,
+// ai_city_turn.cpp), guests of their arguments, and those the air transports and the workers' search
+// ask of a city (ai_fleet.cpp, ai_units.cpp).
+const CITY_AI_SLOTS: [(i64, &str); 16] = [
+    (0x1C, "thiscall0_type"),
+    (0x20, "thiscall2_type"),
+    (0x24, "thiscall0_type"),
+    (0x2C, "thiscall0"),
+    (0x30, "thiscall0"),
+    (0x40, "city_best_worker_tile_slot"),
+    (0x5C, "city_defenders_wanted"),
+    (0x60, "city_level"),
+    (0x64, "city_level"),
+    (0x68, "thiscall3"),
+    (0x6C, "city_method_6c"),
+    (0x28, "thiscall1"),
+    (0x38, "thiscall1"),
+    (0x44, "city_count_44"),
+    (0x48, "city_supported_units"),
+    (0x3C, "city_instruct_worker"),
+];
+// The network object's queue of moves' units (animation_queue.cpp).
+const MOVE_IDS: i64 = 0x44268;
+// The governments (GOVT, 0x1e8 bytes) and their military police limit.
+const GOVERNMENTS: i64 = 4;
+const GOVERNMENT_SIZE: i64 = 0x1E8;
+const GOVERNMENT_POLICE: i64 = 0x1AC;
+const GOVERNMENT_FREE_UNITS: i64 = 0x1D0;
+const STATES: [i64; 8] = [0, 1, 0x0F, 0x10, 0x1F, 0x20, 0x21, 0x22];
+// The workers' jobs (worker_jobs.cpp): the units' moves used, work and job; the TERR records whole
+// (0xf0 bytes); the TFRM records whole (0x74 bytes: turns, tech and resources); the map's records of
+// the jobs (0x14 bytes from 0x44: adds, removes, needs, TFRM, changes_terrain) and its vtable's tile
+// lookups and redraw; the governments' worker rate; the unit types' worker strength; the tiles' terrain
+// dword, whose bits 8 to 11 are the base terrain, and their features, whose bit 28 is a forest's harvest.
+const UNIT_MOVES_USED: i64 = 0x50;
+const UNIT_JOB_PROGRESS: i64 = 0x54;
+const UNIT_JOB: i64 = 0x58;
+const TERR_SIZE: i64 = 0xF0;
+const TERRS: i64 = 16;
+const TERR_JOB: i64 = 0x70;
+const TERR_CITIES: i64 = 0x78;
+const TERR_ALLOW: i64 = 0x7C;
+const TERR_MOVEMENT: i64 = 0x5C;
+const TERR_LANDMARK_MOVEMENT: i64 = 0xA0;
+const TFRM_SIZE: i64 = 0x74;
+const TFRM_TURNS: i64 = 0x44;
+const MAP_JOBS: i64 = 0x44;
+const MAP_JOB_SIZE: i64 = 0x14;
+const MAP_TILE_XY: i64 = 0x30;
+const MAP_TILE_UNCHECKED: i64 = 0x34;
+const MAP_REDRAW: i64 = 0x80;
+const MAP_SLOTS: i64 = 0x24;
+const GOVERNMENT_WORKER_RATE: i64 = 0x1C0;
+const TYPE_WORKER_STRENGTH: i64 = 0x12C;
+const TILE_TERRAIN: i64 = 0x2C;
+const TILE_FEATURES: i64 = 0x30;
+const FOREST: i64 = 7;
+const HARVESTED: i64 = 0x10000000;
+// The air missions (unit_air.cpp): the air class, the types' air defence and operational range, the
+// units' status bit of a recon out, the recon's place and the orders of air superiority, and the game's
+// vector of flak.
+const AIR_CLASS: i64 = 2;
+const TYPE_AIR_DEFENCE: i64 = 0x134;
+const TYPE_RANGE: i64 = 0x64;
+const UNIT_STATUS: i64 = 0x48;
+const RECON_OUT: i64 = 8;
+const UNIT_RECON: i64 = 0x6C;
+const AIR_SUPERIORITY: i64 = 0xF;
+const FLAK_UNITS: i64 = 4;
+// The units' life (unit_life.cpp): the types' population cost and the players' counts of their units by
+// type.
+const TYPE_POPULATION_COST: i64 = 0x68;
+const PLAYER_UNIT_TYPE_COUNTS: i64 = 0x15F0;
+// And the abilities of a king and of ships that sink, the game's flags of a king's game, and the
+// terrains of sea, ocean and jungle.
+const KING: i64 = 0x1D;
+const SINKS_AT_SEA: i64 = 0xB;
+const SINKS_IN_OCEAN: i64 = 0xC;
+const KING_GAMES: i64 = 0x1800;
+const SEA_TERRAIN: i64 = 0xC;
+const OCEAN: i64 = 0xD;
+const JUNGLE: i64 = 8;
+// The founding (city_founding.cpp): the civilizations' lists of city names (24 bytes each), their counts
+// and the governors' settings; the players' races, next names, city counts and flag units owed; the
+// cities' grace, names, timers' vector and population; their vtable's AI's unit types; the labels' table's
+// "New" and the room's label before it; the DIFF records' free units, of the eight difficulties (a
+// defender comes above the third); the game's preferences and the capital's governor's bit, and the modes
+// of a defender and of the flags; the map's byte of the replay's kind.
+const CIV_CITY_NAMES: i64 = 0x14;
+const CIV_CITY_NAME_COUNT: i64 = 0x928;
+const CIV_GOVERNOR: i64 = 0x94C;
+const CITY_NAME_SIZE: usize = 24;
+const PLAYER_RACE: i64 = 0x20;
+const PLAYER_NEXT_NAME: i64 = 0x1308;
+const PLAYER_CITY_COUNT: i64 = 0x194;
+const CITY_GRACE: i64 = 0x58;
+const CITY_NAME: i64 = 0x1E0;
+const CITY_TIMERS: i64 = 0x37C;
+const CITY_POPULATION: i64 = 0x134;
+const BEST_UNIT_SLOT: i64 = 0x1C;
+const DEFENDER_SLOT: i64 = 0x20;
+const LABELS_FIRST: i64 = 0x314;
+const LABELS_NEW: [i64; 2] = [0x34C, 0x350];
+const LABELS_END: i64 = 0x354;
+const DIFF_FREE_UNITS: i64 = 0x4C;
+const FOUND_DIFFS: i64 = uq::DIFFS;
+const GAME_PREFERENCES: i64 = 0x20;
+const CAPITAL_GOVERNOR: i64 = 1 << 20;
+const DEFENDED_GAMES: i64 = 0x25C00;
+const FLAG_GAMES: i64 = 0x24000;
+const MAP_REPLAY_BYTE: i64 = 0x210;
+// The tiles' landmass (map.h), the game's few, and the game's and the players' counts of cities on each.
+const TILE_LANDMASS: i64 = 0x1E;
+const LANDMASSES: i64 = 4;
+const GAME_PER_CONTINENT: i64 = 0x4F0;
+const PLAYER_CITIES_ON_LANDMASS: i64 = 0x1610;
+const PLAYER_LANDMASS_FLAGS: i64 = 0x1600;
+const MAP_CONTINENTS: i64 = 0x214;
+const TYPE_BOMBARD_RANGE: i64 = 0x4C;
+const TYPE_UPGRADE_TO: i64 = 0x78;
+// The names of the lists and of the cities: those the names' code treats apart, one that starts with
+// the label, one that fills the field, and what rounds of the lists give.
+const LIST_NAMES: [&[u8]; 9] = [b"Tokyo", b"Istanbul", b"Tenochtitlan", b"Rome", b"New York", b"nUEVA Vista", b"", b"TOKYO", b"Twenty-three letters!!x"];
+const CITY_NAMES: [&[u8]; 18] = [
+    b"Tokyo", b"Istanbul", b"Tenochtitlan", b"Rome", b"New York", b"nUEVA Vista", b"", b"TOKYO", b"Twenty-three letters!!x", b"New Rome", b"Rome 2",
+    b"Neo-Tokyo", b"Not Constantinople", b"Mingapulco", b"1", b"2", b"New Rome 2", b"Babylon",
+];
+// The labels of a new city's name, as the languages' texts have them: none empty, without which a name
+// too long for its field to tell its rounds apart would be taken in every round
+// (players::next_city_name).
+const NEW_LABELS: [&[u8]; 4] = [b"New", b"New", b"Neu", b"Nueva"];
+const JOBS: i64 = 13;
+const JOB_BITS: [i64; 11] = [1, 2, 4, 8, 0x10, 0x40, 0x100, 0x10000000, AIRFIELD, RADAR, OUTPOST];
+// The jobs that change a terrain, which a TERR record names (planting and clearing a forest, clearing
+// wetlands), and the overlay bits a map's job adds and takes off (map.h's MapJob), as the map's
+// constructor gives them: real games' maps' values.
+const TERRAIN_JOBS: [i64; 3] = [5, 6, 7];
+const JOB_ADDS: [i64; 8] = [0, 1, 2, 4, 8, 16, 0x40000000, 0x80000000];
+const JOB_REMOVES: [i64; 9] = [0, 4, 8, 12, 64, 0x60000010, 0xA0000010, 0xC000001C, 0xE0000000];
+const BASES: [i64; 7] = [0, 1, 2, 3, 11, 12, 13];
+const BUILDINGS: [(&str, &str); 4] = [("move-colony", "colony_list"), ("move-airbase", "airbase_list"), ("move-radar-tower", "radar_tower_list"), ("move-outpost", "outpost_list")];
+// The taking of cities (city_capture.cpp): the players' fields that it reads beyond the founding's, at
+// the named globals too where those have them (the code reads some of them through either, which the game
+// keeps in one place).
+const CAPTURE_ID: (i64, &str) = (0x1C, "players_id");
+const CAPTURE_RACE: (i64, &str) = (0x20, "players_race");
+const CAPTURE_CAPITAL: (i64, &str) = (0x2C, "players_capital");
+const CAPTURE_GOLD_KEY: (i64, &str) = (0x44, "players_gold_key");
+const CAPTURE_GOLD_REST: (i64, &str) = (0x48, "players_gold_rest");
+const CAPTURE_GOVERNMENT: (i64, &str) = (0xA0, "players_government");
+const CAPTURE_CITY_COUNT: (i64, &str) = (0x194, "players_city_count");
+const PLAYER_CUSTOM_NAME: i64 = 0x10FC;
+const PLAYER_CUSTOM_NOUN: i64 = 0x115C;
+const PLAYER_CUSTOM_ADJECTIVE: i64 = 0x1184;
+const PLAYER_CUSTOM_GENDER: i64 = 0x11AC;
+const PLAYER_RELATIONS: i64 = 0x1B0;
+const PLAYER_SCORE: i64 = 0x11CC;
+const PLAYER_LOST: i64 = 0x15B4;
+const PLAYER_SCORE_3: i64 = 0x15C4;
+const PLAYER_VICTORY_POINTS: i64 = 0x11CC;
+const PLAYER_SPACESHIP: i64 = 0x15FC;
+const PLAYER_1608: i64 = 0x1608;
+const PLAYER_160C: i64 = 0x160C;
+const KEEP_SLOT: i64 = 0x18;
+const CONVERT_SLOT: i64 = 0x14;
+const ALL_PLAYERS: usize = 32;
+const CIV_VTABLE_SLOTS: i64 = 8;
+const CIV_ADJECTIVE_SLOT: usize = 0x08;
+const CIV_NOUN_SLOT: usize = 0x18;
+const CIV_ATTITUDE_SLOT: usize = 0x20;
+const BUILDING_NAME: i64 = 0x44;
+const BUILDING_CIVILOPEDIA: i64 = 0x64;
+const BUILDING_CULTURE: i64 = 0x98;
+const CITY_LEVEL: i64 = 0x5C;
+const CITY_CULTURE: i64 = 0x140;
+const CITY_ANIMATION: i64 = 0xA4;
+const CITY_CTPG_28: i64 = 0x3B0;
+const CITY_SHIELDS: i64 = 0x44;
+const CITY_OWNER: i64 = 0x28;
+const CITY_ID: i64 = 0x20;
+const CITY_X: i64 = 0x24;
+const CITY_SIZE: i64 = 0x138;
+const CITY_ORDER: i64 = 0x4C;
+const ORDERED: [(&str, i64); 2] = [("players_improvements_ordered", 0x15E0), ("players_units_ordered", 0x15F4)];
+// A player's end (player_end.cpp): the game's flags of regicide, mass regicide and a new start, and those
+// it is mostly given; the game's end's kind, hotseat byte and last player (unknown_144); a player's score,
+// flags and its flag of a new start had, mobilization and wars; a unit type's worker actions and their bit
+// of founding cities.
+const END_GAMES: i64 = 0x1880;
+const END_FLAGS: [i64; 7] = [0, 0, 0x80, 0x80, 0x880, 0x1880, 0x800];
+const GAME_END_KIND: i64 = 0x48;
+const GAME_OFFLINE_MP: i64 = 0x339;
+const GAME_LAST_PLAYER: i64 = 0x144;
+const PLAYER_SCORE_FLOAT: i64 = 0x4C;
+const PLAYER_FLAGS: i64 = 0x40;
+const PLAYER_RESPAWNED: i64 = 2;
+const PLAYER_MOBILIZED: i64 = 0xA4;
+const PLAYER_AT_WAR: i64 = 0xD30;
+const TYPE_WORKER_ACTIONS: i64 = 0xB0;
+const FOUNDS_CITIES: i64 = 2;
+const TYPE_STRATEGIES: i64 = 0x8C;
+const FLAG_STRATEGY: i64 = 1 << 18;
+const UNIT_AI_CITY: i64 = 0x1C8;
+const UNIT_RACE: i64 = 0x38;
+const UNIT_CAPTIVE_RACE: i64 = 0x1EC;
+const GAME_LOST_CITIES: i64 = 0x340;
+const GAME_CITY_POINTS: i64 = 0x360;
+const SCORE_GAMES: i64 = 0x26000;
+const ELIMINATION_GAMES: i64 = 0x400;
+const SCENARIO_DEFAULT_CITIZEN: i64 = 0x85C;
+const GOVERNMENT_RESETTLES: i64 = 0x28;
 pub const CONTINENTS: i64 = 8;
 const CONTINENT_TILES: i64 = 0x24;
+const TYPE_SPECIAL_ACTIONS: i64 = 0xAC;
+const PLUNDERS: i64 = 0x10080000;
+// The leader's AI (ai_units.cpp) passes on an order of its frame that it never sets, whose dwords the
+// dispatcher's call of Unit_ai_can_sacrifice leaves: the unit's address as its id, 8 below the entry esp,
+// and the dispatcher's return address as its kind, which the order's turns read only as none of 0 to 2
+// (any code address is).
+const LEADER_ORDER: i64 = ESP0 - ESP_SHIFT - 8;
+const LEADER_ORDER_KIND: i64 = 0x00463671;
+// The culture flip (city_flip.cpp): the game's flag of cultural conversions, the city's status bits of
+// disorder and celebration, the players' difficulty, culture total and turns of a lost capital, the DIFF
+// records' citizens quelled per unit.
+const FLIP_GAMES: i64 = 0x8000;
+const CITY_STATUS: i64 = 0x30;
+const PLAYER_DIFFICULTY: i64 = 0x30;
+const PLAYER_CULTURE_TOTAL: i64 = 0x183C;
+const PLAYER_CAPITAL_LOSS: i64 = 0x15C8;
+const DIFF_QUELLED: i64 = 0x78;
+// Why a RULE section's unit or resource is any record (ranges.reached).
+const RULE_RECORD: &str = "a scenario's RULE section names any of its PRTO and GOOD records (biq_rules_read, 0x005e78e0)";
+// A scenario's CITY record: its name of 24 bytes at 2, and its buildings' array at 0x20.
+const SCEN_CITY_NAME: usize = 0x02;
+const SCEN_CITY_NAME_SIZE: usize = 0x18;
+const SCEN_CITY_BUILDINGS: i64 = 0x20;
+const QUEUE_SIZE: usize = 4 * 0x2000;
+
+// The kinds that make the world, which a world's first argument is.
+const FIRST: &[&str] = &[
+    "move-unit", "move-game", "strike-unit", "attack-unit", "air-defence-unit", "move-owner", "move-map", "move-tile", "move-city", "production-city",
+    "move-colony", "move-airbase", "move-radar-tower", "move-outpost", "found-unit", "found-owner", "found-city", "capture-owner", "capture-loser",
+    "capture-city", "capture-citizen", "flip-city", "leader-unit",
+];
+
+/// GUESTS' move-unit: the commands' and what the moves add, the player's slots that answer and the
+/// civilizations' name getters.
+pub static MOVE_GUESTS: LazyLock<Vec<(&'static str, Option<i64>)>> = LazyLock::new(|| {
+    let mut out: Vec<(&'static str, Option<i64>)> = unit_commands::COMMAND_GUESTS.to_vec();
+    for g in [
+        "thiscall2", "thiscall6", "thiscall0_type", "thiscall2_type", "thiscall0_landmass", "getter", "civ_aggression", "player_best_government",
+        "city_best_worker_tile_slot", "city_defenders_wanted", "unit_count_2c", "unit_escorts_needed", "unit_escorts_with_it", "city_level", "city_method_6c",
+        "city_count_44", "city_supported_units", "city_instruct_worker", "unit_tile_value", "unit_is_enemy_of_player",
+    ] {
+        out.push((g, None));
+    }
+    let mut turn: Vec<&'static str> = ct::PLAYER_TURN_SLOTS.iter().map(|s| s.1).filter(|g| !g.starts_with("thiscall")).collect();
+    turn.sort_unstable();
+    turn.dedup();
+    out.extend(turn.into_iter().map(|g| (g, None)));
+    out
+});
+static FOUND_UNIT_GUESTS: LazyLock<Vec<(&'static str, Option<i64>)>> = LazyLock::new(|| {
+    let mut out = MOVE_GUESTS.clone();
+    out.push(("unit_wartime_enemy", None));
+    out
+});
+static EMPTY_QUEUE: LazyLock<Arc<[u8]>> = LazyLock::new(|| vec![0u8; QUEUE_SIZE].into());
+static NO_MOVES: LazyLock<Arc<[u8]>> = LazyLock::new(|| vec![0xFFu8; QUEUE_SIZE].into());
+static CITY_RECORDS: LazyLock<Vec<(Vec<u8>, Vec<Vec<i64>>)>> = LazyLock::new(|| real_biq::file_records("CITY").iter().filter_map(|b| real_biq::mapped("CITY", b)).collect());
+
+/// `ctx["move"]`.
+struct Move;
+/// `ctx["move-to"]`.
+#[derive(Clone, Copy)]
+struct MoveTo(i64, i64);
+/// `ctx["attack-to"]`.
+struct AttackTo(i64);
+/// `ctx["buildings"]`: each list's objects.
+struct Buildings(Vec<(&'static str, Vec<i64>)>);
+/// `ctx["jobs"]`.
+struct Work(i64);
+/// `ctx["job-tile"]`.
+struct JobTile;
+/// `ctx["move-flags-kind"]`, `ctx["move-flags"]`.
+struct FlagsKind(i64);
+struct Flags(i64);
+/// `ctx["found"]`.
+struct Found(i64);
+/// `ctx["capture"]`.
+struct Capture {
+    taker: i64,
+    loser: i64,
+    city: i64,
+    citizens: Vec<i64>,
+    players: i64,
+}
+/// `ctx["cancel-group"]`.
+struct CancelGroup;
+/// `ctx["capture-victim-player"]`.
+struct VictimPlayer(i64);
+/// `ctx["ai-profile"]`.
+struct AiProfile(i64);
+/// `ctx["ai-stack"]`.
+struct AiStack(Vec<i64>);
+/// `ctx["ai-home-terrain"]`.
+struct AiHome(i64);
+/// `ctx["worker-road"]`.
+struct WorkerRoad;
+/// `ctx["naval-sea"]`.
+struct NavalSea(i64);
+
+fn w16(st: &mut State, a: i64, v: i64) {
+    st.write_le(a, v & 0xFFFF, 2);
+}
+
+/// `struct.pack("<hh", x, y)`.
+fn shorts(x: i64, y: i64) -> [u8; 4] {
+    let (x, y) = ((x as u16).to_le_bytes(), (y as u16).to_le_bytes());
+    [x[0], x[1], y[0], y[1]]
+}
+
+fn dwords(words: &[i64]) -> Vec<u8> {
+    le_words(words.iter().copied())
+}
+
+/// The n bytes at `a` as the state's last write of them leaves them.
+pub fn read_bytes(st: &mut State, a: i64, n: usize) -> Vec<u8> {
+    st.read_written(a, n).unwrap_or_else(|| panic!("the state writes no {n} bytes at {a:08x}")).to_vec()
+}
+
+fn read_u8(st: &mut State, a: i64) -> i64 {
+    i64::from(read_bytes(st, a, 1)[0])
+}
+
+fn read_u16(st: &mut State, a: i64) -> i64 {
+    let b = read_bytes(st, a, 2);
+    i64::from(u16::from_le_bytes([b[0], b[1]]))
+}
+
+fn read_shorts(st: &mut State, a: i64) -> (i64, i64) {
+    let b = read_bytes(st, a, 4);
+    (i64::from(i16::from_le_bytes([b[0], b[1]])), i64::from(i16::from_le_bytes([b[2], b[3]])))
+}
+
+fn read_place(st: &mut State, a: i64) -> (i64, i64) {
+    let b = read_bytes(st, a, 8);
+    (i64::from(i32::from_le_bytes([b[0], b[1], b[2], b[3]])), i64::from(i32::from_le_bytes([b[4], b[5], b[6], b[7]])))
+}
+
+fn entry(cx: &Cx, name: &str) -> i64 {
+    cx.guests[name].entry()
+}
+
+fn query(ctx: &Ctx) -> Query {
+    ctx.get::<Query>().expect("a world's query").clone()
+}
+
+fn unit_rules(ctx: &Ctx) -> UnitRules {
+    *ctx.get::<UnitRules>().expect("a world's unit types")
+}
+
+fn city_query(ctx: &Ctx) -> CityQuery {
+    ctx.get::<CityQuery>().expect("a world's cities").clone()
+}
+
+fn world_map(ctx: &Ctx) -> WorldMap {
+    ctx.world_map.clone().expect("a world's map")
+}
+
+fn id_of(q: &Query, v: i64) -> i64 {
+    q.ids.iter().find(|e| e.0 == v).expect("a unit of the world").1
+}
+
+fn all_units(q: &Query) -> Vec<i64> {
+    let mut units = vec![q.unit];
+    units.extend(&q.stack);
+    units.extend(&q.near);
+    units
+}
+
+/// `q["stack"] + q["near"] or [q["unit"]]`.
+fn others_of(q: &Query) -> Vec<i64> {
+    let mut units: Vec<i64> = q.stack.iter().chain(&q.near).copied().collect();
+    if units.is_empty() {
+        units.push(q.unit);
+    }
+    units
+}
 
 /// The map's continents: random bytes but each one's count of tiles, one of `counts`.
 pub fn continent_records(rng: &mut Random, counts: &[i64]) -> Sparse {
@@ -13,4 +539,3162 @@ pub fn continent_records(rng: &mut Random, counts: &[i64]) -> Sparse {
         data.put_u32(((CONTINENT_TILES + 4) * k + CONTINENT_TILES) as usize, rng.choice(counts));
     }
     data
+}
+
+fn neighbours(x: i64, y: i64) -> Vec<(i64, i64)> {
+    uq::NEIGHBOURS.iter().map(|(dx, dy)| (x + dx, y + dy)).collect()
+}
+
+fn on_map(m: &WorldMap, x: i64, y: i64) -> bool {
+    0 <= x && x < m.width && 0 <= y && y < m.height
+}
+
+/// Whether the city is on the map and its tile (one of the map's few, which other places share) names
+/// it, as the game's tiles do.
+fn on_its_tile(st: &mut State, m: &WorldMap, city: i64) -> bool {
+    let (x, y) = read_shorts(st, city + CITY_X);
+    if !on_map(m, x, y) {
+        return false;
+    }
+    let t = uq::tile_of(m, x, y);
+    let b = read_bytes(st, t + 0x1A, 2);
+    i64::from(i16::from_le_bytes([b[0], b[1]])) == read32(st, city + CITY_ID)
+}
+
+/// The unit's tile's and its neighbours' buildings, camps, huts and city areas, as the game has them: a
+/// building's id with its kind's bit, the tile's owner of it its territory now and then.
+fn tiles(cx: &mut Cx, ux: i64, uy: i64) {
+    let (m, cities) = (world_map(cx.ctx), city_query(cx.ctx));
+    let (rng, st) = (&mut *cx.rng, &mut *cx.st);
+    let mut around = vec![(ux, uy)];
+    around.extend(neighbours(ux, uy));
+    for (x, y) in around {
+        if !on_map(&m, x, y) {
+            continue;
+        }
+        let t = uq::tile_of(&m, x, y);
+        let mut flags = read32(st, t + TILE_OVERLAYS) & !(HUT | CAMP | AIRFIELD | RADAR | OUTPOST);
+        for (bit, share) in [(HUT, 0.15), (CAMP, 0.15), (AIRFIELD, 0.15), (RADAR, 0.1), (OUTPOST, 0.1)] {
+            if rng.random() < share {
+                flags |= bit;
+            }
+        }
+        st.write32(t + TILE_OVERLAYS, flags);
+        let building = rng.randrange_to(COLONIES);
+        w16(st, t + TILE_BUILDING, rng.choice(&[-1, -1, building]));
+        // A camp's tribe one of the barbarians'.
+        let tribe = if rng.random() < 0.9 { rng.randrange_to(TRIBES as i64) } else { -1 };
+        w16(st, t + TILE_TRIBE, tribe);
+    }
+    // Mostly no resource, as most tiles have none: a hut's gold redraws its outcome on a tile with one,
+    // which with the world's few kinds at hand may never end. A resource, a city area and an owner are ones
+    // the world has: its goods, the cities its list has, a player.
+    let listed = if cities.listed.is_empty() { vec![-1] } else { cities.listed.clone() };
+    for t in m.pool.iter().chain([&m.dummy]) {
+        let resource = if rng.random() < 0.95 || cities.goods == 0 { M32 } else { rng.randrange_to(cities.goods.min(4)) };
+        st.write32(t + TILE_RESOURCE, resource);
+        let area = rng.choice(&listed);
+        w16(st, t + TILE_AREA, rng.choice(&[-1, -1, area]));
+        st.write(t + TILE_TERRITORY, &[rng.randrange_to(PLAYERS) as u8]);
+    }
+}
+
+/// The colonies', airbases', radar towers' and outposts' lists, of objects at the unit's place or around
+/// it, mostly, owned mostly by the world's players; their tiles name them and have their bits.
+fn buildings(cx: &mut Cx, ux: i64, uy: i64) -> R<()> {
+    let m = world_map(cx.ctx);
+    let mut all = Vec::new();
+    let mut around = vec![(ux, uy)];
+    around.extend(neighbours(ux, uy));
+    for (name, flag) in BUILDING_BITS {
+        let Some(list) = cx.places.get(name).copied() else {
+            continue;
+        };
+        let (mut items, mut objects) = (Vec::new(), Vec::new());
+        for k in 0..COLONIES {
+            let mut obj = Sparse::new(BUILDING_SIZE);
+            let (x, y) = if cx.rng.random() < 0.8 {
+                cx.rng.choice(&around)
+            } else {
+                let x = cx.rng.randrange_to(m.width);
+                (x, cx.rng.randrange_to(m.height))
+            };
+            obj.put_u32(BUILDING_ID, k);
+            obj.put_le(BUILDING_X as usize, x & 0xFFFF, 2);
+            obj.put_le(BUILDING_X as usize + 2, 0, 2);
+            obj.put_le(BUILDING_Y as usize, y & 0xFFFF, 2);
+            // Now and then another of the game's 32 players: a tile keeps a byte per player from 0xae
+            // (airfield_remove's), past which an owner of 32 or more would write.
+            let owner = if cx.rng.random() < 0.9 { cx.rng.randrange_to(PLAYERS) } else { cx.rng.randrange_to(32) };
+            obj.put(BUILDING_OWNER as usize, &[owner as u8]);
+            obj.put(0x30, &[if cx.rng.random() < 0.7 { 0 } else { 1 }]);
+            let a = place_sparse(cx, &obj)?;
+            objects.push(a);
+            items.push(if cx.rng.random() < 0.05 { 0 } else { a + ITEM });
+            if on_map(&m, x, y) && cx.rng.random() < 0.7 {
+                let t = uq::tile_of(&m, x, y);
+                w16(cx.st, t + TILE_BUILDING, k);
+                if flag != 0 {
+                    let v = read32(cx.st, t + TILE_OVERLAYS) | flag;
+                    cx.st.write32(t + TILE_OVERLAYS, v);
+                }
+            }
+        }
+        list_of(cx, list, &items)?;
+        // The players' and the game's counts of them, which the makers and the removals keep: those of the
+        // list's objects. The sessions built a few at most, but nothing caps them.
+        let mut owners = Vec::new();
+        for (a, i) in objects.iter().zip(&items) {
+            if *i != 0 {
+                owners.push(read_u8(cx.st, a + BUILDING_OWNER));
+            }
+        }
+        let (_, player_off, game_off) = *territory::BUILDING_COUNTS.iter().find(|b| b.0 == name).expect("the list's counts");
+        let players = cx.places["players"];
+        for p in 0..32 {
+            let at = players + PLAYER_SIZE * p + player_off;
+            cx.st.write32(at, owners.iter().filter(|o| **o == p).count() as i64);
+            ranges::reached(cx.st, Where::Address(at), BUILT, 4);
+        }
+        if let Some(game) = cx.places.get("game").copied() {
+            cx.st.write32(game + game_off, owners.len() as i64);
+            ranges::reached(cx.st, Where::Address(game + game_off), BUILT, 4);
+        }
+        all.push((name, objects));
+    }
+    cx.ctx.set(Buildings(all));
+    Ok(())
+}
+
+/// A player with cities has a capital, a city of its own in the list (the game moves the palace where it
+/// loses its capital): where the world gave it none, an empty slot or another's city, its first city in the
+/// list, or none and no cities where the list has none of its (a unit's spawn at its capital).
+fn settle_capitals(cx: &mut Cx) {
+    let city_list = cx.places["city_list"];
+    let players = cx.places["players"];
+    let list_slots = read32(cx.st, city_list + 4);
+    let last = read32(cx.st, city_list + 0x10);
+    let mut mem = Memory::default();
+    mem.sync(cx.st);
+    let n = if list_slots != 0 && last < 0x80000000 { last + 1 } else { 0 };
+    let items: Vec<(i64, i64)> = (0..n).map(|i| (i, read32(cx.st, list_slots + 8 * i + 4))).collect();
+    let capital_global = cx.places.get("players_capital").copied();
+    for k in 0..PLAYERS {
+        let off = PLAYER_SIZE * k;
+        if read32(cx.st, players + off + PLAYER_CITY_COUNT) == 0 {
+            continue;
+        }
+        let listed: Vec<i64> = items
+            .iter()
+            .filter(|(_, item)| {
+                *item != 0
+                    && match mem.read(cx.st, item - 0x1C + 0x28, 1) {
+                        Some(b) => i64::from(b[0]) == k,
+                        None => true,
+                    }
+            })
+            .map(|(i, _)| *i)
+            .collect();
+        let capital = read32(cx.st, players + off + 0x2C);
+        if listed.contains(&capital) {
+            continue;
+        }
+        let new = listed.first().copied().unwrap_or(M32);
+        cx.st.write32(players + off + 0x2C, new);
+        if let Some(g) = capital_global {
+            cx.st.write32(g + off, new);
+        }
+        if listed.is_empty() {
+            cx.st.write32(players + off + PLAYER_CITY_COUNT, 0);
+            cx.st.write32(cx.places["players_city_count"] + off, 0);
+        }
+    }
+}
+
+/// The list at `at` of the items (id_list.h), as the game has one: its slots to its capacity (the game's,
+/// 100 and doubled), its empty slots free now and then.
+fn list_of(cx: &mut Cx, at: i64, items: &[i64]) -> R<()> {
+    let spare = cx.rng.choice(&[0usize, 0, 2, 5]);
+    let free: Vec<usize> = (0..items.len()).filter(|k| items[*k] == 0 && cx.rng.random() < 0.6).collect();
+    let mut entries = slots(items.iter().copied().chain(std::iter::repeat_n(0, spare)).map(|i| (-1, i)));
+    for (k, slot) in free.iter().enumerate() {
+        let next = free.get(k + 1).map_or(-1, |s| *s as i32);
+        entries[8 * slot..8 * slot + 4].copy_from_slice(&next.to_le_bytes());
+    }
+    let used = (items.len() + spare) as i64;
+    entries.extend(uq::spare_slots(used));
+    let a = place(cx, &entries)?;
+    let head = free.first().map_or(-1, |s| *s as i64);
+    cx.st.write(at + 4, &dwords(&[a, head, free.len() as i64, items.len() as i64 - 1, uq::capacity(used)]));
+    Ok(())
+}
+
+/// The room left for the popup, of make_world: its place, and whether it is shown.
+#[derive(Clone, Copy)]
+struct PopupRoom(i64, bool);
+
+/// What a hut, a camp and a capture read beyond the moves' world.
+fn finds(cx: &mut Cx, room: PopupRoom) -> R<()> {
+    let r = unit_rules(cx.ctx);
+    let players = cx.places["players"];
+    // The players' vtables, eras and research.
+    let mut words: Vec<i64> = (0..PLAYER_SLOTS).map(|_| cx.rng.getrandbits(32)).collect();
+    words[(PLAYER_TECH_LIKING / 4) as usize] = entry(cx, "player_tech_value");
+    let vtable = place(cx, &le_words(words))?;
+    for k in 0..PLAYERS {
+        let at = players + PLAYER_SIZE * k;
+        cx.st.write32(at, vtable);
+        cx.st.write32(at + PLAYER_ERA, cx.rng.choice(&[0, 0, 0, 1]));
+        let research = cx.rng.randrange_to(TECHS);
+        cx.st.write32(at + PLAYER_RESEARCH, cx.rng.choice(&[M32, research]));
+    }
+    // The civilizations, whole.
+    let mut civs = Sparse::new((CIV_SIZE * uq::CIVS) as usize);
+    let has_trait = place(cx, &le_words([entry(cx, "thiscall1")]))?;
+    for k in 0..uq::CIVS {
+        civs.put_u32((CIV_SIZE * k) as usize, has_trait);
+        let group = if cx.rng.random() < 0.95 { cx.rng.randrange_to(5) } else { -1 };
+        civs.put_u32((CIV_SIZE * k + CIV_GROUP) as usize, group);
+        // A regicide game's respawn asks this civilization's king type.
+        civs.put_u32((CIV_SIZE * k + 0x95C) as usize, cx.rng.randrange_to(r.n));
+    }
+    let names = cx.lay.place(cx.rng, 0x18, 0)?;
+    civs.put_u32(CIV_NAMES as usize, names);
+    let a = place_sparse(cx, &civs)?;
+    uq::scenario_array(cx, "civilizations", a, uq::CIVS);
+    // The scenario's resources, which a tile's resource names: their kinds and the techs that show them
+    // (none), which the AI's pillage and the tiles' visibility read; as many as the ids the world's tiles
+    // hold. Made without the generator and placed apart (SLOT_GOODS), so that the world's other draws and
+    // places stay as they were.
+    if let Some(goods_at) = cx.places.get("scenario_goods").copied() {
+        // Each a real scenario's record (its yields and ratios), in turn.
+        let mut goods = Sparse::new((ct::GOOD_SIZE * GOODS_MAX) as usize);
+        let real = real_biq::file_records("GOOD");
+        for g in 0..GOODS_MAX {
+            if !real.is_empty() {
+                let record = real_biq::memory("GOOD", &real[g as usize % real.len()]);
+                goods.put((ct::GOOD_SIZE * g) as usize, &record);
+            }
+            goods.put((ct::GOOD_SIZE * g + ct::GOOD_TYPE) as usize, &dwords(&[g % 3, 0]));
+            goods.put_u32((ct::GOOD_SIZE * g + ct::GOOD_TECH) as usize, M32);
+        }
+        cx.st.write_sparse(SLOT_GOODS, &goods);
+        cx.st.write32(goods_at, SLOT_GOODS);
+    }
+    // The techs, whole, and which the players know.
+    if cx.places.contains_key("scenario_techs") {
+        let mut techs = Sparse::new((TECH_SIZE * TECHS) as usize);
+        for t in 0..TECHS {
+            techs.put_u32((TECH_SIZE * t + TECH_ERA) as usize, cx.rng.choice(&[0, 0, 1, 2, -1]));
+            for p in 0..4 {
+                let tech = cx.rng.randrange_to(TECHS);
+                techs.put_u32((TECH_SIZE * t + TECH_PREREQS + 4 * p) as usize, cx.rng.choice(&[-1, -1, tech]));
+            }
+            techs.put_u32((TECH_SIZE * t + TECH_FLAGS) as usize, uq::few(cx.rng, &[1, 7, 20], 0.3));
+        }
+        let a = place_sparse(cx, &techs)?;
+        uq::scenario_array(cx, "techs", a, TECHS);
+    }
+    let game = cx.places["game"];
+    cx.st.write32(game + GAME_TURN, cx.rng.choice(&[0, 10, 50, 51, 200]));
+    cx.st.write32(game + GAME_CITIES, cx.rng.choice(&[0, 1, 4, 9]));
+    let tribes = choice_bytes(cx.rng, 1, &[0, 0, 1], TRIBES);
+    cx.st.write(game + GAME_TRIBES, &tribes);
+    // The game's unknown_060 (0 in every game), whose bytes a hut of a civilization of culture group -1
+    // reads as its tribes' (the table less 15 bytes).
+    cx.st.write32(game + GAME_60, 0);
+    // And so its bit per RACE record of a player (game.h's races), the players' races'.
+    let mut races = 0;
+    let race_global = cx.places["players_race"];
+    for k in 0..PLAYERS {
+        races |= 1 << read32(cx.st, race_global + PLAYER_SIZE * k);
+    }
+    cx.st.write32(game + GAME_RACES, races);
+    // The players' units by AI strategy (two arrays of 32 words), which a hut's mercenaries count (real
+    // games' 0 to 159 and 0 to 25). The first array also where the original reads it by its own global.
+    for k in 0..PLAYERS {
+        // Its flag units owed (victory_points[1]), which a spawn at its capital counts up.
+        let at = players + PLAYER_SIZE * k;
+        cx.st.write32(at + PLAYER_FLAG_UNITS, cx.rng.choice(&[0, 0, 0, 1, 2]));
+        let mut counts = choice_bytes(cx.rng, 2, &[0, 0, 1, 2, 5, 30], 32);
+        counts.extend(choice_bytes(cx.rng, 2, &[0, 0, 1, 2, 5, 25], 32));
+        cx.st.write(at + PLAYER_UNITS_BY_STRATEGY, &counts);
+        if let Some(g) = cx.places.get("players_units_by_strategy") {
+            cx.st.write(g + PLAYER_SIZE * k, &counts[..0x40]);
+        }
+    }
+    // The RULE section's units and money resource: any PRTO and GOOD records a scenario's RULE section names
+    // (biq_rules_read).
+    for name in ["scenario_start_unit_1", "scenario_basic_barbarian", "scenario_captured_unit"] {
+        if let Some(a) = cx.places.get(name).copied() {
+            cx.st.write32(a, cx.rng.randrange_to(r.n));
+            ranges::reached(cx.st, Where::Address(a), RULE_RECORD, 4);
+        }
+    }
+    if let Some(a) = cx.places.get("scenario_default_money_resource").copied() {
+        cx.st.write32(a, cx.rng.choice(&[M32, 0, 1]));
+        ranges::reached(cx.st, Where::Address(a), RULE_RECORD, 4);
+    }
+    for name in ["nearest_city_steps", "unknown_009e5ce4"] {
+        if let Some(a) = cx.places.get(name).copied() {
+            cx.st.write32(a, cx.rng.choice(&[0, 1, 2, 4, 9]));
+        }
+    }
+    // What the stubs give: a new city, a new unit, the popup form.
+    let mut city = Sparse::new(0x3C0);
+    city.put_u32(0x20, cx.rng.randrange_to(4));
+    city.put(0x28, &[cx.rng.randrange_to(PLAYERS) as u8]);
+    let a = place_sparse(cx, &city)?;
+    cx.st.write32(HUT_CITY, a);
+    let mut spawned = Sparse::new(uq::FULL_UNIT_SIZE as usize);
+    world::unit_init(&mut spawned);
+    spawned.put(0x38D, &[0]);
+    spawned.put_u32(uq::UNIT_TYPE as usize, cx.rng.randrange_to(r.n));
+    spawned.put_u32(uq::UNIT_OWNER as usize, cx.rng.randrange_to(PLAYERS));
+    let a = place_sparse(cx, &spawned)?;
+    cx.st.write32(SPAWNED_UNIT, a);
+    let mut words: Vec<i64> = (0..ct::POPUP_SLOTS).map(|_| cx.rng.getrandbits(32)).collect();
+    words[(ct::POPUP_TEXT / 4) as usize] = entry(cx, "thiscall6");
+    let vtable = place(cx, &le_words(words))?;
+    if room.1 {
+        // A capture's popup, which its functions show: the room of one that popup_show's stub writes the
+        // 0x1fd8 of (make_world).
+        let mut popup = Sparse::new(ct::POPUP_SHOWN as usize);
+        popup.put_u32(0, vtable);
+        cx.st.write_sparse(room.0, &popup);
+        cx.st.write32(POPUP_FORM, room.0);
+        return Ok(());
+    }
+    // Else the popup where popup_show's stub's write of its 0x1fd8 stays within the data region, over
+    // whatever is there.
+    let mut end = DATA + 0x200 + ct::POPUP_SIZE;
+    while end < DATA + DATA_SIZE - ct::POPUP_SHOWN - 0x100 {
+        if cx.lay.free(end - ct::POPUP_SIZE, end) {
+            let popup = cx.lay.place_at(cx.rng, ct::POPUP_SIZE, 0, Some(end))?;
+            cx.st.write32(popup, vtable);
+            cx.st.write32(POPUP_FORM, popup);
+            return Ok(());
+        }
+        end += 0x40;
+    }
+    panic!("no room in the data region for the popup form");
+}
+
+fn city_vtable(cx: &mut Cx, others: &[(i64, &str)]) -> R<i64> {
+    let mut words: Vec<i64> = (0..CITY_SLOTS).map(|_| cx.rng.getrandbits(32)).collect();
+    for (slot, guest) in ct::CITY_METHODS.iter().chain(others).chain(&CITY_AI_SLOTS) {
+        words[(*slot / 4) as usize] = entry(cx, guest);
+    }
+    place(cx, &le_words(words))
+}
+
+/// The moves' world, and its unit (the module's doc).
+pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    // The popup's room first, while the region has it in one piece (finds): that of one that is shown for
+    // a capture's world, whose functions show it.
+    let shown = cx.ctx.unit_kinds.iter().any(|k| k.starts_with("capture-") || *k == "flip-city");
+    let room = cx.lay.place(cx.rng, if shown { ct::POPUP_SHOWN } else { ct::POPUP_SIZE }, 0)?;
+    let room = PopupRoom(room, shown);
+    let u = unit_commands::make_world(cx, edge)?;
+    let q = query(cx.ctx);
+    let r = unit_rules(cx.ctx);
+    let m = world_map(cx.ctx);
+    let (ux, uy) = (q.x, q.y);
+    let units = all_units(&q);
+    // Its type moves: the moves and the AI divide by its move points.
+    let own = r.types + uq::TYPE_SIZE * q.unit_type + uq::TYPE_MOVEMENT;
+    let v = read32(cx.st, own).max(1);
+    cx.st.write32(own, v);
+
+    // The unit's vtable: the step's end, the commands' callback, the step and set_target a disembarking
+    // unit calls, and clear_orders; and the AI's query and its orders that the settlers call
+    // (ai_city_sites.cpp).
+    let mut words: Vec<i64> = (0..UNIT_SLOTS).map(|_| cx.rng.getrandbits(32)).collect();
+    for (slot, guest) in [
+        (AI_QUERY_SLOT, "unit_escorts_with_it"),
+        (ORDERS_SLOT, "thiscall0"),
+        (STEP_END_SLOT, "thiscall2"),
+        (AI_LIKES_SLOT, "unit_count_2c"),
+        (STEP_SLOT, "thiscall2"),
+        (SET_TARGET_SLOT, "thiscall2"),
+        (CLEAR_ORDERS_SLOT, "thiscall0"),
+        // The escorters it wants (slot 0x14), which the AI's escorts ask, a tile's value (slot 0x30), which
+        // its move to the best tile around it asks, its sea (slot 0x34), which the carriers ask, and whether
+        // a player or a unit is its enemy (slots 0x3c and 0x40), which its values of a pillage, a bombardment
+        // and a strike ask.
+        (0x14, "unit_escorts_needed"),
+        (0x30, "unit_tile_value"),
+        (0x34, "thiscall0_landmass"),
+        (0x3C, "unit_is_enemy_of_player"),
+        (0x40, "thiscall2"),
+    ] {
+        words[(slot / 4) as usize] = entry(cx, guest);
+    }
+    // Its other methods (Unit::VirtualSlot) callbacks of their arguments, which the AI asks of the units
+    // around it, but the destructor, serialize, read and write, which nothing here calls.
+    for (slot, guest) in UNIT_METHODS {
+        words[(slot / 4) as usize] = entry(cx, guest);
+    }
+    let vtable = place(cx, &le_words(words))?;
+    // Every unit of the world has it, as every unit of the game has the Unit vtable.
+    for v in &units {
+        cx.st.write32(v + UNIT_VTABLE, vtable);
+    }
+    cx.st.write32(TRANSPORT, cx.rng.choice(&others_of(&q)));
+
+    // The units' escortees, escorters' vectors and group moves: the unit escorts a chain that ends now and
+    // then, and a few others escort it; each unit's escorters are the units that escort it, as set_escortee
+    // keeps them both ways, so that no walk of them comes back to a unit it has been through.
+    let mut ids: Vec<(i64, i64)> = Vec::new();
+    for v in &units {
+        let i = read32(cx.st, v + uq::UNIT_ID);
+        match ids.iter_mut().find(|e| e.0 == i) {
+            Some(e) => e.1 = *v,
+            None => ids.push((i, *v)),
+        }
+    }
+    let uid = ids.iter().find(|e| e.1 == u).expect("the unit among its world's").0;
+    let mut escortee: Vec<(i64, i64)> = ids.iter().map(|e| (e.0, -1)).collect();
+    let others: Vec<i64> = ids.iter().map(|e| e.0).filter(|i| *i != uid).collect();
+    let mut chain = Vec::new();
+    if !others.is_empty() && cx.rng.random() < 0.3 {
+        let k = (others.len() as i64).min(cx.rng.choice(&[1, 1, 2])) as usize;
+        chain = cx.rng.sample(&others, k);
+        let mut from = uid;
+        for b in &chain {
+            escortee.iter_mut().find(|e| e.0 == from).unwrap().1 = *b;
+            from = *b;
+        }
+    }
+    for i in &others {
+        if !chain.contains(i) && cx.rng.random() < 0.2 {
+            escortee.iter_mut().find(|e| e.0 == *i).unwrap().1 = uid;
+        }
+    }
+    let n = uq::ESCORTER_SLOTS as usize;
+    for (i, v) in &ids {
+        // Its ten slots, as the constructor's reset gives them (-1 free).
+        let mine: Vec<i64> = escortee.iter().filter(|e| e.1 == *i).map(|e| e.0).take(n).collect();
+        let mut escorters = vec![M32; n];
+        let mut at = cx.rng.sample_indices(n, mine.len());
+        at.sort_unstable();
+        for (k, e) in at.iter().zip(&mine) {
+            escorters[*k] = *e;
+        }
+        let first = place(cx, &le_words(escorters))?;
+        let end = first + 4 * n as i64;
+        cx.st.write(v + UNIT_ESCORTERS_FIRST, &le_words([first, end, end]));
+        cx.st.write32(v + UNIT_ESCORTEE, escortee.iter().find(|e| e.0 == *i).unwrap().1);
+        cx.st.write(v + UNIT_GROUP_MOVE, &[0]);
+    }
+    cx.st.write(u + UNIT_GROUP_MOVE, &[if cx.rng.random() < 0.6 { 0 } else { 1 }]);
+
+    // Its orders, path, place before, flag and the bytes the animation reads.
+    // Its orders (unit_set_state, 0x005b3040: the states up to 0x22).
+    let any = cx.rng.randrange_to(0x23);
+    let mut orders = STATES.to_vec();
+    orders.push(any);
+    cx.st.write32(u + UNIT_STATE, cx.rng.choice(&orders));
+    // The go-to's length, as long as real games' paths (85 steps at most), and its path's directions, 1 to
+    // 8 (map.h's neighbour directions), the ones past its length a path's before.
+    let length = if cx.rng.random() < 0.95 { cx.rng.choice(&[0, 0, 1, 2, 5, 85]) } else { cx.rng.randrange_to(86) };
+    cx.st.write32(u + UNIT_PATH_LENGTH, length);
+    let path = choice_bytes(cx.rng, 1, &[1, 2, 3, 4, 5, 6, 7, 8, 8], 0x100);
+    cx.st.write(u + UNIT_PATH, &path);
+    let mut before: Vec<(i64, i64)> = neighbours(ux, uy).into_iter().filter(|(x, y)| on_map(&m, *x, *y)).collect();
+    before.extend([(ux, uy), (-1, -1)]);
+    let (px, py) = cx.rng.choice(&before);
+    cx.st.write(u + UNIT_PREVIOUS, &dwords(&[px, py]));
+    if cx.rng.random() < 0.25 {
+        cx.st.write(u + UNIT_CAPTIVE_RACE, &[cx.rng.randrange_to(uq::CIVS) as u8]);
+        w16(cx.st, u + UNIT_CAPTIVE_TYPE, cx.rng.randrange_to(r.n));
+    }
+    cx.st.write(u + UNIT_24D, &[cx.rng.choice(&[0, 1])]);
+    cx.st.write(u + UNIT_AUTOMATED, &[cx.rng.choice(&[0, 0, 1])]);
+
+    tiles(cx, ux, uy);
+    // The tile units' list as the game keeps it: its slots with room for a few more, mostly, else full, which
+    // grows it; free slots on its free list now and then.
+    let lst = cx.places["tile_units"];
+    let last = read32(cx.st, lst + 0x10);
+    let last = if last == M32 { -1 } else { last };
+    let mut entries = if last >= 0 {
+        let at = read32(cx.st, lst + 4);
+        read_bytes(cx.st, at, (8 * (last + 1)) as usize)
+    } else {
+        Vec::new()
+    };
+    let spare = cx.rng.choice(&[0, 2, 4, 4]);
+    let free: Vec<i64> = (0..spare).filter(|_| cx.rng.random() < 0.5).map(|k| last + 1 + k).collect();
+    // The room past the slots in use to the list's capacity (a game's: 100, doubled), whose slots hold what a
+    // slot freed held, a unit's id.
+    entries.extend(slots((0..spare).map(|_| (-1, 0))));
+    entries.extend(uq::spare_slots(last + 1 + spare));
+    for (k, at) in free.iter().enumerate() {
+        let next = free.get(k + 1).copied().unwrap_or(-1) as i32;
+        entries[(8 * at) as usize..(8 * at + 4) as usize].copy_from_slice(&next.to_le_bytes());
+    }
+    let a = place(cx, &entries)?;
+    cx.st.write32(lst + 4, a);
+    cx.st.write32(lst + 0x08, free.first().copied().unwrap_or(M32));
+    cx.st.write32(lst + 0x0C, free.len() as i64);
+    cx.st.write32(lst + 0x10, free.iter().copied().max().unwrap_or(last));
+    cx.st.write32(lst + 0x14, uq::capacity(last + 1 + spare));
+    // The cities' vtables: the methods the moves call when their tiles change (slot 0x38) and those of their
+    // recomputation callbacks, and the job the city has for a worker (slot 0x3c), which its choice of a tile
+    // asks (ai_workers.cpp).
+    let vtable = city_vtable(cx, &[(CITY_INSTRUCT_SLOT, "thiscall4")])?;
+    let cities = city_query(cx.ctx).cities;
+    for city in &cities {
+        cx.st.write32(*city, vtable);
+        // Its unknown_5c (1 in a new city), the radius of the tiles around it that the workers' search walks.
+        cx.st.write32(city + CITY_LEVEL, cx.rng.choice(&[1, 1, 0, 2]));
+    }
+    // The name of a leader that the stub of a player's gives (hall_of_fame.HOF_LEADER), which a hut's message
+    // names.
+    let a = place(cx, b"Leader\0")?;
+    cx.st.write32(HOF_LEADER, a);
+    // The players' victory points (player.h's four), which a hut's gold adds to: the score, the flag units
+    // owed, the victory locations' share and the fourth, small as a game's.
+    let players = cx.places["players"];
+    for k in 0..PLAYERS {
+        let rng = &mut *cx.rng;
+        let points = [rng.choice(&[0, 0, 25, 300]), rng.choice(&[0, 0, 1]), 0, rng.choice(&[0, 0, 50])];
+        cx.st.write(players + PLAYER_SIZE * k + PLAYER_VICTORY_POINTS, &dwords(&points));
+    }
+    // The game's fighter, which an attack fights with, as the start or the last battle left it (dates.py's
+    // fighter kind).
+    let fought = cx.rng.random() < 0.7;
+    let fighter = dates::fighter(cx.rng, fought);
+    cx.st.write(cx.places["fighter"], &fighter);
+    // The game's trade network's map width, the map's (its set-up's, 0x0057f210), by which the movement cost
+    // indexes its steps.
+    if let Some(net) = cx.places.get("trade_net") {
+        cx.st.write32(net + 4, m.width);
+    }
+    // The nearest city that a unit's search of worker jobs asks for: one of the world's; its distance and
+    // steps (find_nearest_city's stub leaves them as the world has them), at least 1, as no two players'
+    // cities share a tile; and, unless a capture's world says otherwise, units and territory of someone's on
+    // the map (city_turn.NO_OCCUPIERS).
+    if !cities.is_empty() {
+        cx.st.write32(NEAREST_CITY, cx.rng.choice(&cities));
+    }
+    for name in ["unknown_009e5ce4", "nearest_city_steps"] {
+        cx.st.write32(cx.places[name], cx.rng.choice(&[1, 2, 5, 12]));
+    }
+    cx.st.write32(NO_OCCUPIERS, 0);
+
+    buildings(cx, ux, uy)?;
+    finds(cx, room)?;
+    // The victory locations, now and then at a neighbour of the unit.
+    if let Some(list) = cx.places.get("victory_location_list").copied() {
+        let around = neighbours(ux, uy);
+        let mut items = Vec::new();
+        for _ in 0..PLACES {
+            let mut obj = Sparse::new(PLACE_SIZE);
+            let (x, y) = if cx.rng.random() < 0.5 { cx.rng.choice(&around) } else { (cx.rng.randrange_to(m.width), 0) };
+            obj.put_le(PLACE_X, x & 0xFFFF, 2);
+            obj.put_le(PLACE_Y, y & 0xFFFF, 2);
+            items.push(if cx.rng.random() < 0.1 { 0 } else { place_sparse(cx, &obj)? + ITEM });
+        }
+        let a = place(cx, &slots(items.iter().map(|i| (-1, *i))))?;
+        cx.st.write32(list + 4, a);
+        cx.st.write32(list + 0x10, PLACES - 1);
+    }
+
+    // The players: capitals mostly the world's cities, treaties, wars and the barbarian attacks they have
+    // heard of. Treaties and wars are both ways, and none with itself (invariants.relations).
+    let ncities = cities.len() as i64;
+    let treaties = invariants::mutual(cx.rng, &mut |rng| rng.choice(&[0, 0, 1, 4, 5, 2]), 32, 0, None, 0);
+    let wars = invariants::wars(cx.rng, 1.0 / 3.0, invariants::PLAYERS);
+    let rows = [0usize, 1, 2, 3];
+    invariants::toward(cx.st, players, PLAYER_TREATIES, &treaties, &rows, 4);
+    let war_rows: Vec<Vec<i64>> = wars.iter().map(|r| r.iter().map(|b| i64::from(*b)).collect()).collect();
+    invariants::toward(cx.st, players, PLAYER_AT_WAR, &war_rows, &rows, 1);
+    for k in 0..PLAYERS {
+        let off = PLAYER_SIZE * k;
+        let mut capital = if cx.rng.random() < 0.8 { cx.rng.randrange_to(ncities) } else { M32 };
+        // The unit's owner has its capital, a city of its own, as the AI's moves look it up unchecked
+        // (unit_ai_naval_transport): a world city its.
+        if k == q.owner && ncities != 0 && k != 0 {
+            capital = cx.rng.randrange_to(ncities);
+            cx.st.write(cities[capital as usize] + CITY_OWNER, &[k as u8]);
+            cx.ctx.get_mut::<CityQuery>().unwrap().city_owners[capital as usize] = k;
+        }
+        cx.st.write32(players + off + 0x2C, capital);
+        if let Some(g) = cx.places.get("players_capital") {
+            cx.st.write32(g + off, capital);
+        }
+        cx.st.write(players + off + PLAYER_TREATIES, &dwords(&treaties[k as usize]));
+        // A nuclear target's diplomatic value counts alliances against each player. These worlds start with no
+        // such alliances.
+        cx.st.write(players + off + ct::PLAYER_ALLIANCES, &[0; 4 * 32]);
+        cx.st.write(players + off + ct::PLAYER_EMBARGOES, &[0; 4 * 32]);
+        cx.st.write(players + off + ct::PLAYER_EMBASSY, &[0; 32]);
+        cx.st.write(players + off + ct::PLAYER_SPY, &[0; 32]);
+        if let Some(g) = cx.places.get("players_at_war") {
+            cx.st.write(g + off, &wars[k as usize]);
+        }
+        if let Some(g) = cx.places.get("players_unknown_50").copied() {
+            let bytes = choice_bytes(cx.rng, 1, &[0, 0, 1], 0x4C);
+            cx.st.write(g + off, &bytes);
+        }
+        if let Some(g) = cx.places.get("players_race") {
+            cx.st.write32(g + off, cx.rng.randrange_to(uq::CIVS));
+        }
+    }
+    // The tiles each has discovered, which a tile it comes to see adds to.
+    for k in 0..32 {
+        let v = territory::tiles_discovered(cx.rng, &m);
+        cx.st.write32(players + PLAYER_SIZE * k + territory::PLAYER_TILES_DISCOVERED, v);
+    }
+    let game = cx.places["game"];
+    // The players in the game: several of those the world sets up, as a game has.
+    cx.st.write32(game + GAME_PLAYERS, cx.rng.choice(&[0xF, 0xF, 0x7, 0x3, 0xB]));
+    cx.st.write32(game + GAME_FLAG_SCORE, cx.rng.choice(&[0, 1, 10]));
+    cx.st.write32(game + GAME_FLAG_GOLD, 0);
+    // Its byte at 0x514, 1 from the constructor (game.h), and the setup's bool of the flags' respawn.
+    let b514 = cx.rng.choice(&[0u8, 1]);
+    cx.st.write(game + GAME_514, &[b514]);
+    if b514 != 0 {
+        ranges::reached(cx.st, Where::Address(game + GAME_514), "the GAME constructor's 1 (game.h, unknown_514)", 1);
+    }
+    if let Some(a) = cx.places.get("game_setup_respawn_flag") {
+        cx.st.write32(*a, cx.rng.choice(&[0, 1, 1]));
+    }
+    // The RULE's shield cost in gold, which a building's sale divides by unchecked: never 0 in a game.
+    cx.st.write32(cx.places["scenario_shield_cost_in_gold"], cx.rng.choice(&[1, 2, 3, 4]));
+    if cx.places.contains_key("scenario_governments") {
+        let mut govs = Sparse::new((GOVERNMENT_SIZE * GOVERNMENTS) as usize);
+        for g in 0..GOVERNMENTS {
+            let rng = &mut *cx.rng;
+            let at = GOVERNMENT_SIZE * g;
+            govs.put_u32((at + GOVERNMENT_POLICE) as usize, rng.choice(&[0, 0, 1, 3]));
+            govs.put_u32((at + 0x1A0) as usize, rng.choice(&[0, 1, 2]));
+            govs.put_u32((at + GOVERNMENT_WORKER_RATE) as usize, rng.choice(&[1, 1, 2, 3, 4]));
+            // Its free units, in all and per town, city and metropolis, and its units' cost in gold, as the
+            // stock rules' are.
+            let free = [rng.choice(&[-1, 0]), rng.choice(&[0, 1, 2, 4]), rng.choice(&[0, 1, 2, 4]), rng.choice(&[0, 1, 2, 4]), rng.choice(&[1, 1, 2])];
+            govs.put((at + GOVERNMENT_FREE_UNITS) as usize, &dwords(&free));
+        }
+        let a = place_sparse(cx, &govs)?;
+        uq::scenario_array(cx, "governments", a, GOVERNMENTS);
+    }
+    // What a city's happiness, which a military unit's police change, reads as city_turn.py's worlds have it:
+    // the rules it divides by and the players' counts of their buildings.
+    for name in ["scenario_citizens_per_happy_face", "scenario_draft_turn_penalty", "scenario_riot_chance"] {
+        if let Some(a) = cx.places.get(name) {
+            cx.st.write32(*a, cx.rng.choice(&[1, 2, 3, 20]));
+        }
+    }
+    if cx.places.contains_key("scenario_citizens") {
+        let data = ct::records(
+            cx.rng,
+            ct::CTZNS,
+            ct::CTZN_SIZE,
+            &mut [
+                (ct::CTZN_LUXURY, &mut |rng: &mut Random, _| rng.choice(&[0, 0, 1])),
+                (ct::CTZN_LUXURY + 4, &mut |rng: &mut Random, _| rng.choice(&[0, 0, 1])),
+                (ct::CTZN_LUXURY + 8, &mut |rng: &mut Random, _| rng.choice(&[0, 0, 1])),
+                (ct::CTZN_CORRUPTION, &mut |rng: &mut Random, _| rng.choice(&[0, 0, 1])),
+                (ct::CTZN_CONSTRUCTION, &mut |rng: &mut Random, _| rng.choice(&[0, 1, 2])),
+                (ct::CTZN_TECH, &mut |rng: &mut Random, _| if rng.random() < 0.7 { M32 } else { rng.randrange_to(TECHS) }),
+            ],
+        );
+        let a = place_sparse(cx, &data)?;
+        uq::scenario_array(cx, "citizens", a, ct::CTZNS);
+    }
+    let cities_now = city_query(cx.ctx);
+    for city in &cities {
+        ct::city_turn(cx, *city, false, 3, cities_now.n, cities_now.types)?;
+    }
+    if let Some(g) = cx.places.get("players_building_counts").copied() {
+        let n = cities_now.n.max(1) as usize;
+        for k in 0..PLAYERS {
+            let bytes = choice_bytes(cx.rng, 2, &[0, 0, 1, 2], n);
+            let counts = place(cx, &bytes)?;
+            cx.st.write32(players + PLAYER_SIZE * k + PLAYER_BUILDING_COUNTS, counts);
+            cx.st.write32(g + PLAYER_SIZE * k, counts);
+        }
+    }
+    // The queues start empty, as the network object's reset leaves them. A random time in an unwritten slot
+    // makes insertion shift thousands of nonexistent animations and copy their unset fields.
+    if let Some(net) = cx.places.get("mp_object").copied() {
+        for at in [0x3A268, 0x6A268] {
+            cx.st.write_shared(net + at, EMPTY_QUEUE.clone());
+        }
+        cx.st.write_shared(net + MOVE_IDS, NO_MOVES.clone());
+        if cx.rng.random() < 0.3 {
+            let slot = cx.rng.randrange_to(4);
+            let id = read32(cx.st, u + 0x20);
+            cx.st.write32(net + MOVE_IDS + 4 * slot, id);
+        }
+    }
+    jobs(cx)?;
+    air(cx)?;
+    // The time scale that a new city's founding date is counted on.
+    if uq::FOUND_WORLDS.iter().any(|k| cx.ctx.unit_kinds.contains(*k)) {
+        dates::timescale(cx.rng, cx.st, cx.places, None);
+    }
+    cx.ctx.set(Move);
+    let function = cx.ctx.function.clone();
+    if function == "unit_set_state" && q.owner != 0 && on_map(&m, ux, uy) {
+        cancel_group(cx, &q, &r, &m, u);
+    }
+    if function == "unit_start_science_age" {
+        let id = id_of(&q, u);
+        if 0 < id && id < PLAYERS {
+            // The original compares the unit ID with the screen player's ID, rather than its owner, before
+            // showing the leader's summary.
+            cx.st.write32(cx.places["screen_player"], id);
+        }
+    }
+    if function == "unit_find_transport" && !q.army {
+        // Attacker, defender and settler boarding have separate capacity rules. Multiple strategy bits always
+        // select the attacker first.
+        let bit = cx.rng.choice(&[0, 1, 12, 13]);
+        cx.st.write32(r.types + uq::TYPE_SIZE * q.unit_type + TYPE_STRATEGIES, 1 << bit);
+    }
+    if function == "unit_start_turn" && on_map(&m, ux, uy) && cx.rng.random() < 0.25 {
+        // Jungle disease is only drawn for a fortified unit outside a container whose type costs no population.
+        // Include that ordinary combination, and both sides of its one-in-1000 draw. The LCG's inverse seed below
+        // advances to 0x10000 (fraction 1/32768), not a stubbed draw or a change to the game's chance.
+        cx.st.write32(u + UNIT_STATE, 1);
+        cx.st.write32(u + uq::UNIT_CONTAINER, M32);
+        let t = r.types + uq::TYPE_SIZE * q.unit_type;
+        cx.st.write32(t + TYPE_POPULATION_COST, 0);
+        cx.st.write32(t + uq::TYPE_UNIT_CLASS, 0);
+        let abilities = read32(cx.st, t + uq::TYPE_ABILITIES);
+        cx.st.write32(t + uq::TYPE_ABILITIES, abilities & !((1 << SINKS_AT_SEA) | (1 << SINKS_IN_OCEAN)));
+        let tile = uq::tile_of(&m, ux, uy);
+        let terrain = read32(cx.st, tile + TILE_TERRAIN);
+        cx.st.write32(tile + TILE_TERRAIN, terrain & !0xFF00 | JUNGLE << 12 | 2 << 8);
+        if cx.rng.randrange_to(2) != 0 {
+            cx.st.write32(cx.places["game"] + uq::GAME_RANDOM_STATE, 0xE7DCA683);
+        }
+    }
+    if function == "unit_site_unclaimed" {
+        // Settlers and their transports keep the tile selected by slot 0x60 in target_x/y. Constructor defaults
+        // alone never exercise a claim's distance or the map's wrap at either edge.
+        for other in q.stack.iter().chain(&q.near) {
+            if read32(cx.st, other + uq::UNIT_OWNER) != q.owner {
+                continue;
+            }
+            let t = r.types + uq::TYPE_SIZE * read32(cx.st, other + uq::UNIT_TYPE);
+            let bit = cx.rng.choice(&[10, 13]);
+            cx.st.write32(t + TYPE_STRATEGIES, 1 << bit);
+            // The tuple draws its last item before the choice.
+            let any_x = cx.rng.randrange_to(m.width);
+            let any_y = cx.rng.randrange_to(m.height);
+            let (mut tx, ty) = cx.rng.choice(&[(ux, uy), (0, 0), (m.width - 1, m.height - 1), (any_x, any_y)]);
+            if on_map(&m, tx, ty) {
+                tx = (tx & !1) | (ty & 1);
+            }
+            cx.st.write(other + 0xB8, &dwords(&[tx, ty]));
+        }
+    }
+    if !["found-unit", "found-owner", "found-city"].iter().any(|k| cx.ctx.unit_kinds.contains(*k)) {
+        ai_turn(cx);
+    }
+    Ok(u)
+}
+
+/// Cancelling a human group's go-to walks from its lead unit back through its escorters, sending leave-group
+/// messages in a network game. Independent orders rarely make that combination together.
+fn cancel_group(cx: &mut Cx, q: &Query, r: &UnitRules, m: &WorldMap, u: i64) {
+    let (ux, uy) = (q.x, q.y);
+    let own_type = r.types + uq::TYPE_SIZE * q.unit_type;
+    let unit_list = cx.places["unit_list"];
+    let list_slots = read32(cx.st, unit_list + uq::LIST_SLOTS);
+    let last = read32(cx.st, unit_list + uq::LIST_LAST);
+    let independent = |st: &mut State, v: i64| {
+        if read32(st, v + UNIT_ESCORTEE) != M32 {
+            return false;
+        }
+        let first = read32(st, v + UNIT_ESCORTERS_FIRST);
+        read_bytes(st, first, (4 * uq::ESCORTER_SLOTS) as usize).iter().all(|b| *b == 0xFF)
+    };
+    let mut peers = Vec::new();
+    for v in &q.stack {
+        let v = *v;
+        if read32(cx.st, v + uq::UNIT_OWNER) == q.owner
+            && list_slots != 0
+            && last != M32
+            && id_of(q, v) <= last
+            && read32(cx.st, list_slots + 8 * id_of(q, v) + 4) != 0
+            && independent(cx.st, v)
+            && read32(cx.st, v + uq::UNIT_CONTAINER) == M32
+            && {
+                let kind = read32(cx.st, v + uq::UNIT_TYPE);
+                read32(cx.st, r.types + uq::TYPE_SIZE * kind + uq::TYPE_UNIT_CLASS) == 0
+            }
+        {
+            peers.push(v);
+        }
+    }
+    let mut destinations = Vec::new();
+    for (n, (x, y)) in neighbours((ux & !1) | (uy & 1), uy).into_iter().enumerate() {
+        if on_map(m, x, y) && read32(cx.st, uq::tile_of(m, x, y) + TILE_TERRAIN) >> 12 & 15 < 11 {
+            destinations.push((n as u8 + 1, x, y));
+        }
+    }
+    if peers.is_empty()
+        || destinations.is_empty()
+        || !independent(cx.st, u)
+        || read32(cx.st, own_type + uq::TYPE_UNIT_CLASS) != 0
+        || read32(cx.st, u + uq::UNIT_CONTAINER) != M32
+        || read32(cx.st, uq::tile_of(m, ux, uy) + TILE_TERRAIN) >> 12 & 15 >= 11
+    {
+        return;
+    }
+    let peer = peers[0];
+    let (direction, tx, ty) = destinations[0];
+    let nx = (ux & !1) | (uy & 1);
+    for v in all_units(q) {
+        let (x, y) = read_place(cx.st, v + uq::UNIT_X);
+        if (x >> 1, y) == (ux >> 1, uy) {
+            cx.st.write32(v + uq::UNIT_X, nx);
+        }
+    }
+    cx.ctx.get_mut::<Query>().unwrap().x = nx;
+    cx.st.write32(u + UNIT_ESCORTEE, id_of(q, peer));
+    let first = read32(cx.st, peer + UNIT_ESCORTERS_FIRST);
+    cx.st.write32(first, id_of(q, u));
+    for v in [u, peer] {
+        cx.st.write32(v + UNIT_STATE, 0x10);
+        cx.st.write32(v + UNIT_MOVES_USED, 0);
+        cx.st.write(v + 0xB0, &dwords(&[tx, ty]));
+        cx.st.write32(v + UNIT_PATH_LENGTH, 1);
+        cx.st.write(v + UNIT_PATH, &[direction]);
+    }
+    cx.st.write(u + UNIT_GROUP_MOVE, &[1]);
+    cx.st.write32(cx.places["screen_player"], q.owner);
+    let game = cx.places["game"];
+    for off in [unit_commands::GAME_HUMANS, GAME_PLAYERS] {
+        let v = read32(cx.st, game + off) | 1 << q.owner;
+        cx.st.write32(game + off, v);
+    }
+    cx.ctx.set(CancelGroup);
+}
+
+fn compatible_near(st: &mut State, r: &UnitRules, near: &[i64], selected: &[i64], class: i64) -> bool {
+    for v in near {
+        if selected.contains(v) {
+            let kind = read32(st, v + uq::UNIT_TYPE);
+            if read32(st, r.types + uq::TYPE_SIZE * kind + uq::TYPE_UNIT_CLASS) != class {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/// Include idle, unhurt units whose AI must choose a new task.
+fn ai_turn(cx: &mut Cx) {
+    let name = cx.ctx.function.clone();
+    if ![
+        "unit_ai_move_terraformer", "unit_ai_defence", "unit_ai_offence", "unit_ai_carrier", "unit_ai_army", "unit_ai_naval_transport", "unit_ai_dispatch",
+        "unit_ai_naval_power", "unit_ai_naval_missile", "unit_ai_escort", "unit_ai_barbarian",
+    ]
+    .contains(&name.as_str())
+    {
+        return;
+    }
+    let mut q = query(cx.ctx);
+    let m = world_map(cx.ctx);
+    let r = unit_rules(cx.ctx);
+    let u = q.unit;
+    // A pending path, damage and a captive each end many move functions before their search. Real turns also
+    // start with none of those: keep that combination together instead of hoping independent draws do.
+    let profile = cx.rng.randrange_to(4);
+    cx.ctx.set(AiProfile(profile));
+    let addresses: Vec<i64> = q.ids.iter().map(|e| e.0).collect();
+    if ["unit_ai_move_terraformer", "unit_ai_naval_power", "unit_ai_defence", "unit_ai_offence"].contains(&name.as_str()) && profile < 3 && on_map(&m, q.x, q.y) {
+        // The two x values in a staggered map's pair name one tile. Choose its valid parity without changing
+        // its tile-unit chain.
+        let (x, y) = (q.x, q.y);
+        let nx = (x & !1) | (y & 1);
+        for v in &addresses {
+            let (vx, vy) = read_place(cx.st, v + uq::UNIT_X);
+            if (vx >> 1, vy) == (x >> 1, y) {
+                cx.st.write32(v + uq::UNIT_X, nx);
+            }
+        }
+        q.x = nx;
+        cx.ctx.get_mut::<Query>().unwrap().x = nx;
+    }
+    let mut selected = Vec::new();
+    for v in &addresses {
+        if read_place(cx.st, v + uq::UNIT_X) == (q.x, q.y) {
+            selected.push(*v);
+        }
+    }
+    cx.ctx.set(AiStack(selected.clone()));
+    let mut allied = true;
+    for v in &selected {
+        if read32(cx.st, v + uq::UNIT_OWNER) != q.owner {
+            allied = false;
+            break;
+        }
+    }
+    if profile < 3 {
+        cx.st.write32(u + UNIT_PATH_LENGTH, 0);
+        cx.st.write32(u + uq::UNIT_DAMAGE, 0);
+        let status = read32(cx.st, u + UNIT_STATUS) & !4;
+        cx.st.write32(u + UNIT_STATUS, status);
+        cx.st.write(u + UNIT_CAPTIVE_RACE, &[0xFF]);
+    }
+    if profile == 0 {
+        // No nearby enemy, aircraft still moving or escort to wait for: the stubbed predicates' false answers
+        // lead to the new-task scan.
+        cx.ctx.first_results = vec![0; 64];
+        // A coast can have no transport at all. The find's pointer source must permit that case too, not merely
+        // its random predicate.
+        cx.st.write32(TRANSPORT, 0);
+    }
+    if name == "unit_ai_move_terraformer" && profile == 1 && !q.army && allied && compatible_near(cx.st, &r, &q.near, &selected, 0) {
+        let mut workers = Vec::new();
+        for i in 0..r.n {
+            let t = r.types + uq::TYPE_SIZE * i;
+            if read32(cx.st, t + uq::TYPE_UNIT_CLASS) == 0 && read32(cx.st, t + uq::TYPE_ABILITIES) & (1 << uq::ARMY) == 0 && read32(cx.st, t + TYPE_STRATEGIES) & (1 << 12) != 0 {
+                workers.push(i);
+            }
+        }
+        if !workers.is_empty() {
+            q.unit_type = cx.rng.choice(&workers);
+            cx.ctx.get_mut::<Query>().unwrap().unit_type = q.unit_type;
+            cx.st.write32(r.types + uq::TYPE_SIZE * q.unit_type + TYPE_STRATEGIES, 1 << 12);
+            own_selected(cx, &selected, &q);
+            cx.ctx.set(AiHome(2));
+            cx.ctx.set(WorkerRoad);
+        }
+    }
+    let own_type = r.types + uq::TYPE_SIZE * q.unit_type;
+    let land_here = read32(cx.st, own_type + uq::TYPE_UNIT_CLASS) == 0 || {
+        let mut clear = true;
+        for v in &q.near {
+            if !selected.contains(v) && read32(cx.st, v + uq::UNIT_TYPE) == q.unit_type {
+                clear = false;
+                break;
+            }
+        }
+        clear
+    };
+    if (name == "unit_ai_defence" || name == "unit_ai_offence") && profile < 3 && !q.army && allied && compatible_near(cx.st, &r, &q.near, &selected, 0) && land_here {
+        // A garrison with several independent defenders may release one to search for a task. Random armies,
+        // passengers and escorters otherwise leave every city with its last defender only.
+        let t = own_type;
+        cx.st.write32(t + TYPE_STRATEGIES, 1 << i64::from(name == "unit_ai_defence"));
+        cx.st.write32(t + uq::TYPE_UNIT_CLASS, 0);
+        let defence = read32(cx.st, t + uq::TYPE_DEFENCE).max(1);
+        cx.st.write32(t + uq::TYPE_DEFENCE, defence);
+        for v in all_units(&q) {
+            cx.st.write32(v + UNIT_ESCORTEE, M32);
+            let first = read32(cx.st, v + UNIT_ESCORTERS_FIRST);
+            cx.st.write(first, &[0xFF; (4 * uq::ESCORTER_SLOTS) as usize]);
+        }
+        own_selected(cx, &selected, &q);
+        cx.ctx.set(AiHome(2));
+        if profile == 2 {
+            // No early boarding or special mission need not mean every later task fails too: leave the later
+            // searches independent.
+            cx.ctx.first_results = vec![0; 8];
+            cx.st.write32(TRANSPORT, 0);
+        }
+    }
+    let tile = uq::tile_of(&m, q.x, q.y);
+    if name == "unit_ai_naval_power"
+        && (profile == 1 || profile == 2)
+        && !q.army
+        && allied
+        && compatible_near(cx.st, &r, &q.near, &selected, 1)
+        && read_bytes(cx.st, tile + uq::TILE_CITY, 2) == [0xFF, 0xFF]
+        && read_bytes(cx.st, tile + TILE_BUILDING, 2) == [0xFF, 0xFF]
+        && read32(cx.st, tile + TILE_OVERLAYS) & (AIRFIELD | RADAR | OUTPOST) == 0
+    {
+        let mut ships = Vec::new();
+        for i in 0..r.n {
+            let t = r.types + uq::TYPE_SIZE * i;
+            if read32(cx.st, t + uq::TYPE_UNIT_CLASS) == 1 && read32(cx.st, t + uq::TYPE_ABILITIES) & (1 << uq::ARMY) == 0 {
+                ships.push(i);
+            }
+        }
+        if ships.is_empty() {
+            return;
+        }
+        q.unit_type = cx.rng.choice(&ships);
+        cx.ctx.get_mut::<Query>().unwrap().unit_type = q.unit_type;
+        // A fleet can have no transport or carrier to escort. Its first virtual query returns the sea it is
+        // actually sailing on.
+        for i in 0..r.n {
+            let at = r.types + uq::TYPE_SIZE * i + TYPE_STRATEGIES;
+            let v = read32(cx.st, at) & !((1 << 10) | (1 << 11));
+            cx.st.write32(at, v);
+        }
+        let t = r.types + uq::TYPE_SIZE * q.unit_type;
+        cx.st.write32(t + TYPE_STRATEGIES, 1 << 8);
+        // Naval combat compares armed ships. A pair of unarmed random types would give fighter_odds a zero
+        // denominator.
+        for field in [uq::TYPE_ATTACK, uq::TYPE_DEFENCE] {
+            let v = read32(cx.st, t + field).max(1);
+            cx.st.write32(t + field, v);
+        }
+        for v in &selected {
+            cx.st.write32(v + uq::UNIT_TYPE, q.unit_type);
+            cx.st.write32(v + uq::UNIT_CONTAINER, M32);
+            cx.st.write32(v + uq::UNIT_DAMAGE, 0);
+        }
+        let sea = read_u16(cx.st, tile + TILE_LANDMASS);
+        cx.ctx.first_results = vec![sea];
+        cx.ctx.set(NavalSea(sea));
+        cx.ctx.set(AiHome(11));
+    }
+    if name == "unit_ai_dispatch" {
+        // A single strategy is the normal PRTO form. Multiple random bits otherwise almost always dispatch only
+        // the lowest few strategies.
+        let t = r.types + uq::TYPE_SIZE * q.unit_type;
+        let v = if profile != 0 { 1 << cx.rng.randrange_to(20) } else { 0 };
+        cx.st.write32(t + TYPE_STRATEGIES, v);
+    }
+}
+
+/// The selected units of the owner's the type chosen, on no transport, unhurt.
+fn own_selected(cx: &mut Cx, selected: &[i64], q: &Query) {
+    for v in selected {
+        if read32(cx.st, v + uq::UNIT_OWNER) == q.owner {
+            cx.st.write32(v + uq::UNIT_TYPE, q.unit_type);
+            cx.st.write32(v + uq::UNIT_CONTAINER, M32);
+            cx.st.write32(v + uq::UNIT_DAMAGE, 0);
+        }
+    }
+}
+
+/// What the air missions and the units' life read beyond the moves' world: and the types' population costs,
+/// small, kings and ships that sink, the players' counts of their units by type, a king's game, the selected
+/// unit and the unit's tile at sea now and then.
+fn air(cx: &mut Cx) -> R<()> {
+    let q = query(cx.ctx);
+    let r = unit_rules(cx.ctx);
+    let players = cx.places["players"];
+    for k in 0..PLAYERS {
+        let bytes = choice_bytes(cx.rng, 2, &[0, 0, 1, 3], r.n as usize);
+        let counts = place(cx, &bytes)?;
+        cx.st.write32(players + PLAYER_SIZE * k + PLAYER_UNIT_TYPE_COUNTS, counts);
+    }
+    let mut at = 0;
+    for t in 0..r.n {
+        at = r.types + uq::TYPE_SIZE * t;
+        cx.st.write32(at + TYPE_POPULATION_COST, cx.rng.choice(&[0, 0, 1, 2]));
+        // Kings, and ships that sink at sea or in the ocean, now and then.
+        let mut abilities = read32(cx.st, at + uq::TYPE_ABILITIES);
+        for b in [KING, SINKS_AT_SEA, SINKS_IN_OCEAN] {
+            abilities = abilities & !(1 << b) | if cx.rng.random() < 0.2 { 1 << b } else { 0 };
+        }
+        cx.st.write32(at + uq::TYPE_ABILITIES, abilities);
+        cx.st.write32(at + TYPE_AIR_DEFENCE, cx.rng.choice(&[0, 0, 1, 4]));
+        // Its operational range, mostly small, else up to real games' largest, 16 (the recorded sessions' PRTO
+        // records; the AI's walks of the tiles in a longer one outlast Unicorn's limit).
+        let range = if cx.rng.random() < 0.95 { cx.rng.choice(&[0, 1, 4, 8]) } else { cx.rng.randrange_to(17) };
+        cx.st.write32(at + TYPE_RANGE, range);
+    }
+    // A king's game now and then, the unit selected on the main screen, and its tile at sea, in the ocean or
+    // in the jungle.
+    let game = cx.places["game"] + unit_commands::GAME_FLAGS;
+    let flags = read32(cx.st, game) | if cx.rng.random() < 0.3 { KING_GAMES } else { 0 };
+    cx.st.write32(game, flags);
+    if let Some(a) = cx.places.get("main_screen_unit") {
+        cx.st.write32(*a, if cx.rng.random() < 0.3 { q.unit } else { 0 });
+    }
+    let m = world_map(cx.ctx);
+    if on_map(&m, q.x, q.y) && cx.rng.random() < 0.3 {
+        let t = uq::tile_of(&m, q.x, q.y);
+        let terrain = read32(cx.st, t + TILE_TERRAIN) & !0xF000;
+        let v = terrain | cx.rng.choice(&[SEA_TERRAIN, OCEAN, JUNGLE]) << 12;
+        cx.st.write32(t + TILE_TERRAIN, v);
+        // `at` is the last type of the loop above, as in Python, whose variable outlives it.
+        if cx.rng.random() < 0.3 {
+            cx.st.write32(at + uq::TYPE_UNIT_CLASS, AIR_CLASS);
+        }
+    }
+    let mut around = neighbours(q.x, q.y);
+    around.push((q.x, q.y));
+    for v in all_units(&q) {
+        let status = read32(cx.st, v + UNIT_STATUS) & !RECON_OUT;
+        let recon = cx.rng.random() < 0.3;
+        cx.st.write32(v + UNIT_STATUS, status | if recon { RECON_OUT } else { 0 });
+        if cx.rng.random() < 0.3 {
+            cx.st.write32(v + UNIT_STATE, AIR_SUPERIORITY);
+        }
+        // The tile of its last air recon, with the status bit that it flew one (unit_air_recon, 0x005c74a0),
+        // else none.
+        let (x, y) = if recon { cx.rng.choice(&around) } else { (-1, -1) };
+        cx.st.write(v + UNIT_RECON, &dwords(&[x, y]));
+        if recon {
+            ranges::reached(cx.st, Where::Address(v + UNIT_RECON), "an air recon's tile, with its status bit (unit_air_recon, 0x005c74a0)", 8);
+        }
+    }
+    for name in ["scenario_air_intercept_chance", "scenario_stealth_intercept_chance"] {
+        if let Some(a) = cx.places.get(name) {
+            cx.st.write32(*a, cx.rng.choice(&[0, 50, 100, 100]));
+        }
+    }
+    if let Some(a) = cx.places.get("flak_units").copied() {
+        let first = cx.lay.place(cx.rng, 4 * FLAK_UNITS, 0)?;
+        let n = cx.rng.randrange_to(FLAK_UNITS + 1);
+        cx.st.write(a + 4, &dwords(&[first, first + 4 * n, first + 4 * FLAK_UNITS]));
+    }
+    Ok(())
+}
+
+/// A name in its 24 bytes, NUL-padded.
+fn name_field(name: &[u8]) -> Vec<u8> {
+    ljust(&name[..name.len().min(CITY_NAME_SIZE - 1)], CITY_NAME_SIZE)
+}
+
+/// What the founding of a city reads beyond the moves' world (the module's doc).
+fn found(cx: &mut Cx) -> R<()> {
+    // A new city's object and the city list's growth are blocks of operator new that the game never checks,
+    // so no allocation fails (gen_overrides.make_args).
+    cx.ctx.allocations_hold = true;
+    // The RULE's cities per army, which the AI's production choice divides by: 1 at least, as the editor
+    // allows it.
+    if let Some(a) = cx.places.get("scenario_cities_per_army") {
+        cx.st.write32(*a, cx.rng.choice(&[1, 4, 4, 8]));
+    }
+    let cities_now = city_query(cx.ctx);
+    // The other units of the world have the unit's vtable, with the upgrade (slot 0x44) that the AI's
+    // management of a city calls on those in it.
+    let q = query(cx.ctx);
+    let u = q.unit;
+    let at = read32(cx.st, u + UNIT_VTABLE);
+    let mut words = read_bytes(cx.st, at, 4 * UNIT_SLOTS as usize);
+    let upgrade = ct::UNIT_UPGRADE_SLOT as usize;
+    words[upgrade..upgrade + 4].copy_from_slice(&le_words([entry(cx, "thiscall0")]));
+    let vtable = place(cx, &words)?;
+    for v in all_units(&q) {
+        cx.st.write32(v + UNIT_VTABLE, vtable);
+    }
+    let (n, cities, players) = (cities_now.n, cities_now.cities.clone(), cx.places["players"]);
+    cx.st.write32(cx.places["scenario_building_count"], n);
+    // Made obsolete by the world's techs, whose known masks the game has.
+    let techs = cx.places.get("scenario_tech_count").and_then(|a| cx.st.read_word32(*a)).unwrap_or(cq::KNOWN);
+    let r = unit_rules(cx.ctx);
+    let mut records = cq::buildings(cx.rng, n, techs, cities_now.goods, false, r.n);
+    // The techs that the buildings and the unit types require: none or one of the world's TECH records
+    // (finds()), whose eras the AI's strategic value of a resource reads.
+    for i in 0..n {
+        let tech = if cx.rng.random() < 0.6 { -1 } else { cx.rng.randrange_to(TECHS) };
+        records.put_u32((cq::BUILDING_SIZE * i + BUILDING_REQUIRED_TECH) as usize, tech);
+    }
+    let a = place_sparse(cx, &records)?;
+    uq::scenario_array(cx, "buildings", a, n);
+    for t in uq::STARTING..r.n {
+        let tech = if cx.rng.random() < 0.6 { M32 } else { cx.rng.randrange_to(TECHS) };
+        cx.st.write32(r.types + uq::TYPE_SIZE * t + TYPE_REQUIRED_TECH, tech);
+    }
+
+    // The civilizations' lists of names, of one name at least: the next name's index is the remainder by their
+    // count, which the original divides by unchecked (player_next_city_name), as no RACE record has none.
+    let civs = read32(cx.st, cx.places["scenario_civilizations"]);
+    for k in 0..uq::CIVS {
+        let at = civs + CIV_SIZE * k;
+        let count = cx.rng.choice(&[1, 2, 3, 3, 5]);
+        let names: Vec<u8> = (0..count).flat_map(|_| name_field(cx.rng.choice(&LIST_NAMES))).collect();
+        let a = place(cx, &names)?;
+        cx.st.write32(at + CIV_CITY_NAMES, a);
+        cx.st.write32(at + CIV_CITY_NAME_COUNT, count);
+        // Its governor's settings and the improvements it never and often builds, as real games' civilizations
+        // have them.
+        let rng = &mut *cx.rng;
+        let governor = [rng.choice(&[17, 21]), rng.choice(&[0, 0, 8, 32]), rng.choice(&[0, 2, 8, 0x7422])];
+        cx.st.write(at + CIV_GOVERNOR, &dwords(&governor));
+    }
+    // Their vtable with the slot that the AI's attitude asks first (0x20), and the players' with the slots it
+    // calls (city_turn's of the start of a turn), through which the nuclear targets reach it.
+    let mut words: Vec<i64> = (0..ct::PLAYER_SLOTS).map(|_| cx.rng.getrandbits(32)).collect();
+    for (slot, guest) in ct::PLAYER_TURN_SLOTS {
+        if cx.guests.contains_key(guest) {
+            words[(slot / 4) as usize] = entry(cx, guest);
+        }
+    }
+    let player_vtable = place(cx, &le_words(words))?;
+    for k in 0..PLAYERS {
+        cx.st.write32(players + PLAYER_SIZE * k, player_vtable);
+    }
+    let first = read32(cx.st, civs);
+    let first = read32(cx.st, first);
+    let mut words = vec![first];
+    words.extend((0..CIV_VTABLE_SLOTS).map(|_| cx.rng.getrandbits(32)));
+    words[CIV_ATTITUDE_SLOT / 4] = entry(cx, "civ_aggression");
+    let vtable = place(cx, &le_words(words))?;
+    for k in 0..uq::CIVS {
+        cx.st.write32(civs + CIV_SIZE * k, vtable);
+    }
+    let race_global = cx.places["players_race"];
+    let count_global = cx.places["players_city_count"];
+    let points_global = cx.places["players_victory_points"];
+    for k in 0..PLAYERS {
+        let at = players + PLAYER_SIZE * k;
+        let race = cx.rng.randrange_to(uq::CIVS);
+        cx.st.write32(at + PLAYER_RACE, race);
+        cx.st.write32(race_global + PLAYER_SIZE * k, race);
+        // The index of its next name, which the names' remainder leaves at 0 or more (players::next_city_name),
+        // past the list's count now and then, as a civilization of another list leaves it.
+        cx.st.write32(at + PLAYER_NEXT_NAME, cx.rng.choice(&[0, 0, 1, 2, 3, 4, 6, 7, 11]));
+        let count = cx.rng.choice(&[0, 1, 1, 1, 2, 6]);
+        cx.st.write32(at + PLAYER_CITY_COUNT, count);
+        cx.st.write32(count_global + PLAYER_SIZE * k, count);
+        cx.st.write32(points_global + 4 + PLAYER_SIZE * k, cx.rng.choice(&[0, 0, 1]));
+    }
+
+    // The city list with room, its free slots on its free list; the cities' names, grace, timers (the vector of
+    // none, of fewer than the buildings, as many or more) and population; the cities' vtable with the AI's unit
+    // types, which the stub's new city (HUT_CITY) has too.
+    let items: Vec<i64> = cities.iter().map(|a| if cx.rng.random() < 0.1 { 0 } else { a + ITEM }).collect();
+    list_of(cx, cx.places["city_list"], &items)?;
+    let vtable = city_vtable(cx, &[(BEST_UNIT_SLOT, "thiscall0"), (DEFENDER_SLOT, "thiscall2")])?;
+    let hut = read32(cx.st, HUT_CITY);
+    for a in cities.iter().chain([&hut]) {
+        cx.st.write32(*a, vtable);
+    }
+    for a in &cities {
+        let a = *a;
+        cx.st.write(a + CITY_NAME, &name_field(cx.rng.choice(&CITY_NAMES)));
+        cx.st.write32(a + CITY_GRACE, cx.rng.choice(&[0, 0, 1, 5, 10, -1]));
+        // Its timers, one per BLDG record, in a block of its own.
+        let first = place(cx, &vec![0; (4 * (n + 2)) as usize])?;
+        let room = cx.rng.choice(&[0, 2]);
+        cx.st.write(a + CITY_TIMERS, &dwords(&[first, first + 4 * n, first + 4 * (n + room)]));
+        cx.st.write32(a + CITY_POPULATION, cx.rng.choice(&[0, 0, 1, 3]));
+    }
+    cx.st.write32(cx.places["citizen_list_capacity"], cx.rng.choice(&[8, 8, 1, 3]));
+
+    // The labels' table: the room's (unit_queries') and "New".
+    let text_labels = cx.places["text_labels"];
+    let labels = read32(cx.st, text_labels);
+    let mut table = Sparse::new((LABELS_END - LABELS_FIRST) as usize);
+    for o in [LABELS_FIRST, LABELS_FIRST + 4] {
+        table.put_u32((o - LABELS_FIRST) as usize, read32(cx.st, labels + o));
+    }
+    let mut label = cx.rng.choice(&NEW_LABELS).to_vec();
+    label.push(0);
+    let label = place(cx, &label)?;
+    for o in LABELS_NEW {
+        table.put_u32((o - LABELS_FIRST) as usize, label);
+    }
+    let a = place_sparse(cx, &table)?;
+    cx.st.write32(text_labels, a - LABELS_FIRST);
+
+    // The DIFF records, their free units few, two of them above the third difficulty, where a defender comes;
+    // the game's difficulty one of them, its preference of the capital's governor and its modes.
+    let mut diffs = Sparse::new((uq::DIFF_SIZE * FOUND_DIFFS) as usize);
+    for i in 0..FOUND_DIFFS {
+        let at = uq::DIFF_SIZE * i;
+        let rng = &mut *cx.rng;
+        diffs.put_u32((at + uq::DIFF_BARBARIAN) as usize, rng.choice(&[0, 25, 50, 100]));
+        let free: Vec<i64> = (0..4).map(|_| rng.choice(&[0, 0, 1, 2])).collect();
+        diffs.put((at + DIFF_FREE_UNITS) as usize, &dwords(&free));
+        let support = [rng.choice(&[0, 1, 4]), rng.choice(&[0, 1, 2])];
+        diffs.put((at + uq::DIFF_FREE_SUPPORT) as usize, &dwords(&support));
+    }
+    let a = place_sparse(cx, &diffs)?;
+    uq::scenario_array(cx, "difficulties", a, FOUND_DIFFS);
+    let game = cx.places["game"];
+    cx.st.write32(game + unit_commands::GAME_DIFFICULTY, cx.rng.randrange_to(FOUND_DIFFS));
+    // The preferences of conquests.ini, as real games' players have them.
+    let preferences = cx.rng.choice(&world::PREFERENCES) & !CAPITAL_GOVERNOR;
+    let governor = cx.rng.random() < 0.5;
+    cx.st.write32(game + GAME_PREFERENCES, preferences | if governor { CAPITAL_GOVERNOR } else { 0 });
+    if !governor {
+        ranges::reached(cx.st, Where::Address(game + GAME_PREFERENCES), "the preferences with the capital's governor off (conquests.ini's, game.h)", 4);
+    }
+    let flags = read32(cx.st, game + unit_commands::GAME_FLAGS) & !(DEFENDED_GAMES | FLAG_GAMES);
+    let mode = cx.rng.choice(&[0, 0, 0x400, 0x4000, 0x20000, DEFENDED_GAMES]);
+    cx.st.write32(game + unit_commands::GAME_FLAGS, flags | mode);
+    cx.st.write(cx.places["map"] + MAP_REPLAY_BYTE, &[cx.rng.choice(&[0, 0, 1])]);
+    // The tiles' landmasses, of the game's few, and the game's and the players' counts of cities on each.
+    let m = world_map(cx.ctx);
+    for t in m.pool.iter().chain([&m.dummy]) {
+        w16(cx.st, t + TILE_LANDMASS, cx.rng.randrange_to(LANDMASSES));
+    }
+    // The map's count of them (its fields' globals), by which the AI walks the players' arrays by landmass: the
+    // count, or 0 and the range.
+    if let Some(a) = cx.places.get("map_landmass_count").copied() {
+        let by_count = cx.rng.random() < 0.5;
+        cx.st.write_le(a, if by_count { LANDMASSES } else { 0 }, 2);
+        cx.st.write32(cx.places["map_landmass_low"], 0);
+        cx.st.write32(cx.places["map_landmass_high"], LANDMASSES - 1);
+    }
+    let bytes = choice_bytes(cx.rng, 4, &[0, 0, 1, 3], LANDMASSES as usize);
+    let counts = place(cx, &bytes)?;
+    cx.st.write32(game + GAME_PER_CONTINENT, counts);
+    for k in 0..PLAYERS {
+        let bytes = choice_bytes(cx.rng, 4, &[0, 0, 1, 3], LANDMASSES as usize);
+        let counts = place(cx, &bytes)?;
+        cx.st.write32(players + PLAYER_SIZE * k + PLAYER_CITIES_ON_LANDMASS, counts);
+    }
+    // What the AI's production choice reads of the players: their landmasses' flags and counts (0x1600, 0x1604,
+    // whose bits 1 and 2 the naval power units read by sea), the copy of their cities on each in the players_
+    // global, and their counts by improvement and unit type (0x15dc to 0x15f8); and what the AI's units read:
+    // their city by landmass (0x1608, an id or -1) and the unit types' bombard ranges, the game's few.
+    let types = r.n;
+    let mut ids = Vec::with_capacity(cities.len());
+    for a in &cities {
+        ids.push(read32(cx.st, a + CITY_ID));
+    }
+    for t in 0..types {
+        let at = r.types + uq::TYPE_SIZE * t;
+        cx.st.write32(at + TYPE_BOMBARD_RANGE, cx.rng.choice(&[0, 1, 1, 2, 3]));
+        // And what each type upgrades to, which the AI's production follows: a later type or none, so that the
+        // chains end, as a PRTO record has. Keep the starting worker and defender available. An arbitrary upgrade
+        // into a different strategy can leave no buildable defender.
+        let later: Vec<i64> = if t >= uq::STARTING { (t + 1..types).collect() } else { Vec::new() };
+        let to = if !later.is_empty() && cx.rng.random() < 0.5 { cx.rng.choice(&later) } else { M32 };
+        cx.st.write32(at + TYPE_UPGRADE_TO, to);
+    }
+    let owners = city_query(cx.ctx).city_owners;
+    for k in 0..PLAYERS {
+        let at = players + PLAYER_SIZE * k;
+        // A city's production weighs what this player pays all the others.
+        let bytes = choice_bytes(cx.rng, 4, &[0, 0, 0, 3, 50], 32);
+        cx.st.write(at + ct::PLAYER_E30, &bytes);
+        let bytes = choice_bytes(cx.rng, 4, &[0, 0, 1, 2, 3], LANDMASSES as usize);
+        let a = place(cx, &bytes)?;
+        cx.st.write32(at + PLAYER_LANDMASS_FLAGS, a);
+        let bytes = choice_bytes(cx.rng, 4, &[0, 0, 1, 3, 2, 4, 6], LANDMASSES as usize);
+        let a = place(cx, &bytes)?;
+        cx.st.write32(at + PLAYER_LANDMASS_FLAGS + 4, a);
+        // Its targets by landmass (unknown_1608) are other players' cities, which a change of owner clears.
+        let mut targets = vec![-1, -1];
+        for ((i, o), a) in ids.iter().zip(&owners).zip(&cities) {
+            if *o != k && on_its_tile(cx.st, &m, *a) {
+                targets.push(*i);
+            }
+        }
+        for off in [8, 12] {
+            let chosen: Vec<i64> = (0..LANDMASSES).map(|_| cx.rng.choice(&targets)).collect();
+            let a = place(cx, &dwords(&chosen))?;
+            cx.st.write32(at + PLAYER_LANDMASS_FLAGS + off, a);
+        }
+        // and the fleet's: the copies of the arrays' addresses in the players_ globals.
+        if let Some(g) = cx.places.get("players_cities_on_landmass").copied() {
+            let v = read32(cx.st, at + PLAYER_CITIES_ON_LANDMASS);
+            cx.st.write32(g + PLAYER_SIZE * k, v);
+        }
+        for (name, off) in [("players_unknown_1600", 0), ("players_unknown_1604", 4), ("players_unknown_1608", 8)] {
+            if let Some(g) = cx.places.get(name).copied() {
+                let v = read32(cx.st, at + PLAYER_LANDMASS_FLAGS + off);
+                cx.st.write32(g + PLAYER_SIZE * k, v);
+            }
+        }
+        for (off, count) in [(0x15DC, n), (0x15E0, n), (0x15E4, n), (0x15F0, types), (0x15F4, types), (0x15F8, types)] {
+            let bytes = choice_bytes(cx.rng, 2, &[0, 0, 1, 2, 5], count.max(1) as usize);
+            let a = place(cx, &bytes)?;
+            cx.st.write32(at + off, a);
+        }
+        // Its arrays by GOOD record (player.h): the resources traded with each player (3 bytes each), mostly
+        // none, and its spare copies.
+        let goods = cities_now.goods.max(1) as usize;
+        let bytes = choice_bytes(cx.rng, 1, &[0, 0, 0, 1], 0x60 * goods);
+        let a = place(cx, &bytes)?;
+        cx.st.write32(at + 0x1614, a);
+        let bytes = choice_bytes(cx.rng, 1, &[0, 0, 1, 2], goods);
+        let a = place(cx, &bytes)?;
+        cx.st.write32(at + 0x1618, a);
+    }
+    // And the game's arrays by improvement and unit type (game.h, 0x4fc to 0x50c), of which the choice reads the
+    // governor's categories of each: a bool, and masks of one category at least, as real games' have.
+    for (off, count, size) in [(0x4FC, n, 1), (0x500, n, 4), (0x504, n, 4), (0x508, types, 4), (0x50C, types, 4)] {
+        let mut bytes = Vec::new();
+        for _ in 0..count.max(1) {
+            let v = if size == 1 {
+                cx.rng.randrange_to(2)
+            } else {
+                let few = uq::few(cx.rng, &[0, 1, 2, 3, 4], 0.3);
+                few | 1 << cx.rng.randrange_to(5)
+            };
+            bytes.extend_from_slice(&v.to_le_bytes()[..size]);
+        }
+        let a = place(cx, &bytes)?;
+        cx.st.write32(game + off, a);
+    }
+    // The map's continents, by landmass, and the players_ global's copy of their address: some below 11 and 75
+    // tiles, the choice's thresholds.
+    let records = continent_records(cx.rng, &[1, 10, 11, 74, 75, 300]);
+    let continents = place_sparse(cx, &records)?;
+    cx.st.write32(cx.places["map"] + MAP_CONTINENTS, continents);
+    if let Some(a) = cx.places.get("map_continents") {
+        cx.st.write32(*a, continents);
+    }
+    // The unit's byte of an animation, now and then none.
+    assert!(uq::full(cx.ctx), "a found- world needs units as large as the game's (unit_queries.MOVE_WORLDS)");
+    cx.st.write(u + 0x38D, &[cx.rng.choice(&[0, 1, 1])]);
+    ai_turn(cx);
+    if cx.ctx.get::<AiHome>().is_some() {
+        ai_home(cx)?;
+    }
+    if cx.ctx.get::<NavalSea>().is_some() {
+        naval_blockade(cx)?;
+    }
+    let function = cx.ctx.function.clone();
+    if function == "unit_ai_move_terraformer" && cx.ctx.get::<AiProfile>().unwrap().0 < 3 {
+        terraformer_turn(cx, &cities, players, r, u)?;
+    }
+    let targeting = ["unit_ai_nuke", "unit_ai_icbm", "unit_ai_nuke_value", "unit_ai_naval_missile"].contains(&function.as_str());
+    if targeting {
+        // Nuclear targeting asks attitude_toward, which compares the players' accumulated culture. A game with no
+        // razed cities can have exactly the culture retained in these cities' records.
+        for k in 0..PLAYERS {
+            let mut total = 0;
+            for city in &cities {
+                total += read32(cx.st, city + CITY_CULTURE + 4 * k);
+            }
+            cx.st.write32(players + PLAYER_SIZE * k + PLAYER_CULTURE_TOTAL, total);
+        }
+    }
+    if (targeting || ["unit_ai_naval_power", "unit_ai_naval_transport", "unit_ai_offence", "unit_ai_defence"].contains(&function.as_str())) && cx.rng.random() < 0.75 {
+        // At war with every other active player, the target's neighbours can all be enemies. Independent random
+        // answers at every tile made that ordinary wartime case exponentially unlikely, and could even answer that
+        // the unit was its own enemy.
+        let global = cx.places.get("players_at_war").copied();
+        for k in 0..32 {
+            let row: Vec<u8> = (0..32).map(|b| u8::from(k != b && k < PLAYERS && b < PLAYERS)).collect();
+            cx.st.write(players + PLAYER_SIZE * k + PLAYER_AT_WAR, &row);
+            if let Some(g) = global {
+                cx.st.write(g + PLAYER_SIZE * k, &row);
+            }
+        }
+        let vtable = read32(cx.st, u);
+        cx.st.write32(vtable + 0x3C, entry(cx, "unit_wartime_enemy"));
+    }
+    Ok(())
+}
+
+/// A worker's normal peacetime turn can reach its road and job choices instead of fleeing an enemy. Give its
+/// nearest-city search an owned, listed city, as that search's owner filter does.
+fn terraformer_turn(cx: &mut Cx, cities: &[i64], players: i64, r: UnitRules, u: i64) -> R<()> {
+    let q = query(cx.ctx);
+    let profile = cx.ctx.get::<AiProfile>().unwrap().0;
+    let global = cx.places.get("players_at_war").copied();
+    for k in 0..32 {
+        cx.st.write(players + PLAYER_SIZE * k + PLAYER_AT_WAR, &[0; 32]);
+        if let Some(g) = global {
+            cx.st.write(g + PLAYER_SIZE * k, &[0; 32]);
+        }
+    }
+    for i in 0..r.n {
+        let at = r.types + uq::TYPE_SIZE * i + uq::TYPE_ABILITIES;
+        let v = read32(cx.st, at) & !(1 << uq::HIDDEN);
+        cx.st.write32(at, v);
+    }
+    let city_list = cx.places["city_list"];
+    let list_slots = read32(cx.st, city_list + 4);
+    let last = read32(cx.st, city_list + uq::LIST_LAST);
+    let mut owned = Vec::new();
+    for a in cities {
+        if list_slots != 0 && read_u8(cx.st, a + CITY_OWNER) == q.owner && last != M32 {
+            let id = read32(cx.st, a + CITY_ID);
+            if id <= last && read32(cx.st, list_slots + 8 * id + 4) != 0 {
+                owned.push(*a);
+            }
+        }
+    }
+    if !owned.is_empty() {
+        let city = cx.rng.choice(&owned);
+        cx.st.write32(NEAREST_CITY, city);
+        let id = read32(cx.st, city + CITY_ID);
+        cx.st.write32(u + UNIT_AI_CITY, cx.rng.choice(&[M32, id]));
+        cx.st.write32(city + 0x250, if profile == 2 { 3 } else { 0 });
+        let goods = city_query(cx.ctx).goods;
+        if cx.ctx.get::<WorkerRoad>().is_some() && goods > 1 {
+            worker_road(cx, &q, city, goods)?;
+        }
+    }
+    if profile == 2 {
+        // A scenario with only bonus resources has no trade-resource road to choose; a fed city then needs ordinary
+        // improvements.
+        let goods = read32(cx.st, cx.places["scenario_goods"]);
+        for i in 0..GOODS_MAX {
+            cx.st.write32(goods + ct::GOOD_SIZE * i + ct::GOOD_TYPE, 0);
+        }
+    }
+    // Scenarios can make the road and railroad available from the start; those records use the ordinary
+    // no-tech/no-resource values.
+    let jobs_at = read32(cx.st, cx.places["scenario_worker_jobs"]);
+    let k = cx.rng.randrange_to(JOBS + 1) as usize;
+    for j in cx.rng.sample_indices(JOBS as usize, k) {
+        cx.st.write(jobs_at + TFRM_SIZE * j as i64 + TFRM_TURNS + 4, &[0xFF; 12]);
+    }
+    Ok(())
+}
+
+/// A worker can already stand on the resource for the road it is choosing, next to its city's centre.
+fn worker_road(cx: &mut Cx, q: &Query, city: i64, goods: i64) -> R<()> {
+    let m = world_map(cx.ctx);
+    let tile = uq::tile_of(&m, q.x, q.y);
+    let occupied = occupied_places(cx);
+    let candidates: Vec<(i64, i64)> = neighbours(q.x, q.y).into_iter().filter(|(x, y)| on_map(&m, *x, *y) && (x - y) & 1 == 0 && !occupied.contains(&(*x, *y))).collect();
+    if candidates.is_empty() {
+        return Ok(());
+    }
+    let (x, y) = cx.rng.choice(&candidates);
+    let (old_x, old_y) = read_shorts(cx.st, city + CITY_X);
+    let cid = read32(cx.st, city + CITY_ID);
+    let old = uq::tile_of(&m, old_x, old_y);
+    if read_bytes(cx.st, old + unit_commands::TILE_CITY, 2) == (cid as i16).to_le_bytes() {
+        w16(cx.st, old + unit_commands::TILE_CITY, -1);
+    }
+    cx.st.write(city + CITY_X, &shorts(x, y));
+    // A new land tile keeps this city at one coordinate; its old pool tile can name many unrelated positions.
+    let mut data = world::world_tile(cx.rng, m.vtable);
+    data.put_u32(TILE_TERRAIN as usize, 2 << 12 | 2 << 8);
+    data.put_u32(uq::TILE_UNIT as usize, M32);
+    let landmass = read_bytes(cx.st, tile + TILE_LANDMASS, 2);
+    data.put_le(uq::TILE_CITY as usize, cid, 2);
+    data.put_le(uq::TILE_CITY as usize + 2, -1, 2);
+    data.put(uq::TILE_CITY as usize + 4, &landmass);
+    for off in [TILE_OVERLAYS, TILE_FEATURES] {
+        data.put_u32(off as usize, 0);
+    }
+    data.put_u32(TILE_RESOURCE as usize, M32);
+    data.put(TILE_TERRITORY as usize, &[q.owner as u8]);
+    data.put(0x21, &[q.owner as u8]);
+    let at = place_sparse(cx, &data)?;
+    add_tile(cx, (m.width >> 1) * y + (x >> 1), at);
+    let cities_now = cx.ctx.get_mut::<CityQuery>().unwrap();
+    let k = cities_now.cities.iter().position(|c| *c == city).unwrap();
+    cities_now.city_tiles[k] = at;
+    if cities_now.cities[cities_now.own as usize] == city {
+        cities_now.x = x;
+        cities_now.y = y;
+    }
+    let good = cx.rng.randrange(1, goods.min(4));
+    cx.st.write32(tile + TILE_RESOURCE, good);
+    let v = read32(cx.st, tile + TILE_OVERLAYS) & !3;
+    cx.st.write32(tile + TILE_OVERLAYS, v);
+    cx.st.write(tile + TILE_TERRITORY, &[q.owner as u8]);
+    let v = read32(cx.st, city + 0x9C) & !(1 << good);
+    cx.st.write32(city + 0x9C, v);
+    Ok(())
+}
+
+/// The map's tile at `index` a new one, in the array and the pool.
+fn add_tile(cx: &mut Cx, index: i64, tile: i64) {
+    let m = cx.ctx.world_map.as_mut().unwrap();
+    m.tiles[index as usize] = tile;
+    m.pool.push(tile);
+    cx.st.write32(m.array + 4 * index, tile);
+}
+
+/// Give the selected stack its own tile and exact-coordinate chain.
+fn ai_home(cx: &mut Cx) -> R<()> {
+    let q = query(cx.ctx);
+    let m = world_map(cx.ctx);
+    let old = uq::tile_of(&m, q.x, q.y);
+    let mut data = Sparse::new(world::TILE.size as usize);
+    // Copy initialized fields only; holes stay subject to the fill check.
+    let end = old + data.len() as i64;
+    for (at, chunk) in cx.st.writes() {
+        let at = i64::from(at);
+        let (lo, hi) = (at.max(old), (at + chunk.len() as i64).min(end));
+        if lo < hi {
+            data.put((lo - old) as usize, &chunk[(lo - at) as usize..(hi - at) as usize]);
+        }
+    }
+    let terrain = cx.ctx.get::<AiHome>().unwrap().0;
+    data.put_u32(TILE_TERRAIN as usize, terrain << 12 | terrain << 8);
+    if terrain == 11 {
+        data.put_u32(TILE_OVERLAYS as usize, 0);
+        data.put_u32(TILE_FEATURES as usize, 0);
+        data.put_le(TILE_TRIBE as usize, -1, 2);
+    }
+    let city_list = cx.places["city_list"];
+    let city_slots = read32(cx.st, city_list + uq::LIST_SLOTS);
+    let city_last = read32(cx.st, city_list + uq::LIST_LAST);
+    let cities = city_query(cx.ctx).cities;
+    let mut actual = None;
+    if city_slots != 0 && city_last != M32 {
+        for city in &cities {
+            let id = read32(cx.st, city + CITY_ID);
+            if id <= city_last && read32(cx.st, city_slots + 8 * id + 4) != 0 && read_shorts(cx.st, city + CITY_X) == (q.x, q.y) {
+                actual = Some(*city);
+                break;
+            }
+        }
+    }
+    match actual {
+        None => data.put_le(uq::TILE_CITY as usize, -1, 2),
+        Some(city) => {
+            let id = read32(cx.st, city + CITY_ID);
+            data.put_le(uq::TILE_CITY as usize, id, 2);
+            data.put(0x21, &[read_u8(cx.st, city + CITY_OWNER) as u8]);
+        }
+    }
+    let stack = &cx.ctx.get::<AiStack>().unwrap().0;
+    let fleet: Vec<i64> = stack.iter().map(|v| id_of(&q, *v)).collect();
+    let list_slots = read32(cx.st, cx.places["tile_units"] + uq::LIST_SLOTS);
+    let (mut remaining, mut selected) = (Vec::new(), Vec::new());
+    let mut head = read32(cx.st, old + uq::TILE_UNIT);
+    while head != M32 {
+        let index = head;
+        let b = read_bytes(cx.st, list_slots + 8 * index, 8);
+        head = i64::from(u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+        let uid = i64::from(u32::from_le_bytes([b[4], b[5], b[6], b[7]]));
+        if fleet.contains(&uid) {
+            selected.push(index);
+        } else {
+            remaining.push(index);
+        }
+    }
+    // Partition the existing nodes, preserving insertion order and one live slot per unit. Other tiles never
+    // pointed into this chain.
+    let chain = |st: &mut State, nodes: &[i64]| {
+        for (k, index) in nodes.iter().enumerate() {
+            st.write32(list_slots + 8 * index, nodes.get(k + 1).copied().unwrap_or(M32));
+        }
+        nodes.first().copied().unwrap_or(M32)
+    };
+    let head = chain(cx.st, &remaining);
+    cx.st.write32(old + uq::TILE_UNIT, head);
+    data.put_u32(uq::TILE_UNIT as usize, chain(cx.st, &selected));
+    let tile = place_sparse(cx, &data)?;
+    add_tile(cx, (m.width >> 1) * q.y + (q.x >> 1), tile);
+    if let Some(city) = actual {
+        let cities_now = cx.ctx.get_mut::<CityQuery>().unwrap();
+        let k = cities_now.cities.iter().position(|c| *c == city).unwrap();
+        cities_now.city_tiles[k] = tile;
+    }
+    Ok(())
+}
+
+/// Actual occupied coordinates, independent of the map's pool aliases.
+fn occupied_places(cx: &mut Cx) -> Vec<(i64, i64)> {
+    let q = query(cx.ctx);
+    let m = world_map(cx.ctx);
+    let mut occupied = Vec::new();
+    for v in all_units(&q) {
+        occupied.push(read_place(cx.st, v + uq::UNIT_X));
+    }
+    for city in city_query(cx.ctx).cities {
+        occupied.push(read_shorts(cx.st, city + CITY_X));
+    }
+    for (_, buildings) in &cx.ctx.get::<Buildings>().unwrap().0 {
+        for b in buildings {
+            occupied.push((read_u16(cx.st, b + BUILDING_X), read_u16(cx.st, b + BUILDING_Y)));
+        }
+    }
+    occupied.into_iter().filter(|(x, y)| on_map(&m, *x, *y)).map(|(x, y)| ((x & !1) | (y & 1), y)).collect()
+}
+
+/// A fleet's enemy target city with a harbour on its sea.
+fn naval_blockade(cx: &mut Cx) -> R<()> {
+    let q = query(cx.ctx);
+    let cities_now = city_query(cx.ctx);
+    let m = world_map(cx.ctx);
+    if cities_now.n == 0 {
+        return Ok(());
+    }
+    let sea = cx.ctx.get::<NavalSea>().unwrap().0;
+    let city_list = cx.places["city_list"];
+    let list_slots = read32(cx.st, city_list + 4);
+    let last = read32(cx.st, city_list + uq::LIST_LAST);
+    let mut targets = Vec::new();
+    for city in &cities_now.cities {
+        if list_slots != 0 && read_u8(cx.st, city + CITY_OWNER) != q.owner && on_its_tile(cx.st, &m, *city) && last != M32 {
+            let id = read32(cx.st, city + CITY_ID);
+            if id <= last && read32(cx.st, list_slots + 8 * id + 4) != 0 {
+                targets.push(*city);
+            }
+        }
+    }
+    let occupied = occupied_places(cx);
+    cx.rng.shuffle(&mut targets);
+    for city in targets {
+        let (city_x, city_y) = read_shorts(cx.st, city + CITY_X);
+        let city_tile = uq::tile_of(&m, city_x, city_y);
+        let land = read_u16(cx.st, city_tile + TILE_LANDMASS);
+        if (city_x - city_y) & 1 != 0 || (city_x, city_y) == (q.x, q.y) || land == sea || read32(cx.st, city_tile + TILE_TERRAIN) >> 12 & 15 >= 11 {
+            continue;
+        }
+        let coast: Vec<(i64, i64)> = neighbours(city_x, city_y).into_iter().filter(|(x, y)| on_map(&m, *x, *y) && !occupied.contains(&(*x, *y))).collect();
+        if coast.is_empty() {
+            continue;
+        }
+        // A fresh tile avoids changing every other map coordinate that shares a pool tile, or moving a city's or
+        // a unit's existing tile.
+        let (x, y) = cx.rng.choice(&coast);
+        let mut data = world::world_tile(cx.rng, m.vtable);
+        data.put_u32(TILE_TERRAIN as usize, 11 << 12 | 11 << 8);
+        data.put_u32(uq::TILE_UNIT as usize, M32);
+        data.put_le(uq::TILE_CITY as usize, -1, 2);
+        data.put_le(uq::TILE_CITY as usize + 2, -1, 2);
+        data.put_le(uq::TILE_CITY as usize + 4, sea, 2);
+        data.put_u32(TILE_OVERLAYS as usize, 0);
+        data.put_u32(TILE_FEATURES as usize, 0);
+        data.put_u32(TILE_RESOURCE as usize, M32);
+        data.put(TILE_TERRITORY as usize, &[read_u8(cx.st, city + CITY_OWNER) as u8]);
+        let tile = place_sparse(cx, &data)?;
+        add_tile(cx, (m.width >> 1) * y + (x >> 1), tile);
+        let owner = cx.places["players"] + PLAYER_SIZE * q.owner;
+        let flags = read32(cx.st, owner + PLAYER_LANDMASS_FLAGS);
+        let v = read32(cx.st, flags + 4 * land) | 2;
+        cx.st.write32(flags + 4 * land, v);
+        let targets_at = read32(cx.st, owner + PLAYER_LANDMASS_FLAGS + 8);
+        let id = read32(cx.st, city + CITY_ID);
+        cx.st.write32(targets_at + 4 * land, id);
+        // Its harbour permits the sea trade a fleet can cut off. Keep both copies of the city's actual improvements
+        // in agreement.
+        let rules = read32(cx.st, cx.places["scenario_buildings"]);
+        cx.st.write32(rules + cq::BUILDING_FLAGS, 1 << 20);
+        cx.st.write32(rules + cq::BUILDING_OBSOLETE_BY, M32);
+        for off in [cq::CITY_IMPROVEMENTS, cq::CITY_IMPROVEMENTS_TOO] {
+            let mut bits = read_bytes(cx.st, city + off, 32);
+            bits[0] |= 1;
+            cx.st.write(city + off, &bits);
+        }
+        break;
+    }
+    Ok(())
+}
+
+/// A value of the founding's kinds that take from a world.
+fn found_value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
+    let found_at = cx.ctx.get::<Found>().unwrap_or_else(|| panic!("a {base} argument needs a found- world before it")).0;
+    let q = query(cx.ctx);
+    let cities = city_query(cx.ctx).cities;
+    match base {
+        "found-name" => {
+            let e = edge.unwrap_or_else(|| pick(cx.rng, &[4.0, 1.0, 3.0, 1.0, 1.0]));
+            if e == 0 {
+                return Ok(0);
+            }
+            // The list draws its city whichever is chosen.
+            let city = cx.rng.choice(&cities);
+            let field = read_bytes(cx.st, city + CITY_NAME, CITY_NAME_SIZE);
+            let swapped: Vec<u8> = field.iter().take_while(|b| **b != 0).map(|b| if b.is_ascii_uppercase() { b.to_ascii_lowercase() } else { b.to_ascii_uppercase() }).take(SCEN_CITY_NAME_SIZE - 1).collect();
+            let name: &[u8] = match e {
+                1 => b"",
+                2 => b"Babylon",
+                3 => &swapped,
+                _ => b"A name filling the field",
+            };
+            scenario_city_name(cx, name)
+        }
+        "found-id" => {
+            let lst = cx.places["city_list"];
+            let last = read32(cx.st, lst + 0x10);
+            let capacity = read32(cx.st, lst + 0x14);
+            let last = if last == M32 { -1 } else { last };
+            let list_slots = read32(cx.st, lst + 4);
+            let mut items = Vec::new();
+            if list_slots != 0 {
+                for i in 0..last + 1 {
+                    items.push(read32(cx.st, list_slots + 8 * i + 4));
+                }
+            }
+            let e = edge.unwrap_or_else(|| pick(cx.rng, &[8.0, 2.0, 2.0, 1.0, 1.0, 1.0, 1.0]));
+            let free: Vec<i64> = (0..items.len() as i64).filter(|i| items[*i as usize] == 0).collect();
+            let used: Vec<i64> = (0..items.len() as i64).filter(|i| items[*i as usize] != 0).collect();
+            if e == 6 {
+                // The list holds 512 cities: none is made, nothing reads the slots past its own, which hold none
+                // here, but the list's slots and capacity are its last's (invariants.id_list).
+                let n = 0x200 + read32(cx.st, lst + 0x0C);
+                let mut words = Vec::new();
+                for (i, item) in items.iter().enumerate() {
+                    words.push(read32(cx.st, list_slots + 8 * i as i64));
+                    words.push(*item);
+                }
+                let mut bytes = le_words(words);
+                bytes.resize(bytes.len() + 8 * (n as usize - items.len()), 0);
+                if list_slots != 0 {
+                    let a = place(cx, &bytes)?;
+                    cx.st.write32(lst + 4, a);
+                    cx.st.write32(lst + 0x14, n);
+                }
+                cx.st.write32(lst + 0x10, n - 1);
+                ranges::reached(cx.st, Where::Address(lst + 0x10), "a game of 512 cities, the most (civ3/game/city_founding.cpp, most_cities)", 8);
+                return Ok(M32);
+            }
+            // The list draws both choices whichever is chosen.
+            let one_free = if free.is_empty() { last + 1 } else { cx.rng.choice(&free) };
+            let one_used = if used.is_empty() { 0 } else { cx.rng.choice(&used) };
+            Ok([M32, one_free, last + 1, last + 3, one_used, capacity + 1][e] & M32)
+        }
+        "found-race" => {
+            let e = edge.unwrap_or_else(|| pick(cx.rng, &[1.0, 2.0]));
+            let race = cx.rng.randrange_to(uq::CIVS);
+            Ok([M32, race][e])
+        }
+        "found-player" => {
+            let e = edge.unwrap_or_else(|| pick(cx.rng, &[3.0, 1.0]));
+            let other = cx.rng.randrange(1, PLAYERS);
+            Ok([q.owner, other][e])
+        }
+        "found-own-id" => {
+            let e = edge.unwrap_or_else(|| pick(cx.rng, &[6.0, 1.0]));
+            let id = read32(cx.st, found_at + 0x20);
+            let other = cx.rng.randrange_to(8);
+            Ok([id, other][e])
+        }
+        _ => {
+            // found-turns: 10, or 1, as its two calls pass (0x00564faa's 1 or 10).
+            let e = edge.unwrap_or_else(|| cx.rng.randrange_to(5) as usize);
+            Ok([10, 1, 10, 1, 10][e])
+        }
+    }
+}
+
+/// A player's field where `players` has it, and at its named global.
+fn capture_player(cx: &mut Cx, k: i64, field: (i64, &str), v: i64) {
+    cx.st.write32(cx.places["players"] + PLAYER_SIZE * k + field.0, v);
+    if let Some(g) = cx.places.get(field.1) {
+        cx.st.write32(g + PLAYER_SIZE * k, v);
+    }
+}
+
+/// The city's citizens (at least `least`), of the races mostly, with the fields a change of owner and their
+/// resistance read, now and then an empty slot among them with `holes`; their addresses.
+fn capture_citizens(cx: &mut Cx, city: i64, races: &[i64], least: i64, holes: bool) -> R<Vec<i64>> {
+    let cid = read32(cx.st, city + CITY_ID);
+    let count = cx.rng.randrange(least, ct::CITIZENS + 1);
+    let block = if count != 0 { cx.lay.place(cx.rng, ct::CITIZEN_SIZE * count, 0)? } else { 0 };
+    let mut items = Vec::new();
+    // A civilization's race: no city's citizens are the barbarians' (0).
+    let mut citizen_races: Vec<i64> = races.iter().copied().filter(|v| *v != 0).collect();
+    if citizen_races.is_empty() {
+        citizen_races.push(1);
+    }
+    for i in 0..count {
+        let rng = &mut *cx.rng;
+        let mut data = Sparse::new(ct::CITIZEN_SIZE as usize);
+        let race = rng.choice(&citizen_races);
+        // A bool, its tile of the city's 21, its mood, and its city, the city it is a citizen of.
+        data.put(0x20, &[rng.choice(&[0, 0, 0, 1])]);
+        data.put(0x21, &[rng.randrange_to(21) as u8]);
+        data.put_u32(0x128, rng.choice(&[0, 1, 1, 2, 3, 4]));
+        data.put_u32(0x130, rng.randrange_to(100));
+        data.put_u32(0x134, cid);
+        data.put_u32(0x138, i);
+        data.put_u32(0x13C, rng.randrange_to(ct::CTZNS));
+        data.put_u32(0x140, race);
+        let owner_race = if rng.random() < 0.6 { M32 } else { rng.choice(races) };
+        data.put_u32(0x144, owner_race);
+        let owner_turn = if rng.random() < 0.6 { M32 } else { rng.randrange_to(100) };
+        data.put_u32(0x148, owner_turn);
+        cx.st.write_sparse(block + ct::CITIZEN_SIZE * i, &data);
+        items.push(if holes && cx.rng.random() < 0.05 { 0 } else { block + ct::CITIZEN_SIZE * i + ITEM });
+    }
+    // Its slots to a capacity of the game's (8, doubled as it grows), and the list's vtable, which nothing here
+    // reads.
+    let mut capacity = 8;
+    while capacity < count {
+        capacity *= 2;
+    }
+    let list = slots(items.iter().map(|i| (-1, *i)).chain((0..capacity - count).map(|_| (-1, 0))));
+    let list = place(cx, &list)?;
+    let vtable = cx.lay.place(cx.rng, 0x20, 0)?;
+    cx.st.write(city + ct::CITY_CITIZENS, &dwords(&[vtable, list, -1, 0, count - 1, capacity]));
+    // Its population's count of citizens, which a razing makes a slave of each second of (city.h's
+    // CityPopulation).
+    if count != 0 {
+        cx.st.write32(city + CITY_SIZE, count);
+    }
+    Ok(items.into_iter().filter(|i| *i != 0).map(|i| i - ITEM).collect())
+}
+
+/// What the taking of a city reads beyond the founding's world (the module's doc): a city of the world, its owner
+/// and its taker, as the edge's kind of capture has them (CAPTURE_FIRST's).
+fn capture(cx: &mut Cx, edge: Option<usize>) -> R<()> {
+    let q = query(cx.ctx);
+    let r = unit_rules(cx.ctx);
+    let cities_now = city_query(cx.ctx);
+    let (players, game) = (cx.places["players"], cx.places["game"]);
+    // The network records name game players, including unused (-1) slots. Elimination walks all eight, even when
+    // this world's loser has no slot.
+    if let Some(records) = cx.places.get("mp_player_records").copied() {
+        for slot in 1..9 {
+            cx.st.write32(records + 0x63C * slot + 0x62C, cx.rng.choice(&[-1, 1, 2, 3]));
+        }
+    }
+    let kind = edge.map_or_else(|| cx.rng.randrange_to(4), |e| e as i64);
+    let taker = if kind == 0 { 0 } else { cx.rng.randrange(1, PLAYERS) };
+    let losers: Vec<i64> = (1..PLAYERS).filter(|k| *k != taker).collect();
+    let loser = cx.rng.choice(&losers);
+    let cities = cities_now.cities.clone();
+    let city = cx.rng.choice(&cities);
+    let cid = read32(cx.st, city + CITY_ID);
+    cx.st.write(city + CITY_OWNER, &[loser as u8]);
+    // More cities of the loser now and then, which a new capital is chosen among.
+    for other in &cities {
+        if *other != city && cx.rng.random() < 0.4 {
+            cx.st.write(other + CITY_OWNER, &[loser as u8]);
+        }
+    }
+
+    // The players: their ids, governments, treasuries, counts of cities, the loser's capital mostly the city, their
+    // custom names, relations, scores, spaceships and cities by landmass.
+    let races: Vec<i64> = (0..PLAYERS).map(|k| read32(cx.st, players + PLAYER_SIZE * k + PLAYER_RACE)).collect();
+    for k in 0..ALL_PLAYERS as i64 {
+        cx.st.write32(players + PLAYER_SIZE * k + CAPTURE_ID.0, k);
+    }
+    let parts = cx.rng.choice(&[0, 2, 4, 10]);
+    if let Some(a) = cx.places.get("scenario_spaceship_part_count") {
+        cx.st.write32(*a, parts);
+    }
+    let mut landmass_cities: Vec<i64> = cities.iter().map(|c| read32(cx.st, c + CITY_ID)).collect();
+    landmass_cities.push(M32);
+    for k in 0..PLAYERS {
+        let at = players + PLAYER_SIZE * k;
+        capture_player(cx, k, CAPTURE_ID, k);
+        capture_player(cx, k, CAPTURE_RACE, races[k as usize]);
+        let government = cx.rng.randrange_to(GOVERNMENTS);
+        capture_player(cx, k, CAPTURE_GOVERNMENT, government);
+        let total = cx.rng.choice(&[0, 0, 1, 7, 100, 1000, 20000]);
+        let key = cx.rng.randrange(-100, 100);
+        capture_player(cx, k, CAPTURE_GOLD_KEY, key);
+        capture_player(cx, k, CAPTURE_GOLD_REST, total - key);
+        let count = cx.rng.choice(&[1, 1, 2, 3, 6]);
+        capture_player(cx, k, CAPTURE_CITY_COUNT, count);
+        if k == loser && cx.rng.random() < 0.4 {
+            capture_player(cx, k, CAPTURE_CAPITAL, cid);
+        }
+        for off in [PLAYER_CUSTOM_NAME, PLAYER_CUSTOM_NOUN, PLAYER_CUSTOM_ADJECTIVE] {
+            let text: &[u8] = if cx.rng.random() < 0.2 { b"Custom\0" } else { b"\0" };
+            cx.st.write(at + off, text);
+        }
+        cx.st.write32(at + PLAYER_CUSTOM_GENDER, cx.rng.randrange_to(2));
+        let relations = choice_bytes(cx.rng, 4, &[0, 0, 1, 3, 0x10], 32 * 19);
+        cx.st.write(at + PLAYER_RELATIONS, &relations);
+        for off in [PLAYER_SCORE, PLAYER_SCORE_3] {
+            cx.st.write32(at + off, cx.rng.choice(&[0, 5, 100]));
+        }
+        cx.st.write32(at + PLAYER_LOST, cx.rng.choice(&[0, 0, 1, 2, 4]));
+        let ship = choice_bytes(cx.rng, 2, &[0, 0, 1], parts.max(1) as usize);
+        let a = place(cx, &ship)?;
+        cx.st.write32(at + PLAYER_SPACESHIP, a);
+        for off in [PLAYER_1608, PLAYER_160C] {
+            let chosen: Vec<i64> = (0..LANDMASSES).map(|_| cx.rng.choice(&landmass_cities)).collect();
+            let a = place(cx, &dwords(&chosen))?;
+            cx.st.write32(at + off, a);
+        }
+    }
+    let vtable = read32(cx.st, players);
+    for slot in [KEEP_SLOT, CONVERT_SLOT] {
+        cx.st.write32(vtable + slot, entry(cx, "thiscall1"));
+    }
+
+    // Who plays: the kind's person on the screen, the AI's capture of the screen player's city or of another's; the
+    // players in the game mostly the four.
+    let mut humans = cx.rng.getrandbits(PLAYERS as u32) & !1;
+    let any = cx.rng.randrange_to(PLAYERS);
+    let mut screen = cx.rng.choice(&[taker, loser, any]);
+    match kind {
+        1 => {
+            humans |= 1 << taker;
+            screen = taker;
+        }
+        2 => {
+            humans = humans & !(1 << taker) | 1 << loser;
+            screen = loser;
+        }
+        3 => {
+            humans &= !(1 << taker);
+            let others: Vec<i64> = (0..PLAYERS).filter(|k| *k != taker && *k != loser).collect();
+            screen = cx.rng.choice(&others);
+        }
+        _ => {}
+    }
+    cx.st.write32(game + unit_commands::GAME_HUMANS, humans);
+    if let Some(a) = cx.places.get("screen_player") {
+        cx.st.write32(*a, screen);
+    }
+    let in_game = if cx.rng.random() < 0.9 { 0xF } else { cx.rng.choice(&[0x7, 0xB, 0xD]) };
+    cx.st.write32(game + GAME_PLAYERS, in_game);
+    let flags = read32(cx.st, game + unit_commands::GAME_FLAGS) & !(SCORE_GAMES | ELIMINATION_GAMES | END_GAMES);
+    let score = cx.rng.choice(&[0, 0, 0x2000, 0x20000, 0x4000]);
+    let elimination = if cx.rng.random() < 0.4 { ELIMINATION_GAMES } else { 0 };
+    let end = cx.rng.choice(&END_FLAGS);
+    cx.st.write32(game + unit_commands::GAME_FLAGS, flags | score | elimination | end);
+    // A player's end (player_end.cpp): the game's end not yet (-1) mostly, a game not of hotseat mostly, the last
+    // player of the others' scores, the rules of placing kings and flag units; the players' scores, flags of a new
+    // start, mobilization and wars.
+    let end_kind = if cx.rng.random() < 0.8 { M32 } else { 6 };
+    cx.st.write32(game + GAME_END_KIND, end_kind);
+    let offline = if cx.rng.random() < 0.9 { 0 } else { 1 };
+    cx.st.write(game + GAME_OFFLINE_MP, &[offline]);
+    if offline != 0 {
+        ranges::reached(cx.st, Where::Address(game + GAME_OFFLINE_MP), "a hot seat or e-mail game (game.h, is_offline_mp)", 1);
+    }
+    let last = cx.rng.choice(&[PLAYERS - 1, PLAYERS - 1, 1, 31]);
+    cx.st.write32(game + GAME_LAST_PLAYER, last);
+    if last == 31 {
+        ranges::reached(cx.st, Where::Address(game + GAME_LAST_PLAYER), "a game of all 32 players", 4);
+    }
+    for name in ["game_setup_auto_place_kings", "game_setup_place_captured_units"] {
+        if let Some(a) = cx.places.get(name) {
+            cx.st.write32(*a, cx.rng.choice(&[0, 1, 1]));
+        }
+    }
+    let wars = invariants::wars(cx.rng, 1.0 / 2.0, ALL_PLAYERS);
+    let mobilized_global = cx.places.get("players_mobilized").copied();
+    let wars_global = cx.places.get("players_at_war").copied();
+    for k in 0..PLAYERS {
+        let at = players + PLAYER_SIZE * k;
+        let rng = &mut *cx.rng;
+        let score: f32 = rng.choice(&[0.0, 10.0, 25.5, 100.0]);
+        cx.st.write(at + PLAYER_SCORE_FLOAT, &score.to_le_bytes());
+        // Its flags, as real games' players have them (to 508), and its mobilization, a bool.
+        let flags = rng.getrandbits(8) & 0xFC;
+        let respawned = if rng.random() < 0.2 { PLAYER_RESPAWNED } else { 0 };
+        cx.st.write32(at + PLAYER_FLAGS, flags & !PLAYER_RESPAWNED | respawned);
+        let mobilized = rng.choice(&[0, 1, 1]);
+        cx.st.write32(at + PLAYER_MOBILIZED, mobilized);
+        cx.st.write(at + PLAYER_AT_WAR, &wars[k as usize]);
+        if let Some(g) = mobilized_global {
+            cx.st.write32(g + PLAYER_SIZE * k, mobilized);
+        }
+        if let Some(g) = wars_global {
+            cx.st.write(g + PLAYER_SIZE * k, &wars[k as usize]);
+        }
+    }
+    cx.st.write32(game + GAME_LOST_CITIES, cx.rng.choice(&[1, 2, 5]));
+    cx.st.write32(game + GAME_CITY_POINTS, cx.rng.choice(&[0, 1, 3]));
+    if let Some(a) = cx.places.get("game_setup_retain_culture") {
+        cx.st.write(*a, &[cx.rng.choice(&[0, 1])]);
+    }
+
+    // The rules: the city levels, the governments' resettlement, the default citizen, the landmasses; the buildings'
+    // names, links and culture; the civilizations' adjective and noun; the unit types that plunder.
+    let sizes = [cx.rng.choice(&[1, 4, 6]), cx.rng.choice(&[8, 12]), 1000];
+    let level_sizes = cx.places["scenario_city_level_max_size"];
+    for (k, v) in sizes.iter().enumerate() {
+        cx.st.write32(level_sizes + 4 * k as i64, *v);
+    }
+    if let Some(a) = cx.places.get("scenario_governments").copied() {
+        let govs = read32(cx.st, a);
+        for g in 0..GOVERNMENTS {
+            cx.st.write32(govs + GOVERNMENT_SIZE * g + GOVERNMENT_RESETTLES, cx.rng.choice(&[0, 0, 0, 1]));
+        }
+    }
+    if let Some(a) = cx.places.get("scenario").copied() {
+        let default = cx.rng.randrange_to(ct::CTZNS);
+        cx.st.write32(a + SCENARIO_DEFAULT_CITIZEN, default);
+        if default != 0 {
+            ranges::reached(cx.st, Where::Address(a + SCENARIO_DEFAULT_CITIZEN), RULE_RECORD, 4);
+        }
+    }
+    if let Some(a) = cx.places.get("map_continents").copied() {
+        let records = continent_records(cx.rng, &[1, 20, 21, 300]);
+        let at = place_sparse(cx, &records)?;
+        cx.st.write32(a, at);
+    }
+    let buildings_at = read32(cx.st, cx.places["scenario_buildings"]);
+    for b in 0..cities_now.n {
+        let at = buildings_at + cq::BUILDING_SIZE * b;
+        cx.st.write(at + BUILDING_NAME, &name_field(format!("Wonder {b}").as_bytes()));
+        cx.st.write(at + BUILDING_CIVILOPEDIA, &name_field(format!("BLDG_{b}").as_bytes()));
+        cx.st.write32(at + BUILDING_CULTURE, cx.rng.choice(&[0, 0, 1, 3]));
+    }
+    let civs = read32(cx.st, cx.places["scenario_civilizations"]);
+    let mut words: Vec<i64> = (0..CIV_VTABLE_SLOTS).map(|_| cx.rng.getrandbits(32)).collect();
+    let first = read32(cx.st, civs);
+    words[0] = read32(cx.st, first);
+    // Its adjective and noun: texts of the record (getter answers it), as a name getter gives one.
+    words[CIV_ADJECTIVE_SLOT / 4] = entry(cx, "getter");
+    words[CIV_NOUN_SLOT / 4] = entry(cx, "getter");
+    let vtable = place(cx, &le_words(words))?;
+    for k in 0..uq::CIVS {
+        cx.st.write32(civs + CIV_SIZE * k, vtable);
+        // Its leader's gender, which the texts of a taking choose by.
+        cx.st.write32(civs + CIV_SIZE * k + CIV_LEADER_GENDER, cx.rng.choice(&[0, 0, 1]));
+    }
+    for t in 0..r.n {
+        let base = r.types + uq::TYPE_SIZE * t;
+        // The action's bit in its word (an action's id has its word in its top 4 bits, unit_type.h).
+        let bit = PLUNDERS & 0x0FFFFFFF;
+        let v = read32(cx.st, base + TYPE_SPECIAL_ACTIONS) & !bit;
+        cx.st.write32(base + TYPE_SPECIAL_ACTIONS, v | if cx.rng.random() < 0.3 { bit } else { 0 });
+        let v = read32(cx.st, base + TYPE_WORKER_ACTIONS) & !FOUNDS_CITIES;
+        cx.st.write32(base + TYPE_WORKER_ACTIONS, v | if cx.rng.random() < 0.2 { FOUNDS_CITIES } else { 0 });
+        let v = read32(cx.st, base + TYPE_STRATEGIES) & !FLAG_STRATEGY;
+        cx.st.write32(base + TYPE_STRATEGIES, v | if cx.rng.random() < 0.3 { FLAG_STRATEGY } else { 0 });
+    }
+
+    // The city: its level, size around the first, shields around the raid's ten, name and citizens.
+    cx.st.write32(city + CITY_LEVEL, cx.rng.choice(&[1, 1, 0, 2]));
+    cx.st.write32(city + CITY_SIZE, cx.rng.choice(&[1, 1, 2, 5]));
+    cx.st.write32(city + CITY_SHIELDS, cx.rng.choice(&[0, 5, 10, 11, 30]));
+    // Every city's culture by player, mostly none of the taker's, as the taking of another reads it too.
+    for c in &cities {
+        let bytes = choice_bytes(cx.rng, 4, &[0, 0, 0, 3, 40], 32);
+        cx.st.write(c + CITY_CULTURE, &bytes);
+    }
+    // Every city's animation and plague (city.h's CityCtpg: its DataIO, of its block of 0x20 to 0x2f, then as set up,
+    // 1, 0 and year 1, else the year it caught it and its losses; the others free of it), which a taking keeps.
+    for c in &cities {
+        let c = *c;
+        cx.st.write32(c + CITY_ANIMATION, cx.rng.choice(&[0, 0, 1, 2]));
+        let ctpg = c + CITY_CTPG_28 - 0x28;
+        let infected = if c == city { cx.rng.choice(&[0, 1]) } else { 0 };
+        cx.st.write(ctpg + 4, &dwords(&[0, i64::from(u32::from_le_bytes(*b"CTPG")), 0x10, 0, ctpg + 0x20, ctpg + 0x2C]));
+        let year = if infected != 0 { cx.rng.choice(&[-1000, 50, 1800]) } else { 1 };
+        cx.st.write(ctpg + 0x1C, &dwords(&[1, 0, year]));
+        cx.st.write(ctpg + 0x28, &[infected as u8]);
+        let losses = if infected != 0 { cx.rng.choice(&[1, 2, 5]) } else { 0 };
+        cx.st.write32(ctpg + 0x2C, losses);
+        if infected != 0 && c == city {
+            ranges::reached(cx.st, Where::Address(city + CITY_CTPG_28), "a city that a plague infects (world_plague, 0x004f5250)", 1);
+        }
+    }
+    cx.st.write(city + CITY_NAME, &name_field(cx.rng.choice(&CITY_NAMES)));
+    // Its order, and its owner's counts of the improvements and units its cities order, which a razing lowers
+    // (city_raze.cpp), at `players` and at their named globals.
+    let order = cx.rng.choice(&[0, 1, 1, 2, 2]);
+    let record = cx.rng.randrange_to(if order == 1 { cities_now.n } else { r.n }.max(1));
+    cx.st.write(city + CITY_ORDER, &dwords(&[record, order]));
+    for (name, off) in ORDERED {
+        for k in 0..PLAYERS {
+            let bytes = choice_bytes(cx.rng, 2, &[0, 1, 2, 7], cities_now.n.max(r.n).max(1) as usize);
+            let counts = place(cx, &bytes)?;
+            cx.st.write32(players + PLAYER_SIZE * k + off, counts);
+            if let Some(g) = cx.places.get(name) {
+                cx.st.write32(g + PLAYER_SIZE * k, counts);
+            }
+        }
+    }
+    // The loser's nearest city, which takes a city's unhappiness where its owner razes it: another of the world's.
+    let others: Vec<i64> = cities.iter().copied().filter(|c| *c != city).collect();
+    let nearest = if others.is_empty() { cx.rng.choice(&cities) } else { cx.rng.choice(&others) };
+    cx.st.write32(NEAREST_CITY, nearest);
+    // Now and then no one's units or territory on the map, where a player's end may start an AI anew.
+    if cx.rng.random() < 0.3 {
+        cx.st.write32(NO_OCCUPIERS, 1);
+        let m = world_map(cx.ctx);
+        for t in m.pool.iter().chain([&m.dummy]) {
+            cx.st.write(t + TILE_TERRITORY, &[0]);
+        }
+    } else {
+        cx.st.write32(NO_OCCUPIERS, 0);
+    }
+    let any = cx.rng.randrange_to(PLAYERS);
+    let citizens = capture_citizens(cx, city, &[races[taker as usize], races[loser as usize], races[any as usize]], 1, false)?;
+    for other in &cities {
+        if *other != city {
+            capture_citizens(cx, *other, &races, 1, true)?;
+        }
+    }
+
+    // The units on its tile, mostly the loser's, some of them its city's, all with the unit's vtable.
+    let (x, y) = read_shorts(cx.st, city + CITY_X);
+    let vtable = read32(cx.st, q.unit + UNIT_VTABLE);
+    for v in q.stack.iter().chain(&q.near).chain([&q.unit]) {
+        let v = *v;
+        cx.st.write32(v + UNIT_VTABLE, vtable);
+        if cx.rng.random() < 0.5 {
+            cx.st.write(v + uq::UNIT_X, &dwords(&[x, y]));
+            let owner = if cx.rng.random() < 0.8 { loser } else { cx.rng.randrange_to(PLAYERS) };
+            cx.st.write32(v + uq::UNIT_OWNER, owner);
+        }
+        let ai_city = if cx.rng.random() < 0.3 { cid } else { cx.rng.choice(&landmass_cities) };
+        cx.st.write32(v + UNIT_AI_CITY, ai_city);
+        // Its race, mostly the owner's (a new start's flag unit counts the loser's), and its captive's race, mostly
+        // none.
+        let race = if cx.rng.random() < 0.5 { races[loser as usize] } else { cx.rng.choice(&races) };
+        cx.st.write32(v + UNIT_RACE, race);
+        let captive = if cx.rng.random() < 0.7 { 0xFF } else { cx.rng.choice(&races) & 0xFF };
+        cx.st.write(v + UNIT_CAPTIVE_RACE, &[captive as u8]);
+    }
+    cx.ctx.set(Capture { taker, loser, city, citizens, players: 0 });
+    Ok(())
+}
+
+/// A value of the taking's kinds: a world's first, which makes it.
+fn capture_value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
+    let first = ["capture-owner", "capture-loser", "capture-city", "capture-citizen"].contains(&base);
+    if first && cx.ctx.get::<Capture>().is_none() {
+        value_of(cx, "found-owner", None)?;
+        capture(cx, if base == "capture-owner" { edge } else { None })?;
+    }
+    let (taker, loser, city) = {
+        let cap = cx.ctx.get::<Capture>().unwrap_or_else(|| panic!("a {base} argument needs a capture world before it"));
+        (cap.taker, cap.loser, cap.city)
+    };
+    let q = query(cx.ctx);
+    let players = cx.places["players"];
+    match base {
+        "capture-owner" => {
+            let k = if edge.is_some() || cx.rng.random() < 0.95 { taker } else { cx.rng.randrange_to(PLAYERS) };
+            Ok(players + PLAYER_SIZE * k)
+        }
+        "capture-loser" => {
+            let e = edge.unwrap_or_else(|| pick(cx.rng, &[9.0, 1.0]));
+            // Now and then it lost its last city, which a player's end asks.
+            if cx.rng.random() < 0.3 {
+                capture_player(cx, loser, CAPTURE_CITY_COUNT, 0);
+            }
+            // The list draws its other whichever is chosen.
+            let other = cx.rng.randrange_to(PLAYERS);
+            let at = players + PLAYER_SIZE * [loser, other][e];
+            // Its turns since another took its capital (1 for the turn it lost it, else 0, as the games have them).
+            cx.st.write32(at + PLAYER_CAPITAL_LOSS, cx.rng.choice(&[0, 0, 1]));
+            // Every player's score (a float of the games' 0 to some 5800), which a player's end ranks the others by.
+            for k in 0..32 {
+                let score: f32 = cx.rng.choice(&[0.0, 0.0, 12.5, 250.75, 1830.0, 5000.0]);
+                cx.st.write(players + PLAYER_SIZE * k + PLAYER_SCORE_FLOAT, &score.to_le_bytes());
+            }
+            Ok(at)
+        }
+        "capture-city" => {
+            let e = edge.unwrap_or_else(|| pick(cx.rng, &[8.0, 1.0, 1.0]));
+            let mut others: Vec<i64> = city_query(cx.ctx).cities.into_iter().filter(|c| *c != city).collect();
+            if others.is_empty() {
+                others.push(city);
+            }
+            let other = cx.rng.choice(&others);
+            Ok([city, other, city][e])
+        }
+        "capture-unit" => {
+            let e = edge.unwrap_or_else(|| pick(cx.rng, &[6.0, 2.0, 1.0]));
+            let other = cx.rng.choice(&others_of(&q));
+            Ok([q.unit, 0, other][e])
+        }
+        "capture-player" => {
+            let cap = cx.ctx.get_mut::<Capture>().unwrap();
+            let is_first = cap.players == 0;
+            cap.players += 1;
+            let e = edge.unwrap_or_else(|| pick(cx.rng, &[8.0, 1.0, 1.0]));
+            let (mine, theirs) = if is_first { (taker, loser) } else { (loser, taker) };
+            let any = cx.rng.randrange_to(PLAYERS);
+            Ok([mine, theirs, any][e])
+        }
+        _ => {
+            // capture-citizen
+            let e = edge.unwrap_or_else(|| pick(cx.rng, &[1.0, 2.0]));
+            let citizens = cx.ctx.get::<Capture>().unwrap().citizens.clone();
+            let one = cx.rng.choice(&citizens);
+            Ok([citizens[0], one][e])
+        }
+    }
+}
+
+/// A city of a capture's world with what the culture flip reads beyond it, as the edge's case has it; the city.
+fn flip(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    value_of(cx, "found-owner", None)?;
+    capture(cx, None)?;
+    let (city, loser) = {
+        let cap = cx.ctx.get::<Capture>().unwrap();
+        (cap.city, cap.loser)
+    };
+    let cities = city_query(cx.ctx).cities;
+    let (players, game) = (cx.places["players"], cx.places["game"]);
+    let e = edge.unwrap_or_else(|| pick(cx.rng, &[1.0, 1.0, 1.0, 9.0]));
+    // Now and then the strongest claims, whose draws the multipliers' least change shows in: the owner in disorder,
+    // of no culture and without its capital last turn, no units quelling.
+    let strong = e == 3 && cx.rng.random() < 0.4;
+    // (A grace the game sets, 1 or 10, or one counted down from them.)
+    let grace = if e == 0 {
+        cx.rng.choice(&[1, 3, 10])
+    } else if cx.rng.random() < 0.9 {
+        0
+    } else {
+        cx.rng.choice(&[-1, -5])
+    };
+    cx.st.write32(city + CITY_GRACE, grace);
+    let flags = read32(cx.st, game + unit_commands::GAME_FLAGS) & !FLIP_GAMES;
+    cx.st.write32(game + unit_commands::GAME_FLAGS, flags | if e == 1 { 0 } else { FLIP_GAMES });
+    // The capitals: the owner's another city of the world, mostly, or none (the city itself for its edge case); the
+    // others' a city or none.
+    let ids: Vec<i64> = cities.iter().map(|c| read32(cx.st, c + CITY_ID)).collect();
+    let cid = read32(cx.st, city + CITY_ID);
+    let mut others: Vec<i64> = ids.iter().copied().filter(|i| *i != cid).collect();
+    if others.is_empty() {
+        others.push(M32);
+    }
+    let difficulty_global = cx.places.get("players_difficulty").copied();
+    let culture_global = cx.places.get("players_culture").copied();
+    for k in 0..PLAYERS {
+        let capital = if k == loser {
+            if e == 2 {
+                cid
+            } else if cx.rng.random() < 0.85 {
+                cx.rng.choice(&others)
+            } else {
+                M32
+            }
+        } else if cx.rng.random() < 0.85 {
+            cx.rng.choice(&ids)
+        } else {
+            M32
+        };
+        capture_player(cx, k, CAPTURE_CAPITAL, capital);
+        // Their difficulty, culture (mostly the owner's less than the others', which makes flips likelier; never
+        // negative, as the owner's plus one is a divisor) and turns of a lost capital.
+        let at = players + PLAYER_SIZE * k;
+        let level = cx.rng.randrange_to(FOUND_DIFFS);
+        let mut culture = if cx.rng.random() < 0.8 {
+            if k == loser {
+                cx.rng.choice(&[0, 0, 5, 40])
+            } else {
+                cx.rng.choice(&[40, 100, 1000])
+            }
+        } else {
+            cx.rng.choice(&[0, 5, 40, 100, 1000, 100000])
+        };
+        if strong {
+            culture = if k == loser { 0 } else { 1000 };
+        }
+        cx.st.write32(at + PLAYER_DIFFICULTY, level);
+        cx.st.write32(at + PLAYER_CULTURE_TOTAL, culture);
+        if let Some(g) = difficulty_global {
+            cx.st.write32(g + PLAYER_SIZE * k, level);
+        }
+        if let Some(g) = culture_global {
+            cx.st.write32(g + PLAYER_SIZE * k + 0x20, culture);
+        }
+        let loss = if strong { 1 } else { cx.rng.choice(&[0, 0, 0, 1]) };
+        cx.st.write32(at + PLAYER_CAPITAL_LOSS, loss);
+    }
+    let diffs = read32(cx.st, cx.places["scenario_difficulties"]);
+    for i in 0..FOUND_DIFFS {
+        cx.st.write32(diffs + uq::DIFF_SIZE * i + DIFF_QUELLED, 1);
+    }
+    // Its disorder and celebration now and then, its culture by player mostly small, the players' others' above the
+    // owner's now and then.
+    let status = read32(cx.st, city + CITY_STATUS) & !3;
+    let bits = if strong {
+        1
+    } else if cx.rng.random() < 0.5 {
+        cx.rng.getrandbits(2)
+    } else {
+        0
+    };
+    cx.st.write32(city + CITY_STATUS, status | bits);
+    let culture: Vec<i64> = (0..32)
+        .map(|k| {
+            if strong {
+                if k == loser {
+                    0
+                } else {
+                    10
+                }
+            } else {
+                cx.rng.choice(&[0, 0, 1, 3, 10])
+            }
+        })
+        .collect();
+    cx.st.write(city + CITY_CULTURE, &dwords(&culture));
+    // Its citizens mostly of the other players' races, some resisting, and the tiles around mostly theirs.
+    let races: Vec<i64> = (0..PLAYERS).map(|k| read32(cx.st, players + PLAYER_SIZE * k + PLAYER_RACE)).collect();
+    capture_citizens(cx, city, &races, 0, true)?;
+    let m = world_map(cx.ctx);
+    for t in m.pool.iter().chain([&m.dummy]) {
+        let owner = if cx.rng.random() < 0.95 { cx.rng.randrange_to(PLAYERS) } else { cx.rng.randrange_to(32) };
+        cx.st.write(t + TILE_TERRITORY, &[owner as u8]);
+    }
+    Ok(city)
+}
+
+/// A TERR record's landmark's yields (food, shields, commerce), bonuses (irrigation, mining, road), movement cost and
+/// defence, as real rules' landmarks have them (tile_rules.landmark).
+fn landmark(rng: &mut Random) -> [i64; 8] {
+    [
+        rng.randrange_to(4),
+        rng.randrange_to(4),
+        rng.randrange_to(3),
+        rng.randrange_to(2),
+        rng.randrange_to(3),
+        rng.randrange_to(3),
+        rng.choice(&[1, 1, 2, 3]),
+        rng.choice(&[0, 10, 25, 50, 100]),
+    ]
+}
+
+/// What the workers' jobs read beyond the moves' world.
+fn jobs(cx: &mut Cx) -> R<()> {
+    let q = query(cx.ctx);
+    let r = unit_rules(cx.ctx);
+    let m = world_map(cx.ctx);
+    if cx.places.contains_key("scenario_terrains") {
+        let mut terrs = Sparse::new((TERR_SIZE * TERRS) as usize);
+        for k in 0..TERRS {
+            let rng = &mut *cx.rng;
+            let at = TERR_SIZE * k;
+            // Its job, its movement costs and its bools (allow cities and colonies, impassable and impassable by
+            // wheeled), as a TERR record has them.
+            let job = rng.choice(&[M32, M32, TERRAIN_JOBS[0], TERRAIN_JOBS[1], TERRAIN_JOBS[2]]);
+            terrs.put_u32((at + TERR_JOB) as usize, job);
+            for cost in [TERR_MOVEMENT, TERR_LANDMARK_MOVEMENT] {
+                terrs.put_u32((at + cost) as usize, rng.choice(&[1, 1, 2, 3]));
+            }
+            let a = rng.choice(&[0, 1, 1]);
+            let b = rng.choice(&[0, 1, 1]);
+            let c = rng.choice(&[0, 0, 0, 1]);
+            let d = rng.choice(&[0, 0, 0, 1]);
+            terrs.put_u32((at + TERR_CITIES) as usize, a | b << 8 | c << 16 | d << 24);
+            terrs.put((at + TERR_ALLOW) as usize, &choice_bytes(rng, 1, &[0, 1, 1], 4));
+            // Its bonuses and yields, as the constructor clamps them and real rules have them (tile_rules.terrains'),
+            // which the AI's worth of a terraforming weighs.
+            let yields = [
+                (0x4C, rng.randrange_to(2)),
+                (0x50, rng.randrange_to(3)),
+                (0x54, rng.randrange_to(2)),
+                (0x58, rng.choice(&[0, 10, 25, 50, 100])),
+                (0x64, rng.randrange_to(4)),
+                (0x68, rng.randrange_to(4)),
+                (0x6C, rng.randrange_to(3)),
+            ];
+            for (off, v) in yields {
+                terrs.put_u32((at + off) as usize, v);
+            }
+            // And its landmark's: whether it has one, and its yields, bonuses, movement cost and defence.
+            terrs.put((at + 0x84) as usize, &[rng.choice(&[0, 0, 1])]);
+            for (i, v) in landmark(rng).iter().enumerate() {
+                terrs.put_u32((at + 0x88 + 4 * i as i64) as usize, *v);
+            }
+        }
+        let a = place_sparse(cx, &terrs)?;
+        uq::scenario_array(cx, "terrains", a, uq::TERRAINS);
+    }
+    if cx.places.contains_key("scenario_worker_jobs") {
+        let mut tfrm = Sparse::new((TFRM_SIZE * JOBS) as usize);
+        for j in 0..JOBS {
+            let rng = &mut *cx.rng;
+            let turns = rng.choice(&[1, 1, 2, 4, 10]);
+            let tech = if rng.random() < 0.3 { M32 } else { rng.randrange_to(unit_commands::TECHS + 1) };
+            let first = if rng.random() < 0.7 { M32 } else { rng.randrange_to(4) };
+            let second = if rng.random() < 0.7 { M32 } else { rng.randrange_to(4) };
+            tfrm.put((TFRM_SIZE * j + TFRM_TURNS) as usize, &dwords(&[turns, tech, first, second]));
+        }
+        let a = place_sparse(cx, &tfrm)?;
+        uq::scenario_array(cx, "worker_jobs", a, JOBS);
+    }
+    // The map's words, which gen_overrides writes over the map global's: its jobs' records (map.h's MapJob), whose
+    // overlay bits the map's constructor gives, of those real games' maps have.
+    let mut map_words = Vec::new();
+    for j in 0..JOBS {
+        let rng = &mut *cx.rng;
+        let record = [
+            rng.choice(&JOB_ADDS),
+            rng.choice(&JOB_REMOVES),
+            rng.choice(&[0, 0, 1, 16]),
+            if rng.random() < 0.9 { j } else { rng.randrange_to(JOBS) },
+            if rng.random() < 0.6 { M32 } else { j },
+        ];
+        for (k, v) in record.iter().enumerate() {
+            map_words.push(((MAP_JOBS + MAP_JOB_SIZE * j) / 4 + k as i64, *v));
+        }
+    }
+    let mut words: Vec<i64> = (0..MAP_SLOTS).map(|_| cx.rng.getrandbits(32)).collect();
+    words[(MAP_TILE_XY / 4) as usize] = entry(cx, "copy:map_tile_xy");
+    words[(MAP_TILE_UNCHECKED / 4) as usize] = entry(cx, "copy:map_tile_unchecked");
+    words[(MAP_REDRAW / 4) as usize] = entry(cx, "thiscall0");
+    let vtable = place(cx, &le_words(words))?;
+    map_words.push((0, vtable));
+    cx.ctx.map_words = map_words;
+    // Base terrains that TERR records have, the land's and the water's, and few overlays but the buildings', huts
+    // and camps tiles() gave.
+    let kept = HUT | CAMP | AIRFIELD | RADAR | OUTPOST;
+    let (rng, st) = (&mut *cx.rng, &mut *cx.st);
+    for t in m.pool.iter().chain([&m.dummy]) {
+        let terrain = read32(st, t + TILE_TERRAIN) & !0xF00;
+        st.write32(t + TILE_TERRAIN, terrain | rng.choice(&BASES) << 8);
+        if rng.random() < 0.9 {
+            let overlays = read32(st, t + TILE_OVERLAYS) & kept;
+            let mut added = 0;
+            for b in JOB_BITS {
+                if b & !kept != 0 && rng.random() < 0.1 {
+                    added += b;
+                }
+            }
+            st.write32(t + TILE_OVERLAYS, overlays | added);
+        }
+    }
+    // The unit's tile mostly without a city, its owner a person's half the time (the AI's moves are the others') and
+    // the screen player's now and then.
+    if on_map(&m, q.x, q.y) && rng.random() < 0.85 {
+        w16(st, uq::tile_of(&m, q.x, q.y) + unit_commands::TILE_CITY, -1);
+    }
+    if rng.random() < 0.5 {
+        let game = cx.places["game"] + unit_commands::GAME_HUMANS;
+        let v = read32(st, game) | (1 << q.owner & !1);
+        st.write32(game, v);
+    }
+    if let Some(a) = cx.places.get("screen_player") {
+        if rng.random() < 0.5 {
+            st.write32(*a, q.owner);
+        }
+    }
+    // The types' worker strength: the reader's default, 1.0 for the terraformers and 0 for the others (unit_type_read).
+    for t in 0..r.n {
+        let v: f32 = rng.choice(&[1.0, 1.0, 0.0]);
+        st.write(r.types + uq::TYPE_SIZE * t + TYPE_WORKER_STRENGTH, &v.to_le_bytes());
+    }
+    // The units at work: on a few jobs, some with their orders; the unit's tile now and then a forest, and its terrain's
+    // record mostly naming one of them, as a job that changes the terrain.
+    let work = [rng.choice(&TERRAIN_JOBS), rng.randrange_to(JOBS)];
+    if on_map(&m, q.x, q.y) {
+        let t = uq::tile_of(&m, q.x, q.y);
+        let mut terrain = read32(st, t + TILE_TERRAIN);
+        if rng.random() < 0.5 {
+            terrain = terrain & !0xF000 | FOREST << 12;
+            st.write32(t + TILE_TERRAIN, terrain);
+            let features = read32(st, t + TILE_FEATURES);
+            st.write32(t + TILE_FEATURES, if rng.random() < 0.7 { features & !HARVESTED } else { features });
+        }
+        if let Some(a) = cx.places.get("scenario_terrains") {
+            if rng.random() < 0.7 {
+                let records = read32(st, *a);
+                st.write32(records + TERR_SIZE * (terrain >> 12 & 15) + TERR_JOB, work[0]);
+            }
+        }
+    }
+    let assigned = [work[0], work[1], M32];
+    for v in all_units(&q) {
+        let job = rng.choice(&assigned);
+        st.write32(v + UNIT_JOB, job);
+        st.write32(v + UNIT_JOB_PROGRESS, rng.choice(&[0, 1, 3, 10, 30]));
+        st.write32(v + UNIT_MOVES_USED, rng.choice(&[0, 0, 3, 6, 9]));
+        if job != M32 && rng.random() < 0.3 {
+            st.write32(v + UNIT_STATE, job + 2);
+        }
+    }
+    if let Some(a) = cx.places.get("scenario_forest_shields") {
+        st.write32(*a, rng.choice(&[0, 10, 20]));
+    }
+    cx.ctx.set(Work(work[0]));
+    Ok(())
+}
+
+/// What a job's checks ask of a world a job is asked of, as a worker's world mostly has it: the owner's techs known,
+/// the screen player the owner, and (by move-x) the job's tile without a city.
+fn job_world(cx: &mut Cx) {
+    let q = query(cx.ctx);
+    cx.ctx.set(JobTile);
+    if cx.rng.random() < 0.7 {
+        let known = read32(cx.st, cx.places["game"] + unit_commands::GAME_KNOWN);
+        for t in 0..unit_commands::TECHS + 1 {
+            let v = read32(cx.st, known + 4 * t) | 1 << q.owner;
+            cx.st.write32(known + 4 * t, v);
+        }
+    }
+    if let Some(a) = cx.places.get("screen_player") {
+        if cx.rng.random() < 0.7 {
+            cx.st.write32(*a, q.owner);
+        }
+    }
+}
+
+/// The map's tiles four of the pool, each of its own base terrain, laid so that the four tiles around each corner are
+/// one of each: the case where a change of terrain keeps a new base terrain.
+fn checkerboard(cx: &mut Cx) {
+    let m = world_map(cx.ctx);
+    if m.pool.len() < 4 {
+        return;
+    }
+    let four = cx.rng.sample(&m.pool, 4);
+    // Not coast, which the corners off the map count as.
+    let bases: Vec<i64> = BASES.iter().copied().filter(|b| *b != 0xB).collect();
+    let chosen = cx.rng.sample(&bases, 4);
+    for (t, base) in four.iter().zip(&chosen) {
+        let v = read32(cx.st, t + TILE_TERRAIN) & !0xF00 | base << 8;
+        cx.st.write32(t + TILE_TERRAIN, v);
+    }
+    let half = m.width >> 1;
+    let map = cx.ctx.world_map.as_mut().unwrap();
+    for i in 0..m.tiles.len() as i64 {
+        let y = i / half;
+        let x = 2 * (i % half) + (y & 1);
+        let t = four[(((x + y) >> 1 & 1) * 2 + ((x - y) >> 1 & 1)) as usize];
+        map.tiles[i as usize] = t;
+        cx.st.write32(m.array + 4 * i, t);
+    }
+}
+
+/// Equal irrigation and mining yields, where the AI asks neighbours.
+fn irrigation_tie(cx: &mut Cx) {
+    if cx.ctx.function != "city_ai_prefers_irrigation" || cx.rng.random() >= 0.5 {
+        return;
+    }
+    let m = world_map(cx.ctx);
+    let mut points = Vec::new();
+    for x in [0, m.width - 2] {
+        let mut clear = true;
+        for (dx, dy) in [(0i64, 0i64), (-1, -1), (1, -1), (-1, 1), (1, 1)] {
+            let t = uq::tile_of(&m, (x + dx).rem_euclid(m.width), dy.rem_euclid(m.height));
+            if read_bytes(cx.st, t + uq::TILE_CITY, 2) != [0xFF, 0xFF] {
+                clear = false;
+                break;
+            }
+        }
+        if clear {
+            points.push((x, 0));
+        }
+    }
+    if points.is_empty() {
+        return;
+    }
+    let records = read32(cx.st, cx.places["scenario_terrains"]);
+    for k in 0..uq::TERRAINS {
+        let at = records + TERR_SIZE * k;
+        for (off, v) in [(0x4C, 1), (0x50, 1), (0x64, 2), (0x68, 1), (0x88, 2), (0x8C, 1), (0x94, 1), (0x98, 1)] {
+            cx.st.write32(at + off, v);
+        }
+    }
+    for t in m.pool.iter().chain([&m.dummy]) {
+        let v = read32(cx.st, t + TILE_OVERLAYS) & !0xC;
+        cx.st.write32(t + TILE_OVERLAYS, v);
+        cx.st.write32(t + TILE_RESOURCE, M32);
+    }
+    let techs = read32(cx.st, cx.places["scenario_techs"]);
+    let v = read32(cx.st, techs + unit_commands::TECH_FLAGS) | 2;
+    cx.st.write32(techs + unit_commands::TECH_FLAGS, v);
+    let known = read32(cx.st, cx.places["game"] + unit_commands::GAME_KNOWN);
+    let v = read32(cx.st, known) | 0xF;
+    cx.st.write32(known, v);
+    let jobs_at = read32(cx.st, cx.places["scenario_worker_jobs"]);
+    cx.st.write(jobs_at + TFRM_SIZE + 0x48, &[0xFF; 12]);
+    for (i, v) in [8, 0, 0, 1, M32].into_iter().enumerate() {
+        ct::set_map_word(cx.ctx, (MAP_JOBS + MAP_JOB_SIZE) / 4 + i as i64, v);
+    }
+    cx.st.write32(cx.places["scenario_food_per_citizen"], 2);
+    // The mining stub and the worker-job check must agree with the rules: mining adds one and irrigation is allowed.
+    // Keep those answers stable through the recursive calls, including an even-row map edge.
+    cx.ctx.first_results = vec![1; 64];
+    let (x, y) = cx.rng.choice(&points);
+    cx.ctx.set(MoveTo(x, y));
+}
+
+/// The name of a city of a scenario's that the game founds: the field of a CITY record of the install's scenarios
+/// (real_biq), as its reader leaves it, holding `name` (24 bytes fill it, its end the next field's bytes).
+fn scenario_city_name(cx: &mut Cx, name: &[u8]) -> R<i64> {
+    let (record, arrays) = cx.rng.choice_ref(&CITY_RECORDS);
+    let mut record = record.clone();
+    record[SCEN_CITY_NAME..SCEN_CITY_NAME + SCEN_CITY_NAME_SIZE].copy_from_slice(&ljust(name, SCEN_CITY_NAME_SIZE));
+    let a = place(cx, &record)?;
+    // (The reader allocates the array for a count of 0 too.)
+    let ints = arrays.first().map_or(&[][..], |v| v.as_slice());
+    let built = if ints.is_empty() { place(cx, &[0; 4])? } else { place(cx, &dwords(ints))? };
+    cx.st.write32(a + SCEN_CITY_BUILDINGS, built);
+    Ok(a + SCEN_CITY_NAME as i64)
+}
+
+/// A value of one of KINDS, with the edge'th case in edge states.
+pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
+    match base {
+        "production-city" => {
+            let city = value_of(cx, "found-city", edge.map(|e| e % 2))?;
+            let cities_now = city_query(cx.ctx);
+            // Include cities and metropolises, with their citizens: the movement worlds' few citizens otherwise
+            // exercise only town production.
+            ct::city_turn(cx, city, false, 20, cities_now.n, cities_now.types)?;
+            let r = unit_rules(cx.ctx);
+            // Movement worlds can turn all of their types into transports or aircraft. A production world also needs
+            // the scenario's basic worker and defender, which a city can always choose.
+            for i in 0..uq::STARTING {
+                let t = r.types + uq::TYPE_SIZE * i;
+                let abilities = read32(cx.st, t + uq::TYPE_ABILITIES);
+                cx.st.write32(t + uq::TYPE_ABILITIES, abilities & !uq::ALWAYS_EXCLUDED);
+                cx.st.write32(t + uq::TYPE_UNIT_CLASS, 0);
+                cx.st.write32(t + uq::TYPE_UPGRADE_TO, M32);
+                cx.st.write(t + uq::TYPE_RESOURCES, &[0xFF; 12]);
+                if i == 1 {
+                    let v = read32(cx.st, t + TYPE_STRATEGIES) | uq::AI_DEFENCE;
+                    cx.st.write32(t + TYPE_STRATEGIES, v);
+                }
+            }
+            let players = cx.places["players"];
+            for k in 0..PLAYERS {
+                let at = players + PLAYER_SIZE * k + 0x130C;
+                let v = cx.rng.randrange_to(2);
+                cx.st.write32(at, v);
+                if v != 0 {
+                    ranges::reached(cx.st, Where::Address(at), "a network game's person whose cities build on (unknown_130c, the city's slot 0x58)", 1);
+                }
+            }
+            // The sea lookup callbacks return the first three landmasses. Put a large sea among them, so naval
+            // production is exercised too.
+            let records = continent_records(cx.rng, &[1, 75, 300, 10, 11, 74]);
+            let continents = place_sparse(cx, &records)?;
+            cx.st.write32(cx.places["map"] + MAP_CONTINENTS, continents);
+            if let Some(a) = cx.places.get("map_continents") {
+                cx.st.write32(*a, continents);
+            }
+            return Ok(city);
+        }
+        "leader-unit" => {
+            let v = value_of(cx, "found-unit", edge)?;
+            cx.st.write(LEADER_ORDER, &dwords(&[v, LEADER_ORDER_KIND]));
+            return Ok(v);
+        }
+        "air-defence-unit" => {
+            // A found-unit of the air defence's strategy (7), which the AI's dispatch gives that move, and whose count
+            // of such units where it stands divides.
+            let v = value_of(cx, "found-unit", edge)?;
+            let (r, q) = (unit_rules(cx.ctx), query(cx.ctx));
+            let t = r.types + uq::TYPE_SIZE * q.unit_type + TYPE_STRATEGIES;
+            let bits = read32(cx.st, t) | 1 << AIR_DEFENCE;
+            cx.st.write32(t, bits);
+            return Ok(v);
+        }
+        "found-unit" | "found-owner" | "found-city" => {
+            let inner = match base {
+                "found-unit" => "move-unit",
+                "found-owner" => "move-owner",
+                _ => "move-city",
+            };
+            let v = value_of(cx, inner, edge)?;
+            found(cx)?;
+            let at = if base == "found-city" { v } else { city_query(cx.ctx).cities[0] };
+            cx.ctx.set(Found(at));
+            let r = unit_rules(cx.ctx);
+            if cx.ctx.function == "unit_ai_naval_power" {
+                // A naval power's type has an attack: the install's PRTO records of strategy bit 8 all have one (121 of
+                // them), and the AI's odds of its battles divide by it and the defence.
+                let kind = read32(cx.st, v + uq::UNIT_TYPE);
+                let at = r.types + uq::TYPE_SIZE * kind + uq::TYPE_ATTACK;
+                if read32(cx.st, at) == 0 {
+                    cx.st.write32(at, cx.rng.randrange(1, 13));
+                }
+            }
+            if cx.ctx.function == "unit_ai_move_artillery" {
+                // Artillery that attacked this turn without blitz (ability 2) has no moves left, and the AI moves no
+                // unit without them (ai_units.cpp, ai_move_artillery).
+                let kind = read32(cx.st, v + uq::UNIT_TYPE);
+                let at = r.types + uq::TYPE_SIZE * kind + uq::TYPE_ABILITIES;
+                if read32(cx.st, at) & 1 << 2 == 0 {
+                    let status = read32(cx.st, v + UNIT_STATUS) & !4;
+                    cx.st.write32(v + UNIT_STATUS, status);
+                }
+            }
+            return Ok(v);
+        }
+        _ => {}
+    }
+    if base.starts_with("found-") {
+        return found_value(cx, base, edge);
+    }
+    if base.starts_with("capture-") {
+        return capture_value(cx, base, edge);
+    }
+    match base {
+        "flip-city" => return flip(cx, edge),
+        "move-unit" | "move-game" => {
+            let u = make_world(cx, edge)?;
+            return Ok(if base == "move-game" { cx.places["game"] } else { u });
+        }
+        // A move's world with a battle's (unit_queries.py's battle-unit).
+        "attack-unit" => return make_world(cx, edge),
+        "strike-unit" => {
+            // A unit that can strike (unit_can_precision_strike) has a bombard strength, by which the strike's bombard
+            // of a city divides.
+            let u = make_world(cx, edge)?;
+            let (q, r) = (query(cx.ctx), unit_rules(cx.ctx));
+            cx.st.write32(r.types + uq::TYPE_SIZE * q.unit_type + uq::TYPE_BOMBARD_STRENGTH, cx.rng.randrange(1, 9));
+            return Ok(u);
+        }
+        "move-direction" => {
+            // One of the eight neighbours, as the callers pass.
+            let e = edge.unwrap_or_else(|| pick(cx.rng, &[1.0, 1.0, 30.0]));
+            let any = cx.rng.randrange(1, 9);
+            return Ok([1, 8, any][e]);
+        }
+        "move-hut-kind" => {
+            cx.st.write32(CITY_MADE, CITY_MADE_MARK);
+            return Ok(edge.map_or_else(|| cx.rng.randrange_to(8), |e| e as i64));
+        }
+        "move-type" => {
+            let e = edge.unwrap_or_else(|| pick(cx.rng, &[8.0, 1.0, 1.0]));
+            settle_capitals(cx);
+            let any = cx.rng.randrange_to(4);
+            return Ok([any, 0, M32][e]);
+        }
+        "move-job" => {
+            let e = edge.unwrap_or_else(|| pick(cx.rng, &[6.0, 3.0, 1.0]));
+            let first = if cx.ctx.get::<Work>().is_some() {
+                job_world(cx);
+                cx.ctx.get::<Work>().unwrap().0
+            } else {
+                0
+            };
+            let any = cx.rng.randrange_to(JOBS);
+            return Ok([first, any, JOBS - 1][e]);
+        }
+        "move-flags-kind" => {
+            let e = edge.unwrap_or_else(|| pick(cx.rng, &[8.0, 1.0, 1.0])) as i64;
+            cx.ctx.set(FlagsKind(e));
+            return Ok(e);
+        }
+        "move-flags" => {
+            // A worker job's adds (TFRM's, JOB_ADDS), which its end passes (set_flags_by(0, adds, x, y, unit)).
+            let v = match edge {
+                Some(e) => JOB_ADDS[e],
+                None => cx.rng.choice(&JOB_ADDS),
+            };
+            cx.ctx.set(Flags(v));
+            return Ok(v);
+        }
+        "move-terrain" => {
+            let e = edge.unwrap_or_else(|| pick(cx.rng, &[9.0, 1.0]));
+            // A worker job's terrain, one of the 14: the change's callers pass no other (the corners' count of a base of
+            // 15 runs past its array).
+            let first = if cx.rng.random() < 0.6 { cx.rng.choice(&BASES) } else { cx.rng.randrange_to(14) };
+            let second = cx.rng.randrange_to(14);
+            return Ok([first, second][e]);
+        }
+        _ => {}
+    }
+    let building = BUILDINGS.iter().find(|b| b.0 == base).map(|b| b.1);
+    if (matches!(base, "move-owner" | "move-map" | "move-tile" | "move-city") || building.is_some()) && cx.ctx.get::<Move>().is_none() {
+        make_world(cx, None)?;
+    }
+    match base {
+        "move-unit-type" | "move-unit-type-or-none" => {
+            // A PRTO record of the world, as the AI's production asks of each (and of none, -1, where it asks of a
+            // city's defenders of any type).
+            let n = cx.ctx.get::<UnitRules>().unwrap_or_else(|| panic!("a {base} needs a world before it")).n;
+            let mut values = if base == "move-unit-type" { vec![0, n - 1] } else { vec![M32, 0, n - 1] };
+            let mut weights = vec![1.0; values.len()];
+            weights.push(8.0);
+            let e = edge.unwrap_or_else(|| pick(cx.rng, &weights));
+            values.push(cx.rng.randrange_to(n));
+            return Ok(values[e]);
+        }
+        "move-city" => {
+            let cities = city_query(cx.ctx).cities;
+            let e = edge.unwrap_or_else(|| pick(cx.rng, &[4.0, 1.0]));
+            let any = cx.rng.choice(&cities);
+            let city = [cities[0], any][e];
+            invariants::register(cx.st, "city", city);
+            return Ok(city);
+        }
+        "move-tile" => {
+            let (q, m) = (query(cx.ctx), world_map(cx.ctx));
+            let e = edge.unwrap_or_else(|| pick(cx.rng, &[3.0, 1.0]));
+            let (x, y) = if e == 0 { (q.x, q.y) } else { cx.rng.choice(&neighbours(q.x, q.y)) };
+            return Ok(if on_map(&m, x, y) { uq::tile_of(&m, x, y) } else { m.dummy });
+        }
+        "move-owner" => {
+            let e = edge.unwrap_or_else(|| pick(cx.rng, &[3.0, 1.0]));
+            let k = if e == 0 { query(cx.ctx).owner } else { cx.rng.randrange_to(PLAYERS) };
+            return Ok(cx.places["players"] + PLAYER_SIZE * k);
+        }
+        "move-map" => {
+            if cx.rng.random() < 0.6 {
+                checkerboard(cx);
+            }
+            return Ok(cx.places["map"]);
+        }
+        "move-state" => {
+            if cx.ctx.get::<CancelGroup>().is_some() {
+                return Ok(0);
+            }
+            let e = edge.unwrap_or_else(|| cx.rng.randrange_to(STATES.len() as i64 + 2) as usize);
+            return Ok(if e < STATES.len() { STATES[e] } else { cx.rng.randrange_to(0x23) });
+        }
+        _ => {}
+    }
+    if let Some(list) = building {
+        let all = &cx.ctx.get::<Buildings>().expect("the moves' buildings").0;
+        let objects = all.iter().find(|b| b.0 == list).expect("the list's objects").1.clone();
+        return Ok(if edge == Some(0) { objects[0] } else { cx.rng.choice(&objects) });
+    }
+    assert!(cx.ctx.get::<Move>().is_some(), "a {base} argument needs a move-unit before it");
+    let q = query(cx.ctx);
+    let m = world_map(cx.ctx);
+    match base {
+        "move-x" => move_x(cx, &q, &m, edge),
+        "move-in-x" => {
+            // A tile the AI looks at around the unit: on the map, mostly a neighbour, else its own or the city's.
+            let e = edge.unwrap_or_else(|| pick(cx.rng, &[12.0, 3.0, 3.0]));
+            let cities_now = city_query(cx.ctx);
+            let near: Vec<(i64, i64)> = match e {
+                0 => neighbours(q.x, q.y),
+                1 => vec![(q.x, q.y)],
+                _ => vec![(cities_now.x, cities_now.y)],
+            };
+            let mut near: Vec<(i64, i64)> = near.into_iter().filter(|(x, y)| on_map(&m, *x, *y)).collect();
+            if near.is_empty() {
+                let x = cx.rng.randrange_to(m.width);
+                near.push((x, cx.rng.randrange_to(m.height)));
+            }
+            let (x, y) = cx.rng.choice(&near);
+            cx.ctx.set(MoveTo(x, y));
+            Ok(x & M32)
+        }
+        "move-y" | "move-in-y" => {
+            let to = *cx.ctx.get::<MoveTo>().unwrap_or_else(|| panic!("a {base} needs a move-x before it"));
+            Ok(to.1 & M32)
+        }
+        "attack-x" | "attack-y" | "attack-toward" => {
+            if base == "attack-x" {
+                // The game attacks a neighbour, the one in the attack's direction (neighbor_offset's index, from 1), mostly
+                // a defended one.
+                let mut on: Vec<i64> = (0..8i64).filter(|n| on_map(&m, q.x + uq::NEIGHBOURS[*n as usize].0, q.y + uq::NEIGHBOURS[*n as usize].1)).map(|n| n + 1).collect();
+                if on.is_empty() {
+                    on.push(1);
+                }
+                let use_defended = edge == Some(0) || edge.is_none() && cx.rng.random() < 0.8;
+                let from = if use_defended && !q.defended.is_empty() { &q.defended } else { &on };
+                cx.ctx.set(AttackTo(cx.rng.choice(from)));
+            }
+            let to = cx.ctx.get::<AttackTo>().unwrap_or_else(|| panic!("an {base} needs an attack-x before it")).0;
+            let (dx, dy) = uq::NEIGHBOURS[(to - 1) as usize];
+            Ok(match base {
+                "attack-x" => q.x + dx,
+                "attack-y" => q.y + dy,
+                _ => to,
+            } & M32)
+        }
+        "move-player" | "move-killer" => {
+            if base == "move-player" {
+                if let Some(v) = cx.ctx.get::<VictimPlayer>() {
+                    return Ok(v.0);
+                }
+            }
+            let e = edge.unwrap_or_else(|| pick(cx.rng, &[2.0, 2.0, 2.0, 12.0]));
+            // A killer is a player as its callers give it, by which the score and the sight index the players: the
+            // barbarians (0) for none. Any other player is one of the 32, by which the code indexes them. None (-1) only
+            // where real games' callers pass it (ranges.recorded_outside).
+            let killer = base == "move-killer";
+            let anyone = !killer && cx.rng.random() >= 0.95;
+            let none = !killer && cx.ctx.negative_kinds.contains(base);
+            let other = if anyone { cx.rng.randrange_to(32) } else { cx.rng.randrange_to(PLAYERS) };
+            Ok([if none { M32 } else { PLAYERS - 1 }, 0, q.owner, other][e] & M32)
+        }
+        "move-done" => {
+            let e = edge.unwrap_or_else(|| pick(cx.rng, &[9.0, 1.0]));
+            let b = cx.rng.randrange_to(256);
+            place(cx, &[e as u8, b as u8, 0, 0])
+        }
+        "move-building-id" => {
+            // A new airbase's, radar tower's or outpost's list grows unchecked, as the game's code does, which only running
+            // out of memory fails.
+            cx.ctx.allocations_hold = true;
+            // A new airbase, radar tower or outpost is none's (-1): each of their adders' two callers passes that (0x005b3840
+            // and 0x005d24b0, 0x005b38f0 and 0x005d24b0 for the towers and the outposts).
+            Ok(M32)
+        }
+        "move-other" => {
+            let e = edge.unwrap_or_else(|| pick(cx.rng, &[6.0, 1.0]));
+            let other = cx.rng.choice(&others_of(&q));
+            Ok([other, q.unit][e])
+        }
+        "move-finder" => {
+            // The worker whose job ends, which the job's end passes to tile_set_flags_by; the unit that builds an airfield, a
+            // radar tower or an outpost, or none from the callers that set none of those.
+            if cx.ctx.function == "tile_set_flags_by" {
+                return Ok(q.unit);
+            }
+            let mut e = edge.unwrap_or_else(|| pick(cx.rng, &[4.0, 1.0]));
+            let kind = cx.ctx.get::<FlagsKind>().map_or(0, |f| f.0);
+            let flags = cx.ctx.get::<Flags>().map_or(0, |f| f.0);
+            if kind == 0 && flags & (AIRFIELD | RADAR | OUTPOST) != 0 {
+                e = 0;
+            }
+            Ok([q.unit, 0][e])
+        }
+        _ => panic!("unknown kind {base}"),
+    }
+}
+
+fn move_x(cx: &mut Cx, q: &Query, m: &WorldMap, edge: Option<usize>) -> R<i64> {
+    let e = edge.unwrap_or_else(|| pick(cx.rng, &[12.0, 3.0, 1.0, 1.0, 3.0]));
+    let cities_now = city_query(cx.ctx);
+    // A neighbour of the unit's on the map, its own place, none (-1, as the game's callers pass for none), any tile, or the
+    // city's. Its own place, or the city's for a unit off the map.
+    let here = if on_map(m, q.x, q.y) { (q.x, q.y) } else { (cities_now.x, cities_now.y) };
+    let mut near: Vec<(i64, i64)> = neighbours(q.x, q.y).into_iter().filter(|(x, y)| on_map(m, *x, *y)).collect();
+    if near.is_empty() {
+        near.push(here);
+    }
+    // None only for a function whose callers pass it (the record's -1).
+    let none = if cx.ctx.negative_kinds.contains("move-x") { (-1, -1) } else { here };
+    let close = cx.rng.choice(&near);
+    let any_x = cx.rng.randrange_to(m.width);
+    let any_y = cx.rng.randrange_to(m.height);
+    let (x, y) = [close, here, none, (any_x, any_y), (cities_now.x, cities_now.y)][e];
+    cx.ctx.set(MoveTo(x, y));
+    if cx.ctx.function == "unit_capture_units" && on_map(m, q.x, q.y) && cx.rng.random() < 0.75 {
+        let mut victims = Vec::new();
+        for v in &q.near {
+            if read32(cx.st, v + uq::UNIT_OWNER) != q.owner {
+                victims.push(*v);
+            }
+        }
+        if !victims.is_empty() {
+            let victim = cx.rng.choice(&victims);
+            capture_victim(cx, q, m, victim);
+        }
+    }
+    irrigation_tie(cx);
+    let to = *cx.ctx.get::<MoveTo>().unwrap();
+    let (x, y) = (to.0, to.1);
+    // The city that a founding there makes (the stubs' new city, whose set-up gives it its place).
+    let made = cx.st.read_word32(HUT_CITY).unwrap_or(0);
+    if made != 0 {
+        cx.st.write(made + 0x24, &shorts(x, y));
+    }
+    if cx.ctx.get::<JobTile>().is_some() && on_map(m, x, y) && cx.rng.random() < 0.8 {
+        let t = uq::tile_of(m, x, y);
+        w16(cx.st, t + unit_commands::TILE_CITY, -1);
+        cx.st.write(t + TILE_TERRITORY, &[cx.rng.choice(&[0, q.owner]) as u8]);
+    }
+    Ok(x & M32)
+}
+
+/// Captures follow an attack on civilians, artillery or flags. Random military defenders otherwise reject the capture before
+/// any of those paths can run.
+fn capture_victim(cx: &mut Cx, q: &Query, m: &WorldMap, victim: i64) {
+    let (x, y) = read_place(cx.st, victim + uq::UNIT_X);
+    cx.ctx.set(MoveTo(x, y));
+    let owner = read32(cx.st, victim + uq::UNIT_OWNER);
+    cx.ctx.set(VictimPlayer(owner));
+    let r = unit_rules(cx.ctx);
+    let mut types = Vec::new();
+    for i in 0..r.n {
+        if i != q.unit_type && read32(cx.st, r.types + uq::TYPE_SIZE * i + uq::TYPE_ABILITIES) & (1 << uq::ARMY) == 0 {
+            types.push(i);
+        }
+    }
+    if types.is_empty() {
+        return;
+    }
+    let i = cx.rng.choice(&types);
+    let t = r.types + uq::TYPE_SIZE * i;
+    let kind = cx.rng.randrange_to(4);
+    cx.st.write32(victim + uq::UNIT_TYPE, i);
+    cx.st.write32(victim + uq::UNIT_CONTAINER, M32);
+    cx.st.write32(t + uq::TYPE_DEFENCE, 0);
+    let terrain = read32(cx.st, uq::tile_of(m, x, y) + TILE_TERRAIN) >> 12 & 15;
+    cx.st.write32(t + uq::TYPE_UNIT_CLASS, i64::from((11..=13).contains(&terrain)));
+    cx.st.write32(t + TYPE_POPULATION_COST, i64::from(kind == 0));
+    let abilities = read32(cx.st, t + uq::TYPE_ABILITIES) & !((1 << 0xD) | (1 << 0x10) | (1 << 0x13));
+    cx.st.write32(t + uq::TYPE_ABILITIES, abilities | if kind >= 2 { 1 << 0xD } else { 0 });
+    let game = cx.places["game"];
+    let flags = read32(cx.st, game + unit_commands::GAME_FLAGS) & !FLAG_GAMES;
+    let mode = match kind {
+        2 => 0x4000,
+        3 => 0x20000,
+        _ => 0,
+    };
+    cx.st.write32(game + unit_commands::GAME_FLAGS, flags | mode);
+    if let Some(a) = cx.places.get("game_setup_capture_any_flag") {
+        cx.st.write(*a, &[cx.rng.randrange_to(2) as u8]);
+    }
+}
+
+fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
+    Ok(Val::Int(value_of(cx, k.base, edge)?))
+}
+
+/// A wonder's free factory beside a city's own production buildings.
+fn production_replacements(p: &mut Phase) -> GenResult {
+    let j = p.args.iter().position(|(w, _)| *w == ArgWhere::Reg("ecx")).expect("a city in ecx");
+    let city = p.vals[j].int();
+    let inherited = p.index % 2 == 0;
+    let cx = &mut *p.cx;
+    let n = city_query(cx.ctx).n;
+    let buildings_at = read32(cx.st, cx.places["scenario_buildings"]);
+    // The movement world's wonders only need their defence and travel effects. Selling production buildings also reads these
+    // rule fields.
+    for b in 0..n {
+        let at = buildings_at + cq::BUILDING_SIZE * b;
+        cx.st.write32(at + cq::BUILDING_PRODUCTION, cx.rng.choice(&[0, 1, 2, 3]));
+        cx.st.write32(at + cq::BUILDING_MAINTENANCE, cx.rng.randrange_to(4));
+        cx.st.write32(at + cq::BUILDING_POLLUTION, cx.rng.randrange_to(4));
+    }
+    if n < 2 || !inherited {
+        return Ok(());
+    }
+    for b in 0..n {
+        let at = buildings_at + cq::BUILDING_SIZE * b;
+        cx.st.write32(at + cq::BUILDING_FLAGS, 0x2000);
+        cx.st.write32(at + cq::BUILDING_OBSOLETE_BY, M32);
+    }
+    let owner = read_u8(cx.st, city + 0x28);
+    let table = cx.places["players"] + PLAYER_SIZE * owner + cq::PLAYER_HASH;
+    let mut bytes = le_words([0, 1]);
+    bytes.extend(slots((0..31).map(|_| (-1, 0))));
+    let buckets = place(cx, &bytes)?;
+    cx.st.write(table + 4, &le_words([buckets, 1, 32, 31]));
+    // Building zero is inherited, and at least building one was built in the city. The two copies of its improvement bits stay
+    // in agreement.
+    let mut bits = [0u8; 32];
+    bits[0] = 2;
+    for at in [cq::CITY_IMPROVEMENTS, cq::CITY_IMPROVEMENTS_TOO] {
+        cx.st.write(city + at, &bits);
+    }
+    Ok(())
+}
+
+pub fn module() -> Module {
+    let world = |base: &'static str, edges: i64| {
+        let guests: &'static [(&'static str, Option<i64>)] = if base == "found-unit" { &FOUND_UNIT_GUESTS } else { &MOVE_GUESTS };
+        KindDecl::new(base, edges).guests(guests).wide()
+    };
+    Module {
+        name: "unit_move",
+        kinds: vec![
+            world("move-unit", 4),
+            world("move-game", 4),
+            world("strike-unit", 4),
+            world("attack-unit", 4),
+            world("air-defence-unit", 4),
+            KindDecl::new("attack-x", 2),
+            KindDecl::new("attack-y", 1),
+            KindDecl::new("attack-toward", 1),
+            KindDecl::new("move-x", 5),
+            KindDecl::new("move-y", 1),
+            KindDecl::new("move-in-x", 3),
+            KindDecl::new("move-in-y", 1),
+            KindDecl::new("move-direction", 3),
+            KindDecl::new("move-player", 4),
+            KindDecl::new("move-killer", 4),
+            KindDecl::new("move-state", STATES.len() as i64),
+            world("move-owner", 2),
+            world("move-map", 1),
+            KindDecl::new("move-hut-kind", 8),
+            KindDecl::new("move-done", 2),
+            KindDecl::new("move-finder", 2),
+            KindDecl::new("move-type", 3),
+            KindDecl::new("move-job", 3),
+            world("move-tile", 2),
+            KindDecl::new("move-flags-kind", 3),
+            KindDecl::new("move-flags", JOB_ADDS.len() as i64),
+            KindDecl::new("move-terrain", 2),
+            KindDecl::new("move-building-id", 1),
+            KindDecl::new("move-other", 2),
+            world("move-city", 2),
+            world("found-unit", 4),
+            world("found-owner", 2),
+            world("found-city", 2),
+            KindDecl::new("found-name", 5),
+            KindDecl::new("found-id", 7),
+            KindDecl::new("found-race", 2),
+            KindDecl::new("found-player", 2),
+            KindDecl::new("found-own-id", 2),
+            KindDecl::new("found-turns", 5),
+            world("capture-owner", 4),
+            world("capture-loser", 2),
+            world("capture-city", 3),
+            KindDecl::new("capture-unit", 3),
+            KindDecl::new("capture-player", 3),
+            world("capture-citizen", 2),
+            world("flip-city", 4),
+            world("leader-unit", 4),
+            KindDecl::new("move-unit-type", 2),
+            KindDecl::new("move-unit-type-or-none", 3),
+            world("production-city", 160),
+            world("move-colony", 2),
+            world("move-airbase", 2),
+            world("move-radar-tower", 2),
+            world("move-outpost", 2),
+        ],
+        looping: Some(Loop::First(FIRST)),
+        value: Some(value),
+        hooks: vec![Hook { slot: "sell_replaced", when: |name, _| name == "city_sell_replaced", run: production_replacements }],
+        // The moves' terrain changes ask the territory's map's lookups.
+        copies: vec![CopyRule { slot: "territory", names: &[], bases: FIRST }],
+        ..Module::default()
+    }
 }
