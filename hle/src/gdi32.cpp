@@ -227,7 +227,25 @@ void rgb555_row_plain(const uint8_t* in, uint32_t* out, int32_t n) {
 	}
 	rgb555_row_plain(in + 2 * x, out + x, n - x);
 }
-const auto rgb555_row = __builtin_cpu_supports("avx2") ? rgb555_row_avx2 : rgb555_row_plain;
+[[gnu::target("avx512f,avx512bw,avx512vl,avx2")]] void rgb555_row_avx512(const uint8_t* in, uint32_t* out, int32_t n) {
+	const __m512i five = _mm512_set1_epi32(31);
+	int32_t x = 0;
+	for (; x + 16 <= n; x += 16) {
+		const __m512i p = _mm512_cvtepu16_epi32(_mm256_loadu_si256(reinterpret_cast<const __m256i*>(in + 2 * x)));
+		const __m512i r = _mm512_and_si512(_mm512_srli_epi32(p, 10), five);
+		const __m512i g = _mm512_and_si512(_mm512_srli_epi32(p, 5), five);
+		const __m512i b = _mm512_and_si512(p, five);
+		const __m512i r8 = _mm512_or_si512(_mm512_slli_epi32(r, 3), _mm512_srli_epi32(r, 2));
+		const __m512i g8 = _mm512_or_si512(_mm512_slli_epi32(g, 3), _mm512_srli_epi32(g, 2));
+		const __m512i b8 = _mm512_or_si512(_mm512_slli_epi32(b, 3), _mm512_srli_epi32(b, 2));
+		const __m512i rgb = _mm512_or_si512(_mm512_or_si512(_mm512_slli_epi32(r8, 16), _mm512_slli_epi32(g8, 8)), b8);
+		_mm512_storeu_si512(out + x, rgb);
+	}
+	rgb555_row_avx2(in + 2 * x, out + x, n - x);
+}
+const auto rgb555_row = __builtin_cpu_supports("avx512bw") && __builtin_cpu_supports("avx512vl") ? rgb555_row_avx512
+                        : __builtin_cpu_supports("avx2")                                         ? rgb555_row_avx2
+                                                                                                 : rgb555_row_plain;
 #else
 const auto rgb555_row = rgb555_row_plain;
 #endif
