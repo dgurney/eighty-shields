@@ -358,6 +358,43 @@
 #   advance out. The session shows every other entry as civilopedia does and
 #   quits through the game's own exit, which frees the entries, that one
 #   too, as no other session does.
+# - trade: saves/benchmark_civ3complete.SAV, Persia at peace with six
+#   civilizations (#277): the diplomacy screen's table, as far as one game
+#   reaches it. With the Inca: the advisor's word and screen, the two lists'
+#   categories opened and closed, scrolled, and right-clicked into the
+#   Civilopedia; a deal that can't be done, a counter-offer declined; gold
+#   and gold a turn of both sides through the amount's box, beyond the
+#   treasury, cancelled, and changed on the table by right clicks; a table of
+#   more items than it shows, scrolled, and each kind of item taken off by a
+#   click on it; Silks for Rubber; war threatened and declined; the deals
+#   that run, one ended to sign it again, the peace treaty renegotiated,
+#   which no way of leaving allows without war, and an insult; their
+#   proposal of maps countered and refused, their counter-offer taken, gifts.
+#   With the Maya: their proposal taken, an embargo against the Zulu, a city
+#   asked for a tech and their only Coal (insults). With the Zulu: the
+#   resources the embargo greys and the advisor's reason, techs sold for
+#   gold. With America: a tech they won't sell, their counter-offer for Coal
+#   taken, a loan refused. The turn ends, into 2051 AD.
+# - terms: saves/doomstack_almost_dead.sav, the Iroquois' last city at war
+#   with five (#277): the peace an AI that is winning grants. Arabia won't
+#   talk of peace for a threat, names its price (0x0043d610: all the gold),
+#   refuses the counter-proposal of peace alone and is paid; Egypt's price
+#   is refused, peace is put on the table, which alone opens the rest of the
+#   lists, taken off it, and offered at Egypt's own price (an insult), then
+#   taken at it; Babylon signs for nothing.
+# - labor: saves/rome_borders_buildings.SAV (#277): the lists' last
+#   categories, which no late game has. A Worker walks into Rome, the
+#   capital, whose Workers can be traded; with America, the contact with
+#   Spain, Veii and the Workers are right-clicked, put on the table and
+#   taken off, a Worker sold for a world map, and its troops told to leave;
+#   Spain buys the contact with America and gets a Worker as a gift;
+#   America's Worker can't be bought, demanded or had for gold a turn (an
+#   insult); Tab and Escape.
+# - locked: saves/pacific_victory_points.SAV, whose alliances are locked
+#   (#277): the Netherlands' peace treaty renegotiated, after which every way
+#   out of the screen is the war that the alliance forbids (the Military
+#   Advisor's refusal, four times), and signed again; Japan, the enemy,
+#   refuses the envoy.
 
 # Main menu -> Load Game -> OK (on the preselected save) -> dismiss the
 # summary, then end the turn and sample the state while the AI moves. The
@@ -1094,3 +1131,268 @@ session savedialog 4 autosaves=0 saved=1 save=saves/xerxes_espionage.SAV script=
 # $load, the menu takes the second click.
 exit = wait idle;hash;click 252 719;wait idle;click 252 719;wait idle
 session exit 1 autosaves=0 script=$exit
+
+# The diplomacy screen's table (#277). `at` and `right` click and wait;
+# `amount` answers the gold's box: three Backspaces clear what it offers, then
+# the digits and OK. Diplomacy is the advisors' bar's 1001 665, and Return
+# takes the list's first leader. A list's rows are 17 apart from 233, theirs
+# left (a category's icon column at 80, an item at 100) and ours right (830),
+# with the arrows of theirs at 275 and of ours at 757 (up 578, down 601); the
+# table's rows from 466, their side at 360 and ours at 690, its arrows at 294
+# and 739 (up 489, down 512); Clear Table, New and Active at 414, 512 and 607
+# of 735; the advisor's More at 977 190 and his face at 930 40. What the
+# other side answers is in brackets.
+def at x y = ;click $x $y;wait idle
+def right x y = ;click $x $y right;wait idle
+def amount n = 3*{;key BACKSPACE};type $n;wait idle;click 600 417;wait idle
+trade = $load;hash
+# Diplomacy, the Inca (the list's first), propose a deal
+trade += $(at 1001 665);key RETURN;wait idle$(at 420 492)
+# the advisor's More, and his face: the foreign advisor, closed
+trade += $(at 977 190)$(at 930 40)$(at 988 742)
+# every category opened, from the bottom up
+trade += $(at 80 369)$(at 80 352)$(at 80 335)$(at 80 318)$(at 80 301)$(at 80 284)$(at 80 267)$(at 80 250)
+trade += $(at 80 233)
+# Maps closed and opened again
+trade += $(at 80 472);hash$(at 80 472)
+# right clicks: the pact, an alliance, an embargo, the world map, Resources,
+# Coal, Luxuries, Silks, Gold, our Rubber
+trade += $(right 100 251)$(at 758 703)$(right 100 285)$(at 758 703)$(right 100 387)$(at 758 703)$(right 100 489)
+trade += $(right 80 523)$(at 758 703)$(right 100 540)$(at 758 703)$(right 80 557)$(at 758 703)$(right 100 574)
+trade += $(at 758 703)$(right 80 591)$(right 830 540);hash$(at 758 703)
+# their list scrolled down to its techs and cities, a tech's and a city's
+# right click, and back up; ours down and up
+trade += 5*{$(at 275 601)}$(right 100 574);hash$(at 758 703)8*{$(at 275 601)};hash$(right 100 591)$(at 758 703)
+trade += $(at 275 578)6*{$(at 757 601)};hash$(at 757 578)
+# both lists back to the top, the embargoes and the alliances closed
+trade += 12*{$(at 275 578)}5*{$(at 757 578)}$(at 80 369)$(at 80 267);hash
+# their Coal, their only source: what they want for it (it can't be done),
+# and demanded
+trade += $(at 100 369)$(at 400 664);hash$(at 400 647);hash
+# the table cleared; their Silks: what they want for them (our Rubber),
+# which the player declines
+trade += $(at 414 735)$(at 100 403)$(at 400 664)$(at 400 664)
+# our gold: a lump sum beyond the treasury (refused), the box cancelled, 100
+# gold, and 9999 gold a turn, which the box cuts down
+trade += $(at 830 403)$(amount 5000);key RETURN;wait idle$(at 830 403)$(at 627 417)$(at 830 403)$(amount 100)
+trade += $(at 830 386)$(amount 9999);hash
+# the table's gold by right clicks: beyond the treasury, 50, the gold a turn
+# taken off with 0, the box cancelled
+trade += $(right 690 483)$(amount 9999);key RETURN;wait idle$(right 690 483)$(amount 50)$(right 650 500)
+trade += $(amount 0)$(right 690 483)$(at 627 417);hash
+# their gold: a lump sum beyond their treasury (refused), 100 gold and 3
+# gold a turn; right clicks make the lump sum 60 and take the gold a turn
+# off
+trade += $(at 100 437)$(amount 500);key RETURN;wait idle$(at 100 437)$(amount 100)$(at 100 420)$(amount 3);hash
+trade += $(right 360 483)$(amount 60)$(right 360 500)$(amount 0);hash
+# more than the table shows of each side: their Flight, Tiwanaku and world
+# map, our Tenochtitlan, world map and 2 gold a turn, and a mutual
+# protection pact, which goes on both sides
+trade += $(at 100 454)$(at 100 505)$(at 100 318)$(at 830 420)$(at 830 318)$(at 830 369)$(amount 2)$(at 100 250)
+trade += ;hash
+# the table's two sides scrolled down
+trade += 3*{$(at 294 512)}3*{$(at 739 512)};hash
+# an alliance against the Maya and an embargo against the Zulu too
+trade += $(at 80 250)$(at 100 267);hash$(at 80 336)$(at 100 370)
+# the table back at its top
+trade += 3*{$(at 294 489)}3*{$(at 739 489)};hash
+# taken off the table by clicks on it: the embargo and the pact on their
+# side, the alliance on ours
+trade += $(at 360 500)$(at 690 483)$(at 360 466);hash
+# their Tiwanaku, world map, Flight and gold; our world map, gold a turn,
+# Tenochtitlan and gold
+trade += $(at 360 517)$(at 360 517)$(at 360 500)$(at 360 483)$(at 690 517)$(at 690 517)$(at 690 500)$(at 690 483)
+trade += ;hash
+# Silks for Rubber, proposed and accepted
+trade += $(at 400 664);hash
+# war threatened: the Military Advisor asks, and the player declines
+trade += $(at 400 526);hash;key RETURN;wait idle
+# the deals that run: Active
+trade += $(at 420 492)$(at 607 736);hash
+# its table's arrows, the new deal's Silks, which 20 turns keep, and the
+# right of passage
+trade += $(at 739 512)$(at 739 489)$(at 294 512)$(at 294 489)$(at 360 500);hash$(at 360 483);hash
+# which ends and goes on the table anew: what they need for it
+trade += $(at 400 664);hash
+# the table cleared, the embargoes and alliances closed; among the active
+# deals the peace treaty: renegotiate it? No, then Yes
+trade += $(at 414 735)$(at 80 386)$(at 80 284)$(at 607 736)$(at 360 466);key RETURN;wait idle$(at 360 466)
+trade += $(at 740 226);key RETURN;wait idle;hash
+# to leave now is war: Never mind, Clear Table, the treaty's two clicks on
+# the table and Escape each ask, and the player stays
+trade += $(at 350 681);key RETURN;wait idle$(at 414 735);key RETURN;wait idle$(at 360 466);key RETURN;wait idle
+trade += $(at 690 466);key RETURN;wait idle;key ESCAPE;wait idle;key RETURN;wait idle;hash
+# what they need for peace (nothing); Flight asked on top insults them, and
+# comes off; peace again
+trade += $(at 400 664)$(at 100 471);hash$(at 400 664);hash$(at 360 483)$(at 400 647);hash
+# Care to trade World Maps? Their proposal
+trade += $(at 400 508);hash
+# (their world map for ours and 3 gold), countered by a click on its table:
+# the gold taken off, the maps swapped
+trade += $(at 690 483);hash$(at 690 483)$(at 400 664);hash
+# (refused). Our world map alone: what will they give for it?
+trade += $(at 360 466);hash$(at 400 664);hash
+# (their territory map and 4 gold), accepted
+trade += $(at 400 647);hash
+# a gift of 1 gold a turn
+trade += $(at 420 508)$(at 830 387)$(amount 1);hash$(at 400 630);hash
+# the deals that run now
+trade += $(at 420 508)$(at 607 736);hash
+# New: a right of passage, signed again
+trade += $(at 512 736)$(at 100 268);hash$(at 400 647)
+# another gift, of 2 gold a turn, so that the deals that run are more than
+# their table shows
+trade += $(at 420 508)$(at 830 370)$(amount 2)$(at 400 630)$(at 420 508)$(at 607 736);hash
+# scrolled down and up; a gift's click, which 20 turns keep
+trade += $(at 739 512)$(at 739 512);hash$(at 690 500)$(at 739 489)$(at 739 489)
+# New, Never mind, Goodbye
+trade += $(at 512 736)$(at 350 681);hash$(at 400 542);hash$(at 1001 665);hash
+# the Maya
+trade += $(at 300 199);key RETURN;wait idle;hash
+# Care to trade World Maps?
+trade += $(at 400 508);hash
+# (their map for ours): would they listen to a counter-proposal?
+trade += $(at 400 664);hash
+# the swap proposed as it stands, and agreed
+trade += $(at 400 664);hash
+# a deal: the embargoes opened
+trade += $(at 420 508)$(at 80 302);hash
+# an embargo against the Zulu
+trade += $(at 100 336);hash
+# what would they need for it?
+trade += $(at 400 664);hash
+# (it seems fair), signed; our Sanitation: what will they give for it?
+trade += $(at 400 647)$(at 420 508)$(at 830 574);hash$(at 400 664);hash
+# (nothing). Sanitation for Palenque, proposed
+trade += $(at 100 540)$(at 400 664);hash
+# (an insult). The table cleared; our Saltpeter: what will they give? (it
+# can't be done); their gold closed, which closes ours, and asked again (no
+# deal is possible); opened again
+trade += $(at 414 735)$(at 830 455)$(at 400 664)$(at 100 472)$(at 400 664)$(at 100 472)
+# for their Coal, their only source
+trade += $(at 100 455)$(at 400 664);hash
+# (another insult). Both taken off by clicks on the table, and our Ivory put
+# on it and taken off
+trade += $(at 360 466)$(at 690 466)$(at 830 489);hash$(at 690 466);hash
+# Never mind, Goodbye
+trade += $(at 350 681)$(at 400 542);hash
+# The Zulu, whom the embargo cuts off: their Furs and our Spices, grey, and
+# the advisor says why
+trade += $(at 1001 665)$(at 300 225);key RETURN;wait idle$(at 420 508)$(at 100 302)$(at 830 302);hash
+# Printing Press: what will they give for it? (20 gold), accepted
+trade += $(at 830 404)$(at 400 664);hash$(at 400 647)$(at 420 508);hash
+# Music Theory and Democracy put on the table and taken off by clicks on it;
+# Music Theory for their last 3 gold
+trade += $(at 830 403)$(at 830 403);hash$(at 690 483)$(at 690 466)$(at 830 403)$(at 100 352)$(amount 3);hash
+trade += $(at 400 664);hash
+# (accepted). Goodbye
+trade += $(at 400 542);hash
+# America
+trade += $(at 1001 665)$(at 300 277);key RETURN;wait idle;hash$(at 420 508);hash
+# their Flight: what do they want for it?
+trade += $(at 100 455)$(at 400 664);hash
+# (it can't be done); for 3000 gold?
+trade += $(at 830 352)$(amount 3000)$(at 400 664);hash
+# (declined). The table cleared; their spare Coal: what do they want for it?
+trade += $(at 414 735)$(at 100 302)$(at 400 664);hash
+# (our world map and 2220 gold), accepted
+trade += $(at 400 647);hash
+# (thanks). A loan of gold?
+trade += $(at 400 508);hash
+# (they are too poor). Prepare for WAR!
+trade += $(at 400 525);hash
+# the Military Advisor asks; No. Goodbye
+trade += ;key RETURN;wait idle$(at 400 542);hash
+# the turn ends, into 2051 AD
+trade += ;key shift+RETURN;wait idle17*{;key RETURN;wait idle};hash;quit
+session trade 76 save=saves/benchmark_civ3complete.SAV script=$trade
+terms = $load;hash
+# Diplomacy, Arabia (the list's first): our threat, that it should talk of
+# peace
+terms += $(at 1001 665)$(at 300 199);key RETURN;wait idle$(at 400 491);hash
+# (the war will continue). We are overextended: will it sign a peace treaty?
+terms += $(at 400 509);hash
+# (peace for 600 gold, all but our last). A click on its table changes
+# nothing; our counter-proposal, with the gold taken off: peace for peace?
+terms += $(at 690 483)$(at 400 664)$(at 690 483);hash$(at 400 647);hash
+# (refused). What would it need for a peace treaty?
+terms += $(at 400 664);hash
+# (the 600 gold again), accepted
+terms += $(at 400 647);hash
+# and at peace, with 9 gold left. Goodbye
+terms += $(at 400 542);hash
+# Egypt: will it sign a peace treaty?
+terms += $(at 1001 665)$(at 300 225);key RETURN;wait idle$(at 400 509);hash
+# (as soon as we fork over our 9 gold, its last word). No way
+terms += $(at 400 664);hash
+# a deal: only peace can be had; on the table, it brings the rest
+terms += $(at 400 457)$(at 100 233);hash$(at 100 250);hash
+# taken off by a click on the table, it takes the rest with it; put back,
+# with our maps opened
+terms += $(at 360 466)$(at 100 250)$(at 830 318)
+# and our gold: peace for our 9 gold?
+terms += $(at 830 369);hash$(at 830 403)$(amount 9)$(at 400 664);hash
+# (never: the deal it asked for itself insults it). Forget it; asked again,
+# its own terms, accepted
+terms += $(at 400 681)$(at 400 509)$(at 400 647);hash$(at 400 542);hash
+# Babylon, with nothing left to pay
+terms += $(at 1001 665)$(at 300 251);key RETURN;wait idle$(at 400 509);hash
+# (peace for the paltry fee of nothing), accepted. Goodbye
+terms += $(at 400 647);hash$(at 400 542);hash;quit
+session terms 19 autosaves=0 save=saves/doomstack_almost_dead.sav script=$terms
+labor = $load;hash
+# the minimap centres on Rome; the Worker south-east of it goes into the
+# city (g), the capital, whose Workers can be traded
+labor += $(at 143 688)$(at 576 402);key g;wait idle;move 448 350;wait idle$(at 448 350);wait 2000;wait idle
+# Diplomacy, America (the list's first), a deal
+labor += $(at 1001 665);key RETURN;wait idle$(at 420 474)
+# our contact with a third, our cities and our Workers opened
+labor += $(at 830 250)$(at 830 301)$(at 830 335);hash
+# right clicks on them, which have no Civilopedia entry
+labor += $(right 830 251)$(right 830 268)$(right 830 319)$(right 830 336)$(right 830 353)
+# the contact and a Worker put on the table and taken off by clicks on it
+labor += $(at 830 268)$(at 830 336);hash$(at 690 483)$(at 690 466);hash
+# a Worker: what will they give for it?
+labor += $(at 830 353)$(at 400 664);hash
+# (it can't be done); for their world map?
+labor += $(at 100 233)$(at 100 250)$(at 400 664);hash
+# (agreed). Their forces must be withdrawn from our borders
+labor += $(at 400 509);hash
+# (they will leave). Goodbye
+labor += $(at 400 542);hash
+# Spain, a deal
+labor += $(at 1001 665)$(at 300 199);key RETURN;wait idle$(at 420 491);hash
+# our contact with the Americans: what will they give for it?
+labor += $(at 830 302)$(at 400 664);hash
+# (their 10 gold), accepted. A deal: our Worker as a gift
+labor += $(at 400 647)$(at 420 491);hash$(at 830 370);hash$(at 400 630);hash
+# (accepted). Goodbye
+labor += $(at 400 542);hash
+# America again, a deal: the Worker it got is now its own to trade
+labor += $(at 1001 665);key RETURN;wait idle$(at 420 474);hash
+# its right click; on the table and off it by a click there; what do they
+# want for it?
+labor += $(right 100 319)$(at 100 319);hash$(at 360 466)$(at 100 319)$(at 400 664);hash
+# (it can't be done); demanded, then
+labor += $(at 400 647);hash
+# (all hat and no cattle). For gold a turn?
+labor += $(at 830 285)$(at 830 302)$(amount 10);hash$(at 400 664);hash
+# (an insult; the box took 6 of the 10 gold a turn typed). Tab, and Escape
+# leaves
+labor += ;key TAB;wait idle;hash;key ESCAPE;wait idle;hash;quit
+session labor 22 autosaves=0 save=saves/rome_borders_buildings.SAV script=$labor
+locked = $load;hash
+# Diplomacy, the Netherlands (the list's first), a locked ally: a deal, and
+# the deals that run
+locked += $(at 1001 665);key RETURN;wait idle$(at 400 525);hash$(at 607 736)
+# the peace treaty: renegotiate it? Yes
+locked += $(at 360 466);hash$(at 740 226);key RETURN;wait idle;hash
+# to leave now would be war, which the alliance forbids: Never mind, Clear
+# Table, the treaty's click on the table and Escape are each refused
+locked += $(at 350 681);hash;key RETURN;wait idle$(at 414 735);key RETURN;wait idle$(at 360 466)
+locked += ;key RETURN;wait idle;key ESCAPE;wait idle;key RETURN;wait idle
+# the peace signed again; Farewell
+locked += $(at 400 647);hash$(at 400 542);hash
+# Japan, the alliance's enemy, refuses the envoy
+locked += $(at 1001 665)$(at 300 251);key RETURN;wait idle;hash;key RETURN;wait idle;hash;quit
+session locked 9 autosaves=0 save=saves/pacific_victory_points.SAV script=$locked
