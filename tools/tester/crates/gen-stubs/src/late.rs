@@ -1271,6 +1271,10 @@ fn late_4(t: &mut Tables) {
             "pop eax", "1:",
         ]), &rl(&["ret"])])).this().game());
     }
+    // The pooled field of the global text reader's line (0x0060e700), whose
+    // reads are stubs too: the line itself, where a state has one.
+    t.stub(0x0060e700, "text_read_field_pooled");
+    t.game("text_read_field_pooled", g(0, l(&[&format!("mov eax, dword ptr [{TEXT_LINE_AT:#x}]"), "ret"])).game());
     for (addr, name, n, this) in UI_STUBS {
         t.stub(*addr, name);
         let pops = if *this { 4 * n } else { 0 };

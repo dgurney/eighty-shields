@@ -1058,8 +1058,11 @@ functions and sites of the game's exe.
   (`advisors`, `domesticadvisor`, `moreadvisors`), the Civilopedia's controls
   and every entry's page, a scenario's too (`civilopedia`, `scenariopedia`),
   a game saved and loaded
-  through the Save and Load dialogs and quit (`savedialog`), and the main menu's
-  Exit (`exit`). It hashes the game's autosaves too, the saves made through the
+  through the Save and Load dialogs and quit (`savedialog`), the main menu's
+  Exit (`exit`), and the diplomacy screen's table: its lists, the amounts of
+  gold, the deals that run and each kind of item traded, counter-offers and
+  insults (`trade`), the peace a winning AI grants (`terms`), contacts and
+  Workers (`labor`) and a locked alliance (`locked`). It hashes the game's autosaves too, the saves made through the
   Save dialog, and the Hall of Fame's high
   scores and the campaigns' record that a session leaves, from empty files that hide
   the install's. The sessions are defined in `tools/tests/golden-sessions.txt`;
