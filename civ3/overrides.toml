@@ -1014,6 +1014,9 @@ mp_load_path = { address = 0x009904c0, size = 0x104 }
 str_windows_file_box = { address = 0x0072d904, size = 15 }
 str_loadgame = { address = 0x0072d934, size = 9 }
 str_map_zoom = { address = 0x00728940, size = 8 }
+# The main screen's start-up's (civ3/ui/screens_start_up.cpp): the
+# preferences' key of the map's scroll speed.
+str_scroll_speed = { address = 0x00729508, size = 12 }
 map_zoomed = { address = 0x009c7340, size = 1 }
 map_m_object = { address = 0x00b42a30 }
 p_key_object = { address = 0x00c728c8 }
@@ -2636,7 +2639,7 @@ kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentS
             "LCMapStringA", "LCMapStringW", "GetStringTypeA", "GetStringTypeW", "MultiByteToWideChar",
             "OutputDebugStringA", "HeapCreate", "HeapDestroy", "HeapAlloc", "HeapReAlloc", "HeapFree", "HeapSize",
             "VirtualAlloc", "VirtualFree", "Sleep", "GetTickCount", "GetLocalTime", "MoveFileA",
-            "QueryPerformanceCounter", "DeleteCriticalSection", "lstrcpynA", "LoadLibraryA", "FreeLibrary", "GetVersionExA",
+            "QueryPerformanceCounter", "QueryPerformanceFrequency", "DeleteCriticalSection", "lstrcpynA", "LoadLibraryA", "FreeLibrary", "GetVersionExA",
             "GlobalAlloc", "GlobalLock", "GlobalUnlock"]
 user32 = ["MapVirtualKeyA", "GetSystemMetrics", "GetForegroundWindow", "ClipCursor", "MessageBoxA", "GetCursor", "LoadCursorA", "SetCursor", "CharUpperA", "GetKeyState", "GetAsyncKeyState",
           "ReleaseCapture", "PostMessageA", "UnionRect", "PtInRect", "SetTimer", "KillTimer", "ShowCursor", "InflateRect", "DestroyWindow", "CreateWindowExA",
@@ -14268,6 +14271,109 @@ recompiled = true
 
 [scenario_screen_describe]
 address = 0x0059ed20
+recompiled = true
+
+# The scenario's start-up (#282; civ3/game/start_up.cpp) and the screens'
+# (civ3/ui/screens_start_up.cpp), which the scenario's run calls once as the
+# game starts. Their states are the global objects at their own places as
+# their static constructors left them, with what the stubbed calls before
+# would have made (tools/tester/crates/gen-ui/src/start_up.rs); the
+# screens' start-ups and the start-up's folders and fonts are stubs in the
+# scenario's, whose only caller it is, and the windows', surfaces' and
+# sprites' engine calls stubs in the screens'.
+[scenario_start_up]
+address = 0x004c8da0
+args = ["ecx=start-scenario"]
+globals = { screen_width = "one-of:1024,1025,1280,1600", screen_height = "one-of:768,769,1024,1200", _pctype = "image:-2:0x202", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", str_map_zoom = "image", str_no_sound = "image" }
+returns = "al"
+level = "native"
+
+[tile_units_reset]
+address = 0x004c9290
+args = ["ecx=start-tile-units"]
+returns = "none"
+level = "native"
+
+[main_screen_init]
+address = 0x004e2b00
+args = ["ecx=start-main-screen"]
+globals = { screen_width = "one-of:1024,1025,1280,1600", screen_height = "one-of:768,769,1024,1200", _pctype = "image:-2:0x202", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", str_scroll_speed = "image", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[animator_init]
+address = 0x004ee9f0
+args = ["ecx=start-animator"]
+returns = "none"
+level = "native"
+
+[advisors_init]
+address = 0x0049db60
+args = ["ecx=start-advisors"]
+globals = { screen_width = "one-of:1024,1025,1280,1600", screen_height = "one-of:768,769,1024,1200" }
+returns = "none"
+level = "native"
+
+[palace_view_init]
+address = 0x0057b4d0
+args = ["ecx=start-palace-view"]
+returns = "none"
+level = "native"
+
+[demographics_init]
+address = 0x004fcfc0
+args = ["ecx=start-demographics"]
+returns = "al"
+level = "native"
+
+[aerial_view_init]
+address = 0x00407940
+args = ["ecx=start-aerial-view"]
+returns = "none"
+level = "native"
+
+[city_form_init]
+address = 0x00416eb0
+args = ["ecx=start-city-form"]
+globals = { screen_width = "one-of:1024,1025,1280,1600", screen_height = "one-of:768,769,1024,1200", str_art_city_background = "image" }
+returns = "none"
+level = "native"
+
+[diplomacy_form_init]
+address = 0x005049d0
+args = ["ecx=start-diplomacy-form"]
+globals = { screen_width = "one-of:1024,1025,1280,1600", screen_height = "one-of:768,769,1024,1200", jgl = "object:jgl_is_rgb565@0xb4,jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image", region_entries_moving = "only-of:0", region_entry_vtable = "vtable:thiscall1@0x0", region_map_vtable = "image", str_none = "image" }
+heap = 0x1c000
+returns = "none"
+level = "native"
+
+[advisor_words_init]
+address = 0x0042b260
+args = ["ecx=start-advisor-words"]
+returns = "none"
+level = "native"
+
+[map_renderer_init]
+address = 0x004c3080
+args = ["ecx=start-renderer", "only-of:0", "only-of:0", "one-of:1024,1025,1280,1600", "one-of:768,769,1024,1200", "start-map"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+# What they call that stays recompiled: the renderer's slot 0x114, which
+# sets its colours and its map; the aerial view's release of its art; and
+# the flavours' reset to their defaults (FLAV's, which the loader calls too).
+
+[map_renderer_set_map]
+address = 0x005f44b0
+recompiled = true
+
+[aerial_view_release]
+address = 0x00415ed0
+recompiled = true
+
+[flavors_reset]
+address = 0x0052cf90
 recompiled = true
 
 # What the game asks of its install (civ3/game/install.cpp): whether it is a

@@ -160,7 +160,13 @@ struct ScenarioLayout {
 	gaddr<biq::Unit> units;            // 0x3e24
 	gaddr<biq::WorldSize> world_sizes; // 0x3e28
 	gaddr<biq::Flavors> flavors;       // 0x3e2c, the FLAV section's object
-	uint8_t pad7[0x3e64 - 0x3e30];
+	// The screen's size, the globals screen_width and screen_height, which
+	// the scenario's run sets before its start-up (0x004c9170), and the map
+	// zoomed out, the global map_zoomed, from the preferences' MapZoom.
+	int32_t screen_width;              // 0x3e30
+	int32_t screen_height;             // 0x3e34
+	uint8_t map_zoomed;                // 0x3e38
+	uint8_t pad7[0x3e64 - 0x3e39];
 	embed<Map> map;                    // 0x3e64
 };
 static_assert(offsetof(ScenarioLayout, rules_kind) == 0x001c);
@@ -231,6 +237,9 @@ static_assert(offsetof(ScenarioLayout, terrains) == 0x3e20);
 static_assert(offsetof(ScenarioLayout, units) == 0x3e24);
 static_assert(offsetof(ScenarioLayout, world_sizes) == 0x3e28);
 static_assert(offsetof(ScenarioLayout, flavors) == 0x3e2c);
+static_assert(offsetof(ScenarioLayout, screen_width) == 0x3e30);
+static_assert(offsetof(ScenarioLayout, screen_height) == 0x3e34);
+static_assert(offsetof(ScenarioLayout, map_zoomed) == 0x3e38);
 static_assert(offsetof(ScenarioLayout, map) == 0x3e64);
 static_assert(sizeof(ScenarioLayout) <= 0x24f68);
 
@@ -246,7 +255,7 @@ struct Scenario : View<Scenario, ScenarioLayout> {
 	            worker_job_count, terrain_count, unit_count, world_size_count, transition_government, version,
 	            old_format, buildings, citizens, cities, colonies, cultures, difficulties, eras, espionage, experience,
 	            game_setup, civilizations, resources, governments, leaders, unit_types, rules, start_locations, techs,
-	            worker_jobs, terrains, units, world_sizes, flavors, map)
+	            worker_jobs, terrains, units, world_sizes, flavors, screen_width, screen_height, map_zoomed, map)
 
 	// The magics a BIQ file can start with: the loader takes all three, and
 	// the writer writes BICQ.

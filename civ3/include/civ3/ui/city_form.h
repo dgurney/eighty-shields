@@ -2,8 +2,10 @@
 // that shows a city, its tiles, citizens, production and improvements.
 #pragma once
 
+#include "civ3/engine/flc.h"
 #include "civ3/game/city.h"
 #include "civ3/native.h"
+#include "civ3/ui/scroll_bar.h"
 #include "civ3/view.h"
 
 namespace civ3 {
@@ -13,38 +15,85 @@ struct CityFormLayout {
 	static constexpr bool partial = true;
 
 	uint32_t vtable;                   // 0x0000
-	uint8_t pad0[0x19cd - 0x4];
+	uint8_t pad0[0x574 - 0x4];
+	// The paths of the pictures of `City Screen` and of Text\labels.txt
+	// (the 18th) as it read them last, whose art it reads anew where the
+	// scenario resolves another (C3X's City_Screen_FileNames): the second
+	// the background's.
+	char paths[20][0x104];             // 0x0574
+	uint8_t unknown_19c4;              // 0x19c4, set at the end of its start-up
+	uint8_t pad0a[0x19cd - 0x19c5];
 	uint8_t open;                      // 0x19cd, set while it shows a city
 	uint8_t unknown_19ce;              // 0x19ce
 	uint8_t unknown_19cf;              // 0x19cf, cleared as it opens
 	int32_t unknown_19d0;              // 0x19d0, cleared as it opens
-	uint8_t pad0b[0x19e4 - 0x19d4];
+	// -1 from its start-up [guess: C3X's eras and culture groups whose art
+	// it read].
+	int32_t unknown_19d4[4];           // 0x19d4
 	int32_t opener;                    // 0x19e4, the opener's second argument [guess: what opened it]
 	int32_t unknown_19e8;              // 0x19e8, cleared as it opens
 	uint32_t city;                     // 0x19ec, the city it shows
-	uint8_t pad1[0x5d8c - 0x19f0];
+	uint8_t pad1[0x5764 - 0x19f0];
+	embed<Sprite> background;          // 0x5764, cut from City Screen\background.pcx
+	uint8_t pad1b[0x5d8c - 0x5790];
 	// Sprites (0x2c bytes each, their width at 0x18 and height at 0x1c):
 	// a food of the surplus and a food eaten.
 	uint8_t surplus_icon[0x2c];        // 0x5d8c
 	uint8_t eaten_icon[0x2c];          // 0x5db8
-	uint8_t pad2[0x66ec - 0x5de4];
-	// The boxes (left, top, right, bottom) of the food surplus and of the
-	// food eaten.
+	uint8_t pad2[0x64f0 - 0x5de4];
+	embed<Sprite> unknown_64f0;        // 0x64f0, drawn into the production queue's window by its start-up
+	uint8_t pad2b[0x66bc - 0x651c];
+	// The boxes (left, top, right, bottom) of its parts, which its start-up
+	// places around the screen's middle: the citizens', two more, the food
+	// surplus's and the food eaten's, seven from the model one
+	// (CityForm::model_box_at) on, and ten from 0x681c, of which the third
+	// is a panel's (panel_box_at) and the fourth the production list's
+	// (list_box_at).
+	int32_t citizens_box[4];           // 0x66bc
+	int32_t boxes_66cc[2][4];          // 0x66cc
 	int32_t surplus_box[4];            // 0x66ec
 	int32_t eaten_box[4];              // 0x66fc
+	int32_t boxes_670c[7][4];          // 0x670c
+	uint8_t pad3[0x681c - 0x677c];
+	int32_t boxes_681c[10][4];         // 0x681c
+	embed<ScrollBar> units_scroll_bar; // 0x68bc, of the units in the city
+	uint8_t pad4[0x9134 - 0x7c7c];
+	embed<Form> queue_window;          // 0x9134, the production queue's
+	uint8_t pad5[0x96ac - 0x96a8];
+	int32_t unknown_96ac;              // 0x96ac, cleared as it opens
+	uint8_t pad6[0x96bc - 0x96b0];
+	int32_t hover_row;                 // 0x96bc, the unit's row of the production list the mouse was over, or -1
+	uint8_t pad7[0x96c4 - 0x96c0];
+	uint8_t cursor_set;                // 0x96c4
 };
+static_assert(offsetof(CityFormLayout, paths) == 0x574);
+static_assert(offsetof(CityFormLayout, unknown_19c4) == 0x19c4);
 static_assert(offsetof(CityFormLayout, open) == 0x19cd);
 static_assert(offsetof(CityFormLayout, unknown_19d0) == 0x19d0);
+static_assert(offsetof(CityFormLayout, unknown_19d4) == 0x19d4);
 static_assert(offsetof(CityFormLayout, opener) == 0x19e4);
 static_assert(offsetof(CityFormLayout, city) == 0x19ec);
+static_assert(offsetof(CityFormLayout, background) == 0x5764);
 static_assert(offsetof(CityFormLayout, surplus_icon) == 0x5d8c);
 static_assert(offsetof(CityFormLayout, eaten_icon) == 0x5db8);
+static_assert(offsetof(CityFormLayout, unknown_64f0) == 0x64f0);
+static_assert(offsetof(CityFormLayout, citizens_box) == 0x66bc);
+static_assert(offsetof(CityFormLayout, boxes_66cc) == 0x66cc);
 static_assert(offsetof(CityFormLayout, surplus_box) == 0x66ec);
 static_assert(offsetof(CityFormLayout, eaten_box) == 0x66fc);
+static_assert(offsetof(CityFormLayout, boxes_670c) == 0x670c);
+static_assert(offsetof(CityFormLayout, boxes_681c) == 0x681c);
+static_assert(offsetof(CityFormLayout, units_scroll_bar) == 0x68bc);
+static_assert(offsetof(CityFormLayout, queue_window) == 0x9134);
+static_assert(offsetof(CityFormLayout, unknown_96ac) == 0x96ac);
+static_assert(offsetof(CityFormLayout, hover_row) == 0x96bc);
+static_assert(offsetof(CityFormLayout, cursor_set) == 0x96c4);
 
 struct CityForm : View<CityForm, CityFormLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, open, unknown_19ce, unknown_19cf, unknown_19d0, opener, unknown_19e8, city, surplus_icon, eaten_icon, surplus_box, eaten_box)
+	CIV3_FIELDS(vtable, paths, unknown_19c4, open, unknown_19ce, unknown_19cf, unknown_19d0, unknown_19d4, opener, unknown_19e8,
+	            city, background, surplus_icon, eaten_icon, unknown_64f0, citizens_box, boxes_66cc, surplus_box, eaten_box,
+	            boxes_670c, boxes_681c, units_scroll_bar, queue_window, unknown_96ac, hover_row, cursor_set)
 
 	// Its texts of the production's turns (0x9878, pointers): before the
 	// count, and after it for one turn and for more.

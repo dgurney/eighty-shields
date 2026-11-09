@@ -383,6 +383,11 @@ struct Map : View<Map, MapLayout> {
 	static constexpr uint32_t wraps_x = 1u << 0;
 	static constexpr uint32_t wraps_y = 1u << 1;
 
+	// Its renderer (civ3/include/civ3/ui/map_renderer.h), a member in place
+	// past the fields above, the global map_grid_object of the scenario's
+	// map.
+	static constexpr uint32_t renderer_at = 0x234;
+
 	// The vtable's slots (thiscall) that hand-written code calls.
 	enum Slot : uint32_t {
 		// (): the list of landmasses completed, as the CONT section's reader

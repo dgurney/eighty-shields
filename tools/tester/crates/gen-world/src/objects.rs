@@ -1103,10 +1103,10 @@ pub fn map_object(rng: &mut Random, lay: &mut Layout, st: &mut State, edge: Opti
     Ok((data, width, height, count))
 }
 
-/// A list by id (id-list), with the tile units' no_unit after it, -1, which only its static
-/// initialiser writes: with ID_LIST_SLOTS slots of random words, 0 now and then, or none
-/// (id_list.h's slots), and its last slot ID_LIST_LASTS[edge // 2], with slots for an even
-/// edge; random ones mostly have slots, and a last from -1 to the end of them.
+/// A list by id (id-list), with the tile units' no_unit after it, -1, which the start-up writes
+/// (0x004c8f10; its static initialiser leaves 0): with ID_LIST_SLOTS slots of random words, 0 now
+/// and then, or none (id_list.h's slots), and its last slot ID_LIST_LASTS[edge // 2], with slots
+/// for an even edge; random ones mostly have slots, and a last from -1 to the end of them.
 pub fn id_list_object(rng: &mut Random, lay: &mut Layout, st: &mut State, edge: Option<usize>) -> Result<i64, GenError> {
     let (has_slots, last) = match edge {
         Some(e) => (e % 2 == 0, ID_LIST_LASTS[e / 2]),

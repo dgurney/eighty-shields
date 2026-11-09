@@ -20,16 +20,29 @@ struct AdvisorsFormLayout {
 	int32_t hovered;                   // 0x2514, the tab under the mouse, or -1
 	int32_t mood;                      // 0x2518, of the advisor's picture [guess]
 	int32_t key_after;                 // 0x251c, a key to send on after it closes
+	uint32_t plain_font;               // 0x2520, of size 10, from its start-up
+	uint32_t bold_font;                // 0x2524
+	// Its place on the screen, 1024 by 768 in the screen's middle, which its
+	// screens take as theirs.
+	int32_t area_left;                 // 0x2528
+	int32_t area_top;                  // 0x252c
+	int32_t area_right;                // 0x2530
+	int32_t area_bottom;               // 0x2534
 };
 static_assert(offsetof(AdvisorsFormLayout, screens) == 0x574);
 static_assert(offsetof(AdvisorsFormLayout, tab_names) == 0x594);
 static_assert(offsetof(AdvisorsFormLayout, tip) == 0x10c0);
 static_assert(offsetof(AdvisorsFormLayout, current) == 0x2510);
 static_assert(offsetof(AdvisorsFormLayout, key_after) == 0x251c);
+static_assert(offsetof(AdvisorsFormLayout, plain_font) == 0x2520);
+static_assert(offsetof(AdvisorsFormLayout, bold_font) == 0x2524);
+static_assert(offsetof(AdvisorsFormLayout, area_left) == 0x2528);
+static_assert(offsetof(AdvisorsFormLayout, area_bottom) == 0x2534);
 
 struct AdvisorsForm : View<AdvisorsForm, AdvisorsFormLayout> {
 	using View::View;
-	CIV3_FIELDS(form, screens, tab_names, tip, current, hovered, mood, key_after)
+	CIV3_FIELDS(form, screens, tab_names, tip, current, hovered, mood, key_after, plain_font, bold_font, area_left,
+	            area_top, area_right, area_bottom)
 
 	// Its sprites, 0x2c bytes each: its ten backgrounds (the ninth the word
 	// box's), a tab's three (plain, hovered, shown) and the advisors'
@@ -42,6 +55,9 @@ struct AdvisorsForm : View<AdvisorsForm, AdvisorsFormLayout> {
 	// chosen, a poll, a key, the mouse's, and one the form passes on.
 	static constexpr uint32_t can_close = 0x178, shows_itself = 0x17c, poll = 0x118, key = 0x8c;
 	static constexpr uint32_t mouse_move = 0x6c, mouse_down = 0x74, mouse_up = 0x80, passed_on = 0x64;
+	// A screen's slot that makes it anew (advisor_reset's, Advisor's 0x184),
+	// which the form's start-up calls once it has given it its place.
+	static constexpr uint32_t screen_made = 0x184;
 };
 
 namespace ui {

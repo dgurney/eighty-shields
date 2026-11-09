@@ -100,6 +100,10 @@ fn import_stubs_1(t: &mut Tables) {
         "sub dword ptr [ecx+4], eax", "add dword ptr [ecx+12], eax", "mov eax, 1", "ret 12"])));
     t.import("QueryPerformanceCounter", g(1, cat(&[&l(&["push edx", "mov edx, dword ptr [esp+8]"]), &RESULT,
         &l(&["mov dword ptr [edx], eax"]), &RESULT, &l(&["mov dword ptr [edx+4], eax", "pop edx", "ret 4"])])));
+    // QueryPerformanceFrequency(frequency): the counter's frequency, two of the
+    // queue's results, which the animator's start-up keeps (0x004ee9f0).
+    t.import("QueryPerformanceFrequency", g(1, cat(&[&l(&["push edx", "mov edx, dword ptr [esp+8]"]), &RESULT,
+        &l(&["mov dword ptr [edx], eax"]), &RESULT, &l(&["mov dword ptr [edx+4], eax", "pop edx", "ret 4"])])));
     t.import("GetTickCount", g(0, rl(&["ret"])));
     t.import("CoCreateGuid", g(1, cat(&[&l(&["push edi", "mov edi, dword ptr [esp+8]"]), &four_results(),
         &l(&["xor eax, eax", "pop edi", "ret 4"])])));

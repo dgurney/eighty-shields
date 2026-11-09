@@ -13,18 +13,20 @@ namespace civ3 {
 struct AdvisorWordsLayout {
 	static constexpr bool partial = true;
 
-	uint8_t pad0[0x104];
+	uint8_t pad0[0x4];
+	char unknown_4[0x100];             // 0x004, emptied by the start-up's clear
 	int32_t kind;                      // 0x104, the foreign advisor's next word's kind on the diplomacy screen, 0 to 10
 	char words[6][0x100];              // 0x108
 	int32_t said[6];                   // 0x708
 };
+static_assert(offsetof(AdvisorWordsLayout, unknown_4) == 0x004);
 static_assert(offsetof(AdvisorWordsLayout, kind) == 0x104);
 static_assert(offsetof(AdvisorWordsLayout, words) == 0x108);
 static_assert(offsetof(AdvisorWordsLayout, said) == 0x708);
 
 struct AdvisorWords : View<AdvisorWords, AdvisorWordsLayout> {
 	using View::View;
-	CIV3_FIELDS(kind, words, said)
+	CIV3_FIELDS(unknown_4, kind, words, said)
 };
 
 namespace ui {
