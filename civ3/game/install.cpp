@@ -22,6 +22,7 @@
 #include "civ3/game/prefs.h"
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
+#include "civ3/ui/interface_art.h"
 
 #include <cstring>
 #include <string>
@@ -38,7 +39,6 @@ CIV3_HAND_WRITTEN(language_set);
 CIV3_RECOMPILED(labels_load);
 CIV3_HAND_WRITTEN(popup_set_cancel_text);
 CIV3_HAND_WRITTEN(popup_set_ok_text);
-CIV3_RECOMPILED(explosion_palette_load);
 CIV3_HAND_WRITTEN(script_set_path);
 CIV3_RECOMPILED(control_set_default_fonts);
 CIV3_HAND_WRITTEN(popup_set_heading_fonts);
@@ -194,7 +194,7 @@ bool civ3::install::startup_init(rc::Cpu& c) {
 	civ3::call(c, civ3_popup_set_cancel_text, {globals::temp_str});
 	label_to_temp(c, civ3::labels::ok, true);
 	civ3::call(c, civ3_popup_set_ok_text, {globals::temp_str});
-	civ3::call(c, civ3_explosion_palette_load);
+	civ3::direct<civ3::ui::startup_load_art>(c);
 	civ3::direct<fonts_init>(c);
 	return false;
 }

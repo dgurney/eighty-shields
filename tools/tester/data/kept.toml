@@ -288,6 +288,8 @@ choice_grid_slot_98 = { frame = [], registers = [] }
 choice_grid_slot_9c = { frame = [], registers = [] }
 choice_grid_slot_f0 = { frame = [], registers = [] }
 choice_list_add = { frame = [], registers = [] }
+cities_load_art = { frame = [], registers = [] }
+cities_load_icons = { frame = [], registers = [] }
 citizen_set_owner = { frame = [], registers = [] }
 citizen_set_resisting = { frame = [], registers = [] }
 city_add_building_if_done = { frame = [], registers = [] }
@@ -549,6 +551,7 @@ domestic_advisor_scrolled = { frame = [], registers = [] }
 domestic_advisor_show = { frame = [], registers = [] }
 domestic_advisor_sort = { frame = [], registers = [] }
 domestic_advisor_wheel = { frame = [], registers = [] }
+domestic_load_aux_icon = { frame = [], registers = [] }
 dotted_hline16 = { frame = [], registers = [] }
 dotted_hline8 = { frame = [], registers = [] }
 dotted_vline16 = { frame = [], registers = [] }
@@ -821,6 +824,7 @@ foreign_advisor_in_diplomacy = { frame = [], registers = [] }
 foreign_advisor_kind = { frame = [], registers = [] }
 foreign_advisor_knows_pair = { frame = [], registers = [] }
 foreign_advisor_knows_triple = { frame = [], registers = [] }
+foreign_advisor_load_art = { frame = [], registers = [] }
 foreign_advisor_on_button = { frame = [], registers = [] }
 foreign_advisor_on_double = { frame = [], registers = [] }
 foreign_advisor_on_left = { frame = [], registers = [] }
@@ -890,12 +894,16 @@ history_years_since = { frame = [], registers = [] }
 holder_at = { frame = [], registers = [] }
 id_list_object = { frame = [], registers = [] }
 implode = { frame = [], registers = [] }
+improvement_art_construct = { frame = [], registers = [] }
+improvement_art_init = { frame = [], registers = [] }
+improvement_art_load = { frame = [], registers = [] }
 ini_file_path = { frame = [], registers = [] }
 initialize_map_music = { frame = [], registers = [] }
 int_list_contains = { frame = [], registers = [] }
 int_list_read = { frame = [], registers = [] }
 int_list_reset = { frame = [], registers = [] }
 integer_square_root = { frame = [], registers = [] }
+interface_load_art = { frame = [], registers = [] }
 interface_sound_load = { frame = [], registers = [] }
 interface_sounds_destroy = { frame = [], registers = [] }
 interface_sounds_initialize = { frame = [], registers = [] }
@@ -966,6 +974,7 @@ list_set_selected_text_style = { frame = [], registers = [] }
 load_game = { frame = [], registers = [] }
 main_gui_button_press = { frame = [], registers = [] }
 main_gui_click_status_panel = { frame = [], registers = [] }
+main_gui_load_art = { frame = [], registers = [] }
 main_gui_set_up_command_buttons = { frame = [], registers = [] }
 main_menu_music = { frame = [], registers = [] }
 main_menu_new_game = { frame = [], registers = [] }
@@ -1101,6 +1110,7 @@ military_advisor_wheel = { frame = [], registers = [] }
 military_draw_text_in = { frame = [], registers = [] }
 military_unit_captured = { frame = [], registers = [] }
 min_install = { frame = [], registers = [] }
+movement_leds_load = { frame = [], registers = [] }
 movie_player_construct = { frame = [], registers = [] }
 movie_player_delete = { frame = [], registers = [] }
 movie_player_destruct = { frame = [], registers = [] }
@@ -1852,6 +1862,7 @@ sprite_temporary_destroy = { frame = [], registers = [] }
 sprite_temporary_initialize = { frame = [], registers = [] }
 sprite_temporary_register = { frame = [], registers = [] }
 startup_init = { frame = [], registers = [] }
+startup_load_art = { frame = [], registers = [] }
 string_pool_add = { frame = [], registers = [] }
 string_pool_clear = { frame = [], registers = [] }
 string_pool_construct = { frame = [], registers = [] }
@@ -2405,6 +2416,7 @@ unit_upgrade_cost = { frame = [], registers = [] }
 unit_wake = { frame = [], registers = [] }
 unit_work_simple_job = { frame = [], registers = [] }
 unit_write = { frame = [], registers = [] }
+units_load_art = { frame = [], registers = [] }
 unread_dword_initialize = { frame = [], registers = [] }
 unused_playlist_destroy = { frame = [], registers = [] }
 unused_playlist_initialize = { frame = [], registers = [] }

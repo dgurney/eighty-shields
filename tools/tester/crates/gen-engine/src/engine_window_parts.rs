@@ -623,7 +623,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         }
         "form-background-hook" => {
             // The popups' background painter that title_load_art sets (0x0054b1bc, in
-            // startup_init's explosion_palette_load) before any form is made; only where
+            // startup_init's startup_load_art) before any form is made; only where
             // labels_load fails does startup_init return first (0x004c8da3), and 0x004c9170 then
             // refreshes the palace view's form (0x004c91ae) and the exit destroys the forms.
             if matches!(cx.ctx.function.as_str(), "cursor_refresh" | "popup_part_destruct") && edge_zero_or_one_in(cx, edge, 4) {

@@ -86,6 +86,18 @@ pub mod hall_of_fame {
     pub const HOF_IMAGE: i64 = DATA + 0x84;
 }
 
+pub mod interface_art {
+    use super::DATA;
+    // Where RESOLVE_MARK holds RESOLVE_MAGIC, scenario_resolve's stub resolves the name at
+    // RESOLVE_NAME to the path at RESOLVE_PATH, as the resolver gives the path where it found a file:
+    // one the tester's file system can name (at most 15 bytes, files_stubs::NAME_MAX), for a name that
+    // is longer (Text\PediaIcons.txt, which the buildings' art reads).
+    pub const RESOLVE_MARK: i64 = DATA + 0x150;
+    pub const RESOLVE_NAME: i64 = DATA + 0x154;
+    pub const RESOLVE_PATH: i64 = DATA + 0x158;
+    pub const RESOLVE_MAGIC: i64 = 0x564C_5352;
+}
+
 pub mod heap {
     use civ3_gen::harness::{BIG, DEEP_STACK, STACK, STACK_SIZE};
     pub const STACKS: i64 = BIG + 0x40000;
