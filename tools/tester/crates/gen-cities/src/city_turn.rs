@@ -443,15 +443,6 @@ pub fn ctzn_records(rng: &mut Random) -> Sparse {
     records(rng, CTZNS, CTZN_SIZE, &mut [(CTZN_CONSTRUCTION, &mut |rng, _| rng.choice(&[0, 1, 2]))])
 }
 
-/// `small`: mostly in [lo, hi), else around the edges of 32 bits.
-pub fn small(rng: &mut Random, lo: i64, hi: i64, share: f64) -> i64 {
-    if rng.random() < share {
-        rng.randrange(lo, hi)
-    } else {
-        rng.choice(&[-1, 0x7FFFFFFF, -0x80000000, hi, lo - 1])
-    }
-}
-
 /// A citizens' id list (id_list.h) of one to `most` citizens of the city at `city`, as a city has one at
 /// least, in one block, some slots empty, each with every field the game sets (city.h's Citizen), and the
 /// city's count of its specialists.

@@ -35,7 +35,7 @@ pub const PLAYER_CHOOSE_RESEARCH: i64 = 0x58;
 // that the AI's negotiations call (ai_diplomacy.cpp): whether a deal ends, negotiate_with, consider_trade
 // and the alliances' peace; roll_to_declare_war, which a spy caught calls (espionage_outcomes.cpp); and the
 // AI's slot 0x20, which a new tech calls where it allows a government.
-pub const PLAYER_TURN_SLOTS: [(i64, &str); 18] = [
+pub const PLAYER_TURN_SLOTS: [(i64, &str); 19] = [
     (0x44, "thiscall1"),
     (0x48, "thiscall0"),
     (0x70, "thiscall0"),
@@ -54,9 +54,8 @@ pub const PLAYER_TURN_SLOTS: [(i64, &str); 18] = [
     (0x94, "player_consider_trade"),
     (0xA0, "thiscall1"),
     (0x8C, "thiscall1"),
+    (0x20, "thiscall0"),
 ];
-// (0x20's, the last of Python's table, apart as the phase's vtable has it last.)
-pub const PLAYER_NEW_GOVERNMENT_SLOT: (i64, &str) = (0x20, "thiscall0");
 pub const TYPE_SIZE: i64 = 0x138;
 pub const TYPE_REQUIRES_SUPPORT: i64 = 0xD0;
 // A PRTO record's bombard strength, defence and attack, and values of the real scenarios'.
@@ -204,7 +203,7 @@ pub fn player_vtable(cx: &mut Cx) -> R<i64> {
     words[(PLAYER_CHOOSE_RESEARCH / 4) as usize] = cx.guests["player_choice_of_research"].entry();
     words[(PLAYER_BEST_GOVERNMENT / 4) as usize] = cx.guests["player_best_government"].entry();
     // The slots that the start of its turn and the review of its units call.
-    for (slot, guest) in PLAYER_TURN_SLOTS.into_iter().chain([PLAYER_NEW_GOVERNMENT_SLOT]) {
+    for (slot, guest) in PLAYER_TURN_SLOTS {
         words[(slot / 4) as usize] = cx.guests[guest].entry();
     }
     place(cx, &le_words(words))
