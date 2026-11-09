@@ -398,8 +398,8 @@ void civilopedia_close(rc::Cpu& c, Civilopedia self) {
 	for (uint32_t k = 0; k < 8; ++k) release(self.backgrounds()[k].addr);
 	for (uint32_t k = 0; k < 17; ++k) release(self.bars()[k].addr);
 	// The game's one Civilopedia's scroll bars, whichever this is.
-	call_method(c, civ3_scroll_bar_reset, globals::civilopedia_text_scroll);
-	call_method(c, civ3_scroll_bar_reset, globals::civilopedia_list_scroll);
+	call_method(c, civ3_scroll_bar_reset, globals::civilopedia_row_scroll);
+	call_method(c, civ3_scroll_bar_reset, globals::civilopedia_column_scroll);
 	call_virtual(c, self.addr, Civilopedia::close_slot);
 	if (self.current() != -1) call_virtual(c, self.entry(self.current()).addr, Entry::leave_slot);
 	call_method(c, civ3_cursor_refresh, self.addr);
