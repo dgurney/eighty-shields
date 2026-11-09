@@ -458,6 +458,42 @@ str_label_number = { address = 0x00728d60, size = 7 }
 str_label_link = { address = 0x00728d68, size = 17 }
 str_concepts_large = { address = 0x00728cd0, size = 41 }
 str_concepts_small = { address = 0x00728cfc, size = 41 }
+# A section's head's vtable; the form's and its surface's; the sections'
+# keys (17 of 0x40 bytes), the background of each kind of entry (17
+# dwords), and the pictures of the sections' heads.
+civilopedia_section_vtable = { address = 0x0066b07c, size = 0x18 }
+civilopedia_vtable = { address = 0x0066b0a8, size = 0x170 }
+civilopedia_surface_vtable = { address = 0x0066b094, size = 0x14 }
+civilopedia_section_keys = { address = 0x0066aab8, size = 0x440 }
+civilopedia_kind_backgrounds = { address = 0x0066aef8, size = 0x44 }
+str_civilopedia_menu_large = { address = 0x00728df0, size = 41 }
+str_civilopedia_races_large = { address = 0x00728e1c, size = 42 }
+str_civilopedia_swonder_large = { address = 0x00728e48, size = 39 }
+str_civilopedia_wonders_large = { address = 0x00728e70, size = 39 }
+str_civilopedia_unit_large = { address = 0x00728e98, size = 36 }
+str_civilopedia_terrain_large = { address = 0x00728ebc, size = 39 }
+str_civilopedia_worker_large = { address = 0x00728ee4, size = 45 }
+str_civilopedia_lux_large = { address = 0x00728f14, size = 35 }
+str_civilopedia_bonus_large = { address = 0x00728f38, size = 37 }
+str_civilopedia_resources_large = { address = 0x00728f60, size = 41 }
+str_civilopedia_tech_large = { address = 0x00728f8c, size = 36 }
+str_civilopedia_cityimps_large = { address = 0x00728fb0, size = 40 }
+str_civilopedia_govt_large = { address = 0x00728fd8, size = 36 }
+str_civilopedia_menu_small = { address = 0x00728ffc, size = 41 }
+str_civilopedia_races_small = { address = 0x00729028, size = 42 }
+str_civilopedia_swonder_small = { address = 0x00729054, size = 39 }
+str_civilopedia_wonders_small = { address = 0x0072907c, size = 39 }
+str_civilopedia_unit_small = { address = 0x007290a4, size = 36 }
+str_civilopedia_terrain_small = { address = 0x007290c8, size = 39 }
+str_civilopedia_worker_small = { address = 0x007290f0, size = 45 }
+str_civilopedia_lux_small = { address = 0x00729120, size = 35 }
+str_civilopedia_bonus_small = { address = 0x00729144, size = 37 }
+str_civilopedia_resources_small = { address = 0x0072916c, size = 41 }
+str_civilopedia_tech_small = { address = 0x00729198, size = 36 }
+str_civilopedia_cityimps_small = { address = 0x007291bc, size = 40 }
+str_civilopedia_govt_small = { address = 0x007291e4, size = 36 }
+# The list box with a value of each row's vbtable (TaggedListBox).
+tagged_list_box_vbtable = { address = 0x0066674c, size = 0xc }
 scenario_government_count = { address = 0x009c3da8 }
 scenario_worker_job_count = { address = 0x009c3dc0 }
 scenario_terrain_count = { address = 0x009c3dc4 }
@@ -21127,15 +21163,10 @@ returns = "none"
 level = "native"
 
 # What it calls: its entries freed [guess], the constructors of a
-# section's head and of a building's, good's, worker job's and terrain's
-# entries, each entry's set-up [guess], and the order of the entries
-# (qsort's comparison).
+# building's, good's, worker job's and terrain's entries, and the order of
+# the entries (qsort's comparison).
 [civilopedia_clear]
 address = 0x004c98a0
-recompiled = true
-
-[civilopedia_section_construct]
-address = 0x004d5c30
 recompiled = true
 
 [civilopedia_worker_job_construct]
@@ -21146,12 +21177,319 @@ recompiled = true
 address = 0x004d2800
 recompiled = true
 
-[civilopedia_entry_set_up]
-address = 0x004cda00
-recompiled = true
-
 [civilopedia_compare]
 address = 0x004cb810
+recompiled = true
+
+# The Civilopedia's form, its entries' shared code and the classes of the
+# concepts, the invalid entry, the base and the sections' heads (#277).
+[civilopedia_entry_name]
+address = 0x004cd720
+args = ["ecx=pedia-entry"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "eax"
+level = "native"
+
+[civilopedia_entry_small_picture]
+address = 0x004cd730
+args = ["ecx=pedia-entry"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "eax"
+level = "native"
+
+[civilopedia_entry_read_text]
+address = 0x004cd740
+args = ["pedia-text-file", "pedia-text-key", "pedia-reader", "pedia-out", "pedia-out", "bool"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image", str_civilopedia_file = "image", text_reader_vtable = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image", __pioinfo = "stdio-world" }
+returns = "none"
+level = "native"
+
+[civilopedia_entry_sort_allowed]
+address = 0x004cda00
+args = ["ecx=pedia-entry"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_entry_draw_link]
+address = 0x004cdc00
+args = ["ecx=pedia-entry", "pedia-x", "pedia-y", "pedia-style"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_concept_delete]
+address = 0x004ce040
+args = ["ecx=pedia-entry", "bool"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "eax"
+level = "native"
+
+[civilopedia_concept_destruct]
+address = 0x004ce060
+args = ["ecx=pedia-entry"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_concept_page]
+address = 0x004ce140
+args = ["ecx=pedia-page-entry"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image", str_civilopedia_file = "image", text_reader_vtable = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image", __pioinfo = "stdio-world" }
+returns = "none"
+level = "native"
+
+[civilopedia_concept_picture]
+address = 0x004ce420
+args = ["ecx=pedia-entry", "pedia-x", "pedia-y"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_concept_icon]
+address = 0x004ce570
+args = ["ecx=pedia-entry", "pedia-x", "pedia-y", "pedia-icon-form"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_invalid_delete]
+address = 0x004d6d50
+args = ["ecx=pedia-entry", "bool"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "eax"
+level = "native"
+
+[civilopedia_invalid_destruct]
+address = 0x004d6d70
+args = ["ecx=pedia-entry"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_invalid_page]
+address = 0x004d6e50
+args = ["ecx=pedia-page-entry"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image", str_civilopedia_file = "image", text_reader_vtable = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image", __pioinfo = "stdio-world" }
+returns = "none"
+level = "native"
+
+[civilopedia_invalid_picture]
+address = 0x004d7110
+args = ["ecx=pedia-entry", "pedia-x", "pedia-y"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_invalid_icon]
+address = 0x004d7150
+args = ["ecx=pedia-entry", "pedia-x", "pedia-y", "pedia-icon-form"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_entry_delete]
+address = 0x004d71a0
+args = ["ecx=pedia-entry", "bool"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "eax"
+level = "native"
+
+[tagged_list_box_set_up]
+address = 0x00423660
+args = ["ecx=pedia-list", "pedia-list-rect", "pedia-list-capacity", "pointer"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[tagged_list_box_add]
+address = 0x00423750
+args = ["ecx=pedia-list", "string", "pedia-index", "one-of:0,7", "one-of:0,9"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_section_construct]
+address = 0x004d5c30
+args = ["ecx=pedia-section-memory", "pedia-section-number", "one-of:1,0x2000,0x1fff", "string", "only-of:0xd,0xe,0xf"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "eax"
+level = "native"
+
+[civilopedia_section_delete]
+address = 0x004d5d10
+args = ["ecx=pedia-section", "bool"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "eax"
+level = "native"
+
+[civilopedia_section_destruct]
+address = 0x004d5d30
+args = ["ecx=pedia-section"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_section_draw_row]
+address = 0x004d5ea0
+args = ["pedia-icon-form", "pedia-index", "span:0,14", "pedia-x", "pedia-y"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_section_choose]
+address = 0x004d5ed0
+args = ["pedia-chosen"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_section_page]
+address = 0x004d5fc0
+args = ["ecx=pedia-section"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_section_picture]
+address = 0x004d68b0
+args = ["ecx=pedia-section", "pedia-x", "pedia-y"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_section_icon]
+address = 0x004d6ac0
+args = ["ecx=pedia-section", "pedia-x", "pedia-y", "pedia-icon-form"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_section_leave]
+address = 0x004d6d20
+args = ["ecx=pedia-section"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_next]
+address = 0x004cbe90
+args = ["ecx=pedia-form"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_up]
+address = 0x004cbf00
+args = ["ecx=pedia-form"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_paint]
+address = 0x004cc0a0
+args = ["ecx=pedia-form"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_draw_alphabet]
+address = 0x004cc600
+args = ["ecx=pedia-form"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_key]
+address = 0x004cc810
+args = ["ecx=pedia-form", "only-of:0", "pedia-key-code"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "eax"
+level = "native"
+
+[civilopedia_click]
+address = 0x004cc900
+args = ["ecx=pedia-form", "pedia-form-x", "pedia-form-y"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_move]
+address = 0x004ccb20
+args = ["ecx=pedia-form", "pedia-form-x", "pedia-form-y"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_follow_key]
+address = 0x004ccc90
+args = ["ecx=pedia-form", "only-of:0", "pedia-key"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "eax"
+level = "native"
+
+[civilopedia_follow]
+address = 0x004ccd20
+args = ["ecx=pedia-form", "only-of:0", "pedia-index"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "eax"
+level = "native"
+
+[civilopedia_button]
+address = 0x004ccd40
+args = ["ecx=pedia-form", "pedia-button"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_scrolled]
+address = 0x004ccef0
+args = ["ecx=pedia-form", "only-of:0,1", "span:0,40"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "eax"
+level = "native"
+
+[civilopedia_close]
+address = 0x004cd590
+args = ["ecx=pedia-form"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_construct]
+address = 0x004d71c0
+args = ["ecx=pedia-form-memory"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "eax"
+level = "native"
+
+[civilopedia_destruct]
+address = 0x004d73f0
+args = ["ecx=pedia-form"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "none"
+level = "native"
+
+[civilopedia_delete_from_surface]
+address = 0x004d73e0
+args = ["ecx=pedia-form-surface", "bool"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "eax"
+level = "native"
+
+[civilopedia_delete]
+address = 0x004d77c0
+args = ["ecx=pedia-form", "bool"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
+returns = "eax"
+level = "native"
+
+[tagged_list_box_construct]
+address = 0x00423500
+recompiled = true
+
+[tagged_list_box_destruct]
+address = 0x004235e0
 recompiled = true
 
 # The Civilopedia's entries of the scenario's records
@@ -21329,14 +21667,6 @@ level = "native"
 # What they call: an entry's small picture and name drawn as a link, a
 # section of the texts' file read as an entry's paragraphs, and whether a
 # player's civilization may build a unit type.
-[civilopedia_entry_draw_link]
-address = 0x004cdc00
-recompiled = true
-
-[civilopedia_entry_read_text]
-address = 0x004cd740
-recompiled = true
-
 [player_may_build_unit_type]
 address = 0x0056aab0
 recompiled = true
