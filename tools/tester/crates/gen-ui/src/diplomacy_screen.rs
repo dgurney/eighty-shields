@@ -7,7 +7,7 @@
 //!   list of the same); and the lists of what each side can trade: the categories (their names),
 //!   whether each is opened and expanded, their items (12 bytes) and counts, the first rows shown and
 //!   the selected ones; the run of its window (0x110) and the chat's field (a vtable at 0x2070), whether
-//!   it is open and the meetings counted; and the game's popup form.
+//!   it is open and the other's messages counted; and the game's popup form.
 //! - diplomacy-offers: a list of offers a deal brings (as above), or none.
 //! - diplomacy-civ: the player whom the screen opens with: none (-1, the player chooses) or another
 //!   civilization of the world, mostly its AI, as the places that open it pass (never the screen's
@@ -44,7 +44,7 @@ const OUR_OFFERS: usize = 0x1180;
 const CHOICES: usize = 0x1380;
 const CHAT: usize = 0x2070;
 const OPEN: usize = 0xEA7;
-const MEETINGS: usize = 0xE9C;
+const MESSAGES_SAID: usize = 0xE9C;
 const SURFACE: usize = 0x274;
 const SURFACE_FONT: usize = 0x5C;
 const CHAT_TEXT: usize = 0x1934;
@@ -66,7 +66,7 @@ const CIV_SIZE: i64 = 0x974;
 const CIV_DIPLOMACY_TEXT: i64 = 0x968;
 // The items of each category: the treaties, a player's (alliances, embargoes, contact), the maps, the
 // resources, gold, the technologies, the cities and the units, as many as the assembly writes of each.
-const ITEM_COUNTS: [i64; 11] = [3, 32, 32, 2, 32, 64, 64, 2, 128, 0x200, 0x2000];
+pub(crate) const ITEM_COUNTS: [i64; 11] = [3, 32, 32, 2, 32, 64, 64, 2, 128, 0x200, 0x2000];
 
 // The words of a section of Text\diplomacy.txt, as the game's have them.
 const WORDS: [&[u8]; 6] = [b"\"Greetings.\"", b"\"I, $AI0, greet you.\"", b"\"We have nothing to discuss.\"", b"\"Leave us in peace.\"", b"\"Our people love peace, but are skilled in the arts of war.\"", b""];
@@ -137,7 +137,7 @@ fn section(cx: &mut Cx) -> R<()> {
     Ok(())
 }
 
-fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+pub(crate) fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let mut data = Sparse::new(FORM_SIZE);
     data.put(0, &d(table(cx, &[(0x110, "window_run"), (0x124, "thiscall0"), (0x170, "thiscall1")])?));
     data.put(CHAT, &d(table(cx, &[(0x4, "thiscall1"), (0x8, "thiscall0"), (0x124, "thiscall0")])?));
@@ -157,7 +157,7 @@ fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let popup = place(cx, 0x2140)?;
     cx.st.write(POPUP_FORM, &d(popup));
     data.put(OPEN, &[cx.rng.choice(&[0, 0, 1])]);
-    data.put(MEETINGS, &d(cx.rng.randrange_to(3)));
+    data.put(MESSAGES_SAID, &d(cx.rng.randrange_to(3)));
     let other = if let Some((me, ai)) = screen {
         // The other party of a players' world (city_turn's trader-screen): mostly its AI, whose world is
         // the fullest, else another civilization; never the screen's player nor the barbarians.

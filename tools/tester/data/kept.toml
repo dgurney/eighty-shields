@@ -562,9 +562,12 @@ diplomacy_form_assemble_tradable_items = { frame = [], registers = [] }
 diplomacy_form_close = { frame = [], registers = [] }
 diplomacy_form_do_diplomacy = { frame = [], registers = [] }
 diplomacy_form_draw_tradeable_items = { frame = [], registers = [] }
+diplomacy_form_handle_left_click = { frame = [], registers = [] }
 diplomacy_form_init = { frame = [], registers = [] }
+diplomacy_form_other_is_person = { frame = [], registers = [] }
 diplomacy_form_print_ai_message = { frame = [], registers = [] }
 diplomacy_form_reset_our_message_choices = { frame = [], registers = [] }
+diplomacy_form_run = { frame = [], registers = [] }
 diplomacy_form_set_their_message = { frame = [], registers = [] }
 diplomacy_item_lasts = { frame = [], registers = [] }
 diplomacy_sound_destroy = { frame = [], registers = [] }
@@ -924,6 +927,7 @@ game_city_site_ok = { frame = [], registers = [] }
 game_cleanup = { frame = [], registers = [] }
 game_culture_to_win = { frame = [], registers = [] }
 game_end = { frame = [], registers = [] }
+game_is_offline_mp = { frame = [], registers = [] }
 game_loop = { frame = [], registers = [] }
 game_people_turns = { frame = [], registers = [] }
 game_power_ranking = { frame = [], registers = [] }
@@ -1075,6 +1079,7 @@ main_screen_new_government_available = { frame = [], registers = [] }
 main_screen_next_unit = { frame = [], registers = [] }
 main_screen_open_right_click_menu = { frame = [], registers = [] }
 main_screen_perform_action = { frame = [], registers = [] }
+main_screen_player = { frame = [], registers = [] }
 main_screen_retire = { frame = [], registers = [] }
 main_screen_right_click_tile = { frame = [], registers = [] }
 main_screen_save_scroll_speed = { frame = [], registers = [] }
@@ -1208,7 +1213,10 @@ movie_player_delete = { frame = [], registers = [] }
 movie_player_destruct = { frame = [], registers = [] }
 movie_player_frame = { frame = [], registers = [] }
 movie_player_play = { frame = [], registers = [] }
+mp_send_agree_deal = { frame = [], registers = [] }
+mp_send_bounce_trespassers = { frame = [], registers = [] }
 mp_send_goals = { frame = [], registers = [] }
+mp_send_offer = { frame = [], registers = [] }
 mp_send_spaceship_choice = { frame = [], registers = [] }
 name_list_add_first = { frame = [], registers = [] }
 name_list_construct = { frame = [], registers = [] }
@@ -1408,12 +1416,18 @@ player_erase_export = { frame = [], registers = [] }
 player_establish_embassy = { frame = [], registers = [] }
 player_expire_deals = { frame = [], registers = [] }
 player_find_enemy_near = { frame = [], registers = [] }
+player_first_deal_node = { frame = [], registers = [] }
 player_free_unit_count = { frame = [], registers = [] }
 player_gold_paid = { frame = [], registers = [] }
 player_has_resources_for_job = { frame = [], registers = [] }
 player_has_tech = { frame = [], registers = [] }
 player_has_wonder_doubling_happiness_of = { frame = [], registers = [] }
 player_hold_meeting = { frame = [], registers = [] }
+player_hotseat_agreed = { frame = [], registers = [] }
+player_hotseat_offer = { frame = [], registers = [] }
+player_hotseat_offer_first = { frame = [], registers = [] }
+player_hotseat_offers = { frame = [], registers = [] }
+player_hotseat_withdraw = { frame = [], registers = [] }
 player_hut_kind = { frame = [], registers = [] }
 player_hut_outcome = { frame = [], registers = [] }
 player_improvements_maintenance = { frame = [], registers = [] }
@@ -1432,6 +1446,7 @@ player_mood_toward = { frame = [], registers = [] }
 player_negotiate_all = { frame = [], registers = [] }
 player_negotiate_with = { frame = [], registers = [] }
 player_next_city_name = { frame = [], registers = [] }
+player_next_deal_node = { frame = [], registers = [] }
 player_optimal_city_count = { frame = [], registers = [] }
 player_pact_count = { frame = [], registers = [] }
 player_pact_value = { frame = [], registers = [] }
@@ -1449,6 +1464,7 @@ player_recompute_maintenance = { frame = [], registers = [] }
 player_record_export = { frame = [], registers = [] }
 player_record_size = { frame = [], registers = [] }
 player_relation_score = { frame = [], registers = [] }
+player_remove_deal_node = { frame = [], registers = [] }
 player_research_cost = { frame = [], registers = [] }
 player_research_turns = { frame = [], registers = [] }
 player_reveal_map = { frame = [], registers = [] }
@@ -1479,6 +1495,7 @@ player_tech_to_make_up = { frame = [], registers = [] }
 player_third_of_relation_1 = { frame = [], registers = [] }
 player_third_of_relation_2 = { frame = [], registers = [] }
 player_third_of_relation_3 = { frame = [], registers = [] }
+player_toggle_hotseat_agreed = { frame = [], registers = [] }
 player_total_costs = { frame = [], registers = [] }
 player_trades_resource_with = { frame = [], registers = [] }
 player_tribute_income = { frame = [], registers = [] }
@@ -2024,11 +2041,13 @@ sprite_global_construct = { frame = [], registers = [] }
 sprite_global_destruct = { frame = [], registers = [] }
 sprite_global_initialize = { frame = [], registers = [] }
 sprite_global_register = { frame = [], registers = [] }
+sprite_height = { frame = [], registers = [] }
 sprite_release = { frame = [], registers = [] }
 sprite_temporary_construct = { frame = [], registers = [] }
 sprite_temporary_destroy = { frame = [], registers = [] }
 sprite_temporary_initialize = { frame = [], registers = [] }
 sprite_temporary_register = { frame = [], registers = [] }
+sprite_width = { frame = [], registers = [] }
 startup_init = { frame = [], registers = [] }
 startup_load_art = { frame = [], registers = [] }
 string_pool_add = { frame = [], registers = [] }

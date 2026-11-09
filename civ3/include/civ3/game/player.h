@@ -231,7 +231,7 @@ struct PlayerLayout {
 	int32_t victory_points[4];         // 0x11cc, [0] the victory points (the score where Game::flags has 0x26000, the Hall of Fame's), [1] flag units owed, [2] the victory locations' share of [0]
 	int32_t radar_tower_count;         // 0x11dc, as players_radar_tower_count
 	int32_t outpost_count;             // 0x11e0, as players_outpost_count
-	uint8_t unknown_11e4[32];          // 0x11e4
+	uint8_t hotseat_agreed[32];        // 0x11e4, by other: it agrees to their deal in a hotseat game
 	char password[0x104];              // 0x1204, a multiplayer game's [guess: its length]
 	int32_t next_city_name;            // 0x1308, the index in its civilization's list of city names the next name starts from
 	uint8_t unknown_130c;              // 0x130c
@@ -273,7 +273,7 @@ struct PlayerLayout {
 	embed<Culture> culture;            // 0x181c
 	embed<Espionage> espionage[2];     // 0x1848, of kinds 1 and 2
 	embed<Ring> ring;                  // 0x18c0 [guess: research goals]
-	embed<TripleList> lists_1cd0[32];  // 0x1cd0, by other; saved from minor 3 on
+	embed<TripleList> hotseat_offers[32]; // 0x1cd0, by other: what it offers it in a hotseat game's deal; saved from minor 3 on
 	embed<TripleList> lists_1ed0[32];  // 0x1ed0, by other; saved from minor 6 on
 	embed<PlayerHash> hash;            // 0x20d0, not saved
 };
@@ -346,7 +346,7 @@ static_assert(offsetof(PlayerLayout, airbase_count) == 0x11c8);
 static_assert(offsetof(PlayerLayout, victory_points) == 0x11cc);
 static_assert(offsetof(PlayerLayout, radar_tower_count) == 0x11dc);
 static_assert(offsetof(PlayerLayout, outpost_count) == 0x11e0);
-static_assert(offsetof(PlayerLayout, unknown_11e4) == 0x11e4);
+static_assert(offsetof(PlayerLayout, hotseat_agreed) == 0x11e4);
 static_assert(offsetof(PlayerLayout, password) == 0x1204);
 static_assert(offsetof(PlayerLayout, next_city_name) == 0x1308);
 static_assert(offsetof(PlayerLayout, unknown_130c) == 0x130c);
@@ -387,7 +387,7 @@ static_assert(offsetof(PlayerLayout, lists) == 0x161c);
 static_assert(offsetof(PlayerLayout, culture) == 0x181c);
 static_assert(offsetof(PlayerLayout, espionage) == 0x1848);
 static_assert(offsetof(PlayerLayout, ring) == 0x18c0);
-static_assert(offsetof(PlayerLayout, lists_1cd0) == 0x1cd0);
+static_assert(offsetof(PlayerLayout, hotseat_offers) == 0x1cd0);
 static_assert(offsetof(PlayerLayout, lists_1ed0) == 0x1ed0);
 static_assert(offsetof(PlayerLayout, hash) == 0x20d0);
 static_assert(sizeof(PlayerLayout) == 0x20e4);
@@ -403,14 +403,14 @@ struct Player : View<Player, PlayerLayout> {
 	            embassy, spy, unknown_d90, unknown_db0, unknown_e30, contact, treaties, alliances,
 	            embargoes, unknown_10b0, unknown_10f8, custom_leader_name, custom_leader_title,
 	            custom_formal_name, custom_noun, custom_adjective, custom_gender, custom_198, arrays_allocated, destroyed_by,
-	            score_parts, airbase_count, victory_points, radar_tower_count, outpost_count, unknown_11e4, password,
+	            score_parts, airbase_count, victory_points, radar_tower_count, outpost_count, hotseat_agreed, password,
 	            next_city_name, unknown_130c, unknown_130d, unknown_1330, unknown_13b0, unknown_1430, unknown_14b0, unknown_14d0,
 	            unknown_14f0, unknown_1510, unknown_1530,
 	            record_version, cities_lost, unknown_15b8, capital_loss_turns, capital_taker, unknown_15d0, unknown_15d4,
 	            unknown_15d8, building_counts, unknown_15e0, unknown_15e4, unknown_15e8, unknown_15ec,
 	            unit_type_counts, unknown_15f4, unknown_15f8, spaceship_parts, unknown_1600, unknown_1604,
 	            unknown_1608, unknown_160c, cities_on_landmass, unknown_1614, unknown_1618, lists, culture,
-	            espionage, ring, lists_1cd0, lists_1ed0, hash)
+	            espionage, ring, hotseat_offers, lists_1ed0, hash)
 
 	// The record version the game writes; reading a record before major 0x16
 	// leaves it 0. From version 1 on, the record ends with more dwords.

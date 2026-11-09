@@ -199,9 +199,9 @@ void reset_relations(Cpu& c, Player p, int32_t k) {
 	p.unknown_14b0()[q] = 0;
 	p.unknown_14d0()[q] = 0;
 	p.unknown_14f0()[q] = 0;
-	civ3::direct<civ3::triple_list::clear>(c, p.lists_1cd0()[q]);
+	civ3::direct<civ3::triple_list::clear>(c, p.hotseat_offers()[q]);
 	civ3::direct<civ3::triple_list::clear>(c, p.lists_1ed0()[q]);
-	p.unknown_11e4()[q] = 0;
+	p.hotseat_agreed()[q] = 0;
 	if (p.id() != 0 && k != 0 && k != p.id()) {
 		// The header that 0x00500ec0 appends (a deal ending
 		// deal_header_turns from now), as diplomacy's deals have it, counting

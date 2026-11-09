@@ -120,7 +120,7 @@ constexpr uint32_t book_year = 0x2758;
 // hotseat game and its master password (Game+0x158, 0x15d), the main
 // screen's and the log's windows' state of a turn [guess], the jgl slot
 // the original asks before each (IsRGB565), and the trade's lists between
-// two players (Player::lists_1cd0's head).
+// two players (Player::hotseat_offers's head).
 constexpr uint32_t popup_flags_password = 0x44, password_size = 0xe4;
 constexpr uint32_t game_hotseat_player = 0x158, game_master_password = 0x15d;
 constexpr uint32_t window_hidden = 0x80000000u, jgl_is_rgb565 = 0xb4, message_log_open_slot = 0x124;
@@ -526,8 +526,8 @@ void people_turns(rc::Cpu& c) {
 			}
 			const int32_t id = id_of(r);
 			if (id == 0 || !in_game(id) || r == screen) continue;
-			const uint32_t theirs = player(r).lists_1cd0()[u32(int32_t{screen})].addr;
-			const uint32_t ours = player(screen).lists_1cd0()[u32(r)].addr;
+			const uint32_t theirs = player(r).hotseat_offers()[u32(int32_t{screen})].addr;
+			const uint32_t ours = player(screen).hotseat_offers()[u32(r)].addr;
 			if (Field<uint32_t>(c.mem, theirs + list_head) || Field<uint32_t>(c.mem, ours + list_head))
 				method_at(c, depth, civ3_diplomacy_form_do_diplomacy, globals::diplomacy_form,
 				          {none, 0, u32(r), 1, 0, 0, theirs, ours});
