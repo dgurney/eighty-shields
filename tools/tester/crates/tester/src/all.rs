@@ -197,7 +197,8 @@ pub fn main(argv: &[String], root: &Path) -> i32 {
             if !skipped("golden") {
                 scope.spawn(|| {
                     let mut golden = Command::new(&exe);
-                    golden.env("CIV3_DIR", &o.game).env("CIV3R_GOLDEN_WORK", &dir).arg("golden").arg("check").arg("--no-build").arg(&build);
+                    // Its hashes go with the logs, to compare with another run's.
+                    golden.env("CIV3_DIR", &o.game).env("CIV3R_GOLDEN_WORK", &dir).arg("golden").arg("check").arg("--no-build").arg(format!("--keep={}", logs.join("golden").display())).arg(&build);
                     note(run("golden", golden, &logs));
                 });
             }
@@ -208,6 +209,9 @@ pub fn main(argv: &[String], root: &Path) -> i32 {
     let ok = outcomes.iter().all(|o| o.ok) && outcomes.len() + o.skip.len() >= 6;
     heavy::release(lock);
     if !o.keep {
+        // The saves' worth is in their hashes once they compared the same.
+        let _ = std::fs::remove_dir_all(logs.join("golden/saves-on"));
+        let _ = std::fs::remove_dir_all(logs.join("golden/saves-off"));
         for entry in std::fs::read_dir(&dir).map(|d| d.flatten().map(|e| e.path()).collect::<Vec<_>>()).unwrap_or_default() {
             if entry != logs {
                 let _ = std::fs::remove_dir_all(&entry);
