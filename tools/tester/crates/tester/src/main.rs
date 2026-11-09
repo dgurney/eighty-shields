@@ -3,6 +3,7 @@
 //! generators and the recompiler in this process; the only others are the assembler
 //! and the C++ compiler, whose output is the code under test.
 
+mod all;
 mod assumptions;
 mod conv;
 mod coverage;
@@ -46,6 +47,7 @@ const USAGE: &str = "usage: civ3-tester [--game DIR] [--build-dir DIR] [--suites
        civ3-tester selfcheck [--game DIR] [--build-dir DIR] [-j N] [--long] [-v]
        civ3-tester assumptions [--game DIR] [--limit N]
        civ3-tester replay <spec> <shared object> [max failures printed per test]
+       civ3-tester all --scratch DIR [--game DIR] [--cxx COMPILER] [--fresh-ffmpeg] [--keep] [--skip PHASE,...]
        civ3-tester golden ... | savediff ... | savedebug ... | control ...";
 
 pub struct Args {
@@ -255,6 +257,7 @@ fn main() {
         Some("replay") => std::process::exit(replay(&argv[1..])),
         Some("selfcheck") => std::process::exit(run(&argv[1..], true)),
         Some("assumptions") => std::process::exit(assumptions::main(&argv[1..], &repo_root())),
+        Some("all") => std::process::exit(all::main(&argv[1..], &repo_root())),
         _ => std::process::exit(run(&argv, false)),
     }
 }

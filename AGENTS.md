@@ -162,6 +162,9 @@ without a long run.
   --manifest-path tools/tester/Cargo.toml`. `tools/tests/tool.sh` runs its commands
   around the golden master (`golden`, `savediff`, `savedebug`, `control`) without
   building the generators.
+- **The whole suite:** `civ3-tester all --scratch <dir>` builds and runs everything
+  from its own tree with nothing kept (differential, self-check, game builds, ctest,
+  golden master): a line per phase with its wall and CPU time, and one verdict.
 - **Coverage:** `tools/tests/coverage.sh <build> <out>`, on a `-DCIV3_COVERAGE=ON` build,
   lists what the golden master's sessions run and the hand-written functions they miss.
 - **The shadow check:** `tools/tests/shadow.sh <build> <out> <function>,...`, on a
