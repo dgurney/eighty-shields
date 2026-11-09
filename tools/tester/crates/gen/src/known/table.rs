@@ -79,7 +79,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override shade_tables_make \\| civ3_shade_tables_make against ",
         reason: "the explosion palette's PCX not opened (pcx_read returns 6 at 0x005fc9dd before it gives the palette its entries, and palette_construct, 0x005fbfa0, leaves no jgl palette): the original skips the entries' call (0x0062c10e) and picks the colours from its RGB buffer unset, while the rewrite takes none (docs/re/departures.md, \"The shade tables without a palette\"); only the tables past the 15 shades (the heap from 0x241f0008, the end of 15 tables of 0x10000 bytes, to 0x24300008, the end of the 31 that 16 colours make and the 0x10000 bytes past it that the last one's RGB565 indices, of 16 bits, write in both), the heap's next block and the call log, whose operator new's size and pixel-format calls follow the tables' count, can change",
         allow: Allow { ranges: &[Range { base: Base::Zero, offset: 0x2000001c, size: 0x4 }, Range { base: Base::Zero, offset: 0x241f0008, size: 0x110000 }], stub_traces: true, when: &[Ran { all: &[0x62c121], none: &[0x62c10e], starts: &[] }], initial: &[InitialBytes { base: InitialBase::Field("esp", -24572), data: b"\x00\x00\x00\x00", offset: 0x0 }], known_fill: true, ..NONE },
-        states: 16,
+        states: 21,
     },
     Known {
         pattern: "^override replay_(construct|add|destruct) \\| civ3_replay_(construct|add|destruct) against ",
