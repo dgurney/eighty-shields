@@ -1022,7 +1022,8 @@ void domestic_advisor_sort(rc::Cpu& c, Form self) {
 	set_field(c, self, sorted_column_at, sorted);
 	rc::wr32(c.mem, self.addr + sorted_ascending_at + 4 * u32(sorted), rd(c, self.addr + ascending_at + 4 * u32(sorted)));
 	std::array<int16_t, 0x200> order{};
-	// Selection by the column; `chosen` stays the last where no city's value reaches the bound.
+	// Selection by the column; `chosen` stays the last where no city's value reaches the bound, and starts at the
+	// first row where none does at all (docs/re/departures.md, "The advisors' sorts past their bounds").
 	int32_t chosen = 0;
 	for (int32_t out = 0; out < field16(c, self, count_at); ++out) {
 		const auto ascending = [&] { return rd(c, self.addr + ascending_at + 4 * rd(c, self.addr + column_at)) == 1; };

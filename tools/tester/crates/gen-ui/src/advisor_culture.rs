@@ -15,8 +15,9 @@
 //!   a city's founding holds them.
 
 use civ3_gen::args::{Kind, Val};
-use civ3_gen::harness::GenError;
+use civ3_gen::harness::{GenError, ESP0};
 use civ3_gen::state::Sparse;
+use civ3_gen::templates::ESP_SHIFT;
 use civ3_gen_controls::ui_parts::begin;
 use civ3_gen_core::registry::{Hook, KindDecl, Module, Phase};
 use civ3_gen_engine::common::{self, *};
@@ -58,6 +59,14 @@ const SURFACE: usize = 0x274;
 const PLAYER_SIZE: i64 = 0x20E4;
 pub const ROWS_MOST: i64 = 14;
 const CITY_CULTURE: i64 = 0x140;
+
+/// The sort's local of the row it marks taken, below the esp the function is entered with:
+/// its frame's 0x418. The stray index that departures.md's "The advisors' sorts past their bounds" names, past the list and
+/// inside the form (`known::KNOWN`'s entries have its ranges), or one in the list, whose mark the final copy overwrites.
+pub fn stale_row(cx: &mut Cx) {
+    let row = cx.rng.choice(&[1, 0x300]);
+    cx.st.write(ESP0 - ESP_SHIFT - 0x418, &d(row));
+}
 
 pub struct Screen {
     pub form: i64,
@@ -338,6 +347,20 @@ fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     view.put(0xB10, &words(&[cx.rng.choice(&[120, 0xF0]), cx.rng.choice(&[90, 0xB4])]));
     view.put(0x858 + 4, &d(jgl_surface(cx, 0.0)?));
     data.put(MAP, &d(place_sparse(cx, &view)?));
+    // Every city of the list past the sort's bound (99999999, descending), which nothing in the game bounds: a
+    // city's culture only saturates at the int32's top (city_update_culture, positive(plus)), adding its income every
+    // turn, and the culture win that might end the game first has a limit the file gives unchecked (limits.toml).
+    if cx.ctx.function == "culture_advisor_sort" && mine.len() >= 2 && cx.rng.random() < 0.25 {
+        for id in &mine {
+            let at = cities[*id as usize] + CITY_CULTURE + 4 * player;
+            let v = cx.rng.randrange(100_000_000, 2_000_000_000);
+            cx.st.write(at, &d(v));
+            reached_bytes(cx, at, "a city's culture past 99999999: it only saturates at the int32's top (city_update_culture, civ3/game/city_culture.cpp)", 4);
+        }
+        data.put(COLUMN, &words(&[2, 2]));
+        data.put(ASCENDING + 4 * 2, &d(0));
+        stale_row(cx);
+    }
     let at = place_sparse(cx, &data)?;
     background(cx)?;
     advisors_window(cx)?;

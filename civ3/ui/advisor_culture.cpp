@@ -773,7 +773,8 @@ void culture_advisor_sort(rc::Cpu& c, Form self) {
 	constexpr uint32_t depth = 8;
 	const uint32_t wonders = c.esp - 4, others = c.esp - 8;
 	std::array<int16_t, 0x200> order{};
-	// Selection by the column: no city's value is past the bounds, so each pass finds one, and `chosen` is always set.
+	// Selection by the column; `chosen` stays the last where no city's value reaches the bound, and starts at the
+	// first row where none does at all (docs/re/departures.md, "The advisors' sorts past their bounds").
 	int32_t chosen = 0;
 	for (int32_t out = 0; out < field(c, self, count_at); ++out) {
 		const auto dir = [&] { return rd_field(c, self, ascending_at + 4 * rd_field(c, self, column_at)); };

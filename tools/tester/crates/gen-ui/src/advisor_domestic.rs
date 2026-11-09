@@ -21,7 +21,7 @@ use civ3_gen_units::unit_queries as uq;
 use civ3_gen_units::{place as place_bytes, place_sparse, read32};
 use civ3_gen_world::cx::Cx;
 
-use crate::advisor_culture::{player_culture, advisors_window, background, building_fields, city_fields, jgl_surface, regions_of, shown_cities, ROWS_MOST};
+use crate::advisor_culture::{stale_row, player_culture, advisors_window, background, building_fields, city_fields, jgl_surface, regions_of, shown_cities, ROWS_MOST};
 
 const FORM_SIZE: usize = 0x7C10;
 const SURFACE: usize = 0x274;
@@ -208,6 +208,20 @@ fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     data.put(PANEL_SHOWN, &[0, 0]);
     data.put(PANEL, &words(&[cx.rng.randrange_to(3), cx.rng.randrange(-1, 3), cx.rng.randrange(-1, 3)]));
     data.put(ORDER_HOVER, &d(cx.rng.randrange(-1, 9)));
+    // Every city of the list past the sort's bound (9999, descending), which nothing in the game bounds: a city's
+    // upkeep is its improvements' maintenance added up (city_add_improvement, civ3/game/city_production.cpp), each
+    // at most 100 (biq_building_init) and up to 256 of them (a city's bitmap).
+    if cx.ctx.function == "domestic_advisor_sort" && mine.len() >= 2 && cx.rng.random() < 0.25 {
+        for id in &mine {
+            let at = cities[*id as usize] + 0x2C;
+            let v = cx.rng.randrange(10_000, 25_601);
+            cx.st.write(at, &d(v));
+            reached_bytes(cx, at, "a city's upkeep past 9999: improvements' maintenance added up, each at most 100 (biq_building_init), up to 256 of them (civ3/game/city_production.cpp)", 4);
+        }
+        data.put(COLUMN, &words(&[4, 4]));
+        data.put(ASCENDING + 4 * 4, &d(0));
+        stale_row(cx);
+    }
     let at = place_sparse(cx, &data)?;
     background(cx)?;
     advisors_window(cx)?;

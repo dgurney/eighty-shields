@@ -113,7 +113,10 @@ No input is routed in those states.
 
 `domestic_advisor_sort` (0x005219e0) and `culture_advisor_sort` (0x004fc0a0) pick each
 next row by a column, starting from a bound (9999 and 99999999, by the direction) that a
-city's value must reach. If no city reaches it on the first pass, the row they then mark
-as taken is a local they never set; the rewrite takes the first. It needs a city whose
-value in the column is past the bound, which no session and no test state reaches. Only
-the screen's order of its rows depends on it.
+city's value must reach, and mark the row they picked taken. The game doesn't bound the
+values under those: a city's upkeep adds up to 256 improvements' maintenance of at most
+100 each, and its culture saturates only at the int32's top. Where no city passes, no
+pass picks one, and the first pass's mark goes to the row in a local nothing set
+(0x00522017, 0x004fc43f). The rewrite marks the first row. Every row ends empty either
+way, as the final copy writes them all, so only a leftover past the list differs: the
+original's stray word (domestic) or dword (cultural) -1 in the screen's memory.
