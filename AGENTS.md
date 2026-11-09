@@ -106,9 +106,9 @@ without a long run.
 
 ### Running tests
 
-- **One heavy run at a time.** Every tester run, filtered too, and every script that
-  plays the game's sessions (`golden.sh`, `golden-check.sh`, `stack-audit.sh`,
-  `seed-check.sh` and their callers) takes one lock (`tools/recomp/tests/heavy.py`,
+- **One heavy run at a time.** Every tester run, filtered too, and everything that
+  plays the game's sessions (`civ3-tester golden`, `stack-audit.sh` and their
+  callers) takes one lock (`tools/tester/crates/golden/src/heavy.rs`,
   `tools/tests/heavy.sh`), uses every CPU (`CIV3R_JOBS`) at nice 19, and makes the next
   run wait. Don't work around the lock, and don't start heavy work detached from your
   session (`setsid`, `nohup`, `systemd-run`).
@@ -140,12 +140,12 @@ without a long run.
 - **The benchmark save:** copy `saves/benchmark_civ3complete.SAV` to
   `<overlay>/Conquests/Saves/Bench/bench.SAV` and write `<overlay>/Conquests/conquests.ini`
   as `[Conquests]` / `Latest Save=C:\Civ3\Conquests\Saves\Bench\bench` (CRLF line
-  ends). The Load dialog then opens on it, as in `tools/tests/golden.sh`: click 287 425
+  ends). The Load dialog then opens on it, as in the golden master's sessions: click 287 425
   twice, then 622 557, then 726 232.
 - **Driving the game interactively** (`docs/ARCHITECTURE.md`, "Testing aids"):
   - Start it in the background with `CIV3R_DETERMINISTIC=1 CIV3R_CONTROL=<scratch>/ctl
     CIV3R_CONTROL_LOG=<scratch>/session.txt`.
-  - Send steps with `tools/control.py -s <scratch>/ctl -t 300 'click 287 425' 'wait idle'
+  - Send steps with `civ3-tester control -s <scratch>/ctl -t 300 'click 287 425' 'wait idle'
     'shot <scratch>/a.png'`, and look at each screenshot before choosing the next steps.
   - Use waits, not guessed delays: `key RETURN; wait idle` ends a turn and returns at
     the next screen that wants input. A wait past `-t` is cancelled and prints the
@@ -153,10 +153,15 @@ without a long run.
     on the end-of-game Historical Ranking).
   - Replay a session with `CIV3R_SCRIPT=@<scratch>/session.txt`; end it with `quit`.
 - **Golden master:** `CIV3R_DETERMINISTIC=1` with the `hash` script command;
-  `tools/tests/golden.sh` compares against a baseline from the same machine and hashes
-  each session's autosave (its second argument keeps the saves; compare them with
-  `tools/tests/savediff.py`). `tools/tests/golden-check.sh` runs it on a build and a
-  `-DCIV3_OVERRIDES=OFF` build (`build` and `build-off`).
+  `civ3-tester golden` prints them, to compare against a baseline from the same
+  machine, and hashes each session's autosave (its second argument keeps the saves;
+  compare them with `civ3-tester savediff`). `civ3-tester golden check` plays a build
+  tree's `Civ3Remaster` and `Civ3RemasterWithout` (or a `build` and a
+  `-DCIV3_OVERRIDES=OFF` `build-off`) side by side and compares them.
+- **`civ3-tester`** comes from `cargo build --release --locked -p civ3-tester
+  --manifest-path tools/tester/Cargo.toml`. `tools/tests/tool.sh` runs its commands
+  around the golden master (`golden`, `savediff`, `savedebug`, `control`) without
+  building the generators.
 - **Coverage:** `tools/tests/coverage.sh <build> <out>`, on a `-DCIV3_COVERAGE=ON` build,
   lists what the golden master's sessions run and the hand-written functions they miss.
 - **The shadow check:** `tools/tests/shadow.sh <build> <out> <function>,...`, on a
@@ -177,7 +182,7 @@ without a long run.
   `civ3/include/civ3/override.h`, and is listed with its address in
   `civ3/overrides.toml`. A code address it passes is a `recompiled = true` entry's
   `civ3::entries::<name>`. Check each one with the tester's `overrides` suite and with
-  `tools/tests/golden-check.sh`.
+  `civ3-tester golden check`.
 - Recompiler failures show up at runtime as traps with a guest address and a host
   backtrace. The usual cause is a missed indirect-jump target, such as a switch table:
   see `resolve_switch` in `tools/tester/crates/recomp/src/cfg.rs`.

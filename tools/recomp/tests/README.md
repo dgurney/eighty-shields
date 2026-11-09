@@ -355,7 +355,7 @@ every run, including filtered runs.
 ## Real values
 
 What the generators give a function is checked against what real games
-give it (`ranges.py`): `tools/tests/ranges.sh` plays the golden master's
+give it (`crates/gen-checks/src/ranges.rs`): `tools/tests/ranges.sh` plays the golden master's
 sessions on a shadow build (`-DCIV3_SHADOW=ON`, every hand-written call of
 which goes through `civ3/state/shadow.cpp`) with `CIV3R_RANGES`, which
 records at each call of a hand-written function its registers eax, ecx and
@@ -366,7 +366,7 @@ tester set for it, and at each value hash and every 200000 calls (up to
 an element of an array in one (`players[]`), or an object elsewhere that
 the walk reaches (`units[]`, `scenario.map.tiles[]`,
 `scenario.buildings[]`). The sessions' records are merged into
-`tools/recomp/data/ranges.json`, the values of the user's own
+`tools/recomp/data/ranges.bin` (`recomp ranges merge`), the values of the user's own
 runs, nothing of the game's files:
 
 ```sh
@@ -395,7 +395,7 @@ group's by input, apart for the random states and the edge states, and
 fails their tests.
 
 When placing only some fields of a record array, give `place_strided` or
-`place_records` its base in `ranges.json` (`base="scenario.worker_jobs[]"`,
+`place_records` its base in the record (`base="scenario.worker_jobs[]"`,
 for example). An unused record address can coincide with another
 allocation; the base keeps the check from combining their fields.
 

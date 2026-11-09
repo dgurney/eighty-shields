@@ -1,6 +1,5 @@
-//! The record of real games' values and the check against it (RealValues in unit.py). The
-//! record's merge is Python's still (ranges.py, which writes ranges.bin); a test's record
-//! here is one session's, in the file's format.
+//! The record of real games' values and the check against it (RealValues in unit.py). A
+//! test's record here is one session's, in the file's format.
 
 use super::*;
 use civ3_gen::harness::{DATA, game_place};

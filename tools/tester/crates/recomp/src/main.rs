@@ -5,7 +5,7 @@
 //!
 //! `recomp report` is the readable source's progress report, `recomp audit` the
 //! stack audit's, `recomp heap-audit` the heap audit's, `recomp value-coverage` what
-//! the value hash leaves out, `recomp handwritten-sources <repo>` the hand-written
+//! the value hash leaves out, `recomp ranges` the record of real games' values, `recomp handwritten-sources <repo>` the hand-written
 //! code's files, a line each, `recomp dump-programs` and `lift-tests` what the
 //! tester asks of the recompiler by file, `recomp trim-ghidra` the metadata of a
 //! Ghidra export, and `recomp dump <file>` any of the binary files as text.
@@ -18,7 +18,7 @@ use civ3_recomp::overrides::{self, Overrides};
 use civ3_recomp::pe::Image;
 use civ3_recomp::util::{RecompileError, Res, basename, read_file, read_text};
 use civ3_recomp::{
-    audit, cache, heap_audit, libraries, registers, report, testlift, value_coverage,
+    audit, cache, heap_audit, libraries, ranges, registers, report, testlift, value_coverage,
 };
 use md5::{Digest, Md5};
 use std::time::Instant;
@@ -243,6 +243,8 @@ usage: recomp --input <pe> --metadata <meta> --prefix <prefix> --out <dir> [--ov
        recomp audit <exe> <logs> [--markdown <file>] [--out <file>] [--kept <file>]
        recomp heap-audit <exe> <logs> [--markdown <file>] [--out <file>]
        recomp value-coverage <exe> <dir> [--out <file>] [--top N]
+       recomp ranges probes <exe>
+       recomp ranges merge [--out <file>] <session>...
        recomp handwritten-sources <repo>
        recomp dump-programs <game dir> <out>
        recomp lift-tests <request> <response> [-j N]
@@ -261,6 +263,7 @@ fn main() {
         Some("audit") => audit::main(rest),
         Some("heap-audit") => heap_audit::main(rest),
         Some("value-coverage") => value_coverage::main(rest),
+        Some("ranges") => ranges::main(rest),
         Some("handwritten-sources") if rest.len() == 1 => {
             println!("{}", overrides::sources(&rest[0]).join("\n"));
             0

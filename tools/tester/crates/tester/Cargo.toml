@@ -11,6 +11,7 @@ path = "src/main.rs"
 
 [dependencies]
 civ3-engine.workspace = true
+civ3-golden.workspace = true
 civ3-gen.workspace = true
 civ3-gen-checks.workspace = true
 civ3-gen-config.workspace = true

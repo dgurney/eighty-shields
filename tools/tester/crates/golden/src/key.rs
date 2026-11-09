@@ -1,0 +1,121 @@
+//! The key of a session's logs in the stack audit (tools/tests/stack-audit.sh): a hash
+//! of everything they depend on, so that the audit, which takes long, can take them
+//! from an earlier run whose key was the same.
+//!
+//! The results depend on the game the build plays and on what plays and hashes it:
+//! - the build's executable without its debug information (and build ID, which hashes
+//!   that information too), which a change to code that the build does not compile
+//!   leaves as it was;
+//! - the install: its executables, and the size and time of every other file;
+//! - the mode, a string: the audits' poison options;
+//! - the other files that play the sessions, the given ones;
+//! - the shared libraries the executable loads (SDL and FreeType draw what the memory
+//!   hashes see, libm computes) and the CPU's features, which pick their code;
+//! - the session's own definition and the files it names.
+
+use crate::save::sha256;
+use std::path::Path;
+use std::process::Command;
+
+fn file_hash(path: &Path) -> Result<String, String> {
+    std::fs::read(path).map(|d| sha256(&d)).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+fn output(cmd: &mut Command) -> Option<String> {
+    let out = cmd.output().ok()?;
+    out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// The executable's hash without its debug information.
+fn code_hash(exe: &Path, work: &Path) -> Result<String, String> {
+    let stripped = work.join("stripped-for-key");
+    let ok = Command::new("objcopy")
+        .args(["--strip-debug", "--remove-section=.note.gnu.build-id"])
+        .arg(exe)
+        .arg(&stripped)
+        .status()
+        .is_ok_and(|s| s.success())
+        // macOS: the debug information is in the objects, the symbols that point
+        // there in the executable.
+        || Command::new("strip").arg("-S").arg("-o").arg(&stripped).arg(exe).status().is_ok_and(|s| s.success());
+    if !ok {
+        return Err(format!("cannot strip {}", exe.display()));
+    }
+    let hash = file_hash(&stripped);
+    let _ = std::fs::remove_file(&stripped);
+    hash
+}
+
+fn libraries(exe: &Path) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    if let Some(ldd) = output(Command::new("ldd").arg(exe)) {
+        for line in ldd.lines() {
+            let path = line.split("=>").nth(1).unwrap_or(line).split_whitespace().next().unwrap_or("");
+            if path.starts_with('/') {
+                found.push(path.to_owned());
+            }
+        }
+    } else if let Some(otool) = output(Command::new("otool").arg("-L").arg(exe)) {
+        found.extend(otool.lines().skip(1).filter_map(|l| l.split_whitespace().next()).filter(|p| p.starts_with('/')).map(str::to_owned));
+    }
+    found.sort();
+    found.dedup();
+    found
+}
+
+fn cpu_features() -> String {
+    if let Ok(info) = std::fs::read_to_string("/proc/cpuinfo") {
+        return info.lines().find(|l| l.starts_with("flags") || l.starts_with("Features")).unwrap_or("").trim().to_owned();
+    }
+    output(Command::new("sysctl").args(["-n", "machdep.cpu.brand_string", "hw.optional"])).unwrap_or_default()
+}
+
+fn walk(dir: &Path, root: &Path, lines: &mut Vec<String>) -> Result<(), String> {
+    let mut entries: Vec<_> = std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?.flatten().map(|e| e.path()).collect();
+    entries.sort();
+    for p in entries {
+        let md = std::fs::metadata(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+        if md.is_dir() {
+            walk(&p, root, lines)?;
+            continue;
+        }
+        let rel = p.strip_prefix(root).unwrap().display().to_string();
+        let lower = rel.to_lowercase();
+        if lower.ends_with(".exe") || lower.ends_with(".dll") {
+            lines.push(format!("install {rel} {}", file_hash(&p)?));
+        } else {
+            let modified = md.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos());
+            lines.push(format!("install {rel} {} {modified}", md.len()));
+        }
+    }
+    Ok(())
+}
+
+/// A key per line of `listing` (each as `--list` prints a session: its name, the files
+/// its results depend on, its definition, tab-separated), printed as "<name> <key>".
+pub fn sessions(build: &Path, install: &Path, mode: &str, listing: &Path, files: &[String], repo: &Path, work: &Path) -> Result<(), String> {
+    let exe = build.join("Civ3Remaster");
+    let mut common = vec!["audit session 2".to_owned(), format!("mode={mode}"), format!("code {}", code_hash(&exe, work)?)];
+    walk(install, install, &mut common)?;
+    for f in files {
+        // By its place in the repository, so that other checkouts' keys are the same.
+        let rel = Path::new(f).strip_prefix(repo).unwrap_or(Path::new(f));
+        common.push(format!("{} {}", rel.display(), file_hash(Path::new(f))?));
+    }
+    for lib in libraries(&exe) {
+        common.push(format!("library {lib} {}", file_hash(Path::new(&lib))?));
+    }
+    common.push(format!("cpu {}", cpu_features()));
+    let text = std::fs::read_to_string(listing).map_err(|e| format!("{}: {e}", listing.display()))?;
+    for line in text.lines() {
+        let mut fields = line.split('\t');
+        let name = fields.next().unwrap_or_default();
+        let mut lines = common.clone();
+        lines.push(format!("session {line}"));
+        for f in fields.next().unwrap_or_default().split_whitespace() {
+            lines.push(format!("file {f} {}", file_hash(&repo.join(f))?));
+        }
+        println!("{name} {}", sha256(lines.join("\n").as_bytes()));
+    }
+    Ok(())
+}

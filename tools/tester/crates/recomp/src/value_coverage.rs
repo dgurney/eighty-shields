@@ -6,7 +6,7 @@
 //! recomp value-coverage ../game_gog/Conquests/Civ3Conquests.exe <dir> [--out out.bin] [--top 40]
 //! ```
 //!
-//! <dir> is golden.sh's VALUE_COVERAGE_DIR from a stack audit build with the heap
+//! <dir> is `civ3-tester golden`'s VALUE_COVERAGE_DIR from a stack audit build with the heap
 //! audit on (HEAP_AUDIT_DIR), a directory per session with each hash's memory
 //! (<n>_memory.bin, CIV3R_STATE_DUMP), the walk's bytes (<n>_covered.txt) and the
 //! live heap blocks (<n>_blocks.txt, CIV3R_VALUE_COVERAGE) with the C runtime's

@@ -37,7 +37,7 @@ over the sessions below, with the static candidates beside it.
 `-DCIV3_STACK_AUDIT=ON -DCIV3_OVERRIDES=OFF`, so that the original's code alone
 writes and reads:
 
-- `tools/tests/golden.sh`'s sessions (`tools/tests/golden-sessions.sh`),
+- the golden master's sessions (`tools/tests/golden-sessions.txt`),
   `menus` among them: a new game on a tiny map through the setup screens, a
   few turns with the city screen, the advisors and the Civilopedia, the
   preferences, retiring through the end-of-game screens, and the Hall of
@@ -54,22 +54,22 @@ tools/tests/recomp.sh audit game_gog/Conquests/Civ3Conquests.exe /tmp/audit \
 ```
 
 writes the tables. On 24 cores the runs take about 9 minutes;
-`golden.sh`'s doomstacked session alone takes 3, and 26 seconds on a build
+the doomstacked session alone takes 3, and 26 seconds on a build
 without the audit. `stack-audit.sh` keeps
 each session's logs, saves and golden-master hashes in
 `~/.cache/civ3-remaster/audit`, by a hash of what that session depends on
-(`tools/tests/golden_key.py --sessions`), and gives the kept ones of a
+(`tools/tester/crates/golden/src/key.rs`), and gives the kept ones of a
 session whose key is unchanged instead of playing it. Every key has the
 audit build's executable without its debug information, the install, the
 poison options (and `GOLDEN_UNSET`), the system libraries, the CPU and
 `stack-audit.sh`; then a session's own definition and the files it names:
-for `golden.sh`'s, the line that `golden.sh --list` prints of it (its
-arguments in `golden-sessions.sh`: its script, save, autosaves and the
-rest, expanded) with `golden.sh` itself, which sets up the overlays and
-plays and hashes the sessions, `savediff.py` and the saves it plays; for `load-<save>`, the save. A session or a save
-added plays that one alone; a change to `golden.sh` or `stack-audit.sh`
+for the golden master's, the line that `civ3-tester golden list` prints of it (its
+arguments in `golden-sessions.txt`: its script, save, autosaves and the
+rest, expanded) with the code that sets up the overlays and
+plays and hashes the sessions (`crates/golden/src/play.rs`, `save.rs`) and the saves it plays; for `load-<save>`, the save. A session or a save
+added plays that one alone; a change to that code or `stack-audit.sh`
 plays all of them, which keeps every key covering the code that sets a
-session up, whereas `golden-sessions.sh` holds nothing but the sessions'
+session up, whereas `golden-sessions.txt` holds nothing but the sessions'
 definitions, each of which only its own key covers. An entry is written
 whole or not at all, and those used by the last 8 runs stay (each run
 lists its keys in `runs/`).
@@ -172,12 +172,12 @@ The date's 63 bytes are the tail of its text:
 the formatter writes the text and reads it as a string, so nothing reads
 past its terminator, and the only code that touches the GAME's date's text is the copy from the temporary; the rest reads its fields at
 +0x5c and +0x68. To see that a load changes nothing either (#131), every DATE
-record of the five saves that `golden.sh` loads had the bytes after its
+record of the five saves that the golden master loads had the bytes after its
 text's terminator rewritten (0xa5, 0x00, 0xff, seeded random bytes, and
-addresses), and all of `golden.sh`'s sessions played over them
+addresses), and all of its sessions played over them
 on a `-DCIV3_OVERRIDES=OFF` build, against the same saves
 uncompressed but not rewritten. Every session played the same, with the same
-value hashes and the same autosaves but for those bytes (`savediff.py
+value hashes and the same autosaves but for those bytes (`civ3-tester savediff
 --unset`); the state hashes, which cover the loaded bytes, differ. So the
 date's reads are don't-care: no reads of dead stack matter.
 

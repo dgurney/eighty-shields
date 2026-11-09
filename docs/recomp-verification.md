@@ -271,7 +271,7 @@ Fixes 1-7 and 24 came from the tests, 8-23 and 25 from a code review, 26-28
 from the NaN tests added for ARM64 hosts. Each fix was confirmed by re-running
 the tests (the repro tests fail with the original lifter and runtime and pass
 with the fixes), and the full game rebuilds with the final lifter. The
-golden-master check (`tools/tests/golden.sh`) gives the same hashes before and
+golden-master check (`civ3-tester golden`) gives the same hashes before and
 after fixes 8-28, and a headless session on the final
 build loads the benchmark save, opens every advisor (F1-F11) and plays five
 turns without a trap.

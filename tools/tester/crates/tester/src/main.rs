@@ -7,12 +7,12 @@ mod assumptions;
 mod conv;
 mod coverage;
 mod cxx;
-mod heavy;
 mod report;
 mod selfcheck;
 mod work;
 
 use civ3_gen::build::{self, Options};
+use civ3_golden::heavy;
 use civ3_gen::cli::OverridesSuite;
 use civ3_gen::harness as h;
 use civ3_gen_core::registry::Module;
@@ -45,7 +45,8 @@ const USAGE: &str = "usage: civ3-tester [--game DIR] [--build-dir DIR] [--suites
                    [--fill-traces N] [--long] [--keep-specs [REGEX]] [--again] [-v]
        civ3-tester selfcheck [--game DIR] [--build-dir DIR] [-j N] [--long] [-v]
        civ3-tester assumptions [--game DIR] [--limit N]
-       civ3-tester replay <spec> <shared object> [max failures printed per test]";
+       civ3-tester replay <spec> <shared object> [max failures printed per test]
+       civ3-tester golden ... | savediff ... | savedebug ... | control ...";
 
 pub struct Args {
     pub game: PathBuf,
@@ -247,6 +248,9 @@ fn replay(argv: &[String]) -> i32 {
 
 fn main() {
     let argv: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(code) = civ3_golden::command(&argv) {
+        std::process::exit(code);
+    }
     match argv.first().map(String::as_str) {
         Some("replay") => std::process::exit(replay(&argv[1..])),
         Some("selfcheck") => std::process::exit(run(&argv[1..], true)),

@@ -168,7 +168,7 @@ impl Bits<'_> {
     }
 }
 
-/// savediff.explode: a binary-mode DCL stream's bytes, or None where Python's
+/// A binary-mode DCL stream's bytes, or None where Python's
 /// raises ValueError.
 pub fn explode(data: &[u8]) -> Option<Vec<u8>> {
     if data.len() < 2 || data[0] != 0 || !(4..=6).contains(&data[1]) {

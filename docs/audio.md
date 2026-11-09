@@ -307,7 +307,7 @@ small numpy scripts against independent `ffmpeg` decodes of the same files.
 * **No audio device.** With `SDL_AUDIO_DRIVER=nonexistent`, Initialize logs
   the error and returns 3; the exe makes no further sound calls and the
   game plays normally.
-* **Determinism.** `tools/tests/golden.sh` run twice gives identical hashes.
+* **Determinism.** `civ3-tester golden` run twice gives identical hashes.
 
 ## Known gaps
 

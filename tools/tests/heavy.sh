@@ -1,5 +1,5 @@
-# The machine's lock for heavy work (tools/recomp/tests/heavy.py), sourced
-# by each script that runs the game's sessions, before anything else it
+# The machine's lock for heavy work (tools/tester/crates/golden/src/heavy.rs),
+# sourced by each script that runs the game's sessions, before anything else it
 # does: the script runs again under the lock, at the lowest priority, unless
 # it already holds it (a script another one runs). One heavy run at a time
 # takes every CPU; another waits for it.
@@ -12,7 +12,7 @@
 civ3r_jobs=${CIV3R_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}
 
 if [[ ${CIV3R_HEAVY_PID:-} != "$$" ]]; then
-	exec python3 "$repo/tools/recomp/tests/heavy.py" "$(basename "$0") $*" -- "$BASH" "$0" "$@"
+	exec "$repo/tools/tests/tool.sh" golden lock "$(basename "$0") $*" -- "$BASH" "$0" "$@"
 fi
 
 limit_jobs() {

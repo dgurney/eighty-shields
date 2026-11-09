@@ -110,7 +110,7 @@ example), as `hle/src/autotest.cpp` does for the `.data` section.
     calls use aligned counters.
 
   ARM64 runs natively on Apple silicon under macOS (16 KiB pages): the unit
-  tests, among them `guest_test`, pass; `golden.sh` gives the same hashes on
+  tests, among them `guest_test`, pass; `civ3-tester golden` gives the same hashes on
   every run and with `-DCIV3_OVERRIDES=OFF`; and the game plays the benchmark
   save for several turns, saving and autosaving, with its threads and timers
   running in real time as well as deterministically. The runtime rounds guest
@@ -121,7 +121,7 @@ example), as `hle/src/autotest.cpp` does for the `.data` section.
   Before that, ARM64 had run on aarch64 Linux under qemu-user only
   (`tools/tests/container.sh arm64 ...`, Fedora 45 containers): `guest_test`,
   the recompiler's difftest (without the x87 tests in which Unicorn is
-  wrong, `tools/recomp/tests/README.md`) and `golden.sh`, whose hashes
+  wrong, `tools/recomp/tests/README.md`) and the golden master, whose hashes
   match x86-64's, also on a CPU without LSE and LSE2 (`QEMU_CPU=cortex-a72`).
   The recompiler's x86 decoder is iced-x86 1.21.0 (pinned in
   `tools/tester/Cargo.toml`). qemu-user on an x86-64 host keeps x86's
@@ -384,21 +384,24 @@ difference can be bisected against. Every override is checked twice:
 - `tools/recomp/tests`' `overrides` suite runs the hand-written function
   and the recompiled original from the same states against the original
   code under Unicorn (`tools/recomp/tests/README.md`);
-- `tools/tests/golden.sh` gives the same hashes and saved games with
+- `civ3-tester golden` gives the same hashes and saved games with
   overrides on and off (or against a baseline from before the override), on
-  the same machine. `tools/tests/golden-check.sh` brings the builds with and
-  without overrides of one source tree up to date, plays each one's sessions as soon as it is built and compares them:
-  the value hashes ("Testing aids") and the saves without the bytes the game
-  never set (`docs/re/heap.md`). A build whose executable, install and the
-  rest that its results depend on are as in an earlier check takes that
-  check's results (`tools/tests/golden_key.py`), as a build without
-  overrides does after a change to hand-written code alone.
+  the same machine. `civ3-tester golden check [<build>]` brings a build tree's
+  `Civ3Remaster` and `Civ3RemasterWithout` up to date, plays each one's sessions
+  side by side and compares them: the value hashes and screen hashes ("Testing
+  aids") and the saves without the bytes the game never set (`docs/re/heap.md`).
+  `Civ3RemasterWithout`, which `ninja` builds only when named, shares with the
+  game every object that doesn't depend on the overrides: the generated code of
+  the functions not replaced (`recomp` writes them apart from the originals and
+  the thunks, `tools/tester/crates/recomp/src/emit.rs`), jgl's, the HLE's and the
+  platform's. Two trees, one with `-DCIV3_OVERRIDES=OFF`, can be named instead:
+  `civ3-tester golden check <build> <build-off>`.
 
 The finished program keeps only the original's game logic, not its memory,
 so a change must give the same value hashes and saves, and the memory
 hashes and `CIV3R_STATE_DUMP` are aids for finding where two runs differ.
-`golden-check.sh` reports a pair whose memory hashes differ, and with
-`GOLDEN_BY=memory` compares them and the whole saves too, and fails a pair
+The memory hashes aren't computed unless asked for: `golden check --by-memory`
+compares them and the whole saves too, and fails a pair
 whose memory and value hashes disagree: the check for a change that should
 leave memory as it was. The switch came with #102: hand-written code no
 longer keeps the bytes of the original's frames that only don't-care reads
@@ -972,7 +975,7 @@ functions and sites.
 - `CIV3R_CONTROL=<path>` takes steps from a Unix socket, one per line, and
   answers each when it is done (`ok [result]` or `error: ...`), so an agent
   can look at a screenshot and decide what to do next in the same session.
-  `tools/control.py -s <path> -t <s> 'click 1 2' 'wait idle' 'shot /tmp/a.png'`
+  `civ3-tester control -s <path> -t <s> 'click 1 2' 'wait idle' 'shot /tmp/a.png'`
   sends steps and prints the answers. Past its time limit (wall clock, 300 s
   by default) it sends `cancel`, which ends the running wait (the wait fails
   with the game's state). It gives up if the game doesn't answer even that.
@@ -990,11 +993,16 @@ functions and sites.
   still work. On macOS its windows can't take Metal, so it presents with
   SDL_Renderer's software driver; `pshot` of the Metal path needs a real
   window.
-- On Windows there is no `CIV3R_CONTROL` (Python has no Unix sockets there,
-  so `tools/control.py` couldn't connect); `CIV3R_SCRIPT` works.
+- On Windows there is no `CIV3R_CONTROL`; `CIV3R_SCRIPT` works.
 - macOS limits Unix socket paths to 103 bytes (Linux to 107), so a
   `CIV3R_CONTROL` socket in a deep temporary directory is refused at startup;
   a relative path works (the socket is made in the working directory).
+- `CIV3R_HEADLESS=1` makes no presenter, so no GPU device or software renderer:
+  a test run that shows nothing. The game draws into the screen's memory as ever,
+  which is what `hash` and `shot` read; `pshot` has nothing to capture.
+  `CIV3R_NO_MEMORY_HASH=1` leaves the memory hash out of `hash`, a debugging aid
+  that takes a large part of a short session. `civ3-tester golden` sets both,
+  the second unless `--memory` asks for those hashes.
 - `CIV3R_OVERLAY=<dir>` sends every file the game writes (saves, autosaves,
   `conquests.ini`, its temporary files) to `<dir>` instead of the install, so
   tests never modify the install and each run starts from the same files.
@@ -1019,7 +1027,7 @@ functions and sites.
   save holds, so that the golden master can check the interface's code
   (#240). Its text is drawn with FreeType, so it is of one machine and its
   library versions, as the memory hashes are.
-  `tools/tests/golden.sh` replays sessions this way (golden-master testing,
+  `civ3-tester golden` replays sessions this way (golden-master testing,
   see `docs/ROADMAP.md`): an AI turn of the benchmark and of a war of large
   stacks, a new game from Quick Start with the city screen, the path search
   of idle automated workers, a win and a defeat with the end-of-game screens,
@@ -1039,30 +1047,30 @@ functions and sites.
   main screen's controls that the others don't use: a unit's button, the
   status panel, a tile's info and the upgrade of all units (`interface`). It hashes the game's autosaves too, and the Hall of Fame's high
   scores and the campaigns' record that a session leaves, from empty files that hide
-  the install's. The sessions are defined in `tools/tests/golden-sessions.sh`;
-  `golden.sh --sessions=<session>,...` plays only those, and `--list` prints each
-  one's definition and the files it depends on. `tools/tests/savediff.py` shows
+  the install's. The sessions are defined in `tools/tests/golden-sessions.txt`;
+  `civ3-tester golden --sessions=<session>,...` plays only those, and `golden list`
+  prints each one's definition and the files it depends on. `civ3-tester savediff` shows
   where two such saves differ, by record,
   and leaves out the bytes the game saves without having set them with
-  `--unset`, as `golden.sh` hashes the saves with `GOLDEN_UNSET=ignore`.
+  `--unset`, as `civ3-tester golden` hashes the saves with `--unset`.
   It reads the saves the game compresses too, which it explodes.
-  `tools/tests/savedebug.py [--off] save.SAV` turns the game's debug mode on
+  `civ3-tester savedebug [--off] save.SAV` turns the game's debug mode on
   or off in a save (the game object's `debug_bits`), keeping the file it
   replaces as `save.SAV.bak`. Debug mode can create units, give
   gold and techs, add buildings to any city and work a foreign city's
   screen; its see-everything bit changes the AI's
   choices too, so a save set up in it is saved again with `--off`.
-- `tools/tests/seed-check.sh [--seeds=<n>] [--first=<k>]` checks map
+- `civ3-tester golden seeds [--seeds=<n>] [--first=<k>]` checks map
   generation beyond the golden master's six maps: it generates a map for
   each of many seeds (60 by default), each with other World Setup settings
   drawn from it, with each pair of builds with and without overrides, as
-  `golden-check.sh` pairs them, and compares the value hash after the start
+  `golden check` pairs them, and compares the value hash after the start
   and the start's autosave without its unset bytes, seed by seed.
 - `CIV3R_WATCH=1`, with `CIV3R_DETERMINISTIC=1` in a window, is for watching
   a scripted session: the virtual clock sleeps rather than run ahead of the
   host's (time it fell behind is not made up), the sound it renders plays,
   and the window's input and focus are ignored, so the session is the one it
-  replays. `golden.sh --watch[=<session>,...]` plays its sessions this way,
+  replays. `civ3-tester golden --watch[=<session>,...]` plays its sessions this way,
   one at a time, with `CIV3R_SETTINGS=<file>` (settings read from that file
   instead of `civ3remaster.ini`) holding the game at 1024x768.
 - The value hash: `hash` also logs a hash of the game's state by value
@@ -1084,14 +1092,14 @@ functions and sites.
   master's sessions (a stack audit build marks them `(unset)` in the dump),
   among them every DataIO's `last_error` and a unit's path past its length.
   `CIV3R_VALUE_DUMP=<dir>` (or `CIV3R_STATE_DUMP`) writes each hash's values
-  with their paths to `<n>_values.txt`, and `golden.sh` keeps them per
+  with their paths to `<n>_values.txt`, and `civ3-tester golden` keeps them per
   session with `VALUE_DUMP_DIR`. `CIV3R_VALUE_COVERAGE=<dir>` writes what
   each hash's walk read (`<n>_covered.txt`), the HLE's allocations
   (`<n>_hle.txt`) and, in a stack audit build with the heap audit on, the C
   runtime's heap blocks (`<n>_blocks.txt`); with the memory dumps,
   `recomp value-coverage` lists what changes between hashes that
   the walk leaves out, by heap allocation site, global or page
-  (`golden.sh`'s `VALUE_COVERAGE_DIR` runs the sessions so). What the views
+  (its `VALUE_COVERAGE_DIR` runs the sessions so). What the views
   don't declare is not in it:
   of the exe's data (0x00680000 to 0x00cd0b04) it walks the game object
   (0x00a52658, 0x518 bytes), the unit and city lists (0x00a52e80 and
@@ -1175,7 +1183,7 @@ functions and sites.
   runs. A call counts where it reaches `civ3_<name>`: calls, tail jumps and
   indirect calls alike. The counters are host memory, so the golden master
   gives the same hashes and saves with them. With `COVERAGE_DIR` set,
-  `golden.sh` keeps each session's counts there as `<session>.tsv`;
+  `civ3-tester golden` keeps each session's counts there as `<session>.tsv`;
   `tools/tests/coverage.sh <build> <out>` does that and runs the progress
   report with them (`--coverage`, "Toward readable source"), which sums up
   what the sessions run: functions and instruction bytes reached by area and
@@ -1204,7 +1212,7 @@ functions and sites.
   an original's run the callees run as they are. `CIV3R_SHADOW_LOG=<file>`
   takes a line per call that differs, with its bytes and registers, and a
   summary by function at exit; `CIV3R_SHADOW_LIMIT=<n>` compares n calls of
-  each at most (1000). With `SHADOW_DIR` set, `golden.sh` keeps each
+  each at most (1000). With `SHADOW_DIR` set, `civ3-tester golden` keeps each
   session's report there as `<session>.txt`; `tools/tests/shadow.sh <build>
   <out> <function>,... [--sessions=...]` does that, sums up the reports
   and fails where a call differs. Where the `overrides` suite's states are

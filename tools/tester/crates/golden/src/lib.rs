@@ -1,0 +1,321 @@
+//! The golden master (docs/ARCHITECTURE.md, "Testing aids") and the tools around saved
+//! games and a running game: `civ3-golden`, and the same commands in `civ3-tester`.
+
+pub mod check;
+#[cfg(unix)]
+pub mod control;
+pub mod heavy;
+pub mod key;
+pub mod play;
+pub mod save;
+pub mod seeds;
+pub mod sessions;
+
+use play::{Job, LogDirs, Options};
+use std::path::{Path, PathBuf};
+
+pub const USAGE: &str = "usage: <tool> golden [--watch[=<session>,...]] [--sessions=<session>,...] [--memory] [--unset] [build dir [save dir]]
+           golden list
+           golden check [--by-memory] [--sessions=<session>,...] [--no-build] [--keep=<dir>] [<build> | <build with overrides> <build without>...]
+           golden seeds [--seeds=<n>] [--first=<k>] [<build> | <build with overrides> <build without>...]
+           golden key <build> <install> <mode> <listing> [<file>...]
+           golden lock <what> -- <command>...
+       <tool> savediff [-v] [--unset] a.SAV b.SAV
+       <tool> savediff --hash [--unset] a.SAV
+       <tool> savedebug [--off] save.SAV
+       <tool> control [-s SOCKET] [-t SECONDS] [step...]";
+
+pub fn repo_root() -> PathBuf {
+    match std::env::var_os("CIV3_REPO") {
+        Some(r) => r.into(),
+        None => Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(4).unwrap().to_owned(),
+    }
+}
+
+fn die(msg: &str) -> ! {
+    eprintln!("{msg}");
+    std::process::exit(2)
+}
+
+/// A directory for overlays that goes away when the run does.
+struct Work(PathBuf);
+
+impl Work {
+    fn new() -> Work {
+        let base = std::env::var_os("CIV3R_GOLDEN_WORK").map_or_else(std::env::temp_dir, PathBuf::from);
+        let dir = base.join(format!("civ3-golden-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap_or_else(|e| die(&format!("{}: {e}", dir.display())));
+        Work(dir)
+    }
+}
+
+impl Drop for Work {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn base_options(repo: &Path, work: &Path) -> Options {
+    Options {
+        repo: repo.to_owned(),
+        game: std::env::var_os("CIV3_DIR").map_or_else(|| repo.join("game_gog"), PathBuf::from),
+        work: work.to_owned(),
+        logs: LogDirs::from_env(),
+        jobs: heavy::jobs(),
+        ..Options::default()
+    }
+}
+
+fn absolute(p: &str) -> PathBuf {
+    std::path::absolute(p).unwrap_or_else(|e| die(&format!("{p}: {e}")))
+}
+
+fn make_dirs(logs: &LogDirs) {
+    for d in [&logs.stack_audit, &logs.heap_audit, &logs.coverage, &logs.shadow, &logs.ranges, &logs.value_dump, &logs.value_coverage].into_iter().flatten() {
+        std::fs::create_dir_all(d).unwrap_or_else(|e| die(&format!("{}: {e}", d.display())));
+    }
+}
+
+fn selected<'a>(all: &'a [sessions::Session], only: &Option<Vec<String>>) -> Vec<&'a sessions::Session> {
+    if let Some(names) = only {
+        for n in names {
+            if !all.iter().any(|s| &s.name == n) {
+                die(&format!("no session {n}"));
+            }
+        }
+    }
+    all.iter().filter(|s| only.as_ref().is_none_or(|names| names.contains(&s.name))).collect()
+}
+
+fn names_of(v: &str) -> Vec<String> {
+    v.split(',').filter(|n| !n.is_empty()).map(str::to_owned).collect()
+}
+
+fn play_cmd(argv: &[String]) -> i32 {
+    let repo = repo_root();
+    let mut only = None;
+    let (mut watch, mut memory, mut unset) = (None, false, std::env::var("GOLDEN_UNSET").is_ok_and(|v| v == "ignore"));
+    let mut positional = Vec::new();
+    for a in argv {
+        match a.as_str() {
+            "--watch" => watch = Some(None),
+            "--memory" => memory = true,
+            "--unset" => unset = true,
+            _ => {
+                if let Some(v) = a.strip_prefix("--watch=") {
+                    watch = Some(Some(names_of(v)));
+                } else if let Some(v) = a.strip_prefix("--sessions=") {
+                    only = Some(names_of(v));
+                } else if a.starts_with("--") {
+                    die(USAGE);
+                } else {
+                    positional.push(a.clone());
+                }
+            }
+        }
+    }
+    let all = sessions::load(&repo).unwrap_or_else(|e| die(&e));
+    let lock = heavy::acquire(&format!("golden {}", argv.join(" ")));
+    let build = absolute(positional.first().map_or("build", |s| s));
+    let work = Work::new();
+    let mut o = base_options(&repo, &work.0);
+    o.memory = memory;
+    o.unset = unset;
+    o.watch = watch.is_some();
+    o.keep_saves = positional.get(1).map(|p| absolute(p));
+    if o.watch {
+        o.jobs = 1;
+        if let Some(Some(names)) = &watch {
+            only = Some(names.clone());
+        }
+    }
+    make_dirs(&o.logs);
+    let chosen = selected(&all, &only);
+    let exe = build.join(check::ON);
+    let jobs: Vec<Job> = chosen.iter().map(|s| Job { exe: &exe, session: s, options: &o, tag: String::new() }).collect();
+    let reports = play::all(&jobs, o.jobs);
+    let mut failed = false;
+    for r in &reports {
+        for l in &r.lines {
+            println!("{l}");
+        }
+        if let Some(e) = &r.error {
+            eprintln!("{e}");
+            failed = true;
+        }
+    }
+    heavy::release(lock);
+    i32::from(failed)
+}
+
+fn builds_of(args: &[String]) -> Vec<PathBuf> {
+    if args.is_empty() { vec![absolute("build")] } else { args.iter().map(|b| absolute(b)).collect() }
+}
+
+/// `golden check`, by a library call for `civ3-tester all`.
+pub fn check_builds(builds: &[PathBuf], only: &Option<Vec<String>>, by_memory: bool, keep: Option<&Path>, repo: &Path) -> Result<bool, String> {
+    let pairs = check::pairs(builds)?;
+    let all = sessions::load(repo)?;
+    let work = Work::new();
+    let mut failed = false;
+    for (k, pair) in pairs.iter().enumerate() {
+        let mut o = base_options(repo, &work.0.join(k.to_string()));
+        std::fs::create_dir_all(&o.work).map_err(|e| e.to_string())?;
+        // Each build plays the install it was configured with.
+        if let Some(g) = check::cached(&builds[if builds.len() == 1 { 0 } else { 2 * k }], "CIV3_DIR") {
+            o.game = g.into();
+        }
+        make_dirs(&o.logs);
+        // A pair's own folder when there are more than one.
+        let kept = keep.map(|d| if pairs.len() == 1 { d.to_owned() } else { d.join(k.to_string()) });
+        if let Some(k) = &kept {
+            std::fs::create_dir_all(k).map_err(|e| format!("{}: {e}", k.display()))?;
+        }
+        let outcome = check::run(pair, &selected(&all, only), &o, by_memory, kept.as_deref())?;
+        failed |= outcome.failed;
+    }
+    Ok(!failed)
+}
+
+fn check_cmd(argv: &[String]) -> i32 {
+    let (mut by_memory, mut build_first) = (false, true);
+    let mut only = None;
+    let mut keep = None;
+    let mut positional = Vec::new();
+    for a in argv {
+        match a.as_str() {
+            "--by-memory" => by_memory = true,
+            "--no-build" => build_first = false,
+            _ => {
+                if let Some(v) = a.strip_prefix("--sessions=") {
+                    only = Some(names_of(v));
+                } else if let Some(v) = a.strip_prefix("--keep=") {
+                    keep = Some(absolute(v));
+                } else if a.starts_with("--") {
+                    die(USAGE);
+                } else {
+                    positional.push(a.clone());
+                }
+            }
+        }
+    }
+    let builds = builds_of(&positional);
+    if let Err(e) = check::pairs(&builds) {
+        die(&e);
+    }
+    let lock = heavy::acquire(&format!("golden check {}", argv.join(" ")));
+    let start = std::time::Instant::now();
+    let result = (if build_first { check::bring_up_to_date(&builds) } else { Ok(()) }).and_then(|()| check_builds(&builds, &only, by_memory, keep.as_deref(), &repo_root()));
+    heavy::release(lock);
+    eprintln!("ran in {:.1}s", start.elapsed().as_secs_f64());
+    match result {
+        Ok(same) => i32::from(!same),
+        Err(e) => die(&e),
+    }
+}
+
+fn seeds_cmd(argv: &[String]) -> i32 {
+    let (mut seeds, mut first) = (60, 1);
+    let mut positional = Vec::new();
+    for a in argv {
+        if let Some(v) = a.strip_prefix("--seeds=") {
+            seeds = v.parse().unwrap_or_else(|_| die(USAGE));
+        } else if let Some(v) = a.strip_prefix("--first=") {
+            first = v.parse().unwrap_or_else(|_| die(USAGE));
+        } else if a.starts_with("--") {
+            die(USAGE);
+        } else {
+            positional.push(a.clone());
+        }
+    }
+    let builds = builds_of(&positional);
+    let pairs = check::pairs(&builds).unwrap_or_else(|e| die(&e));
+    let lock = heavy::acquire(&format!("golden seeds {}", argv.join(" ")));
+    let repo = repo_root();
+    let work = Work::new();
+    let o = base_options(&repo, &work.0);
+    let same = pairs.iter().map(|p| seeds::run(p, first, seeds, &o)).fold(true, |a, b| a && b);
+    heavy::release(lock);
+    i32::from(!same)
+}
+
+fn lock_cmd(argv: &[String]) -> i32 {
+    let Some(split) = argv.iter().position(|a| a == "--") else { die(USAGE) };
+    let what = argv[..split].join(" ");
+    let [cmd, args @ ..] = &argv[split + 1..] else { die(USAGE) };
+    let lock = heavy::acquire(&what);
+    let status = std::process::Command::new(cmd).args(args).status().unwrap_or_else(|e| die(&format!("{cmd}: {e}")));
+    heavy::release(lock);
+    status.code().unwrap_or(1)
+}
+
+fn golden(argv: &[String]) -> i32 {
+    match argv.first().map(String::as_str) {
+        Some("list") => {
+            for s in sessions::load(&repo_root()).unwrap_or_else(|e| die(&e)) {
+                println!("{}", s.list_line());
+            }
+            0
+        }
+        Some("check") => check_cmd(&argv[1..]),
+        Some("seeds") => seeds_cmd(&argv[1..]),
+        Some("lock") => lock_cmd(&argv[1..]),
+        Some("key") => {
+            let [build, install, mode, listing, files @ ..] = &argv[1..] else { die(USAGE) };
+            let work = Work::new();
+            match key::sessions(Path::new(build), Path::new(install), mode, Path::new(listing), files, &repo_root(), &work.0) {
+                Ok(()) => 0,
+                Err(e) => die(&e),
+            }
+        }
+        _ => play_cmd(argv),
+    }
+}
+
+fn savediff(argv: &[String]) -> i32 {
+    let (mut verbose, mut unset, mut hash) = (false, false, false);
+    let mut files = Vec::new();
+    for a in argv {
+        match a.as_str() {
+            "-v" | "--verbose" => verbose = true,
+            "--unset" => unset = true,
+            "--hash" => hash = true,
+            _ => files.push(PathBuf::from(a)),
+        }
+    }
+    let result = match (hash, files.as_slice()) {
+        (true, [a]) => save::hash(a, unset).map(|h| {
+            println!("{h}");
+            0
+        }),
+        (false, [a, b]) => save::diff(a, b, verbose, unset),
+        _ => die(USAGE),
+    };
+    result.unwrap_or_else(|e| die(&e))
+}
+
+fn savedebug(argv: &[String]) -> i32 {
+    let (off, path) = match argv {
+        [p] => (false, p),
+        [o, p] if o == "--off" => (true, p),
+        _ => die(USAGE),
+    };
+    match save::set_debug(Path::new(path), off) {
+        Ok(()) => 0,
+        Err(e) => die(&e),
+    }
+}
+
+/// The commands of the tool, or None for one that isn't: what comes first in `argv`
+/// names them.
+pub fn command(argv: &[String]) -> Option<i32> {
+    let rest = argv.get(1..).unwrap_or(&[]);
+    match argv.first().map(String::as_str)? {
+        "golden" => Some(golden(rest)),
+        "savediff" => Some(savediff(rest)),
+        "savedebug" => Some(savedebug(rest)),
+        #[cfg(unix)]
+        "control" => Some(control::main(rest)),
+        _ => None,
+    }
+}

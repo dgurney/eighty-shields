@@ -1,5 +1,5 @@
 //! Prints tools/recomp/data/ranges.bin (or the file named) as text, every value
-//! on a line: the same lines as `ranges_pack.py --text` of ranges.json.
+//! on a line.
 
 use std::io::Write;
 

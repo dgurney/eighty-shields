@@ -101,7 +101,7 @@ other values could reach.
 ## The saves
 
 The bytes of the records that the poison changes, by record and size (a
-record's parts share its FOURCC) (`tools/tests/savediff.py`'s `UNSET`, which `--unset` leaves out):
+record's parts share its FOURCC) (`tools/tester/crates/golden/src/save.rs`'s `unset_of`, which `civ3-tester savediff --unset` leaves out):
 
 | Record (size) | Bytes of its data | The object's fields |
 |---|---|---|

@@ -14,7 +14,7 @@
 # The poisons default to stack:a5 and registers:a5. Each run's logs and saves
 # stay in <out>/clean and <out>/<poison>. Needs CIV3_DIR. Prints what
 # differs, and exits 1 if a session failed or a poisoned one saved no game
-# or one that savediff.py cannot compare.
+# or one that `savediff` cannot compare.
 # Bash reads a script as it runs it: as one command, this one is read
 # whole first, so that editing it during a run does not change the run.
 {
@@ -67,7 +67,7 @@ for p in "$@"; do
 			echo "$p: $name differs:"
 			# 1 is a difference, which this reports; anything else a failure.
 			status=0
-			python3 "$repo/tools/tests/savediff.py" "$save" "$dir/saves/$name" || status=$?
+			"$repo/tools/tests/tool.sh" savediff "$save" "$dir/saves/$name" || status=$?
 			((status == 1)) || failed=1
 		fi
 	done

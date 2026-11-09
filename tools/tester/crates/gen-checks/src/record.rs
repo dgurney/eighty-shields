@@ -1,15 +1,15 @@
-//! The record of real games' values (ranges.json's), in the format the Rust
-//! tester reads: tools/recomp/data/ranges.bin, which tools/recomp/ranges_pack.py
-//! writes where ranges.py writes the JSON, so that both stay in step. Only the
-//! values of the user's own runs: nothing of the game's files.
+//! The record of real games' values, in the format the tester reads:
+//! tools/recomp/data/ranges.bin, which `recomp ranges merge` writes
+//! (tools/tests/ranges.sh). Only the values of the user's own runs: nothing of the
+//! game's files.
 //!
 //! The file is read at once and parsed in one pass into flat lists: 32000
-//! inputs take about a millisecond, where the JSON took hundreds.
+//! inputs take about a millisecond.
 //!
 //! In order, `u` a LEB128 number, `s` a zigzag one (LEB128 of
 //! `v << 1 ^ v >> 63`), `str` a `u` index into the strings, `dims` a `u` count
-//! and that many (`s` stride, `s` count), `values` a `u` that is 0 for JSON's
-//! null, else n + 1 then n `s`:
+//! and that many (`s` stride, `s` count), `values` a `u` that is 0 for more values
+//! than the record keeps, else n + 1 then n `s`:
 //!
 //!     "CIV3RNG1"
 //!     u strings, each: u length, its UTF-8 bytes
@@ -27,10 +27,8 @@
 //!             str name, u n, u nulls, u pointers, u scalars, byte flags, then:
 //!                 1 s lo, 2 s hi, 4 values, 8 u pointees, each: str where, u n
 //!
-//! Bases, fields, functions and inputs keep ranges.json's order, its names
-//! sorted: a key the JSON has not is an absent flag, and JSON's null a value of
-//! `values`. `print` gives the file as text, as `ranges_pack.py --text` does the
-//! JSON, which is how the two are compared.
+//! Bases, fields, functions and inputs are in order, their names sorted: what one
+//! has not is an absent flag. `print` gives the file as text.
 
 use std::fmt::Write as _;
 
@@ -332,7 +330,7 @@ impl RawRecord {
         self.fields_of(b).iter().find(|f| self.str(f.name) == name)
     }
 
-    /// Every value as text: `ranges_pack.text`.
+    /// Every value as text.
     pub fn print(&self, out: &mut String) {
         let dims = |d: (u32, u32)| {
             let parts: Vec<String> = self.dims_of(d).iter().map(|(a, b)| format!("{a}:{b}")).collect();

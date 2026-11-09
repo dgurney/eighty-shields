@@ -9617,7 +9617,7 @@ globals = { map = "map-world" }
 level = "native"
 
 # Its game+0x24, the game's flags (the setup's rules), are those of the
-# recorded games (tools/recomp/data/*/ranges.json), with the victory
+# recorded games (tools/recomp/data/ranges.bin), with the victory
 # locations' 0x2000 and without, and those of a setup that allows one
 # victory or a few (each the setup's to switch), with the scientific
 # leaders and the cultural conversions (0x48000) that the recorded games
@@ -9754,7 +9754,7 @@ level = "native"
 # United Nations' election from the stubs' queue; the hotseat vote; an AI's
 # acceptance and vote; and whether the scenario has alliances. Its game+0x24,
 # the game's flags (the setup's rules), are those of the recorded games
-# (tools/recomp/data/*/ranges.json), with the victory locations' 0x2000 and
+# (tools/recomp/data/ranges.bin), with the victory locations' 0x2000 and
 # without, and those of a setup that allows one victory or a few (each the
 # setup's to switch), with the scientific leaders and the cultural
 # conversions (0x48000) that the recorded games have mostly.
@@ -14239,7 +14239,7 @@ recompiled = true
 # stack), a player's start on a reviewer's world. The shadow check compares
 # none of them but the chokepoints in the golden master's sessions, as each
 # calls the host (the busy cursor, GetTickCount, timeGetTime, the autosaves'
-# files); the sessions' value hashes and saves and tools/tests/seed-check.sh,
+# files); the sessions' value hashes and saves and `civ3-tester golden seeds`,
 # which compares the state after the start, check them in real games.
 [map_generate]
 address = 0x005eb580

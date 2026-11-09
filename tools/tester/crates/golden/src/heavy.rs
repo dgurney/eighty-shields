@@ -1,5 +1,5 @@
-//! The machine's lock for heavy work (tools/recomp/tests/heavy.py, whose file it
-//! shares, and tools/tests/heavy.sh): one run at a time holds it and uses every
+//! The machine's lock for heavy work (and tools/tests/heavy.sh, and
+//! tools/recomp/tests/heavy.py, whose file it shares): one run at a time holds it and uses every
 //! CPU, at the lowest priority; another waits for it. It is an flock, which the
 //! kernel lets go of when the last process holding it ends, however it ends.
 

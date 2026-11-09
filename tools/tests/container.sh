@@ -2,14 +2,14 @@
 # Builds and tests in a Fedora 45 container: arm64 under qemu-user (needs
 # qemu-user-static's binfmt handler), amd64 natively. Both images come from
 # the same repositories, so images built on the same day have the same
-# package versions (`rpms` lists them) and golden.sh hashes from the two
-# architectures can be compared.
+# package versions (`rpms` lists them) and the golden master's hashes from the
+# two architectures can be compared.
 #
 #   tools/tests/container.sh <arm64|amd64> image            # build the image (once)
 #   tools/tests/container.sh <arm64|amd64> rpms             # its package versions
 #   tools/tests/container.sh <arm64|amd64> guest            # guest_test (rc/guest.h's host paths)
 #   tools/tests/container.sh <arm64|amd64> difftest [args]  # python -m recomp.tests [args]
-#   tools/tests/container.sh <arm64|amd64> golden           # build the game, ctest, golden.sh
+#   tools/tests/container.sh <arm64|amd64> golden           # build the game, ctest, the golden master
 #   tools/tests/container.sh <arm64|amd64> shell
 #
 # The checkout is copied (with uncommitted changes, without what git
@@ -70,7 +70,7 @@ golden)
 	script='uv sync --project tools --frozen --extra test &&
 		cmake -S . -B /work/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCIV3_DIR=/game &&
 		ninja -C /work/build -j "$JOBS" && ctest --test-dir /work/build --output-on-failure &&
-		tools/tests/golden.sh /work/build' ;;
+		tools/tests/tool.sh golden /work/build' ;;
 shell) script='exec bash' ;;
 *)
 	echo "unknown command: $cmd" >&2

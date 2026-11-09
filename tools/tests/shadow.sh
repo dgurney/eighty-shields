@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Runs golden.sh's sessions on a build configured with -DCIV3_SHADOW=ON
+# Runs the golden master's sessions on a build configured with -DCIV3_SHADOW=ON
 # (docs/ARCHITECTURE.md, "Testing aids", the shadow check) with the
 # hand-written functions it names compared with their originals at each
 # call, in the states the sessions reach: each session's report is kept as
-# <out>/<session>.txt, golden.sh's hashes as <out>/golden.hashes (a shadow
+# <out>/<session>.txt, their hashes as <out>/golden.hashes (a shadow
 # build's are those of the same build without it, as the hand-written
 # functions' outcomes are what the game goes on with), and a summary by
 # function is printed. Fails where a call differs or where only the
@@ -11,8 +11,8 @@
 #   tools/tests/shadow.sh <build> <out> <function>[,<function>...] [--sessions=<session>,...]
 #
 # `all` compares every hand-written function, which snapshots the game's
-# memory at every call of each: slow. Needs CIV3_DIR, as golden.sh: the
-# install the build was made from.
+# memory at every call of each: slow. Needs CIV3_DIR: the install the build
+# was made from.
 # Bash reads a script as it runs it: as one command, this one is read
 # whole first, so that editing it during a run does not change the run.
 {
@@ -33,7 +33,7 @@ mkdir -p "$out"
 out=$(cd "$out" && pwd)
 rm -f "$out"/*.txt
 CIV3_DIR=$CIV3_DIR CIV3R_SHADOW=$names SHADOW_DIR=$out \
-	"$repo/tools/tests/golden.sh" "${sessions[@]}" "$build" >"$out/golden.out"
+	"$repo/tools/tests/tool.sh" golden "${sessions[@]}" "$build" >"$out/golden.out"
 mv "$out/golden.out" "$out/golden.hashes"
 # The summaries of the sessions, by function: same, differ, not compared
 # for host calls, only the original calls the host, not compared for growth.

@@ -1,0 +1,473 @@
+//! The record of real games' values (the tester's README, "Real values"):
+//! tools/tests/ranges.sh plays the golden master's sessions on a shadow build with
+//! CIV3R_RANGES, each of which writes what it saw (civ3/state/value_hash.cpp), and
+//! `recomp ranges merge` sums them into tools/recomp/data/ranges.bin, whose format
+//! crates/gen-checks/src/record.rs says and reads. `recomp ranges probes` lists the
+//! globals each session records beside a function's arguments.
+
+use crate::overrides;
+use crate::pe::Image;
+use crate::util::{RecompileError, Res, data_dir, repo_root};
+use std::collections::BTreeMap;
+
+const MAGIC: &[u8; 8] = b"CIV3RNG1";
+const GENERATED: &str = "tools/tests/ranges.sh (recomp ranges merge): the golden master's sessions' values of the hand-written functions' inputs";
+
+/// A bound of a field: as a session wrote it, an integer or a float. A float that
+/// prints as an integer stays one, as the record has always held it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Num {
+    Int(i64),
+    Float(f64),
+}
+
+impl Num {
+    fn parse(text: &str) -> Res<Num> {
+        if let Ok(v) = text.parse::<i64>() {
+            return Ok(Num::Int(v));
+        }
+        text.parse::<f64>().map(Num::Float).map_err(|_| RecompileError(format!("{text} is no number")))
+    }
+
+    fn value(self) -> f64 {
+        match self {
+            Num::Int(v) => v as f64,
+            Num::Float(v) => v,
+        }
+    }
+
+    // On a tie the one already held stays.
+    fn min(self, other: Num) -> Num {
+        if other.value() < self.value() { other } else { self }
+    }
+
+    fn max(self, other: Num) -> Num {
+        if other.value() > self.value() { other } else { self }
+    }
+}
+
+/// None is more of them than the record keeps.
+type Values = Option<Vec<i64>>;
+
+fn merge_values(a: &Values, b: &Values) -> Values {
+    let (a, b) = (a.as_ref()?, b.as_ref()?);
+    let mut v: Vec<i64> = a.iter().chain(b).copied().collect();
+    v.sort_unstable();
+    v.dedup();
+    (v.len() <= 16).then_some(v)
+}
+
+type Dims = Vec<(i64, i64)>;
+
+fn merge_dims(into: &mut Dims, b: &Dims) {
+    for (k, (stride, count)) in b.iter().enumerate() {
+        match into.get_mut(k) {
+            Some(d) => d.1 = d.1.max(*count),
+            None => into.push((*stride, *count)),
+        }
+    }
+}
+
+#[derive(Default)]
+struct Field {
+    kind: u8,
+    size: i64,
+    offset: i64,
+    dims: Dims,
+    n: u64,
+    addresses: Option<u64>,
+    nulls: Option<u64>,
+    nans: Option<u64>,
+    lo: Option<Num>,
+    hi: Option<Num>,
+    values: Option<Values>,
+}
+
+#[derive(Default)]
+struct Base {
+    kind: u8,
+    parent: String,
+    addr: i64,
+    size: i64,
+    offset: i64,
+    n: u64,
+    dims: Dims,
+    fields: BTreeMap<String, Field>,
+}
+
+#[derive(Default)]
+struct Input {
+    n: u64,
+    nulls: u64,
+    pointers: u64,
+    scalars: u64,
+    lo: Option<i64>,
+    hi: Option<i64>,
+    values: Option<Values>,
+    pointees: BTreeMap<String, u64>,
+}
+
+#[derive(Default)]
+struct Function {
+    calls: u64,
+    inputs: BTreeMap<String, Input>,
+}
+
+#[derive(Default)]
+struct Record {
+    walks: u64,
+    calls: u64,
+    sessions: u64,
+    bases: BTreeMap<String, Base>,
+    functions: BTreeMap<String, Function>,
+}
+
+fn number<T: std::str::FromStr>(text: &str) -> Res<T> {
+    text.parse().map_err(|_| RecompileError(format!("{text} is no number")))
+}
+
+fn dims_of(text: &str) -> Res<Dims> {
+    if text == "-" {
+        return Ok(Dims::new());
+    }
+    text.split(',')
+        .map(|d| {
+            let (s, c) = d.split_once(':').ok_or_else(|| RecompileError(format!("{d} is no dimension")))?;
+            Ok((number(s)?, number(c)?))
+        })
+        .collect()
+}
+
+fn values_of(text: &str) -> Res<Values> {
+    match text {
+        "*" => Ok(None),
+        "-" => Ok(Some(Vec::new())),
+        _ => text.split(',').map(number).collect::<Res<Vec<i64>>>().map(Some),
+    }
+}
+
+impl Record {
+    /// Adds a session's record, line by line as value_hash.cpp writes it: the walks
+    /// and calls; each base, with its fields after it; each function, with its inputs
+    /// and an input's pointees after it.
+    fn add(&mut self, text: &str) -> Res<()> {
+        self.sessions += 1;
+        let (mut base, mut function, mut input) = (String::new(), String::new(), String::new());
+        for line in text.lines() {
+            let f: Vec<&str> = line.split('\t').collect();
+            match f.as_slice() {
+                ["record", walks, calls] => {
+                    self.walks += number::<u64>(walks)?;
+                    self.calls += number::<u64>(calls)?;
+                }
+                ["base", key, kind, parent, addr, size, offset, n, dims] => {
+                    base = (*key).to_owned();
+                    let o = self.bases.entry(base.clone()).or_insert_with(|| Base {
+                        kind: kind.as_bytes()[0],
+                        parent: (*parent).to_owned(),
+                        addr: addr.parse().unwrap_or(0),
+                        size: size.parse().unwrap_or(0),
+                        offset: offset.parse().unwrap_or(0),
+                        ..Base::default()
+                    });
+                    o.n += number::<u64>(n)?;
+                    merge_dims(&mut o.dims, &dims_of(dims)?);
+                }
+                ["field", name, kind, size, offset, dims, n, rest @ ..] => {
+                    let of = self.bases.get_mut(&base).ok_or_else(|| RecompileError("a field before its base".into()))?.fields.entry((*name).to_owned()).or_insert_with(|| Field {
+                        kind: kind.as_bytes()[0],
+                        size: size.parse().unwrap_or(0),
+                        offset: offset.parse().unwrap_or(0),
+                        ..Field::default()
+                    });
+                    merge_dims(&mut of.dims, &dims_of(dims)?);
+                    add_field(of, kind.as_bytes()[0], number(n)?, rest)?;
+                }
+                ["function", name, calls] => {
+                    function = (*name).to_owned();
+                    self.functions.entry(function.clone()).or_default().calls += number::<u64>(calls)?;
+                }
+                ["input", name, n, nulls, pointers, scalars, rest @ ..] => {
+                    input = (*name).to_owned();
+                    let i = self.functions.get_mut(&function).ok_or_else(|| RecompileError("an input before its function".into()))?.inputs.entry(input.clone()).or_default();
+                    i.n += number::<u64>(n)?;
+                    i.nulls += number::<u64>(nulls)?;
+                    i.pointers += number::<u64>(pointers)?;
+                    add_input_range(i, number(scalars)?, rest)?;
+                }
+                ["pointee", place, n] => {
+                    let i = self.functions.get_mut(&function).and_then(|o| o.inputs.get_mut(&input)).ok_or_else(|| RecompileError("a pointee before its input".into()))?;
+                    *i.pointees.entry((*place).to_owned()).or_default() += number::<u64>(n)?;
+                }
+                _ => return Err(RecompileError(format!("what is {line}?"))),
+            }
+        }
+        Ok(())
+    }
+
+    fn pack(&self) -> Vec<u8> {
+        let mut w = Writer::default();
+        w.string(GENERATED);
+        w.u(self.walks);
+        w.u(self.calls);
+        w.u(self.sessions);
+        w.u(self.bases.len() as u64);
+        for (key, b) in &self.bases {
+            w.string(key);
+            w.string(&b.parent);
+            w.body.push(b.kind);
+            w.s(b.addr);
+            w.u(b.n);
+            w.s(b.offset);
+            w.s(b.size);
+            w.dims(&b.dims);
+            w.u(b.fields.len() as u64);
+            for (name, f) in &b.fields {
+                w.string(name);
+                w.body.push(f.kind);
+                w.s(f.size);
+                w.s(f.offset);
+                w.u(f.n);
+                w.dims(&f.dims);
+                let flag = |on: bool, bit: u8| if on { bit } else { 0 };
+                let float = |v: Option<Num>| matches!(v, Some(Num::Float(_)));
+                w.body.push(
+                    flag(f.addresses.is_some(), 1)
+                        | flag(f.nulls.is_some(), 2)
+                        | flag(f.nans.is_some(), 4)
+                        | flag(f.lo.is_some(), 8)
+                        | flag(f.hi.is_some(), 16)
+                        | flag(f.values.is_some(), 32)
+                        | flag(float(f.lo), 64)
+                        | flag(float(f.hi), 128),
+                );
+                for v in [f.addresses, f.nulls, f.nans].into_iter().flatten() {
+                    w.u(v);
+                }
+                for v in [f.lo, f.hi].into_iter().flatten() {
+                    match v {
+                        Num::Int(i) => w.s(i),
+                        Num::Float(x) => w.body.extend_from_slice(&x.to_le_bytes()),
+                    }
+                }
+                if let Some(v) = &f.values {
+                    w.values(v);
+                }
+            }
+        }
+        w.u(self.functions.len() as u64);
+        for (name, fs) in &self.functions {
+            w.string(name);
+            w.u(fs.calls);
+            w.u(fs.inputs.len() as u64);
+            for (input, r) in &fs.inputs {
+                w.string(input);
+                for v in [r.n, r.nulls, r.pointers, r.scalars] {
+                    w.u(v);
+                }
+                let flag = |on: bool, bit: u8| if on { bit } else { 0 };
+                w.body.push(flag(r.lo.is_some(), 1) | flag(r.hi.is_some(), 2) | flag(r.values.is_some(), 4) | flag(!r.pointees.is_empty(), 8));
+                for v in [r.lo, r.hi].into_iter().flatten() {
+                    w.s(v);
+                }
+                if let Some(v) = &r.values {
+                    w.values(v);
+                }
+                if !r.pointees.is_empty() {
+                    w.u(r.pointees.len() as u64);
+                    for (place, n) in &r.pointees {
+                        w.string(place);
+                        w.u(*n);
+                    }
+                }
+            }
+        }
+        let mut out = MAGIC.to_vec();
+        let mut head = Writer::default();
+        head.u(w.strings.len() as u64);
+        for s in &w.strings {
+            head.u(s.len() as u64);
+            head.body.extend_from_slice(s.as_bytes());
+        }
+        out.extend_from_slice(&head.body);
+        out.extend_from_slice(&w.body);
+        out
+    }
+}
+
+fn add_field(of: &mut Field, kind: u8, n: u64, rest: &[&str]) -> Res<()> {
+    match (kind, rest) {
+        (b'p', [nulls]) => {
+            of.n += n;
+            of.nulls = Some(of.nulls.unwrap_or(0) + number::<u64>(nulls)?);
+        }
+        (b'f', [lo, hi, nans]) => {
+            if n > 0 {
+                let (lo, hi) = (Num::parse(lo)?, Num::parse(hi)?);
+                of.lo = Some(of.lo.unwrap_or(lo).min(lo));
+                of.hi = Some(of.hi.unwrap_or(hi).max(hi));
+            }
+            of.n += n;
+            of.nans = Some(of.nans.unwrap_or(0) + number::<u64>(nans)?);
+        }
+        (_, [addresses, lo, hi, values]) => {
+            of.addresses = Some(of.addresses.unwrap_or(0) + number::<u64>(addresses)?);
+            if n > 0 {
+                let (lo, hi) = (Num::Int(number(lo)?), Num::Int(number(hi)?));
+                let values = values_of(values)?;
+                if of.n == 0 {
+                    of.lo = Some(lo);
+                    of.hi = Some(hi);
+                    of.values = Some(values);
+                } else {
+                    of.lo = of.lo.map(|l| l.min(lo));
+                    of.hi = of.hi.map(|h| h.max(hi));
+                    of.values = Some(merge_values(of.values.as_ref().unwrap_or(&None), &values));
+                }
+                of.n += n;
+            }
+        }
+        _ => return Err(RecompileError(format!("a field of kind {} with {rest:?}", kind as char))),
+    }
+    Ok(())
+}
+
+fn add_input_range(i: &mut Input, scalars: u64, rest: &[&str]) -> Res<()> {
+    let [lo, hi, values] = rest else {
+        if scalars > 0 {
+            return Err(RecompileError("scalars without their range".into()));
+        }
+        return Ok(());
+    };
+    if scalars == 0 {
+        return Ok(());
+    }
+    let (lo, hi): (i64, i64) = (number(lo)?, number(hi)?);
+    let values = values_of(values)?;
+    if i.scalars == 0 {
+        i.lo = Some(lo);
+        i.hi = Some(hi);
+        i.values = Some(values);
+    } else {
+        i.lo = i.lo.map(|l| l.min(lo));
+        i.hi = i.hi.map(|h| h.max(hi));
+        i.values = Some(merge_values(i.values.as_ref().unwrap_or(&None), &values));
+    }
+    i.scalars += scalars;
+    Ok(())
+}
+
+#[derive(Default)]
+struct Writer {
+    body: Vec<u8>,
+    index: BTreeMap<String, u64>,
+    strings: Vec<String>,
+}
+
+impl Writer {
+    fn u(&mut self, mut v: u64) {
+        while v >= 0x80 {
+            self.body.push((v & 0x7f) as u8 | 0x80);
+            v >>= 7;
+        }
+        self.body.push(v as u8);
+    }
+
+    fn s(&mut self, v: i64) {
+        self.u(((v << 1) ^ (v >> 63)) as u64);
+    }
+
+    fn string(&mut self, v: &str) {
+        let k = match self.index.get(v) {
+            Some(k) => *k,
+            None => {
+                let k = self.strings.len() as u64;
+                self.index.insert(v.to_owned(), k);
+                self.strings.push(v.to_owned());
+                k
+            }
+        };
+        self.u(k);
+    }
+
+    fn dims(&mut self, dims: &Dims) {
+        self.u(dims.len() as u64);
+        for (stride, count) in dims {
+            self.s(*stride);
+            self.s(*count);
+        }
+    }
+
+    fn values(&mut self, v: &Values) {
+        match v {
+            None => self.u(0),
+            Some(list) => {
+                self.u(list.len() as u64 + 1);
+                for x in list {
+                    self.s(*x);
+                }
+            }
+        }
+    }
+}
+
+/// CIV3R_RANGES_PROBES's lines: `<function> <global> <address> <size>` for each global
+/// that overrides.toml has the tester set for a hand-written function, a dword or the
+/// global's own bytes where it is narrower (the tester's value is the global's, the
+/// bytes after it other globals'), but for the image's data, which every state has as
+/// the image does.
+fn probes(exe: &str) -> Res<()> {
+    let toml = repo_root().join("civ3/overrides.toml").to_string_lossy().into_owned();
+    let img = Image::load(exe)?;
+    let names = overrides::names(&toml, &img)?;
+    let table = overrides::load(&toml)?;
+    let mut listed: Vec<_> = table.values().filter(|ov| !ov.recompiled).collect();
+    listed.sort_by(|a, b| a.name.cmp(&b.name));
+    for ov in listed {
+        for (g, kind) in &ov.globals {
+            let family = kind.split(':').next().unwrap_or("");
+            if ["image", "table", "vtable", "cfltcvt-table", "onexit", "stdio-world"].contains(&family) {
+                continue;
+            }
+            let (name, offset) = overrides::global_field(&toml, &ov.name, g)?;
+            let size = if offset == 0 { names.sizes.get(&name).copied().unwrap_or(4).min(4) } else { 4 };
+            let at = names.globals.get(&name).ok_or_else(|| RecompileError(format!("no global {name}")))?;
+            println!("{} {g} {:x} {size}", ov.name, i64::from(*at) + offset);
+        }
+    }
+    Ok(())
+}
+
+fn merge(argv: &[String]) -> Res<()> {
+    let mut out = data_dir().join("ranges.bin").to_string_lossy().into_owned();
+    let mut record = Record::default();
+    let mut k = 0;
+    while k < argv.len() {
+        if argv[k] == "--out" {
+            k += 1;
+            out = argv.get(k).ok_or_else(|| RecompileError("--out needs a file".into()))?.clone();
+        } else {
+            let text = std::fs::read_to_string(&argv[k]).map_err(|e| RecompileError(format!("{}: {e}", argv[k])))?;
+            record.add(&text).map_err(|e| RecompileError(format!("{}: {}", argv[k], e.0)))?;
+        }
+        k += 1;
+    }
+    std::fs::write(&out, record.pack()).map_err(|e| RecompileError(format!("{out}: {e}")))?;
+    eprintln!("{out}: {} sessions, {} walks, {} calls, {} functions, {} bases", record.sessions, record.walks, record.calls, record.functions.len(), record.bases.len());
+    Ok(())
+}
+
+pub fn main(argv: &[String]) -> i32 {
+    let done = match argv {
+        [c, exe] if c == "probes" => probes(exe),
+        [c, rest @ ..] if c == "merge" => merge(rest),
+        _ => Err(RecompileError("usage: recomp ranges probes <exe>\n       recomp ranges merge [--out <file>] <session>...".into())),
+    };
+    match done {
+        Ok(()) => 0,
+        Err(e) => {
+            eprintln!("error: {e}");
+            1
+        }
+    }
+}

@@ -27,6 +27,7 @@ pub mod lift;
 pub mod metadata;
 pub mod overrides;
 pub mod pe;
+pub mod ranges;
 pub mod registers;
 pub mod report;
 pub mod stack;

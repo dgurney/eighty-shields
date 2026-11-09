@@ -238,6 +238,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "civ3-golden"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "sha2",
+]
+
+[[package]]
 name = "civ3-recomp"
 version = "0.1.0"
 dependencies = [
@@ -270,6 +278,7 @@ dependencies = [
  "civ3-gen-stubs",
  "civ3-gen-ui",
  "civ3-gen-units",
+ "civ3-golden",
  "civ3-recomp",
  "iced-x86",
  "libc",

@@ -983,7 +983,7 @@ uint64_t value_hash(std::FILE* dump, uint64_t& elsewhere) {
 
 [[maybe_unused]] const bool registered = (hle::autotest::set_value_hash(value_hash), true);
 
-// The ranges record (CIV3R_RANGES=<file>, tools/recomp/tests/ranges.py): the
+// The ranges record (CIV3R_RANGES=<file>, tools/tests/ranges.sh): the
 // values that the game's states give the hand-written functions' inputs,
 // which the overrides suite checks its made-up states against (README.md,
 // "Real values"). At each call of a hand-written function in a shadow build
@@ -993,7 +993,7 @@ uint64_t value_hash(std::FILE* dump, uint64_t& elsewhere) {
 // address> <size>`); and at each value hash, and every CIV3R_RANGES_EVERY
 // calls (none by default) up to CIV3R_RANGES_WALKS times (100), each field
 // that the walk above reaches, by its base and place in it. The record is
-// written at exit, as JSON.
+// written at exit.
 constexpr int stack_args = 12;
 
 struct InputStat {
@@ -1062,30 +1062,20 @@ Record& record() {
 	return r;
 }
 
-void json_string(std::FILE* f, std::string_view s) {
-	std::fputc('"', f);
-	for (const char ch : s) {
-		if (ch == '"' || ch == '\\') std::fputc('\\', f);
-		std::fputc(ch, f);
-	}
-	std::fputc('"', f);
+void write_dims(std::FILE* f, const std::vector<Dim>& dims) {
+	if (dims.empty()) std::fputs("-", f);
+	for (size_t k = 0; k < dims.size(); ++k) std::fprintf(f, "%s%u:%u", k ? "," : "", dims[k].stride, dims[k].count);
 }
-void json_dims(std::FILE* f, const std::vector<Dim>& dims) {
-	std::fputs("[", f);
-	for (size_t k = 0; k < dims.size(); ++k)
-		std::fprintf(f, "%s[%u, %u]", k ? ", " : "", dims[k].stride, dims[k].count);
-	std::fputs("]", f);
-}
-void json_values(std::FILE* f, const std::vector<int64_t>& values, bool many) {
-	if (many) {
-		std::fputs("null", f);
-		return;
-	}
-	std::fputs("[", f);
-	for (size_t k = 0; k < values.size(); ++k) std::fprintf(f, "%s%" PRId64, k ? ", " : "", values[k]);
-	std::fputs("]", f);
+// "*" for more than the record keeps, "-" for none.
+void write_values(std::FILE* f, const std::vector<int64_t>& values, bool many) {
+	if (many || values.empty()) std::fputs(many ? "*" : "-", f);
+	else
+		for (size_t k = 0; k < values.size(); ++k) std::fprintf(f, "%s%" PRId64, k ? "," : "", values[k]);
 }
 
+// Tab-separated lines, which `recomp ranges merge` reads
+// (tools/tester/crates/recomp/src/ranges.rs): each base with its fields after it,
+// each function with its inputs after it and each input's pointees after that.
 void write_record() {
 	Record& r = record();
 	std::FILE* f = std::fopen(r.out.c_str(), "w");
@@ -1093,75 +1083,40 @@ void write_record() {
 		RC_ERROR("CIV3R_RANGES: cannot write %s", r.out.c_str());
 		return;
 	}
-	std::fprintf(f, "{\"walks\": %" PRIu64 ", \"calls\": %" PRIu64 ",\n\"bases\": {", r.ranges.walks, r.calls);
-	bool first = true;
+	std::fprintf(f, "record\t%" PRIu64 "\t%" PRIu64 "\n", r.ranges.walks, r.calls);
 	for (const auto& [key, b] : r.ranges.bases) {
-		std::fputs(first ? "\n" : ",\n", f);
-		first = false;
-		json_string(f, key);
-		std::fprintf(f, ": {\"kind\": \"%c\", \"parent\": ", b.kind);
-		json_string(f, b.parent);
-		std::fprintf(f, ", \"addr\": %u, \"size\": %u, \"offset\": %u, \"n\": %" PRIu64 ", \"dims\": ", b.addr, b.size,
-		             b.offset, b.n);
-		json_dims(f, b.dims);
-		std::fputs(", \"fields\": {", f);
-		bool first_field = true;
+		std::fprintf(f, "base\t%s\t%c\t%s\t%u\t%u\t%u\t%" PRIu64 "\t", key.c_str(), b.kind, b.parent.c_str(), b.addr, b.size, b.offset, b.n);
+		write_dims(f, b.dims);
+		std::fputs("\n", f);
 		for (const auto& [name, v] : b.fields) {
-			std::fputs(first_field ? "\n " : ",\n ", f);
-			first_field = false;
-			json_string(f, name);
-			std::fprintf(f, ": {\"type\": \"%c\", \"size\": %u, \"offset\": %u, \"dims\": ", v.type, v.size, v.offset);
-			json_dims(f, v.dims);
-			std::fprintf(f, ", \"n\": %" PRIu64, v.n);
-			if (v.type == 'p') std::fprintf(f, ", \"nulls\": %" PRIu64, v.nulls);
-			else if (v.type == 'f') std::fprintf(f, ", \"lo\": %.17g, \"hi\": %.17g, \"nans\": %" PRIu64, v.flo, v.fhi, v.nans);
+			std::fprintf(f, "field\t%s\t%c\t%u\t%u\t", name.c_str(), v.type, v.size, v.offset);
+			write_dims(f, v.dims);
+			std::fprintf(f, "\t%" PRIu64, v.n);
+			if (v.type == 'p') std::fprintf(f, "\t%" PRIu64, v.nulls);
+			else if (v.type == 'f') std::fprintf(f, "\t%.17g\t%.17g\t%" PRIu64, v.flo, v.fhi, v.nans);
 			else {
-				std::fprintf(f, ", \"addresses\": %" PRIu64 ", \"lo\": %" PRId64 ", \"hi\": %" PRId64 ", \"values\": ",
-				             v.addresses, v.lo, v.hi);
-				json_values(f, v.values, v.many);
+				std::fprintf(f, "\t%" PRIu64 "\t%" PRId64 "\t%" PRId64 "\t", v.addresses, v.lo, v.hi);
+				write_values(f, v.values, v.many);
 			}
-			std::fputs("}", f);
+			std::fputs("\n", f);
 		}
-		std::fputs("}}", f);
 	}
-	std::fputs("},\n\"functions\": {", f);
-	first = true;
 	for (const auto& [name, fs] : r.functions) {
-		std::fputs(first ? "\n" : ",\n", f);
-		first = false;
-		json_string(f, name);
-		std::fprintf(f, ": {\"calls\": %" PRIu64 ", \"inputs\": {", fs.calls);
-		bool first_input = true;
+		std::fprintf(f, "function\t%s\t%" PRIu64 "\n", name.c_str(), fs.calls);
 		for (size_t k = 0; k < fixed_inputs + fs.probed.size(); ++k) {
 			const InputStat& v = k < fixed_inputs ? fs.fixed[k] : fs.probed[k - fixed_inputs];
 			if (!v.n) continue;
-			std::fputs(first_input ? "" : ", ", f);
-			first_input = false;
-			json_string(f, k < fixed_inputs ? input_name(static_cast<int>(k)) : fs.probes[k - fixed_inputs].name);
-			std::fprintf(f, ": {\"n\": %" PRIu64 ", \"nulls\": %" PRIu64 ", \"pointers\": %" PRIu64 ", \"scalars\": %" PRIu64,
-			             v.n, v.nulls, v.pointers, v.scalars);
+			const std::string input = k < fixed_inputs ? input_name(static_cast<int>(k)) : fs.probes[k - fixed_inputs].name;
+			std::fprintf(f, "input\t%s\t%" PRIu64 "\t%" PRIu64 "\t%" PRIu64 "\t%" PRIu64, input.c_str(), v.n, v.nulls, v.pointers, v.scalars);
 			if (v.scalars) {
-				std::fprintf(f, ", \"lo\": %" PRId64 ", \"hi\": %" PRId64 ", \"values\": ", v.lo, v.hi);
-				json_values(f, v.values, v.many);
+				std::fprintf(f, "\t%" PRId64 "\t%" PRId64 "\t", v.lo, v.hi);
+				write_values(f, v.values, v.many);
 			}
-			if (!v.pointees.empty()) {
-				std::fputs(", \"pointees\": {", f);
-				bool first_pointee = true;
-				for (const auto& [where, count] : v.pointees) {
-					std::fputs(first_pointee ? "" : ", ", f);
-					first_pointee = false;
-					char off[16];
-					std::snprintf(off, sizeof off, "+%#x", where.second);
-					json_string(f, *where.first + off);
-					std::fprintf(f, ": %" PRIu64, count);
-				}
-				std::fputs("}", f);
-			}
-			std::fputs("}", f);
+			std::fputs("\n", f);
+			for (const auto& [where, count] : v.pointees)
+				std::fprintf(f, "pointee\t%s+%#x\t%" PRIu64 "\n", where.first->c_str(), where.second, count);
 		}
-		std::fputs("}}", f);
 	}
-	std::fputs("}}\n", f);
 	std::fclose(f);
 }
 
