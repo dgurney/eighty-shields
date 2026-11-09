@@ -175,6 +175,15 @@ unsafe fn fill_vector(p: *mut u32, n: u32, counter: &mut u64, base: u32, words: 
     let mask = _mm512_set1_epi64(if small { 15 } else { u32::MAX as i64 });
     let region = _mm512_set1_epi64(base as i64);
     let index = _mm512_set1_epi64(words as i64 - 1);
+    let low27 = _mm512_set1_epi64((1 << 27) - 1);
+    let low20 = _mm512_set1_epi64((1 << 20) - 1);
+    // Keeps the sum of the parts positive.
+    let offset81 = _mm512_set1_epi64(81 << 21);
+    // 2^38 / 81, rounded up: exact for the sum's values, under 2^29.
+    let inverse81 = _mm512_set1_epi64(3393554407);
+    let eighty_one = _mm512_set1_epi64(81);
+    let exponent0 = _mm512_set1_epi64(983);
+    let four = _mm512_set1_epi64(4);
     let mut k = 0;
     while n - k >= 8 {
         let mut x = _mm512_add_epi64(_mm512_set1_epi64(*counter as i64), steps);
@@ -189,19 +198,23 @@ unsafe fn fill_vector(p: *mut u32, n: u32, counter: &mut u64, base: u32, words: 
         let mut out = _mm512_and_si512(_mm512_srli_epi64::<32>(x), mask);
         out = _mm512_mask_blend_epi64(_mm512_cmpeq_epi64_mask(kind, one), out, signed_byte);
         out = _mm512_mask_blend_epi64(_mm512_cmpeq_epi64_mask(kind, zero), out, pointer);
-        unsafe { _mm256_storeu_si256(p.add(k as usize).cast(), _mm512_cvtepi64_epi32(out)) };
         if fp {
             // The doubles' high words, in half of the odd words (Fill::words).
-            let mut xs = [0u64; 8];
-            unsafe { _mm512_storeu_si512(xs.as_mut_ptr().cast(), x) };
-            for j in [1, 3, 5, 7] {
-                let x = xs[j];
-                if x & 4 != 0 {
-                    let w = (((x >> 63) << 31) | ((983 + (x >> 8) % 81) << 20) | ((x >> 24) & 0xFFFFF)) as u32;
-                    unsafe { p.add(k as usize + j).write_unaligned(w) };
-                }
-            }
+            // 2^27 is -1 mod 81 and 2^54 is 1, so a sum of its 27-bit parts has the
+            // remainder of x >> 8; it fits 32 bits, where a multiply gives the quotient.
+            let y = _mm512_srli_epi64::<8>(x);
+            let parts = _mm512_add_epi64(_mm512_and_si512(y, low27), _mm512_srli_epi64::<54>(y));
+            let v = _mm512_sub_epi64(_mm512_add_epi64(parts, offset81), _mm512_and_si512(_mm512_srli_epi64::<27>(y), low27));
+            let q = _mm512_srli_epi64::<38>(_mm512_mul_epu32(v, inverse81));
+            let r = _mm512_sub_epi64(v, _mm512_mul_epu32(q, eighty_one));
+            let exponent = _mm512_slli_epi64::<20>(_mm512_add_epi64(r, exponent0));
+            let sign = _mm512_slli_epi64::<31>(_mm512_srli_epi64::<63>(x));
+            let mantissa = _mm512_and_si512(_mm512_srli_epi64::<24>(x), low20);
+            let double = _mm512_or_si512(_mm512_or_si512(sign, exponent), mantissa);
+            let high_words = _mm512_mask_test_epi64_mask(0xAA, x, four);
+            out = _mm512_mask_blend_epi64(high_words, out, double);
         }
+        unsafe { _mm256_storeu_si256(p.add(k as usize).cast(), _mm512_cvtepi64_epi32(out)) };
         k += 8;
     }
     k
