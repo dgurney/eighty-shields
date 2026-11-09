@@ -15,6 +15,7 @@ pub mod advisor_tree;
 pub mod advisors;
 pub mod city_screen;
 pub mod civilopedia;
+pub mod diplomacy_draw;
 pub mod diplomacy_screen;
 pub mod diplomacy_window;
 pub mod file_browser;
@@ -47,6 +48,7 @@ pub fn modules() -> Vec<Module> {
         advisor_trade::module(),
         diplomacy_screen::module(),
         leader_art::module(),
+        diplomacy_draw::module(),
         front_end::module(),
         civilopedia::module(),
         pedia_records::module(),

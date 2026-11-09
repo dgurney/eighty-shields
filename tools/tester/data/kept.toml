@@ -588,6 +588,7 @@ dataio_write = { frame = [], registers = [] }
 date_set_turn = { frame = [], registers = [] }
 dcl_read_file = { frame = [], registers = [] }
 dcl_write_file = { frame = [], registers = [] }
+deal_item_text = { frame = [], registers = [] }
 debug_trace = { frame = [], registers = [] }
 debug_window_construct = { frame = [], registers = [] }
 debug_window_construct_static = { frame = [], registers = [] }
@@ -634,10 +635,17 @@ diplomacy_form_close = { frame = [], registers = [] }
 diplomacy_form_confirm_war = { frame = [], registers = [] }
 diplomacy_form_delete = { frame = [], registers = [] }
 diplomacy_form_do_diplomacy = { frame = [], registers = [] }
+diplomacy_form_draw = { frame = [], registers = [] }
+diplomacy_form_draw_advice = { frame = [], registers = [] }
+diplomacy_form_draw_expressions = { frame = [], registers = [] }
+diplomacy_form_draw_our_choices = { frame = [], registers = [] }
+diplomacy_form_draw_table = { frame = [], registers = [] }
+diplomacy_form_draw_their_message = { frame = [], registers = [] }
 diplomacy_form_draw_tradeable_items = { frame = [], registers = [] }
 diplomacy_form_init = { frame = [], registers = [] }
 diplomacy_form_key = { frame = [], registers = [] }
 diplomacy_form_leave = { frame = [], registers = [] }
+diplomacy_form_mouse_move = { frame = [], registers = [] }
 diplomacy_form_open = { frame = [], registers = [] }
 diplomacy_form_poll = { frame = [], registers = [] }
 diplomacy_form_print_ai_message = { frame = [], registers = [] }
@@ -1502,6 +1510,7 @@ player_count_wonders_with_small_flag = { frame = [], registers = [] }
 player_create_city = { frame = [], registers = [] }
 player_deal_holds = { frame = [], registers = [] }
 player_declare_war = { frame = [], registers = [] }
+player_dim_color = { frame = [], registers = [] }
 player_do_capture_city = { frame = [], registers = [] }
 player_do_production_phase = { frame = [], registers = [] }
 player_eight = { frame = [], registers = [] }

@@ -679,8 +679,8 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 		const Sprite title(c, globals::title_background_sprite);
 		const auto screen_w = [&] { return Field<int32_t>(c.mem, globals::screen_width).get(); };
 		const auto screen_h = [&] { return Field<int32_t>(c.mem, globals::screen_height).get(); };
-		rc::wr8(c.mem, globals::unknown_00a75189, 0);
-		rc::wr8(c.mem, globals::unknown_00a74fac, 0);
+		the_game(c).is_offline_mp() = 0;
+		the_game(c).is_pbem() = 0;
 		method_at(c, depth, civ3_sprite_draw, title.addr,
 		          {surface, u32((screen_w() - title.width()) / 2), u32((screen_h() - title.height()) / 2), 0});
 		const auto style = [&](uint32_t colour) { method_at(c, depth, civ3_surface_set_style0, surface, {colour, none, 2, 2}); };
@@ -932,7 +932,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 				break;
 			}
 			mp_setup::clear_slots(c);
-			if (rc::rd8(c.mem, globals::unknown_00a75189)) {
+			if (the_game(c).is_offline_mp()) {
 				if (bl) {
 					bl = false;
 					mp_end();

@@ -144,7 +144,7 @@ void diplomacy_form_leave(rc::Cpu& c, DiplomacyForm self, uint8_t keep_art) {
 	rc::wr8(c.mem, globals::mp_object + mp_unknown_423, 0);
 	rc::wr32(c.mem, globals::mp_object + mp_unknown_21a0, 1);
 	rc::wr32(c.mem, globals::mp_object + mp_unknown_21a4, 1);
-	self.unknown_ee9() = 0;
+	self.their_proposal() = 0;
 	empty(c, self.their_offers()[u32(self.other())]);
 	empty(c, self.our_offers()[u32(self.other())]);
 	if (self.meeting()) {
