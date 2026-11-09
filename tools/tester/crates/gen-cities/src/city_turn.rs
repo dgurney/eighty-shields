@@ -1669,6 +1669,26 @@ fn phase_rival(cx: &mut Cx, edge: Option<usize>) -> R<Val> {
         None => cx.rng.choice(&others),
     };
     cx.ctx.set(PhaseOther(q));
+    if cx.ctx.function == "player_ai_peace_terms" && cx.rng.random() < 0.8 {
+        // The war its terms end, which the diplomacy screen asks them in, mostly with no wait left, and each
+        // side's capital where it has a city: sparse worlds seldom have all three.
+        let wait = cx.rng.choice(&[0, 0, 0, 3]);
+        for (who, other) in [(p, q), (q, p)] {
+            let player = cx.places["players"] + cq::PLAYER_SIZE * who;
+            for (off, named, value, size) in [(PLAYER_AT_WAR, "players_at_war", 1, 1), (PLAYER_BB0, "players_unknown_bb0", wait, 4)] {
+                cx.st.write_le(player + off + size * other, value, size as usize);
+                if let Some(&g) = cx.places.get(named) {
+                    cx.st.write_le(g + cq::PLAYER_SIZE * who + size * other, value, size as usize);
+                }
+            }
+        }
+        let query = query(cx.ctx).clone();
+        for who in [p, q] {
+            if let Some(own) = query.listed.iter().copied().find(|c| query.city_owners[*c as usize] == who) {
+                cq::set_player(cx, who, cq::PLAYER_CAPITAL, own);
+            }
+        }
+    }
     if cx.ctx.function == "player_propose_treaties" && cx.rng.random() < 0.7 {
         // Three established civilizations: two potential partners, one already at war with a third. Random
         // sparse worlds seldom leave an eligible enemy after all the diplomacy gates.
