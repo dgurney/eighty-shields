@@ -339,8 +339,12 @@ impl Side {
         let mut page = (addr & !(PAGE - 1)) as u64;
         while page < end {
             let p = page as u32;
-            let region = f.filled_region(p).copied();
-            let Some(r) = region.filter(|_| !self.has_region(p)) else {
+            // Most writes fall on a page that an earlier one filled.
+            if self.has_region(p) {
+                page += PAGE as u64;
+                continue;
+            }
+            let Some(r) = f.filled_region(p).copied() else {
                 page += PAGE as u64;
                 continue;
             };

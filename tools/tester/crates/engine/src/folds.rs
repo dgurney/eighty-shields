@@ -53,6 +53,10 @@ pub struct Folds {
     stub_esp: u32,
     /// Per dead byte: whether its last writer keeps it, or UNWRITTEN.
     pub kept: Vec<u8>,
+    /// The bytes of `kept` a run wrote, which are all the next has to reset: a
+    /// dead frame is far larger than what a run writes of it.
+    kept_lo: usize,
+    kept_hi: usize,
     /// Float stores no later write overlapped.
     float_stores: bool,
     pub fp_stores: Vec<FpStore>,
@@ -89,6 +93,8 @@ impl Folds {
             frame_keep: 1,
             stub_esp: 0,
             kept: Vec::new(),
+            kept_lo: usize::MAX,
+            kept_hi: 0,
             float_stores: false,
             fp_stores: Vec::new(),
             trace: std::ptr::null_mut(),
@@ -118,12 +124,12 @@ impl Folds {
         self.top_esp = u32::MAX;
         self.frame_keep = 1;
         self.stub_esp = 0;
-        if self.writers {
-            self.kept.clear();
-            self.kept.resize((t.dead_hi - t.dead_lo) as usize, UNWRITTEN);
-        } else {
-            self.kept.clear();
+        if self.kept_lo < self.kept_hi {
+            let hi = self.kept_hi.min(self.kept.len());
+            self.kept[self.kept_lo.min(hi)..hi].fill(UNWRITTEN);
         }
+        (self.kept_lo, self.kept_hi) = (usize::MAX, 0);
+        self.kept.resize(if self.writers { (t.dead_hi - t.dead_lo) as usize } else { 0 }, UNWRITTEN);
         self.float_stores = t.float_stores();
         self.fp_stores.clear();
         self.trace = std::ptr::null_mut();
@@ -206,6 +212,8 @@ impl Folds {
                 let at = v.wrapping_sub(lo) as usize;
                 if self.frame_keep != BY_BYTE && at + 4 <= self.kept.len() && w == LOG_WRITE | 4 {
                     let word = if self.frame_keep == 1 { 0x0101_0101u32 } else { 0 };
+                    self.kept_lo = self.kept_lo.min(at);
+                    self.kept_hi = self.kept_hi.max(at + 4);
                     unsafe { self.kept.as_mut_ptr().add(at).cast::<u32>().write_unaligned(word) };
                 } else {
                     self.dead_write(v, w & LOG_SIZE);
@@ -358,6 +366,8 @@ impl Folds {
         let t = unsafe { &*self.test };
         let at = address.wrapping_sub(self.dead_lo) as usize;
         let n = (size as usize).min(self.kept.len().saturating_sub(at));
+        self.kept_lo = self.kept_lo.min(at);
+        self.kept_hi = self.kept_hi.max(at + n);
         if self.copy != NO_COPY && !t.copies[self.copy].all {
             let c = &t.copies[self.copy];
             let offset = address.wrapping_sub(self.copy_esp) as i32;
