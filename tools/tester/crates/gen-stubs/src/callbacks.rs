@@ -128,6 +128,8 @@ fn callbacks_1(t: &mut Tables) {
     // A sprite's art's palette (its slot 0x14): the object after the vtable.
     t.callback("sprite_palette_part", g(0, l(&["mov eax, dword ptr [ecx+4]", "ret"])).this());
     t.callback("surface_dc", g(0, rl(&["ret"])).this());
+    // IDirectPlayVoiceClient::SetTransmitTargets (the voice chat's client's slot 0x2c): its HRESULT.
+    t.callback("voice_set_targets", g(4, rl(&["ret 16"])));
     t.callback("surface_lock_bits", g(0, l(&[&format!("mov eax, {SURFACE_BITS:#x}"), "ret"])).this());
     // A DataIO record's size (its slot 0x10) and a civilization's free tech
     // (its RACE record's slot 0x1c).
