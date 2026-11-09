@@ -558,12 +558,14 @@ demographics_surface_delete = { frame = [], registers = [] }
 destroyed_city_sprites_destroy = { frame = [], registers = [] }
 destroyed_city_sprites_initialize = { frame = [], registers = [] }
 diplomacy_by_affinity = { frame = [], registers = [] }
+diplomacy_form_ai_mood = { frame = [], registers = [] }
 diplomacy_form_assemble_tradable_items = { frame = [], registers = [] }
 diplomacy_form_close = { frame = [], registers = [] }
 diplomacy_form_do_diplomacy = { frame = [], registers = [] }
 diplomacy_form_draw_tradeable_items = { frame = [], registers = [] }
 diplomacy_form_init = { frame = [], registers = [] }
 diplomacy_form_print_ai_message = { frame = [], registers = [] }
+diplomacy_form_print_message = { frame = [], registers = [] }
 diplomacy_form_reset_our_message_choices = { frame = [], registers = [] }
 diplomacy_form_set_their_message = { frame = [], registers = [] }
 diplomacy_item_lasts = { frame = [], registers = [] }

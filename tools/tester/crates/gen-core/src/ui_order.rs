@@ -173,6 +173,7 @@ pub const UI_ORDER: &[&str] = &[
     "diplomacy-civ",
     "diplomacy-other",
     "diplomacy-no-audience",
+    "diplomacy-city",
     "leader-art-memory",
     "leader-art",
     "leader-art-who",

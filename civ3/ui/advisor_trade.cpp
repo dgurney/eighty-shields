@@ -619,7 +619,7 @@ void trade_double_click(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 	};
 	for (uint32_t k = 0; k < 8; ++k) {
 		if (!inside(k)) continue;
-		if (first() == -1 || rc::rd8(c.mem, globals::popups_off)) continue;
+		if (first() == -1 || rc::rd8(c.mem, globals::diplomacy_form_open)) continue;
 		rc::wr8(c.mem, self + F::busy, 1);
 		call_virtual(c, rd(c, self + offsetof(WindowLayout, parent)), Window::close);
 		call_method(c, civ3_diplomacy_form_do_diplomacy, globals::diplomacy_form, {~0u, 0, u32(first()), 1, 0, 0, 0, 0});
