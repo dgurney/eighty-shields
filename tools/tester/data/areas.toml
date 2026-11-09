@@ -516,7 +516,8 @@ entries = ["main_screen_key_down", "main_screen_issue_command", "main_gui_button
            "map_renderer_draw_tile", "map_renderer_draw_tiles", "map_renderer_load_images",
            "map_renderer_draw_terrain", "map_renderer_draw_forests", "map_renderer_draw_mountains",
            "map_renderer_draw_irrigation", "map_renderer_draw_rivers", "map_renderer_draw_grid",
-           "map_renderer_draw_range", "map_renderer_draw_changed", "map_renderer_draw_overlays"]
+           "map_renderer_draw_range", "map_renderer_draw_changed", "map_renderer_draw_overlays",
+           "map_renderer_set_map"]
 # A window class has two vtables, of 5 slots and of 92 or 108, the
 # second right after the first; its own methods are among the engine's
 # and the stubs that other classes share, which are no subsystem's seeds.
@@ -556,12 +557,15 @@ addresses = [0x00536080, 0x005366c0, 0x00537540, 0x005882e0, 0x00588610]
 # the Civilopedia's icons and the main GUI's) and the fonts' table's static
 # constructor; and the static constructors of the global surfaces, sprites and
 # popups, entries 0x0068018c to 0x00680288 of the C runtime's table of
-# initialisers, whose destructors are what they give atexit.
+# initialisers, whose destructors are what they give atexit. The
+# initialisation and what of it the scenario's, the cities' and the map's
+# patterns would take are named.
 [subsystems.startup]
 title = "the start-up, the art it loads and the end"
 issue = 282
-entries = ["ui_styles_init", "font_get", "console_show", "console_scroll"]
-addresses = [0x0056bf90, 0x004c8d70, 0x004c8da0, 0x004c9170, 0x004c9500, 0x0054b9f0, 0x0054bef0, 0x00556670, 0x0054c880,
+entries = ["ui_styles_init", "font_get", "console_show", "console_scroll",
+           "scenario_start_up", "city_form_init", "map_renderer_init", "tile_units_reset"]
+addresses = [0x0056bf90, 0x004c8d70, 0x004c9170, 0x004c9500, 0x0054b9f0, 0x0054bef0, 0x00556670, 0x0054c880,
              0x00548650, 0x00548680, 0x005486b0, 0x005486e0, 0x00548730, 0x00548770, 0x005487b0, 0x005487f0,
              0x00548830, 0x00548870, 0x005488b0, 0x005488f0, 0x00548930, 0x00548970, 0x005489b0, 0x005489f0,
              0x00548a30, 0x00548a70, 0x00548ab0, 0x00548af0, 0x00548b30, 0x00548b70, 0x00548bb0, 0x00548bf0,

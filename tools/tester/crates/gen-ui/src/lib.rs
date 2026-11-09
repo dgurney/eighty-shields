@@ -18,6 +18,7 @@ pub mod diplomacy_screen;
 pub mod file_browser;
 pub mod front_end;
 pub mod map_view;
+pub mod start_up;
 pub mod ui;
 
 use civ3_gen_core::registry::Module;
@@ -41,5 +42,6 @@ pub fn modules() -> Vec<Module> {
         diplomacy_screen::module(),
         front_end::module(),
         file_browser::module(),
+        start_up::module(),
     ]
 }

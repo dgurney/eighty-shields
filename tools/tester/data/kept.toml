@@ -73,6 +73,7 @@ advisor_say_snippet = { frame = [], registers = [] }
 advisor_shows_itself = { frame = [], registers = [] }
 advisor_surface_delete = { frame = [], registers = [] }
 advisor_word = { frame = [], registers = [] }
+advisor_words_init = { frame = [], registers = [] }
 advisors_button = { frame = [], registers = [] }
 advisors_can_close = { frame = [], registers = [] }
 advisors_close = { frame = [], registers = [] }
@@ -80,6 +81,7 @@ advisors_delete = { frame = [], registers = [] }
 advisors_destruct = { frame = [], registers = [] }
 advisors_draw = { frame = [], registers = [] }
 advisors_hover_tabs = { frame = [], registers = [] }
+advisors_init = { frame = [], registers = [] }
 advisors_key = { frame = [], registers = [] }
 advisors_mouse_down = { frame = [], registers = [] }
 advisors_mouse_move = { frame = [], registers = [] }
@@ -89,11 +91,13 @@ advisors_pass_on = { frame = [], registers = [] }
 advisors_poll = { frame = [], registers = [] }
 advisors_refresh = { frame = [], registers = [] }
 advisors_surface_delete = { frame = [], registers = [] }
+aerial_view_init = { frame = [], registers = [] }
 airfield_remove = { frame = [], registers = [] }
 airfield_transfer = { frame = [], registers = [] }
 ambient_sound_destroy = { frame = [], registers = [] }
 ambient_sound_initialize = { frame = [], registers = [] }
 ambient_sound_play = { frame = [], registers = [] }
+animator_init = { frame = [], registers = [] }
 animator_update = { frame = [], registers = [] }
 append_newline = { frame = [], registers = [] }
 arena_alloc = { frame = [], registers = [] }
@@ -327,6 +331,7 @@ city_form_draw_border = { frame = [], registers = [] }
 city_form_draw_food = { frame = [], registers = [] }
 city_form_draw_improvement_icons = { frame = [], registers = [] }
 city_form_draw_yields = { frame = [], registers = [] }
+city_form_init = { frame = [], registers = [] }
 city_form_key_down = { frame = [], registers = [] }
 city_form_load_art = { frame = [], registers = [] }
 city_form_mouse_move = { frame = [], registers = [] }
@@ -499,6 +504,7 @@ demographics_family_size = { frame = [], registers = [] }
 demographics_gnp = { frame = [], registers = [] }
 demographics_goods = { frame = [], registers = [] }
 demographics_income = { frame = [], registers = [] }
+demographics_init = { frame = [], registers = [] }
 demographics_key = { frame = [], registers = [] }
 demographics_land = { frame = [], registers = [] }
 demographics_life_expectancy = { frame = [], registers = [] }
@@ -514,6 +520,7 @@ diplomacy_form_assemble_tradable_items = { frame = [], registers = [] }
 diplomacy_form_close = { frame = [], registers = [] }
 diplomacy_form_do_diplomacy = { frame = [], registers = [] }
 diplomacy_form_draw_tradeable_items = { frame = [], registers = [] }
+diplomacy_form_init = { frame = [], registers = [] }
 diplomacy_form_print_ai_message = { frame = [], registers = [] }
 diplomacy_form_reset_our_message_choices = { frame = [], registers = [] }
 diplomacy_form_set_their_message = { frame = [], registers = [] }
@@ -972,6 +979,7 @@ main_screen_confirm_population_unit = { frame = [], registers = [] }
 main_screen_confirm_revolution = { frame = [], registers = [] }
 main_screen_debug_key = { frame = [], registers = [] }
 main_screen_draw_city_hud = { frame = [], registers = [] }
+main_screen_init = { frame = [], registers = [] }
 main_screen_issue_command = { frame = [], registers = [] }
 main_screen_key_down = { frame = [], registers = [] }
 main_screen_map_message = { frame = [], registers = [] }
@@ -1040,6 +1048,7 @@ map_renderer_draw_rivers = { frame = [], registers = [] }
 map_renderer_draw_terrain = { frame = [], registers = [] }
 map_renderer_draw_tile = { frame = [], registers = [] }
 map_renderer_draw_tiles = { frame = [], registers = [] }
+map_renderer_init = { frame = [], registers = [] }
 map_renderer_load_images = { frame = [], registers = [] }
 map_reset_terrain = { frame = [], registers = [] }
 map_resource_runs_out = { frame = [], registers = [] }
@@ -1139,6 +1148,7 @@ operator_delete = { frame = [], registers = [] }
 operator_new = { frame = [], registers = [] }
 outpost_remove = { frame = [], registers = [] }
 p_key_toggle = { frame = [], registers = [] }
+palace_view_init = { frame = [], registers = [] }
 palette_assign = { frame = [], registers = [] }
 palette_construct = { frame = [], registers = [] }
 palette_destruct = { frame = [], registers = [] }
@@ -1600,6 +1610,7 @@ scenario_screen_choose = { frame = [], registers = [] }
 scenario_screen_list = { frame = [], registers = [] }
 scenario_set_folder = { frame = [], registers = [] }
 scenario_start_locations_from_tiles = { frame = [], registers = [] }
+scenario_start_up = { frame = [], registers = [] }
 scenario_write_cities = { frame = [], registers = [] }
 scenario_write_civilizations = { frame = [], registers = [] }
 scenario_write_colonies = { frame = [], registers = [] }
@@ -2188,6 +2199,7 @@ tile_terrain_rule_70 = { frame = [], registers = [] }
 tile_terrain_rule_74 = { frame = [], registers = [] }
 tile_terrain_type = { frame = [], registers = [] }
 tile_units_get = { frame = [], registers = [] }
+tile_units_reset = { frame = [], registers = [] }
 tile_upgrade = { frame = [], registers = [] }
 tile_write = { frame = [], registers = [] }
 tile_write_biq = { frame = [], registers = [] }

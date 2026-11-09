@@ -127,7 +127,10 @@ struct MainScreenLayout {
 	uint8_t mode_5;                    // 0x4ed0, a mode that counts as 5 [guess]
 	uint8_t pad7[3];
 	int32_t unknown_4ed4;              // 0x4ed4, -1 as a unit is selected in a mode
-	uint8_t pad8[0x5450 - 0x4ed8];
+	// A form over the whole screen, made as the screen's child at its
+	// start-up [what: not known; C3X's layout has its Units_Control here].
+	embed<Form> child_form;            // 0x4ed8
+	uint8_t pad8[0x5450 - 0x544c];
 	uint32_t units_control;            // 0x5450, a form's vtable (C3X's Units_Control), refreshed as a unit is selected
 	uint8_t pad9[0x59d5 - 0x5454];
 	uint8_t units_control_open;        // 0x59d5, the control's 0x585, set once it opened
@@ -170,6 +173,7 @@ static_assert(offsetof(MainScreenLayout, unknown_4ec8) == 0x4ec8);
 static_assert(offsetof(MainScreenLayout, mode) == 0x4ecc);
 static_assert(offsetof(MainScreenLayout, mode_5) == 0x4ed0);
 static_assert(offsetof(MainScreenLayout, unknown_4ed4) == 0x4ed4);
+static_assert(offsetof(MainScreenLayout, child_form) == 0x4ed8);
 static_assert(offsetof(MainScreenLayout, units_control) == 0x5450);
 static_assert(offsetof(MainScreenLayout, selectable) == 0x2e150);
 static_assert(offsetof(MainScreenLayout, cycle_cursor) == 0x2e160);
@@ -183,7 +187,7 @@ struct MainScreen : View<MainScreen, MainScreenLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, map_messages, current_unit, scroll_speed, player, unknown_4dc0, units_listed, tile_x_min, tile_x_max,
 	            tile_y_min, tile_y_max, unknown_4e80, unknown_4e84, unknown_4e94, joining, joining_ctrl, center_x,
-	            center_y, debug_player, debug_type, debug_experience, mode_city, city_font, map_font, completed_unit_cycle, unknown_4ec8, mode, mode_5, unknown_4ed4, units_control,
+	            center_y, debug_player, debug_type, debug_experience, mode_city, city_font, map_font, completed_unit_cycle, unknown_4ec8, mode, mode_5, unknown_4ed4, child_form, units_control,
 	            units_control_open, units_control_59dc, selectable, cycle_cursor, console_line, turn_end, loading,
 	            goto_shown, mouse_x, mouse_y, unknown_2fac4, animator_flags)
 

@@ -4,6 +4,21 @@ use super::Unreachable;
 
 pub static EXCEPTIONS: &[Unreachable] = &[
     Unreachable {
+        name: "city_form_init",
+        blocks: &[0x004170D9, 0x004170E4, 0x004170EB, 0x004170F1, 0x004174CB],
+        reason: "the citizens' row of a city's size, and the null test of the production queue's window that the form's cast compiles to: its one call (0x004c8e5d) is the scenario's start-up's, which the scenario's run (0x004c9189), called once by WinMain (0x0056c4fe), runs before any city screen opens, so the city is the one the screen's constructor cleared (0x00416691); and the window is the global city_form's member at 0x9134, never null",
+    },
+    Unreachable {
+        name: "main_screen_init",
+        blocks: &[0x004E2BC9],
+        reason: "the colour of a child form without a jgl surface: window_create made the form just before (0x004e2baa), whose surface_init gives it one, and leaves it null only where jgl's create fails, which these states, holding allocations as the interface's do (common.rs, hold_allocations), never make: see trade_paint's",
+    },
+    Unreachable {
+        name: "diplomacy_form_init",
+        blocks: &[0x00504D1B, 0x00504D5B],
+        reason: "the deletion of the old tables of the cities and the units: its one call (0x004c8e67) is the scenario's start-up's, which runs once as the game starts (0x004c9189, from WinMain's one call at 0x0056c4fe), and finds them as the screen's constructor cleared them (0x0050460f, 0x00504615)",
+    },
+    Unreachable {
         name: "advisor_word",
         blocks: &[0x0042B2F9],
         reason: "the answer for no advisor (6): its one call (0x0049e201) is in advisor_draw, which has already left (0x0049e101) for a screen whose slot 0x170, a constant of its class, gives 6",

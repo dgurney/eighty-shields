@@ -3,7 +3,9 @@
 // words and trades with them.
 #pragma once
 
+#include "civ3/engine/pcx.h"
 #include "civ3/native.h"
+#include "civ3/ui/regions.h"
 #include "civ3/view.h"
 
 namespace civ3 {
@@ -26,6 +28,16 @@ struct DiplomacyFormLayout {
 	int32_t mode;                      // 0x0ed8, C3X's; 2 keeps the offers as it closes
 	uint8_t pad5[0xee9 - 0xedc];
 	uint8_t unknown_ee9;               // 0x0ee9, cleared as it closes
+	uint8_t pad6[0x13c4 - 0xeea];
+	// What can be traded of the cities and the units, items of 12 bytes by
+	// id (C3X's tradable_cities and tradable_units), 0x200 and 0x2000 of
+	// them, each with -1 in its first dword from the start-up.
+	gaddr<int32_t> tradable_cities;    // 0x13c4
+	gaddr<int32_t> tradable_units;     // 0x13c8
+	uint8_t pad7[0x13e0 - 0x13cc];
+	embed<RegionMap> boxes;            // 0x13e0, its 16 boxes that the mouse is told in [guess]
+	uint8_t pad8[0x193c - 0x1440];
+	embed<Surface> leader_surface;     // 0x193c, which the leader's art is drawn into
 };
 static_assert(offsetof(DiplomacyFormLayout, other) == 0x0e98);
 static_assert(offsetof(DiplomacyFormLayout, meeting) == 0x0ea8);
@@ -33,10 +45,15 @@ static_assert(offsetof(DiplomacyFormLayout, outcome) == 0x0eac);
 static_assert(offsetof(DiplomacyFormLayout, unknown_ecc) == 0x0ecc);
 static_assert(offsetof(DiplomacyFormLayout, mode) == 0x0ed8);
 static_assert(offsetof(DiplomacyFormLayout, unknown_ee9) == 0x0ee9);
+static_assert(offsetof(DiplomacyFormLayout, tradable_cities) == 0x13c4);
+static_assert(offsetof(DiplomacyFormLayout, tradable_units) == 0x13c8);
+static_assert(offsetof(DiplomacyFormLayout, boxes) == 0x13e0);
+static_assert(offsetof(DiplomacyFormLayout, leader_surface) == 0x193c);
 
 struct DiplomacyForm : View<DiplomacyForm, DiplomacyFormLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, other, meeting, outcome, unknown_ecc, unknown_ed0, mode, unknown_ee9)
+	CIV3_FIELDS(vtable, other, meeting, outcome, unknown_ecc, unknown_ed0, mode, unknown_ee9, tradable_cities,
+	            tradable_units, boxes, leader_surface)
 
 	// The offers by player (C3X's TradeOfferList, 16 bytes: a count at 4,
 	// the first and last items at 8 and 0xc, an item's next at its 0x10):

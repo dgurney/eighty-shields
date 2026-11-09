@@ -26,6 +26,15 @@ struct MapRendererLayout {
 	int32_t range_y;                   // 0x2d8
 	uint32_t flags;                    // 0x2dc
 	uint32_t map_at;                   // 0x2e0, the map it draws
+	uint8_t pad3[0x3e94 - 0x2e4];
+	int32_t unknown_3e94;              // 0x3e94, cleared by its start-up
+	uint8_t pad4[0x3e9c - 0x3e98];
+	// Its place on the screen, right and bottom exclusive, which its
+	// start-up sets [guess: the map's area].
+	int32_t area_left;                 // 0x3e9c
+	int32_t area_top;                  // 0x3ea0
+	int32_t area_right;                // 0x3ea4
+	int32_t area_bottom;               // 0x3ea8
 };
 static_assert(offsetof(MapRendererLayout, grid) == 0x2b8);
 static_assert(offsetof(MapRendererLayout, grid_color) == 0x2c0);
@@ -33,10 +42,14 @@ static_assert(offsetof(MapRendererLayout, range_color) == 0x2c8);
 static_assert(offsetof(MapRendererLayout, range) == 0x2d0);
 static_assert(offsetof(MapRendererLayout, range_y) == 0x2d8);
 static_assert(offsetof(MapRendererLayout, map_at) == 0x2e0);
+static_assert(offsetof(MapRendererLayout, unknown_3e94) == 0x3e94);
+static_assert(offsetof(MapRendererLayout, area_left) == 0x3e9c);
+static_assert(offsetof(MapRendererLayout, area_bottom) == 0x3ea8);
 
 struct MapRenderer : View<MapRenderer, MapRendererLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, grid, range_shown, grid_color, range_color, range, range_x, range_y, flags, map_at)
+	CIV3_FIELDS(vtable, grid, range_shown, grid_color, range_color, range, range_x, range_y, flags, map_at,
+	            unknown_3e94, area_left, area_top, area_right, area_bottom)
 
 	Map map() const { return {mem, map_at()}; }
 
@@ -81,6 +94,7 @@ struct MapRenderer : View<MapRenderer, MapRendererLayout> {
 		fog = 0x0e0,                   // 56 (player, surface, x, y, px, py)
 		landmark_terrain = 0x0e8,      // 58 (terrain, surface, px, py)
 		layer_10000 = 0x104,           // 65 (player, x, y, surface, px, py)
+		set_map = 0x114,               // 69 (map): the grid's and the range's colours by jgl's pixels, and the map
 		draw_screen = 0x11c,           // 71 (player, surface, 0): the tiles the screen shows (C3X's Draw_Tiles)
 	};
 	// The tile's layers (the `layers` of slots 19 and 21), of which tiles of

@@ -533,6 +533,23 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x0060c660, "list_part_set_allocation", 1, true),
     (0x0060c7a0, "list_part_set_arena", 1, true),
 ];
+/// The scenario's start-up's (civ3/game/start_up.cpp, #282): the functions it calls that have it as
+/// their only caller, whose tests are their own (the screens' start-ups, the start-up's folders and
+/// fonts), and the flavours' reset, whose other callers are FLAV's reader's, a stub itself. The call
+/// log has them with their objects and arguments.
+pub const START_UP_STUBS: &[(i64, &str, i64, bool)] = &[
+    (0x00550760, "startup_init", 0, false),
+    (0x004e2b00, "main_screen_init", 0, true),
+    (0x004c3080, "map_renderer_init", 5, true),
+    (0x0049db60, "advisors_init", 0, true),
+    (0x0057b4d0, "palace_view_init", 0, true),
+    (0x004fcfc0, "demographics_init", 0, true),
+    (0x00407940, "aerial_view_init", 0, true),
+    (0x00416eb0, "city_form_init", 0, true),
+    (0x005049d0, "diplomacy_form_init", 0, true),
+    (0x0042b260, "advisor_words_init", 0, true),
+    (0x0052cf90, "flavors_reset", 0, true),
+];
 pub const POLICY_UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x0060cd50, "scroll_bar_reset", 0, true),
     (0x00620c80, "picker_create", 6, true),
@@ -1458,8 +1475,18 @@ pub(crate) fn late(t: &mut Tables) {
     late_5(t);
     late_6(t);
     late_7(t);
+    // Before late_8, which gives the stubs their answers.
+    start_up(t);
     late_8(t);
     late_9(t);
+}
+
+fn start_up(t: &mut Tables) {
+    for (addr, name, n, this) in START_UP_STUBS {
+        t.stub(*addr, name);
+        let pops = if *this { 4 * n } else { 0 };
+        t.game(name, g(*n, rl(&[&ret_n(pops)])).this_if(*this).game());
+    }
 }
 
 // Each sets its kind (+0x10c) and the index of its record or section (+0x110), which the reading files it under
