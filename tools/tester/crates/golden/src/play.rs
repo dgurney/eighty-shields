@@ -5,9 +5,10 @@
 //! and its "Latest Save" opens the Load dialog in a folder that holds only this save,
 //! so the install's saves don't affect the hashes either. An empty Hall of Fame (a
 //! line per score) hides the install's, and an empty campaigns' record, which the
-//! game cannot map and so makes anew as it starts (#165), the install's. The sessions
-//! only save by autosaving: the Save dialog opens on the install's Saves folder, whose
-//! listing would affect them.
+//! game cannot map and so makes anew as it starts (#165), the install's. The overlay
+//! hides what the install holds in its Saves folder (CIV3R_OVERLAY_HIDE), whose
+//! listing the Save dialog shows and the autosaves' rotation reads, so that only the
+//! session's own saves are there.
 
 use crate::save;
 use crate::sessions::Session;
@@ -129,13 +130,18 @@ fn tail(log: &str) -> String {
     lines[lines.len().saturating_sub(20)..].join("\n")
 }
 
-/// The saved games that a session left in a folder, by name.
-pub fn autosaves(overlay: &Path) -> Vec<PathBuf> {
-    let mut found: Vec<PathBuf> = std::fs::read_dir(overlay.join("Conquests/Saves/Auto"))
+/// The saved games that a session left in a folder of its overlay, by name.
+fn saves_in(dir: &Path) -> Vec<PathBuf> {
+    let mut found: Vec<PathBuf> = std::fs::read_dir(dir)
         .map(|d| d.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "SAV")).collect())
         .unwrap_or_default();
     found.sort();
     found
+}
+
+/// Its autosaves.
+pub fn autosaves(overlay: &Path) -> Vec<PathBuf> {
+    saves_in(&overlay.join("Conquests/Saves/Auto"))
 }
 
 /// Plays a session with the executable, into `dir`, and says what it left.
@@ -147,6 +153,7 @@ pub fn session(exe: &Path, s: &Session, o: &Options, dir: &Path) -> Result<Repor
     let mut cmd = Command::new(exe);
     cmd.env("CIV3R_DETERMINISTIC", "1")
         .env("CIV3R_OVERLAY", &overlay)
+        .env("CIV3R_OVERLAY_HIDE", "Conquests/Saves")
         .env("CIV3R_SCRIPT", &s.script)
         .env("CIV3_DIR", &o.game)
         .stdin(Stdio::null())
@@ -195,8 +202,8 @@ pub fn session(exe: &Path, s: &Session, o: &Options, dir: &Path) -> Result<Repor
 }
 
 /// Its value and screen hashes (and memory ones if asked for), of which there must be
-/// as many as it expects, then those of its autosaves, of which there must be as many
-/// as it expects, and of the Hall of Fame and the campaigns' record that it left, but
+/// as many as it expects, then those of its autosaves and of the saves it made through
+/// the Save dialog, of which there must be as many as it expects, and of the Hall of Fame and the campaigns' record that it left, but
 /// an empty one. A session that went otherwise has what it has and an error, as does
 /// one that left the autosave it should have removed.
 fn report(s: &Session, o: &Options, overlay: &Path, log: &str) -> Result<Report, String> {
@@ -217,11 +224,25 @@ fn report(s: &Session, o: &Options, overlay: &Path, log: &str) -> Result<Report,
         r.error = Some(format!("{n}: expected {} autosaves, found {}", s.autosaves, saves.len()));
         return Ok(r);
     }
-    for (k, path) in saves.iter().enumerate() {
+    // And those it made through the Save dialog, in the Saves folder, kept as
+    // <session>-saved.SAV or <session>-saved-<k>.SAV.
+    let saved = saves_in(&overlay.join("Conquests/Saves"));
+    if saved.len() != s.saved {
+        r.error = Some(format!("{n}: expected {} saves in Saves, found {}", s.saved, saved.len()));
+        return Ok(r);
+    }
+    for (k, path) in saves.iter().chain(&saved).enumerate() {
         r.lines.push(format!("{n}: save {} {}", save::hash(path, o.unset)?, path.file_name().unwrap().to_string_lossy()));
         if let Some(keep) = &o.keep_saves {
             io(keep, std::fs::create_dir_all(keep))?;
-            let name = if s.autosaves == 1 { format!("{n}.SAV") } else { format!("{n}-{k}.SAV") };
+            let name = if k >= saves.len() {
+                let k = k - saves.len();
+                if s.saved == 1 { format!("{n}-saved.SAV") } else { format!("{n}-saved-{k}.SAV") }
+            } else if s.autosaves == 1 {
+                format!("{n}.SAV")
+            } else {
+                format!("{n}-{k}.SAV")
+            };
             io(path, std::fs::copy(path, keep.join(name)))?;
         }
     }

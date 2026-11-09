@@ -1008,6 +1008,10 @@ functions and sites of the game's exe.
 - `CIV3R_OVERLAY=<dir>` sends every file the game writes (saves, autosaves,
   `conquests.ini`, its temporary files) to `<dir>` instead of the install, so
   tests never modify the install and each run starts from the same files.
+  `CIV3R_OVERLAY_HIDE=<folder>,...` (relative to the install) leaves what the
+  install holds in those folders out of the game's view, as if the overlay had
+  deleted it; `civ3-tester golden` hides `Conquests/Saves`, so that the Save
+  dialog and the autosaves' rotation see only a session's own saves.
 - The macOS app (`ninja app`, `tools/bundle-macos.sh`) carries the install in
   `Contents/Resources/game`, which `src/main.cpp` uses when neither
   `--game-dir` nor `CIV3_DIR` names one. The bundle is signed and may be
@@ -1049,7 +1053,10 @@ functions and sites of the game's exe.
   main screen's controls that the others don't use: a unit's button, the
   status panel, a tile's info and the upgrade of all units (`interface`), and the
   advisors' controls, each screen's scroll bars, tabs, context menus and word
-  (`advisors`, `domesticadvisor`, `moreadvisors`). It hashes the game's autosaves too, and the Hall of Fame's high
+  (`advisors`, `domesticadvisor`, `moreadvisors`), a game saved and loaded
+  through the Save and Load dialogs and quit (`savedialog`), and the main menu's
+  Exit (`exit`). It hashes the game's autosaves too, the saves made through the
+  Save dialog, and the Hall of Fame's high
   scores and the campaigns' record that a session leaves, from empty files that hide
   the install's. The sessions are defined in `tools/tests/golden-sessions.txt`;
   `civ3-tester golden --sessions=<session>,...` plays only those, and `golden list`

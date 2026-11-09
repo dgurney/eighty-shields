@@ -179,11 +179,16 @@ pub fn run(pair: &Pair, sessions: &[&Session], base: &Options, by_memory: bool, 
 }
 
 fn show_saves(s: &Session, off: &Path, on: &Path) {
-    let names = if s.autosaves == 1 {
+    let mut names = if s.autosaves == 1 {
         vec![format!("{}.SAV", s.name)]
     } else {
         (0..s.autosaves).map(|k| format!("{}-{k}.SAV", s.name)).collect()
     };
+    if s.saved == 1 {
+        names.push(format!("{}-saved.SAV", s.name));
+    } else {
+        names.extend((0..s.saved).map(|k| format!("{}-saved-{k}.SAV", s.name)));
+    }
     for n in names {
         let (a, b) = (off.join(&n), on.join(&n));
         if std::fs::read(&a).ok() != std::fs::read(&b).ok() {

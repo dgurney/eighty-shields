@@ -5,8 +5,8 @@
 #   name += text             more of them
 #   for v in a b c: line     the line for each word, with $v
 #   def name p q = text      a text with parameters, used as $(name 1 2)
-#   session <name> <hashes> [save=<save>] [autosaves=<n>] [seed=<save> seeded=<years>]
-#           [removes=<autosave>] script=<text>
+#   session <name> <hashes> [save=<save>] [autosaves=<n>] [saved=<n>]
+#           [seed=<save> seeded=<years>] [removes=<autosave>] script=<text>
 #
 # In a text, $name and $(name args) are what they name so far, n*{text} is the
 # text n times, and $(world size barbarians land climate temperature age seed)
@@ -15,7 +15,8 @@
 # written, its spaces too.
 #
 # A session plays `script` over `save` (none: the main menu) and expects `hashes`
-# value and screen hashes and `autosaves` autosaves (one by default), from an
+# value and screen hashes, `autosaves` autosaves (one by default) and `saved`
+# saves that the Save dialog made in the Saves folder (none by default), from an
 # overlay that starts with copies of `seed` as the autosaves of the years AD
 # `seeded`, and fails where the autosave `removes` is still there at the end. The
 # sessions are reported in this order.
@@ -956,3 +957,22 @@ moreadvisors += ;key F3;wait idle;click 700 160;wait idle;click 960 300;wait idl
 moreadvisors += ;key F2;wait idle;click 250 660;wait idle;click 300 600;wait idle;hash;key ESCAPE;wait idle
 moreadvisors += ;quit
 session moreadvisors 4 autosaves=0 save=saves/benchmark_civ3complete.SAV script=$moreadvisors
+
+# savedialog: the Save dialog (#282), which lists only the session's saves, as
+# the overlay hides the install's. Ctrl+S saves the game as Dialog; again, a
+# click on Dialog.SAV and Return bring the warning that it exists, declined and
+# then accepted; the dialog once more, cancelled. Ctrl+L loads Dialog.SAV, and
+# its summary is closed. Escape and "Yes, immediately!" quit: the game ends
+# itself, through its teardown and the static objects' destructors.
+savedialog = $load;hash;key ctrl+s;wait idle;type Dialog;key RETURN;wait idle;hash
+savedialog += ;key ctrl+s;wait idle;click 420 306;wait idle;key RETURN;wait idle;click 751 195;wait idle
+savedialog += ;key RETURN;wait idle;key RETURN;wait idle;hash
+savedialog += ;key ctrl+s;wait idle;key ESCAPE;wait idle
+savedialog += ;key ctrl+l;wait idle;key RETURN;wait idle;click 726 232;wait idle;hash
+savedialog += ;key ESCAPE;wait idle;click 440 224;key RETURN;wait idle
+session savedialog 4 autosaves=0 saved=1 save=saves/xerxes_espionage.SAV script=$savedialog
+
+# exit: the main menu's Exit, which ends the game loop before any game. As in
+# $load, the menu takes the second click.
+exit = wait idle;hash;click 252 719;wait idle;click 252 719;wait idle
+session exit 1 autosaves=0 script=$exit

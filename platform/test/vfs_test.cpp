@@ -128,6 +128,28 @@ int main() {
 	CHECK(!vfs::guest_path(away / "\xe6\x97\xa5.SAV"));
 	CHECK(!vfs::guest_path(away / std::string(100, 'a') / std::string(100, 'b') / std::string(60, 'c')));
 
+	// A hidden folder lists only the overlay's entries: the install's files and
+	// folders in it, and what is below them, are as if deleted, and writes into
+	// it go to the overlay, but into a hidden folder, which is not mirrored.
+	fs::create_directories(saves / "Mine");
+	std::ofstream(saves / "Mine" / "Old.SAV") << "x";
+	vfs::invalidate(saves);
+	vfs::hide("C:\\Civ3\\Conquests\\Saves");
+	for (const auto& e : vfs::list("C:\\Civ3\\Conquests\\Saves"))
+		CHECK(e.path.parent_path() == root / "overlay" / "conquests" / "SAVES");
+	const auto hidden_file = vfs::to_host("Saves\\CAF\xc9 \x80.sav");
+	CHECK(hidden_file && !fs::exists(*hidden_file));
+	const auto hidden_dir = vfs::to_host("Saves\\Mine\\Old.SAV");
+	CHECK(hidden_dir && !fs::exists(*hidden_dir));
+	CHECK(!vfs::remove("Saves\\Mine\\Old.SAV"));
+	CHECK(fs::exists(saves / "Mine" / "Old.SAV"));
+	const auto into_hidden = vfs::to_host_write("Saves\\Mine\\New.SAV", false);
+	CHECK(into_hidden && !fs::is_directory(into_hidden->parent_path()));
+	const auto beside = vfs::to_host_write("Saves\\Caf\xe9 \x80.SAV", true);
+	CHECK(beside && beside->parent_path() == root / "overlay" / "conquests" / "SAVES" && !fs::exists(*beside));
+	const auto pre_hidden = vfs::to_host("Saves\\PRE.sav");
+	CHECK(pre_hidden && *pre_hidden == root / "overlay" / "conquests" / "SAVES" / "pre.SAV");
+
 	fs::remove_all(root);
 	if (g_fail) std::printf("%d check(s) failed\n", g_fail);
 	else std::printf("all vfs checks passed\n");

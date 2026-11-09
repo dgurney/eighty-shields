@@ -549,3 +549,33 @@ addresses = [0x004df0d0, 0x004d77e0, 0x00552340, 0x00554860, 0x005b0b50, 0x004b6
 title = "sound and preferences"
 issue = 275
 addresses = [0x00536080, 0x005366c0, 0x00537540, 0x005882e0, 0x00588610]
+
+# The start-up and the end (#282): WinMain, the global object's static
+# constructor, its initialisation, run and teardown, the interface's styles and
+# fonts and the console; the art and texts loaded at the start (the interface's,
+# the Civilopedia's icons and the main GUI's) and the fonts' table's static
+# constructor; and the static constructors of the global surfaces, sprites and
+# popups, entries 0x0068018c to 0x00680288 of the C runtime's table of
+# initialisers, whose destructors are what they give atexit.
+[subsystems.startup]
+title = "the start-up, the art it loads and the end"
+issue = 282
+entries = ["ui_styles_init", "font_get", "console_show", "console_scroll"]
+addresses = [0x0056bf90, 0x004c8d70, 0x004c8da0, 0x004c9170, 0x004c9500, 0x0054b9f0, 0x0054bef0, 0x00556670, 0x0054c880,
+             0x00548650, 0x00548680, 0x005486b0, 0x005486e0, 0x00548730, 0x00548770, 0x005487b0, 0x005487f0,
+             0x00548830, 0x00548870, 0x005488b0, 0x005488f0, 0x00548930, 0x00548970, 0x005489b0, 0x005489f0,
+             0x00548a30, 0x00548a70, 0x00548ab0, 0x00548af0, 0x00548b30, 0x00548b70, 0x00548bb0, 0x00548bf0,
+             0x00548c30, 0x00548c70, 0x00548cb0, 0x00548cf0, 0x00548d30, 0x00548d70, 0x00548db0, 0x00548df0,
+             0x00548e30, 0x00548e70, 0x00548eb0, 0x00548ef0, 0x00548f30, 0x00548f70, 0x00548fb0, 0x00549000,
+             0x00549050, 0x005490a0, 0x005490f0, 0x00549140, 0x00549190, 0x005491e0, 0x00549230, 0x00549280,
+             0x005492d0, 0x00549320, 0x00549370, 0x005493c0, 0x00549410, 0x00549460, 0x005494b0, 0x00549500,
+             0x00549550, 0x005495a0, 0x005495f0, 0x00549640, 0x00549690, 0x005496e0, 0x00549730, 0x00549780]
+
+# The save's body (#282): the records' writer and reader, the GAME record's
+# read, write and size (the game object's DataIO slots, vtable 0x0066cb04) and
+# the history's (0x0066d500), the load's check and the Save dialog.
+[subsystems.saves]
+title = "the save's body and the Save dialog"
+issue = 282
+entries = ["serialize_game_data", "save_file_dialog", "load_game_check", "game_record_size", "history_record_size"]
+addresses = [0x00538960, 0x00538d30, 0x00542330, 0x00542450]

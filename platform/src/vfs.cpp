@@ -58,6 +58,7 @@ namespace {
 
 fs::path g_overlay;               // empty: writes go to the install
 std::set<std::string> g_whiteout; // overlay keys deleted from the install's view
+std::set<std::string> g_hidden;   // keys of the install's folders whose contents the overlay hides
 
 // Components of an absolute guest path below the install root (C:\Civ3), or
 // nullopt for paths outside it, which the game never uses.
@@ -113,6 +114,9 @@ struct Resolved {
 	fs::path install, overlay; // overlay is empty without an overlay
 	std::string key;           // lower-cased relative path, the whiteout key
 	bool deleted = false;      // the install's entry for this path is whited out
+	// How many components of the path lie below a folder whose install contents
+	// are hidden: from one on, the install's side of the path isn't in view.
+	size_t hidden = 0;
 };
 
 // Matches each component without regard to case against the install and the
@@ -125,6 +129,10 @@ Resolved resolve(const std::vector<std::string>& comps) {
 	bool in_install = true, in_overlay = !g_overlay.empty();
 	for (const std::string& comp : comps) {
 		const std::string lc = to_lower(comp);
+		if (r.hidden || g_hidden.contains(r.key)) {
+			++r.hidden;
+			in_install = false;
+		}
 		r.key += "/" + lc;
 		std::optional<std::string> inst, over;
 		if (in_install) {
@@ -154,7 +162,7 @@ bool path_exists(const fs::path& p) {
 // Where the guest's view of `r` lives on the host.
 fs::path visible(const Resolved& r) {
 	if (g_overlay.empty()) return r.install;
-	return path_exists(r.overlay) || r.deleted ? r.overlay : r.install;
+	return path_exists(r.overlay) || r.deleted || r.hidden ? r.overlay : r.install;
 }
 
 void invalidate_locked(const fs::path& host_dir) {
@@ -183,6 +191,18 @@ fs::path overlay_dir() {
 	return g_overlay;
 }
 
+void hide(std::string_view guest_dir) {
+	const std::string a = absolute(guest_dir);
+	const auto comps = components(a);
+	if (!comps) rc::fatal("overlay: %s is not in the install, so it cannot be hidden", a.c_str());
+	std::lock_guard lk(g_lock);
+	if (g_overlay.empty()) rc::fatal("overlay: hiding %s needs an overlay", a.c_str());
+	std::string key;
+	for (const std::string& comp : *comps) key += "/" + to_lower(comp);
+	g_hidden.insert(key);
+	RC_INFO("the overlay hides what the install holds in %s", a.c_str());
+}
+
 std::optional<fs::path> to_host(std::string_view guest) {
 	const std::string a = absolute(guest);
 	const auto comps = components(a);
@@ -207,12 +227,12 @@ std::optional<fs::path> to_host_write(std::string_view guest, bool preserve) {
 		// knows exists, so it is fatal.
 		std::error_code ec;
 		const fs::path parent = r.overlay.parent_path();
-		if (!fs::is_directory(parent) && fs::is_directory(r.install.parent_path())) {
+		if (!fs::is_directory(parent) && r.hidden < 2 && fs::is_directory(r.install.parent_path())) {
 			if (fs::create_directories(parent, ec); ec)
 				rc::fatal("overlay: cannot create %s: %s", parent.string().c_str(), ec.message().c_str());
 			invalidate_locked(g_overlay);
 		}
-		if (preserve && !r.deleted && fs::is_regular_file(r.install))
+		if (preserve && !r.deleted && !r.hidden && fs::is_regular_file(r.install))
 			if (fs::copy_file(r.install, r.overlay, ec); ec)
 				rc::fatal("overlay: cannot copy %s: %s", r.install.string().c_str(), ec.message().c_str());
 	}
@@ -248,7 +268,7 @@ bool remove(std::string_view guest) {
 		return true;
 	}
 	const bool in_overlay = fs::remove(r.overlay, ec);
-	const bool visible_install = !r.deleted && fs::exists(r.install, ec);
+	const bool visible_install = !r.deleted && !r.hidden && fs::exists(r.install, ec);
 	if (visible_install) g_whiteout.insert(r.key);
 	invalidate_locked(r.overlay.parent_path());
 	return in_overlay || visible_install;
@@ -265,10 +285,11 @@ std::vector<Entry> list(std::string_view guest_dir) {
 	} else {
 		std::lock_guard lk(g_lock);
 		const Resolved r = resolve(*comps);
-		for (auto& e : fs::directory_iterator(r.install, ec)) {
-			const std::string n = guest_name(e.path());
-			if (!g_whiteout.contains(r.key + "/" + to_lower(n))) merged[to_lower(n)] = {n, e.path()};
-		}
+		if (!r.hidden && !g_hidden.contains(r.key))
+			for (auto& e : fs::directory_iterator(r.install, ec)) {
+				const std::string n = guest_name(e.path());
+				if (!g_whiteout.contains(r.key + "/" + to_lower(n))) merged[to_lower(n)] = {n, e.path()};
+			}
 		if (!g_overlay.empty())
 			for (auto& e : fs::directory_iterator(r.overlay, ec)) {
 				const std::string n = guest_name(e.path());

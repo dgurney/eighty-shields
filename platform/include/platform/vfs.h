@@ -59,6 +59,12 @@ std::vector<Entry> list(std::string_view guest_dir);
 void set_overlay(const fs::path& dir);
 bool overlay_active();
 fs::path overlay_dir();
+// With an overlay, leaves what the install holds in a folder out of the
+// guest's view, as if the overlay had deleted it: its files and its folders,
+// and all below them. The folder itself stays, and what the game writes in it
+// goes to the overlay as ever. The golden master hides the install's Saves, so
+// that the Save dialog lists only what a session made (tests).
+void hide(std::string_view guest_dir);
 
 // Guest path for a host path. Characters that code page 1252 lacks become
 // '?'.

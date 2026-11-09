@@ -21,11 +21,13 @@
 #include <unistd.h>
 #endif
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace fs = std::filesystem;
 
@@ -234,6 +236,19 @@ int run(int argc, char** argv) {
 	hle::set_paths({root.string(), conquests.string()});
 	platform::vfs::init(root, platform::vfs::kGameFolder);
 	if (overlay) platform::vfs::set_overlay(*overlay);
+	// CIV3R_OVERLAY_HIDE (tests): folders of the install, separated by commas and
+	// relative to it, whose contents the overlay hides.
+	if (const char* hide = std::getenv("CIV3R_OVERLAY_HIDE"); hide && *hide) {
+		if (!overlay) usage_error("CIV3R_OVERLAY_HIDE needs CIV3R_OVERLAY");
+		std::string_view rest = hide;
+		while (!rest.empty()) {
+			const size_t comma = rest.find(',');
+			std::string folder(rest.substr(0, comma));
+			rest = comma == std::string_view::npos ? std::string_view() : rest.substr(comma + 1);
+			std::replace(folder.begin(), folder.end(), '/', '\\');
+			if (!folder.empty()) platform::vfs::hide(std::string(platform::vfs::kInstallRoot) + "\\" + folder);
+		}
+	}
 
 	rc::register_module(&civ3_module);
 	rc::register_module(&jgl_module);
