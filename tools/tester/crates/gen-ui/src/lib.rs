@@ -20,6 +20,7 @@ pub mod front_end;
 pub mod main_menu;
 pub mod interface_art;
 pub mod map_view;
+pub mod pedia_records;
 pub mod start_up;
 pub mod ui;
 
@@ -43,6 +44,7 @@ pub fn modules() -> Vec<Module> {
         advisor_trade::module(),
         diplomacy_screen::module(),
         front_end::module(),
+        pedia_records::module(),
         main_menu::module(),
         interface_art::module(),
         file_browser::module(),
