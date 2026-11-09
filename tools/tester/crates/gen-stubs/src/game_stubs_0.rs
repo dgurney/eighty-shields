@@ -42,18 +42,22 @@ fn game_stubs_0_0(t: &mut Tables) {
     // bytes the tests compare where they are, and it writes nothing, but for
     // the names of the temporary file that compress and decompress try,
     // "%s%d%s" of two strings and a digit, and the progress window's share
-    // done, "%d%%" of 0 to 100, which it formats.
+    // done, "%d%%" of 0 to 100, which it formats, and the tech tree's debug
+    // line, "%d:<%s> ", whose name it copies.
     t.game("sprintf", g(3, cat(&[&l(&["push esi", "push edi", "mov eax, dword ptr [esp+16]",
         "cmp dword ptr [eax], 0x64257325", "jne 9f", "cmp word ptr [eax+4], 0x7325", "jne 8f",
         "cmp byte ptr [eax+6], 0", "jne 8f", "mov edi, dword ptr [esp+12]", "mov esi, dword ptr [esp+20]", "5:",
         "mov al, byte ptr [esi]", "test al, al", "jz 6f", "mov byte ptr [edi], al", "inc esi", "inc edi", "jmp 5b",
         "6:", "mov eax, dword ptr [esp+24]", "add al, 0x30", "mov byte ptr [edi], al", "inc edi",
         "mov esi, dword ptr [esp+28]", "7:", "mov al, byte ptr [esi]", "mov byte ptr [edi], al", "inc esi", "inc edi",
-        "test al, al", "jnz 7b", "jmp 8f", "9:", "cmp dword ptr [eax], 0x25256425", "jne 8f",
+        "test al, al", "jnz 7b", "jmp 8f", "9:", "cmp dword ptr [eax], 0x25256425", "jne 2f",
         "cmp byte ptr [eax+4], 0", "jne 8f", "mov edi, dword ptr [esp+12]", "mov eax, dword ptr [esp+20]", "push ebx",
         "push edx", "mov ebx, 10", "xor ecx, ecx", "3:", "xor edx, edx", "div ebx", "push edx", "inc ecx",
         "test eax, eax", "jnz 3b", "4:", "pop eax", "add al, 0x30", "mov byte ptr [edi], al", "inc edi", "dec ecx",
-        "jnz 4b", "mov word ptr [edi], 0x25", "pop edx", "pop ebx", "8:", "pop edi", "pop esi"]), &RESULT,
+        "jnz 4b", "mov word ptr [edi], 0x25", "pop edx", "pop ebx", "jmp 8f",
+        "2:", "cmp dword ptr [eax], 0x3c3a6425", "jne 8f", "mov edi, dword ptr [esp+12]", "mov esi, dword ptr [esp+24]",
+        "1:", "mov al, byte ptr [esi]", "mov byte ptr [edi], al", "inc esi", "inc edi", "test al, al", "jnz 1b",
+        "8:", "pop edi", "pop esi"]), &RESULT,
         &l(&["ret"])])).game());
     // The tiles' animated effects' list (civ3/game/tile.cpp): removing one,
     // which the call log has with the list and its arguments.

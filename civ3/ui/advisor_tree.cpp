@@ -1,0 +1,903 @@
+// The tech tree (civ3/include/civ3/ui/advisor_tree.h).
+
+#include "civ3/ui/advisor_tree.h"
+
+#include "civ3/game/biq/civilization.h"
+#include "civ3/game/game.h"
+#include "civ3/game/player.h"
+#include "civ3/override.h"
+#include "civ3/ui/controls.h"
+#include "civ3/ui/game_popup.h"
+
+#include <charconv>
+#include <cstring>
+
+CIV3_HAND_WRITTEN(advisor_advice);
+CIV3_HAND_WRITTEN(advisors_can_close);
+CIV3_HAND_WRITTEN(atexit);
+CIV3_HAND_WRITTEN(button_create);
+CIV3_HAND_WRITTEN(button_set_tooltip);
+CIV3_HAND_WRITTEN(civilopedia_link);
+CIV3_HAND_WRITTEN(civilopedia_show_entry);
+CIV3_HAND_WRITTEN(eh_vector_constructor_iterator);
+CIV3_HAND_WRITTEN(form_clear);
+CIV3_HAND_WRITTEN(get_popup_form);
+CIV3_HAND_WRITTEN(is_multiplayer);
+CIV3_HAND_WRITTEN(operator_delete);
+CIV3_HAND_WRITTEN(operator_new);
+CIV3_HAND_WRITTEN(pcx_read);
+CIV3_HAND_WRITTEN(play_named_sound);
+CIV3_HAND_WRITTEN(play_sound_effect);
+CIV3_HAND_WRITTEN(player_can_research);
+CIV3_HAND_WRITTEN(player_has_tech);
+CIV3_HAND_WRITTEN(player_unlock_technology);
+CIV3_HAND_WRITTEN(popup_form_set_text);
+CIV3_HAND_WRITTEN(popup_picture_set);
+CIV3_HAND_WRITTEN(popup_show);
+CIV3_HAND_WRITTEN(scenario_resolve);
+CIV3_HAND_WRITTEN(sounds_on);
+CIV3_HAND_WRITTEN(sprite_draw);
+CIV3_HAND_WRITTEN(sprite_from_surface);
+CIV3_HAND_WRITTEN(strncpy);
+CIV3_HAND_WRITTEN(surface_baseline_height);
+CIV3_HAND_WRITTEN(surface_construct);
+CIV3_HAND_WRITTEN(surface_copy_same_area);
+CIV3_HAND_WRITTEN(surface_destruct);
+CIV3_HAND_WRITTEN(surface_draw_text_centered);
+CIV3_HAND_WRITTEN(surface_draw_text_in_rect);
+CIV3_HAND_WRITTEN(surface_release);
+CIV3_HAND_WRITTEN(surface_set_font);
+CIV3_HAND_WRITTEN(surface_set_style0);
+CIV3_HAND_WRITTEN(surface_text_width);
+CIV3_HAND_WRITTEN(text_buffer_check_ptr);
+CIV3_HAND_WRITTEN(text_open);
+CIV3_HAND_WRITTEN(text_param_link);
+CIV3_HAND_WRITTEN(text_param_string);
+CIV3_HAND_WRITTEN(text_read_line);
+CIV3_HAND_WRITTEN(text_reader_base_destruct);
+CIV3_HAND_WRITTEN(text_reader_close);
+CIV3_HAND_WRITTEN(text_reader_construct);
+CIV3_HAND_WRITTEN(text_reader_init);
+CIV3_HAND_WRITTEN(text_reader_open);
+CIV3_HAND_WRITTEN(text_reader_read_line);
+CIV3_HAND_WRITTEN(tooltip_hide);
+CIV3_HAND_WRITTEN(button_set_text);
+CIV3_HAND_WRITTEN(window_blit);
+CIV3_HAND_WRITTEN(window_close);
+CIV3_HAND_WRITTEN(window_refresh);
+CIV3_HAND_WRITTEN(window_shown);
+CIV3_HAND_WRITTEN(tech_tree_load_art);
+CIV3_HAND_WRITTEN(mp_send_goals);
+CIV3_RECOMPILED(mp_message_init);
+CIV3_RECOMPILED(mp_send_message);
+CIV3_HAND_WRITTEN(window_show_tip);
+CIV3_HAND_WRITTEN(sprintf);
+CIV3_RECOMPILED(advisor_click);
+CIV3_RECOMPILED(advisor_draw_chrome);
+CIV3_RECOMPILED(advisor_hover);
+CIV3_RECOMPILED(advisor_say_key);
+CIV3_RECOMPILED(advisors_hover);
+CIV3_RECOMPILED(color_from_rgb);
+CIV3_RECOMPILED(error_message);
+CIV3_RECOMPILED(font_get);
+CIV3_RECOMPILED(government_leader_title);
+CIV3_RECOMPILED(mp_unlock_technology);
+CIV3_RECOMPILED(player_civ_noun);
+CIV3_RECOMPILED(player_research_income);
+CIV3_RECOMPILED(player_leader_gender);
+CIV3_RECOMPILED(player_leader_name);
+CIV3_RECOMPILED(player_leader_title);
+CIV3_RECOMPILED(player_research_turns_text);
+CIV3_RECOMPILED(player_set_research);
+CIV3_RECOMPILED(scenario_era_name);
+CIV3_RECOMPILED(spread_text);
+CIV3_RECOMPILED(tech_tree_count_rows);
+CIV3_RECOMPILED(tech_tree_destruct);
+CIV3_RECOMPILED(tech_tree_construct);
+CIV3_RECOMPILED(tech_tree_draw_box);
+CIV3_RECOMPILED(tech_tree_hit);
+CIV3_RECOMPILED(tech_tree_sync_rows);
+
+namespace civ3::ui {
+
+namespace {
+
+using F = TechTreeFields;
+using R = TechRowFields;
+
+uint32_t rd(rc::Cpu& c, uint32_t at) { return rc::rd32(c.mem, at); }
+int32_t rdi(rc::Cpu& c, uint32_t at) { return static_cast<int32_t>(rc::rd32(c.mem, at)); }
+uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
+
+// A game's slots of the form that says which advisor it is, and its
+// surface's jgl surface, whose slots give its sizes and colours.
+constexpr uint32_t advisor_slot = 0x170, jgl_surface = Form::surface_at + 4;
+constexpr uint32_t popup_text_slot = 0x170, width_slot = 0xd8, clear_colour_slot = 0xc0, refresh_slot = Window::refresh;
+// The global advisors' window's surface and two strings of its own: the
+// leader's name and the country's, set when it opens [guess].
+constexpr uint32_t advisors_surface = Form::surface_at;
+constexpr uint32_t advisors_name = 0xaa8, advisors_country = 0xbac;
+
+Player shown(rc::Cpu& c, uint32_t self) { return player(c, rd(c, self + F::player)); }
+
+bool multiplayer(rc::Cpu& c) { return static_cast<uint8_t>(call(c, civ3_is_multiplayer)) != 0; }
+
+// The debug bit, which a network game ignores (and clears, where it asks
+// again).
+bool debugging(rc::Cpu& c) { return !multiplayer(c) && (the_game(c).debug_bits() & 4) == 4; }
+
+// strcat.
+void append(rc::Cpu& c, uint32_t to, const char* s) {
+	uint32_t at = to;
+	while (rc::rd8(c.mem, at)) ++at;
+	std::memcpy(civ3::ptr(c, at), s, std::strlen(s) + 1);
+}
+void append_guest(rc::Cpu& c, uint32_t to, uint32_t from) { append(c, to, civ3::ptr(c, from)); }
+
+// strcpy.
+void copy_string(rc::Cpu& c, uint32_t to, uint32_t from) {
+	for (uint32_t k = 0;; ++k) {
+		const uint8_t b = rc::rd8(c.mem, from + k);
+		rc::wr8(c.mem, to + k, b);
+		if (!b) return;
+	}
+}
+
+uint32_t length(rc::Cpu& c, uint32_t s) { return static_cast<uint32_t>(std::strlen(civ3::ptr(c, s))); }
+
+// _stricmp's in the C locale, which the game never leaves: whether they differ.
+bool differ_ignoring_case(rc::Cpu& c, uint32_t a, uint32_t b) {
+	const auto lower = [](uint8_t ch) { return ch >= 'A' && ch <= 'Z' ? static_cast<uint8_t>(ch + 0x20) : ch; };
+	for (uint32_t k = 0;; ++k) {
+		const uint8_t x = rc::rd8(c.mem, a + k), y = rc::rd8(c.mem, b + k);
+		if (lower(x) != lower(y)) return true;
+		if (!x) return false;
+	}
+}
+
+// A picture's path, if it isn't the one read last into the buffer at `last`.
+uint32_t changed_path(rc::Cpu& c, uint32_t depth, uint32_t self, uint32_t name, uint32_t last) {
+	const uint32_t path = method_at(c, depth, civ3_scenario_resolve, globals::scenario, {name, 1});
+	if (!differ_ignoring_case(c, path, self + last)) return 0;
+	copy_string(c, self + last, path);
+	return path;
+}
+
+// The label of the era `era_at` bytes from the shown era's record's name: a
+// label of the game's, a space and the name.
+void label_button(rc::Cpu& c, uint32_t self, uint32_t button, int32_t era_at) {
+	const uint32_t label = rd(c, rd(c, globals::text_labels) + 0x318);
+	const uint32_t text = call_method(c, civ3_text_buffer_check_ptr, globals::text_buffer, {label});
+	rc::wr8(c.mem, globals::temp_str, 0);
+	append_guest(c, globals::temp_str, text);
+	append(c, globals::temp_str, " ");
+	append_guest(c, globals::temp_str, rd(c, globals::scenario_eras) + rd(c, self + F::era) * 0x10c + u32(era_at));
+	call_method(c, civ3_button_set_text, self + button, {globals::temp_str});
+	call_virtual(c, self + button, refresh_slot);
+}
+
+// The era buttons' labels: the previous era's, the next's.
+void label_back(rc::Cpu& c, uint32_t self) { label_button(c, self, F::back, -0x108); }
+void label_next(rc::Cpu& c, uint32_t self) { label_button(c, self, F::next, 0x110); }
+
+// A player's leader's title, by government and gender.
+void leader_title_param(rc::Cpu& c, uint32_t index, Player p) {
+	const uint32_t gender = call_method(c, civ3_player_leader_gender, p.addr);
+	const uint32_t title = call_method(c, civ3_government_leader_title, globals::leader_titles, {u32(p.government()), gender});
+	call(c, civ3_text_param_string, {index, title, ~0u, ~0u});
+}
+
+// The popup's picture: the tech's icon, which it also keeps where it has no
+// list [guess].
+void popup_icon(rc::Cpu& c, uint32_t depth, uint32_t popup, uint32_t icon) {
+	rc::wr32(c.mem, popup + 0x13d8, rd(c, popup + 0x1590) ? 0 : icon);
+	method_at(c, depth, civ3_popup_picture_set, popup + 0x1508, {icon, 0, 0});
+}
+
+uint32_t tech_icon(rc::Cpu& c, uint32_t self, int32_t tech) { return rd(c, self + F::icons) + u32(tech) * 0x2c; }
+
+// The goals emptied, and the rows' marks of them.
+void clear_goals(rc::Cpu& c, uint32_t self) {
+	const Ring ring(c, rd(c, self + F::ring));
+	rc::wr32(c.mem, self + F::queued, 0);
+	ring.start() = 0;
+	ring.count() = 0;
+	ring.changed() = 1;
+	const auto n = rdi(c, globals::scenario_tech_count);
+	for (int32_t k = 0; k < n; ++k) rc::wr8(c.mem, rd(c, self + F::rows) + u32(k) * R::size + R::goal, 0);
+}
+
+// What its era's buttons need after the era changed.
+void era_changed(rc::Cpu& c, uint32_t self) {
+	call_method(c, civ3_tech_tree_sync_rows, self);
+	call_method(c, civ3_window_refresh, globals::advisors);
+}
+
+void step_labels(rc::Cpu& c, uint32_t self) {
+	if (rd(c, self + F::era)) label_back(c, self);
+	if (rdi(c, self + F::era) < 3) label_next(c, self);
+}
+
+} // namespace
+
+// The original's frame: the surface at 0x2c4 below its entry esp.
+static constexpr uint32_t art_surface = 0x2c4;
+
+void tech_tree_load_art(rc::Cpu& c, uint32_t self) {
+	constexpr uint32_t depth = 0x2dc;
+	const uint32_t surface = c.esp - art_surface;
+	const auto read = [&](uint32_t path) { method_at(c, depth, civ3_pcx_read, surface, {path, 0, 0, 0x100, 2}); };
+	const auto cut = [&](uint32_t sprite, uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint32_t a) {
+		method_at(c, depth, civ3_sprite_from_surface, sprite, {surface, x, y, w, h, 1, a});
+	};
+	const auto done = [&] { method_at(c, depth, civ3_surface_release, surface); };
+	method_at(c, depth, civ3_surface_construct, surface);
+	if (const uint32_t path = changed_path(c, depth, self, globals::str_art_science_nav, 0xdc9)) {
+		read(path);
+		for (uint32_t k = 0; k < 3; ++k) cut(self + F::nav_sprites + k * 0x2c, 1, 1 + k * 0x22, 0x80, 0x21, 1);
+		cut(self + F::back_arrow, 1, 0x67, 0x2c, 9, 1);
+		cut(self + F::next_arrow, 0x2e, 0x67, 0x2c, 9, 1);
+		done();
+	}
+	if (const uint32_t path = changed_path(c, depth, self, globals::str_art_tech_boxes, 0xecd)) {
+		read(path);
+		// Four eras, of four kinds of box, each in four states.
+		for (uint32_t era = 0; era < 4; ++era) {
+			const uint32_t y = 0x54 + era * 0x165;
+			for (uint32_t kind = 0; kind < 4; ++kind) {
+				const uint32_t at = self + 0x2ba4 + era * 0x2c + kind * 0xb0, x = 1 + kind * 0xbd;
+				cut(at - 0x2c0, x, y - 0x53, 0xbd, 0x53, 1);
+				cut(at, x, y, 0xbd, 0x53, 1);
+				cut(at + 0x2c0, x, y + 0x53, 0xbd, 0x6b, 1);
+				cut(at + 0x580, x, y + 0xbe, 0xbd, 0x53, 1);
+			}
+		}
+		done();
+	}
+	if (const uint32_t path = changed_path(c, depth, self, globals::str_art_non_required, 0xfd1)) {
+		read(path);
+		cut(self + 0x288c, 1, 1, 0x1a, 0x1a, 0);
+		done();
+	}
+	if (const uint32_t path = changed_path(c, depth, self, globals::str_art_non_required_shadow, 0x10d5)) {
+		read(path);
+		const uint32_t picture = rd(c, surface + 4);
+		const uint32_t h = picture ? virtual_at(c, depth, picture, 0xdc) : 0;
+		const uint32_t w = rd(c, surface + 4) ? virtual_at(c, depth, rd(c, surface + 4), width_slot) : 0;
+		cut(self + 0x28b8, 1, 1, w - 1, h - 1, 0);
+		done();
+	}
+	method_at(c, depth, civ3_surface_destruct, surface);
+}
+
+void tech_tree_build(rc::Cpu& c, uint32_t self) {
+	constexpr uint32_t depth = 0x2dc;
+	const uint32_t surface = c.esp - art_surface;
+	method_at(c, depth, civ3_surface_construct, surface);
+	if (const uint32_t rows = rd(c, self + F::rows)) {
+		call_at(c, depth, civ3_operator_delete, {rows});
+		rc::wr32(c.mem, self + F::rows, 0);
+	}
+	const auto techs = [&] { return rdi(c, globals::scenario_tech_count); };
+	if (const int32_t n = techs()) {
+		const uint32_t rows = call_at(c, depth, civ3_operator_new, {u32(n) * R::size});
+		if (rows) {
+			for (int32_t k = 0; k < n; ++k) {
+				const uint32_t row = rows + u32(k) * R::size;
+				rc::wr8(c.mem, row + R::off_chart, 1);
+				rc::wr8(c.mem, row + R::hovered, 0);
+				rc::wr8(c.mem, row + R::goal, 0);
+				rc::wr32(c.mem, row + R::units, 0);
+				rc::wr32(c.mem, row + R::order, ~0u);
+				rc::wr32(c.mem, row + R::player, ~0u);
+				rc::wr32(c.mem, row + R::rows, 0);
+				rc::wr32(c.mem, row + R::tech, ~0u);
+			}
+		}
+		rc::wr32(c.mem, self + F::rows, rows);
+	}
+	method_at(c, depth, civ3_tech_tree_count_rows, self);
+	if (const uint32_t icons = rd(c, self + F::icons)) {
+		virtual_at(c, depth, icons, 0, {3});
+		rc::wr32(c.mem, self + F::icons, 0);
+	}
+	if (const int32_t n = techs()) {
+		const uint32_t block = call_at(c, depth, civ3_operator_new, {u32(n) * 0x2c + 4});
+		uint32_t icons = 0;
+		if (block) {
+			rc::wr32(c.mem, block, u32(n));
+			icons = block + 4;
+			call_at(c, depth, civ3_eh_vector_constructor_iterator, {icons, 0x2c, u32(n), entries::sprite_construct, entries::sprite_destruct});
+		}
+		rc::wr32(c.mem, self + F::icons, icons);
+	}
+	if (rd(c, self + F::icons)) {
+		// Each tech's icon, from the file its PediaIcons entry names.
+		for (int32_t k = 0; k < techs(); ++k) {
+			const uint32_t list = method_at(c, depth, civ3_scenario_resolve, globals::scenario, {globals::str_pedia_icons, 1});
+			const uint32_t entry = rd(c, globals::scenario_techs) + u32(k) * 0x74 + 0x24;
+			if (!call_at(c, depth, civ3_text_open, {list, entry})) {
+				const uint32_t line = call_at(c, depth, civ3_text_read_line);
+				const uint32_t path = method_at(c, depth, civ3_scenario_resolve, globals::scenario, {line, 1});
+				method_at(c, depth, civ3_pcx_read, surface, {path, 0, 0, 0x100, 2});
+				method_at(c, depth, civ3_sprite_from_surface, rd(c, self + F::icons) + u32(k) * 0x2c, {surface, 0, 0, 0x20, 0x20, 1, 1});
+			} else {
+				const uint32_t file = method_at(c, depth, civ3_scenario_resolve, globals::scenario, {globals::str_pedia_icons, 1});
+				call_at(c, depth, civ3_text_param_string, {0, file, ~0u, ~0u});
+				call_at(c, depth, civ3_text_param_string, {1, rd(c, globals::scenario_techs) + u32(k) * 0x74 + 0x24, ~0u, ~0u});
+				call_at(c, depth, civ3_error_message, {globals::str_pedia_icons_missing_entry, 1});
+			}
+		}
+		method_at(c, depth, civ3_surface_release, surface);
+	}
+	method_at(c, depth, civ3_tech_tree_load_art, self);
+	method_at(c, depth, civ3_surface_destruct, surface);
+}
+
+void tech_tree_read_labels(rc::Cpu& c, uint32_t self) {
+	constexpr uint32_t depth = 0x234;
+	const uint32_t reader = c.esp - 0x228;
+	method_at(c, depth, civ3_text_reader_construct, reader);
+	if (const uint32_t path = changed_path(c, depth, self, rd(c, globals::tech_labels_file), 0x11d9)) {
+		method_at(c, depth, civ3_text_reader_init, reader, {0x104});
+		method_at(c, depth, civ3_text_reader_open, reader, {path, globals::str_tech_button_labels});
+		for (uint32_t k = 0; k < 4; ++k) {
+			const uint32_t line = method_at(c, depth, civ3_text_reader_read_line, reader);
+			call_at(c, depth, civ3_strncpy, {self + 0x5b9 + k * 0x104, line, 0x103});
+			rc::wr8(c.mem, self + 0x6bc + k * 0x104, 0);
+		}
+		method_at(c, depth, civ3_text_reader_close, reader);
+	}
+	Field<uint32_t>(c.mem, reader) = globals::text_reader_vtable;
+	method_at(c, depth, civ3_text_reader_base_destruct, reader);
+}
+
+void tech_tree_make_buttons(rc::Cpu& c, uint32_t self) {
+	static constexpr struct { uint32_t x, y; } places[2] = {{0xe5, 0x2d8}, {0x2a0, 0x2d8}};
+	const auto images = [&](uint32_t button, uint32_t a, uint32_t b, uint32_t d) {
+		rc::wr32(c.mem, button + 0x654, a);
+		rc::wr32(c.mem, button + 0x658, b);
+		rc::wr32(c.mem, button + 0x65c, d);
+	};
+	for (uint32_t k = 0; k < 2; ++k) {
+		const uint32_t button = self + F::back + k * 0x6d4, sizes = self + 0x27c8 + k * 0x2c;
+		call_method(c, civ3_button_create, button,
+		            {self + 0x5b9 + k * 0x208, k, places[k].x, places[k].y, rd(c, sizes), rd(c, sizes + 4), self, 0});
+		images(button, self + F::nav_sprites, self + F::nav_sprites + 0x2c, self + F::nav_sprites + 0x58);
+		call_method(c, civ3_surface_set_font, button + Form::surface_at, {rd(c, self + F::title_font), 0, 0, 0});
+		call_virtual(c, button, refresh_slot);
+		call_method(c, civ3_button_set_tooltip, button, {self + 0x6bd + k * 0x208});
+		call_virtual(c, button, Window::close);
+	}
+	const uint32_t close = self + F::close;
+	call_method(c, civ3_button_create, close, {0, 0x17, 0x3b8, 0x2ce, 0x48, 0x30, self, 0});
+	images(close, globals::advisor_close_sprites, globals::advisor_close_sprites + 0x2c, globals::advisor_close_sprites + 0x58);
+	const uint32_t label = rd(c, rd(c, globals::text_labels) + 0x6f0);
+	rc::wr8(c.mem, globals::temp_str, 0);
+	append_guest(c, globals::temp_str, call_method(c, civ3_text_buffer_check_ptr, globals::text_buffer, {label}));
+	call_method(c, civ3_button_set_tooltip, close, {globals::temp_str});
+	call_virtual(c, close, Window::close);
+}
+
+bool tech_tree_can_close(rc::Cpu& c, uint32_t self) {
+	const uint32_t popup = call(c, civ3_get_popup_form);
+	call(c, civ3_tooltip_hide);
+	const auto thief = [&] { return rdi(c, self + F::thief); };
+	const auto ring = [&] { return Ring(c, rd(c, self + F::ring)); };
+	const auto all_known = [&](Player p) { return p.unknown_1a0() >= rdi(c, globals::scenario_tech_limit); };
+	bool ask = false;
+	if (!multiplayer(c)) {
+		if (thief() != -1) {
+			ask = !rc::rd8(c.mem, self + F::stole) && !all_known(player(c, u32(thief())));
+		} else if (ring().count() == 0 && !all_known(shown(c, self))) {
+			ask = call_method(c, civ3_player_research_income, shown(c, self).addr) != 0;
+		}
+	}
+	if (ask) {
+		const auto flags = [&] { return multiplayer(c) ? 0x4000u : 0u; };
+		uint32_t key;
+		if (thief() == -1) {
+			const Player me = shown(c, self);
+			leader_title_param(c, 0, me);
+			const uint32_t era = call_method(c, civ3_scenario_era_name, globals::scenario, {u32(me.era())});
+			call(c, civ3_text_param_string, {1, era, ~0u, ~0u});
+			key = globals::str_tech_must_select_for_research;
+		} else {
+			leader_title_param(c, 0, player(c, u32(thief())));
+			call(c, civ3_text_param_string, {1, rd(c, self + F::target_city) + 0x1e0, ~0u, ~0u});
+			key = globals::str_tech_must_select_for_stealing;
+		}
+		call_method(c, civ3_popup_form_set_text, popup, {globals::script_path, key, ~0u, 0, flags(), 0});
+		call_method(c, civ3_popup_show, popup, {0, 0});
+		return false;
+	}
+	if (thief() != -1) {
+		rc::wr32(c.mem, self + F::shown_player, ~0u);
+		rc::wr32(c.mem, self + F::thief, ~0u);
+		rc::wr32(c.mem, self + F::target_city, 0);
+		return true;
+	}
+	// Goals it has come to know are dropped.
+	for (int32_t k = 0; k < ring().count(); ++k) {
+		const int32_t tech = ring().items()[u32((ring().start() + k) % 256)];
+		if (static_cast<uint8_t>(call_method(c, civ3_player_has_tech, shown(c, self).addr, {u32(tech)}))) {
+			ring_remove_at(c, ring().addr, k);
+			--k;
+		}
+	}
+	if (ring().count() != 0) {
+		const int32_t first = ring().items()[u32(ring().start() % 256)];
+		if (first != shown(c, self).research())
+			call_method(c, civ3_player_set_research, shown(c, self).addr, {u32(first)});
+	}
+	if (!ring().changed()) return true;
+	if (multiplayer(c)) call_method(c, civ3_mp_send_goals, globals::mp_object, {rd(c, self + F::player)});
+	ring().changed() = 0;
+	return true;
+}
+
+bool tech_tree_show(rc::Cpu& c, uint32_t self) {
+	rc::wr8(c.mem, self + F::stole, 0);
+	const uint32_t wanted = rd(c, self + F::shown_player);
+	rc::wr32(c.mem, self + F::player, wanted == ~0u ? rd(c, globals::screen_player) : wanted);
+	call_method(c, civ3_tech_tree_count_rows, self);
+	const Player me = shown(c, self);
+	rc::wr32(c.mem, self + F::ring, me.ring().addr);
+	me.ring().changed() = 0;
+	rc::wr32(c.mem, self + F::era, u32(me.era()));
+	tech_tree_read_labels(c, self);
+	tech_tree_make_buttons(c, self);
+	step_labels(c, self);
+	call_method(c, civ3_tech_tree_sync_rows, self);
+	if (static_cast<int32_t>(call_virtual(c, self, advisor_slot)) != 6) {
+		call(c, civ3_play_sound_effect, {0x15});
+		rc::wr32(c.mem, self + F::opened_at, call_import(c, imports::timeGetTime));
+		rc::wr8(c.mem, self + F::quiet, 0);
+		call_method(c, civ3_advisor_advice, globals::advisor_words, {call_virtual(c, self, advisor_slot)});
+	}
+	return static_cast<int32_t>(call_virtual(c, self, advisor_slot)) != 6;
+}
+
+void tech_tree_paint(rc::Cpu& c, uint32_t self) {
+	// The rectangles and the two texts, where the original's frame has them.
+	constexpr uint32_t depth = 0x24c;
+	const uint32_t frame = c.esp, text = frame - 0x208, entry = frame - 0x104, line = frame - 0x218, heading = frame - 0x228;
+	const uint32_t surface = self + Form::surface_at;
+	const auto rect = [&](uint32_t at, uint32_t top, uint32_t bottom) {
+		rc::wr32(c.mem, at, 0xf7);
+		rc::wr32(c.mem, at + 4, top);
+		rc::wr32(c.mem, at + 8, 0x309);
+		rc::wr32(c.mem, at + 0xc, bottom);
+	};
+	const auto font = [&](uint32_t at) {
+		method_at(c, depth, civ3_surface_set_font, surface, {rd(c, self + at), 0, 0, 0});
+		method_at(c, depth, civ3_surface_set_style0, surface, {rd(c, self + F::text_colour), ~0u, 2, 2});
+	};
+	const uint32_t jgl = rd(c, self + jgl_surface);
+	method_at(c, depth, civ3_form_clear, self, {jgl ? virtual_at(c, depth, jgl, clear_colour_slot) : 0xff});
+	for (int32_t k = 0; k < rdi(c, globals::scenario_tech_count); ++k)
+		if (!rc::rd8(c.mem, rd(c, self + F::rows) + u32(k) * R::size + R::off_chart))
+			method_at(c, depth, civ3_tech_tree_draw_box, self, {u32(k)});
+	font(F::heading_font);
+	// The heading, its two names in the language's order, upper case and
+	// spread out.
+	rc::wr8(c.mem, text, 0);
+	const uint32_t name = globals::advisors + advisors_name, country = globals::advisors + advisors_country;
+	if (rd(c, globals::language) == 4) {
+		append(c, text, " ");
+		append_guest(c, text, country);
+		append(c, text, ":  ");
+		append_guest(c, text, name);
+	} else {
+		append_guest(c, text, name);
+		append(c, text, " ");
+		append_guest(c, text, country);
+	}
+	for (uint32_t at = text; const uint8_t ch = rc::rd8(c.mem, at); ++at)
+		if (ch >= 'a' && ch <= 'z') rc::wr8(c.mem, at, static_cast<uint8_t>(ch - 0x20));
+	call_at(c, depth, civ3_spread_text, {text, 0x104, 0x20, 2});
+	rect(heading, 0x15, 0x2f);
+	const uint32_t background = globals::advisors + advisors_surface;
+	const uint32_t back = rd(c, background + 4);
+	const uint32_t back_width = back ? virtual_at(c, depth, back, width_slot) : 0;
+	method_at(c, depth, civ3_surface_copy_same_area, background, {surface, 0, 0x15, back_width, 0x1a});
+	method_at(c, depth, civ3_surface_draw_text_in_rect, surface, {text, heading, length(c, text)});
+	// With the debug bit, the players in the game, eight to a line.
+	if (debugging(c)) {
+		int32_t p = 1;
+		uint32_t top = 0x33;
+		do {
+			rect(line, top, top + 0x1a);
+			rc::wr8(c.mem, text, 0);
+			append(c, text, "Players:");
+			int32_t listed = 0;
+			for (; p < 32; ++p) {
+				const Player other = player(c, u32(p));
+				if (!(the_game(c).player_bits() & (1u << (other.id() & 31)))) continue;
+				if (++listed > 8) break;
+				const uint32_t civ = rd(c, globals::scenario_civilizations) + u32(other.race()) * sizeof(biq::Civilization::Layout);
+				const uint32_t noun = virtual_at(c, depth, civ, 0x18);
+				call_at(c, depth, civ3_sprintf, {entry, globals::str_tech_debug_player, u32(p), noun});
+				append_guest(c, text, entry);
+			}
+			font(F::title_font);
+			method_at(c, depth, civ3_surface_draw_text_in_rect, surface, {text, line, length(c, text)});
+			top += 0x1e;
+		} while (p < 32);
+	}
+	// The era's name, centred on its background.
+	font(F::era_font);
+	const uint32_t era_name = rd(c, globals::scenario_eras) + rd(c, self + F::era) * 0x10c + 4;
+	const uint32_t mine = rd(c, self + jgl_surface);
+	const int32_t width = mine ? static_cast<int32_t>(virtual_at(c, depth, mine, width_slot)) : 0;
+	const uint32_t height = method_at(c, depth, civ3_surface_baseline_height, surface);
+	const uint32_t text_width = method_at(c, depth, civ3_surface_text_width, surface, {era_name});
+	const auto half = (width - static_cast<int32_t>(method_at(c, depth, civ3_surface_text_width, surface, {era_name}))) / 2;
+	method_at(c, depth, civ3_surface_copy_same_area, background, {surface, u32(half), 0x2d8, text_width, height * 2});
+	method_at(c, depth, civ3_surface_draw_text_centered, surface, {era_name, 0, 0x2d8, 0x400, length(c, era_name)});
+	const auto show = [&](uint32_t button, bool on) {
+		if (on)
+			virtual_at(c, depth, button, Window::open, {0});
+		else
+			virtual_at(c, depth, button, Window::close);
+	};
+	show(self + F::next, rdi(c, self + F::era) < 3);
+	show(self + F::back, rdi(c, self + F::era) > 0);
+	show(self + F::close, true);
+	if (method_at(c, depth, civ3_window_shown, self + F::back)) {
+		const uint32_t x = 0xe5 - rd(c, self + 0x284c);
+		method_at(c, depth, civ3_sprite_draw, self + F::back_arrow, {surface, x, 0x2e4, 0});
+	}
+	if (method_at(c, depth, civ3_window_shown, self + F::next))
+		method_at(c, depth, civ3_sprite_draw, self + F::next_arrow, {surface, rd(c, self + 0x27c8) + 0x2a0, 0x2e4, 0});
+	method_at(c, depth, civ3_advisor_draw_chrome, self);
+}
+
+int32_t tech_tree_key(rc::Cpu& c, uint32_t self, int32_t character, int32_t key) {
+	const auto refresh = [&] {
+		era_changed(c, self);
+		return 1;
+	};
+	if (debugging(c) && (character == '+' || character == '=')) {
+		if (rd(c, self + F::thief) != ~0u) return 1;
+		clear_goals(c, self);
+		const Player me = shown(c, self);
+		call_method(c, civ3_player_set_research, me.addr, {~0u});
+		for (int32_t k = 0; k < rdi(c, globals::scenario_tech_count); ++k) {
+			if (rc::rd8(c.mem, rd(c, self + F::rows) + u32(k) * R::size + R::off_chart)) continue;
+			if (static_cast<uint8_t>(call_method(c, civ3_player_has_tech, me.addr, {u32(k)}))) continue;
+			call_method(c, civ3_player_unlock_technology, me.addr, {u32(k), 0, 1, 1});
+		}
+		return refresh();
+	}
+	switch (key) {
+	case 0x25: // VK_LEFT
+	case 100:  // VK_NUMPAD4
+		if (!call_method(c, civ3_window_shown, self + F::back)) return 1;
+		if (!rd(c, self + F::era)) return 1;
+		break;
+	case 0x27: // VK_RIGHT
+	case 0x66: // VK_NUMPAD6
+		if (!call_method(c, civ3_window_shown, self + F::next)) return 1;
+		if (rd(c, self + F::era) == rd(c, globals::scenario_era_count)) return 1;
+		break;
+	default:
+		return 0;
+	}
+	rc::wr32(c.mem, self + F::era, rd(c, self + F::era) + (key == 0x25 || key == 100 ? ~0u : 1u));
+	step_labels(c, self);
+	return refresh();
+}
+
+void tech_tree_click(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
+	// The theft's confirmation, on the stack where the original's frame has it.
+	constexpr uint32_t depth = 0x26d0;
+	const uint32_t popup = call_at(c, depth, civ3_get_popup_form);
+	method_at(c, depth, civ3_advisor_click, self, {u32(x), u32(y)});
+	const auto hit = static_cast<int32_t>(method_at(c, depth, civ3_tech_tree_hit, self, {u32(x), u32(y)}));
+	if (hit == -1) return;
+	call_at(c, depth, civ3_tooltip_hide);
+	call_at(c, depth, civ3_play_sound_effect, {0x1e});
+	const uint32_t tech = u32(hit);
+	const auto thief_at = [&] { return rd(c, self + F::thief); };
+	const auto has = [&] { return static_cast<uint8_t>(method_at(c, depth, civ3_player_has_tech, shown(c, self).addr, {tech})) != 0; };
+	const auto flags = [&] { return static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) ? 0x4000u : 0u; };
+	const auto title = [&](Player p) {
+		const uint32_t gender = method_at(c, depth, civ3_player_leader_gender, p.addr);
+		const uint32_t name = method_at(c, depth, civ3_government_leader_title, globals::leader_titles, {u32(p.government()), gender});
+		call_at(c, depth, civ3_text_param_string, {0, name, ~0u, ~0u});
+	};
+	const auto refuse = [&](uint32_t key, bool directly) {
+		const uint32_t f = flags();
+		if (directly)
+			method_at(c, depth, civ3_popup_form_set_text, popup, {globals::script_path, key, ~0u, 0, f, 0});
+		else
+			virtual_at(c, depth, popup, popup_text_slot, {globals::script_path, key, ~0u, 0, f, 0});
+		popup_icon(c, depth, popup, tech_icon(c, self, hit));
+		method_at(c, depth, civ3_popup_show, popup, {0, 0});
+	};
+	if (thief_at() == ~0u) {
+		if (has()) {
+			title(shown(c, self));
+			refuse(globals::str_tech_already_learned, true);
+			return;
+		}
+		if (rdi(c, self + F::era) > shown(c, self).era()) return;
+		if (!(import_at(c, depth, imports::GetAsyncKeyState, {0x10}) >> 8 & 0xff)) clear_goals(c, self);
+		tech_row_queue(c, rd(c, self + F::rows) + tech * R::size, self + F::queued, rd(c, self + F::ring));
+		method_at(c, depth, civ3_window_refresh, globals::advisors);
+		return;
+	}
+	const auto can = [&] { return method_at(c, depth, civ3_player_can_research, player(c, thief_at()).addr, {tech}) != 0; };
+	if (!(can() && has())) {
+		const Player thief = player(c, thief_at());
+		const bool known = has();
+		title(thief);
+		if (known) {
+			refuse(globals::str_tech_already_learned_stealing, false);
+			return;
+		}
+		const Player victim = shown(c, self);
+		call_at(c, depth, civ3_text_param_string, {1, method_at(c, depth, civ3_player_leader_title, victim.addr), ~0u, ~0u});
+		call_at(c, depth, civ3_text_param_string, {2, method_at(c, depth, civ3_player_leader_name, victim.addr), ~0u, ~0u});
+		refuse(globals::str_tech_has_not_learned, false);
+		return;
+	}
+	const GamePopup ask(c, c.esp - 0x26c0);
+	construct_game_popup(c, depth, ask);
+	const uint32_t link = method_at(c, depth, civ3_civilopedia_link, globals::civilopedia, {tech, 6});
+	call_at(c, depth, civ3_text_param_link, {0, rd(c, globals::scenario_techs) + tech * 0x74 + 4, link});
+	title(player(c, thief_at()));
+	virtual_at(c, depth, ask.addr, popup_text_slot, {globals::script_path, globals::str_tech_theft_confirmation, ~0u, 0, 0x40, 0});
+	popup_icon(c, depth, ask.addr, tech_icon(c, self, hit));
+	if (static_cast<int32_t>(method_at(c, depth, civ3_popup_show, ask.addr, {0, 0})) >= 0) {
+		const uint32_t index = thief_at();
+		rc::wr8(c.mem, self + F::stole, 1);
+		if (method_at(c, depth, civ3_window_shown, globals::advisors) &&
+		    static_cast<uint8_t>(method_at(c, depth, civ3_advisors_can_close, globals::advisors))) {
+			virtual_at(c, depth, globals::advisors, Window::end_modal);
+			method_at(c, depth, civ3_window_close, globals::advisors);
+		}
+		const Player thief = player(c, index);
+		if (static_cast<uint32_t>(thief.research()) == tech) {
+			// The research it was on, stolen: from whom, for the report at
+			// its turn's start [guess].
+			rc::wr8(c.mem, thief.addr + 0xac, 1);
+			const uint32_t noun = method_at(c, depth, civ3_player_civ_noun, shown(c, self).addr);
+			copy_string(c, thief.addr + 0xad, noun);
+			rc::wr8(c.mem, thief.addr + 0xcd, 0);
+			rc::wr32(c.mem, thief.addr + 0xf0, tech);
+		}
+		if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)))
+			method_at(c, depth, civ3_mp_unlock_technology, globals::mp_object, {index, tech, 0, 1, 1});
+		else
+			method_at(c, depth, civ3_player_unlock_technology, thief.addr, {tech, 0, 1, 1});
+	}
+	destroy_game_popup(c, depth, ask);
+}
+
+void tech_tree_right_click(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
+	call(c, civ3_tooltip_hide);
+	const auto hit = static_cast<int32_t>(call_method(c, civ3_tech_tree_hit, self, {u32(x), u32(y)}));
+	if (hit == -1) return;
+	const uint32_t tech = u32(hit);
+	if ((call_import(c, imports::GetAsyncKeyState, {0x10}) >> 8 & 0xff) && debugging(c)) {
+		const Player me = shown(c, self);
+		if (static_cast<uint8_t>(call_method(c, civ3_player_has_tech, me.addr, {tech}))) return;
+		call_method(c, civ3_player_unlock_technology, me.addr, {tech, 0, 1, 1});
+		call_method(c, civ3_window_refresh, globals::advisors);
+		return;
+	}
+	const uint32_t link = call_method(c, civ3_civilopedia_link, globals::civilopedia, {tech, 6});
+	call_method(c, civ3_civilopedia_show_entry, globals::civilopedia, {link, 1});
+}
+
+void tech_tree_describe(rc::Cpu& c, uint32_t self, int32_t tech) {
+	// The tip's rectangle, where the original's frame has it.
+	constexpr uint32_t depth = 0x78;
+	const uint32_t rect = c.esp - 0x60, index = u32(tech);
+	const uint32_t tip = self + F::tip;
+	const uint32_t row = [&] { return rd(c, self + F::rows) + index * R::size; }();
+	rc::wr8(c.mem, tip, 0);
+	if (rc::rd8(c.mem, row + R::goal)) {
+		char digits[12];
+		*std::to_chars(digits, digits + sizeof digits - 1, rdi(c, row + R::order)).ptr = 0;
+		append(c, tip, digits);
+		append(c, tip, ".");
+	}
+	const uint32_t record = rd(c, globals::scenario_techs) + index * 0x74;
+	append_guest(c, tip, record + 4);
+	if (rd(c, self + F::thief) == ~0u && method_at(c, depth, civ3_player_can_research, shown(c, self).addr, {index})) {
+		const uint32_t now = rd(c, self + F::rows) + index * R::size;
+		if (!rc::rd8(c.mem, now + R::goal) || rd(c, now + R::order) == 1) {
+			append(c, tip, " ");
+			append(c, tip, "(");
+			method_at(c, depth, civ3_player_research_turns_text, shown(c, self).addr, {tip, index, 1});
+			append(c, tip, ")");
+		}
+	}
+	// The box's style, by how many things the tech gives.
+	const auto things = rdi(c, rd(c, self + F::rows) + index * R::size + R::units);
+	const uint32_t style = things <= 1 ? 0 : things <= 3 ? 1 : things == 4 ? 3 : 2;
+	static constexpr int32_t room[4] = {0x58, 0x8a, 0x8c, 0xae};
+	const auto wide = static_cast<int32_t>(method_at(c, depth, civ3_surface_text_width, self + Form::surface_at, {tip}));
+	if (wide + 10 <= room[style]) return;
+	const uint32_t box = (style << 4) + rd(c, self + F::era);
+	const int32_t w = rdi(c, self + F::box_widths + box * 0x2c), h = rdi(c, self + F::box_heights + box * 0x2c);
+	const int32_t top = (rdi(c, globals::screen_height) - 0x300) / 2 + rdi(c, record + 0x54);
+	const int32_t left = (rdi(c, globals::screen_width) - 0x400) / 2 + rdi(c, record + 0x50);
+	rc::wr32(c.mem, rect, u32(left));
+	rc::wr32(c.mem, rect + 4, u32(top));
+	rc::wr32(c.mem, rect + 8, u32(left + w));
+	rc::wr32(c.mem, rect + 0xc, u32(top + h));
+	method_at(c, depth, civ3_window_show_tip, self, {tip, rect});
+}
+
+void tech_tree_move(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
+	call_method(c, civ3_advisor_hover, self, {u32(x), u32(y)});
+	const auto hit = static_cast<int32_t>(call_method(c, civ3_tech_tree_hit, self, {u32(x), u32(y)}));
+	const auto mark = [&](int32_t tech, uint8_t on) {
+		rc::wr8(c.mem, rd(c, self + F::rows) + u32(tech) * R::size + R::hovered, on);
+		call_method(c, civ3_tech_tree_draw_box, self, {u32(tech)});
+		call_method(c, civ3_window_blit, self);
+	};
+	if (hit != rdi(c, self + F::hovered)) {
+		call(c, civ3_tooltip_hide);
+		if (const int32_t old = rdi(c, self + F::hovered); old != -1) mark(old, 0);
+		if (hit != -1) {
+			if (call_method(c, civ3_player_can_research, shown(c, self).addr, {u32(hit)}) || debugging(c)) {
+				rc::wr8(c.mem, globals::temp_str, 0);
+				append(c, globals::temp_str, "SCIENCEADVICETECH");
+				char digits[12];
+				*std::to_chars(digits, digits + sizeof digits - 1, hit).ptr = 0;
+				append(c, globals::temp_str, digits);
+				rc::wr32(c.mem, self + F::opened_at, call_import(c, imports::timeGetTime));
+				rc::wr8(c.mem, self + F::quiet, 0);
+				call_method(c, civ3_advisor_say_key, globals::advisor_words, {call_virtual(c, self, advisor_slot), globals::temp_str});
+				call_method(c, civ3_window_refresh, self);
+			}
+			tech_tree_describe(c, self, hit);
+			call(c, civ3_play_sound_effect, {0xf});
+			if (call(c, civ3_sounds_on)) call(c, civ3_play_named_sound, {globals::str_mouseoverleftright});
+			mark(hit, 1);
+		}
+		rc::wr32(c.mem, self + F::hovered, u32(hit));
+	}
+	call_method(c, civ3_advisors_hover, globals::advisors, {u32(x), u32(y)});
+}
+
+void ring_remove_at(rc::Cpu& c, uint32_t at, int32_t index) {
+	const Ring ring(c, at);
+	for (int32_t k = index; k < ring.count(); ++k)
+		ring.items()[u32((ring.start() + k) % 256)] = ring.items()[u32((ring.start() + k + 1) % 256)].get();
+	ring.changed() = 1;
+	ring.count() = ring.count() - 1;
+}
+
+void tech_tree_button(rc::Cpu& c, uint32_t self, int32_t id) {
+	if (id == 0x17) {
+		call_virtual(c, rd(c, self + offsetof(WindowLayout, parent)), 0xd4, {0});
+		return;
+	}
+	if (id != 0 && id != 1) return;
+	call(c, civ3_play_sound_effect, {0xc});
+	const uint32_t era = rd(c, self + F::era);
+	if (era != (id == 0 ? 0 : rd(c, globals::scenario_era_count))) {
+		rc::wr32(c.mem, self + F::era, id == 0 ? era - 1 : era + 1);
+		step_labels(c, self);
+		era_changed(c, self);
+	}
+	call_virtual(c, self, refresh_slot);
+}
+
+void tech_tree_free(rc::Cpu& c, uint32_t self) {
+	if (const uint32_t icons = rd(c, self + F::icons)) {
+		call_virtual(c, icons, 0, {3});
+		rc::wr32(c.mem, self + F::icons, 0);
+	}
+	if (const uint32_t rows = rd(c, self + F::rows)) {
+		call(c, civ3_operator_delete, {rows});
+		rc::wr32(c.mem, self + F::rows, 0);
+	}
+}
+
+void tech_tree_reset(rc::Cpu& c, uint32_t self) {
+	rc::wr32(c.mem, self + F::opened_at, 0);
+	rc::wr32(c.mem, self + 0x574, 0);
+	rc::wr32(c.mem, self + 0x578, 0);
+	rc::wr8(c.mem, self + F::quiet, 0);
+	const auto colour = [&](uint32_t rgb565, uint32_t rgb555) {
+		return call_virtual(c, rd(c, globals::jgl), 0xb4) == 1 ? rgb565 : rgb555;
+	};
+	rc::wr32(c.mem, self + 0x2784, colour(0x8000b2e0, 0x80005960));
+	call_virtual(c, rd(c, globals::jgl), 0xb4);
+	rc::wr32(c.mem, self + F::text_colour, 0x80000000);
+	rc::wr32(c.mem, self + 0x2794, colour(0x80003165, 0x800018a5));
+	rc::wr32(c.mem, self + 0x279c, colour(0x80002992, 0x800014d2));
+	rc::wr32(c.mem, self + 0x2798, call(c, civ3_color_from_rgb, {0x82, 0x7b, 0}));
+	rc::wr32(c.mem, self + 0x27a0, call(c, civ3_color_from_rgb, {0, 0x73, 0xb9}));
+	static constexpr struct { uint32_t at, size, style; } fonts[] = {
+	    {F::title_font, 0xc, 0}, {F::era_font, 0x18, 0}, {0x276c, 0xa, 1}, {0x2770, 0xa, 3},
+	    {0x2774, 0xa, 2},        {0x2778, 0xa, 0},       {F::heading_font, 0x18, 0}};
+	for (const auto& f : fonts) rc::wr32(c.mem, self + f.at, call(c, civ3_font_get, {f.size, f.style, 0}));
+}
+
+void tech_row_queue(rc::Cpu& c, uint32_t self, uint32_t order, uint32_t at) {
+	if (rc::rd8(c.mem, self + R::goal)) return;
+	const uint32_t tech = rd(c, self + R::tech);
+	const Player p = player(c, rd(c, self + R::player));
+	if (static_cast<uint8_t>(call_method(c, civ3_player_has_tech, p.addr, {tech}))) return;
+	rc::wr8(c.mem, self + R::goal, 1);
+	for (uint32_t k = 0; k < 4; ++k) {
+		const int32_t need = rdi(c, rd(c, globals::scenario_techs) + tech * 0x74 + 0x58 + k * 4);
+		if (need != -1) tech_row_queue(c, rd(c, self + R::rows) + u32(need) * R::size, order, at);
+	}
+	const Ring ring(c, at);
+	ring.items()[u32((ring.start() + ring.count()) % 256)] = static_cast<int32_t>(tech);
+	ring.count() = ring.count() + 1;
+	ring.changed() = 1;
+	const uint32_t next = rd(c, order) + 1;
+	rc::wr32(c.mem, order, next);
+	rc::wr32(c.mem, self + R::order, next);
+}
+
+void mp_send_goals(rc::Cpu& c, uint32_t self, int32_t p) {
+	// The message, where the original's frame has it. Its kind (0x14) goes out
+	// only where the session has others to tell.
+	constexpr uint32_t depth = 0x870, sent_depth = 0x860;
+	const uint32_t message = c.esp - 0x860;
+	const Ring ring = player(c, u32(p)).ring();
+	method_at(c, depth, civ3_mp_message_init, message, {0x14, 0x444, 0, 0});
+	rc::wr32(c.mem, message + 0x30, u32(p));
+	rc::wr32(c.mem, message + 0x34, globals::ring_vtable);
+	rc::wr8(c.mem, message + 0x38, 1);
+	rc::wr32(c.mem, message + 0x3c, u32(ring.start()));
+	rc::wr32(c.mem, message + 0x40, u32(ring.count()));
+	std::memcpy(civ3::ptr(c, message + 0x44), civ3::ptr(c, ring.addr + offsetof(RingLayout, items)), 0x400);
+	if (rdi(c, self + 0x2060) > 2) call_at(c, sent_depth, civ3_mp_send_message, {0, message, 8});
+}
+
+int32_t tech_tree_advisor(rc::Cpu&, uint32_t) { return 5; }
+
+uint32_t tech_tree_delete(rc::Cpu& c, uint32_t self, uint32_t flags) {
+	call_method(c, civ3_tech_tree_destruct, self);
+	if (flags & 1) call(c, civ3_operator_delete, {self});
+	return self;
+}
+
+uint32_t tech_tree_delete_from_surface(rc::Cpu& c, uint32_t surface, uint32_t flags) {
+	return tech_tree_delete(c, surface - Form::surface_at, flags);
+}
+
+uint32_t player_ring_of(rc::Cpu&, uint32_t self) { return self + offsetof(PlayerLayout, ring); }
+
+} // namespace civ3::ui
+
+// The static form's constructor, and its destructor registered.
+CIV3_CDECL(tech_tree_static_init) {
+	civ3::call_method(c, civ3_tech_tree_construct, civ3::globals::tech_pictures);
+	return civ3::call(c, civ3_atexit, {civ3::entries::tech_tree_static_destruct});
+}
+
+CIV3_ADAPTER(mp_send_goals, civ3::ui::mp_send_goals);
+CIV3_ADAPTER(tech_tree_advisor, civ3::ui::tech_tree_advisor);
+CIV3_ADAPTER(tech_tree_delete, civ3::ui::tech_tree_delete);
+CIV3_ADAPTER(tech_tree_delete_from_surface, civ3::ui::tech_tree_delete_from_surface);
+CIV3_ADAPTER(player_ring_of, civ3::ui::player_ring_of);
+CIV3_ADAPTER(tech_tree_build, civ3::ui::tech_tree_build);
+CIV3_ADAPTER(tech_tree_load_art, civ3::ui::tech_tree_load_art);
+CIV3_ADAPTER(tech_tree_read_labels, civ3::ui::tech_tree_read_labels);
+CIV3_ADAPTER(tech_tree_make_buttons, civ3::ui::tech_tree_make_buttons);
+CIV3_ADAPTER(tech_tree_can_close, civ3::ui::tech_tree_can_close);
+CIV3_ADAPTER(tech_tree_show, civ3::ui::tech_tree_show);
+CIV3_ADAPTER(tech_tree_paint, civ3::ui::tech_tree_paint);
+CIV3_ADAPTER(tech_tree_key, civ3::ui::tech_tree_key);
+CIV3_ADAPTER(tech_tree_click, civ3::ui::tech_tree_click);
+CIV3_ADAPTER(tech_tree_right_click, civ3::ui::tech_tree_right_click);
+CIV3_ADAPTER(tech_tree_describe, civ3::ui::tech_tree_describe);
+CIV3_ADAPTER(tech_tree_move, civ3::ui::tech_tree_move);
+CIV3_ADAPTER(ring_remove_at, civ3::ui::ring_remove_at);
+CIV3_ADAPTER(tech_tree_button, civ3::ui::tech_tree_button);
+CIV3_ADAPTER(tech_tree_free, civ3::ui::tech_tree_free);
+CIV3_ADAPTER(tech_tree_reset, civ3::ui::tech_tree_reset);
+CIV3_ADAPTER(tech_row_queue, civ3::ui::tech_row_queue);

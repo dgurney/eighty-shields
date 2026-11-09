@@ -1,0 +1,698 @@
+// The trade advisor (civ3/include/civ3/ui/advisor_trade.h).
+
+#include "civ3/ui/advisor_trade.h"
+
+#include "civ3/game/game.h"
+#include "civ3/game/player.h"
+#include "civ3/override.h"
+#include "civ3/ui/controls.h"
+
+#include <cstring>
+
+CIV3_HAND_WRITTEN(button_create);
+CIV3_HAND_WRITTEN(city_has_resource);
+CIV3_HAND_WRITTEN(diplomacy_form_do_diplomacy);
+CIV3_HAND_WRITTEN(form_clear);
+CIV3_HAND_WRITTEN(is_multiplayer);
+CIV3_HAND_WRITTEN(operator_delete);
+CIV3_HAND_WRITTEN(player_can_export);
+CIV3_HAND_WRITTEN(player_trades_resource_with);
+CIV3_HAND_WRITTEN(region_map_add);
+CIV3_HAND_WRITTEN(scroll_bar_create);
+CIV3_HAND_WRITTEN(scroll_bar_set_position);
+CIV3_HAND_WRITTEN(scroll_bar_set_range);
+CIV3_HAND_WRITTEN(sprite_draw);
+CIV3_HAND_WRITTEN(sprite_draw_shaded);
+CIV3_HAND_WRITTEN(surface_copy_same_area);
+CIV3_HAND_WRITTEN(surface_draw_text);
+CIV3_HAND_WRITTEN(surface_draw_text_at);
+CIV3_HAND_WRITTEN(surface_draw_text_in_rect);
+CIV3_HAND_WRITTEN(surface_set_font);
+CIV3_HAND_WRITTEN(surface_set_style0);
+CIV3_HAND_WRITTEN(surface_text_width);
+CIV3_HAND_WRITTEN(tooltip_hide);
+CIV3_HAND_WRITTEN(window_set_cursor);
+CIV3_RECOMPILED(advisor_click);
+CIV3_RECOMPILED(advisor_draw_chrome);
+CIV3_RECOMPILED(advisor_hover);
+CIV3_RECOMPILED(advisors_hover);
+CIV3_RECOMPILED(city_reaches_capital);
+CIV3_RECOMPILED(font_get);
+CIV3_RECOMPILED(map_resource_sprite);
+CIV3_RECOMPILED(player_civ_formal_name);
+CIV3_RECOMPILED(player_count_resource_offers);
+CIV3_RECOMPILED(player_count_resource_spare);
+CIV3_RECOMPILED(player_trade_route_to);
+CIV3_RECOMPILED(player_uses_received_resource);
+CIV3_RECOMPILED(popup_reset_list);
+CIV3_RECOMPILED(spread_text);
+CIV3_RECOMPILED(trade_count_no_route);
+CIV3_RECOMPILED(trade_count_routed);
+CIV3_RECOMPILED(trade_destruct);
+CIV3_RECOMPILED(trade_explain_civ);
+CIV3_RECOMPILED(trade_explain_city);
+CIV3_RECOMPILED(trade_explain_received);
+CIV3_RECOMPILED(trade_explain_spare);
+CIV3_RECOMPILED(trade_explain_unused);
+
+namespace civ3::ui {
+
+namespace {
+
+using F = TradeFields;
+
+uint32_t rd(rc::Cpu& c, uint32_t at) { return rc::rd32(c.mem, at); }
+int32_t rdi(rc::Cpu& c, uint32_t at) { return static_cast<int32_t>(rc::rd32(c.mem, at)); }
+uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
+
+constexpr uint32_t resource_record = 0x5c, resource_icon = 0x48;
+// The game's list of cities: its slots (8 bytes each, the item at +4) and
+// the last one's index; an item is at 0x1c in its city.
+constexpr uint32_t city_slots = 0x814, city_last = 0x820, city_item = 0x1c, city_owner = 0x28, city_name = 0x1e0;
+constexpr uint32_t rgb565_slot = 0xb4;
+// A player's bytes of what it gets of each good past the first.
+constexpr uint32_t player_received = 0x1618;
+
+uint32_t surface_of(uint32_t self) { return self + Form::surface_at; }
+uint32_t temp() { return globals::temp_str; }
+Player me(rc::Cpu& c) { return player(c, rd(c, globals::screen_player)); }
+
+void clear_temp(rc::Cpu& c) { rc::wr8(c.mem, temp(), 0); }
+
+void append(rc::Cpu& c, uint32_t to, const char* s) {
+	uint32_t at = to;
+	while (rc::rd8(c.mem, at)) ++at;
+	std::memcpy(civ3::ptr(c, at), s, std::strlen(s) + 1);
+}
+void append_guest(rc::Cpu& c, uint32_t to, uint32_t from) { append(c, to, civ3::ptr(c, from)); }
+uint32_t temp_length(rc::Cpu& c) { return static_cast<uint32_t>(std::strlen(civ3::ptr(c, temp()))); }
+
+uint32_t rgb565(rc::Cpu& c) { return call_virtual(c, rd(c, globals::jgl), rgb565_slot); }
+
+// A font of the size, on the surface, its text black.
+void small_font(rc::Cpu& c, uint32_t self, uint32_t size) {
+	const uint32_t font = call(c, civ3_font_get, {size, 0, 0});
+	call_method(c, civ3_surface_set_font, surface_of(self), {font, 0, 0, 0});
+	rgb565(c);
+	call_method(c, civ3_surface_set_style0, surface_of(self), {0x80000000, ~0u, 2, 2});
+}
+
+// The lists' headings' colour.
+void red_text(rc::Cpu& c, uint32_t self) {
+	const uint32_t colour = rgb565(c) == 1 ? 0x8000e8e4 : 0x80007464;
+	call_method(c, civ3_surface_set_style0, surface_of(self), {colour, ~0u, 2, 2});
+}
+
+void draw_temp(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
+	call_method(c, civ3_surface_draw_text, surface_of(self), {temp(), u32(x), u32(y), temp_length(c)});
+}
+
+// The temporary text cut until it is no wider than `room`, four characters
+// at a time for "...".
+void fit(rc::Cpu& c, uint32_t self, int32_t room) {
+	auto wide = static_cast<int32_t>(call_method(c, civ3_surface_text_width, surface_of(self), {temp()}));
+	while (wide > room) {
+		rc::wr8(c.mem, temp() + temp_length(c) - 4, 0);
+		append(c, temp(), "...");
+		wide = static_cast<int32_t>(call_method(c, civ3_surface_text_width, surface_of(self), {temp()}));
+	}
+}
+
+// How far apart `count` icons go in `room`: a 36 pixels' icon, squeezed.
+int32_t icon_step(int32_t count, int32_t width, int32_t inset) {
+	if (count < 2 || count * 0x24 <= width - inset) return 0x24;
+	const int32_t step = (width - inset - 0x24) / (count - 1);
+	return step < 1 ? 1 : step > 0x24 ? 0x24 : step;
+}
+
+uint32_t good_icon(rc::Cpu& c, uint32_t good, uint32_t style) {
+	const uint32_t record = rd(c, globals::scenario_goods) + good * resource_record + resource_icon;
+	return call_method(c, civ3_map_resource_sprite, globals::map_grid_object, {rd(c, record), style});
+}
+
+void draw_shadow(rc::Cpu& c, uint32_t self, uint32_t good, int32_t x, int32_t y) {
+	const uint32_t shade = rd(c, globals::resource_shade);
+	call_method(c, civ3_sprite_draw_shaded, good_icon(c, good, 1), {surface_of(self), u32(x), u32(y), shade, 0});
+}
+
+void draw_icon(rc::Cpu& c, uint32_t self, uint32_t good, int32_t x, int32_t y) {
+	call_method(c, civ3_sprite_draw, good_icon(c, good, 0), {surface_of(self), u32(x), u32(y), 0});
+}
+
+// A city of the list at `k`, or 0.
+uint32_t city_at(rc::Cpu& c, int32_t k) {
+	const uint32_t slots = rd(c, globals::game + city_slots);
+	if (!slots || k < 0 || k > rdi(c, globals::game + city_last)) return 0;
+	const uint32_t item = rd(c, slots + 4 + u32(k) * 8);
+	return item && item != city_item ? item - city_item : 0;
+}
+
+bool reaches(rc::Cpu& c, uint32_t city) { return static_cast<uint8_t>(call_method(c, civ3_city_reaches_capital, city)) != 0; }
+bool mine(rc::Cpu& c, uint32_t city) { return rc::rd8(c.mem, city + city_owner) == rd(c, globals::screen_player); }
+
+// The screen's player's cities that do or don't reach its capital.
+int32_t count_cities(rc::Cpu& c, bool connected) {
+	int32_t count = 0;
+	for (int32_t k = 0; k <= rdi(c, globals::game + city_last); ++k) {
+		const uint32_t city = city_at(c, k);
+		if (city && mine(c, city) && reaches(c, city) == connected) ++count;
+	}
+	return count;
+}
+
+// The players, from 1, in the game and not the screen's.
+template <class Fn> void each_other(rc::Cpu& c, Fn&& fn) {
+	for (int32_t p = 1; p < 32; ++p) {
+		if (p == rdi(c, globals::screen_player)) continue;
+		if (!(the_game(c).player_bits() & (1u << (player(c, u32(p)).id() & 31)))) continue;
+		fn(p);
+	}
+}
+
+bool trades(rc::Cpu& c, int32_t p) {
+	return static_cast<uint8_t>(call_method(c, civ3_player_trades_resource_with, me(c).addr, {u32(p)})) != 0;
+}
+
+bool routed(rc::Cpu& c, int32_t p) {
+	return static_cast<uint8_t>(call_method(c, civ3_player_trade_route_to, me(c).addr, {u32(p), 1})) != 0;
+}
+
+int32_t count_trades(rc::Cpu& c) {
+	int32_t count = 0;
+	each_other(c, [&](int32_t p) { count += trades(c, p); });
+	return count;
+}
+
+void show_scroll(rc::Cpu& c, uint32_t self, uint32_t bar, int32_t over, uint32_t position) {
+	const uint32_t at = self + bar;
+	call_method(c, civ3_scroll_bar_set_range, at, {0, u32(over)});
+	call_method(c, civ3_scroll_bar_set_position, at, {rd(c, self + position)});
+	call_virtual(c, at, Window::open, {0});
+}
+
+} // namespace
+
+void trade_reset(rc::Cpu& c, uint32_t self) {
+	rc::wr8(c.mem, self + 0x2124, 0);
+	rc::wr8(c.mem, self + F::cursor_set, 0);
+	rc::wr8(c.mem, self + F::busy, 0);
+	rc::wr32(c.mem, self + 0x5ac, 0);
+	rc::wr32(c.mem, self + 0x574, 0);
+	rc::wr32(c.mem, self + 0x578, 0);
+	rc::wr8(c.mem, self + 0x57c, 0);
+	for (uint32_t k = 0; k < 0x17; ++k) rc::wr8(c.mem, self + F::heading + k * 0x104, 0);
+	rc::wr32(c.mem, self + F::hover, ~0u);
+	const auto box = [&](uint32_t at, int32_t l, int32_t t, int32_t r, int32_t b) {
+		rc::wr32(c.mem, self + at, u32(l));
+		rc::wr32(c.mem, self + at + 4, u32(t));
+		rc::wr32(c.mem, self + at + 8, u32(r));
+		rc::wr32(c.mem, self + at + 0xc, u32(b));
+	};
+	box(F::received_box, 0x54, 0x6c, 0x315, 0xac);
+	box(F::spare_box, 0x54, 0xac, 0x315, 0xec);
+	box(F::unused_box, 0x54, 0xec, 0x315, 300);
+	const uint32_t regions = self + F::regions;
+	for (int32_t k = 0, y = 0x16b; k < 7; ++k, y += 0x2c) {
+		box(F::city_boxes + u32(k) * 0x10, 0x10e, y, 0x214, y + 0x2c);
+		call_method(c, civ3_region_map_add, regions, {u32(k), 0, 0x10e, u32(y), 0x106, 0x2c, 0});
+	}
+	for (int32_t k = 0, y = 0x13f; k < 8; ++k, y += 0x2c) {
+		box(F::civ_boxes + u32(k) * 0x10, 0x243, y, 0x3b7, y + 0x2c);
+		call_method(c, civ3_region_map_add, regions, {u32(k + 7), 0, 0x243, u32(y), 0x174, 0x2c, 0});
+	}
+	rc::wr32(c.mem, self + 0x2228, call(c, civ3_font_get, {0xc, 0, 0}));
+	rc::wr32(c.mem, self + F::offset_unconnected, 0);
+	rc::wr32(c.mem, self + F::offset_connected, 0);
+	rc::wr32(c.mem, self + 0x22e0, 0);
+	for (uint32_t k = 0; k < 0x23; ++k) rc::wr32(c.mem, self + F::civ_ids + k * 4, ~0u);
+	call(c, civ3_popup_reset_list);
+	static constexpr struct { uint32_t at, x, id; } bars[3] = {
+	    {F::scroll_civs, 0x3c0, 0}, {F::scroll_cities, 0x216, 1}, {F::scroll_connected, 0xf4, 2}};
+	for (const auto& b : bars) {
+		call_method(c, civ3_scroll_bar_create, self + b.at, {b.x, 0x157, 10, 0x142, self, b.id, 0});
+		call_virtual(c, self + b.at, Window::close);
+	}
+	const uint32_t close = self + F::close;
+	call_method(c, civ3_button_create, close, {0, 10, 0x3b8, 0x2ce, 0x48, 0x30, self, 0});
+	rc::wr32(c.mem, close + 0x654, globals::advisor_close_sprites);
+	rc::wr32(c.mem, close + 0x658, globals::advisor_close_sprites + 0x2c);
+	rc::wr32(c.mem, close + 0x65c, globals::advisor_close_sprites + 0x58);
+	call_virtual(c, close, Window::close);
+}
+
+void trade_button(rc::Cpu& c, uint32_t self, int32_t id) {
+	if (id == 10) call_virtual(c, rd(c, self + offsetof(WindowLayout, parent)), 0xd4, {0});
+}
+
+void trade_arrange(rc::Cpu& c, uint32_t self) {
+	const int32_t partners = count_trades(c);
+	const auto routes = static_cast<int32_t>(call_method(c, civ3_trade_count_routed, self));
+	const auto none = static_cast<int32_t>(call_method(c, civ3_trade_count_no_route, self));
+	const int32_t lines = (routes > 0 ? 1 : routes) + partners + none + routes;
+	if (lines < 8)
+		call_virtual(c, self + F::scroll_civs, Window::close);
+	else
+		show_scroll(c, self, F::scroll_civs, lines - 7, F::offset_civs);
+	if (const int32_t n = count_cities(c, false); n > 7)
+		show_scroll(c, self, F::scroll_cities, n - 7, F::offset_unconnected);
+	else
+		call_virtual(c, self + F::scroll_cities, Window::close);
+	if (const int32_t n = count_cities(c, true); n > 0x13)
+		show_scroll(c, self, F::scroll_connected, n - 0x13, F::offset_connected);
+	else
+		call_virtual(c, self + F::scroll_connected, Window::close);
+}
+
+void trade_paint(rc::Cpu& c, uint32_t self) {
+	const uint32_t own = rd(c, surface_of(self) + 4);
+	call_method(c, civ3_form_clear, self, {own ? call_virtual(c, own, 0xc0) : 0xff});
+	const uint32_t back = globals::advisors + Form::surface_at, picture = rd(c, back + 4);
+	const uint32_t h = picture ? call_virtual(c, picture, 0xdc) : 0;
+	const uint32_t w = picture ? call_virtual(c, picture, 0xd8) : 0;
+	call_method(c, civ3_surface_copy_same_area, back, {surface_of(self), 0x42, 0, w - 0x42, h});
+	trade_draw_heading(c, self);
+	trade_draw_resources(c, self);
+	trade_draw_connected(c, self);
+	trade_draw_unconnected(c, self);
+	trade_draw_civs(c, self);
+	trade_arrange(c, self);
+	call_method(c, civ3_advisor_draw_chrome, self);
+}
+
+void trade_draw_heading(rc::Cpu& c, uint32_t self) {
+	// The heading's rectangle, where the original's frame has it.
+	constexpr uint32_t depth = 0x20;
+	const uint32_t rect = c.esp - 0x10;
+	const uint32_t font = call_at(c, depth, civ3_font_get, {0x18, 0, 0});
+	method_at(c, depth, civ3_surface_set_font, surface_of(self), {font, 0, 0, 0});
+	virtual_at(c, depth, rd(c, globals::jgl), rgb565_slot);
+	method_at(c, depth, civ3_surface_set_style0, surface_of(self), {0x80000000, ~0u, 2, 2});
+	clear_temp(c);
+	append_guest(c, temp(), self + F::heading);
+	rc::wr32(c.mem, rect, 0xf7);
+	rc::wr32(c.mem, rect + 4, 0x15);
+	rc::wr32(c.mem, rect + 8, 0x309);
+	rc::wr32(c.mem, rect + 0xc, 0x2f);
+	call_at(c, depth, civ3_spread_text, {temp(), 0x104, 0x20, 2});
+	const uint32_t back = globals::advisors + Form::surface_at, picture = rd(c, back + 4);
+	const uint32_t w = picture ? virtual_at(c, depth, picture, 0xd8) : 0;
+	method_at(c, depth, civ3_surface_copy_same_area, back, {surface_of(self), 0, 0x15, w, 0x1a});
+	method_at(c, depth, civ3_surface_draw_text_in_rect, surface_of(self), {temp(), rect, temp_length(c)});
+}
+
+void trade_draw_resources(rc::Cpu& c, uint32_t self) {
+	small_font(c, self, 0xc);
+	clear_temp(c);
+	append_guest(c, temp(), call_method(c, civ3_player_civ_formal_name, me(c).addr));
+	append(c, temp(), " - ");
+	append_guest(c, temp(), self + F::line_list);
+	draw_temp(c, self, rdi(c, self + F::received_box) + 0xf, rdi(c, self + F::received_box + 4) - 0xf);
+	clear_temp(c);
+	trade_draw_received(c, self);
+	trade_draw_spare(c, self);
+	trade_draw_unused(c, self);
+}
+
+void trade_draw_connected(rc::Cpu& c, uint32_t self) {
+	const uint32_t font = call(c, civ3_font_get, {0xc, 0, 0});
+	call_method(c, civ3_surface_set_font, surface_of(self), {font, 0, 0, 0});
+	const uint32_t colour = rgb565(c) == 1 ? 0x80001bc5 : 0x80000de5;
+	call_method(c, civ3_surface_set_style0, surface_of(self), {colour, ~0u, 2, 2});
+	clear_temp(c);
+	append_guest(c, temp(), self + F::connected);
+	draw_temp(c, self, 0x60, 0x151);
+	clear_temp(c);
+	auto skip = rdi(c, self + F::offset_connected);
+	int32_t y = 0x16f, shown = 0;
+	for (int32_t k = 0; k <= rdi(c, globals::game + city_last); ++k) {
+		const uint32_t city = city_at(c, k);
+		if (!city || !mine(c, city) || !reaches(c, city)) continue;
+		if (skip) {
+			--skip;
+			continue;
+		}
+		if (shown > 0x12) return;
+		append_guest(c, temp(), city + city_name);
+		fit(c, self, 0xa0);
+		draw_temp(c, self, 0x60, y);
+		y += 0x10;
+		++shown;
+		clear_temp(c);
+	}
+}
+
+void trade_draw_unconnected(rc::Cpu& c, uint32_t self) {
+	auto skip = rdi(c, self + F::offset_unconnected);
+	small_font(c, self, 0xc);
+	clear_temp(c);
+	red_text(c, self);
+	append(c, temp(), " ");
+	append_guest(c, temp(), self + F::unconnected);
+	draw_temp(c, self, 0x123, 0x151);
+	call_method(c, civ3_surface_text_width, surface_of(self), {temp()});
+	clear_temp(c);
+	int32_t shown = 0;
+	uint32_t box = self + F::city_boxes;
+	for (int32_t k = 0; k <= rdi(c, globals::game + city_last); ++k) {
+		const uint32_t city = city_at(c, k);
+		if (!city || !mine(c, city) || reaches(c, city)) continue;
+		if (skip) {
+			--skip;
+			continue;
+		}
+		if (shown < 7) {
+			append_guest(c, temp(), city + city_name);
+			fit(c, self, 0x50);
+			draw_temp(c, self, rdi(c, box) + 0xf, rdi(c, box + 4) + 0x11);
+			clear_temp(c);
+			trade_draw_city_goods(c, self, box, city);
+		}
+		++shown;
+		box += 0x10;
+	}
+}
+
+void trade_draw_civs(rc::Cpu& c, uint32_t self) {
+	auto skip = rdi(c, self + F::offset_civs);
+	for (uint32_t k = 0; k < 0x23; ++k) rc::wr32(c.mem, self + F::civ_ids + k * 4, ~0u);
+	small_font(c, self, 0xc);
+	clear_temp(c);
+	const int32_t partners = count_trades(c);
+	const auto routes = static_cast<int32_t>(call_method(c, civ3_trade_count_routed, self));
+	const auto none = static_cast<int32_t>(call_method(c, civ3_trade_count_no_route, self));
+	const auto box = [&](int32_t n) { return self + F::civ_boxes + u32(n) * 0x10; };
+	const auto label = [&](uint32_t text, int32_t n) {
+		append_guest(c, temp(), self + text);
+		draw_temp(c, self, rdi(c, box(n)) + 10, rdi(c, box(n) + 4) + 0x11);
+	};
+	const auto black = [&] {
+		rgb565(c);
+		call_method(c, civ3_surface_set_style0, surface_of(self), {0x80000000, ~0u, 2, 2});
+	};
+	if (partners == 0 && routes == 0 && none == 0) {
+		label(F::no_partners, 0);
+		clear_temp(c);
+	}
+	int32_t n = 0;
+	if (partners > 0 || routes > 0) {
+		if (skip == 0) {
+			red_text(c, self);
+			label(F::trading, 0);
+			n = 1;
+			black();
+		} else {
+			--skip;
+		}
+	}
+	// A civilization listed: one the player has met, or any in debug mode.
+	const auto pass = [&](auto&& wanted) {
+		each_other(c, [&](int32_t p) {
+			const bool met = (me(c).contact()[u32(p)] & 1) != 0;
+			if (!met && (static_cast<uint8_t>(call(c, civ3_is_multiplayer)) || (the_game(c).debug_bits() & 4) != 4)) return;
+			if (n >= 8 || !wanted(p)) return;
+			if (skip) {
+				--skip;
+				return;
+			}
+			trade_draw_civ(c, self, box(n), p);
+			rc::wr32(c.mem, self + F::civ_ids + u32(n) * 4, u32(p));
+			++n;
+		});
+	};
+	pass([&](int32_t p) { return trades(c, p); });
+	pass([&](int32_t p) { return routed(c, p) && !trades(c, p); });
+	if (n < 8 && none > 0) {
+		red_text(c, self);
+		label(F::no_route_heading, n);
+		++n;
+		black();
+	}
+	pass([&](int32_t p) { return !routed(c, p); });
+}
+
+namespace {
+
+// Each area under the point told of it, with `pressed`; what the last says.
+bool explain(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, uint32_t pressed) {
+	const auto inside = [&](uint32_t box) {
+		return x >= rdi(c, self + box) && x <= rdi(c, self + box + 8) && y <= rdi(c, self + box + 0xc) && y >= rdi(c, self + box + 4);
+	};
+	bool said = false;
+	const auto tell = [&](rc::HostFn fn) {
+		said = static_cast<uint8_t>(call_method(c, fn, self, {u32(x), u32(y), pressed})) != 0;
+	};
+	if (inside(F::received_box)) tell(civ3_trade_explain_received);
+	if (inside(F::spare_box)) tell(civ3_trade_explain_spare);
+	if (inside(F::unused_box)) tell(civ3_trade_explain_unused);
+	for (uint32_t k = 0; k < 8; ++k)
+		if (inside(F::city_boxes + k * 0x10)) tell(civ3_trade_explain_city);
+	for (uint32_t k = 0; k < 8; ++k)
+		if (inside(F::civ_boxes + k * 0x10)) tell(civ3_trade_explain_civ);
+	return said;
+}
+
+} // namespace
+
+void trade_click(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
+	call_method(c, civ3_advisor_click, self, {u32(x), u32(y)});
+	explain(c, self, x, y, 0);
+}
+
+void trade_right_click(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) { explain(c, self, x, y, 1); }
+
+namespace {
+
+// `count` icons from x, squeezed to the box, each drawn by `draw` once
+// shadowed and once over the shadows.
+int32_t sum_goods(rc::Cpu& c, auto&& of) {
+	int32_t total = 0;
+	for (int32_t g = 0; g < rdi(c, globals::scenario_good_count); ++g) total += of(u32(g));
+	return total;
+}
+
+} // namespace
+
+void trade_draw_received(rc::Cpu& c, uint32_t self) {
+	const int32_t left = rdi(c, self + F::received_box);
+	append_guest(c, temp(), self + F::received);
+	draw_temp(c, self, left + 0xf, rdi(c, self + F::received_box + 4) + 0x1d);
+	clear_temp(c);
+	const int32_t top = rdi(c, self + F::received_box + 4) + 10;
+	const auto used = [&](uint32_t g) { return static_cast<uint8_t>(call_method(c, civ3_player_uses_received_resource, me(c).addr, {g})) != 0; };
+	const auto extra = [&](uint32_t g) { return static_cast<int32_t>(rc::rd8(c.mem, rd(c, me(c).addr + player_received) + g)); };
+	const int32_t total = sum_goods(c, [&](uint32_t g) { return used(g) ? 1 + extra(g) : 0; });
+	const int32_t step = icon_step(total, rdi(c, self + F::received_box + 8) - left, 0x46);
+	int32_t x = left + 0x37;
+	sum_goods(c, [&](uint32_t g) {
+		if (used(g))
+			for (int32_t k = 0; k < extra(g) + 1; ++k, x += step) draw_shadow(c, self, g, x, top);
+		return 0;
+	});
+	x = left + 0x37;
+	sum_goods(c, [&](uint32_t g) {
+		if (used(g))
+			for (int32_t k = 0; k < extra(g) + 1; ++k, x += step) {
+				draw_icon(c, self, g, x, top);
+				draw_shadow(c, self, g, x, top);
+			}
+		return 0;
+	});
+}
+
+namespace {
+
+// The spare and the unused goods' lists: the label, then a count of each,
+// the second pass from the first box's left, as the original has it.
+void draw_counted(rc::Cpu& c, uint32_t self, uint32_t box, uint32_t text, int32_t label_y, rc::HostFn counter) {
+	const int32_t left = rdi(c, self + box), up = rdi(c, self + box + 4);
+	append_guest(c, temp(), self + text);
+	draw_temp(c, self, left + 0xf, up + label_y);
+	clear_temp(c);
+	const int32_t top = up + 5;
+	const auto count = [&](uint32_t g) { return static_cast<int32_t>(call_method(c, counter, me(c).addr, {g})); };
+	const int32_t total = sum_goods(c, count);
+	const int32_t step = icon_step(total, rdi(c, self + box + 8) - left, 0x46);
+	int32_t x = left + 0x37;
+	sum_goods(c, [&](uint32_t g) {
+		for (int32_t k = count(g); k > 0; --k, x += step) draw_shadow(c, self, g, x, top);
+		return 0;
+	});
+	x = rdi(c, self + F::received_box) + 0x37;
+	sum_goods(c, [&](uint32_t g) {
+		for (int32_t k = count(g); k > 0; --k, x += step) draw_icon(c, self, g, x, top);
+		return 0;
+	});
+}
+
+} // namespace
+
+void trade_draw_spare(rc::Cpu& c, uint32_t self) { draw_counted(c, self, F::spare_box, F::spare, 0x19, civ3_player_count_resource_spare); }
+
+void trade_draw_unused(rc::Cpu& c, uint32_t self) { draw_counted(c, self, F::unused_box, F::unused, 0x14, civ3_player_count_resource_offers); }
+
+void trade_draw_city_goods(rc::Cpu& c, uint32_t self, uint32_t box, uint32_t city) {
+	if (!city) return;
+	const auto has = [&](uint32_t g) { return static_cast<uint8_t>(call_method(c, civ3_city_has_resource, city, {g})) != 0; };
+	const int32_t left = rdi(c, box), top = rdi(c, box + 4) - 4;
+	const int32_t total = sum_goods(c, [&](uint32_t g) { return has(g) ? 1 : 0; });
+	const int32_t step = icon_step(total, rdi(c, box + 8) - left, 0x5a);
+	int32_t x = left + 0x5a;
+	sum_goods(c, [&](uint32_t g) {
+		if (has(g)) {
+			draw_shadow(c, self, g, x, top);
+			x += step;
+		}
+		return 0;
+	});
+	x = left + 0x5a;
+	sum_goods(c, [&](uint32_t g) {
+		if (has(g)) {
+			draw_icon(c, self, g, x, top);
+			x += step;
+		}
+		return 0;
+	});
+}
+
+void trade_draw_civ(rc::Cpu& c, uint32_t self, uint32_t box, int32_t other) {
+	const Player them = player(c, u32(other));
+	const uint32_t font = call(c, civ3_font_get, {0xc, 0, 0});
+	rgb565(c);
+	call_method(c, civ3_surface_set_style0, surface_of(self), {0x80000000, ~0u, 2, 2});
+	clear_temp(c);
+	append_guest(c, temp(), call_method(c, civ3_player_civ_formal_name, them.addr));
+	fit(c, self, 0x50);
+	const int32_t left = rdi(c, box), up = rdi(c, box + 4);
+	call_method(c, civ3_surface_draw_text_at, surface_of(self), {font, temp(), u32(left + 10), u32(up + 0x11), temp_length(c)});
+	clear_temp(c);
+	const auto sells = [&](uint32_t g) {
+		return static_cast<uint8_t>(call_method(c, civ3_player_can_export, them.addr, {rd(c, globals::screen_player), g, 1, 1, 1})) != 0;
+	};
+	const int32_t total = sum_goods(c, [&](uint32_t g) { return sells(g) ? 1 : 0; });
+	const int32_t step = icon_step(total, rdi(c, box + 8) - left, 0x5a);
+	int32_t x = left + 0x5a;
+	sum_goods(c, [&](uint32_t g) {
+		if (sells(g)) {
+			draw_shadow(c, self, g, x, up - 7);
+			x += step;
+		}
+		return 0;
+	});
+	x = left + 0x5a;
+	sum_goods(c, [&](uint32_t g) {
+		if (sells(g)) {
+			draw_icon(c, self, g, x, up - 7);
+			x += step;
+		}
+		return 0;
+	});
+}
+
+void trade_move(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
+	call_method(c, civ3_advisor_hover, self, {u32(x), u32(y)});
+	const bool said = explain(c, self, x, y, 0);
+	if (!said)
+		for (uint32_t k = 0; k < 7; ++k) rc::wr32(c.mem, self + F::hover + k * 4, ~0u);
+	const bool taken = static_cast<uint8_t>(call_method(c, civ3_advisors_hover, globals::advisors, {u32(x), u32(y)})) != 0;
+	if (taken || said) return;
+	call(c, civ3_tooltip_hide);
+	if (!rc::rd8(c.mem, self + F::cursor_set)) return;
+	call_method(c, civ3_window_set_cursor, self, {0x7f00});
+	rc::wr8(c.mem, self + F::cursor_set, 0);
+}
+
+void trade_scrolled(rc::Cpu& c, uint32_t self, int32_t which, int32_t position) {
+	static constexpr uint32_t offsets[3] = {F::offset_civs, F::offset_unconnected, F::offset_connected};
+	if (which >= 0 && which < 3) rc::wr32(c.mem, self + offsets[which], u32(position));
+	call_virtual(c, self, Window::refresh);
+}
+
+void trade_double_click(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
+	const auto box = [&](uint32_t k) { return self + F::civ_boxes + k * 0x10; };
+	const auto inside = [&](uint32_t k) {
+		return x >= rdi(c, box(k)) && x <= rdi(c, box(k) + 8) && y <= rdi(c, box(k) + 0xc) && y >= rdi(c, box(k) + 4);
+	};
+	const auto first = [&]() -> int32_t {
+		for (uint32_t k = 0; k < 8; ++k)
+			if (inside(k)) return rdi(c, self + F::civ_ids + k * 4);
+		return -1;
+	};
+	for (uint32_t k = 0; k < 8; ++k) {
+		if (!inside(k)) continue;
+		if (first() == -1 || rc::rd8(c.mem, globals::popups_off)) continue;
+		rc::wr8(c.mem, self + F::busy, 1);
+		call_virtual(c, rd(c, self + offsetof(WindowLayout, parent)), Window::close);
+		call_method(c, civ3_diplomacy_form_do_diplomacy, globals::diplomacy_form, {~0u, 0, u32(first()), 1, 0, 0, 0, 0});
+		rc::wr8(c.mem, self + F::busy, 0);
+	}
+}
+
+void trade_wheel(rc::Cpu& c, uint32_t self, int32_t delta, int32_t x, int32_t y) {
+	call(c, civ3_tooltip_hide);
+	const int32_t d = delta > 0 ? -1 : delta < 0 ? 1 : 0;
+	if (y > 0x299 || y < 0x157) return;
+	if (x >= 0 && x <= 0xf4) {
+		const int32_t count = count_cities(c, true), to = rdi(c, self + F::offset_connected) + d;
+		if (to < 0 || to > count - 0x13) return;
+		rc::wr32(c.mem, self + F::offset_connected, u32(to));
+		call_virtual(c, self, Window::refresh);
+	} else if (x >= 0x100 && x <= 0x216) {
+		// The count is of the cities on the network here too, and the limit
+		// tests where the list was.
+		const int32_t count = count_cities(c, true), now = rdi(c, self + F::offset_unconnected);
+		if (now + d < 0 || now > count - 7) return;
+		rc::wr32(c.mem, self + F::offset_unconnected, u32(now + d));
+		call_virtual(c, self, Window::refresh);
+	} else if (x >= 0x22c && x <= 0x3c0) {
+		if (rdi(c, self + F::offset_civs) + d < 0) return;
+		const auto routes = [&] { return static_cast<int32_t>(call_method(c, civ3_trade_count_routed, self)); };
+		const auto none = [&] { return static_cast<int32_t>(call_method(c, civ3_trade_count_no_route, self)); };
+		const int32_t a = routes() < 1 ? routes() : 1;
+		const int32_t b = none() < 1 ? none() : 1;
+		const int32_t partners = count_trades(c);
+		const int32_t to = rdi(c, self + F::offset_civs) + d;
+		const int32_t n = none();
+		const int32_t r = routes();
+		if (to > b + a + n + partners + r - 7) return;
+		rc::wr32(c.mem, self + F::offset_civs, u32(to));
+		call_virtual(c, self, Window::refresh);
+	}
+}
+
+uint8_t trade_busy(rc::Cpu& c, uint32_t self) { return rc::rd8(c.mem, self + F::busy); }
+
+uint32_t trade_delete(rc::Cpu& c, uint32_t self, uint32_t flags) {
+	call_method(c, civ3_trade_destruct, self);
+	if (flags & 1) call(c, civ3_operator_delete, {self});
+	return self;
+}
+
+uint32_t trade_delete_from_surface(rc::Cpu& c, uint32_t surface, uint32_t flags) {
+	return trade_delete(c, surface - Form::surface_at, flags);
+}
+
+} // namespace civ3::ui
+
+CIV3_ADAPTER(trade_reset, civ3::ui::trade_reset);
+CIV3_ADAPTER(trade_button, civ3::ui::trade_button);
+CIV3_ADAPTER(trade_arrange, civ3::ui::trade_arrange);
+CIV3_ADAPTER(trade_paint, civ3::ui::trade_paint);
+CIV3_ADAPTER(trade_draw_heading, civ3::ui::trade_draw_heading);
+CIV3_ADAPTER(trade_draw_resources, civ3::ui::trade_draw_resources);
+CIV3_ADAPTER(trade_draw_connected, civ3::ui::trade_draw_connected);
+CIV3_ADAPTER(trade_draw_unconnected, civ3::ui::trade_draw_unconnected);
+CIV3_ADAPTER(trade_draw_civs, civ3::ui::trade_draw_civs);
+CIV3_ADAPTER(trade_click, civ3::ui::trade_click);
+CIV3_ADAPTER(trade_right_click, civ3::ui::trade_right_click);
+CIV3_ADAPTER(trade_draw_received, civ3::ui::trade_draw_received);
+CIV3_ADAPTER(trade_draw_spare, civ3::ui::trade_draw_spare);
+CIV3_ADAPTER(trade_draw_unused, civ3::ui::trade_draw_unused);
+CIV3_ADAPTER(trade_draw_city_goods, civ3::ui::trade_draw_city_goods);
+CIV3_ADAPTER(trade_draw_civ, civ3::ui::trade_draw_civ);
+CIV3_ADAPTER(trade_move, civ3::ui::trade_move);
+CIV3_ADAPTER(trade_scrolled, civ3::ui::trade_scrolled);
+CIV3_ADAPTER(trade_double_click, civ3::ui::trade_double_click);
+CIV3_ADAPTER(trade_wheel, civ3::ui::trade_wheel);
+CIV3_ADAPTER(trade_busy, civ3::ui::trade_busy);
+CIV3_ADAPTER(trade_delete, civ3::ui::trade_delete);
+CIV3_ADAPTER(trade_delete_from_surface, civ3::ui::trade_delete_from_surface);

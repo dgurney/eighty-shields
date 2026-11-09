@@ -420,7 +420,7 @@ fn returns_1(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("player_improvements_maintenance", count("a maintenance in gold"));
     d.insert("player_units_maintenance", count("a maintenance in gold"));
     d.insert("player_war_weariness", count("a weariness"));
-    d.insert("player_count_resource_offers", count("a count of offers"));
+    d.insert("player_count_resource_offers", span(0, 31, "the players, of the 31 others, that offer it (0x0055e850's loop)"));
     d.insert("player_improvement_cost", span(1, MOST, "a cost, at least 1"));
     d.insert("player_unit_cost", span(1, 0x7d0,
         "a cost, at least 1: a PRTO's shield cost (1000 at most, data/limits.toml) times its difficulty's cost factor / 10 (20 at most in the install's files)"));

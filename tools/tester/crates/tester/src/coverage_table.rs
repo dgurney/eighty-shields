@@ -33,6 +33,19 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         name: "domestic_advisor_draw_icons",
         blocks: &[0x005206CF, 0x005206F4, 0x00520719, 0x0052073E, 0x00520763, 0x00520788, 0x005207AD, 0x005207D2, 0x005207F7, 0x0052081C, 0x00520841],
         reason: "each sprite's call first tests this for null, to get the surface inside it: the only caller is domestic_advisor_paint (0x0051f772), a slot of the screen's vtable, which passes its own this, a member of the global advisors' form",
+        name: "trade_paint",
+        blocks: &[0x005AB89F, 0x005AB8D0, 0x005AB8E0],
+        reason: "its surface's and the advisors' jgl surface are never null at a paint but where jgl failed to make them: paint runs only from window_open and window_refresh, of a form window_create made, whose surface_init sets them before any open (the advisors' at 0x0049dba1, the screens' by window_set_rect at 0x0049dc4a, at the same fixed sizes), independent of the art, and leaves one null only where jgl's create fails in surface_init, whose result those callers ignore, which the art does not enter and no game state decides; these states hold allocations (common.rs, hold_allocations), and jgl's create has no stub that fails here",
+    },
+    Unreachable {
+        name: "trade_draw_heading",
+        blocks: &[0x005ABA00],
+        reason: "the advisors' jgl surface is never null at a paint but where jgl failed to make it at 0x0049dba1: see trade_paint's",
+    },
+    Unreachable {
+        name: "ring_remove_at",
+        blocks: &[0x005AA07C, 0x005AA08B],
+        reason: "the compiler's fixes of a negative remainder: a ring's start is 0 to 255 (player_start.cpp and the tree's clear set 0, player_research.cpp's pop keeps it modulo 256) and its one caller, the tech tree's can-close (0x005a7410), passes an index from 0 up, so start + index never has the sign",
     },
     Unreachable {
         name: "surface_draw_text_centered",

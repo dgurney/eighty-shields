@@ -9,6 +9,8 @@ pub mod advisor_culture;
 pub mod advisor_domestic;
 pub mod advisor_espionage;
 pub mod advisor_foreign;
+pub mod advisor_trade;
+pub mod advisor_tree;
 pub mod advisors;
 pub mod city_screen;
 pub mod diplomacy_screen;
@@ -33,6 +35,8 @@ pub fn modules() -> Vec<Module> {
         advisor_domestic::module(),
         advisor_espionage::module(),
         advisor_foreign::module(),
+        advisor_tree::module(),
+        advisor_trade::module(),
         diplomacy_screen::module(),
         front_end::module(),
         file_browser::module(),
