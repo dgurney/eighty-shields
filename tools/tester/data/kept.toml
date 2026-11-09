@@ -600,6 +600,7 @@ diplomacy_form_poll = { frame = [], registers = [] }
 diplomacy_form_print_ai_message = { frame = [], registers = [] }
 diplomacy_form_print_message = { frame = [], registers = [] }
 diplomacy_form_reset_our_message_choices = { frame = [], registers = [] }
+diplomacy_form_right_click = { frame = [], registers = [] }
 diplomacy_form_route_key = { frame = [], registers = [] }
 diplomacy_form_send_chat = { frame = [], registers = [] }
 diplomacy_form_set_their_message = { frame = [], registers = [] }

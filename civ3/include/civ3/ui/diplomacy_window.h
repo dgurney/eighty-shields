@@ -47,6 +47,16 @@ void diplomacy_form_send_chat(rc::Cpu& c, DiplomacyForm self);
 // player's instead [guess]. 1.
 int32_t diplomacy_form_key(rc::Cpu& c, DiplomacyForm self, int32_t character, int32_t key);
 
+// A right click (0x0050b830, slot 0x80), then the screen's paint. While the
+// two trade, on a row of the lists of what can be traded (ours alone with
+// a person): the Civilopedia at the treaties' concept for the first three
+// categories and their items, at the resources' concepts for theirs, at a
+// resource's or a technology's page for its item. On an offer of gold on
+// the table: a popup asks its amount anew; none takes the offer off the
+// table, one beyond the side's treasury (of a lump sum [guess]) is
+// refused, another replaces it, and the player's choices are made anew.
+void diplomacy_form_right_click(rc::Cpu& c, DiplomacyForm self, int32_t x, int32_t y);
+
 // A key's press or release (0x00507290, slot 0x148): Tab's, the voice
 // chat's key, starts the player's transmission to the other and ends it;
 // then the window's.
@@ -96,6 +106,7 @@ CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_confirm_war, diplomacy_form_confi
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_send_chat, diplomacy_form_send_chat);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_key, diplomacy_form_key);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_route_key, diplomacy_form_route_key);
+CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_right_click, diplomacy_form_right_click);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_load_art, diplomacy_form_load_art);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_delete, diplomacy_form_delete);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_surface_delete, diplomacy_form_surface_delete);

@@ -330,7 +330,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let list = offer_list(cx)?;
             int(place_bytes(cx, &list)?)
         }
-        "diplomacy-form-surface" | "voice-peer" => diplomacy_window::value(cx, base, edge),
+        "diplomacy-form-surface" | "voice-peer" | "diplomacy-x" | "diplomacy-y" => diplomacy_window::value(cx, base, edge),
         _ => panic!("diplomacy_screen: no kind {base}"),
     }
 }
@@ -345,6 +345,8 @@ pub fn module() -> Module {
         civ3_gen_core::registry::KindDecl::new("diplomacy-city", 2),
         kind("diplomacy-form-surface", 5, &["thiscall0", "thiscall1", "thiscall3", "art_size"]).wide(),
         civ3_gen_core::registry::KindDecl::new("voice-peer", 4),
+        civ3_gen_core::registry::KindDecl::new("diplomacy-x", 4),
+        civ3_gen_core::registry::KindDecl::new("diplomacy-y", 4),
     ];
     common::module("diplomacy_screen", kinds, |cx, k: &Kind, edge| {
         begin(cx, k);

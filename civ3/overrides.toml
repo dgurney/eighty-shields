@@ -1764,6 +1764,11 @@ str_diplomacy_file = { address = 0x00729bf4, size = 19 }
 # The names of its sections ("AIWILLRETURNHOME" to "AIFIRSTCONTACT"), which
 # hand-written code writes itself, as the original does from its code.
 str_ai_sections = { address = 0x00729d68, size = 0x423 }
+# The Civilopedia's concepts of the strategic and the luxury resources, and
+# the popup that asks an offer of gold's amount.
+str_gcon_resources_strategic = { address = 0x006840a4, size = 16 }
+str_gcon_resources_luxury = { address = 0x00684080, size = 16 }
+str_askgold = { address = 0x00729d44, size = 8 }
 # The diplomacy screen's pictures' names, and the sections of
 # Text\diplomacy.txt with its lists' names.
 str_art_diplomacy_talk_offer = { address = 0x00729cd4, size = 29 }
@@ -19002,6 +19007,15 @@ level = "native"
 address = 0x005072f0
 args = ["ecx=diplomacy-form", "only-of:0,0xd,0x1b,0x41,0x48,0x60,0x61,0x68,0x6e", "only-of:0xd,0x1b,0x41,0x70"]
 globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "only-of:0,0,0,4", "game+0x339" = "only-of:0,0,1", "popup_vtable+0x170" = "callback:thiscall6", str_none = "image" }
+level = "native"
+
+# Its right click, anywhere on the screen: on the lists' rows, the table's
+# offers, or neither.
+[diplomacy_form_right_click]
+address = 0x0050b830
+args = ["ecx=diplomacy-form", "diplomacy-x", "diplomacy-y"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "only-of:0,0,4", chat_lines = "only-of:20", str_gcon_agreements = "image", str_gcon_resources_strategic = "image", str_gcon_resources_luxury = "image", str_askgold = "image", str_notenoughgold = "image", __lookuptable = "image", __nullstring = "image:strings" }
+returns = "none"
 level = "native"
 
 [diplomacy_form_route_key]
