@@ -328,6 +328,25 @@ fn callbacks_3(t: &mut Tables) {
     t.callback("citizen_read", g(1, l(&["mov eax, dword ptr [esp+4]", &format!("mov edx, dword ptr [eax+{:#x}]",
         8 + world::CITY_CITIZEN_INDEX), &format!("mov dword ptr [ecx+{:#x}], edx", 0x20 + world::CITY_CITIZEN_INDEX),
         "mov eax, dword ptr [eax+4]", "add eax, 8", "ret 4"])).this());
+    // The records of a saved game as the save's body writes and reads them (civ3/game/save_body.cpp,
+    // gen-files' save_body.rs): an object's write, which writes nothing and gives 4 to 0x40 bytes,
+    // never 0, as no object's write fails (DataIO's writes the object's block, which every object of
+    // a save has); a read that steps over the record at its argument, its size and header, and copies
+    // nothing, 0 for a size of -8 (a record cut short); a list object's, which takes its id (its 0x20)
+    // from the record's first dword too; a unit's, which takes its fields 0x20 to 0x67 (its id, place,
+    // owner, type, `selected` and `state`) from the record's first 0x48 bytes; and the network queue's
+    // serialize(write, bytes), the write's or the read's.
+    t.callback("save_record_write", g(1, rl(&["and eax, 0x3c", "add eax, 4", "ret 4"])).this());
+    t.callback("save_record_skip", g(1, l(&["mov eax, dword ptr [esp+4]", "mov eax, dword ptr [eax+4]", "add eax, 8",
+        "ret 4"])).this());
+    t.callback("save_object_read", g(1, l(&["mov eax, dword ptr [esp+4]", "mov edx, dword ptr [eax+8]",
+        "mov dword ptr [ecx+0x20], edx", "mov eax, dword ptr [eax+4]", "add eax, 8", "ret 4"])).this());
+    t.callback("save_unit_read", g(1, l(&["push esi", "push edi", "push ecx", "mov esi, dword ptr [esp+16]",
+        "lea esi, [esi+8]", "lea edi, [ecx+0x20]", "mov ecx, 0x12", "cld", "rep movsd", "pop ecx", "pop edi", "pop esi",
+        "mov eax, dword ptr [esp+4]", "mov eax, dword ptr [eax+4]", "add eax, 8", "ret 4"])).this());
+    t.callback("save_record_serialize", g(2, cat(&[&l(&["cmp byte ptr [esp+4], 0", "jne 5f", "mov eax, dword ptr [esp+8]",
+        "mov eax, dword ptr [eax+4]", "add eax, 8", "ret 8", "5:"]), &RESULT, &l(&["and eax, 0x3c", "add eax, 4",
+        "ret 8"])])).this());
 }
 
 pub(crate) fn callbacks(t: &mut Tables) {

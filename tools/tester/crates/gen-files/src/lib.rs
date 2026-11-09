@@ -6,6 +6,7 @@ pub mod file_dialog;
 pub mod hall_of_fame;
 pub mod ini_file;
 pub mod replay;
+pub mod save_body;
 pub mod saves;
 pub mod scenario_list;
 pub mod startup;
@@ -19,6 +20,7 @@ use civ3_gen_core::registry::Module;
 pub fn modules() -> Vec<Module> {
     vec![
         saves::module(),
+        save_body::module(),
         autosaves::module(),
         hall_of_fame::module(),
         replay::module(),

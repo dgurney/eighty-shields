@@ -94,6 +94,7 @@ airfield_transfer = { frame = [], registers = [] }
 ambient_sound_destroy = { frame = [], registers = [] }
 ambient_sound_initialize = { frame = [], registers = [] }
 ambient_sound_play = { frame = [], registers = [] }
+animator_reset = { frame = [], registers = [] }
 animator_update = { frame = [], registers = [] }
 append_newline = { frame = [], registers = [] }
 arena_alloc = { frame = [], registers = [] }
@@ -1510,6 +1511,7 @@ rand = { frame = [], registers = [] }
 random_int = { frame = [], registers = [] }
 random_step = { frame = [], registers = [] }
 realloc = { frame = [], registers = [] }
+rebuild_trade_network = { frame = [], registers = [] }
 rect_contains = { frame = [], registers = [] }
 region_entry_clear = { frame = [], registers = [] }
 region_entry_construct = { frame = [], registers = [] }
@@ -1541,6 +1543,7 @@ replay_turn_read = { frame = [], registers = [] }
 replay_turn_size = { frame = [], registers = [] }
 replay_turn_write = { frame = [], registers = [] }
 replay_write = { frame = [], registers = [] }
+reset_screens = { frame = [], registers = [] }
 resource_construct = { frame = [], registers = [] }
 resource_read = { frame = [], registers = [] }
 resource_write = { frame = [], registers = [] }
@@ -1656,6 +1659,7 @@ scroll_bar_width_init = { frame = [], registers = [] }
 search_path_find = { frame = [], registers = [] }
 search_path_fopen = { frame = [], registers = [] }
 search_path_set_folder = { frame = [], registers = [] }
+serialize_game_data = { frame = [], registers = [] }
 shade_tables_make = { frame = [], registers = [] }
 shortsort = { frame = [], registers = [] }
 sight_building_sees_tile = { frame = [], registers = [] }
@@ -2245,6 +2249,7 @@ triple_list_construct = { frame = [], registers = [] }
 triple_list_destruct = { frame = [], registers = [] }
 triple_list_remove = { frame = [], registers = [] }
 triple_node_construct = { frame = [], registers = [] }
+tutorial_unload = { frame = [], registers = [] }
 unit_add_path_step = { frame = [], registers = [] }
 unit_add_to_army = { frame = [], registers = [] }
 unit_after_win = { frame = [], registers = [] }

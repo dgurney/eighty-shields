@@ -668,6 +668,8 @@ fn callback_returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("dataio_write", count("the bytes written, or 0 (player.h's write)"));
     d.insert("dataio_read", count("the bytes read, or 0 (player.h's read)"));
     d.insert("campaign_read", count("the bytes the campaigns' record read"));
+    d.insert("save_record_write", span(4, 0x40, "the bytes an object's record took, never 0 (save_body.rs)"));
+    d.insert("save_record_serialize", count("the bytes the network queue's record took, or 0 for a read cut short"));
 }
 
 pub fn callback_returns() -> OrdMap<&'static str, Returns> {

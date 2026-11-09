@@ -88,6 +88,12 @@ pub static KNOWN: &[Known] = &[
         states: 929,
     },
     Known {
+        pattern: "^override serialize_game_data \\| civ3_serialize_game_data against ",
+        reason: "the units a load makes: the unit's base constructor (unit_base_construct, 0x005b2850) copies a byte of its frame that nothing set into the escorters' vector's allocator (the unit's 0x21c), an empty class's byte that neither the game nor a save reads (the IDLS record is the vector's count and ids, and the value hash leaves the allocators out); the hand-written body calls the constructor from its entry esp, where the original's frame and its earlier calls' return addresses put other bytes: that byte of each unit only",
+        allow: Allow { ranges: &[Range { base: Base::Vtable("unit_vtable"), offset: 0x21c, size: 0x1 }], ..NONE },
+        states: 566,
+    },
+    Known {
         pattern: "^function Civ3Conquests\\.exe:00642320 \\|",
         reason: "Cyrix CPU check: reads ZF after div, which is undefined; the lifter's result is the Intel one, which the function returns in eax and keeps in its frame (the flags word it pushes with pushfw, and its local at [ebp-4])",
         allow: Allow { regs: &["eax"], ranges: &[Range { base: Base::Reg("esp"), offset: -24588, size: 0x8 }], ..NONE },

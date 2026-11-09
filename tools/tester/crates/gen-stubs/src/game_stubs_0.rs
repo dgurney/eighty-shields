@@ -511,9 +511,11 @@ fn game_stubs_0_4(t: &mut Tables) {
     t.game("player_add_airbase", g(4, rl(&["ret 16"])).this().game().bytes(&[3]));
     t.game("player_add_radar_tower", g(3, rl(&["ret 12"])).this().game());
     t.game("player_add_outpost", g(3, rl(&["ret 12"])).this().game());
-    t.game("airfield_construct", g(0, l(&["mov eax, ecx", "ret"])).this().game());
-    t.game("radar_tower_construct", g(0, l(&["mov eax, ecx", "ret"])).this().game());
-    t.game("outpost_construct", g(0, l(&["mov eax, ecx", "ret"])).this().game());
+    // The constructors give the object its class's vtable, as the game's do, which the save's
+    // body (civ3/game/save_body.cpp) reads its record through.
+    t.game("airfield_construct", g(0, l(&["mov dword ptr [ecx], {airfield_vtable}", "mov eax, ecx", "ret"])).this().game());
+    t.game("radar_tower_construct", g(0, l(&["mov dword ptr [ecx], {radar_tower_vtable}", "mov eax, ecx", "ret"])).this().game());
+    t.game("outpost_construct", g(0, l(&["mov dword ptr [ecx], {outpost_vtable}", "mov eax, ecx", "ret"])).this().game());
     t.game("airfield_place", g(5, rl(&["ret 20"])).this().game().bytes(&[4]));
     t.game("radar_tower_place", g(4, rl(&["ret 16"])).this().game());
 }
