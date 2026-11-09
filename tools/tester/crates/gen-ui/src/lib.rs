@@ -15,6 +15,7 @@ pub mod advisor_tree;
 pub mod advisors;
 pub mod city_screen;
 pub mod diplomacy_screen;
+pub mod diplomacy_window;
 pub mod file_browser;
 pub mod front_end;
 pub mod main_menu;

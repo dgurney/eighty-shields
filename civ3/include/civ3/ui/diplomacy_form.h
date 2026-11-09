@@ -3,58 +3,165 @@
 // words and trades with them.
 #pragma once
 
+#include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"
+#include "civ3/game/player.h"
 #include "civ3/native.h"
 #include "civ3/ui/regions.h"
 #include "civ3/view.h"
 
 namespace civ3 {
 
+// An item of one of the screen's lists of what can be traded (C3X's
+// TradableItem).
+struct TradableItemLayout {
+	gaddr<int8_t> label;               // 0x00, its name, where the list has one
+	uint8_t ours;                      // 0x04, the player has it to trade
+	uint8_t ours_tradable;             // 0x05, and can trade it
+	uint8_t theirs;                    // 0x06, the same of the other party
+	uint8_t theirs_tradable;           // 0x07
+	uint32_t offered;                  // 0x08, the sides that have it on the table: 1 they, 2 we
+};
+static_assert(offsetof(TradableItemLayout, ours) == 0x04);
+static_assert(offsetof(TradableItemLayout, theirs) == 0x06);
+static_assert(offsetof(TradableItemLayout, offered) == 0x08);
+static_assert(sizeof(TradableItemLayout) == 0xc);
+
+struct TradableItem : View<TradableItem, TradableItemLayout> {
+	using View::View;
+	CIV3_FIELDS(label, ours, ours_tradable, theirs, theirs_tradable, offered)
+};
+
 // The screen, as far as its hand-written methods read it.
 struct DiplomacyFormLayout {
 	static constexpr bool partial = true;
 
 	uint32_t vtable;                   // 0x0000
-	uint8_t pad0[0xe98 - 0x4];
+	uint8_t pad0[0x574 - 0x4];
+	// The paths its pictures and words were read from last (Path), which a
+	// load reads again only where the scenario resolves them otherwise.
+	char paths[9][0x104];              // 0x0574
 	int32_t other;                     // 0x0e98, the other party, a player
-	uint8_t pad1[0xea8 - 0xe9c];
+	int32_t messages_said;             // 0x0e9c, the other's messages so far, which pick its line among a group's
+	uint8_t pad1[0xea5 - 0xea0];
+	uint8_t drawn_advice;              // 0x0ea5, set at each step of the advisor's words' fade
+	uint8_t pad2;
+	uint8_t open;                      // 0x0ea7, while the screen is open (the global diplomacy_form_open)
 	uint8_t meeting;                   // 0x0ea8, while the two meet [guess]: their deals end as it closes
-	uint8_t pad2[0xeac - 0xea9];
+	uint8_t pad3[0xeac - 0xea9];
 	int32_t outcome;                   // 0x0eac, 5 the player declares war, 1 the other takes offence [guess]
-	uint8_t pad3[0xecc - 0xeb0];
-	int32_t unknown_ecc;               // 0x0ecc, cleared as it closes
-	int32_t unknown_ed0;               // 0x0ed0, cleared as it closes
-	uint8_t pad4[0xed8 - 0xed4];
+	uint8_t pad4[0xec4 - 0xeb0];
+	// The first rows shown: of our list and theirs, and of their offers
+	// and ours on the table (cleared as it closes).
+	int32_t first_ours;                // 0x0ec4
+	int32_t first_theirs;              // 0x0ec8
+	int32_t first_their_offer;         // 0x0ecc
+	int32_t first_our_offer;           // 0x0ed0
+	uint8_t pad5[0xed8 - 0xed4];
 	int32_t mode;                      // 0x0ed8, C3X's; 2 keeps the offers as it closes
-	uint8_t pad5[0xee9 - 0xedc];
+	// The advisor's words: they stand for 5 s, or 15 after the AI's answer,
+	// then fade out in steps of 50 ms for the next.
+	uint32_t fade_time;                // 0x0edc, timeGetTime's at the fade's start or last step
+	int32_t advice_shade;              // 0x0ee0, the grey of the advisor's words, by its low byte
+	uint32_t advice_time;              // 0x0ee4, timeGetTime's as the advisor spoke
+	uint8_t advice_fades;              // 0x0ee8, while the words fade
 	uint8_t unknown_ee9;               // 0x0ee9, cleared as it closes
-	uint8_t pad6[0x13c4 - 0xeea];
-	// What can be traded of the cities and the units, items of 12 bytes by
-	// id (C3X's tradable_cities and tradable_units), 0x200 and 0x2000 of
-	// them, each with -1 in its first dword from the start-up.
-	gaddr<int32_t> tradable_cities;    // 0x13c4
-	gaddr<int32_t> tradable_units;     // 0x13c8
-	uint8_t pad7[0x13e0 - 0x13cc];
+	uint8_t pad6[0xeec - 0xeea];
+	int32_t trade_state;               // 0x0eec, 1 while the two trade, 2 while the table shows their deals in force
+	uint8_t pad7[0xef4 - 0xef0];
+	int32_t advice_stays;              // 0x0ef4, 1 from the AI's answer (diplomacy_form_ai_answer), else 0
+	uint8_t pad8[0xf03 - 0xef8];
+	// The lists of what each side can trade, by category (Category): whether
+	// it is expanded, opened on each side, and the items of each side that
+	// it has and has not offered.
+	uint8_t expanded[11];              // 0x0f03
+	uint8_t our_open[11];              // 0x0f0e
+	uint8_t their_open[11];            // 0x0f19
+	int32_t our_counts[11];            // 0x0f24
+	int32_t their_counts[11];          // 0x0f50
+	uint8_t book_cursor;               // 0x0f7c, the mouse has the Civilopedia's cursor
+	uint8_t pad9[0xf80 - 0xf7d];
+	// The offers on the table by player (C3X's TradeOfferList; an offer is a
+	// kind, an id and an amount): theirs and ours.
+	embed<TripleList> their_offers[32]; // 0x0f80
+	embed<TripleList> our_offers[32];  // 0x1180
+	embed<TripleList> our_choices;     // 0x1380, what the player can say: a message, its argument and the lines it takes
+	uint8_t pad10[0x139c - 0x1390];
+	gaddr<TradableItem> categories;    // 0x139c, the categories' names, 11
+	// Each category's items (C3X's tradable_diplo_agreements to
+	// tradable_units); the cities' and the units' are 0x200 and 0x2000 by
+	// id, each with -1 for its label from the start-up.
+	gaddr<TradableItem> items[11];     // 0x13a0
+	gaddr<int8_t> moods[5];            // 0x13cc, the names of the AI's moods (C3X's attitudes)
 	embed<RegionMap> boxes;            // 0x13e0, its 16 boxes that the mouse is told in [guess]
-	uint8_t pad8[0x193c - 0x1440];
+	// Its pictures (C3X's names): the screen's by what it shows, the lists'
+	// arrows and the categories' icons.
+	embed<Sprite> talk_art;            // 0x1440, talk_offer_img
+	embed<Sprite> proposal_art;        // 0x146c, consider_img
+	embed<Sprite> trade_art;           // 0x1498, counter_img
+	embed<Sprite> up_arrow;            // 0x14c4
+	embed<Sprite> down_arrow;          // 0x14f0
+	embed<Sprite> person_art;          // 0x151c, MPcounter_img
+	embed<Sprite> expanded_icons[11];  // 0x1548, large_icons
+	embed<Sprite> icons[11];           // 0x172c, small_icons
+	embed<Sprite> advice_box;          // 0x1910, diplowinbox_img
 	embed<Surface> leader_surface;     // 0x193c, which the leader's art is drawn into
 };
+static_assert(offsetof(DiplomacyFormLayout, paths) == 0x0574);
 static_assert(offsetof(DiplomacyFormLayout, other) == 0x0e98);
+static_assert(offsetof(DiplomacyFormLayout, drawn_advice) == 0x0ea5);
+static_assert(offsetof(DiplomacyFormLayout, open) == 0x0ea7);
 static_assert(offsetof(DiplomacyFormLayout, meeting) == 0x0ea8);
 static_assert(offsetof(DiplomacyFormLayout, outcome) == 0x0eac);
-static_assert(offsetof(DiplomacyFormLayout, unknown_ecc) == 0x0ecc);
+static_assert(offsetof(DiplomacyFormLayout, first_ours) == 0x0ec4);
+static_assert(offsetof(DiplomacyFormLayout, first_their_offer) == 0x0ecc);
 static_assert(offsetof(DiplomacyFormLayout, mode) == 0x0ed8);
+static_assert(offsetof(DiplomacyFormLayout, fade_time) == 0x0edc);
+static_assert(offsetof(DiplomacyFormLayout, advice_fades) == 0x0ee8);
 static_assert(offsetof(DiplomacyFormLayout, unknown_ee9) == 0x0ee9);
-static_assert(offsetof(DiplomacyFormLayout, tradable_cities) == 0x13c4);
-static_assert(offsetof(DiplomacyFormLayout, tradable_units) == 0x13c8);
+static_assert(offsetof(DiplomacyFormLayout, trade_state) == 0x0eec);
+static_assert(offsetof(DiplomacyFormLayout, advice_stays) == 0x0ef4);
+static_assert(offsetof(DiplomacyFormLayout, expanded) == 0x0f03);
+static_assert(offsetof(DiplomacyFormLayout, our_open) == 0x0f0e);
+static_assert(offsetof(DiplomacyFormLayout, their_open) == 0x0f19);
+static_assert(offsetof(DiplomacyFormLayout, our_counts) == 0x0f24);
+static_assert(offsetof(DiplomacyFormLayout, their_counts) == 0x0f50);
+static_assert(offsetof(DiplomacyFormLayout, book_cursor) == 0x0f7c);
+static_assert(offsetof(DiplomacyFormLayout, their_offers) == 0x0f80);
+static_assert(offsetof(DiplomacyFormLayout, our_offers) == 0x1180);
+static_assert(offsetof(DiplomacyFormLayout, our_choices) == 0x1380);
+static_assert(offsetof(DiplomacyFormLayout, categories) == 0x139c);
+static_assert(offsetof(DiplomacyFormLayout, items) == 0x13a0);
+static_assert(offsetof(DiplomacyFormLayout, moods) == 0x13cc);
 static_assert(offsetof(DiplomacyFormLayout, boxes) == 0x13e0);
+static_assert(offsetof(DiplomacyFormLayout, talk_art) == 0x1440);
+static_assert(offsetof(DiplomacyFormLayout, up_arrow) == 0x14c4);
+static_assert(offsetof(DiplomacyFormLayout, person_art) == 0x151c);
+static_assert(offsetof(DiplomacyFormLayout, expanded_icons) == 0x1548);
+static_assert(offsetof(DiplomacyFormLayout, icons) == 0x172c);
+static_assert(offsetof(DiplomacyFormLayout, advice_box) == 0x1910);
 static_assert(offsetof(DiplomacyFormLayout, leader_surface) == 0x193c);
 
 struct DiplomacyForm : View<DiplomacyForm, DiplomacyFormLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, other, meeting, outcome, unknown_ecc, unknown_ed0, mode, unknown_ee9, tradable_cities,
-	            tradable_units, boxes, leader_surface)
+	CIV3_FIELDS(vtable, paths, other, messages_said, drawn_advice, open, meeting, outcome, first_ours, first_theirs,
+	            first_their_offer, first_our_offer, mode, fade_time, advice_shade, advice_time, advice_fades, unknown_ee9,
+	            trade_state, advice_stays, expanded, our_open, their_open, our_counts, their_counts, book_cursor,
+	            their_offers, our_offers, our_choices, categories, items, moods, boxes, talk_art, proposal_art, trade_art,
+	            up_arrow, down_arrow, person_art, expanded_icons, icons, advice_box, leader_surface)
 
+	// `paths`' pictures and words, in the order the form keeps them.
+	enum Path : uint32_t {
+		advice_box_path,
+		proposal_art_path,
+		trade_art_path,
+		down_arrow_path,
+		person_art_path,
+		talk_art_path,
+		words_path,
+		up_arrow_path,
+		icons_path,
+	};
 	// The offers by player (C3X's TradeOfferList, 16 bytes: a count at 4,
 	// the first and last items at 8 and 0xc, an item's next at its 0x10):
 	// theirs and ours.
