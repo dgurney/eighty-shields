@@ -84,6 +84,7 @@ advisors_close = { frame = [], registers = [] }
 advisors_delete = { frame = [], registers = [] }
 advisors_destruct = { frame = [], registers = [] }
 advisors_draw = { frame = [], registers = [] }
+advisors_free_art = { frame = [], registers = [] }
 advisors_hover_tabs = { frame = [], registers = [] }
 advisors_init = { frame = [], registers = [] }
 advisors_key = { frame = [], registers = [] }
@@ -192,6 +193,7 @@ biq_unit_reset = { frame = [], registers = [] }
 biq_unit_write = { frame = [], registers = [] }
 biq_version_read = { frame = [], registers = [] }
 biq_version_reset = { frame = [], registers = [] }
+biq_version_set_title = { frame = [], registers = [] }
 biq_version_write = { frame = [], registers = [] }
 biq_worker_job_construct = { frame = [], registers = [] }
 biq_worker_job_read = { frame = [], registers = [] }
@@ -399,6 +401,7 @@ close_button_sprites_destroy = { frame = [], registers = [] }
 close_button_sprites_initialize = { frame = [], registers = [] }
 colony_remove = { frame = [], registers = [] }
 combat_occupier_at = { frame = [], registers = [] }
+combo_art_free = { frame = [], registers = [] }
 combo_free_buttons = { frame = [], registers = [] }
 combo_free_topbar = { frame = [], registers = [] }
 combo_set_buttons = { frame = [], registers = [] }
@@ -754,6 +757,7 @@ fighter_can_defend = { frame = [], registers = [] }
 fighter_choose_defender = { frame = [], registers = [] }
 fighter_choose_weakest_defender = { frame = [], registers = [] }
 fighter_collateral_damage = { frame = [], registers = [] }
+fighter_construct = { frame = [], registers = [] }
 fighter_defensive_bombard_damage = { frame = [], registers = [] }
 fighter_defensive_bombarder = { frame = [], registers = [] }
 fighter_eval_tile_vulnerability = { frame = [], registers = [] }
@@ -807,6 +811,7 @@ file_window_title_free = { frame = [], registers = [] }
 file_window_title_load = { frame = [], registers = [] }
 fill16 = { frame = [], registers = [] }
 find_character_back = { frame = [], registers = [] }
+flavor_prefs_read = { frame = [], registers = [] }
 flavors_write = { frame = [], registers = [] }
 flc_black = { frame = [], registers = [] }
 flc_byte_run = { frame = [], registers = [] }
@@ -957,12 +962,14 @@ history_years_since = { frame = [], registers = [] }
 holder_at = { frame = [], registers = [] }
 id_list_object = { frame = [], registers = [] }
 implode = { frame = [], registers = [] }
+improvement_art_free = { frame = [], registers = [] }
 ini_file_path = { frame = [], registers = [] }
 initialize_map_music = { frame = [], registers = [] }
 int_list_contains = { frame = [], registers = [] }
 int_list_read = { frame = [], registers = [] }
 int_list_reset = { frame = [], registers = [] }
 integer_square_root = { frame = [], registers = [] }
+interface_art_free = { frame = [], registers = [] }
 interface_sound_load = { frame = [], registers = [] }
 interface_sounds_destroy = { frame = [], registers = [] }
 interface_sounds_initialize = { frame = [], registers = [] }
@@ -1058,6 +1065,7 @@ main_screen_open_right_click_menu = { frame = [], registers = [] }
 main_screen_perform_action = { frame = [], registers = [] }
 main_screen_retire = { frame = [], registers = [] }
 main_screen_right_click_tile = { frame = [], registers = [] }
+main_screen_save_scroll_speed = { frame = [], registers = [] }
 main_screen_select_unit = { frame = [], registers = [] }
 main_screen_tile_to_point = { frame = [], registers = [] }
 main_screen_timer_poll = { frame = [], registers = [] }
@@ -1066,11 +1074,13 @@ main_screen_upgrade_all_units = { frame = [], registers = [] }
 malloc = { frame = [], registers = [] }
 map_add_bonus_grassland = { frame = [], registers = [] }
 map_add_river_edge = { frame = [], registers = [] }
+map_base_construct = { frame = [], registers = [] }
 map_camp_site_ok = { frame = [], registers = [] }
 map_change_tile_terrain = { frame = [], registers = [] }
 map_choose_terrain_art = { frame = [], registers = [] }
 map_city_site_blocked = { frame = [], registers = [] }
 map_clear_river_edge = { frame = [], registers = [] }
+map_construct = { frame = [], registers = [] }
 map_corner_base_terrains = { frame = [], registers = [] }
 map_distance = { frame = [], registers = [] }
 map_distance_x = { frame = [], registers = [] }
@@ -1084,6 +1094,7 @@ map_generate_world = { frame = [], registers = [] }
 map_grow_region = { frame = [], registers = [] }
 map_hut_site_ok = { frame = [], registers = [] }
 map_in_bounds = { frame = [], registers = ["ecx[16:31]"] }
+map_job_construct = { frame = [], registers = [] }
 map_make_climate = { frame = [], registers = [] }
 map_make_coasts = { frame = [], registers = [] }
 map_make_hills = { frame = [], registers = [] }
@@ -1678,8 +1689,11 @@ save_game_dialog = { frame = [], registers = [] }
 save_present_with_guid = { frame = [], registers = [] }
 save_read_magic = { frame = [], registers = [] }
 save_size = { frame = [], registers = [] }
+scenario_base_construct = { frame = [], registers = [] }
 scenario_civ3_folder = { frame = [], registers = [] }
 scenario_clear_loaded = { frame = [], registers = [] }
+scenario_construct = { frame = [], registers = [] }
+scenario_destruct = { frame = [], registers = [] }
 scenario_file_adler32 = { frame = [], registers = [] }
 scenario_find_folder = { frame = [], registers = [] }
 scenario_find_lowest_culture_ratio = { frame = [], registers = [] }
@@ -1723,12 +1737,15 @@ scenario_resize_units = { frame = [], registers = [] }
 scenario_resize_worker_jobs = { frame = [], registers = [] }
 scenario_resize_world_sizes = { frame = [], registers = [] }
 scenario_resolve = { frame = [], registers = [] }
+scenario_run = { frame = [], registers = [] }
 scenario_save_to_stream = { frame = [], registers = [] }
 scenario_screen_choose = { frame = [], registers = [] }
 scenario_screen_list = { frame = [], registers = [] }
 scenario_set_folder = { frame = [], registers = [] }
 scenario_start_locations_from_tiles = { frame = [], registers = [] }
 scenario_start_up = { frame = [], registers = [] }
+scenario_static_destroy = { frame = [], registers = [] }
+scenario_static_init = { frame = [], registers = [] }
 scenario_write_cities = { frame = [], registers = [] }
 scenario_write_civilizations = { frame = [], registers = [] }
 scenario_write_colonies = { frame = [], registers = [] }
@@ -2319,6 +2336,7 @@ tile_set_flags_by = { frame = [], registers = [] }
 tile_set_land_base = { frame = [], registers = [] }
 tile_set_landmark = { frame = [], registers = [] }
 tile_set_landmass = { frame = [], registers = [] }
+tile_set_map = { frame = [], registers = [] }
 tile_set_resource = { frame = [], registers = [] }
 tile_set_stage = { frame = [], registers = [] }
 tile_set_terrain = { frame = [], registers = [] }
@@ -2445,6 +2463,10 @@ unit_animate_nuke_launch = { frame = [], registers = [] }
 unit_animate_sdi = { frame = [], registers = [] }
 unit_army_fighter = { frame = [], registers = [] }
 unit_army_type = { frame = [], registers = [] }
+unit_art_build_dim_tables = { frame = [], registers = [] }
+unit_art_init_lists = { frame = [], registers = [] }
+unit_art_init_tables = { frame = [], registers = [] }
+unit_art_set_up = { frame = [], registers = [] }
 unit_attack = { frame = [], registers = [] }
 unit_attack_strength = { frame = [], registers = [] }
 unit_auto_bombard = { frame = [], registers = [] }
@@ -2563,6 +2585,7 @@ unit_write = { frame = [], registers = [] }
 unread_dword_initialize = { frame = [], registers = [] }
 unused_playlist_destroy = { frame = [], registers = [] }
 unused_playlist_initialize = { frame = [], registers = [] }
+win_main = { frame = [], registers = [] }
 window_add_child = { frame = [], registers = [] }
 window_at_pointer = { frame = [], registers = [] }
 window_blit = { frame = [], registers = [] }

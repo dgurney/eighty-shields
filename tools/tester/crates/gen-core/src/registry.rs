@@ -182,6 +182,8 @@ pub const SLOTS: &[&str] = &[
     "ui",
     "file_browser",
     "startup",
+    "scenario_life",
+    "win_main",
     "ini_file",
     "save_dialogs",
     "map_cities",

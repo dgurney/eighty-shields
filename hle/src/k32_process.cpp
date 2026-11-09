@@ -5,6 +5,7 @@
 #include "hle/objects.h"
 #include "platform/vfs.h"
 #include "platform/module.h"
+#include "platform/process.h"
 
 
 #include <chrono>
@@ -129,10 +130,12 @@ HLE_API("kernel32", GetVersionExA, 1) {
 
 // ------------------------------------------------- command line, environment
 
-HLE_API("kernel32", GetCommandLineA, 0) {
+static uint32_t command_line() {
 	if (!g_cmdline) g_cmdline = gstrdup("\"" + std::string(platform::vfs::kInstallRoot) + "\\Conquests\\Civ3Conquests.exe\"");
 	return g_cmdline;
 }
+
+HLE_API("kernel32", GetCommandLineA, 0) { return command_line(); }
 
 HLE_API("kernel32", GetStartupInfoA, 1) {
 	const uint32_t p = A(0);
@@ -194,10 +197,14 @@ HLE_API("kernel32", UnhandledExceptionFilter, 1) {
 	return 0; // EXCEPTION_CONTINUE_SEARCH
 }
 
-HLE_API("kernel32", OutputDebugStringA, 1) {
-	std::string s = cstr(A(0));
+static void debug_output(uint32_t text) {
+	std::string s = cstr(text);
 	while (!s.empty() && (s.back() == '\n' || s.back() == '\r')) s.pop_back();
 	if (!s.empty()) RC_INFO("OutputDebugStringA: %s", s.c_str());
+}
+
+HLE_API("kernel32", OutputDebugStringA, 1) {
+	debug_output(A(0));
 	return 0;
 }
 
@@ -345,6 +352,13 @@ HLE_API("kernel32", RtlUnwind, 4) {
 }
 
 } // namespace hle
+
+namespace platform::process {
+
+uint32_t command_line(rc::Cpu&) { return hle::command_line(); }
+void debug_output(rc::Cpu&, uint32_t text) { hle::debug_output(text); }
+
+} // namespace platform::process
 
 namespace platform::module {
 

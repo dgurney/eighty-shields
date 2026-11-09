@@ -79,6 +79,15 @@ fn import_stubs_0(t: &mut Tables) {
 }
 
 fn import_stubs_1(t: &mut Tables) {
+    // The single-instance lock (WinMain's, through platform/process.h): a handle,
+    // or none where it cannot be made, which the queue gives, and the last error
+    // ERROR_ALREADY_EXISTS (0xb7) or none, by the next result's low bit; its
+    // release, done or not; and the command line that the state placed
+    // (marks::win_main::COMMAND_LINE).
+    t.import("CreateMutexA", g(3, cat(&[&RESULT, &l(&["push eax"]), &RESULT, &l(&["and eax, 1", "imul eax, eax, 0xb7",
+        &format!("mov dword ptr [{LAST_ERROR:#x}], eax"), "pop eax", "ret 12"])])));
+    t.import("ReleaseMutex", g(1, rl(&["and eax, 1", "ret 4"])));
+    t.import("GetCommandLineA", g(0, l(&[&format!("mov eax, dword ptr [{:#x}]", win_main::COMMAND_LINE), "ret"])));
     // Multimedia timer identifiers are opaque UINTs. Cancelling one gives
     // TIMERR_NOERROR (0) or TIMERR_NOCANDO (97).
     t.import("timeSetEvent", g(5, rl(&["ret 20"])));

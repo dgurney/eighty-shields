@@ -4,6 +4,7 @@
 #include "hle/hle.h"
 #include "hle/objects.h"
 #include "platform/file.h"
+#include "platform/process.h"
 
 #include <chrono>
 #include <deque>
@@ -150,10 +151,9 @@ HLE_API("kernel32", ResetEvent, 1) {
 	return 1;
 }
 
-HLE_API("kernel32", CreateMutexA, 3) {
-	const bool owned = A(1);
+static uint32_t create_mutex(uint32_t name, bool owned) {
 	const uint32_t tid = rc::current_thread_id();
-	return create_named<Mutex>(A(2), [&] {
+	return create_named<Mutex>(name, [&] {
 		auto m = std::make_shared<Mutex>();
 		if (owned) {
 			m->owner = tid;
@@ -163,8 +163,8 @@ HLE_API("kernel32", CreateMutexA, 3) {
 	});
 }
 
-HLE_API("kernel32", ReleaseMutex, 1) {
-	auto m = handle_as<Mutex>(A(0));
+static uint32_t release_mutex(uint32_t handle) {
+	auto m = handle_as<Mutex>(handle);
 	if (!m) return 0;
 	std::lock_guard lk(dispatcher_lock());
 	if (m->owner != rc::current_thread_id() || !m->count) return 0;
@@ -172,6 +172,9 @@ HLE_API("kernel32", ReleaseMutex, 1) {
 	dispatcher_notify();
 	return 1;
 }
+
+HLE_API("kernel32", CreateMutexA, 3) { return create_mutex(A(2), A(1) != 0); }
+HLE_API("kernel32", ReleaseMutex, 1) { return release_mutex(A(0)); }
 
 HLE_API("kernel32", WaitForMultipleObjects, 4) {
 	const uint32_t n = A(0), arr = A(1);
@@ -203,3 +206,17 @@ HLE_API("kernel32", CloseHandle, 1) {
 }
 
 } // namespace hle
+
+// The game's one instance (platform/process.h): the HLE's named mutex, which
+// another copy of the game in the same process tree finds by its name.
+namespace platform::process {
+
+uint32_t lock_instance(rc::Cpu&, uint32_t name, bool& running) {
+	const uint32_t handle = hle::create_mutex(name, true);
+	running = handle && hle::last_error() == hle::ERROR_ALREADY_EXISTS;
+	return handle;
+}
+
+void unlock_instance(rc::Cpu&, uint32_t handle) { hle::release_mutex(handle); }
+
+} // namespace platform::process

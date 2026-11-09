@@ -517,7 +517,7 @@ entries = ["main_screen_key_down", "main_screen_issue_command", "main_gui_button
            "map_renderer_draw_terrain", "map_renderer_draw_forests", "map_renderer_draw_mountains",
            "map_renderer_draw_irrigation", "map_renderer_draw_rivers", "map_renderer_draw_grid",
            "map_renderer_draw_range", "map_renderer_draw_changed", "map_renderer_draw_overlays",
-           "map_renderer_set_map"]
+           "map_renderer_set_map", "map_renderer_construct", "map_renderer_destruct"]
 # A window class has two vtables, of 5 slots and of 92 or 108, the
 # second right after the first; its own methods are among the engine's
 # and the stubs that other classes share, which are no subsystem's seeds.
@@ -539,9 +539,10 @@ vtables = [[0x0066a508, 73], [0x0066b3b0, 5], [0x0066b3c4, 5], [0x0066b3d8, 92],
            [0x0066f408, 5], [0x0066f420, 99], [0x0066f73c, 5], [0x0066f750, 99], [0x0066ff80, 5],
            [0x0066ff98, 92]]
 # The main screen's constructor and its static constructor, the main GUI's
-# status panel and unit and tile box, the tutorial, the production menu
-# and the map renderer's constructor.
-addresses = [0x004df0d0, 0x004d77e0, 0x00552340, 0x00554860, 0x005b0b50, 0x004b6050, 0x004c2980]
+# status panel and unit and tile box, the tutorial and the production menu;
+# and the map renderer's constructor, by its name (map_renderer_construct),
+# which is the map's pattern.
+addresses = [0x004df0d0, 0x004d77e0, 0x00552340, 0x00554860, 0x005b0b50, 0x004b6050]
 
 # The game's sound choices and preferences (#275): era and map music,
 # sound setup and the preferences dialog. The engine's sound proxies are
@@ -563,12 +564,19 @@ addresses = [0x00536080, 0x005366c0, 0x00537540, 0x005882e0, 0x00588610]
 [subsystems.startup]
 title = "the start-up, the art it loads and the end"
 issue = 282
+# The global object's functions, whose names are the scenario's (scenario_*,
+# biq_*) or the map's (map_*, tile_*), but which only its life reaches, and
+# the start-up's initialisers whose names are the cities', the map's or the
+# tiles'.
 entries = ["ui_styles_init", "font_get", "main_menu_pick", "main_menu_draw",
-           "scenario_start_up", "city_form_init", "map_renderer_init", "tile_units_reset",
+           "scenario_static_init", "scenario_static_destroy", "scenario_construct", "scenario_base_construct",
+           "biq_version_set_title", "map_construct", "map_base_construct", "map_job_construct", "tile_set_map",
+           "scenario_destruct", "scenario_run", "scenario_start_up", "city_form_init", "map_renderer_init",
+           "tile_units_reset",
            # Static constructors whose names cities' city_* would take.
            "city_icon_sprites_initialize", "city_icon_sprites_destroy", "city_sprites_initialize",
            "city_sprites_destroy"]
-addresses = [0x0056bf90, 0x004c8d70, 0x004c9170, 0x004c9500, 0x0054b9f0, 0x0054bef0, 0x00556670, 0x0054c880,
+addresses = [0x0056bf90, 0x0054b9f0, 0x0054bef0, 0x00556670, 0x0054c880,
              0x00548650, 0x00548680, 0x005486b0, 0x005486e0, 0x00548730, 0x00548770, 0x005487b0, 0x005487f0,
              0x00548830, 0x00548870, 0x005488b0, 0x005488f0, 0x00548930, 0x00548970, 0x005489b0, 0x005489f0,
              0x00548a30, 0x00548a70, 0x00548ab0, 0x00548af0, 0x00548b30, 0x00548b70, 0x00548bb0, 0x00548bf0,

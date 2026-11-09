@@ -49,6 +49,13 @@ fn callbacks_0(t: &mut Tables) {
     t.callback("jgl_width", g(0, rl(&["ret"])).this());
     t.callback("jgl_height", g(0, rl(&["ret"])).this());
     t.callback("jgl_is_rgb565", g(0, rl(&["ret"])).this());
+    // Its instance (slot 0x24), and the display set to a size, depth and
+    // refresh rate, or kept at a size (slots 0x58, 0x5c and 0x60), which
+    // WinMain asks for (civ3/game/win_main.cpp).
+    t.callback("jgl_instance", g(0, rl(&["ret"])).this());
+    t.callback("jgl_set_mode3", g(3, rl(&["ret 12"])).this());
+    t.callback("jgl_set_mode5", g(5, rl(&["ret 20"])).this());
+    t.callback("jgl_set_mode4", g(4, rl(&["ret 16"])).this());
     t.callback("surface_color_key", g(0, rl(&["ret"])).this());
     t.callback("surface_width", g(0, rl(&["ret"])).this());
     t.callback("surface_height", g(0, rl(&["ret"])).this());

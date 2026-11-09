@@ -447,6 +447,8 @@ fn returns_1(d: &mut OrdMap<&'static str, Returns>) {
         "the screen's result (0x1aa4), which it clears first and its callers ask for 1 [guess: 1 for a campaign chosen]"));
     d.insert("foreign_advice_pending", span(0, 1, "whether there is advice (0, or 0 incremented)"));
     d.insert("game_set_up", span(0, 1, "whether the new game was set up"));
+    d.insert("scenario_start_up", boolean("whether the start-up failed (its labels could not be read)"));
+    d.insert("engine_start", span(0, MOST, "0, or the error of the part of the engine that failed (engine_start.cpp)"));
     d.insert("game_setup_is_playable", span(0, 1, "whether the GAME section allows the civilization"));
     d.insert("game_start", count("the game's quit code (ui::game_start)"));
     d.insert("game_city_site_ok", span(-1, MOST, "a site's value, -1 for none (ai::city_site_value)"));
@@ -595,6 +597,10 @@ fn callback_returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("jgl_width", span(1, 0x7fff, "the window's width (jgl's GetWidth)"));
     d.insert("jgl_height", span(1, 0x7fff, "the window's height (jgl's GetHeight)"));
     d.insert("jgl_is_rgb565", span(0, 0, "IsRGB565, always 0"));
+    d.insert("jgl_instance", span(-(1 << 0x1f), MOST, "the module's instance handle, which only Windows reads"));
+    for name in ["jgl_set_mode3", "jgl_set_mode5", "jgl_set_mode4"] {
+        d.insert(name, span(0, 1, "0 where jgl set the display, else its failure [guess: 1]"));
+    }
     d.insert("surface_color_key", span(0, 0xffff, "a surface's colour key, a 16-bit colour"));
     d.insert("surface_width", span(0, 0x7fff, "a surface's width"));
     d.insert("surface_height", span(0, 0x7fff, "a surface's height"));

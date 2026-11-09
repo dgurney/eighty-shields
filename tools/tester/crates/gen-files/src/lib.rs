@@ -9,8 +9,10 @@ pub mod ini_file;
 pub mod replay;
 pub mod save_dialogs;
 pub mod saves;
+pub mod scenario_life;
 pub mod scenario_list;
 pub mod startup;
+pub mod win_main;
 
 use civ3_gen::harness::{GenError, M32};
 use civ3_gen::layout::Layout;
@@ -27,6 +29,8 @@ pub fn modules() -> Vec<Module> {
         game_record::module(),
         scenario_list::module(),
         startup::module(),
+        scenario_life::module(),
+        win_main::module(),
         ini_file::module(),
         file_dialog::module(),
         save_dialogs::module(),

@@ -634,6 +634,13 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the start window and the stop at `from`, behind ui_defaults+0x18 (0x00cad350), which keeps the loader's zero: only loads reference it",
     },
     Unreachable {
+        name: "unit_art_init_lists",
+        blocks: &[0x004037A6, 0x004037DF, 0x004037F3, 0x00403806, 0x0040382D, 0x00403881, 0x00403885, 0x0040388D,
+                  0x00403894, 0x004038AC, 0x004038C2, 0x00403904, 0x00403908, 0x00403910, 0x00403917, 0x0040392F,
+                  0x00403945],
+        reason: "a list that exists, a full one and a failed allocation: its only caller, unit_art_set_up (0x00405fac), runs once, from WinMain (0x0056c4e8), when the two lists' globals (0x0073da20, 0x0073da24) are the loader's zeros (their only other writer, the units' art's release at 0x004039b0, clears them), so it makes both and the first of its three inlined pushes grows the new list to 20, which the other two fit; a failed allocation's list is pushed to unchecked (0x004037e9), a crash, so these states hold allocations",
+    },
+    Unreachable {
         name: "engine_start",
         blocks: &[0x006203C8, 0x006203DA, 0x006203EC, 0x00620432, 0x0062044E, 0x0062045C, 0x00620474, 0x00620487],
         reason: "its only caller, 0x0056c31a, pushes the constant flags 0x9a87 and nothing takes the entry's address, so the steps of flags 0x8, 0x10, 0x20, 0x100, 0x400, 0x2000 and 0x4000 never run",
