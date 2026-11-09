@@ -4,6 +4,11 @@ use super::Unreachable;
 
 pub static EXCEPTIONS: &[Unreachable] = &[
     Unreachable {
+        name: "domestic_advisor_draw_icons",
+        blocks: &[0x005206CF, 0x005206F4, 0x00520719, 0x0052073E, 0x00520763, 0x00520788, 0x005207AD, 0x005207D2, 0x005207F7, 0x0052081C, 0x00520841],
+        reason: "each sprite's call first tests this for null, to get the surface inside it: the only caller is domestic_advisor_paint (0x0051f772), a slot of the screen's vtable, which passes its own this, a member of the global advisors' form",
+    },
+    Unreachable {
         name: "surface_draw_text_centered",
         blocks: &[0x005FF0EE, 0x005FF123, 0x005FF145],
         reason: "its 68 direct calls pass a text they measured first (repne scasb) and its strlen, or less (the text flows' wrapped lines, the with-font adapters' own callers' strlen): the text is never null and the count never above the text's length (the two strlen-is-less paths)",

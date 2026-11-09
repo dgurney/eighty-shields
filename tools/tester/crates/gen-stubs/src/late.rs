@@ -149,6 +149,22 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x0060b240, "button_set_text_style2", 4, true),
     (0x0046bbf0, "screens_busy", 2, true),
     (0x005f82e0, "sprite_draw", 4, true),
+    (0x0049dfc0, "advisor_left_down", 2, true),
+    (0x0049e050, "advisor_mouse_move", 2, true),
+    (0x0049e0f0, "advisor_draw_frame", 0, true),
+    (0x004fc7c0, "culture_advisor_destruct", 0, true),
+    (0x00522b50, "domestic_advisor_destruct", 0, true),
+    (0x0051f280, "domestic_advisor_list_cities", 0, true),
+    (0x00520c60, "domestic_advisor_update_scroll", 0, true),
+    (0x00522080, "domestic_advisor_set_science", 1, true),
+    (0x00522260, "domestic_advisor_set_luxury", 1, true),
+    (0x00561350, "player_research_name", 1, true),
+    (0x00566270, "player_research_turns_text", 3, true),
+    (0x005fd910, "surface_draw_text_right_with_font", 5, true),
+    (0x0049e430, "advisors_hover_tabs", 2, true),
+    (0x004bed80, "city_citizen_left_click", 4, true),
+    (0x004bf080, "city_citizen_right_click", 4, true),
+    (0x004abce0, "city_citizen_set_tip", 0, true),
     (0x005fe130, "surface_wrap", 4, true),
     (0x0060c100, "list_part_reset", 0, true),
     (0x00605340, "window_scroll_v_to", 1, true),
@@ -424,6 +440,8 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x0054f370, "main_menu_choose", 0, false),
     (0x00585bc0, "prefs_read_setup", 1, false),
     (0x005fd6b0, "surface_draw_text_at", 5, true),
+    (0x005fd8b0, "surface_draw_text_right_width_with_font", 6, true),
+    (0x005fd860, "surface_draw_text_centered_at_with_font", 5, true),
     (0x005fda00, "surface_draw_text_lines", 5, true),
     (0x005dcd50, "world_setup_run", 2, true),
     (0x005dcf70, "world_setup_load_art", 2, true),
@@ -953,7 +971,7 @@ fn late_0(t: &mut Tables) {
         (0x0060b050, "button_create"), (0x0060b370, "button_set_tooltip"), (0x0055a270, "player_leader_name"),
         (0x00615e80, "list_box_clear"), (0x00618a10, "list_box_add"), (0x00615f20, "list_box_select"),
         (0x0060c4b0, "window_set_bounds"), (0x0060ca60, "window_set_font"), (0x0060ca90, "window_set_text_color"),
-        (0x0054cad0, "font_get"), (0x0059b480, "scenario_reload"), (0x0059ed20, "scenario_screen_describe"),
+        (0x004256f0, "city_form_building_icon"), (0x0054cad0, "font_get"), (0x0059b480, "scenario_reload"), (0x0059ed20, "scenario_screen_describe"),
         (0x0060e6b0, "text_open"), (0x0060e6d0, "text_read_line"), (0x0060e6a0, "text_close"),
         (0x00628af0, "language_set"), (0x005506a0, "labels_load"), (0x00610aa0, "popup_set_cancel_text"),
         (0x00610a10, "popup_set_ok_text"), (0x0054b9a0, "explosion_palette_load"), (0x0054d3e0, "fonts_init"),
@@ -1325,6 +1343,10 @@ fn late_7(t: &mut Tables) {
     t.game("main_gui_command_tooltip", g(1, rl(&["and eax, 0x3f", "imul eax, eax, 0x104", "lea eax, [ecx+eax+0x4258]",
         "ret 4"])).this().game());
     t.game("unit_icon_index", g(3, rl(&["and eax, 7", "ret"])).game());
+    // A text's width: none for an empty one, so that the callers that cut a text to fit stop at its start.
+    t.game("surface_text_width", g(1, rl(&["mov ecx, dword ptr [esp+4]", "cmp byte ptr [ecx], 0", "jne 1f", "xor eax, eax", "1:", "ret 4"])).this().game());
+    // An improvement's icon, whose sprite the drawing's stub only names.
+    t.game("city_form_building_icon", g(2, rl(&[&format!("mov eax, {FONT:#x}"), "ret 8"])).this().game());
     // A tile's place on the screen: the queue's value's ten low bits its x and
     // its next seven its y (near the top, where a form put below the tile can
     // go off the screen's top or bottom), written where the two pointers say. A landmark's name, as

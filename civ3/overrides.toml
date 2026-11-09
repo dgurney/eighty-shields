@@ -536,6 +536,25 @@ research_screen_state = { address = 0x00cc3658 }
 # (advisors_open's).
 tech_pictures = { address = 0x00c91cf0 }
 advisors = { address = 0x009afd98 }
+# The advisors' common background, a surface.
+advisor_background = { address = 0x009b000c }
+# The sprites of the advisors' close button, 0x2c bytes each.
+advisor_close_images = { address = 0x00b3e638 }
+# The font of the domestic advisor's rows' numbers [guess].
+default_tooltip_font = { address = 0x00b421f8 }
+# The domestic advisor's icons, 0x2c bytes each, and its treasury's.
+domestic_icons = { address = 0x007466b0 }
+domestic_gold_icon = { address = 0x00b3f2a4 }
+str_gcon_food = { address = 0x00684054, size = 10 }
+str_gcon_shields = { address = 0x00684060, size = 13 }
+str_gcon_commerce = { address = 0x00684070, size = 14 }
+str_gcon_maintenance = { address = 0x00684124, size = 17 }
+str_gcon_happy_faces = { address = 0x00684090, size = 17 }
+str_gcon_research = { address = 0x006840d0, size = 14 }
+str_gcon_treasury = { address = 0x006840e0, size = 14 }
+str_gcon_governments = { address = 0x0072a484, size = 17 }
+str_gcon_mobilization = { address = 0x0072a470, size = 18 }
+str_gcon_culture = { address = 0x006840b4, size = 13 }
 # Set when an advisor's screen closed, for the map view's next redraw [guess].
 advisors_redraw = { address = 0x00a281c4 }
 picker_vtable = { address = 0x00669064 }
@@ -16808,6 +16827,482 @@ args = ["ecx=advisor-form"]
 globals = { labels_file = "image:strings", str_culture_advisor = "image", str_culture_advisor_buttons = "image", str_art_advisor_cityview_icon = "image", str_art_arrowdot = "image", str_art_cultureometer = "image", game_setup_unknown_1a72 = "one-of:0,1" }
 returns = "al"
 level = "native"
+
+[advisor_left_down]
+address = 0x0049dfc0
+recompiled = true
+
+[advisor_mouse_move]
+address = 0x0049e050
+recompiled = true
+
+[advisor_draw_frame]
+address = 0x0049e0f0
+recompiled = true
+
+[city_form_building_icon]
+address = 0x004256f0
+recompiled = true
+
+[culture_advisor_destruct]
+address = 0x004fc7c0
+recompiled = true
+
+[date_before]
+address = 0x004fc4c0
+recompiled = true
+
+[date_append_text]
+address = 0x005df700
+recompiled = true
+
+[map_wrapped_offset]
+address = 0x0057a760
+recompiled = true
+
+[_stricmp]
+address = 0x0064ccc0
+recompiled = true
+
+[text_spread]
+address = 0x005cda40
+recompiled = true
+
+[culture_date_after]
+address = 0x004fc5b0
+args = ["ecx=culture-date", "culture-date-other"]
+returns = "al"
+level = "native"
+
+[culture_city_points]
+address = 0x004f8ef0
+args = ["ecx=culture-player", "culture-city", "culture-points-out", "culture-points-out", "culture-points-out"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[culture_advisor_init]
+address = 0x004f9100
+args = ["ecx=culture-form"]
+globals = { map = "map-world", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4", scenario_border_factor = "one-of:1,10" }
+returns = "none"
+level = "native"
+
+[culture_advisor_command]
+address = 0x004f93e0
+args = ["ecx=culture-form", "only-of:0,0x17,3"]
+globals = { map = "map-world", scenario_custom_music = "bool" }
+returns = "none"
+level = "native"
+
+[culture_advisor_paint]
+address = 0x004f9480
+args = ["ecx=culture-form"]
+globals = { map = "map-world", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4", scenario_border_factor = "one-of:1,10", scenario_custom_music = "bool" }
+returns = "none"
+level = "native"
+
+[culture_advisor_draw_titles]
+address = 0x004f9600
+args = ["ecx=culture-form"]
+globals = { map = "map-world", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4", scenario_border_factor = "one-of:1,10" }
+returns = "none"
+level = "native"
+
+[culture_advisor_draw_cities]
+address = 0x004f9b30
+args = ["ecx=culture-form"]
+globals = { map = "map-world", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4", scenario_border_factor = "one-of:1,10" }
+returns = "none"
+level = "native"
+
+[culture_advisor_draw_row]
+address = 0x004f9e90
+args = ["ecx=culture-form", "culture-city", "culture-row"]
+globals = { map = "map-world", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4", scenario_border_factor = "one-of:1,10" }
+returns = "none"
+level = "native"
+
+[culture_advisor_draw_total]
+address = 0x004fa2f0
+args = ["ecx=culture-form"]
+globals = { map = "map-world", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4", scenario_border_factor = "one-of:1,10" }
+returns = "none"
+level = "native"
+
+[culture_advisor_left_down]
+address = 0x004fa440
+args = ["ecx=culture-form", "culture-x", "culture-y"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[culture_advisor_draw_buildings]
+address = 0x004fa8d0
+args = ["ecx=culture-form"]
+globals = { map = "map-world", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4", scenario_border_factor = "one-of:1,10" }
+returns = "none"
+level = "native"
+
+[culture_advisor_draw_map]
+address = 0x004fb100
+args = ["ecx=culture-form", "bool", "culture-map-x", "culture-map-y"]
+globals = { map = "map-world", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4", scenario_border_factor = "one-of:1,10" }
+returns = "none"
+level = "native"
+
+[culture_advisor_scrolled]
+address = 0x004fb2b0
+args = ["ecx=culture-form", "only-of:0,1", "only-of:0,1,4"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[culture_advisor_select_city]
+address = 0x004fb2f0
+args = ["ecx=culture-form", "culture-city"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[culture_advisor_right_up]
+address = 0x004fb860
+args = ["ecx=culture-form", "culture-x", "culture-y"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[culture_advisor_release]
+address = 0x004fb9a0
+args = ["ecx=culture-form"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[culture_advisor_mouse_move]
+address = 0x004fba00
+args = ["ecx=culture-form", "culture-x", "culture-y"]
+globals = { map = "map-world", "game+0x20" = "only-of:0x198a7fe,0x190a7fe" }
+returns = "none"
+level = "native"
+
+[culture_advisor_wheel]
+address = 0x004fbc50
+args = ["ecx=culture-form", "only-of:-120,120", "culture-x", "culture-y"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[culture_advisor_double_click]
+address = 0x004fbcf0
+args = ["ecx=culture-form", "culture-x", "culture-y"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[culture_advisor_list_cities]
+address = 0x004fbe10
+args = ["ecx=culture-form"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[culture_advisor_header_click]
+address = 0x004fbef0
+args = ["ecx=culture-form", "culture-x", "culture-y", "bool"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[culture_advisor_sort]
+address = 0x004fc0a0
+args = ["ecx=culture-form"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[culture_advisor_delete_from_surface]
+address = 0x004fc4a0
+args = ["ecx=culture-surface", "only-of:0,1"]
+globals = { map = "map-world" }
+returns = "eax"
+level = "native"
+
+[culture_advisor_kind]
+address = 0x004fc7b0
+args = ["ecx=culture-form"]
+globals = { map = "map-world" }
+returns = "eax"
+level = "native"
+
+[culture_advisor_keeps_art]
+address = 0x004fca50
+args = ["ecx=culture-form"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[culture_advisor_delete]
+address = 0x004fca60
+args = ["ecx=culture-form", "only-of:0,1"]
+globals = { map = "map-world" }
+returns = "eax"
+level = "native"
+
+[domestic_advisor_destruct]
+address = 0x00522b50
+recompiled = true
+
+[domestic_advisor_list_cities]
+address = 0x0051f280
+recompiled = true
+
+[domestic_advisor_update_scroll]
+address = 0x00520c60
+recompiled = true
+
+[domestic_advisor_set_science]
+address = 0x00522080
+recompiled = true
+
+[domestic_advisor_set_luxury]
+address = 0x00522260
+recompiled = true
+
+[domestic_advisor_draw_cities]
+address = 0x0051cc50
+args = ["ecx=domestic-form"]
+globals = { map = "map-world", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[domestic_advisor_draw_income]
+address = 0x0051df90
+args = ["ecx=domestic-form"]
+globals = { map = "map-world", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4", "game+0x68" = "one-of:0,0xffffffff,0x7,0x16" }
+returns = "none"
+level = "native"
+
+[advisors_hover_tabs]
+address = 0x0049e430
+recompiled = true
+
+[city_citizen_left_click]
+address = 0x004bed80
+recompiled = true
+
+[city_citizen_right_click]
+address = 0x004bf080
+recompiled = true
+
+[city_citizen_set_tip]
+address = 0x004abce0
+recompiled = true
+
+[city_draw_order_icon]
+address = 0x004c0c00
+args = ["ecx=domestic-order-city", "only-of:0", "only-of:5", "only-of:9"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[domestic_advisor_init]
+address = 0x0051f340
+args = ["ecx=domestic-form"]
+globals = { map = "map-world", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[domestic_advisor_draw_title]
+address = 0x0051cb30
+args = ["ecx=domestic-form"]
+globals = { map = "map-world", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[domestic_advisor_draw_sliders]
+address = 0x0051dd30
+args = ["ecx=domestic-form"]
+globals = { map = "map-world", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[domestic_advisor_key]
+address = 0x0051f170
+args = ["ecx=domestic-form", "only-of:0", "only-of:0x26,0x28,0x62,0x68,0x41"]
+globals = { map = "map-world" }
+returns = "eax"
+level = "native"
+
+[domestic_advisor_paint]
+address = 0x0051f740
+args = ["ecx=domestic-form"]
+globals = { "game+0x68" = "one-of:0,0xffffffff,0x7,0x16", map = "map-world", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[domestic_advisor_left_down]
+address = 0x0051f7b0
+args = ["ecx=domestic-form", "domestic-x", "domestic-y"]
+globals = { map = "map-world", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[domestic_advisor_right_up]
+address = 0x0051fc50
+args = ["ecx=domestic-form", "domestic-x", "domestic-y"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[domestic_advisor_mouse_move]
+address = 0x0051fe70
+args = ["ecx=domestic-form", "domestic-x", "domestic-y"]
+globals = { map = "map-world", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4", "game+0x20" = "only-of:0x198a7fe,0x190a7fe" }
+returns = "none"
+level = "native"
+
+[domestic_advisor_draw_icons]
+address = 0x005206c0
+args = ["ecx=domestic-form"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[domestic_advisor_column_tip]
+address = 0x00520860
+args = ["ecx=domestic-form", "domestic-x", "domestic-y"]
+globals = { map = "map-world" }
+returns = "eax"
+level = "native"
+
+[domestic_advisor_press]
+address = 0x00520ba0
+args = ["ecx=domestic-form", "domestic-x", "domestic-y"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[domestic_advisor_release_drag]
+address = 0x00520c30
+args = ["ecx=domestic-form", "domestic-x", "domestic-y"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[domestic_advisor_scrolled]
+address = 0x00520ff0
+args = ["ecx=domestic-form", "only-of:0,1", "only-of:0,3"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[domestic_advisor_help_at]
+address = 0x00521010
+args = ["ecx=domestic-form", "domestic-x", "domestic-y"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[domestic_advisor_header_click]
+address = 0x005215e0
+args = ["ecx=domestic-form", "domestic-x", "domestic-y", "bool"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[domestic_advisor_sort]
+address = 0x005219e0
+args = ["ecx=domestic-form"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[domestic_advisor_release]
+address = 0x005227c0
+args = ["ecx=domestic-form"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[domestic_advisor_wheel]
+address = 0x00522830
+args = ["ecx=domestic-form", "only-of:-120,0,120", "domestic-x", "domestic-y"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[domestic_advisor_command]
+address = 0x00522aa0
+args = ["ecx=domestic-form", "only-of:0,1,2,3,4,7"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[domestic_advisor_delete_from_surface]
+address = 0x00522b40
+args = ["ecx=domestic-surface", "only-of:0,1"]
+globals = { map = "map-world" }
+returns = "eax"
+level = "native"
+
+[domestic_advisor_keeps_art]
+address = 0x00522d80
+args = ["ecx=domestic-form"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[domestic_advisor_delete]
+address = 0x00522d90
+args = ["ecx=domestic-form", "only-of:0,1"]
+globals = { map = "map-world" }
+returns = "eax"
+level = "native"
+
+[player_small_wonder_income]
+address = 0x0055d5c0
+args = ["ecx=domestic-player"]
+globals = { map = "map-world" }
+returns = "eax"
+level = "native"
+
+[player_tribute_income]
+address = 0x0055d640
+args = ["ecx=domestic-player"]
+globals = { map = "map-world", "game+0x68" = "one-of:0,0xffffffff,0x7,0x16" }
+returns = "eax"
+level = "native"
+
+[player_cities_luxury_upkeep]
+address = 0x0055d7b0
+args = ["ecx=domestic-player"]
+globals = { map = "map-world" }
+returns = "eax"
+level = "native"
+
+[player_total_costs]
+address = 0x0055dba0
+args = ["ecx=domestic-player"]
+globals = { map = "map-world", "game+0x68" = "one-of:0,0xffffffff,0x7,0x16" }
+returns = "eax"
+level = "native"
+
+[player_cities_taxes]
+address = 0x0055d690
+recompiled = true
+
+[player_total_income]
+address = 0x0055da60
+recompiled = true
+
+[player_research_name]
+address = 0x00561350
+recompiled = true
+
+[player_research_turns_text]
+address = 0x00566270
+recompiled = true
 
 [domestic_advisor_arrange]
 address = 0x00522890

@@ -370,7 +370,7 @@ pub fn hash_table(cx: &mut Cx, kind: Table, n: i64, vtable: i64) -> Result<Vec<u
 
 /// A city of random bytes but for the fields the queries read: its improvements a few of the n buildings,
 /// its resources a few of the GOODs' and its size around the city levels' (3 to 12).
-fn city_object(rng: &mut Random, cid: i64, x: i64, y: i64, owner: i64, n: i64, goods: i64) -> Sparse {
+pub fn city_object(rng: &mut Random, cid: i64, x: i64, y: i64, owner: i64, n: i64, goods: i64) -> Sparse {
     let mut data = Sparse::new(CITY_SIZE as usize);
     data.put_le(CITY_ID as usize, cid, 4);
     data.put_le(CITY_X as usize, x, 2);
