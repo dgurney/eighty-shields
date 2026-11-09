@@ -42,7 +42,7 @@ struct CivilopediaSectionLayout {
 	uint8_t paged;                     // 0x131
 	uint8_t listed;                    // 0x132, whether its list is made
 	uint8_t pad0;
-	int32_t chosen;                    // 0x134, the entry chosen in its list, which choosing again opens; -1 once it is left
+	int32_t chosen;                    // 0x134, the entry chosen in its list, which choosing again opens, or -1
 	embed<TaggedListBox> list;         // 0x138
 };
 static_assert(offsetof(CivilopediaSectionLayout, kinds) == 0x12c);
@@ -70,7 +70,7 @@ void tagged_list_box_add(rc::Cpu& c, TaggedListBox self, gaddr<const char> text,
 
 // A section's head made (0x004d5c30): section `number`, which lists the
 // entries of `kinds`, under `name`, an entry of `kind`; its key the
-// section's (civilopedia_section_keys).
+// section's (civilopedia_section_keys), and nothing chosen in its list.
 CivilopediaSection civilopedia_section_construct(rc::Cpu& c, CivilopediaSection self, int32_t number, uint32_t kinds,
                                                  gaddr<const char> name, int32_t kind);
 

@@ -222,7 +222,7 @@ void civilopedia_draw_alphabet(rc::Cpu& c, Civilopedia self) {
 			const int32_t id = direct<list_box_selected_id>(c, list.base());
 			name = id == -1 ? 0 : self.entry(id).name().addr;
 		}
-		if (name) marked = civilopedia::first_letter(c, name);
+		if (name) marked = civilopedia_first_letter(c, name);
 	}
 	const uint32_t surface = self.surface(), temp = globals::temp_str;
 	const int32_t down = (0x20 - DrawingFont(c, self.fonts()[2]).baseline_height()) / 2;

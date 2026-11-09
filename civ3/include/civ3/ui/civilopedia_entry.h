@@ -61,43 +61,9 @@ void civilopedia_invalid_page(rc::Cpu& c, CivilopediaEntry self);
 void civilopedia_invalid_picture(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y);
 void civilopedia_invalid_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, uint32_t form);
 
-namespace civilopedia {
-
-// What the classes' pages share. Their calls go `depth` bytes below c.esp,
-// below the caller's frame.
-
-// An entry's texts and links freed, as every class's destructor does.
-void free_texts(rc::Cpu& c, CivilopediaEntry self);
-
-// A page's head: its kind's bar, its large picture where `icon`, and its
-// name at (0x33, name_y) in green; then the text's styles and fonts.
-void draw_head(rc::Cpu& c, uint32_t depth, CivilopediaEntry self, bool icon, int32_t name_y);
-
-// An entry's texts read where either is not yet: its text (without its
-// first line where `skip_first`) and its description, #DESC_<key>. `reader`
-// (a TextReader's 0x21c bytes) and `key` (0x45 bytes) are the caller's
-// frame's.
-void read_texts(rc::Cpu& c, uint32_t depth, CivilopediaEntry self, uint32_t reader, uint32_t key, bool skip_first);
-
-// Paragraphs drawn down from `y` in the page's text column: one of '^'
-// without it and wrapped, the others as they are. Where the next goes.
-int32_t draw_paragraphs(rc::Cpu& c, uint32_t depth, Field<uint32_t> lines, Field<int32_t> count, int32_t y);
-
-// A picture of `side` pixels square read from `path` (resolved by the
-// scenario; none read for 0) through a surface and a sprite of the caller's
-// frame (0x2b8 and 0x2c bytes), and drawn at (x, y) of the surface `to`.
-// `sprite_first` is the order the two are released in.
-void draw_picture(rc::Cpu& c, uint32_t depth, uint32_t surface, uint32_t sprite, uint32_t path, int32_t side,
-                  uint32_t to, int32_t x, int32_t y, bool sprite_first);
-
-// A small picture's red square at (x, y) of `form`.
-void draw_icon_square(rc::Cpu& c, uint32_t depth, uint32_t form, int32_t x, int32_t y);
-
 // The letter a name is listed under: its first in upper case, past a
 // leading "THE " (in any case).
-int8_t first_letter(const rc::Cpu& c, uint32_t name);
-
-} // namespace civilopedia
+int8_t civilopedia_first_letter(const rc::Cpu& c, uint32_t name);
 
 } // namespace civ3::ui
 

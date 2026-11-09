@@ -12,28 +12,13 @@
 #include "civ3/override.h"
 #include "civ3/ui/civilopedia_page.h"
 
-CIV3_HAND_WRITTEN(pcx_read);
-CIV3_HAND_WRITTEN(sprite_construct);
-CIV3_HAND_WRITTEN(sprite_copy_surface);
-CIV3_HAND_WRITTEN(sprite_draw);
-CIV3_HAND_WRITTEN(sprite_release);
-CIV3_HAND_WRITTEN(surface_construct);
-CIV3_HAND_WRITTEN(surface_destruct);
 CIV3_HAND_WRITTEN(surface_draw_text);
 CIV3_HAND_WRITTEN(surface_draw_text_at);
 CIV3_HAND_WRITTEN(surface_draw_text_centered);
 CIV3_HAND_WRITTEN(surface_draw_text_fit);
 CIV3_HAND_WRITTEN(surface_draw_text_right);
-CIV3_HAND_WRITTEN(surface_draw_wrapped_at);
-CIV3_HAND_WRITTEN(surface_init);
-CIV3_HAND_WRITTEN(surface_release);
 CIV3_HAND_WRITTEN(surface_set_font);
-CIV3_HAND_WRITTEN(surface_set_style0);
-CIV3_HAND_WRITTEN(surface_set_style1);
 CIV3_HAND_WRITTEN(surface_text_width);
-CIV3_HAND_WRITTEN(text_reader_base_destruct);
-CIV3_HAND_WRITTEN(text_reader_construct);
-CIV3_HAND_WRITTEN(text_reader_init);
 CIV3_HAND_WRITTEN(text_reader_open);
 CIV3_HAND_WRITTEN(text_reader_read_line);
 CIV3_HAND_WRITTEN(window_fill_rect);
@@ -42,13 +27,11 @@ namespace civ3::ui {
 
 namespace {
 
-uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
+using namespace civilopedia_page;
+
 uint32_t length(const rc::Cpu& c, uint32_t text) { return static_cast<uint32_t>(std::strlen(ptr(c, text))); }
 
 Civilopedia the_form(rc::Cpu& c) { return {c, globals::civilopedia}; }
-
-// jgl's pixel format: 1 for RGB565.
-uint32_t rgb565(rc::Cpu& c, uint32_t depth) { return virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0xb4); }
 
 // A line of a text read, a node of the heap's.
 struct LineLayout {
@@ -231,105 +214,7 @@ void civilopedia_entry_draw_link(rc::Cpu& c, CivilopediaEntry self, int32_t x, i
 	}
 }
 
-namespace civilopedia {
-
-void free_texts(rc::Cpu& c, CivilopediaEntry self) {
-	const auto release = [&](uint32_t block) { direct<crt::operator_delete>(c, gaddr<void>(block)); };
-	const auto free_lines = [&](Field<uint32_t> lines, Field<int32_t> count) {
-		if (!lines) return;
-		for (int32_t i = 0; i < count; ++i) release(rc::rd32(c.mem, lines + 4 * u32(i)));
-		release(lines);
-		lines = 0;
-	};
-	free_lines(self.lines(), self.line_count());
-	free_lines(self.more_lines(), self.more_count());
-	while (const uint32_t link = self.allowed().get()) {
-		self.allowed().set(CivilopediaAllowed(c, link).next().get());
-		release(link);
-	}
-}
-
-void draw_head(rc::Cpu& c, uint32_t depth, CivilopediaEntry self, bool icon, int32_t name_y) {
-	const Civilopedia form = the_form(c);
-	const uint32_t surface = form.surface();
-	method_at(c, depth, civ3_sprite_draw, form.bars()[u32(self.kind())].addr, {surface, 0x1a, 0x3c, 0});
-	if (icon) virtual_at(c, depth, self.addr, CivilopediaEntry::picture_slot, {0x20a, 0x30});
-	method_at(c, depth, civ3_surface_set_style0, surface, {rgb565(c, depth) == 1 ? 0x80008000 : 0x80004000, ~0u, 2, 2});
-	const uint32_t name = self.name().addr;
-	method_at(c, depth, civ3_surface_draw_text_at, surface, {form.fonts()[1], name, 0x33, u32(name_y), length(c, name)});
-	rgb565(c, depth);
-	method_at(c, depth, civ3_surface_set_style0, surface, {0x80000000, ~0u, 2, 2});
-	rgb565(c, depth);
-	method_at(c, depth, civ3_surface_set_style1, surface, {0x8000001f, ~0u, 2, 2});
-	method_at(c, depth, civ3_surface_set_font, surface, {form.fonts()[3], form.fonts()[4], form.fonts()[5], form.fonts()[6]});
-}
-
-void read_texts(rc::Cpu& c, uint32_t depth, CivilopediaEntry self, uint32_t reader, uint32_t key, bool skip_first) {
-	if (self.line_count() != -1 && self.more_count() != -1) return;
-	const uint32_t path = the_form(c).texts().addr;
-	method_at(c, depth, civ3_text_reader_construct, reader);
-	method_at(c, depth, civ3_text_reader_init, reader, {0x400});
-	method_at(c, depth, civ3_text_reader_open, reader, {path, 0});
-	const auto read = [&](uint32_t section, Field<uint32_t> lines, Field<int32_t> count, bool skip) {
-		direct_at<civilopedia_entry_read_text>(c, depth, gaddr<const char>(path), gaddr<const char>(section), TextReader(c, reader),
-		                                       gaddr<uint32_t>(lines.addr), gaddr<int32_t>(count.addr), uint8_t{skip});
-	};
-	if (self.line_count() == -1) read(self.key().addr, self.lines(), self.line_count(), skip_first);
-	if (self.more_count() == -1) {
-		std::memcpy(ptr(c, key), "DESC_", 6);
-		copy_str(c, key + 5, self.key().addr);
-		read(key, self.more_lines(), self.more_count(), false);
-	}
-	Field<uint32_t>(c.mem, reader) = globals::text_reader_vtable;
-	method_at(c, depth, civ3_text_reader_base_destruct, reader);
-}
-
-int32_t draw_paragraphs(rc::Cpu& c, uint32_t depth, Field<uint32_t> lines, Field<int32_t> count, int32_t y) {
-	const uint32_t surface = the_form(c).surface();
-	for (int32_t i = 0; i < count; ++i) {
-		const uint32_t line = rc::rd32(c.mem, lines + 4 * u32(i));
-		y = static_cast<int32_t>(rc::rd8(c.mem, line) == '^'
-		                             ? method_at(c, depth, civ3_surface_draw_text_fit, surface, {line + 1, 0x36, u32(y), 0x1a3})
-		                             : method_at(c, depth, civ3_surface_draw_wrapped_at, surface, {line, 0x36, u32(y), 0x1a3}));
-	}
-	return y;
-}
-
-void draw_picture(rc::Cpu& c, uint32_t depth, uint32_t surface, uint32_t sprite, uint32_t path, int32_t side,
-                  uint32_t to, int32_t x, int32_t y, bool sprite_first) {
-	method_at(c, depth, civ3_surface_construct, surface);
-	method_at(c, depth, civ3_sprite_construct, sprite);
-	method_at(c, depth, civ3_surface_init, surface, {u32(side), u32(side), 0, 1, 0, 0});
-	if (path) {
-		const uint32_t file =
-		    direct_at<paths::scenario_resolve>(c, depth, Scenario(c, globals::scenario), gaddr<const char>(path), true).addr;
-		method_at(c, depth, civ3_pcx_read, surface, {file, 0, 0, 0x100, 1});
-	}
-	// The whole picture, its height asked first (none without its jgl
-	// surface).
-	const auto jgl = [&] { return Surface(c, surface).jgl_surface().get(); };
-	const uint32_t height = jgl() ? virtual_at(c, depth, jgl(), jgl_surface::height) : 0;
-	const uint32_t width = jgl() ? virtual_at(c, depth, jgl(), jgl_surface::width) : 0;
-	method_at(c, depth, civ3_sprite_copy_surface, sprite, {surface, 0, 0, width, height, 1, 1});
-	method_at(c, depth, civ3_sprite_draw, sprite, {to, u32(x), u32(y), 0});
-	if (sprite_first) {
-		method_at(c, depth, civ3_sprite_release, sprite);
-		method_at(c, depth, civ3_surface_release, surface);
-	} else {
-		method_at(c, depth, civ3_surface_release, surface);
-		method_at(c, depth, civ3_sprite_release, sprite);
-	}
-	Field<uint32_t>(c.mem, sprite) = globals::sprite_vtable;
-	method_at(c, depth, civ3_sprite_release, sprite);
-	method_at(c, depth, civ3_surface_destruct, surface);
-}
-
-void draw_icon_square(rc::Cpu& c, uint32_t depth, uint32_t form, int32_t x, int32_t y) {
-	const uint32_t red = rgb565(c, depth) == 1 ? 0x8000f800 : 0x80007c00;
-	method_at(c, depth, civ3_window_fill_rect, form, {u32(x), u32(y), 0x24, 0x24, red});
-}
-
-int8_t first_letter(const rc::Cpu& c, uint32_t name) {
+int8_t civilopedia_first_letter(const rc::Cpu& c, uint32_t name) {
 	const auto* text = ptr<uint8_t>(c, name);
 	const auto upper = [&](uint32_t i) { return crt::to_upper(text[i]); };
 	uint32_t at = 0;
@@ -337,83 +222,73 @@ int8_t first_letter(const rc::Cpu& c, uint32_t name) {
 	return static_cast<int8_t>(upper(at == 4 ? 4 : 0));
 }
 
-} // namespace civilopedia
-
 namespace {
 
-// The icons' frames: the surface and the sprite, where the originals have
-// them; the calls go below `depth`.
-struct IconFrame {
-	uint32_t depth, surface, sprite;
-};
-IconFrame large_icon_frame(const rc::Cpu& c) { return {0x2f4, c.esp - 0x2c4, c.esp - 0x2f0}; }
-IconFrame small_icon_frame(const rc::Cpu& c) { return {0x2fc, c.esp - 0x2c4, c.esp - 0x2f0}; }
+// The frame of a page's builder: the text reader and the description's
+// key, where the originals have them; the calls go below `depth`.
+constexpr uint32_t page_depth = 0x27c, key_at = 0x268;
+// The title's green and the small pictures' red, each in the display's two
+// formats.
+constexpr uint32_t green565 = 0x80008000, green555 = 0x80004000, red565 = 0x8000f800, red555 = 0x80007c00;
 
 } // namespace
 
 CivilopediaEntry civilopedia_concept_delete(rc::Cpu& c, CivilopediaEntry self, uint32_t flags) {
-	return civilopedia_page::delete_entry<civilopedia_concept_destruct>(c, self, flags);
+	return delete_entry<civilopedia_concept_destruct>(c, self, flags);
 }
 
 void civilopedia_concept_destruct(rc::Cpu& c, CivilopediaEntry self) {
-	self.vtable() = globals::civilopedia_concept_vtable;
-	civilopedia::free_texts(c, self);
-	self.vtable() = globals::civilopedia_entry_vtable;
+	destruct(c, self, globals::civilopedia_concept_vtable);
 }
 
 void civilopedia_concept_page(rc::Cpu& c, CivilopediaEntry self) {
-	// The text reader and the description's key, where the original's frame
-	// has them; the calls go below it.
-	constexpr uint32_t depth = 0x27c;
-	const uint32_t reader = c.esp - 0x228, key = c.esp - 0x268;
-	civilopedia::draw_head(c, depth, self, true, 0x43);
-	civilopedia::read_texts(c, depth, self, reader, key, self.kind() == CivilopediaEntry::concept_kind);
-	if (self.shown_more() && self.more_count() != 0)
-		civilopedia::draw_paragraphs(c, depth, self.more_lines(), self.more_count(), 0x77);
-	else civilopedia::draw_paragraphs(c, depth, self.lines(), self.line_count(), 0x77);
+	const Page p(c, page_depth);
+	p.head(self, green565, green555);
+	p.plain_blue_links();
+	p.read_texts(self, c.esp - reader_at, c.esp - key_at);
+	if (Page::describes(self)) p.paragraphs(self.more_lines(), self.more_count());
+	else p.paragraphs(self.lines(), self.line_count());
 }
 
 void civilopedia_concept_picture(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y) {
-	const IconFrame f = large_icon_frame(c);
 	const uint32_t path = self.large_picture().get().empty() ? globals::str_concepts_large : self.large_picture().addr;
-	civilopedia::draw_picture(c, f.depth, f.surface, f.sprite, path, 0x80, the_form(c).surface(), x + 1, y + 1, false);
+	draw_file(c, path, form_surface(c), x + 1, y + 1);
 }
 
 void civilopedia_concept_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, uint32_t form) {
-	const IconFrame f = small_icon_frame(c);
-	civilopedia::draw_icon_square(c, f.depth, form, x, y);
+	small_ground(c, form, x, y, red565, red555);
 	const uint32_t path = self.small_picture().get().empty() ? globals::str_concepts_small : self.small_picture().addr;
-	civilopedia::draw_picture(c, f.depth, f.surface, f.sprite, path, 0x20, form ? form + Form::surface_at : 0, x + 2, y + 2,
-	                          false);
+	draw_file_sized(c, path, 0x20, window_surface(form), x + 2, y + 2);
 }
 
 CivilopediaEntry civilopedia_invalid_delete(rc::Cpu& c, CivilopediaEntry self, uint32_t flags) {
-	return civilopedia_page::delete_entry<civilopedia_invalid_destruct>(c, self, flags);
+	return delete_entry<civilopedia_invalid_destruct>(c, self, flags);
 }
 
 void civilopedia_invalid_destruct(rc::Cpu& c, CivilopediaEntry self) {
-	self.vtable() = globals::civilopedia_invalid_vtable;
-	civilopedia::free_texts(c, self);
-	self.vtable() = globals::civilopedia_entry_vtable;
+	destruct(c, self, globals::civilopedia_invalid_vtable);
 }
 
+// What differs from the other classes' pages: no picture, its name two
+// pixels higher, and both its texts, one under the other.
 void civilopedia_invalid_page(rc::Cpu& c, CivilopediaEntry self) {
-	constexpr uint32_t depth = 0x27c;
-	const uint32_t reader = c.esp - 0x228, key = c.esp - 0x268;
-	civilopedia::draw_head(c, depth, self, false, 0x41);
-	civilopedia::read_texts(c, depth, self, reader, key, self.kind() == CivilopediaEntry::concept_kind);
-	int32_t y = civilopedia::draw_paragraphs(c, depth, self.lines(), self.line_count(), 0x77);
+	const Page p(c, page_depth);
+	p.bar(self);
+	p.title(self, green565, green555, 0x41);
+	p.plain_blue_links();
+	p.read_texts(self, c.esp - reader_at, c.esp - key_at);
+	int32_t y = p.paragraphs_from(0x77, self.lines(), self.line_count(), false);
 	if (self.line_count() != 0) y += 0x14;
-	civilopedia::draw_paragraphs(c, depth, self.more_lines(), self.more_count(), y);
+	p.paragraphs_from(y, self.more_lines(), self.more_count(), false);
 }
 
 void civilopedia_invalid_picture(rc::Cpu& c, CivilopediaEntry, int32_t x, int32_t y) {
-	rgb565(c, 0);
-	call_method(c, civ3_window_fill_rect, globals::civilopedia, {u32(x), u32(y), 0x82, 0x82, 0x80000000});
+	call_virtual(c, rc::rd32(c.mem, globals::jgl), 0xb4);
+	call_method(c, civ3_window_fill_rect, globals::civilopedia, {u32(x), u32(y), 0x82, 0x82, black});
 }
 
 void civilopedia_invalid_icon(rc::Cpu& c, CivilopediaEntry, int32_t x, int32_t y, uint32_t form) {
-	civilopedia::draw_icon_square(c, 0, form, x, y);
+	small_ground(c, form, x, y, red565, red555);
 }
 
 } // namespace civ3::ui

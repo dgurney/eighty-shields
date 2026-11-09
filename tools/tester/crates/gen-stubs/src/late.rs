@@ -1620,14 +1620,14 @@ fn start_up(t: &mut Tables) {
 // Each sets its kind (+0x10c) and the index of its record or section (+0x110), which the reading files it under
 // in its kind's table, the links (+0x114 to +0x120) none, and a record's its name and Civilopedia key (+4 and
 // +0x44, at most 0x3f bytes each), as the constructors do (0x004de430: a section's kind is its last argument,
-// its index its number; a building's an improvement's, 5; a good's a bonus resource's, 0xd; a worker job's 7; a terrain's
-// 8, each indexed by its record; a job's or terrain's of its flag none of a record's, its texts here empty).
+// its index its number; a building's an improvement's, 5; a good's its resource's, here a bonus one's, 1; a worker
+// job's 7; a terrain's 8, each indexed by its record; a job's or terrain's of its flag none of a record's, its texts here empty).
 fn civilopedia_constructors(t: &mut Tables) {
     type Record = Option<(&'static str, i64, i64, i64)>;
     let entries: [(&str, i64, &str, Record); 5] = [
         ("civilopedia_section_construct", 4, "dword ptr [esp+16]", None),
         ("civilopedia_building_construct", 1, "5", Some(("scenario_buildings", 0x110, 0x44, 0x64))),
-        ("civilopedia_good_construct", 1, "0xd", Some(("scenario_goods", 0x5C, 4, 0x1C))),
+        ("civilopedia_good_construct", 1, "1", Some(("scenario_goods", 0x5C, 4, 0x1C))),
         ("civilopedia_worker_job_construct", 2, "7", Some(("scenario_worker_jobs", 0x74, 4, 0x24))),
         ("civilopedia_terrain_construct", 2, "8", Some(("scenario_terrains", 0xF0, 4, 0x2C))),
     ];
