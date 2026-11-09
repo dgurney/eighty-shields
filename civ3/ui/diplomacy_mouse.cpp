@@ -101,7 +101,7 @@ void play_list_effect(rc::Cpu& c, DiplomacyForm self, const ListHover& hover) {
 			const TradableItem item = items[j];
 			if (hover.ours ? item.ours() && !(item.offered() & 2) : item.theirs() && !(item.offered() & 1)) ++shown;
 		} while (shown < hover.item);
-		tradeable = hover.ours ? items[j].ours_tradeable() != 0 : items[j].theirs_tradeable() != 0;
+		tradeable = hover.ours ? items[j].ours_tradable() != 0 : items[j].theirs_tradable() != 0;
 	}
 	if (tradeable)
 		play(c, hover.has_entry ? globals::str_mouseoverleftright : globals::str_mouseoverleft);

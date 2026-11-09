@@ -43,8 +43,8 @@ CIV3_RECOMPILED(surface_fill);
 CIV3_RECOMPILED(terrain_name);
 CIV3_RECOMPILED(civilopedia_clear);
 CIV3_RECOMPILED(civilopedia_section_construct);
-CIV3_RECOMPILED(civilopedia_building_construct);
-CIV3_RECOMPILED(civilopedia_good_construct);
+CIV3_HAND_WRITTEN(civilopedia_building_construct);
+CIV3_HAND_WRITTEN(civilopedia_good_construct);
 CIV3_RECOMPILED(civilopedia_worker_job_construct);
 CIV3_RECOMPILED(civilopedia_terrain_construct);
 CIV3_RECOMPILED(civilopedia_entry_set_up);
@@ -81,8 +81,11 @@ void civilopedia_show_entry(rc::Cpu& c, Civilopedia self, int32_t index, uint8_t
 	if (index >= 0 && index <= self.count()) {
 		self.current() = index;
 		self.entry(index).shown_more() = 0;
-		const CivilopediaEntry e = self.entry(self.current());
-		if ((e.kind() == 0xd || e.kind() == 0xf || e.kind() == 0xe) && e.paged()) {
+		const CivilopediaSection e(c, self.entry(self.current()).addr);
+		const int32_t kind = e.entry().kind();
+		if ((kind == CivilopediaEntry::section || kind == CivilopediaEntry::main_section ||
+		     kind == CivilopediaEntry::resource_section) &&
+		    e.paged()) {
 			paged = true;
 			page = e.page();
 		}
@@ -320,12 +323,12 @@ void civilopedia_read(rc::Cpu& c, Civilopedia self, uint32_t texts, uint32_t ico
 	self.entries() = alloc(u32(self.count()) * 4);
 	int32_t n = 0;
 	const auto add = [&](uint32_t e) { set(self.entries() + 4 * u32(n++), e); };
-	// A section's head: its kind, its bit [guess: of the kinds it lists],
-	// its label and its font's size.
+	// A section's head: its number, its bit [guess: of the kinds it lists],
+	// its label and its entry's kind.
 	struct Section {
 		uint32_t label;
-		int32_t kind;
-		uint32_t bit, font;
+		int32_t number;
+		uint32_t bit, kind;
 	};
 	static constexpr Section sections[17] = {
 	    {labels::civilopedia_main, 0, 0x2000, 0xf},          {labels::game_concepts, 0xb, 1, 0xd},
@@ -339,7 +342,7 @@ void civilopedia_read(rc::Cpu& c, Civilopedia self, uint32_t texts, uint32_t ico
 	    {labels::resource_index, 0x10, 0xe, 0xe}};
 	for (const Section& sec : sections) {
 		const uint32_t e = alloc(0x820);
-		add(e ? method_at(c, depth, civ3_civilopedia_section_construct, e, {u32(sec.kind), sec.bit, label(sec.label), sec.font})
+		add(e ? method_at(c, depth, civ3_civilopedia_section_construct, e, {u32(sec.number), sec.bit, label(sec.label), sec.kind})
 		      : 0);
 	}
 	// An entry's fields as the inlined constructors set them, its name and

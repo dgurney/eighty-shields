@@ -8,8 +8,6 @@
 #include "civ3/ui/advisors.h"
 #include "civ3/ui/diplomacy_text.h"
 
-CIV3_HAND_WRITTEN(diplomacy_form_print_ai_message);
-CIV3_RECOMPILED(diplomacy_form_print_message);
 CIV3_RECOMPILED(diplomacy_form_print_tradable_item_name);
 CIV3_HAND_WRITTEN(form_clear);
 CIV3_RECOMPILED(player_civ_formal_name);
@@ -102,8 +100,10 @@ namespace {
 // The other party's words, or one of the player's, into temp_str: the AI's
 // lines for the messages below 0x35.
 void print_message(rc::Cpu& c, DiplomacyForm self, int32_t message, int32_t arg) {
-	call_method(c, message < 0x35 ? civ3_diplomacy_form_print_ai_message : civ3_diplomacy_form_print_message, self.addr,
-	            {u32(message), u32(arg)});
+	if (message < 0x35)
+		direct<diplomacy_form_print_ai_message>(c, self, message, arg);
+	else
+		direct<diplomacy_form_print_message>(c, self, message, arg);
 }
 
 } // namespace

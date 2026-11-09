@@ -51,7 +51,7 @@ CIV3_RECOMPILED(main_screen_production_menu);
 CIV3_RECOMPILED(main_screen_confirm_revolution);
 CIV3_RECOMPILED(main_screen_m_key);
 CIV3_RECOMPILED(play_sound_effect);
-CIV3_RECOMPILED(popup_reset_list);
+CIV3_RECOMPILED(scroll_bar_defaults_small);
 CIV3_RECOMPILED(text_spread);
 CIV3_RECOMPILED(city_order_turns);
 CIV3_RECOMPILED(city_draw_citizens);
@@ -283,7 +283,7 @@ void domestic_advisor_init(rc::Cpu& c, Form self) {
 	for (uint32_t k = 0; k < arrows.size(); ++k) rc::wr32(c.mem, a + 0x5968 + 4 * k, arrows[k]);
 	static constexpr std::array<uint32_t, 8> tracks = {0x23b, 0x57, 0x2e9, 0x6e, 0x23b, 0x86, 0x2e9, 0x9d};
 	for (uint32_t k = 0; k < tracks.size(); ++k) rc::wr32(c.mem, a + science_track_at + 4 * k, tracks[k]);
-	call(c, civ3_popup_reset_list);
+	call(c, civ3_scroll_bar_defaults_small);
 	call_method(c, civ3_scroll_bar_create, a + bar_at, {0x3c0, 0x13c, 0xa, 0x17a, a, 0, 0});
 	set_field(c, self, hover_row_at, -1);
 	set_field(c, self, heard_row_at, -1);
