@@ -164,10 +164,15 @@ endif()
 # Generated code: always optimised, since even debug builds need playable
 # speed. Its warnings are about patterns in the original machine code (unused
 # labels and values), so they are silenced.
+# What the game's arithmetic needs of any compiler: signed overflow wraps as x86's
+# does (surface_render_text_run's has one that Clang otherwise folds away), and
+# rc::f2xm1's pow stays pow, which Clang otherwise turns into exp2 and another
+# result. Not the HLE's: its pixel loops have no use for either.
+set(CIV3_GAME_FLAGS -fwrapv -fno-builtin-pow)
 function(recompiled_library name)
 	add_library(${name} OBJECT ${ARGN})
 	target_include_directories(${name} PRIVATE runtime/include ${RECOMP_OUT}/civ3 ${RECOMP_OUT}/jgl)
-	target_compile_options(${name} PRIVATE -w -O2 -fno-strict-aliasing)
+	target_compile_options(${name} PRIVATE -w -O2 -fno-strict-aliasing ${CIV3_GAME_FLAGS})
 endfunction()
 recompiled_library(recompiled ${CIV3_GENERATED_SOURCES} ${JGL_GENERATED_SOURCES} ${JGL_WITH_SOURCES})
 # Compiled only for an executable that takes them.
@@ -191,7 +196,7 @@ if(WIN32)
 	# Host backtraces (runtime/src/thread.cpp).
 	target_link_libraries(rcruntime PUBLIC dbghelp)
 endif()
-target_compile_options(rcruntime PRIVATE ${CIV3_WARNINGS})
+target_compile_options(rcruntime PRIVATE ${CIV3_WARNINGS} ${CIV3_GAME_FLAGS})
 
 # The platform under the HLE and the hand-written code: the file system on
 # the host's files and the INI files on it (platform/include/platform/).
@@ -264,7 +269,7 @@ if(CIV3_OVERRIDES)
 	string(REPLACE "\n" ";" CIV3_SOURCES "${CIV3_SOURCES}")
 	add_library(handwritten OBJECT ${CIV3_SOURCES})
 	target_include_directories(handwritten PRIVATE runtime/include civ3/include platform/include ${RECOMP_OUT}/civ3)
-	target_compile_options(handwritten PRIVATE ${CIV3_WARNINGS})
+	target_compile_options(handwritten PRIVATE ${CIV3_WARNINGS} ${CIV3_GAME_FLAGS})
 	target_link_libraries(Civ3Remaster PRIVATE handwritten platform)
 endif()
 # The golden master's state hash by value (civ3/state/value_hash.cpp), a

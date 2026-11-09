@@ -143,7 +143,7 @@ impl Build {
         let with_at = |flags: &[&str], at: &Path| -> Vec<String> { flags.iter().chain(shared.iter()).map(|s| s.to_string()).chain(inc_of(at)).collect() };
         let with = |flags: &[&str]| -> Vec<String> { with_at(flags, dir) };
         // Same code generation flags as the game build (CMakeLists.txt).
-        let gen_flags = with(&["-std=c++20", "-O2", "-ffp-contract=off", "-fno-tree-slp-vectorize", "-fno-strict-aliasing", "-w"]);
+        let gen_flags = with(&["-std=c++20", "-O2", "-ffp-contract=off", "-fwrapv", "-fno-builtin-pow", "-fno-tree-slp-vectorize", "-fno-strict-aliasing", "-w"]);
         let mut jobs = Vec::new();
         for (k, text) in parts.iter().enumerate() {
             jobs.push(Job { src: write_if_changed(&dir.join(format!("dt_part_{k:03}.cpp")), text), flags: gen_flags.clone(), dir: dir.clone() });
@@ -159,7 +159,7 @@ impl Build {
         let engine = self.root.join("tools/tester/crates/engine/cpp/lifted.cpp");
         jobs.push(Job { src: engine, flags: with(&["-std=c++20", "-O2", "-ffp-contract=off", "-Wall", "-Wextra", "-DCIV3_LIFTED_SHARED"]), dir: dir.clone() });
         for name in ["cpu.cpp", "log.cpp"] {
-            jobs.push(Job { src: rt.join("src").join(name), flags: with(&["-std=c++20", "-O2", "-ffp-contract=off"]), dir: dir.clone() });
+            jobs.push(Job { src: rt.join("src").join(name), flags: with(&["-std=c++20", "-O2", "-ffp-contract=off", "-fwrapv", "-fno-builtin-pow"]), dir: dir.clone() });
         }
         let mut hw_jobs = Vec::new();
         if !hand.names.is_empty() {
@@ -186,6 +186,8 @@ impl Build {
                         "-std=c++20",
                         "-O2",
                         "-ffp-contract=off",
+                        "-fwrapv",
+                        "-fno-builtin-pow",
                         "-Wall",
                         "-Wextra",
                         "-ffunction-sections",
@@ -238,7 +240,7 @@ impl Build {
         let mut plants = Vec::with_capacity(planted.len());
         if !planted.is_empty() {
             std::fs::create_dir_all(&planted_dir).map_err(|e| e.to_string())?;
-            let mut flags: Vec<String> = ["-std=c++20", "-O2", "-ffp-contract=off", "-Wall", "-Wextra", "-ffunction-sections", "-DCIV3_TESTER", "-fPIC"].map(str::to_owned).to_vec();
+            let mut flags: Vec<String> = ["-std=c++20", "-O2", "-ffp-contract=off", "-fwrapv", "-fno-builtin-pow", "-Wall", "-Wextra", "-ffunction-sections", "-DCIV3_TESTER", "-fPIC"].map(str::to_owned).to_vec();
             flags.extend(["-I".to_owned(), self.root.join("civ3/include").display().to_string(), "-I".to_owned(), self.root.join("platform/include").display().to_string()]);
             flags.extend(inc_of(&self.hand_dir));
             flags.push("-DCIV3_DEFINE=__attribute__((weak))".to_owned());
