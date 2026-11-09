@@ -50,7 +50,6 @@ goes in it, with its evidence.
 ## Build and run
 
 ```sh
-uv sync --project tools --frozen --extra test   # the Python tester's environment, for its tests only
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCIV3_DIR=$PWD/game_gog
 ninja -C build
 CIV3_DIR=$PWD/game_gog ./build/Civ3Remaster
@@ -83,7 +82,7 @@ without a long run.
 - **States the game makes.** A new or changed overrides test builds only states a real
   game can produce (the tester's README, "Reachable states" and "Real values"). Every
   run checks the fill, the coverage floor and real games' values, and fails on a
-  finding that `coverage.EXCEPTIONS`, `limits.toml` or `ranges.reached` doesn't allow.
+  finding that `coverage::EXCEPTIONS`, `limits.toml` or `mark_reached` doesn't allow.
 - **Evidence, not samples.** A limit, a coverage exception, a claim that a path is
   unreachable, or a replaced planted bug rests on what the game allows: its code, its
   readers' and the editor's bounds, its call sites. What the install's files or the
@@ -93,8 +92,8 @@ without a long run.
   rules it out. Where the code doesn't bound a value (callers pass a computed or
   file-read value with no check), allow it with an entry that cites those call sites;
   narrow only where code excludes the value.
-- **No blanket waivers.** Every `known.KNOWN`, `coverage.EXCEPTIONS`, `limits.toml` and
-  `ranges.reached` entry names its evidence and is as narrow as that evidence allows:
+- **No blanket waivers.** Every `known::KNOWN`, `coverage::EXCEPTIONS`, `limits.toml` and
+  `mark_reached` entry names its evidence and is as narrow as that evidence allows:
   only the states where its condition holds, the outputs it explains, the blocks its
   reason makes unreachable. A selfcheck planted bug the states stop catching is fixed
   by reaching its path again, not by swapping the bug, unless the old path is shown
@@ -115,19 +114,17 @@ without a long run.
 - **Overlays.** Always set `CIV3R_OVERLAY=<scratch dir>`, so the install is never
   written, and give each running instance its own: the game deletes and recreates
   files in its folder at startup.
-- **Filtered while working.** Use `--filter` runs of the groups you touch. A run
-  estimated at over 20 minutes, or one with instruction or fill tracing, needs
-  `--long`.
+- **Filtered while working.** Use `--filter` runs of the groups you touch. A run with
+  instruction or fill tracing needs `--long`.
 - **Checkpoints.** Before pushing, verify the commit from a frozen copy (`git worktree
   add` or `git archive` into a scratch directory, with its own build directory), never
-  from a worktree you're editing: the whole overrides suite and the full selfcheck
-  (`python -m recomp.tests.selfcheck`). Judge a run's speed by its "ran in" line; the
-  rest may be time waiting for the lock. A commit that touches neither the game's
-  code (hand-written, HLE that game state depends on, `driver.cpp`) nor the
-  recompiler, such as platform input, display or the debug overlay, skips this:
-  building it and running the tests of what it touches is enough.
-- **`driver.cpp` changes** discard every kept Unicorn result: land them in a commit of
-  their own.
+  from a worktree you're editing: `civ3-tester all --scratch <dir>`, or at least the
+  whole overrides suite (`civ3-tester --suites overrides`) and the full self-check
+  (`civ3-tester selfcheck`). Judge a run's speed by its "ran in" line; the rest may be
+  time waiting for the lock. A commit that touches neither the game's code
+  (hand-written, HLE that game state depends on) nor the recompiler nor the tester,
+  such as platform input, display or the debug overlay, skips this: building it and
+  running the tests of what it touches is enough.
 - **Don't end a turn** while a run you need is still going.
 - **Decisions.** When one item needs a decision these rules don't cover, record it on
   its issue and keep working on the rest.
@@ -171,7 +168,9 @@ without a long run.
   `-DCIV3_SHADOW=ON` build, runs each named hand-written function beside its original at
   every call in the golden master's sessions and compares what they leave. Use it for
   functions whose tester worlds are hard to make (high in the call graph).
-- **Recompiler instruction tests:** `tools/recomp/tests/`, differential against Unicorn.
+- **Recompiler instruction tests:** `civ3-tester --suites forms,edge,sweep,x87,blocks,funcs`,
+  differential against the original code run on the CPU (`tools/tester/README.md`). The
+  tooling's own unit tests: `cargo test --workspace --release --locked`, from `tools/tester`.
 
 ## Conventions
 
