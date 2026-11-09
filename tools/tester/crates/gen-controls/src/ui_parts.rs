@@ -118,9 +118,16 @@ pub type Row = (i64, &'static [u8], i64);
 /// A list box's bytes, wherever it is (list-box's): its rows are `rows` where given, and its
 /// form's vtable has `slots` too.
 pub fn list_box_bytes(cx: &mut Cx, edge: Option<usize>, rows: Option<Vec<Row>>, slots: Slots) -> R<Sparse> {
-    let mut obj = Sparse::new(LIST_BOX_SIZE);
+    list_box_bytes_of(cx, edge, rows, slots, (LIST_BOX_SIZE, LIST_BOX_FORM, LIST_BOX_BASE))
+}
+
+/// The bytes of a list box of a class of `shape`: its size and its form's and its list's part's
+/// places, which its vbtable gives.
+pub fn list_box_bytes_of(cx: &mut Cx, edge: Option<usize>, rows: Option<Vec<Row>>, slots: Slots, shape: (usize, usize, usize)) -> R<Sparse> {
+    let (size, form_at, base_at) = shape;
+    let mut obj = Sparse::new(size);
     let t = place(cx, 12)?;
-    cx.st.write(t, &words(&[-4, LIST_BOX_FORM as i64 - 4, LIST_BOX_BASE as i64 - 4]));
+    cx.st.write(t, &words(&[-4, form_at as i64 - 4, base_at as i64 - 4]));
     obj.put(4, &d(t));
     let mut ids: Vec<i64> = Vec::new();
     let n = match &rows {
@@ -134,14 +141,14 @@ pub fn list_box_bytes(cx: &mut Cx, edge: Option<usize>, rows: Option<Vec<Row>>, 
         }
         Some(r) => r.len() as i64,
     };
-    let w = LIST_BOX_FORM;
+    let w = form_at;
     let vtable = table(cx, &slots_with(&[(0x124, "thiscall0")], slots))?;
     obj.put(w, &d(vtable));
     obj.put(w + 0x9C, &d(cx.rng.choice(&[0, 4, 8, 0x20, 0x24, 0x28, 0x1000])));
     let parent = if cx.rng.random() < 0.8 { list_box_parent(cx)? } else { 0 };
     obj.put(w + 0x130, &d(parent));
     obj.put(w + 0x274 + 0x1C, &d(cx.rng.randrange(1, 4)));
-    let p = LIST_BOX_BASE;
+    let p = base_at;
     let columns = cx.rng.choice(&[1, 1, 2, 3]);
     // Its height a few rows' at least: the attach divides by the rows that fit a fixed one.
     let fields = [
