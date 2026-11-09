@@ -92,9 +92,9 @@ pub mod interface_art {
     // RESOLVE_NAME to the path at RESOLVE_PATH, as the resolver gives the path where it found a file:
     // one the tester's file system can name (at most 15 bytes, files_stubs::NAME_MAX), for a name that
     // is longer (Text\PediaIcons.txt, which the buildings' art reads).
-    pub const RESOLVE_MARK: i64 = DATA + 0x180;
-    pub const RESOLVE_NAME: i64 = DATA + 0x184;
-    pub const RESOLVE_PATH: i64 = DATA + 0x188;
+    pub const RESOLVE_MARK: i64 = DATA + 0x144;
+    pub const RESOLVE_NAME: i64 = DATA + 0x148;
+    pub const RESOLVE_PATH: i64 = DATA + 0x14C;
     pub const RESOLVE_MAGIC: i64 = 0x564C_5352;
 }
 
