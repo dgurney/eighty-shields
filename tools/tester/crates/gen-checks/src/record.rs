@@ -11,21 +11,23 @@
 //! and that many (`s` stride, `s` count), `values` a `u` that is 0 for more values
 //! than the record keeps, else n + 1 then n `s`:
 //!
-//!     "CIV3RNG1"
-//!     u strings, each: u length, its UTF-8 bytes
-//!     str generated, u walks, u calls, u sessions
-//!     u bases, each:
-//!         str name, str parent, byte kind (r, e or h), s addr, u n, s offset,
-//!         s size, dims, u fields, each:
-//!             str name, byte type (i, u, p or f), s size, s offset, u n, dims,
-//!             byte flags, then those it says of, in this order:
-//!                 1 u addresses, 2 u nulls, 4 u nans, 8 lo, 16 hi, 32 values;
-//!                 lo and hi are `s`, or the 8 little-endian bytes of a double
-//!                 with flag 64 (lo) or 128 (hi): a float keeps every bit.
-//!     u functions, each:
-//!         str name, u calls, u inputs, each:
-//!             str name, u n, u nulls, u pointers, u scalars, byte flags, then:
-//!                 1 s lo, 2 s hi, 4 values, 8 u pointees, each: str where, u n
+//! ```text
+//! "CIV3RNG1"
+//! u strings, each: u length, its UTF-8 bytes
+//! str generated, u walks, u calls, u sessions
+//! u bases, each:
+//!     str name, str parent, byte kind (r, e or h), s addr, u n, s offset,
+//!     s size, dims, u fields, each:
+//!         str name, byte type (i, u, p or f), s size, s offset, u n, dims,
+//!         byte flags, then those it says of, in this order:
+//!             1 u addresses, 2 u nulls, 4 u nans, 8 lo, 16 hi, 32 values;
+//!             lo and hi are `s`, or the 8 little-endian bytes of a double
+//!             with flag 64 (lo) or 128 (hi): a float keeps every bit.
+//! u functions, each:
+//!     str name, u calls, u inputs, each:
+//!         str name, u n, u nulls, u pointers, u scalars, byte flags, then:
+//!             1 s lo, 2 s hi, 4 values, 8 u pointees, each: str where, u n
+//! ```
 //!
 //! Bases, fields, functions and inputs are in order, their names sorted: what one
 //! has not is an absent flag. `print` gives the file as text.
