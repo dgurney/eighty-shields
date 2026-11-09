@@ -846,6 +846,9 @@ free = { frame = [], registers = [] }
 fseek = { frame = [], registers = [] }
 ftell = { frame = [], registers = [] }
 fwrite = { frame = [], registers = [] }
+game_allocate_continents = { frame = [], registers = [] }
+game_allocate_tech_array = { frame = [], registers = [] }
+game_allocate_wonder_arrays = { frame = [], registers = [] }
 game_check_victory = { frame = [], registers = [] }
 game_city_site_ok = { frame = [], registers = [] }
 game_cleanup = { frame = [], registers = [] }
@@ -855,6 +858,8 @@ game_loop = { frame = [], registers = [] }
 game_people_turns = { frame = [], registers = [] }
 game_power_ranking = { frame = [], registers = [] }
 game_prepare_screens = { frame = [], registers = [] }
+game_read = { frame = [], registers = [] }
+game_record_size = { frame = [], registers = [] }
 game_reset = { frame = [], registers = [] }
 game_set_up = { frame = [], registers = [] }
 game_setup_has_alliances = { frame = [], registers = [] }
@@ -864,6 +869,7 @@ game_turn_score = { frame = [], registers = [] }
 game_united_nations_vote = { frame = [], registers = [] }
 game_update_score_averages = { frame = [], registers = [] }
 game_wonder_city = { frame = [], registers = ["edx[16:31]"] }
+game_write = { frame = [], registers = [] }
 gamespy_peer_connect = { frame = [], registers = [] }
 gamespy_peer_initialize = { frame = [], registers = [] }
 gamespy_peer_is_connected = { frame = [], registers = [] }
@@ -883,7 +889,10 @@ high_scores_write = { frame = [], registers = [] }
 history_add_turn = { frame = [], registers = [] }
 history_construct_turn = { frame = [], registers = [] }
 history_rank_cities = { frame = [], registers = [] }
+history_read = { frame = [], registers = [] }
+history_record_size = { frame = [], registers = [] }
 history_record_turn = { frame = [], registers = [] }
+history_write = { frame = [], registers = [] }
 history_years_since = { frame = [], registers = [] }
 holder_at = { frame = [], registers = [] }
 id_list_object = { frame = [], registers = [] }

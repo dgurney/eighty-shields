@@ -34,6 +34,11 @@ struct Date : View<Date, DateLayout> {
 	// The units of a date's time (GAME base_time_unit's [likely]): the
 	// corruption's comparison of founding dates goes by them.
 	enum Unit : int32_t { years = 0, months = 1, weeks = 2 };
+
+	// The vtable's (date_vtable) slot after DataIO's: the read of the
+	// record of the GAME's record version 1 (0x005df7a0), which copies the
+	// 0x50 bytes from 0x1c to 0x6b whatever the record's size.
+	static constexpr uint32_t read_version_1 = 0x14;
 };
 
 // The game's plague of the GAME record (PLGI, PLaGue Info [likely]), with
@@ -373,6 +378,18 @@ namespace game {
 // callers look it up in the city list.
 int32_t wonder_city(rc::Cpu& c, Game g, int32_t building);
 
+// The GAME record (civ3/game/game_record.cpp): the game's DataIO slots
+// (vtable 0x0066cb04), its write, read and size, which return the record's
+// bytes; and the allocations of its arrays that the read makes after
+// freeing them, of `count` continents (which it sets) and of the TECH and
+// BLDG records' counts, unfilled.
+int32_t write(rc::Cpu& c, Game g, gaddr<uint8_t> bytes);
+int32_t read(rc::Cpu& c, Game g, gaddr<const uint8_t> bytes);
+int32_t record_size(rc::Cpu& c, Game g);
+void allocate_continents(rc::Cpu& c, Game g, int32_t count);
+void allocate_tech_array(rc::Cpu& c, Game g);
+void allocate_wonder_arrays(rc::Cpu& c, Game g);
+
 // How a city's founding date compares with another's, as the original's
 // comparisons of them go (corruption's distance to the capital, the claims of
 // territory): by a's unit, then the year (0 counting as 1), month or week as
@@ -419,6 +436,12 @@ void game_loop(rc::Cpu& c, int32_t mode);
 } // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::game::wonder_city, game_wonder_city);
+CIV3_NATIVE(thiscall, civ3::game::write, game_write);
+CIV3_NATIVE(thiscall, civ3::game::read, game_read);
+CIV3_NATIVE(thiscall, civ3::game::record_size, game_record_size);
+CIV3_NATIVE(thiscall, civ3::game::allocate_continents, game_allocate_continents);
+CIV3_NATIVE(thiscall, civ3::game::allocate_tech_array, game_allocate_tech_array);
+CIV3_NATIVE(thiscall, civ3::game::allocate_wonder_arrays, game_allocate_wonder_arrays);
 CIV3_NATIVE(cdecl, civ3::world::plague, world_plague);
 CIV3_NATIVE(cdecl, civ3::world::resource_upkeep, world_resource_upkeep);
 CIV3_NATIVE(cdecl, civ3::world::climate, world_climate);

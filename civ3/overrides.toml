@@ -10436,6 +10436,61 @@ args = ["ecx=pointer:0x28", "span:0,541", "span:-4000,2324", "only-of:1,3,10"]
 globals = { map = "map-world", screen_player = "phase-id", "game+0x24" = "one-of:0,0x20000,0x26000", game_setup_alliance_victory_type = "one-of:0,0,1" }
 level = "native"
 
+# The save's GAME and HIST records (civ3/game/game_record.cpp,
+# civ3/game/history_record.cpp, #282): the game object's DataIO slots (its
+# write, read and size) and the allocations of its arrays that the read
+# makes, and the history's write, read and size, over
+# tools/tester/crates/gen-files/src/game_record.rs's objects at their
+# globals, with the scenario's counts and the save's format that they read.
+[game_write]
+address = 0x00538d30
+args = ["ecx=game-record", "game-record-bytes"]
+level = "native"
+
+[game_read]
+address = 0x00538960
+args = ["ecx=game-record", "game-record-bytes"]
+precision = [24, 53, 64]
+level = "native"
+
+[game_record_size]
+address = 0x00538ef0
+args = ["ecx=game-record"]
+level = "native"
+
+[game_allocate_continents]
+address = 0x005387c0
+args = ["ecx=game-record", "game-record-count"]
+returns = "none"
+level = "native"
+
+[game_allocate_tech_array]
+address = 0x00538860
+args = ["ecx=game-record"]
+returns = "none"
+level = "native"
+
+[game_allocate_wonder_arrays]
+address = 0x00538920
+args = ["ecx=game-record"]
+returns = "none"
+level = "native"
+
+[history_write]
+address = 0x00542330
+args = ["ecx=history-record", "history-record-bytes"]
+level = "native"
+
+[history_read]
+address = 0x00542450
+args = ["ecx=history-record", "history-record-bytes"]
+level = "native"
+
+[history_record_size]
+address = 0x00542670
+args = ["ecx=history-record"]
+level = "native"
+
 [unit_art_refresh]
 address = 0x00406120
 recompiled = true
@@ -13105,16 +13160,8 @@ recompiled = true
 address = 0x0059a270
 recompiled = true
 
-[game_record_size]
-address = 0x00538ef0
-recompiled = true
-
 [map_world_record_size]
 address = 0x005d9740
-recompiled = true
-
-[history_record_size]
-address = 0x00542670
 recompiled = true
 
 [replay_record_size]

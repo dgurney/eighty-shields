@@ -185,7 +185,7 @@ pub const GAME_PER_BUILDING_FLAGS: i64 = 0x4FC;
 /// continent, a bit per player that knows a tech (0x4f4) and the per-tech masks (0x510),
 /// the id of the city that has a wonder or none (0x4f8), a byte by building (0x4fc, 0 or
 /// 1), the two other words by building, and the masks by unit type.
-fn game_element(rng: &mut Random, array: i64) -> i64 {
+pub fn game_element(rng: &mut Random, array: i64) -> i64 {
     match array {
         0x4F0 => {
             let any = rng.randrange_to(133);

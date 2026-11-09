@@ -177,6 +177,7 @@ pub const SLOTS: &[&str] = &[
     "scenario_file",
     "hall_of_fame",
     "replay",
+    "game_record",
     "scenario_list",
     "ui",
     "file_browser",

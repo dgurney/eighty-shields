@@ -3,6 +3,7 @@
 
 pub mod autosaves;
 pub mod file_dialog;
+pub mod game_record;
 pub mod hall_of_fame;
 pub mod ini_file;
 pub mod replay;
@@ -22,6 +23,7 @@ pub fn modules() -> Vec<Module> {
         autosaves::module(),
         hall_of_fame::module(),
         replay::module(),
+        game_record::module(),
         scenario_list::module(),
         startup::module(),
         ini_file::module(),

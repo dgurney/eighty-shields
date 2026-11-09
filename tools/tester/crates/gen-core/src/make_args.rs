@@ -1029,6 +1029,7 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
     slot!("scenario_file");
     slot!("hall_of_fame");
     slot!("replay");
+    slot!("game_record");
     slot!("scenario_list");
     slot!("ui");
     slot!("file_browser");

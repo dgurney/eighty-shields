@@ -100,6 +100,14 @@ void add_turn(rc::Cpu& c, History h);
 // A turn's constructor (thiscall): its arrays of `count`, filled from the
 // players in the game; returns the turn.
 HistoryTurn construct_turn(rc::Cpu& c, HistoryTurn t, int32_t turn, int32_t year, int32_t count);
+// The HIST record (civ3/game/history_record.cpp), the history's DataIO
+// slots (vtable 0x0066d500), which serialize_game_data calls directly:
+// its write, its read (of the turns appended to the list, which the save's
+// read has the history's clear empty first) and its size, each the
+// record's bytes.
+int32_t write(rc::Cpu& c, History h, gaddr<uint8_t> bytes);
+int32_t read(rc::Cpu& c, History h, gaddr<const uint8_t> bytes);
+int32_t record_size(rc::Cpu& c, History h);
 
 } // namespace history
 
@@ -112,3 +120,6 @@ CIV3_NATIVE(thiscall, civ3::history::record_turn, history_record_turn);
 CIV3_NATIVE(thiscall, civ3::history::rank_cities, history_rank_cities);
 CIV3_NATIVE(thiscall, civ3::history::add_turn, history_add_turn);
 CIV3_NATIVE(thiscall, civ3::history::construct_turn, history_construct_turn);
+CIV3_NATIVE(thiscall, civ3::history::write, history_write);
+CIV3_NATIVE(thiscall, civ3::history::read, history_read);
+CIV3_NATIVE(thiscall, civ3::history::record_size, history_record_size);
