@@ -7,6 +7,7 @@ use civ3_golden::heavy;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 pub const USAGE: &str = "usage: civ3-tester all --scratch DIR [--game DIR] [--cxx COMPILER] [--fresh-ffmpeg] [--keep] [--skip PHASE,...]
@@ -89,6 +90,13 @@ fn parse(argv: &[String], root: &Path) -> Options {
     o
 }
 
+/// Until the self-check's log says it has compiled, or it has ended.
+fn wait_for_compile(log: &Path, done: &AtomicBool) {
+    while !done.load(Ordering::Relaxed) && !std::fs::read_to_string(log).is_ok_and(|t| t.contains("compiled, with the planted bugs")) {
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    }
+}
+
 /// Clang where it is: its hashes are GCC's, and it compiles the game in about half the
 /// CPU time. `--cxx g++` is the check of a build with GCC.
 fn default_compiler() -> String {
@@ -126,69 +134,73 @@ pub fn main(argv: &[String], root: &Path) -> i32 {
         cmd.arg("--game").arg(&o.game).arg("--build-dir").arg(dir.join("tester"));
         cmd
     };
-    // The self-check's rounds each wait for their slowest worker, which on a machine
-    // running twice what it can takes it minutes instead of seconds, so it goes first,
-    // beside only the game's short build. The differential tests then find the
-    // hand-written objects it compiled, in the build directory they share.
-    let mut built = false;
+    let tester_log = logs.join("selfcheck.log");
+    let selfcheck_done = AtomicBool::new(false);
     std::thread::scope(|scope| {
-        if !skipped("selfcheck") {
-            scope.spawn(|| note(run("selfcheck", tester("selfcheck"), &logs)));
-        }
-        if skipped("configure") {
-            return;
-        }
-        let mut configure = Command::new("cmake");
-        // Without -g: the same code as a player's RelWithDebInfo, which is what the
-        // golden master judges, at less compile time and a fifth of the disk.
-        configure
-            .env("CCACHE_DISABLE", "1")
-            .arg("-S")
-            .arg(root)
-            .arg("-B")
-            .arg(&build)
-            .args(["-G", "Ninja", "-DCMAKE_BUILD_TYPE=RelWithDebInfo", "-DCIV3_CCACHE=OFF"])
-            .arg("-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O2 -DNDEBUG")
-            .arg("-DCMAKE_C_FLAGS_RELWITHDEBINFO=-O2 -DNDEBUG")
-            .arg(format!("-DCIV3_DIR={}", o.game.display()))
-            .arg(format!("-DRECOMP_TARGET={}", exe.parent().and_then(Path::parent).expect("target/release/civ3-tester").display()))
-            .arg(format!("-DCMAKE_CXX_COMPILER={}", o.cxx))
-            .arg(format!("-DCMAKE_C_COMPILER={}", c_compiler(&o.cxx)));
-        if o.fresh_ffmpeg {
-            configure.arg(format!("-DCIV3_CACHE_DIR={}", dir.join("cache").display()));
-        }
-        let configured = run("configure", configure, &logs);
-        let ok = configured.ok;
-        note(configured);
-        if !ok || skipped("build") {
-            return;
-        }
-        let mut ninja = Command::new("ninja");
-        ninja.env("CCACHE_DISABLE", "1").arg("-C").arg(&build).args(["all", civ3_golden::check::OFF]);
-        let result = run("build", ninja, &logs);
-        built = result.ok;
-        note(result);
-    });
-    std::thread::scope(|scope| {
-        if !skipped("differential") {
-            scope.spawn(|| note(run("differential", tester("differential"), &logs)));
-        }
-        if !built {
-            return;
-        }
-        if !skipped("ctest") {
+        if skipped("selfcheck") {
+            selfcheck_done.store(true, Ordering::Relaxed);
+        } else {
             scope.spawn(|| {
-                let mut ctest = Command::new("ctest");
-                ctest.arg("--test-dir").arg(&build).args(["--output-on-failure", "-j", &heavy::jobs().to_string()]);
-                note(run("ctest", ctest, &logs));
+                note(run("selfcheck", tester("selfcheck"), &logs));
+                selfcheck_done.store(true, Ordering::Relaxed);
             });
         }
-        if !skipped("golden") {
-            scope.spawn(|| {
-                let mut golden = Command::new(&exe);
-                golden.env("CIV3_DIR", &o.game).env("CIV3R_GOLDEN_WORK", &dir).arg("golden").arg("check").arg("--no-build").arg(&build);
-                note(run("golden", golden, &logs));
-            });
+        let mut built = false;
+        if !skipped("configure") {
+            let mut configure = Command::new("cmake");
+            // Without -g: the same code as a player's RelWithDebInfo, which is what the
+            // golden master judges, at less compile time and a fifth of the disk.
+            configure
+                .env("CCACHE_DISABLE", "1")
+                .arg("-S")
+                .arg(root)
+                .arg("-B")
+                .arg(&build)
+                .args(["-G", "Ninja", "-DCMAKE_BUILD_TYPE=RelWithDebInfo", "-DCIV3_CCACHE=OFF"])
+                .arg("-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O2 -DNDEBUG")
+                .arg("-DCMAKE_C_FLAGS_RELWITHDEBINFO=-O2 -DNDEBUG")
+                .arg(format!("-DCIV3_DIR={}", o.game.display()))
+                .arg(format!("-DRECOMP_TARGET={}", exe.parent().and_then(Path::parent).expect("target/release/civ3-tester").display()))
+                .arg(format!("-DCMAKE_CXX_COMPILER={}", o.cxx))
+                .arg(format!("-DCMAKE_C_COMPILER={}", c_compiler(&o.cxx)));
+            if o.fresh_ffmpeg {
+                configure.arg(format!("-DCIV3_CACHE_DIR={}", dir.join("cache").display()));
+            }
+            let configured = run("configure", configure, &logs);
+            let ok = configured.ok;
+            note(configured);
+            if ok && !skipped("build") {
+                let mut ninja = Command::new("ninja");
+                ninja.env("CCACHE_DISABLE", "1").arg("-C").arg(&build).args(["all", civ3_golden::check::OFF]);
+                let result = run("build", ninja, &logs);
+                built = result.ok;
+                note(result);
+            }
+        }
+        // The differential tests share the self-check's build directory, so they take
+        // the hand-written objects it compiled; it spends most of its time after that
+        // on one worker, so the rest of the machine is theirs.
+        wait_for_compile(&tester_log, &selfcheck_done);
+        scope.spawn(|| {
+            if !skipped("differential") {
+                note(run("differential", tester("differential"), &logs));
+            }
+        });
+        if built {
+            if !skipped("ctest") {
+                scope.spawn(|| {
+                    let mut ctest = Command::new("ctest");
+                    ctest.arg("--test-dir").arg(&build).args(["--output-on-failure", "-j", &heavy::jobs().to_string()]);
+                    note(run("ctest", ctest, &logs));
+                });
+            }
+            if !skipped("golden") {
+                scope.spawn(|| {
+                    let mut golden = Command::new(&exe);
+                    golden.env("CIV3_DIR", &o.game).env("CIV3R_GOLDEN_WORK", &dir).arg("golden").arg("check").arg("--no-build").arg(&build);
+                    note(run("golden", golden, &logs));
+                });
+            }
         }
     });
     let outcomes = outcomes.into_inner().unwrap();
