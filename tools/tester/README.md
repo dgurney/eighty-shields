@@ -482,9 +482,10 @@ for one under the floor is its generator's, not the list. A run of all the
 overrides tests fails an entry that its function no longer needs. The floor is enforced in
 every run, including filtered runs.
 
-The summary's "overrides coverage" line gives the default run's figure. A change to a generator's draws changes every
-state after it, so this figure moves with the recorded known-difference counts
-("Known differences"); a drop is states that stopped reaching something.
+The summary's "overrides coverage" line gives the default run's figure. A change to
+a generator's draws changes every state after it, so this figure moves with the
+recorded known-difference counts ("Known differences"); a drop is states that stopped
+reaching something.
 
 ## Real values
 
