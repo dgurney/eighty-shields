@@ -119,11 +119,11 @@ void diplomacy_form_ask_peace(rc::Cpu& c, DiplomacyForm self) {
 	};
 	if (static_cast<uint8_t>(method_at(c, depth, civ3_player_ai_offer_peace, them().addr, {ours(self).addr, theirs(self).addr, u32(me(c)), 1}))) {
 		if (self.mode() != 2) self.mode() = 3;
-		self.unknown_ee9() = 1;
+		self.their_proposal() = 1;
 		self.messages_said() = self.messages_said() + 1;
 		proposed(message_peace);
 	} else if (direct_at<players::peace_terms>(c, depth, them(), ours(self), theirs(self), me(c))) {
-		self.unknown_ee9() = 1;
+		self.their_proposal() = 1;
 		self.mode() = 3;
 		self.outcome() = 2;
 		self.messages_said() = self.messages_said() + 1;
@@ -179,7 +179,7 @@ void diplomacy_form_accept_deal(rc::Cpu& c, DiplomacyForm self, bool counted) {
 	}
 	// Peace offered ends the meeting without ending the deals.
 	if (self.items()[0]->offered()) self.meeting() = 0;
-	self.unknown_ee9() = 0;
+	self.their_proposal() = 0;
 	clear(c, depth, theirs);
 	clear(c, depth, ours);
 	if (self.meeting()) {

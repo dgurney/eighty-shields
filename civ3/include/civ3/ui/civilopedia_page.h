@@ -1,10 +1,11 @@
 // What the Civilopedia's entries of the scenario's records share (the
 // resources', governments', buildings' and unit types',
 // civ3/include/civ3/ui/civilopedia_records.h): a page's drawing on the form,
-// an entry's pictures, its "allows" lists and its end.
+// an entry's pictures, its links to what it requires and its end.
 #pragma once
 
 #include "civ3/crt/runtime.h"
+#include "civ3/engine/drawing.h"
 #include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/game/biq/resource.h"
@@ -12,14 +13,13 @@
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
 #include "civ3/ui/civilopedia.h"
+#include "civ3/ui/civilopedia_entry.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/regions.h"
 
 #include <algorithm>
 #include <cstring>
 
-CIV3_RECOMPILED(civilopedia_entry_draw_link);
-CIV3_RECOMPILED(civilopedia_entry_read_text);
 CIV3_RECOMPILED(color_from_rgb);
 CIV3_RECOMPILED(format_text);
 CIV3_RECOMPILED(resource_is_luxury);
@@ -93,7 +93,7 @@ struct Page {
 	    : c(cpu), depth(below), pedia(cpu, globals::civilopedia), surface(pedia.form().surface().addr) {}
 
 	uint32_t font(uint32_t k) const { return pedia.fonts()[k]; }
-	int32_t font_height(uint32_t k) const { return s32(rc::rd32(c.mem, font(k) + 0x10)); }
+	int32_t baseline(uint32_t k) const { return DrawingFont(c, font(k)).baseline_height(); }
 	uint32_t length(uint32_t text) const { return static_cast<uint32_t>(std::strlen(ptr(c, text))); }
 
 	uint32_t label(uint32_t offset) const {
@@ -166,14 +166,14 @@ struct Page {
 	// An icon after temp_str's text, which starts at `x`, in the middle of
 	// a line of the text's font at `y`.
 	void icon_after_text(Sprite icon, int32_t x, int32_t y) const {
-		const int32_t at = font_height(text_font) / 2 - icon.height() / 2 + y;
+		const int32_t at = baseline(text_font) / 2 - icon.height() / 2 + y;
 		draw_sprite(icon, text_width(temp) + x, at);
 	}
 
 	// The entry at `place` shown as a link at (x, y), its small picture and
 	// its name.
 	void draw_link(int32_t place, int32_t x, int32_t y) const {
-		method_at(c, depth, civ3_civilopedia_entry_draw_link, pedia.entry(place).addr, {u32(x), u32(y), 0});
+		direct_at<civilopedia_entry_draw_link>(c, depth, pedia.entry(place), x, y, 0);
 	}
 	// The picture's place made a link to the entry, one more of the
 	// surface's. The page takes a link more than the surface has targets
@@ -205,15 +205,16 @@ struct Page {
 		text_colour(black);
 	}
 
-	// The entry's text and description read from the texts' file, where
-	// either is not yet (-1): the key's section, without its first line for
-	// a kind of 0, and DESC_<key>'s. `reader` and `key` are the builder's
-	// frame's text reader and buffer for the key.
+	// The entry's two texts read from the texts' file, where either is not
+	// yet (-1): the key's section, without its first line for a kind of 0,
+	// and DESC_<key>'s. `reader` and `key` are the builder's frame's text
+	// reader and buffer for the key.
 	void read_texts(CivilopediaEntry self, uint32_t reader, uint32_t key) const {
 		if (self.line_count() != -1 && self.more_count() != -1) return;
 		const uint32_t file = pedia.texts().addr;
 		const auto read = [&](uint32_t section, uint32_t lines, uint32_t count, bool skip_first) {
-			method_at(c, depth, civ3_civilopedia_entry_read_text, self.addr, {file, section, reader, lines, count, skip_first});
+			direct_at<civilopedia_entry_read_text>(c, depth, gaddr<const char>(file), gaddr<const char>(section),
+			                                       TextReader(c, reader), gaddr<uint32_t>(lines), gaddr<int32_t>(count), skip_first);
 		};
 		method_at(c, depth, civ3_text_reader_construct, reader);
 		method_at(c, depth, civ3_text_reader_init, reader, {0x400});
@@ -227,7 +228,7 @@ struct Page {
 		Field<uint32_t>(c.mem, reader) = globals::text_reader_vtable;
 		method_at(c, depth, civ3_text_reader_base_destruct, reader);
 	}
-	// Whether the page shows the description rather than the entry's facts.
+	// Whether the page shows the second text rather than the entry's facts.
 	static bool describes(CivilopediaEntry self) { return self.shown_more() && self.more_count() != 0; }
 };
 
@@ -235,7 +236,7 @@ struct Page {
 // below it, the buffer of a section's key, where the originals have them.
 constexpr uint32_t reader_at = 0x228;
 
-// `self` put first in the "allows" list of the entry at `place`.
+// `self` put first in the list of what the entry at `place` allows.
 inline void allow(rc::Cpu& c, CivilopediaEntry self, int32_t place) {
 	const CivilopediaEntry needed = Civilopedia(c, globals::civilopedia).entry(place);
 	const int32_t mine = self.place();
@@ -253,9 +254,9 @@ inline void allow_by(rc::Cpu& c, CivilopediaEntry self, int32_t kind, int32_t in
 	if (place != -1) allow(c, self, place);
 }
 
-// An entry's end: its paragraphs and their arrays freed, the text's then
-// the description's, and its "allows" list; `vtable` its class's while it
-// does, then the base's.
+// An entry's end: its lines and their arrays freed, its text's then its
+// second text's, and its list of what it allows; `vtable` its class's
+// while it does, then the base's.
 inline void destruct(rc::Cpu& c, CivilopediaEntry self, uint32_t vtable) {
 	self.vtable() = vtable;
 	const auto free = [&](uint32_t block) { direct<crt::operator_delete>(c, gaddr<void>(block)); };

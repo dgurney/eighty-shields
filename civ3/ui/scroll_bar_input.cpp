@@ -26,8 +26,8 @@ CIV3_HAND_WRITTEN(scroll_bar_create_vertical);
 CIV3_HAND_WRITTEN(scroll_bar_create_horizontal);
 CIV3_HAND_WRITTEN(scroll_bar_thumb_rect);
 CIV3_HAND_WRITTEN(engine_primary_mouse_down);
-CIV3_HAND_WRITTEN(sounds_on);
-CIV3_HAND_WRITTEN(play_named_sound);
+CIV3_HAND_WRITTEN(feedback_on);
+CIV3_HAND_WRITTEN(feedback_play);
 CIV3_HAND_WRITTEN(feedback_stop);
 CIV3_RECOMPILED(window_move);
 CIV3_RECOMPILED(window_create);
@@ -371,7 +371,7 @@ CIV3_THISCALL(scroll_bar_mouse_move, 2) {
 	const uint32_t entered = self.addr + offsetof(civ3::ScrollBarLayout, unknown_5d4);
 	if (!rc::rd8(c.mem, entered)) {
 		rc::wr8(c.mem, entered, 1);
-		if (civ3::call(c, civ3_sounds_on)) civ3::call(c, civ3_play_named_sound, {civ3::globals::str_mouseoverleft});
+		if (civ3::call(c, civ3_feedback_on)) civ3::call(c, civ3_feedback_play, {civ3::globals::str_mouseoverleft});
 	}
 	uint32_t holder = state(c, ws::hovered);
 	if (!holder) holder = state(c, ws::hovered2);
@@ -451,7 +451,7 @@ CIV3_THISCALL(scroll_bar_press, 2) {
 	} else {
 		self.repeat_direction() = 0;
 	}
-	if (civ3::call(c, civ3_sounds_on)) civ3::call(c, civ3_play_named_sound, {civ3::globals::str_mousescroll});
+	if (civ3::call(c, civ3_feedback_on)) civ3::call(c, civ3_feedback_play, {civ3::globals::str_mousescroll});
 	if (!state(c, ws::input)) {
 		set_state(c, ws::input, self.addr);
 		set_state(c, ws::input2, 0);
@@ -463,7 +463,7 @@ CIV3_THISCALL(scroll_bar_press, 2) {
 CIV3_THISCALL(scroll_bar_release, 2) {
 	const ScrollBar self(c, c.ecx);
 	refresh(c, self);
-	if (civ3::call(c, civ3_sounds_on)) civ3::call(c, civ3_feedback_stop, {civ3::globals::str_mousescroll});
+	if (civ3::call(c, civ3_feedback_on)) civ3::call(c, civ3_feedback_stop, {civ3::globals::str_mousescroll});
 	if (state(c, ws::input) == self.addr) {
 		set_state(c, ws::input, 0);
 		civ3::call_virtual(c, self.addr, 0x10);

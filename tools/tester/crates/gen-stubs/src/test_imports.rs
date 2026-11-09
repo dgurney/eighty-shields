@@ -77,6 +77,7 @@ pub(crate) fn test_imports(t: &mut Tables) {
         // The Civilopedia's pages read their entry's text from the texts' file.
         "civilopedia_good_page", "civilopedia_government_page", "civilopedia_building_page",
         "civilopedia_unit_page",
+        "civilopedia_entry_read_text", "civilopedia_concept_page", "civilopedia_invalid_page",
     ] {
         t.test_import(test, text_stubs());
     }

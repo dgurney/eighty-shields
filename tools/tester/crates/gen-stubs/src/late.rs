@@ -372,8 +372,8 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x0041bae0, "city_form_next_city", 0, true),
     (0x0041c170, "city_form_queue_set", 4, true),
     (0x00474e60, "mp_send_clear_queue", 1, true),
-    (0x0060bd90, "sounds_on", 0, false),
-    (0x0060bd20, "play_named_sound", 1, false),
+    (0x0060bd90, "feedback_on", 0, false),
+    (0x0060bd20, "feedback_play", 1, false),
     (0x004bec50, "city_citizen_at", 3, true),
     (0x0041f030, "city_form_citizen_tip", 4, true),
     (0x00420860, "city_form_draw_highlighted_yields", 3, true),
@@ -403,6 +403,13 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x00510730, "diplomacy_form_print_ai_message", 2, true),
     (0x005157e0, "diplomacy_form_print_message", 2, true),
     (0x0050e4a0, "diplomacy_form_print_tradable_item_name", 6, true),
+    (0x00518aa0, "diplomacy_form_draw_tradeable_items", 1, true),
+    (0x00519500, "diplomacy_form_draw_table", 0, true),
+    (0x005182f0, "diplomacy_form_draw_advice", 0, true),
+    (0x005184f0, "diplomacy_form_draw_their_message", 0, true),
+    (0x005187a0, "diplomacy_form_draw_our_choices", 0, true),
+    (0x0051c3e0, "diplomacy_form_draw_expressions", 1, true),
+    (0x0055a460, "player_dim_color", 0, true),
     (0x005fe8a0, "surface_line_height", 0, true),
     (0x00437f80, "player_would_trade_tech", 2, true),
     (0x00517150, "diplomacy_form_end_meeting", 0, true),
@@ -500,7 +507,7 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x005858d0, "player_setup_read_rules", 0, true),
     (0x004ccf10, "civilopedia_show", 0, true),
     (0x004c98a0, "civilopedia_clear", 0, true),
-    (0x004cda00, "civilopedia_entry_set_up", 0, true),
+    (0x004cda00, "civilopedia_entry_sort_allowed", 0, true),
     (0x004d5c30, "civilopedia_section_construct", 4, true),
     (0x004d04e0, "civilopedia_building_construct", 1, true),
     (0x004ce710, "civilopedia_good_construct", 1, true),
@@ -1264,6 +1271,10 @@ fn late_4(t: &mut Tables) {
             "pop eax", "1:",
         ]), &rl(&["ret"])])).this().game());
     }
+    // The pooled field of the global text reader's line (0x0060e700), whose
+    // reads are stubs too: the line itself, where a state has one.
+    t.stub(0x0060e700, "text_read_field_pooled");
+    t.game("text_read_field_pooled", g(0, l(&[&format!("mov eax, dword ptr [{TEXT_LINE_AT:#x}]"), "ret"])).game());
     for (addr, name, n, this) in UI_STUBS {
         t.stub(*addr, name);
         let pops = if *this { 4 * n } else { 0 };
@@ -1608,8 +1619,8 @@ fn start_up(t: &mut Tables) {
 
 // Each sets its kind (+0x10c) and the index of its record or section (+0x110), which the reading files it under
 // in its kind's table, the links (+0x114 to +0x120) none, and a record's its name and Civilopedia key (+4 and
-// +0x44, at most 0x3f bytes each), as the constructors do (0x004de430: a section's kind is its font's, its index
-// its own kind; a building's an improvement's, 5; a good's a bonus resource's, 0xd; a worker job's 7; a terrain's
+// +0x44, at most 0x3f bytes each), as the constructors do (0x004de430: a section's kind is its last argument,
+// its index its number; a building's an improvement's, 5; a good's a bonus resource's, 0xd; a worker job's 7; a terrain's
 // 8, each indexed by its record; a job's or terrain's of its flag none of a record's, its texts here empty).
 fn civilopedia_constructors(t: &mut Tables) {
     type Record = Option<(&'static str, i64, i64, i64)>;

@@ -66,7 +66,7 @@ uint32_t civilopedia_good_delete(rc::Cpu& c, CivilopediaEntry self, int32_t flag
 void civilopedia_good_destruct(rc::Cpu& c, CivilopediaEntry self) { destruct(c, self, globals::civilopedia_good_vtable); }
 
 void civilopedia_good_page(rc::Cpu& c, CivilopediaEntry self) {
-	// The text reader and the description's key, where the original's frame
+	// The text reader and the second text's key, where the original's frame
 	// has them; the calls go below it.
 	constexpr uint32_t depth = 0x298;
 	const uint32_t reader = c.esp - reader_at, key = c.esp - 0x278;
@@ -82,7 +82,7 @@ void civilopedia_good_page(rc::Cpu& c, CivilopediaEntry self) {
 	}
 	const uint32_t heading = page.font(heading_font);
 	page.text_in(heading, page.label(labels::requires_heading), 0x33, 0x1b8);
-	const int32_t tech_y = page.font_height(heading_font) + 0x1c9;
+	const int32_t tech_y = page.baseline(heading_font) + 0x1c9;
 	page.text(page.label(labels::advances), 0x35, tech_y);
 	const int32_t tech = r.required_tech();
 	if (tech != -1 && page.pedia.link(CivilopediaEntry::tech, tech) != -1) {
@@ -96,7 +96,7 @@ void civilopedia_good_page(rc::Cpu& c, CivilopediaEntry self) {
 	const auto bonus = [&](Field<int32_t> amount, Sprite icon, int32_t x) {
 		rc::wr8(c.mem, temp, 0);
 		call_at(c, depth, civ3_format_text, {temp, globals::str_plus_number, u32(amount)});
-		page.draw_sprite(icon, x, page.font_height(text_font) / 2 - icon.height() / 2 + 0x179);
+		page.draw_sprite(icon, x, page.baseline(text_font) / 2 - icon.height() / 2 + 0x179);
 		method_at(c, depth, civ3_surface_draw_text_right, page.surface,
 		          {temp, u32(x - (amount != 1 ? 3 : 1)), 0x179, page.length(temp)});
 	};
@@ -112,7 +112,7 @@ void civilopedia_good_page(rc::Cpu& c, CivilopediaEntry self) {
 	// What it allows, a paragraph per kind: "{<kind>:} " and a link per
 	// entry. The buildings that are parts of the spaceship are one link to
 	// the spaceship's concept, where the first of them stands.
-	int32_t y = page.font_height(heading_font) + 0x237, group = -1;
+	int32_t y = page.baseline(heading_font) + 0x237, group = -1;
 	bool spaceship = false;
 	CivilopediaAllowed allowed = *self.allowed();
 	for (int32_t i = 0; i < self.allowed_count(); ++i) {

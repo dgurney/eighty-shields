@@ -329,11 +329,12 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("surface_line_height", span(1, MOST, "a font's height: every font has one"));
     d.insert("window_contains", span(0, 1, "whether the point is in the window"));
     d.insert("window_shown", span(0, 1, "whether the window is shown"));
+    d.insert("text_read_field_pooled", pointer("the field's copy in the engine's string pool", true));
     d.insert("mp_slot_of_player", span(1, 9, "the slot of the session's record that plays the player, one past the eight for none (0x00469780)"));
     d.insert("advisors_hover_tabs", span(0, 1, "whether the mouse is over one of the advisors' tabs"));
-    d.insert("sounds_on", span(0, 1, "whether the sounds are on (setne)"));
+    d.insert("feedback_on", span(0, 1, "whether the force feedback has its project (setne)"));
     d.insert("sound_is_playing", span(0, 1, "whether the sound plays"));
-    d.insert("play_named_sound", status("0 or the sound's error"));
+    d.insert("feedback_play", span(0, 1, "whether the effect started"));
     // The objects it makes or finds.
     d.insert("continent_construct", this(""));
     d.insert("popup_construct", this(""));
@@ -378,6 +379,7 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
     // a table by this answer hold 1024 places.
     d.insert("civilopedia_link", span(0, 0x3ff, "an entry's index, of a table the worlds make this long"));
     d.insert("player_text_color", span(-(1 << 0x1f), MOST, "a colour, which only the drawing reads"));
+    d.insert("player_dim_color", span(-(1 << 0x1f), MOST, "a colour, which only the drawing reads"));
     d.insert("civilopedia_find_key", span(-1, 0x7ff, "an entry's index by its key, or -1"));
     // Counts, amounts and strengths.
     d.insert("city_air_defence", count("a strength"));

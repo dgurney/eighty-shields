@@ -11,8 +11,8 @@
 
 CIV3_HAND_WRITTEN(surface_copy_area);
 CIV3_HAND_WRITTEN(surface_draw_frame_rect);
-CIV3_HAND_WRITTEN(sounds_on);
-CIV3_HAND_WRITTEN(play_named_sound);
+CIV3_HAND_WRITTEN(feedback_on);
+CIV3_HAND_WRITTEN(feedback_play);
 CIV3_HAND_WRITTEN(list_box_select_row);
 CIV3_HAND_WRITTEN(list_box_selected_id);
 CIV3_HAND_WRITTEN(window_scroll_v_to);
@@ -146,7 +146,7 @@ CIV3_THISCALL(list_box_mouse_move, 2) {
 		if (p.unknown_f4() == old) return 0;
 		if (old != -1) draw_row(c, b, old);
 		draw_row(c, b, p.unknown_f4());
-		if (civ3::call(c, civ3_sounds_on)) civ3::call(c, civ3_play_named_sound, {u32(b.unknown_44())});
+		if (civ3::call(c, civ3_feedback_on)) civ3::call(c, civ3_feedback_play, {u32(b.unknown_44())});
 	}
 	blit(c, b);
 	return 0;

@@ -31,8 +31,8 @@ CIV3_HAND_WRITTEN(surface_set_palette);
 CIV3_HAND_WRITTEN(surface_set_style0);
 CIV3_HAND_WRITTEN(surface_set_style_braces);
 CIV3_HAND_WRITTEN(surface_set_style_brackets);
-CIV3_HAND_WRITTEN(sounds_on);
-CIV3_HAND_WRITTEN(play_named_sound);
+CIV3_HAND_WRITTEN(feedback_on);
+CIV3_HAND_WRITTEN(feedback_play);
 CIV3_HAND_WRITTEN(control_reset);
 CIV3_HAND_WRITTEN(button_base_destruct);
 CIV3_HAND_WRITTEN(control_delete);
@@ -306,7 +306,7 @@ CIV3_THISCALL(button_mouse_move, 2) {
 	tell_hook(c, self, hook_hover);
 	const uint32_t sound = self.addr + 0x638;
 	const uint32_t name = rc::rd32(c.mem, sound);
-	if (civ3::call(c, civ3_sounds_on)) civ3::call(c, civ3_play_named_sound, {name});
+	if (civ3::call(c, civ3_feedback_on)) civ3::call(c, civ3_feedback_play, {name});
 	if (parent_of(self)) tell_parent(c, self, 0xc4, {u32(self.id()), 1});
 	if (self.tooltip()) {
 		const int32_t delay = static_cast<int32_t>(rc::rd32(c.mem, self.addr + 0x630));

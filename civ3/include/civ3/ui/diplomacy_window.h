@@ -47,10 +47,29 @@ void diplomacy_form_send_chat(rc::Cpu& c, DiplomacyForm self);
 // player's instead [guess]. 1.
 int32_t diplomacy_form_key(rc::Cpu& c, DiplomacyForm self, int32_t character, int32_t key);
 
+// A right click (0x0050b830, slot 0x80), then the screen's paint. While the
+// two trade, on a row of the lists of what can be traded (ours alone with
+// a person): the Civilopedia at the treaties' concept for the first three
+// categories and their items, at the resources' concepts for theirs, at a
+// resource's or a technology's page for its item. On an offer of gold on
+// the table: a popup asks its amount anew; none takes the offer off the
+// table, one beyond the side's treasury (of a lump sum [guess]) is
+// refused, another replaces it, and the player's choices are made anew.
+void diplomacy_form_right_click(rc::Cpu& c, DiplomacyForm self, int32_t x, int32_t y);
+
 // A key's press or release (0x00507290, slot 0x148): Tab's, the voice
 // chat's key, starts the player's transmission to the other and ends it;
 // then the window's.
 void diplomacy_form_route_key(rc::Cpu& c, DiplomacyForm self, int32_t key, uint32_t down);
+
+// Its pictures and names read (0x00504da0), as a game starts: each picture
+// that the scenario resolves to another path than the one read last (the
+// screen's three, the two arrows, a network game's, the categories' icons
+// and the advisor's box) into its sprites; then from Text\diplomacy.txt
+// the names of the AI's moods, of the categories and of the treaties',
+// alliances', embargoes', maps', contacts' and gold's items, in lists made
+// anew, until a section is missing.
+void diplomacy_form_load_art(rc::Cpu& c, DiplomacyForm self);
 
 // The deleting destructors of the form (0x00504670, slot 0x0) and of its
 // surface's part (0x0051c990, the form's 0x274).
@@ -87,6 +106,8 @@ CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_confirm_war, diplomacy_form_confi
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_send_chat, diplomacy_form_send_chat);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_key, diplomacy_form_key);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_route_key, diplomacy_form_route_key);
+CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_right_click, diplomacy_form_right_click);
+CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_load_art, diplomacy_form_load_art);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_delete, diplomacy_form_delete);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_surface_delete, diplomacy_form_surface_delete);
 CIV3_NATIVE(thiscall, civ3::ui::message_node_delete, message_node_delete);
