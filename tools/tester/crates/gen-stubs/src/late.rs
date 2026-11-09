@@ -408,18 +408,6 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x00517150, "diplomacy_form_end_meeting", 0, true),
     (0x005fe1f0, "surface_wrap_text", 3, true),
     (0x0050ea50, "surface_wrap_line", 2, true),
-    (0x0043bcd0, "player_ai_counter_offer", 6, true),
-    (0x0043c9b0, "player_ai_propose_loan", 5, true),
-    (0x0043dab0, "player_ai_propose_passage", 5, true),
-    (0x00440cc0, "player_ai_is_pressed_by", 1, true),
-    (0x004c89a0, "leader_art_mood_up", 0, true),
-    (0x004c8ad0, "leader_art_mood_down", 0, true),
-    (0x00516e80, "diplomacy_form_ask_peace", 0, true),
-    (0x005171f0, "diplomacy_form_make_deal", 1, true),
-    (0x00517610, "diplomacy_form_offer_deal", 1, true),
-    (0x00517ee0, "diplomacy_form_advise_on_resource", 0, true),
-    (0x00474df0, "mp_send_mood", 3, true),
-    (0x004728b0, "mp_send_leave_diplomacy", 2, true),
     (0x00472940, "mp_send_agree_deal", 1, true),
     (0x004729c0, "mp_send_offer", 6, true),
     (0x00473dd0, "mp_send_bounce_trespassers", 2, true),
@@ -460,10 +448,34 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x004a0090, "game_popup_construct", 0, true),
     (0x00427360, "game_popup_destruct", 0, true),
     (0x004c8220, "leader_art_load", 3, true),
-    (0x004c8400, "leader_art_start", 2, true),
+    (0x004c8400, "leader_art_draw", 2, true),
     (0x004c8590, "leader_art_reset", 0, true),
-    (0x004c8880, "leader_art_set_speed", 1, true),
+    (0x004c8880, "leader_art_set_mood", 1, true),
+    (0x004c89a0, "leader_art_mood_up", 0, true),
+    (0x004c8ad0, "leader_art_mood_down", 0, true),
+    (0x006010c0, "flc_open", 4, true),
+    (0x00516e80, "diplomacy_form_ask_peace", 0, true),
+    (0x00517610, "diplomacy_form_propose_deal", 1, true),
+    (0x00517ee0, "diplomacy_form_advise_trade", 0, true),
+    (0x00476040, "mp_send_alliance_peace", 2, true),
+    (0x00472a90, "mp_send_deal", 4, true),
+    (0x0043bcd0, "player_ai_make_up_deal", 6, true),
+    (0x0043c9b0, "player_ai_propose_loan", 5, true),
+    (0x0043dab0, "player_ai_propose_passage", 5, true),
+    (0x0043d610, "player_ai_peace_terms", 3, true),
+    (0x00440cc0, "player_ai_crowded_by", 1, true),
+    (0x00501390, "player_capitals_share_landmass", 1, true),
     (0x0050df80, "diplomacy_form_choose_player", 1, true),
+    // The diplomacy screen as a window (civ3/ui/diplomacy_window.cpp): its
+    // destructor, the leader's art's close, the network's messages and the
+    // session's slot of a player, the voice chat's stop and the window's keys.
+    (0x00504690, "diplomacy_form_destruct", 0, true),
+    (0x004c8980, "leader_art_close", 0, true),
+    (0x004728b0, "mp_send_end_audience", 2, true),
+    (0x00474df0, "mp_send_expression", 3, true),
+    (0x00469780, "mp_slot_of_player", 1, true),
+    (0x0049bcf0, "voice_transmit_stop", 0, false),
+    (0x006088b0, "window_route_key", 2, true),
     (0x00469880, "mp_pump", 0, true),
     (0x004726a0, "mp_send_audience", 2, true),
     (0x0054f370, "main_menu_choose", 0, false),
@@ -492,7 +504,7 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x005858d0, "player_setup_read_rules", 0, true),
     (0x004ccf10, "civilopedia_show", 0, true),
     (0x004c98a0, "civilopedia_clear", 0, true),
-    (0x004cda00, "civilopedia_entry_set_up", 0, true),
+    (0x004cda00, "civilopedia_entry_sort_allowed", 0, true),
     (0x004d5c30, "civilopedia_section_construct", 4, true),
     (0x004d04e0, "civilopedia_building_construct", 1, true),
     (0x004ce710, "civilopedia_good_construct", 1, true),
@@ -815,8 +827,8 @@ fn late_0(t: &mut Tables) {
         (0x00621610, "picker_select"),
         (0x00620a30, "picker_destruct"),
         (0x0061c690, "text_param_list"),
-        (0x0054cb90, "popup_reset_list"),
-        (0x0054caf0, "popup_reset_text"),
+        (0x0054cb90, "scroll_bar_defaults_small"),
+        (0x0054caf0, "scroll_bar_defaults_large"),
         (0x005a67f0, "tech_picture"),
         (0x00614d90, "popup_picture_set"),
         (0x004cbbf0, "civilopedia_tech_of_link"),
@@ -1229,9 +1241,8 @@ fn late_4(t: &mut Tables) {
     // The advisors' (civ3/ui/advisors.cpp): what an advisor says.
     // The diplomacy screen's (civ3/ui/diplomacy_form.cpp).
     // The diplomacy screen's clicks (civ3/ui/diplomacy_click.cpp): the
-    // AI's answers to what the player asks, the leader's art, the deal's
-    // steps, the network's messages, and a popup's layout before it is
-    // placed.
+    // network's messages of an offer, an agreement and trespassers sent
+    // home, and a popup's layout before it is placed.
     // The diplomacy screen's opening (diplomacy_form_do_diplomacy):
     // its popups, the leader's art, whom to meet and the network's
     // calls.
@@ -1265,6 +1276,10 @@ fn late_4(t: &mut Tables) {
         let pops = if *this { 4 * n } else { 0 };
         t.game(name, g(*n, rl(&[&ret_n(pops)])).this_if(*this).game());
     }
+    // The diplomacy screen's deal made, whose argument is a bool: its callers set the low byte alone
+    // (0x00517afb's sete cl).
+    t.stub(0x005171f0, "diplomacy_form_accept_deal");
+    t.game("diplomacy_form_accept_deal", g(1, rl(&["ret 4"])).this().game().bytes(&[0]));
     // The scroll bar's position's stub sets an edit field's bar's position as
     // the setter does (its bounds' clamp; the fixture's bars are not reversed),
     // whose paint scrolls until its caret's line is shown and reads the
@@ -1604,8 +1619,8 @@ fn start_up(t: &mut Tables) {
 
 // Each sets its kind (+0x10c) and the index of its record or section (+0x110), which the reading files it under
 // in its kind's table, the links (+0x114 to +0x120) none, and a record's its name and Civilopedia key (+4 and
-// +0x44, at most 0x3f bytes each), as the constructors do (0x004de430: a section's kind is its font's, its index
-// its own kind; a building's an improvement's, 5; a good's a bonus resource's, 0xd; a worker job's 7; a terrain's
+// +0x44, at most 0x3f bytes each), as the constructors do (0x004de430: a section's kind is its last argument,
+// its index its number; a building's an improvement's, 5; a good's a bonus resource's, 0xd; a worker job's 7; a terrain's
 // 8, each indexed by its record; a job's or terrain's of its flag none of a record's, its texts here empty).
 fn civilopedia_constructors(t: &mut Tables) {
     type Record = Option<(&'static str, i64, i64, i64)>;

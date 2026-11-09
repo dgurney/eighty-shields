@@ -493,7 +493,7 @@ pub fn phase_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     // deals' worlds keep them so), which the people's turns walk.
     let list_vtable = cx.lay.place(cx.rng, 4, 0)?;
     for j in 0..cq::PLAYERS {
-        for other in [PLAYER_LISTS_1CD0, PLAYER_LISTS_1ED0] {
+        for other in [PLAYER_HOTSEAT_OFFERS, PLAYER_LISTS_1ED0] {
             for o in 0..32 {
                 write_list(cx, players + cq::PLAYER_SIZE * j + other + LIST_SIZE * o, 0, 0, 0, list_vtable);
             }

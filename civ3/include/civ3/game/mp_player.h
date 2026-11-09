@@ -11,5 +11,8 @@
 namespace civ3::mp_player {
 
 inline constexpr uint32_t size = 0x63c;
+// Its id in the network session [guess: DirectPlay's], in the dword before
+// the record: none (0) where nobody plays it.
+inline constexpr uint32_t id_before = 4;
 
 } // namespace civ3::mp_player

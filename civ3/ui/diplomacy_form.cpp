@@ -76,10 +76,6 @@ CIV3_RECOMPILED(player_make_contact);
 CIV3_RECOMPILED(mp_send_diplomacy);
 CIV3_HAND_WRITTEN(player_hold_meeting);
 CIV3_RECOMPILED(mp_pump);
-CIV3_RECOMPILED(leader_art_load);
-CIV3_RECOMPILED(leader_art_start);
-CIV3_RECOMPILED(leader_art_reset);
-CIV3_RECOMPILED(leader_art_set_speed);
 CIV3_RECOMPILED(close_popups);
 CIV3_HAND_WRITTEN(rand);
 CIV3_RECOMPILED(player_leader_name);
@@ -177,8 +173,8 @@ void diplomacy_form_close(rc::Cpu& c, DiplomacyForm self) {
 			rc::wr32(c.mem, list + 4, 0);
 		}
 		if (self.meeting()) end_deals();
-		self.their_offers_first() = 0;
-		self.our_offers_first() = 0;
+		self.first_their_offer() = 0;
+		self.first_our_offer() = 0;
 	}
 	call_virtual(c, self.addr, DiplomacyForm::close_slot, {0});
 	call_method(c, civ3_window_refresh, globals::message_log);
@@ -791,8 +787,8 @@ void diplomacy_form_assemble_tradable_items(rc::Cpu& c, DiplomacyForm self) {
 			empty(list(DiplomacyForm::their_offers_at));
 			empty(list(DiplomacyForm::our_offers_at));
 			if (self.meeting()) method_at(c, depth, civ3_diplomacy_form_end_meeting, f);
-			self.their_offers_first() = 0;
-			self.our_offers_first() = 0;
+			self.first_their_offer() = 0;
+			self.first_our_offer() = 0;
 			continue;
 		}
 		break;
@@ -1022,8 +1018,8 @@ void diplomacy_form_do_diplomacy(rc::Cpu& c, DiplomacyForm self, int32_t message
 		direct_at<triple_list::clear>(c, depth, theirs_list());
 		direct_at<triple_list::clear>(c, depth, ours_list());
 		if (self.meeting()) method_at(c, depth, civ3_diplomacy_form_end_meeting, f);
-		self.their_offers_first() = 0;
-		self.our_offers_first() = 0;
+		self.first_their_offer() = 0;
+		self.first_our_offer() = 0;
 	};
 	if (person(other()) && multiplayer()) {
 		self.mode() = 2;
@@ -1051,13 +1047,13 @@ void diplomacy_form_do_diplomacy(rc::Cpu& c, DiplomacyForm self, int32_t message
 	self.meeting() = meeting;
 	rc::wr32(c.mem, f + 0xef0, import_at(c, depth, imports::timeGetTime));
 	// The leader's art.
-	const uint32_t leader = f + 0x1bf4;
-	method_at(c, depth, civ3_leader_art_load, leader, {u32(other()), 0, none});
-	method_at(c, depth, civ3_leader_art_start, leader, {rc::rd32(c.mem, f + 0xef0), f + 0x193c});
-	method_at(c, depth, civ3_leader_art_reset, leader);
+	const LeaderArt leader = self.leader();
+	direct_at<leader_art_load>(c, depth, leader, other(), false, -1);
+	direct_at<leader_art_draw>(c, depth, leader, rc::rd32(c.mem, f + 0xef0), f + 0x193c);
+	direct_at<leader_art_reset>(c, depth, leader);
 	rc::wr32(c.mem, f + 0x2068, 1);
 	rc::wr32(c.mem, f + 0x206c, none);
-	if (person(other())) method_at(c, depth, civ3_leader_art_set_speed, leader, {0x32});
+	if (person(other())) direct_at<leader_art_set_mood>(c, depth, leader, 0x32);
 	for (const uint32_t at : {0xec4u, 0xec8u, 0xed4u, 0xeccu, 0xed0u}) rc::wr32(c.mem, f + at, 0);
 	rc::wr32(c.mem, f + 0xeec, 1);
 	for (uint32_t at = 0xefc; at <= 0xf02; ++at) rc::wr8(c.mem, f + at, 1);
@@ -1127,8 +1123,8 @@ void diplomacy_form_do_diplomacy(rc::Cpu& c, DiplomacyForm self, int32_t message
 			list.count() = 0;
 		}
 		if (self.meeting()) method_at(c, depth, civ3_diplomacy_form_end_meeting, f);
-		self.their_offers_first() = 0;
-		self.our_offers_first() = 0;
+		self.first_their_offer() = 0;
+		self.first_our_offer() = 0;
 	};
 	if (self.outcome() == 3) {
 		if (!theirs_list().count() || !ours_list().count()) {
@@ -1156,9 +1152,9 @@ void diplomacy_form_do_diplomacy(rc::Cpu& c, DiplomacyForm self, int32_t message
 
 void diplomacy_form_print_ai_message(rc::Cpu& c, DiplomacyForm self, int32_t message, int32_t arg) {
 	// The name of the script's section, made where the original's frame
-	// has it; the line's parse position below it, the calls under both.
-	constexpr uint32_t depth = 0x118;
-	const uint32_t section = c.esp - 0x100, line_at = c.esp - 0x104;
+	// has it; the calls go below it.
+	constexpr uint32_t depth = words_depth;
+	const uint32_t section = c.esp - 0x100;
 	rc::wr8(c.mem, section, 0);
 	const uint32_t none = ~0u;
 	const auto me = static_cast<int32_t>(rc::rd32(c.mem, globals::screen_player));
@@ -1307,71 +1303,7 @@ void diplomacy_form_print_ai_message(rc::Cpu& c, DiplomacyForm self, int32_t mes
 	case 0x34: say("LM FM AM LO FO AO NO"), name("AIWILLRETURNHOME"); break;
 	default: break;
 	}
-	// The section's lines: those of its head (#civ, #power, #mood and
-	// #random, script_line_condition's 1 to 4) say how its lines group, by
-	// the other's civilization's text, by the two players' power [guess]
-	// and by the other's mood toward the player, each group of `count`
-	// (#random) lines; the meetings so far, not rand, pick one in it.
-	const uint32_t script = direct_at<paths::scenario_resolve>(c, depth, Scenario(c, globals::scenario),
-	                                                          gaddr<const char>(globals::str_diplomacy_file), true)
-	                            .addr;
-	if (call_at(c, depth, civ3_text_open, {script, section})) return;
-	bool by_civ = false, by_power = false, by_mood = false;
-	uint32_t count = 1;
-	for (;;) {
-		const uint32_t line = call_at(c, depth, civ3_text_read_line);
-		rc::wr32(c.mem, line_at, line);
-		if (rc::rd8(c.mem, line) != '#') break;
-		rc::wr32(c.mem, line_at, line + 1);
-		const auto value = [&] { return crt::read_decimal(c, rc::rd32(c.mem, line_at)); };
-		switch (static_cast<int32_t>(call_at(c, depth, civ3_script_line_condition, {line_at}))) {
-		case 1: by_civ = value() == 1; break;
-		case 2: by_power = value() == 1; break;
-		case 3: by_mood = value() == 1; break;
-		case 4:
-			if (value() < 1) count = 1;
-			else count = u32(value());
-			break;
-		default: break;
-		}
-	}
-	const uint32_t moods = by_mood ? 3 : 1;
-	uint32_t skip = 0;
-	if (by_civ) {
-		const int32_t race = player(c, other).race();
-		const int32_t text = Ptr<biq::Civilization>(c.mem, globals::scenario_civilizations)[u32(race)].diplomacy_text();
-		skip = moods * (by_power ? 3 : 1) * u32(text >= 0 ? text : race - 1) * count;
-	}
-	if (by_power) {
-		// The player's power [guess: a rank] against the other's: one
-		// above, one below, or otherwise (but further above, which adds
-		// none).
-		const int32_t mine = player(c, me).unknown_24(), theirs_power = player(c, other).unknown_24();
-		if (mine > theirs_power) {
-			if (mine == theirs_power + 1) skip += moods * count;
-		} else if (mine == theirs_power - 1) {
-			skip += moods * count;
-		} else {
-			skip += 2 * moods * count;
-		}
-	}
-	if (by_mood) {
-		const auto mood = static_cast<int32_t>(method_at(c, depth, civ3_player_mood_toward, player(c, other).addr, {u32(me), 0}));
-		if (mood == 4) skip += 2 * count;
-		else if (mood != 0) skip += count;
-	}
-	skip += rc::rd32(c.mem, self.addr + 0xe9c) % count;
-	for (auto n = static_cast<int32_t>(skip); n >= 1; --n) call_at(c, depth, civ3_text_read_line);
-	rc::wr8(c.mem, globals::temp_str, 0);
-	call_at(c, depth, civ3_process_text_snippet, {rc::rd32(c.mem, globals::prefs_value), globals::temp_str});
-	if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer))) return;
-	// The debugging flag that shows the section's name [guess], which a
-	// network game clears.
-	if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer))) the_game(c).debug_bits() = the_game(c).debug_bits() & ~0xcu;
-	if (the_game(c).debug_bits() & 4) {
-		copy_str(c, globals::temp_str + u32(std::strlen(ptr(c, globals::temp_str))), globals::str_space);
-		copy_str(c, globals::temp_str + u32(std::strlen(ptr(c, globals::temp_str))), section);
-	}
+	diplomacy_form_print_section(c, self);
 }
 
 } // namespace civ3::ui

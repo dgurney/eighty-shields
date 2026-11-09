@@ -301,7 +301,8 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("sprite_draw", status("0, 7, 0x10 or the jgl surface's error"));
     d.insert("player_civ_color", span(-(1 << 0x1f), MOST, "the colour of a civilization's palette, a surface colour"));
     d.insert("surface_draw_wrapped_at", count("the y after the text"));
-    d.insert("leader_art_start", status("sprite_draw's error"));
+    d.insert("leader_art_draw", span(-(1 << 0x1f), MOST, "the time it drew at, timeGetTime's"));
+    d.insert("flc_open", one_of(&[0, 3, 4, 6, 7, 0x16, 0x17], "what open, load and index return (flc.h's Flc::Error)"));
     d.insert("surface_init", status("0 or the jgl surface's error"));
     d.insert("pcx_read", status("0 or the file's or the surface's error"));
     d.insert("context_menu_set_state", status("0 or the window's error"));
@@ -328,6 +329,7 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("surface_line_height", span(1, MOST, "a font's height: every font has one"));
     d.insert("window_contains", span(0, 1, "whether the point is in the window"));
     d.insert("window_shown", span(0, 1, "whether the window is shown"));
+    d.insert("mp_slot_of_player", span(1, 9, "the slot of the session's record that plays the player, one past the eight for none (0x00469780)"));
     d.insert("advisors_hover_tabs", span(0, 1, "whether the mouse is over one of the advisors' tabs"));
     d.insert("sounds_on", span(0, 1, "whether the sounds are on (setne)"));
     d.insert("sound_is_playing", span(0, 1, "whether the sound plays"));
@@ -578,9 +580,10 @@ const BOOLS: &[&str] = &[
     "map_lake_within", "map_near_fresh_water", "map_resource_site_ok", "map_river_within", "map_sea_direction",
     "military_advisor_advice", "advisors_hover_tabs", "mp_check_current_combat", "mp_fight", "mp_holds_unit", "mp_unit_busy",
     "navigator_draw", "palace_can_upgrade", "path_finder_in_range", "path_finder_tile_defended",
-    "player_ai_counter_offer", "player_ai_demand_tribute", "player_ai_is_pressed_by", "player_ai_offer_demand",
-    "player_ai_offer_gift", "player_ai_offer_peace", "player_ai_propose_loan", "player_ai_propose_passage",
-    "player_ai_offer_trade", "player_ai_propose_trade", "player_ai_would_meet_with", "player_can_build_improvement",
+    "player_ai_demand_tribute", "player_ai_offer_demand", "player_ai_offer_gift", "player_ai_offer_peace",
+    "player_ai_offer_trade", "player_ai_propose_trade", "player_ai_would_meet_with", "player_ai_make_up_deal",
+    "player_ai_propose_loan", "player_ai_propose_passage", "player_ai_peace_terms", "player_ai_crowded_by",
+    "player_capitals_share_landmass", "player_can_build_improvement",
     "player_can_build_unit", "player_can_do_worker_job", "player_can_import_from", "player_capture_city",
     "player_exchanges_resource_with", "player_has_resources_for_job", "player_has_wonder", "player_imports_resource",
     "player_in_game", "player_is_enemy_unit", "player_roll_to_declare_war", "player_trade_route_to",
@@ -643,6 +646,7 @@ fn callback_returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("window_run", span(0, 1, "0, or 1 where the loop ran (the window's run, 0x0061cc50)"));
     d.insert("popup_can_show", span(0, 1, "whether the popup is shown (popup.h's can_show)"));
     d.insert("surface_dc", span(-(1 << 0x1f), MOST, "a device context's handle, which only Windows reads"));
+    d.insert("voice_set_targets", span(-(1 << 0x1f), MOST, "DirectPlay Voice's HRESULT, of which the game passes on the errors (0x0049bd91)"));
     d.insert("surface_lock_bits", pointer("the surface's pixels (jgl's LockBits)", false));
     d.insert("record_size", count("a record's bytes (player.h's record_size)"));
     d.insert("civ_free_tech", index("scenario_tech_count", "one of its free techs, or none (civilization.h)", true));

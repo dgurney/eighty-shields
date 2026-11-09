@@ -478,7 +478,7 @@ struct Player : View<Player, PlayerLayout> {
 		relation_score = 0x98,             // (other) -> 8 * the mean of relations' first fields both ways
 		eight = 0x9c,                      // () -> 8
 		make_alliance_peace = 0xa0,        // (other): in a scenario of alliances, peace between alliances at war
-		slot_a4 = 0xa4,                    // (tech, other)
+		would_trade_tech = 0xa4,           // (tech, other) -> bool: player_would_trade_tech (0x00437f80)
 		compare_races = 0xa8,              // (other): compares the RACE records' 0x960
 	};
 	static constexpr uint32_t slot_count = 0xac / 4;

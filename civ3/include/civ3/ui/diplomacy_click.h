@@ -47,7 +47,7 @@ namespace ui {
 //   advisor asked, and in a game of several people the deal agreed to and
 //   the screen left.
 // Then, in a network game with a person, a click on the three faces sends
-// the mood chosen [guess]; and the screen is painted.
+// the expression chosen [guess]; and the screen is painted.
 void diplomacy_form_handle_left_click(rc::Cpu& c, DiplomacyForm self, int32_t x, int32_t y);
 
 // The screen's window run (0x0050d810): its slot 0x110 with `flags`, 0

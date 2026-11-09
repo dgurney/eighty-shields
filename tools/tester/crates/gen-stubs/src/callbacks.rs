@@ -128,6 +128,8 @@ fn callbacks_1(t: &mut Tables) {
     // A sprite's art's palette (its slot 0x14): the object after the vtable.
     t.callback("sprite_palette_part", g(0, l(&["mov eax, dword ptr [ecx+4]", "ret"])).this());
     t.callback("surface_dc", g(0, rl(&["ret"])).this());
+    // IDirectPlayVoiceClient::SetTransmitTargets (the voice chat's client's slot 0x2c): its HRESULT.
+    t.callback("voice_set_targets", g(4, rl(&["ret 16"])));
     t.callback("surface_lock_bits", g(0, l(&[&format!("mov eax, {SURFACE_BITS:#x}"), "ret"])).this());
     // A DataIO record's size (its slot 0x10) and a civilization's free tech
     // (its RACE record's slot 0x1c).
@@ -135,7 +137,16 @@ fn callbacks_1(t: &mut Tables) {
     t.callback("civ_free_tech", g(1, rl(&["ret 4"])).this());
     t.callback("player_tech_value", g(3, rl(&["ret 12"])).this());
     t.callback("player_map_value", g(2, rl(&["ret 8"])).this());
-    t.callback("player_consider_trade", g(0xa, rl(&["ret 40"])).this());
+    // The answer to a deal, which leaves its outputs where it is given them, as the game's does (it
+    // clears all three first): the shortfall and the lasting one, from the queue's value (the lasting
+    // one now and then the same, or none), and no third player.
+    t.callback("player_consider_trade", g(0xa, rl(&[
+        "push ecx", "push edx", "mov edx, dword ptr [esp+0x28]", "test edx, edx", "jz 1f", "movsx ecx, al", "shl ecx, 3",
+        "mov dword ptr [edx], ecx", "1:", "mov edx, dword ptr [esp+0x2c]", "test edx, edx", "jz 3f", "movsx ecx, al",
+        "test eax, 0x10000", "jnz 2f", "xor ecx, ecx", "test eax, 0x20000", "jnz 2f", "movsx ecx, ah", "2:", "shl ecx, 3",
+        "mov dword ptr [edx], ecx", "3:", "mov edx, dword ptr [esp+0x30]", "test edx, edx", "jz 4f",
+        "mov dword ptr [edx], 0", "4:", "pop edx", "pop ecx", "ret 40",
+    ])).this());
     // A civilization's has_trait(trait) and effective aggression (its RACE
     // record's slots 0 and 0x20, civilization.h).
     t.callback("civ_has_trait", g(1, rl(&["ret 4"])).this());
