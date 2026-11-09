@@ -24,8 +24,8 @@ CIV3_HAND_WRITTEN(surface_draw_text_left_in_rect);
 CIV3_HAND_WRITTEN(surface_draw_text_right_in_rect);
 CIV3_HAND_WRITTEN(surface_draw_dotted_frame_rect);
 CIV3_HAND_WRITTEN(sprite_draw);
-CIV3_HAND_WRITTEN(sounds_on);
-CIV3_HAND_WRITTEN(play_named_sound);
+CIV3_HAND_WRITTEN(feedback_on);
+CIV3_HAND_WRITTEN(feedback_play);
 CIV3_HAND_WRITTEN(list_box_id_at);
 CIV3_HAND_WRITTEN(list_box_selected_id);
 CIV3_RECOMPILED(surface_draw_wrapped_text);
@@ -310,7 +310,7 @@ void radio_on_row(rc::Cpu& c, RadioList r, const Choices& l) {
 }
 
 void play(rc::Cpu& c, uint32_t sound) {
-	if (civ3::call(c, civ3_sounds_on)) civ3::call(c, civ3_play_named_sound, {sound});
+	if (civ3::call(c, civ3_feedback_on)) civ3::call(c, civ3_feedback_play, {sound});
 }
 
 void dispatch_to_parent(rc::Cpu& c, const Choices& l) {

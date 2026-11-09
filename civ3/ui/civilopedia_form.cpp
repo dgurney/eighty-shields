@@ -16,12 +16,12 @@
 CIV3_HAND_WRITTEN(button_construct);
 CIV3_HAND_WRITTEN(cursor_refresh);
 CIV3_HAND_WRITTEN(form_clear);
-CIV3_HAND_WRITTEN(play_named_sound);
+CIV3_HAND_WRITTEN(feedback_play);
 CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_HAND_WRITTEN(popup_part_construct);
 CIV3_HAND_WRITTEN(popup_part_destruct);
 CIV3_HAND_WRITTEN(scroll_bar_reset);
-CIV3_HAND_WRITTEN(sounds_on);
+CIV3_HAND_WRITTEN(feedback_on);
 CIV3_HAND_WRITTEN(sprite_draw);
 CIV3_HAND_WRITTEN(sprite_release);
 CIV3_HAND_WRITTEN(surface_construct);
@@ -274,7 +274,7 @@ void civilopedia_click(rc::Cpu& c, Civilopedia self, int32_t x, int32_t y) {
 void civilopedia_move(rc::Cpu& c, Civilopedia self, int32_t x, int32_t y) {
 	const uint32_t pixel = call_method(c, civ3_surface_get_pixel, self.hit_surface().addr, {u32(x), u32(y)});
 	const auto sound = [&] {
-		if (call(c, civ3_sounds_on)) call(c, civ3_play_named_sound, {globals::str_mouseoverleft});
+		if (call(c, civ3_feedback_on)) call(c, civ3_feedback_play, {globals::str_mouseoverleft});
 	};
 	bool on;
 	const int8_t letter = letter_at(x, y, on);

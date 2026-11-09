@@ -331,9 +331,9 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("window_shown", span(0, 1, "whether the window is shown"));
     d.insert("mp_slot_of_player", span(1, 9, "the slot of the session's record that plays the player, one past the eight for none (0x00469780)"));
     d.insert("advisors_hover_tabs", span(0, 1, "whether the mouse is over one of the advisors' tabs"));
-    d.insert("sounds_on", span(0, 1, "whether the sounds are on (setne)"));
+    d.insert("feedback_on", span(0, 1, "whether the force feedback has its project (setne)"));
     d.insert("sound_is_playing", span(0, 1, "whether the sound plays"));
-    d.insert("play_named_sound", status("0 or the sound's error"));
+    d.insert("feedback_play", span(0, 1, "whether the effect started"));
     // The objects it makes or finds.
     d.insert("continent_construct", this(""));
     d.insert("popup_construct", this(""));

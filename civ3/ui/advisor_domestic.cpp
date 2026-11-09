@@ -64,11 +64,11 @@ CIV3_HAND_WRITTEN(city_net_commerce);
 CIV3_HAND_WRITTEN(city_citizen_at);
 CIV3_HAND_WRITTEN(feedback_stop);
 CIV3_HAND_WRITTEN(form_clear);
-CIV3_HAND_WRITTEN(play_named_sound);
+CIV3_HAND_WRITTEN(feedback_play);
 CIV3_HAND_WRITTEN(player_knows_tech_with_flags);
 CIV3_HAND_WRITTEN(region_map_add);
 CIV3_HAND_WRITTEN(scroll_bar_create);
-CIV3_HAND_WRITTEN(sounds_on);
+CIV3_HAND_WRITTEN(feedback_on);
 CIV3_HAND_WRITTEN(sprite_draw);
 CIV3_HAND_WRITTEN(surface_copy_same_area);
 CIV3_HAND_WRITTEN(surface_draw_text_area_with_font);
@@ -151,11 +151,11 @@ uint32_t citizen_at(const rc::Cpu& c, uint32_t city, int32_t index) {
 }
 
 void sound_if_on(rc::Cpu& c, uint32_t name) {
-	if (call(c, civ3_sounds_on)) call(c, civ3_play_named_sound, {name});
+	if (call(c, civ3_feedback_on)) call(c, civ3_feedback_play, {name});
 }
 
 void stop_if_on(rc::Cpu& c) {
-	if (call(c, civ3_sounds_on)) call(c, civ3_feedback_stop, {globals::str_mousescroll});
+	if (call(c, civ3_feedback_on)) call(c, civ3_feedback_stop, {globals::str_mousescroll});
 }
 
 // A column's header chosen: it sorts by it, or its order turns over if it already does.
@@ -431,10 +431,10 @@ void domestic_advisor_mouse_move(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 			call_method(c, civ3_window_set_cursor, self.addr, {0x7f00});
 			rc::wr8(c.mem, self.addr + cursor_set_at, 0);
 		}
-		if (call(c, civ3_sounds_on)) {
+		if (call(c, civ3_feedback_on)) {
 			if (in_box(c, self, science_track_at, x, y)) hovered = 0xb;
 			else if (in_box(c, self, luxury_track_at, x, y)) hovered = 0xc;
-			if (hovered != 8 && field(c, self, hovered_at) != hovered) call(c, civ3_play_named_sound, {globals::str_mouseoverleft});
+			if (hovered != 8 && field(c, self, hovered_at) != hovered) call(c, civ3_feedback_play, {globals::str_mouseoverleft});
 		}
 	}
 	set_field(c, self, hovered_at, hovered);
@@ -476,8 +476,8 @@ void domestic_advisor_mouse_move(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 		call_method(c, civ3_city_citizen_set_tip, citizen);
 		call_method(c, civ3_window_show_tip, self.addr, {citizen + 0x22, rect});
 		set_field(c, self, tip_citizen_at, index);
-		if (call(c, civ3_sounds_on) && static_cast<uint8_t>(call_method(c, civ3_city_can_draft, city, {citizen_at(c, city, index)})))
-			call(c, civ3_play_named_sound, {globals::str_mouseoverright});
+		if (call(c, civ3_feedback_on) && static_cast<uint8_t>(call_method(c, civ3_city_can_draft, city, {citizen_at(c, city, index)})))
+			call(c, civ3_feedback_play, {globals::str_mouseoverright});
 	}
 	// A slider dragged.
 	const auto drag = [&](uint32_t flag, uint32_t track, uint32_t rate_table, rc::HostFn set) {
@@ -524,7 +524,7 @@ void domestic_advisor_mouse_move(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 		}
 	}
 	// The sound of the production's column.
-	if (call(c, civ3_sounds_on)) {
+	if (call(c, civ3_feedback_on)) {
 		uint32_t found = rows;
 		if (x > 0x32a && x < 0x39d) {
 			for (uint32_t row = 0; row < rows; ++row) {

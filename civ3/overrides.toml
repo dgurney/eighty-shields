@@ -18650,12 +18650,12 @@ args = ["ecx=engine-regions", "engine-region-x", "engine-region-y", "engine-outp
 globals = { region_map_vtable = "image", region_entry_vtable = "image" }
 level = "native"
 
-[sounds_on]
+[feedback_on]
 address = 0x0060bd90
 globals = { feedback_project = "only-of:0" }
 level = "readable"
 
-[play_named_sound]
+[feedback_play]
 address = 0x0060bd20
 args = ["string"]
 globals = { feedback_project = "only-of:0" }

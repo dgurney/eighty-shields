@@ -43,8 +43,8 @@ CIV3_HAND_WRITTEN(window_set_cursor_image);
 CIV3_HAND_WRITTEN(cursor_refresh);
 CIV3_HAND_WRITTEN(scroll_bar_create);
 CIV3_HAND_WRITTEN(tooltip_hide);
-CIV3_HAND_WRITTEN(sounds_on);
-CIV3_HAND_WRITTEN(play_named_sound);
+CIV3_HAND_WRITTEN(feedback_on);
+CIV3_HAND_WRITTEN(feedback_play);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_RECOMPILED(play_sound_effect);
 CIV3_RECOMPILED(font_get);
@@ -605,7 +605,7 @@ void espionage_screen_on_move(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 			            {globals::city_cursor, rc::rd32(c.mem, globals::city_cursor_x), rc::rd32(c.mem, globals::city_cursor_y)});
 			rc::wr8(c.mem, self + S::cursor_set, 1);
 		}
-		if (call(c, civ3_sounds_on)) call(c, civ3_play_named_sound, {globals::str_mouseoverright});
+		if (call(c, civ3_feedback_on)) call(c, civ3_feedback_play, {globals::str_mouseoverright});
 	} else if ((now < 0 || now > 0x20) && rc::rd8(c.mem, self + S::cursor_set)) {
 		call_method(c, civ3_window_set_cursor, self, {0x7f00});
 		rc::wr8(c.mem, self + S::cursor_set, 0);

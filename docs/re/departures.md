@@ -167,7 +167,7 @@ reasons cite these sections by title, so a renamed section means updating them t
 ## The diplomacy screen's feedback over its lists
 
 - **Where:** `diplomacy_form_mouse_move`, 0x0050c190.
-- **When:** the force feedback is on (`sounds_on`, which the platform never gives: it has no
+- **When:** the force feedback is on (`feedback_on`, which the platform never gives: it has no
   IFC device), the screen is in its trading mode, and the mouse comes to a new row of our list
   of what can be traded (0x0050c798) or of theirs (0x0050c993). The function's start looks up
   what is under the mouse in the lists, the category and the item (the walk from 0x0050c30c),
@@ -178,7 +178,7 @@ reasons cite these sections by title, so a renamed section means updating them t
   walk sets: whatever earlier code left at that depth of the stack. A leftover category of 0
   to 10 plays an effect by that category's counts.
 - **Rewrite:** takes no row under the mouse, and plays no effect.
-- **Differs:** only the calls of `play_named_sound`, the feedback's effects, which nothing in
+- **Differs:** only the calls of `feedback_play`, the feedback's effects, which nothing in
   the game's rules or saves reads.
 - **Known:** `diplomacy_form_mouse_move`: 0x0050c7ae or 0x0050c9ab ran, 0x0050c30c did not. In
   the tester the effect's stub takes a result of the stubs' queue, so the entry also allows what

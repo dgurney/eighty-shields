@@ -45,8 +45,8 @@ CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(window_set_cursor);
 CIV3_HAND_WRITTEN(window_set_cursor_image);
 CIV3_HAND_WRITTEN(tooltip_hide);
-CIV3_HAND_WRITTEN(sounds_on);
-CIV3_HAND_WRITTEN(play_named_sound);
+CIV3_HAND_WRITTEN(feedback_on);
+CIV3_HAND_WRITTEN(feedback_play);
 CIV3_HAND_WRITTEN(opengl_init);
 CIV3_HAND_WRITTEN(opengl_set_opacity);
 CIV3_HAND_WRITTEN(opengl_set_line_width);
@@ -904,7 +904,7 @@ void foreign_advisor_on_move(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 			set_city_cursor(c, self);
 			over_tab = true;
 			if (!rc::rd8(c.mem, self + S::sounded)) {
-				if (call(c, civ3_sounds_on)) call(c, civ3_play_named_sound, {globals::str_mouseoverleftright});
+				if (call(c, civ3_feedback_on)) call(c, civ3_feedback_play, {globals::str_mouseoverleftright});
 				rc::wr8(c.mem, self + S::sounded, 1);
 			}
 		}

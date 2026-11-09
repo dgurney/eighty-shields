@@ -40,10 +40,10 @@ CIV3_HAND_WRITTEN(opengl_init);
 CIV3_HAND_WRITTEN(opengl_set_color);
 CIV3_HAND_WRITTEN(opengl_set_line_width);
 CIV3_HAND_WRITTEN(opengl_set_opacity);
-CIV3_HAND_WRITTEN(play_named_sound);
+CIV3_HAND_WRITTEN(feedback_play);
 CIV3_HAND_WRITTEN(region_map_add);
 CIV3_HAND_WRITTEN(scroll_bar_create);
-CIV3_HAND_WRITTEN(sounds_on);
+CIV3_HAND_WRITTEN(feedback_on);
 CIV3_HAND_WRITTEN(sprite_draw);
 CIV3_HAND_WRITTEN(surface_copy_area);
 CIV3_HAND_WRITTEN(surface_copy_same_area);
@@ -127,7 +127,7 @@ void set_city_cursor(rc::Cpu& c, Form self) {
 }
 
 void sound_if_on(rc::Cpu& c, uint32_t name) {
-	if (call(c, civ3_sounds_on)) call(c, civ3_play_named_sound, {name});
+	if (call(c, civ3_feedback_on)) call(c, civ3_feedback_play, {name});
 }
 
 // A column's header chosen: it sorts by it, or its order turns over if it already does.

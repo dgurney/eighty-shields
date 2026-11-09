@@ -19,8 +19,8 @@ CIV3_HAND_WRITTEN(surface_text_width_n);
 CIV3_HAND_WRITTEN(surface_draw_text_left_in_rect);
 CIV3_HAND_WRITTEN(surface_draw_text_right_in_rect);
 CIV3_HAND_WRITTEN(sprite_draw);
-CIV3_HAND_WRITTEN(sounds_on);
-CIV3_HAND_WRITTEN(play_named_sound);
+CIV3_HAND_WRITTEN(feedback_on);
+CIV3_HAND_WRITTEN(feedback_play);
 CIV3_HAND_WRITTEN(game_prepare_screens);
 CIV3_HAND_WRITTEN(window_to_screen);
 CIV3_RECOMPILED(form_clear);
@@ -92,8 +92,8 @@ int32_t item_at_row(ContextMenu self, int32_t row) {
 void change_chosen(rc::Cpu& c, ContextMenu self, int32_t old, int32_t chosen) {
 	civ3::call_method(c, civ3_context_menu_draw_item, self.addr, {u32(old), 1});
 	if (old == chosen) return;
-	if (chosen != -1 && civ3::call(c, civ3_sounds_on))
-		civ3::call(c, civ3_play_named_sound, {civ3::globals::str_mouseoverleft});
+	if (chosen != -1 && civ3::call(c, civ3_feedback_on))
+		civ3::call(c, civ3_feedback_play, {civ3::globals::str_mouseoverleft});
 	civ3::call_method(c, civ3_context_menu_draw_item, self.addr, {u32(chosen), 1});
 }
 

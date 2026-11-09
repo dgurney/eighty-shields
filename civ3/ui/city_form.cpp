@@ -70,8 +70,8 @@ CIV3_RECOMPILED(city_hurry);
 CIV3_RECOMPILED(region_map_at);
 CIV3_RECOMPILED(window_set_cursor_image);
 CIV3_RECOMPILED(window_set_cursor);
-CIV3_RECOMPILED(sounds_on);
-CIV3_RECOMPILED(play_named_sound);
+CIV3_RECOMPILED(feedback_on);
+CIV3_RECOMPILED(feedback_play);
 CIV3_RECOMPILED(city_citizen_at);
 CIV3_RECOMPILED(id_list_object);
 CIV3_RECOMPILED(form_fill_area);
@@ -647,7 +647,7 @@ void city_form_mouse_move(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
 		}
 		if (at(CityForm::hover_at) == region) return;
 		at(CityForm::hover_at) = region;
-		if (call_at(c, depth, civ3_sounds_on)) call_at(c, depth, civ3_play_named_sound, {globals::str_mouseoverright});
+		if (call_at(c, depth, civ3_feedback_on)) call_at(c, depth, civ3_feedback_play, {globals::str_mouseoverright});
 	};
 	const auto region = static_cast<int32_t>(
 	    method_at(c, depth, civ3_region_map_at, form + CityForm::regions_at, {u32(x), u32(y), region_at, 0}));
@@ -736,7 +736,7 @@ void city_form_mouse_move(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
 		return (game.debug_bits() & 4) == 4;
 	};
 	const auto sound = [&](uint32_t name) {
-		if (call_at(c, depth, civ3_sounds_on)) call_at(c, depth, civ3_play_named_sound, {name});
+		if (call_at(c, depth, civ3_feedback_on)) call_at(c, depth, civ3_feedback_play, {name});
 	};
 	// A citizen under the mouse: highlighted, with its tip and the tile it
 	// works.

@@ -7,8 +7,8 @@
 
 #include "civ3/ui/diplomacy_text.h"
 
-CIV3_HAND_WRITTEN(play_named_sound);
-CIV3_HAND_WRITTEN(sounds_on);
+CIV3_HAND_WRITTEN(feedback_play);
+CIV3_HAND_WRITTEN(feedback_on);
 CIV3_HAND_WRITTEN(window_set_cursor);
 CIV3_HAND_WRITTEN(window_set_cursor_image);
 
@@ -21,8 +21,8 @@ namespace {
 constexpr const char* name = "diplomacy_form_mouse_move";
 
 // The force feedback's effects.
-bool feedback_on(rc::Cpu& c) { return call(c, civ3_sounds_on) != 0; }
-void play(rc::Cpu& c, uint32_t effect) { call(c, civ3_play_named_sound, {effect}); }
+bool feedback_on(rc::Cpu& c) { return call(c, civ3_feedback_on) != 0; }
+void play(rc::Cpu& c, uint32_t effect) { call(c, civ3_feedback_play, {effect}); }
 void play_left(rc::Cpu& c) { play(c, globals::str_mouseoverleft); }
 
 int32_t radio_height(rc::Cpu& c) { return Sprite(c, globals::radio_button_sprites).height(); }

@@ -835,6 +835,8 @@ explode = { frame = [], registers = [] }
 fclose = { frame = [], registers = [] }
 feedback_available = { frame = [], registers = [] }
 feedback_initialize = { frame = [], registers = [] }
+feedback_on = { frame = [], registers = [] }
+feedback_play = { frame = [], registers = [] }
 feedback_shutdown = { frame = [], registers = [] }
 feedback_stop = { frame = [], registers = [] }
 fflush = { frame = [], registers = [] }
@@ -1425,7 +1427,6 @@ picker_set_parent = { frame = [], registers = [] }
 plane_sprites_destroy = { frame = [], registers = [] }
 plane_sprites_initialize = { frame = [], registers = [] }
 play_city_sound = { frame = [], registers = [] }
-play_named_sound = { frame = [], registers = [] }
 play_sound_effect = { frame = [], registers = [] }
 player_accepts_un_election = { frame = [], registers = [] }
 player_add_airbase = { frame = [], registers = [] }
@@ -2093,7 +2094,6 @@ sound_wave_static_construct = { frame = [], registers = [] }
 sound_wave_static_destroy = { frame = [], registers = [] }
 sound_wave_static_initialize = { frame = [], registers = [] }
 sound_wave_unload = { frame = [], registers = [] }
-sounds_on = { frame = [], registers = [] }
 spaceship_panel_sprite_destroy = { frame = [], registers = [] }
 spaceship_panel_sprite_initialize = { frame = [], registers = [] }
 spaceship_screen_animate = { frame = [], registers = [] }

@@ -18,8 +18,8 @@ CIV3_RECOMPILED(surface_draw_wrapped_at);
 CIV3_RECOMPILED(surface_text_width);
 CIV3_RECOMPILED(surface_draw_text);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
-CIV3_HAND_WRITTEN(sounds_on);
-CIV3_HAND_WRITTEN(play_named_sound);
+CIV3_HAND_WRITTEN(feedback_on);
+CIV3_HAND_WRITTEN(feedback_play);
 CIV3_RECOMPILED(advisor_destruct);
 
 namespace civ3::ui {
@@ -58,14 +58,14 @@ void advisor_click(rc::Cpu& c, Advisor self, int32_t x, int32_t y) {
 
 void advisor_mouse_move(rc::Cpu& c, Advisor self, int32_t x, int32_t y) {
 	direct<advisors_hover_tabs>(c, AdvisorsForm(c, globals::advisors), x, y);
-	if (!call(c, civ3_sounds_on) || kind(c, self) == 6) return;
+	if (!call(c, civ3_feedback_on) || kind(c, self) == 6) return;
 	if (!on_word_box(x, y)) {
 		if (!self.mouse_away()) self.mouse_away() = -1;
 		return;
 	}
 	if (!self.mouse_away()) return;
 	self.mouse_away() = 0;
-	if (call(c, civ3_sounds_on)) call(c, civ3_play_named_sound, {globals::str_mouseoverleft});
+	if (call(c, civ3_feedback_on)) call(c, civ3_feedback_play, {globals::str_mouseoverleft});
 }
 
 void advisor_draw(rc::Cpu& c, Advisor self) {
