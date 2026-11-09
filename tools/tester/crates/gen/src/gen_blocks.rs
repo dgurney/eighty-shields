@@ -32,11 +32,8 @@ fn usable(i: &Instruction) -> bool {
     if i.segment_prefix() == R::GS || matches!(mn, "fnsave" | "frstor" | "fldenv" | "fnstenv" | "fxsave") {
         return false;
     }
-    if mn == "popfd" || mn == "popf" {
-        return false; // pops whatever a register held: TF would single-step
-    }
-    // The forms and x87 suites check these.
-    !matches!(mn, "fprem" | "fprem1" | "fyl2x" | "fyl2xp1")
+    // Pops whatever a register held: TF would single-step.
+    mn != "popfd" && mn != "popf"
 }
 
 /// A set of the eight registers, a bit each: it iterates in ascending order, which
@@ -279,7 +276,6 @@ impl BlockTests {
         let mut esp = Some(4 - t::ESP_SHIFT); // esp at the instruction relative to ESP0; None once unknown
         let mut masks = Masks::new();
         let mut af = AfTaint::default();
-        let mut has_trig = false;
         for k in &seg {
             let i = &insns[*k];
             let mn = mnemonic(i);
@@ -329,7 +325,6 @@ impl BlockTests {
             }
             if mn.starts_with('f') {
                 has_x87 = true;
-                has_trig |= matches!(mn, "fsin" | "fcos" | "fptan" | "fsincos");
                 let (need, _push) = x87_info(&ri);
                 let inc = -(ri.fpu_stack_increment_info().increment() as i64);
                 x87_need = x87_need.max(need - x87_rel);
@@ -380,7 +375,7 @@ impl BlockTests {
             if lo > hi {
                 return;
             }
-            x87 = Some(x87_state(lo, hi, X87Opts { c1: false, avoid_2p63: has_trig, ..X87Opts::default() }));
+            x87 = Some(x87_state(lo, hi, X87Opts { c1: false, ..X87Opts::default() }));
             opts |= OPT_X87 | OPT_NAN_ANY;
         }
         let mut gpr = Masks::new();

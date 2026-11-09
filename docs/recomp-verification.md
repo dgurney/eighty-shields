@@ -183,11 +183,8 @@ functions whose call trees (callees and tail-jump targets) need no imports,
 switch tables or indirect calls, copied byte for byte with their callees and
 run with their real control flow
 (loops, flags across blocks, x87 code with the globals' real initial values).
-A block's run ends before `fprem`, `fprem1`, `fyl2x` and `fyl2xp1`, which the
-forms and x87 suites test; its x87 registers never start at +-2^63 where it
-has a trigonometric instruction, and in blocks and functions an x87 register
-that holds a NaN on both sides compares equal, whichever NaN (memory stays
-exact).
+In blocks and functions an x87 register that holds a NaN on both sides compares
+equal, whichever NaN (memory stays exact).
 Some functions have no test of their own: those that cannot be called from
 the test wrapper (they pop their return address, load `esp` from memory or
 return through another stack slot: case labels, epilogues and SEH helpers

@@ -190,15 +190,13 @@ pub struct X87Opts {
     pub pc: i64,
     /// Whether C1 may start set.
     pub c1: bool,
-    /// No +-2^63 on the stack: halved where one is drawn.
-    pub avoid_2p63: bool,
     /// Whether the exception flags (IE to PE, all masked) may start set.
     pub exceptions: bool,
 }
 
 impl Default for X87Opts {
     fn default() -> Self {
-        X87Opts { rc: Some(0), special: None, pc: 2, c1: true, avoid_2p63: false, exceptions: false }
+        X87Opts { rc: Some(0), special: None, pc: 2, c1: true, exceptions: false }
     }
 }
 
@@ -227,7 +225,7 @@ pub fn make_x87(rng: &mut Random, st: &mut State, min_depth: i64, max_depth: i64
             tag |= 3 << (2 * p);
         }
         let v = rand_double(rng, o.special);
-        regs[p as usize] = dbits(if o.avoid_2p63 && v.abs() == 9223372036854775808.0 { v / 2.0 } else { v });
+        regs[p as usize] = dbits(v);
     }
     st.x87 = Some(X87 { cw, sw, tag, regs });
 }

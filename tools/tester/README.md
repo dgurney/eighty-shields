@@ -706,8 +706,7 @@ Like the main tester, the self-check requires `--long` for explicit tracing.
   `fscale` and `fxtract` also run with explicit operands, one test for each
   pairing of zeros, infinities, NaNs and a few finite values.
 - `blocks` (`crates/gen/src/gen_blocks.rs`): straight-line runs of real game basic
-  blocks, ending before `fprem`, `fprem1`, `fyl2x` and `fyl2xp1` (the forms and x87
-  suites test those). AF, which is not modelled, is masked where `pushf; pop` moves it
+  blocks. AF, which is not modelled, is masked where `pushf; pop` moves it
   into a register, and in the registers, stack slots and PF/ZF it reaches. All memory
   is compared exactly; x87 registers that hold a NaN on both sides compare equal,
   whichever NaN.
