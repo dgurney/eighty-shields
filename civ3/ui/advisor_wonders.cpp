@@ -259,7 +259,7 @@ void wonders_screen_draw_row(rc::Cpu& c, Form self, int32_t player_id, int32_t b
 	if (const uint32_t jgl_surface = rc::rd32(c.mem, surface + 4)) virtual_at(c, depth, jgl_surface, 0x48, {box, color, 0x32});
 	draw(f + Screen::row_front, x + 0x68, y + 0x64);
 	// The player's civilization's head, by its era.
-	method_at(c, depth, civ3_sprite_draw_scaled, globals::civ_heads + 0x84 * (u32(who.era()) + 4 * u32(who.race())),
+	method_at(c, depth, civ3_sprite_draw_scaled, globals::leader_pictures + 0x84 * (u32(who.era()) + 4 * u32(who.race())),
 	          {surface, u32(x + 0x18a), u32(y + 0x75), 1, 1, 2, 0});
 	const uint32_t art = rc::rd32(c.mem, globals::improvement_art) + (u32(building) << 6);
 	const uint32_t art_name = method_at(c, depth, civ3_improvement_art_path, art, {u32(player_id), 1});

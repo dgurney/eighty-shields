@@ -97,7 +97,7 @@ inline uint32_t unit_icon(rc::Cpu& c, uint32_t depth, int32_t type, int32_t owne
 // `palette` (0x100 bytes of the frame) and set on the sprite's surface.
 inline void give_owner_palette(rc::Cpu& c, uint32_t depth, int32_t owner, uint32_t sprite, uint32_t palette) {
 	const uint32_t scheme = rc::rd32(c.mem, player(c, owner).addr + 0x10f8);
-	if (const uint32_t from = rc::rd32(c.mem, rc::rd32(c.mem, globals::color_schemes + 4 * scheme) + 4))
+	if (const uint32_t from = rc::rd32(c.mem, rc::rd32(c.mem, globals::player_palettes + 4 * scheme) + 4))
 		virtual_at(c, depth, from, 0x10, {palette, 0, 0x40});
 	if (!sprite) return;
 	if (const uint32_t surface = rc::rd32(c.mem, sprite + 4)) {

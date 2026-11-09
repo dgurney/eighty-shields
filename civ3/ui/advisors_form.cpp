@@ -63,7 +63,7 @@ bool leave_screen(rc::Cpu& c, F self) {
 	if (const uint32_t s = screen(c, self)) {
 		if (!static_cast<uint8_t>(call_virtual(c, s, F::can_close))) return false;
 		call_virtual(c, screen(c, self), Window::close);
-		rc::wr8(c.mem, globals::advisors_redraw, 1);
+		rc::wr8(c.mem, globals::map_redraw, 1);
 	}
 	return true;
 }

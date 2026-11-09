@@ -373,9 +373,9 @@ fn stubs() -> Vec<(String, Guest)> {
     vec![
         // The advisors' and the global advisors' own handling of the pointer, which the screen passes on.
         ("advisor_click".to_owned(), g(2, rl(&["ret 8"])).this().game()),
-        ("advisor_hover".to_owned(), g(2, rl(&["ret 8"])).this().game()),
-        ("advisors_hover".to_owned(), g(2, rl(&["and eax, 1", "ret 8"])).this().game().returns(answers::span(0, 1, "whether a button of the window took it"))),
-        ("advisor_draw_chrome".to_owned(), g(0, rl(&["ret"])).this().game()),
+        ("advisor_mouse_move".to_owned(), g(2, rl(&["ret 8"])).this().game()),
+        ("advisors_hover_tabs".to_owned(), g(2, rl(&["and eax, 1", "ret 8"])).this().game().returns(answers::span(0, 1, "whether a button of the window took it"))),
+        ("advisor_draw".to_owned(), g(0, rl(&["ret"])).this().game()),
         // The text an advisor says, by key.
         ("advisor_say_key".to_owned(), g(2, rl(&["ret 8"])).this().game()),
         // Where the chart is drawn and what its rows say, which a move, a key or a paint asks for.
@@ -386,7 +386,7 @@ fn stubs() -> Vec<(String, Guest)> {
         ("tech_tree_construct".to_owned(), g(0, rl(&["mov eax, ecx", "ret"])).this().game().returns(answers::pointer("the form", false))),
         // The session's send of a message: it keeps the message's body (0x30), but for the three bytes after
         // its flag that nothing sets, in the static form nothing else uses here, so that memory compares it.
-        ("mp_send_message".to_owned(), g(3, l(&["push esi", "push edi", "push ecx", "mov esi, dword ptr [esp+20]", "add esi, 0x30",
+        ("mp_message_send".to_owned(), g(3, l(&["push esi", "push edi", "push ecx", "mov esi, dword ptr [esp+20]", "add esi, 0x30",
             "lea edi, dword ptr [{tech_pictures}]", "mov ecx, 0x105", "rep movsd", "and dword ptr [{tech_pictures}+8], 0xff",
             "pop ecx", "pop edi", "pop esi", "ret"])).game()),
         ("tech_tree_destruct".to_owned(), g(0, rl(&["ret"])).this().game()),

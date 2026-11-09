@@ -19,7 +19,7 @@ use civ3_gen_core::registry::Module;
 use civ3_gen_stubs::consts::{ART_SIZE, SPAWNED_UNIT};
 use civ3_gen_engine::common::{self, *};
 use civ3_gen_units::city_queries::CityQuery;
-use civ3_gen_units::unit_queries::{Query, UnitRules, FULL_UNIT_SIZE};
+use civ3_gen_units::unit_queries::{UnitRules, FULL_UNIT_SIZE};
 use civ3_gen_world::world::unit_init;
 use civ3_gen_units::{place as place_bytes, place_sparse};
 use civ3_gen_world::cx::Cx;
@@ -342,7 +342,7 @@ fn form(cx: &mut Cx) -> R<i64> {
 // its image's width.
 fn art(cx: &mut Cx) -> R<()> {
     cx.st.write(ART_SIZE, &d(cx.rng.choice(&[22, 50, 100, 200])));
-    if let (Some(&players), Some(&schemes)) = (cx.places.get("players"), cx.places.get("color_schemes")) {
+    if let (Some(&players), Some(&schemes)) = (cx.places.get("players"), cx.places.get("player_palettes")) {
         let palette = table(cx, &[(0x10, "thiscall3")])?;
         let palette = place_bytes(cx, &d(palette))?;
         for k in 0..8 {

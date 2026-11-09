@@ -12,6 +12,8 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         name: "advisors_draw",
         blocks: &[0x0049D918, 0x0049D956, 0x0049D963, 0x0049D967, 0x0049D976, 0x0049D98F, 0x0049D997, 0x0049D9B0],
         reason: "the tiled background of a screen past the six: the form's current screen (0x2510) is set only to 0 (0x0049df72, 0x004fb912), to 4 (0x0051fda8), to F1 to F6's and a tab's 0 to 5 (0x0049d330, 0x0049d640), and to advisors_open's argument, which every call passes as 0 to 5 (0x004e0a96 to 0x004e0b1d, constants; 0x00555d91, a stored index it tests below 6)",
+    },
+    Unreachable {
         name: "wonders_screen_draw_row",
         blocks: &[0x005D1087],
         reason: "the walk over an empty city list: its only two callers (0x005d0be5, 0x005d0c56, both in wonders_screen_fill) call it after player_has_wonder (0x0055a530: its wonder's city is within the list and in a slot) or player_building_wonder (a city of the list builds it) answered true, and nothing between removes a city",
@@ -30,9 +32,13 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         name: "wonders_screen_draw",
         blocks: &[0x005D0953, 0x005D096C],
         reason: "the null branches of MSVC's cast of `this` to its surface: the method is reached only through the vtable at 0x0066ff98, which the constructor (0x005d0369) stores in the screen, so `this` is never null",
+    },
+    Unreachable {
         name: "domestic_advisor_draw_icons",
         blocks: &[0x005206CF, 0x005206F4, 0x00520719, 0x0052073E, 0x00520763, 0x00520788, 0x005207AD, 0x005207D2, 0x005207F7, 0x0052081C, 0x00520841],
         reason: "each sprite's call first tests this for null, to get the surface inside it: the only caller is domestic_advisor_paint (0x0051f772), a slot of the screen's vtable, which passes its own this, a member of the global advisors' form",
+    },
+    Unreachable {
         name: "trade_paint",
         blocks: &[0x005AB89F, 0x005AB8D0, 0x005AB8E0],
         reason: "its surface's and the advisors' jgl surface are never null at a paint but where jgl failed to make them: paint runs only from window_open and window_refresh, of a form window_create made, whose surface_init sets them before any open (the advisors' at 0x0049dba1, the screens' by window_set_rect at 0x0049dc4a, at the same fixed sizes), independent of the art, and leaves one null only where jgl's create fails in surface_init, whose result those callers ignore, which the art does not enter and no game state decides; these states hold allocations (common.rs, hold_allocations), and jgl's create has no stub that fails here",

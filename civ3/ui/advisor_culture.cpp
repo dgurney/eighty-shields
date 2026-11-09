@@ -11,9 +11,9 @@
 
 #include <array>
 
-CIV3_RECOMPILED(advisor_left_down);
-CIV3_RECOMPILED(advisor_mouse_move);
-CIV3_RECOMPILED(advisor_draw_frame);
+CIV3_HAND_WRITTEN(advisor_click);
+CIV3_HAND_WRITTEN(advisor_mouse_move);
+CIV3_HAND_WRITTEN(advisor_draw);
 CIV3_RECOMPILED(aerial_view_open);
 CIV3_RECOMPILED(building_text_kind);
 CIV3_RECOMPILED(city_form_building_icon);
@@ -232,7 +232,7 @@ void culture_advisor_init(rc::Cpu& c, Form self) {
 	rc::wr32(c.mem, a + top_at, 0);
 	set_field(c, self, selected_at, -1);
 	direct<button_create>(c, close, gaddr<const char>(0), 0x17, 0x3b8, 0x2ce, 0x48, 0x30, gaddr<void>(a), 0u);
-	for (uint32_t k = 0; k < 3; ++k) close.images()[k] = globals::advisor_close_images + 0x2c * k;
+	for (uint32_t k = 0; k < 3; ++k) close.images()[k] = globals::advisor_close_sprites + 0x2c * k;
 	temp_clear(c);
 	temp_append_at(c, call_method(c, civ3_text_buffer_check_ptr, globals::text_buffer, {rd(c, rd(c, globals::text_labels) + 0x6f0)}));
 	call_method(c, civ3_button_set_tooltip, close.addr, {temp});
@@ -306,7 +306,7 @@ void culture_advisor_paint(rc::Cpu& c, Form self) {
 	direct<culture_advisor_draw_total>(c, self);
 	direct<culture_advisor_draw_cities>(c, self);
 	direct<culture_advisor_draw_buildings>(c, self);
-	call_method(c, civ3_advisor_draw_frame, self.addr);
+	call_method(c, civ3_advisor_draw, self.addr);
 }
 
 void culture_advisor_draw_titles(rc::Cpu& c, Form self) {
@@ -597,7 +597,7 @@ void culture_advisor_draw_map(rc::Cpu& c, Form self, bool redraw, int32_t x, int
 }
 
 void culture_advisor_left_down(rc::Cpu& c, Form self, int32_t x, int32_t y) {
-	call_method(c, civ3_advisor_left_down, self.addr, {u32(x), u32(y)});
+	call_method(c, civ3_advisor_click, self.addr, {u32(x), u32(y)});
 	const bool shift = (call_import(c, imports::GetAsyncKeyState, {0x10}) >> 8 & 0xff) != 0;
 	direct<culture_advisor_header_click>(c, self, x, y, shift);
 	const int32_t id = region_id_at(c, self, x, y);
@@ -631,9 +631,9 @@ void culture_advisor_right_up(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 	if (id == -1) return;
 	if (id < static_cast<int32_t>(rows)) {
 		// A city: to the domestic advisor, if the one shown closes.
-		const uint32_t current = globals::advisors + AdvisorsFormFields::current;
+		const uint32_t current = globals::advisors + offsetof(AdvisorsFormLayout, current);
 		if (slot(c, self, id) == -1 || !rd(c, current)) return;
-		const Form advisors(c, globals::advisors);
+		const AdvisorsForm advisors(c, globals::advisors);
 		if (!direct<advisors_can_close>(c, advisors)) return;
 		rc::wr32(c.mem, current, 0);
 		if (!call_method(c, civ3_window_shown, advisors.addr)) return;

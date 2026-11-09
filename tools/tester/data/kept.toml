@@ -69,11 +69,11 @@ advisor_poll = { frame = [], registers = [] }
 advisor_poll_jump = { frame = [], registers = [] }
 advisor_quip = { frame = [], registers = [] }
 advisor_reset = { frame = [], registers = [] }
+advisor_say_snippet = { frame = [], registers = [] }
 advisor_shows_itself = { frame = [], registers = [] }
 advisor_surface_delete = { frame = [], registers = [] }
 advisor_word = { frame = [], registers = [] }
 advisors_button = { frame = [], registers = [] }
-advisor_say_snippet = { frame = [], registers = [] }
 advisors_can_close = { frame = [], registers = [] }
 advisors_close = { frame = [], registers = [] }
 advisors_delete = { frame = [], registers = [] }
@@ -1104,8 +1104,8 @@ movie_player_delete = { frame = [], registers = [] }
 movie_player_destruct = { frame = [], registers = [] }
 movie_player_frame = { frame = [], registers = [] }
 movie_player_play = { frame = [], registers = [] }
-mp_send_spaceship_choice = { frame = [], registers = [] }
 mp_send_goals = { frame = [], registers = [] }
+mp_send_spaceship_choice = { frame = [], registers = [] }
 name_list_add_first = { frame = [], registers = [] }
 name_list_construct = { frame = [], registers = [] }
 name_list_fill_item = { frame = [], registers = [] }

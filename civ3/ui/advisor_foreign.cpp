@@ -70,13 +70,13 @@ CIV3_RECOMPILED(player_trade_route_to);
 CIV3_RECOMPILED(popup_reset_text);
 CIV3_RECOMPILED(foreign_advice_text);
 CIV3_RECOMPILED(player_text_color);
-CIV3_RECOMPILED(text_fit_case);
+CIV3_RECOMPILED(text_spread);
 CIV3_RECOMPILED(deal_item_text);
-CIV3_RECOMPILED(advisor_form_on_move);
-CIV3_RECOMPILED(advisor_form_on_left);
-CIV3_RECOMPILED(advisor_form_draw_frame);
-CIV3_RECOMPILED(advisor_form_poll);
-CIV3_RECOMPILED(advisors_on_move);
+CIV3_HAND_WRITTEN(advisor_mouse_move);
+CIV3_HAND_WRITTEN(advisor_click);
+CIV3_HAND_WRITTEN(advisor_draw);
+CIV3_HAND_WRITTEN(advisor_poll);
+CIV3_HAND_WRITTEN(advisors_hover_tabs);
 CIV3_RECOMPILED(foreign_advisor_destruct);
 
 namespace civ3::ui {
@@ -742,7 +742,7 @@ void foreign_advisor_draw_title(rc::Cpu& c, uint32_t self) {
 	set(c, temp, self + S::text_title);
 	static constexpr int32_t rect[] = {0xf7, 0x15, 0x309, 0x2f};
 	for (uint32_t k = 0; k < 4; ++k) rc::wr32(c.mem, box + 4 * k, u32(rect[k]));
-	call_at(c, depth, civ3_text_fit_case, {temp, 0x104, 0x20, 2});
+	call_at(c, depth, civ3_text_spread, {temp, 0x104, 0x20, 2});
 	const uint32_t art = rc::rd32(c.mem, globals::advisor_background + 4);
 	const uint32_t width = art ? virtual_at(c, depth, art, 0xd8) : 0;
 	method_at(c, depth, civ3_surface_copy_same_area, globals::advisor_background, {surface, 0, 0x15, width, 0x2f - 0x15});
@@ -847,7 +847,7 @@ void foreign_advisor_draw(rc::Cpu& c, uint32_t self) {
 	else
 		direct<foreign_advisor_draw_deals_panel>(c, self);
 	direct<foreign_advisor_draw_buttons>(c, self);
-	call_method(c, civ3_advisor_form_draw_frame, self);
+	call_method(c, civ3_advisor_draw, self);
 }
 
 int32_t foreign_advisor_poll(rc::Cpu& c, uint32_t self) {
@@ -864,7 +864,7 @@ int32_t foreign_advisor_poll(rc::Cpu& c, uint32_t self) {
 	};
 	for (uint32_t k = 0; k < 6; ++k) changed(S::box_war + 0x694 * k, 0x600 + k);
 	for (uint32_t k = 0; k < 3; ++k) changed(S::box_trading + 0x694 * k, 0x606 + k);
-	call_method(c, civ3_advisor_form_poll, self);
+	call_method(c, civ3_advisor_poll, self);
 	return 1;
 }
 
@@ -891,7 +891,7 @@ void foreign_advisor_scrolled(rc::Cpu& c, uint32_t self, int32_t, int32_t positi
 }
 
 void foreign_advisor_on_move(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
-	call_method(c, civ3_advisor_form_on_move, self, {u32(x), u32(y)});
+	call_method(c, civ3_advisor_mouse_move, self, {u32(x), u32(y)});
 	bool over_tab = false, over_leader = false;
 	const bool cursors = (the_game(c).preferences() & 0x80000) != 0;
 	const auto refresh = [&] { call_virtual(c, self, Window::refresh); };
@@ -968,7 +968,7 @@ void foreign_advisor_on_move(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 		refresh();
 	}
 	if (!over_leader) std::memset(ptr(c, self + S::spoken), 0, 8);
-	if (!static_cast<uint8_t>(call_method(c, civ3_advisors_on_move, globals::advisors, {u32(x), u32(y)})) && !over_leader) call(c, civ3_tooltip_hide);
+	if (!static_cast<uint8_t>(call_method(c, civ3_advisors_hover_tabs, globals::advisors, {u32(x), u32(y)})) && !over_leader) call(c, civ3_tooltip_hide);
 }
 
 void foreign_advisor_reset(rc::Cpu& c, uint32_t self) {
@@ -1020,7 +1020,7 @@ void foreign_advisor_reset(rc::Cpu& c, uint32_t self) {
 	for (uint32_t k = 0; k < 0x20; ++k) dword(0x3758 + 4 * k, -1);
 	const Button button(c, self + S::close_button);
 	direct<button_create>(c, button, gaddr<const char>(0), 0x17, 0x3b8, 0x2ce, 0x48, 0x30, gaddr<void>(self), 0u);
-	for (uint32_t k = 0; k < 3; ++k) button.images()[k] = globals::foreign_close_sprites + 0x2c * k;
+	for (uint32_t k = 0; k < 3; ++k) button.images()[k] = globals::advisor_close_sprites + 0x2c * k;
 	set(c, globals::temp_str, label(c, 0, 0x6f0));
 	direct<button_set_tooltip>(c, button, gaddr<const char>(globals::temp_str));
 	call_virtual(c, button.addr, Window::close);
@@ -1099,7 +1099,7 @@ void foreign_advisor_on_left(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 	};
 	mark(S::box_all, 1);
 	mark(S::box_none, 0);
-	call_method(c, civ3_advisor_form_on_left, self, {u32(x), u32(y)});
+	call_method(c, civ3_advisor_click, self, {u32(x), u32(y)});
 	call_virtual(c, self, Window::refresh);
 	call_virtual(c, self, 0x128);
 }

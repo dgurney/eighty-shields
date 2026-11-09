@@ -51,7 +51,7 @@ namespace ui {
 void advisors_refresh(rc::Cpu& c, AdvisorsForm self);
 
 // Whether the screen shown agrees to close; it is closed if so, and the
-// map told to redraw (the global advisors_redraw).
+// map told to redraw (the global map_redraw).
 bool advisors_can_close(rc::Cpu& c, AdvisorsForm self);
 
 // A poll of the window (slot 0x118): the network's, then the screen's,

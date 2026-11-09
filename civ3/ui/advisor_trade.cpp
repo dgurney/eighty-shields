@@ -32,10 +32,10 @@ CIV3_HAND_WRITTEN(surface_set_style0);
 CIV3_HAND_WRITTEN(surface_text_width);
 CIV3_HAND_WRITTEN(tooltip_hide);
 CIV3_HAND_WRITTEN(window_set_cursor);
-CIV3_RECOMPILED(advisor_click);
-CIV3_RECOMPILED(advisor_draw_chrome);
-CIV3_RECOMPILED(advisor_hover);
-CIV3_RECOMPILED(advisors_hover);
+CIV3_HAND_WRITTEN(advisor_click);
+CIV3_HAND_WRITTEN(advisor_draw);
+CIV3_HAND_WRITTEN(advisor_mouse_move);
+CIV3_HAND_WRITTEN(advisors_hover_tabs);
 CIV3_RECOMPILED(city_reaches_capital);
 CIV3_RECOMPILED(font_get);
 CIV3_RECOMPILED(map_resource_sprite);
@@ -45,7 +45,7 @@ CIV3_RECOMPILED(player_count_resource_spare);
 CIV3_RECOMPILED(player_trade_route_to);
 CIV3_RECOMPILED(player_uses_received_resource);
 CIV3_RECOMPILED(popup_reset_list);
-CIV3_RECOMPILED(spread_text);
+CIV3_RECOMPILED(text_spread);
 CIV3_RECOMPILED(trade_count_no_route);
 CIV3_RECOMPILED(trade_count_routed);
 CIV3_RECOMPILED(trade_destruct);
@@ -276,7 +276,7 @@ void trade_paint(rc::Cpu& c, uint32_t self) {
 	trade_draw_unconnected(c, self);
 	trade_draw_civs(c, self);
 	trade_arrange(c, self);
-	call_method(c, civ3_advisor_draw_chrome, self);
+	call_method(c, civ3_advisor_draw, self);
 }
 
 void trade_draw_heading(rc::Cpu& c, uint32_t self) {
@@ -293,7 +293,7 @@ void trade_draw_heading(rc::Cpu& c, uint32_t self) {
 	rc::wr32(c.mem, rect + 4, 0x15);
 	rc::wr32(c.mem, rect + 8, 0x309);
 	rc::wr32(c.mem, rect + 0xc, 0x2f);
-	call_at(c, depth, civ3_spread_text, {temp(), 0x104, 0x20, 2});
+	call_at(c, depth, civ3_text_spread, {temp(), 0x104, 0x20, 2});
 	const uint32_t back = globals::advisors + Form::surface_at, picture = rd(c, back + 4);
 	const uint32_t w = picture ? virtual_at(c, depth, picture, 0xd8) : 0;
 	method_at(c, depth, civ3_surface_copy_same_area, back, {surface_of(self), 0, 0x15, w, 0x1a});
@@ -589,11 +589,11 @@ void trade_draw_civ(rc::Cpu& c, uint32_t self, uint32_t box, int32_t other) {
 }
 
 void trade_move(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
-	call_method(c, civ3_advisor_hover, self, {u32(x), u32(y)});
+	call_method(c, civ3_advisor_mouse_move, self, {u32(x), u32(y)});
 	const bool said = explain(c, self, x, y, 0);
 	if (!said)
 		for (uint32_t k = 0; k < 7; ++k) rc::wr32(c.mem, self + F::hover + k * 4, ~0u);
-	const bool taken = static_cast<uint8_t>(call_method(c, civ3_advisors_hover, globals::advisors, {u32(x), u32(y)})) != 0;
+	const bool taken = static_cast<uint8_t>(call_method(c, civ3_advisors_hover_tabs, globals::advisors, {u32(x), u32(y)})) != 0;
 	if (taken || said) return;
 	call(c, civ3_tooltip_hide);
 	if (!rc::rd8(c.mem, self + F::cursor_set)) return;

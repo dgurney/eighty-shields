@@ -14,10 +14,10 @@
 #include <cstring>
 #include <string>
 
-CIV3_RECOMPILED(advisor_left_down);
-CIV3_RECOMPILED(advisor_mouse_move);
-CIV3_RECOMPILED(advisor_draw_frame);
-CIV3_RECOMPILED(advisors_hover_tabs);
+CIV3_HAND_WRITTEN(advisor_click);
+CIV3_HAND_WRITTEN(advisor_mouse_move);
+CIV3_HAND_WRITTEN(advisor_draw);
+CIV3_HAND_WRITTEN(advisors_hover_tabs);
 CIV3_RECOMPILED(city_citizen_right_click);
 CIV3_RECOMPILED(city_citizen_set_tip);
 CIV3_RECOMPILED(city_citizen_left_click);
@@ -26,7 +26,7 @@ CIV3_RECOMPILED(civilopedia_open);
 CIV3_RECOMPILED(domestic_advisor_arrange);
 CIV3_RECOMPILED(date_before);
 CIV3_RECOMPILED(domestic_advisor_destruct);
-CIV3_RECOMPILED(player_cities_taxes);
+CIV3_RECOMPILED(player_gnp);
 CIV3_RECOMPILED(player_total_income);
 CIV3_RECOMPILED(player_research_name);
 CIV3_RECOMPILED(player_research_turns_text);
@@ -323,12 +323,12 @@ void domestic_advisor_paint(rc::Cpu& c, Form self) {
 		direct<domestic_advisor_draw_sliders>(c, self);
 		direct<domestic_advisor_draw_income>(c, self);
 	}
-	call_method(c, civ3_advisor_draw_frame, self.addr);
+	call_method(c, civ3_advisor_draw, self.addr);
 	call_method(c, civ3_domestic_advisor_update_scroll, self.addr);
 }
 
 void domestic_advisor_left_down(rc::Cpu& c, Form self, int32_t x, int32_t y) {
-	call_method(c, civ3_advisor_left_down, self.addr, {u32(x), u32(y)});
+	call_method(c, civ3_advisor_click, self.addr, {u32(x), u32(y)});
 	rc::wr16(c.mem, self.addr + dragging_at, 0);
 	if (in_box(c, self, government_box_at, x, y)) {
 		const uint32_t government = rd(c, player_of(c, globals::players_government));
@@ -402,9 +402,9 @@ void domestic_advisor_right_up(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 		if (!chosen) continue;
 		// To the cultural advisor, on that city.
 		direct<culture_advisor_select_city>(c, Form(c, globals::culture_advisor_state), chosen);
-		const uint32_t current = globals::advisors + AdvisorsFormFields::current;
+		const uint32_t current = globals::advisors + offsetof(AdvisorsFormLayout, current);
 		if (rd(c, current) == 4) continue;
-		const Form advisors(c, globals::advisors);
+		const AdvisorsForm advisors(c, globals::advisors);
 		if (!direct<advisors_can_close>(c, advisors)) continue;
 		rc::wr32(c.mem, current, 4);
 		if (!call_method(c, civ3_window_shown, advisors.addr)) continue;
@@ -916,7 +916,7 @@ void domestic_advisor_draw_income(rc::Cpu& c, Form self) {
 	uint32_t f = font(c, 0xc);
 	style_black(c, surface);
 	temp_clear(c);
-	gold_line(0x6bc, f, 0x64, s32(call_method(c, civ3_player_cities_taxes, player)));
+	gold_line(0x6bc, f, 0x64, s32(call_method(c, civ3_player_gnp, player)));
 	int32_t y = height(f) * 2 + 0x62;
 	gold_line(0x8c4, f, y, s32(call_method(c, civ3_player_cities_gold, player)));
 	y += height(f) * 2 - 2;

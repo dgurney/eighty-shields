@@ -40,7 +40,7 @@ CIV3_RECOMPILED(opengl_set_opacity);
 CIV3_RECOMPILED(opengl_set_color);
 CIV3_RECOMPILED(opengl_set_line_width);
 CIV3_RECOMPILED(opengl_draw_line);
-CIV3_RECOMPILED(text_fit_in_width);
+CIV3_RECOMPILED(text_spread);
 CIV3_RECOMPILED(demographics_destruct);
 CIV3_HAND_WRITTEN(cursor_refresh);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
@@ -426,14 +426,14 @@ void demographics_draw_headings(rc::Cpu& c, D self) {
 	const auto heading = [&](uint32_t text, uint32_t x) {
 		rc::wr8(c.mem, temp, 0);
 		copy_str(c, temp, text);
-		call(c, civ3_text_fit_in_width, {temp, 0x104, 0x20, 2});
+		call(c, civ3_text_spread, {temp, 0x104, 0x20, 2});
 		call_method(c, civ3_surface_draw_text, surface, {temp, x, 0x23, static_cast<uint32_t>(std::strlen(ptr(c, temp)))});
 	};
 	heading(label(D::top_cities), 0x7a);
 	heading(label(D::title), 0x240);
 	const Button exit = self.exit();
 	direct<button_create>(c, exit, gaddr<const char>(0), 0, 0x3b8, 0x2ce, 0x48, 0x30, gaddr<void>(self.addr), 0u);
-	for (uint32_t k = 0; k < 3; ++k) exit.images()[k] = globals::demographics_exit_sprites + 0x2c * k;
+	for (uint32_t k = 0; k < 3; ++k) exit.images()[k] = globals::advisor_close_sprites + 0x2c * k;
 	rc::wr8(c.mem, temp, 0);
 	copy_str(c, temp, call_method(c, civ3_text_buffer_check_ptr, globals::text_buffer,
 	                              {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + label_exit)}));

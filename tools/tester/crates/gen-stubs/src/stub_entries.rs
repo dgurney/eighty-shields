@@ -34,9 +34,9 @@ pub const ENGINE_WINDOW_PARTS: &[(i64, &str)] = &[
 // engine_surface_text.rs's.
 pub const ADVISOR_TREE_TRADE: &[(i64, &str)] = &[
     (0x0049dfc0, "advisor_click"),
-    (0x0049e050, "advisor_hover"),
-    (0x0049e430, "advisors_hover"),
-    (0x0049e0f0, "advisor_draw_chrome"),
+    (0x0049e050, "advisor_mouse_move"),
+    (0x0049e430, "advisors_hover_tabs"),
+    (0x0049e0f0, "advisor_draw"),
     (0x0042b520, "advisor_say_key"),
     (0x005a8410, "tech_tree_draw_box"),
     (0x005a71a0, "tech_tree_sync_rows"),
@@ -44,7 +44,7 @@ pub const ADVISOR_TREE_TRADE: &[(i64, &str)] = &[
     (0x005a91f0, "tech_tree_hit"),
     (0x005a9ef0, "tech_tree_construct"),
     (0x005aa0e0, "tech_tree_destruct"),
-    (0x0047b490, "mp_send_message"),
+    (0x0047b490, "mp_message_send"),
     (0x005adb20, "trade_explain_received"),
     (0x005ae060, "trade_explain_spare"),
     (0x005ae460, "trade_explain_unused"),

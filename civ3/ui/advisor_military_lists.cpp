@@ -9,9 +9,9 @@
 #include "civ3/ui/advisor_military.h"
 #include "civ3/ui/advisor_military_text.h"
 
-CIV3_RECOMPILED(advisors_draw_common);
+CIV3_HAND_WRITTEN(advisor_draw);
 CIV3_RECOMPILED(military_advisor_arrange);
-CIV3_RECOMPILED(rgb_color);
+CIV3_RECOMPILED(color_from_rgb);
 CIV3_HAND_WRITTEN(form_clear);
 CIV3_HAND_WRITTEN(opengl_init);
 CIV3_HAND_WRITTEN(play_sound_effect);
@@ -266,7 +266,7 @@ void military_advisor_draw(rc::Cpu& c, uint32_t self) {
 	const auto refused = [&] {
 		map(false, -1, -1);
 		get_font(c, depth, 0x14);
-		set_style(c, depth, surface, call_at(c, depth, civ3_rgb_color, {0xed, 0x1c, 0x24}));
+		set_style(c, depth, surface, call_at(c, depth, civ3_color_from_rgb, {0xed, 0x1c, 0x24}));
 		say_hidden();
 	};
 	if (unit) {
@@ -311,7 +311,7 @@ void military_advisor_draw(rc::Cpu& c, uint32_t self) {
 		direct_at<military_advisor_list_by_type>(c, depth, self, shown);
 	}
 	call_method(c, civ3_military_advisor_arrange, self);
-	call_method(c, civ3_advisors_draw_common, self);
+	call_method(c, civ3_advisor_draw, self);
 }
 
 } // namespace civ3::ui

@@ -248,7 +248,7 @@ pub fn advisors_window(cx: &mut Cx) -> R<()> {
     for k in 0..8 {
         cx.st.write(window + 0x574 + 4 * k, &d(if k == current { at } else { 0 }));
     }
-    cx.st.write(cx.places["advisors_redraw"], &[0]);
+    cx.st.write(cx.places["map_redraw"], &[0]);
     Ok(())
 }
 

@@ -11,9 +11,9 @@
 #include "civ3/ui/advisor_military_text.h"
 #include "civ3/ui/advisors_form.h"
 
-CIV3_RECOMPILED(advisors_left_down_common);
-CIV3_RECOMPILED(advisors_mouse_move_common);
-CIV3_RECOMPILED(advisors_tooltip_at);
+CIV3_HAND_WRITTEN(advisor_click);
+CIV3_HAND_WRITTEN(advisor_mouse_move);
+CIV3_HAND_WRITTEN(advisors_hover_tabs);
 CIV3_RECOMPILED(city_zoom_to);
 CIV3_HAND_WRITTEN(civilopedia_link);
 CIV3_HAND_WRITTEN(civilopedia_open);
@@ -108,7 +108,7 @@ void reset_table(rc::Cpu& c, uint32_t depth, uint32_t rows, uint32_t row, bool c
 
 void close_advisors(rc::Cpu& c, uint32_t depth) {
 	const uint32_t form = globals::advisors;
-	if (method_at(c, depth, civ3_window_shown, form) && direct_at<advisors_can_close>(c, depth, Form(c, form))) {
+	if (method_at(c, depth, civ3_window_shown, form) && direct_at<advisors_can_close>(c, depth, AdvisorsForm(c, form))) {
 		virtual_at(c, depth, form, 0x114);
 		method_at(c, depth, civ3_window_close, form);
 	}
@@ -216,7 +216,7 @@ void military_advisor_mouse_move(rc::Cpu& c, uint32_t self, int32_t x, int32_t y
 			refresh();
 		}
 	};
-	method_at(c, depth, civ3_advisors_mouse_move_common, self, {u32(x), u32(y)});
+	method_at(c, depth, civ3_advisor_mouse_move, self, {u32(x), u32(y)});
 	pointed = -1;
 	// The original leaves the unit and the city at 0 before its calls.
 	rc::wr32(c.mem, unit_at, 0);
@@ -284,7 +284,7 @@ void military_advisor_mouse_move(rc::Cpu& c, uint32_t self, int32_t x, int32_t y
 		rc::wr32(c.mem, self + 0x35bc, city);
 		refresh();
 	}
-	method_at(c, depth, civ3_advisors_tooltip_at, globals::advisors, {u32(x), u32(y)});
+	method_at(c, depth, civ3_advisors_hover_tabs, globals::advisors, {u32(x), u32(y)});
 }
 
 void military_advisor_choose_player(rc::Cpu& c, uint32_t self) {
@@ -486,7 +486,7 @@ void military_advisor_left_click(rc::Cpu& c, uint32_t self, int32_t x, int32_t y
 	const uint32_t unit_at = c.esp - 8, city_at = c.esp - 4, region_at = c.esp + 8;
 	rc::wr32(c.mem, unit_at, 0);
 	rc::wr32(c.mem, city_at, 0);
-	method_at(c, depth, civ3_advisors_left_down_common, self, {u32(x), u32(y)});
+	method_at(c, depth, civ3_advisor_click, self, {u32(x), u32(y)});
 	const auto refresh = [&] { virtual_at(c, depth, self, Window::refresh); };
 	const auto field = [&](uint32_t at) { return i32(c, self + at); };
 	// The leaders' panel: the map centred on each of the player's leaders.
@@ -673,7 +673,7 @@ void military_advisor_reset(rc::Cpu& c, uint32_t self) {
 	put(0x27f00, globals::list_bar_sprite);
 	const uint32_t button = self + 0x3604;
 	method_at(c, depth, civ3_button_create, button, {0, 0x17, 0x3b8, 0x2ce, 0x48, 0x30, self, 0});
-	for (uint32_t k = 0; k < 3; ++k) rc::wr32(c.mem, button + 0x654 + 4 * k, globals::military_button_sprites + 0x2c * k);
+	for (uint32_t k = 0; k < 3; ++k) rc::wr32(c.mem, button + 0x654 + 4 * k, globals::advisor_close_sprites + 0x2c * k);
 	text_clear(c);
 	text_add(c, method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer, {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + 0x6f0)}));
 	method_at(c, depth, civ3_button_set_tooltip, button, {temp});

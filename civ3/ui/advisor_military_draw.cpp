@@ -10,12 +10,12 @@
 
 #include <cstring>
 
-CIV3_RECOMPILED(rgb_color);
-CIV3_RECOMPILED(text_center_pad);
+CIV3_RECOMPILED(color_from_rgb);
+CIV3_RECOMPILED(text_spread);
 CIV3_HAND_WRITTEN(surface_copy_same_area);
 CIV3_HAND_WRITTEN(surface_copy_area);
 CIV3_RECOMPILED(unit_is_leader);
-CIV3_RECOMPILED(navigator_tile_to_pixel);
+CIV3_RECOMPILED(map_wrapped_offset);
 CIV3_HAND_WRITTEN(opengl_set_opacity);
 CIV3_HAND_WRITTEN(opengl_set_line_width);
 CIV3_HAND_WRITTEN(opengl_set_color);
@@ -138,7 +138,7 @@ void military_advisor_draw_tabs(rc::Cpu& c, uint32_t self) {
 	in_rect(0xffa8);
 	tab(!theirs_by_city(), 3);
 	direct_at<military_draw_text_in>(c, depth, surface, font, temp, self + 0xffc8);
-	set_style(c, depth, surface, call_at(c, depth, civ3_rgb_color, {0, 0, 0}));
+	set_style(c, depth, surface, call_at(c, depth, civ3_color_from_rgb, {0, 0, 0}));
 }
 
 void military_advisor_draw_titles(rc::Cpu& c, uint32_t self) {
@@ -154,7 +154,7 @@ void military_advisor_draw_titles(rc::Cpu& c, uint32_t self) {
 	rc::wr32(c.mem, rect + 4, 0x15);
 	rc::wr32(c.mem, rect + 8, 0x309);
 	rc::wr32(c.mem, rect + 0xc, 0x2f);
-	call_at(c, depth, civ3_text_center_pad, {temp, 0x104, 0x20, 2});
+	call_at(c, depth, civ3_text_spread, {temp, 0x104, 0x20, 2});
 	const uint32_t width = method_at(c, depth, civ3_surface_width, globals::advisor_background);
 	method_at(c, depth, civ3_surface_copy_same_area, globals::advisor_background, {self ? surface : 0, 0, 0x15, width, 0x2f - 0x15});
 	method_at(c, depth, civ3_surface_draw_text_in_rect, surface, {temp, rect, text_length(c, temp)});
@@ -296,7 +296,7 @@ void military_advisor_draw_map(rc::Cpu& c, uint32_t self, bool redraw, int32_t x
 	method_at(c, depth, civ3_window_fill_rect, self, {l, t, w(), h(), back});
 	method_at(c, depth, civ3_surface_copy_area, map + 0x858, {surface, 0, 0, l, t, w(), h()});
 	if (x >= 0 || y >= 0) {
-		call_at(c, depth, civ3_navigator_tile_to_pixel, {u32(x), u32(y), map_x, map_y, w(), h()});
+		call_at(c, depth, civ3_map_wrapped_offset, {u32(x), u32(y), map_x, map_y, w(), h()});
 		const uint32_t gl = globals::opengl_renderer;
 		method_at(c, depth, civ3_opengl_set_opacity, gl, {0xc0});
 		method_at(c, depth, civ3_opengl_set_line_width, gl, {1});

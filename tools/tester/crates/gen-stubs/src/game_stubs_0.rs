@@ -635,13 +635,13 @@ fn game_stubs_0_6(t: &mut Tables) {
     t.game("civilopedia_link", g(2, rl(&["ret 8"])).this().game());
     t.game("civilopedia_find_key", g(1, rl(&["ret 4"])).this().game());
     // The foreign advisor's base class and what it shows.
-    t.game("advisor_form_on_move", g(2, rl(&["ret 8"])).this().game());
-    t.game("advisor_form_on_left", g(2, rl(&["ret 8"])).this().game());
-    t.game("advisor_form_draw_frame", g(0, rl(&["ret"])).this().game());
-    t.game("advisor_form_poll", g(0, rl(&["ret"])).this().game());
-    t.game("advisors_on_move", g(2, rl(&["ret 8"])).this().game());
+    t.game("advisor_mouse_move", g(2, rl(&["ret 8"])).this().game());
+    t.game("advisor_click", g(2, rl(&["ret 8"])).this().game());
+    t.game("advisor_draw", g(0, rl(&["ret"])).this().game());
+    t.game("advisor_poll", g(0, rl(&["ret"])).this().game());
+    t.game("advisors_hover_tabs", g(2, rl(&["ret 8"])).this().game());
     t.game("player_text_color", g(0, rl(&["ret"])).this().game());
-    t.game("text_fit_case", g(4, rl(&["ret"])).game());
+    t.game("text_spread", g(4, rl(&["ret"])).game());
     t.game("deal_item_text", g(4, rl(&["ret 16"])).this().game());
     t.game("foreign_advisor_destruct", g(0, rl(&["ret"])).this().game());
     t.game("text_param_link", g(3, rl(&["ret"])).game());

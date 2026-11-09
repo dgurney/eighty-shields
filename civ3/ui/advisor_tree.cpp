@@ -68,15 +68,15 @@ CIV3_HAND_WRITTEN(window_refresh);
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(tech_tree_load_art);
 CIV3_HAND_WRITTEN(mp_send_goals);
-CIV3_RECOMPILED(mp_message_init);
-CIV3_RECOMPILED(mp_send_message);
+CIV3_RECOMPILED(mp_message_make);
+CIV3_RECOMPILED(mp_message_send);
 CIV3_HAND_WRITTEN(window_show_tip);
 CIV3_HAND_WRITTEN(sprintf);
-CIV3_RECOMPILED(advisor_click);
-CIV3_RECOMPILED(advisor_draw_chrome);
-CIV3_RECOMPILED(advisor_hover);
+CIV3_HAND_WRITTEN(advisor_click);
+CIV3_HAND_WRITTEN(advisor_draw);
+CIV3_HAND_WRITTEN(advisor_mouse_move);
 CIV3_RECOMPILED(advisor_say_key);
-CIV3_RECOMPILED(advisors_hover);
+CIV3_HAND_WRITTEN(advisors_hover_tabs);
 CIV3_RECOMPILED(color_from_rgb);
 CIV3_RECOMPILED(error_message);
 CIV3_RECOMPILED(font_get);
@@ -90,7 +90,7 @@ CIV3_RECOMPILED(player_leader_title);
 CIV3_RECOMPILED(player_research_turns_text);
 CIV3_RECOMPILED(player_set_research);
 CIV3_RECOMPILED(scenario_era_name);
-CIV3_RECOMPILED(spread_text);
+CIV3_RECOMPILED(text_spread);
 CIV3_RECOMPILED(tech_tree_count_rows);
 CIV3_RECOMPILED(tech_tree_destruct);
 CIV3_RECOMPILED(tech_tree_construct);
@@ -495,7 +495,7 @@ void tech_tree_paint(rc::Cpu& c, uint32_t self) {
 	}
 	for (uint32_t at = text; const uint8_t ch = rc::rd8(c.mem, at); ++at)
 		if (ch >= 'a' && ch <= 'z') rc::wr8(c.mem, at, static_cast<uint8_t>(ch - 0x20));
-	call_at(c, depth, civ3_spread_text, {text, 0x104, 0x20, 2});
+	call_at(c, depth, civ3_text_spread, {text, 0x104, 0x20, 2});
 	rect(heading, 0x15, 0x2f);
 	const uint32_t background = globals::advisors + advisors_surface;
 	const uint32_t back = rd(c, background + 4);
@@ -550,7 +550,7 @@ void tech_tree_paint(rc::Cpu& c, uint32_t self) {
 	}
 	if (method_at(c, depth, civ3_window_shown, self + F::next))
 		method_at(c, depth, civ3_sprite_draw, self + F::next_arrow, {surface, rd(c, self + 0x27c8) + 0x2a0, 0x2e4, 0});
-	method_at(c, depth, civ3_advisor_draw_chrome, self);
+	method_at(c, depth, civ3_advisor_draw, self);
 }
 
 int32_t tech_tree_key(rc::Cpu& c, uint32_t self, int32_t character, int32_t key) {
@@ -734,7 +734,7 @@ void tech_tree_describe(rc::Cpu& c, uint32_t self, int32_t tech) {
 }
 
 void tech_tree_move(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
-	call_method(c, civ3_advisor_hover, self, {u32(x), u32(y)});
+	call_method(c, civ3_advisor_mouse_move, self, {u32(x), u32(y)});
 	const auto hit = static_cast<int32_t>(call_method(c, civ3_tech_tree_hit, self, {u32(x), u32(y)}));
 	const auto mark = [&](int32_t tech, uint8_t on) {
 		rc::wr8(c.mem, rd(c, self + F::rows) + u32(tech) * R::size + R::hovered, on);
@@ -763,7 +763,7 @@ void tech_tree_move(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 		}
 		rc::wr32(c.mem, self + F::hovered, u32(hit));
 	}
-	call_method(c, civ3_advisors_hover, globals::advisors, {u32(x), u32(y)});
+	call_method(c, civ3_advisors_hover_tabs, globals::advisors, {u32(x), u32(y)});
 }
 
 void ring_remove_at(rc::Cpu& c, uint32_t at, int32_t index) {
@@ -847,14 +847,14 @@ void mp_send_goals(rc::Cpu& c, uint32_t self, int32_t p) {
 	constexpr uint32_t depth = 0x870, sent_depth = 0x860;
 	const uint32_t message = c.esp - 0x860;
 	const Ring ring = player(c, u32(p)).ring();
-	method_at(c, depth, civ3_mp_message_init, message, {0x14, 0x444, 0, 0});
+	method_at(c, depth, civ3_mp_message_make, message, {0x14, 0x444, 0, 0});
 	rc::wr32(c.mem, message + 0x30, u32(p));
 	rc::wr32(c.mem, message + 0x34, globals::ring_vtable);
 	rc::wr8(c.mem, message + 0x38, 1);
 	rc::wr32(c.mem, message + 0x3c, u32(ring.start()));
 	rc::wr32(c.mem, message + 0x40, u32(ring.count()));
 	std::memcpy(civ3::ptr(c, message + 0x44), civ3::ptr(c, ring.addr + offsetof(RingLayout, items)), 0x400);
-	if (rdi(c, self + 0x2060) > 2) call_at(c, sent_depth, civ3_mp_send_message, {0, message, 8});
+	if (rdi(c, self + 0x2060) > 2) call_at(c, sent_depth, civ3_mp_message_send, {0, message, 8});
 }
 
 int32_t tech_tree_advisor(rc::Cpu&, uint32_t) { return 5; }
