@@ -525,7 +525,7 @@ CIV3_RECOMPILED(form_clear);
 CIV3_HAND_WRITTEN(window_set_bounds);
 CIV3_RECOMPILED(button_create);
 CIV3_RECOMPILED(button_set_tooltip);
-CIV3_RECOMPILED(popup_reset_text);
+CIV3_RECOMPILED(scroll_bar_defaults_large);
 CIV3_HAND_WRITTEN(scroll_bar_create);
 CIV3_RECOMPILED(scroll_bar_set_range);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
@@ -616,7 +616,7 @@ CIV3_THISCALL(p_key_toggle, 0) {
 		}
 		preference_button(c, prefs.ok_button(), g::ok_button_sprites, 0, x + 0x3c0, y + 0x2da, prefs.addr, 0xb84);
 		preference_button(c, prefs.cancel_button(), g::close_button_sprites, -1, x + 0x3de, y + 0x2da, prefs.addr, 0x378);
-		civ3::call(c, civ3_popup_reset_text);
+		civ3::call(c, civ3_scroll_bar_defaults_large);
 		preference_slider(c, prefs.main_slider(), prefs, x + 0x104, y + 0x228, 2);
 		prefs.main_volume() = static_cast<double>(static_cast<int32_t>(rd(c, g::main_volume)));
 		civ3::call_method(c, civ3_scroll_bar_set_position, prefs.main_slider().addr,

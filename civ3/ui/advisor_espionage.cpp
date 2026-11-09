@@ -50,7 +50,7 @@ CIV3_RECOMPILED(play_sound_effect);
 CIV3_RECOMPILED(font_get);
 CIV3_RECOMPILED(message_log_add);
 CIV3_RECOMPILED(close_popups);
-CIV3_RECOMPILED(popup_reset_text);
+CIV3_RECOMPILED(scroll_bar_defaults_large);
 CIV3_RECOMPILED(player_civ_formal_name);
 CIV3_RECOMPILED(format_text);
 CIV3_RECOMPILED(count_bits);
@@ -245,7 +245,7 @@ void espionage_screen_setup(rc::Cpu& c, uint32_t self, int32_t row) {
 	for (const uint32_t at : {S::target, S::mission, S::level}) rc::wr32(c.mem, self + at, ~0u);
 	rc::wr32(c.mem, self + S::agent, u32(selected == -1 ? -1 : first_agent(c, depth)));
 	rc::wr32(c.mem, self + S::city_count, 0);
-	call_at(c, depth, civ3_popup_reset_text);
+	call_at(c, depth, civ3_scroll_bar_defaults_large);
 	rc::wr32(c.mem, self + S::first_city, 0);
 	method_at(c, depth, civ3_scroll_bar_create, self + S::cities_bar, {u32(x0 + 0x3d1), u32(y0 + 0x6a), 0x14, 0x138, self, 1, 0});
 	if (count.get()) count_cities(c, depth, self);

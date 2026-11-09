@@ -48,8 +48,8 @@ CIV3_HAND_WRITTEN(picker_add);
 CIV3_HAND_WRITTEN(picker_select);
 CIV3_HAND_WRITTEN(picker_destruct);
 CIV3_RECOMPILED(text_param_list);
-CIV3_RECOMPILED(popup_reset_list);
-CIV3_RECOMPILED(popup_reset_text);
+CIV3_RECOMPILED(scroll_bar_defaults_small);
+CIV3_RECOMPILED(scroll_bar_defaults_large);
 CIV3_RECOMPILED(tech_picture);
 CIV3_HAND_WRITTEN(popup_picture_set);
 CIV3_RECOMPILED(popup_show);
@@ -415,7 +415,7 @@ int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached_arg) {
 	Field<uint32_t>(c.mem, list) = globals::picker_vtable;
 	const auto multiplayer_at = [&] { return static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) != 0; };
 	const auto text_param = [&](uint32_t i, uint32_t text) { call_at(c, depth, civ3_text_param_string, {i, text, ~0u, ~0u}); };
-	if (human(c, p) && Field<uint8_t>(c.mem, globals::popups_off) == 0 && !multiplayer_at()) {
+	if (human(c, p) && Field<uint8_t>(c.mem, globals::diplomacy_form_open) == 0 && !multiplayer_at()) {
 		const uint32_t popup = call_at(c, depth, civ3_get_popup_form);
 		int32_t reached = 0;
 		if (goal_reached) {
@@ -467,7 +467,7 @@ int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached_arg) {
 			method_at(c, depth, civ3_picker_set_parent, list, {globals::main_screen});
 			method_at(c, depth, civ3_picker_add, list, {globals::temp_str, link(chosen)});
 			method_at(c, depth, civ3_picker_select, list, {link(chosen)});
-			call_at(c, depth, civ3_popup_reset_list);
+			call_at(c, depth, civ3_scroll_bar_defaults_small);
 			call_at(c, depth, civ3_text_param_list, {0, list, link(chosen)});
 			for (int32_t t = 0; t < tech_count(c); ++t) {
 				if (t == chosen || !researchable(c, p, t)) continue;
@@ -482,7 +482,7 @@ int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached_arg) {
 				method_at(c, depth, civ3_popup_picture_set, popup + Popup::image_at, {picture, 0, u32(t)});
 			};
 			const auto popup_text = [&](uint32_t key) {
-				call_at(c, depth, civ3_popup_reset_text);
+				call_at(c, depth, civ3_scroll_bar_defaults_large);
 				virtual_at(c, depth, popup, Popup::text_slot, {globals::script_path, key, ~0u, 0, 0, 0});
 			};
 			if (goal_reached) {
@@ -492,7 +492,7 @@ int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached_arg) {
 			} else if (p.unknown_ac()) {
 				const uint32_t first = p.unknown_ad().addr, second = first + 0x20;
 				const int32_t gift = p.unknown_f0();
-				call_at(c, depth, civ3_popup_reset_text);
+				call_at(c, depth, civ3_scroll_bar_defaults_large);
 				text_param(2, first);
 				if (rc::rd8(c.mem, second)) {
 					text_param(3, second);

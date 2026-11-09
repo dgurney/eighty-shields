@@ -557,7 +557,7 @@ void tech_to_make_up(Cpu& c, Player p, int32_t q, gaddr<int32_t> tech, gaddr<int
 	for (int32_t t = 0; t < Field<int32_t>(c.mem, globals::scenario_tech_count); ++t) {
 		if (!direct<has_tech>(c, other, t) || !call_method(c, civ3_player_can_research, p.addr, {u32(t)})) continue;
 		const int32_t v = static_cast<int32_t>(call_virtual(c, p.addr, Player::tech_value, {u32(t), 0, 0}));
-		if (!static_cast<uint8_t>(call_virtual(c, p.addr, Player::slot_a4, {u32(t), u32(q)}))) continue;
+		if (!static_cast<uint8_t>(call_virtual(c, p.addr, Player::would_trade_tech, {u32(t), u32(q)}))) continue;
 		if (v > minus(Field<int32_t>(c.mem, want.addr), Field<int32_t>(c.mem, have.addr))) {
 			if (!over || (v >= best && found != -1)) continue;
 		} else if (v <= best) {
@@ -660,7 +660,7 @@ int32_t consider_trade(Cpu& c, Player p, gaddr<TripleList> theirs, gaddr<TripleL
 			}
 			break;
 		case item_tech:
-			if (static_cast<uint8_t>(call_virtual(c, p.addr, Player::slot_a4, {u32(sub), u32(q)})))
+			if (static_cast<uint8_t>(call_virtual(c, p.addr, Player::would_trade_tech, {u32(sub), u32(q)})))
 				v = static_cast<int32_t>(call_virtual(c, p.addr, Player::tech_value, {u32(sub), 0, 0}));
 			break;
 		case item_city:

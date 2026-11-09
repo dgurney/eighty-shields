@@ -20,6 +20,7 @@
 #include "civ3/override.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/game_popup.h"
+#include "civ3/ui/leader_art.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/text_field.h"
 
@@ -52,9 +53,6 @@ CIV3_RECOMPILED(player_setup_fill_lists);
 CIV3_RECOMPILED(player_setup_make_civ_list);
 CIV3_RECOMPILED(player_setup_count_civs);
 CIV3_RECOMPILED(player_setup_read_rules);
-CIV3_RECOMPILED(leader_art_load);
-CIV3_RECOMPILED(leader_art_reset);
-CIV3_RECOMPILED(leader_art_set_speed);
 CIV3_HAND_WRITTEN(operator_delete);
 CIV3_HAND_WRITTEN(prefs_read_int);
 CIV3_RECOMPILED(prefs_read_string);
@@ -419,10 +417,10 @@ void player_setup_load_art(rc::Cpu& c, uint32_t self, uint8_t new_game) {
 	// count).
 	if (get(0x2e18) < Field<int32_t>(c.mem, globals::scenario_civilization_count)) {
 		set(0x574, static_cast<int32_t>(import_at(c, depth, imports::timeGetTime)));
-		const uint32_t art = f + 0xa30;
-		method_at(c, depth, civ3_leader_art_load, art, {u32(get(0x2e18)), 1, rc::rd32(c.mem, globals::player_setup_leader_mood)});
-		method_at(c, depth, civ3_leader_art_reset, art);
-		method_at(c, depth, civ3_leader_art_set_speed, art, {rc::rd32(c.mem, globals::player_setup_leader_speed)});
+		const LeaderArt art(c, f + 0xa30);
+		direct_at<leader_art_load>(c, depth, art, get(0x2e18), true, Field<int32_t>(c.mem, globals::player_setup_leader_era));
+		direct_at<leader_art_reset>(c, depth, art);
+		direct_at<leader_art_set_mood>(c, depth, art, Field<int32_t>(c.mem, globals::player_setup_leader_mood));
 	}
 	method_at(c, depth, civ3_player_setup_fill_lists, f);
 	method_at(c, depth, civ3_surface_destruct, surface);
