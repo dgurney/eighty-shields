@@ -77,7 +77,7 @@ reference runs those bytes.
 | funcs | whole game functions with their callees and tail-jump targets |
 | overrides | every hand-written function, and its recompiled original, against the original's bytes |
 
-The default run (`civ3-tester`, seed 1, 48 states per test, fewer for branch
+The default run with GCC (`civ3-tester`, seed 1, 48 states per test, fewer for branch
 variants) has 64,626 tests and compares 4,306,068 states; another 2,214
 states trapped the same way on both sides (such as the #DE cases) and 508
 were inconclusive (all in funcs). Every test compares at least one state, and
