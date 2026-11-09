@@ -99,11 +99,13 @@ fn world(cx: &mut Cx) -> R<()> {
             cx.st.write(w.buildings_at + 0x110 * b + 0x44, &ljust(format!("L1c4:Part {b}").as_bytes(), 32));
         }
     }
-    let parts = cx.rng.choice(&[10, 10, 10, 4]);
+    // The kinds of part: what the RULE reader's clamp allows (0 to 100, biq_rules_read, game_rules.cpp), no
+    // array where it is 0.
+    let parts = cx.rng.choice(&[0, 1, 4, 10, 10, 10, 10, 100]);
     cx.st.write(cx.places["scenario_spaceship_part_count"], &d(parts));
-    // As the rules' (one of each), and a player's count of each part, none or that one.
-    let needs: Vec<i64> = (0..parts).map(|_| 1).collect();
-    let at = place_bytes(cx, &words(&needs))?;
+    // The parts needed of each: the same reader takes these dwords from the file with no check (limits.toml).
+    let needs: Vec<i64> = (0..parts).map(|_| cx.rng.choice(&[1, 1, 1, 0, 2, 5, 100, -1, 0x7FFFFFFF, -0x80000000])).collect();
+    let at = if parts == 0 { 0 } else { place_bytes(cx, &words(&needs))? };
     cx.st.write(cx.places["scenario_spaceship_parts"], &d(at));
     // The CTZN records, of whose citizens a city's turns to build go.
     let records = ctzn_records(cx.rng);
@@ -137,12 +139,21 @@ fn world(cx: &mut Cx) -> R<()> {
     }
     let players = cx.places["players"];
     for p in 0..PLAYERS {
+        // What it holds of each: finished parts add 1 with no cap (city_production.cpp), and a saved game's
+        // record gives any 16 bits (player.cpp's copy; limits.toml).
         let mut counts = Vec::new();
         for _ in 0..parts {
-            counts.extend_from_slice(&(cx.rng.randrange_to(2) as i16).to_le_bytes());
+            let held = cx.rng.choice(&[0i16, 0, 1, 1, 2, 7, -1, i16::MAX, i16::MIN]);
+            counts.extend_from_slice(&held.to_le_bytes());
         }
-        let at = place_bytes(cx, &counts)?;
-        cx.st.write(players + invariants::PLAYER_SIZE * p + PLAYER_PARTS, &d(at));
+        let field = players + invariants::PLAYER_SIZE * p + PLAYER_PARTS;
+        let at = if parts == 0 {
+            reached_bytes(cx, field, "player_allocate_arrays skips the array where the scenario has no kinds of part (0x00567a17), leaving the null its constructor set (0x00558e03)", 4);
+            0
+        } else {
+            place_bytes(cx, &counts)?
+        };
+        cx.st.write(field, &d(at));
         for other in 0..PLAYERS {
             cx.st.write(players + invariants::PLAYER_SIZE * p + PLAYER_SPY + other, &[cx.rng.randrange_to(2) as u8]);
         }

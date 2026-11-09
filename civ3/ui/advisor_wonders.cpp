@@ -290,10 +290,11 @@ void wonders_screen_draw_row(rc::Cpu& c, Form self, int32_t player_id, int32_t b
 	int32_t text_y = y + 0xba;
 	rc::wr8(c.mem, globals::temp_str, 0);
 	// The player's city that builds or has it. Without one, the last slot's
-	// city, whoever's; and with no slots the player itself, as the original's
-	// register holds these on leaving its walk.
+	// city, whoever's, as the original's register holds it on leaving its walk.
+	// The list is never empty here: the fill draws a row only for a city it
+	// found. The original then keeps the player in that register.
 	const IdList list = the_city_list(c);
-	uint32_t at = who.addr;
+	uint32_t at = 0;
 	for (int32_t id = 0; id <= list.last(); ++id) {
 		at = list.object(id);
 		if (!at) continue;

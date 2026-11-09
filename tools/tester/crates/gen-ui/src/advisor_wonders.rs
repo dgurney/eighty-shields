@@ -65,7 +65,8 @@ fn q(cx: &Cx) -> CityQuery {
 fn world(cx: &mut Cx) -> R<()> {
     let w = q(cx);
     small_numbers(cx, &w);
-    // A row needs a city to name: a player with a wonder has one, so no game draws it with an empty list.
+    // A row needs a city to name: its two calls (0x005d0be5, 0x005d0c56) follow player_has_wonder and
+    // player_building_wonder, which each found a city in the list.
     if w.listed.is_empty() {
         return Err(GenError::NoRoom("a world with no city".to_owned()));
     }

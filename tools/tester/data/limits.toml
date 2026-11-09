@@ -778,6 +778,16 @@ lo = 1
 hi = 1000
 why = "biq_rules_reset clamps it to 1..1000 (civ3/game/biq/game_rules.cpp)"
 
+["scenario.rules.spaceship_parts[]|"]
+lo = -2147483648
+hi = 2147483647
+why = "the RULE reader takes the parts needed from the file as dwords and checks none (biq_rules_read, civ3/game/biq/game_rules.cpp, its in.field of n << 2 bytes); its readers only sum them (0x005a54d9) and compare them (the space race's check, civ3/game/victory.cpp)"
+
+["players[].spaceship_parts[]|"]
+lo = -32768
+hi = 32767
+why = "16 bits a part: a part finished adds 1 with no cap (civ3/game/city_production.cpp), its loss sets 0 (civ3/game/city_capture.cpp), and the player's record copies them from a saved game unchecked (civ3/game/player.cpp)"
+
 ["scenario|rules.spaceship_part_count"]
 lo = 0
 hi = 100
