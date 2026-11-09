@@ -66,7 +66,7 @@ void civilopedia_building_destruct(rc::Cpu& c, CivilopediaEntry self) {
 }
 
 void civilopedia_building_page(rc::Cpu& c, CivilopediaEntry self) {
-	// The text reader and the description's key, where the original's frame
+	// The text reader and the second text's key, where the original's frame
 	// has them; the calls go below it.
 	constexpr uint32_t depth = 0x28c;
 	const uint32_t reader = c.esp - reader_at, key = c.esp - 0x268;
@@ -82,7 +82,7 @@ void civilopedia_building_page(rc::Cpu& c, CivilopediaEntry self) {
 	}
 	const uint32_t heading = page.font(heading_font), plain = page.font(text_font);
 	page.text_in(heading, page.label(labels::requires_heading), 0x33, 0x20a);
-	int32_t y = page.font_height(heading_font) + 0x21d;
+	int32_t y = page.baseline(heading_font) + 0x21d;
 	page.text_in(plain, page.label(labels::advances), 0x33, y - 2);
 	bool requires_nothing = true;
 	const int32_t tech = b.required_tech();
