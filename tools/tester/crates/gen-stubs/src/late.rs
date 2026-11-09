@@ -401,6 +401,7 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x0061bca0, "process_text_snippet", 2, false),
     (0x00522890, "domestic_advisor_arrange", 0, true),
     (0x005741c0, "military_advisor_arrange", 0, true),
+    (0x00577a40, "military_advisor_destruct", 0, true),
     (0x00577120, "unit_rows_erase", 2, true),
     (0x0052d870, "unit_row_construct", 1, true),
     (0x005778a0, "unit_row_reset", 0, true),

@@ -61,6 +61,7 @@ _write_lk = { frame = [], registers = [] }
 advisor_advice = { frame = [], registers = [] }
 advisor_close = { frame = [], registers = [] }
 advisor_quip = { frame = [], registers = [] }
+advisor_say_snippet = { frame = [], registers = [] }
 advisors_can_close = { frame = [], registers = [] }
 advisors_poll = { frame = [], registers = [] }
 advisors_refresh = { frame = [], registers = [] }
@@ -928,7 +929,14 @@ menu_bar_close = { frame = [], registers = [] }
 menu_bar_hover = { frame = [], registers = [] }
 menu_sound_destroy = { frame = [], registers = [] }
 menu_sound_initialize = { frame = [], registers = [] }
+military_advisor_closing = { frame = [], registers = [] }
+military_advisor_delete = { frame = [], registers = [] }
+military_advisor_kind = { frame = [], registers = [] }
+military_advisor_lay_out_rows = { frame = [], registers = [] }
 military_advisor_show = { frame = [], registers = [] }
+military_advisor_surface_delete = { frame = [], registers = [] }
+military_draw_text_in = { frame = [], registers = [] }
+military_unit_captured = { frame = [], registers = [] }
 min_install = { frame = [], registers = [] }
 movie_player_construct = { frame = [], registers = [] }
 movie_player_delete = { frame = [], registers = [] }
@@ -2128,6 +2136,7 @@ unit_read = { frame = [], registers = [] }
 unit_rebase = { frame = [], registers = [] }
 unit_record_size = { frame = [], registers = [] }
 unit_retreat = { frame = [], registers = [] }
+unit_rows_clear = { frame = [], registers = [] }
 unit_score_kill = { frame = [], registers = [] }
 unit_seek_colony = { frame = [], registers = [] }
 unit_select_transport = { frame = [], registers = [] }

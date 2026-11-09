@@ -16771,6 +16771,12 @@ recompiled = true
 address = 0x0042b2a0
 recompiled = true
 
+[advisor_say_snippet]
+address = 0x0042b580
+args = ["ecx=advisor-words", "only-of:0,1,2,3,4,5,6", "string"]
+returns = "none"
+level = "native"
+
 [diplomacy_form_reset_our_message_choices]
 address = 0x00516260
 args = ["ecx=diplomacy-form"]
@@ -16823,6 +16829,60 @@ level = "native"
 [military_advisor_arrange]
 address = 0x005741c0
 recompiled = true
+
+[military_advisor_destruct]
+address = 0x00577a40
+recompiled = true
+
+[military_advisor_lay_out_rows]
+address = 0x0056e380
+args = ["ecx=military-form"]
+returns = "none"
+level = "native"
+
+[military_unit_captured]
+address = 0x00575aa0
+args = ["ecx=military-form", "only-of:0,1,2,3,31", "query-unit"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[military_draw_text_in]
+address = 0x00576740
+args = ["ecx=drawing-text-surface", "engine-font-or-null", "string-or-null", "drawing-text-rect"]
+returns = "none"
+globals = { default_font = "engine-font", jgl = "drawing-jgl" }
+level = "native"
+
+[unit_rows_clear]
+address = 0x00576c70
+args = ["ecx=military-rows"]
+returns = "none"
+level = "native"
+
+[military_advisor_kind]
+address = 0x00577a30
+args = ["ecx=military-form"]
+returns = "eax"
+level = "native"
+
+[military_advisor_closing]
+address = 0x00577ee0
+args = ["ecx=military-form"]
+returns = "al"
+level = "native"
+
+[military_advisor_delete]
+address = 0x00577ef0
+args = ["ecx=military-form", "only-of:0,1"]
+returns = "eax"
+level = "native"
+
+[military_advisor_surface_delete]
+address = 0x00577860
+args = ["ecx=military-form-surface", "only-of:0,1"]
+returns = "eax"
+level = "native"
 
 [unit_rows_erase]
 address = 0x00577120
