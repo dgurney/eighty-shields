@@ -209,7 +209,7 @@ fn advisor_words(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
 
 /// The section the global text reader's stub reads (consts::TEXT_LINES): its lines and how many,
 /// and the reader's line, which prefs_value points to in the game.
-fn quip_lines(cx: &mut Cx) -> R<()> {
+pub fn quip_lines(cx: &mut Cx) -> R<()> {
     let heads = cx.rng.randrange_to(4);
     let mut lines: Vec<&[u8]> = (0..heads).map(|_| cx.rng.choice(&QUIP_HEADS)).collect();
     let rest = cx.rng.randrange(1, 12);

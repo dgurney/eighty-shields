@@ -450,6 +450,17 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x004c89a0, "leader_art_mood_up", 0, true),
     (0x004c8ad0, "leader_art_mood_down", 0, true),
     (0x006010c0, "flc_open", 4, true),
+    (0x00516e80, "diplomacy_form_ask_peace", 0, true),
+    (0x00517610, "diplomacy_form_propose_deal", 1, true),
+    (0x00517ee0, "diplomacy_form_advise_trade", 0, true),
+    (0x00476040, "mp_send_alliance_peace", 2, true),
+    (0x00472a90, "mp_send_deal", 4, true),
+    (0x0043bcd0, "player_ai_make_up_deal", 6, true),
+    (0x0043c9b0, "player_ai_propose_loan", 5, true),
+    (0x0043dab0, "player_ai_propose_passage", 5, true),
+    (0x0043d610, "player_ai_peace_terms", 3, true),
+    (0x00440cc0, "player_ai_crowded_by", 1, true),
+    (0x00501390, "player_capitals_share_landmass", 1, true),
     (0x0050df80, "diplomacy_form_choose_player", 1, true),
     // The diplomacy screen as a window (civ3/ui/diplomacy_window.cpp): its
     // destructor, the leader's art's close, the network's messages and the
@@ -1258,6 +1269,10 @@ fn late_4(t: &mut Tables) {
         let pops = if *this { 4 * n } else { 0 };
         t.game(name, g(*n, rl(&[&ret_n(pops)])).this_if(*this).game());
     }
+    // The diplomacy screen's deal made, whose argument is a bool: its callers set the low byte alone
+    // (0x00517afb's sete cl).
+    t.stub(0x005171f0, "diplomacy_form_accept_deal");
+    t.game("diplomacy_form_accept_deal", g(1, rl(&["ret 4"])).this().game().bytes(&[0]));
     // The scroll bar's position's stub sets an edit field's bar's position as
     // the setter does (its bounds' clamp; the fixture's bars are not reversed),
     // whose paint scrolls until its caret's line is shown and reads the
