@@ -34,7 +34,7 @@ CIV3_RECOMPILED(mp_unit_wake);
 CIV3_HAND_WRITTEN(play_named_sound);
 CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_RECOMPILED(player_civ_formal_name);
-CIV3_RECOMPILED(popup_reset_list);
+CIV3_RECOMPILED(scroll_bar_defaults_small);
 CIV3_HAND_WRITTEN(region_map_add);
 CIV3_HAND_WRITTEN(region_map_at);
 CIV3_HAND_WRITTEN(sounds_on);
@@ -589,7 +589,7 @@ void military_advisor_reset(rc::Cpu& c, uint32_t self) {
 	put(0x35e8, u32((i32(c, globals::screen_width) - 0x400) / 2));
 	for (const uint32_t at : {0x28ce4u, 0x28ce8u, 0x28cecu, 0x28cf0u, 0x28d24u, 0x28d28u, 0x28d2cu, 0x28d30u}) put(at, 0);
 	put(0x35ec, u32((i32(c, globals::screen_height) - 0x300) / 2));
-	call_at(c, depth, civ3_popup_reset_list);
+	call_at(c, depth, civ3_scroll_bar_defaults_small);
 	for (uint32_t k = 0; k < 6; ++k) {
 		put(0x28cf4 + 4 * k, 0);
 		put(0x28d0c + 4 * k, 0);

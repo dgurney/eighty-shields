@@ -524,7 +524,7 @@ void civilopedia_read(rc::Cpu& c, Civilopedia self, uint32_t texts, uint32_t ico
 		if (other != -1) set(unit_links + 4 * u32(i), rc::rd32(c.mem, unit_links + 4 * u32(other)));
 	}
 	for (int32_t i = 0; i < self.count(); ++i) virtual_at(c, depth, self.entry(i).addr, CivilopediaEntry::link_slot);
-	for (int32_t i = 0; i < self.count(); ++i) direct_at<civilopedia_entry_sort_links>(c, depth, self.entry(i));
+	for (int32_t i = 0; i < self.count(); ++i) direct_at<civilopedia_entry_sort_allowed>(c, depth, self.entry(i));
 	method_at(c, depth, civ3_text_reader_close, reader);
 	const uint32_t surface = f + 0x662c;
 	const auto screen_w = Field<int32_t>(c.mem, globals::screen_width).get();

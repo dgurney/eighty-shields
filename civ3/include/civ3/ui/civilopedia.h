@@ -11,21 +11,19 @@
 
 namespace civ3 {
 
-// One of the entries an entry's page links to, a node of the heap's, as far
-// as the hand-written methods read it.
-struct CivilopediaLinkLayout {
-	static constexpr bool partial = true;
-
-	uint32_t unknown_0;                // 0x0
-	uint32_t next;                     // 0x4, or null
-	int32_t entry;                     // 0x8, the linked entry's place among the form's
+// A node of an entry's list of what it allows (0x10 bytes, operator new's,
+// which sets nothing else of it).
+struct CivilopediaAllowedLayout {
+	uint32_t unset_0;                  // 0x0
+	gaddr<struct CivilopediaAllowed> next; // 0x4
+	int32_t entry;                     // 0x8, the entry's place among the entries
+	uint32_t unset_c;                  // 0xc
 };
-static_assert(offsetof(CivilopediaLinkLayout, next) == 0x4);
-static_assert(offsetof(CivilopediaLinkLayout, entry) == 0x8);
+static_assert(sizeof(CivilopediaAllowedLayout) == 0x10);
 
-struct CivilopediaLink : View<CivilopediaLink, CivilopediaLinkLayout> {
+struct CivilopediaAllowed : View<CivilopediaAllowed, CivilopediaAllowedLayout> {
 	using View::View;
-	CIV3_FIELDS(unknown_0, next, entry)
+	CIV3_FIELDS(next, entry)
 };
 
 // An entry (C3X's Civilopedia_Article), the part every class of them has:
@@ -34,42 +32,45 @@ struct CivilopediaEntryLayout {
 	uint32_t vtable;                   // 0x000, CivilopediaEntry's slots
 	char name[0x40];                   // 0x004
 	char key[0x40];                    // 0x044, e.g. "PRTO_Warrior"
-	// Its two pictures' paths (#ICON_<key>'s second and first lines), empty
-	// for the class's own or none.
-	char small_icon[0x40];             // 0x084
-	char large_icon[0x40];             // 0x0c4
+	// The paths of its pictures (#ICON_<key>'s two lines), each empty for
+	// none or the class's own.
+	char small_picture[0x40];          // 0x084
+	char large_picture[0x40];          // 0x0c4
 	// Whether its second page is shown: its description, or for a concept
 	// and a civilization the rest of its text.
 	uint8_t shown_more;                // 0x104
 	uint8_t pad0[3];
-	int32_t index;                     // 0x108, its place among the form's entries
-	int32_t kind;                      // 0x10c, Kind
-	int32_t record;                    // 0x110, its record's index, a section's number, or -1
-	// Its texts' paragraphs, each an array of the heap's strings, read as
-	// its page is first drawn (-1 until then): #DESC_<key>'s and #<key>'s.
-	uint32_t description;              // 0x114
-	int32_t description_count;         // 0x118
-	uint32_t text;                     // 0x11c
-	int32_t text_count;                // 0x120
-	gaddr<CivilopediaLink> links;      // 0x124, the entries its page links to, by kind (civilopedia_entry_sort_links)
-	uint32_t unknown_128;              // 0x128, 0 from the constructors
+	int32_t place;                     // 0x108, among the entries, in their order
+	int32_t kind;                      // 0x10c, by Kind
+	int32_t record;                    // 0x110, its record's index in the scenario, a section's number, or -1
+	// Its two texts (#DESC_<key>'s and #<key>'s), each an array of the
+	// heap of pointers to its paragraphs, with their count: -1 until its
+	// page has read them, and where the file has no such section.
+	uint32_t more_lines;               // 0x114
+	int32_t more_count;                // 0x118
+	uint32_t lines;                    // 0x11c
+	int32_t line_count;                // 0x120
+	// The entries whose records need this one's, by kind once sorted
+	// (civilopedia_entry_sort_allowed), and their count.
+	gaddr<CivilopediaAllowed> allowed; // 0x124
+	int32_t allowed_count;             // 0x128
 };
 static_assert(offsetof(CivilopediaEntryLayout, key) == 0x044);
-static_assert(offsetof(CivilopediaEntryLayout, small_icon) == 0x084);
-static_assert(offsetof(CivilopediaEntryLayout, large_icon) == 0x0c4);
+static_assert(offsetof(CivilopediaEntryLayout, small_picture) == 0x084);
+static_assert(offsetof(CivilopediaEntryLayout, large_picture) == 0x0c4);
 static_assert(offsetof(CivilopediaEntryLayout, shown_more) == 0x104);
-static_assert(offsetof(CivilopediaEntryLayout, index) == 0x108);
+static_assert(offsetof(CivilopediaEntryLayout, place) == 0x108);
 static_assert(offsetof(CivilopediaEntryLayout, kind) == 0x10c);
 static_assert(offsetof(CivilopediaEntryLayout, record) == 0x110);
-static_assert(offsetof(CivilopediaEntryLayout, description) == 0x114);
-static_assert(offsetof(CivilopediaEntryLayout, text) == 0x11c);
-static_assert(offsetof(CivilopediaEntryLayout, links) == 0x124);
+static_assert(offsetof(CivilopediaEntryLayout, more_lines) == 0x114);
+static_assert(offsetof(CivilopediaEntryLayout, lines) == 0x11c);
+static_assert(offsetof(CivilopediaEntryLayout, allowed) == 0x124);
 static_assert(sizeof(CivilopediaEntryLayout) == 0x12c);
 
 struct CivilopediaEntry : View<CivilopediaEntry, CivilopediaEntryLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, name, key, small_icon, large_icon, shown_more, index, kind, record, description, description_count,
-	            text, text_count, links, unknown_128)
+	CIV3_FIELDS(vtable, name, key, small_picture, large_picture, shown_more, place, kind, record, more_lines,
+	            more_count, lines, line_count, allowed, allowed_count)
 
 	// What it is an entry of. The sections' heads are entries too: a
 	// section's (which lists its entries), one of the three kinds of
@@ -95,18 +96,14 @@ struct CivilopediaEntry : View<CivilopediaEntry, CivilopediaEntryLayout> {
 		invalid = 0x10,
 	};
 
-	// Its vtable's slots, all thiscall: the deleting destructor (flags);
-	// its page drawn on the form; its links made, as the entries are read
-	// (nothing, for the classes without); its large picture at (x, y) of
-	// the form and its small one at (x, y) of `form`; and its page left,
-	// before another opens.
+	// Its vtable's slots, all thiscall.
 	enum Slot : uint32_t {
-		delete_slot = 0x0,
-		draw_slot = 0x4,
-		link_slot = 0x8,
-		large_icon_slot = 0xc,
-		small_icon_slot = 0x10,
-		leave_slot = 0x14,
+		delete_slot = 0x00,            // (flags): the scalar deleting destructor
+		page_slot = 0x04,              // (): its page drawn on the Civilopedia's surface
+		link_slot = 0x08,              // (): itself added to the lists of the entries its record needs
+		picture_slot = 0x0c,           // (x, y): its large picture drawn on the page
+		icon_slot = 0x10,              // (x, y, form): its small picture drawn on a form, in a box of 0x24 a side
+		leave_slot = 0x14,             // (): its page left, before another opens
 	};
 
 	bool is_section() const { return kind() == section || kind() == resource_section || kind() == main_section; }
@@ -129,18 +126,19 @@ struct CivilopediaStep : View<CivilopediaStep, CivilopediaStepLayout> {
 // The form (constructor civilopedia_construct), 0x917c bytes.
 struct CivilopediaLayout {
 	embed<Form> form;                  // 0x0000
-	char icons_path[0x104];            // 0x0574, the icons' file it read last (civilopedia_read)
+	char icons[0x104];                 // 0x0574, the path of the icons' file read (civilopedia_read)
 	uint8_t popup[0x2d2c - 0x678];     // 0x0678, a popup of its own, which nothing shows [guess]
 	// Its fonts: of sizes 0x18, 0x12, 0xe and 0xc, and 0xc's styles 1, 2
 	// and 4.
 	uint32_t fonts[7];                 // 0x2d2c
-	// Its art (civilopedia_show): the backgrounds of its eight looks, the
-	// advances' eight boxes, the sections' bars by an entry's kind (the last
-	// the invalid entry's), the history's arrows forward and back and the
-	// description button's pictures, three each (normal, lit, pressed), and
-	// the back, next and up arrows'.
+	// Its art (civilopedia_show): the backgrounds of its eight looks; the
+	// boxes of one to four advances, of those a tech requires and of those
+	// it allows ((4 - count) * 2, and the next); the heading's bars, by the
+	// entry's kind; the history's arrows forward and back and the second
+	// page's button's pictures, three each (normal, lit, pressed), and the
+	// back, next and up arrows'.
 	embed<Sprite> backgrounds[8];      // 0x2d48
-	embed<Sprite> boxes[8];            // 0x2ea8
+	embed<Sprite> advance_boxes[8];    // 0x2ea8
 	embed<Sprite> bars[17];            // 0x3008
 	embed<Sprite> forward_arrows[3];   // 0x32f4
 	embed<Sprite> backward_arrows[3];  // 0x3378
@@ -153,7 +151,7 @@ struct CivilopediaLayout {
 	uint8_t pad0[3];
 	int32_t hover;                     // 0x3614, what the pointer was last on: a link's region or -1, or over the alphabet a pixel
 	// By kind (up to `section`, which has the sections' heads by number):
-	// a table of the kind's records' entries, -1 for none.
+	// a table of the kind's entries' places by record, -1 for none.
 	uint32_t links[0x11];              // 0x3618
 	// Its buttons: close (0), up (3), next (1) and back (2) among the
 	// kind's entries, forward (4) and backward (5) in the history, and the
@@ -168,18 +166,22 @@ struct CivilopediaLayout {
 	gaddr<CivilopediaStep> step;       // 0x6628, the history's step it is at
 	embed<Surface> hit_surface;        // 0x662c, of the screen's size, filled with 0xff as the entries are read
 	uint8_t page_sound;                // 0x68e4, whether the next entry shown sounds the page's turn; a button that sounded clears it
-	uint8_t pad1[3];
+	uint8_t page_scrolled;             // 0x68e5, the page shown has set its scroll bars and where it is scrolled to
+	uint8_t pad1[2];
 	embed<ScrollBar> text_scroll;      // 0x68e8
 	embed<ScrollBar> list_scroll;      // 0x7ca8
-	int32_t scroll_positions[2];       // 0x9068, where each scroll bar was moved to
+	// The first row and column that a tech's page shows of what it
+	// allows, which its scroll bars move.
+	int32_t row;                       // 0x9068
+	int32_t column;                    // 0x906c
 	int32_t count;                     // 0x9070, the entries'
-	char texts_path[0x104];            // 0x9074, the texts' file it read last
+	char texts[0x104];                 // 0x9074, the path of the file read
 	uint32_t entries;                  // 0x9178, an array of pointers to them
 };
-static_assert(offsetof(CivilopediaLayout, icons_path) == 0x574);
+static_assert(offsetof(CivilopediaLayout, icons) == 0x574);
 static_assert(offsetof(CivilopediaLayout, fonts) == 0x2d2c);
 static_assert(offsetof(CivilopediaLayout, backgrounds) == 0x2d48);
-static_assert(offsetof(CivilopediaLayout, boxes) == 0x2ea8);
+static_assert(offsetof(CivilopediaLayout, advance_boxes) == 0x2ea8);
 static_assert(offsetof(CivilopediaLayout, bars) == 0x3008);
 static_assert(offsetof(CivilopediaLayout, forward_arrows) == 0x32f4);
 static_assert(offsetof(CivilopediaLayout, backward_arrows) == 0x3378);
@@ -201,28 +203,33 @@ static_assert(offsetof(CivilopediaLayout, more_button) == 0x5f54);
 static_assert(offsetof(CivilopediaLayout, step) == 0x6628);
 static_assert(offsetof(CivilopediaLayout, hit_surface) == 0x662c);
 static_assert(offsetof(CivilopediaLayout, page_sound) == 0x68e4);
+static_assert(offsetof(CivilopediaLayout, page_scrolled) == 0x68e5);
 static_assert(offsetof(CivilopediaLayout, text_scroll) == 0x68e8);
 static_assert(offsetof(CivilopediaLayout, list_scroll) == 0x7ca8);
-static_assert(offsetof(CivilopediaLayout, scroll_positions) == 0x9068);
+static_assert(offsetof(CivilopediaLayout, row) == 0x9068);
+static_assert(offsetof(CivilopediaLayout, column) == 0x906c);
 static_assert(offsetof(CivilopediaLayout, count) == 0x9070);
-static_assert(offsetof(CivilopediaLayout, texts_path) == 0x9074);
+static_assert(offsetof(CivilopediaLayout, texts) == 0x9074);
 static_assert(offsetof(CivilopediaLayout, entries) == 0x9178);
 static_assert(sizeof(CivilopediaLayout) == 0x917c);
 
 struct Civilopedia : View<Civilopedia, CivilopediaLayout> {
 	using View::View;
-	CIV3_FIELDS(form, icons_path, fonts, backgrounds, boxes, bars, forward_arrows, backward_arrows, more_pictures,
+	CIV3_FIELDS(form, icons, fonts, backgrounds, advance_boxes, bars, forward_arrows, backward_arrows, more_pictures,
 	            back_arrows, next_arrows, up_arrows, current, hover_letter, hover, links, close_button, up_button,
 	            next_button, back_button, forward_button, backward_button, more_button, step, hit_surface, page_sound,
-	            text_scroll, list_scroll, scroll_positions, count, texts_path, entries)
+	            page_scrolled, text_scroll, list_scroll, row, column, count, texts, entries)
 
 	CivilopediaEntry entry(int32_t i) const {
 		return {mem, rc::rd32(mem, entries().get() + static_cast<uint32_t>(i) * 4)};
 	}
-	// The head of section `number` (Section), its place among the entries.
-	int32_t section(uint32_t number) const {
-		return static_cast<int32_t>(rc::rd32(mem, links()[CivilopediaEntry::section] + number * 4));
+	// The place of a kind's entry of the record `index`, or -1.
+	int32_t link(int32_t kind, int32_t index) const {
+		return static_cast<int32_t>(
+		    rc::rd32(mem, links()[static_cast<uint32_t>(kind)] + static_cast<uint32_t>(index) * 4));
 	}
+	// The place of the head of section `number` (Section).
+	int32_t section(uint32_t number) const { return link(CivilopediaEntry::section, static_cast<int32_t>(number)); }
 	uint32_t surface() const { return addr + Form::surface_at; }
 
 	// The sections, by number.
@@ -292,7 +299,8 @@ void civilopedia_show(rc::Cpu& c, Civilopedia self);
 // jobs (and one more), terrains (and those up to 17), governments and
 // civilizations (but the barbarians), each the invalid entry ("INVALID")
 // where its key is empty. Sorted, each kind's table of them filled, their
-// icons' two lines read (#ICON_<key>), their links made and sorted.
+// icons' two lines read (#ICON_<key>), and each added to the lists of
+// what its record needs, which are then sorted.
 void civilopedia_read(rc::Cpu& c, Civilopedia self, uint32_t texts, uint32_t icons, uint8_t keep);
 
 } // namespace ui

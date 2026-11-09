@@ -64,7 +64,7 @@ struct Line : View<Line, LineLayout> {
 } // namespace
 
 gaddr<char> civilopedia_entry_name(rc::Cpu&, CivilopediaEntry self) { return self.name().addr; }
-gaddr<char> civilopedia_entry_small_icon(rc::Cpu&, CivilopediaEntry self) { return self.small_icon().addr; }
+gaddr<char> civilopedia_entry_small_picture(rc::Cpu&, CivilopediaEntry self) { return self.small_picture().addr; }
 
 void civilopedia_read_paragraphs(rc::Cpu& c, gaddr<const char> path, gaddr<const char> key, TextReader reader,
                                  gaddr<uint32_t> lines, gaddr<int32_t> count, uint8_t skip_first) {
@@ -143,16 +143,16 @@ void civilopedia_read_paragraphs(rc::Cpu& c, gaddr<const char> path, gaddr<const
 	}
 }
 
-void civilopedia_entry_sort_links(rc::Cpu& c, CivilopediaEntry self) {
-	if (!self.links().get()) return;
+void civilopedia_entry_sort_allowed(rc::Cpu& c, CivilopediaEntry self) {
+	if (!self.allowed().get()) return;
 	// The kinds in the order shown. Each kind's links are put before those
 	// found earlier, and its first found is the one the next kind follows.
 	enum { techs, governments, small_wonders, great_wonders, improvements, units, resources, worker_jobs, groups };
 	uint32_t first[groups] = {}, last[groups] = {};
 	const Civilopedia form = the_form(c);
-	for (uint32_t at = self.links().get(); at;) {
-		const CivilopediaLink link(c, at);
-		const uint32_t next = link.next();
+	for (uint32_t at = self.allowed().get(); at;) {
+		const CivilopediaAllowed link(c, at);
+		const uint32_t next = link.next().get();
 		int group = -1;
 		switch (form.entry(link.entry()).kind().get()) {
 		case CivilopediaEntry::bonus_resource:
@@ -168,7 +168,7 @@ void civilopedia_entry_sort_links(rc::Cpu& c, CivilopediaEntry self) {
 		}
 		if (group >= 0) {
 			if (!first[group]) last[group] = at;
-			link.next() = first[group];
+			link.next().set(first[group]);
 			first[group] = at;
 		}
 		at = next;
@@ -176,10 +176,10 @@ void civilopedia_entry_sort_links(rc::Cpu& c, CivilopediaEntry self) {
 	uint32_t list = first[worker_jobs];
 	for (int group = resources; group >= techs; --group)
 		if (first[group]) {
-			CivilopediaLink(c, last[group]).next() = list;
+			CivilopediaAllowed(c, last[group]).next().set(list);
 			list = first[group];
 		}
-	self.links().set(list);
+	self.allowed().set(list);
 }
 
 void civilopedia_entry_draw_link(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, int32_t style) {
@@ -198,7 +198,7 @@ void civilopedia_entry_draw_link(rc::Cpu& c, CivilopediaEntry self, int32_t x, i
 		} while (width(temp) > room);
 		name = temp;
 	};
-	call_virtual(c, self.addr, CivilopediaEntry::small_icon_slot, {u32(x), u32(y), form.addr});
+	call_virtual(c, self.addr, CivilopediaEntry::icon_slot, {u32(x), u32(y), form.addr});
 	const uint32_t font = form.fonts()[2];
 	call_method(c, civ3_surface_set_font, surface, {font, 0, 0, 0});
 	switch (style) {
@@ -240,10 +240,10 @@ void free_texts(rc::Cpu& c, CivilopediaEntry self) {
 		release(lines);
 		lines = 0;
 	};
-	free_lines(self.text(), self.text_count());
-	free_lines(self.description(), self.description_count());
-	while (const uint32_t link = self.links().get()) {
-		self.links().set(CivilopediaLink(c, link).next());
+	free_lines(self.lines(), self.line_count());
+	free_lines(self.more_lines(), self.more_count());
+	while (const uint32_t link = self.allowed().get()) {
+		self.allowed().set(CivilopediaAllowed(c, link).next().get());
 		release(link);
 	}
 }
@@ -252,7 +252,7 @@ void draw_head(rc::Cpu& c, uint32_t depth, CivilopediaEntry self, bool icon, int
 	const Civilopedia form = the_form(c);
 	const uint32_t surface = form.surface();
 	method_at(c, depth, civ3_sprite_draw, form.bars()[u32(self.kind())].addr, {surface, 0x1a, 0x3c, 0});
-	if (icon) virtual_at(c, depth, self.addr, CivilopediaEntry::large_icon_slot, {0x20a, 0x30});
+	if (icon) virtual_at(c, depth, self.addr, CivilopediaEntry::picture_slot, {0x20a, 0x30});
 	method_at(c, depth, civ3_surface_set_style0, surface, {rgb565(c, depth) == 1 ? 0x80008000 : 0x80004000, ~0u, 2, 2});
 	const uint32_t name = self.name().addr;
 	method_at(c, depth, civ3_surface_draw_text_at, surface, {form.fonts()[1], name, 0x33, u32(name_y), length(c, name)});
@@ -264,8 +264,8 @@ void draw_head(rc::Cpu& c, uint32_t depth, CivilopediaEntry self, bool icon, int
 }
 
 void read_texts(rc::Cpu& c, uint32_t depth, CivilopediaEntry self, uint32_t reader, uint32_t key, bool skip_first) {
-	if (self.text_count() != -1 && self.description_count() != -1) return;
-	const uint32_t path = the_form(c).texts_path().addr;
+	if (self.line_count() != -1 && self.more_count() != -1) return;
+	const uint32_t path = the_form(c).texts().addr;
 	method_at(c, depth, civ3_text_reader_construct, reader);
 	method_at(c, depth, civ3_text_reader_init, reader, {0x400});
 	method_at(c, depth, civ3_text_reader_open, reader, {path, 0});
@@ -273,11 +273,11 @@ void read_texts(rc::Cpu& c, uint32_t depth, CivilopediaEntry self, uint32_t read
 		direct_at<civilopedia_read_paragraphs>(c, depth, gaddr<const char>(path), gaddr<const char>(section), TextReader(c, reader),
 		                                       gaddr<uint32_t>(lines.addr), gaddr<int32_t>(count.addr), uint8_t{skip});
 	};
-	if (self.text_count() == -1) read(self.key().addr, self.text(), self.text_count(), skip_first);
-	if (self.description_count() == -1) {
+	if (self.line_count() == -1) read(self.key().addr, self.lines(), self.line_count(), skip_first);
+	if (self.more_count() == -1) {
 		std::memcpy(ptr(c, key), "DESC_", 6);
 		copy_str(c, key + 5, self.key().addr);
-		read(key, self.description(), self.description_count(), false);
+		read(key, self.more_lines(), self.more_count(), false);
 	}
 	Field<uint32_t>(c.mem, reader) = globals::text_reader_vtable;
 	method_at(c, depth, civ3_text_reader_base_destruct, reader);
@@ -323,7 +323,7 @@ void draw_picture(rc::Cpu& c, uint32_t depth, uint32_t surface, uint32_t sprite,
 	method_at(c, depth, civ3_surface_destruct, surface);
 }
 
-void draw_small_square(rc::Cpu& c, uint32_t depth, uint32_t form, int32_t x, int32_t y) {
+void draw_icon_square(rc::Cpu& c, uint32_t depth, uint32_t form, int32_t x, int32_t y) {
 	const uint32_t red = rgb565(c, depth) == 1 ? 0x8000f800 : 0x80007c00;
 	method_at(c, depth, civ3_window_fill_rect, form, {u32(x), u32(y), 0x24, 0x24, red});
 }
@@ -366,28 +366,28 @@ void civilopedia_concept_destruct(rc::Cpu& c, CivilopediaEntry self) {
 	self.vtable() = globals::civilopedia_entry_vtable;
 }
 
-void civilopedia_concept_draw(rc::Cpu& c, CivilopediaEntry self) {
+void civilopedia_concept_draw_page(rc::Cpu& c, CivilopediaEntry self) {
 	// The text reader and the description's key, where the original's frame
 	// has them; the calls go below it.
 	constexpr uint32_t depth = 0x27c;
 	const uint32_t reader = c.esp - 0x228, key = c.esp - 0x268;
 	civilopedia::draw_head(c, depth, self, true, 0x43);
 	civilopedia::read_texts(c, depth, self, reader, key, self.kind() == CivilopediaEntry::concept_kind);
-	if (self.shown_more() && self.description_count() != 0)
-		civilopedia::draw_paragraphs(c, depth, self.description(), self.description_count(), 0x77);
-	else civilopedia::draw_paragraphs(c, depth, self.text(), self.text_count(), 0x77);
+	if (self.shown_more() && self.more_count() != 0)
+		civilopedia::draw_paragraphs(c, depth, self.more_lines(), self.more_count(), 0x77);
+	else civilopedia::draw_paragraphs(c, depth, self.lines(), self.line_count(), 0x77);
 }
 
-void civilopedia_concept_draw_large_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y) {
+void civilopedia_concept_draw_picture(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y) {
 	const IconFrame f = large_icon_frame(c);
-	const uint32_t path = self.large_icon().get().empty() ? globals::str_civilopedia_concepts_large : self.large_icon().addr;
+	const uint32_t path = self.large_picture().get().empty() ? globals::str_civilopedia_concepts_large : self.large_picture().addr;
 	civilopedia::draw_picture(c, f.depth, f.surface, f.sprite, path, 0x80, the_form(c).surface(), x + 1, y + 1, false);
 }
 
-void civilopedia_concept_draw_small_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, uint32_t form) {
+void civilopedia_concept_draw_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, uint32_t form) {
 	const IconFrame f = small_icon_frame(c);
-	civilopedia::draw_small_square(c, f.depth, form, x, y);
-	const uint32_t path = self.small_icon().get().empty() ? globals::str_civilopedia_concepts_small : self.small_icon().addr;
+	civilopedia::draw_icon_square(c, f.depth, form, x, y);
+	const uint32_t path = self.small_picture().get().empty() ? globals::str_civilopedia_concepts_small : self.small_picture().addr;
 	civilopedia::draw_picture(c, f.depth, f.surface, f.sprite, path, 0x20, form ? form + Form::surface_at : 0, x + 2, y + 2,
 	                          false);
 }
@@ -403,23 +403,23 @@ void civilopedia_invalid_destruct(rc::Cpu& c, CivilopediaEntry self) {
 	self.vtable() = globals::civilopedia_entry_vtable;
 }
 
-void civilopedia_invalid_draw(rc::Cpu& c, CivilopediaEntry self) {
+void civilopedia_invalid_draw_page(rc::Cpu& c, CivilopediaEntry self) {
 	constexpr uint32_t depth = 0x27c;
 	const uint32_t reader = c.esp - 0x228, key = c.esp - 0x268;
 	civilopedia::draw_head(c, depth, self, false, 0x41);
 	civilopedia::read_texts(c, depth, self, reader, key, self.kind() == CivilopediaEntry::concept_kind);
-	int32_t y = civilopedia::draw_paragraphs(c, depth, self.text(), self.text_count(), 0x77);
-	if (self.text_count() != 0) y += 0x14;
-	civilopedia::draw_paragraphs(c, depth, self.description(), self.description_count(), y);
+	int32_t y = civilopedia::draw_paragraphs(c, depth, self.lines(), self.line_count(), 0x77);
+	if (self.line_count() != 0) y += 0x14;
+	civilopedia::draw_paragraphs(c, depth, self.more_lines(), self.more_count(), y);
 }
 
-void civilopedia_invalid_draw_large_icon(rc::Cpu& c, CivilopediaEntry, int32_t x, int32_t y) {
+void civilopedia_invalid_draw_picture(rc::Cpu& c, CivilopediaEntry, int32_t x, int32_t y) {
 	rgb565(c, 0);
 	call_method(c, civ3_window_fill_rect, globals::civilopedia, {u32(x), u32(y), 0x82, 0x82, 0x80000000});
 }
 
-void civilopedia_invalid_draw_small_icon(rc::Cpu& c, CivilopediaEntry, int32_t x, int32_t y, uint32_t form) {
-	civilopedia::draw_small_square(c, 0, form, x, y);
+void civilopedia_invalid_draw_icon(rc::Cpu& c, CivilopediaEntry, int32_t x, int32_t y, uint32_t form) {
+	civilopedia::draw_icon_square(c, 0, form, x, y);
 }
 
 CivilopediaEntry civilopedia_entry_delete(rc::Cpu& c, CivilopediaEntry self, uint32_t flags) {
@@ -430,18 +430,18 @@ CivilopediaEntry civilopedia_entry_delete(rc::Cpu& c, CivilopediaEntry self, uin
 } // namespace civ3::ui
 
 CIV3_ADAPTER(civilopedia_entry_name, civ3::ui::civilopedia_entry_name);
-CIV3_ADAPTER(civilopedia_entry_small_icon, civ3::ui::civilopedia_entry_small_icon);
+CIV3_ADAPTER(civilopedia_entry_small_picture, civ3::ui::civilopedia_entry_small_picture);
 CIV3_ADAPTER(civilopedia_read_paragraphs, civ3::ui::civilopedia_read_paragraphs);
-CIV3_ADAPTER(civilopedia_entry_sort_links, civ3::ui::civilopedia_entry_sort_links);
+CIV3_ADAPTER(civilopedia_entry_sort_allowed, civ3::ui::civilopedia_entry_sort_allowed);
 CIV3_ADAPTER(civilopedia_entry_draw_link, civ3::ui::civilopedia_entry_draw_link);
 CIV3_ADAPTER(civilopedia_concept_delete, civ3::ui::civilopedia_concept_delete);
 CIV3_ADAPTER(civilopedia_concept_destruct, civ3::ui::civilopedia_concept_destruct);
-CIV3_ADAPTER(civilopedia_concept_draw, civ3::ui::civilopedia_concept_draw);
-CIV3_ADAPTER(civilopedia_concept_draw_large_icon, civ3::ui::civilopedia_concept_draw_large_icon);
-CIV3_ADAPTER(civilopedia_concept_draw_small_icon, civ3::ui::civilopedia_concept_draw_small_icon);
+CIV3_ADAPTER(civilopedia_concept_draw_page, civ3::ui::civilopedia_concept_draw_page);
+CIV3_ADAPTER(civilopedia_concept_draw_picture, civ3::ui::civilopedia_concept_draw_picture);
+CIV3_ADAPTER(civilopedia_concept_draw_icon, civ3::ui::civilopedia_concept_draw_icon);
 CIV3_ADAPTER(civilopedia_invalid_delete, civ3::ui::civilopedia_invalid_delete);
 CIV3_ADAPTER(civilopedia_invalid_destruct, civ3::ui::civilopedia_invalid_destruct);
-CIV3_ADAPTER(civilopedia_invalid_draw, civ3::ui::civilopedia_invalid_draw);
-CIV3_ADAPTER(civilopedia_invalid_draw_large_icon, civ3::ui::civilopedia_invalid_draw_large_icon);
-CIV3_ADAPTER(civilopedia_invalid_draw_small_icon, civ3::ui::civilopedia_invalid_draw_small_icon);
+CIV3_ADAPTER(civilopedia_invalid_draw_page, civ3::ui::civilopedia_invalid_draw_page);
+CIV3_ADAPTER(civilopedia_invalid_draw_picture, civ3::ui::civilopedia_invalid_draw_picture);
+CIV3_ADAPTER(civilopedia_invalid_draw_icon, civ3::ui::civilopedia_invalid_draw_icon);
 CIV3_ADAPTER(civilopedia_entry_delete, civ3::ui::civilopedia_entry_delete);

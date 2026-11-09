@@ -20,7 +20,7 @@ CIV3_HAND_WRITTEN(window_scroll_v_to);
 CIV3_HAND_WRITTEN(window_set_font);
 CIV3_HAND_WRITTEN(window_set_margin);
 CIV3_HAND_WRITTEN(window_set_text_color);
-CIV3_RECOMPILED(popup_reset_text);
+CIV3_RECOMPILED(scroll_bar_defaults_large);
 CIV3_RECOMPILED(tagged_list_box_construct);
 CIV3_RECOMPILED(tagged_list_box_destruct);
 
@@ -96,15 +96,15 @@ CivilopediaSection civilopedia_section_construct(rc::Cpu& c, CivilopediaSection 
 	e.vtable() = globals::civilopedia_entry_vtable;
 	call_method(c, civ3_tagged_list_box_construct, self.list().addr, {1});
 	e.kind() = kind;
-	e.description_count() = -1;
-	e.text_count() = -1;
+	e.more_count() = -1;
+	e.line_count() = -1;
 	e.vtable() = globals::civilopedia_section_vtable;
-	e.links().set(0);
-	e.unknown_128() = 0;
+	e.allowed().set(0);
+	e.allowed_count() = 0;
 	self.kinds() = kinds;
 	e.record() = number;
-	e.text() = 0;
-	e.description() = 0;
+	e.lines() = 0;
+	e.more_lines() = 0;
 	self.paged() = 0;
 	self.listed() = 0;
 	// Its name and key copied whole, then cut to their fields.
@@ -136,7 +136,7 @@ void civilopedia_section_destruct(rc::Cpu& c, CivilopediaSection self) {
 }
 
 void civilopedia_section_draw_row(rc::Cpu& c, uint32_t form, int32_t id, int32_t, int32_t left, int32_t top) {
-	call_virtual(c, the_form(c).entry(id).addr, CivilopediaEntry::small_icon_slot, {u32(left), u32(top), form});
+	call_virtual(c, the_form(c).entry(id).addr, CivilopediaEntry::icon_slot, {u32(left), u32(top), form});
 }
 
 void civilopedia_section_choose(rc::Cpu& c, int32_t id) {
@@ -156,7 +156,7 @@ void civilopedia_section_choose(rc::Cpu& c, int32_t id) {
 	call_method(c, civ3_window_blit, form.addr);
 }
 
-void civilopedia_section_draw(rc::Cpu& c, CivilopediaSection self) {
+void civilopedia_section_draw_page(rc::Cpu& c, CivilopediaSection self) {
 	// The list's rectangle, where the original's frame has it; the calls go
 	// below it.
 	constexpr uint32_t depth = 0x78;
@@ -185,13 +185,13 @@ void civilopedia_section_draw(rc::Cpu& c, CivilopediaSection self) {
 		last = id;
 	};
 	const auto lists = [&](int32_t i) {
-		return i != e.index() && (self.kinds() & 1u << (u32(form.entry(i).kind()) & 0x1f)) != 0;
+		return i != e.place() && (self.kinds() & 1u << (u32(form.entry(i).kind()) & 0x1f)) != 0;
 	};
 	if (self.listed()) {
 		for (int32_t i = 0; i < form.count(); ++i)
 			if (lists(i)) count(i, form.entry(i));
 	} else {
-		call_at(c, depth, civ3_popup_reset_text);
+		call_at(c, depth, civ3_scroll_bar_defaults_large);
 		const int32_t bounds[4] = {0x36, 0x77, 0x1d9, 0x2b1};
 		std::memcpy(ptr(c, rect), bounds, sizeof bounds);
 		direct_at<tagged_list_box_set_up>(c, depth, self.list(), gaddr<void>(rect), form.count().get(), gaddr<void>(form.addr));
@@ -260,15 +260,15 @@ void civilopedia_section_draw(rc::Cpu& c, CivilopediaSection self) {
 	if (!self.listed()) self.listed() = 1;
 }
 
-void civilopedia_section_draw_large_icon(rc::Cpu& c, CivilopediaSection self, int32_t x, int32_t y) {
+void civilopedia_section_draw_picture(rc::Cpu& c, CivilopediaSection self, int32_t x, int32_t y) {
 	civilopedia::draw_picture(c, 0x2f4, c.esp - 0x2c4, c.esp - 0x2f0, icon_of(self, large_icons), 0x80, the_form(c).surface(),
 	                          x + 1, y + 1, true);
 }
 
-void civilopedia_section_draw_small_icon(rc::Cpu& c, CivilopediaSection self, int32_t x, int32_t y, uint32_t form) {
+void civilopedia_section_draw_icon(rc::Cpu& c, CivilopediaSection self, int32_t x, int32_t y, uint32_t form) {
 	constexpr uint32_t depth = 0x2fc;
 	const uint32_t surface = c.esp - 0x2c4, sprite = c.esp - 0x2f0;
-	civilopedia::draw_small_square(c, depth, form, x, y);
+	civilopedia::draw_icon_square(c, depth, form, x, y);
 	civilopedia::draw_picture(c, depth, surface, sprite, icon_of(self, small_icons), 0x20, form ? form + Form::surface_at : 0,
 	                          x + 2, y + 2, false);
 }
@@ -287,7 +287,7 @@ CIV3_ADAPTER(civilopedia_section_delete, civ3::ui::civilopedia_section_delete);
 CIV3_ADAPTER(civilopedia_section_destruct, civ3::ui::civilopedia_section_destruct);
 CIV3_ADAPTER(civilopedia_section_draw_row, civ3::ui::civilopedia_section_draw_row);
 CIV3_ADAPTER(civilopedia_section_choose, civ3::ui::civilopedia_section_choose);
-CIV3_ADAPTER(civilopedia_section_draw, civ3::ui::civilopedia_section_draw);
-CIV3_ADAPTER(civilopedia_section_draw_large_icon, civ3::ui::civilopedia_section_draw_large_icon);
-CIV3_ADAPTER(civilopedia_section_draw_small_icon, civ3::ui::civilopedia_section_draw_small_icon);
+CIV3_ADAPTER(civilopedia_section_draw_page, civ3::ui::civilopedia_section_draw_page);
+CIV3_ADAPTER(civilopedia_section_draw_picture, civ3::ui::civilopedia_section_draw_picture);
+CIV3_ADAPTER(civilopedia_section_draw_icon, civ3::ui::civilopedia_section_draw_icon);
 CIV3_ADAPTER(civilopedia_section_leave, civ3::ui::civilopedia_section_leave);

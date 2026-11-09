@@ -195,9 +195,9 @@ void civilopedia_paint(rc::Cpu& c, Civilopedia self) {
 			call_method(c, civ3_surface_draw_text_at, surface, {self.fonts()[1], text, 0x33, 0x41, length(c, text)});
 		return;
 	}
-	call_virtual(c, self.entry(self.current()).addr, Entry::draw_slot);
+	call_virtual(c, self.entry(self.current()).addr, Entry::page_slot);
 	const Entry e = self.entry(self.current());
-	if (e.description_count() <= 0) {
+	if (e.more_count() <= 0) {
 		call_virtual(c, more.addr, button_hide);
 		return;
 	}
@@ -268,7 +268,7 @@ void civilopedia_click(rc::Cpu& c, Civilopedia self, int32_t x, int32_t y) {
 	head.page() = letter;
 	head.paged() = 1;
 	// The game's one Civilopedia, whichever this is.
-	direct<civilopedia_show_entry>(c, Civilopedia(c, globals::civilopedia), head.entry().index().get(), uint8_t{1});
+	direct<civilopedia_show_entry>(c, Civilopedia(c, globals::civilopedia), head.entry().place().get(), uint8_t{1});
 }
 
 void civilopedia_move(rc::Cpu& c, Civilopedia self, int32_t x, int32_t y) {
@@ -371,7 +371,7 @@ void civilopedia_button(rc::Cpu& c, Civilopedia self, int32_t id) {
 }
 
 uint32_t civilopedia_scrolled(rc::Cpu& c, Civilopedia self, int32_t which, int32_t position) {
-	self.scroll_positions()[u32(which)] = position;
+	Field<int32_t>(c.mem, self.row().addr + 4 * u32(which)) = position;
 	return call_virtual(c, self.addr, Civilopedia::refresh_slot);
 }
 
@@ -385,7 +385,7 @@ void civilopedia_close(rc::Cpu& c, Civilopedia self) {
 		release(self.backward_arrows()[k].addr);
 		release(self.more_pictures()[k].addr);
 	}
-	for (uint32_t k = 0; k < 8; ++k) release(self.boxes()[k].addr);
+	for (uint32_t k = 0; k < 8; ++k) release(self.advance_boxes()[k].addr);
 	// The history, from its first step.
 	if (self.step().get()) {
 		while (const uint32_t previous = self.step()->previous()) self.step().set(previous);
@@ -413,7 +413,7 @@ struct SpriteArray {
 	int32_t count;
 };
 constexpr SpriteArray sprite_arrays[] = {
-    {offsetof(CivilopediaLayout, backgrounds), 8},     {offsetof(CivilopediaLayout, boxes), 8},
+    {offsetof(CivilopediaLayout, backgrounds), 8},     {offsetof(CivilopediaLayout, advance_boxes), 8},
     {offsetof(CivilopediaLayout, bars), 17},           {offsetof(CivilopediaLayout, forward_arrows), 3},
     {offsetof(CivilopediaLayout, backward_arrows), 3}, {offsetof(CivilopediaLayout, more_pictures), 3},
     {offsetof(CivilopediaLayout, back_arrows), 9}};
@@ -438,8 +438,8 @@ Civilopedia civilopedia_construct(rc::Cpu& c, Civilopedia self) {
 	self.form().surface().vtable() = globals::civilopedia_surface_vtable;
 	self.entries() = 0;
 	self.count() = 0;
-	rc::wr8(c.mem, self.texts_path().addr, 0);
-	rc::wr8(c.mem, self.icons_path().addr, 0);
+	rc::wr8(c.mem, self.texts().addr, 0);
+	rc::wr8(c.mem, self.icons().addr, 0);
 	return self;
 }
 

@@ -14,7 +14,7 @@
 
 CIV3_RECOMPILED(color_from_rgb);
 CIV3_RECOMPILED(color_red_byte);
-CIV3_RECOMPILED(popup_reset_text);
+CIV3_RECOMPILED(scroll_bar_defaults_large);
 CIV3_HAND_WRITTEN(font_table_get);
 CIV3_HAND_WRITTEN(popup_set_default_fonts);
 CIV3_HAND_WRITTEN(popup_set_heading_fonts);
@@ -222,7 +222,7 @@ CIV3_CDECL(ui_styles_init) {
 	wr32(c, s + scroll::initial_delay, 0x37);
 	wr32(c, s + scroll::repeat_delay, 0x37);
 	wr32(c, s + scroll::frames, 0);
-	civ3::call(c, civ3_popup_reset_text);
+	civ3::call(c, civ3_scroll_bar_defaults_large);
 
 	wr32(c, globals::choice_grid_frame_color, rgb(c, 0x80, 0x80, 0));
 	// The text fields' two again, the other way round.

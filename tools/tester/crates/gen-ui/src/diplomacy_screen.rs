@@ -16,6 +16,8 @@
 //!   before it, which only the player's own command passes, else either;
 //! - diplomacy-other: the other party of the open screen, of such a world: mostly its AI, else another
 //!   civilization.
+//! - diplomacy-city: the city a message of the player's names (0x43's, a threat): none (-1), or one of
+//!   the world's, as the choices' reset finds it.
 //!
 //! The screen's player is the trader-screen of a players' world (city_turn), whose AI is mostly the
 //! other party; the world's civilizations have the text each has in Text\diplomacy.txt (or none, -1),
@@ -28,6 +30,7 @@ use civ3_gen_controls::ui_parts::{begin, font_with};
 use civ3_gen_core::registry::Module;
 use civ3_gen_engine::common::{self, *};
 use civ3_gen_stubs::consts::{POPUP_FORM, TEXT_LEFT, TEXT_LINES, TEXT_LINE_AT};
+use civ3_gen_units::city_queries::CityQuery;
 use civ3_gen_units::{place as place_bytes, place_sparse, read32};
 use civ3_gen_world::cx::Cx;
 
@@ -297,6 +300,19 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             cx.ctx.set(Civ(civ));
             int(civ)
         }
+        "diplomacy-city" => {
+            let n = cx.ctx.get::<CityQuery>().expect("a trader-screen's cities").cities.len() as i64;
+            int(match edge {
+                Some(e) => [M32, n - 1][e],
+                None => {
+                    if cx.rng.random() < 0.3 {
+                        M32
+                    } else {
+                        cx.rng.randrange_to(n)
+                    }
+                }
+            })
+        }
         "diplomacy-no-audience" => {
             if cx.ctx.get::<Civ>().is_some_and(|c| c.0 == M32) {
                 return int(1);
@@ -322,6 +338,7 @@ pub fn module() -> Module {
         civ3_gen_core::registry::KindDecl::new("diplomacy-civ", 3),
         civ3_gen_core::registry::KindDecl::new("diplomacy-other", 2),
         civ3_gen_core::registry::KindDecl::new("diplomacy-no-audience", 2),
+        civ3_gen_core::registry::KindDecl::new("diplomacy-city", 2),
     ];
     common::module("diplomacy_screen", kinds, |cx, k: &Kind, edge| {
         begin(cx, k);
