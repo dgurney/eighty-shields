@@ -1,8 +1,10 @@
-//! To port here: unit_move, bombard, map_scenario, scenario_file. crates/gen-core/PORTING.md
-//! says what a module crate gives core.
+//! The overrides suite's moves, bombardments and scenarios: unit_move, bombard, map_scenario and
+//! scenario_file. A module crate: crates/gen-core/PORTING.md says what one gives core.
+
+pub mod scenario_file;
 
 use civ3_gen_core::registry::Module;
 
 pub fn modules() -> Vec<Module> {
-    Vec::new()
+    vec![scenario_file::module()]
 }
