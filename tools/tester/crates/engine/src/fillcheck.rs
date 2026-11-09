@@ -120,6 +120,25 @@ impl FillRun {
         self.touched.clear();
     }
 
+    /// `side`, as `begin` found it of the `n` region pages it kept first: they are the ones
+    /// fill_regions listed, which the next variant starts from as well. Sorted, they can
+    /// be made accessible together.
+    pub fn restore(&self, f: &Fill, side: &mut Side, pages: &[u32]) {
+        let mut k = 0;
+        while k < pages.len() {
+            let mut n = 1;
+            while k + n < pages.len() && pages[k + n] == pages[k] + n as u32 * PAGE {
+                n += 1;
+            }
+            side.fill_range(f, pages[k], n * PAGE_SIZE, true);
+            for &page in &pages[k..k + n] {
+                let from = self.start.get(page).expect("a page begin kept");
+                unsafe { std::ptr::copy_nonoverlapping(from.as_ptr(), side.at(page), PAGE_SIZE) };
+            }
+            k += n;
+        }
+    }
+
     /// Whether `side` is the memory that holds the run's pages.
     pub fn is_in(&self, side: &Side) -> bool {
         std::ptr::eq(self.memory, side)

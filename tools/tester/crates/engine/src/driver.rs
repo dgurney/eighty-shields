@@ -76,6 +76,8 @@ pub struct Globals {
     /// reuse.
     pub first_fill: FillRun,
     pub second_fill: FillRun,
+    /// The region pages of the running state, sorted.
+    pub state_pages: Vec<u32>,
     pub engine: Box<Engine>,
     pub folds: Box<Folds>,
     pub code_base: u32,
@@ -242,6 +244,7 @@ fn fill_regions(t: &Test, s: &State, seed: u64, reference: bool) {
 }
 
 fn copy_to_reference(gl: &mut Globals) {
+    gl.lifted.region_pages.sort_unstable();
     let mut k = 0;
     while k < gl.lifted.region_pages.len() {
         let pages = &gl.lifted.region_pages;
@@ -273,6 +276,16 @@ fn set_first_run_aside(gl: &mut Globals) {
     if gl.first_fill.finished() && gl.first_fill.is_in(&gl.lifted) {
         std::mem::swap(&mut gl.lifted, &mut gl.aside);
     }
+}
+
+/// As fill_lifted, where the first variant's run kept the same pages: a copy of them takes a
+/// fraction of the time of filling them and writing the state again.
+fn restore_lifted(t: &Test, s: &State, pages: &[u32]) {
+    let gl = g();
+    gl.lifted.release();
+    gl.first_fill.restore(&gl.fill, &mut gl.lifted, pages);
+    driver_pages(gl.lifted.mem, &gl.gdt, t, s);
+    gl.lifted.arm();
 }
 
 /// How many states a test's kept pages (Side::keep_pages) serve, before one
@@ -500,6 +513,8 @@ impl TestRun {
         let number = t.first + k;
         plan_kept_pages(k);
         fill_regions(t, s, s.seed, true);
+        // What the state itself has of the regions, before anything asks after more.
+        gl.state_pages.clone_from(&gl.lifted.region_pages);
         // Capture the predicate before either implementation can change an
         // input pointer or the string it points to. An unmapped input cannot
         // match.
@@ -544,7 +559,11 @@ impl TestRun {
             };
             if v > 0 {
                 set_first_run_aside(gl);
-                fill_lifted(t, s);
+                if gl.first_fill.finished() {
+                    restore_lifted(t, s, &gl.state_pages);
+                } else {
+                    fill_lifted(t, s);
+                }
             }
             if rf.status == "timeout" {
                 // Not run on the lifted side, which might run into its own
@@ -929,6 +948,7 @@ pub fn setup(layout: Layout, sink: Box<dyn Sink>) {
         aside,
         first_fill: FillRun::default(),
         second_fill: FillRun::default(),
+        state_pages: Vec::new(),
         engine,
         folds: Box::new(Folds::new(reaches)),
         code_base,
