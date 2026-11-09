@@ -113,6 +113,20 @@ issue = 276
 code = [[0x00573b20, 0x00573d27]]
 unreachable = [0x00573b20]
 
+# The deleting destructor of the Civilopedia entries' base class, slot 0 of
+# its vtable (0x0066b004), which holds its only address. No object keeps
+# that vtable while it lives: the code stores it at the end of each entry
+# class's destructor (ten, 0x004ce128 to 0x004d6e38), whose only caller is
+# that class's deleting destructor, which frees the object next; at the
+# start of the sections' heads' constructor (0x004d5c4f), which stores its
+# own before it returns (0x004d5c90); and in 0x004d7190, which only
+# exception funclets call, and this function itself.
+[libraries.civilopedia_base_delete]
+title = "Unused Civilopedia base entry destructor"
+issue = 277
+code = [[0x004d71a0, 0x004d71c0]]
+unreachable = [0x004d71a0]
+
 # The older engine network/voice managers have no producer. The three
 # UI bridges and the poll callback retain their live zero-manager paths.
 # Their manager cell 0x00cccbc8 has no store, and the four unreachable
@@ -538,11 +552,14 @@ vtables = [[0x0066a508, 73], [0x0066b3b0, 5], [0x0066b3c4, 5], [0x0066b3d8, 92],
            [0x0066df50, 99], [0x0066ec28, 5], [0x0066ec40, 99], [0x0066ee34, 5], [0x0066ee48, 92],
            [0x0066f408, 5], [0x0066f420, 99], [0x0066f73c, 5], [0x0066f750, 99], [0x0066ff80, 5],
            [0x0066ff98, 92],
-           # The diplomacy screen's form and the Civilopedia's (#277), and the
-           # Civilopedia's entries' classes, of 6 slots each: governments, units,
-           # techs, the invalid entry, concepts, the base class, resources,
-           # buildings, terrains, worker jobs and the sections' heads.
-           [0x0066c0c4, 5], [0x0066c0d8, 95], [0x0066b094, 5], [0x0066b0a8, 92],
+           # The diplomacy screen's form (#277), 93 slots, then its file's
+           # copies of the list of the player's choices' vtable and its
+           # node's, a slot each; the Civilopedia's form; and the
+           # Civilopedia's entries' classes, of 6 slots each: governments,
+           # units, techs, the invalid entry, concepts, the base class,
+           # resources, buildings, terrains, worker jobs and the sections' heads.
+           [0x0066c0c4, 5], [0x0066c0d8, 93], [0x0066c24c, 1], [0x0066c250, 1],
+           [0x0066b094, 5], [0x0066b0a8, 92],
            [0x0066af8c, 6], [0x0066afa4, 6], [0x0066afbc, 6], [0x0066afd4, 6], [0x0066afec, 6],
            [0x0066b004, 6], [0x0066b01c, 6], [0x0066b034, 6], [0x0066b04c, 6], [0x0066b064, 6],
            [0x0066b07c, 6]]
