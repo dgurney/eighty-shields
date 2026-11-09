@@ -114,7 +114,7 @@ fn date(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
 }
 
 /// The fighter's bytes (the kind's): the start's zeros, or with `fought` the last battle's.
-fn fighter(rng: &mut Random, fought: bool) -> [u8; FIGHTER_SIZE] {
+pub fn fighter(rng: &mut Random, fought: bool) -> [u8; FIGHTER_SIZE] {
     let mut data = [0u8; FIGHTER_SIZE];
     if fought {
         let d = rng.randrange(1, 9);

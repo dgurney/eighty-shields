@@ -623,7 +623,7 @@ pub fn full(ctx: &Ctx) -> bool {
 /// others the game sets (the record's), moves used in thirds, its orders (unit_set_state,
 /// 0x005b3040: the states up to 0x22) and whom it escorts.
 #[allow(clippy::too_many_arguments)]
-fn unit_object(rng: &mut Random, uid: i64, x: i64, y: i64, owner_: i64, ntypes: i64, container: i64, animated: bool, size: i64) -> Sparse {
+pub fn unit_object(rng: &mut Random, uid: i64, x: i64, y: i64, owner_: i64, ntypes: i64, container: i64, animated: bool, size: i64) -> Sparse {
     let mut data = Sparse::new(size as usize);
     world::unit_init(&mut data);
     if data.len() >= 0x38E {
