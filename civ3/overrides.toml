@@ -1881,8 +1881,6 @@ sound_mixer = { address = 0x00caab40 }
 sound_system = { address = 0x00a5008e }
 sound_opened = { address = 0x00b42610, size = 1 }
 unknown_0074cf90 = { address = 0x007300d8 }
-unknown_00a74fac = { address = 0x00a527b4, size = 1 }
-unknown_00a75189 = { address = 0x00a52991, size = 1 }
 unknown_00b64a00 = { address = 0x00b421e8 }
 # Its network game: the session, the lobby, GameSpy's and its query
 # reporting's handle, the players' state, the lock it holds while it sets
