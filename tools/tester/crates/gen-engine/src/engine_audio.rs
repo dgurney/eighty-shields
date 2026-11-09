@@ -372,11 +372,16 @@ pub fn world(cx: &mut Cx, edge: Option<usize>) -> R<World> {
     if let Some(a) = cx.places.get("sound_last") {
         cx.st.write(*a, &d(live_sounds.last().copied().unwrap_or(0)));
     }
-    // The default is placed whether it is taken or not.
-    let spare = place(cx, 4)?;
-    cx.st.write(FIRST_CELL, &d(cx.places.get("sound_first").copied().unwrap_or(spare)));
-    let spare = place(cx, 4)?;
-    cx.st.write(LAST_CELL, &d(cx.places.get("sound_last").copied().unwrap_or(spare)));
+    let first = match cx.places.get("sound_first") {
+        Some(a) => *a,
+        None => place(cx, 4)?,
+    };
+    cx.st.write(FIRST_CELL, &d(first));
+    let last = match cx.places.get("sound_last") {
+        Some(a) => *a,
+        None => place(cx, 4)?,
+    };
+    cx.st.write(LAST_CELL, &d(last));
     let export = |cx: &Cx, n: &str| entry(cx, n);
     let exports: [i64; 11] = [
         export(cx, "audio_create"), export(cx, "audio_export1"), export(cx, "audio_export2"), export(cx, "audio_export0"), export(cx, "audio_device_create"),

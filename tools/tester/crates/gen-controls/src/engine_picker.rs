@@ -128,8 +128,8 @@ fn field(cx: &mut Cx) -> R<i64> {
     // Its vtables, which the destructors write anew.
     obj.put(0, &d(cx.rng.getrandbits(32)));
     obj.put(0x274, &d(cx.rng.getrandbits(32)));
-    let owner = place(cx, SIZE)?;
-    obj.put(0x574, &d(cx.rng.choice(&[0, owner])));
+    let owner = if cx.rng.randrange_to(2) == 0 { 0 } else { place(cx, SIZE)? };
+    obj.put(0x574, &d(owner));
     obj.put(0x578, &[0; 16]);
     cx.st.write_sparse(a, &obj);
     Ok(a)
