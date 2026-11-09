@@ -57,13 +57,13 @@ void draw_view_tabs(rc::Cpu& c, DiplomacyForm self, bool in_force) {
 
 // With a person: the two buttons' words, and whether each side has accepted
 // what is on the table (a network game's flags, or a hotseat game's, which
-// the players keep of each other in unknown_11e4).
+// the players keep of each other in hotseat_accepted).
 void draw_acceptance(rc::Cpu& c, DiplomacyForm self) {
 	const uint32_t surface = surface_of(self);
 	const TripleList theirs = self.their_offers()[u32(self.other())], ours = self.our_offers()[u32(self.other())];
 	const auto not_accepted = [&](uint32_t flag, int32_t by, int32_t of) {
 		if (multiplayer(c) && rc::rd32(c.mem, flag) == 1) return true;
-		return the_game(c).is_offline_mp() && !player(c, u32(by)).unknown_11e4()[u32(of)];
+		return the_game(c).is_offline_mp() && !player(c, u32(by)).hotseat_accepted()[u32(of)];
 	};
 	style_black(c, surface);
 	const bool accept = not_accepted(globals::mp_we_have_not_accepted, me(c), self.other());

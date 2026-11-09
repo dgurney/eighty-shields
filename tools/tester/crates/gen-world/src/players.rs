@@ -268,7 +268,7 @@ fn s32(v: i64) -> i64 {
 }
 
 const LISTS: Field = PLAYER.f("lists");
-const LISTS_1CD0: Field = PLAYER.f("lists_1cd0");
+const HOTSEAT_OFFERS: Field = PLAYER.f("hotseat_offers");
 const LISTS_1ED0: Field = PLAYER.f("lists_1ed0");
 const ARRAYS_ALLOCATED: Field = PLAYER.f("arrays_allocated");
 const LANDMASS_COUNT: Field = PLAYER.f("landmass_count");
@@ -357,7 +357,7 @@ pub fn make(rng: &mut Random, lay: &mut Layout, st: &mut State, guests: &Guests,
         f.set(&mut data, a);
     }
     // The lists: chains of nodes, their counts mostly theirs.
-    for (field, ms) in [LISTS, LISTS_1CD0, LISTS_1ED0].into_iter().zip(&nodes) {
+    for (field, ms) in [LISTS, HOTSEAT_OFFERS, LISTS_1ED0].into_iter().zip(&nodes) {
         for (k, m) in ms.iter().enumerate() {
             let m = *m;
             let mut count = m;
@@ -432,7 +432,7 @@ pub fn write_size(data: &Sparse, g: &Globals) -> i64 {
         n += r;
     }
     n += 4 + 4 * s32(const { PLAYER.f("ring_count") }.get(data, 0)).max(0);
-    n + lists_bytes(data, LISTS_1CD0) + lists_bytes(data, LISTS_1ED0) + 0x24
+    n + lists_bytes(data, HOTSEAT_OFFERS) + lists_bytes(data, LISTS_1ED0) + 0x24
 }
 
 /// The arrays' bytes the write writes.

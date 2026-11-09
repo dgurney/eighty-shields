@@ -37,7 +37,7 @@ constexpr uint32_t list_count = 32;
 constexpr int32_t first_major_with_minor = 0x11;
 constexpr int32_t first_major_with_full_block = 0x16;
 constexpr int32_t first_major_with_160c = 0xf;
-constexpr int32_t first_minor_with_lists_1cd0 = 3;
+constexpr int32_t first_minor_with_hotseat_offers = 3;
 constexpr int32_t first_minor_with_lists_1ed0 = 6;
 // The oldest record's block: 0x1c to 0x12b in the record, then two raw runs
 // that the read copies itself.
@@ -177,7 +177,7 @@ CIV3_THISCALL(player_base_construct, 0) {
 	ring.start() = 0;
 	ring.count() = 0;
 	ring.changed() = 0;
-	lists(p.lists_1cd0());
+	lists(p.hotseat_offers());
 	lists(p.lists_1ed0());
 	const civ3::PlayerHash hash = p.hash();
 	hash.count() = 0;
@@ -225,9 +225,9 @@ CIV3_THISCALL(player_base_construct, 0) {
 		p.unknown_14b0()[k] = 0;
 		p.unknown_14d0()[k] = 0;
 		p.unknown_14f0()[k] = 0;
-		clear_list(c, p.lists_1cd0()[k]);
+		clear_list(c, p.hotseat_offers()[k]);
 		clear_list(c, p.lists_1ed0()[k]);
-		p.unknown_11e4()[k] = 0;
+		p.hotseat_accepted()[k] = 0;
 	}
 	return p.addr;
 }
@@ -269,7 +269,7 @@ CIV3_THISCALL(player_record_size, 0) {
 	const int32_t ring_count = p.ring().count();
 	total += 4;
 	if (ring_count > 0) total += 4 * static_cast<uint32_t>(ring_count);
-	total = lists_size(p.lists_1cd0(), total);
+	total = lists_size(p.hotseat_offers(), total);
 	total = lists_size(p.lists_1ed0(), total);
 	return total + 9 * 4;
 }
@@ -342,7 +342,7 @@ CIV3_THISCALL(player_write, 1) {
 		wr(c, bytes + offset, 0);
 		offset += 4;
 	}
-	write_lists(c, p.lists_1cd0(), bytes, offset);
+	write_lists(c, p.hotseat_offers(), bytes, offset);
 	write_lists(c, p.lists_1ed0(), bytes, offset);
 	for (uint32_t k = 0; k < 4; ++k, offset += 4) wr(c, bytes + offset, static_cast<uint32_t>(p.unknown_15b8()[k].get()));
 	for (const uint32_t v : {static_cast<uint32_t>(p.capital_loss_turns().get()),
@@ -485,10 +485,10 @@ CIV3_THISCALL(player_read, 1) {
 		} while (--items);
 	}
 	for (uint32_t k = 0; k < list_count; ++k) {
-		clear_list(c, p.lists_1cd0()[k]);
+		clear_list(c, p.hotseat_offers()[k]);
 		clear_list(c, p.lists_1ed0()[k]);
 	}
-	if (civ3::save_minor(c) >= first_minor_with_lists_1cd0) read_lists(c, p.lists_1cd0(), bytes, offset);
+	if (civ3::save_minor(c) >= first_minor_with_hotseat_offers) read_lists(c, p.hotseat_offers(), bytes, offset);
 	if (civ3::save_minor(c) >= first_minor_with_lists_1ed0) read_lists(c, p.lists_1ed0(), bytes, offset);
 	const int32_t version = p.record_version();
 	const auto field = [&](civ3::Field<int32_t> f) {
