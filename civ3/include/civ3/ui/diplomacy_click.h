@@ -103,7 +103,7 @@ void hotseat_offer(rc::Cpu& c, Player p, int32_t kind, int32_t id, int32_t amoun
 void hotseat_withdraw(rc::Cpu& c, Player p, int32_t kind, int32_t id, int32_t amount, int32_t other);
 
 // The deals in force with `other` (Player::lists), each a head node (its
-// count of items, the turn it was made) and its items: the first node
+// count of items, the turn it ends) and its items: the first node
 // (0x0051c9e0), the one after `node` or none after none (0x0051ca00, which
 // reads neither the player nor `other`), and `node` taken off the list and
 // deleted, what followed it or none (0x0051ca20).

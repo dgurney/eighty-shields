@@ -257,9 +257,9 @@ struct DiplomacyForm : View<DiplomacyForm, DiplomacyFormLayout> {
 	// The player's choices of what to say (0x1380, a list of items of a
 	// message, its argument and the lines it takes).
 	static constexpr uint32_t our_choices_at = 0x1380;
-	// The vtable's slots: its drawing (0x58), and the one that closes it
-	// (0x170, with 0).
-	static constexpr uint32_t draw_slot = 0x58, close_slot = 0x170;
+	// The vtable's slots: its drawing (0x58), and its last, which leaves the
+	// window (0x170, diplomacy_form_leave: with 1 the leader's art stays).
+	static constexpr uint32_t draw_slot = 0x58, leave_slot = 0x170;
 };
 
 namespace ui {

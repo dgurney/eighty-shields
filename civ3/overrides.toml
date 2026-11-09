@@ -21122,11 +21122,12 @@ returns = "al"
 level = "native"
 
 # The handler's three calls push its zero register for the random
-# adjustment, and 1, 0 or a register that holds either for the two flags
+# adjustment and 1 for the attitude's (0x00507b18; 0x00507cf6, esi from
+# 0x00507c1e; 0x00507de3), and 1, 1 and its zero register for the last
 # (0x00507b16, 0x00507cf5, 0x00507ddd).
 [player_ai_make_up_deal]
 address = 0x0043bcd0
-args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-rival", "only-of:0", "bool", "bool"]
+args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-rival", "only-of:0", "only-of:1", "bool"]
 globals = { map = "map-world" }
 returns = "al"
 states = 512
