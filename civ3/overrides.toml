@@ -1046,7 +1046,9 @@ harbour_icon = { address = 0x00b3f380, size = 0x2c }
 airport_icon = { address = 0x00b3f354, size = 0x2c }
 barracks_icon = { address = 0x00b3f328, size = 0x2c }
 # What the main screen's keys read (civ3/ui/main_screen.cpp): whether the
-# chat console is open [guess], the menu bar, a key the menu bar took
+# main menu or its Hall of Fame is shown (console_open, a misnomer that the
+# record of real values keeps by name; game_start sets it around them,
+# civ3/ui/front_end.cpp), the menu bar, a key the menu bar took
 # already [guess], the keys' switch, the drag's two states on the menu bar
 # (44 bytes each), the city that Enter zooms to, the game's popup whose
 # window Enter closes (its owner at 0x12c, timer at 0x26b4 and flags at
