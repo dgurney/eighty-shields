@@ -183,7 +183,7 @@ fn civilopedia(cx: &mut Cx) -> R<i64> {
     }
     // Its scroll bars, in place: their vtables' 8 that shows them.
     let bar = table(cx, &[(0x8, "thiscall0")])?;
-    for g in ["civilopedia_text_scroll", "civilopedia_list_scroll"] {
+    for g in ["civilopedia_row_scroll", "civilopedia_column_scroll"] {
         cx.st.write(cx.places[g], &d(bar));
     }
     let mut data = Sparse::new(0x9200);

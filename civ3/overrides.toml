@@ -421,8 +421,9 @@ civilopedia = { address = 0x009e85f0 }
 # Its art (civilopedia_show): the pictures of its eight backgrounds and of
 # their cover-ups (tables of pointers to their paths), the sections' bars
 # (17 paths of 0x40 bytes), the arrows, the description box and the
-# advances' boxes; the cover-ups' sprites, its scroll bars of the text and
-# the list, and what the list's takes at 0x5dc [guess].
+# advances' boxes; the cover-ups' sprites, the scroll bars of a tech's page
+# (of the rows and the columns of what it allows), and what the columns'
+# takes at 0x5dc [guess].
 civilopedia_backgrounds = { address = 0x00728948, size = 0x20 }
 civilopedia_cover_pictures = { address = 0x00728968, size = 0x20 }
 civilopedia_bars = { address = 0x0066a678, size = 0x440 }
@@ -431,8 +432,8 @@ str_civilopedia_description_box = { address = 0x00684e30, size = 28 }
 str_civilopedia_advances = { address = 0x00728c54, size = 29 }
 str_civilopedia_arrows = { address = 0x00728c24, size = 47 }
 civilopedia_covers = { address = 0x009e8490, size = 0x160 }
-civilopedia_text_scroll = { address = 0x009eeed8, size = 0x600 }
-civilopedia_list_scroll = { address = 0x009f0298, size = 0x600 }
+civilopedia_row_scroll = { address = 0x009eeed8, size = 0x600 }
+civilopedia_column_scroll = { address = 0x009f0298, size = 0x600 }
 unknown_00b617b0 = { address = 0x00b3ef8c }
 # Its reading (civilopedia_read): the section of the concepts' keys, the
 # game's own text file, and the vtables of the entries it makes inline: a
@@ -494,6 +495,15 @@ str_civilopedia_cityimps_small = { address = 0x007291bc, size = 40 }
 str_civilopedia_govt_small = { address = 0x007291e4, size = 36 }
 # The list box with a value of each row's vbtable (TaggedListBox).
 tagged_list_box_vbtable = { address = 0x0066674c, size = 0xc }
+# The vtables of a terrain's and a worker job's entries, and what the pages
+# of the techs and terrains format besides: a label and a bonus in percent,
+# a label alone, a number, and a link by an entry's name and place.
+civilopedia_terrain_vtable = { address = 0x0066b04c, size = 0x18 }
+civilopedia_worker_job_vtable = { address = 0x0066b064, size = 0x18 }
+str_label_percent = { address = 0x00728dd0, size = 10 }
+str_label_colon = { address = 0x00728dcc, size = 4 }
+str_number = { address = 0x006850d4, size = 3 }
+str_name_link = { address = 0x00728d7c, size = 13 }
 scenario_government_count = { address = 0x009c3da8 }
 scenario_worker_job_count = { address = 0x009c3dc0 }
 scenario_terrain_count = { address = 0x009c3dc4 }
@@ -11677,8 +11687,8 @@ level = "readable"
 
 [terrain_set_resource_count]
 address = 0x005e8db0
-# Every caller allocates: the destructor (0x00403690), the info form's
-# cleanup (0x004d2d50) and the resource site check (0x005f33f4).
+# Every caller allocates: the destructor (0x00403690), the Civilopedia's
+# terrain entry's (0x004d2d50) and the resource site check (0x005f33f4).
 args = ["ecx=terrain", "resource-count", "only-of:1"]
 level = "readable"
 
@@ -21207,23 +21217,160 @@ globals = { jgl = "object:jgl_is_rgb565@0xb4,thiscall2_null@0x7c", text_labels =
 returns = "none"
 level = "native"
 
-# What it calls: its entries freed [guess], the constructors of a
-# building's, good's, worker job's and terrain's entries, and the order of
-# the entries (qsort's comparison).
+# What it calls: its entries freed [guess], and the order of the entries
+# (qsort's comparison).
 [civilopedia_clear]
 address = 0x004c98a0
 recompiled = true
 
-[civilopedia_worker_job_construct]
-address = 0x004d3c00
+[civilopedia_compare]
+address = 0x004cb810
 recompiled = true
+
+# The Civilopedia's entries of techs, terrains and worker jobs
+# (civ3/ui/civilopedia_tech.cpp, civilopedia_terrain.cpp and
+# civilopedia_worker_job.cpp), and the C runtime's isprint, which their pages
+# call.
+[civilopedia_tech_delete]
+address = 0x004d1600
+args = ["ecx=pedia-tech", "bool"]
+returns = "eax"
+level = "native"
+
+[civilopedia_tech_destruct]
+address = 0x004d1620
+args = ["ecx=pedia-tech"]
+returns = "none"
+level = "native"
+
+[civilopedia_tech_page]
+address = 0x004d1700
+args = ["ecx=pedia-tech"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", _pctype = "image:-256:0x202" }
+returns = "none"
+level = "native"
+
+[civilopedia_tech_draw_link]
+address = 0x004d2200
+args = ["ecx=pedia-tech", "only-of:0xf5", "only-of:0x162", "only-of:5"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[civilopedia_tech_link]
+address = 0x004d2630
+args = ["ecx=pedia-tech"]
+returns = "none"
+level = "native"
+
+[civilopedia_tech_picture]
+address = 0x004d26a0
+args = ["ecx=pedia-tech", "only-of:0x20a", "only-of:0x30"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[civilopedia_tech_icon]
+address = 0x004d2740
+args = ["ecx=pedia-tech", "pedia-box-x", "pedia-box-y", "pedia-box-window"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[civilopedia_tech_leave]
+address = 0x004d27c0
+args = ["ecx=pedia-tech"]
+returns = "none"
+level = "native"
 
 [civilopedia_terrain_construct]
 address = 0x004d2800
-recompiled = true
+args = ["ecx=pedia-new-terrain", "pedia-terrain-index", "pedia-terrain-made"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "eax"
+level = "native"
 
-[civilopedia_compare]
-address = 0x004cb810
+[civilopedia_terrain_delete]
+address = 0x004d2c60
+args = ["ecx=pedia-terrain", "bool"]
+returns = "eax"
+level = "native"
+
+[civilopedia_terrain_destruct]
+address = 0x004d2c80
+args = ["ecx=pedia-terrain"]
+returns = "none"
+level = "native"
+
+[civilopedia_terrain_page]
+address = 0x004d2db0
+args = ["ecx=pedia-terrain"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", _pctype = "image:-256:0x202" }
+returns = "none"
+level = "native"
+
+[civilopedia_terrain_picture]
+address = 0x004d3860
+args = ["ecx=pedia-terrain", "only-of:0x20a", "only-of:0x30"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[civilopedia_terrain_icon]
+address = 0x004d39d0
+args = ["ecx=pedia-terrain", "pedia-box-x", "pedia-box-y", "pedia-box-window"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[civilopedia_worker_job_construct]
+address = 0x004d3c00
+args = ["ecx=pedia-new-job", "pedia-job-index", "pedia-job-made"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "eax"
+level = "native"
+
+[civilopedia_worker_job_delete]
+address = 0x004d3d40
+args = ["ecx=pedia-job", "bool"]
+returns = "eax"
+level = "native"
+
+[civilopedia_worker_job_destruct]
+address = 0x004d3d60
+args = ["ecx=pedia-job"]
+returns = "none"
+level = "native"
+
+[civilopedia_worker_job_page]
+address = 0x004d3e70
+args = ["ecx=pedia-job"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", _pctype = "image:-256:0x202" }
+returns = "none"
+level = "native"
+
+[civilopedia_worker_job_link]
+address = 0x004d4520
+args = ["ecx=pedia-job"]
+returns = "none"
+level = "native"
+
+[civilopedia_worker_job_picture]
+address = 0x004d4670
+args = ["ecx=pedia-job", "only-of:0x20a", "only-of:0x30"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[civilopedia_worker_job_icon]
+address = 0x004d47e0
+args = ["ecx=pedia-job", "pedia-box-x", "pedia-box-y", "pedia-box-window"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[crt_isprint]
+address = 0x0064ba81
 recompiled = true
 
 # The Civilopedia's form, its entries' shared code and the classes of the
