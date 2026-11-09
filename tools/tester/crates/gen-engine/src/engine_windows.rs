@@ -891,15 +891,14 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let obj = place(cx, 4)?;
             write_table(cx, obj, &[(0xC, "thiscall0")])?;
             if base == "engine-jgl-release" {
-                // engine_shutdown's (0x006204fb) jgl, or none where engine_load_jgl releases the
-                // module it opened (0x006343fa, 0x0063440b), before jgl is written. Both release a
-                // module: engine_load_jgl's open returns first where it fails (0x006343e7), and
-                // engine_shutdown runs only after engine_start's load (no direct call path from
-                // WinMain's calls before it, 0x0056c31a, or from the C runtime's initializers
-                // reaches error_message, whose exit runs it, 0x0056c540).
+                // engine_shutdown's (0x006204fb) jgl, or none: where engine_load_jgl releases the
+                // module it opened (0x006343fa, 0x0063440b), before jgl is written, or where an
+                // error ends the game before engine_start, whose exit runs engine_shutdown
+                // (error_message's, 0x0056c540; the campaign record's static constructor,
+                // 0x004a8450, resolves Text\labels.txt with fatal set), with no module either.
                 let released = if edge == Some(1) || edge.is_none() && cx.rng.randrange_to(2) != 0 { obj } else { 0 };
                 // The module's handle, of the platform's (an address, as the games' are).
-                keys(cx).jgl_module = place(cx, 4)?;
+                keys(cx).jgl_module = if released != 0 || cx.rng.randrange_to(2) != 0 { place(cx, 4)? } else { 0 };
                 return int(released);
             }
             let which = match edge {
@@ -925,14 +924,21 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         }
         "window-captured" => int(keys(cx).captured),
         "engine-jgl" => {
-            // engine_ui_shutdown's one call, engine_shutdown's (0x006204e7), runs only after
-            // engine_start's load (engine-jgl-release's), with jgl.
-            let shutdown = cx.ctx.function == "engine_ui_shutdown";
-            if !shutdown && (edge == Some(0) || edge.is_none() && cx.rng.randrange_to(2) != 0) {
+            if edge == Some(0) || edge.is_none() && cx.rng.randrange_to(2) != 0 {
                 return int(0);
             }
             let obj = place(cx, 4)?;
             write_table(cx, obj, &[(8, "thiscall0"), (0x20, "jgl_hwnd"), (0x150, "engine_pump")])?;
+            int(obj)
+        }
+        // engine_shutdown's jgl as the text sprites' release finds it: loaded, or none where an
+        // error ends the game before engine_start (reached.rs, text_sprites_release).
+        "engine-jgl-text" => {
+            if edge == Some(0) || edge.is_none() && cx.rng.randrange_to(2) != 0 {
+                return int(0);
+            }
+            let obj = place(cx, 4)?;
+            write_table(cx, obj, &[(0x94, "thiscall1")])?;
             int(obj)
         }
         "window-focus-ring" => {
@@ -1136,7 +1142,7 @@ fn kinds() -> Vec<KindDecl> {
         ("engine-timer", 8, TIMER_GUESTS), ("timer-tick-object", 8, TIMER_GUESTS),
         ("engine-timer-caret", 8, TIMER_GUESTS), ("engine-timer-plain", 8, TIMER_GUESTS), ("engine-timer-method", 8, TIMER_GUESTS),
         ("timer-start-periodic", 8, TIMER_GUESTS), ("timer-start-window", 8, TIMER_GUESTS),
-        ("engine-jgl", 2, &["thiscall0", "jgl_hwnd", "engine_pump"]),
+        ("engine-jgl", 2, &["thiscall0", "jgl_hwnd", "engine_pump"]), ("engine-jgl-text", 2, THIS1),
         ("window-tree", 4, TREE), ("window-tree-target", 3, PLAIN_GUESTS), ("window-array", 6, THIS0), ("window-array-full", 3, THIS0),
         ("window-array-shrink", 6, THIS0), ("window-array-target", 3, THIS0), ("window-new-child", 1, THIS0),
         ("window-with-scrollbars", 6, PLAIN_GUESTS), ("window-scroll-position", 6, PLAIN_GUESTS), ("window-key-input", 4, KEY_INPUT),

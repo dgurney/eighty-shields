@@ -22210,11 +22210,19 @@ returns = "none"
 level = "readable"
 
 # Its guard's bit (0x00ccd5b0) is set by it alone (0x006342a8), and atexit
-# registers it once (0x00634280).
+# registers it once (0x00634280): clear at the exit's first walk of the
+# callbacks, set at a second one.
+# The exit's callbacks run more than once where one of them calls exit: exit
+# (0x0064a10e) walks the whole atexit table from its end on each call
+# (0x0064a173 to 0x0064a192), and the game's static windows' and popups'
+# destructors, registered before the engine's and so run after them, reach
+# exit(3) on a failed arena allocation (window_reset, tooltip_hide,
+# window_present_rectangle, sprite_draw, pcx_read, palette_list_template_add,
+# 0x0040182d), which starts the walk again.
 [engine_cursor_sprite_destroy]
 address = 0x00634290
 args = []
-globals = { engine_cursor_sprite = "image", engine_cursor_sprite_guard = "only-of:0", sprite_vtable = "image" }
+globals = { engine_cursor_sprite = "image", engine_cursor_sprite_guard = "only-of:0,1", sprite_vtable = "image" }
 returns = "none"
 level = "readable"
 
@@ -22693,7 +22701,8 @@ globals = { object_arena = "only-of:0", palette_list_vbtable = "image", palette_
 
 # The palette list's exit callback: its guard's bit (0x00caad88) is set by it
 # alone (0x005fbefe), and atexit registers it once (0x005fbee0), so the bit is
-# clear at its one call. operator new's arena (object_arena) is 0, as the
+# clear at the exit's first walk of the callbacks and set at a second one (as
+# engine_cursor_sprite_destroy's says). operator new's arena (object_arena) is 0, as the
 # sessions had it at every call of these destructors and the palette list's
 # free: nothing they run reads what it holds, and the arena objects' deleting
 # destructors write it first (0x00401000, 0x00402170, 0x004021b0).
@@ -22702,7 +22711,7 @@ address = 0x005fbef0
 args = []
 level = "readable"
 returns = "none"
-globals = { jgl = "drawing-jgl", object_arena = "only-of:0", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image", palette_list = "drawing-list-state", palette_list_destroyed = "only-of:0" }
+globals = { jgl = "drawing-jgl", object_arena = "only-of:0", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image", palette_list = "drawing-list-state", palette_list_destroyed = "only-of:0,1" }
 
 [sprite_global_initialize]
 address = 0x005fc3c0
@@ -22726,13 +22735,15 @@ returns = "none"
 globals = { object_arena = "only-of:0", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image" }
 
 # The static sprite's exit callback: its guard's bit (0x00cab278) is set by it
-# alone (0x005fc408), and atexit registers it once (0x005fc3e0).
+# alone (0x005fc408), and atexit registers it once (0x005fc3e0): clear at the
+# exit's first walk of the callbacks, set at a second one (as
+# engine_cursor_sprite_destroy's says).
 [sprite_global_destruct]
 address = 0x005fc3f0
 args = []
 level = "readable"
 returns = "none"
-globals = { jgl = "drawing-jgl", object_arena = "only-of:0", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image", sprite_global = "drawing-sprite-state", sprite_global_destroyed = "only-of:0" }
+globals = { jgl = "drawing-jgl", object_arena = "only-of:0", palette_list_vbtable = "image", palette_node_vbtable = "image", palette_item_vbtable = "image", sprite_global = "drawing-sprite-state", sprite_global_destroyed = "only-of:0,1" }
 
 [sound_mixer_enable]
 address = 0x005f9380
@@ -24028,11 +24039,13 @@ args = []
 globals = { sprite_temporary_destructed = "only-of:0", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
 level = "readable"
 
-# The scratch surface as its static constructor left it (engine-static-surface).
+# The scratch surface as its static constructor left it (engine-static-surface),
+# and its guard's bit, which it alone sets: clear at the exit's first walk of
+# the callbacks, set at a second one (as engine_cursor_sprite_destroy's says).
 [sprite_temporary_destroy]
 address = 0x005f7e30
 args = []
-globals = { sprite_temporary_surface = "engine-static-surface", surface_vtable = "image", sprite_temporary_destructed = "only-of:0" }
+globals = { sprite_temporary_surface = "engine-static-surface", surface_vtable = "image", sprite_temporary_destructed = "only-of:0,1" }
 returns = "none"
 level = "readable"
 
@@ -24170,13 +24183,14 @@ level = "readable"
 # The start-up surfaces' exit callbacks, registered once each in the C
 # runtime's initializers' order (0x00680368: the jgl hook's 0x00603320, a's
 # 0x00603340, then b's 0x00603390), so that the exit runs b's first, on no
-# guard bit, and a's after it, on b's bit 2: each bit of 0x00cacb38 is set by
-# its callback alone (0x00603380, 0x006033d0). The hook and the surfaces are
+# guard bit, and a's right after it, on b's bit 2: each bit of 0x00cacb38 is
+# set by its callback alone (0x00603380, 0x006033d0). A second walk of the
+# callbacks (as engine_cursor_sprite_destroy's says) finds both set, 3. The hook and the surfaces are
 # as those initializers left them (engine-jgl-hook, engine-static-surface).
 [engine_destruct_surface_a]
 address = 0x00603370
 args = []
-globals = { window_static_guards = "only-of:2", window_jgl_hook = "engine-jgl-hook", window_jgl_hook_vtable = "image", window_pending_surface = "engine-static-surface", window_screen_surface = "engine-static-surface", surface_vtable = "image" }
+globals = { window_static_guards = "only-of:2,3", window_jgl_hook = "engine-jgl-hook", window_jgl_hook_vtable = "image", window_pending_surface = "engine-static-surface", window_screen_surface = "engine-static-surface", surface_vtable = "image" }
 returns = "none"
 level = "readable"
 
@@ -24204,7 +24218,7 @@ level = "readable"
 [engine_destruct_surface_b]
 address = 0x006033c0
 args = []
-globals = { window_static_guards = "only-of:0", window_jgl_hook = "engine-jgl-hook", window_jgl_hook_vtable = "image", window_pending_surface = "engine-static-surface", window_screen_surface = "engine-static-surface", surface_vtable = "image" }
+globals = { window_static_guards = "only-of:0,3", window_jgl_hook = "engine-jgl-hook", window_jgl_hook_vtable = "image", window_pending_surface = "engine-static-surface", window_screen_surface = "engine-static-surface", surface_vtable = "image" }
 returns = "none"
 level = "readable"
 
@@ -25454,15 +25468,16 @@ args = []
 globals = { text_sprites = "image", str_jackal_pcx = "image" }
 level = "readable"
 
-# Its one call, engine_shutdown's (0x006204c9), runs with jgl loaded: every
-# call of engine_shutdown (WinMain's end, 0x0056c50d; engine_start's at its
-# window's failure; error_message's, 0x0056c540) follows engine_start's load,
-# as no direct call path from WinMain's calls before engine_start
-# (0x0056c31a) or from the C runtime's initializers reaches error_message.
+# Its one call, engine_shutdown's (0x006204c9), runs with jgl loaded after
+# engine_start's load (WinMain's end, 0x0056c50d; engine_start's at its
+# window's failure), or with none where error_message's exit calls it
+# (0x0056c540) before: the campaign record's static constructor (0x004a8450)
+# resolves Text\labels.txt with fatal set, and a missing file calls
+# error_message before WinMain loads jgl.
 [text_sprites_release]
 address = 0x0061dcf0
 args = []
-globals = { text_sprites = "image", jgl = "object:thiscall1@0x94" }
+globals = { text_sprites = "image", jgl = "engine-jgl-text" }
 level = "readable"
 
 # The check box's form's methods and its vtables' thunks

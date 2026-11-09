@@ -407,6 +407,7 @@ pub const UI_ORDER: &[&str] = &[
     "engine-timer-plain",
     "engine-timer-caret",
     "engine-jgl",
+    "engine-jgl-text",
     "window-tree",
     "window-tree-target",
     "window-array",

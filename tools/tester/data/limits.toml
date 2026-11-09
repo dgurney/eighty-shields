@@ -1552,6 +1552,26 @@ why = "the screen shake's flag of its x, which each shake (0x004f0660) toggles b
 values = [0, 1]
 why = "the screen shake's flag of its y, which each shake (0x004f0660) toggles between 0 and 1 (0x004f076a)"
 
+["g:engine_cursor_sprite_guard"]
+values = [0, 1]
+why = "bit 0, which only the cursor sprite's exit callback sets (0x006342a8): clear at the exit's first walk of the callbacks, set at a second one: exit (0x0064a10e) walks the whole atexit table from its end on each call (0x0064a173 to 0x0064a192), and the game's static windows' and popups' destructors, which run after the engine's, reach exit(3) on a failed arena allocation (window_reset, tooltip_hide, window_present_rectangle, sprite_draw, pcx_read, palette_list_template_add, 0x0040182d), which walks it again"
+
+["g:palette_list_destroyed"]
+values = [0, 1]
+why = "bit 0, which only the palette list's exit callback sets (0x005fbefe): clear at the exit's first walk of the callbacks, set at a second one: exit (0x0064a10e) walks the whole atexit table from its end on each call (0x0064a173 to 0x0064a192), and the game's static windows' and popups' destructors, which run after the engine's, reach exit(3) on a failed arena allocation (window_reset, tooltip_hide, window_present_rectangle, sprite_draw, pcx_read, palette_list_template_add, 0x0040182d), which walks it again"
+
+["g:sprite_global_destroyed"]
+values = [0, 1]
+why = "bit 0, which only the static sprite's exit callback sets (0x005fc408): clear at the exit's first walk of the callbacks, set at a second one: exit (0x0064a10e) walks the whole atexit table from its end on each call (0x0064a173 to 0x0064a192), and the game's static windows' and popups' destructors, which run after the engine's, reach exit(3) on a failed arena allocation (window_reset, tooltip_hide, window_present_rectangle, sprite_draw, pcx_read, palette_list_template_add, 0x0040182d), which walks it again"
+
+["g:sprite_temporary_destructed"]
+values = [0, 1]
+why = "bit 0, which only the scratch surface's exit callback sets: clear at the exit's first walk of the callbacks, set at a second one: exit (0x0064a10e) walks the whole atexit table from its end on each call (0x0064a173 to 0x0064a192), and the game's static windows' and popups' destructors, which run after the engine's, reach exit(3) on a failed arena allocation (window_reset, tooltip_hide, window_present_rectangle, sprite_draw, pcx_read, palette_list_template_add, 0x0040182d), which walks it again"
+
+["g:window_static_guards"]
+values = [0, 2, 3]
+why = "the start-up surfaces' exit callbacks' bits, each set by its callback alone (0x00603380, 0x006033d0), b's run first and a's right after it: 0 and 2 at the exit's first walk of the callbacks, 3 at a second one: exit (0x0064a10e) walks the whole atexit table from its end on each call (0x0064a173 to 0x0064a192), and the game's static windows' and popups' destructors, which run after the engine's, reach exit(3) on a failed arena allocation (window_reset, tooltip_hide, window_present_rectangle, sprite_draw, pcx_read, palette_list_template_add, 0x0040182d), which walks it again"
+
 ["g:main_menu_shown"]
 values = [0, 1]
 why = "whether the main menu or its Hall of Fame is shown, which game_start sets to 1 and 0 around them (0x0054fa6d, 0x0054faad, 0x005504b3, 0x005504bf)"
