@@ -350,6 +350,14 @@
 #   each page. No other session builds a page of an advance, a resource, a
 #   government, a terrain or a worker action, takes the next or the up
 #   arrow, clicks a letter, follows an icon's link or scrolls a page.
+# - scenariopedia: saves/huns_fall_of_rome_battles.SAV: the Civilopedia of
+#   a scenario, Fall of Rome, whose rules have an advance without a
+#   Civilopedia key (Hidden Railroads, which its Railroad needs), so that
+#   its entry is the one of what has no text. Nothing shows that entry: no
+#   list has it, no link leads to it, and the Railroad's page leaves its
+#   advance out. The session shows every other entry as civilopedia does and
+#   quits through the game's own exit, which frees the entries, that one
+#   too, as no other session does.
 
 # Main menu -> Load Game -> OK (on the preselected save) -> dismiss the
 # summary, then end the turn and sample the state while the AI moves. The
@@ -1054,6 +1062,19 @@ civilopedia += ;click 362 541;wait idle;hash;mouse down 350 541;wait 100;move 61
 civilopedia += ;click 555 380;wait idle;hash$pedia_back;click 623 630;wait idle;hash
 civilopedia += ;key ESCAPE;wait idle;hash;key ESCAPE;wait idle;hash;quit
 session civilopedia 626 autosaves=0 save=saves/xerxes_espionage.SAV script=$civilopedia
+
+# scenariopedia: the Civilopedia of the battles session's scenario, each
+# section's entries as in civilopedia, and the Index; Escape closes it, and
+# Escape and "Yes, immediately!" quit.
+scenariopedia = $load;hash;click 73 25;wait idle;hash
+scenariopedia += $(pedia_described 149 10)$(pedia_described 187 29)$(pedia_described 225 5)
+scenariopedia += $(pedia_described 263 1)$(pedia_described 301 14)$(pedia_described 339 3)
+scenariopedia += $(pedia_described 377 20)$(pedia_kind 415 14)$(pedia_described 453 17)
+scenariopedia += $(pedia_row 491)$(pedia_described 149 5)$(pedia_described 187 8)$(pedia_described 263 5)
+scenariopedia += $(pedia_row 225);key UP;wait idle;hash;key UP;wait idle;hash
+scenariopedia += $(pedia_kind 529 70)$(pedia_row 567);key ESCAPE;wait idle;hash
+scenariopedia += ;key ESCAPE;wait idle;click 440 224;key RETURN;wait idle
+session scenariopedia 257 autosaves=0 save=saves/huns_fall_of_rome_battles.SAV script=$scenariopedia
 
 # savedialog: the Save dialog (#282), which lists only the session's saves, as
 # the overlay hides the install's. Ctrl+S saves the game as Dialog; again, a
