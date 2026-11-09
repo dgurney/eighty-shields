@@ -117,4 +117,7 @@ inline constexpr uint32_t copyright_2 = 0xac0;
 inline constexpr uint32_t copyright_3 = 0xac4;
 inline constexpr uint32_t copyright_4 = 0xac8;
 
+// The main menu's eleven items, from "Play Last World" to "Exit".
+inline constexpr uint32_t main_menu_items = 0xc54;
+
 } // namespace civ3::labels

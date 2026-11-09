@@ -733,6 +733,9 @@ file_browser_vtable = { address = 0x00668d78 }
 str_jackal_pcx = { address = 0x00730400, size = 11 }
 str_listbox = { address = 0x007309b8, size = 8 }
 menu_bar_open = { address = 0x00730a48 }
+# The menu bar's colours, which ui_styles_init sets and no code reads.
+menu_bar_defaults = { address = 0x00730a2c, size = 0x1c }
+menu_bar_colors = { address = 0x00cc3fc8, size = 8 }
 # The point the menu bar's hover last saw.
 menu_bar_hover_x = { address = 0x00cc3fc4 }
 menu_bar_hover_y = { address = 0x00cc3fc0 }
@@ -1877,6 +1880,74 @@ control_styles = { address = 0x00b40470, size = 0x78 }
 control_style_table = { address = 0x00cadebc, size = 0xc }
 control_style_table2 = { address = 0x00cad420, size = 0xc }
 control_metrics = { address = 0x00b3f404, size = 0x1c }
+# The interface's global art that the static constructors of
+# civ3/ui/art_statics.cpp construct and the start-up's loaders fill.
+# Art\popupborders.pcx's centre piece (popup_load_art), which nothing reads.
+popup_border_centre_surface = { address = 0x00b401b8, size = 0x2b8 }
+# art\ProgressBar.pcx's centre, the progress frame's background (0x0072be98).
+progress_frame_background = { address = 0x00b3ff00, size = 0x2b8 }
+# Art\oldinterface.pcx's three centres, control_styles' backgrounds.
+control_style_backgrounds = { address = 0x00b3f420, size = 0x828 }
+# Art\CURSOR.PCX's oval under a unit, in its owner's colours.
+unit_oval_sprite = { address = 0x00b3f2fc, size = 0x2c }
+# The same oval, for the map zoomed out.
+unit_oval_zoomed_out_sprite = { address = 0x00b3f2d0, size = 0x2c }
+# Art\popupborders.pcx's eight pieces, the popup frame's (0x0072be70).
+popup_border_bottom = { address = 0x00b3f278, size = 0x2c }
+popup_border_bottom_left = { address = 0x00b3f24c, size = 0x2c }
+popup_border_bottom_right = { address = 0x00b3f220, size = 0x2c }
+popup_border_left = { address = 0x00b3f1f4, size = 0x2c }
+popup_border_right = { address = 0x00b3f1c8, size = 0x2c }
+popup_border_top = { address = 0x00b3f19c, size = 0x2c }
+popup_border_top_left = { address = 0x00b3f170, size = 0x2c }
+popup_border_top_right = { address = 0x00b3f144, size = 0x2c }
+# art\ProgressBar.pcx's eight pieces, the progress frame's (0x0072be98).
+progress_border_bottom = { address = 0x00b3f118, size = 0x2c }
+progress_border_bottom_left = { address = 0x00b3f0ec, size = 0x2c }
+progress_border_bottom_right = { address = 0x00b3f0c0, size = 0x2c }
+progress_border_top = { address = 0x00b3f094, size = 0x2c }
+progress_border_left = { address = 0x00b3f068, size = 0x2c }
+progress_border_right = { address = 0x00b3f03c, size = 0x2c }
+progress_border_top_left = { address = 0x00b3f010, size = 0x2c }
+progress_border_top_right = { address = 0x00b3efe4, size = 0x2c }
+# Art\Scroll.PCX's pieces of the scroll bars: the track and thumb pictures
+# (the scroll bar's colors[1] and [0]) of the large ones and the small ones.
+scroll_track_sprite = { address = 0x00b3efb8, size = 0x2c }
+small_scroll_track_sprite = { address = 0x00b3ef60, size = 0x2c }
+scroll_thumb_sprite = { address = 0x00b3ef08, size = 0x2c }
+small_scroll_thumb_sprite = { address = 0x00b3eedc, size = 0x2c }
+# art\Advisors\foreignTAB.pcx's trade tab.
+foreign_trade_tab_sprite = { address = 0x00b3ee58, size = 0x2c }
+# Art\oldinterface.pcx's pieces of control_styles' three frames, one of each
+# kind a style.
+control_border_bottoms = { address = 0x00b3ed20, size = 0x84 }
+control_border_bottom_lefts = { address = 0x00b3ec98, size = 0x84 }
+control_border_bottom_rights = { address = 0x00b3ec10, size = 0x84 }
+control_border_lefts = { address = 0x00b3eb88, size = 0x84 }
+control_border_rights = { address = 0x00b3eb00, size = 0x84 }
+control_border_tops = { address = 0x00b3ea78, size = 0x84 }
+control_border_top_lefts = { address = 0x00b3e9f0, size = 0x84 }
+control_border_top_rights = { address = 0x00b3e968, size = 0x84 }
+# art\Cities\destroy.pcx's three.
+destroyed_city_sprites = { address = 0x00b3e7d0, size = 0x84 }
+# art\city view\city interface\ExitX.pcx's three states.
+exit_x_sprites = { address = 0x00b3e748, size = 0x84 }
+# art\Cities\city_icons.pcx's three.
+city_icon_sprites = { address = 0x00b3e6c0, size = 0x84 }
+# art\units\planes.pcx's six and s_planes.pcx's six.
+plane_sprites = { address = 0x00b3e530, size = 0x108 }
+small_plane_sprites = { address = 0x00b3e428, size = 0x108 }
+# art\interface\MovementLED.pcx's three.
+movement_led_sprites = { address = 0x00b3e3a0, size = 0x84 }
+# Art\Scroll.PCX's arrows of the large scroll bars and the small ones, three
+# states of each of four.
+scroll_arrow_sprites = { address = 0x00b3e000, size = 0x210 }
+small_scroll_arrow_sprites = { address = 0x00b3ddf0, size = 0x210 }
+# art\buttonsFINAL.pcx's round buttons, three sizes of three states.
+round_button_sprites = { address = 0x00b3dc60, size = 0x18c }
+# Art\Cities\'s cities: of the five cultures, twelve each, then four walled
+# ones each.
+city_sprites = { address = 0x00b3cea0, size = 0xdc0 }
 unknown_0074cedc = { address = 0x0072ff68 }
 # The player setup screen's pictures (art\playersetup), its leader's mood and speed
 # [guess], and the scenario's leaders (LEAD records, 0x6c bytes), their
@@ -5103,13 +5174,25 @@ globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image"
 returns = "none"
 level = "readable"
 
-[console_show]
+# The main menu (civ3/ui/main_menu.cpp), which the main screen's keys and
+# clicks reach while console_open is set: a pick of an item, or of the one
+# under the mouse (-1), and the menu's drawing. The highlighted line is
+# the key handler's, 0 to 10; the mouse is on the screen; the world seed is
+# any (WorldSeed); the title's button is 0x27 high as title_load_art cuts it,
+# 0 where its file did not load, and the title's background the size of
+# its file, 0 where it did not load.
+[main_menu_pick]
 address = 0x0054ec40
-recompiled = true
+args = ["span:-1,10"]
+globals = { screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", text_labels = "label-table", text_buffer = "text-buffer", "new_game+0x1b8" = "int32", "main_screen+0x2e1b0" = "span:0,1023", "main_screen+0x2e1b4" = "span:0,767", "title_button_sprites+0x1c" = "one-of:0,0x27" }
+dead_args = true
+level = "readable"
 
-[console_scroll]
+[main_menu_draw]
 address = 0x0054ee20
-recompiled = true
+args = []
+globals = { jgl = "object:jgl_is_rgb565@0xb4", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", text_labels = "label-table", text_buffer = "text-buffer", "new_game+0x1b8" = "int32", "main_screen+0x2e1b0" = "span:0,1023", "main_screen+0x2e1b4" = "span:0,767", "title_button_sprites+0x1c" = "one-of:0,0x27", "main_screen+0x2e194" = "span:0,10", "title_background_sprite+0x18" = "one-of:0,1024", "title_background_sprite+0x1c" = "one-of:0,768", version_text = "main-menu-version", version_remark = "main-menu-remark" }
+level = "readable"
 
 [mp_key_down]
 address = 0x0046a3e0
@@ -14096,9 +14179,13 @@ args = ["ecx=list-box-base", "one-of:0x80000000,0x8000ffb9,0x80007fd9", "only-of
 level = "readable"
 returns = "none"
 
+# The font table's font of a size and a style; the style is of the table's
+# eight (font_table_create), which the callers' pushes of 0 to 5 and of
+# registers stay within.
 [font_get]
 address = 0x0054cad0
-recompiled = true
+args = ["engine-font-query-size", "span:0,7"]
+level = "readable"
 
 [scenario_reload]
 address = 0x0059b480
@@ -14196,9 +14283,919 @@ globals = { window_frame_initial = "image" }
 returns = "none"
 level = "readable"
 
+# The interface's styles (civ3/ui/ui_styles.cpp), which fonts_init sets
+# once the font slots are made, and game_start before it shows the title:
+# control_metrics' word is 0 until title_load_art sets it to 0x23.
 [ui_styles_init]
 address = 0x0054cc30
+args = []
+globals = { jgl = "object:jgl_is_rgb565@0xb4", fonts = "table:0x19:pointer-or-null", "control_metrics+0xc" = "one-of:0,0x23" }
+returns = "none"
+level = "readable"
+
+[color_red_byte]
+address = 0x005508d0
 recompiled = true
+
+# The static constructors of the interface's global art, in the C
+# runtime's table of initialisers (0x0068018c to 0x00680288), and the
+# destructors they give atexit (civ3/ui/art_statics.cpp).
+
+[popup_border_centre_surface_initialize]
+address = 0x00548650
+args = []
+globals = { popup_border_centre_surface = "image" }
+returns = "none"
+level = "readable"
+
+[popup_border_centre_surface_destroy]
+address = 0x00548670
+args = []
+globals = { popup_border_centre_surface = "image" }
+returns = "none"
+level = "readable"
+
+[progress_frame_background_initialize]
+address = 0x00548680
+args = []
+globals = { progress_frame_background = "image" }
+returns = "none"
+level = "readable"
+
+[progress_frame_background_destroy]
+address = 0x005486a0
+args = []
+globals = { progress_frame_background = "image" }
+returns = "none"
+level = "readable"
+
+[popup_background_surface_initialize]
+address = 0x005486b0
+args = []
+globals = { popup_background_surface = "image" }
+returns = "none"
+level = "readable"
+
+[popup_background_surface_destroy]
+address = 0x005486d0
+args = []
+globals = { popup_background_surface = "image" }
+returns = "none"
+level = "readable"
+
+[control_style_backgrounds_initialize]
+address = 0x005486e0
+args = []
+globals = { control_style_backgrounds = "image" }
+returns = "none"
+level = "readable"
+
+[control_style_backgrounds_destroy]
+address = 0x00548710
+args = []
+globals = { control_style_backgrounds = "image" }
+returns = "none"
+level = "readable"
+
+[foreign_deals_sprite_initialize]
+address = 0x00548730
+args = []
+globals = { foreign_deals_sprite = "image" }
+returns = "none"
+level = "readable"
+
+[foreign_deals_sprite_destroy]
+address = 0x00548750
+args = []
+globals = { foreign_deals_sprite = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[spaceship_panel_sprite_initialize]
+address = 0x00548770
+args = []
+globals = { spaceship_panel_sprite = "image" }
+returns = "none"
+level = "readable"
+
+[spaceship_panel_sprite_destroy]
+address = 0x00548790
+args = []
+globals = { spaceship_panel_sprite = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[harbour_icon_initialize]
+address = 0x005487b0
+args = []
+globals = { harbour_icon = "image" }
+returns = "none"
+level = "readable"
+
+[harbour_icon_destroy]
+address = 0x005487d0
+args = []
+globals = { harbour_icon = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[airport_icon_initialize]
+address = 0x005487f0
+args = []
+globals = { airport_icon = "image" }
+returns = "none"
+level = "readable"
+
+[airport_icon_destroy]
+address = 0x00548810
+args = []
+globals = { airport_icon = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[barracks_icon_initialize]
+address = 0x00548830
+args = []
+globals = { barracks_icon = "image" }
+returns = "none"
+level = "readable"
+
+[barracks_icon_destroy]
+address = 0x00548850
+args = []
+globals = { barracks_icon = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[unit_oval_sprite_initialize]
+address = 0x00548870
+args = []
+globals = { unit_oval_sprite = "image" }
+returns = "none"
+level = "readable"
+
+[unit_oval_sprite_destroy]
+address = 0x00548890
+args = []
+globals = { unit_oval_sprite = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[unit_oval_zoomed_out_sprite_initialize]
+address = 0x005488b0
+args = []
+globals = { unit_oval_zoomed_out_sprite = "image" }
+returns = "none"
+level = "readable"
+
+[unit_oval_zoomed_out_sprite_destroy]
+address = 0x005488d0
+args = []
+globals = { unit_oval_zoomed_out_sprite = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[domestic_gold_icon_initialize]
+address = 0x005488f0
+args = []
+globals = { domestic_gold_icon = "image" }
+returns = "none"
+level = "readable"
+
+[domestic_gold_icon_destroy]
+address = 0x00548910
+args = []
+globals = { domestic_gold_icon = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[popup_border_bottom_initialize]
+address = 0x00548930
+args = []
+globals = { popup_border_bottom = "image" }
+returns = "none"
+level = "readable"
+
+[popup_border_bottom_destroy]
+address = 0x00548950
+args = []
+globals = { popup_border_bottom = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[popup_border_bottom_left_initialize]
+address = 0x00548970
+args = []
+globals = { popup_border_bottom_left = "image" }
+returns = "none"
+level = "readable"
+
+[popup_border_bottom_left_destroy]
+address = 0x00548990
+args = []
+globals = { popup_border_bottom_left = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[popup_border_bottom_right_initialize]
+address = 0x005489b0
+args = []
+globals = { popup_border_bottom_right = "image" }
+returns = "none"
+level = "readable"
+
+[popup_border_bottom_right_destroy]
+address = 0x005489d0
+args = []
+globals = { popup_border_bottom_right = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[popup_border_left_initialize]
+address = 0x005489f0
+args = []
+globals = { popup_border_left = "image" }
+returns = "none"
+level = "readable"
+
+[popup_border_left_destroy]
+address = 0x00548a10
+args = []
+globals = { popup_border_left = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[popup_border_right_initialize]
+address = 0x00548a30
+args = []
+globals = { popup_border_right = "image" }
+returns = "none"
+level = "readable"
+
+[popup_border_right_destroy]
+address = 0x00548a50
+args = []
+globals = { popup_border_right = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[popup_border_top_initialize]
+address = 0x00548a70
+args = []
+globals = { popup_border_top = "image" }
+returns = "none"
+level = "readable"
+
+[popup_border_top_destroy]
+address = 0x00548a90
+args = []
+globals = { popup_border_top = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[popup_border_top_left_initialize]
+address = 0x00548ab0
+args = []
+globals = { popup_border_top_left = "image" }
+returns = "none"
+level = "readable"
+
+[popup_border_top_left_destroy]
+address = 0x00548ad0
+args = []
+globals = { popup_border_top_left = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[popup_border_top_right_initialize]
+address = 0x00548af0
+args = []
+globals = { popup_border_top_right = "image" }
+returns = "none"
+level = "readable"
+
+[popup_border_top_right_destroy]
+address = 0x00548b10
+args = []
+globals = { popup_border_top_right = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[progress_border_bottom_initialize]
+address = 0x00548b30
+args = []
+globals = { progress_border_bottom = "image" }
+returns = "none"
+level = "readable"
+
+[progress_border_bottom_destroy]
+address = 0x00548b50
+args = []
+globals = { progress_border_bottom = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[progress_border_bottom_left_initialize]
+address = 0x00548b70
+args = []
+globals = { progress_border_bottom_left = "image" }
+returns = "none"
+level = "readable"
+
+[progress_border_bottom_left_destroy]
+address = 0x00548b90
+args = []
+globals = { progress_border_bottom_left = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[progress_border_bottom_right_initialize]
+address = 0x00548bb0
+args = []
+globals = { progress_border_bottom_right = "image" }
+returns = "none"
+level = "readable"
+
+[progress_border_bottom_right_destroy]
+address = 0x00548bd0
+args = []
+globals = { progress_border_bottom_right = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[progress_border_top_initialize]
+address = 0x00548bf0
+args = []
+globals = { progress_border_top = "image" }
+returns = "none"
+level = "readable"
+
+[progress_border_top_destroy]
+address = 0x00548c10
+args = []
+globals = { progress_border_top = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[progress_border_left_initialize]
+address = 0x00548c30
+args = []
+globals = { progress_border_left = "image" }
+returns = "none"
+level = "readable"
+
+[progress_border_left_destroy]
+address = 0x00548c50
+args = []
+globals = { progress_border_left = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[progress_border_right_initialize]
+address = 0x00548c70
+args = []
+globals = { progress_border_right = "image" }
+returns = "none"
+level = "readable"
+
+[progress_border_right_destroy]
+address = 0x00548c90
+args = []
+globals = { progress_border_right = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[progress_border_top_left_initialize]
+address = 0x00548cb0
+args = []
+globals = { progress_border_top_left = "image" }
+returns = "none"
+level = "readable"
+
+[progress_border_top_left_destroy]
+address = 0x00548cd0
+args = []
+globals = { progress_border_top_left = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[progress_border_top_right_initialize]
+address = 0x00548cf0
+args = []
+globals = { progress_border_top_right = "image" }
+returns = "none"
+level = "readable"
+
+[progress_border_top_right_destroy]
+address = 0x00548d10
+args = []
+globals = { progress_border_top_right = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[scroll_track_sprite_initialize]
+address = 0x00548d30
+args = []
+globals = { scroll_track_sprite = "image" }
+returns = "none"
+level = "readable"
+
+[scroll_track_sprite_destroy]
+address = 0x00548d50
+args = []
+globals = { scroll_track_sprite = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[slider_track_sprite_initialize]
+address = 0x00548d70
+args = []
+globals = { unknown_00b617b0 = "image" }
+returns = "none"
+level = "readable"
+
+[slider_track_sprite_destroy]
+address = 0x00548d90
+args = []
+globals = { unknown_00b617b0 = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[small_scroll_track_sprite_initialize]
+address = 0x00548db0
+args = []
+globals = { small_scroll_track_sprite = "image" }
+returns = "none"
+level = "readable"
+
+[small_scroll_track_sprite_destroy]
+address = 0x00548dd0
+args = []
+globals = { small_scroll_track_sprite = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[list_bar_sprite_initialize]
+address = 0x00548df0
+args = []
+globals = { list_bar_sprite = "image" }
+returns = "none"
+level = "readable"
+
+[list_bar_sprite_destroy]
+address = 0x00548e10
+args = []
+globals = { list_bar_sprite = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[scroll_thumb_sprite_initialize]
+address = 0x00548e30
+args = []
+globals = { scroll_thumb_sprite = "image" }
+returns = "none"
+level = "readable"
+
+[scroll_thumb_sprite_destroy]
+address = 0x00548e50
+args = []
+globals = { scroll_thumb_sprite = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[small_scroll_thumb_sprite_initialize]
+address = 0x00548e70
+args = []
+globals = { small_scroll_thumb_sprite = "image" }
+returns = "none"
+level = "readable"
+
+[small_scroll_thumb_sprite_destroy]
+address = 0x00548e90
+args = []
+globals = { small_scroll_thumb_sprite = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[worked_elsewhere_sprite_initialize]
+address = 0x00548eb0
+args = []
+globals = { worked_elsewhere_sprite = "image" }
+returns = "none"
+level = "readable"
+
+[worked_elsewhere_sprite_destroy]
+address = 0x00548ed0
+args = []
+globals = { worked_elsewhere_sprite = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[title_background_sprite_initialize]
+address = 0x00548ef0
+args = []
+globals = { title_background_sprite = "image" }
+returns = "none"
+level = "readable"
+
+[title_background_sprite_destroy]
+address = 0x00548f10
+args = []
+globals = { title_background_sprite = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[foreign_trade_tab_sprite_initialize]
+address = 0x00548f30
+args = []
+globals = { foreign_trade_tab_sprite = "image" }
+returns = "none"
+level = "readable"
+
+[foreign_trade_tab_sprite_destroy]
+address = 0x00548f50
+args = []
+globals = { foreign_trade_tab_sprite = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[foreign_tab_sprite_initialize]
+address = 0x00548f70
+args = []
+globals = { foreign_tab_sprite = "image" }
+returns = "none"
+level = "readable"
+
+[foreign_tab_sprite_destroy]
+address = 0x00548f90
+args = []
+globals = { foreign_tab_sprite = "image", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[advisor_button_sprites_initialize]
+address = 0x00548fb0
+args = []
+globals = { advisor_button_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[advisor_button_sprites_destroy]
+address = 0x00548fe0
+args = []
+globals = { advisor_button_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[control_border_bottoms_initialize]
+address = 0x00549000
+args = []
+globals = { control_border_bottoms = "image" }
+returns = "none"
+level = "readable"
+
+[control_border_bottoms_destroy]
+address = 0x00549030
+args = []
+globals = { control_border_bottoms = "image" }
+returns = "none"
+level = "readable"
+
+[control_border_bottom_lefts_initialize]
+address = 0x00549050
+args = []
+globals = { control_border_bottom_lefts = "image" }
+returns = "none"
+level = "readable"
+
+[control_border_bottom_lefts_destroy]
+address = 0x00549080
+args = []
+globals = { control_border_bottom_lefts = "image" }
+returns = "none"
+level = "readable"
+
+[control_border_bottom_rights_initialize]
+address = 0x005490a0
+args = []
+globals = { control_border_bottom_rights = "image" }
+returns = "none"
+level = "readable"
+
+[control_border_bottom_rights_destroy]
+address = 0x005490d0
+args = []
+globals = { control_border_bottom_rights = "image" }
+returns = "none"
+level = "readable"
+
+[control_border_lefts_initialize]
+address = 0x005490f0
+args = []
+globals = { control_border_lefts = "image" }
+returns = "none"
+level = "readable"
+
+[control_border_lefts_destroy]
+address = 0x00549120
+args = []
+globals = { control_border_lefts = "image" }
+returns = "none"
+level = "readable"
+
+[control_border_rights_initialize]
+address = 0x00549140
+args = []
+globals = { control_border_rights = "image" }
+returns = "none"
+level = "readable"
+
+[control_border_rights_destroy]
+address = 0x00549170
+args = []
+globals = { control_border_rights = "image" }
+returns = "none"
+level = "readable"
+
+[control_border_tops_initialize]
+address = 0x00549190
+args = []
+globals = { control_border_tops = "image" }
+returns = "none"
+level = "readable"
+
+[control_border_tops_destroy]
+address = 0x005491c0
+args = []
+globals = { control_border_tops = "image" }
+returns = "none"
+level = "readable"
+
+[control_border_top_lefts_initialize]
+address = 0x005491e0
+args = []
+globals = { control_border_top_lefts = "image" }
+returns = "none"
+level = "readable"
+
+[control_border_top_lefts_destroy]
+address = 0x00549210
+args = []
+globals = { control_border_top_lefts = "image" }
+returns = "none"
+level = "readable"
+
+[control_border_top_rights_initialize]
+address = 0x00549230
+args = []
+globals = { control_border_top_rights = "image" }
+returns = "none"
+level = "readable"
+
+[control_border_top_rights_destroy]
+address = 0x00549260
+args = []
+globals = { control_border_top_rights = "image" }
+returns = "none"
+level = "readable"
+
+[close_button_sprites_initialize]
+address = 0x00549280
+args = []
+globals = { close_button_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[close_button_sprites_destroy]
+address = 0x005492b0
+args = []
+globals = { close_button_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[check_box_sprites_initialize]
+address = 0x005492d0
+args = []
+globals = { check_box_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[check_box_sprites_destroy]
+address = 0x00549300
+args = []
+globals = { check_box_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[destroyed_city_sprites_initialize]
+address = 0x00549320
+args = []
+globals = { destroyed_city_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[destroyed_city_sprites_destroy]
+address = 0x00549350
+args = []
+globals = { destroyed_city_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[exit_x_sprites_initialize]
+address = 0x00549370
+args = []
+globals = { exit_x_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[exit_x_sprites_destroy]
+address = 0x005493a0
+args = []
+globals = { exit_x_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[city_icon_sprites_initialize]
+address = 0x005493c0
+args = []
+globals = { city_icon_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[city_icon_sprites_destroy]
+address = 0x005493f0
+args = []
+globals = { city_icon_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[advisor_close_sprites_initialize]
+address = 0x00549410
+args = []
+globals = { advisor_close_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[advisor_close_sprites_destroy]
+address = 0x00549440
+args = []
+globals = { advisor_close_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[plane_sprites_initialize]
+address = 0x00549460
+args = []
+globals = { plane_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[plane_sprites_destroy]
+address = 0x00549490
+args = []
+globals = { plane_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[small_plane_sprites_initialize]
+address = 0x005494b0
+args = []
+globals = { small_plane_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[small_plane_sprites_destroy]
+address = 0x005494e0
+args = []
+globals = { small_plane_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[movement_led_sprites_initialize]
+address = 0x00549500
+args = []
+globals = { movement_led_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[movement_led_sprites_destroy]
+address = 0x00549530
+args = []
+globals = { movement_led_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[drag_states_initialize]
+address = 0x00549550
+args = []
+globals = { drag_states = "image" }
+returns = "none"
+level = "readable"
+
+[drag_states_destroy]
+address = 0x00549580
+args = []
+globals = { drag_states = "image" }
+returns = "none"
+level = "readable"
+
+[title_button_sprites_initialize]
+address = 0x005495a0
+args = []
+globals = { title_button_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[title_button_sprites_destroy]
+address = 0x005495d0
+args = []
+globals = { title_button_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[ok_button_sprites_initialize]
+address = 0x005495f0
+args = []
+globals = { ok_button_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[ok_button_sprites_destroy]
+address = 0x00549620
+args = []
+globals = { ok_button_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[scroll_arrow_sprites_initialize]
+address = 0x00549640
+args = []
+globals = { scroll_arrow_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[scroll_arrow_sprites_destroy]
+address = 0x00549670
+args = []
+globals = { scroll_arrow_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[small_scroll_arrow_sprites_initialize]
+address = 0x00549690
+args = []
+globals = { small_scroll_arrow_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[small_scroll_arrow_sprites_destroy]
+address = 0x005496c0
+args = []
+globals = { small_scroll_arrow_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[round_button_sprites_initialize]
+address = 0x005496e0
+args = []
+globals = { round_button_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[round_button_sprites_destroy]
+address = 0x00549710
+args = []
+globals = { round_button_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[city_sprites_initialize]
+address = 0x00549730
+args = []
+globals = { city_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[city_sprites_destroy]
+address = 0x00549760
+args = []
+globals = { city_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[leader_pictures_initialize]
+address = 0x00549780
+args = []
+globals = { leader_pictures = "image" }
+returns = "none"
+level = "readable"
+
+[leader_pictures_destroy]
+address = 0x005497b0
+args = []
+globals = { leader_pictures = "image" }
+returns = "none"
+level = "readable"
 
 # The engine's INI file (civ3/engine/ini_file.cpp): the path its reads take,
 # of its folder, or a copy of the current directory, the game's folder, which

@@ -137,7 +137,7 @@ struct MainScreenLayout {
 	embed<UnitIdList> selectable;      // 0x2e150, the units that cycle, nearest first
 	uint32_t cycle_cursor;             // 0x2e160, the node the cycle is on, or null
 	uint8_t pad10[0x2e194 - 0x2e164];
-	int32_t console_line;              // 0x2e194, 0 to 10, the line the chat console shows [guess]
+	int32_t main_menu_line;            // 0x2e194, 0 to 10, the main menu's highlighted item (main_menu_draw)
 	uint8_t turn_end;                  // 0x2e198, C3X's turn_end_flag
 	uint8_t loading;                   // 0x2e199, set while a game loads (C3X's is_now_loading_game)
 	uint8_t pad11[0x2e1ac - 0x2e19a];
@@ -158,7 +158,7 @@ static_assert(offsetof(MainScreenLayout, joining) == 0x4e95);
 static_assert(offsetof(MainScreenLayout, center_x) == 0x4e98);
 static_assert(offsetof(MainScreenLayout, units_control_open) == 0x59d5);
 static_assert(offsetof(MainScreenLayout, units_control_59dc) == 0x59dc);
-static_assert(offsetof(MainScreenLayout, console_line) == 0x2e194);
+static_assert(offsetof(MainScreenLayout, main_menu_line) == 0x2e194);
 static_assert(offsetof(MainScreenLayout, turn_end) == 0x2e198);
 static_assert(offsetof(MainScreenLayout, units_listed) == 0x4e20);
 static_assert(offsetof(MainScreenLayout, tile_x_min) == 0x4e70);
@@ -184,7 +184,7 @@ struct MainScreen : View<MainScreen, MainScreenLayout> {
 	CIV3_FIELDS(vtable, map_messages, current_unit, scroll_speed, player, unknown_4dc0, units_listed, tile_x_min, tile_x_max,
 	            tile_y_min, tile_y_max, unknown_4e80, unknown_4e84, unknown_4e94, joining, joining_ctrl, center_x,
 	            center_y, debug_player, debug_type, debug_experience, mode_city, city_font, map_font, completed_unit_cycle, unknown_4ec8, mode, mode_5, unknown_4ed4, units_control,
-	            units_control_open, units_control_59dc, selectable, cycle_cursor, console_line, turn_end, loading,
+	            units_control_open, units_control_59dc, selectable, cycle_cursor, main_menu_line, turn_end, loading,
 	            goto_shown, mouse_x, mouse_y, unknown_2fac4, animator_flags)
 
 	static constexpr uint32_t units_control_at = 0x5450, animator_at = 0x2e1b8, timer_at = 0x1c0d0;
