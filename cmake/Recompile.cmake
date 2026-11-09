@@ -104,6 +104,10 @@ function(recompile_module prefix input metadata)
 	set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${deps})
 	include("${out}/${prefix}_sources.cmake")
 	string(TOUPPER ${prefix} up)
-	set(${up}_GENERATED_SOURCES ${${up}_GENERATED_SOURCES} PARENT_SCOPE)
+	# What both builds compile, and what only a build with the overrides and one
+	# without do (tools/tester/crates/recomp/src/emit.rs).
+	foreach(set GENERATED WITH WITHOUT)
+		set(${up}_${set}_SOURCES ${${up}_${set}_SOURCES} PARENT_SCOPE)
+	endforeach()
 	set(RECOMP_OUT "${RECOMP_OUT}" PARENT_SCOPE)
 endfunction()

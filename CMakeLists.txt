@@ -121,7 +121,15 @@ include(cmake/Recompile.cmake)
 # civ3/overrides.toml lists. Without them the game is all recompiled code,
 # the reference that golden-master differences can be bisected against.
 option(CIV3_OVERRIDES "Use the hand-written functions of civ3/ instead of the recompiled ones" ON)
-if(CIV3_OVERRIDES)
+# What the audits and coverage add to the code differs with the overrides, so
+# their builds generate what one build needs. Otherwise the recompiler writes
+# the code of both, most of it common to them (tools/tester/crates/recomp/src/emit.rs).
+if(CIV3_STACK_AUDIT OR CIV3_COVERAGE OR CIV3_SHADOW)
+	set(civ3_one_build TRUE)
+else()
+	set(civ3_one_build FALSE)
+endif()
+if(CIV3_OVERRIDES OR NOT civ3_one_build)
 	recompile_module(civ3 "${CIV3_EXE}" "${CIV3_METADATA}/Civ3Conquests.exe.meta"
 		OVERRIDES "${CMAKE_SOURCE_DIR}/civ3/overrides.toml")
 else()
@@ -156,9 +164,17 @@ endif()
 # Generated code: always optimised, since even debug builds need playable
 # speed. Its warnings are about patterns in the original machine code (unused
 # labels and values), so they are silenced.
-add_library(recompiled OBJECT ${CIV3_GENERATED_SOURCES} ${JGL_GENERATED_SOURCES})
-target_include_directories(recompiled PRIVATE runtime/include ${RECOMP_OUT}/civ3 ${RECOMP_OUT}/jgl)
-target_compile_options(recompiled PRIVATE -w -O2 -fno-strict-aliasing)
+function(recompiled_library name)
+	add_library(${name} OBJECT ${ARGN})
+	target_include_directories(${name} PRIVATE runtime/include ${RECOMP_OUT}/civ3 ${RECOMP_OUT}/jgl)
+	target_compile_options(${name} PRIVATE -w -O2 -fno-strict-aliasing)
+endfunction()
+recompiled_library(recompiled ${CIV3_GENERATED_SOURCES} ${JGL_GENERATED_SOURCES} ${JGL_WITH_SOURCES})
+# Compiled only for an executable that takes them.
+recompiled_library(recompiled_with EXCLUDE_FROM_ALL ${CIV3_WITH_SOURCES})
+if(CIV3_WITHOUT_SOURCES)
+	recompiled_library(recompiled_without EXCLUDE_FROM_ALL ${CIV3_WITHOUT_SOURCES})
+endif()
 
 add_library(rcruntime STATIC
 	runtime/src/audit.cpp
@@ -207,14 +223,30 @@ if(CIV3_DEBUG_OVERLAY)
 endif()
 include(cmake/Shaders.cmake)
 
-add_executable(Civ3Remaster src/main.cpp)
-if(WIN32)
-	# The application manifest: UTF-8 narrow strings (src/win32/civ3remaster.manifest).
-	target_sources(Civ3Remaster PRIVATE src/win32/civ3remaster.manifest)
+function(game_executable name)
+	add_executable(${name} ${ARGN} src/main.cpp)
+	if(WIN32)
+		# The application manifest: UTF-8 narrow strings (src/win32/civ3remaster.manifest).
+		target_sources(${name} PRIVATE src/win32/civ3remaster.manifest)
+	endif()
+	target_link_libraries(${name} PRIVATE recompiled hle rcruntime tlsf miniaudio ffmpeg SDL3::SDL3 Freetype::Freetype)
+	target_include_directories(${name} PRIVATE ${RECOMP_OUT}/civ3 ${RECOMP_OUT}/jgl)
+	target_compile_options(${name} PRIVATE ${CIV3_WARNINGS})
+	# Exported symbols give trap backtraces the generated function names.
+	set_target_properties(${name} PROPERTIES ENABLE_EXPORTS ON)
+endfunction()
+game_executable(Civ3Remaster)
+if(CIV3_OVERRIDES OR civ3_one_build)
+	target_link_libraries(Civ3Remaster PRIVATE recompiled_with)
+else()
+	target_link_libraries(Civ3Remaster PRIVATE recompiled_without)
 endif()
-target_link_libraries(Civ3Remaster PRIVATE recompiled hle rcruntime tlsf miniaudio ffmpeg SDL3::SDL3 Freetype::Freetype)
-target_include_directories(Civ3Remaster PRIVATE ${RECOMP_OUT}/civ3 ${RECOMP_OUT}/jgl)
-target_compile_options(Civ3Remaster PRIVATE ${CIV3_WARNINGS})
+# The golden master's other half beside the game, sharing its objects: not
+# built unless asked for by name (tools/tester/crates/golden).
+if(CIV3_OVERRIDES AND NOT civ3_one_build)
+	game_executable(Civ3RemasterWithout EXCLUDE_FROM_ALL)
+	target_link_libraries(Civ3RemasterWithout PRIVATE recompiled_without)
+endif()
 # Hand-written game code. It builds against rc/guest.h only, as it also runs
 # in the recompiler's tester (civ3/include/civ3/override.h), and the
 # game's named globals and imports, which the recompiler writes to
@@ -248,11 +280,15 @@ endif()
 target_link_libraries(valuehash PRIVATE rcruntime)
 target_compile_options(valuehash PRIVATE ${CIV3_WARNINGS})
 target_link_libraries(Civ3Remaster PRIVATE valuehash)
+if(TARGET Civ3RemasterWithout)
+	target_link_libraries(Civ3RemasterWithout PRIVATE valuehash)
+endif()
 # The game's code and everything that touches guest memory under it, and so
 # the tests that link the runtime.
 if(CIV3_STACK_AUDIT)
 	target_compile_definitions(rcruntime PUBLIC RC_STACK_AUDIT)
 	target_compile_definitions(recompiled PRIVATE RC_STACK_AUDIT)
+	target_compile_definitions(recompiled_with PRIVATE RC_STACK_AUDIT)
 	if(CIV3_OVERRIDES)
 		target_compile_definitions(handwritten PRIVATE RC_STACK_AUDIT)
 	endif()
@@ -268,8 +304,6 @@ if(CIV3_SHADOW AND CIV3_OVERRIDES)
 	target_compile_options(shadow PRIVATE ${CIV3_WARNINGS})
 	target_link_libraries(Civ3Remaster PRIVATE shadow)
 endif()
-# Exported symbols give trap backtraces the generated function names.
-set_target_properties(Civ3Remaster PROPERTIES ENABLE_EXPORTS ON)
 
 # Drop-in install: `cmake --install build --strip --prefix "<install>/Conquests"`
 # puts the executable next to Civ3Conquests.exe.

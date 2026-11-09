@@ -457,6 +457,9 @@ pub struct EmitOptions<'a> {
     pub unhashed: Vec<(i64, i64)>,
     pub heap: Option<FxMap<u32, &'static str>>,
     pub originals: bool,
+    /// Also what a build without the overrides needs: the originals of what they
+    /// replace, and its own module.
+    pub without_too: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -484,6 +487,14 @@ fn write(path: &Path, text: &str) -> Res<()> {
 /// function's original is recompiled too, as `<prefix>_orig_<name>`, which calls
 /// what the original calls (the hand-written functions among it), and the module
 /// has a table of them for the shadow check (civ3/state/shadow.cpp).
+///
+/// The functions that a build with the overrides and one without have alike go in
+/// `<prefix>_part_NNN.cpp`, whose text doesn't depend on which build it is for, so
+/// that the two can share their objects. What only one of them has goes apart:
+/// `<prefix>_with.cpp` and `<prefix>_module.cpp` for the first, and with
+/// `without_too` `<prefix>_without_NNN.cpp` and `<prefix>_without_module.cpp` for
+/// the other, where a replaced or dropped function is the original under its
+/// address's name. `<prefix>_sources.cmake` lists the three sets.
 pub fn emit_module(
     prog: &mut Program,
     prefix: &str,
@@ -500,9 +511,10 @@ pub fn emit_module(
         .filter(|ov| !ov.recompiled)
         .map(|ov| ov.entry)
         .collect();
-    let entries: Vec<u32> = prog
-        .sorted_entries()
-        .into_iter()
+    let all_entries: Vec<u32> = prog.sorted_entries();
+    let entries: Vec<u32> = all_entries
+        .iter()
+        .copied()
         .filter(|va| !opts.dropped.contains(va))
         .collect();
     let mut module = ModuleInfo::new(
@@ -549,7 +561,12 @@ pub fn emit_module(
         ));
     }
     text.push_str(&format!("extern const rc::ModuleDesc {prefix}_module;\n\n"));
-    for va in &entries {
+    let declared = if opts.without_too {
+        &all_entries
+    } else {
+        &entries
+    };
+    for va in declared {
         text.push_str(&format!("void {}(rc::Cpu& c);\n", module.callee(*va)));
     }
     write(&out.join(&hdr), &text)?;
@@ -601,28 +618,48 @@ pub fn emit_module(
     analyze_returns(prog, &mut warnings)?;
     overrides::check(prog, overrides)?;
 
-    // What each function puts in its part: all at once, as a function's text
-    // depends only on the analyses, and in order from there on.
+    // A function's text comes from the analyses alone: all at once, and in order
+    // from there on.
     let prog = &*prog;
-    let lifted: Vec<Res<(Option<String>, Vec<String>)>> = entries
+    struct Texts {
+        // In the part: what both builds have.
+        shared: Option<String>,
+        // What the build with the overrides adds: the shadow check's original.
+        with: Option<String>,
+        // The original, in a build without the overrides.
+        original: Option<String>,
+        warnings: Vec<String>,
+    }
+    let by_address = |va: u32| format!("{prefix}_{va:08x}");
+    let is_shared =
+        |va: &u32| !(hand_written.contains(va) || opts.traps.contains(va) || opts.dropped.contains(va));
+    let lifted: Vec<Res<Texts>> = all_entries
         .par_iter()
         .map(|va| {
             let f = &prog.functions[va];
-            if hand_written.contains(va) {
-                if !shadowed.contains(va) {
-                    return Ok((None, Vec::new()));
-                }
+            let mut t = Texts {
+                shared: None,
+                with: None,
+                original: None,
+                warnings: Vec::new(),
+            };
+            if is_shared(va) {
+                let mut fl = FunctionLifter::new(prog, &module, f, &live[va]);
+                t.shared = Some(fl.lift(None)?);
+                t.warnings = fl.warnings;
+                return Ok(t);
+            }
+            if opts.without_too {
+                let mut fl = FunctionLifter::new(prog, &module, f, &live[va]);
+                t.original = Some(fl.lift(Some(&by_address(*va)))?);
+            }
+            if shadowed.contains(va) {
                 let mut fl = FunctionLifter::new(prog, &module, f, &live[va]);
                 let name = format!("{prefix}_orig_{}", overrides.get(va).unwrap().name);
-                let text = fl.lift(Some(&name))?;
-                Ok((Some(text), fl.warnings))
-            } else if opts.traps.contains(va) {
-                Ok((None, Vec::new()))
-            } else {
-                let mut fl = FunctionLifter::new(prog, &module, f, &live[va]);
-                let text = fl.lift(None)?;
-                Ok((Some(text), fl.warnings))
+                t.with = Some(fl.lift(Some(&name))?);
+                t.warnings = fl.warnings;
             }
+            Ok(t)
         })
         .collect();
     let mut stats = Stats {
@@ -630,173 +667,232 @@ pub fn emit_module(
         ..Stats::default()
     };
     let mut parts: Vec<(String, String)> = Vec::new();
-    let mut cur: Vec<String> = Vec::new();
+    let mut with_text = format!(
+        "// Generated by tools/recomp from {image_name}. Do not edit.\n#include \"{hdr}\"\n\nusing namespace rc;\n\n"
+    );
+    let mut originals: Vec<(String, String)> = Vec::new();
+    let (mut cur, mut cur_originals): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
     let mut cur_n = 0usize;
-    let flush = |parts: &mut Vec<(String, String)>, cur: &mut Vec<String>, cur_n: &mut usize| {
-        if cur.is_empty() {
-            return;
+    let mut part = 0usize;
+    let mut flush = |cur: &mut Vec<String>, cur_originals: &mut Vec<String>, cur_n: &mut usize| {
+        let file = |name: String, code: &mut Vec<String>| {
+            let mut text = format!(
+                "// Generated by tools/recomp from {image_name}. Do not edit.\n#include \"{hdr}\"\n\nusing namespace rc;\n\n"
+            );
+            text.push_str(&code.join("\n"));
+            code.clear();
+            (name, text)
+        };
+        if !cur.is_empty() {
+            parts.push(file(format!("{prefix}_part_{part:03}.cpp"), cur));
         }
-        let name = format!("{prefix}_part_{:03}.cpp", parts.len());
-        let mut text = format!(
-            "// Generated by tools/recomp from {image_name}. Do not edit.\n#include \"{hdr}\"\n\nusing namespace rc;\n\n"
-        );
-        text.push_str(&cur.join("\n"));
-        parts.push((name, text));
-        cur.clear();
+        if !cur_originals.is_empty() {
+            originals.push(file(
+                format!("{prefix}_without_{part:03}.cpp"),
+                cur_originals,
+            ));
+        }
+        part += 1;
         *cur_n = 0;
     };
-    // The parts are split by the instructions of every function, those without
-    // a body too, so that which functions a part holds does not depend on which
-    // are hand-written.
-    for (va, result) in entries.iter().zip(lifted) {
-        let (lift_text, lift_warnings) = result?;
+    // The parts are split by the instructions of every function, those that are
+    // not in them too, so that which functions a part holds does not depend on
+    // which are hand-written.
+    for (va, result) in all_entries.iter().zip(lifted) {
+        let texts = result?;
         let n: usize = prog.functions[va]
             .blocks
             .iter()
             .map(|b| b.insns.len())
             .sum();
         cur_n += n;
-        if hand_written.contains(va) {
-            if let Some(t) = lift_text {
-                cur.push(t);
-                warnings.extend(lift_warnings);
+        warnings.extend(texts.warnings);
+        if let Some(t) = texts.original {
+            cur_originals.push(t);
+        }
+        if let Some(mut t) = texts.shared {
+            t.push_str(&thunk(*va));
+            cur.push(t);
+            stats.insns += n;
+            stats.functions += 1;
+        } else if hand_written.contains(va) {
+            if let Some(t) = texts.with {
+                with_text.push_str(&t);
+                with_text.push('\n');
             }
-            cur.push(thunk(*va));
+            with_text.push_str(&thunk(*va));
         } else if opts.traps.contains(va) {
-            cur.push(format!(
+            with_text.push_str(&format!(
                 "void {}(rc::Cpu& c) {{\n    rc::trap(c, 0x{va:08x}u, \"an entry of a dropped library that nothing should reach\");\n}}\n{}",
                 module.fname(*va),
                 thunk(*va)
             ));
-        } else {
-            let mut t = lift_text.unwrap();
-            t.push_str(&thunk(*va));
-            cur.push(t);
-            warnings.extend(lift_warnings);
-            stats.insns += n;
-            stats.functions += 1;
         }
         if cur_n >= insns_per_file {
-            flush(&mut parts, &mut cur, &mut cur_n);
+            flush(&mut cur, &mut cur_originals, &mut cur_n);
         }
     }
-    flush(&mut parts, &mut cur, &mut cur_n);
+    flush(&mut cur, &mut cur_originals, &mut cur_n);
     parts
         .par_iter()
+        .chain(originals.par_iter())
         .try_for_each(|(name, text)| write(&out.join(name), text))?;
+    let has_with = !hand_written.is_empty() || !opts.traps.is_empty();
+    if has_with {
+        write(&out.join(format!("{prefix}_with.cpp")), &with_text)?;
+    }
 
     let img = &prog.img;
-    let mut m = format!("// Generated by tools/recomp. Do not edit.\n#include \"{hdr}\"\n\n");
-    // The table holds the named functions themselves, which the hand-written
-    // ones' coverage counters are found by (rc/coverage.h).
-    let named: Vec<u32> = entries
-        .iter()
-        .copied()
-        .filter(|va| module.fname(*va) != module.callee(*va))
-        .collect();
-    for va in &named {
-        m.push_str(&format!("void {}(rc::Cpu& c);\n", module.fname(*va)));
-    }
-    if !named.is_empty() {
-        m.push('\n');
-    }
-    m.push_str(&format!(
-        "rc::HostFn {prefix}_imports[{}];\n\n",
-        import_count.max(1)
-    ));
-    m.push_str("static const rc::FnEntry functions[] = {\n");
-    for va in &entries {
-        m.push_str(&format!("    {{0x{va:08x}u, {}}},\n", module.fname(*va)));
-    }
-    m.push_str("};\n\n");
-    m.push_str("static const rc::ImportDesc imports[] = {\n");
-    for imp in &img.imports {
-        m.push_str(&format!(
-            "    {{{}, {}, 0x{:08x}u}},\n",
-            cstr(&imp.dll),
-            cstr(&imp.name),
-            imp.iat
-        ));
-    }
-    if img.imports.is_empty() {
-        m.push_str("    {nullptr, nullptr, 0},\n");
-    }
-    m.push_str("};\n\n");
-    m.push_str("static const rc::ExportDesc exports[] = {\n");
-    let mut exports: Vec<&(String, u32)> = img.exports.iter().collect();
-    exports.sort();
-    for (name, va) in &exports {
-        m.push_str(&format!("    {{{}, 0x{va:08x}u}},\n", cstr(name)));
-    }
-    if img.exports.is_empty() {
-        m.push_str("    {nullptr, 0},\n");
-    }
-    m.push_str("};\n\n");
-    m.push_str("static const rc::MemRange unhashed[] = {\n");
-    for (a, n) in &opts.unhashed {
-        m.push_str(&format!("    {{0x{a:08x}u, 0x{n:x}u}},\n"));
-    }
-    if opts.unhashed.is_empty() {
-        m.push_str("    {0, 0},\n");
-    }
-    m.push_str("};\n\n");
-    if opts.originals {
-        let ovs: Vec<&Override> = entries
+    let module_text = |entries: &[u32], without: bool| -> Res<String> {
+        // What the table calls a function: in a build without the overrides, what
+        // they replace is the original, under its address's name.
+        let fname = |va: u32| {
+            if without && !is_shared(&va) {
+                by_address(va)
+            } else {
+                module.fname(va)
+            }
+        };
+        let mut m = format!("// Generated by tools/recomp. Do not edit.\n#include \"{hdr}\"\n\n");
+        // The table holds the named functions themselves, which the hand-written
+        // ones' coverage counters are found by (rc/coverage.h).
+        let named: Vec<String> = entries
             .iter()
-            .filter(|va| shadowed.contains(va))
-            .map(|va| overrides.get(va).unwrap())
+            .filter(|va| fname(**va) != module.callee(**va))
+            .map(|va| fname(*va))
             .collect();
-        write_originals(&mut m, prefix, &ovs)?;
-    }
-    m.push_str(&format!("const rc::ModuleDesc {prefix}_module = {{\n"));
-    m.push_str(&format!("    {}, {},\n", cstr(&image_name), cstr(&img.md5)));
-    m.push_str(&format!(
-        "    {}ull, 0x{:016x}ull,\n",
-        img.file_size, img.fnv1a
-    ));
-    m.push_str(&format!(
-        "    0x{:08x}u, 0x{:08x}u, 0x{:08x}u,\n",
-        img.base, img.size, img.entry
-    ));
-    m.push_str(&format!("    functions, {}u,\n", entries.len()));
-    m.push_str(&format!(
-        "    imports, {prefix}_imports, {}u,\n",
-        import_count
-    ));
-    m.push_str(&format!("    exports, {}u,\n", img.exports.len()));
-    m.push_str(&format!("    unhashed, {}u,\n", opts.unhashed.len()));
-    m.push_str("};\n");
-    if opts.coverage {
-        m.push_str(&format!(
-            "\nuint64_t {prefix}_coverage[{}];\n",
-            entries.len()
-        ));
-        m.push_str("static const char* const coverage_names[] = {\n");
-        for va in &entries {
-            let name = overrides
-                .get(va)
-                .map_or(prog.functions[va].name.as_str(), |ov| ov.name.as_str());
-            m.push_str(&format!("    {},\n", cstr(name)));
+        for name in &named {
+            m.push_str(&format!("void {name}(rc::Cpu& c);\n"));
         }
+        if !named.is_empty() {
+            m.push('\n');
+        }
+        m.push_str(&format!(
+            "rc::HostFn {prefix}_imports[{}];\n\n",
+            import_count.max(1)
+        ));
+        m.push_str("static const rc::FnEntry functions[] = {\n");
+        for va in entries {
+            m.push_str(&format!("    {{0x{va:08x}u, {}}},\n", fname(*va)));
+        }
+        m.push_str("};\n\n");
+        m.push_str("static const rc::ImportDesc imports[] = {\n");
+        for imp in &img.imports {
+            m.push_str(&format!(
+                "    {{{}, {}, 0x{:08x}u}},\n",
+                cstr(&imp.dll),
+                cstr(&imp.name),
+                imp.iat
+            ));
+        }
+        if img.imports.is_empty() {
+            m.push_str("    {nullptr, nullptr, 0},\n");
+        }
+        m.push_str("};\n\n");
+        m.push_str("static const rc::ExportDesc exports[] = {\n");
+        let mut exports: Vec<&(String, u32)> = img.exports.iter().collect();
+        exports.sort();
+        for (name, va) in &exports {
+            m.push_str(&format!("    {{{}, 0x{va:08x}u}},\n", cstr(name)));
+        }
+        if img.exports.is_empty() {
+            m.push_str("    {nullptr, 0},\n");
+        }
+        m.push_str("};\n\n");
+        m.push_str("static const rc::MemRange unhashed[] = {\n");
+        for (a, n) in &opts.unhashed {
+            m.push_str(&format!("    {{0x{a:08x}u, 0x{n:x}u}},\n"));
+        }
+        if opts.unhashed.is_empty() {
+            m.push_str("    {0, 0},\n");
+        }
+        m.push_str("};\n\n");
+        if opts.originals && !without {
+            let ovs: Vec<&Override> = entries
+                .iter()
+                .filter(|va| shadowed.contains(va))
+                .map(|va| overrides.get(va).unwrap())
+                .collect();
+            write_originals(&mut m, prefix, &ovs)?;
+        }
+        m.push_str(&format!("const rc::ModuleDesc {prefix}_module = {{\n"));
+        m.push_str(&format!("    {}, {},\n", cstr(&image_name), cstr(&img.md5)));
+        m.push_str(&format!(
+            "    {}ull, 0x{:016x}ull,\n",
+            img.file_size, img.fnv1a
+        ));
+        m.push_str(&format!(
+            "    0x{:08x}u, 0x{:08x}u, 0x{:08x}u,\n",
+            img.base, img.size, img.entry
+        ));
+        m.push_str(&format!("    functions, {}u,\n", entries.len()));
+        m.push_str(&format!(
+            "    imports, {prefix}_imports, {}u,\n",
+            import_count
+        ));
+        m.push_str(&format!("    exports, {}u,\n", img.exports.len()));
+        m.push_str(&format!("    unhashed, {}u,\n", opts.unhashed.len()));
         m.push_str("};\n");
-        m.push_str(&format!("static const rc::coverage::Module coverage(&{prefix}_module, {prefix}_coverage, coverage_names);\n"));
-    }
-    write(&out.join(format!("{prefix}_module.cpp")), &m)?;
+        if opts.coverage {
+            m.push_str(&format!(
+                "\nuint64_t {prefix}_coverage[{}];\n",
+                entries.len()
+            ));
+            m.push_str("static const char* const coverage_names[] = {\n");
+            for va in entries {
+                let name = overrides
+                    .get(va)
+                    .map_or(prog.functions[va].name.as_str(), |ov| ov.name.as_str());
+                m.push_str(&format!("    {},\n", cstr(name)));
+            }
+            m.push_str("};\n");
+            m.push_str(&format!("static const rc::coverage::Module coverage(&{prefix}_module, {prefix}_coverage, coverage_names);\n"));
+        }
+        Ok(m)
 
-    let mut sources = format!("set({}_GENERATED_SOURCES\n", prefix.to_uppercase());
-    for (name, _) in &parts {
-        sources.push_str(&format!("    ${{CMAKE_CURRENT_LIST_DIR}}/{name}\n"));
+    };
+    let m = module_text(&entries, false)?;
+    write(&out.join(format!("{prefix}_module.cpp")), &m)?;
+    if opts.without_too {
+        let m = module_text(&all_entries, true)?;
+        write(&out.join(format!("{prefix}_without_module.cpp")), &m)?;
     }
-    sources.push_str(&format!(
-        "    ${{CMAKE_CURRENT_LIST_DIR}}/{prefix}_module.cpp\n)\n"
-    ));
+
+    // What both builds compile, then what only each of them does.
+    let up = prefix.to_uppercase();
+    let listing = |var: String, files: &mut dyn Iterator<Item = String>| {
+        let mut s = format!("set({var}\n");
+        for name in files {
+            s.push_str(&format!("    ${{CMAKE_CURRENT_LIST_DIR}}/{name}\n"));
+        }
+        s.push_str(")\n");
+        s
+    };
+    let with_files = has_with.then(|| format!("{prefix}_with.cpp")).into_iter();
+    let module_file = std::iter::once(format!("{prefix}_module.cpp"));
+    let without_module = opts
+        .without_too
+        .then(|| format!("{prefix}_without_module.cpp"))
+        .into_iter();
+    let mut sources = listing(
+        format!("{up}_GENERATED_SOURCES"),
+        &mut parts.iter().map(|(n, _)| n.clone()),
+    );
+    sources += &listing(
+        format!("{up}_WITH_SOURCES"),
+        &mut with_files.chain(module_file),
+    );
+    sources += &listing(
+        format!("{up}_WITHOUT_SOURCES"),
+        &mut originals.iter().map(|(n, _)| n.clone()).chain(without_module),
+    );
     write(&out.join(format!("{prefix}_sources.cmake")), &sources)?;
 
     write(
         &out.join(format!("{prefix}_warnings.txt")),
         &(warnings.join("\n") + "\n"),
     )?;
-    stats.files = parts.len();
+    stats.files = parts.len() + originals.len();
     stats.warnings = warnings.len();
     Ok(stats)
 }

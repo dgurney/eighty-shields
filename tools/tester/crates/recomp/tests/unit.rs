@@ -173,6 +173,7 @@ fn emitted(prog: &mut Program, overrides: Option<&Overrides>, originals: bool) -
     let mut parts = String::new();
     for name in read_dir_names(out.path()) {
         if name.contains("_part_")
+            || name.ends_with("_with.cpp")
             || (overrides.is_some_and(|o| !o.is_empty())
                 && (name.ends_with("_module.cpp") || name.ends_with("_funcs.h")))
         {
@@ -920,6 +921,49 @@ mod overrides_tests {
     }
 
     #[test]
+    fn both_builds_share_all_but_what_is_replaced() {
+        let ovs = hand_written(HELPER);
+        let mut prog = program(&[
+            (
+                TEXT,
+                cat(&[&call(TEXT, HELPER), &call(TEXT + 5, OTHER), b"\xc3"]),
+            ),
+            (HELPER, b"\xc3".to_vec()),
+            (OTHER, b"\xc3".to_vec()),
+        ]);
+        prog.discover().unwrap();
+        let out = TempDir::new();
+        emit_module(
+            &mut prog,
+            "ut",
+            out.path(),
+            EmitOptions {
+                overrides: Some(&ovs),
+                without_too: true,
+                insns_per_file: Some(1),
+                ..EmitOptions::default()
+            },
+        )
+        .unwrap();
+        let read = |n: &str| std::fs::read_to_string(out.join(n)).unwrap();
+        // The replaced function: its thunk in one build, its original under its
+        // address's name in the other, in the place its part would have had.
+        assert!(read("ut_with.cpp").contains(&format!("void ut_{HELPER:08x}(rc::Cpu& c) {{ ut_helper(c); }}")));
+        assert!(read("ut_without_001.cpp").contains(&format!("void ut_{HELPER:08x}(rc::Cpu& c) {{")));
+        // The rest is in the parts both compile, which don't mention the name.
+        let parts = read("ut_part_000.cpp") + &read("ut_part_002.cpp");
+        assert!(parts.contains(&format!("ut_{HELPER:08x}(c)")));
+        assert!(!parts.contains("ut_helper"));
+        assert!(!std::path::Path::new(&out.join("ut_part_001.cpp")).exists());
+        // Each module's table names its build's function.
+        assert!(read("ut_module.cpp").contains(&format!("{{0x{HELPER:08x}u, ut_helper}}")));
+        assert!(read("ut_without_module.cpp").contains(&format!("{{0x{HELPER:08x}u, ut_{HELPER:08x}}}")));
+        let sources = read("ut_sources.cmake");
+        assert!(sources.contains("set(UT_WITH_SOURCES\n    ${CMAKE_CURRENT_LIST_DIR}/ut_with.cpp\n    ${CMAKE_CURRENT_LIST_DIR}/ut_module.cpp\n)"), "{sources}");
+        assert!(sources.contains("set(UT_WITHOUT_SOURCES\n    ${CMAKE_CURRENT_LIST_DIR}/ut_without_001.cpp\n    ${CMAKE_CURRENT_LIST_DIR}/ut_without_module.cpp\n)"), "{sources}");
+    }
+
+    #[test]
     fn other_files_unchanged() {
         // call HELPER; call OTHER; ret, a file per function: hand-writing HELPER
         // changes its file alone, which every other includes.
@@ -953,12 +997,13 @@ mod overrides_tests {
         };
         let ovs = hand_written(HELPER);
         let (before, after) = (files(None), files(Some(&ovs)));
-        assert_eq!(
-            before.keys().collect::<Vec<_>>(),
-            after.keys().collect::<Vec<_>>()
-        );
-        let changed: Vec<&String> = before.keys().filter(|n| before[*n] != after[*n]).collect();
+        // The function leaves its part, here left empty, and no other changes.
+        let changed: Vec<&String> = before
+            .keys()
+            .filter(|n| after.get(*n) != Some(&before[*n]))
+            .collect();
         assert_eq!(changed, ["ut_part_001.cpp"]);
+        assert!(after.keys().all(|n| before.contains_key(n)));
     }
 
     #[test]
@@ -2462,6 +2507,7 @@ mod dropped_libraries {
         let mut code = String::new();
         for n in read_dir_names(out.path()) {
             if n.contains("_part_")
+                || n.ends_with("_with.cpp")
                 || (include_module && (n.ends_with("_module.cpp") || n.ends_with("_funcs.h")))
             {
                 code.push_str(&std::fs::read_to_string(out.join(&n)).unwrap());

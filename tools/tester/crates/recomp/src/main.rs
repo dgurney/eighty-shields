@@ -141,6 +141,9 @@ fn recompile(argv: &[String]) -> i32 {
                 unhashed,
                 heap,
                 originals: shadow,
+                // What the audit, coverage and the shadow check add to the code
+                // differs with the overrides, so those builds make one or the other.
+                without_too: overrides_path.is_some() && !(stack_audit || coverage || shadow),
             };
             let stats = emit_module(&mut prog, &prefix, &out, options)?;
             if let Some(p) = listed {
