@@ -176,13 +176,32 @@ impl Layout {
     #[allow(clippy::too_many_arguments)]
     pub fn probe(&mut self, rng: &mut Random, low: i64, width: i64, align: i64, stride: i64, count: i64, length: i64, tries: i64) -> Option<i64> {
         self.refresh();
-        for _ in 0..tries {
+        // A large object in a full region fails try after try, but its draws must be made.
+        const HOPE: i64 = 8;
+        for k in 0..tries {
             let at = ((low + rng.randbelow(width as u64) as i64) & !3) | align;
+            if k == HOPE && count == 1 && !self.has_gap(low - 3, low + width + 3, length) {
+                for _ in k + 1..tries {
+                    rng.randbelow(width as u64);
+                }
+                return None;
+            }
             if (0..count).all(|i| self.is_free(at + stride * i, at + stride * i + length)) {
                 return Some(at);
             }
         }
         None
+    }
+
+    /// Whether `length` bytes starting in [lo, hi] can be free.
+    fn has_gap(&self, lo: i64, hi: i64, length: i64) -> bool {
+        let n = self.starts.len();
+        // Before the first placement, between two, and after the last.
+        (n == 0 || lo + length + 4 <= self.starts[0])
+            || (0..n).any(|k| {
+                let from = (self.ends[k] + 4).max(lo);
+                from <= hi && self.starts.get(k + 1).is_none_or(|next| from + length + 4 <= *next)
+            })
     }
 
     pub fn scan(&mut self, low: i64, stop: i64, step: i64, stride: i64, count: i64, length: i64) -> Option<i64> {
@@ -245,6 +264,40 @@ mod tests {
 
     fn fragments_free(used: &[(i64, i64)], at: i64, stride: i64, count: i64, length: i64) -> bool {
         (0..count).all(|i| !used.iter().any(|(a, b)| at + stride * i < b + 4 && *a < at + stride * i + length + 4))
+    }
+
+    // A probe that gives up on a full region draws what it would have, and finds nothing
+    // that the tries would have.
+    #[test]
+    fn hopeless_probes_draw_the_same() {
+        let mut picks = Random::from_int(11);
+        let mut found = [0; 2];
+        for seed in 0..2000 {
+            let mut lay = Layout::new(false, false);
+            let mut at = DATA + 0x1000;
+            for _ in 0..picks.randrange(1, 40) {
+                let size = picks.randrange(1, 0x400);
+                lay.push_span((at, at + size));
+                at += size + picks.randrange(0, 0x200);
+            }
+            let (width, length, align) = (picks.randrange(1, 0x8000), picks.randrange(0, 0x1000), picks.randrange_to(4));
+            let used = lay.used().to_vec();
+            let (mut rng, mut model) = (Random::from_int(seed), Random::from_int(seed));
+            let low = DATA + 0x1000 + picks.randrange_to(0x1000);
+            let mut want = None;
+            for _ in 0..1000 {
+                let at = ((low + model.randbelow(width as u64) as i64) & !3) | align;
+                if fragments_free(&used, at, 0, 1, length) {
+                    want = Some(at);
+                    break;
+                }
+            }
+            assert_eq!(lay.probe(&mut rng, low, width, align, 0, 1, length, 1000), want, "seed {seed}");
+            assert!(same_stream(&rng, &model), "seed {seed}");
+            found[want.is_some() as usize] += 1;
+        }
+        // It has seen both.
+        assert!(found[0] > 100 && found[1] > 100, "{found:?}");
     }
 
     #[test]
