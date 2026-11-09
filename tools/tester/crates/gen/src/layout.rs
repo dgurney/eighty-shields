@@ -10,6 +10,19 @@ pub const WIDE_ROOM: i64 = 0x80000;
 /// kind, `Test::big`) in the first WIDE_ROOM bytes of the BIG region once
 /// the data region is full, and in the next WIDE_ROOM bytes for an object
 /// that the first have no room left for.
+#[derive(Clone, Copy)]
+struct Fit {
+    base: i64,
+    end: i64,
+    align: i64,
+    size: i64,
+    /// The start of the placement whose end is the first place left to try.
+    from: i64,
+}
+
+/// How many searches of first fit a layout remembers.
+const FITS: usize = 16;
+
 pub struct Layout {
     used: Vec<(i64, i64)>,
     // Sorted starts, and the greatest end up to each, of `used` as of the
@@ -19,6 +32,12 @@ pub struct Layout {
     ends: Vec<i64>,
     disjoint: bool,
     dirty: bool,
+    /// Where first fit got to. A world's placements fill the region from the start, and
+    /// a search that begins there passes them all, at each placement. Placements only
+    /// take room: what had no room for an object has none for a larger one later.
+    fits: Vec<Fit>,
+    /// The next of `fits` to replace.
+    next_fit: usize,
     /// Placed one after another (first fit) rather than at random: the stdio
     /// world's states fill most of the region.
     pub compact: bool,
@@ -41,6 +60,8 @@ impl Layout {
             ends: Vec::new(),
             disjoint: true,
             dirty: true,
+            fits: Vec::new(),
+            next_fit: 0,
             compact,
             wide,
             wide_end: wide.then_some(BIG + WIDE_ROOM),
@@ -69,6 +90,7 @@ impl Layout {
             return;
         }
         self.dirty = false;
+        self.fits.clear();
         let mut spans = self.used.clone();
         spans.sort_unstable();
         self.starts.clear();
@@ -99,15 +121,23 @@ impl Layout {
         let mut lo = (base + if base == DATA { FIXED_SLOTS_END } else { 0x100 }) | align;
         let fits = |lo: i64| (lo + size <= end - 0x100).then_some(lo);
         if self.disjoint {
-            if self.is_free(lo, lo + size) {
+            let same = |f: &&Fit| f.base == base && f.end == end && f.align == align && f.size <= size;
+            let resume = self.fits.iter().filter(same).map(|f| f.from).max();
+            let first = lower_bound(&self.starts, base);
+            if resume.is_none() && self.is_free(lo, lo + size) {
                 return fits(lo);
             }
-            let mut k = lower_bound(&self.starts, base);
+            let mut k = resume.map_or(first, |from| lower_bound(&self.starts, from));
             let stop = lower_bound(&self.starts, end);
             while k < stop {
                 lo = ((self.ends[k] + 4 + 3) & !3) | align;
                 let n = lower_bound(&self.starts, lo + size + 4);
                 if n == 0 || self.ends[n - 1] + 4 <= lo {
+                    // A placement that reaches past the first place has room before it
+                    // that the search does not look at, which a later placement can change.
+                    if first == 0 || self.ends[first - 1] + 4 <= (base + if base == DATA { FIXED_SLOTS_END } else { 0x100 }) | align {
+                        self.remember(Fit { base, end, align, size, from: self.starts[k] });
+                    }
                     return fits(lo);
                 }
                 // Every intervening candidate still overlaps this blocker.
@@ -126,6 +156,18 @@ impl Layout {
             lo = ((b + 4 + 3) & !3) | align;
         }
         if self.is_free(lo, lo + size) { fits(lo) } else { None }
+    }
+
+    fn remember(&mut self, fit: Fit) {
+        let same = |f: &Fit| f.base == fit.base && f.end == fit.end && f.align == fit.align && f.size == fit.size;
+        if let Some(f) = self.fits.iter_mut().find(|f| same(f)) {
+            f.from = fit.from;
+        } else if self.fits.len() < FITS {
+            self.fits.push(fit);
+        } else {
+            self.fits[self.next_fit] = fit;
+            self.next_fit = (self.next_fit + 1) % FITS;
+        }
     }
 
     /// The first of up to `tries` random candidates, each `count` fragments of
@@ -279,6 +321,42 @@ mod tests {
                 lay.truncate(100);
                 let want = original(&mut lay, DATA, DATA_END, 500, 3);
                 assert_eq!(lay.first_fit(DATA, DATA_END, 500, 3), want);
+            }
+        }
+    }
+
+    // What first fit remembers changes nothing: a layout made anew from the same placements,
+    // which remembers nothing, finds the same places, for all sizes in any order.
+    #[test]
+    fn first_fit_remembers_only_what_holds() {
+        let mut rng = Random::from_int(5);
+        for round in 0..200 {
+            let mut lay = Layout::new(rng.randrange_to(2) == 0, true);
+            let (base, end) = if round % 3 == 0 { (BIG, BIG + WIDE_ROOM) } else { (DATA, DATA_END) };
+            for _ in 0..rng.randrange_to(4) {
+                let at = base + 0x100 + rng.randrange_to(0x4000) * 4;
+                lay.push_span((at, at + rng.randrange_to(0x100)));
+            }
+            for _ in 0..300 {
+                let size = if rng.randrange_to(4) == 0 { rng.randrange_to(0x4000) } else { 4 * rng.randrange_to(8) };
+                let align = rng.randrange_to(2) * 3;
+                let found = lay.first_fit(base, end, size, align);
+                let mut fresh = Layout::new(false, true);
+                for span in lay.used().iter().skip(1) {
+                    fresh.push_span(*span);
+                }
+                assert_eq!(found, fresh.first_fit(base, end, size, align), "round {round} size {size:#x} align {align}");
+                // Most searches are placed; another looks past where it would have gone.
+                if let Some(lo) = found.filter(|_| rng.randrange_to(4) != 0) {
+                    lay.used.push((lo, lo + size));
+                    if lay.disjoint {
+                        let k = lower_bound(&lay.starts, lo);
+                        lay.starts.insert(k, lo);
+                        lay.ends.insert(k, lo + size);
+                    } else {
+                        lay.dirty = true;
+                    }
+                }
             }
         }
     }
