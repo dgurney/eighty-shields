@@ -14,6 +14,8 @@
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
+#include "civ3/ui/civilopedia_entry.h"
+#include "civ3/ui/civilopedia_section.h"
 #include "civ3/ui/controls.h"
 
 CIV3_HAND_WRITTEN(window_shown);
@@ -42,12 +44,10 @@ CIV3_HAND_WRITTEN(surface_init);
 CIV3_RECOMPILED(surface_fill);
 CIV3_RECOMPILED(terrain_name);
 CIV3_RECOMPILED(civilopedia_clear);
-CIV3_RECOMPILED(civilopedia_section_construct);
 CIV3_RECOMPILED(civilopedia_building_construct);
 CIV3_RECOMPILED(civilopedia_good_construct);
 CIV3_RECOMPILED(civilopedia_worker_job_construct);
 CIV3_RECOMPILED(civilopedia_terrain_construct);
-CIV3_RECOMPILED(civilopedia_entry_set_up);
 
 namespace civ3::ui {
 
@@ -82,9 +82,9 @@ void civilopedia_show_entry(rc::Cpu& c, Civilopedia self, int32_t index, uint8_t
 		self.current() = index;
 		self.entry(index).shown_more() = 0;
 		const CivilopediaEntry e = self.entry(self.current());
-		if ((e.kind() == 0xd || e.kind() == 0xf || e.kind() == 0xe) && e.paged()) {
+		if (const CivilopediaSection head(c, e.addr); e.is_section() && head.paged()) {
 			paged = true;
-			page = e.page();
+			page = head.page();
 		}
 	} else {
 		self.current() = -1;
@@ -115,10 +115,10 @@ void civilopedia_show_entry(rc::Cpu& c, Civilopedia self, int32_t index, uint8_t
 		}
 		self.step()->page() = paged ? page : 0;
 	}
-	if (self.opened()) {
+	if (self.page_sound()) {
 		call_at(c, depth, civ3_play_sound_effect, {0x1a});
 	} else {
-		self.opened() = 1;
+		self.page_sound() = 1;
 	}
 	virtual_at(c, depth, self.addr, Civilopedia::refresh_slot);
 }
@@ -130,9 +130,9 @@ void civilopedia_show(rc::Cpu& c, Civilopedia self) {
 	const uint32_t surface = c.esp - 0x2c4;
 	const uint32_t f = self.addr;
 	method_at(c, depth, civ3_surface_construct, surface);
-	rc::wr8(c.mem, f + 0x3610, 0xff);
-	rc::wr32(c.mem, f + 0x3614, ~0u);
-	self.opened() = 1;
+	self.hover_letter() = -1;
+	self.hover() = -1;
+	self.page_sound() = 1;
 	// Its fonts: of sizes 0x18, 0x12, 0xe and 0xc, and 0xc's styles 1, 2
 	// and 4.
 	constexpr uint32_t fonts[][2] = {{0x18, 0}, {0x12, 0}, {0xe, 0}, {0xc, 0}, {0xc, 1}, {0xc, 2}, {0xc, 4}};
@@ -320,12 +320,13 @@ void civilopedia_read(rc::Cpu& c, Civilopedia self, uint32_t texts, uint32_t ico
 	self.entries() = alloc(u32(self.count()) * 4);
 	int32_t n = 0;
 	const auto add = [&](uint32_t e) { set(self.entries() + 4 * u32(n++), e); };
-	// A section's head: its kind, its bit [guess: of the kinds it lists],
-	// its label and its font's size.
+	// A section's head: its name's label, its number (Civilopedia::Section),
+	// the kinds of entries it lists and its own kind.
 	struct Section {
 		uint32_t label;
+		int32_t number;
+		uint32_t kinds;
 		int32_t kind;
-		uint32_t bit, font;
 	};
 	static constexpr Section sections[17] = {
 	    {labels::civilopedia_main, 0, 0x2000, 0xf},          {labels::game_concepts, 0xb, 1, 0xd},
@@ -339,7 +340,9 @@ void civilopedia_read(rc::Cpu& c, Civilopedia self, uint32_t texts, uint32_t ico
 	    {labels::resource_index, 0x10, 0xe, 0xe}};
 	for (const Section& sec : sections) {
 		const uint32_t e = alloc(0x820);
-		add(e ? method_at(c, depth, civ3_civilopedia_section_construct, e, {u32(sec.kind), sec.bit, label(sec.label), sec.font})
+		add(e ? direct_at<civilopedia_section_construct>(c, depth, CivilopediaSection(c, e), sec.number, sec.kinds,
+		                                                 gaddr<const char>(label(sec.label)), sec.kind)
+		            .addr
 		      : 0);
 	}
 	// An entry's fields as the inlined constructors set them, its name and
@@ -520,8 +523,8 @@ void civilopedia_read(rc::Cpu& c, Civilopedia self, uint32_t texts, uint32_t ico
 		const auto other = static_cast<int32_t>(rc::rd32(c.mem, types + 0x138 * u32(i) + 0xa0));
 		if (other != -1) set(unit_links + 4 * u32(i), rc::rd32(c.mem, unit_links + 4 * u32(other)));
 	}
-	for (int32_t i = 0; i < self.count(); ++i) virtual_at(c, depth, self.entry(i).addr, 8);
-	for (int32_t i = 0; i < self.count(); ++i) method_at(c, depth, civ3_civilopedia_entry_set_up, self.entry(i).addr);
+	for (int32_t i = 0; i < self.count(); ++i) virtual_at(c, depth, self.entry(i).addr, CivilopediaEntry::link_slot);
+	for (int32_t i = 0; i < self.count(); ++i) direct_at<civilopedia_entry_sort_links>(c, depth, self.entry(i));
 	method_at(c, depth, civ3_text_reader_close, reader);
 	const uint32_t surface = f + 0x662c;
 	const auto screen_w = Field<int32_t>(c.mem, globals::screen_width).get();

@@ -476,7 +476,7 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x005858d0, "player_setup_read_rules", 0, true),
     (0x004ccf10, "civilopedia_show", 0, true),
     (0x004c98a0, "civilopedia_clear", 0, true),
-    (0x004cda00, "civilopedia_entry_set_up", 0, true),
+    (0x004cda00, "civilopedia_entry_sort_links", 0, true),
     (0x004d5c30, "civilopedia_section_construct", 4, true),
     (0x004d04e0, "civilopedia_building_construct", 1, true),
     (0x004ce710, "civilopedia_good_construct", 1, true),
@@ -1580,8 +1580,8 @@ fn start_up(t: &mut Tables) {
 
 // Each sets its kind (+0x10c) and the index of its record or section (+0x110), which the reading files it under
 // in its kind's table, the links (+0x114 to +0x120) none, and a record's its name and Civilopedia key (+4 and
-// +0x44, at most 0x3f bytes each), as the constructors do (0x004de430: a section's kind is its font's, its index
-// its own kind; a building's an improvement's, 5; a good's a bonus resource's, 0xd; a worker job's 7; a terrain's
+// +0x44, at most 0x3f bytes each), as the constructors do (0x004de430: a section's kind is its last argument,
+// its index its number; a building's an improvement's, 5; a good's a bonus resource's, 0xd; a worker job's 7; a terrain's
 // 8, each indexed by its record; a job's or terrain's of its flag none of a record's, its texts here empty).
 fn civilopedia_constructors(t: &mut Tables) {
     type Record = Option<(&'static str, i64, i64, i64)>;

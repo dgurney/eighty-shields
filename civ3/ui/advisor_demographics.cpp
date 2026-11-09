@@ -524,9 +524,8 @@ void demographics_draw_cities(rc::Cpu& c, D self) {
 			if (!(buildings[u32(b)].characteristics() & 4) || !direct_at<cities::has_improvement>(c, depth, city, b, true))
 				continue;
 			const int32_t entry = direct_at<civilopedia_link>(c, depth, Civilopedia(c, globals::civilopedia), b, 0xa);
-			const uint32_t icons = rc::rd32(c.mem, globals::wonder_icons);
-			const uint32_t icon_of = rc::rd32(c.mem, icons + u32(entry) * 4);
-			virtual_at(c, depth, icon_of, 0x10,
+			const CivilopediaEntry wonder = Civilopedia(c, globals::civilopedia).entry(entry);
+			virtual_at(c, depth, wonder.addr, CivilopediaEntry::small_icon_slot,
 			           {u32(wonders % 8 * 0x21 + 0xe6), u32(y - 0xbc + wonders / 8 * 0x21 + 0x64), self.addr});
 			++wonders;
 		}

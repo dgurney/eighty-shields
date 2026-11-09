@@ -73,7 +73,8 @@ pub(crate) fn test_imports(t: &mut Tables) {
         "military_advisor_show", "foreign_advisor_show", "advisor_advice", "advisor_quip", "foreign_advisor_word",
         "diplomacy_form_print_ai_message", "game_start", "civilopedia_read", "civilopedia_show",
         "world_setup_load_art", "player_setup_load_art", "title_load_art", "popup_read_script",
-        "improvement_art_load", "main_gui_load_art",
+        "improvement_art_load", "main_gui_load_art", "civilopedia_read_paragraphs", "civilopedia_concept_draw",
+        "civilopedia_invalid_draw",
     ] {
         t.test_import(test, text_stubs());
     }
