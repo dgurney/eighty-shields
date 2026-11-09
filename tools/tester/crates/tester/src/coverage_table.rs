@@ -30,6 +30,9 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         name: "wonders_screen_draw",
         blocks: &[0x005D0953, 0x005D096C],
         reason: "the null branches of MSVC's cast of `this` to its surface: the method is reached only through the vtable at 0x0066ff98, which the constructor (0x005d0369) stores in the screen, so `this` is never null",
+        name: "domestic_advisor_draw_icons",
+        blocks: &[0x005206CF, 0x005206F4, 0x00520719, 0x0052073E, 0x00520763, 0x00520788, 0x005207AD, 0x005207D2, 0x005207F7, 0x0052081C, 0x00520841],
+        reason: "each sprite's call first tests this for null, to get the surface inside it: the only caller is domestic_advisor_paint (0x0051f772), a slot of the screen's vtable, which passes its own this, a member of the global advisors' form",
     },
     Unreachable {
         name: "surface_draw_text_centered",

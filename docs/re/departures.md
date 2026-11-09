@@ -112,3 +112,14 @@ No input is routed in those states.
 ## The military advisor's cursor
 
 The screen's mouse move (`0x0056fbc0`) asks its region map for what the pointer is on, and `region_map_at` (`0x0060f240`) writes the region only when it finds one. Further down, the original tests that local whether or not the map found one: while it holds 6 or 7, the leaders' panel's cursor stays, as the function's frame's old contents say. So the pointer leaving the leaders' panel for a place of no region may or may not restore the normal cursor, by what earlier code left on the stack. The rewrite takes "no region" there, which restores it. The path: the cursor flag (`0x28d34`) set by an earlier move over those areas (`0x0056fc52`), then a move to no region (`0x0056fc04` taken). The difference is only whether `window_set_cursor` is called and the flag cleared: the cursor's shape, which nothing in the game's rules or saves reads. The known difference covers exactly those states (`military_advisor_mouse_move` in `KNOWN`).
+## The advisors' sorts past their bounds
+
+`domestic_advisor_sort` (0x005219e0) and `culture_advisor_sort` (0x004fc0a0) pick each
+next row by a column, starting from a bound (9999 and 99999999, by the direction) that a
+city's value must reach, and mark the row they picked taken. The game doesn't bound the
+values under those: a city's upkeep adds up to 256 improvements' maintenance of at most
+100 each, and its culture saturates only at the int32's top. Where no city passes, no
+pass picks one, and the first pass's mark goes to the row in a local nothing set
+(0x00522017, 0x004fc43f). The rewrite marks the first row. Every row ends empty either
+way, as the final copy writes them all, so only a leftover past the list differs: the
+original's stray word (domestic) or dword (cultural) -1 in the screen's memory.

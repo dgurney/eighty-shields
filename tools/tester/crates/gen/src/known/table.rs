@@ -40,6 +40,18 @@ pub static KNOWN: &[Known] = &[
         states: 12,
     },
     Known {
+        pattern: "^override domestic_advisor_sort \\| civ3_domestic_advisor_sort against ",
+        reason: "every city past the first pass's bound (9999): the original marks taken the row of a local it never set (written at 0x00521ff7, read at 0x00522017), here left at 0x300, a word past the list; the rewrite takes the first row, which the final copy overwrites (docs/re/departures.md, \"The advisors' sorts past their bounds\"): only that stray word differs",
+        allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x4680, size: 0x2 }], when: &[Ran { all: &[0x522017], none: &[0x521ff7], starts: &[] }], initial: &[InitialBytes { base: InitialBase::Reg("esp"), data: b"\x00\x03\x00\x00", offset: -0x6418 }], ..NONE },
+        states: 6,
+    },
+    Known {
+        pattern: "^override culture_advisor_sort \\| civ3_culture_advisor_sort against ",
+        reason: "every city past the first pass's bound (99999999): the original marks taken the row of a local it never set (written at 0x004fc1cc, 0x004fc21e, 0x004fc294, 0x004fc31d, 0x004fc36f and 0x004fc41c, read at 0x004fc43f), here left at 0x300, a dword past the list; the rewrite takes the first row, which the final copy overwrites (docs/re/departures.md, \"The advisors' sorts past their bounds\"): only that stray dword differs",
+        allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x3550, size: 0x4 }], when: &[Ran { all: &[0x4fc43f], none: &[0x4fc1cc, 0x4fc21e, 0x4fc294, 0x4fc31d, 0x4fc36f, 0x4fc41c], starts: &[] }], initial: &[InitialBytes { base: InitialBase::Reg("esp"), data: b"\x00\x03\x00\x00", offset: -0x6418 }], ..NONE },
+        states: 12,
+    },
+    Known {
         pattern: "^override unit_ai_captive_home \\| civ3_unit_ai_captive_home against ",
         reason: "the game's bug: where no path to a victory location of the unit's landmass was searched, the original's second pass compares the length a search that never ran left in its local; the hand-written one finds none then and asks nothing more (a departure the user chose, docs/re/departures.md, \"The captive's victory location\"), which changes its result and the calls of count_units_at's stub that the second pass makes",
         allow: Allow { regs: &["eax"], stub_traces: true, when: &[Ran { all: &[0x44f637], none: &[0x44f5b5], starts: &[] }], ..NONE },

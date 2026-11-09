@@ -5,6 +5,8 @@ pub mod advisor_form;
 pub mod advisor_spaceship;
 pub mod advisor_wonders;
 pub mod advisor_military;
+pub mod advisor_culture;
+pub mod advisor_domestic;
 pub mod advisors;
 pub mod city_screen;
 pub mod diplomacy_screen;
@@ -25,6 +27,8 @@ pub fn modules() -> Vec<Module> {
         advisor_wonders::module(),
         advisor_spaceship::module(),
         advisor_military::module(),
+        advisor_culture::module(),
+        advisor_domestic::module(),
         diplomacy_screen::module(),
         front_end::module(),
         file_browser::module(),

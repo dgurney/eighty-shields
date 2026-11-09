@@ -328,6 +328,7 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("surface_line_height", span(1, MOST, "a font's height: every font has one"));
     d.insert("window_contains", span(0, 1, "whether the point is in the window"));
     d.insert("window_shown", span(0, 1, "whether the window is shown"));
+    d.insert("advisors_hover_tabs", span(0, 1, "whether the mouse is over one of the advisors' tabs"));
     d.insert("sounds_on", span(0, 1, "whether the sounds are on (setne)"));
     d.insert("sound_is_playing", span(0, 1, "whether the sound plays"));
     d.insert("play_named_sound", status("0 or the sound's error"));
@@ -337,6 +338,7 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("sprite_construct", this(""));
     d.insert("surface_construct", this(""));
     d.insert("font_get", pointer("a font of the table", false));
+    d.insert("city_form_building_icon", pointer("the improvement's icon, a sprite of the city screen's array", false));
     d.insert("font_table_get", pointer("a font of the table", false));
     d.insert("terrain_name", pointer("its TERR record's name", false));
     d.insert("terrain_landmark_name", pointer("its TERR record's landmark name", false));
