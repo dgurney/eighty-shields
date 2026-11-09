@@ -69,6 +69,13 @@ pub struct Globals {
     pub fill: Box<Fill>,
     pub lifted: Box<Side>,
     pub reference: Box<Side>,
+    /// Where the first variant's lifted run stays, whose pages the second fill's run
+    /// compares with its own, while the others run in `lifted`.
+    pub aside: Box<Side>,
+    /// That run and the second fill's: their copies of pages, which a worker's states
+    /// reuse.
+    pub first_fill: FillRun,
+    pub second_fill: FillRun,
     pub engine: Box<Engine>,
     pub folds: Box<Folds>,
     pub code_base: u32,
@@ -255,6 +262,14 @@ fn fill_lifted(t: &Test, s: &State) {
     driver_pages(gl.lifted.mem, &gl.gdt, t, s);
 }
 
+/// The first variant's lifted run stays as it is from here on. A run of its fill comes first,
+/// and `lifted` holds it until something else is to run there.
+fn set_first_run_aside(gl: &mut Globals) {
+    if gl.first_fill.finished() && gl.first_fill.is_in(&gl.lifted) {
+        std::mem::swap(&mut gl.lifted, &mut gl.aside);
+    }
+}
+
 /// How many states a test's kept pages (Side::keep_pages) serve, before one
 /// that finds out anew which pages its states touch.
 const STICKY_STATES: usize = 8;
@@ -262,6 +277,10 @@ const STICKY_STATES: usize = 8;
 /// Before a state's memory is made.
 fn plan_kept_pages(k: usize) {
     let gl = g();
+    // What keep_pages takes for a page's mapping holds only of a side released.
+    if k % STICKY_STATES <= 1 {
+        gl.aside.release();
+    }
     // The state before this was the one that found out.
     if k % STICKY_STATES == 1 {
         let mut pages: Vec<u32> = gl.lifted.region_pages.iter().chain(&gl.reference.region_pages).copied().collect();
@@ -270,11 +289,13 @@ fn plan_kept_pages(k: usize) {
         if pages.len() <= 256 {
             gl.lifted.keep_pages(&pages);
             gl.reference.keep_pages(&pages);
+            gl.aside.keep_pages(&pages);
         }
     }
     if k % STICKY_STATES == 0 {
         gl.lifted.drop_kept_pages();
         gl.reference.drop_kept_pages();
+        gl.aside.drop_kept_pages();
     }
 }
 
@@ -505,7 +526,7 @@ impl TestRun {
         // through a pointer to no function: a state whose garbage the
         // original calls, which the others are not compared on either.
         let mut garbage_call = false;
-        let mut first_fill = FillRun::default();
+        gl.first_fill.clear();
         let mut fill_allowances: Vec<usize> = Vec::new();
         let compared_before = self.counts[0].pass + self.counts[0].known;
         for v in 0..t.variants.len() {
@@ -517,6 +538,7 @@ impl TestRun {
                 g().sink.not_compared(var.id, number as u32, why, l_status, &rf.status, l_fault, rf.fault, rf.eip);
             };
             if v > 0 {
+                set_first_run_aside(gl);
                 fill_lifted(t, s);
             }
             if rf.status == "timeout" {
@@ -537,11 +559,11 @@ impl TestRun {
             }
             lifted::set_redirects(&var.redirect);
             if v == 0 && t.fill_check {
-                first_fill = FillRun::begin(s.seed, &gl.lifted);
+                gl.first_fill.begin(s.seed, &gl.lifted);
             }
             let mut l = run_lifted(s, self.fn_, self.limit_micros);
             if v == 0 && t.fill_check {
-                first_fill.finish(l.clone(), &gl.lifted);
+                gl.first_fill.finish(l.clone(), &gl.lifted);
             }
             // A stub of a function that ends the process (exit) reads EXIT as
             // its first instruction: both runs stop there with the memory of
@@ -654,7 +676,10 @@ impl TestRun {
         }
         // The first variant already ran the lifted original on this fill.
         if t.fill_check && self.counts[0].pass + self.counts[0].known > compared_before {
-            self.check_fill(t, s, number, &first_fill, &fill_allowances);
+            self.check_fill(t, s, number, &fill_allowances);
+        }
+        if gl.first_fill.finished() {
+            gl.aside.release();
         }
     }
 
@@ -684,32 +709,37 @@ impl TestRun {
     }
 
     /// The first variant's lifted run is `a`; the second's fill is anew here.
-    fn check_fill(&mut self, t: &Test, s: &State, number: usize, a: &FillRun, allowances: &[usize]) {
+    fn check_fill(&mut self, t: &Test, s: &State, number: usize, allowances: &[usize]) {
         let gl = g();
+        set_first_run_aside(gl);
         fill_regions(t, s, s.seed ^ SECOND_FILL, false);
-        let mut b = FillRun::begin(s.seed ^ SECOND_FILL, &gl.lifted);
+        gl.second_fill.begin(s.seed ^ SECOND_FILL, &gl.lifted);
         lifted::set_redirects(&[]);
         let f = run_lifted(s, self.fn_, self.limit_micros);
-        b.finish(f, &gl.lifted);
+        gl.second_fill.finish(f, &gl.lifted);
+        let (a, b) = (&gl.first_fill, &gl.second_fill);
 
-        let mut d = compare_fills(t, s, &gl.fill, EXIT as u64, a, &b, None);
+        let mut d = compare_fills(t, s, &gl.fill, EXIT as u64, a, b, None);
         self.fills.checked += 1;
-        if d.cause == "memory" && !d.more && self.is_traced_copy(t, s, a, &b, &d) {
+        if d.cause == "none" {
+            return;
+        }
+        // The traces below run in that memory.
+        gl.second_fill.keep_ends();
+        let b = &gl.second_fill;
+        if d.cause == "memory" && !d.more && self.is_traced_copy(t, s, a, b, &d) {
             d.copied += d.bytes.len();
             d.bytes.clear();
             d.cause = "copy".to_owned();
             d.fields = format!(" copied={}", d.copied);
         }
-        if d.cause == "memory" && !t.masked.is_empty() && !d.bytes.is_empty() && !d.more && self.is_traced_masked(t, s, a, &b, &d) {
+        if d.cause == "memory" && !t.masked.is_empty() && !d.bytes.is_empty() && !d.more && self.is_traced_masked(t, s, a, b, &d) {
             d.cause = "masked".to_owned();
             d.fields.push_str(&format!(" masked={}", d.bytes.len()));
         }
-        if d.cause == "none" {
-            return;
-        }
         if d.cause != "copy" && d.cause != "masked" {
             for &v in allowances {
-                let narrowed = compare_fills(t, s, &gl.fill, EXIT as u64, a, &b, Some(&t.variants[v].allow));
+                let narrowed = compare_fills(t, s, &gl.fill, EXIT as u64, a, b, Some(&t.variants[v].allow));
                 if narrowed.cause == "none" || narrowed.cause == "copy" {
                     self.fills.known += 1;
                     gl.sink.fill_state(t.variants[0].id, number as u32, "known", &d.fields, &Apart::default());
@@ -727,7 +757,7 @@ impl TestRun {
         let mut place = Apart::default();
         if d.cause != "copy" && d.cause != "masked" {
             if self.fills.traced < traces {
-                place = trace_fills(t, s, a, &b, &d);
+                place = trace_fills(t, s, a, b, &d);
             }
             self.fills.traced += 1;
         }
@@ -844,7 +874,8 @@ pub fn setup(layout: Layout, sink: Box<dyn Sink>) {
 
     let mut lifted = Box::new(Side::new(true, words_all));
     let mut reference = Box::new(Side::new(true, words_all));
-    for side in [&mut lifted, &mut reference] {
+    let mut aside = Box::new(Side::new(true, words_all));
+    for side in [&mut lifted, &mut reference, &mut aside] {
         // Code is read-only, so a stray write faults on both sides instead of
         // changing later tests.
         side.map_code(layout.code_fd, code_base, code_size);
@@ -890,6 +921,9 @@ pub fn setup(layout: Layout, sink: Box<dyn Sink>) {
         fill,
         lifted,
         reference,
+        aside,
+        first_fill: FillRun::default(),
+        second_fill: FillRun::default(),
         engine,
         folds: Box::new(Folds::new(reaches)),
         code_base,

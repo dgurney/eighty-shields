@@ -38,24 +38,124 @@ fn new_page() -> PageBytes {
     unsafe { Box::<[u8; PAGE_SIZE]>::new_uninit().assume_init() }
 }
 
+/// Copies of pages by address, in one buffer that a worker's states reuse.
 #[derive(Default)]
+struct PageStore {
+    at: HashMap<u32, u32>,
+    bytes: Vec<[u8; PAGE_SIZE]>,
+}
+
+impl PageStore {
+    fn clear(&mut self) {
+        self.at.clear();
+        self.bytes.clear();
+    }
+
+    fn get(&self, page: u32) -> Option<&[u8; PAGE_SIZE]> {
+        self.at.get(&page).map(|k| &self.bytes[*k as usize])
+    }
+
+    fn keep(&mut self, side: &Side, page: u32) {
+        self.at.insert(page, self.bytes.len() as u32);
+        self.bytes.reserve(1);
+        let n = self.bytes.len();
+        unsafe {
+            std::ptr::copy_nonoverlapping(side.at(page), self.bytes.as_mut_ptr().add(n).cast::<u8>(), PAGE_SIZE);
+            self.bytes.set_len(n + 1);
+        }
+    }
+}
+
+/// A lifted run of a state: what it started from, and how it ended. The pages as it left
+/// them stay in its memory, so long as nothing else runs there (keep_ends).
 pub struct FillRun {
     pub seed: u64,
     pub f: Final,
-    pub start: HashMap<u32, PageBytes>, // the pages fill_regions wrote, as it left them
-    pub end: HashMap<u32, PageBytes>,   // the pages the run touched, as it left them
+    start: PageStore,
+    /// The pages the run touched, sorted.
+    touched: Vec<u32>,
+    memory: *const Side,
+    end: PageStore,
+}
+
+impl Default for FillRun {
+    fn default() -> Self {
+        Self { seed: 0, f: Final::default(), start: PageStore::default(), touched: Vec::new(), memory: std::ptr::null(), end: PageStore::default() }
+    }
 }
 
 impl FillRun {
+    /// Before the run: what fill_regions left in `side`.
+    pub fn begin(&mut self, seed: u64, side: &Side) {
+        self.seed = seed;
+        self.start.clear();
+        self.end.clear();
+        self.touched.clear();
+        self.memory = std::ptr::null();
+        self.start.bytes.reserve(side.region_pages.len() + 2);
+        for &page in &side.region_pages {
+            self.start.keep(side, page);
+        }
+        self.start.keep(side, MAGIC);
+        self.start.keep(side, GDT);
+    }
+
+    /// After the run, in the memory `begin` was given.
+    pub fn finish(&mut self, f: Final, side: &Side) {
+        self.f = f;
+        self.touched.extend_from_slice(&side.region_pages);
+        self.touched.extend_from_slice(&side.demand_pages);
+        self.touched.extend([MAGIC, GDT]);
+        self.touched.sort_unstable();
+        self.touched.dedup();
+        self.memory = side;
+    }
+
+    /// Whether a run has finished here since the last `clear`.
+    pub fn finished(&self) -> bool {
+        !self.touched.is_empty()
+    }
+
+    pub fn clear(&mut self) {
+        self.touched.clear();
+    }
+
+    /// Whether `side` is the memory that holds the run's pages.
+    pub fn is_in(&self, side: &Side) -> bool {
+        std::ptr::eq(self.memory, side)
+    }
+
+    /// Copies the pages as the run left them, before its memory runs anything else.
+    pub fn keep_ends(&mut self) {
+        if self.memory.is_null() {
+            return;
+        }
+        let side = unsafe { &*self.memory };
+        self.end.bytes.reserve(self.touched.len());
+        for &page in &self.touched {
+            self.end.keep(side, page);
+        }
+        self.memory = std::ptr::null();
+    }
+
+    /// The page as the run left it, if it touched it.
+    fn end_page(&self, page: u32) -> Option<&[u8; PAGE_SIZE]> {
+        self.touched.binary_search(&page).ok()?;
+        if self.memory.is_null() {
+            return self.end.get(page);
+        }
+        Some(unsafe { &*(*self.memory).at(page).cast::<[u8; PAGE_SIZE]>() })
+    }
+
     pub fn initial(&self, f: &Fill, page: u32, out: &mut [u8; PAGE_SIZE]) {
-        match self.start.get(&page) {
+        match self.start.get(page) {
             Some(p) => out.copy_from_slice(&p[..]),
             None => f.initial_words(out.as_mut_ptr(), page, self.seed),
         }
     }
 
     pub fn final_bytes(&self, f: &Fill, page: u32, out: &mut [u8; PAGE_SIZE]) {
-        match self.end.get(&page) {
+        match self.end_page(page) {
             Some(p) => out.copy_from_slice(&p[..]),
             None => self.initial(f, page, out),
         }
@@ -64,7 +164,7 @@ impl FillRun {
     /// `initial` without its copy: the page as `begin` kept it, or else made anew in
     /// `made`, which holds it for as long as the caller reads it.
     fn initial_page<'a>(&'a self, f: &Fill, page: u32, made: &mut Vec<PageBytes>) -> &'a [u8; PAGE_SIZE] {
-        if let Some(p) = self.start.get(&page) {
+        if let Some(p) = self.start.get(page) {
             return p;
         }
         let mut p = new_page();
@@ -78,34 +178,6 @@ impl FillRun {
 
     pub fn ended(&self, exit: u64) -> bool {
         self.f.status == "ok" || (self.f.status == "fault" && self.f.fault == exit)
-    }
-
-    fn snap(m: &mut HashMap<u32, PageBytes>, side: &Side, page: u32) {
-        let mut p = new_page();
-        p.copy_from_slice(side.bytes(page, PAGE_SIZE));
-        m.insert(page, p);
-    }
-
-    pub fn begin(seed: u64, side: &Side) -> Self {
-        let mut r = FillRun { seed, ..Default::default() };
-        for &page in &side.region_pages {
-            Self::snap(&mut r.start, side, page);
-        }
-        Self::snap(&mut r.start, side, MAGIC);
-        Self::snap(&mut r.start, side, GDT);
-        r
-    }
-
-    pub fn finish(&mut self, f: Final, side: &Side) {
-        self.f = f;
-        for &page in &side.region_pages {
-            Self::snap(&mut self.end, side, page);
-        }
-        for &page in &side.demand_pages {
-            Self::snap(&mut self.end, side, page);
-        }
-        Self::snap(&mut self.end, side, MAGIC);
-        Self::snap(&mut self.end, side, GDT);
     }
 }
 
@@ -153,7 +225,7 @@ fn rd32(b: &[u8], o: usize) -> u32 {
 /// once in 2^64, and goes on while the bytes after it are at the same shift;
 /// fewer bytes are copies only at a shift found so for the state, as the tail
 /// of a copy whose other bytes the state wrote.
-fn split_copies(pages: &HashMap<u32, FillPage<'_>>, d: &[u32], others: &mut Vec<u32>, copied: &mut usize, more: &mut bool) {
+fn split_copies(pages: &HashMap<u32, &FillPage<'_>>, d: &[u32], others: &mut Vec<u32>, copied: &mut usize, more: &mut bool) {
     if d.is_empty() {
         return;
     }
@@ -325,7 +397,7 @@ pub fn compare_fills(
     // dead frame below the stack is not compared: what a returned function
     // left there is a local, and one that decided something shows in what it
     // decided.
-    let mut list: Vec<u32> = a.end.keys().chain(b.end.keys()).copied().collect();
+    let mut list: Vec<u32> = a.touched.iter().chain(&b.touched).copied().collect();
     list.sort_unstable();
     list.dedup();
     let masks: HashMap<u32, u32> = t.masks.iter().copied().collect();
@@ -358,13 +430,12 @@ pub fn compare_fills(
     let allowed_byte = |x: u32| allowed.iter().any(|r| x.wrapping_sub(r.0) < r.1);
     let mut differ: Vec<u32> = Vec::new();
     let mut made: Vec<PageBytes> = Vec::new();
-    let mut pages: HashMap<u32, FillPage<'_>> = HashMap::with_capacity_and_hasher(list.len(), Default::default());
+    let mut all: Vec<FillPage<'_>> = Vec::with_capacity(list.len());
     for &page in &list {
         let (ia, ib) = (a.initial_page(fill, page, &mut made), b.initial_page(fill, page, &mut made));
-        let fa: &[u8; PAGE_SIZE] = a.end.get(&page).map_or(ia, |p| p);
-        let fb: &[u8; PAGE_SIZE] = b.end.get(&page).map_or(ib, |p| p);
-        let p = FillPage { ia, ib, fa, fb };
-        pages.insert(page, FillPage { ia, ib, fa, fb });
+        let p = FillPage { ia, ib, fa: a.end_page(page).unwrap_or(ia), fb: b.end_page(page).unwrap_or(ib) };
+        all.push(p);
+        let p = &all[all.len() - 1];
         // Most pages' runs left them as they found them: all their words go by below.
         if (p.fa[..] == p.ia[..] && p.fb[..] == p.ib[..]) || p.fa[..] == p.fb[..] {
             continue;
@@ -402,6 +473,7 @@ pub fn compare_fills(
             differ.push(x);
         }
     }
+    let pages: HashMap<u32, &FillPage<'_>> = if differ.is_empty() { HashMap::default() } else { list.iter().copied().zip(&all).collect() };
     let mut more = false;
     split_copies(&pages, &differ, &mut out.bytes, &mut out.copied, &mut more);
     out.more = more;
