@@ -235,6 +235,10 @@ fn fill_regions(t: &Test, s: &State, seed: u64, reference: bool) {
     }
     driver_pages(gl.lifted.mem, &gl.gdt, t, s);
     driver_pages(gl.reference.mem, &gl.gdt, t, s);
+    gl.lifted.arm();
+    if reference {
+        gl.reference.arm();
+    }
 }
 
 fn copy_to_reference(gl: &mut Globals) {
@@ -260,6 +264,7 @@ fn fill_lifted(t: &Test, s: &State) {
     write_state(gl, s);
     gl.lifted.fill_kept_pages(&gl.fill);
     driver_pages(gl.lifted.mem, &gl.gdt, t, s);
+    gl.lifted.arm();
 }
 
 /// The first variant's lifted run stays as it is from here on. A run of its fill comes first,
