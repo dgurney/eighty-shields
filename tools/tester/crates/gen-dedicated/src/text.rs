@@ -996,7 +996,7 @@ fn text_tests(core: &mut Gen) -> Vec<Test> {
     let mut cases: Vec<(String, Case)> = edge_cases(&mut rng, &at).into_iter().map(|(n, c)| (format!("edge case {n}"), c)).collect();
     let dir = core.data_dir.join("text");
     for f in corpus::scan(&core.corpus, corpus_wanted, |_| true) {
-        cases.push((corpus::relpath(&f.path), corpus_case(&f, &dir, reader)));
+        cases.push((f.name.clone(), corpus_case(&f, &dir, reader)));
     }
 
     let mut tests = Vec::new();

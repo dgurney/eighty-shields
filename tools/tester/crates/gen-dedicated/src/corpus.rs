@@ -8,6 +8,9 @@ use std::sync::Arc;
 
 pub struct Entry {
     pub path: String,
+    /// The path under its root, or a file's own name where the root is that file: what it
+    /// is known by wherever the install and the checkout are.
+    pub name: String,
     pub data: Arc<[u8]>,
     pub sha1: [u8; 20],
 }
@@ -40,7 +43,7 @@ fn walk(dir: &str, out: &mut Vec<String>) {
 /// since the listing (an autosave the game has just replaced) is left out.
 pub fn scan(roots: &[String], wanted: fn(&str) -> bool, keep: fn(&[u8]) -> bool) -> Vec<Entry> {
     let mut paths = Vec::new();
-    for root in roots {
+    for (at, root) in roots.iter().enumerate() {
         let mut under = Vec::new();
         if std::path::Path::new(root).is_file() {
             under.push(root.clone());
@@ -48,56 +51,37 @@ pub fn scan(roots: &[String], wanted: fn(&str) -> bool, keep: fn(&[u8]) -> bool)
             walk(root, &mut under);
         }
         under.sort_unstable();
-        paths.extend(under.into_iter().filter(|p| wanted(&p.to_lowercase())));
+        paths.extend(under.into_iter().filter(|p| wanted(&p.to_lowercase())).map(|p| (at, p)));
     }
     let jobs = std::thread::available_parallelism().map_or(1, |n| n.get());
     let read = par_map(paths.len(), jobs, |k| {
-        let data = std::fs::read(&paths[k]).ok().filter(|d| keep(d))?;
+        let data = std::fs::read(&paths[k].1).ok().filter(|d| keep(d))?;
         let sha1 = sha1(&data);
         Some((Arc::<[u8]>::from(data), sha1))
     });
     let mut seen = std::collections::HashSet::new();
-    let mut out: Vec<Entry> = Vec::new();
-    for (path, r) in paths.into_iter().zip(read) {
+    let mut out: Vec<(usize, Entry)> = Vec::new();
+    for ((at, path), r) in paths.into_iter().zip(read) {
         if let Some((data, sha1)) = r {
             if seen.insert(sha1) {
-                out.push(Entry { path, data, sha1 });
+                let name = name_under(&roots[at], &path);
+                out.push((at, Entry { path, name, data, sha1 }));
             }
         }
     }
-    out.sort_by(|a, b| (a.data.len(), &a.path).cmp(&(b.data.len(), &b.path)));
-    out
+    out.sort_by(|(a_at, a), (b_at, b)| (a.data.len(), a_at, &a.name).cmp(&(b.data.len(), b_at, &b.name)));
+    out.into_iter().map(|(_, e)| e).collect()
+}
+
+fn name_under(root: &str, path: &str) -> String {
+    match path[root.len()..].trim_start_matches('/') {
+        "" => basename(path).to_owned(),
+        under => under.to_owned(),
+    }
 }
 
 pub fn basename(path: &str) -> &str {
     path.rsplit('/').next().unwrap()
-}
-
-fn normal_parts(path: &str) -> Vec<&str> {
-    let mut parts: Vec<&str> = Vec::new();
-    for p in path.split('/') {
-        match p {
-            "" | "." => {}
-            ".." => {
-                parts.pop();
-            }
-            _ => parts.push(p),
-        }
-    }
-    parts
-}
-
-/// `path` relative to the current directory, by which text names its tests and seeds their
-/// states.
-pub fn relpath(path: &str) -> String {
-    let cwd = std::env::current_dir().unwrap();
-    let cwd = cwd.to_str().unwrap();
-    let absolute = if path.starts_with('/') { path.to_owned() } else { join(cwd, path) };
-    let (start, to) = (normal_parts(cwd), normal_parts(&absolute));
-    let common = start.iter().zip(&to).take_while(|(a, b)| a == b).count();
-    let mut out: Vec<&str> = vec![".."; start.len() - common];
-    out.extend(&to[common..]);
-    if out.is_empty() { ".".to_owned() } else { out.join("/") }
 }
 
 /// SHA-1, which names the corpus's files and seeds their tests' picks. Not among the
@@ -164,9 +148,17 @@ mod tests {
     }
 
     #[test]
-    fn relative_paths() {
-        std::env::set_current_dir("/").unwrap();
-        assert_eq!(relpath("/a/b"), "a/b");
-        assert_eq!(relpath("a/../b"), "b");
+    fn names_are_under_their_roots() {
+        let dir = std::env::temp_dir().join(format!("civ3-corpus-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("sub")).unwrap();
+        std::fs::write(dir.join("sub/a.txt"), "a").unwrap();
+        let file = dir.join("b.txt");
+        std::fs::write(&file, "bb").unwrap();
+        let root = dir.to_str().unwrap().to_owned();
+        let names = |roots: &[String]| -> Vec<String> { scan(roots, |p| p.ends_with(".txt"), |_| true).into_iter().map(|e| e.name).collect() };
+        assert_eq!(names(std::slice::from_ref(&root)), ["sub/a.txt", "b.txt"]);
+        assert_eq!(names(&[format!("{root}/")]), ["sub/a.txt", "b.txt"]);
+        assert_eq!(names(&[file.to_str().unwrap().to_owned()]), ["b.txt"]);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
