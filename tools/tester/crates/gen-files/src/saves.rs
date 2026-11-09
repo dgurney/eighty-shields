@@ -319,10 +319,11 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             if e == 2 {
                 return Ok(Val::Int(0));
             }
-            // The default is drawn whether it is used or not.
-            let drawn = cx.rng.randbytes(GUID);
             let kept = cx.ctx.get::<Guid>().map(|g| &g.0);
-            let mut g = kept.unwrap_or(&drawn).clone();
+            let mut g = match kept {
+                Some(k) => k.clone(),
+                None => cx.rng.randbytes(GUID),
+            };
             if e == 1 {
                 for (i, b) in g.iter_mut().enumerate() {
                     if i as i64 == cx.rng.randrange_to(GUID as i64) {

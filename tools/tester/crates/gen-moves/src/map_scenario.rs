@@ -826,9 +826,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             for i in 0..MP_RECORDS {
                 let at = MP_RECORD * i;
                 for off in MP_TEXTS {
-                    // The last option is drawn before the choice, whichever is taken.
-                    let name = rng.choice(&NAMES);
-                    let mut text = rng.choice(&[b"" as &[u8], b"", name]).to_vec();
+                    let mut text = if rng.randrange_to(3) < 2 { Vec::new() } else { rng.choice(&NAMES).to_vec() };
                     text.push(0);
                     data.put(at + off, &text);
                 }

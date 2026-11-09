@@ -1167,14 +1167,13 @@ fn gui_point(cx: &mut Cx, axis: usize, edge: Option<usize>) -> i64 {
         Some(e) => e,
         None => pick(cx.rng, &[3.0, 6.0, 1.0, 1.0, 1.0]),
     };
-    // All of them are drawn before one is taken.
-    let on_edge = cx.rng.choice(&edges);
-    let on_edge = on_edge + cx.rng.choice(&[-1, 0, 0, 1]);
-    let inside = cx.rng.randrange(lo, hi + 1);
-    let before = lo - cx.rng.randrange(1, 50);
-    let after = hi + cx.rng.randrange(1, 50);
-    let anywhere = cx.rng.randrange_to(GUI_SCREEN[axis]);
-    let v = [on_edge, inside, before, after, anywhere][e];
+    let v = match e {
+        0 => cx.rng.choice(&edges) + cx.rng.choice(&[-1, 0, 0, 1]),
+        1 => cx.rng.randrange(lo, hi + 1),
+        2 => lo - cx.rng.randrange(1, 50),
+        3 => hi + cx.rng.randrange(1, 50),
+        _ => cx.rng.randrange_to(GUI_SCREEN[axis]),
+    };
     // A click is on the screen (1024 by 768, as GUI_STATUS's).
     v.max(0).min(GUI_SCREEN[axis] - 1)
 }

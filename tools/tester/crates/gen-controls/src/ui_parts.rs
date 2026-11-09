@@ -162,20 +162,6 @@ pub fn list_box_bytes(cx: &mut Cx, edge: Option<usize>, rows: Option<Vec<Row>>, 
         let f = if k == 0 || cx.rng.random() < 0.8 { font(cx)? } else { 0 };
         obj.put(p + 0x74 + 4 * k, &d(f));
     }
-    // The text's styles, which its surface takes: the defaults' (list_color_defaults: colours 0
-    // and -1, no shadows, offsets 1) or a screen's RGB colours (bit 31) and shadows.
-    for k in 0..3 {
-        let colour = if cx.rng.random() < 0.6 {
-            if k == 0 { 0 } else { -1 }
-        } else {
-            0x80000000 | cx.rng.randrange_to(0x10000)
-        };
-        obj.put(p + 0x80 + 4 * k, &d(colour));
-        let shadow = if cx.rng.random() < 0.7 { -1 } else { 0x80000000 | cx.rng.randrange_to(0x10000) };
-        obj.put(p + 0x8C + 4 * k, &d(shadow));
-        obj.put(p + 0x98 + 4 * k, &d(1));
-        obj.put(p + 0xA4 + 4 * k, &d(1));
-    }
     let mut b = scenario_list::constructed(cx.rng, cx.places);
     let rows: Vec<Row> = match rows {
         Some(r) => r,

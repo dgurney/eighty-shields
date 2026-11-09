@@ -85,7 +85,6 @@ pub fn timescale(rng: &mut Random, st: &mut State, places: &Places, edge: Option
             st.write32(a + at, units[k]);
         }
     }
-    // All three are drawn before the first is written.
     let year = if rng.random() < 0.8 { -4000 } else { rng.choice(&[324, 1941]) };
     let month = rng.choice(&[1, 1, 12]);
     for (name, v) in [("game_setup_start_year", year), ("game_setup_start_month", month), ("game_setup_start_week", 1)] {
@@ -152,10 +151,11 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             };
             cx.st.write32(cx.places["game"] + GAME_TURN, turn);
             let mut data = Sparse::new(BOOK_SIZE as usize);
-            // The list's two last are drawn before the choice from it.
-            let middle = cx.rng.randrange(-4000, 1000);
-            let late = cx.rng.randrange(1000, 2051);
-            let year = cx.rng.choice(&[-4000, -4000, middle, late]);
+            let year = match cx.rng.randrange_to(4) {
+                0 | 1 => -4000,
+                2 => cx.rng.randrange(-4000, 1000),
+                _ => cx.rng.randrange(1000, 2051),
+            };
             data.put_u32(BOOK_YEAR, year);
             let a = cx.lay.place(cx.rng, BOOK_SIZE, 0)?;
             cx.st.write_sparse(a, &data);

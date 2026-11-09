@@ -66,8 +66,12 @@ fn manager_of(cx: &Cx) -> Manager {
 
 /// The scroll bars' width: the draw comes whether it is set or not.
 pub fn scroll_width(cx: &mut Cx) -> i64 {
-    let drawn = cx.rng.choice(&[10, 20]);
-    *keys(cx).scroll_width.get_or_insert(drawn)
+    if let Some(width) = keys(cx).scroll_width {
+        return width;
+    }
+    let width = cx.rng.choice(&[10, 20]);
+    keys(cx).scroll_width = Some(width);
+    width
 }
 
 /// A window tree of `edge` or a random number of children below its root, and one of

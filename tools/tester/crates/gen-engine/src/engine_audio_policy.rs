@@ -206,7 +206,6 @@ fn policy_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     if current_present {
         channels[0].push(current);
     }
-    // All are drawn, whichever of its globals the test has.
     let globals = [
         ("map_music", if current_present { current } else { 0 }),
         ("map_music_previous", if active { previous } else { 0 }),
@@ -215,10 +214,6 @@ fn policy_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         ("map_music_custom_tracks", custom),
         ("map_music_custom_previous", custom_previous),
         ("map_music_track_count", intro),
-        ("map_music_poll_count", cx.rng.randrange_to(10)),
-        ("map_music_era", cx.rng.choice(&[-1, 0, 1, 2, 3])),
-        ("current_unit_sound", cx.rng.randrange_to(5)),
-        ("ambient_pitch", cx.rng.choice(&[0, -300, -100, 100, -200])),
     ];
     for (name, val) in globals {
         if let Some(a) = cx.places.get(name) {
@@ -228,6 +223,18 @@ fn policy_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
                 cx.st.write(*a, &d(val));
             }
         }
+    }
+    if let Some(a) = cx.places.get("map_music_poll_count").copied() {
+        cx.st.write(a, &d(cx.rng.randrange_to(10)));
+    }
+    if let Some(a) = cx.places.get("map_music_era").copied() {
+        cx.st.write(a, &d(cx.rng.choice(&[-1, 0, 1, 2, 3])));
+    }
+    if let Some(a) = cx.places.get("current_unit_sound").copied() {
+        cx.st.write(a, &d(cx.rng.randrange_to(5)));
+    }
+    if let Some(a) = cx.places.get("ambient_pitch").copied() {
+        cx.st.write(a, &d(cx.rng.choice(&[0, -300, -100, 100, -200])));
     }
     for (i, at) in live.iter().enumerate() {
         cx.st.write(*at + 0x48, &d(if i != 0 { live[i - 1] } else { 0 }));

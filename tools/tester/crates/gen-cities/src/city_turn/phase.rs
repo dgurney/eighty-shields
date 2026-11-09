@@ -696,7 +696,6 @@ pub fn victory_locations(cx: &mut Cx) -> R<()> {
         obj.put_le(VICTORY_Y as usize, t / half, 2);
         let holder = if cx.rng.random() < 0.5 { -1 } else { cx.rng.randrange_to(cq::PLAYERS) };
         obj.put_u32(VICTORY_HOLDER as usize, holder);
-        // Placed only where it is kept: the test is drawn first.
         items.push(if cx.rng.random() < 0.9 { place_sparse(cx, &obj)? + UNIT_ITEM } else { 0 });
     }
     let slots = if items.is_empty() { 0 } else { place(cx, &le_words(items.iter().flat_map(|i| [-1, *i])))? };

@@ -1101,28 +1101,20 @@ pub fn trade_list(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     for i in 0..n {
         let mut kind = if rng.random() < 0.95 { rng.randrange_to(11) } else { rng.choice(&[11, -1]) };
         let other = rng.randrange_to(cq::PLAYERS);
-        // All the sub-kinds are drawn, whichever the kind, and the one of a kind with none.
-        let by_kind = [
-            rng.choice(&[0, 1, 2, 2, 3]),
-            other,
-            other,
-            rng.choice(&[0, 1, 1, 2]),
-            other,
-            rng.randrange_to(goods),
-            rng.randrange_to(goods),
-            rng.choice(&[0, 1, 1, 2]),
-            rng.randrange_to(techs),
-            {
-                let (a, b) = (rng.randrange_to(count), rng.randrange_to(count));
-                rng.choice(&[a, b, -1])
-            },
-            {
-                let a = rng.randrange_to(units.max(1));
-                rng.choice(&[a, -1])
-            },
-        ];
-        let other_sub = rng.randrange_to(4);
-        let mut sub = if (0..11).contains(&kind) { by_kind[kind as usize] } else { other_sub };
+        let mut sub = match kind {
+            0 => rng.choice(&[0, 1, 2, 2, 3]),
+            1 | 2 | 4 => other,
+            3 | 7 => rng.choice(&[0, 1, 1, 2]),
+            5 | 6 => rng.randrange_to(goods),
+            8 => rng.randrange_to(techs),
+            9 => {
+                if rng.randrange_to(3) == 2 { -1 } else { rng.randrange_to(count) }
+            }
+            10 => {
+                if rng.randrange_to(2) == 1 { -1 } else { rng.randrange_to(units.max(1)) }
+            }
+            _ => rng.randrange_to(4),
+        };
         let mut amount = rng.choice(&[0, 1, 5, 50, 1000]);
         if paired_maps {
             // Both map entries can be offered. Their value counts a territory map only once, whichever entry was added
@@ -1227,7 +1219,6 @@ pub fn government_world(cx: &mut Cx, k: i64, player: i64) -> R<()> {
         let mut obj = Sparse::new(AIRBASE_SIZE as usize);
         let owner = if cx.rng.random() < 0.6 { k } else { cx.rng.randrange_to(cq::PLAYERS) };
         obj.put(AIRBASE_OWNER as usize, &[owner as u8]);
-        // Placed only where it is kept: the test is drawn first.
         items.push(if cx.rng.random() < 0.1 { 0 } else { place_sparse(cx, &obj)? + UNIT_ITEM });
     }
     list_of(cx, "airbase_list", &items)
@@ -1337,7 +1328,6 @@ pub fn plague_world(cx: &mut Cx, q: &CityQuery) -> R<()> {
             obj.put_u32((UNIT_ITEM + 4) as usize, i);
             let owner = cx.rng.randrange_to(cq::PLAYERS);
             obj.put(AIRBASE_OWNER as usize, &[owner as u8]);
-            // Placed only where it is kept: the test is drawn first.
             items.push(if cx.rng.random() < 0.1 { 0 } else { place_sparse(cx, &obj)? + UNIT_ITEM });
         }
         list_of(cx, "colony_list", &items)?;

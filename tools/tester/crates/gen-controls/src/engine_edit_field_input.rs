@@ -143,9 +143,7 @@ fn scroll(cx: &mut Cx, a: i64, obj: &mut Sparse, height: i64, field_rows: i64) -
     // Its range: its lines past its rows where it is shown for them, else empty, as the paint leaves
     // it (its position then 0).
     let top = if shown && lines > field_rows { lines - field_rows + 1 } else { 0 };
-    // The default is drawn whether or not it is used.
-    let drawn = cx.rng.randrange_to(top.max(0) + 1);
-    let position = if scrolled { 1 } else { drawn };
+    let position = if scrolled { 1 } else { cx.rng.randrange_to(top.max(0) + 1) };
     obj.put(s + 0x580, &words(&[0, top, 0, position]));
     Ok(())
 }

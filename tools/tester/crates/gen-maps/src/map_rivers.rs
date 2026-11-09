@@ -402,7 +402,6 @@ fn scores(rng: &mut Random, lay: &mut Layout, st: &mut State, edge: Option<usize
                 *v = if rng.random() < 0.3 { -1 } else { rng.randrange(0, 3000) };
             }
             if rng.random() < 0.2 {
-                // The source's index is drawn before the target's.
                 let from = values[rng.randrange_to(3) as usize];
                 values[rng.randrange_to(3) as usize] = from;
             }
@@ -423,18 +422,11 @@ fn scores(rng: &mut Random, lay: &mut Layout, st: &mut State, edge: Option<usize
         }
     }
     if values.iter().all(|v| *v < 0) {
-        // The value is drawn before the branch it goes to.
         let v = rng.randrange(0, 3000);
         let open: Vec<usize> = (0..3).filter(|k| mask >> k & 1 != 0).collect();
         values[rng.choice(&open)] = v;
     }
     place_bytes(rng, lay, st, &dwords(&values))
-}
-
-/// An edge state's value, else the drawn one. The caller draws in edge states too: the later
-/// numbers of the state depend on that draw.
-fn pick(edges: &[i64], edge: Option<usize>, drawn: i64) -> i64 {
-    edge.map_or(drawn, |e| edges[e]) & M32
 }
 
 fn river_of<'a>(ctx: &'a Ctx, base: &str) -> &'a RiverMap {
@@ -468,13 +460,15 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
         // at once (map_river_course).
         "river-length" => {
             let top = if cx.ctx.function == "map_river_course" { 21 } else { 20 };
-            let drawn = cx.rng.randrange_to(top + 1);
-            pick(&LENGTH_EDGES, edge, drawn).min(top)
+            match edge {
+                Some(e) => LENGTH_EDGES[e].min(top),
+                None => cx.rng.randrange_to(top + 1),
+            }
         }
-        "river-forks" => {
-            let drawn = cx.rng.randrange_to(5);
-            pick(&FORK_EDGES, edge, drawn)
-        }
+        "river-forks" => match edge {
+            Some(e) => FORK_EDGES[e],
+            None => cx.rng.randrange_to(5),
+        },
         "river-turn" => {
             let mut turn = match edge {
                 Some(e) => TURN_EDGES[e],
@@ -491,19 +485,23 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             told.turn = turn;
             turn & M32
         }
-        "river-straight" => {
-            let drawn = if cx.rng.random() < 0.9 { cx.rng.randrange_to(8) } else { cx.rng.randrange(8, 22) };
-            pick(&STRAIGHT_EDGES, edge, drawn)
-        }
-        "river-divisor" => {
-            let power = 1 << cx.rng.randrange_to(20);
-            let drawn = cx.rng.choice(&[0, 0, 2, 2, 4, 8, power]);
-            pick(&DIVISOR_EDGES, edge, drawn)
-        }
-        "river-rank" => {
-            let drawn = if cx.rng.random() < 0.7 { cx.rng.randrange(1, 50) } else { cx.rng.randrange(1, 4) };
-            pick(&RANK_EDGES, edge, drawn)
-        }
+        "river-straight" => match edge {
+            Some(e) => STRAIGHT_EDGES[e],
+            None if cx.rng.random() < 0.9 => cx.rng.randrange_to(8),
+            None => cx.rng.randrange(8, 22),
+        },
+        "river-divisor" => match edge {
+            Some(e) => DIVISOR_EDGES[e],
+            None => match cx.rng.randrange_to(7) {
+                6 => 1 << cx.rng.randrange_to(20),
+                i => [0, 0, 2, 2, 4, 8][i as usize],
+            },
+        },
+        "river-rank" => match edge {
+            Some(e) => RANK_EDGES[e],
+            None if cx.rng.random() < 0.7 => cx.rng.randrange(1, 50),
+            None => cx.rng.randrange(1, 4),
+        },
         // A course's start, or a fork's: the first, last or middle of the map's
         // (river_places), else any.
         "river-edge-x" | "river-corner-x" => {

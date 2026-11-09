@@ -350,12 +350,13 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             int(form)
         }
         "surface-color" => {
-            // A surface colour: a palette index, or bit 31 and an RGB value. All are drawn,
-            // whichever is taken.
-            let mode = edge_or_randrange(cx, edge, 4);
-            let index = cx.rng.randrange_to(256);
-            let rgb = 0x80000000 | cx.rng.randrange_to(0x10000);
-            int([index, 0x80000000, rgb, 255][mode])
+            // A surface colour: a palette index, or bit 31 and an RGB value.
+            int(match edge_or_randrange(cx, edge, 4) {
+                0 => cx.rng.randrange_to(256),
+                1 => 0x80000000,
+                2 => 0x80000000 | cx.rng.randrange_to(0x10000),
+                _ => 255,
+            })
         }
         "window-fill-target" => {
             // A form with its surface; one of flag 0x80000 draws through its parent, a form or

@@ -152,10 +152,13 @@ fn make_world(cx: &mut Cx, edge: Option<usize>, strike: bool) -> R<i64> {
     // The target of its automatic bombardment.
     let width = world_map(cx.ctx).width;
     let near: Vec<(i64, i64)> = q.near_units.iter().map(|n| (n.1, n.2)).collect();
-    // The third option is drawn before the choice, whichever is taken.
-    let third = if near.is_empty() { (q.x, q.y) } else { cx.rng.choice(&near) };
-    let last = ((q.x + 3).rem_euclid(width), if q.y > 0 { q.y - 1 } else { q.y + 1 });
-    let target = cx.rng.choice(&[(x, y), (x, y), third, (-1, -1), last]);
+    let target = match cx.rng.randrange_to(5) {
+        0 | 1 => (x, y),
+        2 if near.is_empty() => (q.x, q.y),
+        2 => cx.rng.choice(&near),
+        3 => (-1, -1),
+        _ => ((q.x + 3).rem_euclid(width), if q.y > 0 { q.y - 1 } else { q.y + 1 }),
+    };
     cx.st.write(q.unit + UNIT_BOMBARD_TARGET, &le_words([target.0, target.1]));
     Ok(q.unit)
 }

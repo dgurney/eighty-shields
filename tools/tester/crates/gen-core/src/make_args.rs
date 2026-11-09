@@ -749,12 +749,17 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
             }
             Pass::Count(turns) => {
                 let e = if edge { index % turns } else { rng.randrange_to(*turns) };
-                // Each draw of the list happens whichever is picked.
-                let d1 = rng.randrange(2, 17);
-                let d2 = rng.randrange_to(2 * n_first + 9);
-                let d3 = rng.randrange(17, 201);
-                let list = [0, 1, n_first - 1, n_first, n_first + 1, n_first + d1, d2, n_first + d3];
-                let v = list[e as usize].max(0);
+                let v = match e {
+                    0 => 0,
+                    1 => 1,
+                    2 => n_first - 1,
+                    3 => n_first,
+                    4 => n_first + 1,
+                    5 => n_first + rng.randrange(2, 17),
+                    6 => rng.randrange_to(2 * n_first + 9),
+                    _ => n_first + rng.randrange(17, 201),
+                }
+                .max(0);
                 vals[j] = Val::Int(v);
                 if let Some(slot) = first_slot {
                     if k.reads && n_first + 1 < v {

@@ -547,9 +547,7 @@ pub fn record_object_bytes(rng: &mut Random, lay: &mut Layout, st: &mut State, n
                     Some(e) => e,
                     None => rng.choices_weighted(&[0usize, 1, 2, 3, 4, 5], &[3.0, 3.0, 3.0, 3.0, 1.0, 6.0], 1)[0],
                 };
-                // The last option is drawn whichever is taken.
-                let few = rng.randrange(1, 4);
-                let n = [0, 1, 3, 2, 4, few][e];
+                let n = if e == 5 { rng.randrange(1, 4) } else { [0, 1, 3, 2, 4][e] };
                 counts.push((*cnt, n));
                 n
             }

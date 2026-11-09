@@ -208,7 +208,7 @@ pub fn terrains(rng: &mut Random, lay: &mut Layout, st: &mut State, places: &Pla
         data.put(at + TERR_NAME, &name);
         // A TERR record's landmark's yields (food, shields, commerce), bonuses (irrigation,
         // mining, road), movement cost and defence, as real rules' landmarks have them (the
-        // reader leaves them as the file has them). The eighth is drawn and left.
+        // reader leaves them as the file has them).
         let landmark = [
             rng.randrange_to(4),
             rng.randrange_to(4),
@@ -217,9 +217,8 @@ pub fn terrains(rng: &mut Random, lay: &mut Layout, st: &mut State, places: &Pla
             rng.randrange_to(3),
             rng.randrange_to(3),
             rng.choice(&[1, 1, 2, 3]),
-            rng.choice(&[0, 10, 25, 50, 100]),
         ];
-        for (i, v) in landmark[..7].iter().enumerate() {
+        for (i, v) in landmark.iter().enumerate() {
             data.put_u32(at + LANDMARK_YIELDS + 4 * i, *v);
         }
     }

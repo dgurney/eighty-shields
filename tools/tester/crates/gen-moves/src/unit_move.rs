@@ -1267,10 +1267,12 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
             let t = r.types + uq::TYPE_SIZE * read32(cx.st, other + uq::UNIT_TYPE);
             let bit = cx.rng.choice(&[10, 13]);
             cx.st.write32(t + TYPE_STRATEGIES, 1 << bit);
-            // The last option is drawn before the choice, whichever is taken.
-            let any_x = cx.rng.randrange_to(m.width);
-            let any_y = cx.rng.randrange_to(m.height);
-            let (mut tx, ty) = cx.rng.choice(&[(ux, uy), (0, 0), (m.width - 1, m.height - 1), (any_x, any_y)]);
+            let (mut tx, ty) = match cx.rng.randrange_to(4) {
+                0 => (ux, uy),
+                1 => (0, 0),
+                2 => (m.width - 1, m.height - 1),
+                _ => (cx.rng.randrange_to(m.width), cx.rng.randrange_to(m.height)),
+            };
             if on_map(&m, tx, ty) {
                 tx = (tx & !1) | (ty & 1);
             }
@@ -2252,10 +2254,13 @@ fn found_value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
             if e == 0 {
                 return Ok(0);
             }
-            // The list draws its city whichever is chosen.
-            let city = cx.rng.choice(&cities);
-            let field = read_bytes(cx.st, city + CITY_NAME, CITY_NAME_SIZE);
-            let swapped: Vec<u8> = field.iter().take_while(|b| **b != 0).map(|b| if b.is_ascii_uppercase() { b.to_ascii_lowercase() } else { b.to_ascii_uppercase() }).take(SCEN_CITY_NAME_SIZE - 1).collect();
+            let swapped: Vec<u8> = if e == 3 {
+                let city = cx.rng.choice(&cities);
+                let field = read_bytes(cx.st, city + CITY_NAME, CITY_NAME_SIZE);
+                field.iter().take_while(|b| **b != 0).map(|b| if b.is_ascii_uppercase() { b.to_ascii_lowercase() } else { b.to_ascii_uppercase() }).take(SCEN_CITY_NAME_SIZE - 1).collect()
+            } else {
+                Vec::new()
+            };
             let name: &[u8] = match e {
                 1 => b"",
                 2 => b"Babylon",
@@ -2299,20 +2304,24 @@ fn found_value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
                 ranges::reached(cx.st, Where::Address(lst + 0x10), "a game of 512 cities, the most (civ3/game/city_founding.cpp, most_cities)", 8);
                 return Ok(M32);
             }
-            // The list draws both choices whichever is chosen.
-            let one_free = if free.is_empty() { last + 1 } else { cx.rng.choice(&free) };
-            let one_used = if used.is_empty() { 0 } else { cx.rng.choice(&used) };
-            Ok([M32, one_free, last + 1, last + 3, one_used, capacity + 1][e] & M32)
+            Ok(match e {
+                0 => M32,
+                1 if free.is_empty() => last + 1,
+                1 => cx.rng.choice(&free),
+                2 => last + 1,
+                3 => last + 3,
+                4 if used.is_empty() => 0,
+                4 => cx.rng.choice(&used),
+                _ => capacity + 1,
+            } & M32)
         }
         "found-race" => {
             let e = edge.unwrap_or_else(|| pick(cx.rng, &[1.0, 2.0]));
-            let race = cx.rng.randrange_to(uq::CIVS);
-            Ok([M32, race][e])
+            Ok(if e == 0 { M32 } else { cx.rng.randrange_to(uq::CIVS) })
         }
         "found-player" => {
             let e = edge.unwrap_or_else(|| pick(cx.rng, &[3.0, 1.0]));
-            let other = cx.rng.randrange(1, PLAYERS);
-            Ok([q.owner, other][e])
+            Ok(if e == 0 { q.owner } else { cx.rng.randrange(1, PLAYERS) })
         }
         "found-own-id" => {
             let e = edge.unwrap_or_else(|| pick(cx.rng, &[6.0, 1.0]));
@@ -2716,9 +2725,7 @@ fn capture_value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
             if cx.rng.random() < 0.3 {
                 capture_player(cx, loser, CAPTURE_CITY_COUNT, 0);
             }
-            // The list draws its other whichever is chosen.
-            let other = cx.rng.randrange_to(PLAYERS);
-            let at = players + PLAYER_SIZE * [loser, other][e];
+            let at = players + PLAYER_SIZE * if e == 0 { loser } else { cx.rng.randrange_to(PLAYERS) };
             // Its turns since another took its capital (1 for the turn it lost it, else 0, as the games have them).
             cx.st.write32(at + PLAYER_CAPITAL_LOSS, cx.rng.choice(&[0, 0, 1]));
             // Every player's score (a float of the games' 0 to some 5800), which a player's end ranks the others by.

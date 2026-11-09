@@ -127,6 +127,12 @@ fn count(rng: &mut Random, edge: Option<usize>) -> i64 {
     }
 }
 
+/// One of `options`, or `dword`.
+fn one_or_dword(rng: &mut Random, options: &[i64]) -> i64 {
+    let i = rng.randrange_to(options.len() as i64 + 1) as usize;
+    if i < options.len() { options[i] } else { dword(rng) }
+}
+
 fn dword(rng: &mut Random) -> i64 {
     let r = rng.random();
     if r < 0.15 {
@@ -310,9 +316,7 @@ fn flavor(rng: &mut Random, lay: &mut Layout, st: &mut State) -> Result<Vec<u8>,
         let at = lay.place(rng, 4 * capacity.max(1), 0)?;
         let ints: Vec<u8> = (0..capacity.max(1))
             .flat_map(|_| {
-                // The last option is drawn before the choice, whichever is taken.
-                let any = dword(rng);
-                d(rng.choice(&[50, 100, any]))
+                d(one_or_dword(rng, &[50, 100]))
             })
             .collect();
         st.write(at, &ints);
@@ -461,9 +465,7 @@ pub fn fields(rng: &mut Random, tag: &str, case: usize, assigned: bool) -> Vec<V
             // makes of one below it.
             for (k, w) in dw[..24].iter().enumerate() {
                 if k == 21 {
-                    // The last option is drawn before the choice, whichever is taken.
-                    let any = dword(rng);
-                    out.push(d(rng.choice(&[-1, -2, -0x80000000, 0, 3, any])));
+                    out.push(d(one_or_dword(rng, &[-1, -2, -0x80000000, 0, 3])));
                 } else {
                     out.push(w.clone());
                 }
@@ -472,10 +474,14 @@ pub fn fields(rng: &mut Random, tag: &str, case: usize, assigned: bool) -> Vec<V
             out.extend((0..4).map(|_| d(rng.getrandbits(32))));
             out.push(dw[26].clone());
             out.push(dw[27].clone());
-            // The last options are drawn before the choices, whichever are taken.
-            let any = rng.getrandbits(32);
-            let other = rng.choice(&[1, 2, 3, 5, -1, any]);
-            out.push(d([4, 0, other][case]));
+            out.push(d(match case {
+                0 => 4,
+                1 => 0,
+                _ => match rng.randrange_to(6) {
+                    5 => rng.getrandbits(32),
+                    i => [1, 2, 3, 5, -1][i as usize],
+                },
+            }));
             out.push(dw[28].clone());
             out.push(dw[29].clone());
             out
@@ -486,14 +492,19 @@ pub fn fields(rng: &mut Random, tag: &str, case: usize, assigned: bool) -> Vec<V
             out.push(join(&dw[5..9]));
             out.push(d(rng.getrandbits(32)));
             out.push(d(rng.getrandbits(32)));
-            let any = rng.getrandbits(32);
-            let other = rng.choice(&[2, -1, any]);
-            out.push(d([1, 0, other][case]));
+            out.push(d(match case {
+                0 => 1,
+                1 => 0,
+                _ => match rng.randrange_to(3) {
+                    0 => 2,
+                    1 => -1,
+                    _ => rng.getrandbits(32),
+                },
+            }));
             out
         }
         "CTZN" => {
-            let any = dword(rng);
-            let mut out = vec![d(rng.choice(&[0, 1, any])), text(rng, 0x20), text(rng, 0x20), text(rng, 0x20)];
+            let mut out = vec![d(one_or_dword(rng, &[0, 1])), text(rng, 0x20), text(rng, 0x20), text(rng, 0x20)];
             out.push(dw[0].clone());
             out.push(join(&dw[1..4]));
             out.push(dw[4].clone());

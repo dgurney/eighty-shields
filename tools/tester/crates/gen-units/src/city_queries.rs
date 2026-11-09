@@ -637,13 +637,13 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>, units: bool) -> Result<i64, 
         // A capital is none or a city of the player's own (invariants::cities).
         let mine = mine(k);
         let cap = if k == city_owner {
-            // Drawn whichever the capital is.
-            let others: Vec<i64> = mine.iter().copied().filter(|c| *c != own).collect();
-            let other = if others.is_empty() { -1 } else { cx.rng.choice(&others) };
             match capital {
                 Capital::Absent => -1,
                 Capital::City => own,
-                Capital::Other => other,
+                Capital::Other => {
+                    let others: Vec<i64> = mine.iter().copied().filter(|c| *c != own).collect();
+                    if others.is_empty() { -1 } else { cx.rng.choice(&others) }
+                }
             }
         } else {
             let choices: Vec<i64> = mine.iter().copied().chain([-1]).collect();

@@ -386,20 +386,15 @@ pub fn make(rng: &mut Random, lay: &mut Layout, st: &mut State, guests: &Guests,
         let size = if ch.fails == Some(i as i64) { -8 } else { rng.choice(&[0x10, 0x20, 0x10, 0]) };
         data.put_u32(at as usize + 0xC, size);
     }
-    let start = if matches!(ch.ring, RingMode::Below | RingMode::BelowEmpty) {
-        -rng.randrange(1, 256)
-    } else {
-        // Both of these are drawn, whichever is used.
-        let wraps = rng.randrange(200, 256);
-        let any = rng.randrange_to(256);
-        if ch.ring == RingMode::Wraps { wraps } else { any }
+    let start = match ch.ring {
+        RingMode::Below | RingMode::BelowEmpty => -rng.randrange(1, 256),
+        RingMode::Wraps => rng.randrange(200, 256),
+        _ => rng.randrange_to(256),
     };
-    let wraps = rng.randrange(60, 300);
-    let any = rng.randrange(1, 6);
     let count = match ch.ring {
         RingMode::Empty | RingMode::BelowEmpty => 0,
-        RingMode::Wraps => wraps,
-        _ => any,
+        RingMode::Wraps => rng.randrange(60, 300),
+        _ => rng.randrange(1, 6),
     };
     const { PLAYER.f("ring_start") }.set(&mut data, start);
     const { PLAYER.f("ring_count") }.set(&mut data, count);
@@ -546,13 +541,10 @@ pub fn record(rng: &mut Random, data: &Sparse, g: &Globals, ch: &Choices) -> Vec
         }
         rng.randbytes_into(r as usize, &mut out);
     }
-    // Both are drawn, whichever is used.
-    let wraps = rng.randrange(250, 300);
-    let any = rng.randrange(1, 6);
     let ring = match ch.ring {
         RingMode::Empty => 0,
-        RingMode::Wraps => wraps,
-        _ => any,
+        RingMode::Wraps => rng.randrange(250, 300),
+        _ => rng.randrange(1, 6),
     };
     out.extend_from_slice(&(ring as u32).to_le_bytes());
     rng.randbytes_into(4 * ring as usize, &mut out);

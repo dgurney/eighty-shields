@@ -142,9 +142,11 @@ fn bits(rng: &mut Random) -> i64 {
     if r < 0.7 {
         rng.getrandbits(32) & rng.getrandbits(32)
     } else {
-        // The last option is drawn before the choice, whichever is taken.
-        let bit = 1 << rng.randrange_to(32);
-        rng.choice(&[0, M32, bit])
+        match rng.randrange_to(3) {
+            0 => 0,
+            1 => M32,
+            _ => 1 << rng.randrange_to(32),
+        }
     }
 }
 
@@ -185,9 +187,10 @@ pub fn unit_type_fields(rng: &mut Random, lists: [i64; 3]) -> Vec<Vec<u8>> {
     let cost_format = if rng.random() < 0.6 {
         7
     } else {
-        // The last option is drawn before the choice, whichever is taken.
-        let last = small(rng);
-        rng.choice(&[0, 6, 8, M32, last])
+        match rng.randrange_to(5) {
+            4 => small(rng),
+            i => [0, 6, 8, M32][i as usize],
+        }
     };
     f.push(i32le(rng.choice(&[0, 1])));
     f.push(i32le(cost_format));
@@ -225,9 +228,11 @@ pub fn terrain_fields(rng: &mut Random, count: i64) -> Vec<Vec<u8>> {
     f.push(name(rng, 32));
     f.push(small_field(rng));
     f.push(bits_field(rng));
-    // The last option is drawn before the choice, whichever is taken.
-    let last = small(rng);
-    f.push(i32le(rng.choice(&[50, 0, last])));
+    f.push(i32le(match rng.randrange_to(3) {
+        0 => 50,
+        1 => 0,
+        _ => small(rng),
+    }));
     f
 }
 
@@ -613,9 +618,8 @@ fn scenario(rng: &mut Random, lay: &mut Layout, st: &mut State, edge: Option<usi
     let terrains = old_array(rng, lay, st, old, TERRAIN.size, terrain)?;
     st.write_le(base + scenario_field("unit_types"), units, 4);
     st.write_le(base + scenario_field("terrains"), terrains, 4);
-    // The last option is drawn before the choice, whichever is taken.
-    let any = DATA + rng.randrange_to(DATA_SIZE);
-    st.write_le(base + scenario_field("resources"), rng.choice(&[0, any]), 4);
+    let resources = if rng.randrange_to(2) == 0 { 0 } else { DATA + rng.randrange_to(DATA_SIZE) };
+    st.write_le(base + scenario_field("resources"), resources, 4);
     Ok((base, version < 10.0))
 }
 
@@ -674,13 +678,10 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             cx.ctx.allocations_hold = true;
             let count = match edge {
                 Some(e) => INT_LIST_COUNTS[e],
-                None => {
-                    // Drawn before the choice, whichever is taken.
-                    let last = small(cx.rng).rem_euclid(16);
-                    let mut counts = INT_LIST_COUNTS.to_vec();
-                    counts.push(last);
-                    cx.rng.choice(&counts)
-                }
+                None => match cx.rng.randrange_to(INT_LIST_COUNTS.len() as i64 + 1) as usize {
+                    i if i < INT_LIST_COUNTS.len() => INT_LIST_COUNTS[i],
+                    _ => small(cx.rng).rem_euclid(16),
+                },
             };
             let mut data = int_list_fields(cx.rng, count).concat();
             cx.ctx.set(IntListStream(count, data.len() as i64));
@@ -689,9 +690,10 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             stream(cx, &data)?
         }
         "biq-unread" => {
-            // The default is drawn whether or not it is used.
-            let default = cx.rng.randrange_to(4);
-            let (count, total) = cx.ctx.get::<IntListStream>().map_or((default, 0), |s| (s.0, s.1));
+            let (count, total) = match cx.ctx.get::<IntListStream>() {
+                Some(s) => (s.0, s.1),
+                None => (cx.rng.randrange_to(4), 0),
+            };
             let e = match edge {
                 Some(e) => e as i64,
                 None => cx.rng.randrange_to(UNREAD_EDGES + 2),

@@ -437,10 +437,12 @@ fn biq_file(rng: &mut Random, version: Version, mask: Mask, kind: &str) -> (Vec<
     let mut f = BiqFile::new(version, mask);
     let mut magic: [u8; 4] = *rng.choice(&MAGICS);
     if kind == "bad-magic" {
-        // The last option is drawn before the choice, whichever is taken.
-        let drawn = rng.randbytes(4);
-        let last: [u8; 4] = [drawn[0], drawn[1], drawn[2], drawn[3]];
-        magic = rng.choice(&[*b"BICY", *b"bic ", *b"CIV3", last]);
+        magic = match rng.randrange_to(4) {
+            0 => *b"BICY",
+            1 => *b"bic ",
+            2 => *b"CIV3",
+            _ => rng.randbytes(4).try_into().expect("four bytes"),
+        };
     }
     f.data.extend(magic);
     if kind == "magic-only" || kind == "bad-magic" {
@@ -704,11 +706,11 @@ fn mask(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
         None => rng.choice(&MASKS),
     };
     if m.is_none() || edge.is_none() && rng.random() < 0.4 {
-        // The last two options of each are drawn before the choice, whichever is taken.
-        m = Some(std::array::from_fn(|_| {
-            let bits = rng.getrandbits(32);
-            let one = 1 << rng.randrange_to(17);
-            rng.choice(&[0, M32, bits, one])
+        m = Some(std::array::from_fn(|_| match rng.randrange_to(4) {
+            0 => 0,
+            1 => M32,
+            2 => rng.getrandbits(32),
+            _ => 1 << rng.randrange_to(17),
         }));
     }
     let m = m.unwrap();
@@ -871,11 +873,9 @@ fn record_scenario(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
     data.put(8, b"BIC ");
     let rng = &mut *cx.rng;
     let kinds = match edge {
-        // The last option's bit is drawn whichever is chosen.
-        Some(e) => {
-            let last = rng.getrandbits(1);
-            [[1, 1, 1], [2, 1, 1], [0, 0, last]][e]
-        }
+        Some(0) => [1, 1, 1],
+        Some(1) => [2, 1, 1],
+        Some(_) => [0, 0, rng.getrandbits(1)],
         None => {
             let a = rng.choice(&[0, 1, 2]);
             let b = rng.choice(&[0, 1, 2]);

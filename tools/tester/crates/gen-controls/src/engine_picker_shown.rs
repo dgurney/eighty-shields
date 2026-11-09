@@ -278,37 +278,29 @@ fn picker(cx: &mut Cx, edge: Option<usize>, made: bool) -> R<i64> {
     Ok(a)
 }
 
+/// One end of a range the screens pass, or a value in it.
+fn in_span(cx: &mut Cx, edge: Option<usize>, low: i64, high: i64) -> R<Val> {
+    int(match edge_or_randrange(cx, edge, 3) {
+        0 => low,
+        1 => high,
+        _ => cx.rng.randrange(low, high + 1),
+    })
+}
+
 fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     match base {
-        "picker-shown" => return int(picker(cx, edge, false)?),
-        "picker-made" => return int(picker(cx, edge, true)?),
-        "picker-screen" => return int(keys(cx).screen),
-        "picker-shown-id" => return engine_picker::picker_id(cx, edge),
-        "picker-shown-field" => return int(picker(cx, edge, false)? + FIELD),
-        "picker-shown-popup" => return int(picker(cx, edge, false)? + POPUP),
-        "picker-shown-popup-surface" => return int(picker(cx, edge, false)? + POPUP + 0x274),
-        "picker-shown-drop-form" | "picker-shown-drop-vbase" => return int(picker(cx, edge, false)? + DROP_FORM),
-        _ => {}
-    }
-    // Drawn for each of the rest, whether it uses it or not.
-    let e = edge_or_randrange(cx, edge, 3);
-    match base {
-        "picker-x" => {
-            let v = cx.rng.randrange(0x2C, 0x2AF);
-            int([0x2C, 0x2AE, v][e])
-        }
-        "picker-y" => {
-            let v = cx.rng.randrange(0x56, 0x1B7);
-            int([0x56, 0x1B6, v][e])
-        }
-        "picker-width" => {
-            let v = cx.rng.randrange(0x5A, 0x12D);
-            int([0x5A, 0x12C, v][e])
-        }
-        "picker-height" => {
-            let v = cx.rng.randrange(0x40, 0x113);
-            int([0x40, 0x112, v][e])
-        }
+        "picker-shown" => int(picker(cx, edge, false)?),
+        "picker-made" => int(picker(cx, edge, true)?),
+        "picker-screen" => int(keys(cx).screen),
+        "picker-shown-id" => engine_picker::picker_id(cx, edge),
+        "picker-shown-field" => int(picker(cx, edge, false)? + FIELD),
+        "picker-shown-popup" => int(picker(cx, edge, false)? + POPUP),
+        "picker-shown-popup-surface" => int(picker(cx, edge, false)? + POPUP + 0x274),
+        "picker-shown-drop-form" | "picker-shown-drop-vbase" => int(picker(cx, edge, false)? + DROP_FORM),
+        "picker-x" => in_span(cx, edge, 0x2C, 0x2AE),
+        "picker-y" => in_span(cx, edge, 0x56, 0x1B6),
+        "picker-width" => in_span(cx, edge, 0x5A, 0x12C),
+        "picker-height" => in_span(cx, edge, 0x40, 0x112),
         "picker-create-flags" => int(edge_or_randrange(cx, edge, 8) as i64),
         "picker-own-sprites" => {
             let a = place(cx, 12)?;
@@ -320,7 +312,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "picker-point" => {
             let field = keys(cx).shown + FIELD;
             let right = signed(cx, field + 0x580);
-            int([0, right - 1, right + 3][e])
+            int([0, right - 1, right + 3][edge_or_randrange(cx, edge, 3)])
         }
         _ => panic!("engine_picker_shown: no kind {base}"),
     }

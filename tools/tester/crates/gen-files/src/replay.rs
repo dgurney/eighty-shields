@@ -143,7 +143,6 @@ fn records(rng: &mut Random, n: i64, out: &mut Vec<u8>) {
 
 /// What the read of the object of `base` reads.
 fn read_bytes(rng: &mut Random, base: &str, fourcc: &[u8; 4], edge: Option<usize>) -> Vec<u8> {
-    let own = if rng.random() < 0.9 { fourcc.to_vec() } else { rng.randbytes(4) };
     let count = match edge {
         Some(e) => EDGE_COUNTS[e],
         None => rng.choice(&[0, 1, 2, 3, 3, -1]),
@@ -171,7 +170,7 @@ fn read_bytes(rng: &mut Random, base: &str, fourcc: &[u8; 4], edge: Option<usize
     }
     let size = if rng.random() < 0.9 { 10 } else { rng.choice(&[0, 4, 16]) };
     let s = if rng.random() < 0.4 { Vec::new() } else { printable(rng) };
-    let mut out = own;
+    let mut out = if rng.random() < 0.9 { fourcc.to_vec() } else { rng.randbytes(4) };
     out.extend(d(size));
     out.extend(rng.randbytes(size as usize));
     out.extend(s);

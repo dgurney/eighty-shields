@@ -132,18 +132,15 @@ fn spots(cx: &mut Cx, added: i64, most: i64, reset: i64) -> R<[u8; 0x60]> {
 /// other object's.
 fn text_value(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let e = edge_or_randrange(cx, edge, 6);
-    let mut s = if e < 4 {
-        // The random text is drawn whichever is taken.
-        let random = text(cx.rng, 0x100);
-        match e {
-            0 => Vec::new(),
-            1 => b"Rome".to_vec(),
-            2 => random,
-            _ => b"Monarchy {Bronze Working}".to_vec(),
+    let mut s = match e {
+        0 => Vec::new(),
+        1 => b"Rome".to_vec(),
+        2 => text(cx.rng, 0x100),
+        3 => b"Monarchy {Bronze Working}".to_vec(),
+        _ => {
+            let n = cx.rng.randrange(1, 65);
+            text(cx.rng, n)
         }
-    } else {
-        let n = cx.rng.randrange(1, 65);
-        text(cx.rng, n)
     };
     for b in &mut s {
         if *b == 0 {

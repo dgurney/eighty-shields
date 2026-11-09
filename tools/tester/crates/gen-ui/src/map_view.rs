@@ -447,9 +447,12 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
                 Some(e) => e,
                 None => pick(cx.rng, &[8.0, 1.0, 1.0, if base.starts_with("around") { 6.0 } else { 0.0 }]),
             };
-            // Drawn whichever is taken.
-            let any = cx.rng.randrange_to(size);
-            int([any, 0, size - 1, M32][e])
+            int(match e {
+                0 => cx.rng.randrange_to(size),
+                1 => 0,
+                2 => size - 1,
+                _ => M32,
+            })
         }
         "city-hud" => int(city_hud(cx, edge)?),
         "animator" => int(animator(cx, edge)?),
