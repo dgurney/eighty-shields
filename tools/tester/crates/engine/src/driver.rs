@@ -293,7 +293,18 @@ fn plan_kept_pages(k: usize) {
     }
 }
 
-fn run_lifted(t: &Test, s: &State, fn_: *mut libc::c_void) -> Final {
+/// How long the lifted code may take on a state. Where the reference ran to its end, native
+/// on both sides, the lifted code stays within a small factor of it, so a state that hangs
+/// needn't use up the test's limit. A reference that stopped early bounds nothing: the
+/// compiler may have dropped the load it faulted on, and the lifted code runs on.
+fn lifted_limit(t: &Test, reference: Duration, finished: bool) -> i64 {
+    const FLOOR_MICROS: i64 = 50_000;
+    const FACTOR: i64 = 50;
+    let test = t.max_seconds * 1_000_000;
+    if finished { (FLOOR_MICROS + FACTOR * reference.as_micros() as i64).min(test) } else { test }
+}
+
+fn run_lifted(s: &State, fn_: *mut libc::c_void, limit_micros: i64) -> Final {
     let gl = g();
     // Lifted code reads c.rflags only after a publish: a call or tail jump
     // into a function that reads flags on entry, or a return from one that
@@ -313,7 +324,7 @@ fn run_lifted(t: &Test, s: &State, fn_: *mut libc::c_void) -> Final {
         tag: x.tag as u16,
         x87: s.x87.is_some() as u8,
     };
-    let out = lifted::run(&input, fn_, t.max_seconds);
+    let out = lifted::run(&input, fn_, limit_micros);
     let mut f = Final { regs: out.regs, cw: out.cw, sw: out.sw, ..Default::default() };
     for k in 0..8 {
         f.st[k] = to_f80(out.st[k]);
@@ -414,6 +425,7 @@ pub fn ran_matches(r: &Ran, blocks: &[(u32, u32)]) -> bool {
 /// thousands of states of a world each, which are never held together.
 pub struct TestRun {
     fn_: *mut libc::c_void,
+    limit_micros: i64,
     max_print: u32,
     counts: Vec<Counts>,
     fills: FillCounts,
@@ -445,6 +457,7 @@ impl TestRun {
         let needs_ran = cfg!(feature = "oracle") || t.variants.iter().any(|v| !v.allow.when.is_empty());
         Self {
             fn_,
+            limit_micros: 0,
             max_print,
             counts: vec![Counts::default(); t.variants.len()],
             fills: FillCounts::default(),
@@ -491,7 +504,9 @@ impl TestRun {
         if gl.cfg.print {
             eprintln!("  uc state {:x} {:x}", t.variants[0].id, number);
         }
+        let reference_start = Instant::now();
         let mut u = run_reference(t, s, std::ptr::null_mut());
+        self.limit_micros = lifted_limit(t, reference_start.elapsed(), u.status == "ok");
         let mut ran: Vec<(u32, u32)> = Vec::new();
         let mode = mode_of(t, gl, false);
         if self.needs_ran {
@@ -550,7 +565,7 @@ impl TestRun {
             if v == 0 && t.fill_check {
                 first_fill = FillRun::begin(s.seed, &gl.lifted);
             }
-            let mut l = run_lifted(t, s, self.fn_);
+            let mut l = run_lifted(s, self.fn_, self.limit_micros);
             if v == 0 && t.fill_check {
                 first_fill.finish(l.clone(), &gl.lifted);
             }
@@ -702,7 +717,7 @@ impl TestRun {
         fill_regions(t, s, s.seed ^ SECOND_FILL, false);
         let mut b = FillRun::begin(s.seed ^ SECOND_FILL, &gl.lifted);
         lifted::set_redirects(&[]);
-        let f = run_lifted(t, s, self.fn_);
+        let f = run_lifted(s, self.fn_, self.limit_micros);
         b.finish(f, &gl.lifted);
 
         let mut pages: rustc_hash::FxHashMap<u32, FillPage> = Default::default();

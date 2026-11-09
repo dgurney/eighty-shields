@@ -136,7 +136,7 @@ void civ3_set_redirects(const uint32_t* pairs, size_t n) {
 	siglongjmp(g_jmp, stop);
 }
 
-void civ3_run_lifted(const LiftedIn* in, LiftedOut* out, void* fn, int64_t seconds) {
+void civ3_run_lifted(const LiftedIn* in, LiftedOut* out, void* fn, int64_t micros) {
 	rc::Cpu c;
 	c.mem = in->mem;
 	c.fs_base = in->fs_base;
@@ -153,7 +153,8 @@ void civ3_run_lifted(const LiftedIn* in, LiftedOut* out, void* fn, int64_t secon
 	}
 	g_trap[0] = 0;
 	itimerval limit{};
-	limit.it_value.tv_sec = seconds;
+	limit.it_value.tv_sec = micros / 1000000;
+	limit.it_value.tv_usec = micros % 1000000;
 	const int sig = sigsetjmp(g_jmp, 1);
 	if (sig == 0) {
 		civ3_in_lifted = 1;

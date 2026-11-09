@@ -37,7 +37,7 @@ pub struct Api {
     find_fn: unsafe extern "C" fn(addr: u32) -> *mut libc::c_void,
     set_redirects: unsafe extern "C" fn(pairs: *const u32, n: usize),
     lifted_abort: unsafe extern "C" fn(stop: c_int, trap: *const c_char) -> !,
-    run_lifted: unsafe extern "C" fn(input: *const LiftedIn, out: *mut LiftedOut, fn_: *mut libc::c_void, seconds: i64),
+    run_lifted: unsafe extern "C" fn(input: *const LiftedIn, out: *mut LiftedOut, fn_: *mut libc::c_void, micros: i64),
     within: unsafe extern "C" fn(mode: u32, n: u32, l_mant: u64, l_se: u16, r_mant: u64, r_se: u16, x0: f64) -> bool,
     mem_within: unsafe extern "C" fn(n: u32, lv: u32, uv: u32) -> bool,
     f80_str: unsafe extern "C" fn(mant: u64, se: u16, buf: *mut c_char, size: usize) -> usize,
@@ -74,9 +74,9 @@ pub unsafe fn civ3_lifted_abort(stop: c_int, trap: *const c_char) -> ! {
     unsafe { (api().lifted_abort)(stop, trap) }
 }
 
-pub fn run(input: &LiftedIn, fn_: *mut libc::c_void, seconds: i64) -> LiftedOut {
+pub fn run(input: &LiftedIn, fn_: *mut libc::c_void, micros: i64) -> LiftedOut {
     let mut out = LiftedOut { regs: [0; 8], st: [0; 8], cw: 0, sw: 0, stop: 0, trap: [0; 256] };
-    unsafe { (api().run_lifted)(input, &mut out, fn_, seconds) };
+    unsafe { (api().run_lifted)(input, &mut out, fn_, micros) };
     out
 }
 
