@@ -129,7 +129,7 @@ void diplomacy_form_ask_peace(rc::Cpu& c, DiplomacyForm self) {
 		self.messages_said() = self.messages_said() + 1;
 		proposed(message_peace_terms);
 	} else {
-		self.can_ask_peace() = 0;
+		self.can_say()[0x44 - DiplomacyForm::first_refusable] = 0;
 		self.messages_said() = self.messages_said() + 1;
 		say(c, depth, self, message_no_peace, 0);
 		direct_at<diplomacy_form_reset_our_message_choices>(c, depth, self);

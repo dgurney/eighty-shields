@@ -656,8 +656,8 @@ void diplomacy_form_assemble_tradable_items(rc::Cpu& c, DiplomacyForm self) {
 				clear_offered(k, u32(g));
 			}
 		}
-		// 7: gold, a lump sum (always) and per turn [guess] (where the side
-		// has any).
+		// 7: gold: per turn (always) and a lump sum (where the side has
+		// any), as the screen's question of the amount checks them.
 		reset(7);
 		for (uint32_t j = 0; j < 2; ++j) {
 			const auto treasury = [&](int32_t p) { return player(c, p).gold_rest() + player(c, p).gold_key(); };
@@ -793,7 +793,7 @@ void diplomacy_form_assemble_tradable_items(rc::Cpu& c, DiplomacyForm self) {
 		}
 		break;
 	}
-	// Gold per turn [guess] offered beyond the side's treasury taken off.
+	// A lump sum offered beyond the side's treasury taken off.
 	const uint32_t gold = items(7);
 	for (const auto& [at, bit, counts, p] : {std::tuple{DiplomacyForm::their_offers_at, 1u, 0xf6cu, other()},
 	                                         std::tuple{DiplomacyForm::our_offers_at, 2u, 0xf40u, me()}}) {
@@ -811,9 +811,9 @@ void diplomacy_form_assemble_tradable_items(rc::Cpu& c, DiplomacyForm self) {
 			}
 		}
 	}
-	// In a hotseat game, an offer unlike the deals the two keep with each
-	// other (lists_1cd0) clears both players' flags of the other
-	// (unknown_11e4).
+	// In a hotseat game, an offer unlike what the two offered each other
+	// (hotseat_offers) takes back both players' acceptance
+	// (hotseat_accepted).
 	if (!the_game(c).is_offline_mp()) return;
 	bool differs = false;
 	for (const auto& [at, keeper, kept_for] : {std::tuple{DiplomacyForm::their_offers_at, other(), me()},
@@ -821,7 +821,7 @@ void diplomacy_form_assemble_tradable_items(rc::Cpu& c, DiplomacyForm self) {
 		if (differs) break;
 		for (uint32_t o = rc::rd32(c.mem, list(at) + 8); o && !differs; o = rc::rd32(c.mem, o + 0x10)) {
 			bool found = false;
-			for (uint32_t q = rc::rd32(c.mem, player(c, keeper).lists_1cd0()[u32(kept_for)].addr + 8); q && !found;
+			for (uint32_t q = rc::rd32(c.mem, player(c, keeper).hotseat_offers()[u32(kept_for)].addr + 8); q && !found;
 			     q = rc::rd32(c.mem, q + 0x10))
 				found = rc::rd32(c.mem, q + 0xc) == rc::rd32(c.mem, o + 0xc) && rc::rd32(c.mem, q + 4) == rc::rd32(c.mem, o + 4) &&
 				        rc::rd32(c.mem, q + 8) == rc::rd32(c.mem, o + 8);
@@ -830,7 +830,7 @@ void diplomacy_form_assemble_tradable_items(rc::Cpu& c, DiplomacyForm self) {
 	}
 	if (!differs) return;
 	for (const auto& [p, q] : {std::pair{other(), me()}, std::pair{me(), other()}}) {
-		const uint32_t flag = player(c, p).unknown_11e4().addr + u32(q);
+		const uint32_t flag = player(c, p).hotseat_accepted().addr + u32(q);
 		if (rc::rd8(c.mem, flag)) rc::wr8(c.mem, flag, 0);
 	}
 }

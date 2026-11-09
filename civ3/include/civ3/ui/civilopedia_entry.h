@@ -1,5 +1,5 @@
 // The Civilopedia's entries: what every class's page uses, and the classes
-// of the concepts and civilizations, of the invalid entry and their base.
+// of the concepts and civilizations and of the invalid entry.
 #pragma once
 
 #include "civ3/engine/files.h"
@@ -61,10 +61,6 @@ void civilopedia_invalid_page(rc::Cpu& c, CivilopediaEntry self);
 void civilopedia_invalid_picture(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y);
 void civilopedia_invalid_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, uint32_t form);
 
-// The base class's deleting destructor (0x004d71a0, vtable
-// civilopedia_entry_vtable, whose other slots are pure).
-CivilopediaEntry civilopedia_entry_delete(rc::Cpu& c, CivilopediaEntry self, uint32_t flags);
-
 namespace civilopedia {
 
 // What the classes' pages share. Their calls go `depth` bytes below c.esp,
@@ -120,4 +116,3 @@ CIV3_NATIVE(thiscall, civ3::ui::civilopedia_invalid_destruct, civilopedia_invali
 CIV3_NATIVE(thiscall, civ3::ui::civilopedia_invalid_page, civilopedia_invalid_page);
 CIV3_NATIVE(thiscall, civ3::ui::civilopedia_invalid_picture, civilopedia_invalid_picture);
 CIV3_NATIVE(thiscall, civ3::ui::civilopedia_invalid_icon, civilopedia_invalid_icon);
-CIV3_NATIVE(thiscall, civ3::ui::civilopedia_entry_delete, civilopedia_entry_delete);

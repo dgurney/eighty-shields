@@ -2846,6 +2846,9 @@ scroll_bar_live_defaults = { address = 0x00cad4e8, size = 0x44 }
 scroll_bar_keyed = { address = 0x00cad4e4 }
 scroll_bar_child = { address = 0x00cad52c }
 str_mousescroll = { address = 0x0072a464, size = 12 }
+# The diplomacy screen's clicks (civ3/ui/diplomacy_click.cpp): the key of
+# the popup that asks whether to end a deal with peace.
+str_confirm_renegotiate_peace = { address = 0x00729d1c, size = 24 }
 
 [imports]
 binkw32 = [{ name = "_BinkOpen@8", as = "BinkOpen" }, { name = "_BinkClose@4", as = "BinkClose" }, { name = "_BinkDoFrame@4", as = "BinkDoFrame" }, { name = "_BinkNextFrame@4", as = "BinkNextFrame" }, { name = "_BinkWait@4", as = "BinkWait" }, { name = "_BinkCopyToBuffer@28", as = "BinkCopyToBuffer" }, { name = "_BinkGetRects@8", as = "BinkGetRects" }, { name = "_BinkSetIOSize@4", as = "BinkSetIOSize" }, { name = "_BinkSetSoundSystem@8", as = "BinkSetSoundSystem" }, { name = "_BinkOpenDirectSound@4", as = "BinkOpenDirectSound" }, { name = "_BinkBufferOpen@16", as = "BinkBufferOpen" }, { name = "_BinkBufferClose@4", as = "BinkBufferClose" }, { name = "_BinkBufferLock@4", as = "BinkBufferLock" }, { name = "_BinkBufferUnlock@4", as = "BinkBufferUnlock" }, { name = "_BinkBufferBlit@12", as = "BinkBufferBlit" }, { name = "_BinkBufferSetOffset@12", as = "BinkBufferSetOffset" }]
@@ -21331,13 +21334,6 @@ globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "tex
 returns = "none"
 level = "native"
 
-[civilopedia_entry_delete]
-address = 0x004d71a0
-args = ["ecx=pedia-entry", "bool"]
-globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
-returns = "eax"
-level = "native"
-
 [tagged_list_box_set_up]
 address = 0x00423660
 args = ["ecx=pedia-list", "pedia-list-rect", "pedia-list-capacity", "pointer"]
@@ -26673,3 +26669,137 @@ address = 0x00621ea0
 args = ["ecx=drop-list-form", "int32", "int32"]
 returns = "none"
 level = "readable"
+
+# The diplomacy screen's clicks (civ3/ui/diplomacy_click.cpp, #277): the
+# handler, slot 0x74 of the screen's vtable (0x0066c14c), and what only it
+# calls: of the screen, the game, the players' deals and the network game's
+# messages.
+[diplomacy_form_handle_left_click]
+address = 0x00507600
+args = ["ecx=diplomacy-click-form", "diplomacy-click-x", "diplomacy-click-y"]
+globals = { map = "map-world", screen_player = "trader-screen", "game+0x24" = "only-of:0,0x400", "popup_vtable+0x170" = "callback:thiscall6", triple_node_vtable = "callback:thiscall1", str_askgold = "image", str_confirm_renegotiate_peace = "image", str_notenoughgold = "image", str_confirm_war = "image", str_cant_confirm_war = "image", str_none = "image", online_rand_noise = "only-of:0" }
+states = 2048
+returns = "none"
+level = "native"
+
+[diplomacy_form_run]
+address = 0x0050d810
+args = ["ecx=diplomacy-click-form", "only-of:2", "only-of:0"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+level = "native"
+
+[diplomacy_form_other_is_person]
+address = 0x0051cad0
+args = ["ecx=diplomacy-click-form"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+level = "native"
+
+[sprite_width]
+address = 0x00510710
+args = ["ecx=diplomacy-click-sprite"]
+level = "native"
+
+[sprite_height]
+address = 0x00510720
+args = ["ecx=diplomacy-click-sprite"]
+level = "native"
+
+[game_is_offline_mp]
+address = 0x0051c7f0
+args = ["ecx=diplomacy-click-game"]
+returns = "al"
+level = "native"
+
+[main_screen_player]
+address = 0x0051cac0
+args = ["ecx=main-screen"]
+globals = { screen_player = "span:0,31" }
+level = "native"
+
+# A hotseat game's deal between two people, of the screen's world with a
+# person on the other side.
+[player_toggle_hotseat_accepted]
+address = 0x0051c940
+args = ["ecx=diplomacy-click-player", "diplomacy-click-partner"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "none"
+level = "native"
+
+[player_hotseat_accepted]
+address = 0x0051c960
+args = ["ecx=diplomacy-click-player", "diplomacy-click-partner"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "al"
+level = "native"
+
+[player_hotseat_offers]
+address = 0x0051c970
+args = ["ecx=diplomacy-click-player", "diplomacy-click-partner"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+level = "native"
+
+[player_hotseat_offer_first]
+address = 0x0056b2b0
+args = ["ecx=diplomacy-click-player", "diplomacy-click-offer", "diplomacy-click-offer-item", "diplomacy-click-offer-amount", "diplomacy-click-partner"]
+globals = { map = "map-world", screen_player = "trader-screen", triple_node_vtable = "callback:thiscall1" }
+returns = "none"
+level = "native"
+
+[player_hotseat_offer]
+address = 0x0056b320
+args = ["ecx=diplomacy-click-player", "diplomacy-click-offer", "diplomacy-click-offer-item", "diplomacy-click-offer-amount", "diplomacy-click-partner"]
+globals = { map = "map-world", screen_player = "trader-screen", triple_node_vtable = "callback:thiscall1" }
+returns = "none"
+level = "native"
+
+[player_hotseat_withdraw]
+address = 0x0056b390
+args = ["ecx=diplomacy-click-player", "diplomacy-click-offer", "diplomacy-click-offer-item", "diplomacy-click-offer-amount", "diplomacy-click-partner"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "none"
+level = "native"
+
+[player_first_deal_node]
+address = 0x0051c9e0
+args = ["ecx=diplomacy-click-player", "diplomacy-click-partner"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+level = "native"
+
+[player_next_deal_node]
+address = 0x0051ca00
+args = ["ecx=diplomacy-click-player", "diplomacy-click-partner", "diplomacy-click-deal-node"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+level = "native"
+
+[player_remove_deal_node]
+address = 0x0051ca20
+args = ["ecx=diplomacy-click-player", "diplomacy-click-partner", "diplomacy-click-deal-node"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+level = "native"
+
+# The network game's messages of the clicks.
+[mp_send_accept_deal]
+address = 0x00472940
+args = ["ecx=diplomacy-click-network", "diplomacy-click-civ"]
+returns = "none"
+level = "native"
+
+[mp_send_offer]
+address = 0x004729c0
+args = ["ecx=diplomacy-click-network", "diplomacy-click-civ", "span:0,10", "span:0,31", "only-of:0,1,350", "only-of:0,1,2", "only-of:-1,0,1,2"]
+returns = "none"
+level = "native"
+
+[mp_send_bounce_trespassers]
+address = 0x00473dd0
+args = ["ecx=diplomacy-click-network", "diplomacy-click-civ", "diplomacy-click-civ"]
+returns = "none"
+level = "native"
+
+[triple_list_prepend]
+address = 0x00441ce0
+recompiled = true
+
+[triple_list_count]
+address = 0x0051c7e0
+recompiled = true

@@ -389,7 +389,7 @@ pub const PLAYER: Struct = Struct {
         ("unknown_1618", Field::new(0x1618, b'I', 1)), ("lists", Field::new(0x161C, b'I', 0x80)),
         ("culture", Field::new(0x181C, b'I', 11)), ("espionage", Field::new(0x1848, b'I', 0x1E)),
         ("ring_start", Field::new(0x18C8, b'i', 1)), ("ring_count", Field::new(0x18CC, b'i', 1)),
-        ("ring_items", Field::new(0x18D0, b'i', 0x100)), ("lists_1cd0", Field::new(0x1CD0, b'I', 0x80)),
+        ("ring_items", Field::new(0x18D0, b'i', 0x100)), ("hotseat_offers", Field::new(0x1CD0, b'I', 0x80)),
         ("lists_1ed0", Field::new(0x1ED0, b'I', 0x80)), ("at_war", Field::new(0xD30, b'B', 0x20)),
     ],
 };
