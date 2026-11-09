@@ -769,7 +769,7 @@ player_palettes = { address = 0x0073da44, size = 0x80 }
 leader_pictures = { address = 0x00b38ca0 }
 foreign_tab_sprite = { address = 0x00b3ee2c, size = 0x2c }
 foreign_close_sprites = { address = 0x00b3e638, size = 0x84 }
-foreign_deals_width = { address = 0x00b3f3f0 }
+foreign_deals_sprite = { address = 0x00b3f3d8, size = 0x2c }
 advisor_background = { address = 0x009b000c, size = 0x2b8 }
 popups_off_player = { address = 0x00a36098 }
 str_espionage_cost = { address = 0x0072ad48, size = 9 }
@@ -17037,6 +17037,208 @@ recompiled = true
 [foreign_advisor_destruct]
 address = 0x0052e230
 recompiled = true
+
+[foreign_advisor_draw_title]
+address = 0x0052e410
+args = ["ecx=foreign-form"]
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[foreign_advisor_draw_leaders]
+address = 0x0052e530
+args = ["ecx=foreign-form"]
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[foreign_advisor_draw_triangle]
+address = 0x0052ed60
+args = ["ecx=foreign-form", "span:0,7", "span:0,7", "span:0,7", "only-of:0x8000f324,0x80007984"]
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[foreign_advisor_draw_line]
+address = 0x0052ef80
+args = ["ecx=foreign-form", "span:0,7", "span:0,7", "only-of:0x8000001f,0x8000f800"]
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[foreign_advisor_draw_relations]
+address = 0x0052f0c0
+args = ["ecx=foreign-form"]
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[foreign_advisor_draw_trade]
+address = 0x0052f6a0
+args = ["ecx=foreign-form"]
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[foreign_advisor_draw_deals_panel]
+address = 0x0052fbd0
+args = ["ecx=foreign-form"]
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[foreign_advisor_draw_trade_panel]
+address = 0x005307c0
+args = ["ecx=foreign-form"]
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[foreign_advisor_draw_relations_panel]
+address = 0x005310f0
+args = ["ecx=foreign-form"]
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[foreign_advisor_on_left]
+address = 0x00532090
+args = ["ecx=foreign-form", "foreign-x", "foreign-y"]
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[foreign_advisor_on_move]
+address = 0x005326e0
+args = ["ecx=foreign-form", "foreign-x", "foreign-y"]
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[foreign_advisor_on_button]
+address = 0x00532c10
+args = ["ecx=foreign-form", "only-of:0x16,0x16,0x16,-1,0,1,2,5,0x17"]
+globals = { "popup_vtable+0x170" = "callback:thiscall6", map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[foreign_advisor_reset]
+address = 0x00532fc0
+args = ["ecx=foreign-form"]
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[foreign_advisor_can_close]
+address = 0x00533a70
+args = ["ecx=foreign-form"]
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "al"
+level = "native"
+
+[foreign_advisor_delete]
+address = 0x00533ea0
+args = ["ecx=foreign-form", "only-of:0,1"]
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "eax"
+level = "readable"
+
+[foreign_advisor_poll]
+address = 0x00533ec0
+args = ["ecx=foreign-form"]
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "eax"
+level = "native"
+
+[foreign_advisor_draw]
+address = 0x00533fa0
+args = ["ecx=foreign-form"]
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[foreign_advisor_count_crossing]
+address = 0x00534120
+args = ["ecx=foreign-form", "span:0,7", "span:0,7", "span:0,7"]
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[foreign_advisor_knows_pair]
+address = 0x005344d0
+args = ["ecx=foreign-form", "span:1,3", "span:1,3"]
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "al"
+level = "native"
+
+[foreign_advisor_knows_triple]
+address = 0x005345a0
+args = ["ecx=foreign-form", "span:1,3", "span:1,3", "span:1,3"]
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "al"
+level = "native"
+
+[foreign_advisor_draw_names]
+address = 0x005346c0
+args = ["ecx=foreign-form"]
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[foreign_advisor_draw_buttons]
+address = 0x00534b60
+args = ["ecx=foreign-form"]
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[foreign_advisor_on_double]
+address = 0x005354b0
+args = ["ecx=foreign-form", "foreign-x", "foreign-y"]
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[foreign_advisor_on_right]
+address = 0x005356d0
+args = ["ecx=foreign-form", "foreign-x", "foreign-y"]
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[foreign_advisor_scrolled]
+address = 0x00535aa0
+args = ["ecx=foreign-form", "only-of:0", "span:0,40"]
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[foreign_advisor_base_delete]
+address = 0x00535ac0
+args = ["ecx=foreign-form-base", "only-of:0,1"]
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "eax"
+level = "readable"
+
+[foreign_advisor_kind]
+address = 0x00535ae0
+args = ["ecx=foreign-form"]
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "eax"
+level = "native"
+
+[foreign_advisor_in_diplomacy]
+address = 0x00535af0
+args = ["ecx=foreign-form"]
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "al"
+level = "native"
+
+[foreign_advisor_scroll_notice]
+address = 0x005432a0
+args = ["ecx=object:0x10:thiscall2@0xe8", "only-of:0", "span:0,40"]
+returns = "eax"
+level = "readable"
 
 [foreign_advisor_arrange]
 address = 0x0052fb40

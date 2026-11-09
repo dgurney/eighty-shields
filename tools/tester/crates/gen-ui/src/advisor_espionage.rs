@@ -110,6 +110,17 @@ fn building_needs(cx: &mut Cx) -> R<()> {
     Ok(())
 }
 
+/// The Civilopedia's entries and the buildings' needs, which the foreign advisor's screen reads too.
+pub fn pedia_and_needs(cx: &mut Cx) -> R<()> {
+    let mut entry = Sparse::new(0x10);
+    entry.put(0, &d(table(cx, &[(0x10, "thiscall3")])?));
+    entry.put(4, b"Rome\0");
+    let entry = place_sparse(cx, &entry)?;
+    let links = place_bytes(cx, &words(&[entry; PEDIA_LINKS]))?;
+    cx.st.write(cx.places["civilopedia"] + PEDIA_ENTRIES, &d(links));
+    building_needs(cx)
+}
+
 fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let me = cx.ctx.screen_player.expect("an espionage-form needs an espionage-screen before it");
     let players = cx.places["players"];
@@ -221,13 +232,7 @@ fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     data.put(HOVER, &d(cx.rng.choice(&[-1, 0, 0x20, 0x3C])));
     hit_surface(cx, &mut data, key)?;
     // The Civilopedia's entries by their links: one, with its name and its picture's slot.
-    let mut entry = Sparse::new(0x10);
-    entry.put(0, &d(table(cx, &[(0x10, "thiscall3")])?));
-    entry.put(4, b"Rome\0");
-    let entry = place_sparse(cx, &entry)?;
-    let links = place_bytes(cx, &words(&[entry; PEDIA_LINKS]))?;
-    cx.st.write(cx.places["civilopedia"] + PEDIA_ENTRIES, &d(links));
-    building_needs(cx)?;
+    pedia_and_needs(cx)?;
     // The missions whole with their names: the world places only the fields it reads of each, whose
     // records overlap what else it placed.
     let records = read32(cx.st, cx.places["scenario"] + SCENARIO_ESPIONAGE);
