@@ -708,7 +708,10 @@ void init() {
 	SDL_DestroyProperties(props);
 	if (!g_window) rc::fatal("SDL_CreateWindow: %s", SDL_GetError());
 	g_fullscreen = fullscreen;
-	g_presenter = create_presenter(g_window);
+	// A test run that shows nothing needs no GPU or software renderer: the game
+	// draws into g_screen, which is what its screen hash and `shot` read.
+	if (const char* v = std::getenv("CIV3R_HEADLESS"); !v || !*v || std::strcmp(v, "0") == 0)
+		g_presenter = create_presenter(g_window);
 
 	// Game resolution: explicit, or the window's pixel size (the desktop's,
 	// fullscreen) divided by the UI scale (by default the desktop's scale
@@ -795,6 +798,7 @@ void damage(int x, int y, int w, int h) {
 
 void present(bool force) {
 	std::lock_guard lk(g_lock);
+	if (!g_presenter) return;
 	if (force || overlay::wants_frame()) g_redraw = true;
 	if (!g_ready || !g_shown || (!g_dirty && !g_redraw)) return;
 	// Swapchains and renderers belong to the window's thread.

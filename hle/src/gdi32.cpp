@@ -7,6 +7,10 @@
 
 #include "hle/gdi.h"
 
+#if defined(__x86_64__) && !defined(_WIN32)
+#include <immintrin.h>
+#endif
+
 #include "hle/autotest.h"
 #include "hle/clock.h"
 #include "hle/config.h"
@@ -198,6 +202,36 @@ void screen_damage(const Surface& s, const Rect& r) {
 
 namespace {
 
+// A row of rgb555 pixels to the screen's format. The game's window blits are
+// most of what the platform costs a played session: without AVX2 the plain loop,
+// as -O2 doesn't vectorise it.
+void rgb555_row_plain(const uint8_t* in, uint32_t* out, int32_t n) {
+	for (int32_t x = 0; x < n; ++x)
+		out[x] = rgb555_to_rgb(static_cast<uint16_t>(in[2 * x] | (in[2 * x + 1] << 8)));
+}
+#if defined(__x86_64__) && !defined(_WIN32)
+[[gnu::target("avx2")]] void rgb555_row_avx2(const uint8_t* in, uint32_t* out, int32_t n) {
+	const __m256i five = _mm256_set1_epi32(31);
+	int32_t x = 0;
+	for (; x + 8 <= n; x += 8) {
+		const __m256i p = _mm256_cvtepu16_epi32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(in + 2 * x)));
+		const __m256i r = _mm256_and_si256(_mm256_srli_epi32(p, 10), five);
+		const __m256i g = _mm256_and_si256(_mm256_srli_epi32(p, 5), five);
+		const __m256i b = _mm256_and_si256(p, five);
+		// Each channel widens to eight bits with its top bits repeated below.
+		const __m256i r8 = _mm256_or_si256(_mm256_slli_epi32(r, 3), _mm256_srli_epi32(r, 2));
+		const __m256i g8 = _mm256_or_si256(_mm256_slli_epi32(g, 3), _mm256_srli_epi32(g, 2));
+		const __m256i b8 = _mm256_or_si256(_mm256_slli_epi32(b, 3), _mm256_srli_epi32(b, 2));
+		const __m256i rgb = _mm256_or_si256(_mm256_or_si256(_mm256_slli_epi32(r8, 16), _mm256_slli_epi32(g8, 8)), b8);
+		_mm256_storeu_si256(reinterpret_cast<__m256i*>(out + x), rgb);
+	}
+	rgb555_row_plain(in + 2 * x, out + x, n - x);
+}
+const auto rgb555_row = __builtin_cpu_supports("avx2") ? rgb555_row_avx2 : rgb555_row_plain;
+#else
+const auto rgb555_row = rgb555_row_plain;
+#endif
+
 // Copies (possibly stretching) src rect to dst rect, clipped to the dst
 // surface's clip. Rects are in each DC's own coordinates.
 void blit(const Surface& dst, Rect drect, const Surface& src, Rect srect) {
@@ -235,16 +269,14 @@ void blit(const Surface& dst, Rect drect, const Surface& src, Rect srect) {
 				const int32_t ty = y + dst.origin_y;
 				if (ty < 0 || ty >= dst.height) continue;
 				// Every frame the game shows goes through here: clip to the
-				// screen once per row, and keep the pixel loops free of
-				// branches so that they vectorise.
+				// screen once per row.
 				uint32_t* out = display::screen() + static_cast<size_t>(ty) * display::screen_pitch();
 				const int32_t lo = std::max(x0 + off, off - dst.origin_x), hi = std::min(x1 + off, dst.width - dst.origin_x + off);
 				const int32_t shift = dst.origin_x - off; // source x -> screen x
 				if (sb.bpp == 8) {
 					for (int32_t x = lo; x < hi; ++x) out[x + shift] = sb.colors[srow[x]];
-				} else {
-					for (int32_t x = lo; x < hi; ++x)
-						out[x + shift] = rgb555_to_rgb(static_cast<uint16_t>(srow[2 * x] | (srow[2 * x + 1] << 8)));
+				} else if (lo < hi) {
+					rgb555_row(srow + 2 * lo, out + lo + shift, hi - lo);
 				}
 				continue;
 			}

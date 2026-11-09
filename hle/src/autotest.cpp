@@ -533,7 +533,7 @@ void push_key(SDL_Keycode key, bool down, SDL_Keymod mod = SDL_KMOD_NONE) {
 // ------------------------------------------------------------- control
 
 #ifdef _WIN32
-// The client, tools/control.py, needs Unix sockets, which Python lacks on
+// The client, `civ3-tester control`, needs Unix sockets, which it lacks on
 // Windows; CIV3R_SCRIPT needs no socket.
 void control_answer(const std::string&) {}
 void control_read() {}
@@ -773,9 +773,16 @@ void start(Step st) {
 		const char* dump_dir = std::getenv("CIV3R_STATE_DUMP");
 		const int dump_id = n_dump++;
 		char hex[17];
-		std::snprintf(hex, sizeof hex, "%016llx", static_cast<unsigned long long>(state_hash(dump_dir, dump_id)));
-		RC_INFO("autotest: state hash %s", hex);
-		std::string result = hex;
+		std::string result;
+		// A debugging aid (AGENTS.md, "The game, not its memory") that takes as long
+		// as many a session's start: the golden master asks for it when it wants it.
+		const char* no_memory = std::getenv("CIV3R_NO_MEMORY_HASH");
+		if (dump_dir || !no_memory || !*no_memory) {
+			std::snprintf(hex, sizeof hex, "%016llx", static_cast<unsigned long long>(state_hash(dump_dir, dump_id)));
+			RC_INFO("autotest: state hash %s", hex);
+			result = hex;
+			result += " ";
+		}
 		if (g_value_hash) {
 			// The values' dump is <n>_values.txt, beside the memory's, or in
 			// CIV3R_VALUE_DUMP without it.
@@ -798,12 +805,11 @@ void start(Step st) {
 			}
 			RC_INFO("autotest: value hash %s (%llu pointers hashed as not null)", hex,
 			        static_cast<unsigned long long>(elsewhere));
-			result += " ";
 			result += hex;
+			result += " ";
 		}
 		std::snprintf(hex, sizeof hex, "%016llx", static_cast<unsigned long long>(screen_hash()));
 		RC_INFO("autotest: screen hash %s", hex);
-		result += " ";
 		result += hex;
 		finish(st, now, true, result);
 	} else if (st.cmd == "dialog") {
