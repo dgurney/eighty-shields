@@ -414,7 +414,6 @@ civilopedia_delete = { frame = [], registers = [] }
 civilopedia_delete_from_surface = { frame = [], registers = [] }
 civilopedia_destruct = { frame = [], registers = [] }
 civilopedia_draw_alphabet = { frame = [], registers = [] }
-civilopedia_entry_delete = { frame = [], registers = [] }
 civilopedia_entry_draw_link = { frame = [], registers = [] }
 civilopedia_entry_name = { frame = [], registers = [] }
 civilopedia_entry_read_text = { frame = [], registers = [] }

@@ -432,7 +432,7 @@ Civilopedia civilopedia_construct(rc::Cpu& c, Civilopedia self) {
 	                            self.forward_button(), self.backward_button(), self.more_button()})
 		call_method(c, civ3_button_construct, button.addr);
 	call_method(c, civ3_surface_construct, self.hit_surface().addr);
-	direct<crt::eh_vector_constructor_iterator>(c, gaddr<void>(self.text_scroll().addr), scroll_bar_size, 2,
+	direct<crt::eh_vector_constructor_iterator>(c, gaddr<void>(self.row_scroll().addr), scroll_bar_size, 2,
 	                                            entries::scroll_bar_construct, entries::scroll_bar_destruct);
 	self.form().window().vtable() = globals::civilopedia_vtable;
 	self.form().surface().vtable() = globals::civilopedia_surface_vtable;
@@ -447,7 +447,7 @@ void civilopedia_destruct(rc::Cpu& c, Civilopedia self) {
 	self.form().window().vtable() = globals::civilopedia_vtable;
 	self.form().surface().vtable() = globals::civilopedia_surface_vtable;
 	call_method(c, civ3_civilopedia_clear, self.addr);
-	direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>(self.text_scroll().addr), scroll_bar_size, 2,
+	direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>(self.row_scroll().addr), scroll_bar_size, 2,
 	                                           entries::scroll_bar_destruct);
 	call_method(c, civ3_surface_destruct, self.hit_surface().addr);
 	for (const Button button : {self.more_button(), self.backward_button(), self.forward_button(), self.back_button(),

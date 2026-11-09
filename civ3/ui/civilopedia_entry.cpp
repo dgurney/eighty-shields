@@ -10,6 +10,7 @@
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
+#include "civ3/ui/civilopedia_page.h"
 
 CIV3_HAND_WRITTEN(pcx_read);
 CIV3_HAND_WRITTEN(sprite_construct);
@@ -348,16 +349,10 @@ struct IconFrame {
 IconFrame large_icon_frame(const rc::Cpu& c) { return {0x2f4, c.esp - 0x2c4, c.esp - 0x2f0}; }
 IconFrame small_icon_frame(const rc::Cpu& c) { return {0x2fc, c.esp - 0x2c4, c.esp - 0x2f0}; }
 
-CivilopediaEntry delete_entry(rc::Cpu& c, CivilopediaEntry self, uint32_t flags) {
-	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
-	return self;
-}
-
 } // namespace
 
 CivilopediaEntry civilopedia_concept_delete(rc::Cpu& c, CivilopediaEntry self, uint32_t flags) {
-	direct<civilopedia_concept_destruct>(c, self);
-	return delete_entry(c, self, flags);
+	return civilopedia_page::delete_entry<civilopedia_concept_destruct>(c, self, flags);
 }
 
 void civilopedia_concept_destruct(rc::Cpu& c, CivilopediaEntry self) {
@@ -393,8 +388,7 @@ void civilopedia_concept_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int3
 }
 
 CivilopediaEntry civilopedia_invalid_delete(rc::Cpu& c, CivilopediaEntry self, uint32_t flags) {
-	direct<civilopedia_invalid_destruct>(c, self);
-	return delete_entry(c, self, flags);
+	return civilopedia_page::delete_entry<civilopedia_invalid_destruct>(c, self, flags);
 }
 
 void civilopedia_invalid_destruct(rc::Cpu& c, CivilopediaEntry self) {
@@ -422,11 +416,6 @@ void civilopedia_invalid_icon(rc::Cpu& c, CivilopediaEntry, int32_t x, int32_t y
 	civilopedia::draw_icon_square(c, 0, form, x, y);
 }
 
-CivilopediaEntry civilopedia_entry_delete(rc::Cpu& c, CivilopediaEntry self, uint32_t flags) {
-	self.vtable() = globals::civilopedia_entry_vtable;
-	return delete_entry(c, self, flags);
-}
-
 } // namespace civ3::ui
 
 CIV3_ADAPTER(civilopedia_entry_name, civ3::ui::civilopedia_entry_name);
@@ -444,4 +433,3 @@ CIV3_ADAPTER(civilopedia_invalid_destruct, civ3::ui::civilopedia_invalid_destruc
 CIV3_ADAPTER(civilopedia_invalid_page, civ3::ui::civilopedia_invalid_page);
 CIV3_ADAPTER(civilopedia_invalid_picture, civ3::ui::civilopedia_invalid_picture);
 CIV3_ADAPTER(civilopedia_invalid_icon, civ3::ui::civilopedia_invalid_icon);
-CIV3_ADAPTER(civilopedia_entry_delete, civ3::ui::civilopedia_entry_delete);

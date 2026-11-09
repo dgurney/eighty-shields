@@ -34,7 +34,7 @@ namespace civ3::ui {
 // the record's (a luxury's 2, a strategic one's 3, else 1), the name and key
 // its, cut to 0x3f bytes.
 CivilopediaEntry civilopedia_good_construct(rc::Cpu& c, CivilopediaEntry self, int32_t record);
-uint32_t civilopedia_good_delete(rc::Cpu& c, CivilopediaEntry self, int32_t flags);
+CivilopediaEntry civilopedia_good_delete(rc::Cpu& c, CivilopediaEntry self, uint32_t flags);
 void civilopedia_good_destruct(rc::Cpu& c, CivilopediaEntry self);
 void civilopedia_good_page(rc::Cpu& c, CivilopediaEntry self);
 void civilopedia_good_link(rc::Cpu& c, CivilopediaEntry self);
@@ -44,7 +44,7 @@ void civilopedia_good_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t
 // A government's (vtable 0x0066af8c): it requires its tech, and shows what
 // it allows as links in a row. Without picture files it shows its tech's
 // pictures, and without a tech the concepts'.
-uint32_t civilopedia_government_delete(rc::Cpu& c, CivilopediaEntry self, int32_t flags);
+CivilopediaEntry civilopedia_government_delete(rc::Cpu& c, CivilopediaEntry self, uint32_t flags);
 void civilopedia_government_destruct(rc::Cpu& c, CivilopediaEntry self);
 void civilopedia_government_page(rc::Cpu& c, CivilopediaEntry self);
 void civilopedia_government_link(rc::Cpu& c, CivilopediaEntry self);
@@ -58,7 +58,7 @@ void civilopedia_government_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, i
 // The constructor (0x004d04e0) takes the BLDG record's index: the kind is a
 // great wonder's (0xa), a small wonder's (0xb) or an improvement's (5).
 CivilopediaEntry civilopedia_building_construct(rc::Cpu& c, CivilopediaEntry self, int32_t record);
-uint32_t civilopedia_building_delete(rc::Cpu& c, CivilopediaEntry self, int32_t flags);
+CivilopediaEntry civilopedia_building_delete(rc::Cpu& c, CivilopediaEntry self, uint32_t flags);
 void civilopedia_building_destruct(rc::Cpu& c, CivilopediaEntry self);
 void civilopedia_building_page(rc::Cpu& c, CivilopediaEntry self);
 void civilopedia_building_link(rc::Cpu& c, CivilopediaEntry self);
@@ -70,7 +70,7 @@ void civilopedia_building_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int
 // and the type it upgrades to: the first of its upgrades that the screen's
 // player's civilization may build, or the barbarians' where it may not build
 // this one.
-uint32_t civilopedia_unit_delete(rc::Cpu& c, CivilopediaEntry self, int32_t flags);
+CivilopediaEntry civilopedia_unit_delete(rc::Cpu& c, CivilopediaEntry self, uint32_t flags);
 void civilopedia_unit_destruct(rc::Cpu& c, CivilopediaEntry self);
 void civilopedia_unit_page(rc::Cpu& c, CivilopediaEntry self);
 void civilopedia_unit_link(rc::Cpu& c, CivilopediaEntry self);

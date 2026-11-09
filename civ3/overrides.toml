@@ -21288,13 +21288,6 @@ globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "tex
 returns = "none"
 level = "native"
 
-[civilopedia_entry_delete]
-address = 0x004d71a0
-args = ["ecx=pedia-entry", "bool"]
-globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
-returns = "eax"
-level = "native"
-
 [tagged_list_box_set_up]
 address = 0x00423660
 args = ["ecx=pedia-list", "pedia-list-rect", "pedia-list-capacity", "pointer"]

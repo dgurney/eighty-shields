@@ -333,10 +333,10 @@ inline void small_ground(rc::Cpu& c, uint32_t window, int32_t x, int32_t y, uint
 
 // An entry deleted: destructed by its class's `Destruct`, and freed where
 // `flags` say so.
-template <auto Destruct> uint32_t delete_entry(rc::Cpu& c, CivilopediaEntry self, int32_t flags) {
+template <auto Destruct> CivilopediaEntry delete_entry(rc::Cpu& c, CivilopediaEntry self, uint32_t flags) {
 	direct<Destruct>(c, self);
 	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
-	return self.addr;
+	return self;
 }
 
 } // namespace civ3::ui::civilopedia_page

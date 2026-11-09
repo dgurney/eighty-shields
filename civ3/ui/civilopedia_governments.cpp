@@ -20,7 +20,7 @@ biq::Government government(const rc::Cpu& c, CivilopediaEntry self) {
 
 } // namespace
 
-uint32_t civilopedia_government_delete(rc::Cpu& c, CivilopediaEntry self, int32_t flags) {
+CivilopediaEntry civilopedia_government_delete(rc::Cpu& c, CivilopediaEntry self, uint32_t flags) {
 	return delete_entry<civilopedia_government_destruct>(c, self, flags);
 }
 
