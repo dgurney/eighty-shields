@@ -333,7 +333,7 @@ void diplomacy_form_init(rc::Cpu& c, DiplomacyForm self) {
 }
 
 void advisor_words_init(rc::Cpu&, AdvisorWords self) {
-	self.unknown_4().bytes()[0] = 0;
+	self.trade_word().bytes()[0] = 0;
 	self.kind() = 0;
 	for (uint32_t k = 0; k < 6; ++k) {
 		self.words()[k].bytes()[0] = 0;

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "civ3/engine/pcx.h"
+#include "civ3/game/player.h"
 #include "civ3/native.h"
 #include "civ3/ui/leader_art.h"
 #include "civ3/ui/regions.h"
@@ -18,7 +19,8 @@ struct DiplomacyFormLayout {
 	uint32_t vtable;                   // 0x0000
 	uint8_t pad0[0xe98 - 0x4];
 	int32_t other;                     // 0x0e98, the other party, a player
-	uint8_t pad1[0xea8 - 0xe9c];
+	int32_t meetings;                  // 0x0e9c, counted up with the AI's words, which pick their line by it
+	uint8_t pad1[0xea8 - 0xea0];
 	uint8_t meeting;                   // 0x0ea8, while the two meet [guess]: their deals end as it closes
 	uint8_t pad2[0xeac - 0xea9];
 	int32_t outcome;                   // 0x0eac, 5 the player declares war, 1 the other takes offence [guess]
@@ -29,7 +31,19 @@ struct DiplomacyFormLayout {
 	int32_t mode;                      // 0x0ed8, C3X's; 2 keeps the offers as it closes
 	uint8_t pad5[0xee9 - 0xedc];
 	uint8_t unknown_ee9;               // 0x0ee9, cleared as it closes
-	uint8_t pad6[0x13c4 - 0xeea];
+	uint8_t pad6[0xeff - 0xeea];
+	uint8_t can_ask_peace;             // 0x0eff, until the AI refuses peace [guess]
+	uint8_t pad9[0x1390 - 0xf00];
+	// The other party's words: the message, its argument and the lines it
+	// takes.
+	int32_t their_message;             // 0x1390
+	int32_t their_message_arg;         // 0x1394
+	int32_t their_message_lines;       // 0x1398
+	uint8_t pad10[0x13a0 - 0x139c];
+	// The treaties that can be traded, items of 12 bytes as the cities' below
+	// (peace first), whose third dword has the sides that offer it.
+	gaddr<int32_t> tradable_treaties;  // 0x13a0
+	uint8_t pad11[0x13c4 - 0x13a4];
 	// What can be traded of the cities and the units, items of 12 bytes by
 	// id (C3X's tradable_cities and tradable_units), 0x200 and 0x2000 of
 	// them, each with -1 in its first dword from the start-up.
@@ -42,11 +56,16 @@ struct DiplomacyFormLayout {
 	embed<LeaderArt> leader;           // 0x1bf4, the other party's animated head
 };
 static_assert(offsetof(DiplomacyFormLayout, other) == 0x0e98);
+static_assert(offsetof(DiplomacyFormLayout, meetings) == 0x0e9c);
 static_assert(offsetof(DiplomacyFormLayout, meeting) == 0x0ea8);
 static_assert(offsetof(DiplomacyFormLayout, outcome) == 0x0eac);
 static_assert(offsetof(DiplomacyFormLayout, unknown_ecc) == 0x0ecc);
 static_assert(offsetof(DiplomacyFormLayout, mode) == 0x0ed8);
 static_assert(offsetof(DiplomacyFormLayout, unknown_ee9) == 0x0ee9);
+static_assert(offsetof(DiplomacyFormLayout, can_ask_peace) == 0x0eff);
+static_assert(offsetof(DiplomacyFormLayout, their_message) == 0x1390);
+static_assert(offsetof(DiplomacyFormLayout, their_message_lines) == 0x1398);
+static_assert(offsetof(DiplomacyFormLayout, tradable_treaties) == 0x13a0);
 static_assert(offsetof(DiplomacyFormLayout, tradable_cities) == 0x13c4);
 static_assert(offsetof(DiplomacyFormLayout, tradable_units) == 0x13c8);
 static_assert(offsetof(DiplomacyFormLayout, boxes) == 0x13e0);
@@ -55,7 +74,8 @@ static_assert(offsetof(DiplomacyFormLayout, leader) == 0x1bf4);
 
 struct DiplomacyForm : View<DiplomacyForm, DiplomacyFormLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, other, meeting, outcome, unknown_ecc, unknown_ed0, mode, unknown_ee9, tradable_cities,
+	CIV3_FIELDS(vtable, other, meetings, meeting, outcome, unknown_ecc, unknown_ed0, mode, unknown_ee9, can_ask_peace,
+	            their_message, their_message_arg, their_message_lines, tradable_treaties, tradable_cities,
 	            tradable_units, boxes, leader_surface, leader)
 
 	// The offers by player (C3X's TradeOfferList, 16 bytes: a count at 4,
@@ -168,9 +188,59 @@ void diplomacy_form_do_diplomacy(rc::Cpu& c, DiplomacyForm self, int32_t message
                                  uint8_t no_audience, uint8_t meeting, uint8_t their_proposal, uint32_t our_offers,
                                  uint32_t their_offers);
 
+// The player asks for peace (0x00516e80): the AI's peace as it offers it
+// (its words 0x18, the screen showing its proposal unless trading), else
+// its terms for peace (0x15, as a proposal to accept or refuse), each with
+// what can be traded and the player's choices anew and the leader's mood
+// up; or its refusal (0x19), after which the player cannot ask again
+// [guess], with the mood down.
+void diplomacy_form_ask_peace(rc::Cpu& c, DiplomacyForm self);
+
+// The deal on the table made (0x005171f0): `counted`, each side's count of
+// trades with the other raised; the two sides' offers applied to both
+// players (in a network game sent, as copies of at most 0x264 items a
+// side); with peace among the other's offers, peace between the alliances
+// (player_make_alliance_peace); the offers deleted and, unless peace was
+// offered, the two's deals in progress ended; then what can be traded
+// anew, for an AI the player's choices and the leader's mood up, and the
+// message log refreshed.
+void diplomacy_form_accept_deal(rc::Cpu& c, DiplomacyForm self, bool counted);
+
+// The player's proposal put to the AI (0x00517610), a demand (`how` 0), a
+// trade (1) or a gift (2), by its answer to the deal (slot 0x94). Accepted:
+// a gift's value counted in its relations; its words (0x22 to a demand,
+// 0x23 to a gift, else the answer) and the deal made, counted for a trade.
+// A demand refused that it yields to (player_would_yield_to_demand) is
+// accepted so, with its relations' count of that; one it does not yield to
+// counts there too and gets 0x29; anything else refused gets the answer
+// as its words, about the third player the answer names. A refusal turns
+// the leader's mood down.
+void diplomacy_form_propose_deal(rc::Cpu& c, DiplomacyForm self, int32_t how);
+
+// The foreign advisor's word on trade with the other party (0x00517ee0),
+// into the advisors' words: none at war; DIPLOADVICETRADE_OUREMBARGO or
+// _THEIREMBARGO where one has an embargo against the other; none with a
+// trade route to it; else _LAND or _WATER by whether the capitals share a
+// landmass.
+void diplomacy_form_advise_trade(rc::Cpu& c, DiplomacyForm self);
+
+// Whether its capital and q's are on one landmass (0x00501390); not
+// without both.
+bool player_capitals_share_landmass(rc::Cpu& c, Player p, int32_t q);
+
+// A network game's message of peace between two players' alliances
+// (0x00476040, kind 0x72), on the network object.
+void mp_send_alliance_peace(rc::Cpu& c, uint32_t self, int32_t from, int32_t to);
+
 } // namespace ui
 } // namespace civ3
 
+CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_ask_peace, diplomacy_form_ask_peace);
+CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_accept_deal, diplomacy_form_accept_deal);
+CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_propose_deal, diplomacy_form_propose_deal);
+CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_advise_trade, diplomacy_form_advise_trade);
+CIV3_NATIVE(thiscall, civ3::ui::player_capitals_share_landmass, player_capitals_share_landmass);
+CIV3_NATIVE(thiscall, civ3::ui::mp_send_alliance_peace, mp_send_alliance_peace);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_set_their_message, diplomacy_form_set_their_message);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_close, diplomacy_form_close);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_reset_our_message_choices, diplomacy_form_reset_our_message_choices);
