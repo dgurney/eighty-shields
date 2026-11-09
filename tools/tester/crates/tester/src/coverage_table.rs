@@ -124,11 +124,6 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the up icon has one static constructor and one exit callback, which nothing else calls; its bit 4 of 0x00cc3e28 is clear until that single call",
     },
     Unreachable {
-        name: "sprite_temporary_destroy",
-        blocks: &[0x005F7E4E],
-        reason: "the scratch surface has one static constructor and one exit callback, which nothing else calls; bit 0 of 0x00caa840, which nothing else writes, is clear until that single call",
-    },
-    Unreachable {
         name: "font_delete",
         blocks: &[0x0062BD18, 0x0062BD2A, 0x0062BD33],
         reason: "the scalar delete: its one call is font_table_release's delete[] of the table's fonts (0x0062bd4c pushes 3), and no font is made by operator new alone (the others are the static font and members, constructed in place: 0x0051f683, 0x0051f693, font_global_construct, debug_window_construct)",
