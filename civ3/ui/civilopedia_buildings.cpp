@@ -57,7 +57,7 @@ CivilopediaEntry civilopedia_building_construct(rc::Cpu& c, CivilopediaEntry sel
 	return self;
 }
 
-uint32_t civilopedia_building_delete(rc::Cpu& c, CivilopediaEntry self, int32_t flags) {
+CivilopediaEntry civilopedia_building_delete(rc::Cpu& c, CivilopediaEntry self, uint32_t flags) {
 	return delete_entry<civilopedia_building_destruct>(c, self, flags);
 }
 

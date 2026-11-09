@@ -59,7 +59,7 @@ CivilopediaEntry civilopedia_good_construct(rc::Cpu& c, CivilopediaEntry self, i
 	return self;
 }
 
-uint32_t civilopedia_good_delete(rc::Cpu& c, CivilopediaEntry self, int32_t flags) {
+CivilopediaEntry civilopedia_good_delete(rc::Cpu& c, CivilopediaEntry self, uint32_t flags) {
 	return delete_entry<civilopedia_good_destruct>(c, self, flags);
 }
 

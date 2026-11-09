@@ -53,7 +53,7 @@ const NAMES: [&[u8]; 10] =
     [b"Alphabet", b"The Wheel", b"the republic", b"zebra", b"Bronze Working", b"\xc9cole", b"Monarchy", b"Yurt", b"T", b"A long name of an entry that is cut to fit"];
 const KEYS: [&[u8]; 4] = [b"TECH_Bronze_Working", b"PRTO_Warrior", b"GCON_Cities", b"BLDG_Palace"];
 const TEXT_PATH: &[u8] = b"t\\pedia.txt";
-const TEXT_KEYS: [&[u8]; 5] = [b"GCON_Cities", b"DESC_GCON_Cities", b"PRTO_Warrior", b"TECH_Empty", b"GCON_None"];
+const TEXT_KEYS: [&[u8]; 6] = [b"GCON_Cities", b"DESC_GCON_Cities", b"PRTO_Warrior", b"TECH_Empty", b"TECH_Long", b"GCON_None"];
 const ENTRY_SLOTS: Slots = &[(0x0, "thiscall1"), (0x4, "thiscall0"), (0x8, "thiscall0"), (0xC, "thiscall2"), (0x10, "thiscall3"), (0x14, "thiscall0")];
 
 #[derive(Clone)]
@@ -70,7 +70,13 @@ fn texts() -> Vec<u8> {
     let mut out = Vec::new();
     out.extend_from_slice(b"; the Civilopedia\r\n#GCON_Cities\r\nCities\r\n^A city is where\r\nyour people live.\r\n^\r\n^It grows\r\nwith food\r\nand time.\r\n\r\n");
     out.extend_from_slice(b"#DESC_GCON_Cities\r\n^^More of cities.\r\nMuch more.\r\n#PRTO_Warrior\r\nplain first\r\nplain second\r\n^then a paragraph\r\n");
-    out.extend_from_slice(b"#TECH_Empty\r\n\r\n#TECH_Bronze_Working\r\n^One line.\r\n#DESC_TECH_Bronze_Working\r\n#BLDG_Palace\r\n^Last\r\nlines");
+    out.extend_from_slice(b"#TECH_Empty\r\n\r\n#TECH_Bronze_Working\r\n^One line.\r\n#DESC_TECH_Bronze_Working\r\n");
+    // A line longer than the reader takes at once (0x1fe bytes), as the game's file has: read in parts.
+    out.extend_from_slice(b"#TECH_Long\r\n^A history\r\n");
+    for k in 0..70 {
+        out.extend_from_slice(format!("word{k} and ").as_bytes());
+    }
+    out.extend_from_slice(b"its end.\r\n^\r\n#BLDG_Palace\r\n^Last\r\nlines");
     out
 }
 
@@ -273,7 +279,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             if base == "pedia-page-entry" {
                 // Its texts read, or not yet: its own section of the file, and its description's.
                 text_file(cx, TEXT_PATH, &texts())?;
-                let key: &[u8] = cx.rng.choice(&TEXT_KEYS[..4]);
+                let key: &[u8] = cx.rng.choice(&TEXT_KEYS[..5]);
                 cx.st.write(at + 0x44, &name_field(key));
                 for (lines, count) in [(0x114, 0x118), (0x11C, 0x120)] {
                     if edge == Some(0) || cx.rng.random() < 0.5 {

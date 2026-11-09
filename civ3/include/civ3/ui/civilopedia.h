@@ -182,10 +182,10 @@ struct CivilopediaLayout {
 	uint8_t page_sound;                // 0x68e4, whether the next entry shown sounds the page's turn; a button that sounded clears it
 	uint8_t page_scrolled;             // 0x68e5, the page shown has set its scroll bars and where it is scrolled to
 	uint8_t pad1[2];
-	embed<ScrollBar> text_scroll;      // 0x68e8
-	embed<ScrollBar> list_scroll;      // 0x7ca8
-	// The first row and column that a tech's page shows of what it
-	// allows, which its scroll bars move.
+	// The scroll bars of what a tech's page shows that it allows, down and
+	// across, and the first row and column shown, which they move.
+	embed<ScrollBar> row_scroll;       // 0x68e8
+	embed<ScrollBar> column_scroll;    // 0x7ca8
 	int32_t row;                       // 0x9068
 	int32_t column;                    // 0x906c
 	int32_t count;                     // 0x9070, the entries'
@@ -218,8 +218,8 @@ static_assert(offsetof(CivilopediaLayout, step) == 0x6628);
 static_assert(offsetof(CivilopediaLayout, hit_surface) == 0x662c);
 static_assert(offsetof(CivilopediaLayout, page_sound) == 0x68e4);
 static_assert(offsetof(CivilopediaLayout, page_scrolled) == 0x68e5);
-static_assert(offsetof(CivilopediaLayout, text_scroll) == 0x68e8);
-static_assert(offsetof(CivilopediaLayout, list_scroll) == 0x7ca8);
+static_assert(offsetof(CivilopediaLayout, row_scroll) == 0x68e8);
+static_assert(offsetof(CivilopediaLayout, column_scroll) == 0x7ca8);
 static_assert(offsetof(CivilopediaLayout, row) == 0x9068);
 static_assert(offsetof(CivilopediaLayout, column) == 0x906c);
 static_assert(offsetof(CivilopediaLayout, count) == 0x9070);
@@ -232,7 +232,7 @@ struct Civilopedia : View<Civilopedia, CivilopediaLayout> {
 	CIV3_FIELDS(form, icons, fonts, backgrounds, advance_boxes, bars, forward_arrows, backward_arrows, more_pictures,
 	            back_arrows, next_arrows, up_arrows, current, hover_letter, hover, links, close_button, up_button,
 	            next_button, back_button, forward_button, backward_button, more_button, step, hit_surface, page_sound,
-	            page_scrolled, text_scroll, list_scroll, row, column, count, texts, entries)
+	            page_scrolled, row_scroll, column_scroll, row, column, count, texts, entries)
 
 	CivilopediaEntry entry(int32_t i) const {
 		return {mem, rc::rd32(mem, entries().get() + static_cast<uint32_t>(i) * 4)};
