@@ -97,7 +97,7 @@ fn callbacks() -> Vec<(String, Guest)> {
 /// A surface's links' or drop-downs' spots (a table at 0x0b4 or 0x254) as its reset (to `reset`
 /// entries, surface_reset_links' 0x50 and surface_reset_dropdowns' 10) and adds leave them: up
 /// to `most` of the `added`, the table grown by tens past its reset's.
-fn spots(cx: &mut Cx, added: i64, most: i64, reset: i64) -> R<[u8; 0x60]> {
+pub fn spots(cx: &mut Cx, added: i64, most: i64, reset: i64) -> R<[u8; 0x60]> {
     let count = added.min(most);
     let capacity = reset.max((count + 9) / 10 * 10);
     let mut entries = 0;

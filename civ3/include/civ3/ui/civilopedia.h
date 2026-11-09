@@ -109,6 +109,20 @@ struct CivilopediaEntry : View<CivilopediaEntry, CivilopediaEntryLayout> {
 	bool is_section() const { return kind() == section || kind() == resource_section || kind() == main_section; }
 };
 
+// A record's entry (0x130 bytes): a resource's, government's, building's,
+// tech's or unit type's.
+struct CivilopediaRecordEntryLayout {
+	embed<CivilopediaEntry> entry;     // 0x000
+	uint32_t record_at;                // 0x12c, its record, which its page finds again
+};
+static_assert(offsetof(CivilopediaRecordEntryLayout, record_at) == 0x12c);
+static_assert(sizeof(CivilopediaRecordEntryLayout) == 0x130);
+
+struct CivilopediaRecordEntry : View<CivilopediaRecordEntry, CivilopediaRecordEntryLayout> {
+	using View::View;
+	CIV3_FIELDS(entry, record_at)
+};
+
 // A step of the pages' history (0x10 bytes, operator new's).
 struct CivilopediaStepLayout {
 	uint32_t previous;                 // 0x0

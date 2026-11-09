@@ -22,6 +22,7 @@ pub mod main_menu;
 pub mod interface_art;
 pub mod leader_art;
 pub mod map_view;
+pub mod pedia_records;
 pub mod start_up;
 pub mod ui;
 
@@ -47,6 +48,7 @@ pub fn modules() -> Vec<Module> {
         leader_art::module(),
         front_end::module(),
         civilopedia::module(),
+        pedia_records::module(),
         main_menu::module(),
         interface_art::module(),
         file_browser::module(),

@@ -49,7 +49,7 @@ constexpr uint32_t large_icons[0x11] = {
     globals::str_civilopedia_swonder_large,   globals::str_civilopedia_cityimps_large,
     globals::str_civilopedia_govt_large,      globals::str_civilopedia_unit_large,
     globals::str_civilopedia_worker_large,    globals::str_civilopedia_terrain_large,
-    globals::str_civilopedia_resources_large, globals::str_civilopedia_concepts_large,
+    globals::str_civilopedia_resources_large, globals::str_concepts_large,
     globals::str_civilopedia_menu_large,      globals::str_civilopedia_bonus_large,
     globals::str_civilopedia_lux_large,       globals::str_civilopedia_resources_large,
     globals::str_civilopedia_resources_large};
@@ -59,7 +59,7 @@ constexpr uint32_t small_icons[0x11] = {
     globals::str_civilopedia_swonder_small,   globals::str_civilopedia_cityimps_small,
     globals::str_civilopedia_govt_small,      globals::str_civilopedia_unit_small,
     globals::str_civilopedia_worker_small,    globals::str_civilopedia_terrain_small,
-    globals::str_civilopedia_resources_small, globals::str_civilopedia_concepts_small,
+    globals::str_civilopedia_resources_small, globals::str_concepts_small,
     globals::str_civilopedia_menu_small,      globals::str_civilopedia_bonus_small,
     globals::str_civilopedia_lux_small,       globals::str_civilopedia_resources_small,
     globals::str_civilopedia_resources_small};
@@ -156,7 +156,7 @@ void civilopedia_section_choose(rc::Cpu& c, int32_t id) {
 	call_method(c, civ3_window_blit, form.addr);
 }
 
-void civilopedia_section_draw_page(rc::Cpu& c, CivilopediaSection self) {
+void civilopedia_section_page(rc::Cpu& c, CivilopediaSection self) {
 	// The list's rectangle, where the original's frame has it; the calls go
 	// below it.
 	constexpr uint32_t depth = 0x78;
@@ -260,12 +260,12 @@ void civilopedia_section_draw_page(rc::Cpu& c, CivilopediaSection self) {
 	if (!self.listed()) self.listed() = 1;
 }
 
-void civilopedia_section_draw_picture(rc::Cpu& c, CivilopediaSection self, int32_t x, int32_t y) {
+void civilopedia_section_picture(rc::Cpu& c, CivilopediaSection self, int32_t x, int32_t y) {
 	civilopedia::draw_picture(c, 0x2f4, c.esp - 0x2c4, c.esp - 0x2f0, icon_of(self, large_icons), 0x80, the_form(c).surface(),
 	                          x + 1, y + 1, true);
 }
 
-void civilopedia_section_draw_icon(rc::Cpu& c, CivilopediaSection self, int32_t x, int32_t y, uint32_t form) {
+void civilopedia_section_icon(rc::Cpu& c, CivilopediaSection self, int32_t x, int32_t y, uint32_t form) {
 	constexpr uint32_t depth = 0x2fc;
 	const uint32_t surface = c.esp - 0x2c4, sprite = c.esp - 0x2f0;
 	civilopedia::draw_icon_square(c, depth, form, x, y);
@@ -287,7 +287,7 @@ CIV3_ADAPTER(civilopedia_section_delete, civ3::ui::civilopedia_section_delete);
 CIV3_ADAPTER(civilopedia_section_destruct, civ3::ui::civilopedia_section_destruct);
 CIV3_ADAPTER(civilopedia_section_draw_row, civ3::ui::civilopedia_section_draw_row);
 CIV3_ADAPTER(civilopedia_section_choose, civ3::ui::civilopedia_section_choose);
-CIV3_ADAPTER(civilopedia_section_draw_page, civ3::ui::civilopedia_section_draw_page);
-CIV3_ADAPTER(civilopedia_section_draw_picture, civ3::ui::civilopedia_section_draw_picture);
-CIV3_ADAPTER(civilopedia_section_draw_icon, civ3::ui::civilopedia_section_draw_icon);
+CIV3_ADAPTER(civilopedia_section_page, civ3::ui::civilopedia_section_page);
+CIV3_ADAPTER(civilopedia_section_picture, civ3::ui::civilopedia_section_picture);
+CIV3_ADAPTER(civilopedia_section_icon, civ3::ui::civilopedia_section_icon);
 CIV3_ADAPTER(civilopedia_section_leave, civ3::ui::civilopedia_section_leave);

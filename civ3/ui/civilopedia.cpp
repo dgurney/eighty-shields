@@ -44,8 +44,8 @@ CIV3_HAND_WRITTEN(surface_init);
 CIV3_RECOMPILED(surface_fill);
 CIV3_RECOMPILED(terrain_name);
 CIV3_RECOMPILED(civilopedia_clear);
-CIV3_RECOMPILED(civilopedia_building_construct);
-CIV3_RECOMPILED(civilopedia_good_construct);
+CIV3_HAND_WRITTEN(civilopedia_building_construct);
+CIV3_HAND_WRITTEN(civilopedia_good_construct);
 CIV3_RECOMPILED(civilopedia_worker_job_construct);
 CIV3_RECOMPILED(civilopedia_terrain_construct);
 

@@ -92,12 +92,12 @@ void civilopedia_section_choose(rc::Cpu& c, int32_t id);
 // sections, the others' of the entries of their kinds, in the entries'
 // order); the list scrolled to the first row at or past the letter (the
 // last where none is), that row's entry chosen, and the list shown.
-void civilopedia_section_draw_page(rc::Cpu& c, CivilopediaSection self);
+void civilopedia_section_page(rc::Cpu& c, CivilopediaSection self);
 
 // Its pictures (0x004d68b0, 0x004d6ac0): its section's, of
 // art\Civilopedia\Icons.
-void civilopedia_section_draw_picture(rc::Cpu& c, CivilopediaSection self, int32_t x, int32_t y);
-void civilopedia_section_draw_icon(rc::Cpu& c, CivilopediaSection self, int32_t x, int32_t y, uint32_t form);
+void civilopedia_section_picture(rc::Cpu& c, CivilopediaSection self, int32_t x, int32_t y);
+void civilopedia_section_icon(rc::Cpu& c, CivilopediaSection self, int32_t x, int32_t y, uint32_t form);
 
 // Its page left (0x004d6d20): nothing chosen, its list's window closed.
 void civilopedia_section_leave(rc::Cpu& c, CivilopediaSection self);
@@ -112,7 +112,7 @@ CIV3_NATIVE(thiscall, civ3::ui::civilopedia_section_delete, civilopedia_section_
 CIV3_NATIVE(thiscall, civ3::ui::civilopedia_section_destruct, civilopedia_section_destruct);
 CIV3_NATIVE(cdecl, civ3::ui::civilopedia_section_draw_row, civilopedia_section_draw_row);
 CIV3_NATIVE(cdecl, civ3::ui::civilopedia_section_choose, civilopedia_section_choose);
-CIV3_NATIVE(thiscall, civ3::ui::civilopedia_section_draw_page, civilopedia_section_draw_page);
-CIV3_NATIVE(thiscall, civ3::ui::civilopedia_section_draw_picture, civilopedia_section_draw_picture);
-CIV3_NATIVE(thiscall, civ3::ui::civilopedia_section_draw_icon, civilopedia_section_draw_icon);
+CIV3_NATIVE(thiscall, civ3::ui::civilopedia_section_page, civilopedia_section_page);
+CIV3_NATIVE(thiscall, civ3::ui::civilopedia_section_picture, civilopedia_section_picture);
+CIV3_NATIVE(thiscall, civ3::ui::civilopedia_section_icon, civilopedia_section_icon);
 CIV3_NATIVE(thiscall, civ3::ui::civilopedia_section_leave, civilopedia_section_leave);
