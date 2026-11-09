@@ -2041,14 +2041,7 @@ loaded_foreign_tabs = { address = 0x00b41568, size = 0x104 }
 loaded_more_civs_button = { address = 0x00b420c0, size = 0x104 }
 loaded_city_icons = { address = 0x00b41148, size = 0x104 }
 loaded_movement_leds = { address = 0x00b41778, size = 0x104 }
-city_art_sprites = { address = 0x00b3cea0, size = 0xa50 }
 city_wall_sprites = { address = 0x00b3d8f0, size = 0x370 }
-city_destroyed_sprites = { address = 0x00b3e7d0, size = 0x84 }
-planes_sprites = { address = 0x00b3e530, size = 0x108 }
-small_planes_sprites = { address = 0x00b3e428, size = 0x108 }
-foreign_second_tab_sprite = { address = 0x00b3ee58, size = 0x2c }
-city_icon_sprites = { address = 0x00b3e6c0, size = 0x84 }
-movement_led_sprites = { address = 0x00b3e3a0, size = 0x84 }
 # What main_gui_load_art reads (the main GUI keeps the paths it read last):
 # Text\labels.txt and its two sections, and the pictures of art\interface and
 # art\multiplayer, the boxes' six names 0x104 bytes apart.
@@ -22026,10 +22019,6 @@ recompiled = true
 
 [aerial_view_free_art]
 address = 0x00407a70
-recompiled = true
-
-[improvement_art_destruct]
-address = 0x0054bac0
 recompiled = true
 
 # WinMain (civ3/game/win_main.cpp), which the C runtime's start-up calls

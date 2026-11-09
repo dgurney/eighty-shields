@@ -160,7 +160,7 @@ void cities_load_art(rc::Cpu& c) {
 			const int32_t w = art.width() / 3, h = art.height() / 4;
 			for (int32_t era = 0; era < 4; ++era)
 				for (int32_t size = 0; size < 3; ++size)
-					art.cut(sprite(globals::city_art_sprites, (u32(size) * 4 + u32(era)) * 5 + group), size * w, era * h, w, h,
+					art.cut(sprite(globals::city_sprites, (u32(size) * 4 + u32(era)) * 5 + group), size * w, era * h, w, h,
 					        1);
 		}
 		// Its walls by era down, each a quarter of the picture's height and
@@ -181,7 +181,7 @@ void cities_load_art(rc::Cpu& c) {
 	if (art.changed(path, globals::loaded_city_destroyed)) {
 		art.read(path);
 		const int32_t h = art.height(), w = art.width() / 3;
-		for (uint32_t k = 0; k < 3; ++k) art.cut(sprite(globals::city_destroyed_sprites, k), static_cast<int32_t>(k) * w, 0, w, h, 1);
+		for (uint32_t k = 0; k < 3; ++k) art.cut(sprite(globals::destroyed_city_sprites, k), static_cast<int32_t>(k) * w, 0, w, h, 1);
 	}
 }
 
@@ -218,8 +218,8 @@ void units_load_art(rc::Cpu& c) {
 		art.release();
 	}
 	// Six pictures in a row, 78 pixels apart, of each.
-	for (const auto [name, sprites] : {std::pair{globals::str_planes, globals::planes_sprites},
-	                                   std::pair{globals::str_small_planes, globals::small_planes_sprites}}) {
+	for (const auto [name, sprites] : {std::pair{globals::str_planes, globals::plane_sprites},
+	                                   std::pair{globals::str_small_planes, globals::small_plane_sprites}}) {
 		art.read(art.resolve(name));
 		for (uint32_t k = 0; k < 6; ++k) art.cut(sprite(sprites, k), static_cast<int32_t>(k) * 0x4e + 1, 1, 0x4d, 0x47, 1);
 		art.release();
@@ -243,7 +243,7 @@ void foreign_advisor_load_art(rc::Cpu& c) {
 		art.read(path);
 		art.transparent();
 		art.cut(globals::foreign_tab_sprite, 0, 0, 0xe0, 0xed, 1);
-		art.cut(globals::foreign_second_tab_sprite, 0xe0, 0, 0xe0, 0xed, 1);
+		art.cut(globals::foreign_trade_tab_sprite, 0xe0, 0, 0xe0, 0xed, 1);
 		art.cut(globals::foreign_deals_sprite, 0x1c0, 0, 0xe0, 0xed, 1);
 		art.release();
 	}
