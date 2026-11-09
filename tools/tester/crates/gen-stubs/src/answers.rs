@@ -447,6 +447,7 @@ fn returns_1(d: &mut OrdMap<&'static str, Returns>) {
         "the screen's result (0x1aa4), which it clears first and its callers ask for 1 [guess: 1 for a campaign chosen]"));
     d.insert("foreign_advice_pending", span(0, 1, "whether there is advice (0, or 0 incremented)"));
     d.insert("game_set_up", span(0, 1, "whether the new game was set up"));
+    d.insert("scenario_start_up", boolean("whether the start-up failed (its labels could not be read)"));
     d.insert("game_setup_is_playable", span(0, 1, "whether the GAME section allows the civilization"));
     d.insert("game_start", count("the game's quit code (ui::game_start)"));
     d.insert("game_city_site_ok", span(-1, MOST, "a site's value, -1 for none (ai::city_site_value)"));

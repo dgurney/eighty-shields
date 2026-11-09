@@ -1035,6 +1035,7 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
     // And the words of the map global that they set (ui.rs's tile-info).
     map_words(args, &mut vals, ctx);
     slot!("startup");
+    slot!("scenario_life");
     slot!("ini_file");
     let limit = args.iter().enumerate().find(|(_, (_, k))| k.base == "limit").map(|(j, _)| vals[j].int());
     for j in 0..args.len() {

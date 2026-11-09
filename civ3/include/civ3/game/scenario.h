@@ -23,6 +23,7 @@
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/biq/worker_job.h"
 #include "civ3/game/biq/world_size.h"
+#include "civ3/game/fighter.h"
 #include "civ3/game/map.h"
 #include "civ3/view.h"
 
@@ -160,7 +161,14 @@ struct ScenarioLayout {
 	gaddr<biq::Unit> units;            // 0x3e24
 	gaddr<biq::WorldSize> world_sizes; // 0x3e28
 	gaddr<biq::Flavors> flavors;       // 0x3e2c, the FLAV section's object
-	uint8_t pad7[0x3e64 - 0x3e30];
+	// The game's own, after the BIQ data (0x0000 to 0x3e2f, whose base
+	// class has vtable 0x0066a654; the whole object's is 0x0066a63c).
+	int32_t screen_width;              // 0x3e30, the run's arguments (scenario::run)
+	int32_t screen_height;             // 0x3e34
+	uint8_t map_zoomed;                // 0x3e38, from the preferences' MapZoom
+	uint8_t pad7[0x3e3c - 0x3e39];
+	gaddr<uint8_t> explosion_palette;  // 0x3e3c, Art\ExplosionPalette.pcx's palette, which the interface's art loads
+	embed<Fighter> fighter;            // 0x3e40, the battle (civ3/include/civ3/game/fighter.h)
 	embed<Map> map;                    // 0x3e64
 };
 static_assert(offsetof(ScenarioLayout, rules_kind) == 0x001c);
@@ -231,6 +239,11 @@ static_assert(offsetof(ScenarioLayout, terrains) == 0x3e20);
 static_assert(offsetof(ScenarioLayout, units) == 0x3e24);
 static_assert(offsetof(ScenarioLayout, world_sizes) == 0x3e28);
 static_assert(offsetof(ScenarioLayout, flavors) == 0x3e2c);
+static_assert(offsetof(ScenarioLayout, screen_width) == 0x3e30);
+static_assert(offsetof(ScenarioLayout, screen_height) == 0x3e34);
+static_assert(offsetof(ScenarioLayout, map_zoomed) == 0x3e38);
+static_assert(offsetof(ScenarioLayout, explosion_palette) == 0x3e3c);
+static_assert(offsetof(ScenarioLayout, fighter) == 0x3e40);
 static_assert(offsetof(ScenarioLayout, map) == 0x3e64);
 static_assert(sizeof(ScenarioLayout) <= 0x24f68);
 
@@ -246,7 +259,8 @@ struct Scenario : View<Scenario, ScenarioLayout> {
 	            worker_job_count, terrain_count, unit_count, world_size_count, transition_government, version,
 	            old_format, buildings, citizens, cities, colonies, cultures, difficulties, eras, espionage, experience,
 	            game_setup, civilizations, resources, governments, leaders, unit_types, rules, start_locations, techs,
-	            worker_jobs, terrains, units, world_sizes, flavors, map)
+	            worker_jobs, terrains, units, world_sizes, flavors, screen_width, screen_height, map_zoomed,
+	            explosion_palette, fighter, map)
 
 	// The magics a BIQ file can start with: the loader takes all three, and
 	// the writer writes BICQ.
@@ -261,5 +275,11 @@ inline Scenario the_scenario(const rc::Cpu& c) { return {c, globals::scenario}; 
 // distance from the others.
 static_assert(globals::map == globals::scenario + offsetof(ScenarioLayout, map),
               "the game's map is its scenario's");
+static_assert(globals::fighter == globals::scenario + offsetof(ScenarioLayout, fighter),
+              "the battle is the scenario's");
+static_assert(globals::screen_width == globals::scenario + offsetof(ScenarioLayout, screen_width),
+              "the screen's size is the scenario's");
+static_assert(globals::map_zoomed == globals::scenario + offsetof(ScenarioLayout, map_zoomed),
+              "the map's zoom is the scenario's");
 
 } // namespace civ3

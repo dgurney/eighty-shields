@@ -486,6 +486,30 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x005f9300, "sound_mixer_set_volume", 2, true),
     (0x0058b2e0, "replay_clear", 0, true),
     (0x005940f0, "scenario_set_up", 0, true),
+    // The global object's life (civ3/game/scenario_life.cpp): each part's
+    // constructor and destructor, which its own tests copy, and what the
+    // run calls, which works on the rest of the game: the start-up (al, its
+    // failure), the game's loop and the interface's art and texts freed.
+    (0x004c92d0, "scenario_construct", 0, true),
+    (0x00593f40, "scenario_base_construct", 0, true),
+    (0x0059b5a0, "biq_version_set_title", 1, true),
+    (0x004a0ea0, "fighter_construct", 0, true),
+    (0x005d8990, "map_construct", 0, true),
+    (0x005f3a80, "map_base_construct", 0, true),
+    (0x005e89d0, "map_job_construct", 1, true),
+    (0x005ea600, "tile_set_map", 1, false),
+    (0x004c2980, "map_renderer_construct", 0, true),
+    (0x004c9500, "scenario_destruct", 0, true),
+    (0x004c7ae0, "map_renderer_destruct", 0, true),
+    (0x005f3c10, "map_base_destruct", 0, true),
+    (0x004f61b0, "game_loop", 1, false),
+    (0x0049dad0, "advisors_free_art", 0, true),
+    (0x00407a70, "aerial_view_free_art", 0, true),
+    (0x0054ba70, "interface_art_free", 0, false),
+    (0x0054c5c0, "improvement_art_free", 0, false),
+    (0x0054a540, "combo_art_free", 0, false),
+    (0x004e2ae0, "main_screen_save_scroll_speed", 0, true),
+    (0x005d8a70, "map_free", 0, true),
     (0x0054f540, "main_menu_music", 0, false),
     (0x0051f250, "main_menu_reset_window_a", 0, true),
     (0x005b0010, "main_menu_reset_resources", 0, true),
@@ -1160,6 +1184,18 @@ fn late_4(t: &mut Tables) {
     // their constructors, attaches, measures, resets and the setters
     // of their rows' allocation.
 
+    // The start-up (0x004c8da0), which loads the explosions' palette into the
+    // scenario, as its stub does from marks::scenario_life where a run's world
+    // set it, and answers whether it failed (al).
+    {
+        use crate::marks::scenario_life::{PALETTE, PALETTE_FIELD, PALETTE_MARK, PALETTE_MARK_AT};
+        t.stub(0x004c8da0, "scenario_start_up");
+        t.game("scenario_start_up", g(0, cat(&[&l(&[
+            &format!("cmp dword ptr [{PALETTE_MARK_AT:#x}], {PALETTE_MARK:#x}"), "jne 1f", "push eax",
+            &format!("mov eax, dword ptr [{PALETTE:#x}]"), &format!("mov dword ptr [ecx+{PALETTE_FIELD:#x}], eax"),
+            "pop eax", "1:",
+        ]), &rl(&["ret"])])).this().game());
+    }
     for (addr, name, n, this) in UI_STUBS {
         t.stub(*addr, name);
         let pops = if *this { 4 * n } else { 0 };

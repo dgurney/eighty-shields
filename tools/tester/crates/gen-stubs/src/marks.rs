@@ -167,6 +167,17 @@ pub mod map_scenario {
     pub const RACE_SEARCH_MARK: i64 = 0x52414345;
 }
 
+pub mod scenario_life {
+    use super::DATA;
+    // The explosions' palette that the start-up's stub loads into the scenario
+    // (ScenarioLayout::explosion_palette, at PALETTE_FIELD), where PALETTE_MARK_AT holds
+    // PALETTE_MARK: none (0), or a block of the state's, as explosion_palette_load leaves it.
+    pub const PALETTE: i64 = DATA + 0x154;
+    pub const PALETTE_MARK_AT: i64 = DATA + 0x158;
+    pub const PALETTE_MARK: i64 = 0x50414C45;
+    pub const PALETTE_FIELD: i64 = 0x3e3c;
+}
+
 pub mod text {
     use super::lines;
     use crate::files_stubs::{find_file, ERROR_FILE_NOT_FOUND};

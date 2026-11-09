@@ -7,6 +7,7 @@ pub mod hall_of_fame;
 pub mod ini_file;
 pub mod replay;
 pub mod saves;
+pub mod scenario_life;
 pub mod scenario_list;
 pub mod startup;
 
@@ -24,6 +25,7 @@ pub fn modules() -> Vec<Module> {
         replay::module(),
         scenario_list::module(),
         startup::module(),
+        scenario_life::module(),
         ini_file::module(),
         file_dialog::module(),
     ]

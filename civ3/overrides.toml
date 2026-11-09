@@ -181,6 +181,17 @@ days_before_month = { address = 0x0073d534, size = 0x34 }
 # game.
 scenario = { address = 0x009c3508 }
 fighter = { address = 0x009c7348 }
+# The global object's vtables (civ3/game/scenario_life.cpp): the whole
+# object's, its BIQ data's (the base class), the map's list of landmasses',
+# the map's, its DataIO's and its base's; the map's FOURCC.
+scenario_vtable = { address = 0x0066a63c, size = 0x14 }
+scenario_base_vtable = { address = 0x0066a654, size = 0x14 }
+landmass_list_vtable = { address = 0x0066a668, size = 4 }
+map_vtable = { address = 0x00670120, size = 4 }
+map_io_vtable = { address = 0x0067010c, size = 0x14 }
+map_base_vtable = { address = 0x006707d0, size = 4 }
+str_wrld = { address = 0x0072f624, size = 5 }
+str_scroll_speed = { address = 0x00729508, size = 12 }
 # The network game's object (C3X's p_mp_object), whose despawn of a unit the
 # choice of defender asks for, as far as the end of its queue of animations,
 # which a bombard and the zone of control write
@@ -20422,6 +20433,163 @@ address = 0x006204b0
 args = []
 globals = { engine_cursor_sprite = "image", text_buffer = "image", file_window_title = "image", direct_draw = "image", direct_draw_surface = "image", direct_draw_clipper = "image" }
 level = "readable"
+
+# The game's global object's life (civ3/game/scenario_life.cpp): the
+# scenario (0x009c3508), the BIQ data with the game's own fields, the
+# battle and the map after it. Its static constructor runs before WinMain,
+# from the C runtime's table of initialisers, on the loader's zeros, and
+# builds each part in place (life-object: the part where the scenario has
+# it, zeroed; life-static: the whole object so); the destructor it gives
+# atexit only the game's exit reaches. The run is WinMain's, once the
+# engine is up.
+[scenario_static_init]
+address = 0x004c8d70
+args = []
+globals = { scenario = "life-static", tile_map = "only-of:0", ansi_empty = "image", bic_in_tmp_name = "biqfile-in-name", bic_out_tmp_name = "biqfile-out-name", str_unknown = "image", str_black_death = "image", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+level = "readable"
+
+[scenario_static_destroy]
+address = 0x004c8d90
+args = []
+globals = { scenario = "life-ending", bic_in_tmp_name = "biqfile-in-name", bic_out_tmp_name = "biqfile-out-name" }
+returns = "none"
+level = "readable"
+
+[scenario_construct]
+address = 0x004c92d0
+args = ["ecx=life-object:scenario"]
+globals = { tile_map = "only-of:0", ansi_empty = "image", bic_in_tmp_name = "biqfile-in-name", bic_out_tmp_name = "biqfile-out-name", str_unknown = "image", str_black_death = "image" }
+level = "native"
+
+[scenario_base_construct]
+address = 0x00593f40
+args = ["ecx=life-object:scenario"]
+globals = { ansi_empty = "image", bic_in_tmp_name = "biqfile-in-name", bic_out_tmp_name = "biqfile-out-name", str_unknown = "image", str_black_death = "image" }
+level = "native"
+
+[biq_version_set_title]
+address = 0x0059b5a0
+args = ["ecx=life-object:version", "life-empty"]
+globals = { ansi_empty = "image" }
+returns = "none"
+level = "native"
+
+[fighter_construct]
+address = 0x004a0ea0
+args = ["ecx=life-object:fighter"]
+level = "native"
+
+[map_construct]
+address = 0x005d8990
+args = ["ecx=life-object:map"]
+globals = { tile_map = "only-of:0" }
+level = "native"
+
+[map_base_construct]
+address = 0x005f3a80
+args = ["ecx=life-object:map"]
+globals = { tile_map = "only-of:0" }
+level = "native"
+
+# Each job's record is built twice, for no job (-1) and then for its index
+# (map_base_construct's two loops).
+[map_job_construct]
+address = 0x005e89d0
+args = ["ecx=life-job", "life-job-index"]
+returns = "none"
+level = "native"
+
+[tile_set_map]
+address = 0x005ea600
+args = ["life-object:map"]
+globals = { tile_map = "only-of:0" }
+level = "native"
+
+[scenario_destruct]
+address = 0x004c9500
+args = ["ecx=life-ending"]
+globals = { bic_in_tmp_name = "biqfile-in-name", bic_out_tmp_name = "biqfile-out-name" }
+returns = "none"
+level = "native"
+
+[scenario_run]
+address = 0x004c9170
+args = ["ecx=life-run", "one-of:1024,1280,1600", "one-of:768,1024,1200", "life-quick-start"]
+globals = { text_labels = "label-table", text_buffer = "text-buffer", text_label_count = "text-label-count" }
+returns = "none"
+level = "native"
+
+# What the run ends: the advisors' art (their pictures and backgrounds,
+# each screen's through its slot 0x180), the main screen's scroll speed,
+# the combo boxes' sprites, and the improvements' art and the units'
+# icons, which the interface's art made.
+[advisors_free_art]
+address = 0x0049dad0
+args = ["ecx=life-advisors"]
+globals = { sprite_vtable = "image", form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "form-background-hook", window_resource_defaults = "window-resource-defaults", window_frame_settings = "image", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", control_list_vtable = "image", window_hook_defaults = "drawing-hook-defaults", window_hooks_vtable = "image", region_map_vtable = "image", timer_vtable = "image", engine_hovered_window = "only-of:0", engine_hovered_window2 = "only-of:0", "ui_defaults+0x68" = "only-of:0", "ui_defaults+0x6c" = "only-of:0", "ui_defaults+0x28" = "only-of:0", tooltip_owner = "only-of:0", jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_selected = "only-of:0", timer_system_users = "only-of:0,1" }
+returns = "none"
+level = "native"
+
+[main_screen_save_scroll_speed]
+address = 0x004e2ae0
+args = ["ecx=life-main-screen"]
+globals = { str_scroll_speed = "image", str_zero = "image", str_one = "image", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line" }
+returns = "none"
+level = "native"
+
+[combo_art_free]
+address = 0x0054a540
+args = []
+globals = { picker_field_defaults = "picker-defaults", picker_button_defaults = "picker-defaults" }
+returns = "none"
+level = "native"
+
+[interface_art_free]
+address = 0x0054ba70
+args = []
+globals = { improvement_art = "life-improvement-art", unit_icons = "life-unit-icons" }
+returns = "none"
+level = "native"
+
+[improvement_art_free]
+address = 0x0054c5c0
+args = []
+globals = { improvement_art = "life-improvement-art" }
+returns = "none"
+level = "native"
+
+# What they call that stays recompiled: the start-up's initialisation
+# (hand-written in its own file), the map's renderer's constructor and
+# destructor, the map's base's destructor, the map emptied of its tiles,
+# resource counts and landmasses, the aerial view's art freed, and the
+# destructor of an entry of the improvements' art.
+[scenario_start_up]
+address = 0x004c8da0
+recompiled = true
+
+[map_renderer_construct]
+address = 0x004c2980
+recompiled = true
+
+[map_renderer_destruct]
+address = 0x004c7ae0
+recompiled = true
+
+[map_base_destruct]
+address = 0x005f3c10
+recompiled = true
+
+[map_free]
+address = 0x005d8a70
+recompiled = true
+
+[aerial_view_free_art]
+address = 0x00407a70
+recompiled = true
+
+[improvement_art_destruct]
+address = 0x0054bac0
+recompiled = true
 
 [engine_cursor_metrics]
 address = 0x006340d0
