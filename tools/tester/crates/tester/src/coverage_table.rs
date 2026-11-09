@@ -4,6 +4,16 @@ use super::Unreachable;
 
 pub static EXCEPTIONS: &[Unreachable] = &[
     Unreachable {
+        name: "mp_send_spaceship_choice",
+        blocks: &[0x00475B88, 0x00475B97],
+        reason: "the switch on the message's kind: the head's maker (0x0047b420, 0x0049aff0 stores its first argument at +4) was just given 0x65 (0x00475b43), past the switch's range check (0x65 - 9 > 0x4b at 0x00475b7f), so the jump is always taken",
+    },
+    Unreachable {
+        name: "wonders_screen_draw",
+        blocks: &[0x005D0953, 0x005D096C],
+        reason: "the null branches of MSVC's cast of `this` to its surface: the method is reached only through the vtable at 0x0066ff98, which the constructor (0x005d0369) stores in the screen, so `this` is never null",
+    },
+    Unreachable {
         name: "surface_draw_text_centered",
         blocks: &[0x005FF0EE, 0x005FF123, 0x005FF145],
         reason: "its 68 direct calls pass a text they measured first (repne scasb) and its strlen, or less (the text flows' wrapped lines, the with-font adapters' own callers' strlen): the text is never null and the count never above the text's length (the two strlen-is-less paths)",

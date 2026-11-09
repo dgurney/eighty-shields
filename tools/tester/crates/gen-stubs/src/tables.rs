@@ -158,6 +158,7 @@ impl Tables {
         self.join_callbacks(&mut c, "ui.engine_fonts");
         self.join_callbacks(&mut c, "ui.engine_surface_text");
         self.join_callbacks(&mut c, "ui.engine_lines");
+        self.join_callbacks(&mut c, "ui.advisor_spaceship");
         self.join_callbacks(&mut c, "ui.engine_control_parts");
         // The window's draw (0x00602b30), which the popup's picture draw calls
         // first; no other tested function calls it.
