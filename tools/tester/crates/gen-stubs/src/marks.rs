@@ -221,9 +221,10 @@ pub mod text {
 pub mod tile_rules {
     use super::{lines, LazyLock};
     pub const TERR_SIZE: i64 = 0xF0;
-    // Where the rule-map keeps the address of its TERR records, past the map's fields
-    // that the rules read, which rule_terrain_record reads.
-    pub const MAP_RECORDS: i64 = 0x1FC;
+    // Where the rule-map keeps the address of its TERR records, which rule_terrain_record
+    // reads: past the map's fields (MapLayout's, to its renderer's vtable at 0x234), in no
+    // field of the map's that a game has.
+    pub const MAP_RECORDS: i64 = 0x238;
     // The map's record lookup (thiscall: tag, index, out): the TERR record of the index,
     // written to out.
     pub static RECORD: LazyLock<Vec<String>> = LazyLock::new(|| {

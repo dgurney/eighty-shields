@@ -112,13 +112,22 @@ fn date(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
     Ok(a)
 }
 
-/// The fighter's bytes (the kind's): the start's zeros, or with `fought` the last battle's.
+/// The fighter's bytes (the kind's): as its constructor leaves them (no units, flags or
+/// directions, the places -1; fighter::construct, civ3/game/scenario_life.cpp), or with
+/// `fought` as a battle leaves them that the fight's end does not reset (one without a
+/// defender, or a network game's not fought here; civ3/game/fight.cpp).
 pub fn fighter(rng: &mut Random, fought: bool) -> [u8; FIGHTER_SIZE] {
     let mut data = [0u8; FIGHTER_SIZE];
     if fought {
         let d = rng.randrange(1, 9);
         for b in &mut data[FIGHTER_FLAGS..FIGHTER_FLAGS + 4] {
             *b = rng.randrange_to(2) as u8;
+        }
+        // Its retreats (defender's, attacker's): the set-up lets only one side retreat, and
+        // neither where both could (civ3/game/combat.cpp, set_up).
+        if data[FIGHTER_FLAGS] != 0 && data[FIGHTER_FLAGS + 1] != 0 {
+            data[FIGHTER_FLAGS] = 0;
+            data[FIGHTER_FLAGS + 1] = 0;
         }
         // neighbor_offset's directions (1 to 8) and their opposites: the image's table
         // path_opposite (0x006705e8), 0, 5, 6, 7, 8, 1, 2, 3, 4 (overrides.toml).
@@ -129,6 +138,8 @@ pub fn fighter(rng: &mut Random, fought: bool) -> [u8; FIGHTER_SIZE] {
             let v = rng.randrange_to(20) as u32;
             data[FIGHTER_TILES + 4 * k..FIGHTER_TILES + 4 * k + 4].copy_from_slice(&v.to_le_bytes());
         }
+    } else {
+        data[FIGHTER_TILES..].fill(0xFF);
     }
     data
 }

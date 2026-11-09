@@ -262,9 +262,10 @@ battle_shown = { address = 0x00a281cc }
 main_screen_redraw = { address = 0x009fd594, size = 1 }
 nearest_city_steps = { address = 0x009c34e8 }
 map = { address = 0x009c736c, size = 0x1f4 }
-# The map's landmass count's fields (map.h's unknown_224, unknown_228 and
-# unknown_230), which the diplomacy's shared landmass reads at their
-# addresses (the tester's map-world map is shorter than they are).
+# The map's landmass count's fields (map.h's landmasses.free_count,
+# landmasses.last and unknown_230), which the diplomacy's shared landmass
+# reads at their addresses (the tester's map-world map is shorter than they
+# are).
 map_landmass_low = { address = 0x009c7590 }
 map_landmass_high = { address = 0x009c7594 }
 map_landmass_count = { address = 0x009c759c, size = 2 }
@@ -4550,12 +4551,13 @@ level = "native"
 # tester copies.
 # The battle's choice of defender (civ3/game/combat.cpp): whether a unit
 # takes the place of the best defender so far (C3X's
-# Fighter_prefer_first_defender_1). The Fighter in
-# ecx is not read; the rival is mostly another unit of the query-unit's
-# tile, and the strengths are mostly small, so that ties are common.
+# Fighter_prefer_first_defender_1). The Fighter in ecx, the game's that
+# every caller passes (0x009c7348), is not read; the rival is mostly another
+# unit of the query-unit's tile, and the strengths are mostly small, so
+# that ties are common.
 [fighter_prefer_defender]
 address = 0x004a12d0
-args = ["ecx=pointer", "query-unit", "query-strength", "query-rival", "query-strength", "bool"]
+args = ["ecx=fighter", "query-unit", "query-strength", "query-rival", "query-strength", "bool"]
 globals = { map = "map-world" }
 returns = "al"
 level = "native"
@@ -4565,14 +4567,14 @@ level = "native"
 # against a unit of its world, mostly one around it.
 [fighter_odds]
 address = 0x004a0ed0
-args = ["ecx=pointer", "battle-unit", "query-near", "bool", "bool"]
+args = ["ecx=fighter", "battle-unit", "query-near", "bool", "bool"]
 globals = { map = "map-world" }
 level = "native"
 
 # Whether a unit can defend a place (C3X's Fighter_unit_can_defend).
 [fighter_can_defend]
 address = 0x004a1590
-args = ["ecx=pointer", "query-unit", "query-x", "query-y"]
+args = ["ecx=fighter", "query-unit", "query-x", "query-y"]
 globals = { map = "map-world" }
 returns = "al"
 level = "native"
@@ -4582,7 +4584,7 @@ level = "native"
 # of its world.
 [fighter_defensive_bombarder]
 address = 0x004a1ae0
-args = ["ecx=pointer", "query-unit", "query-passenger"]
+args = ["ecx=fighter", "query-unit", "query-passenger"]
 globals = { map = "map-world" }
 level = "native"
 
@@ -4591,7 +4593,7 @@ level = "native"
 # (its callers' battles always have a defender).
 [fighter_shows_battle]
 address = 0x004a1cd0
-args = ["ecx=pointer", "query-unit", "query-near", "bool"]
+args = ["ecx=fighter", "query-unit", "query-near", "bool"]
 # The preference of the moves of friends' units, 0x800000.
 constants = [0x00800000]
 globals = { map = "map-world" }
@@ -4740,26 +4742,27 @@ recompiled = true
 # Fighter_damage_city_by_bombardment), of a tile (C3X's
 # Fighter_do_bombard_tile) and a unit's automatic bombardment. The worlds are
 # the unit queries' with cities around the unit (tools/tester/crates/gen-moves/src/bombard.rs); the Fighter in
-# ecx is not read but for the defender's choice, which is the original's.
+# ecx, the game's that every caller passes (0x009c7348), is not read but
+# for the defender's choice, which is the original's.
 # Its one caller passes its own unit, `this` (0x005b4de1, from ecx at
 # 0x005b4dcc): never none.
 [fighter_bombard_roll]
 address = 0x004a2460
-args = ["ecx=pointer", "bombard-unit", "bombard-x", "bombard-y"]
+args = ["ecx=fighter", "bombard-unit", "bombard-x", "bombard-y"]
 globals = { map = "map-world" }
 returns = "al"
 level = "native"
 
 [fighter_collateral_damage]
 address = 0x004a2550
-args = ["ecx=pointer", "bombard-unit", "bombard-defender"]
+args = ["ecx=fighter", "bombard-unit", "bombard-defender"]
 globals = { map = "map-world", multiplayer_state = "enum:7" }
 returns = "al"
 level = "native"
 
 [fighter_bombard_city]
 address = 0x004a2650
-args = ["ecx=pointer", "bombard-unit", "bombard-city", "enum:3", "bombard-rate"]
+args = ["ecx=fighter", "bombard-unit", "bombard-city", "enum:3", "bombard-rate"]
 globals = { map = "map-world", multiplayer_state = "enum:7" }
 returns = "al"
 level = "native"
@@ -4768,7 +4771,7 @@ level = "native"
 # the game mostly a network game's (the host's or a client's), for it.
 [fighter_bombard_tile]
 address = 0x004a3a70
-args = ["ecx=pointer", "bombard-unit", "bombard-direction", "bombard-x", "bombard-y"]
+args = ["ecx=fighter", "bombard-unit", "bombard-direction", "bombard-x", "bombard-y"]
 globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", "mp_object+0x3a268" = "mp-queue", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "none"
 level = "native"
@@ -5890,7 +5893,7 @@ recompiled = true
 # from its own place.
 [fighter_apply_zone_of_control]
 address = 0x004a76b0
-args = ["ecx=pointer", "query-unit", "query-here-x", "query-here-y", "query-pass-x", "query-pass-y"]
+args = ["ecx=fighter", "query-unit", "query-here-x", "query-here-y", "query-pass-x", "query-pass-y"]
 globals = { map = "map-world" }
 returns = "none"
 # Few states get past the odds and the screen's preferences to the
@@ -5935,7 +5938,7 @@ recompiled = true
 # in a network game, for its queue of moves (mp-move-queue).
 [fighter_defensive_bombard_damage]
 address = 0x004a3280
-args = ["ecx=pointer", "query-bombarder", "query-near"]
+args = ["ecx=fighter", "query-bombarder", "query-near"]
 globals = { map = "map-world" }
 returns = "none"
 level = "native"

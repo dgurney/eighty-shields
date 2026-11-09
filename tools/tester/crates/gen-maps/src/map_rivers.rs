@@ -378,13 +378,14 @@ fn river_map(rng: &mut Random, lay: &mut Layout, st: &mut State, guests: &Guests
     data.put_u32(MAP_SEED, seed);
     data.put_u32(MAP_WRAP, wrap | rng.choice(&[0, 4]));
     data.put_u32(MAP_CONTINENTS, continents);
-    // The landmasses' count: the word at 0x230, or where it is 0 the last index less the
-    // first plus one (map.h's continent_count). From 0 (unknown_224, 0 in every game) to the
-    // last.
+    // The landmasses' list as the search's finish leaves it (map_finish_continents,
+    // 0x005d8dc0, and the sorted one at 0x005d8ea0, which find_landmasses calls): its records
+    // moved to the map's array and their count in the word at 0x230 (0x005d8ba0), the list
+    // emptied, its free count 0 and its last -1, as the steps find it after the land's and
+    // the coasts' searches (civ3/game/map_generate.cpp, generate) and a scenario's CONT.
     data.put_u32(MAP_LOW, 0);
-    data.put_u32(MAP_HIGH, n as i64 - 1);
-    let listed = if rng.random() < 0.7 { n as i64 } else { 0 };
-    data.put_le(MAP_COUNT, listed, 2);
+    data.put_u32(MAP_HIGH, M32);
+    data.put_le(MAP_COUNT, n as i64, 2);
     let a = place(rng, lay, st, &data)?;
     Ok((a, RiverMap { width, height, courses, forks }))
 }

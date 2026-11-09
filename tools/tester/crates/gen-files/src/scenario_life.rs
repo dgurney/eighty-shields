@@ -126,7 +126,11 @@ fn arrays(cx: &mut Cx, obj: i64) -> Result<(), GenError> {
 }
 
 /// The map's landmasses' list as a load leaves it: no slots, or `capacity` of them, the first
-/// `used` with a landmass each and the others free, chained from the first free one.
+/// `used` with a landmass each and the others empty. Its slots past the last are on no free
+/// chain (next -1, no item) and its free head is -1: the list's reset (0x0056bc60), growth
+/// (0x004c22c0) and append (0x005dc000, map_add_continent's) leave them so, and nothing frees a
+/// landmass's slot (the clears, map_finish_continents 0x005d8dc0 and the sorted one at
+/// 0x005d8ea0, reset the whole list).
 fn landmasses(cx: &mut Cx, list: i64, edge: Option<usize>) -> Result<(), GenError> {
     let capacity = match edge {
         Some(e) => [0, 1, 4][e % 3],
@@ -145,18 +149,18 @@ fn landmasses(cx: &mut Cx, list: i64, edge: Option<usize>) -> Result<(), GenErro
     let vtable = cx.lay.place(cx.rng, 4, 0)?;
     cx.st.write32(vtable, cx.guests["thiscall1"].entry());
     for i in 0..capacity {
-        let (next, item) = if i < used {
+        let item = if i < used {
             let landmass = cx.lay.place(cx.rng, LANDMASS_SIZE, 0)?;
             cx.st.write32(landmass + LANDMASS_ITEM, vtable);
-            (-1, landmass + LANDMASS_ITEM)
+            landmass + LANDMASS_ITEM
         } else {
-            (if i + 1 < capacity { i + 1 } else { -1 }, 0)
+            0
         };
-        cx.st.write(slots + 8 * i, &[d(next), d(item)].concat());
+        cx.st.write(slots + 8 * i, &[d(-1), d(item)].concat());
     }
     cx.st.write32(list + SLOTS, slots);
     cx.st.write32(list + CAPACITY, capacity);
-    cx.st.write32(list + FREE_HEAD, if used < capacity { used } else { -1 });
+    cx.st.write32(list + FREE_HEAD, -1);
     cx.st.write32(list + FREE_COUNT, 0);
     cx.st.write32(list + LAST, used - 1);
     Ok(())

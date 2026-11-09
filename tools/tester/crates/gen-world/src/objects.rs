@@ -6,7 +6,7 @@ use crate::cx::{Ctx, Guests, Places};
 use crate::files::{self, World};
 use crate::world::{self, TILE, pick_cum, write_words};
 use civ3_gen::args::{Kind, Val};
-use civ3_gen::harness::{DATA, ESP0, GenError};
+use civ3_gen::harness::{DATA, ESP0, GenError, game_place};
 use civ3_gen::layout::{DATA_END, Layout};
 use civ3_gen::pack::choice_bytes;
 use civ3_gen::random::Random;
@@ -251,12 +251,23 @@ pub const MAP_EDGES: [(i64, i64, i64); 8] = [(20, 16, 1), (20, 16, 2), (20, 16, 
 pub const WORLD_MAP_EDGES: [(i64, i64, i64); 7] = [(16, 16, 0), (16, 16, 1), (16, 16, 2), (16, 16, 3), (18, 16, 3), (16, 18, 3), (24, 16, 1)];
 /// A map of tiles with a vtable of callbacks (map-tiles): its tile counts.
 pub const MAP_TILES_EDGES: [(i64, i64); 4] = [(16, 16), (18, 16), (16, 20), (24, 18)];
-/// Its bytes, on to the fields of its landmasses' count (map.h's unknown_224, unknown_228
-/// and unknown_230).
+/// Its bytes, on to the fields of its landmasses' count (map.h's landmasses.free_count,
+/// landmasses.last and unknown_230).
 pub const MAP_TILES_SIZE: i64 = 0x234;
 pub const MAP_LANDMASS_LOW: i64 = 0x224;
 pub const MAP_LANDMASS_HIGH: i64 = 0x228;
 pub const MAP_LANDMASS_COUNT: i64 = 0x230;
+/// Its WRLD record's DataIO (map.h's world_record) and its landmasses' list (landmasses), as
+/// the map's constructor makes them (map::construct, civ3/game/scenario_life.cpp): their
+/// vtables (overrides.toml's map_io_vtable and landmass_list_vtable, in the image), the
+/// record's FOURCC, mmioStringToFOURCC's of "WRLD", and the list's free head, -1.
+const MAP_WORLD_RECORD: i64 = 0x1F4;
+const MAP_LANDMASSES: i64 = 0x218;
+const MAP_IO_VTABLE: i64 = 0x0067_010C;
+const LANDMASS_LIST_VTABLE: i64 = 0x0066_A668;
+const WRLD: i64 = u32::from_le_bytes(*b"WRLD") as i64;
+const IO_FOURCC: i64 = 8;
+const LIST_FREE_HEAD: i64 = 8;
 /// Its resources' counts (as many ints as map_record's count can be).
 pub const MAP_RESOURCE_COUNTS: i64 = 0x14C;
 pub const MAP_RESOURCES: i64 = 8;
@@ -1265,8 +1276,9 @@ pub fn trade_city_object(rng: &mut Random, lay: &mut Layout, st: &mut State) -> 
 /// A map whose tiles' vtable holds the callbacks of `k` (map-tiles), as map_object's: of
 /// MAP_TILES_EDGES[edge]'s size or a small one, with as many tiles as its size gives, each one
 /// of a pool of world::method_tile's, and random bytes but for its tile count and tiles, its
-/// landmasses' count: none or a few, by unknown_230, or where that is 0 by unknown_228 -
-/// unknown_224 + 1, and its landmasses (MAP_CONTINENTS_MAX of random bytes); its own vtable has
+/// landmasses' count: none or a few, by unknown_230, or where that is 0 by landmasses.last -
+/// landmasses.free_count + 1, and its landmasses (MAP_CONTINENTS_MAX of random bytes); its
+/// WRLD record and its landmasses' list as the constructor makes them; its own vtable has
 /// map_record at 0x8c, and its resources' counts are MAP_RESOURCES random ints or now and then
 /// null.
 pub fn map_tiles_object(rng: &mut Random, lay: &mut Layout, st: &mut State, edge: Option<usize>, k: &Kind, guests: &Guests) -> Result<(Sparse, i64, i64, i64), GenError> {
@@ -1322,6 +1334,10 @@ pub fn map_tiles_object(rng: &mut Random, lay: &mut Layout, st: &mut State, edge
     data.put_u32(MAP_LANDMASS_LOW as usize, 0);
     data.put_u32(MAP_LANDMASS_HIGH as usize, high);
     data.put_le(MAP_LANDMASS_COUNT as usize, landmasses, 2);
+    data.put_u32(MAP_WORLD_RECORD as usize, game_place(MAP_IO_VTABLE));
+    data.put_u32((MAP_WORLD_RECORD + IO_FOURCC) as usize, WRLD);
+    data.put_u32(MAP_LANDMASSES as usize, game_place(LANDMASS_LIST_VTABLE));
+    data.put_u32((MAP_LANDMASSES + LIST_FREE_HEAD) as usize, M32);
     // The map's vtable is its slot 0x8c alone: the data region has no room for the slots below
     // it, which nothing reads.
     let slot = lay.place(rng, 4, 0)?;

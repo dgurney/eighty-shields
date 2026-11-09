@@ -315,15 +315,23 @@ lo = -1
 hi = 31
 why = "the race of the captive a unit carries, a RACE index of the 32 (movsx at 0x005b6e04), -1 for none (0x005b6da7)"
 
+# The battle's object (civ3/include/civ3/game/fighter.h), the scenario's at
+# 0x3e40, between battles as the last one left it.
+
+["scenario|fighter.defender_may_retreat"]
+lo = 0
+hi = 1
+why = "a bool that the battle's set-up writes (civ3/game/combat.cpp, set_up: the defender's moves above a road's, cleared where the attacker's are too or the defender's tile has a city); the fight's end clears it, but a network game's battle that is not fought here or not decided keeps it (civ3/game/fight.cpp, the returns before the reset), and what the fight calls sees it set"
+
+["scenario|fighter.attack_direction"]
+lo = -1
+hi = 8
+why = "0 from the constructor (civ3/game/scenario_life.cpp, fighter::construct), -1 from the fight's end, else the fight's direction (civ3/game/combat.cpp, set_attacker): unit_attack's (0x005b61e0), the step's neighbour (civ3/game/unit_move.cpp, step: neighbor_offset's 1 to 8, 0 returns first) or mp_fight's (0x00469b70) unit_230 that unit_attack set from it; a battle without a defender, or a network game's not fought here, keeps it (civ3/game/fight.cpp, the returns before the reset)"
+
 ["scenario|map.tile_count"]
 lo = 0
 hi = 65522
 why = "(width / 2) * height of a map of at most 362 by 362 tiles, which the new game's setup clamps them to (game_set_up, 0x0054e140, clamp_int)"
-
-["scenario|map.unknown_228"]
-lo = -1
-hi = 32767
-why = "the highest landmass index in use, -1 after the landmasses' clear (civ3/include/civ3/game/map.h, unknown_228): an index a tile holds in its int16 landmass (civ3/game/tile_methods.cpp, set_landmass)"
 
 ["scenario|map.wrap_flags"]
 mask = 0x7
@@ -891,6 +899,36 @@ why = "the start-up's resolution: 1024x768, a video mode's (1152, 1280, 1600 wid
 lo = 768
 hi = 8192
 why = "the start-up's resolution: 1024x768, a video mode's (864, 1024, 1200 high), or with KeepRes the desktop's clamped to 1024..8192 by 768..8192 (WinMain, 0x0056c2d3..0x0056c3f0)"
+
+["scenario|screen_width"]
+lo = 1024
+hi = 8192
+why = "the scenario's copy of the run's width (scenario::run, civ3/game/start_up.cpp), which WinMain passes (civ3/game/win_main.cpp): 1024 without KeepRes, the video mode's (video_mode: 1152, 1280, 1600), or the desktop's (SM_CXSCREEN) clamped to 1024..8192 (bounded)"
+
+["scenario|screen_height"]
+lo = 768
+hi = 8192
+why = "the scenario's copy of the run's height (scenario::run, civ3/game/start_up.cpp), which WinMain passes (civ3/game/win_main.cpp): 768 without KeepRes, the video mode's (video_mode: 864, 1024, 1200), or the desktop's (SM_CYSCREEN) clamped to 768..8192 (bounded)"
+
+["scenario_run:s0"]
+lo = 1024
+hi = 8192
+why = "the run's width, which its one call, WinMain's (civ3/game/win_main.cpp), passes: 1024 without KeepRes, the video mode's (video_mode: 1152, 1280, 1600), or the desktop's (SM_CXSCREEN) clamped to 1024..8192 (bounded)"
+
+["scenario_run:s1"]
+lo = 768
+hi = 8192
+why = "the run's height, which its one call, WinMain's (civ3/game/win_main.cpp), passes: 768 without KeepRes, the video mode's (video_mode: 864, 1024, 1200), or the desktop's (SM_CYSCREEN) clamped to 768..8192 (bounded)"
+
+["map_renderer_init:s2"]
+lo = 1024
+hi = 8192
+why = "the map renderer's width, which its one call (0x004c8e2b, scenario_start_up in civ3/game/start_up.cpp) passes as the scenario's screen_width: the run's, 1024..8192 (scenario|screen_width)"
+
+["map_renderer_init:s3"]
+lo = 768
+hi = 8192
+why = "the map renderer's height, which its one call (0x004c8e2b, scenario_start_up in civ3/game/start_up.cpp) passes as the scenario's screen_height: the run's, 768..8192 (scenario|screen_height)"
 
 ["g:map_zoomed"]
 lo = 0

@@ -477,7 +477,7 @@ CIV3_HAND_WRITTEN(strcmp);
 	         version.title());"#, r#"version.description());"#, 1)]), fails: true },
     Plant { name: "scenario_write_techs", bug: r#"writes the terrains' array"#, code: File("game/biq/scenario_writer.cpp", &[(r#"s.techs().addr, elem_size<Tech>"#, r#"s.terrains().addr, elem_size<Tech>"#, 1)]), fails: true },
     Plant { name: "scenario_write_tiles", bug: r#"writes one tile more"#, code: File("game/biq/scenario_writer.cpp", &[(r#"i < int32_t{map.tile_count()}; ++i)"#, r#"i <= int32_t{map.tile_count()}; ++i)"#, 1)]), fails: true },
-    Plant { name: "scenario_write_continents", bug: r#"counts the landmasses by their indexes alone"#, code: File("game/biq/scenario_writer.cpp", &[(r#"count_at(c), static_cast<uint32_t>(continent_count(map))"#, r#"count_at(c), static_cast<uint32_t>(map.unknown_228() - map.unknown_224() + 1)"#, 1)]), fails: true },
+    Plant { name: "scenario_write_continents", bug: r#"counts the landmasses by their indexes alone"#, code: File("game/biq/scenario_writer.cpp", &[(r#"count_at(c), static_cast<uint32_t>(continent_count(map))"#, r#"count_at(c), static_cast<uint32_t>(map.landmasses().last().get() - map.landmasses().free_count().get() + 1)"#, 1)]), fails: true },
     // The scenario in a saved game.
     Plant { name: "scenario_record_write", bug: r#"saves the data over the record"#, code: File("game/biq/saved_scenario.cpp", &[(r#"gaddr<uint8_t>(bytes.addr + n)"#, r#"gaddr<uint8_t>(bytes.addr)"#, 1)]), fails: true },
     Plant { name: "scenario_record_read", bug: r#"keeps the rules' kind of a short record"#, code: File("game/biq/saved_scenario.cpp", &[(r#"		keep = false;

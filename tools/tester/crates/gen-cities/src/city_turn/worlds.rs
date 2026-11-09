@@ -480,7 +480,7 @@ pub fn diplomacy_world(cx: &mut Cx) -> R<()> {
     if let Some(&at) = cx.places.get("map_landmass_count") {
         let by_count = cx.rng.random() < 0.5;
         cx.st.write_le(at, if by_count { landmasses } else { 0 }, 2);
-        // Or as its lowest and highest index, the lowest 0 in every game (map.h, unknown_224).
+        // Or as its lowest and highest index, the lowest 0 in every game (map.h, landmasses.free_count).
         cx.st.write32(cx.places["map_landmass_low"], 0);
         cx.st.write32(cx.places["map_landmass_high"], landmasses - 1);
     }

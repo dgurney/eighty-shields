@@ -322,7 +322,7 @@ fn site_map(rng: &mut Random, lay: &mut Layout, st: &mut State, guests: &Guests,
     data.put_u32(MAP_SEED, seed);
     data.put_u32(MAP_WRAP, wrap | rng.choice(&[0, 4]));
     data.put_u32(MAP_CONTINENTS, continents);
-    // The landmasses' indices from 0 (map.h's unknown_224, 0 in every game) to the last;
+    // The landmasses' indices from 0 (map.h's landmasses.free_count, 0 in every game) to the last;
     // the count, or where that is 0 the last less the first plus one.
     data.put_u32(MAP_LOW, 0);
     data.put_u32(MAP_HIGH, CONTINENTS - 1);
