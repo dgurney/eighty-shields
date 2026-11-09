@@ -1301,6 +1301,31 @@ lo = 1
 hi = 31
 why = "a player's index: the game has 32 players (civ3/include/civ3/game/player.h, the players array at 0x00a52e98), and the diplomacy screen's other party in a game of 32 may be any civilization but the barbarians (0)"
 
+["kind:leader-art-who"]
+lo = 1
+hi = 31
+why = "whose head a load asks for: the diplomacy screen's other party, a player (diplomacy_form_do_diplomacy, 0x00506d5c: any of the 32 but the barbarians, 0), or the player setup's chosen civilization, a RACE record below the scenario's count (player_setup_load_art, front_end.cpp; 0x00583a16), of which the section's reader takes 32 at most (biq/civilization.h's most)"
+
+["leader_art_rest_frame:s0"]
+lo = 0
+hi = 2147483647
+why = "its one call (0x004c866d) passes the frames less one times a percent of 4 to 96 over 100 (0x004c8632 to 0x004c866c), the frames being the product of the FLC header's two words of its rows and their frames (0x004c82d5), which the file gives unchecked"
+
+["leader_art_set_low:s0"]
+lo = -5
+hi = 2147483647
+why = "its one call (0x004c8688) passes 5 less than the frame leader_art_rest_frame just returned (0x004c8672 to 0x004c867b), which is 0 or more for the frame it is given"
+
+["leader_art_set_high:s0"]
+lo = 5
+hi = 2147483647
+why = "its one call (0x004c8699) passes 5 more than the frame leader_art_rest_frame returned (0x004c868d to 0x004c8696), which is 0 or more"
+
+["leader_art_draw:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "the time of the last drawing, a tick count: timeGetTime's as the screens store it (diplomacy_form_do_diplomacy's form+0xef0) or as leader_art_draw returned it (0x004c843f), any dword as the count wraps"
+
 ["kind:move-player"]
 lo = -1
 hi = 31
