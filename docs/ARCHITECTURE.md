@@ -1047,7 +1047,9 @@ functions and sites of the game's exe.
   alliance too), retirement among them, the setup screens, the Civilopedia,
   the advisors and the end-of-game screens of a new game (`menus`), and the
   main screen's controls that the others don't use: a unit's button, the
-  status panel, a tile's info and the upgrade of all units (`interface`). It hashes the game's autosaves too, and the Hall of Fame's high
+  status panel, a tile's info and the upgrade of all units (`interface`), and the
+  advisors' controls, each screen's scroll bars, tabs, context menus and word
+  (`advisors`, `domesticadvisor`, `moreadvisors`). It hashes the game's autosaves too, and the Hall of Fame's high
   scores and the campaigns' record that a session leaves, from empty files that hide
   the install's. The sessions are defined in `tools/tests/golden-sessions.txt`;
   `civ3-tester golden --sessions=<session>,...` plays only those, and `golden list`

@@ -897,3 +897,57 @@ aisdi += ;key b;wait idle;move 642 450;wait idle;click 642 450;wait idle
 aisdi += ;click 603 246;key RETURN;wait idle;hash;key shift+RETURN;wait idle
 aisdi += $(returns 3);wait 2000;wait idle$(returns 2);hash;quit
 session aisdi 3 save=saves/rome_air_missile_sdi.SAV script=$aisdi
+
+# advisors: every advisor's controls in a late game of Persia's (#276). The
+# domestic advisor's scroll bar, sort headers, citizens, sliders and word; the
+# trade advisor's scroll bar, a resource's tooltip and Civilopedia entry and a
+# partner; the military advisor's two scroll bars, both views, its context
+# menus and the player it compares; the foreign advisor's tabs, check boxes
+# and leaders; the cultural advisor's scroll bar, cities, eye and map; the
+# science advisor's eras and a research goal; the wonders' scroll bar; the
+# demographics, the spaceship and the victory status; a turn ends.
+advisors = $load;hash
+advisors += ;key F1;wait idle;click 964 330;wait idle;click 964 690;wait idle;click 964 500;wait idle
+advisors += ;click 135 262;wait idle;click 265 262;wait idle;click 310 262;wait idle;click 345 262
+advisors += ;wait idle;click 405 262;wait idle;click 457 262;wait idle;click 500 262;wait idle
+advisors += ;click 542 262;wait idle;click 727 262;wait idle;click 918 262;wait idle;click 620 330
+advisors += ;wait idle;click 640 330;wait idle;click 610 690;wait idle;hash;key ESCAPE;wait idle;key F2
+advisors += ;wait idle;click 250 349;wait idle;click 250 660;wait idle;click 250 500;wait idle
+advisors += ;click 160 140;wait idle;click 160 200;wait idle;click 110 372;wait idle;click 610 385
+advisors += ;wait idle;click 695 380;wait idle;hash;key ESCAPE;wait idle;key F3;wait idle;click 79 359
+advisors += ;wait idle;click 79 635;wait idle;click 79 500;wait idle;click 205 327;wait idle
+advisors += ;click 650 327;wait idle;click 157 327;wait idle;click 612 327;wait idle;click 200 380 right
+advisors += ;wait idle;click 220 400;wait idle;click 653 274;wait idle;click 165 735;wait idle
+advisors += ;click 300 735;wait idle;click 230 200;wait idle;click 670 160;wait idle;click 750 270
+advisors += ;wait idle;hash;key ESCAPE;wait idle;key F4;wait idle;click 415 155;wait idle;click 910 300
+advisors += ;wait idle;click 845 300;wait idle;click 752 339;wait idle;click 752 372;wait idle
+advisors += ;click 752 405;wait idle;click 778 300;wait idle;click 752 405;wait idle;click 772 544
+advisors += ;wait idle;click 945 544;wait idle;click 240 575 right;wait idle;click 985 228;wait idle
+advisors += ;key ESCAPE;wait idle;hash;key ESCAPE;wait idle;key F5;wait idle;click 99 327;wait idle
+advisors += ;click 99 668;wait idle;click 99 500;wait idle;click 150 372;wait idle;click 927 265
+advisors += ;wait idle;key ESCAPE;wait idle;click 200 150;wait idle;click 750 325;wait idle;hash
+advisors += ;key ESCAPE;wait idle;key F6;wait idle;click 292 745;wait idle;click 650 745;wait idle
+advisors += ;click 150 115;wait idle;click 660 110;wait idle;hash;key ESCAPE;wait idle;key F7;wait idle
+advisors += ;click 918 110;wait idle;click 918 693;wait idle;click 918 400;wait idle;click 290 200
+advisors += ;wait idle;click 420 145;wait idle;key ESCAPE;wait idle;hash;key ESCAPE;wait idle;key F11
+advisors += ;wait idle;hash;key ESCAPE;wait idle;key F10;wait idle;click 888 389;wait idle;key ESCAPE
+advisors += ;wait idle;hash;key ESCAPE;wait idle;key F8;wait idle;hash;key ESCAPE;wait idle
+advisors += $turn$(returns 12);hash;quit
+session advisors 12 save=saves/xerxes_espionage.SAV script=$advisors
+
+# domesticadvisor: the domestic advisor's sliders, whose new rates lead the
+# next turn elsewhere, and its word.
+domesticadvisor = $load;hash;key F1;wait idle;click 650 142;wait idle;click 740 118;wait idle;click 740 132;wait idle;click 567 118;wait idle;click 985 228;wait idle
+domesticadvisor += ;mouse down 650 92;wait idle;mouse up 700 92;wait idle;click 690 92;wait idle
+domesticadvisor += ;click 740 115;wait idle;click 618 142;wait idle;click 680 196;wait idle;hash
+domesticadvisor += ;key ESCAPE;wait idle;hash;quit
+session domesticadvisor 3 autosaves=0 save=saves/xerxes_espionage.SAV script=$domesticadvisor
+
+# moreadvisors: the foreign, military and trade advisors of a game with more
+# civilizations than the foreign advisor's eight places.
+moreadvisors = $load;hash
+moreadvisors += ;key F4;wait idle;click 240 240;wait idle;click 845 300;wait idle;click 910 300;wait idle;hash;key ESCAPE;wait idle
+moreadvisors += ;key F3;wait idle;click 700 160;wait idle;click 960 300;wait idle;click 79 635;wait idle;hash;key ESCAPE;wait idle
+moreadvisors += ;key F2;wait idle;click 250 660;wait idle;click 300 600;wait idle;hash;key ESCAPE;wait idle
+moreadvisors += ;quit
+session moreadvisors 4 autosaves=0 save=saves/benchmark_civ3complete.SAV script=$moreadvisors

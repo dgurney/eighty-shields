@@ -516,7 +516,17 @@ entries = ["main_screen_key_down", "main_screen_issue_command", "main_gui_button
 vtables = [[0x0066a508, 73], [0x0066b3b0, 5], [0x0066b3c4, 5], [0x0066b3d8, 92], [0x0066b22c, 5],
            [0x0066b240, 92], [0x0066b558, 5], [0x0066b570, 92], [0x00667364, 5], [0x00667378, 108],
            [0x00668a2c, 5], [0x00668a40, 108], [0x0066d010, 5], [0x0066d028, 108], [0x00668bf4, 5],
-           [0x00668c08, 92], [0x00670378, 5], [0x00670390, 92]]
+           [0x00668c08, 92], [0x00670378, 5], [0x00670390, 92],
+           # The advisors' screens (#276), each pair as its constructor installs
+           # it: the container, the advisors' base class, culture, demographics,
+           # domestic, espionage, foreign, military, science, the spaceship, the
+           # tech tree, trade and the wonders.
+           [0x006688a0, 5], [0x006688b8, 92], [0x0066bd4c, 5], [0x0066bd60, 99], [0x0066bbac, 5],
+           [0x0066bbc0, 99], [0x0066bef8, 5], [0x0066bf10, 92], [0x0066c258, 5], [0x0066c270, 99],
+           [0x0066c5cc, 5], [0x0066c5e0, 92], [0x0066c91c, 5], [0x0066c930, 99], [0x0066df38, 5],
+           [0x0066df50, 99], [0x0066ec28, 5], [0x0066ec40, 99], [0x0066ee34, 5], [0x0066ee48, 92],
+           [0x0066f408, 5], [0x0066f420, 99], [0x0066f73c, 5], [0x0066f750, 99], [0x0066ff80, 5],
+           [0x0066ff98, 92]]
 # The main screen's constructor and its static constructor, the main GUI's
 # status panel and unit and tile box, the tutorial, the production menu
 # and the map renderer's constructor.
