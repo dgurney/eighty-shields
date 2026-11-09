@@ -189,6 +189,8 @@ impl Build {
                         "-Wall",
                         "-Wextra",
                         "-ffunction-sections",
+                        // Room at each entry for a planted bug's jump, whatever the compiler merges or inlines.
+                        "-fpatchable-function-entry=14",
                         "-DCIV3_TESTER",
                         "-I",
                         self.root.join("civ3/include").to_str().unwrap(),

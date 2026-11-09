@@ -81,7 +81,7 @@ fn repo_root() -> PathBuf {
     }
 }
 
-pub fn default_build_dir(root: &Path) -> PathBuf {
+fn default_build_dir(root: &Path) -> PathBuf {
     use sha2::{Digest, Sha256};
     let cache = std::env::var_os("XDG_CACHE_HOME").map_or_else(|| PathBuf::from(std::env::var_os("HOME").expect("HOME")).join(".cache"), PathBuf::from);
     let real = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_owned());
@@ -89,7 +89,7 @@ pub fn default_build_dir(root: &Path) -> PathBuf {
     cache.join("civ3-difftest").join(format!("{}-{tag}", real.file_name().unwrap().to_str().unwrap())).join("tester")
 }
 
-pub fn parse_args(argv: &[String], root: &Path) -> Args {
+fn parse_args(argv: &[String], root: &Path) -> Args {
     let default_game = std::env::var_os("CIV3_DIR").map_or_else(|| root.join("game_gog"), PathBuf::from);
     let mut a = Args {
         game: default_game,
@@ -196,13 +196,13 @@ pub fn parse_args(argv: &[String], root: &Path) -> Args {
     a
 }
 
-pub fn die(msg: &str) -> ! {
+fn die(msg: &str) -> ! {
     eprintln!("{msg}");
     std::process::exit(2)
 }
 
 /// Rejects expensive tracing before waiting for the lock or compiling.
-pub fn check_tracing(a: &Args) {
+fn check_tracing(a: &Args) {
     if a.long {
         return;
     }
@@ -217,18 +217,18 @@ pub fn check_tracing(a: &Args) {
 }
 
 /// The time of each part of a run, as it goes.
-pub struct Phases {
+struct Phases {
     last: Instant,
     start: Instant,
 }
 
 impl Phases {
-    pub fn new() -> Self {
+    fn new() -> Self {
         let now = Instant::now();
         Phases { last: now, start: now }
     }
 
-    pub fn done(&mut self, what: &str) {
+    fn done(&mut self, what: &str) {
         let now = Instant::now();
         eprintln!("{what} in {:.1}s", (now - self.last).as_secs_f64());
         self.last = now;
@@ -255,7 +255,7 @@ fn main() {
     }
 }
 
-pub fn pool(jobs: usize) -> rayon::ThreadPool {
+fn pool(jobs: usize) -> rayon::ThreadPool {
     rayon::ThreadPoolBuilder::new().num_threads(jobs.max(1)).build().expect("the recompiler's threads")
 }
 
@@ -341,8 +341,8 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
         defines: a.defines.clone(),
         cxx: std::env::var("CXX").unwrap_or_else(|_| "g++".to_owned()),
     };
-    let rounds = selfcheck_only.then(|| selfcheck::Rounds::new(&root, &modules(), &tests, &suite.waits.lock().unwrap()));
-    let planted: Vec<String> = rounds.as_ref().map_or_else(Vec::new, |r| r.sources());
+    let rounds = if selfcheck_only { selfcheck::Rounds::new(&root, &modules(), &tests, &suite.waits.lock().unwrap()) } else { selfcheck::Rounds::none() };
+    let planted = rounds.sources();
     let hand = cxx::HandWritten {
         names: hand_names.clone(),
         named,
@@ -371,7 +371,7 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
         work::KeepSpecs { dir: build_dir.clone(), filter: (!re.is_empty()).then(|| civ3_gen::regex::Regex::new(re)), layout }
     });
     let work_list: Vec<usize> = if selfcheck_only { Vec::new() } else { tests.iter().filter(|t| t.variant_of.is_none()).map(|t| t.tid).collect() };
-    let planted_runs = rounds.as_ref().map_or_else(Vec::new, |r| r.runs(&tests));
+    let planted_runs = rounds.runs(&tests);
     let slot_count = tests.len() + planted_runs.iter().map(|r| 1 + tests[r.test].variants.len()).sum::<usize>();
     let plan = work::Plan {
         tests: &tests,
@@ -402,8 +402,8 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
             unsafe { libc::dlclose(opened) };
         }
         opened = cxx::open(&compiled.so, !planted.is_empty());
-        let mut patches = rounds.is_some().then(|| selfcheck::patch::Patches::load(&compiled.so, opened, &compiled.plants));
-        if rounds.is_some() {
+        let mut patches = selfcheck::patch::Patches::load(&compiled.so, opened, &compiled.plants);
+        if selfcheck_only {
             phases.done("opened the planted bugs");
         }
         let shared = work::Shared::new(slot_count, a.jobs);
@@ -431,7 +431,7 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
         );
         phases.done("ran");
         if selfcheck_only {
-            let bad = rounds.as_ref().unwrap().report(&plan.planted, &shared, &tests) + selfcheck::bookkeeping(&a, &root, &build_dir, &mut phases);
+            let bad = rounds.report(&plan.planted, &shared, &tests) + selfcheck::bookkeeping(&a, &root, &build_dir, &mut phases);
             eprintln!("{:.1}s in all", phases.start.elapsed().as_secs_f64());
             return (bad != 0) as i32;
         }

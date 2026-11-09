@@ -457,14 +457,12 @@ pub struct KeepSpecs {
     pub layout: Vec<String>,
 }
 
-fn worker(plan: &Plan, patches: &mut Option<Patches>, shared: &Shared, index: usize, start: Instant) {
+fn worker(plan: &Plan, patches: &mut Patches, shared: &Shared, index: usize, start: Instant) {
     let control = shared.control();
     let slot = &control.workers[index];
     // The driver's sink, and what this loop adds to it between tests.
     let sink = Box::into_raw(Box::new(ShmSink { arena: shared.arenas[index], at: 0, used: &slot.used, slots: shared.slots, reported: plan.tests.len() as u32 }));
-    if let Some(p) = patches {
-        p.writable();
-    }
+    patches.writable();
     driver::setup(
         Layout {
             code_base: plan.code_base,
@@ -487,7 +485,7 @@ fn worker(plan: &Plan, patches: &mut Option<Patches>, shared: &Shared, index: us
             (plan.work[k], None)
         } else {
             let planted = plan.planted[k - plan.work.len()];
-            patches.as_mut().unwrap().select(planted.plant);
+            patches.select(planted.plant);
             (planted.test, Some(planted))
         };
         let t = &plan.tests[test];
@@ -583,7 +581,7 @@ fn tail(fd: i32) -> String {
 }
 
 /// Forks the workers and waits for them. An error names the test a failed one ran.
-pub fn run(plan: &Plan, patches: &mut Option<Patches>, shared: &Shared, workers: usize) -> Result<(), String> {
+pub fn run(plan: &Plan, patches: &mut Patches, shared: &Shared, workers: usize) -> Result<(), String> {
     let mut pids = Vec::with_capacity(workers);
     let mut stderrs = Vec::with_capacity(workers);
     let start = Instant::now();

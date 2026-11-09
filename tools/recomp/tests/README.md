@@ -1320,6 +1320,17 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
 ## Unit tests
 
 ```sh
+cd tools/tester
+cargo test --offline --workspace
+```
+
+covers the recompiler's (`crates/recomp/tests/unit.rs`) and the tester's own: its
+generators' copies of switch tables, the states' bytes and draws, the checks of
+overrides.toml, of kinds, real values, answers and invariants. The answers' tests run
+code on the CPU, built with GNU `as` and `ld`. The Python's, which remain until the port
+of the generators is done:
+
+```sh
 .venv/bin/python -m recomp.tests.unit
 ```
 

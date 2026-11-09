@@ -119,8 +119,8 @@ with random `c.rflags`, and bugs planted in the tail-jump publishes (all,
 or only those at conditional tail jumps), in passing flag returns on to
 tail-jump targets, in revisiting a function's callers when its entry flags
 change, or in counting a callee's entry flags as read by its call fail 40,
-28, 78, 16 and 14 of the 158 flag-passing tests (`python -m
-recomp.tests.selfcheck` plants all but the fourth).
+28, 78, 16 and 14 of the 158 flag-passing tests (`civ3-tester
+selfcheck` plants all but the fourth).
 The funcs suite now includes the 230 functions whose call trees have tail
 jumps (219 tail jumps and 12 conditional ones in their lifted code).
 
@@ -254,7 +254,7 @@ arguments (13 over element ranges, and jgl's Huffman table builder) get
 them in every state (`gen_funcs.RELATED_INPUTS`), and the reserve states of
 the others get arguments in the shape of element ranges.
 
-**Static checks** (`python -m recomp.tests.assumptions`): game code that
+**Static checks** (`civ3-tester assumptions`): game code that
 returns through a stack slot other than the one its caller's `call` wrote,
 functions that read flags on entry and consumers of undefined flags (with
 the recompiler's own flag liveness, `emit.analyze_flags`, so flags read
@@ -619,7 +619,7 @@ while `expm1` carries the rounding error of `x * ln 2` into the sum.
 
 ## Game code and the design assumptions
 
-From `python -m recomp.tests.assumptions` and the function tests:
+From `civ3-tester assumptions` and the function tests:
 
 - **A function that returns to its caller's caller.** jgl's CRT `exp()`
   helper 0x1005952e (called from 0x100593e1) pops its own return address for

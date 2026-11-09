@@ -86,13 +86,21 @@ fn address(handle: *mut libc::c_void, name: &str) -> usize {
 
 /// The C++ library's own templates are the same code wherever they are compiled.
 fn is_library(name: &str) -> bool {
-    ["_ZNSt", "_ZNKSt", "_ZSt", "_ZNSa", "_ZNSaIc"].iter().any(|p| name.starts_with(p))
+    ["_ZNSt", "_ZNKSt", "_ZSt", "_ZNSa"].iter().any(|p| name.starts_with(p))
 }
 
 impl Patches {
+    /// For a run with no planted bugs.
+    pub fn none() -> Patches {
+        Patches { patches: Vec::new(), first_page: 0, end_page: 0, current: 0 }
+    }
+
     /// Opens the planted objects and works out what each writes over `common`, which
     /// is open at `handle`. Before the workers fork, as all of them need it.
     pub fn load(common: &Path, handle: *mut libc::c_void, plants: &[std::path::PathBuf]) -> Patches {
+        if plants.is_empty() {
+            return Patches::none();
+        }
         let symbols = functions(common);
         let bias = {
             let (name, symbol) = symbols.iter().find(|(n, _)| n.starts_with("civ3_")).expect("the common build's functions");

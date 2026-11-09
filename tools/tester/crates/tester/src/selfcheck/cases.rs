@@ -4,6 +4,7 @@
 //! rebuilt when a header they include changes, the fill check, and that the flag-passing
 //! edge cases catch lifter bugs planted in them.
 
+use super::patch::Patches;
 use super::report;
 use crate::cxx::{self, HandWritten, Job};
 use crate::work::{self, Results, Shared, TestSlot};
@@ -344,7 +345,7 @@ impl Builder {
             planted: Vec::new(),
         };
         let shared = Shared::new(tests.len(), self.jobs);
-        work::run(&plan, &mut None, &shared, self.jobs).unwrap_or_else(|e| crate::die(&e));
+        work::run(&plan, &mut Patches::none(), &shared, self.jobs).unwrap_or_else(|e| crate::die(&e));
         let mut results = Results::default();
         for k in 0..self.jobs {
             work::read_arena(shared.arena(k), &mut results);

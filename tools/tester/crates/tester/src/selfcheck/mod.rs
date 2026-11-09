@@ -135,6 +135,11 @@ pub struct Rounds {
 }
 
 impl Rounds {
+    /// For a run with no planted bugs.
+    pub fn none() -> Rounds {
+        Rounds { bugs: Vec::new(), rounds: Vec::new() }
+    }
+
     pub fn new(root: &Path, modules: &[Module], tests: &[Test], waits: &[(String, Waited)]) -> Rounds {
         let groups = Groups::new(root, modules);
         let made: HashSet<&str> = tests.iter().map(|t| t.group.as_str()).collect();
