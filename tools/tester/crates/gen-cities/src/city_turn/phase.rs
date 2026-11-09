@@ -1096,8 +1096,10 @@ pub fn money(cx: &mut Cx, q: &CityQuery, k: i64, player: i64) -> R<()> {
     if let Some(&labels) = cx.places.get("text_labels") {
         let texts = place(cx, b"turns\0")?;
         let words: Vec<i64> = (0..LABELS_AROUND / 4).map(|_| texts + cx.rng.choice(&[0, 0, 4, 5])).collect();
-        let at = place(cx, &le_words(words))?;
-        cx.st.write32(labels, at - LABELS_FIRST);
+        // The table's room from its start, so that its address is one in the region.
+        let table = cx.lay.place(cx.rng, LABELS_FIRST + LABELS_AROUND, 0)?;
+        cx.st.write(table + LABELS_FIRST, &le_words(words));
+        cx.st.write32(labels, table);
     }
     // The game's popup, as its person's choice of research uses it: as far as its flag at 0x1590 that it shows no
     // image (Popup::no_image_at, 0 or 1), which decides whether the picture is the popup's; its picture's field at

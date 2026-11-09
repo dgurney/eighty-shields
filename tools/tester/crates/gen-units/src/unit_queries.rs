@@ -219,6 +219,8 @@ pub const PLAYER_BY_STRATEGY: i64 = 0x108;
 pub const PLAYER_GOLDEN_AGE_END: i64 = 0x3C;
 pub const PLAYER_MOBILIZED: i64 = 0xA4;
 pub const GAME_RANDOM_STATE: i64 = 0x5C;
+// A state of the game's generator whose next step gives 1/32768, so that the next draw below that limit is 0.
+pub const GAME_RANDOM_DRAWS_ZERO: i64 = 0xE7DCA683;
 pub const PLAYER_RACE_FIELD: i64 = 0x20;
 pub const PLAYER_FLAGS: i64 = 0x40;
 // The sea's terrain (map.h's Map::Terrain), on its own base.
@@ -1772,6 +1774,14 @@ fn weighted_edge(rng: &mut Random, edge: Option<usize>, weights: &[f64]) -> usiz
 pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
     let base = k.base;
     let v = match base {
+        "query-unit" if cx.ctx.function == "unit_containing_army" => {
+            // A unit in a container mostly, as the game's callers ask (a defender at fight.cpp's walk of a tile,
+            // bombard.cpp's, city_capture.cpp's): the container an army's where the world's unit is one.
+            let u = make_world(cx, edge)?;
+            let q = query(cx.ctx).clone();
+            let held: Vec<i64> = q.stack.iter().copied().filter(|s| q.ids.iter().any(|(_, id)| *id == read32(cx.st, s + UNIT_CONTAINER))).collect();
+            if held.is_empty() || cx.rng.random() < 0.3 { u } else { cx.rng.choice(&held) }
+        }
         "query-unit" | "battle-unit" => make_world(cx, edge)?,
         "query-bombarder" => {
             // A unit that bombards a defender's attacker: one with a bombard strength, as the game's pick

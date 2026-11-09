@@ -46,6 +46,8 @@ use std::sync::LazyLock;
 
 // The unit types' fields that the commands read (biq/unit_type.h).
 pub const TYPE_SIZE: i64 = 0x138;
+// The ability (civ3/game/unit_moves.cpp).
+const AMPHIBIOUS: i64 = 6;
 pub const TYPE_RANGE: i64 = 0x64;
 pub const TYPE_ACTIONS: i64 = 0xA8;
 pub const TYPE_BASE: i64 = 0xA0;
@@ -448,7 +450,17 @@ pub fn popup_form(cx: &mut Cx) -> Result<(), GenError> {
 pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
     let base = k.base;
     let v = match base {
-        "command-unit" => make_world(cx, edge)?,
+        "command-unit" => {
+            let u = make_world(cx, edge)?;
+            if cx.ctx.function == "unit_can_stealth_attack" && cx.rng.random() < 0.5 {
+                // Amphibious, which lets a land unit on water strike at land.
+                let r = *cx.ctx.get::<UnitRules>().expect("a command's world");
+                let at = r.types + TYPE_SIZE * read32(cx.st, u + uq::UNIT_TYPE) + uq::TYPE_ABILITIES;
+                let abilities = read32(cx.st, at) | 1 << AMPHIBIOUS;
+                cx.st.write32(at, abilities);
+            }
+            u
+        }
         "type-action" => {
             // The actions its five calls ask about.
             match edge {

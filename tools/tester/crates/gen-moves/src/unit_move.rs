@@ -421,6 +421,7 @@ struct Buildings(Vec<(&'static str, Vec<i64>)>);
 struct Work(i64);
 struct JobTile;
 struct Flags(i64);
+struct ChosenCity(i64);
 struct Found(i64);
 struct Capture {
     taker: i64,
@@ -1253,7 +1254,7 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         let terrain = read32(cx.st, tile + TILE_TERRAIN);
         cx.st.write32(tile + TILE_TERRAIN, terrain & !0xFF00 | JUNGLE << 12 | 2 << 8);
         if cx.rng.randrange_to(2) != 0 {
-            cx.st.write32(cx.places["game"] + uq::GAME_RANDOM_STATE, 0xE7DCA683);
+            cx.st.write32(cx.places["game"] + uq::GAME_RANDOM_STATE, uq::GAME_RANDOM_DRAWS_ZERO);
         }
     }
     if function == "unit_site_unclaimed" {
@@ -3353,6 +3354,7 @@ pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
             let any = cx.rng.choice(&cities);
             let city = [cities[0], any][e];
             invariants::register(cx.st, "city", city);
+            cx.ctx.set(ChosenCity(city));
             return Ok(city);
         }
         "move-tile" => {
@@ -3484,6 +3486,28 @@ pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
     }
 }
 
+/// A tile next to the city that its worker can work: land of its owner's without a city, as what a city asks of
+/// a tile of its area first (city_instruct_worker, civ3/game/ai_workers.cpp), which a tile around the unit
+/// rarely is.
+fn worker_tile(cx: &mut Cx, m: &WorldMap) -> Option<(i64, i64)> {
+    let city = cx.ctx.get::<ChosenCity>().expect("a worker's city before its tile").0;
+    let at = read32(cx.st, city + CITY_X);
+    let (x, y) = (at & 0xFFFF, at >> 16);
+    let near: Vec<(i64, i64)> = neighbours(x, y).into_iter().filter(|(x, y)| on_map(m, *x, *y)).collect();
+    if near.is_empty() {
+        return None;
+    }
+    let (tx, ty) = cx.rng.choice(&near);
+    let tile = uq::tile_of(m, tx, ty);
+    let owner = read_bytes(cx.st, city + CITY_OWNER, 1)[0];
+    cx.st.write(tile + TILE_TERRITORY, &[owner]);
+    w16(cx.st, tile + uq::TILE_CITY, -1);
+    let terrain = read32(cx.st, tile + TILE_TERRAIN);
+    let land = cx.rng.randrange_to(11);
+    cx.st.write32(tile + TILE_TERRAIN, terrain & !0xFF00 | land << 12 | (if land < 4 { land } else { 2 }) << 8);
+    Some((tx, ty))
+}
+
 fn move_x(cx: &mut Cx, q: &Query, m: &WorldMap, edge: Option<usize>) -> R<i64> {
     let e = edge.unwrap_or_else(|| pick(cx.rng, &[12.0, 3.0, 1.0, 1.0, 3.0]));
     let cities_now = city_query(cx.ctx);
@@ -3500,6 +3524,7 @@ fn move_x(cx: &mut Cx, q: &Query, m: &WorldMap, edge: Option<usize>) -> R<i64> {
     let any_x = cx.rng.randrange_to(m.width);
     let any_y = cx.rng.randrange_to(m.height);
     let (x, y) = [close, here, none, (any_x, any_y), (cities_now.x, cities_now.y)][e];
+    let (x, y) = if cx.ctx.function == "city_instruct_worker" && cx.rng.random() < 0.7 { worker_tile(cx, m).unwrap_or((x, y)) } else { (x, y) };
     cx.ctx.set(MoveTo(x, y));
     if cx.ctx.function == "unit_capture_units" && on_map(m, q.x, q.y) && cx.rng.random() < 0.75 {
         let mut victims = Vec::new();

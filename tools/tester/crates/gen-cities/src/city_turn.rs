@@ -560,6 +560,11 @@ pub fn city_turn(cx: &mut Cx, a: i64, capital_edge: bool, most: i64, n: i64, typ
     cx.st.write32(a + cq::CITY_CITIZENS, (last_citizen(&data) + 1).max(1));
     let pollution = cx.rng.choice(&[0, 0, 1, 3, 7, 12]);
     cx.st.write32(a + CITY_POLLUTION, pollution);
+    // A city that makes pollution meets its draw now and then, which is one in a hundred a point otherwise
+    // (city_spawn_pollution).
+    if cx.ctx.function == "city_spawn_pollution" && pollution != 0 && cx.rng.random() < 0.6 {
+        cx.st.write32(cx.places["game"] + uq::GAME_RANDOM_STATE, uq::GAME_RANDOM_DRAWS_ZERO);
+    }
     // Its buildings' entries: of one not built none (year 0, no player, no culture), else the year it was
     // built in, its builder and the culture it has earned; and its culture income and culture by player,
     // small as a game's.
@@ -1156,6 +1161,11 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
                 value_world(cx)?;
             }
             negotiations_world(cx)?;
+            // The AI's treaties hang on a draw of one in its chance, which comes in half of these states rather
+            // than now and then.
+            if cx.ctx.function == "player_propose_treaties" && cx.rng.random() < 0.5 {
+                cx.st.write32(cx.places["game"] + uq::GAME_RANDOM_STATE, uq::GAME_RANDOM_DRAWS_ZERO);
+            }
             if base != "trader-screen" {
                 return int(player);
             }
@@ -1333,7 +1343,10 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             let texts = place(cx, b"turns\0Victory\0")?;
             let (first, end) = if base == "end-labels" { (LABELS_FIRST, END_LABELS) } else { (0, TURN_LABELS) };
             let words: Vec<i64> = (0..(end - first) / 4).map(|_| texts + cx.rng.choice(&[0, 6])).collect();
-            int(place(cx, &le_words(words))? - first)
+            // The whole table's room, so that its address is one in the region; the labels before `first` go unread.
+            let table = cx.lay.place(cx.rng, end, 0)?;
+            cx.st.write(table + first, &le_words(words));
+            int(table)
         }
         "turn-panels" => {
             let mut words: Vec<i64> = (0..TURN_PANEL_SLOTS).map(|_| cx.rng.getrandbits(32)).collect();
