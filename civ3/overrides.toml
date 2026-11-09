@@ -359,6 +359,8 @@ city_form = { address = 0x00740a00 }
 city_form_open = { address = 0x007423cd, size = 1 }
 zoom_to_city = { address = 0x009c34e4, size = 1 }
 civilopedia = { address = 0x009e85f0 }
+# The civilopedia entries' icons, by entry, a table of the heap [guess].
+wonder_icons = { address = 0x009f1768 }
 # Its art (civilopedia_show): the pictures of its eight backgrounds and of
 # their cover-ups (tables of pointers to their paths), the sections' bars
 # (17 paths of 0x40 bytes), the arrows, the description box and the
@@ -535,9 +537,13 @@ research_screen_state = { address = 0x00cc3658 }
 # The techs' pictures (tech_picture's object), and the advisors' screens
 # (advisors_open's).
 tech_pictures = { address = 0x00c91cf0 }
+# The page the science advisor shows, which picks its background [guess].
+science_advisor_page = { address = 0x00c92fd4 }
 advisors = { address = 0x009afd98 }
 # Set when an advisor's screen closed, for the map view's next redraw [guess].
 advisors_redraw = { address = 0x00a281c4 }
+# The sound of the advisors' close button.
+advisors_close_sound = { address = 0x00a50b94 }
 picker_vtable = { address = 0x00669064 }
 # The engine's three static check box sprites (civ3/engine/radio_sprites.cpp),
 # 0x2c bytes each.
@@ -1851,6 +1857,8 @@ screen_width = { address = 0x009c7338 }
 screen_height = { address = 0x009c733c }
 ok_button_sprites = { address = 0x00b3e210, size = 0x84 }
 close_button_sprites = { address = 0x00b3e8e0, size = 0x84 }
+# The demographics screen's exit button's.
+demographics_exit_sprites = { address = 0x00b3e638, size = 0x84 }
 str_campaign_background = { address = 0x006860a8, size = 27 }
 str_campaign_buttons = { address = 0x0068608c, size = 26 }
 str_high_scores = { address = 0x0072bd9c, size = 16 }
@@ -5342,6 +5350,169 @@ args = ["ecx=advisors-form"]
 returns = "eax"
 level = "native"
 
+[advisors_key]
+address = 0x0049d330
+args = ["ecx=advisors-window", "span:0,255", "only-of:0xd,0x1b,0x41,0x70,0x71,0x72,0x73,0x74,0x75,0x76,0x77,0x78,0x79,0x7a,0x7b"]
+level = "native"
+
+[advisors_mouse_down]
+address = 0x0049d640
+args = ["ecx=advisors-window", "tab-x", "tab-y"]
+globals = { advisors_redraw = "bool", screen_width = "one-of:1024,1280" }
+returns = "none"
+level = "native"
+
+[advisors_mouse_move]
+address = 0x0049d7d0
+args = ["ecx=advisors-window", "tab-x", "tab-y"]
+globals = { screen_width = "one-of:1024,1280" }
+returns = "none"
+level = "native"
+
+[advisors_mouse_up]
+address = 0x0049d850
+args = ["ecx=advisors-window", "tab-x", "tab-y"]
+globals = { screen_width = "one-of:1024,1280" }
+returns = "none"
+level = "native"
+
+[advisors_draw]
+address = 0x0049d8d0
+args = ["ecx=advisors-window"]
+globals = { screen_player = "one-of:0,1,2", science_advisor_page = "only-of:0,1,2,3" }
+returns = "none"
+level = "native"
+
+[advisors_hover_tabs]
+address = 0x0049e430
+args = ["ecx=advisors-window", "tab-x", "tab-y"]
+globals = { language = "only-of:0,0,0,4" }
+returns = "al"
+level = "native"
+
+[advisors_button]
+address = 0x0049e7b0
+args = ["ecx=advisors-window", "one-of:0,1,2"]
+returns = "none"
+level = "native"
+
+[advisors_pass_on]
+address = 0x0049e7e0
+args = ["ecx=advisors-window", "span:0,10", "span:0,10", "span:0,10"]
+returns = "none"
+level = "native"
+
+[advisors_close]
+address = 0x0049e860
+args = ["ecx=advisors-window"]
+globals = { advisors_redraw = "bool" }
+returns = "none"
+level = "native"
+
+[advisors_destruct]
+address = 0x0049ca70
+args = ["ecx=advisors-window"]
+returns = "none"
+level = "native"
+
+[advisors_delete]
+address = 0x0049dfa0
+args = ["ecx=advisors-window", "one-of:0,1"]
+level = "native"
+
+[advisors_surface_delete]
+address = 0x0049e820
+args = ["ecx=advisors-surface", "one-of:0,1"]
+level = "native"
+
+[advisors_map_view_destruct]
+address = 0x00578000
+recompiled = true
+
+[advisor_click]
+address = 0x0049dfc0
+args = ["ecx=advisor-self", "box-x", "box-y"]
+returns = "none"
+keeps.registers = ["dh", "edx[16:31]"]
+level = "native"
+
+[advisor_mouse_move]
+address = 0x0049e050
+args = ["ecx=advisor-self", "box-x", "box-y"]
+returns = "none"
+level = "native"
+
+[advisor_draw]
+address = 0x0049e0f0
+args = ["ecx=advisor-self"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4", text_labels = "label-table" }
+returns = "none"
+level = "native"
+
+[advisor_poll]
+address = 0x0049e350
+args = ["ecx=advisor-self"]
+level = "native"
+
+[advisor_poll_jump]
+address = 0x004fca40
+args = ["ecx=advisor-self"]
+level = "native"
+
+[advisor_shows_itself]
+address = 0x004fc6b0
+args = ["ecx=advisor-self"]
+returns = "al"
+level = "native"
+
+[advisor_reset]
+address = 0x004fc710
+args = ["ecx=advisor-self"]
+returns = "none"
+level = "native"
+
+[advisor_delete]
+address = 0x004fc790
+args = ["ecx=advisor-self", "one-of:0,1"]
+level = "native"
+
+[advisor_surface_delete]
+address = 0x004fc4b0
+args = ["ecx=advisor-surface", "one-of:0,1"]
+level = "native"
+
+[advisor_destruct]
+address = 0x004fc730
+recompiled = true
+
+[advisor_may_close]
+address = 0x004fc6a0
+args = ["ecx=advisor-self"]
+returns = "al"
+level = "native"
+
+[slot_answers_yes]
+address = 0x00575f90
+args = ["ecx=advisor-self"]
+returns = "al"
+level = "native"
+
+[slot_answers_no]
+address = 0x005f4470
+args = ["ecx=advisor-self"]
+returns = "al"
+level = "native"
+
+[screen_no_advisor]
+address = 0x0052bce0
+args = ["ecx=advisor-self"]
+level = "native"
+
+[advisor_word]
+address = 0x0042b2f0
+args = ["ecx=advisor-words", "only-of:0,1,2,3,4,5,6"]
+level = "native"
+
 [advisors_refresh]
 address = 0x0049d240
 args = ["ecx=advisors-form"]
@@ -6849,6 +7020,173 @@ recompiled = true
 address = 0x0058c7d0
 recompiled = true
 
+[demographics_key]
+address = 0x004fd2d0
+args = ["ecx=demographics-self", "span:0,255", "only-of:0xd,0x1b,0x41,0x70,0x75,0x79,0x7a"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+level = "native"
+
+[demographics_button]
+address = 0x00500760
+args = ["ecx=demographics-self", "one-of:0,1"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "none"
+level = "native"
+
+[demographics_delete]
+address = 0x004fcd40
+args = ["ecx=demographics-self", "one-of:0,1"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+level = "native"
+
+[demographics_surface_delete]
+address = 0x005007a0
+args = ["ecx=demographics-surface", "one-of:0,1"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+level = "native"
+
+[demographics_destruct]
+address = 0x004fcd60
+recompiled = true
+
+[demographics_draw_headings]
+address = 0x004fcdf0
+args = ["ecx=demographics-self"]
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "object:jgl_is_rgb565@0xb4", text_labels = "label-table" }
+returns = "none"
+level = "native"
+
+[demographics_draw_cities]
+address = 0x004fd530
+args = ["ecx=demographics-self"]
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[demographics_draw_statistics]
+address = 0x004feef0
+args = ["ecx=demographics-self"]
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[demographics_draw]
+address = 0x004fd270
+args = ["ecx=demographics-self"]
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "object:jgl_is_rgb565@0xb4", text_labels = "label-table" }
+returns = "none"
+level = "native"
+
+[demographics_reckon]
+address = 0x004fdb00
+args = ["ecx=demographics-self"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "none"
+level = "native"
+
+[demographics_approval]
+address = 0x004fdc10
+args = ["ecx=demographics-self", "buffer:4"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "st0"
+level = "native"
+
+[demographics_population]
+address = 0x004fdd70
+args = ["ecx=demographics-self", "buffer:4"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "st0"
+level = "native"
+
+[demographics_gnp]
+address = 0x004fdee0
+args = ["ecx=demographics-self", "buffer:4"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "st0"
+level = "native"
+
+[demographics_goods]
+address = 0x004fdfa0
+args = ["ecx=demographics-self", "buffer:4"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "st0"
+level = "native"
+
+[demographics_land]
+address = 0x004fe080
+args = ["ecx=demographics-self", "buffer:4"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "st0"
+level = "native"
+
+[demographics_literacy]
+address = 0x004fe170
+args = ["ecx=demographics-self", "buffer:4"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "st0"
+level = "native"
+
+[demographics_disease]
+address = 0x004fe4a0
+args = ["ecx=demographics-self", "buffer:4"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "st0"
+level = "native"
+
+[demographics_pollution]
+address = 0x004fe650
+args = ["ecx=demographics-self", "buffer:4"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "st0"
+level = "native"
+
+[demographics_life_expectancy]
+address = 0x004fe750
+args = ["ecx=demographics-self", "buffer:4"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "st0"
+level = "native"
+
+[demographics_family_size]
+address = 0x004fe9d0
+args = ["ecx=demographics-self", "buffer:4"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "st0"
+level = "native"
+
+[demographics_military]
+address = 0x004feb00
+args = ["ecx=demographics-self", "buffer:4"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "st0"
+level = "native"
+
+[demographics_income]
+address = 0x004fec60
+args = ["ecx=demographics-self", "buffer:4"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "st0"
+level = "native"
+
+[demographics_productivity]
+address = 0x004fee10
+args = ["ecx=demographics-self", "buffer:4"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "st0"
+level = "native"
+
+[player_gnp]
+address = 0x0055d690
+recompiled = true
+
+[city_draw_framed]
+address = 0x004bfbf0
+recompiled = true
+
+[text_fit_in_width]
+address = 0x005cda40
+recompiled = true
+
 [demographics_show]
 address = 0x004fd030
 recompiled = true
@@ -8015,7 +8353,10 @@ recompiled = true
 
 [advisors_open]
 address = 0x0049d070
-recompiled = true
+args = ["ecx=advisors-window", "only-of:0,1,2,3,4,5"]
+globals = { advisors_redraw = "bool", multiplayer_state = "only-of:0", jgl = "object:jgl_hwnd@0x20" }
+returns = "none"
+level = "native"
 
 # What a new tech does: the cities' tiles and builds it changes; whether
 # the player enters the next era (and counts it up); the new era's techs,
@@ -16793,6 +17134,51 @@ address = 0x005ac900
 args = ["ecx=advisor-form"]
 globals = { labels_file = "image:strings", str_trade_advisor = "image", str_trade_advisor_buttons = "image" }
 returns = "al"
+level = "native"
+
+[science_advisor_click]
+address = 0x005a2a20
+args = ["ecx=advisor-self", "box-x", "box-y"]
+returns = "none"
+level = "native"
+
+[science_advisor_key]
+address = 0x005a2a30
+args = ["ecx=science-self", "span:0,255", "only-of:0x25,0x27,0x64,0x66,0x26,0x41,0x65"]
+level = "native"
+
+[science_advisor_button]
+address = 0x005a2bb0
+args = ["ecx=science-self", "one-of:0,1,2"]
+returns = "none"
+level = "native"
+
+[science_advisor_reset]
+address = 0x005a2c50
+args = ["ecx=science-self"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[science_advisor_delete]
+address = 0x005a3180
+args = ["ecx=science-self", "one-of:0,1"]
+level = "native"
+
+[science_advisor_surface_delete]
+address = 0x005a31a0
+args = ["ecx=science-surface", "one-of:0,1"]
+level = "native"
+
+[science_advisor_destruct]
+address = 0x005a29a0
+recompiled = true
+
+[science_advisor_draw]
+address = 0x005a31b0
+args = ["ecx=science-self"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4", text_labels = "label-table" }
+returns = "none"
 level = "native"
 
 [science_advisor_show]

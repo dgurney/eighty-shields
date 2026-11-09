@@ -321,6 +321,7 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("surface_draw_text_lines", count("the lines' height"));
     d.insert("surface_wrap", count("the lines the text wraps to"));
     d.insert("surface_text_width", count("a text's width in pixels"));
+    d.insert("surface_draw_wrapped_at", count("the y after the text (civ3/engine/text_flow.cpp)"));
     d.insert("font_text_width", count("a text's width in pixels, 0 without a font"));
     d.insert("surface_line_height", span(1, MOST, "a font's height: every font has one"));
     d.insert("window_contains", span(0, 1, "whether the point is in the window"));
@@ -549,7 +550,7 @@ pub fn returns() -> OrdMap<&'static str, Returns> {
 // The functions that give a C++ bool, 0 or 1 in al, of which their callers read al alone
 // (gen-config's registers.rs): their tests, flags and searches.
 const BOOLS: &[&str] = &[
-    "advisor_quip", "advisors_can_close", "animation_info_has", "campaign_chosen", "campaign_record_add",
+    "advisor_quip", "advisors_can_close", "advisors_hover_tabs", "animation_info_has", "campaign_chosen", "campaign_record_add",
     "campaign_record_all_won", "citizen_update_resistance", "city_can_conduct_espionage", "city_can_draft",
     "city_can_take_outside_shields", "city_can_teleport", "city_confirm_production_switch", "city_destroy_building",
     "city_draft", "city_draw_units", "city_form_draw_highlighted_yields", "city_form_hover_lists",
@@ -587,6 +588,8 @@ fn callback_returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("surface_width", span(0, 0x7fff, "a surface's width"));
     d.insert("surface_height", span(0, 0x7fff, "a surface's height"));
     d.insert("advisor_kind", span(0, 6, "one of the six advisors, or 6 for none (advisors.h)"));
+    d.insert("advisor_own_kind", span(0, 6, "one of the six advisors, or 6 for none (advisors.h)"));
+    d.insert("advisor_screen_key", span(0, 1, "whether the screen took the key, 0 or 1 (0x004fd2d0, 0x005a2a30)"));
     d.insert("tile_bool1", boolean("a tile's test of a player's (map.h's Tile slots)"));
     d.insert("tile_bool0", span(0, 1, "a tile's test, 0 or 1 (map.h's Tile slots)"));
     d.insert("tile_overlays_any", span(-(1 << 0x1f), MOST,

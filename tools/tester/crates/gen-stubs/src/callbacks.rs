@@ -54,6 +54,11 @@ fn callbacks_0(t: &mut Tables) {
     t.callback("surface_height", g(0, rl(&["ret"])).this());
     // The advisor an advisor's screen names (its slot 0x170, advisors.h).
     t.callback("advisor_kind", g(0, rl(&["ret"])).this());
+    // The same, as a screen's class gives it: the same at each call, which the draw of its word relies
+    // on (it takes no word for 6), from where gen-ui's advisor-self puts it.
+    t.callback("advisor_own_kind", g(0, l(&["mov eax, dword ptr [ecx+0x5bc]", "ret"])).this());
+    // A screen's key (its slot 0x8c), whose result the form reads whole.
+    t.callback("advisor_screen_key", g(2, rl(&["ret 8"])).this());
     // A tile's methods of random results, by their results (map.h's Tile
     // slots), for the tests of a tile of random bytes: a bool of a player's
     // and of its own, a dword of flags (its features, its overlays as a

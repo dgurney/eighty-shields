@@ -628,7 +628,8 @@ fn game_stubs_0_6(t: &mut Tables) {
     t.game("game_wonder_built", g(1, rl(&["ret 4"])).this().game());
     t.game("city_wonder_lost", g(0, rl(&["ret"])).this().game());
     t.game("building_text_kind", g(1, rl(&["ret"])).game());
-    t.game("civilopedia_link", g(2, rl(&["ret 8"])).this().game());
+    // An entry's index, below 1024: the game has fewer, and the demographics screen reads a table by it.
+    t.game("civilopedia_link", g(2, rl(&["and eax, 0x3ff", "ret 8"])).this().game());
     t.game("text_param_link", g(3, rl(&["ret"])).game());
     // The popup's constructor, which gives its name lists at 0x13e8 and
     // 0x1418 their vbtable, which the inline destructors read: a table in

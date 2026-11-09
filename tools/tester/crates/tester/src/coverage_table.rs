@@ -4,6 +4,16 @@ use super::Unreachable;
 
 pub static EXCEPTIONS: &[Unreachable] = &[
     Unreachable {
+        name: "demographics_draw",
+        blocks: &[0x004FD27F, 0x004FD298],
+        reason: "the null test of its `this` that the form's cast compiles to: it is called through the screen's vtable (0x0066bf68) on demographics_screen, never null",
+    },
+    Unreachable {
+        name: "advisors_draw",
+        blocks: &[0x0049D918, 0x0049D956, 0x0049D963, 0x0049D967, 0x0049D976, 0x0049D98F, 0x0049D997, 0x0049D9B0],
+        reason: "the tiled background of a screen past the six: the form's current screen (0x2510) is set only to 0 (0x0049df72, 0x004fb912), to 4 (0x0051fda8), to F1 to F6's and a tab's 0 to 5 (0x0049d330, 0x0049d640), and to advisors_open's argument, which every call passes as 0 to 5 (0x004e0a96 to 0x004e0b1d, constants; 0x00555d91, a stored index it tests below 6)",
+    },
+    Unreachable {
         name: "surface_draw_text_centered",
         blocks: &[0x005FF0EE, 0x005FF123, 0x005FF145],
         reason: "its 68 direct calls pass a text they measured first (repne scasb) and its strlen, or less (the text flows' wrapped lines, the with-font adapters' own callers' strlen): the text is never null and the count never above the text's length (the two strlen-is-less paths)",

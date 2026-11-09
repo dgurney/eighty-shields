@@ -2,48 +2,294 @@
 
 #include "civ3/ui/advisors_form.h"
 
+#include <cstring>
+#include <string>
+#include <string_view>
+
+#include "civ3/crt/runtime.h"
+#include "civ3/game/player.h"
 #include "civ3/override.h"
+#include "civ3/ui/context_menu.h"
 
 CIV3_RECOMPILED(mp_poll);
+CIV3_RECOMPILED(play_sound_effect);
+CIV3_RECOMPILED(sound_play);
+CIV3_RECOMPILED(sprite_draw);
+CIV3_RECOMPILED(font_get);
+CIV3_RECOMPILED(surface_set_font);
+CIV3_RECOMPILED(surface_text_width);
+CIV3_RECOMPILED(close_popups);
+CIV3_RECOMPILED(button_destruct_members);
+CIV3_RECOMPILED(button_base_destruct);
+CIV3_RECOMPILED(popup_part_destruct);
+CIV3_RECOMPILED(advisors_map_view_destruct);
+CIV3_HAND_WRITTEN(window_shown);
+CIV3_HAND_WRITTEN(window_from_screen);
+CIV3_HAND_WRITTEN(window_invalidate);
+CIV3_HAND_WRITTEN(window_show_tip);
+CIV3_HAND_WRITTEN(tooltip_hide);
+CIV3_HAND_WRITTEN(sounds_on);
+CIV3_HAND_WRITTEN(play_named_sound);
+CIV3_HAND_WRITTEN(is_multiplayer);
 
 namespace civ3::ui {
 
 namespace {
 
-using F = AdvisorsFormFields;
+using F = AdvisorsForm;
 
-uint32_t current(rc::Cpu& c, Form self) { return rc::rd32(c.mem, self.addr + F::current); }
+constexpr int32_t tab_count = 6, tab_first_y = 0xf2, tab_height = 0x3e, tab_x = 4, tab_width = 0x40;
+constexpr uint32_t tab_sprites = 3;
+constexpr int32_t no_tab = -1;
 
-uint32_t screen(rc::Cpu& c, Form self) {
-	return rc::rd32(c.mem, self.addr + F::screens + current(c, self) * 4);
+uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
+
+uint32_t screen(rc::Cpu&, F self) { return self.screens()[u32(self.current())]; }
+
+bool shown(rc::Cpu& c, uint32_t window) { return call_method(c, civ3_window_shown, window) != 0; }
+
+int32_t tab_y(int32_t tab) { return tab_first_y + tab * tab_height; }
+
+int32_t tab_at(int32_t x, int32_t y) {
+	for (int32_t k = 0; k < tab_count; ++k)
+		if (x >= tab_x && x <= tab_x + tab_width && y >= tab_y(k) && y <= tab_y(k) + tab_height) return k;
+	return no_tab;
 }
 
-} // namespace
-
-void advisors_refresh(rc::Cpu& c, Form self) {
-	if (!screen(c, self)) return;
-	direct<window_refresh>(c, self);
-	if (static_cast<uint8_t>(call_virtual(c, screen(c, self), F::shows_itself)))
-		call_virtual(c, screen(c, self), Window::open, {0});
-	if (current(c, self) != 5) return;
-	direct<window_refresh>(c, self);
-	call_virtual(c, screen(c, self), Window::refresh);
-}
-
-bool advisors_can_close(rc::Cpu& c, Form self) {
-	if (const uint32_t shown = screen(c, self)) {
-		if (!static_cast<uint8_t>(call_virtual(c, shown, F::can_close))) return false;
+// The two below are advisors_can_close and advisors_refresh as the compiler
+// inlined them in most callers, which the tester's stubs of those two don't
+// stand for.
+bool leave_screen(rc::Cpu& c, F self) {
+	if (const uint32_t s = screen(c, self)) {
+		if (!static_cast<uint8_t>(call_virtual(c, s, F::can_close))) return false;
 		call_virtual(c, screen(c, self), Window::close);
 		rc::wr8(c.mem, globals::advisors_redraw, 1);
 	}
 	return true;
 }
 
-int32_t advisors_poll(rc::Cpu& c, Form self) {
+void refresh_screen(rc::Cpu& c, F self) {
+	if (!screen(c, self)) return;
+	direct<window_refresh>(c, self.form());
+	if (static_cast<uint8_t>(call_virtual(c, screen(c, self), F::shows_itself)))
+		call_virtual(c, screen(c, self), Window::open, {0});
+	if (self.current() != 5) return;
+	direct<window_refresh>(c, self.form());
+	call_virtual(c, screen(c, self), Window::refresh);
+}
+
+// The screen chosen, where it is another and the one shown may close.
+void choose(rc::Cpu& c, F self, int32_t which) {
+	if (which >= 8 || which == self.current() || !leave_screen(c, self)) return;
+	self.current() = which;
+	if (!shown(c, self.addr)) return;
+	call_virtual(c, self.addr, Window::refresh);
+	refresh_screen(c, self);
+}
+
+// A mouse event sent on to the screen, where `test`, its x or y, is on the
+// form: at a large screen's, the form's coordinates are the screen's.
+void pass_mouse(rc::Cpu& c, F self, uint32_t slot, int32_t test, int32_t x, int32_t y) {
+	const uint32_t s = screen(c, self);
+	if (!s || test < 0) return;
+	if (static_cast<int32_t>(rc::rd32(c.mem, globals::screen_width)) <= 0x400) {
+		constexpr uint32_t depth = 8;
+		const uint32_t x_at = c.esp - 4, y_at = c.esp - 8;
+		rc::wr32(c.mem, x_at, u32(x));
+		rc::wr32(c.mem, y_at, u32(y));
+		method_at(c, depth, civ3_window_from_screen, s, {x_at, y_at});
+		x = static_cast<int32_t>(rc::rd32(c.mem, x_at));
+		y = static_cast<int32_t>(rc::rd32(c.mem, y_at));
+	}
+	call_virtual(c, screen(c, self), slot, {u32(x), u32(y)});
+}
+
+// A tab's sprite, of the three.
+uint32_t tab_sprite(F self, int32_t tab, uint32_t which) {
+	return self.addr + F::tabs + u32(tab) * tab_sprites * F::sprite_size + which * F::sprite_size;
+}
+
+} // namespace
+
+void advisors_refresh(rc::Cpu& c, F self) { refresh_screen(c, self); }
+
+bool advisors_can_close(rc::Cpu& c, F self) { return leave_screen(c, self); }
+
+int32_t advisors_poll(rc::Cpu& c, F self) {
 	call(c, civ3_mp_poll, {});
-	const uint32_t shown = screen(c, self);
-	if (shown && current(c, self) != 6) call_virtual(c, shown, F::poll);
+	const uint32_t s = screen(c, self);
+	if (s && self.current() != 6) call_virtual(c, s, F::poll);
 	return 1;
+}
+
+int32_t advisors_key(rc::Cpu& c, F self, int32_t character, int32_t key) {
+	if (const uint32_t s = screen(c, self))
+		if (call_virtual(c, s, F::key, {u32(character), u32(key)})) return 1;
+	constexpr int32_t f1 = 0x70, f6 = 0x75, f7 = 0x76, f11 = 0x7a;
+	if (key == 0xd || key == 0x1b) {
+		call(c, civ3_play_sound_effect, {0x15});
+		call_virtual(c, self.addr, Window::close);
+		direct<window_refresh>(c, Form(c, globals::message_log));
+		return 1;
+	}
+	if (key >= f7 && key <= f11) {
+		call_virtual(c, self.addr, Window::close);
+		self.key_after() = key;
+		return 1;
+	}
+	if (key < f1 || key > f6) return 1;
+	const int32_t tab = key - f1;
+	if (tab == self.current()) return 1;
+	// F3, F4 and F5 call advisors_can_close; the others have it inlined.
+	const bool may = tab >= 2 && tab <= 4 ? direct<advisors_can_close>(c, self) : leave_screen(c, self);
+	if (!may) return 1;
+	self.current() = tab;
+	if (shown(c, self.addr)) {
+		call_virtual(c, self.addr, Window::refresh);
+		direct<advisors_refresh>(c, self);
+	}
+	return 1;
+}
+
+void advisors_mouse_down(rc::Cpu& c, F self, int32_t x, int32_t y) {
+	call(c, civ3_tooltip_hide);
+	const int32_t tab = tab_at(x, y);
+	if (tab != no_tab) choose(c, self, tab);
+	pass_mouse(c, self, F::mouse_down, y, x, y);
+}
+
+void advisors_mouse_move(rc::Cpu& c, F self, int32_t x, int32_t y) {
+	direct<advisors_hover_tabs>(c, self, x, y);
+	pass_mouse(c, self, F::mouse_move, x, x, y);
+}
+
+void advisors_mouse_up(rc::Cpu& c, F self, int32_t x, int32_t y) { pass_mouse(c, self, F::mouse_up, x, x, y); }
+
+bool advisors_hover_tabs(rc::Cpu& c, F self, int32_t x, int32_t y) {
+	// The tooltip's rectangle and text, on the stack as the callees read
+	// them; the calls go below them.
+	constexpr uint32_t depth = 0x138;
+	const uint32_t text = c.esp - 0x104, rect = c.esp - 0x124;
+	const uint32_t surface = self.addr + Form::surface_at;
+	const auto draw_tab = [&](int32_t tab, uint32_t which) {
+		method_at(c, depth, civ3_sprite_draw, tab_sprite(self, tab, which), {surface, u32(tab_x), u32(tab_y(tab)), 0});
+	};
+	const int32_t tab = tab_at(x, y);
+	const int32_t last = self.hovered();
+	if (tab == no_tab) {
+		if (last != no_tab) {
+			draw_tab(last, last == self.current() ? 2 : 0);
+			call_at(c, depth, civ3_tooltip_hide);
+		}
+		self.hovered() = no_tab;
+		return false;
+	}
+	if (tab == last) return true;
+	if (last != no_tab && last != self.current()) draw_tab(last, 0);
+	if (tab != self.current()) draw_tab(tab, 1);
+	// The name and the word after it, which reads the other way in the
+	// install's language 4, from the form of the global's own.
+	const uint32_t names = globals::advisors + offsetof(AdvisorsFormLayout, tab_names);
+	const std::string_view name = ptr(c, names + u32(tab) * 0x104), word = ptr(c, names + 6 * 0x104);
+	std::string tip;
+	if (rc::rd32(c.mem, globals::language) == 4)
+		tip.append(" ").append(word).append(":  ").append(name);
+	else
+		tip.append(name).append(" ").append(word);
+	std::memcpy(ptr(c, text), tip.c_str(), tip.size() + 1);
+	method_at(c, depth, civ3_surface_set_font, surface, {call_at(c, depth, civ3_font_get, {0xc, 0, 0}), 0, 0, 0});
+	const uint32_t width = method_at(c, depth, civ3_surface_text_width, surface, {text});
+	const uint32_t tip_at = self.addr + offsetof(AdvisorsFormLayout, tip);
+	copy_str(c, tip_at, text);
+	rc::wr32(c.mem, rect, 0x42);
+	rc::wr32(c.mem, rect + 4, u32(y));
+	rc::wr32(c.mem, rect + 8, width + 0x42);
+	rc::wr32(c.mem, rect + 12, u32(y) + 0xe);
+	method_at(c, depth, civ3_window_invalidate, self.addr, {rect});
+	method_at(c, depth, civ3_window_show_tip, self.addr, {tip_at, rect});
+	if (call_at(c, depth, civ3_sounds_on)) call_at(c, depth, civ3_play_named_sound, {globals::str_mouseoverleft});
+	self.hovered() = tab;
+	return true;
+}
+
+void advisors_draw(rc::Cpu& c, F self) {
+	const uint32_t surface = self.addr + Form::surface_at;
+	// One of the six, as nothing sets it to the others (advisors_open's callers).
+	const int32_t current = self.current();
+	// The science advisor's background by the page it shows.
+	const uint32_t background = current == 5 ? rc::rd32(c.mem, globals::science_advisor_page) + 5 : u32(current);
+	call_method(c, civ3_sprite_draw, self.addr + F::backgrounds + background * F::sprite_size, {surface, 0, 0, 0});
+	const int32_t era = player(c, static_cast<int32_t>(rc::rd32(c.mem, globals::screen_player))).era();
+	const uint32_t picture = u32((era + current * 4) * 4 + self.mood());
+	call_method(c, civ3_sprite_draw, self.addr + F::pictures + picture * F::sprite_size, {surface, 0x352, 0, 0});
+	for (int32_t tab = 0; tab < tab_count; ++tab)
+		call_method(c, civ3_sprite_draw, tab_sprite(self, tab, self.current() == tab ? 2 : 0),
+		            {surface, u32(tab_x), u32(tab_y(tab)), 0});
+	const uint32_t s = screen(c, self);
+	if (s && shown(c, s)) call_virtual(c, screen(c, self), Window::refresh);
+}
+
+void advisors_button(rc::Cpu& c, F self, int32_t id) {
+	if (id) return;
+	call_method(c, civ3_sound_play, globals::advisors_close_sound);
+	call_virtual(c, self.addr, Window::close);
+	direct<window_refresh>(c, Form(c, globals::message_log));
+}
+
+void advisors_pass_on(rc::Cpu& c, F self, uint32_t a, uint32_t b, uint32_t d) {
+	const uint32_t s = screen(c, self);
+	if (s && shown(c, s)) call_virtual(c, screen(c, self), F::passed_on, {a, b, d});
+}
+
+void advisors_close(rc::Cpu& c, F self) {
+	if (!shown(c, self.addr) || !leave_screen(c, self)) return;
+	call_virtual(c, self.addr, Window::end_modal);
+	direct<window_close>(c, Window(c, self.addr));
+}
+
+void advisors_open(rc::Cpu& c, F self, int32_t which) {
+	if (static_cast<uint8_t>(call(c, civ3_is_multiplayer)) && shown(c, globals::menu_bar))
+		direct<window_dismiss>(c, Window(c, globals::menu_bar));
+	choose(c, self, which);
+	if (shown(c, self.addr)) return;
+	self.key_after() = 0;
+	direct<window_open>(c, Window(c, self.addr), 0u);
+	refresh_screen(c, self);
+	call(c, civ3_close_popups, {0});
+	call_virtual(c, self.addr, Window::run, {0, 0, 0});
+	if (const int32_t key = self.key_after()) {
+		const uint32_t window = call_virtual(c, rc::rd32(c.mem, globals::jgl), 0x20);
+		call_import(c, imports::PostMessageA, {window, 0x100, u32(key), 0});
+		self.key_after() = 0;
+	}
+}
+
+void advisors_destruct(rc::Cpu& c, F self) {
+	const auto sprites = [&](uint32_t at, int32_t count) {
+		direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>(self.addr + at), F::sprite_size, count,
+		                                           entries::sprite_destruct);
+	};
+	call_method(c, civ3_advisors_map_view_destruct, self.addr + F::map_view);
+	sprites(F::pictures, 0x60);
+	const Form button(c, self.addr + F::close_button);
+	button.window().vtable() = globals::button_vtable;
+	button.surface().vtable() = globals::button_part_vtable;
+	call_method(c, civ3_button_destruct_members, button.addr);
+	call_method(c, civ3_button_base_destruct, button.addr);
+	sprites(F::close_sprites, 3);
+	sprites(F::tabs, 0x12);
+	sprites(F::backgrounds, 0xa);
+	call_method(c, civ3_popup_part_destruct, self.addr);
+}
+
+F advisors_delete(rc::Cpu& c, F self, uint32_t flags) {
+	direct<advisors_destruct>(c, self);
+	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
+	return self;
+}
+
+F advisors_surface_delete(rc::Cpu& c, uint32_t surface, uint32_t flags) {
+	return direct<advisors_delete>(c, F(c, surface - Form::surface_at), flags);
 }
 
 } // namespace civ3::ui
@@ -51,3 +297,16 @@ int32_t advisors_poll(rc::Cpu& c, Form self) {
 CIV3_ADAPTER(advisors_refresh, civ3::ui::advisors_refresh);
 CIV3_ADAPTER(advisors_can_close, civ3::ui::advisors_can_close);
 CIV3_ADAPTER(advisors_poll, civ3::ui::advisors_poll);
+CIV3_ADAPTER(advisors_key, civ3::ui::advisors_key);
+CIV3_ADAPTER(advisors_mouse_down, civ3::ui::advisors_mouse_down);
+CIV3_ADAPTER(advisors_mouse_move, civ3::ui::advisors_mouse_move);
+CIV3_ADAPTER(advisors_mouse_up, civ3::ui::advisors_mouse_up);
+CIV3_ADAPTER(advisors_hover_tabs, civ3::ui::advisors_hover_tabs);
+CIV3_ADAPTER(advisors_draw, civ3::ui::advisors_draw);
+CIV3_ADAPTER(advisors_button, civ3::ui::advisors_button);
+CIV3_ADAPTER(advisors_pass_on, civ3::ui::advisors_pass_on);
+CIV3_ADAPTER(advisors_close, civ3::ui::advisors_close);
+CIV3_ADAPTER(advisors_open, civ3::ui::advisors_open);
+CIV3_ADAPTER(advisors_destruct, civ3::ui::advisors_destruct);
+CIV3_ADAPTER(advisors_delete, civ3::ui::advisors_delete);
+CIV3_ADAPTER(advisors_surface_delete, civ3::ui::advisors_surface_delete);
