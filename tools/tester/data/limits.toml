@@ -1477,9 +1477,9 @@ lo = -33333
 hi = 2147483647
 why = "the treasury's split that set_treasury (0x004c2350) draws: timeGetTime() % amount - 0x3039 for an amount above 0, else timeGetTime() % 0xd431 - 0x8235, so -0x8235 (-33333) at least, and below the amount"
 
-["players[]|unknown_11e4[]"]
+["players[]|hotseat_accepted[]"]
 values = [0, 1]
-why = "a byte per other player, 0 from the constructor (0x004c2fcc), that the diplomacy screen's handler (0x00507600, at 0x0050b506, 0x0050b5f0 and 0x0050b61c) toggles between 0 and 1 through 0x0051c940"
+why = "a byte per other player, 0 from the constructor (0x004c2fcc), that the diplomacy screen's click handler (0x00507600, at 0x0050b506, 0x0050b5f0 and 0x0050b61c) toggles between 0 and 1 through player_toggle_hotseat_accepted (0x0051c940)"
 
 ["cities[]|ctpg.losses"]
 lo = 0
