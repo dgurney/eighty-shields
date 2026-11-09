@@ -539,7 +539,7 @@ fn preferences(cx: &mut Cx, edge: Option<usize>, playlist: i64) -> R<i64> {
         let on = edge.is_none() && cx.rng.randrange_to(2) != 0 || matches!(edge, Some(1 | 3 | 5 | 7));
         cx.st.write(a, &d(if on { playlist } else { 0 }));
     }
-    if let Some(a) = cx.places.get("console_open").copied() {
+    if let Some(a) = cx.places.get("main_menu_shown").copied() {
         let open = cx.rng.randrange_to(2) as u8;
         cx.st.write(a, &[open]);
     }

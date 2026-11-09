@@ -1,7 +1,7 @@
 // The main menu over the title: its eleven items (the labels from
 // main_menu_items, "Play Last World" first, shown only where the new game
 // keeps a world seed), drawn on the title's buttons, and the pick of one.
-// game_start shows it (main_menu_choose, with console_open set, the main
+// game_start shows it (main_menu_choose, with main_menu_shown set, the main
 // screen's keys' and clicks' switch: Return picks the highlighted line,
 // Escape the last item, Up and Down move the line, a click the item under
 // the mouse) until a pick sets main_menu_choice.

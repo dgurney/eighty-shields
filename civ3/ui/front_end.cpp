@@ -723,7 +723,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 			rc::wr8(c.mem, globals::keys_off, 0);
 		} else {
 			rc::wr32(c.mem, globals::main_menu_choice, none);
-			rc::wr8(c.mem, globals::console_open, 1);
+			rc::wr8(c.mem, globals::main_menu_shown, 1);
 			rc::wr8(c.mem, globals::keys_off, 0);
 			if (settings.preferences() & 8) {
 				if (playing(credits_music)) fade(credits_music, 0x7d0);
@@ -732,7 +732,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 			}
 			call_at(c, depth, civ3_main_menu_choose);
 			choice = static_cast<int32_t>(rc::rd32(c.mem, globals::main_menu_choice));
-			rc::wr8(c.mem, globals::console_open, 0);
+			rc::wr8(c.mem, globals::main_menu_shown, 0);
 			if (choice < 0 || choice == 10) return end(1);
 		}
 		settings.top_menu() = choice;
@@ -814,9 +814,9 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 			again = load_scenario(c.esp - 0x2c10, globals::campaign_path, 0) || new_game(3);
 			break;
 		case 7:
-			rc::wr8(c.mem, globals::console_open, 1);
+			rc::wr8(c.mem, globals::main_menu_shown, 1);
 			method_at(c, depth, civ3_main_screen_hall_of_fame, screen);
-			rc::wr8(c.mem, globals::console_open, 0);
+			rc::wr8(c.mem, globals::main_menu_shown, 0);
 			again = true;
 			break;
 		case 8: {

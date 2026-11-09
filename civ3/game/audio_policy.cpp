@@ -397,7 +397,7 @@ CIV3_THISCALL(preferences_music, 2) {
 		civ3::call_method(c, civ3_sound_mixer_enable, g::sound_wave_manager, {0});
 		civ3::call_method(c, civ3_sound_mixer_set_volume, g::sound_wave_manager,
 		                  {0, preference_volume(c, g::music_volume, prefs)});
-		if (rc::rd8(c.mem, g::console_open)) civ3::call_method(c, civ3_sound_play, g::menu_music);
+		if (rc::rd8(c.mem, g::main_menu_shown)) civ3::call_method(c, civ3_sound_play, g::menu_music);
 		else {
 			if (!rd(c, g::map_music)) {
 				const uint32_t player = rd(c, g::screen_player);

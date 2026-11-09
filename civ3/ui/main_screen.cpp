@@ -1326,7 +1326,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 	call_at(c, depth, civ3_tooltip_hide);
 	method_at(c, depth, civ3_main_screen_timer_poll, self.addr + MainScreen::timer_at);
 	if (rc::rd32(c.mem, globals::quit_game)) return 1;
-	if (rc::rd8(c.mem, globals::console_open)) {
+	if (rc::rd8(c.mem, globals::main_menu_shown)) {
 		switch (key) {
 		case 0x0d: call_at(c, depth, civ3_main_menu_pick, {u32(self.main_menu_line())}); break;
 		case 0x26: {

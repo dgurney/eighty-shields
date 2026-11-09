@@ -1552,7 +1552,7 @@ why = "the screen shake's flag of its x, which each shake (0x004f0660) toggles b
 values = [0, 1]
 why = "the screen shake's flag of its y, which each shake (0x004f0660) toggles between 0 and 1 (0x004f076a)"
 
-["g:console_open"]
+["g:main_menu_shown"]
 values = [0, 1]
 why = "whether the main menu or its Hall of Fame is shown, which game_start sets to 1 and 0 around them (0x0054fa6d, 0x0054faad, 0x005504b3, 0x005504bf)"
 
