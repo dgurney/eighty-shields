@@ -37,6 +37,8 @@ pub struct Folds {
     frames: Vec<(u32, usize)>,
     /// The copy the block that runs is in and its frame's entry esp.
     copy: usize,
+    /// The copy before it, or NO_COPY.
+    last_copy: usize,
     copy_esp: u32,
     /// Whether that frame is the first, which the test's own code called.
     copy_outermost: bool,
@@ -84,6 +86,7 @@ impl Folds {
             dead_hi: 0,
             frames: Vec::new(),
             copy: NO_COPY,
+            last_copy: NO_COPY,
             copy_esp: 0,
             copy_outermost: false,
             copy_base: 0,
@@ -118,6 +121,7 @@ impl Folds {
         self.dead_hi = t.dead_hi;
         self.frames.clear();
         self.copy = NO_COPY;
+        self.last_copy = NO_COPY;
         self.copy_esp = 0;
         self.copy_outermost = false;
         (self.copy_base, self.copy_size, self.copy_entry) = (0, 0, 0);
@@ -262,7 +266,10 @@ impl Folds {
         let was = self.copy;
         let mut c = was;
         if c == NO_COPY || address.wrapping_sub(t.copies[c].base) >= t.copies[c].size {
-            c = copy_at(t, address);
+            // A return mostly goes back to the copy a call left.
+            let last = self.last_copy;
+            c = if last != NO_COPY && address.wrapping_sub(t.copies[last].base) < t.copies[last].size { last } else { copy_at(t, address) };
+            self.last_copy = was;
         }
 
         // A stub or callback entered from a running copy; the test's own

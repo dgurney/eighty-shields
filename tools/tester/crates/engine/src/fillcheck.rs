@@ -41,7 +41,8 @@ fn new_page() -> PageBytes {
 /// Copies of pages by address, in one buffer that a worker's states reuse.
 #[derive(Default)]
 struct PageStore {
-    at: HashMap<u32, u32>,
+    /// Sorted.
+    at: Vec<u32>,
     bytes: Vec<[u8; PAGE_SIZE]>,
 }
 
@@ -52,17 +53,19 @@ impl PageStore {
     }
 
     fn get(&self, page: u32) -> Option<&[u8; PAGE_SIZE]> {
-        self.at.get(&page).map(|k| &self.bytes[*k as usize])
+        self.at.binary_search(&page).ok().map(|k| &self.bytes[k])
     }
 
-    fn keep(&mut self, side: &Side, page: u32) {
-        self.at.insert(page, self.bytes.len() as u32);
-        self.bytes.reserve(1);
-        let n = self.bytes.len();
-        unsafe {
-            std::ptr::copy_nonoverlapping(side.at(page), self.bytes.as_mut_ptr().add(n).cast::<u8>(), PAGE_SIZE);
-            self.bytes.set_len(n + 1);
+    /// Copies these pages of `side`, sorted and each once.
+    fn keep(&mut self, side: &Side, pages: &[u32]) {
+        self.at.clear();
+        self.at.extend_from_slice(pages);
+        self.bytes.clear();
+        self.bytes.reserve(pages.len());
+        for (k, &page) in pages.iter().enumerate() {
+            unsafe { std::ptr::copy_nonoverlapping(side.at(page), self.bytes.as_mut_ptr().add(k).cast::<u8>(), PAGE_SIZE) };
         }
+        unsafe { self.bytes.set_len(pages.len()) };
     }
 }
 
@@ -88,16 +91,15 @@ impl FillRun {
     /// Before the run: what fill_regions left in `side`.
     pub fn begin(&mut self, seed: u64, side: &Side) {
         self.seed = seed;
-        self.start.clear();
         self.end.clear();
-        self.touched.clear();
         self.memory = std::ptr::null();
-        self.start.bytes.reserve(side.region_pages.len() + 2);
-        for &page in &side.region_pages {
-            self.start.keep(side, page);
-        }
-        self.start.keep(side, MAGIC);
-        self.start.keep(side, GDT);
+        self.touched.clear();
+        self.touched.extend_from_slice(&side.region_pages);
+        self.touched.extend([MAGIC, GDT]);
+        self.touched.sort_unstable();
+        self.touched.dedup();
+        self.start.keep(side, &self.touched);
+        self.touched.clear();
     }
 
     /// After the run, in the memory `begin` was given.
@@ -149,11 +151,7 @@ impl FillRun {
         if self.memory.is_null() {
             return;
         }
-        let side = unsafe { &*self.memory };
-        self.end.bytes.reserve(self.touched.len());
-        for &page in &self.touched {
-            self.end.keep(side, page);
-        }
+        self.end.keep(unsafe { &*self.memory }, &self.touched);
         self.memory = std::ptr::null();
     }
 
