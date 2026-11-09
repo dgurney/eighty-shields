@@ -5,8 +5,9 @@
 # configured with -DCIV3_SHADOW=ON, every one of whose hand-written calls
 # goes through the shadow check (civ3/state/shadow.cpp), with CIV3R_RANGES,
 # keeps each session's record as <out>/<session>.ranges and their hashes as
-# <out>/golden.hashes, and merges the records into
-# tools/tester/data/ranges.bin (or the file of --merged=).
+# <out>/golden.hashes, and adds the records to tools/tester/data/ranges.bin (or
+# writes them to the file of --merged=). It adds rather than replaces: a record is
+# a sample, and how many walks a session gets decides how much of it they see.
 #   tools/tests/ranges.sh <build> <out> [--sessions=<session>,...] [--merged=<file>]
 #
 # The walks of the game's state, which record its objects' fields, run at
@@ -43,6 +44,9 @@ CIV3_DIR=$CIV3_DIR RANGES_DIR=$out CIV3R_RANGES_PROBES=$out/probes.txt \
 	CIV3R_RANGES_EVERY=${CIV3R_RANGES_EVERY:-200000} CIV3R_RANGES_WALKS=${CIV3R_RANGES_WALKS:-200} \
 	"$repo/tools/tests/tool.sh" golden "${sessions[@]}" "$build" >"$out/golden.out"
 mv "$out/golden.out" "$out/golden.hashes"
+if ((${#merged[@]} == 0)); then
+	merged=(--onto "$repo/tools/tester/data/ranges.bin")
+fi
 "$repo/tools/tests/recomp.sh" ranges merge "${merged[@]}" "$out"/*.ranges
 exit
 }

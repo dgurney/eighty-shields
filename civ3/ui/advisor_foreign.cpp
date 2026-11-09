@@ -364,6 +364,9 @@ void foreign_advisor_draw_trade(rc::Cpu& c, uint32_t self) {
 void foreign_advisor_draw_leaders(rc::Cpu& c, uint32_t self) {
 	// The palette's buffer, where the original's frame has it; the calls go
 	// below it.
+	// Its entries leave bytes unset, which the art's palette folds into a
+	// checksum; with the buffer poisoned, the golden master's hashes and
+	// saves stay the same, so nothing reads that as a decision.
 	constexpr uint32_t depth = 0x314;
 	const uint32_t buffer = c.esp - 0x300, surface = self + Form::surface_at;
 	const auto draw = [&](uint32_t sprite, int32_t x, int32_t y) {

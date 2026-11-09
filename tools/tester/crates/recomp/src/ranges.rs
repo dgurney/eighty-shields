@@ -295,6 +295,136 @@ impl Record {
     }
 }
 
+/// Reads a record that `pack` wrote back as the lines of one session (`Record::add`), so
+/// that a new recording adds to it, and how many sessions it sums.
+fn unpack(data: &[u8]) -> Res<(String, u64)> {
+    use std::fmt::Write;
+    struct Reader<'a> {
+        data: &'a [u8],
+        at: usize,
+        strings: Vec<String>,
+    }
+    impl Reader<'_> {
+        fn byte(&mut self) -> Res<u8> {
+            let b = *self.data.get(self.at).ok_or_else(|| RecompileError("the record ends early".into()))?;
+            self.at += 1;
+            Ok(b)
+        }
+        fn u(&mut self) -> Res<u64> {
+            let (mut v, mut shift) = (0u64, 0);
+            loop {
+                let b = self.byte()?;
+                v |= u64::from(b & 0x7f) << shift;
+                if b < 0x80 {
+                    return Ok(v);
+                }
+                shift += 7;
+            }
+        }
+        fn s(&mut self) -> Res<i64> {
+            let v = self.u()?;
+            Ok((v >> 1) as i64 ^ -((v & 1) as i64))
+        }
+        fn string(&mut self) -> Res<String> {
+            let k = self.u()? as usize;
+            self.strings.get(k).cloned().ok_or_else(|| RecompileError(format!("no string {k} in the record")))
+        }
+        fn dims(&mut self) -> Res<String> {
+            let n = self.u()?;
+            let mut out = Vec::new();
+            for _ in 0..n {
+                let (stride, count) = (self.s()?, self.s()?);
+                out.push(format!("{stride}:{count}"));
+            }
+            Ok(if out.is_empty() { "-".to_owned() } else { out.join(",") })
+        }
+        fn values(&mut self) -> Res<String> {
+            let n = self.u()?;
+            if n == 0 {
+                return Ok("*".to_owned());
+            }
+            let mut out = Vec::new();
+            for _ in 1..n {
+                out.push(self.s()?.to_string());
+            }
+            Ok(if out.is_empty() { "-".to_owned() } else { out.join(",") })
+        }
+        fn bound(&mut self, float: bool) -> Res<String> {
+            if !float {
+                return Ok(self.s()?.to_string());
+            }
+            let mut b = [0; 8];
+            for x in &mut b {
+                *x = self.byte()?;
+            }
+            Ok(f64::from_le_bytes(b).to_string())
+        }
+    }
+    let body = data.strip_prefix(MAGIC).ok_or_else(|| RecompileError("that is no record".into()))?;
+    let mut r = Reader { data: body, at: 0, strings: Vec::new() };
+    for _ in 0..r.u()? {
+        let n = r.u()? as usize;
+        let text = r.data.get(r.at..r.at + n).ok_or_else(|| RecompileError("the record ends early".into()))?;
+        r.strings.push(String::from_utf8_lossy(text).into_owned());
+        r.at += n;
+    }
+    let mut out = String::new();
+    let _generated = r.string()?;
+    let (walks, calls, sessions) = (r.u()?, r.u()?, r.u()?);
+    writeln!(out, "record\t{walks}\t{calls}").unwrap();
+    for _ in 0..r.u()? {
+        let (key, parent) = (r.string()?, r.string()?);
+        let kind = r.byte()? as char;
+        let (addr, n, offset, size) = (r.s()?, r.u()?, r.s()?, r.s()?);
+        let dims = r.dims()?;
+        writeln!(out, "base\t{key}\t{kind}\t{parent}\t{addr}\t{size}\t{offset}\t{n}\t{dims}").unwrap();
+        for _ in 0..r.u()? {
+            let name = r.string()?;
+            let kind = r.byte()?;
+            let (size, offset, n) = (r.s()?, r.s()?, r.u()?);
+            let dims = r.dims()?;
+            let flags = r.byte()?;
+            let addresses = if flags & 1 != 0 { r.u()? } else { 0 };
+            let nulls = if flags & 2 != 0 { r.u()? } else { 0 };
+            let nans = if flags & 4 != 0 { r.u()? } else { 0 };
+            let lo = if flags & 8 != 0 { r.bound(flags & 64 != 0)? } else { "0".to_owned() };
+            let hi = if flags & 16 != 0 { r.bound(flags & 128 != 0)? } else { "0".to_owned() };
+            let values = if flags & 32 != 0 { r.values()? } else { "-".to_owned() };
+            let rest = match kind {
+                b'p' => nulls.to_string(),
+                b'f' => format!("{lo}\t{hi}\t{nans}"),
+                _ => format!("{addresses}\t{lo}\t{hi}\t{values}"),
+            };
+            writeln!(out, "field\t{name}\t{}\t{size}\t{offset}\t{dims}\t{n}\t{rest}", kind as char).unwrap();
+        }
+    }
+    for _ in 0..r.u()? {
+        let name = r.string()?;
+        let calls = r.u()?;
+        writeln!(out, "function\t{name}\t{calls}").unwrap();
+        for _ in 0..r.u()? {
+            let input = r.string()?;
+            let (n, nulls, pointers, scalars) = (r.u()?, r.u()?, r.u()?, r.u()?);
+            let flags = r.byte()?;
+            let lo = if flags & 1 != 0 { r.s()? } else { 0 };
+            let hi = if flags & 2 != 0 { r.s()? } else { 0 };
+            let values = if flags & 4 != 0 { r.values()? } else { "-".to_owned() };
+            if scalars > 0 {
+                writeln!(out, "input\t{input}\t{n}\t{nulls}\t{pointers}\t{scalars}\t{lo}\t{hi}\t{values}").unwrap();
+            } else {
+                writeln!(out, "input\t{input}\t{n}\t{nulls}\t{pointers}\t{scalars}").unwrap();
+            }
+            if flags & 8 != 0 {
+                for _ in 0..r.u()? {
+                    let place = r.string()?;
+                    writeln!(out, "pointee\t{place}\t{}", r.u()?).unwrap();
+                }
+            }
+        }
+    }
+    Ok((out, sessions))
+}
+
 fn add_field(of: &mut Field, kind: u8, n: u64, rest: &[&str]) -> Res<()> {
     match (kind, rest) {
         (b'p', [nulls]) => {
@@ -446,6 +576,13 @@ fn merge(argv: &[String]) -> Res<()> {
         if argv[k] == "--out" {
             k += 1;
             out = argv.get(k).ok_or_else(|| RecompileError("--out needs a file".into()))?.clone();
+        } else if argv[k] == "--onto" {
+            k += 1;
+            let path = argv.get(k).ok_or_else(|| RecompileError("--onto needs a record".into()))?;
+            let data = std::fs::read(path).map_err(|e| RecompileError(format!("{path}: {e}")))?;
+            let (text, sessions) = unpack(&data).map_err(|e| RecompileError(format!("{path}: {}", e.0)))?;
+            record.add(&text).map_err(|e| RecompileError(format!("{path}: {}", e.0)))?;
+            record.sessions += sessions - 1;
         } else {
             let text = std::fs::read_to_string(&argv[k]).map_err(|e| RecompileError(format!("{}: {e}", argv[k])))?;
             record.add(&text).map_err(|e| RecompileError(format!("{}: {}", argv[k], e.0)))?;
@@ -461,7 +598,7 @@ pub fn main(argv: &[String]) -> i32 {
     let done = match argv {
         [c, exe] if c == "probes" => probes(exe),
         [c, rest @ ..] if c == "merge" => merge(rest),
-        _ => Err(RecompileError("usage: recomp ranges probes <exe>\n       recomp ranges merge [--out <file>] <session>...".into())),
+        _ => Err(RecompileError("usage: recomp ranges probes <exe>\n       recomp ranges merge [--out <file>] [--onto <record>] <session>...".into())),
     };
     match done {
         Ok(()) => 0,

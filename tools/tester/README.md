@@ -501,8 +501,9 @@ tester set for it, and at each value hash and every 200000 calls (up to
 an element of an array in one (`players[]`), or an object elsewhere that
 the walk reaches (`units[]`, `scenario.map.tiles[]`,
 `scenario.buildings[]`). The sessions' records are merged into
-`tools/tester/data/ranges.bin` (`recomp ranges merge`), the values of the user's own
-runs, nothing of the game's files:
+`tools/tester/data/ranges.bin` (`recomp ranges merge --onto`), which they add to, as
+how many walks a session gets decides what it sees: the values of the user's own runs,
+nothing of the game's files:
 
 ```sh
 CIV3_DIR=$PWD/game_gog tools/tests/ranges.sh build-shadow <scratch dir>/ranges

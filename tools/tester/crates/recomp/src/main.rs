@@ -225,7 +225,7 @@ usage: recomp --input <pe> --metadata <meta> --prefix <prefix> --out <dir> [--ov
        recomp heap-audit <exe> <logs> [--markdown <file>] [--out <file>]
        recomp value-coverage <exe> <dir> [--out <file>] [--top N]
        recomp ranges probes <exe>
-       recomp ranges merge [--out <file>] <session>...
+       recomp ranges merge [--out <file>] [--onto <record>] <session>...
        recomp handwritten-sources <repo>
        recomp trim-ghidra <export> <binary> <meta>
        recomp dump <file>";
