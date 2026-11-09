@@ -4,7 +4,7 @@ The remaster is built from GOG's Civilization III Complete, Conquests 1.22: the 
 installer `setup_civilization3_complete_2.0.0.7.exe` (GOG game id 1471405734), or an
 install made with it. `tools/extract-gog.sh` extracts the installer with innoextract
 into `game_gog/`. Configuring checks the MD5 of `Civ3Conquests.exe` against the
-recompiler metadata (`tools/recomp/data/`), which is made from these files.
+recompiler metadata (`tools/tester/data/`), which is made from these files.
 
 ## Files
 
@@ -54,7 +54,7 @@ for f in Civ3Conquests.exe jgl.dll; do
 		-postScript ExportForRecomp.java "$PWD/re/exports/$f.tsv"
 	ghidra-headless re/ghidra civ3 -process "$f" -readOnly -noanalysis -scriptPath tools/ghidra \
 		-postScript Decompile.java "$PWD/re/exports/$f.c"
-	tools/tests/recomp.sh trim-ghidra "re/exports/$f.tsv" "game_gog/Conquests/$f" "tools/recomp/data/$f.meta"
+	tools/tests/recomp.sh trim-ghidra "re/exports/$f.tsv" "game_gog/Conquests/$f" "tools/tester/data/$f.meta"
 done
 python3 tools/recomp/python_data.py   # the Python tester's JSON, for as long as it exists
 ```

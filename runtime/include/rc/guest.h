@@ -875,7 +875,7 @@ struct ModuleDesc {
 	uint32_t export_count;
 	// What the dropped libraries' original code writes and the game never
 	// reads, which the golden master's state hash leaves out
-	// (tools/recomp/data/areas.toml).
+	// (tools/tester/data/areas.toml).
 	const MemRange* unhashed;
 	uint32_t unhashed_count;
 };

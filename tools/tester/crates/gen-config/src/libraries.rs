@@ -1,11 +1,11 @@
-//! tools/recomp/data/areas.toml (libraries.py): the suite reads only the C
+//! tools/tester/data/areas.toml (libraries.py): the suite reads only the C
 //! runtime's run of code.
 
 use civ3_gen::toml::{self, Table, Value};
 use std::path::Path;
 
 pub fn load_areas(root: &Path) -> Table {
-    let path = root.join("tools").join("recomp").join("data").join("areas.toml");
+    let path = root.join("tools").join("tester").join("data").join("areas.toml");
     toml::parse(&std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display())))
 }
 

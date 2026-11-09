@@ -21,7 +21,7 @@ endif()
 file(GLOB_RECURSE RECOMP_TOOL_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/tools/tester/crates/recomp/src/*.rs")
 # The recompiler's data (what is recompiled, the libraries that are dropped, the
 # reads that overrides are checked against) decides the output too.
-file(GLOB_RECURSE recomp_data CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/tools/recomp/data/*")
+file(GLOB_RECURSE recomp_data CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/tools/tester/data/*")
 list(APPEND RECOMP_TOOL_SOURCES "${CMAKE_SOURCE_DIR}/tools/tester/crates/recomp/Cargo.toml"
 	"${CMAKE_SOURCE_DIR}/tools/tester/Cargo.lock" ${recomp_data})
 

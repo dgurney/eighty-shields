@@ -168,10 +168,10 @@ impl Build {
             let mut sources = Vec::new();
             cpp_files(&civ3, &mut sources, &[civ3.join("test"), civ3.join("state")]);
             sources.sort();
-            let tests_dir = self.root.join("tools/recomp/tests");
+            let tester_dir = self.root.join("tools/tester");
             let mut more = Vec::new();
-            cpp_files(&tests_dir.join("overrides"), &mut more, &[]);
-            cpp_files(&tests_dir.join("platform"), &mut more, &[]);
+            cpp_files(&tester_dir.join("overrides"), &mut more, &[]);
+            cpp_files(&tester_dir.join("platform"), &mut more, &[]);
             more.sort();
             sources.extend(more);
             let hand_dir = &self.hand_dir;

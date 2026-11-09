@@ -6,7 +6,7 @@
 # goes through the shadow check (civ3/state/shadow.cpp), with CIV3R_RANGES,
 # keeps each session's record as <out>/<session>.ranges and their hashes as
 # <out>/golden.hashes, and merges the records into
-# tools/recomp/data/ranges.bin (or the file of --merged=).
+# tools/tester/data/ranges.bin (or the file of --merged=).
 #   tools/tests/ranges.sh <build> <out> [--sessions=<session>,...] [--merged=<file>]
 #
 # The walks of the game's state, which record its objects' fields, run at

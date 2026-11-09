@@ -347,7 +347,7 @@ pub fn push_hex(out: &mut Vec<u8>, v: u64) {
 }
 
 /// `f"{v:x}"` of a Python int: a negative one has a sign, not two's complement.
-pub fn py_hex(v: i64) -> String {
+pub fn signed_hex(v: i64) -> String {
     if v < 0 { format!("-{:x}", v.unsigned_abs()) } else { format!("{v:x}") }
 }
 
@@ -449,7 +449,7 @@ mod tests {
         let mut wire = Vec::new();
         st.encode(&mut wire);
         assert!(wire.starts_with(b"S ffffffffffffffff fffffffffffffffe 0 "));
-        assert_eq!(py_hex(-16), "-10");
+        assert_eq!(signed_hex(-16), "-10");
     }
 
     #[test]

@@ -14,7 +14,7 @@
 use crate::{ljust, string};
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::GenError;
-use civ3_gen::pyrandom::Random;
+use civ3_gen::random::Random;
 use civ3_gen::state::{Sparse, State};
 use civ3_gen_core::registry::{KindDecl, Loop, Module};
 use civ3_gen_stubs::files_stubs::{ATTR_ARCHIVE, ATTR_DIRECTORY, ATTR_NORMAL, ATTR_READONLY, F_ATTR, F_NAME, FILE_SIZE, NAME_MAX, NFILES};

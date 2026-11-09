@@ -218,4 +218,3 @@ pub static KNOWN: &[Known] = &[
     },
 ];
 
-pub const NEEDS_HOST_X87: &str = "^(f2xm1|fsin|fcos|fsincos|fptan|fpatan|fyl2x|fyl2xp1|fprem1?|ftst|fu?comp{0,2})[ _|]|^NaN propagation: two operands \\||^NaN propagation: one operand \\| (fptan|fxtract)$|^NaN propagation: invalid operation \\| (fsin|fcos|fsincos|fptan|fprem1?|fyl2x)$|^fscale \\| fscale with st0=(-?0\\.0, st1=inf|-?inf, st1=-inf)$|^fxtract \\| fxtract with st0=(-?inf|nan)$|^CRT exp\\(\\) core on the host CPU \\|";

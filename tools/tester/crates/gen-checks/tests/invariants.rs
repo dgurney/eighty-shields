@@ -3,7 +3,7 @@
 
 use civ3_gen::harness::{DATA, GenError};
 use civ3_gen::pack::pack;
-use civ3_gen::pyrandom::Random;
+use civ3_gen::random::Random;
 use civ3_gen::state::State;
 use civ3_gen_checks::invariants::*;
 use civ3_gen_checks::memory::Memory;

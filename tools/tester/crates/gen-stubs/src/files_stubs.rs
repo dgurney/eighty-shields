@@ -159,7 +159,7 @@ pub fn header(last: i64) -> String {
         ("error_not_enough_memory", ERROR_NOT_ENOUGH_MEMORY), ("error_file_invalid", ERROR_FILE_INVALID),
     ];
     let mut out = String::from(
-        "// Written by tools/recomp/tests/files.py.\n#pragma once\n#include <cstdint>\n\nnamespace tester_files {\n",
+        "// Written by the tester.\n#pragma once\n#include <cstdint>\n\nnamespace tester_files {\n",
     );
     for (k, v) in consts {
         out.push_str(&format!("inline constexpr uint32_t {k} = {v:#x};\n"));

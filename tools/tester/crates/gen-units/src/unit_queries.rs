@@ -66,7 +66,7 @@ pub use crate::{place, place_sparse, read32};
 use crate::{get_i32, get_u32, le_words, ljust, pick, put32, slots};
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{GenError, BIG, DATA, DATA_SIZE, FIXED_SLOTS_END, M32};
-use civ3_gen::pyrandom::Random;
+use civ3_gen::random::Random;
 use civ3_gen::state::{Sparse, State, Where};
 use civ3_gen::util::OrdMap;
 use civ3_gen_checks::{invariants, ranges};

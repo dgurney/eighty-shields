@@ -31,7 +31,6 @@ const STICKY_MAX: usize = 256;
 
 pub const OPT_X87: u32 = 1;
 pub const OPT_NAN_ANY: u32 = 4;
-pub const OPT_NATIVE: u32 = 32;
 pub const OPT_FUNC: u32 = 64;
 pub const OPT_FP_FILL: u32 = 128;
 pub const OPT_SMALL_FILL: u32 = 256;

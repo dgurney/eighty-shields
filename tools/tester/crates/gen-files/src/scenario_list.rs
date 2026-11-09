@@ -43,7 +43,7 @@ use crate::{d, ljust, put_string, stem, string, words};
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::GenError;
 use civ3_gen::layout::Layout;
-use civ3_gen::pyrandom::Random;
+use civ3_gen::random::Random;
 use civ3_gen::state::{Sparse, State};
 use civ3_gen_core::registry::{CopyRule, KindDecl, Loop, Module};
 use civ3_gen_stubs::files_stubs::{ATTR_DIRECTORY, ATTR_NORMAL, F_ATTR, F_NAME, FILE_SIZE, FS_PROFILE, NAME_MAX, NFILES, NPROFILE, PROFILE_ENTRY, PROFILE_KEY, PROFILE_VALUE};

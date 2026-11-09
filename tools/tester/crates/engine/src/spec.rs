@@ -182,7 +182,6 @@ pub struct Test {
     /// hand-written function and the recompiled one, which take the
     /// original's place in turn, need one run of the original.
     pub variants: Vec<Variant>,
-    pub native: Vec<u8>,            // N line
     pub sw_mask: u16,               // status word bits compared
     pub masks: Vec<(u32, u32)>,     // memory dword address, compared bits
     pub gpr_mask: [u32; 8],
@@ -206,7 +205,6 @@ impl Test {
             entry: 0,
             opts: 0,
             variants: Vec::new(),
-            native: Vec::new(),
             sw_mask: 0,
             masks: Vec::new(),
             gpr_mask: [!0; 8],
@@ -414,7 +412,6 @@ pub fn head_line(t: &mut Test, tag: &str, f: &[&str], line: &str) -> bool {
             t.fill_check = true;
             t.masked.extend(f.iter().map(|w| hx(w) as u32));
         }
-        "N" => t.native = unhex(word(0)),
         "M" => {
             t.max_blocks = hx(word(0));
             t.max_seconds = hx(word(1)) as i64;

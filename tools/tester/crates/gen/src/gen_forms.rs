@@ -6,7 +6,7 @@
 use crate::harness::*;
 use crate::isa::*;
 use crate::program::Program;
-use crate::pyrandom::Random;
+use crate::random::Random;
 use crate::state::State;
 use crate::templates as t;
 use crate::values::*;
@@ -32,7 +32,8 @@ fn x87_cc(mn: &str) -> i64 {
     }
 }
 
-fn x87_no_native(mn: &str) -> bool {
+/// The register forms whose C1 isn't compared.
+fn x87_without_c1(mn: &str) -> bool {
     matches!(
         mn,
         "fnstsw" | "fstsw" | "fninit" | "finit" | "fnclex" | "fclex" | "wait" | "fwait" | "fcmovb" | "fcmove" | "fcmovbe" | "fcmovu"
@@ -360,11 +361,10 @@ impl FormTests<'_> {
         }
     }
 
-    /// Compares clear C1 too, but QEMU leaves it alone: C1 is compared only
-    /// when the host CPU is the reference.
-    fn sw_mask(mn: &str, native: bool) -> i64 {
+    /// Compares clear C1 too, which their register forms compare.
+    fn sw_mask(mn: &str, with_c1: bool) -> i64 {
         let mask = x87_cc(mn);
-        if native && mask == SW_CC { mask | 0x0200 } else { mask }
+        if with_c1 && mask == SW_CC { mask | 0x0200 } else { mask }
     }
 
     fn string_form(&mut self, fm: &Form, group: &str) {
@@ -450,19 +450,13 @@ impl FormTests<'_> {
             }
             let g = StateGen::with(cons, Some(x87_state(need, 8 - push, X87Opts { rc: rounding, ..X87Opts::default() })), false);
             let code = vec![format!("{}  # {i}", byte_line(&raw))];
-            let mut opts = OPT_X87;
-            let mut native = Vec::new();
-            if mo.is_none() && !x87_no_native(mn) {
-                opts |= OPT_NATIVE;
-                native = raw.clone();
-            }
-            let sw = Self::sw_mask(mn, !native.is_empty());
+            let opts = OPT_X87;
+            let sw = Self::sw_mask(mn, mo.is_none() && !x87_without_c1(mn));
             self.tests.push(
                 Test::new(t::t_plain(&code, wrap).share(), "forms", group, i.to_string(), g.clone())
                     .masks(masks)
                     .gpr(gpr)
                     .opts(opts)
-                    .native(native)
                     .sw_mask(sw),
             );
             if matches!(mn, "fcom" | "fcomp" | "fcompp" | "fucom" | "fucomp" | "fucompp" | "ficom" | "ficomp" | "ftst" | "fxam") {

@@ -1,4 +1,4 @@
-//! The recompiler's metadata of the game's binaries: tools/recomp/data holds
+//! The recompiler's metadata of the game's binaries: tools/tester/data holds
 //! the trimmed Ghidra metadata of Civ3Conquests.exe and jgl.dll (`recomp
 //! trim-ghidra`), each recorded with the MD5 of the file it was made from.
 //! CMakeLists.txt checks the install's Civ3Conquests.exe the same way.
@@ -141,7 +141,7 @@ pub fn metadata_for(img: &Image) -> Res<Metadata> {
         }
     }
     bail!(
-        "{} (MD5 {}) is not the {name} of Civilization III Complete (GOG, Conquests 1.22) that tools/recomp/data has metadata for",
+        "{} (MD5 {}) is not the {name} of Civilization III Complete (GOG, Conquests 1.22) that tools/tester/data has metadata for",
         img.path,
         img.md5
     )

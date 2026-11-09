@@ -54,7 +54,7 @@ impl<K: Eq + Hash + Clone, V> OrdMap<K, V> {
 }
 
 /// `repr(float)`: the shortest digits that read back the same value.
-pub fn py_repr(v: f64) -> String {
+pub fn float_repr(v: f64) -> String {
     if v.is_nan() {
         return "nan".into();
     }
@@ -121,7 +121,7 @@ pub fn ldexp(x: f64, e: i64) -> f64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{ldexp, py_repr};
+    use super::{ldexp, float_repr};
 
     #[test]
     fn repr_as_python() {
@@ -141,7 +141,7 @@ mod tests {
             (0.1, "0.1"),
             (2.5, "2.5"),
         ] {
-            assert_eq!(py_repr(v), s);
+            assert_eq!(float_repr(v), s);
         }
     }
 

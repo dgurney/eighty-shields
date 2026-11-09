@@ -21,7 +21,7 @@ use std::path::Path;
 use std::sync::{OnceLock, RwLock};
 
 use civ3_gen::harness::GenError;
-use civ3_gen::pyrandom::Random;
+use civ3_gen::random::Random;
 
 /// Every section's tag, for the skip after FLAV.
 pub const TAGS: [&[u8; 4]; 28] = [

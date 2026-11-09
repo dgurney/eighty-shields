@@ -35,7 +35,7 @@ use crate::unit_queries::{self as uq, Query, UnitRules};
 use crate::{le_words, pick, place, place_sparse, read32, slots};
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{GenError, M32};
-use civ3_gen::pyrandom::Random;
+use civ3_gen::random::Random;
 use civ3_gen::state::{Sparse, Where};
 use civ3_gen_checks::{invariants, ranges};
 use civ3_gen_core::make_args::COMMAND_WORLDS;

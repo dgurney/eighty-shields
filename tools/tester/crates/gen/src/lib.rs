@@ -16,7 +16,7 @@ pub mod layout;
 pub mod lift;
 pub mod pack;
 pub mod program;
-pub mod pyrandom;
+pub mod random;
 pub mod regex;
 pub mod state;
 pub mod templates;

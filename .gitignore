@@ -8,9 +8,5 @@
 # Build outputs, including generated (recompiled) game code
 /build*/
 /gen/
-# Python
-__pycache__/
-.venv/
-*.pyc
 /re/thirdparty/
 tools/tester/target/

@@ -1,5 +1,5 @@
 //! The summary and the detailed report, report.txt, and the run's exit status: what
-//! each number means is in tools/recomp/tests/README.md.
+//! each number means is in tools/tester/README.md.
 
 use crate::coverage;
 use crate::work::{FillLine, Finding, Line, Results, Skip, TestSlot};
@@ -901,7 +901,7 @@ pub fn write(input: &Input, args: &Args, path: &Path) -> i32 {
         summary.push(format!("  ... {} more", uncompared_groups.len() - 20));
     }
     if !uncompared_groups.is_empty() {
-        summary.push("  the policy (tools/recomp/tests/README.md, \"Reachable states\"): the states the game can reach, which the original runs to their end".to_owned());
+        summary.push("  the policy (tools/tester/README.md, \"Reachable states\"): the states the game can reach, which the original runs to their end".to_owned());
     }
     summary.push(format!("overrides states the original does not run to its end: {} in {} groups", by_group.values().sum::<u64>(), uncompared_groups.len()));
     let findings = range_findings(input);

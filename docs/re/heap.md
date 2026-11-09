@@ -163,5 +163,5 @@ The others don't depend on what they read:
 - **written to a file**: the HLE's writes of a file from guest memory (an
   autosave's mapped view, WriteFile), which take the bytes of the saves.
 
-`tools/recomp/data/heap-reads.toml` records the classes that the instruction
+`tools/tester/data/heap-reads.toml` records the classes that the instruction
 alone does not give.

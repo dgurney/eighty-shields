@@ -8,7 +8,7 @@ a worked example, proven; read it next to the Python.
 ## Where things are
 
 ```
-civ3-gen          foundation: pyrandom, state, harness, layout, args, toml, cli, known
+civ3-gen          foundation: random, state, harness, layout, args, toml, cli, known
 gen-config        overrides.toml, kept.toml, register and frame analyses
 gen-stubs         Guest, the stub and callback tables, answers, consts, marks
 gen-checks        invariants, ranges (ranges.bin), real_biq

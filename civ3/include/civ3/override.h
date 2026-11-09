@@ -244,7 +244,7 @@ inline uint32_t import_at(rc::Cpu& c, uint32_t depth, uint32_t slot, std::initia
 
 // What the definitions below start with: nothing, but the tester builds civ3/
 // with weak definitions, so that the stub of a function that ends the
-// process (exit, tools/recomp/tests/README.md, `overrides`) takes its place
+// process (exit, tools/tester/README.md, `overrides`) takes its place
 // for the code that calls it, and the self-check's hand-written functions
 // with planted bugs take the others'.
 #ifndef CIV3_DEFINE

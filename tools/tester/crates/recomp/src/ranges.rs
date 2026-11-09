@@ -1,7 +1,7 @@
 //! The record of real games' values (the tester's README, "Real values"):
 //! tools/tests/ranges.sh plays the golden master's sessions on a shadow build with
 //! CIV3R_RANGES, each of which writes what it saw (civ3/state/value_hash.cpp), and
-//! `recomp ranges merge` sums them into tools/recomp/data/ranges.bin, whose format
+//! `recomp ranges merge` sums them into tools/tester/data/ranges.bin, whose format
 //! crates/gen-checks/src/record.rs says and reads. `recomp ranges probes` lists the
 //! globals each session records beside a function's arguments.
 

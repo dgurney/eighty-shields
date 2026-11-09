@@ -4,7 +4,7 @@
 use super::*;
 use civ3_gen::harness::{DATA, game_place};
 use civ3_gen::pack::pack;
-use civ3_gen::pyrandom::Random;
+use civ3_gen::random::Random;
 use civ3_gen::state::{State, Where};
 
 #[derive(Clone, Default)]

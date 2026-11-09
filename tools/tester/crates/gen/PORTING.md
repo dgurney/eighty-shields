@@ -29,8 +29,8 @@ for the style; `gen_funcs.rs` for what uses game code.
 | `Snippet` object | `Snippet` until it is complete, then `.share()` to a `Snip` (`Arc`). Identity is the `Arc`'s. |
 | `s.entry` in a state | `s.entry()`, set by assembly, so a closure holds the `Snip`. |
 | `T.label`, stub counters | Module-level atomics, in the same order of calls. Make tests sequentially. |
-| `f"{v:x}"` of what may be negative | `state::py_hex` (`-10`, not two's complement). |
-| `repr(float)` | `util::py_repr`. |
+| `f"{v:x}"` of what may be negative | `state::signed_hex` (`-10`, not two's complement). |
+| `repr(float)` | `util::float_repr`. |
 | `math.ldexp` | `util::ldexp`. |
 | `re` | `regex::Regex` (`search`). It is Python's subset the patterns use; add to it when a pattern needs more. |
 

@@ -1,6 +1,6 @@
 //! CPython 3.14's `random.Random`, draw for draw: the generators' states are
 //! proved against the Python ones byte for byte, so every rejection, every
-//! word consumed and every float must be its own. tests/pyrandom.rs checks
+//! word consumed and every float must be its own. tests/random.rs checks
 //! it against values of the real interpreter.
 
 use sha2::{Digest, Sha512};

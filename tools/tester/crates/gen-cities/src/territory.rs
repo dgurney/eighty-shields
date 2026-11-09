@@ -37,7 +37,7 @@
 use crate::city_turn::{NEAREST_CITY, R};
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::M32;
-use civ3_gen::pyrandom::Random;
+use civ3_gen::random::Random;
 use civ3_gen::state::Sparse;
 use civ3_gen_checks::{invariants, real_biq};
 use civ3_gen_core::registry::{CopyRule, KindDecl, Loop, Module};

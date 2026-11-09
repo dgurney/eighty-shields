@@ -34,7 +34,7 @@ and is never committed. At runtime, `Civ3Remaster` maps the original
 after checking that they are exactly the translated files.
 
 The install is GOG's (`docs/re/install.md`): configuring checks the MD5 of
-its `Civ3Conquests.exe` against the recompiler metadata in `tools/recomp/data/`,
+its `Civ3Conquests.exe` against the recompiler metadata in `tools/tester/data/`,
 which was made from it. Platform code doesn't hard-code addresses of the exe
 or jgl.dll where it can read them from the mapped images (the PE headers, for
 example), as `hle/src/autotest.cpp` does for the `.data` section.
@@ -44,7 +44,7 @@ example), as `hle/src/autotest.cpp` does for the `.data` section.
 | Path | What |
 |---|---|
 | `tools/tester/crates/recomp/` | The recompiler: `pe.rs` (PE loader), `cfg.rs` (function discovery, CFGs), `lift.rs` (x86 to C++), `emit.rs` (output). Configure builds it with cargo and runs it; `tools/tests/recomp.sh` runs its other commands. |
-| `tools/recomp/data/` | The recompiler's data. `*.meta` holds trimmed Ghidra metadata (function entries, switch tables), so builds don't need Ghidra; `recomp dump` prints it and the other binary files. |
+| `tools/tester/data/` | The recompiler's data. `*.meta` holds trimmed Ghidra metadata (function entries, switch tables), so builds don't need Ghidra; `recomp dump` prints it and the other binary files. |
 | `tools/ghidra/` | Headless Ghidra scripts used for reverse engineering. |
 | `tools/gdb/` | gdb pretty-printers for the typed views. |
 | `tools/extract-gog.sh` | Extracts GOG's offline installer (innoextract) into `game_gog/`. |
@@ -121,7 +121,7 @@ example), as `hle/src/autotest.cpp` does for the `.data` section.
   Before that, ARM64 had run on aarch64 Linux under qemu-user only
   (`tools/tests/container.sh arm64 ...`, Fedora 45 containers): `guest_test`,
   the recompiler's difftest (without the x87 tests in which Unicorn is
-  wrong, `tools/recomp/tests/README.md`) and the golden master, whose hashes
+  wrong, `tools/tester/README.md`) and the golden master, whose hashes
   match x86-64's, also on a CPU without LSE and LSE2 (`QEMU_CPU=cortex-a72`).
   The recompiler's x86 decoder is iced-x86 1.21.0 (pinned in
   `tools/tester/Cargo.toml`). qemu-user on an x86-64 host keeps x86's
@@ -305,7 +305,7 @@ compares, which must hold what later code reads (`frame = true`, which no
 entry has, would compare the whole frame and all of ecx and edx). The
 tester compares each byte of the dead stack by what its last writer in the
 original's run keeps, so a caller's test compares its callees' kept bytes
-too, where they are (`tools/recomp/tests/README.md`).
+too, where they are (`tools/tester/README.md`).
 
 Game globals have names too: `[globals]` in `civ3/overrides.toml` gives
 each its address, and the recompiler writes them to `civ3_names.h` in its
@@ -352,7 +352,7 @@ its place depends on the depths of the calls before. Those that stand for
 game code whose frame a read that matters finds (none today) would also log
 the esp they are called with and the callee-saved registers that the game
 code saves in its frame, so that a call of one at another depth fails too
-(`tools/recomp/tests/README.md`, `overrides`). Functions that use
+(`tools/tester/README.md`, `overrides`). Functions that use
 parts of the mechanism that no hand-written game function uses yet have
 test-only overrides there, built into the tester only.
 
@@ -383,7 +383,7 @@ difference can be bisected against. Every override is checked twice:
 
 - `tools/recomp/tests`' `overrides` suite runs the hand-written function
   and the recompiled original from the same states against the original
-  code under Unicorn (`tools/recomp/tests/README.md`);
+  code under Unicorn (`tools/tester/README.md`);
 - `civ3-tester golden` gives the same hashes and saved games with
   overrides on and off (or against a baseline from before the override), on
   the same machine. `civ3-tester golden check [<build>]` brings a build tree's
@@ -414,7 +414,7 @@ holds until whole subsystems are native.
 
 Statically linked third-party code that the game doesn't need is dropped rather than
 rewritten (`docs/ROADMAP.md`, goal 1): Intel's CPU-info library (#86) and the GameSpy
-SDK (#87). `tools/recomp/data/areas.toml` lists each with its issue and its entries,
+SDK (#87). `tools/tester/data/areas.toml` lists each with its issue and its entries,
 and its code where that is not just what the entries reach (GameSpy's has code that
 nothing reaches, in runs between the game's objects). `civ3/libs/`
 hand-writes each entry that game code reaches as what the original does on Windows
@@ -585,7 +585,7 @@ hand-written function and refuses on a recompiled one:
 | Level | The code | What it still keeps of the original |
 |---|---|---|
 | `faithful` | the frame and locals in guest memory (`civ3::push`), register by register where the original is | the frame, the scratch registers, the return addresses its calls push |
-| `readable` | C++ locals, plain control flow, typed views; in guest memory only the locals whose addresses it passes on | its results, its writes to guest memory (the argument slots the original uses as variables among them), its calls in order with their arguments, and only the frame bytes and the parts of ecx and edx that `tools/recomp/data/kept.toml` lists for it ("What a hand-written function keeps") |
+| `readable` | C++ locals, plain control flow, typed views; in guest memory only the locals whose addresses it passes on | its results, its writes to guest memory (the argument slots the original uses as variables among them), its calls in order with their arguments, and only the frame bytes and the parts of ecx and edx that `tools/tester/data/kept.toml` lists for it ("What a hand-written function keeps") |
 | `native` | a C++ signature (views, integers, `bool`, guest pointers) that hand-written callers call directly (#83, "Native functions") | the guest ABI only in the adapter that recompiled callers and indirect calls use |
 
 A function moves up to `readable` when it keeps only what the next section says it has
@@ -710,7 +710,7 @@ in `docs/re/stack.md`, "Classes". Decisions:
   master compares by value (above). Until #102 they were kept, about 1100 bytes of
   57 functions, mostly saved registers and locals of the
   engine's decoders and the C runtime at the depths an uninitialised local higher
-  up finds (#72). `tools/recomp/data/kept.toml` (`recomp audit --kept`, which `tools/tests/kept.sh` runs)
+  up finds (#72). `tools/tester/data/kept.toml` (`recomp audit --kept`, which `tools/tests/kept.sh` runs)
   lists the bytes of the reads that matter, the save class's, and the tester
   compares just those: none since #131, which made the date's reads don't-care
   (from #116 to then, four units' queries wrote the bytes of their frames that
@@ -780,7 +780,7 @@ indirect calls, whose callees are not known (`--out` has all of them; `recomp du
 Import thunks are not counted, nor the strays of `overrides.toml` (a hand-written
 function's `stray`, and `[strays]` for recompiled ones): places inside a function that the
 scan for code pointers takes for entries from data that holds no pointer. Code that two
-functions share counts in both. The areas (`tools/recomp/data/areas.toml`):
+functions share counts in both. The areas (`tools/tester/data/areas.toml`):
 
 - **the C runtime**: its run of code, from operator delete to the import thunks after it;
 - **the engine**: its run of code after the game's (#275), from the arena to the last
@@ -1227,7 +1227,7 @@ functions and sites.
   at each value hash and every `CIV3R_RANGES_EVERY` calls, those of every
   field the value walk reaches; `tools/tests/ranges.sh` makes the
   overrides suite's record of them from the golden master's sessions
-  (`tools/recomp/tests/README.md`, "Real values").
+  (`tools/tester/README.md`, "Real values").
 - Guest traps print the guest address, registers, stack and a host
   backtrace. Generated function names (`civ3_00412345`) map directly to
   addresses in the Ghidra project.
@@ -1235,5 +1235,5 @@ functions and sites.
   `runtime/test/guest_test.cpp` (NaN bit patterns and unaligned atomics, also
   with ARM64's code paths forced).
 - `cd tools && .venv/bin/python -m recomp.tests` checks the recompiler
-  instruction by instruction against Unicorn (`tools/recomp/tests/README.md`,
+  instruction by instruction against Unicorn (`tools/tester/README.md`,
   `docs/recomp-verification.md`).

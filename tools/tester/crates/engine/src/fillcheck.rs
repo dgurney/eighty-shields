@@ -645,7 +645,7 @@ pub fn traced_copies(tr: &FillTrace, fill: &Fill, a: &FillRun, b: &FillRun, d: &
 }
 
 /// Whether each differing byte is one that a reader the heap audit lists as
-/// masked (tools/recomp/data/heap-reads.toml, the test's Z line), or one of an
+/// masked (tools/tester/data/heap-reads.toml, the test's Z line), or one of an
 /// unset stack byte whose copy nothing reads (stack-reads.toml), read of the
 /// fill in the original's run on the first: a field of new heap memory whose
 /// bits the code changes some of and keeps the rest of as the heap held them,

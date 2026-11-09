@@ -2,7 +2,7 @@
 // rather than rewritten (tools/tester/crates/recomp/src/libraries.rs):
 // GameSpy's servers are gone, and LAN games are DirectPlay's. These are the
 // entries that game code reaches; the others are behind a peer that never
-// connects, and trap (tools/recomp/data/areas.toml).
+// connects, and trap (tools/tester/data/areas.toml).
 //
 // The staging screen's query reporting, qr_init, succeeds wherever a UDP
 // socket binds, as the master server's name lookup ignores failure, so it

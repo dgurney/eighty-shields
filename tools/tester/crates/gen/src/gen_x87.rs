@@ -5,12 +5,10 @@
 
 use crate::harness::*;
 use crate::lines;
-use crate::pyrandom::Random;
+use crate::random::Random;
 use crate::templates as t;
-use crate::util::{ldexp, py_repr};
+use crate::util::{ldexp, float_repr};
 use crate::values::*;
-use std::collections::HashMap;
-use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 
 pub const M1: i64 = ABS + 0x200;
@@ -21,21 +19,6 @@ const SPECIALS: [(Option<Special>, &str); 2] =
     [(Some(Special::Class), " special values (NaN, infinity, zero)"), (Some(Special::Range), " special values (ends of the double range)")];
 const TWO63: f64 = 9223372036854775808.0;
 const TWO64: f64 = 18446744073709551616.0;
-
-/// Machine code of a register-only x87 instruction (for the native oracle).
-pub fn assemble_one(line: &str) -> Vec<u8> {
-    static NEXT: AtomicU32 = AtomicU32::new(0);
-    let dir = std::env::temp_dir().join(format!("civ3-gen-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
-    std::fs::create_dir_all(&dir).unwrap();
-    let (src, obj, out) = (dir.join("a.s"), dir.join("a.o"), dir.join("a.bin"));
-    std::fs::write(&src, format!(".intel_syntax noprefix\n.text\n{line}\n")).unwrap();
-    let run = |cmd: &mut std::process::Command| assert!(cmd.status().unwrap().success(), "{cmd:?}");
-    run(std::process::Command::new(crate::build::tool("as")).arg("--32").arg("-o").arg(&obj).arg(&src));
-    run(std::process::Command::new(crate::build::tool("objcopy")).args(["-O", "binary", "-j", ".text"]).arg(&obj).arg(&out));
-    let code = std::fs::read(&out).unwrap();
-    std::fs::remove_dir_all(&dir).unwrap();
-    code
-}
 
 type Gen = Arc<dyn Fn(&mut Random) -> Le + Send + Sync>;
 
@@ -121,7 +104,6 @@ struct A {
     sw_mask: i64,
     gpr: Masks,
     masks: Masks,
-    native: Option<String>,
     nan_any: bool,
     pc: i64,
     x87gen: Option<Con>,
@@ -139,7 +121,6 @@ impl Default for A {
             sw_mask: 0,
             gpr: Masks::new(),
             masks: Masks::new(),
-            native: None,
             nan_any: false,
             pc: 2,
             x87gen: None,
@@ -246,7 +227,6 @@ fn env_masks(addr: i64) -> Masks {
 
 struct X87Tests {
     tests: Vec<Test>,
-    native_cache: HashMap<String, Vec<u8>>,
 }
 
 fn gpr_eax(m: i64) -> Masks {
@@ -254,22 +234,8 @@ fn gpr_eax(m: i64) -> Masks {
 }
 
 impl X87Tests {
-    fn native(&mut self, line: &str) -> Vec<u8> {
-        if let Some(b) = self.native_cache.get(line) {
-            return b.clone();
-        }
-        let b = assemble_one(line);
-        self.native_cache.insert(line.to_owned(), b.clone());
-        b
-    }
-
     fn add(&mut self, group: impl Into<String>, code: Vec<String>, a: A) {
-        let mut opts = OPT_X87 | if a.nan_any { OPT_NAN_ANY } else { 0 };
-        let mut nat = Vec::new();
-        if let Some(n) = &a.native {
-            opts |= OPT_NATIVE;
-            nat = self.native(n);
-        }
+        let opts = OPT_X87 | if a.nan_any { OPT_NAN_ANY } else { 0 };
         let x87 = a.x87gen.unwrap_or_else(|| {
             x87_state(a.depth.0, a.depth.1, X87Opts { rc: a.rc, special: a.special, pc: a.pc, ..X87Opts::default() })
         });
@@ -281,7 +247,6 @@ impl X87Tests {
                 .gpr(a.gpr)
                 .opts(opts)
                 .nstates(a.nstates)
-                .native(nat)
                 .sw_mask(a.sw_mask),
         );
     }
@@ -364,7 +329,7 @@ impl X87Tests {
             self.add(
                 format!("frndint rounding mode {rc}"),
                 lines!["frndint"],
-                A { x87gen: Some(tos(half_values, rc, (1, 8))), native: Some("frndint".into()), ..depth(1, 8) },
+                A { x87gen: Some(tos(half_values, rc, (1, 8))), ..depth(1, 8) },
             );
         }
     }
@@ -378,16 +343,16 @@ impl X87Tests {
             }
             for k in [0, 1, 3, 7] {
                 let n = format!("{op} st, st({k})");
-                self.add(format!("{op} st, st(i)"), lines![n.clone()], A { native: Some(n), ..depth(k + 1, 8) });
+                self.add(format!("{op} st, st(i)"), lines![n.clone()], depth(k + 1, 8));
                 if k != 0 {
                     let n = format!("{op} st({k}), st");
-                    self.add(format!("{op} st(i), st"), lines![n.clone()], A { native: Some(n), ..depth(k + 1, 8) });
+                    self.add(format!("{op} st(i), st"), lines![n.clone()], depth(k + 1, 8));
                     let n = format!("{op}p st({k}), st");
-                    self.add(format!("{op}p st(i), st"), lines![n.clone()], A { native: Some(n), ..depth(k + 1, 8) });
+                    self.add(format!("{op}p st(i), st"), lines![n.clone()], depth(k + 1, 8));
                 }
             }
             let n = format!("{op}p");
-            self.add(format!("{op}p"), lines![n.clone()], A { native: Some(n), ..depth(2, 8) });
+            self.add(format!("{op}p"), lines![n.clone()], depth(2, 8));
             for (ptr, bits, kind) in [("word", 16, Kind::I16), ("dword", 32, Kind::I32)] {
                 self.add(
                     format!("fi{} m{bits}", &op[1..]),
@@ -401,45 +366,45 @@ impl X87Tests {
         for op in ops {
             let n = format!("{op} st, st(1)");
             for rc in [1, 2, 3] {
-                self.add(format!("arithmetic under rounding mode {rc}"), lines![n.clone()], A { rc: Some(rc), native: Some(n.clone()), ..depth(2, 8) });
+                self.add(format!("arithmetic under rounding mode {rc}"), lines![n.clone()], A { rc: Some(rc), ..depth(2, 8) });
             }
-            self.add("arithmetic with precision control 24", lines![n.clone()], A { pc: 0, native: Some(n.clone()), ..depth(2, 8) });
-            self.add("arithmetic with precision control 64", lines![n.clone()], A { pc: 3, native: Some(n.clone()), ..depth(2, 8) });
+            self.add("arithmetic with precision control 24", lines![n.clone()], A { pc: 0, ..depth(2, 8) });
+            self.add("arithmetic with precision control 64", lines![n.clone()], A { pc: 3, ..depth(2, 8) });
             self.add(
                 "arithmetic on NaN, infinity and zero",
                 lines![n.clone()],
-                A { special: Some(Special::Class), native: Some(n.clone()), nan_any: true, ..depth(2, 8) },
+                A { special: Some(Special::Class), nan_any: true, ..depth(2, 8) },
             );
             self.add(
                 "arithmetic beyond the double exponent range",
                 lines![n.clone()],
-                A { special: Some(Special::Range), native: Some(n.clone()), ..depth(2, 8) },
+                A { special: Some(Special::Range), ..depth(2, 8) },
             );
         }
-        self.add("fsqrt", lines!["fsqrt"], A { native: Some("fsqrt".into()), nan_any: true, ..depth(1, 8) });
-        self.add("fsqrt with precision control 24", lines!["fsqrt"], A { pc: 0, native: Some("fsqrt".into()), nan_any: true, ..depth(1, 8) });
+        self.add("fsqrt", lines!["fsqrt"], A { nan_any: true, ..depth(1, 8) });
+        self.add("fsqrt with precision control 24", lines!["fsqrt"], A { pc: 0, nan_any: true, ..depth(1, 8) });
         for op in ["fchs", "fabs", "fld1", "fldz"] {
             let d = if op.starts_with("fld") { depth(0, 7) } else { depth(1, 8) };
-            self.add(op, lines![op], A { native: Some(op.into()), ..d });
+            self.add(op, lines![op], d);
         }
         for op in ["fldpi", "fldl2e", "fldl2t", "fldlg2", "fldln2"] {
-            self.add("x87 constants", lines![op], A { native: Some(op.into()), ..depth(0, 7) });
+            self.add("x87 constants", lines![op], depth(0, 7));
             // Stored to a double, the constants round like the double model.
             self.add("x87 constants stored as double", lines![op, format!("fstp qword ptr [{m1}]")], depth(0, 7));
         }
         for k in [1, 2, 7] {
             let n = format!("fxch st({k})");
-            self.add("fxch", lines![n.clone()], A { native: Some(n), ..depth(k + 1, 8) });
+            self.add("fxch", lines![n.clone()], depth(k + 1, 8));
             if k < 7 {
                 let n = format!("fld st({k})");
-                self.add("fld st(i)", lines![n.clone()], A { native: Some(n), ..depth(k + 1, 7) });
+                self.add("fld st(i)", lines![n.clone()], depth(k + 1, 7));
             }
             let n = format!("fstp st({k})");
-            self.add("fst/fstp st(i)", lines![n.clone()], A { native: Some(n), ..depth(k + 1, 8) });
+            self.add("fst/fstp st(i)", lines![n.clone()], depth(k + 1, 8));
             let n = format!("fst st({k})");
-            self.add("fst/fstp st(i)", lines![n.clone()], A { native: Some(n), ..depth(k + 1, 8) });
+            self.add("fst/fstp st(i)", lines![n.clone()], depth(k + 1, 8));
         }
-        self.add("fxch", lines!["fxch"], A { native: Some("fxch".into()), ..depth(2, 8) });
+        self.add("fxch", lines!["fxch"], depth(2, 8));
     }
 
     fn compares(&mut self) {
@@ -464,7 +429,6 @@ impl X87Tests {
                     A {
                         sw_mask: SW_ALL_CC,
                         special,
-                        native: Some(ins.into()),
                         nan_any: special == Some(Special::Class),
                         x87gen: Some(equalish(need, special)),
                         ..depth(need, 8)
@@ -532,7 +496,7 @@ impl X87Tests {
             self.add(
                 op,
                 lines![op],
-                A { sw_mask: mask, native: Some(op.into()), nan_any: true, x87gen: Some(trig_args(need, push, op)), ..depth(need, 8 - push) },
+                A { sw_mask: mask, nan_any: true, x87gen: Some(trig_args(need, push, op)), ..depth(need, 8 - push) },
             );
         }
         // Quotients from 2^52 have inexact quotient bits; exponents 64 and
@@ -542,7 +506,7 @@ impl X87Tests {
                 self.add(
                     format!("{op} {group}"),
                     lines![op],
-                    A { sw_mask: SW_ALL_CC, native: Some(op.into()), x87gen: Some(fprem_args(Some(diff))), ..depth(2, 8) },
+                    A { sw_mask: SW_ALL_CC, x87gen: Some(fprem_args(Some(diff))), ..depth(2, 8) },
                 );
             }
         }
@@ -553,8 +517,8 @@ impl X87Tests {
             let x = st.x87.as_mut().unwrap();
             x.regs[(((x.sw >> 11) + 1) & 7) as usize] = v;
         });
-        self.add("fscale", lines!["fscale"], A { native: Some("fscale".into()), x87gen: Some(scale_args), ..depth(2, 8) });
-        self.add("fscale exponent range", lines!["fscale"], A { native: Some("fscale".into()), special: Some(Special::Range), ..depth(2, 8) });
+        self.add("fscale", lines!["fscale"], A { x87gen: Some(scale_args), ..depth(2, 8) });
+        self.add("fscale exponent range", lines!["fscale"], A { special: Some(Special::Range), ..depth(2, 8) });
         // Every pairing of special operands, one test each. Only a NaN from
         // two NaN operands may differ: which one propagates is the double
         // model's choice. 2^-1070 is a double subnormal that stays exact
@@ -566,11 +530,10 @@ impl X87Tests {
                     "fscale",
                     lines!["fscale"],
                     A {
-                        native: Some("fscale".into()),
                         nstates: 4,
                         nan_any: x.is_nan() && s.is_nan(),
                         x87gen: Some(operands(vec![x, s], (2, 8))),
-                        desc: Some(format!("fscale with st0={}, st1={}", py_repr(x), py_repr(s))),
+                        desc: Some(format!("fscale with st0={}, st1={}", float_repr(x), float_repr(s))),
                         ..A::default()
                     },
                 );
@@ -581,10 +544,9 @@ impl X87Tests {
                 "fxtract",
                 lines!["fxtract"],
                 A {
-                    native: Some("fxtract".into()),
                     nstates: 4,
                     x87gen: Some(operands(vec![x], (1, 7))),
-                    desc: Some(format!("fxtract with st0={}", py_repr(x))),
+                    desc: Some(format!("fxtract with st0={}", float_repr(x))),
                     ..A::default()
                 },
             );
@@ -597,7 +559,7 @@ impl X87Tests {
         self.add(
             "CRT exp() core on the host CPU",
             seq.clone(),
-            A { native: Some(seq.join("\n")), x87gen: Some(tos(|rng| rng.uniform(-60.0, 60.0), 0, (1, 6))), nstates: 2000, ..A::default() },
+            A { x87gen: Some(tos(|rng| rng.uniform(-60.0, 60.0), 0, (1, 6))), nstates: 2000, ..A::default() },
         );
         // The CRT's sin()/cos() argument check: f<op>; fnstsw ax; sahf; jp reduce
         for op in ["fsin", "fcos"] {
@@ -619,7 +581,6 @@ impl X87Tests {
                 lines![op],
                 A {
                     sw_mask: SW_C2,
-                    native: Some(op.into()),
                     x87gen: Some(tos(|rng| rng.choice(&[TWO63, -TWO63, TWO63 - 1024.0, 1e19, -1e300]), 0, (1, 8))),
                     ..depth(1, 8)
                 },
@@ -635,16 +596,15 @@ impl X87Tests {
         for op in ["fprem", "fprem1"] {
             // The quotient bits (C0, C3, C1) are exact for quotients below
             // 2^52; the CRT only tests C2.
-            let looped = format!("1: {op}\nfnstsw ax\nsahf\njp 1b");
             self.add(
                 format!("{op} loop"),
                 lines![format!("1: {op}"), "fnstsw ax", "sahf", "jp 1b"],
-                A { sw_mask: SW_C2, native: Some(looped), gpr: gpr_eax(0), ..depth(2, 8) },
+                A { sw_mask: SW_C2, gpr: gpr_eax(0), ..depth(2, 8) },
             );
             self.add(
                 format!("{op} quotient bits"),
                 lines![op],
-                A { sw_mask: SW_ALL_CC, native: Some(op.into()), x87gen: Some(fprem_args(None)), ..A::default() },
+                A { sw_mask: SW_ALL_CC, x87gen: Some(fprem_args(None)), ..A::default() },
             );
         }
     }
@@ -732,9 +692,9 @@ impl X87Tests {
         let (m1, m2) = (hb(M1), hb(M2));
         for op in ["fadd", "fsub", "fsubr", "fmul", "fdiv", "fdivr"] {
             let n = format!("{op} st, st(1)");
-            self.add("NaN propagation: arithmetic", lines![n.clone()], A { native: Some(n), x87gen: Some(nan_stack(2, false, nan_operand, 0)), ..A::default() });
+            self.add("NaN propagation: arithmetic", lines![n.clone()], A { x87gen: Some(nan_stack(2, false, nan_operand, 0)), ..A::default() });
             let n = format!("{op}p st(1), st");
-            self.add("NaN propagation: arithmetic", lines![n.clone()], A { native: Some(n), x87gen: Some(nan_stack(2, false, nan_operand, 0)), ..A::default() });
+            self.add("NaN propagation: arithmetic", lines![n.clone()], A { x87gen: Some(nan_stack(2, false, nan_operand, 0)), ..A::default() });
             for (ptr, double) in [("qword", true), ("dword", false)] {
                 let mem = move |rng: &mut Random| {
                     let v = nan_operand(rng);
@@ -749,19 +709,19 @@ impl X87Tests {
         }
         for op in ["fsqrt", "fchs", "fabs", "frndint", "fxtract"] {
             let push = (op == "fxtract") as i64;
-            self.add("NaN propagation: one operand", lines![op], A { native: Some(op.into()), x87gen: Some(nan_stack(1, false, nan_operand, push)), ..A::default() });
+            self.add("NaN propagation: one operand", lines![op], A { x87gen: Some(nan_stack(1, false, nan_operand, push)), ..A::default() });
         }
         for op in ["f2xm1", "fsin", "fcos", "fptan", "fsincos"] {
             let push = matches!(op, "fptan" | "fsincos") as i64;
-            self.add("NaN propagation: one operand", lines![op], A { native: Some(op.into()), x87gen: Some(nan_stack(1, true, nan_operand, push)), ..A::default() });
+            self.add("NaN propagation: one operand", lines![op], A { x87gen: Some(nan_stack(1, true, nan_operand, push)), ..A::default() });
         }
         self.add(
             "NaN propagation: fxam sign",
             lines!["fxam"],
-            A { native: Some("fxam".into()), sw_mask: SW_ALL_CC, x87gen: Some(nan_stack(1, false, nan_operand, 0)), ..A::default() },
+            A { sw_mask: SW_ALL_CC, x87gen: Some(nan_stack(1, false, nan_operand, 0)), ..A::default() },
         );
         for op in ["fscale", "fprem", "fprem1", "fpatan", "fyl2x", "fyl2xp1"] {
-            self.add("NaN propagation: two operands", lines![op], A { native: Some(op.into()), x87gen: Some(nan_stack(2, true, nan_operand, 0)), ..A::default() });
+            self.add("NaN propagation: two operands", lines![op], A { x87gen: Some(nan_stack(2, true, nan_operand, 0)), ..A::default() });
         }
         // Invalid operations whose operands are not NaNs.
         fn neg(rng: &mut Random) -> u64 {
@@ -771,10 +731,10 @@ impl X87Tests {
             dbits(rng.choice(&[f64::INFINITY, f64::NEG_INFINITY]))
         }
         for op in ["fsqrt", "fyl2x"] {
-            self.add("NaN propagation: invalid operation", lines![op], A { native: Some(op.into()), x87gen: Some(nan_stack(2, false, neg, 0)), ..A::default() });
+            self.add("NaN propagation: invalid operation", lines![op], A { x87gen: Some(nan_stack(2, false, neg, 0)), ..A::default() });
         }
         for op in ["fsin", "fcos", "fptan", "fsincos", "fprem", "fprem1"] {
-            self.add("NaN propagation: invalid operation", lines![op], A { native: Some(op.into()), x87gen: Some(nan_stack(2, false, inf, 1)), ..A::default() });
+            self.add("NaN propagation: invalid operation", lines![op], A { x87gen: Some(nan_stack(2, false, inf, 1)), ..A::default() });
         }
         // Stores and loads keep the sign and the payload; 80-bit stores only
         // sign, exponent and the top two significand bits (the model's
@@ -811,7 +771,7 @@ impl X87Tests {
 }
 
 pub fn generate() -> Vec<Test> {
-    let mut x = X87Tests { tests: Vec::new(), native_cache: HashMap::new() };
+    let mut x = X87Tests { tests: Vec::new() };
     x.loads_stores();
     x.arithmetic();
     x.compares();

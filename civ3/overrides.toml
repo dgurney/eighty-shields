@@ -33,7 +33,7 @@
 #               which the tester compares: { frame = [[offset, length],
 #               ...], registers = ["ecx[16:31]", ...] }, the frame's bytes by
 #               offset from the entry esp and parts of ecx and edx; they
-#               must hold what later code reads (tools/recomp/data/kept.toml,
+#               must hold what later code reads (tools/tester/data/kept.toml,
 #               docs/re/stack.md)
 #   recompiled  true for a recompiled function that hand-written ones call
 #               (CIV3_RECOMPILED), or that tools know by name: it keeps its
@@ -68,7 +68,7 @@
 #               (tools/recomp/tests/text.py); such an entry has no args,
 #               returns, globals, thread or precision
 #   dropped     true for an entry of a library that is dropped rather than
-#               rewritten (tools/recomp/data/areas.toml, its `issue`): it
+#               rewritten (tools/tester/data/areas.toml, its `issue`): it
 #               does what the original does on Windows today, without the
 #               library's work, so the tester does not call it; the golden
 #               master's saved games check it. Once each of the library's
@@ -80,10 +80,10 @@
 #               "faithful" keeps its frame and locals in guest memory, the
 #               scratch registers and the return addresses; "readable" keeps
 #               only the frame bytes and registers that
-#               tools/recomp/data/kept.toml lists for it; "native" has a C++
+#               tools/tester/data/kept.toml lists for it; "native" has a C++
 #               signature that hand-written callers call directly
 #
-# Addresses are the entries Ghidra names in tools/recomp/data/.
+# Addresses are the entries Ghidra names in tools/tester/data/.
 #
 # Three tables are not functions:
 #   [globals]   game globals that hand-written code uses, or that the
@@ -2490,7 +2490,7 @@ ole32 = ["CoCreateGuid"]
 # that read a dword past a terminator (tools/tester/crates/recomp/src/heap_audit.rs,
 # STRING_SCANS), the copies of the heap audit (tools/tester/crates/recomp/src/emit.rs,
 # HEAP_ROLES) and the stack probe, which restores ecx
-# (tools/recomp/data/reads.toml).
+# (tools/tester/data/reads.toml).
 [strlen]
 address = 0x00650440
 recompiled = true
@@ -9617,7 +9617,7 @@ globals = { map = "map-world" }
 level = "native"
 
 # Its game+0x24, the game's flags (the setup's rules), are those of the
-# recorded games (tools/recomp/data/ranges.bin), with the victory
+# recorded games (tools/tester/data/ranges.bin), with the victory
 # locations' 0x2000 and without, and those of a setup that allows one
 # victory or a few (each the setup's to switch), with the scientific
 # leaders and the cultural conversions (0x48000) that the recorded games
@@ -9754,7 +9754,7 @@ level = "native"
 # United Nations' election from the stubs' queue; the hotseat vote; an AI's
 # acceptance and vote; and whether the scenario has alliances. Its game+0x24,
 # the game's flags (the setup's rules), are those of the recorded games
-# (tools/recomp/data/ranges.bin), with the victory locations' 0x2000 and
+# (tools/tester/data/ranges.bin), with the victory locations' 0x2000 and
 # without, and those of a setup that allows one victory or a few (each the
 # setup's to switch), with the scientific leaders and the cultural
 # conversions (0x48000) that the recorded games have mostly.
@@ -11293,7 +11293,7 @@ recompiled = true
 
 # Intel's CPU-info library (civ3/libs/cpu_info.cpp), which is dropped: what
 # its entry leaves out, the golden master's saved games check, and its state
-# hashes leave out what the library writes (tools/recomp/data/areas.toml).
+# hashes leave out what the library writes (tools/tester/data/areas.toml).
 [cpu_info]
 address = 0x0062ce00
 dropped = true

@@ -25,7 +25,7 @@ use civ3_gen::harness::{
     GenError, GenResult, ABS, ABS_SIZE, BIG, BIG_SIZE, CODE_BASE, DATA, DATA_SIZE, DEEP_STACK, DEEP_STACK_SIZE, OUT,
     OUT_SIZE, STACK, STACK_SIZE,
 };
-use civ3_gen::pyrandom::Random;
+use civ3_gen::random::Random;
 use civ3_gen::state::{State, M32};
 
 use crate::memory::Memory;

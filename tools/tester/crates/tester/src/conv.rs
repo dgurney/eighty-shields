@@ -82,7 +82,6 @@ pub fn driver_test(t: &Test, tests: &[Test], symbols: &HashMap<String, u32>, mas
     for (r, m) in &t.gpr_masks {
         d.gpr_mask[(*r & 7) as usize] = *m as u32;
     }
-    d.native = t.native.clone();
     d.sw_mask = t.sw_mask as u16;
     if !t.ret_label.is_empty() {
         d.ret_addr = symbols[&t.ret_label];

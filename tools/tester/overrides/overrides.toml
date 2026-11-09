@@ -1,6 +1,6 @@
 # Test-only hand-written functions: the overrides suite tests them like those
 # of civ3/overrides.toml (same keys), but they are built into the tester only
-# (tools/recomp/tests/README.md, "overrides"). They are small game functions
+# (tools/tester/README.md, "overrides"). They are small game functions
 # that use parts of the override mechanism no hand-written game function
 # uses yet: game globals set by the tests, guest function pointers and
 # Win32 imports by name. A function that gets a hand-written game override

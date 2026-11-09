@@ -1,5 +1,5 @@
 //! The record of real games' values, in the format the tester reads:
-//! tools/recomp/data/ranges.bin, which `recomp ranges merge` writes
+//! tools/tester/data/ranges.bin, which `recomp ranges merge` writes
 //! (tools/tests/ranges.sh). Only the values of the user's own runs: nothing of the
 //! game's files.
 //!
@@ -60,7 +60,7 @@ impl Num {
     pub fn repr(self) -> String {
         match self {
             Num::Int(v) => v.to_string(),
-            Num::Float(v) => civ3_gen::util::py_repr(v),
+            Num::Float(v) => civ3_gen::util::float_repr(v),
         }
     }
 }

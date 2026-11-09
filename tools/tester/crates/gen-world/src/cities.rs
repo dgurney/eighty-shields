@@ -17,7 +17,7 @@ use crate::cx::Places;
 use crate::world::{CITY, CITY_CITIZEN_INDEX, CITY_CITIZEN_RECORD, CITY_FOURCC, CITY_HEAD_BLOCKS, DATAIO, Field, ID_LIST, put_le};
 use civ3_gen::harness::GenError;
 use civ3_gen::layout::Layout;
-use civ3_gen::pyrandom::Random;
+use civ3_gen::random::Random;
 use civ3_gen::state::{M32, Sparse, State, Where};
 
 /// A citizens' list slot of the edge cities: an empty one, a citizen, or an item

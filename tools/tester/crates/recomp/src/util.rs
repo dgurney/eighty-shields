@@ -223,9 +223,9 @@ pub fn repo_root() -> std::path::PathBuf {
         })
 }
 
-/// tools/recomp/data, the recompiler's data files.
+/// tools/tester/data, the recompiler's data files.
 pub fn data_dir() -> std::path::PathBuf {
-    repo_root().join("tools").join("recomp").join("data")
+    repo_root().join("tools").join("tester").join("data")
 }
 
 /// A path as Python's messages print it.

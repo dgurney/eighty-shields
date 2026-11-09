@@ -1,5 +1,5 @@
 //! The differential tester of the recompiler and the hand-written game code:
-//! tools/recomp/tests/README.md says what it compares. One program, with the
+//! tools/tester/README.md says what it compares. One program, with the
 //! generators and the recompiler in this process; the only others are the assembler
 //! and the C++ compiler, whose output is the code under test.
 

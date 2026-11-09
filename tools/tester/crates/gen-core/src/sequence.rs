@@ -12,7 +12,7 @@ use civ3_gen::gen_funcs::{copy_snippet, globals_init};
 use civ3_gen::harness::*;
 use civ3_gen::layout::Layout;
 use civ3_gen::lines;
-use civ3_gen::pyrandom::Random;
+use civ3_gen::random::Random;
 use civ3_gen::state::State;
 use civ3_gen::templates as t;
 use civ3_gen_stubs::consts::{FNV_BASIS, FNV_PRIME, TLS};

@@ -8,7 +8,7 @@ result is compared with Unicorn running the original bytes from the same
 random initial state. Register-only x87 instructions also run on the host
 CPU (an AMD Zen 5, in 64-bit mode, where these encodings behave the same),
 which is the reference where QEMU's x87 emulation is inexact. See
-`tools/recomp/tests/README.md` for how to run it; `python -m recomp.tests`
+`tools/tester/README.md` for how to run it; `python -m recomp.tests`
 runs everything in about two minutes on eight cores.
 
 ## What is compared
@@ -45,7 +45,7 @@ runs everything in about two minutes on eight cores.
   that runs for 2 s of CPU time fails the state, and so does a snippet
   (anything but a whole function) that runs into Unicorn's limit.
   These are counted separately, and a test that compares no state fails
-  unless it expects a trap (`tools/recomp/tests/README.md`).
+  unless it expects a trap (`tools/tester/README.md`).
 - Lifter warnings: the diagnostics the game build writes to
   `*_warnings.txt`, for the test code. Flags read after a `div` (undefined,
   and masked) and lift errors whose trap the test's known difference allows

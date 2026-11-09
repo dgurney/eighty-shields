@@ -26,7 +26,7 @@ One program, `crates/tester`: the generators and the recompiler run in its
 process, and the only others it starts are GNU `as`, `ld`, `objcopy` and `nm`
 for the test code and `g++` for the code under test. It reads the game from
 `CIV3_DIR` (or `--game`, default `game_gog/`), whose binaries must be the ones
-`tools/recomp/data/` has metadata for, and needs an x86-64 host, whose CPU runs
+`tools/tester/data/` has metadata for, and needs an x86-64 host, whose CPU runs
 the original code as the reference. Where this file says Unicorn, which is how
 the reference ran, it is that CPU now (`crates/engine`, `docs/ARCHITECTURE.md`);
 the Python tester remains until the port of the generators is done, to prove it
@@ -224,7 +224,7 @@ the stack. A byte that both runs left as their fill is no outcome; one that
 each run holds from the same other place of its fill is a copy (a struct
 copied whole with its padding, a buffer copied as it is), which decides
 nothing and fails nothing: four differing bytes or more at one shift, or
-fewer at a shift found so in the same state; the bytes left, Unicorn's traced run of the original on the first fill tells a copy of: where the last read of the fill before a byte's last write took both runs' values of the byte (a local's padding copied into each element of an array it fills, which a dword read takes with the fields beside it). Nor does a byte of new heap memory that a reader the heap audit lists as masked (`tools/recomp/data/heap-reads.toml`, `docs/re/heap.md`, "Classes") read of the fill: a field whose bits the code changes some of and keeps the rest of as the heap held them, which the game masks out of every decision (a new terrain record's flags); Unicorn's traced run on the first fill says which reader read it (the spec's `Z` line has their places in the copies), and the report counts such states apart ("masked only"). So does a byte that a reader of an unset stack byte copied into a field nothing reads (`tools/recomp/data/stack-reads.toml`, each with its evidence: the replay entry's last bytes), whose write the trace finds after that reader's read. Where the game's own outcome depends on what the heap or the stack held before (implode's
+fewer at a shift found so in the same state; the bytes left, Unicorn's traced run of the original on the first fill tells a copy of: where the last read of the fill before a byte's last write took both runs' values of the byte (a local's padding copied into each element of an array it fills, which a dword read takes with the fields beside it). Nor does a byte of new heap memory that a reader the heap audit lists as masked (`tools/tester/data/heap-reads.toml`, `docs/re/heap.md`, "Classes") read of the fill: a field whose bits the code changes some of and keeps the rest of as the heap held them, which the game masks out of every decision (a new terrain record's flags); Unicorn's traced run on the first fill says which reader read it (the spec's `Z` line has their places in the copies), and the report counts such states apart ("masked only"). So does a byte that a reader of an unset stack byte copied into a field nothing reads (`tools/tester/data/stack-reads.toml`, each with its evidence: the replay entry's last bytes), whose write the trace finds after that reader's read. Where the game's own outcome depends on what the heap or the stack held before (implode's
 reads past its input, a record cut short whose flavours the reader ORs into a field nothing
 set, a tally of players[-1] that a race no player plays adds to, which is another global's),
 the state writes those stale bytes itself, so that they are part of the state and no
@@ -366,7 +366,7 @@ tester set for it, and at each value hash and every 200000 calls (up to
 an element of an array in one (`players[]`), or an object elsewhere that
 the walk reaches (`units[]`, `scenario.map.tiles[]`,
 `scenario.buildings[]`). The sessions' records are merged into
-`tools/recomp/data/ranges.bin` (`recomp ranges merge`), the values of the user's own
+`tools/tester/data/ranges.bin` (`recomp ranges merge`), the values of the user's own
 runs, nothing of the game's files:
 
 ```sh
@@ -403,7 +403,7 @@ Pointers and kinds are strict: an input or field that is null where the
 games never had it null, a number where they always had a pointer (a
 vtable, a pointer field), or a pointer argument to an object of another
 kind than the games passed fails. A number passes inside its record or
-inside the game's own limit of it, `tools/recomp/data/limits.toml`: the
+inside the game's own limit of it, `tools/tester/data/limits.toml`: the
 range the game's code allows, each with where (a reader's or a reset's
 clamp, the editor's limits that the resets give, the code that makes the
 value), such as a map's width and height, which the new game's setup
@@ -679,7 +679,7 @@ runs ARM64's unaligned-atomic code, see `runtime/include/rc/guest.h`).
   their bits), all of them with `frame = true`, here and in the dedicated
   tests' drivers (below). The suite refuses an entry without `frame = true`
   whose `keeps` lacks what later code reads of the function's frame and
-  registers, which `tools/recomp/data/kept.json` lists
+  registers, which `tools/tester/data/kept.json` lists
   (`docs/re/stack.md`; `tools/tests/kept.sh` writes it).
   The call log (below) holds each stub's callee and arguments, never a
   return address, and no kept byte holds one that a hand-written

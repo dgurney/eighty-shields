@@ -3,8 +3,8 @@
 //! each straight from its generator: the driver takes them from there, in
 //! the thread that runs them, without a wire between.
 
-use crate::pyrandom::Random;
-use crate::state::{py_hex, State, M32 as M32_};
+use crate::random::Random;
+use crate::state::{signed_hex, State, M32 as M32_};
 use iced_x86::{Mnemonic, Register};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -43,7 +43,6 @@ pub const REG_NAMES: [&str; 8] = ["eax", "ecx", "edx", "ebx", "esp", "ebp", "esi
 
 pub const OPT_X87: i64 = 1;
 pub const OPT_NAN_ANY: i64 = 4;
-pub const OPT_NATIVE: i64 = 32;
 pub const OPT_FUNC: i64 = 64;
 pub const OPT_FP_FILL: i64 = 128;
 pub const OPT_SMALL_FILL: i64 = 256;
@@ -434,8 +433,6 @@ pub struct Test {
     pub opts: i64,
     /// 0: the run's number, as `t.nstates or nstates`.
     pub nstates: usize,
-    /// x87 instruction bytes for the native oracle (OPT_NATIVE); empty: none.
-    pub native: Vec<u8>,
     pub sw_mask: i64,
     pub traps: bool,
     pub reserve: usize,
@@ -468,7 +465,6 @@ impl Test {
             gpr_masks: Masks::new(),
             opts: 0,
             nstates: 0,
-            native: Vec::new(),
             sw_mask: 0,
             traps: false,
             reserve: 0,
@@ -514,11 +510,6 @@ impl Test {
         self
     }
 
-    pub fn native(mut self, b: Vec<u8>) -> Test {
-        self.native = b;
-        self
-    }
-
     pub fn sw_mask(mut self, m: i64) -> Test {
         self.sw_mask = m;
         self
@@ -548,28 +539,24 @@ impl Test {
     /// without its id and first state, and without the U line.
     pub fn head(&self, symbols: &HashMap<String, u32>) -> Vec<String> {
         let opts = self.opts | if self.traps { OPT_TRAPS } else { 0 } | if self.suite == "overrides" { OPT_COVER } else { 0 };
-        let mut head = vec![format!("T {:x} {}", self.snip.entry(), py_hex(opts))];
+        let mut head = vec![format!("T {:x} {}", self.snip.entry(), signed_hex(opts))];
         for (a, m) in &self.masks {
             if *m != M32 {
-                head.push(format!("K {} {}", py_hex(*a), py_hex(*m)));
+                head.push(format!("K {} {}", signed_hex(*a), signed_hex(*m)));
             }
         }
         for (r, m) in &self.gpr_masks {
-            head.push(format!("G {} {:x}", py_hex(*r), *m & M32));
-        }
-        if !self.native.is_empty() {
-            let hex: String = self.native.iter().map(|b| format!("{b:02x}")).collect();
-            head.push(format!("N {hex}"));
+            head.push(format!("G {} {:x}", signed_hex(*r), *m & M32));
         }
         if self.sw_mask != 0 {
-            head.push(format!("C {}", py_hex(self.sw_mask)));
+            head.push(format!("C {}", signed_hex(self.sw_mask)));
         }
         if !self.ret_label.is_empty() {
             head.push(format!("Y {:x} {:x}", symbols[&self.ret_label], ESP0 - crate::templates::ESP_SHIFT));
         }
         if let Some((lo, hi)) = self.dead {
             let writers = if self.keeps.is_some() { " writers" } else { "" };
-            head.push(format!("B {} {}{writers}", py_hex(lo), py_hex(hi)));
+            head.push(format!("B {} {}{writers}", signed_hex(lo), signed_hex(hi)));
         }
         let copies = copies_of(&self.snip);
         if let Some(keeps) = &self.keeps {
@@ -580,18 +567,18 @@ impl Test {
                     Some((end, list)) => {
                         let mut text = " keep".to_owned();
                         for (o, n) in list {
-                            text += &format!(" {:x} {}", *o & M32, py_hex(*n));
+                            text += &format!(" {:x} {}", *o & M32, signed_hex(*n));
                         }
                         (*end, text)
                     }
                 };
                 head.push(format!(
                     "O {} {} {} {:x} {}{}",
-                    py_hex(s.entry() - entry_off),
-                    py_hex(size),
-                    py_hex(lo),
+                    signed_hex(s.entry() - entry_off),
+                    signed_hex(size),
+                    signed_hex(lo),
                     s.entry(),
-                    py_hex(kept.0),
+                    signed_hex(kept.0),
                     kept.1
                 ));
             }
@@ -600,7 +587,7 @@ impl Test {
             head.extend(crate::known::spec_lines(&k.allow, &self.places, &copies));
         }
         if let Some((a, b)) = self.limits {
-            head.push(format!("M {} {}", py_hex(a), py_hex(b)));
+            head.push(format!("M {} {}", signed_hex(a), signed_hex(b)));
         }
         let pages: Vec<String> = own_pages(self).iter().map(|p| format!("{p:x}")).collect();
         head.push(format!("I {}", pages.join(" ")));

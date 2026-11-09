@@ -35,7 +35,7 @@ use crate::files::World;
 use civ3_gen::args::Val;
 use civ3_gen::harness::GenError;
 use civ3_gen::layout::Layout;
-use civ3_gen::pyrandom::Random;
+use civ3_gen::random::Random;
 use civ3_gen::state::{Sparse, State};
 use civ3_gen_stubs::files_stubs::{FILE_SIZE, F_CAP, F_DATA, F_NAME, F_SIZE, NAME_MAX, NFILES};
 use std::borrow::Cow;

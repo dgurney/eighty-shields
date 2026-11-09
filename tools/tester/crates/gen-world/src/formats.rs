@@ -15,7 +15,7 @@ use crate::world::{pick_cum, write_words};
 use civ3_gen::args::Val;
 use civ3_gen::harness::GenError;
 use civ3_gen::layout::Layout;
-use civ3_gen::pyrandom::Random;
+use civ3_gen::random::Random;
 use civ3_gen::state::{M32, State};
 use civ3_gen::util::ldexp;
 

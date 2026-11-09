@@ -2,7 +2,7 @@
 //! random draws exactly Python's.
 
 use crate::harness::{GenError, BIG, DATA, DATA_SIZE, FIXED_SLOTS_END};
-use crate::pyrandom::Random;
+use crate::random::Random;
 
 pub const DATA_END: i64 = DATA + DATA_SIZE;
 pub const WIDE_ROOM: i64 = 0x80000;

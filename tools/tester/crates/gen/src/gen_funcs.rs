@@ -10,7 +10,7 @@ use crate::harness::*;
 use crate::isa::{mem_op, mnemonic};
 use crate::lines;
 use crate::program::{targets, Depths, Function, Image, Kind as K, Program, Sp};
-use crate::pyrandom::Random;
+use crate::random::Random;
 use crate::templates as t;
 use crate::util::OrdMap;
 use crate::values::{x87_state, X87Opts};

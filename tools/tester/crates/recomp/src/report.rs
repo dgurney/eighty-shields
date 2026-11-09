@@ -354,7 +354,7 @@ fn toml_value(v: &toml::Value) -> Value {
     }
 }
 
-/// tools/recomp/data/kept.toml: what later code reads of each hand-written
+/// tools/tester/data/kept.toml: what later code reads of each hand-written
 /// function's frame and registers (`recomp audit --kept`, docs/re/stack.md).
 pub fn load_kept(path: &str) -> Res<Table> {
     parse_table(&read_text(path)?).map_err(|e| RecompileError(format!("{path}: {e}")))

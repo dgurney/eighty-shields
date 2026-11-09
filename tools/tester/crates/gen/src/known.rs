@@ -3,7 +3,7 @@
 
 use crate::harness::*;
 use crate::regex::Regex;
-use crate::state::py_hex;
+use crate::state::signed_hex;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
@@ -128,11 +128,6 @@ pub fn match_(group: &str, desc: &str) -> Option<&'static Known> {
     compiled().iter().position(|r| r.search(&s)).map(|k| &KNOWN[k])
 }
 
-pub fn needs_host_x87(group: &str, desc: &str) -> bool {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(table::NEEDS_HOST_X87)).search(&format!("{group} | {desc}"))
-}
-
 fn reg_index(name: &str) -> usize {
     REG_NAMES.iter().position(|r| *r == name).unwrap_or_else(|| panic!("no register {name}"))
 }
@@ -221,7 +216,7 @@ pub fn crc32(data: &[u8]) -> u32 {
 /// places in the tester and `copies` the copies of game functions in the
 /// test's code, where Ran's addresses are.
 pub fn spec_lines(a: &Allow, places: &HashMap<String, i64>, copies: &[Snip]) -> Vec<String> {
-    let mut out = vec![format!("A {} {}", py_hex(a.kinds), py_hex(a.fsw))];
+    let mut out = vec![format!("A {} {}", signed_hex(a.kinds), signed_hex(a.fsw))];
     if a.known_fill {
         assert!(
             !a.initial.is_empty() && !a.when.is_empty() && a.kinds == 0 && a.fsw == 0 && a.st.is_empty() && a.mem.is_empty() && a.calls.is_empty(),
@@ -234,10 +229,10 @@ pub fn spec_lines(a: &Allow, places: &HashMap<String, i64>, copies: &[Snip]) -> 
         out.push("f".to_owned());
     }
     for t in a.st {
-        out.push(format!("P {} {:x} {}", py_hex(t.st), mode(t.mode), py_hex(t.ulps)));
+        out.push(format!("P {} {:x} {}", signed_hex(t.st), mode(t.mode), signed_hex(t.ulps)));
     }
     for (addr, ulps) in a.mem {
-        out.push(format!("Q {} {}", py_hex(*addr), py_hex(*ulps)));
+        out.push(format!("Q {} {}", signed_hex(*addr), signed_hex(*ulps)));
     }
     if !a.regs.is_empty() {
         let bits: u32 = a.regs.iter().map(|r| 1 << reg_index(r)).sum();
@@ -255,16 +250,16 @@ pub fn spec_lines(a: &Allow, places: &HashMap<String, i64>, copies: &[Snip]) -> 
         let hex: String = c.data.iter().map(|b| format!("{b:02x}")).collect();
         out.push(format!("b {base} {:x} {hex}", c.offset & M32));
     }
-    let line = |base: String, offset: i64, size: i64| format!("m {base} {:x} {}", offset & M32, py_hex(size));
+    let line = |base: String, offset: i64, size: i64| format!("m {base} {:x} {}", offset & M32, signed_hex(size));
     for r in a.ranges {
         let base = match r.base {
             Base::Zero => "a".to_owned(),
-            Base::Field(reg, offset) => format!("i{:x}:{}", reg_index(reg), py_hex(offset)),
-            Base::At(at) => format!("p{}", py_hex(at)),
+            Base::Field(reg, offset) => format!("i{:x}:{}", reg_index(reg), signed_hex(offset)),
+            Base::At(at) => format!("p{}", signed_hex(at)),
             Base::Vtable(global) => match places.get(global) {
                 // A test without the global has no such object.
                 None => continue,
-                Some(at) => format!("o{}", py_hex(*at)),
+                Some(at) => format!("o{}", signed_hex(*at)),
             },
             Base::Reg(reg) => format!("r{:x}", reg_index(reg)),
         };
@@ -272,7 +267,7 @@ pub fn spec_lines(a: &Allow, places: &HashMap<String, i64>, copies: &[Snip]) -> 
     }
     if a.stub_traces {
         for (pointer, at, offset, size) in stub_trace_ranges() {
-            let base = if pointer { format!("p{}", py_hex(at)) } else { "a".to_owned() };
+            let base = if pointer { format!("p{}", signed_hex(at)) } else { "a".to_owned() };
             out.push(line(base, offset, size));
         }
     }
@@ -285,7 +280,7 @@ pub fn spec_lines(a: &Allow, places: &HashMap<String, i64>, copies: &[Snip]) -> 
     }
     for c in a.calls {
         let words: Vec<String> = call_words(c, places).iter().map(|w| format!("{w:x}")).collect();
-        out.push(format!("J {} {} {}", py_hex(LOG_COUNT), py_hex(LOG_SIZE), words.join(" ")));
+        out.push(format!("J {} {} {}", signed_hex(LOG_COUNT), signed_hex(LOG_SIZE), words.join(" ")));
     }
     out
 }

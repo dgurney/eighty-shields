@@ -9,7 +9,7 @@ use crate::cx::Places;
 use crate::world::{fill_random, pick_cum, put_le, write_random, write_words};
 use civ3_gen::harness::GenError;
 use civ3_gen::layout::Layout;
-use civ3_gen::pyrandom::Random;
+use civ3_gen::random::Random;
 use civ3_gen::state::{M32, Sparse, State};
 use civ3_gen_stubs::files_stubs::*;
 use std::borrow::Cow;

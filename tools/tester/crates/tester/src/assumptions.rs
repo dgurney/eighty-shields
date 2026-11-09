@@ -10,7 +10,7 @@ use civ3_engine::driver::{self, Layout};
 use civ3_engine::results::TextSink;
 use civ3_gen::harness::{CODE_BASE, Snippet};
 use civ3_gen::isa::{self, MemOp};
-use civ3_gen::pyrandom::Random;
+use civ3_gen::random::Random;
 use civ3_recomp::cfg::{Block, Function, Insn, Program};
 use civ3_recomp::emit::analyze_flags;
 use civ3_recomp::lift::{FLAGS, Liveness, entry_flags_read, flag_names, flag_rw, iced_flag, instruction_text};

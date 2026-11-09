@@ -37,7 +37,7 @@ foreach(f ${CIV3_EXE} ${CIV3_JGL})
 endforeach()
 
 # The recompiler's metadata was made from one Civ3Conquests.exe, GOG's.
-set(CIV3_METADATA "${CMAKE_SOURCE_DIR}/tools/recomp/data")
+set(CIV3_METADATA "${CMAKE_SOURCE_DIR}/tools/tester/data")
 file(MD5 "${CIV3_EXE}" exe_md5)
 # Its header holds the MD5's digits at offset 4 (tools/tester/crates/recomp/src/metadata.rs).
 file(READ "${CIV3_METADATA}/Civ3Conquests.exe.meta" known_md5 OFFSET 4 LIMIT 32)

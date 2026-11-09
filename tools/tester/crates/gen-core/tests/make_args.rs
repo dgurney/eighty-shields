@@ -6,7 +6,7 @@ mod common;
 use civ3_gen::args::{Kind, Val, Where};
 use civ3_gen::harness::{BIG, BIG_SIZE, DATA, DATA_SIZE, ECX, IndexedCon, M32, Snippet};
 use civ3_gen::layout::Layout;
-use civ3_gen::pyrandom::Random;
+use civ3_gen::random::Random;
 use civ3_gen::state::{State, X87};
 use civ3_gen_core::kinds::{ARRAY_MAX, LIMIT_EDGES, RANDOM_INCREMENT, RANDOM_MULTIPLIER, ROUNDING_EDGES, combined, double_edges, random_state_edges};
 use civ3_gen_core::make_args::{Spec, make_args};

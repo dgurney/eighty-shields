@@ -56,7 +56,7 @@ use civ3_gen::args::{Kind, Val, Where as ArgWhere};
 use civ3_gen::harness::{self, game_place, ABS_SIZE, IMAGE_BASE};
 use civ3_gen::state::{State, Where, M32};
 use civ3_gen::toml::{self, Value};
-use civ3_gen::util::py_repr;
+use civ3_gen::util::float_repr;
 
 use crate::memory::{Memory, Runs, Segments};
 use crate::real_biq;
@@ -178,7 +178,7 @@ const REPO: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../..");
 
 /// Where the record is.
 pub fn data_path() -> String {
-    format!("{REPO}/tools/recomp/data/ranges.bin")
+    format!("{REPO}/tools/tester/data/ranges.bin")
 }
 
 /// The hand-written functions of the C runtime (civ3/crt/), by their
@@ -249,7 +249,7 @@ pub struct Limit {
 pub fn limits() -> &'static HashMap<String, Limit> {
     static LIMITS: OnceLock<HashMap<String, Limit>> = OnceLock::new();
     LIMITS.get_or_init(|| {
-        let path = format!("{REPO}/tools/recomp/data/limits.toml");
+        let path = format!("{REPO}/tools/tester/data/limits.toml");
         let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
         let mut out = HashMap::new();
         for (key, e) in toml::parse(&text).items {
@@ -912,7 +912,7 @@ fn field_finding(st: &State, own: &Segments, a: i64, rule: &Rule, f: &Field) -> 
         if lo.as_f64() <= x && x <= hi.as_f64() || float_in_limit(limit, x) {
             return None;
         }
-        return Some(format!("{}, outside {}..{}", py_repr(x), lo.repr(), hi.repr()));
+        return Some(format!("{}, outside {}..{}", float_repr(x), lo.repr(), hi.repr()));
     }
     let raw = own.word(st, a, size)?;
     if f.kind == b'p' {

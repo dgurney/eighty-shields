@@ -8,7 +8,7 @@ use crate::reached;
 use civ3_gen::args::{Kind, Val, Where};
 use civ3_gen::harness::*;
 use civ3_gen::layout::{Layout, DATA_END, WIDE_ROOM};
-use civ3_gen::pyrandom::Random;
+use civ3_gen::random::Random;
 use civ3_gen::state::{Sparse, State};
 use civ3_gen::templates as t;
 use civ3_gen::values;

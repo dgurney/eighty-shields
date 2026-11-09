@@ -21,7 +21,7 @@
 use crate::{get_i32, le_words, pick, place, place_sparse, put32, slots};
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{GenError, M32};
-use civ3_gen::pyrandom::Random;
+use civ3_gen::random::Random;
 use civ3_gen::state::Sparse;
 use civ3_gen_checks::invariants;
 use civ3_gen_core::registry::{KindDecl, Loop, Module};

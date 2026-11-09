@@ -24,7 +24,7 @@ use crate::cx::Guests;
 use crate::world::{Field, PLAYER, PLAYER_FOURCC, PLAYER_RECORDS, TRIPLE_NODE, put_le, write_words};
 use civ3_gen::harness::GenError;
 use civ3_gen::layout::Layout;
-use civ3_gen::pyrandom::Random;
+use civ3_gen::random::Random;
 use civ3_gen::state::{M32, Sparse, State};
 use civ3_gen_checks::real_biq;
 

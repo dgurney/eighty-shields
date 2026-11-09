@@ -23,7 +23,7 @@
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{GenError, M32};
 use civ3_gen::layout::Layout;
-use civ3_gen::pyrandom::Random;
+use civ3_gen::random::Random;
 use civ3_gen::state::{Sparse, State};
 use civ3_gen_checks::real_biq;
 use civ3_gen_core::registry::{KindDecl, Loop, Module};

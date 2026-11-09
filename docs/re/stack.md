@@ -74,7 +74,7 @@ definitions, each of which only its own key covers. An entry is written
 whole or not at all, and those used by the last 8 runs stay (each run
 lists its keys in `runs/`).
 
-`tools/recomp/data/kept.toml` is written by `tools/tests/kept.sh`, never by
+`tools/tester/data/kept.toml` is written by `tools/tests/kept.sh`, never by
 hand: it brings the audit build up to date, runs `stack-audit.sh` on it
 and `recomp audit --kept` over the logs. The audit builds have no
 overrides, so a new hand-written function leaves their logs as they were,
@@ -184,7 +184,7 @@ date's reads are don't-care: no reads of dead stack matter.
 ## Classes
 
 `docs/re/stack-sites.md` gives every read its class (`recomp
-audit`, from `tools/recomp/data/reads.toml`, which records what the poison
+audit`, from `tools/tester/data/reads.toml`, which records what the poison
 experiment found, and the instruction):
 
 - reads of dead stack: **save** where the bytes reach a saved game and
@@ -219,7 +219,7 @@ experiment found, and the instruction):
 
 What a hand-written function has to keep, by class, is in
 `docs/ARCHITECTURE.md`, "What a hand-written function keeps", and the bytes
-and registers that this gives each one are in `tools/recomp/data/kept.toml`,
+and registers that this gives each one are in `tools/tester/data/kept.toml`,
 which `recomp audit --kept` writes from the runs (`tools/tests/kept.sh`): the bytes of its
 frames that a run read after it returned, but for don't-care reads, as offsets from its entry esp
 (up to the end of its arguments, which it may reuse as locals: above them
@@ -231,4 +231,4 @@ function is listed, so that one missing is one added since the runs. The
 recompiled functions' frame bytes that the runs read are listed too, by
 entry (under `recompiled`), but for don't-care reads too: the tester compares those of a recompiled
 callee in a hand-written function's test, and nothing else of its frame
-(`tools/recomp/tests/README.md`).
+(`tools/tester/README.md`).

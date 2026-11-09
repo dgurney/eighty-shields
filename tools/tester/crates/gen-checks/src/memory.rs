@@ -329,7 +329,7 @@ pub fn with_memory<R>(f: impl FnOnce(&mut Memory) -> R) -> R {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use civ3_gen::pyrandom::Random;
+    use civ3_gen::random::Random;
 
     use civ3_gen::state::Sparse;
 

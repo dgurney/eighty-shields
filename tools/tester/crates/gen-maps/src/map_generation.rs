@@ -40,7 +40,7 @@
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{GenError, BIG, M32};
 use civ3_gen::layout::Layout;
-use civ3_gen::pyrandom::Random;
+use civ3_gen::random::Random;
 use civ3_gen::state::{Sparse, State, Where};
 use civ3_gen_core::registry::{CopyRule, KindDecl, Loop, Module};
 use civ3_gen_world::cx::{Cx, Guests};

@@ -1,6 +1,6 @@
 //! The static recompiler's command line.
 //!
-//!     recomp --input Civ3Conquests.exe --metadata tools/recomp/data/Civ3Conquests.exe.meta \
+//!     recomp --input Civ3Conquests.exe --metadata tools/tester/data/Civ3Conquests.exe.meta \
 //!         --prefix civ3 --out gen/civ3
 //!
 //! `recomp report` is the readable source's progress report, `recomp audit` the

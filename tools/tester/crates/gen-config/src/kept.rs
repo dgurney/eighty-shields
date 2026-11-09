@@ -1,5 +1,5 @@
 //! The stack audit's and the heap audit's findings that the tests read:
-//! tools/recomp/data/kept.toml (`python -m recomp audit --kept`, docs/re/stack.md)
+//! tools/tester/data/kept.toml (`python -m recomp audit --kept`, docs/re/stack.md)
 //! and the readers of heap-reads.toml and stack-reads.toml.
 
 use crate::overrides::Ranges;
@@ -24,7 +24,7 @@ pub struct Kept {
 }
 
 fn data_file(root: &Path, name: &str) -> PathBuf {
-    root.join("tools").join("recomp").join("data").join(name)
+    root.join("tools").join("tester").join("data").join(name)
 }
 
 fn read(path: &Path) -> Table {

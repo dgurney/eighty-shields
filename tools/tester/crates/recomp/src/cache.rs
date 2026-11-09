@@ -2,7 +2,7 @@
 //! (`recomp --cache <dir>`).
 //!
 //! An output depends only on what the recompiler reads: its own code and data (the
-//! running binary, tools/recomp/data/), the files its arguments name, and its
+//! running binary, tools/tester/data/), the files its arguments name, and its
 //! options. Each output is kept by a hash of all of these, file contents rather
 //! than their paths or times. The outputs last used are kept, up to LIMIT bytes.
 //!

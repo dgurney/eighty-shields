@@ -19,7 +19,7 @@
 //!     then rng.getrandbits(32)
 
 use civ3_gen::harness::{GenError, StateGen};
-use civ3_gen::pyrandom::Random;
+use civ3_gen::random::Random;
 use civ3_gen::state::{Sparse, State};
 use sha2::{Digest, Sha256};
 use std::sync::Arc;

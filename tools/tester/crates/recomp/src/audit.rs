@@ -103,7 +103,7 @@ fn overrides_path() -> String {
 }
 
 /// `f"{v:x}"` of what may be negative.
-fn py_hex(v: i64) -> String {
+fn signed_hex(v: i64) -> String {
     if v < 0 {
         format!("-{:x}", -v)
     } else {
@@ -184,7 +184,7 @@ impl<'a> Names<'a> {
             return "host code".into();
         }
         match self.function_of(ip) {
-            Some(f) => format!("{}+{}", self.name(f), py_hex(ip as i64 - f as i64)),
+            Some(f) => format!("{}+{}", self.name(f), signed_hex(ip as i64 - f as i64)),
             None => format!("{ip:08x}"),
         }
     }
@@ -774,7 +774,7 @@ pub fn report(exe: &str, logs_dir: &str) -> Res<Value> {
     let recompiled_keeps = {
         // The same of the exe's recompiled functions, by entry: the tester
         // compares those bytes of a recompiled callee's frame, not all of it
-        // (tools/recomp/tests/README.md). Only those whose frames the runs read
+        // (tools/tester/README.md). Only those whose frames the runs read
         // are listed.
         let mut writers: BTreeSet<u32> = BTreeSet::new();
         for (kind, w, _, _) in places.iter().map(|p| (&p.0, p.1, p.2, p.3)) {

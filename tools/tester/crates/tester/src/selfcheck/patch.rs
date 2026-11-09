@@ -63,7 +63,7 @@ struct Symbol {
 
 /// What `nm -D` says the object defines: functions only, by mangled name.
 fn functions(so: &Path) -> HashMap<String, Symbol> {
-    let out = std::process::Command::new(civ3_gen::build::tool("nm")).args(["-D", "--defined-only", "--format=posix"]).arg(so).output().unwrap_or_else(|e| panic!("nm: {e}"));
+    let out = std::process::Command::new("nm").args(["-D", "--defined-only", "--format=posix"]).arg(so).output().unwrap_or_else(|e| panic!("nm: {e}"));
     assert!(out.status.success(), "nm {}: {}", so.display(), String::from_utf8_lossy(&out.stderr));
     let text = String::from_utf8(out.stdout).unwrap();
     let mut found = HashMap::new();

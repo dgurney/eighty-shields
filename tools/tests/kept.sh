@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
-# Writes tools/recomp/data/kept.json and kept.toml, what each hand-written
+# Writes tools/tester/data/kept.toml, what each hand-written
 # function keeps of the original's frame and registers, from the stack
 # audit's runs (docs/re/stack.md): brings the audit build up to date, runs stack-audit.sh
 # on it (which gives the logs it kept of each session whose build,
 # definition and the rest it depends on are unchanged: all of them after a
 # new hand-written function, the audit build having no overrides, all but
 # the new one after a session or a save added) and then
-# `recomp audit --kept` over the logs. The Python tester's kept.json follows it
-# (tools/recomp/python_data.py).
+# `recomp audit --kept` over the logs.
 #
 #   tools/tests/kept.sh [<audit build>]
 #
@@ -39,7 +38,6 @@ if ! CIV3_DIR=$game "$repo/tools/tests/stack-audit.sh" "$build" "$work/logs" >"$
 fi
 grep -v '^golden: ' "$work/audit.txt" | sed "s|^|$build: |"
 "$repo/tools/tests/recomp.sh" audit "$game/Conquests/Civ3Conquests.exe" "$work/logs" \
-	--kept "$repo/tools/recomp/data/kept.toml"
-python3 "$repo/tools/recomp/python_data.py"
+	--kept "$repo/tools/tester/data/kept.toml"
 exit
 }

@@ -6,7 +6,7 @@ use crate::gen_forms::{decode, excluded, jcc_name, relocate_absolute, x87_mem_ki
 use crate::harness::*;
 use crate::isa::*;
 use crate::program::{Block, Kind as BlockKind, Program};
-use crate::pyrandom::Random;
+use crate::random::Random;
 use crate::templates as t;
 use crate::util::OrdMap;
 use crate::values::{c_membytes, c_memval, c_reg_bits, x87_state, Kind, Le, X87Opts};

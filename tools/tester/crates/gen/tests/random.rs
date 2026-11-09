@@ -1,6 +1,6 @@
 //! `Random` against what CPython 3.14's gave (pyrandom_fixture.py).
 
-use civ3_gen::pyrandom::Random;
+use civ3_gen::random::Random;
 
 fn int(s: &str) -> i128 {
     s.parse().unwrap_or_else(|_| panic!("not an integer: {s}"))
@@ -18,8 +18,8 @@ fn hex(s: &str) -> Vec<u8> {
 }
 
 #[test]
-fn python_values() {
-    let text = include_str!("pyrandom.txt");
+fn fixture_values() {
+    let text = include_str!("random.txt");
     let mut r = Random::from_int(0);
     let mut lines = 0;
     for line in text.lines() {

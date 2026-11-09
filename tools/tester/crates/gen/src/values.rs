@@ -4,7 +4,7 @@
 
 use crate::harness::*;
 use crate::isa::{full_reg, MemOp};
-use crate::pyrandom::Random;
+use crate::random::Random;
 use crate::state::{State, X87};
 use crate::util::ldexp;
 use iced_x86::{Instruction, OpKind, Register};

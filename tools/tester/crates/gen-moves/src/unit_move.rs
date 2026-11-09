@@ -5,7 +5,7 @@
 use civ3_gen::args::{Kind, Val, Where as ArgWhere};
 use civ3_gen::harness::{GenError, GenResult, DATA, DATA_SIZE, ESP0, M32, SLOT_GOODS};
 use civ3_gen::pack::choice_bytes;
-use civ3_gen::pyrandom::Random;
+use civ3_gen::random::Random;
 use civ3_gen::state::{Sparse, State, Where};
 use civ3_gen::templates::ESP_SHIFT;
 use civ3_gen_checks::memory::Memory;

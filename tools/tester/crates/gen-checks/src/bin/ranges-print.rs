@@ -1,4 +1,4 @@
-//! Prints tools/recomp/data/ranges.bin (or the file named) as text, every value
+//! Prints tools/tester/data/ranges.bin (or the file named) as text, every value
 //! on a line.
 
 use std::io::Write;

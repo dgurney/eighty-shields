@@ -35,7 +35,7 @@ pub use worlds::*;
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{GenError, DATA, ESP0, M32};
 use civ3_gen::pack::choice_bytes;
-use civ3_gen::pyrandom::Random;
+use civ3_gen::random::Random;
 use civ3_gen::state::{Sparse, Where};
 use civ3_gen::templates::ESP_SHIFT;
 use civ3_gen_checks::ranges;

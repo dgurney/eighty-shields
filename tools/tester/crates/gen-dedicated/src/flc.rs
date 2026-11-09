@@ -48,7 +48,7 @@ use crate::corpus;
 use civ3_gen::gen_funcs::{copy_snippet, globals_init};
 use civ3_gen::harness::*;
 use civ3_gen::lines;
-use civ3_gen::pyrandom::Random;
+use civ3_gen::random::Random;
 use civ3_gen::state::State;
 use civ3_gen_core::generate::import_slots;
 use civ3_gen_core::registry::{Dedicated, Gen, Module};

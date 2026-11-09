@@ -8,7 +8,7 @@
 #   tools/tests/container.sh <arm64|amd64> image            # build the image (once)
 #   tools/tests/container.sh <arm64|amd64> rpms             # its package versions
 #   tools/tests/container.sh <arm64|amd64> guest            # guest_test (rc/guest.h's host paths)
-#   tools/tests/container.sh <arm64|amd64> difftest [args]  # python -m recomp.tests [args]
+#   tools/tests/container.sh amd64 tester [args]            # civ3-tester [args]: its reference needs an x86-64 CPU
 #   tools/tests/container.sh <arm64|amd64> golden           # build the game, ctest, the golden master
 #   tools/tests/container.sh <arm64|amd64> shell
 #
@@ -26,10 +26,11 @@ arch=${1:-}
 cmd=${2:-}
 extra=
 case $arch in
-arm64) extra=binutils-x86_64-linux-gnu ;; # the difftest assembles and links 32-bit x86
-amd64) extra=nasm ;;                      # FFmpeg's x86 assembly
+arm64) ;;
+amd64) extra=nasm ;; # FFmpeg's x86 assembly
+*) arch= ;;
 esac
-if [[ -z $extra || -z $cmd ]]; then
+if [[ -z $arch || -z $cmd ]]; then
 	sed -n '8,13s/^# //p' "$0" >&2
 	exit 2
 fi
@@ -49,7 +50,7 @@ if [[ $cmd == image ]]; then
 FROM registry.fedoraproject.org/fedora:45
 RUN dnf -y --repo=fedora --repo=updates --setopt=install_weak_deps=False distro-sync && \
     dnf -y --repo=fedora --repo=updates --setopt=install_weak_deps=False install \
-      gcc-c++ cmake ninja-build git make python3 uv cargo rust SDL3-devel freetype-devel nettle-devel \
+      gcc-c++ cmake ninja-build git make cargo rust SDL3-devel freetype-devel nettle-devel \
       pkgconf-pkg-config glslang rsync diffutils which procps-ng findutils file gdb-minimal $extra && \
     dnf clean all
 EOF
@@ -64,11 +65,14 @@ guest)
 	script='g++ -std=c++20 -O2 -g -DNDEBUG -ffp-contract=off -Wall -Wextra -Iruntime/include \
 		runtime/test/guest_test.cpp runtime/src/cpu.cpp runtime/src/log.cpp -o /work/guest_test -pthread &&
 		/work/guest_test' ;;
-# Both sync the test extra: uv removes what a sync does not ask for.
-difftest) script='uv sync --project tools --frozen --extra test && cd tools && .venv/bin/python -m recomp.tests -j "$JOBS" "$@"' ;;
+tester)
+	if [[ $arch != amd64 ]]; then
+		echo "the tester runs the original code on the CPU: amd64 only" >&2
+		exit 2
+	fi
+	script='cargo run --release --locked --manifest-path tools/tester/Cargo.toml -p civ3-tester -- -j "$JOBS" "$@"' ;;
 golden)
-	script='uv sync --project tools --frozen --extra test &&
-		cmake -S . -B /work/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCIV3_DIR=/game &&
+	script='cmake -S . -B /work/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCIV3_DIR=/game &&
 		ninja -C /work/build -j "$JOBS" && ctest --test-dir /work/build --output-on-failure &&
 		tools/tests/tool.sh golden /work/build' ;;
 shell) script='exec bash' ;;
@@ -79,8 +83,8 @@ shell) script='exec bash' ;;
 esac
 
 # What git ignores stays out of the copy: the game link, which points into
-# the host, the host's build trees and tools/.venv (the container builds its
-# own, which --delete then leaves alone), and the reverse-engineering files.
+# the host, the host's build trees and cargo's, and the reverse-engineering
+# files.
 sync="rsync -a --delete --exclude=/.git --filter=':- .gitignore' /repo/ /work/src/"
 tty=()
 [[ -t 0 ]] && tty=(-it)

@@ -2,7 +2,7 @@
 //! bytes generators put in it (TesterOverrides in unit.py).
 
 use civ3_gen::pack::{choice_bytes, pack};
-use civ3_gen::pyrandom::Random;
+use civ3_gen::random::Random;
 use civ3_gen::state::{Sparse, State, X87};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 

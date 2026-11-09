@@ -36,7 +36,7 @@ use civ3_gen::build::par_map;
 use civ3_gen::gen_funcs::{copy_snippet, globals_init, label};
 use civ3_gen::harness::*;
 use civ3_gen::lines;
-use civ3_gen::pyrandom::Random;
+use civ3_gen::random::Random;
 use civ3_gen::state::State;
 use civ3_gen::templates as t;
 use civ3_gen::util::OrdMap;

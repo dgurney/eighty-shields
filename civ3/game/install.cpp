@@ -7,7 +7,7 @@
 // a scan of the drives (0x0054c950). The GOG install does not set it, and
 // the remaster is never a minimal install,
 // so the scan stays recompiled and nothing reaches it
-// (tools/recomp/data/areas.toml).
+// (tools/tester/data/areas.toml).
 //
 // The start-up's folders and stale font file go through the C runtime's
 // _mkdir, _chmod and remove, which are the platform's (civ3/crt/), and

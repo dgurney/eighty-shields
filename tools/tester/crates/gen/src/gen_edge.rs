@@ -6,7 +6,7 @@
 use crate::harness::*;
 use crate::isa::{undefined_flags, MemOp};
 use crate::lines;
-use crate::pyrandom::Random;
+use crate::random::Random;
 use crate::state::State;
 use crate::templates as t;
 use crate::values::{c_div, c_ptr, c_reg, c_reg_part, c_string};

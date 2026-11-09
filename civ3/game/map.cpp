@@ -2,7 +2,7 @@
 // tile lookups, wrapping around the map's edges, bounds checks, distances,
 // the tiles around a tile and the city on one. Coordinates are signed, and
 // their arithmetic wraps, as the original's does. They leave in ecx and edx
-// what their callers read of the original's (tools/recomp/data/kept.toml).
+// what their callers read of the original's (tools/tester/data/kept.toml).
 
 #include "civ3/game/map.h"
 #include "civ3/override.h"

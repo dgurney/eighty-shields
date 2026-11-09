@@ -13,7 +13,7 @@
 
 use civ3_gen::harness::GenError;
 use civ3_gen::layout::Layout;
-use civ3_gen::pyrandom::Random;
+use civ3_gen::random::Random;
 use civ3_gen::state::{M32, Sparse, State};
 
 /// A field of a `Struct`: its offset, its struct format and how many follow.

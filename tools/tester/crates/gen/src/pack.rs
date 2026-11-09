@@ -103,7 +103,7 @@ impl crate::state::State {
 
 /// state.choice_bytes: `count` choices of `population`, each packed in `size`
 /// bytes, with Python's rejections.
-pub fn choice_bytes(rng: &mut crate::pyrandom::Random, size: usize, population: &[i64], count: usize) -> Vec<u8> {
+pub fn choice_bytes(rng: &mut crate::random::Random, size: usize, population: &[i64], count: usize) -> Vec<u8> {
     let mut out = Vec::with_capacity(size * count);
     for _ in 0..count {
         out.extend_from_slice(&rng.choice(population).to_le_bytes()[..size]);

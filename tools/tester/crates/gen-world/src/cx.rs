@@ -3,7 +3,7 @@
 
 use civ3_gen::harness::Snip;
 use civ3_gen::layout::Layout;
-use civ3_gen::pyrandom::Random;
+use civ3_gen::random::Random;
 use civ3_gen::state::State;
 use std::any::{Any, TypeId};
 use std::collections::{HashMap, HashSet};
