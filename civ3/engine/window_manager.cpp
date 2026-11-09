@@ -138,9 +138,11 @@ CIV3_CDECL(windows_append_drawing_order) {
 }
 
 // Every open root's clip from the screen's (its surface's slot 0xd0). With
-// no screen surface, which only the shutdown's release of jgl leaves, the
-// original passes a rectangle it never set; this one passes an empty one
-// (docs/re/departures.md, "The windows without jgl").
+// no screen surface, which only the shutdown's release of jgl leaves (the
+// exit's destruction of open roots, engine_windows.rs's SHUTDOWN_REACHED),
+// the original passes a rectangle it never set; this one passes an empty
+// one. Only the roots being destroyed get that clip, and nothing draws them
+// again: every presentation goes through jgl (window_blit's slot 0x30).
 CIV3_CDECL(windows_refresh_clips) {
 	const UiRect screen(c, c.esp - 16);
 	write(screen, {});

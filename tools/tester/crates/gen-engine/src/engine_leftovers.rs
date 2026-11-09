@@ -41,7 +41,9 @@
 //!   for the whole run) and, through the FLC world's mark that palette_construct's stub reads (flc),
 //!   the palette's jgl palette, whose entries (slot 0x10, shade_entries) are a palette of the PCX's
 //!   transparent blue (0, 0, 255) with some colours among it: none, a few, and more than the 16 the
-//!   tables take.
+//!   tables take; or no jgl palette, as pcx_read leaves it where it can't open the file (its return
+//!   of 6 at 0x005fc9dd comes before it gives the palette its entries; palette_construct, 0x005fbfa0,
+//!   clears +4), a path of an install without the file, which no caller checks.
 //! - browser-layout: what the file window passes the file browser's open: the settings word 0x80020
 //!   and its list box's, text field's, OK's and Cancel's rectangles, the buttons' by their images'
 //!   widths; the stubs' first results none now and then, so that its parts are made (the buttons', the
@@ -470,7 +472,15 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             int(a)
         }
         "shade-jgl" => {
-            let e = edge_or_randrange(cx, edge, 5);
+            let e = edge_or_randrange(cx, edge, 6);
+            let jgl = place(cx, 8)?;
+            let t = table(cx, &[(0xB4, "shade_format")])?;
+            let format = cx.rng.choice(&[1, 2]);
+            cx.st.write(jgl, &words(&[t, format]));
+            if e == 5 {
+                cx.st.write(FLC_WORLD_MARK, &words(&[FLC_WORLD_MAGIC, 0]));
+                return int(jgl);
+            }
             let mut rgb = b"\0\0\xff".repeat(256);
             let count = [0, 1, 7, 16, 40][e];
             for i in cx.rng.sample_indices(256, count) {
@@ -486,10 +496,6 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let t = table(cx, &[(0x10, "shade_entries")])?;
             cx.st.write(palette, &words(&[t, 0, table_at]));
             cx.st.write(FLC_WORLD_MARK, &words(&[FLC_WORLD_MAGIC, palette]));
-            let jgl = place(cx, 8)?;
-            let t = table(cx, &[(0xB4, "shade_format")])?;
-            let format = cx.rng.choice(&[1, 2]);
-            cx.st.write(jgl, &words(&[t, format]));
             int(jgl)
         }
         "browser-layout" => {
@@ -547,7 +553,7 @@ fn kinds() -> Vec<KindDecl> {
     const KINDS: [(&str, i64); 26] = [
         ("progress-window-painted", 6), ("progress-jgl", 1), ("menu-bar-hovered", 6), ("menu-bar-hover-x", 1), ("menu-bar-hover-y", 1), ("menu-bar-last-x", 1), ("menu-bar-last-y", 1),
         ("sink-defaults", 4), ("sink-move-defaults", 4), ("sink-drag-defaults", 4), ("sink-drag-window", 1), ("sink-x", 1), ("sink-y", 1), ("sink-host", 5), ("sink-hit-x", 1), ("sink-hit-y", 1),
-        ("row-icon-folder", 1), ("row-icon-file", 1), ("row-icon-up", 1), ("row-icon-form", 2), ("shade-tables-out", 4), ("shade-jgl", 5), ("shade-path", 3), ("file-window-open", 2),
+        ("row-icon-folder", 1), ("row-icon-file", 1), ("row-icon-up", 1), ("row-icon-form", 2), ("shade-tables-out", 4), ("shade-jgl", 6), ("shade-path", 3), ("file-window-open", 2),
         ("browser-jgl", 1), ("browser-layout", 1),
     ];
     KINDS.iter().map(|(b, e)| if *b == "shade-tables-out" { kind(b, *e, &names).wide() } else { kind(b, *e, &names) }).collect()
