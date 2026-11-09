@@ -7,6 +7,7 @@
 #pragma once
 
 #include "civ3/engine/files.h"
+#include "civ3/game/scenario.h"
 #include "civ3/native.h"
 #include "civ3/view.h"
 
@@ -117,9 +118,9 @@ uint32_t save_size(rc::Cpu& c);
 // added where it has no '.'), its play time brought up to now, with `guid`,
 // or a new one, and compressed with `compress`. The bytes written, or 0.
 uint32_t save_game(rc::Cpu& c, gaddr<const char> path, bool compress, gaddr<const uint8_t> guid);
-// load_game(path): the saved game at `path` read, compressed or not. 0, or 1
-// where it cannot be opened, 2 for a bad magic, 3 for a format the game
-// refuses and 4 where its records cannot be read.
+// load_game's results.
+enum Load : int32_t { loaded = 0, cannot_open = 1, bad_magic = 2, refused = 3, bad_records = 4 };
+// load_game(path): the saved game at `path` read, compressed or not: a Load.
 int32_t load_game(rc::Cpu& c, gaddr<const char> path);
 // Whether the saved game at `path` is of a format with a GUID and has this
 // one: it reads the header with fread.
@@ -128,6 +129,29 @@ bool save_present_with_guid(rc::Cpu& c, gaddr<const char> path, gaddr<const uint
 // written compressed, its path without the extension kept as "Latest Save";
 // a message where it cannot be.
 void save_game_dialog(rc::Cpu& c);
+
+// The Save dialog's file (civ3/game/save_dialogs.cpp): the game's file window,
+// where the main screen shows in a game and conquests.ini has no
+// WindowsFileBox, or else the Windows file box, starting at saves\<leader> of
+// the <civilization>, <date>.SAV. 0 with the file's path in `out`, or 1 where
+// the player cancels. The second argument, the buffer's size, nothing reads.
+int32_t save_file_dialog(rc::Cpu& c, gaddr<char> out, uint32_t);
+// The Load command (load_game_dialog): a saved game chosen in the file window
+// or the Windows file box (from "Latest Save", which a file chosen that is no
+// autosave becomes), or in a network game other than the host's, or the
+// host's with a path, `path`; then loaded (load_game), and a popup that says
+// how it went. The host's choice goes to `path` and to the players. Whether
+// the saved game's files are searched for elsewhere than before is
+// start_pending (none in a network game). A Load, or 1 where the player
+// cancels.
+int32_t load_game_dialog(rc::Cpu& c, gaddr<char> path);
+// The scenario's last load marked as failed (0x0059a260), as a load that
+// fails leaves it.
+void scenario_clear_loaded(rc::Cpu& c, Scenario self);
+// A string copied, the original load_game's of the magic (0x005cdc50): the
+// bytes the file gives it, its own, its NUL and the end-of-text mark after
+// it. The hand-written load_game compares the magic in place.
+int32_t save_read_magic(rc::Cpu& c, gaddr<char> to, gaddr<const char> from);
 
 // With the game's autosave preference: the game written uncompressed to
 // saves\auto\Conquests <label> <date>.SAV, the date the current turn's, and
@@ -152,5 +176,9 @@ CIV3_NATIVE(cdecl, civ3::save::save_game, save_game);
 CIV3_NATIVE(cdecl, civ3::save::load_game, load_game);
 CIV3_NATIVE(cdecl, civ3::save::save_present_with_guid, save_present_with_guid);
 CIV3_NATIVE(cdecl, civ3::save::save_game_dialog, save_game_dialog);
+CIV3_NATIVE(cdecl, civ3::save::save_file_dialog, save_file_dialog);
+CIV3_NATIVE(cdecl, civ3::save::load_game_dialog, load_game_dialog);
+CIV3_NATIVE(thiscall, civ3::save::scenario_clear_loaded, scenario_clear_loaded);
+CIV3_NATIVE(cdecl, civ3::save::save_read_magic, save_read_magic);
 CIV3_NATIVE(cdecl, civ3::save::autosave, autosave);
 CIV3_NATIVE(cdecl, civ3::save::remove_autosaves, remove_autosaves);

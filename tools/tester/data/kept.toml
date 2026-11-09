@@ -751,7 +751,9 @@ file_dialog_open = { frame = [], registers = [] }
 file_dialog_save = { frame = [], registers = [] }
 file_dialog_set_extension = { frame = [], registers = [] }
 file_dialog_set_title = { frame = [], registers = [] }
+file_window_load = { frame = [], registers = [] }
 file_window_row_icon = { frame = [], registers = [] }
+file_window_save = { frame = [], registers = [] }
 file_window_title_free = { frame = [], registers = [] }
 file_window_title_load = { frame = [], registers = [] }
 fill16 = { frame = [], registers = [] }
@@ -962,6 +964,7 @@ list_set_alternate_text_style = { frame = [], registers = [] }
 list_set_default_text_style = { frame = [], registers = [] }
 list_set_selected_text_style = { frame = [], registers = [] }
 load_game = { frame = [], registers = [] }
+load_game_dialog = { frame = [], registers = [] }
 main_gui_button_press = { frame = [], registers = [] }
 main_gui_click_status_panel = { frame = [], registers = [] }
 main_gui_set_up_command_buttons = { frame = [], registers = [] }
@@ -1547,11 +1550,14 @@ resource_write = { frame = [], registers = [] }
 resources_resize = { frame = [], registers = [] }
 rewind = { frame = [], registers = [] }
 ring_remove_at = { frame = [], registers = [] }
+save_file_dialog = { frame = [], registers = [] }
 save_game = { frame = [], registers = [] }
 save_game_dialog = { frame = [], registers = [] }
 save_present_with_guid = { frame = [], registers = [] }
+save_read_magic = { frame = [], registers = [] }
 save_size = { frame = [], registers = [] }
 scenario_civ3_folder = { frame = [], registers = [] }
+scenario_clear_loaded = { frame = [], registers = [] }
 scenario_file_adler32 = { frame = [], registers = [] }
 scenario_find_folder = { frame = [], registers = [] }
 scenario_find_lowest_culture_ratio = { frame = [], registers = [] }

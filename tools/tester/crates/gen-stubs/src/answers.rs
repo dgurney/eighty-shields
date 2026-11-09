@@ -451,7 +451,10 @@ fn returns_1(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("game_start", count("the game's quit code (ui::game_start)"));
     d.insert("game_city_site_ok", span(-1, MOST, "a site's value, -1 for none (ai::city_site_value)"));
     d.insert("game_preferences_for", span(-(1 << 0x1f), MOST, "the player's preferences, a dword of flags"));
-    d.insert("load_game_check", span(0, 1, "whether to load again"));
+    d.insert("load_game_dialog", span(0, 1, "whether to load again"));
+    d.insert("load_game", span(0, 4, "a Load (civ3/include/civ3/game/save.h)"));
+    d.insert("file_browser_save", pointer("the file's path, or none where the player cancels", true));
+    d.insert("file_browser_load", pointer("the file's path, or none where the player cancels", true));
     d.insert("save_file_dialog", span(0, 1, "whether a file was chosen"));
     d.insert("main_screen_confirm_population_unit", span(0, 1, "the ABANDONBASE popup's choice"));
     d.insert("main_screen_tile_from_point", span(0, 1, "whether the point is on a tile"));

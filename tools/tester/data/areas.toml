@@ -573,9 +573,12 @@ addresses = [0x0056bf90, 0x004c8d70, 0x004c8da0, 0x004c9170, 0x004c9500, 0x0054b
 
 # The save's body (#282): the records' writer and reader, the GAME record's
 # read, write and size (the game object's DataIO slots, vtable 0x0066cb04) and
-# the history's (0x0066d500), the load's check and the Save dialog.
+# the history's (0x0066d500), the Load command and the Save dialog; the mark of
+# a failed load on the scenario, which only the Load command sets, is the
+# saves' though its name is the scenario's.
 [subsystems.saves]
 title = "the save's body and the Save dialog"
 issue = 282
-entries = ["serialize_game_data", "save_file_dialog", "load_game_check", "game_record_size", "history_record_size"]
+entries = ["serialize_game_data", "save_file_dialog", "load_game_dialog", "game_record_size", "history_record_size",
+           "scenario_clear_loaded"]
 addresses = [0x00538960, 0x00538d30, 0x00542330, 0x00542450]

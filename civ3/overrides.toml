@@ -761,6 +761,9 @@ list_box_shown_row = { address = 0x00cadfbc }
 # The game's file window while it is open (0x004a0650 and its peers set it,
 # its close clears it).
 file_window_open = { address = 0x009b9c04 }
+# Its vtables (civ3/include/civ3/ui/file_window.h).
+file_window_vtable = { address = 0x00668c08 }
+file_window_surface_vtable = { address = 0x00668bf4 }
 file_browser_icons_destructed = { address = 0x00cc3e28 }
 str_dot_dot = { address = 0x007309c0, size = 3 }
 str_filewin_illegalchar = { address = 0x007309f8, size = 20 }
@@ -997,6 +1000,16 @@ zoom_city = { address = 0x00729208 }
 notice_popup = { address = 0x009b4e68, size = 0x26e8 }
 info_screen_f7 = { address = 0x00ca7cd0 }
 start_pending = { address = 0x00a94b18 }
+# The folder that a saved game's files are searched for in, which the save
+# holds after its records (serialize_game_data), and the path of the saved game that a
+# network game's host loads, which the players are sent with the game's setup
+# (civ3/game/save_dialogs.cpp).
+saved_search_folder = { address = 0x00a94b20, size = 0x100 }
+mp_load_path = { address = 0x009904c0, size = 0x104 }
+# The Save dialog's and the Load command's strings: conquests.ini's key and
+# the load's popup's script key.
+str_windows_file_box = { address = 0x0072d904, size = 15 }
+str_loadgame = { address = 0x0072d934, size = 9 }
 str_map_zoom = { address = 0x00728940, size = 8 }
 map_zoomed = { address = 0x009c7340, size = 1 }
 map_m_object = { address = 0x00b42a30 }
@@ -5326,10 +5339,6 @@ level = "native"
 
 [message_log_open]
 address = 0x005541f0
-recompiled = true
-
-[load_game_check]
-address = 0x00592d90
 recompiled = true
 
 [main_screen_l_key]
@@ -13057,6 +13066,76 @@ globals = { str_civ3 = "image", str_rb = "image", str_wb = "image", str_temp_for
 heap = 0x6000
 level = "native"
 
+# The Save dialog's file and the Load command (civ3/game/save_dialogs.cpp), on
+# the file window and the Windows file box they keep on their stacks, whose
+# constructors and destructors the tests run as the browser's own tests do
+# (file_browser_construct, file_browser_close, scroll_bar_construct); the
+# window's making over the main screen and its browser's runs are stubs that
+# answer as the Windows file box's dialogs do, as is the load
+# (tools/tester/crates/gen-files/src/save_dialogs.rs). Their callers pass a
+# buffer of 0x100 or 0xfe bytes (0x00592c7a, 0x00473062), whose size nothing
+# reads.
+[save_file_dialog]
+address = 0x00592380
+args = ["save-dialog-out", "only-of:0x100,0xfe"]
+globals = { _pctype = "image:-2:0x202", prefs_file = "string", prefs_section = "string", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", str_windows_file_box = "image", str_latest_save = "image", save_extension = "image:strings", text_labels = "label-table", no_game_running = "only-of:0,1", screen_player = "only-of:1", file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image", file_browser_vtable = "image", sprite_vtable = "image", list_box_look = "image", list_box_settings = "image", file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", jgl = "drawing-jgl", timer_vtable = "image", form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image", button_vtable = "vtable:thiscall0@0x170", button_part_vtable = "image", scroll_bar_vtable = "image", scroll_bar_part_vtable = "image", edit_field_vtable = "image", edit_field_surface_vtable = "image", file_window_vtable = "image", file_window_surface_vtable = "image", file_dialog_vtable = "image" }
+heap = 0x3000
+level = "native"
+
+[load_game_dialog]
+address = 0x00592d90
+args = ["load-dialog-path"]
+globals = { _pctype = "image:-2:0x202", prefs_file = "string", prefs_section = "string", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", str_windows_file_box = "image", str_latest_save = "image", save_extension = "image:strings", text_labels = "label-table", no_game_running = "only-of:0,1", screen_player = "dialog-screen-player", file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image", file_browser_vtable = "image", sprite_vtable = "image", list_box_look = "image", list_box_settings = "image", file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", jgl = "drawing-jgl", timer_vtable = "image", form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image", button_vtable = "vtable:thiscall0@0x170", button_part_vtable = "image", scroll_bar_vtable = "image", scroll_bar_part_vtable = "image", edit_field_vtable = "image", edit_field_surface_vtable = "image", file_window_vtable = "image", file_window_surface_vtable = "image", file_dialog_vtable = "image", mp_preferences_enabled = "bool", script_path = "saves-popup", cursor_busy_flag = "only-of:0,1", saved_search_folder = "dialog-search-folder", search_path_folder = "image", search_path_base = "image", "game+0x2c" = "only-of:0,3,7", scenario_difficulties = "dialog-difficulties", save_major = "only-of:0x18,0x16,0x11,0xe", cursor_handle = "only-of:0xcc7f00", str_loadgame = "image" }
+heap = 0x3000
+level = "native"
+
+# The file window's runs of its browser (civ3/game/save_dialogs.cpp).
+[file_window_save]
+address = 0x004a0650
+args = ["ecx=file-window"]
+level = "native"
+
+[file_window_load]
+address = 0x004a0670
+args = ["ecx=file-window"]
+level = "native"
+
+# A failed load's mark on the scenario, and the original load_game's copy of
+# the magic, which nothing calls since load_game is hand-written.
+[scenario_clear_loaded]
+address = 0x0059a260
+args = ["ecx=dialog-scenario"]
+returns = "none"
+level = "native"
+
+[save_read_magic]
+address = 0x005cdc50
+args = ["buffer:0x100", "save-magic"]
+level = "native"
+
+# What the Save dialog and the load call of the file window: its constructor,
+# its window's making, and its browser's and text field's destructors; and
+# the network game's host's sending of the game's setup to its players.
+[file_window_construct]
+address = 0x004a0110
+recompiled = true
+
+[file_window_create]
+address = 0x004a0180
+recompiled = true
+
+[file_browser_destruct]
+address = 0x004a0a10
+recompiled = true
+
+[text_field_destruct]
+address = 0x00483df0
+recompiled = true
+
+[mp_send_game_setup]
+address = 0x0048fa60
+recompiled = true
+
 [save_present_with_guid]
 address = 0x00592b10
 args = ["saves-path", "saves-guid"]
@@ -13172,10 +13251,6 @@ args = []
 globals = { jgl = "object:engine_pump@0x124,engine_pump@0x128,engine_pump@0x12c,engine_pump@0x130,engine_pump@0x134,engine_pump@0x13c,engine_pump@0x148,engine_pump@0x14c,engine_pump@0x150", engine_pump_mask = "only-of:0", engine_hovered_window = "window-pump-hover-primary", engine_hovered_window2 = "window-pump-hover-secondary" }
 returns = "none"
 level = "readable"
-
-[save_file_dialog]
-address = 0x00592380
-recompiled = true
 
 # And the autosave's: the date's formatter, which adds a date's text to a
 # string, and the one of the current turn's date.
