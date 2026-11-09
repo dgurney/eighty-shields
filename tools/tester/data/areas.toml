@@ -537,7 +537,15 @@ vtables = [[0x0066a508, 73], [0x0066b3b0, 5], [0x0066b3c4, 5], [0x0066b3d8, 92],
            [0x0066c5cc, 5], [0x0066c5e0, 92], [0x0066c91c, 5], [0x0066c930, 99], [0x0066df38, 5],
            [0x0066df50, 99], [0x0066ec28, 5], [0x0066ec40, 99], [0x0066ee34, 5], [0x0066ee48, 92],
            [0x0066f408, 5], [0x0066f420, 99], [0x0066f73c, 5], [0x0066f750, 99], [0x0066ff80, 5],
-           [0x0066ff98, 92]]
+           [0x0066ff98, 92],
+           # The diplomacy screen's form and the Civilopedia's (#277), and the
+           # Civilopedia's entries' classes, of 6 slots each: governments, units,
+           # techs, the invalid entry, concepts, the base class, resources,
+           # buildings, terrains, worker jobs and the sections' heads.
+           [0x0066c0c4, 5], [0x0066c0d8, 95], [0x0066b094, 5], [0x0066b0a8, 92],
+           [0x0066af8c, 6], [0x0066afa4, 6], [0x0066afbc, 6], [0x0066afd4, 6], [0x0066afec, 6],
+           [0x0066b004, 6], [0x0066b01c, 6], [0x0066b034, 6], [0x0066b04c, 6], [0x0066b064, 6],
+           [0x0066b07c, 6]]
 # The main screen's constructor and its static constructor, the main GUI's
 # status panel and unit and tile box, the tutorial and the production menu;
 # and the map renderer's constructor, by its name (map_renderer_construct),
