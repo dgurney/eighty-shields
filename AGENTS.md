@@ -46,6 +46,7 @@ goes in it, with its evidence.
   quirks only where game state or files depend on them (`qsort`'s order, `rand`,
   number formatting); the recompiled runtime is already exact (`docs/ROADMAP.md`,
   "Toward readable source").
+- If it turns out that a previously named struct field, function name, argument, etc. is misnamed while working, it is to be corrected immediately regardless of the scope.
 
 ## Build and run
 
