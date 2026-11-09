@@ -923,6 +923,21 @@ foreign_tab_sprite = { address = 0x00b3ee2c, size = 0x2c }
 foreign_deals_sprite = { address = 0x00b3f3d8, size = 0x2c }
 # The other party of the diplomacy form (the form's 0xe98).
 diplomacy_form_other = { address = 0x00a36098 }
+# The diplomacy screen's own copies of the TripleList's vtables: the list's,
+# which its choices take, and their nodes'.
+message_list_vtable = { address = 0x0066c24c, size = 4 }
+message_node_vtable = { address = 0x0066c250, size = 4 }
+# The diplomacy screen's tunes by culture group: of early war, early peace,
+# late war and late peace, five names each.
+diplomacy_music_names = { address = 0x0072b1b0, size = 0x50 }
+# The network session [guess: DirectPlay's]: the player's own id, the lock
+# of its peers' ids and the eight of them; and the voice chat, whether it
+# is up and its client (an IDirectPlayVoiceClient).
+mp_local_id = { address = 0x009afd5c }
+mp_peers_lock = { address = 0x009af9d0, size = 0x18 }
+mp_peer_ids = { address = 0x009af9e8, size = 0x20 }
+voice_ready = { address = 0x009afa0c, size = 1 }
+voice_client = { address = 0x009afd8c }
 str_espionage_cost = { address = 0x0072ad48, size = 9 }
 str_gcon_espionage_missions = { address = 0x0072ad58, size = 24 }
 str_art_espionage_background = { address = 0x0072ad24, size = 33 }
@@ -18928,6 +18943,113 @@ args = ["ecx=diplomacy-form"]
 globals = { map = "map-world", screen_player = "trader-screen" }
 returns = "none"
 level = "native"
+
+# The screen as a window (civ3/ui/diplomacy_window.cpp). Its poll: the
+# times are timeGetTime's, the other party the global form's.
+[diplomacy_form_poll]
+address = 0x0051b5e0
+args = ["ecx=diplomacy-form"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "only-of:0,0,0,4", diplomacy_form_other = "diplomacy-other", str_none = "image" }
+level = "native"
+
+# Its opening, which window_run_modal asks for with 0 (0x00605463), in the
+# music's world (game_cleanup's), whose players the tune is picked by.
+[diplomacy_form_open]
+address = 0x00505bb0
+args = ["ecx=diplomacy-form", "only-of:0"]
+globals = { diplomacy_music_names = "image:strings", "sound_wave_manager" = "image", "sound_midi_manager" = "image", "sound_input_manager" = "image", "sound_first" = "image", "sound_last" = "image", "sound_exports" = "image", "sound_module" = "image", "sound_initialized" = "audio-policy-state", "sound_device_vtable" = "image", "sound_wave_manager_vtable" = "image", "sound_member_vtable" = "image", "sound_midi_manager_vtable" = "image", "sound_input_manager_vtable" = "image", "sound_proxy_vtable" = "image", "sound_wave_vtable" = "image", "sound_base_vtable" = "image", "sound_amb_vtable" = "image", "sound_stream_vtable" = "image", "str_sound_library" = "image", "interface_sounds" = "image", "diplomacy_music" = "image", "map_music_previous" = "image", "map_music_changed" = "image", "map_music_poll_count" = "image", "map_music_track_count" = "image", "map_music_custom_tracks" = "image", "map_music_custom_previous" = "image", "map_music_previous_track" = "image", "map_music_era" = "image", "map_music_culture_order" = "image", "map_music_names" = "image", "map_music_fantasy_names" = "image", "interface_sound_filenames" = "image", "main_volume" = "image", "effects_volume" = "image", "music_volume" = "image", "map_music_scenario" = "image", "scenario_custom_music" = "image", "str_music_list" = "image", "str_music_read_mode" = "image", "ambient_sound" = "image", "notification_sound" = "image", "unit_sounds" = "image", "current_unit_sound" = "image", "ambient_pitch" = "image", "sound_event_defaults" = "image", "sound_debug_callback" = "image", "sound_ambient_callback" = "image", "sound_notification_callback" = "image", "menu_music_filename" = "image:strings", "credits_music_filename" = "image", "preference_flags" = "image", "mp_preferences_enabled" = "bool", "unit_animation_speed" = "only-of:0,1,2", "preference_box_x" = "image", "preference_box_y" = "image", "str_preferences_background" = "image", "tutorial_enabled" = "bool", "unused_playlist_proxy" = "image", "diplomacy_sounds" = "image", "title_music" = "image", "preferences_vtable" = "image", "preferences_surface_vtable" = "image", "preferences_picker_vtable" = "image", "game" = "image", "scenario" = "image", "scenario_title" = "image", "scenario_fantasy" = "image", "map_music" = "image", "menu_music" = "image", "credits_music" = "image", "popup_choices_hook" = "image", "popup_choices_shown" = "image", "window_hook_defaults" = "image", "text_buffer" = "text-buffer", "button_vtable" = "image", "players" = "audio-players", "text_labels" = "label-table", "screen_width" = "only-of:1024", "screen_height" = "only-of:768", "jgl" = "object:jgl_is_rgb565@0xb4,thiscall0@0x150,thiscall2_null@0x7c", "main_menu_shown" = "bool", "screen_player" = "only-of:1", "multiplayer_state" = "enum:7", "tutorial" = "image", "mp_object" = "image", "str_main_volume" = "image", "str_music_volume" = "image", "str_sfx_volume" = "image", "check_box_sprites" = "image", "ok_button_sprites" = "image", "close_button_sprites" = "image", "str_none" = "image", "sprite_vtable" = "image", "unknown_00b617b0" = "image", "prefs_file" = "image:strings", "prefs_section" = "image:strings", "prefs_value" = "prefs-text", "text_reader+0x214" = "prefs-line", "_pctype" = "image:-2:0x202" }
+returns = "none"
+level = "native"
+
+[diplomacy_form_leave]
+address = 0x00505da0
+args = ["ecx=diplomacy-form", "bool"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "only-of:0,0,4", "game+0x24" = "only-of:0,0x400", "game+0x339" = "only-of:0,0,1", map_music = "object:thiscall3@0x34" }
+returns = "none"
+level = "native"
+
+[diplomacy_form_confirm_war]
+address = 0x0050dbc0
+args = ["ecx=diplomacy-form", "diplomacy-other"]
+globals = { map = "map-world", screen_player = "trader-screen", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "al"
+level = "native"
+
+[diplomacy_form_send_chat]
+address = 0x0051c590
+args = ["ecx=diplomacy-form"]
+globals = { map = "map-world", screen_player = "trader-screen", str_none = "image" }
+returns = "none"
+level = "native"
+
+# Its keys, of which a character comes with the key pressed last
+# (window_character, 0x00608970), which need not be its own.
+[diplomacy_form_key]
+address = 0x005072f0
+args = ["ecx=diplomacy-form", "only-of:0,0xd,0x1b,0x41,0x48,0x60,0x61,0x68,0x6e", "only-of:0xd,0x1b,0x41,0x70"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "only-of:0,0,0,4", "game+0x339" = "only-of:0,0,1", "popup_vtable+0x170" = "callback:thiscall6", str_none = "image" }
+level = "native"
+
+[diplomacy_form_route_key]
+address = 0x00507290
+args = ["ecx=diplomacy-form", "only-of:9,9,0xd,0x1b,0x41", "bool"]
+globals = { map = "map-world", screen_player = "trader-screen", voice_ready = "only-of:0,0,1", voice_client = "object:voice_set_targets@0x2c" }
+returns = "none"
+level = "native"
+
+[diplomacy_form_delete]
+address = 0x00504670
+args = ["ecx=diplomacy-form", "one-of:0,1"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+level = "native"
+
+[diplomacy_form_surface_delete]
+address = 0x0051c990
+args = ["ecx=diplomacy-form-surface", "one-of:0,1"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+level = "native"
+
+[message_node_delete]
+address = 0x0051c8d0
+args = ["ecx=buffer:24", "one-of:0,1"]
+level = "native"
+
+[message_list_delete]
+address = 0x0051c8f0
+args = ["ecx=triple-list", "one-of:0,1"]
+level = "native"
+
+# The voice chat's transmission (DirectPlay Voice), which the diplomacy
+# screen's Tab aims at the other party.
+[voice_transmit_to]
+address = 0x0049bd20
+args = ["voice-peer"]
+globals = { voice_ready = "only-of:0,1,1", voice_client = "object:voice_set_targets@0x2c" }
+level = "native"
+
+[voice_transmit_stop]
+address = 0x0049bcf0
+recompiled = true
+
+[diplomacy_form_destruct]
+address = 0x00504690
+recompiled = true
+
+# A network game's messages of the diplomacy screen: the audience ended,
+# for the other and, with 1, the player too; an expression of the
+# player's [guess] for the other to see; and the slot of the session's
+# record that plays a player (one past the eight for none).
+[mp_send_end_audience]
+address = 0x004728b0
+recompiled = true
+
+[mp_send_expression]
+address = 0x00474df0
+recompiled = true
+
+[mp_slot_of_player]
+address = 0x00469780
+recompiled = true
 
 # Wrapped text and the paragraph cursor (civ3/engine/text_flow.cpp).
 [surface_draw_text_in]

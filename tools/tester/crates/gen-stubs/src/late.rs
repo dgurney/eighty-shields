@@ -462,6 +462,16 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x00440cc0, "player_ai_crowded_by", 1, true),
     (0x00501390, "player_capitals_share_landmass", 1, true),
     (0x0050df80, "diplomacy_form_choose_player", 1, true),
+    // The diplomacy screen as a window (civ3/ui/diplomacy_window.cpp): its
+    // destructor, the leader's art's close, the network's messages and the
+    // session's slot of a player, the voice chat's stop and the window's keys.
+    (0x00504690, "diplomacy_form_destruct", 0, true),
+    (0x004c8980, "leader_art_close", 0, true),
+    (0x004728b0, "mp_send_end_audience", 2, true),
+    (0x00474df0, "mp_send_expression", 3, true),
+    (0x00469780, "mp_slot_of_player", 1, true),
+    (0x0049bcf0, "voice_transmit_stop", 0, false),
+    (0x006088b0, "window_route_key", 2, true),
     (0x00469880, "mp_pump", 0, true),
     (0x004726a0, "mp_send_audience", 2, true),
     (0x0054f370, "main_menu_choose", 0, false),

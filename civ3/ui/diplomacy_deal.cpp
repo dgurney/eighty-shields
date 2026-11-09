@@ -2,7 +2,7 @@
 // AI's answers to what the player asks and proposes, the deal made, and
 // the foreign advisor's word on a trade.
 
-#include "civ3/ui/diplomacy_form.h"
+#include "civ3/ui/diplomacy_deal.h"
 
 #include "civ3/game/ai_diplomacy.h"
 #include "civ3/game/attitude.h"
@@ -57,9 +57,8 @@ constexpr uint32_t mp_deal_items = 0x264;
 
 int32_t me(const rc::Cpu& c) { return Field<int32_t>(c.mem, globals::screen_player); }
 bool multiplayer(rc::Cpu& c, uint32_t depth) { return static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) != 0; }
-TripleList offers(DiplomacyForm self, uint32_t at) {
-	return {self.mem, self.addr + at + u32(self.other()) * DiplomacyForm::offer_list_size};
-}
+TripleList ours(DiplomacyForm self) { return self.our_offers()[u32(self.other())]; }
+TripleList theirs(DiplomacyForm self) { return self.their_offers()[u32(self.other())]; }
 
 // The other party's words `message` set, with the lines they take.
 void say(rc::Cpu& c, uint32_t depth, DiplomacyForm self, int32_t message, int32_t arg) {
@@ -112,28 +111,26 @@ void clear(rc::Cpu& c, uint32_t depth, TripleList list) {
 void diplomacy_form_ask_peace(rc::Cpu& c, DiplomacyForm self) {
 	constexpr uint32_t depth = 0x18;
 	const auto them = [&] { return player(c, u32(self.other())); };
-	const auto ours = [&] { return offers(self, DiplomacyForm::our_offers_at).addr; };
-	const auto theirs = [&] { return offers(self, DiplomacyForm::their_offers_at).addr; };
 	const auto proposed = [&](int32_t message) {
 		say(c, depth, self, message, 0);
 		direct_at<diplomacy_form_assemble_tradable_items>(c, depth, self);
 		direct_at<diplomacy_form_reset_our_message_choices>(c, depth, self);
 		direct_at<leader_art_mood_up>(c, depth, self.leader());
 	};
-	if (static_cast<uint8_t>(method_at(c, depth, civ3_player_ai_offer_peace, them().addr, {ours(), theirs(), u32(me(c)), 1}))) {
+	if (static_cast<uint8_t>(method_at(c, depth, civ3_player_ai_offer_peace, them().addr, {ours(self).addr, theirs(self).addr, u32(me(c)), 1}))) {
 		if (self.mode() != 2) self.mode() = 3;
 		self.unknown_ee9() = 1;
-		self.meetings() = self.meetings() + 1;
+		self.messages_said() = self.messages_said() + 1;
 		proposed(message_peace);
-	} else if (direct_at<players::peace_terms>(c, depth, them(), TripleList(c, ours()), TripleList(c, theirs()), me(c))) {
+	} else if (direct_at<players::peace_terms>(c, depth, them(), ours(self), theirs(self), me(c))) {
 		self.unknown_ee9() = 1;
 		self.mode() = 3;
 		self.outcome() = 2;
-		self.meetings() = self.meetings() + 1;
+		self.messages_said() = self.messages_said() + 1;
 		proposed(message_peace_terms);
 	} else {
 		self.can_ask_peace() = 0;
-		self.meetings() = self.meetings() + 1;
+		self.messages_said() = self.messages_said() + 1;
 		say(c, depth, self, message_no_peace, 0);
 		direct_at<diplomacy_form_reset_our_message_choices>(c, depth, self);
 		direct_at<leader_art_mood_down>(c, depth, self.leader());
@@ -146,7 +143,7 @@ void diplomacy_form_accept_deal(rc::Cpu& c, DiplomacyForm self, bool counted) {
 	constexpr uint32_t frame = 0x3960, depth = frame + 0x10;
 	const uint32_t ours_at = c.esp - frame, theirs_at = ours_at + mp_deal_items * 12;
 	const auto other = [&] { return self.other().get(); };
-	const TripleList ours = offers(self, DiplomacyForm::our_offers_at), theirs = offers(self, DiplomacyForm::their_offers_at);
+	const TripleList ours = ui::ours(self), theirs = ui::theirs(self);
 	if (counted) {
 		// Both parts are read before either is sent, as the original does
 		// in a network game; outside one the second is raised after the
@@ -181,7 +178,7 @@ void diplomacy_form_accept_deal(rc::Cpu& c, DiplomacyForm self, bool counted) {
 		break;
 	}
 	// Peace offered ends the meeting without ending the deals.
-	if (self.tradable_treaties()[2]) self.meeting() = 0;
+	if (self.items()[0]->offered()) self.meeting() = 0;
 	self.unknown_ee9() = 0;
 	clear(c, depth, theirs);
 	clear(c, depth, ours);
@@ -194,8 +191,8 @@ void diplomacy_form_accept_deal(rc::Cpu& c, DiplomacyForm self, bool counted) {
 			direct_at<players::end_deal_item>(c, depth, player(c, u32(other())), me(c), 0, 0, 0);
 		}
 	}
-	self.unknown_ecc() = 0;
-	self.unknown_ed0() = 0;
+	self.first_their_offer() = 0;
+	self.first_our_offer() = 0;
 	direct_at<diplomacy_form_assemble_tradable_items>(c, depth, self);
 	if (!(the_game(c).human_players() & (1u << (player(c, u32(other())).id() & 31)))) {
 		direct_at<diplomacy_form_reset_our_message_choices>(c, depth, self);
@@ -212,8 +209,8 @@ void diplomacy_form_propose_deal(rc::Cpu& c, DiplomacyForm self, int32_t how) {
 	const auto other = [&] { return self.other().get(); };
 	const auto them = [&] { return player(c, u32(other())); };
 	const int32_t answer = direct_at<players::consider_trade>(
-	    c, depth, them(), gaddr<TripleList>(offers(self, DiplomacyForm::our_offers_at).addr),
-	    gaddr<TripleList>(offers(self, DiplomacyForm::their_offers_at).addr), me(c), 0u, 1u, false, false,
+	    c, depth, them(), gaddr<TripleList>(ours(self).addr),
+	    gaddr<TripleList>(theirs(self).addr), me(c), 0u, 1u, false, false,
 	    gaddr<int32_t>(shortfall.addr), gaddr<int32_t>(0u), gaddr<int32_t>(third.addr));
 	const auto refused = [&](int32_t message, int32_t arg) {
 		say(c, depth, self, message, arg);
@@ -224,26 +221,26 @@ void diplomacy_form_propose_deal(rc::Cpu& c, DiplomacyForm self, int32_t how) {
 		if (how == propose_gift && shortfall > 0) set_relation(c, depth, other(), me(c), relation_given, shortfall);
 	} else if (how != propose_demand) {
 		const int32_t named = third;
-		if (answer < first_other_message) self.meetings() = self.meetings() + 1;
+		if (answer < first_other_message) self.messages_said() = self.messages_said() + 1;
 		return refused(answer, named);
 	} else if (direct_at<players::would_yield_to_demand>(c, depth, them(), me(c), shortfall)) {
 		accepted = true;
 	} else {
 		set_relation(c, depth, me(c), other(), relation_refused, 1);
-		self.meetings() = self.meetings() + 1;
+		self.messages_said() = self.messages_said() + 1;
 		return refused(message_reject_threat, 0);
 	}
 	self.mode() = 1;
 	if (how == propose_demand) {
 		set_relation(c, depth, me(c), other(), relation_yielded, 1);
-		self.meetings() = self.meetings() + 1;
+		self.messages_said() = self.messages_said() + 1;
 		say_any(c, depth, self, message_yield, 0);
 	} else if (how == propose_gift) {
-		self.meetings() = self.meetings() + 1;
+		self.messages_said() = self.messages_said() + 1;
 		say_any(c, depth, self, message_thanks, 0);
 	} else {
 		const int32_t named = third;
-		if (answer < first_other_message) self.meetings() = self.meetings() + 1;
+		if (answer < first_other_message) self.messages_said() = self.messages_said() + 1;
 		say_any(c, depth, self, answer, named);
 	}
 	direct_at<diplomacy_form_accept_deal>(c, depth, self, how == propose_trade);
