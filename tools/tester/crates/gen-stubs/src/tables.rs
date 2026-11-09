@@ -220,6 +220,7 @@ impl Tables {
         self.join_game_stubs(&mut c, "ui.engine_movies");
         self.join_game_stubs(&mut c, "ui.engine_window_parts");
         self.stubs_list(stub_entries::ENGINE_WINDOW_PARTS);
+        self.stubs_list(stub_entries::ADVISOR_TREE_TRADE);
         self.stubs_list(&[
             (0x00626980, "pump_keyboard"), (0x006269e0, "pump_mouse"),
         ]);
@@ -255,6 +256,8 @@ impl Tables {
         self.join_game_stubs(&mut c, "ui.drawing");
         self.game("sprite_construct", drawing::sprite_construct());
         self.join_game_stubs(&mut c, "ui.engine_surface_text");
+        self.join_game_stubs(&mut c, "ui.advisor_tree");
+        self.join_game_stubs(&mut c, "ui.advisor_trade");
         self.stubs_list(stub_entries::ENGINE_SURFACE_TEXT);
         self.game("atexit", g(1, l(&["xor eax, eax", "ret"])).game().returns(answers::one_of(&[0],
             "the CRT records the destructor for process exit")));

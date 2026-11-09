@@ -535,6 +535,30 @@ research_screen_state = { address = 0x00cc3658 }
 # The techs' pictures (tech_picture's object), and the advisors' screens
 # (advisors_open's).
 tech_pictures = { address = 0x00c91cf0 }
+# The tech tree's strings and art; the scenario's era records (0x10c bytes each)
+# and their count; what its can-close compares a player's known techs with.
+tech_labels_file = { address = 0x0072ea38 }
+str_tech_button_labels = { address = 0x0072ea44, size = 19 }
+str_tech_must_select_for_stealing = { address = 0x0072ea58, size = 30 }
+str_tech_must_select_for_research = { address = 0x0072ea78, size = 30 }
+str_tech_debug_player = { address = 0x0072ea98, size = 9 }
+str_tech_already_learned_stealing = { address = 0x0072eab0, size = 30 }
+str_tech_has_not_learned = { address = 0x0072ead0, size = 21 }
+str_tech_theft_confirmation = { address = 0x0072eae8, size = 24 }
+str_tech_already_learned = { address = 0x0072eb00, size = 21 }
+str_pedia_icons = { address = 0x007295dc, size = 20 }
+str_pedia_icons_missing_entry = { address = 0x0072a500, size = 25 }
+str_art_science_nav = { address = 0x0066efd8, size = 0x104 }
+str_art_tech_boxes = { address = 0x0066f0dc, size = 0x104 }
+str_art_non_required = { address = 0x0066f1e0, size = 0x104 }
+str_art_non_required_shadow = { address = 0x0066f2e4, size = 0x104 }
+# The shade of the trade advisor's resources' shadows.
+resource_shade = { address = 0x0073da30 }
+# The close button's three sprites, all the advisors' screens'.
+advisor_close_sprites = { address = 0x00b3e638, size = 0x84 }
+scenario_tech_limit = { address = 0x009c3d78 }
+scenario_era_count = { address = 0x009c3d98 }
+scenario_eras = { address = 0x009c40c4 }
 advisors = { address = 0x009afd98 }
 # Set when an advisor's screen closed, for the map view's next redraw [guess].
 advisors_redraw = { address = 0x00a281c4 }
@@ -16788,6 +16812,201 @@ globals = { script_file = "image:strings", str_foreign_advice_rank = "image", pr
 returns = "none"
 level = "native"
 
+[trade_reset]
+address = 0x005ab410
+args = ["ecx=trade-form"]
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1", region_entries_moving = "only-of:0", region_entry_vtable = "vtable:thiscall1@0x0", region_map_vtable = "image" }
+returns = "none"
+level = "native"
+
+[trade_button]
+address = 0x005ab660
+args = ["ecx=trade-form", "trade-id"]
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+returns = "none"
+level = "native"
+
+[trade_arrange]
+address = 0x005ab680
+args = ["ecx=trade-form"]
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+returns = "none"
+level = "native"
+
+[trade_paint]
+address = 0x005ab880
+args = ["ecx=trade-form"]
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+returns = "none"
+level = "native"
+
+[trade_draw_heading]
+address = 0x005ab930
+args = ["ecx=trade-form"]
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+returns = "none"
+level = "native"
+
+[trade_draw_resources]
+address = 0x005aba50
+args = ["ecx=trade-form"]
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+returns = "none"
+level = "native"
+
+[trade_draw_connected]
+address = 0x005abba0
+args = ["ecx=trade-form"]
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+returns = "none"
+level = "native"
+
+[trade_draw_unconnected]
+address = 0x005abdc0
+args = ["ecx=trade-form"]
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+returns = "none"
+level = "native"
+
+[trade_draw_civs]
+address = 0x005ac050
+args = ["ecx=trade-form"]
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+returns = "none"
+level = "native"
+
+[trade_click]
+address = 0x005ac6d0
+args = ["ecx=trade-form", "trade-x", "trade-y"]
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+returns = "none"
+level = "native"
+
+[trade_right_click]
+address = 0x005ac7f0
+args = ["ecx=trade-form", "trade-x", "trade-y"]
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+returns = "none"
+level = "native"
+
+[trade_draw_received]
+address = 0x005aca80
+args = ["ecx=trade-form"]
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+returns = "none"
+level = "native"
+
+[trade_draw_spare]
+address = 0x005ace20
+args = ["ecx=trade-form"]
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+returns = "none"
+level = "native"
+
+[trade_draw_unused]
+address = 0x005ad0a0
+args = ["ecx=trade-form"]
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+returns = "none"
+level = "native"
+
+[trade_draw_city_goods]
+address = 0x005ad320
+args = ["ecx=trade-form", "trade-box", "trade-box-city"]
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+returns = "none"
+level = "native"
+
+[trade_draw_civ]
+address = 0x005ad6a0
+args = ["ecx=trade-form", "trade-box", "trade-other"]
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+returns = "none"
+level = "native"
+
+[trade_move]
+address = 0x005ad980
+args = ["ecx=trade-form", "trade-x", "trade-y"]
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+returns = "none"
+level = "native"
+
+[trade_scrolled]
+address = 0x005af640
+args = ["ecx=trade-form", "trade-scroll", "trade-position"]
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+returns = "none"
+level = "native"
+
+[trade_double_click]
+address = 0x005afbd0
+args = ["ecx=trade-form", "trade-x", "trade-y"]
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+returns = "none"
+level = "native"
+
+[trade_wheel]
+address = 0x005afd40
+args = ["ecx=trade-form", "trade-delta", "trade-x", "trade-y"]
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+returns = "none"
+level = "native"
+
+[trade_busy]
+address = 0x005b02d0
+args = ["ecx=trade-form"]
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", popups_off = "only-of:0,0,0,1" }
+returns = "al"
+level = "native"
+
+[trade_delete]
+address = 0x005b02e0
+args = ["ecx=trade-object", "trade-flags"]
+returns = "eax"
+level = "native"
+
+[trade_delete_from_surface]
+address = 0x005b0050
+args = ["ecx=trade-object-surface", "trade-flags"]
+returns = "eax"
+level = "native"
+
+[player_count_resource_spare]
+address = 0x0055e7b0
+recompiled = true
+
+[trade_count_routed]
+address = 0x005ad4c0
+recompiled = true
+
+[trade_count_no_route]
+address = 0x005ad5b0
+recompiled = true
+
+[trade_destruct]
+address = 0x005b0060
+recompiled = true
+
+[trade_explain_received]
+address = 0x005adb20
+recompiled = true
+
+[trade_explain_spare]
+address = 0x005ae060
+recompiled = true
+
+[trade_explain_unused]
+address = 0x005ae460
+recompiled = true
+
+[trade_explain_city]
+address = 0x005ae8a0
+recompiled = true
+
+[trade_explain_civ]
+address = 0x005aeb80
+recompiled = true
+
 [trade_advisor_show]
 address = 0x005ac900
 args = ["ecx=advisor-form"]
@@ -16800,6 +17019,239 @@ address = 0x005a2e40
 args = ["ecx=advisor-form"]
 globals = { labels_file = "image:strings", str_soren_advisor = "image", str_soren_advisor_buttons = "image", screen_player = "one-of:0,1,2", "game+0x68" = "one-of:0,0xffffffff,0x7,0x16" }
 returns = "al"
+level = "native"
+
+[tech_tree_advisor]
+address = 0x005aa0d0
+args = ["ecx=tree-form"]
+globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", language = "only-of:0,4", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", "popup_vtable+0x170" = "callback:popup_text", tech_labels_file = "image:strings", ring_vtable = "image", prefs_value = "image", default_font = "engine-font", "mp_object+0x2060" = "one-of:0,3" }
+returns = "eax"
+level = "native"
+
+[ring_remove_at]
+address = 0x005aa060
+args = ["ecx=tree-ring", "tree-goal"]
+globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", language = "only-of:0,4", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", "popup_vtable+0x170" = "callback:popup_text", tech_labels_file = "image:strings", ring_vtable = "image", prefs_value = "image", default_font = "engine-font", "mp_object+0x2060" = "one-of:0,3" }
+returns = "none"
+level = "native"
+
+[tech_row_queue]
+address = 0x005aa600
+args = ["ecx=tree-row", "tree-order", "tree-ring"]
+globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", language = "only-of:0,4", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", "popup_vtable+0x170" = "callback:popup_text", tech_labels_file = "image:strings", ring_vtable = "image", prefs_value = "image", default_font = "engine-font", "mp_object+0x2060" = "one-of:0,3" }
+returns = "none"
+level = "native"
+
+[tech_tree_free]
+address = 0x005aa460
+args = ["ecx=tree-form"]
+globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", language = "only-of:0,4", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", "popup_vtable+0x170" = "callback:popup_text", tech_labels_file = "image:strings", ring_vtable = "image", prefs_value = "image", default_font = "engine-font", "mp_object+0x2060" = "one-of:0,3" }
+returns = "none"
+level = "native"
+
+[tech_tree_reset]
+address = 0x005aa4a0
+args = ["ecx=tree-form"]
+globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", language = "only-of:0,4", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", "popup_vtable+0x170" = "callback:popup_text", tech_labels_file = "image:strings", ring_vtable = "image", prefs_value = "image", default_font = "engine-font", "mp_object+0x2060" = "one-of:0,3" }
+returns = "none"
+level = "native"
+
+[advisor_click]
+address = 0x0049dfc0
+recompiled = true
+
+[advisor_hover]
+address = 0x0049e050
+recompiled = true
+
+[advisor_draw_chrome]
+address = 0x0049e0f0
+recompiled = true
+
+[advisors_hover]
+address = 0x0049e430
+recompiled = true
+
+[advisor_say_key]
+address = 0x0042b520
+recompiled = true
+
+[color_from_rgb]
+address = 0x0048d180
+recompiled = true
+
+[player_research_turns_text]
+address = 0x00566270
+recompiled = true
+
+[player_set_research]
+address = 0x00561830
+recompiled = true
+
+[spread_text]
+address = 0x005cda40
+recompiled = true
+
+[player_research_income]
+address = 0x0055d810
+recompiled = true
+
+[tech_tree_count_rows]
+address = 0x005a72f0
+recompiled = true
+
+[tech_tree_sync_rows]
+address = 0x005a71a0
+recompiled = true
+
+[tech_tree_draw_box]
+address = 0x005a8410
+recompiled = true
+
+[tech_tree_hit]
+address = 0x005a91f0
+recompiled = true
+
+[tech_tree_construct]
+address = 0x005a9ef0
+recompiled = true
+
+[tech_tree_destruct]
+address = 0x005aa0e0
+recompiled = true
+
+[tech_tree_static_destruct]
+address = 0x005a67e0
+recompiled = true
+
+[mp_send_goals]
+address = 0x00471790
+args = ["ecx=tree-mp", "tree-mp-player"]
+globals = { map = "map-world", screen_player = "trader-screen", "mp_object+0x2060" = "one-of:0,1,2,3,4,5", multiplayer_state = "one-of:0,4,5" }
+returns = "none"
+level = "native"
+
+[mp_message_init]
+address = 0x0047b420
+recompiled = true
+
+[mp_send_message]
+address = 0x0047b490
+recompiled = true
+
+[tech_tree_build]
+address = 0x005a6980
+args = ["ecx=tree-form"]
+globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", language = "only-of:0,4", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", "popup_vtable+0x170" = "callback:popup_text", tech_labels_file = "image:strings", ring_vtable = "image", prefs_value = "image", default_font = "engine-font", "mp_object+0x2060" = "one-of:0,3" }
+returns = "none"
+level = "native"
+
+[tech_tree_load_art]
+address = 0x005a6bd0
+args = ["ecx=tree-form"]
+globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", language = "only-of:0,4", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", "popup_vtable+0x170" = "callback:popup_text", tech_labels_file = "image:strings", ring_vtable = "image", prefs_value = "image", default_font = "engine-font", "mp_object+0x2060" = "one-of:0,3" }
+returns = "none"
+level = "native"
+
+[tech_tree_read_labels]
+address = 0x005a6f30
+args = ["ecx=tree-form"]
+globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", language = "only-of:0,4", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", "popup_vtable+0x170" = "callback:popup_text", tech_labels_file = "image:strings", ring_vtable = "image", prefs_value = "image", default_font = "engine-font", "mp_object+0x2060" = "one-of:0,3" }
+returns = "none"
+level = "native"
+
+[tech_tree_make_buttons]
+address = 0x005a7030
+args = ["ecx=tree-form"]
+globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", language = "only-of:0,4", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", "popup_vtable+0x170" = "callback:popup_text", tech_labels_file = "image:strings", ring_vtable = "image", prefs_value = "image", default_font = "engine-font", "mp_object+0x2060" = "one-of:0,3" }
+returns = "none"
+level = "native"
+
+[tech_tree_can_close]
+address = 0x005a7410
+args = ["ecx=tree-form"]
+globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", language = "only-of:0,4", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", "popup_vtable+0x170" = "callback:popup_text", tech_labels_file = "image:strings", ring_vtable = "image", prefs_value = "image", default_font = "engine-font", "mp_object+0x2060" = "one-of:0,3" }
+returns = "al"
+level = "native"
+
+[tech_tree_show]
+address = 0x005a7730
+args = ["ecx=tree-form"]
+globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", language = "only-of:0,4", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", "popup_vtable+0x170" = "callback:popup_text", tech_labels_file = "image:strings", ring_vtable = "image", prefs_value = "image", default_font = "engine-font", "mp_object+0x2060" = "one-of:0,3" }
+returns = "al"
+level = "native"
+
+[tech_tree_paint]
+address = 0x005a79b0
+args = ["ecx=tree-form"]
+globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", language = "only-of:0,4", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", "popup_vtable+0x170" = "callback:popup_text", tech_labels_file = "image:strings", ring_vtable = "image", prefs_value = "image", default_font = "engine-font", "mp_object+0x2060" = "one-of:0,3" }
+returns = "none"
+level = "native"
+
+[tech_tree_key]
+address = 0x005a8ca0
+args = ["ecx=tree-form", "tree-char", "tree-key"]
+globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", language = "only-of:0,4", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", "popup_vtable+0x170" = "callback:popup_text", tech_labels_file = "image:strings", ring_vtable = "image", prefs_value = "image", default_font = "engine-font", "mp_object+0x2060" = "one-of:0,3" }
+returns = "eax"
+level = "native"
+
+[tech_tree_click]
+address = 0x005a9390
+args = ["ecx=tree-form", "tree-x", "tree-x"]
+globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", language = "only-of:0,4", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", "popup_vtable+0x170" = "callback:popup_text", tech_labels_file = "image:strings", ring_vtable = "image", prefs_value = "image", default_font = "engine-font", "mp_object+0x2060" = "one-of:0,3" }
+returns = "none"
+level = "native"
+
+[tech_tree_right_click]
+address = 0x005a9980
+args = ["ecx=tree-form", "tree-x", "tree-x"]
+globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", language = "only-of:0,4", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", "popup_vtable+0x170" = "callback:popup_text", tech_labels_file = "image:strings", ring_vtable = "image", prefs_value = "image", default_font = "engine-font", "mp_object+0x2060" = "one-of:0,3" }
+returns = "none"
+level = "native"
+
+[tech_tree_describe]
+address = 0x005a9a80
+args = ["ecx=tree-form", "tree-tech"]
+globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", language = "only-of:0,4", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", "popup_vtable+0x170" = "callback:popup_text", tech_labels_file = "image:strings", ring_vtable = "image", prefs_value = "image", default_font = "engine-font", "mp_object+0x2060" = "one-of:0,3" }
+returns = "none"
+level = "native"
+
+[tech_tree_move]
+address = 0x005a9d00
+args = ["ecx=tree-form", "tree-x", "tree-x"]
+globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", language = "only-of:0,4", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", "popup_vtable+0x170" = "callback:popup_text", tech_labels_file = "image:strings", ring_vtable = "image", prefs_value = "image", default_font = "engine-font", "mp_object+0x2060" = "one-of:0,3" }
+returns = "none"
+level = "native"
+
+[tech_tree_button]
+address = 0x005aa210
+args = ["ecx=tree-form", "tree-button"]
+globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", language = "only-of:0,4", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", "popup_vtable+0x170" = "callback:popup_text", tech_labels_file = "image:strings", ring_vtable = "image", prefs_value = "image", default_font = "engine-font", "mp_object+0x2060" = "one-of:0,3" }
+returns = "none"
+level = "native"
+
+[tech_tree_static_init]
+address = 0x005a67c0
+args = []
+returns = "eax"
+level = "readable"
+
+[tech_tree_delete]
+address = 0x005aa5e0
+args = ["ecx=tree-object", "tree-flags"]
+returns = "eax"
+level = "native"
+
+[tech_tree_delete_from_surface]
+address = 0x005aa0c0
+args = ["ecx=tree-object-surface", "tree-flags"]
+returns = "eax"
+level = "native"
+
+[player_ring_of]
+address = 0x0047a870
+args = ["ecx=tree-object"]
+returns = "eax"
 level = "native"
 
 [culture_advisor_show]

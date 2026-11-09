@@ -69,7 +69,7 @@ pub(crate) fn test_imports(t: &mut Tables) {
     // screen their script, and a popup's script the picture of its #sprite word (pcx_image_size's mapped
     // file).
     for test in [
-        "trade_advisor_show", "science_advisor_show", "culture_advisor_show", "domestic_advisor_show",
+        "tech_tree_read_labels", "tech_tree_show", "trade_advisor_show", "science_advisor_show", "culture_advisor_show", "domestic_advisor_show",
         "military_advisor_show", "foreign_advisor_show", "advisor_advice", "advisor_quip", "foreign_advisor_word",
         "diplomacy_form_print_ai_message", "game_start", "civilopedia_read", "civilopedia_show",
         "world_setup_load_art", "player_setup_load_art", "title_load_art", "popup_read_script",

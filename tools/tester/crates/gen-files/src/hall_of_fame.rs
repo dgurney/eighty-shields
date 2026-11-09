@@ -170,7 +170,7 @@ fn world_file(rng: &mut Random, st: &mut State, w: &mut World, name: &'static [u
 /// them (not a standard one) closed, or where only the standard ones are, a table as the C runtime's
 /// start makes it, _iob's 20 streams, those after the standard ones free; where every handle is open,
 /// the last of the first block closed.
-fn free_stream(rng: &mut Random, lay: &mut Layout, st: &mut State, places: &Places, w: &mut World) -> Result<(), GenError> {
+pub fn free_stream(rng: &mut Random, lay: &mut Layout, st: &mut State, places: &Places, w: &mut World) -> Result<(), GenError> {
     if w.idle_streams.is_empty() && !w.table.contains(&0) {
         match w.streams.iter().copied().find(|a| !w.std_streams.contains(a)) {
             Some(busy) => {

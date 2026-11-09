@@ -4,6 +4,11 @@ use super::Unreachable;
 
 pub static EXCEPTIONS: &[Unreachable] = &[
     Unreachable {
+        name: "ring_remove_at",
+        blocks: &[0x005AA07C, 0x005AA08B],
+        reason: "the compiler's fixes of a negative remainder: a ring's start is 0 to 255 (player_start.cpp and the tree's clear set 0, player_research.cpp's pop keeps it modulo 256) and its one caller, the tech tree's can-close (0x005a7410), passes an index from 0 up, so start + index never has the sign",
+    },
+    Unreachable {
         name: "surface_draw_text_centered",
         blocks: &[0x005FF0EE, 0x005FF123, 0x005FF145],
         reason: "its 68 direct calls pass a text they measured first (repne scasb) and its strlen, or less (the text flows' wrapped lines, the with-font adapters' own callers' strlen): the text is never null and the count never above the text's length (the two strlen-is-less paths)",

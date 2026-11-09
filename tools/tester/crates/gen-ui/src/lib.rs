@@ -1,6 +1,8 @@
 //! The overrides suite's screens: the interface's objects, the advisors, the city and diplomacy
 //! screens, the front end, the map's view and the file browser.
 
+pub mod advisor_trade;
+pub mod advisor_tree;
 pub mod advisors;
 pub mod city_screen;
 pub mod diplomacy_screen;
@@ -17,6 +19,8 @@ pub fn modules() -> Vec<Module> {
         map_view::module(),
         city_screen::module(),
         advisors::module(),
+        advisor_tree::module(),
+        advisor_trade::module(),
         diplomacy_screen::module(),
         front_end::module(),
         file_browser::module(),

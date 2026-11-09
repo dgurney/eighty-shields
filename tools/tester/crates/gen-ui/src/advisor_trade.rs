@@ -1,0 +1,229 @@
+//! The trade advisor (civ3/ui/advisor_trade.cpp).
+//!
+//! - trade-form: the screen, for the screen's player of a trader-screen's world: the rectangles its reset
+//!   gives, its labels, its three lists' offsets, its scroll bars' and button's slots, its surface, and the
+//!   resources the world's player gets (a byte per good). The world's own players, cities and goods are what
+//!   its lists show.
+//! - trade-x, trade-y, trade-delta: what its input methods are given, in and around its areas.
+//! - trade-box: a box of the eight (the reset's rectangles); trade-box-city: a city of the world or none;
+//!   trade-other: another civilization of the world.
+
+use civ3_gen::args::{Kind, Val};
+use civ3_gen::state::Sparse;
+use civ3_gen_controls::ui_parts::begin;
+use civ3_gen_core::registry::{KindDecl, Module};
+use civ3_gen_engine::common::{self, *};
+use civ3_gen_engine::engine_regions::{self, Regions};
+use civ3_gen_engine::{drawing, engine_surface_text};
+use civ3_gen_stubs::answers;
+use civ3_gen_stubs::guest::{answering, g, rl, Guest};
+use civ3_gen_stubs::tables::Contribution;
+use civ3_gen_units::city_queries as cq;
+use civ3_gen_units::{place as place_bytes, place_sparse, read32};
+use civ3_gen_world::cx::Cx;
+
+use crate::advisor_tree::{form_surface, player_ids};
+
+const SIZE: usize = 0x6000;
+const PLAYER_RECEIVED: i64 = 0x1618;
+
+const LABELS: [usize; 8] = [0x5B8, 0x6BC, 0x7C0, 0x8C4, 0x9C8, 0xACC, 0xDD8, 0x10E4];
+
+#[derive(Clone)]
+struct Trade {
+    form: i64,
+    me: i64,
+}
+
+/// What `advisors` the global holds that the screen reads: its surface.
+fn advisors(cx: &mut Cx) -> R<()> {
+    let at = cx.places["advisors"];
+    form_surface(cx, at + 0x274)?;
+    // Before its first art is read it has no jgl surface, which its paint's readers test for.
+    if cx.rng.random() < 0.1 {
+        cx.st.write32(at + 0x278, 0);
+    }
+    Ok(())
+}
+
+fn form(cx: &mut Cx) -> R<i64> {
+    let me = cx.ctx.screen_player.expect("a trade-form needs a trader-screen before it");
+    advisors(cx)?;
+    player_ids(cx);
+    let mut data = Sparse::new(SIZE);
+    data.put(0, &d(table(cx, &[(0x124, "thiscall0"), (0x170, "advisor_kind")])?));
+    let parent = table(cx, &[(0x8, "thiscall0"), (0xD4, "thiscall1")])?;
+    let parent_at = place(cx, 4)?;
+    cx.st.write32(parent_at, parent);
+    data.put(0x130, &d(parent_at));
+    for (k, at) in LABELS.iter().enumerate() {
+        data.put(*at, format!("Label{k}\0").as_bytes());
+    }
+    data.put(0x11E8, b"No route\0");
+    data.put(0x12EC, b"No partners\0");
+    for at in [0x222Cusize, 0x2230, 0x2234] {
+        data.put(at, &d(cx.rng.choice(&[0, 0, 0, 1, 3])));
+    }
+    for k in 0..0x23 {
+        let v = if k < 8 && cx.rng.random() < 0.6 { cx.rng.randrange(1, cq::PLAYERS) } else { -1 };
+        data.put(0x2238 + 4 * k, &d(v));
+    }
+    data.put(0x22E4, &[u8::from(cx.rng.random() < 0.5), u8::from(cx.rng.random() < 0.2)]);
+    let scroll = table(cx, &[(0x4, "thiscall1"), (0x8, "thiscall0"), (0x124, "thiscall0")])?;
+    for at in [0x22E8usize, 0x2B8C, 0x3F4C, 0x530C] {
+        data.put(at, &d(scroll));
+    }
+    let boxes: [(usize, [i64; 4]); 3] = [(0x29EC, [0x54, 0x6C, 0x315, 0xAC]), (0x29FC, [0x54, 0xAC, 0x315, 0xEC]), (0x2A0C, [0x54, 0xEC, 0x315, 300])];
+    for (at, r) in boxes {
+        data.put(at, &words(&r));
+    }
+    for k in 0..8 {
+        let y = 0x16B + 0x2C * k as i64;
+        data.put(0x2A1C + 0x10 * k, &words(&[0x10E, y, 0x214, y + 0x2C]));
+        let y = 0x13F + 0x2C * k as i64;
+        data.put(0x2A9C + 0x10 * k, &words(&[0x243, y, 0x3B7, y + 0x2C]));
+    }
+    // Its list of the regions of the boxes (0x2b2c), which its reset adds to.
+    let regions = engine_regions::regions(cx, None, Regions::Adding)?;
+    data.put(0x2B2C, &read(cx, regions, 0x60));
+    // The world's goods' icons: each its own, of the map's sprites (map_resource_sprite's stub) at 0x3eac and
+    // the small ones at 0x3eb0, whose shadows are shaded by resource_shade.
+    // Now and then as many as a scenario may have, past the world's, so that their icons squeeze.
+    let world_goods = read32(cx.st, cx.places["scenario_good_count"]);
+    let n_goods = if cx.rng.random() < 0.4 { world_goods.max(26) } else { world_goods };
+    let old_goods = read32(cx.st, cx.places["scenario_goods"]);
+    let mut goods_data = Sparse::new((0x5C * n_goods.max(1)) as usize);
+    for k in 0..n_goods {
+        let mut record = vec![0; 0x5C];
+        if k < world_goods {
+            if let Some(old) = cx.st.read_written(old_goods + 0x5C * k, 0x5C) {
+                record = old.to_vec();
+            }
+        }
+        record[0x48..0x4C].copy_from_slice(&d(k));
+        // No tech needed, for those past the world's.
+        if k >= world_goods {
+            record[0x4C..0x50].copy_from_slice(&d(-1));
+        }
+        goods_data.put((0x5C * k) as usize, &record);
+    }
+    let goods_at = place_sparse(cx, &goods_data)?;
+    cx.st.write32(cx.places["scenario_goods"], goods_at);
+    cx.st.write32(cx.places["scenario_good_count"], n_goods);
+    let grid = cx.places["map_grid_object"];
+    for at in [0x3EAC, 0x3EB0] {
+        let mut sprites = Vec::new();
+        for _ in 0..n_goods.max(1) {
+            let sprite = drawing::value_int(cx, "drawing-sprite", None)?;
+            sprites.extend_from_slice(&read(cx, sprite, 0x2C));
+        }
+        let placed = place_bytes(cx, &sprites)?;
+        cx.st.write32(grid + at, placed);
+    }
+    let shade = drawing::value_int(cx, "drawing-lut-handle", None)?;
+    cx.st.write32(cx.places["resource_shade"], shade);
+    // Each player's: who offers it each good, three bytes per other player (Player 0x1614), and its spare
+    // copies of each (0x1618).
+    let players_at = cx.places["players"];
+    let offers = cx.rng.choice(&[0.1, 0.9]);
+    for p in 0..cq::PLAYERS {
+        let table: Vec<u8> = (0..n_goods.max(1) * 32 * 3).map(|_| u8::from(cx.rng.random() < offers)).collect();
+        let table_at = place_bytes(cx, &table)?;
+        let spare: Vec<u8> = (0..n_goods.max(1)).map(|_| cx.rng.choice(&[0u8, 0, 1, 2])).collect();
+        let spare_at = place_bytes(cx, &spare)?;
+        let at = players_at + civ3_gen_checks::invariants::PLAYER_SIZE * p;
+        cx.st.write32(at + 0x1614, table_at);
+        cx.st.write32(at + PLAYER_RECEIVED, spare_at);
+    }
+    let form = place_sparse(cx, &data)?;
+    form_surface(cx, form + 0x274)?;
+    // The world's cities' names, some long enough to cut.
+    let cities = cx.ctx.get::<cq::CityQuery>().expect("a trader-screen's cities").cities.clone();
+    for city in cities {
+        let name: &[u8] = cx.rng.choice(&[&b"Rome\0"[..], &b"Alexandria\0"[..], &b"Constantinople Grad\0"[..]]);
+        cx.st.write(city + 0x1E0, name);
+    }
+    cx.ctx.set(Trade { form, me });
+    Ok(form)
+}
+
+fn trade(cx: &mut Cx) -> R<Trade> {
+    if cx.ctx.get::<Trade>().is_none() {
+        form(cx)?;
+    }
+    Ok(cx.ctx.get::<Trade>().unwrap().clone())
+}
+
+fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
+    match base {
+        "trade-form" => int(trade(cx)?.form),
+        "trade-x" => int(match edge {
+            Some(e) => [0x60, 0x180, 0x300, 0xF4, 0x216, 0x3C0, 0x60, 0x180][e % 8],
+            None => cx.rng.randrange(0, 0x400),
+        }),
+        "trade-y" => int(match edge {
+            Some(e) => [0x80, 0xC0, 0x100, 0x170, 0x200, 0x157, 0x299, 0x10][e % 8],
+            None => cx.rng.randrange(0, 0x300),
+        }),
+        "trade-delta" => int(cx.rng.choice(&[-120, 120, 0, -1, 1])),
+        "trade-box" => {
+            let t = trade(cx)?;
+            let k = cx.rng.randrange_to(7);
+            int(t.form + if cx.rng.random() < 0.5 { 0x2A1C } else { 0x2A9C } + 0x10 * k)
+        }
+        "trade-box-city" => {
+            let q = cx.ctx.get::<cq::CityQuery>().expect("a trader-screen's cities").clone();
+            int(if cx.rng.random() < 0.1 { 0 } else { cx.rng.choice(&q.cities) })
+        }
+        "trade-other" => {
+            let t = trade(cx)?;
+            let others: Vec<i64> = (1..cq::PLAYERS).filter(|p| *p != t.me).collect();
+            int(cx.rng.choice(&others))
+        }
+        "trade-scroll" => int(cx.rng.choice(&[0, 1, 2, 3])),
+        "trade-position" => int(cx.rng.randrange_to(12)),
+        "trade-id" => int(cx.rng.choice(&[10, 10, 0, 22])),
+        "trade-flags" => int(cx.rng.choice(&[0, 1])),
+        "trade-object" => int(place(cx, 0x6000)?),
+        "trade-object-surface" => int(place(cx, 0x6000)? + 0x274),
+        _ => panic!("advisor_trade: no kind {base}"),
+    }
+}
+
+fn stubs() -> Vec<(String, Guest)> {
+    let said = || answers::span(0, 1, "whether it had something to say of the point");
+    let explain = |name: &str| (name.to_owned(), answering(g(3, rl(&["and eax, 1", "ret 12"])).this().game(), said()));
+    vec![
+        explain("trade_explain_received"),
+        explain("trade_explain_spare"),
+        explain("trade_explain_unused"),
+        explain("trade_explain_city"),
+        explain("trade_explain_civ"),
+        ("trade_destruct".to_owned(), g(0, rl(&["ret"])).this().game()),
+    ]
+}
+
+pub fn module() -> Module {
+    let guests = common::distinct(&[&["thiscall0", "thiscall1", "advisor_kind", "surface_color_key"][..], &engine_surface_text::guests()].concat());
+    let kinds = vec![
+        kind("trade-form", 1, &guests).wide(),
+        KindDecl::new("trade-x", 8),
+        KindDecl::new("trade-y", 8),
+        KindDecl::new("trade-delta", 1),
+        KindDecl::new("trade-box", 1),
+        KindDecl::new("trade-box-city", 1),
+        KindDecl::new("trade-other", 1),
+        KindDecl::new("trade-scroll", 1),
+        KindDecl::new("trade-position", 1),
+        KindDecl::new("trade-id", 1),
+        KindDecl::new("trade-flags", 1),
+        KindDecl::new("trade-object", 1),
+        KindDecl::new("trade-object-surface", 1),
+    ];
+    let mut m = common::module("advisor_trade", kinds, |cx, k: &Kind, edge| {
+        begin(cx, k);
+        value(cx, k.base, edge)
+    });
+    m.stubs = Some(|| Contribution { module: "ui.advisor_trade", game_stubs: stubs(), ..Contribution::default() });
+    m
+}
