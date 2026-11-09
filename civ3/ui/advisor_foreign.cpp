@@ -67,7 +67,7 @@ CIV3_RECOMPILED(player_civ_noun);
 CIV3_RECOMPILED(player_leader_name);
 CIV3_RECOMPILED(player_leader_title);
 CIV3_RECOMPILED(player_trade_route_to);
-CIV3_RECOMPILED(popup_reset_text);
+CIV3_RECOMPILED(scroll_bar_defaults_large);
 CIV3_RECOMPILED(foreign_advice_text);
 CIV3_RECOMPILED(player_text_color);
 CIV3_RECOMPILED(text_spread);
@@ -710,7 +710,7 @@ void foreign_advisor_draw_deals_panel(rc::Cpu& c, uint32_t self) {
 	}
 	if (const uint32_t jgl = rc::rd32(c.mem, surface + 4)) call_virtual(c, jgl, 0xc4);
 	if (y - top > 0xb2) {
-		call(c, civ3_popup_reset_text);
+		call(c, civ3_scroll_bar_defaults_large);
 		const ScrollBar bar(c, self + S::scroll_bar);
 		direct<scroll_bar_set_range>(c, bar, 0, y - top - 0xb2);
 		direct<scroll_bar_set_position>(c, bar, i32(c, self + S::deals_scroll));

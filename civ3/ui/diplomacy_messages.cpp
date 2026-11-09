@@ -23,7 +23,6 @@ CIV3_RECOMPILED(process_text_snippet);
 CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(player_leader_name);
 CIV3_RECOMPILED(diplomacy_form_param_offers);
-CIV3_RECOMPILED(leader_art_set_speed);
 
 namespace civ3::ui {
 
@@ -179,7 +178,7 @@ void diplomacy_form_ai_mood(rc::Cpu& c, DiplomacyForm self) {
 	default: mood -= 0xa; break;
 	}
 	mood = mood < 0 ? 0 : mood > 100 ? 100 : mood;
-	call_method(c, civ3_leader_art_set_speed, self.addr + 0x1bf4, {u32(mood)});
+	direct<leader_art_set_mood>(c, self.leader(), mood);
 }
 
 } // namespace civ3::ui

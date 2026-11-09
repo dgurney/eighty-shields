@@ -7,6 +7,7 @@
 #include "civ3/engine/pcx.h"
 #include "civ3/game/player.h"
 #include "civ3/native.h"
+#include "civ3/ui/leader_art.h"
 #include "civ3/ui/regions.h"
 #include "civ3/view.h"
 
@@ -106,6 +107,7 @@ struct DiplomacyFormLayout {
 	embed<Sprite> icons[11];           // 0x172c, small_icons
 	embed<Sprite> advice_box;          // 0x1910, diplowinbox_img
 	embed<Surface> leader_surface;     // 0x193c, which the leader's art is drawn into
+	embed<LeaderArt> leader;           // 0x1bf4, the other party's animated head
 };
 static_assert(offsetof(DiplomacyFormLayout, paths) == 0x0574);
 static_assert(offsetof(DiplomacyFormLayout, other) == 0x0e98);
@@ -141,6 +143,7 @@ static_assert(offsetof(DiplomacyFormLayout, expanded_icons) == 0x1548);
 static_assert(offsetof(DiplomacyFormLayout, icons) == 0x172c);
 static_assert(offsetof(DiplomacyFormLayout, advice_box) == 0x1910);
 static_assert(offsetof(DiplomacyFormLayout, leader_surface) == 0x193c);
+static_assert(offsetof(DiplomacyFormLayout, leader) == 0x1bf4);
 
 struct DiplomacyForm : View<DiplomacyForm, DiplomacyFormLayout> {
 	using View::View;
@@ -148,7 +151,7 @@ struct DiplomacyForm : View<DiplomacyForm, DiplomacyFormLayout> {
 	            first_their_offer, first_our_offer, mode, fade_time, advice_shade, advice_time, advice_fades, unknown_ee9,
 	            trade_state, advice_stays, expanded, our_open, their_open, our_counts, their_counts, book_cursor,
 	            their_offers, our_offers, our_choices, categories, items, moods, boxes, talk_art, proposal_art, trade_art,
-	            up_arrow, down_arrow, person_art, expanded_icons, icons, advice_box, leader_surface)
+	            up_arrow, down_arrow, person_art, expanded_icons, icons, advice_box, leader_surface, leader)
 
 	// `paths`' pictures and words, in the order the form keeps them.
 	enum Path : uint32_t {

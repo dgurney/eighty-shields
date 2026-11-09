@@ -418,8 +418,6 @@ city_form = { address = 0x00740a00 }
 city_form_open = { address = 0x007423cd, size = 1 }
 zoom_to_city = { address = 0x009c34e4, size = 1 }
 civilopedia = { address = 0x009e85f0 }
-# The civilopedia entries' icons, by entry, a table of the heap [guess].
-wonder_icons = { address = 0x009f1768 }
 # Its art (civilopedia_show): the pictures of its eight backgrounds and of
 # their cover-ups (tables of pointers to their paths), the sections' bars
 # (17 paths of 0x40 bytes), the arrows, the description box and the
@@ -580,11 +578,12 @@ str_summary_barbarian_explosion_city = { address = 0x0072c9bc, size = 33 }
 players_era = { address = 0x00a52f8c }
 # A byte that, set, has the person's achievements announced [guess].
 achievements_on = { address = 0x00c9c45c, size = 1 }
-# The espionage screen (espionage_screen_open's), the governments'
-# pictures (0x2c bytes by tech), the units' art (unit_refresh_art's) and
-# the era's splash (era_splash_show's).
+# The espionage screen (espionage_screen_open's), the techs' small
+# pictures (the tech tree's sprites, tech_pictures' 0x27ac: 0x2c bytes by
+# tech), the units' art (unit_refresh_art's) and the era's splash
+# (era_splash_show's).
 espionage_screen = { address = 0x00a422f8 }
-government_pictures = { address = 0x00c9449c }
+tech_icons = { address = 0x00c9449c }
 unit_art = { address = 0x0073da40 }
 era_splash = { address = 0x00a40820 }
 # The diplomacy form's byte that it is open (the form's 0xea7), which
@@ -2105,15 +2104,15 @@ str_player_list_bar = { address = 0x0072c5a0, size = 37 }
 str_player_list_arrow_alpha = { address = 0x0072c570, size = 45 }
 str_player_list_arrows_rollover = { address = 0x0072c53c, size = 49 }
 str_player_list_arrows_select = { address = 0x0072c50c, size = 47 }
-# The player setup screen's pictures (art\playersetup), its leader's mood and speed
-# [guess], and the scenario's leaders (LEAD records, 0x6c bytes), their
-# count, its human leader [guess], its civilizations' count and its
-# setup's turn limit.
+# The player setup screen's pictures (art\playersetup), the era (-1: the
+# first) and mood its leader's art is loaded with, and the scenario's
+# leaders (LEAD records, 0x6c bytes), their count, its human leader
+# [guess], its civilizations' count and its setup's turn limit.
 str_player_setup_background = { address = 0x0072d058, size = 32 }
 str_player_setup_leader = { address = 0x0072d038, size = 30 }
 str_player_setup_custom_leader = { address = 0x0072d010, size = 37 }
-player_setup_leader_mood = { address = 0x0072d00c }
-player_setup_leader_speed = { address = 0x0072d008 }
+player_setup_leader_era = { address = 0x0072d00c }
+player_setup_leader_mood = { address = 0x0072d008 }
 scenario_leaders = { address = 0x009c71dc }
 scenario_leader_count = { address = 0x009c3dac }
 scenario_human_leader = { address = 0x009c3d74 }
@@ -2594,6 +2593,7 @@ str_get_graphsy_object_ptr = { address = 0x007390a0, size = 23 }
 engine_left_down_callback = { address = 0x00cad374, size = 4 }
 
 flc_player_vtable = { address = 0x00665450 }
+leader_art_vtable = { address = 0x0066a630 }
 sprite_temporary_surface = { address = 0x00caa848, size = 0x2b8 }
 sprite_default_colors = { address = 0x00caae14 }
 
@@ -8879,11 +8879,14 @@ args = ["snippet-list-slot", "snippet-list", "snippet-link-id"]
 globals = { text_param_lists = "image" }
 level = "readable"
 
-[popup_reset_list]
+# The art the scroll bars made next are given (scroll_bar_live_defaults'
+# sprites and scroll_bar_width): the small arrows, thumb and track, or the
+# large ones.
+[scroll_bar_defaults_small]
 address = 0x0054cb90
 recompiled = true
 
-[popup_reset_text]
+[scroll_bar_defaults_large]
 address = 0x0054caf0
 recompiled = true
 
@@ -15866,7 +15869,7 @@ level = "native"
 
 [player_ai_propose_map_0]
 address = 0x0043cb50
-args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-other", "bool", "bool"]
+args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-rival", "bool", "bool"]
 globals = { map = "map-world" }
 returns = "al"
 # Enough states for the AI's draws and moods to reach its paths.
@@ -15875,7 +15878,7 @@ level = "native"
 
 [player_ai_propose_map_1]
 address = 0x0043cd00
-args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-other", "bool", "bool"]
+args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-rival", "bool", "bool"]
 globals = { map = "map-world" }
 returns = "al"
 # Enough states for the AI's draws and moods to reach its paths.
@@ -19015,11 +19018,6 @@ recompiled = true
 address = 0x00504690
 recompiled = true
 
-# The leader's art's two animations closed.
-[leader_art_close]
-address = 0x004c8980
-recompiled = true
-
 # A network game's messages of the diplomacy screen: the audience ended,
 # for the other and, with 1, the player too; an expression of the
 # player's [guess] for the other to see; and the slot of the session's
@@ -20822,21 +20820,145 @@ recompiled = true
 address = 0x00469880
 recompiled = true
 
+# A leader's animated head (civ3/ui/leader_art.cpp), the diplomacy screen's
+# and the player setup screen's: an object whose two animations are closed
+# or open, at a frame of theirs. flc_open's stub leaves the animation as the
+# state has it, opened or not.
+[leader_art_construct]
+address = 0x004c8050
+args = ["ecx=leader-art-memory"]
+returns = "eax"
+level = "native"
+
+[leader_art_delete]
+address = 0x004c80d0
+args = ["ecx=leader-art", "only-of:0,1"]
+globals = { jgl = "drawing-jgl" }
+returns = "eax"
+level = "native"
+
+[leader_art_destruct]
+address = 0x004c80f0
+args = ["ecx=leader-art"]
+globals = { jgl = "drawing-jgl" }
+returns = "none"
+level = "native"
+
 [leader_art_load]
 address = 0x004c8220
-recompiled = true
+args = ["ecx=leader-art", "leader-art-who", "leader-art-is-civilization", "leader-art-era"]
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl" }
+returns = "eax"
+level = "native"
 
-[leader_art_start]
+[leader_art_draw]
 address = 0x004c8400
-recompiled = true
+args = ["ecx=leader-art", "leader-art-since", "drawing-surface"]
+globals = { jgl = "drawing-jgl", window_palette = "only-of:0" }
+returns = "eax"
+level = "native"
+
+[leader_art_files]
+address = 0x004c8470
+args = ["ecx=leader-art", "pointer:4", "pointer:4", "leader-art-who", "leader-art-is-civilization", "leader-art-era"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "eax"
+level = "native"
 
 [leader_art_reset]
 address = 0x004c8590
-recompiled = true
+args = ["ecx=leader-art"]
+returns = "eax"
+level = "native"
 
-[leader_art_set_speed]
+[leader_art_advance]
+address = 0x004c85a0
+args = ["ecx=leader-art", "leader-art-ms"]
+globals = { jgl = "drawing-jgl" }
+returns = "eax"
+level = "native"
+
+[leader_art_set_mood]
 address = 0x004c8880
-recompiled = true
+args = ["ecx=leader-art", "span:0,100"]
+returns = "none"
+level = "native"
+
+[leader_art_close]
+address = 0x004c8980
+args = ["ecx=leader-art"]
+globals = { jgl = "drawing-jgl" }
+returns = "none"
+level = "native"
+
+[leader_art_mood_up]
+address = 0x004c89a0
+args = ["ecx=leader-art"]
+returns = "none"
+level = "native"
+
+[leader_art_mood_down]
+address = 0x004c8ad0
+args = ["ecx=leader-art"]
+returns = "none"
+level = "native"
+
+[leader_art_rest_frame]
+address = 0x004c8c00
+args = ["ecx=leader-art", "leader-art-frame"]
+returns = "eax"
+level = "native"
+
+[leader_art_set_low]
+address = 0x004c8d10
+args = ["ecx=leader-art", "leader-art-frame"]
+returns = "none"
+level = "native"
+
+[leader_art_set_high]
+address = 0x004c8d40
+args = ["ecx=leader-art", "leader-art-frame"]
+returns = "none"
+level = "native"
+
+# What the diplomacy screen asks of the AI (civ3/game/ai_diplomacy.cpp), in
+# the world of its proposals: a loan, a right of passage, its terms for
+# peace, what makes up a deal, and whether the other's units crowd it.
+[player_ai_propose_loan]
+address = 0x0043c9b0
+args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-rival", "bool", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[player_ai_propose_passage]
+address = 0x0043dab0
+args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-rival", "bool", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[player_ai_peace_terms]
+address = 0x0043d610
+args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-rival"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[player_ai_make_up_deal]
+address = 0x0043bcd0
+args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-rival", "only-of:0", "bool", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+states = 512
+level = "native"
+
+[player_ai_crowded_by]
+address = 0x00440cc0
+args = ["ecx=phase-trader", "phase-rival"]
+globals = { map = "map-world" }
+returns = "eax"
+level = "native"
 
 [diplomacy_form_idle]
 address = 0x0051b4e0

@@ -31,7 +31,6 @@ CIV3_HAND_WRITTEN(sound_mixer_add);
 CIV3_HAND_WRITTEN(sound_fade_parameters);
 CIV3_HAND_WRITTEN(sound_play);
 CIV3_HAND_WRITTEN(sound_fade_out);
-CIV3_RECOMPILED(leader_art_close);
 CIV3_RECOMPILED(mp_send_end_deals);
 CIV3_RECOMPILED(mp_send_end_audience);
 CIV3_RECOMPILED(mp_send_expression);
@@ -68,8 +67,6 @@ void empty(rc::Cpu& c, TripleList list) {
 // The sound objects' slot that fades their volume [guess: from, to, over
 // so many ms].
 constexpr uint32_t sound_fade_slot = 0x34;
-// The leader's art, until its layout is here.
-constexpr uint32_t leader_at = 0x1bf4;
 // A network game's object's fields [guess: of its exchange with the other
 // party] that the end of an audience resets.
 constexpr uint32_t mp_unknown_423 = 0x423, mp_unknown_21a0 = 0x21a0, mp_unknown_21a4 = 0x21a4;
@@ -140,7 +137,7 @@ void diplomacy_form_leave(rc::Cpu& c, DiplomacyForm self, uint8_t keep_art) {
 	direct<window_close>(c, Window(c, self.addr));
 	if (const uint32_t music = rc::rd32(c.mem, globals::map_music)) call_virtual(c, music, sound_fade_slot, {~0u, 0, 2000});
 	call_method(c, civ3_sound_fade_out, globals::diplomacy_music, {2000});
-	if (!keep_art) call_method(c, civ3_leader_art_close, self.addr + leader_at);
+	if (!keep_art) direct<leader_art_close>(c, self.leader());
 	if (!multiplayer(c)) return;
 	// A network game's screen stays as it is for the next audience: the
 	// table cleared, the meeting's deals ended, and its lists made anew.
