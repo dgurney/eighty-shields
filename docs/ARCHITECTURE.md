@@ -1239,31 +1239,50 @@ functions and sites of the game's exe.
   they run, with each listed frontier function's calls, and the hand-written
   functions that no session reaches, which the golden master doesn't check.
   The `overrides` suite tests those all the same.
-- The shadow check: a build configured with `-DCIV3_SHADOW=ON` also
-  recompiles the hand-written functions' originals (the recompiler's
-  `--shadow`: `civ3_orig_<name>`, and a table of them with where each leaves
-  its result and what later code reads of its registers and frame,
-  `rc::ShadowDesc`), and each call of the functions that `CIV3R_SHADOW`
-  names (`all` for every one) runs both from the same state in the game
-  being played (`civ3/state/shadow.cpp`): the hand-written function first,
-  whose outcome the game goes on with, then from a snapshot of the memory
-  the game state lives in (the exe's data, the heaps, VirtualAlloc's memory
-  and the stack) the original, and what they leave is compared: that
-  memory but for the stack below the esp the function returns with and the
-  dropped libraries' bytes, and the callee-saved registers, the result and
-  what `kept.toml` says later code reads. A call in which the hand-written
-  function calls a host function with effects outside guest memory
-  (`rc::host_calls`, which leaves out the heaps, critical sections,
-  thread-local slots and the last error) is not compared, so that nothing
-  outside happens twice; a call that grows the memory is not compared
-  either. A shadowed call in another's hand-written run is compared too; in
-  an original's run the callees run as they are. `CIV3R_SHADOW_LOG=<file>`
-  takes a line per call that differs, with its bytes and registers, and a
-  summary by function at exit; `CIV3R_SHADOW_LIMIT=<n>` compares n calls of
-  each at most (1000). With `SHADOW_DIR` set, `civ3-tester golden` keeps each
-  session's report there as `<session>.txt`; `tools/tests/shadow.sh <build>
-  <out> <function>,... [--sessions=...]` does that, sums up the reports
-  and fails where a call differs. Where the `overrides` suite's states are
+- The shadow check: a build configured with `-DCIV3_SHADOW=ON` (Linux and
+  macOS: it needs `fork`) also recompiles the hand-written functions'
+  originals (the recompiler's `--shadow`: `civ3_orig_<name>`, and a table of
+  them with where each leaves its result and what later code reads of its
+  registers and frame, `rc::ShadowDesc`), and each call of the functions
+  that `CIV3R_SHADOW` names (`all` for every one) runs both from the same
+  state in the game being played (`civ3/state/shadow.cpp`). The game forks
+  at the call, and the copy, which has the host's state as well as the
+  guest's (the HLE's objects and handles, the virtual clock, the script's
+  position, the open files), runs the original, with its callees as they
+  are, while the game waits; it leaves what it left in memory the two
+  share. The game then runs the hand-written function once and goes on
+  with its outcome, so a session plays as the overrides build plays it.
+  The copy reaches nothing outside itself (`rc::in_shadow_copy`): its open
+  files get positions of their own and its outputs go nowhere, it presents
+  nothing, takes no step from the control socket, writes no screenshot,
+  dump or lock file, and ends without the exit functions; at its first
+  change of the files the guest sees, it copies the overlay and changes the
+  copy. So the check needs `CIV3R_OVERLAY`, `CIV3R_DETERMINISTIC=1`, which
+  gives both runs the same time and no other thread, and
+  `SDL_VIDEO_DRIVER=offscreen`, all of which `civ3-tester golden` sets. What
+  the two leave is compared: the memory the game state lives in (the
+  modules' writable data, the heaps, VirtualAlloc's memory and the stack)
+  but for the stack below the esp the function returns with and the
+  dropped libraries' bytes; the callee-saved registers, the result and what
+  `kept.toml` says later code reads; the screen; the state the HLE and the
+  platform hold of the game (the open files with their positions, the
+  directory searches, the files the overlay hides, USER32's windows,
+  messages and timers, GDI's objects and the sound engine's); and where
+  either run changed files, the overlay's files and those removed while
+  open. The bytes of `civ3/state/shadow_known.cpp`'s table, each with its
+  evidence, are known differences: a call that differs in them alone is the
+  same but for known differences. A shadowed call in another's hand-written
+  run is compared too. `CIV3R_SHADOW_LOG=<file>` takes a line per call that
+  does not compare the same, with its bytes, registers and files, and a
+  summary by function at exit: the calls the same, the same but for known
+  differences, that differ, whose original's run did not finish within
+  `CIV3R_SHADOW_TIMEOUT=<ms>` (60000) or crashed (with the copy's last
+  words), and the longest run of the original; `CIV3R_SHADOW_LIMIT=<n>`
+  compares n calls of each at most (1000). With `SHADOW_DIR` set,
+  `civ3-tester golden` keeps each session's report there as
+  `<session>.txt`; `tools/tests/shadow.sh <build> <out> <function>,...
+  [--sessions=...]` does that, sums up the reports and fails where a call
+  differs or was not compared. Where the `overrides` suite's states are
   made up and so are the worlds of the functions high in the call graph
   (the turn, a player's start of turn), these are the states of real games,
   in which a function runs on the whole game it reads; a path that no

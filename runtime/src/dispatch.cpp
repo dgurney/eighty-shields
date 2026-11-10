@@ -35,23 +35,6 @@ uint32_t g_thunk_next = 0;
 std::mutex g_thunk_lock;
 std::map<uint32_t, std::string> g_thunk_names;
 std::unordered_map<HostFn, uint32_t> g_thunk_of;
-// By thunk: whether its host function has effects outside guest memory, and
-// how many calls such functions have had (host_calls).
-bool g_thunk_outside[kThunkSize / kThunkStride];
-std::atomic<uint64_t> g_host_calls{0};
-
-// The host functions whose effects are all in guest memory: the heaps (but
-// a heap's growth, which vm_regions shows), critical sections, thread-local
-// slots and the last error.
-bool inside_guest(std::string_view name) {
-	static constexpr std::string_view names[] = {
-		"HeapAlloc", "HeapFree", "HeapReAlloc", "HeapSize", "EnterCriticalSection", "LeaveCriticalSection",
-		"InitializeCriticalSection", "DeleteCriticalSection", "TlsGetValue", "TlsSetValue", "GetLastError",
-		"SetLastError", "InterlockedIncrement", "InterlockedDecrement", "InterlockedExchange"};
-	for (const std::string_view n : names)
-		if (n == name) return true;
-	return false;
-}
 
 std::map<std::string, HostFn>& api_registry() {
 	static std::map<std::string, HostFn> r;
@@ -97,8 +80,6 @@ HostFn lookup_function(uint32_t addr) {
 
 void call_indirect(Cpu& c, uint32_t target) {
 	resume_if_live(c, target);
-	if (target - kThunkBase < kThunkSize && g_thunk_outside[(target - kThunkBase) / kThunkStride])
-		g_host_calls.fetch_add(1, std::memory_order_relaxed);
 	if (HostFn fn = lookup_function(target)) {
 #ifdef RC_STACK_AUDIT
 		// The stack audit does not see what a host function leaves in the
@@ -132,13 +113,10 @@ uint32_t make_thunk(HostFn fn, const char* name) {
 	const uint32_t a = g_thunk_next;
 	g_thunk_next += kThunkStride;
 	g_thunk_names[a] = name ? name : "?";
-	g_thunk_outside[(a - kThunkBase) / kThunkStride] = !inside_guest(name ? name : "");
 	g_thunk_of[fn] = a;
 	register_function(a, fn);
 	return a;
 }
-
-uint64_t host_calls() { return g_host_calls.load(std::memory_order_relaxed); }
 
 const char* thunk_name(uint32_t addr) {
 	std::lock_guard lk(g_thunk_lock);

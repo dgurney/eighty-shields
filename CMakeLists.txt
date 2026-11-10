@@ -102,10 +102,14 @@ option(CIV3_STACK_AUDIT "Log reads of dead stack and of registers other function
 option(CIV3_COVERAGE "Count the calls of each recompiled and hand-written function" OFF)
 # The shadow check (docs/ARCHITECTURE.md, "Testing aids"): the hand-written
 # functions' originals are recompiled too, and each call of those that
-# CIV3R_SHADOW names runs both from the same state and compares what they
-# leave (civ3/state/shadow.cpp). Slow where it shadows; for finding where a
-# hand-written function differs in the golden master's sessions.
+# CIV3R_SHADOW names runs the original in a fork of the game and compares
+# what the two leave (civ3/state/shadow.cpp). Slow where it shadows; for
+# finding where a hand-written function differs in the golden master's
+# sessions.
 option(CIV3_SHADOW "Run the originals of chosen hand-written functions beside them and compare" OFF)
+if(CIV3_SHADOW AND WIN32)
+	message(FATAL_ERROR "CIV3_SHADOW needs fork(), which Windows lacks: build the shadow check on Linux or macOS.")
+endif()
 # The warnings of the hand-written code, which fail the build: a warning
 # there has hidden a bug that only one host's build compiles (an is_dir
 # that called itself in the POSIX build). The generated code is built
@@ -306,9 +310,9 @@ if(CIV3_SHADOW AND CIV3_OVERRIDES)
 	# The paths of the original's copy (rc::in_shadow_copy), in the runtime,
 	# the platform and the HLE.
 	target_compile_definitions(rcruntime PUBLIC CIV3_SHADOW)
-	add_library(shadow OBJECT civ3/state/shadow.cpp)
+	add_library(shadow OBJECT civ3/state/shadow.cpp civ3/state/shadow_known.cpp)
 	target_include_directories(shadow PRIVATE civ3/include hle/include ${RECOMP_OUT}/civ3)
-	target_link_libraries(shadow PRIVATE rcruntime)
+	target_link_libraries(shadow PRIVATE rcruntime platform SDL3::SDL3)
 	target_compile_options(shadow PRIVATE ${CIV3_WARNINGS})
 	target_link_libraries(Civ3Remaster PRIVATE shadow)
 endif()

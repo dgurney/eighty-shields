@@ -4,13 +4,16 @@
 # hand-written functions it names compared with their originals at each
 # call, in the states the sessions reach: each session's report is kept as
 # <out>/<session>.txt, their hashes as <out>/golden.hashes (a shadow
-# build's are those of the same build without it, as the hand-written
-# functions' outcomes are what the game goes on with), and a summary by
-# function is printed. Fails where a call differs or where only the
-# original calls a host function.
+# build's are those of the same build without it: the original runs in a
+# copy of the game, and the hand-written functions' outcomes are what the
+# game goes on with), and a summary by function is printed. Fails where a
+# call differs (in memory, registers, the screen, the open files or the
+# files written), where the original's run crashed, and where it did not
+# finish within CIV3R_SHADOW_TIMEOUT: a call not compared is one the check
+# cannot vouch for, and a longer limit compares it.
 #   tools/tests/shadow.sh <build> <out> <function>[,<function>...] [--sessions=<session>,...]
 #
-# `all` compares every hand-written function, which snapshots the game's
+# `all` compares every hand-written function, which copies the game's
 # memory at every call of each: slow. Needs CIV3_DIR: the install the build
 # was made from.
 # Bash reads a script as it runs it: as one command, this one is read
@@ -32,25 +35,35 @@ fi
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 rm -f "$out"/*.txt
+# A session that went otherwise still has its report.
+played=0
 CIV3_DIR=$CIV3_DIR CIV3R_SHADOW=$names SHADOW_DIR=$out \
-	"$repo/tools/tests/tool.sh" golden "${sessions[@]}" "$build" >"$out/golden.out"
+	"$repo/tools/tests/tool.sh" golden "${sessions[@]}" "$build" >"$out/golden.out" || played=$?
 mv "$out/golden.out" "$out/golden.hashes"
-# The summaries of the sessions, by function: same, differ, not compared
-# for host calls, only the original calls the host, not compared for growth.
+# The summaries of the sessions, by function: same, same but for known
+# differences, differ, not finished and crashed, and the longest run.
 awk '/^summary / {
 	name = $2; sub(/:$/, "", name)
-	same[name] += $3; differ[name] += $5; host[name] += $7; only[name] += $12; grew[name] += $20
-	if ($5 > 0 || $12 > 0) bad = 1
+	counts = $0; sub(/^summary [^:]*: /, "", counts); sub(/;.*/, "", counts)
+	split(counts, n, ", ")
+	same[name] += n[1]; known[name] += n[2]; differ[name] += n[3]; unfinished[name] += n[4]; crashed[name] += n[5]
+	ms = $0; sub(/.* run /, "", ms); sub(/ ms$/, "", ms)
+	if (ms + 0 > longest[name]) longest[name] = ms + 0
+	if (n[3] + n[4] + n[5] > 0) bad = 1
 }
 END {
-	for (n in same)
-		printf "%s: %d same, %d differ, %d not compared (host calls), %d only the original calls the host, %d not compared (memory grew)\n",
-			n, same[n], differ[n], host[n], only[n], grew[n] | "sort"
+	for (f in same)
+		printf "%s: %d same, %d same but for known differences, %d differ, %d not compared (the original'"'"'s run did not finish), %d where the original'"'"'s run crashed; the longest original'"'"'s run %.1f ms\n",
+			f, same[f], known[f], differ[f], unfinished[f], crashed[f], longest[f] | "sort"
 	close("sort")
 	exit bad
 }' "$out"/*.txt || {
-	echo "shadow.sh: calls differ; the sessions' reports are in $out" >&2
+	echo "shadow.sh: calls differ or were not compared; the sessions' reports are in $out" >&2
 	exit 1
 }
+if ((played)); then
+	echo "shadow.sh: the sessions did not play as they should (golden.hashes in $out)" >&2
+	exit "$played"
+fi
 exit
 }

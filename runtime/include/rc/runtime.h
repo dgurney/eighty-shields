@@ -56,10 +56,6 @@ const char* thunk_name(uint32_t addr);
 // Registry of guest function addresses -> host implementations.
 void register_function(uint32_t addr, HostFn fn);
 HostFn lookup_function(uint32_t addr);
-// How many calls the guest has made of host functions (imports) whose
-// effects are not all in guest memory: the shadow check's (civ3/state/shadow.cpp)
-// test of whether a call can be undone.
-uint64_t host_calls();
 
 // ----------------------------------------------------------- host APIs
 
