@@ -1351,9 +1351,10 @@ impl<'a> FunctionLifter<'a> {
         if whole {
             self.audit_flush();
         }
-        // The parts above each register's low byte.
+        // The parts above each register's low byte. One that the run has
+        // written is the frame's own, which rc::audit::poison passes over.
         const POISONABLE: u32 = 0o666;
-        if merges & POISONABLE != 0 {
+        if merges & POISONABLE & !self.pending != 0 {
             // The poison option's (rc/audit.h), before the instruction reads.
             self.w(&format!(
                 "rc::audit::poison({ip}, eax, ecx, edx, {merges:#x}, {:#x});",
