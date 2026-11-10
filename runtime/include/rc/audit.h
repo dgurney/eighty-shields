@@ -364,8 +364,17 @@ RC_AUDIT_INLINE void flush(Thread* s, uint32_t& pend, uint32_t& sus, const uint3
 			wrote_suspect(*s, pend);
 		s->own |= pend;
 		s->reg_used &= ~pend;
-		for (int k = 0; k < 9; ++k)
-			if (pend >> k & 1) s->reg_writer[k] = w[k];
+		// Unrolled by hand: as a loop, GCC keeps it, and with it `w` in
+		// memory, where the body's writes then store.
+		if (pend & 0x001) s->reg_writer[0] = w[0];
+		if (pend & 0x002) s->reg_writer[1] = w[1];
+		if (pend & 0x004) s->reg_writer[2] = w[2];
+		if (pend & 0x008) s->reg_writer[3] = w[3];
+		if (pend & 0x010) s->reg_writer[4] = w[4];
+		if (pend & 0x020) s->reg_writer[5] = w[5];
+		if (pend & 0x040) s->reg_writer[6] = w[6];
+		if (pend & 0x080) s->reg_writer[7] = w[7];
+		if (pend & 0x100) s->reg_writer[8] = w[8];
 		sus = s->suspect;
 	}
 	pend = 0;
