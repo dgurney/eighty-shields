@@ -911,7 +911,7 @@ mod overrides_tests {
             "void ut_helper(rc::Cpu& c);\nvoid ut_{HELPER:08x}(rc::Cpu& c) {{ ut_helper(c); }}"
         )));
         assert!(code.contains("static const rc::MemRange ut_kept_0[] = {{0xfffffff8u, 4u}};"));
-        assert!(code.contains(&format!("{{\"helper\", 0x{HELPER:08x}u, ut_orig_helper, rc::ShadowReturns::al, 0x1c0u, ut_kept_0, 1u}},")));
+        assert!(code.contains(&format!("{{\"helper\", 0x{HELPER:08x}u, ut_orig_helper, rc::ShadowReturns::al, 0x1c0u, ut_kept_0, 1u, 0u}},")));
         assert!(code.contains("extern const uint32_t ut_original_count = 1u;"));
         assert!(
             !emitted(&mut prog, Some(&ovs), false)
