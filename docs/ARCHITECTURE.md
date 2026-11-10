@@ -1293,8 +1293,8 @@ functions and sites of the game's exe.
   per call that does not compare the same, with its bytes, registers and
   files, and a summary by function at exit: the calls the same, the same but
   for known differences, that differ, whose original's run did not finish
-  within `CIV3R_SHADOW_TIMEOUT=<ms>` (60000) or crashed (with the copy's last
-  words), of how many calls, and the longest run of the original. Of each
+  within `CIV3R_SHADOW_TIMEOUT=<ms>` (60000) of its processor time, or
+  crashed (with the copy's last words), of how many calls, and the longest run of the original. Of each
   function's calls it compares the first `CIV3R_SHADOW_DENSE=<n>`, then those
   whose indexes grow `CIV3R_SHADOW_GROWTH=<x>` (2) times each, so that the
   whole session is looked at, `CIV3R_SHADOW_LIMIT=<n>` (1000) at most: with

@@ -63,7 +63,8 @@
 // that does not compare the same, and a summary by function at exit, which
 // counts the calls that compare the same, the same but for known
 // differences, that differ, whose original's run did not finish within
-// CIV3R_SHADOW_TIMEOUT=<ms> (default 60000) and whose original's run crashed,
+// CIV3R_SHADOW_TIMEOUT=<ms> (default 60000) of its processor time (wait_for)
+// and whose original's run crashed,
 // of how many calls, with the longest run of the original. Of a function's
 // calls, the first CIV3R_SHADOW_DENSE=<n> are compared, then those whose
 // indexes grow by CIV3R_SHADOW_GROWTH=<x> times (2) each, so that a session's
@@ -117,6 +118,7 @@
 #include <memory>
 #include <new>
 #include <set>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -1118,16 +1120,47 @@ bool chosen(Counts& n, uint64_t call) {
 // How the copy's run went.
 enum class Run { finished, unfinished, crashed };
 
+// The processor time a process has had, in ms, where the system tells it
+// (Linux), else none.
+uint64_t cpu_ms([[maybe_unused]] pid_t pid) {
+#ifdef __linux__
+	std::ifstream in("/proc/" + std::to_string(pid) + "/stat");
+	std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+	// The fields after the name, which ends at the last ')': utime and
+	// stime are the 12th and 13th of them.
+	const size_t at = text.rfind(')');
+	if (at == std::string::npos) return 0;
+	std::istringstream fields(text.substr(at + 2));
+	std::string skip;
+	for (int k = 0; k < 11; ++k) fields >> skip;
+	uint64_t user = 0, system = 0;
+	fields >> user >> system;
+	return (user + system) * 1000 / static_cast<uint64_t>(sysconf(_SC_CLK_TCK));
+#else
+	return 0;
+#endif
+}
+
 // Waits for the copy's report, for the timeout at most: the copy writes a
 // byte to `alive` once it is done, and its end of it closes as it exits.
+// The timeout is of the copy's processor time, where the system tells it,
+// which the other sessions that load the machine leave alone, and of ten
+// times as long on the clock, for a copy that waits on something forever.
 Run wait_for(pid_t pid, int alive, const Report& r, std::string& why) {
 	pollfd p{alive, POLLIN, 0};
-	int ready;
-	do ready = poll(&p, 1, static_cast<int>(state().timeout_ms));
-	while (ready < 0 && errno == EINTR);
-	if (ready == 0) {
-		kill(pid, SIGKILL);
-		return Run::unfinished;
+	const uint64_t limit = state().timeout_ms;
+	const auto start = std::chrono::steady_clock::now();
+	for (;;) {
+		const int ready = poll(&p, 1, 1000);
+		if (ready < 0 && errno == EINTR) continue;
+		if (ready != 0) break;
+		const auto waited = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
+		const uint64_t used = cpu_ms(pid);
+		if ((used ? used : static_cast<uint64_t>(waited.count())) >= limit ||
+		    static_cast<uint64_t>(waited.count()) >= 10 * limit) {
+			kill(pid, SIGKILL);
+			return Run::unfinished;
+		}
 	}
 	char b;
 	if (read(alive, &b, 1) == 1 || r.done) return Run::finished;
@@ -1207,7 +1240,7 @@ void run(rc::Cpu& c, Site& site, const char* name, rc::HostFn hand_written) {
 	const std::string head = std::string(name) + " #" + std::to_string(call) + " at entry esp " + hex(entry_esp) + ": ";
 	if (ran == Run::unfinished) {
 		++n.unfinished;
-		say(head + "not compared, the original's run did not finish in " + std::to_string(s.timeout_ms) + " ms");
+		say(head + "not compared, the original's run did not finish in " + std::to_string(s.timeout_ms) + " ms of its time");
 	} else if (ran == Run::crashed) {
 		++n.crashed;
 		say(head + "the original's run crashed (" + why + ")");
