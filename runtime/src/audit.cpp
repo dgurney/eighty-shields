@@ -762,7 +762,8 @@ uint32_t reg_read(Thread& s, uint32_t parts, uint32_t merges, bool push, uint32_
 	if (!detail) {
 		// Without a log only the merges matter, which the poison reads.
 		uint32_t out = 0;
-		for (uint32_t m = parts & (s.left | s.forever); m; m &= m - 1) {
+		const uint32_t others = s.left | s.forever;
+		for (uint32_t m = parts & others & merge_above(merges, ~others | pending); m; m &= m - 1) {
 			const int p = __builtin_ctz(m);
 			if (merged(s, p, merges, pending)) out |= 1u << p;
 		}
@@ -776,10 +777,10 @@ uint32_t reg_read(Thread& s, uint32_t parts, uint32_t merges, bool push, uint32_
 	};
 	Found found[9];
 	uint32_t n = 0, out = 0;
-	const uint32_t others = s.left | s.forever;
+	const uint32_t others = s.left | s.forever, above = merge_above(merges, ~others | pending);
 	for (uint32_t m = parts & others; m; m &= m - 1) {
 		const int p = __builtin_ctz(m);
-		const uint32_t kind = merged(s, p, merges, pending) ? merge : left, writer = s.reg_writer[p];
+		const uint32_t kind = above >> p & 1 && merged(s, p, merges, pending) ? merge : left, writer = s.reg_writer[p];
 		uint32_t k = 0;
 		while (k < n && (found[k].kind != kind || found[k].writer != writer)) ++k;
 		if (k == n) found[n++] = {kind, writer, 0};

@@ -336,6 +336,14 @@ inline void at(uint32_t ip) { insn_ip = ip; }
 // at flush, before anything that looks at them. In the common case each is
 // a test of locals, which the compiler folds where it knows `pend`.
 RC_AUDIT_INLINE uint32_t suspect_of(const Thread* s) { return s ? s->suspect : 0; }
+// The parts of `merges` above a part of their register in `merges & mine`
+// (the high byte above the low one, the upper half above either): those
+// that merged() may find merged, as it also asks that a part below be one
+// the instruction reads that the frame has (`mine`).
+RC_AUDIT_INLINE uint32_t merge_above(uint32_t merges, uint32_t mine) {
+	const uint32_t low = merges & mine;
+	return merges & ((low << 1 & 0222) | ((low << 1 | low << 2) & 0444));
+}
 // Whether anything reads what the register hooks find: the log, and the
 // registers' poison, which reads merged(). Without either, the parts' state
 // decides nothing: pushed() marks a slot stale that its push made live, and
@@ -471,15 +479,18 @@ RC_AUDIT_INLINE void pop_in(Thread* s, uint32_t& pend, uint32_t& sus, uint32_t e
 // poison_regs and back by value, as references would keep them in memory
 // in the whole function, and the test of the option is inlined: called at
 // every instruction that reads them, the call cost more than the rest of
-// the hooks; so is, with the option, the test of whether any part above a
-// register's low byte that the instruction reads is another frame's
-// (`pending` as for reads).
+// the hooks; so is, with the option, the test of whether a part above a
+// register's low byte that the instruction reads is another frame's, above
+// one it reads that the frame has (merge_above; `pending` as for reads):
+// after a call, most reads are of a whole register the callee left.
 RC_AUDIT_INLINE void poison(uint32_t ip, uint32_t& eax, uint32_t& ecx, uint32_t& edx, uint32_t merges,
                             uint32_t pending) {
 	if (poison_registers < 0) [[likely]]
 		return;
 	const Thread* s = t;
-	if (!s || !(merges & 0666 & (s->left | s->forever) & ~pending)) return;
+	if (!s) return;
+	const uint32_t others = s->left | s->forever;
+	if (!(merge_above(merges, ~others | pending) & others & ~pending)) return;
 	const Registers r = poison_regs(ip, eax, ecx, edx, merges, pending);
 	eax = static_cast<uint32_t>(r.eax_ecx);
 	ecx = static_cast<uint32_t>(r.eax_ecx >> 32);
