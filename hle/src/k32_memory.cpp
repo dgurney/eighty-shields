@@ -193,6 +193,27 @@ std::vector<HeapStats> heap_stats() {
 	return out;
 }
 
+#ifdef CIV3_SHADOW
+std::vector<std::pair<uint32_t, uint32_t>> heap_free_blocks() {
+	std::vector<std::pair<uint32_t, uint32_t>> out;
+	std::lock_guard lk(g_heaps_lock);
+	for (const auto& [handle, h] : g_heaps) {
+		std::lock_guard hk(h->lock);
+		if (!h->tlsf) continue;
+		for (size_t i = 0; i < h->regions.size(); ++i) {
+			void* pool = i == 0 ? tlsf_get_pool(h->tlsf) : rc::mem() + h->regions[i].first;
+			tlsf_walk_pool(pool, [](void* p, size_t size, int used, void* user) {
+				if (used) return;
+				const auto at = static_cast<uint32_t>(static_cast<uint8_t*>(p) - rc::mem());
+				static_cast<decltype(out)*>(user)->emplace_back(at, static_cast<uint32_t>(size));
+			}, &out);
+		}
+	}
+	std::sort(out.begin(), out.end());
+	return out;
+}
+#endif
+
 // ----------------------------------------------------------------- heaps
 
 HLE_API("kernel32", HeapCreate, 3) { return heap_create(); }

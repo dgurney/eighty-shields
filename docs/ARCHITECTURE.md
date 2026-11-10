@@ -1279,7 +1279,10 @@ functions and sites of the game's exe.
   same but for known differences, as are two kinds of bytes that differ where
   the runs call their callees at other depths, as a hand-written function may:
   a dword that holds in both a pointer into the stack below the call's entry
-  esp, dead once it returns, and the bytes that both runs copied from stack
+  esp, dead once it returns, at a place where nothing reads it as a pointer
+  (`shadow_known.cpp`'s frame places, each with its writers and readers, the
+  heaps' free blocks, and the places their writers note,
+  `civ3::frame_pointer_left`), and the bytes that both runs copied from stack
   that nothing set (an empty class's allocator, a record's padding, a date's
   text past its end: `docs/re/stack.md`, "What the reads change"), which each
   run notes with what it copied (`civ3::dead_stack_copied`, and

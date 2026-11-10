@@ -730,6 +730,11 @@ CIV3_CDECL(implode) {
 	w.dict_size() = rd32(c, dict_size);
 	w.mode() = rd32(c, mode);
 	w.param() = A(3);
+	// The callbacks' param is often on the caller's stack. The callbacks
+	// read it during the call; the caller frees the buffer after it
+	// (civ3/game/save.cpp), and a block made there later sets it before it
+	// reads it (docs/re/heap.md).
+	civ3::frame_pointer_left(c, w.param().addr);
 	w.dict_bits() = 4;
 	w.dict_mask() = 0xf;
 	// The size and the mode are read again after those writes, as the
@@ -795,6 +800,11 @@ CIV3_CDECL(explode) {
 	w.read_buf() = A(0);
 	w.write_buf() = A(1);
 	w.param() = A(3);
+	// The callbacks' param is often on the caller's stack. The callbacks
+	// read it during the call; the caller frees the buffer after it
+	// (civ3/game/save.cpp), and a block made there later sets it before it
+	// reads it (docs/re/heap.md).
+	civ3::frame_pointer_left(c, w.param().addr);
 	w.in_pos() = 0x800;
 	const uint32_t got =
 		civ3::call_indirect(c, w.read_buf(), {w.in_buf().addr, w.in_pos().addr, w.param()});

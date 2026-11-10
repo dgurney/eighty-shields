@@ -33,4 +33,19 @@ struct Apart {
 
 std::span<const Apart> apart();
 
+// A place where a dword may hold, in both runs, a pointer into the frames
+// of the call and its callees, which are gone once it returns, and
+// differ where the two run at other depths: a global (`at` to `at + size`),
+// a field `at` bytes into an object whose vtable is `vtable`, or the
+// storage of the MSVC std::vector whose header is at `vector`.
+struct FramePlace {
+	uint32_t vtable;
+	uint32_t at, size;
+	uint32_t vector;
+	const char* reason;
+};
+
+// The place a dword at `a` is in, or null.
+const FramePlace* frame_place_of(uint32_t a, const uint8_t* mem);
+
 } // namespace civ3::shadow

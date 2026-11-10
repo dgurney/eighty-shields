@@ -235,6 +235,15 @@ inline uint32_t import_at(rc::Cpu& c, uint32_t depth, uint32_t slot, std::initia
 	return call_indirect_at(c, depth, rc::rd32(c.mem, slot), args);
 }
 
+// Says that the dword at `at` is left holding a pointer that may be into a
+// frame that is gone once the call returns, at a place that nothing reads
+// before it is written again (its caller says why): the shadow check takes
+// such a pointer there for a known difference while it still holds it.
+inline void frame_pointer_left([[maybe_unused]] const ::rc::Cpu& c, [[maybe_unused]] uint32_t at) {
+#ifdef CIV3_SHADOW
+	::rc::shadow_frame_place(c.mem, at);
+#endif
+}
 } // namespace civ3
 
 #define A(i) ::civ3::arg(c, (i))

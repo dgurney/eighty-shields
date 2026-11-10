@@ -953,6 +953,10 @@ struct ShadowDesc {
 // civ3::dead_stack_copied's), which the shadow check takes with what they
 // hold.
 void shadow_dead_copy(const uint8_t* mem, uint32_t at, uint32_t size);
+// A shadow build's note of the dword at `at`, a place where its writer
+// leaves a pointer into frames that are gone once its caller returns
+// (civ3::frame_pointer_left), with what it holds.
+void shadow_frame_place(const uint8_t* mem, uint32_t at);
 
 } // namespace rc
 

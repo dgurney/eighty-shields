@@ -69,6 +69,10 @@ CIV3_THISCALL(window_remove_child, 1) {
 		civ3::call_virtual(c, child, civ3::Window::close);
 		for (int32_t i = index; i < window.descendant_count(); ++i)
 			window.descendants()[i] = window.descendants()[i + 1];
+		// The slot past the count keeps the last child, which may have been
+		// on the stack. Every reader of the array stops at the count, and an
+		// add writes the slot before the count reaches it.
+		civ3::frame_pointer_left(c, window.descendants().get() + 4 * static_cast<uint32_t>(window.descendant_count()));
 	}
 	if (window.descendant_count() <= window.descendant_capacity() - 10)
 		civ3::call_method(c, civ3_window_shrink_children, window.addr);

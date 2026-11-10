@@ -46,7 +46,10 @@
 // call their callees at other depths, as a hand-written function may
 // (tools/tester/README.md, "Stubs, callbacks and the call log"): a dword
 // that holds in both a pointer into the stack below the entry esp, the
-// frames of the call and its callees, dead once it returns; and the bytes
+// frames of the call and its callees, dead once it returns, at a place
+// where nothing reads it as a pointer (shadow_known.cpp's frame places with
+// their readers, the heaps' free blocks, and the places their writers note,
+// civ3::frame_pointer_left), anywhere else it differs; and the bytes
 // that both runs copied from stack that nothing set (an empty class's
 // allocator, a record's padding, a date's text past its end:
 // docs/re/stack.md, "What the reads change"), which each notes as it copies
@@ -80,6 +83,7 @@
 #include "hle/clock.h"
 #include "hle/display.h"
 #include "hle/gdi.h"
+#include "hle/hle.h"
 #include "hle/sound.h"
 #include "hle/user.h"
 #include "platform/file.h"
@@ -164,11 +168,14 @@ struct Report {
 	uint64_t copied_offset = 0, copied_count = 0; // its run's dead_stack_copy bytes
 };
 
-// A byte that a run copied from stack that nothing set (dead_stack_copy),
-// with the value it copied.
+// A byte that a run noted with what it held: one it copied from stack
+// that nothing set (rc::shadow_dead_copy), or one of a place it left a
+// pointer into its frames in (rc::shadow_frame_place).
 struct DeadByte {
+	enum Kind : uint8_t { copied, place };
 	uint32_t at;
 	uint8_t value;
+	Kind kind;
 };
 // As much as the guest's memory, its screen and the description need.
 constexpr size_t shared_size = (size_t{5} << 30);
@@ -332,28 +339,73 @@ bool into_dead_frame(const uint8_t* o, const uint8_t* h, uint32_t k, uint32_t lo
 	return a - low < entry_esp - low && b - low < entry_esp - low;
 }
 
-// The bytes that each run copied from stack that nothing set, with what
-// they copied: the original's and the hand-written run's.
+// The bytes that each run noted, with what they held: the original's and
+// the hand-written run's.
 struct Dead {
-	const std::map<uint32_t, uint8_t>& original;
-	const std::map<uint32_t, uint8_t>& hand;
-	// Whether both runs copied the byte at `a`, which holds what they copied.
-	bool both(uint32_t a, uint8_t o, uint8_t h) const {
-		const auto x = original.find(a), y = hand.find(a);
-		return x != original.end() && y != hand.end() && x->second == o && y->second == h;
+	using Bytes = std::map<uint32_t, uint8_t>;
+	const Bytes& original_copied;
+	const Bytes& hand_copied;
+	const Bytes& original_places;
+	const Bytes& hand_places;
+	static bool both(const Bytes& x, const Bytes& y, uint32_t a, uint8_t o, uint8_t h) {
+		const auto i = x.find(a), j = y.find(a);
+		return i != x.end() && j != y.end() && i->second == o && j->second == h;
+	}
+	// Whether both runs copied the byte at `a` from dead stack, and it still
+	// holds what they copied.
+	bool copied(uint32_t a, uint8_t o, uint8_t h) const { return both(original_copied, hand_copied, a, o, h); }
+	// Whether both runs left the dword at `a` as a place of a pointer into
+	// their frames, which it still is.
+	bool placed(uint32_t a, const uint8_t* o, const uint8_t* h) const {
+		for (uint32_t i = 0; i < 4; ++i)
+			if (!both(original_places, hand_places, a + i, o[i], h[i])) return false;
+		return true;
 	}
 };
+
+// The heaps' free blocks, read once a compare needs them.
+class FreeBlocks {
+public:
+	bool has(uint32_t a, uint32_t size) {
+		if (!read_) {
+			blocks_ = hle::heap_free_blocks();
+			read_ = true;
+		}
+		auto it = std::upper_bound(blocks_.begin(), blocks_.end(), std::pair{a, ~0u});
+		if (it == blocks_.begin()) return false;
+		--it;
+		return a - it->first < it->second && a + size - it->first <= it->second;
+	}
+
+private:
+	bool read_ = false;
+	std::vector<std::pair<uint32_t, uint32_t>> blocks_;
+};
+
+// Where a dword at `a` may hold, in both runs, a pointer into the call's
+// dead frames (into_dead_frame): the places of shadow_known.cpp's table,
+// the heaps' free blocks and the places both runs noted; its reason, or
+// null for another place, where it differs.
+const char* frame_place(uint32_t a, const uint8_t* o, const uint8_t* h, const Dead& dead, FreeBlocks& free) {
+	if (const FramePlace* p = frame_place_of(a, rc::mem())) return p->reason;
+	if (free.has(a, 4)) return "a free block of the heap";
+	if (dead.placed(a, o, h)) return "a place its writer noted";
+	return nullptr;
+}
 
 // The runs of bytes in which a page differs, the original's `o` and the
 // hand-written run's `h`, into the report part of known or other bytes.
 void page_diff(const rc::ShadowDesc& d, uint32_t entry_esp, uint32_t top, uint32_t stack_low,
-               const std::vector<rc::MemRange>& known_bytes, const Dead& dead, uint32_t at, const uint8_t* o,
-               const uint8_t* h, uint32_t& runs, uint32_t& bytes, Diff& out) {
-	enum Why { other, listed, dead_frame, dead_stack };
+               const std::vector<rc::MemRange>& known_bytes, const Dead& dead, FreeBlocks& free, uint32_t at,
+               const uint8_t* o, const uint8_t* h, uint32_t& runs, uint32_t& bytes, Diff& out) {
+	enum Why { other, listed, dead_frame, unplaced_frame, dead_stack };
 	const auto why = [&](uint32_t k) {
 		if (in(known_bytes, at + k)) return listed;
-		if (into_dead_frame(o, h, k, stack_low, entry_esp)) return dead_frame;
-		if (dead.both(at + k, o[k], h[k])) return dead_stack;
+		if (into_dead_frame(o, h, k, stack_low, entry_esp)) {
+			const uint32_t dword = k & ~3u;
+			return frame_place(at + dword, o + dword, h + dword, dead, free) ? dead_frame : unplaced_frame;
+		}
+		if (dead.copied(at + k, o[k], h[k])) return dead_stack;
 		return other;
 	};
 	for (uint32_t k = 0; k < page;) {
@@ -365,11 +417,13 @@ void page_diff(const rc::ShadowDesc& d, uint32_t entry_esp, uint32_t top, uint32
 		const Why w = why(k);
 		uint32_t n = 0;
 		while (k + n < page && o[k + n] != h[k + n] && read_later(d, entry_esp, top, a + n) && why(k + n) == w) ++n;
-		std::string& to = w != other ? out.known : out.unknown;
-		if (w == other) bytes += n;
-		if (w != other || runs++ < shown_ranges) {
+		const bool differs = w == other || w == unplaced_frame;
+		std::string& to = differs ? out.unknown : out.known;
+		if (differs) bytes += n;
+		if (!differs || runs++ < shown_ranges) {
 			to += " [" + hex(a) + "+" + std::to_string(n) + "]";
 			if (w == dead_frame) to += " into the dead frame";
+			if (w == unplaced_frame) to += " into the dead frame, at no place known for it";
 			if (w == dead_stack) to += " copied from dead stack";
 			to += " original";
 			for (uint32_t j = 0; j < std::min(n, shown_bytes); ++j) to += " " + hex(o[k + j]).substr(6);
@@ -474,12 +528,14 @@ Diff compare_state(const rc::ShadowDesc& d, uint32_t entry_esp, const std::vecto
                    [[maybe_unused]] pid_t pid) {
 	Diff out;
 	const auto* base = reinterpret_cast<const uint8_t*>(&r);
-	// What each run's dead_stack_copy bytes hold last.
-	std::map<uint32_t, uint8_t> dead_o, dead_h;
+	// What each run's noted bytes hold last, by kind.
+	Dead::Bytes noted[2][2];
 	const auto* copied = reinterpret_cast<const DeadByte*>(base + r.copied_offset);
-	for (uint64_t i = 0; i < r.copied_count; ++i) dead_o[copied[i].at] = copied[i].value;
-	for (const DeadByte& b : hand_dead) dead_h[b.at] = b.value;
-	const Dead dead{dead_o, dead_h};
+	for (uint64_t i = 0; i < r.copied_count; ++i) noted[0][copied[i].kind][copied[i].at] = copied[i].value;
+	for (const DeadByte& b : hand_dead) noted[1][b.kind][b.at] = b.value;
+	const Dead dead{noted[0][DeadByte::copied], noted[1][DeadByte::copied], noted[0][DeadByte::place],
+	                noted[1][DeadByte::place]};
+	FreeBlocks free;
 	const auto* at = reinterpret_cast<const uint32_t*>(base + r.at_offset);
 	const rc::Cpu& o = r.cpu;
 	// What the call pops, and the arguments no caller reads after it.
@@ -518,7 +574,7 @@ Diff compare_state(const rc::ShadowDesc& d, uint32_t entry_esp, const std::vecto
 			}
 #endif
 			const uint8_t* y = rc::mem() + mine[j];
-			if (std::memcmp(x, y, page) != 0) page_diff(d, entry_esp, top, stack_low, known_bytes, dead, mine[j], x, y, runs, differing, out);
+			if (std::memcmp(x, y, page) != 0) page_diff(d, entry_esp, top, stack_low, known_bytes, dead, free, mine[j], x, y, runs, differing, out);
 			++i;
 			++j;
 		}
@@ -1285,13 +1341,24 @@ void run(rc::Cpu& c, Site& site, const char* name, rc::HostFn hand_written) {
 
 } // namespace civ3::shadow
 
-void rc::shadow_dead_copy(const uint8_t* mem, uint32_t at, uint32_t size) {
-	using namespace civ3::shadow;
+namespace civ3::shadow {
+namespace {
+void note(const uint8_t* mem, uint32_t at, uint32_t size, DeadByte::Kind kind) {
 	State& s = state();
 	for (uint32_t i = 0; i < size; ++i) {
-		const DeadByte b{at + i, mem[at + i]};
+		const DeadByte b{at + i, mem[at + i], kind};
 		if (s.in_original) s.dead.push_back(b);
 		else
 			for (Depth& d : s.depths) d.dead.push_back(b);
 	}
+}
+} // namespace
+} // namespace civ3::shadow
+
+void rc::shadow_dead_copy(const uint8_t* mem, uint32_t at, uint32_t size) {
+	civ3::shadow::note(mem, at, size, civ3::shadow::DeadByte::copied);
+}
+
+void rc::shadow_frame_place(const uint8_t* mem, uint32_t at) {
+	civ3::shadow::note(mem, at, 4, civ3::shadow::DeadByte::place);
 }

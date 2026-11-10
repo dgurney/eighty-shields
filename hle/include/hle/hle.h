@@ -165,6 +165,11 @@ struct HeapStats {
 	uint32_t used_blocks, free_blocks;
 };
 std::vector<HeapStats> heap_stats();
+#ifdef CIV3_SHADOW
+// The heaps' free blocks, as (guest address, size), in order: what the
+// shadow check takes for freed memory.
+std::vector<std::pair<uint32_t, uint32_t>> heap_free_blocks();
+#endif
 
 // ------------------------------------------------------- environment
 
