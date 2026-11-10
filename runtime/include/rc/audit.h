@@ -314,10 +314,12 @@ inline void on_host_read(uint32_t a, uint32_t n) {
 // writes, `keep` those it changes bit by bit (and, or, xor, not), whose
 // values stay what they were derived from, and `merges` those it reads that
 // can merge with a part below (tools/tester/crates/recomp/src/registers.rs).
-// A function of its own, as are most hooks: inlined at every instruction,
-// the whole hook makes the recompiled code's giant functions take several
-// times the memory and time to compile, and even its common case alone (a
-// test and the stores of an instruction that only writes) made them slower.
+// A function of its own: inlined at every instruction, the whole hook makes
+// the recompiled code's giant functions take several times the memory and
+// time to compile, and even its common case alone (a test and the stores of
+// an instruction that only writes) made them slower. The hooks that are
+// inlined are tests whose taken side is rare or a few stores (the accesses,
+// reads, wrote, freed_by), with what else they do out of line.
 void insn(uint32_t ip, uint32_t rd, uint32_t rp, uint32_t wr, uint32_t keep, uint32_t merges);
 // Before an instruction that accesses memory through a helper of rc/guest.h
 // (insn_ip).
