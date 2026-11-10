@@ -102,23 +102,62 @@ struct HeapKey {
 };
 std::map<HeapKey, uint64_t> g_heap_reads;
 
-// The count of `key` in `map`, with g_lock held. A loop reports the same
-// few reads at every pass, so each thread keeps the counts it found last
-// by a hash of their keys, as the maps' nodes stay where they are.
-template <class Key> uint64_t& count(std::map<Key, uint64_t>& map, const Key& key) {
+// A loop reports the same few reads at every pass, so each thread keeps
+// the keys it counted last by a hash of them, with the map's node of each
+// (the maps' nodes stay where they are) and the count of it that the
+// thread has not added to the node yet: a read that finds its key there
+// takes no lock, whose atomic exchange at every read cost more than the
+// rest of the count. Another key's taking the entry adds its count to the
+// node, under the thread's lock and g_lock; so does detach. The log adds
+// the counts that the threads' entries have then (write_log).
+template <class Key> struct Memo {
 	static_assert(sizeof(Key) % 4 == 0 && std::has_unique_object_representations_v<Key>);
 	struct Entry {
 		Key key;
 		uint64_t* n = nullptr;
+		// Changed by the thread without a lock, and so read by another
+		// (the log's) as a whole, which a relaxed atomic is.
+		std::atomic<uint64_t> pending{0};
 	};
-	thread_local Entry memo[256];
+	Entry entries[256];
+	void flush() {
+		for (Entry& e : entries)
+			if (e.n) {
+				*e.n += e.pending.load(std::memory_order_relaxed);
+				e.pending.store(0, std::memory_order_relaxed);
+			}
+	}
+};
+// A thread's memos, with a log. Its lock is taken by the thread only where
+// an entry changes key (and at detach), and by the log. Locks are taken in
+// the order g_memos_lock, a thread's lock, g_lock.
+struct ThreadMemo {
+	SpinLock lock;
+	Memo<ReadKey> reads;
+	Memo<RegKey> regs;
+};
+constinit thread_local ThreadMemo* t_memo = nullptr;
+std::mutex g_memos_lock;
+std::vector<ThreadMemo*> g_memos; // the attached threads', with g_memos_lock held
+
+// Counts a read of `key`, by the thread whose memo `tm` is.
+template <class Key> void count(ThreadMemo& tm, Memo<Key>& memo, std::map<Key, uint64_t>& map, const Key& key) {
 	uint32_t w[sizeof(Key) / 4];
 	std::memcpy(w, &key, sizeof(Key));
 	uint32_t h = 0x811C9DC5u;
 	for (uint32_t x : w) h = (h ^ x) * 0x01000193u;
-	Entry& e = memo[(h ^ h >> 16) & 255];
-	if (!e.n || e.key != key) e = {key, &map[key]};
-	return *e.n;
+	auto& e = memo.entries[(h ^ h >> 16) & 255];
+	if (e.n && e.key == key) [[likely]] {
+		// Only this thread writes it: no read-modify-write needs to be atomic.
+		e.pending.store(e.pending.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
+		return;
+	}
+	std::lock_guard lt(tm.lock);
+	std::lock_guard lk(g_lock);
+	if (e.n) *e.n += e.pending.load(std::memory_order_relaxed);
+	e.key = key;
+	e.n = &map[key];
+	e.pending.store(1, std::memory_order_relaxed);
 }
 
 // The heap's blocks, live and freed, as pieces by their start: a freed block
@@ -165,7 +204,27 @@ std::vector<uint8_t> heap_get(uint32_t a, uint32_t n) {
 
 void write_log() {
 	const char* path = std::getenv("CIV3R_STACK_AUDIT");
+	// The threads' counts that their memos have not added to the nodes yet,
+	// read with their locks held, which keeps each entry's key and node:
+	// a thread that still counts may add to an entry while it is read, and
+	// so count a read before or after the log, as with the maps alone.
+	std::lock_guard lc(g_memos_lock);
+	std::vector<std::unique_lock<SpinLock>> held;
+	for (ThreadMemo* m : g_memos) held.emplace_back(m->lock);
 	std::lock_guard lk(g_lock);
+	std::map<const uint64_t*, uint64_t> pending;
+	const auto take = [&](const auto& memo) {
+		for (const auto& e : memo.entries)
+			if (e.n) pending[e.n] += e.pending.load(std::memory_order_relaxed);
+	};
+	for (const ThreadMemo* m : g_memos) {
+		take(m->reads);
+		take(m->regs);
+	}
+	const auto total = [&](const uint64_t& n) {
+		const auto it = pending.find(&n);
+		return static_cast<unsigned long long>(n + (it == pending.end() ? 0 : it->second));
+	};
 	if (!path) {
 		RC_WARN("stack audit: CIV3R_STACK_AUDIT names no file, so it counted nothing and kept no log");
 		return;
@@ -178,13 +237,12 @@ void write_log() {
 	std::fprintf(f, "# stack: kind function reader offset run size writer death place source count\n");
 	for (const auto& [k, n] : g_reads)
 		std::fprintf(f, "stack\t%s\t%08x\t%08x\t%d\t%u\t%u\t%08x\t%08x\t%d\t%08x\t%llu\n", kind_name(k.kind),
-		             k.entry, k.ip, k.offset, k.run, k.size, k.writer, k.death, k.place, k.source,
-		             static_cast<unsigned long long>(n));
+		             k.entry, k.ip, k.offset, k.run, k.size, k.writer, k.death, k.place, k.source, total(n));
 	std::fprintf(f, "# register: kind function reader parts push writer count\n");
 	for (const auto& [k, n] : g_regs)
 		std::fprintf(f, "register\t%s\t%08x\t%08x\t%03x\t%u\t%08x\t%llu\n",
 		             k.kind == through ? "through" : k.kind == merge ? "merge" : "left",
-		             k.entry, k.ip, k.parts, k.push, k.writer, static_cast<unsigned long long>(n));
+		             k.entry, k.ip, k.parts, k.push, k.writer, total(n));
 	std::fprintf(f, "# watch: address function writer count\n");
 	for (const auto& [k, n] : g_watches)
 		std::fprintf(f, "watch\t%08x\t%08x\t%08x\t%llu\n", k.addr, k.entry, k.ip, static_cast<unsigned long long>(n));
@@ -437,6 +495,11 @@ void attach(uint32_t lo, uint32_t size) {
 		s->death.assign(size, 0);
 	}
 	s->source.assign(size, 0);
+	if (detail) {
+		t_memo = new ThreadMemo;
+		std::lock_guard lc(g_memos_lock);
+		g_memos.push_back(t_memo);
+	}
 	t = s;
 	insn_ip = 0;
 	// An 8-byte write from below lo + span is in the stack.
@@ -444,6 +507,18 @@ void attach(uint32_t lo, uint32_t size) {
 }
 
 void detach() {
+	if (ThreadMemo* m = t_memo) {
+		{
+			std::lock_guard lc(g_memos_lock);
+			std::erase(g_memos, m);
+			std::lock_guard lt(m->lock);
+			std::lock_guard lk(g_lock);
+			m->reads.flush();
+			m->regs.flush();
+		}
+		delete m;
+		t_memo = nullptr;
+	}
 	delete t;
 	t = nullptr;
 	fast = {};
@@ -539,7 +614,7 @@ void read_slow(Thread& s, uint32_t a, uint32_t n, uint32_t ip) {
 		return;
 	}
 	const auto source = [&](uint32_t k) { return shadow[a + k] & stack_sourced ? s.source[off + k] : 0; };
-	std::lock_guard lk(g_lock);
+	ThreadMemo& tm = *t_memo;
 	for (uint32_t k = 0; k < n;) {
 		const uint32_t kind = kind_of(shadow[a + k]);
 		if (kind == live || (kind == stale && s.quiet)) {
@@ -553,9 +628,10 @@ void read_slow(Thread& s, uint32_t a, uint32_t n, uint32_t ip) {
 		       s.death[off + k + run] == death && source(k + run) == src)
 			++run;
 		if (poisons && kind == dead) std::memset(mem() + a + k, poison_stack, run);
-		++count(g_reads, ReadKey{f.entry, ip, static_cast<int32_t>(a + k - f.entry_esp), run, n, kind,
-		                         static_cast<uint32_t>(wrote), death,
-		                         static_cast<int32_t>(a + k - static_cast<uint32_t>(wrote >> 32)), src});
+		count(tm, tm.reads, g_reads,
+		      ReadKey{f.entry, ip, static_cast<int32_t>(a + k - f.entry_esp), run, n, kind,
+		              static_cast<uint32_t>(wrote), death,
+		              static_cast<int32_t>(a + k - static_cast<uint32_t>(wrote >> 32)), src});
 		k += run;
 	}
 	s.quiet = false;
@@ -718,10 +794,10 @@ uint32_t reg_read(Thread& s, uint32_t parts, uint32_t merges, bool push, uint32_
 			it->parts |= 1u << p;
 		}
 	}
-	std::lock_guard lk(g_lock);
+	ThreadMemo& tm = *t_memo;
 	for (uint32_t k = 0; k < n; ++k)
-		++count(g_regs, RegKey{f.entry, ip, found[k].parts, push, found[k].kind, found[k].writer});
-	for (const Found& x : kept) ++count(g_regs, RegKey{f.entry, ip, x.parts, push, x.kind, x.writer});
+		count(tm, tm.regs, g_regs, RegKey{f.entry, ip, found[k].parts, push, found[k].kind, found[k].writer});
+	for (const Found& x : kept) count(tm, tm.regs, g_regs, RegKey{f.entry, ip, x.parts, push, x.kind, x.writer});
 	return out;
 }
 
