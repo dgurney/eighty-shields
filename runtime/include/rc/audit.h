@@ -78,7 +78,6 @@ struct Thread {
 	// The bytes HostCalls on the stack took to be dead or stale, with their
 	// values, as a stack of their own.
 	std::vector<std::pair<uint32_t, uint8_t>> host_dead;
-	uint32_t frame_esp = 0;          // the entry esp of the frame on top, 0 with none
 	uint32_t call = 0;               // the last call, whose callee may be host code
 	bool quiet = false;              // a pop of a stale slot, which is noted as the register's
 	std::vector<Frame> frames;
@@ -169,14 +168,17 @@ extern bool detail;
 // before attach). With a log, the stack's last 7 bytes have slow_write, so
 // that every write from below lo + span is all in the stack and every other
 // write to the stack is seen by write_hook; and the detail's arrays are here
-// for the inline writes (wrote, null while a watch is set, whose test
-// write_own makes) and kills (death).
+// for the inline writes (wrote; while a watch is set, every stack byte has
+// slow_write and span is 0) and kills (death).
 struct Fast {
 	uint32_t lo = 0, span = 0, live_lo = 0xFFFFFFFF;
 	bool detail = false;
 	uint32_t kill_span = 0;
-	uint64_t* wrote = nullptr;
-	uint32_t* death = nullptr;
+	// The entry esp of the frame on top, 0 with none.
+	uint32_t frame_esp = 0;
+	// Thread::wrote and death, less lo elements, so that an address is their
+	// index.
+	uintptr_t wrote = 0, death = 0;
 };
 // The most that freed_by takes esp to rise by.
 inline constexpr uint32_t max_freed_by = 32;
@@ -231,8 +233,6 @@ void read_hook(uint32_t a, uint32_t n, uint32_t ip);
 void write_hook(uint32_t a, uint32_t n, uint32_t ip);
 // `rep movs`, by insn_ip.
 void copy_hook(uint32_t dst, uint32_t src, uint32_t n);
-// A write of n (1, 2, 4 or 8) bytes to the thread's own stack with a log.
-template <uint32_t n> void write_own(uint32_t a, uint32_t ip);
 
 #if defined(_MSC_VER) && !defined(__clang__)
 #define RC_AUDIT_INLINE __forceinline
@@ -283,14 +283,9 @@ template <uint32_t n, class Ip> RC_AUDIT_INLINE void write_n_by(uint32_t a, Ip i
 			if (f.detail) [[unlikely]] {
 				// The writer and the frame: the same record for each byte, so
 				// stored as pairs, which the compilers make one vector store.
-				uint64_t* w = f.wrote;
-				if (!w) [[unlikely]] {
-					write_own<n>(a, ip());
-					return;
-				}
 				std::memset(shadow + a, 0, n);
-				const uint64_t r = ip() | uint64_t{t->frame_esp} << 32;
-				w += a - f.lo;
+				const uint64_t r = ip() | uint64_t{f.frame_esp} << 32;
+				uint64_t* w = reinterpret_cast<uint64_t*>(f.wrote + uintptr_t{a} * 8);
 				if constexpr (n == 1) {
 					*w = r;
 				} else {
@@ -442,8 +437,8 @@ template <uint32_t n> RC_AUDIT_INLINE void freed_by(uint32_t esp, uint32_t ip) {
 		// As kill does it: a byte that was not dead dies at ip; a stale byte
 		// that dies keeps its source.
 		uint8_t* p = shadow + old;
-		if (uint32_t* d = f.death) [[unlikely]] {
-			d += old - f.lo;
+		if (f.detail) [[unlikely]] {
+			uint32_t* d = reinterpret_cast<uint32_t*>(f.death + uintptr_t{old} * 4);
 			for (uint32_t k = 0; k < n; ++k) {
 				const uint32_t was = 0u - ((p[k] & stack_dead) != 0);
 				d[k] = (d[k] & was) | (ip & ~was);

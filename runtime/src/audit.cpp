@@ -505,16 +505,17 @@ void attach(uint32_t lo, uint32_t size) {
 	t = s;
 	insn_ip = 0;
 	// An 8-byte write from below lo + span is in the stack. With a log, one
-	// from above it goes to write_hook (Fast).
+	// from above it goes to write_hook (Fast), as all do while a watch is set.
 	if (detail)
-		for (uint32_t a = lo + size - 7; a < lo + size; ++a) shadow[a] |= slow_write;
+		for (uint32_t a = watching ? lo : lo + size - 7; a < lo + size; ++a) shadow[a] |= slow_write;
 	fast = {lo,
-	        detail || !watching ? size - 7 : 0,
+	        watching ? 0 : size - 7,
 	        lo + size,
 	        detail,
 	        size - max_freed_by,
-	        detail && !watching ? s->wrote.data() : nullptr,
-	        detail ? s->death.data() : nullptr};
+	        0,
+	        detail ? reinterpret_cast<uintptr_t>(s->wrote.data()) - uintptr_t{lo} * 8 : 0,
+	        detail ? reinterpret_cast<uintptr_t>(s->death.data()) - uintptr_t{lo} * 4 : 0};
 }
 
 void detach() {
@@ -531,7 +532,7 @@ void detach() {
 		t_memo = nullptr;
 	}
 	if (Thread* s = t; s && detail)
-		for (uint32_t a = s->lo + s->size - 7; a < s->lo + s->size; ++a)
+		for (uint32_t a = watching ? s->lo : s->lo + s->size - 7; a < s->lo + s->size; ++a)
 			if (std::find(std::begin(watched), std::end(watched), a) == std::end(watched)) shadow[a] &= ~slow_write;
 	delete t;
 	t = nullptr;
@@ -553,8 +554,8 @@ Scope::Scope(uint32_t esp, uint32_t entry, bool heap) {
 		s->frames.push_back({esp, entry, s->left, s->own, heap});
 		s->left = 0;
 		s->own = 0;
-		outer_ = s->frame_esp;
-		s->frame_esp = esp;
+		outer_ = fast.frame_esp;
+		fast.frame_esp = esp;
 		s->in_heap += heap;
 		rescan(*s);
 	}
@@ -568,16 +569,16 @@ Scope::~Scope() {
 		s->own = f.own & ~wrote & ~s->forever;
 		s->in_heap -= f.heap;
 		s->frames.pop_back();
-		s->frame_esp = outer_;
+		fast.frame_esp = outer_;
 		rescan(*s);
 	}
 }
 
 HostCall::HostCall(uint32_t esp) {
 	Thread* s = t;
-	if (!s || !s->frame_esp) return;
+	if (!s || !fast.frame_esp) return;
 	const uint8_t* m = mem();
-	const uint32_t to = std::min(s->frame_esp + kArgs, s->lo + s->size);
+	const uint32_t to = std::min(fast.frame_esp + kArgs, s->lo + s->size);
 	active_ = true;
 	from_ = static_cast<uint32_t>(s->host_dead.size());
 	constexpr uint64_t kinds = (stack_dead | stack_stale) * 0x0101010101010101ull;
@@ -679,32 +680,12 @@ void write_hook(uint32_t a, uint32_t n, uint32_t ip) {
 	const uint32_t e = std::min(n, s->size - off);
 	for (uint32_t k = 0; k < e; ++k) shadow[a + k] &= ~stack_bits;
 	if (detail) {
-		const uint64_t wrote = ip | uint64_t{s->frame_esp} << 32;
+		const uint64_t wrote = ip | uint64_t{fast.frame_esp} << 32;
 		uint64_t* w = s->wrote.data() + off;
 		for (uint32_t k = 0; k < e; ++k) w[k] = wrote;
 	}
 	if (a < fast.live_lo) fast.live_lo = a;
 }
-
-// write_hook for bytes of the thread's own stack, without its tests of the
-// heap's states, which a write there clears with the kind.
-template <uint32_t n> void write_own(uint32_t a, uint32_t ip) {
-	Thread* s = t;
-	const uint32_t off = a - s->lo;
-	if (watching || off + n > s->size) [[unlikely]] {
-		write_hook(a, n, ip);
-		return;
-	}
-	std::memset(shadow + a, 0, n);
-	const uint64_t wrote = ip | uint64_t{s->frame_esp} << 32;
-	uint64_t* w = s->wrote.data() + off;
-	for (uint32_t k = 0; k < n; ++k) w[k] = wrote;
-	if (a < fast.live_lo) fast.live_lo = a;
-}
-template void write_own<1>(uint32_t, uint32_t);
-template void write_own<2>(uint32_t, uint32_t);
-template void write_own<4>(uint32_t, uint32_t);
-template void write_own<8>(uint32_t, uint32_t);
 
 void copy_hook(uint32_t dst, uint32_t src, uint32_t n) {
 	Thread* s = t;
