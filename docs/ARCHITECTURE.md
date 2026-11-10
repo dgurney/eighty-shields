@@ -1296,7 +1296,7 @@ functions and sites of the game's exe.
   within `CIV3R_SHADOW_TIMEOUT=<ms>` (60000) of its processor time, or
   crashed (with the copy's last words), of how many calls, and the longest run of the original. Of each
   function's calls it compares the first `CIV3R_SHADOW_DENSE=<n>`, then those
-  whose indexes grow `CIV3R_SHADOW_GROWTH=<x>` (2) times each, so that the
+  whose indexes grow `CIV3R_SHADOW_GROWTH=<x>` (1.5) times each, so that the
   whole session is looked at, `CIV3R_SHADOW_LIMIT=<n>` (1000) at most: with
   `all` the dense calls are 16, and a run that names its functions compares
   all of theirs up to the limit. With `SHADOW_DIR` set,

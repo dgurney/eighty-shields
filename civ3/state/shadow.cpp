@@ -63,17 +63,16 @@
 // that does not compare the same, and a summary by function at exit, which
 // counts the calls that compare the same, the same but for known
 // differences, that differ, whose original's run did not finish within
-// CIV3R_SHADOW_TIMEOUT=<ms> (default 60000) of its processor time (wait_for)
-// and whose original's run crashed,
-// of how many calls, with the longest run of the original. Of a function's
-// calls, the first CIV3R_SHADOW_DENSE=<n> are compared, then those whose
-// indexes grow by CIV3R_SHADOW_GROWTH=<x> times (2) each, so that a session's
-// whole length is looked at, CIV3R_SHADOW_LIMIT=<n> (1000) at most. With
-// `all`, which forks at thousands of functions, the dense calls are 16; a run
-// that names its functions compares all of theirs up to the limit. The
-// choice depends on the calls alone, so a session compares the same calls
-// each time. A shadowed call in the hand-written run of another is compared
-// too.
+// CIV3R_SHADOW_TIMEOUT=<ms> (default 60000) of its processor time
+// (wait_for) and whose original's run crashed, of how many calls, with the
+// longest run of the original. Of a function's calls, the first
+// CIV3R_SHADOW_DENSE=<n> are compared, then those whose indexes grow by
+// CIV3R_SHADOW_GROWTH=<x> times (1.5) each, so that a session's whole
+// length is looked at, CIV3R_SHADOW_LIMIT=<n> (1000) at most. With `all`,
+// which forks at thousands of functions, the dense calls are 16; a run that
+// names its functions compares all of theirs up to the limit. The choice
+// depends on the calls alone, so a session compares the same calls each
+// time. A shadowed call in the hand-written run of another is compared too.
 
 #include "shadow_known.h"
 
@@ -189,7 +188,7 @@ struct State {
 	// Which calls of a function are compared (chosen): the first `dense`,
 	// then calls spaced out by `growth`, `limit` at most.
 	uint64_t dense = 0;
-	double growth = 2;
+	double growth = 1.5;
 	FILE* log = nullptr;
 	std::map<std::string, const rc::ShadowDesc*, std::less<>> descs;
 	std::map<std::string, Counts, std::less<>> counts;
