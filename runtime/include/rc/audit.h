@@ -190,6 +190,8 @@ inline bool heap_marked(uint32_t a, uint32_t n) {
 void read_hook(uint32_t a, uint32_t n);
 void write_hook(uint32_t a, uint32_t n);
 void copy_hook(uint32_t dst, uint32_t src, uint32_t n);
+// A write of n (1, 2, 4 or 8) bytes to the thread's own stack with a log.
+template <uint32_t n> void write_own(uint32_t a);
 
 #if defined(_MSC_VER) && !defined(__clang__)
 #define RC_AUDIT_INLINE __forceinline
@@ -228,7 +230,7 @@ template <uint32_t n> RC_AUDIT_INLINE void write_n(uint32_t a) {
 		Fast& f = fast;
 		if (a - f.lo < f.span) {
 			if (f.detail) [[unlikely]] {
-				write_hook(a, n);
+				write_own<n>(a);
 				return;
 			}
 			std::memset(shadow + a, 0, n);

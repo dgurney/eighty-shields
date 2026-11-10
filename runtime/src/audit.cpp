@@ -595,6 +595,26 @@ void write_hook(uint32_t a, uint32_t n) {
 	if (a < fast.live_lo) fast.live_lo = a;
 }
 
+// write_hook for bytes of the thread's own stack, without its tests of the
+// heap's states, which a write there clears with the kind.
+template <uint32_t n> void write_own(uint32_t a) {
+	Thread* s = t;
+	const uint32_t off = a - s->lo;
+	if (watching || off + n > s->size) [[unlikely]] {
+		write_hook(a, n);
+		return;
+	}
+	std::memset(shadow + a, 0, n);
+	const uint64_t wrote = insn_ip | uint64_t{s->frame_esp} << 32;
+	uint64_t* w = s->wrote.data() + off;
+	for (uint32_t k = 0; k < n; ++k) w[k] = wrote;
+	if (a < fast.live_lo) fast.live_lo = a;
+}
+template void write_own<1>(uint32_t);
+template void write_own<2>(uint32_t);
+template void write_own<4>(uint32_t);
+template void write_own<8>(uint32_t);
+
 void copy_hook(uint32_t dst, uint32_t src, uint32_t n) {
 	Thread* s = t;
 	const uint32_t in_heap = s ? s->in_heap : 0;
@@ -718,8 +738,28 @@ void kill(uint32_t esp) {
 			death[k] = (death[k] & was) | (ip & ~was);
 		}
 	}
-	// A stale byte that dies keeps its source.
-	for (uint32_t k = 0; k < n; ++k) sh[k] = (sh[k] & ~stack_stale) | stack_dead;
+	// A stale byte that dies keeps its source. Eight bytes at a time, as
+	// most kills are of a few (a pop, a return); the last word only within
+	// the stack, whose shadow no other thread writes.
+	constexpr uint64_t stale8 = stack_stale * 0x0101010101010101ull, dead8 = stack_dead * 0x0101010101010101ull;
+	uint32_t k = 0;
+	for (; k + 8 <= n; k += 8) {
+		uint64_t w;
+		std::memcpy(&w, sh + k, 8);
+		w = (w & ~stale8) | dead8;
+		std::memcpy(sh + k, &w, 8);
+	}
+	if (k < n) {
+		if (from + k + 8 <= s.lo + s.size) {
+			const uint64_t m = (uint64_t{1} << 8 * (n - k)) - 1;
+			uint64_t w;
+			std::memcpy(&w, sh + k, 8);
+			w = (w & ~(stale8 & m)) | (dead8 & m);
+			std::memcpy(sh + k, &w, 8);
+		} else {
+			for (; k < n; ++k) sh[k] = (sh[k] & ~stack_stale) | stack_dead;
+		}
+	}
 	fast.live_lo = esp;
 }
 
