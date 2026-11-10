@@ -970,7 +970,7 @@ impl<'a> FunctionLifter<'a> {
             // The audit's register state that the body holds (audit_insn), after
             // the scope, which changes it, and before the resume points' switch:
             // a resume enters with nothing pending.
-            let locals = "    rc::audit::Thread* const ats = rc::audit::t; \
+            let locals = "    rc::audit::Thread* const ats = rc::audit::reg_thread(); \
                           uint32_t asus = rc::audit::suspect_of(ats), apend = 0; \
                           uint32_t aw[9] = {}; (void)asus; (void)aw;";
             hdr.insert(

@@ -1157,7 +1157,8 @@ functions and sites of the game's exe.
   recompiled function holds in locals the parts it has written since its
   last call, return or pop of eax, ecx or edx, and their writers: it tests
   only the reads of the other parts, inline, and tells its writes before
-  those. The HLE's code counts
+  those. Without a log or the registers' poison nothing reads what these
+  hooks find, and they do nothing (`rc::audit::track_registers`). The HLE's code counts
   as host code, whose reads are not checked and whose writes are live.
   `CIV3R_STACK_AUDIT=<file>` writes the reads at exit, by reading
   instruction and function, frame offset, writer (with the byte's offset in

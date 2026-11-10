@@ -336,6 +336,15 @@ inline void at(uint32_t ip) { insn_ip = ip; }
 // at flush, before anything that looks at them. In the common case each is
 // a test of locals, which the compiler folds where it knows `pend`.
 RC_AUDIT_INLINE uint32_t suspect_of(const Thread* s) { return s ? s->suspect : 0; }
+// Whether anything reads what the register hooks find: the log, and the
+// registers' poison, which reads merged(). Without either, the parts' state
+// decides nothing: pushed() marks a slot stale that its push made live, and
+// a stale byte differs from a live one only in the log (the stack poison
+// changes dead bytes, and a stale byte dies as a live one does), as a pop
+// of it only gives the register to the slot's writer. A body then holds no
+// thread (reg_thread), and its register hooks do nothing.
+extern bool track_registers;
+RC_AUDIT_INLINE Thread* reg_thread() { return track_registers ? t : nullptr; }
 void reads_suspect(Thread& s, uint32_t ip, uint32_t rd, uint32_t rp, uint32_t merges, uint32_t pending);
 RC_AUDIT_INLINE void reads_in(Thread* s, uint32_t sus, uint32_t pend, uint32_t ip, uint32_t rd, uint32_t rp,
                               uint32_t merges) {

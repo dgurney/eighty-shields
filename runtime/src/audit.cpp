@@ -36,6 +36,7 @@ uint32_t poison_from = 0, poison_to = 0xFFFFFFFF;
 uint8_t* heap_shadow = nullptr;
 constinit uint8_t* shadow = nullptr;
 bool detail = false;
+bool track_registers = false;
 constinit thread_local Fast fast;
 
 namespace {
@@ -483,6 +484,7 @@ void attach(uint32_t lo, uint32_t size) {
 			poison_to = parse_hex("CIV3R_STACK_AUDIT_POISON_AT", std::string(range.substr(dash + 1)), 0xFFFFFFFF);
 			if (poison_from >= poison_to) fatal("CIV3R_STACK_AUDIT_POISON_AT: %s is an empty range", r);
 		}
+		track_registers = detail || poison_registers >= 0;
 	});
 	auto* s = new Thread;
 	s->lo = lo;
