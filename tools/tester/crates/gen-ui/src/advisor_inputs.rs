@@ -30,6 +30,7 @@ const MOUSE: &[&str] = &[
     "spaceship_screen_mouse_move",
     "tech_tree_click",
     "tech_tree_move",
+    "tech_tree_right_click",
     "trade_click",
     "trade_move",
     "wonders_screen_click",
