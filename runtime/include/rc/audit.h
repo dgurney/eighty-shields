@@ -3,14 +3,18 @@
 // recompiled code reads stack memory nothing has written since it was freed,
 // and scratch registers that a returned function left.
 //
-// Each guest stack has a shadow with a state per byte: live (written since
-// it was last below esp), dead (below esp at some time since), or stale (a
-// push of a register that a returned function left, as MSVC reserves a local
-// with `push ecx`), with the instruction that wrote it last, the one at
-// which it died, and for a push of such a register, its writer. The recompiled code (`recomp --stack-audit`) tells the
-// audit the instruction it runs and the registers it reads and writes, and
-// every time esp may have risen; guest memory accesses (rc/guest.h) check
-// and update the shadow. Each register's parts carry the frame that wrote
+// Each byte of a guest stack has a kind: live (written since it was last
+// below esp), dead (below esp at some time since), or stale (a push of a
+// register that a returned function left, as MSVC reserves a local with
+// `push ecx`). The kinds are in the shadow, a byte per guest address that
+// is 0 where the audit has nothing to say, so that a guest access checks or
+// clears it inline and calls the audit only where it is not 0. With a log
+// (CIV3R_STACK_AUDIT) each stack byte also has its detail: the instruction
+// that wrote it last and the frame it did so in, the one at which it died,
+// and for a push of such a register, its writer. The recompiled code
+// (`recomp --stack-audit`) tells the audit the instruction it runs and the
+// registers it reads and writes, and every time esp may have risen; guest
+// memory accesses (rc/guest.h) check and update the shadow. Each register's parts carry the frame that wrote
 // them, so a read of a part that a callee left, or that was in the register
 // before a call that kept it, is noted too. The HLE's code runs as "host":
 // its reads are not checked, and what it writes through the accessors, or
@@ -20,14 +24,16 @@
 // C runtime's heap blocks that nothing wrote since malloc, operator new or
 // realloc returned them, or since free (CIV3R_HEAP_AUDIT, docs/re/heap.md).
 // The recompiler gives the exe's heap functions a HeapScope, which marks
-// what each one hands out or takes back in a shadow of the address space,
-// a state per byte; writes clear it, `rep movs` copies it, and reads of
-// marked bytes are noted.
+// what each one hands out or takes back in the same shadow, a state per
+// byte; writes clear it, `rep movs` copies it, and reads of marked bytes are
+// noted.
 #pragma once
 
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace rc {
@@ -36,9 +42,8 @@ struct Cpu;
 
 namespace rc::audit {
 
-// A byte's state: its kind in the top two bits, and the instruction that
-// wrote it below.
-inline constexpr uint32_t live = 0, dead = 1u << 30, stale = 2u << 30, kind_mask = 3u << 30;
+// A stack byte's kind as the log gives it.
+inline constexpr uint32_t live = 0, dead = 1u << 30, stale = 2u << 30;
 // The writer of a byte nothing has written, and the flag of a register
 // part an import or other host code left (with the call's address); guest
 // code is below 0x20000000.
@@ -56,12 +61,20 @@ struct Frame {
 
 struct Thread {
 	uint32_t lo = 0, size = 0;       // the stack, [lo, lo + size)
-	std::vector<uint32_t> state;     // per byte: kind | writer
-	std::vector<uint32_t> death;     // per byte: the instruction at which it died
-	std::vector<int32_t> place;      // per byte: its offset from the writing frame's entry esp
-	std::vector<uint32_t> source;    // per byte: a push's register (source_register) | its part's writer, or 0
-	uint32_t frame_esp = 0;          // the entry esp of the frame on top
-	uint32_t live_lo = 0;            // no byte below it is live
+	// Per byte, with a log only (the detail): the writer, and above it the
+	// entry esp of the frame that wrote it, whose offset from it the log
+	// gives (for a byte nothing wrote, its own address); and the instruction
+	// at which it last went from another kind to dead.
+	std::vector<uint64_t> wrote;
+	std::vector<uint32_t> death;
+	// Per byte, where the shadow has stack_sourced: a push's register
+	// (source_register) | its part's writer. Kept without a log too, as pop
+	// gives the register that writer.
+	std::vector<uint32_t> source;
+	// The bytes HostCalls on the stack took to be dead or stale, with their
+	// values, as a stack of their own.
+	std::vector<std::pair<uint32_t, uint8_t>> host_dead;
+	uint32_t frame_esp = 0;          // the entry esp of the frame on top, 0 with none
 	uint32_t call = 0;               // the last call, whose callee may be host code
 	bool quiet = false;              // a pop of a stale slot, which is noted as the register's
 	uint64_t next_serial = 1;
@@ -100,16 +113,42 @@ extern bool watching;
 extern int poison_stack, poison_registers;
 extern uint32_t poison_from, poison_to;
 
-// The heap audit's shadow, a byte per guest address (heap_unset, heap_freed,
-// with heap_copied for what `rep movs` copied), or null when it is off.
-inline constexpr uint8_t heap_unset = 1, heap_freed = 2, heap_copied = 4;
+// The shadow: a byte per guest address and 8 past the end, so that an access
+// of up to 8 bytes reads its shadow as one load. The heap audit's states
+// (heap_unset, heap_freed, with heap_copied for what `rep movs` copied); a
+// stack byte's kind (stack_dead, stack_stale, and stack_sourced where it has
+// a push's source, which a stale byte that died keeps); and slow_write on
+// the watched addresses (CIV3R_STACK_AUDIT_WATCH) and past the end, so that
+// the writes there, and those that wrap around, take the out-of-line path.
+// A stack byte's kind is set and read only by the thread whose stack it is
+// in, as the audit follows each thread's own stack.
+inline constexpr uint8_t heap_unset = 1, heap_freed = 2, heap_copied = 4, heap_bits = 7;
+inline constexpr uint8_t stack_dead = 8, stack_stale = 16, stack_sourced = 32, stack_bits = 56;
+inline constexpr uint8_t slow_write = 64;
+// Mapped by memory_init.
+extern constinit uint8_t* shadow;
+// The shadow when the heap audit is on, else null.
 extern uint8_t* heap_shadow;
+// Whether the audit keeps the stack bytes' detail, for the log.
+extern bool detail;
 
+// What the inline write needs of the thread, apart from Thread as insn_ip
+// is: the stack bytes it clears the kind of itself, [lo, lo + span) (none,
+// and every address only goes by the shadow, before attach or while a watch
+// is set without a log), whether the writes there go to the audit instead
+// (with a log), and live_lo, below which no byte of the stack is live.
+struct Fast {
+	uint32_t lo = 0, span = 0, live_lo = 0xFFFFFFFF;
+	bool detail = false;
+};
+extern constinit thread_local Fast fast;
+
+void map_shadow();
 void attach(uint32_t lo, uint32_t size);
 void detach();
 void read_slow(Thread& s, uint32_t a, uint32_t n);
 uint32_t reg_read(Thread& s, uint32_t parts, uint32_t merges, bool push);
-void kill(Thread& s, uint32_t esp);
+void kill(uint32_t esp);
 void watch_hit(uint32_t addr);
 // eax and ecx (in the upper half), and edx: in two registers, as a struct
 // built in memory and read back whole would stall on the stores.
@@ -124,44 +163,92 @@ void heap_copy(uint32_t dst, uint32_t src, uint32_t n);
 // pieces of freed ones that no later block took, as `start size site freed`.
 void write_heap_blocks(std::FILE* f);
 
-// Whether any of n bytes at a has a state in the heap's shadow.
+// Whether any of n bytes at a has a state of the heap's.
 inline bool heap_marked(uint32_t a, uint32_t n) {
-	const uint8_t* p = heap_shadow + a;
+	constexpr uint64_t bits = heap_bits * 0x0101010101010101ull;
+	const uint8_t* p = shadow + a;
 	// An access of up to 8 bytes (all but `rep movs`) as one load: the shadow
 	// spans the address space, so the 8 bytes from a are in it.
 	if (n <= 8 && a <= 0xFFFFFFF8u) {
 		uint64_t w;
 		std::memcpy(&w, p, 8);
-		return (n == 8 ? w : w & ((uint64_t{1} << 8 * n) - 1)) != 0;
+		return (n == 8 ? w & bits : w & bits & ((uint64_t{1} << 8 * n) - 1)) != 0;
 	}
 	if (n > 0x100000000ull - a) n = static_cast<uint32_t>(0x100000000ull - a);
 	for (; n >= 8; p += 8, n -= 8) {
 		uint64_t w;
 		std::memcpy(&w, p, 8);
-		if (w) return true;
+		if (w & bits) return true;
 	}
 	for (; n; ++p, --n)
-		if (*p) return true;
+		if (*p & heap_bits) return true;
 	return false;
 }
 
-// Guest memory accesses (rc/guest.h).
-void on_read(uint32_t a, uint32_t n);
-void on_write(uint32_t a, uint32_t n);
+// Guest memory accesses (rc/guest.h), out of line: what the hooks do where
+// the shadow is not 0, or for an access of another size than 1, 2, 4 or 8.
+void read_hook(uint32_t a, uint32_t n);
+void write_hook(uint32_t a, uint32_t n);
+void copy_hook(uint32_t dst, uint32_t src, uint32_t n);
+
+#if defined(_MSC_VER) && !defined(__clang__)
+#define RC_AUDIT_INLINE __forceinline
+#else
+#define RC_AUDIT_INLINE [[gnu::always_inline]] inline
+#endif
+
+// The n bytes of the shadow at a as one word, for n of 1, 2, 4 or 8.
+template <uint32_t n> RC_AUDIT_INLINE auto shadow_word(uint32_t a) {
+	using W = std::conditional_t<n == 1, uint8_t, std::conditional_t<n == 2, uint16_t,
+	                             std::conditional_t<n == 4, uint32_t, uint64_t>>>;
+	W w;
+	std::memcpy(&w, shadow + a, n);
+	return w;
+}
+
+// A read is the audit's only where its shadow has something: everything
+// else it does to a read concerns a byte that has (a dead or stale stack
+// byte, a marked heap byte), but for pop's quiet, which pop sets only before
+// reading a stale byte, whose read clears it.
+template <uint32_t n> RC_AUDIT_INLINE void read_n(uint32_t a) {
+	if constexpr (n == 1 || n == 2 || n == 4 || n == 8) {
+		if (shadow_word<n>(a)) [[unlikely]]
+			read_hook(a, n);
+	} else {
+		read_hook(a, n);
+	}
+}
+
+// A write to the thread's own stack makes the bytes live, which without a
+// log is all the audit keeps of it (and live_lo); elsewhere, a write where
+// the shadow is 0 changes nothing: it would clear the heap's states, and a
+// stack byte it would make live is live already, and so above live_lo.
+template <uint32_t n> RC_AUDIT_INLINE void write_n(uint32_t a) {
+	if constexpr (n == 1 || n == 2 || n == 4 || n == 8) {
+		Fast& f = fast;
+		if (a - f.lo < f.span) {
+			if (f.detail) [[unlikely]] {
+				write_hook(a, n);
+				return;
+			}
+			std::memset(shadow + a, 0, n);
+			if (a < f.live_lo) f.live_lo = a;
+			return;
+		}
+		if (shadow_word<n>(a)) [[unlikely]]
+			write_hook(a, n);
+	} else {
+		write_hook(a, n);
+	}
+}
+
+inline void on_read(uint32_t a, uint32_t n) { read_hook(a, n); }
+inline void on_write(uint32_t a, uint32_t n) { write_hook(a, n); }
 
 // `rep movs`: a read and a write, but for the heap's shadow, which goes
 // with the bytes instead of noting the read (a copy of a structure with
 // unset padding), as the reads of what was copied are what matter.
-inline void on_copy(uint32_t dst, uint32_t src, uint32_t n) {
-	Thread* s = t;
-	const uint32_t in_heap = s ? s->in_heap : 0;
-	const bool marked = heap_shadow && heap_marked(src, n);
-	if (s && marked) ++s->in_heap;
-	on_read(src, n);
-	if (s && marked) s->in_heap = in_heap;
-	on_write(dst, n);
-	if (marked) heap_copy(dst, src, n);
-}
+inline void on_copy(uint32_t dst, uint32_t src, uint32_t n) { copy_hook(dst, src, n); }
 // What host code reads of guest memory past the accessors (WriteFile's
 // buffer), which the heap audit notes as the host's reads (hle::reading).
 inline void on_host_read(uint32_t a, uint32_t n) {
@@ -182,9 +269,9 @@ void insn(uint32_t ip, uint32_t rd, uint32_t rp, uint32_t wr, uint32_t keep, uin
 // insn of an instruction that uses none of those parts.
 inline void at(uint32_t ip) { insn_ip = ip; }
 // After an instruction that may raise esp: what is below it is dead.
+// (live_lo is above every address on a thread the audit does not follow.)
 inline void freed(uint32_t esp) {
-	Thread* s = t;
-	if (s && s->live_lo < esp) kill(*s, esp);
+	if (fast.live_lo < esp) kill(esp);
 }
 // Before a call: the callee may be host code.
 inline void calling() {
@@ -247,7 +334,10 @@ public:
 	HostCall& operator=(const HostCall&) = delete;
 
 private:
-	std::vector<std::pair<uint32_t, uint8_t>> dead_;
+	// The call's entries in Thread::host_dead, [from_, to_); none without a
+	// frame on the stack.
+	bool active_ = false;
+	uint32_t from_ = 0, to_ = 0;
 };
 
 // The frame of a recompiled function, from its entry to its return; `heap`

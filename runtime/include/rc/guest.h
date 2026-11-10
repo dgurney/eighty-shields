@@ -21,11 +21,16 @@
 #include "rc/audit.h"
 #define RC_AUDIT_READ(a, n) ::rc::audit::on_read((a), (n))
 #define RC_AUDIT_WRITE(a, n) ::rc::audit::on_write((a), (n))
+// Of a size known at compile time, which the hooks check inline.
+#define RC_AUDIT_READ_N(a, n) ::rc::audit::read_n<(n)>(a)
+#define RC_AUDIT_WRITE_N(a, n) ::rc::audit::write_n<(n)>(a)
 #define RC_AUDIT_COPY(d, s, n) ::rc::audit::on_copy((d), (s), (n))
 #define RC_AUDIT_HOST_READ(a, n) ::rc::audit::on_host_read((a), (n))
 #else
 #define RC_AUDIT_READ(a, n) ((void)(a), (void)(n))
 #define RC_AUDIT_WRITE(a, n) ((void)(a), (void)(n))
+#define RC_AUDIT_READ_N(a, n) ((void)(a))
+#define RC_AUDIT_WRITE_N(a, n) ((void)(a))
 #define RC_AUDIT_COPY(d, s, n) ((void)(d), (void)(s), (void)(n))
 #define RC_AUDIT_HOST_READ(a, n) ((void)(a), (void)(n))
 #endif
@@ -118,13 +123,13 @@ template <class F> inline F nan_flip(F v) {
 }
 
 template <class T> inline T rdT(const uint8_t* m, uint32_t a) {
-	RC_AUDIT_READ(a, sizeof(T));
+	RC_AUDIT_READ_N(a, sizeof(T));
 	T v;
 	std::memcpy(&v, m + a, sizeof(T));
 	return v;
 }
 template <class T> inline void wrT(uint8_t* m, uint32_t a, T v) {
-	RC_AUDIT_WRITE(a, sizeof(T));
+	RC_AUDIT_WRITE_N(a, sizeof(T));
 	std::memcpy(m + a, &v, sizeof(T));
 }
 inline uint8_t rd8(const uint8_t* m, uint32_t a) { return rdT<uint8_t>(m, a); }
@@ -337,8 +342,8 @@ template <class T> inline bool atomic_misaligned(const uint8_t* p) {
 #define RC_ATOMIC_FETCH(op, bits, expr)                                                                  \
 	inline uint##bits##_t atomic_fetch_##op##bits(uint8_t* m, uint32_t a, uint##bits##_t v) {            \
 		using T = uint##bits##_t;                                                                        \
-		RC_AUDIT_READ(a, sizeof(T));                                                                     \
-		RC_AUDIT_WRITE(a, sizeof(T));                                                                    \
+		RC_AUDIT_READ_N(a, sizeof(T));                                                                   \
+		RC_AUDIT_WRITE_N(a, sizeof(T));                                                                  \
 		if (atomic_misaligned<T>(m + a)) [[unlikely]]                                                    \
 			return atomic_update_unaligned<T>(m + a, [v](T o) { return static_cast<T>(expr); });         \
 		return __atomic_fetch_##op(gp<T>(m, a), v, __ATOMIC_SEQ_CST);                                    \
@@ -346,16 +351,16 @@ template <class T> inline bool atomic_misaligned(const uint8_t* p) {
 #define RC_ATOMIC_OPS(bits)                                                                              \
 	inline uint##bits##_t atomic_xchg##bits(uint8_t* m, uint32_t a, uint##bits##_t v) {                  \
 		using T = uint##bits##_t;                                                                        \
-		RC_AUDIT_READ(a, sizeof(T));                                                                     \
-		RC_AUDIT_WRITE(a, sizeof(T));                                                                    \
+		RC_AUDIT_READ_N(a, sizeof(T));                                                                   \
+		RC_AUDIT_WRITE_N(a, sizeof(T));                                                                  \
 		if (atomic_misaligned<T>(m + a)) [[unlikely]]                                                    \
 			return atomic_update_unaligned<T>(m + a, [v](T) { return v; });                              \
 		return __atomic_exchange_n(gp<T>(m, a), v, __ATOMIC_SEQ_CST);                                    \
 	}                                                                                                    \
 	inline uint##bits##_t atomic_cmpxchg##bits(uint8_t* m, uint32_t a, uint##bits##_t e, uint##bits##_t n) { \
 		using T = uint##bits##_t;                                                                        \
-		RC_AUDIT_READ(a, sizeof(T));                                                                     \
-		RC_AUDIT_WRITE(a, sizeof(T));                                                                    \
+		RC_AUDIT_READ_N(a, sizeof(T));                                                                   \
+		RC_AUDIT_WRITE_N(a, sizeof(T));                                                                  \
 		if (atomic_misaligned<T>(m + a)) [[unlikely]]                                                    \
 			return atomic_update_unaligned<T>(m + a, [e, n](T o) { return o == e ? n : o; });            \
 		__atomic_compare_exchange_n(gp<T>(m, a), &e, n, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);      \

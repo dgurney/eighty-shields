@@ -110,6 +110,10 @@ void memory_init() {
 	if (!p) fatal("cannot reserve the 4 GiB guest address space");
 	if (p != hint) RC_WARN("guest memory at %p instead of %p", p, hint);
 	g_mem = static_cast<uint8_t*>(p);
+#ifdef RC_STACK_AUDIT
+	// Before any guest access, whose hooks read it.
+	audit::map_shadow();
+#endif
 	g_host_page = host_page_size();
 	g_committed.assign(kSpace / kPage / 64, 0);
 	if (const char* b = std::getenv("CIV3R_DYNAMIC_BASE")) {

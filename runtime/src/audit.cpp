@@ -34,6 +34,9 @@ bool watching = false;
 int poison_stack = -1, poison_registers = -1;
 uint32_t poison_from = 0, poison_to = 0xFFFFFFFF;
 uint8_t* heap_shadow = nullptr;
+constinit uint8_t* shadow = nullptr;
+bool detail = false;
+constinit thread_local Fast fast;
 
 namespace {
 
@@ -136,6 +139,29 @@ int poison_alloc = -1, poison_free = -1;
 uint32_t poison_site_from = 0, poison_site_to = 0xFFFFFFFF;
 
 const char* kind_name(uint32_t k) { return k == dead ? "dead" : k == stale ? "stale" : "live"; }
+
+// A shadow byte's stack kind, as the log gives it.
+uint32_t kind_of(uint8_t sh) { return sh & stack_dead ? dead : sh & stack_stale ? stale : live; }
+
+// The heap's states of n bytes at a set to v, or to the n states at src
+// (with heap_copied where they have one), leaving the stack's kinds and
+// slow_write, as a copy goes to the stack too.
+void heap_set(uint32_t a, uint32_t n, uint8_t v) {
+	for (uint8_t *p = shadow + a, *e = p + n; p < e; ++p) *p = (*p & ~heap_bits) | v;
+}
+void heap_put(uint32_t a, const uint8_t* src, uint32_t n, bool copied) {
+	const uint8_t c = copied ? heap_copied : 0;
+	for (uint32_t k = 0; k < n; ++k) {
+		const uint8_t h = src[k] & heap_bits;
+		shadow[a + k] = (shadow[a + k] & ~heap_bits) | (h ? h | c : 0);
+	}
+}
+// The heap's states of n bytes at a.
+std::vector<uint8_t> heap_get(uint32_t a, uint32_t n) {
+	std::vector<uint8_t> v(shadow + a, shadow + a + n);
+	for (uint8_t& x : v) x &= heap_bits;
+	return v;
+}
 
 void write_log() {
 	const char* path = std::getenv("CIV3R_STACK_AUDIT");
@@ -332,15 +358,7 @@ void part_bytes(int p, uint32_t& first, uint32_t& n) {
 void heap_init() {
 	const char* poison = std::getenv("CIV3R_HEAP_AUDIT_POISON");
 	if (!std::getenv("CIV3R_HEAP_AUDIT") && !poison) return;
-#ifdef _WIN32
-	// Committed up front, but pages are only backed once touched.
-	void* p = VirtualAlloc(nullptr, 1ull << 32, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
-#else
-	void* p = mmap(nullptr, 1ull << 32, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
-	if (p == MAP_FAILED) p = nullptr;
-#endif
-	if (!p) fatal("heap audit: cannot reserve its shadow of the address space");
-	heap_shadow = static_cast<uint8_t*>(p);
+	heap_shadow = shadow;
 	if (poison) parse_heap_poison(poison);
 	if (const char* r = std::getenv("CIV3R_HEAP_AUDIT_POISON_SITES")) {
 		const std::string_view range = r;
@@ -355,16 +373,37 @@ void heap_init() {
 
 } // namespace
 
+void map_shadow() {
+	if (shadow) return;
+	constexpr uint64_t size = (1ull << 32) + 4096;
+#ifdef _WIN32
+	// Committed up front, but pages are only backed once touched.
+	void* p = VirtualAlloc(nullptr, size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+#else
+	void* p = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+	if (p == MAP_FAILED) p = nullptr;
+#endif
+	if (!p) fatal("stack audit: cannot reserve its shadow of the address space");
+	shadow = static_cast<uint8_t*>(p);
+	// A write that takes in address 0, which unused watches are, as one that
+	// wraps around does (write_hook).
+	std::memset(shadow + (1ull << 32), slow_write, 8);
+	shadow[0] = slow_write;
+}
+
 void attach(uint32_t lo, uint32_t size) {
 	static std::once_flag once;
 	std::call_once(once, [] {
 		at_process_exit(write_log);
 		heap_init();
+		detail = true;
 		if (const char* w = std::getenv("CIV3R_STACK_AUDIT_WATCH")) {
 			int k = 0;
 			for (char* end; *w && k < 4; w = *end ? end + 1 : end)
 				watched[k++] = static_cast<uint32_t>(std::strtoul(w, &end, 16));
 			for (uint32_t a : watched) watching |= a != 0;
+			for (uint32_t a : watched)
+				if (a) shadow[a] |= slow_write;
 		}
 		// `stack:<byte>`, `registers:<byte>`, or both, comma-separated.
 		if (const char* p = std::getenv("CIV3R_STACK_AUDIT_POISON")) {
@@ -393,18 +432,24 @@ void attach(uint32_t lo, uint32_t size) {
 	auto* s = new Thread;
 	s->lo = lo;
 	s->size = size;
-	s->state.assign(size, dead | never);
-	s->death.assign(size, 0);
-	s->place.assign(size, 0);
+	// Dead, written by nothing (never), at offset 0 from its frame.
+	for (uint32_t k = 0; k < size; ++k) shadow[lo + k] = (shadow[lo + k] & ~stack_bits) | stack_dead;
+	if (detail) {
+		s->wrote.resize(size);
+		for (uint32_t k = 0; k < size; ++k) s->wrote[k] = never | uint64_t{lo + k} << 32;
+		s->death.assign(size, 0);
+	}
 	s->source.assign(size, 0);
-	s->live_lo = lo + size;
 	t = s;
 	insn_ip = 0;
+	// An 8-byte write from below lo + span is in the stack.
+	fast = {lo, detail ? size : watching ? 0 : size - 7, lo + size, detail};
 }
 
 void detach() {
 	delete t;
 	t = nullptr;
+	fast = {};
 }
 
 void watch_hit(uint32_t addr) {
@@ -438,72 +483,100 @@ Scope::~Scope() {
 }
 
 HostCall::HostCall(uint32_t esp) {
-	const Thread* s = t;
-	if (!s || s->frames.empty()) return;
+	Thread* s = t;
+	if (!s || !s->frame_esp) return;
 	const uint8_t* m = mem();
-	const uint32_t to = std::min(s->frames.back().entry_esp + kArgs, s->lo + s->size);
-	for (uint32_t a = std::max(esp, s->lo); a < to; ++a)
-		if (s->state[a - s->lo] & kind_mask) dead_.emplace_back(a, m[a]);
+	const uint32_t to = std::min(s->frame_esp + kArgs, s->lo + s->size);
+	active_ = true;
+	from_ = static_cast<uint32_t>(s->host_dead.size());
+	constexpr uint64_t kinds = (stack_dead | stack_stale) * 0x0101010101010101ull;
+	for (uint32_t a = std::max(esp, s->lo); a < to;) {
+		if (to - a >= 8) {
+			uint64_t w;
+			std::memcpy(&w, shadow + a, 8);
+			if (!(w & kinds)) {
+				a += 8;
+				continue;
+			}
+		}
+		if (shadow[a] & (stack_dead | stack_stale)) s->host_dead.emplace_back(a, m[a]);
+		++a;
+	}
+	to_ = static_cast<uint32_t>(s->host_dead.size());
 }
 
 HostCall::~HostCall() {
 	Thread* s = t;
-	if (!s) return;
+	if (!s || !active_) return;
 	const uint8_t* m = mem();
-	for (const auto& [a, v] : dead_)
+	// Entries past to_ are those of a HostCall within this one that did not
+	// end, which the old vector per call dropped too.
+	for (uint32_t i = from_; i < to_ && i < s->host_dead.size(); ++i) {
+		const auto [a, v] = s->host_dead[i];
 		if (m[a] != v) {
-			s->state[a - s->lo] = live;
-			s->source[a - s->lo] = 0;
-			if (a < s->live_lo) s->live_lo = a;
+			shadow[a] &= ~stack_bits;
+			if (detail) s->wrote[a - s->lo] &= ~uint64_t{0xFFFFFFFF};
+			if (a < fast.live_lo) fast.live_lo = a;
 		}
+	}
+	if (from_ < s->host_dead.size()) s->host_dead.resize(from_);
 }
 
 void read_slow(Thread& s, uint32_t a, uint32_t n) {
 	const Frame& f = top(s);
 	const uint32_t off = a - s.lo;
 	n = std::min(n, s.size - off);
+	const bool poisons = poison_stack >= 0 && insn_ip - poison_from < poison_to - poison_from;
+	if (!detail) {
+		// A stale slot holds a register's value, which may be meant (a
+		// callee's result that the code saves on the stack): only dead bytes.
+		if (poisons)
+			for (uint32_t k = 0; k < n; ++k)
+				if (shadow[a + k] & stack_dead) mem()[a + k] = static_cast<uint8_t>(poison_stack);
+		s.quiet = false;
+		return;
+	}
+	const auto source = [&](uint32_t k) { return shadow[a + k] & stack_sourced ? s.source[off + k] : 0; };
 	std::lock_guard lk(g_lock);
 	for (uint32_t k = 0; k < n;) {
-		const uint32_t st = s.state[off + k];
-		const uint32_t kind = st & kind_mask;
+		const uint32_t kind = kind_of(shadow[a + k]);
 		if (kind == live || (kind == stale && s.quiet)) {
 			++k;
 			continue;
 		}
+		const uint64_t wrote = s.wrote[off + k];
+		const uint32_t death = s.death[off + k], src = source(k);
 		uint32_t run = 1;
-		while (k + run < n && s.state[off + k + run] == st && s.death[off + k + run] == s.death[off + k] &&
-		       s.place[off + k + run] == s.place[off + k] + static_cast<int32_t>(run) &&
-		       s.source[off + k + run] == s.source[off + k])
+		while (k + run < n && kind_of(shadow[a + k + run]) == kind && s.wrote[off + k + run] == wrote &&
+		       s.death[off + k + run] == death && source(k + run) == src)
 			++run;
-		// A stale slot holds a register's value, which may be meant (a
-		// callee's result that the code saves on the stack): only dead bytes.
-		if (poison_stack >= 0 && kind == dead && insn_ip - poison_from < poison_to - poison_from)
-			std::memset(mem() + a + k, poison_stack, run);
+		if (poisons && kind == dead) std::memset(mem() + a + k, poison_stack, run);
 		++count(g_reads, ReadKey{f.entry, insn_ip, static_cast<int32_t>(a + k - f.entry_esp), run, n, kind,
-		                         st & ~kind_mask, s.death[off + k], s.place[off + k], s.source[off + k]});
+		                         static_cast<uint32_t>(wrote), death,
+		                         static_cast<int32_t>(a + k - static_cast<uint32_t>(wrote >> 32)), src});
 		k += run;
 	}
 	s.quiet = false;
 }
 
-void on_read(uint32_t a, uint32_t n) {
+void read_hook(uint32_t a, uint32_t n) {
 	Thread* s = t;
 	if (!s || !insn_ip) return;
 	if (heap_shadow && !s->in_heap && heap_marked(a, n)) [[unlikely]]
 		heap_read(*s, a, n, false);
 	const uint32_t off = a - s->lo;
 	if (off >= s->size) return;
-	const uint32_t* st = s->state.data() + off;
-	uint32_t kinds = 0;
-	for (uint32_t k = 0, e = std::min(n, s->size - off); k < e; ++k) kinds |= st[k];
-	if (kinds & kind_mask) [[unlikely]]
+	uint8_t kinds = 0;
+	for (uint32_t k = 0, e = std::min(n, s->size - off); k < e; ++k) kinds |= shadow[a + k];
+	if (kinds & (stack_dead | stack_stale)) [[unlikely]]
 		read_slow(*s, a, n);
 	s->quiet = false;
 }
 
-void on_write(uint32_t a, uint32_t n) {
+void write_hook(uint32_t a, uint32_t n) {
+	const uint32_t whole = n > 0x100000000ull - a ? static_cast<uint32_t>(0x100000000ull - a) : n;
 	if (heap_shadow && heap_marked(a, n)) [[unlikely]]
-		std::memset(heap_shadow + a, 0, n > 0x100000000ull - a ? static_cast<size_t>(0x100000000ull - a) : n);
+		heap_set(a, whole, 0);
 	Thread* s = t;
 	if (!s) return;
 	if (watching || 0u - a < n) [[unlikely]]
@@ -511,16 +584,25 @@ void on_write(uint32_t a, uint32_t n) {
 			if (w - a < n) watch_hit(w);
 	const uint32_t off = a - s->lo;
 	if (off >= s->size) return;
-	const uint32_t ip = insn_ip, place = a - s->frame_esp;
-	uint32_t* st = s->state.data() + off;
-	int32_t* pl = s->place.data() + off;
-	uint32_t* so = s->source.data() + off;
-	for (uint32_t k = 0, e = std::min(n, s->size - off); k < e; ++k) {
-		st[k] = ip;
-		pl[k] = static_cast<int32_t>(place + k);
-		so[k] = 0;
+	const uint32_t e = std::min(n, s->size - off);
+	for (uint32_t k = 0; k < e; ++k) shadow[a + k] &= ~stack_bits;
+	if (detail) {
+		const uint64_t wrote = insn_ip | uint64_t{s->frame_esp} << 32;
+		uint64_t* w = s->wrote.data() + off;
+		for (uint32_t k = 0; k < e; ++k) w[k] = wrote;
 	}
-	if (a < s->live_lo) s->live_lo = a;
+	if (a < fast.live_lo) fast.live_lo = a;
+}
+
+void copy_hook(uint32_t dst, uint32_t src, uint32_t n) {
+	Thread* s = t;
+	const uint32_t in_heap = s ? s->in_heap : 0;
+	const bool marked = heap_shadow && heap_marked(src, n);
+	if (s && marked) ++s->in_heap;
+	read_hook(src, n);
+	if (s && marked) s->in_heap = in_heap;
+	write_hook(dst, n);
+	if (marked) heap_copy(dst, src, n);
 }
 
 namespace {
@@ -620,20 +702,24 @@ Registers poison_regs(uint32_t ip, uint32_t eax, uint32_t ecx, uint32_t edx, uin
 	return {eax | uint64_t{ecx} << 32, edx};
 }
 
-void kill(Thread& s, uint32_t esp) {
-	const uint32_t from = std::max(s.live_lo, s.lo), to = std::min(esp, s.lo + s.size);
-	uint32_t* __restrict st = s.state.data() + (from - s.lo);
-	uint32_t* __restrict death = s.death.data() + (from - s.lo);
-	const uint32_t ip = insn_ip;
+void kill(uint32_t esp) {
+	Thread& s = *t;
+	const uint32_t from = std::max(fast.live_lo, s.lo), to = std::min(esp, s.lo + s.size);
+	const uint32_t n = to > from ? to - from : 0;
+	uint8_t* __restrict sh = shadow + from;
 	// Without branches, which the mix of dead bytes and others mispredicts,
 	// and so in vectors.
-	for (uint32_t k = 0, n = to > from ? to - from : 0; k < n; ++k) {
-		const uint32_t v = st[k];
-		const uint32_t was = 0u - ((v & kind_mask) == dead);
-		death[k] = (death[k] & was) | (ip & ~was);
-		st[k] = dead | (v & ~kind_mask);
+	if (detail) {
+		uint32_t* __restrict death = s.death.data() + (from - s.lo);
+		const uint32_t ip = insn_ip;
+		for (uint32_t k = 0; k < n; ++k) {
+			const uint32_t was = 0u - ((sh[k] & stack_dead) != 0);
+			death[k] = (death[k] & was) | (ip & ~was);
+		}
 	}
-	s.live_lo = esp;
+	// A stale byte that dies keeps its source.
+	for (uint32_t k = 0; k < n; ++k) sh[k] = (sh[k] & ~stack_stale) | stack_dead;
+	fast.live_lo = esp;
 }
 
 void returned(uint32_t esp, uint32_t call, bool by_host) {
@@ -681,7 +767,8 @@ void pushed(uint32_t esp, uint32_t parts) {
 		uint32_t first, n;
 		part_bytes(p, first, n);
 		for (uint32_t k = esp - s.lo + first; k < esp - s.lo + first + n; ++k) {
-			s.state[k] = stale | (s.state[k] & ~kind_mask);
+			uint8_t& sh = shadow[s.lo + k];
+			sh = (sh & ~stack_dead) | stack_stale | stack_sourced;
 			s.source[k] = (p / 3 + 1u) << source_register | s.reg_writer[p];
 		}
 	}
@@ -695,7 +782,7 @@ void pop(uint32_t esp, uint32_t parts) {
 		uint32_t first, n;
 		part_bytes(p, first, n);
 		const uint32_t k = esp - s->lo + first;
-		if ((s->state[k] & kind_mask) == stale) {
+		if (shadow[s->lo + k] & stack_stale) {
 			s->reg_serial[p] = UINT64_MAX;
 			s->reg_writer[p] = s->source[k] & ((1u << source_register) - 1);
 			s->quiet = true;
@@ -711,14 +798,14 @@ void heap_read(Thread& s, uint32_t a, uint32_t n, bool host) {
 	if (n > 0xFFFFFFFFu - a) n = 0xFFFFFFFFu - a;
 	std::lock_guard lk(g_lock);
 	for (uint32_t k = 0; k < n;) {
-		const uint8_t st = heap_shadow[a + k];
+		const uint8_t st = heap_shadow[a + k] & heap_bits;
 		if (!st) {
 			++k;
 			continue;
 		}
 		const Piece* p = piece_at(a + k);
 		uint32_t run = 1;
-		while (k + run < n && heap_shadow[a + k + run] == st && piece_at(a + k + run) == p) ++run;
+		while (k + run < n && (heap_shadow[a + k + run] & heap_bits) == st && piece_at(a + k + run) == p) ++run;
 		++g_heap_reads[{st, f.entry, ip, caller, p ? p->site : 0, p ? p->size : 0, p ? a + k - p->base : 0, run, k,
 		                n, host}];
 		k += run;
@@ -735,9 +822,8 @@ void write_heap_blocks(std::FILE* f) {
 void heap_copy(uint32_t dst, uint32_t src, uint32_t n) {
 	if (n > 0xFFFFFFFFu - dst) n = 0xFFFFFFFFu - dst;
 	if (n > 0xFFFFFFFFu - src) n = 0xFFFFFFFFu - src;
-	std::memmove(heap_shadow + dst, heap_shadow + src, n);
-	for (uint8_t* p = heap_shadow + dst; p < heap_shadow + dst + n; ++p)
-		if (*p) *p |= heap_copied;
+	const std::vector<uint8_t> states = heap_get(src, n);
+	heap_put(dst, states.data(), n, true);
 }
 
 HeapScope::HeapScope(const Cpu& c, HeapRole role) : c_(c), role_(role) {
@@ -756,7 +842,7 @@ HeapScope::HeapScope(const Cpu& c, HeapRole role) : c_(c), role_(role) {
 		std::lock_guard lk(g_lock);
 		if (const Piece* p = block_at(block_)) {
 			old_size_ = p->size;
-			old_.assign(heap_shadow + block_, heap_shadow + p->end);
+			old_ = heap_get(block_, p->end - block_);
 		}
 		break;
 	}
@@ -765,7 +851,7 @@ HeapScope::HeapScope(const Cpu& c, HeapRole role) : c_(c), role_(role) {
 		size_ = arg(2);
 		const uint32_t src = arg(1);
 		if (size_ > 0xFFFFFFFFu - src || size_ > 0xFFFFFFFFu - block_) size_ = 0;
-		old_.assign(heap_shadow + src, heap_shadow + src + size_);
+		old_ = heap_get(src, size_);
 		break;
 	}
 	case HeapRole::free: {
@@ -774,7 +860,7 @@ HeapScope::HeapScope(const Cpu& c, HeapRole role) : c_(c), role_(role) {
 		std::lock_guard lk(g_lock);
 		if (Piece* p = block_at(block_)) {
 			p->live = false;
-			std::memset(heap_shadow + block_, heap_freed, p->end - block_);
+			heap_set(block_, p->end - block_, heap_freed);
 			if (poisons(poison_free, p->site)) std::memset(mem() + block_, poison_free, p->size);
 		}
 		break;
@@ -791,7 +877,7 @@ HeapScope::~HeapScope() {
 	case HeapRole::alloc: {
 		if (!r) break;
 		const uint32_t n = add_block(r, size_, site);
-		std::memset(heap_shadow + r, heap_unset, n);
+		heap_set(r, n, heap_unset);
 		if (poisons(poison_alloc, site)) std::memset(mem() + r, poison_alloc, std::min(size_, n));
 		break;
 	}
@@ -799,30 +885,28 @@ HeapScope::~HeapScope() {
 		const uint32_t product = block_ * size_;
 		if (!r) break;
 		const uint32_t n = add_block(r, product, site);
-		std::memset(heap_shadow + r, 0, std::min(product, n));
-		if (product < n) std::memset(heap_shadow + r + product, heap_unset, n - product);
+		heap_set(r, std::min(product, n), 0);
+		if (product < n) heap_set(r + product, n - product, heap_unset);
 		break;
 	}
 	case HeapRole::realloc: {
 		// A null block or a size of 0 went to malloc or free, which did it.
 		if (!block_ || !size_ || !r) break;
 		if (r != block_ && !old_.empty()) {
-			std::memset(heap_shadow + block_, heap_freed, old_.size());
+			heap_set(block_, static_cast<uint32_t>(old_.size()), heap_freed);
 			if (Piece* p = block_at(block_)) p->live = false;
 		}
 		const uint32_t n = add_block(r, size_, site);
 		// A block the audit did not see allocated is taken as written.
 		const uint32_t kept = old_.empty() ? n : std::min({old_size_, size_, n});
-		if (!old_.empty()) std::memcpy(heap_shadow + r, old_.data(), kept);
-		else std::memset(heap_shadow + r, 0, kept);
-		std::memset(heap_shadow + r + kept, heap_unset, n - kept);
+		if (!old_.empty()) heap_put(r, old_.data(), kept, false);
+		else heap_set(r, kept, 0);
+		heap_set(r + kept, n - kept, heap_unset);
 		if (poisons(poison_alloc, site) && kept < size_) std::memset(mem() + r + kept, poison_alloc, std::min(size_, n) - kept);
 		break;
 	}
 	case HeapRole::copy:
-		std::memcpy(heap_shadow + block_, old_.data(), old_.size());
-		for (uint8_t* p = heap_shadow + block_; p < heap_shadow + block_ + old_.size(); ++p)
-			if (*p) *p |= heap_copied;
+		heap_put(block_, old_.data(), static_cast<uint32_t>(old_.size()), true);
 		break;
 	case HeapRole::free: break;
 	}
