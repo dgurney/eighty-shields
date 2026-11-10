@@ -100,7 +100,8 @@ without a long run.
   by reaching its path again, not by swapping the bug, unless the old path is shown
   unreachable.
 - **Real golden sessions.** A golden-master session starts from a real game's save, set
-  up through the game's own actions, and must reach code no other session does.
+  up through the game's own actions, and must reach code no other session does. A new
+  one goes through the poison experiment (`docs/re/stack.md`, "What the reads change").
 - **Troubleshooting saves.** Commit a save to `saves/`, with a line in its README,
   before investigating it: the player's copy is overwritten by the next save.
 

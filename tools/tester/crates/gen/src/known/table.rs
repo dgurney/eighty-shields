@@ -4,6 +4,12 @@ use super::*;
 
 pub static KNOWN: &[Known] = &[
     Known {
+        pattern: "^override city_set_up \\| civ3_city_set_up against ",
+        reason: "a new city's teleports this turn (0x36c), which neither the original's constructors nor its set-up set, so that until the first upkeep clears it (0x004be999) city_can_teleport (0x004c0f00) compares what the heap held there: the rewrite's set-up sets none, 0 (docs/re/departures.md, \"A new city's teleports\"); those four bytes only",
+        allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x36c, size: 0x4 }], ..NONE },
+        states: 2111,
+    },
+    Known {
         pattern: "^override civilopedia_section_construct \\| civ3_civilopedia_section_construct against ",
         reason: "a head's chosen row (0x134), which the original's constructor leaves as the heap had it and the list's first choice compares (0x004d5ee4): the rewrite's sets none, -1 (docs/re/departures.md, \"A section's head's chosen row\"); those four bytes only",
         allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x134, size: 0x4 }], ..NONE },

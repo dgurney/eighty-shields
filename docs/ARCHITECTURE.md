@@ -701,9 +701,11 @@ What a function leaves below its esp and in ecx and edx is read later: by
 uninitialised locals and slots that `push ecx` reserves in code that runs later on
 the same stack, and by callers (`docs/re/stack.md`). The stack audit and
 `registers.rs` find those reads, and the stack audit's poison experiment what they
-change: of the dead stack, only the bytes that a stack temporary carries into the
+change: of the dead stack, the bytes that a stack temporary carries into the
 game's date, which every save holds, and which nothing reads, in the game or in a
-save loaded again (#131); of the registers' merges, nothing. The reads' classes are
+save loaded again (#131), and the great leader's order, an unset local whose
+reading the rewrite does not reproduce (a departure, `docs/re/departures.md`, #329);
+of the registers' merges, nothing. The reads' classes are
 in `docs/re/stack.md`, "Classes". Decisions:
 
 - **Don't-care bytes are not kept.** They change neither the game's course nor its

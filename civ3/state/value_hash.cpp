@@ -747,7 +747,7 @@ void visit(Hasher& h, const CityBuildings& b) {
 }
 void visit(Hasher& h, const City& c) {
 	h.fields(c, {"timers_allocator", "timers", "timers_last", "timers_end", "unknown_29", "old_founding_year",
-	             "unknown_60", "unknown_69", "unknown_a1", "unknown_d5", "unknown_36c"});
+	             "unknown_60", "unknown_69", "unknown_a1", "unknown_d5", "teleports"});
 	h.vector("timers", c.timers(), c.timers_last());
 	const IdList citizens = c.citizens();
 	h.group("citizen_objects", [&] {

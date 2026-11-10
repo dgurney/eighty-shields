@@ -1020,36 +1020,32 @@ void ai_king(Cpu& c, Unit u) {
 }
 
 // The leaders' move function (strategy bit 14): without an own city on its
-// landmass a leader disbands; in a city whose production takes more than
-// ten turns it hurries it. With an escorter that may move it follows the
-// path it has, or waits for its escorters, or heads for its owner's
-// nearest city of its landmass whose production takes more than ten turns
-// (the path's length is the original's local, 0xc below the entry esp);
+// landmass a leader disbands; in a city it hurries its production. With an
+// escorter that may move it follows the path it has, or waits for its
+// escorters, or heads for its owner's nearest city of its landmass (the
+// path's length is the original's local, 0xc below the entry esp);
 // where that gives it no step, in a city it forms an army (on a landmass
 // of 0x4b tiles or more with a rival on it), starts a scientific golden
 // age, or hurries a city with no shields, else waits (state 0x1d) or
 // fortifies; without one it stays or goes for cover (guard_alone).
 //
-// The production's turns are those of an order of the original's frame,
-// 8 below the entry esp, that it never sets:
-// what the dispatcher's call of Unit_ai_can_sacrifice leaves there, the
-// unit's address as its id and the dispatcher's return address as its
-// kind, which the turns read only as none of nothing, improvement and unit:
-// the return address (0x00461231) is none of them, as is order_kind. So its
-// cost is the unit's address. The escorters' answers are the
-// original's locals 0x21 and 0x22 below the entry esp.
+// The original takes only a city whose production takes more than ten
+// turns, but it counts the turns of an order of its frame, 8 below the entry
+// esp, that it never sets; the rewrite takes every city
+// (docs/re/departures.md, "The great leader's order"). It still asks first
+// whether it may hurry the city, as the original does. The escorters'
+// answers are the original's locals 0x21 and 0x22 below the entry esp.
 void ai_move_leader(Cpu& c, Unit u) {
 	constexpr uint32_t depth = 0x34;
-	constexpr int32_t order_kind = 0x00461231;
 	const Map map = the_map(c);
 	const int32_t land = direct_at<map::tile>(c, depth, map, index_of(map, u.x(), u.y())).landmass_of(c);
 	const Player owner = player_at(u.owner(), c);
 	if (owner.cities_on_landmass()[u32(land)] == 0) return direct_at<disband>(c, depth, u);
-	const auto slow = [&](City city) {
+	const auto wanted = [&](City city) {
 		direct_at<can_hurry_production>(c, depth, u, city, false);
-		return direct_at<cities::turns_to_build>(c, depth, city, order_kind, static_cast<int32_t>(u.addr), true) > 10;
+		return true;
 	};
-	if (const City city = direct_at<map::city_at>(c, depth, u.x(), u.y()); city.addr && slow(city))
+	if (const City city = direct_at<map::city_at>(c, depth, u.x(), u.y()); city.addr && wanted(city))
 		return direct_at<hurry_production>(c, depth, u);
 	const gaddr<uint8_t> any(c.esp - 0x21), moving(c.esp - 0x22);
 	virtual_at(c, depth, u.addr, Unit::escorts_with_it, {any.addr, moving.addr});
@@ -1061,7 +1057,7 @@ void ai_move_leader(Cpu& c, Unit u) {
 	}
 	if (direction == 0) {
 		if (static_cast<uint8_t>(method_at(c, depth, civ3_unit_ai_wait_for_escorts, u.addr))) return;
-		direction = toward_city(c, u, land, gaddr<int32_t>(c.esp - 0xc), depth, slow);
+		direction = toward_city(c, u, land, gaddr<int32_t>(c.esp - 0xc), depth, wanted);
 	}
 	if (direction > 0) {
 		method_at(c, depth, civ3_unit_set_escortee, u.addr, {~0u});

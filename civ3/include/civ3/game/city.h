@@ -218,7 +218,7 @@ struct CityLayout {
 	embed<Bitmap> improvements;        // 0x274, the improvements it has
 	embed<Bitmap> improvements_too;    // 0x2b8, set with `improvements`; not saved, a copy of it when read
 	embed<Date> founded;               // 0x2fc
-	int32_t unknown_36c;               // 0x36c
+	int32_t teleports;                 // 0x36c, its teleports this turn: city_can_teleport (0x004c0f00) wants none, 0x004c0ff0 adds one, the upkeep (0x004be999) clears it
 	int32_t record_version;            // 0x370, the CITY record's: City::current_record_version as written
 	int32_t timer_count;               // 0x374, the timers' when written
 	uint8_t timers_allocator;          // 0x378, the vector's (empty) allocator: a byte of the constructor's frame
@@ -281,7 +281,7 @@ static_assert(offsetof(CityLayout, yields) == 0x244);
 static_assert(offsetof(CityLayout, improvements) == 0x274);
 static_assert(offsetof(CityLayout, improvements_too) == 0x2b8);
 static_assert(offsetof(CityLayout, founded) == 0x2fc);
-static_assert(offsetof(CityLayout, unknown_36c) == 0x36c);
+static_assert(offsetof(CityLayout, teleports) == 0x36c);
 static_assert(offsetof(CityLayout, record_version) == 0x370);
 static_assert(offsetof(CityLayout, timer_count) == 0x374);
 static_assert(offsetof(CityLayout, timers_allocator) == 0x378);
@@ -300,7 +300,7 @@ struct City : View<City, CityLayout> {
 	            unknown_69, unknown_6c, draft_unhappy_turns, variants, variants_too, resources, unknown_a0, unknown_a1,
 	            animation_id, buildings, unhappiness, unknown_d5, unknown_d8, citizens, unknown_f4, population, culture_income,
 	            culture, propaganda_unhappy, rush_unhappy_turns, tile_yields, unknown_1d4, rally_x, rally_y, name,
-	            queue_count, queue, yields, improvements, improvements_too, founded, unknown_36c, record_version,
+	            queue_count, queue, yields, improvements, improvements_too, founded, teleports, record_version,
 	            timer_count, timers_allocator, timers, timers_last, timers_end, ctpg, extra_shields, animation)
 
 	// The CITY record's version the game writes. Reads skip the timers before

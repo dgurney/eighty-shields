@@ -26,6 +26,7 @@ const MAGIC: &[u8] = b"CIV3\0\x1a";
 /// golden master's and the stack audit's saves (docs/re/heap.md, "The saves").
 fn unset_of(tag: &[u8], size: usize) -> &'static [(usize, usize)] {
     match (tag, size) {
+        (b"AIBS", 0x14) => &[(0x11, 0x13)],
         (b"CITY", 0x10) => &[(0x09, 0x0b)],
         (b"CITY", 0x88) => &[(0x09, 0x0b), (0x34, 0x37), (0x40, 0x47), (0x49, 0x4b), (0x81, 0x83)],
         (b"CITY", 0x94) => &[(0x03, 0x17)],

@@ -22,8 +22,9 @@ saved = [0x00649228]
 # its getter before reset sets it.
 masked = [0x005e8bc8, 0x005eab4c, 0x005ea4e0]
 # A new city's order (+0x4c, the id) and its tiles' yields (+0x1c8 to
-# +0x1d0), and a new unit's state (+0x64), before anything sets them; and a
+# +0x1d0), and a new unit's state (+0x64), before anything sets them; a
 # Civilopedia section's head's chosen row (+0x134), which its list's first
-# choice compares.
+# choice compares; and a new city's owner (+0x28), which the corruption of
+# the city that stops working its tile compares before the set-up sets it.
 game = [0x00437e45, 0x004acd74, 0x004afac5, 0x004afb03, 0x0055e6bc, 0x004adc52, 0x004b05d9, 0x004b05e5,
-        0x004b07cb, 0x004b1165, 0x005b304a, 0x005b30eb, 0x004d5ee4]
+        0x004b07cb, 0x004b1165, 0x005b304a, 0x005b30eb, 0x004d5ee4, 0x004b1660]

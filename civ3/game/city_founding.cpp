@@ -112,6 +112,8 @@ constexpr int32_t railroad_job = 4;
 // The tiles of a city's area (neighbor_offset's first 21), and those whose
 // cities a new city's grace reaches (the first 77).
 constexpr int32_t area_tiles = 21, flip_tiles = 77;
+// An owner that is no player's (they are 0 to 31).
+constexpr uint8_t no_player = 0xff;
 // The grace of a new city, its cultural level (City::unknown_5c), its
 // production queue's largest count and the size up to which it gets its
 // citizen.
@@ -300,6 +302,11 @@ City create_city(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t race, int32
 		return mem;
 	})};
 	if (!city) return city;
+	// Until its set-up the city is no player's: the corruption of the city
+	// that stops working the tile counts its owner's cities in the list,
+	// which holds this one, whose owner the original leaves as the heap had
+	// it (docs/re/departures.md, "A new city's owner before its set-up").
+	city.owner() = no_player;
 
 	// Others' units there leave the game.
 	const IdList units = the_unit_list(c);
@@ -458,6 +465,9 @@ void set_up(rc::Cpu& c, City city, int32_t id, int32_t x, int32_t y, int32_t own
 	city.unknown_d8() = 0;
 	city.unknown_6c() = 0;
 	city.draft_unhappy_turns() = 0;
+	// Not set by the original, which leaves the heap's bytes until the
+	// first upkeep (docs/re/departures.md, "A new city's teleports").
+	city.teleports() = 0;
 	method_at(c, depth, civ3_city_reset_specialists, city.addr, {u32(city.population().specialists()), none});
 	for (uint32_t k = 0; k < 32; ++k) city.improvements().bits()[k] = 0;
 	for (uint32_t k = 0; k < 32; ++k) city.improvements_too().bits()[k] = 0;

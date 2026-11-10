@@ -356,10 +356,11 @@ pub const CONTINENTS: i64 = 8;
 const CONTINENT_TILES: i64 = 0x24;
 const TYPE_SPECIAL_ACTIONS: i64 = 0xAC;
 const PLUNDERS: i64 = 0x10080000;
-// The leader's AI (ai_units.cpp) passes on an order of its frame that it never sets, whose dwords the
-// dispatcher's call of Unit_ai_can_sacrifice leaves: the unit's address as its id, 8 below the entry esp,
-// and the dispatcher's return address as its kind, which the order's turns read only as none of 0 to 2
-// (any code address is).
+// The original leader's AI passes city_order_turns an order of its frame that it never sets, whose dwords
+// the dispatcher's call of Unit_ai_can_sacrifice leaves on an AI's unit: the unit's address as its id, 8
+// below the entry esp, and the dispatcher's return address as its kind, which the order's turns read only
+// as none of 0 to 2 (any code address is). The turns are then more than ten, as the rewrite takes them
+// (docs/re/departures.md, "The great leader's order").
 const LEADER_ORDER: i64 = ESP0 - ESP_SHIFT - 8;
 const LEADER_ORDER_KIND: i64 = 0x00463671;
 // The culture flip (city_flip.cpp): the game's flag of cultural conversions, the city's status bits of

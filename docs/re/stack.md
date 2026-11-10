@@ -111,17 +111,18 @@ that `kept.toml` lacks.
 
 | | Count |
 |---|---|
-| instructions that read dead stack (functions) | 353 (163) |
+| instructions that read dead stack (functions) | 471 (206) |
 | of them in jgl.dll | 3 |
-| of them reading bytes nothing ever wrote (fresh stack) | 21 |
-| of them stale slots | 3 |
-| instructions that read ecx or edx another function left: left (merges) / through | 137 (69) / 110 |
+| of them reading bytes nothing ever wrote (fresh stack) | 27 |
+| of them stale slots | 4 |
+| of them departures (`reads.toml`) | 2 |
+| instructions that read ecx or edx another function left: left (merges) / through | 223 (113) / 143 |
 | hand-written functions whose frames reads that matter read (bytes, `kept.toml`) | 0 |
 | recompiled functions whose frames reads that matter read (bytes, `kept.toml`) | 0 |
-| hand-written functions that keep parts of ecx or edx (`kept.toml`) | 14 |
-| static candidates (functions), of them escaping | 3177 (688), 2703 |
+| hand-written functions that keep parts of ecx or edx (`kept.toml`) | 18 |
+| static candidates (functions), of them escaping | 3149 (681), 2675 |
 | functions whose depths the static pass cannot follow | 118 |
-| the runs' readers in the exe the static candidates have | 271 of 350 |
+| the runs' readers in the exe the static candidates have | 358 of 468 |
 
 The readers are spread over the game, the engine and the C runtime. The
 writers are concentrated: the frames read most are those of the engine's
@@ -153,7 +154,7 @@ write unless a callee left ecx, as for the audit, so a local reserved at the
 entry with the caller's ecx (often `this`) is taken for written. The pass covers the exe only, not
 jgl.dll, and leaves out the functions whose stack depths it cannot follow
 (its guess at what a call through a pointer pops, or a frame it cannot size).
-Of the runs' readers in the exe, it misses 75: reads of
+Of the runs' readers in the exe, it misses 110: reads of
 a stack object through a pointer (`mov ecx, [ecx+8]` in a method of a local
 object, the positive offsets in the tables), string instructions over stack
 buffers, blocks reached at more than one depth, and those functions.
@@ -171,17 +172,32 @@ constructors above), so they differ in every session. Its runs play without
 the logs and the memory hashes (`stack-audit.sh --verdict`).
 `tools/tests/stack-bisect.sh <build> <out> <session> <poison>` then finds,
 in a session that a poison changes, the reading instructions whose poison
-alone changes it ("The runs").
+alone changes it ("The runs"). The classes default to what the experiment
+found of the sessions it ran, so a session added goes through it too
+(`stack-poison.sh` with `stack:a5`, `registers:a5` and `heap:a5`, and a
+bisect of each session it changes); `recomp heap-audit` fails on a heap
+reader without a class (`docs/re/heap.md`).
 
-- `stack:a5` fills every dead byte that recompiled code reads with 0xa5. Every
-  session plays as before and every saved game is the
-  same but for 63 bytes of one record, the game's date (DATE, `Game+0x370`):
-  the date is copied from a stack
+- `stack:a5` fills every dead byte that recompiled code reads with 0xa5. Two
+  sessions play otherwise, `government` and `spacerace`, each through one
+  read alone: the great leader's AI asks `city_order_turns` the turns of an
+  order of its frame that it never sets (0x004bfd29, the id), which decides
+  whether the leader hurries a city or heads for one. The rewrite does not
+  make that read (`docs/re/departures.md`, "The great leader's order"), so
+  it is of the class **departure** ("Classes"). Every other session plays as
+  before, and every saved game is the same but for 63 bytes of one record,
+  the game's date (DATE, `Game+0x370`): the date is copied from a stack
   temporary of 0x40 bytes that nothing sets in full (`rep movsd`,
   0x004f48a7), and the date's copy reads a temporary's field nothing set
-  (0x004f4c86). Nor does
-  a save whose dates hold other bytes there change anything when the game
-  loads it ("Loading the date's bytes" below).
+  (0x004f4c86). Nor does a save whose dates hold other bytes there change
+  anything when the game loads it ("Loading the date's bytes" below). A few
+  saves differ in a byte more, of those that `docs/re/heap.md` ("The saves")
+  lists as saved without being set: the units' and the cities' base
+  constructors copy a byte of their frames into an empty class's allocator
+  (0x005b289a, the unit's escorters' at 0x21c; 0x004ac73e, the city's
+  timers' at 0x378), which an object made later in the freed block saves
+  among its unset bytes (`government`'s, `plague`'s and `spyexpose`'s CTZN
+  records through the first, `wonders`' UNIT record through the second).
 - `registers:a5` fills the parts of every merge with 0xa5: the first read of
   an upper part of eax, ecx or edx that a returned function left, together
   with a part below it that the code replaced (`mov cx, [esp+4]; add eax,
@@ -211,7 +227,8 @@ on a `-DCIV3_OVERRIDES=OFF` build, against the same saves
 uncompressed but not rewritten. Every session played the same, with the same
 value hashes and the same autosaves but for those bytes (`civ3-tester savediff
 --unset`); the state hashes, which cover the loaded bytes, differ. So the
-date's reads are don't-care: no reads of dead stack matter.
+date's reads are don't-care: no read of dead stack matters but the
+departures'.
 
 ## Classes
 
@@ -222,7 +239,10 @@ experiment found, and the instruction):
 - reads of dead stack: **save** where the bytes reach a saved game and
   change the game when it is loaded, which matters, of which there are none
   (the date's two reads above reach every save, but nothing reads their
-  bytes); **don't-care** for the runs' reads, which change neither the
+  bytes); **departure** where the value decides the game's course in the
+  original and the rewrite takes another reading instead
+  (`docs/re/departures.md`), so that no hand-written function keeps the
+  bytes for it; **don't-care** for the runs' reads, which change neither the
   game's course nor what a saved game holds that is read again, but can
   reach hashed memory and the bytes of a save that nothing reads; **stale**
   for a stale slot read, which is the read of the register pushed. The

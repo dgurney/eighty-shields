@@ -34,9 +34,9 @@ use std::collections::{BTreeMap, BTreeSet};
 /// bytes of its last dword past the terminator, which their results do not depend
 /// on: a reader of theirs is one when the unset bytes it reads are always the last
 /// of a dword whose first byte was written.
-const STRING_SCANS: [&str; 10] = [
-    "strlen", "strcpy", "strcat", "strchr", "strrchr", "strstr", "strcmp", "strncpy", "strncmp",
-    "memchr",
+const STRING_SCANS: [&str; 11] = [
+    "strlen", "strcpy", "strcat", "_strncat", "strchr", "strrchr", "strstr", "strcmp", "strncpy",
+    "strncmp", "memchr",
 ];
 
 /// The reads of one instruction (host: of one call of host code).
@@ -356,6 +356,20 @@ pub fn main(argv: &[String]) -> i32 {
         }
         if let Some(path) = args.value("--out") {
             write_value(&path, &r)?;
+        }
+        // A reader without a class is one the poison experiment and the code have
+        // not been asked about yet (docs/re/heap.md, "What the game reads").
+        let unclassified: Vec<String> = r["reads"]
+            .list()
+            .iter()
+            .filter(|row| row["class"].str() == "unclassified")
+            .map(|row| row["at"].str().to_string())
+            .collect();
+        if !unclassified.is_empty() {
+            bail!(
+                "readers without a class (tools/tester/data/heap-reads.toml): {}",
+                unclassified.join(", ")
+            );
         }
         Ok(())
     };

@@ -227,7 +227,7 @@ CIV3_THISCALL(city_record_size, 0) {
 	total += civ3::virtual_at(c, depth, city.buildings().addr, DataIO::record_size);
 	total += civ3::virtual_at(c, depth, city.improvements().addr, DataIO::record_size);
 	total += civ3::virtual_at(c, depth, city.founded().addr, DataIO::record_size);
-	set_block(c, depth, city, city.unknown_36c().addr, city.record_version().addr, 4);
+	set_block(c, depth, city, city.teleports().addr, city.record_version().addr, 4);
 	total += civ3::method_at(c, depth, civ3_dataio_record_size, city.addr);
 	set_block(c, depth, city, city.timer_count().addr, city.timer_count().addr, 4);
 	total += civ3::method_at(c, depth, civ3_dataio_record_size, city.addr);
@@ -268,7 +268,7 @@ CIV3_THISCALL(city_write, 1) {
 		if (!part(item - IdList::item_base)) return 0;
 	}
 	if (!part(city.buildings().addr) || !part(city.improvements().addr) || !part(city.founded().addr)) return 0;
-	set_block(c, depth, city, city.unknown_36c().addr, city.record_version().addr, 4);
+	set_block(c, depth, city, city.teleports().addr, city.record_version().addr, 4);
 	uint32_t n = civ3::method_at(c, depth, civ3_dataio_write, city.addr, {bytes + written});
 	if (!n) return 0;
 	written += n;
@@ -445,12 +445,12 @@ CIV3_THISCALL(city_read, 1) {
 		civ3::direct_at<civ3::date::set_turn>(c, depth, city.founded(), static_cast<int32_t>(turn));
 	}
 	if (civ3::save_major(c) >= first_major_with_version) {
-		set_block(c, depth, city, city.unknown_36c().addr, city.record_version().addr, 4);
+		set_block(c, depth, city, city.teleports().addr, city.record_version().addr, 4);
 		n = civ3::method_at(c, depth, civ3_dataio_read, city.addr, {bytes + read});
 		if (!n) return 0;
 		read += n;
 	} else {
-		city.unknown_36c() = 0;
+		city.teleports() = 0;
 	}
 	if (city.record_version() >= 2) {
 		city.timer_count() = timer_size(city);

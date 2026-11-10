@@ -9,6 +9,14 @@
 #          (0x004f48a7 and 0x004f4c86), and what the saves get of those
 #          bytes is the date's text after its terminator, which nothing
 #          reads (docs/re/stack.md, "Loading the date's bytes", #131)
+#   departure
+#          reads of dead stack whose value decides the game's course, which
+#          the rewrite does not make: it takes another reading, with its
+#          departure in docs/re/departures.md. The great leader's AI passes
+#          city_order_turns an order of its frame that it never sets, whose
+#          id and kind are read at 0x004bfd29 and 0x004bfd2b ("The great
+#          leader's order"; the poison of either alone changes the
+#          government session)
 #   game   reads of the upper parts of a register that a returned function
 #          left, merged with a lower part the code wrote itself, whose
 #          value the game's course depends on
@@ -18,5 +26,6 @@
 #          rely on: their reads of it are a convention, not results
 
 save = []
+departure = [0x004bfd29, 0x004bfd2b]
 game = []
 restore = ["_chkstk"]

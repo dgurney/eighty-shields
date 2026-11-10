@@ -605,6 +605,7 @@ pub fn report(exe: &str, logs_dir: &str) -> Res<Value> {
     let known = parse_table(&read_text(&reads_path)?)
         .map_err(|e| RecompileError(format!("{reads_path}: {e}")))?;
     let (save, game) = (reads_ints(&known, "save"), reads_ints(&known, "game"));
+    let departure = reads_ints(&known, "departure");
     let ovr: Overrides = overrides::load(&overrides_path())?;
     let noreturn: FxSet<u32> = ovr
         .values()
@@ -669,6 +670,9 @@ pub fn report(exe: &str, logs_dir: &str) -> Res<Value> {
         if save.contains(&(r.ip as i64)) {
             return "save";
         }
+        if departure.contains(&(r.ip as i64)) {
+            return "departure";
+        }
         if r.kinds.len() == 1 && r.kinds.contains("stale") {
             "stale"
         } else {
@@ -676,10 +680,11 @@ pub fn report(exe: &str, logs_dir: &str) -> Res<Value> {
         }
     };
     // Only the reads that matter to the game: a don't-care read changes neither
-    // its course nor a save, so what it reads need not be kept.
+    // its course nor a save, so what it reads need not be kept, and the rewrite
+    // does not make a departure's read (docs/re/departures.md).
     let places: Vec<&(String, u64, i64, i64)> = reads
         .values()
-        .filter(|r| stack_class(r) != "don't-care")
+        .filter(|r| !matches!(stack_class(r), "don't-care" | "departure"))
         .flat_map(|r| r.places.iter())
         .collect();
     let function_of = |w: u64| names.function_of(w);

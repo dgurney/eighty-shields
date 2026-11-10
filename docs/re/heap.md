@@ -73,10 +73,10 @@ hashes and saves with it.
 
 | | Count |
 |---|---|
-| blocks handed out in the sessions | 1,273,967 |
-| instructions that read heap bytes nothing wrote (functions) | 32 (23) |
+| blocks handed out in the sessions | 10,159,202 |
+| instructions that read heap bytes nothing wrote (functions) | 37 (27) |
 | of them reading freed bytes | 0 |
-| of them in the game's code (not the C runtime's) | 18 |
+| of them in the game's code (not the C runtime's) | 20 |
 
 No run reads a freed byte: what the game reads of a reused block is always
 of a block it was handed since, so the heap's own links never reach it. The
@@ -88,7 +88,9 @@ The heap poison (`CIV3R_HEAP_AUDIT_POISON`, `docs/ARCHITECTURE.md`, "Testing
 aids") fills every block the heap hands out, and every block `free` takes
 back, with a byte, and `tools/tests/stack-poison.sh <build> <out> heap:a5`
 compares the stack audit's sessions with and without it. Every session plays as before: the same steps, waits and autosaves, and every
-saved game is the same but for the bytes below, where the clean run's saves
+saved game is the same but for the bytes below and a new city's teleports
+(the first dword of the CITY record of 8 bytes, in all 108 cities of
+`pacific`'s save: "What the game reads"), where the clean run's saves
 hold text of the game's files (`script.txt`, the `.txt` rules) and addresses
 of an earlier block, and the poisoned run's 0xa5. The saves of
 `load-<save>`, which load a save and save it again, are identical: a game
@@ -112,6 +114,7 @@ record's parts share its FOURCC) (`tools/tester/crates/golden/src/save.rs`'s `un
 |---|---|---|
 | UNIT (0x1d8) | 0x3e-0x3f, 0x49-0x4b, 0x55-0x8f, 0xa0-0x19f, 0x1ac-0x1af, 0x1bd-0x1bf, 0x1c9, 0x1ce-0x1cf | the padding, the name past its first byte, the go-to's path, `unknown_1cc` |
 | CTZN (0x12c) | 0x03-0x107 | the citizen's bytes from 0x23 to 0x127, of which only `unknown_20` is declared |
+| AIBS (0x14), an airfield's fields from 0x20 | 0x11-0x13 | the padding after the byte at 0x30 that its placing (0x005dad80) sets to 0 |
 | CITY (0x88), the city's fields from 0x20 | 0x09-0x0b, 0x34-0x37, 0x40-0x47, 0x49-0x4b, 0x81-0x83 | `unknown_29`, `old_founding_year`, `unknown_60`, `unknown_69`, `unknown_a1` |
 | CITY (0x94) | 0x03-0x17 | |
 | CITY (0x10), CTPG (0x10) | 0x09-0x0b | the CTPG's padding at 0x29 |
@@ -138,6 +141,21 @@ The readers by what they read:
   0x004b07c0) compute the city's yields from them before the tiles' yields
   are counted, and no saved yield differs with the poison: the counting
   overwrites them, and what was computed from them, before the runs save.
+- **A new city's owner** (`City+0x28`). The corruption of a city
+  (0x004b1190) counts its owner's cities nearer the capital than it over the
+  city list (0x004b1660), which holds a new city from `player_create_city`'s
+  insertion on, before its set-up (0x004ae2a0) gives it an owner: the city
+  whose area held the new city's tile stops working it and recomputes its
+  yields in between (`pacific`). Where the heap's byte is that city's owner,
+  the new city's x and y, unset too, may count it. The rewrite gives the
+  new city no player until its set-up (`docs/re/departures.md`, "A new
+  city's owner before its set-up"), so a later heap has nothing to keep for
+  it.
+- **A new city's teleports** (`City+0x36c`), which nothing sets until the
+  city's first upkeep (0x004be999) and `city_can_teleport` (0x004c0f00)
+  compares: no run teleports, but a save made before the upkeep keeps the
+  heap's dword (`pacific`'s). The rewrite's set-up sets it to 0
+  (`docs/re/departures.md`, "A new city's teleports").
 - **A new unit's state** (`Unit+0x64`). set_state (0x005b3040, `(state)`)
   returns at once when the state is the one asked for, and later compares it
   with the go-to's (0x10); the unit's spawning (0x005bb9e0) calls it before

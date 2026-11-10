@@ -18,6 +18,9 @@ differs from the original and isn't listed here is a bug.
 | [The advisors' sorts past their bounds](#the-advisors-sorts-past-their-bounds) | No city passes the sort's bound | The first row | A stray -1 past the list |
 | [A section's head's chosen row](#a-sections-heads-chosen-row) | The first row chosen in the list of a Civilopedia section never left | Nothing chosen | The head's `chosen` until it is set |
 | [The diplomacy screen's feedback over its lists](#the-diplomacy-screens-feedback-over-its-lists) | Force feedback on, the mouse on a list's row while the two don't trade | No row | The feedback's effect |
+| [The great leader's order](#the-great-leaders-order) | An AI great leader's move, in a city or heading for one | More than ten turns | Whether it hurries the city, or heads for it |
+| [A new city's teleports](#a-new-citys-teleports) | A city's teleports asked for before its first upkeep | None | Whether a unit may teleport there; the city's saved count |
+| [A new city's owner before its set-up](#a-new-citys-owner-before-its-set-up) | A city founded on a tile of another city's area | No player | That city's corruption and waste |
 
 ## Adding a case
 
@@ -203,3 +206,72 @@ reasons cite these sections by title, so a renamed section means updating them t
 - **Known:** `diplomacy_form_mouse_move`: 0x0050c7ae or 0x0050c9ab ran, 0x0050c30c did not. In
   the tester the effect's stub takes a result of the stubs' queue, so the entry also allows what
   the function works out after it from the stubs' answers.
+
+## The great leader's order
+
+- **Where:** `unit_ai_move_leader`, 0x0045fed0, the move of a unit of strategy bit 14 (a great
+  leader) that the dispatcher (`unit_ai_dispatch`, 0x004611f0) calls at 0x004613dc.
+- **When:** the leader's owner has a city on its landmass and the leader stands in a city
+  (0x0045ff66), or heads for one (0x004600f8, the test of each candidate city). Both ask
+  `city_order_turns` (0x004bfd20) how many turns the city needs for an order that the
+  function passes from its frame, 8 below its entry esp, and never sets.
+- **Original:** `city_order_turns` reads the order's id (0x004bfd29) and kind (0x004bfd2b)
+  from what the dispatcher's calls left there, and the leader takes the city only where the
+  turns are more than ten. For an AI's unit the dispatcher has just asked `unit_ai_can_sacrifice`
+  (0x005c32f0, called at 0x0046122c), whose saved esi is the unit's address and whose return
+  address is 0x00461231: a kind that is none of nothing, improvement and unit, so the cost is
+  the unit's address. The turns are that address, less the shields the city has, over its
+  production (9999 where it has none): more than ten unless the production is a tenth of the
+  address. Units are on the heap, from 0x20000000 here and past the image in the original's
+  process, and a city's production is the yield of its tiles. An address of 0x80000000 or
+  more, which `CIV3R_DYNAMIC_BASE` can give, is negative to the division, and takes one turn.
+  For a human player's unit (the dispatcher's skip at 0x00461226) the slots hold the ebp and
+  ebx that `unit_ai_escort` (0x0044e8e0) saved, whatever its caller had there. The
+  stack audit's poison (`docs/re/stack.md`, "What the reads change") changes the government
+  session's game through this read alone.
+- **Rewrite:** takes every city as needing more than ten turns, which is what the AI's path
+  gives, without reading the frame; it still asks `unit_can_hurry_production` first, as the
+  original does.
+- **Differs:** only where the frame held another order: whether the leader hurries the
+  city it is in (`unit_hurry_production`, 0x005c0420) or goes on with its move, and the city
+  it heads for.
+- **Known:** none: the overrides suite's leader worlds hold what the AI's path leaves there
+  (the unit's address and a code address as the kind), and give the same move.
+
+## A new city's teleports
+
+- **Where:** `city_set_up`, 0x004ae2a0, the new city's set-up, and `city_can_teleport`,
+  0x004c0f00, which reads the city's count of teleports this turn (`City::teleports`, 0x36c).
+- **When:** a unit asks to teleport to a city (`city_can_teleport`'s callers 0x00466eb4,
+  0x005c3b7c, 0x005c3cfe and 0x005c45c4) before the city's first upkeep. Neither the city's
+  constructors (`city_base_construct`, 0x004ac590, and `city_construct`, 0x0056bd20, or their
+  inlined form in `player_create_city` for a city at an id) nor its set-up set the count; the
+  upkeep clears it (0x004be999) and a teleport adds one (0x004c0ff0). A save made before the
+  first upkeep holds it too (the CITY record of 8 bytes, with `record_version`): the `heap:a5`
+  poison changes it in all 108 cities of the `pacific` session's save, which the scenario sets
+  up at its start.
+- **Original:** the city may be teleported to only where the count is under 1: whatever the
+  heap's block held there, or what a save made before the upkeep kept of it.
+- **Rewrite:** the set-up sets it to 0, no teleports yet.
+- **Differs:** whether the unit may teleport, where the heap held a count of 1 or more; and
+  that dword of the city, in memory and in a save, until the first upkeep.
+- **Known:** `city_set_up` (`tools/tester/crates/gen/src/known/table.rs`): those four bytes
+  of the city in every state.
+
+## A new city's owner before its set-up
+
+- **Where:** `player_create_city`, 0x005663c0, and `city_compute_corrupted_yield`, 0x004b1190.
+- **When:** the city is founded on a tile of another city's area. `player_create_city` puts the
+  new city in the city list, and before `city_set_up` (0x004ae2a0) gives it its owner the city
+  whose area held the tile stops working it (`city_stop_working_tile`) and recomputes its
+  yields. The corruption counts the cities of its owner that are nearer the capital than it,
+  over the city list (0x004b1660), and reads the new city's owner (`City+0x28`): the heap
+  audit's runs reach it in the `pacific` session, 58 times.
+- **Original:** where the heap's byte is the other city's owner, it compares the new city's x
+  and y, which nothing set either, and may count it.
+- **Rewrite:** gives the new city no player (0xff) as it makes it, until the set-up sets its
+  owner, so it is never counted.
+- **Differs:** the corruption and waste of the city that stopped working the tile, where the
+  heap's byte was its owner and its x and y put it nearer the capital.
+- **Known:** none: the byte is the owner's when `player_create_city` returns, as the
+  original's is.
