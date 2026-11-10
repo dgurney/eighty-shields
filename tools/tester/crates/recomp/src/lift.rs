@@ -549,6 +549,10 @@ pub struct FunctionLifter<'a> {
     pub warnings: Vec<String>,
     ip: u32,
     framed: bool,
+    /// The stack audit's run (audit_insn): the parts it has written and not
+    /// yet told, and the last instruction that wrote each.
+    pending: u32,
+    writers: [u32; 9],
 }
 
 impl<'a> FunctionLifter<'a> {
@@ -569,6 +573,8 @@ impl<'a> FunctionLifter<'a> {
             warnings: Vec::new(),
             ip: 0,
             framed: false,
+            pending: 0,
+            writers: [0; 9],
         }
     }
 
@@ -944,6 +950,7 @@ impl<'a> FunctionLifter<'a> {
             self.out.push_str(&format!("L_{va:08x}: {{\n"));
             self.fl.reset();
             self.tmp = 0;
+            self.pending = 0;
             if let Err(LiftError(msg)) = self.lift_block(idx, b, next) {
                 let at = if self.ip != 0 { self.ip } else { va };
                 self.w("RC_SYNC_OUT;");
@@ -1058,6 +1065,7 @@ impl<'a> FunctionLifter<'a> {
         if !matches!(k, Kind::Fall | Kind::Trap | Kind::Noret) {
             // Those lift their last instruction with lift_insn.
             self.audit_insn(ins, matches!(k, Kind::Jmp | Kind::Jcc));
+            self.audit_flush();
         }
         match k {
             Kind::Fall | Kind::Trap | Kind::Noret => {
@@ -1066,6 +1074,7 @@ impl<'a> FunctionLifter<'a> {
                     && (is_trap_mnemonic(mn)
                         || matches!(i.flow_control(), F::Interrupt | F::Exception))
                 {
+                    self.audit_flush();
                     self.w("RC_SYNC_OUT;");
                     self.w(&format!(
                         "rc::trap(c, {}, \"{mn}\");",
@@ -1074,6 +1083,7 @@ impl<'a> FunctionLifter<'a> {
                     return Ok(());
                 }
                 if k == Kind::Trap && i.flow_control() == F::UnconditionalBranch {
+                    self.audit_flush();
                     self.w("RC_SYNC_OUT;");
                     self.w(&format!(
                         "rc::trap(c, {}, \"jmp outside code\");",
@@ -1082,6 +1092,7 @@ impl<'a> FunctionLifter<'a> {
                     return Ok(());
                 }
                 self.lift_insn(ins)?;
+                self.audit_flush();
                 match k {
                     Kind::Fall => {
                         self.end_block_flags(idx);
@@ -1295,49 +1306,106 @@ impl<'a> FunctionLifter<'a> {
     /// memory accesses, of esp's rises, of calls and returns and of reads of
     /// those parts, and the instruction of each of these has a hook of its own
     /// before it.
+    ///
+    /// The instructions of a block form runs (rc::audit::reads): from the
+    /// block's start, or the last call, return, pop of eax, ecx or edx, or
+    /// instruction that changes bit by bit a part the run has not written,
+    /// to the next. A run's part that it has written is the frame's own,
+    /// which only the run's writes change: an instruction tells the audit
+    /// only its reads of the other parts, and the audit learns the run's
+    /// writes at its end (audit_flush), before the hooks that look at the
+    /// writes (a call's, a return's and Scope's, pop's). For the same reason
+    /// an instruction that uses only registers stores no address: the audit
+    /// takes it from the call of a read that it notes. A pop of eax, ecx or
+    /// edx, which rc::audit::pop may leave to another writer, and a change
+    /// bit by bit, which leaves a part that another frame wrote as it was,
+    /// have insn.
     fn audit_insn(&mut self, ins: &Insn, local: bool) {
         if !self.module.audit {
             return;
         }
         let (rd, rp, wr) = instruction_masks(ins);
-        if local
-            && rd | rp | wr == 0
-            && matches!(
-                ins.i.flow_control(),
-                F::Next | F::UnconditionalBranch | F::ConditionalBranch
-            )
-        {
-            let quiet = with_info(&ins.i, |info| {
+        let next = matches!(
+            ins.i.flow_control(),
+            F::Next | F::UnconditionalBranch | F::ConditionalBranch
+        );
+        let quiet = local
+            && next
+            && with_info(&ins.i, |info| {
                 info.used_memory().is_empty()
                     && info
                         .used_registers()
                         .iter()
                         .all(|u| !matches!(u.register(), R::ESP | R::SP))
             });
-            if quiet {
-                return;
-            }
+        if quiet && rd | rp | wr == 0 {
+            return;
         }
+        let ip = hexu(ins.ip() as u64);
         let merges = mergeable(ins, rd) | mergeable(ins, rp);
+        let keep = kept(ins, rd, wr);
+        let pop = ins.mn() == M::Pop
+            && ins.i.op0_kind() == OK::Register
+            && matches!(ins.i.op0_register(), R::EAX | R::ECX | R::EDX);
+        let whole = pop || keep & !self.pending != 0;
+        if whole {
+            self.audit_flush();
+        }
         // The parts above each register's low byte.
         const POISONABLE: u32 = 0o666;
         if merges & POISONABLE != 0 {
             // The poison option's (rc/audit.h), before the instruction reads.
             self.w(&format!(
-                "rc::audit::poison({}, eax, ecx, edx, {merges:#x});",
-                hexu(ins.ip() as u64)
+                "rc::audit::poison({ip}, eax, ecx, edx, {merges:#x}, {:#x});",
+                self.pending
             ));
         }
-        if rd | rp | wr == 0 {
-            // Only the address, which is a store (rc::audit::at).
-            self.w(&format!("rc::audit::at({});", hexu(ins.ip() as u64)));
+        if whole {
+            self.w(&format!(
+                "rc::audit::insn({ip}, {rd:#x}, {rp:#x}, {wr:#x}, {keep:#x}, {merges:#x});"
+            ));
             return;
         }
-        self.w(&format!(
-            "rc::audit::insn({}, {rd:#x}, {rp:#x}, {wr:#x}, {:#x}, {merges:#x});",
-            hexu(ins.ip() as u64),
-            kept(ins, rd, wr)
-        ));
+        if !quiet {
+            // Only the address, which is a store (rc::audit::at).
+            self.w(&format!("rc::audit::at({ip});"));
+        }
+        let (rd, rp) = (rd & !self.pending, rp & !self.pending);
+        if rd | rp != 0 {
+            self.w(&format!(
+                "rc::audit::reads({ip}, {rd:#x}, {rp:#x}, {merges:#x}, {:#x});",
+                self.pending
+            ));
+        }
+        self.pending |= wr;
+        for p in 0..9 {
+            if wr >> p & 1 != 0 {
+                self.writers[p] = ins.ip();
+            }
+        }
+        if !next {
+            // A call, a return or a jump out of the function.
+            self.audit_flush();
+        }
+    }
+
+    /// The end of the stack audit's run (audit_insn): its writes.
+    fn audit_flush(&mut self) {
+        if !self.module.audit || self.pending == 0 {
+            return;
+        }
+        let mut line = format!(
+            "if (rc::audit::Thread* const aw = rc::audit::wrote({:#x})) {{",
+            self.pending
+        );
+        for p in 0..9 {
+            if self.pending >> p & 1 != 0 {
+                line.push_str(&format!(" aw->reg_writer[{p}] = {};", hexu(self.writers[p] as u64)));
+            }
+        }
+        line.push_str(" }");
+        self.w(&line);
+        self.pending = 0;
     }
 
     fn audit_calling(&self) -> &'static str {
@@ -1718,14 +1786,15 @@ impl<'a> FunctionLifter<'a> {
         let ea = self.load_ea(i)?;
         let value = self.rd(i, 0, bits, ea.as_deref())?;
         self.push_expr(&value, bits);
+        // The parts the audit's run has written are the frame's own, which
+        // rc::audit::pushed passes over (audit_insn).
+        let parts = register_mask(i.op_register(0)) & !self.pending;
         if self.module.audit
             && kind == OK::Register
             && matches!(i.op_register(0), R::EAX | R::ECX | R::EDX)
+            && parts != 0
         {
-            self.w(&format!(
-                "rc::audit::pushed(esp, {:#x});",
-                register_mask(i.op_register(0))
-            ));
+            self.w(&format!("rc::audit::push_reg(esp, {parts:#x});"));
         }
         Ok(())
     }

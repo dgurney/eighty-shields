@@ -53,11 +53,15 @@ inline constexpr uint32_t never = 0x1FFFFFFF, host = 1u << 29;
 inline constexpr uint32_t source_register = 30;
 
 struct Frame {
-	uint64_t serial; // frames that start later have larger serials
 	uint32_t entry_esp;
 	uint32_t entry;
+	// The caller's Thread::left and Thread::own when the frame started.
+	uint32_t left, own;
 	bool heap; // a function of the heap or a wrapper of it (HeapScope)
 };
+
+// The register parts' bits (eax, ecx, edx; low byte, high byte, upper half).
+inline constexpr uint32_t all_parts = 0x1FF;
 
 struct Thread {
 	uint32_t lo = 0, size = 0;       // the stack, [lo, lo + size)
@@ -77,18 +81,39 @@ struct Thread {
 	uint32_t frame_esp = 0;          // the entry esp of the frame on top, 0 with none
 	uint32_t call = 0;               // the last call, whose callee may be host code
 	bool quiet = false;              // a pop of a stale slot, which is noted as the register's
-	uint64_t next_serial = 1;
 	std::vector<Frame> frames;
-	// Per register part (eax, ecx, edx; low byte, high byte, upper half):
-	// the serial of the frame that wrote it, the instruction (or host |
-	// call), and the calls it lived through unwritten, each of which kept it.
-	uint64_t reg_serial[9] = {};
-	uint32_t reg_writer[9] = {};
-	std::vector<uint32_t> reg_through[9];
-	uint64_t serial = 0;  // the serial of the frame on top, or 0
-	uint32_t suspect = 0; // the parts whose reg_serial is above it or whose reg_through is not empty
+	// Who wrote each register part, as masks of the parts, relative to the
+	// frame on top (or, with none, to the thread's start):
+	// - forever: host code (an import's call, which may have written any)
+	//   or the pop of a stale slot, which leaves the part to the pushed
+	//   value's writer; a leftover in every frame until a write;
+	// - left: a frame that started after the one on top and has returned,
+	//   a callee of it or a callee's callee;
+	// - own: the frame on top;
+	// - none of them: a frame further down, or an earlier callee of one,
+	//   which the frame on top got the part from.
+	// They are disjoint. This is the order of the frames' starts: give each
+	// frame a serial, larger for a later start, and each part the serial of
+	// its writer's frame (the largest for forever); then left | forever are
+	// the parts whose serial is above the top frame's, own those whose
+	// serial is the top frame's, and the rest those below it, which are the
+	// only comparisons the audit makes. A write makes the part own. A frame
+	// that starts has the largest serial: no part is left or own in it, and
+	// it saves the caller's left and own. When it returns, a part it or its
+	// callees wrote (its own | left) has a serial at least its own, above
+	// the caller's: the caller's left, unless forever since. Any other part
+	// has the serial it had at the frame's start, and so the class it had
+	// in the caller then: the saved left and own, less what is forever now.
+	uint32_t suspect = 0; // left | forever | thru: the parts whose reads and writes take insn's slow path
+	uint32_t left = 0, forever = 0, own = all_parts;
+	uint32_t thru = 0;     // the parts whose reg_through is not empty
 	uint32_t reg_used = 0; // the parts a returned function left that the code has read since
 	uint32_t in_heap = 0;  // the heap's frames on the stack, whose reads the heap audit leaves out
+	// Per part: the instruction that wrote it (or host | call), read only
+	// while the part is left or forever, and the calls it lived through
+	// unwritten, each of which kept it.
+	uint32_t reg_writer[9] = {};
+	std::vector<uint32_t> reg_through[9];
 };
 
 // constinit, as is insn_ip, so that the recompiled code reads it without a
@@ -147,7 +172,7 @@ void map_shadow();
 void attach(uint32_t lo, uint32_t size);
 void detach();
 void read_slow(Thread& s, uint32_t a, uint32_t n);
-uint32_t reg_read(Thread& s, uint32_t parts, uint32_t merges, bool push);
+uint32_t reg_read(Thread& s, uint32_t parts, uint32_t merges, bool push, uint32_t pending);
 void kill(uint32_t esp);
 void watch_hit(uint32_t addr);
 // eax and ecx (in the upper half), and edx: in two registers, as a struct
@@ -156,7 +181,7 @@ struct Registers {
 	uint64_t eax_ecx;
 	uint32_t edx;
 };
-Registers poison_regs(uint32_t ip, uint32_t eax, uint32_t ecx, uint32_t edx, uint32_t merges);
+Registers poison_regs(uint32_t ip, uint32_t eax, uint32_t ecx, uint32_t edx, uint32_t merges, uint32_t pending);
 void heap_read(Thread& s, uint32_t a, uint32_t n, bool host);
 void heap_copy(uint32_t dst, uint32_t src, uint32_t n);
 // The heap's blocks, a line each of `base size site live` in hex, and the
@@ -270,6 +295,38 @@ inline void on_host_read(uint32_t a, uint32_t n) {
 void insn(uint32_t ip, uint32_t rd, uint32_t rp, uint32_t wr, uint32_t keep, uint32_t merges);
 // insn of an instruction that uses none of those parts.
 inline void at(uint32_t ip) { insn_ip = ip; }
+
+#if defined(_MSC_VER) && !defined(__clang__)
+#define RC_AUDIT_INLINE __forceinline
+#else
+#define RC_AUDIT_INLINE [[gnu::always_inline]] inline
+#endif
+
+// insn's work, split over a run of instructions with no call, return,
+// pop of eax, ecx or edx, or label between them (lift.rs, audit_insn), where
+// a part the run has written is the frame's own: an instruction tells only
+// its reads of the other parts (`pending` those the run has written so far,
+// which merged() takes as the frame's), and the run's writes are told once
+// at its end, before anything that looks at them. In the common case each
+// is a test, which the recompiled code makes without a call.
+void reads_suspect(Thread& s, uint32_t ip, uint32_t rd, uint32_t rp, uint32_t merges, uint32_t pending);
+RC_AUDIT_INLINE void reads(uint32_t ip, uint32_t rd, uint32_t rp, uint32_t merges, uint32_t pending) {
+	Thread* s = t;
+	if (s && (rd | rp) & s->suspect) [[unlikely]]
+		reads_suspect(*s, ip, rd, rp, merges, pending);
+}
+// The run's writes of `parts`; the caller stores their writers, in the
+// thread it returns, if any.
+void wrote_suspect(Thread& s, uint32_t parts);
+RC_AUDIT_INLINE Thread* wrote(uint32_t parts) {
+	Thread* s = t;
+	if (!s) return nullptr;
+	if (s->suspect & parts) [[unlikely]]
+		wrote_suspect(*s, parts);
+	s->own |= parts;
+	s->reg_used &= ~parts;
+	return s;
+}
 // After an instruction that may raise esp: what is below it is dead.
 // (live_lo is above every address on a thread the audit does not follow.)
 inline void freed(uint32_t esp) {
@@ -292,6 +349,13 @@ void host_returned(uint32_t call);
 // After `push r32` of eax, ecx or edx: the slot at esp is stale where the
 // parts pushed were left by a returned function, whose writer it notes.
 void pushed(uint32_t esp, uint32_t parts);
+// pushed, with the test of whether any of the parts may be a returned
+// function's inlined; in a run, the parts the run has not written.
+RC_AUDIT_INLINE void push_reg(uint32_t esp, uint32_t parts) {
+	const Thread* s = t;
+	if (s && parts & s->suspect) [[unlikely]]
+		pushed(esp, parts);
+}
 // Before `pop r32` from the slot at esp: a stale slot leaves the register's
 // parts to the writer of what was pushed.
 void pop(uint32_t esp, uint32_t parts);
@@ -300,16 +364,16 @@ void pop(uint32_t esp, uint32_t parts);
 // poison_regs and back by value, as references would keep them in memory
 // in the whole function, and the test of the option is inlined: called at
 // every instruction that reads them, the call cost more than the rest of
-// the hooks.
-#if defined(_MSC_VER) && !defined(__clang__)
-__forceinline
-#else
-[[gnu::always_inline]] inline
-#endif
-void poison(uint32_t ip, uint32_t& eax, uint32_t& ecx, uint32_t& edx, uint32_t merges) {
+// the hooks; so is, with the option, the test of whether any part above a
+// register's low byte that the instruction reads is another frame's
+// (`pending` as for reads).
+RC_AUDIT_INLINE void poison(uint32_t ip, uint32_t& eax, uint32_t& ecx, uint32_t& edx, uint32_t merges,
+                            uint32_t pending) {
 	if (poison_registers < 0) [[likely]]
 		return;
-	const Registers r = poison_regs(ip, eax, ecx, edx, merges);
+	const Thread* s = t;
+	if (!s || !(merges & 0666 & (s->left | s->forever) & ~pending)) return;
+	const Registers r = poison_regs(ip, eax, ecx, edx, merges, pending);
 	eax = static_cast<uint32_t>(r.eax_ecx);
 	ecx = static_cast<uint32_t>(r.eax_ecx >> 32);
 	edx = r.edx;

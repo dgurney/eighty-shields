@@ -315,15 +315,10 @@ void parse_heap_poison(const char* p) {
 
 // Sets s.suspect anew, after the frame on top or the parts' frames or calls
 // changed other than by an instruction's writes.
-void rescan(Thread& s) {
-	uint32_t m = 0;
-	for (int p = 0; p < 9; ++p)
-		if (s.reg_serial[p] > s.serial || !s.reg_through[p].empty()) m |= 1u << p;
-	s.suspect = m;
-}
+void rescan(Thread& s) { s.suspect = s.left | s.forever | s.thru; }
 
 const Frame& top(const Thread& s) {
-	static const Frame none{0, 0, 0, false};
+	static const Frame none{0, 0, 0, 0, false};
 	return s.frames.empty() ? none : s.frames.back();
 }
 
@@ -333,11 +328,13 @@ const Frame& top(const Thread& s) {
 // were left too, they are all one value (a callee's result in ax), and so
 // is an import's (GetKeyState's in ah), and a part the code has read
 // already is a value it uses.
-bool merged(const Thread& s, int p, uint32_t merges, uint64_t cur) {
+// `pending` are parts that a run has written but not yet told (rc/audit.h,
+// reads), the frame's own.
+bool merged(const Thread& s, int p, uint32_t merges, uint32_t pending) {
 	if (!(merges >> p & 1) || !(p % 3) || s.reg_writer[p] & host || s.reg_used >> p & 1) return false;
-	for (int q = p - p % 3; q < p; ++q)
-		if (merges >> q & 1 && s.reg_serial[q] <= cur) return true;
-	return false;
+	// The parts below p in its register that the frame on top has.
+	const uint32_t below = ((1u << p % 3) - 1) << (p - p % 3);
+	return merges & below & (~(s.left | s.forever) | pending);
 }
 
 // A hex number that is all of `text` and at most `max`, or exits.
@@ -462,10 +459,12 @@ void watch_hit(uint32_t addr) {
 // How far above its entry esp HostCall takes a frame's arguments to go.
 constexpr uint32_t kArgs = 0x40;
 
+// The register masks as Thread describes them.
 Scope::Scope(uint32_t esp, uint32_t entry, bool heap) {
 	if (Thread* s = t) {
-		s->serial = s->next_serial++;
-		s->frames.push_back({s->serial, esp, entry, heap});
+		s->frames.push_back({esp, entry, s->left, s->own, heap});
+		s->left = 0;
+		s->own = 0;
 		outer_ = s->frame_esp;
 		s->frame_esp = esp;
 		s->in_heap += heap;
@@ -475,10 +474,13 @@ Scope::Scope(uint32_t esp, uint32_t entry, bool heap) {
 
 Scope::~Scope() {
 	if (Thread* s = t) {
-		s->in_heap -= s->frames.back().heap;
+		const Frame& f = s->frames.back();
+		const uint32_t wrote = s->own | s->left;
+		s->left = (f.left | wrote) & ~s->forever;
+		s->own = f.own & ~wrote & ~s->forever;
+		s->in_heap -= f.heap;
 		s->frames.pop_back();
 		s->frame_esp = outer_;
-		s->serial = s->frames.empty() ? 0 : s->frames.back().serial;
 		rescan(*s);
 	}
 }
@@ -628,35 +630,30 @@ void copy_hook(uint32_t dst, uint32_t src, uint32_t n) {
 
 namespace {
 
-// Apart, so that insn's common case saves no registers.
-[[gnu::noinline]] void insn_suspect(Thread& s, uint32_t ip, uint32_t rd, uint32_t rp, uint32_t wr, uint32_t keep,
-                                    uint32_t merges) {
-	const uint64_t cur = s.serial;
-	uint32_t left = 0, through = 0;
-	for (uint32_t m = rd | rp; m; m &= m - 1) {
-		const int p = __builtin_ctz(m);
-		if (s.reg_serial[p] > cur) left |= 1u << p;
-		else if (!s.reg_through[p].empty()) through |= 1u << p;
-	}
+// The reads of insn and reads: `rd` and `rp` are none of `pending`.
+void read_parts(Thread& s, uint32_t rd, uint32_t rp, uint32_t merges, uint32_t pending) {
+	const uint32_t others = s.left | s.forever;
+	const uint32_t left = (rd | rp) & others, through = (rd | rp) & ~others & s.thru;
 	if (left | through) {
 		// A merged part stays the leftover it was: a later read merges it too.
 		uint32_t merged = 0;
-		if (rd) merged |= reg_read(s, rd, merges, false);
-		if (rp) merged |= reg_read(s, rp, merges, true);
+		if (rd) merged |= reg_read(s, rd, merges, false, pending);
+		if (rp) merged |= reg_read(s, rp, merges, true, pending);
 		s.reg_used |= left & ~merged;
 	}
-	for (uint32_t m = wr; m; m &= m - 1) {
-		const int p = __builtin_ctz(m);
-		// A part that the instruction changes bit by bit from what a returned
-		// function left (`and al, 0FEh` after the call) is still that
-		// function's.
-		if (keep >> p & 1 && s.reg_serial[p] > cur) continue;
-		s.reg_serial[p] = cur;
-		s.reg_writer[p] = ip;
-		s.reg_through[p].clear();
-		s.reg_used &= ~(1u << p);
-		s.suspect &= ~(1u << p);
-	}
+}
+
+// Apart, so that insn's common case saves no registers.
+[[gnu::noinline]] void insn_suspect(Thread& s, uint32_t ip, uint32_t rd, uint32_t rp, uint32_t wr, uint32_t keep,
+                                    uint32_t merges) {
+	read_parts(s, rd, rp, merges, 0);
+	// A part that the instruction changes bit by bit from what a returned
+	// function left (`and al, 0FEh` after the call) is still that function's.
+	const uint32_t w = wr & ~(keep & (s.left | s.forever));
+	for (uint32_t m = w; m; m &= m - 1) s.reg_writer[__builtin_ctz(m)] = ip;
+	wrote_suspect(s, w);
+	s.own |= w;
+	s.reg_used &= ~w;
 }
 
 } // namespace
@@ -671,50 +668,70 @@ void insn(uint32_t ip, uint32_t rd, uint32_t rp, uint32_t wr, uint32_t keep, uin
 	}
 	// Mostly the parts are the frame's own, written since its last call:
 	// none is read as another's, and a write bit by bit replaces them too.
-	for (uint32_t m = wr; m; m &= m - 1) {
-		const int p = __builtin_ctz(m);
-		s->reg_serial[p] = s->serial;
-		s->reg_writer[p] = ip;
-	}
+	for (uint32_t m = wr; m; m &= m - 1) s->reg_writer[__builtin_ctz(m)] = ip;
+	s->own |= wr;
 	s->reg_used &= ~wr;
 }
 
-uint32_t reg_read(Thread& s, uint32_t parts, uint32_t merges, bool push) {
+// The instruction's own insn_ip, which the run's instructions that use only
+// registers do not store (lift.rs, audit_insn).
+void reads_suspect(Thread& s, uint32_t ip, uint32_t rd, uint32_t rp, uint32_t merges, uint32_t pending) {
+	insn_ip = ip;
+	read_parts(s, rd, rp, merges, pending);
+}
+
+// What a write changes of a part that is suspect; wrote and insn do the rest.
+void wrote_suspect(Thread& s, uint32_t parts) {
+	for (uint32_t m = parts & s.thru; m; m &= m - 1) s.reg_through[__builtin_ctz(m)].clear();
+	s.left &= ~parts;
+	s.forever &= ~parts;
+	s.thru &= ~parts;
+	s.suspect &= ~parts;
+}
+
+uint32_t reg_read(Thread& s, uint32_t parts, uint32_t merges, bool push, uint32_t pending) {
 	const Frame& f = top(s);
-	// The parts by kind and writer.
+	// The parts by kind and writer: those another frame wrote, at most one
+	// each, and those kept through calls, as many as their calls.
 	struct Found {
 		uint32_t kind, writer, parts;
 	};
-	thread_local std::vector<Found> found;
-	found.clear();
-	const auto add = [&](uint32_t kind, uint32_t writer, int p) {
-		auto it = std::find_if(found.begin(), found.end(),
-		                       [&](const Found& x) { return x.kind == kind && x.writer == writer; });
-		if (it == found.end()) it = found.insert(found.end(), {kind, writer, 0});
-		it->parts |= 1u << p;
-	};
-	for (uint32_t m = parts; m; m &= m - 1) {
+	Found found[9];
+	uint32_t n = 0, out = 0;
+	const uint32_t others = s.left | s.forever;
+	for (uint32_t m = parts & others; m; m &= m - 1) {
 		const int p = __builtin_ctz(m);
-		if (s.reg_serial[p] > f.serial) add(merged(s, p, merges, f.serial) ? merge : left, s.reg_writer[p], p);
-		else
-			for (uint32_t call : s.reg_through[p]) add(through, call, p);
+		const uint32_t kind = merged(s, p, merges, pending) ? merge : left, writer = s.reg_writer[p];
+		uint32_t k = 0;
+		while (k < n && (found[k].kind != kind || found[k].writer != writer)) ++k;
+		if (k == n) found[n++] = {kind, writer, 0};
+		found[k].parts |= 1u << p;
+		if (kind == merge) out |= 1u << p;
 	}
-	uint32_t out = 0;
+	thread_local std::vector<Found> kept;
+	kept.clear();
+	for (uint32_t m = parts & ~others; m; m &= m - 1) {
+		const int p = __builtin_ctz(m);
+		for (uint32_t call : s.reg_through[p]) {
+			auto it = std::find_if(kept.begin(), kept.end(), [&](const Found& x) { return x.writer == call; });
+			if (it == kept.end()) it = kept.insert(kept.end(), {through, call, 0});
+			it->parts |= 1u << p;
+		}
+	}
 	std::lock_guard lk(g_lock);
-	for (const Found& x : found) {
-		++count(g_regs, RegKey{f.entry, insn_ip, x.parts, push, x.kind, x.writer});
-		if (x.kind == merge) out |= x.parts;
-	}
+	for (uint32_t k = 0; k < n; ++k)
+		++count(g_regs, RegKey{f.entry, insn_ip, found[k].parts, push, found[k].kind, found[k].writer});
+	for (const Found& x : kept) ++count(g_regs, RegKey{f.entry, insn_ip, x.parts, push, x.kind, x.writer});
 	return out;
 }
 
-Registers poison_regs(uint32_t ip, uint32_t eax, uint32_t ecx, uint32_t edx, uint32_t merges) {
+Registers poison_regs(uint32_t ip, uint32_t eax, uint32_t ecx, uint32_t edx, uint32_t merges, uint32_t pending) {
 	Thread* s = t;
 	if (s && ip - poison_from < poison_to - poison_from) {
-		const uint64_t cur = top(*s).serial;
+		const uint32_t others = (s->left | s->forever) & ~pending;
 		uint32_t* reg[3] = {&eax, &ecx, &edx};
 		for (int p = 0; p < 9; ++p) {
-			if (s->reg_serial[p] <= cur || !merged(*s, p, merges, cur)) continue;
+			if (!(others >> p & 1) || !merged(*s, p, merges, pending)) continue;
 			const uint32_t mask = p % 3 == 1 ? 0x0000FF00u : 0xFFFF0000u;
 			uint32_t& r = *reg[p / 3];
 			r = (r & ~mask) | (poison_registers * 0x01010101u & mask);
@@ -775,12 +792,15 @@ void returned(uint32_t esp, uint32_t call, bool by_host) {
 		host_returned(call);
 		return;
 	}
-	const uint64_t cur = top(*s).serial;
-	for (int p = 0; p < 9; ++p) {
-		std::vector<uint32_t>& calls = s->reg_through[p];
-		if (s->reg_serial[p] <= cur && std::find(calls.begin(), calls.end(), call) == calls.end())
-			calls.push_back(call);
+	// The parts the frame on top has, its own and those it got from below.
+	const uint32_t kept = all_parts & ~(s->left | s->forever);
+	for (uint32_t m = kept; m; m &= m - 1) {
+		std::vector<uint32_t>& calls = s->reg_through[__builtin_ctz(m)];
+		// Mostly the same call again, in a loop.
+		if (!calls.empty() && calls.back() == call) continue;
+		if (std::find(calls.begin(), calls.end(), call) == calls.end()) calls.push_back(call);
 	}
+	s->thru |= kept;
 	rescan(*s);
 }
 
@@ -788,10 +808,11 @@ void host_returned(uint32_t call) {
 	Thread* s = t;
 	if (!s) return;
 	for (int p = 0; p < 9; ++p) {
-		s->reg_serial[p] = UINT64_MAX;
 		s->reg_writer[p] = host | call;
 		s->reg_through[p].clear();
 	}
+	s->forever = all_parts;
+	s->left = s->own = s->thru = 0;
 	rescan(*s);
 }
 
@@ -800,11 +821,9 @@ void pushed(uint32_t esp, uint32_t parts) {
 	// Only the parts that may be a returned function's.
 	if (!ts || !(parts & ts->suspect) || esp - ts->lo >= ts->size - 3) return;
 	Thread& s = *ts;
-	const uint64_t cur = top(s).serial;
-	for (uint32_t m = parts; m; m &= m - 1) {
+	// A part kept through a call is the function's own value.
+	for (uint32_t m = parts & (s.left | s.forever); m; m &= m - 1) {
 		const int p = __builtin_ctz(m);
-		// A part kept through a call is the function's own value.
-		if (s.reg_serial[p] <= cur) continue;
 		uint32_t first, n;
 		part_bytes(p, first, n);
 		for (uint32_t k = esp - s.lo + first; k < esp - s.lo + first + n; ++k) {
@@ -824,7 +843,9 @@ void pop(uint32_t esp, uint32_t parts) {
 		part_bytes(p, first, n);
 		const uint32_t k = esp - s->lo + first;
 		if (shadow[s->lo + k] & stack_stale) {
-			s->reg_serial[p] = UINT64_MAX;
+			s->forever |= 1u << p;
+			s->left &= ~(1u << p);
+			s->own &= ~(1u << p);
 			s->reg_writer[p] = s->source[k] & ((1u << source_register) - 1);
 			s->quiet = true;
 		}
