@@ -7,7 +7,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override civilopedia_section_construct \\| civ3_civilopedia_section_construct against ",
         reason: "a head's chosen row (0x134), which the original's constructor leaves as the heap had it and the list's first choice compares (0x004d5ee4): the rewrite's sets none, -1 (docs/re/departures.md, \"A section's head's chosen row\"); those four bytes only",
         allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x134, size: 0x4 }], ..NONE },
-        states: 675,
+        states: 676,
     },
     Known {
         pattern: "^override military_advisor_mouse_move \\| civ3_military_advisor_mouse_move against ",
@@ -19,7 +19,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override diplomacy_form_mouse_move \\| civ3_diplomacy_form_mouse_move against ",
         reason: "the force feedback for a list's row the mouse came to (0x0050c798, 0x0050c993) where the lists' search never reached its walk (0x0050c30c): the original reads the row's category at 0x0050c7ae or 0x0050c9ab, then the list's side and the Civilopedia's flag, from locals only the search sets, whatever earlier code left, and plays an effect for a leftover category of 0 to 10; the rewrite takes no row and plays none (docs/re/departures.md, \"The diplomacy screen's feedback over its lists\"); the effect's call takes a result of the stubs' queue, so what the function works out after it from the stubs' answers can change too: the rows under the mouse of their list and of the table, the box, the expression, the parts drawn again and the calls",
         allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0xea1, size: 0x6 }, Range { base: Base::Reg("ecx"), offset: 0xeb8, size: 0xc }, Range { base: Base::Reg("ecx"), offset: 0xef8, size: 0x4 }, Range { base: Base::Reg("ecx"), offset: 0x206c, size: 0x4 }], stub_traces: true, when: &[Ran { all: &[0x50c7ae], none: &[0x50c30c], starts: &[] }, Ran { all: &[0x50c9ab], none: &[0x50c30c], starts: &[] }], ..NONE },
-        states: 28,
+        states: 26,
     },
     Known {
         pattern: "^override surface_text_width_n \\| civ3_surface_text_width_n against ",

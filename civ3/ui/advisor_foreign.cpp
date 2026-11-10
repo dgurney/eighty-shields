@@ -1303,8 +1303,9 @@ CIV3_ADAPTER(foreign_advisor_on_button, civ3::ui::foreign_advisor_on_button);
 CIV3_ADAPTER(foreign_advisor_on_double, civ3::ui::foreign_advisor_on_double);
 CIV3_ADAPTER(foreign_advisor_on_right, civ3::ui::foreign_advisor_on_right);
 
-// The scroll bars' notice: slot 0xe8 of the same window.
-CIV3_THISCALL(foreign_advisor_scroll_notice, 2) { return civ3::call_virtual(c, c.ecx, 0xe8, {A(0), A(1)}); }
+// A scroll bar's tracking (slot 0xe4, of this form and of others): taken
+// as its setting, slot 0xe8 of the same window.
+CIV3_THISCALL(window_scroll_tracked, 2) { return civ3::call_virtual(c, c.ecx, 0xe8, {A(0), A(1)}); }
 
 // The deleting destructor (the vtable's slot 0).
 CIV3_THISCALL(foreign_advisor_delete, 1) {

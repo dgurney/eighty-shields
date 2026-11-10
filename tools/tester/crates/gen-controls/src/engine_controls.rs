@@ -91,8 +91,38 @@ pub fn mouse_y(v: i64) -> bool {
     (-257..=1024).contains(&signed32(v))
 }
 
+const WHEEL_WHY: &str = "the slot 0x64 of the window under the pointer (engine_sink_wheel, civ3/engine/event_sink.cpp) gets a WM_MOUSEWHEEL's delta and position: on_wheel (hle/src/user32.cpp) sends only whole notches, 120 each, and the mouse's place on the screen";
+
 fn reached_args() -> Vec<ReachedArg> {
     let mut out = Vec::new();
+    out.extend([
+        // A button's slot 0x80, the right button's press.
+        ReachedArg { function: "button_show_tip_now", input: "s0", test: mouse_x, why: MOUSE_WHY },
+        ReachedArg { function: "button_show_tip_now", input: "s1", test: mouse_y, why: MOUSE_WHY },
+        ReachedArg {
+            function: "button_show_tip_now",
+            input: "g:scroll_bar_width",
+            test: |v| v == 20,
+            why: "scroll_bar_defaults_large (0x0054caf0) gives it the large thumb's sprite's width (0x00b3ef20), the art's 20, as ui_styles_init (0x0054cc30) and the screens that make large bars leave it; scroll_bar_defaults_small (0x0054cb90) the small one's",
+        },
+        ReachedArg {
+            function: "window_focus_next",
+            input: "g:focus_lost",
+            test: |v| v == 0,
+            why: "the image's 0 until a focus moves, and window_focus (civ3/ui/window.cpp) writes it the control that had the focus, none (0) where none had; window_focus_next itself writes it before it reads it",
+        },
+        ReachedArg {
+            function: "list_box_wheel",
+            input: "s0",
+            test: |v| {
+                let s = signed32(v);
+                s != 0 && s % 120 == 0 && i16::try_from(s).is_ok()
+            },
+            why: WHEEL_WHY,
+        },
+        ReachedArg { function: "list_box_wheel", input: "s1", test: mouse_x, why: WHEEL_WHY },
+        ReachedArg { function: "list_box_wheel", input: "s2", test: mouse_y, why: WHEEL_WHY },
+    ]);
     for function in ["rect_contains", "region_map_at", "region_map_at_rect"] {
         out.push(ReachedArg { function, input: "s0", test: mouse_x, why: MOUSE_WHY });
         out.push(ReachedArg { function, input: "s1", test: mouse_y, why: MOUSE_WHY });
