@@ -25,6 +25,10 @@ use iced_x86::{
 };
 use std::cell::RefCell;
 
+/// The most that the stack audit's rc::audit::freed_by takes esp to rise by
+/// (rc::audit::max_freed_by).
+const MAX_FREED_BY: u32 = 32;
+
 /// Flags as bits, in the order `FLAGS` lists their names.
 pub const CF: u8 = 1;
 pub const PF: u8 = 2;
@@ -1181,7 +1185,11 @@ impl<'a> FunctionLifter<'a> {
                 }
                 self.w(&format!("esp += {bytes}u;"));
                 if self.module.audit {
-                    self.w("rc::audit::ret(esp);");
+                    if bytes <= MAX_FREED_BY as u64 {
+                        self.w(&format!("rc::audit::ret_by<{bytes}>(esp);"));
+                    } else {
+                        self.w("rc::audit::ret(esp);");
+                    }
                 }
                 self.w("RC_SYNC_OUT;");
                 if !self.prog.far_rets.contains(&(self.f.entry, ins.ip())) {
@@ -1469,7 +1477,26 @@ impl<'a> FunctionLifter<'a> {
                 })
             });
             if frees {
-                self.w("rc::audit::freed(esp);");
+                // By how much the instruction raises esp, where it is a
+                // constant that rc::audit::freed_by takes.
+                let by = match ins.mn() {
+                    M::Pop if !(i.op0_kind() == OK::Register && matches!(i.op0_register(), R::ESP | R::SP)) => {
+                        i.stack_pointer_increment() as u32
+                    }
+                    M::Add
+                        if i.op0_kind() == OK::Register
+                            && i.op0_register() == R::ESP
+                            && matches!(i.op1_kind(), OK::Immediate8to32 | OK::Immediate32) =>
+                    {
+                        i.immediate(1) as u32
+                    }
+                    _ => 0,
+                };
+                if (1..=MAX_FREED_BY).contains(&by) {
+                    self.w(&format!("rc::audit::freed_by<{by}>(esp);"));
+                } else {
+                    self.w("rc::audit::freed(esp);");
+                }
             }
         }
         Ok(())

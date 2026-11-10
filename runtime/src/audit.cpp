@@ -440,7 +440,7 @@ void attach(uint32_t lo, uint32_t size) {
 	t = s;
 	insn_ip = 0;
 	// An 8-byte write from below lo + span is in the stack.
-	fast = {lo, detail ? size : watching ? 0 : size - 7, lo + size, detail};
+	fast = {lo, detail ? size : watching ? 0 : size - 7, lo + size, detail, detail ? 0 : size - max_freed_by};
 }
 
 void detach() {

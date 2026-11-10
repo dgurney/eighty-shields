@@ -157,15 +157,20 @@ extern uint8_t* heap_shadow;
 // Whether the audit keeps the stack bytes' detail, for the log.
 extern bool detail;
 
-// What the inline write needs of the thread, apart from Thread as insn_ip
-// is: the stack bytes it clears the kind of itself, [lo, lo + span) (none,
-// and every address only goes by the shadow, before attach or while a watch
-// is set without a log), whether the writes there go to the audit instead
-// (with a log), and live_lo, below which no byte of the stack is live.
+// What the inline hooks need of the thread, apart from Thread as insn_ip
+// is: the stack bytes a write clears the kind of itself, [lo, lo + span)
+// (none, and every address only goes by the shadow, before attach or while
+// a watch is set without a log), whether the writes there go to the audit
+// instead (with a log), live_lo, below which no byte of the stack is live,
+// and the esp below which freed_by kills inline, lo + kill_span (none with a
+// log, which gives each byte its death, or before attach).
 struct Fast {
 	uint32_t lo = 0, span = 0, live_lo = 0xFFFFFFFF;
 	bool detail = false;
+	uint32_t kill_span = 0;
 };
+// The most that freed_by takes esp to rise by.
+inline constexpr uint32_t max_freed_by = 32;
 extern constinit thread_local Fast fast;
 
 void map_shadow();
@@ -326,6 +331,38 @@ RC_AUDIT_INLINE Thread* wrote(uint32_t parts) {
 inline void freed(uint32_t esp) {
 	if (fast.live_lo < esp) kill(esp);
 }
+// freed after an instruction that raised esp by n, from old = esp - n (pop,
+// `add esp, n`, a return), up to max_freed_by: mostly live_lo is old (the
+// push's or the last kill's), and kill's work is that of the n bytes, which
+// is inlined without a log. Where live_lo is above old, the bytes from old
+// to it are dead already, which kill leaves as they are; and so where it is
+// at or above esp, in which case freed kills nothing, and live_lo, lowered
+// to esp, is still below no live byte.
+template <uint32_t n> RC_AUDIT_INLINE void freed_by(uint32_t esp) {
+	static_assert(n > 0 && n <= max_freed_by);
+	Fast& f = fast;
+	const uint32_t old = esp - n;
+	if (f.live_lo >= old && old - f.lo < f.kill_span) [[likely]] {
+		// As kill does it: a stale byte that dies keeps its source.
+		uint8_t* p = shadow + old;
+		const auto die = [&]<class W>(W, uint32_t k) {
+			constexpr W stale_w = static_cast<W>(stack_stale * 0x0101010101010101ull);
+			constexpr W dead_w = static_cast<W>(stack_dead * 0x0101010101010101ull);
+			W w;
+			std::memcpy(&w, p + k, sizeof(W));
+			w = static_cast<W>((w & ~stale_w) | dead_w);
+			std::memcpy(p + k, &w, sizeof(W));
+		};
+		uint32_t k = 0;
+		for (; k + 8 <= n; k += 8) die(uint64_t{}, k);
+		if (n - k >= 4) die(uint32_t{}, k), k += 4;
+		if (n - k >= 2) die(uint16_t{}, k), k += 2;
+		if (n - k >= 1) die(uint8_t{}, k);
+		f.live_lo = esp;
+		return;
+	}
+	freed(esp);
+}
 // Before a call: the callee may be host code.
 inline void calling() {
 	if (Thread* s = t) s->call = insn_ip;
@@ -373,9 +410,13 @@ RC_AUDIT_INLINE void poison(uint32_t ip, uint32_t& eax, uint32_t& ecx, uint32_t&
 	edx = r.edx;
 }
 // A return: the function's frame is dead and the code that runs next may
-// be the host's.
+// be the host's. ret_by for one that raised esp by n (freed_by).
 inline void ret(uint32_t esp) {
 	freed(esp);
+	insn_ip = 0;
+}
+template <uint32_t n> RC_AUDIT_INLINE void ret_by(uint32_t esp) {
+	freed_by<n>(esp);
 	insn_ip = 0;
 }
 
