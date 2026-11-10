@@ -143,10 +143,15 @@ std::vector<ThreadMemo*> g_memos; // the attached threads', with g_memos_lock he
 
 // Counts a read of `key`, by the thread whose memo `tm` is.
 template <class Key> void count(ThreadMemo& tm, Memo<Key>& memo, std::map<Key, uint64_t>& map, const Key& key) {
-	uint32_t w[sizeof(Key) / 4];
-	std::memcpy(w, &key, sizeof(Key));
+	// A word at a time: the key was just stored a field at a time, and a copy
+	// of it whole, in vectors, waited for those stores to reach the cache.
+	const auto* bytes = reinterpret_cast<const unsigned char*>(&key);
 	uint32_t h = 0x811C9DC5u;
-	for (uint32_t x : w) h = (h ^ x) * 0x01000193u;
+	for (size_t i = 0; i < sizeof(Key); i += 4) {
+		uint32_t x;
+		std::memcpy(&x, bytes + i, 4);
+		h = (h ^ x) * 0x01000193u;
+	}
 	auto& e = memo.entries[(h ^ h >> 16) & 255];
 	if (e.n && e.key == key) [[likely]] {
 		// Only this thread writes it: no read-modify-write needs to be atomic.
