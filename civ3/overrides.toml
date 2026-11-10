@@ -20770,9 +20770,11 @@ globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_s
 returns = "al"
 level = "native"
 
-[foreign_advisor_scroll_notice]
+# Slot 0xe4 of the forms that take a scroll bar's tracking as its setting
+# (the Civilopedia's and six more): slot 0xe8 with the same bar and position.
+[window_scroll_tracked]
 address = 0x005432a0
-args = ["ecx=object:0x10:thiscall2@0xe8", "only-of:0", "span:0,40"]
+args = ["ecx=object:0x10:thiscall2@0xe8", "only-of:0,1", "span:0,40"]
 returns = "eax"
 level = "readable"
 
@@ -21236,7 +21238,7 @@ recompiled = true
 # call.
 [civilopedia_tech_delete]
 address = 0x004d1600
-args = ["ecx=pedia-tech", "bool"]
+args = ["ecx=pedia-tech", "only-of:1"]
 returns = "eax"
 level = "native"
 
@@ -21295,7 +21297,7 @@ level = "native"
 
 [civilopedia_terrain_delete]
 address = 0x004d2c60
-args = ["ecx=pedia-terrain", "bool"]
+args = ["ecx=pedia-terrain", "only-of:1"]
 returns = "eax"
 level = "native"
 
@@ -21335,7 +21337,7 @@ level = "native"
 
 [civilopedia_worker_job_delete]
 address = 0x004d3d40
-args = ["ecx=pedia-job", "bool"]
+args = ["ecx=pedia-job", "only-of:1"]
 returns = "eax"
 level = "native"
 
@@ -21415,7 +21417,7 @@ level = "native"
 
 [civilopedia_concept_delete]
 address = 0x004ce040
-args = ["ecx=pedia-entry", "bool"]
+args = ["ecx=pedia-entry", "only-of:1"]
 globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
 returns = "eax"
 level = "native"
@@ -21436,7 +21438,7 @@ level = "native"
 
 [civilopedia_concept_picture]
 address = 0x004ce420
-args = ["ecx=pedia-entry", "pedia-x", "pedia-y"]
+args = ["ecx=pedia-entry", "only-of:0x20a", "only-of:0x30"]
 globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
 returns = "none"
 level = "native"
@@ -21450,7 +21452,7 @@ level = "native"
 
 [civilopedia_invalid_delete]
 address = 0x004d6d50
-args = ["ecx=pedia-entry", "bool"]
+args = ["ecx=pedia-entry", "only-of:1"]
 globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
 returns = "eax"
 level = "native"
@@ -21471,7 +21473,7 @@ level = "native"
 
 [civilopedia_invalid_picture]
 address = 0x004d7110
-args = ["ecx=pedia-entry", "pedia-x", "pedia-y"]
+args = ["ecx=pedia-entry", "only-of:0x20a", "only-of:0x30"]
 globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
 returns = "none"
 level = "native"
@@ -21492,7 +21494,7 @@ level = "native"
 
 [tagged_list_box_add]
 address = 0x00423750
-args = ["ecx=pedia-list", "string", "pedia-index", "one-of:0,7", "one-of:0,9"]
+args = ["ecx=pedia-list", "string", "pedia-index", "only-of:0", "only-of:0"]
 globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
 returns = "none"
 level = "native"
@@ -21506,7 +21508,7 @@ level = "native"
 
 [civilopedia_section_delete]
 address = 0x004d5d10
-args = ["ecx=pedia-section", "bool"]
+args = ["ecx=pedia-section", "only-of:1"]
 globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
 returns = "eax"
 level = "native"
@@ -21541,7 +21543,7 @@ level = "native"
 
 [civilopedia_section_picture]
 address = 0x004d68b0
-args = ["ecx=pedia-section", "pedia-x", "pedia-y"]
+args = ["ecx=pedia-section", "only-of:0x20a", "only-of:0x30"]
 globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
 returns = "none"
 level = "native"
@@ -21611,14 +21613,14 @@ level = "native"
 
 [civilopedia_follow_key]
 address = 0x004ccc90
-args = ["ecx=pedia-form", "only-of:0", "pedia-key"]
+args = ["ecx=pedia-form", "span:0,40", "pedia-key"]
 globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
 returns = "eax"
 level = "native"
 
 [civilopedia_follow]
 address = 0x004ccd20
-args = ["ecx=pedia-form", "only-of:0", "pedia-index"]
+args = ["ecx=pedia-form", "span:0,40", "pedia-index"]
 globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
 returns = "eax"
 level = "native"
@@ -21647,28 +21649,24 @@ level = "native"
 [civilopedia_construct]
 address = 0x004d71c0
 args = ["ecx=pedia-form-memory"]
-globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
 returns = "eax"
 level = "native"
 
 [civilopedia_destruct]
 address = 0x004d73f0
 args = ["ecx=pedia-form"]
-globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
 returns = "none"
 level = "native"
 
 [civilopedia_delete_from_surface]
 address = 0x004d73e0
 args = ["ecx=pedia-form-surface", "bool"]
-globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
 returns = "eax"
 level = "native"
 
 [civilopedia_delete]
 address = 0x004d77c0
 args = ["ecx=pedia-form", "bool"]
-globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
 returns = "eax"
 level = "native"
 
@@ -21692,7 +21690,7 @@ level = "native"
 
 [civilopedia_good_delete]
 address = 0x004ce810
-args = ["ecx=pedia-good", "only-of:0,1"]
+args = ["ecx=pedia-good", "only-of:1"]
 returns = "eax"
 level = "native"
 
@@ -21731,7 +21729,7 @@ level = "native"
 
 [civilopedia_government_delete]
 address = 0x004cf7d0
-args = ["ecx=pedia-government", "only-of:0,1"]
+args = ["ecx=pedia-government", "only-of:1"]
 returns = "eax"
 level = "native"
 
@@ -21776,7 +21774,7 @@ level = "native"
 
 [civilopedia_building_delete]
 address = 0x004d05b0
-args = ["ecx=pedia-building", "only-of:0,1"]
+args = ["ecx=pedia-building", "only-of:1"]
 returns = "eax"
 level = "native"
 
@@ -21815,7 +21813,7 @@ level = "native"
 
 [civilopedia_unit_delete]
 address = 0x004d4a10
-args = ["ecx=pedia-unit", "only-of:0,1"]
+args = ["ecx=pedia-unit", "only-of:1"]
 returns = "eax"
 level = "native"
 
@@ -26303,7 +26301,7 @@ level = "native"
 
 [list_box_wheel]
 address = 0x00618f10
-args = ["ecx=list-box-form", "one-of:-120,120,1,-1", "int32", "int32"]
+args = ["ecx=list-box-form", "one-of:-120,120,240,-360", "span:-257,1280", "span:-257,1024"]
 returns = "none"
 level = "native"
 

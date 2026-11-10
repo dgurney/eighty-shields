@@ -7,7 +7,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override civilopedia_section_construct \\| civ3_civilopedia_section_construct against ",
         reason: "a head's chosen row (0x134), which the original's constructor leaves as the heap had it and the list's first choice compares (0x004d5ee4): the rewrite's sets none, -1 (docs/re/departures.md, \"A section's head's chosen row\"); those four bytes only",
         allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x134, size: 0x4 }], ..NONE },
-        states: 675,
+        states: 676,
     },
     Known {
         pattern: "^override military_advisor_mouse_move \\| civ3_military_advisor_mouse_move against ",

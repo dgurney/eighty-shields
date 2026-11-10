@@ -1007,7 +1007,6 @@ foreign_advisor_on_move = { frame = [], registers = [] }
 foreign_advisor_on_right = { frame = [], registers = [] }
 foreign_advisor_poll = { frame = [], registers = [] }
 foreign_advisor_reset = { frame = [], registers = [] }
-foreign_advisor_scroll_notice = { frame = [], registers = [] }
 foreign_advisor_scrolled = { frame = [], registers = [] }
 foreign_advisor_show = { frame = [], registers = [] }
 foreign_advisor_word = { frame = [], registers = [] }
@@ -2851,6 +2850,7 @@ window_scroll_h_page = { frame = [], registers = [] }
 window_scroll_h_range = { frame = [], registers = [] }
 window_scroll_h_to = { frame = [], registers = [] }
 window_scroll_notice = { frame = [], registers = [] }
+window_scroll_tracked = { frame = [], registers = [] }
 window_scroll_v_page = { frame = [], registers = [] }
 window_scroll_v_range = { frame = [], registers = [] }
 window_scroll_v_to = { frame = [], registers = [] }
