@@ -675,13 +675,9 @@ void reads_suspect(Thread& s, uint32_t ip, uint32_t rd, uint32_t rp, uint32_t me
 	read_parts(s, rd, rp, merges, pending, ip);
 }
 
-// What a write changes of a part that is suspect; wrote and insn do the rest.
-void wrote_suspect(Thread& s, uint32_t parts) {
+void wrote_through(Thread& s, uint32_t parts) {
 	for (uint32_t m = parts & s.thru; m; m &= m - 1) s.reg_through[__builtin_ctz(m)].clear();
-	s.left &= ~parts;
-	s.forever &= ~parts;
 	s.thru &= ~parts;
-	s.suspect &= ~parts;
 }
 
 uint32_t reg_read(Thread& s, uint32_t parts, uint32_t merges, bool push, uint32_t pending, uint32_t ip) {

@@ -336,9 +336,20 @@ RC_AUDIT_INLINE void reads(uint32_t ip, uint32_t rd, uint32_t rp, uint32_t merge
 	if (s && (rd | rp) & s->suspect) [[unlikely]]
 		reads_suspect(*s, ip, rd, rp, merges, pending);
 }
+// What a write changes of a part that is suspect, wrote and insn the rest:
+// inlined, as the write of a part that a call left, the first after the
+// call, is common enough that the call cost a tenth of the run; the calls
+// it kept, which only a log has, apart.
+void wrote_through(Thread& s, uint32_t parts);
+RC_AUDIT_INLINE void wrote_suspect(Thread& s, uint32_t parts) {
+	if (s.thru & parts) [[unlikely]]
+		wrote_through(s, parts);
+	s.left &= ~parts;
+	s.forever &= ~parts;
+	s.suspect &= ~parts;
+}
 // The run's writes of `parts`; the caller stores their writers, in the
 // thread it returns, if any.
-void wrote_suspect(Thread& s, uint32_t parts);
 RC_AUDIT_INLINE Thread* wrote(uint32_t parts) {
 	Thread* s = t;
 	if (!s) return nullptr;
