@@ -21717,14 +21717,14 @@ level = "native"
 
 [civilopedia_good_picture]
 address = 0x004cf430
-args = ["ecx=pedia-good", "span:0,600", "span:0,600"]
+args = ["ecx=pedia-good", "only-of:0x20a", "only-of:0x30"]
 globals = { jgl = "drawing-jgl", sprite_vtable = "image", str_concepts_large = "image", str_concepts_small = "image", str_none = "image" }
 returns = "none"
 level = "native"
 
 [civilopedia_good_icon]
 address = 0x004cf5e0
-args = ["ecx=pedia-good", "span:0,600", "span:0,600", "pedia-window"]
+args = ["ecx=pedia-good", "pedia-icon-x", "pedia-icon-y", "pedia-window"]
 globals = { jgl = "drawing-jgl", sprite_vtable = "image", str_concepts_large = "image", str_concepts_small = "image", str_none = "image" }
 returns = "none"
 level = "native"
@@ -21756,14 +21756,14 @@ level = "native"
 
 [civilopedia_government_picture]
 address = 0x004cff80
-args = ["ecx=pedia-government", "span:0,600", "span:0,600"]
+args = ["ecx=pedia-government", "only-of:0x20a", "only-of:0x30"]
 globals = { jgl = "drawing-jgl", sprite_vtable = "image", str_concepts_large = "image", str_concepts_small = "image", str_none = "image" }
 returns = "none"
 level = "native"
 
 [civilopedia_government_icon]
 address = 0x004d0260
-args = ["ecx=pedia-government", "span:0,600", "span:0,600", "pedia-window"]
+args = ["ecx=pedia-government", "pedia-icon-x", "pedia-icon-y", "pedia-window"]
 globals = { jgl = "drawing-jgl", sprite_vtable = "image", str_concepts_large = "image", str_concepts_small = "image", str_none = "image" }
 returns = "none"
 level = "native"
@@ -21801,14 +21801,14 @@ level = "native"
 
 [civilopedia_building_picture]
 address = 0x004d1240
-args = ["ecx=pedia-building", "span:0,600", "span:0,600"]
+args = ["ecx=pedia-building", "only-of:0x20a", "only-of:0x30"]
 globals = { jgl = "drawing-jgl", sprite_vtable = "image", str_concepts_large = "image", str_concepts_small = "image", str_none = "image" }
 returns = "none"
 level = "native"
 
 [civilopedia_building_icon]
 address = 0x004d1400
-args = ["ecx=pedia-building", "span:0,600", "span:0,600", "pedia-window"]
+args = ["ecx=pedia-building", "pedia-icon-x", "pedia-icon-y", "pedia-window"]
 globals = { jgl = "drawing-jgl", sprite_vtable = "image", str_concepts_large = "image", str_concepts_small = "image", str_none = "image" }
 returns = "none"
 level = "native"
@@ -21840,14 +21840,14 @@ level = "native"
 
 [civilopedia_unit_picture]
 address = 0x004d5890
-args = ["ecx=pedia-unit", "span:0,600", "span:0,600"]
+args = ["ecx=pedia-unit", "only-of:0x20a", "only-of:0x30"]
 globals = { jgl = "drawing-jgl", sprite_vtable = "image", str_concepts_large = "image", str_concepts_small = "image", str_none = "image" }
 returns = "none"
 level = "native"
 
 [civilopedia_unit_icon]
 address = 0x004d5a40
-args = ["ecx=pedia-unit", "span:0,600", "span:0,600", "pedia-window"]
+args = ["ecx=pedia-unit", "pedia-icon-x", "pedia-icon-y", "pedia-window"]
 globals = { jgl = "drawing-jgl", sprite_vtable = "image", str_concepts_large = "image", str_concepts_small = "image", str_none = "image" }
 returns = "none"
 level = "native"

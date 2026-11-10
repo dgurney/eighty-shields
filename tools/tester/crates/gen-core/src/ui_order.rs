@@ -276,6 +276,8 @@ pub const UI_ORDER: &[&str] = &[
     "pedia-entry-memory",
     "pedia-good-index",
     "pedia-building-index",
+    "pedia-icon-x",
+    "pedia-icon-y",
     "pedia-window",
     "pedia-tech",
     "pedia-terrain",

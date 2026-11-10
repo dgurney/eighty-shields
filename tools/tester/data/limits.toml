@@ -3661,3 +3661,30 @@ why = "window_cursor_update (0x00606b70) stores the cursor's sprite at 0x00606d0
 lo = -2147483648
 hi = 2147483647
 why = "window_show_tip (0x00609d3e) stores the shown tooltip's text, which the buttons' hover and the regions' tooltips (0x0060f390) pass; tooltip_hide (0x00609d77) clears it"
+
+# Where the game draws an entry's small picture (its vtable's slot 0x10): each
+# call passes a place of a fixed layout (tools/tester/crates/gen-ui/src/pedia_records.rs,
+# icon_at, has them all), and a session's games reach only some of them.
+
+["civilopedia_government_icon:s0"]
+values = [0, 133, 233, 333, 433]
+why = "a government's small picture is drawn by its section's list's row callback at the row's left, the list's margin, 0 (0x004d5ebe; list_part_live_defaults' 0x00cad4c0, only read), and by a tech's page among what the tech allows, in four columns 0x64 apart from 0x85 (0x004d1fb8, civ3/ui/civilopedia_techs.cpp)"
+
+["civilopedia_government_icon:s1"]
+lo = 0
+hi = 651
+why = "a row's top in its section's list, whose window is 0x23a high (0x004d5ebe), or one of the three rows of what a tech's page allows, 0x32 apart from 0x227 (0x004d1fb8, civ3/ui/civilopedia_techs.cpp): 0x28b the last"
+
+["civilopedia_good_icon:s0"]
+values = [0, 133, 138, 174, 233, 242, 310, 333, 347, 433]
+why = "a resource's small picture is drawn at its section's list's row's left, 0 (0x004d5ebe); on a building's and a worker job's page at 0xae and 0x136 (0x004d0b8d, 0x004d438a); on a unit type's page at 0x8a, 0xf2 and 0x15b, 0x1a3 / 4 apart (0x004d4fcb); and among what a tech's page allows, in four columns 0x64 apart from 0x85 (0x004d1fb8)"
+
+["civilopedia_building_icon:s0"]
+lo = 0
+hi = 461
+why = "a building's small picture is drawn at its section's list's row's left, 0 (0x004d5ebe); on its government's page alone at 0xf2 (0x004cfdb8) or in a row spread over 0x17f from 0x21 (0x004cfe46); among what a tech's page allows, in four columns 0x64 apart from 0x85 (0x004d1fb8); and, a great wonder's, on the demographics' screen, eight to a row 0x21 apart from 0xe6 (0x004fda9e): 0xe6 + 7 * 0x21 the rightmost"
+
+["civilopedia_building_icon:s1"]
+lo = 0
+hi = 651
+why = "a row's top in its section's list (0x004d5ebe); its government's page's row, 0x263 under the heading font's baseline (0x004cfdb8, 0x004cfe46); the three rows of what a tech's page allows, 0x32 apart from 0x227, 0x28b the last (0x004d1fb8); and under one of the demographics' five cities, 0x7a apart from 0x64, a row 0x21 lower for each eight wonders (0x004fda9e), of which the tests draw up to sixteen (0x26d)"

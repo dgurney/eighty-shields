@@ -14,6 +14,7 @@
 //!   that entry links to what it requires: only the entries before it have made their links.
 //! - pedia-entry-memory: operator new's 0x130 bytes for a constructor; pedia-good-index and
 //!   pedia-building-index: a record of the world's.
+//! - pedia-icon-x, pedia-icon-y: where one of the game's calls draws the entry's small picture (icon_at).
 //! - pedia-window: the window a small picture is drawn on (the form, or an advisor's screen).
 
 use civ3_gen::args::{Kind, Val};
@@ -27,7 +28,7 @@ use civ3_gen_engine::{drawing, engine_menus, engine_surface_text};
 use civ3_gen_stubs::consts::FONT;
 use civ3_gen_stubs::files_stubs::FS_PTR;
 use civ3_gen_units::city_queries::PLAYER_SIZE;
-use civ3_gen_units::{get_i32, place as place_bytes, place_sparse};
+use civ3_gen_units::{get_i32, place as place_bytes, place_sparse, read32};
 use civ3_gen_world::cx::Cx;
 use civ3_gen_world::files::one_file;
 
@@ -81,9 +82,50 @@ const KEYS: [&str; 4] = ["Iron", "Republic", "Temple", "Warrior"];
 /// What the kinds after the entry need of the world.
 #[derive(Clone)]
 struct Pedia {
+    class: i64,
     goods: i64,
     buildings: i64,
     form: i64,
+    // The heading font's baseline, which the pages lay their links out by.
+    baseline: i64,
+}
+
+/// The y of where the test draws the entry's small picture, which pedia-icon-x chose with its x.
+struct IconY(i64);
+
+/// Where the game draws a small picture of an entry of `class` (its slot 0x10's call sites, each a fixed
+/// layout's place):
+/// - a row of its section's list (0x004d5ebe, the list's row callback): the row's rectangle's left, the
+///   list's margin, 0 (list_part_live_defaults' 0x00cad4c0, only read, in a list of one column), and its
+///   top, down the list's 0x23a of height by its rows';
+/// - a tech's page, in the rows of what it allows (0x004d1fb8): four columns from 0x85, 0x64 apart, and
+///   three rows from 0x227, 0x32 apart;
+/// - a resource, on a building's and a worker job's page (0x004d0b8d, 0x004d438a: 0xae and 0x136) and on a
+///   unit type's (0x004d4fcb: its three, 0x1a3 / 4 apart from 0x8a), a line under the page's tech;
+/// - a building, on its government's page: alone at 0xf2 (0x004cfdb8), or one of a row spread over 0x17f
+///   from 0x21 (0x004cfe46); and a great wonder on the demographics' screen (0x004fda9e), eight to a row
+///   0x21 apart from 0xe6, under one of its five cities (0x7a apart).
+fn icon_at(cx: &mut Cx, class: i64, baseline: i64) -> (i64, i64) {
+    let row = |cx: &mut Cx| (0, cx.rng.randrange_to(0x23A));
+    let tech_row = |cx: &mut Cx| (0x85 + 0x64 * cx.rng.randrange_to(4), 0x227 + 0x32 * cx.rng.randrange_to(3));
+    let site = cx.rng.randrange_to(match class {
+        1 => 5,
+        5 => 5,
+        _ => 2,
+    });
+    match (class, site) {
+        (_, 0) => row(cx),
+        (_, 1) => tech_row(cx),
+        (1, 2) => (cx.rng.choice(&[0xAE, 0x136]), baseline + 0x21D + 0x4E),
+        (1, 3) => (cx.rng.choice(&[0xAE, 0x136]), baseline + 0x1DF + 0x5C),
+        (1, _) => (0x8A + 0x1A3 * cx.rng.randrange_to(3) / 4, baseline + 0x21C + 0x4E),
+        (_, 2) => (0xF2, baseline + 0x263),
+        (_, 3) => {
+            let n = cx.rng.randrange(2, 0x30);
+            (0x21 + 0x17F / (n - 1) * cx.rng.randrange_to(n), baseline + 0x263)
+        }
+        _ => (0xE6 + 0x21 * cx.rng.randrange_to(8), 0x64 + 0x7A * cx.rng.randrange_to(5) + 0x21 * cx.rng.randrange_to(2)),
+    }
 }
 
 /// A record's entry as the Civilopedia's reading leaves one: a vtable whose slots the pages and the links
@@ -486,7 +528,9 @@ fn world(cx: &mut Cx, class: i64, linking: bool) -> R<i64> {
     let pictures = place(cx, 0x2C * techs)?;
     cx.st.write32(cx.places["tech_icons"], pictures);
     art(cx)?;
-    cx.ctx.set(Pedia { goods, buildings, form });
+    let heading = read32(cx.st, form + F_FONTS + 8);
+    let baseline = read32(cx.st, heading + 0x10);
+    cx.ctx.set(Pedia { class, goods, buildings, form, baseline });
     Ok(addresses[chosen as usize])
 }
 
@@ -515,6 +559,13 @@ fn value(cx: &mut Cx, base: &str, _edge: Option<usize>) -> R<Val> {
             let n = pedia(cx)?.buildings;
             int(cx.rng.randrange_to(n))
         }
+        "pedia-icon-x" => {
+            let p = pedia(cx)?;
+            let (x, y) = icon_at(cx, p.class, p.baseline);
+            cx.ctx.set(IconY(y));
+            int(x)
+        }
+        "pedia-icon-y" => int(cx.ctx.get::<IconY>().expect("a pedia-icon-y needs a pedia-icon-x before it").0),
         "pedia-window" => {
             let form = pedia(cx)?.form;
             int(if cx.rng.random() < 0.5 { form } else { place(cx, 0x574)? })
@@ -539,6 +590,8 @@ pub fn module() -> Module {
         kind("pedia-entry-memory", 1, &guests).wide(),
         KindDecl::new("pedia-good-index", 1),
         KindDecl::new("pedia-building-index", 1),
+        KindDecl::new("pedia-icon-x", 1),
+        KindDecl::new("pedia-icon-y", 1),
         KindDecl::new("pedia-window", 1),
     ];
     common::module("pedia_records", kinds, |cx, k: &Kind, edge| {
