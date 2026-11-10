@@ -131,13 +131,7 @@ void ranges_call(const char* name, const rc::Cpu& c);
 
 namespace civ3::shadow {
 
-namespace {
-
-namespace fs = std::filesystem;
-
-constexpr uint32_t page = 0x1000;
-constexpr uint32_t shown_ranges = 8, shown_bytes = 16, shown_files = 8;
-
+// A shadowed function's calls and how their comparisons went.
 struct Counts {
 	uint64_t same = 0, known = 0, differ = 0, unfinished = 0, crashed = 0;
 	double longest_ms = 0;
@@ -145,6 +139,13 @@ struct Counts {
 	const rc::ShadowDesc* desc = nullptr;
 	uint64_t compared() const { return same + known + differ + unfinished + crashed; }
 };
+
+namespace {
+
+namespace fs = std::filesystem;
+
+constexpr uint32_t page = 0x1000;
+constexpr uint32_t shown_ranges = 8, shown_bytes = 16, shown_files = 8;
 
 // What the copy leaves in the memory it shares with the game: this, then the
 // addresses of its compared pages, their bytes, the screen's pixels and the
@@ -1190,7 +1191,7 @@ void run(rc::Cpu& c, Site& site, const char* name, rc::HostFn hand_written) {
 		hand_written(c);
 		return;
 	}
-	Counts& n = *static_cast<Counts*>(site.entry);
+	Counts& n = *site.entry;
 	const uint64_t call = n.all++;
 	if (!chosen(n, call)) {
 		hand_written(c);

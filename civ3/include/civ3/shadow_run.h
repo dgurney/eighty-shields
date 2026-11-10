@@ -6,11 +6,13 @@
 
 namespace civ3::shadow {
 
+struct Counts;
+
 // What the check has made of a function, for its calls to find without a
 // look-up by name: set at its first call.
 struct Site {
 	bool resolved = false;
-	void* entry = nullptr; // null where it is not shadowed
+	Counts* entry = nullptr; // null where it is not shadowed
 };
 
 void run(::rc::Cpu& c, Site& site, const char* name, ::rc::HostFn hand_written);
