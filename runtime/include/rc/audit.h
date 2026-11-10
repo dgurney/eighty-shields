@@ -163,14 +163,20 @@ extern bool detail;
 // What the inline hooks need of the thread, apart from Thread as insn_ip
 // is: the stack bytes a write clears the kind of itself, [lo, lo + span)
 // (none, and every address only goes by the shadow, before attach or while
-// a watch is set without a log), whether the writes there go to the audit
-// instead (with a log), live_lo, below which no byte of the stack is live,
-// and the esp below which freed_by kills inline, lo + kill_span (none with a
-// log, which gives each byte its death, or before attach).
+// a watch is set without a log), whether the audit keeps the detail of
+// those writes (with a log), live_lo, below which no byte of the stack is
+// live, and the esp below which freed_by kills inline, lo + kill_span (none
+// before attach). With a log, the stack's last 7 bytes have slow_write, so
+// that every write from below lo + span is all in the stack and every other
+// write to the stack is seen by write_hook; and the detail's arrays are here
+// for the inline writes (wrote, null while a watch is set, whose test
+// write_own makes) and kills (death).
 struct Fast {
 	uint32_t lo = 0, span = 0, live_lo = 0xFFFFFFFF;
 	bool detail = false;
 	uint32_t kill_span = 0;
+	uint64_t* wrote = nullptr;
+	uint32_t* death = nullptr;
 };
 // The most that freed_by takes esp to rise by.
 inline constexpr uint32_t max_freed_by = 32;
@@ -275,7 +281,23 @@ template <uint32_t n, class Ip> RC_AUDIT_INLINE void write_n_by(uint32_t a, Ip i
 		Fast& f = fast;
 		if (a - f.lo < f.span) {
 			if (f.detail) [[unlikely]] {
-				write_own<n>(a, ip());
+				// The writer and the frame: the same record for each byte, so
+				// stored as pairs, which the compilers make one vector store.
+				uint64_t* w = f.wrote;
+				if (!w) [[unlikely]] {
+					write_own<n>(a, ip());
+					return;
+				}
+				std::memset(shadow + a, 0, n);
+				const uint64_t r = ip() | uint64_t{t->frame_esp} << 32;
+				w += a - f.lo;
+				if constexpr (n == 1) {
+					*w = r;
+				} else {
+					const uint64_t pair[2] = {r, r};
+					for (uint32_t k = 0; k < n; k += 2) std::memcpy(w + k, pair, 16);
+				}
+				if (a < f.live_lo) f.live_lo = a;
 				return;
 			}
 			std::memset(shadow + a, 0, n);
@@ -417,8 +439,16 @@ template <uint32_t n> RC_AUDIT_INLINE void freed_by(uint32_t esp, uint32_t ip) {
 	Fast& f = fast;
 	const uint32_t old = esp - n;
 	if (f.live_lo >= old && old - f.lo < f.kill_span) [[likely]] {
-		// As kill does it: a stale byte that dies keeps its source.
+		// As kill does it: a byte that was not dead dies at ip; a stale byte
+		// that dies keeps its source.
 		uint8_t* p = shadow + old;
+		if (uint32_t* d = f.death) [[unlikely]] {
+			d += old - f.lo;
+			for (uint32_t k = 0; k < n; ++k) {
+				const uint32_t was = 0u - ((p[k] & stack_dead) != 0);
+				d[k] = (d[k] & was) | (ip & ~was);
+			}
+		}
 		const auto die = [&]<class W>(W, uint32_t k) {
 			constexpr W stale_w = static_cast<W>(stack_stale * 0x0101010101010101ull);
 			constexpr W dead_w = static_cast<W>(stack_dead * 0x0101010101010101ull);

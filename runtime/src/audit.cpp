@@ -504,8 +504,17 @@ void attach(uint32_t lo, uint32_t size) {
 	}
 	t = s;
 	insn_ip = 0;
-	// An 8-byte write from below lo + span is in the stack.
-	fast = {lo, detail ? size : watching ? 0 : size - 7, lo + size, detail, detail ? 0 : size - max_freed_by};
+	// An 8-byte write from below lo + span is in the stack. With a log, one
+	// from above it goes to write_hook (Fast).
+	if (detail)
+		for (uint32_t a = lo + size - 7; a < lo + size; ++a) shadow[a] |= slow_write;
+	fast = {lo,
+	        detail || !watching ? size - 7 : 0,
+	        lo + size,
+	        detail,
+	        size - max_freed_by,
+	        detail && !watching ? s->wrote.data() : nullptr,
+	        detail ? s->death.data() : nullptr};
 }
 
 void detach() {
@@ -521,6 +530,9 @@ void detach() {
 		delete m;
 		t_memo = nullptr;
 	}
+	if (Thread* s = t; s && detail)
+		for (uint32_t a = s->lo + s->size - 7; a < s->lo + s->size; ++a)
+			if (std::find(std::begin(watched), std::end(watched), a) == std::end(watched)) shadow[a] &= ~slow_write;
 	delete t;
 	t = nullptr;
 	fast = {};
