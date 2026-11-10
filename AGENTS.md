@@ -107,8 +107,8 @@ without a long run.
 ### Running tests
 
 - **One heavy run at a time.** Every tester run, filtered too, and everything that
-  plays the game's sessions (`civ3-tester golden`, `stack-audit.sh` and their
-  callers) takes one lock (`tools/tester/crates/golden/src/heavy.rs`,
+  plays the game's sessions (`civ3-tester golden`, `stack-audit.sh`,
+  `stack-bisect.sh` and their callers) takes one lock (`tools/tester/crates/golden/src/heavy.rs`,
   `tools/tests/heavy.sh`), uses every CPU (`CIV3R_JOBS`) at nice 19, and makes the next
   run wait. Don't work around the lock, and don't start heavy work detached from your
   session (`setsid`, `nohup`, `systemd-run`).
