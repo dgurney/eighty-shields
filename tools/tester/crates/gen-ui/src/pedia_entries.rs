@@ -13,7 +13,8 @@
 //! - pedia-new-terrain, pedia-new-job: the memory of an entry to construct, in the same world;
 //!   pedia-terrain-index, pedia-terrain-made, pedia-job-index, pedia-job-made: what the Civilopedia's reading
 //!   constructs one with: a record's index, or the three terrains and the one job past them, made up.
-//! - pedia-box-x, pedia-box-y, pedia-box-window: where a small picture is drawn, on the Civilopedia.
+//! - pedia-box-x, pedia-box-y, pedia-box-window: where the game draws the entry's small picture: in a row of a
+//!   section's list, on the list's window, or on the Civilopedia's page that shows it as a link.
 
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::state::Sparse;
@@ -486,7 +487,6 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
                 cx.st.write(coast + 0x4C, &words(&bonuses));
                 let (defence, movement) = (cx.rng.choice(&[-101, -100, 1000, 1001]), cx.rng.choice(&[-1, 0, 1000, 1001]));
                 cx.st.write(coast + 0x58, &words(&[defence, movement]));
-                reached_bytes(cx, coast + 0x4C, "terrain_read (0x005e9300) reads a terrain's three bonuses, its defence and its movement cost from the file as one group, unchecked; only the constructor clamps its own zeros", 0x14);
             }
             int(index)
         }
@@ -497,11 +497,64 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             int(if made { JOBS } else { cx.rng.randrange_to(JOBS) })
         }
         "pedia-terrain-made" | "pedia-job-made" => int(i64::from(cx.ctx.get::<Made>().expect("an index before it").0)),
-        "pedia-box-x" => int(cx.rng.choice(&[0x7D, 0x16E, 0xF5, 0x85, 0x36])),
-        "pedia-box-y" => int(cx.rng.choice(&[0x162, 0x227, 0x77, 0x1DF])),
-        "pedia-box-window" => int(pedia(cx)),
+        "pedia-box-x" => {
+            let spot = spot(cx)?;
+            cx.ctx.set(spot);
+            int(spot.x)
+        }
+        "pedia-box-y" => int(cx.ctx.get::<Spot>().expect("a pedia-box-x before it").y),
+        "pedia-box-window" => int(cx.ctx.get::<Spot>().expect("a pedia-box-x before it").window),
         _ => panic!("pedia_entries: no kind {base}"),
     }
+}
+
+/// Where an entry's small picture is drawn, and on which window.
+#[derive(Clone, Copy)]
+struct Spot {
+    x: i64,
+    y: i64,
+    window: i64,
+}
+
+/// A place the game draws the small picture of the entry under test at, by its class.
+fn spot(cx: &mut Cx) -> R<Spot> {
+    let form = pedia(cx);
+    // A terrain's and a worker job's are pictures of files that the install has, so their read (pcx_read,
+    // its 0) succeeds far more often than the queue's results have a 0: the fourth result at most, after
+    // the display's depth (0x004d3a1d), the box's fill and the surface's making.
+    if cx.ctx.function != "civilopedia_tech_icon" && cx.rng.random() < 0.5 {
+        let depth = cx.rng.choice(&[0, 1, 1, 2]);
+        cx.ctx.first_results = vec![depth, 0, 0, 0];
+    }
+    // A row of a section's list (civilopedia_section_draw_row, 0x004d5ebe, which the list's row draws
+    // through, 0x00423ed7): on the list's own window, at the row's left, the list's margin, which the
+    // section's page makes 0 (0x004d64af), and its top, 0x26 (0x004d64f2) for each of the rows above it, of
+    // the 0xf that the list's 0x23a hold (0x004d63a2).
+    let listed = cx.ctx.function == "civilopedia_terrain_icon" || cx.rng.random() < 0.4;
+    if listed {
+        let window = place(cx, 0x574)?;
+        return Ok(Spot { x: 0, y: 0x26 * cx.rng.randrange_to(0xF), window });
+    }
+    // A terrain's is in no page: nothing its record requires makes an entry allow it, and no page links to
+    // a terrain. A worker job's is in a row of what a tech allows (0x004d1fb8): up to four across, 0x64
+    // apart from 0x85, in one of three rows, 0x32 apart from 0x227.
+    if cx.ctx.function == "civilopedia_worker_job_icon" {
+        let (across, down) = (cx.rng.randrange_to(4), cx.rng.randrange_to(3));
+        if across > 1 {
+            reached(cx, "s0", "civilopedia_tech_page lays the worker jobs that a tech allows four to a row, 0x64 apart from 0x85 (0x004d1fb8, 0x004d200d): every job whose record requires the tech, which the scenario's file gives each job; the games' techs allowed two at most");
+        }
+        return Ok(Spot { x: 0x85 + 0x64 * across, y: 0x227 + 0x32 * down, window: form });
+    }
+    // A tech's: itself on its page (0x004d1ca8); one of up to four that a tech requires (0x004d1a62) or
+    // allows (0x004d1be2), down the box of as many; or the tech a worker job requires, under its heading
+    // (0x004d41d9), a line of the heading's font below 0x1df.
+    const TOPS: [&[i64]; 4] = [&[0x1C8], &[0x1AE, 0x1E2], &[0x195, 0x1C8, 0x1FA], &[0x17B, 0x1AE, 0x1E2, 0x216]];
+    let tops = cx.rng.choice(&TOPS);
+    let top = cx.rng.choice(tops) - 0x66;
+    let heading_font = common::word(cx, form + FONTS + 8);
+    let baseline = common::signed(cx, heading_font + 0x10);
+    let (x, y) = cx.rng.choice(&[(0xF5, 0x162), (0x7D, top), (0x16E, top), (0xF2, baseline + 0x1DF)]);
+    Ok(Spot { x, y, window: form })
 }
 
 /// Whether the entry to construct is made up.

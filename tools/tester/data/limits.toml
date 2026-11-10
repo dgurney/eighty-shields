@@ -566,47 +566,48 @@ lo = 0
 hi = 100
 why = "biq_building_init clamps it to 0..100, the editor's limits (civ3/game/biq/building.cpp)"
 
-# TERR, the terrains: the constructor's clamps (civ3/game/biq/terrain.cpp, terrain_construct).
+# TERR, the terrains: terrain_read (0x005e9300, civ3/game/biq/terrain.cpp) takes these from the file as they
+# are; the constructor's clamps are of its own zeros.
 
 ["scenario.terrains[]|irrigation_bonus"]
-lo = 0
-hi = 25
-why = "terrain_construct clamps it to 0..25 (civ3/game/biq/terrain.cpp)"
+lo = -2147483648
+hi = 2147483647
+why = "an int32 of the TERR record, which terrain_read (0x005e9300) reads unchecked, a terrain's three bonuses, its defence and its movement cost as one group; the install's files are a sample of it"
 
 ["scenario.terrains[]|mining_bonus"]
-lo = 0
-hi = 25
-why = "terrain_construct clamps it to 0..25 (civ3/game/biq/terrain.cpp)"
+lo = -2147483648
+hi = 2147483647
+why = "an int32 of the TERR record, which terrain_read (0x005e9300) reads unchecked, a terrain's three bonuses, its defence and its movement cost as one group; the install's files are a sample of it"
 
 ["scenario.terrains[]|road_bonus"]
-lo = 0
-hi = 25
-why = "terrain_construct clamps it to 0..25 (civ3/game/biq/terrain.cpp)"
+lo = -2147483648
+hi = 2147483647
+why = "an int32 of the TERR record, which terrain_read (0x005e9300) reads unchecked, a terrain's three bonuses, its defence and its movement cost as one group; the install's files are a sample of it"
 
 ["scenario.terrains[]|defence_bonus"]
-lo = -100
-hi = 1000
-why = "terrain_construct clamps it to -100..1000 (civ3/game/biq/terrain.cpp)"
+lo = -2147483648
+hi = 2147483647
+why = "an int32 of the TERR record, which terrain_read (0x005e9300) reads unchecked, a terrain's three bonuses, its defence and its movement cost as one group; the install's files are a sample of it"
 
 ["scenario.terrains[]|movement_cost"]
-lo = 0
-hi = 1000
-why = "terrain_construct clamps it to 0..1000 (civ3/game/biq/terrain.cpp)"
+lo = -2147483648
+hi = 2147483647
+why = "an int32 of the TERR record, which terrain_read (0x005e9300) reads unchecked, a terrain's three bonuses, its defence and its movement cost as one group; the install's files are a sample of it"
 
 ["scenario.terrains[]|food"]
-lo = 0
-hi = 25
-why = "terrain_construct clamps it to 0..25 (civ3/game/biq/terrain.cpp)"
+lo = -2147483648
+hi = 2147483647
+why = "an int32 of the TERR record, which terrain_read (0x005e9300) reads unchecked, a terrain's three yields as one field of 12 bytes; the install's files are a sample of it"
 
 ["scenario.terrains[]|shields"]
-lo = 0
-hi = 25
-why = "terrain_construct clamps it to 0..25 (civ3/game/biq/terrain.cpp)"
+lo = -2147483648
+hi = 2147483647
+why = "an int32 of the TERR record, which terrain_read (0x005e9300) reads unchecked, a terrain's three yields as one field of 12 bytes; the install's files are a sample of it"
 
 ["scenario.terrains[]|commerce"]
-lo = 0
-hi = 25
-why = "terrain_construct clamps it to 0..25 (civ3/game/biq/terrain.cpp)"
+lo = -2147483648
+hi = 2147483647
+why = "an int32 of the TERR record, which terrain_read (0x005e9300) reads unchecked, a terrain's three yields as one field of 12 bytes; the install's files are a sample of it"
 
 # DIFF, the difficulties: the 2.06 fix-up clamps these to 0..100 (civ3/game/biq/sections.cpp, read_difficulties).
 
