@@ -15,7 +15,8 @@
 //! Each state is a script of calls that a driver runs: the reader's constructor, open, read_line and
 //! close, the global reader's thunks, the search path's find and fopen, the mapped file's constructor,
 //! destructor, open, create and close, and writes of dwords between them. After each call it notes the
-//! result (but the mapped file's close's and destructor's, which no caller reads) and hashes of the
+//! result (as much of eax as its `returns` gives: none of the mapped file's close's and destructor's,
+//! which no caller reads) and hashes of the
 //! object the call worked on and of the reader's line; a read_all reads lines until read_line returns
 //! null. The states are:
 //! - every text file of the installs, with their scenarios', each content once, each a test of its
@@ -154,15 +155,12 @@ const CALLS: [(i64, &str, i64, bool); 17] = [
 ];
 const REPEATS: [i64; 2] = [OP_READ_ALL, OP_GREAD_ALL];
 const READS: [i64; 5] = [OP_READ, OP_READ_ALL, OP_GREAD, OP_GREAD_ALL, OP_GPOOL];
-// The operations whose result no caller reads, which the driver does not note: the
-// mapped file's close and destructor, whose originals leave 1 or 0, or without a file -1.
-const UNREAD: [i64; 2] = [OP_MCLOSE, OP_MDESTRUCT];
 
 /// The driver at label `name`: it runs the script at SCRIPT, calling targets[fn] for the operations, and
 /// notes each call (TEXT_note) with its index, its result, the hashes of the operation's two areas
 /// (TEXT_hash) and of the ecx and edx it returned with the bits kept[fn], what the function keeps of them.
 /// It returns the number of operations.
-fn driver(name: &str, targets: &HashMap<&str, String>, kept: &HashMap<&str, (i64, i64)>) -> Snip {
+fn driver(name: &str, targets: &HashMap<&str, String>, kept: &HashMap<&str, (i64, i64, i64)>) -> Snip {
     let mut d = lines![
         format!("{name}:"),
         "push ebx",
@@ -199,9 +197,6 @@ fn driver(name: &str, targets: &HashMap<&str, String>, kept: &HashMap<&str, (i64
         mask_lines(&mut d, kept[f]);
         if cdecl && nargs != 0 {
             d.push(format!("add esp, {}", 4 * nargs));
-        }
-        if UNREAD.contains(&op) {
-            d.push("xor eax, eax".to_owned());
         }
         d.push("jmp 17f".to_owned());
         d.push(format!("{}:", 100 + op));
@@ -980,7 +975,7 @@ fn text_tests(core: &mut Gen) -> Vec<Test> {
     let helpers = [core.guest("TEXT_note", &g(6, l(&["ret"]))), core.guest("TEXT_hash", &g(2, hash_guest_body()).unrecorded())];
 
     // The bits of ecx and edx that each driven function keeps.
-    let kept: HashMap<&str, (i64, i64)> = DRIVEN.iter().map(|n| (*n, kept_bits(&by_name[*n]))).collect();
+    let kept: HashMap<&str, (i64, i64, i64)> = DRIVEN.iter().map(|n| (*n, kept_bits(&by_name[*n]))).collect();
     let mut own_copies: Vec<Snip> = Vec::new();
     for (n, va) in DRIVEN.iter().zip(&vas) {
         let s = copy_snippet(EXE, *va, &core.infos[va], &format!("X_{n}"), "O").share();

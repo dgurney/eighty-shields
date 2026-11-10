@@ -433,7 +433,7 @@ pub fn contribution() -> Contribution {
 /// The driver at label `name`: it runs the script at SCRIPT, calling targets[fn] for the operations, and
 /// notes each call (PCX_note) with its index, hashes of the operation's two areas (PCX_hash) and eax, ecx and
 /// edx on return, of ecx and edx the bits kept[fn]. It returns the number of operations.
-fn driver(name: &str, targets: &HashMap<&str, String>, kept: &HashMap<&str, (i64, i64)>) -> Snip {
+fn driver(name: &str, targets: &HashMap<&str, String>, kept: &HashMap<&str, (i64, i64, i64)>) -> Snip {
     let mut d = lines![
         format!("{name}:"),
         "push ebx",
@@ -1171,7 +1171,7 @@ fn pcx_tests(core: &mut Gen) -> Vec<Test> {
         own_copies.push(s);
     }
     // The bits of ecx and edx that each function keeps.
-    let kept: HashMap<&str, (i64, i64)> = NAMES.iter().map(|n| (*n, kept_bits(&by_name[*n]))).collect();
+    let kept: HashMap<&str, (i64, i64, i64)> = NAMES.iter().map(|n| (*n, kept_bits(&by_name[*n]))).collect();
     let hand: HashMap<&str, String> = NAMES.iter().zip(&own_copies).map(|(n, s)| (*n, s.name.clone())).collect();
     let rec: HashMap<&str, String> = NAMES.iter().zip(&vas).map(|(n, va)| (*n, core.root_copy(*va).name.clone())).collect();
     let sides = [("hand-written", driver("PCX_drive_hand_written", &hand, &kept), own_copies), ("recompiled", driver("PCX_drive_recompiled", &rec, &kept), Vec::new())];

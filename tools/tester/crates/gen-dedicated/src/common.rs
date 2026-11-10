@@ -95,16 +95,26 @@ pub fn hash_guest_body() -> Vec<String> {
     out
 }
 
-/// The bits of ecx and edx that a function keeps: all with `frame`, else the parts of its
-/// `keeps`.
-pub fn kept_bits(ov: &Override) -> (i64, i64) {
-    let parts = if ov.frame { registers::ALL } else { registers::parse(&ov.keeps_registers) };
-    (registers::part_bits(parts >> 3 & 7) as i64, registers::part_bits(parts >> 6 & 7) as i64)
+/// The bits of eax, ecx and edx that a function leaves for its callers: all with `frame`,
+/// else of eax its result (`returns`: none of it for none, al or ax), and of ecx and edx the
+/// parts of its `keeps`.
+pub fn kept_bits(ov: &Override) -> (i64, i64, i64) {
+    if ov.frame {
+        return (M32, M32, M32);
+    }
+    let eax = match ov.returns.as_str() {
+        "none" | "st0" => 0,
+        "al" => 0xFF,
+        "ax" => 0xFFFF,
+        _ => M32,
+    };
+    let parts = registers::parse(&ov.keeps_registers);
+    (eax, registers::part_bits(parts >> 3 & 7) as i64, registers::part_bits(parts >> 6 & 7) as i64)
 }
 
 /// The `and`s of the registers a driver masks after a call.
-pub fn mask_lines(out: &mut Vec<String>, kept: (i64, i64)) {
-    for (r, m) in [("ecx", kept.0), ("edx", kept.1)] {
+pub fn mask_lines(out: &mut Vec<String>, kept: (i64, i64, i64)) {
+    for (r, m) in [("eax", kept.0), ("ecx", kept.1), ("edx", kept.2)] {
         if m != M32 {
             out.push(format!("and {r}, {m:#x}"));
         }

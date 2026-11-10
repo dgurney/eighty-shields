@@ -12742,6 +12742,7 @@ level = "native"
 [mapped_file_close]
 address = 0x0062b0c0
 test = "text"
+returns = "none"
 level = "native"
 
 [mapped_file_create]
@@ -13252,6 +13253,7 @@ globals = { jgl = "drawing-jgl" }
 [mapped_file_destruct]
 address = 0x0062aed0
 test = "text"
+returns = "none"
 level = "native"
 
 # A heap one's, which the FLC deletes after closing it.

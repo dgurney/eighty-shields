@@ -814,11 +814,11 @@ fn dcl_tests(core: &mut Gen) -> Vec<Test> {
         groups.push((Fun::Implode, name, Arc::new(vec![case])));
     }
 
-    // ecx and edx as the suite compares them: all of them with `frame`, else the parts
-    // each function's `keeps` lists.
+    // eax, ecx and edx as the suite compares them: all of them with `frame`, else the
+    // result and the parts each function's `keeps` lists.
     let masks = |fun: Fun| -> Masks {
-        let (a, b) = kept_bits(&by_name[fun.name()]);
-        [(ECX as i64, a), (EDX as i64, b)].into_iter().filter(|(_, m)| *m != M32).collect()
+        let (r, a, b) = kept_bits(&by_name[fun.name()]);
+        [(EAX as i64, r), (ECX as i64, a), (EDX as i64, b)].into_iter().filter(|(_, m)| *m != M32).collect()
     };
     let init = globals_init(init.items);
     let mut tests = Vec::new();

@@ -1023,8 +1023,8 @@ first block and the file system.
 Some functions have a test of their own instead of states of their arguments (`test = "..."` in `overrides.toml`,
 `crates/gen-dedicated/`, `crates/gen-core/src/heap.rs`), because random states of one call's arguments would not make
 what they work on. They use the BIG region (`harness::BIG`, 16 MiB, for their worlds), and most run a script of calls
-through a driver in the guest, which notes after each call what its results are, the parts of ecx and edx that the function's
-`keeps` lists, and hashes of what it worked on. Their files are those under the `--corpus` paths (by default the game,
+through a driver in the guest, which notes after each call what its results are (as much of eax as its `returns` gives),
+the parts of ecx and edx that the function's `keeps` lists, and hashes of what it worked on. Their files are those under the `--corpus` paths (by default the game,
 the checkout's `game_gog/` and the saves in its root), each content once. Each module's comment lists its edge cases.
 
 - `dcl` (`civ3/dcl/dcl.cpp`, `dcl.rs`): implode and explode stream their data through callbacks, which random states

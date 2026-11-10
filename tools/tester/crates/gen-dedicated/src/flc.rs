@@ -540,7 +540,7 @@ pub fn contribution() -> Contribution {
 /// operations, and notes each call (FLC_note) with its index, its result and a hash of the
 /// operation's object (FLC_hash). Of ecx and edx, which the last call's go on to the end, it keeps
 /// the bits kept[fn]. It returns the number of operations.
-fn driver(name: &str, targets: &HashMap<&str, String>, kept: &HashMap<&str, (i64, i64)>) -> Snip {
+fn driver(name: &str, targets: &HashMap<&str, String>, kept: &HashMap<&str, (i64, i64, i64)>) -> Snip {
     let mut l = lines![
         format!("{name}:"),
         "push ebx",
@@ -923,7 +923,7 @@ fn flc_tests(core: &mut Gen) -> Vec<Test> {
     let helpers = [core.guest("FLC_note", &g(3, l(&["ret"]))), core.guest("FLC_hash", &g(2, hash_guest_body()).unrecorded())];
 
     // The bits of ecx and edx that each driven function keeps.
-    let kept: HashMap<&str, (i64, i64)> = DRIVEN.iter().map(|n| (*n, kept_bits(&by_name[*n]))).collect();
+    let kept: HashMap<&str, (i64, i64, i64)> = DRIVEN.iter().map(|n| (*n, kept_bits(&by_name[*n]))).collect();
     let mut own_copies: Vec<Snip> = Vec::new();
     for (n, va) in DRIVEN.iter().zip(&vas) {
         let s = copy_snippet(EXE, *va, &core.infos[va], &format!("F_{n}"), "O").share();
