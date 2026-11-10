@@ -927,6 +927,17 @@ void pop(uint32_t esp, uint32_t parts) {
 	rescan(*s);
 }
 
+uint32_t pop_stale(Thread& s, uint32_t esp, uint32_t parts, uint32_t ip) {
+	if (esp - s.lo >= s.size - 3) return 0;
+	// The pop's write, as insn tells it (no reads, no keep).
+	if (s.suspect & parts) wrote_suspect(s, parts);
+	s.own |= parts;
+	s.reg_used &= ~parts;
+	for (uint32_t m = parts; m; m &= m - 1) s.reg_writer[__builtin_ctz(m)] = ip;
+	pop(esp, parts);
+	return parts;
+}
+
 void heap_read(Thread& s, uint32_t a, uint32_t n, bool host, uint32_t reader) {
 	const Frame& f = top(s);
 	const uint32_t caller = s.frames.empty() ? 0 : raw32(f.entry_esp);

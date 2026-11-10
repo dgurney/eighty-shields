@@ -553,10 +553,11 @@ pub struct FunctionLifter<'a> {
     pub warnings: Vec<String>,
     ip: u32,
     framed: bool,
-    /// The stack audit's run (audit_insn): the parts it has written and not
-    /// yet told, and the last instruction that wrote each.
+    /// The stack audit's register parts that are surely in the body's
+    /// `apend` (audit_insn): those the block has written since the last
+    /// flush; and whether apend is surely 0, after a flush in the block.
     pending: u32,
-    writers: [u32; 9],
+    flushed: bool,
 }
 
 impl<'a> FunctionLifter<'a> {
@@ -578,7 +579,7 @@ impl<'a> FunctionLifter<'a> {
             ip: 0,
             framed: false,
             pending: 0,
-            writers: [0; 9],
+            flushed: false,
         }
     }
 
@@ -966,13 +967,22 @@ impl<'a> FunctionLifter<'a> {
             // A body that a resume enters again keeps its call's scope, in the
             // wrapper below; the frames the resume left are dead. Before the
             // resume points' switch, which jumps past it.
+            // The audit's register state that the body holds (audit_insn), after
+            // the scope, which changes it, and before the resume points' switch:
+            // a resume enters with nothing pending.
+            let locals = "    rc::audit::Thread* const ats = rc::audit::t; \
+                          uint32_t asus = rc::audit::suspect_of(ats), apend = 0; \
+                          uint32_t aw[9] = {}; (void)asus; (void)aw;";
             hdr.insert(
                 3,
-                if framed {
-                    "    rc::audit::freed(c.esp);".to_string()
-                } else {
-                    audit_scope.clone()
-                },
+                format!(
+                    "{}\n{locals}",
+                    if framed {
+                        "    rc::audit::freed(c.esp);".to_string()
+                    } else {
+                        audit_scope.clone()
+                    }
+                ),
             );
         }
         // A framed function counts its calls in its wrapper, which a resume
@@ -994,6 +1004,7 @@ impl<'a> FunctionLifter<'a> {
             self.fl.reset();
             self.tmp = 0;
             self.pending = 0;
+            self.flushed = false;
             if let Err(LiftError(msg)) = self.lift_block(idx, b, next) {
                 let at = if self.ip != 0 { self.ip } else { va };
                 self.w("RC_SYNC_OUT;");
@@ -1106,8 +1117,13 @@ impl<'a> FunctionLifter<'a> {
             // Those lift their last instruction with lift_insn.
             return self.lift_terminator_body(idx, b, ins, next);
         }
-        self.audit_insn(ins, matches!(b.kind, Kind::Jmp | Kind::Jcc));
-        self.audit_flush();
+        let local = matches!(b.kind, Kind::Jmp | Kind::Jcc);
+        self.audit_insn(ins, local);
+        if !local {
+            // A return, or a jump out of the function: what the body holds
+            // goes to the thread first (audit_insn).
+            self.audit_flush();
+        }
         let start = self.out.len();
         let r = self.lift_terminator_body(idx, b, ins, next);
         self.audit_at(start);
@@ -1143,7 +1159,9 @@ impl<'a> FunctionLifter<'a> {
                     return Ok(());
                 }
                 self.lift_insn(ins)?;
-                self.audit_flush();
+                if k != Kind::Fall {
+                    self.audit_flush();
+                }
                 match k {
                     Kind::Fall => {
                         self.end_block_flags(idx);
@@ -1361,17 +1379,24 @@ impl<'a> FunctionLifter<'a> {
     /// each hook that needs it, the accesses too (audit_accesses), but for
     /// those of guest.h's helpers (audit_at).
     ///
-    /// The instructions of a block form runs (rc::audit::reads): from the
-    /// block's start, or the last call, return, pop of eax, ecx or edx, or
-    /// instruction that changes bit by bit a part the run has not written,
-    /// to the next. A run's part that it has written is the frame's own,
-    /// which only the run's writes change: an instruction tells the audit
-    /// only its reads of the other parts, and the audit learns the run's
-    /// writes at its end (audit_flush), before the hooks that look at the
-    /// writes (a call's, a return's and Scope's, pop's). A pop of eax, ecx or
-    /// edx, which rc::audit::pop may leave to another writer, and a change
-    /// bit by bit, which leaves a part that another frame wrote as it was,
-    /// have insn.
+    /// The audit's register state that changes only at the hooks of calls,
+    /// returns, pops of eax, ecx and edx and the slow paths stays in the
+    /// body's locals in between (rc::audit::reads_in): `asus`, the thread's
+    /// suspect, loaded at the body's entry and after each of those; `apend`,
+    /// the parts the body has written since it last told the thread
+    /// (audit_flush); and `aw`, the last writer of each of those. A part in
+    /// apend is the frame's own, which only the frame's writes change: an
+    /// instruction tests only its reads of the other parts, and the thread
+    /// learns the writes before the hooks that look at them (a call's, a
+    /// return's and Scope's), which are the only ways out of the body but
+    /// traps, as a callee's exception or longjmp unwinds the body only from
+    /// a call. A resume enters the body again with nothing pending.
+    /// `pending` is what the lifter knows apend holds, which spares the tests
+    /// it would fold.
+    ///
+    /// A change bit by bit (`keep`) leaves a part that another frame wrote as
+    /// it was, which needs the thread's state: where a part of it may be such,
+    /// it is told with insn.
     fn audit_insn(&mut self, ins: &Insn, local: bool) {
         if !self.module.audit {
             return;
@@ -1395,41 +1420,47 @@ impl<'a> FunctionLifter<'a> {
         }
         let ip = hexu(ins.ip() as u64);
         let merges = mergeable(ins, rd) | mergeable(ins, rp);
-        let keep = kept(ins, rd, wr);
-        let pop = ins.mn() == M::Pop
-            && ins.i.op0_kind() == OK::Register
-            && matches!(ins.i.op0_register(), R::EAX | R::ECX | R::EDX);
-        let whole = pop || keep & !self.pending != 0;
-        if whole {
-            self.audit_flush();
-        }
-        // The parts above each register's low byte. One that the run has
-        // written is the frame's own, which rc::audit::poison passes over.
+        let keep = kept(ins, rd, wr) & !self.pending;
+        // The parts above each register's low byte. One in apend is the
+        // frame's own, which rc::audit::poison passes over.
         const POISONABLE: u32 = 0o666;
         if merges & POISONABLE & !self.pending != 0 {
             // The poison option's (rc/audit.h), before the instruction reads.
             self.w(&format!(
-                "rc::audit::poison({ip}, eax, ecx, edx, {merges:#x}, {:#x});",
-                self.pending
+                "rc::audit::poison({ip}, eax, ecx, edx, {merges:#x}, apend);"
             ));
         }
-        if whole {
-            self.w(&format!(
-                "rc::audit::insn({ip}, {rd:#x}, {rp:#x}, {wr:#x}, {keep:#x}, {merges:#x});"
-            ));
-            return;
-        }
-        let (rd, rp) = (rd & !self.pending, rp & !self.pending);
-        if rd | rp != 0 {
-            self.w(&format!(
-                "rc::audit::reads({ip}, {rd:#x}, {rp:#x}, {merges:#x}, {:#x});",
-                self.pending
+        let (r, p) = (rd & !self.pending, rp & !self.pending);
+        let mut fast = String::new();
+        if r | p != 0 {
+            fast.push_str(&format!(
+                "rc::audit::reads_in(ats, asus, apend, {ip}, {r:#x}, {p:#x}, {merges:#x});"
             ));
         }
-        self.pending |= wr;
-        for p in 0..9 {
-            if wr >> p & 1 != 0 {
-                self.writers[p] = ins.ip();
+        if wr != 0 {
+            fast.push_str(&format!(" apend |= {wr:#x};"));
+            for k in 0..9 {
+                if wr >> k & 1 != 0 {
+                    fast.push_str(&format!(" aw[{k}] = {ip};"));
+                }
+            }
+        }
+        let fast = fast.trim().to_string();
+        if keep != 0 {
+            // Where none of `keep` is another frame's, a write as any other.
+            let line = format!(
+                "if ({keep:#x} & ~apend & asus) [[unlikely]] {{ rc::audit::flush(ats, apend, asus, aw); \
+                 rc::audit::insn({ip}, {rd:#x}, {rp:#x}, {wr:#x}, {keep:#x}, {merges:#x}); \
+                 asus = rc::audit::suspect_of(ats); }} else {{ {fast} }}"
+            );
+            self.w(&line);
+        } else if !fast.is_empty() {
+            self.w(&fast);
+        }
+        if wr != 0 {
+            self.flushed = false;
+            if keep == 0 {
+                self.pending |= wr;
             }
         }
         if !next {
@@ -1438,23 +1469,15 @@ impl<'a> FunctionLifter<'a> {
         }
     }
 
-    /// The end of the stack audit's run (audit_insn): its writes.
+    /// What the body holds of the registers' writers goes to the thread
+    /// (audit_insn).
     fn audit_flush(&mut self) {
-        if !self.module.audit || self.pending == 0 {
+        if !self.module.audit || self.flushed {
             return;
         }
-        let mut line = format!(
-            "if (rc::audit::Thread* const aw = rc::audit::wrote({:#x})) {{",
-            self.pending
-        );
-        for p in 0..9 {
-            if self.pending >> p & 1 != 0 {
-                line.push_str(&format!(" aw->reg_writer[{p}] = {};", hexu(self.writers[p] as u64)));
-            }
-        }
-        line.push_str(" }");
-        self.w(&line);
+        self.w("rc::audit::flush(ats, apend, asus, aw);");
         self.pending = 0;
+        self.flushed = true;
     }
 
     /// Before the call at self.ip.
@@ -1483,8 +1506,9 @@ impl<'a> FunctionLifter<'a> {
         if !self.module.audit {
             return String::new();
         }
+        // The callee changed the thread's suspect (audit_insn).
         format!(
-            " rc::audit::returned({esp}, {}, {});",
+            " rc::audit::returned({esp}, {}, {}); asus = rc::audit::suspect_of(ats);",
             hexu(ins.ip() as u64),
             if host { "true" } else { "false" }
         )
@@ -1858,15 +1882,15 @@ impl<'a> FunctionLifter<'a> {
         let ea = self.load_ea(i)?;
         let value = self.rd(i, 0, bits, ea.as_deref())?;
         self.push_expr(&value, bits);
-        // The parts the audit's run has written are the frame's own, which
-        // rc::audit::pushed passes over (audit_insn).
+        // The parts in apend are the frame's own, which rc::audit::pushed
+        // passes over (audit_insn).
         let parts = register_mask(i.op_register(0)) & !self.pending;
         if self.module.audit
             && kind == OK::Register
             && matches!(i.op_register(0), R::EAX | R::ECX | R::EDX)
             && parts != 0
         {
-            self.w(&format!("rc::audit::push_reg(esp, {parts:#x});"));
+            self.w(&format!("rc::audit::push_in(asus, apend, esp, {parts:#x});"));
         }
         Ok(())
     }
@@ -1881,10 +1905,14 @@ impl<'a> FunctionLifter<'a> {
             && i.op_kind(0) == OK::Register
             && matches!(i.op_register(0), R::EAX | R::ECX | R::EDX)
         {
+            // After audit_insn has put the pop's write in apend.
             self.w(&format!(
-                "rc::audit::pop(esp, {:#x});",
-                register_mask(i.op_register(0))
+                "rc::audit::pop_in(ats, apend, asus, esp, {:#x}, {});",
+                register_mask(i.op_register(0)),
+                hexu(ins.ip() as u64)
             ));
+            // pop_in takes from apend what the slot leaves to another writer.
+            self.pending &= !register_mask(i.op_register(0));
         }
         let bits = self.op_bits(i, 0)?;
         let v = self.t("p");

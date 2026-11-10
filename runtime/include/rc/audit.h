@@ -319,24 +319,28 @@ inline void on_host_read(uint32_t a, uint32_t n) {
 // time to compile, and even its common case alone (a test and the stores of
 // an instruction that only writes) made them slower. The hooks that are
 // inlined are tests whose taken side is rare or a few stores (the accesses,
-// reads, wrote, freed_by), with what else they do out of line.
+// reads_in, flush, push_in, pop_in, freed_by), with what else they do out
+// of line.
 void insn(uint32_t ip, uint32_t rd, uint32_t rp, uint32_t wr, uint32_t keep, uint32_t merges);
 // Before an instruction that accesses memory through a helper of rc/guest.h
 // (insn_ip).
 inline void at(uint32_t ip) { insn_ip = ip; }
 
-// insn's work, split over a run of instructions with no call, return,
-// pop of eax, ecx or edx, or label between them (lift.rs, audit_insn), where
-// a part the run has written is the frame's own: an instruction tells only
-// its reads of the other parts (`pending` those the run has written so far,
-// which merged() takes as the frame's), and the run's writes are told once
-// at its end, before anything that looks at them. In the common case each
-// is a test, which the recompiled code makes without a call.
+// insn's work, split up for a recompiled body that holds in locals what of
+// the registers' state changes only at its calls, returns and pops (lift.rs,
+// audit_insn): `sus`, the thread's suspect as of its last load
+// (suspect_of); `pend`, the parts the body has written since it last told
+// the thread (flush), which are the frame's own; and `w`, the last writer of
+// each of those. An instruction tests only its reads of the other parts,
+// which merged() takes `pend` as the frame's for, and the writes are told
+// at flush, before anything that looks at them. In the common case each is
+// a test of locals, which the compiler folds where it knows `pend`.
+RC_AUDIT_INLINE uint32_t suspect_of(const Thread* s) { return s ? s->suspect : 0; }
 void reads_suspect(Thread& s, uint32_t ip, uint32_t rd, uint32_t rp, uint32_t merges, uint32_t pending);
-RC_AUDIT_INLINE void reads(uint32_t ip, uint32_t rd, uint32_t rp, uint32_t merges, uint32_t pending) {
-	Thread* s = t;
-	if (s && (rd | rp) & s->suspect) [[unlikely]]
-		reads_suspect(*s, ip, rd, rp, merges, pending);
+RC_AUDIT_INLINE void reads_in(Thread* s, uint32_t sus, uint32_t pend, uint32_t ip, uint32_t rd, uint32_t rp,
+                              uint32_t merges) {
+	if ((rd | rp) & ~pend & sus) [[unlikely]]
+		reads_suspect(*s, ip, rd & ~pend, rp & ~pend, merges, pend);
 }
 // What a write changes of a part that is suspect, wrote and insn the rest:
 // inlined, as the write of a part that a call left, the first after the
@@ -350,16 +354,21 @@ RC_AUDIT_INLINE void wrote_suspect(Thread& s, uint32_t parts) {
 	s.forever &= ~parts;
 	s.suspect &= ~parts;
 }
-// The run's writes of `parts`; the caller stores their writers, in the
-// thread it returns, if any.
-RC_AUDIT_INLINE Thread* wrote(uint32_t parts) {
-	Thread* s = t;
-	if (!s) return nullptr;
-	if (s->suspect & parts) [[unlikely]]
-		wrote_suspect(*s, parts);
-	s->own |= parts;
-	s->reg_used &= ~parts;
-	return s;
+// The body's writes of `pend`, with their writers, told to the thread, which
+// then has nothing pending; `sus` is its suspect afterwards. With no thread,
+// none of the hooks does anything.
+RC_AUDIT_INLINE void flush(Thread* s, uint32_t& pend, uint32_t& sus, const uint32_t (&w)[9]) {
+	if (!pend) return;
+	if (s) [[likely]] {
+		if (s->suspect & pend) [[unlikely]]
+			wrote_suspect(*s, pend);
+		s->own |= pend;
+		s->reg_used &= ~pend;
+		for (int k = 0; k < 9; ++k)
+			if (pend >> k & 1) s->reg_writer[k] = w[k];
+		sus = s->suspect;
+	}
+	pend = 0;
 }
 // After an instruction at `ip` that may raise esp: what is below it is
 // dead. (live_lo is above every address on a thread the audit does not
@@ -419,16 +428,26 @@ void host_returned(uint32_t call);
 // After `push r32` of eax, ecx or edx: the slot at esp is stale where the
 // parts pushed were left by a returned function, whose writer it notes.
 void pushed(uint32_t esp, uint32_t parts);
-// pushed, with the test of whether any of the parts may be a returned
-// function's inlined; in a run, the parts the run has not written.
-RC_AUDIT_INLINE void push_reg(uint32_t esp, uint32_t parts) {
-	const Thread* s = t;
-	if (s && parts & s->suspect) [[unlikely]]
-		pushed(esp, parts);
+// pushed, of the parts not in `pend` (reads_in), with the test of whether
+// any of them may be a returned function's inlined.
+RC_AUDIT_INLINE void push_in(uint32_t sus, uint32_t pend, uint32_t esp, uint32_t parts) {
+	if (parts & ~pend & sus) [[unlikely]]
+		pushed(esp, parts & ~pend);
 }
 // Before `pop r32` from the slot at esp: a stale slot leaves the register's
 // parts to the writer of what was pushed.
 void pop(uint32_t esp, uint32_t parts);
+// pop in a body (reads_in) that has put the pop's write of the register's
+// `parts`, at `ip`, in `pend`: where the slot has no stale byte pop changes
+// nothing; else pop_stale tells the thread that write and then pop's, and
+// the parts are no longer pending.
+uint32_t pop_stale(Thread& s, uint32_t esp, uint32_t parts, uint32_t ip);
+RC_AUDIT_INLINE void pop_in(Thread* s, uint32_t& pend, uint32_t& sus, uint32_t esp, uint32_t parts, uint32_t ip) {
+	if (s && shadow_word<4>(esp) & stack_stale * 0x01010101u) [[unlikely]] {
+		pend &= ~pop_stale(*s, esp, parts, ip);
+		sus = s->suspect;
+	}
+}
 // Before an instruction that reads `merges`: the poison option's
 // (CIV3R_STACK_AUDIT_POISON) merges of eax, ecx and edx. The registers go to
 // poison_regs and back by value, as references would keep them in memory

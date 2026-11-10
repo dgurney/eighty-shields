@@ -1153,10 +1153,11 @@ functions and sites of the game's exe.
   that only the log needs, per stack byte the instruction that wrote it, the
   frame it did so in and the instruction at which it died, is kept only with
   a log. Each part of eax, ecx and edx is in one of three masks relative to
-  the frame on top (its own, left by a returned callee, or by host code), and
-  within a run of instructions with no call, return or label between them
-  the recompiled code tests only the reads of parts the run has not written,
-  inline, and tells the run's writes once at its end. The HLE's code counts
+  the frame on top (its own, left by a returned callee, or by host code). A
+  recompiled function holds in locals the parts it has written since its
+  last call, return or pop of eax, ecx or edx, and their writers: it tests
+  only the reads of the other parts, inline, and tells its writes before
+  those. The HLE's code counts
   as host code, whose reads are not checked and whose writes are live.
   `CIV3R_STACK_AUDIT=<file>` writes the reads at exit, by reading
   instruction and function, frame offset, writer (with the byte's offset in
