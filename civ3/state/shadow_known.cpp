@@ -47,9 +47,11 @@ constexpr const char* browser_folder =
 	"never moves, so that its run on their state works in the game's folder. Nothing recompiled reads the folder or "
 	"opened_in (0x138): the browser's recompiled destructor (0x004a0a10) and the file window's methods touch neither. "
 	"The current directory's recompiled readers are the network game's resynch saves (0x0046f0f1, 0x0046fbff, "
-	"0x0047df4f), under mp_poll, which the screens' polls and the animations call, and not the browser's modal loop: "
-	"it runs with no poll (the save's and the load's calls of slot 0x110, 0x006293cf and 0x006295aa), and its "
-	"window's slot 0x118 (0x004123c0) returns 1";
+	"0x0047df4f), under mp_poll. The browser's modal loop runs no poll, its window's slot 0x118 (0x004123c0) returns "
+	"1 and its popups' (popup_none_shown, 0x00613ba0) poll nothing. The loop's message pump runs the engine's "
+	"timers, whose callbacks (0x004d7ec0, 0x004ee4e0, 0x004ee500, 0x004ee790 and 0x004de5c0) reach neither mp_poll "
+	"nor the resynch saves by direct calls; 0x004de5c0's calls through pointers (the frame pump's slot 0x124 and "
+	"one through esi) are not followed";
 
 constexpr Apart apart_table[] = {
 	{"mapped_file_close", mapped_view},
