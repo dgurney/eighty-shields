@@ -42,7 +42,9 @@
 // those removed while open: the copy's against the game's, or where only
 // the hand-written run changed them, the game's against a copy it makes at
 // its first change. Bytes of civ3/state/shadow_known.cpp's table are known
-// differences.
+// differences. Its apart table's functions, whose originals cannot run on
+// what the hand-written functions keep, `all` leaves out and the report
+// lists with why; naming one is refused.
 //
 // Each call's inputs also go to the ranges record, with CIV3R_RANGES
 // (civ3/state/value_hash.cpp).
@@ -938,6 +940,8 @@ void reap_dying(bool wait) {
 void report() {
 	State& s = state();
 	reap_dying(true);
+	if (s.all)
+		for (const Apart& a : apart()) say(std::string("apart ") + a.function + ": " + a.reason);
 	for (const auto& [name, n] : s.counts) {
 		char longest[32];
 		std::snprintf(longest, sizeof longest, "%.1f", n.longest_ms);
@@ -983,6 +987,11 @@ void setup() {
 	}
 	for (const std::string& n : s.names)
 		if (n != "all" && !s.descs.count(n)) RC_ERROR("CIV3R_SHADOW: %s is not a hand-written function", n.c_str());
+	for (const Apart& a : apart()) {
+		if (!s.all && s.descs.count(a.function))
+			refuse((std::string(a.function) + " cannot be compared alone: " + a.reason).c_str());
+		s.descs.erase(a.function);
+	}
 	s.overlay = platform::vfs::overlay_dir();
 	s.scratch = s.overlay.parent_path() / (s.overlay.filename().string() + ".shadow");
 	std::error_code ec;

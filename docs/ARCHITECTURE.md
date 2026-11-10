@@ -1276,7 +1276,11 @@ functions and sites of the game's exe.
   either run changed files, the overlay's files and those removed while
   open. The bytes of `civ3/state/shadow_known.cpp`'s table, each with its
   evidence, are known differences: a call that differs in them alone is the
-  same but for known differences. A shadowed call in another's hand-written
+  same but for known differences. Its apart table holds the functions whose
+  originals cannot run on what the hand-written functions keep (another
+  representation of the same state, the platform's, which nothing still
+  recompiled reads), each with that evidence: `all` leaves them out and the
+  report lists them, and naming one is refused. A shadowed call in another's hand-written
   run is compared too. `CIV3R_SHADOW_LOG=<file>` takes a line per call that
   does not compare the same, with its bytes, registers and files, and a
   summary by function at exit: the calls the same, the same but for known

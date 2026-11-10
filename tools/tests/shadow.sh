@@ -14,7 +14,10 @@
 #   tools/tests/shadow.sh <build> <out> <function>[,<function>...] [--sessions=<session>,...]
 #
 # `all` compares every hand-written function, which forks the game at every
-# call of each: slow. Needs CIV3_DIR: the install the build was made from.
+# call of each: slow. It leaves apart those whose originals cannot run on
+# what the hand-written functions leave (civ3/state/shadow_known.cpp's
+# apart table), which the summary lists with why. Needs CIV3_DIR: the
+# install the build was made from.
 # Bash reads a script as it runs it: as one command, this one is read
 # whole first, so that editing it during a run does not change the run.
 {
@@ -39,6 +42,7 @@ played=0
 CIV3_DIR=$CIV3_DIR CIV3R_SHADOW=$names SHADOW_DIR=$out \
 	"$repo/tools/tests/tool.sh" golden "${sessions[@]}" "$build" >"$out/golden.out" || played=$?
 mv "$out/golden.out" "$out/golden.hashes"
+grep -h '^apart ' "$out"/*.txt | sort -u || true
 # The summaries of the sessions, by function: same, same but for known
 # differences, differ, not finished and crashed, and the longest run.
 awk '/^summary / {
