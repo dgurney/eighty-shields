@@ -275,10 +275,12 @@ inline uint32_t import_at(rc::Cpu& c, uint32_t depth, uint32_t slot, std::initia
 // through the shadow check, which runs the original beside it where
 // CIV3R_SHADOW names it.
 #ifdef CIV3_SHADOW
-namespace civ3::shadow {
-void run(::rc::Cpu& c, const char* name, ::rc::HostFn hand_written);
-}
-#define CIV3_SHADOW_RUN(name, c) ::civ3::shadow::run(c, #name, CIV3_CAT(wrap_, name))
+#include "civ3/shadow_run.h"
+#define CIV3_SHADOW_RUN(name, c)                                                                   \
+	do {                                                                                           \
+		static ::civ3::shadow::Site site_;                                                         \
+		::civ3::shadow::run(c, site_, #name, CIV3_CAT(wrap_, name));                                \
+	} while (0)
 #else
 #define CIV3_SHADOW_RUN(name, c) CIV3_CAT(wrap_, name)(c)
 #endif

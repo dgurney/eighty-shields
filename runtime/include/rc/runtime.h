@@ -37,6 +37,12 @@ struct VmRegion {
 bool vm_query(uint32_t addr, VmRegion* out);
 bool vm_is_committed(uint32_t addr, uint32_t size);
 std::vector<VmRegion> vm_regions();
+#ifdef CIV3_SHADOW
+// How many times the address space has changed (a reserve, commit, decommit
+// or release), which tells the shadow check's list of committed pages that
+// it is stale.
+uint64_t vm_changes();
+#endif
 
 template <class T> inline T* gptr(uint32_t a) { return reinterpret_cast<T*>(mem() + a); }
 std::string read_cstr(uint32_t a, size_t max = 1 << 20);

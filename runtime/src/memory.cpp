@@ -100,6 +100,16 @@ void set_committed(uint32_t addr, uint32_t size, bool on) {
 
 uint8_t* mem() { return g_mem; }
 
+#ifdef CIV3_SHADOW
+namespace {
+uint64_t g_changes = 0;
+}
+uint64_t vm_changes() { return g_changes; }
+#define RC_VM_CHANGED() ++g_changes
+#else
+#define RC_VM_CHANGED()
+#endif
+
 void memory_init() {
 	if (g_mem) return;
 	// Ask for the same host address every run (allocator metadata inside guest
@@ -130,6 +140,7 @@ void memory_init() {
 uint32_t vm_reserve(uint32_t at, uint32_t size, const char* tag) {
 	if (!size) fatal("vm_reserve(%08x, 0, %s)", at, tag);
 	std::lock_guard lk(g_lock);
+	RC_VM_CHANGED();
 	size = align_up(size, kGranularity);
 	if (at) {
 		at &= ~(kGranularity - 1);
@@ -156,6 +167,7 @@ void vm_commit(uint32_t addr, uint32_t size, Prot prot) {
 	if (!host_protect(g_mem + start, end - start, prot))
 		fatal("cannot protect guest memory %08llx+%llx", (unsigned long long)start, (unsigned long long)(end - start));
 	std::lock_guard lk(g_lock);
+	RC_VM_CHANGED();
 	set_committed(addr & ~(kPage - 1), size + (addr & (kPage - 1)), prot != prot_none);
 }
 
@@ -185,6 +197,7 @@ void decommit_locked(uint32_t addr, uint32_t size) {
 
 void vm_decommit(uint32_t addr, uint32_t size) {
 	std::lock_guard lk(g_lock);
+	RC_VM_CHANGED();
 	decommit_locked(addr, size);
 }
 
@@ -192,6 +205,7 @@ bool vm_release(uint32_t addr) {
 	// Under one lock, so the range can't be handed out again before its pages
 	// are gone.
 	std::lock_guard lk(g_lock);
+	RC_VM_CHANGED();
 	auto it = g_regions.find(addr);
 	if (it == g_regions.end()) return false;
 	decommit_locked(it->second.base, it->second.size);

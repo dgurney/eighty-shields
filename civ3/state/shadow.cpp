@@ -76,6 +76,7 @@
 
 #include "shadow_known.h"
 
+#include "civ3/shadow_run.h"
 #include "hle/clock.h"
 #include "hle/display.h"
 #include "hle/gdi.h"
@@ -129,8 +130,6 @@ void ranges_call(const char* name, const rc::Cpu& c);
 
 namespace civ3::shadow {
 
-void run(rc::Cpu& c, const char* name, rc::HostFn hand_written);
-
 namespace {
 
 namespace fs = std::filesystem;
@@ -142,6 +141,7 @@ struct Counts {
 	uint64_t same = 0, known = 0, differ = 0, unfinished = 0, crashed = 0;
 	double longest_ms = 0;
 	uint64_t all = 0, next = 0; // the calls so far, and the next of them to compare past the dense ones
+	const rc::ShadowDesc* desc = nullptr;
 	uint64_t compared() const { return same + known + differ + unfinished + crashed; }
 };
 
@@ -242,9 +242,14 @@ void say(const std::string& line) {
 
 // The pages the game state lives in, in order: the recompiled modules'
 // writable sections (the exe's and jgl's data), the heaps', VirtualAlloc's
-// and the stacks' committed pages.
-std::vector<uint32_t> state_pages() {
-	std::vector<uint32_t> at;
+// and the stacks' committed pages. Made again only where the address space
+// changed since.
+const std::vector<uint32_t>& state_pages() {
+	static std::vector<uint32_t> at;
+	static uint64_t made_at = ~uint64_t{0};
+	if (rc::vm_changes() == made_at) return at;
+	made_at = rc::vm_changes();
+	at.clear();
 	uint8_t* const m = rc::mem();
 	for (const rc::LoadedModule* mod : rc::loaded_modules()) {
 		if (!mod->desc) continue;
@@ -479,7 +484,7 @@ Diff compare_state(const rc::ShadowDesc& d, uint32_t entry_esp, const std::vecto
 	const uint32_t top = std::max({h.esp, o.esp, entry_esp + 4 + d.dead_args});
 	rc::VmRegion stack;
 	const uint32_t stack_low = rc::vm_query(entry_esp, &stack) ? stack.base : entry_esp;
-	const std::vector<uint32_t> mine = state_pages();
+	const std::vector<uint32_t>& mine = state_pages();
 	std::vector<bool> copy_wrote, game_wrote;
 #ifdef __linux__
 	if (state().pagemap) {
@@ -908,7 +913,7 @@ std::string compare_trees(const fs::path& original, const fs::path& hand) {
 	const auto room = [&](uint64_t from, uint64_t bytes) {
 		if (from + bytes > shared_size) rc::fatal("shadow: the copy's state does not fit in its %zu bytes", shared_size);
 	};
-	const std::vector<uint32_t> at = state_pages();
+	const std::vector<uint32_t>& at = state_pages();
 	r.pages = at.size();
 	r.at_offset = page;
 	r.bytes_offset = (r.at_offset + 4 * r.pages + page - 1) & ~uint64_t{page - 1};
@@ -1135,24 +1140,31 @@ Run wait_for(pid_t pid, int alive, const Report& r, std::string& why) {
 
 } // namespace
 
-void run(rc::Cpu& c, const char* name, rc::HostFn hand_written) {
+void run(rc::Cpu& c, Site& site, const char* name, rc::HostFn hand_written) {
 	State& s = state();
 	if (!s.ready) setup();
 	// The ranges record's (civ3/state/value_hash.cpp): every call's inputs,
 	// but those of the originals' callees.
 	if (!s.in_original) state::ranges_call(name, c);
-	const auto it = s.descs.find(std::string_view(name));
-	if (it == s.descs.end() || s.in_original) {
+	if (!site.resolved) {
+		site.resolved = true;
+		if (const auto it = s.descs.find(std::string_view(name)); it != s.descs.end()) {
+			Counts& counts = s.counts[name];
+			counts.desc = it->second;
+			site.entry = &counts;
+		}
+	}
+	if (!site.entry || s.in_original) {
 		hand_written(c);
 		return;
 	}
-	Counts& n = s.counts[name];
+	Counts& n = *static_cast<Counts*>(site.entry);
 	const uint64_t call = n.all++;
 	if (!chosen(n, call)) {
 		hand_written(c);
 		return;
 	}
-	const rc::ShadowDesc& d = *it->second;
+	const rc::ShadowDesc& d = *n.desc;
 	const uint32_t entry_esp = c.esp;
 	const std::vector<rc::MemRange> known_bytes = known_ranges(name, c);
 	const size_t depth = s.depths.size();
