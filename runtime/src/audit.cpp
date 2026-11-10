@@ -167,8 +167,8 @@ void write_log() {
 	const char* path = std::getenv("CIV3R_STACK_AUDIT");
 	std::lock_guard lk(g_lock);
 	if (!path) {
-		RC_WARN("stack audit: CIV3R_STACK_AUDIT names no file for its %zu reads of dead stack and %zu of "
-		        "registers", g_reads.size(), g_regs.size());
+		RC_WARN("stack audit: CIV3R_STACK_AUDIT names no file, so it kept no log (%zu reads of registers)",
+		        g_regs.size());
 		return;
 	}
 	FILE* f = std::fopen(path, "w");
@@ -396,7 +396,8 @@ void attach(uint32_t lo, uint32_t size) {
 	std::call_once(once, [] {
 		at_process_exit(write_log);
 		heap_init();
-		detail = true;
+		// Without a log the kinds are all that poison and pop need.
+		detail = std::getenv("CIV3R_STACK_AUDIT") != nullptr;
 		if (const char* w = std::getenv("CIV3R_STACK_AUDIT_WATCH")) {
 			int k = 0;
 			for (char* end; *w && k < 4; w = *end ? end + 1 : end)
