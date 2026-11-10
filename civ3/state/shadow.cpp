@@ -64,9 +64,15 @@
 // counts the calls that compare the same, the same but for known
 // differences, that differ, whose original's run did not finish within
 // CIV3R_SHADOW_TIMEOUT=<ms> (default 60000) and whose original's run crashed,
-// with the longest run of the original. CIV3R_SHADOW_LIMIT=<n> compares at
-// most n calls of each function (default 1000). A shadowed call in the
-// hand-written run of another is compared too.
+// of how many calls, with the longest run of the original. Of a function's
+// calls, the first CIV3R_SHADOW_DENSE=<n> are compared, then those whose
+// indexes grow by CIV3R_SHADOW_GROWTH=<x> times (2) each, so that a session's
+// whole length is looked at, CIV3R_SHADOW_LIMIT=<n> (1000) at most. With
+// `all`, which forks at thousands of functions, the dense calls are 16; a run
+// that names its functions compares all of theirs up to the limit. The
+// choice depends on the calls alone, so a session compares the same calls
+// each time. A shadowed call in the hand-written run of another is compared
+// too.
 
 #include "shadow_known.h"
 
@@ -135,7 +141,8 @@ constexpr uint32_t shown_ranges = 8, shown_bytes = 16, shown_files = 8;
 struct Counts {
 	uint64_t same = 0, known = 0, differ = 0, unfinished = 0, crashed = 0;
 	double longest_ms = 0;
-	uint64_t calls() const { return same + known + differ + unfinished + crashed; }
+	uint64_t all = 0, next = 0; // the calls so far, and the next of them to compare past the dense ones
+	uint64_t compared() const { return same + known + differ + unfinished + crashed; }
 };
 
 // What the copy leaves in the memory it shares with the game: this, then the
@@ -177,6 +184,10 @@ struct State {
 	bool ready = false, all = false;
 	std::vector<std::string> names;
 	uint32_t limit = 1000, timeout_ms = 60000;
+	// Which calls of a function are compared (chosen): the first `dense`,
+	// then calls spaced out by `growth`, `limit` at most.
+	uint64_t dense = 0;
+	double growth = 2;
 	FILE* log = nullptr;
 	std::map<std::string, const rc::ShadowDesc*, std::less<>> descs;
 	std::map<std::string, Counts, std::less<>> counts;
@@ -1015,7 +1026,8 @@ void report() {
 		say("summary " + name + ": " + std::to_string(n.same) + " same, " + std::to_string(n.known) +
 		    " same but for known differences, " + std::to_string(n.differ) + " differ, " + std::to_string(n.unfinished) +
 		    " not compared (the original's run did not finish), " + std::to_string(n.crashed) +
-		    " where the original's run crashed; the longest original's run " + longest + " ms");
+		    " where the original's run crashed, of " + std::to_string(n.all) + " calls; the longest original's run " +
+		    longest + " ms");
 	}
 	if (s.log) std::fclose(s.log);
 	std::error_code ec;
@@ -1044,6 +1056,11 @@ void setup() {
 	}
 	s.all = std::find(s.names.begin(), s.names.end(), "all") != s.names.end();
 	if (const char* limit = std::getenv("CIV3R_SHADOW_LIMIT")) s.limit = static_cast<uint32_t>(std::strtoul(limit, nullptr, 0));
+	// A run that names its functions compares their calls up to the limit;
+	// `all`, which forks at thousands of functions, thins them out.
+	s.dense = s.all ? 16 : s.limit;
+	if (const char* dense = std::getenv("CIV3R_SHADOW_DENSE")) s.dense = std::strtoull(dense, nullptr, 0);
+	if (const char* growth = std::getenv("CIV3R_SHADOW_GROWTH")) s.growth = std::strtod(growth, nullptr);
 	if (const char* t = std::getenv("CIV3R_SHADOW_TIMEOUT")) s.timeout_ms = static_cast<uint32_t>(std::strtoul(t, nullptr, 0));
 	if (const char* path = std::getenv("CIV3R_SHADOW_LOG")) {
 		if (!(s.log = std::fopen(path, "w"))) RC_ERROR("CIV3R_SHADOW_LOG: cannot write %s", path);
@@ -1078,6 +1095,19 @@ void setup() {
 #endif
 	platform::vfs::set_change_hook(game_changing);
 	rc::at_process_exit(report);
+}
+
+// Whether the call of a function with index `call` (from 0) is compared:
+// each of the first `dense`, then those at indexes that grow by `growth`
+// times, so that a function's calls are looked at over the whole session
+// with few forks; `limit` of them at most.
+bool chosen(Counts& n, uint64_t call) {
+	const State& s = state();
+	if (n.compared() >= s.limit) return false;
+	if (call < s.dense) return true;
+	if (call < n.next) return false;
+	n.next = std::max(call + 1, static_cast<uint64_t>(static_cast<double>(call) * s.growth));
+	return true;
 }
 
 // How the copy's run went.
@@ -1117,8 +1147,8 @@ void run(rc::Cpu& c, const char* name, rc::HostFn hand_written) {
 		return;
 	}
 	Counts& n = s.counts[name];
-	const uint64_t call = n.calls();
-	if (call >= s.limit) {
+	const uint64_t call = n.all++;
+	if (!chosen(n, call)) {
 		hand_written(c);
 		return;
 	}

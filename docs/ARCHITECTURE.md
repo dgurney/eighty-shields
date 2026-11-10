@@ -1290,13 +1290,16 @@ functions and sites of the game's exe.
   recompiled reads), each with that evidence: `all` leaves them out and the
   report lists them, and naming one is refused. A shadowed call in another's
   hand-written run is compared too. `CIV3R_SHADOW_LOG=<file>` takes a line
-  per call that
-  does not compare the same, with its bytes, registers and files, and a
-  summary by function at exit: the calls the same, the same but for known
-  differences, that differ, whose original's run did not finish within
-  `CIV3R_SHADOW_TIMEOUT=<ms>` (60000) or crashed (with the copy's last
-  words), and the longest run of the original; `CIV3R_SHADOW_LIMIT=<n>`
-  compares n calls of each at most (1000). With `SHADOW_DIR` set,
+  per call that does not compare the same, with its bytes, registers and
+  files, and a summary by function at exit: the calls the same, the same but
+  for known differences, that differ, whose original's run did not finish
+  within `CIV3R_SHADOW_TIMEOUT=<ms>` (60000) or crashed (with the copy's last
+  words), of how many calls, and the longest run of the original. Of each
+  function's calls it compares the first `CIV3R_SHADOW_DENSE=<n>`, then those
+  whose indexes grow `CIV3R_SHADOW_GROWTH=<x>` (2) times each, so that the
+  whole session is looked at, `CIV3R_SHADOW_LIMIT=<n>` (1000) at most: with
+  `all` the dense calls are 16, and a run that names its functions compares
+  all of theirs up to the limit. With `SHADOW_DIR` set,
   `civ3-tester golden` keeps each session's report there as
   `<session>.txt`; `tools/tests/shadow.sh <build> <out> <function>,...
   [--sessions=...]` does that, sums up the reports and fails where a call
