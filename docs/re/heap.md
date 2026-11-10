@@ -92,8 +92,10 @@ saved game is the same but for the bytes below, where the clean run's saves
 hold text of the game's files (`script.txt`, the `.txt` rules) and addresses
 of an earlier block, and the poisoned run's 0xa5. The saves of
 `load-<save>`, which load a save and save it again, are identical: a game
-read from a file has every byte of its records set. The state hashes all
-change, as the poison changes memory wherever the heap hands out a block.
+read from a file has every byte of its records set. The memory hashes would
+all change, as the poison changes memory wherever the heap hands out a
+block, and so the experiment compares the value and screen hashes and the
+saves alone (`docs/re/stack.md`, "What the reads change").
 
 So no read of the runs changes the game's course with another heap, and the
 bytes the game saves without having set them are those of the next section.

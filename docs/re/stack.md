@@ -56,9 +56,7 @@ tools/tests/recomp.sh audit game_gog/Conquests/Civ3Conquests.exe /tmp/audit \
 
 writes the tables, which are not kept in the repository: they are of the
 sessions they were made from, and a kept copy is out of date at the next
-session added. On 24 cores the runs take about 9 minutes;
-the doomstacked session alone takes 3, and 26 seconds on a build
-without the audit. `stack-audit.sh` keeps
+session added. `stack-audit.sh` keeps
 each session's logs, saves and golden-master hashes in
 `~/.cache/civ3-remaster/audit`, by a hash of what that session depends on
 (`tools/tester/crates/golden/src/key.rs`), and gives the kept ones of a
@@ -76,6 +74,26 @@ session up, whereas `golden-sessions.txt` holds nothing but the sessions'
 definitions, each of which only its own key covers. An entry is written
 whole or not at all, and those used by the last 8 runs stay (each run
 lists its keys in `runs/`).
+
+The poison experiment ("What the reads change") needs neither the logs nor
+the memory hashes, and `stack-audit.sh --verdict` plays the sessions
+without them, for `stack-poison.sh`: without a log the audit keeps only
+each stack byte's kind, which is what the poison needs. Its entries in the
+cache have a key of their own (the mode is in it, as are the poison's
+ranges). `tools/tests/stack-bisect.sh <build> <out> <session> <poison>`
+plays one session as `--verdict` does, clean and poisoned, and where they
+differ takes the candidates from the session's logs (the readers of dead
+stack for `stack:`, the merges' readers for `registers:`, the calls that
+allocated the blocks read for `heap:`), splits them into as many ranges as
+there are CPUs, plays them all at once with the poison limited to each
+(`CIV3R_STACK_AUDIT_POISON_AT`, `CIV3R_HEAP_AUDIT_POISON_SITES`) and splits
+again each one that changes the session, down to single readers or to a
+range whose parts change nothing alone. On 24 cores, with nothing kept,
+the clean `--verdict` run of the 119 sessions took 4 minutes and each
+poisoned one 6 to 7, so the experiment with `stack:a5`, `registers:a5` and
+`heap:a5` took 23 minutes (316 CPU-minutes); the bisect of `government`
+under `stack:a5` took 16 minutes, 52 games in three rounds (the first,
+with the two runs that give the logs, 3 minutes).
 
 `tools/tester/data/kept.toml` is written by `tools/tests/kept.sh`, never by
 hand: it brings the audit build up to date, runs `stack-audit.sh` on it
@@ -140,7 +158,16 @@ buffers, blocks reached at more than one depth, and those functions.
 
 The audit's poison option (`CIV3R_STACK_AUDIT_POISON`, `docs/ARCHITECTURE.md`,
 "Testing aids") gives the reads other values than the original's, and
-`tools/tests/stack-poison.sh` compares the sessions with and without it:
+`tools/tests/stack-poison.sh` compares the sessions with and without it. It
+compares the value and screen hashes and the saved games, which tell whether
+the game went otherwise, and not the memory hashes: the poison writes guest
+memory, and the dead bytes it writes reach memory that the memory hashes
+cover without changing what the game does (the allocators of the
+constructors above), so they differ in every session. Its runs play without
+the logs and the memory hashes (`stack-audit.sh --verdict`).
+`tools/tests/stack-bisect.sh <build> <out> <session> <poison>` then finds,
+in a session that a poison changes, the reading instructions whose poison
+alone changes it ("The runs").
 
 - `stack:a5` fills every dead byte that recompiled code reads with 0xa5. Every
   session plays as before and every saved game is the
@@ -148,9 +175,7 @@ The audit's poison option (`CIV3R_STACK_AUDIT_POISON`, `docs/ARCHITECTURE.md`,
   the date is copied from a stack
   temporary of 0x40 bytes that nothing sets in full (`rep movsd`,
   0x004f48a7), and the date's copy reads a temporary's field nothing set
-  (0x004f4c86). The state hashes change:
-  other dead bytes reach the memory the golden master hashes (the allocators
-  of the constructors above), without changing what the game does. Nor does
+  (0x004f4c86). Nor does
   a save whose dates hold other bytes there change anything when the game
   loads it ("Loading the date's bytes" below).
 - `registers:a5` fills the parts of every merge with 0xa5: the first read of

@@ -1142,15 +1142,25 @@ functions and sites of the game's exe.
   scratch registers that another function left (`docs/re/stack.md`). The
   recompiler (`--stack-audit`) makes each instruction tell the runtime its
   address and the register parts it reads and writes (`registers.rs`), and
-  every time esp may have risen; `rc/audit.h` keeps a shadow of each guest
-  stack, a state per byte (live, dead since esp rose above it, or stale: a
-  push of a register a returned function left) with the instruction that wrote
-  it and the one at which it died, and the frame that wrote each part of eax,
-  ecx and edx. Every guest memory access checks or updates the shadow
-  (`rc/guest.h`); the HLE's code counts as host code, whose reads are not
-  checked and whose writes are live. `CIV3R_STACK_AUDIT=<file>` writes the
-  reads at exit, by reading instruction and function, frame offset, writer
-  (with the byte's offset in the writer's frame) and death;
+  every time esp may have risen. `rc/audit.h` keeps a shadow of the guest
+  address space, a byte per guest byte that is 0 where the audit has nothing
+  to say: a stack byte's kind (dead since esp rose above it, or stale: a push
+  of a register a returned function left; live is 0) and the heap audit's
+  states. A guest read through `rc/guest.h` tests its bytes' shadow inline
+  and calls the audit only where it is not 0; a write clears it, inline on
+  the thread's own stack and elsewhere through the audit where it is not
+  0. The detail
+  that only the log needs, per stack byte the instruction that wrote it, the
+  frame it did so in and the instruction at which it died, is kept only with
+  a log. Each part of eax, ecx and edx is in one of three masks relative to
+  the frame on top (its own, left by a returned callee, or by host code), and
+  within a run of instructions with no call, return or label between them
+  the recompiled code tests only the reads of parts the run has not written,
+  inline, and tells the run's writes once at its end. The HLE's code counts
+  as host code, whose reads are not checked and whose writes are live.
+  `CIV3R_STACK_AUDIT=<file>` writes the reads at exit, by reading
+  instruction and function, frame offset, writer (with the byte's offset in
+  the writer's frame) and death;
   `CIV3R_STACK_AUDIT_WATCH=<hex address>,...` (up to four) adds the
   instructions that write those addresses. `CIV3R_STACK_AUDIT_POISON` changes
   what reads get, to find out which reads change the game:
@@ -1158,9 +1168,12 @@ functions and sites of the game's exe.
   `registers:<byte>` the parts of a merge (the first read of a register part
   that a returned function left, together with a part below it that the code
   replaced: `mov cx, [m]; add eax, ecx`); `CIV3R_STACK_AUDIT_POISON_AT=<from>-<to>` limits it
-  to the reading instructions in that range. `tools/tests/stack-poison.sh`
-  runs the audit's sessions with and without poison and compares their
-  hashes and saved games. `tools/tests/stack-audit.sh`
+  to the reading instructions in that range. Without `CIV3R_STACK_AUDIT` the
+  poison needs only the kinds, and so plays fastest. `tools/tests/stack-poison.sh`
+  runs the audit's sessions with and without poison, that way and without
+  the memory hashes (`stack-audit.sh --verdict`), and compares their value
+  and screen hashes and saved games; `tools/tests/stack-bisect.sh` finds the
+  reading instructions whose poison changes a session. `tools/tests/stack-audit.sh`
   runs its sessions and `recomp audit` makes the tables of
   their reads (`docs/re/stack.md`, "The runs"); it keeps each session's logs in a cache by a key
   of what that session depends on (`docs/re/stack.md`, "The runs"), so that a
@@ -1187,7 +1200,8 @@ functions and sites of the game's exe.
   with the byte, for the blocks allocated by calls whose return addresses are
   in `CIV3R_HEAP_AUDIT_POISON_SITES=<from>-<to>` (all by default);
   `tools/tests/stack-poison.sh <build> <out> heap:<byte>` compares the audit's
-  sessions with and without it. `tools/tests/stack-audit.sh` writes each
+  sessions with and without it, and `stack-bisect.sh` finds the sites whose
+  blocks change a session. `tools/tests/stack-audit.sh` writes each
   session's log to `<out>/heap/`, and `recomp heap-audit` makes the
   tables of their reads (`docs/re/heap.md`, "The audit").
 - Coverage: a build configured with `-DCIV3_COVERAGE=ON` counts the calls of
