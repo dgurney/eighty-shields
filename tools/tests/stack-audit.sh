@@ -6,22 +6,28 @@
 # audit's (docs/re/heap.md) as <out>/heap/<session>.tsv:
 #
 # - the golden master's sessions;
-# - load-<save>: each save of saves/ loaded and saved again.
+# - load-<save>: each save of saves/ loaded and saved again
+#   (tools/tests/audit-play.sh, which plays them all).
 #
 # The saved games each session makes are kept as <out>/saves/<session>.SAV
 # (the golden master's sessions' autosaves as `golden` names them), and its
-# hashes, memory hashes too, as <out>/golden.txt, for comparing the runs with the audits' poison
-# options (CIV3R_STACK_AUDIT_POISON, docs/re/stack.md;
-# CIV3R_HEAP_AUDIT_POISON, docs/re/heap.md) against those without.
-#   tools/tests/stack-audit.sh <build> <out>
+# hashes, memory hashes too, as <out>/golden.txt.
+#   tools/tests/stack-audit.sh [--verdict] <build> <out>
+#
+# --verdict plays them for the poison experiment (tools/tests/stack-poison.sh)
+# alone: the saves and the value and screen hashes that tell whether the
+# audits' poison options (CIV3R_STACK_AUDIT_POISON, docs/re/stack.md;
+# CIV3R_HEAP_AUDIT_POISON, docs/re/heap.md) changed the game, without the
+# logs and the memory hashes, which take most of the audit's time.
 #
 # Needs CIV3_DIR, the install. `recomp audit` reads the logs.
 #
 # Each session's logs, saves and hashes are kept in
 # ~/.cache/civ3-remaster/audit (in $XDG_CACHE_HOME if set), by a hash of
 # what they depend on (tools/tester/crates/golden/src/key.rs): the
-# executable without its debug information, the install, the poison
-# options and GOLDEN_UNSET, the system libraries and the CPU, this script,
+# executable without its debug information, the install, the mode
+# (--verdict or not), the poison options and GOLDEN_UNSET, the system
+# libraries and the CPU, this script and audit-play.sh,
 # and the session's own definition and the files it names: for the golden
 # master's sessions, the line `golden list` prints, with what sets up their
 # overlays, plays them and hashes their saves (so that a change to it plays
@@ -35,11 +41,19 @@
 {
 set -euo pipefail
 
-build=${1:?usage: $0 <build> <out>}
-out=${2:?usage: $0 <build> <out>}
-: "${CIV3_DIR:?set CIV3_DIR to the Civilization III Complete install}"
 repo=$(cd "$(dirname "$0")/../.." && pwd)
+# Under the lock, which runs this again with the same arguments: before
+# they are parsed.
 source "$repo/tools/tests/heavy.sh"
+source "$repo/tools/tests/audit-play.sh"
+mode=logs
+if [[ ${1:-} == --verdict ]]; then
+	mode=verdict
+	shift
+fi
+build=${1:?usage: $0 [--verdict] <build> <out>}
+out=${2:?usage: $0 [--verdict] <build> <out>}
+: "${CIV3_DIR:?set CIV3_DIR to the Civilization III Complete install}"
 if ! grep -q '^CIV3_STACK_AUDIT:BOOL=ON' "$build/CMakeCache.txt"; then
 	echo "stack-audit.sh: $build is not a stack audit build (-DCIV3_STACK_AUDIT=ON)" >&2
 	exit 2
@@ -51,22 +65,14 @@ mkdir -p "$out/saves" "$out/heap"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-load="wait idle;click 287 425;wait idle;click 287 425;wait idle;click 622 557;wait idle"
-load+=";click 726 232;wait idle;key ctrl+s;wait idle;key RETURN;wait idle;quit"
-
-# The sessions, a line each as `golden list` prints them: the golden master's,
-# then load-<save>, which this script plays. Their keys come in
-# the same order.
+# The sessions; their keys come in the same order. A poison's range is a
+# poison option too.
 tool=$("$repo/tools/tests/tool.sh" --path)
-"$tool" golden list >"$work/sessions"
-golden=$(cut -f1 "$work/sessions" | tr '\n' ' ')
-for save in "$repo"/saves/*.[Ss][Aa][Vv]; do
-	name=${save##*/}
-	printf 'load-%s\tsaves/%s\tsave=saves/%s\tscript=%s\n' "${name%.*}" "$name" "$name" "$load" >>"$work/sessions"
-done
-"$tool" golden key "$build" "$CIV3_DIR" \
-	"stack-audit stack-poison=${CIV3R_STACK_AUDIT_POISON:-} heap-poison=${CIV3R_HEAP_AUDIT_POISON:-} golden-unset=${GOLDEN_UNSET:-}" \
-	"$work/sessions" "$repo/tools/tests/stack-audit.sh" >"$work/keys"
+audit_sessions "$work/sessions"
+options="stack-poison=${CIV3R_STACK_AUDIT_POISON:-} stack-poison-at=${CIV3R_STACK_AUDIT_POISON_AT:-}"
+options+=" heap-poison=${CIV3R_HEAP_AUDIT_POISON:-} heap-poison-sites=${CIV3R_HEAP_AUDIT_POISON_SITES:-}"
+"$tool" golden key "$build" "$CIV3_DIR" "stack-audit $mode $options golden-unset=${GOLDEN_UNSET:-}" \
+	"$work/sessions" "$repo/tools/tests/stack-audit.sh" "$repo/tools/tests/audit-play.sh" >"$work/keys"
 names=() keys=() files=()
 while read -r name key; do
 	names+=("$name") keys+=("$key")
@@ -84,58 +90,13 @@ tmp=$(mktemp "$logs/runs/.tmp.XXXXXX")
 printf '%s\n' "${keys[@]}" >"$tmp"
 mv "$tmp" "$logs/runs/$run"
 
-# Plays `script` as the session `name` into $work/<name>/result, from an
-# overlay whose "Latest Save" is `save` (if any), as `golden` does. The
-# session must save one game, but for the autosaves, which is kept.
-play() {
-	local name=$1 save=$2 script=$3 dir=$work/$1
-	mkdir -p "$dir/overlay/Conquests/Saves/Audit" "$dir/result/heap" "$dir/result/saves"
-	[[ -n $save ]] && cp "$repo/$save" "$dir/overlay/Conquests/Saves/Audit/audit.SAV"
-	printf '[Conquests]\r\nLatest Save=C:\\Civ3\\Conquests\\Saves\\Audit\\audit\r\n' \
-		>"$dir/overlay/Conquests/conquests.ini"
-	if ! env SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy CIV3R_HEADLESS=1 CIV3R_DETERMINISTIC=1 \
-		CIV3R_OVERLAY="$dir/overlay" CIV3R_SCRIPT="$script" CIV3_DIR="$CIV3_DIR" \
-		CIV3R_STACK_AUDIT="$dir/result/$name.tsv" CIV3R_HEAP_AUDIT="$dir/result/heap/$name.tsv" \
-		"$build/Civ3Remaster" >"$dir/log" 2>&1; then
-		tail -20 "$dir/log" >&2
-		echo "stack-audit.sh: $name: the game failed" >&2
-		return 1
-	fi
-	local found
-	mapfile -t found < <(find "$dir/overlay/Conquests/Saves" -path '*/Saves/Auto' -prune -o -iname '*.sav' \
-		! -name audit.SAV -print)
-	if ((${#found[@]} != 1)); then
-		echo "stack-audit.sh: $name: expected one saved game, found ${#found[@]}" >&2
-		return 1
-	fi
-	cp "${found[0]}" "$dir/result/saves/$name.SAV"
-	: >"$dir/result/golden.txt"
-}
-
-# Plays the golden master's session `name` into $work/<name>/result, its hashes
-# as golden.txt.
-play_golden() {
-	local name=$1 dir=$work/$1
-	mkdir -p "$dir/result/heap" "$dir/result/saves"
-	if ! CIV3_DIR=$CIV3_DIR STACK_AUDIT_DIR=$dir/result HEAP_AUDIT_DIR=$dir/result/heap \
-		"$tool" golden --memory --sessions="$name" "$build" "$dir/result/saves" >"$dir/golden.txt"; then
-		echo "stack-audit.sh: $name: the session failed" >&2
-		return 1
-	fi
-	mv "$dir/golden.txt" "$dir/result/golden.txt"
-}
-
-# Plays the session k and keeps its results, which must have a log, in the
-# cache: whole or not at all, so that a run reading it never sees an entry
-# half made.
+# Plays the session k and keeps its results in the cache: whole or not at
+# all, so that a run reading it never sees an entry half made. With the logs,
+# a session must have one.
 run() {
 	local name=${names[$1]} key=${keys[$1]} dir=$work/${names[$1]} tmp
-	if [[ " $golden " == *" $name "* ]]; then
-		play_golden "$name" || return 1
-	else
-		play "$name" "${files[$1]}" "$load" || return 1
-	fi
-	if [[ ! -s $dir/result/$name.tsv ]]; then
+	audit_play "$mode" "$name" "${files[$1]}" "$dir" || return 1
+	if [[ $mode == logs && ! -s $dir/result/$name.tsv ]]; then
 		echo "stack-audit.sh: $name: no log" >&2
 		return 1
 	fi
@@ -150,7 +111,12 @@ run() {
 
 pids=() kept=0
 for k in "${!names[@]}"; do
-	if [[ -f $logs/${keys[k]}/${names[k]}.tsv ]]; then
+	# What a whole entry has: its log, or without logs its hashes.
+	whole=golden.txt
+	if [[ $mode == logs ]]; then
+		whole=${names[k]}.tsv
+	fi
+	if [[ -f $logs/${keys[k]}/$whole ]]; then
 		mkdir -p "$work/${names[k]}"
 		cp -R "$logs/${keys[k]}" "$work/${names[k]}/result"
 		touch "$logs/${keys[k]}"
@@ -162,7 +128,7 @@ for k in "${!names[@]}"; do
 		pids+=($!)
 	fi
 done
-echo "$kept of ${#names[@]} sessions' logs from earlier runs ($logs)"
+echo "$kept of ${#names[@]} sessions' results from earlier runs ($logs)"
 failed=0
 for k in "${!names[@]}"; do
 	name=${names[k]} dir=$work/${names[k]}
@@ -173,11 +139,16 @@ for k in "${!names[@]}"; do
 		[[ -f $dir/golden.txt ]] && cat "$dir/golden.txt" >>"$out/golden.txt"
 		continue
 	fi
-	cp "$dir/result/$name.tsv" "$out"
-	[[ -f $dir/result/heap/$name.tsv ]] && cp "$dir/result/heap/$name.tsv" "$out/heap"
 	cp -R "$dir/result/saves/." "$out/saves"
 	cat "$dir/result/golden.txt" >>"$out/golden.txt"
-	echo "$name: $(grep -c . "$out/$name.tsv") lines$([[ -n ${pids[k]} ]] || echo " (kept)")"
+	note=$([[ -n ${pids[k]} ]] || echo " (kept)")
+	if [[ $mode == verdict ]]; then
+		echo "$name: played$note"
+		continue
+	fi
+	cp "$dir/result/$name.tsv" "$out"
+	[[ -f $dir/result/heap/$name.tsv ]] && cp "$dir/result/heap/$name.tsv" "$out/heap"
+	echo "$name: $(grep -c . "$out/$name.tsv") lines$note"
 done
 touch "$out/golden.txt"
 sed 's/^/golden: /' "$out/golden.txt"
