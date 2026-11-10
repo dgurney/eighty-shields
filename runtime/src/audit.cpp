@@ -449,10 +449,10 @@ void detach() {
 	fast = {};
 }
 
-void watch_hit(uint32_t addr) {
+void watch_hit(uint32_t addr, uint32_t ip) {
 	const Thread* s = t;
 	std::lock_guard lk(g_lock);
-	++g_watches[{addr, insn_ip ? top(*s).entry : 0, insn_ip}];
+	++g_watches[{addr, ip ? top(*s).entry : 0, ip}];
 }
 
 // How far above its entry esp HostCall takes a frame's arguments to go.
@@ -524,11 +524,11 @@ HostCall::~HostCall() {
 	if (from_ < s->host_dead.size()) s->host_dead.resize(from_);
 }
 
-void read_slow(Thread& s, uint32_t a, uint32_t n) {
+void read_slow(Thread& s, uint32_t a, uint32_t n, uint32_t ip) {
 	const Frame& f = top(s);
 	const uint32_t off = a - s.lo;
 	n = std::min(n, s.size - off);
-	const bool poisons = poison_stack >= 0 && insn_ip - poison_from < poison_to - poison_from;
+	const bool poisons = poison_stack >= 0 && ip - poison_from < poison_to - poison_from;
 	if (!detail) {
 		// A stale slot holds a register's value, which may be meant (a
 		// callee's result that the code saves on the stack): only dead bytes.
@@ -553,7 +553,7 @@ void read_slow(Thread& s, uint32_t a, uint32_t n) {
 		       s.death[off + k + run] == death && source(k + run) == src)
 			++run;
 		if (poisons && kind == dead) std::memset(mem() + a + k, poison_stack, run);
-		++count(g_reads, ReadKey{f.entry, insn_ip, static_cast<int32_t>(a + k - f.entry_esp), run, n, kind,
+		++count(g_reads, ReadKey{f.entry, ip, static_cast<int32_t>(a + k - f.entry_esp), run, n, kind,
 		                         static_cast<uint32_t>(wrote), death,
 		                         static_cast<int32_t>(a + k - static_cast<uint32_t>(wrote >> 32)), src});
 		k += run;
@@ -561,21 +561,21 @@ void read_slow(Thread& s, uint32_t a, uint32_t n) {
 	s.quiet = false;
 }
 
-void read_hook(uint32_t a, uint32_t n) {
+void read_hook(uint32_t a, uint32_t n, uint32_t ip) {
 	Thread* s = t;
-	if (!s || !insn_ip) return;
+	if (!s || !ip) return;
 	if (heap_shadow && !s->in_heap && heap_marked(a, n)) [[unlikely]]
-		heap_read(*s, a, n, false);
+		heap_read(*s, a, n, false, ip);
 	const uint32_t off = a - s->lo;
 	if (off >= s->size) return;
 	uint8_t kinds = 0;
 	for (uint32_t k = 0, e = std::min(n, s->size - off); k < e; ++k) kinds |= shadow[a + k];
 	if (kinds & (stack_dead | stack_stale)) [[unlikely]]
-		read_slow(*s, a, n);
+		read_slow(*s, a, n, ip);
 	s->quiet = false;
 }
 
-void write_hook(uint32_t a, uint32_t n) {
+void write_hook(uint32_t a, uint32_t n, uint32_t ip) {
 	const uint32_t whole = n > 0x100000000ull - a ? static_cast<uint32_t>(0x100000000ull - a) : n;
 	if (heap_shadow && heap_marked(a, n)) [[unlikely]]
 		heap_set(a, whole, 0);
@@ -583,13 +583,13 @@ void write_hook(uint32_t a, uint32_t n) {
 	if (!s) return;
 	if (watching || 0u - a < n) [[unlikely]]
 		for (uint32_t w : watched)
-			if (w - a < n) watch_hit(w);
+			if (w - a < n) watch_hit(w, ip);
 	const uint32_t off = a - s->lo;
 	if (off >= s->size) return;
 	const uint32_t e = std::min(n, s->size - off);
 	for (uint32_t k = 0; k < e; ++k) shadow[a + k] &= ~stack_bits;
 	if (detail) {
-		const uint64_t wrote = insn_ip | uint64_t{s->frame_esp} << 32;
+		const uint64_t wrote = ip | uint64_t{s->frame_esp} << 32;
 		uint64_t* w = s->wrote.data() + off;
 		for (uint32_t k = 0; k < e; ++k) w[k] = wrote;
 	}
@@ -598,46 +598,46 @@ void write_hook(uint32_t a, uint32_t n) {
 
 // write_hook for bytes of the thread's own stack, without its tests of the
 // heap's states, which a write there clears with the kind.
-template <uint32_t n> void write_own(uint32_t a) {
+template <uint32_t n> void write_own(uint32_t a, uint32_t ip) {
 	Thread* s = t;
 	const uint32_t off = a - s->lo;
 	if (watching || off + n > s->size) [[unlikely]] {
-		write_hook(a, n);
+		write_hook(a, n, ip);
 		return;
 	}
 	std::memset(shadow + a, 0, n);
-	const uint64_t wrote = insn_ip | uint64_t{s->frame_esp} << 32;
+	const uint64_t wrote = ip | uint64_t{s->frame_esp} << 32;
 	uint64_t* w = s->wrote.data() + off;
 	for (uint32_t k = 0; k < n; ++k) w[k] = wrote;
 	if (a < fast.live_lo) fast.live_lo = a;
 }
-template void write_own<1>(uint32_t);
-template void write_own<2>(uint32_t);
-template void write_own<4>(uint32_t);
-template void write_own<8>(uint32_t);
+template void write_own<1>(uint32_t, uint32_t);
+template void write_own<2>(uint32_t, uint32_t);
+template void write_own<4>(uint32_t, uint32_t);
+template void write_own<8>(uint32_t, uint32_t);
 
 void copy_hook(uint32_t dst, uint32_t src, uint32_t n) {
 	Thread* s = t;
 	const uint32_t in_heap = s ? s->in_heap : 0;
 	const bool marked = heap_shadow && heap_marked(src, n);
 	if (s && marked) ++s->in_heap;
-	read_hook(src, n);
+	read_hook(src, n, insn_ip);
 	if (s && marked) s->in_heap = in_heap;
-	write_hook(dst, n);
+	write_hook(dst, n, insn_ip);
 	if (marked) heap_copy(dst, src, n);
 }
 
 namespace {
 
 // The reads of insn and reads: `rd` and `rp` are none of `pending`.
-void read_parts(Thread& s, uint32_t rd, uint32_t rp, uint32_t merges, uint32_t pending) {
+void read_parts(Thread& s, uint32_t rd, uint32_t rp, uint32_t merges, uint32_t pending, uint32_t ip) {
 	const uint32_t others = s.left | s.forever;
 	const uint32_t left = (rd | rp) & others, through = (rd | rp) & ~others & s.thru;
 	if (left | through) {
 		// A merged part stays the leftover it was: a later read merges it too.
 		uint32_t merged = 0;
-		if (rd) merged |= reg_read(s, rd, merges, false, pending);
-		if (rp) merged |= reg_read(s, rp, merges, true, pending);
+		if (rd) merged |= reg_read(s, rd, merges, false, pending, ip);
+		if (rp) merged |= reg_read(s, rp, merges, true, pending, ip);
 		s.reg_used |= left & ~merged;
 	}
 }
@@ -645,7 +645,7 @@ void read_parts(Thread& s, uint32_t rd, uint32_t rp, uint32_t merges, uint32_t p
 // Apart, so that insn's common case saves no registers.
 [[gnu::noinline]] void insn_suspect(Thread& s, uint32_t ip, uint32_t rd, uint32_t rp, uint32_t wr, uint32_t keep,
                                     uint32_t merges) {
-	read_parts(s, rd, rp, merges, 0);
+	read_parts(s, rd, rp, merges, 0, ip);
 	// A part that the instruction changes bit by bit from what a returned
 	// function left (`and al, 0FEh` after the call) is still that function's.
 	const uint32_t w = wr & ~(keep & (s.left | s.forever));
@@ -660,7 +660,6 @@ void read_parts(Thread& s, uint32_t rd, uint32_t rp, uint32_t merges, uint32_t p
 void insn(uint32_t ip, uint32_t rd, uint32_t rp, uint32_t wr, uint32_t keep, uint32_t merges) {
 	Thread* s = t;
 	if (!s) return;
-	insn_ip = ip;
 	if ((rd | rp | wr) & s->suspect) [[unlikely]] {
 		insn_suspect(*s, ip, rd, rp, wr, keep, merges);
 		return;
@@ -672,11 +671,8 @@ void insn(uint32_t ip, uint32_t rd, uint32_t rp, uint32_t wr, uint32_t keep, uin
 	s->reg_used &= ~wr;
 }
 
-// The instruction's own insn_ip, which the run's instructions that use only
-// registers do not store (lift.rs, audit_insn).
 void reads_suspect(Thread& s, uint32_t ip, uint32_t rd, uint32_t rp, uint32_t merges, uint32_t pending) {
-	insn_ip = ip;
-	read_parts(s, rd, rp, merges, pending);
+	read_parts(s, rd, rp, merges, pending, ip);
 }
 
 // What a write changes of a part that is suspect; wrote and insn do the rest.
@@ -688,7 +684,7 @@ void wrote_suspect(Thread& s, uint32_t parts) {
 	s.suspect &= ~parts;
 }
 
-uint32_t reg_read(Thread& s, uint32_t parts, uint32_t merges, bool push, uint32_t pending) {
+uint32_t reg_read(Thread& s, uint32_t parts, uint32_t merges, bool push, uint32_t pending, uint32_t ip) {
 	if (!detail) {
 		// Without a log only the merges matter, which the poison reads.
 		uint32_t out = 0;
@@ -728,8 +724,8 @@ uint32_t reg_read(Thread& s, uint32_t parts, uint32_t merges, bool push, uint32_
 	}
 	std::lock_guard lk(g_lock);
 	for (uint32_t k = 0; k < n; ++k)
-		++count(g_regs, RegKey{f.entry, insn_ip, found[k].parts, push, found[k].kind, found[k].writer});
-	for (const Found& x : kept) ++count(g_regs, RegKey{f.entry, insn_ip, x.parts, push, x.kind, x.writer});
+		++count(g_regs, RegKey{f.entry, ip, found[k].parts, push, found[k].kind, found[k].writer});
+	for (const Found& x : kept) ++count(g_regs, RegKey{f.entry, ip, x.parts, push, x.kind, x.writer});
 	return out;
 }
 
@@ -748,7 +744,7 @@ Registers poison_regs(uint32_t ip, uint32_t eax, uint32_t ecx, uint32_t edx, uin
 	return {eax | uint64_t{ecx} << 32, edx};
 }
 
-void kill(uint32_t esp) {
+void kill(uint32_t esp, uint32_t ip) {
 	Thread& s = *t;
 	const uint32_t from = std::max(fast.live_lo, s.lo), to = std::min(esp, s.lo + s.size);
 	const uint32_t n = to > from ? to - from : 0;
@@ -757,7 +753,6 @@ void kill(uint32_t esp) {
 	// and so in vectors.
 	if (detail) {
 		uint32_t* __restrict death = s.death.data() + (from - s.lo);
-		const uint32_t ip = insn_ip;
 		for (uint32_t k = 0; k < n; ++k) {
 			const uint32_t was = 0u - ((sh[k] & stack_dead) != 0);
 			death[k] = (death[k] & was) | (ip & ~was);
@@ -792,10 +787,7 @@ void returned(uint32_t esp, uint32_t call, bool by_host) {
 	Thread* s = t;
 	if (!s) return;
 	// What the callee left below esp died at the call.
-	const uint32_t ip = insn_ip;
-	insn_ip = call;
-	freed(esp);
-	insn_ip = ip;
+	freed(esp, call);
 	if (by_host) {
 		host_returned(call);
 		return;
@@ -863,10 +855,10 @@ void pop(uint32_t esp, uint32_t parts) {
 	rescan(*s);
 }
 
-void heap_read(Thread& s, uint32_t a, uint32_t n, bool host) {
+void heap_read(Thread& s, uint32_t a, uint32_t n, bool host, uint32_t reader) {
 	const Frame& f = top(s);
 	const uint32_t caller = s.frames.empty() ? 0 : raw32(f.entry_esp);
-	const uint32_t ip = host ? s.call : insn_ip;
+	const uint32_t ip = host ? s.call : reader;
 	if (n > 0xFFFFFFFFu - a) n = 0xFFFFFFFFu - a;
 	std::lock_guard lk(g_lock);
 	for (uint32_t k = 0; k < n;) {

@@ -119,9 +119,12 @@ struct Thread {
 // constinit, as is insn_ip, so that the recompiled code reads it without a
 // test for an initialization it does not have.
 extern constinit thread_local Thread* t;
-// The recompiled instruction that runs, 0 in host code: the thread's, but
-// apart from Thread, so that the hook of an instruction that uses none of
-// the parts that the audit follows is a store (at).
+// The instruction whose accesses the hooks of rc/guest.h's accessors with a
+// plain address take them to be: 0 in host code, else the recompiled
+// instruction that runs a helper of guest.h's that accesses memory (`rep
+// movs`, an atomic), which tells it with at() first. The recompiled code's
+// own accesses and hooks are given their instruction instead (rd32_at,
+// freed), as a store at every instruction cost a tenth of the run.
 extern constinit thread_local uint32_t insn_ip;
 // Up to four guest addresses whose writers the audit notes
 // (CIV3R_STACK_AUDIT_WATCH); unused entries are 0.
@@ -176,10 +179,11 @@ extern constinit thread_local Fast fast;
 void map_shadow();
 void attach(uint32_t lo, uint32_t size);
 void detach();
-void read_slow(Thread& s, uint32_t a, uint32_t n);
-uint32_t reg_read(Thread& s, uint32_t parts, uint32_t merges, bool push, uint32_t pending);
-void kill(uint32_t esp);
-void watch_hit(uint32_t addr);
+// `ip` here and below: the instruction that runs, 0 in host code.
+void read_slow(Thread& s, uint32_t a, uint32_t n, uint32_t ip);
+uint32_t reg_read(Thread& s, uint32_t parts, uint32_t merges, bool push, uint32_t pending, uint32_t ip);
+void kill(uint32_t esp, uint32_t ip);
+void watch_hit(uint32_t addr, uint32_t ip);
 // eax and ecx (in the upper half), and edx: in two registers, as a struct
 // built in memory and read back whole would stall on the stores.
 struct Registers {
@@ -187,7 +191,7 @@ struct Registers {
 	uint32_t edx;
 };
 Registers poison_regs(uint32_t ip, uint32_t eax, uint32_t ecx, uint32_t edx, uint32_t merges, uint32_t pending);
-void heap_read(Thread& s, uint32_t a, uint32_t n, bool host);
+void heap_read(Thread& s, uint32_t a, uint32_t n, bool host, uint32_t ip);
 void heap_copy(uint32_t dst, uint32_t src, uint32_t n);
 // The heap's blocks, a line each of `base size site live` in hex, and the
 // pieces of freed ones that no later block took, as `start size site freed`.
@@ -217,11 +221,12 @@ inline bool heap_marked(uint32_t a, uint32_t n) {
 
 // Guest memory accesses (rc/guest.h), out of line: what the hooks do where
 // the shadow is not 0, or for an access of another size than 1, 2, 4 or 8.
-void read_hook(uint32_t a, uint32_t n);
-void write_hook(uint32_t a, uint32_t n);
+void read_hook(uint32_t a, uint32_t n, uint32_t ip);
+void write_hook(uint32_t a, uint32_t n, uint32_t ip);
+// `rep movs`, by insn_ip.
 void copy_hook(uint32_t dst, uint32_t src, uint32_t n);
 // A write of n (1, 2, 4 or 8) bytes to the thread's own stack with a log.
-template <uint32_t n> void write_own(uint32_t a);
+template <uint32_t n> void write_own(uint32_t a, uint32_t ip);
 
 #if defined(_MSC_VER) && !defined(__clang__)
 #define RC_AUDIT_INLINE __forceinline
@@ -242,25 +247,35 @@ template <uint32_t n> RC_AUDIT_INLINE auto shadow_word(uint32_t a) {
 // else it does to a read concerns a byte that has (a dead or stale stack
 // byte, a marked heap byte), but for pop's quiet, which pop sets only before
 // reading a stale byte, whose read clears it.
+// By `ip`, or by insn_ip without it.
+template <uint32_t n> RC_AUDIT_INLINE void read_n(uint32_t a, uint32_t ip) {
+	if constexpr (n == 1 || n == 2 || n == 4 || n == 8) {
+		if (shadow_word<n>(a)) [[unlikely]]
+			read_hook(a, n, ip);
+	} else {
+		read_hook(a, n, ip);
+	}
+}
 template <uint32_t n> RC_AUDIT_INLINE void read_n(uint32_t a) {
 	if constexpr (n == 1 || n == 2 || n == 4 || n == 8) {
 		if (shadow_word<n>(a)) [[unlikely]]
-			read_hook(a, n);
+			read_hook(a, n, insn_ip);
 	} else {
-		read_hook(a, n);
+		read_hook(a, n, insn_ip);
 	}
 }
 
 // A write to the thread's own stack makes the bytes live, which without a
 // log is all the audit keeps of it (and live_lo); elsewhere, a write where
 // the shadow is 0 changes nothing: it would clear the heap's states, and a
-// stack byte it would make live is live already, and so above live_lo.
-template <uint32_t n> RC_AUDIT_INLINE void write_n(uint32_t a) {
+// stack byte it would make live is live already, and so above live_lo. By
+// `ip`, or by insn_ip without it.
+template <uint32_t n, class Ip> RC_AUDIT_INLINE void write_n_by(uint32_t a, Ip ip) {
 	if constexpr (n == 1 || n == 2 || n == 4 || n == 8) {
 		Fast& f = fast;
 		if (a - f.lo < f.span) {
 			if (f.detail) [[unlikely]] {
-				write_own<n>(a);
+				write_own<n>(a, ip());
 				return;
 			}
 			std::memset(shadow + a, 0, n);
@@ -268,14 +283,20 @@ template <uint32_t n> RC_AUDIT_INLINE void write_n(uint32_t a) {
 			return;
 		}
 		if (shadow_word<n>(a)) [[unlikely]]
-			write_hook(a, n);
+			write_hook(a, n, ip());
 	} else {
-		write_hook(a, n);
+		write_hook(a, n, ip());
 	}
 }
+template <uint32_t n> RC_AUDIT_INLINE void write_n(uint32_t a, uint32_t ip) {
+	write_n_by<n>(a, [ip] { return ip; });
+}
+template <uint32_t n> RC_AUDIT_INLINE void write_n(uint32_t a) {
+	write_n_by<n>(a, [] { return insn_ip; });
+}
 
-inline void on_read(uint32_t a, uint32_t n) { read_hook(a, n); }
-inline void on_write(uint32_t a, uint32_t n) { write_hook(a, n); }
+inline void on_read(uint32_t a, uint32_t n) { read_hook(a, n, insn_ip); }
+inline void on_write(uint32_t a, uint32_t n) { write_hook(a, n, insn_ip); }
 
 // `rep movs`: a read and a write, but for the heap's shadow, which goes
 // with the bytes instead of noting the read (a copy of a structure with
@@ -285,7 +306,7 @@ inline void on_copy(uint32_t dst, uint32_t src, uint32_t n) { copy_hook(dst, src
 // buffer), which the heap audit notes as the host's reads (hle::reading).
 inline void on_host_read(uint32_t a, uint32_t n) {
 	Thread* s = t;
-	if (s && heap_shadow && heap_marked(a, n)) heap_read(*s, a, n, true);
+	if (s && heap_shadow && heap_marked(a, n)) heap_read(*s, a, n, true, 0);
 }
 
 // The recompiled code's hooks (tools/tester/crates/recomp/src/lift.rs). `rd`, `rp` and `wr`
@@ -298,7 +319,8 @@ inline void on_host_read(uint32_t a, uint32_t n) {
 // times the memory and time to compile, and even its common case alone (a
 // test and the stores of an instruction that only writes) made them slower.
 void insn(uint32_t ip, uint32_t rd, uint32_t rp, uint32_t wr, uint32_t keep, uint32_t merges);
-// insn of an instruction that uses none of those parts.
+// Before an instruction that accesses memory through a helper of rc/guest.h
+// (insn_ip).
 inline void at(uint32_t ip) { insn_ip = ip; }
 
 // insn's work, split over a run of instructions with no call, return,
@@ -326,10 +348,14 @@ RC_AUDIT_INLINE Thread* wrote(uint32_t parts) {
 	s->reg_used &= ~parts;
 	return s;
 }
-// After an instruction that may raise esp: what is below it is dead.
-// (live_lo is above every address on a thread the audit does not follow.)
+// After an instruction at `ip` that may raise esp: what is below it is
+// dead. (live_lo is above every address on a thread the audit does not
+// follow.) Without `ip`, by insn_ip (host code, a resume's entry).
+inline void freed(uint32_t esp, uint32_t ip) {
+	if (fast.live_lo < esp) kill(esp, ip);
+}
 inline void freed(uint32_t esp) {
-	if (fast.live_lo < esp) kill(esp);
+	if (fast.live_lo < esp) kill(esp, insn_ip);
 }
 // freed after an instruction that raised esp by n, from old = esp - n (pop,
 // `add esp, n`, a return), up to max_freed_by: mostly live_lo is old (the
@@ -338,7 +364,7 @@ inline void freed(uint32_t esp) {
 // to it are dead already, which kill leaves as they are; and so where it is
 // at or above esp, in which case freed kills nothing, and live_lo, lowered
 // to esp, is still below no live byte.
-template <uint32_t n> RC_AUDIT_INLINE void freed_by(uint32_t esp) {
+template <uint32_t n> RC_AUDIT_INLINE void freed_by(uint32_t esp, uint32_t ip) {
 	static_assert(n > 0 && n <= max_freed_by);
 	Fast& f = fast;
 	const uint32_t old = esp - n;
@@ -361,11 +387,11 @@ template <uint32_t n> RC_AUDIT_INLINE void freed_by(uint32_t esp) {
 		f.live_lo = esp;
 		return;
 	}
-	freed(esp);
+	freed(esp, ip);
 }
-// Before a call: the callee may be host code.
-inline void calling() {
-	if (Thread* s = t) s->call = insn_ip;
+// Before the call at `ip`: the callee may be host code.
+inline void calling(uint32_t ip) {
+	if (Thread* s = t) s->call = ip;
 	insn_ip = 0;
 }
 // After a call at `call` returns: what is below esp is dead, and a register
@@ -409,14 +435,14 @@ RC_AUDIT_INLINE void poison(uint32_t ip, uint32_t& eax, uint32_t& ecx, uint32_t&
 	ecx = static_cast<uint32_t>(r.eax_ecx >> 32);
 	edx = r.edx;
 }
-// A return: the function's frame is dead and the code that runs next may
-// be the host's. ret_by for one that raised esp by n (freed_by).
-inline void ret(uint32_t esp) {
-	freed(esp);
+// A return at `ip`: the function's frame is dead and the code that runs
+// next may be the host's. ret_by for one that raised esp by n (freed_by).
+inline void ret(uint32_t esp, uint32_t ip) {
+	freed(esp, ip);
 	insn_ip = 0;
 }
-template <uint32_t n> RC_AUDIT_INLINE void ret_by(uint32_t esp) {
-	freed_by<n>(esp);
+template <uint32_t n> RC_AUDIT_INLINE void ret_by(uint32_t esp, uint32_t ip) {
+	freed_by<n>(esp, ip);
 	insn_ip = 0;
 }
 

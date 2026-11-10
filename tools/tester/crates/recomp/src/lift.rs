@@ -584,8 +584,47 @@ impl<'a> FunctionLifter<'a> {
 
     fn w(&mut self, line: &str) {
         self.out.push_str("    ");
-        self.out.push_str(line);
+        if self.module.audit && self.ip != 0 {
+            let line = self.audit_accesses(line);
+            self.out.push_str(&line);
+        } else {
+            self.out.push_str(line);
+        }
         self.out.push('\n');
+    }
+
+    /// In the stack audit's code, the accessors of guest memory in `line` of
+    /// the instruction at self.ip as those that give the audit their
+    /// instruction (rd32_at, rc/guest.h).
+    fn audit_accesses(&self, line: &str) -> String {
+        const ACCESSORS: [&str; 14] = [
+            "rd8", "rd16", "rd32", "rd64", "rdf32", "rdf64", "ldf32", "ldf64", "wr8", "wr16",
+            "wr32", "wr64", "wrf32", "wrf64",
+        ];
+        let ip = hexu(self.ip as u64);
+        let mut out = line.to_string();
+        for a in ACCESSORS {
+            let from = format!("{a}(m, ");
+            if out.contains(&from) {
+                out = out.replace(&from, &format!("{a}_at({ip}, m, "));
+            }
+        }
+        out
+    }
+
+    /// After the stack audit's code of an instruction from `start` in
+    /// self.out: rc::audit::at before it where it passes guest memory to a
+    /// helper (`rep movs`, an atomic, an 80-bit load), whose accesses go by
+    /// rc::audit::insn_ip, as audit_accesses leaves no other `(m, `.
+    fn audit_at(&mut self, start: usize) {
+        if !self.module.audit {
+            return;
+        }
+        let body = &self.out[start..];
+        if body.contains("(m, ") || body.contains("(c, m, ") || body.contains("(c, m)") {
+            let line = format!("    rc::audit::at({});\n", hexu(self.ip as u64));
+            self.out.insert_str(start, &line);
+        }
     }
 
     fn t(&mut self, prefix: &str) -> String {
@@ -1063,14 +1102,22 @@ impl<'a> FunctionLifter<'a> {
     }
 
     fn lift_terminator(&mut self, idx: usize, b: &Block, ins: &Insn, next: Option<u32>) -> Lifted {
+        if matches!(b.kind, Kind::Fall | Kind::Trap | Kind::Noret) {
+            // Those lift their last instruction with lift_insn.
+            return self.lift_terminator_body(idx, b, ins, next);
+        }
+        self.audit_insn(ins, matches!(b.kind, Kind::Jmp | Kind::Jcc));
+        self.audit_flush();
+        let start = self.out.len();
+        let r = self.lift_terminator_body(idx, b, ins, next);
+        self.audit_at(start);
+        r
+    }
+
+    fn lift_terminator_body(&mut self, idx: usize, b: &Block, ins: &Insn, next: Option<u32>) -> Lifted {
         let k = b.kind;
         let i = &ins.i;
         let mn = ins.mn_name();
-        if !matches!(k, Kind::Fall | Kind::Trap | Kind::Noret) {
-            // Those lift their last instruction with lift_insn.
-            self.audit_insn(ins, matches!(k, Kind::Jmp | Kind::Jcc));
-            self.audit_flush();
-        }
         match k {
             Kind::Fall | Kind::Trap | Kind::Noret => {
                 // Last instruction is an ordinary one (or a call).
@@ -1185,10 +1232,11 @@ impl<'a> FunctionLifter<'a> {
                 }
                 self.w(&format!("esp += {bytes}u;"));
                 if self.module.audit {
+                    let ip = hexu(ins.ip() as u64);
                     if bytes <= MAX_FREED_BY as u64 {
-                        self.w(&format!("rc::audit::ret_by<{bytes}>(esp);"));
+                        self.w(&format!("rc::audit::ret_by<{bytes}>(esp, {ip});"));
                     } else {
-                        self.w("rc::audit::ret(esp);");
+                        self.w(&format!("rc::audit::ret(esp, {ip});"));
                     }
                 }
                 self.w("RC_SYNC_OUT;");
@@ -1306,14 +1354,12 @@ impl<'a> FunctionLifter<'a> {
         None
     }
 
-    /// The stack audit's hook before an instruction (rc/audit.h): its address
-    /// and the register parts it reads, pushes and writes. `local` for one that
-    /// goes on in the function, to the next or by a direct jump, which has no
-    /// hook where it uses none of those parts, no memory and not esp: the hook
-    /// would only note the address, which the audit reads only in the hooks of
-    /// memory accesses, of esp's rises, of calls and returns and of reads of
-    /// those parts, and the instruction of each of these has a hook of its own
-    /// before it.
+    /// The stack audit's hook before an instruction (rc/audit.h): the register
+    /// parts it reads, pushes and writes. `local` for one that goes on in the
+    /// function, to the next or by a direct jump, which has no hook where it
+    /// uses none of those parts, no memory and not esp. Its address goes with
+    /// each hook that needs it, the accesses too (audit_accesses), but for
+    /// those of guest.h's helpers (audit_at).
     ///
     /// The instructions of a block form runs (rc::audit::reads): from the
     /// block's start, or the last call, return, pop of eax, ecx or edx, or
@@ -1322,9 +1368,7 @@ impl<'a> FunctionLifter<'a> {
     /// which only the run's writes change: an instruction tells the audit
     /// only its reads of the other parts, and the audit learns the run's
     /// writes at its end (audit_flush), before the hooks that look at the
-    /// writes (a call's, a return's and Scope's, pop's). For the same reason
-    /// an instruction that uses only registers stores no address: the audit
-    /// takes it from the call of a read that it notes. A pop of eax, ecx or
+    /// writes (a call's, a return's and Scope's, pop's). A pop of eax, ecx or
     /// edx, which rc::audit::pop may leave to another writer, and a change
     /// bit by bit, which leaves a part that another frame wrote as it was,
     /// have insn.
@@ -1375,10 +1419,6 @@ impl<'a> FunctionLifter<'a> {
             ));
             return;
         }
-        if !quiet {
-            // Only the address, which is a store (rc::audit::at).
-            self.w(&format!("rc::audit::at({ip});"));
-        }
         let (rd, rp) = (rd & !self.pending, rp & !self.pending);
         if rd | rp != 0 {
             self.w(&format!(
@@ -1417,11 +1457,12 @@ impl<'a> FunctionLifter<'a> {
         self.pending = 0;
     }
 
-    fn audit_calling(&self) -> &'static str {
+    /// Before the call at self.ip.
+    fn audit_calling(&self) -> String {
         if self.module.audit {
-            "rc::audit::calling(); "
+            format!("rc::audit::calling({}); ", hexu(self.ip as u64))
         } else {
-            ""
+            String::new()
         }
     }
 
@@ -1464,7 +1505,9 @@ impl<'a> FunctionLifter<'a> {
         let i = &ins.i;
         self.w(&format!("// {:08x} {}", ins.ip(), instruction_text(i)));
         self.audit_insn(ins, true);
+        let start = self.out.len();
         self.lift_insn_body(ins)?;
+        self.audit_at(start);
         if self.module.audit
             && !matches!(
                 ins.mn(),
@@ -1492,10 +1535,11 @@ impl<'a> FunctionLifter<'a> {
                     }
                     _ => 0,
                 };
+                let ip = hexu(ins.ip() as u64);
                 if (1..=MAX_FREED_BY).contains(&by) {
-                    self.w(&format!("rc::audit::freed_by<{by}>(esp);"));
+                    self.w(&format!("rc::audit::freed_by<{by}>(esp, {ip});"));
                 } else {
-                    self.w("rc::audit::freed(esp);");
+                    self.w(&format!("rc::audit::freed(esp, {ip});"));
                 }
             }
         }

@@ -153,6 +153,32 @@ RC_ACCESS_INLINE void wr32(uint8_t* m, uint32_t a, uint32_t v) { wrT(m, a, v); }
 RC_ACCESS_INLINE void wr64(uint8_t* m, uint32_t a, uint64_t v) { wrT(m, a, v); }
 RC_ACCESS_INLINE void wrf32(uint8_t* m, uint32_t a, float v) { wrT(m, a, nan_flip(v)); }
 RC_ACCESS_INLINE void wrf64(uint8_t* m, uint32_t a, double v) { wrT(m, a, nan_flip(v)); }
+#ifdef RC_STACK_AUDIT
+// The recompiled code's accesses in an audit build, which give the audit the
+// instruction at `ip` that makes them (rc::audit::insn_ip).
+template <class T> RC_ACCESS_INLINE T rdT_at(uint32_t ip, const uint8_t* m, uint32_t a) {
+	::rc::audit::read_n<sizeof(T)>(a, ip);
+	T v;
+	std::memcpy(&v, m + a, sizeof(T));
+	return v;
+}
+template <class T> RC_ACCESS_INLINE void wrT_at(uint32_t ip, uint8_t* m, uint32_t a, T v) {
+	::rc::audit::write_n<sizeof(T)>(a, ip);
+	std::memcpy(m + a, &v, sizeof(T));
+}
+RC_ACCESS_INLINE uint8_t rd8_at(uint32_t ip, const uint8_t* m, uint32_t a) { return rdT_at<uint8_t>(ip, m, a); }
+RC_ACCESS_INLINE uint16_t rd16_at(uint32_t ip, const uint8_t* m, uint32_t a) { return rdT_at<uint16_t>(ip, m, a); }
+RC_ACCESS_INLINE uint32_t rd32_at(uint32_t ip, const uint8_t* m, uint32_t a) { return rdT_at<uint32_t>(ip, m, a); }
+RC_ACCESS_INLINE uint64_t rd64_at(uint32_t ip, const uint8_t* m, uint32_t a) { return rdT_at<uint64_t>(ip, m, a); }
+RC_ACCESS_INLINE float rdf32_at(uint32_t ip, const uint8_t* m, uint32_t a) { return nan_flip(rdT_at<float>(ip, m, a)); }
+RC_ACCESS_INLINE double rdf64_at(uint32_t ip, const uint8_t* m, uint32_t a) { return nan_flip(rdT_at<double>(ip, m, a)); }
+RC_ACCESS_INLINE void wr8_at(uint32_t ip, uint8_t* m, uint32_t a, uint8_t v) { wrT_at(ip, m, a, v); }
+RC_ACCESS_INLINE void wr16_at(uint32_t ip, uint8_t* m, uint32_t a, uint16_t v) { wrT_at(ip, m, a, v); }
+RC_ACCESS_INLINE void wr32_at(uint32_t ip, uint8_t* m, uint32_t a, uint32_t v) { wrT_at(ip, m, a, v); }
+RC_ACCESS_INLINE void wr64_at(uint32_t ip, uint8_t* m, uint32_t a, uint64_t v) { wrT_at(ip, m, a, v); }
+RC_ACCESS_INLINE void wrf32_at(uint32_t ip, uint8_t* m, uint32_t a, float v) { wrT_at(ip, m, a, nan_flip(v)); }
+RC_ACCESS_INLINE void wrf64_at(uint32_t ip, uint8_t* m, uint32_t a, double v) { wrT_at(ip, m, a, nan_flip(v)); }
+#endif
 
 // ----------------------------------------------------------------- flags
 
@@ -515,6 +541,12 @@ inline double fquiet(double v) {
 // (rdf64), for fnan's choice; 80-bit loads never give signalling NaNs.
 inline double ldf32(const uint8_t* m, uint32_t a) { return fquiet(static_cast<double>(rdf32(m, a))); }
 inline double ldf64(const uint8_t* m, uint32_t a) { return fquiet(rdf64(m, a)); }
+#ifdef RC_STACK_AUDIT
+inline double ldf32_at(uint32_t ip, const uint8_t* m, uint32_t a) {
+	return fquiet(static_cast<double>(rdf32_at(ip, m, a)));
+}
+inline double ldf64_at(uint32_t ip, const uint8_t* m, uint32_t a) { return fquiet(rdf64_at(ip, m, a)); }
+#endif
 
 // The x87's result for an operation on a and b when either is a NaN: a quiet
 // NaN wins over a signalling one, then the larger significand, then the
