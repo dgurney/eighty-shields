@@ -26272,6 +26272,7 @@ level = "native"
 [list_box_parent_slot_74]
 address = 0x006188a0
 args = ["ecx=list-box-form", "span:-257,1280", "span:-257,1024"]
+returns = "none"
 level = "native"
 
 [list_box_notice_78]
@@ -26349,6 +26350,7 @@ level = "readable"
 [list_box_slot_74]
 address = 0x00619070
 args = ["ecx=list-box-form", "span:-257,1280", "span:-257,1024"]
+returns = "none"
 level = "readable"
 
 [list_box_slot_84]

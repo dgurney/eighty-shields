@@ -66,11 +66,10 @@ void list_box_forget_hover(rc::Cpu& c, Form form, uint32_t, uint32_t) {
 	refresh(c, box);
 }
 
-uint32_t list_box_parent_slot_74(rc::Cpu& c, Form form, uint32_t a, uint32_t b) {
-	const uint32_t parent = parent_of(box_of(c, form.addr));
-	// Without one, eax is left the vbtable's address it was read through.
-	if (!parent) return box_of(c, form.addr).vbtable();
-	return call_virtual(c, parent, 0x74, {a, b});
+// The parent's release of the left button (a window's slot 0x74), whose
+// result the window's dispatch reads nothing of (0x00605abc).
+void list_box_parent_slot_74(rc::Cpu& c, Form form, uint32_t a, uint32_t b) {
+	if (const uint32_t parent = parent_of(box_of(c, form.addr))) call_virtual(c, parent, 0x74, {a, b});
 }
 
 uint32_t list_box_notice_78(rc::Cpu& c, Form form, uint32_t a, uint32_t b) {
@@ -200,7 +199,8 @@ CIV3_THISCALL(list_box_slot_70, 2) {
 	return c.eax;
 }
 CIV3_THISCALL(list_box_slot_74, 2) {
-	return civ3::direct<civ3::ui::list_box_parent_slot_74>(c, civ3::Form(c, form_thunk(c)), A(0), A(1));
+	civ3::direct<civ3::ui::list_box_parent_slot_74>(c, civ3::Form(c, form_thunk(c)), A(0), A(1));
+	return c.eax;
 }
 CIV3_THISCALL(list_box_slot_84, 2) {
 	return civ3::direct<civ3::ui::list_box_notice_78>(c, civ3::Form(c, form_thunk(c)), A(0), A(1));
