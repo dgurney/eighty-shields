@@ -439,14 +439,13 @@ CIV3_THISCALL(picker_draw, 0) {
 }
 
 // Its reset (0x00621010): drawn, its field opened, and its button where it
-// is enabled; otherwise the field's open's result with the enabled byte in
-// al.
+// is enabled. No caller reads what it leaves in eax.
 CIV3_THISCALL(picker_reset, 0) {
 	const Picker p(c, c.ecx);
 	civ3::call_method(c, civ3_picker_draw, p.addr);
-	const uint32_t result = civ3::call_virtual(c, p.field().addr, Window::open, {0});
-	if (!p.enabled()) return (result & ~0xffu) | p.enabled();
-	return civ3::call_virtual(c, p.button().addr, Window::open, {0});
+	civ3::call_virtual(c, p.field().addr, Window::open, {0});
+	if (p.enabled()) civ3::call_virtual(c, p.button().addr, Window::open, {0});
+	return c.eax;
 }
 
 // Its field's sprites drawn (0x006217f0): the defaults where it has none,

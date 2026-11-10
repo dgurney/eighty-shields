@@ -8861,6 +8861,7 @@ level = "readable"
 address = 0x00621010
 args = ["ecx=picker-shown"]
 globals = { default_font = "engine-font" }
+returns = "none"
 level = "readable"
 
 [picker_draw_field]

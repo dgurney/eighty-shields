@@ -23,7 +23,7 @@ CIV3_HAND_WRITTEN(sprite_draw);
 CIV3_HAND_WRITTEN(picker_selected_text);
 CIV3_HAND_WRITTEN(picker_field_width);
 CIV3_RECOMPILED(picker_create);
-CIV3_RECOMPILED(picker_reset);
+CIV3_HAND_WRITTEN(picker_reset);
 
 namespace {
 
