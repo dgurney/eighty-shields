@@ -395,8 +395,9 @@ pub fn heap_functions(path: &str) -> Res<FxMap<u32, &'static str>> {
 
 /// The table of the hand-written functions' originals (emit_module's
 /// `originals`): each one's name, entry, original, where its result is, the parts
-/// of eax, ecx and edx it keeps (registers::parse's bits) and the bytes of its
-/// frame that later code reads, at offsets from its entry esp.
+/// of eax, ecx and edx it keeps (registers::parse's bits), the bytes of its
+/// frame that later code reads, at offsets from its entry esp, and the bytes of
+/// its stack arguments where no caller reads them after it returns (dead_args).
 fn write_originals(out: &mut String, prefix: &str, ovs: &[&Override]) -> Res<()> {
     for ov in ovs {
         out.push_str(&format!("void {prefix}_orig_{}(rc::Cpu& c);\n", ov.name));
@@ -430,8 +431,9 @@ fn write_originals(out: &mut String, prefix: &str, ovs: &[&Override]) -> Res<()>
             "st0" => "st0",
             _ => "eax",
         };
+        let dead_args = if ov.dead_args { 4 * overrides::stack_args(&ov.args) } else { 0 };
         out.push_str(&format!(
-            "    {{{}, 0x{:08x}u, {prefix}_orig_{}, rc::ShadowReturns::{returns}, 0x{regs:x}u, {prefix}_kept_{k}, {}u}},\n",
+            "    {{{}, 0x{:08x}u, {prefix}_orig_{}, rc::ShadowReturns::{returns}, 0x{regs:x}u, {prefix}_kept_{k}, {}u, {dead_args}u}},\n",
             cstr(&ov.name),
             ov.entry,
             ov.name,

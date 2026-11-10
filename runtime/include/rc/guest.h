@@ -932,9 +932,11 @@ enum class ShadowReturns : uint8_t { none, al, ax, eax, edx_eax, st0 };
 // A hand-written function's original, recompiled for the shadow check
 // (CIV3_SHADOW, civ3/state/shadow.cpp): its name, entry and code, where it
 // leaves its result, the parts of eax, ecx and edx that later code reads
-// (three bits each: the low byte, the high byte and the upper half) and the
+// (three bits each: the low byte, the high byte and the upper half), the
 // bytes of its frame that later code reads, at offsets from its entry esp
-// (`frame` of them; the recompiler's table, tools/tester/crates/recomp/src/emit.rs).
+// (`frame` of them), and the bytes of its stack arguments, which no caller
+// reads after it returns for one with overrides.toml's `dead_args`, and 0
+// otherwise (the recompiler's table, tools/tester/crates/recomp/src/emit.rs).
 struct ShadowDesc {
 	const char* name;
 	uint32_t entry;
@@ -943,6 +945,7 @@ struct ShadowDesc {
 	uint32_t keeps_registers;
 	const MemRange* frame;
 	uint32_t frame_count;
+	uint32_t dead_args;
 };
 
 } // namespace rc

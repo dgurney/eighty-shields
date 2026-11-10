@@ -27,8 +27,9 @@
 //
 // Compared are the guest memory the game state lives in (the modules'
 // writable data, the heaps, VirtualAlloc's memory and the stack, but for the
-// frame below the entry esp that nothing reads after the return and the
-// arguments it pops, and the bytes of the dropped libraries), the registers
+// frame below the entry esp that nothing reads after the return, the
+// arguments it pops and those no caller reads (overrides.toml's
+// `dead_args`), and the bytes of the dropped libraries), the registers
 // that later code reads, the screen (the host's pixels that `hash` and
 // `shot` read), what the HLE and the platform hold of the game (the open
 // files with their positions, the directory searches, the files the overlay
@@ -219,9 +220,8 @@ std::vector<uint32_t> state_pages() {
 }
 
 // Whether later code may read the byte at `a`: not in the stack below `top`
-// (the esp the function returns with: its frame, and the arguments it
-// pops) but for the bytes the function keeps, nor in a dropped library's
-// memory.
+// (its frame, the arguments it pops and those no caller reads) but for the
+// bytes the function keeps, nor in a dropped library's memory.
 bool read_later(const rc::ShadowDesc& d, uint32_t entry_esp, uint32_t top, uint32_t a) {
 	for (const rc::LoadedModule* m : rc::loaded_modules()) {
 		if (!m->desc) continue;
@@ -301,7 +301,8 @@ Diff compare_state(const rc::ShadowDesc& d, uint32_t entry_esp, const std::vecto
 	const auto* at = reinterpret_cast<const uint32_t*>(base + r.at_offset);
 	const uint8_t* bytes = base + r.bytes_offset;
 	const rc::Cpu& o = r.cpu;
-	const uint32_t top = std::max(std::max(h.esp, o.esp), entry_esp);
+	// What the call pops, and the arguments no caller reads after it.
+	const uint32_t top = std::max({h.esp, o.esp, entry_esp + 4 + d.dead_args});
 	const std::vector<uint32_t> mine = state_pages();
 	uint32_t runs = 0, differing = 0, only_original = 0, only_hand = 0;
 	size_t i = 0, j = 0;

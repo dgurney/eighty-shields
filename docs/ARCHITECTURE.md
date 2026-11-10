@@ -1262,12 +1262,13 @@ functions and sites of the game's exe.
   `SDL_VIDEO_DRIVER=offscreen`, all of which `civ3-tester golden` sets. What
   the two leave is compared: the memory the game state lives in (the
   modules' writable data, the heaps, VirtualAlloc's memory and the stack)
-  but for the stack below the esp the function returns with and the
-  dropped libraries' bytes; the callee-saved registers, the result and what
-  `kept.toml` says later code reads; the screen; the state the HLE and the
-  platform hold of the game (the open files with their positions, the
-  directory searches, the files the overlay hides, USER32's windows,
-  messages and timers, GDI's objects and the sound engine's); and where
+  but for the stack below the esp the function returns with, the arguments
+  of a function with `dead_args` and the dropped libraries' bytes; the
+  callee-saved registers, the result and what `kept.toml` says later code
+  reads; the screen; the state the HLE and the platform hold of the game
+  (the open files with their positions, the directory searches, the files
+  the overlay hides, USER32's windows, messages and timers, GDI's objects
+  and the sound engine's); and where
   either run changed files, the overlay's files and those removed while
   open. The bytes of `civ3/state/shadow_known.cpp`'s table, each with its
   evidence, are known differences: a call that differs in them alone is the
