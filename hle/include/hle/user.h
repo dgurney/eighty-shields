@@ -2,6 +2,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 namespace hle::user {
 
@@ -15,5 +16,12 @@ bool window_info(uint32_t hwnd, WindowInfo* out);
 uint32_t cursor_id();
 // Queue the same activation messages as a host focus change, for replays.
 void queue_focus(bool gained);
+
+#ifdef CIV3_SHADOW
+// What the shadow check (civ3/state/shadow.cpp) compares of USER32's state, a
+// line per item: the windows with what they must paint, the queued messages,
+// the timers, the focus, the cursor, the mouse and the keys.
+std::string describe();
+#endif
 
 } // namespace hle::user

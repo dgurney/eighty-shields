@@ -555,8 +555,10 @@ void control_close_client() {
 	g_ctl.input.clear();
 }
 
+// The socket is the game's: the shadow check's copy (rc::in_shadow_copy)
+// neither reads nor answers it.
 void control_answer(const std::string& text) {
-	if (g_ctl.client < 0) return;
+	if (g_ctl.client < 0 || rc::in_shadow_copy()) return;
 	const std::string line = text + "\n";
 	for (size_t off = 0; off < line.size();) {
 		const ssize_t n = send(g_ctl.client, line.data() + off, line.size() - off, kSendFlags);
@@ -590,6 +592,7 @@ void cancel() {
 
 // Accepts a client and reads what it sent; queues the steps of complete lines.
 void control_read() {
+	if (rc::in_shadow_copy()) return;
 	if (g_ctl.client < 0) {
 		const int fd = accept(g_ctl.listener, nullptr, nullptr);
 		if (fd < 0) return;
@@ -628,6 +631,7 @@ void control_read() {
 
 // Deterministic mode: the game stops until the controller sends a step.
 void control_block() {
+	if (rc::in_shadow_copy()) rc::fatal("the original's run waits for a step from CIV3R_CONTROL, which only the game takes");
 	while (g_steps.empty()) {
 		control_read();
 		if (!g_steps.empty()) break;
@@ -702,13 +706,16 @@ void start(Step st) {
 		g_active = std::move(a);
 		return;
 	}
+	// The shadow check's copy writes no screenshots or hashes: it plays the
+	// steps for the game's input alone.
 	if (st.cmd == "shot") {
 		Frame f = capture_screen();
-		if (!save_screenshot(st.text)) return finish(st, now, false, "cannot save " + st.text);
+		if (!rc::in_shadow_copy() && !save_screenshot(st.text)) return finish(st, now, false, "cannot save " + st.text);
 		g_last_shot = std::move(f);
 		finish(st, now, true, st.text);
 	} else if (st.cmd == "pshot") {
-		if (!display::save_presented(st.text, st.x, st.y)) return finish(st, now, false, "cannot save " + st.text);
+		if (!rc::in_shadow_copy() && !display::save_presented(st.text, st.x, st.y))
+			return finish(st, now, false, "cannot save " + st.text);
 		finish(st, now, true, st.text);
 	} else if (st.cmd == "move") {
 		push_mouse(st.x, st.y, 0, false, true);
@@ -767,6 +774,8 @@ void start(Step st) {
 			push_key(k, false, upper ? SDL_KMOD_LSHIFT : SDL_KMOD_NONE);
 		}
 		input_queued();
+		finish(st, now, true, {});
+	} else if (st.cmd == "hash" && rc::in_shadow_copy()) {
 		finish(st, now, true, {});
 	} else if (st.cmd == "hash") {
 		static int n_dump = 0;

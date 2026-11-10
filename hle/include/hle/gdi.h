@@ -98,6 +98,12 @@ template <class T> std::shared_ptr<T> get(uint32_t h) { return as<T>(get_object(
 uint32_t window_dc(uint32_t hwnd);
 void release_window(uint32_t hwnd);
 
+#ifdef CIV3_SHADOW
+// What the shadow check (civ3/state/shadow.cpp) compares of GDI's state, a
+// line per object: its handle and kind, and a DC's selections.
+std::string describe();
+#endif
+
 // Drawing surface behind a DC: a bitmap, or the display screen for window DCs.
 struct Surface {
 	bool screen = false;

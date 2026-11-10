@@ -797,6 +797,8 @@ void damage(int x, int y, int w, int h) {
 }
 
 void present(bool force) {
+	// The shadow check's copy shares the game's GPU device and window.
+	if (rc::in_shadow_copy()) return;
 	std::lock_guard lk(g_lock);
 	if (!g_presenter) return;
 	if (force || overlay::wants_frame()) g_redraw = true;

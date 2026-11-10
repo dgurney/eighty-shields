@@ -807,6 +807,18 @@ void play_virtual(const float* buf, uint32_t frames) {
 
 Engine& engine() { return g_engine; }
 
+#ifdef CIV3_SHADOW
+std::string describe() {
+	std::lock_guard lk(g_engine.mx);
+	std::string out = "sound " + std::to_string(g_engine.active.size()) + " waves " + std::to_string(g_engine.seqs.size()) +
+	                  " sequences, commands";
+	for (const WaveCmd& c : g_engine.wave_cmds) out += " " + std::to_string(c.type);
+	out += ";";
+	for (const MidiCmd& c : g_engine.midi_cmds) out += " " + std::to_string(c.type);
+	return out + "\n";
+}
+#endif
+
 void advance_virtual_time() {
 	if (!g_out.virtual_time) return;
 	const uint64_t due = (clock::now_us() - g_out.virtual_start_us) * g_engine.out_rate / 1000000;
@@ -815,7 +827,8 @@ void advance_virtual_time() {
 		const uint32_t n = static_cast<uint32_t>(std::min<uint64_t>(kBlock, due - g_out.virtual_frames));
 		g_engine.render(buf, n);
 		g_out.virtual_frames += n;
-		if (g_out.stream) play_virtual(buf, n);
+		// The shadow check's copy shares the game's device.
+		if (g_out.stream && !rc::in_shadow_copy()) play_virtual(buf, n);
 	}
 }
 

@@ -262,6 +262,12 @@ public:
 
 Engine& engine();
 
+#ifdef CIV3_SHADOW
+// What the shadow check (civ3/state/shadow.cpp) compares of the engine's
+// state: the sounds playing and the commands queued.
+std::string describe();
+#endif
+
 // In deterministic mode (hle/clock.h) no device runs the engine; the main
 // thread's message pump calls this to render the elapsed virtual time.
 void advance_virtual_time();

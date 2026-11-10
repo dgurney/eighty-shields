@@ -83,6 +83,9 @@ std::filesystem::path lock_path(const std::string& name) {
 // the file before unlocking it, so getting the lock on a file that is no
 // longer at `path` means trying again with a new one.
 int lock_file(const std::filesystem::path& path) {
+	// The shadow check's copy makes and removes no lock files: the names are
+	// the game's, which takes them as the copy does.
+	if (rc::in_shadow_copy()) return ::open("/dev/null", O_RDONLY | O_CLOEXEC);
 	for (;;) {
 		const int fd = ::open(path.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0600);
 		if (fd < 0) rc::fatal("cannot create %s: %s", path.c_str(), std::strerror(errno));
@@ -102,7 +105,7 @@ int lock_file(const std::filesystem::path& path) {
 }
 
 void unlock_file(const NameLock& l) {
-	if (::unlink(l.path.c_str()) != 0) RC_WARN("cannot delete %s: %s", l.path.c_str(), std::strerror(errno));
+	if (!rc::in_shadow_copy() && ::unlink(l.path.c_str()) != 0) RC_WARN("cannot delete %s: %s", l.path.c_str(), std::strerror(errno));
 	::close(l.fd);
 }
 #endif

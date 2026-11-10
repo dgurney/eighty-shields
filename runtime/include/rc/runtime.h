@@ -134,4 +134,18 @@ void at_process_exit(void (*fn)());
 // Reports guest access violations with the guest's state; call once at startup.
 void install_fault_handler();
 
+// Whether this process is the shadow check's copy of the game (CIV3_SHADOW,
+// civ3/state/shadow.cpp), a fork in which a hand-written function's original
+// runs: what would leave the process (the display, the script's outputs, the
+// control socket, files outside the overlay) does nothing there. Always false
+// outside shadow builds.
+#ifdef CIV3_SHADOW
+bool in_shadow_copy();
+// Makes this process the copy: process_exit calls `ended` instead of the
+// exit functions, which would write the session's logs.
+void enter_shadow_copy(void (*ended)(uint32_t code));
+#else
+constexpr bool in_shadow_copy() { return false; }
+#endif
+
 } // namespace rc

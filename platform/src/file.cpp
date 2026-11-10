@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <map>
 #include <cerrno>
+#include <cstdio>
 #include <cstring>
 #include <mutex>
 #include <optional>
@@ -226,6 +227,9 @@ template <class Buf> Transfer read_into(Handle h, Buf at, uint32_t count) {
 template <class Buf> Transfer write_from(Handle h, Buf at, uint32_t count) {
 	const auto [fd, denied] = fd_of(h, writing);
 	if (denied != Error::none) return {0, denied};
+#ifdef CIV3_SHADOW
+	vfs::changing(false);
+#endif
 	uint32_t done = 0;
 	while (done < count) {
 		const int64_t r = sys_write(fd, at(done), count - done);
@@ -340,6 +344,9 @@ Position size(rc::Cpu&, Handle file) {
 Error truncate(rc::Cpu&, Handle file) {
 	const auto [fd, denied] = fd_of(file, writing);
 	if (denied != Error::none) return denied;
+#ifdef CIV3_SHADOW
+	vfs::changing(false);
+#endif
 	const int64_t pos = sys_lseek(fd, 0, SEEK_CUR);
 	if (pos < 0 || !sys_truncate(fd, pos)) return from_errno(errno);
 	return Error::none;
@@ -530,6 +537,9 @@ Transfer read_at(rc::Cpu& c, Handle file, uint64_t offset, uint32_t buffer, uint
 Transfer write_at(rc::Cpu& c, Handle file, uint64_t offset, uint32_t buffer, uint32_t count) {
 	const auto [fd, denied] = fd_of(file, writing);
 	if (denied != Error::none) return {0, denied};
+#ifdef CIV3_SHADOW
+	vfs::changing(false);
+#endif
 	RC_AUDIT_HOST_READ(buffer, count);
 	uint32_t done = 0;
 	while (done < count) {
@@ -552,5 +562,35 @@ bool is_search(Search search) {
 	std::lock_guard lk(g_lock);
 	return search_slot(search).has_value();
 }
+
+#ifdef CIV3_SHADOW
+std::vector<std::pair<Handle, int>> descriptors() {
+	std::lock_guard lk(g_lock);
+	std::vector<std::pair<Handle, int>> out;
+	for (size_t i = 0; i < g_files.size(); ++i)
+		if (g_files[i].fd >= 0) out.emplace_back(kBase + 4 * static_cast<Handle>(i), g_files[i].fd);
+	return out;
+}
+
+std::string describe() {
+	std::lock_guard lk(g_lock);
+	std::string out;
+	char b[96];
+	for (size_t i = 0; i < g_files.size(); ++i) {
+		if (g_files[i].fd < 0) continue;
+		std::snprintf(b, sizeof b, "file %08x access %u at %lld\n", kBase + 4 * static_cast<Handle>(i), g_files[i].access,
+		              static_cast<long long>(sys_lseek(g_files[i].fd, 0, SEEK_CUR)));
+		out += b;
+	}
+	for (size_t i = 0; i < g_searches.size(); ++i) {
+		if (!g_searches[i]) continue;
+		std::snprintf(b, sizeof b, "search %08x at %zu of", kSearchBase + 4 * static_cast<Search>(i), g_searches[i]->next);
+		out += b;
+		for (const Entry& e : g_searches[i]->entries) out += " " + e.name;
+		out += "\n";
+	}
+	return out;
+}
+#endif
 
 } // namespace platform::file

@@ -79,6 +79,26 @@ std::shared_ptr<Object> get_object(uint32_t h) {
 	return it == g_objects.end() ? nullptr : it->second;
 }
 
+#ifdef CIV3_SHADOW
+std::string describe() {
+	std::lock_guard lk(g_lock);
+	const std::map<uint32_t, std::shared_ptr<Object>> objects(g_objects.begin(), g_objects.end());
+	std::string out;
+	char b[160];
+	for (const auto& [h, o] : objects) {
+		std::snprintf(b, sizeof b, "%s %08x", o->kind(), h);
+		out += b;
+		if (const auto dc = as<DC>(o)) {
+			std::snprintf(b, sizeof b, " window %08x bitmap %08x font %08x palette %08x text %08x %d %u clip %d", dc->hwnd,
+			              dc->hbitmap, dc->hfont, dc->hpalette, dc->text_color, dc->bk_mode, dc->text_align, dc->has_clip);
+			out += b;
+		}
+		out += "\n";
+	}
+	return out;
+}
+#endif
+
 Rect read_rect(uint32_t p) {
 	return {static_cast<int32_t>(rd32(p)), static_cast<int32_t>(rd32(p + 4)), static_cast<int32_t>(rd32(p + 8)),
 	        static_cast<int32_t>(rd32(p + 12))};

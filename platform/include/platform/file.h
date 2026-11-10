@@ -17,6 +17,7 @@
 
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace platform::file {
@@ -176,5 +177,14 @@ bool is_search(Search search);
 // the views of file mappings.
 Transfer read_at(rc::Cpu& c, Handle file, uint64_t offset, uint32_t buffer, uint32_t count);
 Transfer write_at(rc::Cpu& c, Handle file, uint64_t offset, uint32_t buffer, uint32_t count);
+
+#ifdef CIV3_SHADOW
+// The shadow check's (civ3/state/shadow.cpp): the open files with the host's
+// descriptors of them, and what its two runs must leave alike of the files
+// and searches open, a line per item: each file's handle, access and
+// position, and each search's next entry and what it found.
+std::vector<std::pair<Handle, int>> descriptors();
+std::string describe();
+#endif
 
 } // namespace platform::file

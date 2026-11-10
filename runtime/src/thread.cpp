@@ -27,6 +27,9 @@ std::atomic<uint32_t> g_next_tid{0x100};
 uint32_t g_peb = 0;
 std::mutex g_exit_lock;
 std::vector<void (*)()> g_exit_fns;
+#ifdef CIV3_SHADOW
+void (*g_copy_ended)(uint32_t code) = nullptr;
+#endif
 
 void setup_peb() {
 	static std::once_flag once;
@@ -229,6 +232,9 @@ void at_process_exit(void (*fn)()) {
 }
 
 void process_exit(uint32_t code) {
+#ifdef CIV3_SHADOW
+	if (g_copy_ended) g_copy_ended(code);
+#endif
 	RC_INFO("guest process exit, code %u", code);
 	{
 		std::lock_guard lk(g_exit_lock);
@@ -237,6 +243,12 @@ void process_exit(uint32_t code) {
 	std::fflush(stderr);
 	std::_Exit(static_cast<int>(code));
 }
+
+#ifdef CIV3_SHADOW
+bool in_shadow_copy() { return g_copy_ended != nullptr; }
+
+void enter_shadow_copy(void (*ended)(uint32_t code)) { g_copy_ended = ended; }
+#endif
 
 void install_fault_handler() {
 #ifdef _WIN32

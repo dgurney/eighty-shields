@@ -303,6 +303,9 @@ if(CIV3_COVERAGE AND CIV3_OVERRIDES)
 endif()
 if(CIV3_SHADOW AND CIV3_OVERRIDES)
 	target_compile_definitions(handwritten PRIVATE CIV3_SHADOW)
+	# The paths of the original's copy (rc::in_shadow_copy), in the runtime,
+	# the platform and the HLE.
+	target_compile_definitions(rcruntime PUBLIC CIV3_SHADOW)
 	add_library(shadow OBJECT civ3/state/shadow.cpp)
 	target_include_directories(shadow PRIVATE civ3/include hle/include ${RECOMP_OUT}/civ3)
 	target_link_libraries(shadow PRIVATE rcruntime)
