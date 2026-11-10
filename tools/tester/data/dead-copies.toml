@@ -1,0 +1,16 @@
+# The exe's stores of bytes that its code copies from stack that nothing
+# set: the byte of an empty class, an MSVC 6 container's allocator, that a
+# constructor copies from a local of its frame it never writes, and a
+# record's padding copied with it. An entry is a store's address, or
+# [address, offset, size] for some of its bytes. What it
+# holds is what earlier calls left there, which changes neither the game
+# nor a reloaded save (docs/re/stack.md, "What the reads change"). In a
+# shadow build (docs/ARCHITECTURE.md, "Testing aids") each of these notes
+# what it stored, as hand-written code does with civ3::dead_stack_copied,
+# so that a call whose runs call at other depths does not differ in it.
+stores = [
+	0x0058b04b, # a replay turn's constructor: the allocator at 0x24, from [esp+13h] (0x0058b041)
+	0x0058b82a, # another (0x0058b7b0): the same, from [esp+13h] (0x0058b81f)
+	0x0058beab, # a replay turn's list's, from the byte its one caller, replay_add, points it to: its [esp+13h] (0x0058b63a)
+	[0x004edd2a, 3, 1], # a menu unit item's padding at 0xb, copied from the blank item that main_screen_open_right_click_menu makes on its stack (0x004e8ac0), whose constructor (0x004e7ae0) sets 0 to 0xa
+]

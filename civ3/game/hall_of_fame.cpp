@@ -218,6 +218,7 @@ civ3::CampaignRecord civ3::hall_of_fame::record_construct(Cpu& c, CampaignRecord
 	method_at(c, depth, civ3_dataio_construct, record.addr);
 	const CampaignEntries entries = record.entries();
 	entries.allocator() = allocator;
+	dead_stack_copied(c, entries.allocator().addr, 1);
 	entries.first().set(0);
 	entries.last().set(0);
 	entries.end().set(0);

@@ -69,6 +69,7 @@ CIV3_THISCALL(unit_base_construct, 0) {
 	civ3::call_method(c, civ3_dataio_construct, e.addr);
 	e.first().set(0);
 	e.allocator() = allocator;
+	civ3::dead_stack_copied(c, e.allocator().addr, 1);
 	e.last().set(0);
 	e.end().set(0);
 	e.io().vtable() = civ3::globals::unit_escorters_vtable;

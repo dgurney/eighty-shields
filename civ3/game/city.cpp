@@ -165,6 +165,7 @@ CIV3_THISCALL(city_base_construct, 0) {
 	civ3::call_method(c, civ3_date_construct, founded.addr);
 
 	city.timers_allocator() = allocator;
+	civ3::dead_stack_copied(c, city.timers_allocator().addr, 1);
 	city.timers().set(0);
 	city.timers_last().set(0);
 	city.timers_end().set(0);

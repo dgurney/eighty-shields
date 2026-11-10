@@ -481,6 +481,9 @@ void climate(rc::Cpu& c) {
 			method_at(c, depth, civ3_dataio_assign, last.addr, {now.addr});
 			for (uint32_t b = 0x1c; b < sizeof(Date::Layout); b += 4)
 				Field<uint32_t>(c.mem, last.addr + b) = Field<uint32_t>(c.mem, now.addr + b);
+			// The text is empty: the 63 bytes after its terminator are the
+			// stack's.
+			dead_stack_copied(c, last.addr + 0x1d, offsetof(Date::Layout, unit) - 0x1d);
 		}
 		method_at(c, depth, civ3_dataio_destruct, now.addr);
 	}

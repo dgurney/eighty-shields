@@ -1532,6 +1532,15 @@ impl<'a> FunctionLifter<'a> {
         let start = self.out.len();
         self.lift_insn_body(ins)?;
         self.audit_at(start);
+        if let Some(&(from, size)) = self.module.dead_copies.get(&ins.ip()) {
+            let whole = i.memory_size().size() as u32;
+            if ins.mn() != M::Mov || i.op0_kind() != OK::Memory || from + size > whole {
+                lift_err!("{:08x}: a dead copy that is no mov to memory of those bytes", ins.ip());
+            }
+            let at = self.ea_expr(i, true)?;
+            let (at, size) = if size == 0 { (at, whole) } else { (format!("(uint32_t)({at} + {from}u)"), size) };
+            self.w(&format!("rc::shadow_dead_copy(m, {at}, {size}u);"));
+        }
         if self.module.audit
             && !matches!(
                 ins.mn(),

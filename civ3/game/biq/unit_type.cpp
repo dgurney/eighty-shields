@@ -184,6 +184,7 @@ CIV3_THISCALL(unit_type_construct, 0) {
 	for (const IntList& list : lists) {
 		const IntVector v = list.items();
 		v.allocator() = allocator;
+		civ3::dead_stack_copied(c, v.allocator().addr, 1);
 		v.first().set(0);
 		v.last().set(0);
 		v.end().set(0);

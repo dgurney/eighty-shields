@@ -57,6 +57,7 @@ void civ3::biq::flavors::write(rc::Cpu& c, Flavors f, gaddr<CrtFile> file) {
 	put(f.count().addr, 4);
 	const civ3::biq::IntVector relations = value.relations();
 	relations.allocator() = allocator;
+	dead_stack_copied(c, relations.allocator().addr, 1);
 	relations.first().set(0);
 	relations.last().set(0);
 	relations.end().set(0);

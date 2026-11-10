@@ -9,7 +9,7 @@ use crate::overrides::{self, Override, Overrides};
 use crate::pe::Import;
 use crate::registers;
 use crate::stack::StackDepths;
-use crate::util::{FxMap, FxSet, RecompileError, Res, basename, signed};
+use crate::util::{FxMap, FxSet, RecompileError, Res, basename, data_dir, path_str, read_text, signed};
 use rayon::prelude::*;
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
@@ -34,6 +34,10 @@ pub struct ModuleInfo {
     /// Entry -> its counter in the coverage build (rc/coverage.h), the index of
     /// its entry in the module's function table.
     pub coverage: Option<FxMap<u32, usize>>,
+    /// The shadow check's stores of bytes copied from stack that nothing set
+    /// (dead_copies), which tell it what they stored: the bytes of the store
+    /// from an offset, a size of 0 for all of it.
+    pub dead_copies: FxMap<u32, (u32, u32)>,
     import_index: FxMap<u32, usize>,
 }
 
@@ -54,6 +58,7 @@ impl ModuleInfo {
             audit: false,
             heap: FxMap::default(),
             coverage: None,
+            dead_copies: FxMap::default(),
             import_index,
         }
     }
@@ -367,6 +372,33 @@ fn find_far_returns(
 
 /// The heap audit's functions of the exe by their names in civ3/overrides.toml:
 /// those that hand out and take back blocks or copy them, by their roles
+/// data/dead-copies.toml's stores: the instructions of the exe that store
+/// bytes copied from stack that nothing set, which the shadow check's runs
+/// note (rc::shadow_dead_copy), as hand-written code notes its own
+/// (civ3::dead_stack_copied). An entry is the instruction's address, all of
+/// whose store is such bytes, or [address, offset, size] for those of it.
+pub fn dead_copies() -> Res<FxMap<u32, (u32, u32)>> {
+    let path = data_dir().join("dead-copies.toml");
+    let path = path_str(&path);
+    let table = overrides::parse_table(&read_text(&path)?).map_err(|e| RecompileError(format!("{path}: {e}")))?;
+    let Some(stores) = table.get("stores").and_then(toml::Value::as_array) else {
+        bail!("{path}: no stores");
+    };
+    let bad = |v: &toml::Value| RecompileError(format!("{path}: {v:?} is no store"));
+    stores
+        .iter()
+        .map(|v| {
+            if let Some(a) = v.as_integer() {
+                return Ok((a as u32, (0, 0)));
+            }
+            match v.as_array().map(|p| p.iter().map(toml::Value::as_integer).collect::<Option<Vec<i64>>>()) {
+                Some(Some(p)) if p.len() == 3 && p[2] > 0 => Ok((p[0] as u32, (p[1] as u32, p[2] as u32))),
+                _ => Err(bad(v)),
+            }
+        })
+        .collect()
+}
+
 /// (rc::audit::HeapRole), and those that only call them, which the audit passes
 /// over to find who allocated a block.
 pub fn heap_functions(path: &str) -> Res<FxMap<u32, &'static str>> {
@@ -459,6 +491,8 @@ pub struct EmitOptions<'a> {
     pub unhashed: Vec<(i64, i64)>,
     pub heap: Option<FxMap<u32, &'static str>>,
     pub originals: bool,
+    /// With `originals`, the stores that ModuleInfo::dead_copies names.
+    pub dead_copies: FxMap<u32, (u32, u32)>,
     /// Also what a build without the overrides needs: the originals of what they
     /// replace, and its own module.
     pub without_too: bool,
@@ -534,6 +568,9 @@ pub fn emit_module(
         .then(|| entries.iter().enumerate().map(|(k, va)| (*va, k)).collect());
     if opts.audit {
         module.heap = opts.heap.clone().unwrap_or_default();
+    }
+    if opts.originals {
+        module.dead_copies = opts.dead_copies.clone();
     }
     module.by_address = true;
     let hdr = format!("{prefix}_funcs.h");

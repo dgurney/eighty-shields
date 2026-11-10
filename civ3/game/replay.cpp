@@ -167,6 +167,7 @@ void add(Cpu& c, Replay r, uint8_t kind, uint8_t player, int16_t x, int16_t y, g
 	const int32_t behind = static_cast<int32_t>(u32(the_game(c).turn()) - u32(last.turn()));
 	for (int32_t k = 1; k <= behind; ++k) {
 		const ReplayTurn t = new_turn(c, 0);
+		dead_stack_copied(c, t.unset_24().addr, 1);
 		Field<uint8_t>(c.mem, t.addr + 0x20) = 1;
 		Field<int32_t>(c.mem, t.addr + 0x1c) = static_cast<int32_t>(u32(k) + u32(last.turn()));
 		push_back(c, r.turns(), t.addr);

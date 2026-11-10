@@ -283,6 +283,21 @@ void run(::rc::Cpu& c, const char* name, ::rc::HostFn hand_written);
 #define CIV3_SHADOW_RUN(name, c) CIV3_CAT(wrap_, name)(c)
 #endif
 
+namespace civ3 {
+// Says that the `size` bytes at `at` were just written where the original
+// copies stack that nothing set (an empty class's allocator, a record's
+// padding, a date's text past its end: docs/re/stack.md, "What the reads
+// change"), with what earlier calls left there, or a value of the rewrite's
+// own: the shadow check does not hold them against a run that calls at
+// other depths.
+inline void dead_stack_copied([[maybe_unused]] const ::rc::Cpu& c, [[maybe_unused]] uint32_t at,
+                              [[maybe_unused]] uint32_t size) {
+#ifdef CIV3_SHADOW
+	::rc::shadow_dead_copy(c.mem, at, size);
+#endif
+}
+} // namespace civ3
+
 // `civ3_<name>`, which runs the body that follows (the wrapper of a macro
 // below).
 #define CIV3_ENTRY(name)                                                                           \

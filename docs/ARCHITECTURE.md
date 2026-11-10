@@ -1276,12 +1276,21 @@ functions and sites of the game's exe.
   either run changed files, the overlay's files and those removed while
   open. The bytes of `civ3/state/shadow_known.cpp`'s table, each with its
   evidence, are known differences: a call that differs in them alone is the
-  same but for known differences. Its apart table holds the functions whose
-  originals cannot run on what the hand-written functions keep (another
+  same but for known differences, as are two kinds of bytes that differ where
+  the runs call their callees at other depths, as a hand-written function may:
+  a dword that holds in both a pointer into the stack below the call's entry
+  esp, dead once it returns, and the bytes that both runs copied from stack
+  that nothing set (an empty class's allocator, a record's padding, a date's
+  text past its end: `docs/re/stack.md`, "What the reads change"), which each
+  run notes with what it copied (`civ3::dead_stack_copied`, and
+  `tools/tester/data/dead-copies.toml`'s stores of recompiled code, which the
+  recompiler's `--shadow` gives a note). Its apart table holds the functions
+  whose originals cannot run on what the hand-written functions keep (another
   representation of the same state, the platform's, which nothing still
   recompiled reads), each with that evidence: `all` leaves them out and the
-  report lists them, and naming one is refused. A shadowed call in another's hand-written
-  run is compared too. `CIV3R_SHADOW_LOG=<file>` takes a line per call that
+  report lists them, and naming one is refused. A shadowed call in another's
+  hand-written run is compared too. `CIV3R_SHADOW_LOG=<file>` takes a line
+  per call that
   does not compare the same, with its bytes, registers and files, and a
   summary by function at exit: the calls the same, the same but for known
   differences, that differ, whose original's run did not finish within

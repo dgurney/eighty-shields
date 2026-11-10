@@ -42,9 +42,19 @@
 // those removed while open: the copy's against the game's, or where only
 // the hand-written run changed them, the game's against a copy it makes at
 // its first change. Bytes of civ3/state/shadow_known.cpp's table are known
-// differences. Its apart table's functions, whose originals cannot run on
-// what the hand-written functions keep, `all` leaves out and the report
-// lists with why; naming one is refused.
+// differences. So are two kinds of bytes that differ where the two runs
+// call their callees at other depths, as a hand-written function may
+// (tools/tester/README.md, "Stubs, callbacks and the call log"): a dword
+// that holds in both a pointer into the stack below the entry esp, the
+// frames of the call and its callees, dead once it returns; and the bytes
+// that both runs copied from stack that nothing set (an empty class's
+// allocator, a record's padding, a date's text past its end:
+// docs/re/stack.md, "What the reads change"), which each notes as it copies
+// them, with what it copied (civ3::dead_stack_copied,
+// tools/tester/data/dead-copies.toml's stores). Its apart table's
+// functions, whose originals cannot run on what the hand-written functions
+// keep, `all` leaves out and the report lists with why; naming one is
+// refused.
 //
 // Each call's inputs also go to the ranges record, with CIV3R_RANGES
 // (civ3/state/value_hash.cpp).
@@ -142,6 +152,14 @@ struct Report {
 	uint32_t width = 0, height = 0, pitch = 0;
 	const uint32_t* screen = nullptr; // where the copy's pixels are, for the game to read with pagemap
 	uint64_t at_offset = 0, bytes_offset = 0, screen_offset = 0, text_offset = 0;
+	uint64_t copied_offset = 0, copied_count = 0; // its run's dead_stack_copy bytes
+};
+
+// A byte that a run copied from stack that nothing set (dead_stack_copy),
+// with the value it copied.
+struct DeadByte {
+	uint32_t at;
+	uint8_t value;
 };
 // As much as the guest's memory, its screen and the description need.
 constexpr size_t shared_size = (size_t{5} << 30);
@@ -152,6 +170,7 @@ struct Depth {
 	bool wants_before = false; // the copy returned without changing files
 	bool hand_changed = false, outside = false;
 	std::shared_ptr<const fs::path> before; // the overlay before the hand-written run's first change
+	std::vector<DeadByte> dead; // the hand-written run's dead_stack_copy bytes
 };
 
 struct State {
@@ -183,6 +202,7 @@ struct State {
 	Report* report = nullptr;
 	size_t copy_depth = 0;
 	bool copied = false;
+	std::vector<DeadByte> dead;
 	uint64_t befores = 0;
 };
 
@@ -282,25 +302,58 @@ struct Diff {
 	bool any() const { return !unknown.empty(); }
 };
 
+// Whether the byte at offset k of a page is of a dword that holds, in both
+// runs, an address in the stack below the entry esp `low` to `entry_esp`:
+// a pointer into the frames of the call and its callees, whose places
+// differ where the two call their callees at other depths, and which point
+// at dead stack once the call returns.
+bool into_dead_frame(const uint8_t* o, const uint8_t* h, uint32_t k, uint32_t low, uint32_t entry_esp) {
+	uint32_t a, b;
+	std::memcpy(&a, o + (k & ~3u), 4);
+	std::memcpy(&b, h + (k & ~3u), 4);
+	return a - low < entry_esp - low && b - low < entry_esp - low;
+}
+
+// The bytes that each run copied from stack that nothing set, with what
+// they copied: the original's and the hand-written run's.
+struct Dead {
+	const std::map<uint32_t, uint8_t>& original;
+	const std::map<uint32_t, uint8_t>& hand;
+	// Whether both runs copied the byte at `a`, which holds what they copied.
+	bool both(uint32_t a, uint8_t o, uint8_t h) const {
+		const auto x = original.find(a), y = hand.find(a);
+		return x != original.end() && y != hand.end() && x->second == o && y->second == h;
+	}
+};
+
 // The runs of bytes in which a page differs, the original's `o` and the
 // hand-written run's `h`, into the report part of known or other bytes.
-void page_diff(const rc::ShadowDesc& d, uint32_t entry_esp, uint32_t top, const std::vector<rc::MemRange>& known_bytes,
-               uint32_t at, const uint8_t* o, const uint8_t* h, uint32_t& runs, uint32_t& bytes, Diff& out) {
+void page_diff(const rc::ShadowDesc& d, uint32_t entry_esp, uint32_t top, uint32_t stack_low,
+               const std::vector<rc::MemRange>& known_bytes, const Dead& dead, uint32_t at, const uint8_t* o,
+               const uint8_t* h, uint32_t& runs, uint32_t& bytes, Diff& out) {
+	enum Why { other, listed, dead_frame, dead_stack };
+	const auto why = [&](uint32_t k) {
+		if (in(known_bytes, at + k)) return listed;
+		if (into_dead_frame(o, h, k, stack_low, entry_esp)) return dead_frame;
+		if (dead.both(at + k, o[k], h[k])) return dead_stack;
+		return other;
+	};
 	for (uint32_t k = 0; k < page;) {
 		const uint32_t a = at + k;
 		if (o[k] == h[k] || !read_later(d, entry_esp, top, a)) {
 			++k;
 			continue;
 		}
-		const bool is_known = in(known_bytes, a);
+		const Why w = why(k);
 		uint32_t n = 0;
-		while (k + n < page && o[k + n] != h[k + n] && read_later(d, entry_esp, top, a + n) &&
-		       in(known_bytes, a + n) == is_known)
-			++n;
-		std::string& to = is_known ? out.known : out.unknown;
-		if (!is_known) bytes += n;
-		if (is_known || runs++ < shown_ranges) {
-			to += " [" + hex(a) + "+" + std::to_string(n) + "] original";
+		while (k + n < page && o[k + n] != h[k + n] && read_later(d, entry_esp, top, a + n) && why(k + n) == w) ++n;
+		std::string& to = w != other ? out.known : out.unknown;
+		if (w == other) bytes += n;
+		if (w != other || runs++ < shown_ranges) {
+			to += " [" + hex(a) + "+" + std::to_string(n) + "]";
+			if (w == dead_frame) to += " into the dead frame";
+			if (w == dead_stack) to += " copied from dead stack";
+			to += " original";
 			for (uint32_t j = 0; j < std::min(n, shown_bytes); ++j) to += " " + hex(o[k + j]).substr(6);
 			to += " hand-written";
 			for (uint32_t j = 0; j < std::min(n, shown_bytes); ++j) to += " " + hex(h[k + j]).substr(6);
@@ -399,13 +452,22 @@ bool pagemap_works() {
 // (`h`). The copy's pages are in the report, or with pagemap, only those
 // that either wrote are compared, read from the copy (`pid`).
 Diff compare_state(const rc::ShadowDesc& d, uint32_t entry_esp, const std::vector<rc::MemRange>& known_bytes,
-                   const Report& r, const rc::Cpu& h, bool registers, [[maybe_unused]] pid_t pid) {
+                   const std::vector<DeadByte>& hand_dead, const Report& r, const rc::Cpu& h, bool registers,
+                   [[maybe_unused]] pid_t pid) {
 	Diff out;
 	const auto* base = reinterpret_cast<const uint8_t*>(&r);
+	// What each run's dead_stack_copy bytes hold last.
+	std::map<uint32_t, uint8_t> dead_o, dead_h;
+	const auto* copied = reinterpret_cast<const DeadByte*>(base + r.copied_offset);
+	for (uint64_t i = 0; i < r.copied_count; ++i) dead_o[copied[i].at] = copied[i].value;
+	for (const DeadByte& b : hand_dead) dead_h[b.at] = b.value;
+	const Dead dead{dead_o, dead_h};
 	const auto* at = reinterpret_cast<const uint32_t*>(base + r.at_offset);
 	const rc::Cpu& o = r.cpu;
 	// What the call pops, and the arguments no caller reads after it.
 	const uint32_t top = std::max({h.esp, o.esp, entry_esp + 4 + d.dead_args});
+	rc::VmRegion stack;
+	const uint32_t stack_low = rc::vm_query(entry_esp, &stack) ? stack.base : entry_esp;
 	const std::vector<uint32_t> mine = state_pages();
 	std::vector<bool> copy_wrote, game_wrote;
 #ifdef __linux__
@@ -438,7 +500,7 @@ Diff compare_state(const rc::ShadowDesc& d, uint32_t entry_esp, const std::vecto
 			}
 #endif
 			const uint8_t* y = rc::mem() + mine[j];
-			if (std::memcmp(x, y, page) != 0) page_diff(d, entry_esp, top, known_bytes, mine[j], x, y, runs, differing, out);
+			if (std::memcmp(x, y, page) != 0) page_diff(d, entry_esp, top, stack_low, known_bytes, dead, mine[j], x, y, runs, differing, out);
 			++i;
 			++j;
 		}
@@ -859,6 +921,10 @@ std::string compare_trees(const fs::path& original, const fs::path& hand) {
 	r.text_size = text.size();
 	room(r.text_offset, r.text_size);
 	std::memcpy(base + r.text_offset, text.data(), text.size());
+	r.copied_offset = (r.text_offset + r.text_size + 7) & ~uint64_t{7};
+	r.copied_count = s.dead.size();
+	room(r.copied_offset, sizeof(DeadByte) * r.copied_count);
+	std::memcpy(base + r.copied_offset, s.dead.data(), sizeof(DeadByte) * r.copied_count);
 	if (s.copied) keep_removed(s.depths[s.copy_depth].copy);
 	r.done = 1;
 	// The game reads the pages it compares from this process, so it stays
@@ -890,6 +956,7 @@ void copy_ended(uint32_t code) {
 	platform::vfs::set_change_hook(copy_changing);
 	s.in_original = true;
 	s.copy_depth = depth;
+	s.dead.clear();
 	Report::End end = Report::returned;
 	try {
 		d.original(c);
@@ -1112,7 +1179,7 @@ void run(rc::Cpu& c, const char* name, rc::HostFn hand_written) {
 			                    : " the original left by a jump past its caller, the hand-written function returned";
 		Diff diff;
 		if (r.end != Report::ended) {
-			diff = compare_state(d, entry_esp, known_bytes, r, c, r.end == Report::returned && !hand_ended, pid);
+			diff = compare_state(d, entry_esp, known_bytes, dp.dead, r, c, r.end == Report::returned && !hand_ended, pid);
 			other += compare_screen(r, pid);
 			other += compare_host(std::string(reinterpret_cast<const char*>(&r) + r.text_offset, r.text_size), describe_host());
 			if (r.copied) other += compare_trees(dp.copy, s.overlay);
@@ -1142,3 +1209,14 @@ void run(rc::Cpu& c, const char* name, rc::HostFn hand_written) {
 }
 
 } // namespace civ3::shadow
+
+void rc::shadow_dead_copy(const uint8_t* mem, uint32_t at, uint32_t size) {
+	using namespace civ3::shadow;
+	State& s = state();
+	for (uint32_t i = 0; i < size; ++i) {
+		const DeadByte b{at + i, mem[at + i]};
+		if (s.in_original) s.dead.push_back(b);
+		else
+			for (Depth& d : s.depths) d.dead.push_back(b);
+	}
+}

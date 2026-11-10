@@ -948,6 +948,12 @@ struct ShadowDesc {
 	uint32_t dead_args;
 };
 
+// A shadow build's note of `size` bytes at `at` just copied from stack that
+// nothing set (tools/tester/data/dead-copies.toml's stores, and
+// civ3::dead_stack_copied's), which the shadow check takes with what they
+// hold.
+void shadow_dead_copy(const uint8_t* mem, uint32_t at, uint32_t size);
+
 } // namespace rc
 
 // Register file as C++ locals; synchronised with the context around calls.

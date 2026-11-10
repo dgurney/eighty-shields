@@ -894,6 +894,25 @@ mod overrides_tests {
     }
 
     #[test]
+    fn dead_copies() {
+        // mov al, [esp+13h]; mov [esi+24h], al; ret: a shadow build notes the store
+        // that dead_copies names, with its address and size.
+        let code = vec![(TEXT, b"\x8a\x44\x24\x13\x88\x46\x24\xc3".to_vec())];
+        let mut prog = program(&code);
+        prog.discover().unwrap();
+        let out = TempDir::new();
+        let options = EmitOptions { originals: true, dead_copies: [(TEXT + 4, (0, 0))].into_iter().collect(), ..EmitOptions::default() };
+        emit_module(&mut prog, "ut", out.path(), options).unwrap();
+        let text: String = read_dir_names(out.path())
+            .iter()
+            .filter(|n| n.contains("_part_"))
+            .map(|n| std::fs::read_to_string(out.join(n)).unwrap())
+            .collect();
+        assert!(text.contains("rc::shadow_dead_copy(m, (uint32_t)(esi + 0x24u), 1u);"));
+        assert_eq!(text.matches("shadow_dead_copy").count(), 1);
+    }
+
+    #[test]
     fn originals() {
         // The shadow build's: the hand-written function's original too, under a name
         // of its own, and the table of them with where the result is, what later code

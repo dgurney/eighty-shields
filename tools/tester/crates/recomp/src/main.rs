@@ -140,6 +140,7 @@ fn recompile(argv: &[String]) -> i32 {
                 unhashed,
                 heap,
                 originals: shadow,
+                dead_copies: if shadow && is_exe { civ3_recomp::emit::dead_copies()? } else { Default::default() },
                 // What the audit, coverage and the shadow check add to the code
                 // differs with the overrides, so those builds make one or the other.
                 without_too: overrides_path.is_some() && !(stack_audit || coverage || shadow),
