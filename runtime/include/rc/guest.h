@@ -122,29 +122,37 @@ template <class F> inline F nan_flip(F v) {
 	return v;
 }
 
-template <class T> inline T rdT(const uint8_t* m, uint32_t a) {
+// With the audit's hooks inside, GCC leaves out-of-line copies of these in
+// the recompiled code's large functions, and a call per access cost more
+// than the hooks' inline tests.
+#ifdef RC_STACK_AUDIT
+#define RC_ACCESS_INLINE RC_AUDIT_INLINE
+#else
+#define RC_ACCESS_INLINE inline
+#endif
+template <class T> RC_ACCESS_INLINE T rdT(const uint8_t* m, uint32_t a) {
 	RC_AUDIT_READ_N(a, sizeof(T));
 	T v;
 	std::memcpy(&v, m + a, sizeof(T));
 	return v;
 }
-template <class T> inline void wrT(uint8_t* m, uint32_t a, T v) {
+template <class T> RC_ACCESS_INLINE void wrT(uint8_t* m, uint32_t a, T v) {
 	RC_AUDIT_WRITE_N(a, sizeof(T));
 	std::memcpy(m + a, &v, sizeof(T));
 }
-inline uint8_t rd8(const uint8_t* m, uint32_t a) { return rdT<uint8_t>(m, a); }
-inline uint16_t rd16(const uint8_t* m, uint32_t a) { return rdT<uint16_t>(m, a); }
-inline uint32_t rd32(const uint8_t* m, uint32_t a) { return rdT<uint32_t>(m, a); }
-inline uint64_t rd64(const uint8_t* m, uint32_t a) { return rdT<uint64_t>(m, a); }
+RC_ACCESS_INLINE uint8_t rd8(const uint8_t* m, uint32_t a) { return rdT<uint8_t>(m, a); }
+RC_ACCESS_INLINE uint16_t rd16(const uint8_t* m, uint32_t a) { return rdT<uint16_t>(m, a); }
+RC_ACCESS_INLINE uint32_t rd32(const uint8_t* m, uint32_t a) { return rdT<uint32_t>(m, a); }
+RC_ACCESS_INLINE uint64_t rd64(const uint8_t* m, uint32_t a) { return rdT<uint64_t>(m, a); }
 // x87 loads and stores (the model's representation, see nan_flip).
-inline float rdf32(const uint8_t* m, uint32_t a) { return nan_flip(rdT<float>(m, a)); }
-inline double rdf64(const uint8_t* m, uint32_t a) { return nan_flip(rdT<double>(m, a)); }
-inline void wr8(uint8_t* m, uint32_t a, uint8_t v) { wrT(m, a, v); }
-inline void wr16(uint8_t* m, uint32_t a, uint16_t v) { wrT(m, a, v); }
-inline void wr32(uint8_t* m, uint32_t a, uint32_t v) { wrT(m, a, v); }
-inline void wr64(uint8_t* m, uint32_t a, uint64_t v) { wrT(m, a, v); }
-inline void wrf32(uint8_t* m, uint32_t a, float v) { wrT(m, a, nan_flip(v)); }
-inline void wrf64(uint8_t* m, uint32_t a, double v) { wrT(m, a, nan_flip(v)); }
+RC_ACCESS_INLINE float rdf32(const uint8_t* m, uint32_t a) { return nan_flip(rdT<float>(m, a)); }
+RC_ACCESS_INLINE double rdf64(const uint8_t* m, uint32_t a) { return nan_flip(rdT<double>(m, a)); }
+RC_ACCESS_INLINE void wr8(uint8_t* m, uint32_t a, uint8_t v) { wrT(m, a, v); }
+RC_ACCESS_INLINE void wr16(uint8_t* m, uint32_t a, uint16_t v) { wrT(m, a, v); }
+RC_ACCESS_INLINE void wr32(uint8_t* m, uint32_t a, uint32_t v) { wrT(m, a, v); }
+RC_ACCESS_INLINE void wr64(uint8_t* m, uint32_t a, uint64_t v) { wrT(m, a, v); }
+RC_ACCESS_INLINE void wrf32(uint8_t* m, uint32_t a, float v) { wrT(m, a, nan_flip(v)); }
+RC_ACCESS_INLINE void wrf64(uint8_t* m, uint32_t a, double v) { wrT(m, a, nan_flip(v)); }
 
 // ----------------------------------------------------------------- flags
 

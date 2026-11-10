@@ -296,12 +296,6 @@ void insn(uint32_t ip, uint32_t rd, uint32_t rp, uint32_t wr, uint32_t keep, uin
 // insn of an instruction that uses none of those parts.
 inline void at(uint32_t ip) { insn_ip = ip; }
 
-#if defined(_MSC_VER) && !defined(__clang__)
-#define RC_AUDIT_INLINE __forceinline
-#else
-#define RC_AUDIT_INLINE [[gnu::always_inline]] inline
-#endif
-
 // insn's work, split over a run of instructions with no call, return,
 // pop of eax, ecx or edx, or label between them (lift.rs, audit_insn), where
 // a part the run has written is the frame's own: an instruction tells only
