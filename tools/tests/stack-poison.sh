@@ -6,13 +6,17 @@
 # CIV3R_HEAP_AUDIT_POISON=<byte>, rc/audit.h), one after another (each uses
 # every CPU, under the machine's lock for heavy work, tools/tests/heavy.sh), and compares each
 # poisoned run's golden-master hashes and saved games with the clean run's.
-# The heap poison changes guest memory wherever the heap hands out or takes
-# back a block, and so every state hash: its saves are what tells.
+# All of them play as `stack-audit.sh --verdict` does, without the logs and
+# the memory hashes: a poison changes guest memory wherever it writes, and so
+# the memory hashes, whether or not the game goes otherwise; the value and
+# screen hashes and the saves are the verdict (AGENTS.md, "The game, not its
+# memory"). A session that a poison changes is for tools/tests/stack-bisect.sh.
 #
 #   tools/tests/stack-poison.sh <build> <out> [<poison>...]
 #
-# The poisons default to stack:a5 and registers:a5. Each run's logs and saves
-# stay in <out>/clean and <out>/<poison>. Needs CIV3_DIR. Prints what
+# The poisons default to stack:a5 and registers:a5. Each run's hashes and saves
+# stay in <out>/clean and <out>/<poison>, and what it printed, with the time it
+# took, in <out>/<name>.txt. Needs CIV3_DIR. Prints what
 # differs, and exits 1 if a session failed or a poisoned one saved no game
 # or one that `savediff` cannot compare.
 # Bash reads a script as it runs it: as one command, this one is read
@@ -32,16 +36,22 @@ mkdir -p "$out"
 
 run() {
 	local name=$1 poison=$2
-	local stack=$poison heap=
+	# Set, even empty, the heap's variable turns its audit on (rc/audit.h),
+	# which a run without its poison does not need.
+	local set=()
 	if [[ $poison == heap:* ]]; then
-		stack= heap=${poison#heap:}
+		set=(CIV3R_HEAP_AUDIT_POISON="${poison#heap:}")
+	elif [[ -n $poison ]]; then
+		set=(CIV3R_STACK_AUDIT_POISON="$poison")
 	fi
-	if ! CIV3R_STACK_AUDIT_POISON=$stack CIV3R_HEAP_AUDIT_POISON=$heap "$repo/tools/tests/stack-audit.sh" "$build" \
-		"$out/$name" >"$out/$name.txt" 2>&1; then
+	local start=$SECONDS
+	if ! env -u CIV3R_STACK_AUDIT_POISON -u CIV3R_HEAP_AUDIT_POISON "${set[@]}" \
+		"$repo/tools/tests/stack-audit.sh" --verdict "$build" "$out/$name" >"$out/$name.txt" 2>&1; then
 		cat "$out/$name.txt" >&2
 		echo "stack-poison.sh: the $name run failed" >&2
 		return 1
 	fi
+	echo "$name: ran in $((SECONDS - start))s" | tee -a "$out/$name.txt"
 }
 
 failed=0
