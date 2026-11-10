@@ -13,9 +13,8 @@
 # cannot vouch for, and a longer limit compares it.
 #   tools/tests/shadow.sh <build> <out> <function>[,<function>...] [--sessions=<session>,...]
 #
-# `all` compares every hand-written function, which copies the game's
-# memory at every call of each: slow. Needs CIV3_DIR: the install the build
-# was made from.
+# `all` compares every hand-written function, which forks the game at every
+# call of each: slow. Needs CIV3_DIR: the install the build was made from.
 # Bash reads a script as it runs it: as one command, this one is read
 # whole first, so that editing it during a run does not change the run.
 {

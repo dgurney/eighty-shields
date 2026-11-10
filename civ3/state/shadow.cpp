@@ -11,7 +11,11 @@
 // are and nothing in it shadowed, and writes what it left to memory the two
 // share. Then the game runs the hand-written function, once, and goes on
 // with its outcome, so a session plays as the overrides build plays it. The
-// game never runs the original and never puts memory back.
+// game never runs the original and never puts memory back. Where the
+// kernel's pagemap tells which pages a process wrote since the fork (Linux,
+// checked at startup: pagemap_works), the copy sends no pages but waits, and
+// the game compares only the pages of the guest's memory and the screen that
+// either wrote, read from the copy.
 //
 // The copy reaches nothing outside itself (rc::in_shadow_copy): its open
 // files get file positions of their own, and its outputs (stdout and stderr,
@@ -74,6 +78,7 @@
 #include <sys/mman.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
+#include <sys/uio.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #ifdef __APPLE__
@@ -132,7 +137,8 @@ struct Report {
 	bool copied = false; // the copy changed files
 	rc::Cpu cpu;
 	uint64_t pages = 0, text_size = 0;
-	uint32_t width = 0, height = 0;
+	uint32_t width = 0, height = 0, pitch = 0;
+	const uint32_t* screen = nullptr; // where the copy's pixels are, for the game to read with pagemap
 	uint64_t at_offset = 0, bytes_offset = 0, screen_offset = 0, text_offset = 0;
 };
 // As much as the guest's memory, its screen and the description need.
@@ -151,8 +157,8 @@ struct State {
 	std::vector<std::string> names;
 	uint32_t limit = 1000, timeout_ms = 60000;
 	FILE* log = nullptr;
-	std::map<std::string, const rc::ShadowDesc*> descs;
-	std::map<std::string, Counts> counts;
+	std::map<std::string, const rc::ShadowDesc*, std::less<>> descs;
+	std::map<std::string, Counts, std::less<>> counts;
 	// Whether this is the copy, in which callees run as they are.
 	bool in_original = false;
 	// The memory each depth shares with its copy: a shadowed call in another's
@@ -160,6 +166,15 @@ struct State {
 	// be compared.
 	std::vector<void*> shared;
 	int capture = -1; // the copy's stdout and stderr
+	// Whether pagemap tells which pages each process wrote since the fork
+	// (written_pages), so that the copy sends none and the game compares only
+	// those, read from the copy as it waits.
+	bool pagemap = false;
+	std::vector<int> holds; // the game's ends of each depth's `hold`
+	// The copies killed once compared, whose memory goes while the game goes
+	// on.
+	std::vector<pid_t> dying;
+	int alive = -1, hold = -1; // the copy's: done, and the game's end of its compare
 	fs::path overlay, scratch;
 	std::vector<Depth> depths;
 	// The copy's.
@@ -292,18 +307,112 @@ void page_diff(const rc::ShadowDesc& d, uint32_t entry_esp, uint32_t top, const 
 	}
 }
 
+#ifdef __linux__
+// Which of the pages at the host addresses `at` (in order) a process (its
+// pagemap, `path`) may have written since the fork, which shares every
+// page: those it maps alone, as a write copies the page, and those swapped
+// out, of which pagemap cannot tell.
+std::vector<bool> written_pages(const std::string& path, const std::vector<uintptr_t>& at) {
+	const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
+	if (fd < 0) rc::fatal("shadow: cannot read %s: %s", path.c_str(), std::strerror(errno));
+	constexpr uint64_t present = 1ull << 63, swapped = 1ull << 62, exclusive = 1ull << 56;
+	const uintptr_t host_page = static_cast<uintptr_t>(sysconf(_SC_PAGESIZE));
+	std::vector<bool> out(at.size());
+	std::vector<uint64_t> entries;
+	for (size_t i = 0; i < at.size();) {
+		// The entries of a run of nearby pages in one read.
+		const uintptr_t first = at[i] / host_page;
+		size_t k = i + 1;
+		while (k < at.size() && at[k] / host_page - at[k - 1] / host_page <= 1) ++k;
+		entries.resize(at[k - 1] / host_page - first + 1);
+		const ssize_t want = static_cast<ssize_t>(8 * entries.size());
+		if (pread(fd, entries.data(), static_cast<size_t>(want), static_cast<off_t>(8 * first)) != want)
+			rc::fatal("shadow: cannot read %s", path.c_str());
+		for (; i < k; ++i) {
+			const uint64_t e = entries[at[i] / host_page - first];
+			out[i] = (e & present && e & exclusive) || e & swapped;
+		}
+	}
+	::close(fd);
+	return out;
+}
+
+std::vector<uintptr_t> host_addresses(const uint32_t* at, size_t n) {
+	std::vector<uintptr_t> out(n);
+	for (size_t i = 0; i < n; ++i) out[i] = reinterpret_cast<uintptr_t>(rc::mem() + at[i]);
+	return out;
+}
+
+std::string pagemap_of(pid_t pid) { return "/proc/" + std::to_string(pid) + "/pagemap"; }
+
+void read_copy(pid_t pid, void* to, const void* from, size_t n) {
+	const iovec local{to, n}, remote{const_cast<void*>(from), n};
+	if (process_vm_readv(pid, &local, 1, &remote, 1, 0) != static_cast<ssize_t>(n))
+		rc::fatal("shadow: cannot read the original's copy: %s", std::strerror(errno));
+}
+
+// Whether written_pages tells which pages the processes wrote, on this
+// kernel: a fork of three written pages, each process writing one more.
+bool pagemap_works() {
+	const size_t host_page = static_cast<size_t>(sysconf(_SC_PAGESIZE));
+	auto* m = static_cast<uint8_t*>(mmap(nullptr, 3 * host_page, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0));
+	if (m == MAP_FAILED) return false;
+	std::memset(m, 1, 3 * host_page);
+	int done[2], wait[2];
+	if (pipe(done) != 0 || pipe(wait) != 0) rc::fatal("shadow: cannot make a pipe: %s", std::strerror(errno));
+	const pid_t pid = fork();
+	if (pid < 0) rc::fatal("shadow: cannot fork: %s", std::strerror(errno));
+	char b = 0;
+	if (pid == 0) {
+		m[host_page] = 2;
+		if (write(done[1], &b, 1) == 1) (void)!read(wait[0], &b, 1);
+		std::_Exit(0);
+	}
+	const bool ran = read(done[0], &b, 1) == 1;
+	m[2 * host_page] = 3;
+	const auto bits = [&](const std::string& path) {
+		std::vector<bool> out;
+		const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
+		uint64_t e[3];
+		const off_t at = static_cast<off_t>(8 * (reinterpret_cast<uintptr_t>(m) / host_page));
+		if (fd >= 0 && pread(fd, e, sizeof e, at) == sizeof e)
+			for (const uint64_t x : e) out.push_back(x >> 63 && x >> 56 & 1);
+		if (fd >= 0) ::close(fd);
+		return out;
+	};
+	const std::vector<bool> game = bits("/proc/self/pagemap"), copy = bits("/proc/" + std::to_string(pid) + "/pagemap");
+	uint8_t seen = 0;
+	const iovec local{&seen, 1}, remote{m + host_page, 1};
+	const bool readable = process_vm_readv(pid, &local, 1, &remote, 1, 0) == 1 && seen == 2;
+	kill(pid, SIGKILL);
+	waitpid(pid, nullptr, 0);
+	for (const int fd : {done[0], done[1], wait[0], wait[1]}) ::close(fd);
+	munmap(m, 3 * host_page);
+	// A page either wrote is the other's alone too.
+	return ran && readable && game.size() == 3 && copy.size() == 3 && !game[0] && game[2] && !copy[0] && copy[1];
+}
+#endif
+
 // What differs between the copy's memory and registers (`r`) and the game's
-// (`h`).
+// (`h`). The copy's pages are in the report, or with pagemap, only those
+// that either wrote are compared, read from the copy (`pid`).
 Diff compare_state(const rc::ShadowDesc& d, uint32_t entry_esp, const std::vector<rc::MemRange>& known_bytes,
-                   const Report& r, const rc::Cpu& h, bool registers) {
+                   const Report& r, const rc::Cpu& h, bool registers, [[maybe_unused]] pid_t pid) {
 	Diff out;
 	const auto* base = reinterpret_cast<const uint8_t*>(&r);
 	const auto* at = reinterpret_cast<const uint32_t*>(base + r.at_offset);
-	const uint8_t* bytes = base + r.bytes_offset;
 	const rc::Cpu& o = r.cpu;
 	// What the call pops, and the arguments no caller reads after it.
 	const uint32_t top = std::max({h.esp, o.esp, entry_esp + 4 + d.dead_args});
 	const std::vector<uint32_t> mine = state_pages();
+	std::vector<bool> copy_wrote, game_wrote;
+#ifdef __linux__
+	if (state().pagemap) {
+		copy_wrote = written_pages(pagemap_of(pid), host_addresses(at, r.pages));
+		game_wrote = written_pages("/proc/self/pagemap", host_addresses(mine.data(), mine.size()));
+	}
+#endif
+	uint8_t theirs[page];
 	uint32_t runs = 0, differing = 0, only_original = 0, only_hand = 0;
 	size_t i = 0, j = 0;
 	while (i < r.pages || j < mine.size()) {
@@ -314,7 +423,18 @@ Diff compare_state(const rc::ShadowDesc& d, uint32_t entry_esp, const std::vecto
 			++only_hand;
 			++j;
 		} else {
-			const uint8_t* x = bytes + i * page;
+			const uint8_t* x = base + r.bytes_offset + i * page;
+#ifdef __linux__
+			if (state().pagemap) {
+				if (!copy_wrote[i] && !game_wrote[j]) {
+					++i;
+					++j;
+					continue;
+				}
+				read_copy(pid, theirs, rc::mem() + at[i], page);
+				x = theirs;
+			}
+#endif
 			const uint8_t* y = rc::mem() + mine[j];
 			if (std::memcmp(x, y, page) != 0) page_diff(d, entry_esp, top, known_bytes, mine[j], x, y, runs, differing, out);
 			++i;
@@ -357,17 +477,47 @@ Diff compare_state(const rc::ShadowDesc& d, uint32_t entry_esp, const std::vecto
 }
 
 // What differs between the copy's screen and the game's.
-std::string compare_screen(const Report& r) {
+std::string compare_screen(const Report& r, [[maybe_unused]] pid_t pid) {
 	const hle::display::Mode mode = hle::display::current_mode();
 	if (mode.width != r.width || mode.height != r.height)
 		return " the screen: original " + std::to_string(r.width) + "x" + std::to_string(r.height) + ", hand-written " +
 		       std::to_string(mode.width) + "x" + std::to_string(mode.height);
 	const auto* o = reinterpret_cast<const uint32_t*>(reinterpret_cast<const uint8_t*>(&r) + r.screen_offset);
+#ifdef __linux__
+	// The copy's pixels, where either process drew since the fork, and the
+	// game's elsewhere: with pagemap, they are not in the report.
+	static std::vector<uint32_t> theirs;
+	if (state().pagemap) {
+		const uint32_t* mine = hle::display::screen();
+		const size_t bytes = size_t{4} * r.pitch * r.height;
+		theirs.resize(bytes / 4);
+		if (r.screen != mine || r.pitch != hle::display::screen_pitch()) {
+			read_copy(pid, theirs.data(), r.screen, bytes);
+		} else {
+			const uintptr_t host_page = static_cast<uintptr_t>(sysconf(_SC_PAGESIZE));
+			const auto from = reinterpret_cast<uintptr_t>(mine), to = from + bytes;
+			std::vector<uintptr_t> pages;
+			for (uintptr_t a = from & ~(host_page - 1); a < to; a += host_page) pages.push_back(a);
+			const std::vector<bool> copy_drew = written_pages(pagemap_of(pid), pages), game_drew = written_pages("/proc/self/pagemap", pages);
+			if (std::none_of(copy_drew.begin(), copy_drew.end(), [](bool b) { return b; }) &&
+			    std::none_of(game_drew.begin(), game_drew.end(), [](bool b) { return b; }))
+				return {};
+			std::memcpy(theirs.data(), mine, bytes);
+			for (size_t i = 0; i < pages.size(); ++i) {
+				if (!copy_drew[i] && !game_drew[i]) continue;
+				const uintptr_t a = std::max(pages[i], from), b = std::min(pages[i] + host_page, to);
+				read_copy(pid, reinterpret_cast<uint8_t*>(theirs.data()) + (a - from), reinterpret_cast<const void*>(a), b - a);
+			}
+		}
+		o = theirs.data();
+	}
+#endif
+	const uint32_t pitch = state().pagemap ? r.pitch : r.width;
 	uint64_t n = 0;
 	uint32_t x0 = UINT32_MAX, y0 = UINT32_MAX, x1 = 0, y1 = 0;
 	for (uint32_t y = 0; y < r.height; ++y) {
 		const uint32_t* h = hle::display::screen() + static_cast<size_t>(y) * hle::display::screen_pitch();
-		const uint32_t* row = o + static_cast<size_t>(y) * r.width;
+		const uint32_t* row = o + static_cast<size_t>(y) * pitch;
 		if (std::memcmp(row, h, r.width * 4) == 0) continue;
 		for (uint32_t x = 0; x < r.width; ++x) {
 			if (row[x] == h[x]) continue;
@@ -395,6 +545,7 @@ std::string describe_host() {
 
 // The lines of only one of the two descriptions.
 std::string compare_host(const std::string& original, const std::string& hand) {
+	if (original == hand) return {};
 	const auto lines = [](const std::string& text) {
 		std::multiset<std::string> out;
 		for (size_t at = 0, nl; at < text.size(); at = nl + 1) {
@@ -686,24 +837,32 @@ std::string compare_trees(const fs::path& original, const fs::path& hand) {
 	r.pages = at.size();
 	r.at_offset = page;
 	r.bytes_offset = (r.at_offset + 4 * r.pages + page - 1) & ~uint64_t{page - 1};
-	room(r.bytes_offset, uint64_t{page} * r.pages);
 	std::memcpy(base + r.at_offset, at.data(), 4 * r.pages);
-	for (size_t i = 0; i < at.size(); ++i) std::memcpy(base + r.bytes_offset + i * page, rc::mem() + at[i], page);
+	const uint64_t sent = s.pagemap ? 0 : r.pages;
+	room(r.bytes_offset, uint64_t{page} * sent);
+	for (size_t i = 0; i < sent; ++i) std::memcpy(base + r.bytes_offset + i * page, rc::mem() + at[i], page);
 	const hle::display::Mode mode = hle::display::current_mode();
 	r.width = mode.width;
 	r.height = mode.height;
-	r.screen_offset = r.bytes_offset + uint64_t{page} * r.pages;
-	room(r.screen_offset, uint64_t{4} * r.width * r.height);
-	for (uint32_t y = 0; y < r.height; ++y)
+	r.pitch = hle::display::screen_pitch();
+	r.screen = hle::display::screen();
+	r.screen_offset = r.bytes_offset + uint64_t{page} * sent;
+	const uint32_t rows = s.pagemap ? 0 : r.height;
+	room(r.screen_offset, uint64_t{4} * r.width * rows);
+	for (uint32_t y = 0; y < rows; ++y)
 		std::memcpy(base + r.screen_offset + uint64_t{4} * r.width * y,
 		            hle::display::screen() + static_cast<size_t>(y) * hle::display::screen_pitch(), 4 * r.width);
 	const std::string text = describe_host();
-	r.text_offset = r.screen_offset + uint64_t{4} * r.width * r.height;
+	r.text_offset = r.screen_offset + uint64_t{4} * r.width * rows;
 	r.text_size = text.size();
 	room(r.text_offset, r.text_size);
 	std::memcpy(base + r.text_offset, text.data(), text.size());
 	if (s.copied) keep_removed(s.depths[s.copy_depth].copy);
 	r.done = 1;
+	// The game reads the pages it compares from this process, so it stays
+	// until the game is done.
+	char b = 0;
+	if (write(s.alive, &b, 1) == 1) (void)!read(s.hold, &b, 1);
 	std::_Exit(0);
 }
 
@@ -716,13 +875,15 @@ void copy_ended(uint32_t code) {
 }
 
 // The copy: runs the original, then leaves what it left.
-[[noreturn]] void be_copy(rc::Cpu& c, const rc::ShadowDesc& d, size_t depth, int alive) {
+[[noreturn]] void be_copy(rc::Cpu& c, const rc::ShadowDesc& d, size_t depth, int alive, int hold) {
 	State& s = state();
+	s.alive = alive;
+	s.hold = hold;
 	if (dup2(s.capture, STDOUT_FILENO) < 0 || dup2(s.capture, STDERR_FILENO) < 0) std::_Exit(127);
 	// A crash is reported as the copy's; its core would be the session's.
 	const rlimit no_core{0, 0};
 	setrlimit(RLIMIT_CORE, &no_core);
-	detach_files({s.capture, alive});
+	detach_files({s.capture, alive, hold});
 	rc::enter_shadow_copy(copy_ended);
 	platform::vfs::set_change_hook(copy_changing);
 	s.in_original = true;
@@ -763,8 +924,20 @@ std::string last_words() {
 
 // --------------------------------------------------------------- the game
 
+int reap(pid_t pid) {
+	int status = 0;
+	while (waitpid(pid, &status, 0) < 0)
+		if (errno != EINTR) rc::fatal("shadow: cannot wait for the original's copy: %s", std::strerror(errno));
+	return status;
+}
+
+void reap_dying(bool wait) {
+	std::erase_if(state().dying, [wait](pid_t pid) { return waitpid(pid, nullptr, wait ? 0 : WNOHANG) != 0; });
+}
+
 void report() {
 	State& s = state();
+	reap_dying(true);
 	for (const auto& [name, n] : s.counts) {
 		char longest[32];
 		std::snprintf(longest, sizeof longest, "%.1f", n.longest_ms);
@@ -823,6 +996,10 @@ void setup() {
 	s.capture = memfd_create("shadow stderr", MFD_CLOEXEC);
 #endif
 	if (s.capture < 0) rc::fatal("shadow: cannot make a file for the copy's stderr: %s", std::strerror(errno));
+#ifdef __linux__
+	s.pagemap = pagemap_works();
+	if (!s.pagemap) RC_WARN("shadow: pagemap does not tell which pages were written; the copy sends all of them");
+#endif
 	platform::vfs::set_change_hook(game_changing);
 	rc::at_process_exit(report);
 }
@@ -830,20 +1007,20 @@ void setup() {
 // How the copy's run went.
 enum class Run { finished, unfinished, crashed };
 
-// Waits for the copy, which ends `alive`'s other end as it exits, for the
-// timeout at most.
+// Waits for the copy's report, for the timeout at most: the copy writes a
+// byte to `alive` once it is done, and its end of it closes as it exits.
 Run wait_for(pid_t pid, int alive, const Report& r, std::string& why) {
-	State& s = state();
 	pollfd p{alive, POLLIN, 0};
 	int ready;
-	do ready = poll(&p, 1, static_cast<int>(s.timeout_ms));
+	do ready = poll(&p, 1, static_cast<int>(state().timeout_ms));
 	while (ready < 0 && errno == EINTR);
-	if (ready == 0) kill(pid, SIGKILL);
-	int status = 0;
-	while (waitpid(pid, &status, 0) < 0)
-		if (errno != EINTR) rc::fatal("shadow: cannot wait for the original's copy: %s", std::strerror(errno));
-	if (ready == 0) return Run::unfinished;
-	if (WIFEXITED(status) && WEXITSTATUS(status) == 0 && r.done) return Run::finished;
+	if (ready == 0) {
+		kill(pid, SIGKILL);
+		return Run::unfinished;
+	}
+	char b;
+	if (read(alive, &b, 1) == 1 || r.done) return Run::finished;
+	const int status = reap(pid);
 	why = WIFSIGNALED(status) ? "signal " + std::to_string(WTERMSIG(status))
 	                          : "exit code " + std::to_string(WIFEXITED(status) ? WEXITSTATUS(status) : -1);
 	why += ": " + last_words();
@@ -858,7 +1035,7 @@ void run(rc::Cpu& c, const char* name, rc::HostFn hand_written) {
 	// The ranges record's (civ3/state/value_hash.cpp): every call's inputs,
 	// but those of the originals' callees.
 	if (!s.in_original) state::ranges_call(name, c);
-	const auto it = s.descs.find(name);
+	const auto it = s.descs.find(std::string_view(name));
 	if (it == s.descs.end() || s.in_original) {
 		hand_written(c);
 		return;
@@ -880,17 +1057,22 @@ void run(rc::Cpu& c, const char* name, rc::HostFn hand_written) {
 	Report& r = *new (shared(depth)) Report{};
 	s.report = &r;
 	if (ftruncate(s.capture, 0) != 0 || lseek(s.capture, 0, SEEK_SET) != 0) rc::fatal("shadow: cannot empty the copy's stderr");
-	int alive[2];
-	if (pipe(alive) != 0) rc::fatal("shadow: cannot make a pipe: %s", std::strerror(errno));
+	reap_dying(false);
+	int alive[2], hold[2];
+	if (pipe(alive) != 0 || pipe(hold) != 0) rc::fatal("shadow: cannot make a pipe: %s", std::strerror(errno));
+	s.holds.push_back(hold[1]);
 	std::fflush(nullptr);
 	const auto start = std::chrono::steady_clock::now();
 	const pid_t pid = fork();
 	if (pid < 0) rc::fatal("shadow: cannot fork: %s", std::strerror(errno));
 	if (pid == 0) {
+		// The copy ends when the game does, should it end first.
+		for (const int fd : s.holds) ::close(fd);
 		::close(alive[0]);
-		be_copy(c, d, depth, alive[1]);
+		be_copy(c, d, depth, alive[1], hold[0]);
 	}
 	::close(alive[1]);
+	::close(hold[0]);
 	std::string why;
 	const Run ran = wait_for(pid, alive[0], r, why);
 	::close(alive[0]);
@@ -921,8 +1103,8 @@ void run(rc::Cpu& c, const char* name, rc::HostFn hand_written) {
 			                    : " the original left by a jump past its caller, the hand-written function returned";
 		Diff diff;
 		if (r.end != Report::ended) {
-			diff = compare_state(d, entry_esp, known_bytes, r, c, r.end == Report::returned && !hand_ended);
-			other += compare_screen(r);
+			diff = compare_state(d, entry_esp, known_bytes, r, c, r.end == Report::returned && !hand_ended, pid);
+			other += compare_screen(r, pid);
 			other += compare_host(std::string(reinterpret_cast<const char*>(&r) + r.text_offset, r.text_size), describe_host());
 			if (r.copied) other += compare_trees(dp.copy, s.overlay);
 			else if (dp.hand_changed) other += compare_trees(*dp.before, s.overlay);
@@ -938,6 +1120,12 @@ void run(rc::Cpu& c, const char* name, rc::HostFn hand_written) {
 		}
 	}
 	if (s.depths[depth].outside) say(head + "the hand-written run changed files outside the install, which are not compared");
+	if (ran != Run::crashed) {
+		kill(pid, SIGKILL);
+		s.dying.push_back(pid);
+	}
+	::close(hold[1]);
+	s.holds.pop_back();
 	fs::remove_all(s.depths[depth].copy, ec);
 	fs::remove_all(removed_dir(s.depths[depth].copy), ec);
 	s.depths.pop_back();

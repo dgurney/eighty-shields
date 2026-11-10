@@ -1250,8 +1250,12 @@ functions and sites of the game's exe.
   guest's (the HLE's objects and handles, the virtual clock, the script's
   position, the open files), runs the original, with its callees as they
   are, while the game waits; it leaves what it left in memory the two
-  share. The game then runs the hand-written function once and goes on
-  with its outcome, so a session plays as the overrides build plays it.
+  share. On Linux, where the kernel's pagemap tells which pages each
+  process wrote since the fork, the copy waits instead and the game reads
+  from it only those pages, of the guest's memory and the screen, so that a
+  shadowed call costs a few milliseconds. The game then runs the
+  hand-written function once and goes on with its outcome, so a session
+  plays as the overrides build plays it.
   The copy reaches nothing outside itself (`rc::in_shadow_copy`): its open
   files get positions of their own and its outputs go nowhere, it presents
   nothing, takes no step from the control socket, writes no screenshot,
