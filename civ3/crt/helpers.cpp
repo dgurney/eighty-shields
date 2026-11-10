@@ -20,18 +20,15 @@ namespace {
 
 // `eh vector destructor iterator'(array, element size, count, destructor):
 // destroys the elements from the last to the first. The count is signed,
-// and none is destroyed for one below 1. Returns what the last destructor
-// returned, or the size times the count if none ran.
-uint32_t civ3::crt::eh_vector_destructor_iterator(rc::Cpu& c, gaddr<void> array, uint32_t size, int32_t count,
-                                                  uint32_t dtor) {
-	uint32_t r = size * static_cast<uint32_t>(count);
+// and none is destroyed for one below 1.
+void civ3::crt::eh_vector_destructor_iterator(rc::Cpu& c, gaddr<void> array, uint32_t size, int32_t count,
+                                              uint32_t dtor) {
 	// The original decrements the count until it is negative: a count of
 	// INT_MIN wraps to INT_MAX first.
 	for (uint32_t n = static_cast<uint32_t>(count) - 1; static_cast<int32_t>(n) >= 0; --n) {
 		c.ecx = array.addr + n * size;
-		r = civ3::call_indirect(c, dtor);
+		civ3::call_indirect(c, dtor);
 	}
-	return r;
 }
 
 // `eh vector constructor iterator'(array, element size, count, constructor,

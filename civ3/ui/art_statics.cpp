@@ -36,8 +36,9 @@ uint32_t surfaces(rc::Cpu& c, uint32_t array, int32_t count, uint32_t destroy) {
 	return at_exit(c, destroy);
 }
 uint32_t surfaces_destroy(rc::Cpu& c, uint32_t array, int32_t count) {
-	return civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, gaddr<void>(array), civ3::Surface::size, count,
-	                                                              entries::surface_destruct);
+	civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, gaddr<void>(array), civ3::Surface::size, count,
+	                                                       entries::surface_destruct);
+	return 0;
 }
 
 uint32_t sprite(rc::Cpu& c, uint32_t object, uint32_t destroy) {
@@ -57,8 +58,9 @@ uint32_t sprites(rc::Cpu& c, uint32_t array, int32_t count, uint32_t destroy) {
 	return at_exit(c, destroy);
 }
 uint32_t sprites_destroy(rc::Cpu& c, uint32_t array, int32_t count) {
-	return civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, gaddr<void>(array), civ3::Sprite::size, count,
-	                                                              entries::sprite_destruct);
+	civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, gaddr<void>(array), civ3::Sprite::size, count,
+	                                                       entries::sprite_destruct);
+	return 0;
 }
 
 } // namespace

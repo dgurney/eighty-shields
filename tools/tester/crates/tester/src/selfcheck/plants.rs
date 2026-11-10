@@ -358,7 +358,7 @@ CIV3_ADAPTER(map_in_bounds, planted_map_in_bounds::in_bounds);"#), fails: true }
 "#, 1)]), fails: true },
     Plant { name: "eh_vector_destructor_iterator", bug: r#"destroys the elements from the first"#, code: File("crt/helpers.cpp", &[(r#"c.ecx = array.addr + n * size;"#, r#"c.ecx = array.addr + (static_cast<uint32_t>(count) - 1 - n) * size;"#, 1)]), fails: true },
     Plant { name: "eh_vector_destructor_iterator", bug: r#"pops no arguments"#, code: File("crt/helpers.cpp", &[(r#"CIV3_ADAPTER(eh_vector_destructor_iterator, civ3::crt::eh_vector_destructor_iterator);"#, r#"CIV3_REGISTERS(eh_vector_destructor_iterator) {
-	c.eax = civ3::crt::eh_vector_destructor_iterator(c, A(0), A(1), static_cast<int32_t>(A(2)), A(3));
+	civ3::crt::eh_vector_destructor_iterator(c, A(0), A(1), static_cast<int32_t>(A(2)), A(3));
 }"#, 1)]), fails: true },
     // The DCL's (the dcl test, with the edge cases only).
     Plant { name: "crc32", bug: r#"inverts the CRC before"#, code: File("dcl/dcl.cpp", &[(r#"uint32_t crc = rd32(c, A(2));"#, r#"uint32_t crc = ~rd32(c, A(2));"#, 1)]), fails: true },

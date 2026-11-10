@@ -1,4 +1,5 @@
-// The static sound headers and their CRT exit registrations.
+// The static sound headers and their CRT exit registrations. What the
+// destructors return no caller reads (overrides.toml).
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"
 
@@ -38,8 +39,9 @@ CIV3_CDECL(unit_sounds_initialize) {
 	return civ3::call(c, civ3_atexit, {civ3::entries::unit_sounds_destroy});
 }
 CIV3_CDECL(unit_sounds_destroy) {
-	return civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, civ3::gaddr<void>{civ3::globals::unit_sounds}, 0x6c, 5,
+	civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, civ3::gaddr<void>{civ3::globals::unit_sounds}, 0x6c, 5,
 		civ3::entries::sound_wave_destroy);
+	return 0;
 }
 
 CIV3_CDECL(interface_sounds_initialize) {
@@ -48,8 +50,9 @@ CIV3_CDECL(interface_sounds_initialize) {
 	return civ3::call(c, civ3_atexit, {civ3::entries::interface_sounds_destroy});
 }
 CIV3_CDECL(interface_sounds_destroy) {
-	return civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, civ3::gaddr<void>{civ3::globals::interface_sounds}, 0x6c, 63,
+	civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, civ3::gaddr<void>{civ3::globals::interface_sounds}, 0x6c, 63,
 		civ3::entries::sound_wave_destroy);
+	return 0;
 }
 
 CIV3_CDECL(diplomacy_sounds_initialize) {
@@ -58,8 +61,9 @@ CIV3_CDECL(diplomacy_sounds_initialize) {
 	return civ3::call(c, civ3_atexit, {civ3::entries::diplomacy_sounds_destroy});
 }
 CIV3_CDECL(diplomacy_sounds_destroy) {
-	return civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, civ3::gaddr<void>{civ3::globals::diplomacy_sounds}, 0x6c, 3,
+	civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, civ3::gaddr<void>{civ3::globals::diplomacy_sounds}, 0x6c, 3,
 		civ3::entries::sound_wave_destroy);
+	return 0;
 }
 
 CIV3_CDECL(notification_sound_initialize) {

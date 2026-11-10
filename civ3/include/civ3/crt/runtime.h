@@ -81,12 +81,13 @@ int32_t timet_from_ft(rc::Cpu& c, gaddr<const uint32_t> filetime);
 // The compiler's helpers (civ3/crt/fp.cpp, civ3/crt/helpers.cpp). _ftol
 // converts ST(0), which it pops, truncating towards zero. The iterators
 // call the thiscall constructor or destructor at a guest address on each
-// element of an array of objects; they give the count constructed, or what
-// the last destructor returned.
+// element of an array of objects; the constructor's gives the count
+// constructed, and the destructor's nothing, which no caller reads
+// (overrides.toml).
 int64_t _ftol(rc::Cpu& c);
 uint32_t eh_vector_constructor_iterator(rc::Cpu& c, gaddr<void> array, uint32_t size, int32_t count, uint32_t ctor,
                                         uint32_t dtor);
-uint32_t eh_vector_destructor_iterator(rc::Cpu& c, gaddr<void> array, uint32_t size, int32_t count, uint32_t dtor);
+void eh_vector_destructor_iterator(rc::Cpu& c, gaddr<void> array, uint32_t size, int32_t count, uint32_t dtor);
 
 } // namespace crt
 
