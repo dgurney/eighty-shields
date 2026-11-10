@@ -1140,9 +1140,13 @@ functions and sites of the game's exe.
   `-DCIV3_OVERRIDES=OFF`, so that only the original's code runs) finds where
   recompiled code reads stack that nothing wrote since it was freed, and
   scratch registers that another function left (`docs/re/stack.md`). The
-  recompiler (`--stack-audit`) makes each instruction tell the runtime its
-  address and the register parts it reads and writes (`registers.rs`), and
-  every time esp may have risen. `rc/audit.h` keeps a shadow of the guest
+  recompiler (`--stack-audit`) gives each guest access and each of the
+  audit's hooks the address of its instruction (`rd32_at`; the helpers of
+  `rc/guest.h` that access memory, such as `rep movs`, take it from a store
+  before them, `rc::audit::at`), gives the hooks the register parts each
+  instruction reads and writes (`registers.rs`), and kills what is below
+  esp every time esp may have risen: inline for a pop, a return or an `add
+  esp` of up to 32 bytes (`rc::audit::freed_by`). `rc/audit.h` keeps a shadow of the guest
   address space, a byte per guest byte that is 0 where the audit has nothing
   to say: a stack byte's kind (dead since esp rose above it, or stale: a push
   of a register a returned function left; live is 0) and the heap audit's
@@ -1152,17 +1156,23 @@ functions and sites of the game's exe.
   0. The detail
   that only the log needs, per stack byte the instruction that wrote it, the
   frame it did so in and the instruction at which it died, is kept only with
-  a log. Each part of eax, ecx and edx is in one of three masks relative to
+  a log, where the writes to the stack and the small kills store it inline
+  too. Each part of eax, ecx and edx is in one of three masks relative to
   the frame on top (its own, left by a returned callee, or by host code). A
-  recompiled function holds in locals the parts it has written since its
-  last call, return or pop of eax, ecx or edx, and their writers: it tests
+  recompiled function holds in locals the parts it has written since it last
+  told the audit, and their writers, across its blocks and loops: it tests
   only the reads of the other parts, inline, and tells its writes before
-  those. Without a log or the registers' poison nothing reads what these
+  each call, return or jump out of the function (`rc::audit::flush`).
+  Without a log or the registers' poison nothing reads what the register
   hooks find, and they do nothing (`rc::audit::track_registers`). The HLE's code counts
   as host code, whose reads are not checked and whose writes are live.
   `CIV3R_STACK_AUDIT=<file>` writes the reads at exit, by reading
   instruction and function, frame offset, writer (with the byte's offset in
-  the writer's frame) and death;
+  the writer's frame) and death, and the register parts read with their
+  kind and writer, among them those kept through a call that did not write
+  them. Only with it does the audit count reads or note what each call
+  kept; each thread counts in a memo of its own, which takes a lock only
+  where a read is not the one its entry last counted;
   `CIV3R_STACK_AUDIT_WATCH=<hex address>,...` (up to four) adds the
   instructions that write those addresses. `CIV3R_STACK_AUDIT_POISON` changes
   what reads get, to find out which reads change the game:
@@ -1171,7 +1181,9 @@ functions and sites of the game's exe.
   that a returned function left, together with a part below it that the code
   replaced: `mov cx, [m]; add eax, ecx`); `CIV3R_STACK_AUDIT_POISON_AT=<from>-<to>` limits it
   to the reading instructions in that range. Without `CIV3R_STACK_AUDIT` the
-  poison needs only the kinds, and so plays fastest. `tools/tests/stack-poison.sh`
+  poison needs only the kinds, and so plays fastest: one
+  `load-benchmark_civ3complete` session on one core takes 4.9 s, against
+  9.4 s with the logs and 2.1 s in a plain build. `tools/tests/stack-poison.sh`
   runs the audit's sessions with and without poison, that way and without
   the memory hashes (`stack-audit.sh --verdict`), and compares their value
   and screen hashes and saved games; `tools/tests/stack-bisect.sh` finds the

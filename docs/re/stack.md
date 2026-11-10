@@ -78,7 +78,11 @@ lists its keys in `runs/`).
 The poison experiment ("What the reads change") needs neither the logs nor
 the memory hashes, and `stack-audit.sh --verdict` plays the sessions
 without them, for `stack-poison.sh`: without a log the audit keeps only
-each stack byte's kind, which is what the poison needs. Its entries in the
+each stack byte's kind, which is what the poison needs, counts nothing,
+and but for the registers' poison does nothing at the register hooks
+(`rc::audit::track_registers`). One `load-benchmark_civ3complete` session on
+one core takes 4.9 s that way, 9.4 s with the logs, and 2.1 s in a plain
+build. The `--verdict` entries in the
 cache have a key of their own (the mode is in it, as are the poison's
 ranges). `tools/tests/stack-bisect.sh <build> <out> <session> <poison>`
 plays one session as `--verdict` does, clean and poisoned, and where they
@@ -89,11 +93,11 @@ there are CPUs, plays them all at once with the poison limited to each
 (`CIV3R_STACK_AUDIT_POISON_AT`, `CIV3R_HEAP_AUDIT_POISON_SITES`) and splits
 again each one that changes the session, down to single readers or to a
 range whose parts change nothing alone. On 24 cores, with nothing kept,
-the clean `--verdict` run of the 119 sessions took 4 minutes and each
-poisoned one 6 to 7, so the experiment with `stack:a5`, `registers:a5` and
-`heap:a5` took 23 minutes (316 CPU-minutes); the bisect of `government`
-under `stack:a5` took 16 minutes, 52 games in three rounds (the first,
-with the two runs that give the logs, 3 minutes).
+the run of the 119 sessions with the logs took 4 minutes, the clean
+`--verdict` run a minute and a half and each poisoned one up to 2 minutes,
+so the experiment with `stack:a5`, `registers:a5` and `heap:a5` took 7
+minutes; the bisect of `government` under `stack:a5` took 7 minutes too
+(121 CPU-minutes), 52 games in three rounds.
 
 `tools/tester/data/kept.toml` is written by `tools/tests/kept.sh`, never by
 hand: it brings the audit build up to date, runs `stack-audit.sh` on it

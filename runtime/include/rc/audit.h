@@ -12,11 +12,14 @@
 // (CIV3R_STACK_AUDIT) each stack byte also has its detail: the instruction
 // that wrote it last and the frame it did so in, the one at which it died,
 // and for a push of such a register, its writer. The recompiled code
-// (`recomp --stack-audit`) tells the audit the instruction it runs and the
-// registers it reads and writes, and every time esp may have risen; guest
-// memory accesses (rc/guest.h) check and update the shadow. Each register's parts carry the frame that wrote
-// them, so a read of a part that a callee left, or that was in the register
-// before a call that kept it, is noted too. The HLE's code runs as "host":
+// (`recomp --stack-audit`) gives its accesses and hooks the address of their
+// instruction (the helpers of rc/guest.h take it from insn_ip), holds the register parts it writes in its locals until it
+// tells them (flush) before a call, a return or a jump out of the function,
+// and tells every time esp may have risen; guest memory accesses
+// (rc/guest.h) check and update the shadow. Each register part is in a mask
+// by the frame that wrote it, relative to the frame on top (Thread), so a
+// read of a part that a callee left is noted too, and with a log, one that
+// was in the register before a call that kept it. The HLE's code runs as "host":
 // its reads are not checked, and what it writes through the accessors, or
 // tells of with hle::written, is live.
 //
@@ -103,7 +106,7 @@ struct Thread {
 	// the caller's: the caller's left, unless forever since. Any other part
 	// has the serial it had at the frame's start, and so the class it had
 	// in the caller then: the saved left and own, less what is forever now.
-	uint32_t suspect = 0; // left | forever | thru: the parts whose reads and writes take insn's slow path
+	uint32_t suspect = 0; // left | forever | thru: the parts whose reads and writes take the hooks' slow paths
 	uint32_t left = 0, forever = 0, own = all_parts;
 	uint32_t thru = 0;     // the parts whose reg_through is not empty
 	uint32_t reg_used = 0; // the parts a returned function left that the code has read since
@@ -467,8 +470,8 @@ inline void calling(uint32_t ip) {
 	if (Thread* s = t) s->call = ip;
 	insn_ip = 0;
 }
-// After a call at `call` returns: what is below esp is dead, and a register
-// part that the callee kept is noted as kept through it. `by_host` for an
+// After a call at `call` returns: what is below esp is dead, and with a log,
+// a register part that the callee kept is noted as kept through it. `by_host` for an
 // import or a hand-written function, whose writes to the registers the audit
 // does not see, so that all of them are taken to be the callee's. (A host
 // function that an indirect call reaches tells rc::call_indirect.)
