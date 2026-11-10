@@ -103,7 +103,7 @@ CIV3_THISCALL(text_field_group_set_label, 2) {
 CIV3_HAND_WRITTEN(popup_part_construct);
 CIV3_HAND_WRITTEN(scroll_bar_construct);
 CIV3_HAND_WRITTEN(timer_construct);
-CIV3_HAND_WRITTEN(main_screen_timer_poll);
+CIV3_HAND_WRITTEN(timer_reset);
 CIV3_HAND_WRITTEN(cursor_refresh);
 CIV3_HAND_WRITTEN(window_create);
 CIV3_HAND_WRITTEN(surface_set_style0);
@@ -175,7 +175,7 @@ CIV3_THISCALL(text_field_destroy, 0) {
 	}
 	f.length() = 0;
 	defaults(c, f);
-	civ3::call_method(c, civ3_main_screen_timer_poll, f.blink_timer().addr);
+	civ3::call_method(c, civ3_timer_reset, f.blink_timer().addr);
 	return civ3::call_method(c, civ3_cursor_refresh, f.addr);
 }
 

@@ -131,7 +131,7 @@ CIV3_THISCALL(window_resize_base, 4) {
 CIV3_THISCALL(window_fit, 2) {
 	const civ3::Window window(c, c.ecx);
 	const uint32_t width = A(0), height = A(1);
-	rc::wr32(c.mem, civ3::globals::engine_dispatch_window, window.addr);
+	rc::wr32(c.mem, civ3::globals::window_handling, window.addr);
 	if (!(window.flags() & 0x40)) {
 		if (const uint32_t v = window.scroll_v()) {
 			civ3::call_method(c, civ3_window_move, v, {area_width(window), 0});

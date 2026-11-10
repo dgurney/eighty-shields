@@ -64,7 +64,7 @@ void changed(rc::Cpu& c, CheckBox box) {
 uint32_t refresh(rc::Cpu& c, CheckBox box) { return civ3::call_virtual(c, box.window().addr, Window::refresh); }
 
 void set_dispatch(rc::Cpu& c, CheckBox box) {
-	rc::wr32(c.mem, civ3::globals::engine_dispatch_window, box.window().window().parent());
+	rc::wr32(c.mem, civ3::globals::window_handling, box.window().window().parent());
 }
 
 } // namespace
@@ -161,7 +161,7 @@ CIV3_THISCALL(check_box_paint, 0) {
 	const Form form = box.window();
 	const uint32_t parent = form.window().parent();
 	if (!parent) return box.vbtable();
-	rc::wr32(c.mem, civ3::globals::engine_dispatch_window, parent);
+	rc::wr32(c.mem, civ3::globals::window_handling, parent);
 	if (!civ3::call_virtual(c, parent, 0x28, {form.addr})) {
 		const civ3::Surface surface = form.surface();
 		const uint32_t jgl = surface.jgl_surface();

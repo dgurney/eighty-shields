@@ -314,7 +314,7 @@ void play(rc::Cpu& c, uint32_t sound) {
 }
 
 void dispatch_to_parent(rc::Cpu& c, const Choices& l) {
-	rc::wr32(c.mem, civ3::globals::engine_dispatch_window, l.parent());
+	rc::wr32(c.mem, civ3::globals::window_handling, l.parent());
 }
 
 } // namespace

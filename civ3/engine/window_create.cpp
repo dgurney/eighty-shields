@@ -195,7 +195,7 @@ CIV3_THISCALL(window_create_base, 9) {
 		}
 	}
 	civ3::call_method(c, civ3_window_clear_caption_buttons, w.addr);
-	rc::wr32(c.mem, civ3::globals::engine_dispatch_window, w.addr);
+	rc::wr32(c.mem, civ3::globals::window_handling, w.addr);
 	if (w.flags() & 0x100000) civ3::call_method(c, civ3_window_register_control, w.addr, {parent});
 	w.style() |= Window::made;
 	return 0;

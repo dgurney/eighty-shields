@@ -801,7 +801,11 @@ list_box_part_vtable = { address = 0x006718c4 }
 list_box_settings = { address = 0x00cadfac, size = 0xc }
 list_box_notice = { address = 0x00cadfc0 }
 scroll_bar_width = { address = 0x00cad4e0 }
-engine_dispatch_window = { address = 0x00cad39c, size = 4 }
+# The window whose input or paint the engine is handling: the input
+# handlers, the controls' paints and window_refresh set it before they call
+# on. Nothing reads it: its 38 references in the exe are stores. It is
+# ui_defaults' 0x64, which window_state does not name.
+window_handling = { address = 0x00cad39c, size = 4 }
 # The window system's (civ3/ui/window.cpp) beside what it keeps in
 # ui_defaults (civ3/include/civ3/ui/controls.h, window_state): the window
 # that holds the mouse [guess] and what it is given back as it opens, the
@@ -5420,7 +5424,7 @@ level = "native"
 address = 0x005b0d80
 recompiled = true
 
-[main_screen_timer_poll]
+[timer_reset]
 address = 0x006207b0
 args = ["ecx=engine-timer"]
 globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image" }
@@ -23004,7 +23008,7 @@ level = "readable"
 [window_route_key]
 address = 0x006088b0
 args = ["ecx=window-raw-key-input", "only-of:9,13,27,65,0x60,0x6c,0x6f,0x1000d,0x20025", "only-of:0,1"]
-globals = { engine_dispatch_window = "window-dispatch-initial", legacy_network_manager = "only-of:0" }
+globals = { window_handling = "window-dispatch-initial", legacy_network_manager = "only-of:0" }
 level = "readable"
 
 [key_sequence_differs]
@@ -23016,42 +23020,42 @@ level = "readable"
 [window_character]
 address = 0x00608970
 args = ["ecx=window-raw-key-input", "window-typed-char"]
-globals = { engine_dispatch_window = "window-dispatch-initial", typed_keys = "window-typed-keys", typed_keys_cursor = "window-typed-cursor", window_last_key = "only-of:13,27,65", str_mdebug = "image" }
+globals = { window_handling = "window-dispatch-initial", typed_keys = "window-typed-keys", typed_keys_cursor = "window-typed-cursor", window_last_key = "only-of:13,27,65", str_mdebug = "image" }
 returns = "none"
 level = "readable"
 
 [window_route_move]
 address = 0x00608a30
 args = ["ecx=window-route-target", "window-route-x", "window-route-y", "window-pointer-alternate"]
-globals = { engine_dispatch_window = "window-route-dispatch" }
+globals = { window_handling = "window-route-dispatch" }
 returns = "none"
 level = "readable"
 
 [window_route_left_down]
 address = 0x00608a40
 args = ["ecx=window-route-target", "only-of:0,1", "window-route-x", "window-route-y", "window-pointer-alternate"]
-globals = { engine_dispatch_window = "window-route-dispatch", region_map_vtable = "image", region_entry_vtable = "image", "ui_defaults+0x18" = "only-of:0" }
+globals = { window_handling = "window-route-dispatch", region_map_vtable = "image", region_entry_vtable = "image", "ui_defaults+0x18" = "only-of:0" }
 returns = "none"
 level = "readable"
 
 [window_route_left_up]
 address = 0x00608b20
 args = ["ecx=window-route-target", "window-route-x", "window-route-y", "window-pointer-alternate"]
-globals = { engine_dispatch_window = "window-route-dispatch", region_map_vtable = "image", region_entry_vtable = "image", engine_hovered_window = "window-route-held", engine_hovered_window2 = "window-route-held2" }
+globals = { window_handling = "window-route-dispatch", region_map_vtable = "image", region_entry_vtable = "image", engine_hovered_window = "window-route-held", engine_hovered_window2 = "window-route-held2" }
 returns = "none"
 level = "readable"
 
 [window_route_right_down]
 address = 0x00608bd0
 args = ["ecx=window-route-target", "only-of:0,1", "window-route-x", "window-route-y", "window-pointer-alternate"]
-globals = { engine_dispatch_window = "window-route-dispatch", region_map_vtable = "image", region_entry_vtable = "image", "ui_defaults+0x18" = "only-of:0" }
+globals = { window_handling = "window-route-dispatch", region_map_vtable = "image", region_entry_vtable = "image", "ui_defaults+0x18" = "only-of:0" }
 returns = "none"
 level = "readable"
 
 [window_route_right_up]
 address = 0x00608c50
 args = ["ecx=window-route-target", "window-route-x", "window-route-y", "window-pointer-alternate"]
-globals = { engine_dispatch_window = "window-route-dispatch", region_map_vtable = "image", region_entry_vtable = "image", engine_hovered_window = "window-route-held", engine_hovered_window2 = "window-route-held2" }
+globals = { window_handling = "window-route-dispatch", region_map_vtable = "image", region_entry_vtable = "image", engine_hovered_window = "window-route-held", engine_hovered_window2 = "window-route-held2" }
 returns = "none"
 level = "readable"
 
@@ -23458,68 +23462,68 @@ level = "readable"
 [window_key_down]
 address = 0x00605f10
 args = ["ecx=window-key-input", "only-of:0,13,27,65,97", "only-of:9,13,27,0x1000d,65"]
-globals = { engine_dispatch_window = "window-dispatch-initial" }
+globals = { window_handling = "window-dispatch-initial" }
 level = "readable"
 
 [window_key_up]
 address = 0x00606390
 args = ["ecx=window-key-input", "only-of:13,27,65,97"]
-globals = { engine_dispatch_window = "window-dispatch-initial" }
+globals = { window_handling = "window-dispatch-initial" }
 level = "readable"
 
 [window_left_double_click]
 address = 0x00605890
 args = ["ecx=window-pointer-input", "window-region-x", "window-region-y", "window-pointer-alternate"]
-globals = { engine_dispatch_window = "window-dispatch-initial", region_map_vtable = "image", region_entry_vtable = "image" }
+globals = { window_handling = "window-dispatch-initial", region_map_vtable = "image", region_entry_vtable = "image" }
 returns = "none"
 level = "readable"
 
 [window_right_double_click]
 address = 0x00605960
 args = ["ecx=window-pointer-input", "window-region-x", "window-region-y", "window-pointer-alternate"]
-globals = { engine_dispatch_window = "window-dispatch-initial", region_map_vtable = "image", region_entry_vtable = "image" }
+globals = { window_handling = "window-dispatch-initial", region_map_vtable = "image", region_entry_vtable = "image" }
 returns = "none"
 level = "readable"
 
 [window_left_up]
 address = 0x00605a30
 args = ["ecx=window-pointer-input", "window-region-x", "window-region-y", "window-pointer-alternate"]
-globals = { engine_dispatch_window = "window-dispatch-initial", region_map_vtable = "image", region_entry_vtable = "image" }
+globals = { window_handling = "window-dispatch-initial", region_map_vtable = "image", region_entry_vtable = "image" }
 returns = "none"
 level = "readable"
 
 [window_left_down]
 address = 0x00605b00
 args = ["ecx=window-pointer-input", "window-region-x", "window-region-y", "window-pointer-alternate"]
-globals = { engine_dispatch_window = "window-dispatch-initial", engine_left_down_callback = "only-of:0", region_map_vtable = "image", region_entry_vtable = "image" }
+globals = { window_handling = "window-dispatch-initial", engine_left_down_callback = "only-of:0", region_map_vtable = "image", region_entry_vtable = "image" }
 returns = "none"
 level = "readable"
 
 [window_middle_up]
 address = 0x00605bd0
 args = ["ecx=window-pointer-input", "window-region-x", "window-region-y", "window-pointer-alternate"]
-globals = { engine_dispatch_window = "window-dispatch-initial", region_map_vtable = "image", region_entry_vtable = "image" }
+globals = { window_handling = "window-dispatch-initial", region_map_vtable = "image", region_entry_vtable = "image" }
 returns = "none"
 level = "readable"
 
 [window_right_up]
 address = 0x00605ca0
 args = ["ecx=window-pointer-input", "window-region-x", "window-region-y", "window-pointer-alternate"]
-globals = { engine_dispatch_window = "window-dispatch-initial", region_map_vtable = "image", region_entry_vtable = "image" }
+globals = { window_handling = "window-dispatch-initial", region_map_vtable = "image", region_entry_vtable = "image" }
 returns = "none"
 level = "readable"
 
 [window_right_down]
 address = 0x00605d70
 args = ["ecx=window-pointer-input", "window-region-x", "window-region-y", "window-pointer-alternate"]
-globals = { engine_dispatch_window = "window-dispatch-initial", region_map_vtable = "image", region_entry_vtable = "image" }
+globals = { window_handling = "window-dispatch-initial", region_map_vtable = "image", region_entry_vtable = "image" }
 returns = "none"
 level = "readable"
 
 [window_middle_down]
 address = 0x00605e40
 args = ["ecx=window-pointer-input", "window-region-x", "window-region-y", "window-pointer-alternate"]
-globals = { engine_dispatch_window = "window-dispatch-initial", region_map_vtable = "image", region_entry_vtable = "image" }
+globals = { window_handling = "window-dispatch-initial", region_map_vtable = "image", region_entry_vtable = "image" }
 returns = "none"
 level = "readable"
 
@@ -24660,7 +24664,7 @@ address = 0x00606000
 # CRT formatting-parser transition bytes at0x672f34, read as bytes by0x64f8f6.
 stray = [0x00606060]
 args = ["ecx=window-raw-key-input", "only-of:9,13,27,65,0x60,0x6c,0x6f,0x1000d,0x20025"]
-globals = { engine_dispatch_window = "window-dispatch-initial" }
+globals = { window_handling = "window-dispatch-initial" }
 level = "readable"
 
 [opengl_construct]

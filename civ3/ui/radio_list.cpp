@@ -126,7 +126,7 @@ CIV3_THISCALL(check_box_attach, 4) {
 // (0x0061d9c0) and the hover forgotten (0x0061dbb0).
 CIV3_THISCALL(radio_list_chosen, 2) {
 	const uint32_t self = c.ecx - radio_form;
-	rc::wr32(c.mem, civ3::globals::engine_dispatch_window, rd(c, vbase(c, self, 4) + 0x130));
+	rc::wr32(c.mem, civ3::globals::window_handling, rd(c, vbase(c, self, 4) + 0x130));
 	if (const uint32_t callback = rd(c, self + 0x14)) {
 		const uint32_t id = u32(civ3::direct<civ3::ui::list_box_selected_id>(c, ListBoxBase(c, vbase(c, self, 8))));
 		return civ3::call_indirect(c, callback, {id});

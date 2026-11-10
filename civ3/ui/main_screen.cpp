@@ -45,7 +45,7 @@ CIV3_HAND_WRITTEN(window_open);
 CIV3_HAND_WRITTEN(get_popup_form);
 CIV3_RECOMPILED(tooltip_hide);
 CIV3_RECOMPILED(tutorial_key_check);
-CIV3_RECOMPILED(main_screen_timer_poll);
+CIV3_HAND_WRITTEN(timer_reset);
 CIV3_HAND_WRITTEN(main_menu_pick);
 CIV3_HAND_WRITTEN(main_menu_draw);
 CIV3_RECOMPILED(mp_key_down);
@@ -1324,7 +1324,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 	method_at(c, depth, civ3_tutorial_key_check, globals::tutorial);
 	call_at(c, depth, civ3_get_popup_form);
 	call_at(c, depth, civ3_tooltip_hide);
-	method_at(c, depth, civ3_main_screen_timer_poll, self.addr + MainScreen::timer_at);
+	method_at(c, depth, civ3_timer_reset, self.addr + MainScreen::timer_at);
 	if (rc::rd32(c.mem, globals::quit_game)) return 1;
 	if (rc::rd8(c.mem, globals::main_menu_shown)) {
 		switch (key) {

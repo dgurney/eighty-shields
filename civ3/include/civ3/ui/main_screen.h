@@ -279,7 +279,7 @@ struct MainGuiLayout {
 	uint8_t game_end_image[0x2c];      // 0x140d8
 	uint8_t player_list_divider[0x2c]; // 0x14104
 	uint8_t images[0x16c80 - 0x14130]; // 0x14130, its sprites, 0x2c bytes each: the buttons' alpha first
-	uint8_t timer[0x16ce4 - 0x16c80];  // 0x16c80, a timer (main_screen_timer_poll's)
+	uint8_t timer[0x16ce4 - 0x16c80];  // 0x16c80, a timer (timer_reset's)
 	embed<CommandButton> command_buttons[42]; // 0x16ce4
 };
 static_assert(offsetof(MainGuiLayout, unknown_584) == 0x584);

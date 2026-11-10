@@ -1,17 +1,17 @@
 // The button's reset (0x0060a030), which its destructors and its re-making
-// run: its repeat timer reset (the timer's stop, main_screen_timer_poll in
+// run: its repeat timer reset (the timer's stop, timer_reset in
 // civ3/engine/timer.cpp), its repeat interval back to 1000, the control's
 // reset, and its pictures and colours back to the buttons' defaults
 // (button_colors).
 #include "civ3/ui/controls.h"
 
-CIV3_HAND_WRITTEN(main_screen_timer_poll);
+CIV3_HAND_WRITTEN(timer_reset);
 CIV3_RECOMPILED(control_reset);
 
 CIV3_THISCALL(button_destruct_members, 0) {
 	const civ3::Button button(c, c.ecx);
 	button.unknown_630() = 1000;
-	civ3::call_method(c, civ3_main_screen_timer_poll, button.addr + 0x57c);
+	civ3::call_method(c, civ3_timer_reset, button.addr + 0x57c);
 	button.control().unknown_578() = 0;
 	button.control().unknown_574() = 0;
 	button.unknown_634() = -1;

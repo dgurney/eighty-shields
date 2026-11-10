@@ -92,7 +92,7 @@ uint32_t list_box_form_slot_e8(rc::Cpu& c, Form form, uint32_t a, uint32_t b) {
 
 void list_box_scroll(rc::Cpu& c, Form form, int32_t how, int32_t value) {
 	const ListBox box = box_of(c, form.addr);
-	rc::wr32(c.mem, globals::engine_dispatch_window, parent_of(box));
+	rc::wr32(c.mem, globals::window_handling, parent_of(box));
 	const int32_t top = box.top();
 	const ListBoxBase base = box.base();
 	const int32_t selected = base.selected();
@@ -113,7 +113,7 @@ void list_box_scroll(rc::Cpu& c, Form form, int32_t how, int32_t value) {
 
 void list_box_chosen(rc::Cpu& c, Form form, uint32_t, uint32_t) {
 	const ListBox box = box_of(c, form.addr);
-	rc::wr32(c.mem, globals::engine_dispatch_window, parent_of(box));
+	rc::wr32(c.mem, globals::window_handling, parent_of(box));
 	forget_hover(box);
 	if (box.unknown_5c()) call_indirect(c, box.unknown_5c(), {u32(direct<list_box_selected_id>(c, box.base()))});
 	const uint32_t parent = parent_of(box);

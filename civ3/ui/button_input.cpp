@@ -352,7 +352,7 @@ CIV3_THISCALL(button_press, 2) {
 		return c.eax;
 	}
 	self.pressed_at() = civ3::call_import(c, civ3::imports::timeGetTime);
-	set_state(c, ws::painting, parent_of(self));
+	rc::wr32(c.mem, civ3::globals::window_handling, parent_of(self));
 	if (!self.quiet()) {
 		tell_hook(c, self, hook_repeat);
 		const uint32_t again = civ3::call_virtual(c, parent_of(self), 0xc8, {u32(self.id())});
@@ -437,7 +437,7 @@ CIV3_THISCALL(button_show_tip_now, 2) {
 CIV3_THISCALL(button_click, 2) {
 	const Control self(c, c.ecx);
 	release_input(c, self);
-	set_state(c, ws::painting, parent_of(self));
+	rc::wr32(c.mem, civ3::globals::window_handling, parent_of(self));
 	if (!self.quiet()) {
 		const int32_t id = self.id();
 		const uint32_t hook = id == -1 ? state(c, ws::click_hook_cancel)
@@ -645,7 +645,7 @@ void draw_pieces(Draw& d, uint32_t st) {
 CIV3_THISCALL(button_draw, 0) {
 	const Control self(c, c.ecx);
 	const uint32_t parent = parent_of(self);
-	set_state(c, ws::painting, parent);
+	rc::wr32(c.mem, civ3::globals::window_handling, parent);
 	if (!parent) return c.eax;
 	if (const uint32_t jgl = rc::rd32(c.mem, civ3::globals::jgl)) civ3::call_virtual(c, jgl, 0x9c, {1, 1, 1});
 	Draw d{c, self, self.form().surface().addr, civ3::UiRect(c, c.esp - 0x2e0), c.esp};

@@ -1213,7 +1213,7 @@ main_screen_right_click_tile = { frame = [], registers = [] }
 main_screen_save_scroll_speed = { frame = [], registers = [] }
 main_screen_select_unit = { frame = [], registers = [] }
 main_screen_tile_to_point = { frame = [], registers = [] }
-main_screen_timer_poll = { frame = [], registers = [] }
+timer_reset = { frame = [], registers = [] }
 main_screen_unit_at = { frame = [], registers = [] }
 main_screen_upgrade_all_units = { frame = [], registers = [] }
 malloc = { frame = [], registers = [] }

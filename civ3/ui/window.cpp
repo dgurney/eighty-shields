@@ -150,7 +150,7 @@ void window_refresh(rc::Cpu& c, Form self) {
 	if (w.state() & Window::painting) return;
 	if (!call_method(c, civ3_window_shown, self.addr)) return;
 	w.state() |= Window::painting;
-	set_state(c, window_state::painting, self.addr);
+	rc::wr32(c.mem, globals::window_handling, self.addr);
 	// The original leaves in ecx what window_shown left there: the hook
 	// takes no `this`.
 	if (const uint32_t hook = self.draw_hook()) civ3::call_indirect(c, hook);

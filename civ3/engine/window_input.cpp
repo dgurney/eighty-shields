@@ -35,7 +35,7 @@ CIV3_THISCALL(window_key_down, 2) {
 		if (key == 9) civ3::call_virtual(c, control, 0x12c);
 		else if (civ3::call_method(c, civ3_window_key_down, control, {character, key})) return 1;
 	}
-	rc::wr32(c.mem, civ3::globals::engine_dispatch_window, window.addr);
+	rc::wr32(c.mem, civ3::globals::window_handling, window.addr);
 	const uint32_t callback = window.input_callbacks()[8];
 	const uint32_t handled = callback ? civ3::call_indirect(c, callback, {character, key}) : 0;
 	const uint32_t result = civ3::call_virtual(c, window.addr, 0x8c, {character, key});
@@ -49,7 +49,7 @@ CIV3_THISCALL(window_key_up, 1) {
 	if (disabled(window)) return 0;
 	if (window.controls().count() && civ3::call_method(c, civ3_window_key_up, selected(c, window), {character}))
 		return 1;
-	rc::wr32(c.mem, civ3::globals::engine_dispatch_window, window.addr);
+	rc::wr32(c.mem, civ3::globals::window_handling, window.addr);
 	const uint32_t callback = window.input_callbacks()[10];
 	const uint32_t handled = callback ? civ3::call_indirect(c, callback, {character}) : 0;
 	const uint32_t result = civ3::call_virtual(c, window.addr, 0x94, {character});
@@ -64,7 +64,7 @@ void pointer_event(rc::Cpu& c, civ3::Window window, uint32_t x, uint32_t y, uint
                    uint32_t normal_hook, uint32_t alternate_hook) {
 	if (disabled(window)) return;
 	if (!alternate) {
-		rc::wr32(c.mem, civ3::globals::engine_dispatch_window, window.addr);
+		rc::wr32(c.mem, civ3::globals::window_handling, window.addr);
 		const uint32_t callback = window.input_callbacks()[event];
 		if (callback) civ3::call_indirect(c, callback, {x, y});
 	}
@@ -154,7 +154,7 @@ CIV3_THISCALL(window_raw_key_down, 1) {
 	if (scroll_key(c, window, key, window.scroll_h(), handled)) return 1;
 	if (!window.scroll_v() && !window.scroll_h() && !handled && non_character_key(c, key) &&
 	    civ3::call_method(c, civ3_window_key_down, window.addr, {0, key})) return 1;
-	rc::wr32(c.mem, civ3::globals::engine_dispatch_window, window.addr);
+	rc::wr32(c.mem, civ3::globals::window_handling, window.addr);
 	const uint32_t callback = window.input_callbacks()[9];
 	const uint32_t result = callback ? civ3::call_indirect(c, callback, {key}) : 0;
 	const uint32_t answer = civ3::call_virtual(c, window.addr, 0x90, {key});

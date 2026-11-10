@@ -421,7 +421,7 @@ CIV3_THISCALL(scroll_bar_mouse_move, 2) {
 		civ3::call_method(c, civ3_window_from_pointer, self.addr, {px, py});
 		civ3::call_method(c, civ3_engine_primary_mouse_down, self.addr);
 	}
-	rc::wr32(c.mem, civ3::globals::engine_dispatch_window, parent_of(self));
+	rc::wr32(c.mem, civ3::globals::window_handling, parent_of(self));
 	if (before != self.position()) tell(c, self, true);
 	refresh(c, self);
 	return c.eax;
@@ -476,7 +476,7 @@ CIV3_THISCALL(scroll_bar_release, 2) {
 CIV3_THISCALL(scroll_bar_drop, 2) {
 	const ScrollBar self(c, c.ecx);
 	rc::wr32(c.mem, civ3::globals::scroll_bar_keyed, 0);
-	rc::wr32(c.mem, civ3::globals::engine_dispatch_window, parent_of(self));
+	rc::wr32(c.mem, civ3::globals::window_handling, parent_of(self));
 	tell(c, self, false);
 	self.drag() = -1;
 	refresh(c, self);
@@ -505,7 +505,7 @@ CIV3_THISCALL(scroll_bar_key, 2) {
 	} else {
 		return 0;
 	}
-	rc::wr32(c.mem, civ3::globals::engine_dispatch_window, parent_of(self));
+	rc::wr32(c.mem, civ3::globals::window_handling, parent_of(self));
 	tell(c, self, false);
 	self.drag() = -1;
 	refresh(c, self);
@@ -529,7 +529,7 @@ CIV3_THISCALL(scroll_bar_arrow_repeat, 1) {
 	const int32_t before = self.position();
 	if (A(0) == 1 && self.position() > self.minimum()) self.position() = before - 1;
 	else if (A(0) == 2 && self.position() < self.maximum()) self.position() = before + 1;
-	rc::wr32(c.mem, civ3::globals::engine_dispatch_window, parent_of(self));
+	rc::wr32(c.mem, civ3::globals::window_handling, parent_of(self));
 	if (before != self.position()) tell(c, self, true);
 	self.drag() = -1;
 	refresh(c, self);
@@ -545,7 +545,7 @@ CIV3_THISCALL(scroll_bar_arrow_repeat, 1) {
 CIV3_THISCALL(scroll_bar_arrow_click, 1) {
 	const ScrollBar self(c, c.ecx);
 	self.repeating() = 0;
-	rc::wr32(c.mem, civ3::globals::engine_dispatch_window, parent_of(self));
+	rc::wr32(c.mem, civ3::globals::window_handling, parent_of(self));
 	rc::wr32(c.mem, civ3::globals::scroll_bar_keyed, 0);
 	if (A(0) == 1 && self.position() > self.minimum()) self.position() = self.position() - 1;
 	else if (A(0) == 2 && self.position() < self.maximum()) self.position() = self.position() + 1;

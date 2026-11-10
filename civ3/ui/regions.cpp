@@ -5,7 +5,7 @@
 
 CIV3_HAND_WRITTEN(timer_construct);
 CIV3_HAND_WRITTEN(timer_destruct);
-CIV3_HAND_WRITTEN(main_screen_timer_poll);
+CIV3_HAND_WRITTEN(timer_reset);
 CIV3_HAND_WRITTEN(table_construct);
 CIV3_HAND_WRITTEN(table_destruct);
 CIV3_HAND_WRITTEN(timer_stop);
@@ -97,7 +97,7 @@ void region_map_initialize(rc::Cpu& c, RegionMap map) {
 	map.background() = 0;
 	map.hover_id() = -1;
 	map.hover_detail() = -1;
-	call_method(c, civ3_main_screen_timer_poll, map.timer().addr);
+	call_method(c, civ3_timer_reset, map.timer().addr);
 }
 
 void region_map_clear(rc::Cpu& c, RegionMap map) {

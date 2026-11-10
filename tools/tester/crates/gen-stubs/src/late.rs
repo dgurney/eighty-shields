@@ -205,7 +205,7 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x004dc2a0, "main_screen_mode_target", 2, true),
     (0x004dc480, "main_screen_mode_path", 0, true),
     (0x005b0d80, "tutorial_key_check", 0, true),
-    (0x006207b0, "main_screen_timer_poll", 0, true),
+    (0x006207b0, "timer_reset", 0, true),
     (0x0054ec40, "main_menu_pick", 1, false),
     (0x0054ee20, "main_menu_draw", 0, false),
     (0x0046a3e0, "mp_key_down", 2, true),

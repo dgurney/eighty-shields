@@ -14,7 +14,7 @@
 
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_RECOMPILED(tooltip_hide);
-CIV3_RECOMPILED(main_screen_timer_poll);
+CIV3_HAND_WRITTEN(timer_reset);
 CIV3_RECOMPILED(main_screen_confirm_disband);
 CIV3_RECOMPILED(mp_send_unit_command);
 CIV3_RECOMPILED(mp_send_build_city);
@@ -96,7 +96,7 @@ void main_gui_button_press(rc::Cpu& c, MainGui self, int32_t button) {
 	const auto refresh = [&](const Button& b) { virtual_at(c, 0, b.addr, Window::refresh); };
 	if (button < MainGui::first_button) {
 		call(c, civ3_tooltip_hide);
-		call_method(c, civ3_main_screen_timer_poll, self.addr + offsetof(MainGuiLayout, timer));
+		call_method(c, civ3_timer_reset, self.addr + offsetof(MainGuiLayout, timer));
 		if (!multiplayer(c)) {
 			direct<main_screen_issue_command>(c, screen, button_command(c, self, button), Unit(c, 0));
 			return;

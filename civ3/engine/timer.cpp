@@ -4,7 +4,7 @@
 #include "platform/timer.h"
 
 CIV3_HAND_WRITTEN(timer_stop);
-CIV3_HAND_WRITTEN(main_screen_timer_poll);
+CIV3_HAND_WRITTEN(timer_reset);
 CIV3_HAND_WRITTEN(timer_configure_callback);
 CIV3_HAND_WRITTEN(timer_configure_method);
 CIV3_HAND_WRITTEN(timer_start_periodic);
@@ -72,13 +72,13 @@ CIV3_THISCALL(timer_delete, 1) {
 CIV3_THISCALL(timer_destruct, 0) {
 	const uint32_t self = c.ecx;
 	civ3::EngineTimer(c, self).vtable() = civ3::globals::timer_vtable;
-	return civ3::call_method(c, civ3_main_screen_timer_poll, self);
+	return civ3::call_method(c, civ3_timer_reset, self);
 }
 
 CIV3_THISCALL(timer_configure_callback, 4) {
 	const civ3::EngineTimer timer(c, c.ecx);
 	const uint32_t callback = A(0), user = A(1), interval = A(2), resolution = A(3);
-	civ3::call_method(c, civ3_main_screen_timer_poll, timer.addr);
+	civ3::call_method(c, civ3_timer_reset, timer.addr);
 	timer.callback() = callback;
 	timer.user() = user;
 	timer.method() = 0;
@@ -91,7 +91,7 @@ CIV3_THISCALL(timer_configure_callback, 4) {
 CIV3_THISCALL(timer_configure_method, 5) {
 	const civ3::EngineTimer timer(c, c.ecx);
 	const uint32_t method = A(0), user = A(1), receiver = A(2), interval = A(3), resolution = A(4);
-	civ3::call_method(c, civ3_main_screen_timer_poll, timer.addr);
+	civ3::call_method(c, civ3_timer_reset, timer.addr);
 	timer.method() = method;
 	timer.receiver() = receiver;
 	timer.callback() = 0;
@@ -134,7 +134,9 @@ CIV3_THISCALL(timer_stop, 0) {
 	return 0;
 }
 
-CIV3_THISCALL(main_screen_timer_poll, 0) {
+// The timer stopped and cleared (0x006207b0), which its destructor and its
+// set-ups run first.
+CIV3_THISCALL(timer_reset, 0) {
 	const civ3::EngineTimer timer(c, c.ecx);
 	civ3::call_method(c, civ3_timer_stop, timer.addr);
 	timer.resolution() = 5;

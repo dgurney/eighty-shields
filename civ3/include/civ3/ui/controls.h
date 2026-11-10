@@ -347,7 +347,7 @@ struct Button : View<Button, ButtonLayout> {
 namespace ui {
 
 // The windows' shared state, which the window system keeps in ui_defaults,
-// by its offsets there: the form being refreshed; the windows that hold the
+// by its offsets there (its 0x64 is window_handling): the windows that hold the
 // input [guess: the pressed one and the one that holds the mouse], the first
 // told it was let go as it closes; the windows under the mouse [guess],
 // forgotten as one of them or a window that holds them closes; and the modal
@@ -355,7 +355,6 @@ namespace ui {
 // [guess]), whose windows and other values are modal_windows and
 // modal_others.
 namespace window_state {
-constexpr uint32_t painting = 0x64;
 constexpr uint32_t input = 0x68, input2 = 0x6c;
 constexpr uint32_t hovered = 0x78, hovered2 = 0x7c;
 // Whether the window under the mouse holds a press (with `hovered`), the

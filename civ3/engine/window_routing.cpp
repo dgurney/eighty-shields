@@ -125,7 +125,7 @@ CIV3_THISCALL(window_route_move, 3) {
 		if (const uint32_t hook = window.event_hooks()[15]) civ3::call_virtual(c, hook, 0x1c);
 		return c.eax;
 	}
-	rc::wr32(c.mem, civ3::globals::engine_dispatch_window, window.addr);
+	rc::wr32(c.mem, civ3::globals::window_handling, window.addr);
 	if (const uint32_t callback = window.unknown_238()) civ3::call_indirect(c, callback, {x, y});
 	const uint32_t id = c.esp + 4, detail = c.esp + 8;
 	const civ3::UiRect rect(c, c.esp - 16);

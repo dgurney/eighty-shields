@@ -301,7 +301,7 @@ CIV3_THISCALL(text_field_make, 4) {
 }
 
 // Its paint (0x0061ff50, `this` the form): nothing without a parent.
-// The parent becomes engine_dispatch_window, the parent's surface is copied
+// The parent becomes window_handling, the parent's surface is copied
 // under the group's window, and each cell's name is drawn left in the cell
 // before its field.
 CIV3_THISCALL(text_field_paint, 0) {
@@ -309,7 +309,7 @@ CIV3_THISCALL(text_field_paint, 0) {
 	const uint32_t form = form_of(c, self), part = part_of(c, self);
 	const uint32_t parent = rc::rd32(c.mem, form + 0x130);
 	if (!parent) return c.eax;
-	rc::wr32(c.mem, civ3::globals::engine_dispatch_window, parent);
+	rc::wr32(c.mem, civ3::globals::window_handling, parent);
 	const uint32_t surface = form + civ3::Form::surface_at;
 	const uint32_t jgl = rc::rd32(c.mem, surface + 4);
 	const uint32_t h = jgl ? civ3::call_virtual(c, jgl, 0xdc) : 0;

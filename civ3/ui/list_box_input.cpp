@@ -107,7 +107,7 @@ void blit(rc::Cpu& c, ListBox b) { civ3::call_method(c, civ3_window_blit, b.wind
 uint32_t parent_of(ListBox b) { return b.window().window().parent(); }
 
 void dispatch_to_parent(rc::Cpu& c, ListBox b) {
-	rc::wr32(c.mem, civ3::globals::engine_dispatch_window, parent_of(b));
+	rc::wr32(c.mem, civ3::globals::window_handling, parent_of(b));
 }
 
 uint32_t selected_id(rc::Cpu& c, ListBox b) { return civ3::call_method(c, civ3_list_box_selected_id, b.base().addr); }
@@ -206,7 +206,7 @@ CIV3_THISCALL(list_box_paint, 0) {
 	const Form form = b.window();
 	const uint32_t parent = parent_of(b);
 	if (!parent) return 0;
-	rc::wr32(c.mem, civ3::globals::engine_dispatch_window, parent);
+	rc::wr32(c.mem, civ3::globals::window_handling, parent);
 	const NameList rows = p.rows();
 	if (p.columns() == 1 && b.top() >= 0) {
 		b.shown() = 0;
