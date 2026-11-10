@@ -167,8 +167,7 @@ void write_log() {
 	const char* path = std::getenv("CIV3R_STACK_AUDIT");
 	std::lock_guard lk(g_lock);
 	if (!path) {
-		RC_WARN("stack audit: CIV3R_STACK_AUDIT names no file, so it kept no log (%zu reads of registers)",
-		        g_regs.size());
+		RC_WARN("stack audit: CIV3R_STACK_AUDIT names no file, so it counted nothing and kept no log");
 		return;
 	}
 	FILE* f = std::fopen(path, "w");
@@ -690,6 +689,15 @@ void wrote_suspect(Thread& s, uint32_t parts) {
 }
 
 uint32_t reg_read(Thread& s, uint32_t parts, uint32_t merges, bool push, uint32_t pending) {
+	if (!detail) {
+		// Without a log only the merges matter, which the poison reads.
+		uint32_t out = 0;
+		for (uint32_t m = parts & (s.left | s.forever); m; m &= m - 1) {
+			const int p = __builtin_ctz(m);
+			if (merged(s, p, merges, pending)) out |= 1u << p;
+		}
+		return out;
+	}
 	const Frame& f = top(s);
 	// The parts by kind and writer: those another frame wrote, at most one
 	// each, and those kept through calls, as many as their calls.
@@ -792,6 +800,8 @@ void returned(uint32_t esp, uint32_t call, bool by_host) {
 		host_returned(call);
 		return;
 	}
+	// What a call kept is only the log's, which reg_read counts.
+	if (!detail) return;
 	// The parts the frame on top has, its own and those it got from below.
 	const uint32_t kept = all_parts & ~(s->left | s->forever);
 	for (uint32_t m = kept; m; m &= m - 1) {

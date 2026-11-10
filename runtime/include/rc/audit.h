@@ -110,8 +110,8 @@ struct Thread {
 	uint32_t reg_used = 0; // the parts a returned function left that the code has read since
 	uint32_t in_heap = 0;  // the heap's frames on the stack, whose reads the heap audit leaves out
 	// Per part: the instruction that wrote it (or host | call), read only
-	// while the part is left or forever, and the calls it lived through
-	// unwritten, each of which kept it.
+	// while the part is left or forever, and with a log, the calls it lived
+	// through unwritten, each of which kept it (without one, thru stays 0).
 	uint32_t reg_writer[9] = {};
 	std::vector<uint32_t> reg_through[9];
 };
