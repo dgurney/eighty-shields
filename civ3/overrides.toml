@@ -20653,7 +20653,7 @@ level = "native"
 
 [foreign_advisor_on_button]
 address = 0x00532c10
-args = ["ecx=foreign-form", "only-of:0x16,0x16,0x16,-1,0,1,2,5,0x17"]
+args = ["ecx=foreign-form", "only-of:0x16,0x16,0x16,-1,-2,0x17"]
 globals = { "popup_vtable+0x170" = "callback:thiscall6", map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
 returns = "none"
 level = "native"

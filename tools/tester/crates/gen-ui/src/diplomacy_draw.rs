@@ -302,8 +302,13 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             cx.st.write(cx.places["player_palettes"], &words(&palettes));
             jgl(cx)?;
             let mut player = Sparse::new(invariants::PLAYER_SIZE as usize);
-            player.put(PLAYER_COLOUR as usize, &d(edge_or_randrange(cx, edge, PALETTES) as i64));
-            int(place_sparse(cx, &player)?)
+            let colour = edge_or_randrange(cx, edge, PALETTES) as i64;
+            player.put(PLAYER_COLOUR as usize, &d(colour));
+            let at = place_sparse(cx, &player)?;
+            if colour == PALETTES - 1 {
+                reached_bytes(cx, at + PLAYER_COLOUR, "the last of the 32 colours, which the game's start gives a player where the others are taken: the first that no player has (game_start_players, 0x005a0050: the loop at 0x005a26a6, which ends at 0x20, 0x005a26b2)", 4);
+            }
+            int(at)
         }
         "diplomacy-mouse-x" => {
             let (x, y) = match edge_or_randrange(cx, edge, 8) {

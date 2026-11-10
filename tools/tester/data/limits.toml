@@ -2272,6 +2272,30 @@ lo = -2147483648
 hi = 2147483647
 why = "a message: its calls push 21, 24, 25 and 41, set_their_message passes on its own (0x005161f8: 3 to 77, diplomacy_form_set_their_message:s0), and 0x0051876a and 0x00518a52 the one the form keeps at 0x1390, 0x005177fe one computed before its block, which nothing shown bounds"
 
+["diplomacy_form_mouse_move:s0"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (diplomacy_form_mouse_move is a window's mouse slot, called only through its vtable)"
+
+["diplomacy_form_mouse_move:s1"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (diplomacy_form_mouse_move is a window's mouse slot, called only through its vtable)"
+
+["deal_item_text:s3"]
+lo = -2147483648
+hi = 2147483647
+why = "an offer's amount, which its seven calls pass as the offer holds it (the table's 0x00519c45, 0x00519e31, 0x0051ac1a and 0x0051af57, the foreign advisor's 0x00530418 and 0x005306a8, the words' 0x0050eb1e), unchecked: for gold the screen's handler stores what the player enters, and for gold per turn above the side's income the income itself (0x005094ab, 0x005097ec), which a side that loses gold each turn has below 0; the AI's and a network game's offers hold what they work out or receive"
+
+["g:advice_value"]
+lo = 0
+hi = 3
+why = "the mood of the advisor's last word: advisors_evaluate's second result (0x0049dca0), the index of the line's mood among the advisors' four, 0 for none (its search ends at 4, 0x0049dd83), which each advisor's word stores after its call (0x00428a18 to 0x00535453), or their 0 and 2"
+
+["foreign_advisor_on_button:s0"]
+values = [-2, -1, 22, 23]
+why = "a press of its window: its two buttons' ids, which a button passes its parent's slot 0xd4 (0x0060b893), 0x17 the close button's (button_create at 0x0053320e) and 0x16 the button's for the civilizations not listed (0x0053350f); and the window manager's -1 at Enter and -2 at Escape to the window given the key (window_key_down, 0x00605f4d and 0x00605f7c)"
+
 ["int_list_contains:s0"]
 lo = -2147483648
 hi = 2147483647
