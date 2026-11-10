@@ -8,7 +8,8 @@ the stack audit's sessions, and the heap poison, which gives
 the unset bytes other values and shows what that changes. Its outcome decides
 what a heap with another layout has to keep (#103): it is the stack audit's
 question (`docs/re/stack.md`) asked of the heap.
-`docs/re/heap-sites.md` has the tables, generated; this explains them.
+The tables of the reading sites are made when they are wanted ("The audit"),
+from the sessions of the day; this explains them.
 
 ## What is read
 
@@ -60,10 +61,12 @@ count. `tools/tests/stack-audit.sh` writes one per session to
 
 ```sh
 tools/tests/recomp.sh heap-audit game_gog/Conquests/Civ3Conquests.exe /tmp/audit/heap \
-    --markdown docs/re/heap-sites.md
+    --markdown /tmp/audit/heap-sites.md
 ```
 
-writes the tables. The audit only watches: the golden master gives the same
+writes the tables, which are not kept in the repository: they are of the
+sessions they were made from, and a kept copy is out of date at the next
+session added. The audit only watches: the golden master gives the same
 hashes and saves with it.
 
 ## Results

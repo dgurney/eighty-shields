@@ -54,7 +54,7 @@ example), as `hle/src/autotest.cpp` does for the `.data` section.
 | `platform/` | `platform::`, what the HLE and the hand-written code both stand on: the guest's paths on the host's (`vfs.h`), code page 1252 (`cp1252.h`) and the file system (`file.h`). |
 | `civ3/` | Hand-written game code that takes the place of recompiled functions (`overrides.toml`, see below), and the typed views of the game's structures (`include/civ3/game/`). |
 | `src/main.cpp` | Launcher. |
-| `docs/re/` | `departures.md` (where the rewrite deliberately differs from the original), `stack.md` and `heap.md` (the audits of reads of dead stack, scratch registers and heap, with the tables of `stack-sites.md` and `heap-sites.md`), `install.md` (the install's files). The game's systems are not documented (AGENTS.md, "The code is the only account of the game"). |
+| `docs/re/` | `departures.md` (where the rewrite deliberately differs from the original), `stack.md` and `heap.md` (the audits of reads of dead stack, scratch registers and heap), `install.md` (the install's files). The game's systems are not documented (AGENTS.md, "The code is the only account of the game"). |
 | `re/` (ignored) | Ghidra project and exports. Regenerate with the scripts in `tools/ghidra`. |
 
 ## The guest machine
@@ -1162,7 +1162,7 @@ functions and sites of the game's exe.
   runs the audit's sessions with and without poison and compares their
   hashes and saved games. `tools/tests/stack-audit.sh`
   runs its sessions and `recomp audit` makes the tables of
-  `docs/re/stack-sites.md`; it keeps each session's logs in a cache by a key
+  their reads (`docs/re/stack.md`, "The runs"); it keeps each session's logs in a cache by a key
   of what that session depends on (`docs/re/stack.md`, "The runs"), so that a
   session or a save added plays only that one again. The audit only watches: the golden master gives
   the same hashes with it. The HLE writes guest memory past `rc/guest.h` too
@@ -1189,7 +1189,7 @@ functions and sites of the game's exe.
   `tools/tests/stack-poison.sh <build> <out> heap:<byte>` compares the audit's
   sessions with and without it. `tools/tests/stack-audit.sh` writes each
   session's log to `<out>/heap/`, and `recomp heap-audit` makes the
-  tables of `docs/re/heap-sites.md`.
+  tables of their reads (`docs/re/heap.md`, "The audit").
 - Coverage: a build configured with `-DCIV3_COVERAGE=ON` counts the calls of
   every function of the recompiled modules, and `CIV3R_COVERAGE=<file>` writes
   the counts at exit, with each called function's address and name

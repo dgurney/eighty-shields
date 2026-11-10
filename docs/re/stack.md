@@ -7,7 +7,8 @@ registers that such code reads (`docs/ARCHITECTURE.md`, "What a hand-written
 function keeps"). This finds the readers in
 the code that runs: the stack audit (`docs/ARCHITECTURE.md`, "Testing aids")
 over the sessions below, with the static candidates beside it.
-`docs/re/stack-sites.md` has the tables, generated; this explains them.
+The tables of the reading sites are made when they are wanted ("The runs"),
+from the sessions of the day; this explains them.
 
 ## What is read
 
@@ -50,10 +51,12 @@ the plain `-DCIV3_OVERRIDES=OFF` builds: the audit only watches. Then
 ```sh
 CIV3_DIR=$PWD/game_gog tools/tests/stack-audit.sh build-audit /tmp/audit
 tools/tests/recomp.sh audit game_gog/Conquests/Civ3Conquests.exe /tmp/audit \
-    --markdown docs/re/stack-sites.md
+    --markdown /tmp/audit/stack-sites.md
 ```
 
-writes the tables. On 24 cores the runs take about 9 minutes;
+writes the tables, which are not kept in the repository: they are of the
+sessions they were made from, and a kept copy is out of date at the next
+session added. On 24 cores the runs take about 9 minutes;
 the doomstacked session alone takes 3, and 26 seconds on a build
 without the audit. `stack-audit.sh` keeps
 each session's logs, saves and golden-master hashes in
@@ -183,7 +186,7 @@ date's reads are don't-care: no reads of dead stack matter.
 
 ## Classes
 
-`docs/re/stack-sites.md` gives every read its class (`recomp
+The tables give every read its class (`recomp
 audit`, from `tools/tester/data/reads.toml`, which records what the poison
 experiment found, and the instruction):
 
