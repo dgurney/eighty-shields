@@ -4467,9 +4467,10 @@ args = ["ecx=triple-list"]
 returns = "none"
 level = "native"
 
+# An item of a deal: a kind that lasts, its item and its amount.
 [triple_node_construct]
 address = 0x00441ea0
-args = ["ecx=buffer:24", "int32", "int32", "int32"]
+args = ["ecx=buffer:24", "only-of:0,1,2,5,6,7", "span:0,31", "span:0,100000"]
 level = "native"
 
 [triple_list_append]
@@ -26862,7 +26863,7 @@ level = "native"
 [main_screen_player]
 address = 0x0051cac0
 args = ["ecx=main-screen"]
-globals = { screen_player = "span:0,31" }
+globals = { screen_player = "span:1,31" }
 level = "native"
 
 # A hotseat game's deal between two people, of the screen's world with a
