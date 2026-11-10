@@ -42,26 +42,8 @@ constexpr const char* mapped_view =
 	"scenario stream's, 0x0059a440 and 0x0059a5e0); and the FLC's file (its 0x54) is read by the hand-written FLC "
 	"functions alone, whose recompiled destructors (0x004c8c80, 0x004034e0) call flc_close and flc_player_release";
 
-// The file browser's folder (civ3/ui/file_browser.cpp).
-constexpr const char* browser_folder =
-	"its original reads or moves the process's current directory (GetCurrentDirectoryA and SetCurrentDirectoryA, and "
-	"FindFirstFileA's and _access's relative names), which the hand-written browser keeps as its folder (0x34) and "
-	"never moves, so that its run on their state works in the game's folder. Nothing recompiled reads the folder or "
-	"opened_in (0x138): the browser's recompiled destructor (0x004a0a10) and the file window's methods touch neither. "
-	"The current directory's recompiled readers are the network game's resynch saves (0x0046f0f1, 0x0046fbff, "
-	"0x0047df4f), under mp_poll. The browser's modal loop runs no poll, its window's slot 0x118 (0x004123c0) returns "
-	"1 and its popups' (popup_none_shown, 0x00613ba0) poll nothing. The loop's message pump runs the engine's "
-	"timers, whose callbacks (0x004d7ec0, 0x004ee4e0, 0x004ee500, 0x004ee790 and 0x004de5c0) reach neither mp_poll "
-	"nor the resynch saves by direct calls; 0x004de5c0's calls through pointers (the frame pump's slot 0x124 and "
-	"one through esi) are not followed";
-
 constexpr Apart apart_table[] = {
 	{"mapped_file_close", mapped_view},
-	{"file_browser_list", browser_folder},
-	{"file_browser_load", browser_folder},
-	{"file_browser_save", browser_folder},
-	{"file_browser_accept", browser_folder},
-	{"file_browser_clicked", browser_folder},
 };
 
 // Where the hand-written functions, at other depths than the originals,

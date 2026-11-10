@@ -127,6 +127,12 @@ struct Attributes {
 	bool read_only;
 };
 Attributes attributes(rc::Cpu& c, uint32_t path);
+// The current directory, which relative paths are taken from
+// (GetCurrentDirectoryA's), and the move of it to the folder at `path`
+// (SetCurrentDirectoryA's): false, with the current directory as it was,
+// where `path` names no folder.
+std::string current_directory(rc::Cpu& c);
+bool set_current_directory(rc::Cpu& c, uint32_t path);
 // A file, not a directory.
 Error remove(rc::Cpu& c, uint32_t path);
 // Fails if `to` exists.

@@ -1,9 +1,8 @@
 // The file browser: jackal's window of a folder's files and folders, with a
 // text field and OK and Cancel buttons, which the Save and Load screens show
-// unless conquests.ini has WindowsFileBox. The original moves between
-// folders by changing the process's current directory, and sets it back as
-// it closes; this one keeps the folder it shows in the object, and never
-// changes the process's (#169).
+// unless conquests.ini has WindowsFileBox. It moves between folders by
+// changing the current directory (the platform's), and sets it back as it
+// closes.
 #pragma once
 
 #include "civ3/native.h"
@@ -19,14 +18,11 @@ struct FileBrowserLayout {
 	uint32_t vtable;                   // 0x000, its slot 0 the destructor
 	uint32_t flags;                    // 0x004, FileBrowser::Flag, from its making
 	uint8_t pad0[0x034 - 0x008];
-	// The folder it shows while it is open: the process's current
-	// directory in the original, which its own copy of it here (scratch,
-	// the folder before its last move) is not needed for. As it closes it
-	// is the folder it was opened in again.
+	// The current directory before its last move, to go back to where the
+	// move fails, and as it closes without being cancelled.
 	char folder[0x104];                // 0x034
-	// The folder it was opened in: the game's (the process's current
-	// directory, platform::vfs::kGameFolder), which the popups' script,
-	// jackal.txt, is read from.
+	// The current directory it was opened in, which it sets back as it
+	// closes, and which the popups' script, jackal.txt, is read from.
 	char opened_in[0x104];             // 0x138
 	// What it was closed with: the file's path, and its name alone.
 	char path[0x104];                  // 0x23c

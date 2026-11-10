@@ -122,7 +122,7 @@ fn import_stubs_1(t: &mut Tables) {
     // CharUpperA(s): s's ASCII letters in upper case, in place; s. Both sides
     // call it, so its case mapping need not be the HLE's code page 1252.
     // GetCurrentDirectoryA(size, buffer): the current directory where the
-    // stubs keep one (files_stubs::CWD_PTR, the file browser's folder), else the
+    // stubs keep one (files_stubs::CWD_PTR, the file browser's tests), else the
     // game's folder, as the platform names it (marks::ini_file::GAME_FOLDER), where
     // it fits, and its length, else the size it needs. Not logged:
     // hand-written code takes the platform's name for it, or the browser's.
@@ -140,7 +140,7 @@ fn import_stubs_1(t: &mut Tables) {
     // browser's tests do not give it), in its own frame, and
     // set where it is at most marks::file_browser::FOLDER_MAX bytes (every folder is
     // there: the file system has none of its own); 1, or 0 for one too long.
-    // Not logged: the hand-written browser keeps its folder itself.
+    // Not logged: the hand-written browser moves it through the platform.
     t.import("SetCurrentDirectoryA", g(1, set_current_directory()).unrecorded());
     t.import("GetSaveFileNameA", g(1, file_dialog::stub()).unrecorded());
     t.import("GetOpenFileNameA", g(1, file_dialog::stub()).unrecorded());

@@ -358,6 +358,10 @@ Error commit(rc::Cpu&, Handle file) {
 	return sys_commit(fd) ? Error::none : from_errno(errno);
 }
 
+std::string current_directory(rc::Cpu&) { return vfs::cwd(); }
+
+bool set_current_directory(rc::Cpu& c, uint32_t path) { return vfs::set_cwd(guest_path(c, path)); }
+
 Attributes attributes(rc::Cpu& c, uint32_t path) {
 	const std::string name = guest_path(c, path);
 	if (!valid_name(name)) return {Error::invalid_name, false, false};

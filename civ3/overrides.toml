@@ -18026,14 +18026,14 @@ args = ["ecx=window", "window-control"]
 returns = "none"
 level = "native"
 
-# The file browser (civ3/ui/file_browser.cpp), which keeps the folder it
-# shows to itself rather than change the process's current directory (#169).
+# The file browser (civ3/ui/file_browser.cpp), which moves between folders by
+# the current directory, as the original does.
 # Its tests (tools/tester/crates/gen-ui/src/file_browser.rs) give it a window whose slots are callbacks, a
 # text field and a list box (text-field's and list-box's) of names of the
-# file system's, and model the original's current directory as the browser's
-# folder, where the hand-written one keeps it (the stubs of
-# GetCurrentDirectoryA and SetCurrentDirectoryA work on it, and the
-# platform's file functions look a path in it up as the stubs do a name).
+# file system's, and a current directory of their own, which the stubs of
+# GetCurrentDirectoryA and SetCurrentDirectoryA and the tester's platform
+# (its file::current_directory and set_current_directory, and its file
+# functions, which look a path in it up as the stubs do a name) share.
 [file_browser_save]
 address = 0x00629210
 args = ["ecx=file-browser-open"]

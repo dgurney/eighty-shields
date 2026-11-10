@@ -19,8 +19,7 @@ namespace fs = std::filesystem;
 
 inline constexpr std::string_view kInstallRoot = "C:\\Civ3";
 // The game's folder, the process's current directory, which the game relies
-// on. Only the original file browser changed it,
-// while it was open; the hand-written one keeps its folder to itself
+// on. Only the file browser changes it, while it is open
 // (civ3/ui/file_browser.cpp).
 inline constexpr std::string_view kGameFolder = "C:\\Civ3\\Conquests";
 

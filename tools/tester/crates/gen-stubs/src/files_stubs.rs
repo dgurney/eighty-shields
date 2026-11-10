@@ -12,8 +12,8 @@ use crate::guest::{cat, l};
 // stubs' process state, TLS and on).
 pub const FS_PTR: i64 = DATA + 0x58;
 // The current directory where CWD_MARK holds CWD_MAGIC (the file browser's
-// tests, file_browser.rs): where it is, the browser's folder, which
-// GetCurrentDirectoryA gives and SetCurrentDirectoryA sets, and in which the
+// tests, file_browser.rs): where it is, which GetCurrentDirectoryA gives and
+// SetCurrentDirectoryA sets, as the tester's platform does, and in which the
 // tester's definitions of the platform's file functions take a path by its
 // name in it, as the stubs take a relative name. Elsewhere it is the game's
 // folder (marks::ini_file::GAME_FOLDER). The mark keeps the other tests, whose data
@@ -149,6 +149,7 @@ pub fn header(last: i64) -> String {
         ("ATTR_READONLY", ATTR_READONLY), ("ATTR_DIRECTORY", ATTR_DIRECTORY), ("ATTR_NORMAL", ATTR_NORMAL),
         ("GENERIC_READ", GENERIC_READ), ("GENERIC_WRITE", GENERIC_WRITE), ("TYPE_DISK", TYPE_DISK),
         ("DIALOG_ANSWER", DATA + 0x88), ("CWD_PTR", CWD_PTR), ("CWD_MARK", CWD_MARK), ("CWD_MAGIC", CWD_MAGIC),
+        ("FOLDER_MAX", crate::marks::file_browser::FOLDER_MAX),
         ("error_file_not_found", ERROR_FILE_NOT_FOUND), ("error_path_not_found", ERROR_PATH_NOT_FOUND),
         ("error_too_many_open_files", ERROR_TOO_MANY_OPEN_FILES), ("error_access_denied", ERROR_ACCESS_DENIED),
         ("error_invalid_handle", ERROR_INVALID_HANDLE), ("error_file_exists", ERROR_FILE_EXISTS),

@@ -1,21 +1,16 @@
 // The file browser (civ3/include/civ3/ui/file_browser.h).
 //
-// The original moves between folders with SetCurrentDirectoryA, lists the
-// current one with FindFirstFileA(".\*"), looks the names it is given up
-// relative to it, and builds a file's path from GetCurrentDirectoryA; it
-// takes a copy of the current directory as it opens (`opened_in`) and sets
-// it back as it closes, after which the game opens its files from the
-// game's folder again. While it is open the game opens nothing but the
-// popups' script, which the original reads from `opened_in`, so the
-// browser's folder can be its own: here it is `folder`, which stands
-// wherever the original reads or sets the process's current directory.
-// Its moves are resolved as Windows resolves a path (platform::path), a
-// folder entered where a search of it finds it, and the names it looks up
-// are paths in it (in_folder). The original's own use of `folder`, a copy
-// of the current directory taken before each move to go back to where the
-// move fails, has nothing left to do: a move that fails leaves `folder` as
-// it was. As the browser closes, `folder` is `opened_in` again, as the
-// original's current directory is.
+// It moves between folders as the original does, by the platform's current
+// directory (SetCurrentDirectoryA's and GetCurrentDirectoryA's,
+// file::set_current_directory and current_directory): it takes the current
+// directory as it opens (`opened_in`) and sets it back as it closes, keeps a
+// copy of it before each move (`folder`) to go back to where the move fails,
+// and lists and looks up the names it is given relative to it. #169 had it
+// keep its folder to itself unless something opens a relative name while it
+// is open. None is known (the modal loop's timers open no file by their
+// direct calls; their calls through pointers are not all followed), but
+// moving it as the original does leaves no such case to rule out, and lets
+// the shadow check run the originals on what it leaves.
 //
 // The searches, `_access` and the last errors they leave are those of the
 // original's calls, one for one: a search of an existing file that is no
@@ -36,8 +31,6 @@
 #include "civ3/ui/name_list.h"
 #include "civ3/ui/popup.h"
 #include "platform/file.h"
-#include "platform/path.h"
-#include "platform/vfs.h"
 
 #include <cstring>
 #include <string>
@@ -77,10 +70,6 @@ void append(Cpu& c, uint32_t to, std::string_view s) {
 	put(c, to + static_cast<uint32_t>(std::strlen(ptr(c, to))), s);
 }
 
-// The longest folder the browser moves to: SetCurrentDirectoryA's, MAX_PATH
-// less the '\' it adds and the NUL. Its `folder` holds it.
-constexpr size_t folder_max = 0x102;
-
 // The list box's window's flags where the browser's settings give none.
 constexpr uint32_t default_list_flags = 0x80060;
 
@@ -90,23 +79,15 @@ constexpr uint32_t text_flags = 0x1200000, ask_flags = 0x1200040, illegal_flags 
 // The characters a file's name cannot have.
 constexpr const char* illegal_characters = "\\\"/[]:;=";
 
-// `name` as Windows finds it from the current directory `folder`: a path
-// with a drive as it is, one from the root on the folder's drive, and other
-// names in the folder. The platform resolves its "." and "..".
-std::string in_folder(std::string_view folder, std::string_view name) {
-	if (name.size() >= 2 && name[1] == ':') return std::string(name);
-	if (!name.empty() && (name[0] == '\\' || name[0] == '/'))
-		return std::string(folder.substr(0, 2)) + std::string(name);
-	std::string path(folder);
-	if (path.empty() || path.back() != '\\') path += '\\';
-	return path + std::string(name);
-}
-
-// The search of `name` in the browser's folder, whose path is put at `at`.
-file::Found find_in(Cpu& c, FileBrowser self, uint32_t at, std::string_view name) {
-	put(c, at, in_folder(self.folder().get(), name));
+// The search of `name`, from the current directory, whose path is put at
+// `at`.
+file::Found find(Cpu& c, uint32_t at, std::string_view name) {
+	put(c, at, name);
 	return file::find_first(c, at);
 }
+
+// The current directory moved to the string at `to` (SetCurrentDirectoryA's).
+bool move_to(Cpu& c, uint32_t to) { return file::set_current_directory(c, to); }
 
 // The last '.' of the string at `s` but its first byte (a search back from
 // the NUL), or 0.
@@ -115,10 +96,6 @@ uint32_t last_dot(const Cpu& c, uint32_t s) {
 		if (rd8(c, p) == '.') return p;
 	return 0;
 }
-
-// A search that enters the folder it looks in: one that finds its entries,
-// or, at a drive's root, none.
-bool entered(const file::Found& f) { return f.error == file::Error::none || f.error == file::Error::not_found; }
 
 // Opens the browser for `state` and runs it (file_browser_save and _load,
 // which differ in what they do with the file they open on).
@@ -131,7 +108,7 @@ gaddr<char> run(Cpu& c, FileBrowser self, FileBrowser::State state) {
 	const ListBox box = self.list();
 	const TextField field = self.field();
 	self.state() = state;
-	put(c, self.opened_in().addr, platform::vfs::kGameFolder);
+	put(c, self.opened_in().addr, file::current_directory(c));
 	put(c, self.folder().addr, self.opened_in().get());
 	direct_at<file_browser_list>(c, depth, self, gaddr<const char>(self.start_folder().addr));
 	if (rd8(c, self.file().addr)) {
@@ -144,7 +121,7 @@ gaddr<char> run(Cpu& c, FileBrowser self, FileBrowser::State state) {
 		} else {
 			append(c, file, text(c, self.extension(0)));
 		}
-		const file::Found f = find_in(c, self, path, text(c, file));
+		const file::Found f = find(c, path, text(c, file));
 		if (f.error != file::Error::none) {
 			if (state == FileBrowser::saving) {
 				direct_at<text_field_set_text>(c, depth, field, gaddr<int8_t>(file));
@@ -164,8 +141,11 @@ gaddr<char> run(Cpu& c, FileBrowser self, FileBrowser::State state) {
 	rc::wr32(c.mem, globals::file_browser_running, self.addr);
 	virtual_at(c, depth, self.window(), Window::run, {1, 0, 0});
 	virtual_at(c, depth, self.window(), Window::close);
-	if (self.state() != FileBrowser::cancelled) put(c, self.start_folder().addr, self.folder().get());
-	put(c, self.folder().addr, self.opened_in().get());
+	if (self.state() != FileBrowser::cancelled) {
+		put(c, self.folder().addr, file::current_directory(c));
+		direct_at<file_browser_set_start_folder>(c, depth, self, gaddr<const char>(self.folder().addr));
+	}
+	move_to(c, self.opened_in().addr);
 	if (self.state() == FileBrowser::cancelled) return gaddr<char>(0);
 	return gaddr<char>(self.path().addr);
 }
@@ -191,23 +171,15 @@ int32_t file_browser_list(Cpu& c, FileBrowser self, gaddr<const char> to) {
 		return result;
 	};
 	if (!to.addr) return done(0);
-	const auto search = [&](std::string_view folder) {
-		put(c, pattern, in_folder(folder, "*"));
-		return file::find_first(c, pattern);
-	};
-	// The folder that `to` names, entered where a search of it finds it;
-	// else the one the browser shows is listed again (unless it is gone).
+	// The folder that `to` names, moved to; else the one the browser shows
+	// is listed again, where it can be moved back to.
 	int32_t result = 1;
-	const std::string next = platform::path::absolute(ptr(c, to.addr), self.folder().get());
-	file::Found f{};
-	if (next.size() <= folder_max) f = search(next);
-	if (next.size() <= folder_max && entered(f)) {
-		put(c, self.folder().addr, next);
-	} else {
+	put(c, self.folder().addr, file::current_directory(c));
+	if (!move_to(c, to.addr)) {
 		result = 0;
-		f = search(self.folder().get());
-		if (!entered(f)) return done(0);
+		if (!move_to(c, self.folder().addr)) return done(0);
 	}
+	const file::Found f = find(c, pattern, ".\\*");
 
 	const ListBox box = self.list();
 	const ListBoxBase base = box.base();
@@ -319,9 +291,9 @@ void file_browser_accept(Cpu& c, FileBrowser self) {
 		put(c, checked, text(c, name));
 		const uint32_t dot = last_dot(c, checked);
 		bool folder = false;
-		put(c, path, in_folder(self.folder().get(), text(c, checked)));
+		put(c, path, text(c, checked));
 		if (direct_at<crt::_access>(c, depth, gaddr<const char>(path), 0) == 0) {
-			const file::Found f = find_in(c, self, path, text(c, checked));
+			const file::Found f = find(c, path, text(c, checked));
 			if (f.error == file::Error::none && f.entry.directory) {
 				folder = true;
 				kind = 0;
@@ -335,7 +307,7 @@ void file_browser_accept(Cpu& c, FileBrowser self) {
 					if (const uint32_t d = last_dot(c, checked)) rc::wr8(c.mem, d, 0);
 					append(c, checked, text(c, self.extension(k)));
 				}
-				const file::Found f = find_in(c, self, path, text(c, checked));
+				const file::Found f = find(c, path, text(c, checked));
 				if (f.error == file::Error::none) {
 					kind = 1;
 					file::find_close(c, f.search);
@@ -355,20 +327,20 @@ void file_browser_accept(Cpu& c, FileBrowser self) {
 		const std::string checked_name = text(c, checked);
 		if (checked_name.find('\\') != std::string::npos) {
 			if (rd8(c, checked + 1) != ':') {
-				put(c, to, self.folder().get());
+				put(c, to, file::current_directory(c));
 				if (rd8(c, checked) != '\\') append(c, to, "\\");
 			}
 			append(c, to, checked_name);
 			const std::string full = text(c, to);
 			put(c, alone, full.substr(full.rfind('\\') + 1));
 		} else {
-			put(c, to, self.folder().get());
+			put(c, to, file::current_directory(c));
 			if (rd8(c, checked) != '\\' && rd8(c, to + static_cast<uint32_t>(std::strlen(ptr(c, to))) - 1) != '\\')
 				append(c, to, "\\");
 			append(c, to, checked_name);
 			put(c, alone, checked_name);
 		}
-		const file::Found f = find_in(c, self, path, checked_name);
+		const file::Found f = find(c, path, checked_name);
 		const bool exists = f.error == file::Error::none;
 		if (exists) file::find_close(c, f.search);
 		const auto param = [&] { call_at(c, depth, civ3_text_param_string, {0, checked, ~0u, ~0u}); };
@@ -427,8 +399,8 @@ void file_browser_clicked(Cpu& c, FileBrowser self, int32_t id) {
 		direct<file_browser_accept>(c, self);
 		break;
 	case FileBrowser::up:
-		// The original sets the current directory to ".." and lists ".".
-		direct<file_browser_list>(c, self, gaddr<const char>(globals::str_dot_dot));
+		move_to(c, globals::str_dot_dot);
+		direct<file_browser_list>(c, self, gaddr<const char>(globals::str_dot));
 		break;
 	default:
 		break;

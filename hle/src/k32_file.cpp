@@ -163,13 +163,13 @@ HLE_API("kernel32", GetFileAttributesA, 1) {
 HLE_API("kernel32", SetFileAttributesA, 2) { return 1; }
 
 HLE_API("kernel32", GetCurrentDirectoryA, 2) {
-	const std::string d = platform::vfs::cwd();
+	const std::string d = file::current_directory(c);
 	if (A(0) <= d.size()) return static_cast<uint32_t>(d.size() + 1);
 	return copy_out(A(1), A(0), d);
 }
 
 HLE_API("kernel32", SetCurrentDirectoryA, 1) {
-	if (!platform::vfs::set_cwd(cstr(A(0)))) {
+	if (!file::set_current_directory(c, A(0))) {
 		set_last_error(ERROR_PATH_NOT_FOUND);
 		return 0;
 	}

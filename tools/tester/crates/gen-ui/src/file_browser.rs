@@ -1,14 +1,11 @@
 //! The file browser (civ3/ui/file_browser.cpp).
 //!
-//! The original keeps the folder it shows in the process's current directory; the hand-written browser
-//! keeps it in its `folder` (FOLDER). The stubs model the current directory where the hand-written
-//! browser keeps it: CWD_PTR (files_stubs) points at the browser's folder, which GetCurrentDirectoryA copies
-//! out and SetCurrentDirectoryA resolves a path against and sets, where it is at most FOLDER_MAX bytes
-//! (import_stubs); and the tester's definitions of the platform's file functions take a path in that
-//! folder by its name in it (tools/tester/platform/file.cpp), as the stubs take the original's names, which are
-//! relative to it. So the original's moves and the hand-written browser's leave the same folder in the
-//! same place, and their searches find the same files: the hand-written browser's search of "<folder>\*"
-//! is the original's of ".\*". The file system has no folders of its own: every folder is there, with
+//! Both browsers move between folders by the current directory. The stubs keep one: CWD_PTR (files_stubs)
+//! points at it, GetCurrentDirectoryA copies it out and SetCurrentDirectoryA resolves a path against it and
+//! sets it, where it is at most FOLDER_MAX bytes (import_stubs); the tester's definitions of the platform's
+//! current directory do the same (tools/tester/platform/file.cpp), and its file functions take a path in
+//! that folder by its name in it, as the stubs take a relative name. So the original's moves and the
+//! hand-written browser's leave the same folder in the same place, and their searches find the same files. The file system has no folders of its own: every folder is there, with
 //! the world's files in it; the names here have no '\' at their start and no drive, which the two would
 //! look up apart (a relative one is the same), nor dots or spaces at their ends, which the stub's
 //! resolution keeps.
@@ -319,8 +316,11 @@ fn browser(cx: &mut Cx, edge: Option<usize>, opening: bool) -> R<i64> {
     };
     b.put(WINDOW, &d(shown));
     cx.st.write_sparse(a, &b);
-    // The original's current directory, which the stubs keep where the browser keeps its folder.
-    cx.st.write(CWD_PTR, &words(&[a + FOLDER as i64, CWD_MAGIC]));
+    // The current directory, the folder the browser shows, with room for the longest one the stubs'
+    // SetCurrentDirectoryA sets (FOLDER_MAX).
+    let cwd = place(cx, PATH_SIZE)?;
+    cx.st.write(cwd, &[folder, &[0]].concat());
+    cx.st.write(CWD_PTR, &words(&[cwd, CWD_MAGIC]));
     let lost = if cx.rng.random() < 0.4 {
         a + FIELD as i64
     } else {

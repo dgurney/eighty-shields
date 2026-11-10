@@ -11,9 +11,11 @@
 // error_of() turns into the platform's.
 
 #include "platform/file.h"
+#include "platform/vfs.h"
 #include "tester_files.h"
 
 #include <algorithm>
+#include <cstring>
 
 namespace platform::file {
 
@@ -57,7 +59,7 @@ Error fail(rc::Cpu& c, uint32_t code) {
 }
 
 // A path in the current directory where the stubs keep one (the file
-// browser's folder, files.CWD_PTR): its name in it, which is what the
+// browser's tests, files.CWD_PTR): its name in it, which is what the
 // original, whose path is relative to it, gives the stubs. Other paths as
 // they are.
 uint32_t in_cwd(const rc::Cpu& c, uint32_t path) {
@@ -68,6 +70,13 @@ uint32_t in_cwd(const rc::Cpu& c, uint32_t path) {
 		if (rd8(c, path + n) != rd8(c, cwd + n)) return path;
 	if (n && rd8(c, cwd + n - 1) == '\\') return path + n;
 	return rd8(c, path + n) == '\\' ? path + n + 1 : path;
+}
+
+// The current directory where the stubs keep one, else the game's folder, as
+// GetCurrentDirectoryA's stub gives it.
+std::string cwd(const rc::Cpu& c) {
+	if (rd(c, tf::CWD_MARK) != tf::CWD_MAGIC) return std::string(platform::vfs::kGameFolder);
+	return reinterpret_cast<const char*>(c.mem + rd(c, tf::CWD_PTR));
 }
 
 // The record of the file whose name is at `name`, compared exactly, or 0.
@@ -315,6 +324,41 @@ Error truncate(rc::Cpu& c, Handle file) {
 
 Error commit(rc::Cpu& c, Handle file) {
 	return handle_record(c, file, kind_file) ? Error::none : fail(c, error_invalid_handle);
+}
+
+std::string current_directory(rc::Cpu& c) { return cwd(c); }
+
+// As SetCurrentDirectoryA's stub: the path from the current directory, its
+// drive or as it is, then its components, "." dropped and ".." taking the one
+// before it away; set where it is at most FOLDER_MAX bytes (every folder is
+// there), and nothing done where the stubs keep no current directory.
+bool set_current_directory(rc::Cpu& c, uint32_t path) {
+	if (rd(c, tf::CWD_MARK) != tf::CWD_MAGIC) return true;
+	const std::string here = cwd(c), to = reinterpret_cast<const char*>(c.mem + path);
+	std::string full;
+	if (to.size() >= 2 && to[1] == ':') full = to;
+	else if (!to.empty() && to[0] == '\\') full = here.substr(0, 2) + to;
+	else full = here + "\\" + to;
+	std::string out = full.substr(0, 2);
+	for (size_t at = 2; at < full.size();) {
+		if (full[at] == '\\') {
+			++at;
+			continue;
+		}
+		const size_t end = std::min(full.find('\\', at), full.size());
+		const std::string part = full.substr(at, end - at);
+		if (part == "..") {
+			const size_t cut = out.rfind('\\');
+			if (cut != std::string::npos && cut >= 2) out.resize(cut);
+		} else if (part != ".") {
+			out += "\\" + part;
+		}
+		at = end;
+	}
+	if (out.size() == 2) out += '\\';
+	if (out.size() > tf::FOLDER_MAX) return false;
+	std::memcpy(c.mem + rd(c, tf::CWD_PTR), out.c_str(), out.size() + 1);
+	return true;
 }
 
 Attributes attributes(rc::Cpu& c, uint32_t path) {
