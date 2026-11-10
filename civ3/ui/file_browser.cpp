@@ -33,6 +33,7 @@
 #include "platform/file.h"
 
 #include <cstring>
+#include <optional>
 #include <string>
 #include <string_view>
 #ifdef _WIN32
@@ -69,6 +70,10 @@ void put(Cpu& c, uint32_t to, std::string_view s) {
 void append(Cpu& c, uint32_t to, std::string_view s) {
 	put(c, to + static_cast<uint32_t>(std::strlen(ptr(c, to))), s);
 }
+
+// The count of focus_lost's writes as the running browser's modal loop
+// began, none where no browser runs.
+std::optional<uint64_t> g_run_writes;
 
 // The list box's window's flags where the browser's settings give none.
 constexpr uint32_t default_list_flags = 0x80060;
@@ -139,7 +144,10 @@ gaddr<char> run(Cpu& c, FileBrowser self, FileBrowser::State state) {
 		}
 	}
 	rc::wr32(c.mem, globals::file_browser_running, self.addr);
+	const std::optional<uint64_t> outer = g_run_writes;
+	g_run_writes = focus_lost_writes();
 	virtual_at(c, depth, self.window(), Window::run, {1, 0, 0});
+	g_run_writes = outer;
 	virtual_at(c, depth, self.window(), Window::close);
 	if (self.state() != FileBrowser::cancelled) {
 		put(c, self.folder().addr, file::current_directory(c));
@@ -393,8 +401,12 @@ void file_browser_clicked(Cpu& c, FileBrowser self, int32_t id) {
 		call_virtual(c, self.window(), Window::end_modal);
 		break;
 	case FileBrowser::ok:
-		// The focus taken back by the text field, where it lost it.
-		if (rc::rd32(c.mem, globals::focus_lost) == self.addr + FileBrowser::field_at)
+		// The focus taken back by the text field, where it lost it while the
+		// browser runs: a control lost before is gone or another window's,
+		// whatever its address (docs/re/departures.md, "The file browser's
+		// lost focus").
+		if ((!g_run_writes || focus_lost_writes() != *g_run_writes) &&
+		    rc::rd32(c.mem, globals::focus_lost) == self.addr + FileBrowser::field_at)
 			control_list_has(c, Window(c, self.window()).controls(), self.addr + FileBrowser::field_at);
 		direct<file_browser_accept>(c, self);
 		break;

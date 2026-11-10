@@ -14,7 +14,7 @@ CIV3_THISCALL(window_focus_next, 0) {
 	if (!window.parent()) return 0;
 	const civ3::ControlList controls = civ3::Window(c, window.parent()).controls();
 	if (controls.count() <= 1) return 0;
-	rc::wr32(c.mem, civ3::globals::focus_lost, selected(c, controls));
+	civ3::ui::set_focus_lost(c, selected(c, controls));
 	for (int32_t i = 0; i < controls.count(); ++i) {
 		if (controls.first()) {
 			controls.cursor() = civ3::ControlNode(c, controls.cursor()).next();

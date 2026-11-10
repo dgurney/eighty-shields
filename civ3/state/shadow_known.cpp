@@ -65,11 +65,11 @@ constexpr FramePlace frame_places[] = {
 	 "row callbacks file_browser_row_icon (0x0062ac90) and file_window_row_icon (0x004a00f0), test it for null "
 	 "only, and it is not null in either run"},
 	{0, 0x00cad408, 4, 0,
-	 "focus_lost, the control that last lost the focus (window_focus, window_focus_next): window_focus_next reads "
-	 "it only after its own store, and file_browser_clicked (0x0062abe0) compares it with its browser's text field, "
-	 "which the Save and Load dialogs keep where the originals' frames have it (civ3/game/save_dialogs.cpp), so "
-	 "that a field of a browser gone before is equal to it in both runs or in neither, and a control at another "
-	 "depth is no field of a browser"},
+	 "focus_lost, the control that last lost the focus (window_focus, window_focus_next, its only writers): "
+	 "window_focus_next reads it only after its own store, and file_browser_clicked (0x0062abe0) compares it with "
+	 "its browser's text field only where it was written while the browser runs (docs/re/departures.md, \"The file "
+	 "browser's lost focus\"). A pointer left then into a callee's frame that is gone is below the frame that holds "
+	 "the live field, so it is equal to the field in neither run"},
 	{0x00666224, 0x1c, 4, 0,
 	 "a name list's name (NameList, civ3/include/civ3/ui/name_list.h), the string the adds take, often on their "
 	 "callers' stacks: its only reader, the list's fill (0x0061b790), reads it as the add's string, so a stale one "

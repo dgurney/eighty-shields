@@ -377,6 +377,13 @@ void window_end_modal(rc::Cpu& c, Window self);
 void window_refresh(rc::Cpu& c, Form self);
 void window_focus(rc::Cpu& c, Window self, uint32_t control);
 
+// focus_lost set to `control`, by window_focus and window_focus_next, the
+// only code that writes it; and the count of those writes, by which the file
+// browser tells a control it lost while it runs from one left from before
+// (docs/re/departures.md, "The file browser's lost focus").
+void set_focus_lost(rc::Cpu& c, uint32_t control);
+uint64_t focus_lost_writes();
+
 // The getters of a form and of the screen, which the compiler inlines: the
 // form's surface's width and height (its jgl
 // surface's slots 0xd8 and 0xdc, 0 without one), and the screen's (jgl's

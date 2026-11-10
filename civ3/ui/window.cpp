@@ -159,12 +159,23 @@ void window_refresh(rc::Cpu& c, Form self) {
 	call_method(c, civ3_window_blit, self.addr);
 }
 
+namespace {
+uint64_t g_focus_lost_writes = 0;
+} // namespace
+
+void set_focus_lost(rc::Cpu& c, uint32_t control) {
+	rc::wr32(c.mem, globals::focus_lost, control);
+	++g_focus_lost_writes;
+}
+
+uint64_t focus_lost_writes() { return g_focus_lost_writes; }
+
 void window_focus(rc::Cpu& c, Window self, uint32_t control) {
 	const ControlList controls = self.controls();
 	if (!control || !controls.count()) return;
 	const uint32_t old = focused(c, controls);
 	if (control == old) return;
-	rc::wr32(c.mem, globals::focus_lost, old);
+	set_focus_lost(c, old);
 	if (!control_list_has(c, controls, control)) return;
 	if (old && controls.count() > 1) call_virtual(c, old, Window::set_focus, {0});
 	if (const uint32_t now = focused(c, controls)) call_virtual(c, now, Window::set_focus, {1});

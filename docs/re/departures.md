@@ -21,6 +21,7 @@ differs from the original and isn't listed here is a bug.
 | [The great leader's order](#the-great-leaders-order) | An AI great leader's move, in a city or heading for one | More than ten turns | Whether it hurries the city, or heads for it |
 | [A new city's teleports](#a-new-citys-teleports) | A city's teleports asked for before its first upkeep | None | Whether a unit may teleport there; the city's saved count |
 | [A new city's owner before its set-up](#a-new-citys-owner-before-its-set-up) | A city founded on a tile of another city's area | No player | That city's corruption and waste |
+| [The file browser's lost focus](#the-file-browsers-lost-focus) | OK clicked in a browser whose window has moved no focus, the last control to lose it at its text field's address | The field lost nothing | Whether the name is taken as typed, where its controls moved without the focus |
 
 ## Adding a case
 
@@ -275,3 +276,29 @@ reasons cite these sections by title, so a renamed section means updating them t
   heap's byte was its owner and its x and y put it nearer the capital.
 - **Known:** none: the byte is the owner's when `player_create_city` returns, as the
   original's is.
+
+## The file browser's lost focus
+
+- **Where:** `file_browser_clicked`, 0x0062abe0, its OK (the compare at 0x0062ac15).
+- **When:** the OK button is clicked before anything in the browser's run has moved the
+  focus. `focus_lost`, the control that last lost the focus, is written only by
+  `window_focus` (0x00604863) and `window_focus_next` (0x00604935); the browser's run
+  (`file_browser_save`, `file_browser_load`) calls neither before its modal loop. So it holds
+  a control of a window gone before, whose address only the stack's layout makes equal to the
+  new browser's text field or not: a Save dialog opened again from the same caller has its
+  field where the last one had it. The golden master's savedialog session opens a browser
+  with `focus_lost` at its field's address, left by the dialog before; it moves the focus
+  before it clicks OK.
+- **Original:** where the address is the field's, it moves its window's list of controls to
+  the field (`control_list_has`), so the OK takes the name in the field as typed
+  (`file_browser_accept`, 0x00629ee0) rather than the row chosen in the list.
+- **Rewrite:** takes `focus_lost` for the field only where it was written while the browser
+  runs (`civ3::ui::focus_lost_writes`).
+- **Differs:** whether the OK takes the name as typed, where the window's list of controls is
+  at another control than the field without a focus move (`window_unregister_control` moves
+  it). Otherwise nothing: the list is at the field, its first control, from the window's
+  making (`window_register_control` leaves each list at its first; `file_browser_open`,
+  0x00628db0, makes the field first).
+- **Known:** none: no tester state runs the browser's loop (its window's run is a test
+  callback), and no session clicks OK before the focus moves.
+
