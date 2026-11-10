@@ -360,7 +360,14 @@ Error commit(rc::Cpu&, Handle file) {
 
 std::string current_directory(rc::Cpu&) { return vfs::cwd(); }
 
-bool set_current_directory(rc::Cpu& c, uint32_t path) { return vfs::set_cwd(guest_path(c, path)); }
+// Windows' limit, MAX_PATH less the '\' it adds and the NUL, which keeps the
+// folder within the MAX_PATH bytes the game copies it into.
+constexpr size_t folder_max = 0x102;
+
+bool set_current_directory(rc::Cpu& c, uint32_t path) {
+	const std::string name = guest_path(c, path);
+	return vfs::absolute(name).size() <= folder_max && vfs::set_cwd(name);
+}
 
 Attributes attributes(rc::Cpu& c, uint32_t path) {
 	const std::string name = guest_path(c, path);
