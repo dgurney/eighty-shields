@@ -137,10 +137,10 @@ CIV3_CDECL(window_cursor_erase) {
 // room above), centred on it and kept on the screen, as wide as its widest
 // line and a space at each side.
 CIV3_THISCALL(window_show_tip, 2) {
-	const uint32_t text = A(0), anchor = A(1);
+	const uint32_t self = c.ecx, text = A(0), anchor = A(1);
 	if (!text || !anchor || !font(c)) return c.eax;
 	civ3::call(c, civ3_tooltip_hide);
-	rc::wr32(c.mem, civ3::globals::tooltip_owner, c.ecx);
+	rc::wr32(c.mem, civ3::globals::tooltip_owner, self);
 	int32_t lines = 0, width = 0;
 	char* p = civ3::ptr(c, text);
 	char* s;

@@ -192,7 +192,6 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x006033e0, "window_capture", 1, true),
     (0x00603480, "window_release_capture", 0, true),
     (0x00604a20, "window_contains", 1, true),
-    (0x00609d60, "tooltip_hide", 0, false),
     (0x004d7810, "map_message_show", 4, true),
     (0x004e3e90, "main_screen_unit_at", 3, true),
     (0x004e79b0, "main_screen_production_menu", 3, true),
@@ -1289,6 +1288,11 @@ fn late_4(t: &mut Tables) {
         let pops = if *this { 4 * n } else { 0 };
         t.game(name, g(*n, rl(&[&ret_n(pops)])).this_if(*this).game());
     }
+    // The tooltip taken away (0x00609d60), which loads ecx with the shown
+    // tip's text (window_tooltip_text) before it tests it, and calls on
+    // where there is one: its callers' ecx is not theirs after it.
+    t.stub(0x00609d60, "tooltip_hide");
+    t.game("tooltip_hide", g(0, rl(&[&format!("mov ecx, dword ptr [{:#x}]", civ3_gen::harness::game_place(0x00cad334)), "ret"])).game());
     // The diplomacy screen's deal made, whose argument is a bool: its callers set the low byte alone
     // (0x00517afb's sete cl).
     t.stub(0x005171f0, "diplomacy_form_accept_deal");

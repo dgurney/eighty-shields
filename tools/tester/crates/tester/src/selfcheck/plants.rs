@@ -570,6 +570,7 @@ CIV3_HAND_WRITTEN(strcmp);
 			s.link_names()[i] = 0;
 "#, r#"civ3::direct<civ3::crt::free>(c, block);
 "#, 1)]), fails: true },
+    Plant { name: "window_show_tip", bug: r#"keeps as the tip's owner the ecx that tooltip_hide left"#, code: File("engine/window_tooltip.cpp", &[(r#"rc::wr32(c.mem, civ3::globals::tooltip_owner, self);"#, r#"rc::wr32(c.mem, civ3::globals::tooltip_owner, c.ecx);"#, 1)]), fails: true },
     Plant { name: "surface_init", bug: r#"keeps the surface's jgl flags when given others"#, code: File("engine/surface.cpp", &[(r#"if (flags) s.jgl_flags() = flags;
 	else if (!s.jgl_flags())"#, r#"if (!flags && !s.jgl_flags())"#, 1)]), fails: true },
     Plant { name: "pcx_read", bug: r#"adds the extension to a name with a dot"#, code: File("engine/surface.cpp", &[(r#"if (rd8(c, p) == '.') return true;"#, r#"if (rd8(c, p) == '.') return false;"#, 1)]), fails: true },
