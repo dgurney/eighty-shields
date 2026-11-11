@@ -102,7 +102,7 @@ struct MainScreenLayout {
 	int32_t tile_x_max;                // 0x4e74
 	int32_t tile_y_min;                // 0x4e78
 	int32_t tile_y_max;                // 0x4e7c
-	uint8_t unknown_4e80;              // 0x4e80, cleared as a unit is selected, which sets select_redraw
+	uint8_t unknown_4e80;              // 0x4e80, cleared as a unit is selected, which sets keep_cursor
 	uint8_t pad4[3];
 	int32_t unknown_4e84[4];           // 0x4e84, -1 as a unit is selected
 	uint8_t unknown_4e94;              // 0x4e94, cleared as a unit is selected
@@ -148,10 +148,7 @@ struct MainScreenLayout {
 	uint8_t pad11b[0x2e1b0 - 0x2e1ad];
 	int32_t mouse_x;                   // 0x2e1b0
 	int32_t mouse_y;                   // 0x2e1b4
-	uint8_t pad12[0x2fac4 - 0x2e1b8];
-	uint8_t unknown_2fac4;             // 0x2fac4, set as a unit is selected in a mode
-	uint8_t pad13[0x2facc - 0x2fac5];
-	uint32_t animator_flags;           // 0x2facc, the animator's (at 0x2e1b8) flags at its 0x1914: 1 while it waits
+	// 0x2e1b8, the animator (civ3/include/civ3/ui/animator.h, animator_at).
 };
 static_assert(offsetof(MainScreenLayout, map_messages) == 0x590);
 static_assert(offsetof(MainScreenLayout, current_unit) == 0x4d74);
@@ -180,8 +177,6 @@ static_assert(offsetof(MainScreenLayout, cycle_cursor) == 0x2e160);
 static_assert(offsetof(MainScreenLayout, loading) == 0x2e199);
 static_assert(offsetof(MainScreenLayout, goto_shown) == 0x2e1ac);
 static_assert(offsetof(MainScreenLayout, mouse_x) == 0x2e1b0);
-static_assert(offsetof(MainScreenLayout, unknown_2fac4) == 0x2fac4);
-static_assert(offsetof(MainScreenLayout, animator_flags) == 0x2facc);
 
 struct MainScreen : View<MainScreen, MainScreenLayout> {
 	using View::View;
@@ -189,7 +184,7 @@ struct MainScreen : View<MainScreen, MainScreenLayout> {
 	            tile_y_min, tile_y_max, unknown_4e80, unknown_4e84, unknown_4e94, joining, joining_ctrl, center_x,
 	            center_y, debug_player, debug_type, debug_experience, mode_city, city_font, map_font, completed_unit_cycle, unknown_4ec8, mode, mode_5, unknown_4ed4, child_form, units_control,
 	            units_control_open, units_control_59dc, selectable, cycle_cursor, main_menu_line, turn_end, loading,
-	            goto_shown, mouse_x, mouse_y, unknown_2fac4, animator_flags)
+	            goto_shown, mouse_x, mouse_y)
 
 	static constexpr uint32_t units_control_at = 0x5450, animator_at = 0x2e1b8, timer_at = 0x1c0d0;
 	// The mode that a selection leaves as it is.

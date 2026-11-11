@@ -243,7 +243,7 @@ mp_object = { address = 0x0074af60, size = 0x7a26c }
 # bombard's messages go to; the screen's flag that a tile needs redrawing
 # [guess], and a byte set while the screen shows a battle's animation
 # [guess].
-main_screen = { address = 0x009f8700, size = 0x2fad0 }
+main_screen = { address = 0x009f8700, size = 0x2fca8 }
 message_log = { address = 0x009fdb50 }
 map_redraw = { address = 0x00a281c4, size = 1 }
 # Bits of the main screen's map view [guess: what needs redrawing]: a
@@ -254,7 +254,7 @@ map_view_flags = { address = 0x00a0ed88 }
 # near a city [what: not known].
 claim_radii = { address = 0x00670540, size = 0x1c }
 unknown_009e5ce4 = { address = 0x009c34ec }
-battle_animating = { address = 0x00a281d0, size = 1 }
+animating = { address = 0x00a281d0, size = 1 }
 # A bit set while a battle's set-up has the screen show it [guess].
 battle_shown = { address = 0x00a281cc }
 # The main screen's byte at 0x4e94, which a shown battle sets at its end
@@ -903,10 +903,11 @@ str_illegal_name = { address = 0x007309c8, size = 9 }
 # click resets, and the tile's info form (C3X's open_tile_info's `this`).
 map_drag = { address = 0x009f86e4, size = 0x1c }
 tile_info = { address = 0x00c950e0 }
-# A byte that a unit's selection sets where the screen's 0x4e80 was set
-# [guess: a redraw, beside map_redraw], and two values a selection in a
-# mode gives the mode's cursor (main_screen_mode_cursor) [what: not known].
-select_redraw = { address = 0x00a281c6, size = 1 }
+# A byte that a unit's selection sets where the screen's 0x4e80 was set,
+# which keeps the cursor at the animator's next frame (Animator::keep_cursor),
+# and two values a selection in a mode gives the mode's cursor
+# (main_screen_mode_cursor) [what: not known].
+keep_cursor = { address = 0x00a281c6, size = 1 }
 unknown_00a749dc = { address = 0x00a521e0 }
 unknown_00a74980 = { address = 0x00a52180 }
 str_abandonbase = { address = 0x00729284, size = 12 }

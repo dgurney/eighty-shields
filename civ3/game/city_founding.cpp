@@ -243,11 +243,11 @@ City found_city(rc::Cpu& c, Unit u, gaddr<const char> name, int32_t id) {
 	    static_cast<uint8_t>(method_at(c, depth, civ3_unit_in_contact_with, u.addr, {u32(viewer)}))) {
 		method_at(c, depth, civ3_main_screen_show_tile, globals::main_screen, {u32(u.x()), u32(u.y())});
 		if (Field<uint8_t>(c.mem, u.addr + unit_byte_38d) && !multiplayer(c, depth)) {
-			Field<uint8_t>(c.mem, globals::battle_animating) = 1;
+			Field<uint8_t>(c.mem, globals::animating) = 1;
 			u.unknown_1dc() = 1;
 			method_at(c, depth, civ3_animator_play_unit, globals::animator, {u.addr, kind_found, 0});
 			u.unknown_1dc() = 0;
-			Field<uint8_t>(c.mem, globals::battle_animating) = 0;
+			Field<uint8_t>(c.mem, globals::animating) = 0;
 		}
 	}
 	const auto territory = static_cast<uint8_t>(tile_call(c, depth, tile_there(c, depth, u.x(), u.y()), Tile::get_territory));

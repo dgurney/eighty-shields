@@ -378,11 +378,11 @@ void set_state(rc::Cpu& c, Unit u, int32_t state) {
 					top = next == -1 ? Unit{c, 0} : unit_by_id(c, next);
 				}
 			}
-			Field<uint8_t>(c.mem, globals::battle_animating) = 1;
+			Field<uint8_t>(c.mem, globals::animating) = 1;
 			if (!multiplayer(c, depth))
 				method_at(c, depth, civ3_main_screen_show_tile, globals::main_screen, {u32(u.x()), u32(u.y())});
 			method_at(c, depth, civ3_animator_run, globals::animator);
-			Field<uint8_t>(c.mem, globals::battle_animating) = 0;
+			Field<uint8_t>(c.mem, globals::animating) = 0;
 			u.job() = -1;
 			u.state() = no_orders;
 			u.job_progress() = 0;
@@ -940,7 +940,7 @@ int32_t step(rc::Cpu& c, Unit u, int32_t direction, bool fast, uint32_t unused, 
 				if (u.owner() == screen_player(c) && free && u.state() != go_to && own && !u.automated()) {
 					if (!multiplayer(c, depth))
 						method_at(c, depth, civ3_main_screen_show_tile, globals::main_screen, {u32(u.x()), u32(u.y())});
-					Field<uint8_t>(c.mem, globals::battle_animating) = 1;
+					Field<uint8_t>(c.mem, globals::animating) = 1;
 					run = true;
 				}
 			} else {
@@ -956,14 +956,14 @@ int32_t step(rc::Cpu& c, Unit u, int32_t direction, bool fast, uint32_t unused, 
 					}
 				}
 				if (start) {
-					Field<uint8_t>(c.mem, globals::battle_animating) = 1;
+					Field<uint8_t>(c.mem, globals::animating) = 1;
 					method_at(c, depth, civ3_animator_start_battle, globals::animator);
 					run = true;
 				}
 			}
 			if (run) {
 				method_at(c, depth, civ3_animator_run, globals::animator);
-				Field<uint8_t>(c.mem, globals::battle_animating) = 0;
+				Field<uint8_t>(c.mem, globals::animating) = 0;
 			}
 		}
 		virtual_at(c, depth, u.addr, unit_after_step, {u32(nx), u32(ny)});

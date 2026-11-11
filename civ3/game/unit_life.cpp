@@ -176,9 +176,9 @@ void text_param(Cpu& c, uint32_t depth, uint32_t text) {
 }
 // The death's animation, played with the battle's flag set.
 void play_death(Cpu& c, uint32_t depth, const Unit& u) {
-	Field<uint8_t>(c.mem, civ3::globals::battle_animating) = 1;
+	Field<uint8_t>(c.mem, civ3::globals::animating) = 1;
 	civ3::method_at(c, depth, civ3_animator_play_unit, civ3::globals::animator, {u.addr, kind_death, 0});
-	Field<uint8_t>(c.mem, civ3::globals::battle_animating) = 0;
+	Field<uint8_t>(c.mem, civ3::globals::animating) = 0;
 }
 // The network game's queue of the unit's death.
 void queue_death(Cpu& c, uint32_t depth, const Unit& u) {

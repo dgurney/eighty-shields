@@ -21,14 +21,14 @@ struct AnimatorLayout {
 	embed<biq::IntVector> animations;  // 0x18dc, a std::vector of the animations
 	embed<biq::IntVector> battle_effects; // 0x18ec, a std::vector of a strike's effects, on its stack while it shows them
 	embed<biq::IntVector> battle_units; // 0x18fc, a std::vector of a strike's units, whose unknown_24e a load clears
-	uint8_t redraw;                    // 0x190c, the map to be drawn anew
-	uint8_t redraw_changed;            // 0x190d, the changed tiles to be drawn [guess]
-	uint8_t keep_cursor;               // 0x190e
+	uint8_t map_redraw;                // 0x190c, the map to be drawn anew (also set as a unit is selected in a mode)
+	uint8_t sight_redraw;              // 0x190d, the changed tiles to be drawn, which what changes what the person sees sets
+	uint8_t keep_cursor;               // 0x190e, the cursor kept at the next frame, which a unit's selection sets
 	uint8_t present_all;               // 0x190f, the whole screen to be shown
 	uint8_t unknown_1910;              // 0x1910, 0 from the reset at a load
 	uint8_t pad2[0x1914 - 0x1911];
-	int32_t unknown_1914;              // 0x1914, 0 from the reset at a load
-	uint8_t running;                   // 0x1918
+	int32_t battle_shown;              // 0x1914, its bit 1 while a battle's set-up has the screen show it; 0 from the reset at a load
+	uint8_t animating;                 // 0x1918, a unit's move or a battle is being animated
 	uint8_t shaking;                   // 0x1919, the screen shakes
 	uint8_t pad3[0x191c - 0x191a];
 	int32_t views[8];                  // 0x191c, the middle tile's places, and those a map's width or height back where the view wraps
@@ -48,10 +48,10 @@ static_assert(offsetof(AnimatorLayout, message_count) == 0x18d8);
 static_assert(offsetof(AnimatorLayout, animations) == 0x18dc);
 static_assert(offsetof(AnimatorLayout, battle_effects) == 0x18ec);
 static_assert(offsetof(AnimatorLayout, battle_units) == 0x18fc);
-static_assert(offsetof(AnimatorLayout, redraw) == 0x190c);
+static_assert(offsetof(AnimatorLayout, map_redraw) == 0x190c);
 static_assert(offsetof(AnimatorLayout, unknown_1910) == 0x1910);
-static_assert(offsetof(AnimatorLayout, unknown_1914) == 0x1914);
-static_assert(offsetof(AnimatorLayout, running) == 0x1918);
+static_assert(offsetof(AnimatorLayout, battle_shown) == 0x1914);
+static_assert(offsetof(AnimatorLayout, animating) == 0x1918);
 static_assert(offsetof(AnimatorLayout, views) == 0x191c);
 static_assert(offsetof(AnimatorLayout, dirty) == 0x1ac4);
 static_assert(offsetof(AnimatorLayout, center_x) == 0x1ad4);
@@ -60,8 +60,8 @@ static_assert(offsetof(AnimatorLayout, now) == 0x1ae8);
 
 struct Animator : View<Animator, AnimatorLayout> {
 	using View::View;
-	CIV3_FIELDS(frequency, timers, timer_count, unknown_180c, messages, message_count, animations, battle_effects, battle_units, redraw,
-	            redraw_changed, keep_cursor, present_all, unknown_1910, unknown_1914, running, shaking, views, dirty,
+	CIV3_FIELDS(frequency, timers, timer_count, unknown_180c, messages, message_count, animations, battle_effects, battle_units, map_redraw,
+	            sight_redraw, keep_cursor, present_all, unknown_1910, battle_shown, animating, shaking, views, dirty,
 	            center_x, center_y, last, now)
 };
 

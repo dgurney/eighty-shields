@@ -73,7 +73,7 @@ void animator_update(rc::Cpu& c, Animator self) {
 	rc::fpop(c);
 	const float elapsed = static_cast<float>(FST(0));
 	rc::fpop(c);
-	if (!Field<uint8_t>(c.mem, globals::turn_waiting) && !self.redraw() && self.unknown_180c() <= 0 && !self.running())
+	if (!Field<uint8_t>(c.mem, globals::turn_waiting) && !self.map_redraw() && self.unknown_180c() <= 0 && !self.animating())
 		return;
 	bool drawn = false;
 	const Map map = the_map(c);
@@ -103,11 +103,11 @@ void animator_update(rc::Cpu& c, Animator self) {
 		          {rc::rd32(c.mem, globals::map_list + 4), rc::rd32(c.mem, globals::map_list + 8)});
 	};
 	const int32_t player = Field<int32_t>(c.mem, globals::screen_player);
-	if (!self.redraw() && self.center_x() == screen.center_x() && self.center_y() == screen.center_y()) {
-		if (self.redraw_changed()) {
+	if (!self.map_redraw() && self.center_x() == screen.center_x() && self.center_y() == screen.center_y()) {
+		if (self.sight_redraw()) {
 			method_at(c, depth, civ3_map_renderer_draw_changed, renderer.addr, {u32(player), screen_surface});
 			flush();
-			self.redraw_changed() = 0;
+			self.sight_redraw() = 0;
 			Field<uint8_t>(c.mem, globals::map_list_dirty) = 0;
 			drawn = true;
 		}
@@ -143,8 +143,8 @@ void animator_update(rc::Cpu& c, Animator self) {
 		virtual_at(c, depth, renderer.addr, MapRenderer::draw_screen, {u32(player), screen_surface, 0});
 		method_at(c, depth, civ3_map_renderer_draw_overlays, renderer.addr, {u32(player), screen_surface, 0});
 		flush();
-		self.redraw() = 0;
-		self.redraw_changed() = 0;
+		self.map_redraw() = 0;
+		self.sight_redraw() = 0;
 		Field<uint8_t>(c.mem, globals::map_list_dirty) = 0;
 		drawn = true;
 	}
@@ -261,13 +261,13 @@ void animator_reset(rc::Cpu& c, Animator self) {
 	self.unknown_180c() = 0;
 	self.timer_count() = 0;
 	self.message_count() = 0;
-	self.unknown_1914() = 0;
-	self.redraw() = 0;
-	self.redraw_changed() = 0;
+	self.battle_shown() = 0;
+	self.map_redraw() = 0;
+	self.sight_redraw() = 0;
 	self.keep_cursor() = 0;
 	self.present_all() = 0;
 	self.unknown_1910() = 0;
-	self.running() = 0;
+	self.animating() = 0;
 	self.shaking() = 0;
 	for (uint32_t k = 0; k < 4; ++k) self.dirty()[k] = 0;
 }

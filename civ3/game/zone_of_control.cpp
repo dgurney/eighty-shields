@@ -127,7 +127,7 @@ void animate(Cpu& c, civ3::Fighter f, const Unit& by, const Unit& u, int32_t to_
 		if (!multiplayer(c)) civ3::method_at(c, depth, civ3_animator_wait, effects, {unseen_wait, 0});
 		return;
 	}
-	const uint32_t playing = civ3::globals::battle_animating;
+	const uint32_t playing = civ3::globals::animating;
 	rc::wr8(c.mem, playing, 1);
 	if (by.state() != fortified &&
 	    static_cast<uint8_t>(civ3::method_at(c, depth, civ3_animation_info_has, a.info().get(), {Animation::fortify}))) {

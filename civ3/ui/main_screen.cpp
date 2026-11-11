@@ -17,6 +17,7 @@
 
 #include <cstring>
 #include "civ3/ui/main_screen.h"
+#include "civ3/ui/animator.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_RECOMPILED(play_sound_effect);
@@ -334,10 +335,10 @@ uint32_t main_screen_next_unit(rc::Cpu& c, MainScreen self) {
 			const Game game = the_game(c);
 			if (multiplayer()) game.debug_bits() &= ~network_cleared;
 			if (!(game.debug_bits() & no_animation)) {
-				self.animator_flags() |= 1;
+				Animator(c, self.addr + MainScreen::animator_at).battle_shown() |= 1;
 				if (!multiplayer())
 					call_method(c, civ3_animator_wait, self.addr + MainScreen::animator_at, {300, 0});
-				self.animator_flags() &= ~1u;
+				Animator(c, self.addr + MainScreen::animator_at).battle_shown() &= ~1u;
 			}
 		}
 	}
@@ -425,7 +426,7 @@ void main_screen_select_unit(rc::Cpu& c, MainScreen self, uint32_t unit, uint32_
 	self.unknown_4dc0() = -1;
 	if (self.unknown_4e80()) {
 		self.unknown_4e80() = 0;
-		rc::wr8(c.mem, globals::select_redraw, 1);
+		rc::wr8(c.mem, globals::keep_cursor, 1);
 	}
 	for (uint32_t k = 0; k < 4; ++k) self.unknown_4e84()[k] = -1;
 	if (self.mode_5() || self.mode()) {
@@ -446,7 +447,7 @@ void main_screen_select_unit(rc::Cpu& c, MainScreen self, uint32_t unit, uint32_
 			if (self.mode() && self.mode() != MainScreen::mode_7f00)
 				method_at(c, depth, civ3_main_screen_mode_path, self.addr);
 		}
-		self.unknown_2fac4() = 1;
+		Animator(c, self.addr + MainScreen::animator_at).map_redraw() = 1;
 	}
 	if (!self.loading()) call_virtual(c, self.addr + MainScreen::units_control_at, Window::refresh);
 	if (self.unknown_4e94()) self.unknown_4e94() = 0;
@@ -719,7 +720,7 @@ void main_screen_perform_action(rc::Cpu& c, MainScreen self, int32_t mode, int32
 	default:
 		return;
 	}
-	rc::wr8(c.mem, globals::select_redraw, 1);
+	rc::wr8(c.mem, globals::keep_cursor, 1);
 	virtual_at(c, 0, self.addr + MainScreen::units_control_at, Window::refresh);
 }
 
@@ -1620,7 +1621,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 			if (rc::rd32(c.mem, globals::start_pending)) call_at(c, depth, civ3_game_prepare_start);
 			const uint32_t zoom = call_at(c, depth, civ3_prefs_read_int, {globals::str_map_zoom, 0, 0});
 			rc::wr8(c.mem, globals::map_zoomed, zoom != 0);
-			self.unknown_2fac4() = 1;
+			Animator(c, self.addr + MainScreen::animator_at).map_redraw() = 1;
 			return 1;
 		}
 		if (!cur) return 1;
@@ -1776,7 +1777,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 	case ' ':
 		if (self.unknown_4e80()) {
 			self.unknown_4e80() = 0;
-			rc::wr8(c.mem, globals::select_redraw, 1);
+			rc::wr8(c.mem, globals::keep_cursor, 1);
 		}
 		for (uint32_t k = 0; k < 4; ++k) self.unknown_4e84()[k] = -1;
 		if (self.mode_5() || self.mode()) {
@@ -1787,7 +1788,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 			if (redraw) refresh(self.addr);
 			if (self.mode()) end_mode();
 			retarget();
-			self.unknown_2fac4() = 1;
+			Animator(c, self.addr + MainScreen::animator_at).map_redraw() = 1;
 		}
 		if (self.current_unit()) {
 			issue(1);

@@ -354,7 +354,7 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 		if (!b.multiplayer())
 			method_at(c, depth, civ3_main_screen_show_tile, globals::main_screen,
 			          {static_cast<uint32_t>(f.defender_x().get()), static_cast<uint32_t>(f.defender_y().get())});
-		rc::wr8(c.mem, globals::battle_animating, 1);
+		rc::wr8(c.mem, globals::animating, 1);
 		if (b.has(b.att(), army)) b.att().animation().direction() = f.attack_direction();
 		if (b.has(b.def(), army)) b.def().animation().direction() = f.defence_direction();
 		if (b.sees(b.att(), b.def())) {
@@ -612,7 +612,7 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 		rc::wr8(c.mem, globals::battle_shown, rc::rd8(c.mem, globals::battle_shown) & ~1u);
 		b.att().unknown_1dc() = 0;
 		b.def().unknown_1dc() = 0;
-		rc::wr8(c.mem, globals::battle_animating, 0);
+		rc::wr8(c.mem, globals::animating, 0);
 	}
 	if (!b.multiplayer() || decided) {
 		f.attacker() = 0;

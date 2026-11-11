@@ -644,13 +644,13 @@ uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player) 
 			return;
 		}
 		method_at(c, depth, civ3_main_screen_show_tile, globals::main_screen, {u32(v.x()), u32(v.y())});
-		Field<uint8_t>(c.mem, globals::battle_animating) = 1;
+		Field<uint8_t>(c.mem, globals::animating) = 1;
 		v.unknown_1dc() = 1;
 		v.animation().direction() = static_cast<int32_t>(method_at(
 			c, depth, civ3_map_direction, globals::unit_art, {u32(minus(u.x(), v.x())), u32(minus(u.y(), v.y()))}));
 		method_at(c, depth, civ3_animator_play_unit, globals::animator, {v.addr, u32(kind), 0});
 		v.unknown_1dc() = 0;
-		Field<uint8_t>(c.mem, globals::battle_animating) = 0;
+		Field<uint8_t>(c.mem, globals::animating) = 0;
 	};
 	const auto watched = [&](const Unit& v, bool art) {
 		return screen_sees(c, depth, v.x(), v.y()) &&
@@ -788,13 +788,13 @@ uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player) 
 			dying = v;
 		} else if (shown) {
 			method_at(c, depth, civ3_main_screen_show_tile, globals::main_screen, {u32(v.x()), u32(v.y())});
-			Field<uint8_t>(c.mem, globals::battle_animating) = 1;
+			Field<uint8_t>(c.mem, globals::animating) = 1;
 			v.unknown_1dc() = 1;
 			v.animation().direction() = static_cast<int32_t>(method_at(
 				c, depth, civ3_map_direction, globals::unit_art, {u32(minus(u.x(), v.x())), u32(minus(u.y(), v.y()))}));
 			method_at(c, depth, civ3_animator_play_unit, globals::animator, {v.addr, kind_death, 0});
 			v.unknown_1dc() = 0;
-			Field<uint8_t>(c.mem, globals::battle_animating) = 0;
+			Field<uint8_t>(c.mem, globals::animating) = 0;
 		}
 		method_at(c, depth, civ3_player_count_aggression, player_of(c, u.owner()).addr, {u32(v.owner()), 1});
 		if (!multiplayer(c, depth)) method_at(c, depth, civ3_unit_despawn, v.addr, {u32(u.owner()), 0, 0, 0, 0, 0, 0});

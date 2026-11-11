@@ -47,7 +47,7 @@ uint32_t preferences(Cpu& c, uint32_t depth, Unit u) {
 	const civ3::biq::UnitType type = civ3::Ptr<civ3::biq::UnitType>(c.mem, civ3::globals::scenario_unit_types)[u32(u.type())];
 	return civ3::method_at(c, depth, civ3_game_preferences_for, civ3::globals::game, {u32(type.unit_class())});
 }
-void running(const Cpu& c, bool value) { Field<uint8_t>(c.mem, civ3::globals::battle_animating) = value; }
+void running(const Cpu& c, bool value) { Field<uint8_t>(c.mem, civ3::globals::animating) = value; }
 void show(Cpu& c, uint32_t depth, int32_t x, int32_t y) {
 	if (!multiplayer(c, depth))
 		civ3::method_at(c, depth, civ3_main_screen_show_tile, civ3::globals::main_screen, {u32(x), u32(y)});

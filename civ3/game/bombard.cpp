@@ -316,7 +316,7 @@ void bombard_tile(rc::Cpu& c, Fighter f, Unit u, int32_t direction, int32_t x, i
 	int32_t chance = direct<odds>(c, f, u, d, true, false);
 	if (shows) {
 		d.unknown_1dc() = 1;
-		rc::wr8(c.mem, globals::battle_animating, 0);
+		rc::wr8(c.mem, globals::animating, 0);
 		if (!multiplayer(c))
 			call_method(c, civ3_main_screen_show_tile, globals::main_screen,
 			            {static_cast<uint32_t>(x), static_cast<uint32_t>(y)});
@@ -382,7 +382,7 @@ void bombard_tile(rc::Cpu& c, Fighter f, Unit u, int32_t direction, int32_t x, i
 	}
 	if (shows) {
 		d.unknown_1dc() = 0;
-		rc::wr8(c.mem, globals::battle_animating, 0);
+		rc::wr8(c.mem, globals::animating, 0);
 	}
 }
 
@@ -405,7 +405,7 @@ void missile_bombard(rc::Cpu& c, Fighter f, Unit u, int32_t direction) {
 		const int32_t chance = direct<odds>(c, f, u, d, true, false);
 		if (shows) {
 			d.unknown_1dc() = 1;
-			rc::wr8(c.mem, globals::battle_animating, 1);
+			rc::wr8(c.mem, globals::animating, 1);
 			if (!multiplayer(c))
 				call_method(c, civ3_main_screen_show_tile, globals::main_screen, {static_cast<uint32_t>(x), static_cast<uint32_t>(y)});
 			call_method(c, civ3_animator_start_battle, globals::animator);
@@ -448,7 +448,7 @@ void missile_bombard(rc::Cpu& c, Fighter f, Unit u, int32_t direction) {
 		}
 		if (shows) {
 			d.unknown_1dc() = 0;
-			rc::wr8(c.mem, globals::battle_animating, 1);
+			rc::wr8(c.mem, globals::animating, 1);
 		}
 	}
 	if (multiplayer(c))
