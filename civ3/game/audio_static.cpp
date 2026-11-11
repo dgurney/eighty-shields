@@ -66,20 +66,20 @@ CIV3_CDECL(diplomacy_sounds_destroy) {
 	return 0;
 }
 
-CIV3_CDECL(notification_sound_initialize) {
-	civ3::call_method(c, civ3_sound_wave_construct, civ3::globals::notification_sound);
-	return civ3::call(c, civ3_atexit, {civ3::entries::notification_sound_destroy});
+CIV3_CDECL(button_hover_sound_initialize) {
+	civ3::call_method(c, civ3_sound_wave_construct, civ3::globals::button_hover_sound);
+	return civ3::call(c, civ3_atexit, {civ3::entries::button_hover_sound_destroy});
 }
-CIV3_CDECL(notification_sound_destroy) {
-	return civ3::call_method(c, civ3_sound_wave_destroy, civ3::globals::notification_sound);
+CIV3_CDECL(button_hover_sound_destroy) {
+	return civ3::call_method(c, civ3_sound_wave_destroy, civ3::globals::button_hover_sound);
 }
 
-CIV3_CDECL(ambient_sound_initialize) {
-	civ3::call_method(c, civ3_sound_wave_construct, civ3::globals::ambient_sound);
-	return civ3::call(c, civ3_atexit, {civ3::entries::ambient_sound_destroy});
+CIV3_CDECL(ok_click_sound_initialize) {
+	civ3::call_method(c, civ3_sound_wave_construct, civ3::globals::ok_click_sound);
+	return civ3::call(c, civ3_atexit, {civ3::entries::ok_click_sound_destroy});
 }
-CIV3_CDECL(ambient_sound_destroy) {
-	return civ3::call_method(c, civ3_sound_wave_destroy, civ3::globals::ambient_sound);
+CIV3_CDECL(ok_click_sound_destroy) {
+	return civ3::call_method(c, civ3_sound_wave_destroy, civ3::globals::ok_click_sound);
 }
 
 CIV3_CDECL(diplomacy_sound_initialize) {

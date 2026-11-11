@@ -467,7 +467,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     if base == "audio-policy-static-state" {
         for (name, count) in [
             ("unused_playlist_proxy", 1), ("menu_music", 1), ("credits_music", 1), ("unit_sounds", 5), ("interface_sounds", 63), ("diplomacy_sounds", 3),
-            ("notification_sound", 1), ("ambient_sound", 1), ("diplomacy_music", 1), ("title_music", 1),
+            ("button_hover_sound", 1), ("ok_click_sound", 1), ("diplomacy_music", 1), ("title_music", 1),
         ] {
             let Some(at) = cx.places.get(name).copied() else { continue };
             let proxy = name == "unused_playlist_proxy";

@@ -311,23 +311,23 @@ CIV3_CDECL(unit_sound_event) {
 	if (index < 0 || index >= 5 || !item.enabled()) return 0;
 	return play_unit_sound(c, static_cast<uint32_t>(index));
 }
-CIV3_CDECL(ambient_sound_play) {
-	int32_t pitch = static_cast<int32_t>(rd(c, g::ambient_pitch));
-	civ3::call_method(c, civ3_sound_set_pitch, g::ambient_sound, {static_cast<uint32_t>(pitch)});
-	const uint32_t result = civ3::call_method(c, civ3_sound_play, g::ambient_sound);
+CIV3_CDECL(ok_click_sound_play) {
+	int32_t pitch = static_cast<int32_t>(rd(c, g::ok_click_pitch));
+	civ3::call_method(c, civ3_sound_set_pitch, g::ok_click_sound, {static_cast<uint32_t>(pitch)});
+	const uint32_t result = civ3::call_method(c, civ3_sound_play, g::ok_click_sound);
 	pitch += pitch >= 0 ? -300 : 200;
 	if (pitch <= -1200 || pitch >= 1200) pitch = 0;
-	wr(c, g::ambient_pitch, static_cast<uint32_t>(pitch));
+	wr(c, g::ok_click_pitch, static_cast<uint32_t>(pitch));
 	return result;
 }
-CIV3_CDECL(notification_sound_play) { return civ3::call_method(c, civ3_sound_play, g::notification_sound); }
+CIV3_CDECL(button_hover_sound_play) { return civ3::call_method(c, civ3_sound_play, g::button_hover_sound); }
 
 CIV3_CDECL(sound_set_up) {
 	wr(c, g::popup_choices_hook, civ3::entries::unit_sound_event);
 	civ3::copy_forward(c, g::popup_choices_shown, g::sound_event_defaults, 0x118);
 	wr(c, g::engine_after_key_hook, civ3::entries::debug_trace);
-	wr(c, g::ok_click_hook, civ3::entries::ambient_sound_play);
-	wr(c, g::button_hover_hook, civ3::entries::notification_sound_play);
+	wr(c, g::ok_click_hook, civ3::entries::ok_click_sound_play);
+	wr(c, g::button_hover_hook, civ3::entries::button_hover_sound_play);
 	civ3::call(c, civ3_main_menu_music);
 	civ3::call(c, civ3_interface_sound_load);
 	const uint32_t menu = resolve_sound(c, rd(c, g::menu_music_filename), true);

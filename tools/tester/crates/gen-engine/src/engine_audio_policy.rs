@@ -154,7 +154,7 @@ fn policy_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let mut live = Vec::new();
     let mut channels: [Vec<i64>; 2] = [Vec::new(), Vec::new()];
     for (name, count, index) in [
-        ("interface_sounds", 63, 1usize), ("menu_music", 1, 0), ("credits_music", 1, 0), ("diplomacy_music", 1, 0), ("unit_sounds", 5, 1), ("ambient_sound", 1, 1), ("notification_sound", 1, 1),
+        ("interface_sounds", 63, 1usize), ("menu_music", 1, 0), ("credits_music", 1, 0), ("diplomacy_music", 1, 0), ("unit_sounds", 5, 1), ("ok_click_sound", 1, 1), ("button_hover_sound", 1, 1),
     ] {
         let Some(base) = cx.places.get(name).copied() else { continue };
         for i in 0..count {
@@ -233,7 +233,7 @@ fn policy_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     if let Some(a) = cx.places.get("current_unit_sound").copied() {
         cx.st.write(a, &d(cx.rng.randrange_to(5)));
     }
-    if let Some(a) = cx.places.get("ambient_pitch").copied() {
+    if let Some(a) = cx.places.get("ok_click_pitch").copied() {
         cx.st.write(a, &d(cx.rng.choice(&[0, -300, -100, 100, -200])));
     }
     for (i, at) in live.iter().enumerate() {

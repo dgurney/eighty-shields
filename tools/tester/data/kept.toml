@@ -101,9 +101,9 @@ airfield_remove = { frame = [], registers = [] }
 airfield_transfer = { frame = [], registers = [] }
 airport_icon_destroy = { frame = [], registers = [] }
 airport_icon_initialize = { frame = [], registers = [] }
-ambient_sound_destroy = { frame = [], registers = [] }
-ambient_sound_initialize = { frame = [], registers = [] }
-ambient_sound_play = { frame = [], registers = [] }
+ok_click_sound_destroy = { frame = [], registers = [] }
+ok_click_sound_initialize = { frame = [], registers = [] }
+ok_click_sound_play = { frame = [], registers = [] }
 animator_init = { frame = [], registers = [] }
 animator_reset = { frame = [], registers = [] }
 animator_update = { frame = [], registers = [] }
@@ -1361,9 +1361,9 @@ noise_map_at = { frame = [], registers = [] }
 noise_map_carve = { frame = [], registers = [] }
 noise_map_fill = { frame = [], registers = [] }
 noise_map_threshold = { frame = [], registers = [] }
-notification_sound_destroy = { frame = [], registers = [] }
-notification_sound_initialize = { frame = [], registers = [] }
-notification_sound_play = { frame = [], registers = [] }
+button_hover_sound_destroy = { frame = [], registers = [] }
+button_hover_sound_initialize = { frame = [], registers = [] }
+button_hover_sound_play = { frame = [], registers = [] }
 occupier_at = { frame = [], registers = [] }
 ok_button_sprites_destroy = { frame = [], registers = [] }
 ok_button_sprites_initialize = { frame = [], registers = [] }

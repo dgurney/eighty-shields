@@ -93,9 +93,9 @@ constexpr FramePlace frame_places[] = {
 	 "a game popup's script text (Popup::script_text), its caller's text that popup_read_script keeps: nothing reads "
 	 "it. Hand-written code only writes it, and each of the exe's 56 recompiled reads of a field at 0x578 is of "
 	 "another class's object: methods of the classes whose vtables are 0x0066ba10 (the credits), 0x0066b570 (the "
-	 "message log), 0x0066c418 (the era splash), 0x0066d380, 0x0066fe08 (the wonder movie) and 0x00670390 (the "
-	 "world setup), each in that vtable alone or called on its object, and the demographics, the palace view, the "
-	 "main screen's interface and the victory screen"},
+	 "main interface, MainScreen::main_gui), 0x0066c418 (the era splash), 0x0066d380, 0x0066fe08 (the wonder movie) and 0x00670390 (the "
+	 "world setup), each in that vtable alone or called on its object, and the demographics, the palace view and "
+	 "the victory screen"},
 	{FramePlace::Kind::vector, 0, 0x00a28194, 0,
 	 "the animator's animations (Animator::animations, civ3/include/civ3/ui/animator.h), up to the storage's end. "
 	 "The animations of a strike are on its stack, and animator_queue_units (0x004efb70) appends pointers to them; "
