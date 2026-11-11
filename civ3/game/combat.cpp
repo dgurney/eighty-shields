@@ -195,11 +195,11 @@ void set_up(Cpu& c, civ3::Fighter f, bool begin) {
 	civ3::Field<uint32_t>(c.mem, civ3::globals::battle_shown) = civ3::Field<uint32_t>(c.mem, civ3::globals::battle_shown) | 1;
 	a.unknown_1dc() = 1;
 	d.unknown_1dc() = 1;
-	civ3::call_method(c, civ3_animator_start_battle, civ3::globals::tile_effects);
+	civ3::call_method(c, civ3_animator_start_battle, civ3::globals::animator);
 	if (begin && !multiplayer(c))
 		civ3::call_method(c, civ3_main_screen_show_tile, civ3::globals::main_screen,
 		                  {static_cast<uint32_t>(f.defender_x().get()), static_cast<uint32_t>(f.defender_y().get())});
-	civ3::call_method(c, civ3_animator_run, civ3::globals::tile_effects);
+	civ3::call_method(c, civ3_animator_run, civ3::globals::animator);
 }
 
 // The attacker, its place and the directions of a battle.

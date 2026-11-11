@@ -119,11 +119,11 @@ struct Battle {
 		return civ3::direct_at<civ3::random::draw>(c, depth, civ3::the_game(c).random(), limit) & 0xFFFF;
 	}
 
-	void wait(uint32_t ms) { civ3::method_at(c, depth, civ3_animator_wait, civ3::globals::tile_effects, {ms, 0}); }
-	void run() { civ3::method_at(c, depth, civ3_animator_run, civ3::globals::tile_effects); }
-	void start_battle() { civ3::method_at(c, depth, civ3_animator_start_battle, civ3::globals::tile_effects); }
+	void wait(uint32_t ms) { civ3::method_at(c, depth, civ3_animator_wait, civ3::globals::animator, {ms, 0}); }
+	void run() { civ3::method_at(c, depth, civ3_animator_run, civ3::globals::animator); }
+	void start_battle() { civ3::method_at(c, depth, civ3_animator_start_battle, civ3::globals::animator); }
 	void play(const Unit& u, int32_t kind) {
-		civ3::method_at(c, depth, civ3_animator_play_unit, civ3::globals::tile_effects,
+		civ3::method_at(c, depth, civ3_animator_play_unit, civ3::globals::animator,
 		                {u.addr, static_cast<uint32_t>(kind), 0});
 	}
 	void sleep(uint32_t ms) { civ3::import_at(c, depth, civ3::imports::Sleep, {ms}); }

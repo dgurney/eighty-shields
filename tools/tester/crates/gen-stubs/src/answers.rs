@@ -356,7 +356,7 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("find_nearest_city", pointer("the nearest city, or null", true));
     d.insert("player_city_for_message", pointer("a city of the player, or null", true));
     d.insert("main_screen_unit_at", pointer("the unit shown at the tile, or null", true));
-    d.insert("tile_effects_remove", span(-(1 << 0x1f), MOST,
+    d.insert("animator_remove_animation", span(-(1 << 0x1f), MOST,
         "what its vector's erase leaves, an effect or a count of either sign, which one caller keeps in a local"));
     // Records' indices.
     d.insert("city_bombard_building", index("scenario_building_count", "the building destroyed, or none", true));

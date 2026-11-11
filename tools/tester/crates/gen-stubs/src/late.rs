@@ -650,7 +650,7 @@ fn late_0(t: &mut Tables) {
         (0x00649a8b, "operator_new"), (0x00649a80, "operator_delete"),
         (0x0064caf8, "_amsg_exit"),
         (0x0064e3c5, "_heap_init"), (0x0064a10e, "exit"), (0x0064a11f, "_exit"),
-        (0x0064f6f0, "_msize"), (0x0064a531, "sprintf"), (0x004ef9f0, "tile_effects_remove"),
+        (0x0064f6f0, "_msize"), (0x0064a531, "sprintf"), (0x004ef9f0, "animator_remove_animation"),
         (0x005da7d0, "tile_destruct"), (0x005d6500, "map_refresh_tile"),
         (0x004b0e80, "city_recompute_yields_and_happiness"), (0x0057def0, "trade_net_road_changed"),
         (0x004bbc80, "city_stop_working_tile"),

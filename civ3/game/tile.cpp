@@ -15,7 +15,7 @@ CIV3_HAND_WRITTEN(dataio_write);
 CIV3_HAND_WRITTEN(dataio_read);
 CIV3_HAND_WRITTEN(dataio_record_size);
 CIV3_HAND_WRITTEN(tile_base_construct);
-CIV3_RECOMPILED(tile_effects_remove);
+CIV3_RECOMPILED(animator_remove_animation);
 
 namespace {
 
@@ -117,7 +117,7 @@ void reset(Cpu& c, Tile t, int32_t type) {
 	t.city_area() = -1;
 	for (uint32_t k = 0; k < 32; ++k) t.connected_city()[k] = -1;
 	if (const uint32_t effect = t.effect())
-		civ3::call_method(c, civ3_tile_effects_remove, civ3::globals::tile_effects, {effect, 1});
+		civ3::call_method(c, civ3_animator_remove_animation, civ3::globals::animator, {effect, 1});
 	t.effect() = 0;
 	civ3::direct<base::reset>(c, t, type);
 }
@@ -189,7 +189,7 @@ CIV3_THISCALL(tile_read, 1) {
 		offset += r;
 	}
 	if (const uint32_t effect = t.effect())
-		civ3::call_method(c, civ3_tile_effects_remove, civ3::globals::tile_effects, {effect, 1});
+		civ3::call_method(c, civ3_animator_remove_animation, civ3::globals::animator, {effect, 1});
 	t.effect() = 0;
 	if (t.version() >= Tile::current_version && civ3::save_minor(c) < first_minor_without_gap)
 		offset += gap_before_view;

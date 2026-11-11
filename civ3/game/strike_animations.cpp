@@ -52,12 +52,12 @@ void show(Cpu& c, uint32_t depth, int32_t x, int32_t y) {
 	if (!multiplayer(c, depth))
 		civ3::method_at(c, depth, civ3_main_screen_show_tile, civ3::globals::main_screen, {u32(x), u32(y)});
 }
-void run(Cpu& c, uint32_t depth) { civ3::method_at(c, depth, civ3_animator_run, civ3::globals::tile_effects); }
+void run(Cpu& c, uint32_t depth) { civ3::method_at(c, depth, civ3_animator_run, civ3::globals::animator); }
 void wait(Cpu& c, uint32_t depth, uint32_t ms) {
-	if (!multiplayer(c, depth)) civ3::method_at(c, depth, civ3_animator_wait, civ3::globals::tile_effects, {ms, 0});
+	if (!multiplayer(c, depth)) civ3::method_at(c, depth, civ3_animator_wait, civ3::globals::animator, {ms, 0});
 }
 void play(Cpu& c, uint32_t depth, Unit u, uint32_t kind) {
-	civ3::method_at(c, depth, civ3_animator_play_unit, civ3::globals::tile_effects, {u.addr, kind, 0});
+	civ3::method_at(c, depth, civ3_animator_play_unit, civ3::globals::animator, {u.addr, kind, 0});
 }
 // The animation setters add the half-tile after the original's signed
 // division. Keep its shifts in 32 bits, including across a map's seam.
@@ -187,7 +187,7 @@ void animate_cruise_missile(Cpu& c, Unit u, int32_t x, int32_t y) {
 	Field<uint32_t>(c.mem, globals::battle_shown) &= ~1u;
 	if (static_cast<uint8_t>(method_at(c, depth, civ3_animation_has_death, a.addr))) {
 		u.unknown_259() = 1;
-		method_at(c, depth, civ3_animator_forget_unit, globals::tile_effects, {u.addr});
+		method_at(c, depth, civ3_animator_forget_unit, globals::animator, {u.addr});
 	} else {
 		wait(c, depth, 250);
 	}

@@ -104,13 +104,13 @@ constexpr FramePlace frame_places[] = {
 	 "which the strikes' clears (last set to first) leave, are read by no one before an append overwrites them: "
 	 "the vectors' insert (0x0057aff0) reads only [first, last), the readers (animator_start_battle, "
 	 "animator_queue_units, animator_draw_messages, animator_forget_unit, the hand-written animator and strikes) "
-	 "stop at last, and tile_effects_remove's shift (0x004efa66) reads the slot past last only into the last one, "
+	 "stop at last, and animator_remove_animation's shift (0x004efa66) reads the slot past last only into the last one, "
 	 "which its resize then drops"},
 	{0, 0, 0, 0x00a281a4,
-	 "the animator's battle effects (battle_effects, its 0x18ec), up to the storage's end: pointers to the strikes' "
+	 "the animator's battle effects (Animator::battle_effects, battle_effects), up to the storage's end: pointers to the strikes' "
 	 "effects on their stacks, which their clears leave past last; as its animations"},
 	{0, 0, 0, 0x00a281b4,
-	 "the animator's waiting units (battle_units, its 0x18fc), up to the storage's end: as its animations"},
+	 "the animator's battle units (Animator::battle_units, battle_units), up to the storage's end: as its animations"},
 };
 
 } // namespace

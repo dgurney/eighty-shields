@@ -245,7 +245,7 @@ City found_city(rc::Cpu& c, Unit u, gaddr<const char> name, int32_t id) {
 		if (Field<uint8_t>(c.mem, u.addr + unit_byte_38d) && !multiplayer(c, depth)) {
 			Field<uint8_t>(c.mem, globals::battle_animating) = 1;
 			u.unknown_1dc() = 1;
-			method_at(c, depth, civ3_animator_play_unit, globals::tile_effects, {u.addr, kind_found, 0});
+			method_at(c, depth, civ3_animator_play_unit, globals::animator, {u.addr, kind_found, 0});
 			u.unknown_1dc() = 0;
 			Field<uint8_t>(c.mem, globals::battle_animating) = 0;
 		}

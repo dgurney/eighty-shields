@@ -104,6 +104,8 @@ players_relations_11 = { address = 0x00a53074, size = 4 }
 players_relations_12 = { address = 0x00a53078, size = 4 }
 scenario_battle_created_unit = { address = 0x009c728c, size = 4 }
 players_unit_type_counts = { address = 0x00a54488, size = 4 }
+# The animator's vectors of the strikes' units and effects (its 0x18fc and
+# 0x18ec, Animator::battle_units and battle_effects).
 battle_units = { address = 0x00a281b4, size = 16 }
 battle_effects = { address = 0x00a281a4, size = 16 }
 screen_tile_left = { address = 0x009fd570, size = 4 }
@@ -282,7 +284,6 @@ tile_base_vtable = { address = 0x00670690, size = 0x134 }
 str_tile = { address = 0x0072f62c, size = 5 }
 tile_record_version = { address = 0x00caa32c }
 tile_map = { address = 0x00caa830 }
-tile_effects = { address = 0x00a268b8 }
 # The scenario's TERR and TFRM records, which the tile's methods read, and
 # the lists of the colonies, airbases, radar towers
 # and outposts by id, whose objects building_owner asks for their owner.
@@ -958,7 +959,7 @@ city_form_kept_log = { address = 0x007409fc, size = 1 }
 other_window_a = { address = 0x00a38c18 }
 other_window_b = { address = 0x00b450f8 }
 map_city_shown = { address = 0x009cb434 }
-animator = { address = 0x00a268b8 }
+animator = { address = 0x00a268b8, size = 0x1af0 }
 str_editorbldg = { address = 0x00684020, size = 11 }
 city_cursor = { address = 0x00a5247c }
 city_cursor_x = { address = 0x00a52214 }
@@ -1981,8 +1982,7 @@ scenario_rules_choice = { address = 0x009c3524, size = 3 }
 campaign_path = { address = 0x009bb6e8 }
 credits = { address = 0x00a283f0 }
 culture_advisor_state = { address = 0x00a2a7f0 }
-sound_mixer = { address = 0x00caab40 }
-sound_system = { address = 0x00a5008e }
+sound_system = { address = 0x00a5008e, size = 2 }
 sound_opened = { address = 0x00b42610, size = 1 }
 unknown_0074cf90 = { address = 0x007300d8 }
 unknown_00b64a00 = { address = 0x00b421e8 }
@@ -4199,7 +4199,7 @@ recompiled = true
 address = 0x004bbc80
 recompiled = true
 
-[tile_effects_remove]
+[animator_remove_animation]
 address = 0x004ef9f0
 recompiled = true
 

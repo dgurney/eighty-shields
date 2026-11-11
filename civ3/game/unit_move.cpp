@@ -381,7 +381,7 @@ void set_state(rc::Cpu& c, Unit u, int32_t state) {
 			Field<uint8_t>(c.mem, globals::battle_animating) = 1;
 			if (!multiplayer(c, depth))
 				method_at(c, depth, civ3_main_screen_show_tile, globals::main_screen, {u32(u.x()), u32(u.y())});
-			method_at(c, depth, civ3_animator_run, globals::tile_effects);
+			method_at(c, depth, civ3_animator_run, globals::animator);
 			Field<uint8_t>(c.mem, globals::battle_animating) = 0;
 			u.job() = -1;
 			u.state() = no_orders;
@@ -907,14 +907,14 @@ int32_t step(rc::Cpu& c, Unit u, int32_t direction, bool fast, uint32_t unused, 
 			a.unknown_186() = 1;
 			if (!free && !multiplayer(c, depth) &&
 			    static_cast<uint8_t>(method_at(c, depth, civ3_main_screen_show_tile, globals::main_screen, {u32(x), u32(y)})))
-				method_at(c, depth, civ3_animator_run, globals::tile_effects);
+				method_at(c, depth, civ3_animator_run, globals::animator);
 			if (sees(c, depth, screen_player(c), nx, ny)) {
 				if (!sees(c, depth, screen_player(c), x, y)) u.unknown_24f() = 1;
 			} else if (sees(c, depth, screen_player(c), x, y)) {
 				u.unknown_250() = 1;
 			}
 			u.unknown_1dc() = 1;
-			method_at(c, depth, civ3_animator_start_battle, globals::tile_effects);
+			method_at(c, depth, civ3_animator_start_battle, globals::animator);
 			if (!free) {
 				if (!multiplayer(c, depth))
 					method_at(c, depth, civ3_unit_animate_move, u.addr, {u32(x), u32(y), u32(direction), follow, 0});
@@ -957,12 +957,12 @@ int32_t step(rc::Cpu& c, Unit u, int32_t direction, bool fast, uint32_t unused, 
 				}
 				if (start) {
 					Field<uint8_t>(c.mem, globals::battle_animating) = 1;
-					method_at(c, depth, civ3_animator_start_battle, globals::tile_effects);
+					method_at(c, depth, civ3_animator_start_battle, globals::animator);
 					run = true;
 				}
 			}
 			if (run) {
-				method_at(c, depth, civ3_animator_run, globals::tile_effects);
+				method_at(c, depth, civ3_animator_run, globals::animator);
 				Field<uint8_t>(c.mem, globals::battle_animating) = 0;
 			}
 		}

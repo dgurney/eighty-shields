@@ -648,7 +648,7 @@ uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player) 
 		v.unknown_1dc() = 1;
 		v.animation().direction() = static_cast<int32_t>(method_at(
 			c, depth, civ3_map_direction, globals::unit_art, {u32(minus(u.x(), v.x())), u32(minus(u.y(), v.y()))}));
-		method_at(c, depth, civ3_animator_play_unit, globals::tile_effects, {v.addr, u32(kind), 0});
+		method_at(c, depth, civ3_animator_play_unit, globals::animator, {v.addr, u32(kind), 0});
 		v.unknown_1dc() = 0;
 		Field<uint8_t>(c.mem, globals::battle_animating) = 0;
 	};
@@ -792,7 +792,7 @@ uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player) 
 			v.unknown_1dc() = 1;
 			v.animation().direction() = static_cast<int32_t>(method_at(
 				c, depth, civ3_map_direction, globals::unit_art, {u32(minus(u.x(), v.x())), u32(minus(u.y(), v.y()))}));
-			method_at(c, depth, civ3_animator_play_unit, globals::tile_effects, {v.addr, kind_death, 0});
+			method_at(c, depth, civ3_animator_play_unit, globals::animator, {v.addr, kind_death, 0});
 			v.unknown_1dc() = 0;
 			Field<uint8_t>(c.mem, globals::battle_animating) = 0;
 		}

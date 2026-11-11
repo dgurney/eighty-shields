@@ -320,10 +320,10 @@ void bombard_tile(rc::Cpu& c, Fighter f, Unit u, int32_t direction, int32_t x, i
 		if (!multiplayer(c))
 			call_method(c, civ3_main_screen_show_tile, globals::main_screen,
 			            {static_cast<uint32_t>(x), static_cast<uint32_t>(y)});
-		call_method(c, civ3_animator_start_battle, globals::tile_effects);
+		call_method(c, civ3_animator_start_battle, globals::animator);
 		if (!multiplayer(c)) {
-			call_method(c, civ3_animator_run, globals::tile_effects);
-			call_method(c, civ3_animator_wait, globals::tile_effects, {start_pause, 0});
+			call_method(c, civ3_animator_run, globals::animator);
+			call_method(c, civ3_animator_wait, globals::animator, {start_pause, 0});
 		}
 	}
 	// A ship in a city defends at half the odds, (chance + 1) * 0.5 as the
@@ -337,7 +337,7 @@ void bombard_tile(rc::Cpu& c, Fighter f, Unit u, int32_t direction, int32_t x, i
 		d.damage() = damage < 0 ? 0 : damage;
 		hit = true;
 		animate(c, u, x, y, true);
-		if (shows && !multiplayer(c)) call_method(c, civ3_animator_wait, globals::tile_effects, {hit_pause, 0});
+		if (shows && !multiplayer(c)) call_method(c, civ3_animator_wait, globals::animator, {hit_pause, 0});
 		const int32_t left = plus(direct<units::max_hit_points>(c, d), -d.damage());
 		if (left == 1) {
 			aggression(c, u.owner(), d.owner());
@@ -357,7 +357,7 @@ void bombard_tile(rc::Cpu& c, Fighter f, Unit u, int32_t direction, int32_t x, i
 			if (multiplayer(c))
 				mp::queue_animation(c, d.id(), death_animation, u.owner(), call_import(c, imports::timeGetTime));
 			else
-				call_method(c, civ3_animator_play_unit, globals::tile_effects, {d.addr, death_animation, 0});
+				call_method(c, civ3_animator_play_unit, globals::animator, {d.addr, death_animation, 0});
 		}
 		direct<units::score_kill>(c, u, d, false);
 		if (multiplayer(c))
@@ -408,8 +408,8 @@ void missile_bombard(rc::Cpu& c, Fighter f, Unit u, int32_t direction) {
 			rc::wr8(c.mem, globals::battle_animating, 1);
 			if (!multiplayer(c))
 				call_method(c, civ3_main_screen_show_tile, globals::main_screen, {static_cast<uint32_t>(x), static_cast<uint32_t>(y)});
-			call_method(c, civ3_animator_start_battle, globals::tile_effects);
-			call_method(c, civ3_animator_run, globals::tile_effects);
+			call_method(c, civ3_animator_start_battle, globals::animator);
+			call_method(c, civ3_animator_run, globals::animator);
 		}
 		// odds always returns 1..1023: the original's separate zero-odds
 		// removal path cannot run.
@@ -417,14 +417,14 @@ void missile_bombard(rc::Cpu& c, Fighter f, Unit u, int32_t direction) {
 		for (int32_t round = 0; round < type_of(c, u).rate_of_fire(); ++round) {
 			if (!wins(c, chance)) continue;
 			if (shows) {
-				call_method(c, civ3_animator_run, globals::tile_effects);
-				if (!multiplayer(c)) call_method(c, civ3_animator_wait, globals::tile_effects, {start_pause, 0});
+				call_method(c, civ3_animator_run, globals::animator);
+				if (!multiplayer(c)) call_method(c, civ3_animator_wait, globals::animator, {start_pause, 0});
 			}
 			const int32_t damage = plus(d.damage(), 1);
 			d.damage() = damage < 0 ? 0 : damage;
 			hit = true;
 			if (!multiplayer(c)) animate(c, u, x, y, true);
-			if (shows && !multiplayer(c)) call_method(c, civ3_animator_wait, globals::tile_effects, {200, 0});
+			if (shows && !multiplayer(c)) call_method(c, civ3_animator_wait, globals::animator, {200, 0});
 			if (plus(direct<units::max_hit_points>(c, d), -d.damage()) <= 0) {
 				aggression(c, u.owner(), d.owner());
 				killed = true;
@@ -436,7 +436,7 @@ void missile_bombard(rc::Cpu& c, Fighter f, Unit u, int32_t direction) {
 				if (multiplayer(c))
 					mp::queue_animation(c, d.id(), death_animation, u.owner(), call_import(c, imports::timeGetTime));
 				else
-					call_method(c, civ3_animator_play_unit, globals::tile_effects, {d.addr, death_animation, 0});
+					call_method(c, civ3_animator_play_unit, globals::animator, {d.addr, death_animation, 0});
 			}
 			if (multiplayer(c))
 				call_method(c, civ3_mp_despawn, globals::mp_object,

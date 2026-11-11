@@ -101,7 +101,7 @@ void score_kill(Cpu& c, Unit u, Unit loser, bool advancing) {
 					if (u.animation().unknown_111() &&
 					    (call_method(c, civ3_game_preferences_for, globals::game, {u32(type_of(c, u.type()).unit_class())}) & 0x400) &&
 					    type_of(c, u.type()).unit_class() != UnitType::air) {
-						call_method(c, civ3_animator_play_unit, globals::tile_effects, {u.addr, 9, 0});
+						call_method(c, civ3_animator_play_unit, globals::animator, {u.addr, 9, 0});
 					}
 				}
 			} else if (host(c)) {

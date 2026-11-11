@@ -248,15 +248,15 @@ void animator_reset(rc::Cpu& c, Animator self) {
 		unit.animation().unknown_12c() = 0;
 		call_method(c, civ3_animator_forget_unit, self.addr, {unit.addr});
 	}
-	const biq::IntVector waiting = self.waiting();
+	const biq::IntVector units = self.battle_units();
 	// The vector's size as the original takes it: the bytes shifted as a
 	// signed count, compared unsigned.
 	const auto size = [](const biq::IntVector& v) {
 		return u32(static_cast<int32_t>(v.last().get() - v.first().get()) >> 2);
 	};
-	for (uint32_t k = 0; waiting.first() && k < size(waiting); ++k)
-		Unit(c.mem, u32(waiting.first()[k])).unknown_24e() = 0;
-	waiting.last() = waiting.first();
+	for (uint32_t k = 0; units.first() && k < size(units); ++k)
+		Unit(c.mem, u32(units.first()[k])).unknown_24e() = 0;
+	units.last() = units.first();
 	self.animations().last() = self.animations().first();
 	self.unknown_180c() = 0;
 	self.timer_count() = 0;

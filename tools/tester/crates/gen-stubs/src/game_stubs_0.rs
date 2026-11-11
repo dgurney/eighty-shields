@@ -61,7 +61,7 @@ fn game_stubs_0_0(t: &mut Tables) {
         &l(&["ret"])])).game());
     // The tiles' animated effects' list (civ3/game/tile.cpp): removing one,
     // which the call log has with the list and its arguments.
-    t.game("tile_effects_remove", g(2, rl(&["ret 8"])).this().game());
+    t.game("animator_remove_animation", g(2, rl(&["ret 8"])).this().game());
     // What the tiles' methods call (civ3/game/tile_methods.cpp): the tile's
     // destructor, the map's redraw of a tile and a city's recomputation of
     // its yields and happiness, which work on the game's lists and map, and

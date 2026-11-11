@@ -177,7 +177,7 @@ void text_param(Cpu& c, uint32_t depth, uint32_t text) {
 // The death's animation, played with the battle's flag set.
 void play_death(Cpu& c, uint32_t depth, const Unit& u) {
 	Field<uint8_t>(c.mem, civ3::globals::battle_animating) = 1;
-	civ3::method_at(c, depth, civ3_animator_play_unit, civ3::globals::tile_effects, {u.addr, kind_death, 0});
+	civ3::method_at(c, depth, civ3_animator_play_unit, civ3::globals::animator, {u.addr, kind_death, 0});
 	Field<uint8_t>(c.mem, civ3::globals::battle_animating) = 0;
 }
 // The network game's queue of the unit's death.
@@ -549,7 +549,7 @@ void despawn(rc::Cpu& c, Unit u, int32_t killer, bool count_loss, bool lose_airc
 	};
 	if (!quiet && is_king && (game.flags() & king_games)) replay(replay_king, u32(u.owner()), name_of(c, u));
 	if (u.unknown_5d()) {
-		method_at(c, depth, civ3_animator_drop_unit, globals::tile_effects, {u.addr});
+		method_at(c, depth, civ3_animator_drop_unit, globals::animator, {u.addr});
 		u.unknown_5d() = 0;
 	}
 	if (u.group_move()) method_at(c, depth, civ3_unit_leave_group, u.addr);
@@ -591,7 +591,7 @@ void despawn(rc::Cpu& c, Unit u, int32_t killer, bool count_loss, bool lose_airc
 			method_at(c, depth, civ3_player_spawn_at_capital, player_of(c, race).addr, {u32(u.type())});
 		}
 	}
-	method_at(c, depth, civ3_animator_forget_unit, globals::tile_effects, {u.addr});
+	method_at(c, depth, civ3_animator_forget_unit, globals::animator, {u.addr});
 	u.damage() = at_least_0(direct_at<max_hit_points>(c, depth, u));
 	method_at(c, depth, civ3_unit_set_escortee, u.addr, {none});
 	// A kill's score in the games that count them: a tenth of its cost
@@ -643,7 +643,7 @@ void despawn(rc::Cpu& c, Unit u, int32_t killer, bool count_loss, bool lose_airc
 			armies = static_cast<int16_t>(at_least_0(int32_t{armies} - 1));
 		}
 	}
-	method_at(c, depth, civ3_animator_forget_unit, globals::tile_effects, {u.addr});
+	method_at(c, depth, civ3_animator_forget_unit, globals::animator, {u.addr});
 	method_at(c, depth, civ3_unit_animation_release, globals::unit_art, {u.animation().addr});
 	u.unknown_1dc() = 0;
 	if (units.slots().get() && id >= 0 && id <= units.last() && units.slots()[u32(id)].item()) {

@@ -456,7 +456,7 @@ void people_turns(rc::Cpu& c) {
 		const uint32_t popup = call_at(c, depth, civ3_get_popup_form);
 		hide_windows();
 		method_at(c, depth, civ3_message_log_reset, globals::message_log, {0});
-		method_at(c, depth, civ3_tile_effects_clear, globals::tile_effects);
+		method_at(c, depth, civ3_tile_effects_clear, globals::animator);
 		const uint32_t own = player(screen).password().addr;
 		if (game.turn() == 0 && same(c, own, globals::str_none)) {
 			enter_password(popup);

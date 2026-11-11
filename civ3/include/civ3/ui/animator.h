@@ -19,8 +19,8 @@ struct AnimatorLayout {
 	uint32_t messages[0x32];           // 0x1810, the map's messages being shown, `message_count` of them
 	int32_t message_count;             // 0x18d8
 	embed<biq::IntVector> animations;  // 0x18dc, a std::vector of the animations
-	uint8_t pad1[0x18fc - 0x18ec];
-	embed<biq::IntVector> waiting;     // 0x18fc, a std::vector of units, whose unknown_24e a load clears [guess: what waits for their moves]
+	embed<biq::IntVector> battle_effects; // 0x18ec, a std::vector of a strike's effects, on its stack while it shows them
+	embed<biq::IntVector> battle_units; // 0x18fc, a std::vector of a strike's units, whose unknown_24e a load clears
 	uint8_t redraw;                    // 0x190c, the map to be drawn anew
 	uint8_t redraw_changed;            // 0x190d, the changed tiles to be drawn [guess]
 	uint8_t keep_cursor;               // 0x190e
@@ -46,7 +46,8 @@ static_assert(offsetof(AnimatorLayout, unknown_180c) == 0x180c);
 static_assert(offsetof(AnimatorLayout, messages) == 0x1810);
 static_assert(offsetof(AnimatorLayout, message_count) == 0x18d8);
 static_assert(offsetof(AnimatorLayout, animations) == 0x18dc);
-static_assert(offsetof(AnimatorLayout, waiting) == 0x18fc);
+static_assert(offsetof(AnimatorLayout, battle_effects) == 0x18ec);
+static_assert(offsetof(AnimatorLayout, battle_units) == 0x18fc);
 static_assert(offsetof(AnimatorLayout, redraw) == 0x190c);
 static_assert(offsetof(AnimatorLayout, unknown_1910) == 0x1910);
 static_assert(offsetof(AnimatorLayout, unknown_1914) == 0x1914);
@@ -59,7 +60,7 @@ static_assert(offsetof(AnimatorLayout, now) == 0x1ae8);
 
 struct Animator : View<Animator, AnimatorLayout> {
 	using View::View;
-	CIV3_FIELDS(frequency, timers, timer_count, unknown_180c, messages, message_count, animations, waiting, redraw,
+	CIV3_FIELDS(frequency, timers, timer_count, unknown_180c, messages, message_count, animations, battle_effects, battle_units, redraw,
 	            redraw_changed, keep_cursor, present_all, unknown_1910, unknown_1914, running, shaking, views, dirty,
 	            center_x, center_y, last, now)
 };
@@ -77,8 +78,8 @@ namespace ui {
 // count, time and rectangle kept.
 void animator_update(rc::Cpu& c, Animator self);
 // The animator emptied at a load (0x004eea00): its units let go of
-// (animator_forget_unit) and the vectors of its animations and waiting units
-// emptied, the waiting units' unknown_24e cleared first; nothing to draw, no
+// (animator_forget_unit) and the vectors of its animations and battle units
+// emptied, the battle units' unknown_24e cleared first; nothing to draw, no
 // messages, no moves, and an empty rectangle.
 void animator_reset(rc::Cpu& c, Animator self);
 

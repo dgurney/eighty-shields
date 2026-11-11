@@ -116,7 +116,7 @@ uint32_t ticks(Cpu& c) { return civ3::call_import(c, civ3::imports::timeGetTime)
 // fortify animation first where it has one and is not fortified, then its
 // attack, played here or sent to the other players of a network game.
 void animate(Cpu& c, civ3::Fighter f, const Unit& by, const Unit& u, int32_t to_x, int32_t to_y, int32_t facing) {
-	const uint32_t effects = civ3::globals::tile_effects;
+	const uint32_t effects = civ3::globals::animator;
 	if (!multiplayer(c))
 		civ3::method_at(c, depth, civ3_main_screen_show_tile, civ3::globals::main_screen,
 		                {static_cast<uint32_t>(to_x), static_cast<uint32_t>(to_y)});

@@ -357,7 +357,7 @@ void airdrop_passengers(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	if (static_cast<uint8_t>(method_at(c, depth, civ3_main_screen_watches_unit_at, globals::main_screen,
 	                                  {u32(x), u32(y), u.addr})) &&
 	    !multiplayer(c, depth))
-		method_at(c, depth, civ3_animator_wait, globals::tile_effects, {drop_pause, 0});
+		method_at(c, depth, civ3_animator_wait, globals::animator, {drop_pause, 0});
 	u.moves_used() = plus(u.moves_used(), road_rate(c));
 }
 
