@@ -91,16 +91,24 @@ constexpr FramePlace frame_places[] = {
 	 "grid's reset frees the items before the next adds"},
 	{0x00666408, 0x578, 4, 0,
 	 "a game popup's script text (Popup::script_text), its caller's text that popup_read_script keeps: nothing reads "
-	 "it (hand-written code only writes it, and the exe's recompiled readers of a field at 0x578 are of other "
-	 "classes)"},
+	 "it. Hand-written code only writes it, and each of the exe's 56 recompiled reads of a field at 0x578 is of "
+	 "another class's object: methods of the classes whose vtables are 0x0066ba10 (the credits), 0x0066b570 (the "
+	 "message log), 0x0066c418 (the era splash), 0x0066d380, 0x0066fe08 (the wonder movie) and 0x00670390 (the "
+	 "world setup), each in that vtable alone or called on its object, and the demographics, the palace view, the "
+	 "main screen's interface and the victory screen"},
 	{0, 0, 0, 0x00a28194,
-	 "the animator's animations (Animator::animations, civ3/include/civ3/ui/animator.h), up to the storage's end: "
-	 "the animations of a strike are on its stack, and animator_queue_units (0x004efb70) appends pointers to them; "
-	 "those left in the vector are read only through, by the animator's recompiled code, as the stack's bytes, which "
-	 "the stack audit's poison runs cover (docs/re/stack.md, \"What the reads change\"), and the vector's code reads "
-	 "nothing past its last, which an append writes before it moves"},
+	 "the animator's animations (Animator::animations, civ3/include/civ3/ui/animator.h), up to the storage's end. "
+	 "The animations of a strike are on its stack, and animator_queue_units (0x004efb70) appends pointers to them; "
+	 "those left in [first, last) are read only through, by the animator's recompiled code, as the stack's bytes, "
+	 "which the stack audit's poison runs cover (docs/re/stack.md, \"What the reads change\"). Those past last, "
+	 "which the strikes' clears (last set to first) leave, are read by no one before an append overwrites them: "
+	 "the vectors' insert (0x0057aff0) reads only [first, last), the readers (animator_start_battle, "
+	 "animator_queue_units, animator_draw_messages, animator_forget_unit, the hand-written animator and strikes) "
+	 "stop at last, and tile_effects_remove's shift (0x004efa66) reads the slot past last only into the last one, "
+	 "which its resize then drops"},
 	{0, 0, 0, 0x00a281a4,
-	 "the animator's battle effects (battle_effects, its 0x18ec), up to the storage's end: as its animations"},
+	 "the animator's battle effects (battle_effects, its 0x18ec), up to the storage's end: pointers to the strikes' "
+	 "effects on their stacks, which their clears leave past last; as its animations"},
 	{0, 0, 0, 0x00a281b4,
 	 "the animator's waiting units (battle_units, its 0x18fc), up to the storage's end: as its animations"},
 };
