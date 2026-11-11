@@ -11,8 +11,12 @@
 //! - menu-memory: the memory a menu is constructed in;
 //! - menu-id: an id of the menu's items, the first's or last's, or one no item has (also -1,
 //!   which a free slot has);
-//! - menu-index: an index of the menu's slots in use, -1 or one past them;
-//! - menu-icon: an icon's sprite (its size before cutting at +0x10 and +0x14), or none;
+//! - menu-index: an index of the menu's slots in use (0 for a menu of none), as hide's and
+//!   show's callers pass them: context_menu_split (0x004d7af0) and its scroll (0x004d7bf0) take
+//!   the items of a menu of more than 22 from the first, below the count, never -1;
+//! - menu-icon: an icon's sprite (its size before cutting at +0x10 and +0x14), never none:
+//!   set_state's callers pass an icon (add_item only when it has one, the main screen's menu
+//!   bar and context_menu_split's arrows a sprite of theirs);
 //! - menu-color: a colour of add_item_and_set_color's callers;
 //! - menu-owner: the window a menu is made for, or none;
 //! - menu-delete-flags: a deleting destructor's flags (bit 0: free it);
@@ -309,17 +313,18 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "menu-index" => {
             let used = keys(cx).used;
             let e = edge_or_randrange(cx, edge, 4);
-            if e == 0 && used != 0 {
-                return int(cx.rng.randrange_to(used));
+            if used == 0 {
+                return int(0);
             }
-            if e == 1 && used != 0 {
-                return int(used - 1);
-            }
-            int(if e == 2 { M32 } else { used } & M32)
+            int(match e {
+                1 => used - 1,
+                2 => 0,
+                _ => cx.rng.randrange_to(used),
+            })
         }
         "menu-icon" => {
-            let e = edge_or_randrange(cx, edge, 3);
-            int(if e == 0 { 0 } else { icon(cx)? })
+            edge_or_randrange(cx, edge, 3);
+            int(icon(cx)?)
         }
         "menu-color" => int(edge_or_choice(cx, edge, &COLORS)),
         "menu-owner" => {

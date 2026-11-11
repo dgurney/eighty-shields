@@ -1074,7 +1074,14 @@ functions and sites of the game's exe.
   Exit (`exit`), and the diplomacy screen's table: its lists, the amounts of
   gold, the deals that run and each kind of item traded, counter-offers and
   insults (`trade`), the peace a winning AI grants (`terms`), contacts and
-  Workers (`labor`) and a locked alliance (`locked`). It hashes the game's autosaves too, the saves made through the
+  Workers (`labor`) and a locked alliance (`locked`), and the city
+  screen's controls, its production menu, queue and units, the governor's
+  dialog and a turn it acts in (`cityscreen`) and the City View of each
+  culture's art, sizes and terrains (`cityscreen`, `cityviewrom`,
+  `cityviewamr`, `cityvieweur`), each culture's in each era (`cityviewanc`,
+  `cityviewmid`, `cityviewind`, `cityviewmod`) and the palaces, coastal
+  fortress and small desert city that those leave out (`cityviewfort`,
+  `cityviewspy`). It hashes the game's autosaves too, the saves made through the
   Save dialog, and the Hall of Fame's high
   scores and the campaigns' record that a session leaves, from empty files that hide
   the install's. The sessions are defined in `tools/tests/golden-sessions.txt`;

@@ -807,6 +807,41 @@ lo = -32768
 hi = 32767
 why = "16 bits a part: a part finished adds 1 with no cap (civ3/game/city_production.cpp), its loss sets 0 (civ3/game/city_capture.cpp), and the player's record copies them from a saved game unchecked (civ3/game/player.cpp)"
 
+["context_menu_hide:s0"]
+lo = 0
+hi = 255
+why = "an item's index: context_menu_split (0x004d7af0) hides those of the production menu (0x004e79b0) and the map's unit menu (0x004e8850) from the count less one down, and its scroll (0x004d7bf0) the first shown, below the menu's count, which add_item keeps within its 0x100 slots (civ3/ui/context_menu.cpp)"
+
+["context_menu_show:s0"]
+lo = 0
+hi = 255
+why = "an item's index: context_menu_split's scroll (0x004d7bf0) shows the first one hidden or the one before the first shown, of the production menu (0x004e79b0) and the map's unit menu (0x004e8850), below the menu's count, which add_item keeps within its 0x100 slots (civ3/ui/context_menu.cpp)"
+
+["context_menu_measure_item:s0"]
+lo = 0
+hi = 255
+why = "a slot of the menu's 0x100: check and set_state measure the slot they found (civ3/ui/context_menu_items.cpp), below the count that add_item keeps within them"
+
+["kind:domestic-x"]
+lo = 0
+hi = 1023
+why = "the mouse's x on the screen, which the window's mouse messages give within it: the tests' screen is 1024 wide"
+
+["kind:domestic-y"]
+lo = 0
+hi = 767
+why = "the mouse's y on the screen, which the window's mouse messages give within it: the tests' screen is 768 high"
+
+["players[].improvements_ordered[]|"]
+lo = -32768
+hi = 32767
+why = "16 bits an improvement: the cities' orders of it, which a city's change of order takes 1 from for the old and adds 1 to for the new (city_set_production, 0x004afab0) and its razing takes 1 from (city_raze, 0x004aecc0, civ3/game/city_raze.cpp), with no floor or cap, and the player's record copies from a saved game unchecked (civ3/game/player.cpp)"
+
+["players[].units_ordered[]|"]
+lo = -32768
+hi = 32767
+why = "16 bits a unit type: the cities' orders of it, which a city's change of order takes 1 from for the old and adds 1 to for the new (city_set_production, 0x004afab0) and its razing takes 1 from (city_raze, 0x004aecc0, civ3/game/city_raze.cpp), with no floor or cap, and the player's record copies from a saved game unchecked (civ3/game/player.cpp)"
+
 ["scenario|rules.spaceship_part_count"]
 lo = 0
 hi = 100

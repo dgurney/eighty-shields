@@ -395,6 +395,42 @@
 #   out of the screen is the war that the alliance forbids (the Military
 #   Advisor's refusal, four times), and signed again; Japan, the enemy,
 #   refuses the envoy.
+# - cityscreen: saves/xerxes_espionage.SAV (#315): the city screen's
+#   controls. The map's production menu; a citizen's right-click menu in the
+#   domestic advisor (Draft Citizen); on the city screen the citizens
+#   hovered and clicked, a specialist right-clicked, a worked tile toggled;
+#   the garrison's units upgraded, activated and disbanded; the production
+#   list's queue added to, taken off, kept, cleared and set again, the list
+#   scrolled every way, an order chosen, hurried and a citizen drafted; an
+#   improvement sold; the next and previous city; the City View, a
+#   building's tip and its Civilopedia entry; the governor's dialog from the
+#   city screen and from the map's right-click menu, its settings for one
+#   city, all and the continent's, never and often and the default for new
+#   cities; then the turn ends, in which the governor chooses production.
+# - cityviewrom, cityviewamr, cityvieweur: saves/rome_city_wonders.SAV,
+#   saves/idle_workers_gog.SAV and saves/celts_un_vote.SAV (#315): the City
+#   View in the art of the other cultures than cityscreen's (MEA): Rome's,
+#   the Iroquois' and the Celts'; of small, medium and large cities on
+#   grassland, plains, desert and tundra, by rivers and on the coast, with
+#   walls, harbours and wonders, and in the Iroquois' a wonder's and an
+#   improvement's tips and Civilopedia entries.
+# - cityviewanc, cityviewmid, cityviewind, cityviewmod:
+#   saves/persia_cultures_ancient.SAV, _middle_ages, _industrial and _modern
+#   (#315): one game whose five civilizations, one of each culture group,
+#   are in each save in the Ancient, Middle, Industrial and Modern era. The
+#   City View, whose art is the owner's culture's and era's, of the nine
+#   Persian cities (MEA: tundra, plains, desert and grassland, small to
+#   large, by rivers, flood plains, lakes and the sea, with harbours,
+#   aqueducts, airports, power plants, walls and wonders) and of the
+#   Chinese (FEA), Roman (ROM), German (EUR) and Aztec (AMR) capitals,
+#   which a Diplomatic investigation opens.
+# - cityviewfort: saves/hiewatha_close_to_score_win.SAV (#315): the City
+#   View of a small desert city, a coastal fortress and an intelligence
+#   agency, which no other session's views have.
+# - cityviewspy: saves/xerxes_espionage.SAV (#315): the Japanese (FEA) and
+#   Greek (ROM) palaces, in the City Views of Kyoto and Athens that an
+#   embassy and investigations open; the era saves' Chinese and Roman
+#   capitals have none built.
 
 # Main menu -> Load Game -> OK (on the preselected save) -> dismiss the
 # summary, then end the turn and sample the state while the AI moves. The
@@ -1396,3 +1432,115 @@ locked += $(at 400 647);hash$(at 400 542);hash
 # Japan, the alliance's enemy, refuses the envoy
 locked += $(at 1001 665)$(at 300 251);key RETURN;wait idle;hash;key RETURN;wait idle;hash;quit
 session locked 9 autosaves=0 save=saves/pacific_victory_points.SAV script=$locked
+# The city screen of Pasargadae (its menu's Zoom at 580 521; #315), the
+# production list at 815..1024 x 210..480, its scroll bar at 1006, the queue
+# above it from 168, the garrison's units from 300 742, the citizens' heads
+# from 190 455, the improvements from 55 538; the eye (City View) at 905 40,
+# the governor at 850 532, hurry at 873 532, draft at 895 532, the previous
+# and next city at 385 and 628 52, close at 975 40. The City View closes by
+# 988 33; the governor's dialog has its General and Production tabs at 210
+# and 296 134, a row's choice at 455 and its scope at 715 (y from 186, by
+# 30, a list's entries 41 below and by 20), New Cities at 210 662 and OK at
+# 802 683.
+# The map's production menu (Shift and a right click on Pasargadae), its
+# More Choices and a Destroyer, whose switch the advisor confirms.
+cityscreen = $load;hash
+cityscreen += ;keydown shift;click 505 385 right;wait idle;keyup shift;hash$(at 640 750);hash$(at 600 430);hash;key RETURN;wait idle;hash
+# The domestic advisor: a citizen's right-click menu (city_citizen_right_click),
+# Draft Citizen.
+cityscreen += ;key F1;wait idle$(right 790 412);hash$(at 840 422);hash;key ESCAPE;wait idle
+# The city screen: a citizen hovered and clicked (a worker made an
+# entertainer), the specialist clicked (another kind) and right-clicked (its
+# Civilopedia entry), and a tile worked taken off and back.
+cityscreen += $(right 505 385)$(at 580 521);hash
+cityscreen += ;move 190 455;wait idle;hash$(at 190 455);hash$(at 783 455);hash$(right 783 455);hash;key ESCAPE;wait idle$(at 705 352);hash$(at 705 352);hash
+# The garrison: an Infantry upgraded to Mech Infantry (Yes), a fortified one
+# activated, a Bomber disbanded (Yes).
+cityscreen += $(right 410 742)$(at 480 758);hash;key RETURN;wait idle;hash$(right 300 742)$(at 340 751);hash
+cityscreen += $(right 330 742)$(at 350 758);hash;key RETURN;wait idle;hash
+# The production list: two Explorers queued with Shift, the first taken off
+# by a click, the second's right click (its Civilopedia entry); Delete takes
+# the queue's selected order off, Shift+Q keeps the queue, Shift+Delete
+# clears it and Q sets it again; the list scrolled by its track, the wheel
+# and its thumb dragged, and down by its arrow.
+cityscreen += $(at 960 555);keydown shift$(at 890 297)$(at 890 297);keyup shift;hash$(at 862 168);hash$(right 862 168);hash
+cityscreen += ;key ESCAPE;wait idle;key DELETE;wait idle;hash;key shift+q;wait idle;key shift+DELETE;wait idle;hash;key q;wait idle;hash
+cityscreen += $(at 1006 470);move 900 350;wait idle;wheel -3;wait idle;hash;mouse down 1006 230;wait idle;move 1006 330;wait idle;mouse up 1006 330;wait idle;hash
+cityscreen += $(at 1006 400)$(at 1006 400);hash
+# A Battleship chosen, hurried (citizens' lives, Yes), a citizen drafted;
+# the Barracks sold through its menu (Yes); the next city and back.
+cityscreen += $(at 890 352);hash$(at 873 532);hash;key RETURN;wait idle;hash$(at 895 532);hash
+cityscreen += $(right 55 538);hash$(at 80 548);hash;key RETURN;wait idle;hash$(at 628 52);hash$(at 385 52);hash
+# The City View (MEA, grassland, large, coast, harbour, walls, the
+# Colossus): the Colosseum's tip, its Civilopedia entry by a click and by a
+# right click.
+cityscreen += $(at 905 40);hash;move 280 465;wait idle;hash$(at 280 465);hash;key ESCAPE;wait idle$(right 280 465);hash
+cityscreen += ;key ESCAPE;wait idle;hash$(at 988 33);hash
+# The governor from the city screen: citizen moods Yes, food Yes in all
+# cities, production managed; on Production settlers and workers never,
+# naval units never, air units often in all cities, wealth often, as the
+# default for new cities; OK, and the screen closed.
+cityscreen += $(at 850 532);hash$(at 455 186);hash$(at 400 227)$(at 715 216);hash$(at 660 256)$(at 455 216)$(at 400 257)
+cityscreen += $(at 455 306)$(at 400 347);hash$(at 296 134);hash$(at 455 336);hash$(at 400 358)$(at 455 366)$(at 400 427)
+cityscreen += $(at 715 366)$(at 660 406)$(at 455 516)$(at 400 577)$(at 210 662);hash$(at 802 683);hash$(at 975 40)
+# The governor from Persepolis' right-click menu: production emphasized in
+# the continent's cities, commerce; a list opened and closed by a click
+# beside it, a key, and Return for OK. The turn ends, in which the governor
+# chooses the cities' production (Return takes it), into 2047 AD.
+cityscreen += $(right 378 186)$(at 450 501);hash$(at 455 246)$(at 400 287)$(at 715 246)$(at 660 296)$(at 455 336)$(at 400 377);hash
+cityscreen += $(at 455 366)$(at 600 640);hash;key a;wait idle;key RETURN;wait idle;hash;key shift+RETURN;wait idle$(returns 13);hash;quit
+session cityscreen 56 save=saves/xerxes_espionage.SAV script=$cityscreen
+# A City View from the city screen (the domestic advisor's first city, a
+# click on its name) and the next n cities' screens.
+view = $(at 905 40);hash$(at 988 33)
+def next n = $n*{$(at 628 52)}
+# Rome's (ROM): Brundisium (desert, medium, by a river, the Great
+# Library), Caesaraugusta (grassland, medium), Jerusalem and Caesarea (small,
+# on the coast, Sun Tzu's and the Great Wall, the second on plains), Veii
+# (large, the Oracle) and Neapolis (small, by a river, walls).
+cityviewrom = $load;key F1;wait idle$(at 142 325);hash$view$(next 2)$view$(next 1)$view$(next 1)$view$(next 3)$view$(next 1)$view
+cityviewrom += ;key ESCAPE;wait idle;hash;quit
+session cityviewrom 8 autosaves=0 save=saves/rome_city_wonders.SAV script=$cityviewrom
+# The Iroquois' (AMR, the Renaissance's art): Akwesasne (plains, medium,
+# walls), Caughnawaga and Oka (tundra, small, on the coast, the first with a
+# harbour, the second walled), Lisbon and Niagara Falls (grassland, medium,
+# harbours, the Oracle and the Great Lighthouse): the tips of the
+# Lighthouse, a wonder, and of the Harbour, an improvement, and their
+# Civilopedia entries by a click and a right click.
+cityviewamr = $load;key F1;wait idle$(at 142 325);hash$view$(next 3)$view$(next 1)$view$(next 2)$view$(next 3)
+cityviewamr += $(at 905 40);hash;move 912 310;wait idle;hash;move 700 465;wait idle;hash$(at 912 310);hash;key ESCAPE;wait idle
+cityviewamr += $(right 700 465);hash;key ESCAPE;wait idle$(at 988 33);key ESCAPE;wait idle;hash;quit
+session cityviewamr 11 autosaves=0 save=saves/idle_workers_gog.SAV script=$cityviewamr
+# The Celts' (EUR): large cities by rivers on grassland and desert, a
+# medium one on tundra and a large one on desert, on the coast with
+# harbours, and the capital, with its palace and the Apollo Program.
+cityvieweur = $load;key F1;wait idle$(at 142 325);hash$view$(next 1)$view$(next 3)$view$(next 11)$view$(next 8)$view
+cityvieweur += ;key ESCAPE;wait idle;hash;quit
+session cityvieweur 7 autosaves=0 save=saves/celts_un_vote.SAV script=$cityvieweur
+# Each era's City View (#315): the nine Persian cities from the domestic
+# advisor's first (Antioch) on, then the four rivals' capitals that a
+# Diplomatic investigation (the espionage screen's Investigate City, Safely,
+# Execute) opens, each civilization's row 58 below the last from 117.
+def investigate y = ;click 200 $y;wait idle;click 413 119;wait idle;click 413 205;wait idle;click 840 118;wait idle;click 740 602;wait idle;click 740 652;wait idle;key RETURN;wait idle
+nextviews = 8*{$(next 1)$view}
+cityviewera = $load;key F1;wait idle$(at 142 325);hash$view$nextviews;key ESCAPE;wait idle;key ESCAPE;wait idle;key shift+e;wait idle
+for civ in 117 175 233 291: cityviewera += $(investigate $civ)$view;key ESCAPE;wait idle
+cityviewera += ;click 996 740;wait idle;hash;quit
+session cityviewanc 15 autosaves=0 save=saves/persia_cultures_ancient.SAV script=$cityviewera
+session cityviewmid 15 autosaves=0 save=saves/persia_cultures_middle_ages.SAV script=$cityviewera
+session cityviewind 15 autosaves=0 save=saves/persia_cultures_industrial.SAV script=$cityviewera
+session cityviewmod 15 autosaves=0 save=saves/persia_cultures_modern.SAV script=$cityviewera
+# What the eras' sessions leave undrawn (#315): the Iroquois' Edfu (desert,
+# small), Lisbon (a coastal fortress) and Salamanca (an intelligence
+# agency), the domestic advisor's list scrolled down by its arrow (one row
+# a click, nine rows shown); the Japanese and Greek palaces, in Kyoto (an
+# embassy, then the investigation) and Athens.
+def down n = $n*{$(at 964 688)}
+cityviewfort = $load;key F1;wait idle$(down 12)$(at 128 325)$view;key ESCAPE;wait idle$(down 14)$(at 128 325)$view
+cityviewfort += ;key ESCAPE;wait idle$(down 13)$(at 128 415)$view;key ESCAPE;wait idle;key ESCAPE;wait idle;hash;quit
+session cityviewfort 4 autosaves=0 save=saves/hiewatha_close_to_score_win.SAV script=$cityviewfort
+cityviewspy = $load;key shift+e;wait idle;click 200 291;wait idle;click 413 119;wait idle;click 413 173;wait idle
+cityviewspy += ;click 840 118;wait idle;click 740 602;wait idle;click 740 652;wait idle;key RETURN;wait idle;key ESCAPE;wait idle
+for civ in 291 233: cityviewspy += $(investigate $civ)$view;key ESCAPE;wait idle
+cityviewspy += ;click 996 740;wait idle;hash;quit
+session cityviewspy 3 autosaves=0 save=saves/xerxes_espionage.SAV script=$cityviewspy
