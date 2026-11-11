@@ -173,7 +173,7 @@ fn sink_object(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
         reached(cx, "g:window_captured", "window_capture (0x006033e0) holds a window while a button is down, when the game can lose or regain the focus (WM_ACTIVATE, hle/src/user32.cpp)");
     }
     if base == "sink-screen" {
-        reached(cx, "g:engine_screen", "window_set_host (0x00609d90) sets it and then resizes the window to the host's rectangle (SetWindowPos), whose WM_SIZE comes after");
+        reached(cx, "g:window_host", "window_set_host (0x00609d90) sets it and then resizes the window to the host's rectangle (SetWindowPos), whose WM_SIZE comes after");
     }
     let slots: Slots = match base {
         "sink-screen" => &[(0x0C, "thiscall4")],
@@ -462,7 +462,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             if edge_or_randrange(cx, edge, 2) == 0 {
                 return int(0);
             }
-            let name = if base == "sink-hovered2" { "g:engine_hovered_window2" } else { "g:engine_hovered_window" };
+            let name = if base == "sink-hovered2" { "g:hovered_window2" } else { "g:hovered_window" };
             reached(cx, name, "the pointer was over a window (0x00608a40) when the game lost the focus");
             let window = place(cx, 0x274)?;
             cx.st.write(window, &[0; 0x274]);

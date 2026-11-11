@@ -517,8 +517,9 @@ void title_load_art(rc::Cpu& c) {
 		cut(globals::title_alpha_sprite, 0, 0, 0x26, 0x26, 0);
 		release();
 	}
-	// The controls' styles and sizes [guess].
-	for (const uint32_t at : {globals::control_style_table, globals::control_style_table2}) {
+	// The popups' and the buttons' first row of colours, their styles and
+	// sizes [guess].
+	for (const uint32_t at : {globals::popup_button_colors, globals::button_colors}) {
 		rc::wr32(c.mem, at + 4, globals::control_styles + 0x28);
 		rc::wr32(c.mem, at + 8, globals::control_styles + 0x50);
 		rc::wr32(c.mem, at, globals::control_styles);

@@ -140,7 +140,7 @@ fn game_stubs_2_1(t: &mut Tables) {
         &format!("mov dword ptr [{:#x}], 10", FONT + 8), &format!("mov dword ptr [{:#x}], 12", FONT + 0xc),
         &format!("mov dword ptr [{:#x}], 2", FONT + 0x10), &format!("mov eax, {FONT:#x}"), "ret 8"])).this().game());
     t.game("font_set_default", g(1, rl(&["ret"])).game());
-    t.game("text_colors_set", g(1, rl(&["ret"])).game());
+    t.game("window_frame_set_defaults", g(1, rl(&["ret"])).game());
     t.game("ui_styles_init", g(0, rl(&["ret"])).game());
 }
 

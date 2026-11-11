@@ -126,11 +126,11 @@ CIV3_THISCALL(window_construct, 0) {
 CIV3_THISCALL(window_reset, 0) {
 	const civ3::Window window(c, c.ecx);
 	civ3::call_method(c, civ3_region_map_clear, window.regions().addr);
-	const uint32_t first_hovered = rc::rd32(c.mem, civ3::globals::engine_hovered_window);
-	const uint32_t hovered = first_hovered ? first_hovered : rc::rd32(c.mem, civ3::globals::engine_hovered_window2);
+	const uint32_t first_hovered = rc::rd32(c.mem, civ3::globals::hovered_window);
+	const uint32_t hovered = first_hovered ? first_hovered : rc::rd32(c.mem, civ3::globals::hovered_window2);
 	if (hovered == window.addr || civ3::call_method(c, civ3_window_contains, window.addr, {hovered})) {
-		rc::wr32(c.mem, civ3::globals::engine_hovered_window, 0);
-		rc::wr32(c.mem, civ3::globals::engine_hovered_window2, 0);
+		rc::wr32(c.mem, civ3::globals::hovered_window, 0);
+		rc::wr32(c.mem, civ3::globals::hovered_window2, 0);
 	}
 	constexpr uint32_t input = civ3::globals::ui_defaults + civ3::ui::window_state::input;
 	constexpr uint32_t input2 = civ3::globals::ui_defaults + civ3::ui::window_state::input2;

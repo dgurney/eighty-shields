@@ -98,7 +98,7 @@ void list_box_scroll(rc::Cpu& c, Form form, int32_t how, int32_t value) {
 	const int32_t selected = base.selected();
 	if (how == -2) box.top() = base.column_rows() * value;
 	else if (how == -1) box.top() = value;
-	if (rc::rd32(c.mem, globals::list_box_scroll_selects)) direct<list_box_select_row>(c, box, box.top(), 1);
+	if (rc::rd32(c.mem, globals::scroll_bar_keyed)) direct<list_box_select_row>(c, box, box.top(), 1);
 	if (box.top() != top) {
 		forget_hover(box);
 		refresh(c, box);

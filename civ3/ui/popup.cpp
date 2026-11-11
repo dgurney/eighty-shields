@@ -39,7 +39,7 @@ CIV3_RECOMPILED(button_set_text_style2);
 CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(screens_busy);
 CIV3_RECOMPILED(message_log_add);
-CIV3_RECOMPILED(text_colors_set);
+CIV3_RECOMPILED(window_frame_set_defaults);
 CIV3_RECOMPILED(window_set_margin);
 CIV3_RECOMPILED(play_sound_effect);
 CIV3_RECOMPILED(sprite_draw);
@@ -84,7 +84,7 @@ enum PopupSlot : uint32_t {
 enum WindowStyle : uint32_t {
 	framed = 0x1,                      // without an owner, unless its frame has no top
 	owned = 0x400000,                  // with an owner
-	topmost = 0x10000000,              // where window_topmost is set [guess]
+	topmost = 0x10000000,              // where the windows' frame has its first sprite (window_frame_defaults) [guess: topmost]
 	pictured = 0x10000,                // with a picture
 	hidden_style = 0x1000,             // a hidden or not-now popup's
 	unframed = 0x80000,                // no_frame, or with an owner
@@ -351,7 +351,7 @@ int32_t popup_show(rc::Cpu& c, Popup self, int32_t no_run, int32_t a) {
 	uint32_t style = self.style();
 	if (flags & 0x20) style |= style_20;
 	style |= self.owner() ? owned : framed;
-	if (rd32(c, globals::window_topmost)) style |= topmost;
+	if (rd32(c, globals::window_frame_defaults)) style |= topmost;
 	if (self.picture()) style |= pictured;
 	if (flags & (Popup::hidden | Popup::not_now)) style |= hidden_style;
 	if ((flags & Popup::no_frame) || self.owner()) style |= unframed;
@@ -609,7 +609,7 @@ int32_t popup_begin_showing(rc::Cpu& c, GamePopup self) {
 		method_at(c, depth, civ3_message_log_add, globals::message_log, {line, u32(-1), u32(-1)});
 		return 0;
 	}
-	call(c, civ3_text_colors_set, {globals::text_colors});
+	call(c, civ3_window_frame_set_defaults, {globals::window_frame_initial});
 	popup.flags() |= Popup::no_texts;
 	const uint32_t color = call_virtual(c, rd32(c, globals::jgl), 0xb4) == 1 ? 0x8000ad72u : 0x800056b2u;
 	const uint32_t choices = popup.addr + Popup::choices_at;

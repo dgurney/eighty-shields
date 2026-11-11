@@ -667,14 +667,14 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             };
             keys(cx).pump_hover_secondary = if which == 2 { obj } else { 0 };
             if which == 1 {
-                reached(cx, "g:engine_hovered_window", "raw button down608a40/608bd0 stores the shown window until button up; a held mouse button leaves it nonnull between pump iterations");
+                reached(cx, "g:hovered_window", "raw button down608a40/608bd0 stores the shown window until button up; a held mouse button leaves it nonnull between pump iterations");
             }
             int(if which == 1 { obj } else { 0 })
         }
         "window-pump-hover-secondary" => {
             let obj = keys(cx).pump_hover_secondary;
             if obj != 0 {
-                reached(cx, "g:engine_hovered_window2", "raw button down608a40/608bd0 stores the shown window for secondary/frame input until button up; this excludes the primary hovered window");
+                reached(cx, "g:hovered_window2", "raw button down608a40/608bd0 stores the shown window for secondary/frame input until button up; this excludes the primary hovered window");
             }
             int(obj)
         }
@@ -785,7 +785,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let hover = keys(cx).lifetime_hover;
             let held = if secondary { hover.1 } else { hover.0 };
             if held != 0 {
-                reached(cx, if secondary { "g:engine_hovered_window2" } else { "g:engine_hovered_window" }, "the presses (0x00608a69..0x00608a7d, 0x00608bf8..0x00608c0c) keep the pressed window until the release (0x00608b3a, 0x00608c6a); a press that closes its window (a button's) destroys it first");
+                reached(cx, if secondary { "g:hovered_window2" } else { "g:hovered_window" }, "the presses (0x00608a69..0x00608a7d, 0x00608bf8..0x00608c0c) keep the pressed window until the release (0x00608b3a, 0x00608c6a); a press that closes its window (a button's) destroys it first");
             }
             int(held)
         }

@@ -28,8 +28,8 @@ CIV3_THISCALL(window_run_modal, 3) {
 	rc::wr32(c.mem, civ3::globals::modal_others + uint32_t(count) * 4, other);
 	set_state(c, modal_window, self);
 	set_state(c, modal_count, uint32_t(count) + 1);
-	set_state(c, hovered, 0);
-	set_state(c, hovered2, 0);
+	set_state(c, hovered_window, 0);
+	set_state(c, hovered_window2, 0);
 	if (const uint32_t previous = state(c, input); previous && previous != self) {
 		civ3::call_virtual(c, previous, civ3::Window::released);
 		set_state(c, input, 0);

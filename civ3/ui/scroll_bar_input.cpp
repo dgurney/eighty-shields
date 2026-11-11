@@ -373,9 +373,9 @@ CIV3_THISCALL(scroll_bar_mouse_move, 2) {
 		rc::wr8(c.mem, entered, 1);
 		if (civ3::call(c, civ3_feedback_on)) civ3::call(c, civ3_feedback_play, {civ3::globals::str_mouseoverleft});
 	}
-	uint32_t holder = state(c, ws::hovered);
-	if (!holder) holder = state(c, ws::hovered2);
-	if (holder != self.addr || !state(c, ws::capture_pressed)) return c.eax;
+	uint32_t holder = state(c, ws::hovered_window);
+	if (!holder) holder = state(c, ws::hovered_window2);
+	if (holder != self.addr || !state(c, ws::left_pressed)) return c.eax;
 	rc::wr32(c.mem, civ3::globals::scroll_bar_keyed, 0);
 	const int32_t before = self.position();
 	// The pointer's place, in the argument slots, which the drag changes

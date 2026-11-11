@@ -325,9 +325,9 @@ CIV3_CDECL(notification_sound_play) { return civ3::call_method(c, civ3_sound_pla
 CIV3_CDECL(sound_set_up) {
 	wr(c, g::popup_choices_hook, civ3::entries::unit_sound_event);
 	civ3::copy_forward(c, g::popup_choices_shown, g::sound_event_defaults, 0x118);
-	wr(c, g::sound_debug_callback, civ3::entries::debug_trace);
-	wr(c, g::sound_ambient_callback, civ3::entries::ambient_sound_play);
-	wr(c, g::sound_notification_callback, civ3::entries::notification_sound_play);
+	wr(c, g::engine_after_key_hook, civ3::entries::debug_trace);
+	wr(c, g::ok_click_hook, civ3::entries::ambient_sound_play);
+	wr(c, g::button_hover_hook, civ3::entries::notification_sound_play);
 	civ3::call(c, civ3_main_menu_music);
 	civ3::call(c, civ3_interface_sound_load);
 	const uint32_t menu = resolve_sound(c, rd(c, g::menu_music_filename), true);

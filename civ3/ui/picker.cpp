@@ -568,7 +568,7 @@ CIV3_THISCALL(picker_open, 0) {
 		civ3::call_method(c, civ3_picker_place, p.addr,
 		                  {static_cast<uint32_t>(p.unknown_08()[2]), static_cast<uint32_t>(p.unknown_14())});
 		rc::wr32(c.mem, p.addr + popup_flags, rc::rd32(c.mem, p.addr + popup_flags) | 0x2210000);
-		rc::wr32(c.mem, civ3::globals::ui_defaults + 0x88, p.button().addr);
+		rc::wr32(c.mem, civ3::globals::ui_defaults + civ3::ui::window_state::modal_other, p.button().addr);
 		p.flags() |= Picker::open;
 		return static_cast<uint32_t>(civ3::direct<civ3::ui::popup_show>(c, civ3::Popup(c, p.addr + Picker::popup_at), 0, 0));
 	}

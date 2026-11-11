@@ -57,6 +57,6 @@ CIV3_CDECL(engine_ui_shutdown) {
 }
 
 CIV3_CDECL(window_show) {
-	rc::wr32(c.mem, civ3::globals::ui_defaults + 0x98, A(0));
+	rc::wr32(c.mem, civ3::globals::engine_input_root, A(0));
 	return 0;
 }

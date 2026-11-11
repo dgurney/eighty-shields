@@ -642,7 +642,7 @@ fn window(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         stack[cx.rng.choice(&[count - 1, anywhere]) as usize] = a;
     }
     let mut bytes = words(&stack);
-    bytes.resize(0x20, 0);
+    bytes.resize(0x10, 0);
     cx.st.write(cx.places["modal_windows"], &bytes);
     let others = cx.rng.randbytes(0x10);
     cx.st.write(cx.places["modal_others"], &others);

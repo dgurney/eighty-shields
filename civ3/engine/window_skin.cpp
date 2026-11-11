@@ -2,7 +2,7 @@
 #include "civ3/view.h"
 #include "civ3/override.h"
 
-CIV3_CDECL(text_colors_set) {
+CIV3_CDECL(window_frame_set_defaults) {
 	const uint32_t source = A(0);
 	if (!source) return 0;
 	const civ3::Array<civ3::Field<uint32_t>, 11> input(c.mem, source);

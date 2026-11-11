@@ -349,20 +349,22 @@ namespace ui {
 // The windows' shared state, which the window system keeps in ui_defaults,
 // by its offsets there (its 0x64 is window_handling): the windows that hold the
 // input [guess: the pressed one and the one that holds the mouse], the first
-// told it was let go as it closes; the windows under the mouse [guess],
+// told it was let go as it closes; the windows under the mouse,
 // forgotten as one of them or a window that holds them closes; and the modal
 // windows' stack (its count, and its top's window and its other value
 // [guess]), whose windows and other values are modal_windows and
-// modal_others.
+// modal_others. The cells that are globals of their own have their names.
 namespace window_state {
+constexpr uint32_t at(uint32_t global) { return global - globals::ui_defaults; }
 constexpr uint32_t input = 0x68, input2 = 0x6c;
-constexpr uint32_t hovered = 0x78, hovered2 = 0x7c;
-// Whether the window under the mouse holds a press (with `hovered`), the
-// callbacks of a click on the ids -1 and -2 and of the pointer entering a
-// control, as the startup sets them.
-constexpr uint32_t capture_pressed = 0x80;
-constexpr uint32_t click_hook_cancel = 0x44, click_hook_alternate = 0x48, hover_hook = 0x4c;
-constexpr uint32_t modal_other = 0x88, modal_window = 0x8c, modal_count = 0x90;
+constexpr uint32_t hovered_window = at(globals::hovered_window), hovered_window2 = at(globals::hovered_window2);
+// Which button the last press was (1 the left), and the buttons' hooks of a
+// click on the ids -1 and -2 and of the pointer entering them, as the startup
+// sets them.
+constexpr uint32_t left_pressed = at(globals::left_pressed);
+constexpr uint32_t ok_click_hook = at(globals::ok_click_hook), cancel_click_hook = at(globals::cancel_click_hook),
+                   button_hover_hook = at(globals::button_hover_hook);
+constexpr uint32_t modal_other = 0x88, modal_window = at(globals::modal_window), modal_count = 0x90;
 } // namespace window_state
 
 // The window's methods (civ3/ui/window.cpp): its open (its slot 4), which

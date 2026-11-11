@@ -3144,10 +3144,6 @@ lo = -1
 hi = 2147483647
 why = "a scroll bar's position that it gives its parent: between the bounds its owner sets (a list's rows, 0 the first)"
 
-["g:list_box_scroll_selects"]
-values = [0, 1]
-why = "set to 1 by the scroll bar's key (0x0060d9d4) and move (0x0060d402), 0 by its drop and arrows (0x0060d90a, 0x0060de5c, 0x0060df9d): the same word as scroll_bar_keyed"
-
 ["list_box_slot_f0:s0"]
 values = [0, 1]
 why = "the focus slot's flag: the focus's move tells the control losing it 0 and the one taking it 1 (civ3/engine/text_field_thunks.cpp, civ3/ui/front_end.cpp)"

@@ -347,7 +347,7 @@ CIV3_THISCALL(engine_sink_right_up, 2) {
 
 // size(cx, cy): the screen object's resize (its slot 0xc), where there is one.
 CIV3_THISCALL(engine_sink_size, 2) {
-	const uint32_t screen = rd(c, civ3::globals::engine_screen);
+	const uint32_t screen = rd(c, civ3::globals::window_host);
 	if (!screen) return c.eax;
 	return civ3::call_virtual(c, screen, 0x0c, {A(0), A(1), 0, 0});
 }
@@ -380,8 +380,8 @@ CIV3_THISCALL(engine_sink_char, 1) {
 CIV3_THISCALL(engine_sink_activate, 2) {
 	const uint32_t captured = rd(c, civ3::globals::window_captured);
 	if (!A(0)) {
-		rc::wr32(c.mem, civ3::globals::engine_hovered_window, 0);
-		rc::wr32(c.mem, civ3::globals::engine_hovered_window2, 0);
+		rc::wr32(c.mem, civ3::globals::hovered_window, 0);
+		rc::wr32(c.mem, civ3::globals::hovered_window2, 0);
 		if (!captured) return 0;
 		return civ3::call_import(c, civ3::imports::ClipCursor, {0});
 	}

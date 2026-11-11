@@ -24,10 +24,6 @@ namespace {
 
 using civ3::Window;
 
-constexpr uint32_t hovered = civ3::globals::engine_hovered_window;
-constexpr uint32_t hovered2 = civ3::globals::engine_hovered_window2;
-// Which button the last press was: 1 the left, 0 the right.
-constexpr uint32_t left_pressed = civ3::globals::ui_defaults + 0x80;
 // A window of flag 0x200 takes no double clicks.
 constexpr uint32_t no_double_click = 0x200;
 
@@ -36,17 +32,17 @@ constexpr uint32_t no_double_click = 0x200;
 void press(rc::Cpu& c, Window window, uint32_t alternate) {
 	civ3::call_method(c, civ3_window_register, window.addr);
 	if (const uint32_t parent = window.parent()) civ3::call_virtual(c, parent, Window::focus, {window.addr});
-	rc::wr32(c.mem, alternate ? hovered2 : hovered, window.addr);
-	rc::wr32(c.mem, alternate ? hovered : hovered2, 0);
+	rc::wr32(c.mem, alternate ? civ3::globals::hovered_window2 : civ3::globals::hovered_window, window.addr);
+	rc::wr32(c.mem, alternate ? civ3::globals::hovered_window : civ3::globals::hovered_window2, 0);
 }
 
 // The window that held the pointer, which a release forgets; whether the
 // release at (x, y) is inside the client area of `window`, which held it.
 bool released_inside(rc::Cpu& c, Window window, int32_t x, int32_t y) {
-	uint32_t holder = rc::rd32(c.mem, hovered);
-	if (!holder) holder = rc::rd32(c.mem, hovered2);
-	rc::wr32(c.mem, hovered2, 0);
-	rc::wr32(c.mem, hovered, 0);
+	uint32_t holder = rc::rd32(c.mem, civ3::globals::hovered_window);
+	if (!holder) holder = rc::rd32(c.mem, civ3::globals::hovered_window2);
+	rc::wr32(c.mem, civ3::globals::hovered_window2, 0);
+	rc::wr32(c.mem, civ3::globals::hovered_window, 0);
 	if (holder != window.addr) return false;
 	const civ3::UiRect r(c, c.esp - 16);
 	r.left() = 0;
@@ -152,7 +148,7 @@ CIV3_THISCALL(window_route_left_down, 4) {
 	const Window window(c, c.ecx);
 	const uint32_t twice = A(0), x = A(1), y = A(2), alternate = A(3);
 	press(c, window, alternate);
-	rc::wr32(c.mem, left_pressed, 1);
+	rc::wr32(c.mem, civ3::globals::left_pressed, 1);
 	if (twice && !(window.flags() & no_double_click))
 		civ3::call_method(c, civ3_window_left_double_click, window.addr, {x, y, alternate});
 	if (civ3::call_virtual(c, window.addr, 0x120)) {
@@ -191,7 +187,7 @@ CIV3_THISCALL(window_route_right_down, 4) {
 	const Window window(c, c.ecx);
 	const uint32_t twice = A(0), x = A(1), y = A(2), alternate = A(3);
 	press(c, window, alternate);
-	rc::wr32(c.mem, left_pressed, 0);
+	rc::wr32(c.mem, civ3::globals::left_pressed, 0);
 	if (twice && !(window.flags() & no_double_click))
 		civ3::call_method(c, civ3_window_right_double_click, window.addr, {x, y, alternate});
 	civ3::call_method(c, civ3_window_right_down, window.addr, {x, y, alternate});

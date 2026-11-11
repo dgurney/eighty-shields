@@ -1104,7 +1104,7 @@ fn late_0(t: &mut Tables) {
         (0x00613760, "script_set_path"), (0x0060cb20, "control_set_default_fonts"),
         (0x00613ae0, "popup_set_heading_fonts"), (0x006139e0, "popup_set_default_fonts"),
         (0x0060b2b0, "button_set_default_fonts"), (0x0062bbb0, "font_table_create"),
-        (0x0062bd60, "font_table_get"), (0x0062c7b0, "font_set_default"), (0x006031b0, "text_colors_set"),
+        (0x0062bd60, "font_table_get"), (0x0062c7b0, "font_set_default"), (0x006031b0, "window_frame_set_defaults"),
         (0x0054cc30, "ui_styles_init"),
     ]);
 }

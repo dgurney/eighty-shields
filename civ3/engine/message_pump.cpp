@@ -57,8 +57,8 @@ CIV3_CDECL(pump_discard_keys) {
 
 CIV3_CDECL(pump_discard_mouse) {
 	if (const uint32_t jgl = rc::rd32(c.mem, civ3::globals::jgl)) civ3::call_virtual(c, jgl, 0x14c);
-	rc::wr32(c.mem, civ3::globals::engine_hovered_window, 0);
-	rc::wr32(c.mem, civ3::globals::engine_hovered_window2, 0);
+	rc::wr32(c.mem, civ3::globals::hovered_window, 0);
+	rc::wr32(c.mem, civ3::globals::hovered_window2, 0);
 	return civ3::call(c, civ3_debug_trace);
 }
 

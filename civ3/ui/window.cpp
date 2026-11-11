@@ -56,8 +56,8 @@ void window_open(rc::Cpu& c, Window self, uint32_t how) {
 	virtual_at(c, depth, self.addr, Window::opening);
 	self.state() |= Window::opened;
 	if (!(self.flags() & Window::keeps_hover)) {
-		set_state(c, window_state::hovered, 0);
-		set_state(c, window_state::hovered2, 0);
+		set_state(c, window_state::hovered_window, 0);
+		set_state(c, window_state::hovered_window2, 0);
 	}
 	self.style() |= Window::open_style;
 	if (!(how & Window::no_register)) method_at(c, depth, civ3_window_register, self.addr);
@@ -94,12 +94,12 @@ void window_close(rc::Cpu& c, Window self) {
 	if (rc::rd32(c.mem, globals::tooltip_owner) == self.addr) call(c, civ3_tooltip_hide);
 	// The hover is forgotten where it is on this window or one it holds.
 	const auto hovered = [&] {
-		const uint32_t h = state(c, window_state::hovered);
-		return h ? h : state(c, window_state::hovered2);
+		const uint32_t h = state(c, window_state::hovered_window);
+		return h ? h : state(c, window_state::hovered_window2);
 	};
 	if (hovered() == self.addr || call_method(c, civ3_window_contains, self.addr, {hovered()})) {
-		set_state(c, window_state::hovered, 0);
-		set_state(c, window_state::hovered2, 0);
+		set_state(c, window_state::hovered_window, 0);
+		set_state(c, window_state::hovered_window2, 0);
 	}
 	if (state(c, window_state::input) == self.addr) {
 		set_state(c, window_state::input, 0);

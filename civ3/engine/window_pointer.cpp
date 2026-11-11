@@ -65,27 +65,27 @@ CIV3_CDECL(window_at_pointer) {
 	const uint32_t px = A(0), py = A(1);
 	rc::wr32(c.mem, civ3::globals::pointer_screen, rc::rd32(c.mem, px));
 	rc::wr32(c.mem, civ3::globals::pointer_screen + 4, rc::rd32(c.mem, py));
-	uint32_t held2 = state(c, hovered2), input1 = state(c, input), input2_ = state(c, input2);
+	uint32_t held2 = state(c, hovered_window2), input1 = state(c, input), input2_ = state(c, input2);
 	for (;;) {
-		if (const uint32_t h = state(c, hovered)) {
+		if (const uint32_t h = state(c, hovered_window)) {
 			if (open(c, h)) {
 				civ3::call_method(c, civ3_window_from_screen, h, {px, py});
 				set_state(c, in_frame, 0);
-				if (const uint32_t w = state(c, hovered)) return w;
+				if (const uint32_t w = state(c, hovered_window)) return w;
 				break;
 			}
-			set_state(c, hovered, 0);
+			set_state(c, hovered_window, 0);
 			continue;
 		}
 		if (held2) {
 			if (open(c, held2)) {
 				civ3::call_method(c, civ3_window_origin_from_screen, held2, {px, py});
 				set_state(c, in_frame, 1);
-				if (const uint32_t w = state(c, hovered2)) return w;
+				if (const uint32_t w = state(c, hovered_window2)) return w;
 				break;
 			}
 			held2 = 0;
-			set_state(c, hovered2, 0);
+			set_state(c, hovered_window2, 0);
 			continue;
 		}
 		if (input1) {

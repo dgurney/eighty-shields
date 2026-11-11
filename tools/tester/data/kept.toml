@@ -2341,7 +2341,7 @@ text_buffer_destruct = { frame = [], registers = [] }
 text_buffer_init = { frame = [], registers = [] }
 text_buffer_register = { frame = [], registers = [] }
 text_close = { frame = [], registers = [] }
-text_colors_set = { frame = [], registers = [] }
+window_frame_set_defaults = { frame = [], registers = [] }
 text_field_base_construct = { frame = [], registers = [] }
 text_field_blink = { frame = [], registers = [] }
 text_field_button_delete = { frame = [], registers = [] }

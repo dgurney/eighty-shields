@@ -47,7 +47,7 @@ CIV3_RECOMPILED(button_set_default_fonts);
 CIV3_RECOMPILED(font_table_create);
 CIV3_RECOMPILED(font_table_get);
 CIV3_RECOMPILED(font_set_default);
-CIV3_RECOMPILED(text_colors_set);
+CIV3_RECOMPILED(window_frame_set_defaults);
 CIV3_RECOMPILED(ui_styles_init);
 
 namespace {
@@ -158,7 +158,7 @@ void civ3::install::fonts_init(rc::Cpu& c) {
 	wr32(c, globals::popup_text_flags, 0xf);
 	civ3::call(c, civ3_font_set_default, {slot_font(c, 8)});
 	wr32(c, globals::font_14, font(c, 14, 0));
-	civ3::call(c, civ3_text_colors_set, {globals::text_colors});
+	civ3::call(c, civ3_window_frame_set_defaults, {globals::window_frame_initial});
 	wr32(c, globals::ui_defaults + ui_popup_font, slot_font(c, 5));
 	const uint32_t s = globals::ui_colors_a, t = globals::ui_colors_b;
 	wr32(c, s, 0xff);

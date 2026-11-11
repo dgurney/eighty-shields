@@ -685,10 +685,10 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             if base == "window-route-held" {
                 keys(cx).route_held = held;
                 if held == 0 {
-                    reached(cx, "g:engine_hovered_window", "a modal loop (window_run_modal 0x0060543e), pump_discard_mouse 0x00626a62, a window's open or close (0x0060504f, 0x00605213) or the activation (0x006305f2) forget the press before its release");
+                    reached(cx, "g:hovered_window", "a modal loop (window_run_modal 0x0060543e), pump_discard_mouse 0x00626a62, a window's open or close (0x0060504f, 0x00605213) or the activation (0x006305f2) forget the press before its release");
                 }
             } else if held != 0 {
-                reached(cx, "g:engine_hovered_window2", "the presses keep a window pressed with the alternate mode there (0x00608a69, 0x00608bf8) until the release");
+                reached(cx, "g:hovered_window2", "the presses keep a window pressed with the alternate mode there (0x00608a69, 0x00608bf8) until the release");
             }
             int(held)
         }
