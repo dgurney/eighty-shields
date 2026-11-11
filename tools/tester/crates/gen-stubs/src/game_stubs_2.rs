@@ -35,7 +35,7 @@ fn game_stubs_2_0(t: &mut Tables) {
     // as pcx.rs's
     t.game("table_destruct", g(0, l(&["ret"])).this().game());
     t.game("popup_1674_destruct", g(0, rl(&["ret"])).this().game());
-    t.game("popup_1bec_destruct", g(0, rl(&["ret"])).this().game());
+    t.game("list_part_destruct", g(0, rl(&["ret"])).this().game());
     t.game("arena_list_destruct", g(0, rl(&["ret"])).this().game());
     t.game("sprite_release", g(0, rl(&["ret"])).this().game());
     t.game("button_destruct", g(0, rl(&["ret"])).this().game());

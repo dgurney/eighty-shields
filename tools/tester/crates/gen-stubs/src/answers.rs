@@ -390,7 +390,7 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("city_count_citizens_of_race", count("a count of citizens"));
     d.insert("city_count_improvements_with_flag", count("a count of improvements"));
     d.insert("city_count_on_continent", count("a count of cities"));
-    d.insert("city_form_list_row_at", span(-1, MOST, "the row under the point, or none"));
+    d.insert("city_form_unit_row_at", span(-1, MOST, "the row under the point, or none"));
     d.insert("city_improvement_gold", count("an improvement's cost over a divisor"));
     d.insert("city_improvement_shields", count("a quarter of an improvement's cost, or 0"));
     d.insert("city_largest_adjacent_sea", span(-1, 0xffff, "a landmass beside it, or none"));
@@ -570,7 +570,7 @@ const BOOLS: &[&str] = &[
     "advisor_quip", "advisors_can_close", "advisors_hover_tabs", "animation_info_has", "campaign_chosen", "campaign_record_add",
     "campaign_record_all_won", "citizen_update_resistance", "city_can_conduct_espionage", "city_can_draft",
     "city_can_take_outside_shields", "city_can_teleport", "city_confirm_production_switch", "city_destroy_building",
-    "city_draft", "city_draw_units", "city_form_draw_highlighted_yields", "city_form_hover_lists",
+    "city_draft", "city_draw_units", "city_form_draw_highlighted_yields", "city_form_hover_tile",
     "animation_complete", "city_has_improvements", "city_has_special_bombard_defence",
     "city_has_unprotected_improvement", "city_next_in_queue", "city_reaches_capital", "city_tile_in_area",
     "culture_advisor_advice", "domestic_advisor_advice", "foreign_advice_text", "game_check_victory",

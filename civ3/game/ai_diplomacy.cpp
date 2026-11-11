@@ -319,12 +319,12 @@ void clear_contact_new(Cpu& c, Player p, int32_t q) {
 namespace civ3::players {
 
 // Slot 0x80: negotiate_with each AI in the game it has contact with, from
-// the one after the game's turn modulo the players' count (unknown_144),
+// the one after the game's turn modulo the players' count (last_player),
 // which it reads again after each.
 void negotiate_all(Cpu& c, Player p) {
-	const int32_t start = remainder(c, the_game(c).turn(), the_game(c).unknown_144(), "player_negotiate_all");
-	for (int32_t i = 0; i < the_game(c).unknown_144(); ++i) {
-		const int32_t q = remainder(c, i + start, the_game(c).unknown_144(), "player_negotiate_all") + 1;
+	const int32_t start = remainder(c, the_game(c).turn(), the_game(c).last_player(), "player_negotiate_all");
+	for (int32_t i = 0; i < the_game(c).last_player(); ++i) {
+		const int32_t q = remainder(c, i + start, the_game(c).last_player(), "player_negotiate_all") + 1;
 		if (q == p.id() || !in_game(c, q) || human(c, player_id(c, q)) || !(p.contact()[u32(q)] & Player::has_contact))
 			continue;
 		call_virtual(c, p.addr, Player::negotiate_with, {u32(q)});

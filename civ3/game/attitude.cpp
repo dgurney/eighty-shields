@@ -224,7 +224,7 @@ int32_t attitude_toward(Cpu& c, Player p, int32_t other, bool alone) {
 	// What the players it has contact with think of the other, by its
 	// affinity with each.
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q) {
-		if (q == p.id() || q == other || q > the_game(c).unknown_144()) continue;
+		if (q == p.id() || q == other || q > the_game(c).last_player()) continue;
 		if (p.at_war()[u32(q)] && in_game(c, q)) continue;
 		if (!(p.contact()[u32(q)] & Player::has_contact)) continue;
 		int32_t v = at_most(their_relation(c, q, other, 0), 2);

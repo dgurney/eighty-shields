@@ -382,7 +382,7 @@ void set_production(rc::Cpu& c, City city, int32_t type, int32_t id, uint32_t as
 				if (static_cast<uint8_t>(method_at(c, depth, civ3_city_tile_in_area, city.addr, {u32(n)})))
 					method_at(c, depth, civ3_city_add_or_remove_tile_yield, city.addr, {u32(n), 1});
 			method_at(c, depth, civ3_city_recompute_food_and_yields, city.addr);
-			virtual_at(c, depth, city.addr, City::method_38, {0});
+			virtual_at(c, depth, city.addr, City::assign_citizens, {0});
 		}
 		if ((type == improvement && capitalization(c, id)) || (old_type == improvement && capitalization(c, old_id))) {
 			method_at(c, depth, civ3_city_update_food_consumption, city.addr);
@@ -466,7 +466,7 @@ void spawn_unit_if_done(rc::Cpu& c, City city) {
 			int32_t removed = remove(n, u32(owner_field<int32_t>(c, city, globals::players_race)));
 			if (removed < n) {
 				for (uint32_t p = 1; p < Player::count; ++p) {
-					if (static_cast<int32_t>(p) > the_game(c).unknown_144() || p == city.owner()) continue;
+					if (static_cast<int32_t>(p) > the_game(c).last_player() || p == city.owner()) continue;
 					const uint32_t race = globals::players_race + p * player_size;
 					const int32_t r = remove(minus(n, removed), u32(Field<int32_t>(c.mem, race)));
 					if (r <= 0) continue;
@@ -838,7 +838,7 @@ void add_population(rc::Cpu& c, City city, int32_t count, int32_t race) {
 		static constexpr uint32_t at[3][2] = {{0x1c, 0x18}, {0x14, 0x10}, {0xc, 8}};
 		sum_tiles(c, depth, city, entry, at, false);
 		recompute_food(c, depth, city, false);
-		virtual_at(c, depth, city.addr, City::method_38, {0});
+		virtual_at(c, depth, city.addr, City::assign_citizens, {0});
 	}
 }
 

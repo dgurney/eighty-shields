@@ -146,6 +146,9 @@ pub const BY_GAME_ENTRY: [&str; 5] =
 // own in the tester's slots, its letter and a digit by the result, as the game's
 // give one of the player's names; each its own, as code may hold two of them at once.
 pub const PLAYER_NAMES: i64 = OUT + 0x190;
+// The text that the stub of a production order's text gives (city_form_order_text): room in OUT
+// that no slot has.
+pub const ORDER_TEXT: i64 = OUT + 0x740;
 // The bytes below the array iterators' stubs that they clear before each call.
 pub const STUB_FRAME: i64 = 0x100;
 // A new game's set-up (game_set_up), which answers whether the player backed out of
@@ -172,10 +175,10 @@ pub const GAME_JOIN_AT: i64 = DATA + 0xEC;
 // lists, so that giving it back changes nothing.
 pub const POPUP_PARTS: [&str; 20] = [
     "popup_destruct", "popup_reset", "table_destruct", "popup_1468_destruct", "popup_1674_destruct",
-    "popup_1bec_destruct", "popup_part_destruct", "name_list_clear", "name_list_base_destruct",
+    "list_part_destruct", "form_destruct", "name_list_clear", "name_list_base_destruct",
     "arena_list_destruct", "sprite_release", "button_destruct", "button_destruct_members",
     "button_base_destruct", "arena_destruct", "popup_1670_destruct", "popup_15e8_destruct",
-    "check_box_form_part_destruct", "radio_list_reset", "popup_14cc_destruct",
+    "check_box_form_part_destruct", "radio_list_reset", "list_box_destruct",
 ];
 // The folders the HLE's registry answers: the install root under the key of
 // Civilization III and Play the World's folder under any other (registry()).

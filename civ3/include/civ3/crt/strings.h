@@ -31,6 +31,11 @@ inline bool same_ignoring_case(const rc::Cpu& c, uint32_t a, uint32_t b) {
 	}
 }
 
+// _strupr(s) in the C locale: its ASCII letters raised in place.
+inline void upper_case(const rc::Cpu& c, uint32_t s) {
+	for (auto* p = ptr<uint8_t>(c, s); *p; ++p) *p = static_cast<uint8_t>(to_upper(*p));
+}
+
 // _itoa(value, dst, 10): the value in decimal, a minus sign first if it is
 // negative, and a terminator.
 inline void write_decimal(const rc::Cpu& c, uint32_t dst, int32_t value) {

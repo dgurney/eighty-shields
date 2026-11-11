@@ -130,7 +130,7 @@ ListBoxBase list_part_construct(rc::Cpu& c, ListBoxBase self) {
 // (the list's, which clears them, then its base's, which clears them again)
 // and the arena's. The virtual base gives the arena it held back as the
 // one being deleted.
-void popup_1bec_destruct(rc::Cpu& c, ListBoxBase self) {
+void list_part_destruct(rc::Cpu& c, ListBoxBase self) {
 	self.vtable() = globals::list_part_vtable;
 	direct<list_part_reset>(c, self);
 	const NameList rows = self.rows();
@@ -147,7 +147,7 @@ void popup_1bec_destruct(rc::Cpu& c, ListBoxBase self) {
 }
 
 uint32_t list_part_delete(rc::Cpu& c, ListBoxBase self, uint8_t flags) {
-	direct<popup_1bec_destruct>(c, self);
+	direct<list_part_destruct>(c, self);
 	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
 	return self.addr;
 }
@@ -230,7 +230,7 @@ uint32_t choice_list_add(rc::Cpu& c, ListBoxBase self, gaddr<const char> text, i
 } // namespace civ3::ui
 
 CIV3_ADAPTER(list_part_construct, civ3::ui::list_part_construct);
-CIV3_ADAPTER(popup_1bec_destruct, civ3::ui::popup_1bec_destruct);
+CIV3_ADAPTER(list_part_destruct, civ3::ui::list_part_destruct);
 CIV3_ADAPTER(list_part_delete, civ3::ui::list_part_delete);
 CIV3_ADAPTER(list_part_reset, civ3::ui::list_part_reset);
 CIV3_ADAPTER(list_part_prepare, civ3::ui::list_part_prepare);

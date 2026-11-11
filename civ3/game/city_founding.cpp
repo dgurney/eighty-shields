@@ -343,7 +343,7 @@ City create_city(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t race, int32
 	}
 	tile_call(c, depth, here(), Tile::set_city, {u32(id)});
 	here().city_area() = static_cast<int16_t>(id);
-	if (area) virtual_at(c, depth, area.addr, City::method_38, {0});
+	if (area) virtual_at(c, depth, area.addr, City::assign_citizens, {0});
 
 	direct_at<cities::set_up>(c, depth, city, id, x, y, p.id(), race, name, recompute_borders);
 	const int32_t viewer = screen_player(c);
@@ -548,7 +548,7 @@ void set_up(rc::Cpu& c, City city, int32_t id, int32_t x, int32_t y, int32_t own
 			const int32_t more = plus(city.population().size(), 1);
 			city.population().size() = more >= INT32_MAX ? INT32_MAX : more;
 			direct_at<recompute_yields_and_happiness>(c, depth, city);
-			virtual_at(c, depth, city.addr, City::method_38, {0});
+			virtual_at(c, depth, city.addr, City::assign_citizens, {0});
 		}
 	}
 
@@ -571,7 +571,7 @@ void set_up(rc::Cpu& c, City city, int32_t id, int32_t x, int32_t y, int32_t own
 	if (!human(c, owner) && (game.flags() & defended_games) && game.difficulty() > defended_difficulty)
 		spawn(c, depth, p, defender(), x, y);
 	virtual_at(c, depth, city.addr, City::ai_set_production, {1});
-	virtual_at(c, depth, city.addr, City::method_38, {1});
+	virtual_at(c, depth, city.addr, City::assign_citizens, {1});
 
 	// The colony, airbase, radar tower or outpost that was there goes.
 	if (direct_at<tile::has_colony>(c, depth, tile_there(c, depth, x, y))) {

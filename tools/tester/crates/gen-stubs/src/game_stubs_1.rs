@@ -1,5 +1,7 @@
 //! Game functions that need the rest of the process, by name.
 
+use crate::answers;
+use crate::consts::ORDER_TEXT;
 use crate::guest::*;
 use crate::helpers::*;
 use crate::marks::*;
@@ -437,6 +439,17 @@ fn game_stubs_1_6(t: &mut Tables) {
     t.game("mp_host_end", g(0, rl(&["ret"])).this().game());
     t.game("pump_messages_idle", g(0, rl(&["ret"])).game());
     t.game("window_close", g(0, rl(&["ret"])).this().game());
+    // A production order's text (city_form_order_text, 0x00424c50, thiscall (id, other, type)): the
+    // game makes it of the order's name and turns, apart at a `|`, and gives a copy of the heap, or none
+    // where the copy's allocation fails (as a few of the queue's results have it); here a text of its
+    // own (consts::ORDER_TEXT), of the id's and the result's digits about the `|`.
+    t.game("city_form_order_text", g(3, rl(&[
+        "test al, 0x1f", "jnz 1f", "xor eax, eax", "ret 12", "1:", "push edx", "mov edx, eax", "and edx, 7", "add edx, 0x30",
+        &format!("mov byte ptr [{:#x}], dl", ORDER_TEXT + 3), "mov edx, dword ptr [esp+8]", "and edx, 7", "add edx, 0x30",
+        &format!("mov byte ptr [{:#x}], dl", ORDER_TEXT + 1), &format!("mov byte ptr [{ORDER_TEXT:#x}], 0x4f"),
+        &format!("mov byte ptr [{:#x}], 0x7c", ORDER_TEXT + 2), &format!("mov byte ptr [{:#x}], 0", ORDER_TEXT + 4),
+        "pop edx", &format!("mov eax, {ORDER_TEXT:#x}"), "ret 12",
+    ])).this().game().returns(answers::pointer("the order's text, a copy of the heap, or none where its allocation fails", true)));
     t.game("sound_stop", g(0, rl(&["ret"])).game());
     t.game("game_reset", g(0, rl(&["ret"])).game());
     t.game("game_cleanup", g(0, rl(&["ret"])).game());

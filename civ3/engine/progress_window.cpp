@@ -7,8 +7,8 @@
 
 #include <cstring>
 
-CIV3_HAND_WRITTEN(popup_part_construct);
-CIV3_HAND_WRITTEN(popup_part_destruct);
+CIV3_HAND_WRITTEN(form_construct);
+CIV3_HAND_WRITTEN(form_destruct);
 CIV3_HAND_WRITTEN(surface_set_font);
 CIV3_HAND_WRITTEN(progress_window_reset);
 CIV3_HAND_WRITTEN(progress_window_delete);
@@ -59,7 +59,7 @@ uint32_t jgl_call_at(rc::Cpu& c, uint32_t depth, uint32_t self, uint32_t slot) {
 
 CIV3_THISCALL(progress_window_construct, 0) {
 	const uint32_t self = c.ecx;
-	civ3::call_method(c, civ3_popup_part_construct, self);
+	civ3::call_method(c, civ3_form_construct, self);
 	rc::wr32(c.mem, self, civ3::globals::progress_window_vtable);
 	rc::wr32(c.mem, self + surface_at, civ3::globals::progress_window_surface_vtable);
 	rc::wr32(c.mem, self + frame_at, 0);
@@ -109,7 +109,7 @@ CIV3_THISCALL(progress_window_draw_frame, 1) { return civ3::call_method(c, civ3_
 // from the surface's place in it.
 CIV3_THISCALL(progress_window_delete, 1) {
 	const uint32_t self = c.ecx, flags = A(0);
-	civ3::call_method(c, civ3_popup_part_destruct, self);
+	civ3::call_method(c, civ3_form_destruct, self);
 	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(self));
 	return self;
 }

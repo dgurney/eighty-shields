@@ -486,7 +486,7 @@ fn name_rows(cx: &mut Cx, count: usize, kinds: &[i64]) -> R<(i64, i64)> {
 }
 
 /// A popup as the game's code leaves it between showings, for its reset: its form
-/// (popup_part_construct's, its window's methods), its buttons, its sprite and arena, its lists of lines
+/// (form_construct's, its window's methods), its buttons, its sprite and arena, its lists of lines
 /// with their rows, the buttons popup_show made, and its choices' members as popup_choices_construct
 /// makes them (a list box at +0, a list at +0x60, a check box at +0x84, the picture grid at +0xa0 and a
 /// text field at +0x17c, their form at +0x20c and list part at +0x784), with what their fillings leave.

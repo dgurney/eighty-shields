@@ -131,7 +131,7 @@ fn array_counts() -> HashMap<String, (Option<&'static str>, String, i64)> {
         add(format!("players[].{a}[]"), None, "landmass_count", 1);
     }
     add("players[].unknown_1614[]".into(), Some("scenario"), "resource_count", 32 * 3);
-    add("players[].unknown_1618[]".into(), Some("scenario"), "resource_count", 1);
+    add("players[].spare_resources[]".into(), Some("scenario"), "resource_count", 1);
     add("scenario.cities[].buildings[]".into(), None, "building_count", 1);
     add("scenario.civilizations[].city_names[]".into(), None, "city_name_count", 1);
     add("scenario.civilizations[].military_leaders[]".into(), None, "military_leader_count", 1);

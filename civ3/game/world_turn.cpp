@@ -28,7 +28,6 @@ CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(dataio_destruct);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_RECOMPILED(date_construct);
-CIV3_RECOMPILED(city_size_level);
 CIV3_RECOMPILED(city_bombard_defence);
 CIV3_RECOMPILED(city_catch_plague);
 CIV3_HAND_WRITTEN(city_form_show);
@@ -208,7 +207,7 @@ void plague_turn(rc::Cpu& c, City city) {
 	const int32_t k = connected ? times(n, 10) : times(n, 5);
 	const int32_t v = city.tile_yields()[2];
 	int32_t chance = plus(plus(v, k), times(v, 4));
-	if (static_cast<int32_t>(method_at(c, inner, civ3_city_size_level, city.addr)) <= 0 &&
+	if (direct_at<cities::size_level>(c, inner, city) <= 0 &&
 	    static_cast<int32_t>(method_at(c, inner, civ3_city_bombard_defence, city.addr)) > 0)
 		chance = plus(chance, times(n, 4));
 	const int32_t r = draw(c, inner, catch_draw);

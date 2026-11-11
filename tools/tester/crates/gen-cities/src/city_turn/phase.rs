@@ -795,7 +795,7 @@ fn library_gift(cx: &mut Cx, k: i64) {
     cx.st.write32(players + cq::PLAYER_SIZE * k + PLAYER_RESEARCH, t);
 }
 
-/// The game's unknown_144: one less than the players in the game (its player bits' count, as the game's start
+/// The game's last_player: one less than the players in the game (its player bits' count, as the game's start
 /// sets it, game_start.cpp), which the AI's negotiations divide the turn by and the score's averages count to;
 /// at least 1, as a game has the barbarians and a civilization.
 pub fn players_less_one(cx: &mut Cx) {

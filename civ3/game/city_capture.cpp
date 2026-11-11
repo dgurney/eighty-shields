@@ -42,7 +42,6 @@ CIV3_RECOMPILED(government_leader_title);
 CIV3_RECOMPILED(player_leader_gender);
 CIV3_RECOMPILED(play_city_sound);
 CIV3_HAND_WRITTEN(main_screen_map_message);
-CIV3_RECOMPILED(city_size_level);
 CIV3_RECOMPILED(city_bombard_defence);
 CIV3_RECOMPILED(city_bombard_building);
 CIV3_RECOMPILED(city_count_citizens_of_race);
@@ -178,7 +177,7 @@ int32_t level_size(const Cpu& c, uint32_t k) {
 	return Field<int32_t>(c.mem, civ3::globals::scenario_city_level_max_size + 4 * k);
 }
 // The city's level, as the original inlines city_size_level.
-int32_t size_level(const Cpu& c, const City& city) {
+int32_t inlined_size_level(const Cpu& c, const City& city) {
 	const int32_t size = city.population().size();
 	return size > level_size(c, 1) ? 2 : size > level_size(c, 0) ? 1 : 0;
 }
@@ -307,7 +306,7 @@ bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, boo
 			            of_player<int32_t>(c, globals::players_gold_key, owner));
 		};
 		bool production = false;
-		if (static_cast<int32_t>(method_at(c, depth, civ3_city_size_level, city.addr)) <= town &&
+		if (direct_at<cities::size_level>(c, depth, city) <= town &&
 		    static_cast<int32_t>(method_at(c, depth, civ3_city_bombard_defence, city.addr)) > 0) {
 			// The walls go.
 			const int32_t b = static_cast<int32_t>(method_at(c, depth, civ3_city_bombard_building, city.addr, {0}));
@@ -444,7 +443,7 @@ bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, boo
 		taken = gold(loser);
 	} else {
 		taken = quotient(c, gold(loser), of_player<int32_t>(c, globals::players_city_count, owner), "player_capture_city");
-		const int32_t at = size_level(c, city);
+		const int32_t at = inlined_size_level(c, city);
 		if (at == town)
 			taken /= 2;
 		else if (at == city_level)
@@ -708,7 +707,7 @@ bool do_capture_city(rc::Cpu& c, Player p, City city, bool involuntary, bool con
 	direct_at<cities::recompute_yields_and_happiness>(c, depth, city);
 	direct_at<players::recompute_maintenance>(c, depth, p);
 	direct_at<players::recompute_maintenance>(c, depth, loser);
-	virtual_at(c, depth, city.addr, City::method_38, {0});
+	virtual_at(c, depth, city.addr, City::assign_citizens, {0});
 	virtual_at(c, depth, city.addr, City::ai_set_production, {0});
 	method_at(c, depth, civ3_replay_add, globals::replay,
 	          {replay_taken, u32(p.id()), u32(int32_t{city.x()}), u32(int32_t{city.y()}), city.name().addr, 0});
@@ -786,7 +785,7 @@ void choose_capital(rc::Cpu& c, Player p, City lost) {
 			if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) continue;
 			const City near = direct_at<map::city_at>(c, depth, x, y);
 			if (!near || near == lost || int32_t{near.owner()} != p.id()) continue;
-			score = plus(score, plus(size_level(c, near), 1));
+			score = plus(score, plus(inlined_size_level(c, near), 1));
 		}
 		if (score > most) {
 			most = score;
@@ -892,14 +891,14 @@ void set_resisting(rc::Cpu& c, Citizen z, bool resisting) {
 	const City city = find_city(the_city_list(c), z.city_id());
 	if (!city) return;
 	z.status() = static_cast<uint8_t>(resisting);
-	virtual_at(c, depth, city.addr, City::method_38, {0});
+	virtual_at(c, depth, city.addr, City::assign_citizens, {0});
 	const int32_t worker = the_scenario(c).default_citizen();
 	if (z.status()) {
 		if (z.worker_type() != worker)
 			method_at(c, depth, civ3_city_reset_specialists, city.addr, {1, u32(z.index())});
 		else
-			method_at(c, depth, civ3_city_stop_working_tile, city.addr, {u32(z.unknown_21()[0].get())});
-		virtual_at(c, depth, city.addr, City::method_38, {0});
+			method_at(c, depth, civ3_city_stop_working_tile, city.addr, {u32(z.tile().get())});
+		virtual_at(c, depth, city.addr, City::assign_citizens, {0});
 		z.mood() = Citizen::resisting;
 		return;
 	}

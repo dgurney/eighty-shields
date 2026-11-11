@@ -89,8 +89,8 @@ constexpr uint32_t free_tech_count = 4;
 // The deal every player starts with toward each other: its header for no
 // more turns than the present, then one item of kind 0 [guess: peace].
 constexpr int32_t deal_header_kind = -1, deal_header_turns = 0;
-// The pairs of unknown_10b0, of which the start clears the second dwords.
-constexpr uint32_t pairs_10b0 = 9;
+// The kept queue's orders, whose types the start clears.
+constexpr uint32_t kept_orders = 9;
 
 // A part of a field that the original writes alone: a byte or a word at
 // `offset` in the player.
@@ -304,7 +304,7 @@ void start(Cpu& c, Player p, int32_t race) {
 	p.unknown_1a0() = 0;
 	at<uint8_t>(p, off_password) = 0;
 	for (int32_t k = 0; k < int32_t{Player::count}; ++k) reset_relations(c, p, k);
-	for (uint32_t k = 0; k < pairs_10b0; ++k) p.unknown_10b0()[k][1] = 0;
+	for (uint32_t k = 0; k < kept_orders; ++k) p.kept_queue()[k].type() = 0;
 	p.colour() = 0;
 	if (race == -1) {
 		at<uint8_t>(p, off_leader_name) = 0;

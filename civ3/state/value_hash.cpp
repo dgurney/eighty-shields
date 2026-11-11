@@ -792,7 +792,7 @@ void visit(Hasher& h, const PlayerHash& v) {
 void visit(Hasher& h, const Player& p) {
 	h.fields(p, {"building_counts", "improvements_ordered", "improvement_weights", "small_wonder_cities", "unknown_15ec", "unit_type_counts",
 	             "units_ordered", "unit_weights", "spaceship_parts", "unknown_1600", "unknown_1604", "unknown_1608",
-	             "unknown_160c", "cities_on_landmass", "unknown_1614", "unknown_1618"});
+	             "unknown_160c", "cities_on_landmass", "unknown_1614", "spare_resources"});
 	// Not allocated, the arrays' pointers are whatever they were.
 	if (p.arrays_allocated()) {
 		h.array("building_counts", p.building_counts(), h.building_count);
@@ -805,7 +805,7 @@ void visit(Hasher& h, const Player& p) {
 		h.array("unit_weights", p.unit_weights(), h.unit_type_count);
 		h.array("spaceship_parts", p.spaceship_parts(), h.spaceship_part_count);
 		h.array("unknown_1614", p.unknown_1614(), static_cast<int64_t>(h.resource_count) * Player::count * 3);
-		h.array("unknown_1618", p.unknown_1618(), h.resource_count);
+		h.array("spare_resources", p.spare_resources(), h.resource_count);
 	}
 	h.array("unknown_1600", p.unknown_1600(), p.landmass_count());
 	h.array("unknown_1604", p.unknown_1604(), p.landmass_count());

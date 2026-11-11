@@ -278,7 +278,7 @@ const RECORD_VERSION: Field = PLAYER.f("record_version");
 const ARRAYS: [Field; 16] = [
     PLAYER.f("building_counts"), PLAYER.f("unknown_15e0"), PLAYER.f("unknown_15e4"), PLAYER.f("unknown_15e8"),
     PLAYER.f("unknown_15ec"), PLAYER.f("unit_type_counts"), PLAYER.f("unknown_15f4"), PLAYER.f("unknown_15f8"),
-    PLAYER.f("spaceship_parts"), PLAYER.f("unknown_1614"), PLAYER.f("unknown_1618"),
+    PLAYER.f("spaceship_parts"), PLAYER.f("unknown_1614"), PLAYER.f("spare_resources"),
     PLAYER.f("unknown_1600"), PLAYER.f("unknown_1604"), PLAYER.f("unknown_1608"), PLAYER.f("unknown_160c"),
     PLAYER.f("cities_on_landmass"),
 ];

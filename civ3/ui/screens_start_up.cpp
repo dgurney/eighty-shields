@@ -14,7 +14,7 @@
 #include "civ3/ui/regions.h"
 #include "civ3/ui/text_field.h"
 
-CIV3_RECOMPILED(font_get);
+CIV3_HAND_WRITTEN(font_get);
 CIV3_RECOMPILED(scroll_bar_defaults_small);
 CIV3_RECOMPILED(map_renderer_set_map);
 CIV3_RECOMPILED(aerial_view_release);
@@ -125,11 +125,11 @@ void palace_view_init(rc::Cpu& c, PalaceView self) {
 	// Each palace as palace_reset (0x0057cd70) resets it.
 	for (uint32_t p = 0; p < Palace::count; ++p) {
 		const Palace palace = the_palaces(c)[p];
-		palace.unknown_1c() = 0;
+		palace.achievements() = 0;
 		for (uint32_t k = 0; k < 32; ++k) palace.parts()[k] = -1;
-		palace.unknown_a4() = 0;
-		palace.unknown_ac() = 0;
-		palace.unknown_a8() = 0;
+		palace.levels_built() = 0;
+		palace.levels_to_build() = 0;
+		palace.built() = 0;
 	}
 	self.unknown_343c() = 0;
 	self.unknown_3410() = -1;
@@ -197,7 +197,7 @@ void city_form_init(rc::Cpu& c, CityForm self) {
 	method_at(c, depth, civ3_window_create, self.addr,
 	          {0, 0, u32(the_screen_width(c)), u32(the_screen_height(c)), 0, child_flags, globals::main_screen, 0, 0});
 	virtual_at(c, depth, self.addr, Window::close);
-	self.hover_row() = -1;
+	self.hover_unit_row() = -1;
 	self.cursor_set() = 0;
 	call_at(c, depth, civ3_scroll_bar_defaults_small);
 	const ScrollBar units = self.units_scroll_bar();
@@ -205,11 +205,11 @@ void city_form_init(rc::Cpu& c, CityForm self) {
 	// Its 0x5dc, which the scroll bar's layout counts among its colours.
 	units.colors()[1] = globals::list_bar_sprite;
 	virtual_at(c, depth, units.addr, Window::close);
-	self.unknown_96ac() = 0;
-	self.unknown_19d4()[2] = -1;
-	self.unknown_19d4()[3] = -1;
-	self.unknown_19d4()[0] = -1;
-	self.unknown_19d4()[1] = -1;
+	self.first_unit_row() = 0;
+	self.culture_group() = -1;
+	self.art_culture_group() = -1;
+	self.era() = -1;
+	self.art_era() = -1;
 	method_at(c, depth, civ3_surface_init, surface.addr, {u32(the_screen_width(c)), u32(the_screen_height(c)), 0, 1, 0, 0});
 	const gaddr<char> path =
 		direct_at<paths::scenario_resolve>(c, depth, the_scenario(c), gaddr<const char>(globals::str_art_city_background), true);
@@ -241,8 +241,7 @@ void city_form_init(rc::Cpu& c, CityForm self) {
 		b[3] = bottom;
 	};
 	const auto [x, y] = origin();
-	const auto boxes_681c = self.boxes_681c();
-	box(boxes_681c[9], x, y + 0x5c, x + 0x3ff, y + 0x1fc);
+	box(self.map_box(), x, y + 0x5c, x + 0x3ff, y + 0x1fc);
 	method_at(c, depth, civ3_surface_release, surface.addr);
 	// The citizens' row, as wide as the city's size up to 15 and one more:
 	// 1 with no city, which its constructor leaves (0x00416691) and
@@ -257,33 +256,31 @@ void city_form_init(rc::Cpu& c, CityForm self) {
 		const int32_t left_end = cx - places * 0x19 + 0x200;
 		box(self.citizens_box(), left_end, cy + 0x1b1, left_end + (places * 5 + 10) * 10, cy + 0x1e3);
 	}
-	box(boxes_681c[6], x, y + 0x1e8, x + 0x400, y + 0x1fc);
-	box(boxes_681c[7], x, y + 0x5c, x + 0x400, y + 0x74);
-	box(boxes_681c[0], x + 2, y + 0x200, x + 0x98, y + 0x304);
-	box(boxes_681c[1], x + 0x9b, y + 0x20a, x + 0x114, y + 1);
-	box(boxes_681c[2], x + 0x2c6, y + 1, x + 0x346, y + 0x58);
-	const auto boxes_66cc = self.boxes_66cc();
-	box(boxes_66cc[0], x + 0x11a, y + 0x1fe, x + 0x341, y + 0x23a);
-	box(boxes_66cc[1], x + 0x11a, y + 0x168, x + 0x37f, y + 0x168);
+	box(self.unknown_687c(), x, y + 0x1e8, x + 0x400, y + 0x1fc);
+	box(self.unknown_688c(), x, y + 0x5c, x + 0x400, y + 0x74);
+	box(self.improvements_box(), x + 2, y + 0x200, x + 0x98, y + 0x304);
+	box(self.unknown_682c(), x + 0x9b, y + 0x20a, x + 0x114, y + 1);
+	box(self.culture_box(), x + 0x2c6, y + 1, x + 0x346, y + 0x58);
+	box(self.shields_box(), x + 0x11a, y + 0x1fe, x + 0x341, y + 0x23a);
+	box(self.unknown_66dc(), x + 0x11a, y + 0x168, x + 0x37f, y + 0x168);
 	box(self.surplus_box(), x + 0x217, y + 0x23a, x + 0x303, y + 0x24e);
 	box(self.eaten_box(), x + 0x120, y + 0x23a, x + 0x1f8, y + 0x24e);
-	const auto boxes_670c = self.boxes_670c();
-	box(boxes_670c[0], x + 0x11a, y + 0x25e, x + 0x2be, y + 0x300);
-	box(boxes_670c[1], x + 0x1e4, y + 0x26d, x + 0x2a2, y + 0x281);
-	box(boxes_670c[2], x + 0x1e4, y + 0x28c, x + 0x2a2, y + 0x2a0);
-	box(boxes_670c[3], x + 0x1e4, y + 0x2ad, x + 0x2a2, y + 0x2c1);
-	box(boxes_670c[4], x + 0x12a, y + 0x28d, x + 0x1be, y + 0x2a9);
-	box(boxes_670c[5], x + 0x303, y + 0x243, x + 0x384, y + 0x2f8);
-	box(boxes_670c[6], x + 0x387, y + 0x26d, x + 0x400, y + 0x300);
-	box(boxes_681c[3], x + 0x127, y + 0x2cb, x + 0x300, y + 0x300);
-	box(boxes_681c[4], x + 0x8e, y + 0x2d6, x + 0x118, y + 0x300);
-	box(boxes_681c[5], x, y + 0x1fc, x + 0x400, y + 0x300);
-	box(boxes_681c[8], x + 0x32e, y + 0x80, x + 0x3f9, y + 0x1e8);
+	box(self.commerce_box(), x + 0x11a, y + 0x25e, x + 0x2be, y + 0x300);
+	box(self.tax_box(), x + 0x1e4, y + 0x26d, x + 0x2a2, y + 0x281);
+	box(self.science_box(), x + 0x1e4, y + 0x28c, x + 0x2a2, y + 0x2a0);
+	box(self.luxury_box(), x + 0x1e4, y + 0x2ad, x + 0x2a2, y + 0x2c1);
+	box(self.corruption_box(), x + 0x12a, y + 0x28d, x + 0x1be, y + 0x2a9);
+	box(self.food_box(), x + 0x303, y + 0x243, x + 0x384, y + 0x2f8);
+	box(self.shields_stock_box(), x + 0x387, y + 0x26d, x + 0x400, y + 0x300);
+	box(self.units_box(), x + 0x127, y + 0x2cb, x + 0x300, y + 0x300);
+	box(self.pollution_box(), x + 0x8e, y + 0x2d6, x + 0x118, y + 0x300);
+	box(self.unknown_686c(), x, y + 0x1fc, x + 0x400, y + 0x300);
+	box(self.queue_window_box(), x + 0x32e, y + 0x80, x + 0x3f9, y + 0x1e8);
 	const Form queue = self.queue_window();
-	method_at(c, depth, civ3_window_set_rect, queue.addr, {boxes_681c[8].addr, 0, 0xa0, self.addr, 0, 0});
+	method_at(c, depth, civ3_window_set_rect, queue.addr, {self.queue_window_box().addr, 0, 0xa0, self.addr, 0, 0});
 	// The original passes the window's surface after a test of the window's
 	// address for null, which the global screen's never is.
-	method_at(c, depth, civ3_sprite_draw, self.unknown_64f0().addr, {queue.addr + Form::surface_at, u32(x), u32(y), 0});
+	method_at(c, depth, civ3_sprite_draw, self.queue_box().addr, {queue.surface().addr, u32(x), u32(y), 0});
 	self.unknown_19c4() = 1;
 	method_at(c, depth, civ3_surface_destruct, surface.addr);
 }

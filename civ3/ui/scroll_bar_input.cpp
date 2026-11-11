@@ -16,7 +16,7 @@
 #include "civ3/override.h"
 #include "civ3/ui/scroll_bar.h"
 
-CIV3_HAND_WRITTEN(popup_part_construct);
+CIV3_HAND_WRITTEN(form_construct);
 CIV3_HAND_WRITTEN(button_construct);
 CIV3_HAND_WRITTEN(button_create);
 CIV3_HAND_WRITTEN(cursor_refresh);
@@ -139,7 +139,7 @@ int32_t divide(rc::Cpu& c, int32_t a, int32_t b, const char* fn) {
 
 CIV3_THISCALL(scroll_bar_construct, 0) {
 	const ScrollBar self(c, c.ecx);
-	civ3::call_method(c, civ3_popup_part_construct, self.addr);
+	civ3::call_method(c, civ3_form_construct, self.addr);
 	civ3::call_method(c, civ3_button_construct, self.addr + first_at);
 	civ3::call_method(c, civ3_button_construct, self.addr + last_at);
 	self.form().window().vtable() = civ3::globals::scroll_bar_vtable;

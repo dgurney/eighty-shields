@@ -8,7 +8,7 @@
 #include "civ3/override.h"
 #include "civ3/ui/check_box.h"
 
-CIV3_HAND_WRITTEN(popup_part_construct);
+CIV3_HAND_WRITTEN(form_construct);
 CIV3_HAND_WRITTEN(list_box_attach);
 CIV3_HAND_WRITTEN(list_box_draw);
 CIV3_HAND_WRITTEN(list_box_clear);
@@ -58,7 +58,7 @@ CIV3_THISCALL(popup_choices_construct, 1) {
 		rc::wr32(c.mem, self + check, civ3::globals::popup_choices_check_vbtable);
 		rc::wr32(c.mem, self + grid, civ3::globals::popup_choices_grid_vbtable);
 		rc::wr32(c.mem, self + field, civ3::globals::popup_choices_field_vbtable);
-		civ3::call_method(c, civ3_popup_part_construct, self + form_at);
+		civ3::call_method(c, civ3_form_construct, self + form_at);
 		civ3::call_method(c, civ3_list_part_construct, self + base_at);
 	}
 	civ3::call_method(c, civ3_list_box_construct, self, {0});

@@ -15,9 +15,9 @@ CIV3_HAND_WRITTEN(list_part_find_id);
 CIV3_HAND_WRITTEN(surface_copy_area);
 CIV3_HAND_WRITTEN(feedback_on);
 CIV3_HAND_WRITTEN(feedback_play);
-CIV3_HAND_WRITTEN(popup_part_destruct);
+CIV3_HAND_WRITTEN(form_destruct);
 CIV3_HAND_WRITTEN(check_box_attach);
-CIV3_RECOMPILED(popup_1bec_destruct);
+CIV3_RECOMPILED(list_part_destruct);
 CIV3_RECOMPILED(check_box_draw_row);
 
 namespace {
@@ -220,8 +220,8 @@ uint32_t form_thunk(rc::Cpu& c) { return c.ecx - rc::rd32(c.mem, c.ecx - 4); }
 uint32_t destroy(rc::Cpu& c, uint32_t form, uint32_t flags) {
 	const uint32_t box = form - CheckBox::form_at;
 	civ3::direct<civ3::ui::check_box_destruct>(c, Form(c, form));
-	civ3::call_method(c, civ3_popup_1bec_destruct, box + CheckBox::base_at);
-	civ3::call_method(c, civ3_popup_part_destruct, form);
+	civ3::call_method(c, civ3_list_part_destruct, box + CheckBox::base_at);
+	civ3::call_method(c, civ3_form_destruct, form);
 	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(box));
 	return box;
 }

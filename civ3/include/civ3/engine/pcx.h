@@ -203,6 +203,7 @@ struct Surface : View<Surface, SurfaceLayout> {
 // `jgl` points to, that the surface's methods call, thiscall: a new jgl
 // surface of an owner (owner, flags), and the destruction of one (surface).
 namespace jgl_object {
+inline constexpr uint32_t window = 0x20;      // (): the game's window (an HWND), which keys are posted to
 inline constexpr uint32_t new_surface = 0x7c;
 inline constexpr uint32_t destroy_surface = 0x8c;
 inline constexpr uint32_t is_rgb565 = 0xb4;   // (): 1 where colours are RGB565, else RGB555
@@ -228,9 +229,15 @@ inline constexpr uint32_t deselect_font = 0xac; // ()
 inline constexpr uint32_t text_index = 0xb0;    // (index)
 inline constexpr uint32_t text_rgb = 0xb4;      // (red, green, blue)
 inline constexpr uint32_t text_out = 0xb8;      // (x, y, text, length)
+inline constexpr uint32_t clear_colour = 0xc0; // (): the colour that form_clear, surface_clear and form_fill_area fill with
 inline constexpr uint32_t reset_clip = 0xc4;  // (): the clip its whole size
 inline constexpr uint32_t get_clip = 0xc8;    // (RECT): the clip copied out
 inline constexpr uint32_t clip = 0xcc;        // (): the clip RECT
+// Its rectangle, as the callers use it: copied out to a RECT (a form's
+// whole surface put on the screen, a list's row's frame), and its RECT,
+// whose right less its left the production queue's title is centred in.
+inline constexpr uint32_t get_bounds = 0xd0;  // (RECT)
+inline constexpr uint32_t bounds = 0xd4;      // (): the RECT
 inline constexpr uint32_t width = 0xd8;       // ()
 inline constexpr uint32_t height = 0xdc;      // ()
 inline constexpr uint32_t pitch = 0xe0;       // (): in pixels

@@ -17,7 +17,7 @@ CIV3_RECOMPILED(building_text_kind);
 CIV3_RECOMPILED(city_can_build_improvement);
 CIV3_RECOMPILED(city_next_in_queue);
 CIV3_RECOMPILED(city_queue_add);
-CIV3_RECOMPILED(city_queue_remove);
+CIV3_RECOMPILED(city_queue_set);
 CIV3_RECOMPILED(city_set_production);
 CIV3_RECOMPILED(city_turns_to_build);
 CIV3_RECOMPILED(city_zoom_to);
@@ -169,7 +169,7 @@ void take_from_city(rc::Cpu& c, uint32_t self, int32_t part) {
 	if (slot == 0) {
 		if (!static_cast<uint8_t>(call_method(c, civ3_city_next_in_queue, city))) call_virtual(c, city, 0x58, {0});
 	} else {
-		call_method(c, civ3_city_queue_remove, city, {1, rc::rd32(c.mem, self + Ship::building + 4 * u32(part)), u32(slot - 1), 0});
+		call_method(c, civ3_city_queue_set, city, {1, rc::rd32(c.mem, self + Ship::building + 4 * u32(part)), u32(slot - 1), 0});
 	}
 }
 

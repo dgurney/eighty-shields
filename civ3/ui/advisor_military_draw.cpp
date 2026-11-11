@@ -5,6 +5,7 @@
 #include "civ3/game/id_list.h"
 #include "civ3/game/player.h"
 #include "civ3/override.h"
+#include "civ3/ui/city_draw.h"
 #include "civ3/ui/advisor_military.h"
 #include "civ3/ui/advisor_military_text.h"
 
@@ -20,7 +21,6 @@ CIV3_HAND_WRITTEN(opengl_set_opacity);
 CIV3_HAND_WRITTEN(opengl_set_line_width);
 CIV3_HAND_WRITTEN(opengl_set_color);
 CIV3_HAND_WRITTEN(opengl_draw_line);
-CIV3_RECOMPILED(city_draw_units);
 CIV3_RECOMPILED(city_order_turns);
 CIV3_RECOMPILED(player_civ_formal_name);
 CIV3_RECOMPILED(surface_width);
@@ -345,7 +345,7 @@ void military_advisor_draw_city_row(rc::Cpu& c, uint32_t self, City city, int32_
 	bool more = scroll > 0;
 	const auto seen = [&] { return mine() || debug_bit(c, depth, 8) || (player(c, me(c)).contact()[u32(owner())] & embassy); };
 	if (seen())
-		more = static_cast<uint8_t>(method_at(c, depth, civ3_city_draw_units, city.addr, {surface, rest, u32(scroll), drawn_at, 1, more_at}));
+		more = direct_at<city_draw_units>(c, depth, city, surface, UiRect(c, rest), scroll, gaddr<int32_t>(drawn_at), 1, gaddr<int32_t>(more_at));
 	const auto sees_orders = [&] {
 		return mine() || static_cast<uint8_t>(method_at(c, depth, civ3_game_has_debug_bit, globals::game, {8})) ||
 		       (player(c, me(c)).contact()[u32(owner())] & embassy);

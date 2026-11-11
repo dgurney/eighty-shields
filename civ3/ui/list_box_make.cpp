@@ -5,7 +5,7 @@
 #include "civ3/override.h"
 #include "civ3/ui/list_box.h"
 
-CIV3_HAND_WRITTEN(popup_part_construct);
+CIV3_HAND_WRITTEN(form_construct);
 CIV3_HAND_WRITTEN(list_part_construct);
 
 namespace {
@@ -34,7 +34,7 @@ CIV3_THISCALL(list_box_construct, 1) {
 	const uint32_t box = c.ecx;
 	if (A(0)) {
 		wr32(c, box + 4, civ3::globals::list_box_vbtable);
-		civ3::call_method(c, civ3_popup_part_construct, box + 0x64);
+		civ3::call_method(c, civ3_form_construct, box + 0x64);
 		civ3::call_method(c, civ3_list_part_construct, box + 0x5dc);
 	}
 	set_vtables(c, box);
@@ -69,7 +69,7 @@ CIV3_THISCALL(list_box_construct, 1) {
 
 // The destructor's body, entered at the form (+0x64): the box's vtables
 // put back and its clear.
-CIV3_THISCALL(popup_14cc_destruct, 0) {
+CIV3_THISCALL(list_box_destruct, 0) {
 	const uint32_t box = c.ecx - 0x64;
 	set_vtables(c, box);
 	civ3::direct<civ3::ui::list_box_clear>(c, civ3::ListBox(c, box));

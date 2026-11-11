@@ -524,7 +524,7 @@ void place_scenario_cities(Cpu& c, Map map) {
 	for (int32_t k = 0; k < count; ++k) {
 		const City city = direct_at<city_at>(c, depth, record(k).x(), record(k).y());
 		if (!city) continue;
-		virtual_at(c, depth, city.addr, City::method_38, {1});
+		virtual_at(c, depth, city.addr, City::assign_citizens, {1});
 		method_at(c, depth, civ3_map_view_refresh, globals::map_view,
 		          {u32(int32_t{city.x()}), u32(int32_t{city.y()}), u32(city.unknown_5c())});
 	}

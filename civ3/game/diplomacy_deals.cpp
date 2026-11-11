@@ -283,7 +283,7 @@ bool can_export(Cpu& c, Player p, int32_t other, int32_t good, bool spare_only, 
 		return false;
 	const uint32_t own = p.unknown_1614().get();
 	if (rc::rd8(c.mem, own + trade_at(good, other))) return false;
-	if (p.unknown_1618()[u32(good)]) return true;
+	if (p.spare_resources()[u32(good)]) return true;
 	if (spare_only) return false;
 	return rc::rd8(c.mem, own + trade_at(good, p.id())) != 0;
 }
@@ -294,7 +294,7 @@ bool record_export(Cpu& c, Player p, int32_t to, int32_t good) {
 	const int32_t id = p.id();
 	if (good == -1) return false;
 	if (!direct<can_export>(c, p, to, good, false, 1, true)) return false;
-	Field<uint8_t> spare = p.unknown_1618()[u32(good)];
+	Field<uint8_t> spare = p.spare_resources()[u32(good)];
 	if (spare) spare = static_cast<uint8_t>(spare - 1);
 	else rc::wr8(c.mem, trades_of(c, id) + trade_at(good, id), 0);
 	rc::wr8(c.mem, trades_of(c, id) + trade_at(good, to), 1);
@@ -322,7 +322,7 @@ bool erase_export(Cpu& c, Player p, int32_t other, int32_t good) {
 		rc::wr8(c.mem, trades_of(c, id) + trade_at(good, id), 1);
 		rc::wr8(c.mem, trades_of(c, id) + trade_at(good, id) + 1, 1);
 	} else {
-		Field<uint8_t> spare = p.unknown_1618()[u32(good)];
+		Field<uint8_t> spare = p.spare_resources()[u32(good)];
 		spare = static_cast<uint8_t>(spare + 1);
 	}
 	return true;

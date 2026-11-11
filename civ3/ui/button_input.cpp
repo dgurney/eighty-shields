@@ -14,8 +14,8 @@
 
 #include <cstring>
 
-CIV3_HAND_WRITTEN(popup_part_construct);
-CIV3_HAND_WRITTEN(popup_part_destruct);
+CIV3_HAND_WRITTEN(form_construct);
+CIV3_HAND_WRITTEN(form_destruct);
 CIV3_HAND_WRITTEN(timer_construct);
 CIV3_HAND_WRITTEN(timer_destruct);
 CIV3_HAND_WRITTEN(timer_stop);
@@ -38,9 +38,9 @@ CIV3_HAND_WRITTEN(button_base_destruct);
 CIV3_HAND_WRITTEN(control_delete);
 CIV3_HAND_WRITTEN(button_drag);
 CIV3_HAND_WRITTEN(button_timer_event);
-CIV3_RECOMPILED(window_set_cursor);
-CIV3_RECOMPILED(window_show_tip);
-CIV3_RECOMPILED(tooltip_hide);
+CIV3_HAND_WRITTEN(window_set_cursor);
+CIV3_HAND_WRITTEN(window_show_tip);
+CIV3_HAND_WRITTEN(tooltip_hide);
 
 namespace {
 
@@ -124,7 +124,7 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 // The control's constructor: its form, its two timers and its defaults.
 CIV3_THISCALL(control_construct, 0) {
 	const Control self(c, c.ecx);
-	civ3::call_method(c, civ3_popup_part_construct, self.addr);
+	civ3::call_method(c, civ3_form_construct, self.addr);
 	civ3::call_method(c, civ3_timer_construct, self.hover_timer().addr);
 	civ3::call_method(c, civ3_timer_construct, self.repeat_timer().addr);
 	self.form().window().vtable() = civ3::globals::control_vtable;
@@ -198,7 +198,7 @@ CIV3_THISCALL(button_base_destruct, 0) {
 	civ3::call_method(c, civ3_control_reset, self.addr);
 	civ3::call_method(c, civ3_timer_destruct, self.repeat_timer().addr);
 	civ3::call_method(c, civ3_timer_destruct, self.hover_timer().addr);
-	return civ3::call_method(c, civ3_popup_part_destruct, self.addr);
+	return civ3::call_method(c, civ3_form_destruct, self.addr);
 }
 
 CIV3_THISCALL(control_delete, 1) {
@@ -533,9 +533,9 @@ CIV3_HAND_WRITTEN(surface_set_clip);
 CIV3_HAND_WRITTEN(surface_draw_text_left_in_rect);
 CIV3_HAND_WRITTEN(window_is_focused);
 CIV3_HAND_WRITTEN(button_set_text_style0);
-CIV3_RECOMPILED(form_clear);
-CIV3_RECOMPILED(surface_draw_sprite_frame);
-CIV3_RECOMPILED(surface_draw_text_fit);
+CIV3_HAND_WRITTEN(form_clear);
+CIV3_HAND_WRITTEN(surface_draw_sprite_frame);
+CIV3_HAND_WRITTEN(surface_draw_text_fit);
 
 namespace {
 
@@ -767,4 +767,15 @@ CIV3_THISCALL(button_draw, 0) {
 	d.rect.left() = d.rect.left() + span;
 	return civ3::method_at(c, draw_depth, civ3_surface_draw_text_left_in_rect, d.surface,
 	                       {civ3::globals::str_ellipsis, d.rect.addr, 3});
+}
+
+// The control's close (its window's slot 8, also the button's and the city
+// screen's production button's: control_vtable, button_vtable and
+// city_production_button_vtable hold it): its press let go unless it is of
+// a radio group, then the window's close.
+CIV3_THISCALL(control_close, 0) {
+	const civ3::Control control(c, c.ecx);
+	if (!control.group()) control.pressed() = 0;
+	civ3::direct<civ3::ui::window_close>(c, control.form().window());
+	return c.eax;
 }

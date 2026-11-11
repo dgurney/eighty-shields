@@ -531,7 +531,48 @@ entries = ["main_screen_key_down", "main_screen_issue_command", "main_gui_button
            "map_renderer_draw_terrain", "map_renderer_draw_forests", "map_renderer_draw_mountains",
            "map_renderer_draw_irrigation", "map_renderer_draw_rivers", "map_renderer_draw_grid",
            "map_renderer_draw_range", "map_renderer_draw_changed", "map_renderer_draw_overlays",
-           "map_renderer_set_map", "map_renderer_construct", "map_renderer_destruct"]
+           "map_renderer_set_map", "map_renderer_construct", "map_renderer_destruct",
+           # The city screen's functions (#316), each by its name, which the
+           # cities' city_* would take too: its form's, its lists' and its
+           # production button's, the luxuries' list's that are not the
+           # standard library's, and the city's parts that it draws with the
+           # domestic and military advisors (civ3/ui/city_draw.cpp) and its
+           # size level (city_size_level), which its object holds.
+           "city_form_static_initialize", "city_form_static_destroy", "city_form_construct",
+           "city_form_delete", "city_production_button_delete", "city_form_destruct", "city_form_init",
+           "city_form_load_art", "city_form_draw_header", "city_form_draw", "city_form_print_production",
+           "city_form_button", "city_form_after_draft", "city_form_next_city", "city_form_previous_city",
+           "city_form_choose_order", "city_form_refresh", "city_form_production_choose",
+           "city_form_queue_choose", "city_form_queue_set", "city_form_queue_changed",
+           "city_form_lay_out_production", "city_form_draw_production_row", "luxury_list_static_initialize",
+           "luxury_list_static_destroy", "city_form_draw_luxuries", "luxury_entry_set",
+           "city_form_production_open", "city_form_close_production", "city_form_queue_fill",
+           "city_form_queue_open", "city_form_close_queue", "city_form_draw_stock", "city_form_mouse_move",
+           "city_form_citizen_tip", "city_form_citizen_place", "city_form_key_up_down", "city_form_key_down",
+           "city_form_mouse_down", "city_form_right_click", "city_form_click_tile", "city_form_hover_tile",
+           "city_form_draw_highlighted_yields", "city_form_unit_row_at", "city_form_draw_yields",
+           "city_form_draw_border", "city_form_draw_improvement_text", "city_form_draw_improvement_icons",
+           "city_form_show", "city_form_close", "city_form_fill_improvements", "city_form_unit_menu",
+           "city_form_draw_production_art", "city_form_draw_food", "city_form_improvement_popup",
+           "city_production_button_draw", "tagged_list_box_construct", "tagged_list_box_destruct",
+           "tagged_list_box_set_up", "tagged_list_box_add", "city_form_draw_production_text",
+           "city_list_draw_row", "city_production_button_right_click", "improvements_list_click",
+           "city_form_draw_citizens", "city_form_load_unit_art", "city_form_draw_unit_art",
+           "city_form_order_text", "city_form_list_refresh", "city_list_relabel",
+           "city_form_load_improvement_art", "tagged_list_box_set_rect", "city_form_building_icon",
+           "city_form_center", "city_form_wheel", "city_form_units_scroll", "luxury_list_sort",
+           "tagged_list_box_slot_18", "tagged_list_box_slot_1c", "tagged_list_box_slot_58",
+           "tagged_list_box_slot_64", "tagged_list_box_slot_6c", "tagged_list_box_slot_70",
+           "tagged_list_box_slot_74", "tagged_list_box_slot_78", "city_list_right_press",
+           "tagged_list_box_key_down", "tagged_list_box_slot_98", "tagged_list_box_slot_9c",
+           "tagged_list_box_slot_e4", "tagged_list_box_slot_e8", "tagged_list_box_slot_f0",
+           "tagged_list_box_part_attach", "tagged_list_box_part_paint", "city_list_delete",
+           "improvements_list_slot_74", "improvements_list_slot_80", "improvements_list_slot_84",
+           "city_list_surface_delete", "city_list_part_delete", "city_production_button_part_delete",
+           "tagged_list_box_form_delete", "tagged_list_box_slot_84", "tagged_list_box_surface_delete",
+           "tagged_list_box_part_delete", "city_form_surface_delete", "city_size_level",
+           "tagged_list_box_clear_values", "city_draw_citizens", "city_citizen_at",
+           "city_draw_production_income_icons", "city_draw_units"]
 # A window class has two vtables, of 5 slots and of 92 or 108, the
 # second right after the first; its own methods are among the engine's
 # and the stubs that other classes share, which are no subsystem's seeds.
@@ -562,12 +603,39 @@ vtables = [[0x0066a508, 73], [0x0066b3b0, 5], [0x0066b3c4, 5], [0x0066b3d8, 92],
            [0x0066b094, 5], [0x0066b0a8, 92],
            [0x0066af8c, 6], [0x0066afa4, 6], [0x0066afbc, 6], [0x0066afd4, 6], [0x0066afec, 6],
            [0x0066b004, 6], [0x0066b01c, 6], [0x0066b034, 6], [0x0066b04c, 6], [0x0066b064, 6],
-           [0x0066b07c, 6]]
+           [0x0066b07c, 6],
+           # The city screen's form (#316), as its global's constructor
+           # (0x00416170) and destructor (0x004168c0) install them: the form's
+           # surface's (5 slots) and its window's (92). Then its three lists'
+           # classes, of virtual bases, four tables each (the list part's, the
+           # form's surface's, the form's and the class's own): the
+           # improvements list's (0x00665a20 to 0x00665bb0, at 0x8a4c), the
+           # production list's (0x00665bcc to 0x00665d60, at 0x7c7c) and their
+           # base, the city lists' (0x00665d64 to 0x00665ef8, the queue's at
+           # 0x8364). Then the production button's class (at 0x19f0), which only
+           # the form's constructor installs (0x004161af): a button's 93 slots,
+           # its surface's and its window's tables, with its own deleting
+           # destructors, draw and right click and the control's close
+           # (control_close, which control_vtable and button_vtable hold too, so
+           # that it is none of the subsystem's). And the engine's scroll bar's
+           # tables (its constructor scroll_bar_construct, 0x0060cbb0, and some
+           # thirty of the interface's constructors install them; the one of the
+           # units in the city is at 0x68bc), whose deleting destructors the
+           # linker took from the city screen's object file.
+           [0x00665898, 5], [0x006658b0, 92],
+           [0x00665a20, 3], [0x00665a2c, 5], [0x00665a40, 92], [0x00665bb0, 1],
+           [0x00665bcc, 3], [0x00665bd8, 5], [0x00665bf0, 92], [0x00665d60, 1],
+           [0x00665d64, 3], [0x00665d70, 5], [0x00665d88, 92], [0x00665ef8, 1],
+           [0x00665f08, 5], [0x00665f20, 93], [0x00666094, 5], [0x006660a8, 92]]
 # The main screen's constructor and its static constructor, the main GUI's
 # status panel and unit and tile box, the tutorial and the production menu;
 # and the map renderer's constructor, by its name (map_renderer_construct),
 # which is the map's pattern.
-addresses = [0x004df0d0, 0x004d77e0, 0x00552340, 0x00554860, 0x005b0b50, 0x004b6050]
+addresses = [0x004df0d0, 0x004d77e0, 0x00552340, 0x00554860, 0x005b0b50, 0x004b6050,
+             # The city screen's code that only its constructor's exception
+             # unwinding reaches (#316): the funclets' calls (0x00656d68,
+             # 0x00657088) of the destruction of its form's members.
+             0x00416800, 0x00416860, 0x004168b0]
 
 # The game's sound choices and preferences (#275): era and map music,
 # sound setup and the preferences dialog. The engine's sound proxies are
@@ -596,7 +664,7 @@ issue = 282
 entries = ["ui_styles_init", "font_get", "main_menu_pick", "main_menu_draw",
            "scenario_static_init", "scenario_static_destroy", "scenario_construct", "scenario_base_construct",
            "biq_version_set_title", "map_construct", "map_base_construct", "map_job_construct", "tile_set_map",
-           "scenario_destruct", "scenario_run", "scenario_start_up", "city_form_init", "map_renderer_init",
+           "scenario_destruct", "scenario_run", "scenario_start_up", "map_renderer_init",
            "tile_units_reset",
            # Static constructors whose names cities' city_* would take.
            "city_icon_sprites_initialize", "city_icon_sprites_destroy", "city_sprites_initialize",

@@ -8,8 +8,8 @@
 
 #include <cstring>
 
-CIV3_HAND_WRITTEN(popup_part_construct);
-CIV3_HAND_WRITTEN(popup_part_destruct);
+CIV3_HAND_WRITTEN(form_construct);
+CIV3_HAND_WRITTEN(form_destruct);
 CIV3_HAND_WRITTEN(cursor_refresh);
 CIV3_HAND_WRITTEN(window_close);
 CIV3_HAND_WRITTEN(font_text_width);
@@ -83,7 +83,7 @@ void context_menu_item_clear(rc::Cpu&, MenuItem self) {
 }
 
 ContextMenu context_menu_construct(rc::Cpu& c, ContextMenu self) {
-	call_method(c, civ3_popup_part_construct, self.addr);
+	call_method(c, civ3_form_construct, self.addr);
 	for (uint32_t k = 0; k < ContextMenu::capacity; ++k) direct<context_menu_item_construct>(c, self.items()[k]);
 	self.form().window().vtable() = globals::context_menu_vtable;
 	self.form().surface().vtable() = globals::context_menu_surface_vtable;
@@ -112,7 +112,7 @@ void context_menu_destruct(rc::Cpu& c, ContextMenu self) {
 	free_texts(c, self, false);
 	self.dirty() = 1;
 	reset_hooks(c, self);
-	call_method(c, civ3_popup_part_destruct, self.addr);
+	call_method(c, civ3_form_destruct, self.addr);
 }
 
 ContextMenu context_menu_delete(rc::Cpu& c, ContextMenu self, uint32_t flags) {

@@ -216,6 +216,7 @@ impl Tables {
         self.test_import("picker_field_press", vec![("PtInRect", ImportStub::Fixed(pt_in_rect))]);
         self.join_callbacks(&mut c, "ui.engine_picker");
         self.join_callbacks(&mut c, "ui.engine_check_box_form");
+        self.join_callbacks(&mut c, "ui.city_screen");
         self.join_imports(&mut c, "ui.engine_lines");
         self.join_imports(&mut c, "ui.engine_edit_field_input");
         self.join_imports(&mut c, "ui.engine_movies");

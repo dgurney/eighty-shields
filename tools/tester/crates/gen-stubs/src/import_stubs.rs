@@ -107,6 +107,16 @@ fn import_stubs_1(t: &mut Tables) {
     t.import("InflateRect", g(3, l(&["mov ecx, dword ptr [esp+4]", "mov eax, dword ptr [esp+8]",
         "sub dword ptr [ecx], eax", "add dword ptr [ecx+8], eax", "mov eax, dword ptr [esp+12]",
         "sub dword ptr [ecx+4], eax", "add dword ptr [ecx+12], eax", "mov eax, 1", "ret 12"])));
+    // PtInRect(rect, x, y) as Windows does it: inside the left and top edges, outside the right and
+    // bottom ones.
+    t.import("PtInRect", g(3, l(&["push ecx", "push edx", "mov ecx, dword ptr [esp+12]", "mov eax, dword ptr [esp+16]",
+        "mov edx, dword ptr [esp+20]", "cmp eax, dword ptr [ecx]", "jl 1f", "cmp eax, dword ptr [ecx+8]", "jge 1f",
+        "cmp edx, dword ptr [ecx+4]", "jl 1f", "cmp edx, dword ptr [ecx+12]", "jge 1f", "mov eax, 1", "jmp 2f", "1:",
+        "xor eax, eax", "2:", "pop edx", "pop ecx", "ret 12"])));
+    // OffsetRect(rect, dx, dy) as Windows does it: each side moved by its axis's.
+    t.import("OffsetRect", g(3, l(&["mov ecx, dword ptr [esp+4]", "mov eax, dword ptr [esp+8]",
+        "add dword ptr [ecx], eax", "add dword ptr [ecx+8], eax", "mov eax, dword ptr [esp+12]",
+        "add dword ptr [ecx+4], eax", "add dword ptr [ecx+12], eax", "mov eax, 1", "ret 12"])));
     t.import("QueryPerformanceCounter", g(1, cat(&[&l(&["push edx", "mov edx, dword ptr [esp+8]"]), &RESULT,
         &l(&["mov dword ptr [edx], eax"]), &RESULT, &l(&["mov dword ptr [edx+4], eax", "pop edx", "ret 4"])])));
     // QueryPerformanceFrequency(frequency): the counter's frequency, two of the

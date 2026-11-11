@@ -326,7 +326,7 @@ const CITY_SIZE: i64 = 0x138;
 const CITY_ORDER: i64 = 0x4C;
 const ORDERED: [(&str, i64); 2] = [("players_improvements_ordered", 0x15E0), ("players_units_ordered", 0x15F4)];
 // A player's end (player_end.cpp): the game's flags of regicide, mass regicide and a new start, and those
-// it is mostly given; the game's end's kind, hotseat byte and last player (unknown_144); a player's score,
+// it is mostly given; the game's end's kind, hotseat byte and last player (last_player); a player's score,
 // flags and its flag of a new start had, mobilization and wars; a unit type's worker actions and their bit
 // of founding cities.
 const END_GAMES: i64 = 0x1880;

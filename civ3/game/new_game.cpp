@@ -16,6 +16,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
+#include "civ3/ui/map_renderer.h"
 
 CIV3_RECOMPILED(deferred_delete);
 CIV3_RECOMPILED(id_list_clear);
@@ -108,9 +109,6 @@ constexpr uint32_t size_min = 0x10, size_max = 0x16a, players_max = 0x1f;
 constexpr uint32_t culturally_linked = 1u << 6;
 // A player's civilization that the start locations give: any.
 constexpr int32_t any_civilization = -2;
-// The slot of the map's object at 0x234 (globals::map_grid_object) that turns
-// its grid on [likely].
-constexpr uint32_t grid_on_slot = 0x110;
 // The progress dialog's steps of a new game: the start's and the map's.
 constexpr int32_t steps_generated = 5, steps_scenario = 0xe;
 
@@ -311,7 +309,7 @@ int32_t set_up(Cpu& c, int32_t mode) {
 	}
 	if (direct_at<prefs::read_int>(c, depth, gaddr<const char>(globals::str_grid_on), 0, 0) != 0 &&
 	    Field<int32_t>(c.mem, globals::map_grid_shown) == 0)
-		virtual_at(c, depth, globals::map_grid_object, grid_on_slot);
+		virtual_at(c, depth, globals::map_grid_object, MapRenderer::toggle_grid);
 	const uint32_t steps = u32(count + (Field<uint32_t>(c.mem, globals::scenario_unknown_84c) != 0 ? steps_scenario : steps_generated));
 	method_at(c, depth, civ3_message_log_begin_progress, globals::main_gui, {steps, 1, 0});
 	direct_at<start_players>(c, depth, count, gaddr<int32_t>(civs), screen_civ, by_value<CustomLeader>{CustomLeader(c, leader)},

@@ -6,6 +6,7 @@
 #pragma once
 
 #include "civ3/ui/controls.h"
+#include "civ3/ui/list_box.h"
 
 namespace civ3 {
 
@@ -193,6 +194,12 @@ struct Popup : View<Popup, PopupLayout> {
 	static constexpr uint32_t choices_vbtable = choices_at + 4;
 	// The list of its choices, the `this` of popup_add_choice.
 	gaddr<void> choices() const { return gaddr<void>(addr + choices_at); }
+	// The list part of its choices, their list's virtual base by the
+	// vbtable's third entry (popup_setters.cpp's choices_part).
+	ListBoxBase choices_part() const {
+		const uint32_t vbptr = addr + choices_vbtable;
+		return {mem, vbptr + rc::rd32(mem, rc::rd32(mem, vbptr) + 8)};
+	}
 	// Its text from a script's entry (popup_set_text_key, popup_form_set_text):
 	// its vtable's slot, thiscall (script, key, a, b, flags, c).
 	static constexpr uint32_t text_slot = 0x170;

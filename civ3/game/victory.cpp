@@ -49,17 +49,17 @@ CIV3_RECOMPILED(date_format);
 CIV3_RECOMPILED(text_param_string);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_RECOMPILED(popup_show);
-CIV3_RECOMPILED(popup_part_construct);
-CIV3_RECOMPILED(popup_part_destruct);
+CIV3_RECOMPILED(form_construct);
+CIV3_RECOMPILED(form_destruct);
 CIV3_RECOMPILED(popup_form_set_text);
 CIV3_RECOMPILED(popup_add_choice);
 CIV3_RECOMPILED(popup_add_text);
-CIV3_HAND_WRITTEN(popup_1bec_destruct);
+CIV3_HAND_WRITTEN(list_part_destruct);
 CIV3_HAND_WRITTEN(popup_1670_destruct);
 CIV3_HAND_WRITTEN(popup_15e8_destruct);
 CIV3_RECOMPILED(check_box_form_part_destruct);
 CIV3_RECOMPILED(radio_list_reset);
-CIV3_HAND_WRITTEN(popup_14cc_destruct);
+CIV3_HAND_WRITTEN(list_box_destruct);
 CIV3_RECOMPILED(name_list_clear);
 CIV3_RECOMPILED(sprite_release);
 CIV3_HAND_WRITTEN(rand);
@@ -332,9 +332,9 @@ void destruct_end_popup(Cpu& c, uint32_t depth, uint32_t popup, bool calls_clear
 	set_vbase(c, inner, 1, u32(-4), vbase(c, inner, 1) - 0x28);
 	set_vbase(c, inner, 2, u32(-4), vbase(c, inner, 2) - 0x5a0);
 	method_at(c, depth, civ3_radio_list_reset, inner);
-	method_at(c, depth, civ3_popup_14cc_destruct, member + 0x64);
-	method_at(c, depth, civ3_popup_1bec_destruct, member + 0x784);
-	method_at(c, depth, civ3_popup_part_destruct, member + 0x20c);
+	method_at(c, depth, civ3_list_box_destruct, member + 0x64);
+	method_at(c, depth, civ3_list_part_destruct, member + 0x784);
+	method_at(c, depth, civ3_form_destruct, member + 0x20c);
 	destruct_list(c, depth, popup + civ3::Popup::texts_at, calls_clear, false);
 	destruct_list(c, depth, popup + civ3::Popup::name_list_13e8_at, false, calls_clear);
 	civ3::ui::destruct_game_popup_end<Inline::once, Inline::once>(c, depth, p);
@@ -488,7 +488,7 @@ void destruct_members(Cpu& c, uint32_t depth, uint32_t at, uint32_t count) {
 // destroyed.
 void show_rank_view(Cpu& c, uint32_t depth) {
 	const uint32_t view = c.esp - rank_view_at;
-	method_at(c, depth, civ3_popup_part_construct, view);
+	method_at(c, depth, civ3_form_construct, view);
 	construct_member(c, depth, view + rank_view_member);
 	construct_members(c, depth, view + rank_view_members_2, 2);
 	construct_members(c, depth, view + rank_view_members_14, 14);
@@ -503,7 +503,7 @@ void show_rank_view(Cpu& c, uint32_t depth) {
 	destruct_members(c, depth, view + rank_view_members_14, 14);
 	destruct_members(c, depth, view + rank_view_members_2, 2);
 	destruct_member(c, depth, view + rank_view_member);
-	method_at(c, depth, civ3_popup_part_destruct, view);
+	method_at(c, depth, civ3_form_destruct, view);
 }
 
 // A campaign's win, where the screen player won but by retirement and the
@@ -558,7 +558,7 @@ void show_end_screens(Cpu& c, uint32_t depth, const Game& game, int32_t kind, in
 	if (clear) of_player<int32_t>(c, globals::players_score, screen_player(c)) = 0;
 
 	const uint32_t screen = c.esp - victory_screen_at;
-	method_at(c, depth, civ3_popup_part_construct, screen);
+	method_at(c, depth, civ3_form_construct, screen);
 	construct_member(c, depth, screen + victory_screen_member);
 	construct_members(c, depth, screen + victory_screen_members, victory_screen_member_count);
 	for (const uint32_t at : victory_screen_singles) construct_member(c, depth, screen + at);
@@ -586,7 +586,7 @@ void show_end_screens(Cpu& c, uint32_t depth, const Game& game, int32_t kind, in
 		destruct_member(c, depth, screen + *at);
 	destruct_members(c, depth, screen + victory_screen_members, victory_screen_member_count);
 	destruct_member(c, depth, screen + victory_screen_member);
-	method_at(c, depth, civ3_popup_part_destruct, screen);
+	method_at(c, depth, civ3_form_destruct, screen);
 }
 
 // The map's music stopped, through its playlist's vtable, where it has one.
@@ -1310,7 +1310,7 @@ namespace civ3::main_screen {
 
 // On any answer but the first the game goes back to the menu, but in a
 // hotseat game where another person is in the game. The winner is the
-// highest score of the players up to Game::unknown_144, from -1.0f, the
+// highest score of the players up to Game::last_player, from -1.0f, the
 // higher index of equals (the loop goes down from 31), as the original's
 // x87 (its test of fcom would refuse a NaN score; a score is never one),
 // else none (-1). The game ends with it where
@@ -1341,7 +1341,7 @@ void retire(Cpu& c, gaddr<void> screen) {
 		int32_t winner = -1;
 		rc::fpush(c, rc::ldf32(c.mem, globals::float_minus_1));
 		for (int32_t k = player_count - 1; k >= 1; --k) {
-			if (k > game.unknown_144()) continue;
+			if (k > game.last_player()) continue;
 			const double s = rc::ldf32(c.mem, globals::players_score + u32(k) * player_size);
 			rc::fcom(c, FST(0), s);
 			if (!(FST(0) < s)) continue;

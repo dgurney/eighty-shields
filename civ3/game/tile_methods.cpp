@@ -47,8 +47,8 @@ constexpr uint32_t map_job_terrains = 0x54, map_job_stride = 0x14;
 // The map's display at (x, y), which the base's set_terrain_at tells.
 constexpr uint32_t map_tile_changed_slot = 0x3c;
 // The city's method that the tile's set_terrain_at calls after recomputing
-// its tile yields (City::method_38).
-constexpr uint32_t city_method_38 = 0x38;
+// its tile yields.
+constexpr uint32_t assign_citizens = civ3::City::assign_citizens;
 // The tiles around (x, y) that the tile's set_terrain_at redraws: the tile
 // and its first two rings.
 constexpr int32_t redrawn_tiles = 25;
@@ -97,7 +97,7 @@ void recompute_area(Cpu& c, const Tile& t) {
 	const civ3::City city = civ3::find_city(civ3::the_city_list(c), t.city_area());
 	if (!city) return;
 	civ3::direct<civ3::cities::recompute_yields_and_happiness>(c, city);
-	civ3::call_virtual(c, city.addr, city_method_38, {0});
+	civ3::call_virtual(c, city.addr, assign_citizens, {0});
 }
 
 civ3::Ptr<civ3::biq::Terrain> terrains(const Cpu& c) { return {c.mem, civ3::globals::scenario_terrains}; }
@@ -460,7 +460,7 @@ void set_terrain_at(Cpu& c, Tile t, int32_t type, int32_t x, int32_t y) {
 	const City city = find_city(the_city_list(c), t.city_area());
 	if (city) {
 		direct<cities::recompute_yields_and_happiness>(c, city);
-		call_virtual(c, city.addr, city_method_38, {0});
+		call_virtual(c, city.addr, assign_citizens, {0});
 	}
 	const Map m = the_map(c);
 	if (x < 0 || x >= m.width() || y < 0 || y >= m.height()) return;
@@ -505,7 +505,7 @@ void set_flags(Cpu& c, Tile t, int32_t kind, uint32_t mask, int32_t x, int32_t y
 	                             {static_cast<uint32_t>(city.x()), static_cast<uint32_t>(city.y()),
 	                              static_cast<uint32_t>(x), static_cast<uint32_t>(y), city_area_tiles});
 	method_at(c, 0, civ3_city_stop_working_tile, city.addr, {n});
-	call_virtual(c, city.addr, city_method_38, {0});
+	call_virtual(c, city.addr, assign_citizens, {0});
 }
 
 // The offsets of the tiles around (x, y) are kept in kind's argument slot
@@ -539,7 +539,7 @@ void clear_flags(Cpu& c, Tile t, int32_t kind, uint32_t mask, int32_t x, int32_t
 		const City city = direct_at<map::city_at>(c, depth, nx, ny);
 		if (!city) continue;
 		direct_at<cities::recompute_yields_and_happiness>(c, depth, city);
-		virtual_at(c, depth, city.addr, city_method_38, {0});
+		virtual_at(c, depth, city.addr, assign_citizens, {0});
 	}
 }
 

@@ -1,12 +1,12 @@
 // The Civilopedia's entries of the buildings (civ3/include/civ3/ui/civilopedia_records.h).
 
+#include "civ3/ui/city_form.h"
 #include "civ3/ui/civilopedia_records.h"
 
 #include "civ3/game/biq/building.h"
 #include "civ3/game/labels.h"
 #include "civ3/ui/civilopedia_page.h"
 
-CIV3_RECOMPILED(city_form_building_icon);
 CIV3_RECOMPILED(improvement_art_path);
 
 namespace civ3::ui {
@@ -33,7 +33,7 @@ uint32_t art_path(rc::Cpu& c, CivilopediaEntry self, bool large) {
 // The city screen's icon of the building, which stands for a picture it
 // has no file of.
 Sprite city_icon(rc::Cpu& c, CivilopediaEntry self) {
-	return {c, call_method(c, civ3_city_form_building_icon, globals::city_form, {u32(self.record()), 0})};
+	return direct<city_form_building_icon>(c, CityForm(c, globals::city_form), self.record().get(), false);
 }
 
 } // namespace

@@ -568,9 +568,47 @@ fn probes(exe: &str) -> Res<()> {
     Ok(())
 }
 
+/// The (base, field) pairs a session's record names.
+fn field_names(text: &str) -> Vec<(String, String)> {
+    let mut base = String::new();
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let f: Vec<&str> = line.split('\t').collect();
+        match f.as_slice() {
+            ["base", key, ..] => base = (*key).to_owned(),
+            ["field", name, ..] => out.push((base.clone(), (*name).to_owned())),
+            _ => {}
+        }
+    }
+    out
+}
+
+impl Record {
+    /// The fields of the record merged onto that the code has renamed since: where
+    /// a session given now names a field of the same base, offset, size and
+    /// dimensions otherwise, the older name goes. The check lays a base's fields
+    /// out by offset, and a field under its old name would stand for the renamed
+    /// one with the older sessions' values alone.
+    fn drop_renamed(&mut self, current: &std::collections::BTreeSet<(String, String)>) {
+        for (key, b) in &mut self.bases {
+            let now: Vec<(i64, i64, Dims)> = b
+                .fields
+                .iter()
+                .filter(|(name, _)| current.contains(&(key.clone(), (*name).clone())))
+                .map(|(_, f)| (f.offset, f.size, f.dims.clone()))
+                .collect();
+            b.fields.retain(|name, f| {
+                current.contains(&(key.clone(), name.clone())) || !now.iter().any(|(o, s, d)| *o == f.offset && *s == f.size && *d == f.dims)
+            });
+        }
+    }
+}
+
 fn merge(argv: &[String]) -> Res<()> {
     let mut out = data_dir().join("ranges.bin").to_string_lossy().into_owned();
     let mut record = Record::default();
+    // The fields the sessions given now name, by base: those of the code as it is.
+    let mut current = std::collections::BTreeSet::new();
     let mut k = 0;
     while k < argv.len() {
         if argv[k] == "--out" {
@@ -586,9 +624,11 @@ fn merge(argv: &[String]) -> Res<()> {
         } else {
             let text = std::fs::read_to_string(&argv[k]).map_err(|e| RecompileError(format!("{}: {e}", argv[k])))?;
             record.add(&text).map_err(|e| RecompileError(format!("{}: {}", argv[k], e.0)))?;
+            current.extend(field_names(&text));
         }
         k += 1;
     }
+    record.drop_renamed(&current);
     std::fs::write(&out, record.pack()).map_err(|e| RecompileError(format!("{out}: {e}")))?;
     eprintln!("{out}: {} sessions, {} walks, {} calls, {} functions, {} bases", record.sessions, record.walks, record.calls, record.functions.len(), record.bases.len());
     Ok(())

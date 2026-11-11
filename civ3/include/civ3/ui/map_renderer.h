@@ -94,6 +94,7 @@ struct MapRenderer : View<MapRenderer, MapRendererLayout> {
 		fog = 0x0e0,                   // 56 (player, surface, x, y, px, py)
 		landmark_terrain = 0x0e8,      // 58 (terrain, surface, px, py)
 		layer_10000 = 0x104,           // 65 (player, x, y, surface, px, py)
+		toggle_grid = 0x110,           // 68 (): the grid flipped (0x004c39a0) and its preference written
 		set_map = 0x114,               // 69 (map): the grid's and the range's colours by jgl's pixels, and the map
 		draw_screen = 0x11c,           // 71 (player, surface, 0): the tiles the screen shows (C3X's Draw_Tiles)
 	};

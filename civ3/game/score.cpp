@@ -174,7 +174,7 @@ void update_averages(Cpu& c, Game game) {
 	const Game global = the_game(c);
 	constexpr uint32_t depth = 0x28;
 	const gaddr<int32_t> parts[4] = {c.esp - 0x1c, c.esp - 0x18, c.esp - 0x14, c.esp - 0x10};
-	for (int32_t i = 1; i <= global.unknown_144(); ++i) {
+	for (int32_t i = 1; i <= global.last_player(); ++i) {
 		const Player p = player(c, u32(i));
 		const int32_t score = direct_at<turn_score>(c, depth, i, parts[0], parts[1], parts[2], parts[3]);
 		const int32_t turn = global.turn();

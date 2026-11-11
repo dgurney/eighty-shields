@@ -62,7 +62,7 @@ CIV3_HAND_WRITTEN(popup_show);
 CIV3_RECOMPILED(popup_form_set_text);
 CIV3_RECOMPILED(game_popup_construct);
 CIV3_RECOMPILED(game_popup_destruct);
-CIV3_RECOMPILED(popup_part_destruct);
+CIV3_RECOMPILED(form_destruct);
 CIV3_RECOMPILED(popup_destruct);
 CIV3_RECOMPILED(player_has_treaty);
 CIV3_RECOMPILED(player_civ_formal_name);
@@ -479,7 +479,7 @@ void diplomacy_form_draw_tradeable_items(rc::Cpu& c, DiplomacyForm self, int32_t
 							// A resource: the side's copies of it to spare.
 							append(globals::str_space);
 							append(globals::str_open_paren);
-							const uint32_t spare = player(c, me_or_other()).unknown_1618().get();
+							const uint32_t spare = player(c, me_or_other()).spare_resources().get();
 							civ3::crt::write_decimal(c, spare_digits, static_cast<int32_t>(rc::rd8(c.mem, spare + u32(j))));
 							append(spare_digits);
 							append(globals::str_space);
@@ -873,7 +873,7 @@ void diplomacy_form_do_diplomacy(rc::Cpu& c, DiplomacyForm self, int32_t message
 			          {globals::script_path, bound ? globals::str_cant_confirm_war : globals::str_confirm_war, none, 0, 0, 0});
 			const auto answer = static_cast<int32_t>(method_at(c, depth, civ3_popup_show, war_popup.addr, {0, 0}));
 			if (bound) {
-				method_at(c, depth, civ3_popup_part_destruct, war_popup.addr + GamePopup::head_at);
+				method_at(c, depth, civ3_form_destruct, war_popup.addr + GamePopup::head_at);
 				method_at(c, depth, civ3_popup_destruct, war_popup.addr);
 				return;
 			}

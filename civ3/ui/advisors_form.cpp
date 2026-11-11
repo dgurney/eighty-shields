@@ -21,7 +21,7 @@ CIV3_RECOMPILED(surface_text_width);
 CIV3_RECOMPILED(close_popups);
 CIV3_RECOMPILED(button_destruct_members);
 CIV3_RECOMPILED(button_base_destruct);
-CIV3_RECOMPILED(popup_part_destruct);
+CIV3_RECOMPILED(form_destruct);
 CIV3_RECOMPILED(advisors_map_view_destruct);
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(window_from_screen);
@@ -258,7 +258,7 @@ void advisors_open(rc::Cpu& c, F self, int32_t which) {
 	call(c, civ3_close_popups, {0});
 	call_virtual(c, self.addr, Window::run, {0, 0, 0});
 	if (const int32_t key = self.key_after()) {
-		const uint32_t window = call_virtual(c, rc::rd32(c.mem, globals::jgl), 0x20);
+		const uint32_t window = call_virtual(c, rc::rd32(c.mem, globals::jgl), jgl_object::window);
 		call_import(c, imports::PostMessageA, {window, 0x100, u32(key), 0});
 		self.key_after() = 0;
 	}
@@ -279,7 +279,7 @@ void advisors_destruct(rc::Cpu& c, F self) {
 	sprites(F::close_sprites, 3);
 	sprites(F::tabs, 0x12);
 	sprites(F::backgrounds, 0xa);
-	call_method(c, civ3_popup_part_destruct, self.addr);
+	call_method(c, civ3_form_destruct, self.addr);
 }
 
 F advisors_delete(rc::Cpu& c, F self, uint32_t flags) {

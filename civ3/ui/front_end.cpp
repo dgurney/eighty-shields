@@ -89,8 +89,8 @@ CIV3_RECOMPILED(main_menu_reset_tutorial);
 CIV3_RECOMPILED(scenario_load_default);
 CIV3_RECOMPILED(scenario_load);
 CIV3_RECOMPILED(popup_construct);
-CIV3_RECOMPILED(popup_part_construct);
-CIV3_RECOMPILED(popup_part_destruct);
+CIV3_RECOMPILED(form_construct);
+CIV3_RECOMPILED(form_destruct);
 CIV3_RECOMPILED(popup_destruct);
 CIV3_RECOMPILED(popup_show);
 CIV3_RECOMPILED(message_log_begin_progress);
@@ -824,7 +824,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 			rc::wr8(c.mem, globals::mp_email_chosen, 0);
 			rc::wr32(c.mem, globals::mp_game_type + 8, 0);
 			if (!rc::rd8(c.mem, globals::sound_opened) && prefs_int(globals::str_no_sound, 0)) {
-				const uint32_t device = virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0x20);
+				const uint32_t device = virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_object::window);
 				call_at(c, depth, civ3_sound_open_device, {device, 2});
 				method_at(c, depth, civ3_sound_set_up, globals::sound_system);
 				rc::wr8(c.mem, globals::sound_opened, 1);

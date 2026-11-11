@@ -14,23 +14,36 @@ namespace civ3 {
 
 struct PalaceLayout {
 	embed<DataIO> io;                  // 0x00, "PALV"
-	int32_t unknown_1c;                // 0x1c, 0 from the reset
-	int32_t parts[32];                 // 0x20, -1 from the reset [guess: the palace's parts, by place]
-	int32_t unknown_a0;                // 0xa0, which the reset leaves
-	int32_t unknown_a4;                // 0xa4, 0 from the reset
-	int32_t unknown_a8;                // 0xa8, 0 from the reset
-	int32_t unknown_ac;                // 0xac, 0 from the reset
+	// The achievements that have earned it a level, a bit each, as
+	// palace_earn_upgrade (0x0057ccd0) sets them; 0 from the reset.
+	uint32_t achievements;             // 0x1c
+	// The part built at each place, by the palace's screen as it builds a
+	// level there (0x0057c9fc); -1 from the reset.
+	int32_t parts[32];                 // 0x20
+	// Set to all the levels it has earned by palace_upgrade (0x0057cd10),
+	// which palace_can_upgrade compares them with; the reset leaves it.
+	int32_t unknown_a0;                // 0xa0
+	// The levels built, and the places built at, a bit each (bit k for
+	// place k), which the palace's screen adds to as it builds a level
+	// (0x0057ca08 to 0x0057ca15); 0 from the reset.
+	int32_t levels_built;              // 0xa4
+	uint32_t built;                    // 0xa8
+	// The levels earned and not yet built, which an achievement adds to
+	// (0x0057ccf4, at most 32 with those built) and a level built takes
+	// from; 0 from the reset.
+	int32_t levels_to_build;           // 0xac
 };
-static_assert(offsetof(PalaceLayout, unknown_1c) == 0x1c);
+static_assert(offsetof(PalaceLayout, achievements) == 0x1c);
 static_assert(offsetof(PalaceLayout, parts) == 0x20);
 static_assert(offsetof(PalaceLayout, unknown_a0) == 0xa0);
-static_assert(offsetof(PalaceLayout, unknown_a4) == 0xa4);
-static_assert(offsetof(PalaceLayout, unknown_ac) == 0xac);
+static_assert(offsetof(PalaceLayout, levels_built) == 0xa4);
+static_assert(offsetof(PalaceLayout, built) == 0xa8);
+static_assert(offsetof(PalaceLayout, levels_to_build) == 0xac);
 static_assert(sizeof(PalaceLayout) == 0xb0);
 
 struct Palace : View<Palace, PalaceLayout> {
 	using View::View;
-	CIV3_FIELDS(io, unknown_1c, parts, unknown_a0, unknown_a4, unknown_a8, unknown_ac)
+	CIV3_FIELDS(io, achievements, parts, unknown_a0, levels_built, built, levels_to_build)
 
 	static constexpr uint32_t count = 32;
 };
@@ -66,4 +79,16 @@ struct PalaceView : View<PalaceView, PalaceViewLayout> {
 	CIV3_FIELDS(unknown_3140, unknown_340c, unknown_3410, unknown_3414, unknown_3428, unknown_343c, unknown_3440)
 };
 
+namespace palaces {
+
+// The stage of the palace (0x0057d6c0), which the City View draws the city
+// of its owner's capital by: 3 with all of places 1 to 16 built, else 2
+// with any of places 3, 4, 7, 8, 11 and 14 built, else 1 with a level
+// earned (built or not), else 0.
+int32_t stage(rc::Cpu& c, Palace self);
+
+} // namespace palaces
+
 } // namespace civ3
+
+CIV3_NATIVE(thiscall, civ3::palaces::stage, palace_stage);

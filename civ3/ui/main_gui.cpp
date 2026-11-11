@@ -163,7 +163,7 @@ void main_gui_button_press(rc::Cpu& c, MainGui self, int32_t button) {
 		call(c, civ3_close_popups, {0});
 		virtual_at(c, 0, advisors, Window::run, {0, 0, 0});
 		if (const uint32_t k = key) {
-			const uint32_t window = call_virtual(c, rc::rd32(c.mem, globals::jgl), 0x20);
+			const uint32_t window = call_virtual(c, rc::rd32(c.mem, globals::jgl), jgl_object::window);
 			call_import(c, imports::PostMessageA, {window, 0x100, k, 0});
 			key = 0;
 		}

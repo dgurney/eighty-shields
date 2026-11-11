@@ -308,7 +308,7 @@ bool check_elimination(rc::Cpu& c, Player p, int32_t landmass, int32_t killer, b
 				winner = -1;
 				rc::fpush(c, rc::ldf32(c.mem, globals::float_minus_1));
 				for (int32_t k = static_cast<int32_t>(Player::count) - 1; k >= 1; --k) {
-					if (k == p.id() || k > game.unknown_144()) continue;
+					if (k == p.id() || k > game.last_player()) continue;
 					rc::fpush(c, rc::ldf32(c.mem, player(c, u32(k)).score().addr));
 					rc::fcom(c, FST(0), FST(1));
 					rc::fpop(c);

@@ -14,8 +14,8 @@
 #include <cstring>
 
 CIV3_HAND_WRITTEN(cursor_refresh);
-CIV3_HAND_WRITTEN(popup_part_construct);
-CIV3_HAND_WRITTEN(popup_part_destruct);
+CIV3_HAND_WRITTEN(form_construct);
+CIV3_HAND_WRITTEN(form_destruct);
 
 namespace {
 
@@ -55,7 +55,7 @@ PickerField field_destruct(rc::Cpu& c, PickerField f) {
 	f.form().window().vtable() = civ3::globals::picker_field_vtable;
 	f.form().surface().vtable() = civ3::globals::picker_field_surface_vtable;
 	f.picker() = 0;
-	civ3::call_method(c, civ3_popup_part_destruct, f.addr);
+	civ3::call_method(c, civ3_form_destruct, f.addr);
 	return f;
 }
 
@@ -181,7 +181,7 @@ CIV3_CDECL(combo_free_buttons) {
 // The field's constructor: the form's, then its vtables and fields.
 CIV3_THISCALL(picker_field_construct, 0) {
 	const PickerField f(c, c.ecx);
-	civ3::call_method(c, civ3_popup_part_construct, f.addr);
+	civ3::call_method(c, civ3_form_construct, f.addr);
 	f.form().window().vtable() = civ3::globals::picker_field_vtable;
 	f.form().surface().vtable() = civ3::globals::picker_field_surface_vtable;
 	f.picker() = 0;
@@ -247,7 +247,7 @@ CIV3_THISCALL(picker_construct, 0) {
 	civ3::call_method(c, civ3_picker_field_construct, p.field().addr);
 	civ3::direct<civ3::ui::button_construct>(c, p.button());
 	rc::wr32(c.mem, drop + 4, civ3::globals::drop_list_vbtable);
-	civ3::call_method(c, civ3_popup_part_construct, drop + 0x68);
+	civ3::call_method(c, civ3_form_construct, drop + 0x68);
 	civ3::call_method(c, civ3_list_part_construct, drop + 0x5e0);
 	civ3::call_method(c, civ3_list_box_construct, drop, {0});
 	drop_list_vtables(c, drop);
@@ -287,7 +287,7 @@ CIV3_HAND_WRITTEN(surface_draw_text);
 CIV3_HAND_WRITTEN(surface_draw_text_in);
 CIV3_HAND_WRITTEN(surface_tile_sprite);
 CIV3_HAND_WRITTEN(sprite_draw);
-CIV3_HAND_WRITTEN(popup_14cc_destruct);
+CIV3_HAND_WRITTEN(list_box_destruct);
 CIV3_HAND_WRITTEN(picker_field_destruct);
 CIV3_HAND_WRITTEN(picker_close);
 CIV3_HAND_WRITTEN(picker_selected_text);
@@ -304,7 +304,7 @@ CIV3_HAND_WRITTEN(sprite_release);
 CIV3_HAND_WRITTEN(arena_destruct);
 CIV3_HAND_WRITTEN(table_destruct);
 CIV3_RECOMPILED(popup_1674_destruct);
-CIV3_HAND_WRITTEN(popup_1bec_destruct);
+CIV3_HAND_WRITTEN(list_part_destruct);
 CIV3_RECOMPILED(arena_list_destruct);
 CIV3_RECOMPILED(name_list_clear);
 CIV3_RECOMPILED(name_list_base_destruct);
@@ -393,8 +393,8 @@ uint32_t destruct_popup(rc::Cpu& c, uint32_t popup) {
 	civ3::call_method(c, civ3_table_destruct, popup + civ3::Popup::table_at);
 	const uint32_t choices = popup + civ3::Popup::choices_at;
 	civ3::call_method(c, civ3_popup_1674_destruct, choices + 0x20c);
-	civ3::call_method(c, civ3_popup_1bec_destruct, choices + 0x784);
-	civ3::call_method(c, civ3_popup_part_destruct, choices + 0x20c);
+	civ3::call_method(c, civ3_list_part_destruct, choices + 0x784);
+	civ3::call_method(c, civ3_form_destruct, choices + 0x20c);
 	constexpr auto how = whole ? ui::Inline::whole : ui::Inline::once;
 	ui::destruct_popup_list<how>(c, 0, NameList(c, popup + civ3::Popup::texts_at));
 	ui::destruct_popup_list<how>(c, 0, NameList(c, popup + civ3::Popup::name_list_13e8_at));
@@ -404,7 +404,7 @@ uint32_t destruct_popup(rc::Cpu& c, uint32_t popup) {
 	ui::destruct_popup_button<ui::Inline::once>(c, 0, pp.cancel_button());
 	ui::destruct_popup_button<ui::Inline::once>(c, 0, pp.ok_button());
 	civ3::call_method(c, civ3_arena_destruct, popup + civ3::Popup::unknown_5a4_at);
-	return civ3::call_method(c, civ3_popup_part_destruct, popup);
+	return civ3::call_method(c, civ3_form_destruct, popup);
 }
 
 } // namespace
@@ -800,9 +800,9 @@ CIV3_THISCALL(picker_destruct, 0) {
 	civ3::direct<civ3::ui::list_box_clear>(c, civ3::ListBox(c, drop));
 	drop_list_vtables(c, drop);
 	rc::wr32(c.mem, drop + drop_list_picker, 0);
-	civ3::call_method(c, civ3_popup_14cc_destruct, form - 4);
-	civ3::call_method(c, civ3_popup_1bec_destruct, drop + 0x5e0);
-	civ3::call_method(c, civ3_popup_part_destruct, form);
+	civ3::call_method(c, civ3_list_box_destruct, form - 4);
+	civ3::call_method(c, civ3_list_part_destruct, drop + 0x5e0);
+	civ3::call_method(c, civ3_form_destruct, form);
 	civ3::ui::destruct_popup_button<civ3::ui::Inline::once>(c, 0, p.button());
 	civ3::call_method(c, civ3_picker_field_destruct, p.field().addr);
 	return destruct_popup<false>(c, p.addr + Picker::popup_at);

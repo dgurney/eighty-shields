@@ -44,7 +44,7 @@ CIV3_HAND_WRITTEN(flush_paint_messages);
 CIV3_HAND_WRITTEN(search_path_set_folder);
 CIV3_HAND_WRITTEN(advisor_close);
 CIV3_HAND_WRITTEN(scroll_bar_reset);
-CIV3_HAND_WRITTEN(popup_14cc_destruct);
+CIV3_HAND_WRITTEN(list_box_destruct);
 CIV3_HAND_WRITTEN(text_field_destroy);
 CIV3_HAND_WRITTEN(timer_destruct);
 CIV3_HAND_WRITTEN(sprite_release);
@@ -150,11 +150,11 @@ void destruct_scroll_bar(rc::Cpu& c, uint32_t depth, civ3::ScrollBar bar) {
 	civ3::method_at(c, depth, civ3_scroll_bar_reset, bar.addr);
 	civ3::ui::destruct_popup_button<Inline::once>(c, depth, bar.last());
 	civ3::ui::destruct_popup_button<Inline::once>(c, depth, bar.first());
-	civ3::method_at(c, depth, civ3_popup_part_destruct, bar.addr);
+	civ3::method_at(c, depth, civ3_form_destruct, bar.addr);
 }
 
 // The browser's list box's parts (its virtual bases, list_box.h): its form,
-// whose destructor popup_14cc_destruct is and which ends with the form's
+// whose destructor list_box_destruct is and which ends with the form's
 // part, and the list's part.
 constexpr uint32_t list_form_at = 0x64;
 
@@ -164,9 +164,9 @@ void destruct_browser_start(rc::Cpu& c, uint32_t depth, civ3::FileBrowser browse
 	browser.vtable() = globals::file_browser_vtable;
 	civ3::direct_at<civ3::ui::file_browser_close>(c, depth, browser);
 	const uint32_t list = browser.list().addr;
-	civ3::method_at(c, depth, civ3_popup_14cc_destruct, list + list_form_at);
-	civ3::method_at(c, depth, civ3_popup_1bec_destruct, list + civ3::ListBox::base_at);
-	civ3::method_at(c, depth, civ3_popup_part_destruct, list + list_form_at);
+	civ3::method_at(c, depth, civ3_list_box_destruct, list + list_form_at);
+	civ3::method_at(c, depth, civ3_list_part_destruct, list + civ3::ListBox::base_at);
+	civ3::method_at(c, depth, civ3_form_destruct, list + list_form_at);
 }
 
 // The browser's sprite, the last of its parts.
@@ -182,7 +182,7 @@ void destruct_called(rc::Cpu& c, uint32_t depth, FileWindow window, FileDialog d
 	destruct_window_start(c, depth, window);
 	civ3::method_at(c, depth, civ3_scroll_bar_destruct, window.scroll_bar().addr);
 	civ3::method_at(c, depth, civ3_file_browser_destruct, window.browser().addr);
-	civ3::method_at(c, depth, civ3_popup_part_destruct, window.addr);
+	civ3::method_at(c, depth, civ3_form_destruct, window.addr);
 	civ3::direct_at<civ3::file_dialog::destruct>(c, depth, dialog);
 }
 
@@ -197,7 +197,7 @@ void destruct_save(rc::Cpu& c, uint32_t depth, FileWindow window, FileDialog dia
 	civ3::ui::destruct_popup_button<Inline::none>(c, depth, civ3::Button(c, browser.addr + civ3::FileBrowser::cancel_at));
 	civ3::ui::destruct_popup_button<Inline::none>(c, depth, civ3::Button(c, browser.addr + civ3::FileBrowser::ok_at));
 	destruct_browser_sprite(c, depth, browser);
-	civ3::method_at(c, depth, civ3_popup_part_destruct, window.addr);
+	civ3::method_at(c, depth, civ3_form_destruct, window.addr);
 	civ3::direct_at<civ3::file_dialog::destruct>(c, depth, dialog);
 }
 
@@ -217,11 +217,11 @@ void destruct_load(rc::Cpu& c, uint32_t depth, FileWindow window, FileDialog dia
 	civ3::method_at(c, depth, civ3_text_field_destroy, field.addr);
 	civ3::method_at(c, depth, civ3_timer_destruct, field.blink_timer().addr);
 	destruct_scroll_bar(c, depth, civ3::ScrollBar(c, field.addr + field_scroll_bar_at));
-	civ3::method_at(c, depth, civ3_popup_part_destruct, field.addr);
+	civ3::method_at(c, depth, civ3_form_destruct, field.addr);
 	civ3::ui::destruct_popup_button<Inline::once>(c, depth, civ3::Button(c, browser.addr + civ3::FileBrowser::cancel_at));
 	civ3::ui::destruct_popup_button<Inline::once>(c, depth, civ3::Button(c, browser.addr + civ3::FileBrowser::ok_at));
 	destruct_browser_sprite(c, depth, browser);
-	civ3::method_at(c, depth, civ3_popup_part_destruct, window.addr);
+	civ3::method_at(c, depth, civ3_form_destruct, window.addr);
 	civ3::direct_at<civ3::file_dialog::destruct>(c, depth, dialog);
 }
 

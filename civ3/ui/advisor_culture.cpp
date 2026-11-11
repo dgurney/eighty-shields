@@ -4,6 +4,7 @@
 
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"
+#include "civ3/ui/city_form.h"
 #include "civ3/ui/advisor_text.h"
 #include "civ3/ui/advisors_form.h"
 #include "civ3/ui/regions.h"
@@ -16,7 +17,6 @@ CIV3_HAND_WRITTEN(advisor_mouse_move);
 CIV3_HAND_WRITTEN(advisor_draw);
 CIV3_RECOMPILED(aerial_view_open);
 CIV3_RECOMPILED(building_text_kind);
-CIV3_RECOMPILED(city_form_building_icon);
 CIV3_RECOMPILED(city_zoom_to);
 CIV3_RECOMPILED(civilopedia_link);
 CIV3_RECOMPILED(civilopedia_open);
@@ -507,7 +507,7 @@ void culture_advisor_draw_buildings(rc::Cpu& c, Form self) {
 			set_field(c, self, shown_buildings_at + 4 * u32(row), i);
 			const uint32_t box = self.addr + building_boxes_at + 16 * u32(row);
 			const int32_t left = rds(c, box) + 0xa, top = rds(c, box + 4);
-			call_method(c, civ3_sprite_draw, call_method(c, civ3_city_form_building_icon, globals::city_form, {b, 0}),
+			call_method(c, civ3_sprite_draw, direct<city_form_building_icon>(c, CityForm(c, globals::city_form), static_cast<int32_t>(b), false).addr,
 			            {surface, u32(left), u32(top), 0});
 			kind_colour(b);
 			int32_t x = left + 0x37, y = top + 5;

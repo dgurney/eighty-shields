@@ -10,6 +10,7 @@
 
 namespace civ3::labels {
 
+inline constexpr uint32_t sell = 0x2e0;             // "Sell"
 inline constexpr uint32_t autosave = 0x300;         // "Autosave"
 inline constexpr uint32_t space_available = 0x314;  // "Space available:"
 inline constexpr uint32_t troops = 0x31c;           // "Troops"
@@ -18,7 +19,9 @@ inline constexpr uint32_t turn = 0x36c;             // "turn"
 inline constexpr uint32_t turns = 0x370;            // "turns"
 inline constexpr uint32_t ok = 0x374;               // "OK"
 inline constexpr uint32_t cancel = 0x378;           // "Cancel"
+inline constexpr uint32_t civilopedia = 0x514;      // "Civilopedia"
 inline constexpr uint32_t gold = 0x578;             // "gold"
+inline constexpr uint32_t unhappiness_causes = 0x57c; // "Unhappiness Causes"
 // The United Nations' ballot ("Abstain") and its results' "abstains" and
 // "votes for".
 inline constexpr uint32_t abstain = 0x580;
@@ -58,7 +61,9 @@ inline constexpr uint32_t fortify_all = 0x288;                    // "Fortify Al
 inline constexpr uint32_t disorder_report = 0x290;                // "Disorder Report"
 inline constexpr uint32_t change_production = 0x294;              // "Change Production"
 inline constexpr uint32_t hurry_production = 0x298;               // "Hurry Production"
+inline constexpr uint32_t convert_to_specialist = 0x29c;          // "Convert to Specialist"
 inline constexpr uint32_t draft_citizen = 0x2a0;                  // "Draft Citizen"
+inline constexpr uint32_t select_specialist = 0x2a4;              // "Select Specialist"
 inline constexpr uint32_t contact_governor = 0x2a8;               // "Contact Governor"
 inline constexpr uint32_t set_rally_point = 0x2ac;                // "Set Rally Point"
 inline constexpr uint32_t clear_rally_point = 0x2b0;              // "Clear Rally Point"

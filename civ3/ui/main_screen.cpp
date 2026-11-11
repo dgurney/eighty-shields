@@ -10,6 +10,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
+#include "civ3/ui/map_renderer.h"
 #include "civ3/ui/context_menu.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/name_list.h"
@@ -169,7 +170,7 @@ CIV3_RECOMPILED(main_screen_disorder_report);
 CIV3_RECOMPILED(city_hurry);
 CIV3_RECOMPILED(city_can_draft);
 CIV3_RECOMPILED(city_draft);
-CIV3_RECOMPILED(mp_send_city_draft);
+CIV3_RECOMPILED(mp_send_city_citizens);
 CIV3_RECOMPILED(city_can_conduct_espionage);
 CIV3_RECOMPILED(city_espionage_menu);
 CIV3_RECOMPILED(governor_open);
@@ -1032,7 +1033,7 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 			break;
 		case 10: method_at(c, depth, civ3_city_hurry, city.addr, {0}); break;
 		case 11:
-			if (multiplayer()) method_at(c, depth, civ3_mp_send_city_draft, mp, {u32(city.id()), none, none, none, 0});
+			if (multiplayer()) method_at(c, depth, civ3_mp_send_city_citizens, mp, {u32(city.id()), none, none, none, 0});
 			else method_at(c, depth, civ3_city_draft, city.addr);
 			break;
 		case 12: method_at(c, depth, civ3_city_espionage_menu, city.addr); break;
@@ -1586,7 +1587,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 		return 1;
 	case 'g':
 		if (ctrl) {
-			virtual_at(c, depth, globals::map_grid_object, 0x110);
+			virtual_at(c, depth, globals::map_grid_object, MapRenderer::toggle_grid);
 			refresh(self.addr);
 		} else if (cur) {
 			issue(0x10);

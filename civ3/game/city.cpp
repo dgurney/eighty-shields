@@ -104,6 +104,21 @@ void renew_citizens(rc::Cpu& c, uint32_t depth, City city) {
 	}
 }
 
+int32_t size_level(rc::Cpu& c, City city) {
+	const int32_t size = city.population().size();
+	const int32_t city_max = Field<int32_t>(c.mem, globals::scenario_city_level_max_size + 4);
+	// ecx and edx as the original's compare leaves them, which callers read
+	// the upper parts of (registers.rs).
+	if (size > city_max) {
+		c.ecx = static_cast<uint32_t>(city_max);
+		return 2;
+	}
+	const int32_t town_max = Field<int32_t>(c.mem, globals::scenario_city_level_max_size);
+	c.edx = static_cast<uint32_t>(town_max);
+	c.ecx = size > town_max ? 1 : 0;
+	return static_cast<int32_t>(c.ecx);
+}
+
 } // namespace civ3::cities
 
 // The base's constructor: the DataIO, the parts' DataIOs, vtables and
@@ -179,7 +194,7 @@ CIV3_THISCALL(city_base_construct, 0) {
 	city.item_vtable() = civ3::globals::city_base_item_vtable;
 	city.io().fourcc() =
 		civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_city, DataIO::mmio_toupper});
-	city.unknown_1d4() = 0;
+	city.queue_row() = 0;
 	city.extra_shields() = 0;
 	city.record_version() = City::current_record_version;
 	const int32_t timers = building_count(c);
@@ -330,7 +345,8 @@ bool read_citizens(Cpu& c, const City& city, uint32_t bytes, uint32_t& read) {
 		citizen.io().vtable() = civ3::globals::citizen_vtable;
 		citizen.item_vtable() = civ3::globals::citizen_item_vtable;
 		citizen.status() = 0;
-		for (uint32_t b = 0; b < 2; ++b) citizen.unknown_21()[b] = 0;
+		citizen.tile() = 0;
+		citizen.tip().bytes()[0] = 0;
 		citizen.mood() = 1;
 		citizen.city_id() = -1;
 		citizen.index() = -1;
@@ -514,3 +530,4 @@ CIV3_THISCALL(city_read, 1) {
 	city.record_version() = City::current_record_version;
 	return read;
 }
+CIV3_ADAPTER(city_size_level, civ3::cities::size_level);

@@ -689,8 +689,8 @@ CIV3_THISCALL(preferences_key, 2) {
 	return 1;
 }
 
-CIV3_RECOMPILED(popup_part_construct);
-CIV3_RECOMPILED(popup_part_destruct);
+CIV3_RECOMPILED(form_construct);
+CIV3_RECOMPILED(form_destruct);
 CIV3_RECOMPILED(sprite_construct);
 CIV3_RECOMPILED(button_construct);
 CIV3_RECOMPILED(button_destruct);
@@ -705,7 +705,7 @@ CIV3_HAND_WRITTEN(operator_delete);
 
 CIV3_THISCALL(preferences_construct, 0) {
 	const civ3::AudioPreferences prefs(c, c.ecx);
-	civ3::call_method(c, civ3_popup_part_construct, prefs.addr);
+	civ3::call_method(c, civ3_form_construct, prefs.addr);
 	civ3::call_method(c, civ3_sprite_construct, prefs.background().addr);
 	civ3::call_method(c, civ3_button_construct, prefs.ok_button().addr);
 	civ3::call_method(c, civ3_button_construct, prefs.cancel_button().addr);
@@ -735,7 +735,7 @@ void destroy_preference_slider(rc::Cpu& c, const civ3::ScrollBar& slider, bool w
 	destroy_preference_button(c, slider.last());
 	if (whole_first_button) civ3::call_method(c, civ3_button_destruct, slider.first().addr);
 	else destroy_preference_button(c, slider.first());
-	civ3::call_method(c, civ3_popup_part_destruct, slider.addr);
+	civ3::call_method(c, civ3_form_destruct, slider.addr);
 }
 }
 CIV3_THISCALL(preferences_destruct, 0) {
@@ -752,7 +752,7 @@ CIV3_THISCALL(preferences_destruct, 0) {
 	destroy_preference_button(c, prefs.ok_button());
 	prefs.background().vtable() = g::sprite_vtable;
 	civ3::call_method(c, civ3_sprite_release, prefs.background().addr);
-	return civ3::call_method(c, civ3_popup_part_destruct, prefs.addr);
+	return civ3::call_method(c, civ3_form_destruct, prefs.addr);
 }
 CIV3_THISCALL(preferences_delete, 1) {
 	const uint32_t self = c.ecx, flags = A(0);

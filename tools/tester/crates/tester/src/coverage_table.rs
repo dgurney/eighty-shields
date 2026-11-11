@@ -23,6 +23,42 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the citizens' row of a city's size, and the null test of the production queue's window that the form's cast compiles to: its one call (0x004c8e5d) is the scenario's start-up's, which the scenario's run (0x004c9189), called once by WinMain (0x0056c4fe), runs before any city screen opens, so the city is the one the screen's constructor cleared (0x00416691); and the window is the global city_form's member at 0x9134, never null",
     },
     Unreachable {
+        name: "luxury_list_sort",
+        blocks: &[0x00425D3C, 0x00425D64, 0x00425D82, 0x00425DBD, 0x00425DE7, 0x00425E05, 0x00425E35],
+        reason: "the vector::at checks' throws (0x00425ee0) and the size of no storage within a pass: a pass runs only where the list has storage (0x00425d06) and reads the entries k and k + 1 of k below the size less one (0x00425d49), and nothing in the sort changes the storage or the size",
+    },
+    Unreachable {
+        name: "city_form_building_icon",
+        blocks: &[0x0042570A],
+        reason: "a large icon: every caller passes `large` 0 (the culture advisor's, civ3/ui/advisor_culture.cpp; the domestic advisor's, civ3/ui/advisor_domestic.cpp; the Civilopedia's buildings, civ3/ui/civilopedia_buildings.cpp; the production menu, civ3/ui/city_production_menu.cpp), and no recompiled code calls it",
+    },
+    Unreachable {
+        name: "city_form_draw_citizens",
+        blocks: &[0x0042492C],
+        reason: "a null screen's surface: its only callers, tutorial_step's three calls (0x005b1990, 0x005b1a2e, 0x005b1aa7), pass the global screen (mov ecx, 0x740a00)",
+    },
+    Unreachable {
+        name: "city_citizen_menu",
+        blocks: &[
+            0x004BF0DE, 0x004BF0E5, 0x004BF1D5, 0x004BF20A, 0x004BF20C, 0x004BF21B, 0x004BF223, 0x004BF261,
+            0x004BF278, 0x004BF288, 0x004BF2A1, 0x004BF2BC, 0x004BF2C5, 0x004BF2E4, 0x004BF2F3, 0x004BF2FD,
+            0x004BF308, 0x004BF316, 0x004BF336, 0x004BF364, 0x004BF37F, 0x004BF389, 0x004BF38D, 0x004BF395,
+            0x004BF39D, 0x004BF3A4, 0x004BF3AB, 0x004BF3B6, 0x004BF3CF, 0x004BF3DA, 0x004BF3DF, 0x004BF3F3,
+            0x004BF3F7, 0x004BF407, 0x004BF41F, 0x004BF441, 0x004BF44F, 0x004BF453, 0x004BF45D, 0x004BF461,
+            0x004BF469, 0x004BF471, 0x004BF478, 0x004BF48D, 0x004BF4A3, 0x004BF4AE, 0x004BF4B2, 0x004BF4CC,
+            0x004BF4F7, 0x004BF505, 0x004BF509, 0x004BF513, 0x004BF517, 0x004BF51F, 0x004BF527, 0x004BF52E,
+            0x004BF543, 0x004BF553, 0x004BF55E, 0x004BF562, 0x004BF57C, 0x004BF592, 0x004BF596, 0x004BF5A0,
+            0x004BF5A4, 0x004BF5AC, 0x004BF5B4, 0x004BF5BB, 0x004BF5C2, 0x004BF5CD, 0x004BF5D4, 0x004BF5ED,
+            0x004BF5F1, 0x004BF5FC, 0x004BF600, 0x004BF609, 0x004BF60D, 0x004BF61D,
+        ],
+        reason: "the conversion to a specialist, the menu's item 6: the menu adds it only where the fourth argument's byte is set (0x004bf0dc, else the item's add at 0x004bf104 is skipped), and the function's two calls, the domestic advisor's (0x0051fe2d, 0x0051fe4d), pass 0 (0x0051fe26 pushes 0; 0x0051fe45 clears eax, pushed at 0x0051fe49), so no item 6 is offered and the menu's choice (0x004bf18e) never is 6: the blocks reached only through 0x004bf0de and 0x004bf1d5",
+    },
+    Unreachable {
+        name: "city_form_poll",
+        blocks: &[0x00416122, 0x0041612B, 0x00416137, 0x0041614A, 0x00416154],
+        reason: "the debug bits' test of another's city and the close: in a network game (0x004160f8), is_multiplayer answers so again (0x00416119), as it reads multiplayer_state, which nothing writes between the two calls; and the close's test is reached otherwise only with no city, which the poll never sees: window_run_modal polls the form (0x006054b0) only while it is the modal window, which city_form_show makes it after setting the city (0x0042173c), and city_form_close closes its window (0x00421b3a) before it clears the city (0x00421bd1), after which the loop ends (0x006054c9)",
+    },
+    Unreachable {
         name: "main_screen_init",
         blocks: &[0x004E2BC9],
         reason: "the colour of a child form without a jgl surface: window_create made the form just before (0x004e2baa), whose surface_init gives it one, and leaves it null only where jgl's create fails, which these states, holding allocations as the interface's do (common.rs, hold_allocations), never make: see trade_paint's",

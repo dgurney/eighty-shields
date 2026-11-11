@@ -9,13 +9,13 @@
 #include "civ3/override.h"
 #include "civ3/ui/list_box.h"
 
-CIV3_HAND_WRITTEN(popup_part_destruct);
+CIV3_HAND_WRITTEN(form_destruct);
 CIV3_HAND_WRITTEN(window_scroll_v_to);
 CIV3_HAND_WRITTEN(engine_noop_argument);
 CIV3_HAND_WRITTEN(list_box_attach);
-CIV3_RECOMPILED(popup_14cc_destruct);
-CIV3_RECOMPILED(popup_1bec_destruct);
-CIV3_RECOMPILED(window_blit);
+CIV3_HAND_WRITTEN(list_box_destruct);
+CIV3_HAND_WRITTEN(list_part_destruct);
+CIV3_HAND_WRITTEN(window_blit);
 
 namespace civ3::ui {
 
@@ -23,9 +23,7 @@ namespace {
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-constexpr uint32_t form_at = 0x64;
-
-ListBox box_of(rc::Cpu& c, uint32_t form) { return ListBox(c, form - form_at); }
+ListBox box_of(rc::Cpu& c, uint32_t form) { return ListBox(c, form - ListBox::form_at); }
 
 // The form as the vbtable places it, and its parent.
 Form form_of(ListBox box) { return box.window(); }
@@ -39,9 +37,9 @@ uint32_t refresh(rc::Cpu& c, ListBox box) { return call_virtual(c, form_of(box).
 
 ListBox list_box_delete(rc::Cpu& c, Form form, uint32_t flags) {
 	const ListBox box = box_of(c, form.addr);
-	call_method(c, civ3_popup_14cc_destruct, form.addr);
-	call_method(c, civ3_popup_1bec_destruct, box.addr + ListBox::base_at);
-	call_method(c, civ3_popup_part_destruct, form.addr);
+	call_method(c, civ3_list_box_destruct, form.addr);
+	call_method(c, civ3_list_part_destruct, box.addr + ListBox::base_at);
+	call_method(c, civ3_form_destruct, form.addr);
 	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(box.addr));
 	return box;
 }
@@ -143,18 +141,6 @@ void list_box_wheel(rc::Cpu& c, Form form, int32_t delta, uint32_t, uint32_t) {
 
 } // namespace civ3::ui
 
-CIV3_NATIVE(thiscall, civ3::ui::list_box_delete, list_box_delete);
-CIV3_NATIVE(thiscall, civ3::ui::control_parent_slot_20, control_parent_slot_20);
-CIV3_NATIVE(thiscall, civ3::ui::control_parent_slot_24, control_parent_slot_24);
-CIV3_NATIVE(thiscall, civ3::ui::list_box_forget_hover, list_box_forget_hover);
-CIV3_NATIVE(thiscall, civ3::ui::list_box_parent_slot_74, list_box_parent_slot_74);
-CIV3_NATIVE(thiscall, civ3::ui::list_box_notice_78, list_box_notice_78);
-CIV3_NATIVE(thiscall, civ3::ui::list_box_notice_98, list_box_notice_98);
-CIV3_NATIVE(thiscall, civ3::ui::list_box_form_slot_e8, list_box_form_slot_e8);
-CIV3_NATIVE(thiscall, civ3::ui::list_box_scroll, list_box_scroll);
-CIV3_NATIVE(thiscall, civ3::ui::list_box_chosen, list_box_chosen);
-CIV3_NATIVE(thiscall, civ3::ui::list_box_wheel, list_box_wheel);
-
 CIV3_ADAPTER(list_box_delete, civ3::ui::list_box_delete);
 CIV3_ADAPTER(control_parent_slot_20, civ3::ui::control_parent_slot_20);
 CIV3_ADAPTER(control_parent_slot_24, civ3::ui::control_parent_slot_24);
@@ -231,10 +217,10 @@ CIV3_THISCALL(list_box_part_attach, 4) {
 // The thunks of the box's paint (form slot 0x58, and the list part's slot
 // 8), its mouse's moves and presses (0x6c, 0x78) and its keys (0x90), whose
 // bodies are recompiled.
-CIV3_RECOMPILED(list_box_paint);
-CIV3_RECOMPILED(list_box_mouse_move);
-CIV3_RECOMPILED(list_box_mouse_down);
-CIV3_RECOMPILED(list_box_key_down);
+CIV3_HAND_WRITTEN(list_box_paint);
+CIV3_HAND_WRITTEN(list_box_mouse_move);
+CIV3_HAND_WRITTEN(list_box_mouse_down);
+CIV3_HAND_WRITTEN(list_box_key_down);
 CIV3_THISCALL(list_box_slot_58, 0) { return civ3::call_method(c, civ3_list_box_paint, form_thunk(c)); }
 CIV3_THISCALL(list_box_part_paint, 0) {
 	return civ3::call_method(c, civ3_list_box_paint, form_thunk(c) - (civ3::ListBox::base_at - 0x64));

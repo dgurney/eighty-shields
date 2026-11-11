@@ -13,8 +13,8 @@
 CIV3_HAND_WRITTEN(list_part_set_bounds_rect);
 CIV3_HAND_WRITTEN(list_set_alternate_text_style);
 CIV3_HAND_WRITTEN(list_set_selected_text_style);
-CIV3_HAND_WRITTEN(popup_1bec_destruct);
-CIV3_HAND_WRITTEN(popup_part_destruct);
+CIV3_HAND_WRITTEN(list_part_destruct);
+CIV3_HAND_WRITTEN(form_destruct);
 CIV3_HAND_WRITTEN(window_blit);
 CIV3_HAND_WRITTEN(window_scroll_v_range);
 CIV3_HAND_WRITTEN(window_scroll_v_to);
@@ -22,8 +22,6 @@ CIV3_HAND_WRITTEN(window_set_font);
 CIV3_HAND_WRITTEN(window_set_margin);
 CIV3_HAND_WRITTEN(window_set_text_color);
 CIV3_RECOMPILED(scroll_bar_defaults_large);
-CIV3_RECOMPILED(tagged_list_box_construct);
-CIV3_RECOMPILED(tagged_list_box_destruct);
 
 namespace civ3::ui {
 
@@ -71,30 +69,11 @@ constexpr uint32_t green565 = 0x80008000, green555 = 0x80004000, red565 = 0x8000
 
 } // namespace
 
-void tagged_list_box_set_up(rc::Cpu& c, TaggedListBox self, gaddr<void> rect, int32_t capacity, gaddr<void> parent) {
-	self.parent() = parent.addr;
-	self.capacity() = capacity;
-	if (!self.values()) self.values() = direct<crt::operator_new>(c, u32(capacity) * 4).addr;
-	self.count() = 0;
-	direct<list_box_clear>(c, self.box());
-	call_method(c, civ3_list_part_set_bounds_rect, self.box().base().addr, {rect.addr, 0});
-}
-
-void tagged_list_box_add(rc::Cpu& c, TaggedListBox self, gaddr<const char> text, int32_t id, uint32_t value, uint32_t tag) {
-	if (self.capacity() <= self.count()) return;
-	rc::wr32(c.mem, self.values() + 4 * u32(self.count()), value);
-	++self.count();
-	direct<list_box_add>(c, self.box(), text, id, 1u);
-	// The row added, which the rows' cursor is on.
-	const NameList rows = self.box().base().rows();
-	(rows.first() ? rows.current() : NameItem(c, 0)).unknown_8() = tag;
-}
-
 CivilopediaSection civilopedia_section_construct(rc::Cpu& c, CivilopediaSection self, int32_t number, uint32_t kinds,
                                                  gaddr<const char> name, int32_t kind) {
 	const CivilopediaEntry e = self.entry();
 	e.vtable() = globals::civilopedia_entry_vtable;
-	call_method(c, civ3_tagged_list_box_construct, self.list().addr, {1});
+	direct<tagged_list_box_construct>(c, self.list(), 1u);
 	e.kind() = kind;
 	e.more_count() = -1;
 	e.line_count() = -1;
@@ -133,9 +112,9 @@ void civilopedia_section_destruct(rc::Cpu& c, CivilopediaSection self) {
 	free_allowed(c, e);
 	const uint32_t list = self.list().addr;
 	direct<list_box_clear>(c, self.list().box());
-	call_method(c, civ3_tagged_list_box_destruct, list + list_form_at);
-	call_method(c, civ3_popup_1bec_destruct, list + list_part_at);
-	call_method(c, civ3_popup_part_destruct, list + list_form_at);
+	direct<tagged_list_box_destruct>(c, Form(c, list + list_form_at));
+	call_method(c, civ3_list_part_destruct, list + list_part_at);
+	call_method(c, civ3_form_destruct, list + list_form_at);
 	e.vtable() = globals::civilopedia_entry_vtable;
 }
 
@@ -294,8 +273,6 @@ void civilopedia_section_leave(rc::Cpu& c, CivilopediaSection self) {
 
 } // namespace civ3::ui
 
-CIV3_ADAPTER(tagged_list_box_set_up, civ3::ui::tagged_list_box_set_up);
-CIV3_ADAPTER(tagged_list_box_add, civ3::ui::tagged_list_box_add);
 CIV3_ADAPTER(civilopedia_section_construct, civ3::ui::civilopedia_section_construct);
 CIV3_ADAPTER(civilopedia_section_delete, civ3::ui::civilopedia_section_delete);
 CIV3_ADAPTER(civilopedia_section_destruct, civ3::ui::civilopedia_section_destruct);

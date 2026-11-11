@@ -18,8 +18,8 @@ CIV3_HAND_WRITTEN(cursor_refresh);
 CIV3_HAND_WRITTEN(form_clear);
 CIV3_HAND_WRITTEN(feedback_play);
 CIV3_HAND_WRITTEN(play_sound_effect);
-CIV3_HAND_WRITTEN(popup_part_construct);
-CIV3_HAND_WRITTEN(popup_part_destruct);
+CIV3_HAND_WRITTEN(form_construct);
+CIV3_HAND_WRITTEN(form_destruct);
 CIV3_HAND_WRITTEN(scroll_bar_reset);
 CIV3_HAND_WRITTEN(feedback_on);
 CIV3_HAND_WRITTEN(sprite_draw);
@@ -423,7 +423,7 @@ GamePopup popup_of(Civilopedia self) { return {self.mem, self.addr + static_cast
 } // namespace
 
 Civilopedia civilopedia_construct(rc::Cpu& c, Civilopedia self) {
-	call_method(c, civ3_popup_part_construct, self.addr);
+	call_method(c, civ3_form_construct, self.addr);
 	construct_game_popup(c, 0, popup_of(self));
 	for (const SpriteArray& a : sprite_arrays)
 		direct<crt::eh_vector_constructor_iterator>(c, gaddr<void>(self.addr + a.at), Sprite::size, a.count,
@@ -458,7 +458,7 @@ void civilopedia_destruct(rc::Cpu& c, Civilopedia self) {
 		                                           sprite_arrays[k].count, entries::sprite_destruct);
 	constexpr GamePopupInlines inlines{Inline::once, Inline::once, Inline::once, Inline::once, Inline::once};
 	destruct_game_popup<inlines>(c, 0, popup_of(self));
-	call_method(c, civ3_popup_part_destruct, self.addr);
+	call_method(c, civ3_form_destruct, self.addr);
 }
 
 Civilopedia civilopedia_delete(rc::Cpu& c, Civilopedia self, uint32_t flags) {

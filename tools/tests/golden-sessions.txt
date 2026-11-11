@@ -1446,7 +1446,7 @@ session locked 9 autosaves=0 save=saves/pacific_victory_points.SAV script=$locke
 # More Choices and a Destroyer, whose switch the advisor confirms.
 cityscreen = $load;hash
 cityscreen += ;keydown shift;click 505 385 right;wait idle;keyup shift;hash$(at 640 750);hash$(at 600 430);hash;key RETURN;wait idle;hash
-# The domestic advisor: a citizen's right-click menu (city_citizen_right_click),
+# The domestic advisor: a citizen's right-click menu (city_citizen_menu),
 # Draft Citizen.
 cityscreen += ;key F1;wait idle$(right 790 412);hash$(at 840 422);hash;key ESCAPE;wait idle
 # The city screen: a citizen hovered and clicked (a worker made an

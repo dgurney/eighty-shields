@@ -842,7 +842,7 @@ pub fn module() -> Module {
         value: Some(value),
         hooks: vec![Hook {
             slot: "city_world",
-            when: |_, bases| bases.contains(&"city-form") || bases.contains(&"city-hud") || bases.iter().any(|b| b.starts_with("wonders-") || b.starts_with("spaceship-screen") || b.starts_with("spaceship-part")),
+            when: |_, bases| bases.iter().any(|b| matches!(*b, "city-form" | "city-form-lists" | "city-form-closing" | "city-form-lists-unopened" | "city-form-lists-any-units" | "city-form-unit-art" | "city-draw-city" | "city-draw-units-city" | "city-form-unit-type" | "city-form-at-global-lists" | "city-form-near-corner")) || bases.contains(&"city-hud") || bases.iter().any(|b| b.starts_with("wonders-") || b.starts_with("spaceship-screen") || b.starts_with("spaceship-part")),
             run: city_world,
         }],
         ..Module::default()

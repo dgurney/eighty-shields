@@ -549,7 +549,7 @@ void start_players(Cpu& c, int32_t count, gaddr<int32_t> civs, int32_t screen_ci
 			start(c, i, civ_of(c, civs, i, screen_player(c)));
 		}
 	}
-	game.unknown_144() = plus(static_cast<int32_t>(call(c, civ3_count_bits, {game.player_bits().get()})), -1);
+	game.last_player() = plus(static_cast<int32_t>(call(c, civ3_count_bits, {game.player_bits().get()})), -1);
 	log_label(c, label_relations);
 	choose_colours(c, count);
 	set_alliances(c, count);

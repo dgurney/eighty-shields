@@ -82,7 +82,7 @@ namespace score {
 int32_t turn_score(rc::Cpu& c, int32_t player, gaddr<int32_t> happy, gaddr<int32_t> content,
                    gaddr<int32_t> territory, gaddr<int32_t> future_techs);
 // Each player's averages of its score and its parts over the turns, up to
-// Game::unknown_144; then, with Game::flags 0x2000, the victory locations'
+// Game::last_player; then, with Game::flags 0x2000, the victory locations'
 // holders and their points (thiscall on the game).
 void update_averages(rc::Cpu& c, Game game);
 // The culture a civilization needs to win (thiscall on the game).

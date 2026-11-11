@@ -93,7 +93,7 @@ struct GameLayout {
 	int32_t players_by_rank[32];       // 0x0bc, by power rank, 31 the strongest (game_power_ranking)
 	uint8_t unknown_13c[0x140 - 0x13c]; // 0x13c
 	int32_t continent_count;           // 0x140, of the array at 0x4f0 (as many as the CONT records)
-	int32_t unknown_144;               // 0x144
+	int32_t last_player;               // 0x144, the highest player index: its player bits counted less one at the start (game_start.cpp)
 	int32_t airbase_count;             // 0x148, AIBS
 	int32_t victory_location_count;    // 0x14c, VLOC
 	int32_t radar_tower_count;         // 0x150, RADT
@@ -156,7 +156,7 @@ static_assert(offsetof(GameLayout, unknown_070) == 0x070);
 static_assert(offsetof(GameLayout, players_by_rank) == 0x0bc);
 static_assert(offsetof(GameLayout, unknown_13c) == 0x13c);
 static_assert(offsetof(GameLayout, continent_count) == 0x140);
-static_assert(offsetof(GameLayout, unknown_144) == 0x144);
+static_assert(offsetof(GameLayout, last_player) == 0x144);
 static_assert(offsetof(GameLayout, airbase_count) == 0x148);
 static_assert(offsetof(GameLayout, victory_location_count) == 0x14c);
 static_assert(offsetof(GameLayout, radar_tower_count) == 0x150);
@@ -198,7 +198,7 @@ struct Game : View<Game, GameLayout> {
 	using View::View;
 	CIV3_FIELDS(io, save_nonce, preferences, flags, debug_bits, difficulty, unknown_030, unit_count, city_count,
 	            colony_count, unknown_040, warming_level, end_kind, winner, un_countdown, turn, unknown_058, random, unknown_060,
-	            human_players, player_bits, races, unknown_070, players_by_rank, unknown_13c, continent_count, unknown_144,
+	            human_players, player_bits, races, unknown_070, players_by_rank, unknown_13c, continent_count, last_player,
 	            airbase_count, victory_location_count,
 	            radar_tower_count, outpost_count, unknown_158, is_pbem, unknown_15d, time_limit, victory_point_limit,
 	            turn_limit, play_time, un_owner, un_voted, un_votes, un_candidates, un_accepted,

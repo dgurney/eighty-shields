@@ -202,7 +202,7 @@ CIV3_THISCALL(player_base_construct, 0) {
 	p.unit_weights() = nullptr;
 	p.spaceship_parts() = nullptr;
 	p.unknown_1614() = nullptr;
-	p.unknown_1618() = nullptr;
+	p.spare_resources() = nullptr;
 	p.unknown_1600() = nullptr;
 	p.unknown_1604() = nullptr;
 	p.unknown_1608() = nullptr;
@@ -254,7 +254,7 @@ CIV3_THISCALL(player_record_size, 0) {
 		if (const uint32_t n = static_cast<uint32_t>(spaceship_part_count(c)); n && p.spaceship_parts()) total += 2 * n;
 		if (const uint32_t n = static_cast<uint32_t>(good_count(c))) {
 			if (p.unknown_1614()) total += 0x60 * n;
-			if (p.unknown_1618()) total += n;
+			if (p.spare_resources()) total += n;
 		}
 	}
 	if (const uint32_t n = static_cast<uint32_t>(p.landmass_count().get())) {
@@ -312,7 +312,7 @@ CIV3_THISCALL(player_write, 1) {
 				copy(p.spaceship_parts().get(), 2 * static_cast<uint32_t>(spaceship_part_count(c)));
 				if (p.arrays_allocated()) {
 					copy(p.unknown_1614().get(), 0x60 * static_cast<uint32_t>(good_count(c)));
-					copy(p.unknown_1618().get(), static_cast<uint32_t>(good_count(c)));
+					copy(p.spare_resources().get(), static_cast<uint32_t>(good_count(c)));
 				}
 			}
 		}
@@ -427,7 +427,7 @@ CIV3_THISCALL(player_read, 1) {
 		if (spaceship_part_count(c)) copy(p.spaceship_parts().get(), 2 * static_cast<uint32_t>(spaceship_part_count(c)));
 		if (good_count(c)) {
 			copy(p.unknown_1614().get(), 0x60 * static_cast<uint32_t>(good_count(c)));
-			copy(p.unknown_1618().get(), static_cast<uint32_t>(good_count(c)));
+			copy(p.spare_resources().get(), static_cast<uint32_t>(good_count(c)));
 		}
 	}
 	const int32_t landmasses = p.landmass_count();

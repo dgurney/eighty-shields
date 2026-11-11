@@ -8,6 +8,9 @@
 # <out>/golden.hashes, and adds the records to tools/tester/data/ranges.bin (or
 # writes them to the file of --merged=). It adds rather than replaces: a record is
 # a sample, and how many walks a session gets decides how much of it they see.
+# A field the code has renamed since loses its old name's values: where a
+# session names a field of a base at the same offset, size and dimensions
+# otherwise, the merge drops the older name (recomp ranges merge).
 #   tools/tests/ranges.sh <build> <out> [--sessions=<session>,...] [--merged=<file>]
 #
 # The walks of the game's state, which record its objects' fields, run at

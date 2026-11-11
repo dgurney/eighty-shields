@@ -30,7 +30,6 @@ CIV3_RECOMPILED(find_nearest_city);
 CIV3_RECOMPILED(count_units_at_unit);
 CIV3_RECOMPILED(unit_has_escorters);
 CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_RECOMPILED(city_size_level);
 CIV3_RECOMPILED(city_on_sea);
 CIV3_RECOMPILED(city_luxury_faces);
 CIV3_RECOMPILED(city_improvement_beats);
@@ -445,9 +444,9 @@ void Choice::want() {
 		}
 		const auto mine = [&] { return player_at(city.owner(), c).cities_on_landmass()[u32(int32_t{land})]; };
 		if (rivals_on_land > 0 && mine() < on_land[0] && mine() < on_land[1]) wanted[4] = 2;
-		if (static_cast<int32_t>(method_at(c, depth, civ3_city_size_level, city.addr)) == 2) {
+		if (direct_at<cities::size_level>(c, depth, city) == 2) {
 			const int32_t capital = city.id() == others<int32_t>(c, globals::players_capital, int32_t{city.owner()}) ? 1 : 0;
-			const int32_t level = static_cast<int32_t>(method_at(c, depth, civ3_city_size_level, city.addr));
+			const int32_t level = direct_at<cities::size_level>(c, depth, city);
 			wanted[5] = minus(capital + (level > 1 ? 1 : 0) + (foreign_on_sea > 0 ? 1 : 0), here[5]);
 		}
 		{
@@ -655,7 +654,7 @@ std::optional<int32_t> Choice::improvement_value(int32_t b) {
 		v = rivals_on_land > 0 ? plus(size, 8) : 1;
 		const int32_t war = wars > 0 ? plus(size, 8) : 1;
 		v = plus(v, plus(times(plus(size, 8), defenders_short), war));
-		switch (static_cast<int32_t>(method_at(c, depth, civ3_city_size_level, city.addr))) {
+		switch (direct_at<cities::size_level>(c, depth, city)) {
 		case 0: v = plus(v, times(size, 2)); break;
 		case 1: v = plus(v, times(size, 3)); break;
 		case 2: v = plus(v, times(size, 4)); break;

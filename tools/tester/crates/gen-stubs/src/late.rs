@@ -75,7 +75,7 @@ pub const VICTORY_STUBS: &[(i64, &str, i64)] = &[
     (0x00614630, "popup_15e8_destruct", 0),
     (0x0061df10, "check_box_form_part_destruct", 0),
     (0x0061c8d0, "radio_list_reset", 0),
-    (0x00615e20, "popup_14cc_destruct", 0),
+    (0x00615e20, "list_box_destruct", 0),
 ];
 pub const NEW_GAME_STUBS: &[(i64, &str, i64, bool, &[i64])] = &[
     (0x005f1f50, "map_finalize_settings", 0, true, &[]),
@@ -130,6 +130,17 @@ pub const END_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x004aa190, "campaign_screen_show", 1, true),
 ];
 pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
+    // A city's citizens' changes and the yields they recompute, which work on the city, its tiles and
+    // its owner (city_citizens.cpp's callees, and city_toggle_tile for the screen's click).
+    (0x004bb950, "city_toggle_tile", 1, true),
+    // The menu of a unit in the city, which the right click opens on the row under the pointer.
+    (0x00422440, "city_form_unit_menu", 3, true),
+    (0x004bace0, "city_make_specialist", 2, true),
+    (0x004c2740, "city_set_tile_worked", 2, true),
+    (0x004bb6f0, "city_start_working_tile", 1, true),
+    (0x004b05d0, "city_recompute_production", 0, true),
+    (0x004b07c0, "city_recompute_commerce", 0, true),
+    (0x00472340, "mp_send_specialist_type", 3, true),
     (0x0060ad90, "control_construct", 0, true),
     (0x00602030, "window_create", 9, true),
     (0x00619150, "popup_choices_construct", 1, true),
@@ -151,7 +162,7 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x005f82e0, "sprite_draw", 4, true),
     (0x005a3a80, "spaceship_screen_close", 0, true),
     (0x005a3ce0, "spaceship_screen_fill", 0, true),
-    (0x004affe0, "city_queue_remove", 4, true),
+    (0x004affe0, "city_queue_set", 4, true),
     (0x004b3130, "city_queue_add", 4, true),
     (0x0047b490, "mp_message_send", 3, false),
     (0x005f8130, "sprite_draw_scaled", 7, true),
@@ -172,8 +183,8 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x00566270, "player_research_turns_text", 3, true),
     (0x005fd910, "surface_draw_text_right_with_font", 5, true),
     (0x0049e430, "advisors_hover_tabs", 2, true),
-    (0x004bed80, "city_citizen_left_click", 4, true),
-    (0x004bf080, "city_citizen_right_click", 4, true),
+    (0x004bed80, "city_cycle_specialist_type", 4, true),
+    (0x004bf080, "city_citizen_menu", 4, true),
     (0x004abce0, "city_citizen_set_tip", 0, true),
     (0x005fe130, "surface_wrap", 4, true),
     (0x0060c100, "list_part_reset", 0, true),
@@ -270,7 +281,7 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x004ea710, "main_screen_fortify_all", 1, true),
     (0x00407800, "aerial_view_open", 1, true),
     (0x004dd240, "main_screen_disorder_report", 2, true),
-    (0x004732a0, "mp_send_city_draft", 5, true),
+    (0x004732a0, "mp_send_city_citizens", 5, true),
     (0x004b9e40, "city_can_conduct_espionage", 0, true),
     (0x004c18f0, "city_espionage_menu", 0, true),
     (0x0053b5c0, "governor_open", 0, true),
@@ -376,8 +387,8 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x004bec50, "city_citizen_at", 3, true),
     (0x0041f030, "city_form_citizen_tip", 4, true),
     (0x00420860, "city_form_draw_highlighted_yields", 3, true),
-    (0x004205b0, "city_form_hover_lists", 2, true),
-    (0x00420ae0, "city_form_list_row_at", 2, true),
+    (0x004205b0, "city_form_hover_tile", 2, true),
+    (0x00420ae0, "city_form_unit_row_at", 2, true),
     (0x00609bf0, "window_show_tip", 2, true),
     (0x00602440, "window_fill_rect", 5, true),
     (0x004191c0, "city_form_draw_header", 2, true),
@@ -389,6 +400,7 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x0041c920, "city_form_draw_luxuries", 0, true),
     (0x005ff0e0, "surface_draw_text_centered", 5, true),
     (0x004c0750, "city_draw_units", 6, true),
+    (0x005ba750, "unit_draw_health_bar", 4, true),
     (0x0060d2c0, "scroll_bar_set_range", 2, true),
     (0x0060d340, "scroll_bar_set_position", 1, true),
     (0x004228a0, "city_form_draw_production_art", 3, true),
@@ -759,8 +771,8 @@ fn late_0(t: &mut Tables) {
         (0x0052e230, "foreign_advisor_destruct"),
         (0x0061c620, "text_param_link"),
         (0x0060f760, "popup_construct"),
-        (0x00601e20, "popup_part_construct"),
-        (0x00601f20, "popup_part_destruct"),
+        (0x00601e20, "form_construct"),
+        (0x00601f20, "form_destruct"),
         (0x00425a60, "popup_destruct"),
         (0x0049fc50, "get_popup_form"),
         (0x0055a210, "player_civ_adjective"),
@@ -843,7 +855,7 @@ fn late_0(t: &mut Tables) {
         (0x0060fdf0, "popup_reset"),
         (0x0060f070, "table_destruct"),
         (0x00425850, "popup_1674_destruct"),
-        (0x0060bfc0, "popup_1bec_destruct"),
+        (0x0060bfc0, "list_part_destruct"),
         (0x00423270, "arena_list_destruct"),
         (0x005f7e80, "sprite_release"),
         (0x00416000, "button_destruct"),
@@ -976,6 +988,7 @@ fn late_0(t: &mut Tables) {
         (0x0047b520, "mp_host_end"),
         (0x00626860, "pump_messages_idle"),
         (0x006051c0, "window_close"),
+        (0x00424c50, "city_form_order_text"),
         (0x00535ea0, "sound_stop"),
         (0x0059fd80, "game_reset"),
         (0x00535f00, "game_cleanup"),
@@ -1476,6 +1489,18 @@ fn late_7(t: &mut Tables) {
     // the menu indexes only its items.
     t.stub(0x004edbe0, "menu_unit_items_out_of_range");
     t.game("menu_unit_items_out_of_range", g(0, rl(&["ret"])).this().game());
+    // The city screen's luxuries' list's index out of range, which throws:
+    // never, as its draw and sort index only its entries.
+    t.stub(0x00425ee0, "luxury_list_out_of_range");
+    t.game("luxury_list_out_of_range", g(0, rl(&["ret"])).this().game());
+    // A unit's animation's art recoloured for a player (0x00403040, thiscall,
+    // the player), which answers the palette object of its kind's art (that
+    // art's 0x78): here the object at 0x78 of the animation's art (its 0xe4),
+    // whose jgl palette (its 4) the state gives and the city screen's draw
+    // passes on to the blended draw.
+    t.stub(0x00403040, "animation_player_palette");
+    t.game("animation_player_palette", g(1, rl(&["mov eax, dword ptr [ecx+0xe4]", "add eax, 0x78", "ret 4"])).this().game()
+        .returns(answers::pointer("the animation's art's palette object", false)));
     t.stub(0x0061a480, "context_menu_open");
     t.game("context_menu_open", g(3, rl(&["push edx", "push esi", "mov esi, dword ptr [ecx+0x2184]", "and esi, 0xff",
         "inc esi", "and eax, 0xffff", "xor edx, edx", "div esi", "dec edx", "mov dword ptr [ecx+0x2190], edx",
@@ -1547,7 +1572,7 @@ fn late_7(t: &mut Tables) {
     // the arena of its lists, so that giving it back changes nothing.
 
     for name in POPUP_PARTS {
-        let drop = name == "popup_destruct" || name == "popup_part_destruct";
+        let drop = name == "popup_destruct" || name == "form_destruct";
         let stub = t.game_mut(name);
         stub.body = if drop { cat(&[&DROP_POPUP, &l(&["ret"])]) } else { l(&["ret"]) };
         stub.recorded = false;

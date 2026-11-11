@@ -16,10 +16,10 @@
 #include <cstdlib>
 #include <cstring>
 
-CIV3_HAND_WRITTEN(popup_part_construct);
-CIV3_HAND_WRITTEN(popup_part_destruct);
+CIV3_HAND_WRITTEN(form_construct);
+CIV3_HAND_WRITTEN(form_destruct);
 CIV3_HAND_WRITTEN(list_part_construct);
-CIV3_HAND_WRITTEN(popup_1bec_destruct);
+CIV3_HAND_WRITTEN(list_part_destruct);
 CIV3_HAND_WRITTEN(list_part_reset);
 CIV3_HAND_WRITTEN(list_part_set_allocation);
 CIV3_HAND_WRITTEN(list_part_set_arena);
@@ -186,7 +186,7 @@ CIV3_THISCALL(choice_grid_construct, 1) {
 	const uint32_t grid = c.ecx;
 	if (A(0)) {
 		wr32(c, grid, civ3::globals::choice_grid_vbtable);
-		civ3::call_method(c, civ3_popup_part_construct, grid + 0xe0);
+		civ3::call_method(c, civ3_form_construct, grid + 0xe0);
 		civ3::call_method(c, civ3_list_part_construct, grid + 0x658);
 	}
 	civ3::call_method(c, civ3_table_construct, grid + regions);

@@ -160,7 +160,7 @@ int32_t by_third(const Cpu& c, Player p, int32_t q, int32_t j, uint32_t k, int32
 int32_t third_of(Cpu& c, Player p, int32_t other, uint32_t k, int32_t own, bool ties) {
 	int32_t best = 0, found = -1;
 	for (int32_t j = 1; j < int32_t{Player::count}; ++j) {
-		if (j == p.id() || j > civ3::the_game(c).unknown_144()) continue;
+		if (j == p.id() || j > civ3::the_game(c).last_player()) continue;
 		if (others<uint8_t>(c, civ3::globals::players_at_war, other, u32(j)) && in_game(c, j)) continue;
 		if (other != j && !(others<uint32_t>(c, civ3::globals::players_contact, other, u32(j) * 4) & Player::has_contact))
 			continue;
@@ -607,7 +607,7 @@ int32_t consider_trade(Cpu& c, Player p, gaddr<TripleList> theirs, gaddr<TripleL
 	bool gold_turn = false, their_gold_turn = false, gold_once = false, their_gold_once = false;
 	int32_t got = 0, got_lasting = 0;
 	const Player other = player_at(c, q);
-	const auto spare = [&](int32_t g) { return Field<uint8_t>(c.mem, p.unknown_1618().get() + u32(g)).get() != 0; };
+	const auto spare = [&](int32_t g) { return Field<uint8_t>(c.mem, p.spare_resources().get() + u32(g)).get() != 0; };
 	for (uint32_t node = TripleList{c.mem, theirs.addr}.head().get(); node; node = TripleNode{c.mem, node}.next().get()) {
 		const TripleNode n{c.mem, node};
 		const int32_t kind = n.item()[0], sub = n.item()[1], amount = n.item()[2];

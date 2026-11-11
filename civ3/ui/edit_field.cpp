@@ -100,7 +100,7 @@ CIV3_THISCALL(text_field_group_set_label, 2) {
 }
 
 // Its constructor, destructor, creation, focus and Tab.
-CIV3_HAND_WRITTEN(popup_part_construct);
+CIV3_HAND_WRITTEN(form_construct);
 CIV3_HAND_WRITTEN(scroll_bar_construct);
 CIV3_HAND_WRITTEN(timer_construct);
 CIV3_HAND_WRITTEN(timer_reset);
@@ -154,7 +154,7 @@ constexpr uint32_t no_parent = 3;
 // timer's, then its vtables, no text and the defaults.
 CIV3_THISCALL(text_field_construct, 0) {
 	const TextField f(c, c.ecx);
-	civ3::call_method(c, civ3_popup_part_construct, f.addr);
+	civ3::call_method(c, civ3_form_construct, f.addr);
 	civ3::call_method(c, civ3_scroll_bar_construct, f.addr + TextField::scroll_at);
 	civ3::call_method(c, civ3_timer_construct, f.blink_timer().addr);
 	f.vtable() = civ3::globals::edit_field_vtable;

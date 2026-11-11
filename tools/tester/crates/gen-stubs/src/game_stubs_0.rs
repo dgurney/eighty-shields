@@ -42,8 +42,9 @@ fn game_stubs_0_0(t: &mut Tables) {
     // bytes the tests compare where they are, and it writes nothing, but for
     // the names of the temporary file that compress and decompress try,
     // "%s%d%s" of two strings and a digit, and the progress window's share
-    // done, "%d%%" of 0 to 100, which it formats, and the tech tree's debug
-    // line, "%d:<%s> ", whose name it copies.
+    // done, "%d%%" of 0 to 100, which it formats, the tech tree's debug
+    // line, "%d:<%s> ", whose name it copies, and the city screen's people,
+    // "%lu", which it formats.
     t.game("sprintf", g(3, cat(&[&l(&["push esi", "push edi", "mov eax, dword ptr [esp+16]",
         "cmp dword ptr [eax], 0x64257325", "jne 9f", "cmp word ptr [eax+4], 0x7325", "jne 8f",
         "cmp byte ptr [eax+6], 0", "jne 8f", "mov edi, dword ptr [esp+12]", "mov esi, dword ptr [esp+20]", "5:",
@@ -55,8 +56,12 @@ fn game_stubs_0_0(t: &mut Tables) {
         "push edx", "mov ebx, 10", "xor ecx, ecx", "3:", "xor edx, edx", "div ebx", "push edx", "inc ecx",
         "test eax, eax", "jnz 3b", "4:", "pop eax", "add al, 0x30", "mov byte ptr [edi], al", "inc edi", "dec ecx",
         "jnz 4b", "mov word ptr [edi], 0x25", "pop edx", "pop ebx", "jmp 8f",
-        "2:", "cmp dword ptr [eax], 0x3c3a6425", "jne 8f", "mov edi, dword ptr [esp+12]", "mov esi, dword ptr [esp+24]",
+        "2:", "cmp dword ptr [eax], 0x3c3a6425", "jne 10f", "mov edi, dword ptr [esp+12]", "mov esi, dword ptr [esp+24]",
         "1:", "mov al, byte ptr [esi]", "mov byte ptr [edi], al", "inc esi", "inc edi", "test al, al", "jnz 1b",
+        "jmp 8f", "10:", "cmp dword ptr [eax], 0x756c25", "jne 8f", "mov edi, dword ptr [esp+12]",
+        "mov eax, dword ptr [esp+20]", "push ebx", "push edx", "mov ebx, 10", "xor ecx, ecx", "11:", "xor edx, edx",
+        "div ebx", "push edx", "inc ecx", "test eax, eax", "jnz 11b", "12:", "pop eax", "add al, 0x30",
+        "mov byte ptr [edi], al", "inc edi", "dec ecx", "jnz 12b", "mov byte ptr [edi], 0", "pop edx", "pop ebx",
         "8:", "pop edi", "pop esi"]), &RESULT,
         &l(&["ret"])])).game());
     // The tiles' animated effects' list (civ3/game/tile.cpp): removing one,
@@ -666,10 +671,10 @@ fn game_stubs_0_6(t: &mut Tables) {
         "mov dword ptr [ecx+0x1420], 0", "mov dword ptr [ecx+0x13f8], 0", "mov dword ptr [ecx+0x1428], 0",
         &format!("mov dword ptr [{SLOT_POPUP_CHOICES:#x}], 0")]), &popup_vbtables(), &l(&["pop edx",
         &format!("mov eax, dword ptr [{POPUP_ANCHOR:#x}]"), "ret"])])).this().game().callbacks(&["popup_text"]));
-    t.game("popup_part_construct", g(0, rl(&["ret"])).this().game());
+    t.game("form_construct", g(0, rl(&["ret"])).this().game());
     // The last steps of a popup's destructor, inlined or called, which drop
     // it as POPUP_ANCHOR.
-    t.game("popup_part_destruct", g(0, cat(&[&DROP_POPUP, &RESULT, &l(&["ret"])])).this().game());
+    t.game("form_destruct", g(0, cat(&[&DROP_POPUP, &RESULT, &l(&["ret"])])).this().game());
     t.game("popup_destruct", g(0, cat(&[&DROP_POPUP, &RESULT, &l(&["ret"])])).this().game());
     // The popup form's getter (0x004a6790 / 0x0049fc50) is `mov eax,
     // 0x009d9d48; ret`: how many times code asks it changes nothing the

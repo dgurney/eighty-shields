@@ -108,8 +108,13 @@ struct CitizenLayout {
 	embed<DataIO> io;                  // 0x000, "CTZN"
 	uint32_t item_vtable;              // 0x01c, the list-item base's
 	uint8_t status;                    // 0x020, not 0 for one that resists its city's owner, and neither works nor eats; 0 when made
-	uint8_t unknown_21[2];             // 0x021, 0 when made
-	uint8_t pad0[0x128 - 0x23];
+	// The tile of its city's area it works, by its index among the 21 (0
+	// for none, a specialist's), which the city screen's toggles and the
+	// citizens' menu set and the city's capture stops working.
+	uint8_t tile;                      // 0x021, 0 when made
+	// Its tip, which the city screen shows as the mouse is over it and
+	// city_citizen_set_tip (0x004abce0) writes; empty when made.
+	char tip[0x106];                   // 0x022
 	int32_t mood;                      // 0x128, Citizen::Mood; 1 when made
 	int32_t unknown_12c;               // 0x12c, 0 when made
 	int32_t race_turn;                 // 0x130, the turn it took its city's owner's race as its own; 0 when made
@@ -122,7 +127,8 @@ struct CitizenLayout {
 };
 static_assert(offsetof(CitizenLayout, item_vtable) == IdList::item_base);
 static_assert(offsetof(CitizenLayout, status) == 0x020);
-static_assert(offsetof(CitizenLayout, unknown_21) == 0x021);
+static_assert(offsetof(CitizenLayout, tile) == 0x021);
+static_assert(offsetof(CitizenLayout, tip) == 0x022);
 static_assert(offsetof(CitizenLayout, mood) == 0x128);
 static_assert(offsetof(CitizenLayout, unknown_12c) == 0x12c);
 static_assert(offsetof(CitizenLayout, race_turn) == 0x130);
@@ -136,7 +142,7 @@ static_assert(sizeof(CitizenLayout) == 0x14c);
 
 struct Citizen : View<Citizen, CitizenLayout> {
 	using View::View;
-	CIV3_FIELDS(io, item_vtable, status, unknown_21, mood, unknown_12c, race_turn, city_id, index, worker_type,
+	CIV3_FIELDS(io, item_vtable, status, tile, tip, mood, unknown_12c, race_turn, city_id, index, worker_type,
 	            race, owner_race, owner_turn)
 
 	// Its moods, as the happiness changes them (city_change_moods), and as
@@ -208,7 +214,7 @@ struct CityLayout {
 	int32_t propaganda_unhappy;        // 0x1c0, unhappy faces of propaganda [community: C3X's]; 0 in a new city
 	int32_t rush_unhappy_turns;        // 0x1c4, 0 in a new city: the happiness counts a face per RULE's 0xd8 [community: C3X's, of rushing by population]
 	int32_t tile_yields[3];            // 0x1c8, food, shields and commerce of its tiles [likely]
-	int32_t unknown_1d4;               // 0x1d4, 0 from the constructor
+	int32_t queue_row;                 // 0x1d4, 0 from the constructor; the production queue's row chosen on the city screen
 	int32_t rally_x;                   // 0x1d8, where its new units go [community: C3X's rally point]; -1 in a new city and for none
 	int32_t rally_y;                   // 0x1dc, read as words
 	char name[24];                     // 0x1e0
@@ -271,7 +277,7 @@ static_assert(offsetof(CityLayout, culture) == 0x140);
 static_assert(offsetof(CityLayout, propaganda_unhappy) == 0x1c0);
 static_assert(offsetof(CityLayout, rush_unhappy_turns) == 0x1c4);
 static_assert(offsetof(CityLayout, tile_yields) == 0x1c8);
-static_assert(offsetof(CityLayout, unknown_1d4) == 0x1d4);
+static_assert(offsetof(CityLayout, queue_row) == 0x1d4);
 static_assert(offsetof(CityLayout, rally_x) == 0x1d8);
 static_assert(offsetof(CityLayout, rally_y) == 0x1dc);
 static_assert(offsetof(CityLayout, name) == 0x1e0);
@@ -299,7 +305,7 @@ struct City : View<City, CityLayout> {
 	            food, shields, pollution, order, old_founding_year, flip_grace, unknown_5c, unknown_60, unknown_68,
 	            unknown_69, unknown_6c, draft_unhappy_turns, variants, variants_too, resources, unknown_a0, unknown_a1,
 	            animation_id, buildings, unhappiness, unknown_d5, unknown_d8, citizens, unknown_f4, population, culture_income,
-	            culture, propaganda_unhappy, rush_unhappy_turns, tile_yields, unknown_1d4, rally_x, rally_y, name,
+	            culture, propaganda_unhappy, rush_unhappy_turns, tile_yields, queue_row, rally_x, rally_y, name,
 	            queue_count, queue, yields, improvements, improvements_too, founded, teleports, record_version,
 	            timer_count, timers_allocator, timers, timers_last, timers_end, ctpg, extra_shields, animation)
 
@@ -316,6 +322,8 @@ struct City : View<City, CityLayout> {
 
 	// What `order` and the queue's entries are.
 	enum OrderType : int32_t { nothing = 0, improvement = 1, unit = 2 };
+	// The orders its production queue holds (`queue`).
+	static constexpr int32_t queue_capacity = 9;
 
 	// The vtable's slots (thiscall). The base's are pure from 0x14 on; the
 	// derived class gives them, mostly the AI's. Arguments are by the `ret`.
@@ -333,8 +341,14 @@ struct City : View<City, CityLayout> {
 		ai_keeps = 0x28,                   // (unit type) -> bool, whether a defender of the type stays in it [guess]
 		method_2c = 0x2c,                  // ()
 		method_30 = 0x30,                  // () -> about the tiles around it
-		method_34 = 0x34,                  // ()
-		method_38 = 0x38,                  // (a)
+		// () -> the tile of its area that it works (1 to 20) that
+		// 0x0042b670 values least of its yield there, or 0: the one it
+		// gives up first.
+		worst_worked_tile = 0x34,
+		// (a): its citizens put to work anew: its specialists reset, its
+		// tiles' work started and stopped (city_reset_specialists,
+		// city_start_working_tile, city_stop_working_tile).
+		assign_citizens = 0x38,
 		instruct_worker = 0x3c,            // (x, y, exact, unit) -> a worker's state for its job on (x, y), or 0
 		best_worker_tile = 0x40,           // (unit, exact) -> the tile of its area a worker should work, 1 to 20, or 0
 		method_44 = 0x44,                  // (a)
@@ -472,6 +486,9 @@ void add_happiness_from_buildings(rc::Cpu& c, City city, gaddr<int32_t> content,
 int32_t pollution_from_population(rc::Cpu& c, City city);
 int32_t pollution_from_buildings(rc::Cpu& c, City city);
 int32_t total_pollution(rc::Cpu& c, City city);
+// Its level by its size (0x00427540): a town (0) up to the RULE's
+// city_level_max_size[0], a city (1) up to its [1], else a metropolis (2).
+int32_t size_level(rc::Cpu& c, City city);
 // With a chance of the pollution in a hundred, pollution on a tile of its
 // area that is not water, and the message for the screen's player.
 void spawn_pollution(rc::Cpu& c, City city);
@@ -589,6 +606,7 @@ void set_resisting(rc::Cpu& c, Citizen z, bool resisting);
 CIV3_NATIVE(thiscall, civ3::bitmap::contains, bitmap_contains);
 CIV3_NATIVE(thiscall, civ3::bitmap::set, bitmap_set);
 CIV3_NATIVE(thiscall, civ3::cities::has_improvement, city_has_improvement);
+CIV3_NATIVE(thiscall, civ3::cities::size_level, city_size_level);
 CIV3_NATIVE(thiscall, civ3::cities::improvement_obsolete, city_improvement_obsolete);
 CIV3_NATIVE(thiscall, civ3::cities::has_resource, city_has_resource);
 CIV3_NATIVE(thiscall, civ3::cities::can_trade_via_air, city_can_trade_via_air);

@@ -48,7 +48,7 @@ namespace ui {
 // The name list's clear as the original inlines it (list_part.cpp).
 void name_list_clear_inline(rc::Cpu& c, NameList rows);
 ListBoxBase list_part_construct(rc::Cpu& c, ListBoxBase self);
-void popup_1bec_destruct(rc::Cpu& c, ListBoxBase self);
+void list_part_destruct(rc::Cpu& c, ListBoxBase self);
 uint32_t list_part_delete(rc::Cpu& c, ListBoxBase self, uint8_t flags);
 void list_part_reset(rc::Cpu& c, ListBoxBase self);
 uint32_t list_part_prepare(rc::Cpu& c, ListBoxBase self);
@@ -62,7 +62,7 @@ uint32_t choice_list_add(rc::Cpu& c, ListBoxBase self, gaddr<const char> text, i
 } // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::ui::list_part_construct, list_part_construct);
-CIV3_NATIVE(thiscall, civ3::ui::popup_1bec_destruct, popup_1bec_destruct);
+CIV3_NATIVE(thiscall, civ3::ui::list_part_destruct, list_part_destruct);
 CIV3_NATIVE(thiscall, civ3::ui::list_part_delete, list_part_delete);
 CIV3_NATIVE(thiscall, civ3::ui::list_part_reset, list_part_reset);
 CIV3_NATIVE(thiscall, civ3::ui::list_part_prepare, list_part_prepare);

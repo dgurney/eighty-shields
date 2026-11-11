@@ -161,7 +161,7 @@ pub const PLAYER_LEADER_TITLE: i64 = 0x111C;
 pub const GAME_HUMAN_PLAYERS: i64 = 0x64;
 // What the AI's value of a deal reads (#205): the BLDG and PRTO records' techs, a player's cities by landmass,
 // count of techs, power rank, capital, resources it may trade, relations 1 to 3 and 13 toward the others, the
-// game's highest player [guess: unknown_144], and the distance the nearest city's search leaves.
+// game's highest player (last_player), and the distance the nearest city's search leaves.
 pub const BUILDING_TECH: i64 = 0xDC;
 pub const TYPE_TECH: i64 = 0x74;
 pub const BUILDING_FLAVOURS: i64 = 0x100;

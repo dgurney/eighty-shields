@@ -14,7 +14,7 @@
 #include <climits>
 #include <cstring>
 
-CIV3_HAND_WRITTEN(popup_part_construct);
+CIV3_HAND_WRITTEN(form_construct);
 CIV3_HAND_WRITTEN(window_create);
 CIV3_HAND_WRITTEN(surface_set_style0);
 CIV3_HAND_WRITTEN(surface_set_style_braces);
@@ -112,7 +112,7 @@ CIV3_THISCALL(text_field_base_construct, 1) {
 	const uint32_t self = c.ecx;
 	if (A(0)) {
 		rc::wr32(c.mem, self, civ3::globals::text_field_group_vbtable);
-		civ3::call_method(c, civ3_popup_part_construct, self + 0x8c);
+		civ3::call_method(c, civ3_form_construct, self + 0x8c);
 		civ3::direct<civ3::ui::list_part_construct>(c, civ3::ListBoxBase(c, self + 0x604));
 	}
 	set_vtables(c, self);

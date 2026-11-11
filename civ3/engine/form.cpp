@@ -10,7 +10,7 @@ CIV3_RECOMPILED(window_reset);
 CIV3_HAND_WRITTEN(surface_construct);
 CIV3_HAND_WRITTEN(surface_destruct);
 CIV3_HAND_WRITTEN(surface_release);
-CIV3_HAND_WRITTEN(popup_part_destruct);
+CIV3_HAND_WRITTEN(form_destruct);
 CIV3_HAND_WRITTEN(form_delete);
 
 namespace {
@@ -30,7 +30,7 @@ void clear_frame(rc::Cpu& c, civ3::Form form) {
 
 } // namespace
 
-CIV3_THISCALL(popup_part_construct, 0) {
+CIV3_THISCALL(form_construct, 0) {
 	const civ3::Form form(c, c.ecx);
 	civ3::call_method(c, civ3_window_construct, form.addr);
 	civ3::call_method(c, civ3_surface_construct, form.surface().addr);
@@ -40,7 +40,7 @@ CIV3_THISCALL(popup_part_construct, 0) {
 	return form.addr;
 }
 
-CIV3_THISCALL(popup_part_destruct, 0) {
+CIV3_THISCALL(form_destruct, 0) {
 	const civ3::Form form(c, c.ecx);
 	vtables(form);
 	form.draw_hook() = 0;
@@ -50,7 +50,7 @@ CIV3_THISCALL(popup_part_destruct, 0) {
 
 CIV3_THISCALL(form_delete, 1) {
 	const uint32_t self = c.ecx, flags = A(0);
-	civ3::call_method(c, civ3_popup_part_destruct, self);
+	civ3::call_method(c, civ3_form_destruct, self);
 	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, self);
 	return self;
 }

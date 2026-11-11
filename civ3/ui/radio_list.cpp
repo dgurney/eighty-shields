@@ -7,7 +7,7 @@
 #include "civ3/override.h"
 #include "civ3/ui/check_box.h"
 
-CIV3_HAND_WRITTEN(popup_part_construct);
+CIV3_HAND_WRITTEN(form_construct);
 CIV3_HAND_WRITTEN(cursor_refresh);
 CIV3_HAND_WRITTEN(surface_set_style0);
 CIV3_HAND_WRITTEN(surface_set_style_braces);
@@ -63,7 +63,7 @@ CIV3_THISCALL(radio_list_construct, 1) {
 	const uint32_t self = c.ecx;
 	if (A(0)) {
 		rc::wr32(c.mem, self, civ3::globals::radio_list_vbtable);
-		civ3::call_method(c, civ3_popup_part_construct, self + radio_form);
+		civ3::call_method(c, civ3_form_construct, self + radio_form);
 		civ3::call_method(c, civ3_list_part_construct, self + radio_base);
 	}
 	const uint32_t form = vbase(c, self, 4), base = vbase(c, self, 8);

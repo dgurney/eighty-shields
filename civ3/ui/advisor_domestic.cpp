@@ -4,6 +4,8 @@
 
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"
+#include "civ3/ui/city_draw.h"
+#include "civ3/ui/city_form.h"
 #include "civ3/ui/advisor_culture.h"
 #include "civ3/ui/advisor_text.h"
 #include "civ3/ui/advisors.h"
@@ -18,9 +20,9 @@ CIV3_HAND_WRITTEN(advisor_click);
 CIV3_HAND_WRITTEN(advisor_mouse_move);
 CIV3_HAND_WRITTEN(advisor_draw);
 CIV3_HAND_WRITTEN(advisors_hover_tabs);
-CIV3_RECOMPILED(city_citizen_right_click);
+CIV3_HAND_WRITTEN(city_citizen_menu);
 CIV3_RECOMPILED(city_citizen_set_tip);
-CIV3_RECOMPILED(city_citizen_left_click);
+CIV3_HAND_WRITTEN(city_cycle_specialist_type);
 CIV3_RECOMPILED(city_zoom_to);
 CIV3_RECOMPILED(civilopedia_open);
 CIV3_RECOMPILED(domestic_advisor_arrange);
@@ -42,7 +44,6 @@ CIV3_RECOMPILED(government_unit_support);
 CIV3_RECOMPILED(player_maintenance_free_units);
 CIV3_RECOMPILED(player_free_unit_count);
 CIV3_RECOMPILED(player_improvements_maintenance);
-CIV3_RECOMPILED(city_form_building_icon);
 CIV3_RECOMPILED(domestic_advisor_list_cities);
 CIV3_RECOMPILED(domestic_advisor_set_luxury);
 CIV3_RECOMPILED(domestic_advisor_set_science);
@@ -54,14 +55,12 @@ CIV3_RECOMPILED(play_sound_effect);
 CIV3_RECOMPILED(scroll_bar_defaults_small);
 CIV3_RECOMPILED(text_spread);
 CIV3_RECOMPILED(city_order_turns);
-CIV3_RECOMPILED(city_draw_citizens);
 CIV3_HAND_WRITTEN(surface_draw_text_right_with_font);
 CIV3_HAND_WRITTEN(surface_draw_text_right_width_with_font);
 CIV3_HAND_WRITTEN(surface_draw_text_centered_at_with_font);
 CIV3_HAND_WRITTEN(city_can_draft);
 CIV3_HAND_WRITTEN(city_citizens_in_state);
 CIV3_HAND_WRITTEN(city_net_commerce);
-CIV3_HAND_WRITTEN(city_citizen_at);
 CIV3_HAND_WRITTEN(feedback_stop);
 CIV3_HAND_WRITTEN(form_clear);
 CIV3_HAND_WRITTEN(feedback_play);
@@ -354,10 +353,10 @@ void domestic_advisor_left_down(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 		for (uint32_t row = 0; row < rows; ++row) {
 			const uint32_t city = city_at(c, row_id(c, self, s32(row)));
 			if (!city) continue;
-			const auto index = s32(call_method(c, civ3_city_citizen_at, city, {u32(x), u32(y), self.addr + order_boxes_at + 16 * row}));
+			const auto index = direct<city_citizen_at>(c, City(c, city), x, y, UiRect(c, self.addr + order_boxes_at + 16 * row));
 			if (index == -1) continue;
 			const uint32_t citizen = index >= 0 ? citizen_at(c, city, index) : 0;
-			call_method(c, civ3_city_citizen_left_click, city, {u32(x), u32(y), citizen, self.addr});
+			call_method(c, civ3_city_cycle_specialist_type, city, {u32(x), u32(y), citizen, self.addr});
 		}
 	}
 	if (in_box(c, self, science_track_at, x, y)) {
@@ -379,10 +378,10 @@ void domestic_advisor_right_up(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 		const uint32_t city = city_at(c, row_id(c, self, s32(row)));
 		if (!city) break;
 		const uint32_t order = self.addr + order_boxes_at + 16 * row;
-		const auto index = s32(call_method(c, civ3_city_citizen_at, city, {u32(x), u32(y), order}));
+		const auto index = direct<city_citizen_at>(c, City(c, city), x, y, UiRect(c, order));
 		if (index != -1) {
 			const uint32_t citizen = index >= 0 ? citizen_at(c, city, index) : 0;
-			call_method(c, civ3_city_citizen_right_click, city, {u32(x), u32(y), citizen, 0});
+			call_method(c, civ3_city_citizen_menu, city, {u32(x), u32(y), citizen, 0});
 			break;
 		}
 		if (x > 0x32a && x < 0x39d) {
@@ -464,7 +463,7 @@ void domestic_advisor_mouse_move(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 			continue;
 		const uint32_t city = city_at(c, row_id(c, self, s32(row)));
 		if (!city) continue;
-		const auto index = s32(call_method(c, civ3_city_citizen_at, city, {u32(x), u32(y), order}));
+		const auto index = direct<city_citizen_at>(c, City(c, city), x, y, UiRect(c, order));
 		if (index < 0) continue;
 		const int32_t before = field(c, self, tip_citizen_at);
 		over = true;
@@ -866,7 +865,7 @@ void domestic_advisor_draw_cities(rc::Cpu& c, Form self) {
 		x += 0x2c;
 		style(c, surface, colour(c, 0x800083c0, 0x800041e0));
 		line_centered(number(s32(call_method(c, civ3_city_net_commerce, city, {2, 0}))), x, y);
-		call_method(c, civ3_city_draw_citizens, city, {surface, self.addr + order_boxes_at + 16 * row, 1});
+		direct<city_draw_citizens>(c, City(c, city), surface, UiRect(c, self.addr + order_boxes_at + 16 * row), uint8_t{1});
 		x += 5 + 0x13b;
 		direct<city_draw_order_icon>(c, city, surface, x, rds(c, row_box + 4));
 		// What it builds, and in how many turns.
@@ -1110,7 +1109,7 @@ void city_draw_order_icon(rc::Cpu& c, uint32_t city, uint32_t surface, int32_t x
 	const uint32_t kind = rd(c, city + 0x50), which = rd(c, city + 0x4c);
 	uint32_t sprite;
 	if (kind == 2) sprite = rd(c, globals::unit_icons) + rd(c, rd(c, globals::scenario_unit_types) + which * 0x138 + 0x5c) * 0x2c;
-	else if (kind == 1) sprite = call_method(c, civ3_city_form_building_icon, globals::city_form, {which, 0});
+	else if (kind == 1) sprite = direct<city_form_building_icon>(c, CityForm(c, globals::city_form), static_cast<int32_t>(which), false).addr;
 	else return;
 	call_method(c, civ3_sprite_draw, sprite, {surface, u32(x), u32(y), 0});
 }

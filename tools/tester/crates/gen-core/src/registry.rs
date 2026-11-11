@@ -158,6 +158,7 @@ pub const SLOTS: &[&str] = &[
     "city_turn",
     "bombard",
     "territory",
+    "palaces",
     "map_generation",
     "map_placement",
     "map_terrain",

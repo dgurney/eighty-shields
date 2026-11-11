@@ -34,7 +34,6 @@
 CIV3_RECOMPILED(city_add_or_remove_tile_yield);
 CIV3_RECOMPILED(city_tile_in_area);
 CIV3_RECOMPILED(city_update_food_consumption);
-CIV3_RECOMPILED(city_size_level);
 CIV3_RECOMPILED(city_get_order);
 CIV3_RECOMPILED(deferred_delete);
 CIV3_RECOMPILED(find_nearest_city);
@@ -116,7 +115,7 @@ int32_t level_size(const Cpu& c, uint32_t k) {
 	return Field<int32_t>(c.mem, civ3::globals::scenario_city_level_max_size + 4 * k);
 }
 // The city's level, as the original inlines city_size_level.
-int32_t size_level(const Cpu& c, const City& city) {
+int32_t inlined_size_level(const Cpu& c, const City& city) {
 	const int32_t size = city.population().size();
 	return size > level_size(c, 1) ? 2 : size > level_size(c, 0) ? 1 : 0;
 }
@@ -356,7 +355,7 @@ int32_t remove_population(rc::Cpu& c, City city, int32_t count, int32_t race, bo
 				                          u32(int32_t{city.owner()}) * relation_size) += 1;
 		}
 		// The tile it worked.
-		const int32_t worked = z.unknown_21()[0];
+		const int32_t worked = z.tile();
 		if (worked) {
 			const auto [wx, wy] = around(c, depth, dx, dy, worked, city.x(), city.y());
 			if (direct_at<map::in_bounds>(c, depth, map, wx, wy)) {
@@ -370,7 +369,7 @@ int32_t remove_population(rc::Cpu& c, City city, int32_t count, int32_t race, bo
 		free_slot(c, depth, zs, index);
 		removed = plus(removed, 1);
 
-		const int32_t level = size_level(c, city);
+		const int32_t level = inlined_size_level(c, city);
 		city.population().size() = less_one(city.population().size());
 		if (specialist) city.population().specialists() = less_one(city.population().specialists());
 		if (resisting && int32_t{city.owner()} == screen_player(c)) {
@@ -387,7 +386,7 @@ int32_t remove_population(rc::Cpu& c, City city, int32_t count, int32_t race, bo
 		}
 		// A city of another level keeps the food a building that doubles its
 		// growth lets it keep, else none.
-		if (size_level(c, city) != level) {
+		if (inlined_size_level(c, city) != level) {
 			int32_t granaries = 0;
 			for (int32_t b = 0; b < building_count(c); ++b) {
 				if (!direct_at<has_improvement>(c, depth, city, b, true)) continue;
@@ -397,7 +396,7 @@ int32_t remove_population(rc::Cpu& c, City city, int32_t count, int32_t race, bo
 			if (granaries > 0) {
 				const int32_t factor = static_cast<int32_t>(
 					method_at(c, depth, civ3_player_food_cost_factor, player_of(c, city.owner()).addr, {0}));
-				const int32_t at = static_cast<int32_t>(method_at(c, depth, civ3_city_size_level, city.addr));
+				const int32_t at = direct_at<cities::size_level>(c, depth, city);
 				const int32_t kept = static_cast<int32_t>(u32(factor) * u32(plus(at, 1)) << 1) / 2;
 				city.food() = city.food() < kept ? city.food().get() : kept;
 			} else {
@@ -421,7 +420,7 @@ int32_t remove_population(rc::Cpu& c, City city, int32_t count, int32_t race, bo
 		direct_at<recompute_production>(c, depth, city);
 		direct_at<recompute_commerce>(c, depth, city);
 		direct_at<recompute_happiness>(c, depth, city);
-		virtual_at(c, depth, city.addr, City::method_38, {1});
+		virtual_at(c, depth, city.addr, City::assign_citizens, {1});
 	}
 	return removed;
 }

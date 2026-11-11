@@ -7,8 +7,8 @@
 #include "civ3/override.h"
 
 CIV3_HAND_WRITTEN(atexit);
-CIV3_HAND_WRITTEN(popup_part_construct);
-CIV3_HAND_WRITTEN(popup_part_destruct);
+CIV3_HAND_WRITTEN(form_construct);
+CIV3_HAND_WRITTEN(form_destruct);
 CIV3_HAND_WRITTEN(font_construct);
 CIV3_HAND_WRITTEN(font_release);
 CIV3_HAND_WRITTEN(timer_construct);
@@ -36,7 +36,7 @@ void set_vtables(rc::Cpu& c, uint32_t self) {
 
 CIV3_THISCALL(debug_window_construct, 0) {
 	const uint32_t self = c.ecx;
-	civ3::call_method(c, civ3_popup_part_construct, self);
+	civ3::call_method(c, civ3_form_construct, self);
 	civ3::call_method(c, civ3_font_construct, self + font_at);
 	civ3::call_method(c, civ3_timer_construct, self + timer_at);
 	set_vtables(c, self);
@@ -56,7 +56,7 @@ CIV3_THISCALL(debug_window_destruct, 0) {
 	civ3::call_method(c, civ3_timer_destruct, self + timer_at);
 	rc::wr32(c.mem, self + font_at, civ3::globals::font_vtable);
 	civ3::call_method(c, civ3_font_release, self + font_at);
-	return civ3::call_method(c, civ3_popup_part_destruct, self);
+	return civ3::call_method(c, civ3_form_destruct, self);
 }
 
 CIV3_THISCALL(debug_window_delete, 1) {

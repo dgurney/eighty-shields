@@ -10,8 +10,8 @@
 #include "civ3/override.h"
 #include "civ3/ui/list_box.h"
 
-CIV3_HAND_WRITTEN(popup_part_destruct);
-CIV3_HAND_WRITTEN(popup_14cc_destruct);
+CIV3_HAND_WRITTEN(form_destruct);
+CIV3_HAND_WRITTEN(list_box_destruct);
 CIV3_HAND_WRITTEN(engine_noop_argument);
 CIV3_HAND_WRITTEN(list_box_attach);
 CIV3_HAND_WRITTEN(list_box_chosen);
@@ -23,7 +23,7 @@ CIV3_HAND_WRITTEN(list_box_forget_hover);
 CIV3_HAND_WRITTEN(list_box_wheel);
 CIV3_HAND_WRITTEN(control_parent_slot_24);
 CIV3_HAND_WRITTEN(control_parent_slot_20);
-CIV3_RECOMPILED(popup_1bec_destruct);
+CIV3_RECOMPILED(list_part_destruct);
 CIV3_RECOMPILED(list_box_paint);
 CIV3_RECOMPILED(list_box_mouse_down);
 CIV3_RECOMPILED(list_box_key_down);
@@ -46,7 +46,7 @@ uint32_t box_this(rc::Cpu& c) { return form_thunk(c) - 4; }
 // The form's destructor (0x00621fb0): its vtables and the vtordisps
 // before its virtual bases, its picker (below the form) none, then the list
 // box's destructor.
-void form_destruct(rc::Cpu& c, uint32_t form) {
+void destruct_drop_list_form(rc::Cpu& c, uint32_t form) {
 	const uint32_t self = form - form_at, vbptr = self + 4, vbtable = rc::rd32(c.mem, vbptr);
 	const uint32_t form_offset = rc::rd32(c.mem, vbtable + 4), part_offset = rc::rd32(c.mem, vbtable + 8);
 	rc::wr32(c.mem, self, civ3::globals::drop_list_vtable);
@@ -56,7 +56,7 @@ void form_destruct(rc::Cpu& c, uint32_t form) {
 	rc::wr32(c.mem, vbptr + form_offset - 4, form_offset - 0x64);
 	rc::wr32(c.mem, vbptr + part_offset - 4, part_offset - 0x5dc);
 	rc::wr32(c.mem, form - picker_below, 0);
-	civ3::call_method(c, civ3_popup_14cc_destruct, form - 4);
+	civ3::call_method(c, civ3_list_box_destruct, form - 4);
 }
 
 // The deleting destructor's body (0x00622210), `this` the form: the form's
@@ -64,9 +64,9 @@ void form_destruct(rc::Cpu& c, uint32_t form) {
 // for flag 1.
 uint32_t destroy(rc::Cpu& c, uint32_t form, uint32_t flags) {
 	const uint32_t self = form - form_at;
-	form_destruct(c, form);
-	civ3::call_method(c, civ3_popup_1bec_destruct, self + part_at);
-	civ3::call_method(c, civ3_popup_part_destruct, form);
+	destruct_drop_list_form(c, form);
+	civ3::call_method(c, civ3_list_part_destruct, self + part_at);
+	civ3::call_method(c, civ3_form_destruct, form);
 	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(self));
 	return self;
 }
@@ -75,7 +75,7 @@ uint32_t destroy(rc::Cpu& c, uint32_t form, uint32_t flags) {
 
 // The form's destructor (0x00621fb0).
 CIV3_THISCALL(drop_list_form_destruct, 0) {
-	form_destruct(c, c.ecx);
+	destruct_drop_list_form(c, c.ecx);
 	return c.eax;
 }
 
@@ -83,9 +83,9 @@ CIV3_THISCALL(drop_list_form_destruct, 0) {
 // part's and the form part's.
 CIV3_THISCALL(drop_list_destruct, 0) {
 	const uint32_t self = c.ecx;
-	form_destruct(c, self + form_at);
-	civ3::call_method(c, civ3_popup_1bec_destruct, self + part_at);
-	return civ3::call_method(c, civ3_popup_part_destruct, self + form_at);
+	destruct_drop_list_form(c, self + form_at);
+	civ3::call_method(c, civ3_list_part_destruct, self + part_at);
+	return civ3::call_method(c, civ3_form_destruct, self + form_at);
 }
 
 // The deleting destructors of its form, its surface and its list part.

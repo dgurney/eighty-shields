@@ -201,14 +201,17 @@ struct Window : View<Window, WindowLayout> {
 	enum Slot : uint32_t {
 		open = 0x04,                   // (how): window_open
 		close = 0x08,                  // (): window_close
+		resize = 0x0c,                 // (width, height, a, b): window_resize, to the size
 		released = 0x10,               // (): the input it held let go
 		paint = 0x58,                  // (): its own drawing
+		key_down = 0x8c,               // (character, key): a key pressed, as the city screen's (city_form_key_down)
 		set_focus = 0xf0,              // (has): a control's, as it takes or loses the focus
 		closing = 0xf8,                // (): before it closes
 		opening = 0xfc,                // (): before it opens
 		run = 0x110,                   // (flags, a, 0): the modal loop, until the window closes; its result
 		end_modal = 0x114,             // (): window_end_modal
 		refresh = 0x124,               // (): window_refresh
+		present = 0x128,               // (): window_present with 0, its surface put on the screen
 		focus = 0x130,                 // (control): window_focus
 		reset = 0x170,                 // (): before it is made anew
 	};
@@ -244,6 +247,11 @@ struct Form : View<Form, FormLayout> {
 	CIV3_FIELDS(window, surface, frame_sprites, background_surface, background_hook, draw_hook)
 
 	static constexpr uint32_t surface_at = 0x274;
+
+	// The form of a slot's thunk entered with `self` where a class has the
+	// form as a virtual base: `self` less the vtordisp, the dword before it
+	// (the thunks' `sub ecx, [ecx-4]`).
+	static Form of_vtordisp(const rc::Cpu& c, uint32_t self) { return {c.mem, self - rc::rd32(c.mem, self - 4)}; }
 };
 
 // The control (constructor `control_construct`, 0x0060ad90), a form that

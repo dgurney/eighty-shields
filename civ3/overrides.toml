@@ -487,6 +487,12 @@ str_civilopedia_cityimps_small = { address = 0x007291bc, size = 40 }
 str_civilopedia_govt_small = { address = 0x007291e4, size = 36 }
 # The list box with a value of each row's vbtable (TaggedListBox).
 tagged_list_box_vbtable = { address = 0x0066674c, size = 0xc }
+# The tagged list box's vtables (tagged_list_box_construct): its own, its
+# form's, its form's surface's and its list part's.
+tagged_list_box_vtable = { address = 0x00666748 }
+tagged_list_box_form_vtable = { address = 0x006665d8 }
+tagged_list_box_surface_vtable = { address = 0x006665c4 }
+tagged_list_box_part_vtable = { address = 0x006665b8 }
 # The vtables of a terrain's and a worker job's entries, and what the pages
 # of the techs and terrains format besides: a label and a bonus in percent,
 # a label alone, a number, and a link by an entry's name and place.
@@ -721,6 +727,15 @@ str_gcon_treasury = { address = 0x006840e0, size = 14 }
 str_gcon_governments = { address = 0x0072a484, size = 17 }
 str_gcon_mobilization = { address = 0x0072a470, size = 18 }
 str_gcon_culture = { address = 0x006840b4, size = 13 }
+str_gcon_corruption = { address = 0x006840f0, size = 16 }
+str_gcon_moods = { address = 0x006840c4, size = 11 }
+str_gcon_pollution = { address = 0x00684044, size = 15 }
+str_gcon_hurry_production = { address = 0x0068402c, size = 22 }
+# The city screen's improvement's popup: its key of the sale's question,
+# and the format of a choice's label and name.
+str_improvement_scrap = { address = 0x00684110, size = 18 }
+str_cancel_governor_citizens = { address = 0x00686374, size = 18 }
+str_s_colon_s = { address = 0x00684138, size = 7 }
 # Set when an advisor's screen closed, for the map view's next redraw [guess].
 # The sound of the advisors' close button.
 advisors_close_sound = { address = 0x00a50b94 }
@@ -940,9 +955,12 @@ shake_y_back = { address = 0x00a283c9, size = 1 }
 # small icons of their gold, tourism, culture and happiness.
 # What the screen keeps as it opens, to restore as it closes: the message
 # log's being shown, the map's zoom, two other windows' being shown [guess:
-# screens it covers] and a flag it clears; the city the map's renderer
-# marks (its 0x3e94); the main screen's animator.
-city_form_kept_flag = { address = 0x007409f8, size = 1 }
+# screens it covers]; whether Shift is held over the production queue, as
+# the screen's key handler (city_form_key_up_down) shows the production
+# list's other texts and the queue's other title meanwhile, which the screen
+# clears as it opens; the city the map's renderer marks (its 0x3e94); the
+# main screen's animator.
+city_form_shift_held = { address = 0x007409f8, size = 1 }
 city_form_kept_window_b = { address = 0x007409f9, size = 1 }
 city_form_kept_window_a = { address = 0x007409fa, size = 1 }
 city_form_kept_zoom = { address = 0x007409fb, size = 1 }
@@ -1112,7 +1130,33 @@ str_cs_queue = { address = 0x00683d28, size = 9 }
 str_cs_garrison = { address = 0x00683d1c, size = 12 }
 str_cs_mouseover = { address = 0x00683d0c, size = 13 }
 city_form_city = { address = 0x007423ec }
+# The text of the citizen's tip that the city screen shows, copied from the
+# citizen's own (Citizen::tip, of 0x106 bytes) by city_form_citizen_tip.
+citizen_tip_text = { address = 0x0074a408, size = 0x106 }
+# The names of the causes of a city's unhappiness (City::unhappiness's), 9 of
+# 0x104 bytes, which the city screen's popup of an unhappy citizen lists.
+unhappiness_cause_names = { address = 0x009bd058, size = 0x924 }
+# The width of a citizen's head on the city screen (49), by which its hover
+# steps the heads and which its citizen's tip is as wide as.
+citizen_head_width = { address = 0x00668f60 }
+# "^%d%% %s": a cause's share of a city's unhappiness and its name.
+str_unhappiness_share = { address = 0x00684014, size = 9 }
+# "%lu": the city screen's population.
+str_unsigned = { address = 0x00683fcc, size = 4 }
+# The luxuries the city screen draws, a static std::vector of {good, icon}
+# pairs (ui::LuxuryList).
+luxury_list = { address = 0x007409e8, size = 0x10 }
+# The improvements' small and large icons, which city_form_load_improvement_art
+# reads.
+str_art_city_buildings_small = { address = 0x0068416c, size = 36 }
+str_art_city_buildings_large = { address = 0x00684148, size = 36 }
 worked_elsewhere_sprite = { address = 0x00b3eeb0, size = 0x2c }
+# The citizens' art and texts (constructed by 0x004ac290, loaded by
+# 0x004abb40 from text_labels.txt and the heads' pictures): the CITIZEN_
+# descriptions, the causes of unhappiness (unhappiness_cause_names, its
+# 0x518) and from 0x1044 the 0x208 heads' sprites that citizen_head_sprite
+# picks.
+citizen_art = { address = 0x009bcb40 }
 building_icons = { address = 0x00746f48 }
 maintenance_icon = { address = 0x00746970, size = 0x2c }
 tourism_icon = { address = 0x007468ec, size = 0x2c }
@@ -2308,6 +2352,12 @@ registry_ptw_key = { address = 0x0072c32c, size = 28 }
 save_extension = { address = 0x0072d844 }
 str_civ3 = { address = 0x0072d8fc, size = 5 }
 str_dot = { address = 0x00684144, size = 2 }
+# "|", which splits a list's row into its columns (the city screen's
+# production list's order and its turns).
+str_bar = { address = 0x00684140, size = 2 }
+# 9999, the turns from which the production list leaves an order's turns
+# out (city_form_order_text).
+turns_never = { address = 0x00668f70 }
 str_temp_format = { address = 0x0072fddc, size = 7 }
 temp_name_prefix = { address = 0x0072fdc4 }
 temp_name_suffix = { address = 0x0072fdc8 }
@@ -2824,6 +2874,30 @@ drop_list_surface_vtable = { address = 0x671fb4 }
 drop_list_part_vtable = { address = 0x671fa8 }
 
 
+# The city screen's classes (civ3/ui/city_form_life.cpp): the form's two
+# vtables, its production button's class, and its three lists' classes, of
+# four vtables each (the class's, its form base's two and its list part's),
+# with the vbtables their vbptrs point to: the base class, which is the
+# queue's, the production list's and the improvements list's.
+city_form_vtable = { address = 0x006658b0, size = 0x170 }
+city_form_surface_vtable = { address = 0x00665898, size = 0x14 }
+city_production_button_vtable = { address = 0x00665f20, size = 0x174 }
+city_production_button_part_vtable = { address = 0x00665f08, size = 0x14 }
+city_list_vtable = { address = 0x00665ef8, size = 4 }
+city_list_vbtable = { address = 0x00665efc, size = 0xc }
+city_list_form_vtable = { address = 0x00665d88, size = 0x170 }
+city_list_surface_vtable = { address = 0x00665d70, size = 0x14 }
+city_list_part_vtable = { address = 0x00665d64, size = 0xc }
+production_list_vtable = { address = 0x00665d60, size = 4 }
+production_list_form_vtable = { address = 0x00665bf0, size = 0x170 }
+production_list_surface_vtable = { address = 0x00665bd8, size = 0x14 }
+production_list_part_vtable = { address = 0x00665bcc, size = 0xc }
+queue_list_vbtable = { address = 0x00665bc0, size = 0xc }
+improvements_list_vtable = { address = 0x00665bb0, size = 4 }
+improvements_list_vbtable = { address = 0x00665bb4, size = 0xc }
+improvements_list_form_vtable = { address = 0x00665a40, size = 0x170 }
+improvements_list_surface_vtable = { address = 0x00665a2c, size = 0x14 }
+improvements_list_part_vtable = { address = 0x00665a20, size = 0xc }
 scroll_bar_vtable = { address = 0x006660a8 }
 scroll_bar_part_vtable = { address = 0x00666094 }
 scroll_bar_image_defaults = { address = 0x007300dc, size = 0x2c }
@@ -2850,7 +2924,7 @@ kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentS
             "QueryPerformanceCounter", "QueryPerformanceFrequency", "DeleteCriticalSection", "lstrcpynA", "LoadLibraryA", "FreeLibrary", "GetVersionExA",
             "GlobalAlloc", "GlobalLock", "GlobalUnlock", "CreateMutexA", "ReleaseMutex"]
 user32 = ["MapVirtualKeyA", "GetSystemMetrics", "GetForegroundWindow", "ClipCursor", "MessageBoxA", "GetCursor", "LoadCursorA", "SetCursor", "CharUpperA", "GetKeyState", "GetAsyncKeyState",
-          "ReleaseCapture", "PostMessageA", "UnionRect", "PtInRect", "SetTimer", "KillTimer", "ShowCursor", "InflateRect", "DestroyWindow", "CreateWindowExA",
+          "ReleaseCapture", "PostMessageA", "UnionRect", "PtInRect", "SetTimer", "KillTimer", "ShowCursor", "InflateRect", "OffsetRect", "DestroyWindow", "CreateWindowExA",
           "OpenClipboard", "EmptyClipboard", "SetClipboardData", "GetClipboardData", "CloseClipboard", "MessageBeep"]
 winmm = ["mmioStringToFOURCCA", "timeGetTime", "timeSetEvent", "timeKillEvent"]
 gdi32 = ["StretchBlt", "ChoosePixelFormat", "SetPixelFormat"]
@@ -5133,7 +5207,12 @@ recompiled = true
 address = 0x004dd240
 recompiled = true
 
-[mp_send_city_draft]
+# The network's message of a change of a city's citizens: a draft (kind,
+# citizens and flag -1, -1, -1, 0: city_form_button, main_screen's
+# draft, city_citizen_menu), a specialist's new kind (kind, the citizen,
+# -1, 1) and a worker made a specialist (kind, the citizen or -1, the
+# worker, 0: city_citizen_menu).
+[mp_send_city_citizens]
 address = 0x004732a0
 recompiled = true
 
@@ -7236,7 +7315,9 @@ level = "native"
 # network object's forgetting of a city's messages [guess].
 [city_size_level]
 address = 0x00427540
-recompiled = true
+args = ["ecx=turn-city"]
+globals = { map = "map-world", scenario_city_level_max_size = "only-of:1,2,6", "scenario_city_level_max_size+4" = "only-of:3,4,12" }
+level = "native"
 
 [city_has_unprotected_improvement]
 address = 0x004b3290
@@ -8163,13 +8244,13 @@ level = "readable"
 
 # the popup it constructs on its stack and its part, and their destructors.
 
-[popup_part_construct]
+[form_construct]
 address = 0x00601e20
 args = ["ecx=engine-form"]
 globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c" }
 level = "readable"
 
-[popup_part_destruct]
+[form_destruct]
 address = 0x00601f20
 args = ["ecx=engine-form"]
 globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "form-background-hook", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c" }
@@ -8323,7 +8404,7 @@ recompiled = true
 address = 0x0047b490
 recompiled = true
 
-[city_queue_remove]
+[city_queue_set]
 address = 0x004affe0
 recompiled = true
 
@@ -17857,7 +17938,7 @@ args = ["ecx=control-list-box-shell", "control-list-box-complete"]
 globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", list_box_look = "image", list_box_settings = "image", list_box_vbtable = "image", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults" }
 level = "readable"
 
-[popup_14cc_destruct]
+[list_box_destruct]
 address = 0x00615e20
 args = ["ecx=control-list-box-form"]
 globals = { list_box_look = "image", list_box_settings = "image" }
@@ -18539,7 +18620,10 @@ level = "native"
 # The city screen (civ3/ui/city_form.cpp) and what it calls.
 [city_form_list_refresh]
 address = 0x00425060
-recompiled = true
+args = ["ecx=city-form-production-list"]
+globals = { map = "map-world", city_form = "city-form-at-global-lists", city_form_shift_held = "bool" }
+returns = "none"
+level = "native"
 
 [scenario_unit_art_path]
 address = 0x00598a90
@@ -18555,7 +18639,11 @@ recompiled = true
 
 [city_form_load_improvement_art]
 address = 0x00425300
-recompiled = true
+args = ["ecx=city-form-lists"]
+globals = { map = "map-world", map_zoomed = "map-view", jgl = "object:jgl_is_rgb565@0xb4", str_period_spaces = "image", improvement_art = "city-form-improvement-art" }
+returns = "none"
+heap = 0x10000
+level = "native"
 
 [surface_width]
 address = 0x00421680
@@ -18606,7 +18694,10 @@ level = "native"
 
 [city_form_center]
 address = 0x00425730
-recompiled = true
+args = ["ecx=city-form"]
+globals = { map = "map-world", map_zoomed = "map-view", screen_width = "one-of:1024,1152", screen_height = "one-of:768,864" }
+returns = "none"
+level = "native"
 
 [advisors_can_close]
 address = 0x0049d2b0
@@ -18617,7 +18708,11 @@ level = "native"
 
 [city_draw_citizens]
 address = 0x004bf660
-recompiled = true
+# A city's parts as its screens draw them (civ3/ui/city_draw.cpp).
+args = ["ecx=city-draw-city", "drawing-surface", "city-draw-rect", "bool"]
+globals = { map = "map-world", map_zoomed = "map-view", jgl = "object:jgl_is_rgb565@0xb4", scenario_governments = "city-form-governments", unit_icons = "city-form-unit-icons" }
+returns = "none"
+level = "native"
 
 [tutorial_step]
 address = 0x005b18c0
@@ -18625,23 +18720,72 @@ recompiled = true
 
 [city_form_close]
 address = 0x00421b20
-recompiled = true
+args = ["ecx=city-form-closing"]
+globals = { map = "map-world", map_zoomed = "map-view", str_period_spaces = "image", city_form_kept_zoom = "bool", city_form_kept_log = "bool", main_gui_open = "bool", screen_width = "one-of:1024,1152", screen_height = "one-of:768,864" }
+returns = "none"
+level = "native"
 
 [city_form_previous_city]
 address = 0x0041bce0
-recompiled = true
+args = ["ecx=city-form-lists"]
+globals = { map = "map-world", map_zoomed = "map-view", jgl = "object:jgl_is_rgb565@0xb4", str_period_spaces = "image", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xd", screen_player = "only-of:1,2" }
+returns = "none"
+level = "native"
 
 [city_form_next_city]
 address = 0x0041bae0
+args = ["ecx=city-form-lists"]
+globals = { map = "map-world", map_zoomed = "map-view", jgl = "object:jgl_is_rgb565@0xb4", str_period_spaces = "image", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xd", screen_player = "only-of:1,2" }
+returns = "none"
+level = "native"
+
+[city_form_queue_changed]
+address = 0x0041c2d0
+args = ["ecx=city-form-lists-unopened", "city-form-order-type", "city-form-order-id", "only-of:0,1", "span:-1,9"]
+globals = { map = "map-world", map_zoomed = "map-view", jgl = "object:jgl_is_rgb565@0xb4", str_period_spaces = "image", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
+
+[city_form_lay_out_production]
+address = 0x0041c400
+args = ["ecx=city-form-lists-unopened"]
+globals = { map = "map-world", map_zoomed = "map-view", jgl = "object:jgl_is_rgb565@0xb4", str_period_spaces = "image", city_form_shift_held = "bool" }
+returns = "none"
+level = "native"
+
+[city_form_choose_order]
+address = 0x0041bee0
+args = ["ecx=city-form-lists", "city-form-production-id"]
+globals = { map = "map-world", map_zoomed = "map-view", jgl = "object:jgl_is_rgb565@0xb4", str_period_spaces = "image", multiplayer_state = "enum:7", city_form_shift_held = "bool" }
+returns = "none"
+level = "native"
+
+[city_form_after_draft]
+address = 0x0041bab0
+args = ["ecx=city-form"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+# The network's messages of a change of a city's production queue (kind
+# 0x19: the city, the order, its row, whether it is added, and the queue's
+# chosen row) and of its production (kind 0xf, where the player confirms
+# the switch), which the city screen sends in a network game.
+[mp_send_queue_set]
+address = 0x00471eb0
+recompiled = true
+
+[mp_send_production]
+address = 0x00471fb0
 recompiled = true
 
 [city_form_queue_set]
 address = 0x0041c170
-recompiled = true
+args = ["ecx=city-form-lists", "city-form-order-type", "city-form-order-id", "span:0,9", "only-of:0,1"]
+globals = { map = "map-world", map_zoomed = "map-view", jgl = "object:jgl_is_rgb565@0xb4", str_period_spaces = "image", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
 
-[mp_send_clear_queue]
-address = 0x00474e60
-recompiled = true
 
 [city_form_key_down]
 address = 0x0041f6d0
@@ -18679,22 +18823,47 @@ level = "readable"
 
 [city_citizen_at]
 address = 0x004bec50
-recompiled = true
+args = ["ecx=city-draw-city", "city-draw-x", "city-draw-y", "city-draw-rect"]
+globals = { map = "map-world", map_zoomed = "map-view", jgl = "object:jgl_is_rgb565@0xb4", scenario_governments = "city-form-governments", unit_icons = "city-form-unit-icons" }
+level = "native"
 
 [city_form_citizen_tip]
 address = 0x0041f030
-recompiled = true
+args = ["ecx=city-form", "city-form-x", "city-form-y", "bool", "bool"]
+globals = { map = "map-world", map_zoomed = "map-view", text_labels = "label-table" }
+returns = "none"
+level = "native"
+
+[city_form_citizen_place]
+address = 0x0041f270
+args = ["ecx=city-form", "city-form-own-citizen"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+level = "native"
 
 [city_form_draw_highlighted_yields]
 address = 0x00420860
-recompiled = true
+args = ["ecx=city-form", "city-form-tile-x", "city-form-tile-y", "city-form-tile-n"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "al"
+level = "native"
 
-[city_form_hover_lists]
+[city_form_hover_tile]
 address = 0x004205b0
-recompiled = true
+args = ["ecx=city-form-near-corner", "city-form-x", "city-form-y"]
+globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,4,8,0xc,0xd", screen_player = "only-of:1,2" }
+returns = "al"
+level = "native"
 
-[city_form_list_row_at]
+[city_form_unit_row_at]
 address = 0x00420ae0
+args = ["ecx=city-form-lists-any-units", "city-form-x", "city-form-y"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+level = "native"
+
+# The city's first worker of the `n`th tile of its area, of the citizens who
+# neither resist nor specialize (city_citizens.cpp inlines the same search).
+[city_worker_of_tile]
+address = 0x004bbe60
 recompiled = true
 
 [window_show_tip]
@@ -18768,11 +18937,36 @@ level = "readable"
 
 [city_form_draw_header]
 address = 0x004191c0
+args = ["ecx=city-form", "span:0,128", "span:0,96"]
+globals = { map = "map-world", map_zoomed = "map-view", jgl = "object:jgl_is_rgb565@0xb4", str_space = "image", str_unsigned = "image", screen_width = "one-of:1024,1152", scenario_governments = "city-form-governments", __lc_handle = "image" }
+returns = "none"
+level = "native"
+
+[city_form_draw_improvement_text]
+address = 0x00421190
+args = ["city-form-improvements-form", "city-form-building", "span:0,500", "city-form-row-box", "city-form-row-text"]
+globals = { map = "map-world", city_form = "city-form-at-global-lists", improvement_art = "city-form-improvement-art" }
+heap = 0x10000
+level = "native"
+
+# The records of the buildings' art (improvement_art's, 0x40 bytes): a
+# record's kind (0 the first column, 1 by era, 2 by culture group) and its
+# row, which the linker also folded into two vtables' slots (0x006654c4,
+# 0x00665500) that answer a dword at 4.
+[improvement_art_kind]
+address = 0x0054bca0
+recompiled = true
+
+[improvement_art_row]
+address = 0x0054bcb0
 recompiled = true
 
 [city_form_fill_improvements]
 address = 0x00421cb0
-recompiled = true
+args = ["ecx=city-form-lists"]
+globals = { map = "map-world", map_zoomed = "map-view", jgl = "object:jgl_is_rgb565@0xb4", str_period_spaces = "image" }
+returns = "none"
+level = "native"
 
 [format_text]
 address = 0x005cdcb0
@@ -18780,11 +18974,20 @@ recompiled = true
 
 [city_draw_production_income_icons]
 address = 0x004bfab0
-recompiled = true
+args = ["ecx=city-draw-city", "drawing-surface", "city-draw-rect"]
+globals = { map = "map-world", map_zoomed = "map-view", jgl = "object:jgl_is_rgb565@0xb4", scenario_governments = "city-form-governments", unit_icons = "city-form-unit-icons" }
+returns = "none"
+level = "native"
 
+# The stocks' draw: its callers (city_form_draw) pass the food's (6) or the
+# shields' (4) kind and their boxes, a grid of the size level's columns (2,
+# 4, 6) by the cost factor's rows, or of the order's cost over it by it.
 [city_form_draw_stock]
 address = 0x0041dfd0
-recompiled = true
+args = ["ecx=city-form", "only-of:4,6", "city-form-row-box", "span:1,12", "span:1,20", "span:-5,200", "one-of:-1,-1,10,30,60"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
 
 [surface_draw_text_right]
 address = 0x005ff480
@@ -18792,9 +18995,63 @@ args = ["ecx=drawing-text-surface", "drawing-text", "drawing-coordinate", "drawi
 level = "readable"
 globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
+# The luxuries' list (ui::LuxuryList): an entry's set, the list's sort, and
+# its static's constructor and the destructor it gives atexit; its vector's
+# methods, the standard library's: its reset to n entries of none (clear
+# and resize, of the pair's default {-1, 1000}), at(), its out-of-range
+# throw, its constructor and destructor. Its size is the vector's of 8-byte
+# elements that lava_size names.
+[luxury_entry_set]
+address = 0x0041cd60
+args = ["ecx=city-form-luxury-entry", "city-form-luxury-good"]
+globals = { scenario_good_count = "city-form-good-count", scenario_goods = "city-form-goods" }
+returns = "none"
+level = "native"
+
+[luxury_list_sort]
+address = 0x00425cf0
+args = ["ecx=city-form-luxury-list"]
+returns = "none"
+level = "native"
+
+[luxury_list_static_initialize]
+address = 0x0041c7d0
+args = []
+globals = { luxury_list = "city-form-luxury-memory" }
+level = "readable"
+
+[luxury_list_static_destroy]
+address = 0x0041c7f0
+args = []
+globals = { luxury_list = "city-form-luxury-vector" }
+level = "readable"
+
+[luxury_list_reset]
+address = 0x00425c20
+recompiled = true
+
+[luxury_list_at]
+address = 0x00425e80
+recompiled = true
+
+[luxury_list_out_of_range]
+address = 0x00425ee0
+recompiled = true
+
+[luxury_list_construct]
+address = 0x0041c850
+recompiled = true
+
+[luxury_list_destruct]
+address = 0x0041c800
+recompiled = true
+
 [city_form_draw_luxuries]
 address = 0x0041c920
-recompiled = true
+args = ["ecx=city-form"]
+globals = { map = "map-world", map_zoomed = "map-view", jgl = "object:jgl_is_rgb565@0xb4", str_open_paren = "image", str_close_paren = "image", scenario_good_count = "city-form-good-count", scenario_goods = "city-form-goods", marketplace_luxury_faces = "image", luxury_list = "city-form-luxury-vector", screen_width = "one-of:1024,1152", screen_height = "one-of:768,864" }
+returns = "none"
+level = "native"
 
 [map_resource_sprite]
 address = 0x004c59e0
@@ -18808,7 +19065,14 @@ globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
 [city_draw_units]
 address = 0x004c0750
-recompiled = true
+# Its callers pass 0 (the city screen) or 1 (the military advisor) as
+# `compact`, a first row of the units' scroll bar's, and pointers to their
+# frames' dwords (city_form_draw's units_first, military_advisor_draw_city_row's
+# drawn_at), never null.
+args = ["ecx=city-draw-units-city", "drawing-surface", "city-draw-rect", "span:0,4", "pointer:4", "only-of:0,1", "zeros:4"]
+globals = { map = "map-world", map_zoomed = "map-view", jgl = "object:jgl_is_rgb565@0xb4", scenario_governments = "city-form-governments", unit_icons = "city-form-unit-icons" }
+returns = "al"
+level = "native"
 
 # The scroll bar (civ3/ui/scroll_bar_input.cpp).
 [scroll_bar_construct]
@@ -18951,6 +19215,23 @@ level = "native"
 
 [city_form_draw_production_art]
 address = 0x004228a0
+args = ["ecx=city-form-global", "city-form-order-type", "city-form-order-id", "city-form-art-button"]
+globals = { map = "map-world", map_zoomed = "map-view", jgl = "object:jgl_is_rgb565@0xb4", str_period_spaces = "image", city_form = "city-form-unit-art", "game+0x28" = "one-of:0,1", improvement_art = "city-form-improvement-art" }
+returns = "none"
+heap = 0x10000
+level = "native"
+
+[city_form_draw_unit_art]
+address = 0x004249d0
+args = ["ecx=city-form-global", "only-of:0", "only-of:4", "city-form-art-surface", "city-form-unit-art-type"]
+globals = { map = "map-world", map_zoomed = "map-view", jgl = "object:jgl_is_rgb565@0xb4", str_period_spaces = "image", city_form = "city-form-unit-art", "game+0x28" = "one-of:0,1" }
+returns = "none"
+level = "native"
+
+# A unit's animation's art recoloured for a player, which answers the art's
+# palette object (an animation's, the city screen's unit's picture's).
+[animation_player_palette]
+address = 0x00403040
 recompiled = true
 
 [surface_draw_text_centered_in]
@@ -18966,6 +19247,530 @@ args = ["ecx=city-form"]
 globals = { map = "map-world", map_zoomed = "map-view", text_labels = "label-table", jgl = "object:jgl_is_rgb565@0xb4", str_space = "image", str_open_paren = "image", str_close_paren = "image", str_culture_count = "image", scenario_border_factor = "one-of:1,10", scenario_good_count = "city-form-good-count", scenario_goods = "city-form-goods", game_setup_unknown_1a72 = "one-of:0,1", _pctype = "image:-2:0x202", __lookuptable = "image", __nullstring = "image:strings", screen_width = "one-of:1024,1152", screen_height = "one-of:768,864" }
 returns = "none"
 level = "native"
+
+# The city screen's life (civ3/ui/city_form_life.cpp): the global's static
+# constructor and its atexit destructor, the form's constructor, destructor
+# and deleting destructors, its production button's and its scroll bar's,
+# its poll, and its lists' slots.
+[city_form_static_initialize]
+address = 0x004160c0
+args = []
+level = "readable"
+
+[city_form_static_destroy]
+address = 0x004160e0
+args = []
+globals = { city_form = "city-form-at-global" }
+returns = "none"
+level = "readable"
+
+[city_form_construct]
+address = 0x00416170
+args = ["ecx=city-form-memory"]
+globals = { city_form_vtable = "image", city_form_surface_vtable = "image", city_production_button_vtable = "image", city_production_button_part_vtable = "image", city_list_vtable = "image", city_list_vbtable = "image", city_list_form_vtable = "image", city_list_surface_vtable = "image", city_list_part_vtable = "image", production_list_vtable = "image", production_list_form_vtable = "image", production_list_surface_vtable = "image", production_list_part_vtable = "image", queue_list_vbtable = "image", improvements_list_vtable = "image", improvements_list_vbtable = "image", improvements_list_form_vtable = "image", improvements_list_surface_vtable = "image", improvements_list_part_vtable = "image", sprite_vtable = "image", button_vtable = "image", button_part_vtable = "image", scroll_bar_vtable = "image", scroll_bar_part_vtable = "image" }
+level = "native"
+
+[city_form_destruct]
+address = 0x004168c0
+args = ["ecx=city-form-made"]
+globals = { city_form_vtable = "image", city_form_surface_vtable = "image", city_production_button_vtable = "image", city_production_button_part_vtable = "image", city_list_vtable = "image", city_list_vbtable = "image", city_list_form_vtable = "image", city_list_surface_vtable = "image", city_list_part_vtable = "image", production_list_vtable = "image", production_list_form_vtable = "image", production_list_surface_vtable = "image", production_list_part_vtable = "image", queue_list_vbtable = "image", improvements_list_vtable = "image", improvements_list_vbtable = "image", improvements_list_form_vtable = "image", improvements_list_surface_vtable = "image", improvements_list_part_vtable = "image", sprite_vtable = "image", button_vtable = "image", button_part_vtable = "image", scroll_bar_vtable = "image", scroll_bar_part_vtable = "image" }
+returns = "none"
+level = "native"
+
+[city_form_delete]
+address = 0x004167e0
+args = ["ecx=city-form-made", "only-of:0,1"]
+globals = { city_form_vtable = "image", city_form_surface_vtable = "image", city_production_button_vtable = "image", city_production_button_part_vtable = "image", city_list_vtable = "image", city_list_vbtable = "image", city_list_form_vtable = "image", city_list_surface_vtable = "image", city_list_part_vtable = "image", production_list_vtable = "image", production_list_form_vtable = "image", production_list_surface_vtable = "image", production_list_part_vtable = "image", queue_list_vbtable = "image", improvements_list_vtable = "image", improvements_list_vbtable = "image", improvements_list_form_vtable = "image", improvements_list_surface_vtable = "image", improvements_list_part_vtable = "image", sprite_vtable = "image", button_vtable = "image", button_part_vtable = "image", scroll_bar_vtable = "image", scroll_bar_part_vtable = "image" }
+level = "native"
+
+[city_form_surface_delete]
+address = 0x004272f0
+args = ["ecx=city-form-made-surface", "only-of:0,1"]
+globals = { city_form_vtable = "image", city_form_surface_vtable = "image", city_production_button_vtable = "image", city_production_button_part_vtable = "image", city_list_vtable = "image", city_list_vbtable = "image", city_list_form_vtable = "image", city_list_surface_vtable = "image", city_list_part_vtable = "image", production_list_vtable = "image", production_list_form_vtable = "image", production_list_surface_vtable = "image", production_list_part_vtable = "image", queue_list_vbtable = "image", improvements_list_vtable = "image", improvements_list_vbtable = "image", improvements_list_form_vtable = "image", improvements_list_surface_vtable = "image", improvements_list_part_vtable = "image", sprite_vtable = "image", button_vtable = "image", button_part_vtable = "image", scroll_bar_vtable = "image", scroll_bar_part_vtable = "image" }
+level = "readable"
+
+[city_production_button_delete]
+address = 0x00416890
+args = ["ecx=city-production-button", "only-of:0,1"]
+level = "readable"
+
+[city_production_button_part_delete]
+address = 0x00427100
+args = ["ecx=city-production-button-surface", "only-of:0,1"]
+level = "readable"
+
+[control_close]
+address = 0x00415fe0
+args = ["ecx=city-production-button"]
+level = "readable"
+
+[scroll_bar_delete]
+address = 0x004244c0
+args = ["ecx=city-form-scroll-bar", "only-of:0,1"]
+level = "readable"
+
+[scroll_bar_part_delete]
+address = 0x00426eb0
+args = ["ecx=city-form-scroll-bar-surface", "only-of:0,1"]
+level = "readable"
+
+[city_form_poll]
+address = 0x004160f0
+args = ["ecx=city-form"]
+globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,4,0xc,0xd", screen_player = "only-of:1,2" }
+level = "readable"
+
+[city_list_delete]
+address = 0x00427080
+args = ["ecx=city-list-form", "only-of:0,1"]
+level = "readable"
+
+[city_list_surface_delete]
+address = 0x004270d0
+args = ["ecx=city-list-surface", "only-of:0,1"]
+level = "readable"
+
+[city_list_part_delete]
+address = 0x004270f0
+args = ["ecx=city-list-part", "only-of:0,1"]
+level = "readable"
+
+# The tagged list box's life (civ3/ui/tagged_list_box.cpp): its constructor,
+# of a list whose bases a derived class made (the city screen's lists, 0)
+# or of the memory of one that is the most derived (the Civilopedia's
+# sections' heads, 1); its destructor and deleting destructors, from its
+# form, its surface and its list part; its rows' values freed; and its
+# form's slot 0x84.
+[tagged_list_box_construct]
+address = 0x00423500
+args = ["ecx=tagged-list-shell", "tagged-list-complete"]
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", list_box_look = "image", list_box_settings = "image", list_box_vbtable = "image", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0" }
+level = "native"
+
+[tagged_list_box_destruct]
+address = 0x004235e0
+args = ["ecx=city-list-form"]
+globals = { list_box_look = "image", list_box_settings = "image" }
+returns = "none"
+level = "native"
+
+[tagged_list_box_clear_values]
+address = 0x00427570
+args = ["ecx=tagged-list"]
+returns = "none"
+level = "native"
+
+[tagged_list_box_form_delete]
+address = 0x00427260
+args = ["ecx=city-list-form", "only-of:0,1"]
+globals = { list_box_look = "image", list_box_settings = "image" }
+level = "readable"
+
+[tagged_list_box_surface_delete]
+address = 0x004272c0
+args = ["ecx=city-list-surface", "only-of:0,1"]
+globals = { list_box_look = "image", list_box_settings = "image" }
+level = "readable"
+
+[tagged_list_box_part_delete]
+address = 0x004272e0
+args = ["ecx=city-list-part", "only-of:0,1"]
+globals = { list_box_look = "image", list_box_settings = "image" }
+level = "readable"
+
+[tagged_list_box_slot_84]
+address = 0x004272b0
+args = ["ecx=city-list-form", "int32", "int32"]
+level = "readable"
+
+[tagged_list_box_slot_18]
+address = 0x00426f10
+args = ["ecx=city-list-form"]
+level = "readable"
+
+[tagged_list_box_slot_1c]
+address = 0x00426f50
+args = ["ecx=city-list-form", "int32"]
+level = "readable"
+
+[tagged_list_box_slot_58]
+address = 0x00426f90
+args = ["ecx=city-list-form"]
+returns = "none"
+level = "readable"
+
+[tagged_list_box_slot_64]
+address = 0x00426fa0
+args = ["ecx=city-list-form", "one-of:-120,120,240,-360", "city-list-x", "city-list-y"]
+returns = "none"
+level = "readable"
+
+[tagged_list_box_slot_6c]
+address = 0x00426fb0
+args = ["ecx=city-list-form", "city-list-x", "city-list-y"]
+returns = "none"
+level = "readable"
+
+[tagged_list_box_slot_70]
+address = 0x00426fc0
+args = ["ecx=city-list-form", "city-list-x", "city-list-y"]
+returns = "none"
+level = "readable"
+
+[tagged_list_box_slot_74]
+address = 0x00426fd0
+args = ["ecx=city-list-form", "city-list-x", "city-list-y"]
+returns = "none"
+level = "readable"
+
+[tagged_list_box_slot_78]
+address = 0x00426fe0
+args = ["ecx=city-list-form", "city-list-press-x", "city-list-press-y"]
+returns = "none"
+level = "readable"
+
+[tagged_list_box_key_down]
+address = 0x00427000
+args = ["ecx=city-list-form", "city-list-key"]
+level = "readable"
+
+[tagged_list_box_slot_98]
+address = 0x00427010
+args = ["ecx=city-list-form", "int32", "int32"]
+returns = "none"
+level = "readable"
+
+[tagged_list_box_slot_9c]
+address = 0x00427020
+args = ["ecx=city-list-form", "int32", "int32"]
+level = "readable"
+
+[tagged_list_box_slot_e4]
+address = 0x00427030
+args = ["ecx=city-list-form", "city-list-scroll-how", "city-list-scroll-value"]
+level = "readable"
+
+[tagged_list_box_slot_e8]
+address = 0x00427040
+args = ["ecx=city-list-form", "city-list-scroll-how", "city-list-scroll-value"]
+returns = "none"
+level = "readable"
+
+[tagged_list_box_slot_f0]
+address = 0x00427050
+args = ["ecx=city-list-form", "only-of:0,1"]
+returns = "none"
+level = "readable"
+
+[tagged_list_box_part_attach]
+address = 0x00427060
+args = ["ecx=city-list-part", "list-box-parent", "only-of:2,14,54,73,193,386,530,661,719,797", "span:42,692", "one-of:0,4,8,0x20,0x40,0x8c"]
+level = "readable"
+
+[tagged_list_box_part_paint]
+address = 0x00427070
+args = ["ecx=city-list-part"]
+returns = "none"
+level = "readable"
+
+[improvements_list_slot_74]
+address = 0x00427090
+args = ["ecx=city-list-form", "int32", "int32"]
+level = "readable"
+
+[improvements_list_slot_80]
+address = 0x004270a0
+args = ["ecx=city-form-improvements-form", "city-list-press-x", "city-list-press-y"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4,pointer_cursor_pos@0x2c,window_host_rect@0x38", window_host = "pointer", window_tooltip_text = "window-tooltip-text", map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,4,8,0xc,0xd", screen_player = "only-of:1,2", city_form = "city-form-at-global-lists", text_labels = "label-table", text_buffer = "text-buffer", "popup_vtable+0x170" = "callback:thiscall6" }
+level = "readable"
+
+[improvements_list_slot_84]
+address = 0x004270b0
+args = ["ecx=city-list-form", "city-list-x", "city-list-y"]
+level = "readable"
+
+# The city screen's buttons, its production list and its queue
+# (civ3/ui/city_form_production.cpp), and what they call.
+[city_form_close_production]
+address = 0x0041d9b0
+args = ["ecx=city-form-lists"]
+globals = { map = "map-world", map_zoomed = "map-view", jgl = "object:jgl_is_rgb565@0xb4", str_period_spaces = "image" }
+returns = "none"
+level = "native"
+
+[city_form_close_queue]
+address = 0x0041df90
+args = ["ecx=city-form-lists"]
+globals = { map = "map-world", map_zoomed = "map-view", jgl = "object:jgl_is_rgb565@0xb4", str_period_spaces = "image" }
+returns = "none"
+level = "native"
+
+[tagged_list_box_set_rect]
+address = 0x004256c0
+args = ["ecx=tagged-list", "city-form-row-box", "only-of:0"]
+returns = "none"
+level = "native"
+
+# The screen's methods that recompiled callers call: the network's change
+# of the city's order (0x00476d80) loads its unit's animation, and the
+# tutorial's steps (tutorial_step) draw the citizens.
+[city_form_load_unit_art]
+address = 0x00424950
+args = ["ecx=city-form", "city-form-unit-type"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "al"
+level = "native"
+
+[city_form_draw_citizens]
+address = 0x00424920
+args = ["ecx=city-form"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[city_form_order_text]
+address = 0x00424c50
+args = ["ecx=city-form-lists", "city-form-order-id", "bool", "city-form-row-type"]
+globals = { map = "map-world", map_zoomed = "map-view", str_space = "image", str_open_paren = "image", str_close_paren = "image", str_dot = "image", str_bar = "image", turns_never = "image" }
+level = "native"
+
+[city_form_production_choose]
+address = 0x0041c140
+args = ["city-form-production-id"]
+globals = { map = "map-world", city_form = "city-form-at-global-lists", multiplayer_state = "enum:7" }
+returns = "none"
+level = "readable"
+
+# The stage of a player's palace (0 to 3, by the places built), which only
+# the City View asks (civ3/game/palace.cpp).
+[palace_stage]
+address = 0x0057d6c0
+args = ["ecx=palace"]
+level = "native"
+
+[city_form_button]
+address = 0x0041b6c0
+args = ["ecx=city-form-lists", "city-production-button-id"]
+globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,4,0xc,0xd", screen_player = "only-of:1,2", game_setup_unknown_1a72 = "bool", scenario_goods = "city-form-goods", scenario_good_count = "city-form-good-count", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[city_form_queue_choose]
+address = 0x0041c150
+args = []
+globals = { map = "map-world", city_form_city = "city-world", city_form = "city-form-at-global-lists" }
+level = "readable"
+
+[city_form_draw_production_row]
+address = 0x0041c680
+args = ["city-form-production-form", "city-form-production-id", "int32", "span:-40,600", "span:-40,600"]
+globals = { map = "map-world", city_form_city = "city-world", city_form = "city-form-at-global-lists", unit_icons = "city-form-unit-icons" }
+returns = "none"
+level = "native"
+
+[city_form_draw_production_text]
+address = 0x004237c0
+args = ["city-form-production-form", "int32", "span:0,500", "city-form-row-box", "city-form-row-text"]
+globals = { map = "map-world", city_form_city = "city-world", city_form = "city-form-at-global-lists" }
+level = "native"
+
+[city_form_production_open]
+address = 0x0041cd80
+args = ["ecx=city-form-lists", "only-of:1"]
+globals = { map = "map-world", map_zoomed = "map-view", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[city_form_queue_fill]
+address = 0x0041da40
+args = ["ecx=city-form-lists"]
+globals = { map = "map-world", map_zoomed = "map-view", jgl = "object:jgl_is_rgb565@0xb4", str_period_spaces = "image" }
+returns = "none"
+level = "native"
+
+[city_form_queue_open]
+address = 0x0041de90
+args = ["ecx=city-form-lists"]
+globals = { map = "map-world", map_zoomed = "map-view", jgl = "object:jgl_is_rgb565@0xb4", str_period_spaces = "image" }
+returns = "none"
+level = "native"
+
+[city_list_relabel]
+address = 0x004251e0
+args = ["ecx=city-form-production-list", "only-of:0,1"]
+globals = { map = "map-world", city_form_city = "city-world", city_form = "city-form-at-global-lists" }
+returns = "none"
+level = "native"
+
+[city_form_key_up_down]
+address = 0x0041f310
+args = ["ecx=city-form-global", "city-form-shift-key", "only-of:0,1"]
+globals = { map = "map-world", city_form_city = "city-world", city_form = "city-form-at-global-lists", map_zoomed = "map-view", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,4,0xc,0xd", screen_player = "only-of:1,2", jgl = "object:jgl_is_rgb565@0xb4", city_form_shift_held = "bool", tutorial_on = "bool" }
+level = "native"
+
+[city_form_wheel]
+address = 0x004257c0
+args = ["ecx=city-form", "one-of:-120,120,240,-360", "city-form-x", "city-form-y"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[city_form_units_scroll]
+address = 0x00425830
+args = ["ecx=city-form", "span:-2,100", "span:0,40"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+level = "native"
+
+# The city screen's clicks (civ3/ui/city_form_units.cpp), and what they call.
+
+[mp_send_work_tile]
+address = 0x00471940
+args = ["ecx=spaceship-network", "city-world", "span:0,20"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[mp_send_sell_improvement]
+address = 0x004747f0
+args = ["ecx=spaceship-network", "int32", "span:0,100", "only-of:1"]
+returns = "none"
+level = "native"
+
+[mp_send_clear_queue]
+address = 0x00474e60
+args = ["ecx=spaceship-network", "int32"]
+returns = "none"
+level = "native"
+
+[city_form_click_tile]
+address = 0x00420480
+args = ["ecx=city-form-near-corner", "city-form-x", "city-form-y"]
+globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,4,8,0xc,0xd", screen_player = "only-of:1,2" }
+returns = "al"
+level = "native"
+
+[city_form_mouse_down]
+address = 0x0041fdf0
+args = ["ecx=city-form-lists", "city-form-x", "city-form-y"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4,pointer_cursor_pos@0x2c,window_host_rect@0x38", window_host = "pointer", window_tooltip_text = "window-tooltip-text", map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,4,8,0xc,0xd", screen_player = "only-of:1,2" }
+returns = "none"
+level = "native"
+
+[city_form_right_click]
+address = 0x0041ffb0
+args = ["ecx=city-form-lists", "city-form-x", "city-form-y"]
+globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,4,8,0xc,0xd", screen_player = "only-of:1,2", screen_width = "only-of:1024", screen_height = "only-of:768" }
+returns = "none"
+level = "native"
+
+[city_form_unit_menu]
+address = 0x00422440
+args = ["ecx=city-form-lists", "span:0,1023", "span:0,767", "city-form-unit-row"]
+globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,4,8,0xc,0xd", screen_player = "only-of:1,2", current_unit = "city-form-current-unit" }
+returns = "none"
+level = "native"
+
+[city_form_improvement_popup]
+address = 0x00422b90
+args = ["ecx=city-form-lists", "city-form-building"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4,pointer_cursor_pos@0x2c,window_host_rect@0x38", window_host = "pointer", window_tooltip_text = "window-tooltip-text", map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,4,8,0xc,0xd", screen_player = "only-of:1,2", text_labels = "label-table", text_buffer = "text-buffer", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
+
+[improvements_list_click]
+address = 0x004248b0
+args = ["ecx=city-form-improvements-form", "city-list-press-x", "city-list-press-y"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4,pointer_cursor_pos@0x2c,window_host_rect@0x38", window_host = "pointer", window_tooltip_text = "window-tooltip-text", city_form = "city-form-at-global-lists", map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,4,8,0xc,0xd", screen_player = "only-of:1,2", city_form_city = "city-world", text_labels = "label-table", text_buffer = "text-buffer", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "readable"
+
+# A city's production menu, which the main screen opens on a city
+# (civ3/ui/city_production_menu.cpp); the menu is the menu bar's.
+[city_production_menu]
+address = 0x004b6050
+args = ["ecx=city-form-shown-city", "context-menu"]
+globals = { map = "map-world", map_zoomed = "map-view", city_form = "city-form-at-global-lists", unit_icons = "city-form-unit-icons", screen_player = "only-of:1,2", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+# A city's citizens as its screen and the domestic advisor change them
+# (civ3/ui/city_citizens.cpp), and what they call.
+[city_toggle_tile]
+address = 0x004bb950
+args = ["ecx=city-form-shown-city", "span:0,20"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4,pointer_cursor_pos@0x2c,window_host_rect@0x38", window_host = "pointer", window_tooltip_text = "window-tooltip-text", map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,4,8,0xc,0xd", screen_player = "only-of:1,2", text_labels = "label-table", text_buffer = "text-buffer", "popup_vtable+0x170" = "callback:thiscall6", city_form = "city-form-at-global-lists" }
+returns = "none"
+level = "native"
+
+[city_cycle_specialist_type]
+address = 0x004bed80
+args = ["ecx=city-form-shown-city", "span:0,1023", "span:0,767", "city-form-citizen", "city-form-global"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4,pointer_cursor_pos@0x2c,window_host_rect@0x38", window_host = "pointer", window_tooltip_text = "window-tooltip-text", map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,4,8,0xc,0xd", screen_player = "only-of:1,2", text_labels = "label-table", text_buffer = "text-buffer", "popup_vtable+0x170" = "callback:thiscall6", city_form = "city-form-at-global-lists" }
+returns = "none"
+level = "native"
+
+[city_citizen_menu]
+address = 0x004bf080
+args = ["ecx=city-form-shown-city", "span:0,1023", "span:0,767", "city-form-citizen", "only-of:0"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4,pointer_cursor_pos@0x2c,window_host_rect@0x38", window_host = "pointer", window_tooltip_text = "window-tooltip-text", map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,4,8,0xc,0xd", screen_player = "only-of:1,2", text_labels = "label-table", text_buffer = "text-buffer", "popup_vtable+0x170" = "callback:thiscall6", city_form = "city-form-at-global-lists" }
+returns = "none"
+level = "native"
+
+# A citizen of another kind than the scenario's default.
+[citizen_is_specialist]
+address = 0x004abe70
+recompiled = true
+
+# A worker made a specialist of a kind (-1 the best), its tile let go.
+[city_make_specialist]
+address = 0x004bace0
+recompiled = true
+
+# A tile of the city's area (by its index) worked or let go.
+[city_set_tile_worked]
+address = 0x004c2740
+recompiled = true
+
+# C3X's City_start_working_tile.
+[city_start_working_tile]
+address = 0x004bb6f0
+recompiled = true
+
+# The network's message of a specialist's new kind (the citizen, the city's
+# id, the kind).
+[mp_send_specialist_type]
+address = 0x00472340
+recompiled = true
+
+# The city screen's controls' draws and right press
+# (civ3/ui/city_form_controls.cpp).
+[city_list_draw_row]
+address = 0x004238e0
+args = ["ecx=city-list-drawn", "city-list-row"]
+globals = { jgl = "drawing-jgl", list_box_shown_row = "city-list-shown-row" }
+returns = "none"
+level = "readable"
+
+[city_production_button_draw]
+address = 0x004233f0
+args = ["ecx=engine-control-drawn"]
+globals = { jgl = "drawing-jgl", window_palette = "only-of:0", scroll_bar_width = "only-of:10,20", map = "map-world", map_zoomed = "map-view", city_form = "city-form-at-global-lists" }
+returns = "none"
+level = "readable"
+
+[city_list_right_press]
+address = 0x00426ff0
+args = ["ecx=city-form-orders-form", "span:-20,400", "span:-20,400"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,4,8,0xc,0xd", screen_player = "only-of:1,2", city_form = "city-form-at-global-lists" }
+returns = "none"
+level = "readable"
+
+[city_production_button_right_click]
+address = 0x004244e0
+args = ["ecx=engine-control-input", "span:-257,1280", "span:-257,1024"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image", scroll_bar_width = "window-scroll-width", map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,4,8,0xc,0xd", screen_player = "only-of:1,2", city_form = "city-form-at-global-lists" }
+returns = "none"
+level = "readable"
 
 [diplomacy_form_print_ai_message]
 address = 0x00510730
@@ -19808,9 +20613,14 @@ globals = { labels_file = "image:strings", str_culture_advisor = "image", str_cu
 returns = "al"
 level = "native"
 
+# Every caller passes `large` 0 (the culture and domestic advisors, the
+# Civilopedia's buildings, the production menu, civ3/ui/*.cpp).
 [city_form_building_icon]
 address = 0x004256f0
-recompiled = true
+args = ["ecx=city-form-lists", "city-form-building", "only-of:0"]
+globals = { map = "map-world", map_zoomed = "map-view", jgl = "object:jgl_is_rgb565@0xb4", str_period_spaces = "image" }
+heap = 0x10000
+level = "native"
 
 [culture_advisor_destruct]
 address = 0x004fc7c0
@@ -20047,13 +20857,7 @@ globals = { map = "map-world", text_labels = "label-table", jgl = "object:jgl_is
 returns = "none"
 level = "native"
 
-[city_citizen_left_click]
-address = 0x004bed80
-recompiled = true
 
-[city_citizen_right_click]
-address = 0x004bf080
-recompiled = true
 
 [city_citizen_set_tip]
 address = 0x004abce0
@@ -20327,6 +21131,18 @@ level = "native"
 
 [unit_is_leader]
 address = 0x005b6630
+recompiled = true
+
+# A unit's health bar beside its icon (surface, x, y, a flag), which
+# city_draw_units draws for the city screen.
+[unit_draw_health_bar]
+address = 0x005ba750
+recompiled = true
+
+# The head of a citizen (citizen_art's sprite) by its owner's era, its
+# worker type, its mood, its 0x12c and its race's culture group.
+[citizen_head_sprite]
+address = 0x004abc90
 recompiled = true
 
 [military_advisor_draw_maintenance]
@@ -21650,13 +22466,6 @@ args = ["ecx=pedia-form", "bool"]
 returns = "eax"
 level = "native"
 
-[tagged_list_box_construct]
-address = 0x00423500
-recompiled = true
-
-[tagged_list_box_destruct]
-address = 0x004235e0
-recompiled = true
 
 # The Civilopedia's entries of the scenario's records
 # (civ3/ui/civilopedia_goods.cpp and its neighbours): each class's
@@ -25367,7 +26176,7 @@ args = ["ecx=buffer:0xfc"]
 globals = { object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0" }
 level = "native"
 
-[popup_1bec_destruct]
+[list_part_destruct]
 address = 0x0060bfc0
 args = ["ecx=control-list-part-full"]
 globals = { object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0" }

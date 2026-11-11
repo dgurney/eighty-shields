@@ -13,6 +13,7 @@ pub mod advisor_foreign;
 pub mod advisor_trade;
 pub mod advisor_tree;
 pub mod advisors;
+pub mod city_life;
 pub mod city_screen;
 pub mod diplomacy_click;
 pub mod civilopedia;
@@ -37,6 +38,7 @@ pub fn modules() -> Vec<Module> {
         ui::module(),
         map_view::module(),
         city_screen::module(),
+        city_life::module(),
         advisors::module(),
         advisor_form::module(),
         advisor_wonders::module(),

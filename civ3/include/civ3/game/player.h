@@ -212,7 +212,10 @@ struct PlayerLayout {
 	uint32_t treaties[32];             // 0x0f30, by other: bits, 2 a right of passage [community: C3X's]
 	uint32_t alliances[32];            // 0x0fb0, by enemy: bit p, an alliance with p against it
 	uint32_t embargoes[32];            // 0x1030, by target: bit p, an embargo with p against it
-	int32_t unknown_10b0[9][2];        // 0x10b0
+	// The production queue the city screen copies from a city (Shift+Q)
+	// and sets in another (Q): nine orders, those past the copied ones of
+	// type 0 (City::nothing).
+	embed<CityOrder> kept_queue[9];    // 0x10b0
 	int32_t colour;                    // 0x10f8, its colours, a scheme of player_palettes
 	// The new game's screen's custom leader and civilization (NewGame's
 	// leader_name to unknown_198, copied as one block); a player whose
@@ -269,7 +272,7 @@ struct PlayerLayout {
 	gaddr<int32_t> unknown_160c;       // 0x160c, by landmass, as unknown_1608
 	gaddr<int32_t> cities_on_landmass; // 0x1610, by landmass
 	gaddr<uint8_t> unknown_1614;       // 0x1614, by GOOD record, 32 players and 3 bytes each: the resources traded
-	gaddr<uint8_t> unknown_1618;       // 0x1618, by GOOD record: its spare copies of the resource
+	gaddr<uint8_t> spare_resources;       // 0x1618, by GOOD record: its spare copies of the resource
 	embed<TripleList> lists[32];       // 0x161c, by other: the deals with it
 	embed<Culture> culture;            // 0x181c
 	embed<Espionage> espionage[2];     // 0x1848, of kinds 1 and 2
@@ -331,7 +334,7 @@ static_assert(offsetof(PlayerLayout, contact) == 0x0eb0);
 static_assert(offsetof(PlayerLayout, treaties) == 0x0f30);
 static_assert(offsetof(PlayerLayout, alliances) == 0x0fb0);
 static_assert(offsetof(PlayerLayout, embargoes) == 0x1030);
-static_assert(offsetof(PlayerLayout, unknown_10b0) == 0x10b0);
+static_assert(offsetof(PlayerLayout, kept_queue) == 0x10b0);
 static_assert(offsetof(PlayerLayout, colour) == 0x10f8);
 static_assert(offsetof(PlayerLayout, custom_leader_name) == 0x10fc);
 static_assert(offsetof(PlayerLayout, custom_leader_title) == 0x111c);
@@ -383,7 +386,7 @@ static_assert(offsetof(PlayerLayout, unknown_1608) == 0x1608);
 static_assert(offsetof(PlayerLayout, unknown_160c) == 0x160c);
 static_assert(offsetof(PlayerLayout, cities_on_landmass) == 0x1610);
 static_assert(offsetof(PlayerLayout, unknown_1614) == 0x1614);
-static_assert(offsetof(PlayerLayout, unknown_1618) == 0x1618);
+static_assert(offsetof(PlayerLayout, spare_resources) == 0x1618);
 static_assert(offsetof(PlayerLayout, lists) == 0x161c);
 static_assert(offsetof(PlayerLayout, culture) == 0x181c);
 static_assert(offsetof(PlayerLayout, espionage) == 0x1848);
@@ -402,7 +405,7 @@ struct Player : View<Player, PlayerLayout> {
 	            military_unit_count, city_count, colony_count, landmass_count, unknown_1a0, luxury_rate,
 	            science_rate, tax_rate, relations, unknown_b30, unknown_bb0, unknown_c30, unknown_cb0, at_war,
 	            embassy, spy, unknown_d90, unknown_db0, unknown_e30, contact, treaties, alliances,
-	            embargoes, unknown_10b0, colour, custom_leader_name, custom_leader_title,
+	            embargoes, kept_queue, colour, custom_leader_name, custom_leader_title,
 	            custom_formal_name, custom_noun, custom_adjective, custom_gender, custom_198, arrays_allocated, destroyed_by,
 	            score_parts, airbase_count, victory_points, radar_tower_count, outpost_count, hotseat_accepted, password,
 	            next_city_name, unknown_130c, unknown_130d, unknown_1330, unknown_13b0, unknown_1430, unknown_14b0, unknown_14d0,
@@ -410,7 +413,7 @@ struct Player : View<Player, PlayerLayout> {
 	            record_version, cities_lost, unknown_15b8, capital_loss_turns, capital_taker, unknown_15d0, unknown_15d4,
 	            unknown_15d8, building_counts, improvements_ordered, improvement_weights, small_wonder_cities, unknown_15ec,
 	            unit_type_counts, units_ordered, unit_weights, spaceship_parts, unknown_1600, unknown_1604,
-	            unknown_1608, unknown_160c, cities_on_landmass, unknown_1614, unknown_1618, lists, culture,
+	            unknown_1608, unknown_160c, cities_on_landmass, unknown_1614, spare_resources, lists, culture,
 	            espionage, ring, hotseat_offers, lists_1ed0, hash)
 
 	// The record version the game writes; reading a record before major 0x16

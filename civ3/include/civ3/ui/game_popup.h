@@ -12,8 +12,8 @@
 CIV3_HAND_WRITTEN(popup_list_destruct);
 CIV3_RECOMPILED(popup_1468_destruct);
 CIV3_RECOMPILED(popup_1674_destruct);
-CIV3_HAND_WRITTEN(popup_1bec_destruct);
-CIV3_RECOMPILED(popup_part_destruct);
+CIV3_HAND_WRITTEN(list_part_destruct);
+CIV3_RECOMPILED(form_destruct);
 CIV3_RECOMPILED(arena_list_destruct);
 CIV3_RECOMPILED(name_list_clear);
 CIV3_RECOMPILED(name_list_base_destruct);
@@ -37,7 +37,9 @@ void destroy_game_popup(rc::Cpu& c, uint32_t depth, GamePopup self);
 // alone, and the tester's call log has the stubs they call. A template
 // argument, so that code calls only the functions of its own variant (and
 // the tester links only their stubs).
-enum class Inline : uint8_t { none, once, whole };
+// `all` is `whole` with the name list's base's destructor inlined too: its
+// vtables and the list's clear (the city screen's improvement's menu).
+enum class Inline : uint8_t { none, once, whole, all };
 struct GamePopupInlines {
 	// The choices' list: popup_1468_destruct, or its members' (once).
 	Inline choices = Inline::none;
@@ -62,12 +64,19 @@ void destruct_popup_list(rc::Cpu& c, uint32_t depth, NameList list) {
 		method_at(c, depth, civ3_popup_list_destruct, list.addr);
 		return;
 	} else {
-		if constexpr (how == Inline::whole) {
+		if constexpr (how == Inline::whole || how == Inline::all) {
 			list.vtable() = globals::name_list_vtable;
 			rc::wr32(c.mem, list.addr + 4 + rc::rd32(c.mem, list.vbtable() + 4), globals::name_list_vbase_vtable);
 			method_at(c, depth, civ3_name_list_clear, list.addr);
 			list.index() = 0;
-			method_at(c, depth, civ3_name_list_base_destruct, list.addr + base);
+			if constexpr (how == Inline::all) {
+				list.vtable() = globals::name_list_base_vtable;
+				rc::wr32(c.mem, list.addr + 4 + rc::rd32(c.mem, list.vbtable() + 4), globals::name_list_base_vbase_vtable);
+				method_at(c, depth, civ3_name_list_clear, list.addr);
+				list.index() = 0;
+			} else {
+				method_at(c, depth, civ3_name_list_base_destruct, list.addr + base);
+			}
 		} else {
 			method_at(c, depth, civ3_arena_list_destruct, list.addr + offsetof(NameListLayout, base_vtable));
 		}
@@ -115,8 +124,8 @@ void destruct_game_popup(rc::Cpu& c, uint32_t depth, GamePopup self) {
 		method_at(c, depth, civ3_popup_1468_destruct, self.addr + Popup::choices_at);
 	} else {
 		method_at(c, depth, civ3_popup_1674_destruct, self.addr + choices_20c);
-		method_at(c, depth, civ3_popup_1bec_destruct, self.addr + choices_784);
-		method_at(c, depth, civ3_popup_part_destruct, self.addr + choices_20c);
+		method_at(c, depth, civ3_list_part_destruct, self.addr + choices_784);
+		method_at(c, depth, civ3_form_destruct, self.addr + choices_20c);
 	}
 	destruct_popup_list<inlines.texts>(c, depth, NameList(c, self.addr + Popup::texts_at));
 	destruct_popup_list<inlines.name_list>(c, depth, NameList(c, self.addr + Popup::name_list_13e8_at));

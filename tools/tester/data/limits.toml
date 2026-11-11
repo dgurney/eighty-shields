@@ -289,6 +289,11 @@ lo = 0
 hi = 51
 why = "a Date's week, of the 52 that date_set_turn splits a scenario's weeks into (civ3/game/turn_loop.cpp)"
 
+["cities[]|queue_row"]
+lo = 0
+hi = 9
+why = "the city screen's production queue's chosen row: its choice sets it from the queue's list's selected row (0x0041c163), of at most ten rows, nine orders and the empty one (0x0041dc46 to 0x0041dd9d); its fill sets it to 0 for an empty queue (0x0041ddda) and to the last row past the rows (0x0041de22); the city's constructor to 0"
+
 ["cities[]|rally_x"]
 lo = -1
 hi = 361
@@ -1226,7 +1231,7 @@ why = "a player's embargoes against another, a bit per player of the deals' (pla
 mask = 0xffffffff
 why = "game.h's player_bits, a bit per player in the game: the barbarians and up to 31 civilizations (civ3/game/new_game.cpp, players_max)"
 
-["game|unknown_144"]
+["game|last_player"]
 lo = 0
 hi = 31
 why = "the game's last player's index (tools/tester/crates/gen-moves/src/map_scenario.rs's GAME_LAST_PLAYER, which the new game's start sets): the players are up to 31 civilizations after the barbarians (civ3/game/new_game.cpp, players_max)"
@@ -1579,7 +1584,7 @@ why = "game.h's winner, the player who won: a civilization's slot, 1 to 31 of a 
 ["g:game+0x144"]
 lo = 1
 hi = 31
-why = "the game's last player's index, which the new game's start sets: the players are up to 31 civilizations after the barbarians (civ3/game/new_game.cpp, players_max), as game|unknown_144"
+why = "the game's last player's index, which the new game's start sets: the players are up to 31 civilizations after the barbarians (civ3/game/new_game.cpp, players_max), as game|last_player"
 
 ["g:game_setup_unknown_1b94"]
 values = [0, 1, 3]
@@ -3736,3 +3741,297 @@ why = "a building's small picture is drawn at its section's list's row's left, 0
 lo = 0
 hi = 651
 why = "a row's top in its section's list (0x004d5ebe); its government's page's row, 0x263 under the heading font's baseline (0x004cfdb8, 0x004cfe46); the three rows of what a tech's page allows, 0x32 apart from 0x227, 0x28b the last (0x004d1fb8); and under one of the demographics' five cities, 0x7a apart from 0x64, a row 0x21 lower for each eight wonders (0x004fda9e), of which the tests draw up to sixteen (0x26d)"
+
+# The city screen (#316): its functions' inputs, which its golden sessions
+# record now that its functions are hand-written.
+
+["improvements_list_click:s0"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (improvements_list_click is a window's mouse slot, called only through its vtable)"
+
+["improvements_list_click:s1"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (improvements_list_click is a window's mouse slot, called only through its vtable)"
+
+["improvements_list_slot_80:s0"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (improvements_list_slot_80 is a window's mouse slot, called only through its vtable)"
+
+["improvements_list_slot_80:s1"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (improvements_list_slot_80 is a window's mouse slot, called only through its vtable)"
+
+["city_list_right_press:s0"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (city_list_right_press is a window's mouse slot, called only through its vtable)"
+
+["city_list_right_press:s1"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (city_list_right_press is a window's mouse slot, called only through its vtable)"
+
+["city_production_button_right_click:s0"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (city_production_button_right_click is a window's mouse slot, called only through its vtable)"
+
+["city_production_button_right_click:s1"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (city_production_button_right_click is a window's mouse slot, called only through its vtable)"
+
+["kind:city-list-x"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (each slot of the city screen's lists that takes it (tagged_list_box_slot_64 to _78, improvements_list_slot_84) is a window's mouse slot, called only through its vtable)"
+
+["kind:city-list-y"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (each slot of the city screen's lists that takes it (tagged_list_box_slot_64 to _78, improvements_list_slot_84) is a window's mouse slot, called only through its vtable)"
+
+["kind:city-list-press-x"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (each slot of the city screen's lists that takes it (tagged_list_box_slot_64 to _78, improvements_list_slot_84) is a window's mouse slot, called only through its vtable)"
+
+["kind:city-list-press-y"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (each slot of the city screen's lists that takes it (tagged_list_box_slot_64 to _78, improvements_list_slot_84) is a window's mouse slot, called only through its vtable)"
+
+["tagged_list_box_slot_64:s0"]
+lo = -32768
+hi = 32767
+why = "the wheel's turn: the window manager's wheel slot passes WM_MOUSEWHEEL's delta, the signed high word of its wParam (multiples of 120 a notch, several at once where the messages pile up), unchecked (tagged_list_box_slot_64 is a window's mouse slot, called only through its vtable)"
+
+["city_citizen_menu:s0"]
+lo = -32768
+hi = 32767
+why = "the pointer's place that the city screen's mouse slots (city_form_mouse_down, city_form_right_click, city_form_mouse_move, city_form_citizen_tip) and the domestic advisor's (civ3/ui/advisor_domestic.cpp) pass on as the window manager gives it them, the 16-bit signed words of the mouse messages, unclipped"
+
+["city_citizen_menu:s1"]
+lo = -32768
+hi = 32767
+why = "the pointer's place that the city screen's mouse slots (city_form_mouse_down, city_form_right_click, city_form_mouse_move, city_form_citizen_tip) and the domestic advisor's (civ3/ui/advisor_domestic.cpp) pass on as the window manager gives it them, the 16-bit signed words of the mouse messages, unclipped"
+
+["city_form_unit_menu:s0"]
+lo = -32768
+hi = 32767
+why = "the pointer's place that the city screen's mouse slots (city_form_mouse_down, city_form_right_click, city_form_mouse_move, city_form_citizen_tip) and the domestic advisor's (civ3/ui/advisor_domestic.cpp) pass on as the window manager gives it them, the 16-bit signed words of the mouse messages, unclipped"
+
+["city_form_unit_menu:s1"]
+lo = -32768
+hi = 32767
+why = "the pointer's place that the city screen's mouse slots (city_form_mouse_down, city_form_right_click, city_form_mouse_move, city_form_citizen_tip) and the domestic advisor's (civ3/ui/advisor_domestic.cpp) pass on as the window manager gives it them, the 16-bit signed words of the mouse messages, unclipped"
+
+["city_cycle_specialist_type:s0"]
+lo = -32768
+hi = 32767
+why = "the pointer's place that the city screen's mouse slots (city_form_mouse_down, city_form_right_click, city_form_mouse_move, city_form_citizen_tip) and the domestic advisor's (civ3/ui/advisor_domestic.cpp) pass on as the window manager gives it them, the 16-bit signed words of the mouse messages, unclipped"
+
+["city_cycle_specialist_type:s1"]
+lo = -32768
+hi = 32767
+why = "the pointer's place that the city screen's mouse slots (city_form_mouse_down, city_form_right_click, city_form_mouse_move, city_form_citizen_tip) and the domestic advisor's (civ3/ui/advisor_domestic.cpp) pass on as the window manager gives it them, the 16-bit signed words of the mouse messages, unclipped"
+
+["kind:city-draw-x"]
+lo = -32768
+hi = 32767
+why = "the pointer's place that the city screen's mouse slots (city_form_mouse_down, city_form_right_click, city_form_mouse_move, city_form_citizen_tip) and the domestic advisor's (civ3/ui/advisor_domestic.cpp) pass on as the window manager gives it them, the 16-bit signed words of the mouse messages, unclipped; city_citizen_at's callers test it against no box first but the citizens' own"
+
+["kind:city-draw-y"]
+lo = -32768
+hi = 32767
+why = "the pointer's place that the city screen's mouse slots (city_form_mouse_down, city_form_right_click, city_form_mouse_move, city_form_citizen_tip) and the domestic advisor's (civ3/ui/advisor_domestic.cpp) pass on as the window manager gives it them, the 16-bit signed words of the mouse messages, unclipped; city_citizen_at's callers test it against no box first but the citizens' own"
+
+["city_form_draw_header:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "the background's left, which city_form_draw computes as the screen's width less the background picture's, halved ((screen_width - background.width) / 2, civ3/ui/city_form.cpp), of a screen that start-up makes up to 8192 wide and a picture whose size the art gives, unchecked"
+
+["city_form_draw_header:s1"]
+lo = -2147483648
+hi = 2147483647
+why = "the background's top plus 8, which city_form_draw computes as the screen's height less the background picture's, halved, of a screen up to 8192 high and a picture whose size the art gives, unchecked"
+
+["city_form_draw_production_row:s2"]
+lo = -2147483648
+hi = 2147483647
+why = "the row the list's paint draws: its top row plus the rows shown before it (city_list_draw_row, civ3/ui/city_form_controls.cpp, add(b.top(), shown)), in 32 bits unchecked"
+
+["city_form_draw_production_row:s3"]
+lo = -2147483648
+hi = 2147483647
+why = "the row's left, which city_list_draw_row (civ3/ui/city_form_controls.cpp) computes from the list part's margin, top margin, column width, row height and gap and the row's place among those shown, in 32 bits unchecked"
+
+["city_form_draw_production_row:s4"]
+lo = -2147483648
+hi = 2147483647
+why = "the row's top, which city_list_draw_row (civ3/ui/city_form_controls.cpp) computes from the list part's margin, top margin, column width, row height and gap and the row's place among those shown, in 32 bits unchecked"
+
+["city_form_draw_production_text:s1"]
+lo = -2147483648
+hi = 2147483647
+why = "the row's id, which city_list_draw_row passes as list_box_id_at gives it: the id the list's add gave the row (an order's record index), unchecked"
+
+["city_form_draw_production_text:s2"]
+lo = 0
+hi = 2147483647
+why = "the row that city_list_draw_row (civ3/ui/city_form_controls.cpp) draws, past its test of a negative row: 0 and up, any of the list's rows"
+
+["city_form_draw_improvement_text:s2"]
+lo = 0
+hi = 2147483647
+why = "the row that city_list_draw_row (civ3/ui/city_form_controls.cpp) draws, past its test of a negative row: 0 and up, any of the list's rows"
+
+["city_list_draw_row:s0"]
+lo = -1
+hi = 2147483647
+why = "the row a list box draws (draw_row, civ3/ui/list_box_input.cpp): a hovered or selected row's, the old selection's -1 among them where none was selected (the select's and the move's draws of the old row), up to its rows' count"
+
+["city_form_improvement_popup:s0"]
+lo = 0
+hi = 255
+why = "an improvement of the city's list: a BLDG record's index below 256, the bits of the city's improvements (city.h's Bitmap, BITM's 256 bits), which the list's fill adds rows for (city_form_fill_improvements)"
+
+["city_form_draw_stock:s3"]
+lo = -2147483648
+hi = 2147483647
+why = "the rows of the stock's grid, which city_form_draw passes as the owner's food cost factor (player_food_cost_factor) or the order's cost over the shields' factor, from the rules' values (RULE's food and shield costs), unchecked"
+
+["city_form_draw_stock:s4"]
+lo = -2147483648
+hi = 2147483647
+why = "the stock's amount, which city_form_draw passes as the city's food (or the part past the granary's half) or its shields toward the order (city_shields_toward_order), unchecked: the food goes below 0 as a city starves"
+
+["city_toggle_tile:s0"]
+lo = 0
+hi = 20
+why = "a tile of the city's area by its index among the 21, 0 the city's own (city_citizens.h), which city_form_click_tile passes as the click's neighbour index (map_neighbor_index, 0 to 20) and the network's toggle (0x0046f8b0) as its message holds it"
+
+["city_draw_units:s2"]
+lo = 0
+hi = 2147483647
+why = "the units' rows to skip: city_form_draw passes the units' scroll's first row (CityForm::first_unit_row, which the wheel and the scroll bar set, 0 and up) and the military advisor its row's scroll (military_advisor_draw_city_row), unchecked"
+
+["city_form_queue_set:s2"]
+lo = 0
+hi = 9
+why = "a row of the production queue: its nine orders and its empty row, which the queue's key and choice pass (city_form_key_down's 0 to 8, the queue list's chosen row); City::queue_count is 0 to 9"
+
+["kind:city-form-order-id"]
+lo = -1
+hi = 2147483646
+why = "an order's record index (a BLDG's or a PRTO's, whose counts the rules' file gives) or -1 for none with type 0, which the queue's changes pass (city_form_key_down's Delete and Q, the production list's choice)"
+
+["kind:city-form-production-id"]
+lo = 0
+hi = 2147483646
+why = "an order's record index, a BLDG's or a PRTO's (the production list's rows' ids, which its fill gives them), of counts the rules' file gives unchecked"
+
+["city_form_units_scroll:s0"]
+lo = -2
+hi = 2147483647
+why = "the scroll bar's id that it gives its parent's slot 0xe8 (CityForm::scroll_units): -1 a window's vertical bar (0x006043f6), -2 its horizontal one, others the ids scroll_bar_create's callers give"
+
+["city_form_units_scroll:s1"]
+lo = -1
+hi = 2147483647
+why = "the scroll bar's position that it gives its parent: between the bounds its owner sets (the units' rows past those shown, CityForm::units_rows, 0 the first)"
+
+["kind:city-list-scroll-how"]
+lo = -2
+hi = 2147483647
+why = "a scroll bar's id that it gives its parent's slots 0xe4 and 0xe8: -1 a window's vertical bar (0x006043f6), -2 its horizontal one, others the ids scroll_bar_create's callers give"
+
+["tagged_list_box_part_attach:s1"]
+lo = -2147483648
+hi = 2147483647
+why = "the part's size that the attach's callers compute from the list's bounds (tagged_list_box_set_up's rect through list_part_set_bounds_rect, the windows' layouts), unchecked"
+
+["tagged_list_box_part_attach:s2"]
+lo = -2147483648
+hi = 2147483647
+why = "the part's size that the attach's callers compute from the list's bounds (tagged_list_box_set_up's rect through list_part_set_bounds_rect, the windows' layouts), unchecked"
+
+["tagged_list_box_part_attach:s3"]
+lo = -2147483648
+hi = 2147483647
+why = "the attach's flags, which its callers pass as their own windows' styles, unchecked (the list part's attach slot)"
+
+["input:g:scenario_city_level_max_size"]
+lo = 0
+hi = 1000
+why = "the rules' largest town (RULE's city_level_max_size[0]), which biq_rules_reset clamps to 0..1000 (civ3/game/biq/game_rules.cpp)"
+
+["input:g:scenario_city_level_max_size+4"]
+lo = 0
+hi = 1000
+why = "the rules' largest city (RULE's city_level_max_size[1]), which biq_rules_reset clamps to 0..1000 (civ3/game/biq/game_rules.cpp)"
+
+["kind:city-form-shift-key"]
+mask = 0x700ff
+why = "a key as the window system gives it: its virtual key (a byte) and the modifier bits that 0x00630280 adds from GetKeyState, 0x10000 Shift, 0x20000 Ctrl and 0x40000 Alt"
+
+["city_form_button:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "the id of the control whose press the screen's slot 0xd4 is told of: its buttons' 0x21e to 0x227 (CityForm::ButtonId, which city_form_load_art's button_create gives them) or any other child's id, which the slot takes as the control gives it"
+
+["kind:city-form-tile-x"]
+lo = 0
+hi = 361
+why = "a tile's x on the map: the new game's setup makes a map 16..362 tiles wide (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its width less one (civ3/game/map.cpp, the bounds test)"
+
+["kind:city-form-tile-y"]
+lo = 0
+hi = 361
+why = "a tile's y on the map: the new game's setup makes a map 16..362 tiles high (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its height less one (civ3/game/map.cpp, the bounds test)"
+
+["kind:city-form-tile-n"]
+lo = 0
+hi = 20
+why = "a tile of the city's area by its index among the 21, 0 the city's own, which city_form_hover_tile passes as map_neighbor_index gives it (0 to 20) and city_form_mouse_move as the citizen's worked tile (Citizen::tile)"
+
+["scroll_bar_delete:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "the deleting destructor's flags: the scroll bar's vtable slot 0, which most classes have, and of the code's calls through a slot 0 those on a scroll bar cannot be told apart from the others', so any value such a caller passes is allowed; bit 0 frees"
+
+["kind:city-form-order-type"]
+values = [0, 1, 2]
+why = "a city's order's type (City::OrderType): nothing as a city is founded (civ3/game/city_founding.cpp) and its emptied queue's rows, an improvement or a unit as its production sets it (civ3/game/city_production.cpp)"
+
+["kind:city-form-unit-art-type"]
+lo = 0
+hi = 2147483646
+why = "a PRTO record's index, the city's order's (city_form_draw passes City::order's id to city_form_draw_production_art), of a count the rules' file gives unchecked"
+
+["kind:city-form-luxury-good"]
+lo = 0
+hi = 2147483646
+why = "a GOOD record's index, which city_form_draw_luxuries gives each entry it sets (luxury_entry_set) for the goods of the scenario's count, which the rules' file gives unchecked"
+
+["input:g:main_gui_open"]
+values = [0, 1]
+why = "whether the message log is shown: the turn loop's toggle (civ3/game/turn_loop.cpp, log_shown) and the city screen's close (city_form_close, which shows it) set it 0 or 1"
+
+["input:g:city_form_kept_log"]
+values = [0, 1]
+why = "city_form_show keeps whether the message log was shown, main_gui_open != 0 (civ3/ui/city_form.cpp)"
+
+["input:g:current_unit"]
+values = [0]
+why = "no unit selected: main_screen_select_unit (civ3/ui/main_screen.cpp) takes a unit or 0 and sets it as given"
+
+["input:g:scroll_bar_width"]
+lo = 0
+hi = 65535
+why = "the scroll bars' width, which ui_styles_init (0x0054d3e0) copies from the loaded scroll bar sprite's width (0x00b3ef20, 0x00b3eef4): a PCX picture's width, a 16-bit field the art gives, unchecked"
+

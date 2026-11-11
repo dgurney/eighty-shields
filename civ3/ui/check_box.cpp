@@ -4,7 +4,7 @@
 #include "civ3/override.h"
 #include "civ3/ui/check_box.h"
 
-CIV3_HAND_WRITTEN(popup_part_construct);
+CIV3_HAND_WRITTEN(form_construct);
 CIV3_HAND_WRITTEN(cursor_refresh);
 CIV3_RECOMPILED(list_part_construct);
 CIV3_RECOMPILED(list_part_reset);
@@ -55,7 +55,7 @@ uint32_t seek(CheckBox self, int32_t id) {
 CheckBox check_box_construct(rc::Cpu& c, CheckBox self, uint32_t most_derived) {
 	if (most_derived) {
 		self.vbtable() = globals::check_box_vbtable;
-		call_method(c, civ3_popup_part_construct, self.addr + CheckBox::form_at);
+		call_method(c, civ3_form_construct, self.addr + CheckBox::form_at);
 		call_method(c, civ3_list_part_construct, self.addr + CheckBox::base_at);
 	}
 	set_vtables(self);

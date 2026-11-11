@@ -29,7 +29,6 @@ CIV3_RECOMPILED(main_screen_tile_on_screen);
 CIV3_RECOMPILED(player_civ_adjective);
 CIV3_RECOMPILED(player_food_cost_factor);
 CIV3_RECOMPILED(player_color);
-CIV3_RECOMPILED(city_size_level);
 CIV3_RECOMPILED(city_get_order);
 CIV3_RECOMPILED(city_order_turns);
 CIV3_RECOMPILED(city_has_hud_icon);
@@ -283,7 +282,7 @@ void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, uint32_t surface) {
 				growth = never;
 			} else {
 				const uint32_t factor = method_at(c, depth, civ3_player_food_cost_factor, owner.addr, {0});
-				const auto level = [&] { return method_at(c, depth, civ3_city_size_level, city.addr); };
+				const auto level = [&] { return static_cast<uint32_t>(direct_at<cities::size_level>(c, depth, city)); };
 				growth = static_cast<int32_t>(((level() + 1) * factor * 2 - u32(city.food()))) / surplus;
 				const auto needed = static_cast<int32_t>((level() * 2 + 2) * factor - u32(city.food()));
 				if (static_cast<int32_t>(u32(surplus) * u32(growth)) < needed) ++growth;
