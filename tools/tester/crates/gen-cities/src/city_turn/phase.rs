@@ -531,7 +531,7 @@ pub fn phase_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     government_world(cx, k, player)?;
     plague_world(cx, &q)?;
     // The map's start tiles by player (map.h), which a player's start reads: a tile of the map, or none (-1).
-    if let Some(&at) = cx.places.get("map_start_tiles") {
+    if let Some(&at) = cx.places.get("map_start_locations") {
         let count = cx.ctx.world_map.as_ref().expect("a world's map").tiles.len() as i64;
         let tiles: Vec<i64> = (0..32).map(|_| if cx.rng.random() < 0.2 { -1 } else { cx.rng.randrange_to(count) }).collect();
         cx.st.write(at, &le_words(tiles));

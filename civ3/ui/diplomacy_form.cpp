@@ -110,7 +110,7 @@ int32_t diplomacy_form_set_their_message(rc::Cpu& c, DiplomacyForm self, int32_t
 	do {
 		rc::wr32(c.mem, room, u32(width));
 		if (text) {
-			rc::wr32(c.mem, globals::text_wrap_state, 0);
+			rc::wr32(c.mem, globals::text_flow_used, 0);
 			text = call_method(c, civ3_surface_wrap_text, surface, {text, room, u32(std::strlen(ptr(c, text)))});
 		}
 		++lines;

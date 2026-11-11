@@ -70,7 +70,7 @@ CIV3_THISCALL(font_wrap_text,3) {
 	const uint32_t font=c.ecx,first=A(0),out=A(1);uint32_t remaining=A(2),at=first;
 	int32_t available=rc::rd32(c.mem,out);
 	const auto consumed=[&] {
-		rc::wr32(c.mem,civ3::globals::text_wrap_state,rc::rd32(c.mem,civ3::globals::text_wrap_state)+rc::rd32(c.mem,out)-static_cast<uint32_t>(available));
+		rc::wr32(c.mem,civ3::globals::text_flow_used,rc::rd32(c.mem,civ3::globals::text_flow_used)+rc::rd32(c.mem,out)-static_cast<uint32_t>(available));
 		rc::wr32(c.mem,out,available);
 		return 0;
 	};
@@ -84,7 +84,7 @@ CIV3_THISCALL(font_wrap_text,3) {
 		if (available<0) {
 			rc::wr32(c.mem,out,0);
 			if (at!=first) return at+1;
-			return rc::rd32(c.mem,civ3::globals::text_wrap_state)?at:space+1;
+			return rc::rd32(c.mem,civ3::globals::text_flow_used)?at:space+1;
 		}
 		remaining=at+remaining-space;at=space;
 	}
@@ -93,7 +93,7 @@ CIV3_THISCALL(font_wrap_text,3) {
 	if (available>=0) return consumed();
 	rc::wr32(c.mem,out,0);
 	if (at!=first) return at+1;
-	return rc::rd32(c.mem,civ3::globals::text_wrap_state)?at:0;
+	return rc::rd32(c.mem,civ3::globals::text_flow_used)?at:0;
 }
 CIV3_CDECL(fonts_initialize) {
 	const DrawingFont font(c,A(0));

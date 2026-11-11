@@ -115,7 +115,7 @@ civ3::biq::Difficulty difficulty(const Cpu& c, int32_t d) {
 }
 // The world size's optimal number of cities.
 int32_t optimal_cities(const Cpu& c) {
-	const int32_t size = Field<int32_t>(c.mem, civ3::globals::map_world_size);
+	const int32_t size = civ3::the_map(c).world().world_size();
 	return civ3::Ptr<civ3::biq::WorldSize>(c.mem, civ3::globals::scenario_world_sizes)[u32(size)].optimal_cities();
 }
 int32_t rule(const Cpu& c, uint32_t global) { return Field<int32_t>(c.mem, global); }

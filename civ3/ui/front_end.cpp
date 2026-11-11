@@ -836,7 +836,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 			method_at(c, depth, civ3_mp_reset_players, globals::mp_players_state);
 			method_at(c, depth, civ3_mp_reset, globals::mp_object);
 			load_default(0);
-			rc::wr32(c.mem, globals::mp_slot_count, mp_setup::slots);
+			rc::wr32(c.mem, globals::map_civ_count, mp_setup::slots);
 			mp_setup::clear_slots(c);
 			rc::wr8(c.mem, globals::mp_lock_held, 1);
 			import_at(c, depth, imports::InitializeCriticalSection, {globals::mp_lock});

@@ -306,7 +306,7 @@ fn policy_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
             None => cx.rng.choice(&INI),
         };
     }
-    for (name, val) in ["main_volume", "music_volume", "effects_volume"].into_iter().zip(volumes) {
+    for (name, val) in ["main_volume", "music_volume", "sound_volume"].into_iter().zip(volumes) {
         if let Some(a) = cx.places.get(name) {
             cx.st.write(*a, &d(val));
         }
@@ -525,7 +525,7 @@ fn preferences(cx: &mut Cx, edge: Option<usize>, playlist: i64) -> R<i64> {
         data[offset..offset + 8].copy_from_slice(&v.to_le_bytes());
     }
     cx.st.write(address, &data);
-    for (name, v) in [("main_volume", main), ("effects_volume", sfx), ("music_volume", bgm)] {
+    for (name, v) in [("main_volume", main), ("sound_volume", sfx), ("music_volume", bgm)] {
         if let Some(a) = cx.places.get(name) {
             cx.st.write(*a, &d(v));
         }

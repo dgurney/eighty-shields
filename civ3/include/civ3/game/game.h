@@ -128,7 +128,7 @@ struct GameLayout {
 	gaddr<int32_t> per_unit_type_1;    // 0x508, one per PRTO record
 	gaddr<int32_t> per_unit_type_2;    // 0x50c, one per PRTO record
 	gaddr<int32_t> per_tech_2;         // 0x510, one per TECH record
-	uint8_t unknown_514;               // 0x514, 1 from the constructor
+	uint8_t ai_patrol;                 // 0x514, 1 from the constructor; the AI patrols unless the ini has NoAIPatrol
 	uint8_t pad0[0x518 - 0x515];
 };
 static_assert(offsetof(GameLayout, save_nonce) == 0x01c);
@@ -191,7 +191,7 @@ static_assert(offsetof(GameLayout, per_building_4) == 0x504);
 static_assert(offsetof(GameLayout, per_unit_type_1) == 0x508);
 static_assert(offsetof(GameLayout, per_unit_type_2) == 0x50c);
 static_assert(offsetof(GameLayout, per_tech_2) == 0x510);
-static_assert(offsetof(GameLayout, unknown_514) == 0x514);
+static_assert(offsetof(GameLayout, ai_patrol) == 0x514);
 static_assert(sizeof(GameLayout) == 0x518);
 
 struct Game : View<Game, GameLayout> {
@@ -204,7 +204,7 @@ struct Game : View<Game, GameLayout> {
 	            turn_limit, play_time, un_owner, un_voted, un_votes, un_candidates, un_accepted,
 	            is_offline_mp, unknown_33a, record_version, unknown_340, unknown_36c, date, plague,
 	            unknown_4e8, ticks_at_save, per_continent, per_tech_1, per_building_1, per_building_2,
-	            per_building_3, per_building_4, per_unit_type_1, per_unit_type_2, per_tech_2, unknown_514)
+	            per_building_3, per_building_4, per_unit_type_1, per_unit_type_2, per_tech_2, ai_patrol)
 
 	// flags: loading a saved game keeps its random state, where otherwise the
 	// generator is seeded from timeGetTime.

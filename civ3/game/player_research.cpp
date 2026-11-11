@@ -244,7 +244,7 @@ int32_t tech_cost(rc::Cpu& c, Player p, int32_t t, bool full) {
 		const int32_t share = (std::popcount(uint32_t{the_game(c).player_bits()}) * 7 - 7) / 4;
 		base = quotient(c, times(minus(share, knowers), raw), share, "player_tech_cost");
 	}
-	const int32_t size = Field<int32_t>(c.mem, globals::map_world_size);
+	const int32_t size = the_map(c).world().world_size();
 	const int32_t rate = Ptr<biq::WorldSize>(c.mem, globals::scenario_world_sizes)[u32(size)].tech_rate();
 	int32_t factor = game_difficulty(c).cost_factor();
 	if (factor > most_factor) factor = most_factor;

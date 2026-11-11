@@ -781,7 +781,7 @@ int32_t step(rc::Cpu& c, Unit u, int32_t direction, bool fast, uint32_t unused, 
 	(void)unused;
 	constexpr uint32_t depth = 0x48;
 	const uint32_t dx = c.esp - 0x10, dy = dx + 4;
-	if (fast && !the_game(c).unknown_514()) return 0;
+	if (fast && !the_game(c).ai_patrol()) return 0;
 	if (multiplayer(c, depth) && u.unknown_22c() != 0) return 10;
 	if (type_or_army_has(c, depth, u, immobile) || direction == 0) return 1;
 	const int32_t x = u.x(), y = u.y();

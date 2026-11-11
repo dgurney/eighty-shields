@@ -725,7 +725,7 @@ pub fn espionage_world(cx: &mut Cx, k: i64, player: i64) -> R<i64> {
     let any = cx.rng.getrandbits(32) & cx.rng.choice(&[0, 0xF, M32]);
     let humans = any | if cx.rng.random() < 0.6 { 1 << k } else { 0 };
     cx.st.write32(cx.places["game"] + GAME_HUMAN_PLAYERS, humans);
-    if let Some(&at) = cx.places.get("map_world_size") {
+    if let Some(at) = cx.places.get("map").map(|m| m + 0x34) {
         let v = cx.rng.randrange_to(WSIZES);
         cx.st.write32(at, v);
     }

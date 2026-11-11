@@ -227,7 +227,7 @@ CIV3_THISCALL(sprite_create8, 2) {
 	call_method(c,civ3_sprite_release,s.addr);
 	s.jgl_sprite()=call_virtual(c,jgl(c),0x80,{s.addr ? s.addr+4 : 0,1});
 	call_virtual(c,s.jgl_sprite(),0x18,{0xff});
-	const uint32_t result=call_virtual(c,s.jgl_sprite(),4,{0,w,h,8,1,rc::rd32(c.mem,civ3::globals::sprite_default_colors)});
+	const uint32_t result=call_virtual(c,s.jgl_sprite(),4,{0,w,h,8,1,rc::rd32(c.mem,civ3::globals::palette_primary_jgl_palette)});
 	if (!result) dimensions(s,w,h);
 	return result;
 }
@@ -237,7 +237,7 @@ CIV3_THISCALL(sprite_create_screen, 2) {
 	s.jgl_sprite()=call_virtual(c,jgl(c),0x80,{s.addr ? s.addr+4 : 0,1});
 	call_virtual(c,s.jgl_sprite(),0x18,{0xff});
 	const uint32_t fmt=civ3::call(c,civ3_screen_pixel_format);
-	const uint32_t result=call_virtual(c,s.jgl_sprite(),4,{0,w,h,rc::rd32(c.mem,fmt),1,rc::rd32(c.mem,civ3::globals::sprite_default_colors)});
+	const uint32_t result=call_virtual(c,s.jgl_sprite(),4,{0,w,h,rc::rd32(c.mem,fmt),1,rc::rd32(c.mem,civ3::globals::palette_primary_jgl_palette)});
 	// This variant reverses the success test of create8 in the original.
 	if (result) dimensions(s,w,h);
 	return 0;

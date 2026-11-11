@@ -1827,7 +1827,7 @@ lo = -2147483648
 hi = 2147483647
 why = "the setup's world size (game.h, \"WorldSize\"), which the preferences' setup reads as the file has it (civ3/game/prefs.cpp, read_key: a number key, text_read_number, no bound); main_menu_new_game clamps it only where it uses it (civ3/ui/front_end.cpp)"
 
-["g:map_world_size"]
+["g:map+0x34"]
 lo = -2147483648
 hi = 2147483647
 why = "the map's world size, which the scenario's WCHR record gives as the file has it: the record's reader (0x005eb1e0) freads it, its last dword (map+0x34), with no bound; the setup screen's path clamps it to 0..4 (civ3/ui/front_end.cpp)"
@@ -3460,7 +3460,7 @@ lo = -2147483648
 hi = 2147483647
 why = "surface_draw_text's result for the last line the left-aligned wraps drew (0x005ff6e0, 0x005ff7e9, its only writers): the x after the text, of an x the callers compute unchecked (kind:drawing-coordinate)"
 
-["g:text_wrap_state"]
+["g:text_flow_used"]
 lo = 0
 hi = 2147483647
 why = "the widths a wrap has taken since its start: set to 0 (0x005fe14a, 0x005ff631, 0x00516226 and the other resets) and only increased by the widths font_wrap_text and the flows take (0x0062b875, 0x0062b8c2, 0x0062b8f6, 0x005ffb9e, 0x005ffcb7), jgl's text widths, which are not negative; no clamp above"

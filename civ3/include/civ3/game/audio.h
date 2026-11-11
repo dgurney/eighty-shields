@@ -110,7 +110,7 @@ struct AudioPreferencesLayout {
 	uint8_t pad2[4];
 	double main_fraction;
 	double main_volume;
-	double effects_volume;
+	double sound_volume;
 	double music_volume;
 };
 static_assert(offsetof(AudioPreferencesLayout, accepted) == 0xec61);
@@ -119,7 +119,7 @@ static_assert(sizeof(AudioPreferencesLayout) == 0x15cb0);
 struct AudioPreferences : View<AudioPreferences, AudioPreferencesLayout> {
 	using View::View;
 	CIV3_FIELDS(all, effects, music, old_effects, old_music, accepted, saved_effects_volume,
-	            saved_music_volume, saved_main_volume, animation_speed, main_fraction, main_volume, effects_volume, music_volume)
+	            saved_music_volume, saved_main_volume, animation_speed, main_fraction, main_volume, sound_volume, music_volume)
 	PreferenceCheckBox all_box() const { return PreferenceCheckBox(mem, addr + 0xd8a0); }
 	PreferenceCheckBox effects_box() const { return PreferenceCheckBox(mem, addr + 0xe5c8); }
 	PreferenceCheckBox music_box() const { return PreferenceCheckBox(mem, addr + 0xdf34); }

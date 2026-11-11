@@ -197,7 +197,7 @@ CIV3_THISCALL(surface_wrap, 4) {
 	if (!text) return 0;
 	surface.lines() = 0;
 	surface.pending_indent() = surface.indent();
-	rc::wr32(c.mem, civ3::globals::text_wrap_state, 0);
+	rc::wr32(c.mem, civ3::globals::text_flow_used, 0);
 	uint32_t written = 0, height = 0;
 	const uint32_t available = c.esp + 8;
 	for (;;) {
@@ -208,7 +208,7 @@ CIV3_THISCALL(surface_wrap, 4) {
 		rc::wr32(c.mem, available, static_cast<uint32_t>(width));
 		const uint32_t count = static_cast<uint32_t>(std::strlen(reinterpret_cast<const char*>(c.mem + text)));
 		text = call_method(c, civ3_surface_wrap_text, surface.addr, {text, available, count});
-		rc::wr32(c.mem, civ3::globals::text_wrap_state, 0);
+		rc::wr32(c.mem, civ3::globals::text_flow_used, 0);
 		height += call_method(c, civ3_surface_line_height, surface.addr);
 		surface.lines() += 1;
 		if (surface.pending_indent()) {

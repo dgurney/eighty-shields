@@ -663,7 +663,7 @@ void game_loop(rc::Cpu& c, int32_t mode) {
 		method_at(c, depth, civ3_history_book_start, globals::history_book);
 		if (!multiplayer(c, depth)) {
 			const Map map = the_map(c);
-			const int32_t t = Field<int32_t>(c.mem, globals::map_start_tiles + 4 * u32(screen_player(c))) & 0xFFFF;
+			const int32_t t = Field<int32_t>(c.mem, globals::map_start_locations + 4 * u32(screen_player(c))) & 0xFFFF;
 			const int32_t half = map.width() >> 1;
 			const int32_t y = quotient(c, t, half, "game_loop");
 			const int32_t x = (y & 1) + (t % half) * 2;

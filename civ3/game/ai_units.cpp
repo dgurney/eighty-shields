@@ -1314,7 +1314,7 @@ void ai_barbarian(Cpu& c, Unit u) {
 		}
 		if (score > best && path(x, y, 0x81u, gaddr<int32_t>(0u)) > 0) best = score, bx = x, by = y;
 	}
-	if (inside(bx, by) && the_game(c).unknown_514() && ((u32(u.id()) ^ ~u32(the_game(c).turn())) & 1)) {
+	if (inside(bx, by) && the_game(c).ai_patrol() && ((u32(u.id()) ^ ~u32(the_game(c).turn())) & 1)) {
 		direction = path(bx, by, 0x81u, gaddr<int32_t>(0u));
 		if (direction > 0) return go(direction, 1);
 	}
@@ -1554,7 +1554,7 @@ void ai_army(Cpu& c, Unit u) {
 		if (score > best && path(x, y, 0x81u, gaddr<int32_t>(0u)) > 0) best = score, bx = x, by = y;
 	}
 	if (inside(bx, by)) {
-		if (!the_game(c).unknown_514() || !((u32(u.id()) ^ ~u32(the_game(c).turn())) & 1)) return fortify(c, u, depth);
+		if (!the_game(c).ai_patrol() || !((u32(u.id()) ^ ~u32(the_game(c).turn())) & 1)) return fortify(c, u, depth);
 		direction = path(bx, by, 0x81u, gaddr<int32_t>(0u));
 		if (direction > 0) {
 			method_at(c, depth, civ3_unit_set_escortee, u.addr, {~0u});
@@ -2209,7 +2209,7 @@ void ai_offence(Cpu& c, Unit u) {
 		if (score > best && path(x, y, 0x81u, gaddr<int32_t>(0u)) > 0) best = score, bx = x, by = y;
 	}
 	if (inside(bx, by)) {
-		if (!the_game(c).unknown_514() || !((u32(u.id()) ^ ~u32(the_game(c).turn())) & 1)) return fortify(c, u, depth);
+		if (!the_game(c).ai_patrol() || !((u32(u.id()) ^ ~u32(the_game(c).turn())) & 1)) return fortify(c, u, depth);
 		direction = path(bx, by, 0x81u, gaddr<int32_t>(0u));
 		if (direction > 0) {
 			method_at(c, depth, civ3_unit_set_escortee, u.addr, {~0u});

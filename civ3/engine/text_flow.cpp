@@ -58,14 +58,14 @@ enum class Alignment { left, centred, right };
 // calls go.
 uint32_t wrapped(rc::Cpu& c, Surface surface, uint32_t text, int32_t x, int32_t y, int32_t width,
                  Alignment alignment, uint32_t available, uint32_t depth, uint32_t lines = 0, uint32_t count_out = 0) {
-	rc::wr32(c.mem, civ3::globals::text_wrap_state, 0);
+	rc::wr32(c.mem, civ3::globals::text_flow_used, 0);
 	surface.lines() = 0;
 	if (alignment != Alignment::centred) surface.pending_indent() = surface.indent();
 	uint32_t written = 0;
 	for (;;) {
 		if (lines) rc::wr32(c.mem, lines + 4 * written++, text);
 		rc::wr32(c.mem, available, static_cast<uint32_t>(width));
-		rc::wr32(c.mem, civ3::globals::text_wrap_state, 0);
+		rc::wr32(c.mem, civ3::globals::text_flow_used, 0);
 		const uint32_t next =
 			method_at(c, depth, civ3_surface_wrap_text, surface.addr, {text, available, length(c, text)});
 		const uint32_t count = next ? next - text : length(c, text);
@@ -173,7 +173,7 @@ CIV3_THISCALL(surface_draw_wrapped_right, 4) {
 
 // The paragraph cursor (text_flow, 0x00cab2b4): a measure of how tall
 // paragraphs wrapped to a width are, or their drawing, appended a piece at a
-// time; its `used` is the wrap's cumulative width (text_wrap_state).
+// time; its `used` is the wrap's cumulative width (text_flow_used).
 
 // begin_measure(text, width): the measure started, the text appended.
 CIV3_THISCALL(surface_begin_text_measure, 2) {

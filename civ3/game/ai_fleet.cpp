@@ -1061,7 +1061,7 @@ void ai_naval_missile(Cpu& c, Unit u) {
 			if (draw > best) best = draw, tx = x, ty = y;
 		}
 		if (!inside(map, tx, ty)) return wait();
-		if (!the_game(c).unknown_514() || !((u32(u.id()) ^ ~u32(the_game(c).turn())) & 1)) return stay();
+		if (!the_game(c).ai_patrol() || !((u32(u.id()) ^ ~u32(the_game(c).turn())) & 1)) return stay();
 		const int32_t d = direct_at<trade_net::set_unit_path>(c, depth, civ3::TradeNet(c, globals::trade_net), u.x(), u.y(), tx, ty,
 		                                                      u, u.owner(), 0x81u, gaddr<int32_t>(0u));
 		if (d <= 0) return wait();
@@ -1532,7 +1532,7 @@ void ai_naval_power(Cpu& c, Unit u) {
 		if (draw > best && path(x, y, 0x81u, gaddr<int32_t>(0u)) > 0) best = draw, tx = x, ty = y;
 	}
 	if (inside(map, tx, ty)) {
-		if (!the_game(c).unknown_514() || !((u32(u.id()) ^ ~u32(the_game(c).turn())) & 1)) return fortify();
+		if (!the_game(c).ai_patrol() || !((u32(u.id()) ^ ~u32(the_game(c).turn())) & 1)) return fortify();
 		if (const int32_t d = path(tx, ty, 0x81u, gaddr<int32_t>(0u)); d > 0) {
 			method_at(c, depth, civ3_unit_set_escortee, u.addr, {~0u});
 			virtual_at(c, depth, u.addr, Unit::step, {u32(d), 1});

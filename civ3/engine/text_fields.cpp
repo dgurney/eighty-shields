@@ -195,12 +195,12 @@ CIV3_CDECL(text_reader_global_destruct) {
 // reader's buffers (text_reader+0x214, +0x218), which its static
 // constructor allocated before.
 CIV3_CDECL(prefs_value_init) {
-	const uint32_t v = rc::rd32(c.mem, civ3::globals::prefs_value_initial);
+	const uint32_t v = rc::rd32(c.mem, civ3::globals::text_reader_line);
 	rc::wr32(c.mem, civ3::globals::prefs_value, v);
 	return v;
 }
 CIV3_CDECL(prefs_value2_init) {
-	const uint32_t v = rc::rd32(c.mem, civ3::globals::prefs_value2_initial);
+	const uint32_t v = rc::rd32(c.mem, civ3::globals::text_reader_field);
 	rc::wr32(c.mem, civ3::globals::prefs_value2, v);
 	return v;
 }

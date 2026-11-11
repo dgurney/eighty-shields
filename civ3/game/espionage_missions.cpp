@@ -325,7 +325,7 @@ int32_t cost(rc::Cpu& c, Espionage e, int32_t m, int32_t id) {
 	case mission::investigate_city: base = times(record(c, m).base_cost(), size); break;
 	case mission::steal_tech: {
 		const auto sizes = Ptr<biq::WorldSize>(c.mem, globals::scenario_world_sizes);
-		const int32_t rate = sizes[u32(Field<int32_t>(c.mem, globals::map_world_size))].tech_rate();
+		const int32_t rate = sizes[u32(the_map(c).world().world_size())].tech_rate();
 		base = times(times(of<int32_t>(c, globals::players_unknown_1a0, city.owner()), rate), record(c, m).base_cost()) / 100;
 		break;
 	}

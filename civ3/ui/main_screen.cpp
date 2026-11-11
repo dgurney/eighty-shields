@@ -1647,7 +1647,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 			method_at(c, depth, civ3_main_screen_m_key, self.addr);
 			return 1;
 		}
-		rc::wr32(c.mem, globals::unknown_009ea07c, rc::rd32(c.mem, globals::unknown_00a7543c));
+		rc::wr32(c.mem, globals::unknown_009ea07c, rc::rd32(c.mem, globals::clean_map));
 		if (debug(1)) game.debug_bits() &= ~1u;
 		else game.debug_bits() |= 1;
 		refresh(self.addr);
