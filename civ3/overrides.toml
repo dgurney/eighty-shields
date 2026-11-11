@@ -1230,6 +1230,102 @@ str_bad_city_name = { address = 0x00729270, size = 12 }
 str_confirm_abandon_city = { address = 0x00729560, size = 21 }
 str_mp_abandon_city_timer = { address = 0x00729548, size = 22 }
 aerial_view = { address = 0x0073e090 }
+# Its vtables, as its constructor installs them (0x00406eb8): the window's
+# 92 slots and its surface's 5.
+aerial_view_vtable = { address = 0x00665538, size = 0x170 }
+aerial_view_surface_vtable = { address = 0x00665520, size = 0x14 }
+# The Civilopedia keys of the original game's buildings that its art takes
+# (aerial_view_art_key), BLDG_Empty first, then from the Commercial Dock's
+# back to the Palace's; and its backgrounds' paths, of 0x24 bytes each, by
+# terrain from plains to grassland, each small, medium and large
+# (aerial_view_load_background).
+aerial_view_art_keys = { address = 0x00680840, size = 0x52c }
+aerial_view_background_paths = { address = 0x00680e10, size = 0x1b0 }
+# The City View's tables (civ3/include/civ3/ui/aerial_view_parts.h): the
+# layouts' lots by size, row and column; the pass of each lot; the
+# corners' places on the screen; and the shapes of the buildings' art.
+aerial_view_lots = { address = 0x00683150, size = 0xa5c }
+aerial_view_lot_layers = { address = 0x00682dd8, size = 0x374 }
+aerial_view_corner_x = { address = 0x00682280, size = 0x3f0 }
+aerial_view_corner_y = { address = 0x00682670, size = 0x3f0 }
+aerial_view_art_shapes = { address = 0x00683bb0, size = 0x13c }
+# Its sounds of the mouse over a building or wonder, and its debugger's
+# line for a building without its picture.
+str_mouseoverwonder = { address = 0x00682258, size = 16 }
+str_mouseoverbuilding = { address = 0x00682268, size = 18 }
+str_building_failed_to_draw = { address = 0x0068223c, size = 25 }
+# The paths of its art that it resolves as they are.
+str_city_view_roads_mod = { address = 0x00680fc0, size = 42 }
+str_city_view_roads_ind = { address = 0x00680fec, size = 42 }
+str_city_view_roads_ren = { address = 0x00681018, size = 42 }
+str_city_view_roads_anc = { address = 0x00681044, size = 42 }
+str_city_view_ruins_sh = { address = 0x00681070, size = 41 }
+str_city_view_ruins = { address = 0x0068109c, size = 38 }
+str_city_view_won_ages4_sh = { address = 0x006810c4, size = 41 }
+str_city_view_won_ages4 = { address = 0x006810f0, size = 38 }
+str_city_view_imp_ages4_sh = { address = 0x00681118, size = 41 }
+str_city_view_imp_ages4 = { address = 0x00681144, size = 38 }
+str_city_view_won_ages3_sh = { address = 0x0068116c, size = 41 }
+str_city_view_won_ages3 = { address = 0x00681198, size = 38 }
+str_city_view_swon_ages2_up_sh = { address = 0x006811c0, size = 45 }
+str_city_view_swon_ages2_up = { address = 0x006811f0, size = 42 }
+str_city_view_swon_ages2_down_sh = { address = 0x0068121c, size = 47 }
+str_city_view_swon_ages2_down = { address = 0x0068124c, size = 44 }
+str_city_view_imp_ages2_up_sh = { address = 0x00681278, size = 44 }
+str_city_view_imp_ages2_up = { address = 0x006812a4, size = 41 }
+str_city_view_won_monuments1_sh = { address = 0x006812d0, size = 46 }
+str_city_view_won_monuments1 = { address = 0x00681300, size = 43 }
+str_city_view_swon_monuments1_sh = { address = 0x0068132c, size = 47 }
+str_city_view_swon_monuments1 = { address = 0x0068135c, size = 44 }
+str_city_view_imp_ages1_sh = { address = 0x00681388, size = 41 }
+str_city_view_imp_ages1 = { address = 0x006813b4, size = 38 }
+str_city_view_x_civildefence_shadow = { address = 0x006813dc, size = 50 }
+str_city_view_x_civildefence = { address = 0x00681410, size = 43 }
+str_city_view_x_stockexchange_shadow = { address = 0x0068143c, size = 51 }
+str_city_view_x_stockexchange = { address = 0x00681470, size = 44 }
+str_city_view_x_commdock_shadow = { address = 0x0068149c, size = 46 }
+str_city_view_x_commdock = { address = 0x006814cc, size = 39 }
+str_city_view_x_internet_shadow = { address = 0x006814f4, size = 46 }
+str_city_view_x_internet = { address = 0x00681524, size = 39 }
+str_city_view_won_cultures4_sh = { address = 0x00681708, size = 45 }
+str_city_view_won_cultures4 = { address = 0x00681738, size = 42 }
+str_city_view_swon_cultures4_sh = { address = 0x00681764, size = 46 }
+str_city_view_swon_cultures4 = { address = 0x00681794, size = 43 }
+str_city_view_imp_palace_cave_sh = { address = 0x006817c0, size = 47 }
+str_city_view_imp_palace_cave = { address = 0x006817f0, size = 44 }
+str_city_view_won_cultures2_down_sh = { address = 0x00681844, size = 50 }
+str_city_view_won_cultures2_down = { address = 0x00681878, size = 47 }
+str_city_view_won_cultures2_up_sh = { address = 0x006818a8, size = 48 }
+str_city_view_won_cultures2_up = { address = 0x006818d8, size = 45 }
+str_city_view_won_cultures1_sh = { address = 0x00681908, size = 45 }
+str_city_view_won_cultures1 = { address = 0x00681938, size = 42 }
+str_city_view_imp_cultures1_sh = { address = 0x00681964, size = 45 }
+str_city_view_imp_cultures1 = { address = 0x00681994, size = 42 }
+str_city_view_wall0_fort_sh = { address = 0x006819c0, size = 43 }
+str_city_view_wall0_noharb_sh = { address = 0x006819ec, size = 45 }
+str_city_view_wall0_nofort_sh = { address = 0x00681a1c, size = 45 }
+str_city_view_wall0sml_sh = { address = 0x00681a4c, size = 41 }
+str_city_view_wall0smlold_sh = { address = 0x00681a78, size = 44 }
+str_city_view_swon_sdi_sh = { address = 0x00681aa4, size = 40 }
+str_city_view_swon_sdi = { address = 0x00681acc, size = 37 }
+str_city_view_won_lhalex_sh = { address = 0x00681af4, size = 42 }
+str_city_view_won_lhalex = { address = 0x00681b20, size = 39 }
+str_city_view_imp_offshore_sh = { address = 0x00681b48, size = 44 }
+str_city_view_imp_offshore = { address = 0x00681b74, size = 41 }
+str_city_view_won_solarsys_sh = { address = 0x00681ca4, size = 44 }
+str_city_view_won_tradingco_sh = { address = 0x00681cf8, size = 45 }
+str_city_view_won_colossus_sh = { address = 0x00681d50, size = 44 }
+str_city_view_won_gardens_sh = { address = 0x00681da4, size = 43 }
+str_city_view_won_pyramid_sh = { address = 0x00681df8, size = 43 }
+str_city_view_won_oracle_sh = { address = 0x00681e4c, size = 42 }
+str_city_view_won_dam_sh = { address = 0x00681e9c, size = 39 }
+str_city_view_won_apollo_sh = { address = 0x00681ee8, size = 42 }
+str_city_view_swon_pentagon_sh = { address = 0x00681f38, size = 45 }
+str_city_view_imp_plantnuke_sh = { address = 0x00682038, size = 45 }
+str_city_view_imp_planthydro_sh = { address = 0x00682090, size = 46 }
+str_city_view_imp_plantsolar_sh = { address = 0x006820e8, size = 46 }
+str_city_view_imp_aqueduct_mod_sh = { address = 0x00682140, size = 48 }
+str_city_view_imp_aqueduct_anc_sh = { address = 0x0068219c, size = 48 }
 governor = { address = 0x00a95910, size = 0x943d8, container = { type = "civ3::GovernorLayout", header = "civ3/ui/governor.h", prefix = "governor_" } }
 governor_city = { address = 0x00a96544 }
 # The governor's dialog's: its background, which it reads and lets go, and
@@ -5218,10 +5314,6 @@ recompiled = true
 
 [main_screen_fortify_all]
 address = 0x004ea710
-recompiled = true
-
-[aerial_view_open]
-address = 0x00407800
 recompiled = true
 
 [main_screen_disorder_report]
@@ -14768,15 +14860,11 @@ returns = "none"
 level = "native"
 
 # What they call that stays recompiled: the renderer's slot 0x114, which
-# sets its colours and its map; the aerial view's release of its art; and
-# the flavours' reset to their defaults (FLAV's, which the loader calls too).
+# sets its colours and its map; and the flavours' reset to their defaults
+# (FLAV's, which the loader calls too).
 
 [map_renderer_set_map]
 address = 0x005f44b0
-recompiled = true
-
-[aerial_view_release]
-address = 0x00415ed0
 recompiled = true
 
 [flavors_reset]
@@ -19569,7 +19657,8 @@ returns = "none"
 level = "readable"
 
 # The stage of a player's palace (0 to 3, by the places built), which only
-# the City View asks (civ3/game/palace.cpp).
+# the City View asks, calling it directly (civ3/game/palace.cpp,
+# civ3/ui/aerial_view_art.cpp's owner_palace_stage).
 [palace_stage]
 address = 0x0057d6c0
 args = ["ecx=palace"]
@@ -24016,8 +24105,8 @@ level = "native"
 # What they call that stays recompiled: the start-up's initialisation
 # (hand-written in its own file), the map's renderer's constructor and
 # destructor, the map's base's destructor, the map emptied of its tiles,
-# resource counts and landmasses, the aerial view's art freed, and the
-# destructor of an entry of the improvements' art.
+# resource counts and landmasses, and the destructor of an entry of the
+# improvements' art.
 [map_renderer_construct]
 address = 0x004c2980
 recompiled = true
@@ -24032,10 +24121,6 @@ recompiled = true
 
 [map_free]
 address = 0x005d8a70
-recompiled = true
-
-[aerial_view_free_art]
-address = 0x00407a70
 recompiled = true
 
 # WinMain (civ3/game/win_main.cpp), which the C runtime's start-up calls
@@ -28027,3 +28112,353 @@ level = "readable"
 [gamespy_connecting_nick_error]
 address = 0x0053a580
 recompiled = true
+
+# The City View (civ3/ui/aerial_view.cpp, aerial_view_art.cpp and
+# aerial_view_draw.cpp): the global view's window and methods, its art and
+# its drawing.
+[aerial_view_delete]
+address = 0x00406ee0
+args = ["ecx=aerial-view", "only-of:0,1"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "eax"
+level = "native"
+
+[aerial_view_delete_from_surface]
+address = 0x00416090
+args = ["ecx=aerial-view-surface", "only-of:0,1"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "eax"
+level = "native"
+
+[aerial_view_art_of]
+address = 0x004073e0
+args = ["ecx=aerial-view", "aerial-building"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "eax"
+level = "native"
+
+[aerial_view_claim_art]
+address = 0x004074b0
+args = ["ecx=aerial-view", "aerial-building", "aerial-art"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "al"
+level = "native"
+
+[aerial_view_has_art]
+address = 0x004076b0
+args = ["ecx=aerial-view", "aerial-art"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "al"
+level = "native"
+
+[aerial_view_open]
+address = 0x00407800
+args = ["ecx=aerial-view", "aerial-city-or-null"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+[aerial_view_load_terrain]
+address = 0x00407c30
+args = ["ecx=aerial-view"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+[aerial_view_draw_terrain]
+address = 0x00408400
+args = ["ecx=aerial-view", "aerial-terrain", "aerial-water"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+[aerial_view_load_roads]
+address = 0x00408a70
+args = ["ecx=aerial-view"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+[aerial_view_load_buildings]
+address = 0x00408ee0
+args = ["ecx=aerial-view"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+[aerial_view_load_cultures]
+address = 0x0040cfd0
+args = ["ecx=aerial-view"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+[aerial_view_load_walls]
+address = 0x0040e830
+args = ["ecx=aerial-view"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+[aerial_view_load_harbor_towers]
+address = 0x0040efb0
+args = ["ecx=aerial-view"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+[aerial_view_load_wonders]
+address = 0x0040f7e0
+args = ["ecx=aerial-view"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+[aerial_view_paint]
+address = 0x00411610
+args = ["ecx=aerial-view"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+[aerial_view_draw_water]
+address = 0x00411720
+args = ["ecx=aerial-view"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+[aerial_view_draw_city]
+address = 0x004117d0
+args = ["ecx=aerial-view"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+[aerial_view_draw_walls_behind]
+address = 0x004123d0
+args = ["ecx=aerial-view"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+[aerial_view_draw_walls_front]
+address = 0x00412600
+args = ["ecx=aerial-view"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+[aerial_view_draw_landmark]
+address = 0x00412860
+args = ["ecx=aerial-view", "aerial-art"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+[aerial_view_pcx_read]
+address = 0x00412c00
+args = ["ecx=aerial-surface", "aerial-path", "only-of:0", "only-of:0x100", "only-of:1"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "eax"
+level = "native"
+
+[aerial_view_draw_houses]
+address = 0x00412c20
+args = ["ecx=aerial-view", "aerial-row", "aerial-column", "aerial-shape", "aerial-chance", "aerial-roads"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+[aerial_view_draw_roads]
+address = 0x00413410
+args = ["ecx=aerial-view"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+[aerial_view_plan_roads]
+address = 0x00413620
+args = ["ecx=aerial-view"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+[aerial_view_road_to]
+address = 0x004139a0
+args = ["ecx=aerial-view", "aerial-shape", "aerial-row", "aerial-column"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+[aerial_view_draw_lot]
+address = 0x00414950
+args = ["ecx=aerial-view", "aerial-row", "aerial-column", "aerial-what", "only-of:0"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+[aerial_view_left_down]
+address = 0x00414f30
+args = ["ecx=aerial-view", "aerial-x", "aerial-y"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+[aerial_view_command]
+address = 0x00415010
+args = ["ecx=aerial-view", "only-of:-2,-1,2"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+[aerial_view_nearest_road]
+address = 0x00415040
+args = ["ecx=aerial-view", "aerial-row", "aerial-column", "aerial-out", "aerial-out"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+[aerial_view_route]
+address = 0x00415120
+args = ["ecx=aerial-view", "aerial-corner-row", "aerial-corner-column", "aerial-road-row", "aerial-road-column", "only-of:-1", "only-of:-1", "only-of:0", "only-of:0"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "eax"
+level = "native"
+
+[aerial_view_mouse_move]
+address = 0x00415430
+args = ["ecx=aerial-view", "aerial-x", "aerial-y"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+[aerial_view_right_down]
+address = 0x00415680
+args = ["ecx=aerial-view", "aerial-x", "aerial-y"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+[aerial_view_key]
+address = 0x00415750
+args = ["ecx=aerial-view", "key-char", "key-code"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "eax"
+level = "native"
+
+[aerial_view_read_site]
+address = 0x004157a0
+args = ["ecx=aerial-view", "aerial-city", "only-of:1"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "al"
+level = "native"
+
+[aerial_view_set_city]
+address = 0x00415b80
+args = ["ecx=aerial-view", "aerial-city"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+[aerial_view_lot_drawn]
+address = 0x00415c10
+args = ["ecx=aerial-view", "aerial-row", "aerial-column", "aerial-chance"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "al"
+precision = [24, 53, 64]
+level = "native"
+
+[aerial_view_resolve]
+address = 0x004160b0
+args = ["ecx=aerial-scenario", "aerial-art-name", "only-of:0"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "eax"
+level = "native"
+
+# The global view's static constructor, in the C runtime's table of
+# initialisers (0x00680008), and the destructor it gives atexit; its
+# constructor, on the static storage's zeros, and destructor.
+[aerial_view_static_init]
+address = 0x00406df0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+level = "readable"
+
+[aerial_view_static_destruct]
+address = 0x00406e10
+args = []
+globals = { aerial_view = "aerial-view-global", map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "readable"
+
+[aerial_view_construct]
+address = 0x00406e20
+args = ["ecx=zeros:0x2954"]
+returns = "eax"
+level = "native"
+
+[aerial_view_destruct]
+address = 0x00406f00
+args = ["ecx=aerial-view"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+# Its art's lookups: the building of an art, an art's key, the building of
+# a key, and whether the city has a building.
+[aerial_view_building_of]
+address = 0x00407000
+args = ["ecx=aerial-view", "aerial-art"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "eax"
+level = "native"
+
+[aerial_view_art_key]
+address = 0x00407070
+args = ["aerial-art-each"]
+returns = "eax"
+level = "native"
+
+[aerial_view_building_of_key]
+address = 0x00407460
+args = ["aerial-key", "aerial-key-art"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "eax"
+level = "native"
+
+[aerial_view_city_has]
+address = 0x004075c0
+args = ["ecx=aerial-view", "aerial-building"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "al"
+level = "native"
+
+# Its art freed and released, its background and its plan's size.
+[aerial_view_free_art]
+address = 0x00407a70
+args = ["ecx=aerial-view"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+[aerial_view_release]
+address = 0x00415ed0
+args = ["ecx=aerial-view"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+[aerial_view_load_background]
+address = 0x00408600
+args = ["ecx=aerial-view", "only-of:0,1,2,3", "only-of:0"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "eax"
+level = "native"
+
+[aerial_view_choose_layout]
+address = 0x00415cf0
+args = ["ecx=aerial-view"]
+globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"

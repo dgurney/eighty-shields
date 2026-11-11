@@ -7,6 +7,7 @@
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/advisor_text.h"
 #include "civ3/ui/advisors_form.h"
+#include "civ3/ui/aerial_view.h"
 #include "civ3/ui/regions.h"
 #include "civ3/ui/scroll_bar.h"
 
@@ -15,7 +16,6 @@
 CIV3_HAND_WRITTEN(advisor_click);
 CIV3_HAND_WRITTEN(advisor_mouse_move);
 CIV3_HAND_WRITTEN(advisor_draw);
-CIV3_RECOMPILED(aerial_view_open);
 CIV3_RECOMPILED(building_text_kind);
 CIV3_RECOMPILED(city_zoom_to);
 CIV3_RECOMPILED(civilopedia_link);
@@ -259,7 +259,7 @@ void culture_advisor_command(rc::Cpu& c, Form self, int32_t id) {
 	const uint32_t city = city_at(c, slot(c, self, selected));
 	call_virtual(c, self.addr, slot_hide);
 	call(c, civ3_play_sound_effect, {7});
-	call_method(c, civ3_aerial_view_open, globals::aerial_view, {city});
+	direct<aerial_view_open>(c, AerialView(c, globals::aerial_view), gaddr<City>(city));
 	call_method(c, civ3_window_open, globals::advisors, {0});
 	call_method(c, civ3_window_open, self.addr, {0});
 }

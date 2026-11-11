@@ -28,6 +28,7 @@
 #include "civ3/game/prefs.h"
 #include "civ3/game/start_up.h"
 #include "civ3/override.h"
+#include "civ3/ui/aerial_view.h"
 
 CIV3_HAND_WRITTEN(atexit);
 CIV3_HAND_WRITTEN(clamp_int);
@@ -51,7 +52,6 @@ CIV3_RECOMPILED(map_renderer_destruct);
 CIV3_RECOMPILED(map_base_destruct);
 CIV3_RECOMPILED(map_free);
 CIV3_RECOMPILED(civilopedia_clear);
-CIV3_RECOMPILED(aerial_view_free_art);
 
 namespace {
 
@@ -306,7 +306,7 @@ void civ3::scenario::run(Cpu& c, Scenario s, int32_t width, int32_t height, int3
 	civ3::call_method(c, civ3_civilopedia_clear, globals::civilopedia);
 	civ3::call(c, civ3_text_labels_free);
 	civ3::call_method(c, civ3_string_pool_clear, globals::text_buffer);
-	civ3::call_method(c, civ3_aerial_view_free_art, globals::aerial_view);
+	direct<ui::aerial_view_free_art>(c, civ3::AerialView(c, globals::aerial_view));
 	civ3::call(c, civ3_engine_zero);
 	direct<ui::interface_art_free>(c);
 	direct<ui::improvement_art_free>(c);

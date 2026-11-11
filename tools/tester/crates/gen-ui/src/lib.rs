@@ -2,6 +2,7 @@
 //! screens, the front end, the map's view and the file browser.
 
 pub mod advisor_form;
+pub mod aerial_view;
 pub mod advisor_inputs;
 pub mod advisor_spaceship;
 pub mod advisor_wonders;
@@ -64,5 +65,6 @@ pub fn modules() -> Vec<Module> {
         interface_art::module(),
         file_browser::module(),
         start_up::module(),
+        aerial_view::module(),
     ]
 }

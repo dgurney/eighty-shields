@@ -4058,3 +4058,46 @@ why = "a city's id: the dialog's OK passes governor_city, which its writers set 
 lo = 1
 hi = 31
 why = "a player: the dialog's OK passes screen_player, and the network game's host a message's (0x0046fe54, [ebx+0x34]) unchecked, the sending client's screen player, any player a person plays (1 to 31: the barbarians, 0, are no one's)"
+
+# The City View (#318): its functions' inputs, which its golden sessions
+# record now that its functions are hand-written.
+
+["kind:aerial-x"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (aerial_view_mouse_move, _left_down and _right_down are the view's slots 0x6c, 0x74 and 0x80 of aerial_view_vtable, 0x00665538, called only through it)"
+
+["kind:aerial-y"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (aerial_view_mouse_move, _left_down and _right_down are the view's slots 0x6c, 0x74 and 0x80 of aerial_view_vtable, 0x00665538, called only through it)"
+
+["aerial_view_route:s0"]
+lo = -1
+hi = 14
+why = "a corner's row of the roads' grid (14 rows), or one past it: the route calls itself (0x00415120's own calls) a row up or down from a corner of the grid, and refuses -1 and 14 before it reads the grid"
+
+["aerial_view_route:s1"]
+lo = -1
+hi = 18
+why = "a corner's column of the roads' grid (18 columns), or one past it: the route calls itself (0x00415120's own calls) a column left or right from a corner of the grid, and refuses -1 and 18 before it reads the grid"
+
+["aerial_view_draw_houses:s3"]
+lo = 0
+hi = 1065352704
+why = "a lot's chance, a float its callers take from the city's generator (aerial_view_draw_city's at 0x00412046 and 0x00412148, aerial_view_plan_roads' at 0x0041394b): 0x0060ba80's (state >> 16 & 0x7fff) / 32768, 0.0 to 32767/32768, whose bits as an integer run from 0 to 0x3f7ffe00"
+
+["aerial_view_art_key:s0"]
+lo = -11
+hi = 2147483647
+why = "an art: its callers' constants (0 to 0x4d), aerial_view_art_of's search (-0xb to 0x4e), and aerial_view_art_of's building, whose key it asks first (0x004073e0): a lot's (0 to 78) or the Longevity's building that the city's drawing draws on the main road's end, the first of its key (0x00411d23..0x00411d5e), below the BLDG count, which the BLDG reader takes from the file unbounded (scenario|building_count)"
+
+["aerial_view_city_has:s0"]
+lo = 0
+hi = 2147483647
+why = "a building: a lot's (0 to 78), or aerial_view_building_of's of a constant art (0x00407000): an art slot (0 to 0x9d), the first building of the art's key (aerial_view_building_of_key, 0x00407460), below the BLDG count, which the BLDG reader takes from the file unbounded (scenario|building_count), or the art + 0x4f where none has it"
+
+["aerial_view_claim_art:s0"]
+lo = 0
+hi = 2147483647
+why = "the building of the claimed art, which the loaders pass as aerial_view_building_of gives it (0x0040c88e's key search, the claims after 0x00407000, civ3/ui/aerial_view_art.cpp's claim(building_of(art), art)): an art slot (0 to 0x9d), the first building of the art's key, below the BLDG count, which the BLDG reader takes from the file unbounded (scenario|building_count), or the art + 0x4f where none has it"

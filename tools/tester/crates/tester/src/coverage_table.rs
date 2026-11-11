@@ -4,6 +4,11 @@ use super::Unreachable;
 
 pub static EXCEPTIONS: &[Unreachable] = &[
     Unreachable {
+        name: "aerial_view_mouse_move",
+        blocks: &[0x004154A0, 0x004154D0, 0x004154D8, 0x004154F8, 0x004154FF, 0x00415506, 0x0041550B, 0x00415527],
+        reason: "the branch of no building under the mouse (hovered -1): hovered is -1 there only where the hit map's pixel was 255 (0x00415453; the hit map is of 8 bits, aerial_view_open's surface_init at 0x00407875, whose pixels surface_get_pixel gives as 0 to 255), whose test cleared the city cursor already (0x0041547b), so the arrow's two calls after it never find it set; and the sound's choice there is for a building of the scenario's, which -1 is not (0x004154cc)",
+    },
+    Unreachable {
         name: "civilopedia_tech_draw_link",
         blocks: &[
             0x004D2227, 0x004D224E, 0x004D227D, 0x004D22FD, 0x004D2308, 0x004D2359, 0x004D237E, 0x004D2386, 0x004D23B5, 0x004D23CC,

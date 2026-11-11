@@ -14,6 +14,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
+#include "civ3/ui/aerial_view.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/civilopedia_section.h"
 #include "civ3/ui/controls.h"
@@ -25,7 +26,6 @@
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_RECOMPILED(game_has_debug_bit);
 CIV3_HAND_WRITTEN(play_sound_effect);
-CIV3_RECOMPILED(aerial_view_open);
 CIV3_RECOMPILED(main_screen_center_on);
 CIV3_HAND_WRITTEN(tooltip_hide);
 CIV3_RECOMPILED(city_hurry);
@@ -167,7 +167,7 @@ void city_form_button(rc::Cpu& c, CityForm self, int32_t id) {
 	case CityForm::city_view_id:
 		if (Field<uint8_t>(c.mem, globals::game_setup_unknown_1a72)) return;
 		call(c, civ3_play_sound_effect, {7});
-		call_method(c, civ3_aerial_view_open, globals::aerial_view, {self.city()});
+		direct<aerial_view_open>(c, AerialView(c, globals::aerial_view), gaddr<City>(self.city().get()));
 		Field<uint32_t>(c.mem, globals::map_city_shown) = self.city();
 		call_method(c, civ3_main_screen_center_on, globals::main_screen,
 		            {u32(city().x()), u32(city().y() + 2), 0, 1, 0});

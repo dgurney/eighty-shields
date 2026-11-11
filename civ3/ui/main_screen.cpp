@@ -10,6 +10,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
+#include "civ3/ui/aerial_view.h"
 #include "civ3/ui/map_renderer.h"
 #include "civ3/ui/context_menu.h"
 #include "civ3/ui/controls.h"
@@ -165,7 +166,6 @@ CIV3_RECOMPILED(main_screen_wake_all);
 CIV3_RECOMPILED(main_screen_wake_transported);
 CIV3_RECOMPILED(main_screen_fortify_all);
 CIV3_RECOMPILED(mp_send_city_name);
-CIV3_RECOMPILED(aerial_view_open);
 CIV3_RECOMPILED(main_screen_disorder_report);
 CIV3_RECOMPILED(city_hurry);
 CIV3_RECOMPILED(city_can_draft);
@@ -1025,7 +1025,7 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 		}
 		case 7:
 			if (!rc::rd8(c.mem, globals::game_setup_unknown_1a72))
-				method_at(c, depth, civ3_aerial_view_open, globals::aerial_view, {city.addr});
+				direct_at<ui::aerial_view_open>(c, depth, AerialView(c, globals::aerial_view), gaddr<City>(city.addr));
 			break;
 		case 8: method_at(c, depth, civ3_main_screen_disorder_report, self.addr, {city.addr, 0}); break;
 		case 9:

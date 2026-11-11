@@ -17,7 +17,6 @@
 CIV3_HAND_WRITTEN(font_get);
 CIV3_RECOMPILED(scroll_bar_defaults_small);
 CIV3_RECOMPILED(map_renderer_set_map);
-CIV3_RECOMPILED(aerial_view_release);
 CIV3_HAND_WRITTEN(window_create);
 CIV3_HAND_WRITTEN(window_set_host);
 CIV3_HAND_WRITTEN(window_show);
@@ -150,41 +149,42 @@ bool demographics_init(rc::Cpu&, Demographics self) {
 
 void aerial_view_init(rc::Cpu& c, AerialView self) {
 	const int32_t box[4] = {0x3cc, 0xf, 0x3f0, 0x35};
-	for (uint32_t k = 0; k < 4; ++k) self.box()[k] = box[k];
-	for (uint32_t k = 0; k < 0xf; ++k) self.sprites_17c8()[k] = 0;
-	for (uint32_t k = 0; k < 3; ++k) self.sprites_1804()[k] = 0;
+	for (uint32_t k = 0; k < 4; ++k) self.close_box()[k] = box[k];
+	for (uint32_t k = 0; k < 0xf; ++k) self.road_sprites()[k] = 0;
+	for (uint32_t k = 0xf; k < 0x12; ++k) self.road_sprites()[k] = 0;
 	for (uint32_t k = 0; k < 6; ++k) {
-		self.unknown_1d48()[k] = 0;
-		self.unknown_1d70()[k] = 0;
+		self.low_tower_sprites()[k] = 0;
+		self.low_tower_shadows()[k] = 0;
 		if (k < 4) {
-			self.unknown_1d60()[k] = 0;
-			self.unknown_1d88()[k] = 0;
+			self.high_tower_sprites()[k] = 0;
+			self.high_tower_shadows()[k] = 0;
 		}
 	}
 	for (uint32_t k = 0; k < 8; ++k) {
-		self.unknown_1d98()[k] = 0;
-		self.unknown_1db8()[k] = 0;
+		self.plot_sprites()[k] = 0;
+		self.plot_shadows()[k] = 0;
 	}
 	// The first half of each array of 0x9e sprites, which the release below
 	// deletes whole.
 	for (uint32_t k = 0; k < 0x4f; ++k) {
-		self.sprites_1278()[k] = 0;
-		self.sprites_14f0()[k] = 0;
-		self.unknown_f60()[k] = 0;
-		self.unknown_1000()[k] = -6;
+		self.building_sprites()[k] = 0;
+		self.building_shadows()[k] = 0;
+		self.art_taken()[k] = 0;
+		self.art_of()[k] = AerialView::no_art;
 	}
 	for (uint32_t k = 0; k < 0xc; ++k) {
-		self.sprites_1768()[k] = 0;
-		self.sprites_1798()[k] = 0;
+		self.house_sprites()[k] = 0;
+		self.house_shadows()[k] = 0;
 	}
-	for (uint32_t k = 0; k < 0xe; ++k) self.sprites_1810()[k] = 0;
-	self.unknown_294c() = 4;
-	self.unknown_2548() = 0;
-	self.unknown_254c() = 0;
-	self.unknown_2550() = -1;
-	call_method(c, civ3_aerial_view_release, self.addr);
-	for (uint32_t k = 0; k < 0xdd; ++k) self.unknown_1dd8()[k] = -8;
-	for (uint32_t k = 0; k < 0xff; ++k) self.unknown_214c()[k] = -1;
+	for (uint32_t k = 0; k < 0xe; ++k) self.pieces()[k] = 0;
+	// No terrain, no culture, no city.
+	self.terrain() = 4;
+	self.city() = nullptr;
+	self.era() = 0;
+	self.culture() = -1;
+	direct<aerial_view_release>(c, self);
+	for (uint32_t k = 0; k < 0xdd; ++k) self.lot_override()[k] = AerialView::empty;
+	for (uint32_t k = 0; k < 0xff; ++k) self.landmark_twice()[k] = -1;
 }
 
 void city_form_init(rc::Cpu& c, CityForm self) {

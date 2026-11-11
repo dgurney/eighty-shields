@@ -685,7 +685,8 @@ const Tile t = civ3::direct<civ3::map::tile>(c, map, index);
   (`civ3/crt/output.cpp`).
 - **Overrides that only hand-written code calls** keep their address in
   `overrides.toml` as the link to the original, and their adapter only for the dispatch
-  table. None of today's does: recompiled code calls all of them.
+  table. The City View's are such (`civ3/ui/aerial_view*.cpp`): its art's lookups and
+  loaders, its plan's size, its constructor and destructor.
 
 The self-check's planted bugs in native functions are native functions with adapters
 too, so it checks the adapters' conversions.
