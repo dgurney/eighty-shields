@@ -22,6 +22,7 @@ pub mod diplomacy_screen;
 pub mod diplomacy_window;
 pub mod file_browser;
 pub mod front_end;
+pub mod governor;
 pub mod main_menu;
 pub mod interface_art;
 pub mod leader_art;
@@ -47,6 +48,7 @@ pub fn modules() -> Vec<Module> {
         advisor_culture::module(),
         advisor_domestic::module(),
         advisor_espionage::module(),
+        governor::module(),
         advisor_foreign::module(),
         advisor_tree::module(),
         advisor_trade::module(),

@@ -4035,3 +4035,26 @@ lo = 0
 hi = 65535
 why = "the scroll bars' width, which ui_styles_init (0x0054d3e0) copies from the loaded scroll bar sprite's width (0x00b3ef20, 0x00b3eef4): a PCX picture's width, a 16-bit field the art gives, unchecked"
 
+
+# The governor's dialog (#317): its functions' inputs, which its golden
+# sessions record now that its functions are hand-written.
+
+["kind:governor-x"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (governor_on_move and governor_on_left are the governor's slots 0x6c and 0x74 of governor_vtable, 0x0066ce90, called only through it)"
+
+["kind:governor-y"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (governor_on_move and governor_on_left are the governor's slots 0x6c and 0x74 of governor_vtable, 0x0066ce90, called only through it)"
+
+["governor_apply:s0"]
+lo = 0
+hi = 2147483647
+why = "a city's id: the dialog's OK passes governor_city, which its writers set to a city's id (city_form_button, city_form_key_down, main_screen_open_right_click_menu), and the network game's host passes a message's (0x0046fe63, [ebx+0x30]) unchecked, a client's governor_city, whose city may be gone by then; governor_apply looks it up and does nothing for one that is no city's"
+
+["governor_apply:s1"]
+lo = 1
+hi = 31
+why = "a player: the dialog's OK passes screen_player, and the network game's host a message's (0x0046fe54, [ebx+0x34]) unchecked, the sending client's screen player, any player a person plays (1 to 31: the barbarians, 0, are no one's)"

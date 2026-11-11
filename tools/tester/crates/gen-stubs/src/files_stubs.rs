@@ -272,6 +272,18 @@ pub fn free_handle() -> Vec<String> {
     ])
 }
 
+/// Code that frees the search's handle record at `reg`: its kind, its next match and its pattern
+/// cleared, so that a search left behind holds nothing, as the platform's find (tests/platform/file.cpp)
+/// leaves it and the hand-written search path's test of a file's attributes, which makes none, leaves
+/// its record: the game reads nothing of a closed search. Keeps all but the flags.
+pub fn free_search(reg: &str) -> Vec<String> {
+    let mut out = l(&[&format!("mov dword ptr [{reg}+{H_KIND}], 0"), &format!("mov dword ptr [{reg}+{H_NEXT}], 0")]);
+    for k in (H_PATTERN..HANDLE_SIZE).step_by(4) {
+        out.push(format!("mov dword ptr [{reg}+{k}], 0"));
+    }
+    out
+}
+
 /// Code that checks the name at esi for a file record (1 to 15 bytes): else to `fail` with the error in
 /// ecx. Keeps all but ecx and the flags.
 pub fn name_length(fail: &str) -> Vec<String> {
@@ -526,7 +538,7 @@ pub fn stub_bodies(last: i64, result: &[String]) -> OrdMap<&'static str, (Vec<St
         &l(&["test eax, eax", "jnz 22f", &format!("mov ecx, {ERROR_TOO_MANY_OPEN_FILES}"), "jmp 29f", "22:",
         "mov ebx, eax", "push ecx", "push edi", &format!("lea edi, [ebx+{H_PATTERN}]")]), &copy_name(),
         &l(&["pop edi", &format!("mov dword ptr [ebx+{H_KIND}], 2"), &format!("mov dword ptr [ebx+{H_NEXT}], 0")]),
-        &find_match(), &l(&["61:", "pop ecx", &format!("mov dword ptr [ebx+{H_KIND}], 0"),
+        &find_match(), &l(&["61:", "pop ecx"]), &free_search("ebx"), &l(&[
         &format!("mov ecx, {ERROR_FILE_NOT_FOUND}"), "jmp 29f", "60:", "pop ecx",
         &format!("lea eax, [ecx+{HANDLE_BASE:#x}]"), &err("0"), "jmp 28f", "29:",
         &format!("mov dword ptr [{last:#x}], ecx"), "or eax, -1", "28:", "pop edi", "pop esi", "pop ebx", "ret 8"])]),
@@ -538,8 +550,8 @@ pub fn stub_bodies(last: i64, result: &[String]) -> OrdMap<&'static str, (Vec<St
         &format!("mov dword ptr [{last:#x}], ecx"), "xor eax, eax", "28:", "pop edi", "pop esi", "pop ebx",
         "ret 8"])]), 2));
     out.insert("FindClose", (cat(&[&l(&["mov eax, dword ptr [esp+4]"]), &handle_record(2), &l(&["test eax, eax",
-        "jnz 20f", &err(&ERROR_INVALID_HANDLE.to_string()), "ret 4", "20:",
-        &format!("mov dword ptr [eax+{H_KIND}], 0"), "mov eax, 1", "ret 4"])]), 1));
+        "jnz 20f", &err(&ERROR_INVALID_HANDLE.to_string()), "ret 4", "20:"]), &free_search("eax"),
+        &l(&["mov eax, 1", "ret 4"])]), 1));
     // FileTimeToLocalFileTime(utc, local): less the bias, which is the time
     // zone's now, whatever the date (as Windows').
     out.insert("FileTimeToLocalFileTime", (l(&["push esi", "push edi", "mov esi, dword ptr [esp+12]",

@@ -572,7 +572,8 @@ entries = ["main_screen_key_down", "main_screen_issue_command", "main_gui_button
            "tagged_list_box_form_delete", "tagged_list_box_slot_84", "tagged_list_box_surface_delete",
            "tagged_list_box_part_delete", "city_form_surface_delete", "city_size_level",
            "tagged_list_box_clear_values", "city_draw_citizens", "city_citizen_at",
-           "city_draw_production_income_icons", "city_draw_units"]
+           "city_draw_production_income_icons", "city_draw_units",
+           "governor_open"]
 # A window class has two vtables, of 5 slots and of 92 or 108, the
 # second right after the first; its own methods are among the engine's
 # and the stubs that other classes share, which are no subsystem's seeds.
@@ -626,7 +627,13 @@ vtables = [[0x0066a508, 73], [0x0066b3b0, 5], [0x0066b3c4, 5], [0x0066b3d8, 92],
            [0x00665a20, 3], [0x00665a2c, 5], [0x00665a40, 92], [0x00665bb0, 1],
            [0x00665bcc, 3], [0x00665bd8, 5], [0x00665bf0, 92], [0x00665d60, 1],
            [0x00665d64, 3], [0x00665d70, 5], [0x00665d88, 92], [0x00665ef8, 1],
-           [0x00665f08, 5], [0x00665f20, 93], [0x00666094, 5], [0x006660a8, 92]]
+           [0x00665f08, 5], [0x00665f20, 93], [0x00666094, 5], [0x006660a8, 92],
+           # The governor's dialog (#317): the popup of the GameSpy connect, whose
+           # pair its constructor installs at 0x0053a1b8, and the dialog's, installed
+           # at 0x0053ab8f. The run of code pointers at 0x0066ce90 is 95 long, but its
+           # last three are its pickers' vtable (0x0066d000, 3 slots as the picker's
+           # 0x00671f9c has), which their constructor installs at 0x0053e0a8.
+           [0x0066ccdc, 5], [0x0066ccf0, 92], [0x0066ce78, 5], [0x0066ce90, 92], [0x0066d000, 3]]
 # The main screen's constructor and its static constructor, the main GUI's
 # status panel and unit and tile box, the tutorial and the production menu;
 # and the map renderer's constructor, by its name (map_renderer_construct),

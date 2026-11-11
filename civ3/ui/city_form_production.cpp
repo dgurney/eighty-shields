@@ -32,7 +32,7 @@ CIV3_RECOMPILED(city_hurry);
 CIV3_RECOMPILED(city_can_draft);
 CIV3_RECOMPILED(mp_send_city_citizens);
 CIV3_RECOMPILED(city_draft);
-CIV3_RECOMPILED(governor_open);
+CIV3_HAND_WRITTEN(governor_open);
 CIV3_HAND_WRITTEN(popup_clear_choices);
 CIV3_HAND_WRITTEN(popup_set_position);
 CIV3_HAND_WRITTEN(popup_set_title);

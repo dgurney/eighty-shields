@@ -1230,8 +1230,29 @@ str_bad_city_name = { address = 0x00729270, size = 12 }
 str_confirm_abandon_city = { address = 0x00729560, size = 21 }
 str_mp_abandon_city_timer = { address = 0x00729548, size = 22 }
 aerial_view = { address = 0x0073e090 }
-governor = { address = 0x00a95910 }
+governor = { address = 0x00a95910, size = 0x943d8, container = { type = "civ3::GovernorLayout", header = "civ3/ui/governor.h", prefix = "governor_" } }
 governor_city = { address = 0x00a96544 }
+# The governor's dialog's: its background, which it reads and lets go, and
+# its texts' section of labels.txt; the frame of the popups, which it and
+# its pickers' drop lists are drawn in (Art\popupborders.pcx's pieces).
+str_governor_background = { address = 0x0072bcf0, size = 33 }
+str_governor_win = { address = 0x0072bce0, size = 13 }
+popup_frame = { address = 0x0072be70, size = 0x28 }
+# The popup shown while the lobby connects to GameSpy
+# (civ3/ui/gamespy_connecting.cpp), and the GameSpy peer, which
+# gamespy_peer_initialize gives and the lobby clears.
+gamespy_connecting = { address = 0x00a94c20, size = 0xcec }
+gamespy_peer = { address = 0x0090f4c8 }
+# The two classes' vtables, which their constructors and destructors
+# install: the dialog's (92 slots) and its surface's (5), its pickers' (3),
+# and the popup's and its surface's; and what the popup's connect callback
+# tells the debugger when the connect fails.
+governor_vtable = { address = 0x0066ce90, size = 0x170 }
+governor_surface_vtable = { address = 0x0066ce78, size = 0x14 }
+governor_picker_vtable = { address = 0x0066d000, size = 0xc }
+gamespy_connecting_vtable = { address = 0x0066ccf0, size = 0x170 }
+gamespy_connecting_surface_vtable = { address = 0x0066ccdc, size = 0x14 }
+str_gamespy_connect_failed = { address = 0x0072bc7c, size = 26 }
 # The popups' defaults (civ3/ui/popup.cpp), which popup_construct gives a
 # popup: of the exe's data, its owner's size, its texts' flags, its
 # text's styles and its buttons' styles and settings (popup_owner_size,
@@ -5224,9 +5245,15 @@ recompiled = true
 address = 0x004c18f0
 recompiled = true
 
+# The governor's dialog (civ3/ui/governor.cpp), which the city screen's
+# button and key and the main screen's city menu open on the city
+# governor_city names.
 [governor_open]
 address = 0x0053b5c0
-recompiled = true
+args = ["ecx=governor-dialog"]
+globals = { map = "map-world", jgl = "drawing-jgl", labels_file = "governor-labels-file", str_governor_win = "image", str_governor_background = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image", str_txt = "image", str_rt = "image", str_hash = "image", _pctype = "image:-2:0x202" }
+returns = "none"
+level = "native"
 
 [mp_send_abandon_city]
 address = 0x004742b0
@@ -27740,4 +27767,263 @@ recompiled = true
 
 [triple_list_count]
 address = 0x0051c7e0
+recompiled = true
+
+# The governor's dialog (civ3/ui/governor.cpp): its set-up, the city's
+# settings read, the settings applied, its drawing, its pointer, its keys,
+# its pickers' open and choice, its deleting destructors, its destructor and
+# the open picker's close; what they call of the game: the network game's
+# message of the settings.
+[governor_setup]
+address = 0x0053abe0
+args = ["ecx=governor-dialog"]
+globals = { map = "map-world", jgl = "drawing-jgl", labels_file = "governor-labels-file", str_governor_win = "image", str_governor_background = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image", str_txt = "image", str_rt = "image", str_hash = "image", _pctype = "image:-2:0x202" }
+returns = "none"
+level = "native"
+
+[governor_read_city]
+address = 0x0053c1a0
+args = ["ecx=governor-dialog"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[governor_apply]
+address = 0x0053c820
+args = ["ecx=governor-dialog", "governor-city", "governor-player", "governor-general", "governor-production"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[governor_draw]
+address = 0x0053b5f0
+args = ["ecx=governor-dialog"]
+globals = { map = "map-world", jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[governor_draw_tabs]
+address = 0x0053b780
+args = ["ecx=governor-dialog"]
+globals = { map = "map-world", jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[governor_draw_labels]
+address = 0x0053bf30
+args = ["ecx=governor-dialog"]
+globals = { map = "map-world", jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[governor_show_pickers]
+address = 0x0053de60
+args = ["ecx=governor-dialog"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[governor_on_move]
+address = 0x0053bb80
+args = ["ecx=governor-dialog", "governor-x", "governor-y"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[governor_on_left]
+address = 0x0053bd10
+args = ["ecx=governor-dialog", "governor-x", "governor-y"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,0,4,5" }
+returns = "none"
+level = "native"
+
+[governor_on_key]
+address = 0x0053b4c0
+args = ["ecx=governor-dialog", "key-char", "governor-key"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,0,4,5" }
+returns = "eax"
+level = "native"
+
+[governor_picker_open]
+address = 0x0053df80
+args = ["ecx=governor-picker"]
+globals = { map = "map-world" }
+returns = "eax"
+level = "native"
+
+[governor_picker_chosen]
+address = 0x0053dde0
+args = ["ecx=governor-picker"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[governor_delete]
+address = 0x0053abb0
+args = ["ecx=governor-dialog", "only-of:0,1"]
+globals = { map = "map-world" }
+returns = "eax"
+level = "readable"
+
+[governor_base_delete]
+address = 0x0053e090
+args = ["ecx=governor-dialog-surface", "only-of:0,1"]
+globals = { map = "map-world" }
+returns = "eax"
+level = "readable"
+
+[governor_destruct]
+address = 0x0053b6b0
+args = ["ecx=governor-dialog"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[governor_close_picker]
+address = 0x0053dff0
+args = ["ecx=governor-dialog-picking"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+# Its constructor, its pickers' and the static constructor and destructor
+# of the global `governor`, in the C runtime's table of initialisers; and
+# the picker's destructor as the arrays of pickers give it to the array
+# iterators (a jump to picker_destruct), of the governor's and of two
+# other dialogs' (0x00541ae1, 0x00581473).
+[governor_construct]
+address = 0x0053ab00
+args = ["ecx=governor-dialog-memory"]
+returns = "eax"
+level = "native"
+
+[governor_picker_construct]
+address = 0x0053e0a0
+args = ["ecx=governor-picker-memory"]
+returns = "eax"
+level = "native"
+
+[governor_static_initialize]
+address = 0x0053aad0
+args = []
+returns = "eax"
+level = "readable"
+
+[governor_static_destroy]
+address = 0x0053aaf0
+args = []
+globals = { map = "map-world", governor = "governor-static" }
+returns = "none"
+level = "readable"
+
+[picker_destruct_thunk]
+address = 0x0053abd0
+args = ["ecx=governor-picker"]
+globals = { map = "map-world" }
+returns = "none"
+level = "readable"
+
+# The settings sent to the host: (city, player, the General tab's settings,
+# the Production tab's), which the host applies (0x0046fe6e).
+[mp_send_governor]
+address = 0x004737c0
+recompiled = true
+
+# The popup shown while the lobby connects to GameSpy
+# (civ3/ui/gamespy_connecting.cpp): its drawing, its key, its button, its
+# poll, its deleting destructors and the destructor they call.
+[gamespy_connecting_draw]
+address = 0x0053a5d0
+args = ["ecx=gamespy-connecting"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[gamespy_connecting_on_key]
+address = 0x0053a730
+args = ["ecx=gamespy-connecting", "only-of:0", "gamespy-connecting-key"]
+returns = "eax"
+level = "native"
+
+[gamespy_connecting_on_button]
+address = 0x0053a760
+args = ["ecx=gamespy-connecting", "only-of:-1,0,1"]
+returns = "none"
+level = "native"
+
+[gamespy_connecting_poll]
+address = 0x0053a790
+args = ["ecx=gamespy-connecting"]
+returns = "eax"
+level = "native"
+
+[gamespy_connecting_delete]
+address = 0x0053a1e0
+args = ["ecx=gamespy-connecting", "only-of:0,1"]
+returns = "eax"
+level = "readable"
+
+[gamespy_connecting_base_delete]
+address = 0x0053a850
+args = ["ecx=gamespy-connecting-surface", "only-of:0,1"]
+returns = "eax"
+level = "readable"
+
+[gamespy_connecting_destruct]
+address = 0x0053a200
+args = ["ecx=gamespy-connecting"]
+returns = "none"
+level = "native"
+
+# Its constructor, set-up, run and connect callback, and the static
+# constructor and destructor of the global `gamespy_connecting`, in the C
+# runtime's table of initialisers. The lobby runs it (0x0047f093) once
+# peerSetTitle has succeeded, with the peer that peerInitialize gave, which
+# the dropped SDK's peerThink then passes the callback
+# (civ3/libs/gamespy.cpp), without a param (the run's) and failed.
+[gamespy_connecting_construct]
+address = 0x0053a160
+args = ["ecx=gamespy-connecting-memory"]
+returns = "eax"
+level = "native"
+
+[gamespy_connecting_setup]
+address = 0x0053a2a0
+args = ["ecx=gamespy-connecting"]
+globals = { text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", str_civilopedia_description_box = "image" }
+returns = "none"
+level = "native"
+
+[gamespy_connecting_run]
+address = 0x0053a490
+args = ["ecx=gamespy-connecting", "gamespy-nick"]
+globals = { text_labels = "label-table", text_buffer = "text-buffer", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", str_civilopedia_description_box = "image", gamespy_peer = "only-of:1" }
+returns = "al"
+level = "native"
+
+[gamespy_connecting_answer]
+address = 0x0053a4f0
+args = ["only-of:1", "only-of:0", "only-of:0"]
+globals = { gamespy_connecting = "gamespy-connecting-static", gamespy_peer = "only-of:1", str_gamespy_connect_failed = "image" }
+returns = "none"
+level = "native"
+
+[gamespy_connecting_static_initialize]
+address = 0x0053a130
+args = []
+returns = "eax"
+level = "readable"
+
+[gamespy_connecting_static_destroy]
+address = 0x0053a150
+args = []
+globals = { gamespy_connecting = "gamespy-connecting-static" }
+returns = "none"
+level = "readable"
+
+# The connect's nick error callback, which the run passes: the dropped
+# SDK's peerConnect keeps only the connect callback, and never calls this
+# one (civ3/libs/gamespy.cpp), so it stays the original's, unreachable.
+[gamespy_connecting_nick_error]
+address = 0x0053a580
 recompiled = true

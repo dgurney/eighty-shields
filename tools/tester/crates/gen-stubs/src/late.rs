@@ -1247,6 +1247,22 @@ fn late_4(t: &mut Tables) {
         let pops = if *this { 4 * n } else { 0 };
         t.game(name, g(*n, rl(&[&ret_n(pops)])).this_if(*this).game());
     }
+    // The governor's dialog's and the GameSpy connect's popup's (civ3/ui/governor.cpp,
+    // gamespy_connecting.cpp, #317): the network game's message of the settings to the host,
+    // and the dropped GameSpy SDK's peer (civ3/libs/gamespy.cpp), whose connect the popup's run
+    // starts, whose think reports the failed connect to the popup's callback and which is never
+    // connected.
+    t.stub(0x004737c0, "mp_send_governor");
+    t.game("mp_send_governor", g(4, rl(&["ret 16"])).this().game());
+    t.stub(0x00622970, "gamespy_peer_think");
+    t.game("gamespy_peer_think", g(1, rl(&["ret"])).game());
+    t.stub(0x00622450, "gamespy_peer_connect");
+    t.game("gamespy_peer_connect", g(7, l(&["xor eax, eax", "ret"])).game().returns(answers::one_of(&[0],
+        "GameSpy is dropped: its connect, which the game starts without blocking, reports its failure on the next \
+         think (civ3/libs/gamespy.cpp's peerConnect)")));
+    t.stub(0x00622620, "gamespy_peer_is_connected");
+    t.game("gamespy_peer_is_connected", g(1, l(&["xor eax, eax", "ret"])).game().returns(answers::one_of(&[0],
+        "GameSpy is dropped: its peer never connects (civ3/libs/gamespy.cpp's peerIsConnected)")));
     // The interface's (civ3/ui/, #241): what its windows, buttons, popups and
     // menus call of the window and the form that needs the rest of the process
     // (the window's constructors, its making), whose arguments the call log

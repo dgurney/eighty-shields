@@ -419,6 +419,14 @@ View map(rc::Cpu& c, Handle file, bool) {
 // The view is the file's own bytes, which the stubs' UnmapViewOfFile leaves.
 Error unmap(rc::Cpu&, uint32_t) { return Error::none; }
 
+// A search's handle record freed: its kind, its next match and its pattern
+// cleared, as the stubs' FindClose leaves it (files_stubs.rs, free_search).
+static void free_search(rc::Cpu& c, uint32_t r) {
+	wr(c, r + tf::H_KIND, kind_free);
+	wr(c, r + tf::H_NEXT, 0);
+	for (uint32_t k = tf::H_PATTERN; k < tf::HANDLE_SIZE; k += 4) wr(c, r + k, 0);
+}
+
 // The pattern's last component, against the names: the file system has no
 // directories of its own.
 Found find_first(rc::Cpu& c, uint32_t pattern) {
@@ -434,7 +442,7 @@ Found find_first(rc::Cpu& c, uint32_t pattern) {
 	wr(c, r + tf::H_NEXT, 0);
 	Found f{tf::HANDLE_BASE + index, Error::none, {}};
 	if (!next_match(c, r, f.entry)) {
-		wr(c, r + tf::H_KIND, kind_free);
+		free_search(c, r);
 		return {0, fail(c, error_file_not_found), {}};
 	}
 	wr(c, tf::LAST_ERROR, 0);
@@ -450,7 +458,7 @@ Error find_next(rc::Cpu& c, Search search, Entry& entry) {
 Error find_close(rc::Cpu& c, Search search) {
 	const uint32_t r = handle_record(c, search, kind_search);
 	if (!r) return fail(c, error_invalid_handle);
-	wr(c, r + tf::H_KIND, kind_free);
+	free_search(c, r);
 	return Error::none;
 }
 

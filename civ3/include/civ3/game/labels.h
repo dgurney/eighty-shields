@@ -204,4 +204,11 @@ inline constexpr uint32_t copyright_4 = 0xac8;
 // The main menu's eleven items, from "Play Last World" to "Exit".
 inline constexpr uint32_t main_menu_items = 0xc54;
 
+// The GameSpy connect's popup: "Attempting to Connect to GameSpy." and
+// "Seconds." after the seconds left.
+inline constexpr uint32_t connecting_to_gamespy = 0x4;
+inline constexpr uint32_t seconds = 0x1c;
+// The governor's check box: "Default Setting for New Cities".
+inline constexpr uint32_t default_setting_for_new_cities = 0xab8;
+
 } // namespace civ3::labels
