@@ -8,8 +8,9 @@
 
 namespace civ3::shadow {
 
-// The register whose value at the call's entry an entry's bytes are from.
-enum class Reg : uint8_t { eax, ecx, edx, ebx, esp, ebp, esi, edi };
+// The register whose value at the call's entry an entry's bytes are from,
+// or none for an address.
+enum class Reg : uint8_t { eax, ecx, edx, ebx, esp, ebp, esi, edi, none };
 
 struct Known {
 	const char* function;

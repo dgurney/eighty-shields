@@ -223,6 +223,7 @@ void unlock_technology(rc::Cpu& c, Player p, int32_t t, uint32_t researched_arg,
 	bool free_tech = false;
 	const uint32_t popup = call_at(c, depth, civ3_get_popup_form);
 	const auto finish = [&] {
+		civ3::ui::popup_drop_picture(c, civ3::Popup(c, popup), picture);
 		Field<uint32_t>(c.mem, picture) = globals::sprite_vtable;
 		method_at(c, depth, civ3_sprite_release, picture);
 	};

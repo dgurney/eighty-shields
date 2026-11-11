@@ -412,11 +412,13 @@ int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached_arg) {
 	method_at(c, depth, civ3_context_menu_construct, research_popup);
 	method_at(c, depth, civ3_sprite_construct, picture);
 	method_at(c, depth, civ3_picker_construct, list);
+	// The game's popup, where the person chose on it.
+	uint32_t shown_on = 0;
 	Field<uint32_t>(c.mem, list) = globals::picker_vtable;
 	const auto multiplayer_at = [&] { return static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) != 0; };
 	const auto text_param = [&](uint32_t i, uint32_t text) { call_at(c, depth, civ3_text_param_string, {i, text, ~0u, ~0u}); };
 	if (human(c, p) && Field<uint8_t>(c.mem, globals::diplomacy_form_open) == 0 && !multiplayer_at()) {
-		const uint32_t popup = call_at(c, depth, civ3_get_popup_form);
+		const uint32_t popup = shown_on = call_at(c, depth, civ3_get_popup_form);
 		int32_t reached = 0;
 		if (goal_reached) {
 			reached = Field<int32_t>(c.mem, p.ring().items().addr + 4 * u32(p.ring().start()));
@@ -539,6 +541,7 @@ int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached_arg) {
 	}
 	const int32_t next = front(c, p);
 	method_at(c, depth, civ3_picker_destruct, list);
+	if (shown_on) ui::popup_drop_picture(c, Popup(c, shown_on), picture);
 	Field<uint32_t>(c.mem, picture) = globals::sprite_vtable;
 	method_at(c, depth, civ3_sprite_release, picture);
 	method_at(c, depth, civ3_context_menu_destruct, research_popup);

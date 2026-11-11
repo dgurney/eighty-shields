@@ -263,6 +263,12 @@ namespace ui {
 // questions are shown on.
 gaddr<Popup> get_popup_form(rc::Cpu& c);
 
+// The popup's picture (its 0x13d8) dropped where it is `picture`, a sprite
+// of its caller's frame that is about to go, so that no later show draws a
+// sprite that is gone (docs/re/departures.md, "The game popup's picture
+// after its caller").
+void popup_drop_picture(rc::Cpu& c, Popup popup, uint32_t picture);
+
 // The popup's text: through its vtable's slot 0x170 (Popup's text slot),
 // from the script `script`'s entry `key`, with its flags, and 0 for the
 // slot's last argument. What the slot returns.

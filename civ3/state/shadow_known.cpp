@@ -27,6 +27,12 @@ constexpr Known table[] = {
 	 "the mapping, where the hand-written create keeps the platform's view (civ3/engine/files.cpp) and the original "
 	 "a handle of CreateFileMappingA, which only the mapped file's close reads, hand-written (the apart table's "
 	 "mapped_file_close)"},
+	{"player_unlock_technology", Reg::none, 0x009b7550 + 0x13d8, 4,
+	 "the game popup's picture, where the original leaves its own sprite on the stack that is gone as it returns "
+	 "and the rewrite drops it (docs/re/departures.md, \"The game popup's picture after its caller\")"},
+	{"player_choose_research", Reg::none, 0x009b7550 + 0x13d8, 4,
+	 "the game popup's picture, where the original leaves its own sprite on the stack that is gone as it returns "
+	 "and the rewrite drops it (docs/re/departures.md, \"The game popup's picture after its caller\")"},
 	{"civilopedia_section_construct", Reg::ecx, 0x134, 4,
 	 "a head's chosen row, which the original's constructor (0x004d5c30) leaves as the heap had it and the "
 	 "rewrite's sets to none, -1 (docs/re/departures.md, \"A section's head's chosen row\")"},
@@ -87,10 +93,6 @@ constexpr FramePlace frame_places[] = {
 	 "a game popup's script text (Popup::script_text), its caller's text that popup_read_script keeps: nothing reads "
 	 "it (hand-written code only writes it, and the exe's recompiled readers of a field at 0x578 are of other "
 	 "classes)"},
-	{0x00666408, 0x13d8, 4, 0,
-	 "a game popup's picture (Popup::unknown_13d8), set by the script's sprite word and the callers that show a "
-	 "picture, cleared by popup_reset: read by popup_prepare and popup_draw_text, which run in the show of the "
-	 "popup that set it, while the setter's frame lives"},
 	{0, 0, 0, 0x00a28194,
 	 "the animator's animations (Animator::animations, civ3/include/civ3/ui/animator.h), up to the storage's end: "
 	 "the animations of a strike are on its stack, and animator_queue_units (0x004efb70) appends pointers to them; "

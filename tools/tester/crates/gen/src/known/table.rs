@@ -10,6 +10,18 @@ pub static KNOWN: &[Known] = &[
         states: 2111,
     },
     Known {
+        pattern: "^override player_unlock_technology \\| civ3_player_unlock_technology against ",
+        reason: "the game popup's picture (0x13d8 of the popup that get_popup_form gives, which the tests keep at 0x2000007c), where the original set it to its own sprite on its stack (0x00561a23) and leaves it as it returns, the sprite gone: the rewrite drops it (docs/re/departures.md, \"The game popup's picture after its caller\"); those four bytes only",
+        allow: Allow { ranges: &[Range { base: Base::At(0x2000007c), offset: 0x13d8, size: 0x4 }], when: &[Ran { all: &[0x561a23], none: &[], starts: &[] }], ..NONE },
+        states: 34,
+    },
+    Known {
+        pattern: "^override player_choose_research \\| civ3_player_choose_research against ",
+        reason: "the game popup's picture (0x13d8 of the popup that get_popup_form gives, which the tests keep at 0x2000007c), where the original set it to its own sprite on its stack (0x00562d07, 0x00562e2b) and leaves it as it returns, the sprite gone: the rewrite drops it (docs/re/departures.md, \"The game popup's picture after its caller\"); those four bytes only",
+        allow: Allow { ranges: &[Range { base: Base::At(0x2000007c), offset: 0x13d8, size: 0x4 }], when: &[Ran { all: &[0x562d07], none: &[], starts: &[] }, Ran { all: &[0x562e2b], none: &[], starts: &[] }], ..NONE },
+        states: 46,
+    },
+    Known {
         pattern: "^override civilopedia_section_construct \\| civ3_civilopedia_section_construct against ",
         reason: "a head's chosen row (0x134), which the original's constructor leaves as the heap had it and the list's first choice compares (0x004d5ee4): the rewrite's sets none, -1 (docs/re/departures.md, \"A section's head's chosen row\"); those four bytes only",
         allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x134, size: 0x4 }], ..NONE },

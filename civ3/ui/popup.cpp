@@ -159,6 +159,10 @@ void style_button(rc::Cpu& c, Popup self, Button b, const int32_t* pictures) {
 
 gaddr<Popup> get_popup_form(rc::Cpu&) { return gaddr<Popup>(globals::popup_form); }
 
+void popup_drop_picture(rc::Cpu&, Popup popup, uint32_t picture) {
+	if (u32(popup.unknown_13d8()) == picture) popup.unknown_13d8() = 0;
+}
+
 int32_t popup_set_text_key(rc::Cpu& c, Popup self, gaddr<const char> script, gaddr<const char> key, int32_t a,
                            int32_t b, uint32_t flags) {
 	return static_cast<int32_t>(

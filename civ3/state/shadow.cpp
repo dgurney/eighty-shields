@@ -305,7 +305,8 @@ std::vector<rc::MemRange> known_ranges(const char* name, const rc::Cpu& c) {
 	for (const Known& k : known()) {
 		if (std::strcmp(k.function, name) != 0) continue;
 		const uint32_t regs[] = {c.eax, c.ecx, c.edx, c.ebx, c.esp, c.ebp, c.esi, c.edi};
-		out.push_back({regs[static_cast<size_t>(k.base)] + static_cast<uint32_t>(k.offset), k.size});
+		const uint32_t base = k.base == Reg::none ? 0 : regs[static_cast<size_t>(k.base)];
+		out.push_back({base + static_cast<uint32_t>(k.offset), k.size});
 	}
 	return out;
 }

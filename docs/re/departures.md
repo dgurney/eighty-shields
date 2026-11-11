@@ -22,6 +22,7 @@ differs from the original and isn't listed here is a bug.
 | [A new city's teleports](#a-new-citys-teleports) | A city's teleports asked for before its first upkeep | None | Whether a unit may teleport there; the city's saved count |
 | [A new city's owner before its set-up](#a-new-citys-owner-before-its-set-up) | A city founded on a tile of another city's area | No player | That city's corruption and waste |
 | [The file browser's lost focus](#the-file-browsers-lost-focus) | OK clicked in a browser whose window has moved no focus, the last control to lose it at its text field's address | The field lost nothing | Whether the name is taken as typed, where its controls moved without the focus |
+| [The game popup's picture after its caller](#the-game-popups-picture-after-its-caller) | A show of the game's popup that reads a picture before a reset, after a free tech or a research choice | No picture | The popup's layout and drawing |
 
 ## Adding a case
 
@@ -301,4 +302,26 @@ reasons cite these sections by title, so a renamed section means updating them t
   0x00628db0, makes the field first).
 - **Known:** none: no tester state runs the browser's loop (its window's run is a test
   callback), and no session clicks OK before the focus moves.
+
+## The game popup's picture after its caller
+
+- **Where:** `player_unlock_technology`, 0x00561860, the free tech's popup, and
+  `player_choose_research`, 0x005625d0, the research choice's; the readers `popup_prepare`
+  (0x00612d5a) and `popup_draw_text` (0x00613e0e, 0x00613e5c, 0x00613e93), the only reads of
+  a popup's 0x13d8 in the exe.
+- **When:** both set the game's popup form's picture (0x009b7550 + 0x13d8, at 0x00561a23,
+  0x00562d07 and 0x00562e2b) to a sprite on their own stack, show the popup and return, the
+  sprite released, with the picture still set. A later show of the form reads it where nothing
+  reset it first: the reset (0x0060fdf0) clears it at each `popup_read_script` without the
+  kept flag 0x80, where the form's byte 0x574 is 0. Every other writer sets a sprite that
+  outlives the show: a global, a table on the heap, or the popup's own member at 0x13a8.
+- **Original:** the show takes the gone sprite's size and pixels from what the stack holds
+  there by then.
+- **Rewrite:** both drop the picture as they release their sprite
+  (`civ3::ui::popup_drop_picture`), so the show has none.
+- **Differs:** that show's layout (the picture's height and the text beside it) and drawing;
+  and that dword of the form between the call and the next reset.
+- **Known:** `player_unlock_technology` and `player_choose_research`
+  (`tools/tester/crates/gen/src/known/table.rs`, and the shadow check's,
+  `civ3/state/shadow_known.cpp`): those four bytes, where the original set the picture.
 
