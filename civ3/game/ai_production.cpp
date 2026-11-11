@@ -690,7 +690,7 @@ std::optional<int32_t> Choice::improvement_value(int32_t b) {
 	if (f & 0x40000) v = plus(v, 2);
 	if (f & 0x80000) {
 		if (income < 0 && researching() &&
-		    plus(owner.unknown_15e0()[u32(effective)], 1) < owner.city_count() / 4)
+		    plus(owner.improvements_ordered()[u32(effective)], 1) < owner.city_count() / 4)
 			v = plus(v, 0x20);
 		else
 			v = plus(v, 1);
@@ -775,7 +775,7 @@ std::optional<int32_t> Choice::improvement_value(int32_t b) {
 	v = plus(v, times(times(minus(city.tile_yields()[1], city.yields()[City::shield_waste]), e.production()), 2));
 	v = happiness_value(v, e, effective);
 	if (human_id(c, owner.id()))
-		v = plus(v, quotient(c, owner.unknown_15e4()[u32(effective)], times(owner.city_count(), 2), "city_ai_choose_production"));
+		v = plus(v, quotient(c, owner.improvement_weights()[u32(effective)], times(owner.city_count(), 2), "city_ai_choose_production"));
 
 	if (r.gain_in_every_city() != -1) {
 		const int32_t half = owner.city_count() / 2;
@@ -1118,7 +1118,7 @@ int32_t Choice::unit_value(int32_t t) {
 		v = 0;
 	}
 	if (human_id(c, owner.id()) && !static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)))
-		v = plus(v, quotient(c, owner.unknown_15f8()[u32(t)], times(owner.city_count(), 2), "city_ai_choose_production"));
+		v = plus(v, quotient(c, owner.unit_weights()[u32(t)], times(owner.city_count(), 2), "city_ai_choose_production"));
 	{
 		const auto left = [&] {
 			const int32_t l = minus(static_cast<int32_t>(method_at(c, depth, civ3_player_unit_cost, owner.addr, {u32(t), 0})),
@@ -1285,7 +1285,7 @@ int32_t rivals_navy(Cpu& c, Player p, uint32_t armed) {
 		for (int32_t t = 0; t < Field<int32_t>(c.mem, globals::scenario_unit_type_count); ++t) {
 			if (!direct<biq::unit_type::has_ability>(c, type_of(c, t), 0x10)) continue;
 			if (static_cast<uint8_t>(armed) != (direct<biq::unit_type::has_ability>(c, type_of(c, t), 0x14) ? 1 : 0)) continue;
-			n = plus(plus(r.unit_type_counts()[u32(t)], n), r.unknown_15f4()[u32(t)]);
+			n = plus(plus(r.unit_type_counts()[u32(t)], n), r.units_ordered()[u32(t)]);
 		}
 		if (most < n) most = n;
 	}

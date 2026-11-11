@@ -100,8 +100,6 @@
 
 [globals]
 nuke_victims = { address = 0x00ca6024, size = 32 }
-players_relations_11 = { address = 0x00a53074, size = 4 }
-players_relations_12 = { address = 0x00a53078, size = 4 }
 scenario_battle_created_unit = { address = 0x009c728c, size = 4 }
 players_unit_type_counts = { address = 0x00a54488, size = 4 }
 # The animator's vectors of the strikes' units and effects (its 0x18fc and
@@ -314,7 +312,7 @@ scenario_old_format = { address = 0x009c40a8, size = 4 }
 # tester's names: the counts of base unit types (0x874), BLDG, GOOD and PRTO
 # records, the BIQ's version (0x8d8 and 0x8dc) and the RULE section's
 # spaceship_part_count (0x3da0, 10 in Conquests).
-players = { address = 0x00a52e98, size = 0x434bc, container = true }
+players = { address = 0x00a52e98, size = 0x41c80, container = { type = "civ3::PlayerLayout", header = "civ3/game/player.h", prefix = "players_" } }
 # The first player's at_war, from which the tile's has_road_for indexes the
 # players'.
 players_at_war = { address = 0x00a53bc8, size = 0x20 }
@@ -325,7 +323,6 @@ players_contact = { address = 0x00a53d48, size = 0x80 }
 # The first player's power rank and relations' 14th field, from which the
 # start of a player's turn indexes the other's (as players_at_war).
 players_unknown_24 = { address = 0x00a52ebc }
-players_relations_13 = { address = 0x00a5307c }
 # The first player's alliances and cities by landmass, from which the
 # diplomacy's queries index the other's (as players_at_war).
 players_alliances = { address = 0x00a53e48, size = 0x80 }
@@ -356,8 +353,6 @@ players_unknown_188 = { address = 0x00a53020, size = 2 }
 # which the attack indexes the others' (as players_at_war): the
 # aggressions counted against it [guess].
 players_unknown_50 = { address = 0x00a52ee8, size = 0x4c }
-players_unknown_11d8 = { address = 0x00a54070 }
-players_relations_5 = { address = 0x00a5305c }
 # The first player's counts of its colonies, airbases, radar towers and
 # outposts, from which the buildings' removals index the owner's (as
 # players_at_war).
@@ -367,7 +362,7 @@ players_radar_tower_count = { address = 0x00a54074 }
 players_outpost_count = { address = 0x00a54078 }
 players_building_counts = { address = 0x00a54474 }
 players_small_wonder_cities = { address = 0x00a54480 }
-players_culture = { address = 0x00a546b4 }
+players_culture = { address = 0x00a546b4, size = 0x2c }
 # And the first player's fields that a city's production reads and counts:
 # whether it is mobilized (0xa4), its research (0xfc), the fields its free
 # techs clear (0xac on), a relation (0x1f0, its relations' 16th with player
@@ -377,16 +372,14 @@ players_culture = { address = 0x00a546b4 }
 # other player, which a spaceship part's message asks of the screen's.
 players_mobilized = { address = 0x00a52f3c }
 players_research = { address = 0x00a52f94 }
-players_unknown_ac = { address = 0x00a52f44, size = 0x48 }
-players_relations_16 = { address = 0x00a53088 }
 players_improvements_ordered = { address = 0x00a54478 }
 players_improvement_weights = { address = 0x00a5447c }
 players_units_ordered = { address = 0x00a5448c }
 players_unit_weights = { address = 0x00a54490 }
 players_spaceship_parts = { address = 0x00a54494 }
-players_victory_points = { address = 0x00a54064 }
+players_victory_points = { address = 0x00a54064, size = 0x10 }
 players_score = { address = 0x00a52ee4 }
-players_unknown_15b8 = { address = 0x00a54450 }
+players_unknown_15b8 = { address = 0x00a54450, size = 0x10 }
 players_spy = { address = 0x00a53c08, size = 0x20 }
 # The scenario's fields that the city's turn reads: its GOVT, GOOD, CTZN and
 # WSIZ records, the map's world size (0x34, a WSIZ index), the RULE's
@@ -1278,14 +1271,9 @@ menu_open = { address = 0x00cadfe8 }
 # player 0, from which the path search's movement cost indexes the players'
 # by player and other (relations by 0x4c bytes).
 players_treaties = { address = 0x00a53dc8, size = 0x80 }
-players_relations_18 = { address = 0x00a53090 }
 # The first player's relation fields, threats, war weariness, grudges,
 # waits and deals' lists, from which the war and the peace index the
 # other's (as players_at_war).
-players_relations_0 = { address = 0x00a53048 }
-players_relations_2 = { address = 0x00a53050 }
-players_relations_3 = { address = 0x00a53054 }
-players_relations_14 = { address = 0x00a53080 }
 players_unknown_b30 = { address = 0x00a539c8, size = 0x80 }
 players_unknown_bb0 = { address = 0x00a53a48, size = 0x80 }
 players_unknown_cb0 = { address = 0x00a53b48, size = 0x80 }
@@ -1586,7 +1574,6 @@ triple_node_vtable = { address = 0x00666ac4, size = 4 }
 players_lists = { address = 0x00a544b4, size = 0x200 }
 players_unknown_1614 = { address = 0x00a544ac }
 players_embargoes = { address = 0x00a53ec8, size = 0x80 }
-players_relations_1 = { address = 0x00a5304c }
 str_mutualprotectionpact = { address = 0x00729ab8, size = 21 }
 str_militaryallianceagainstus = { address = 0x00729a9c, size = 26 }
 str_militaryalliance = { address = 0x00729a88, size = 17 }
@@ -1666,7 +1653,6 @@ str_link_close = { address = 0x00728d28, size = 2 }
 # the menu and of quitting the game, which a person's
 # end sets; and the network game's players, whose ids it compares (eight of
 # 0x63c bytes).
-players_relations_17 = { address = 0x00a5308c }
 players_embassy = { address = 0x00a53be8, size = 0x20 }
 # The players' fields that the AI's value of a deal reads at their addresses
 # (civ3/game/diplomacy_value.cpp): its count of techs [guess: unknown_1a0]
@@ -1810,7 +1796,6 @@ str_jungle_disease = { address = 0x0072f118, size = 18 }
 str_summary_golden_age = { address = 0x0072c97c, size = 19 }
 players_unit_count = { address = 0x00a53024 }
 players_military_unit_count = { address = 0x00a53028 }
-players_unknown_15bc = { address = 0x00a54454 }
 str_space = { address = 0x00683fd0, size = 2 }
 # "Text\diplomacy.txt", the AI's words on the diplomacy screen.
 str_diplomacy_file = { address = 0x00729bf4, size = 19 }

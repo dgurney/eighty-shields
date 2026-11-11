@@ -504,7 +504,7 @@ void place_scenario_cities(Cpu& c, Map map) {
 			const City city = direct_at<city_at>(c, depth, r.x(), r.y());
 			if (!city) continue;
 			if ((building().characteristics() & small_wonder) &&
-			    dword_at(c, player_at(c, player).unknown_15e8().get() + u32(b) * 4) != -1)
+			    dword_at(c, player_at(c, player).small_wonder_cities().get() + u32(b) * 4) != -1)
 				continue;
 			direct_at<cities::add_or_remove_improvement>(c, depth, city, b, 1, 1);
 		}

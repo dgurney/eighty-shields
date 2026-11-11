@@ -352,7 +352,7 @@ int32_t remove_population(rc::Cpu& c, City city, int32_t count, int32_t race, bo
 			const Civilization civ = Ptr<Civilization>(c.mem, globals::scenario_civilizations)[u32(z.race())];
 			const int32_t nation = static_cast<int32_t>(method_at(c, depth, civ3_race_player, civ.addr));
 			if (nation != int32_t{city.owner()})
-				Field<int32_t>(c.mem, globals::players_relations_17 + u32(nation) * player_size +
+				Field<int32_t>(c.mem, (globals::players_relations + 4 * 17) + u32(nation) * player_size +
 				                          u32(int32_t{city.owner()}) * relation_size) += 1;
 		}
 		// The tile it worked.

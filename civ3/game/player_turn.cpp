@@ -336,7 +336,7 @@ void ai_begin_turn(Cpu& c, Player p, uint32_t depth, const TripleList& deal_a, c
 		const int32_t their_rank = others<int32_t>(c, globals::players_unknown_24, q, 0);
 		if (p.unknown_24() > their_rank || !direct_at<shares_landmass>(c, depth, p, q) ||
 		    p.relations()[u32(q)][relation_rank] <
-		        others<int32_t>(c, globals::players_relations_13, q, u32(id) * 19 * 4)) {
+		        others<int32_t>(c, (globals::players_relations + 4 * 13), q, u32(id) * 19 * 4)) {
 			grudge = grudge / 2;
 		} else if (grudge < static_cast<int32_t>(u32(others<int32_t>(c, globals::players_city_count, q, 0)) * grudge_by_city)) {
 			const int32_t step = quotient(c, rank_top - p.unknown_24(), rank_top + 1 - their_rank);
@@ -485,7 +485,7 @@ void ai_begin_turn(Cpu& c, Player p, uint32_t depth, const TripleList& deal_a, c
 			const int32_t their_rank = others<int32_t>(c, globals::players_unknown_24, q, 0);
 			if (rank_top - p.unknown_24() <= static_cast<int32_t>(u32(rank_top - their_rank) * 2) &&
 			    draw(u32(rank_top - p.unknown_24())) &&
-			    p.relations()[u32(q)][relation_rank] <= others<int32_t>(c, globals::players_relations_13, q, u32(id) * 19 * 4)) {
+			    p.relations()[u32(q)][relation_rank] <= others<int32_t>(c, (globals::players_relations + 4 * 13), q, u32(id) * 19 * 4)) {
 				const auto mood = [&] { return static_cast<int32_t>(0u - virtual_at(c, depth, p.addr, Player::attitude_toward, {u32(q), 0})); };
 				const int32_t limit = mood() < 1 ? 1 : mood();
 				if (draw(u32(limit))) {

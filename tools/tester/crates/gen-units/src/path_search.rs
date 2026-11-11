@@ -275,7 +275,7 @@ fn make_net(cx: &mut Cx, edge: Option<usize>, search: bool) -> Result<i64, GenEr
     let at_players = cx.places["players"];
     invariants::toward(cx.st, at_players, PLAYER_AT_WAR, &wars, &rows, 1);
     invariants::toward(cx.st, at_players, PLAYER_TREATIES, &treaties, &rows, 4);
-    let (wars_at, treaties_at, relations_at) = (cx.places["players_at_war"], cx.places["players_treaties"], cx.places["players_relations_18"]);
+    let (wars_at, treaties_at, relations_at) = (cx.places["players_at_war"], cx.places["players_treaties"], cx.places["players_relations"] + 18 * 4);
     for k in 0..PLAYERS {
         let off = PLAYER_SIZE * k;
         for o in 0..OTHERS {

@@ -752,7 +752,7 @@ bool do_capture_city(rc::Cpu& c, Player p, City city, bool involuntary, bool con
 void raze_captured_city(rc::Cpu& c, Player p, City city) {
 	constexpr uint32_t depth = 0;
 	const int32_t owner = city.owner();
-	Field<int32_t>(c.mem, globals::players_relations_16 + u32(owner) * player_size + u32(p.id()) * 0x4c) += 1;
+	Field<int32_t>(c.mem, (globals::players_relations + 4 * 16) + u32(owner) * player_size + u32(p.id()) * 0x4c) += 1;
 	for (int32_t n = city.population().size() / 2; n > 0; --n) {
 		method_at(c, depth, civ3_player_spawn_unit, p.addr,
 		          {Field<uint32_t>(c.mem, globals::scenario_captured_unit), u32(int32_t{city.x()}), u32(int32_t{city.y()}),

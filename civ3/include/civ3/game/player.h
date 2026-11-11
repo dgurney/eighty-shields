@@ -186,11 +186,12 @@ struct PlayerLayout {
 	int32_t future_techs;              // 0x0104, the future techs learned, a part of the score (score::turn_score)
 	int16_t units_by_strategy[32];     // 0x0108, units by AI strategy; saves before minor 1 have 18
 	int16_t unknown_148[32];           // 0x0148, the same; saves before minor 1 have 18
-	int32_t unknown_188;               // 0x0188
+	int16_t unknown_188;               // 0x0188, a word (0x0056995a's inc), which the army command reads [guess: armies]
+	uint8_t pad_18a[2];
 	int32_t unit_count;                // 0x018c
 	int32_t military_unit_count;       // 0x0190
 	int32_t city_count;                // 0x0194
-	int32_t unknown_198;               // 0x0198
+	int32_t colony_count;              // 0x0198, which a colony's removal lowers
 	int32_t landmass_count;            // 0x019c, of the arrays at 0x1600 to 0x1610
 	int32_t unknown_1a0;               // 0x01a0
 	int32_t luxury_rate;               // 0x01a4, in tenths
@@ -254,13 +255,13 @@ struct PlayerLayout {
 	int32_t unknown_15d4;              // 0x15d4, from version 3
 	int32_t unknown_15d8;              // 0x15d8, from version 4
 	gaddr<int16_t> building_counts;    // 0x15dc, by BLDG record
-	gaddr<int16_t> unknown_15e0;       // 0x15e0, by BLDG record
-	gaddr<int16_t> unknown_15e4;       // 0x15e4, by BLDG record
-	gaddr<int32_t> unknown_15e8;       // 0x15e8, by BLDG record, -1 from the allocation: the id of the city that has the small wonder
+	gaddr<int16_t> improvements_ordered; // 0x15e0, by BLDG record
+	gaddr<int16_t> improvement_weights; // 0x15e4, by BLDG record
+	gaddr<int32_t> small_wonder_cities; // 0x15e8, by BLDG record, -1 from the allocation: the id of the city that has the small wonder
 	gaddr<uint8_t> unknown_15ec;       // 0x15ec, by BLDG record
 	gaddr<int16_t> unit_type_counts;   // 0x15f0, by PRTO record
-	gaddr<int16_t> unknown_15f4;       // 0x15f4, by PRTO record
-	gaddr<int16_t> unknown_15f8;       // 0x15f8, by PRTO record
+	gaddr<int16_t> units_ordered;      // 0x15f4, by PRTO record
+	gaddr<int16_t> unit_weights;       // 0x15f8, by PRTO record
 	gaddr<int16_t> spaceship_parts;    // 0x15fc, its count of each spaceship part (Rules::spaceship_part_count), lost with its capital
 	gaddr<int32_t> unknown_1600;       // 0x1600, by landmass
 	gaddr<int32_t> unknown_1604;       // 0x1604, by landmass
@@ -309,7 +310,7 @@ static_assert(offsetof(PlayerLayout, unknown_188) == 0x0188);
 static_assert(offsetof(PlayerLayout, unit_count) == 0x018c);
 static_assert(offsetof(PlayerLayout, military_unit_count) == 0x0190);
 static_assert(offsetof(PlayerLayout, city_count) == 0x0194);
-static_assert(offsetof(PlayerLayout, unknown_198) == 0x0198);
+static_assert(offsetof(PlayerLayout, colony_count) == 0x0198);
 static_assert(offsetof(PlayerLayout, landmass_count) == 0x019c);
 static_assert(offsetof(PlayerLayout, unknown_1a0) == 0x01a0);
 static_assert(offsetof(PlayerLayout, luxury_rate) == 0x01a4);
@@ -368,13 +369,13 @@ static_assert(offsetof(PlayerLayout, unknown_15d0) == 0x15d0);
 static_assert(offsetof(PlayerLayout, unknown_15d4) == 0x15d4);
 static_assert(offsetof(PlayerLayout, unknown_15d8) == 0x15d8);
 static_assert(offsetof(PlayerLayout, building_counts) == 0x15dc);
-static_assert(offsetof(PlayerLayout, unknown_15e0) == 0x15e0);
-static_assert(offsetof(PlayerLayout, unknown_15e4) == 0x15e4);
-static_assert(offsetof(PlayerLayout, unknown_15e8) == 0x15e8);
+static_assert(offsetof(PlayerLayout, improvements_ordered) == 0x15e0);
+static_assert(offsetof(PlayerLayout, improvement_weights) == 0x15e4);
+static_assert(offsetof(PlayerLayout, small_wonder_cities) == 0x15e8);
 static_assert(offsetof(PlayerLayout, unknown_15ec) == 0x15ec);
 static_assert(offsetof(PlayerLayout, unit_type_counts) == 0x15f0);
-static_assert(offsetof(PlayerLayout, unknown_15f4) == 0x15f4);
-static_assert(offsetof(PlayerLayout, unknown_15f8) == 0x15f8);
+static_assert(offsetof(PlayerLayout, units_ordered) == 0x15f4);
+static_assert(offsetof(PlayerLayout, unit_weights) == 0x15f8);
 static_assert(offsetof(PlayerLayout, spaceship_parts) == 0x15fc);
 static_assert(offsetof(PlayerLayout, unknown_1600) == 0x1600);
 static_assert(offsetof(PlayerLayout, unknown_1604) == 0x1604);
@@ -398,7 +399,7 @@ struct Player : View<Player, PlayerLayout> {
 	            golden_age_end, flags, gold_key, gold_rest, score, unknown_50, unknown_9c, government,
 	            mobilized, tiles_discovered, unknown_ac, unknown_ad, unknown_f0, era, research_bulbs, research,
 	            research_turns, future_techs, units_by_strategy, unknown_148, unknown_188, unit_count,
-	            military_unit_count, city_count, unknown_198, landmass_count, unknown_1a0, luxury_rate,
+	            military_unit_count, city_count, colony_count, landmass_count, unknown_1a0, luxury_rate,
 	            science_rate, tax_rate, relations, unknown_b30, unknown_bb0, unknown_c30, unknown_cb0, at_war,
 	            embassy, spy, unknown_d90, unknown_db0, unknown_e30, contact, treaties, alliances,
 	            embargoes, unknown_10b0, colour, custom_leader_name, custom_leader_title,
@@ -407,8 +408,8 @@ struct Player : View<Player, PlayerLayout> {
 	            next_city_name, unknown_130c, unknown_130d, unknown_1330, unknown_13b0, unknown_1430, unknown_14b0, unknown_14d0,
 	            unknown_14f0, unknown_1510, unknown_1530,
 	            record_version, cities_lost, unknown_15b8, capital_loss_turns, capital_taker, unknown_15d0, unknown_15d4,
-	            unknown_15d8, building_counts, unknown_15e0, unknown_15e4, unknown_15e8, unknown_15ec,
-	            unit_type_counts, unknown_15f4, unknown_15f8, spaceship_parts, unknown_1600, unknown_1604,
+	            unknown_15d8, building_counts, improvements_ordered, improvement_weights, small_wonder_cities, unknown_15ec,
+	            unit_type_counts, units_ordered, unit_weights, spaceship_parts, unknown_1600, unknown_1604,
 	            unknown_1608, unknown_160c, cities_on_landmass, unknown_1614, unknown_1618, lists, culture,
 	            espionage, ring, hotseat_offers, lists_1ed0, hash)
 

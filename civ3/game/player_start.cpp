@@ -297,7 +297,7 @@ void start(Cpu& c, Player p, int32_t race) {
 	p.military_unit_count() = 0;
 	p.city_count() = 0;
 	p.cities_lost() = 0;
-	p.unknown_198() = 0;
+	p.colony_count() = 0;
 	p.airbase_count() = 0;
 	p.radar_tower_count() = 0;
 	p.outpost_count() = 0;

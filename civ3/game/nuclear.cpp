@@ -147,12 +147,12 @@ void nuke(Cpu& c, Unit u, int32_t x, int32_t y) {
 	for (int32_t p = 1; p < 32; ++p) {
 		if (!alive(c, p)) continue;
 		if (Field<uint8_t>(c.mem, globals::nuke_victims + u32(p))) {
-			Field<int32_t>(c.mem, globals::players_relations_11 + u32(p) * sizeof(PlayerLayout) + u32(u.owner()) * 19 * 4) += 1;
+			Field<int32_t>(c.mem, (globals::players_relations + 4 * 11) + u32(p) * sizeof(PlayerLayout) + u32(u.owner()) * 19 * 4) += 1;
 			continue;
 		}
 		for (int32_t q = 1; q < 32; ++q) {
 			if (!alive(c, q) || !Field<uint8_t>(c.mem, globals::nuke_victims + u32(q)) || at_war(c, p, q)) continue;
-			Field<int32_t>(c.mem, globals::players_relations_12 + u32(p) * sizeof(PlayerLayout) + u32(u.owner()) * 19 * 4) += 1;
+			Field<int32_t>(c.mem, (globals::players_relations + 4 * 12) + u32(p) * sizeof(PlayerLayout) + u32(u.owner()) * 19 * 4) += 1;
 			if (!human(c, p) && (Field<uint32_t>(c.mem, globals::players_contact + u32(p) * sizeof(PlayerLayout) + u32(u.owner()) * 4) & 1) &&
 			    static_cast<uint8_t>(call_method(c, civ3_player_roll_to_declare_war, player(c, u32(p)).addr, {u32(u.owner())})) &&
 			    !allied(c, p, u.owner())) declare(c, p, u.owner(), 1);

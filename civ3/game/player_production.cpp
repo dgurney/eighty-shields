@@ -298,12 +298,12 @@ void do_production_phase(rc::Cpu& c, Player p) {
 	}
 	if (human(c, p.id())) {
 		for (int32_t t = 0; t < Field<int32_t>(c.mem, globals::scenario_unit_type_count); ++t) {
-			Field<int16_t> w = p.unknown_15f8()[u32(t)];
+			Field<int16_t> w = p.unit_weights()[u32(t)];
 			if (w > 0) w = static_cast<int16_t>(w - 1);
 			else if (w < 0) w = static_cast<int16_t>(w + 1);
 		}
 		for (int32_t b = 0; b < Field<int32_t>(c.mem, globals::scenario_building_count); ++b) {
-			Field<int16_t> w = p.unknown_15e4()[u32(b)];
+			Field<int16_t> w = p.improvement_weights()[u32(b)];
 			if (w > 0) w = static_cast<int16_t>(w - 1);
 		}
 	}

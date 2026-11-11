@@ -193,13 +193,13 @@ CIV3_THISCALL(player_base_construct, 0) {
 	ring.changed() = 1;
 	p.unknown_15d0() &= ~1u;
 	p.building_counts() = nullptr;
-	p.unknown_15e0() = nullptr;
-	p.unknown_15e4() = nullptr;
-	p.unknown_15e8() = nullptr;
+	p.improvements_ordered() = nullptr;
+	p.improvement_weights() = nullptr;
+	p.small_wonder_cities() = nullptr;
 	p.unknown_15ec() = nullptr;
 	p.unit_type_counts() = nullptr;
-	p.unknown_15f4() = nullptr;
-	p.unknown_15f8() = nullptr;
+	p.units_ordered() = nullptr;
+	p.unit_weights() = nullptr;
 	p.spaceship_parts() = nullptr;
 	p.unknown_1614() = nullptr;
 	p.unknown_1618() = nullptr;
@@ -241,15 +241,15 @@ CIV3_THISCALL(player_record_size, 0) {
 	if (p.arrays_allocated()) {
 		if (const uint32_t n = static_cast<uint32_t>(building_count(c))) {
 			if (p.building_counts()) total += 2 * n;
-			if (p.unknown_15e0()) total += 2 * n;
-			if (p.unknown_15e4()) total += 2 * n;
-			if (p.unknown_15e8()) total += 4 * n;
+			if (p.improvements_ordered()) total += 2 * n;
+			if (p.improvement_weights()) total += 2 * n;
+			if (p.small_wonder_cities()) total += 4 * n;
 			if (p.unknown_15ec()) total += n;
 		}
 		if (const uint32_t n = static_cast<uint32_t>(unit_type_count(c))) {
 			if (p.unit_type_counts()) total += 2 * n;
-			if (p.unknown_15f4()) total += 2 * n;
-			if (p.unknown_15f8()) total += 2 * n;
+			if (p.units_ordered()) total += 2 * n;
+			if (p.unit_weights()) total += 2 * n;
 		}
 		if (const uint32_t n = static_cast<uint32_t>(spaceship_part_count(c)); n && p.spaceship_parts()) total += 2 * n;
 		if (const uint32_t n = static_cast<uint32_t>(good_count(c))) {
@@ -296,9 +296,9 @@ CIV3_THISCALL(player_write, 1) {
 	};
 	if (p.arrays_allocated()) {
 		copy(p.building_counts().get(), 2 * static_cast<uint32_t>(building_count(c)));
-		copy(p.unknown_15e0().get(), 2 * static_cast<uint32_t>(building_count(c)));
-		copy(p.unknown_15e4().get(), 2 * static_cast<uint32_t>(building_count(c)));
-		if (const uint32_t a = p.unknown_15e8().get()) {
+		copy(p.improvements_ordered().get(), 2 * static_cast<uint32_t>(building_count(c)));
+		copy(p.improvement_weights().get(), 2 * static_cast<uint32_t>(building_count(c)));
+		if (const uint32_t a = p.small_wonder_cities().get()) {
 			const uint32_t n = static_cast<uint32_t>(building_count(c));
 			copy_dwords(c, bytes + offset, a, n);
 			offset += 4 * n;
@@ -306,8 +306,8 @@ CIV3_THISCALL(player_write, 1) {
 		copy(p.unknown_15ec().get(), static_cast<uint32_t>(building_count(c)));
 		if (p.arrays_allocated()) {
 			copy(p.unit_type_counts().get(), 2 * static_cast<uint32_t>(unit_type_count(c)));
-			copy(p.unknown_15f4().get(), 2 * static_cast<uint32_t>(unit_type_count(c)));
-			copy(p.unknown_15f8().get(), 2 * static_cast<uint32_t>(unit_type_count(c)));
+			copy(p.units_ordered().get(), 2 * static_cast<uint32_t>(unit_type_count(c)));
+			copy(p.unit_weights().get(), 2 * static_cast<uint32_t>(unit_type_count(c)));
 			if (p.arrays_allocated()) {
 				copy(p.spaceship_parts().get(), 2 * static_cast<uint32_t>(spaceship_part_count(c)));
 				if (p.arrays_allocated()) {
@@ -395,9 +395,9 @@ CIV3_THISCALL(player_read, 1) {
 			civ3::call_method(c, fn, p.addr);
 		if (building_count(c)) {
 			copy(p.building_counts().get(), 2 * static_cast<uint32_t>(building_count(c)));
-			copy(p.unknown_15e0().get(), 2 * static_cast<uint32_t>(building_count(c)));
-			copy(p.unknown_15e4().get(), 2 * static_cast<uint32_t>(building_count(c)));
-			if (const uint32_t a = p.unknown_15e8().get()) {
+			copy(p.improvements_ordered().get(), 2 * static_cast<uint32_t>(building_count(c)));
+			copy(p.improvement_weights().get(), 2 * static_cast<uint32_t>(building_count(c)));
+			if (const uint32_t a = p.small_wonder_cities().get()) {
 				copy_dwords(c, a, bytes + offset, static_cast<uint32_t>(building_count(c)));
 				offset += 4 * static_cast<uint32_t>(building_count(c));
 			}
@@ -421,8 +421,8 @@ CIV3_THISCALL(player_read, 1) {
 		if (units) {
 			const uint32_t n = 2 * static_cast<uint32_t>(units);
 			copy(p.unit_type_counts().get(), n);
-			copy(p.unknown_15f4().get(), n);
-			copy(p.unknown_15f8().get(), n);
+			copy(p.units_ordered().get(), n);
+			copy(p.unit_weights().get(), n);
 		}
 		if (spaceship_part_count(c)) copy(p.spaceship_parts().get(), 2 * static_cast<uint32_t>(spaceship_part_count(c)));
 		if (good_count(c)) {

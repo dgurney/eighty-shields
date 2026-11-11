@@ -95,7 +95,7 @@ bool has_passage(const Cpu& c, int32_t player, int32_t other) {
 }
 int32_t relation_18(const Cpu& c, int32_t player, int32_t other) {
 	constexpr uint32_t stride = sizeof(civ3::PlayerLayout::relations[0]);
-	const uint32_t at = player_field(civ3::globals::players_relations_18, player) + stride * static_cast<uint32_t>(other);
+	const uint32_t at = player_field((civ3::globals::players_relations + 4 * 18), player) + stride * static_cast<uint32_t>(other);
 	return static_cast<int32_t>(rc::rd32(c.mem, at));
 }
 

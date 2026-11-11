@@ -74,8 +74,8 @@ constexpr int32_t weariness_mood_0 = 60, weariness_mood_1 = 30, weariness_victim
 // The grudge the AI starts a peace with (unknown_bb0).
 constexpr int32_t peace_grudge = 8;
 // The relation fields these change that Player::Relation leaves unnamed,
-// but 0 and 3, which they reach only in another player's (players_relations_0
-// and _3, every war declared on it and those while its units were in the
+// but 0 and 3, which they reach only in another player's (players_relations' columns 0
+// and 3, every war declared on it and those while its units were in the
 // other's territory): the alliances' and pacts' deals a peace broke, and one
 // whose 0 makes a war weigh on the war weariness [guess: provocations].
 constexpr uint32_t relation_peace_broken = 2, relation_provoked = 4;
@@ -280,11 +280,11 @@ void declare_war(Cpu& c, Player p, int32_t q, int32_t reason) {
 			const Unit u = unit_at(c, i);
 			if (!u || seen_owner(c, u, q, false) != p.id()) continue;
 			if (!direct<units::is_visible_to>(c, u, q, 0) || territory_of(c, u) != q) continue;
-			relation(c, globals::players_relations_3, q, p.id()) += 1;
+			relation(c, (globals::players_relations + 4 * 3), q, p.id()) += 1;
 			break;
 		}
 	}
-	relation(c, globals::players_relations_0, q, p.id()) += 1;
+	relation(c, (globals::players_relations + 4 * 0), q, p.id()) += 1;
 	others<uint8_t>(c, globals::players_at_war, q, u32(p.id())) = 1;
 	p.at_war()[u32(q)] = 1;
 	if (multiplayer(c) && (human(c, p.id()) || human(c, player_id(c, q)))) {
@@ -305,8 +305,8 @@ void declare_war(Cpu& c, Player p, int32_t q, int32_t reason) {
 	if (!human(c, player_id(c, q))) {
 		// The other's relation_score, inlined: 8 times the mean of the first
 		// relation fields both ways.
-		const int32_t theirs = relation(c, globals::players_relations_0, p.id(), player_id(c, q));
-		const int32_t ours = relation(c, globals::players_relations_0, q, p.id());
+		const int32_t theirs = relation(c, (globals::players_relations + 4 * 0), p.id(), player_id(c, q));
+		const int32_t ours = relation(c, (globals::players_relations + 4 * 0), q, p.id());
 		const int32_t mean = static_cast<int32_t>(u32(theirs) + u32(ours) + 1) / 2;
 		others<int32_t>(c, globals::players_unknown_bb0, q, u32(p.id()) * 4) = static_cast<int32_t>(u32(mean) * 8);
 	}
@@ -379,7 +379,7 @@ void cancel_deals(Cpu& c, Player p, int32_t q, bool count) {
 		int32_t n_a = TripleNode{c.mem, a}.item()[1];
 		const int32_t n_b = TripleNode{c.mem, b}.item()[1];
 		if (count && n_b > 0 && TripleNode{c.mem, b}.item()[2] > the_game(c).turn())
-			relation(c, globals::players_relations_1, q, p.id()) += 1;
+			relation(c, (globals::players_relations + 4 * 1), q, p.id()) += 1;
 		a = direct<triple_list::remove>(c, theirs, TripleNode{c.mem, a}).addr;
 		b = direct<triple_list::remove>(c, ours, TripleNode{c.mem, b}).addr;
 		for (; n_a > 0; --n_a) {
@@ -410,10 +410,10 @@ void cancel_deals(Cpu& c, Player p, int32_t q, bool count) {
 void make_peace(Cpu& c, Player p, int32_t q) {
 	if (q <= 0 || q == p.id() || !p.at_war()[u32(q)]) return;
 	{
-		Field<int32_t> theirs = relation(c, globals::players_relations_13, q, p.id());
+		Field<int32_t> theirs = relation(c, (globals::players_relations + 4 * 13), q, p.id());
 		theirs = theirs / 2;
 		p.relations()[u32(q)][Player::aggression] = p.relations()[u32(q)][Player::aggression] / 2;
-		relation(c, globals::players_relations_14, q, p.id()) = 0;
+		relation(c, (globals::players_relations + 4 * 14), q, p.id()) = 0;
 		p.relations()[u32(q)][Player::aggression_now] = 0;
 	}
 	others<uint8_t>(c, globals::players_at_war, q, u32(p.id())) = 0;
@@ -457,7 +457,7 @@ void make_peace(Cpu& c, Player p, int32_t q) {
 		const Player other = player_at(c, q);
 		if (p.alliances()[u32(q)] & bit(k)) {
 			if (direct<deal_holds>(c, p, k, item_alliance, q))
-				relation(c, globals::players_relations_2, k, p.id()) += 1;
+				relation(c, (globals::players_relations + 4 * 2), k, p.id()) += 1;
 			direct<cancel_pact>(c, p, k, item_alliance, q, true);
 		} else if (others<uint32_t>(c, globals::players_alliances, q, u32(p.id()) * 4) & bit(k)) {
 			if (direct<deal_holds>(c, other, k, item_alliance, p.id()))
@@ -468,7 +468,7 @@ void make_peace(Cpu& c, Player p, int32_t q) {
 		// its address, as the original keeps pointers to them in the loop.
 		const Player third = player_at(c, k);
 		if (pact(p.treaties()[u32(k)]) && third.at_war()[u32(q)])
-			break_pact(k, q, p, relation(c, globals::players_relations_2, k, p.id()));
+			break_pact(k, q, p, relation(c, (globals::players_relations + 4 * 2), k, p.id()));
 		if (pact(other.treaties()[u32(k)]) && others<uint8_t>(c, globals::players_at_war, k, u32(p.id())))
 			break_pact(k, p.id(), other, third.relations()[u32(q)][relation_peace_broken]);
 	}

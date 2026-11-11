@@ -46,7 +46,7 @@ City great_wonder_city(Cpu& c, int32_t building) {
 }
 
 City small_wonder_city(const Cpu& c, const Player& p, int32_t building) {
-	return civ3::find_city(civ3::the_city_list(c), p.unknown_15e8()[static_cast<uint32_t>(building)]);
+	return civ3::find_city(civ3::the_city_list(c), p.small_wonder_cities()[static_cast<uint32_t>(building)]);
 }
 
 // Whether a wonder's city counts: the player's (its owner's byte against the

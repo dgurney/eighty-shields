@@ -382,7 +382,7 @@ void warn_intruder(Cpu& c, Player p, int32_t q) {
 // cleared.
 void threaten_intruder(Cpu& c, Player p, int32_t q) {
 	if (human(c, player_id(c, q))) {
-		Field<int32_t> threats{c.mem, globals::players_relations_18 + u32(q) * player_size + u32(p.id()) * 19 * 4};
+		Field<int32_t> threats{c.mem, (globals::players_relations + 4 * 18) + u32(q) * player_size + u32(p.id()) * 19 * 4};
 		if (multiplayer(c)) {
 			call_method(c, civ3_mp_send_relation, globals::mp_object,
 			            {u32(q), u32(p.id()), Player::threats, u32(threats) + 1});
@@ -879,7 +879,7 @@ void negotiate_with(Cpu& c, Player p, int32_t q) {
 		if (in > 0) {
 			Field<int32_t> mine = p.relations()[u32(q)][relation_trades];
 			mine = plus(mine, 1);
-			Field<int32_t> theirs{c.mem, globals::players_relations_5 + u32(q) * player_size + u32(p.id()) * 19 * 4 +
+			Field<int32_t> theirs{c.mem, (globals::players_relations + 4 * 5) + u32(q) * player_size + u32(p.id()) * 19 * 4 +
 			                                       (relation_trades - 5) * 4};
 			theirs = plus(theirs, 1);
 		}
@@ -1150,7 +1150,7 @@ void propose_treaties(Cpu& c, Player p, int32_t q) {
 		if (low_rank(Field<int32_t>(c.mem, globals::players_unknown_24 + u32(q) * player_size))) add(1);
 		const int32_t mine = p.relations()[u32(q)][Player::aggression];
 		const int32_t theirs =
-			Field<int32_t>(c.mem, globals::players_relations_13 + u32(q) * player_size + u32(p.id()) * 19 * 4);
+			Field<int32_t>(c.mem, (globals::players_relations + 4 * 13) + u32(q) * player_size + u32(p.id()) * 19 * 4);
 		if (mine >= theirs / 2 && theirs >= mine / 2) add(1);
 		const auto governments = Ptr<biq::Government>(c.mem, globals::scenario_governments);
 		if (governments[u32(p.government())].war_weariness() == 0 || p.unknown_cb0()[u32(q)] < weary_war) add(2);

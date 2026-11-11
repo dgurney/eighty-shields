@@ -328,8 +328,8 @@ fn strike_order_unit(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         cx.st.write32(game + 0x40, cx.rng.randrange_to(5));
         let players = cx.places["players"];
         for p in 0..uq::PLAYERS {
-            for (field, offset) in [("players_relations_11", 11 * 4), ("players_relations_12", 12 * 4)] {
-                let at = cx.places[field];
+            for offset in [11 * 4, 12 * 4] {
+                let at = cx.places["players_relations"] + offset;
                 for other in 0..32 {
                     let v = read32(cx.st, players + p * uq::PLAYER_SIZE + 0x1B0 + 19 * 4 * other + offset);
                     cx.st.write32(at + p * uq::PLAYER_SIZE + 19 * 4 * other, v);

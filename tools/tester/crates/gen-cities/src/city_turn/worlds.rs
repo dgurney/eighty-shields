@@ -935,7 +935,7 @@ pub fn dealer_world(cx: &mut Cx, k: i64) -> R<()> {
         for o in 0..cq::PLAYERS {
             let v = cx.rng.choice(&[0, 0, 1, 3]);
             cx.st.write32(base + PLAYER_RELATIONS + RELATION_SIZE * o + RELATION_BROKEN, v);
-            if let Some(&g) = cx.places.get("players_relations_1") {
+            if let Some(g) = cx.places.get("players_relations").map(|r| r + 4) {
                 cx.st.write32(g + cq::PLAYER_SIZE * j + RELATION_SIZE * o, v);
             }
         }

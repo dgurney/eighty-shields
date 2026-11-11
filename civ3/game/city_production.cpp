@@ -473,7 +473,7 @@ void spawn_unit_if_done(rc::Cpu& c, City city) {
 					removed = plus(removed, r);
 					u.race() = Field<int32_t>(c.mem, race);
 					if (city.population().size() == 0)
-						Field<int32_t>(c.mem, globals::players_relations_16 + p * player_size + city.owner() * 0x4c) += 1;
+						Field<int32_t>(c.mem, (globals::players_relations + 4 * 16) + p * player_size + city.owner() * 0x4c) += 1;
 					if (removed == n) break;
 				}
 			}
@@ -753,7 +753,8 @@ void add_or_remove_improvement(rc::Cpu& c, City city, int32_t b, uint32_t add, u
 					const int32_t t = plus(j, start) % techs;
 					if (!player_method(civ3_player_can_research, {u32(t)}) || (last != -1 && last == t)) continue;
 					last = t;
-					const uint32_t fields = globals::players_unknown_ac + city.owner() * player_size;
+					// The owner's bytes at 0xac, 0xad and 0xcd and its dword at 0xf0.
+					const uint32_t fields = owner(c, city).addr + offsetof(PlayerLayout, unknown_ac);
 					Field<uint8_t>(c.mem, fields) = 0;
 					Field<uint8_t>(c.mem, fields + 1) = 0;
 					Field<uint8_t>(c.mem, fields + 0x21) = 0;

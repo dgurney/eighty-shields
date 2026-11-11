@@ -600,7 +600,7 @@ void despawn(rc::Cpu& c, Unit u, int32_t killer, bool count_loss, bool lose_airc
 		const int32_t rate = game.unknown_340()[6];
 		of_player<int32_t>(c, globals::players_victory_points, killer) +=
 			times(type_of(c, u.type()).shield_cost() / 10, rate);
-		of_player<int32_t>(c, globals::players_unknown_15bc, killer) +=
+		of_player<int32_t>(c, globals::players_unknown_15b8 + 4, killer) +=
 			times(type_of(c, u.type()).shield_cost() / 10, rate);
 	}
 

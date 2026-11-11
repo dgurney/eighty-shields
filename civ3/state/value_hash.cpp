@@ -780,13 +780,13 @@ void visit(Hasher& h, const Player& p) {
 	// Not allocated, the arrays' pointers are whatever they were.
 	if (p.arrays_allocated()) {
 		h.array("building_counts", p.building_counts(), h.building_count);
-		h.array("unknown_15e0", p.unknown_15e0(), h.building_count);
-		h.array("unknown_15e4", p.unknown_15e4(), h.building_count);
-		h.array("unknown_15e8", p.unknown_15e8(), h.building_count);
+		h.array("unknown_15e0", p.improvements_ordered(), h.building_count);
+		h.array("unknown_15e4", p.improvement_weights(), h.building_count);
+		h.array("unknown_15e8", p.small_wonder_cities(), h.building_count);
 		h.array("unknown_15ec", p.unknown_15ec(), h.building_count);
 		h.array("unit_type_counts", p.unit_type_counts(), h.unit_type_count);
-		h.array("unknown_15f4", p.unknown_15f4(), h.unit_type_count);
-		h.array("unknown_15f8", p.unknown_15f8(), h.unit_type_count);
+		h.array("unknown_15f4", p.units_ordered(), h.unit_type_count);
+		h.array("unknown_15f8", p.unit_weights(), h.unit_type_count);
 		h.array("spaceship_parts", p.spaceship_parts(), h.spaceship_part_count);
 		h.array("unknown_1614", p.unknown_1614(), static_cast<int64_t>(h.resource_count) * Player::count * 3);
 		h.array("unknown_1618", p.unknown_1618(), h.resource_count);

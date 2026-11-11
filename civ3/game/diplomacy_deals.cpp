@@ -544,7 +544,7 @@ void cancel_pact(Cpu& c, Player p, int32_t other, int32_t kind, int32_t sub, boo
 			return;
 		} else {
 			if (count_broken && mine_items > 0 && m.item()[2] > the_game(c).turn())
-				others<int32_t>(c, globals::players_relations_1, other, id * 19) += 1;
+				others<int32_t>(c, (globals::players_relations + 4 * 1), other, id * 19) += 1;
 			t = direct<triple_list::remove>(c, theirs, t);
 			m = direct<triple_list::remove>(c, mine, m);
 			for (int32_t k = 0; k < their_items; ++k) {

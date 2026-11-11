@@ -272,7 +272,7 @@ void flag_home(Cpu& c, const Unit& u) {
 	              game.unknown_36c()));
 	const int32_t score = game.unknown_340()[10];
 	of_player<int32_t>(c, civ3::globals::players_victory_points, u.owner()) += score;
-	of_player<int32_t>(c, civ3::globals::players_unknown_11d8, u.owner()) += score;
+	of_player<int32_t>(c, civ3::globals::players_victory_points + 12, u.owner()) += score;
 	if (Field<int32_t>(c.mem, civ3::globals::game_setup_respawn_flag) == 1) {
 		const int16_t type = u.captive_type();
 		civ3::call_method(c, civ3_player_spawn_at_capital, player_of(c, flag_player(c, u)).addr,
@@ -436,7 +436,7 @@ void may_declare_war(rc::Cpu& c, Unit u, int32_t player, bool in_territory) {
 			}
 		}
 	}
-	Field<int32_t>(c.mem, globals::players_relations_5 + u32(player) * player_size + u32(u.owner()) * 0x4c) += 1;
+	Field<int32_t>(c.mem, (globals::players_relations + 4 * 5) + u32(player) * player_size + u32(u.owner()) * 0x4c) += 1;
 }
 
 // The popup is on the original's stack, at the top of its frame.

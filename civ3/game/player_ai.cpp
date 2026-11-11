@@ -233,7 +233,7 @@ void consider_mobilization(Cpu& c, Player p) {
 		if (!in_game(c, player_id(c, q)) || !p.at_war()[u32(q)]) continue;
 		const uint32_t on_landmass = others<uint32_t>(c, globals::players_cities_on_landmass, q);
 		if (Field<int32_t>(c.mem, on_landmass + u32(landmass) * 4) <= 0) continue;
-		const int32_t theirs = others<int32_t>(c, globals::players_relations_13, q, u32(p.id()) * 19 * 4);
+		const int32_t theirs = others<int32_t>(c, (globals::players_relations + 4 * 13), q, u32(p.id()) * 19 * 4);
 		lead = plus(lead, minus(p.relations()[u32(q)][Player::aggression], theirs));
 	}
 	if (lead <= mobilize_above) return;
