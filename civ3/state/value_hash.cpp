@@ -228,13 +228,29 @@ public:
 		f();
 	}
 
-	// A view's fields in order, but for those `skip` names.
+	// A view's fields in order, but for those `skip` names, each of which
+	// must name one of them: a field renamed in its layout but not here would
+	// otherwise be hashed again, and the hashes move with no change of state.
 	template <class V> void fields(const V& v, std::initializer_list<std::string_view> skip = {}) {
+		uint64_t skipped = 0;
 		v.for_each_field([&](const char* name, const auto& p) {
-			for (const std::string_view s : skip)
-				if (s == name) return;
+			uint32_t k = 0;
+			for (const std::string_view s : skip) {
+				if (s == name) {
+					skipped |= uint64_t{1} << k;
+					return;
+				}
+				++k;
+			}
 			(*this)(name, p);
 		});
+		uint32_t k = 0;
+		for (const std::string_view s : skip) {
+			if (!(skipped >> k++ & 1)) {
+				std::fprintf(stderr, "value hash: %.*s names no field of its view\n", static_cast<int>(s.size()), s.data());
+				std::abort();
+			}
+		}
 	}
 
 	// `count` elements at the pointer, or what the pointer is when it points
@@ -774,19 +790,19 @@ void visit(Hasher& h, const PlayerHash& v) {
 	h.pointer("buckets", v.buckets());
 }
 void visit(Hasher& h, const Player& p) {
-	h.fields(p, {"building_counts", "unknown_15e0", "unknown_15e4", "unknown_15e8", "unknown_15ec", "unit_type_counts",
-	             "unknown_15f4", "unknown_15f8", "spaceship_parts", "unknown_1600", "unknown_1604", "unknown_1608",
+	h.fields(p, {"building_counts", "improvements_ordered", "improvement_weights", "small_wonder_cities", "unknown_15ec", "unit_type_counts",
+	             "units_ordered", "unit_weights", "spaceship_parts", "unknown_1600", "unknown_1604", "unknown_1608",
 	             "unknown_160c", "cities_on_landmass", "unknown_1614", "unknown_1618"});
 	// Not allocated, the arrays' pointers are whatever they were.
 	if (p.arrays_allocated()) {
 		h.array("building_counts", p.building_counts(), h.building_count);
-		h.array("unknown_15e0", p.improvements_ordered(), h.building_count);
-		h.array("unknown_15e4", p.improvement_weights(), h.building_count);
-		h.array("unknown_15e8", p.small_wonder_cities(), h.building_count);
+		h.array("improvements_ordered", p.improvements_ordered(), h.building_count);
+		h.array("improvement_weights", p.improvement_weights(), h.building_count);
+		h.array("small_wonder_cities", p.small_wonder_cities(), h.building_count);
 		h.array("unknown_15ec", p.unknown_15ec(), h.building_count);
 		h.array("unit_type_counts", p.unit_type_counts(), h.unit_type_count);
-		h.array("unknown_15f4", p.units_ordered(), h.unit_type_count);
-		h.array("unknown_15f8", p.unit_weights(), h.unit_type_count);
+		h.array("units_ordered", p.units_ordered(), h.unit_type_count);
+		h.array("unit_weights", p.unit_weights(), h.unit_type_count);
 		h.array("spaceship_parts", p.spaceship_parts(), h.spaceship_part_count);
 		h.array("unknown_1614", p.unknown_1614(), static_cast<int64_t>(h.resource_count) * Player::count * 3);
 		h.array("unknown_1618", p.unknown_1618(), h.resource_count);
