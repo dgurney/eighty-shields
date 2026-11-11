@@ -56,47 +56,47 @@ constexpr Apart apart_table[] = {
 // leave other pointers into the frames of their callees: each place with
 // its writers and every reader after the writing call returns.
 constexpr FramePlace frame_places[] = {
-	{0, 0x00cad39c, 4, 0,
+	{FramePlace::Kind::global, 0, 0x00cad39c, 4,
 	 "window_handling, the window whose input or paint is being handled, which the input handlers, the controls' "
 	 "paints and window_refresh set before they call on: nothing reads it (its 38 references in the exe are stores, "
 	 "and hand-written code only writes it)"},
-	{0, 0x00cad3ac, 4, 0,
+	{FramePlace::Kind::global, 0, 0x00cad3ac, 4,
 	 "engine_input_last, the window engine_input_target (0x00608d00) found last: nothing reads it (its one "
 	 "reference in the exe is that store, and no hand-written code names it)"},
-	{0, 0x00cc3efc, 4, 0,
+	{FramePlace::Kind::global, 0, 0x00cc3efc, 4,
 	 "file_browser_running, the browser that file_browser_save and _load run: nothing reads it (both references "
 	 "in the exe are their stores)"},
-	{0, 0x00cadfb8, 4, 0,
+	{FramePlace::Kind::global, 0, 0x00cadfb8, 4,
 	 "list_box_drawing, the list box drawing its rows (list_box_mouse_down, tagged_list_box_add): its readers, the "
 	 "row callbacks file_browser_row_icon (0x0062ac90) and file_window_row_icon (0x004a00f0), test it for null "
 	 "only, and it is not null in either run"},
-	{0, 0x00cad408, 4, 0,
+	{FramePlace::Kind::global, 0, 0x00cad408, 4,
 	 "focus_lost, the control that last lost the focus (window_focus, window_focus_next, its only writers): "
 	 "window_focus_next reads it only after its own store, and file_browser_clicked (0x0062abe0) compares it with "
 	 "its browser's text field only where it was written while the browser runs (docs/re/departures.md, \"The file "
 	 "browser's lost focus\"). A pointer left then into a callee's frame that is gone is below the frame that holds "
 	 "the live field, so it is equal to the field in neither run"},
-	{0x00666224, 0x1c, 4, 0,
+	{FramePlace::Kind::field, 0x00666224, 0x1c, 4,
 	 "a name list's name (NameList, civ3/include/civ3/ui/name_list.h), the string the adds take, often on their "
 	 "callers' stacks. Each of name_list_add's 25 calls in the exe sets it just before (0x004eb9c0's three and "
 	 "main_screen_l_key's a city's name, the hand-written callers their argument or a local), and its reader, the "
 	 "list's fill (0x0061b790, named only in the list's vtable), ran in the golden sessions only in the add "
 	 "(0x00401317, 0x0040151d). A fill elsewhere would read a stale one only through, as the stack's bytes, which "
 	 "the stack audit's poison runs cover (docs/re/stack.md, \"What the reads change\")"},
-	{0x006718a4, 0x1c, 4, 0,
+	{FramePlace::Kind::field, 0x006718a4, 0x1c, 4,
 	 "a text list's key (the choice grid's names, civ3/ui/choice_grid.cpp: only choice_grid_construct, 0x006142d0, "
 	 "names the vtable), the add's argument: its reader, the list's fill (text_list_fill_item), copies it into "
 	 "the item it fills; the add of an item (0x00401bf0), whose callers, the grid's add and popup_picture_set "
 	 "(0x00614dbb), set the key just before, is the fill's only caller in the golden sessions (0x00401dd7), and the "
 	 "grid's reset frees the items before the next adds"},
-	{0x00666408, 0x578, 4, 0,
+	{FramePlace::Kind::field, 0x00666408, 0x578, 4,
 	 "a game popup's script text (Popup::script_text), its caller's text that popup_read_script keeps: nothing reads "
 	 "it. Hand-written code only writes it, and each of the exe's 56 recompiled reads of a field at 0x578 is of "
 	 "another class's object: methods of the classes whose vtables are 0x0066ba10 (the credits), 0x0066b570 (the "
 	 "message log), 0x0066c418 (the era splash), 0x0066d380, 0x0066fe08 (the wonder movie) and 0x00670390 (the "
 	 "world setup), each in that vtable alone or called on its object, and the demographics, the palace view, the "
 	 "main screen's interface and the victory screen"},
-	{0, 0, 0, 0x00a28194,
+	{FramePlace::Kind::vector, 0, 0x00a28194, 0,
 	 "the animator's animations (Animator::animations, civ3/include/civ3/ui/animator.h), up to the storage's end. "
 	 "The animations of a strike are on its stack, and animator_queue_units (0x004efb70) appends pointers to them; "
 	 "those left in [first, last) are read only through, by the animator's recompiled code, as the stack's bytes, "
@@ -106,10 +106,10 @@ constexpr FramePlace frame_places[] = {
 	 "animator_queue_units, animator_draw_messages, animator_forget_unit, the hand-written animator and strikes) "
 	 "stop at last, and animator_remove_animation's shift (0x004efa66) reads the slot past last only into the last one, "
 	 "which its resize then drops"},
-	{0, 0, 0, 0x00a281a4,
+	{FramePlace::Kind::vector, 0, 0x00a281a4, 0,
 	 "the animator's battle effects (Animator::battle_effects, battle_effects), up to the storage's end: pointers to the strikes' "
 	 "effects on their stacks, which their clears leave past last; as its animations"},
-	{0, 0, 0, 0x00a281b4,
+	{FramePlace::Kind::vector, 0, 0x00a281b4, 0,
 	 "the animator's battle units (Animator::battle_units, battle_units), up to the storage's end: as its animations"},
 };
 
@@ -124,16 +124,18 @@ const FramePlace* frame_place_of(uint32_t a, const uint8_t* mem) {
 		return v;
 	};
 	for (const FramePlace& p : frame_places) {
-		if (p.vector) {
-			// The header: the allocator's byte, then first, last and end.
-			if (a - rd(p.vector + 4) < rd(p.vector + 12) - rd(p.vector + 4)) return &p;
-			continue;
-		}
-		if (!p.vtable) {
+		switch (p.kind) {
+		case FramePlace::Kind::global:
 			if (a - p.at < p.size) return &p;
-			continue;
+			break;
+		case FramePlace::Kind::field:
+			if (a >= p.at && rd(a - p.at) == p.vtable) return &p;
+			break;
+		case FramePlace::Kind::vector:
+			// The header: the allocator's byte, then first, last and end.
+			if (a - rd(p.at + 4) < rd(p.at + 12) - rd(p.at + 4)) return &p;
+			break;
 		}
-		if (a >= p.at && rd(a - p.at) == p.vtable) return &p;
 	}
 	return nullptr;
 }
