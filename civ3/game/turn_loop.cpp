@@ -226,7 +226,7 @@ void mark_culture_leaders(rc::Cpu& c) {
 void interturn(rc::Cpu& c) {
 	constexpr uint32_t depth = 0xc;
 	const Game game = the_game(c);
-	method_at(c, depth, civ3_window_refresh, globals::message_log);
+	method_at(c, depth, civ3_window_refresh, globals::main_gui);
 	const uint32_t cursor = import_at(c, depth, imports::GetCursor);
 	import_at(c, depth, imports::SetCursor, {import_at(c, depth, imports::LoadCursorA, {0, idc_wait})});
 	const auto done = [&] {
@@ -293,7 +293,7 @@ void interturn(rc::Cpu& c) {
 	direct_at<score::update_averages>(c, depth, game);
 	game.turn() = game.turn() + 1;
 	direct_at<history::record_turn>(c, depth, History{c.mem, globals::history});
-	method_at(c, depth, civ3_window_refresh, globals::message_log);
+	method_at(c, depth, civ3_window_refresh, globals::main_gui);
 	Field<uint8_t>(c.mem, globals::map_redraw) = 1;
 	method_at(c, depth, civ3_unit_art_refresh, globals::unit_art);
 	call_at(c, depth, civ3_interface_update);
@@ -405,7 +405,7 @@ void power_ranking(rc::Cpu& c, Game) {
 // the AIs' greetings and proposals [guess] and the trade between it and
 // each other player [guess: deals] (DiploForm_do_diplomacy), then its
 // production phase and the United Nations' vote; its start of turn
-// (unless human_turn says it had it) and autosave; its turn on the main
+// (unless loading says it had it) and autosave; its turn on the main
 // screen [guess]; and in a play-by-email game the next person's offer
 // (MP_PBEM_QUESTION), whose acceptance runs the turn between the players'
 // where it wraps round and saves the game. The original keeps the player
@@ -417,7 +417,7 @@ void people_turns(rc::Cpu& c) {
 	Field<int32_t> slot{c.mem, c.esp - 4};
 	Field<int32_t> hotseat_player{c.mem, game.addr + game_hotseat_player};
 	Field<int32_t> screen{c.mem, globals::screen_player};
-	Field<uint8_t> human_turn{c.mem, globals::human_turn};
+	Field<uint8_t> loading{c.mem, globals::loading};
 	const auto player = [&](int32_t k) { return Player{c.mem, globals::players + u32(k) * player_size}; };
 	const auto id_of = [&](int32_t k) { return int32_t{Field<int32_t>(c.mem, globals::players_id + u32(k) * player_size)}; };
 	const auto in_game = [&](int32_t id) { return (game.player_bits() & bit(id)) != 0; };
@@ -455,7 +455,7 @@ void people_turns(rc::Cpu& c) {
 	const auto hotseat = [&]() -> bool {
 		const uint32_t popup = call_at(c, depth, civ3_get_popup_form);
 		hide_windows();
-		method_at(c, depth, civ3_message_log_reset, globals::message_log, {0});
+		method_at(c, depth, civ3_message_log_reset, globals::main_gui, {0});
 		method_at(c, depth, civ3_tile_effects_clear, globals::animator);
 		const uint32_t own = player(screen).password().addr;
 		if (game.turn() == 0 && same(c, own, globals::str_none)) {
@@ -508,12 +508,12 @@ void people_turns(rc::Cpu& c) {
 		method_at(c, depth, civ3_map_view_update, globals::map_view);
 		method_at(c, depth, civ3_window_refresh, globals::main_screen);
 		for (const uint32_t w : {globals::turn_panel_1, globals::turn_panel_2, globals::turn_panel_3}) virtual_at(c, depth, w, 4, {0});
-		Field<uint8_t> log_shown{c.mem, globals::message_log_shown};
+		Field<uint8_t> log_shown{c.mem, globals::main_gui_open};
 		if (!log_shown) {
 			log_shown = 1;
-			virtual_at(c, depth, globals::message_log, message_log_open_slot);
+			virtual_at(c, depth, globals::main_gui, message_log_open_slot);
 		} else {
-			method_at(c, depth, civ3_window_open, globals::message_log, {0});
+			method_at(c, depth, civ3_window_open, globals::main_gui, {0});
 		}
 		// The AIs' greetings and proposals [guess], and the trade.
 		for (int32_t r = 0; r < int32_t{Player::count}; ++r) {
@@ -550,7 +550,7 @@ void people_turns(rc::Cpu& c) {
 		screen = q;
 		if (game.is_offline_mp() && id != 0 && !hotseat()) break;
 		if (game.is_offline_mp()) {
-			if (human(id_of(screen)) && (!human_turn || game.is_pbem())) {
+			if (human(id_of(screen)) && (!loading || game.is_pbem())) {
 				direct_at<players::do_production_phase>(c, depth, player(screen));
 				call_at(c, depth, civ3_pump_messages);
 			}
@@ -559,13 +559,13 @@ void people_turns(rc::Cpu& c) {
 				direct_at<victory::hotseat_vote>(c, depth, int32_t{screen});
 			}
 		}
-		if (!human_turn) {
+		if (!loading) {
 			direct_at<players::begin_turn>(c, depth, player(screen));
 			direct_at<players::review_units>(c, depth, player(screen));
 			direct_at<players::begin_unit_turns>(c, depth, player(screen));
 			direct_at<save::autosave>(c, depth);
 		}
-		human_turn = 0;
+		loading = 0;
 		method_at(c, depth, civ3_main_screen_end_human_turn, globals::main_screen);
 		if (!game.is_pbem() || id_of(screen) == 0) continue;
 		// The next person's offer, round from the first where none follows.
@@ -609,19 +609,19 @@ void destruct_popup(Cpu& c, uint32_t depth, uint32_t popup) {
 // (0x521 for none); then the game started (game_start, with whether it was
 // loaded), and while it ends back to the menu, again. Each start: the
 // screens, the history, the map at the screen player's selected unit or
-// start, and but after a person's interrupted turn (human_turn) the map's
+// start, and but after a person's interrupted turn (loading) the map's
 // turn and reveal, the debug screen, the cursor, the units on water that
 // the original moves into a transport, and in a hotseat game the master
 // password (on a popup on the stack, 0x26c0 below the entry esp), else the
 // single game's start [guess]; the timer, and the turns: the people's
-// (while human_turn), the turn between the players', and the victory's
+// (while loading), the turn between the players', and the victory's
 // check, until the quit flag or a game's end. In a network game the
 // network runs it [guess].
 void game_loop(rc::Cpu& c, int32_t mode) {
 	constexpr uint32_t depth = 0x26d4;
 	const uint32_t popup = c.esp - 0x26c0;
 	const Game game = the_game(c);
-	Field<uint8_t> human_turn{c.mem, globals::human_turn};
+	Field<uint8_t> loading{c.mem, globals::loading};
 	Field<int32_t> quit{c.mem, globals::quit_game};
 	Field<uint8_t> back{c.mem, globals::back_to_menu};
 	Field<uint8_t> loaded{c.mem, c.esp - 0x26c4};
@@ -659,7 +659,7 @@ void game_loop(rc::Cpu& c, int32_t mode) {
 			method_at(c, depth, civ3_main_screen_start_turns, globals::main_screen);
 			method_at(c, depth, civ3_sound_start, globals::sound_player, {0x12c, 0x91, 1});
 		}
-		if (!human_turn) direct_at<history::record_turn>(c, depth, History{c.mem, globals::history});
+		if (!loading) direct_at<history::record_turn>(c, depth, History{c.mem, globals::history});
 		method_at(c, depth, civ3_history_book_start, globals::history_book);
 		if (!multiplayer(c, depth)) {
 			const Map map = the_map(c);
@@ -670,20 +670,20 @@ void game_loop(rc::Cpu& c, int32_t mode) {
 			method_at(c, depth, civ3_window_open, globals::turn_window, {0});
 			virtual_at(c, depth, Field<uint32_t>(c.mem, globals::jgl), jgl_is_rgb565);
 			method_at(c, depth, civ3_form_clear, globals::main_screen, {window_hidden});
-			method_at(c, depth, civ3_message_log_start, globals::message_log);
-			const Unit selected{c.mem, Field<uint32_t>(c.mem, globals::main_screen_unit)};
+			method_at(c, depth, civ3_message_log_start, globals::main_gui);
+			const Unit selected{c.mem, Field<uint32_t>(c.mem, globals::current_unit)};
 			if (selected)
 				method_at(c, depth, civ3_main_screen_center_on, globals::main_screen, {u32(selected.x()), u32(selected.y()), 0, 0, 0});
 			else
 				method_at(c, depth, civ3_main_screen_center_on, globals::main_screen, {u32(x) & 0xFFFF, u32(y) & 0xFFFF, 0, 0, 0});
 		}
-		if (!human_turn) {
+		if (!loading) {
 			if (Field<int32_t>(c.mem, globals::scenario_unknown_84c) && !multiplayer(c, depth))
 				direct_at<map::place_scenario_things>(c, depth, the_map(c));
 			direct_at<map::reveal>(c, depth, the_map(c), Field<uint8_t>(c.mem, globals::game_setup_map_visible) != 0);
 			if (Field<int32_t>(c.mem, globals::game_setup_debug_mode) && !multiplayer(c, depth))
 				method_at(c, depth, civ3_main_screen_debug_start, globals::main_screen);
-			method_at(c, depth, civ3_message_log_progress, globals::message_log, {1, 0});
+			method_at(c, depth, civ3_message_log_progress, globals::main_gui, {1, 0});
 			cursor();
 			// The land units at sea into a transport, where one takes them.
 			const IdList units = the_unit_list(c);
@@ -704,7 +704,7 @@ void game_loop(rc::Cpu& c, int32_t mode) {
 					method_at(c, depth, civ3_form_clear, globals::main_screen, {window_hidden});
 					virtual_at(c, depth, Field<uint32_t>(c.mem, globals::jgl), jgl_is_rgb565);
 					method_at(c, depth, civ3_form_clear, globals::turn_window, {window_hidden});
-					method_at(c, depth, civ3_message_log_reset, globals::message_log, {0});
+					method_at(c, depth, civ3_message_log_reset, globals::main_gui, {0});
 					virtual_at(c, depth, popup, Popup::text_slot,
 					           {globals::script_path, globals::str_mp_enter_admin_password, none, 0, popup_flags_password, 0});
 					const auto label = [&](uint32_t k) {
@@ -733,7 +733,7 @@ void game_loop(rc::Cpu& c, int32_t mode) {
 			while (!quit) {
 				direct_at<people_turns>(c, depth);
 				if (quit) break;
-				if (human_turn) continue;
+				if (loading) continue;
 				const int32_t ended = game.end_kind();
 				direct_at<interturn>(c, depth);
 				if (ended == -1 && game.end_kind() != -1) {
@@ -746,8 +746,8 @@ void game_loop(rc::Cpu& c, int32_t mode) {
 			}
 			call_at(c, depth, civ3_interface_update);
 		}
-		method_at(c, depth, civ3_message_log_reset, globals::message_log, {1});
-		const uint32_t focus = Field<uint32_t>(c.mem, globals::focus_window);
+		method_at(c, depth, civ3_message_log_reset, globals::main_gui, {1});
+		const uint32_t focus = Form(c, globals::turn_window).surface().jgl_surface();
 		const uint32_t state = focus ? virtual_at(c, depth, focus, 0xc0) : 0xffu;
 		method_at(c, depth, civ3_form_clear, globals::turn_window, {state});
 		method_at(c, depth, civ3_window_close, globals::turn_window);

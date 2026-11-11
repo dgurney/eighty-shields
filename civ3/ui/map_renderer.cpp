@@ -154,10 +154,10 @@ void map_renderer_draw_tiles(rc::Cpu& c, MapRenderer self, int32_t player, int32
 		method_at(c, depth, civ3_main_screen_tile_from_point, screen.addr, {at(2), at(3), x1, y1});
 		method_at(c, depth, civ3_surface_set_clip, surface, {rect.addr});
 	} else {
-		rc::wr32(c.mem, y1, u32(screen.tile_y_max()));
-		rc::wr32(c.mem, y0, u32(screen.tile_y_min()));
-		rc::wr32(c.mem, x0, u32(screen.tile_x_min()));
-		rc::wr32(c.mem, x1, u32(screen.tile_x_max()));
+		rc::wr32(c.mem, y1, u32(screen.screen_tile_bottom()));
+		rc::wr32(c.mem, y0, u32(screen.screen_tile_top()));
+		rc::wr32(c.mem, x0, u32(screen.screen_tile_left()));
+		rc::wr32(c.mem, x1, u32(screen.screen_tile_right()));
 	}
 	const auto rd = [&](uint32_t a) { return static_cast<int32_t>(rc::rd32(c.mem, a)); };
 	for (int32_t ty = rd(y0); ty <= rd(y1); ++ty) {
@@ -193,9 +193,9 @@ void map_renderer_draw_tiles(rc::Cpu& c, MapRenderer self, int32_t player, int32
 				}
 				const int32_t w = tile_width(c, map, depth), cx = screen.center_x(), cy = screen.center_y();
 				const int32_t w2 = tile_width(c, map, depth);
-				sx = static_cast<int32_t>((u32(tx) - u32(screen.tile_x_min()) - 1) * u32(w / 2) - u32(cx % (w2 / 2)));
+				sx = static_cast<int32_t>((u32(tx) - u32(screen.screen_tile_left()) - 1) * u32(w / 2) - u32(cx % (w2 / 2)));
 				const int32_t h = tile_height(c, map, depth), h2 = tile_height(c, map, depth);
-				sy = static_cast<int32_t>((u32(ty) - u32(screen.tile_y_min()) - 1) * u32(h / 2) - u32(cy % (h2 / 2)));
+				sy = static_cast<int32_t>((u32(ty) - u32(screen.screen_tile_top()) - 1) * u32(h / 2) - u32(cy % (h2 / 2)));
 			}
 			const Map m = self.map();
 			virtual_at(c, depth, self.addr, MapRenderer::tile,

@@ -6,6 +6,7 @@
 // The setup draws the random civilizations on the C runtime's rand, whose
 // state is the game's, in the original's order.
 
+#include "civ3/ui/main_screen.h"
 #include "civ3/crt/runtime.h"
 #include "civ3/game/game.h"
 #include "civ3/game/id_list.h"
@@ -312,7 +313,7 @@ int32_t set_up(Cpu& c, int32_t mode) {
 	    Field<int32_t>(c.mem, globals::map_grid_shown) == 0)
 		virtual_at(c, depth, globals::map_grid_object, grid_on_slot);
 	const uint32_t steps = u32(count + (Field<uint32_t>(c.mem, globals::scenario_unknown_84c) != 0 ? steps_scenario : steps_generated));
-	method_at(c, depth, civ3_message_log_begin_progress, globals::message_log, {steps, 1, 0});
+	method_at(c, depth, civ3_message_log_begin_progress, globals::main_gui, {steps, 1, 0});
 	direct_at<start_players>(c, depth, count, gaddr<int32_t>(civs), screen_civ, by_value<CustomLeader>{CustomLeader(c, leader)},
 	                         false);
 	const int32_t screen_player = Field<int32_t>(c.mem, globals::screen_player);
@@ -352,9 +353,9 @@ void reset(Cpu& c) {
 	call_method(c, civ3_id_list_clear, globals::radar_tower_list, {1});
 	call_method(c, civ3_id_list_clear, globals::outpost_list, {1});
 	call_method(c, civ3_main_screen_select_unit, globals::main_screen, {0, 0});
-	rc::wr32(c.mem, globals::main_screen_unknown_4dc0, 0xffffffff);
+	the_main_screen(c).unknown_4dc0() = -1;
 	call_method(c, civ3_main_screen_reset_units, globals::main_screen);
-	for (uint32_t k = 0; k < 4; ++k) rc::wr32(c.mem, globals::main_screen_unknown_4e5c + 4 * k, 0xffffffff);
+	for (uint32_t k = 0; k < 4; ++k) the_main_screen(c).unknown_4e5c()[k] = -1;
 	const Game g = the_game(c);
 	g.play_time() = 0;
 	g.ticks_at_save() = call_import(c, imports::GetTickCount);

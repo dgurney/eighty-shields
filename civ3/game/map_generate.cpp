@@ -289,7 +289,7 @@ void generate_world(Cpu& c, Map map, int32_t seed, int32_t seafaring) {
 	const uint32_t saved = import_at(c, depth, imports::GetCursor);
 	import_at(c, depth, imports::SetCursor, {import_at(c, depth, imports::LoadCursorA, {0, idc_wait})});
 	const bool started = Field<uint8_t>(c.mem, globals::cursor_busy_flag) == 0;
-	if (started) method_at(c, depth, civ3_message_log_begin_progress, globals::message_log, {generation_steps, 1, 0});
+	if (started) method_at(c, depth, civ3_message_log_begin_progress, globals::main_gui, {generation_steps, 1, 0});
 	const bool several_people = static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) != 0 || the_game(c).is_offline_mp() != 0;
 	if (seed == 0) seed = static_cast<int32_t>(import_at(c, depth, imports::timeGetTime));
 	direct_at<generate>(c, depth, map, seed, several_people, seafaring);

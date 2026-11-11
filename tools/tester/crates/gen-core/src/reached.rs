@@ -70,7 +70,7 @@ const ARGS: &[(&str, &str, Test, &str)] = &[
     ("popup_show", "g:popup_running", |v| v != 0, "a popup shown while another's modal loop runs, which popup_show sets to itself around its loop (0x00612a24) and restores after (0x00612a66); a popup's loop shows others (the Civilopedia's link, 0x0049f0e0)"),
     ("airfield_remove", "s0", |v| (v & 0xff) == 0, "a player's elimination removes its airfields with 0 (player_check_elimination)"),
     ("game_city_site_ok", "s4", |v| v != 0, "the city-site advice passes its 11-word details buffer (civ3/game/ai_city_sites.cpp)"),
-    ("main_gui_click_status_panel", "g:main_screen_unit", |v| v == 0, "the main screen has no selected unit after deselection (civ3/ui/main_gui.cpp)"),
+    ("main_gui_click_status_panel", "g:current_unit", |v| v == 0, "the main screen has no selected unit after deselection (civ3/ui/main_gui.cpp)"),
     ("main_gui_click_status_panel", "g:turn_waiting", |v| v == 0, "the status panel is also clickable while the turn runs (civ3/ui/main_gui.cpp)"),
     ("startup_init", "g:text_labels", |v| v != 0, "the table that labels_load (0x005506a0, a stub here) loads before startup_init reads OK's and Cancel's labels from it (civ3/game/install.cpp); the game enters with none"),
     ("government_unit_support", "s2", |v| v == 0, "its calls pass a local's address for one output and 0 for the other, which output varies by call (0x0055d0ce, 0x0055d341)"),

@@ -630,7 +630,7 @@ void add_building_if_done(rc::Cpu& c, City city) {
 		const uint32_t noun = method_at(c, depth, civ3_player_civ_noun, player(c, own).addr, {none, none});
 		text_param(c, depth, 0, noun);
 		text_param(c, depth, 1, building_name(c, b));
-		method_at(c, depth, civ3_message_log_add_summary, globals::message_log, {globals::str_their_spaceship_part, 0});
+		method_at(c, depth, civ3_message_log_add_summary, globals::main_gui, {globals::str_their_spaceship_part, 0});
 	}
 }
 

@@ -272,10 +272,10 @@ void main_screen_map_message(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, 
 void main_screen_right_click_tile(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, int32_t sx, int32_t sy) {
 	const City city = direct<map::city_at>(c, x, y);
 	const uint32_t unit = call_method(c, civ3_main_screen_unit_at, self.addr, {u32(x), u32(y), 0});
-	const bool own_city = city.addr && (city.owner() == self.player() || reveals_all(c));
+	const bool own_city = city.addr && (city.owner() == self.screen_player() || reveals_all(c));
 	bool known_unit = false;
 	if (unit) {
-		const int32_t p = self.player();
+		const int32_t p = self.screen_player();
 		known_unit = reveals_all(c);
 		if (!known_unit) {
 			// Seen by the player now on the unit's tile, by tile_at.
@@ -293,7 +293,7 @@ void main_screen_right_click_tile(rc::Cpu& c, MainScreen self, int32_t x, int32_
 	else if (own_city || known_unit)
 		direct<main_screen_open_right_click_menu>(c, self, x, y, sx, sy);
 	else
-		direct<open_tile_info>(c, globals::tile_info, sx, sy, self.player());
+		direct<open_tile_info>(c, globals::tile_info, sx, sy, self.screen_player());
 	reset_drag(c);
 }
 
@@ -315,7 +315,7 @@ uint32_t main_screen_next_unit(rc::Cpu& c, MainScreen self) {
 		}
 		if (!self.cycle_cursor()) break;
 		const Unit u = unit_of(c, UnitIdNode(c, self.cycle_cursor()).id());
-		if (u.addr && u.owner() == self.player() && static_cast<uint8_t>(call_method(c, civ3_unit_can_move, u.addr))) {
+		if (u.addr && u.owner() == self.screen_player() && static_cast<uint8_t>(call_method(c, civ3_unit_can_move, u.addr))) {
 			found = u.addr;
 			break;
 		}
@@ -375,8 +375,8 @@ void main_screen_assemble_units(rc::Cpu& c, MainScreen self) {
 		} else {
 			// The middle of the tiles shown, moved onto a tile (x and y of
 			// the same parity).
-			px = plus(self.tile_x_max(), self.tile_x_min()) / 2;
-			py = plus(self.tile_y_max(), self.tile_y_min()) / 2;
+			px = plus(self.screen_tile_right(), self.screen_tile_left()) / 2;
+			py = plus(self.screen_tile_bottom(), self.screen_tile_top()) / 2;
 			if ((px ^ py) & 1) {
 				if (px & 1) --px;
 				if (py & 1) ++px;
@@ -387,7 +387,7 @@ void main_screen_assemble_units(rc::Cpu& c, MainScreen self) {
 		int32_t best_distance = 9999;
 		for (int32_t id = 0; id <= units.last(); ++id) {
 			const Unit u = unit_of(c, id);
-			if (!u.addr || u.owner() != self.player() || u.unknown_24c()) continue;
+			if (!u.addr || u.owner() != self.screen_player() || u.unknown_24c()) continue;
 			int32_t d;
 			if (type_of(c, u).bombard_strength() > 0) {
 				const int32_t dx = magnitude(direct<map::distance_x>(c, map, px, u.x()));
@@ -449,7 +449,7 @@ void main_screen_select_unit(rc::Cpu& c, MainScreen self, uint32_t unit, uint32_
 		}
 		Animator(c, self.addr + MainScreen::animator_at).map_redraw() = 1;
 	}
-	if (!self.loading()) call_virtual(c, self.addr + MainScreen::units_control_at, Window::refresh);
+	if (!self.loading()) call_virtual(c, self.addr + MainScreen::main_gui_at, Window::refresh);
 	if (self.unknown_4e94()) self.unknown_4e94() = 0;
 	const Unit cur(c, self.current_unit());
 	if (!cur.addr) return;
@@ -519,7 +519,7 @@ void main_screen_debug_key(rc::Cpu& c, MainScreen self) {
 	const uint32_t popup = c.esp - popup_at, player_at = c.esp - 0x26cc, tile_x = c.esp - 0x26c4;
 	const Popup p(c, popup);
 	ui::construct_game_popup(c, depth, GamePopup(c, popup));
-	rc::wr32(c.mem, player_at, u32(self.player()));
+	rc::wr32(c.mem, player_at, u32(self.screen_player()));
 	// A choice of each name of a table, the one of `chosen` selected.
 	const auto choose_from = [&](uint32_t names, uint32_t stride, int32_t count, int32_t chosen) {
 		for (int32_t k = 0; k < count; ++k) {
@@ -612,7 +612,7 @@ void main_screen_perform_action(rc::Cpu& c, MainScreen self, int32_t mode, int32
 					u.goto_y() = y;
 				}
 			} else if (multiplayer()) {
-				method_at(c, 0, civ3_mp_send_battle, mp, {rc::rd32(c.mem, globals::main_screen_unit), u32(n)});
+				method_at(c, 0, civ3_mp_send_battle, mp, {rc::rd32(c.mem, globals::current_unit), u32(n)});
 			} else {
 				method_at(c, 0, civ3_main_screen_move_unit, self.addr, {self.current_unit(), u32(n), 0});
 			}
@@ -683,7 +683,7 @@ void main_screen_perform_action(rc::Cpu& c, MainScreen self, int32_t mode, int32
 			done = false;
 		}
 		if (done) {
-			virtual_at(c, 0, self.addr + MainScreen::units_control_at, Window::refresh);
+			virtual_at(c, 0, self.addr + MainScreen::main_gui_at, Window::refresh);
 			return;
 		}
 	}
@@ -721,7 +721,7 @@ void main_screen_perform_action(rc::Cpu& c, MainScreen self, int32_t mode, int32
 		return;
 	}
 	rc::wr8(c.mem, globals::keep_cursor, 1);
-	virtual_at(c, 0, self.addr + MainScreen::units_control_at, Window::refresh);
+	virtual_at(c, 0, self.addr + MainScreen::main_gui_at, Window::refresh);
 }
 
 void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, int32_t sx, int32_t sy) {
@@ -780,7 +780,7 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 	uint32_t unit = method_at(c, depth, civ3_main_screen_unit_at, self.addr, {u32(x), u32(y), 0});
 	bool city_menu = false;
 	if (city.addr) {
-		city_menu = city.owner() == self.player();
+		city_menu = city.owner() == self.screen_player();
 		if (!city_menu) {
 			if (multiplayer()) game.debug_bits() &= ~network_cleared;
 			city_menu = (game.debug_bits() & reveal_all) == reveal_all;
@@ -789,7 +789,7 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 	bool shows_units = false;
 	if (unit) {
 		const Unit u(c, unit);
-		const int32_t p = self.player();
+		const int32_t p = self.screen_player();
 		shows_units = static_cast<uint8_t>(method_at(c, depth, civ3_game_has_debug_bit, globals::game, {reveal_all})) ||
 		              static_cast<uint8_t>(method_at(c, depth, civ3_player_sees_tile, player(c, u32(p)).addr,
 		                                             {u32(u.x()), u32(u.y())})) ||
@@ -865,7 +865,7 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 				const int32_t id = plus(plus(type_count(), v.id()), 0x13);
 				add_colored(id, colored);
 				if (item.in_army()) method_at(c, depth, civ3_context_menu_disable_item, menu.addr, {u32(id)});
-				if (v.owner() != self.player()) continue;
+				if (v.owner() != self.screen_player()) continue;
 				if (item.idle()) ++fortify;
 				else if (item.depth() > 0) transported += !item.in_army();
 				else ++wake;
@@ -939,7 +939,7 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 			// city challenge], where the player has another city or a unit
 			// that can found one.
 			if (!(game.flags() & 0x400)) {
-				const int32_t p = self.player();
+				const int32_t p = self.screen_player();
 				// The player's city count, at players_city_count, which
 				// the tester places apart from the players as the original
 				// reads it there.
@@ -972,7 +972,7 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 		const auto unit_id = [&] { return u32(Unit(c, unit).id()); };
 		switch (id) {
 		case -2: case -1: break;
-		case 1: direct_at<open_tile_info>(c, depth, globals::tile_info, sx, sy, self.player()); break;
+		case 1: direct_at<open_tile_info>(c, depth, globals::tile_info, sx, sy, self.screen_player()); break;
 		case 2:
 			if (multiplayer()) method_at(c, depth, civ3_mp_send_wake_all, mp, {unit_id()});
 			else method_at(c, depth, civ3_main_screen_wake_all, self.addr, {unit_id()});
@@ -1084,9 +1084,9 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 					           {globals::script_path, globals::str_mp_abandon_city_timer, none, 0,
 					            multiplayer() ? Popup::not_now : 0u, 0});
 					method_at(c, depth, civ3_popup_show, form, {0, 0});
-					method_at(c, depth, civ3_mp_send_abandon_city, mp, {u32(city.id()), u32(self.player()), 0});
+					method_at(c, depth, civ3_mp_send_abandon_city, mp, {u32(city.id()), u32(self.screen_player()), 0});
 				} else {
-					method_at(c, depth, civ3_main_screen_abandon_city, self.addr, {u32(city.id()), u32(self.player())});
+					method_at(c, depth, civ3_main_screen_abandon_city, self.addr, {u32(city.id()), u32(self.screen_player())});
 				}
 			}
 			ui::destruct_game_popup<abandon_inlines>(c, depth, GamePopup(c, abandon_popup));
@@ -1105,7 +1105,7 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 			}
 			const Unit v(c, units.object(minus(minus(id, count), 0x13)));
 			if (!v.addr) break;
-			if (v.owner() != self.player()) {
+			if (v.owner() != self.screen_player()) {
 				method_at(c, depth, civ3_main_screen_other_unit, self.addr, {v.addr, 1});
 				break;
 			}
@@ -1385,13 +1385,13 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 			return 1;
 		}
 		refresh(self.addr);
-		refresh(self.addr + MainScreen::units_control_at);
+		refresh(self.addr + MainScreen::main_gui_at);
 		method_at(c, depth, civ3_main_screen_cancel, self.addr);
 		return 1;
 	}
 	const auto select_none = [&] {
 		method_at(c, depth, civ3_main_screen_select_unit, self.addr, {0, 0});
-		self.turn_end() = 0;
+		self.turn_waiting() = 0;
 		return 1;
 	};
 	if (key == 0x0d) {
@@ -1413,13 +1413,13 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 		if (!cur) return 1;
 		const City city = direct_at<map::city_at>(c, depth, Unit(c, cur).x(), Unit(c, cur).y());
 		if (!city.addr) return 1;
-		if (!debug(8) && city.owner() != self.player()) return 1;
+		if (!debug(8) && city.owner() != self.screen_player()) return 1;
 		method_at(c, depth, civ3_city_zoom_to, city.addr, {0});
 		return 1;
 	}
 	if (key == 0x08) {
-		method_at(c, depth, civ3_units_control_toggle, self.addr + MainScreen::units_control_at,
-		          {u32(self.units_control_59dc() ^ 1)});
+		method_at(c, depth, civ3_units_control_toggle, self.addr + MainScreen::main_gui_at,
+		          {u32(self.main_gui_59dc() ^ 1)});
 		return 1;
 	}
 	if (key >= 0x70 && key <= 0x7a) {
@@ -1440,20 +1440,20 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 		case 0x78:
 			if (rc::rd8(c.mem, globals::game_setup_unknown_1a72)) return 1;
 			method_at(c, depth, civ3_palace_view_show, globals::palace_view,
-			          {globals::palaces + 0xb0 * u32(self.player())});
+			          {globals::palaces + 0xb0 * u32(self.screen_player())});
 			return 1;
 		case 0x79: method_at(c, depth, civ3_spaceship_screen_update, globals::spaceship_screen, {0}); return 1;
 		default: method_at(c, depth, civ3_demographics_show, globals::demographics); return 1;
 		}
 	}
 	if (key == 0x2e) {
-		const uint32_t control = self.addr + MainScreen::units_control_at;
-		if (self.units_control_open()) {
+		const uint32_t control = self.addr + MainScreen::main_gui_at;
+		if (self.main_gui_open()) {
 			method_at(c, depth, civ3_message_log_reset, control, {0});
 		} else {
 			for (const uint32_t part : {0x98d8u, 0x8b30u, 0x845cu}) virtual_at(c, depth, control + part, Window::open, {0});
-			if (!self.units_control_open()) {
-				self.units_control_open() = 1;
+			if (!self.main_gui_open()) {
+				self.main_gui_open() = 1;
 				refresh(control);
 			} else {
 				direct_at<window_open>(c, depth, Window(c, control), 0u);
@@ -1500,7 +1500,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 		method_at(c, depth, civ3_civilopedia_show_entry, globals::civilopedia, {link, 1});
 		return 1;
 	};
-	const auto capital = [&] { return city_of(player(c, u32(self.player())).capital()); };
+	const auto capital = [&] { return city_of(player(c, u32(self.screen_player())).capital()); };
 	// J and X: the command with the unit, its 0x4e95 set meanwhile.
 	const auto join = [&] {
 		if (!cur) return 1;
@@ -1612,11 +1612,11 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 	case 'j': case 'x':
 		return join();
 	case 'J': case 'X':
-		method_at(c, depth, civ3_message_log_open, globals::message_log);
+		method_at(c, depth, civ3_message_log_open, globals::main_gui);
 		return 1;
 	case 'l': {
 		if (ctrl) {
-			if (game.is_offline_mp() || !self.turn_end()) return 1;
+			if (game.is_offline_mp() || !self.turn_waiting()) return 1;
 			if (call_at(c, depth, civ3_load_game_dialog, {0})) return 1;
 			if (rc::rd32(c.mem, globals::start_pending)) call_at(c, depth, civ3_game_prepare_start);
 			const uint32_t zoom = call_at(c, depth, civ3_prefs_read_int, {globals::str_map_zoom, 0, 0});
@@ -1670,7 +1670,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 	case 'p':
 		if (ctrl) {
 			method_at(c, depth, civ3_p_key_toggle, globals::p_key_object);
-			if (self.units_control_open()) refresh(self.addr + MainScreen::units_control_at);
+			if (self.main_gui_open()) refresh(self.addr + MainScreen::main_gui_at);
 			return 1;
 		}
 		if (cur) issue(unit_class(cur) == 2 ? 0x30000010 : 0x10000020);
@@ -1735,8 +1735,8 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 		return 1;
 	case 'Z': case 'z': {
 		// The map zoomed in or out about the middle of the tiles shown.
-		int32_t x = plus(self.tile_x_max(), self.tile_x_min()) / 2;
-		const int32_t y = plus(self.tile_y_max(), self.tile_y_min()) / 2;
+		int32_t x = plus(self.screen_tile_right(), self.screen_tile_left()) / 2;
+		const int32_t y = plus(self.screen_tile_bottom(), self.screen_tile_top()) / 2;
 		if ((x ^ y) & 1) {
 			if (x & 1) --x;
 			if (y & 1) ++x;
@@ -1750,7 +1750,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 	case '$': {
 		if (multiplayer() || !debug(4) || multiplayer()) return 1;
 		// The debug treasury: 100 more, its key part a number of the clock.
-		const Player p = player(c, u32(self.player()));
+		const Player p = player(c, u32(self.screen_player()));
 		int32_t total = plus(plus(p.gold_rest(), p.gold_key()), 100);
 		uint32_t part;
 		if (total > 0) {
@@ -1761,7 +1761,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 		}
 		p.gold_key() = static_cast<int32_t>(part);
 		p.gold_rest() = minus(total, static_cast<int32_t>(part));
-		refresh(self.addr + MainScreen::units_control_at);
+		refresh(self.addr + MainScreen::main_gui_at);
 		return 1;
 	}
 	case '-': case '_': {
@@ -1794,7 +1794,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 			issue(1);
 			return 1;
 		}
-		if (debug(2)) self.turn_end() = 0;
+		if (debug(2)) self.turn_waiting() = 0;
 		return 1;
 	case '<': method_at(c, depth, civ3_main_screen_zoom_key, self.addr, {1, 1}); return 1;
 	case ',': method_at(c, depth, civ3_main_screen_zoom_key, self.addr, {1, 0}); return 1;

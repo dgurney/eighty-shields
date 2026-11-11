@@ -126,7 +126,7 @@ template <class F> void each_city(const Cpu& c, const Player& p, F f) {
 }
 
 void summary(Cpu& c, uint32_t depth, uint32_t key) {
-	civ3::method_at(c, depth, civ3_message_log_add_summary, civ3::globals::message_log, {key, 0});
+	civ3::method_at(c, depth, civ3_message_log_add_summary, civ3::globals::main_gui, {key, 0});
 }
 // The tile at a place, as the original inlines tile_at's index, and its
 // territory.

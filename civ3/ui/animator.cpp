@@ -62,7 +62,7 @@ void animator_update(rc::Cpu& c, Animator self) {
 	const MainScreen screen(c, globals::main_screen);
 	const uint32_t map_form = screen.addr + map_form_at, map_surface = map_form + Form::surface_at;
 	const uint32_t screen_surface = screen.addr + Form::surface_at;
-	const uint32_t gui = screen.addr + MainScreen::units_control_at;
+	const uint32_t gui = screen.addr + MainScreen::main_gui_at;
 	import_at(c, depth, imports::QueryPerformanceCounter, {self.now().addr});
 	// The time since the last frame, in seconds, as a float, through the
 	// x87 as the original divides.
@@ -93,7 +93,7 @@ void animator_update(rc::Cpu& c, Animator self) {
 		y_wrap = cy > static_cast<int32_t>(u32((zoomed() ? 0x20 : 0x40) / 2) * u32(height) - u32(view(3)) + u32(view(1)));
 	}
 	rc::wr8(c.mem, frame - y_wrap_at, y_wrap);
-	const uint32_t window = rc::rd32(c.mem, globals::focus_window);
+	const uint32_t window = Form(c, globals::turn_window).surface().jgl_surface();
 	const uint32_t state = window ? virtual_at(c, depth, window, 0xc0) : 0xff;
 	for (uint32_t k = 0; k < 4; ++k) rc::wr32(c.mem, frame - changed_at + 4 * k, 0);
 	const auto flush = [&] {

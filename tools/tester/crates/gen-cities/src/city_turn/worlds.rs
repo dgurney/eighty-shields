@@ -1274,7 +1274,7 @@ pub fn plague_world(cx: &mut Cx, q: &CityQuery) -> R<()> {
     }
     // The people's turns' (#197): a hotseat or play-by-email game now and then (both of the new game's menu), its player,
     // the passwords (none, or in such a game one; the master's) and the text a popup's field gave, and whether a person's
-    // turn was cut short (human_turn).
+    // turn was cut short (loading).
     let (offline, pbem) = (cx.rng.random() < 0.25, cx.rng.random() < 0.25);
     cx.st.write(game + GAME_OFFLINE_MP, &[offline as u8]);
     cx.st.write(game + GAME_PBEM, &[pbem as u8]);
@@ -1311,7 +1311,7 @@ pub fn plague_world(cx: &mut Cx, q: &CityQuery) -> R<()> {
         let w = cx.rng.choice(words);
         cx.st.write(at, w);
     }
-    if let Some(&at) = cx.places.get("human_turn") {
+    if let Some(&at) = cx.places.get("loading") {
         let v = cx.rng.choice(&[0u8, 0, 1]);
         cx.st.write(at, &[v]);
     }

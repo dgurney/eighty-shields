@@ -671,7 +671,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 	const uint32_t surface = screen + Form::surface_at;
 	const uint32_t music = globals::menu_music, credits_music = globals::credits_music;
 	for (;;) {
-		rc::wr8(c.mem, globals::human_turn, 0);
+		rc::wr8(c.mem, globals::loading, 0);
 		call_at(c, depth, civ3_close_popups, {0});
 		call_at(c, depth, civ3_prefs_read_setup, {0});
 		if (!settings.top_menu() && !settings.seed()) settings.top_menu() = 1;
@@ -781,7 +781,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 			const uint8_t rules = rc::rd8(c.mem, globals::scenario_rules_choice);
 			const bool same = rc::rd8(c.mem, globals::scenario_rules_choice + 2) && rules &&
 			                  rc::rd8(c.mem, globals::scenario_rules_choice + 1) == rules;
-			method_at(c, depth, civ3_message_log_begin_progress, globals::message_log, {same ? 0x23u : 0x16u, 1, 0});
+			method_at(c, depth, civ3_message_log_begin_progress, globals::main_gui, {same ? 0x23u : 0x16u, 1, 0});
 			again = load_default(0) || new_game(2);
 			if (rc::rd8(c.mem, globals::cursor_busy_flag) || method_at(c, depth, civ3_window_shown, globals::cursor_object)) {
 				import_at(c, depth, imports::SetCursor, {rc::rd32(c.mem, globals::cursor_handle)});

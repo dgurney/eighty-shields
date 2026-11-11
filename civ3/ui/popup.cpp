@@ -606,7 +606,7 @@ int32_t popup_begin_showing(rc::Cpu& c, GamePopup self) {
 			if (k < static_cast<int32_t>(rd32(c, texts + list_count)) - 1)
 				copy_str(c, line + static_cast<uint32_t>(std::strlen(ptr(c, line))), globals::str_space);
 		}
-		method_at(c, depth, civ3_message_log_add, globals::message_log, {line, u32(-1), u32(-1)});
+		method_at(c, depth, civ3_message_log_add, globals::main_gui, {line, u32(-1), u32(-1)});
 		return 0;
 	}
 	call(c, civ3_window_frame_set_defaults, {globals::window_frame_initial});

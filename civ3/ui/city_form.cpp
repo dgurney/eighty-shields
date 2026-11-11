@@ -381,7 +381,7 @@ void city_form_show(rc::Cpu& c, CityForm self, uint32_t city_addr, int32_t opene
 	self.unknown_19cf() = 0;
 	self.unknown_19e8() = 0;
 	// What the screen restores as it closes.
-	Field<uint8_t>(c.mem, globals::city_form_kept_log) = Field<uint8_t>(c.mem, globals::message_log_shown) != 0;
+	Field<uint8_t>(c.mem, globals::city_form_kept_log) = Field<uint8_t>(c.mem, globals::main_gui_open) != 0;
 	Field<uint8_t>(c.mem, globals::city_form_kept_zoom) = Field<uint8_t>(c.mem, globals::map_zoomed);
 	Field<uint32_t>(c.mem, globals::battle_shown) |= 1;
 	const auto shown = [&](uint32_t w) { return call_method(c, civ3_window_shown, w) != 0; };
@@ -399,7 +399,7 @@ void city_form_show(rc::Cpu& c, CityForm self, uint32_t city_addr, int32_t opene
 		call_virtual(c, globals::advisors, 0x114);
 		call_method(c, civ3_window_close, globals::advisors);
 	}
-	call_method(c, civ3_message_log_reset, globals::message_log, {0});
+	call_method(c, civ3_message_log_reset, globals::main_gui, {0});
 	const City city(c, self.city());
 	Field<uint32_t>(c.mem, globals::map_city_shown) = city.addr;
 	Field<uint8_t>(c.mem, globals::map_zoomed) = 0;

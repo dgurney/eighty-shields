@@ -77,7 +77,7 @@ void main_screen_init(rc::Cpu& c, MainScreen self) {
 	call(c, civ3_popup_set_owner, {self.addr, 0, 0, u32(the_screen_width(c)), u32(the_screen_height(c))});
 	call_virtual(c, self.addr, Window::open, {Window::no_paint});
 	call_method(c, civ3_opengl_init, globals::opengl_renderer, {self.addr + Form::surface_at});
-	const Form child = self.child_form();
+	const Form child = self.turn_window();
 	call_method(c, civ3_window_create, child.addr,
 	            {0, 0, u32(the_screen_width(c)), u32(the_screen_height(c)), 0, main_child_flags, self.addr, 0, 0});
 	const uint32_t jgl_surface = child.surface().jgl_surface();

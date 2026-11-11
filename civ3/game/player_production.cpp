@@ -294,7 +294,7 @@ void do_production_phase(rc::Cpu& c, Player p) {
 			if (city && int32_t{city.owner()} == p.id()) direct_at<cities::recompute_yields_and_happiness>(c, depth, city);
 		}
 		if (p.id() == screen_player(c))
-			method_at(c, depth, civ3_message_log_add_summary, globals::message_log, {globals::str_summary_end_golden_age, 0});
+			method_at(c, depth, civ3_message_log_add_summary, globals::main_gui, {globals::str_summary_end_golden_age, 0});
 	}
 	if (human(c, p.id())) {
 		for (int32_t t = 0; t < Field<int32_t>(c.mem, globals::scenario_unit_type_count); ++t) {
@@ -378,7 +378,7 @@ void do_production_phase(rc::Cpu& c, Player p) {
 		palace_popup(c, p, globals::palaces + u32(p.id()) * palace_size);
 	}
 	if (p.id() == screen_player(c) && treasury_falls(c, p))
-		method_at(c, depth, civ3_message_log_add_summary, globals::message_log, {globals::str_summary_low_treasury, 0});
+		method_at(c, depth, civ3_message_log_add_summary, globals::main_gui, {globals::str_summary_low_treasury, 0});
 }
 
 } // namespace civ3::players

@@ -113,7 +113,7 @@ uint8_t main_screen_issue_command(rc::Cpu& c, MainScreen self, uint32_t command,
 		return 0;
 	if (!direct<units::can_perform_command>(c, u, command)) return 0;
 	const auto can = [&](uint32_t cmd) { return direct<units::can_perform_command>(c, u, cmd); };
-	const auto mine_screen = [&] { return u.owner() == self.player(); };
+	const auto mine_screen = [&] { return u.owner() == self.screen_player(); };
 	const auto set_mode = [&](int32_t mode) { call_method(c, civ3_main_screen_set_mode, self.addr, {u32(mode), 0xffffffff}); };
 	const auto helper = [&](rc::HostFn fn) { call_method(c, fn, self.addr, {u.addr}); };
 	const auto job = [&](const Job& j) {
@@ -175,7 +175,7 @@ uint8_t main_screen_issue_command(rc::Cpu& c, MainScreen self, uint32_t command,
 		case 0x10000002:
 			if (!can(command)) return 1;
 			direct<units::disembark_passengers>(c, u, u.x(), u.y());
-			if (mine_screen()) virtual_at(c, 0, self.addr + MainScreen::units_control_at, Window::refresh);
+			if (mine_screen()) virtual_at(c, 0, self.addr + MainScreen::main_gui_at, Window::refresh);
 			return 1;
 		case 0x10000004:
 			if (can(command)) set_mode(airlift_mode);
@@ -353,7 +353,7 @@ void main_screen_upgrade_all_units(rc::Cpu& c, MainScreen self, int32_t type) {
 		const IdList units = the_unit_list(c);
 		for (int32_t id = 0; id <= units.last(); ++id) {
 			const Unit u = find_unit(units, id);
-			if (u && u.owner() == self.player() && u.type() == type && direct_at<units::can_perform_command>(c, depth, u, 0x10000100u))
+			if (u && u.owner() == self.screen_player() && u.type() == type && direct_at<units::can_perform_command>(c, depth, u, 0x10000100u))
 				fn(u);
 		}
 	};
@@ -374,7 +374,7 @@ void main_screen_upgrade_all_units(rc::Cpu& c, MainScreen self, int32_t type) {
 		tell(globals::str_no_units_to_upgrade_all);
 		return;
 	}
-	const Player owner = player(c, u32(self.player()));
+	const Player owner = player(c, u32(self.screen_player()));
 	if (static_cast<int32_t>(cost) > static_cast<int32_t>(u32(owner.gold_rest()) + u32(owner.gold_key()))) {
 		call_at(c, depth, civ3_text_param_int, {0, cost});
 		tell(globals::str_no_gold_to_upgrade_all);

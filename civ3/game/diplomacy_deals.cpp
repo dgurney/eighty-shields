@@ -351,7 +351,7 @@ void apply_deal_item(Cpu& c, Player p, int32_t other, int32_t kind, int32_t sub,
 			if (!screen_sees(c, id) && !screen_sees(c, other)) return;
 			text_param(c, 0, formal_name(c, p));
 			text_param(c, 1, formal_name(c, them));
-			call_method(c, civ3_message_log_add_summary, globals::message_log, {globals::str_mutualprotectionpact, 0});
+			call_method(c, civ3_message_log_add_summary, globals::main_gui, {globals::str_mutualprotectionpact, 0});
 		} else if (sub == passage) {
 			p.treaties()[u32(other)] |= treaty_passage;
 			if (multiplayer(c) && ((the_game(c).human_players() & bit(id)) || (the_game(c).human_players() & bit(player_id(c, other))))) {
@@ -374,7 +374,7 @@ void apply_deal_item(Cpu& c, Player p, int32_t other, int32_t kind, int32_t sub,
 				text_param(c, 2, formal_name(c, player_at(c, sub)));
 				key = globals::str_militaryalliance;
 			}
-			call_method(c, civ3_message_log_add_summary, globals::message_log, {key, 0});
+			call_method(c, civ3_message_log_add_summary, globals::main_gui, {key, 0});
 		}
 		if (p.at_war()[u32(sub)])
 			direct<declare_war>(c, them, sub, plus(id, alliance_war));

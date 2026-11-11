@@ -152,6 +152,11 @@ fn recompile(argv: &[String]) -> i32 {
                 let path = std::path::Path::new(&out).join(format!("{prefix}_names.h"));
                 std::fs::write(&path, overrides::header(&names, basename(p)))
                     .map_err(|e| RecompileError(e.to_string()))?;
+                // The globals that are fields of their containers' layouts.
+                let (ties, headers) = overrides::ties(p)?;
+                let path = std::path::Path::new(&out).join(format!("{prefix}_layout_ties.h"));
+                std::fs::write(&path, overrides::ties_header(&ties, &headers, basename(p)))
+                    .map_err(|e| RecompileError(e.to_string()))?;
             }
             let t2 = Instant::now();
             // Which scratch registers callers read after each call, for the

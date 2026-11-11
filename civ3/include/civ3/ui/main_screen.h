@@ -86,26 +86,29 @@ struct MainScreenLayout {
 	static constexpr bool partial = true;
 
 	uint32_t vtable;                   // 0x0000
-	uint8_t pad0[0x590 - 0x4];
+	uint8_t pad0[0x574 - 0x4];
+	embed<DataIO> cnsl;                // 0x0574, the record "CNSL" that a save holds
 	embed<MapMessage> map_messages[50]; // 0x0590
 	uint8_t pad1[0x4d74 - 0x4d70];
 	uint32_t current_unit;             // 0x4d74, the selected unit, or null
 	uint8_t pad2[0x4db8 - 0x4d78];
 	int32_t scroll_speed;              // 0x4db8, 0 to 2, which + and - change (C3X's scroll_speed)
-	int32_t player;                    // 0x4dbc, the screen player's (screen_player is this field)
-	int32_t unknown_4dc0;              // 0x4dc0, -1 as a unit is selected
+	int32_t screen_player;             // 0x4dbc, the player whose screen it is
+	int32_t unknown_4dc0;              // 0x4dc0, -1 as a unit is selected and at a new game
 	uint8_t pad3[0x4e20 - 0x4dc4];
 	uint8_t units_listed;              // 0x4e20, set where the tile's menu lists units, which adds their types' Civilopedia items
-	uint8_t pad3b[0x4e70 - 0x4e21];
+	uint8_t pad3b[0x4e5c - 0x4e21];
+	int32_t unknown_4e5c[4];           // 0x4e5c, -1 at a new game
+	uint8_t pad3c[0x4e70 - 0x4e6c];
 	// The tiles shown, whose middle the selectable units are ordered from.
-	int32_t tile_x_min;                // 0x4e70
-	int32_t tile_x_max;                // 0x4e74
-	int32_t tile_y_min;                // 0x4e78
-	int32_t tile_y_max;                // 0x4e7c
+	int32_t screen_tile_left;          // 0x4e70
+	int32_t screen_tile_right;         // 0x4e74
+	int32_t screen_tile_top;           // 0x4e78
+	int32_t screen_tile_bottom;        // 0x4e7c
 	uint8_t unknown_4e80;              // 0x4e80, cleared as a unit is selected, which sets keep_cursor
 	uint8_t pad4[3];
 	int32_t unknown_4e84[4];           // 0x4e84, -1 as a unit is selected
-	uint8_t unknown_4e94;              // 0x4e94, cleared as a unit is selected
+	uint8_t unknown_4e94;              // 0x4e94, cleared as a unit is selected, set as a shown battle ends [guess: a redraw]
 	uint8_t joining;                   // 0x4e95, set while J or X issues its command [guess]
 	uint8_t joining_ctrl;              // 0x4e96, whether the key had Ctrl
 	uint8_t pad5;
@@ -128,40 +131,64 @@ struct MainScreenLayout {
 	uint8_t pad7[3];
 	int32_t unknown_4ed4;              // 0x4ed4, -1 as a unit is selected in a mode
 	// A form over the whole screen, made as the screen's child at its
-	// start-up [what: not known; C3X's layout has its Units_Control here].
-	embed<Form> child_form;            // 0x4ed8
+	// start-up, which the turn loop opens and clears between the turns.
+	embed<Form> turn_window;           // 0x4ed8
 	uint8_t pad8[0x5450 - 0x544c];
-	uint32_t units_control;            // 0x5450, a form's vtable (C3X's Units_Control), refreshed as a unit is selected
-	uint8_t pad9[0x59d5 - 0x5454];
-	uint8_t units_control_open;        // 0x59d5, the control's 0x585, set once it opened
+	// The main interface (C3X's Main_GUI): its vtable (0x0066b570), whose
+	// object the message log's methods are called on too, refreshed as a
+	// unit is selected.
+	uint32_t main_gui;                 // 0x5450
+	uint8_t pad9[0x59d0 - 0x5454];
+	uint8_t cursor_busy_flag;          // 0x59d0, the cursor shown busy by a long task
+	uint8_t pad9a[0x59d5 - 0x59d1];
+	uint8_t main_gui_open;             // 0x59d5, the interface's 0x585, set once it opened
 	uint8_t pad9b[0x59dc - 0x59d6];
-	int32_t units_control_59dc;        // 0x59dc, which Backspace gives the control's 0x47a880 toggled
-	uint8_t pad9c[0x2e150 - 0x59e0];
+	int32_t main_gui_59dc;             // 0x59dc, which Backspace gives the interface's 0x47a880 toggled
+	uint8_t pad9c[0xd8ac - 0x59e0];
+	// The turn's panels, whose slot 4 the turn loop calls.
+	uint32_t turn_panel_3;             // 0xd8ac
+	uint8_t pad9d[0xdf80 - 0xd8b0];
+	uint32_t turn_panel_2;             // 0xdf80
+	uint8_t pad9e[0xed28 - 0xdf84];
+	uint32_t turn_panel_1;             // 0xed28
+	uint8_t pad9f[0x15a7c - 0xed2c];
+	uint32_t cursor_handle;            // 0x15a7c
+	uint8_t pad9g[0x15b70 - 0x15a80];
+	uint32_t map_view;                 // 0x15b70, the map view's object (its vtable)
+	uint8_t pad9h[0x16688 - 0x15b74];
+	uint32_t map_view_flags;           // 0x16688
+	uint8_t pad9i[0x18d40 - 0x1668c];
+	uint32_t cursor_object;            // 0x18d40
+	uint8_t pad9j[0x2e150 - 0x18d44];
 	embed<UnitIdList> selectable;      // 0x2e150, the units that cycle, nearest first
 	uint32_t cycle_cursor;             // 0x2e160, the node the cycle is on, or null
-	uint8_t pad10[0x2e194 - 0x2e164];
+	uint32_t turn_timer;               // 0x2e164, the turn's timer (its vtable)
+	uint8_t pad10[0x2e194 - 0x2e168];
 	int32_t main_menu_line;            // 0x2e194, 0 to 10, the main menu's highlighted item (main_menu_draw)
-	uint8_t turn_end;                  // 0x2e198, C3X's turn_end_flag
-	uint8_t loading;                   // 0x2e199, set while a game loads (C3X's is_now_loading_game)
-	uint8_t pad11[0x2e1ac - 0x2e19a];
+	uint8_t turn_waiting;              // 0x2e198, set while the player's turn waits for its end (C3X's turn_end_flag)
+	uint8_t loading;                   // 0x2e199, set by a load and cleared once the turn loop resumed its turn (C3X's is_now_loading_game)
+	uint8_t pad11[0x2e19c - 0x2e19a];
+	uint8_t map_list[0xc];             // 0x2e19c, the tiles to draw on the map's navigator [guess], its first and last at 4 and 8
+	uint8_t pad11a[0x2e1ac - 0x2e1a8];
 	uint8_t goto_shown;                // 0x2e1ac, set where the go-to's mode is on for the selected unit [guess]
-	uint8_t pad11b[0x2e1b0 - 0x2e1ad];
+	uint8_t map_list_dirty;            // 0x2e1ad
+	uint8_t pad11b[0x2e1b0 - 0x2e1ae];
 	int32_t mouse_x;                   // 0x2e1b0
 	int32_t mouse_y;                   // 0x2e1b4
-	// 0x2e1b8, the animator (civ3/include/civ3/ui/animator.h, animator_at).
+	uint8_t animator[0x1af0];          // 0x2e1b8, the animator (civ3/include/civ3/ui/animator.h, animator_at)
 };
 static_assert(offsetof(MainScreenLayout, map_messages) == 0x590);
 static_assert(offsetof(MainScreenLayout, current_unit) == 0x4d74);
 static_assert(offsetof(MainScreenLayout, scroll_speed) == 0x4db8);
-static_assert(offsetof(MainScreenLayout, player) == 0x4dbc);
+static_assert(offsetof(MainScreenLayout, screen_player) == 0x4dbc);
 static_assert(offsetof(MainScreenLayout, joining) == 0x4e95);
 static_assert(offsetof(MainScreenLayout, center_x) == 0x4e98);
-static_assert(offsetof(MainScreenLayout, units_control_open) == 0x59d5);
-static_assert(offsetof(MainScreenLayout, units_control_59dc) == 0x59dc);
+static_assert(offsetof(MainScreenLayout, main_gui_open) == 0x59d5);
+static_assert(offsetof(MainScreenLayout, main_gui_59dc) == 0x59dc);
 static_assert(offsetof(MainScreenLayout, main_menu_line) == 0x2e194);
-static_assert(offsetof(MainScreenLayout, turn_end) == 0x2e198);
+static_assert(offsetof(MainScreenLayout, turn_waiting) == 0x2e198);
 static_assert(offsetof(MainScreenLayout, units_listed) == 0x4e20);
-static_assert(offsetof(MainScreenLayout, tile_x_min) == 0x4e70);
+static_assert(offsetof(MainScreenLayout, screen_tile_left) == 0x4e70);
 static_assert(offsetof(MainScreenLayout, unknown_4e80) == 0x4e80);
 static_assert(offsetof(MainScreenLayout, unknown_4e84) == 0x4e84);
 static_assert(offsetof(MainScreenLayout, unknown_4e94) == 0x4e94);
@@ -170,8 +197,8 @@ static_assert(offsetof(MainScreenLayout, unknown_4ec8) == 0x4ec8);
 static_assert(offsetof(MainScreenLayout, mode) == 0x4ecc);
 static_assert(offsetof(MainScreenLayout, mode_5) == 0x4ed0);
 static_assert(offsetof(MainScreenLayout, unknown_4ed4) == 0x4ed4);
-static_assert(offsetof(MainScreenLayout, child_form) == 0x4ed8);
-static_assert(offsetof(MainScreenLayout, units_control) == 0x5450);
+static_assert(offsetof(MainScreenLayout, turn_window) == 0x4ed8);
+static_assert(offsetof(MainScreenLayout, main_gui) == 0x5450);
 static_assert(offsetof(MainScreenLayout, selectable) == 0x2e150);
 static_assert(offsetof(MainScreenLayout, cycle_cursor) == 0x2e160);
 static_assert(offsetof(MainScreenLayout, loading) == 0x2e199);
@@ -180,16 +207,22 @@ static_assert(offsetof(MainScreenLayout, mouse_x) == 0x2e1b0);
 
 struct MainScreen : View<MainScreen, MainScreenLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, map_messages, current_unit, scroll_speed, player, unknown_4dc0, units_listed, tile_x_min, tile_x_max,
-	            tile_y_min, tile_y_max, unknown_4e80, unknown_4e84, unknown_4e94, joining, joining_ctrl, center_x,
-	            center_y, debug_player, debug_type, debug_experience, mode_city, city_font, map_font, completed_unit_cycle, unknown_4ec8, mode, mode_5, unknown_4ed4, child_form, units_control,
-	            units_control_open, units_control_59dc, selectable, cycle_cursor, main_menu_line, turn_end, loading,
-	            goto_shown, mouse_x, mouse_y)
+	CIV3_FIELDS(vtable, cnsl, map_messages, current_unit, scroll_speed, screen_player, unknown_4dc0, units_listed,
+	            unknown_4e5c, screen_tile_left, screen_tile_right, screen_tile_top, screen_tile_bottom, unknown_4e80,
+	            unknown_4e84, unknown_4e94, joining, joining_ctrl, center_x, center_y, debug_player, debug_type,
+	            debug_experience, mode_city, city_font, map_font, completed_unit_cycle, unknown_4ec8, mode, mode_5,
+	            unknown_4ed4, turn_window, main_gui, cursor_busy_flag, main_gui_open, main_gui_59dc, turn_panel_3,
+	            turn_panel_2, turn_panel_1, cursor_handle, map_view, map_view_flags, cursor_object, selectable,
+	            cycle_cursor, turn_timer, main_menu_line, turn_waiting, loading, map_list, goto_shown,
+	            map_list_dirty, mouse_x, mouse_y, animator)
 
-	static constexpr uint32_t units_control_at = 0x5450, animator_at = 0x2e1b8, timer_at = 0x1c0d0;
+	static constexpr uint32_t main_gui_at = 0x5450, animator_at = 0x2e1b8, timer_at = 0x1c0d0;
 	// The mode that a selection leaves as it is.
 	static constexpr int32_t mode_7f00 = 0x7f00;
 };
+
+// The main screen (globals::main_screen).
+inline MainScreen the_main_screen(const rc::Cpu& c) { return {c, globals::main_screen}; }
 
 // A unit command's button on the main screen's interface (C3X's
 // Command_Button), 0x6dc bytes: a button, the command it issues and the

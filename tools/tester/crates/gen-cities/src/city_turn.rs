@@ -1371,7 +1371,7 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             let mut words: Vec<i64> = (0..MESSAGE_LOG_SLOTS).map(|_| cx.rng.getrandbits(32)).collect();
             words[(MESSAGE_LOG_SHOW / 4) as usize] = cx.guests["thiscall0"].entry();
             let log = place(cx, &le_words(words))?;
-            cx.st.write32(cx.places["message_log"], log);
+            cx.st.write32(cx.places["main_gui"], log);
             int(vtable)
         }
         "goal-reached" => {

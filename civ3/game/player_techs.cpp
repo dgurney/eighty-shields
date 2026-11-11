@@ -159,7 +159,7 @@ void text_param(Cpu& c, uint32_t depth, uint32_t i, uint32_t text) {
 	civ3::call_at(c, depth, civ3_text_param_string, {i, text, none, none});
 }
 void summary(Cpu& c, uint32_t depth, uint32_t key) {
-	civ3::method_at(c, depth, civ3_message_log_add_summary, civ3::globals::message_log, {key, 0});
+	civ3::method_at(c, depth, civ3_message_log_add_summary, civ3::globals::main_gui, {key, 0});
 }
 // The popup's picture: of the tech, or the government's of a tech, kept in
 // the popup unless it has one of its own.
@@ -363,7 +363,7 @@ void unlock_technology(rc::Cpu& c, Player p, int32_t t, uint32_t researched_arg,
 		rc::wr8(c.mem, globals::temp_str, 0);
 		append(c, globals::str_achieved);
 		append(c, tech(c, t).civilopedia().addr);
-		method_at(c, inner, civ3_message_log_add_summary, globals::message_log, {globals::temp_str, 0});
+		method_at(c, inner, civ3_message_log_add_summary, globals::main_gui, {globals::temp_str, 0});
 	}
 	if (free_tech) {
 		int32_t next = p.research();

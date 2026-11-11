@@ -341,7 +341,7 @@ void start_science_age(rc::Cpu& c, Unit u) {
 	if (direct_at<map::city_at>(c, depth, u.x(), u.y())) {
 		direct_at<players::set_science_age>(c, depth, player_of(c, u.owner()), true);
 		if (u.id() == screen_player(c))
-			method_at(c, depth, civ3_message_log_add_summary, globals::message_log, {globals::str_summary_golden_age, 0});
+			method_at(c, depth, civ3_message_log_add_summary, globals::main_gui, {globals::str_summary_golden_age, 0});
 	}
 	despawn_unit(c, depth, u, {0, 1, 0, 0, 0, 0, 0});
 }
@@ -653,7 +653,7 @@ void despawn(rc::Cpu& c, Unit u, int32_t killer, bool count_loss, bool lose_airc
 		units.free_head() = id;
 		units.free_count() += 1;
 	}
-	if (Field<uint32_t>(c.mem, globals::main_screen_unit) == u.addr)
+	if (Field<uint32_t>(c.mem, globals::current_unit) == u.addr)
 		method_at(c, depth, civ3_main_screen_select_unit, globals::main_screen, {0, 0});
 	if (!keep_landmass && !keep_landmass_too && !quiet) {
 		const bool regicide = is_king && (game.flags() & regicide_landmass);

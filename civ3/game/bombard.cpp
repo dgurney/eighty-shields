@@ -251,7 +251,7 @@ void bombard_tile(rc::Cpu& c, Fighter f, Unit u, int32_t direction, int32_t x, i
 		copy_str(c, globals::temp_str,
 		         call_method(c, civ3_text_buffer_check_ptr, globals::text_buffer,
 		                     {rc::rd32(c.mem, labels + civ3::labels::bombard_in_combat)}));
-		call_method(c, civ3_message_log_add, globals::message_log,
+		call_method(c, civ3_message_log_add, globals::main_gui,
 		            {globals::temp_str, static_cast<uint32_t>(x), static_cast<uint32_t>(y)});
 		return;
 	}

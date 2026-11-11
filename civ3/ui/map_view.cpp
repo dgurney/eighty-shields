@@ -66,12 +66,12 @@ void main_screen_tile_to_point(rc::Cpu& c, MainScreen self, int32_t x, int32_t y
 	const uint32_t flags = map.wrap_flags();
 	// The tile's place from the first tile shown, wrapped once, and the
 	// short way round where that is more than half the map.
-	int32_t dx = static_cast<int32_t>(u32(x) - u32(self.tile_x_min()));
+	int32_t dx = static_cast<int32_t>(u32(x) - u32(self.screen_tile_left()));
 	if (flags & Map::wraps_x) {
 		if (dx < 0) dx += width;
 		else if (dx >= width) dx -= width;
 	}
-	int32_t dy = static_cast<int32_t>(u32(y) - u32(self.tile_y_min()));
+	int32_t dy = static_cast<int32_t>(u32(y) - u32(self.screen_tile_top()));
 	if (flags & Map::wraps_y) {
 		if (dy < 0) dy += height;
 		else if (dy >= height) dy -= height;
@@ -116,7 +116,7 @@ uint32_t main_screen_unit_at(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, 
 			if (u.group_move() && static_cast<uint8_t>(method_at(c, depth, civ3_unit_has_escorters, u.addr))) continue;
 			// One that moves or fights [guess] is the one shown.
 			if (u.unknown_24e() || u.unknown_1dc() || u.unknown_5d()) return u.addr;
-			if (!direct_at<units::is_visible_to>(c, depth, u, self.player(), 1u)) {
+			if (!direct_at<units::is_visible_to>(c, depth, u, self.screen_player(), 1u)) {
 				const Game game = the_game(c);
 				if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer))) game.debug_bits() &= ~0x0cu;
 				const int32_t a = u.animation().unknown_24();
@@ -124,7 +124,7 @@ uint32_t main_screen_unit_at(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, 
 			}
 			const int32_t a = u.animation().unknown_24();
 			if ((a >= 3 && a <= 6) || a == 9) return u.addr;
-			if (u.addr == rc::rd32(c.mem, globals::main_screen_unit) && u.owner() == self.player() && !u.automated())
+			if (u.addr == rc::rd32(c.mem, globals::current_unit) && u.owner() == self.screen_player() && !u.automated())
 				return u.addr;
 			if (u.container() != -1) continue;
 			int32_t hp = direct_at<units::max_hit_points>(c, depth, u) - u.damage();
@@ -183,7 +183,7 @@ void screen_shake(rc::Cpu& c) {
 		             u32(w), u32(h), from, 0, 0, u32(w), u32(h), 0xcc0020});
 	};
 	blit(rc::rd32(c.mem, globals::main_screen + Form::surface_at + 4));
-	blit(rc::rd32(c.mem, globals::focus_window));
+	blit(Form(c, globals::turn_window).surface().jgl_surface());
 	Field<uint8_t>(c.mem, globals::shake_x_back) = !Field<uint8_t>(c.mem, globals::shake_x_back);
 	Field<uint8_t>(c.mem, globals::shake_y_back) = !Field<uint8_t>(c.mem, globals::shake_y_back);
 }
@@ -244,7 +244,7 @@ void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, uint32_t surface) {
 		if (!city) continue;
 		if (!static_cast<uint8_t>(method_at(c, depth, civ3_game_has_debug_bit, game.addr, {8})) &&
 		    !static_cast<uint8_t>(method_at(c, depth, civ3_player_has_explored_tile,
-		                                    the_players(c)[u32(self.player()) & 0xff].addr,
+		                                    the_players(c)[u32(self.screen_player()) & 0xff].addr,
 		                                    {u32(city.x()), u32(city.y())})))
 			continue;
 		if (!static_cast<uint8_t>(method_at(c, depth, civ3_main_screen_tile_on_screen, self.addr,
@@ -268,7 +268,7 @@ void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, uint32_t surface) {
 		}
 		// The turns it takes to grow and its production, of the player's
 		// own cities or with the debug bits' 8, which a network game clears.
-		bool own = city.owner() == u32(self.player());
+		bool own = city.owner() == u32(self.screen_player());
 		if (!own) {
 			if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer))) game.debug_bits() &= ~0x0cu;
 			own = (game.debug_bits() & 8) == 8;

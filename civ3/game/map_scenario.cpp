@@ -151,7 +151,7 @@ Field<int32_t> start_location(const Map& map, int32_t slot) {
 
 void progress(Cpu& c, uint32_t depth, const Map& map) { civ3::virtual_at(c, depth, map.addr, map::progress_slot); }
 void log_step(Cpu& c, uint32_t depth) {
-	civ3::method_at(c, depth, civ3_message_log_progress, globals::message_log, {1, 0});
+	civ3::method_at(c, depth, civ3_message_log_progress, globals::main_gui, {1, 0});
 }
 void debug(Cpu& c, uint32_t depth, uint32_t text) {
 	civ3::import_at(c, depth, civ3::imports::OutputDebugStringA, {text});
@@ -170,7 +170,7 @@ struct BusyCursor {
 		civ3::import_at(c, depth, civ3::imports::SetCursor,
 		                {civ3::import_at(c, depth, civ3::imports::LoadCursorA, {0, idc_wait})});
 		started = Field<uint8_t>(c.mem, globals::cursor_busy_flag) == 0;
-		if (started) civ3::method_at(c, depth, civ3_message_log_begin_progress, globals::message_log, {steps, 1, 0});
+		if (started) civ3::method_at(c, depth, civ3_message_log_begin_progress, globals::main_gui, {steps, 1, 0});
 	}
 	void end() {
 		if (started) {
@@ -348,7 +348,7 @@ void place_scenario_things(Cpu& c, Map map) {
 	const uint32_t label =
 		Field<uint32_t>(c.mem, Field<uint32_t>(c.mem, globals::text_labels) + labels::configuring_scenario);
 	copy_str(c, globals::temp_str, method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer, {label}));
-	method_at(c, depth, civ3_message_log_progress, globals::message_log, {0, globals::temp_str});
+	method_at(c, depth, civ3_message_log_progress, globals::main_gui, {0, globals::temp_str});
 	direct_at<place_scenario_camps>(c, depth, map);
 	log_step(c, depth);
 	if (s.colony_count() != 0) {

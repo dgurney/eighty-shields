@@ -171,7 +171,7 @@ void refresh_unit_sight(Cpu& c, Player p) {
 	}
 	if (!on_screen(c, p)) return;
 	c.edx = bit(p);
-	if (the_game(c).player_bits() & bit(p)) call_method(c, civ3_window_refresh, globals::message_log);
+	if (the_game(c).player_bits() & bit(p)) call_method(c, civ3_window_refresh, globals::main_gui);
 }
 
 } // namespace civ3::players

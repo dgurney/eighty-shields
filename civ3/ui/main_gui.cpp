@@ -63,7 +63,7 @@ int32_t screen_player(const rc::Cpu& c) { return Field<int32_t>(c.mem, globals::
 
 const MainScreen the_screen(rc::Cpu& c) { return {c, globals::main_screen}; }
 
-Unit screen_unit(rc::Cpu& c) { return {c, rc::rd32(c.mem, globals::main_screen_unit)}; }
+Unit screen_unit(rc::Cpu& c) { return {c, rc::rd32(c.mem, globals::current_unit)}; }
 
 // The command of the command button of `index`, the original's index of
 // the 42 unchecked.

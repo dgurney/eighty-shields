@@ -129,7 +129,7 @@ int32_t advisors_key(rc::Cpu& c, F self, int32_t character, int32_t key) {
 	if (key == 0xd || key == 0x1b) {
 		call(c, civ3_play_sound_effect, {0x15});
 		call_virtual(c, self.addr, Window::close);
-		direct<window_refresh>(c, Form(c, globals::message_log));
+		direct<window_refresh>(c, Form(c, globals::main_gui));
 		return 1;
 	}
 	if (key >= f7 && key <= f11) {
@@ -233,7 +233,7 @@ void advisors_button(rc::Cpu& c, F self, int32_t id) {
 	if (id) return;
 	call_method(c, civ3_sound_play, globals::advisors_close_sound);
 	call_virtual(c, self.addr, Window::close);
-	direct<window_refresh>(c, Form(c, globals::message_log));
+	direct<window_refresh>(c, Form(c, globals::main_gui));
 }
 
 void advisors_pass_on(rc::Cpu& c, F self, uint32_t a, uint32_t b, uint32_t d) {

@@ -140,7 +140,7 @@ uint32_t label_text(Cpu& c, uint32_t label) {
 	return globals::temp_str;
 }
 void log_progress(Cpu& c, uint32_t flag, uint32_t text) {
-	civ3::method_at(c, depth, civ3_message_log_progress, globals::message_log, {flag, text});
+	civ3::method_at(c, depth, civ3_message_log_progress, globals::main_gui, {flag, text});
 }
 void log_label(Cpu& c, uint32_t label, uint32_t flag = 1) { log_progress(c, flag, label_text(c, label)); }
 // A player's step: the label, the image's " ", its number, the image's
@@ -374,7 +374,7 @@ void start_players(Cpu& c, int32_t count, gaddr<int32_t> civs, int32_t screen_ci
 	save_major(c) = current_save_major;
 	save_minor(c) = current_save_minor;
 	const bool started = Field<uint8_t>(c.mem, globals::cursor_busy_flag) == 0;
-	if (started) method_at(c, depth, civ3_message_log_begin_progress, globals::message_log, {u32(plus(count, 5)), 1, 0});
+	if (started) method_at(c, depth, civ3_message_log_begin_progress, globals::main_gui, {u32(plus(count, 5)), 1, 0});
 	log_label(c, label_starting, 0);
 
 	if (count > s.civilization_count() - 1) count = s.civilization_count() - 1;

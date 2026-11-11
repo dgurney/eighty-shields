@@ -1588,7 +1588,7 @@ fn air(cx: &mut Cx) -> R<()> {
     let game = cx.places["game"] + unit_commands::GAME_FLAGS;
     let flags = read32(cx.st, game) | if cx.rng.random() < 0.3 { KING_GAMES } else { 0 };
     cx.st.write32(game, flags);
-    if let Some(a) = cx.places.get("main_screen_unit") {
+    if let Some(a) = cx.places.get("current_unit") {
         cx.st.write32(*a, if cx.rng.random() < 0.3 { q.unit } else { 0 });
     }
     let m = world_map(cx.ctx);

@@ -438,7 +438,7 @@ void carry_out(rc::Cpu& c, Espionage e) {
 	default: break;
 	}
 	// From the entry esp, as the original's tail jump to it.
-	method_at(c, 0, civ3_window_refresh, globals::message_log);
+	method_at(c, 0, civ3_window_refresh, globals::main_gui);
 }
 
 bool start(rc::Cpu& c, Espionage e, int32_t m, int32_t target, gaddr<EspionageChoice> choice) {

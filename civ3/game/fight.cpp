@@ -6,6 +6,7 @@
 // abilities and the network state
 // again and again; those read only and are asked where it asks them.
 
+#include "civ3/ui/main_screen.h"
 #include "civ3/game/animation_queue.h"
 #include "civ3/game/biq/experience.h"
 #include "civ3/game/biq/unit_type.h"
@@ -184,7 +185,7 @@ struct Battle {
 		return city;
 	}
 	void log(int32_t x, int32_t y) {
-		civ3::method_at(c, depth, civ3_message_log_add, civ3::globals::message_log,
+		civ3::method_at(c, depth, civ3_message_log_add, civ3::globals::main_gui,
 		                {civ3::globals::temp_str, static_cast<uint32_t>(x), static_cast<uint32_t>(y)});
 	}
 	// A network game's message of the end of a battle out of sight of the
@@ -608,7 +609,7 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 	} while (!done);
 
 	if (b.shows()) {
-		rc::wr8(c.mem, globals::main_screen_redraw, 1);
+		the_main_screen(c).unknown_4e94() = 1;
 		rc::wr8(c.mem, globals::battle_shown, rc::rd8(c.mem, globals::battle_shown) & ~1u);
 		b.att().unknown_1dc() = 0;
 		b.def().unknown_1dc() = 0;

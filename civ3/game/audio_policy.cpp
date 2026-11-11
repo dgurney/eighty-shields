@@ -467,7 +467,7 @@ CIV3_THISCALL(preferences_close, 0) {
 			} else if (flag == 0xfffffffeu)
 				civ3::call_method(c, civ3_main_menu_reset_tutorial, g::tutorial, {prefs.box(i).checked()});
 		}
-		wr(c, g::unit_animation_speed, static_cast<uint32_t>(prefs.animation_speed().get()));
+		wr(c, g::scroll_speed, static_cast<uint32_t>(prefs.animation_speed().get()));
 		const int32_t main = static_cast<int32_t>(rc::fist_trunc<int64_t>(c, prefs.main_volume()));
 		prefs.saved_main_volume() = main;
 		prefs.saved_effects_volume() = static_cast<int32_t>(rc::fist_trunc<int64_t>(c, prefs.effects_volume()));
@@ -477,7 +477,7 @@ CIV3_THISCALL(preferences_close, 0) {
 		wr(c, g::effects_volume, static_cast<uint32_t>(rc::fist_trunc<int64_t>(c, prefs.effects_volume())));
 		civ3::call(c, civ3_prefs_write_setup);
 	} else {
-		prefs.animation_speed() = static_cast<int32_t>(rd(c, g::unit_animation_speed));
+		prefs.animation_speed() = static_cast<int32_t>(rd(c, g::scroll_speed));
 		const double main = static_cast<double>(static_cast<int32_t>(rd(c, g::main_volume)));
 		prefs.main_volume() = main;
 		civ3::call_method(c, civ3_scroll_bar_set_position, prefs.main_slider().addr,
@@ -641,7 +641,7 @@ CIV3_THISCALL(p_key_toggle, 0) {
 		civ3::call_method(c, civ3_sound_mixer_set_volume, g::sound_wave_manager, {1,
 			static_cast<uint32_t>(rc::fist_trunc<int64_t>(c, rc::fop(c, prefs.main_fraction().get(), prefs.effects_volume(), '*')))});
 		civ3::call_virtual(c, prefs.effects_slider().addr, 4, {0});
-		prefs.animation_speed() = static_cast<int32_t>(rd(c, g::unit_animation_speed));
+		prefs.animation_speed() = static_cast<int32_t>(rd(c, g::scroll_speed));
 		const civ3::AudioPicker picker = prefs.speed_picker();
 		civ3::call_method(c, civ3_picker_add, picker.addr,
 			{preference_label(c, 0xc4 + static_cast<uint32_t>(prefs.animation_speed().get()) * 4), static_cast<uint32_t>(prefs.animation_speed().get())});

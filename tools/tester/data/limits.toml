@@ -3480,7 +3480,7 @@ lo = -2147483648
 hi = 2147483647
 why = "the width a wrap has: of its 13 direct calls, 12 compute it from a rectangle's or form's size less margins (sub), unchecked, and one passes 0xb4"
 
-["g:unit_animation_speed"]
+["g:scroll_speed"]
 lo = 0
 hi = 2
 why = "the units' animation speed: conquests.ini's, clamped to 0..2 (0x0046b6e3..0x0046b6fa), or the preferences' picker's choice of its three (preferences_close, 0x005883de)"

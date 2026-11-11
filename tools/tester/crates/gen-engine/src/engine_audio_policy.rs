@@ -546,7 +546,7 @@ fn preferences(cx: &mut Cx, edge: Option<usize>, playlist: i64) -> R<i64> {
     if let Some(a) = cx.places.get("screen_player") {
         cx.st.write(*a, &d(1));
     }
-    if let Some(a) = cx.places.get("unit_animation_speed").copied() {
+    if let Some(a) = cx.places.get("scroll_speed").copied() {
         let speed = cx.rng.randrange_to(3);
         cx.st.write(a, &d(speed));
     }

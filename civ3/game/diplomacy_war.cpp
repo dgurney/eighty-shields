@@ -132,7 +132,7 @@ void text_param(Cpu& c, uint32_t index, uint32_t text) {
 uint32_t formal_name(Cpu& c, const Player& p) { return civ3::call_method(c, civ3_player_civ_formal_name, p.addr, {none, none}); }
 uint32_t noun(Cpu& c, const Player& p) { return civ3::call_method(c, civ3_player_civ_noun, p.addr, {none, none}); }
 void summary(Cpu& c, uint32_t text) {
-	civ3::call_method(c, civ3_message_log_add_summary, civ3::globals::message_log, {text, 0});
+	civ3::call_method(c, civ3_message_log_add_summary, civ3::globals::main_gui, {text, 0});
 }
 void recompute_trade(Cpu& c, int32_t a, int32_t b) {
 	using namespace civ3::globals;

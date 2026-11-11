@@ -145,7 +145,7 @@ struct Records {
 	}
 	// The message log's progress bar, a step of a load's.
 	void progress() const {
-		if (!write) civ3::call_method(c, civ3_message_log_progress, civ3::globals::message_log, {1, 0});
+		if (!write) civ3::call_method(c, civ3_message_log_progress, civ3::globals::main_gui, {1, 0});
 	}
 	// Each object of a list by id written (its vtable's write), by its slots
 	// in turn as far as its last, which each write could change.

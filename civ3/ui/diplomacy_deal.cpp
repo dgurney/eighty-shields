@@ -198,7 +198,7 @@ void diplomacy_form_accept_deal(rc::Cpu& c, DiplomacyForm self, bool counted) {
 		direct_at<diplomacy_form_reset_our_message_choices>(c, depth, self);
 		direct_at<leader_art_mood_up>(c, depth, self.leader());
 	}
-	direct_at<window_refresh>(c, depth, Form(c, globals::message_log));
+	direct_at<window_refresh>(c, depth, Form(c, globals::main_gui));
 }
 
 void diplomacy_form_propose_deal(rc::Cpu& c, DiplomacyForm self, int32_t how) {

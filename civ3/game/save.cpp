@@ -40,6 +40,7 @@
 // memory where the original's frames have them, as their addresses go to the
 // callees.
 
+#include "civ3/ui/main_screen.h"
 #include "civ3/game/labels.h"
 #include "civ3/game/save.h"
 
@@ -446,19 +447,19 @@ int32_t civ3::save::load_game(rc::Cpu& c, gaddr<const char> path) {
 		if (r == loaded) {
 			method_at(c, frame, civ3_main_screen_select_unit, globals::main_screen, {0, 0});
 			Field<uint8_t>(c.mem, globals::turn_waiting) = 0;
-			Field<uint8_t>(c.mem, globals::human_turn) = 1;
-			method_at(c, frame, civ3_message_log_progress, globals::message_log, {1, 0});
+			Field<uint8_t>(c.mem, globals::loading) = 1;
+			method_at(c, frame, civ3_message_log_progress, globals::main_gui, {1, 0});
 			if (!direct_at<serialize_game_data>(c, frame, gaddr<uint8_t>(records), false)) {
 				r = bad_records;
 			} else {
 				the_game(c).ticks_at_save() = ticks(c, frame);
 				Field<uint8_t>(c.mem, globals::map_redraw) = 1;
-				if (const Unit unit{c.mem, rd32(c, globals::main_screen_unit)})
+				if (const Unit unit{c.mem, rd32(c, globals::current_unit)})
 					method_at(c, frame, civ3_main_screen_center_on, globals::main_screen,
 					          {static_cast<uint32_t>(unit.x().get()), static_cast<uint32_t>(unit.y().get()), 0, 1, 0});
 				else
 					method_at(c, frame, civ3_main_screen_center_on_tile, globals::main_screen,
-					          {rd32(c, globals::main_screen_focus_x), rd32(c, globals::main_screen_focus_y), 0, 1});
+					          {static_cast<uint32_t>(the_main_screen(c).center_x()), static_cast<uint32_t>(the_main_screen(c).center_y()), 0, 1});
 				call_at(c, frame, civ3_units_set_animations);
 				const int32_t id = Field<int32_t>(c.mem, globals::screen_player);
 				call_at(c, frame, civ3_initialize_map_music,

@@ -445,7 +445,7 @@ fn game_stubs_1_6(t: &mut Tables) {
     // The people's turns, which end when a person ends the turn (the human
     // turn's flag cleared) or quits (the game's quit flag, by the result's
     // low bit), as the game loop waits for.
-    t.game("game_people_turns", g(0, rl(&["mov byte ptr [{human_turn}], 0", "test al, 1", "jz 5f",
+    t.game("game_people_turns", g(0, rl(&["mov byte ptr [{loading}], 0", "test al, 1", "jz 5f",
         "mov dword ptr [{quit_game}], 1", "5:", "ret"])).game());
     t.game("perform_interturn", g(0, rl(&["ret"])).game());
     // And a barbarian camp's site.

@@ -355,7 +355,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             let a = cx.lay.place(cx.rng, UNIT_BYTES as i64, 0)?;
             cx.st.write_sparse(a, &unit);
             cx.st.mark_reached(
-                Where::Name("g:main_screen_unit".to_owned()),
+                Where::Name("g:current_unit".to_owned()),
                 "a game loaded during another's play (the game menu's Load), whose screen has a unit selected, which the load clears (load_game, 0x005920e0)",
                 4,
             );

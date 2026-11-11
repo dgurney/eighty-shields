@@ -1321,7 +1321,7 @@ int32_t sprite_height(rc::Cpu&, Sprite self) { return self.height(); }
 
 uint8_t game_is_offline_mp(rc::Cpu&, Game self) { return self.is_offline_mp(); }
 
-int32_t main_screen_player(rc::Cpu&, MainScreen self) { return self.player(); }
+int32_t main_screen_player(rc::Cpu&, MainScreen self) { return self.screen_player(); }
 
 } // namespace civ3::ui
 

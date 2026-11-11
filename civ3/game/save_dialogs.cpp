@@ -351,15 +351,15 @@ void views_steps(rc::Cpu& c, uint32_t depth) {
 	using civ3::method_at;
 	if (rd32(c, globals::no_game_running) == 0) {
 		method_at(c, depth, civ3_sound_start, globals::map_view, {none, none, 1});
-		method_at(c, depth, civ3_message_log_progress, globals::message_log, {1, 0});
+		method_at(c, depth, civ3_message_log_progress, globals::main_gui, {1, 0});
 		method_at(c, depth, civ3_map_view_update, globals::map_view);
-		method_at(c, depth, civ3_message_log_progress, globals::message_log, {1, 0});
+		method_at(c, depth, civ3_message_log_progress, globals::main_gui, {1, 0});
 		method_at(c, depth, civ3_sound_start, globals::sound_player, {0x12c, 0x91, 1});
-		method_at(c, depth, civ3_message_log_progress, globals::message_log, {1, 0});
+		method_at(c, depth, civ3_message_log_progress, globals::main_gui, {1, 0});
 		method_at(c, depth, civ3_map_view_update, globals::sound_player);
-		method_at(c, depth, civ3_message_log_progress, globals::message_log, {1, 0});
+		method_at(c, depth, civ3_message_log_progress, globals::main_gui, {1, 0});
 	} else {
-		method_at(c, depth, civ3_message_log_progress, globals::message_log, {view_steps, 0});
+		method_at(c, depth, civ3_message_log_progress, globals::main_gui, {view_steps, 0});
 	}
 }
 
@@ -447,7 +447,7 @@ int32_t civ3::save::load_game_dialog(rc::Cpu& c, gaddr<char> path) {
 		put(c, path.addr, text(c, chosen));
 		put(c, globals::mp_load_path, text(c, path.addr));
 	}
-	method_at(c, depth, civ3_message_log_begin_progress, globals::message_log, {load_steps, 1, 0});
+	method_at(c, depth, civ3_message_log_begin_progress, globals::main_gui, {load_steps, 1, 0});
 	const int32_t r = direct_at<load_game>(c, depth, chosen);
 	// Whether the saved game's files are searched for elsewhere than before,
 	// as strcmp's sign.
@@ -473,7 +473,7 @@ int32_t civ3::save::load_game_dialog(rc::Cpu& c, gaddr<char> path) {
 		// format: load_game refuses the formats before 0x0e (save.h's
 		// oldest_major, 0x005921cd) before it sets save_major, which only it
 		// (0x005921df), save_game (0x18) and 0x00593f00 (0x18) write.
-		method_at(c, depth, civ3_message_log_progress, globals::message_log, {rules_steps, 0});
+		method_at(c, depth, civ3_message_log_progress, globals::main_gui, {rules_steps, 0});
 		views_steps(c, depth);
 		loaded_texts(c, depth);
 		if (!multiplayer(c, depth)) {

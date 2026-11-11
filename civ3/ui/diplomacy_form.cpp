@@ -177,7 +177,7 @@ void diplomacy_form_close(rc::Cpu& c, DiplomacyForm self) {
 		self.first_our_offer() = 0;
 	}
 	call_virtual(c, self.addr, DiplomacyForm::leave_slot, {0});
-	call_method(c, civ3_window_refresh, globals::message_log);
+	call_method(c, civ3_window_refresh, globals::main_gui);
 }
 
 void diplomacy_form_reset_our_message_choices(rc::Cpu& c, DiplomacyForm self) {
@@ -856,7 +856,7 @@ void diplomacy_form_do_diplomacy(rc::Cpu& c, DiplomacyForm self, int32_t message
 	const auto param = [&](uint32_t index, uint32_t text) { call_at(c, depth, civ3_text_param_string, {index, text, none, none}); };
 	// A network game that waits [guess] (0x76743d) logs that it cannot.
 	if (multiplayer() && rc::rd8(c.mem, globals::mp_diplomacy_busy)) {
-		method_at(c, depth, civ3_message_log_add, globals::message_log, {label(0x84), none, none});
+		method_at(c, depth, civ3_message_log_add, globals::main_gui, {label(0x84), none, none});
 		return;
 	}
 	const uint32_t popup_form = call_at(c, depth, civ3_get_popup_form);
@@ -1144,7 +1144,7 @@ void diplomacy_form_do_diplomacy(rc::Cpu& c, DiplomacyForm self, int32_t message
 			player(c, me()).relations()[u32(other())][6] = player(c, me()).relations()[u32(other())][6] + 1;
 		}
 	}
-	method_at(c, depth, civ3_window_refresh, globals::message_log);
+	method_at(c, depth, civ3_window_refresh, globals::main_gui);
 	rc::wr8(c.mem, f + 0xea7, 1);
 	call_at(c, depth, civ3_close_popups, {0});
 	virtual_at(c, depth, f, 0x110, {0, entries::diplomacy_form_idle, 0});
