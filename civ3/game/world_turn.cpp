@@ -257,7 +257,7 @@ void plague_turn(rc::Cpu& c, City city) {
 	}
 	if (plague.infected()) {
 		if (city.animation_id() != 0) {
-			method_at(c, outer, civ3_unit_animation_release, globals::map_directions, {city.animation().addr});
+			method_at(c, outer, civ3_unit_animation_release, globals::unit_art, {city.animation().addr});
 			city.animation_id() = 0;
 		}
 		const Tile t = tile_at(c, outer, city.x(), city.y());
@@ -265,7 +265,7 @@ void plague_turn(rc::Cpu& c, City city) {
 		if (t.explored() & bit(screen_id))
 			method_at(c, outer, civ3_city_animation_setup, city.addr, {u32(plague_animation), animation_frames, animation_speed});
 	} else if (city.animation_id() == plague_animation) {
-		method_at(c, outer, civ3_unit_animation_release, globals::map_directions, {city.animation().addr});
+		method_at(c, outer, civ3_unit_animation_release, globals::unit_art, {city.animation().addr});
 		city.animation_id() = 0;
 	}
 }
@@ -277,7 +277,7 @@ void plague_end(rc::Cpu& c, City city) {
 	plague.infected() = 0;
 	plague.losses() = 0;
 	if (city.animation_id() == plague_animation) {
-		method_at(c, 4, civ3_unit_animation_release, globals::map_directions, {city.animation().addr});
+		method_at(c, 4, civ3_unit_animation_release, globals::unit_art, {city.animation().addr});
 		city.animation_id() = 0;
 	}
 }

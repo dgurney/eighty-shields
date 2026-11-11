@@ -662,7 +662,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 	        {globals::version_text, globals::str_version_number, rc::rd32(c.mem, globals::version_major),
 	         rc::rd32(c.mem, globals::version_minor), u32(int32_t{static_cast<int8_t>(rc::rd8(c.mem, globals::version_letter))})});
 	const uint32_t version_file =
-	    direct_at<paths::scenario_resolve>(c, depth, Scenario(c, globals::scenario), gaddr<const char>(globals::str_version_file), true).addr;
+	    direct_at<paths::scenario_resolve>(c, depth, Scenario(c, globals::scenario), gaddr<const char>(globals::str_version_txt), true).addr;
 	if (!call_at(c, depth, civ3_text_open, {version_file, globals::str_remark}) && call_at(c, depth, civ3_text_read_line))
 		import_at(c, depth, imports::lstrcpynA, {globals::version_remark, call_at(c, depth, civ3_text_read_field), 0x100});
 	method_at(c, depth, civ3_scenario_set_up, globals::scenario);

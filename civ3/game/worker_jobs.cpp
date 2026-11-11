@@ -273,7 +273,7 @@ void work_simple_job(rc::Cpu& c, Unit u, int32_t job) {
 	u.job() = job;
 	u.moves_used() = direct_at<units::max_move_points>(c, depth, u);
 	if (game.player_bits() & bit(screen_id(c)))
-		method_at(c, depth, civ3_unit_set_worker_animation, globals::map_directions, {u.addr, u32(job)});
+		method_at(c, depth, civ3_unit_set_worker_animation, globals::unit_art, {u.addr, u32(job)});
 
 	int32_t done = 0;
 	walk(c, depth, next, u.x(), u.y(), [&](int32_t id) {
@@ -368,7 +368,7 @@ void work_simple_job(rc::Cpu& c, Unit u, int32_t job) {
 		tile_call(c, depth, t, Tile::set_flags, {features, harvested_bit, none, none});
 	}
 	redraw_if_seen(c, depth, depth, u, x, y);
-	method_at(c, depth, civ3_unit_clear_worker_animation, globals::map_directions, {u.addr});
+	method_at(c, depth, civ3_unit_clear_worker_animation, globals::unit_art, {u.addr});
 }
 
 // The worker's player's new building at its place, then the worker gone.

@@ -423,7 +423,7 @@ void city_form_show(rc::Cpu& c, CityForm self, uint32_t city_addr, int32_t opene
 	call_method(c, civ3_city_draw_citizens, city.addr,
 	            {surface_of(self), self.addr + CityForm::citizens_box_at, 0});
 	call_virtual(c, self.addr, CityForm::arrange_slot);
-	if (!static_cast<uint8_t>(call(c, civ3_is_multiplayer)) && Field<uint8_t>(c.mem, globals::achievements_on))
+	if (!static_cast<uint8_t>(call(c, civ3_is_multiplayer)) && Field<uint8_t>(c.mem, globals::tutorial_on))
 		call_method(c, civ3_tutorial_step, globals::tutorial);
 	// The buttons of the controls: their pictures under the mouse and
 	// pressed, and the sound of the mouse over them, for the player's

@@ -295,7 +295,7 @@ void interturn(rc::Cpu& c) {
 	direct_at<history::record_turn>(c, depth, History{c.mem, globals::history});
 	method_at(c, depth, civ3_window_refresh, globals::message_log);
 	Field<uint8_t>(c.mem, globals::map_redraw) = 1;
-	method_at(c, depth, civ3_unit_art_refresh, globals::map_directions);
+	method_at(c, depth, civ3_unit_art_refresh, globals::unit_art);
 	call_at(c, depth, civ3_interface_update);
 	done();
 }

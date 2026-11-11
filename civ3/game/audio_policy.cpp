@@ -99,7 +99,7 @@ CIV3_CDECL(map_music_custom) {
 	const uint32_t file = resolve_sound(c, g::str_music_list, false);
 	if (civ3::direct<civ3::crt::_access>(c, civ3::gaddr<const char>{file}, 4) == -1) return 0;
 	const civ3::gaddr<civ3::CrtFile> stream = civ3::direct<civ3::crt::fopen>(c,
-		civ3::gaddr<const char>{file}, civ3::gaddr<const char>{g::str_music_read_mode});
+		civ3::gaddr<const char>{file}, civ3::gaddr<const char>{g::str_read});
 	if (stream.addr) {
 		const civ3::CrtFile input(c, stream.addr);
 		while (!(input.flag().get() & civ3::CrtFile::eof)) {
@@ -139,7 +139,7 @@ CIV3_CDECL(initialize_map_music) {
 	if (result) return result;
 	if (rd(c, g::map_music_era) == 0xffffffffu) rc::wr8(c.mem, g::map_music_scenario, 0);
 	wr(c, g::map_music_era, era);
-	const bool custom = rc::rd8(c.mem, g::scenario_custom_music) &&
+	const bool custom = rc::rd8(c.mem, g::game_setup_unknown_1a72) &&
 		std::strcmp(civ3::ptr(c, g::map_music_scenario), civ3::ptr(c, g::scenario_title)) &&
 		static_cast<uint8_t>(civ3::call(c, civ3_map_music_custom, {0, 0}));
 	if (custom) wr(c, g::map_music_track_count, 0);
@@ -607,7 +607,7 @@ CIV3_THISCALL(p_key_toggle, 0) {
 			civ3::call_virtual(c, box.window().addr, 4, {0});
 			uint32_t checked;
 			if (bit == 0xfffffffeu) checked = static_cast<uint8_t>(civ3::call(c, civ3_is_multiplayer)) ? 0 :
-				rc::rd8(c.mem, g::tutorial_enabled);
+				rc::rd8(c.mem, g::tutorial_on);
 			else if (bit == 12) checked = (civ3::the_game(c).preferences().get() & 12) == 12;
 			else checked = (bit & civ3::the_game(c).preferences().get()) != 0;
 			civ3::call_method(c, civ3_check_box_set_checked, box.addr, {checked != 0});

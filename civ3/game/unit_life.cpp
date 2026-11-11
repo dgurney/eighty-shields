@@ -644,7 +644,7 @@ void despawn(rc::Cpu& c, Unit u, int32_t killer, bool count_loss, bool lose_airc
 		}
 	}
 	method_at(c, depth, civ3_animator_forget_unit, globals::tile_effects, {u.addr});
-	method_at(c, depth, civ3_unit_animation_release, globals::map_directions, {u.animation().addr});
+	method_at(c, depth, civ3_unit_animation_release, globals::unit_art, {u.animation().addr});
 	u.unknown_1dc() = 0;
 	if (units.slots().get() && id >= 0 && id <= units.last() && units.slots()[u32(id)].item()) {
 		method_at(c, depth, civ3_deferred_delete, units.slots()[u32(id)].item());

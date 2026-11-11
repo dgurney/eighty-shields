@@ -14,7 +14,7 @@ struct TutorialLayout {
 	static constexpr bool partial = true;
 
 	embed<DataIO> io;                  // 0x0000, "TUTR"
-	uint8_t on;                        // 0x001c, it runs, its texts loaded (the globals tutorial_enabled and achievements_on)
+	uint8_t on;                        // 0x001c, it runs, its texts loaded (the global tutorial_on)
 	uint8_t pad0[0x2784 - 0x1d];
 	uint32_t texts[4];                 // 0x2784, operator new's blocks of the four texts, or null
 };

@@ -865,7 +865,7 @@ void release_animation(rc::Cpu& c, City city, bool force) {
 	const int32_t kind = city.animation_id();
 	if (!kind) return;
 	if (!force && kind == kept_animation && city.ctpg().infected()) return;
-	method_at(c, 0, civ3_unit_animation_release, globals::map_directions, {city.animation().addr});
+	method_at(c, 0, civ3_unit_animation_release, globals::unit_art, {city.animation().addr});
 	city.animation_id() = 0;
 }
 

@@ -358,10 +358,10 @@ fn policy_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         w.records[0] = (data, size, size.max(1));
         cx.st.write(fs + FS_FAIL, &d((mode == 6) as i64));
         cx.st.write(fs + FS_FAIL_ERROR, &d(5));
-        if let Some(a) = cx.places.get("scenario_custom_music") {
+        if let Some(a) = cx.places.get("game_setup_unknown_1a72") {
             cx.st.write(*a, &[(mode != 7) as u8]);
         }
-    } else if let Some(a) = cx.places.get("scenario_custom_music") {
+    } else if let Some(a) = cx.places.get("game_setup_unknown_1a72") {
         cx.st.write(*a, b"\0");
     }
     if let Some(a) = cx.places.get("map_music_scenario") {

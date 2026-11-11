@@ -788,7 +788,7 @@ void map_renderer_draw_irrigation(rc::Cpu& c, MapRenderer self, int32_t player, 
 
 void map_renderer_draw_grid(rc::Cpu& c, MapRenderer self, uint32_t surface, int32_t, int32_t, int32_t px,
                             int32_t py) {
-	if (!self.grid() && (static_cast<uint8_t>(call(c, civ3_is_multiplayer)) || !Field<uint8_t>(c.mem, globals::achievements_on)))
+	if (!self.grid() && (static_cast<uint8_t>(call(c, civ3_is_multiplayer)) || !Field<uint8_t>(c.mem, globals::tutorial_on)))
 		return;
 	outline(c, self, surface, px, py, self.grid_color());
 }

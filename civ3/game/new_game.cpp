@@ -59,9 +59,9 @@ namespace globals = civ3::globals;
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
 
-// The palaces, one of 0xb0 bytes per player, from `palaces` to
-// `palaces_end`.
-constexpr uint32_t palace_size = 0xb0;
+// The palaces, one of 0xb0 bytes per player, in the 0x1600 bytes of
+// `palaces`.
+constexpr uint32_t palace_size = 0xb0, palaces_size = 0x1600;
 // The game's bytes from 0x70 to 0xba, which the reset clears [what: not
 // known], and its dword at 0x13c.
 constexpr uint32_t game_unknown_70 = 0x70, game_unknown_70_size = 0x4b, game_unknown_13c = 0x13c;
@@ -175,7 +175,7 @@ int32_t set_up(Cpu& c, int32_t mode) {
 	for (uint32_t k = 0; k < sizeof(CustomLeaderLayout); k += 4)
 		rc::wr32(c.mem, leader + k, rc::rd32(c.mem, ng.addr + offsetof(NewGame::Layout, leader_name) + k));
 	call_at(c, depth, civ3_prefs_read_fdt);
-	if (!static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) && Field<uint8_t>(c.mem, globals::achievements_on))
+	if (!static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) && Field<uint8_t>(c.mem, globals::tutorial_on))
 		ng.difficulty() = 0;
 	if (generated) {
 		const auto world_size = [&] { return s.world_sizes()[u32(map.world().world_size())]; };
@@ -342,7 +342,7 @@ void reset(Cpu& c) {
 		tile_units.slots()[u32(i)].next_free() = -1;
 		tile_units.slots()[u32(i)].item() = 0;
 	}
-	for (uint32_t p = globals::palaces; p < globals::palaces_end; p += palace_size) call_method(c, civ3_palace_reset, p);
+	for (uint32_t p = globals::palaces; p < globals::palaces + palaces_size; p += palace_size) call_method(c, civ3_palace_reset, p);
 	call_method(c, civ3_palace_view_reset, globals::palace_view);
 	call_method(c, civ3_history_clear, globals::history);
 	empty(c, IdList(c, globals::city_list));

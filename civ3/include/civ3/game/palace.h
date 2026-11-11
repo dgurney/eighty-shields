@@ -1,5 +1,5 @@
 // The players' palaces: one static object of 0xb0 bytes per player, from
-// `palaces` to `palaces_end`, in the player's order. Each is a DataIO whose
+// the 0x1600 bytes of `palaces`, in the player's order. Each is a DataIO whose
 // one record (PALV) a saved game holds after the cities', written and read
 // with DataIO's own write and read; palace_reset (0x0057cd70) sets it as a
 // new game and a load find it. And the palace's view (the global

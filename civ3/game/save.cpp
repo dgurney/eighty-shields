@@ -286,7 +286,7 @@ uint32_t record_size(rc::Cpu& c, uint32_t object) { return civ3::call_method(c, 
 // one per player up to their end, and the network game's queue (NETQ),
 // whose size is its vtable's.
 constexpr uint32_t map_world = 0x1f4;
-constexpr uint32_t palace_size = 0xb0;
+constexpr uint32_t palace_size = 0xb0, palaces_size = 0x1600;
 constexpr uint32_t mp_queue = 0x216c;
 // What save_size adds to the records' bytes [guess: room for a record that
 // grows as it is written].
@@ -305,7 +305,7 @@ uint32_t civ3::save::save_size(rc::Cpu& c) {
 	n += list_records(c, globals::city_list);
 	n += list_records(c, globals::colony_list);
 	n += slack;
-	for (uint32_t p = globals::palaces; p < globals::palaces_end; p += palace_size) n += record_size(c, p);
+	for (uint32_t p = globals::palaces; p < globals::palaces + palaces_size; p += palace_size) n += record_size(c, p);
 	n += call_method(c, civ3_history_record_size, globals::history);
 	n += record_size(c, globals::tutorial);
 	n += record_size(c, globals::faxx);

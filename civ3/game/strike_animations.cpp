@@ -139,7 +139,7 @@ void animate_cruise_missile(Cpu& c, Unit u, int32_t x, int32_t y) {
 		running(c, false);
 		return;
 	}
-	const int32_t direction = static_cast<int32_t>(method_at(c, depth, civ3_map_direction, globals::map_directions,
+	const int32_t direction = static_cast<int32_t>(method_at(c, depth, civ3_map_direction, globals::unit_art,
 	                                                       {u32(x) - u32(u.x()), u32(y) - u32(u.y())}));
 	direct_at<map::neighbor_offset>(c, depth, direction, gaddr<int32_t>{dx}, gaddr<int32_t>{dy});
 	const int32_t step_x = Field<int32_t>(c.mem, dx), step_y = Field<int32_t>(c.mem, dy);
@@ -212,7 +212,7 @@ void animate_sdi(Cpu& c, Unit u, int32_t x, int32_t y) {
 		wait(c, depth, 200);
 		running(c, false);
 	} else {
-		method_at(c, depth, civ3_unit_art_load_animation, globals::map_directions, {globals::str_sdi_animation, effect.addr, 0, ~0u, 1, 1});
+		method_at(c, depth, civ3_unit_art_load_animation, globals::unit_art, {globals::str_sdi_animation, effect.addr, 0, ~0u, 1, 1});
 		position(effect, x, plus(y, -2));
 		destination(effect, x, plus(y, -2));
 		effect.direction() = 5;
@@ -261,7 +261,7 @@ void animate_sdi(Cpu& c, Unit u, int32_t x, int32_t y) {
 		method_at(c, depth, civ3_unit_update_strike_sight, u.addr, {u32(x), u32(y)});
 		const IntVector effects(c, globals::battle_effects);
 		effects.last() = effects.first();
-		method_at(c, depth, civ3_unit_animation_release, globals::map_directions, {effect.addr});
+		method_at(c, depth, civ3_unit_animation_release, globals::unit_art, {effect.addr});
 	}
 	method_at(c, depth, civ3_animation_destruct, effect.addr);
 }

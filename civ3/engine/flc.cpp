@@ -166,10 +166,10 @@ void add_list_palette(rc::Cpu& c) {
 			if (head) {
 				const PaletteListNode n = node(head);
 				n.vbtable() = civ3::globals::palette_node_vbtable;
-				n.base_vtable() = civ3::globals::palette_node_base_vtable;
+				n.base_vtable() = civ3::globals::arena_object_vtable;
 				n.base_arena() = rd32(c, civ3::globals::object_arena);
 				wr32(c, civ3::globals::object_arena, 0);
-				wr32(c, n.addr + rd32(c, n.vbtable() + 4), civ3::globals::palette_node_vtable);
+				wr32(c, n.addr + rd32(c, n.vbtable() + 4), civ3::globals::palette_node_virtual_vtable);
 			}
 		} else {
 			head = make(PaletteListNode::size, civ3_palette_list_node_construct);

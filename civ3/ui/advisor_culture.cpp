@@ -255,7 +255,7 @@ void culture_advisor_command(rc::Cpu& c, Form self, int32_t id) {
 	}
 	if (id != 0) return;
 	const int32_t selected = field(c, self, selected_at);
-	if (selected < 0 || rc::rd8(c.mem, globals::scenario_custom_music)) return;
+	if (selected < 0 || rc::rd8(c.mem, globals::game_setup_unknown_1a72)) return;
 	const uint32_t city = city_at(c, slot(c, self, selected));
 	call_virtual(c, self.addr, slot_hide);
 	call(c, civ3_play_sound_effect, {7});
@@ -268,7 +268,7 @@ void culture_advisor_paint(rc::Cpu& c, Form self) {
 	const uint32_t surface = surface_of(self);
 	direct<culture_advisor_list_cities>(c, self);
 	// The aerial view's button, where there is a city and the scenario lets it.
-	if (slot(c, self, 0) != -1 && !rc::rd8(c.mem, globals::scenario_custom_music))
+	if (slot(c, self, 0) != -1 && !rc::rd8(c.mem, globals::game_setup_unknown_1a72))
 		call_virtual(c, self.addr + view_button_at, slot_show, {0});
 	else
 		call_virtual(c, self.addr + view_button_at, slot_hide);

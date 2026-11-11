@@ -359,7 +359,7 @@ void unlock_technology(rc::Cpu& c, Player p, int32_t t, uint32_t researched_arg,
 			summary(c, inner, globals::str_summary_reveal_map);
 		}
 	}
-	if (!multiplayer(c, inner) && !multiplayer(c, inner) && Field<uint8_t>(c.mem, globals::achievements_on) && told()) {
+	if (!multiplayer(c, inner) && !multiplayer(c, inner) && Field<uint8_t>(c.mem, globals::tutorial_on) && told()) {
 		rc::wr8(c.mem, globals::temp_str, 0);
 		append(c, globals::str_achieved);
 		append(c, tech(c, t).civilopedia().addr);

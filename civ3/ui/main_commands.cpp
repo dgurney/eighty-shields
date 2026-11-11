@@ -254,7 +254,7 @@ uint8_t main_screen_issue_command(rc::Cpu& c, MainScreen self, uint32_t command,
 				call_method(c, civ3_main_screen_found_city, self.addr);
 			}
 			// Every try at founding a city counts, for the achievements.
-			if (mine_screen() && !multiplayer(c) && Field<uint8_t>(c.mem, globals::achievements_on))
+			if (mine_screen() && !multiplayer(c) && Field<uint8_t>(c.mem, globals::tutorial_on))
 				Field<int32_t>(c.mem, globals::achievement_city_tries) += 1;
 			return 1;
 		case 0x20000004:

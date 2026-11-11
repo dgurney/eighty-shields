@@ -151,7 +151,7 @@ int32_t bombard_direction(Cpu& c, Unit u, int32_t x, int32_t y) {
 		if (seen && (call_method(c, civ3_game_preferences_for, globals::game, {u32(type.unit_class())}) & 0x400) && !multiplayer(c)) {
 			call_method(c, civ3_main_screen_show_tile, globals::main_screen, {u32(x), u32(y)});
 			u.unknown_1dc() = 1;
-			const uint32_t facing = call_method(c, civ3_map_direction, globals::map_directions, {u32(x) - u32(u.x()), u32(y) - u32(u.y())});
+			const uint32_t facing = call_method(c, civ3_map_direction, globals::unit_art, {u32(x) - u32(u.x()), u32(y) - u32(u.y())});
 			call_method(c, civ3_unit_play_attack_animation, u.addr, {facing});
 			u.unknown_1dc() = 0;
 		}

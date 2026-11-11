@@ -965,10 +965,6 @@ lo = 0
 hi = 10
 why = "the main menu's highlighted line (main_screen.h's main_menu_line): Up takes 1 off it down to 0, whether item 0 shows or not, and Down adds 1 up to 10 (0x004e0688, 0x004e06b8; civ3/ui/main_screen.cpp), Escape and a click set the last item or the one under the mouse (0x004e06dd, 0x0054edfd)"
 
-["g:scenario_custom_music"]
-values = [0, 1]
-why = "whether a scenario has its own music: 0x0054e6a6 sets it by a setne's result, 0x005a2954 to 1"
-
 ["g:scenario_road_movement_rate"]
 lo = 1
 hi = 1000
@@ -1374,9 +1370,9 @@ lo = 0
 hi = 2147483647
 why = "the C runtime's count of the streams' buffers made, which only the three increments at 0x00651c59, 0x00651deb (_getbuf) and 0x006546e1 change, from its static's 0, with no bound but the game's running time; nothing reads it to decide anything"
 
-["g:achievements_on"]
+["g:tutorial_on"]
 values = [0, 1]
-why = "the byte at 0x00c9c45c of the TUTR object (0x00c9c440), which the preferences dialog's checkbox -2 (0x0058839e) turns on or off through 0x005b0b00: on, 0x005b0b50 reads text\\tutorial.txt's #Variables (the install's has them) and sets it at 0x005b0c7d"
+why = "the byte at 0x00c9c45c of the TUTR object (0x00c9c440), which the preferences dialog's checkbox -2 (0x0058839e) turns on or off through 0x005b0b00: on, 0x005b0b50 reads text\\tutorial.txt's #Variables (the install's has them) and sets it at 0x005b0c7d; main_menu_reset_tutorial clears it (0x005b0b44)"
 
 ["g:game+0x15c"]
 values = [0, 1]
@@ -3488,10 +3484,6 @@ why = "the width a wrap has: of its 13 direct calls, 12 compute it from a rectan
 lo = 0
 hi = 2
 why = "the units' animation speed: conquests.ini's, clamped to 0..2 (0x0046b6e3..0x0046b6fa), or the preferences' picker's choice of its three (preferences_close, 0x005883de)"
-
-["g:tutorial_enabled"]
-values = [0, 1]
-why = "the tutorial's byte (the tutorial object's +0x1c): set to 1 (0x005b0c7d) and cleared (0x005b0b44, main_menu_reset_tutorial)"
 
 ["g:mp_preferences_enabled"]
 values = [0, 1]

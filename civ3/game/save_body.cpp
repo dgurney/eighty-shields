@@ -7,7 +7,7 @@
 // The records, in their order: the scenario's, the game's (GAME), the
 // console's (CNSL), from minor 9 the map's world (WRLD with the tiles'), the
 // 32 players' (LEAD), before minor 9 the map's world, the units, the cities
-// and the colonies, the 0x100 bytes of save_scenario (followed by 8 bytes
+// and the colonies, the 0x100 bytes of saved_search_folder (followed by 8 bytes
 // that a load skips before minor 4), the 32 palaces (PALV), the history, the
 // tutorial (TUTR), FAXX, the replay, from minor 1 the network game's queue
 // (NETQ) and object, then the airbases, the victory locations, the radar
@@ -109,7 +109,7 @@ constexpr uint32_t mp_queue = 0x216c;
 constexpr uint32_t mp_rewound_at = 0x20, mp_load_rewind = 5;
 // Where every object of a list keeps its id: after the list item's base.
 constexpr uint32_t id_at = IdList::item_base + 4;
-// The bytes of save_scenario, and those a load skips after them in a save
+// The bytes of saved_search_folder, and those a load skips after them in a save
 // before minor 4.
 constexpr uint32_t scenario_bytes = 0x100, old_scenario_slack = 8;
 constexpr int32_t first_minor_without_slack = 4;
@@ -308,8 +308,8 @@ uint32_t civ3::save::serialize_game_data(rc::Cpu& c, gaddr<uint8_t> at, bool wri
 			return 0;
 	}
 	{
-		const uint32_t from = write ? globals::save_scenario : r.here();
-		const uint32_t to = write ? r.here() : globals::save_scenario;
+		const uint32_t from = write ? globals::saved_search_folder : r.here();
+		const uint32_t to = write ? r.here() : globals::saved_search_folder;
 		copy_forward(c, to, from, scenario_bytes);
 		r.total += scenario_bytes;
 		if (!write) {

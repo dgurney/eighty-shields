@@ -647,7 +647,7 @@ uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player) 
 		Field<uint8_t>(c.mem, globals::battle_animating) = 1;
 		v.unknown_1dc() = 1;
 		v.animation().direction() = static_cast<int32_t>(method_at(
-			c, depth, civ3_map_direction, globals::map_directions, {u32(minus(u.x(), v.x())), u32(minus(u.y(), v.y()))}));
+			c, depth, civ3_map_direction, globals::unit_art, {u32(minus(u.x(), v.x())), u32(minus(u.y(), v.y()))}));
 		method_at(c, depth, civ3_animator_play_unit, globals::tile_effects, {v.addr, u32(kind), 0});
 		v.unknown_1dc() = 0;
 		Field<uint8_t>(c.mem, globals::battle_animating) = 0;
@@ -791,7 +791,7 @@ uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player) 
 			Field<uint8_t>(c.mem, globals::battle_animating) = 1;
 			v.unknown_1dc() = 1;
 			v.animation().direction() = static_cast<int32_t>(method_at(
-				c, depth, civ3_map_direction, globals::map_directions, {u32(minus(u.x(), v.x())), u32(minus(u.y(), v.y()))}));
+				c, depth, civ3_map_direction, globals::unit_art, {u32(minus(u.x(), v.x())), u32(minus(u.y(), v.y()))}));
 			method_at(c, depth, civ3_animator_play_unit, globals::tile_effects, {v.addr, kind_death, 0});
 			v.unknown_1dc() = 0;
 			Field<uint8_t>(c.mem, globals::battle_animating) = 0;
@@ -803,7 +803,7 @@ uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player) 
 		if (dying) {
 			const uint32_t now = import_at(c, depth, imports::timeGetTime);
 			const auto facing = static_cast<uint32_t>(method_at(
-				c, depth, civ3_map_direction, globals::map_directions,
+				c, depth, civ3_map_direction, globals::unit_art,
 				{u32(minus(dying.x(), u.x())), u32(minus(dying.y(), u.y()))}));
 			mp::queue_animation(c, dying.id(), kind_death, u.owner(), now, 2, u32(u.id()), facing);
 			nothing_captured = 0;
@@ -813,7 +813,7 @@ uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player) 
 				if (const City listed{c.mem, IdList(c, globals::city_list).object(city.id())})
 					Field<uint8_t>(c.mem, globals::mp_city_flags + u32(listed.id())) = 0;
 			}
-			const uint32_t facing = method_at(c, depth, civ3_map_direction, globals::map_directions,
+			const uint32_t facing = method_at(c, depth, civ3_map_direction, globals::unit_art,
 			                                  {u32(minus(x, u.x())), u32(minus(y, u.y()))});
 			method_at(c, depth, civ3_mp_send_capture, globals::mp_object, {u.addr, facing});
 			nothing_captured = 0;
