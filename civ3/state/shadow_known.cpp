@@ -72,13 +72,17 @@ constexpr FramePlace frame_places[] = {
 	 "the live field, so it is equal to the field in neither run"},
 	{0x00666224, 0x1c, 4, 0,
 	 "a name list's name (NameList, civ3/include/civ3/ui/name_list.h), the string the adds take, often on their "
-	 "callers' stacks: its only reader, the list's fill (0x0061b790), reads it as the add's string, so a stale one "
-	 "is read only through, as the stack's bytes, which the stack audit's poison runs cover (docs/re/stack.md, "
-	 "\"What the reads change\")"},
+	 "callers' stacks. Each of name_list_add's 25 calls in the exe sets it just before (0x004eb9c0's three and "
+	 "main_screen_l_key's a city's name, the hand-written callers their argument or a local), and its reader, the "
+	 "list's fill (0x0061b790, named only in the list's vtable), ran in the golden sessions only in the add "
+	 "(0x00401317, 0x0040151d). A fill elsewhere would read a stale one only through, as the stack's bytes, which "
+	 "the stack audit's poison runs cover (docs/re/stack.md, \"What the reads change\")"},
 	{0x006718a4, 0x1c, 4, 0,
-	 "a text list's key (the choice grid's names, civ3/ui/choice_grid.cpp), the add's argument: its only reader, "
-	 "the list's fill (text_list_fill_item), copies it into the item it fills during the add, and the grid's reset "
-	 "frees the items before the next adds"},
+	 "a text list's key (the choice grid's names, civ3/ui/choice_grid.cpp: only choice_grid_construct, 0x006142d0, "
+	 "names the vtable), the add's argument: its reader, the list's fill (text_list_fill_item), copies it into "
+	 "the item it fills; the add of an item (0x00401bf0), whose callers, the grid's add and popup_picture_set "
+	 "(0x00614dbb), set the key just before, is the fill's only caller in the golden sessions (0x00401dd7), and the "
+	 "grid's reset frees the items before the next adds"},
 	{0x00666408, 0x578, 4, 0,
 	 "a game popup's script text (Popup::script_text), its caller's text that popup_read_script keeps: nothing reads "
 	 "it (hand-written code only writes it, and the exe's recompiled readers of a field at 0x578 are of other "

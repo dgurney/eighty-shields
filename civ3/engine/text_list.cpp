@@ -12,9 +12,10 @@ CIV3_THISCALL(text_list_fill_item, 1) {
 	const civ3::TextListStaging list(c, c.ecx);
 	const civ3::TextListItem item(c, A(0));
 	item.key() = list.key().get();
-	// The key may be on the adder's stack: the choice grid's picture or name,
-	// which its drawing reads in the show of the popup that added it, and
-	// which its reset frees with the item before the next adds.
+	// The key may be on the adder's stack: the choice grid's picture or name
+	// (text lists are the grid's alone: only choice_grid_construct names
+	// their vtable), which its drawing reads in the show of the popup that
+	// added it, and which its reset frees with the item before the next adds.
 	civ3::frame_pointer_left(c, item.key().addr);
 	const uint32_t text = list.text();
 	if (!text) item.text() = 0;
