@@ -15,7 +15,9 @@
 //! report.rs counts them.
 //!
 //! Three tables are not functions: [globals] names game globals, with their
-//! address (and the size of a table, for the tester), and [imports] names the
+//! address (and the size of a table, for the tester), one name per thing
+//! (globals_of: overlaps only as a container's parts or a marked alias), and
+//! [imports] names the
 //! Win32 functions that hand-written code calls through the import table, by
 //! DLL. names() resolves both in the image, and header() writes them as the
 //! constants of `civ3::globals` and `civ3::imports`
@@ -273,7 +275,13 @@ pub fn parse_table(text: &str) -> Result<Table, String> {
     text.parse::<Table>().map_err(|e| e.to_string())
 }
 
-/// The `globals` of a table, checked: name -> (address, size).
+/// The `globals` of a table, checked: name -> (address, size). Two globals'
+/// bytes overlap only where one holds the other and says it is a container
+/// (`container = true`: a table or object whose parts are named too), or where
+/// both are at one address and one names the other as what it is the same
+/// bytes as, with why (`alias = { of = "<name>", why = "..." }`: a vtable or
+/// string the linker folded). A new overlap is an error: one thing with two
+/// names, or a size that runs into the next.
 fn globals_of(path: &str, table: &Table) -> Res<OrdMap<String, (i64, i64)>> {
     let mut out = OrdMap::new();
     let Some(spec) = table.get("globals") else {
@@ -282,6 +290,8 @@ fn globals_of(path: &str, table: &Table) -> Res<OrdMap<String, (i64, i64)>> {
     let Some(spec) = spec.as_table() else {
         bail!("{path}: [globals] is not a table")
     };
+    let mut containers: Vec<String> = Vec::new();
+    let mut aliases: OrdMap<String, String> = OrdMap::new();
     for (name, where_) in spec {
         let Some(w) = where_.as_table().filter(|_| is_c_name(name)) else {
             bail!("{path}: global {name} is not a C identifier with a table of its address");
@@ -289,7 +299,7 @@ fn globals_of(path: &str, table: &Table) -> Res<OrdMap<String, (i64, i64)>> {
         let mut unknown: Vec<&str> = w
             .keys()
             .map(|k| k.as_str())
-            .filter(|k| *k != "address" && *k != "size")
+            .filter(|k| !matches!(*k, "address" | "size" | "container" | "alias"))
             .collect();
         if !unknown.is_empty() {
             unknown.sort();
@@ -301,7 +311,8 @@ fn globals_of(path: &str, table: &Table) -> Res<OrdMap<String, (i64, i64)>> {
         if !w.contains_key("address") {
             bail!("{path}: global {name} has no address");
         }
-        for (key, a) in w {
+        for key in ["address", "size"] {
+            let Some(a) = w.get(key) else { continue };
             if !a.as_integer().is_some_and(|n| 0 < n && n < 1 << 32) {
                 let what = if key == "size" {
                     "a size"
@@ -314,6 +325,29 @@ fn globals_of(path: &str, table: &Table) -> Res<OrdMap<String, (i64, i64)>> {
                 );
             }
         }
+        match w.get("container") {
+            None => {}
+            Some(Value::Boolean(true)) => containers.push(name.clone()),
+            Some(v) => bail!(
+                "{path}: global {name} has container = {}, not true",
+                toml_text(v)
+            ),
+        }
+        if let Some(v) = w.get("alias") {
+            let of = v.as_table().and_then(|t| {
+                let ok = t.keys().all(|k| k == "of" || k == "why");
+                let of = t.get("of").and_then(|v| v.as_str());
+                let why = t.get("why").and_then(|v| v.as_str()).filter(|s| !s.is_empty());
+                (ok && why.is_some()).then_some(of).flatten()
+            });
+            let Some(of) = of else {
+                bail!(
+                    "{path}: global {name} has alias = {}, not {{ of = \"<global>\", why = \"<reason>\" }}",
+                    toml_text(v)
+                );
+            };
+            aliases.insert(name.clone(), of.to_string());
+        }
         out.insert(
             name.clone(),
             (
@@ -321,6 +355,36 @@ fn globals_of(path: &str, table: &Table) -> Res<OrdMap<String, (i64, i64)>> {
                 is_int(w.get("size")).unwrap_or(4),
             ),
         );
+    }
+    for (name, of) in aliases.iter() {
+        let Some(&(at, _)) = out.get(of) else {
+            bail!("{path}: global {name} is an alias of {of}, which [globals] does not list");
+        };
+        if Some(at) != out.get(name).map(|g| g.0) {
+            bail!("{path}: global {name} is an alias of {of}, which is at another address");
+        }
+    }
+    let mut by_address: Vec<(i64, i64, &String)> = out.iter().map(|(n, &(a, s))| (a, s, n)).collect();
+    by_address.sort();
+    for (i, &(a, s, n)) in by_address.iter().enumerate() {
+        for &(b, z, m) in &by_address[i + 1..] {
+            if b >= a + s {
+                break;
+            }
+            let holds = |outer: &String, oa: i64, os: i64, ia: i64, is: i64| {
+                containers.contains(outer) && oa <= ia && ia + is <= oa + os
+            };
+            let alias = a == b
+                && (aliases.get(n) == Some(m) || aliases.get(m) == Some(n));
+            if holds(n, a, s, b, z) || holds(m, b, z, a, s) || alias {
+                continue;
+            }
+            bail!(
+                "{path}: globals {n} ({a:#x}, {s:#x} bytes) and {m} ({b:#x}, {z:#x} bytes) overlap: \
+                 give one name to one thing, mark the one that holds the other container = true, \
+                 or the same bytes' second name alias = {{ of, why }}"
+            );
+        }
     }
     Ok(out)
 }

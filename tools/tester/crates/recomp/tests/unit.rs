@@ -2153,10 +2153,50 @@ mod overrides_list {
                 "[f]\naddress = 1\nrecompiled = true\nthread = {}\n".into(),
                 "unknown keys thread",
             ),
+            (
+                "[globals]\na = { address = 0x100 }\nb = { address = 0x100 }\n".into(),
+                "globals a .* and b .* overlap",
+            ),
+            (
+                "[globals]\na = { address = 0x100, size = 8 }\nb = { address = 0x104 }\n".into(),
+                "globals a .* and b .* overlap",
+            ),
+            (
+                "[globals]\na = { address = 0x100, size = 8, container = true }\nb = { address = 0x106 }\n".into(),
+                "globals a .* and b .* overlap",
+            ),
+            (
+                "[globals]\na = { address = 0x100, size = 8, container = 1 }\n".into(),
+                "global a has container = 1, not true",
+            ),
+            (
+                "[globals]\na = { address = 0x100 }\nb = { address = 0x100, alias = { of = \"a\" } }\n".into(),
+                "global b has alias = .*, not",
+            ),
+            (
+                "[globals]\na = { address = 0x104 }\nb = { address = 0x100, alias = { of = \"a\", why = \"x\" } }\n".into(),
+                "global b is an alias of a, which is at another address",
+            ),
+            (
+                "[globals]\nb = { address = 0x100, alias = { of = \"a\", why = \"x\" } }\n".into(),
+                "global b is an alias of a, which \\[globals\\] does not list",
+            ),
         ];
         for (text, error) in cases {
             assert_err(load(&text), error);
         }
+    }
+
+    /// Globals overlap only as a container's parts or as a marked alias.
+    #[test]
+    fn globals_overlap_allowed() {
+        let text = "[globals]\n\
+                    t = { address = 0x100, size = 0x10, container = true }\n\
+                    t_first = { address = 0x100 }\n\
+                    t_last = { address = 0x10c }\n\
+                    v = { address = 0x200 }\n\
+                    w = { address = 0x200, alias = { of = \"v\", why = \"folded\" } }\n";
+        load(text).unwrap();
     }
 }
 

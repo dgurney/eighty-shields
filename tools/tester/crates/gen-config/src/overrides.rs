@@ -129,7 +129,10 @@ fn globals_of(path: &str, table: &Table) -> Result<OrdMap<String, NamedGlobal>, 
         let (true, Value::Table(place)) = (is_identifier(name), place) else {
             return Err(format!("{path}: global {name} is not a C identifier with a table of its address"));
         };
-        let mut unknown: Vec<&str> = place.items.iter().map(|(k, _)| k.as_str()).filter(|k| !matches!(*k, "address" | "size")).collect();
+        // `container` and `alias` say how a global may overlap another, which
+        // the recompiler checks (crates/recomp/src/overrides.rs, globals_of).
+        let mut unknown: Vec<&str> =
+            place.items.iter().map(|(k, _)| k.as_str()).filter(|k| !matches!(*k, "address" | "size" | "container" | "alias")).collect();
         if !unknown.is_empty() {
             unknown.sort_unstable();
             return Err(format!("{path}: global {name} has unknown keys {}", unknown.join(", ")));
@@ -137,7 +140,7 @@ fn globals_of(path: &str, table: &Table) -> Result<OrdMap<String, NamedGlobal>, 
         if place.get("address").is_none() {
             return Err(format!("{path}: global {name} has no address"));
         }
-        for (key, a) in &place.items {
+        for (key, a) in place.items.iter().filter(|(k, _)| k == "address" || k == "size") {
             if !matches!(a, Value::Int(v) if 0 < *v && *v < 1 << 32) {
                 let what = if key == "size" { "a size" } else { "an address" };
                 return Err(format!("{path}: global {name} has {key} = {}, not {what}", value_text(a)));

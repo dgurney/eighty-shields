@@ -316,7 +316,10 @@ reads and writes them in guest memory like any other address:
 const uint32_t s = rc::rd32(c.mem, civ3::globals::multiplayer_state);
 ```
 
-The recompiler refuses a global outside the image's data.
+The recompiler refuses a global outside the image's data, and two whose
+bytes overlap: one thing has one name. A global whose parts are named too
+says so (`container = true`), and a second name for the same bytes, a vtable
+or string the linker folded, names the first and why (`alias = { of, why }`).
 
 Callbacks, function tables and virtual calls hold guest addresses, which
 `civ3::call_indirect(c, target, {args}, ret)` calls as the original's `call
