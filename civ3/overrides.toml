@@ -1551,6 +1551,10 @@ telepad_popup_choices = { address = 0x00ca2708 }
 str_select_telepad = { address = 0x0072f0c0, size = 15 }
 teleport_x = { address = 0x00ca3958 }
 teleport_y = { address = 0x00ca3954 }
+# The game popup of a stealth attack's choice of target, which
+# unit_choose_stealth_target shows (0x005b6c75), made and destroyed at
+# startup and exit (0x005b67a0, 0x005b67c0).
+stealth_target_popup = { address = 0x00ca3970 }
 # The moves' (civ3/game/unit_move.cpp): the
 # texts of a war refused and declared, of a barbarian tribe's first attack,
 # of a stealth attack's target (a debug message), of colonies taken and of
