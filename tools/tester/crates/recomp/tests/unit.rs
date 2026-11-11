@@ -2187,6 +2187,36 @@ mod overrides_list {
         }
     }
 
+    /// A container that gives its layout ties each global it holds to the
+    /// field its name gives, which the generated checks then test.
+    #[test]
+    fn globals_tie_to_layout_fields() {
+        let ties = |text: &str| {
+            let (_dir, path) = write_toml(&with_levels(text));
+            overrides::ties(&path)
+        };
+        let text = "[globals]\n\
+                    t = { address = 0x100, size = 0x10, container = { type = \"civ3::TLayout\", header = \"t.h\", prefix = \"t_\" } }\n\
+                    t_count = { address = 0x104 }\n\
+                    u = { address = 0x200, size = 8, container = true }\n\
+                    u_first = { address = 0x200 }\n";
+        let (tied, headers) = ties(text).unwrap();
+        assert_eq!(headers, vec!["t.h".to_string()]);
+        assert_eq!(tied.len(), 1);
+        assert_eq!((tied[0].field.as_str(), tied[0].offset, tied[0].size), ("count", 4, 4));
+        let header = overrides::ties_header(&tied, &headers, "test");
+        assert!(header.contains("static_assert(offsetof(civ3::TLayout, count) == 0x4"));
+        assert!(header.contains("static_assert(sizeof(std::declval<civ3::TLayout&>().count) == 0x4"));
+        assert_err(
+            ties("[globals]\nt = { address = 0x100, size = 0x10, container = { type = \"T\", header = \"t.h\", prefix = \"t_\" } }\ncount = { address = 0x104 }\n"),
+            "global count is in t, whose parts' names start with 't_'",
+        );
+        assert_err(
+            load("[globals]\nt = { address = 0x100, size = 0x10, container = { type = \"T\" } }\n"),
+            "global t has container = .*, not true or",
+        );
+    }
+
     /// Globals overlap only as a container's parts or as a marked alias.
     #[test]
     fn globals_overlap_allowed() {

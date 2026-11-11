@@ -409,6 +409,7 @@ fn layout_of(t: &Table) -> Option<Layout> {
 /// A named global that is a field of the container that holds it, where the
 /// container gives its layout: the global's name is the container's prefix
 /// and the field's, at the field's offset and of its size.
+#[derive(Debug)]
 pub struct Tie {
     pub global: String,
     pub container: String,

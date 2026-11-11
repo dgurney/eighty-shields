@@ -320,6 +320,13 @@ The recompiler refuses a global outside the image's data, and two whose
 bytes overlap: one thing has one name. A global whose parts are named too
 says so (`container = true`), and a second name for the same bytes, a vtable
 or string the linker folded, names the first and why (`alias = { of, why }`).
+A container whose C++ layout is known gives it (`container = { type, header,
+prefix }`): each global it holds is then the field its name gives (after the
+prefix), and the recompiler writes a `static_assert` of that field's offset and
+size for each (`civ3_layout_ties.h`, which `civ3/engine/layout_ties.cpp`
+compiles), so a global and a field of other names, offsets or sizes stop the
+build. A container of no layout (a table, an array of objects, `ui_defaults`,
+whose cells `window_state` names from their globals) is not checked so.
 
 Callbacks, function tables and virtual calls hold guest addresses, which
 `civ3::call_indirect(c, target, {args}, ret)` calls as the original's `call
