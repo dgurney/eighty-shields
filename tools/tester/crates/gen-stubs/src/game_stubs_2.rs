@@ -31,7 +31,7 @@ fn game_stubs_2_0(t: &mut Tables) {
     t.game("player_city_for_message", g(2, cat(&[&RESULT, &l(&["test al, 1", "mov eax, 0", "jnz 5f"]),
         &world_object(NEAREST_CITY), &l(&["5:", "ret 8"])])).this().game());
     // And the popup's destructor's, which it inlines.
-    t.game("popup_base_destruct", g(0, rl(&["ret"])).this().game());
+    t.game("popup_reset", g(0, rl(&["ret"])).this().game());
     // as pcx.rs's
     t.game("table_destruct", g(0, l(&["ret"])).this().game());
     t.game("popup_1674_destruct", g(0, rl(&["ret"])).this().game());

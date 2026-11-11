@@ -389,7 +389,7 @@ uint32_t destruct_popup(rc::Cpu& c, uint32_t popup) {
 	const Form form(c, popup);
 	form.window().vtable() = civ3::globals::popup_base_vtable;
 	form.surface().vtable() = civ3::globals::popup_part_base_vtable;
-	civ3::direct<ui::popup_base_destruct>(c, civ3::Popup(c, popup));
+	civ3::direct<ui::popup_reset>(c, civ3::Popup(c, popup));
 	civ3::call_method(c, civ3_table_destruct, popup + civ3::Popup::table_at);
 	const uint32_t choices = popup + civ3::Popup::choices_at;
 	civ3::call_method(c, civ3_popup_1674_destruct, choices + 0x20c);

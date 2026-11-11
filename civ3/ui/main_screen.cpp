@@ -80,7 +80,7 @@ CIV3_HAND_WRITTEN(prefs_write_int);
 CIV3_HAND_WRITTEN(unit_has_ability);
 CIV3_HAND_WRITTEN(player_count_wonders_with_small_flag);
 CIV3_RECOMPILED(main_screen_l_key);
-CIV3_RECOMPILED(map_m_key);
+CIV3_RECOMPILED(game_menu_show);
 CIV3_RECOMPILED(main_screen_m_key);
 CIV3_RECOMPILED(main_screen_n_key);
 CIV3_RECOMPILED(p_key_toggle);
@@ -1638,7 +1638,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 	}
 	case 'L': method_at(c, depth, civ3_main_screen_l_key, self.addr); return 1;
 	case 'm':
-		if (ctrl) method_at(c, depth, civ3_map_m_key, globals::map_m_object);
+		if (ctrl) method_at(c, depth, civ3_game_menu_show, globals::game_menu);
 		else if (cur) issue(0x20000020);
 		return 1;
 	case 'M':

@@ -74,7 +74,7 @@ CIV3_THISCALL(progress_window_reset, 0) {
 	uint8_t b;
 	uint32_t k = 0;
 	do {
-		b = rc::rd8(c.mem, civ3::globals::progress_default_label + k);
+		b = rc::rd8(c.mem, civ3::globals::ansi_empty + k);
 		rc::wr8(c.mem, self + label_at + k++, b);
 	} while (b);
 	for (uint32_t at : {scale_at, unknown_5fc, done_at, bar_color_at, bar_end_at, text_color_at, steps_at})

@@ -171,7 +171,7 @@ pub const GAME_JOIN_AT: i64 = DATA + 0xEC;
 // runs as its code), which the stub of the popup's constructor makes the arena of its
 // lists, so that giving it back changes nothing.
 pub const POPUP_PARTS: [&str; 20] = [
-    "popup_destruct", "popup_base_destruct", "table_destruct", "popup_1468_destruct", "popup_1674_destruct",
+    "popup_destruct", "popup_reset", "table_destruct", "popup_1468_destruct", "popup_1674_destruct",
     "popup_1bec_destruct", "popup_part_destruct", "name_list_clear", "name_list_base_destruct",
     "arena_list_destruct", "sprite_release", "button_destruct", "button_destruct_members",
     "button_base_destruct", "arena_destruct", "popup_1670_destruct", "popup_15e8_destruct",

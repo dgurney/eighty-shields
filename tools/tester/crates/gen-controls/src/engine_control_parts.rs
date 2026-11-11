@@ -325,7 +325,7 @@ fn popup(cx: &mut Cx, edge: Option<usize>, slots: Slots) -> R<i64> {
     pack_into("<i", &mut data, 0x166C, &[cx.rng.choice(&[-1, 1, 2, 4, 8])]);
     pack_into("<I", &mut data, 0x1468 + 0x128, &[cx.rng.randrange_to(2)]);
     pack_into("<I", &mut data, 0x146C, &[cx.places["popup_choices_vbtable"]]);
-    pack_into("<I", &mut data, 0x14EC, &[cx.places["popup_check_vbtable"]]);
+    pack_into("<I", &mut data, 0x14EC, &[cx.places["popup_choices_check_vbtable"]]);
     let t = table(cx, &[(0x124, "thiscall0")])?;
     pack_into("<I", &mut data, 0x1674, &[t]);
     pack_into("<I", &mut data, 0x1F80, &[cx.rng.choice(&[0, 0x400, 0x1, 0x401, 0x4000, 0x2000000])]);
@@ -365,7 +365,7 @@ fn grid(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let obj = choices + GRID_AT;
     let size = (0x880 - GRID_AT) as usize;
     let mut data = vec![0u8; size];
-    pack_into("<I", &mut data, 0, &[cx.places["choice_grid_choices_vbtable"]]);
+    pack_into("<I", &mut data, 0, &[cx.places["popup_choices_grid_vbtable"]]);
     // The frame's colour, of the default that the startup sets (ui_styles_init, 0x0054d34a: 128, 128,
     // 0 by jgl's pixel format, 555 or 565).
     let framed = cx.rng.randrange_to(2);
@@ -536,9 +536,9 @@ fn popup_full(cx: &mut Cx, edge: Option<usize>, slots: Slots) -> R<i64> {
     let form = choices + 0x20C;
     // The members' vbtables, which lead to the shared form and list part.
     cx.st.write(choices, &words(&[cx.places["popup_1468_vtable"], cx.places["popup_choices_vbtable"]]));
-    cx.st.write(choices + 0x60, &d(cx.places["popup_14c8_vbtable"]));
-    cx.st.write(choices + 0x84, &d(cx.places["popup_check_vbtable"]));
-    cx.st.write(choices + 0x17C, &d(cx.places["text_field_vbtable"]));
+    cx.st.write(choices + 0x60, &d(cx.places["popup_choices_radio_vbtable"]));
+    cx.st.write(choices + 0x84, &d(cx.places["popup_choices_check_vbtable"]));
+    cx.st.write(choices + 0x17C, &d(cx.places["popup_choices_field_vbtable"]));
     // The text field's ten buttons and texts (0x0061f460's).
     for k in 0..10 {
         let (mut made, mut text) = (0, 0);
@@ -554,7 +554,7 @@ fn popup_full(cx: &mut Cx, edge: Option<usize>, slots: Slots) -> R<i64> {
     }
     // The grid: its vbtable, its names (empty or a few), its regions.
     let grid_at = choices + GRID_AT;
-    cx.st.write(grid_at, &d(cx.places["choice_grid_choices_vbtable"]));
+    cx.st.write(grid_at, &d(cx.places["popup_choices_grid_vbtable"]));
     let table_at = regions(cx, None, Regions::Plain)?;
     let bytes = read(cx, table_at, 0x60);
     cx.st.write(grid_at + 0x10, &bytes);

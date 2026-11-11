@@ -444,7 +444,8 @@ int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached_arg) {
 		                                                            globals::players + u32(p.id()) * player_size, {0}));
 		if (chosen == tech_count(c) || chosen == -1) {
 			push_back(c, p, tech_count(c));
-			Field<int32_t>(c.mem, globals::research_screen_state) = 0;
+			// The first text parameter's list, which the choice's popup may name, dropped.
+			Field<int32_t>(c.mem, globals::text_param_lists) = 0;
 		} else {
 			// A line of the list: the tech's name and its turns.
 			const auto line = [&](int32_t t) {
@@ -532,7 +533,8 @@ int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached_arg) {
 				}
 			} while (t == -1);
 			set_goal(c, p, t);
-			Field<int32_t>(c.mem, globals::research_screen_state) = 0;
+			// The first text parameter's list, which the choice's popup may name, dropped.
+			Field<int32_t>(c.mem, globals::text_param_lists) = 0;
 		}
 	} else {
 		drop_spent_goals(c, p);

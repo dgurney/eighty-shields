@@ -648,9 +648,6 @@ era_splash = { address = 0x00a40820 }
 # The diplomacy form's byte that it is open (the form's 0xea7), which
 # keeps the person's research and era popups away meanwhile.
 diplomacy_form_open = { address = 0x00a360a7, size = 1 }
-# Set to 0 once a person has chosen a research [guess: the Science
-# Advisor's state].
-research_screen_state = { address = 0x00cc3658 }
 # The techs' pictures (tech_picture's object), and the advisors' screens
 # (advisors_open's).
 tech_pictures = { address = 0x00c91cf0 }
@@ -1161,7 +1158,9 @@ str_windows_file_box = { address = 0x0072d904, size = 15 }
 str_loadgame = { address = 0x0072d934, size = 9 }
 str_map_zoom = { address = 0x00728940, size = 8 }
 map_zoomed = { address = 0x009c7340, size = 1 }
-map_m_object = { address = 0x00b42a30 }
+# The game menu (GMENU_MAIN), a popup of its own class that the main
+# interface's menu button and Ctrl-M show (game_menu_show).
+game_menu = { address = 0x00b42a30 }
 p_key_object = { address = 0x00c728c8 }
 unknown_00a7543c = { address = 0x00a52c44 }
 unknown_009ea07c = { address = 0x009c787c }
@@ -1229,11 +1228,8 @@ popup_choices_left = { address = 0x00cade9c }
 popup_ok_label = { address = 0x00cadf50 }
 popup_cancel_label = { address = 0x00cadf54 }
 popup_choices_vbtable = { address = 0x00671a9c, size = 0xc }
-popup_check_vbtable = { address = 0x00671a84, size = 0xc }
-popup_14c8_vbtable = { address = 0x00671a90, size = 0xc }
 # The popup whose picture is being drawn (popup_draw_text), or null.
 popup_drawing = { address = 0x00cadea0 }
-text_field_vbtable = { address = 0x00671a6c, size = 0xc }
 # The text field group's vbtable and vtables, and the word its +0x84
 # starts as (civ3/ui/text_field_group.cpp).
 text_field_group_vbtable = { address = 0x00671f80, size = 0xc }
@@ -1246,7 +1242,6 @@ text_field_group_default_84 = { address = 0x00cc37b8, size = 4 }
 edit_field_vtable = { address = 0x00667188, size = 0x128 }
 edit_field_surface_vtable = { address = 0x00667170 }
 choice_grid_vbtable = { address = 0x006718b4, size = 0xc }
-choice_grid_choices_vbtable = { address = 0x00671a78, size = 0xc }
 choice_grid_names_vbtable = { address = 0x006718ac, size = 8 }
 choice_grid_form_vtable = { address = 0x00671730, size = 0x130 }
 choice_grid_surface_vtable = { address = 0x0067171c }
@@ -2427,7 +2422,6 @@ text_palette = { address = 0x00caae74 }
 static_palette = { address = 0x00b42938, size = 0x58 }
 progress_window_vtable = { address = 0x006724f8, size = 0x13c }
 progress_window_surface_vtable = { address = 0x006724e0 }
-progress_default_label = { address = 0x0074a808, size = 0x80 }
 str_percent_format = { address = 0x00730a4c, size = 5 }
 pcx_magic16 = { address = 0x00738f34, size = 27 }
 pcx_magic8 = { address = 0x00738f18, size = 27 }
@@ -2667,7 +2661,7 @@ text_param_saved_gender = { address = 0x00cadff0 }
 text_param_saved_plural = { address = 0x00cadff4 }
 text_param_saved_strings = { address = 0x00caeb10, size = 0xa000 }
 text_param_saved_genders = { address = 0x00caeae8, size = 0x28 }
-text_param_saved_numbers = { address = 0x00cae020, size = 0x50 }
+text_param_saved_numbers = { address = 0x00cae020, size = 0x28 }
 text_param_saved_plurals = { address = 0x00cc2b88, size = 0x28 }
 text_param_saved_choices = { address = 0x00cc2b38, size = 0x50 }
 text_param_saved_links = { address = 0x00cae048, size = 0xa50 }
@@ -5678,7 +5672,7 @@ recompiled = true
 address = 0x004ecbd0
 recompiled = true
 
-[map_m_key]
+[game_menu_show]
 address = 0x0056c7f0
 recompiled = true
 
@@ -13473,8 +13467,8 @@ level = "native"
 # 0x004f621d, and startup_init at the start, 0x00550787): save_game_dialog's
 # (Ctrl+S and mp_key_down's, which main_screen_key_down takes only off the
 # main menu, after its main_menu_shown block, civ3/ui/main_screen.cpp; the
-# PBEM turn's end, 0x004f5e93; map_m_key, 0x0056c955) and the network
-# save's (0x00473040, from mp_key_down and map_m_key). The Load command's
+# PBEM turn's end, 0x004f5e93; game_menu_show, 0x0056c955) and the network
+# save's (0x00473040, from mp_key_down and game_menu_show). The Load command's
 # cursor_handle is 0 or a cursor's handle: no instruction writes it by its
 # address (its ten references are SetCursor's argument), so what sets it is
 # not known, and the sessions had both (0 at 56 of their 57 calls, a handle
@@ -17634,7 +17628,7 @@ level = "readable"
 address = 0x00401bf0
 recompiled = true
 
-[popup_base_destruct]
+[popup_reset]
 address = 0x0060fdf0
 args = ["ecx=control-popup-full"]
 globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "one-of:0x80004200,0x80008400", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image", popup_owner = "pointer-or-null:4", jgl = "object:jgl_width@0xa8" }
@@ -19258,38 +19252,38 @@ level = "readable"
 [progress_window_construct]
 address = 0x0062c980
 args = ["ecx=buffer:0x628"]
-globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", progress_window_vtable = "vtable:thiscall0@0x124,thiscall1@0x138", progress_window_surface_vtable = "image", progress_default_label = "image", str_percent_format = "image", jgl = "only-of:0", default_font = "only-of:0" }
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", progress_window_vtable = "vtable:thiscall0@0x124,thiscall1@0x138", progress_window_surface_vtable = "image", ansi_empty = "image", str_percent_format = "image", jgl = "only-of:0", default_font = "only-of:0" }
 level = "readable"
 
 [progress_window_reset]
 address = 0x0062ca10
 args = ["ecx=progress-window"]
-globals = { progress_window_vtable = "vtable:thiscall0@0x124,thiscall1@0x138", progress_window_surface_vtable = "image", progress_default_label = "image", str_percent_format = "image", jgl = "drawing-jgl", default_font = "engine-font" }
+globals = { progress_window_vtable = "vtable:thiscall0@0x124,thiscall1@0x138", progress_window_surface_vtable = "image", ansi_empty = "image", str_percent_format = "image", jgl = "drawing-jgl", default_font = "engine-font" }
 returns = "none"
 level = "readable"
 
 [progress_window_open]
 address = 0x0062ca60
 args = ["ecx=progress-window", "pointer:0x274", "pointer:0x274", "span:5,49", "engine-font"]
-globals = { progress_window_vtable = "vtable:thiscall0@0x124,thiscall1@0x138", progress_window_surface_vtable = "image", progress_default_label = "image", str_percent_format = "image", jgl = "drawing-jgl", default_font = "engine-font" }
+globals = { progress_window_vtable = "vtable:thiscall0@0x124,thiscall1@0x138", progress_window_surface_vtable = "image", ansi_empty = "image", str_percent_format = "image", jgl = "drawing-jgl", default_font = "engine-font" }
 level = "readable"
 
 [progress_window_draw_frame]
 address = 0x0062cde0
 args = ["ecx=progress-window", "only-of:-1,0"]
-globals = { progress_window_vtable = "vtable:thiscall0@0x124,thiscall1@0x138", progress_window_surface_vtable = "image", progress_default_label = "image", str_percent_format = "image", jgl = "drawing-jgl", default_font = "engine-font" }
+globals = { progress_window_vtable = "vtable:thiscall0@0x124,thiscall1@0x138", progress_window_surface_vtable = "image", ansi_empty = "image", str_percent_format = "image", jgl = "drawing-jgl", default_font = "engine-font" }
 level = "readable"
 
 [progress_window_delete]
 address = 0x0062c9f0
 args = ["ecx=progress-window", "only-of:1"]
-globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", progress_window_vtable = "vtable:thiscall0@0x124,thiscall1@0x138", progress_window_surface_vtable = "image", progress_default_label = "image", str_percent_format = "image", jgl = "drawing-jgl", default_font = "engine-font" }
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", progress_window_vtable = "vtable:thiscall0@0x124,thiscall1@0x138", progress_window_surface_vtable = "image", ansi_empty = "image", str_percent_format = "image", jgl = "drawing-jgl", default_font = "engine-font" }
 level = "readable"
 
 [progress_window_surface_delete]
 address = 0x0062cdf0
 args = ["ecx=progress-window-surface", "only-of:1"]
-globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", progress_window_vtable = "vtable:thiscall0@0x124,thiscall1@0x138", progress_window_surface_vtable = "image", progress_default_label = "image", str_percent_format = "image", jgl = "drawing-jgl", default_font = "engine-font" }
+globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", progress_window_vtable = "vtable:thiscall0@0x124,thiscall1@0x138", progress_window_surface_vtable = "image", ansi_empty = "image", str_percent_format = "image", jgl = "drawing-jgl", default_font = "engine-font" }
 level = "readable"
 
 # step(steps, label) from the message log's progress (0x00558700, a tail
@@ -19297,14 +19291,14 @@ level = "readable"
 [progress_window_step]
 address = 0x0062cb10
 args = ["ecx=progress-window", "only-of:0,1", "string-or-null"]
-globals = { progress_window_vtable = "vtable:thiscall0@0x124,thiscall1@0x138", progress_window_surface_vtable = "image", progress_default_label = "image", str_percent_format = "image", default_font = "engine-font", jgl = "progress-jgl", engine_pump_mask = "only-of:0" }
+globals = { progress_window_vtable = "vtable:thiscall0@0x124,thiscall1@0x138", progress_window_surface_vtable = "image", ansi_empty = "image", str_percent_format = "image", default_font = "engine-font", jgl = "progress-jgl", engine_pump_mask = "only-of:0" }
 level = "readable"
 
 # Its slot 0x58, the paint.
 [progress_window_paint]
 address = 0x0062cba0
 args = ["ecx=progress-window-painted"]
-globals = { progress_window_vtable = "vtable:thiscall0@0x124,thiscall1@0x138", progress_window_surface_vtable = "image", progress_default_label = "image", str_percent_format = "image", default_font = "engine-font", jgl = "window-jgl", window_debug_outline = "only-of:0" }
+globals = { progress_window_vtable = "vtable:thiscall0@0x124,thiscall1@0x138", progress_window_surface_vtable = "image", ansi_empty = "image", str_percent_format = "image", default_font = "engine-font", jgl = "window-jgl", window_debug_outline = "only-of:0" }
 level = "readable"
 
 [surface_wrap_text]

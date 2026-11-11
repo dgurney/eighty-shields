@@ -26,7 +26,7 @@ CIV3_RECOMPILED(name_list_clear);
 CIV3_RECOMPILED(popup_choices_set_arena);
 CIV3_RECOMPILED(popup_choices_set_allocation);
 CIV3_HAND_WRITTEN(region_map_reset);
-CIV3_HAND_WRITTEN(popup_base_destruct);
+CIV3_HAND_WRITTEN(popup_reset);
 
 namespace civ3::ui {
 namespace {
@@ -133,7 +133,7 @@ void delete_text(rc::Cpu& c, Ptr<Field<int8_t>> text) {
 // texts freed, its members and lists emptied, its buttons and place reset
 // and its look and owner the defaults'. A popup whose byte 0x574 is set
 // keeps its sprite and its look.
-void popup_base_destruct(rc::Cpu& c, Popup self) {
+void popup_reset(rc::Cpu& c, Popup self) {
 	call_virtual(c, self.addr, slot_reset);
 	self.style() = rd32(c, globals::popup_style);
 	self.choices_hook() = rd32(c, globals::popup_choices_hook);
@@ -225,7 +225,7 @@ void popup_base_destruct(rc::Cpu& c, Popup self) {
 // flag 0x40000): 0, or 4 if the arena cannot have them. Every caller
 // passes 0 bytes. Without the flag 0x100000 it is not shown in its owner.
 uint32_t popup_clear_choices(rc::Cpu& c, Popup self, uint32_t flags, int32_t bytes) {
-	direct<popup_base_destruct>(c, self);
+	direct<popup_reset>(c, self);
 	if (!(flags & Popup::in_owner)) self.owner() = 0;
 	const uint32_t kind = flags & 1 ? 1 : flags & 2 ? 2 : flags & 4 ? 4 : 0x10;
 	rc::wr32(c.mem, self.addr + choices_kind_at, kind);
@@ -264,5 +264,5 @@ uint32_t popup_clear_choices(rc::Cpu& c, Popup self, uint32_t flags, int32_t byt
 
 } // namespace civ3::ui
 
-CIV3_ADAPTER(popup_base_destruct, civ3::ui::popup_base_destruct);
+CIV3_ADAPTER(popup_reset, civ3::ui::popup_reset);
 CIV3_ADAPTER(popup_clear_choices, civ3::ui::popup_clear_choices);

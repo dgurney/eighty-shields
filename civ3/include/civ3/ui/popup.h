@@ -315,7 +315,7 @@ int32_t popup_begin_showing(rc::Cpu& c, GamePopup self);
 // (civ3/ui/popup_reset.cpp), and the start of its filling: the reset, its
 // flags, its choices' kind and their arena of `bytes`; 0, or 4 if the
 // arena cannot have them.
-void popup_base_destruct(rc::Cpu& c, Popup self);
+void popup_reset(rc::Cpu& c, Popup self);
 uint32_t popup_clear_choices(rc::Cpu& c, Popup self, uint32_t flags, int32_t bytes);
 
 // The popup's slots ready (0x184) and place (0x58), which popup_show calls
@@ -344,7 +344,7 @@ CIV3_NATIVE(thiscall, civ3::ui::popup_add_choice, popup_add_choice);
 CIV3_NATIVE(thiscall, civ3::ui::popup_construct, popup_construct);
 CIV3_NATIVE(thiscall, civ3::ui::popup_show, popup_show);
 CIV3_NATIVE(thiscall, civ3::ui::popup_begin_showing, popup_begin_showing);
-CIV3_NATIVE(thiscall, civ3::ui::popup_base_destruct, popup_base_destruct);
+CIV3_NATIVE(thiscall, civ3::ui::popup_reset, popup_reset);
 CIV3_NATIVE(thiscall, civ3::ui::popup_clear_choices, popup_clear_choices);
 CIV3_NATIVE(thiscall, civ3::ui::popup_prepare, popup_prepare);
 CIV3_NATIVE(thiscall, civ3::ui::popup_draw_text, popup_draw_text);

@@ -1661,7 +1661,7 @@ popup_answer = { frame = [], registers = [] }
 popup_answer_running = { frame = [], registers = [] }
 popup_background_surface_destroy = { frame = [], registers = [] }
 popup_background_surface_initialize = { frame = [], registers = [] }
-popup_base_destruct = { frame = [], registers = [] }
+popup_reset = { frame = [], registers = [] }
 popup_begin_showing = { frame = [], registers = [] }
 popup_border_bottom_destroy = { frame = [], registers = [] }
 popup_border_bottom_initialize = { frame = [], registers = [] }

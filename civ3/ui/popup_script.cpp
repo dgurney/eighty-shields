@@ -6,7 +6,7 @@
 #include "civ3/override.h"
 #include "civ3/ui/popup.h"
 
-CIV3_HAND_WRITTEN(popup_base_destruct);
+CIV3_HAND_WRITTEN(popup_reset);
 CIV3_HAND_WRITTEN(popup_clear_choices);
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_RECOMPILED(text_field_group_set_label);
@@ -95,7 +95,7 @@ uint32_t popup_read_script(rc::Cpu& c, Popup self, uint32_t path, uint32_t key, 
 	bool in_text = true, numbered = false;
 	int32_t next_id = 0;
 	const bool kept = flags & flag_kept;
-	if (!kept) direct_at<popup_base_destruct>(c, depth, self);
+	if (!kept) direct_at<popup_reset>(c, depth, self);
 	rc::wr32(c.mem, self.addr + choices_kind_at, flags & 1 ? 1 : flags & 2 ? 2 : flags & 4 ? 4 : 0x10);
 	if (!kept) {
 		if (const uint32_t error = direct_at<popup_clear_choices>(c, depth, self, flags, 0)) return error;

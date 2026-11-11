@@ -5,7 +5,7 @@
 
 CIV3_HAND_WRITTEN(popup_construct);
 CIV3_RECOMPILED(popup_part_construct);
-CIV3_HAND_WRITTEN(popup_base_destruct);
+CIV3_HAND_WRITTEN(popup_reset);
 CIV3_RECOMPILED(popup_destruct);
 CIV3_RECOMPILED(table_destruct);
 CIV3_RECOMPILED(sprite_release);
@@ -32,7 +32,7 @@ void destruct_game_popup_start(rc::Cpu& c, uint32_t depth, GamePopup self) {
 	const Form form = Popup(c, self.addr).form();
 	form.window().vtable() = globals::popup_base_vtable;
 	form.surface().vtable() = globals::popup_part_base_vtable;
-	method_at(c, depth, civ3_popup_base_destruct, self.addr);
+	method_at(c, depth, civ3_popup_reset, self.addr);
 	method_at(c, depth, civ3_table_destruct, self.addr + Popup::table_at);
 }
 

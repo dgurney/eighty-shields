@@ -30,7 +30,7 @@ CIV3_RECOMPILED(palace_view_show);
 CIV3_RECOMPILED(victory_status_show);
 CIV3_RECOMPILED(spaceship_screen_update);
 CIV3_RECOMPILED(game_start_single);
-CIV3_RECOMPILED(map_m_key);
+CIV3_RECOMPILED(game_menu_show);
 CIV3_RECOMPILED(civilopedia_open);
 CIV3_HAND_WRITTEN(window_open);
 CIV3_RECOMPILED(advisors_refresh);
@@ -150,7 +150,7 @@ void main_gui_button_press(rc::Cpu& c, MainGui self, int32_t button) {
 	case 4: call_method(c, civ3_victory_status_show, globals::victory_status); return;
 	case 5: call_method(c, civ3_spaceship_screen_update, globals::spaceship_screen, {0}); return;
 	case 6: call_method(c, civ3_game_start_single, self.addr); return;
-	case 7: call_method(c, civ3_map_m_key, globals::map_m_object); return;
+	case 7: call_method(c, civ3_game_menu_show, globals::game_menu); return;
 	case 8: call_method(c, civ3_civilopedia_open, globals::civilopedia, {globals::str_menu_main, 1}); return;
 	case 9: {
 		// The advisors, modal; a key they ended with is posted to the
