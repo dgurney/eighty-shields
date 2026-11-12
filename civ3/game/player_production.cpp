@@ -350,8 +350,8 @@ void do_production_phase(rc::Cpu& c, Player p) {
 	if (!(multiplayer(c) && Field<int32_t>(c.mem, globals::mp_game_type) == game_type_2))
 		direct_at<players::update_cities_and_units>(c, depth, p);
 	if (p.government() == the_scenario(c).transition_government()) {
-		if (p.unknown_9c() > 0) p.unknown_9c() = p.unknown_9c() - 1;
-		if (p.unknown_9c() == 0) direct_at<players::choose_government>(c, depth, p);
+		if (p.anarchy_turns() > 0) p.anarchy_turns() = p.anarchy_turns() - 1;
+		if (p.anarchy_turns() == 0) direct_at<players::choose_government>(c, depth, p);
 	} else if (government(c, p.government()).war_weariness() == war_weariness_revolts &&
 	           direct_at<players::war_weariness>(c, depth, p) > revolt_weariness) {
 		direct_at<players::start_revolution>(c, depth, p);

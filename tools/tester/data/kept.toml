@@ -1068,6 +1068,8 @@ diplomacy_sounds_initialize = { frame = [], registers = [] }
 diplomat_can_act = { frame = [], registers = [] }
 direct_draw_release_clipper = { frame = [], registers = [] }
 direct_draw_shutdown = { frame = [], registers = [] }
+domestic_advisor_advice = { frame = [], registers = [] }
+domestic_advisor_city_advice = { frame = [], registers = [] }
 domestic_advisor_column_tip = { frame = [], registers = [] }
 domestic_advisor_command = { frame = [], registers = [] }
 domestic_advisor_construct = { frame = [], registers = [] }
@@ -1080,6 +1082,7 @@ domestic_advisor_draw_icons = { frame = [], registers = [] }
 domestic_advisor_draw_income = { frame = [], registers = [] }
 domestic_advisor_draw_sliders = { frame = [], registers = [] }
 domestic_advisor_draw_title = { frame = [], registers = [] }
+domestic_advisor_happiness_advice = { frame = [], registers = [] }
 domestic_advisor_header_click = { frame = [], registers = [] }
 domestic_advisor_help_at = { frame = [], registers = [] }
 domestic_advisor_init = { frame = [], registers = [] }

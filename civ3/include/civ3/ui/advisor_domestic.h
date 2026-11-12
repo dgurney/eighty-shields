@@ -56,6 +56,11 @@ void domestic_advisor_wheel(rc::Cpu& c, Form self, int32_t delta, int32_t x, int
 void domestic_advisor_command(rc::Cpu& c, Form self, int32_t id);
 // What a city builds, its icon drawn: a unit's or an improvement's.
 void city_draw_order_icon(rc::Cpu& c, uint32_t city, uint32_t surface, int32_t x, int32_t y);
+// The parameters of the domestic advisor's words on a city's growth and
+// on its mood (DOMESTICADVICECITYSIZE, DOMESTICADVICEHAPPINESS). Whether
+// the list has a city to speak of.
+bool domestic_advisor_city_advice(rc::Cpu& c, Form self);
+bool domestic_advisor_happiness_advice(rc::Cpu& c, Form self);
 uint8_t domestic_advisor_keeps_art(rc::Cpu& c, Form self);
 // Its constructor and destructor.
 Form domestic_advisor_construct(rc::Cpu& c, Form self);
@@ -86,6 +91,8 @@ CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_sort, domestic_advisor_sort);
 CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_release, domestic_advisor_release);
 CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_wheel, domestic_advisor_wheel);
 CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_command, domestic_advisor_command);
+CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_city_advice, domestic_advisor_city_advice);
+CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_happiness_advice, domestic_advisor_happiness_advice);
 CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_keeps_art, domestic_advisor_keeps_art);
 CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_construct, domestic_advisor_construct);
 CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_destruct, domestic_advisor_destruct);

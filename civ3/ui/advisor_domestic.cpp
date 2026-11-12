@@ -3,6 +3,10 @@
 #include "civ3/ui/advisor_domestic.h"
 
 #include "civ3/crt/runtime.h"
+#include "civ3/game/biq/building.h"
+#include "civ3/game/biq/government.h"
+#include "civ3/game/city.h"
+#include "civ3/game/player.h"
 #include "civ3/override.h"
 #include "civ3/ui/screen_lifetimes.h"
 #include "civ3/ui/city_draw.h"
@@ -52,6 +56,8 @@ CIV3_RECOMPILED(main_screen_production_menu);
 CIV3_RECOMPILED(main_screen_confirm_revolution);
 CIV3_RECOMPILED(main_screen_m_key);
 CIV3_RECOMPILED(play_sound_effect);
+CIV3_HAND_WRITTEN(rand);
+CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(scroll_bar_defaults_small);
 CIV3_RECOMPILED(text_spread);
 CIV3_HAND_WRITTEN(city_order_turns);
@@ -704,6 +710,113 @@ void domestic_advisor_command(rc::Cpu& c, Form self, int32_t id) {
 	}
 }
 
+// The city a word of the domestic advisor's is on: the row under the
+// mouse, else one that rand picks; its city by id, or none.
+namespace {
+City advice_city(rc::Cpu& c, Form self) {
+	const uint16_t count = rc::rd16(c.mem, self.addr + count_at);
+	uint32_t row = rc::rd32(c.mem, self.addr + hover_row_at);
+	if (row == 0xffffffffu) {
+		row = count ? static_cast<uint32_t>(static_cast<int32_t>(call(c, civ3_rand)) % static_cast<int32_t>(count)) : 0;
+		row &= 0xffff;
+	}
+	const int16_t id = static_cast<int16_t>(rc::rd16(c.mem, self.addr + ids_at + 2 * row));
+	return find_city(the_city_list(c), id);
+}
+void param_text(rc::Cpu& c, uint32_t index, uint32_t text) { call(c, civ3_text_param_string, {index, text, ~0u, ~0u}); }
+// The screen player's leader's title, as the script's ruler is named.
+uint32_t ruler_title(rc::Cpu& c) {
+	const Player me = player(c, rc::rd32(c.mem, globals::screen_player));
+	const int32_t gov = me.government();
+	const int32_t gender = direct<players::leader_gender>(c, me);
+	return direct<biq::government::leader_title>(c, globals::leader_titles, gov, gender).addr;
+}
+} // namespace
+
+// The parameters of DOMESTICADVICECITYSIZE (0x005211f0) on a city of the
+// list's: its name, its food (much to spare, some, or too little: the
+// labels' lines 0x3060, 0x3164 and 0x3268 with their 0x2f5c or 0x1a08),
+// the ruler's title, and where its store would let it grow past its size
+// level, the improvement it needs (0x3b8c an aqueduct's kind, 0x3c90 the
+// rest). advice_value 2, or 0 where it has much to spare and nothing after.
+// Whether the list has a city.
+bool domestic_advisor_city_advice(rc::Cpu& c, Form self) {
+	if (!rc::rd16(c.mem, self.addr + count_at)) return false;
+	const City city = advice_city(c, self);
+	const uint32_t a = self.addr;
+	param_text(c, 0, city.addr + offsetof(CityLayout, name));
+	Field<int32_t> value(c.mem, globals::advice_value);
+	const int32_t surplus = city.yields()[City::food_surplus];
+	if (surplus > 1) {
+		param_text(c, 1, a + 0x3060);
+		param_text(c, 3, a + 0x2f5c);
+		value = 0;
+	}
+	if (city.yields()[City::food_surplus] > 0) {
+		param_text(c, 1, a + 0x3164);
+		param_text(c, 3, a + 0x1a08);
+	} else {
+		param_text(c, 1, a + 0x3268);
+		param_text(c, 3, a + 0x1a08);
+	}
+	value = 2;
+	param_text(c, 2, ruler_title(c));
+	param_text(c, 4, globals::str_none);
+	// The city's size level: 0 or 1 within the second's most, else 2.
+	const int32_t size = city.population().size();
+	const auto most = Array<Field<int32_t>, 3>(c.mem, globals::scenario_city_level_max_size);
+	int32_t level = 2;
+	if (size <= most[1]) level = size > most[0] ? 1 : 0;
+	const int32_t food = city.food();
+	const int32_t factor = direct<players::food_cost_factor>(c, player(c, city.owner()), false);
+	if (food >= factor * (level + 1) * 2) {
+		const int32_t needed = direct<cities::requires_improvement_to_grow>(c, city);
+		if (needed != -1) {
+			const auto buildings = Ptr<biq::Building>(c.mem, globals::scenario_buildings);
+			param_text(c, 4, a + (buildings[static_cast<uint32_t>(needed)].flags() & biq::Building::allows_city_level_2 ? 0x3b8c : 0x3c90));
+		}
+	}
+	return true;
+}
+
+// The parameters of DOMESTICADVICEHAPPINESS (0x00521440): the ruler's
+// title, and of a city of the list's (made again where the player's
+// cities are other than its rows), its name and its citizens' moods:
+// more of mood 0 than of mood 2 (0x3470), fewer (0x3574, advice_value 2),
+// as many (0x3678, and advice_value 0 for these and the first). Whether
+// the list had a city.
+bool domestic_advisor_happiness_advice(rc::Cpu& c, Form self) {
+	const uint32_t a = self.addr;
+	const int16_t count = static_cast<int16_t>(rc::rd16(c.mem, a + count_at));
+	if (!count) return false;
+	if (count != player(c, rc::rd32(c.mem, globals::screen_player)).city_count()) {
+		call_method(c, civ3_domestic_advisor_list_cities, a);
+		direct<domestic_advisor_sort>(c, self);
+	}
+	param_text(c, 0, ruler_title(c));
+	const City city = advice_city(c, self);
+	if (!city) return true;
+	param_text(c, 1, city.addr + offsetof(CityLayout, name));
+	const auto mood = [&](int32_t m) { return direct<cities::citizens_in_mood>(c, city, m); };
+	Field<int32_t> value(c.mem, globals::advice_value);
+	uint32_t line;
+	const int32_t unhappy = mood(2);
+	if (mood(0) > unhappy) {
+		line = 0x3470;
+	} else {
+		const int32_t unhappy_again = mood(2);
+		if (mood(0) < unhappy_again) {
+			param_text(c, 2, a + 0x3574);
+			value = 2;
+			return true;
+		}
+		line = 0x3678;
+	}
+	param_text(c, 2, a + line);
+	value = 0;
+	return true;
+}
+
 uint8_t domestic_advisor_keeps_art(rc::Cpu& c, Form self) { return rc::rd8(c.mem, self.addr + keeps_art_at); }
 
 // The advisors' base, two fonts (0x3eb8 and 0x3ed8), its regions' table
@@ -1236,6 +1349,8 @@ CIV3_ADAPTER(domestic_advisor_sort, civ3::ui::domestic_advisor_sort);
 CIV3_ADAPTER(domestic_advisor_release, civ3::ui::domestic_advisor_release);
 CIV3_ADAPTER(domestic_advisor_wheel, civ3::ui::domestic_advisor_wheel);
 CIV3_ADAPTER(domestic_advisor_command, civ3::ui::domestic_advisor_command);
+CIV3_ADAPTER(domestic_advisor_city_advice, civ3::ui::domestic_advisor_city_advice);
+CIV3_ADAPTER(domestic_advisor_happiness_advice, civ3::ui::domestic_advisor_happiness_advice);
 CIV3_ADAPTER(domestic_advisor_keeps_art, civ3::ui::domestic_advisor_keeps_art);
 CIV3_ADAPTER(domestic_advisor_construct, civ3::ui::domestic_advisor_construct);
 CIV3_ADAPTER(domestic_advisor_destruct, civ3::ui::domestic_advisor_destruct);

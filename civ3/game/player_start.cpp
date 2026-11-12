@@ -246,7 +246,7 @@ void start(Cpu& c, Player p, int32_t race) {
 	p.ring().start() = 0;
 	p.ring().count() = 0;
 	p.ring().changed() = 1;
-	p.unknown_9c() = 0;
+	p.anarchy_turns() = 0;
 
 	// Its treasury, government and difficulty: its LEAD record's (by its id
 	// less one, the barbarians aside), else the RULE's.
@@ -417,7 +417,7 @@ void start(Cpu& c, Player p, int32_t race) {
 		enter_eras(c, p);
 	}
 	if (p.id() != 0 && has_leaders(c) && li < scenario(c).leader_count()) {
-		p.unknown_9c() = 0;
+		p.anarchy_turns() = 0;
 		direct<set_government>(c, p, leader(c, li).government().get());
 	}
 }

@@ -5,6 +5,7 @@
 //!   its hover's, its labels' lines, its boxes and regions as its init lays them, its art and its bar, the
 //!   advisors' common background and window, and the cultural screen whose city a right click chooses;
 //! - domestic-surface: the same screen's surface's place, where the second vtable's thunk is called;
+//! - domestic-form-global: the same screen at its global (domestic_advisor), which the advisors' words read;
 //! - domestic-x, domestic-y: a place on the screen, mostly on a row, a header, a slider or a button;
 //! - domestic-order-city: a city building a record of the world, or nothing;
 //! - domestic-player: the player the panel asks about.
@@ -83,6 +84,13 @@ fn player_world(cx: &mut Cx, player: i64) -> R<()> {
     }
     // The difficulty's free units, of the game's level.
     let mut level = Sparse::new(0x7C);
+    // For the advisors' words, which weigh a city's food against its cost factor (player_food_cost_factor,
+    // 0x0056610c), a whole record of the install's, as its reader leaves it.
+    if matches!(cx.ctx.function.as_str(), "domestic_advisor_advice" | "domestic_advisor_city_advice" | "domestic_advisor_happiness_advice") {
+        let real = civ3_gen_checks::real_biq::first_file_records("DIFF");
+        let body = &real[cx.rng.randrange_to(real.len() as i64) as usize];
+        level.put(0, &civ3_gen_checks::real_biq::memory("DIFF", body)[..0x7C]);
+    }
     level.put(0x58, &words(&[0, 0, cx.rng.choice(&[0, 1, 2]), cx.rng.choice(&[0, 4, 8])]));
     let at = place_sparse(cx, &level)?;
     cx.st.write(cx.places["scenario_difficulties"], &d(at));
@@ -118,6 +126,11 @@ fn art(cx: &mut Cx) -> R<i64> {
 }
 
 fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    form_at(cx, edge, None)
+}
+
+/// The same, at `fixed` where given: the global the advisors' words read it at.
+fn form_at(cx: &mut Cx, edge: Option<usize>, fixed: Option<i64>) -> R<i64> {
     let q = cx.ctx.get::<CityQuery>().expect("a domestic-form's hook makes its world").clone();
     let (player, cities, mine) = shown_cities(cx, &q, ROWS_MOST)?;
     cx.st.write(cx.places["screen_player"], &d(player));
@@ -147,11 +160,12 @@ fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let mut bytes = d(parent).to_vec();
     bytes.resize(0x10, 0);
     data.put(0x130, &d(place_bytes(cx, &bytes)?));
-    // Its two fonts (0x3eb8 and 0x3ed8), which its destructor releases, as its constructor
-    // leaves them (font_construct, no jgl font): a screen the exit's destructor finds unshown.
+    // Its two fonts (0x3eb8 and 0x3ed8), which its destructor releases: each made by its show (a jgl
+    // font, which jgl's slot 0x88 releases) or not yet (none, as its constructor leaves it).
     if cx.ctx.function == "domestic_advisor_destruct" {
         for at in [0x3EB8, 0x3ED8] {
-            data.put(at + 4, &d(0));
+            let jgl_font = if cx.rng.random() < 0.8 { place(cx, 0x24)? } else { 0 };
+            data.put(at + 4, &d(jgl_font));
         }
     }
     for at in LABELS {
@@ -206,6 +220,25 @@ fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         data.put(at, &d(art(cx)?));
     }
     data.put(KEEPS_ART, &[cx.rng.randrange_to(2) as u8]);
+    // What the advisor's words read (domestic_advisor_city_advice and the others).
+    if matches!(cx.ctx.function.as_str(), "domestic_advisor_advice" | "domestic_advisor_city_advice" | "domestic_advisor_happiness_advice") {
+        // The screen player's turns of anarchy left: none, or the few that a revolution's draws give
+        // (player_anarchy_length, civ3/game/player_government.cpp), counted down each turn.
+        let turns = cx.rng.choice(&[0, 0, 1, 2, 5]);
+        cx.st.write(cx.places["players"] + PLAYER_SIZE * player + 0x9C, &d(turns));
+        // Its cities' stored food, which the words weigh against what growing takes: none up to a large
+        // city's box's.
+        for id in &mine {
+            let food = cx.rng.choice(&[0, 5, 20, 60, 150]);
+            cx.st.write(cities[*id as usize] + 0x40, &d(food));
+        }
+        // The lines of its labels (0x5b8 on, 0x104 bytes each, its show's read of labels.txt) that the words
+        // take as parameters.
+        for at in [0x1A08, 0x2F5C, 0x3060, 0x3164, 0x3268, 0x3470, 0x3574, 0x3678, 0x3B8C, 0x3C90] {
+            let text: &[u8] = cx.rng.choice(&[&b"plenty\0"[..], b"\0", b"an Aqueduct\0"]);
+            data.put(at, text);
+        }
+    }
     // The sliders' boxes, by the rates its last paint saw, its buttons' and its tracks.
     data.put(SCIENCE_BOX, &words(&[0x23B, 0x57, 0x24B, 0x60]));
     data.put(SCIENCE_BOX + 16, &words(&[0x23B, 0x83, 0x24B, 0x8C]));
@@ -213,7 +246,14 @@ fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     data.put(SCIENCE_BOX + 48, &words(&[0x28A, 0xD1, 0x352, 0xE7]));
     data.put(TRACKS, &words(&[0x23B, 0x57, 0x2E9, 0x6E, 0x23B, 0x86, 0x2E9, 0x9D]));
     data.put(PANEL_SHOWN, &[0, 0]);
-    data.put(PANEL, &words(&[cx.rng.randrange_to(3), cx.rng.randrange(-1, 3), cx.rng.randrange(-1, 3)]));
+    // The panel shown, then the row under the mouse and the row the advisor last spoke for: none, or a
+    // row of the list (domestic_advisor_mouse_move sets the first below the count or -1, and the second
+    // from it).
+    let panel = cx.rng.randrange_to(3);
+    let row = |v: i64| if v < count { v } else { -1 };
+    let hover = row(cx.rng.randrange(-1, 3));
+    let heard = row(cx.rng.randrange(-1, 3));
+    data.put(PANEL, &words(&[panel, hover, heard]));
     data.put(ORDER_HOVER, &d(cx.rng.randrange(-1, 9)));
     // Every city of the list past the sort's bound (9999, descending), which nothing in the game bounds: a city's
     // upkeep is its improvements' maintenance added up (city_add_improvement, civ3/game/city_production.cpp), each
@@ -229,7 +269,13 @@ fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         data.put(ASCENDING + 4 * 4, &d(0));
         stale_row(cx);
     }
-    let at = place_sparse(cx, &data)?;
+    let at = match fixed {
+        Some(a) => {
+            cx.st.write_sparse(a, &data);
+            a
+        }
+        None => place_sparse(cx, &data)?,
+    };
     background(cx)?;
     advisors_window(cx)?;
     // The cultural screen, whose list a right click looks a city up in: none yet.
@@ -264,6 +310,11 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     match base {
         "domestic-form" => int(form(cx, edge)?),
         "domestic-surface" => int(form(cx, edge)? + SURFACE as i64),
+        // A global's kind gives its first dword: the form's vtable, as its maker wrote it.
+        "domestic-form-global" => {
+            let at = form_at(cx, edge, Some(cx.places["domestic_advisor"]))?;
+            int(word(cx, at))
+        }
         "domestic-x" => int(point(cx, 0, edge)),
         "domestic-y" => int(point(cx, 1, edge)),
         "domestic-order-city" => {
@@ -318,6 +369,7 @@ pub fn module() -> Module {
     let kinds = vec![
         kind("domestic-form", 4, form_guests).wide(),
         kind("domestic-surface", 1, form_guests).wide(),
+        kind("domestic-form-global", 4, form_guests).wide(),
         KindDecl::new("domestic-x", 19),
         KindDecl::new("domestic-y", 1),
         kind("domestic-order-city", 1, &["hash_key_index"]).wide(),
@@ -329,7 +381,7 @@ pub fn module() -> Module {
     });
     m.hooks = vec![Hook {
         slot: "city_world",
-        when: |_, bases| bases.iter().any(|b| matches!(*b, "domestic-form" | "domestic-surface" | "domestic-order-city" | "domestic-player")),
+        when: |_, bases| bases.iter().any(|b| matches!(*b, "domestic-form" | "domestic-surface" | "domestic-form-global" | "domestic-order-city" | "domestic-player")),
         run: world,
     }];
     m

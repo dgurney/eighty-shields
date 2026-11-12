@@ -1117,6 +1117,35 @@ foreign_advisor_dataio_vtable = { address = 0x0066c908, size = 4 }
 str_faxx = { address = 0x0072ade4, size = 5 }
 str_foreign_advice_rank = { address = 0x00684644, size = 18 }
 advice_value = { address = 0x009b22b0 }
+# The script's sections of the advisors' words (civ3/ui/advisor_advice.cpp).
+str_domesticadviceanarchy = { address = 0x00684480, size = 22 }
+str_domesticadvicehappiness = { address = 0x00684498, size = 24 }
+str_domesticadvicecitysize = { address = 0x006844b0, size = 23 }
+str_domesticadvicerank = { address = 0x006844c8, size = 19 }
+str_tradeadviceacquiremore = { address = 0x006844dc, size = 23 }
+str_tradeadvicewehavenothing = { address = 0x006844f4, size = 25 }
+str_tradeadviceembargo = { address = 0x00684510, size = 19 }
+str_tradeadviceroute = { address = 0x00684524, size = 17 }
+str_tradeadvicemore = { address = 0x00684538, size = 16 }
+str_militaryadvicemole = { address = 0x00684548, size = 19 }
+str_militaryadvicebarbarians = { address = 0x0068455c, size = 25 }
+str_militaryadvicesupport_notenoughunits = { address = 0x00684578, size = 37 }
+str_militaryadvicesupport_notenoughunits_bestunit = { address = 0x006845a0, size = 46 }
+str_militaryadvicesupport_too_costly = { address = 0x006845d0, size = 33 }
+str_militaryadvicerank_average = { address = 0x006845f4, size = 27 }
+str_militaryadvicerank_strong = { address = 0x00684610, size = 26 }
+str_militaryadvicerank_weak = { address = 0x0068462c, size = 24 }
+str_culturaladvicearts = { address = 0x00684658, size = 19 }
+str_culturaladviceimprovement = { address = 0x0068466c, size = 26 }
+str_culturaladvicewonder = { address = 0x00684688, size = 21 }
+str_culturaladviceopinion = { address = 0x006846a0, size = 22 }
+str_scienceadvicerank_strong = { address = 0x006846b8, size = 25 }
+str_scienceadvicerank_average = { address = 0x006846d4, size = 26 }
+str_scienceadvicerank_weak = { address = 0x006846f0, size = 23 }
+str_scienceadvicerank_strong_funding = { address = 0x00684708, size = 33 }
+str_scienceadvicerank_average_funding = { address = 0x0068472c, size = 34 }
+str_scienceadvicerank_weak_funding = { address = 0x00684750, size = 31 }
+str_scienceadvicetechrecommend = { address = 0x00684770, size = 27 }
 # The script's sections of the foreign advisor's words on the diplomacy
 # screen (DIPLOADVICE...).
 str_dipl_fear = { address = 0x0068422c, size = 16 }
@@ -23101,7 +23130,7 @@ level = "native"
 [domestic_advisor_destruct]
 address = 0x00522b50
 args = ["ecx=domestic-form"]
-globals = { map = "map-world" }
+globals = { map = "map-world", jgl = "drawing-jgl" }
 returns = "none"
 level = "native"
 
@@ -23254,6 +23283,23 @@ address = 0x005219e0
 args = ["ecx=domestic-form"]
 globals = { map = "map-world" }
 returns = "none"
+level = "native"
+
+# Its words' parameters on a city's growth and mood (advisor_advice.cpp's
+# domestic advisor's word): a city of its rows, the hovered or one that rand
+# picks.
+[domestic_advisor_city_advice]
+address = 0x005211f0
+args = ["ecx=domestic-form"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[domestic_advisor_happiness_advice]
+address = 0x00521440
+args = ["ecx=domestic-form"]
+globals = { map = "map-world" }
+returns = "al"
 level = "native"
 
 [domestic_advisor_release]
@@ -23932,7 +23978,10 @@ level = "native"
 
 [domestic_advisor_advice]
 address = 0x004292f0
-recompiled = true
+args = ["ecx=advisor-words", "buffer:0x100"]
+globals = { map = "map-world", script_file = "image:strings", domestic_advisor = "domestic-form-global", str_domesticadvicerank = "image", str_domesticadvicecitysize = "image", str_domesticadvicehappiness = "image", str_domesticadviceanarchy = "image" }
+returns = "al"
+level = "native"
 
 [trade_advisor_advice]
 address = 0x004295f0

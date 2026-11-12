@@ -185,7 +185,7 @@ void update_government(Cpu& c, Player p) {
 	if (best == -1 || best == p.government()) return;
 	direct<start_revolution>(c, p);
 	if (has_trait(c, p, trait_short_anarchy)) return;
-	const int32_t wait = p.unknown_9c();
+	const int32_t wait = p.anarchy_turns();
 	p.government_timer() = plus(has_trait(c, p, trait_short_anarchy) ? government_wait / 2 : government_wait, wait);
 }
 

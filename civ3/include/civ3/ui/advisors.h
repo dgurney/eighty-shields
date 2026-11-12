@@ -66,6 +66,10 @@ bool foreign_advisor_word(rc::Cpu& c, AdvisorWords self, uint32_t text, int32_t 
 // advisor's ADVISORANGRY, and else ADVISORRANDDEF. Whether one was said.
 bool advisor_quip(rc::Cpu& c, AdvisorWords self, int32_t advisor);
 
+// Each advisor's next word into `text`, by how many it has said
+// (civ3/ui/advisor_advice.cpp). Whether one was said.
+bool domestic_advisor_advice(rc::Cpu& c, AdvisorWords self, uint32_t text);
+
 // An advisor's word on its screen (0x0042b310), by advisor (0
 // domestic, 1 trade, 2 military, 3 foreign, 4 cultural, 5 science; 6 none):
 // its text emptied, then, until one is said: a rare quip, or the advisor's next word (its count kept, from 0 past
@@ -148,3 +152,4 @@ CIV3_NATIVE(thiscall, civ3::ui::culture_advisor_show, culture_advisor_show);
 CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_show, domestic_advisor_show);
 CIV3_NATIVE(thiscall, civ3::ui::military_advisor_show, military_advisor_show);
 CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_show, foreign_advisor_show);
+CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_advice, domestic_advisor_advice);

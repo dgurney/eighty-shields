@@ -175,7 +175,7 @@ struct PlayerLayout {
 	int32_t gold_rest;                 // 0x0048
 	float score;                       // 0x004c, the score that the Hall of Fame keeps, truncated
 	uint8_t unknown_50[0x9c - 0x50];   // 0x0050, bytes set when a barbarian attack is reported [guess]
-	int32_t unknown_9c;                // 0x009c, added to government_timer; the turns of anarchy left [likely]
+	int32_t anarchy_turns;              // 0x009c, the turns of anarchy left (DOMESTICADVICEANARCHY says them); added to government_timer
 	int32_t government;                // 0x00a0, a GOVT record's index
 	int32_t mobilized;                 // 0x00a4 [guess]
 	int32_t tiles_discovered;          // 0x00a8 [guess]
@@ -304,7 +304,7 @@ static_assert(offsetof(PlayerLayout, gold_key) == 0x0044);
 static_assert(offsetof(PlayerLayout, gold_rest) == 0x0048);
 static_assert(offsetof(PlayerLayout, score) == 0x004c);
 static_assert(offsetof(PlayerLayout, unknown_50) == 0x0050);
-static_assert(offsetof(PlayerLayout, unknown_9c) == 0x009c);
+static_assert(offsetof(PlayerLayout, anarchy_turns) == 0x009c);
 static_assert(offsetof(PlayerLayout, government) == 0x00a0);
 static_assert(offsetof(PlayerLayout, mobilized) == 0x00a4);
 static_assert(offsetof(PlayerLayout, tiles_discovered) == 0x00a8);
@@ -411,7 +411,7 @@ struct Player : View<Player, PlayerLayout> {
 	static constexpr uint32_t plague_popup_shown = 0x200;
 	using View::View;
 	CIV3_FIELDS(io, id, race, unknown_24, unknown_28, capital, difficulty, government_timer, next_military_leader,
-	            golden_age_end, flags, gold_key, gold_rest, score, unknown_50, unknown_9c, government,
+	            golden_age_end, flags, gold_key, gold_rest, score, unknown_50, anarchy_turns, government,
 	            mobilized, tiles_discovered, unknown_ac, unknown_ad, unknown_f0, era, research_bulbs, research,
 	            research_turns, future_techs, units_by_strategy, units_in_production, army_count, unit_count,
 	            military_unit_count, city_count, colony_count, landmass_count, unknown_1a0, luxury_rate,

@@ -339,7 +339,7 @@ pub fn world(cx: &mut Cx) -> R<World> {
     cx.st.write(fmt, &words(&[16, 1]));
     let jgl = place(cx, 24)?;
     let t = table(cx, &[
-        (0x78, "drawing_new_palette"), (0x80, "drawing_new_sprite"), (0x90, "drawing_ok1"), (0x94, "drawing_destroy_sprite"), (0x9C, "drawing_ok3"),
+        (0x78, "drawing_new_palette"), (0x80, "drawing_new_sprite"), (0x88, "drawing_ok1"), (0x90, "drawing_ok1"), (0x94, "drawing_destroy_sprite"), (0x9C, "drawing_ok3"),
         (0xA0, "drawing_get_scale"), (0xB4, "drawing_rgb565"), (0xB8, "drawing_ok0"), (0xBC, "drawing_ok0"), (0xC0, "drawing_ok2"), (0xC4, "drawing_ok0"),
     ])?;
     cx.st.write(jgl, &words(&[t, palette, sprite, fmt]));

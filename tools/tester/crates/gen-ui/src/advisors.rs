@@ -237,7 +237,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
                 let v = cx.rng.choice(&[0, 1, 4, 12, 40, 150]);
                 cx.st.write(cx.places["players"] + invariants::PLAYER_SIZE * p + 0x190, &d(v));
             }
-            if cx.ctx.function == "foreign_advisor_word" {
+            if matches!(cx.ctx.function.as_str(), "foreign_advisor_word" | "domestic_advisor_advice") {
                 // Give the text-reader stub real section lines, so its inlined parsing and condition
                 // handling can run.
                 quip_lines(cx)?;

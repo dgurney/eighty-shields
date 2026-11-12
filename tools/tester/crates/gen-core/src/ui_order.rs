@@ -196,6 +196,7 @@ pub const UI_ORDER: &[&str] = &[
     "military-rect",
     "domestic-form",
     "domestic-surface",
+    "domestic-form-global",
     "domestic-x",
     "domestic-y",
     "domestic-order-city",

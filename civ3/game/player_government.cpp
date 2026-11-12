@@ -251,7 +251,7 @@ void start_revolution(rc::Cpu& c, Player p) {
 		direct<choose_government>(c, p);
 		return;
 	}
-	p.unknown_9c() = turns;
+	p.anarchy_turns() = turns;
 	if (p.id() != screen_player(c)) return;
 	call_at(c, depth, civ3_text_param_string, {0, government(c, old).name().addr, none, none});
 	const uint32_t flag = popup_flag(c, depth);
