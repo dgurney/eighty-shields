@@ -781,6 +781,7 @@ credits_destroy = { frame = [], registers = [] }
 credits_initialize = { frame = [], registers = [] }
 credits_sound_destroy = { frame = [], registers = [] }
 credits_sound_initialize = { frame = [], registers = [] }
+culture_add = { frame = [], registers = [] }
 culture_advisor_command = { frame = [], registers = [] }
 culture_advisor_delete = { frame = [], registers = [] }
 culture_advisor_delete_from_surface = { frame = [], registers = [] }
@@ -1106,6 +1107,7 @@ feedback_shutdown = { frame = [], registers = [] }
 feedback_stop = { frame = [], registers = [] }
 fflush = { frame = [], registers = [] }
 fgets = { frame = [], registers = [] }
+fighter_air_bombard_targets = { frame = [], registers = [] }
 fighter_air_combat = { frame = [], registers = [] }
 fighter_apply_zone_of_control = { frame = [], registers = [] }
 fighter_begin = { frame = [], registers = [] }
@@ -3140,6 +3142,7 @@ unit_art_initialize = { frame = [], registers = [] }
 unit_art_set_up = { frame = [], registers = [] }
 unit_attack = { frame = [], registers = [] }
 unit_attack_strength = { frame = [], registers = [] }
+unit_attack_tile = { frame = [], registers = [] }
 unit_auto_bombard = { frame = [], registers = [] }
 unit_base_construct = { frame = [], registers = [] }
 unit_base_delete = { frame = [], registers = [] }
@@ -3176,6 +3179,7 @@ unit_check_airlift_target = { frame = [], registers = [] }
 unit_check_bombard_target = { frame = [], registers = [] }
 unit_check_precision_strike_target = { frame = [], registers = [] }
 unit_check_rebase_target = { frame = [], registers = [] }
+unit_choose_stealth_target = { frame = [], registers = [] }
 unit_clear_air_recon = { frame = [], registers = [] }
 unit_clear_orders = { frame = [], registers = [] }
 unit_confirm_war = { frame = [], registers = [] }
@@ -3255,8 +3259,10 @@ unit_read = { frame = [], registers = [] }
 unit_rebase = { frame = [], registers = [] }
 unit_record_size = { frame = [], registers = [] }
 unit_release_escorters = { frame = [], registers = [] }
+unit_rescue_captive = { frame = [], registers = [] }
 unit_retreat = { frame = [], registers = [] }
 unit_rows_clear = { frame = [], registers = [] }
+unit_sacrifice = { frame = [], registers = [] }
 unit_score_kill = { frame = [], registers = [] }
 unit_seek_colony = { frame = [], registers = [] }
 unit_select_transport = { frame = [], registers = [] }

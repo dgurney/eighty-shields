@@ -435,6 +435,7 @@ struct Player : View<Player, PlayerLayout> {
 	enum Relation : uint32_t {
 		deals_broken = 1,    // deals with it broken (0x00500830, 0x00503a10) [guess]
 		sneak_attacks = 3,   // wars it declared with units in the other's territory (Leader_declare_war) [guess]
+		incidents = 5,       // its attacks in the other's territory or near it (unit_may_declare_war, unit_attack_tile) [guess]
 		aggression = 13,     // attacks and captures by it (player_count_aggression), halved at peace
 		aggression_now = 14, // the same this turn: cleared at peace and at each turn's start
 		units_lost = 17,     // units of this race lost to it (unit_despawn) [guess]
@@ -517,6 +518,14 @@ inline Player player(const rc::Cpu& c, uint32_t i) { return the_players(c)[i]; }
 
 // The player's queries (civ3/game/player_queries.cpp).
 struct Unit;
+
+namespace culture {
+
+// Its points more by n, not below 0 (a sacrifice's, civ3/game/unit_life.cpp).
+// Returns them.
+int32_t add(rc::Cpu& c, Culture self, int32_t n);
+
+} // namespace culture
 
 namespace players {
 
@@ -1027,6 +1036,7 @@ CIV3_NATIVE(thiscall, civ3::players::capital_loss_turns, player_capital_loss_tur
 
 CIV3_NATIVE(thiscall, civ3::players::check_elimination, player_check_elimination);
 CIV3_NATIVE(thiscall, civ3::players::knows_tech_with_flags, player_knows_tech_with_flags);
+CIV3_NATIVE(thiscall, civ3::culture::add, culture_add);
 CIV3_NATIVE(thiscall, civ3::players::count_wonders_with_flag, player_count_wonders_with_flag);
 CIV3_NATIVE(thiscall, civ3::players::count_wonders_with_small_flag, player_count_wonders_with_small_flag);
 CIV3_NATIVE(thiscall, civ3::players::has_wonder_doubling_happiness_of, player_has_wonder_doubling_happiness_of);

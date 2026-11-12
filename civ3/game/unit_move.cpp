@@ -436,7 +436,7 @@ void may_declare_war(rc::Cpu& c, Unit u, int32_t player, bool in_territory) {
 			}
 		}
 	}
-	Field<int32_t>(c.mem, (globals::players_relations + 4 * 5) + u32(player) * player_size + u32(u.owner()) * 0x4c) += 1;
+	Field<int32_t>(c.mem, (globals::players_relations + 4 * Player::incidents) + u32(player) * player_size + u32(u.owner()) * 0x4c) += 1;
 }
 
 // The popup is on the original's stack, at the top of its frame.

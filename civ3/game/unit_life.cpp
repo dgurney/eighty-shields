@@ -62,6 +62,8 @@ CIV3_HAND_WRITTEN(unit_disembark);
 CIV3_HAND_WRITTEN(unit_despawn);
 CIV3_HAND_WRITTEN(unit_add_to_army);
 CIV3_HAND_WRITTEN(unit_update_sight);
+CIV3_RECOMPILED(unit_sacrifice_culture);
+CIV3_RECOMPILED(city_recompute_cultural_level);
 
 namespace {
 
@@ -113,6 +115,8 @@ constexpr uint32_t kind_death = 6, watch_deaths = 0x10, upgrade_kind = 7;
 // A city's status bit of shields from outside, and its field (0x250) that a
 // starving city has below 0 [guess].
 constexpr uint32_t outside_shields = 0x10, city_food_field = 0x250;
+// The tech flag of a sacrifice [guess: what the tech is].
+constexpr uint32_t sacrifice_tech = 0x100000;
 // The unit's byte (0x38d) of an animation that an upgrade replays [guess],
 // and the experience levels an upgrade keeps.
 constexpr uint32_t unit_byte_38d = 0x38d;
@@ -302,6 +306,50 @@ void disband(rc::Cpu& c, Unit u) {
 		return;
 	}
 	despawn_unit(c, outer, u, {0, 1, 0, 0, 0, 0, 0});
+}
+
+// The frame's name of the unit is 0x104 below the entry esp, its calls
+// 0x128 deep before the first that the city's tile passes, 0x130 after.
+bool sacrifice(rc::Cpu& c, Unit u) {
+	constexpr uint32_t outer = 0x128, depth = 0x130;
+	const uint32_t name = c.esp - 0x104;
+	if (u.owner() == 0 || has(c, outer, u, flag) || hp_left(c, outer, u) == 0) return false;
+	if (!direct_at<players::knows_tech_with_flags>(c, outer, player_of(c, u.owner()), sacrifice_tech)) return false;
+	if (of_player<int32_t>(c, globals::players_race, u.owner()) == u.race()) return false;
+	if (!direct_at<map::city_at>(c, outer, u.x(), u.y())) return false;
+	const int32_t x = u.x(), y = u.y(), owner = u.owner();
+	const City city = direct_at<map::city_at>(c, depth, x, y);
+	const auto worth = static_cast<int32_t>(method_at(c, depth, civ3_unit_sacrifice_culture, u.addr));
+	// Up to the culture of a city's victory (victory.cpp's
+	// city_culture_to_win).
+	const int32_t most = the_game(c).unknown_340()[1];
+	int32_t culture = plus(worth, city.culture()[u32(city.owner())]);
+	if (culture >= most) culture = most;
+	const bool watched = method_at(c, depth, civ3_game_preferences_for, globals::game,
+	                               {u32(type_of(c, u.type()).unit_class())}) &
+	                     watch_deaths;
+	if (watched || multiplayer(c, depth)) {
+		if (multiplayer(c, depth) && human(c, owner))
+			queue_death(c, depth, u);
+		else if (!multiplayer(c, depth))
+			play_death(c, depth, u);
+	}
+	civ3::copy_str(c, name, name_of(c, u));
+	if (multiplayer(c, depth) && human(c, owner)) {
+		if (multiplayer(c, depth)) u.damage() = at_least_0(direct_at<max_hit_points>(c, depth, u));
+	} else {
+		despawn_unit(c, depth, u, {0, 1, 0, 0, 0, 0, 0});
+	}
+	city.culture()[u32(city.owner())] = at_least_0(culture);
+	method_at(c, depth, civ3_city_recompute_cultural_level, city.addr, {0, 0, 0});
+	direct_at<culture::add>(c, depth, civ3::Culture(c.mem, globals::players_culture + u32(owner) * player_size), worth);
+	if (screen_player(c) == owner) {
+		call_at(c, depth, civ3_text_param_string, {0, name, none, none});
+		call_at(c, depth, civ3_text_param_int, {1, u32(worth)});
+		call_at(c, depth, civ3_text_param_string, {2, city.name().addr, none, none});
+		method_at(c, depth, civ3_main_screen_map_message, globals::main_screen, {u32(x), u32(y), globals::str_sacrifice_report, 1});
+	}
+	return true;
 }
 
 // A citizen of its race for each of its population cost, where the city
@@ -707,6 +755,7 @@ void leave_group(rc::Cpu& c, Unit u) {
 CIV3_ADAPTER(city_not_capped_or_starving, civ3::cities::not_capped_or_starving);
 CIV3_ADAPTER(unit_upgrade, civ3::units::upgrade);
 CIV3_ADAPTER(unit_disband, civ3::units::disband);
+CIV3_ADAPTER(unit_sacrifice, civ3::units::sacrifice);
 CIV3_ADAPTER(unit_join_city, civ3::units::join_city);
 CIV3_ADAPTER(unit_hurry_production, civ3::units::hurry_production);
 CIV3_ADAPTER(unit_start_science_age, civ3::units::start_science_age);
@@ -718,3 +767,15 @@ CIV3_ADAPTER(unit_wake, civ3::units::wake);
 CIV3_ADAPTER(unit_start_turn, civ3::units::start_turn);
 CIV3_ADAPTER(unit_despawn, civ3::units::despawn);
 CIV3_ADAPTER(unit_leave_group, civ3::units::leave_group);
+
+namespace civ3::culture {
+
+int32_t add(rc::Cpu&, Culture self, int32_t n) {
+	const int32_t total = static_cast<int32_t>(static_cast<uint32_t>(self.total()) + static_cast<uint32_t>(n));
+	self.total() = total < 0 ? 0 : total;
+	return self.total();
+}
+
+} // namespace civ3::culture
+
+CIV3_ADAPTER(culture_add, civ3::culture::add);

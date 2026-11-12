@@ -32,7 +32,6 @@ CIV3_HAND_WRITTEN(city_bombard_defence);
 CIV3_HAND_WRITTEN(city_naval_bombard_defence);
 CIV3_RECOMPILED(city_bombard_building);
 CIV3_HAND_WRITTEN(city_naval_bombard_building);
-CIV3_RECOMPILED(fighter_air_bombard_targets);
 CIV3_RECOMPILED(main_screen_tile_on_screen);
 CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_RECOMPILED(main_screen_show_tile);
@@ -292,9 +291,7 @@ void bombard_tile(rc::Cpu& c, Fighter f, Unit u, int32_t direction, int32_t x, i
 				}
 			}
 		} else if (cls == UnitType::air) {
-			const auto targets = static_cast<int32_t>(call_method(
-				c, civ3_fighter_air_bombard_targets, f.addr,
-				{u.addr, static_cast<uint32_t>(x), static_cast<uint32_t>(y)}));
+			const int32_t targets = direct<air_bombard_targets>(c, f, u, x, y);
 			const uint32_t kinds = 4 + (targets > 8) + (targets > 4);
 			if (direct<bombard_city>(c, f, u, city, draw(c, kinds), 0)) return;
 		}

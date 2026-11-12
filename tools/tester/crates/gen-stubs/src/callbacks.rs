@@ -110,6 +110,8 @@ fn callbacks_1(t: &mut Tables) {
     // And its value of a tile (its slot 0x30): slot 0x2c's count, halved and
     // raised by 2 or 4.
     t.callback("unit_tile_value", g(2, rl(&["ret 8"])).this());
+    // Its AI's value of a target unit (slot 0x6c).
+    t.callback("unit_target_value", g(1, rl(&["ret 4"])).this());
     t.callback("city_level", g(0, rl(&["ret"])).this());
     t.callback("city_method_6c", g(2, rl(&["ret 8"])).this());
     t.callback("city_count_44", g(1, rl(&["ret 4"])).this());

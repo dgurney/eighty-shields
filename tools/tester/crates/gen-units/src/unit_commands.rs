@@ -46,8 +46,10 @@ use std::sync::LazyLock;
 
 // The unit types' fields that the commands read (biq/unit_type.h).
 pub const TYPE_SIZE: i64 = 0x138;
-// The ability (civ3/game/unit_moves.cpp).
+// The abilities (civ3/game/unit_moves.cpp, unit_commands.cpp): amphibious, a captive's.
 const AMPHIBIOUS: i64 = 6;
+const CAPTIVE: i64 = 0xD;
+const TYPE_STRATEGIES: i64 = 0x8C;
 pub const TYPE_RANGE: i64 = 0x64;
 pub const TYPE_ACTIONS: i64 = 0xA8;
 pub const TYPE_BASE: i64 = 0xA0;
@@ -115,7 +117,7 @@ const TELEPORT_TESTS: [&str; 2] = ["city_can_teleport", "city_count_teleport"];
 const TELEPORTED: &str = "a city's teleport this turn, which 0x004c0ff0 counts and the upkeep clears (0x004be999)";
 const FIRST: &[&str] = &["command-unit", "command-list"];
 pub const COMMAND_GUESTS: &[(&str, Option<i64>)] =
-    &[("hash_key_index", None), ("thiscall1", None), ("thiscall3", None), ("thiscall0", None), ("unit_count_2c", None)];
+    &[("hash_key_index", None), ("thiscall1", None), ("thiscall3", None), ("thiscall0", None), ("unit_count_2c", None), ("thiscall6", None)];
 pub const COMMAND_TYPE_GUEST: &[(&str, Option<i64>)] = &[("thiscall6", None)];
 // unit_type_has_action's actions, as its five calls pass them.
 const ASKED_ACTIONS: [i64; 4] = [0x10000004, 0x10000020, 0x10008000, 0x30000010];
@@ -277,13 +279,31 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
         let v = read32(cx.st, leader_type) | 1 << uq::LEADERS[0];
         cx.st.write32(leader_type, v);
     }
-    let captive = if cx.rng.random() < 0.8 { 0xFF } else { cx.rng.randrange_to(32) };
+    // (A rescue's callers ask can_rescue_captive first, which wants none: 0x005c0960.)
+    let captive = if cx.rng.random() < 0.8 || cx.ctx.function == "unit_rescue_captive" { 0xFF } else { cx.rng.randrange_to(32) };
     cx.st.write(u + UNIT_CAPTIVE_RACE, &[captive as u8]);
     // The units on its tile mostly its owner's, so that its telepads and captives are there; those around it now
     // and then of another player.
     for v in &q.stack {
         if cx.rng.random() < 0.7 {
             cx.st.write32(v + uq::UNIT_OWNER, owner);
+        }
+    }
+    // A rescue's tile has a captive mostly (ability 0xd), as its callers' can_rescue_captive asks (0x005c0960).
+    if cx.ctx.function == "unit_rescue_captive" && !q.stack.is_empty() && cx.rng.random() < 0.8 {
+        let v = cx.rng.choice(&q.stack);
+        let at = r.types + TYPE_SIZE * read32(cx.st, v + uq::UNIT_TYPE) + uq::TYPE_ABILITIES;
+        let abilities = read32(cx.st, at) | 1 << CAPTIVE;
+        cx.st.write32(at, abilities);
+    }
+    // An aircraft's bombard of a city counts its targets (fighter_bombard_tile's only call, 0x004a3e70): of an
+    // aircraft, now and then with the cruise missile's strategy (bit 5).
+    if cx.ctx.function == "fighter_air_bombard_targets" {
+        let at = r.types + TYPE_SIZE * q.unit_type;
+        cx.st.write32(at + uq::TYPE_UNIT_CLASS, 2);
+        if cx.rng.random() < 0.3 {
+            let v = read32(cx.st, at + TYPE_STRATEGIES) | 1 << 5;
+            cx.st.write32(at + TYPE_STRATEGIES, v);
         }
     }
 
@@ -297,7 +317,8 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
             let building = cx.rng.randrange_to(AIRBASES);
             cx.st.write_le(tile + TILE_BUILDING, building, 2);
         }
-        if cx.rng.random() < 0.4 {
+        // (A sacrifice's callers ask for a city there: 0x00451a0c's city_at, the command's check.)
+        if cx.rng.random() < 0.4 || cx.ctx.function == "unit_sacrifice" && cx.rng.random() < 0.9 {
             cx.st.write_le(tile + TILE_CITY, city_query.own, 2);
             cx.st.write(tile + 0x21, &[city_query.owner as u8]);
             // The city's place is the unit's then.
@@ -441,6 +462,29 @@ fn target(cx: &mut Cx, edge: Option<usize>) -> (i64, i64) {
     [here, around, (city_query.x, city_query.y), column, any][e]
 }
 
+/// The city an aircraft bombards: the world's, mostly moved to a tile with units around the unit, whose units its
+/// count walks.
+fn bombarded_city(cx: &mut Cx) -> (i64, i64) {
+    let q = cx.ctx.get::<Query>().expect("a command's world").clone();
+    let city = cx.ctx.get::<Command>().expect("a command's world").city;
+    let city_query = cx.ctx.get::<CityQuery>().expect("a command's world").clone();
+    let m = cx.ctx.world_map.clone().expect("a world's map");
+    let near: Vec<(i64, i64)> =
+        q.near_units.iter().map(|n| (n.1, n.2)).filter(|(x, y)| 0 <= *x && *x < m.width && 0 <= *y && *y < m.height).collect();
+    if near.is_empty() || cx.rng.random() < 0.2 {
+        return (city_query.x, city_query.y);
+    }
+    let (x, y) = cx.rng.choice(&near);
+    let tile = uq::tile_of(&m, x, y);
+    cx.st.write_le(tile + TILE_CITY, city_query.own, 2);
+    cx.st.write(tile + 0x21, &[city_query.owner as u8]);
+    cx.st.write_le(city + 0x24, x & 0xFFFF | (y & 0xFFFF) << 16, 4);
+    let at = cx.ctx.get_mut::<CityQuery>().expect("a command's world");
+    at.x = x;
+    at.y = y;
+    (x, y)
+}
+
 /// The game's popup form that get_popup_form's stub gives: as large as a popup, whose 0x1fd8 popup_show's stub writes,
 /// with its vtable's text method (thiscall6).
 pub fn popup_form(cx: &mut Cx) -> Result<(), GenError> {
@@ -459,6 +503,10 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
     let v = match base {
         "command-unit" => {
             let u = make_world(cx, edge)?;
+            // A rescue tells its captive's race by the game's popup form.
+            if cx.ctx.function == "unit_rescue_captive" {
+                popup_form(cx)?;
+            }
             if cx.ctx.function == "unit_can_stealth_attack" && cx.rng.random() < 0.5 {
                 // Amphibious, which lets a land unit on water strike at land.
                 let r = *cx.ctx.get::<UnitRules>().expect("a command's world");
@@ -517,6 +565,11 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
             let small = cx.rng.randrange_to(8);
             let any = cx.rng.getrandbits(32);
             [held, small, any][e] & M32
+        }
+        "command-x" if cx.ctx.function == "fighter_air_bombard_targets" => {
+            let t = bombarded_city(cx);
+            cx.ctx.set(Target(t));
+            t.0 & M32
         }
         "command-x" => {
             let t = target(cx, edge);

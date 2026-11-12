@@ -556,6 +556,10 @@ int32_t upgrade_cost(rc::Cpu& c, Unit u);
 // Whether it can free a captive on its tile (a unit of ability 0xd), being
 // none itself.
 bool can_rescue_captive(rc::Cpu& c, Unit u);
+// Its rescue of that captive: the first in the unit list it can free,
+// whose race and type it then carries, and which goes; the screen player of
+// the captive's race hears of it in a capture-the-flag game.
+void rescue_captive(rc::Cpu& c, Unit u);
 // Whether a great leader can hurry what `city` builds (none for the city it
 // is in); a strict hurry also refuses an ordinary improvement that costs
 // less than the leader's least.
@@ -586,6 +590,13 @@ bool can_build_railroad_at(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 // Whether its attack may pick `target` among the defenders: one of its
 // type's stealth targets, attacked from land or by an amphibious unit.
 bool can_stealth_attack(rc::Cpu& c, Unit u, Unit target);
+// The target of its stealth attack on (x, y), of the player's units there
+// that it may attack so, in `out`: none for a type without the stealth
+// attack, a city there that stops one, or fewer than two to choose from
+// (without `ask`, whether there are two); else the one the screen player
+// picks by name outside a network game, or the one its AI values most
+// (slot ai_target_value), a king at once. Whether it chose one.
+bool choose_stealth_target(rc::Cpu& c, Unit u, int32_t player, int32_t x, int32_t y, bool ask, gaddr<uint32_t> out);
 
 // Its moves (civ3/game/unit_move.cpp).
 //
@@ -603,7 +614,7 @@ uint8_t pop_next_move(rc::Cpu& c, Unit u);
 // hidden nationality or is a person's in a network game, and in the
 // player's territory the declarations of the player's allies of treaty
 // bits 1 or 4 on its owner; and the player's count of its owner's
-// aggressions (relations' fifth field) one more but for hidden nationality.
+// aggressions (relations' incidents) one more but for hidden nationality.
 void may_declare_war(rc::Cpu& c, Unit u, int32_t player, bool in_territory);
 // Whether its owner may make war on a player: never against a treaty of bit
 // 4 (an alliance [guess]; with `tell`, the screen player hears of it,
@@ -663,6 +674,14 @@ int32_t step(rc::Cpu& c, Unit u, int32_t direction, bool fast, uint32_t unused, 
 // win captures or destroys, whether none were.
 bool can_pillage(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 void destroy_tile_improvements(rc::Cpu& c, Unit u, bool bombard, int32_t x, int32_t y, int32_t player);
+// Its pillage of (x, y), or with `bombard` its bombard of a tile without
+// units (unit_attack_tile): none of a city or colony; war on the tile's
+// owner confirmed and declared, or outside anyone's territory an incident
+// counted by each player whose territory is near; an aircraft's flight
+// over it and its animation, or the attack's where the screen player sees
+// it; the attack and its moves; then the tile's improvements destroyed (a
+// network game's host sends it), or with none only the animation.
+void attack_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool bombard);
 uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player);
 
 // A worker's jobs (civ3/game/worker_jobs.cpp): its rate of work, at least 1,
@@ -708,6 +727,15 @@ bool try_flying_over_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 // home.
 Unit upgrade(rc::Cpu& c, Unit u, bool free);
 void disband(rc::Cpu& c, Unit u);
+// Its sacrifice in the city it stands in (of a race not its owner's, a
+// unit not a flag's, with hit points left, of an owner but the barbarians
+// who knows a tech of flag 0x100000): the city's culture for its owner
+// more by the unit's worth (unit_sacrifice_culture) up to the culture of
+// a city's victory, its death shown (queued for a person in a
+// network game, whose unit stays at full hit points; others go), the
+// owner's culture more by the same and the screen player told
+// SACRIFICE_REPORT. Whether it was.
+bool sacrifice(rc::Cpu& c, Unit u);
 void join_city(rc::Cpu& c, Unit u, City city);
 void hurry_production(rc::Cpu& c, Unit u);
 void start_science_age(rc::Cpu& c, Unit u);
@@ -829,6 +857,7 @@ CIV3_NATIVE(thiscall, civ3::units::can_perform_command, unit_can_perform_command
 CIV3_NATIVE(thiscall, civ3::units::can_upgrade, unit_can_upgrade);
 CIV3_NATIVE(thiscall, civ3::units::upgrade_cost, unit_upgrade_cost);
 CIV3_NATIVE(thiscall, civ3::units::can_rescue_captive, unit_can_rescue_captive);
+CIV3_NATIVE(thiscall, civ3::units::rescue_captive, unit_rescue_captive);
 CIV3_NATIVE(thiscall, civ3::units::can_hurry_production, unit_can_hurry_production);
 CIV3_NATIVE(thiscall, civ3::units::can_airlift, unit_can_airlift);
 CIV3_NATIVE(thiscall, civ3::units::can_airdrop, unit_can_airdrop);
@@ -843,6 +872,7 @@ CIV3_NATIVE(thiscall, civ3::units::can_carry_by_telepad, unit_can_carry_by_telep
 CIV3_NATIVE(thiscall, civ3::units::teleport_by, unit_teleport_by);
 CIV3_NATIVE(thiscall, civ3::units::can_build_railroad_at, unit_can_build_railroad_at);
 CIV3_NATIVE(thiscall, civ3::units::can_stealth_attack, unit_can_stealth_attack);
+CIV3_NATIVE(thiscall, civ3::units::choose_stealth_target, unit_choose_stealth_target);
 CIV3_NATIVE(thiscall, civ3::units::set_state, unit_set_state);
 CIV3_NATIVE(thiscall, civ3::units::pop_next_move, unit_pop_next_move);
 CIV3_NATIVE(thiscall, civ3::units::may_declare_war, unit_may_declare_war);
@@ -867,6 +897,7 @@ CIV3_NATIVE(thiscall, civ3::units::move, unit_move);
 CIV3_NATIVE(thiscall, civ3::units::step, unit_step);
 CIV3_NATIVE(thiscall, civ3::units::can_pillage, unit_can_pillage);
 CIV3_NATIVE(thiscall, civ3::units::destroy_tile_improvements, unit_destroy_tile_improvements);
+CIV3_NATIVE(thiscall, civ3::units::attack_tile, unit_attack_tile);
 CIV3_NATIVE(thiscall, civ3::units::capture_units, unit_capture_units);
 CIV3_NATIVE(thiscall, civ3::units::job_rate, unit_job_rate);
 CIV3_NATIVE(thiscall, civ3::units::job_turns_left, unit_job_turns_left);
@@ -888,6 +919,7 @@ CIV3_NATIVE(thiscall, civ3::units::precision_strike, unit_precision_strike);
 CIV3_NATIVE(thiscall, civ3::units::try_flying_over_tile, unit_try_flying_over_tile);
 CIV3_NATIVE(thiscall, civ3::units::upgrade, unit_upgrade);
 CIV3_NATIVE(thiscall, civ3::units::disband, unit_disband);
+CIV3_NATIVE(thiscall, civ3::units::sacrifice, unit_sacrifice);
 CIV3_NATIVE(thiscall, civ3::units::join_city, unit_join_city);
 CIV3_NATIVE(thiscall, civ3::units::hurry_production, unit_hurry_production);
 CIV3_NATIVE(thiscall, civ3::units::start_science_age, unit_start_science_age);

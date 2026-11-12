@@ -1992,6 +1992,9 @@ str_harvest_forest = { address = 0x00684ac4, size = 15 }
 str_disembark = { address = 0x0072f0d0, size = 10 }
 str_slash = { address = 0x0072953c, size = 2 }
 str_airdrop_failed = { address = 0x0072f09c, size = 14 }
+str_select_assassin = { address = 0x0072ef30, size = 16 }
+str_they_took_flag = { address = 0x0072f080, size = 15 }
+str_sacrifice_report = { address = 0x0072f0ac, size = 17 }
 str_made_airdrop = { address = 0x0072f090, size = 12 }
 str_air_sam_intercepted = { address = 0x00684b2c, size = 18 }
 str_air_flak_intercepted = { address = 0x00684b18, size = 19 }
@@ -5505,7 +5508,10 @@ level = "native"
 
 [fighter_air_bombard_targets]
 address = 0x004a36c0
-recompiled = true
+args = ["ecx=fighter", "command-unit", "command-x", "command-y"]
+globals = { map = "map-world" }
+returns = "eax"
+level = "native"
 
 [fighter_bombard_defender]
 address = 0x004a1fa0
@@ -6822,7 +6828,10 @@ level = "native"
 # a unit added to an army, and the tile's test that it holds units.
 [unit_choose_stealth_target]
 address = 0x005b6820
-recompiled = true
+args = ["ecx=attack-unit", "stealth-player", "attack-x", "attack-y", "only-of:1", "pointer"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,4,5", stealth_target_candidates = "int-vector-global" }
+returns = "al"
+level = "native"
 
 [unit_after_win]
 address = 0x005b8b50
@@ -7003,6 +7012,13 @@ globals = { map = "map-world", str_bomb_failed = "image", str_their_bomb_failed 
 returns = "none"
 level = "native"
 
+[unit_attack_tile]
+address = 0x005b5280
+args = ["ecx=strike-unit", "move-x", "move-y", "bool"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,0,4,5", "game+0x28" = "one-of:0,0,4,8,0xc", str_air_sam_intercepted = "image", str_air_flak_intercepted = "image", "popup_vtable+0x170" = "callback:thiscall6", str_bomb_failed = "image", str_their_bomb_failed = "image", str_bombard_failed = "image", str_their_bombard_failed = "image", str_bomb_succeeded = "image", str_their_bomb_succeeded = "image", str_bombard_succeeded = "image", str_their_bombard_succeeded = "image", str_have_arty_destroyed = "image", str_have_destroyed = "image" }
+returns = "none"
+level = "native"
+
 [unit_capture_units]
 address = 0x005b6ce0
 args = ["ecx=move-unit", "move-x", "move-y", "move-player"]
@@ -7068,6 +7084,12 @@ recompiled = true
 
 [mp_send_capture]
 address = 0x00471370
+recompiled = true
+
+# The network message 0x61 of a pillage or bombard of a tile: the unit's
+# id, the bombard's bool, the tile and its owner.
+[mp_send_pillage]
+address = 0x00475750
 recompiled = true
 
 [mp_send_city_name]
@@ -10337,7 +10359,10 @@ level = "native"
 # nine around (x, y) is a player's territory.
 [unit_rescue_captive]
 address = 0x005c0b70
-recompiled = true
+args = ["ecx=command-unit"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,4,5" }
+returns = "none"
+level = "native"
 
 [map_territory_near]
 address = 0x005d8890
@@ -10769,8 +10794,7 @@ states = 2048
 # victory location and its value of a pillage (C3X's Unit_ai_eval_pillage_target),
 # a unit's shield cost (a tenth of it by the argument), its walk of its
 # escorters (index, first), whether it may stand on a tile, its sacrifice in
-# a city, its wait in a state, and its attack on a tile (C3X's
-# Unit_attack_tile).
+# a city, its wait in a state.
 
 [unit_ai_cruise_missile]
 address = 0x004566e0
@@ -11019,16 +11043,28 @@ recompiled = true
 address = 0x005b2b20
 recompiled = true
 
+# The culture a sacrifice brings: the owner's cost of its type, scaled,
+# doubled by some of its city's improvements.
+[unit_sacrifice_culture]
+address = 0x005c2d60
+recompiled = true
+
 [unit_sacrifice]
 address = 0x005c2e80
-recompiled = true
+args = ["ecx=move-unit"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,4,5", "mp_object+0x3a268" = "mp-queue" }
+returns = "al"
+level = "native"
+
+[culture_add]
+address = 0x005cd750
+args = ["ecx=culture-record", "int32"]
+returns = "eax"
+level = "readable"
+
 
 [unit_wait]
 address = 0x00466a60
-recompiled = true
-
-[unit_attack_tile]
-address = 0x005b5280
 recompiled = true
 
 # What the attitude calls: the affinity of two sets of flavours.

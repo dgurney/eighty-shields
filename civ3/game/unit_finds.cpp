@@ -59,6 +59,11 @@ CIV3_HAND_WRITTEN(player_can_build_unit);
 CIV3_HAND_WRITTEN(unit_despawn);
 CIV3_RECOMPILED(main_screen_show_tile);
 CIV3_RECOMPILED(mp_send_capture);
+CIV3_RECOMPILED(mp_send_pillage);
+CIV3_RECOMPILED(map_territory_near);
+CIV3_RECOMPILED(main_screen_watches_unit_at);
+CIV3_RECOMPILED(unit_animate_strike);
+CIV3_RECOMPILED(unit_play_attack_animation);
 CIV3_HAND_WRITTEN(is_multiplayer_host);
 CIV3_HAND_WRITTEN(player_spawn_at_capital);
 CIV3_HAND_WRITTEN(is_multiplayer);
@@ -656,6 +661,68 @@ void destroy_tile_improvements(rc::Cpu& c, Unit u, bool bombard, int32_t x, int3
 }
 
 
+
+void attack_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool bombard) {
+	constexpr uint32_t depth = 0x14;
+	const Tile t = tile_there(c, depth, x, y);
+	if (direct_at<tile::has_city>(c, depth, t) || direct_at<tile::has_colony>(c, depth, t)) return;
+	const int32_t territory = static_cast<uint8_t>(tile_call(c, depth, t, Tile::get_territory));
+	if (territory > 0) {
+		if (!multiplayer(c, depth) && !direct_at<confirm_war>(c, depth, u, territory, true)) return;
+		if (multiplayer(c, depth) && (the_game(c).human_players() & bit(of_player<int32_t>(c, globals::players_id, u.owner()))))
+			direct_at<players::declare_war>(c, depth, player_of(c, u.owner()), territory, 0);
+		direct_at<may_declare_war>(c, depth, u, territory, true);
+	} else {
+		// Outside anyone's territory, each player near the tile counts it.
+		for (int32_t p = 1; p < int32_t{Player::count}; ++p) {
+			if (!(the_game(c).player_bits() & bit(of_player<int32_t>(c, globals::players_id, p))) || p == u.owner()) continue;
+			if (static_cast<uint8_t>(method_at(c, depth + 4, civ3_map_territory_near, the_map(c).addr, {u32(x), u32(y), u32(p)})))
+				player_of(c, p).relations()[u32(u.owner())][Player::incidents] += 1;
+		}
+	}
+	const int32_t kind = type_of(c, u.type()).unit_class();
+	if (kind == air && direct_at<try_flying_over_tile>(c, depth, u, x, y)) return;
+	if (kind == air) {
+		if (static_cast<uint8_t>(method_at(c, depth, civ3_main_screen_watches_unit_at, globals::main_screen, {u32(x), u32(y), u.addr})))
+			method_at(c, depth, civ3_unit_animate_strike, u.addr, {u32(x), u32(y)});
+	} else {
+		const int32_t screen = screen_player(c);
+		const Game game = the_game(c);
+		if (multiplayer(c, depth)) game.debug_bits() &= ~0x0cu;
+		const bool seen = (game.debug_bits() & 8) || direct_at<players::sees_tile>(c, depth, player_of(c, screen), u.x(), u.y()) ||
+		                  (of_player<uint32_t>(c, globals::players_contact + 4 * u32(u.owner()), screen) & Player::military_map);
+		if (seen && (method_at(c, depth, civ3_game_preferences_for, globals::game, {u32(kind)}) & watch_captures) &&
+		    !multiplayer(c, depth)) {
+			method_at(c, depth, civ3_main_screen_show_tile, globals::main_screen, {u32(x), u32(y)});
+			u.unknown_1dc() = 1;
+			const uint32_t facing = method_at(c, depth, civ3_map_direction, globals::unit_art, {u32(minus(x, u.x())), u32(minus(y, u.y()))});
+			method_at(c, depth, civ3_unit_play_attack_animation, u.addr, {facing});
+			u.unknown_1dc() = 0;
+		}
+	}
+	// It spends all its moves on a barricade and a road move's elsewhere; an
+	// army spends them only on a barricade.
+	const auto barricade = [&] { return static_cast<uint8_t>(tile_call(c, depth, t, Tile::has_barricade, {0})) != 0; };
+	if (!type_has(c, depth, u.type(), army) || barricade()) {
+		u.status() |= has_attacked;
+		if (barricade())
+			u.moves_used() = direct_at<max_move_points>(c, depth, u);
+		else
+			u.moves_used() = plus(u.moves_used(), Field<int32_t>(c.mem, globals::scenario_road_movement_rate));
+	}
+	if (!(tile_call(c, depth, t, Tile::get_overlays, {0}) & pillaged)) {
+		method_at(c, depth, civ3_unit_bombard_animation, u.addr, {u32(x), u32(y), 0});
+		return;
+	}
+	if (!multiplayer(c, depth)) {
+		direct_at<destroy_tile_improvements>(c, depth, u, bombard, x, y, territory);
+		return;
+	}
+	if (static_cast<uint8_t>(method_at(c, depth, civ3_is_multiplayer_host, globals::mp_host)))
+		method_at(c, depth, civ3_mp_send_pillage, globals::mp_object, {u32(u.id()), u32(bombard), u32(x), u32(y), u32(territory)});
+}
+
+
 // The walk's next slot is a local of the frame, at 0x20 below the entry
 // esp; the calls are below a frame a dword shorter than the original's.
 uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player) {
@@ -912,3 +979,4 @@ CIV3_ADAPTER(player_spawn_at_capital, civ3::players::spawn_at_capital);
 CIV3_ADAPTER(unit_can_pillage, civ3::units::can_pillage);
 CIV3_ADAPTER(unit_destroy_tile_improvements, civ3::units::destroy_tile_improvements);
 CIV3_ADAPTER(unit_capture_units, civ3::units::capture_units);
+CIV3_ADAPTER(unit_attack_tile, civ3::units::attack_tile);

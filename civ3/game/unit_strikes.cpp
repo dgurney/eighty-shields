@@ -25,7 +25,7 @@ CIV3_RECOMPILED(unit_play_attack_animation);
 CIV3_RECOMPILED(map_neighbor_index);
 CIV3_RECOMPILED(map_direction);
 CIV3_RECOMPILED(game_preferences_for);
-CIV3_RECOMPILED(unit_attack_tile);
+CIV3_HAND_WRITTEN(unit_attack_tile);
 CIV3_RECOMPILED(mp_send_air_bombard);
 CIV3_RECOMPILED(mp_send_missile_tile);
 CIV3_RECOMPILED(mp_send_missile_bombard);

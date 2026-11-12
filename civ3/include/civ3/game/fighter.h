@@ -108,6 +108,11 @@ void apply_zone_of_control(rc::Cpu& c, Fighter f, Unit u, int32_t from_x, int32_
 Unit choose_defender(rc::Cpu& c, Fighter f, int32_t x, int32_t y);
 Unit bombard_defender(rc::Cpu& c, Fighter f, Unit attacker, int32_t x, int32_t y, int32_t observer,
                       bool lethal_land, bool lethal_sea);
+// The units of (x, y) an aircraft's bombard of its city counts: those of
+// the classes bombard_defender walks, with more than a hit point left (a
+// land unit or a ship), that the attacker's owner sees, a ship on water or
+// in a city, an aircraft in a city.
+int32_t air_bombard_targets(rc::Cpu& c, Fighter f, Unit attacker, int32_t x, int32_t y);
 // The same for a stealth attack in a network game: the weakest, not of
 // strength 0.
 Unit choose_weakest_defender(rc::Cpu& c, Fighter f, int32_t x, int32_t y);
@@ -187,6 +192,7 @@ CIV3_NATIVE(thiscall, civ3::fighter::defensive_bombarder, fighter_defensive_bomb
 CIV3_NATIVE(thiscall, civ3::fighter::shows_battle, fighter_shows_battle);
 CIV3_NATIVE(thiscall, civ3::fighter::choose_defender, fighter_choose_defender);
 CIV3_NATIVE(thiscall, civ3::fighter::bombard_defender, fighter_bombard_defender);
+CIV3_NATIVE(thiscall, civ3::fighter::air_bombard_targets, fighter_air_bombard_targets);
 CIV3_NATIVE(thiscall, civ3::fighter::choose_weakest_defender, fighter_choose_weakest_defender);
 CIV3_NATIVE(thiscall, civ3::fighter::begin, fighter_begin);
 CIV3_NATIVE(thiscall, civ3::fighter::begin_against, fighter_begin_against);

@@ -24,6 +24,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
+#include "civ3/ui/popup.h"
 
 CIV3_RECOMPILED(tile_first_unit_at);
 CIV3_HAND_WRITTEN(unit_carried_count);
@@ -42,6 +43,14 @@ CIV3_RECOMPILED(path_finder_find);
 CIV3_RECOMPILED(popup_set_text_key);
 CIV3_RECOMPILED(popup_add_choice);
 CIV3_RECOMPILED(popup_show);
+CIV3_HAND_WRITTEN(popup_form_set_text);
+CIV3_HAND_WRITTEN(get_popup_form);
+CIV3_HAND_WRITTEN(text_param_string);
+CIV3_HAND_WRITTEN(player_leader_name);
+CIV3_HAND_WRITTEN(replay_add);
+CIV3_RECOMPILED(int_vector_insert);
+CIV3_HAND_WRITTEN(is_multiplayer);
+CIV3_HAND_WRITTEN(unit_despawn);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 
 namespace {
@@ -63,6 +72,16 @@ constexpr uint32_t M32 = 0xFFFFFFFFu;
 // The abilities they test (UnitType's index).
 constexpr uint32_t blitz = 2, ability_3 = 3, amphibious = 6, ability_d = 0x0d, ability_10 = 0x10,
                    army = UnitType::army, great_leader = 0x13, tactical_missile = 0x17;
+// The ability of a king, which a stealth attack takes at once.
+constexpr uint32_t king = 0x1d;
+// A stealth attack (UnitType::actions' id), and the room its candidates'
+// vector grows by.
+constexpr uint32_t stealth_attack = 0x10010000;
+constexpr uint32_t candidates_room = 10;
+// The replay's kind of a captive freed.
+constexpr uint32_t replay_rescue = 9;
+// The popup's flag of a network game.
+constexpr uint32_t network_popup = 0x4000;
 // The status bit of a unit that has attacked this turn.
 constexpr uint32_t has_attacked = 4;
 // The game's flag of the scenario's civilizations in alliances (Game::flags).
@@ -516,6 +535,53 @@ bool can_rescue_captive(rc::Cpu& c, Unit u) {
 	return false;
 }
 
+// Its rescue of the first captive on its tile it can free, as
+// can_rescue_captive asks, in the unit list's order: the replay's, the
+// captive's race and type carried, the screen player of the captive's race
+// told THEY_TOOK_FLAG outside the alliances' games and those that let any
+// flag be taken; then the captive goes.
+void rescue_captive(rc::Cpu& c, Unit u) {
+	constexpr uint32_t depth = 0x14;
+	const IdList units = the_unit_list(c);
+	const auto race = [&](int32_t p) { return int32_t{of_player<int32_t>(c, globals::players_race, p)}; };
+	const biq::GameSetup setup(c, globals::game_setup);
+	const auto alliance = [&](int32_t r) { return direct_at<biq::game_setup::civ_alliance>(c, depth, setup, r); };
+	const auto any_flag = [&] { return Field<uint8_t>(c.mem, globals::game_setup_capture_any_flag) != 0; };
+	for (int32_t id = 0; id <= units.last(); ++id) {
+		const Unit v = find_unit(units, id);
+		if (!v || v.x() != u.x() || v.y() != u.y() || !has(c, depth, v, ability_d)) continue;
+		bool frees;
+		if (rc::rd8(c.mem, globals::game_setup_capture_any_flag) == 1) {
+			frees = true;
+		} else if (the_game(c).flags() & civs_allied) {
+			if (alliance(race(v.owner())) == 0) {
+				frees = race(v.owner()) == race(u.owner());
+			} else {
+				const int32_t theirs = race(v.owner());
+				const int32_t ours = alliance(race(u.owner()));
+				frees = alliance(theirs) == ours;
+			}
+		} else {
+			frees = race(v.owner()) != race(u.owner());
+		}
+		if (!frees) continue;
+		method_at(c, depth, civ3_replay_add, globals::replay, {replay_rescue, u32(u.owner()), u32(u.x()), u32(u.y()), 0, 0});
+		u.captive_race() = static_cast<int8_t>(v.race());
+		u.captive_type() = static_cast<int16_t>(v.type());
+		if (race(v.owner()) == race(Field<int32_t>(c.mem, globals::screen_player)) && !(the_game(c).flags() & civs_allied) &&
+		    !any_flag()) {
+			const uint32_t form = call_at(c, depth, civ3_get_popup_form);
+			call_at(c, depth, civ3_text_param_string,
+			        {0, method_at(c, depth, civ3_player_leader_name, player_of(c, u.owner()).addr), M32, M32});
+			const uint32_t flag = static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) ? network_popup : 0;
+			virtual_at(c, depth, form, Popup::text_slot, {globals::script_path, globals::str_they_took_flag, M32, 0, flag, 0});
+			method_at(c, depth, civ3_popup_show, form, {0, 0});
+		}
+		method_at(c, depth, civ3_unit_despawn, v.addr, {0, 0, 0, 0, 0, 0, 0});
+		return;
+	}
+}
+
 // The great leader's hurry of an improvement (the city's order, read into
 // locals 4 and 8 below the entry esp): a leader of no kind hurries a wonder
 // or a spaceship part, a military one anything but a great wonder, a
@@ -753,6 +819,75 @@ bool can_stealth_attack(rc::Cpu& c, Unit u, Unit target) {
 	return direct<biq::int_list::contains>(c, type_of(c, u.type()).stealth_targets(), target.type());
 }
 
+// The candidates are in a vector kept for them (stealth_target_candidates),
+// grown to ten more than it holds when it is full; the original's resize
+// also shrinks one longer than that, which its growth alone never makes.
+// The walk's next slot is x's argument slot, as the original's, and the
+// growth's fill a local 4 below the entry esp.
+bool choose_stealth_target(rc::Cpu& c, Unit u, int32_t player, int32_t x, int32_t y, bool ask, gaddr<uint32_t> out) {
+	constexpr uint32_t depth = 0x1c;
+	const uint32_t next = c.esp + 8, fill = c.esp - 4;
+	if (out.addr) rc::wr32(c.mem, out.addr, 0);
+	if (!(type_of(c, u.type()).actions()[UnitType::special_actions] & stealth_attack)) return false;
+	if (const City city = city_at(c, depth, x, y); city && direct_at<cities::stops_stealth_attack>(c, depth, city))
+		return false;
+	const bool popup = !static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) && ask &&
+	                   Field<int32_t>(c.mem, globals::screen_player) == u.owner();
+	if (popup)
+		method_at(c, depth, civ3_popup_form_set_text, globals::stealth_target_popup,
+		          {globals::script_path, globals::str_select_assassin, M32, 0, 0, 0});
+	if (!direct_at<map::in_bounds>(c, depth, the_map(c), x, y)) return false;
+	const IdList units = the_unit_list(c);
+	const biq::IntVector candidates(c, globals::stealth_target_candidates);
+	const auto first = [&] { return static_cast<uint32_t>(candidates.first().get()); };
+	const auto size = [&] {
+		return first() ? static_cast<uint32_t>(static_cast<int32_t>(static_cast<uint32_t>(candidates.last().get()) - first()) >> 2) : 0;
+	};
+	const Stack s{c, next};
+	int32_t count = 0;
+	for (int32_t id = s.first(tile_there(c, depth, x, y), depth); id != -1; id = s.after()) {
+		const Unit v = find_unit(units, id);
+		if (!v || v.owner() != player || !direct_at<can_stealth_attack>(c, depth, u, v)) continue;
+		++count;
+		if (!ask) {
+			if (count > 1) return true;
+			continue;
+		}
+		if (popup) {
+			rc::wr8(c.mem, globals::temp_str, 0);
+			append(c, rc::rd8(c.mem, v.addr + offsetof(Unit::Layout, name))
+			              ? v.addr + static_cast<uint32_t>(offsetof(Unit::Layout, name))
+			              : type_of(c, v.type()).addr + static_cast<uint32_t>(offsetof(UnitType::Layout, name)));
+			method_at(c, depth, civ3_popup_add_choice, civ3::Popup(c, globals::stealth_target_popup).choices().addr,
+			          {globals::temp_str, u32(v.id())});
+		}
+		if (u32(count) > size()) {
+			rc::wr32(c.mem, fill, 0);
+			method_at(c, depth, civ3_int_vector_insert, candidates.addr,
+			          {static_cast<uint32_t>(candidates.last().get()), u32(count) + candidates_room - size(), fill});
+		}
+		rc::wr32(c.mem, first() + 4 * u32(count - 1), u32(v.id()));
+	}
+	if (count <= 1 || !out.addr) return false;
+	if (popup) {
+		const auto choice = static_cast<int32_t>(method_at(c, depth, civ3_popup_show, globals::stealth_target_popup, {0, 0}));
+		const Unit picked = find_unit(units, choice);
+		rc::wr32(c.mem, out.addr, picked.addr);
+		return picked.addr != 0;
+	}
+	// Its AI's choice: the one it values most, a king at once.
+	int32_t best = -1;
+	for (int32_t i = 0; i < count; ++i) {
+		const Unit v = find_unit(units, static_cast<int32_t>(rc::rd32(c.mem, first() + 4 * u32(i))));
+		const auto value = static_cast<int32_t>(virtual_at(c, depth, u.addr, Unit::ai_target_value, {v.addr}));
+		if (value <= best && !type_or_army_has(c, depth, v, king)) continue;
+		best = value;
+		rc::wr32(c.mem, out.addr, v.addr);
+		if (type_or_army_has(c, depth, v, king)) break;
+	}
+	return rc::rd32(c.mem, out.addr) != 0;
+}
+
 // A telepad of a type with the telepad action (or bit 28 of the word) for a
 // traveller with the teleport action whose type lists the telepad's, with
 // more than a hit point left, within its type's range by the distances in
@@ -793,6 +928,8 @@ CIV3_ADAPTER(unit_can_perform_command, civ3::units::can_perform_command);
 CIV3_ADAPTER(unit_can_upgrade, civ3::units::can_upgrade);
 CIV3_ADAPTER(unit_upgrade_cost, civ3::units::upgrade_cost);
 CIV3_ADAPTER(unit_can_rescue_captive, civ3::units::can_rescue_captive);
+CIV3_ADAPTER(unit_rescue_captive, civ3::units::rescue_captive);
+CIV3_ADAPTER(unit_choose_stealth_target, civ3::units::choose_stealth_target);
 CIV3_ADAPTER(unit_can_hurry_production, civ3::units::can_hurry_production);
 CIV3_ADAPTER(unit_can_airlift, civ3::units::can_airlift);
 CIV3_ADAPTER(unit_can_airdrop, civ3::units::can_airdrop);

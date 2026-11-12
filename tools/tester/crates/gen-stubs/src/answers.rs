@@ -639,6 +639,8 @@ fn callback_returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("unit_escorts_needed", span(1, 3, "the escorters it wants, 1 to 3 (unit.h's escorts_needed)"));
     d.insert("unit_count_2c", count("a count its slot 0x2c keeps, from 0"));
     d.insert("unit_tile_value", count("slot 0x2c's count, halved, raised by 2 or 4, or 0"));
+    d.insert("unit_target_value", span(-(1 << 0x1f), MOST,
+        "its AI's value of a target (units::ai_target_value): 1, or the target type's cost in fifties of shields and more by its attack and defence, which the PRTO reader leaves unbounded (unit_type_read), _ftol's 0x80000000 past an int"));
     d.insert("city_level", span(0, 1, "whether it is a metropolis, or a city or larger (city.h)"));
     d.insert("city_method_6c", span(0, 1, "0 or 1 at its returns"));
     d.insert("city_count_44", count("a count its slot 0x44 keeps, from 0"));

@@ -402,7 +402,7 @@ pub static MOVE_GUESTS: LazyLock<Vec<(&'static str, Option<i64>)>> = LazyLock::n
     for g in [
         "thiscall2", "thiscall6", "thiscall0_type", "thiscall2_type", "thiscall0_landmass", "getter", "civ_aggression", "player_best_government",
         "city_best_worker_tile_slot", "city_defenders_wanted", "unit_count_2c", "unit_escorts_needed", "unit_escorts_with_it", "city_level", "city_method_6c",
-        "city_count_44", "city_supported_units", "city_instruct_worker", "unit_tile_value", "unit_is_enemy_of_player", "player_attitude",
+        "city_count_44", "city_supported_units", "city_instruct_worker", "unit_tile_value", "unit_is_enemy_of_player", "player_attitude", "unit_target_value",
     ] {
         out.push((g, None));
     }
@@ -968,6 +968,10 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     for (slot, guest) in UNIT_METHODS {
         words[(slot / 4) as usize] = entry(cx, guest);
     }
+    // Its AI's value of a target (slot 0x6c), whose whole result a stealth attack's choice compares.
+    if cx.ctx.function == "unit_choose_stealth_target" {
+        words[(0x6C / 4) as usize] = entry(cx, "unit_target_value");
+    }
     let vtable = place(cx, &le_words(words))?;
     // Every unit of the world has it, as every unit of the game has the Unit vtable.
     for v in &units {
@@ -1279,6 +1283,21 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
             let slot = cx.rng.randrange_to(4);
             let id = read32(cx.st, u + 0x20);
             cx.st.write32(net + MOVE_IDS + 4 * slot, id);
+        }
+    }
+    // A pillage's message goes out by the network object's count of connections (0x2060, mp_send_pillage's at
+    // 0x004757ae), a counter the session's reset clears and 0x00469439 adds 1 to.
+    if cx.ctx.function == "unit_attack_tile" {
+        if let Some(net) = cx.places.get("mp_object").copied() {
+            let connections = cx.rng.randrange_to(5);
+            cx.st.write32(net + 0x2060, connections);
+        }
+    }
+    // A sacrifice adds to its owner's culture total (player.h's Culture), as territory's worlds have them.
+    if cx.ctx.function == "unit_sacrifice" {
+        for k in 0..32 {
+            let total = if cx.rng.random() < 0.9 { cx.rng.choice(&[0, 0, 3, 10, 100]) } else { cx.rng.randrange_to(100000) };
+            cx.st.write32(players + PLAYER_SIZE * k + territory::PLAYER_CULTURE_TOTAL, total);
         }
     }
     jobs(cx)?;
@@ -3419,6 +3438,14 @@ pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
                 _ => u,
             });
         }
+        "culture-record" => {
+            // A player's culture (player.h's Culture), whose total a sacrifice adds to: mostly small, as territory's
+            // worlds have them.
+            let total = if cx.rng.random() < 0.9 { cx.rng.choice(&[0, 0, 3, 10, 100]) } else { cx.rng.randrange_to(100000) };
+            let mut obj = Sparse::new(0x2C);
+            obj.put(0x20, &(total as u32).to_le_bytes());
+            return place_sparse(cx, &obj);
+        }
         // A move's world with a battle's (unit_queries' battle-unit).
         "attack-unit" => return make_world(cx, edge),
         "strike-unit" => {
@@ -3561,8 +3588,10 @@ pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
             let to = *cx.ctx.get::<MoveTo>().unwrap_or_else(|| panic!("a {base} needs a move-x before it"));
             Ok(to.1 & M32)
         }
+        "stealth-player" => stealth_player(cx, &q, &m, edge),
         "attack-x" | "attack-y" | "attack-toward" => {
-            if base == "attack-x" {
+            // (A stealth attack's player picked the tile first.)
+            if base == "attack-x" && cx.ctx.get::<AttackTo>().is_none() {
                 // The game attacks a neighbour, the one in the attack's direction (neighbor_offset's index, from 1), mostly
                 // a defended one.
                 let mut on: Vec<i64> = (0..8i64).filter(|n| on_map(&m, q.x + uq::NEIGHBOURS[*n as usize].0, q.y + uq::NEIGHBOURS[*n as usize].1)).map(|n| n + 1).collect();
@@ -3711,6 +3740,38 @@ fn move_x(cx: &mut Cx, q: &Query, m: &WorldMap, edge: Option<usize>) -> R<i64> {
 
 /// Captures follow an attack on civilians, artillery or flags. Random military defenders otherwise reject the capture before
 /// any of those paths can run.
+/// The player whose units on the tile a stealth attack chooses among (unit_choose_stealth_target): mostly the owner
+/// of a unit on a neighbour the attack's tile is (the attack-x after it), mostly a defended one, as the attack's
+/// caller passes it (unit_attack, 0x005b63a8), else another; and the unit's type mostly with the stealth attack and
+/// those units' types among its stealth targets, as a scenario's PRTO records give them (unit_type_read).
+fn stealth_player(cx: &mut Cx, q: &Query, m: &WorldMap, edge: Option<usize>) -> R<i64> {
+    let mut on: Vec<i64> = (1..=8i64).filter(|n| on_map(m, q.x + uq::NEIGHBOURS[(*n - 1) as usize].0, q.y + uq::NEIGHBOURS[(*n - 1) as usize].1)).collect();
+    if on.is_empty() {
+        on.push(1);
+    }
+    let from = if !q.defended.is_empty() && cx.rng.random() < 0.9 { &q.defended } else { &on };
+    let to = cx.rng.choice(from);
+    cx.ctx.set(AttackTo(to));
+    let (dx, dy) = uq::NEIGHBOURS[(to - 1) as usize];
+    let there: Vec<(i64, i64)> = q.near_units.iter().filter(|n| (n.1, n.2) == (q.x + dx, q.y + dy)).map(|n| (n.0, n.3)).collect();
+    let r = unit_rules(cx.ctx);
+    let own = r.types + uq::TYPE_SIZE * q.unit_type;
+    if cx.rng.random() < 0.8 {
+        let v = read32(cx.st, own + unit_commands::TYPE_ACTIONS + 4) | 0x10000;
+        cx.st.write32(own + unit_commands::TYPE_ACTIONS + 4, v);
+    }
+    if !there.is_empty() && cx.rng.random() < 0.7 {
+        let mut targets: Vec<i64> = there.iter().map(|t| t.1).collect();
+        targets.sort_unstable();
+        targets.dedup();
+        unit_commands::int_list(cx, own + unit_commands::TYPE_STEALTH, &targets, "")?;
+    }
+    let e = edge.unwrap_or_else(|| pick(cx.rng, &[6.0, 1.0]));
+    let owners: Vec<i64> = there.iter().map(|t| read32(cx.st, t.0 + uq::UNIT_OWNER)).collect();
+    let other = cx.rng.randrange_to(PLAYERS);
+    Ok(if e == 0 && !owners.is_empty() { cx.rng.choice(&owners) } else { other })
+}
+
 fn capture_victim(cx: &mut Cx, q: &Query, m: &WorldMap, victim: i64) {
     let (x, y) = read_place(cx.st, victim + uq::UNIT_X);
     cx.ctx.set(MoveTo(x, y));
@@ -3811,6 +3872,8 @@ pub fn module() -> Module {
             KindDecl::new("attack-x", 2),
             KindDecl::new("attack-y", 1),
             KindDecl::new("attack-toward", 1),
+            KindDecl::new("stealth-player", 2),
+            KindDecl::new("culture-record", 1),
             KindDecl::new("move-x", 5),
             KindDecl::new("move-y", 1),
             KindDecl::new("move-in-x", 3),

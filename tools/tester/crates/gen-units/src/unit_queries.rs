@@ -1351,6 +1351,21 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
                 cx.st.write32(types + TYPE_SIZE * t + TYPE_DEFENCE, defence);
             }
             near.push(other);
+            if cx.ctx.function == "unit_choose_stealth_target" && !defending_army {
+                // A stealth attack chooses among the tile's units of the player: a few more of the foe's there.
+                let more = cx.rng.choice(&[0, 1, 2, 3]).min(rest.len());
+                for _ in 0..more {
+                    let member = rest.remove(0);
+                    units.insert(member, new(cx.rng, member, nx, ny, -1));
+                    let d = unit_mut(&mut units, member);
+                    put32(d, UNIT_OWNER, foe);
+                    if !kinds.is_empty() {
+                        let t = cx.rng.choice(&kinds);
+                        put32(d, UNIT_TYPE, t);
+                    }
+                    near.push(member);
+                }
+            }
         }
     }
     if transports && ntypes > 1 {

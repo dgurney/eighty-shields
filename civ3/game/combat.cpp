@@ -448,6 +448,47 @@ Unit bombard_defender(rc::Cpu& c, Fighter f, Unit attacker, int32_t x, int32_t y
 	return none;
 }
 
+// The classes as bombard_defender's but for a land unit, which counts only
+// ships, and only on water. The walk's next slot is the unit's argument's.
+int32_t air_bombard_targets(rc::Cpu& c, Fighter, Unit attacker, int32_t x, int32_t y) {
+	constexpr uint32_t depth = 0x54;
+	const UnitType type = type_of(c, attacker);
+	const City city = direct_at<map::city_at>(c, depth, x, y);
+	const int32_t owner = attacker.owner();
+	std::array<int32_t, 3> classes;
+	if (type.ai_strategies() & (1u << 5) || type.unit_class() == UnitType::sea)
+		classes = {1, 2, 0};
+	else if (type.unit_class() == UnitType::land)
+		classes = is_water(c, tile_there(c, x, y)) ? std::array<int32_t, 3>{1, -1, -1}
+		                                           : std::array<int32_t, 3>{-1, -1, -1};
+	else if (type.unit_class() == UnitType::air)
+		classes = {2, 1, 0};
+	else
+		return 0;
+	const units::Stack stack{c, c.esp + 4};
+	int32_t count = 0;
+	for (const int32_t unit_class : classes) {
+		if (unit_class == -1) break;
+		rc::wr32(c.mem, stack.next, 0);
+		int32_t slot = direct_at<map::in_bounds>(c, depth, the_map(c), x, y)
+		                   ? stack.first(direct_at<map::tile_at>(c, depth, x, y), depth) : -1;
+		for (; slot != -1; slot = stack.after()) {
+			const Unit u = find_unit(the_unit_list(c), slot);
+			if (!u || direct_at<units::containing_army>(c, depth, u) ||
+			    direct_at<units::defence_strength>(c, depth, u) <= 0) continue;
+			const int32_t kind = class_of(c, u);
+			if ((kind == UnitType::land || kind == UnitType::sea) &&
+			    std::clamp(plus(direct_at<units::max_hit_points>(c, depth, u), -u.damage()), 0, 9999) < 2) continue;
+			if (!direct_at<units::is_visible_to>(c, depth, u, owner, 1) || kind != unit_class) continue;
+			const bool water = is_water(c, tile_there(c, x, y));
+			if ((kind != UnitType::sea && water) || (kind == UnitType::sea && !water && !city) ||
+			    (kind == UnitType::air && !city)) continue;
+			++count;
+		}
+	}
+	return count;
+}
+
 Unit choose_weakest_defender(rc::Cpu& c, Fighter f, int32_t x, int32_t y) {
 	return walk_defenders(c, f, x, y, weakest_start, true,
 	                      [&](uint32_t depth, Unit u, int32_t strength, Unit best, int32_t best_strength) {
@@ -499,6 +540,7 @@ CIV3_ADAPTER(fighter_defensive_bombarder, civ3::fighter::defensive_bombarder);
 CIV3_ADAPTER(fighter_shows_battle, civ3::fighter::shows_battle);
 CIV3_ADAPTER(fighter_choose_defender, civ3::fighter::choose_defender);
 CIV3_ADAPTER(fighter_bombard_defender, civ3::fighter::bombard_defender);
+CIV3_ADAPTER(fighter_air_bombard_targets, civ3::fighter::air_bombard_targets);
 CIV3_ADAPTER(fighter_choose_weakest_defender, civ3::fighter::choose_weakest_defender);
 CIV3_ADAPTER(fighter_begin, civ3::fighter::begin);
 CIV3_ADAPTER(fighter_begin_against, civ3::fighter::begin_against);

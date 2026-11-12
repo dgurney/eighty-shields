@@ -386,10 +386,13 @@ fn stubs() -> Vec<(String, Guest)> {
         ("tech_tree_construct".to_owned(), g(0, rl(&["mov eax, ecx", "ret"])).this().game().returns(answers::pointer("the form", false))),
         // The session's send of a message: it keeps the message's body (past its head of 0x30, as long as the
         // head says), in the static form nothing else uses here, so that memory compares it; of the tech tree's
-        // (kind 0x14), but for the three bytes after its flag that nothing sets.
+        // (kind 0x14), but for the three bytes after its flag that nothing sets, and of a pillage (kind 0x61,
+        // mp_send_pillage) the same after its bombard's flag, of which the receiver reads only the byte
+        // (0x00479e3b).
         ("mp_message_send".to_owned(), g(3, l(&["push esi", "push edi", "push ecx", "mov esi, dword ptr [esp+20]", "mov ecx, dword ptr [esi]",
             "sub ecx, 0x30", "shr ecx, 2", "add esi, 0x30", "lea edi, dword ptr [{tech_pictures}]", "rep movsd",
             "mov esi, dword ptr [esp+20]", "cmp dword ptr [esi+4], 0x14", "jne 1f", "and dword ptr [{tech_pictures}+8], 0xff", "1:",
+            "cmp dword ptr [esi+4], 0x61", "jne 2f", "and dword ptr [{tech_pictures}], 0xff", "2:",
             "pop ecx", "pop edi", "pop esi", "ret"])).game()),
         ("tech_tree_destruct".to_owned(), g(0, rl(&["ret"])).this().game()),
     ]
