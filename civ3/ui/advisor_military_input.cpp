@@ -55,7 +55,7 @@ CIV3_RECOMPILED(unit_row_reset);
 CIV3_RECOMPILED(unit_rows_erase);
 CIV3_RECOMPILED(unit_rows_reset);
 CIV3_RECOMPILED(unit_rows_resize);
-CIV3_RECOMPILED(unit_select);
+CIV3_HAND_WRITTEN(unit_select);
 CIV3_HAND_WRITTEN(unit_set_state);
 CIV3_HAND_WRITTEN(unit_upgrade);
 CIV3_HAND_WRITTEN(unit_upgrade_cost);

@@ -22,6 +22,7 @@
 //! - title-art: the popups' background surface that the title's art set last (popup_13dc's, none or
 //!   popup_background_surface), and the picture that pcx_read's stub gives the art's surface.
 //! - pedia-key: one of KEYS, or another.
+//! - pedia-name: one of NAMES, or another.
 //! - pedia-file: the file the Civilopedia read last, so that its reading returns early:
 //!   Text\Civilopedia.txt's hundreds of concepts would fill the tester's heap. The golden master's menus
 //!   and interface sessions check the whole reading, by the pages it draws.
@@ -72,6 +73,9 @@ const PEDIA_KINDS: [i64; 5] = [0, 1, 6, 0xd, 0x10];
 // NewGame's world seed's name (game.h), 10 bytes.
 const NEW_GAME_SEED_NAME: i64 = 0x1BC;
 const KEYS: [&[u8]; 4] = [b"TECH_Bronze_Working", b"PRTO_Warrior", b"GCON_Cities", b"BLDG_Palace"];
+// The entries' names (CivilopediaEntry::name, 0x04), each key's, which a hut's message of a tech looks up
+// (civilopedia_find).
+const NAMES: [&[u8]; 4] = [b"Bronze Working", b"Warrior", b"Cities", b"Palace"];
 // The scenario's count of each kind's records (a global the read sums entries by) and its section,
 // whose counts in the install's scenario files are the real ones.
 const COUNTS: [(&str, &str, &str); 7] = [
@@ -228,6 +232,8 @@ fn civilopedia(cx: &mut Cx) -> R<i64> {
         e.put(0, &d(entry_vtable));
         let key = cx.rng.choice(&KEYS);
         e.put(0x44, &[key, &[0]].concat());
+        let name = NAMES[KEYS.iter().position(|k| *k == key).expect("a key of KEYS")];
+        e.put(4, &[name, &[0]].concat());
         e.put(0x10c, &d(cx.rng.choice(&[0, 5, 6, 0xd, 0xe, 0xf, 0x10])));
         e.put(0x130, &[cx.rng.choice(&[0, 1, 0xff])]);
         e.put(0x131, &[cx.rng.randrange_to(2) as u8]);
@@ -427,6 +433,12 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             Some(e) => PEDIA_KINDS[e],
             None => cx.rng.randrange_to(0x11),
         }),
+        "pedia-name" => {
+            let mut names = NAMES.to_vec();
+            names.push(b"Iron Working");
+            let name = cx.rng.choice(&names);
+            int(string(cx, name)?)
+        }
         "pedia-key" => {
             let mut keys = KEYS.to_vec();
             keys.push(b"NONE");
@@ -482,6 +494,7 @@ fn kinds() -> Vec<KindDecl> {
         kind("player-setup", 5, screen).wide(),
         kind("civilopedia", 5, &["thiscall0", "thiscall2", "thiscall3", "art_size"]).wide(),
         KindDecl::new("pedia-key", 5),
+        KindDecl::new("pedia-name", 5),
         KindDecl::new("pedia-file", 5),
         KindDecl::new("pedia-row", PEDIA_ROWS.len() as i64),
         KindDecl::new("pedia-kind", PEDIA_KINDS.len() as i64),

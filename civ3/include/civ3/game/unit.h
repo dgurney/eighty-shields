@@ -672,6 +672,8 @@ void score_kill(rc::Cpu& c, Unit u, Unit loser, bool advancing);
 void animate_nuke_launch(rc::Cpu& c, Unit u);
 void animate_cruise_missile(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 void animate_sdi(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+void animate_air_drop(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+void animate_paradrop(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 int32_t after_win(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t victim);
 // Its owner's sight of the 49 tiles within 3 of it, by what it sees
 // (can_see_tile): added around it, outside a transport, and for each tile
@@ -726,6 +728,12 @@ int32_t teleport(rc::Cpu& c, Unit u, int32_t x, int32_t y, Unit telepad);
 // unless it fails. A fast step needs the game's ai_patrol.
 int32_t escorted_step(rc::Cpu& c, Unit u, int32_t direction, bool fast);
 int32_t escorted_teleport(rc::Cpu& c, Unit u, int32_t x, int32_t y, Unit telepad);
+
+// What it shows (civ3/game/unit_screens.cpp): its selection by the
+// screen's player, and its type's icon (cdecl: the type, the player and a
+// flag of 2 for a scientific leader's).
+void select(rc::Cpu& c, Unit u);
+int32_t icon_index(rc::Cpu& c, int32_t type, int32_t player, uint32_t flags);
 
 // Its orders (civ3/game/unit_orders.cpp): the vtable's turn (take_turn),
 // standing orders and carrying out of its orders (whether it has no hit
@@ -934,6 +942,8 @@ CIV3_NATIVE(thiscall, civ3::units::can_move_to_adjacent_tile, unit_can_move_to_a
 CIV3_NATIVE(thiscall, civ3::units::can_teleport_to, unit_can_teleport_to);
 CIV3_NATIVE(thiscall, civ3::units::teleport, unit_teleport);
 CIV3_NATIVE(thiscall, civ3::units::escorted_step, unit_escorted_step);
+CIV3_NATIVE(thiscall, civ3::units::select, unit_select);
+CIV3_NATIVE(cdecl, civ3::units::icon_index, unit_icon_index);
 CIV3_NATIVE(thiscall, civ3::units::take_turn, unit_take_turn);
 CIV3_NATIVE(thiscall, civ3::units::standing_orders, unit_standing_orders);
 CIV3_NATIVE(thiscall, civ3::units::go_to, unit_go_to);
@@ -1002,6 +1012,8 @@ CIV3_NATIVE(thiscall, civ3::units::score_kill, unit_score_kill);
 CIV3_NATIVE(thiscall, civ3::units::animate_nuke_launch, unit_animate_nuke_launch);
 CIV3_NATIVE(thiscall, civ3::units::animate_cruise_missile, unit_animate_cruise_missile);
 CIV3_NATIVE(thiscall, civ3::units::animate_sdi, unit_animate_sdi);
+CIV3_NATIVE(thiscall, civ3::units::animate_air_drop, unit_animate_air_drop);
+CIV3_NATIVE(thiscall, civ3::units::animate_paradrop, unit_animate_paradrop);
 CIV3_NATIVE(thiscall, civ3::units::after_win, unit_after_win);
 CIV3_NATIVE(thiscall, civ3::units::update_sight, unit_update_sight);
 CIV3_NATIVE(thiscall, civ3::units::attack, unit_attack);

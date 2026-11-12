@@ -564,11 +564,20 @@ void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, uint32_t surface);
 // has a next node, else at the end. The list's count.
 int32_t unit_id_list_insert_after(rc::Cpu& c, UnitIdList list, int32_t id, uint32_t after);
 
+// A goody hut's outcome told to the screen's player (0x004dcaf0,
+// civ3/ui/main_screen_hut.cpp, cdecl with the screen first): by
+// hut_outcome's `kind`, gold, maps, a city, nothing, settlers, mercenaries,
+// a tech (`value` its name, `extra` its index) or barbarians, each with the
+// hut's barbarian tribe.
+void main_screen_hut_message(rc::Cpu& c, MainScreen self, int32_t player, int32_t x, int32_t y, int32_t tribe, int32_t kind,
+                             uint32_t value, int32_t extra);
+
 } // namespace ui
 } // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_map_message, main_screen_map_message);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_wonder_started, main_screen_wonder_started);
+CIV3_NATIVE(cdecl, civ3::ui::main_screen_hut_message, main_screen_hut_message);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_right_click_tile, main_screen_right_click_tile);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_next_unit, main_screen_next_unit);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_assemble_units, main_screen_assemble_units);

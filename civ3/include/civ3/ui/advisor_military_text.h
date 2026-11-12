@@ -12,7 +12,7 @@
 CIV3_RECOMPILED(font_get);
 CIV3_HAND_WRITTEN(sprite_draw);
 CIV3_HAND_WRITTEN(surface_set_font);
-CIV3_RECOMPILED(unit_icon_index);
+CIV3_HAND_WRITTEN(unit_icon_index);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(surface_draw_text_at);
 CIV3_HAND_WRITTEN(surface_draw_text_in_rect);

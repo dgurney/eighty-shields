@@ -302,6 +302,10 @@ int32_t civilopedia_link(rc::Cpu& c, Civilopedia self, int32_t index, int32_t ki
 int32_t civilopedia_link_record(rc::Cpu& c, Civilopedia self, int32_t link);
 int32_t civilopedia_link_kind(rc::Cpu& c, Civilopedia self, int32_t link);
 
+// The place of the entry of a kind (CivilopediaEntry::kind) whose name is
+// `name` (0x004cbb20), -1 for none.
+int32_t civilopedia_find(rc::Cpu& c, Civilopedia self, uint32_t name, int32_t kind);
+
 // The Civilopedia opened at the entry whose key is `key` (0x004cbe10,
 // C3X's Civilopedia_open), or at none (-1) where no entry has
 // it: civilopedia_show_entry with `remember`.
@@ -343,6 +347,7 @@ void civilopedia_read(rc::Cpu& c, Civilopedia self, uint32_t texts, uint32_t ico
 } // namespace ui
 } // namespace civ3
 
+CIV3_NATIVE(thiscall, civ3::ui::civilopedia_find, civilopedia_find);
 CIV3_NATIVE(thiscall, civ3::ui::civilopedia_link, civilopedia_link);
 CIV3_NATIVE(thiscall, civ3::ui::civilopedia_link_record, civilopedia_link_record);
 CIV3_NATIVE(thiscall, civ3::ui::civilopedia_link_kind, civilopedia_link_kind);

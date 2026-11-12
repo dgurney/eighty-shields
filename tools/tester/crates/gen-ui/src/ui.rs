@@ -17,6 +17,7 @@ use civ3_gen_core::registry::{CopyRule, Hook, KindDecl, Module, Phase};
 use civ3_gen_engine::common::{self, kind, *};
 use civ3_gen_files::scenario_list;
 use civ3_gen_rules::rules;
+use civ3_gen_units::place as place_bytes;
 use civ3_gen_stubs::consts::{POPUP_FORM, SPAWNED_UNIT};
 use civ3_gen_stubs::marks::interface_art::{RESOLVE_MAGIC, RESOLVE_MARK, RESOLVE_NAME, RESOLVE_PATH};
 use civ3_gen_stubs::marks::ui::{TEXT_BUFFER_MAGIC, TEXT_BUFFER_MARK};
@@ -696,7 +697,104 @@ fn main_screen(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let x = cx.rng.choice(&[-1, 0, 1, 5, 9]);
     let y = cx.rng.choice(&[-1, 0, 1, 5, 9]);
     cx.st.write(a + 0x5028, &words(&[x, y]));
+    if cx.ctx.function == "main_screen_hut_message" {
+        // The screen's player, a person's, never the barbarians, as the hut's player is not.
+        let v = cx.rng.choice(&[1, 2, 3]);
+        cx.st.write(a + 0x4DBC, &d(v));
+        hut_world(cx)?;
+    }
     Ok(a)
+}
+
+/// A unit type's icon's world (unit_screens.cpp's icon_index): three unit types (PRTO, 0x138 bytes) and
+/// four eras (ERAS, 0x10c bytes) as real scenarios have them, with their Civilopedia entries, and each
+/// player's era; the type's index.
+fn icon_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    let mut all = Vec::new();
+    for _ in 0..3 {
+        // Their lists empty (rules' edge 0): the telepads' lists are null in every game's.
+        let t = rules::unit_type(cx.rng, cx.lay, cx.st, Some(0))?;
+        all.extend_from_slice(t.get(0, t.len()));
+    }
+    let types = place_bytes(cx, &all)?;
+    cx.st.write(cx.places["scenario_unit_types"], &d(types));
+    let records = real_biq::records(cx.rng, "ERAS", 4).unwrap_or_else(|| vec![vec![0u8; 0x10C]; 4]);
+    let eras = place_bytes(cx, &records.concat())?;
+    cx.st.write(cx.places["scenario_eras"], &d(eras));
+    let players = cx.places["players"];
+    for k in 0..invariants::PLAYERS as i64 {
+        let era = cx.rng.randrange_to(4);
+        cx.st.write(players + invariants::PLAYER_SIZE * k + 0xF4, &d(era));
+    }
+    Ok(edge.map_or_else(|| cx.rng.randrange_to(3), |e| e as i64))
+}
+
+/// The barbarians' tribes (their civilization's city names, 24 bytes each), the techs' names and the
+/// Civilopedia's entries of them, which a goody hut's message names.
+const HUT_TRIBES: [&[u8]; 4] = [b"Huns", b"Vandals", b"Goths", b"Celts"];
+const HUT_TECHS: [&[u8]; 3] = [b"Bronze Working", b"Pottery", b"Alphabet"];
+/// The kind of a hut's outcome (hut_outcome's, 0 to 7), which its value follows.
+struct HutKind(i64);
+
+/// What a goody hut's message reads (main_screen_hut.cpp): the barbarians' names (civilization 0's city
+/// names), the governments' names and the players' governments, the techs' icons, the game's popup
+/// form, and the Civilopedia's entries, techs (kind 6) and others, which its tech's link looks up.
+fn hut_world(cx: &mut Cx) -> R<()> {
+    let names: Vec<u8> = HUT_TRIBES.iter().flat_map(|n| { let mut b = n.to_vec(); b.resize(24, 0); b }).collect();
+    let list = place_bytes(cx, &names)?;
+    // Its vtable, an address as each record's is, and the barbarians' names.
+    let civ_vtable = place_bytes(cx, &[0u8; 0x24])?;
+    let mut civ = vec![0u8; 0x18];
+    civ[0..4].copy_from_slice(&d(civ_vtable));
+    civ[0x14..0x18].copy_from_slice(&d(list));
+    let civs = place_bytes(cx, &civ)?;
+    cx.st.write(cx.places["scenario_civilizations"], &d(civs));
+    // Their names, vtables and the levels and rates the real scenarios' GOVT records have.
+    let gov_vtable = place_bytes(cx, &[0u8; 0x14])?;
+    let mut governments = vec![0u8; 4 * 0x1E8];
+    for (k, name) in [&b"Despotism"[..], b"Monarchy", b"Republic", b"Democracy"].iter().enumerate() {
+        let at = k * 0x1E8;
+        governments[at..at + 4].copy_from_slice(&d(gov_vtable));
+        governments[at + 0x2C..at + 0x2C + name.len()].copy_from_slice(name);
+        governments[at + 0x194..at + 0x198].copy_from_slice(&d(1));
+        let spy = cx.rng.randrange(1, 3);
+        governments[at + 0x198..at + 0x19C].copy_from_slice(&d(spy));
+        let rate = cx.rng.randrange(1, 5);
+        governments[at + 0x1C0..at + 0x1C4].copy_from_slice(&d(rate));
+    }
+    let governments = place_bytes(cx, &governments)?;
+    cx.st.write(cx.places["scenario_governments"], &d(governments));
+    let players = cx.places["players"];
+    for k in 0..invariants::PLAYERS as i64 {
+        let g = cx.rng.randrange_to(4);
+        cx.st.write(players + invariants::PLAYER_SIZE * k + 0xA0, &d(g));
+    }
+    let icons = place_bytes(cx, &vec![0u8; 0x2C * HUT_TECHS.len()])?;
+    cx.st.write(cx.places["tech_icons"], &d(icons));
+    // The game's popup form, which get_popup_form always gives (its stub's, POPUP_FORM): its vtable, the
+    // popups' (whose text slot, 0x170, the test's globals make a callback), and its flag of no image
+    // (0x1590), which decides whether the tech's icon is its picture.
+    let popup = place(cx, 0x2140)?;
+    let v = cx.places["popup_vtable"];
+    cx.st.write(popup, &d(v));
+    cx.st.write(popup + 0x1590, &d(if cx.rng.random() < 0.3 { 1 } else { 0 }));
+    cx.st.write(POPUP_FORM, &d(popup));
+    // The Civilopedia's entries (name at 4, kind at 0x10c): the techs', now and then of another kind.
+    let pedia = cx.places["civilopedia"];
+    let count = cx.rng.choice(&[0, 2, 4]);
+    let mut entries = Vec::new();
+    for k in 0..count as usize {
+        let mut e = vec![0u8; 0x110];
+        let name = HUT_TECHS[k % HUT_TECHS.len()];
+        e[4..4 + name.len()].copy_from_slice(name);
+        let kind = if cx.rng.random() < 0.7 { 6 } else { 5 };
+        e[0x10C..0x110].copy_from_slice(&d(kind));
+        entries.extend(d(place_bytes(cx, &e)?));
+    }
+    let entries = if entries.is_empty() { 0 } else { place_bytes(cx, &entries)? };
+    cx.st.write(pedia + 0x9070, &d(count));
+    cx.st.write(pedia + 0x9178, &d(entries));
+    Ok(())
 }
 
 /// The view of a main screen at `a` centred on a tile of the map `m` (or of a map of the standard
@@ -1236,6 +1334,23 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
                 .collect();
             int(*cx.rng.choice_ref(&wonders))
         }
+        "icon-unit-type" => int(icon_world(cx, edge)?),
+        "hut-kind" => {
+            let k = edge.map_or_else(|| cx.rng.randrange_to(8), |e| e as i64);
+            cx.ctx.set(HutKind(k));
+            int(k)
+        }
+        "hut-value" => {
+            // Gold's amount (hut_outcome's 25, or 50 from the 50th turn: unit_finds.cpp), or a unit type's or a
+            // tech's name.
+            let kind = cx.ctx.get::<HutKind>().map_or(0, |k| k.0);
+            if kind == 0 {
+                int(cx.rng.choice(&[25, 50]))
+            } else {
+                let name = cx.rng.choice(&[HUT_TECHS[0], HUT_TECHS[1], HUT_TECHS[2], &b"Swordsman"[..]]);
+                int(string(cx, name)?)
+            }
+        }
         "main-screen-keys" => int(main_screen_keys(cx, edge)?),
         "main-screen-menu" => int(main_screen_menu(cx, edge)?),
         "main-gui" => int(main_gui(cx, edge)?),
@@ -1485,6 +1600,9 @@ fn kinds() -> Vec<KindDecl> {
         kind("wonder-splash", 1, &["thiscall0", "thiscall1", "thiscall3"]),
         KindDecl::new("splash-wonder", 1),
         KindDecl::new("biq-great-wonder", 1),
+        KindDecl::new("hut-kind", 8),
+        KindDecl::new("icon-unit-type", 3),
+        KindDecl::new("hut-value", 1),
         kind("main-screen-units", 3, &["thiscall0", "thiscall1"]).wide(),
         KindDecl::new("main-screen-unit", 3),
         kind("main-screen-keys", 2, &["thiscall0", "thiscall1", "popup_text", "thiscall3"]).wide(),

@@ -685,6 +685,7 @@ civilopedia_entry_name = { frame = [], registers = [] }
 civilopedia_entry_read_text = { frame = [], registers = [] }
 civilopedia_entry_small_picture = { frame = [], registers = [] }
 civilopedia_entry_sort_allowed = { frame = [], registers = [] }
+civilopedia_find = { frame = [], registers = [] }
 civilopedia_follow = { frame = [], registers = [] }
 civilopedia_follow_key = { frame = [], registers = [] }
 civilopedia_good_construct = { frame = [], registers = [] }
@@ -1611,6 +1612,7 @@ main_screen_confirm_population_unit = { frame = [], registers = [] }
 main_screen_confirm_revolution = { frame = [], registers = [] }
 main_screen_debug_key = { frame = [], registers = [] }
 main_screen_draw_city_hud = { frame = [], registers = [] }
+main_screen_hut_message = { frame = [], registers = [] }
 main_screen_init = { frame = [], registers = [] }
 main_screen_initialize = { frame = [], registers = [] }
 main_screen_issue_command = { frame = [], registers = [] }
@@ -3339,8 +3341,10 @@ unit_air_recon = { frame = [], registers = [] }
 unit_airdrop = { frame = [], registers = [] }
 unit_airdrop_passengers = { frame = [], registers = [] }
 unit_airlift = { frame = [], registers = [] }
+unit_animate_air_drop = { frame = [], registers = [] }
 unit_animate_cruise_missile = { frame = [], registers = [] }
 unit_animate_nuke_launch = { frame = [], registers = [] }
+unit_animate_paradrop = { frame = [], registers = [] }
 unit_animate_sdi = { frame = [], registers = [] }
 unit_army_bonus = { frame = [], registers = [] }
 unit_army_fighter = { frame = [], registers = [] }
@@ -3453,6 +3457,7 @@ unit_has_strong_escorts = { frame = [], registers = [] }
 unit_heal = { frame = [], registers = [] }
 unit_holders_at = { frame = [], registers = [] }
 unit_hurry_production = { frame = [], registers = [] }
+unit_icon_index = { frame = [], registers = [] }
 unit_id_list_insert_after = { frame = [], registers = [] }
 unit_ignores_movement_cost = { frame = [], registers = [] }
 unit_in_rebase_range = { frame = [], registers = [] }
@@ -3503,6 +3508,7 @@ unit_rows_clear = { frame = [], registers = [] }
 unit_sacrifice = { frame = [], registers = [] }
 unit_score_kill = { frame = [], registers = [] }
 unit_seek_colony = { frame = [], registers = [] }
+unit_select = { frame = [], registers = [] }
 unit_select_transport = { frame = [], registers = [] }
 unit_set_escortee = { frame = [], registers = [] }
 unit_set_leader_kind = { frame = [], registers = [] }

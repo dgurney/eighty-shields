@@ -567,6 +567,15 @@ str_new_government_available = { address = 0x00684be4, size = 25 }
 str_change_government = { address = 0x00684c28, size = 18 }
 str_revolution = { address = 0x0072c990, size = 11 }
 str_already_revolting = { address = 0x007292f8, size = 17 }
+# The goody huts' messages (civ3/ui/main_screen_hut.cpp).
+str_goody_barbarians = { address = 0x0072930c, size = 17 }
+str_goody_tech = { address = 0x00729320, size = 11 }
+str_goody_mercenaries = { address = 0x0072932c, size = 18 }
+str_goody_settlers = { address = 0x00729340, size = 15 }
+str_goody_nothing = { address = 0x00729350, size = 14 }
+str_goody_city = { address = 0x00729360, size = 11 }
+str_goody_maps = { address = 0x0072936c, size = 11 }
+str_goody_money = { address = 0x00729378, size = 12 }
 str_revolution_not_available = { address = 0x007292cc, size = 23 }
 str_confirm_revolution = { address = 0x007292e4, size = 18 }
 str_summary_science_age = { address = 0x0072c950, size = 20 }
@@ -1743,6 +1752,10 @@ popup = { address = 0x00c9ebe8 }
 popup_choices = { address = 0x00ca0050 }
 script_path = { address = 0x00cadc18 }
 str_select_transport = { address = 0x0072f0dc, size = 17 }
+# A unit's selection's (civ3/game/unit_screens.cpp): moves spent, and a
+# worker's job cut short.
+str_already_moved = { address = 0x0072f0f0, size = 13 }
+str_confirm_cancel_terraform = { address = 0x0072f100, size = 23 }
 # The popup of the telepads' choice (another popup form, its choices at
 # 0x1468 in it as the other's), its text, and the place of the telepad the
 # command check tries.
@@ -2403,6 +2416,11 @@ unknown_0074cedc = { address = 0x0072ff68 }
 # cities' icons' file name.
 explosion_shade_tables = { address = 0x009c7344 }
 str_explosion_palette = { address = 0x0072c25c, size = 25 }
+# A unit type's icon's PediaIcons entry: its separator, the scientific
+# leader's suffix and its prefix (civ3/game/unit_screens.cpp).
+str_pedia_separator = { address = 0x0072c28c, size = 2 }
+str_unit_icon_scientific = { address = 0x0072c290, size = 5 }
+str_unit_icon = { address = 0x0072c298, size = 10 }
 str_city_destroyed = { address = 0x0072bf08, size = 23 }
 str_units_32 = { address = 0x0072bfd4, size = 23 }
 str_planes = { address = 0x0072bfbc, size = 21 }
@@ -5669,7 +5687,10 @@ recompiled = true
 
 [unit_select]
 address = 0x005c6290
-recompiled = true
+args = ["ecx=move-unit"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", "popup_vtable+0x170" = "callback:thiscall6", str_confirm_cancel_terraform = "image", str_already_moved = "image" }
+returns = "none"
+level = "native"
 
 [main_screen_other_unit]
 address = 0x004da440
@@ -6508,7 +6529,9 @@ globals = { jgl = "drawing-jgl" }
 
 [unit_icon_index]
 address = 0x0054c600
-recompiled = true
+args = ["icon-unit-type", "span:0,31", "only-of:0,1,2"]
+globals = { text_reader = "text-reader-global", str_pedia_icons = "image", str_unit_icon = "image", str_unit_icon_scientific = "image", str_pedia_separator = "image" }
+level = "native"
 
 [window_set_cursor]
 address = 0x006044b0
@@ -7321,9 +7344,14 @@ states = 1024
 address = 0x004e6b50
 recompiled = true
 
+# Its one caller, hut_outcome, runs only for a player other than the
+# barbarians (take_goody_hut returns for player 0, civ3/game/unit_finds.cpp).
 [main_screen_hut_message]
 address = 0x004dcaf0
-recompiled = true
+args = ["main-screen", "only-of:1,2,3,7", "map-x", "map-y", "span:0,3", "hut-kind", "hut-value", "span:0,2"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", "popup_vtable+0x170" = "callback:thiscall6", str_goody_money = "image", str_goody_maps = "image", str_goody_city = "image", str_goody_nothing = "image", str_goody_settlers = "image", str_goody_mercenaries = "image", str_goody_tech = "image", str_goody_barbarians = "image" }
+returns = "none"
+level = "native"
 
 [map_resource_count]
 address = 0x005f3e70
@@ -7752,11 +7780,17 @@ recompiled = true
 
 [unit_animate_air_drop]
 address = 0x005c8280
-recompiled = true
+args = ["ecx=strike-order-unit", "strike-x", "strike-y"]
+globals = { map = "map-world", multiplayer_state = "only-of:0,4,5" }
+returns = "none"
+level = "native"
 
 [unit_animate_paradrop]
 address = 0x005c8930
-recompiled = true
+args = ["ecx=strike-order-unit", "strike-x", "strike-y"]
+globals = { map = "map-world", multiplayer_state = "only-of:0,4,5" }
+returns = "none"
+level = "native"
 
 [int_vector_at]
 address = 0x00576960
@@ -9604,6 +9638,12 @@ recompiled = true
 [civilopedia_link]
 address = 0x004cbba0
 args = ["ecx=civilopedia", "pedia-row", "pedia-kind"]
+returns = "eax"
+level = "native"
+
+[civilopedia_find]
+address = 0x004cbb20
+args = ["ecx=civilopedia", "pedia-name", "pedia-kind"]
 returns = "eax"
 level = "native"
 

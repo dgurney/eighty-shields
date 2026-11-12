@@ -822,6 +822,25 @@ lo = -32768
 hi = 32767
 why = "16 bits a part: a part finished adds 1 with no cap (civ3/game/city_production.cpp), its loss sets 0 (civ3/game/city_capture.cpp), and the player's record copies them from a saved game unchecked (civ3/game/player.cpp)"
 
+["main_screen_hut_message:s4"]
+lo = -2147483648
+hi = 2147483647
+why = "the hut's barbarian tribe: hut_tribe (civ3/game/unit_finds.cpp) gives the player's civilization's culture group times 15 plus 0 to 14, or none (0x4b), and the group is the RACE record's int32, which biq_civilization_read (0x005e6300) takes unchecked"
+
+["main_screen_hut_message:s6"]
+lo = 25
+hi = 50
+why = "a hut's gold, its value for the kind 0: hut_outcome (civ3/game/unit_finds.cpp) gives 25, or 50 from the 50th turn (early_gold, late_gold), and a camp 25; the other kinds pass a name"
+
+["unit_icon_index:s1"]
+lo = 0
+hi = 31
+why = "the player whose era names the icon: its callers pass a city's owner (city_production_menu.cpp, city_form_production.cpp), a unit's (city_draw.cpp) and the screen's player (advisor_military_lists.cpp), none of them checked against the barbarians: any player's id"
+
+["unit_icon_index:s2"]
+mask = 0xFFFFFFFF
+why = "the icon's flags: city_draw.cpp passes the unit's leader_kind, which a save's unit record gives as a dword read unchecked (unit.cpp's record block through leader_kind) and unit_set_leader_kind (civ3/game/unit_spawn.cpp) sets as the spawn's argument; the other callers pass 0"
+
 ["context_menu_hide:s0"]
 lo = 0
 hi = 255
