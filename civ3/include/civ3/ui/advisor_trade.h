@@ -80,6 +80,14 @@ uint8_t trade_busy(rc::Cpu& c, uint32_t self);
 
 // The scalar deleting destructor (slot 0), and its second vtable's entry
 // (0x0066f73c's slot 0xc), which holds the form's surface.
+// The parameters of the trade advisor's words (TRADEADVICEMORE, ROUTE,
+// EMBARGO), and the condition of WEHAVENOTHING; and the copies of a good a
+// player has to spare for another (trade_net_resource_amount).
+bool trade_advisor_more_advice(rc::Cpu& c, uint32_t self);
+bool trade_advisor_route_advice(rc::Cpu& c, uint32_t self);
+bool trade_advisor_embargo_advice(rc::Cpu& c, uint32_t self);
+bool trade_advisor_has_nothing(rc::Cpu& c, uint32_t self);
+uint32_t trade_net_resource_amount(rc::Cpu& c, uint32_t self, int32_t good, int32_t from, int32_t to);
 // Its constructor and destructor (the global trade_advisor's).
 uint32_t trade_construct(rc::Cpu& c, uint32_t self);
 void trade_destruct(rc::Cpu& c, uint32_t self);
@@ -109,6 +117,11 @@ CIV3_NATIVE(thiscall, civ3::ui::trade_scrolled, trade_scrolled);
 CIV3_NATIVE(thiscall, civ3::ui::trade_double_click, trade_double_click);
 CIV3_NATIVE(thiscall, civ3::ui::trade_wheel, trade_wheel);
 CIV3_NATIVE(thiscall, civ3::ui::trade_busy, trade_busy);
+CIV3_NATIVE(thiscall, civ3::ui::trade_advisor_more_advice, trade_advisor_more_advice);
+CIV3_NATIVE(thiscall, civ3::ui::trade_advisor_route_advice, trade_advisor_route_advice);
+CIV3_NATIVE(thiscall, civ3::ui::trade_advisor_embargo_advice, trade_advisor_embargo_advice);
+CIV3_NATIVE(thiscall, civ3::ui::trade_advisor_has_nothing, trade_advisor_has_nothing);
+CIV3_NATIVE(thiscall, civ3::ui::trade_net_resource_amount, trade_net_resource_amount);
 CIV3_NATIVE(thiscall, civ3::ui::trade_construct, trade_construct);
 CIV3_NATIVE(thiscall, civ3::ui::trade_destruct, trade_destruct);
 CIV3_NATIVE(thiscall, civ3::ui::trade_delete, trade_delete);

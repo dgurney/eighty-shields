@@ -2,6 +2,7 @@
 
 #include "civ3/ui/advisor_trade.h"
 
+#include "civ3/game/biq/resource.h"
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
 #include "civ3/override.h"
@@ -40,6 +41,8 @@ CIV3_HAND_WRITTEN(advisor_mouse_move);
 CIV3_HAND_WRITTEN(advisors_hover_tabs);
 CIV3_HAND_WRITTEN(city_reaches_capital);
 CIV3_RECOMPILED(font_get);
+CIV3_HAND_WRITTEN(rand);
+CIV3_RECOMPILED(text_param_string);
 CIV3_HAND_WRITTEN(player_civ_formal_name);
 CIV3_HAND_WRITTEN(player_count_resource_offers);
 CIV3_HAND_WRITTEN(player_count_resource_spare);
@@ -684,6 +687,135 @@ void trade_destruct(rc::Cpu& c, uint32_t self) {
 	destruct_advisor_base(c, self);
 }
 
+// The trade advisor's words' parameters (trade_advisor_advice): each counts
+// what it speaks of, and of those names the one that rand picks (among the
+// count's low 16 bits). Their `this` is the trade advisor, which they do
+// not read.
+namespace {
+Player screen_player_of(rc::Cpu& c) { return player(c, rc::rd32(c.mem, globals::screen_player)); }
+uint32_t pick(rc::Cpu& c, uint32_t count) {
+	const uint32_t n = count & 0xffff;
+	return n ? static_cast<uint32_t>(static_cast<int32_t>(call(c, civ3_rand)) % static_cast<int32_t>(n)) & 0xffff : 0;
+}
+void param_text(rc::Cpu& c, uint32_t index, uint32_t text) { call(c, civ3_text_param_string, {index, text, ~0u, ~0u}); }
+// Whether a player is in the game and played by a person.
+bool human_in_game(rc::Cpu& c, int32_t p, bool in_game_first) {
+	const Game game = the_game(c);
+	const uint32_t bit = 1u << (static_cast<uint32_t>(player(c, static_cast<uint32_t>(p)).id().get()) & 31);
+	return in_game_first ? (game.player_bits() & bit) && (game.human_players() & bit)
+	                     : (game.human_players() & bit) && (game.player_bits() & bit);
+}
+} // namespace
+
+// TRADEADVICEMORE's good (0x005af690): one the screen player has
+// (players::imports_resource) and none of to spare. Whether there is one.
+bool trade_advisor_more_advice(rc::Cpu& c, uint32_t) {
+	const int32_t goods = static_cast<int32_t>(rc::rd32(c.mem, globals::scenario_good_count));
+	const auto wanted = [&](int32_t g) {
+		const Player me = screen_player_of(c);
+		return direct<players::imports_resource>(c, me, g) && !me.spare_resources()[static_cast<uint32_t>(g)];
+	};
+	uint32_t count = 0;
+	for (int32_t g = 0; g < goods; ++g)
+		if (wanted(g)) ++count;
+	if (!count) return false;
+	uint32_t k = pick(c, count);
+	for (int32_t g = 0; g < goods; ++g) {
+		if (!wanted(g)) continue;
+		if (!k) {
+			param_text(c, 0, rc::rd32(c.mem, globals::scenario_goods) + static_cast<uint32_t>(g) * sizeof(biq::ResourceLayout) +
+			                     offsetof(biq::ResourceLayout, name));
+			return true;
+		}
+		--k;
+	}
+	return true;
+}
+
+// TRADEADVICEROUTE's civilization (0x005af7b0): one played by a person, in
+// the game and in contact, that the screen player has no trade route to.
+// The pick walks the players from 1, the count from 0, as the original's
+// two loops do. Whether there is one.
+bool trade_advisor_route_advice(rc::Cpu& c, uint32_t) {
+	const auto candidate = [&](int32_t j) {
+		const Game game = the_game(c);
+		const uint32_t bit = 1u << (static_cast<uint32_t>(player(c, static_cast<uint32_t>(j)).id().get()) & 31);
+		const int32_t me = static_cast<int32_t>(rc::rd32(c.mem, globals::screen_player));
+		if (!(game.human_players() & bit) || j == me || !(game.player_bits() & bit)) return false;
+		if (!(player(c, static_cast<uint32_t>(me)).contact()[static_cast<uint32_t>(j)] & Player::has_contact)) return false;
+		return !direct<players::trade_route_to>(c, player(c, static_cast<uint32_t>(me)), j, true);
+	};
+	uint32_t count = 0;
+	for (int32_t j = 0; j < 32; ++j)
+		if (candidate(j)) ++count;
+	if (!count) return false;
+	uint32_t k = pick(c, count);
+	for (int32_t j = 1; j < 32; ++j) {
+		if (!candidate(j)) continue;
+		if (!k) {
+			param_text(c, 0, direct<players::civ_noun>(c, player(c, static_cast<uint32_t>(j))).addr);
+			return true;
+		}
+		--k;
+	}
+	return true;
+}
+
+// TRADEADVICEEMBARGO's two civilizations (0x005af920): one the screen
+// player is at war with (its formal name the second parameter) and one it
+// may sign an embargo with that one against (players::can_sign_embargo,
+// its noun the first), both played by people and in the game. Whether
+// there is such a pair.
+bool trade_advisor_embargo_advice(rc::Cpu& c, uint32_t) {
+	const auto me = [&] { return static_cast<int32_t>(rc::rd32(c.mem, globals::screen_player)); };
+	const auto enemy = [&](int32_t i) {
+		return i != me() && human_in_game(c, i, true) && player(c, static_cast<uint32_t>(me())).at_war()[static_cast<uint32_t>(i)];
+	};
+	const auto partner = [&](int32_t i, int32_t j) {
+		return i != j && j != me() && human_in_game(c, j, false) &&
+		       direct<players::can_sign_embargo>(c, player(c, static_cast<uint32_t>(me())), i, j, false);
+	};
+	uint32_t count = 0;
+	for (int32_t i = 0; i < 32; ++i)
+		if (enemy(i))
+			for (int32_t j = 0; j < 32; ++j)
+				if (partner(i, j)) ++count;
+	if (!count) return false;
+	uint32_t k = pick(c, count);
+	for (int32_t i = 0; i < 32; ++i) {
+		if (!enemy(i)) continue;
+		for (int32_t j = 0; j < 32; ++j) {
+			if (!partner(i, j)) continue;
+			if (!k) {
+				param_text(c, 0, direct<players::civ_noun>(c, player(c, static_cast<uint32_t>(j))).addr);
+				param_text(c, 1, direct<players::civ_formal_name>(c, player(c, static_cast<uint32_t>(i))).addr);
+				return true;
+			}
+			--k;
+		}
+	}
+	return true;
+}
+
+// TRADEADVICEWEHAVENOTHING's condition (0x005afb80): the screen player has
+// none of the goods.
+bool trade_advisor_has_nothing(rc::Cpu& c, uint32_t) {
+	const int32_t goods = static_cast<int32_t>(rc::rd32(c.mem, globals::scenario_good_count));
+	bool none = true;
+	for (int32_t g = 0; g < goods; ++g)
+		if (direct<players::imports_resource>(c, screen_player_of(c), g)) none = false;
+	return none;
+}
+
+// The copies of a good `player` has to spare for `other` (0x005afcd0): its
+// spare count, where it has the good and may export it to the other.
+uint32_t trade_net_resource_amount(rc::Cpu& c, uint32_t, int32_t good, int32_t from, int32_t to) {
+	const Player p = player(c, static_cast<uint32_t>(from));
+	if (!direct<players::imports_resource>(c, p, good)) return 0;
+	if (!direct<players::can_export>(c, p, to, good, true, 1, true)) return 0;
+	return p.spare_resources()[static_cast<uint32_t>(good)];
+}
+
 uint32_t trade_delete(rc::Cpu& c, uint32_t self, uint32_t flags) {
 	direct<trade_destruct>(c, self);
 	if (flags & 1) call(c, civ3_operator_delete, {self});
@@ -696,6 +828,11 @@ uint32_t trade_delete_from_surface(rc::Cpu& c, uint32_t surface, uint32_t flags)
 
 } // namespace civ3::ui
 
+CIV3_ADAPTER(trade_advisor_more_advice, civ3::ui::trade_advisor_more_advice);
+CIV3_ADAPTER(trade_advisor_route_advice, civ3::ui::trade_advisor_route_advice);
+CIV3_ADAPTER(trade_advisor_embargo_advice, civ3::ui::trade_advisor_embargo_advice);
+CIV3_ADAPTER(trade_advisor_has_nothing, civ3::ui::trade_advisor_has_nothing);
+CIV3_ADAPTER(trade_net_resource_amount, civ3::ui::trade_net_resource_amount);
 CIV3_ADAPTER(trade_construct, civ3::ui::trade_construct);
 CIV3_ADAPTER(trade_destruct, civ3::ui::trade_destruct);
 CIV3_ADAPTER(trade_reset, civ3::ui::trade_reset);

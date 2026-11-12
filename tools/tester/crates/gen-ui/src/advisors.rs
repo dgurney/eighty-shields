@@ -6,6 +6,8 @@
 //!   the foreign advisor's players and check boxes;
 //! - advisor-words: what the advisors say (AdvisorWords): the foreign advisor's next word's kind on
 //!   the diplomacy screen (one edge each), its words and counts;
+//! - hotseat-humans: the game's human players of a hotseat or network game: every player in it,
+//!   now and then with no resource traded yet;
 //! - quip-advisor: the advisor whose quip is drawn (0 to 5), as the quip's test calls it directly, with
 //!   the city the quip saw last, which it reads from its frame before it sets it: none, or a city of
 //!   the world (city_turn's trader-screen) that an earlier quip left there.
@@ -237,12 +239,30 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
                 let v = cx.rng.choice(&[0, 1, 4, 12, 40, 150]);
                 cx.st.write(cx.places["players"] + invariants::PLAYER_SIZE * p + 0x190, &d(v));
             }
-            if matches!(cx.ctx.function.as_str(), "foreign_advisor_word" | "domestic_advisor_advice") {
+            if matches!(cx.ctx.function.as_str(), "foreign_advisor_word" | "domestic_advisor_advice" | "trade_advisor_advice") {
                 // Give the text-reader stub real section lines, so its inlined parsing and condition
                 // handling can run.
                 quip_lines(cx)?;
             }
             int(advisor_words(cx, edge)?)
+        }
+        // A game of several people, a hotseat or network game's: every player in it played by a person
+        // (the game's human players, as its set-up gives them), as the trade advisor's word on an embargo
+        // needs (two others played by people); a global's kind gives its dword.
+        "hotseat-humans" => {
+            let bits = read32(cx.st, cx.places["game"] + 0x68);
+            // Now and then a game where no one trades a resource yet: the players' trades (0x1614, a byte
+            // per good and player) all clear.
+            if cx.rng.random() < 0.5 {
+                let goods = read32(cx.st, cx.places["scenario_good_count"]);
+                for k in 0..32 {
+                    let at = cx.places["players"] + invariants::PLAYER_SIZE * k + 0x1614;
+                    if let Some(trades) = cx.st.read_word32(at).filter(|t| *t != 0) {
+                        cx.st.write(trades, &vec![0u8; (0x60 * goods) as usize]);
+                    }
+                }
+            }
+            int(if cx.rng.random() < 0.75 { bits } else { read32(cx.st, cx.places["game"] + 0x64) })
         }
         "quip-advisor" => {
             let q = cx.ctx.get::<CityQuery>().expect("a quip-advisor needs a trader-screen before it").clone();
@@ -276,6 +296,7 @@ pub fn module() -> Module {
         kind("advisors-form", 1, &["thiscall0", "thiscall1"]),
         KindDecl::new("advisor-words", 11),
         KindDecl::new("quip-advisor", 48),
+        KindDecl::new("hotseat-humans", 1),
     ];
     let mut m = common::module("advisors", kinds, |cx, k: &Kind, edge| {
         begin(cx, k);

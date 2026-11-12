@@ -23985,7 +23985,10 @@ level = "native"
 
 [trade_advisor_advice]
 address = 0x004295f0
-recompiled = true
+args = ["ecx=advisor-words", "buffer:0x100"]
+globals = { map = "map-world", script_file = "image:strings", screen_player = "trader-screen", str_tradeadvicemore = "image", str_tradeadviceroute = "image", str_tradeadviceembargo = "image", str_tradeadvicewehavenothing = "image", str_tradeadviceacquiremore = "image" }
+returns = "al"
+level = "native"
 
 [military_advisor_advice]
 address = 0x00429970
@@ -24040,9 +24043,43 @@ level = "native"
 address = 0x004f8dc0
 recompiled = true
 
+# The trade advisor's words' parameters (advisor_advice.cpp's trade
+# advisor's word); their `this`, which they do not read, is the advisor's
+# global.
+[trade_advisor_more_advice]
+address = 0x005af690
+args = ["ecx=static-object:trade_advisor:0x4"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "al"
+level = "native"
+
+[trade_advisor_route_advice]
+address = 0x005af7b0
+args = ["ecx=static-object:trade_advisor:0x4"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "al"
+level = "native"
+
+[trade_advisor_embargo_advice]
+address = 0x005af920
+args = ["ecx=static-object:trade_advisor:0x4"]
+globals = { map = "map-world", screen_player = "trader-screen", "game+0x64" = "hotseat-humans" }
+returns = "al"
+level = "native"
+
+[trade_advisor_has_nothing]
+address = 0x005afb80
+args = ["ecx=static-object:trade_advisor:0x4"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "al"
+level = "native"
+
 [trade_net_resource_amount]
 address = 0x005afcd0
-recompiled = true
+args = ["ecx=static-object:trade_advisor:0x4", "deal-good", "phase-other", "phase-other"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "eax"
+level = "native"
 
 [foreign_advisor_word]
 address = 0x00427fc0

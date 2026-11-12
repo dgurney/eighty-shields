@@ -3428,9 +3428,14 @@ title_load_art = { frame = [], registers = [] }
 title_sound_destroy = { frame = [], registers = [] }
 title_sound_initialize = { frame = [], registers = [] }
 tooltip_hide = { frame = [], registers = [] }
+trade_advisor_advice = { frame = [], registers = [] }
 trade_advisor_destroy = { frame = [], registers = [] }
+trade_advisor_embargo_advice = { frame = [], registers = [] }
+trade_advisor_has_nothing = { frame = [], registers = [] }
 trade_advisor_initialize = { frame = [], registers = [] }
+trade_advisor_more_advice = { frame = [], registers = [] }
 trade_advisor_reset_for_game = { frame = [], registers = [] }
+trade_advisor_route_advice = { frame = [], registers = [] }
 trade_advisor_show = { frame = [], registers = [] }
 trade_arrange = { frame = [], registers = [] }
 trade_busy = { frame = [], registers = [] }
@@ -3463,6 +3468,7 @@ trade_net_recompute_city_connections = { frame = [], registers = [] }
 trade_net_recompute_player_connections = { frame = [], registers = [] }
 trade_net_recompute_resources = { frame = [], registers = [] }
 trade_net_remove_city = { frame = [], registers = [] }
+trade_net_resource_amount = { frame = [], registers = [] }
 trade_net_road_changed = { frame = [], registers = [] }
 trade_net_scalar_deleting_destructor = { frame = [], registers = [] }
 trade_net_set_unit_path = { frame = [], registers = [] }

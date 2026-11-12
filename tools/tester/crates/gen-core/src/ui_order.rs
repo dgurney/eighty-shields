@@ -242,6 +242,7 @@ pub const UI_ORDER: &[&str] = &[
     "tree-object",
     "tree-object-surface",
     "advisor-words",
+    "hotseat-humans",
     "quip-advisor",
     "start-scenario",
     "start-tile-units",

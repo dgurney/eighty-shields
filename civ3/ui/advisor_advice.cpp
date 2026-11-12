@@ -7,6 +7,7 @@
 #include "civ3/game/player.h"
 #include "civ3/override.h"
 #include "civ3/ui/advisor_domestic.h"
+#include "civ3/ui/advisor_trade.h"
 #include "civ3/ui/controls.h"
 
 CIV3_RECOMPILED(text_param_int);
@@ -68,6 +69,33 @@ bool domestic_advisor_advice(rc::Cpu& c, AdvisorWords self, uint32_t text) {
 	}
 }
 
+// The trade advisor's word (0x004295f0), by its count: 1 a good the
+// player has none of to spare (TRADEADVICEMORE), 2 a civilization to make
+// a route to (TRADEADVICEROUTE), 3 one to ask for an embargo
+// (TRADEADVICEEMBARGO), 4 that the player has no goods
+// (TRADEADVICEWEHAVENOTHING), each where its helper finds one; 5 always
+// TRADEADVICEACQUIREMORE, its lines skipped as script_line_skip says.
+// Whether a word was said.
+bool trade_advisor_advice(rc::Cpu& c, AdvisorWords self, uint32_t text) {
+	const Frame f = frame(c);
+	const uint32_t trade = globals::trade_advisor;
+	const auto word = [&](bool found, uint32_t name) {
+		if (found) say(c, f, name, text);
+		return found;
+	};
+	switch (self.said()[1]) {
+	case 1: return word(direct_at<trade_advisor_more_advice>(c, depth, trade), globals::str_tradeadvicemore);
+	case 2: return word(direct_at<trade_advisor_route_advice>(c, depth, trade), globals::str_tradeadviceroute);
+	case 3: return word(direct_at<trade_advisor_embargo_advice>(c, depth, trade), globals::str_tradeadviceembargo);
+	case 4: return word(direct_at<trade_advisor_has_nothing>(c, depth, trade), globals::str_tradeadvicewehavenothing);
+	case 5:
+		advisor_say_skipping(c, depth, self.addr, globals::str_tradeadviceacquiremore, text);
+		return true;
+	default: return false;
+	}
+}
+
 } // namespace civ3::ui
 
 CIV3_ADAPTER(domestic_advisor_advice, civ3::ui::domestic_advisor_advice);
+CIV3_ADAPTER(trade_advisor_advice, civ3::ui::trade_advisor_advice);
