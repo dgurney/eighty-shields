@@ -120,6 +120,9 @@ fn callbacks_1(t: &mut Tables) {
         "setnz cl", "mov byte ptr [edx], cl", "mov edx, dword ptr [esp+16]", "test al, 3", "setnz cl",
         "mov byte ptr [edx], cl", "pop ecx", "pop edx", "ret 8"])).this());
     t.callback("unit_count_2c", g(3, rl(&["ret 12"])).this());
+    // The right-click menu's scroll (0x004d7bf0, the hook context_menu_split installs, cdecl: the item, the menu),
+    // which answers 0 for no menu, else 1: the queue's bit 0.
+    t.callback("menu_scroll_hook", g(2, rl(&["and eax, 1", "ret"])));
     // And its value of a tile (its slot 0x30): slot 0x2c's count, halved and
     // raised by 2 or 4.
     t.callback("unit_tile_value", g(2, rl(&["ret 8"])).this());

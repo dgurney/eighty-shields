@@ -1051,7 +1051,7 @@ fn main_screen_keys(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     // The modes' cursors and targets: a mode its commands set (main_screen_mode_cursor's callers' and the
     // helpers' constants, 0x14 by the city's menu at 0x004e9da6), with mode 5's cursor over it or not, its target
     // shown or not and its range (main_screen_set_mode's -1, or a type's range).
-    if matches!(cx.ctx.function.as_str(), "main_screen_mode_target" | "main_screen_mode_path" | "main_screen_mode_reset") {
+    if matches!(cx.ctx.function.as_str(), "main_screen_mode_target" | "main_screen_mode_path" | "main_screen_mode_reset" | "main_screen_end_mode") {
         let mode = cx.rng.choice(&[0, 1, 3, 4, 5, 6, 7, 8, 9, 0xA, 0xB, 0xC, 0xE, 0xF, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16]);
         let mode_5 = cx.rng.randrange_to(2) as u8;
         cx.st.write(a + 0x4ECC, &d(mode));

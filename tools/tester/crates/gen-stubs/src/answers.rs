@@ -605,6 +605,7 @@ const BOOLS: &[&str] = &[
 // The answers of the callbacks that stand for one game method each (`Tables::callbacks`), whose callers
 // read their results; the generic ones (thiscall1, ...) answer none (generic_check).
 fn callback_returns_0(d: &mut OrdMap<&'static str, Returns>) {
+    d.insert("menu_scroll_hook", span(0, 1, "the right-click menu's scroll: 0 for no menu, else 1 (0x004d7ce0)"));
     d.insert("jgl_hwnd", span(-(1 << 0x1f), MOST, "the window's handle, which only Windows reads"));
     d.insert("jgl_width", span(1, 0x7fff, "the window's width (jgl's GetWidth)"));
     d.insert("jgl_height", span(1, 0x7fff, "the window's height (jgl's GetHeight)"));

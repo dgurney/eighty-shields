@@ -109,6 +109,8 @@ pub const COMMAND_WORLDS: &[&str] = &[
     "main_screen_join",
     "main_screen_join_air",
     "main_screen_redraw_explored_tile",
+    "main_screen_end_mode",
+    "main_screen_wheel",
 ];
 // The search path's folders as the game sets them at its start, where a state
 // leaves them unwritten: no scenario's folder, the expansion's folder, which is

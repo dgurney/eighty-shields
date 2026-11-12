@@ -489,6 +489,7 @@ pub const UI_ORDER: &[&str] = &[
     "check-box-row",
     "check-box-mask",
     "menu-object",
+    "right-click-menu",
     "menu-drawn",
     "menu-draw-index",
     "menu-chosen",

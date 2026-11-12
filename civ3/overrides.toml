@@ -6298,7 +6298,7 @@ recompiled = true
 
 [context_menu_reset]
 address = 0x00619e10
-args = ["ecx=menu-object"]
+args = ["ecx=right-click-menu"]
 globals = { menu_hooks = "only-of:0", "menu_hooks+4" = "only-of:0" }
 returns = "none"
 level = "native"
@@ -10783,7 +10783,7 @@ level = "native"
 
 [context_menu_destruct]
 address = 0x00619d30
-args = ["ecx=menu-object"]
+args = ["ecx=right-click-menu"]
 globals = { menu_hooks = "only-of:0", "menu_hooks+4" = "only-of:0" }
 returns = "none"
 level = "native"
@@ -13193,8 +13193,10 @@ level = "readable"
 # game loop passes by its address (civ3::entries).
 [main_screen_timer_tick]
 address = 0x004ee790
-recompiled = true
-
+args = ["main-screen"]
+globals = { "sound_wave_manager" = "image", "sound_midi_manager" = "image", "sound_input_manager" = "image", "sound_first" = "image", "sound_last" = "image", "sound_exports" = "image", "sound_module" = "image", "sound_initialized" = "audio-policy-state", "sound_device_vtable" = "image", "sound_wave_manager_vtable" = "image", "sound_member_vtable" = "image", "sound_midi_manager_vtable" = "image", "sound_input_manager_vtable" = "image", "sound_proxy_vtable" = "image", "sound_wave_vtable" = "image", "sound_base_vtable" = "image", "sound_amb_vtable" = "image", "sound_stream_vtable" = "image", "str_sound_library" = "image", "interface_sounds" = "image", "diplomacy_music" = "image", "map_music_previous" = "image", "map_music_changed" = "image", "map_music_poll_count" = "image", "map_music_track_count" = "image", "map_music_custom_tracks" = "image", "map_music_custom_previous" = "image", "map_music_previous_track" = "image", "map_music_era" = "image", "map_music_culture_order" = "image", "map_music_names" = "image", "map_music_fantasy_names" = "image", "interface_sound_filenames" = "image", "main_volume" = "image", "sound_volume" = "image", "music_volume" = "image", "map_music_scenario" = "image", "game_setup_unknown_1a72" = "image", "str_music_list" = "image", "str_read" = "image", "ok_click_sound" = "image", "button_hover_sound" = "image", "unit_sounds" = "image", "current_unit_sound" = "image", "ok_click_pitch" = "image", "sound_event_defaults" = "image", "engine_after_key_hook" = "image", "ok_click_hook" = "image", "button_hover_hook" = "image", "menu_music_filename" = "image:strings", "credits_music_filename" = "image", "preference_flags" = "image", "mp_preferences_enabled" = "bool", "scroll_speed" = "only-of:0,1,2", "preference_box_x" = "image", "preference_box_y" = "image", "str_preferences_background" = "image", "tutorial_on" = "bool", "unused_playlist_proxy" = "image", "diplomacy_sounds" = "image", "title_music" = "image", "preferences_vtable" = "image", "preferences_surface_vtable" = "image", "preferences_picker_vtable" = "image", "game" = "image", "scenario" = "image", "scenario_title" = "image", "scenario_fantasy" = "image", "map_music" = "image", "menu_music" = "image", "credits_music" = "image", "popup_choices_hook" = "image", "popup_choices_shown" = "image", "window_hook_defaults" = "image", "text_buffer" = "text-buffer", "button_vtable" = "image", "players" = "audio-players", "text_labels" = "label-table", "screen_width" = "only-of:1024", "screen_height" = "only-of:768", "jgl" = "object:jgl_is_rgb565@0xb4,thiscall0@0x150,thiscall2_null@0x7c", "main_menu_shown" = "bool", "screen_player" = "only-of:1", "multiplayer_state" = "enum:7", "tutorial" = "image", "mp_object" = "image", "str_main_volume" = "image", "str_music_volume" = "image", "str_sfx_volume" = "image", "check_box_sprites" = "image", "ok_button_sprites" = "image", "close_button_sprites" = "image", "str_none" = "image", "sprite_vtable" = "image", "unknown_00b617b0" = "image", "prefs_file" = "image:strings", "prefs_section" = "image:strings", "prefs_value" = "prefs-text", "text_reader+0x214" = "prefs-line", "_pctype" = "image:-2:0x202" }
+returns = "none"
+level = "native"
 
 [message_log_reset]
 address = 0x005564b0
@@ -22427,6 +22429,12 @@ level = "native"
 address = 0x0049bcf0
 recompiled = true
 
+# The network game's voice to every other player, while Tab is held
+# (multiplayer's, #283).
+[voice_transmit_start]
+address = 0x0049bda0
+recompiled = true
+
 [diplomacy_form_destruct]
 address = 0x00504690
 args = ["ecx=diplomacy-form"]
@@ -29726,7 +29734,7 @@ level = "native"
 
 [context_menu_clear_items]
 address = 0x0061a410
-args = ["ecx=menu-object"]
+args = ["ecx=right-click-menu"]
 returns = "none"
 level = "native"
 
@@ -29749,7 +29757,7 @@ level = "native"
 
 [context_menu_chosen]
 address = 0x0061b200
-args = ["ecx=menu-object"]
+args = ["ecx=right-click-menu"]
 level = "native"
 
 [window_dismiss]
@@ -31744,6 +31752,80 @@ args = []
 returns = "none"
 level = "native"
 
+# The map's zoom toggled, as a network game's key does (mp_key_down).
+[main_screen_toggle_zoom]
+address = 0x004e2370
+args = ["ecx=main-screen"]
+globals = { map = "map-world", map_zoomed = "bool", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
+
+# The main screen's key slot (0x0066b520): Tab's voice, then the window's
+# routing.
+[main_screen_route_key]
+address = 0x004e05b0
+args = ["ecx=main-screen", "one-of:9,0xd,0x41", "one-of:0,1"]
+returns = "none"
+level = "native"
+
+# The mode ended, as a network game's key does (mp_key_down): its mode.
+[main_screen_end_mode]
+address = 0x004df5d0
+args = ["ecx=main-screen-keys"]
+globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7", cursor_hot_x = "cursor-hot-spots", map_range_shown = "one-of:0,1" }
+returns = "eax"
+level = "native"
+
+# The main screen's wheel slot (0x0066b43c): the map scrolled by the wheel's
+# notches (WHEEL_DELTA, 120), at the mouse's place, which it does not read.
+[main_screen_wheel]
+address = 0x004de3a0
+args = ["ecx=main-screen-keys", "one-of:-360,-240,-120,120,240,360", "span:0,1023", "span:0,767"]
+globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
+
+# An ambient sound and the next one's timer (main_screen_timer_tick's).
+[main_screen_ambient_sound]
+address = 0x004d7ec0
+args = ["ecx=main-screen"]
+globals = { "sound_wave_manager" = "image", "sound_midi_manager" = "image", "sound_input_manager" = "image", "sound_first" = "image", "sound_last" = "image", "sound_exports" = "image", "sound_module" = "image", "sound_initialized" = "audio-policy-state", "sound_device_vtable" = "image", "sound_wave_manager_vtable" = "image", "sound_member_vtable" = "image", "sound_midi_manager_vtable" = "image", "sound_input_manager_vtable" = "image", "sound_proxy_vtable" = "image", "sound_wave_vtable" = "image", "sound_base_vtable" = "image", "sound_amb_vtable" = "image", "sound_stream_vtable" = "image", "str_sound_library" = "image", "interface_sounds" = "image", "diplomacy_music" = "image", "map_music_previous" = "image", "map_music_changed" = "image", "map_music_poll_count" = "image", "map_music_track_count" = "image", "map_music_custom_tracks" = "image", "map_music_custom_previous" = "image", "map_music_previous_track" = "image", "map_music_era" = "image", "map_music_culture_order" = "image", "map_music_names" = "image", "map_music_fantasy_names" = "image", "interface_sound_filenames" = "image", "main_volume" = "image", "sound_volume" = "image", "music_volume" = "image", "map_music_scenario" = "image", "game_setup_unknown_1a72" = "image", "str_music_list" = "image", "str_read" = "image", "ok_click_sound" = "image", "button_hover_sound" = "image", "unit_sounds" = "image", "current_unit_sound" = "image", "ok_click_pitch" = "image", "sound_event_defaults" = "image", "engine_after_key_hook" = "image", "ok_click_hook" = "image", "button_hover_hook" = "image", "menu_music_filename" = "image:strings", "credits_music_filename" = "image", "preference_flags" = "image", "mp_preferences_enabled" = "bool", "scroll_speed" = "only-of:0,1,2", "preference_box_x" = "image", "preference_box_y" = "image", "str_preferences_background" = "image", "tutorial_on" = "bool", "unused_playlist_proxy" = "image", "diplomacy_sounds" = "image", "title_music" = "image", "preferences_vtable" = "image", "preferences_surface_vtable" = "image", "preferences_picker_vtable" = "image", "game" = "image", "scenario" = "image", "scenario_title" = "image", "scenario_fantasy" = "image", "map_music" = "image", "menu_music" = "image", "credits_music" = "image", "popup_choices_hook" = "image", "popup_choices_shown" = "image", "window_hook_defaults" = "image", "text_buffer" = "text-buffer", "button_vtable" = "image", "players" = "audio-players", "text_labels" = "label-table", "screen_width" = "only-of:1024", "screen_height" = "only-of:768", "jgl" = "object:jgl_is_rgb565@0xb4,thiscall0@0x150,thiscall2_null@0x7c", "main_menu_shown" = "bool", "screen_player" = "only-of:1", "multiplayer_state" = "enum:7", "tutorial" = "image", "mp_object" = "image", "str_main_volume" = "image", "str_music_volume" = "image", "str_sfx_volume" = "image", "check_box_sprites" = "image", "ok_button_sprites" = "image", "close_button_sprites" = "image", "str_none" = "image", "sprite_vtable" = "image", "unknown_00b617b0" = "image", "prefs_file" = "image:strings", "prefs_section" = "image:strings", "prefs_value" = "prefs-text", "text_reader+0x214" = "prefs-line", "_pctype" = "image:-2:0x202" }
+returns = "none"
+level = "native"
+
+# The right-click menu's wheel slot (0x0066b2a4): a scroll of the wheel's
+# notches (WHEEL_DELTA, 120) and the mouse's place.
+[right_click_menu_drag]
+address = 0x004d7cf0
+args = ["ecx=right-click-menu", "one-of:-240,-120,0,120,240", "span:0,1023", "span:0,767"]
+returns = "none"
+level = "native"
+
+# The right-click menu's drag item turned the other way, which a network
+# game's key does (mp_key_down).
+[right_click_menu_flip_drag]
+address = 0x004d7ba0
+args = ["ecx=right-click-menu"]
+returns = "none"
+level = "native"
+
+# The right-click menu's deleting destructor (its vtable's 0x0066b240 and the
+# thunk 0x004edea0).
+[right_click_menu_delete]
+address = 0x004d7ad0
+args = ["ecx=menu-object", "one-of:0,1"]
+returns = "eax"
+level = "native"
+
+# The main screen's deleting destructor (its vtable's 0x0066b3d8 and two
+# thunks, 0x004edeb0 and 0x004edec0): the destructor, the memory freed
+# with flag 1.
+[main_screen_delete]
+address = 0x004df330
+args = ["ecx=main-screen", "one-of:0,1"]
+returns = "eax"
+level = "native"
+
 # The main screen's destructor (#341's), which main_screen_destroy calls on the
 # global at the game's exit.
 [main_screen_destruct]
@@ -32228,7 +32310,9 @@ level = "readable"
 
 [unused_game_popup_a_destroy]
 address = 0x004e0570
-recompiled = true
+args = []
+returns = "none"
+level = "native"
 
 [unused_game_popup_b_initialize]
 address = 0x004e0580
@@ -32239,7 +32323,9 @@ level = "readable"
 
 [unused_game_popup_b_destroy]
 address = 0x004e05a0
-recompiled = true
+args = []
+returns = "none"
+level = "native"
 
 [stealth_target_popup_initialize]
 address = 0x005b67a0

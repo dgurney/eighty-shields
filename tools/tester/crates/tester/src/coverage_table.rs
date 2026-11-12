@@ -32,6 +32,16 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the null test of its `this` that the cast to its DataIO base (0x5b8) compiles to: its callers pass the screen, never null: the static destroyer the global's address (0x0052e220), the deleting destructor (0x00533ea0, slot 0 of the screen's vtable, and the thunks 0x00535ac0 and 0x00535ad0 of its other bases' vtables) the object whose vtable the virtual call read",
     },
     Unreachable {
+        name: "main_screen_ambient_sound",
+        blocks: &[0x004D7EEB],
+        reason: "the remainder of a negative number by 8: rand never gives one (its result is `state >> 16 & 0x7fff`, civ3/crt's rand)",
+    },
+    Unreachable {
+        name: "main_screen_timer_tick",
+        blocks: &[0x004EE79D],
+        reason: "a timer without its screen: both timers of the tick pass the main screen as its user, the screen's constructor (0x004f66f1, the global main_screen) and the ambient sound's (0x004d7f7e, its `this`), and the timer calls it with its user",
+    },
+    Unreachable {
         name: "main_screen_mode_reset",
         blocks: &[0x004DF597, 0x004DF59E],
         reason: "the mode's path after its target: the reset clears the mode before it (0x004df534, where it is not already 0), and main_screen_mode_target, which runs between, writes only the target's flag (0x2e1ac) of the screen, so the mode it tests (0x004df58d) is always 0",

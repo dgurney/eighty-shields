@@ -130,7 +130,8 @@ struct MainScreenLayout {
 	uint32_t map_font;                 // 0x4eb8, the surface's after the boxes [guess: the map's]
 	uint8_t pad5c[0x4ec0 - 0x4ebc];
 	uint8_t completed_unit_cycle;      // 0x4ec0, set where the cycle went round
-	uint8_t pad6[0x4ec8 - 0x4ec1];
+	uint8_t pad6[0x4ec4 - 0x4ec1];
+	int32_t ambient_sound;             // 0x4ec4, the interface's sound the ambient timer played last, 0x37 to 0x3e
 	int32_t unknown_4ec8;              // 0x4ec8, 0 as it centres on a unit off the screen
 	int32_t mode;                      // 0x4ecc, the mode of a command that takes a tile (C3X's Mode_Action), or 0
 	uint8_t mode_5;                    // 0x4ed0, a mode that counts as 5 [guess]
@@ -198,6 +199,7 @@ static_assert(offsetof(MainScreenLayout, unknown_4e80) == 0x4e80);
 static_assert(offsetof(MainScreenLayout, unknown_4e84) == 0x4e84);
 static_assert(offsetof(MainScreenLayout, unknown_4e94) == 0x4e94);
 static_assert(offsetof(MainScreenLayout, completed_unit_cycle) == 0x4ec0);
+static_assert(offsetof(MainScreenLayout, ambient_sound) == 0x4ec4);
 static_assert(offsetof(MainScreenLayout, unknown_4ec8) == 0x4ec8);
 static_assert(offsetof(MainScreenLayout, mode) == 0x4ecc);
 static_assert(offsetof(MainScreenLayout, mode_5) == 0x4ed0);
@@ -215,13 +217,13 @@ struct MainScreen : View<MainScreen, MainScreenLayout> {
 	CIV3_FIELDS(vtable, cnsl, map_messages, current_unit, scroll_speed, screen_player, unknown_4dc0, units_listed,
 	            dirty_area, screen_tile_left, screen_tile_right, screen_tile_top, screen_tile_bottom, unknown_4e80,
 	            unknown_4e84, unknown_4e94, joining, joining_ctrl, center_x, center_y, debug_player, debug_type,
-	            debug_experience, mode_city, city_font, map_font, completed_unit_cycle, unknown_4ec8, mode, mode_5,
+	            debug_experience, mode_city, city_font, map_font, completed_unit_cycle, ambient_sound, unknown_4ec8, mode, mode_5,
 	            unknown_4ed4, turn_window, main_gui, cursor_busy_flag, main_gui_open, main_gui_59dc, turn_panel_3,
 	            turn_panel_2, turn_panel_1, cursor_handle, map_view, map_view_flags, cursor_object, selectable,
 	            cycle_cursor, turn_timer, main_menu_line, turn_waiting, loading, map_list, goto_shown,
 	            map_list_dirty, mouse_x, mouse_y, animator)
 
-	static constexpr uint32_t main_gui_at = 0x5450, animator_at = 0x2e1b8, timer_at = 0x1c0d0;
+	static constexpr uint32_t main_gui_at = 0x5450, animator_at = 0x2e1b8, timer_at = 0x1c0d0, turn_timer_at = 0x2e164;
 	// Its game popup, whose text a civilization's destruction sets for its summary.
 	static constexpr uint32_t popup_at = 0x1668c;
 	// The mode that a selection leaves as it is.
@@ -707,6 +709,30 @@ void main_screen_join_air(rc::Cpu& c, MainScreen self, Unit u, int32_t x, int32_
 void main_screen_draw_tile(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, int32_t unused_a, int32_t unused_b);
 void main_screen_redraw_explored_tile(rc::Cpu& c, MainScreen self, int32_t x, int32_t y);
 
+// Its small methods and slots (civ3/ui/main_screen_slots.cpp): its deleting
+// destructor (0x004df330) and the right-click menu's (0x004d7ad0); the
+// mouse wheel's scroll of the map by `delta`, across with Shift
+// (0x004de3a0); the mode ended, giving the mode it was, 5 for mode 5's
+// cursor (0x004df5d0); the map's zoom toggled and kept, its middle kept
+// (0x004e2370); a key routed on, with Tab speaking to the network game's
+// players (0x004e05b0); an ambient sound played and its next set
+// (0x004d7ec0) by its timer (0x004ee790); the menu's drag item's direction
+// flipped (0x004d7ba0), and its hook asked where a scroll goes against it
+// (0x004d7cf0); and the destructors at exit of two game popups that nothing
+// shows.
+uint32_t main_screen_delete(rc::Cpu& c, MainScreen self, uint32_t flags);
+uint32_t right_click_menu_delete(rc::Cpu& c, uint32_t self, uint32_t flags);
+void main_screen_wheel(rc::Cpu& c, MainScreen self, int32_t delta, int32_t unused_a, int32_t unused_b);
+int32_t main_screen_end_mode(rc::Cpu& c, MainScreen self);
+void main_screen_toggle_zoom(rc::Cpu& c, MainScreen self);
+void main_screen_route_key(rc::Cpu& c, MainScreen self, int32_t key, int32_t down);
+void main_screen_ambient_sound(rc::Cpu& c, MainScreen self);
+void main_screen_timer_tick(rc::Cpu& c, uint32_t screen);
+void right_click_menu_flip_drag(rc::Cpu& c, uint32_t self);
+void right_click_menu_drag(rc::Cpu& c, uint32_t self, int32_t delta, int32_t unused_a, int32_t unused_b);
+void unused_game_popup_a_destroy(rc::Cpu& c);
+void unused_game_popup_b_destroy(rc::Cpu& c);
+
 } // namespace ui
 } // namespace civ3
 
@@ -800,3 +826,15 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_join, main_screen_join);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_join_air, main_screen_join_air);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_draw_tile, main_screen_draw_tile);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_redraw_explored_tile, main_screen_redraw_explored_tile);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_delete, main_screen_delete);
+CIV3_NATIVE(thiscall, civ3::ui::right_click_menu_delete, right_click_menu_delete);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_wheel, main_screen_wheel);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_end_mode, main_screen_end_mode);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_toggle_zoom, main_screen_toggle_zoom);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_route_key, main_screen_route_key);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_ambient_sound, main_screen_ambient_sound);
+CIV3_NATIVE(cdecl, civ3::ui::main_screen_timer_tick, main_screen_timer_tick);
+CIV3_NATIVE(thiscall, civ3::ui::right_click_menu_flip_drag, right_click_menu_flip_drag);
+CIV3_NATIVE(thiscall, civ3::ui::right_click_menu_drag, right_click_menu_drag);
+CIV3_NATIVE(cdecl, civ3::ui::unused_game_popup_a_destroy, unused_game_popup_a_destroy);
+CIV3_NATIVE(cdecl, civ3::ui::unused_game_popup_b_destroy, unused_game_popup_b_destroy);

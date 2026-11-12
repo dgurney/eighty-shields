@@ -102,6 +102,31 @@ fn icon(cx: &mut Cx) -> R<i64> {
 }
 
 fn menu(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    menu_sized(cx, edge, SIZE)
+}
+
+/// The main screen's right-click menu (right_click_menu, 0x21d0 bytes): a menu with its scroll's direction (0x21b8),
+/// which its constructor sets to 1 (0x004d7ab8) and the scroll and its flip turn to -1 or 1, and its hook, now and then
+/// the scroll's callback that context_menu_split installs (0x004d7b34, here a callback) or none.
+fn right_click_menu(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    let a = menu_sized(cx, edge, 0x21D0)?;
+    // Its vtable as a window's, whose refresh (0x124) its hook's answer asks for.
+    let vt = place(cx, 0x128)?;
+    let this0 = entry(cx, "thiscall0");
+    let mut slots = Sparse::new(0x128);
+    for slot in [0x10, 0x114, 0x124] {
+        slots.put(slot, &d(this0));
+    }
+    cx.st.write_sparse(vt, &slots);
+    cx.st.write(a, &d(vt));
+    let direction = cx.rng.choice(&[-1, 1]);
+    cx.st.write(a + 0x21B8, &d(direction & M32));
+    let hook = if cx.rng.random() < 0.6 { entry(cx, "menu_scroll_hook") } else { 0 };
+    cx.st.write(a + 0x2180, &d(hook));
+    Ok(a)
+}
+
+fn menu_sized(cx: &mut Cx, edge: Option<usize>, size: i64) -> R<i64> {
     let (used, stale) = match edge {
         Some(e) => EDGES[e],
         None => {
@@ -109,7 +134,7 @@ fn menu(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
             (used, cx.rng.random() < 0.5)
         }
     };
-    let a = place(cx, SIZE)?;
+    let a = place(cx, size)?;
     let mut obj = Sparse::new(SIZE as usize);
     let vt = place(cx, 0x118)?;
     let mut slots = Sparse::new(0x118);
@@ -256,6 +281,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             })
         }
         "menu-object" => int(menu(cx, edge)?),
+        "right-click-menu" => int(right_click_menu(cx, edge)?),
         // The menu's surface part, whose vtable's deleting destructor (0x0061b780) is called with it.
         "menu-surface" => int(menu(cx, edge)? + 0x274),
         "menu-slot" => {
@@ -431,7 +457,7 @@ fn kinds() -> Vec<KindDecl> {
     drawn.extend_from_slice(&["thiscall0", "thiscall2", "menu_surface_rect", "menu_surface_area"]);
     let e = EDGES.len() as i64;
     let mut out = vec![
-        kind("menu-object", e, this0), kind("menu-drawn", e, &drawn), kind("menu-surface", e, this0), kind("menu-window", 1, this0), kind("menu-font", 2, &fonts),
+        kind("menu-object", e, this0), kind("right-click-menu", e, &["thiscall0", "menu_scroll_hook"]), kind("menu-drawn", e, &drawn), kind("menu-surface", e, this0), kind("menu-window", 1, this0), kind("menu-font", 2, &fonts),
         kind("menu-default-font", 1, &fonts),
     ];
     const PLAIN: [(&str, i64); 17] = [
