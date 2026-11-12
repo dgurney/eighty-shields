@@ -31,6 +31,19 @@ fn callbacks_0(t: &mut Tables) {
     t.callback("unit_wartime_enemy", g(2, l(&["mov eax, [esp+4]", "cmp eax, [ecx+0x34]", "setne al", "movzx eax, al",
         "ret 8"])).this().bytes(&[1]));
     t.callback("unit_is_enemy_of_player", g(2, rl(&["ret 8"])).this().bytes(&[1]));
+    // A unit's step (slot 0x4c, units::escorted_step): 0 to 4 or 10, of the
+    // queue's low bits, mapped here rather than at the return, as the step
+    // it makes (0) costs it moves (Unit::moves_used, in the road rate's
+    // parts), at least a road's part, as units::step charges every step but
+    // a railroad's, so that a turn's loop of steps ends as its moves run out.
+    // (A nop splits the queue's lines, which tell answering() to map the
+    // result at the return.)
+    let mut step: Vec<String> = RESULT.iter().take(1).cloned().collect();
+    step.push("nop".to_string());
+    step.extend(RESULT.iter().skip(1).cloned());
+    step.extend(l(&["and eax, 7", "cmp eax, 5", "jb 1f", "mov eax, 10", "je 1f", "mov eax, 1", "1:", "test eax, eax",
+        "jnz 2f", "add dword ptr [ecx+0x50], 1", "2:", "ret 8"]));
+    t.callback("unit_step", g(2, step).this());
     t.callback("thiscall3", g(3, rl(&["ret 12"])).this());
     t.callback("thiscall4", g(4, rl(&["ret 16"])).this());
     t.callback("thiscall5", g(5, rl(&["ret 20"])).this());
@@ -117,6 +130,7 @@ fn callbacks_1(t: &mut Tables) {
     t.callback("city_count_44", g(1, rl(&["ret 4"])).this());
     t.callback("city_supported_units", g(0, rl(&["ret"])).this());
     t.callback("city_instruct_worker", g(4, rl(&["ret 16"])).this());
+    t.callback("city_worker_job", g(4, rl(&["ret 16"])).this());
     // A player's comparison of the civilizations' flavours (its slot 0xa8),
     // a popup form's can_show (0x19c), and a jgl surface's DC and its bits
     // (its slots 0x28 and 0x10), these in the tester's own

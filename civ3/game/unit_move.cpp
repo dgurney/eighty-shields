@@ -110,10 +110,10 @@ constexpr uint32_t player_size = sizeof(Player::Layout);
 // The abilities they test (UnitType's index).
 constexpr uint32_t immobile = 0x0a, hidden_nationality = 0x11, army = UnitType::army;
 // The orders (Unit::State) that set_state treats apart: a go-to the screen
-// player watches, a sentry, the three it keeps without moves left, and the
-// one it gives instead (no orders, its turn done [guess]).
-constexpr int32_t no_orders = 0, fortify = 1, go_to = 0x10, sentry = 0x0f, state_1f = 0x1f, state_20 = 0x20,
-                  state_21 = 0x21, turn_done = 0x22;
+// player watches, a sentry, the automatic bombardments and strike it keeps
+// without moves left, and the one it gives instead (no orders, its turn
+// done [guess]).
+constexpr int32_t no_orders = 0, fortify = 1, sentry = Unit::sentry, turn_done = Unit::exhausted;
 // The animations' kinds the moves queue (Animation::Kind): none, the idle
 // one, and the camp's capture [guess: a victory].
 constexpr int32_t kind_none = 0, kind_idle = Animation::idle, kind_9 = 9;
@@ -359,7 +359,7 @@ void set_state(rc::Cpu& c, Unit u, int32_t state) {
 	// The moves left are asked twice, as the original asks them:
 	// max_move_points calls recompiled code.
 	if (!multiplayer(c, depth) && state != no_orders && inlined_moves_left(c, depth, u) <= 0 && u.container() == -1 &&
-	    state != state_1f && state != state_20 && state != state_21 && inlined_moves_left(c, depth, u) <= 0) {
+	    state != Unit::auto_bombard && state != Unit::auto_air_bombard && state != Unit::auto_precision_strike && inlined_moves_left(c, depth, u) <= 0) {
 		u.state() = turn_done;
 		return;
 	}
@@ -367,7 +367,7 @@ void set_state(rc::Cpu& c, Unit u, int32_t state) {
 	u.goto_y() = -1;
 	u.path_length() = 0;
 	if (state == no_orders) {
-		if (u.state() == go_to && u.owner() == screen_player(c)) {
+		if (u.state() == Unit::go_to && u.owner() == screen_player(c)) {
 			if (u.group_move()) {
 				Unit top = u;
 				while (top.escortee() != -1) top = unit_by_id(c, top.escortee());
@@ -940,7 +940,7 @@ int32_t step(rc::Cpu& c, Unit u, int32_t direction, bool fast, uint32_t unused, 
 			const bool own = human(c, u.owner());
 			bool run = false;
 			if (own || free) {
-				if (u.owner() == screen_player(c) && free && u.state() != go_to && own && !u.automated()) {
+				if (u.owner() == screen_player(c) && free && u.state() != Unit::go_to && own && !u.automated()) {
 					if (!multiplayer(c, depth))
 						method_at(c, depth, civ3_main_screen_show_tile, globals::main_screen, {u32(u.x()), u32(u.y())});
 					Field<uint8_t>(c.mem, globals::animating) = 1;
@@ -1168,7 +1168,7 @@ int32_t teleport(rc::Cpu& c, Unit u, int32_t x, int32_t y, Unit telepad) {
 	    direct_at<players::capture_city>(c, depth, player_of(c, u.owner()), taken, u, true, false))
 		return 0;
 	method_at(c, depth, civ3_unit_move, u.addr, {u32(x), u32(y)});
-	if (animate && u.owner() == screen_player(c) && u.state() != go_to && human(c, u.owner()) && !u.automated()) {
+	if (animate && u.owner() == screen_player(c) && u.state() != Unit::go_to && human(c, u.owner()) && !u.automated()) {
 		if (!multiplayer(c, depth))
 			method_at(c, depth, civ3_main_screen_show_tile, globals::main_screen, {u32(u.x()), u32(u.y())});
 		Field<uint8_t>(c.mem, globals::animating) = 1;

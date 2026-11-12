@@ -637,6 +637,8 @@ fn callback_returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("city_best_worker_tile_slot", span(0, 0x14,
         "a tile of its area, 1 to 20, or 0 (city.h's best_worker_tile)"));
     d.insert("city_defenders_wanted", count("the defenders the AI wants in it (city.h)"));
+    d.insert("unit_step", one_of(&[0, 1, 2, 3, 4, 10],
+        "its step (slot 0x4c, units::escorted_step): 0 if it moved, 1 if not, 10 while held, else an attack's 0, 2, 3 or 4 (units::after_win)"));
     d.insert("unit_escorts_needed", span(1, 3, "the escorters it wants, 1 to 3 (unit.h's escorts_needed)"));
     d.insert("unit_count_2c", count("a count its slot 0x2c keeps, from 0"));
     d.insert("unit_tile_value", count("slot 0x2c's count, halved, raised by 2 or 4, or 0"));
@@ -646,6 +648,8 @@ fn callback_returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("city_method_6c", span(0, 1, "0 or 1 at its returns"));
     d.insert("city_count_44", count("a count its slot 0x44 keeps, from 0"));
     d.insert("city_supported_units", count("the units of its owner whose home it is (city.h)"));
+    d.insert("city_worker_job", span(2, 0xe,
+        "a worker's job state, 2 to 0xe, for the tile its city's best_worker_tile chose (unit_orders.cpp's auto_city_tiles)"));
     d.insert("city_instruct_worker", span(0, 0xe, "no orders, or a worker's job state, 2 to 0xe (unit.h's State)"));
     d.insert("player_compare_races", span(0, 0x64, "50, 100 or the mean of the flavours' affinities below 100"));
     d.insert("civ_leader_title", pointer("its leader's title", false));

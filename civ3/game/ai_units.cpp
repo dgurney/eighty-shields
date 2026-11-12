@@ -818,8 +818,9 @@ int32_t defender_strength(Cpu& c, Unit u, uint32_t depth) {
 // its own type lacks the strategy and it is neither of ability 0x11 nor 7:
 // of its owner's units of the strategy (not one faster than it by `slower`'s
 // low byte, not one fortified or of state 0xf in a city by `away`'s, only
-// one carrying units by `loaded`'s), not of ability 7, that slot 0x48
-// refuses and that has not enough escorters, and except for the transports
+// one carrying units by `loaded`'s), not of ability 7, without more strong
+// escorts near it than it needs (has_strong_escorts) and with not enough
+// escorters, and except for the transports
 // (strategies 10 and 11) not one the choice of defender prefers to it,
 // the first on its tile, or else the one it reaches within the turns of
 // global escort_turns that wants the most escorters, the nearer of two
@@ -854,7 +855,7 @@ bool seek_escortee(Cpu& c, Unit u, int32_t s, uint32_t slower, uint32_t away, ui
 			const int32_t theirs = defender_strength(c, e, depth);
 			if (direct_at<fighter::prefer_defender>(c, depth, the_fighter(c), e, theirs, u, mine, true)) continue;
 		}
-		if (direct_at<has_ability>(c, depth, e, 7) || static_cast<uint8_t>(virtual_at(c, depth, e.addr, Unit::unknown_48, {u.addr})) ||
+		if (direct_at<has_ability>(c, depth, e, 7) || static_cast<uint8_t>(virtual_at(c, depth, e.addr, Unit::has_strong_escorts, {u.addr})) ||
 		    static_cast<uint8_t>(virtual_at(c, depth, e.addr, Unit::has_enough_escorts)))
 			continue;
 		if (u.x() == e.x() && u.y() == e.y()) {

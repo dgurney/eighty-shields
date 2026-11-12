@@ -276,7 +276,15 @@ fn game_stubs_0_1(t: &mut Tables) {
     t.game("unit_bombard_animation", g(3, rl(&["ret 12"])).this().game().bytes(&[2]));
     t.game("unit_can_pillage", g(2, rl(&["ret 8"])).this().game());
     t.game("unit_destroy_tile_improvements", g(4, rl(&["ret 16"])).this().game());
-    t.game("unit_set_state", g(1, rl(&["ret 4"])).this().game());
+    // A unit's orders: no orders (0) as the game's set_state always gives
+    // them (civ3/game/unit_move.cpp), its destination, path and job cleared,
+    // so that a loop on its orders (a person's exploration in a network
+    // game, unit_orders.cpp) ends; other orders unchanged, which the game's
+    // may turn into a done turn (0x22).
+    t.game("unit_set_state", g(1, rl(&["cmp dword ptr [esp+4], 0", "jne 1f", "cmp dword ptr [ecx+0x64], 0", "je 1f",
+        "mov dword ptr [ecx+0xb0], -1", "mov dword ptr [ecx+0xb4], -1", "mov dword ptr [ecx+0x1c0], 0",
+        "mov dword ptr [ecx+0x54], 0", "mov dword ptr [ecx+0x58], -1", "mov dword ptr [ecx+0x64], 0", "1:", "ret 4"]))
+        .this().game());
     t.game("unit_score_kill", g(2, rl(&["ret 8"])).this().game());
     t.game("unit_despawn", g(7, rl(&["ret 28"])).this().game());
     t.game("unit_check_bombard_target", g(2, rl(&["ret 8"])).this().game());
@@ -431,10 +439,20 @@ fn game_stubs_0_3(t: &mut Tables) {
     t.game("trade_net_recompute_player_connections", g(4, rl(&["ret 16"])).this().game());
     t.game("trade_net_recompute_resources", g(1, rl(&["ret 4"])).this().game());
     // The path's direction, and its length into the pointer where there is
-    // one (the game's always writes it), the next result.
-    t.game("trade_net_set_unit_path", g(8, cat(&[&RESULT, &l(&["push eax"]), &RESULT,
+    // one (the game's always writes it), the next result. None to its own
+    // place, length 0, as the game's search answers at once
+    // (civ3/game/path_search.cpp); none to a goal off the map (-1, a unit's
+    // go-to cleared, which a group's go-to searches after its leader leaves
+    // it), length -1: the search's frontier holds only the map's tiles, so
+    // that it never reaches one off it. (The game's reads the goal's step
+    // before its array: an unset read, #346.)
+    t.game("trade_net_set_unit_path", g(8, cat(&[&l(&["xor eax, eax", "mov edx, dword ptr [esp+4]",
+        "cmp edx, dword ptr [esp+12]", "jne 70f", "mov edx, dword ptr [esp+8]", "cmp edx, dword ptr [esp+16]", "je 74f", "70:",
+        "or eax, -1", "cmp dword ptr [esp+12], 0", "jl 74f", "cmp dword ptr [esp+16], 0", "jl 74f"]), &RESULT,
+        &l(&["push eax"]), &RESULT,
         &l(&["mov edx, dword ptr [esp+36]", "test edx, edx", "jz 72f", "mov dword ptr [edx], eax", "72:", "pop eax",
-        "ret 32"])])).this().game());
+        "ret 32", "74:", "mov edx, dword ptr [esp+32]", "test edx, edx", "jz 73f", "mov dword ptr [edx], eax", "73:",
+        "xor eax, eax", "ret 32"])])).this().game());
     // What the commands call (civ3/game/unit_commands.cpp) that works on the
     // rest of the game: the type a city upgrades a unit to and its telepad,
     // the worker jobs (#181) and a unit's road to a tile, and the map's tests

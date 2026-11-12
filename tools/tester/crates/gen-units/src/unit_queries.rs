@@ -1193,6 +1193,12 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
     if founding || cx.ctx.unit_kinds.contains("strike-order-unit") {
         on_map = true;
     }
+    // A unit's turn and a group's go-to count its visits of its tile, by the tile's index, in the trade network's
+    // array of the map's tiles (unit_orders.cpp): the original's read of a unit's off the map would be past the
+    // array's end, so that no game gives such a unit its turn.
+    if ["unit_take_turn", "unit_group_turn", "unit_standing_orders"].contains(&cx.ctx.function.as_str()) {
+        on_map = true;
+    }
     let (w, h) = (m.width, m.height);
     let (ux, uy) = if on_map {
         let x = cx.rng.randrange_to(w);

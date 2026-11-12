@@ -407,6 +407,24 @@ const FINDER_FIELDS: [i64; 7] = [0x04, 0x08, 0x0C, 0x10, 0x14, 0x20, 0x24];
 const FINDER_ABILITY: i64 = 0x18;
 const AIRPORT: i64 = 0x40000;
 
+// The functions that count a unit's visits of each tile in the trade network's per_tile: the turn and a group's
+// go-to (unit_orders.cpp), and what calls the turn.
+const VISIT_TESTS: &[&str] = &["unit_take_turn", "unit_group_turn", "unit_standing_orders"];
+
+// The orders that go to a destination (unit_orders.cpp), and what carries them out.
+const GOTO_TESTS: &[&str] = &[
+    "unit_take_turn", "unit_carry_out_orders", "unit_go_to", "unit_group_turn", "unit_road_to_tile", "unit_colony_turn",
+    "unit_auto_irrigate", "unit_auto_trade_routes", "unit_auto_clear_forest", "unit_auto_clear_swamp", "unit_auto_clear_pollution",
+    "unit_auto_city_tiles",
+];
+const UNIT_GOTO: i64 = 0xB0;
+const UNIT_BOMBARD_TARGET: i64 = 0x1E0;
+// What explores, by its landmass or its city's sea.
+const EXPLORE_TESTS: &[&str] = &["unit_explore", "unit_carry_out_orders", "unit_take_turn", "unit_standing_orders"];
+
+// The workers' automations that work for the worker's city (unit_orders.cpp).
+const WORKER_TESTS: &[&str] = &["unit_auto_irrigate", "unit_auto_city_tiles"];
+
 // The kinds that make the world, which a world's first argument is.
 const FIRST: &[&str] = &[
     "move-unit", "move-game", "move-unit-item", "strike-unit", "attack-unit", "air-defence-unit", "move-owner", "move-map", "move-tile",
@@ -422,7 +440,7 @@ pub static MOVE_GUESTS: LazyLock<Vec<(&'static str, Option<i64>)>> = LazyLock::n
     for g in [
         "thiscall2", "thiscall6", "thiscall0_type", "thiscall2_type", "thiscall0_landmass", "getter", "civ_aggression", "player_best_government",
         "city_best_worker_tile_slot", "city_defenders_wanted", "unit_count_2c", "unit_escorts_needed", "unit_escorts_with_it", "city_level", "city_method_6c",
-        "city_count_44", "city_supported_units", "city_instruct_worker", "unit_tile_value", "unit_is_enemy_of_player", "player_attitude", "unit_target_value",
+        "city_count_44", "city_supported_units", "city_instruct_worker", "city_worker_job", "unit_tile_value", "unit_is_enemy_of_player", "player_attitude", "unit_target_value", "unit_step",
     ] {
         out.push((g, None));
     }
@@ -984,7 +1002,7 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         (ORDERS_SLOT, "thiscall0"),
         (STEP_END_SLOT, "thiscall2"),
         (AI_LIKES_SLOT, "unit_count_2c"),
-        (STEP_SLOT, "thiscall2"),
+        (STEP_SLOT, "unit_step"),
         (SET_TARGET_SLOT, "thiscall2"),
         (CLEAR_ORDERS_SLOT, "thiscall0"),
         // The escorters it wants (slot 0x14), which the AI's escorts ask, a tile's value (slot 0x30), which
@@ -1085,7 +1103,49 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let any = cx.rng.randrange_to(0x23);
     let mut orders = STATES.to_vec();
     orders.push(any);
-    cx.st.write32(u + UNIT_STATE, cx.rng.choice(&orders));
+    // The carrying out of its orders branches on each of them alike.
+    let state = if cx.ctx.function == "unit_carry_out_orders" { any } else { cx.rng.choice(&orders) };
+    cx.st.write32(u + UNIT_STATE, state);
+    // No ship on land (in a city) of what explores: the exploration takes a ship's city's largest sea for its
+    // landmass (cities::largest_adjacent_sea), whose marks it reads in its owner's arrays by landmass, and the stub of
+    // map_largest_adjacent_sea answers any landmass or none, where a coastal city's is one of the map's, below the
+    // arrays' count.
+    if EXPLORE_TESTS.contains(&cx.ctx.function.as_str()) {
+        let kind = read32(cx.st, u + uq::UNIT_TYPE);
+        let sea = read32(cx.st, r.types + uq::TYPE_SIZE * kind + uq::TYPE_UNIT_CLASS) == uq::SEA;
+        let on_land = on_map(&m, ux, uy) && read32(cx.st, uq::tile_of(&m, ux, uy) + TILE_TERRAIN) >> 12 & 15 < 11;
+        let land: Vec<i64> = (0..r.n).filter(|t| read32(cx.st, r.types + uq::TYPE_SIZE * t + uq::TYPE_UNIT_CLASS) == 0).collect();
+        if sea && on_land && !land.is_empty() {
+            let t = cx.rng.choice(&land);
+            cx.st.write32(u + uq::UNIT_TYPE, t);
+        }
+    }
+    // The target of its automatic air bombardment or precision strike (0x20, 0x21; Unit::bombard_x and bombard_y),
+    // a tile of the map: the one code that gives those orders, main_screen_unit_action (0x004e3030), writes the
+    // target it has checked (check_bombard_target, check_precision_strike_target) just before it sets the state,
+    // and the unit's reset leaves -1 only with no orders.
+    if (state == 0x20 || state == 0x21) && GOTO_TESTS.contains(&cx.ctx.function.as_str()) {
+        let near: Vec<(i64, i64)> = neighbours(ux, uy).into_iter().filter(|(x, y)| on_map(&m, *x, *y)).collect();
+        let y = cx.rng.randrange_to(m.height);
+        let mut places = vec![((cx.rng.randrange_to(m.width) & !1) | (y & 1), y)];
+        places.extend(near);
+        let (tx, ty) = cx.rng.choice(&places);
+        cx.st.write(u + UNIT_BOMBARD_TARGET, &dwords(&[tx, ty]));
+    }
+    // The destination of its go-to, roads and automations (Unit::goto_x and goto_y, unit_orders.cpp): none (-1, as
+    // set_state leaves it), its own tile, a neighbour or any tile of the map, as the orders and the automations'
+    // searches set it.
+    if GOTO_TESTS.contains(&cx.ctx.function.as_str()) {
+        let near: Vec<(i64, i64)> = neighbours(ux, uy).into_iter().filter(|(x, y)| on_map(&m, *x, *y)).collect();
+        let y = cx.rng.randrange_to(m.height);
+        let any = ((cx.rng.randrange_to(m.width) & !1) | (y & 1), y);
+        let mut places = vec![(-1, -1), (ux, uy), any, any];
+        if !near.is_empty() {
+            places.push(cx.rng.choice(&near));
+        }
+        let (gx, gy) = cx.rng.choice(&places);
+        cx.st.write(u + UNIT_GOTO, &dwords(&[gx, gy]));
+    }
     // The go-to's length, as long as real games' paths (85 steps at most), and its path's directions, 1 to
     // 8 (map.h's neighbour directions), the ones past its length a path's before.
     let length = if cx.rng.random() < 0.95 { cx.rng.choice(&[0, 0, 1, 2, 5, 85]) } else { cx.rng.randrange_to(86) };
@@ -1141,6 +1201,41 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         // Its unknown_5c (1 in a new city), the radius of the tiles around it that the workers' search walks.
         cx.st.write32(city + CITY_LEVEL, cx.rng.choice(&[1, 1, 0, 2]));
     }
+    // The cities a tile is connected to, by player (Tile::connected_city), which the raid's choice of a resource to
+    // take asks of its holder's (unit_orders.cpp): one of the world's now and then, as a road to a city makes it.
+    if cx.ctx.function == "unit_raid" {
+        let ids: Vec<i64> = cities.iter().map(|a| read32(cx.st, a + CITY_ID)).collect();
+        for t in m.pool.clone() {
+            for k in 0..PLAYERS {
+                let c = if ids.is_empty() || cx.rng.random() < 0.6 { -1 } else { cx.rng.choice(&ids) };
+                w16(cx.st, t + 0x6E + 2 * k, c);
+            }
+        }
+    }
+    // A worker's city (Unit::ai_city), which the automations of its irrigation and its city's tiles work for
+    // (unit_orders.cpp): one of its owner's cities in the list, as the AI's assignment of workers gives it, or
+    // none.
+    if WORKER_TESTS.contains(&cx.ctx.function.as_str()) {
+        let city_list = cx.places["city_list"];
+        let list_slots = read32(cx.st, city_list + 4);
+        let last = read32(cx.st, city_list + uq::LIST_LAST);
+        let mut ids = vec![M32];
+        for a in &cities {
+            let id = read32(cx.st, a + CITY_ID);
+            if list_slots != 0 && last != M32 && read_u8(cx.st, a + CITY_OWNER) == q.owner && id <= last
+                && read32(cx.st, list_slots + 8 * id + 4) != 0
+            {
+                ids.extend([id, id, id]);
+            }
+        }
+        let id = cx.rng.choice(&ids);
+        cx.st.write32(u + UNIT_AI_CITY, id);
+        // The job its city gives it on the tile its best_worker_tile chose: the two agree on a tile with a job.
+        if cx.ctx.function == "unit_auto_city_tiles" {
+            let job = entry(cx, "city_worker_job");
+            cx.st.write32(vtable + 0x3C, job);
+        }
+    }
     // The name of a leader that the stub of a player's gives (marks::hall_of_fame::HOF_LEADER), which a hut's message
     // names.
     let a = place(cx, b"Leader\0")?;
@@ -1160,8 +1255,14 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     cx.st.write(cx.places["fighter"], &fighter);
     // The game's trade network's map width, the map's (its set-up's, 0x0057f210), by which the movement cost
     // indexes its steps.
-    if let Some(net) = cx.places.get("trade_net") {
+    if let Some(net) = cx.places.get("trade_net").copied() {
         cx.st.write32(net + 4, m.width);
+        // Its visits of each tile this turn (trade_net.h's per_tile, the map's tiles' count of dwords as its set-up
+        // allocates them), which a unit's turn clears before it counts them.
+        if VISIT_TESTS.contains(&cx.ctx.function.as_str()) {
+            let visits = place(cx, &vec![0u8; 4 * m.tiles.len()])?;
+            cx.st.write32(net + 0x1C, visits);
+        }
     }
     // The nearest city that a unit's search of worker jobs asks for: one of the world's; its distance and
     // steps (find_nearest_city's stub leaves them as the world has them), at least 1, as no two players'
@@ -3803,7 +3904,12 @@ pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
             Ok(M32)
         }
         "move-other" => {
-            let e = edge.unwrap_or_else(|| pick(cx.rng, &[6.0, 1.0]));
+            let mut e = edge.unwrap_or_else(|| pick(cx.rng, &[6.0, 1.0]));
+            // has_strong_escorts' one caller, unit_ai_seek_escortee (ai_units.cpp), asks it of a unit of a strategy its own
+            // type lacks: never of the unit itself.
+            if cx.ctx.function == "unit_has_strong_escorts" && others_of(&q) != [q.unit] {
+                e = 0;
+            }
             let other = cx.rng.choice(&others_of(&q));
             Ok([other, q.unit][e])
         }

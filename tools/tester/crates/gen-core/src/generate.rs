@@ -79,6 +79,11 @@ fn limits_of(name: &str) -> Option<(i64, i64)> {
         // The units' art's dimmed tables, which fill four tables of 32768 colours,
         // asking jgl's pixel format twice for each (0x00403d10).
         "unit_art_build_dim_tables" => (0x4000000, 120),
+        // A unit's turn, of up to 0x100 steps of its orders or its AI's dispatch, each with its escorters' turns;
+        // a group's go-to, whose escorters step after it until their moves run out; and a person's exploration in
+        // a network game, an exploration's search of the whole map at each of its moves (unit_orders.cpp).
+        "unit_take_turn" | "unit_standing_orders" | "unit_group_turn" => (0x1000000, 30),
+        "unit_carry_out_orders" => (0x4000000, 120),
         _ => return None,
     })
 }

@@ -214,8 +214,27 @@ struct Unit : View<Unit, UnitLayout> {
 		fortified = 0x01,  // [guess]
 		first_job = 0x02,  // a worker's job from here to last_job, of the standing orders' first pass
 		last_job = 0x0e,
+		sentry = 0x0f,
 		go_to = 0x10,
-		explore = 0x1a,    // C3X's
+		// The orders that the carrying out of its orders handles (C3X's
+		// names but for the raid's [guess]): civ3/game/unit_orders.cpp.
+		road_to = 0x11,
+		railroad_to = 0x12,
+		colony = 0x13,
+		irrigate = 0x14,
+		trade_routes = 0x15,
+		clear_forest = 0x16,
+		clear_swamp = 0x17,
+		clear_pollution = 0x18,
+		city_tiles = 0x19,
+		explore = 0x1a,
+		heal = 0x1b,
+		fleeing = 0x1c,    // from an enemy near
+		fleeing_1d = 0x1d, // C3X's: of a person's automated workers
+		raiding = 0x1e,
+		auto_bombard = 0x1f,
+		auto_air_bombard = 0x20,
+		auto_precision_strike = 0x21,
 		exhausted = 0x22,  // what set_state gives a unit without moves left
 	};
 	// Bits of `leader_kind`.
@@ -245,7 +264,7 @@ struct Unit : View<Unit, UnitLayout> {
 		is_enemy_of_player = 0x3c,         // (player, by_contact) -> bool
 		is_enemy_of_unit = 0x40,           // (Unit*, by_contact) -> bool, through is_enemy_of_player
 		ai_upgrade = 0x44,                 // (): its AI's upgrade where it may
-		unknown_48 = 0x48,                 // (a)
+		has_strong_escorts = 0x48,         // (Unit* other) -> bool, units::has_strong_escorts
 		step = 0x4c,                       // (direction, fast): units::escorted_step, moves to the neighbouring tile; the go-to's
 		teleport = 0x50,                   // (x, y, Unit* telepad): units::escorted_teleport
 		take_turn = 0x54,                  // (): the unit's turn, its orders carried out
@@ -708,6 +727,28 @@ int32_t teleport(rc::Cpu& c, Unit u, int32_t x, int32_t y, Unit telepad);
 int32_t escorted_step(rc::Cpu& c, Unit u, int32_t direction, bool fast);
 int32_t escorted_teleport(rc::Cpu& c, Unit u, int32_t x, int32_t y, Unit telepad);
 
+// Its orders (civ3/game/unit_orders.cpp): the vtable's turn (take_turn),
+// standing orders and carrying out of its orders (whether it has no hit
+// points left), the orders' handlers, and the vtable's has_strong_escorts.
+void take_turn(rc::Cpu& c, Unit u);
+void standing_orders(rc::Cpu& c, Unit u, int32_t pass);
+bool carry_out_orders(rc::Cpu& c, Unit u);
+bool has_strong_escorts(rc::Cpu& c, Unit u, Unit other);
+void go_to(rc::Cpu& c, Unit u);
+void group_turn(rc::Cpu& c, Unit u);
+void road_to_tile(rc::Cpu& c, Unit u);
+void colony_turn(rc::Cpu& c, Unit u);
+void auto_irrigate(rc::Cpu& c, Unit u);
+void auto_trade_routes(rc::Cpu& c, Unit u);
+void auto_clear_forest(rc::Cpu& c, Unit u);
+void auto_clear_swamp(rc::Cpu& c, Unit u);
+void auto_clear_pollution(rc::Cpu& c, Unit u);
+void auto_city_tiles(rc::Cpu& c, Unit u);
+void go_heal(rc::Cpu& c, Unit u);
+void explore(rc::Cpu& c, Unit u);
+void flee(rc::Cpu& c, Unit u);
+void raid(rc::Cpu& c, Unit u);
+
 // What it takes off a tile (civ3/game/unit_finds.cpp): whether it can
 // pillage (x, y), having not attacked or with blitz, of a tile without a
 // city or colony that has an improvement to take; its pillage of (x, y), or
@@ -893,6 +934,24 @@ CIV3_NATIVE(thiscall, civ3::units::can_move_to_adjacent_tile, unit_can_move_to_a
 CIV3_NATIVE(thiscall, civ3::units::can_teleport_to, unit_can_teleport_to);
 CIV3_NATIVE(thiscall, civ3::units::teleport, unit_teleport);
 CIV3_NATIVE(thiscall, civ3::units::escorted_step, unit_escorted_step);
+CIV3_NATIVE(thiscall, civ3::units::take_turn, unit_take_turn);
+CIV3_NATIVE(thiscall, civ3::units::standing_orders, unit_standing_orders);
+CIV3_NATIVE(thiscall, civ3::units::go_to, unit_go_to);
+CIV3_NATIVE(thiscall, civ3::units::group_turn, unit_group_turn);
+CIV3_NATIVE(thiscall, civ3::units::road_to_tile, unit_road_to_tile);
+CIV3_NATIVE(thiscall, civ3::units::colony_turn, unit_colony_turn);
+CIV3_NATIVE(thiscall, civ3::units::auto_irrigate, unit_auto_irrigate);
+CIV3_NATIVE(thiscall, civ3::units::auto_trade_routes, unit_auto_trade_routes);
+CIV3_NATIVE(thiscall, civ3::units::auto_clear_forest, unit_auto_clear_forest);
+CIV3_NATIVE(thiscall, civ3::units::auto_clear_swamp, unit_auto_clear_swamp);
+CIV3_NATIVE(thiscall, civ3::units::auto_clear_pollution, unit_auto_clear_pollution);
+CIV3_NATIVE(thiscall, civ3::units::auto_city_tiles, unit_auto_city_tiles);
+CIV3_NATIVE(thiscall, civ3::units::go_heal, unit_go_heal);
+CIV3_NATIVE(thiscall, civ3::units::explore, unit_explore);
+CIV3_NATIVE(thiscall, civ3::units::flee, unit_flee);
+CIV3_NATIVE(thiscall, civ3::units::raid, unit_raid);
+CIV3_NATIVE(thiscall, civ3::units::carry_out_orders, unit_carry_out_orders);
+CIV3_NATIVE(thiscall, civ3::units::has_strong_escorts, unit_has_strong_escorts);
 CIV3_NATIVE(thiscall, civ3::units::escorted_teleport, unit_escorted_teleport);
 CIV3_NATIVE(thiscall, civ3::units::capacity, unit_capacity);
 CIV3_NATIVE(thiscall, civ3::units::carried_count, unit_carried_count);

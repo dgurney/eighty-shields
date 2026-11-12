@@ -1596,11 +1596,12 @@ unit_list = { address = 0x00a52e80, size = 0x18 }
 # (civ3/include/civ3/game/unit.h), the trade network
 # (civ3/include/civ3/game/trade_net.h) and the replay log
 # (civ3/include/civ3/game/replay.h). The tester has no room for the trade
-# network's 0x100038 bytes: it keeps the size of the search's key, apart
-# from the other globals, as the bounce of trespassers writes the key at
+# network's 0x100038 bytes: it keeps the size of the search's key and the
+# pointer to the visits of each tile that a unit's turn counts, apart from
+# the other globals, as the bounce of trespassers writes the key at
 # addresses whose places would be the game object's.
 tile_units = { address = 0x00a52dd4, size = 0x1c }
-trade_net = { address = 0x00b72888, size = 0x1c }
+trade_net = { address = 0x00b72888, size = 0x20 }
 replay = { address = 0x00c88588, size = 0x2c }
 # The replay log's (civ3/game/replay.cpp): the vtables of the log, its turns
 # and their entries, and their records' FOURCCs.
@@ -6935,6 +6936,153 @@ level = "native"
 [unit_holders_toward]
 address = 0x005b8f40
 recompiled = true
+
+# The orders (civ3/game/unit_orders.cpp): the vtable's turn (slot 0x54),
+# standing orders (0x58, of the passes 0 to 14) and carrying out of its
+# orders (0x5c), the handlers of the orders, and slot 0x48.
+[unit_take_turn]
+address = 0x00467130
+args = ["ecx=found-unit"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5" }
+returns = "none"
+level = "native"
+states = 1024
+
+[unit_standing_orders]
+address = 0x00467590
+args = ["ecx=found-unit", "one-of:0,1,2,3,4,5,6,7,8,9,10,11,12,13,14"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+states = 1024
+
+[unit_carry_out_orders]
+address = 0x004677e0
+args = ["ecx=found-unit"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5" }
+returns = "al"
+level = "native"
+states = 1024
+
+[unit_has_strong_escorts]
+address = 0x0044aa40
+args = ["ecx=move-unit", "move-other"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+states = 1024
+
+[unit_go_to]
+address = 0x00461bb0
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+states = 1024
+
+[unit_group_turn]
+address = 0x00461c90
+args = ["ecx=move-unit"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5" }
+returns = "none"
+level = "native"
+states = 1024
+
+[unit_road_to_tile]
+address = 0x00461f90
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+states = 1024
+
+[unit_colony_turn]
+address = 0x004620d0
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+states = 1024
+
+[unit_auto_irrigate]
+address = 0x004622d0
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+states = 1024
+
+[unit_auto_trade_routes]
+address = 0x00462670
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+states = 1024
+
+[unit_auto_clear_forest]
+address = 0x004631c0
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+states = 1024
+
+[unit_auto_clear_swamp]
+address = 0x004636d0
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+states = 1024
+
+[unit_auto_clear_pollution]
+address = 0x00463bd0
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+states = 1024
+
+[unit_auto_city_tiles]
+address = 0x004640e0
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+states = 1024
+
+[unit_explore]
+address = 0x00464270
+args = ["ecx=found-unit"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+states = 1024
+
+[unit_go_heal]
+address = 0x00465610
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+states = 1024
+
+[unit_flee]
+address = 0x00465b00
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+states = 1024
+
+[unit_raid]
+address = 0x00466290
+args = ["ecx=found-unit"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+states = 1024
 
 # What the moves call: the escorters' walk (index, first), a stealth
 # attack's choice of its target (C3X's Unit_select_stealth_attack_target),
