@@ -8382,7 +8382,7 @@ level = "native"
 
 [tile_first_unit_at]
 address = 0x00467be0
-args = ["query-at-x", "query-at-y", "pointer-or-null:4"]
+args = ["query-at-x", "query-at-y", "pointer:4"]
 globals = { map = "map-world" }
 level = "native"
 
@@ -8397,12 +8397,12 @@ level = "native"
 
 [map_distance_sum]
 address = 0x0044a8d0
-args = ["ecx=map", "map-x:off", "map-y:off", "map-x:off", "map-y:off"]
+args = ["ecx=map", "map-x", "map-y", "map-x", "map-y"]
 level = "native"
 
 [map_neighbor_index]
 address = 0x005f3f50
-args = ["ecx=map", "map-x", "map-y", "map-x:off", "map-y:off", "one-of:9,21,25,45"]
+args = ["ecx=map", "map-x", "map-y", "map-x", "map-y", "one-of:9,21,25,45"]
 level = "native"
 
 # The cities (civ3/game/city.cpp). The city kind is a city whose parts and
@@ -10628,7 +10628,7 @@ level = "native"
 
 [map_territory_near]
 address = 0x005d8890
-args = ["ecx=game-map", "map-x", "map-y", "span:0,3"]
+args = ["ecx=game-map", "map-x", "map-y", "player-id"]
 globals = { map = "map-world", "tile_units+0x18" = "only-of:0xffffffff", scenario_goods = "biq-records:GOOD", scenario_good_count = "only-of:26", scenario_terrains = "rule-terrains", scenario_terrain_count = "only-of:14" }
 returns = "al"
 level = "native"
@@ -11734,7 +11734,7 @@ level = "native"
 
 [map_military_owner_at]
 address = 0x0056d480
-args = ["query-at-x", "query-at-y", "query-owner", "bool"]
+args = ["query-at-x", "query-at-y", "query-owner", "only-of:1"]
 globals = { map = "map-world" }
 level = "native"
 
@@ -12775,14 +12775,14 @@ level = "native"
 
 [map_river_within]
 address = 0x005f37f0
-args = ["ecx=game-map", "map-x", "map-y", "one-of:9,21,25"]
+args = ["ecx=game-map", "map-x", "map-y", "one-of:21,45"]
 globals = { map = "map-world", "tile_units+0x18" = "only-of:0xffffffff", scenario_goods = "biq-records:GOOD", scenario_good_count = "only-of:26", scenario_terrains = "rule-terrains", scenario_terrain_count = "only-of:14" }
 returns = "al"
 level = "native"
 
 [map_lake_within]
 address = 0x005f38c0
-args = ["ecx=game-map", "map-x", "map-y", "one-of:9,21,25"]
+args = ["ecx=game-map", "map-x", "map-y", "one-of:9,21,77"]
 globals = { map = "map-world", "tile_units+0x18" = "only-of:0xffffffff", scenario_goods = "biq-records:GOOD", scenario_good_count = "only-of:26", scenario_terrains = "rule-terrains", scenario_terrain_count = "only-of:14" }
 returns = "al"
 level = "native"
@@ -18001,7 +18001,7 @@ level = "native"
 
 [biq_city_has_building]
 address = 0x005e0cc0
-args = ["ecx=section-object:city", "span:-1,10"]
+args = ["ecx=section-object:city", "span:0,38"]
 returns = "al"
 level = "native"
 
@@ -21914,7 +21914,7 @@ level = "readable"
 
 [map_minimap_place]
 address = 0x0057a760
-args = ["map-x:off", "map-y:off", "pointer:4", "pointer:4", "span:1,300", "span:1,300"]
+args = ["minimap-x", "minimap-y", "pointer:4", "pointer:4", "span:300,426", "span:145,202"]
 globals = { map = "map-world" }
 level = "native"
 
@@ -31807,7 +31807,7 @@ level = "native"
 
 [map_scenario_record]
 address = 0x005d90d0
-args = ["ecx=slot-map", "one-of:0x444f4f47", "only-of:0xffffffff", "only-of:0"]
+args = ["ecx=slot-map", "only-of:0x444f4f47", "only-of:0xffffffff", "only-of:0"]
 level = "native"
 
 [map_make_continents]
@@ -31921,13 +31921,13 @@ level = "native"
 
 [map_colony_block]
 address = 0x005f3090
-args = ["ecx=game-map", "game-tile", "span:0,3", "bool"]
+args = ["ecx=game-map", "game-tile", "player-id", "bool"]
 globals = { map = "map-world", "tile_units+0x18" = "only-of:0xffffffff", scenario_goods = "biq-records:GOOD", scenario_good_count = "only-of:26", scenario_terrains = "rule-terrains", scenario_terrain_count = "only-of:14" }
 level = "native"
 
 [map_colony_block_at]
 address = 0x005f3060
-args = ["ecx=game-map", "map-x", "map-y", "span:0,3", "one-of:0,1"]
+args = ["ecx=game-map", "map-x", "map-y", "player-id", "only-of:1"]
 globals = { map = "map-world", "tile_units+0x18" = "only-of:0xffffffff", scenario_goods = "biq-records:GOOD", scenario_good_count = "only-of:26", scenario_terrains = "rule-terrains", scenario_terrain_count = "only-of:14" }
 level = "native"
 

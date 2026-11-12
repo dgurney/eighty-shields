@@ -4382,3 +4382,106 @@ why = "the effect's tile's y, which the climate's three calls (world_turn.cpp; t
 ["unit_id_list_insert_after:s1"]
 values = [0]
 why = "the main screen's cycle cursor, which unit_init (unit_spawn.cpp; the original's 0x005bbba0) passes unchecked: the assembly of the units to cycle sets it null (main_screen_assemble_units, main_screen.cpp), and the insert takes null as the list's end"
+
+# The map's functions of #335 (civ3/game/continents.cpp, map_slots.cpp,
+# map.cpp, map_queries.cpp).
+
+["kind:resource-viewer"]
+lo = 0
+hi = 31
+why = "a player's index: the game has 32 players (the players array at 0x00a52e98), and tile_resource_visible_to (0x005da1a0) and map_colony_blocked (0x005d7080) index it by the player they are given unchecked"
+
+["kind:nearest-filter"]
+lo = -1
+hi = 31
+why = "a player's index, or -1 for none: find_nearest_city (0x0056d040) tests each of its filters for -1 (0x0056d0b4, 0x0056d128, 0x0056d13d) and compares a city's owner with the others, and takes the explored bit of players[seen_by & 0xff] (0x0056d17e)"
+
+["kind:slot-resource"]
+lo = 0
+hi = 2147483647
+why = "a GOOD record's index: the callers of map_resource_count and map_set_resource_count (world_turn.cpp, unit_finds.cpp, diplomacy_value.cpp) pass a tile's resource (Tile::resource), an index below the scenario's GOOD count, which resources_resize takes from the file unchecked"
+
+["kind:slot-count"]
+lo = -2147483648
+hi = 2147483647
+why = "the tiles' count that map_allocate_tiles is asked for: scenario_read_tiles (0x00596ce0) passes the TILE section's count as read from the file, unchecked; the allocation keeps its low 16 bits (0x005f3cd7)"
+
+["map_set_resource_count:s1"]
+lo = 0
+hi = 65535
+why = "a count of the map's tiles of a resource: map_resource_runs_out and player_hut_outcome (civ3/game/world_turn.cpp, unit_finds.cpp) set a count less or more one, down to 0 when the last runs out, and a map holds at most 65535 tiles (MapLayout::tile_count)"
+
+["map_direction:s0"]
+lo = -361
+hi = 361
+why = "the x difference of two places on the map (unit_strikes.cpp, unit_finds.cpp, strike_animations.cpp pass a target's x less a unit's): the new game's setup makes a map 16..362 tiles wide (game_set_up, 0x0054e140)"
+
+["map_direction:s1"]
+lo = -361
+hi = 361
+why = "the y difference of two places on the map, as map_direction:s0's"
+
+["map_make_tiles:s0"]
+lo = 0
+hi = 0
+why = "operator new's null, where map_allocate_tiles's allocation of the tiles' array fails (0x005f3d02): it passes the result on unchecked, and map_make_tiles tests it (0x005d8ad3)"
+
+["map_base_make_tiles:s0"]
+lo = 0
+hi = 0
+why = "operator new's null, as map_make_tiles:s0's: the base map's slot 0x4c tests it (0x005f3d8b)"
+
+["map_colony_block:s2"]
+lo = 0
+hi = 1
+why = "whether a colony there blocks: the slot 0x68 of the map's vtable (0x00670188), whose callers through the vtable cannot be listed; its code takes the byte as a bool (0x005f30dd)"
+
+["map_object_scalar_deleting_destructor:s0"]
+lo = 0
+hi = 1
+why = "a scalar deleting destructor's flags, bit 0 to delete: it is slot 1 of the DataIO vtables of the victory locations, colonies, airfields, outposts and radar towers (0x00670300 to 0x00670360), reached only through it, whose callers cannot be listed; the code tests bit 0 alone"
+
+["victory_location_item_delete:s0"]
+lo = 0
+hi = 1
+why = "a scalar deleting destructor's flags, bit 0 to delete: it is slot 0 of the victory location's item vtable (0x006702fc), reached only through it, whose callers cannot be listed; the code tests bit 0 alone"
+
+["colony_item_delete:s0"]
+lo = 0
+hi = 1
+why = "a scalar deleting destructor's flags, bit 0 to delete: it is slot 0 of the colony's item vtable (0x00670314), reached only through it, whose callers cannot be listed; the code tests bit 0 alone"
+
+["airfield_item_delete:s0"]
+lo = 0
+hi = 1
+why = "a scalar deleting destructor's flags, bit 0 to delete: it is slot 0 of the airfield's item vtable (0x0067032c), reached only through it, whose callers cannot be listed; the code tests bit 0 alone"
+
+["outpost_item_delete:s0"]
+lo = 0
+hi = 1
+why = "a scalar deleting destructor's flags, bit 0 to delete: it is slot 0 of the outpost's item vtable (0x00670344), reached only through it, whose callers cannot be listed; the code tests bit 0 alone"
+
+["radar_tower_item_delete:s0"]
+lo = 0
+hi = 1
+why = "a scalar deleting destructor's flags, bit 0 to delete: it is slot 0 of the radar tower's item vtable (0x0067035c), reached only through it, whose callers cannot be listed; the code tests bit 0 alone"
+
+["map_resource_sprite:s0"]
+lo = 0
+hi = 2147483647
+why = "a GOOD record's icon (biq::Resource::icon, 0x48), which its callers pass (city_form.cpp, advisor_trade.cpp, civilopedia_goods.cpp, city_form_production.cpp) as the GOOD reader takes it from the file, unchecked (resource_read)"
+
+["map_minimap_place:s0"]
+lo = -1
+hi = 65535
+why = "a place's x: the advisors call it unless both x and y are -1 (advisor_culture.cpp, advisor_military_draw.cpp test x >= 0 || y >= 0), so one may be -1, and 0x0058e560 passes a record's x zero-extended from its word (0x0058e648), of 0 to 65535; the function wraps it once and answers 1 off the map"
+
+["map_minimap_place:s1"]
+lo = -1
+hi = 65535
+why = "a place's y, as map_minimap_place:s0's (0x0058e63d's word)"
+
+["kind:landmass-count"]
+lo = 0
+hi = 65535
+why = "a count of the map's landmasses, which game_resize_continents's callers (map_generate.cpp, map_scenario.cpp) take from continent_count: the landmasses map_find_landmasses found, or the CONT section's records, unknown_230 a word"

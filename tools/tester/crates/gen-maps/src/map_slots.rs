@@ -53,6 +53,9 @@
 //!   compare (a lake's 20), of which the tiles' are; its tiles (the pool) have a resource
 //!   now and then and now and then another player's territory;
 //! - game-tile: a tile of the game-map's pool;
+//! - minimap-x, minimap-y: a place the advisors' and the replay's minimaps ask the place of:
+//!   one of the map-world's mostly, else -1 (an advisor's with the other coordinate set) or a
+//!   record's word past the map;
 //! - nearest-landmass: a landmass for the search of the nearest city (-1 mostly), with the
 //!   map's unknown_150, from which the landmasses are seas there (-1, none, now and then);
 //! - nearest-filter: a player for its filters, -1 mostly, else one of the first four.
@@ -345,8 +348,9 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             // block they use unchecked.
             cx.ctx.allocations_hold = true;
             return Ok(Val::Int(match edge {
-                Some(e) => [0, 1, 40][e],
-                None => cx.rng.randrange(0, 41),
+                // A map has a landmass at least: its tiles' (map_find_landmasses).
+                Some(e) => [1, 2, 40][e],
+                None => cx.rng.randrange(1, 41),
             }));
         }
         "game-map" => {
@@ -379,6 +383,25 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             }
             cx.ctx.set(GameMap { pool: wm.pool.clone() });
             return Ok(Val::Int(map));
+        }
+        "minimap-x" | "minimap-y" => {
+            // A place of the map-world's map mostly, else -1 (an advisor's of none, with the
+            // other coordinate set) or a record's word past the map (0x0058e560's).
+            let wm = cx.ctx.world_map.as_ref().unwrap_or_else(|| panic!("a {base} needs the map-world global before it"));
+            let size = if base == "minimap-x" { wm.width } else { wm.height };
+            return Ok(Val::Int(match edge {
+                Some(e) => [0, size - 1, M32, size, 65535][e],
+                None => {
+                    let r = cx.rng.random();
+                    if r < 0.8 {
+                        cx.rng.randrange_to(size)
+                    } else if r < 0.9 {
+                        M32
+                    } else {
+                        cx.rng.randrange(size, 65536)
+                    }
+                }
+            }));
         }
         "game-tile" => {
             let m = cx.ctx.get::<GameMap>().unwrap_or_else(|| panic!("a game-tile needs a game-map before it"));
@@ -468,10 +491,8 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             if null {
                 0
             } else {
-                let a = cx.lay.place(rng, 4 * count.max(1), 0)?;
-                let words: Vec<i64> = (0..count.max(1)).map(|_| rng.getrandbits(32)).collect();
-                cx.st.write(a, &dwords(&words));
-                a
+                // The heap's block as operator new leaves it, which the making only writes.
+                cx.lay.place(rng, 4 * count.max(1), 0)?
             }
         }
         "slot-x" => match edge {
@@ -517,6 +538,8 @@ pub fn module() -> Module {
             KindDecl::new("resource-viewer", 3),
             KindDecl::new("game-map", 2).guests(GAME_MAP_KIND_GUESTS),
             KindDecl::new("game-tile", 2),
+            KindDecl::new("minimap-x", 5),
+            KindDecl::new("minimap-y", 5),
             KindDecl::new("nearest-landmass", 3),
             KindDecl::new("nearest-filter", 3),
             KindDecl::new("slot-landmass", 4),
