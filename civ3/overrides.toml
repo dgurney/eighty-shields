@@ -631,6 +631,9 @@ game_setup_map_visible = { address = 0x009c5b41, size = 1 }
 game_setup_unknown_1a72 = { address = 0x009c5b42, size = 1 }
 game_setup_alliance_victory_type = { address = 0x009c5b38 }
 game_setup_debug_mode = { address = 0x009c40f4 }
+# The GAME section's time unit of its dates (Date::Unit), which a new date
+# takes (date_construct).
+game_setup_time_unit = { address = 0x009c40fc }
 str_city_net_update = { address = 0x00729718, size = 26 }
 str_summary_barbarian_explosion_city = { address = 0x0072c9bc, size = 33 }
 players_era = { address = 0x00a52f8c }
@@ -1680,6 +1683,28 @@ str_fixing_corrupt_save = { address = 0x0072d894, size = 47 }
 # the arena's and operator new's messages.
 object_arena = { address = 0x00caa838 }
 temp_str = { address = 0x00cab2d8, size = 0x1000 }
+# The dates' texts (civ3/game/dates.cpp): the preferences' FDT, the Mayan
+# calendar where 1 to 4 (prefs_read_fdt, 0x005dee10), and its texts of a
+# date's long count, of its tzolkin and haab dates and of the two; the days
+# of a year, the calendar's offsets of its haab days and months and of its
+# tzolkin numbers and days, and the haab months' and tzolkin days' names,
+# by their numbers from 1; the texts' formats and the date's FOURCC.
+date_calendar = { address = 0x00caa82c }
+date_long_count_text = { address = 0x00caa410, size = 0x108 }
+date_mayan_text = { address = 0x00caa518, size = 0x108 }
+date_tzolkin_text = { address = 0x00caa620, size = 0x108 }
+date_haab_text = { address = 0x00caa728, size = 0x104 }
+days_per_year = { address = 0x00670504, size = 4 }
+haab_day_offset = { address = 0x0072f7dc }
+haab_month_offset = { address = 0x0072f7e0 }
+tzolkin_number_offset = { address = 0x0072f7e4 }
+tzolkin_day_offset = { address = 0x0072f7e8 }
+haab_months = { address = 0x0072f7ec, size = 0x50 }
+tzolkin_days = { address = 0x0072f83c, size = 0x54 }
+str_date_number_name = { address = 0x0072f990, size = 6 }
+str_date_long_count = { address = 0x0072f998, size = 15 }
+str_two_texts = { address = 0x0072d6b0, size = 6 }
+str_date = { address = 0x0072f9a8, size = 5 }
 # The game's popup form, which get_popup_form returns (civ3/ui/popup.cpp);
 # the popup that select_transport shows and its list of choices
 # (PopupSelection, at 0x1468 in it), the path of the script its texts come
@@ -7930,7 +7955,8 @@ level = "readable"
 
 [date_units_at_turn]
 address = 0x005df030
-recompiled = true
+args = ["ecx=date", "turn"]
+level = "native"
 
 [victory_screen_show]
 address = 0x005ce750
@@ -8292,7 +8318,9 @@ recompiled = true
 
 [date_construct]
 address = 0x005df250
-recompiled = true
+args = ["ecx=date"]
+globals = { game_setup_time_unit = "only-of:0,1,2", str_date = "image" }
+level = "native"
 
 
 [year_to_turn]
@@ -14283,11 +14311,15 @@ level = "readable"
 
 [date_format]
 address = 0x005df2b0
-recompiled = true
+args = ["date-out", "texted-date"]
+globals = { text_labels = "label-table", text_buffer = "text-buffer", date_calendar = "one-of:0,1,2,3,4,5", haab_months = "image:strings", tzolkin_days = "image:strings", days_per_year = "image", haab_day_offset = "image", haab_month_offset = "image", tzolkin_number_offset = "image", tzolkin_day_offset = "image", str_date_number_name = "image", str_date_long_count = "image", str_two_texts = "image", date_long_count_text = "date-mayan-text", date_mayan_text = "date-mayan-text", date_haab_text = "date-mayan-text", date_tzolkin_text = "date-mayan-text" }
+level = "readable"
 
 [date_format_current]
 address = 0x005df5d0
-recompiled = true
+args = ["date-out"]
+globals = { text_labels = "label-table", text_buffer = "text-buffer", date_calendar = "one-of:0,1,2,3,4,5", haab_months = "image:strings", tzolkin_days = "image:strings", days_per_year = "image", haab_day_offset = "image", haab_month_offset = "image", tzolkin_number_offset = "image", tzolkin_day_offset = "image", str_date_number_name = "image", str_date_long_count = "image", str_two_texts = "image", str_date = "image", game_setup_time_unit = "date-time-unit", "game+0x54" = "span:0,540", date_long_count_text = "date-mayan-text", date_mayan_text = "date-mayan-text", date_haab_text = "date-mayan-text", date_tzolkin_text = "date-mayan-text" }
+level = "readable"
 
 # The scenario file read (civ3/game/biq/scenario_file.cpp): the load
 # sequence, the loader, VER#'s reader and the sum of a file, on the C
@@ -21161,7 +21193,9 @@ recompiled = true
 
 [date_append_text]
 address = 0x005df700
-recompiled = true
+args = []
+globals = { text_labels = "label-table", text_buffer = "text-buffer", date_calendar = "one-of:0,1,2,3,4,5", haab_months = "image:strings", tzolkin_days = "image:strings", days_per_year = "image", haab_day_offset = "image", haab_month_offset = "image", tzolkin_number_offset = "image", tzolkin_day_offset = "image", str_date_number_name = "image", str_date_long_count = "image", str_two_texts = "image", str_date = "image", game_setup_time_unit = "date-time-unit", temp_str = "date-temp-text", "game+0x54" = "span:0,540", date_long_count_text = "date-mayan-text", date_mayan_text = "date-mayan-text", date_haab_text = "date-mayan-text", date_tzolkin_text = "date-mayan-text" }
+level = "readable"
 
 [map_wrapped_offset]
 address = 0x0057a760
@@ -30614,4 +30648,29 @@ recompiled = true
 
 [game_free_arrays]
 address = 0x00539170
+recompiled = true
+
+# The Mayan calendar's (civ3/game/dates.cpp): a month's days before it,
+# none whatever the month, and a day's haab and tzolkin dates as texts.
+[date_month_days]
+address = 0x005dee70
+args = ["span:0,13"]
+level = "readable"
+
+[date_haab]
+address = 0x005deeb0
+args = ["only-of:0", "span:0,12", "span:-4000,2050"]
+globals = { text_labels = "label-table", text_buffer = "text-buffer", date_calendar = "one-of:0,1,2,3,4,5", haab_months = "image:strings", tzolkin_days = "image:strings", days_per_year = "image", haab_day_offset = "image", haab_month_offset = "image", tzolkin_number_offset = "image", tzolkin_day_offset = "image", str_date_number_name = "image", str_date_long_count = "image", str_two_texts = "image", date_long_count_text = "date-mayan-text", date_mayan_text = "date-mayan-text", date_haab_text = "date-mayan-text", date_tzolkin_text = "date-mayan-text" }
+level = "readable"
+
+[date_tzolkin]
+address = 0x005def70
+args = ["only-of:0", "span:0,12", "span:-4000,2050"]
+globals = { text_labels = "label-table", text_buffer = "text-buffer", date_calendar = "one-of:0,1,2,3,4,5", haab_months = "image:strings", tzolkin_days = "image:strings", days_per_year = "image", haab_day_offset = "image", haab_month_offset = "image", tzolkin_number_offset = "image", tzolkin_day_offset = "image", str_date_number_name = "image", str_date_long_count = "image", str_two_texts = "image", date_long_count_text = "date-mayan-text", date_mayan_text = "date-mayan-text", date_haab_text = "date-mayan-text", date_tzolkin_text = "date-mayan-text" }
+level = "readable"
+
+# A date set to a turn's weeks (#341's 0x005df080), which the current
+# date's text calls.
+[date_set_turn_weeks]
+address = 0x005df080
 recompiled = true

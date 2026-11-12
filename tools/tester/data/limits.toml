@@ -402,6 +402,11 @@ hi = 2147483647
 why = "the GAME record's plague_strength, an int32 of the file that its reader takes unchecked (biq_game_setup_read, 0x005e26e0: only the start date is clamped); the install's files are a sample of it"
 
 
+["scenario|game_setup.base_time_unit"]
+lo = -2147483648
+hi = 2147483647
+why = "the GAME record's base_time_unit, an int32 of the file that its reader takes unchecked (biq_game_setup_read, 0x005e26e0: only the start date is clamped); the dates take years, months and weeks for 0 to 2 (Date::Unit) and leave a date of another unit as it is"
+
 ["scenario|game_setup.mp_base_time"]
 lo = -2147483648
 hi = 2147483647

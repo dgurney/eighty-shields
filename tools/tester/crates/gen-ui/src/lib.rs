@@ -30,6 +30,7 @@ pub mod leader_art;
 pub mod map_view;
 pub mod pedia_entries;
 pub mod pedia_records;
+pub mod date_texts;
 pub mod object_ends;
 pub mod player_names;
 pub mod start_up;
@@ -70,5 +71,6 @@ pub fn modules() -> Vec<Module> {
         aerial_view::module(),
         player_names::module(),
         object_ends::module(),
+        date_texts::module(),
     ]
 }

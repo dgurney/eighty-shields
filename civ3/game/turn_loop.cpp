@@ -33,7 +33,7 @@
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(dataio_destruct);
 CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_RECOMPILED(date_construct);
+CIV3_HAND_WRITTEN(date_construct);
 CIV3_HAND_WRITTEN(window_refresh);
 CIV3_RECOMPILED(player_reset_unit_animations);
 CIV3_RECOMPILED(player_fortify_unit_animations);

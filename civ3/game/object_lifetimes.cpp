@@ -19,7 +19,7 @@ CIV3_HAND_WRITTEN(dataio_destruct);
 CIV3_HAND_WRITTEN(dataio_set_block);
 CIV3_HAND_WRITTEN(dataio_write);
 CIV3_HAND_WRITTEN(dataio_record_size);
-CIV3_RECOMPILED(date_construct);
+CIV3_HAND_WRITTEN(date_construct);
 CIV3_HAND_WRITTEN(date_set_turn);
 CIV3_RECOMPILED(game_free_arrays);
 CIV3_RECOMPILED(player_destruct);

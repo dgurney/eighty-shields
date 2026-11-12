@@ -86,9 +86,9 @@ CIV3_RECOMPILED(get_popup_form);
 CIV3_RECOMPILED(popup_show);
 CIV3_RECOMPILED(text_param_string);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
-CIV3_RECOMPILED(date_construct);
-CIV3_RECOMPILED(date_format);
-CIV3_RECOMPILED(date_format_current);
+CIV3_HAND_WRITTEN(date_construct);
+CIV3_HAND_WRITTEN(date_format);
+CIV3_HAND_WRITTEN(date_format_current);
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(dataio_destruct);
 

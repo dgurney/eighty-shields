@@ -27,7 +27,7 @@
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(dataio_destruct);
 CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_RECOMPILED(date_construct);
+CIV3_HAND_WRITTEN(date_construct);
 CIV3_RECOMPILED(city_bombard_defence);
 CIV3_RECOMPILED(city_catch_plague);
 CIV3_HAND_WRITTEN(city_form_show);

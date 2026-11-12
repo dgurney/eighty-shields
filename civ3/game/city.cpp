@@ -17,7 +17,7 @@ CIV3_HAND_WRITTEN(dataio_record_size);
 CIV3_HAND_WRITTEN(dataio_set_block);
 CIV3_RECOMPILED(city_buildings_resize);
 CIV3_RECOMPILED(bitmap_init);
-CIV3_RECOMPILED(date_construct);
+CIV3_HAND_WRITTEN(date_construct);
 CIV3_RECOMPILED(year_to_turn);
 CIV3_RECOMPILED(city_ctpg_init);
 CIV3_RECOMPILED(animation_construct);

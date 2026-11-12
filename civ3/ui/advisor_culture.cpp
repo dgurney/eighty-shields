@@ -24,7 +24,7 @@ CIV3_RECOMPILED(civilopedia_show_entry);
 CIV3_RECOMPILED(culture_advisor_destruct);
 CIV3_RECOMPILED(culture_building_points);
 CIV3_RECOMPILED(date_before);
-CIV3_RECOMPILED(date_append_text);
+CIV3_HAND_WRITTEN(date_append_text);
 CIV3_RECOMPILED(map_wrapped_offset);
 CIV3_RECOMPILED(play_sound_effect);
 CIV3_RECOMPILED(scroll_bar_defaults_small);

@@ -23,6 +23,7 @@ differs from the original and isn't listed here is a bug.
 | [A new city's owner before its set-up](#a-new-citys-owner-before-its-set-up) | A city founded on a tile of another city's area | No player | That city's corruption and waste |
 | [The file browser's lost focus](#the-file-browsers-lost-focus) | OK clicked in a browser whose window has moved no focus, the last control to lose it at its text field's address | The field lost nothing | Whether the name is taken as typed, where its controls moved without the focus |
 | [The game popup's picture after its caller](#the-game-popups-picture-after-its-caller) | A show of the game's popup that reads a picture before a reset, after a free tech or a research choice | No picture | The popup's layout and drawing |
+| [A Mayan date of no unit](#a-mayan-date-of-no-unit) | The Mayan calendar on, a date of a time unit other than years, months and weeks | No text | The date's text |
 
 ## Adding a case
 
@@ -325,3 +326,18 @@ reasons cite these sections by title, so a renamed section means updating them t
   (`tools/tester/crates/gen/src/known/table.rs`, and the shadow check's,
   `civ3/state/shadow_known.cpp`): those four bytes, where the original set the picture.
 
+## A Mayan date of no unit
+
+- **Where:** `date_format`, 0x005df2b0.
+- **When:** the preferences' FDT is 1 to 4 (the Mayan calendar, `date_calendar`, which
+  `prefs_read_fdt` sets, 0x005dee10) and the date's unit is none of years, months and weeks
+  (0x005df326 to 0x005df337 take neither case and go to 0x005df572). A date's unit is the
+  GAME record's `base_time_unit`, which its reader takes unchecked (`biq_game_setup_read`,
+  0x005e26e0).
+- **Original:** appends its local text buffer (0x005df58f), which only the cases of years and
+  months fill with the long count's and the tzolkin and haab dates' texts, so it appends what
+  the stack holds there.
+- **Rewrite:** appends an empty text.
+- **Differs:** the text appended to the output.
+- **Known:** none: no tester state has a date of another unit (the kinds' are years, months
+  and weeks), and no session plays a scenario of one.

@@ -762,8 +762,16 @@ dataio_serialize = { frame = [], registers = [] }
 dataio_set_block = { frame = [], registers = [] }
 dataio_size = { frame = [], registers = [] }
 dataio_write = { frame = [], registers = [] }
+date_append_text = { frame = [], registers = [] }
+date_construct = { frame = [], registers = [] }
 date_construct_turn = { frame = [], registers = [] }
+date_format = { frame = [], registers = [] }
+date_format_current = { frame = [], registers = [] }
+date_haab = { frame = [], registers = [] }
+date_month_days = { frame = [], registers = [] }
 date_set_turn = { frame = [], registers = [] }
+date_tzolkin = { frame = [], registers = [] }
+date_units_at_turn = { frame = [], registers = [] }
 dcl_read_file = { frame = [], registers = [] }
 dcl_write_file = { frame = [], registers = [] }
 deal_item_text = { frame = [], registers = [] }
