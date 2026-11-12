@@ -69,6 +69,7 @@ pub const UI_ORDER: &[&str] = &[
     "debug-unit-types",
     "debug-experience",
     "cursor-hot-spots",
+    "sits-out-leaders",
     "map-view",
     "map-renderer",
     "art-renderer",

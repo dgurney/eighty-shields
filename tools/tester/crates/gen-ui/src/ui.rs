@@ -1455,6 +1455,20 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             cx.st.write_sparse(a, &data);
             int(a)
         }
+        "sits-out-leaders" => {
+            // The scenario's leaders (LEAD, 0x6c bytes), none or one for each of the eight players, and its human
+            // leader, none or one of them: the turns each sits out at the start (skip_first_turn, its 0x60), mostly 0.
+            let n = if cx.rng.random() < 0.3 { 0 } else { 8 };
+            let human = if cx.rng.random() < 0.3 { -1 } else { cx.rng.randrange_to(8) };
+            let mut leaders = Sparse::new(0x6C * 8);
+            for k in 0..8 {
+                leaders.put(0x6C * k + 0x60, &d(cx.rng.choice(&[0, 0, 0, 1, 2, 10])));
+            }
+            let at = civ3_gen_units::place_sparse(cx, &leaders)?;
+            cx.st.write(cx.places["scenario_leader_count"], &d(n));
+            cx.st.write(cx.places["scenario_human_leader"], &d(human & M32));
+            int(at)
+        }
         "cursor-hot-spots" => {
             // The 23 cursors' hot spots, x then y, as cursors_load_art finds them: the column and row of the marker
             // pixel (0xfb) in their 32 by 32 pictures, or 0 (0x0054af5c to 0x0054af9e).
@@ -1701,6 +1715,7 @@ fn kinds() -> Vec<KindDecl> {
         KindDecl::new("debug-unit-types", 1),
         KindDecl::new("debug-experience", 1),
         KindDecl::new("cursor-hot-spots", 1),
+        KindDecl::new("sits-out-leaders", 1),
     ]
 }
 

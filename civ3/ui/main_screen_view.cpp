@@ -1,0 +1,195 @@
+// The main screen's view of the map (civ3/include/civ3/ui/main_screen.h):
+// which tiles it shows, the tile under a point, the size of a tile at the
+// zoom, its centring on a tile; and its small helpers of the turn.
+
+#include "civ3/game/biq/leader.h"
+#include "civ3/game/game.h"
+#include "civ3/game/id_list.h"
+#include "civ3/game/map.h"
+#include "civ3/game/player.h"
+#include "civ3/game/unit.h"
+#include "civ3/override.h"
+#include "civ3/ui/controls.h"
+#include "civ3/ui/main_screen.h"
+
+CIV3_HAND_WRITTEN(is_multiplayer);
+CIV3_HAND_WRITTEN(window_shown);
+CIV3_HAND_WRITTEN(game_prepare_screens);
+CIV3_HAND_WRITTEN(timer_reset);
+CIV3_HAND_WRITTEN(p_key_toggle);
+CIV3_HAND_WRITTEN(unit_skip_turn);
+CIV3_RECOMPILED(main_screen_center_on_tile);
+CIV3_RECOMPILED(main_screen_destruct);
+
+namespace civ3::ui {
+
+namespace {
+
+uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
+
+bool zoomed(rc::Cpu& c) { return static_cast<uint8_t>(call_virtual(c, globals::map, Map::zoomed_slot)) != 0; }
+
+// The zoom's tile, in pixels: 0x80 wide and 0x40 high, half as much zoomed
+// out.
+int32_t tile_width(rc::Cpu& c) { return zoomed(c) ? 0x40 : 0x80; }
+int32_t tile_height(rc::Cpu& c) { return zoomed(c) ? 0x20 : 0x40; }
+
+// v brought onto a map that wraps, by one turn round it.
+int32_t wrapped(int32_t v, int32_t size) { return v < 0 ? size + v : v >= size ? v - size : v; }
+
+// C's / 2, which rounds towards zero, as the original's cdq; sub; sar does.
+int32_t half(int32_t v) { return v / 2; }
+
+} // namespace
+
+uint8_t main_screen_tile_on_screen(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, int32_t margin_x, int32_t margin_y) {
+	// Only tiles of the map's diagonal grid, whose x and y are both even or
+	// both odd, are shown.
+	if ((x ^ y) & 1) return 0;
+	const Map map = the_map(c);
+	int32_t left = direct<map::wrap_x>(c, map, self.screen_tile_left() + margin_x);
+	const int32_t right = direct<map::wrap_x>(c, map, self.screen_tile_right() - margin_x);
+	int32_t top = direct<map::wrap_y>(c, map, self.screen_tile_top() + margin_y);
+	const int32_t bottom = direct<map::wrap_y>(c, map, self.screen_tile_bottom() - margin_y);
+	const uint32_t wraps = map.wrap_flags();
+	const int32_t width = map.width(), height = map.height();
+	// Where the shown tiles run across the map's edge, a tile past it is
+	// counted from the edge, as the left or top one is.
+	const auto across = [](bool wrap, int32_t& first, int32_t last, int32_t v, int32_t size) {
+		const int32_t start = wrap ? wrapped(first, size) : first;
+		if (start <= last) return v;
+		if (v > start && v < size) v -= size;
+		if (first > 0) first -= size;
+		return v;
+	};
+	const int32_t tx = across(wraps & Map::wraps_x, left, right, x, width);
+	const int32_t ty = across(wraps & Map::wraps_y, top, bottom, y, height);
+	return tx > left && tx < right && ty > top && ty < bottom;
+}
+
+uint8_t main_screen_unit_on_screen(rc::Cpu& c, MainScreen self, Unit u, int32_t margin_x, int32_t margin_y) {
+	return direct<main_screen_tile_on_screen>(c, self, u.x(), u.y(), margin_x, margin_y);
+}
+
+uint8_t main_screen_tile_from_point(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy, gaddr<int32_t> tile_x,
+                                    gaddr<int32_t> tile_y) {
+	const int32_t hh = half(tile_height(c)), hw = half(tile_width(c));
+	const int32_t px = (self.center_x() + sx) * hh, py = (self.center_y() + sy) * hw;
+	const int32_t cell = 2 * hw * hh, mid = half(cell);
+	// Floor divisions of the point's two diagonals by a cell.
+	int32_t a = mid - py + px;
+	if (a < 0) a -= cell;
+	const int32_t across = a / cell;
+	int32_t b = mid + px + py;
+	if (b < 0) b -= cell;
+	const int32_t down = b / cell;
+	const Map map = the_map(c);
+	int32_t x = down + across - 1;
+	if (map.wrap_flags() & Map::wraps_x) x = wrapped(x, map.width());
+	Field<int32_t>(c.mem, tile_x.addr) = x;
+	int32_t y = down - across - 1;
+	if (map.wrap_flags() & Map::wraps_y) y = wrapped(y, map.height());
+	Field<int32_t>(c.mem, tile_y.addr) = y;
+	// 1 where the point is off the map.
+	const int32_t tx = Field<int32_t>(c.mem, tile_x.addr);
+	return !(tx >= 0 && tx < map.width() && y >= 0 && y < map.height());
+}
+
+uint8_t main_screen_show_tile(rc::Cpu& c, MainScreen self, int32_t x, int32_t y) {
+	const uint8_t shown = direct<main_screen_tile_on_screen>(c, self, x, y, 4, 6);
+	if (!shown) {
+		self.unknown_4ec8() = 0;
+		direct<main_screen_center_on>(c, self, x, y, 0, 0, 0);
+		call(c, civ3_game_prepare_screens);
+	}
+	return !shown;
+}
+
+void main_screen_center_on(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, int32_t a, int32_t b, uint8_t always) {
+	// Not under the city screen of a network game, unless asked.
+	if (call_method(c, civ3_window_shown, globals::city_form) && static_cast<uint8_t>(call(c, civ3_is_multiplayer)) &&
+	    !always)
+		return;
+	// A tile off the diagonal grid is taken for the one beside it.
+	if ((x & 1) != (y & 1)) {
+		if (x & 1) --x;
+		if (y & 1) ++x;
+	}
+	const int32_t px = (x + 1) * half(tile_width(c));
+	const int32_t py = (y + 1) * half(tile_height(c));
+	const Field<int32_t> left(c.mem, globals::map_screen_rect), top(c.mem, globals::map_screen_rect + 4);
+	const Field<int32_t> right(c.mem, globals::map_screen_rect + 8), bottom(c.mem, globals::map_screen_rect + 12);
+	call_method(c, civ3_main_screen_center_on_tile, self.addr,
+	            {u32(px - half(right - left)), u32(py - half(bottom - top)), u32(a), u32(b)});
+}
+
+void main_screen_tile_size(rc::Cpu& c, MainScreen self, gaddr<int32_t> width, gaddr<int32_t> height) {
+	const int32_t speed = self.scroll_speed() < 0 ? 0 : self.scroll_speed() > 2 ? 2 : self.scroll_speed().get();
+	self.scroll_speed() = speed;
+	// The step of a scroll by the speed: a whole tile, half or a quarter.
+	const auto put = [&](gaddr<int32_t> to, int32_t full, int32_t shift) { Field<int32_t>(c.mem, to.addr) = full >> shift; };
+	switch (speed) {
+	case 2: put(width, tile_width(c), 0); put(height, tile_height(c), 0); return;
+	case 1: put(width, tile_width(c), 1); put(height, tile_height(c), 1); return;
+	default: put(width, tile_width(c), 2); put(height, tile_height(c), 2); return;
+	}
+}
+
+void main_screen_skip_units(rc::Cpu& c, MainScreen, int32_t player) {
+	const IdList units = the_unit_list(c);
+	for (int32_t id = 0; id <= units.last(); ++id) {
+		const Unit u = find_unit(units, id);
+		if (u && u.owner() == player) call_method(c, civ3_unit_skip_turn, u.addr);
+	}
+}
+
+uint8_t main_screen_player_sits_out(rc::Cpu& c, MainScreen, int32_t player) {
+	const int32_t id = civ3::player(c, u32(player)).id();
+	if (!(the_game(c).human_players() & 1u << (u32(id) & 31))) return 0;
+	if (Field<int32_t>(c.mem, globals::scenario_leader_count) <= 0 || Field<int32_t>(c.mem, globals::scenario_human_leader) <= -1)
+		return 0;
+	if (!id) return 0;
+	const biq::Leader leader = Ptr<biq::Leader>(c.mem, globals::scenario_leaders)[u32(id > 0 ? id - 1 : id)];
+	return leader.skip_first_turn() > the_game(c).turn();
+}
+
+void main_screen_reset_units(rc::Cpu& c, MainScreen self) {
+	const IdList units = the_unit_list(c);
+	for (int32_t id = 0; id <= units.last(); ++id)
+		if (const Unit u = find_unit(units, id)) u.unknown_24c() = 0;
+	self.cycle_cursor() = 0;
+	// The list's nodes deleted, by their vtables' first slot.
+	const UnitIdList list = self.selectable();
+	for (uint32_t node = list.first(); node;) {
+		const uint32_t next = UnitIdNode(c, node).next();
+		call_virtual(c, node, 0, {1});
+		node = next;
+	}
+	list.first() = 0;
+	list.last() = 0;
+	list.count() = 0;
+}
+
+void main_screen_hall_of_fame(rc::Cpu& c, MainScreen self) {
+	call_method(c, civ3_p_key_toggle, globals::p_key_object);
+	if (self.main_gui_open()) call_virtual(c, self.addr + MainScreen::main_gui_at, Window::refresh);
+}
+
+void input_pause(rc::Cpu& c) { call_method(c, civ3_timer_reset, globals::input_timer); }
+
+void main_screen_destroy(rc::Cpu& c) { call_method(c, civ3_main_screen_destruct, globals::main_screen); }
+
+} // namespace civ3::ui
+
+CIV3_ADAPTER(main_screen_tile_on_screen, civ3::ui::main_screen_tile_on_screen);
+CIV3_ADAPTER(main_screen_unit_on_screen, civ3::ui::main_screen_unit_on_screen);
+CIV3_ADAPTER(main_screen_tile_from_point, civ3::ui::main_screen_tile_from_point);
+CIV3_ADAPTER(main_screen_show_tile, civ3::ui::main_screen_show_tile);
+CIV3_ADAPTER(main_screen_center_on, civ3::ui::main_screen_center_on);
+CIV3_ADAPTER(main_screen_tile_size, civ3::ui::main_screen_tile_size);
+CIV3_ADAPTER(main_screen_skip_units, civ3::ui::main_screen_skip_units);
+CIV3_ADAPTER(main_screen_player_sits_out, civ3::ui::main_screen_player_sits_out);
+CIV3_ADAPTER(main_screen_reset_units, civ3::ui::main_screen_reset_units);
+CIV3_ADAPTER(main_screen_hall_of_fame, civ3::ui::main_screen_hall_of_fame);
+CIV3_ADAPTER(input_pause, civ3::ui::input_pause);
+CIV3_ADAPTER(main_screen_destroy, civ3::ui::main_screen_destroy);

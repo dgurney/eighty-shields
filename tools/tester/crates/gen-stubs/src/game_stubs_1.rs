@@ -272,8 +272,8 @@ fn game_stubs_1_3(t: &mut Tables) {
     t.game("player_ai_offer_embargo", g(6, rl(&["ret 24"])).this().game().bytes(&[3, 4]));
     t.game("player_queue_ai_contact", g(2, rl(&["ret 8"])).this().game());
     t.game("player_queue_ai_deal", g(8, rl(&["ret 32"])).this().game());
-    t.game("main_screen_is_human", g(1, rl(&["ret 4"])).this().game());
-    t.game("main_screen_refresh_units", g(1, rl(&["ret 4"])).this().game());
+    t.game("main_screen_player_sits_out", g(1, rl(&["ret 4"])).this().game());
+    t.game("main_screen_skip_units", g(1, rl(&["ret 4"])).this().game());
     t.game("player_run_unit_orders", g(1, rl(&["ret 4"])).this().game());
     t.game("pump_messages", g(0, rl(&["ret"])).game());
     t.game("game_ai_diplomacy", g(0, rl(&["ret"])).this().game());

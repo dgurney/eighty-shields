@@ -650,6 +650,32 @@ uint8_t main_screen_confirm_sacrifice(rc::Cpu& c, MainScreen self, Unit u);
 uint8_t main_screen_confirm_upgrade(rc::Cpu& c, MainScreen self, Unit u);
 void main_screen_found_city(rc::Cpu& c, MainScreen self);
 
+// The view of the map (civ3/ui/main_screen_view.cpp): whether the tile (x, y)
+// of the diagonal grid (or the unit's) is shown, `margin` tiles inside the
+// tiles shown; the tile under the point (sx, sy) of the map into `tile_x`
+// and `tile_y`, and 1 where it is off the map; the tile shown, the map centred
+// on it where it was not (1 then); the map centred on a tile, but under a
+// network game's city screen unless `always`; and a scroll's step at the
+// scroll speed and zoom.
+uint8_t main_screen_tile_on_screen(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, int32_t margin_x, int32_t margin_y);
+uint8_t main_screen_unit_on_screen(rc::Cpu& c, MainScreen self, Unit u, int32_t margin_x, int32_t margin_y);
+uint8_t main_screen_tile_from_point(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy, gaddr<int32_t> tile_x,
+                                    gaddr<int32_t> tile_y);
+uint8_t main_screen_show_tile(rc::Cpu& c, MainScreen self, int32_t x, int32_t y);
+void main_screen_center_on(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, int32_t a, int32_t b, uint8_t always);
+void main_screen_tile_size(rc::Cpu& c, MainScreen self, gaddr<int32_t> width, gaddr<int32_t> height);
+// The turn's helpers: the turn skipped of each of `player`'s units; whether
+// a person plays `player` and its scenario's leader still sits out this turn
+// (biq::Leader::skip_first_turn); the units' 0x24c and the cycle's list
+// cleared; the Hall of Fame's P key (p_key_toggle) and the interface
+// refreshed; the input's timer reset; the main screen destroyed.
+void main_screen_skip_units(rc::Cpu& c, MainScreen self, int32_t player);
+uint8_t main_screen_player_sits_out(rc::Cpu& c, MainScreen self, int32_t player);
+void main_screen_reset_units(rc::Cpu& c, MainScreen self);
+void main_screen_hall_of_fame(rc::Cpu& c, MainScreen self);
+void input_pause(rc::Cpu& c);
+void main_screen_destroy(rc::Cpu& c);
+
 } // namespace ui
 } // namespace civ3
 
@@ -719,3 +745,15 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_confirm_disband, main_screen_confirm
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_confirm_sacrifice, main_screen_confirm_sacrifice);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_confirm_upgrade, main_screen_confirm_upgrade);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_found_city, main_screen_found_city);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_tile_on_screen, main_screen_tile_on_screen);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_unit_on_screen, main_screen_unit_on_screen);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_tile_from_point, main_screen_tile_from_point);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_show_tile, main_screen_show_tile);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_center_on, main_screen_center_on);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_tile_size, main_screen_tile_size);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_skip_units, main_screen_skip_units);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_player_sits_out, main_screen_player_sits_out);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_reset_units, main_screen_reset_units);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_hall_of_fame, main_screen_hall_of_fame);
+CIV3_NATIVE(cdecl, civ3::ui::input_pause, input_pause);
+CIV3_NATIVE(cdecl, civ3::ui::main_screen_destroy, main_screen_destroy);

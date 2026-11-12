@@ -582,7 +582,7 @@ const BOOLS: &[&str] = &[
     "culture_advisor_advice", "domestic_advisor_advice", "foreign_advice_text", "game_check_victory",
     "game_has_setup_kind", "game_setup_has_alliances", "game_wonder_built", "gamespy_connect", "hash_table_look_up",
     "labels_load", "main_menu_new_game", "main_screen_confirm_disband", "main_screen_confirm_sacrifice",
-    "main_screen_confirm_upgrade", "main_screen_hides_unit", "main_screen_is_human", "main_screen_issue_command",
+    "main_screen_confirm_upgrade", "main_screen_hides_unit", "main_screen_player_sits_out", "main_screen_issue_command",
     "main_screen_mode_target", "main_screen_move_unit", "main_screen_show_tile", "main_screen_tile_on_screen",
     "main_screen_unit_on_screen", "main_screen_watches_unit_at", "map_camp_site_ok", "map_has_fresh_water",
     "map_lake_within", "map_near_fresh_water", "map_resource_site_ok", "map_river_within", "map_sea_direction",

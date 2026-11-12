@@ -97,6 +97,9 @@ pub const COMMAND_WORLDS: &[&str] = &[
     "main_screen_confirm_sacrifice",
     "main_screen_confirm_upgrade",
     "main_screen_found_city",
+    "main_screen_unit_on_screen",
+    "main_screen_skip_units",
+    "main_screen_player_sits_out",
 ];
 // The search path's folders as the game sets them at its start, where a state
 // leaves them unwritten: no scenario's folder, the expansion's folder, which is

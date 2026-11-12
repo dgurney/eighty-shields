@@ -1021,6 +1021,9 @@ city_form_kept_log = { address = 0x007409fc, size = 1 }
 domestic_advisor = { address = 0x00a38c18 }
 military_advisor = { address = 0x00b450f8 }
 map_city_shown = { address = 0x009cb434 }
+# The map's part of the screen, a RECT (left, top, right, bottom), which the
+# main screen centres a tile in (main_screen_center_on).
+map_screen_rect = { address = 0x009cb43c, size = 0x10 }
 animator = { address = 0x00a268b8, size = 0x1af0, container = { type = "civ3::AnimatorLayout", header = "civ3/ui/animator.h" } }
 str_editorbldg = { address = 0x00684020, size = 11 }
 city_cursor = { address = 0x00a5247c }
@@ -5589,9 +5592,13 @@ recompiled = true
 address = 0x004a8240
 recompiled = true
 
+# A unit on the screen: all its callers pass margins of 0.
 [main_screen_unit_on_screen]
 address = 0x004e69d0
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor", "only-of:0", "only-of:0"]
+globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7" }
+returns = "al"
+level = "native"
 
 [find_nearest_city]
 address = 0x0056d040
@@ -5813,9 +5820,14 @@ args = ["ecx=fighter", "query-unit", "query-x", "query-y", "player-id", "bool", 
 globals = { map = "map-world" }
 level = "native"
 
+# The tile on the screen, inside margins: its callers pass (0, 0), (4, 6) and
+# (5, 7), or registers that hold 0.
 [main_screen_tile_on_screen]
 address = 0x004e69f0
-recompiled = true
+args = ["ecx=main-screen", "map-x", "map-y", "one-of:0,4,5", "one-of:0,6,7"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "al"
+level = "native"
 
 # The main screen's map messages (civ3/ui/main_screen.cpp); the screen
 # (main-screen) has its 50 messages, shown or not, with their times; the show
@@ -6026,7 +6038,10 @@ level = "native"
 
 [main_screen_tile_from_point]
 address = 0x004e3c60
-recompiled = true
+args = ["ecx=main-screen", "span:0,1023", "span:0,767", "buffer:4", "buffer:4"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "eax"
+level = "native"
 
 [main_screen_mode_target]
 address = 0x004dc2a0
@@ -6264,7 +6279,10 @@ recompiled = true
 
 [main_screen_tile_size]
 address = 0x004de2a0
-recompiled = true
+args = ["ecx=main-screen-keys", "buffer:4", "buffer:4"]
+globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
 
 [main_screen_move_unit]
 address = 0x004de6f0
@@ -6895,7 +6913,10 @@ recompiled = true
 
 [main_screen_show_tile]
 address = 0x004df6b0
-recompiled = true
+args = ["ecx=main-screen", "map-x", "map-y"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "eax"
+level = "native"
 
 [animator_start_battle]
 address = 0x004ef410
@@ -12908,13 +12929,19 @@ args = ["ecx=command-unit"]
 globals = { map = "map-world" }
 level = "native"
 
-[main_screen_is_human]
+[main_screen_player_sits_out]
 address = 0x004dfb10
-recompiled = true
+args = ["ecx=main-screen-keys", "span:0,7"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x64" = "one-of:2,6,0xa,0xfffffffe", "game+0x54" = "span:0,5", scenario_leaders = "sits-out-leaders" }
+returns = "al"
+level = "native"
 
-[main_screen_refresh_units]
+[main_screen_skip_units]
 address = 0x004dfab0
-recompiled = true
+args = ["ecx=main-screen-keys", "span:0,7"]
+globals = { map = "map-world", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
 
 [player_run_unit_orders]
 address = 0x00449b20
@@ -13301,7 +13328,9 @@ level = "readable"
 
 [input_pause]
 address = 0x004de6e0
-recompiled = true
+args = []
+returns = "none"
+level = "native"
 
 [input_resume]
 address = 0x004de6c0
@@ -15951,9 +15980,13 @@ globals = { "sound_wave_manager" = "image", "sound_midi_manager" = "image", "sou
 level = "readable"
 
 
+# The map centred on a tile: its callers pass 0 or 1 for its last three.
 [main_screen_center_on]
 address = 0x004df9e0
-recompiled = true
+args = ["ecx=main-screen", "map-x", "map-y", "one-of:0,1", "one-of:0,1", "one-of:0,1"]
+globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
 
 [main_screen_center_on_tile]
 address = 0x004df700
@@ -19202,7 +19235,10 @@ level = "native"
 # the players' choices; a player's arrays by landmass made for a count.
 [main_screen_reset_units]
 address = 0x004dbf40
-recompiled = true
+args = ["ecx=main-screen-units"]
+globals = { multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
 
 [palace_reset]
 address = 0x0057cd70
@@ -25491,7 +25527,10 @@ level = "native"
 # the main menu's choice 7 [guess: the hall of fame].
 [main_screen_hall_of_fame]
 address = 0x004e0520
-recompiled = true
+args = ["ecx=main-screen-keys"]
+globals = { map = "map-world", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
 
 # a network game's setup reset [guess]: its type, its session, its players and the network.
 [mp_game_type_reset]
@@ -31638,6 +31677,14 @@ recompiled = true
 
 [main_screen_destroy]
 address = 0x004d7800
+args = []
+returns = "none"
+level = "native"
+
+# The main screen's destructor (#341's), which main_screen_destroy calls on the
+# global at the game's exit.
+[main_screen_destruct]
+address = 0x004df360
 recompiled = true
 
 [menu_unit_items_initialize]
