@@ -43,6 +43,8 @@ pub const UI_ORDER: &[&str] = &[
     "names-government",
     "end-object",
     "end-flags",
+    "end-records",
+    "game-menu-key",
     "arrays-player",
     "texted-date",
     "date-out",

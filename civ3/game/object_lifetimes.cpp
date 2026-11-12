@@ -33,6 +33,12 @@ using rc::Cpu;
 constexpr uint32_t none = 0xFFFFFFFFu;
 // A city's list item and a citizen's are 0x1c into their objects.
 constexpr uint32_t item_offset = 0x1c;
+// The campaign screen's form part, 0x274 into it; the citizens' art's
+// sprites (city.h's CitizenArt) and its two flags.
+constexpr uint32_t campaign_part_offset = 0x274;
+constexpr uint32_t citizen_art_sprites_at = 0x1044, citizen_art_flag_a = 0xe3c, citizen_art_flag_b = 0xf40;
+constexpr uint32_t sprite_size = 0x2c;
+constexpr int32_t citizen_art_sprite_count = 0x208;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 uint32_t rd(const Cpu& c, uint32_t a) { return rc::rd32(c.mem, a); }
@@ -298,6 +304,162 @@ CIV3_THISCALL(culture_delete, 1) {
 	call_method(c, civ3_culture_destruct, self);
 	return delete_if(c, self, A(0));
 }
+
+// The DataIO base's deleting destructor (globals::dataio_vtable's slot 0).
+CIV3_THISCALL(dataio_delete, 1) {
+	const uint32_t self = c.ecx;
+	call_method(c, civ3_dataio_destruct, self);
+	return delete_if(c, self, A(0));
+}
+
+// A player's table of improvements without building them: its destructor
+// leaves it its base's, its buckets freed; and its deleting destructor.
+CIV3_THISCALL(player_hash_destruct, 0) {
+	const uint32_t self = c.ecx;
+	wr(c, self, globals::player_hash_base_vtable);
+	c.eax = rd(c, self + 4);
+	if (c.eax) free_block(c, c.eax);
+	wr(c, self + 4, 0);
+	return c.eax;
+}
+
+CIV3_THISCALL(player_hash_delete, 1) {
+	const uint32_t self = c.ecx;
+	call_method(c, civ3_player_hash_destruct, self);
+	return delete_if(c, self, A(0));
+}
+
+// A player's espionage: its base's vtable, then the DataIO's destructor;
+// and its deleting destructor, which its two kinds' vtables share.
+CIV3_THISCALL(espionage_destruct, 0) {
+	wr(c, c.ecx, globals::espionage_base_vtable);
+	return call_method(c, civ3_dataio_destruct, c.ecx);
+}
+
+CIV3_THISCALL(espionage_delete, 1) {
+	const uint32_t self = c.ecx;
+	call_method(c, civ3_espionage_destruct, self);
+	return delete_if(c, self, A(0));
+}
+
+// The table's fill: too full for more than half its buckets' count of
+// keys, too sparse past 64 buckets for fewer than a sixteenth of them; and
+// a key's bucket, by the mask of the buckets' count less one.
+CIV3_THISCALL(player_hash_too_full, 0) {
+	const uint32_t twice = 2 * rd(c, c.ecx + 8);
+	c.edx = static_cast<int32_t>(twice) > static_cast<int32_t>(rd(c, c.ecx + 0xc)) ? 1 : 0;
+	return (twice & ~0xffu) | c.edx;
+}
+
+CIV3_THISCALL(player_hash_too_sparse, 0) {
+	constexpr int32_t least = 0x40;
+	const auto buckets = static_cast<int32_t>(rd(c, c.ecx + 0xc));
+	if (buckets <= least) return 0;
+	c.ecx = rd(c, c.ecx + 8) << 4;
+	return static_cast<int32_t>(c.ecx) < buckets ? 1 : 0;
+}
+
+CIV3_THISCALL(player_hash_key_index, 1) { return rd(c, c.ecx + 0x10) & A(0); }
+
+// The campaign screen's deleting destructor, and its form part's (0x274
+// into it).
+CIV3_RECOMPILED(campaign_screen_destruct);
+CIV3_THISCALL(campaign_screen_delete, 1) {
+	const uint32_t self = c.ecx;
+	call_method(c, civ3_campaign_screen_destruct, self);
+	return delete_if(c, self, A(0));
+}
+CIV3_HAND_WRITTEN(campaign_screen_delete);
+CIV3_THISCALL(campaign_screen_part_delete, 1) {
+	return call_method(c, civ3_campaign_screen_delete, c.ecx - campaign_part_offset, {A(0)});
+}
+
+// The citizens' art (globals::citizen_art): its 0x208 sprites (the heads)
+// made and ended by their vector iterators, its two flags [what: not known]
+// clear; its deleting destructor, and its end at exit.
+CIV3_THISCALL(citizen_art_construct, 0) {
+	const uint32_t self = c.ecx;
+	direct<civ3::crt::eh_vector_constructor_iterator>(c, civ3::gaddr<void>(self + citizen_art_sprites_at), sprite_size,
+	                                                   citizen_art_sprite_count, civ3::entries::sprite_construct,
+	                                                   civ3::entries::sprite_destruct);
+	wr(c, self, globals::citizen_art_vtable);
+	rc::wr8(c.mem, self + citizen_art_flag_a, 0);
+	rc::wr8(c.mem, self + citizen_art_flag_b, 0);
+	return self;
+}
+
+CIV3_THISCALL(citizen_art_destruct, 0) {
+	const uint32_t self = c.ecx;
+	wr(c, self, globals::citizen_art_vtable);
+	direct<civ3::crt::eh_vector_destructor_iterator>(c, civ3::gaddr<void>(self + citizen_art_sprites_at), sprite_size,
+	                                                  citizen_art_sprite_count, civ3::entries::sprite_destruct);
+	return c.eax;
+}
+
+CIV3_THISCALL(citizen_art_delete, 1) {
+	const uint32_t self = c.ecx;
+	call_method(c, civ3_citizen_art_destruct, self);
+	return delete_if(c, self, A(0));
+}
+
+CIV3_CDECL(citizen_art_destroy) { return call_method(c, civ3_citizen_art_destruct, globals::citizen_art); }
+
+// The city base's destructor: its vtables the base's, its animation's end,
+// its CTPG's DataIO, its timers' storage freed, its date's and bitmaps'
+// DataIOs, its population's, its citizens' list ended (each citizen
+// deleted), its buildings' entries freed and their DataIO's, then its own,
+// its item's vtable the list item's.
+CIV3_RECOMPILED(animation_destruct);
+CIV3_THISCALL(city_base_destruct, 0) {
+	const civ3::City city(c, c.ecx);
+	city.io().vtable() = globals::city_base_vtable;
+	city.item_vtable() = globals::city_base_item_vtable;
+	call_method(c, civ3_animation_destruct, city.animation().addr);
+	call_method(c, civ3_dataio_destruct, city.ctpg().addr);
+	free_block(c, city.timers().get());
+	city.timers().set(0);
+	city.timers_last().set(0);
+	city.timers_end().set(0);
+	call_method(c, civ3_dataio_destruct, city.founded().addr);
+	call_method(c, civ3_dataio_destruct, city.improvements_too().addr);
+	call_method(c, civ3_dataio_destruct, city.improvements().addr);
+	city.population().io().vtable() = globals::city_population_vtable;
+	call_method(c, civ3_dataio_destruct, city.population().addr);
+	id_list_end(c, city.citizens().addr, globals::citizens_list_vtable);
+	const civ3::CityBuildings buildings = city.buildings();
+	buildings.io().vtable() = globals::city_buildings_vtable;
+	free_field(c, buildings.entries().addr);
+	call_method(c, civ3_dataio_destruct, buildings.addr);
+	city.item_vtable() = globals::list_item_vtable;
+	return call_method(c, civ3_dataio_destruct, city.addr);
+}
+
+CIV3_THISCALL(city_base_delete, 1) {
+	const uint32_t self = c.ecx;
+	call_method(c, civ3_city_base_destruct, self);
+	return delete_if(c, self, A(0));
+}
+
+// The city's destructor: its vtables the city's, then the base's; its
+// deleting destructor, and its list item's (0x1c into it). A unit's list
+// item's is the unit's deleting destructor the same way.
+CIV3_THISCALL(city_destruct, 0) {
+	const civ3::City city(c, c.ecx);
+	city.io().vtable() = globals::city_vtable;
+	city.item_vtable() = globals::city_item_vtable;
+	return call_method(c, civ3_city_base_destruct, city.addr);
+}
+
+CIV3_THISCALL(city_delete, 1) {
+	const uint32_t self = c.ecx;
+	call_method(c, civ3_city_destruct, self);
+	return delete_if(c, self, A(0));
+}
+
+CIV3_THISCALL(city_item_delete, 1) { return call_method(c, civ3_city_delete, c.ecx - item_offset, {A(0)}); }
+
+CIV3_HAND_WRITTEN(unit_delete);
+CIV3_THISCALL(unit_item_delete, 1) { return call_method(c, civ3_unit_delete, c.ecx - item_offset, {A(0)}); }
 
 // The player's base class's destructor: its arrays freed, its table's
 // buckets, its lists' of three kinds by their destructor, the ring's fields

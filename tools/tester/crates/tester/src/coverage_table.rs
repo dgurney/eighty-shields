@@ -29,6 +29,11 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the kind 1 path and its science age: its one caller, city_recompute_happiness (0x004bd0c9), passes kind 0 and no science age (both ebp, 0)",
     },
     Unreachable {
+        name: "city_buildings_write",
+        blocks: &[0x004BCC42],
+        reason: "the DataIO write's failure, which needs no block or a size below 1: the buildings' block is their count's dword, which city_base_construct sets (0x004ac611) and no later set_block of theirs changes",
+    },
+    Unreachable {
         name: "city_specialist_commerce",
         blocks: &[0x004AC9FF, 0x004ACA2E],
         reason: "the science age's quarter more: every caller passes 0 for it (city_recompute_happiness 0x004bd0be, the players' 0x0055d593, 0x0055d856, 0x0055db43, 0x00562251, 0x00566195, 0x00569ed5)",

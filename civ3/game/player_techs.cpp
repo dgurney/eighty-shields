@@ -57,7 +57,7 @@ CIV3_RECOMPILED(mp_unlock_technology);
 CIV3_RECOMPILED(mp_send_research);
 CIV3_RECOMPILED(message_log_add_summary);
 CIV3_RECOMPILED(espionage_screen_open);
-CIV3_RECOMPILED(city_upgrade_type);
+CIV3_HAND_WRITTEN(city_upgrade_type);
 CIV3_RECOMPILED(city_set_production);
 CIV3_HAND_WRITTEN(player_tech_reachable);
 CIV3_RECOMPILED(palace_earn_upgrade);

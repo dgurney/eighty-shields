@@ -28,6 +28,8 @@
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
+#include "civ3/ui/civilopedia.h"
+#include "civ3/ui/game_popup.h"
 
 #include <utility>
 
@@ -52,6 +54,8 @@ CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(trade_net_recompute_player_connections);
 CIV3_RECOMPILED(trade_net_recompute_resources);
 CIV3_HAND_WRITTEN(is_multiplayer);
+CIV3_HAND_WRITTEN(popup_show);
+CIV3_RECOMPILED(main_screen_show_tile);
 
 namespace {
 
@@ -475,6 +479,92 @@ void sell_improvement(rc::Cpu& c, City city, int32_t building_id, uint32_t set_s
 	direct_at<add_or_remove_improvement>(c, depth, city, building_id, 0u, 0u);
 }
 
+// Its shields toward its order set to `shields`, at most the order's cost
+// (city_order_cost inlined, asked again for the cap): the cost of an order
+// of no known type is `shields`, the original's argument slot there.
+void set_shields(rc::Cpu& c, City city, int32_t shields) {
+	constexpr uint32_t depth = 8;
+	const auto cost = [&] {
+		const uint32_t owner = player_of(c, city.owner()).addr;
+		const int32_t id = city.order().id();
+		switch (city.order().type()) {
+		case City::nothing: return 0;
+		case City::improvement:
+			return static_cast<int32_t>(method_at(c, depth, civ3_player_improvement_cost, owner, {u32(id), 0}));
+		case City::unit: return static_cast<int32_t>(method_at(c, depth, civ3_player_unit_cost, owner, {u32(id), 0}));
+		default: return shields;
+		}
+	};
+	city.shields() = shields < cost() ? shields : cost();
+}
+
+// One of its improvements lost, from a draw of a place to start among them:
+// the first it has (not counting those it gets everywhere) that is not a
+// wonder, small wonder, palace, aqueduct or hospital. To another `player` it
+// is destroyed, and the screen's player told; to its owner, the first of
+// those with a maintenance is sold for want of gold, its gold and (where the
+// order can take them) its shields gained, and the screen's player told so
+// on a game popup on the frame, or the other players in a network game.
+// False where none goes.
+bool destroy_building(rc::Cpu& c, City city, int32_t player) {
+	constexpr uint32_t depth = 0x26d8, popup_at = 0x26c0;
+	constexpr uint32_t mp_request_sale = 0x20;
+	const uint32_t popup = c.esp - popup_at;
+	const auto building = [&](int32_t b) { return Ptr<civ3::biq::Building>(c.mem, globals::scenario_buildings)[u32(b)]; };
+	const auto lost = [&](int32_t b) {
+		const civ3::biq::Building bldg = building(b);
+		if (bldg.characteristics() & (civ3::biq::Building::wonder | civ3::biq::Building::small_wonder)) return false;
+		return !(bldg.flags() & (civ3::biq::Building::center_of_empire | civ3::biq::Building::allows_city_level_2 |
+		                         civ3::biq::Building::allows_city_level_3));
+	};
+	const auto text = [&](uint32_t k, uint32_t s) { call_at(c, depth, civ3_text_param_string, {k, s, none, none}); };
+	const int32_t from = static_cast<int32_t>(direct_at<civ3::random::draw>(c, depth, the_game(c).random(), building_count(c)) & 0xFFFF);
+	for (int32_t i = 0; i < building_count(c); ++i) {
+		const int32_t b = (i + from) % building_count(c);
+		if (!direct_at<has_improvement>(c, depth, city, b, false) || !lost(b)) continue;
+		const int32_t owner = city.owner();
+		if (player != owner) {
+			direct_at<add_or_remove_improvement>(c, depth, city, b, 0u, 0u);
+			if (player == screen_player(c) || owner == screen_player(c)) {
+				text(0, city.name().addr);
+				text(1, building(b).name().addr);
+				method_at(c, depth, civ3_main_screen_map_message, globals::main_screen,
+				          {u32(int32_t{city.x()}), u32(int32_t{city.y()}), globals::str_facility_destroyed, 0});
+			}
+			return true;
+		}
+		if (!direct_at<improvement_maintenance>(c, depth, city, b)) continue;
+		const Player p = player_of(c, owner);
+		const int32_t gold = direct_at<improvement_gold>(c, depth, city, b);
+		direct_at<civ3::players::set_treasury>(c, depth, p, plus(plus(gold, p.gold_rest()), p.gold_key()));
+		if (direct_at<can_take_outside_shields>(c, depth, city, 0)) {
+			const int32_t shields = direct_at<improvement_shields>(c, depth, city, b);
+			if (shields > 0) direct_at<set_shields>(c, depth, city, plus(city.shields(), shields));
+		}
+		direct_at<add_or_remove_improvement>(c, depth, city, b, 0u, 0u);
+		if (int32_t{city.owner()} != screen_player(c)) return true;
+		if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer))) {
+			const uint32_t r = globals::mp_diplomacy_request;
+			rc::wr32(c.mem, r, mp_request_sale);
+			rc::wr32(c.mem, r + 4, u32(b));
+			rc::wr32(c.mem, r + 8, u32(city.id()));
+			rc::wr32(c.mem, r + 0xc, none);
+			rc::wr32(c.mem, r + 0x10, none);
+			return true;
+		}
+		civ3::ui::construct_game_popup(c, depth, civ3::GamePopup(c, popup));
+		text(0, building(b).name().addr);
+		text(1, city.name().addr);
+		virtual_at(c, depth, popup, civ3::Popup::text_slot, {globals::script_path, globals::str_maintshort, none, 0, 0, 0});
+		method_at(c, depth, civ3_main_screen_show_tile, globals::main_screen, {u32(int32_t{city.x()}), u32(int32_t{city.y()})});
+		if (static_cast<int32_t>(method_at(c, depth, civ3_popup_show, popup, {0, 0})) == 1)
+			direct_at<civ3::ui::civilopedia_open>(c, depth, civ3::Civilopedia(c, globals::civilopedia), globals::str_gcon_treasury, 1);
+		civ3::ui::destroy_game_popup(c, depth, civ3::GamePopup(c, popup));
+		return true;
+	}
+	return false;
+}
+
 void despawn_sea_and_air_units(rc::Cpu& c, City city, int32_t player) {
 	constexpr uint32_t depth = 0;
 	const IdList units = the_unit_list(c);
@@ -508,10 +598,30 @@ void remove_city(rc::Cpu& c, TradeNet net, int32_t city, int32_t player) {
 	method_at(c, depth, civ3_trade_net_recompute_resources, net.addr, {0});
 }
 
+// A city added: the connections of each player in the game that is not at
+// war with its owner recomputed from the city its tile connects to for the
+// player, or from the city itself, then `net`'s resources.
+void add_city(rc::Cpu& c, TradeNet net, City city) {
+	constexpr uint32_t depth = 0x14;
+	const Game game = the_game(c);
+	for (uint32_t k = 1; k < Player::count; ++k) {
+		const Player q = civ3::player(c, k);
+		if (!(game.player_bits() & bit(q.id()))) continue;
+		if (q.at_war()[u32(city.owner())]) continue;
+		int32_t from = tile_there(c, depth, city.x(), city.y()).connected_city()[k];
+		if (from == -1) from = city.id();
+		method_at(c, depth, civ3_trade_net_recompute_player_connections, globals::trade_net, {k, 1, 0, u32(from)});
+	}
+	method_at(c, 0, civ3_trade_net_recompute_resources, net.addr, {0});
+}
+
 } // namespace civ3::trade_net
 
+CIV3_ADAPTER(trade_net_add_city, civ3::trade_net::add_city);
 CIV3_ADAPTER(city_raze, civ3::cities::raze);
 CIV3_ADAPTER(city_remove_population, civ3::cities::remove_population);
 CIV3_ADAPTER(city_sell_improvement, civ3::cities::sell_improvement);
+CIV3_ADAPTER(city_set_shields, civ3::cities::set_shields);
+CIV3_ADAPTER(city_destroy_building, civ3::cities::destroy_building);
 CIV3_ADAPTER(city_despawn_sea_and_air_units, civ3::cities::despawn_sea_and_air_units);
 CIV3_ADAPTER(trade_net_remove_city, civ3::trade_net::remove_city);

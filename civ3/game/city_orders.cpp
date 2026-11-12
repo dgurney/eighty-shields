@@ -4,6 +4,7 @@
 
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/city.h"
+#include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/override.h"
 #include "civ3/ui/city_form.h"
@@ -14,6 +15,9 @@ CIV3_RECOMPILED(player_unit_cost);
 namespace {
 
 using civ3::City;
+using civ3::IdList;
+using civ3::Map;
+using civ3::Tile;
 using rc::Cpu;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
@@ -59,6 +63,24 @@ int32_t order_cost(rc::Cpu& c, City city) {
 int32_t order_turns(rc::Cpu& c, City city, gaddr<CityOrder> order, bool use_stored) {
 	const CityOrder o(c, order.addr);
 	return direct<turns_to_build>(c, city, o.type().get(), o.id().get(), use_stored);
+}
+
+// The rally point (x, y, words) of each city of its owner's on its landmass,
+// as the original walks the city list and asks each city's tile.
+void set_landmass_rally(rc::Cpu& c, City city, int32_t x, int32_t y) {
+	const Map map = the_map(c);
+	const auto landmass = [&](const City& k) {
+		const uint32_t index = (u32(map.width() >> 1) * u32(int32_t{k.y()}) + ((u32(int32_t{k.x()}) & 0xFFFF) >> 1)) & 0xFFFF;
+		return static_cast<int16_t>(call_virtual(c, direct<map::tile>(c, map, static_cast<int32_t>(index)).addr, Tile::get_landmass));
+	};
+	const int16_t land = landmass(city);
+	const IdList cities = the_city_list(c);
+	for (int32_t i = 0; i <= cities.last(); ++i) {
+		const City other(c, cities.object(i));
+		if (!other || other.owner() != city.owner() || landmass(other) != land) continue;
+		other.rally_x() = static_cast<int16_t>(x);
+		other.rally_y() = static_cast<int16_t>(y);
+	}
 }
 
 void zoom_to(rc::Cpu& c, City city, int32_t opener) {
@@ -151,6 +173,7 @@ CIV3_ADAPTER(city_shields_toward_order, civ3::cities::shields_toward_order);
 CIV3_ADAPTER(city_order_cost, civ3::cities::order_cost);
 CIV3_ADAPTER(city_order_turns, civ3::cities::order_turns);
 CIV3_ADAPTER(city_zoom_to, civ3::cities::zoom_to);
+CIV3_ADAPTER(city_set_landmass_rally, civ3::cities::set_landmass_rally);
 CIV3_ADAPTER(city_queue_set, civ3::cities::queue_set);
 CIV3_ADAPTER(city_next_in_queue, civ3::cities::next_in_queue);
 CIV3_ADAPTER(city_queue_add, civ3::cities::queue_add);

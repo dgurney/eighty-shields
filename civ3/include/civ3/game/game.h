@@ -31,6 +31,9 @@ struct Date : View<Date, DateLayout> {
 	using View::View;
 	CIV3_FIELDS(io, unit, month, week, year)
 
+	// Its record's block: the fields from 0x1c to the dword at 0x6c.
+	static constexpr uint32_t block_first = 0x1c, block_last = 0x6c;
+
 	// The units of a date's time (GAME base_time_unit's [likely]): the
 	// corruption's comparison of founding dates goes by them.
 	enum Unit : int32_t { years = 0, months = 1, weeks = 2 };

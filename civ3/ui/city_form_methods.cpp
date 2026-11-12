@@ -48,7 +48,7 @@ CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_HAND_WRITTEN(city_queue_set);
 CIV3_RECOMPILED(mp_send_queue_set);
 CIV3_RECOMPILED(mp_send_production);
-CIV3_RECOMPILED(city_citizen_set_tip);
+CIV3_HAND_WRITTEN(citizen_set_tip);
 CIV3_RECOMPILED(sort_by_values);
 CIV3_RECOMPILED(format_text);
 CIV3_HAND_WRITTEN(popup_clear_choices);
@@ -508,7 +508,7 @@ void city_form_citizen_tip(rc::Cpu& c, CityForm self, int32_t x, int32_t y, bool
 				}
 				direct_at<popup_show>(c, depth, form, 0, 0);
 			}
-			method_at(c, depth, civ3_city_citizen_set_tip, citizen.addr);
+			method_at(c, depth, civ3_citizen_set_tip, citizen.addr);
 			copy_str(c, globals::citizen_tip_text, citizen.tip().addr);
 			method_at(c, depth, civ3_window_show_tip, self.addr, {globals::citizen_tip_text, rect.addr});
 			call_at(c, depth, civ3_window_present_pending);

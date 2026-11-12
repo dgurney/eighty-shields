@@ -131,6 +131,9 @@ int32_t set_unit_path(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 // the game, and of `player`, that is not at war with `player` recomputed
 // without the city, then the resources.
 void remove_city(rc::Cpu& c, TradeNet net, int32_t city, int32_t player);
+// A city added (civ3/game/city_raze.cpp): each player's connections from it
+// recomputed, then the resources.
+void add_city(rc::Cpu& c, TradeNet net, City city);
 
 } // namespace trade_net
 
@@ -140,3 +143,4 @@ CIV3_NATIVE(thiscall, civ3::trade_net::connected, trade_net_connected);
 CIV3_NATIVE(thiscall, civ3::trade_net::movement_cost, trade_net_movement_cost);
 CIV3_NATIVE(thiscall, civ3::trade_net::set_unit_path, trade_net_set_unit_path);
 CIV3_NATIVE(thiscall, civ3::trade_net::remove_city, trade_net_remove_city);
+CIV3_NATIVE(thiscall, civ3::trade_net::add_city, trade_net_add_city);

@@ -62,7 +62,7 @@ CIV3_HAND_WRITTEN(player_set_capital);
 CIV3_RECOMPILED(player_spawn_unit);
 CIV3_RECOMPILED(replay_add);
 CIV3_RECOMPILED(tile_road_bonus);
-CIV3_RECOMPILED(trade_net_add_city);
+CIV3_HAND_WRITTEN(trade_net_add_city);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(city_base_construct);
 CIV3_HAND_WRITTEN(city_construct);
@@ -472,8 +472,8 @@ void set_up(rc::Cpu& c, City city, int32_t id, int32_t x, int32_t y, int32_t own
 	for (uint32_t k = 0; k < 32; ++k) city.improvements().bits()[k] = 0;
 	for (uint32_t k = 0; k < 32; ++k) city.improvements_too().bits()[k] = 0;
 	for (uint32_t k = 0; k < 12; ++k) city.yields()[k] = 0;
-	for (uint32_t k = 0; k < 9; ++k) city.unknown_f4()[k] = -1;
-	city.unknown_a0() = 0;
+	for (uint32_t k = 0; k < 9; ++k) city.hud_icons()[k] = -1;
+	city.hud_drawn() = 0;
 	const Map map = the_map(c);
 	for (int32_t k = 0; k < area_tiles; ++k) {
 		const auto [nx, ny] = around(c, depth, dx, dy, k, city.x(), city.y());

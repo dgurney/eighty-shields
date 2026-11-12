@@ -19,7 +19,7 @@
 
 CIV3_RECOMPILED(map_distance_sum);
 CIV3_RECOMPILED(map_neighbor_index);
-CIV3_RECOMPILED(city_upgrade_type);
+CIV3_HAND_WRITTEN(city_upgrade_type);
 
 namespace {
 

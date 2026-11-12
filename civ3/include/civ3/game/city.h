@@ -117,7 +117,7 @@ struct CitizenLayout {
 	// citizens' menu set and the city's capture stops working.
 	uint8_t tile;                      // 0x021, 0 when made
 	// Its tip, which the city screen shows as the mouse is over it and
-	// city_citizen_set_tip (0x004abce0) writes; empty when made.
+	// citizen_set_tip (0x004abce0) writes; empty when made.
 	char tip[0x106];                   // 0x022
 	int32_t mood;                      // 0x128, Citizen::Mood; 1 when made
 	int32_t unknown_12c;               // 0x12c, 0 when made
@@ -203,7 +203,7 @@ struct CityLayout {
 	int32_t variants[6];               // 0x074, distinct rand() % 8 in a new city [guess: art]
 	int32_t variants_too[4];           // 0x08c, the first four of `variants`
 	uint32_t resources;                // 0x09c, a bit per GOOD record it has
-	uint8_t unknown_a0;                // 0x0a0, 0 in a new city
+	uint8_t hud_drawn;                 // 0x0a0, set where city_draw_hud_icon drew an icon; 0 in a new city
 	uint8_t unknown_a1[3];             // 0x0a1
 	int32_t animation_id;              // 0x0a4, its animation's id in the map's animations; reading the record sets it up
 	embed<CityBuildings> buildings;    // 0x0a8
@@ -211,7 +211,7 @@ struct CityLayout {
 	uint8_t unknown_d5[3];             // 0x0d5
 	int32_t unknown_d8;                // 0x0d8, 0 in a new city
 	embed<IdList> citizens;            // 0x0dc, of Citizen
-	int32_t unknown_f4[9];             // 0x0f4, -1 in a new city
+	int32_t hud_icons[9];              // 0x0f4, the HUD's icons city_draw_hud_icon drew: three of a city_icon_sprites index, x and y; -1 in a new city
 	embed<CityPopulation> population;  // 0x118
 	int32_t culture_income;            // 0x13c, the culture it earns a turn [likely]
 	int32_t culture[32];               // 0x140, per player [likely]
@@ -266,7 +266,7 @@ static_assert(offsetof(CityLayout, draft_unhappy_turns) == 0x070);
 static_assert(offsetof(CityLayout, variants) == 0x074);
 static_assert(offsetof(CityLayout, variants_too) == 0x08c);
 static_assert(offsetof(CityLayout, resources) == 0x09c);
-static_assert(offsetof(CityLayout, unknown_a0) == 0x0a0);
+static_assert(offsetof(CityLayout, hud_drawn) == 0x0a0);
 static_assert(offsetof(CityLayout, unknown_a1) == 0x0a1);
 static_assert(offsetof(CityLayout, animation_id) == 0x0a4);
 static_assert(offsetof(CityLayout, buildings) == 0x0a8);
@@ -274,7 +274,7 @@ static_assert(offsetof(CityLayout, unhappiness) == 0x0cc);
 static_assert(offsetof(CityLayout, unknown_d5) == 0x0d5);
 static_assert(offsetof(CityLayout, unknown_d8) == 0x0d8);
 static_assert(offsetof(CityLayout, citizens) == 0x0dc);
-static_assert(offsetof(CityLayout, unknown_f4) == 0x0f4);
+static_assert(offsetof(CityLayout, hud_icons) == 0x0f4);
 static_assert(offsetof(CityLayout, population) == 0x118);
 static_assert(offsetof(CityLayout, culture_income) == 0x13c);
 static_assert(offsetof(CityLayout, culture) == 0x140);
@@ -307,8 +307,8 @@ struct City : View<City, CityLayout> {
 	using View::View;
 	CIV3_FIELDS(io, item_vtable, id, x, y, owner, unknown_29, upkeep, status, governor, build_never, build_often,
 	            food, shields, pollution, order, old_founding_year, flip_grace, unknown_5c, unknown_60, unknown_68,
-	            unknown_69, draft_count, draft_unhappy_turns, variants, variants_too, resources, unknown_a0, unknown_a1,
-	            animation_id, buildings, unhappiness, unknown_d5, unknown_d8, citizens, unknown_f4, population, culture_income,
+	            unknown_69, draft_count, draft_unhappy_turns, variants, variants_too, resources, hud_drawn, unknown_a1,
+	            animation_id, buildings, unhappiness, unknown_d5, unknown_d8, citizens, hud_icons, population, culture_income,
 	            culture, propaganda_unhappy, rush_unhappy_turns, tile_yields, queue_row, rally_x, rally_y, name,
 	            queue_count, queue, yields, improvements, improvements_too, founded, teleports, record_version,
 	            timer_count, timers_allocator, timers, timers_last, timers_end, ctpg, extra_shields, animation)
@@ -475,6 +475,15 @@ int32_t naval_power(rc::Cpu& c, City city);
 bool takes_special_bombard(rc::Cpu& c, City city);
 bool stops_stealth_attack(rc::Cpu& c, City city);
 int32_t naval_bombard_building(rc::Cpu& c, City city, gaddr<uint8_t> none_destroyed);
+// A land bombard's: the improvement of a town that it destroys (-1 for
+// none), with the same flag.
+int32_t bombard_building(rc::Cpu& c, City city, gaddr<uint8_t> none_destroyed);
+// The type a unit of `type` upgrades to in it, or -1.
+int32_t upgrade_type(rc::Cpu& c, City city, int32_t type);
+// Its HUD icons (the intelligence agency's, the capital's, a spy's and an
+// embassy's): whether it has one, and their drawing at (x, y).
+bool has_hud_icon(rc::Cpu& c, City city);
+void draw_hud_icon(rc::Cpu& c, City city, uint32_t surface, int32_t x, int32_t y);
 // A teleport from it this turn; the argument is not read.
 void count_teleport(rc::Cpu& c, City city, uint32_t unused);
 
@@ -633,6 +642,13 @@ int32_t count_on_continent(rc::Cpu& c, City city, int32_t b);
 int32_t unit_experience(rc::Cpu& c, City city, gaddr<biq::UnitType> type);
 void quell_resistance(rc::Cpu& c, City city);
 void produce_units(rc::Cpu& c, City city);
+// An improvement lost (civ3/game/city_raze.cpp): destroyed by another
+// `player`, or sold by its owner for want of gold; and the shields toward
+// its order set, at most the order's cost.
+bool destroy_building(rc::Cpu& c, City city, int32_t player);
+void set_shields(rc::Cpu& c, City city, int32_t shields);
+// The rally point of its owner's cities on its landmass (civ3/game/city_orders.cpp).
+void set_landmass_rally(rc::Cpu& c, City city, int32_t x, int32_t y);
 
 // Drafting and hurrying (civ3/game/city_hurry.cpp). Whether the city can
 // draft (`citizen` of the owner's race, or none), and the draft: true if it
@@ -742,6 +758,9 @@ bool assimilate(rc::Cpu& c, Citizen z);
 void set_owner(rc::Cpu& c, Citizen z, int32_t player);
 void set_resisting(rc::Cpu& c, Citizen z, bool resisting);
 
+// Its tip: its kind's name and its nation's in the citizens' art's
+// template of its mood, or a specialist's.
+void set_tip(rc::Cpu& c, Citizen z);
 } // namespace citizens
 
 } // namespace civ3
@@ -841,6 +860,14 @@ CIV3_NATIVE(thiscall, civ3::cities::count_on_continent, city_count_on_continent)
 CIV3_NATIVE(thiscall, civ3::cities::unit_experience, city_unit_experience);
 CIV3_NATIVE(thiscall, civ3::cities::quell_resistance, city_quell_resistance);
 CIV3_NATIVE(thiscall, civ3::cities::produce_units, city_produce_units);
+CIV3_NATIVE(thiscall, civ3::cities::bombard_building, city_bombard_building);
+CIV3_NATIVE(thiscall, civ3::cities::upgrade_type, city_upgrade_type);
+CIV3_NATIVE(thiscall, civ3::cities::has_hud_icon, city_has_hud_icon);
+CIV3_NATIVE(thiscall, civ3::cities::draw_hud_icon, city_draw_hud_icon);
+CIV3_NATIVE(thiscall, civ3::cities::destroy_building, city_destroy_building);
+CIV3_NATIVE(thiscall, civ3::cities::set_shields, city_set_shields);
+CIV3_NATIVE(thiscall, civ3::cities::set_landmass_rally, city_set_landmass_rally);
+CIV3_NATIVE(thiscall, civ3::citizens::set_tip, citizen_set_tip);
 CIV3_NATIVE(thiscall, civ3::cities::can_draft, city_can_draft);
 CIV3_NATIVE(thiscall, civ3::cities::draft, city_draft);
 CIV3_NATIVE(thiscall, civ3::cities::hurry_citizens, city_hurry_citizens);

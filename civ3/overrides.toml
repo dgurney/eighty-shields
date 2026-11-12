@@ -1885,6 +1885,13 @@ str_hurry_gold = { address = 0x00686294, size = 11 }
 str_hurry_not_enough_people = { address = 0x0068627c, size = 24 }
 str_hurry_people = { address = 0x0068626c, size = 13 }
 str_hurry_unavailable = { address = 0x00686258, size = 18 }
+# The cities' plumbing (civ3/game/object_lifetimes.cpp, city.cpp): the
+# citizens' art's vtable, the game menu's and its form part's, and the
+# maintenance shortfall's sale's message (city_destroy_building).
+citizen_art_vtable = { address = 0x00668f68 }
+game_menu_vtable = { address = 0x0066dd80 }
+game_menu_part_vtable = { address = 0x0066dd6c }
+str_maintshort = { address = 0x00684c00, size = 11 }
 game_setup_place_captured_units = { address = 0x009c40e8, size = 4 }
 game_setup_auto_place_kings = { address = 0x009c40ec, size = 4 }
 float_minus_1 = { address = 0x0066b54c, size = 4 }
@@ -5520,14 +5527,6 @@ globals = { map = "map-world", multiplayer_state = "only-of:0,4,5" }
 returns = "none"
 level = "native"
 
-[city_destroy_building]
-address = 0x004c1590
-recompiled = true
-
-[city_bombard_building]
-address = 0x004c1320
-recompiled = true
-
 [city_naval_bombard_building]
 address = 0x004c1470
 args = ["ecx=turn-city", "pointer:4"]
@@ -5822,12 +5821,8 @@ recompiled = true
 address = 0x00474720
 recompiled = true
 
-[mp_send_city_mode_21]
+[mp_send_landmass_rally]
 address = 0x00475f70
-recompiled = true
-
-[city_mode_21]
-address = 0x004bdf10
 recompiled = true
 
 [main_screen_unit_target]
@@ -7784,10 +7779,6 @@ recompiled = true
 address = 0x00578e90
 recompiled = true
 
-[trade_net_add_city]
-address = 0x0057e320
-recompiled = true
-
 # The taking of cities (#187, civ3/game/city_capture.cpp): a player's capture
 # of a city (C3X's Leader_capture_city) and the barbarians' raid, the change
 # of owner (C3X's Leader_do_capture_city), a city razed by its taker, the
@@ -7917,10 +7908,6 @@ address = 0x00427540
 args = ["ecx=turn-city"]
 globals = { map = "map-world", scenario_city_level_max_size = "only-of:1,2,6", "scenario_city_level_max_size+4" = "only-of:3,4,12" }
 level = "native"
-
-[city_ctpg_construct]
-address = 0x004ac310
-recompiled = true
 
 [dataio_assign]
 address = 0x004f4c80
@@ -8318,10 +8305,6 @@ level = "native"
 # whether a city's telepad can carry a unit, a unit's road to a tile, whether
 # the map refuses a colony at a tile (0 where not), and whether a tile has
 # fresh water near it [likely].
-[city_upgrade_type]
-address = 0x004c0690
-recompiled = true
-
 [city_can_teleport]
 address = 0x004c0f00
 args = ["ecx=command-city", "command-unit"]
@@ -8425,20 +8408,12 @@ level = "readable"
 # the deferred deletion of an object that a list held, which the tester
 # stubs. The animation's constructor is with the units', and std::vector<int>'s
 # methods with the unit types' (rules, group 1).
-[city_buildings_resize]
-address = 0x004bcca0
-recompiled = true
-
 [date_construct]
 address = 0x005df250
 args = ["ecx=date"]
 globals = { game_setup_time_unit = "only-of:0,1,2", str_date = "image" }
 level = "native"
 
-
-[city_ctpg_init]
-address = 0x004ac400
-recompiled = true
 
 [city_animation_setup]
 address = 0x004c0ac0
@@ -8875,6 +8850,65 @@ recompiled = true
 [mp_send_hurry]
 address = 0x00472270
 recompiled = true
+
+
+# Bombardment, the HUD and the small pieces (#331): a land bombard's
+# building (a town's only), an improvement destroyed or sold for want of
+# gold and the shields its sale gives, the HUD's icons, a citizen's tip, the
+# type a unit upgrades to and the landmass's rally point.
+[city_bombard_building]
+address = 0x004c1320
+args = ["ecx=turn-city", "pointer:4"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_destroy_building]
+address = 0x004c1590
+args = ["ecx=turn-city", "only-of:1,2,3"]
+globals = { map = "map-world", screen_player = "only-of:1,2,3", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "al"
+level = "native"
+
+[city_set_shields]
+address = 0x004c2560
+args = ["ecx=turn-city", "span:1,400"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[city_has_hud_icon]
+address = 0x004b9bb0
+args = ["ecx=turn-city"]
+globals = { map = "map-world", screen_player = "only-of:1,2,3" }
+returns = "al"
+level = "native"
+
+[city_draw_hud_icon]
+address = 0x004b9c60
+args = ["ecx=turn-city", "pointer:4", "span:95,1023", "span:40,767"]
+globals = { map = "map-world", screen_player = "only-of:1,2,3" }
+returns = "none"
+level = "native"
+
+[citizen_set_tip]
+address = 0x004abce0
+args = ["ecx=turn-citizen"]
+globals = { map = "map-world", citizen_art = "image" }
+returns = "none"
+level = "native"
+
+[city_upgrade_type]
+address = 0x004c0690
+args = ["ecx=turn-city", "turn-unit-type"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_set_landmass_rally]
+address = 0x004bdf10
+args = ["ecx=turn-city", "tile-x", "tile-y"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 # A city's pollution and culture (civ3/game/city_pollution.cpp and
 # city_culture.cpp; C3X's names), of such a city; the tester keeps the
@@ -19696,14 +19730,6 @@ address = 0x0055a400
 args = ["ecx=diplomacy-colours"]
 level = "native"
 
-[city_has_hud_icon]
-address = 0x004b9bb0
-recompiled = true
-
-[city_draw_hud_icon]
-address = 0x004b9c60
-recompiled = true
-
 [city_has_barracks]
 address = 0x004ae0d0
 recompiled = true
@@ -21997,10 +22023,6 @@ returns = "none"
 level = "native"
 
 
-
-[city_citizen_set_tip]
-address = 0x004abce0
-recompiled = true
 
 [city_draw_order_icon]
 address = 0x004c0c00
@@ -29843,14 +29865,6 @@ globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null
 returns = "none"
 level = "readable"
 
-[citizen_art_construct]
-address = 0x004ac290
-recompiled = true
-
-[citizen_art_destroy]
-address = 0x004ab8f0
-recompiled = true
-
 [input_timer_initialize]
 address = 0x004dd710
 args = []
@@ -30176,10 +30190,6 @@ args = []
 globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
 returns = "none"
 level = "readable"
-
-[game_menu_construct]
-address = 0x0056c770
-recompiled = true
 
 [game_menu_destroy]
 address = 0x0056c580
@@ -31086,16 +31096,6 @@ args = ["ecx=player-hash"]
 returns = "none"
 level = "native"
 
-# The table's slots that are #331's (0x0056bb50, 0x0056bb90), which the
-# tester copies into the tables of its worlds (city_turn.rs's HASH_COPIED).
-[player_hash_too_full]
-address = 0x0056bb50
-recompiled = true
-
-[player_hash_key_index]
-address = 0x0056bb90
-recompiled = true
-
 # The ends of the game's objects that the players, the game and the cities
 # hold (civ3/game/object_lifetimes.cpp): their destructors and the deleting
 # destructors of their vtables' slot 0.
@@ -31222,6 +31222,251 @@ level = "readable"
 address = 0x00539b60
 args = ["ecx=end-object", "end-flags"]
 level = "readable"
+
+
+# The cities' plumbing (#331): the deleting destructors of the DataIO base,
+# the campaign screen (and its form part's, 0x274 into it), the citizens'
+# art, a player's table and espionage, the city and its base, and the list
+# items of a city and a unit (0x1c into them); the destructors under them.
+# The campaign screen's, the game menu's, the animation's and a unit's
+# deleting destructor are the tester's stubs, each tested apart.
+[dataio_delete]
+address = 0x004ab880
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[campaign_screen_delete]
+address = 0x004a9cb0
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[campaign_screen_part_delete]
+address = 0x004ab8a0
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[citizen_art_construct]
+address = 0x004ac290
+args = ["ecx=end-object"]
+globals = { citizen_art_vtable = "image" }
+level = "readable"
+
+[citizen_art_destruct]
+address = 0x004ac2d0
+args = ["ecx=end-object"]
+globals = { citizen_art_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[citizen_art_delete]
+address = 0x004ac2f0
+args = ["ecx=end-object", "end-flags"]
+globals = { citizen_art_vtable = "image" }
+level = "readable"
+
+[citizen_art_destroy]
+address = 0x004ab8f0
+args = []
+globals = { citizen_art = "image", citizen_art_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[player_hash_destruct]
+address = 0x00539ae0
+args = ["ecx=end-object"]
+level = "readable"
+
+[player_hash_delete]
+address = 0x0056bba0
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[espionage_destruct]
+address = 0x00539b80
+args = ["ecx=end-object"]
+level = "readable"
+
+[espionage_delete]
+address = 0x0056bc40
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[city_base_destruct]
+address = 0x004ac840
+args = ["ecx=turn-city"]
+globals = { map = "map-world", city_base_vtable = "image", city_base_item_vtable = "image", city_population_vtable = "image", citizens_list_vtable = "image", city_buildings_vtable = "image", list_item_vtable = "image" }
+level = "readable"
+
+[city_base_delete]
+address = 0x004ac820
+args = ["ecx=turn-city", "only-of:0,1"]
+globals = { map = "map-world", city_base_vtable = "image", city_base_item_vtable = "image", city_population_vtable = "image", citizens_list_vtable = "image", city_buildings_vtable = "image", list_item_vtable = "image" }
+level = "readable"
+
+[city_destruct]
+address = 0x0056bde0
+args = ["ecx=turn-city"]
+globals = { map = "map-world", city_vtable = "image", city_item_vtable = "image", city_base_vtable = "image", city_base_item_vtable = "image", city_population_vtable = "image", citizens_list_vtable = "image", city_buildings_vtable = "image", list_item_vtable = "image" }
+level = "readable"
+
+[city_delete]
+address = 0x0056bdc0
+args = ["ecx=turn-city", "only-of:0,1"]
+globals = { map = "map-world", city_vtable = "image", city_item_vtable = "image", city_base_vtable = "image", city_base_item_vtable = "image", city_population_vtable = "image", citizens_list_vtable = "image", city_buildings_vtable = "image", list_item_vtable = "image" }
+level = "readable"
+
+[city_item_delete]
+address = 0x0056bd10
+args = ["ecx=turn-city-item", "only-of:0,1"]
+globals = { map = "map-world", city_vtable = "image", city_item_vtable = "image", city_base_vtable = "image", city_base_item_vtable = "image", city_population_vtable = "image", citizens_list_vtable = "image", city_buildings_vtable = "image", list_item_vtable = "image" }
+level = "readable"
+
+[unit_item_delete]
+address = 0x0056bd00
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+# The game menu's (civ3/ui/game_menu.cpp): its constructor, deleting
+# destructors and key handler, whose items' letters are read in either case.
+[game_menu_construct]
+address = 0x0056c770
+args = ["ecx=end-object"]
+globals = { game_menu_vtable = "image", game_menu_part_vtable = "image" }
+level = "readable"
+
+[game_menu_delete]
+address = 0x0056c7d0
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[game_menu_part_delete]
+address = 0x0056cd70
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[game_menu_key]
+address = 0x0056cb20
+args = ["ecx=end-object", "game-menu-key", "one-of:0,0x1b,0xd,0x41"]
+level = "readable"
+
+[game_menu_destruct]
+address = 0x0056c590
+recompiled = true
+
+# The city's parts' records (civ3/game/city.cpp): the CTPG's construction,
+# set-up and two blocks, the population's read (two bytes before major
+# 0x0b), the buildings' count and entries, and the DATE's block and its
+# read in place.
+[city_ctpg_construct]
+address = 0x004ac310
+args = ["ecx=zeros:0x30"]
+globals = { city_ctpg_vtable = "image", date_vtable = "image", game_setup_time_unit = "only-of:0,1,2", str_date = "image", str_ctpg = "image" }
+level = "readable"
+
+[city_ctpg_init]
+address = 0x004ac400
+args = ["ecx=end-object"]
+globals = { date_vtable = "image", game_setup_time_unit = "only-of:0,1,2", str_date = "image", str_ctpg = "image" }
+returns = "none"
+level = "readable"
+
+[city_ctpg_read]
+address = 0x004ac4b0
+args = ["ecx=end-object", "end-records"]
+level = "readable"
+
+[city_ctpg_write]
+address = 0x004ac500
+args = ["ecx=end-object", "pointer:0x40"]
+level = "readable"
+
+[city_ctpg_record_size]
+address = 0x004ac550
+args = ["ecx=end-object"]
+level = "readable"
+
+[city_population_read]
+address = 0x004bcb00
+args = ["ecx=end-object", "end-records"]
+level = "readable"
+
+[city_buildings_read]
+address = 0x004bcb80
+args = ["ecx=end-object", "end-records"]
+level = "readable"
+
+[city_buildings_write]
+address = 0x004bcc30
+args = ["ecx=end-object", "pointer:0x200"]
+level = "readable"
+
+[city_buildings_record_size]
+address = 0x004bcc80
+args = ["ecx=end-object"]
+level = "readable"
+
+[city_buildings_resize]
+address = 0x004bcca0
+args = ["ecx=end-object", "span:20,83"]
+returns = "none"
+level = "readable"
+
+[date_record_size]
+address = 0x005df780
+args = ["ecx=date"]
+level = "readable"
+
+[date_write]
+address = 0x005df800
+args = ["ecx=date", "pointer:0x60"]
+level = "readable"
+
+[date_read]
+address = 0x005df830
+args = ["ecx=date", "end-records"]
+level = "readable"
+
+[date_copy_record]
+address = 0x005df7a0
+args = ["ecx=end-object", "end-records"]
+level = "readable"
+
+# The player's table's fill and a key's bucket (its slots 0x10, 0x14 and
+# 0x18), and the city's level slots.
+[player_hash_too_full]
+address = 0x0056bb50
+args = ["ecx=player-hash"]
+returns = "al"
+level = "readable"
+
+[player_hash_too_sparse]
+address = 0x0056bb70
+args = ["ecx=player-hash"]
+level = "readable"
+
+[player_hash_key_index]
+address = 0x0056bb90
+args = ["ecx=player-hash", "span:0,1575"]
+level = "readable"
+
+[city_is_metropolis]
+address = 0x0056bd40
+args = ["ecx=metropolis-city"]
+globals = { map = "map-world" }
+level = "readable"
+
+[city_is_city_or_larger]
+address = 0x0056bd80
+args = ["ecx=metropolis-city"]
+globals = { map = "map-world" }
+level = "readable"
+
+[trade_net_add_city]
+address = 0x0057e320
+args = ["ecx=trade-net", "turn-city"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [player_base_destruct]
 address = 0x00539bb0

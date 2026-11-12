@@ -4318,3 +4318,33 @@ why = "an interceptor's reach (unit_try_flying_over_tile, civ3/game/unit_air.cpp
 lo = 0
 hi = 1
 why = "the step's fast flag, a bool: the go-to's step passes 0 (civ3/game/unit_orders.cpp), the AI's moves 1 (civ3/game/ai_units.cpp's moves along a path and the escort's, civ3/game/ai_fleet.cpp's)"
+
+["city_bombard_building:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "where it tells whether the building destroyed was one it gets everywhere: none from the barbarians' raid (0x005634ac pushes 0), or the land bombard's flag in its own frame (fighter_bombard_tile, 0x004a3c9e lea ecx, [esp+0x38]), a stack address the record holds no pointer for"
+
+["city_delete:s0"]
+lo = 0
+hi = 1
+why = "the scalar deleting destructor's flag, bit 0 to free it: nothing calls it directly; it is the city vtable's slot 0 (0x0066dc78) and, through 0x0056bd10, the city item vtable's (0x0066dc70), which the game's calls through objects' and list items' slot 0 reach with a flag their callers give, so its calls cannot be told apart to bound it below 1 (as unit_delete's)"
+
+["city_base_delete:s0"]
+lo = 0
+hi = 1
+why = "the scalar deleting destructor's flag, bit 0 to free it: nothing calls it directly; it is the city base vtable's slot 0 (0x00668fa8), which a city has while its base's constructor or destructor runs, which the game's calls through objects' and list items' slot 0 reach with a flag their callers give, so its calls cannot be told apart to bound it below 1 (as unit_delete's)"
+
+["city_item_delete:s0"]
+lo = 0
+hi = 1
+why = "the scalar deleting destructor's flag, bit 0 to free it: nothing calls it directly; it is the city item vtable's slot 0 (0x0066dc70), which the game's calls through objects' and list items' slot 0 reach with a flag their callers give, so its calls cannot be told apart to bound it below 1 (as unit_delete's)"
+
+["unit_item_delete:s0"]
+lo = 0
+hi = 1
+why = "the scalar deleting destructor's flag, bit 0 to free it: nothing calls it directly; it is the unit item vtable's slot 0 (0x0066dce8), which the game's calls through objects' and list items' slot 0 reach with a flag their callers give, so its calls cannot be told apart to bound it below 1 (as unit_delete's)"
+
+["city_set_shields:s0"]
+lo = 1
+hi = 2147483647
+why = "its one caller, city_destroy_building's sale, passes the city's shields (0 or more) plus the sold improvement's shields, which it only passes when above 0 (0x004c1702..0x004c1713); neither is bounded above"

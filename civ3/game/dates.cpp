@@ -181,7 +181,7 @@ namespace civ3::date {
 // leaves eax the year.
 uint32_t construct(rc::Cpu& c, Date d) {
 	d.io().fourcc() = call_import(c, imports::mmioStringToFOURCCA, {globals::str_date, DataIO::mmio_toupper});
-	call_method(c, civ3_dataio_set_block, d.addr, {d.addr + 0x1c, d.addr + 0x6c, 4});
+	call_method(c, civ3_dataio_set_block, d.addr, {d.addr + Date::block_first, d.addr + Date::block_last, 4});
 	rc::wr8(c.mem, d.addr + 0x1c, 0);
 	d.unit() = field(c, globals::game_setup_time_unit);
 	d.month() = field(c, globals::game_setup_start_month) - 1;
@@ -219,7 +219,7 @@ CIV3_CDECL(date_format_current) {
 	civ3::method_at(c, depth, civ3_dataio_construct, d.addr);
 	d.io().vtable() = globals::date_vtable;
 	d.io().fourcc() = civ3::import_at(c, depth, civ3::imports::mmioStringToFOURCCA, {globals::str_date, civ3::DataIO::mmio_toupper});
-	civ3::method_at(c, depth, civ3_dataio_set_block, d.addr, {d.addr + 0x1c, d.addr + 0x6c, 4});
+	civ3::method_at(c, depth, civ3_dataio_set_block, d.addr, {d.addr + Date::block_first, d.addr + Date::block_last, 4});
 	const int32_t month = field(c, globals::game_setup_start_month), year = field(c, globals::game_setup_start_year);
 	d.unit() = field(c, globals::game_setup_time_unit);
 	rc::wr8(c.mem, d.addr + 0x1c, 0);
@@ -244,6 +244,52 @@ CIV3_CDECL(date_format_current) {
 
 // The game's date appended to temp_str.
 CIV3_CDECL(date_append_text) { return civ3::call(c, civ3_date_format_current, {globals::temp_str}); }
+
+// The DATE record's block (0x1c to 0x6f) set, and its size, write and read;
+// and its slot after DataIO's, a read in place that copies a fixed 0x50
+// bytes of the record's (the block is 0x54) without its size, and returns
+// the record's size with the header.
+namespace {
+void date_block(rc::Cpu& c, uint32_t self) {
+	civ3::call_method(c, civ3_dataio_set_block, self, {self + civ3::Date::block_first, self + civ3::Date::block_last, 4});
+}
+} // namespace
+
+CIV3_HAND_WRITTEN(dataio_record_size);
+CIV3_HAND_WRITTEN(dataio_write);
+CIV3_HAND_WRITTEN(dataio_read);
+CIV3_HAND_WRITTEN(dataio_fail);
+CIV3_THISCALL(date_record_size, 0) {
+	date_block(c, c.ecx);
+	return civ3::call_method(c, civ3_dataio_record_size, c.ecx);
+}
+
+CIV3_THISCALL(date_write, 1) {
+	const uint32_t self = c.ecx, bytes = A(0);
+	date_block(c, self);
+	return civ3::call_method(c, civ3_dataio_write, self, {bytes});
+}
+
+CIV3_THISCALL(date_read, 1) {
+	const uint32_t self = c.ecx, bytes = A(0);
+	date_block(c, self);
+	return civ3::call_method(c, civ3_dataio_read, self, {bytes});
+}
+
+CIV3_THISCALL(date_copy_record, 1) {
+	constexpr uint32_t copied = 0x50;
+	const civ3::DataIO io(c, c.ecx);
+	const uint32_t record = A(0);
+	if (io.size() <= 0 || !io.block_begin().get()) return 0;
+	if (io.fourcc() != rc::rd32(c.mem, record)) {
+		civ3::call_import(c, civ3::imports::OutputDebugStringA, {globals::str_fourcc_mismatch});
+		civ3::call_method(c, civ3_dataio_fail, io.addr, {0, civ3::DataIO::out_of_sync});
+		return 0;
+	}
+	uint32_t eax = 0, n = copied / 4, src = record + civ3::DataIO::header, dst = io.addr + civ3::Date::block_first;
+	rc::rep_movs<uint32_t>(c, c.mem, eax, n, src, dst);
+	return rc::rd32(c.mem, record + 4) + civ3::DataIO::header;
+}
 
 CIV3_ADAPTER(date_construct, civ3::date::construct);
 CIV3_ADAPTER(date_units_at_turn, civ3::date::units_at_turn);

@@ -32,7 +32,7 @@ fn zeros(cx: &mut Cx, size: i64) -> R<i64> {
     place_bytes(cx, &vec![0u8; size as usize])
 }
 
-fn id_list(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+fn id_list_words(cx: &mut Cx, edge: Option<usize>) -> R<Vec<i64>> {
     let item = table(cx, &[(0, "thiscall1")])?;
     let none = edge == Some(0) || (edge.is_none() && cx.rng.random() < 0.15);
     let (slots, capacity) = if none {
@@ -52,7 +52,12 @@ fn id_list(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     };
     let last = if capacity == 0 { M32 } else { capacity - 1 };
     let vtable = cx.rng.getrandbits(32);
-    place_bytes(cx, &words(&[vtable, slots, last, capacity, M32, capacity]))
+    Ok(vec![vtable, slots, last, capacity, M32, capacity])
+}
+
+fn id_list(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    let w = id_list_words(cx, edge)?;
+    place_bytes(cx, &words(&w))
 }
 
 /// A DataIO's header (dataio.h) at `at`: its vtable, its record's fourcc, and its block from `begin` to
@@ -172,10 +177,123 @@ fn arrays_player(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     Ok(p)
 }
 
+/// A FOURCC as mmioStringToFOURCC makes it of a record's name.
+fn fourcc(name: &[u8; 4]) -> i64 {
+    u32::from_le_bytes(*name) as i64
+}
+
+/// A city's plague (city.h's CityCtpg) as its constructor and the plague's turns leave it: set up, or
+/// infected since a year with some turns' losses.
+fn ctpg(cx: &mut Cx) -> R<i64> {
+    let at = zeros(cx, 0x30)?;
+    let vtable = cx.places["city_ctpg_vtable"];
+    data_io(cx, at, vtable, b"CTPG", 0, 0);
+    let infected = cx.rng.random() < 0.3;
+    let year = cx.rng.choice(&[1, -4000, -2000, 1000, 1850]);
+    let losses = if infected { cx.rng.randrange(0, 12) } else { 0 };
+    cx.st.write(at + 0x1C, &words(&[1, 0, year]));
+    cx.st.write(at + 0x28, &[infected as u8]);
+    cx.st.write(at + 0x2C, &d(losses));
+    Ok(at)
+}
+
+/// A city's buildings' record (city.h's CityBuildings): its count, the scenario's, and its entries, of
+/// none or of culture earned since a year by a civ.
+fn buildings(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    let at = zeros(cx, 0x24)?;
+    let vtable = cx.places["city_buildings_vtable"];
+    data_io(cx, at, vtable, b"BINF", 0x20, 0x20);
+    // The scenario's building count, as city_base_construct sizes them (0x004ac5f1), the install's 20 to 83.
+    let count = if edge == Some(0) { 20 } else { cx.rng.randrange(20, 84) };
+    let entries = building_entries(cx, count)?;
+    cx.st.write(at + 0x1C, &words(&[entries, count]));
+    Ok(at)
+}
+
+fn entry_words(cx: &mut Cx, count: i64) -> Vec<i64> {
+    let mut w = Vec::new();
+    for _ in 0..count {
+        if cx.rng.random() < 0.6 {
+            w.extend([0, M32, 0]);
+        } else {
+            w.extend([cx.rng.randrange(0, 400), cx.rng.randrange(1, 32), cx.rng.randrange(0, 2000)]);
+        }
+    }
+    w
+}
+
+fn building_entries(cx: &mut Cx, count: i64) -> R<i64> {
+    let w = entry_words(cx, count);
+    place_bytes(cx, &words(&w))
+}
+
+/// A DATE's DataIO as its set_block (0x1c to 0x6c) leaves it, or none set yet.
+fn date(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    let at = zeros(cx, 0x70)?;
+    let vtable = cx.places["date_vtable"];
+    if edge == Some(0) || cx.rng.random() < 0.15 {
+        data_io(cx, at, vtable, b"DATE", 0, 0);
+    } else {
+        data_io(cx, at, vtable, b"DATE", 0x1C, 0x6C);
+    }
+    Ok(at)
+}
+
+/// The records a read of the function's object takes, as a save holds them: the CTPG's two, the
+/// population's (two bytes before major 0x0b, the save's major set to match), the buildings' count
+/// and entries, a DATE's.
+fn records(cx: &mut Cx) -> R<Val> {
+    let f = cx.ctx.function.clone();
+    // A save's records, of the FOURCCs the game writes.
+    let tag = |name: &[u8; 4]| fourcc(name);
+    let mut w: Vec<i64> = Vec::new();
+    match f.as_str() {
+        "city_ctpg_read" => {
+            w.extend([tag(b"CTPG"), 4, 1, fourcc(b"CTPG"), 0x10, 0]);
+            let year = cx.rng.choice(&[1, -4000, 1000]);
+            w.extend([year, cx.rng.choice(&[0, 1]), cx.rng.randrange(0, 12)]);
+        }
+        "city_population_read" => {
+            let size = cx.rng.randrange(1, 21);
+            let specialists = cx.rng.randrange(0, size.min(17) + 1);
+            // A save's of major 0x0b on, or an older one's two bytes, by the save's major.
+            let major = cx.rng.choice(&[0x18, 0x16, 0xA, 0x8]);
+            cx.st.write32(cx.places["save_major"], major);
+            if major >= 0xB {
+                w.extend([tag(b"POPD"), 8, specialists, size]);
+            } else {
+                w.extend([tag(b"POPD"), 2, specialists | (size << 8)]);
+            }
+        }
+        "city_buildings_read" => {
+            let count = cx.rng.randrange(0, 25);
+            w.extend([tag(b"BINF"), 4, count]);
+            w.extend(entry_words(cx, count));
+        }
+        _ => {
+            w.extend([tag(b"DATE"), 0x54]);
+            let mut fields = vec![0i64; 0x15];
+            fields[0x10] = cx.rng.choice(&[0, 1, 2]);
+            fields[0x11] = cx.rng.randrange(0, 12);
+            fields[0x12] = cx.rng.randrange(0, 52);
+            fields[0x13] = cx.rng.choice(&[-4000, -2000, 1, 1000, 1850]);
+            w.extend(fields);
+        }
+    }
+    int(place_bytes(cx, &words(&w))?)
+}
+
 fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
     if k.base == "arrays-player" {
         hold_allocations(cx);
         return int(arrays_player(cx, edge)?);
+    }
+    if k.base == "end-records" {
+        return records(cx);
+    }
+    if k.base == "game-menu-key" {
+        // A key's character: the menus' letters in either case, and others.
+        return int(cx.rng.choice(&[0x43, 0x47, 0x4C, 0x4D, 0x4E, 0x50, 0x51, 0x52, 0x53, 0x5A, 0x63, 0x6C, 0x71, 0x7A, 0x41, 0x20, 0x31]));
     }
     if k.base != "end-object" {
         // Deleted only with 1: a deal's node by its list's calls (0x00441c76, 0x00441cb0, 0x00441dea, 0x00441e04,
@@ -225,6 +343,36 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
             place_bytes(cx, &words(&[vtable, n, next, 0]))?
         }
         "triple_node_delete" => block(cx, 0x18)?,
+        "dataio_delete" => block(cx, 0x1C)?,
+        // Their destructors are the tester's stubs: blocks of their sizes.
+        "campaign_screen_delete" | "game_menu_delete" => block(cx, 0x300)?,
+        "campaign_screen_part_delete" | "game_menu_part_delete" => block(cx, 0x300)? + 0x274,
+        "game_menu_key" => {
+            let at = block(cx, 0x26C0)?;
+            let screen = edge_or_choice(cx, edge, &[0, 7, 0, 7, 3]);
+            let flags = cx.rng.choice(&[0, 0x80, 0x81, 0x1]);
+            cx.st.write(at + 0x26B4, &words(&[screen, flags]));
+            let vtable = table(cx, &[(8, "thiscall0")])?;
+            cx.st.write(at, &d(vtable));
+            at
+        }
+        // The constructors' objects are unset memory, as `new` gives it; the citizens' art is a static.
+        "citizen_art_construct" | "citizen_art_destruct" | "citizen_art_delete" => zeros(cx, 0x69A4)?,
+        "game_menu_construct" => zeros(cx, 0x26C0)?,
+        "player_hash_destruct" | "player_hash_delete" => {
+            let at = block(cx, 0x1C)?;
+            let held = if edge == Some(0) || cx.rng.random() < 0.2 { 0 } else { block(cx, 8)? };
+            cx.st.write(at + 4, &d(held));
+            at
+        }
+        "espionage_destruct" | "espionage_delete" => block(cx, 0x3C)?,
+        "unit_item_delete" => block(cx, 0x1E0)? + 0x1C,
+        "city_ctpg_init" | "city_ctpg_read" | "city_ctpg_write" | "city_ctpg_record_size" => ctpg(cx)?,
+        "city_population_read" => population(cx)?,
+        "city_buildings_read" | "city_buildings_write" | "city_buildings_record_size" | "city_buildings_resize" => {
+            buildings(cx, edge)?
+        }
+        "date_copy_record" => date(cx, edge)?,
         _ => id_list(cx, edge)?,
     };
     int(v)
@@ -232,8 +380,10 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
 
 pub fn module() -> Module {
     let kinds = vec![
-        KindDecl::new("end-object", 2).guests(&[("thiscall1", None)]),
+        KindDecl::new("end-object", 2).guests(&[("thiscall1", None), ("thiscall0", None)]),
         KindDecl::new("end-flags", 2),
+        KindDecl::new("end-records", 1),
+        KindDecl::new("game-menu-key", 1),
         KindDecl::new("arrays-player", 2),
     ];
     common::module("object_ends", kinds, value)

@@ -15,11 +15,11 @@ CIV3_HAND_WRITTEN(dataio_write);
 CIV3_HAND_WRITTEN(dataio_read);
 CIV3_HAND_WRITTEN(dataio_record_size);
 CIV3_HAND_WRITTEN(dataio_set_block);
-CIV3_RECOMPILED(city_buildings_resize);
+CIV3_HAND_WRITTEN(city_buildings_resize);
 CIV3_HAND_WRITTEN(bitmap_init);
 CIV3_HAND_WRITTEN(date_construct);
 CIV3_HAND_WRITTEN(year_to_turn);
-CIV3_RECOMPILED(city_ctpg_init);
+CIV3_HAND_WRITTEN(city_ctpg_init);
 CIV3_RECOMPILED(animation_construct);
 CIV3_RECOMPILED(int_vector_resize);
 CIV3_RECOMPILED(int_vector_insert);
@@ -70,7 +70,7 @@ int32_t timer_size(const City& city) {
 constexpr DataIO::Block head_blocks[5] = {
 	{offsetof(City::Layout, id), offsetof(City::Layout, animation_id), 4},
 	{offsetof(City::Layout, unhappiness), offsetof(City::Layout, unknown_d8), 4},
-	{offsetof(City::Layout, unknown_f4), offsetof(City::Layout, unknown_f4), 0x24},
+	{offsetof(City::Layout, hud_icons), offsetof(City::Layout, hud_icons), 0x24},
 	{offsetof(City::Layout, culture_income), offsetof(City::Layout, rally_y), 4},
 	// The fifth's last field is the last three of `yields`.
 	{offsetof(City::Layout, name), offsetof(City::Layout, yields) + 0x24, 0xc},
@@ -531,3 +531,193 @@ CIV3_THISCALL(city_read, 1) {
 	return read;
 }
 CIV3_ADAPTER(city_size_level, civ3::cities::size_level);
+
+namespace {
+
+constexpr uint32_t entry_size = sizeof(civ3::BuildingEntry::Layout);
+
+// `rep movsd` then `rep movsb` of `bytes`, as the originals copy the
+// buildings' entries.
+void copy_bytes(Cpu& c, uint32_t dst, uint32_t src, uint32_t bytes) {
+	uint32_t eax = 0, n = bytes >> 2;
+	rc::rep_movs<uint32_t>(c, c.mem, eax, n, src, dst);
+	n = bytes & 3;
+	rc::rep_movs<uint8_t>(c, c.mem, eax, n, src, dst);
+}
+
+// The buildings' entries: `count` of them, each of no year, civ or culture.
+void new_entries(Cpu& c, const civ3::CityBuildings& b) {
+	const uint32_t count = static_cast<uint32_t>(b.count().get());
+	b.entries().set(civ3::direct<civ3::crt::operator_new>(c, count * entry_size).addr);
+	for (int32_t k = 0; k < b.count(); ++k) {
+		const civ3::BuildingEntry e = b.entries()[static_cast<uint32_t>(k)];
+		e.year() = 0;
+		e.civ() = -1;
+		e.culture() = 0;
+	}
+}
+
+// The CTPG's two blocks, its first field and the rest.
+void ctpg_block(Cpu& c, const civ3::CityCtpg& p, bool second) {
+	if (second) {
+		p.io().set_block(c, p.unknown_20().addr, p.losses().addr, 4);
+	} else {
+		p.io().set_block(c, p.unknown_1c().addr, p.unknown_1c().addr, 4);
+	}
+}
+
+// The CTPG's fields as its constructor and set-up leave them: the year a
+// DATE made on the frame (at `date`, `depth` above the calls) starts at, 1
+// for 0, none of the plague.
+void ctpg_reset(Cpu& c, uint32_t depth, const civ3::CityCtpg& p, uint32_t date) {
+	const civ3::Date d(c, date);
+	civ3::method_at(c, depth, civ3_dataio_construct, d.addr);
+	d.io().vtable() = civ3::globals::date_vtable;
+	civ3::method_at(c, depth, civ3_date_construct, d.addr);
+	civ3::method_at(c, depth, civ3_date_construct, d.addr);
+	p.unknown_20() = 0;
+	const int32_t year = d.year();
+	p.year() = year ? year : 1;
+	p.infected() = 0;
+	p.losses() = 0;
+	p.unknown_1c() = 1;
+	civ3::method_at(c, depth, civ3_dataio_destruct, d.addr);
+}
+
+} // namespace
+
+// The CTPG's constructor, its set-up (the FOURCC and fields, as the
+// constructor's), and its record's read, write and size: its two blocks in
+// turn. The DATE is at its place in the original's frame.
+CIV3_THISCALL(city_ctpg_construct, 0) {
+	constexpr uint32_t depth = 0x88, date = 0x7c;
+	const civ3::CityCtpg p(c, c.ecx);
+	civ3::method_at(c, depth, civ3_dataio_construct, p.addr);
+	p.io().vtable() = civ3::globals::city_ctpg_vtable;
+	p.io().fourcc() = civ3::import_at(c, depth, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_ctpg, DataIO::mmio_toupper});
+	ctpg_reset(c, depth, p, c.esp - date);
+	return p.addr;
+}
+
+CIV3_THISCALL(city_ctpg_init, 0) {
+	constexpr uint32_t depth = 0x84, date = 0x7c;
+	const civ3::CityCtpg p(c, c.ecx);
+	p.io().fourcc() = civ3::import_at(c, depth, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_ctpg, DataIO::mmio_toupper});
+	ctpg_reset(c, depth, p, c.esp - date);
+	return c.eax;
+}
+
+CIV3_THISCALL(city_ctpg_read, 1) {
+	const civ3::CityCtpg p(c, c.ecx);
+	const uint32_t bytes = A(0);
+	ctpg_block(c, p, false);
+	const uint32_t n = civ3::call_method(c, civ3_dataio_read, p.addr, {bytes});
+	ctpg_block(c, p, true);
+	return n + civ3::call_method(c, civ3_dataio_read, p.addr, {bytes + n});
+}
+
+CIV3_THISCALL(city_ctpg_write, 1) {
+	const civ3::CityCtpg p(c, c.ecx);
+	const uint32_t bytes = A(0);
+	ctpg_block(c, p, false);
+	const uint32_t n = civ3::call_method(c, civ3_dataio_write, p.addr, {bytes});
+	ctpg_block(c, p, true);
+	return n + civ3::call_method(c, civ3_dataio_write, p.addr, {bytes + n});
+}
+
+CIV3_THISCALL(city_ctpg_record_size, 0) {
+	const civ3::CityCtpg p(c, c.ecx);
+	ctpg_block(c, p, false);
+	const uint32_t n = civ3::call_method(c, civ3_dataio_record_size, p.addr);
+	ctpg_block(c, p, true);
+	return n + civ3::call_method(c, civ3_dataio_record_size, p.addr);
+}
+
+// The population's read: before major 0x0b its two counts as two bytes, in
+// a local of the original's frame; then the two dwords.
+CIV3_THISCALL(city_population_read, 1) {
+	constexpr uint32_t depth = 0xc, counts = 6;
+	constexpr int32_t first_major_with_dwords = 0xb;
+	const civ3::CityPopulation pop(c, c.ecx);
+	const uint32_t bytes = A(0);
+	if (civ3::Field<int32_t>(c.mem, civ3::globals::save_major) >= first_major_with_dwords) {
+		civ3::method_at(c, depth, civ3_dataio_set_block, pop.addr, {pop.specialists().addr, pop.size().addr, 4});
+		return civ3::method_at(c, depth, civ3_dataio_read, pop.addr, {bytes});
+	}
+	const uint32_t at = c.esp - counts;
+	civ3::method_at(c, depth, civ3_dataio_set_block, pop.addr, {at, at + 1, 1});
+	const uint32_t n = civ3::method_at(c, depth, civ3_dataio_read, pop.addr, {bytes});
+	pop.specialists() = rc::rd8(c.mem, at);
+	pop.size() = rc::rd8(c.mem, at + 1);
+	return n;
+}
+
+// The buildings' record: its count, then the entries as they are. A read of
+// another count makes the entries anew (each of none) before it copies
+// them; the size is the count's record's and the entries'.
+CIV3_THISCALL(city_buildings_read, 1) {
+	const civ3::CityBuildings b(c, c.ecx);
+	const uint32_t bytes = A(0);
+	const int32_t was = b.count();
+	const uint32_t n = civ3::call_method(c, civ3_dataio_read, b.addr, {bytes});
+	if (was != b.count()) {
+		if (const uint32_t old = b.entries().get()) {
+			civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(old));
+			b.entries().set(0);
+		}
+		if (b.count()) new_entries(c, b);
+	}
+	const uint32_t size = static_cast<uint32_t>(b.count().get()) * entry_size;
+	copy_bytes(c, b.entries().get(), bytes + n, size);
+	return n + static_cast<uint32_t>(b.count().get()) * entry_size;
+}
+
+CIV3_THISCALL(city_buildings_write, 1) {
+	const civ3::CityBuildings b(c, c.ecx);
+	const uint32_t bytes = A(0);
+	const uint32_t n = civ3::call_method(c, civ3_dataio_write, b.addr, {bytes});
+	if (!n) return 0;
+	copy_bytes(c, bytes + n, b.entries().get(), static_cast<uint32_t>(b.count().get()) * entry_size);
+	return n + static_cast<uint32_t>(b.count().get()) * entry_size;
+}
+
+CIV3_THISCALL(city_buildings_record_size, 0) {
+	const civ3::CityBuildings b(c, c.ecx);
+	const uint32_t n = civ3::call_method(c, civ3_dataio_record_size, b.addr);
+	return n + static_cast<uint32_t>(b.count().get()) * entry_size;
+}
+
+// The entries made anew for `count` buildings.
+CIV3_THISCALL(city_buildings_resize, 1) {
+	const civ3::CityBuildings b(c, c.ecx);
+	b.count() = static_cast<int32_t>(A(0));
+	if (const uint32_t old = b.entries().get()) {
+		civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(old));
+		b.entries().set(0);
+	}
+	if (b.count()) new_entries(c, b);
+	return c.eax;
+}
+
+// Its vtable's slots is_metropolis and is_city_or_larger: its size level
+// (size_level, inlined) at least 2, and at least 1. They leave ecx and edx
+// as the original's compares do.
+namespace {
+uint32_t level_at_least(Cpu& c, int32_t least) {
+	const City city(c, c.ecx);
+	const int32_t size = city.population().size();
+	const int32_t city_max = civ3::Field<int32_t>(c.mem, civ3::globals::scenario_city_level_max_size + 4);
+	int32_t level = 2;
+	if (size > city_max) {
+		c.ecx = static_cast<uint32_t>(city_max);
+	} else {
+		level = size > civ3::Field<int32_t>(c.mem, civ3::globals::scenario_city_level_max_size) ? 1 : 0;
+		c.ecx = static_cast<uint32_t>(level);
+	}
+	c.edx = level >= least ? 1 : 0;
+	return c.edx;
+}
+} // namespace
+
+CIV3_THISCALL(city_is_metropolis, 0) { return level_at_least(c, 2); }
+CIV3_THISCALL(city_is_city_or_larger, 0) { return level_at_least(c, 1); }

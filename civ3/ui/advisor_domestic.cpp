@@ -21,7 +21,7 @@ CIV3_HAND_WRITTEN(advisor_mouse_move);
 CIV3_HAND_WRITTEN(advisor_draw);
 CIV3_HAND_WRITTEN(advisors_hover_tabs);
 CIV3_HAND_WRITTEN(city_citizen_menu);
-CIV3_RECOMPILED(city_citizen_set_tip);
+CIV3_HAND_WRITTEN(citizen_set_tip);
 CIV3_HAND_WRITTEN(city_cycle_specialist_type);
 CIV3_HAND_WRITTEN(city_zoom_to);
 CIV3_RECOMPILED(civilopedia_open);
@@ -472,7 +472,7 @@ void domestic_advisor_mouse_move(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 		const uint32_t rect = tip_rect(c, self, x - 0x23, y);
 		call_method(c, civ3_window_invalidate, self.addr, {rect});
 		const uint32_t citizen = citizen_at(c, city, index);
-		call_method(c, civ3_city_citizen_set_tip, citizen);
+		call_method(c, civ3_citizen_set_tip, citizen);
 		call_method(c, civ3_window_show_tip, self.addr, {citizen + 0x22, rect});
 		set_field(c, self, tip_citizen_at, index);
 		if (call(c, civ3_feedback_on) && static_cast<uint8_t>(call_method(c, civ3_city_can_draft, city, {citizen_at(c, city, index)})))

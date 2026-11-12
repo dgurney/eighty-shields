@@ -112,6 +112,7 @@ pub const TYPE_SHIELD_COST: i64 = 0x54;
 pub const TYPE_REQUIRED_TECH: i64 = 0x74;
 pub const TYPE_AVAILABLE_TO: i64 = 0x90;
 pub const TYPE_BASE_TYPE: i64 = 0xA0;
+pub const TYPE_UPGRADE_TO: i64 = 0x78;
 pub const TYPE_MOVEMENT: i64 = 0x70;
 pub const RULES_CITIES_PER_ARMY: i64 = 0x3CDC + 0x78;
 pub const RULES_BATTLE_UNIT: i64 = 0x3CDC + 0xA8;
@@ -267,6 +268,7 @@ pub const CIV_COPYING: &[&str] = &["trader-screen", "phase-player"];
 
 pub const FIRST: &[&str] = &[
     "turn-city",
+    "turn-city-item",
     "metropolis-city",
     "turn-city-improvement",
     "turn-city-unit",
@@ -1254,6 +1256,54 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             if matches!(cx.ctx.function.as_str(), "city_unit_experience" | "city_produce_units") {
                 unit_buildings(cx, city)?;
             }
+            if matches!(cx.ctx.function.as_str(), "city_base_destruct" | "city_base_delete" | "city_destruct" | "city_delete") {
+                citizen_items_deletable(cx, city)?;
+            }
+            if matches!(cx.ctx.function.as_str(), "city_has_hud_icon" | "city_draw_hud_icon") {
+                // Each player's espionages' slot 0x14 (player.h's Espionage::can_act), a callback.
+                let entry = cx.guests["thiscall0"].entry();
+                let words: Vec<i64> = (0..6).map(|i| if i == 5 { entry } else { 0 }).collect();
+                let vtable = place(cx, &le_words(words))?;
+                for k in 0..32 {
+                    for e in 0..2 {
+                        cx.st.write32(cx.places["players"] + cq::PLAYER_SIZE * k + 0x1848 + 0x3C * e, vtable);
+                    }
+                    // Its embassies and spies with each other player, as the screen's player's are read.
+                    for global in ["players_embassy", "players_spy"] {
+                        if let Some(&g) = cx.places.get(global) {
+                            let bytes = choice_bytes(cx.rng, 1, &[0, 0, 1], 32);
+                            cx.st.write(g + cq::PLAYER_SIZE * k, &bytes);
+                        }
+                    }
+                }
+                // Now and then the city has an intelligence agency: a small wonder of allows_spy_missions
+                // (0x80) of no government that its owner's small wonders' cities place in it.
+                let q = query(cx.ctx).clone();
+                if q.n > 0 && cx.rng.random() < 0.5 {
+                    let b = cx.rng.randrange_to(q.n);
+                    let at = q.buildings_at + cq::BUILDING_SIZE * b;
+                    cx.st.write32(at + cq::BUILDING_SMALL_WONDER_FLAGS, 0x80);
+                    cx.st.write32(at + cq::BUILDING_CHARACTERISTICS, 8);
+                    cx.st.write32(at + cq::BUILDING_REQUIRED_GOVERNMENT, M32);
+                    let ids = read32(cx.st, cx.places["players"] + cq::PLAYER_SIZE * q.owner + PLAYER_FIELD_SMALL_WONDER_CITIES.0);
+                    let id = read32(cx.st, city + cq::CITY_ID);
+                    cx.st.write32(ids + 4 * b, id);
+                }
+            }
+            if cx.ctx.function == "city_upgrade_type" {
+                // The PRTO records' upgrades (to a later type or none) and base types (of an earlier type or
+                // none), as the scenarios chain them.
+                let q = query(cx.ctx).clone();
+                if q.types_at != 0 {
+                    for i in 0..q.types {
+                        let at = q.types_at + cq::TYPE_SIZE * i;
+                        let up = if i + 1 < q.types && cx.rng.random() < 0.6 { cx.rng.randrange(i + 1, q.types) } else { M32 };
+                        cx.st.write32(at + TYPE_UPGRADE_TO, up);
+                        let base = if i > 0 && cx.rng.random() < 0.3 { cx.rng.randrange_to(i) } else { M32 };
+                        cx.st.write32(at + TYPE_BASE_TYPE, base);
+                    }
+                }
+            }
             if matches!(cx.ctx.function.as_str(), "city_can_draft" | "city_draft") {
                 // Its best draftable unit type (city.h's best_defender with `draftable`), or none, and the
                 // citizens it drafted, which the draft holds below the government's limit.
@@ -2124,6 +2174,22 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
                 _ => int(cx.rng.choice(&items) - CITIZEN_ITEM),
             }
         }
+        "turn-city-item" => {
+            // A city's list item (0x1c into it), which the city list's slot 0 is called on.
+            let city = make_world(cx, edge, true)?;
+            citizen_items_deletable(cx, city)?;
+            int(city + 0x1C)
+        }
+        "turn-unit-type" => {
+            // A unit type of the world's, as city_upgrade_type's callers pass a unit's or the city's order's.
+            let q = cx.ctx.get::<CityQuery>().expect("a turn-unit-type argument needs a turn-city before it");
+            let types = q.types.max(1);
+            int(match edge {
+                Some(0) => 0,
+                Some(_) => types - 1,
+                None => cx.rng.randrange_to(types),
+            })
+        }
         "turn-draftee" => {
             // What city_can_draft's callers pass: none (the city screen's button, the AI), or a citizen of the
             // city that the city screen's citizens and the domestic advisor ask of.
@@ -2289,6 +2355,32 @@ fn war_world(cx: &mut Cx) {
 /// Its buildings that make units veterans (BLDG flags' bits 1, 17 and 18, for land, sea and air) and that
 /// make units (bit 30, of a PRTO record or none, every 1 to 5 turns, with the GOOD records they need or none),
 /// and its timers toward their units (city.h's `timers`, a vector of one per building), as a game's.
+/// What the city's destructor ends of it beyond the turn's world: its citizens' list items' slot 0
+/// (their deleting destructor, which it calls with 1 for each slot up to the list's capacity) a
+/// callback, as the citizen's own is tested apart; and every city's timers' storage, of one per
+/// building, as city_base_construct sizes it.
+fn citizen_items_deletable(cx: &mut Cx, city: i64) -> R<()> {
+    let q = query(cx.ctx).clone();
+    for k in &q.cities {
+        let at = place(cx, &vec![0u8; (4 * q.n.max(1)) as usize])?;
+        cx.st.write(k + CITY_TIMERS, &le_words([at, at + 4 * q.n.max(1), at + 4 * q.n.max(1)]));
+    }
+    let entry = cx.guests["thiscall1"].entry();
+    let vtable = place(cx, &le_words([entry]))?;
+    let slots = read32(cx.st, city + CITY_CITIZENS + 4);
+    let capacity = read32(cx.st, city + CITY_CITIZENS + 0x14);
+    if slots == 0 {
+        return Ok(());
+    }
+    for i in 0..capacity {
+        let item = read32(cx.st, slots + 8 * i + 4);
+        if item != 0 {
+            cx.st.write32(item, vtable);
+        }
+    }
+    Ok(())
+}
+
 fn unit_buildings(cx: &mut Cx, city: i64) -> R<()> {
     let q = query(cx.ctx).clone();
     for b in 0..q.n {
@@ -2521,6 +2613,8 @@ pub fn module() -> Module {
             plain("turn-order-id", ORDER_EDGES),
             plain("turn-order", 2),
             plain("turn-draftee", 2),
+            plain("turn-unit-type", 2),
+            turn("turn-city-item"),
             phase("phase-player", PHASE_EDGES),
             phase("phase-id", PHASE_EDGES),
             plain("phase-government", GOVERNMENT_EDGES),

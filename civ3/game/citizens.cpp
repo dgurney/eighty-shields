@@ -1,6 +1,7 @@
 // A city's citizens (civ3/include/civ3/game/city.h): whether one is a
 // specialist, and the city's counts of them by what they are.
 
+#include "civ3/game/biq/citizen.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/culture.h"
 #include "civ3/game/biq/government.h"
@@ -14,6 +15,9 @@
 
 CIV3_RECOMPILED(race_player);
 CIV3_HAND_WRITTEN(culture_opinion);
+CIV3_HAND_WRITTEN(player_civ_formal_name);
+CIV3_HAND_WRITTEN(process_text_snippet);
+CIV3_HAND_WRITTEN(text_param_string);
 
 namespace {
 
@@ -120,6 +124,23 @@ bool assimilate(rc::Cpu& c, Citizen z) {
 	return true;
 }
 
+// Its tip: its CTZN record's name and its nation's formal name in the
+// citizens' art's template of its mood, or of a specialist's for one of
+// another kind than the default citizen.
+void set_tip(rc::Cpu& c, Citizen z) {
+	constexpr uint32_t templates_at = 4, template_size = 0x104;
+	constexpr int32_t specialist_template = 4;
+	constexpr uint32_t none = 0xFFFFFFFFu;
+	rc::wr8(c.mem, z.tip().addr, 0);
+	const auto ctzn = civ3::Ptr<civ3::biq::Citizen>(c.mem, civ3::globals::scenario_citizens)[u32(z.worker_type())];
+	civ3::call(c, civ3_text_param_string, {0, ctzn.name().addr, none, none});
+	const uint32_t q = u32(nation(c, z));
+	const uint32_t formal = civ3::call_method(c, civ3_player_civ_formal_name, civ3::player(c, q).addr);
+	civ3::call(c, civ3_text_param_string, {1, formal, none, none});
+	const int32_t k = z.worker_type() != the_scenario(c).default_citizen() ? specialist_template : z.mood().get();
+	civ3::call(c, civ3_process_text_snippet, {civ3::globals::citizen_art + templates_at + u32(k) * template_size, z.tip().addr});
+}
+
 } // namespace civ3::citizens
 
 namespace civ3::cities {
@@ -155,6 +176,7 @@ int32_t idle_workers(rc::Cpu& c, City city) {
 } // namespace civ3::cities
 
 CIV3_ADAPTER(citizen_update_resistance, civ3::citizens::update_resistance);
+CIV3_ADAPTER(citizen_set_tip, civ3::citizens::set_tip);
 CIV3_ADAPTER(citizen_assimilate, civ3::citizens::assimilate);
 CIV3_ADAPTER(citizen_is_specialist, civ3::citizens::is_specialist);
 CIV3_ADAPTER(city_resisting_citizens, civ3::cities::resisting_citizens);

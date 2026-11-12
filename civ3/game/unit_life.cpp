@@ -37,7 +37,7 @@ CIV3_RECOMPILED(unit_animation_release);
 CIV3_RECOMPILED(game_preferences_for);
 CIV3_HAND_WRITTEN(city_can_take_outside_shields);
 CIV3_HAND_WRITTEN(city_order_cost);
-CIV3_RECOMPILED(city_upgrade_type);
+CIV3_HAND_WRITTEN(city_upgrade_type);
 CIV3_RECOMPILED(city_requires_improvement_to_grow);
 CIV3_RECOMPILED(city_add_population);
 CIV3_HAND_WRITTEN(city_count_improvements_with_flag);

@@ -51,7 +51,7 @@ CIV3_RECOMPILED(demographics_construct);
 CIV3_RECOMPILED(era_splash_construct);
 CIV3_RECOMPILED(espionage_screen_construct);
 CIV3_RECOMPILED(foreign_advice_construct);
-CIV3_RECOMPILED(game_menu_construct);
+CIV3_HAND_WRITTEN(game_menu_construct);
 CIV3_RECOMPILED(info_screen_f7_construct);
 CIV3_RECOMPILED(main_screen_construct);
 CIV3_RECOMPILED(menu_unit_items_construct);

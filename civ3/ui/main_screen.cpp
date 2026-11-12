@@ -109,8 +109,8 @@ CIV3_RECOMPILED(mp_send_join);
 CIV3_RECOMPILED(mp_send_air_action);
 CIV3_RECOMPILED(mp_send_create_unit);
 CIV3_RECOMPILED(mp_send_city_rally);
-CIV3_RECOMPILED(mp_send_city_mode_21);
-CIV3_RECOMPILED(city_mode_21);
+CIV3_RECOMPILED(mp_send_landmass_rally);
+CIV3_HAND_WRITTEN(city_set_landmass_rally);
 CIV3_RECOMPILED(unit_bombard_tile);
 CIV3_HAND_WRITTEN(unit_teleport_by);
 CIV3_RECOMPILED(main_screen_unit_target);
@@ -714,8 +714,8 @@ void main_screen_perform_action(rc::Cpu& c, MainScreen self, int32_t mode, int32
 		break;
 	case 21: {
 		const uint32_t at = city();
-		if (multiplayer()) method_at(c, 0, civ3_mp_send_city_mode_21, mp, {rc::rd32(c.mem, at + 0x20), u32(x), u32(y)});
-		else method_at(c, 0, civ3_city_mode_21, at, {u32(x), u32(y)});
+		if (multiplayer()) method_at(c, 0, civ3_mp_send_landmass_rally, mp, {rc::rd32(c.mem, at + 0x20), u32(x), u32(y)});
+		else method_at(c, 0, civ3_city_set_landmass_rally, at, {u32(x), u32(y)});
 		break;
 	}
 	default:
@@ -1063,7 +1063,7 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 				city.rally_y() = -1;
 			}
 			break;
-		case 17: method_at(c, depth, civ3_city_mode_21, city.addr, {none, none}); break;
+		case 17: method_at(c, depth, civ3_city_set_landmass_rally, city.addr, {none, none}); break;
 		case 18: {
 			const uint32_t name = city.name().addr;
 			ui::construct_game_popup(c, depth, GamePopup(c, abandon_popup));

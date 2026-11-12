@@ -34,7 +34,7 @@ fn game_stubs_2_0(t: &mut Tables) {
         t.game(name, g(0, l(&["mov eax, ecx", "ret"])).this().game());
     }
     for name in ["history_book_destruct", "campaign_screen_destruct", "campaign_record_destruct", "credits_destruct",
-                 "espionage_screen_destruct"] {
+                 "espionage_screen_destruct", "game_menu_destruct"] {
         t.game(name, g(0, rl(&["ret"])).this().game());
     }
     // And what a new tech calls of the screens: the civilopedia's entry, the

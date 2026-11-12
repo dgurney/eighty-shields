@@ -32,6 +32,7 @@ CIV3_HAND_WRITTEN(player_count_resource_offers);
 CIV3_RECOMPILED(player_in_science_age);
 CIV3_HAND_WRITTEN(player_is_enemy_unit);
 CIV3_HAND_WRITTEN(player_can_build_unit);
+CIV3_HAND_WRITTEN(sprite_draw);
 CIV3_HAND_WRITTEN(player_can_build_improvement);
 CIV3_HAND_WRITTEN(player_improvement_is_plain);
 CIV3_HAND_WRITTEN(city_resisting_citizens);
@@ -47,6 +48,7 @@ namespace {
 
 using civ3::Bitmap;
 using civ3::City;
+using civ3::Espionage;
 using civ3::IdList;
 using civ3::Map;
 using civ3::Player;
@@ -518,6 +520,108 @@ int32_t naval_bombard_building(rc::Cpu& c, City city, gaddr<uint8_t> none_destro
 	}
 }
 
+// A land bombard's, in a town only: the improvement of the most
+// bombard_defence, of any (one of none beats the -1 it starts from). Where
+// it was asked whether one was destroyed and the first walk finds none, a
+// second takes in the improvements it gets everywhere: one found there is
+// not destroyed, the flag set.
+int32_t bombard_building(rc::Cpu& c, City city, gaddr<uint8_t> none_destroyed) {
+	if (none_destroyed.addr) rc::wr8(c.mem, none_destroyed.addr, 0);
+	int32_t best = -1, chosen = -1;
+	for (int32_t pass = 0;; ++pass) {
+		const int32_t size = city.population().size();
+		if (size <= Field<int32_t>(c.mem, globals::scenario_city_level_max_size + 4) &&
+		    size <= Field<int32_t>(c.mem, globals::scenario_city_level_max_size)) {
+			each_working(c, city, pass != 0, [&](int32_t k, const Building& b) {
+				if (b.bombard_defence() > best) {
+					best = b.bombard_defence();
+					chosen = k;
+				}
+				return false;
+			});
+		}
+		if (best != -1) {
+			if (pass == 0) {
+				direct<add_or_remove_improvement>(c, city, chosen, 0u, 0u);
+			} else if (none_destroyed.addr) {
+				rc::wr8(c.mem, none_destroyed.addr, 1);
+			}
+			return chosen;
+		}
+		if (!none_destroyed.addr || pass == 1) return chosen;
+	}
+}
+
+// The type that one of `type` upgrades to in the city: the first along its
+// upgrade_to chain that the city can build, or -1; of that one's base type
+// (or itself), the type of the same AI strategies as `type`'s, the base
+// type itself among them, or the base type where none has them.
+int32_t upgrade_type(rc::Cpu& c, City city, int32_t type) {
+	const auto unit_type = [&](int32_t t) { return Ptr<biq::UnitType>(c.mem, globals::scenario_unit_types)[u32(t)]; };
+	int32_t to = unit_type(type).upgrade_to();
+	while (to != -1 && !direct<can_build_unit>(c, city, to, true, 0, true)) to = unit_type(to).upgrade_to();
+	if (to == -1) return to;
+	if (unit_type(to).base_type() != -1) to = unit_type(to).base_type();
+	const int32_t count = Field<int32_t>(c.mem, globals::scenario_unit_type_count);
+	for (int32_t t = 0; t < count; ++t) {
+		if (t != to && unit_type(t).base_type() != to) continue;
+		if (unit_type(type).ai_strategies() == unit_type(t).ai_strategies()) return t;
+	}
+	return to;
+}
+
+// Whether the city shows an icon on the HUD: for the screen's player, an
+// intelligence agency (a small wonder of allows_spy_missions) whose
+// espionage of kind 2 can act; else being its owner's capital.
+bool has_hud_icon(rc::Cpu& c, City city) {
+	const Player owner = player(c, city.owner());
+	if (int32_t{city.owner()} == Field<int32_t>(c.mem, globals::screen_player)) {
+		if (direct<players::count_wonders_with_small_flag>(c, owner, biq::Building::allows_spy_missions, city) > 0 &&
+		    static_cast<uint8_t>(call_virtual(c, owner.espionage()[1].addr, Espionage::can_act)))
+			return true;
+	}
+	return city.id() == Field<int32_t>(c.mem, globals::players_capital + u32(city.owner()) * player_size);
+}
+
+// The city's HUD icons, drawn on `surface` at (x, y), each kept with where
+// it is: for the screen's player's city its intelligence agency's (as
+// has_hud_icon's), and for its capital the capital's and, where its
+// espionage of kind 1 can act, the embassy's; for another's capital, the
+// spy's where the screen's player has one there, the capital's, and the
+// embassy's where it has one and is at peace with the owner.
+void draw_hud_icon(rc::Cpu& c, City city, uint32_t surface, int32_t x, int32_t y) {
+	constexpr int32_t spy_icon = 0, capital_icon = 1, embassy_icon = 2;
+	constexpr uint32_t sprite_size = 0x2c;
+	for (uint32_t k = 0; k < 9; ++k) city.hud_icons()[k] = -1;
+	city.hud_drawn() = 0;
+	int32_t icons[3];
+	int32_t n = 0;
+	const int32_t owner = city.owner(), screen = Field<int32_t>(c.mem, globals::screen_player);
+	const Player p = player(c, u32(owner));
+	const auto capital = [&] { return city.id() == Field<int32_t>(c.mem, globals::players_capital + u32(owner) * player_size); };
+	const auto mine_of = [&](uint32_t global) { return rc::rd8(c.mem, global + u32(screen) * player_size + u32(owner)) != 0; };
+	if (owner == screen) {
+		if (direct<players::count_wonders_with_small_flag>(c, p, biq::Building::allows_spy_missions, city) > 0 &&
+		    static_cast<uint8_t>(call_virtual(c, p.espionage()[1].addr, Espionage::can_act)))
+			icons[n++] = spy_icon;
+		if (capital()) {
+			icons[n++] = capital_icon;
+			if (static_cast<uint8_t>(call_virtual(c, p.espionage()[0].addr, Espionage::can_act))) icons[n++] = embassy_icon;
+		}
+	} else if (capital()) {
+		if (mine_of(globals::players_spy)) icons[n++] = spy_icon;
+		icons[n++] = capital_icon;
+		if (mine_of(globals::players_embassy) && !mine_of(globals::players_at_war)) icons[n++] = embassy_icon;
+	}
+	for (int32_t i = 0; i < n; ++i) {
+		call_method(c, civ3_sprite_draw, globals::city_icon_sprites + u32(icons[i]) * sprite_size, {surface, u32(x), u32(y), 0});
+		city.hud_icons()[u32(3 * i)] = icons[i];
+		city.hud_icons()[u32(3 * i + 1)] = x;
+		city.hud_icons()[u32(3 * i + 2)] = y;
+		city.hud_drawn() = 1;
+	}
+}
+
 int32_t count_improvements_with_flag(rc::Cpu& c, City city, uint32_t flag) { return count_with(c, city, flag); }
 
 bool has_improvements(rc::Cpu& c, City city) {
@@ -758,6 +862,10 @@ CIV3_ADAPTER(city_stops_stealth_attack, civ3::cities::stops_stealth_attack);
 CIV3_ADAPTER(city_can_teleport, civ3::cities::can_teleport);
 CIV3_ADAPTER(city_count_teleport, civ3::cities::count_teleport);
 CIV3_ADAPTER(city_naval_bombard_building, civ3::cities::naval_bombard_building);
+CIV3_ADAPTER(city_bombard_building, civ3::cities::bombard_building);
+CIV3_ADAPTER(city_upgrade_type, civ3::cities::upgrade_type);
+CIV3_ADAPTER(city_has_hud_icon, civ3::cities::has_hud_icon);
+CIV3_ADAPTER(city_draw_hud_icon, civ3::cities::draw_hud_icon);
 CIV3_ADAPTER(building_defence_bonus_at, civ3::map::building_defence_bonus_at);
 CIV3_ADAPTER(city_count_improvements_with_flag, civ3::cities::count_improvements_with_flag);
 CIV3_ADAPTER(city_has_improvements, civ3::cities::has_improvements);
