@@ -1333,6 +1333,9 @@ str_landconquer = { address = 0x00684d00, size = 12 }
 str_notamphib = { address = 0x00684cf4, size = 10 }
 str_noncombatant = { address = 0x00684ce4, size = 13 }
 str_blitzlimit = { address = 0x00684cd8, size = 11 }
+# The quit's and the mobilization's popups (main_screen_cancel, main_screen_m_key).
+str_reallyquit = { address = 0x00729490, size = 11 }
+str_changemobilization = { address = 0x00729474, size = 19 }
 str_confirm_abandon_city = { address = 0x00729560, size = 21 }
 str_mp_abandon_city_timer = { address = 0x00729548, size = 22 }
 aerial_view = { address = 0x0073e090 }
@@ -6312,7 +6315,10 @@ level = "readable"
 
 [main_screen_cancel]
 address = 0x004dfe30
-recompiled = true
+args = ["ecx=main-screen"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", quit_game = "only-of:0", map_music = "object:thiscall0@0x20" }
+returns = "none"
+level = "native"
 
 [units_control_toggle]
 address = 0x0047a880
@@ -6649,7 +6655,10 @@ recompiled = true
 
 [main_screen_m_key]
 address = 0x004ded80
-recompiled = true
+args = ["ecx=main-screen-keys"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", quit_game = "only-of:0", map_music = "object:thiscall0@0x20" }
+returns = "none"
+level = "native"
 
 [main_screen_n_key]
 address = 0x004ec5a0
@@ -6919,7 +6928,10 @@ level = "native"
 
 [main_screen_group_move]
 address = 0x004ed2d0
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor", "one-of:0,1"]
+globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", zoom_city = "one-of:0xffffffff,0,1" }
+returns = "al"
+level = "native"
 
 [main_gui_command_at]
 address = 0x00550930
@@ -6953,13 +6965,21 @@ args = []
 globals = { jgl = "object:engine_pump@0x124,engine_pump@0x128,engine_pump@0x12c,engine_pump@0x130,engine_pump@0x134,engine_pump@0x13c,engine_pump@0x148,engine_pump@0x14c,engine_pump@0x150", engine_pump_mask = "only-of:0", hovered_window = "window-pump-hover-primary", hovered_window2 = "window-pump-hover-secondary" }
 level = "readable"
 
+# The next city of the player's (, . < >): its callers pass 0 or 1 for each.
 [main_screen_zoom_key]
 address = 0x004e2400
-recompiled = true
+args = ["ecx=main-screen-keys", "one-of:0,1", "one-of:0,1"]
+globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", zoom_city = "one-of:0xffffffff,0,1" }
+returns = "none"
+level = "native"
 
+# The next unit of the player's ([ ] { }): its callers pass 0 or 1 for each.
 [main_screen_bracket_key]
 address = 0x004e25b0
-recompiled = true
+args = ["ecx=main-screen-keys", "one-of:0,1", "one-of:0,1"]
+globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", zoom_city = "one-of:0xffffffff,0,1" }
+returns = "none"
+level = "native"
 
 [main_screen_show_tile]
 address = 0x004df6b0
@@ -8244,6 +8264,11 @@ recompiled = true
 
 [mp_send_rebase]
 address = 0x00476110
+recompiled = true
+
+# The network game's message of a player's mobilization (#234's).
+[mp_send_mobilization]
+address = 0x00473450
 recompiled = true
 
 [mp_send_interception]

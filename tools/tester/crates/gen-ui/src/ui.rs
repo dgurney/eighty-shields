@@ -22,6 +22,7 @@ use civ3_gen_stubs::consts::{POPUP_FORM, SPAWNED_UNIT};
 use civ3_gen_stubs::marks::interface_art::{RESOLVE_MAGIC, RESOLVE_MARK, RESOLVE_NAME, RESOLVE_PATH};
 use civ3_gen_stubs::marks::ui::{TEXT_BUFFER_MAGIC, TEXT_BUFFER_MARK};
 use civ3_gen_stubs::marks::unit_move::HUT_CITY;
+use civ3_gen_stubs::marks::city_turn::NEAREST_CITY;
 use civ3_gen_units::city_queries::CityQuery;
 use civ3_gen_units::player_queries as pq;
 use civ3_gen_units::unit_queries::{Query, UnitRules, FULL_UNIT_SIZE, TYPE_BOMBARD_STRENGTH, UNIT_OWNER, UNIT_TYPE};
@@ -1072,6 +1073,13 @@ fn main_screen_keys(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         let (p, t, e) = (cx.rng.randrange_to(4), cx.rng.randrange_to(n), cx.rng.randrange_to(4));
         cx.st.write(a + 0x4EA0, &words(&[p, t, e]));
     }
+    // The cities' keys go round the list from the nearest city, which find_nearest_city's stub gives
+    // (marks::city_turn::NEAREST_CITY): the world's cities whole with their places and states, and one of them.
+    if cx.ctx.function == "main_screen_zoom_key" {
+        let cities = whole_cities(cx)?;
+        let nearest = if cities.is_empty() { 0 } else { cx.rng.choice_ref(&cities).0 };
+        cx.st.write(NEAREST_CITY, &d(nearest));
+    }
     // A fortification in a network game queues its animation for the others (animation_queue.cpp).
     if cx.ctx.function == "main_screen_fortify" {
         civ3_gen_moves::bombard::queue(cx, None, false);
@@ -1087,7 +1095,7 @@ fn found_city(cx: &mut Cx, unit: i64) -> R<()> {
     let mut typed: Vec<u8> = match cx.rng.randrange_to(5) {
         0 => b"".to_vec(),
         1 => b"  ".to_vec(),
-        2 if !names.is_empty() => cx.rng.choice_ref(&names).clone(),
+        2 if !names.is_empty() => cx.rng.choice_ref(&names).1.clone(),
         _ => b"New Town".to_vec(),
     };
     typed.push(0);
@@ -1174,7 +1182,7 @@ fn main_screen_menu(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
 /// The world's cities are records of the few fields the units' queries read
 /// (player_queries::CITY_SIZE); the menus of a city's tile and the founding of a city read more: each city
 /// whole, its owner kept, with its name. Their names.
-fn whole_cities(cx: &mut Cx) -> R<Vec<Vec<u8>>> {
+fn whole_cities(cx: &mut Cx) -> R<Vec<(i64, Vec<u8>)>> {
     let mem = snapshot(cx);
     let mut names = Vec::new();
     // The menu of a city's tile reads its rally point too (city.h, 0x1d8 and 0x1dc), which it offers to
@@ -1199,7 +1207,7 @@ fn whole_cities(cx: &mut Cx) -> R<Vec<Vec<u8>>> {
         let mood = cx.rng.choice(&[0, 0, 0, 1, 2]);
         city.put(0x30, &d(mood | cx.rng.choice(&[0, 0, 0x100, 0x10000])));
         city.put(0x1E0, &ljust(format!("City {k}").as_bytes(), 24));
-        names.push(format!("City {k}").into_bytes());
+        let named = format!("City {k}").into_bytes();
         let at = if cx.rng.random() < 0.6 {
             [-1, -1]
         } else {
@@ -1210,6 +1218,7 @@ fn whole_cities(cx: &mut Cx) -> R<Vec<Vec<u8>>> {
         let c = place(cx, CITY_SIZE as i64)?;
         cx.st.write_sparse(c, &city);
         cx.st.write(slots + 8 * k + 4, &d(c + pq::CITY_ITEM));
+        names.push((c, named));
     }
     Ok(names)
 }

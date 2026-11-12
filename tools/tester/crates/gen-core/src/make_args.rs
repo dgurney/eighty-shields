@@ -111,6 +111,10 @@ pub const COMMAND_WORLDS: &[&str] = &[
     "main_screen_redraw_explored_tile",
     "main_screen_end_mode",
     "main_screen_wheel",
+    "main_screen_zoom_key",
+    "main_screen_bracket_key",
+    "main_screen_group_move",
+    "main_screen_m_key",
 ];
 // The search path's folders as the game sets them at its start, where a state
 // leaves them unwritten: no scenario's folder, the expansion's folder, which is

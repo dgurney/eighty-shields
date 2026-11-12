@@ -499,6 +499,7 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x00469780, "mp_slot_of_player", 1, true),
     (0x0049bcf0, "voice_transmit_stop", 0, false),
     (0x0049bda0, "voice_transmit_start", 0, false),
+    (0x00473450, "mp_send_mobilization", 2, true),
     (0x006088b0, "window_route_key", 2, true),
     (0x00469880, "mp_pump", 0, true),
     (0x004726a0, "mp_send_audience", 2, true),

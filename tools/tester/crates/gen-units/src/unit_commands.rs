@@ -426,7 +426,9 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
     let at = place(cx, &le_words(known))?;
     cx.st.write32(game + GAME_KNOWN, at);
     // The techs' and the jobs' records as far as the code reads them (their flags and techs), the rest other objects'.
-    let flags: Vec<i64> = (0..TECHS).map(|_| uq::few(cx.rng, &[1, 7, 20], 0.3)).collect();
+    // The M key asks for a known tech of flag 0x20, mobilization's (bit 5), which a TECH record's reader reads.
+    let bits: &[i64] = if cx.ctx.function == "main_screen_m_key" { &[1, 5, 7, 20] } else { &[1, 7, 20] };
+    let flags: Vec<i64> = (0..TECHS).map(|_| uq::few(cx.rng, bits, 0.3)).collect();
     let at = uq::place_strided(cx, &flags, TECH_SIZE, TECH_FLAGS, "scenario.techs[]")?;
     uq::scenario_array(cx, "techs", at - TECH_FLAGS, TECHS);
     let job_techs: Vec<i64> = (0..JOBS).map(|_| if cx.rng.random() < 0.3 { M32 } else { cx.rng.randrange_to(TECHS + 1) }).collect();

@@ -733,6 +733,19 @@ void right_click_menu_drag(rc::Cpu& c, uint32_t self, int32_t delta, int32_t unu
 void unused_game_popup_a_destroy(rc::Cpu& c);
 void unused_game_popup_b_destroy(rc::Cpu& c);
 
+// The keys that cycle and the like (civ3/ui/main_screen_cycle_keys.cpp): the
+// next (or with `back` the previous) of the screen player's cities, any or
+// (filter 1) in disorder, from the one the key went to last or the nearest
+// to the middle of the screen, the map centred on it; the next of the
+// player's units that can move, any or (filter 1) of the selected one's
+// type, selected; the group's move of `u` (with Ctrl, `ctrl`: J or X), its
+// command's result; the quit's popup (Esc), and the mobilization's (M).
+void main_screen_zoom_key(rc::Cpu& c, MainScreen self, uint32_t back, int32_t filter);
+void main_screen_bracket_key(rc::Cpu& c, MainScreen self, uint32_t back, int32_t filter);
+uint8_t main_screen_group_move(rc::Cpu& c, MainScreen self, Unit u, uint8_t ctrl);
+void main_screen_cancel(rc::Cpu& c, MainScreen self);
+void main_screen_m_key(rc::Cpu& c, MainScreen self);
+
 } // namespace ui
 } // namespace civ3
 
@@ -838,3 +851,8 @@ CIV3_NATIVE(thiscall, civ3::ui::right_click_menu_flip_drag, right_click_menu_fli
 CIV3_NATIVE(thiscall, civ3::ui::right_click_menu_drag, right_click_menu_drag);
 CIV3_NATIVE(cdecl, civ3::ui::unused_game_popup_a_destroy, unused_game_popup_a_destroy);
 CIV3_NATIVE(cdecl, civ3::ui::unused_game_popup_b_destroy, unused_game_popup_b_destroy);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_zoom_key, main_screen_zoom_key);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_bracket_key, main_screen_bracket_key);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_group_move, main_screen_group_move);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_cancel, main_screen_cancel);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_m_key, main_screen_m_key);
