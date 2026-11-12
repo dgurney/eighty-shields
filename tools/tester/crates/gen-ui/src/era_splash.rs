@@ -56,6 +56,8 @@ fn screen_player(cx: &mut Cx, edge: Option<usize>) -> R<()> {
     if !PLAYER_READERS.contains(&cx.ctx.function.as_str()) {
         return Ok(());
     }
+    // A civilization's: the screen player is never the barbarians.
+    cx.ctx.civ_world = true;
     phase_world(cx, edge)?;
     let id = cx.ctx.phase_id.expect("phase_world sets its player");
     cx.st.write32(cx.places["screen_player"], id);

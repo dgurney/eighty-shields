@@ -4624,3 +4624,21 @@ why = "an order's type (City::OrderType, 0 to 2), which city_set_production pass
 lo = 0
 hi = 2147483646
 why = "a great or small wonder's BLDG index, which its one caller passes as the city completes it (0x004ad4f8), of as many as the BLDG reader takes from the file unbounded"
+
+["era_splash_command:s0"]
+values = [0, 1]
+why = "the splash's buttons' ids, which its controls pass to its slot 0xd4: OK's 0 and close's 1 (era_splash_show, era_splash.cpp)"
+
+["era_splash_key:s0"]
+lo = 0
+hi = 255
+why = "the key's character, which the window's key dispatch passes with the key to its slot 0x8c: 0 for a key of none (an arrow, a function key), else its byte"
+
+["era_splash_key:s1"]
+values = [13, 27, 32]
+why = "the key the window's key dispatch passes to its slot 0x8c: any the player presses while the splash is open, of which it takes Return (0xd) and Escape (0x1b)"
+
+["era_splash_show:s0"]
+lo = 1
+hi = 3
+why = "the player's new era, which enter_new_era passes after advance_era raised it by one from 0 to at most last_era, 3 (player_techs.cpp): every era past the first"

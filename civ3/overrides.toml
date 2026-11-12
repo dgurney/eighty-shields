@@ -12089,7 +12089,7 @@ recompiled = true
 # and its choices' callback.
 [era_splash_show]
 address = 0x00523080
-args = ["ecx=era-splash", "span:1,4"]
+args = ["ecx=era-splash", "span:1,3"]
 globals = { map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer", str_pedia_icons = "image", str_pedia_icons_missing_entry = "image", str_era_splash_prefix = "image", str_tech_new_era = "image", text_reader_vtable = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image", __pioinfo = "stdio-world" }
 returns = "none"
 level = "native"

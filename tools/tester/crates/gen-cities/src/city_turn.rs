@@ -1682,8 +1682,10 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
         "phase-palace" => {
             // The phase player's palace (palace.h), of the 32 at `palaces`: the achievements it has earned (a few of the
             // 32 bits, as a game's), and its levels built and to build, at most 32 together.
-            // Its world is a dealer's, whose players have the arrays of the resources they trade and spare.
+            // Its world is a dealer's, whose players have the arrays of the resources they trade and spare. A
+            // civilization's: the production phase returns for the barbarians before it (player_production.cpp).
             cx.ctx.set(DealsWorld);
+            cx.ctx.civ_world = true;
             phase_world(cx, edge)?;
             diplomacy_world(cx)?;
             let id = phase_id(cx.ctx, base);
