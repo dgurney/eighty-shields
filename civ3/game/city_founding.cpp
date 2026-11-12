@@ -49,12 +49,12 @@ CIV3_RECOMPILED(animator_play_unit);
 CIV3_RECOMPILED(mp_despawn);
 CIV3_RECOMPILED(map_neighbor_index);
 CIV3_RECOMPILED(map_view_refresh);
-CIV3_RECOMPILED(city_stop_working_tile);
-CIV3_RECOMPILED(city_reset_specialists);
-CIV3_RECOMPILED(city_add_or_remove_tile_yield);
-CIV3_RECOMPILED(city_recompute_food_and_yields);
-CIV3_RECOMPILED(city_add_citizen);
-CIV3_RECOMPILED(citizen_init);
+CIV3_HAND_WRITTEN(city_stop_working_tile);
+CIV3_HAND_WRITTEN(city_reset_specialists);
+CIV3_HAND_WRITTEN(city_add_or_remove_tile_yield);
+CIV3_HAND_WRITTEN(city_recompute_food_and_yields);
+CIV3_HAND_WRITTEN(citizen_list_add);
+CIV3_HAND_WRITTEN(citizen_init);
 CIV3_RECOMPILED(int_vector_insert);
 CIV3_RECOMPILED(int_vector_size);
 CIV3_RECOMPILED(int_vector_erase);
@@ -541,7 +541,7 @@ void set_up(rc::Cpu& c, City city, int32_t id, int32_t x, int32_t y, int32_t own
 
 	// Its citizen.
 	if (city.population().size() < citizens_most) {
-		const uint32_t z = method_at(c, depth, civ3_city_add_citizen, city.citizens().addr, {local});
+		const uint32_t z = method_at(c, depth, civ3_citizen_list_add, city.citizens().addr, {local});
 		if (z) {
 			const int32_t nationality = race == -1 ? of_player<int32_t>(c, globals::players_race, city.owner()).get() : race;
 			method_at(c, depth, civ3_citizen_init, z, {rc::rd32(c.mem, local), u32(city.id()), u32(nationality)});

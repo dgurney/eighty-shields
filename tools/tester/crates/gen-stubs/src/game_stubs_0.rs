@@ -700,7 +700,7 @@ fn game_stubs_0_6(t: &mut Tables) {
     // A citizen's index into the dword its argument points to, as the list's
     // add gives it, and the citizen: one of the tester's own (CITIZEN), whose
     // init is a stub too, or none, now and then, where the list cannot grow.
-    t.game("city_add_citizen", g(1, rl(&["mov ecx, dword ptr [esp+4]", "mov edx, eax", "and edx, 7",
+    t.game("citizen_list_add", g(1, rl(&["mov ecx, dword ptr [esp+4]", "mov edx, eax", "and edx, 7",
         "mov dword ptr [ecx], edx", "and eax, 0x38", "cmp eax, 0x38", "mov eax, 0", "je 5f",
         &format!("mov eax, {CITIZEN:#x}"), "5:", "ret 4"])).this().game());
     t.game("citizen_init", g(3, rl(&["ret 12"])).this().game());

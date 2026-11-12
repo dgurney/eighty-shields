@@ -14,7 +14,7 @@
 CIV3_RECOMPILED(tile_destruct);
 CIV3_RECOMPILED(map_refresh_tile);
 CIV3_RECOMPILED(trade_net_road_changed);
-CIV3_RECOMPILED(city_stop_working_tile);
+CIV3_HAND_WRITTEN(city_stop_working_tile);
 CIV3_RECOMPILED(map_neighbor_index);
 
 namespace {

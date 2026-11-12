@@ -593,6 +593,20 @@ bool tile_in_area(rc::Cpu& c, City city, int32_t n);
 int32_t specialist_commerce(rc::Cpu& c, City city, int32_t kind, bool science_age);
 int32_t rate_commerce(rc::Cpu& c, City city, int32_t kind, bool science_age);
 
+// Its citizens at work (civ3/game/city_tiles.cpp): its tiles' yields with
+// those of the n-th tile around it added or taken; the food its citizens
+// eat and the food over; that and its production, commerce and happiness
+// anew; up to `count` specialists made workers again, `first` first, and
+// how many; a worker made a specialist of a kind (-1 the best); a worker
+// put to work the n-th tile, and the worker of that tile let go of it.
+void add_or_remove_tile_yield(rc::Cpu& c, City city, int32_t n, bool add);
+void update_food_consumption(rc::Cpu& c, City city);
+void recompute_food_and_yields(rc::Cpu& c, City city);
+int32_t reset_specialists(rc::Cpu& c, City city, int32_t count, int32_t first);
+bool make_specialist(rc::Cpu& c, City city, Citizen z, int32_t kind);
+bool start_working_tile(rc::Cpu& c, City city, int32_t n);
+bool stop_working_tile(rc::Cpu& c, City city, int32_t n);
+
 // Its founding (civ3/game/city_founding.cpp). A new city's set-up, at its id
 // and place, of its owner: its name (`name`, or for none or an empty one the
 // owner's next), its fields, its governor and grace from the culture flip,
@@ -676,6 +690,12 @@ namespace citizens {
 // Whether it is a specialist: of another CTZN record than the scenario's
 // default citizen (civ3/game/citizens.cpp).
 bool is_specialist(rc::Cpu& c, Citizen z);
+// A new citizen's fields: its slot, city and race, the turn, a draw of two,
+// the default citizen's kind, content, working nothing and of no other
+// owner; and a new citizen put in a city's list, its slot into `id` unless
+// that is null (civ3/game/city_tiles.cpp).
+void init(rc::Cpu& c, Citizen z, int32_t index, int32_t city_id, int32_t race);
+Citizen add_to(rc::Cpu& c, IdList list, gaddr<int32_t> id);
 void set_owner(rc::Cpu& c, Citizen z, int32_t player);
 void set_resisting(rc::Cpu& c, Citizen z, bool resisting);
 
@@ -757,6 +777,15 @@ CIV3_NATIVE(thiscall, civ3::cities::on_sea, city_on_sea);
 CIV3_NATIVE(thiscall, civ3::cities::tile_in_area, city_tile_in_area);
 CIV3_NATIVE(thiscall, civ3::cities::specialist_commerce, city_specialist_commerce);
 CIV3_NATIVE(thiscall, civ3::cities::rate_commerce, city_rate_commerce);
+CIV3_NATIVE(thiscall, civ3::cities::add_or_remove_tile_yield, city_add_or_remove_tile_yield);
+CIV3_NATIVE(thiscall, civ3::cities::update_food_consumption, city_update_food_consumption);
+CIV3_NATIVE(thiscall, civ3::cities::recompute_food_and_yields, city_recompute_food_and_yields);
+CIV3_NATIVE(thiscall, civ3::cities::reset_specialists, city_reset_specialists);
+CIV3_NATIVE(thiscall, civ3::cities::make_specialist, city_make_specialist);
+CIV3_NATIVE(thiscall, civ3::cities::start_working_tile, city_start_working_tile);
+CIV3_NATIVE(thiscall, civ3::cities::stop_working_tile, city_stop_working_tile);
+CIV3_NATIVE(thiscall, civ3::citizens::init, citizen_init);
+CIV3_NATIVE(thiscall, civ3::citizens::add_to, citizen_list_add);
 CIV3_NATIVE(thiscall, civ3::cities::set_up, city_set_up);
 CIV3_NATIVE(thiscall, civ3::cities::set_flip_grace, city_set_flip_grace);
 CIV3_NATIVE(thiscall, civ3::cities::set_default_governor, city_set_default_governor);

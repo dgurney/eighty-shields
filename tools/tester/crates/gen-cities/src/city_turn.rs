@@ -12,7 +12,7 @@
 //!   and a vtable whose methods that the turn calls are callbacks; and the map's tiles mostly in the
 //!   area of the world's cities. The edge states go through TURN_WORLDS;
 //! - turn-city-improvement, turn-city-unit: a turn-city whose order is of that kind;
-//! - turn-citizen: a citizen of such a world's city; turn-culture: its owner's culture, of its player
+//! - turn-citizen: a citizen of such a world's city; turn-citizens: its citizens' list, or a new city's; turn-culture: its owner's culture, of its player
 //!   and mobilized or not, and turn-own-city the city;
 //! - turn-order: the address of an order of such a world's city, its own or a copy;
 //! - turn-faces: the address of a count of a city's faces, 0 as recompute_happiness clears it;
@@ -259,6 +259,7 @@ pub const FIRST: &[&str] = &[
     "turn-city-unit",
     "turn-player",
     "turn-citizen",
+    "turn-citizens",
     "turn-culture",
     "phase-player",
     "phase-builder",
@@ -1203,6 +1204,9 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             if cx.ctx.function == "city_wealth_income" {
                 wealth(cx, city);
             }
+            if cx.ctx.function == "city_start_working_tile" && cx.rng.random() < 0.7 {
+                idle_worker(cx, city);
+            }
             int(city)
         }
         "turn-city-improvement" | "turn-city-unit" => {
@@ -1962,6 +1966,42 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             let q = cx.ctx.get::<CityQuery>().expect("a turn-own-city argument needs a turn-city's world before it");
             int(q.cities[q.own as usize])
         }
+        "turn-citizens" => {
+            // A city's citizens' list as a citizen is added to it: a new city's, without slots (its
+            // constructor's, which its set-up adds the first to), or the city's, some of whose slots are freed
+            // as its losses of people free them (city_remove_population), on the free list.
+            // The list's allocations are never checked (citizen_list_add writes through them), so none fails.
+            cx.ctx.allocations_hold = true;
+            let city = make_world(cx, edge, true)?;
+            let list = city + CITY_CITIZENS;
+            if edge == Some(1) || edge.is_none() && cx.rng.random() < 0.25 {
+                let vtable = read32(cx.st, list);
+                cx.st.write(list, &le_words([vtable, 0, -1, 0, -1, 0]));
+                return int(list);
+            }
+            if edge.is_none() && cx.rng.random() < 0.4 {
+                let slots = read32(cx.st, list + 4);
+                let last = read32(cx.st, list + 0x10);
+                let (mut head, mut count) = (-1, 0);
+                for i in (0..last).rev() {
+                    if cx.rng.random() < 0.4 {
+                        cx.st.write(slots + 8 * i, &le_words([head, 0]));
+                        head = i;
+                        count += 1;
+                    }
+                }
+                cx.st.write32(list + 8, head);
+                cx.st.write32(list + 0xC, count);
+                // Its size, of the citizens it keeps.
+                let size = read32(cx.st, city + cq::CITY_CITIZENS);
+                cx.st.write32(city + cq::CITY_CITIZENS, (size - count).max(1));
+            } else if edge == Some(2) || edge.is_none() && cx.rng.random() < 0.3 {
+                // Every slot taken, which the add grows the list for: its capacity its last slot's.
+                let last = read32(cx.st, list + 0x10);
+                cx.st.write32(list + 0x14, last + 1);
+            }
+            int(list)
+        }
         "turn-citizen" => {
             // A citizen of a turn-city's, as the cities' walks of their lists pass each one.
             let city = make_world(cx, edge, true)?;
@@ -2074,6 +2114,29 @@ fn wealth(cx: &mut Cx, city: i64) {
         let known = read32(cx.st, cx.places["game"] + cq::GAME_KNOWN);
         let v = read32(cx.st, known) | 1 << q.owner;
         cx.st.write32(known, v);
+    }
+}
+
+/// A worker of the city that works no tile, as one is after the city grows (city_add_population) or a
+/// specialist is made a worker again (city_reset_specialists).
+fn idle_worker(cx: &mut Cx, city: i64) {
+    let slots = read32(cx.st, city + CITY_CITIZENS + 4);
+    let last = read32(cx.st, city + CITY_CITIZENS + 0x10);
+    let mut workers = Vec::new();
+    for i in 0..=last {
+        let item = read32(cx.st, slots + 8 * i + 4);
+        if item == 0 {
+            continue;
+        }
+        let z = item - CITIZEN_ITEM;
+        let resisting = cx.st.read_written(z + 0x20, 1).map_or(1, |b| b[0]) != 0;
+        if !resisting && read32(cx.st, z + 0x13C) == 0 {
+            workers.push(z);
+        }
+    }
+    if !workers.is_empty() {
+        let z = cx.rng.choice(&workers);
+        cx.st.write(z + 0x21, &[0]);
     }
 }
 
@@ -2216,6 +2279,7 @@ pub fn module() -> Module {
             turn("turn-city-unit"),
             turn("turn-player"),
             turn("turn-citizen"),
+            KindDecl::new("turn-citizens", 3).guests(TURN_GUESTS).wide(),
             turn("turn-culture"),
             plain("turn-own-city", 1),
             plain("turn-kind", KIND_EDGES),

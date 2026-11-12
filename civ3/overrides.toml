@@ -4489,10 +4489,6 @@ recompiled = true
 address = 0x0057def0
 recompiled = true
 
-[city_stop_working_tile]
-address = 0x004bbc80
-recompiled = true
-
 [animator_remove_animation]
 address = 0x004ef9f0
 recompiled = true
@@ -7654,10 +7650,6 @@ level = "native"
 address = 0x00427310
 recompiled = true
 
-[city_reset_specialists]
-address = 0x004baaf0
-recompiled = true
-
 [map_view_refresh]
 address = 0x00578e90
 recompiled = true
@@ -8803,6 +8795,73 @@ globals = { map = "map-world" }
 keeps = { frame = [], registers = ["edx[16:31]"] }
 level = "native"
 
+# A city's citizens at work (civ3/game/city_tiles.cpp; C3X's names where it
+# has them), of such a city: its tiles' yields with a tile's, the food they
+# eat, that and the yields anew, its specialists reset and one made, a tile
+# worked and let go of; a new citizen's set-up and its place in a list.
+[city_add_or_remove_tile_yield]
+address = 0x004b0470
+args = ["ecx=turn-city", "city-neighbor", "bool"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+# Its callers read ecx after it, the city it leaves there.
+[city_update_food_consumption]
+address = 0x004b0540
+args = ["ecx=turn-city"]
+globals = { map = "map-world" }
+returns = "none"
+keeps = { frame = [], registers = ["ecx"] }
+level = "native"
+
+[city_recompute_food_and_yields]
+address = 0x004b10f0
+args = ["ecx=turn-city"]
+globals = { map = "map-world", float_100 = "image" }
+returns = "none"
+level = "native"
+
+[city_reset_specialists]
+address = 0x004baaf0
+args = ["ecx=turn-city", "only-of:0,1,2,5,99", "only-of:0xffffffff,0,1,2,3"]
+globals = { map = "map-world", float_100 = "image" }
+level = "native"
+
+[city_make_specialist]
+address = 0x004bace0
+args = ["ecx=turn-own-city", "turn-citizen", "only-of:0xffffffff,0,1,2"]
+globals = { map = "map-world", float_100 = "image" }
+returns = "al"
+level = "native"
+
+[city_start_working_tile]
+address = 0x004bb6f0
+args = ["ecx=turn-city", "city-neighbor"]
+globals = { map = "map-world", float_100 = "image" }
+returns = "al"
+level = "native"
+
+[city_stop_working_tile]
+address = 0x004bbc80
+args = ["ecx=turn-city", "city-neighbor"]
+globals = { map = "map-world", float_100 = "image" }
+returns = "al"
+level = "native"
+
+[citizen_init]
+address = 0x004abd90
+args = ["ecx=turn-citizen", "only-of:0,1,5", "only-of:0,1,3", "only-of:1,2,3"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[citizen_list_add]
+address = 0x004c2040
+args = ["ecx=turn-citizens", "pointer-or-null:4"]
+globals = { map = "map-world" }
+level = "native"
+
 [city_set_production]
 address = 0x004afab0
 args = ["ecx=turn-city", "only-of:0,1,2", "turn-order-id", "only-of:0,1"]
@@ -8858,21 +8917,6 @@ level = "native"
 # the screen's player's confirmation of a new order (C3X's).
 [city_confirm_production_switch]
 address = 0x004af5d0
-recompiled = true
-
-# a tile's yields added to a city's or taken (C3X's).
-[city_add_or_remove_tile_yield]
-address = 0x004b0470
-recompiled = true
-
-# its food, production, commerce and happiness (C3X's recompute_food_eaten_production_commerce_and_happiness).
-[city_recompute_food_and_yields]
-address = 0x004b10f0
-recompiled = true
-
-# the food its citizens eat (C3X's City_update_food_consumption).
-[city_update_food_consumption]
-address = 0x004b0540
 recompiled = true
 
 # the main screen told of a wonder begun [guess].
@@ -8978,15 +9022,6 @@ level = "native"
 # a summary message of the log [guess].
 [message_log_add_summary]
 address = 0x005565b0
-recompiled = true
-
-# a new citizen in a citizens' list, its id through a pointer, and its set-up (id, city, race).
-[city_add_citizen]
-address = 0x004c2040
-recompiled = true
-
-[citizen_init]
-address = 0x004abd90
 recompiled = true
 
 # the spaceship's screen's update [guess].
@@ -20430,19 +20465,9 @@ globals = { jgl = "object:jgl_is_rgb565@0xb4,pointer_cursor_pos@0x2c,window_host
 returns = "none"
 level = "native"
 
-# A worker made a specialist of a kind (-1 the best), its tile let go.
-[city_make_specialist]
-address = 0x004bace0
-recompiled = true
-
 # A tile of the city's area (by its index) worked or let go.
 [city_set_tile_worked]
 address = 0x004c2740
-recompiled = true
-
-# C3X's City_start_working_tile.
-[city_start_working_tile]
-address = 0x004bb6f0
 recompiled = true
 
 # The network's message of a specialist's new kind (the citizen, the city's

@@ -93,7 +93,7 @@ pub const ANSWER_SITES_MAGIC: i64 = 0x534E4141;
 // in the code, which the report gives as the game address of the call
 // (crates/tester/src/report.rs, `answer_sites`).
 pub const ANSWER_FAULT: i64 = 0x0E100000;
-// The citizen that the stub of a city's list's add gives (city_add_citizen), whose
+// The citizen that the stub of a city's list's add gives (citizen_list_add), whose
 // init is a stub too: room in OUT that no slot has.
 pub const CITIZEN: i64 = OUT + 0x780;
 // The pixels that the stub of a jgl surface's LockBits gives (surface_lock_bits).

@@ -348,7 +348,7 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("player_civ_adjective", pointer("its civilization's adjective, a text of its record", false));
     d.insert("player_civ_formal_name", pointer("its civilization's formal name, a text of its record", false));
     d.insert("player_civ_noun", pointer("its civilization's noun, a text of its record", false));
-    d.insert("city_add_citizen", pointer("the citizen added to the list, or null where the list cannot grow", true));
+    d.insert("citizen_list_add", pointer("the citizen added to the list, or null where the list cannot grow", true));
     d.insert("player_create_city", pointer("the new city, or null", true));
     d.insert("player_spawn_unit", pointer("the new unit, or null", true));
     d.insert("unit_find_transport", pointer("the transport it should board, or null (units::find_transport)", true));

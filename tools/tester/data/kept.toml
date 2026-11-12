@@ -364,8 +364,10 @@ cities_load_icons = { frame = [], registers = [] }
 citizen_art_initialize = { frame = [], registers = [] }
 citizen_delete = { frame = [], registers = [] }
 citizen_destruct = { frame = [], registers = [] }
+citizen_init = { frame = [], registers = [] }
 citizen_is_specialist = { frame = [], registers = [] }
 citizen_item_delete = { frame = [], registers = [] }
+citizen_list_add = { frame = [], registers = [] }
 citizen_set_owner = { frame = [], registers = [] }
 citizen_set_resisting = { frame = [], registers = [] }
 citizens_list_delete = { frame = [], registers = [] }
@@ -373,6 +375,7 @@ citizens_list_destruct = { frame = [], registers = [] }
 city_add_building_if_done = { frame = [], registers = [] }
 city_add_happiness_from_buildings = { frame = [], registers = [] }
 city_add_or_remove_improvement = { frame = [], registers = [] }
+city_add_or_remove_tile_yield = { frame = [], registers = [] }
 city_add_population = { frame = [], registers = [] }
 city_ai_choose_production = { frame = [], registers = [] }
 city_ai_defenders_short = { frame = [], registers = [] }
@@ -505,6 +508,7 @@ city_list_part_delete = { frame = [], registers = [] }
 city_list_relabel = { frame = [], registers = [] }
 city_list_right_press = { frame = [], registers = [] }
 city_list_surface_delete = { frame = [], registers = [] }
+city_make_specialist = { frame = [], registers = [] }
 city_naval_bombard_building = { frame = [], registers = [] }
 city_naval_bombard_defence = { frame = [], registers = [] }
 city_naval_power = { frame = [], registers = [] }
@@ -537,6 +541,7 @@ city_reaches_capital = { frame = [], registers = [] }
 city_read = { frame = [], registers = [] }
 city_recompute_commerce = { frame = [], registers = [] }
 city_recompute_culture_income = { frame = [], registers = [] }
+city_recompute_food_and_yields = { frame = [], registers = [] }
 city_recompute_happiness = { frame = [], registers = [] }
 city_recompute_production = { frame = [], registers = [] }
 city_recompute_yields_and_happiness = { frame = [], registers = [] }
@@ -544,6 +549,7 @@ city_record_size = { frame = [], registers = [] }
 city_release_animation = { frame = [], registers = [] }
 city_remove_population = { frame = [], registers = [] }
 city_requires_improvement_to_grow = { frame = [], registers = [] }
+city_reset_specialists = { frame = [], registers = [] }
 city_resisting_citizens = { frame = [], registers = [] }
 city_sell_improvement = { frame = [], registers = [] }
 city_sell_replaced = { frame = [], registers = [] }
@@ -559,6 +565,8 @@ city_specialist_commerce = { frame = [], registers = [] }
 city_specialists_of = { frame = [], registers = [] }
 city_sprites_destroy = { frame = [], registers = [] }
 city_sprites_initialize = { frame = [], registers = [] }
+city_start_working_tile = { frame = [], registers = [] }
+city_stop_working_tile = { frame = [], registers = [] }
 city_stops_stealth_attack = { frame = [], registers = [] }
 city_takes_special_bombard = { frame = [], registers = [] }
 city_tile_in_area = { frame = [], registers = [] }
@@ -568,6 +576,7 @@ city_total_pollution = { frame = [], registers = [] }
 city_tourism = { frame = [], registers = [] }
 city_turns_to_build = { frame = [], registers = [] }
 city_update_culture = { frame = [], registers = [] }
+city_update_food_consumption = { frame = [], registers = ["ecx"] }
 city_wealth_income = { frame = [], registers = [] }
 city_write = { frame = [], registers = [] }
 city_zoom_to = { frame = [], registers = [] }
