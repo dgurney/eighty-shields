@@ -2049,8 +2049,8 @@ fn found(cx: &mut Cx) -> R<()> {
     if let Some(a) = cx.places.get("map_landmass_count").copied() {
         let by_count = cx.rng.random() < 0.5;
         cx.st.write_le(a, if by_count { LANDMASSES } else { 0 }, 2);
-        cx.st.write32(cx.places["map_landmass_low"], 0);
-        cx.st.write32(cx.places["map_landmass_high"], LANDMASSES - 1);
+        cx.st.write32(cx.places["map_landmass_free_count"], 0);
+        cx.st.write32(cx.places["map_landmass_last"], LANDMASSES - 1);
     }
     let bytes = choice_bytes(cx.rng, 4, &[0, 0, 1, 3], LANDMASSES as usize);
     let counts = place(cx, &bytes)?;

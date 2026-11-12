@@ -2541,6 +2541,7 @@ save_guid_initialize = { frame = [], registers = [] }
 save_present_with_guid = { frame = [], registers = [] }
 save_read_magic = { frame = [], registers = [] }
 save_size = { frame = [], registers = [] }
+scenario_add_start_location = { frame = [], registers = [] }
 scenario_background_destroy = { frame = [], registers = [] }
 scenario_background_initialize = { frame = [], registers = [] }
 scenario_base_construct = { frame = [], registers = [] }
@@ -2600,6 +2601,7 @@ scenario_read_worker_jobs = { frame = [], registers = [] }
 scenario_read_world_characteristics = { frame = [], registers = [] }
 scenario_read_world_map = { frame = [], registers = [] }
 scenario_read_world_sizes = { frame = [], registers = [] }
+scenario_record = { frame = [], registers = [] }
 scenario_record_read = { frame = [], registers = [] }
 scenario_record_write = { frame = [], registers = [] }
 scenario_remove_temp_files = { frame = [], registers = [] }

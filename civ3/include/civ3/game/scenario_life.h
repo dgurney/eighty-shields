@@ -64,6 +64,13 @@ void destruct(rc::Cpu& c, Scenario s);
 // the main screen's scroll speed saved, the map emptied and the explosions'
 // palette freed.
 void run(rc::Cpu& c, Scenario s, int32_t width, int32_t height, int32_t quick_start);
+// A section's record by its tag and index (civ3/game/scenario_records.cpp):
+// its address to `out` (none past the count or for an index below 0), and
+// the section's count (1 for a section of one record, -1 for an unknown
+// tag).
+int32_t record(rc::Cpu& c, Scenario s, uint32_t tag, int32_t index, gaddr<uint32_t> out);
+// A start location added at the end of the scenario's, a copy of `from`.
+void add_start_location(rc::Cpu& c, Scenario s, gaddr<biq::StartLocation> from);
 } // namespace scenario
 
 namespace ui {
@@ -101,3 +108,5 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_save_scroll_speed, main_screen_save_
 CIV3_NATIVE(cdecl, civ3::ui::combo_art_free, combo_art_free);
 CIV3_NATIVE(cdecl, civ3::ui::interface_art_free, interface_art_free);
 CIV3_NATIVE(cdecl, civ3::ui::improvement_art_free, improvement_art_free);
+CIV3_NATIVE(thiscall, civ3::scenario::record, scenario_record);
+CIV3_NATIVE(thiscall, civ3::scenario::add_start_location, scenario_add_start_location);

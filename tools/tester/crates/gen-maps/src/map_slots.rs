@@ -637,6 +637,38 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             }
             return Ok(Val::Int(place(cx.rng, cx.lay, cx.st, &block)? + 4));
         }
+        "record-tag" => {
+            // A section's tag for the scenario's record look-up, with the game's map's fields that
+            // TILE and CONT read: a few tiles (each placed, as the map's tiles are) or none, and its
+            // landmasses' count (unknown_230, else by the list's last and free count, which is 0: no
+            // slot of the list is ever free, scenario_life.rs's landmasses) and array.
+            const TAGS: [i64; 28] = [
+                0x47444c42, 0x59544943, 0x594e4c43, 0x4e5a5443, 0x544c5543, 0x46464944, 0x53415245, 0x4e505345, 0x52505845,
+                0x444f4f47, 0x54564f47, 0x4441454c, 0x4f545250, 0x45434152, 0x434f4c53, 0x48434554, 0x4d524654, 0x52524554,
+                0x54494e55, 0x5a495357, 0x23524556, 0x454d4147, 0x454c5552, 0x52484357, 0x50414d57, 0x454c4954, 0x544e4f43,
+                // FLAV, which it does not know.
+                0x56414c46,
+            ];
+            let map = cx.places["map"];
+            let tiles = cx.rng.choice(&[0, 2, 5]);
+            let mut pointers = Vec::new();
+            for _ in 0..tiles {
+                pointers.push(cx.lay.place(cx.rng, TILE.size, 0)?);
+            }
+            let array = if tiles == 0 { 0 } else { place_bytes(cx.rng, cx.lay, cx.st, &dwords(&pointers))? };
+            cx.st.write_le(map + MAP_TILE_COUNT as i64, tiles, 2);
+            cx.st.write32(map + MAP_TILES as i64, array);
+            let (count, free, last) = cx.rng.choice(&[(3, 0, 2), (0, 0, 2), (0, 0, 4), (0, 0, -1)]);
+            cx.st.write_le(cx.places["map_landmass_count"], count, 2);
+            cx.st.write32(cx.places["map_landmass_free_count"], free);
+            cx.st.write32(cx.places["map_landmass_last"], last);
+            let continents = cx.lay.place(cx.rng, CONTINENT_SIZE as i64 * 4, 0)?;
+            cx.st.write32(cx.places["map_continents"], continents);
+            return Ok(Val::Int(match edge {
+                Some(e) => TAGS[e],
+                None => cx.rng.choice(&TAGS),
+            }));
+        }
         "victory-new-id" => {
             // A new victory location's id, -1 as its callers pass, with the list of them as a game
             // has it: none yet (no slots), full (its last slot the capacity's last, none free), with
@@ -814,6 +846,7 @@ pub fn module() -> Module {
             KindDecl::new("world-buffer", 1),
             KindDecl::new("landmass-order", 2),
             KindDecl::new("victory-new-id", 4),
+            KindDecl::new("record-tag", 28),
             KindDecl::new("map-shell", 2).guests(&[("thiscall1", None)]).wide(),
             KindDecl::new("map-shell-io", 2).guests(&[("thiscall1", None)]).wide(),
             KindDecl::new("landmass-array", 2),

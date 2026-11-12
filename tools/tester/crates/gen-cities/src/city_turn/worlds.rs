@@ -524,8 +524,8 @@ pub fn diplomacy_world(cx: &mut Cx) -> R<()> {
         let by_count = cx.rng.random() < 0.5;
         cx.st.write_le(at, if by_count { landmasses } else { 0 }, 2);
         // Or as its lowest and highest index, the lowest 0 in every game (map.h, landmasses.free_count).
-        cx.st.write32(cx.places["map_landmass_low"], 0);
-        cx.st.write32(cx.places["map_landmass_high"], landmasses - 1);
+        cx.st.write32(cx.places["map_landmass_free_count"], 0);
+        cx.st.write32(cx.places["map_landmass_last"], landmasses - 1);
     }
     let goods = q.goods.max(1);
     let wars = invariants::wars(cx.rng, 1. / 3., invariants::PLAYERS);

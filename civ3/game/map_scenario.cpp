@@ -47,7 +47,7 @@ CIV3_HAND_WRITTEN(race_in_play);
 CIV3_HAND_WRITTEN(race_player);
 CIV3_RECOMPILED(replay_add);
 CIV3_RECOMPILED(request_redraw);
-CIV3_RECOMPILED(scenario_add_start_location);
+CIV3_HAND_WRITTEN(scenario_add_start_location);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(trade_net_recompute_player_connections);
 CIV3_HAND_WRITTEN(trade_net_recompute_resources);

@@ -253,8 +253,8 @@ void diplomacy_form_reset_our_message_choices(rc::Cpu& c, DiplomacyForm self) {
 				const auto landmasses = [&] {
 					const uint16_t n = Field<uint16_t>(c.mem, globals::map_landmass_count);
 					return n ? int32_t{n}
-					         : static_cast<int32_t>(u32(Field<int32_t>(c.mem, globals::map_landmass_high)) -
-					                                u32(Field<int32_t>(c.mem, globals::map_landmass_low)) + 1);
+					         : static_cast<int32_t>(u32(Field<int32_t>(c.mem, globals::map_landmass_last)) -
+					                                u32(Field<int32_t>(c.mem, globals::map_landmass_free_count)) + 1);
 				};
 				const Map map = the_map(c);
 				for (int32_t g = 0; g < landmasses(); ++g) {

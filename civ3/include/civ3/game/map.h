@@ -465,9 +465,9 @@ inline Tile dummy_tile(const rc::Cpu& c) { return {c, globals::dummy_tile}; }
 // signed by the original's callers.
 inline int32_t continent_count(const Map& map) {
 	if (const uint16_t n = map.unknown_230()) return n;
-	const uint32_t low = static_cast<uint32_t>(map.landmasses().free_count().get());
-	const uint32_t high = static_cast<uint32_t>(map.landmasses().last().get());
-	return static_cast<int32_t>(high - low + 1);
+	const uint32_t free = static_cast<uint32_t>(map.landmasses().free_count().get());
+	const uint32_t last = static_cast<uint32_t>(map.landmasses().last().get());
+	return static_cast<int32_t>(last - free + 1);
 }
 
 // The coordinate and tile helpers (civ3/game/map.cpp), native functions

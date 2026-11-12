@@ -108,8 +108,8 @@ bool can_trade_communications(Cpu& c, Player p, int32_t q) { return either_knows
 bool shares_landmass(Cpu& c, Player p, int32_t q) {
 	const uint16_t n = Field<uint16_t>(c.mem, globals::map_landmass_count);
 	const int32_t count = n ? int32_t{n}
-	                        : static_cast<int32_t>(u32(Field<int32_t>(c.mem, globals::map_landmass_high)) -
-	                                               u32(Field<int32_t>(c.mem, globals::map_landmass_low)) + 1);
+	                        : static_cast<int32_t>(u32(Field<int32_t>(c.mem, globals::map_landmass_last)) -
+	                                               u32(Field<int32_t>(c.mem, globals::map_landmass_free_count)) + 1);
 	const uint32_t theirs = Field<uint32_t>(c.mem, globals::players_cities_on_landmass + u32(q) * player_size);
 	for (int32_t i = 0; i < count; ++i)
 		if (p.cities_on_landmass()[u32(i)] > 0 && Field<int32_t>(c.mem, theirs + 4 * u32(i)) > 0) return true;

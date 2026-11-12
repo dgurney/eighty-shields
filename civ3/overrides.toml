@@ -268,8 +268,8 @@ map = { address = 0x009c736c, size = 0x1f4, container = { type = "civ3::MapLayou
 # landmasses.last and unknown_230), which the diplomacy's shared landmass
 # reads at their addresses (the tester's map-world map is shorter than they
 # are).
-map_landmass_low = { address = 0x009c7590 }
-map_landmass_high = { address = 0x009c7594 }
+map_landmass_free_count = { address = 0x009c7590 }
+map_landmass_last = { address = 0x009c7594 }
 map_landmass_count = { address = 0x009c759c, size = 2 }
 dummy_tile = { address = 0x00caa330, size = 0xdc }
 game = { address = 0x00a52658, size = 0x518, container = { type = "civ3::GameLayout", header = "civ3/game/game.h" } }
@@ -18772,9 +18772,13 @@ level = "native"
 address = 0x00578a00
 recompiled = true
 
+# The scenario's addition of a start location (civ3/game/scenario_records.cpp),
+# a reset SLOC record's copy as the map's set-up passes it.
 [scenario_add_start_location]
 address = 0x0059a110
-recompiled = true
+args = ["ecx=section-scenario", "biq-reset:SLOC"]
+returns = "none"
+level = "native"
 
 [player_add_colony]
 address = 0x00566a20
@@ -32846,16 +32850,20 @@ returns = "none"
 level = "native"
 
 # What they call that is recompiled: the base map's preparation for a new
-# map (slot 0x50, #341), the scenario's record lookup (#335), the trade network's freeing of its arrays (#341) and the
+# map (slot 0x50, #341), the trade network's freeing of its arrays (#341) and the
 # tile's base's destructor (#341).
 [map_base_prepare_generation]
 address = 0x005f3c40
 recompiled = true
 
 
+# The scenario's look-up of a record (civ3/game/scenario_records.cpp): each
+# section's tag, FLAV's (which it does not know, -1), an index below 0 (a
+# count's ask), in the section, past it, and an address for it or none.
 [scenario_record]
 address = 0x00599600
-recompiled = true
+args = ["ecx=section-scenario", "record-tag", "one-of:0xffffffff,0,1,3,100", "pointer-or-null:4"]
+level = "native"
 
 [trade_net_free_arrays]
 address = 0x0057f2c0

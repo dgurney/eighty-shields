@@ -6,6 +6,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/game/ai.h"
 #include "civ3/game/map_slots.h"
+#include "civ3/game/scenario_life.h"
 #include "civ3/game/tile.h"
 #include "civ3/override.h"
 
@@ -15,7 +16,6 @@ CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_RECOMPILED(message_log_progress);
 CIV3_HAND_WRITTEN(trade_net_set_up);
 CIV3_RECOMPILED(map_base_prepare_generation);
-CIV3_RECOMPILED(scenario_record);
 
 namespace {
 
@@ -162,7 +162,7 @@ int32_t continent_count_of(Cpu&, Map map) { return continent_count(map); }
 
 // The scenario's record lookup, whichever map it is asked of.
 uint32_t scenario_record_of(Cpu& c, Map, uint32_t tag, int32_t index, gaddr<uint32_t> out) {
-	return call_method(c, civ3_scenario_record, globals::scenario, {tag, u32(index), out.addr});
+	return u32(direct<scenario::record>(c, Scenario(c, globals::scenario), tag, index, out));
 }
 
 } // namespace civ3::map

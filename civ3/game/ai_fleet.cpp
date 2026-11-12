@@ -564,8 +564,8 @@ void ai_air_transport(Cpu& c, Unit u) {
 	const auto landmasses = [&] {
 		const uint16_t n = Field<uint16_t>(c.mem, globals::map_landmass_count);
 		return n ? int32_t{n}
-		         : static_cast<int32_t>(u32(Field<int32_t>(c.mem, globals::map_landmass_high)) -
-		                                u32(Field<int32_t>(c.mem, globals::map_landmass_low)) + 1);
+		         : static_cast<int32_t>(u32(Field<int32_t>(c.mem, globals::map_landmass_last)) -
+		                                u32(Field<int32_t>(c.mem, globals::map_landmass_free_count)) + 1);
 	};
 	const auto here = [&](int32_t x, int32_t y) { return u.x() == x && u.y() == y; };
 	int32_t best = 0, tx = -1, ty = -1;
@@ -848,8 +848,8 @@ void ai_air_bombard(Cpu& c, Unit u) {
 	const auto landmasses = [&] {
 		const uint16_t n = Field<uint16_t>(c.mem, globals::map_landmass_count);
 		return n ? int32_t{n}
-		         : static_cast<int32_t>(u32(Field<int32_t>(c.mem, globals::map_landmass_high)) -
-		                                u32(Field<int32_t>(c.mem, globals::map_landmass_low)) + 1);
+		         : static_cast<int32_t>(u32(Field<int32_t>(c.mem, globals::map_landmass_last)) -
+		                                u32(Field<int32_t>(c.mem, globals::map_landmass_free_count)) + 1);
 	};
 	const auto array = [&](uint32_t global, int32_t k) {
 		return Field<int32_t>(c.mem, others<uint32_t>(c, global, u.owner()) + u32(k) * 4);
@@ -1069,8 +1069,8 @@ void ai_carrier(Cpu& c, Unit u) {
 		const auto landmasses = [&] {
 			const uint16_t n = Field<uint16_t>(c.mem, globals::map_landmass_count);
 			return n ? int32_t{n}
-			         : static_cast<int32_t>(u32(Field<int32_t>(c.mem, globals::map_landmass_high)) -
-			                                u32(Field<int32_t>(c.mem, globals::map_landmass_low)) + 1);
+			         : static_cast<int32_t>(u32(Field<int32_t>(c.mem, globals::map_landmass_last)) -
+			                                u32(Field<int32_t>(c.mem, globals::map_landmass_free_count)) + 1);
 		};
 		for (int32_t k = 0; k < landmasses(); ++k) {
 			if (!(Field<uint32_t>(c.mem, others<uint32_t>(c, globals::players_unknown_1600, u.owner()) + u32(k) * 4) & 2)) continue;
@@ -1233,8 +1233,8 @@ void ai_naval_missile(Cpu& c, Unit u) {
 		const auto landmasses = [&] {
 			const uint16_t n = Field<uint16_t>(c.mem, globals::map_landmass_count);
 			return n ? int32_t{n}
-			         : static_cast<int32_t>(u32(Field<int32_t>(c.mem, globals::map_landmass_high)) -
-			                                u32(Field<int32_t>(c.mem, globals::map_landmass_low)) + 1);
+			         : static_cast<int32_t>(u32(Field<int32_t>(c.mem, globals::map_landmass_last)) -
+			                                u32(Field<int32_t>(c.mem, globals::map_landmass_free_count)) + 1);
 		};
 		for (int32_t k = 0; k < landmasses(); ++k) {
 			for (int32_t id = 0; id <= cities.last(); ++id) {
@@ -1409,8 +1409,8 @@ void ai_naval_power(Cpu& c, Unit u) {
 	const auto landmasses = [&] {
 		const uint16_t n = Field<uint16_t>(c.mem, globals::map_landmass_count);
 		return n ? int32_t{n}
-		         : static_cast<int32_t>(u32(Field<int32_t>(c.mem, globals::map_landmass_high)) -
-		                                u32(Field<int32_t>(c.mem, globals::map_landmass_low)) + 1);
+		         : static_cast<int32_t>(u32(Field<int32_t>(c.mem, globals::map_landmass_last)) -
+		                                u32(Field<int32_t>(c.mem, globals::map_landmass_free_count)) + 1);
 	};
 	// The map's tiles by index, as the code finds a tile's coordinates.
 	const auto each_tile = [&](auto&& visit) {
@@ -1953,8 +1953,8 @@ void ai_naval_transport(Cpu& c, Unit u) {
 		const auto landmasses = [&] {
 			const uint16_t n = Field<uint16_t>(c.mem, globals::map_landmass_count);
 			return n ? int32_t{n}
-			         : static_cast<int32_t>(u32(Field<int32_t>(c.mem, globals::map_landmass_high)) -
-			                                u32(Field<int32_t>(c.mem, globals::map_landmass_low)) + 1);
+			         : static_cast<int32_t>(u32(Field<int32_t>(c.mem, globals::map_landmass_last)) -
+			                                u32(Field<int32_t>(c.mem, globals::map_landmass_free_count)) + 1);
 		};
 		for (int32_t k = 0; k < landmasses(); ++k) {
 			const City goal{c.mem, cities.object(owner.unknown_160c()[u32(k)])};
@@ -2040,8 +2040,8 @@ void ai_naval_transport(Cpu& c, Unit u) {
 	const auto landmasses = [&] {
 		const uint16_t n = Field<uint16_t>(c.mem, globals::map_landmass_count);
 		return n ? int32_t{n}
-		         : static_cast<int32_t>(u32(Field<int32_t>(c.mem, globals::map_landmass_high)) -
-		                                u32(Field<int32_t>(c.mem, globals::map_landmass_low)) + 1);
+		         : static_cast<int32_t>(u32(Field<int32_t>(c.mem, globals::map_landmass_last)) -
+		                                u32(Field<int32_t>(c.mem, globals::map_landmass_free_count)) + 1);
 	};
 	// The search of a port, with the count of transports and the captive by
 	// `first`: the city, or none.

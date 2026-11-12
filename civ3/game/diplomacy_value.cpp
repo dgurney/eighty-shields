@@ -128,8 +128,8 @@ int32_t players_in_game(Cpu& c) {
 int32_t landmass_count(const Cpu& c) {
 	const uint16_t n = Field<uint16_t>(c.mem, civ3::globals::map_landmass_count);
 	return n ? int32_t{n}
-	         : static_cast<int32_t>(u32(Field<int32_t>(c.mem, civ3::globals::map_landmass_high)) -
-	                                u32(Field<int32_t>(c.mem, civ3::globals::map_landmass_low)) + 1);
+	         : static_cast<int32_t>(u32(Field<int32_t>(c.mem, civ3::globals::map_landmass_last)) -
+	                                u32(Field<int32_t>(c.mem, civ3::globals::map_landmass_free_count)) + 1);
 }
 uint32_t tile_index(const Map& map, int32_t x, int32_t y) {
 	return (u32(map.width() >> 1) * u32(y) + (u32(x) & 0xFFFF) / 2) & 0xFFFF;

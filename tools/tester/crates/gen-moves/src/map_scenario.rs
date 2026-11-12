@@ -275,10 +275,10 @@ fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<(), GenError> {
         if let Some(at) = cx.places.get("map_landmass_count") {
             cx.st.write_le(*at, n, 2);
         }
-        if let Some(at) = cx.places.get("map_landmass_low") {
+        if let Some(at) = cx.places.get("map_landmass_free_count") {
             cx.st.write32(*at, 0);
         }
-        if let Some(at) = cx.places.get("map_landmass_high") {
+        if let Some(at) = cx.places.get("map_landmass_last") {
             cx.st.write32(*at, n - 1);
         }
     }
