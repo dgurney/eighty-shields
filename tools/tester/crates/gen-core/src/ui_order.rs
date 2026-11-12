@@ -336,6 +336,8 @@ pub const UI_ORDER: &[&str] = &[
     "tile-info-surface",
     "tutorial-object",
     "world-setup",
+    "world-setup-surface",
+    "world-setup-memory",
     "player-setup",
     "civilopedia",
     "pedia-key",

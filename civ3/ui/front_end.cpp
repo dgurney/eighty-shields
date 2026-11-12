@@ -119,9 +119,6 @@ CIV3_RECOMPILED(gamespy_connect);
 CIV3_RECOMPILED(gamespy_qr_shutdown);
 CIV3_HAND_WRITTEN(text_reader_construct);
 CIV3_HAND_WRITTEN(text_reader_base_destruct);
-CIV3_RECOMPILED(world_setup_release_art);
-CIV3_RECOMPILED(world_setup_construct);
-CIV3_RECOMPILED(world_setup_destruct);
 CIV3_RECOMPILED(window_open);
 CIV3_RECOMPILED(close_popups);
 CIV3_RECOMPILED(strtoul);
@@ -249,8 +246,8 @@ void world_setup_load_art(rc::Cpu& c, WorldSetup self, WorldCharacteristics, uin
 		direct_at<button_set_tooltip>(c, depth, Button(c, f + at), gaddr<const char>(f + tip_at));
 		virtual_at(c, depth, f + at, 8);
 	};
-	button(WorldSetup::hidden_at[0], 0, 0x3c0, globals::ok_button_sprites, 0x3c34, labels::continue_label);
-	button(WorldSetup::hidden_at[1], -1, 0x3de, globals::close_button_sprites, 0x3d34, labels::back);
+	button(self.ok_button().addr - f, 0, 0x3c0, globals::ok_button_sprites, 0x3c34, labels::continue_label);
+	button(self.back_button().addr - f, -1, 0x3de, globals::close_button_sprites, 0x3d34, labels::back);
 	// The seed's field: as wide as 11 W's, after "Enter Seed: ", with the
 	// new game's seed (its name, or its number where the name is "0"), or
 	// "0" for a scenario's.
@@ -434,7 +431,7 @@ int32_t world_setup_run(rc::Cpu& c, WorldSetup self, WorldCharacteristics world,
 	constexpr uint32_t depth = 0x8;
 	direct_at<world_setup_load_art>(c, depth, self, world, new_game);
 	method_at(c, depth, civ3_window_open, self.addr, {0});
-	for (const uint32_t at : WorldSetup::hidden_at) virtual_at(c, depth, self.addr + at, 4, {0});
+	for (const Button b : {self.ok_button(), self.back_button()}) virtual_at(c, depth, b.addr, Window::open, {0});
 	call_at(c, depth, civ3_close_popups, {0});
 	virtual_at(c, depth, self.addr, 0x110, {0, 0, 0});
 	const NewGame settings = the_new_game(c);
@@ -445,9 +442,9 @@ int32_t world_setup_run(rc::Cpu& c, WorldSetup self, WorldCharacteristics world,
 	settings.temperature() = self.temperature();
 	settings.age() = self.age();
 	settings.world_size() = self.world_size();
-	const uint32_t text = self.seed_text();
+	const uint32_t text = self.seed().text().get();
 	std::strncpy(ptr(c, settings.seed_name().addr), ptr(c, text), 10);
-	auto seed = static_cast<int32_t>(call_at(c, depth, civ3_strtoul, {self.seed_text(), 0, 10}));
+	auto seed = static_cast<int32_t>(call_at(c, depth, civ3_strtoul, {text, 0, 10}));
 	if (seed == 0) {
 		const char* s = ptr(c, text);
 		bool other = false;
@@ -464,7 +461,7 @@ int32_t world_setup_run(rc::Cpu& c, WorldSetup self, WorldCharacteristics world,
 	world.landmass() = std::clamp(self.landmass().get(), 0, 3);
 	world.temperature() = std::clamp(self.temperature().get(), 0, 3);
 	world.chosen_barbarian_activity() = std::clamp(self.barbarian_activity().get() - 1, -1, 4);
-	method_at(c, depth, civ3_world_setup_release_art, self.addr);
+	direct_at<world_setup_release_art>(c, depth, self);
 	return self.result();
 }
 
@@ -476,7 +473,7 @@ constexpr uint32_t sound_size = 0x1b, sound_world = 0x1c, sound_accept = 0, soun
 constexpr int32_t key_return = 0xd, key_escape = 0x1b;
 
 uint32_t spot_at(rc::Cpu& c, uint32_t depth, WorldSetup self, int32_t x, int32_t y) {
-	return method_at(c, depth, civ3_surface_get_pixel, self.addr + WorldSetup::hit_map_at, {u32(x), u32(y)});
+	return method_at(c, depth, civ3_surface_get_pixel, self.hit_map().addr, {u32(x), u32(y)});
 }
 void refresh(rc::Cpu& c, uint32_t depth, WorldSetup self) { virtual_at(c, depth, self.addr, Window::refresh); }
 void finish(rc::Cpu& c, uint32_t depth, WorldSetup self, int32_t result, uint32_t sound) {
@@ -688,9 +685,9 @@ bool main_menu_new_game(rc::Cpu& c, int32_t mode) {
 	const NewGame settings = the_new_game(c);
 	for (;;) {
 		if (interactive) {
-			method_at(c, depth, civ3_world_setup_construct, screen.addr);
+			direct_at<world_setup_construct>(c, depth, screen);
 			const int32_t result = direct_at<world_setup_run>(c, depth, screen, world, uint8_t{mode == 0});
-			method_at(c, depth, civ3_world_setup_destruct, screen.addr);
+			direct_at<world_setup_destruct>(c, depth, screen);
 			if (result == -1) return true;
 		} else {
 			world.aridity() = std::clamp(settings.aridity().get(), 0, 3);

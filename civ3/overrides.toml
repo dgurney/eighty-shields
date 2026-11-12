@@ -1397,6 +1397,10 @@ gamespy_peer = { address = 0x0090f4c8 }
 # and the popup's and its surface's; and what the popup's connect callback
 # tells the debugger when the connect fails.
 governor_vtable = { address = 0x0066ce90, size = 0x170 }
+# The world setup screen's vtables (world_setup_construct), its window's
+# and its surface's.
+world_setup_vtable = { address = 0x00670390, size = 0x170 }
+world_setup_surface_vtable = { address = 0x00670378, size = 0x14 }
 governor_surface_vtable = { address = 0x0066ce78, size = 0x14 }
 governor_picker_vtable = { address = 0x0066d000, size = 0xc }
 gamespy_connecting_vtable = { address = 0x0066ccf0, size = 0x170 }
@@ -25006,13 +25010,85 @@ globals = { _pctype = "image:-2:0x202" }
 returns = "eax"
 level = "native"
 
+# The world setup screen's life (civ3/ui/world_setup.cpp). Its deleting
+# destructors are its vtables' slots, whose virtual calls cannot be
+# enumerated: their flags take any value (only bit 0 is read).
 [world_setup_construct]
 address = 0x005dc910
-recompiled = true
+args = ["ecx=world-setup-memory"]
+returns = "eax"
+level = "native"
 
 [world_setup_destruct]
 address = 0x005dcac0
-recompiled = true
+args = ["ecx=world-setup"]
+globals = { jgl = "drawing-jgl" }
+returns = "none"
+level = "native"
+
+[world_setup_delete]
+address = 0x005dcaa0
+args = ["ecx=world-setup", "int32"]
+globals = { jgl = "drawing-jgl" }
+returns = "eax"
+level = "native"
+
+[world_setup_delete_from_surface]
+address = 0x005dee00
+args = ["ecx=world-setup-surface", "int32"]
+globals = { jgl = "drawing-jgl" }
+returns = "eax"
+level = "native"
+
+# Its drawing, on its surface and its hit map.
+[world_setup_draw]
+address = 0x005dda80
+args = ["ecx=world-setup"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", scenario_world_sizes = "biq-records:WSIZ" }
+returns = "none"
+level = "native"
+
+[world_setup_draw_sizes]
+address = 0x005ddb70
+args = ["ecx=world-setup"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", scenario_world_sizes = "biq-records:WSIZ" }
+returns = "none"
+level = "native"
+
+[world_setup_draw_barbarians]
+address = 0x005ddd40
+args = ["ecx=world-setup"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[world_setup_draw_landmass]
+address = 0x005ddf00
+args = ["ecx=world-setup"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[world_setup_draw_climate]
+address = 0x005de350
+args = ["ecx=world-setup"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[world_setup_draw_temperature]
+address = 0x005de6a0
+args = ["ecx=world-setup"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[world_setup_draw_age]
+address = 0x005de8d0
+args = ["ecx=world-setup"]
+globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
 
 [world_setup_load_art]
 address = 0x005dcf70
@@ -25023,7 +25099,9 @@ level = "native"
 
 [world_setup_release_art]
 address = 0x005dd980
-recompiled = true
+args = ["ecx=world-setup"]
+returns = "eax"
+level = "native"
 
 # Its input (civ3/ui/front_end.cpp): the mouse, a click, a key and its
 # buttons, on a hit map of 8 by 8.

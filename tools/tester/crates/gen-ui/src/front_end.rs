@@ -1,7 +1,11 @@
 //! The front end (civ3/ui/front_end.cpp, civ3/ui/civilopedia.cpp).
 //!
 //! - world-setup: the world setup screen: its vtable's run (0x110) and redraw (0x124), its two buttons
-//!   and the seed's text field (shown, 4; hidden, 8; and others), the seed's text and the choices.
+//!   and the seed's text field (shown, 4; hidden, 8; and others), the seed's text and the choices;
+//!   for its drawing also its surface, fonts, hit map and the spot under the mouse.
+//! - world-setup-surface: the same at its surface (0x274), where its surface's vtable's deleting destructor is
+//!   called.
+//! - world-setup-memory: its place before its constructor.
 //! - player-setup: the player setup screen: its vtable, controls and the scenario's civilizations' list
 //!   (none).
 //! - civilopedia: the Civilopedia: its vtable's run (0x110) and redraw (0x124), the entry shown, the
@@ -37,7 +41,7 @@ use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::BIG;
 use civ3_gen::state::{Sparse, M32};
 use civ3_gen_checks::real_biq;
-use civ3_gen_controls::ui_parts::begin;
+use civ3_gen_controls::ui_parts::{begin, font_with};
 use civ3_gen_core::registry::{KindDecl, Module};
 use civ3_gen_engine::common::{self, *};
 use civ3_gen_engine::drawing;
@@ -169,11 +173,29 @@ fn world_setup(cx: &mut Cx) -> R<i64> {
         let spots: Vec<u8> = (0..0x100).map(|_| if cx.rng.random() < 0.2 { 0xFF } else { cx.rng.randrange_to(34) as u8 }).collect();
         cx.st.write(pixels, &spots);
         data.put(0x3958, &read(cx, hit, SURFACE_SIZE));
+    } else if WORLD_SETUP_DRAW.contains(&cx.ctx.function.as_str()) {
+        // Its drawing's: its surface, one of drawing's with its font, its three fonts, the spot under the
+        // mouse (any of the hit map's 34, or none) and its hit map, which the drawing fills.
+        let surface = drawing::value_int(cx, "drawing-surface-live", None)?;
+        let mut bytes = read(cx, surface, SURFACE_SIZE);
+        bytes[0x5C..0x60].copy_from_slice(&d(font_with(cx, false)?));
+        data.put(0x274, &bytes);
+        for at in [0x574, 0x578, 0x57C] {
+            data.put(at, &d(drawing::value_int(cx, "drawing-font", None)?));
+        }
+        data.put(0x3c2c, &d(cx.rng.randrange(-1, 34)));
+        let hit = drawing::value_int(cx, "drawing-surface-pixels", Some(2))?;
+        data.put(0x3958, &read(cx, hit, SURFACE_SIZE));
     } else {
         surfaces(cx, &mut data, &[0x3958])?;
     }
     place_sparse(cx, &data)
 }
+
+/// The world setup screen's drawing (civ3/ui/world_setup.cpp), whose screen has a surface, fonts and a hit
+/// map that it draws on.
+const WORLD_SETUP_DRAW: &[&str] = &["world_setup_draw", "world_setup_draw_sizes", "world_setup_draw_barbarians",
+    "world_setup_draw_landmass", "world_setup_draw_climate", "world_setup_draw_temperature", "world_setup_draw_age"];
 
 /// A surface's bytes (as drawing's surfaces have them).
 const SURFACE_SIZE: usize = 0x2B8;
@@ -371,6 +393,10 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             }
             int(world_setup(cx)?)
         }
+        "world-setup-surface" => int(world_setup(cx)? + 0x274),
+        // Its place on main_menu_new_game's stack before its constructor, which only that calls (0x0054ea95
+        // in the original): what the stack held.
+        "world-setup-memory" => int(place(cx, 0x3c34)?),
         "player-setup" => int(player_setup(cx)?),
         // Its history's steps are allocated unchecked, as the interface's hold of allocations says of all of these.
         "civilopedia" => int(civilopedia(cx)?),
@@ -491,6 +517,8 @@ fn kinds() -> Vec<KindDecl> {
     let screen = &["thiscall0", "thiscall1", "thiscall2", "thiscall3", "art_size"];
     let mut out = vec![
         kind("world-setup", 5, &common::distinct(&[screen, drawing::GUEST_NAMES].concat())).wide(),
+        KindDecl::new("world-setup-memory", 1).wide(),
+        kind("world-setup-surface", 1, &common::distinct(&[screen, drawing::GUEST_NAMES].concat())).wide(),
         kind("player-setup", 5, screen).wide(),
         kind("civilopedia", 5, &["thiscall0", "thiscall2", "thiscall3", "art_size"]).wide(),
         KindDecl::new("pedia-key", 5),

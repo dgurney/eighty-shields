@@ -2,21 +2,47 @@
 // game starts from.
 #pragma once
 
+#include "civ3/engine/drawing.h"
+#include "civ3/engine/flc.h"
 #include "civ3/game/map.h"
+#include "civ3/ui/controls.h"
+#include "civ3/ui/text_field.h"
 #include "civ3/native.h"
 #include "civ3/view.h"
 
 namespace civ3 {
 
-// The world setup screen, as far as its hand-written methods read it: its
-// choices, by the screen's buttons.
+// The world setup screen (constructor world_setup_construct, vtables
+// world_setup_vtable and, of its surface, world_setup_surface_vtable),
+// which main_menu_new_game makes on its stack: its art, its controls and
+// its choices, by the screen's buttons.
 struct WorldSetupLayout {
 	static constexpr bool partial = true;
 
-	uint32_t vtable;                   // 0x0000
-	uint8_t pad0[0x2b40 - 0x4];
-	uint32_t seed_text;                // 0x2b40, the seed's text field's text
-	uint8_t pad1[0x3c10 - 0x2b44];
+	embed<Form> form;                  // 0x0000
+	// Its fonts: the title's (24), the headings' (14) and the choices' (14).
+	gaddr<DrawingFont> title_font;     // 0x0574
+	gaddr<DrawingFont> heading_font;   // 0x0578
+	gaddr<DrawingFont> choice_font;    // 0x057c
+	embed<Sprite> background;          // 0x0580
+	// The large pictures of each choice and its buttons, plain, under the
+	// mouse and chosen, of the landmass and water's nine (by water across
+	// and landmass down) and of the climates', temperatures' and ages'
+	// three.
+	embed<Sprite> landmass_pictures[9]; // 0x05ac
+	embed<Sprite> landmass_buttons[27]; // 0x0738
+	embed<Sprite> climate_pictures[3]; // 0x0bdc
+	embed<Sprite> climate_buttons[9];  // 0x0c60
+	embed<Sprite> temperature_pictures[3]; // 0x0dec
+	embed<Sprite> temperature_buttons[9]; // 0x0e70
+	embed<Sprite> age_pictures[3];     // 0x0ffc
+	embed<Sprite> age_buttons[9];      // 0x1080
+	uint8_t seed_field[0x2bb0 - 0x120c]; // 0x120c, the seed's TextField
+	embed<Button> ok_button;           // 0x2bb0, Continue (0)
+	embed<Button> back_button;         // 0x3284, Back (-1)
+	// Its hit map, a surface whose pixels are the spots of its choices
+	// (255 off them).
+	embed<Surface> hit_map;            // 0x3958
 	int32_t world_size;                // 0x3c10, 5 random
 	int32_t barbarian_activity;        // 0x3c14, one above the setting's (0 none)
 	int32_t ocean_coverage;            // 0x3c18
@@ -27,7 +53,20 @@ struct WorldSetupLayout {
 	int32_t hovered;                   // 0x3c2c, the hit map's spot under the mouse, -1 for none
 	int32_t result;                    // 0x3c30, -1 cancelled
 };
-static_assert(offsetof(WorldSetupLayout, seed_text) == 0x2b40);
+static_assert(offsetof(WorldSetupLayout, title_font) == 0x574);
+static_assert(offsetof(WorldSetupLayout, background) == 0x580);
+static_assert(offsetof(WorldSetupLayout, landmass_pictures) == 0x5ac);
+static_assert(offsetof(WorldSetupLayout, landmass_buttons) == 0x738);
+static_assert(offsetof(WorldSetupLayout, climate_pictures) == 0xbdc);
+static_assert(offsetof(WorldSetupLayout, climate_buttons) == 0xc60);
+static_assert(offsetof(WorldSetupLayout, temperature_pictures) == 0xdec);
+static_assert(offsetof(WorldSetupLayout, temperature_buttons) == 0xe70);
+static_assert(offsetof(WorldSetupLayout, age_pictures) == 0xffc);
+static_assert(offsetof(WorldSetupLayout, age_buttons) == 0x1080);
+static_assert(offsetof(WorldSetupLayout, seed_field) == 0x120c);
+static_assert(offsetof(WorldSetupLayout, ok_button) == 0x2bb0);
+static_assert(offsetof(WorldSetupLayout, back_button) == 0x3284);
+static_assert(offsetof(WorldSetupLayout, hit_map) == 0x3958);
 static_assert(offsetof(WorldSetupLayout, world_size) == 0x3c10);
 static_assert(offsetof(WorldSetupLayout, barbarian_activity) == 0x3c14);
 static_assert(offsetof(WorldSetupLayout, age) == 0x3c28);
@@ -36,22 +75,23 @@ static_assert(offsetof(WorldSetupLayout, result) == 0x3c30);
 
 struct WorldSetup : View<WorldSetup, WorldSetupLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, seed_text, world_size, barbarian_activity, ocean_coverage, landmass, aridity, temperature,
-	            age, hovered, result)
+	CIV3_FIELDS(form, title_font, heading_font, choice_font, background, landmass_pictures, landmass_buttons,
+	            climate_pictures, climate_buttons, temperature_pictures, temperature_buttons, age_pictures, age_buttons, seed_field, ok_button,
+	            back_button, hit_map, world_size, barbarian_activity, ocean_coverage, landmass, aridity,
+	            temperature, age, hovered, result)
 
-	// Its hit map, a surface whose pixels are the spots of its choices
-	// (255 off them).
-	static constexpr uint32_t hit_map_at = 0x3958;
+	TextField seed() const { return {mem, addr + static_cast<uint32_t>(offsetof(WorldSetupLayout, seed_field))}; }
+
 	// The hit map's spots: the world sizes (5 random), the barbarians'
 	// activities, the landmass and water's nine and random, then the
-	// climates', the temperatures' and the ages' three and random each.
+	// climates', the temperatures' and the ages' three, the climate's
+	// random after its three, which makes all three random.
 	static constexpr int32_t spot_barbarians = 6, spot_landmass = 12, spot_landmass_random = 21, spot_climate = 22,
 	                         spot_temperature = 26, spot_age = 30, spot_end = 34;
 	// The choice that is random.
 	static constexpr int32_t random_choice = 3;
-
-	// Its two controls that it hides as it opens [guess: the scenario's].
-	static constexpr uint32_t hidden_at[2] = {0x2bb0, 0x3284};
+	// A button's sprites in its array, by its state.
+	enum ButtonState : uint32_t { plain = 0, under_mouse = 1, chosen = 2 };
 };
 
 namespace ui {
@@ -115,6 +155,33 @@ void world_setup_load_art(rc::Cpu& c, WorldSetup self, WorldCharacteristics worl
 // result (-1 cancelled).
 int32_t world_setup_run(rc::Cpu& c, WorldSetup self, WorldCharacteristics world, uint8_t new_game);
 
+// The world setup screen's life: its constructor (its form, its sprites,
+// its seed's field, its two buttons and its hit map), its destructor, its
+// deleting destructor (the vtable's slot 0, and the same from its
+// surface's vtable's slot 3), and the release of its art as its run ends
+// (its hit map and its sprites, the climate's and the temperature's
+// buttons but the first of each state released three times and the
+// others not at all; its cursor refreshed).
+WorldSetup world_setup_construct(rc::Cpu& c, WorldSetup self);
+void world_setup_destruct(rc::Cpu& c, WorldSetup self);
+uint32_t world_setup_delete(rc::Cpu& c, WorldSetup self, int32_t flags);
+uint32_t world_setup_delete_from_surface(rc::Cpu& c, uint32_t surface, int32_t flags);
+uint32_t world_setup_release_art(rc::Cpu& c, WorldSetup self);
+
+// The screen drawn (slot 0x58): its background and title, its choices
+// (the landmass and water, the barbarians, the world sizes, the
+// temperature, the climate and the age), the seed's heading and its field.
+// Each choice draws its heading, its large picture where it has one, its
+// buttons, each plain, under the mouse or chosen, with its text, and its
+// spots on the hit map.
+void world_setup_draw(rc::Cpu& c, WorldSetup self);
+void world_setup_draw_sizes(rc::Cpu& c, WorldSetup self);
+void world_setup_draw_barbarians(rc::Cpu& c, WorldSetup self);
+void world_setup_draw_landmass(rc::Cpu& c, WorldSetup self);
+void world_setup_draw_climate(rc::Cpu& c, WorldSetup self);
+void world_setup_draw_temperature(rc::Cpu& c, WorldSetup self);
+void world_setup_draw_age(rc::Cpu& c, WorldSetup self);
+
 // The world setup screen's input (its vtable's 0x6c, 0x74, 0x8c and 0xd4):
 // the spot under the mouse kept, with the sound of a new one; a click's
 // choice (a world size or the barbarians' with one sound, the others with
@@ -141,6 +208,18 @@ bool main_menu_new_game(rc::Cpu& c, int32_t mode);
 
 CIV3_NATIVE(thiscall, civ3::ui::world_setup_load_art, world_setup_load_art);
 CIV3_NATIVE(thiscall, civ3::ui::world_setup_run, world_setup_run);
+CIV3_NATIVE(thiscall, civ3::ui::world_setup_construct, world_setup_construct);
+CIV3_NATIVE(thiscall, civ3::ui::world_setup_destruct, world_setup_destruct);
+CIV3_NATIVE(thiscall, civ3::ui::world_setup_delete, world_setup_delete);
+CIV3_NATIVE(thiscall, civ3::ui::world_setup_delete_from_surface, world_setup_delete_from_surface);
+CIV3_NATIVE(thiscall, civ3::ui::world_setup_release_art, world_setup_release_art);
+CIV3_NATIVE(thiscall, civ3::ui::world_setup_draw, world_setup_draw);
+CIV3_NATIVE(thiscall, civ3::ui::world_setup_draw_sizes, world_setup_draw_sizes);
+CIV3_NATIVE(thiscall, civ3::ui::world_setup_draw_barbarians, world_setup_draw_barbarians);
+CIV3_NATIVE(thiscall, civ3::ui::world_setup_draw_landmass, world_setup_draw_landmass);
+CIV3_NATIVE(thiscall, civ3::ui::world_setup_draw_climate, world_setup_draw_climate);
+CIV3_NATIVE(thiscall, civ3::ui::world_setup_draw_temperature, world_setup_draw_temperature);
+CIV3_NATIVE(thiscall, civ3::ui::world_setup_draw_age, world_setup_draw_age);
 CIV3_NATIVE(thiscall, civ3::ui::world_setup_mouse_move, world_setup_mouse_move);
 CIV3_NATIVE(thiscall, civ3::ui::world_setup_left_down, world_setup_left_down);
 CIV3_NATIVE(thiscall, civ3::ui::world_setup_key, world_setup_key);
