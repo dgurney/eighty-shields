@@ -36053,3 +36053,34 @@ level = "native"
 [sscanf]
 address = 0x0064addc
 recompiled = true
+
+[right_click_menu_part_delete]
+address = 0x004edea0
+args = ["ecx=menu-surface", "one-of:0,1"]
+returns = "eax"
+level = "native"
+
+[main_screen_part_delete]
+address = 0x004edeb0
+args = ["ecx=main-screen-part", "one-of:0,1"]
+returns = "eax"
+level = "native"
+
+[main_screen_dataio_delete]
+address = 0x004edec0
+args = ["ecx=main-screen-dataio", "one-of:0,1"]
+returns = "eax"
+level = "native"
+
+[main_screen_record_size]
+address = 0x004eb960
+args = ["ecx=main-screen-dataio"]
+returns = "eax"
+level = "native"
+
+[main_screen_paint]
+address = 0x004ee7a0
+args = ["ecx=main-screen"]
+globals = { quit_game = "one-of:0,0,1" }
+returns = "none"
+level = "native"

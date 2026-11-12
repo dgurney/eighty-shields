@@ -1503,6 +1503,15 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "list-box" => int(list_box(cx, edge)?),
         "list-box-base" => int(list_box(cx, edge)? + ui_parts::LIST_BOX_BASE as i64),
         "window" => int(window(cx, edge)?),
+        // The screen's surface part (0x274) and its DataIO part (0x574), whose vtables' slots take them.
+        "main-screen-part" => int(main_screen(cx, edge)? + 0x274),
+        // Its block's size, which the screen's constructor sets (dataio_set_block at 0x004df315: its 0x4dbc to its
+        // 0x4e98 and 8 more).
+        "main-screen-dataio" => {
+            let part = main_screen(cx, edge)? + 0x574;
+            cx.st.write32(part + 0xC, 0xE4);
+            int(part)
+        }
         "main-screen" => {
             let at = main_screen(cx, edge)?;
             if cx.ctx.function == "main_screen_victory_movie" {
@@ -1909,6 +1918,8 @@ fn kinds() -> Vec<KindDecl> {
         kind("window", 3, &["thiscall0", "thiscall1", "cdecl0"]),
         kind("window-control", 3, &["thiscall1"]),
         KindDecl::new("main-screen", 3).wide().guests(&[("thiscall6", None), ("thiscall0", None), ("thiscall3", None)]),
+        KindDecl::new("main-screen-part", 3).wide(),
+        KindDecl::new("main-screen-dataio", 3).wide(),
         kind("wonder-splash", 1, &["thiscall0", "thiscall1", "thiscall3"]),
         KindDecl::new("splash-wonder", 1),
         KindDecl::new("biq-great-wonder", 1),

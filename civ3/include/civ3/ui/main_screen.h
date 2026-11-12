@@ -255,6 +255,8 @@ struct MainScreen : View<MainScreen, MainScreenLayout> {
 	            map_list_dirty, mouse_x, mouse_y, animator)
 
 	static constexpr uint32_t main_gui_at = 0x5450, animator_at = 0x2e1b8, timer_at = 0x1c0d0, turn_timer_at = 0x2e164;
+	// Its DataIO base, after its Form: the part its saves' records go through.
+	static constexpr uint32_t dataio_at = 0x574;
 	// Its game popup, whose text a civilization's destruction sets for its summary.
 	static constexpr uint32_t popup_at = 0x1668c;
 	// The mode that a selection leaves as it is.
@@ -768,6 +770,16 @@ void main_screen_redraw_explored_tile(rc::Cpu& c, MainScreen self, int32_t x, in
 // shows.
 uint32_t main_screen_delete(rc::Cpu& c, MainScreen self, uint32_t flags);
 uint32_t right_click_menu_delete(rc::Cpu& c, uint32_t self, uint32_t flags);
+// The parts' deleting destructors (civ3/ui/main_screen_slots.cpp): the
+// right-click menu's surface part's (0x004edea0), the main screen's surface
+// part's (0x004edeb0) and DataIO part's (0x004edec0); the DataIO part's
+// record size (0x004eb960); and the screen's paint slot (0x004ee7a0), which
+// asks the animator to draw the map anew.
+uint32_t right_click_menu_part_delete(rc::Cpu& c, uint32_t part, uint32_t flags);
+uint32_t main_screen_part_delete(rc::Cpu& c, uint32_t part, uint32_t flags);
+uint32_t main_screen_dataio_delete(rc::Cpu& c, uint32_t part, uint32_t flags);
+uint32_t main_screen_record_size(rc::Cpu& c, uint32_t dataio);
+void main_screen_paint(rc::Cpu& c, MainScreen self);
 void main_screen_wheel(rc::Cpu& c, MainScreen self, int32_t delta, int32_t unused_a, int32_t unused_b);
 int32_t main_screen_end_mode(rc::Cpu& c, MainScreen self);
 void main_screen_toggle_zoom(rc::Cpu& c, MainScreen self);
@@ -941,6 +953,11 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_draw_tile, main_screen_draw_tile);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_redraw_explored_tile, main_screen_redraw_explored_tile);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_delete, main_screen_delete);
 CIV3_NATIVE(thiscall, civ3::ui::right_click_menu_delete, right_click_menu_delete);
+CIV3_NATIVE(thiscall, civ3::ui::right_click_menu_part_delete, right_click_menu_part_delete);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_part_delete, main_screen_part_delete);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_dataio_delete, main_screen_dataio_delete);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_record_size, main_screen_record_size);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_paint, main_screen_paint);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_wheel, main_screen_wheel);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_end_mode, main_screen_end_mode);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_toggle_zoom, main_screen_toggle_zoom);

@@ -1866,6 +1866,7 @@ main_screen_confirm_revolution = { frame = [], registers = [] }
 main_screen_confirm_sacrifice = { frame = [], registers = [] }
 main_screen_confirm_upgrade = { frame = [], registers = [] }
 main_screen_create_unit = { frame = [], registers = [] }
+main_screen_dataio_delete = { frame = [], registers = [] }
 main_screen_debug_key = { frame = [], registers = [] }
 main_screen_debug_start = { frame = [], registers = [] }
 main_screen_delete = { frame = [], registers = [] }
@@ -1908,6 +1909,8 @@ main_screen_new_government_available = { frame = [], registers = [] }
 main_screen_next_unit = { frame = [], registers = [] }
 main_screen_open_right_click_menu = { frame = [], registers = [] }
 main_screen_other_unit = { frame = [], registers = [] }
+main_screen_paint = { frame = [], registers = [] }
+main_screen_part_delete = { frame = [], registers = [] }
 main_screen_perform_action = { frame = [], registers = [] }
 main_screen_player = { frame = [], registers = [] }
 main_screen_player_sits_out = { frame = [], registers = [] }
@@ -1916,6 +1919,7 @@ main_screen_production_menu = { frame = [], registers = [] }
 main_screen_railroad_to_tile = { frame = [], registers = [] }
 main_screen_rebase = { frame = [], registers = [] }
 main_screen_recon = { frame = [], registers = [] }
+main_screen_record_size = { frame = [], registers = [] }
 main_screen_redraw_explored_tile = { frame = [], registers = [] }
 main_screen_redraw_tile = { frame = [], registers = [] }
 main_screen_rename_unit = { frame = [], registers = [] }
@@ -2917,6 +2921,7 @@ right_click_menu_destroy = { frame = [], registers = [] }
 right_click_menu_drag = { frame = [], registers = [] }
 right_click_menu_flip_drag = { frame = [], registers = [] }
 right_click_menu_initialize = { frame = [], registers = [] }
+right_click_menu_part_delete = { frame = [], registers = [] }
 ring_remove_at = { frame = [], registers = [] }
 round_button_sprites_destroy = { frame = [], registers = [] }
 round_button_sprites_initialize = { frame = [], registers = [] }
