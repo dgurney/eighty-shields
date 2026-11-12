@@ -4,6 +4,7 @@
 
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/native.h"
+#include "civ3/ui/main_screen.h"
 #include "civ3/view.h"
 
 namespace civ3 {
@@ -87,6 +88,13 @@ void animator_reset(rc::Cpu& c, Animator self);
 // cleared, the slots after it moved down over it, the count one less. The
 // hotseat's turn ends them before a player's (civ3/game/turn_loop.cpp).
 void animator_end_messages(rc::Cpu& c, Animator self);
+// The map's messages the animator draws: `m` added in the next slot, of 50
+// (0x004f04c0); `m` ended, its text cleared and the later ones moved down a
+// slot (0x004f04f0); the first shown one, its place worked out again, that
+// meets `rect` (0x004f05d0), or none.
+void animator_add_message(rc::Cpu& c, Animator self, MapMessage m);
+void animator_end_message(rc::Cpu& c, Animator self, MapMessage m);
+uint32_t animator_message_over(rc::Cpu& c, Animator self, gaddr<const int32_t> rect);
 
 } // namespace ui
 } // namespace civ3
@@ -94,3 +102,6 @@ void animator_end_messages(rc::Cpu& c, Animator self);
 CIV3_NATIVE(thiscall, civ3::ui::animator_update, animator_update);
 CIV3_NATIVE(thiscall, civ3::ui::animator_reset, animator_reset);
 CIV3_NATIVE(thiscall, civ3::ui::animator_end_messages, animator_end_messages);
+CIV3_NATIVE(thiscall, civ3::ui::animator_add_message, animator_add_message);
+CIV3_NATIVE(thiscall, civ3::ui::animator_end_message, animator_end_message);
+CIV3_NATIVE(thiscall, civ3::ui::animator_message_over, animator_message_over);

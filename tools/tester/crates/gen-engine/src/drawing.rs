@@ -69,6 +69,8 @@ pub const SURFACE_SLOTS: Slots = &[
     // The text's: its font, the system font back, its colour by index and by RGB, and TextOutA.
     (0xA8, "drawing_ok1"), (0xAC, "drawing_ok0"), (0xB0, "drawing_ok1"), (0xB4, "drawing_ok3"), (0xB8, "drawing_text_out"),
     (0x10, "drawing_pixels"), (0x14, "drawing_pixel8"), (0x1C, "drawing_pixel16"),
+    // Its colour key, which a map message's drawing fills with (0x004d7d52).
+    (0xC0, "surface_color_key"),
 ];
 
 /// A surface's slots and `more`, which a slot in both takes.

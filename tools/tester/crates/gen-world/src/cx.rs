@@ -30,6 +30,9 @@ pub struct Ctx {
     pub allocations_hold: bool,
     /// "allocation-limit".
     pub allocation_limit: Option<i64>,
+    /// The byte the frame pump's stub clears (consts::PUMP_CLEARS), or 0: what a timer's callback that the
+    /// pump's message loop runs clears.
+    pub pump_clears: i64,
     /// "first-results": a kind's own first results of the queue.
     pub first_results: Vec<i64>,
     /// "drawing": jgl's world is made.

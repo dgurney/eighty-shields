@@ -211,7 +211,6 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x004e8850, "main_screen_open_right_click_menu", 4, true),
     (0x005aa820, "open_tile_info", 3, true),
     (0x005be970, "unit_can_move", 0, true),
-    (0x00626830, "pump_frame", 0, false),
     (0x004df510, "main_screen_mode_reset", 0, true),
     (0x004d8620, "main_screen_mode_cursor", 3, true),
     (0x004e3c60, "main_screen_tile_from_point", 4, true),
@@ -376,7 +375,6 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x00403120, "animation_draw_extra", 4, true),
     (0x004f08f0, "animator_draw_effects", 3, true),
     (0x004f0780, "animator_draw_messages", 4, true),
-    (0x004d7dc0, "map_message_rect", 0, true),
     (0x004d7d40, "map_message_draw", 2, true),
     (0x004f04f0, "animator_end_message", 1, true),
     (0x006025f0, "window_present", 1, true),
@@ -1392,6 +1390,15 @@ fn late_4(t: &mut Tables) {
     t.game("surface_text_width", g(1, rl(&[&format!("cmp dword ptr [{:#x}], {:#x}", ui::MEASURED_MARK, ui::MEASURED_MAGIC), "jne 5f",
         "push edi", "mov edi, dword ptr [esp+8]", "xor eax, eax", "1:", "cmp byte ptr [edi+eax], 0", "je 2f", "inc eax", "jmp 1b",
         "2:", "shl eax, 3", "pop edi", "5:", "ret 4"])).this().game());
+    // A frame of the message pump, whose message loop runs the timers' callbacks: the byte a state names
+    // cleared (PUMP_CLEARS), as a map message's first second's callback clears its waiting.
+    t.stub(0x00626830, "pump_frame");
+    t.game("pump_frame", g(0, rl(&["push edx", &format!("mov edx, dword ptr [{PUMP_CLEARS:#x}]"), "test edx, edx",
+        "jz 1f", "mov byte ptr [edx], 0", "1:", "pop edx", "ret"])).game());
+    // A map message's place on the screen, which gives its rectangle (its 0x28) as the message's own code
+    // does at both its returns (0x004d7e07, 0x004d7e96).
+    t.stub(0x004d7dc0, "map_message_rect");
+    t.game("map_message_rect", g(0, l(&["lea eax, [ecx+0x28]", "ret"])).this().game());
     // The tooltip taken away (0x00609d60), which loads ecx with the shown
     // tip's text (window_tooltip_text) before it tests it, and calls on
     // where there is one: its callers' ecx is not theirs after it.

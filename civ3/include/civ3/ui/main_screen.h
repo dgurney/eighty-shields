@@ -11,36 +11,42 @@
 
 namespace civ3 {
 
-// A message shown on the map (C3X's MapMessage), 0x170 bytes, as far as
-// the main screen reads it: whether it is shown, and when it was and for how
-// long, in timeGetTime's milliseconds.
+// A message shown on the map (C3X's MapMessage), 0x170 bytes: its text
+// above a tile, shown from shown_at for `duration` milliseconds of
+// timeGetTime's, and drawn by the animator while it is in its messages.
 struct MapMessageLayout {
-	uint8_t pad0[0x8];
+	uint8_t pad0[0x4];
+	uint8_t waiting;                   // 0x004, set for its first second, which a waiting show waits out
+	uint8_t pad0a[0x8 - 0x5];
 	uint32_t font;                     // 0x008, the font its text is drawn in
 	uint32_t flags;                    // 0x00c, 0x80000000 as the turns start [what: not known]
-	int32_t unknown_10;                // 0x010, -1 as the turns start
+	int32_t back_color;                // 0x010, its text style's second colour, -1 as the turns start [guess: none]
 	uint32_t color;                    // 0x014, white: 0x8000ffff in RGB 565, else 0x80007fff
-	uint8_t pad0b[0x20 - 0x18];
+	int32_t x;                         // 0x018, the tile it is shown above
+	int32_t y;                         // 0x01c
 	int32_t index;                     // 0x020, its slot in the animator's messages
-	uint8_t pad2[0x26 - 0x24];
+	uint8_t lowered;                   // 0x024, shown half a tile lower, off another message
+	uint8_t on_screen;                 // 0x025, its tile is on the screen, and `rect` its place
 	uint8_t shown;                     // 0x026
-	uint8_t pad3[0x68 - 0x27];
-	uint8_t unknown_68;                // 0x068, cleared as the animator ends it
-	uint8_t pad1[0x168 - 0x69];
+	uint8_t pad2[0x28 - 0x27];
+	int32_t rect[4];                   // 0x028, left, top, right and bottom on the screen, or 0s
+	uint8_t timer[0x30];               // 0x038, a Timer: its first second's end, then the restart of its time
+	char text[0x100];                  // 0x068, cleared as the animator ends it
 	uint32_t shown_at;                 // 0x168
-	uint32_t duration;                 // 0x16c
+	uint32_t duration;                 // 0x16c, in milliseconds
 };
 static_assert(offsetof(MapMessageLayout, font) == 0x008);
 static_assert(offsetof(MapMessageLayout, color) == 0x014);
 static_assert(offsetof(MapMessageLayout, index) == 0x020);
 static_assert(offsetof(MapMessageLayout, shown) == 0x026);
-static_assert(offsetof(MapMessageLayout, unknown_68) == 0x068);
+static_assert(offsetof(MapMessageLayout, timer) == 0x038);
+static_assert(offsetof(MapMessageLayout, text) == 0x068);
 static_assert(offsetof(MapMessageLayout, shown_at) == 0x168);
 static_assert(sizeof(MapMessageLayout) == 0x170);
 
 struct MapMessage : View<MapMessage, MapMessageLayout> {
 	using View::View;
-	CIV3_FIELDS(font, flags, unknown_10, color, index, shown, unknown_68, shown_at, duration)
+	CIV3_FIELDS(waiting, font, flags, back_color, color, x, y, index, lowered, on_screen, shown, rect, timer, text, shown_at, duration)
 };
 
 // A list of unit ids (C3X's UnitIDList), 0x10 bytes, and its nodes, 0x10
@@ -413,6 +419,18 @@ namespace ui {
 // shows none or whose message has been shown its time (that one hidden
 // first); none where all 50 show one still. `flag` is the show's
 // (map_message_show) [guess: whether it centres the map on it].
+// A map message's methods (civ3/ui/map_messages.cpp): its show above
+// (x, y) of the script's text under `key`, waiting out its first second
+// where `wait` asks (0x004d7810); its drawing on `surface`, shaded from the
+// screen's surface `screen` (0x004d7d40); its place on the screen, which it gives
+// (0x004d7dc0); and its timer's callbacks, the first second's end
+// (0x004ee500) and its time's restart (0x004ee4e0).
+void map_message_show(rc::Cpu& c, MapMessage self, int32_t x, int32_t y, gaddr<const char> key, uint8_t wait);
+void map_message_draw(rc::Cpu& c, MapMessage self, uint32_t surface, uint32_t screen);
+uint32_t map_message_rect(rc::Cpu& c, MapMessage self);
+uint32_t map_message_first_second(rc::Cpu& c, uint32_t message);
+uint32_t map_message_time_restart(rc::Cpu& c, uint32_t message);
+
 void main_screen_map_message(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, gaddr<const char> key,
                              int32_t flag);
 
@@ -949,6 +967,11 @@ CIV3_NATIVE(thiscall, civ3::ui::menu_unit_item_construct, menu_unit_item_constru
 CIV3_NATIVE(thiscall, civ3::ui::menu_unit_item_assign, menu_unit_item_assign);
 CIV3_NATIVE(cdecl, civ3::ui::menu_units_before, menu_units_before);
 CIV3_NATIVE(thiscall, civ3::ui::menu_unit_item_before, menu_unit_item_before);
+CIV3_NATIVE(thiscall, civ3::ui::map_message_show, map_message_show);
+CIV3_NATIVE(thiscall, civ3::ui::map_message_draw, map_message_draw);
+CIV3_NATIVE(thiscall, civ3::ui::map_message_rect, map_message_rect);
+CIV3_NATIVE(cdecl, civ3::ui::map_message_first_second, map_message_first_second);
+CIV3_NATIVE(cdecl, civ3::ui::map_message_time_restart, map_message_time_restart);
 CIV3_NATIVE(thiscall, civ3::ui::menu_unit_items_construct, menu_unit_items_construct);
 CIV3_NATIVE(cdecl, civ3::ui::menu_unit_items_destroy, menu_unit_items_destroy);
 CIV3_NATIVE(thiscall, civ3::ui::menu_unit_items_erase, menu_unit_items_erase);

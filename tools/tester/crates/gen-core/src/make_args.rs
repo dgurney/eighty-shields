@@ -1471,6 +1471,7 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
         st.write(queue, &le_words(&results));
         for (a, v) in [
             (LOG_COUNT, 0),
+            (PUMP_CLEARS, ctx.pump_clears),
             (LOG_HASH, FNV),
             (LOG_PTR, log),
             (LOG_END, log + LOG_SIZE),

@@ -43,6 +43,20 @@ namespace civ3::ui {
 
 namespace {
 
+// A map message ended (0x004f04f0, which animator_end_messages inlines): its
+// text cleared, the later messages moved down a slot, keeping their indexes.
+void end_message(Animator self, MapMessage m) {
+	const int32_t at = m.index();
+	rc::wr8(m.mem, m.text().addr, 0);
+	const int32_t count = self.message_count();
+	if (at < count - 1) {
+		const uint32_t from = self.messages().addr + 4 * static_cast<uint32_t>(at);
+		std::memmove(self.mem + from, self.mem + from + 4, 4 * static_cast<uint32_t>(count - (at + 1)));
+	}
+	m.shown() = 0;
+	self.message_count() = self.message_count() - 1;
+}
+
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 // The map's form on the main screen (C3X's Units_Control, the screen's
@@ -273,19 +287,33 @@ void animator_reset(rc::Cpu& c, Animator self) {
 	for (uint32_t k = 0; k < 4; ++k) self.dirty()[k] = 0;
 }
 
-void animator_end_messages(rc::Cpu&, Animator self) {
-	for (int32_t slot = self.message_count() - 1; slot >= 0; --slot) {
-		const MapMessage m(self.mem, self.messages()[u32(slot)]);
-		const int32_t at = m.index();
-		m.unknown_68() = 0;
-		const int32_t count = self.message_count();
-		if (at < count - 1) {
-			const uint32_t from = self.messages().addr + 4 * u32(at);
-			std::memmove(self.mem + from, self.mem + from + 4, 4 * u32(count - (at + 1)));
-		}
-		m.shown() = 0;
-		self.message_count() = self.message_count() - 1;
+void animator_add_message(rc::Cpu&, Animator self, MapMessage m) {
+	if (self.message_count() >= 0x32) return;
+	m.index() = self.message_count().get();
+	self.messages()[u32(self.message_count())] = m.addr;
+	self.message_count() = self.message_count() + 1;
+}
+
+void animator_end_message(rc::Cpu&, Animator self, MapMessage m) { end_message(self, m); }
+
+uint32_t animator_message_over(rc::Cpu& c, Animator self, gaddr<const int32_t> rect) {
+	// The first shown message whose place (worked out again) meets `rect`.
+	// The meeting rectangle where the original has it, which the callee
+	// writes.
+	constexpr uint32_t depth = 0x20;
+	const uint32_t meet = c.esp - 0x10;
+	for (int32_t k = 0; k < self.message_count(); ++k) {
+		const MapMessage m(c, self.messages()[u32(k)]);
+		if (!m.shown()) continue;
+		const uint32_t place = method_at(c, depth, civ3_map_message_rect, m.addr);
+		if (import_at(c, depth, imports::IntersectRect, {meet, rect.addr, place})) return self.messages()[u32(k)];
 	}
+	return 0;
+}
+
+void animator_end_messages(rc::Cpu&, Animator self) {
+	for (int32_t slot = self.message_count() - 1; slot >= 0; --slot)
+		end_message(self, MapMessage(self.mem, self.messages()[u32(slot)]));
 }
 
 } // namespace civ3::ui
@@ -293,3 +321,6 @@ void animator_end_messages(rc::Cpu&, Animator self) {
 CIV3_ADAPTER(animator_update, civ3::ui::animator_update);
 CIV3_ADAPTER(animator_reset, civ3::ui::animator_reset);
 CIV3_ADAPTER(animator_end_messages, civ3::ui::animator_end_messages);
+CIV3_ADAPTER(animator_add_message, civ3::ui::animator_add_message);
+CIV3_ADAPTER(animator_end_message, civ3::ui::animator_end_message);
+CIV3_ADAPTER(animator_message_over, civ3::ui::animator_message_over);

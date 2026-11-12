@@ -119,7 +119,7 @@ void main_screen_start_turns(rc::Cpu& c, MainScreen self) {
 		const uint32_t font = static_cast<uint32_t>(call(c, civ3_font_get, {0xa, 0, 0}));
 		call_virtual(c, jgl, jgl_is_rgb565);
 		m.flags() = 0x80000000;
-		m.unknown_10() = -1;
+		m.back_color() = -1;
 		const uint32_t rgb565 = call_virtual(c, jgl, jgl_is_rgb565);
 		m.font() = font;
 		m.color() = rgb565 == 1 ? 0x8000ffffu : 0x80007fffu;

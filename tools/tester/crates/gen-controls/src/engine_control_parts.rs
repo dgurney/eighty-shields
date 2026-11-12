@@ -713,8 +713,9 @@ fn popup_laid(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
 
 // The install's script's sections that the reader's states read (script_text), by key, each with the
 // next section's key line after it.
-const SCRIPT_KEYS: [&[u8]; 10] = [
+const SCRIPT_KEYS: [&[u8]; 13] = [
     b"REALLYQUIT", b"DISORDER_REPORT", b"MOVE_AHEAD_PONY", b"END_GAME_LIMITS", b"CUSTOMNAMES", b"PREFS", b"CONFIRM_ABANDON_CITY", b"MYSTERIOUS", b"END_GAME_WIN_TT", b"UNITJUNGLEDISEASE",
+    b"COMBATCONQUER", b"LANDCONQUER", b"NOTAMPHIB",
 ];
 // A section with every word the reader knows, as a scenario's script may have them: its own lines, not
 // the install's.
@@ -770,9 +771,21 @@ fn script_lines(cx: &mut Cx, key: Option<&[u8]>) -> R<()> {
         let cut = cx.rng.randrange_to(lines.len() as i64) as usize;
         lines.truncate(cut);
     }
+    text_lines(cx, &lines)
+}
+
+/// The install's script's lines of the section `key` names, or none, which section_lines gives.
+pub fn install_section(key: &[u8]) -> Vec<Vec<u8>> {
+    let text: &[u8] = SCRIPT.get().unwrap().get(key).map_or(&[], |s| s.as_slice());
+    let split: Vec<&[u8]> = text.split(|c| *c == b'\n').collect();
+    if split.len() > 2 { split[1..split.len() - 1].iter().map(|l| rstrip_cr(l).to_vec()).collect() } else { Vec::new() }
+}
+
+/// `lines` as the lines the global text reader's stub gives (TEXT_LINES) after a section's key line.
+pub fn text_lines<L: AsRef<[u8]>>(cx: &mut Cx, lines: &[L]) -> R<()> {
     let mut at_lines = 0;
     if !lines.is_empty() {
-        let data: Vec<u8> = lines.iter().flat_map(|x| x.iter().copied().chain([0])).collect();
+        let data: Vec<u8> = lines.iter().flat_map(|x| x.as_ref().iter().copied().chain([0])).collect();
         at_lines = place(cx, data.len() as i64)?;
         cx.st.write(at_lines, &data);
     }

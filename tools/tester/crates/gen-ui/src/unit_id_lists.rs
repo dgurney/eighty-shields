@@ -8,6 +8,7 @@
 
 use civ3_gen::args::{Kind, Val};
 use civ3_gen_core::registry::{KindDecl, Module};
+use civ3_gen_controls::engine_control_parts::{install_section, text_lines};
 use civ3_gen_engine::common::{self, *};
 use civ3_gen_units::place as place_bytes;
 use civ3_gen_world::cx::Cx;
@@ -52,23 +53,134 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
                 *cx.rng.choice_ref(&nodes)
             }
         }
-        _ => {
-            let n = edge_or_choice(cx, edge, &[0usize, 1, 4]);
-            let mut animator = cx.rng.randbytes(ANIMATOR_SIZE);
-            for slot in 0..n {
-                let mut m = cx.rng.randbytes(MESSAGE_SIZE);
-                m[MESSAGE_INDEX..MESSAGE_INDEX + 4].copy_from_slice(&(slot as u32).to_le_bytes());
-                let at = place_bytes(cx, &m)?;
-                animator[MESSAGES + 4 * slot..MESSAGES + 4 * slot + 4].copy_from_slice(&d(at));
+        "map-message" => {
+            let m = map_message(cx)?;
+            // The show's waiting for its first second, which its timer's callback ends as the pump runs it.
+            if cx.ctx.function == "map_message_show" {
+                cx.ctx.pump_clears = m + 4;
             }
-            animator[MESSAGE_COUNT..MESSAGE_COUNT + 4].copy_from_slice(&d(n as i64));
-            place_bytes(cx, &animator)?
+            m
         }
+        // A timer callback's message, or none (timer_set's context, which a message's own timers give).
+        "message-or-null" => {
+            if cx.rng.random() < 0.2 {
+                0
+            } else {
+                map_message(cx)?
+            }
+        }
+        // A message's key in the script, one of those the game passes, and the lines of its section that the
+        // text reader's stub gives: the install's, or a scenario's own script's, which may hold the directives
+        // a map message reads (#timer, script_line_condition's 7) or skips (the other keywords and conditions),
+        // or end at an unknown one (a condition of -1).
+        "message-key" => {
+            let key = *cx.rng.choice_ref(&[&b"COMBATCONQUER"[..], &b"LANDCONQUER"[..], &b"NOTAMPHIB"[..]]);
+            let lines: Vec<Vec<u8>> = if cx.rng.random() < 0.6 {
+                install_section(key)
+            } else {
+                let own: &[&str] = *cx.rng.choice_ref(&[
+                    &["#timer 5", "Only some units may."][..],
+                    &["Our forces", "#advisor 2", " took it."][..],
+                    &["#civ 1", "#timer 12"][..],
+                    &["First", "#unknown word", "Never read"][..],
+                ]);
+                own.iter().map(|l| l.as_bytes().to_vec()).collect()
+            };
+            text_lines(cx, &lines)?;
+            let mut text = key.to_vec();
+            text.push(0);
+            place_bytes(cx, &text)?
+        }
+        // One of the animator's messages that message-animator made.
+        "animator-message" => {
+            let messages = cx.ctx.get::<Messages>().map_or(Vec::new(), |m| m.0.clone());
+            if messages.is_empty() {
+                map_message(cx)?
+            } else {
+                *cx.rng.choice_ref(&messages)
+            }
+        }
+        // A rectangle on the screen that a message's place is tested against.
+        "message-rect" => {
+            let left = cx.rng.randrange_to(1024);
+            let top = cx.rng.randrange_to(768);
+            let (w, h) = (cx.rng.randrange_to(200), cx.rng.randrange_to(30));
+            place_bytes(cx, &[d(left), d(top), d(left + w), d(top + h)].concat())?
+        }
+        // The animator of its static place (the global animator), as message-animator's.
+        "message-animator-global" => {
+            let at = cx.places["animator"];
+            message_animator(cx, edge, Some(at))?;
+            return Ok(Val::Int(cx.st.read_word32(at).unwrap_or(0)));
+        }
+        _ => message_animator(cx, edge, None)?,
     };
     int(v)
 }
 
+/// The messages message-animator made.
+struct Messages(Vec<i64>);
+
+/// The animator with none to four of its messages shown, at `at` or a place of its own.
+fn message_animator(cx: &mut Cx, edge: Option<usize>, at: Option<i64>) -> R<i64> {
+    let n = edge_or_choice(cx, edge, &[0usize, 1, 4]);
+    let mut animator = cx.rng.randbytes(ANIMATOR_SIZE);
+    let mut messages = Vec::with_capacity(n);
+    for slot in 0..n {
+        let m = map_message(cx)?;
+        cx.st.write32(m + MESSAGE_INDEX as i64, slot as i64);
+        animator[MESSAGES + 4 * slot..MESSAGES + 4 * slot + 4].copy_from_slice(&d(m));
+        messages.push(m);
+    }
+    animator[MESSAGE_COUNT..MESSAGE_COUNT + 4].copy_from_slice(&d(n as i64));
+    cx.ctx.set(Messages(messages));
+    match at {
+        Some(a) => {
+            cx.st.write(a, &animator);
+            Ok(a)
+        }
+        None => place_bytes(cx, &animator),
+    }
+}
+
+/// A map message (main_screen.h's MapMessage) as the main screen's turns' start and its shows leave it: its
+/// font (whose height the place reads: its 0x8, 0xc and 0x10), its colours, its tile, its slot, whether it is
+/// lowered, on the screen and shown, its place, a short text and its times; the rest the driver's fill.
+fn map_message(cx: &mut Cx) -> R<i64> {
+    let ascent = *cx.rng.choice_ref(&[-1i64, 9, 12]);
+    let font = place_bytes(cx, &[d(0), d(0), d(ascent), d(14), d(3), d(0), d(0), d(0)].concat())?;
+    let mut m = cx.rng.randbytes(MESSAGE_SIZE);
+    let put = |m: &mut Vec<u8>, at: usize, v: i64| m[at..at + 4].copy_from_slice(&d(v));
+    put(&mut m, 0x8, font);
+    put(&mut m, 0xC, 0x80000000);
+    put(&mut m, 0x10, *cx.rng.choice_ref(&[-1i64, -1, 0x8000_0000]));
+    put(&mut m, 0x14, *cx.rng.choice_ref(&[0x8000_FFFFi64, 0x8000_7FFF]));
+    put(&mut m, 0x18, cx.rng.randrange_to(100));
+    put(&mut m, 0x1C, cx.rng.randrange_to(100));
+    put(&mut m, MESSAGE_INDEX, cx.rng.randrange_to(50));
+    m[0x24] = cx.rng.randrange_to(2) as u8;
+    m[0x25] = cx.rng.randrange_to(2) as u8;
+    m[0x26] = cx.rng.randrange_to(2) as u8;
+    let left = cx.rng.randrange_to(1000);
+    let top = cx.rng.randrange_to(740);
+    for (k, v) in [left, top, left + 1 + cx.rng.randrange_to(200), top + 1 + cx.rng.randrange_to(20)].into_iter().enumerate() {
+        put(&mut m, 0x28 + 4 * k, v);
+    }
+    let text = *cx.rng.choice_ref(&[&b"\0"[..], &b"Rome\0"[..], &b"Our forces have captured the city.\0"[..]]);
+    m[0x68..0x68 + text.len()].copy_from_slice(text);
+    put(&mut m, 0x168, cx.rng.getrandbits(32));
+    put(&mut m, 0x16C, *cx.rng.choice_ref(&[3000i64, 5000, 0]));
+    place_bytes(cx, &m)
+}
+
 pub fn module() -> Module {
-    let kinds = vec![KindDecl::new("unit-id-list", 3), KindDecl::new("unit-id-after", 1), KindDecl::new("message-animator", 3)];
+    let kinds = vec![KindDecl::new("unit-id-list", 3), KindDecl::new("unit-id-after", 1), KindDecl::new("message-animator", 3),
+        KindDecl::new("message-animator-global", 3),
+        KindDecl::new("map-message", 1),
+        KindDecl::new("message-or-null", 1),
+        KindDecl::new("message-key", 1),
+        KindDecl::new("animator-message", 1),
+        KindDecl::new("message-rect", 1),
+    ];
     common::module("unit_id_lists", kinds, value)
 }

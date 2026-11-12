@@ -2666,6 +2666,7 @@ unknown_0074cedc = { address = 0x0072ff68 }
 # cities' three icons, the units' movement LEDs, and the pointer to the
 # cities' icons' file name.
 explosion_shade_tables = { address = 0x009c7344 }
+str_decimal_line = { address = 0x00685f24 }
 str_explosion_palette = { address = 0x0072c25c, size = 25 }
 # A unit type's icon's PediaIcons entry: its separator, the scientific
 # leader's suffix and its prefix (civ3/game/unit_screens.cpp).
@@ -3581,7 +3582,7 @@ kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentS
             "VirtualAlloc", "VirtualFree", "Sleep", "GetTickCount", "GetLocalTime", "MoveFileA",
             "QueryPerformanceCounter", "QueryPerformanceFrequency", "DeleteCriticalSection", "lstrcpynA", "LoadLibraryA", "FreeLibrary", "GetVersionExA",
             "GlobalAlloc", "GlobalLock", "GlobalUnlock", "CreateMutexA", "ReleaseMutex"]
-user32 = ["MapVirtualKeyA", "GetSystemMetrics", "GetForegroundWindow", "ClipCursor", "MessageBoxA", "GetCursor", "LoadCursorA", "SetCursor", "CharUpperA", "GetKeyState", "GetAsyncKeyState",
+user32 = ["IntersectRect", "MapVirtualKeyA", "GetSystemMetrics", "GetForegroundWindow", "ClipCursor", "MessageBoxA", "GetCursor", "LoadCursorA", "SetCursor", "CharUpperA", "GetKeyState", "GetAsyncKeyState",
           "ReleaseCapture", "PostMessageA", "UnionRect", "PtInRect", "SetTimer", "KillTimer", "ShowCursor", "InflateRect", "OffsetRect", "DestroyWindow", "CreateWindowExA",
           "OpenClipboard", "EmptyClipboard", "SetClipboardData", "GetClipboardData", "CloseClipboard", "MessageBeep"]
 winmm = ["mmioStringToFOURCCA", "timeGetTime", "timeSetEvent", "timeKillEvent"]
@@ -6009,7 +6010,10 @@ level = "native"
 
 [map_message_show]
 address = 0x004d7810
-recompiled = true
+args = ["ecx=map-message", "map-x", "map-y", "message-key", "bool"]
+globals = { map = "map-world", map_zoomed = "map-view", animator = "message-animator-global", multiplayer_state = "one-of:0,0,4" }
+returns = "none"
+level = "native"
 
 [main_screen_right_click_tile]
 address = 0x004ea210
@@ -21932,15 +21936,22 @@ recompiled = true
 
 [map_message_rect]
 address = 0x004d7dc0
-recompiled = true
+args = ["ecx=map-message"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "eax"
+level = "native"
 
 [map_message_draw]
 address = 0x004d7d40
-recompiled = true
+args = ["ecx=map-message", "drawing-surface", "drawing-surface"]
+returns = "none"
+level = "native"
 
 [animator_end_message]
 address = 0x004f04f0
-recompiled = true
+args = ["ecx=message-animator", "animator-message"]
+returns = "none"
+level = "native"
 
 [window_present]
 address = 0x006025f0
@@ -36012,3 +36023,31 @@ level = "readable"
 address = 0x0052d8d0
 args = ["ecx=flavor-vector"]
 level = "readable"
+[map_message_first_second]
+address = 0x004ee500
+args = ["message-or-null"]
+returns = "none"
+level = "native"
+
+[map_message_time_restart]
+address = 0x004ee4e0
+args = ["message-or-null"]
+returns = "none"
+level = "native"
+
+[animator_add_message]
+address = 0x004f04c0
+args = ["ecx=message-animator", "map-message"]
+returns = "none"
+level = "native"
+
+[animator_message_over]
+address = 0x004f05d0
+args = ["ecx=message-animator", "message-rect"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "eax"
+level = "native"
+
+[sscanf]
+address = 0x0064addc
+recompiled = true
