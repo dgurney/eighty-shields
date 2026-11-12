@@ -53,6 +53,9 @@ pub enum Base {
     At(i64),
     Field(&'static str, i64),
     Vtable(&'static str),
+    /// Every object of a game global's id list (id_list.h) as the reference's run left it,
+    /// from the list-item base its slots hold: (global, the base's offset in the objects).
+    Items(&'static str, i64),
 }
 
 pub struct Range {
@@ -223,7 +226,7 @@ pub fn spec_lines(a: &Allow, places: &HashMap<String, i64>, copies: &[Snip]) -> 
             "a known fill needs exact initial bytes and a path, and only named register/range outputs"
         );
         assert!(
-            !a.ranges.iter().any(|r| matches!(r.base, Base::Vtable(_))),
+            !a.ranges.iter().any(|r| matches!(r.base, Base::Vtable(_) | Base::Items(..))),
             "a known fill names exact output ranges, not every object of a class"
         );
         out.push("f".to_owned());
@@ -260,6 +263,10 @@ pub fn spec_lines(a: &Allow, places: &HashMap<String, i64>, copies: &[Snip]) -> 
                 // A test without the global has no such object.
                 None => continue,
                 Some(at) => format!("o{}", signed_hex(*at)),
+            },
+            Base::Items(global, item_base) => match places.get(global) {
+                None => continue,
+                Some(at) => format!("l{}:{}", signed_hex(*at), signed_hex(item_base)),
             },
             Base::Reg(reg) => format!("r{:x}", reg_index(reg)),
         };

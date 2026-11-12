@@ -435,6 +435,12 @@ pub fn compare_fills(
             if r.base == RangeBase::Object {
                 continue;
             }
+            if r.base == RangeBase::Items {
+                for object in crate::compare::list_objects(|a| Some(final_word(a)), r.at, r.at_off) {
+                    allowed.push((object.wrapping_add(r.offset), r.size));
+                }
+                continue;
+            }
             let base = match r.base {
                 RangeBase::Reg => s.regs[r.at as usize] as u32,
                 RangeBase::Ptr => final_word(r.at),

@@ -107,6 +107,8 @@ pub enum RangeBase {
     Ptr,
     RegPtr,
     Object,
+    /// The objects of the id list at `at`, `at_off` below the list-item bases its slots hold.
+    Items,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -328,6 +330,12 @@ pub fn head_line(t: &mut Test, tag: &str, f: &[&str], line: &str) -> bool {
                 Some(b'o') => {
                     r.base = RangeBase::Object;
                     r.at = hx(&base[1..]) as u32;
+                }
+                Some(b'l') if base.contains(':') => {
+                    let (a, b) = base[1..].split_once(':').unwrap();
+                    r.base = RangeBase::Items;
+                    r.at = hx(a) as u32;
+                    r.at_off = hx(b) as u32;
                 }
                 Some(b'i') if base.contains(':') => {
                     let (a, b) = base[1..].split_once(':').unwrap();

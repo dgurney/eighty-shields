@@ -183,12 +183,42 @@ fn store_bytes(a: &Allow, rf: &Final, lm: &Side, rm: &Side, w: u32) -> u32 {
     range
 }
 
+/// The objects of the game's id list at `list` (civ3/include/civ3/game/id_list.h: its slots at
+/// 4 and its last slot in use at 0x10; a slot's list-item base at 4 of its 8 bytes), each
+/// `item_base` below the base its slot holds, as `rd` reads the memory (None off it).
+pub fn list_objects(rd: impl Fn(u32) -> Option<u32>, list: u32, item_base: u32) -> Vec<u32> {
+    let (Some(slots), Some(last)) = (rd(list.wrapping_add(4)), rd(list.wrapping_add(0x10))) else {
+        return Vec::new();
+    };
+    // A list of the tests' worlds is far shorter; the bound keeps a wild one from running on.
+    let n = (last as i32).clamp(-1, 0xFFFF) + 1;
+    (0..n as u32)
+        .filter_map(|i| rd(slots.wrapping_add(8 * i + 4)))
+        .filter(|item| *item != 0)
+        .map(|item| item.wrapping_sub(item_base))
+        .collect()
+}
+
 /// The bytes of the word at w that the m lines allow to differ.
 fn range_bytes(a: &Allow, s: &State, lm: &Side, rm: &Side, w: u32) -> u32 {
     let mut bytes = 0u32;
     for r in &a.ranges {
         if r.base == RangeBase::Object {
             bytes |= object_bytes(r, lm, rm, w);
+            continue;
+        }
+        if r.base == RangeBase::Items {
+            let readable = |a: u32| {
+                let page = |a: u32| rm.has_demand(a & !(PAGE - 1)) || rm.has_region(a & !(PAGE - 1));
+                (page(a) && page(a.wrapping_add(3))).then(|| rm.rd32(a))
+            };
+            for object in list_objects(readable, r.at, r.at_off) {
+                for b in 0..4 {
+                    if w.wrapping_add(b).wrapping_sub(object.wrapping_add(r.offset)) < r.size {
+                        bytes |= 0xFF << (8 * b);
+                    }
+                }
+            }
             continue;
         }
         let base = match r.base {

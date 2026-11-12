@@ -60,6 +60,10 @@ fn allow(a: &known::Allow, places: &HashMap<String, i64>, copies: &[h::Snip]) ->
                 None => continue,
                 Some(at) => (spec::RangeBase::Object, *at as u32, 0),
             },
+            known::Base::Items(global, item_base) => match places.get(global) {
+                None => continue,
+                Some(at) => (spec::RangeBase::Items, *at as u32, item_base as u32),
+            },
             known::Base::Reg(reg) => (spec::RangeBase::Reg, reg_index(reg), 0),
         };
         out.ranges.push(spec::MemRange { base, at, at_off, offset: (r.offset & M32) as u32, size: r.size as u32 });

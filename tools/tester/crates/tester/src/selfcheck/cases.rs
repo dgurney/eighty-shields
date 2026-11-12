@@ -95,6 +95,24 @@ fn copied_test(code: &[&str], desc: &str, allow: Allow, cons: Vec<Con>) -> Test 
     x
 }
 
+/// fst m32 rounding down into an object of an id list (Base::Items): the list at M1 + 0x100,
+/// whose one slot (at M1 + 0x200) holds the object's list-item base, 0x1c into it at M1.
+fn items_test(desc: &str, offset: i64) -> Test {
+    let list = M1 + 0x100;
+    let slots = M1 + 0x200;
+    let world = h::con(move |_, st| {
+        st.write32(list + 4, slots);
+        st.write32(list + 0x10, 0);
+        st.write32(slots, -1);
+        st.write32(slots + 4, M1 + 0x1C);
+    });
+    let fst = format!("fst dword ptr [{}]", h::hb(M1));
+    let mut x = test(plain(&[&fst]), "x87", desc, state_gen(vec![world], Some(x87_fixed(1, &[0.1]))), OPT_X87, 4);
+    x.places = Arc::new([("a_list".to_owned(), list)].into_iter().collect());
+    x.known = Some(known_of(Allow { ranges: leak(vec![Range { base: Base::Items("a_list", 0x1C), offset, size: 4 }]), ..NO_ALLOW }));
+    x
+}
+
 fn shld_test(allow: Option<Allow>) -> Test {
     let desc = format!("shld r16 {} a trap allowed", if allow.is_some() { "with" } else { "without" });
     let mut x = test(plain(&["shld ax, bx, 3"]), "status", &desc, StateGen::new(Vec::new()), 0, 4);
@@ -230,6 +248,8 @@ fn known_cases() -> Vec<Case> {
         case(x87_test(&[fst, mov_eax], "fst m32 rounding down, another range allowed", 1, &[0.1], Some(Allow { regs: &["eax"], ranges: absolute(M1 + 4, 4), ..NO_ALLOW })), FAIL4, false),
         case(copied_test(&[fst], "fst m32 rounding down, in states that ran the copy", Allow { ranges: absolute(M1, 4), when: ran(COPIED, false), ..NO_ALLOW }, Vec::new()), KNOWN4, false),
         case(copied_test(&[fst], "fst m32 rounding down, in states that did not run the copy", Allow { ranges: absolute(M1, 4), when: ran(COPIED, true), ..NO_ALLOW }, Vec::new()), FAIL4, false),
+        case(items_test("fst m32 rounding down into a listed object, its bytes allowed", 0), KNOWN4, false),
+        case(items_test("fst m32 rounding down into a listed object, other bytes allowed", 4), FAIL4, false),
         case(nan_test(&format!("fstp dword ptr [{}]", h::hb(M1 + 9)), "NaN stored with fstp m32 (unaligned)"), PASS4, false),
         case(nan_test(&format!("fstp qword ptr [{}]", h::hb(M1 + 9)), "NaN stored with fstp m64 (unaligned)"), PASS4, false),
         // A subnormal product (from a game block): the x87 rounds it to 53 bits and then,
