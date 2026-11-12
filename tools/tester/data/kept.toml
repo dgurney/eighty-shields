@@ -535,11 +535,13 @@ city_population_delete = { frame = [], registers = [] }
 city_population_destruct = { frame = [], registers = [] }
 city_population_record_size = { frame = [], registers = [] }
 city_population_write = { frame = [], registers = [] }
+city_produce_units = { frame = [], registers = [] }
 city_production_button_delete = { frame = [], registers = [] }
 city_production_button_draw = { frame = [], registers = [] }
 city_production_button_part_delete = { frame = [], registers = [] }
 city_production_button_right_click = { frame = [], registers = [] }
 city_production_menu = { frame = [], registers = [] }
+city_quell_resistance = { frame = [], registers = [] }
 city_queue_add = { frame = [], registers = [] }
 city_queue_set = { frame = [], registers = [] }
 city_rate_commerce = { frame = [], registers = [] }
@@ -583,6 +585,7 @@ city_toggle_tile = { frame = [], registers = [] }
 city_total_pollution = { frame = [], registers = [] }
 city_tourism = { frame = [], registers = [] }
 city_turns_to_build = { frame = [], registers = [] }
+city_unit_experience = { frame = [], registers = [] }
 city_update_culture = { frame = [], registers = [] }
 city_update_food_consumption = { frame = [], registers = ["ecx"] }
 city_wealth_income = { frame = [], registers = [] }

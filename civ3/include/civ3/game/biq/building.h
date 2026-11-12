@@ -105,6 +105,7 @@ struct Building : View<Building, BuildingLayout> {
 	// The bits of `flags` that code here names.
 	enum Flag : uint32_t {
 		center_of_empire = 1u << 0, // the palace: the section's reader leaves it on the first building only
+		veteran_land_units = 1u << 1, // the city's new land units are veterans (city_unit_experience)
 		research_50 = 1u << 2, // half as much science again in the city
 		luxury_50 = 1u << 3,
 		tax_50 = 1u << 4,
@@ -118,9 +119,12 @@ struct Building : View<Building, BuildingLayout> {
 		replaces_other_buildings = 1u << 13, // the shields' bonus of the building it requires is its own
 		must_be_near_water = 1u << 14, // a river or a lake within the city's 21 tiles
 		must_be_near_river = 1u << 15,
+		veteran_sea_units = 1u << 17,
+		veteran_air_units = 1u << 18,
 		capitalization = 1u << 19, // it turns shields into gold
 		allows_water_trade = 1u << 20,
 		allows_air_trade = 1u << 21,
+		reduces_war_weariness = 1u << 22, // a quarter of the city's size, each (city_add_war_weariness)
 		// Its tiles in water yield more shields, food or commerce: the city's
 		// tiles are summed again when it is added or removed.
 		water_yields = 7u << 23,
@@ -129,7 +133,7 @@ struct Building : View<Building, BuildingLayout> {
 		takes_special_bombard = 1u << 26,
 		stops_stealth_attack = 1u << 27, // the stealth attack's target is not chosen in its city
 		unit_telepad = 1u << 28,          // a unit type that lists it teleports from its city
-		from_wonder_bit_15 = 1u << 30, // a format before 3 had it in wonder_flags' bit 15
+		produces_unit = 1u << 30, // it makes its unit_produced every unit_frequency turns; a format before 3 had it in wonder_flags' bit 15
 		// The resources it needs are on the city's tiles: a format before 4
 		// had it in small_wonder_flags' bit 9.
 		required_resources_in_radius = 1u << 31,

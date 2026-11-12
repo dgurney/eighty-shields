@@ -13,6 +13,10 @@
 
 namespace civ3 {
 
+namespace biq {
+struct UnitType;
+}
+
 // What a city has of each improvement, one per BLDG record ("BINF"): its
 // record is the count, and the array follows it raw.
 struct BuildingEntryLayout {
@@ -620,6 +624,13 @@ void add_nationality_unhappiness(rc::Cpu& c, City city, gaddr<int32_t> unused, g
 int32_t change_moods(rc::Cpu& c, City city, int32_t n, int32_t from, int32_t to);
 int32_t count_on_continent(rc::Cpu& c, City city, int32_t b);
 
+// Parts of its turn (civ3/game/city_upkeep.cpp): the experience of a unit
+// of a type it makes, regular or veteran by its buildings; its resistance
+// quelled by its units; and the units its buildings make.
+int32_t unit_experience(rc::Cpu& c, City city, gaddr<biq::UnitType> type);
+void quell_resistance(rc::Cpu& c, City city);
+void produce_units(rc::Cpu& c, City city);
+
 // Its founding (civ3/game/city_founding.cpp). A new city's set-up, at its id
 // and place, of its owner: its name (`name`, or for none or an empty one the
 // owner's next), its fields, its governor and grace from the culture flip,
@@ -811,6 +822,9 @@ CIV3_NATIVE(thiscall, civ3::cities::add_war_weariness, city_add_war_weariness);
 CIV3_NATIVE(thiscall, civ3::cities::add_nationality_unhappiness, city_add_nationality_unhappiness);
 CIV3_NATIVE(thiscall, civ3::cities::change_moods, city_change_moods);
 CIV3_NATIVE(thiscall, civ3::cities::count_on_continent, city_count_on_continent);
+CIV3_NATIVE(thiscall, civ3::cities::unit_experience, city_unit_experience);
+CIV3_NATIVE(thiscall, civ3::cities::quell_resistance, city_quell_resistance);
+CIV3_NATIVE(thiscall, civ3::cities::produce_units, city_produce_units);
 CIV3_NATIVE(thiscall, civ3::cities::set_up, city_set_up);
 CIV3_NATIVE(thiscall, civ3::cities::set_flip_grace, city_set_flip_grace);
 CIV3_NATIVE(thiscall, civ3::cities::set_default_governor, city_set_default_governor);

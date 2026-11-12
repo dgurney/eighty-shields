@@ -37,9 +37,9 @@ constexpr int32_t doubled_past = 120, whole_past = 60, halved_past = 30;
 // A government whose war weariness is its city's whole size, not half
 // (GOVT war_weariness 2, a democracy's).
 constexpr int32_t whole_weariness = 2;
-// The BLDG flag of a building that reduces war weariness (a police
-// station), and the wonder flag of one in all its owner's cities.
-constexpr uint32_t reduces_weariness = 1u << 22, wonder_reduces_weariness = 1u << 11;
+// The wonder flag of a wonder that reduces war weariness in all its
+// owner's cities.
+constexpr uint32_t wonder_reduces_weariness = 1u << 11;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
@@ -140,7 +140,7 @@ void add_war_weariness(rc::Cpu& c, City city, gaddr<int32_t>, gaddr<int32_t> hap
 		if (!direct<has_improvement>(c, city, b, true)) continue;
 		const int32_t tech = building(c, b).obsolete_by();
 		if (tech >= 0 && direct<players::has_tech>(c, player(c, city.owner()), tech)) continue;
-		if (building(c, b).flags() & reduces_weariness) ++police;
+		if (building(c, b).flags() & Building::reduces_war_weariness) ++police;
 	}
 	const int32_t reduced = static_cast<int32_t>(u32(city.population().size() / 4) * u32(police));
 	if (reduced > 0) faces = at_least_0(minus(faces, reduced));

@@ -1833,6 +1833,8 @@ str_they_convert_city = { address = 0x0072cbac, size = 18 }
 str_they_convert_city_with_wonder = { address = 0x0072cbc0, size = 30 }
 str_resisters = { address = 0x00686368, size = 10 }
 str_resistanceends = { address = 0x00686128, size = 15 }
+str_resistancequelled = { address = 0x006861cc, size = 18 }
+str_bldg_prods_unit = { address = 0x00686418, size = 16 }
 str_lostspaceship = { address = 0x0072cae0, size = 14 }
 str_destroyedspaceship = { address = 0x0072cacc, size = 19 }
 game_setup_retain_culture = { address = 0x009c5d6c, size = 1 }
@@ -8674,6 +8676,29 @@ args = ["ecx=turn-city", "turn-order-id"]
 globals = { map = "map-world" }
 level = "native"
 
+# Parts of its turn (civ3/game/city_upkeep.cpp), of such a city: the
+# experience of a unit it makes, its resistance quelled by its units, and the
+# units its buildings make.
+[city_unit_experience]
+address = 0x004b0160
+args = ["ecx=turn-city", "turn-unit-record"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_quell_resistance]
+address = 0x004b2e10
+args = ["ecx=turn-city"]
+globals = { map = "map-world", screen_player = "only-of:1,2,3" }
+returns = "none"
+level = "native"
+
+[city_produce_units]
+address = 0x004be730
+args = ["ecx=turn-city"]
+globals = { map = "map-world", screen_player = "only-of:1,2,3" }
+returns = "none"
+level = "native"
+
 # A city's pollution and culture (civ3/game/city_pollution.cpp and
 # city_culture.cpp; C3X's names), of such a city; the tester keeps the
 # image's 0.51.
@@ -9000,11 +9025,6 @@ recompiled = true
 # a player's new unit (C3X's Leader_spawn_unit).
 [player_spawn_unit]
 address = 0x005694d0
-recompiled = true
-
-# the experience its new unit of a type gets.
-[city_unit_experience]
-address = 0x004b0160
 recompiled = true
 
 

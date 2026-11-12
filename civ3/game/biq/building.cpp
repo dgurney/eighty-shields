@@ -104,7 +104,7 @@ CIV3_THISCALL(biq_building_read, 1) {
 	const int32_t format = b.format();
 	if (format < 3) {
 		const uint32_t wonders = b.wonder_flags();
-		if (wonders & 0x8000) b.flags() |= Building::from_wonder_bit_15;
+		if (wonders & 0x8000) b.flags() |= Building::produces_unit;
 		b.wonder_flags() = wonders & ~0x8000u;
 	}
 	if (format < 4) {

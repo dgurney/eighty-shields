@@ -40,7 +40,7 @@ CIV3_RECOMPILED(main_screen_wonder_started);
 CIV3_HAND_WRITTEN(city_form_refresh);
 CIV3_HAND_WRITTEN(main_screen_confirm_population_unit);
 CIV3_RECOMPILED(player_spawn_unit);
-CIV3_RECOMPILED(city_unit_experience);
+CIV3_HAND_WRITTEN(city_unit_experience);
 CIV3_RECOMPILED(main_screen_tile_on_screen);
 CIV3_RECOMPILED(unit_check_rebase_target);
 CIV3_HAND_WRITTEN(unit_rebase);

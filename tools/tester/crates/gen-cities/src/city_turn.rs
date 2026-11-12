@@ -15,6 +15,7 @@
 //! - turn-citizen: a citizen of such a world's city; turn-citizens: its citizens' list, or a new city's; turn-culture: its owner's culture, of its player
 //!   and mobilized or not, and turn-own-city the city;
 //! - cult-records: the scenario's CULT records, the default rules', or none;
+//! - turn-unit-record: a PRTO record of such a world;
 //! - turn-order: the address of an order of such a world's city, its own or a copy;
 //! - turn-faces: the address of a count of a city's faces, 0 as recompute_happiness clears it;
 //! - turn-player: such a world's city's owner;
@@ -71,6 +72,7 @@ pub const DIFF_COST_FACTOR: i64 = 0x68;
 pub const DIFFS: i64 = 4;
 pub const DIFF_TRANSITION: i64 = 0x48;
 pub const DIFF_CONTENT_CITIZENS: i64 = 0x44;
+pub const DIFF_QUELLED: i64 = 0x78;
 pub const WSIZE_SIZE: i64 = 0x54;
 pub const WSIZE_OPTIMAL: i64 = 0x04;
 pub const WSIZE_TECH_RATE: i64 = 0x08;
@@ -157,6 +159,8 @@ pub const CITY_ORDER_TYPE: i64 = 0x50;
 pub const CITY_RALLY_X: i64 = 0x1D8;
 pub const CITY_RALLY_Y: i64 = 0x1DC;
 pub const CITY_EXTRA_SHIELDS: i64 = 0x3B8;
+// Its timers toward its buildings' units: a vector's first, last and end.
+pub const CITY_TIMERS: i64 = 0x37C;
 // A player's units in production by AI strategy (player.h's unknown_148).
 pub const PLAYER_IN_PRODUCTION: i64 = 0x148;
 // A PRTO record's AI strategies (biq/unit_type.h).
@@ -1212,6 +1216,16 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             if matches!(cx.ctx.function.as_str(), "city_add_war_happiness" | "city_add_war_weariness" | "city_add_nationality_unhappiness") {
                 war_world(cx);
             }
+            if matches!(cx.ctx.function.as_str(), "city_unit_experience" | "city_produce_units") {
+                unit_buildings(cx, city)?;
+            }
+            if cx.ctx.function == "city_quell_resistance" {
+                // The DIFF records' citizens a unit quells: 1 in all the install's scenarios.
+                let diffs = turn(cx.ctx).difficulties;
+                for d in 0..DIFFS {
+                    cx.st.write32(diffs + DIFF_SIZE * d + DIFF_QUELLED, 1);
+                }
+            }
             if cx.ctx.function == "city_set_base_moods" {
                 // The DIFF records' content citizens, as the install's scenarios have them.
                 let diffs = turn(cx.ctx).difficulties;
@@ -2000,6 +2014,16 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             }
             int(a)
         }
+        "turn-unit-record" => {
+            // A PRTO record of a turn-city's world, as the city's new unit's type is passed.
+            let q = cx.ctx.get::<CityQuery>().expect("a turn-unit-record argument needs a turn-city before it");
+            let (at, types) = (q.types_at, q.types);
+            let t = match edge {
+                Some(0) => 0,
+                _ => cx.rng.randrange_to(types.max(1)),
+            };
+            int(at + cq::TYPE_SIZE * t)
+        }
         "turn-citizens" => {
             // A city's citizens' list as a citizen is added to it: a new city's, without slots (its
             // constructor's, which its set-up adds the first to), or the city's, some of whose slots are freed
@@ -2193,6 +2217,33 @@ fn war_world(cx: &mut Cx) {
     }
 }
 
+/// Its buildings that make units veterans (BLDG flags' bits 1, 17 and 18, for land, sea and air) and that
+/// make units (bit 30, of a PRTO record or none, every 1 to 5 turns, with the GOOD records they need or none),
+/// and its timers toward their units (city.h's `timers`, a vector of one per building), as a game's.
+fn unit_buildings(cx: &mut Cx, city: i64) -> R<()> {
+    let q = query(cx.ctx).clone();
+    for b in 0..q.n {
+        let at = q.buildings_at + cq::BUILDING_SIZE * b;
+        let mut flags = read32(cx.st, at + cq::BUILDING_FLAGS);
+        for bit in [1, 17, 18, 30] {
+            if cx.rng.random() < 0.3 {
+                flags |= 1 << bit;
+            }
+        }
+        cx.st.write32(at + cq::BUILDING_FLAGS, flags);
+        let unit = if cx.rng.random() < 0.15 { M32 } else { cx.rng.randrange_to(q.types.max(1)) };
+        cx.st.write32(at + cq::BUILDING_UNIT_PRODUCED, unit);
+        cx.st.write32(at + cq::BUILDING_UNIT_FREQUENCY, cx.rng.choice(&[1, 2, 5]));
+        let r = |rng: &mut Random| if rng.random() < 0.6 || q.goods == 0 { M32 } else { rng.randrange_to(q.goods) };
+        let resources = [r(cx.rng), r(cx.rng)];
+        cx.st.write(at + cq::BUILDING_REQUIRED_RESOURCES, &le_words(resources));
+    }
+    let timers: Vec<i64> = (0..q.n.max(1)).map(|_| cx.rng.choice(&[0, 0, 1, 4])).collect();
+    let at = place(cx, &le_words(timers))?;
+    cx.st.write(city + CITY_TIMERS, &le_words([at, at + 4 * q.n, at + 4 * q.n]));
+    Ok(())
+}
+
 /// A word of the map's, which make_args writes over the map global's.
 pub fn set_map_word(ctx: &mut Ctx, w: i64, v: i64) {
     match ctx.map_words.iter_mut().find(|e| e.0 == w) {
@@ -2335,6 +2386,7 @@ pub fn module() -> Module {
             KindDecl::new("turn-citizens", 3).guests(TURN_GUESTS).wide(),
             turn("turn-culture"),
             plain("turn-own-city", 1),
+            plain("turn-unit-record", 2),
             plain("cult-records", 2),
             plain("turn-kind", KIND_EDGES),
             plain("turn-x", 2),
