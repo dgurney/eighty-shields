@@ -175,6 +175,33 @@ issue = 332
 code = [[0x0051c820, 0x0051c858]]
 unreachable = [0x0051c820]
 
+# The destructor of a radio list as a form's member (0x00523dc0): its only
+# callers are four exception unwinding funclets (0x0065e148 and 0x0065e178,
+# of the era splash's choices at +0x694; 0x006620b0 and 0x00662140, of a
+# list at +0x714), which run only while a throw unwinds, and guest throws
+# are fatal (docs/ARCHITECTURE.md, "Exceptions").
+[libraries.radio_list_unwind_destruct]
+title = "Radio list destructor of unwinding only"
+issue = 332
+code = [[0x00523dc0, 0x00523e29]]
+unreachable = [0x00523dc0]
+
+# The diplomat's and the spy's slot 0x18 (0x00503ce0, 0x005a5a40), a menu
+# of missions against a city: no code calls it. Its only references are the
+# two vtables' slots (0x0066dc6c, 0x0066dc50); the vtables are written only
+# by the player's constructor (0x00558ce9, 0x00558d03), into the players'
+# members at +0x1848 and +0x1884; and every use of those members (the
+# military advisor, the city's HUD icons and espionage check, the espionage
+# screen, the player's read, write and destructors, 0x0056aa40, and the
+# hand-written espionage functions they are passed to) calls slots 0x0 to
+# 0x14 or a function directly, never 0x18, which lies past DataIO's five
+# slots, so no code through a DataIO calls it either.
+[libraries.espionage_menus]
+title = "The diplomat's and the spy's unused mission menus"
+issue = 332
+code = [[0x00503ce0, 0x005043bc], [0x005a5a40, 0x005a5fc5]]
+unreachable = [0x00503ce0, 0x005a5a40]
+
 # The older engine network/voice managers have no producer. The three
 # UI bridges and the poll callback retain their live zero-manager paths.
 # Their manager cell 0x00cccbc8 has no store, and the four unreachable
@@ -607,9 +634,10 @@ entries = ["espionage_start", "espionage_carry_out", "player_choose_espionage", 
            "espionage_plant_spy", "espionage_steal_plans", "espionage_spread_propaganda",
            "espionage_sabotage_production", "espionage_expose_spy", "player_establish_embassy",
            "player_spy_caught"]
-# The spy's and the diplomat's mission choices: slots 0x14 and 0x18 of
-# their vtables, 0x0066dc38 and 0x0066dc54, whose other slots are DataIO's.
-addresses = [0x005a5fd0, 0x005a5a40, 0x005043c0, 0x00503ce0]
+# The spy's and the diplomat's checks of whether they can act: slot 0x14 of
+# their vtables, 0x0066dc38 and 0x0066dc54, whose slots before it are
+# DataIO's (slot 0x18 is libraries.espionage_menus).
+addresses = [0x005a5fd0, 0x005043c0]
 
 # Territory and visibility (#171): the borders' recomputation, a tile's change
 # of hands, the bounce of trespassing units, and what several areas call: the
