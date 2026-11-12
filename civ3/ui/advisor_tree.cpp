@@ -3,6 +3,10 @@
 #include "civ3/ui/advisor_tree.h"
 
 #include "civ3/game/biq/civilization.h"
+#include "civ3/game/biq/worker_job.h"
+#include "civ3/game/biq/building.h"
+#include "civ3/game/biq/unit_type.h"
+#include "civ3/game/biq/tech.h"
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
 #include "civ3/override.h"
@@ -92,10 +96,8 @@ CIV3_HAND_WRITTEN(player_research_turns_text);
 CIV3_HAND_WRITTEN(player_set_research);
 CIV3_HAND_WRITTEN(scenario_researcher_name);
 CIV3_RECOMPILED(text_spread);
-CIV3_RECOMPILED(tech_tree_count_rows);
 CIV3_RECOMPILED(tech_tree_draw_box);
 CIV3_RECOMPILED(tech_tree_hit);
-CIV3_RECOMPILED(tech_tree_sync_rows);
 
 namespace civ3::ui {
 
@@ -917,6 +919,62 @@ uint32_t tech_tree_delete_from_surface(rc::Cpu& c, uint32_t surface, uint32_t fl
 
 uint32_t player_ring_of(rc::Cpu&, uint32_t self) { return self + offsetof(PlayerLayout, ring); }
 
+void tech_tree_sync_rows(rc::Cpu& c, uint32_t self) {
+	const auto techs = Ptr<biq::Tech>(c.mem, globals::scenario_techs);
+	const int32_t count = Field<int32_t>(c.mem, globals::scenario_tech_count);
+	for (int32_t t = 0; t < count; ++t) {
+		const uint32_t rows = rc::rd32(c.mem, self + F::rows), row = rows + u32(t) * R::size;
+		rc::wr8(c.mem, row + R::off_chart, 1);
+		rc::wr8(c.mem, row + R::hovered, 0);
+		rc::wr8(c.mem, row + R::goal, 0);
+		rc::wr32(c.mem, row + R::order, ~0u);
+		rc::wr32(c.mem, row + R::tech, u32(t));
+		rc::wr32(c.mem, row + R::player, rc::rd32(c.mem, self + F::player));
+		rc::wr32(c.mem, row + R::rows, rows);
+		const Player shown = player(c, rc::rd32(c.mem, self + F::player));
+		if (techs[u32(t)].era() == static_cast<int32_t>(rc::rd32(c.mem, self + F::era)) &&
+		    direct<players::tech_reachable>(c, shown, t))
+			rc::wr8(c.mem, rc::rd32(c.mem, self + F::rows) + u32(t) * R::size + R::off_chart, 0);
+	}
+	// The goals, by their order in the player's ring.
+	const auto ring = [&] { return Ring(c, rc::rd32(c.mem, self + F::ring)); };
+	if (!ring().count()) return;
+	int32_t k = 0;
+	for (; k < ring().count(); ++k) {
+		const int32_t tech = ring().items()[u32((ring().start() + k) % 256)];
+		if (tech < 0 || tech >= count) continue;
+		const uint32_t row = rc::rd32(c.mem, self + F::rows) + u32(tech) * R::size;
+		rc::wr32(c.mem, row + R::order, u32(k + 1));
+		rc::wr8(c.mem, row + R::goal, 1);
+	}
+	rc::wr32(c.mem, self + F::queued, u32(k));
+}
+
+void tech_tree_count_rows(rc::Cpu& c, uint32_t self) {
+	const auto types = Ptr<biq::UnitType>(c.mem, globals::scenario_unit_types);
+	const auto buildings = Ptr<biq::Building>(c.mem, globals::scenario_buildings);
+	const auto jobs = Ptr<biq::WorkerJob>(c.mem, globals::scenario_worker_jobs);
+	for (int32_t t = 0; t < Field<int32_t>(c.mem, globals::scenario_tech_count); ++t) {
+		// What the tech brings: the unit types of their own that the shown
+		// player may build, the buildings it allows, the thirteen worker
+		// jobs it allows and the buildings it makes obsolete.
+		int32_t n = 0;
+		for (int32_t u = 0; u < Field<int32_t>(c.mem, globals::scenario_unit_type_count); ++u) {
+			if (types[u32(u)].base_type() != -1) continue;
+			const Player shown = player(c, rc::rd32(c.mem, self + F::player));
+			if (direct<players::may_build_unit_type>(c, shown, u, 0) && types[u32(u)].required_tech() == t) ++n;
+		}
+		const int32_t built = Field<int32_t>(c.mem, globals::scenario_building_count);
+		for (int32_t b = 0; b < built; ++b)
+			if (buildings[u32(b)].required_tech() == t) ++n;
+		for (uint32_t j = 0; j < 13; ++j)
+			if (jobs[j].required_tech() == t) ++n;
+		for (int32_t b = 0; b < built; ++b)
+			if (buildings[u32(b)].obsolete_by() == t) ++n;
+		rc::wr32(c.mem, rc::rd32(c.mem, self + F::rows) + u32(t) * R::size + R::units, u32(n));
+	}
+}
+
 } // namespace civ3::ui
 
 // The static form's constructor, and its destructor registered.
@@ -949,3 +1007,5 @@ CIV3_ADAPTER(tech_tree_button, civ3::ui::tech_tree_button);
 CIV3_ADAPTER(tech_tree_free, civ3::ui::tech_tree_free);
 CIV3_ADAPTER(tech_tree_reset, civ3::ui::tech_tree_reset);
 CIV3_ADAPTER(tech_row_queue, civ3::ui::tech_row_queue);
+CIV3_ADAPTER(tech_tree_sync_rows, civ3::ui::tech_tree_sync_rows);
+CIV3_ADAPTER(tech_tree_count_rows, civ3::ui::tech_tree_count_rows);

@@ -108,6 +108,15 @@ int32_t tech_tree_advisor(rc::Cpu& c, uint32_t self);
 
 // The scalar deleting destructor (slot 0), and its second vtable's entry
 // (0x0066f408's slot 0xc), which holds the form's surface.
+// Its rows made anew for the player and era shown (0x005a71a0): each
+// tech's, off the chart unless of the era and reachable by the player, and
+// the player's goals numbered by their order in its ring, their count kept.
+void tech_tree_sync_rows(rc::Cpu& c, uint32_t self);
+// Each row's count of what its tech brings (0x005a72f0): the unit types of
+// their own that the player may build, the buildings it allows and makes
+// obsolete, and the worker jobs it allows.
+void tech_tree_count_rows(rc::Cpu& c, uint32_t self);
+
 // Its constructor and destructor (the global tech_tree's).
 uint32_t tech_tree_construct(rc::Cpu& c, uint32_t self);
 void tech_tree_destruct(rc::Cpu& c, uint32_t self);
@@ -143,3 +152,5 @@ CIV3_NATIVE(thiscall, civ3::ui::tech_tree_delete, tech_tree_delete);
 CIV3_NATIVE(thiscall, civ3::ui::tech_tree_delete_from_surface, tech_tree_delete_from_surface);
 CIV3_NATIVE(thiscall, civ3::ui::player_ring_of, player_ring_of);
 CIV3_NATIVE(thiscall, civ3::ui::mp_send_goals, mp_send_goals);
+CIV3_NATIVE(thiscall, civ3::ui::tech_tree_sync_rows, tech_tree_sync_rows);
+CIV3_NATIVE(thiscall, civ3::ui::tech_tree_count_rows, tech_tree_count_rows);

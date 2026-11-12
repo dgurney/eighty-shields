@@ -320,6 +320,16 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             if cx.ctx.get::<Tree>().is_none() {
                 form(cx, edge)?;
             }
+            if cx.ctx.function == "tech_tree_count_rows" {
+                // The PRTO records' base type (0xa0: -1 for a type of its own, else an earlier record it is a
+                // strategy of), which the count of what a tech brings skips the strategies by.
+                let types = read32(cx.st, cx.places["scenario_unit_types"]);
+                let n = read32(cx.st, cx.places["scenario_unit_type_count"]);
+                for u in 0..n {
+                    let v = if u > 0 && cx.rng.random() < 0.2 { cx.rng.randrange_to(u) } else { -1 };
+                    cx.st.write32(types + 0x138 * u + 0xA0, v);
+                }
+            }
             int(tree(cx)?.form)
         }
         "tree-tech" => {

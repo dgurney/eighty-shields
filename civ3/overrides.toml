@@ -23659,11 +23659,17 @@ level = "native"
 
 [tech_tree_count_rows]
 address = 0x005a72f0
-recompiled = true
+args = ["ecx=tree-form"]
+globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", language = "only-of:0,4", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", "popup_vtable+0x170" = "callback:popup_text", tech_labels_file = "image:strings", ring_vtable = "image", prefs_value = "image", default_font = "engine-font", "mp_object+0x2060" = "one-of:0,3" }
+returns = "none"
+level = "native"
 
 [tech_tree_sync_rows]
 address = 0x005a71a0
-recompiled = true
+args = ["ecx=tree-form"]
+globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", language = "only-of:0,4", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", "popup_vtable+0x170" = "callback:popup_text", tech_labels_file = "image:strings", ring_vtable = "image", prefs_value = "image", default_font = "engine-font", "mp_object+0x2060" = "one-of:0,3" }
+returns = "none"
+level = "native"
 
 [tech_tree_draw_box]
 address = 0x005a8410
