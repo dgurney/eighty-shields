@@ -35,7 +35,9 @@ pub const PLAYER_CHOOSE_RESEARCH: i64 = 0x58;
 // that the AI's negotiations call (ai_diplomacy.cpp): whether a deal ends, negotiate_with, consider_trade
 // and the alliances' peace; roll_to_declare_war, which a spy caught calls (espionage_outcomes.cpp); and the
 // AI's slot 0x20, which a new tech calls where it allows a government.
-pub const PLAYER_TURN_SLOTS: [(i64, &str); 19] = [
+pub const PLAYER_TURN_SLOTS: [(i64, &str); 20] = [
+    // The weakest target city on a landmass (players::weakest_target_city), which the landmasses' recompute asks.
+    (0x4C, "player_target_city"),
     (0x44, "thiscall1"),
     (0x48, "thiscall0"),
     (0x70, "thiscall0"),

@@ -45,7 +45,7 @@ bool cannot_plot_war_against(rc::Cpu& c, Player p, int32_t other);
 // Its value of other as a target of war.
 int32_t war_target_value(rc::Cpu& c, Player p, int32_t other);
 // Of the players in the game it has contact with and is at peace with, the
-// best war target it may plot against: contact bit 0x20 and slot_44(1).
+// best war target it may plot against: contact bit 0x20 and recompute_landmasses(1).
 void choose_war(rc::Cpu& c, Player p);
 
 } // namespace civ3::players

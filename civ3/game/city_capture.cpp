@@ -379,7 +379,7 @@ bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, boo
 	if (converted) {
 		// The city's people go over to the taker: a person is asked, unless
 		// in a network game, where the answer is a pending message; the AI
-		// asks its slot_14.
+		// asks its accepts_converted_city.
 		wonders = wonders_param(c, depth, city);
 		if (p.id() == screen_player(c)) {
 			if (multiplayer(c, depth)) {
@@ -400,7 +400,7 @@ bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, boo
 			}
 			return direct_at<do_capture_city>(c, depth, p, city, involuntary, converted);
 		}
-		if (!human(c, p.id()) && !static_cast<uint8_t>(virtual_at(c, depth, p.addr, Player::slot_14, {city.addr}))) {
+		if (!human(c, p.id()) && !static_cast<uint8_t>(virtual_at(c, depth, p.addr, Player::accepts_converted_city, {city.addr}))) {
 			if (owner == screen_player(c)) {
 				text_param(c, depth, 0, ruler_title(c, depth, loser));
 				text_param(c, depth, 1, city.name().addr);
@@ -489,7 +489,7 @@ bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, boo
 		}
 	}
 
-	// Kept or razed: a person on the screen chooses, the AI by its slot_18.
+	// Kept or razed: a person on the screen chooses, the AI by its razes_captured_city.
 	wonders = wonders_param(c, depth, city);
 	if (p.id() == screen_player(c) && !multiplayer(c, depth)) {
 		text_param(c, depth, 0, ruler_title(c, depth, p));
@@ -501,7 +501,7 @@ bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, boo
 		count_loss(c, depth, loser, landmass, p.id());
 		return false;
 	}
-	if (!human(c, p.id()) && static_cast<uint8_t>(virtual_at(c, depth, p.addr, Player::slot_18, {city.addr}))) {
+	if (!human(c, p.id()) && static_cast<uint8_t>(virtual_at(c, depth, p.addr, Player::razes_captured_city, {city.addr}))) {
 		if (owner == screen_player(c)) {
 			text_param(c, depth, 0, ruler_title(c, depth, loser));
 			text_param(c, depth, 1, city.name().addr);

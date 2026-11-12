@@ -21,10 +21,10 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/game/victory.h"
+#include "civ3/ui/main_screen.h"
 #include "civ3/override.h"
 
 CIV3_RECOMPILED(game_city_site_ok);
-CIV3_RECOMPILED(main_screen_civ_destroyed);
 CIV3_RECOMPILED(mp_close);
 CIV3_RECOMPILED(mp_drop_player);
 CIV3_HAND_WRITTEN(player_spawn_unit);
@@ -331,7 +331,7 @@ bool check_elimination(rc::Cpu& c, Player p, int32_t landmass, int32_t killer, b
 				}
 			}
 		} else {
-			method_at(c, depth, civ3_main_screen_civ_destroyed, globals::main_screen, {u32(p.id()), u32(killer)});
+			direct_at<ui::main_screen_civ_destroyed>(c, depth, the_main_screen(c), p.id(), killer);
 		}
 	}
 

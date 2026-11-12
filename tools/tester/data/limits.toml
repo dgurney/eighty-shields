@@ -4485,3 +4485,51 @@ why = "a place's y, as map_minimap_place:s0's (0x0058e63d's word)"
 lo = 0
 hi = 65535
 why = "a count of the map's landmasses, which game_resize_continents's callers (map_generate.cpp, map_scenario.cpp) take from continent_count: the landmasses map_find_landmasses found, or the CONT section's records, unknown_230 a word"
+
+["main_screen_civ_destroyed:s0"]
+lo = 1
+hi = 31
+why = "the player out of the game, which its one call, check_elimination's (player_end.cpp), passes for a player other than the screen's: any of the game's but the barbarians, whom it never ends"
+
+["main_screen_civ_destroyed:s1"]
+lo = 0
+hi = 31
+why = "the killer, which check_elimination passes on (player_end.cpp): the taker of a city (city_capture.cpp), the razer (city_raze.cpp), a despawned unit's killer (unit_life.cpp, whose callers pass a unit's owner or 0), 0 at a retirement (victory.cpp): any player"
+
+["player_deal_ends:s2"]
+lo = 1
+hi = 31
+why = "the other side of the deal, which its one call, expire_deals' (ai_diplomacy.cpp; the original's 0x0043a790), passes for each player from 1 to 31 in the game"
+
+["world_setup_command:s0"]
+values = [-1, 0]
+why = "the screen's buttons' ids, which its controls pass to its slot 0xd4: Back's -1 and Continue's 0 (world_setup_load_art, front_end.cpp)"
+
+["world_setup_key:s0"]
+lo = 0
+hi = 255
+why = "the key's character, which the window's key dispatch passes with the key to its slot 0x8c: 0 for a key of none (an arrow, a function key), else its byte"
+
+["world_setup_key:s1"]
+values = [13, 27, 32, 65]
+why = "the key the window's key dispatch passes to its slot 0x8c: any the player presses while the screen is open, of which it takes Return (0xd) and Escape (0x1b)"
+
+["world_setup_mouse_move:s0"]
+lo = 0
+hi = 7
+why = "the mouse's x in the screen's window, which the window's mouse dispatch passes from 0 at its left edge"
+
+["world_setup_mouse_move:s1"]
+lo = 0
+hi = 7
+why = "the mouse's y in the screen's window, which the window's mouse dispatch passes from 0 at its top edge"
+
+["world_setup_left_down:s0"]
+lo = 0
+hi = 7
+why = "the click's x in the screen's window, which the window's mouse dispatch passes from 0 at its left edge"
+
+["world_setup_left_down:s1"]
+lo = 0
+hi = 7
+why = "the click's y in the screen's window, which the window's mouse dispatch passes from 0 at its top edge"

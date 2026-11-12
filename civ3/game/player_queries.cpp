@@ -154,7 +154,7 @@ bool is_hostile_unit(Cpu& c, Player p, Unit u) {
 		return direct<units::has_ability>(c, u, hidden_nationality) && id != -1 && id != 0 && id != u.owner() ? 0 : u.owner();
 	};
 	if (p.at_war()[static_cast<uint32_t>(seen_owner())]) return true;
-	return (p.contact()[static_cast<uint32_t>(seen_owner())] & Player::contact_20) != 0;
+	return (p.contact()[static_cast<uint32_t>(seen_owner())] & Player::war_plotted) != 0;
 }
 
 int32_t colonies_on_landmass(Cpu& c, Player p, int32_t landmass) {

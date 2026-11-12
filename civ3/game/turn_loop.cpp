@@ -39,7 +39,6 @@ CIV3_RECOMPILED(player_reset_unit_animations);
 CIV3_RECOMPILED(player_fortify_unit_animations);
 CIV3_RECOMPILED(main_screen_is_human);
 CIV3_RECOMPILED(main_screen_refresh_units);
-CIV3_RECOMPILED(player_run_unit_orders);
 CIV3_RECOMPILED(pump_messages);
 CIV3_RECOMPILED(game_ai_diplomacy);
 CIV3_RECOMPILED(history_book_show);
@@ -249,7 +248,7 @@ void interturn(rc::Cpu& c) {
 						for (uint32_t pass = 0; pass < 2; ++pass) {
 							if (static_cast<uint8_t>(method_at(c, depth, civ3_main_screen_is_human, globals::main_screen, {u32(q)})))
 								method_at(c, depth, civ3_main_screen_refresh_units, globals::main_screen, {u32(q)});
-							method_at(c, depth, civ3_player_run_unit_orders, p.addr, {pass});
+							direct_at<players::run_unit_orders>(c, depth, p, pass != 0);
 						}
 						call_at(c, depth, civ3_player_fortify_unit_animations, {u32(q)});
 						call_at(c, depth, civ3_pump_messages);

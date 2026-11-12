@@ -674,6 +674,7 @@ fn callback_returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("thiscall0_landmass", span(0, 3, "a unit's sea: one of the world's four landmasses"));
     d.insert("player_choice_of_research", span(-1, 5,
         "an AI's choice of research: a tech of the world's, its count, or none"));
+    d.insert("player_target_city", span(-1, 5, "an AI's weakest target city on a landmass: a city id of the world's, or none"));
     d.insert("player_unit_to_disband", pointer("a unit to disband, or none", true));
     d.insert("map_record", span(0, 7, "the scenario's GOOD count, as the map's resources' counts hold"));
     d.insert("map_site_value", one_of(&[-1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],

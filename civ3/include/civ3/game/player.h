@@ -448,7 +448,7 @@ struct Player : View<Player, PlayerLayout> {
 	// Bits of `contact`.
 	enum Contact : uint32_t {
 		has_contact = 1u << 0, // the AIs negotiate only with players they have it with
-		contact_20 = 1u << 5,   // a unit of the other counts as hostile (players::is_hostile_unit) [what: not known]
+		war_plotted = 1u << 5, // it plots war against the other (players::choose_war)
 		military_map = 1u << 6, // it sees the other's invisible units as its own do (C3X's LCF_HAVE_MILITARY_MAP)
 	};
 
@@ -460,26 +460,26 @@ struct Player : View<Player, PlayerLayout> {
 		write = 0x08,                      // (bytes) -> the bytes written, or 0
 		read = 0x0c,                       // (bytes) -> the bytes read, or 0
 		record_size = 0x10,                // () -> the record's bytes
-		slot_14 = 0x14,                    // (city)
-		slot_18 = 0x18,                    // (city)
+		accepts_converted_city = 0x14,     // (city) -> bool (players::accepts_converted_city)
+		razes_captured_city = 0x18,        // (city) -> bool (players::razes_captured_city)
 		best_government = 0x1c,            // () -> the GOVT the AI would pick, of those it has the tech for
 		update_government = 0x20,          // (): picks one through best_government when government_timer is out
 		consider_revolution = 0x24,        // (): counts government_timer down, or a draw calls update_government
 		consider_mobilization = 0x28,      // (): mobilized where its foes on its capital's landmass are aggressive
-		slot_2c = 0x2c,                    // ()
-		slot_30 = 0x30,                    // ()
-		slot_34 = 0x34,                    // () -> a unit
-		slot_38 = 0x38,                    // (a, b, other)
+		balance_rates = 0x2c,              // (): the AI's rates, a tenth at a time (players::balance_rates)
+		plan_espionage = 0x30,             // (): its embassies, spies and missions (players::plan_espionage)
+		unit_to_disband = 0x34,            // () -> the unit it would disband first, or none (players::unit_to_disband)
+		deal_ends = 0x38,                  // (theirs, mine, other) -> bool: a deal's headers (players::deal_ends)
 		review_units = 0x3c,               // (): its units woken, disbanded and upgraded (players::review_units)
 		begin_turn = 0x40,                 // (): players::begin_turn
-		slot_44 = 0x44,                    // (a)
+		recompute_landmasses = 0x44,       // (targets): its landmasses' threats and targets (players::recompute_landmasses)
 		cities_method_4c = 0x48,           // (): each of its cities' virtual method 0x4c
-		slot_4c = 0x4c,                    // (unit)
+		weakest_target_city = 0x4c,        // (landmass) -> the id of its foes' weakest city on it, or -1 (players::weakest_target_city)
 		slot_50 = 0x50,                    // ()
 		tech_value = 0x54,                 // (tech, ai, noise) -> the AI's value of the tech (players::tech_value)
 		choose_research = 0x58,            // (a) -> the tech of the highest tech_value(tech, 1, a) it can research
 		map_value = 0x5c,                  // (other, own_territory) -> the value of other's map to it
-		run_unit_orders = 0x60,            // (a): its units' standing orders (#63)
+		run_unit_orders = 0x60,            // (first): its units' standing orders (players::run_unit_orders)
 		best_tech_from = 0x64,             // (other) -> the tech of other's it values most and can research
 		slot_68 = 0x68,                    // (a)
 		slot_6c = 0x6c,                    // (a)
@@ -711,7 +711,7 @@ bool trades_resource_with(rc::Cpu& c, Player p, int32_t q);
 // second of its bytes for q set too.
 bool exchanges_resource_with(rc::Cpu& c, Player p, int32_t q);
 int32_t contact_count(rc::Cpu& c, Player p);
-int32_t war_count(rc::Cpu& c, Player p, bool with_contact_20);
+int32_t war_count(rc::Cpu& c, Player p, bool with_plotted);
 int32_t pact_count(rc::Cpu& c, Player p);
 int32_t alliances_with_count(rc::Cpu& c, Player p, int32_t ally);
 int32_t allies_against_count(rc::Cpu& c, Player p, int32_t e);
@@ -829,9 +829,9 @@ void next_city_name(rc::Cpu& c, Player p, gaddr<char> name, City city);
 // propaganda's): the barbarians (player 0) raid it instead, its walls, gold,
 // a citizen or its production, and their unit leaves; else, `involuntary`,
 // its gold shared out, the city destroyed for a lone citizen of its owner's,
-// or razed as the taker chooses (the AI by its slot_18), else kept;
+// or razed as the taker chooses (the AI by its razes_captured_city), else kept;
 // `converted` (a culture flip), a person asked whether to take it, the AI by
-// its slot_14. True for the barbarians (player 0), whether or not they
+// its accepts_converted_city. True for the barbarians (player 0), whether or not they
 // raided it; false where it changed hands or went.
 bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, bool converted);
 // The change of owner (C3X's Leader_do_capture_city): its capital's and
@@ -914,6 +914,29 @@ void consider_mobilization(rc::Cpu& c, Player p);
 int32_t tech_value(rc::Cpu& c, Player p, int32_t tech, bool ai, bool noise);
 int32_t suggest_research(rc::Cpu& c, Player p, uint32_t noise);
 int32_t map_value(rc::Cpu& c, Player p, int32_t other, bool own_territory);
+
+// The AI's choices in its vtable (civ3/game/ai_player.cpp): whether it takes
+// a city whose people would go over to it (slot 0x14) and whether it razes
+// one it captures (slot 0x18), and whether a deal with other whose turn has
+// passed ends (slot 0x38, by the headers of both sides' records).
+bool accepts_converted_city(rc::Cpu& c, Player p, City city);
+bool razes_captured_city(rc::Cpu& c, Player p, City city);
+bool deal_ends(rc::Cpu& c, Player p, TripleNode theirs, TripleNode mine, int32_t other);
+// Its rates set toward science (slot 0x2c), its espionage toward the others
+// (slot 0x30), and the unit it would disband first (slot 0x34).
+void balance_rates(rc::Cpu& c, Player p);
+void plan_espionage(rc::Cpu& c, Player p);
+uint32_t unit_to_disband(rc::Cpu& c, Player p);
+// The weakest city on a landmass of the players it is at war with or plots
+// war against (slot 0x4c), and its units' standing orders (slot 0x60: the
+// workers' jobs on the first pass, the others' orders on the second).
+int32_t weakest_target_city(rc::Cpu& c, Player p, int32_t landmass);
+void run_unit_orders(rc::Cpu& c, Player p, bool first);
+// The city it would attack on a landmass, of the players it is at war with
+// or plots war against, by its units' attack against the city's defence
+// (0x00443f80), or -1; and its landmasses' bits and targets (slot 0x44).
+int32_t best_target_city(rc::Cpu& c, Player p, int32_t landmass);
+void recompute_landmasses(rc::Cpu& c, Player p, bool targets);
 
 // What it can build and what it costs (civ3/game/player_builds.cpp): the
 // cost factor of its difficulty (a person's, or `full`'s, 10), halved under
@@ -1237,6 +1260,16 @@ CIV3_NATIVE(thiscall, civ3::players::consider_mobilization, player_consider_mobi
 CIV3_NATIVE(thiscall, civ3::players::tech_value, player_ai_tech_value);
 CIV3_NATIVE(thiscall, civ3::players::suggest_research, player_suggest_research);
 CIV3_NATIVE(thiscall, civ3::players::map_value, player_ai_map_value);
+CIV3_NATIVE(thiscall, civ3::players::accepts_converted_city, player_accepts_converted_city);
+CIV3_NATIVE(thiscall, civ3::players::razes_captured_city, player_razes_captured_city);
+CIV3_NATIVE(thiscall, civ3::players::deal_ends, player_deal_ends);
+CIV3_NATIVE(thiscall, civ3::players::balance_rates, player_balance_rates);
+CIV3_NATIVE(thiscall, civ3::players::plan_espionage, player_plan_espionage);
+CIV3_NATIVE(thiscall, civ3::players::unit_to_disband, player_unit_to_disband);
+CIV3_NATIVE(thiscall, civ3::players::weakest_target_city, player_weakest_target_city);
+CIV3_NATIVE(thiscall, civ3::players::run_unit_orders, player_run_unit_orders);
+CIV3_NATIVE(thiscall, civ3::players::best_target_city, player_best_target_city);
+CIV3_NATIVE(thiscall, civ3::players::recompute_landmasses, player_recompute_landmasses);
 CIV3_NATIVE(thiscall, civ3::players::tech_reachable, player_tech_reachable);
 CIV3_NATIVE(thiscall, civ3::players::set_research, player_set_research);
 CIV3_NATIVE(thiscall, civ3::players::is_enemy_unit, player_is_enemy_unit);

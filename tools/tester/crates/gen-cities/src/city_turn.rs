@@ -336,6 +336,7 @@ const PHASE_GUESTS: Guests = &[
     ("thiscall6", None),
     ("player_unit_to_disband", None),
     ("player_choice_of_research", None),
+    ("player_target_city", None),
     ("civ_has_trait", None),
     ("civ_aggression", None),
     ("civ_free_tech", None),
@@ -349,6 +350,7 @@ const PHASE_GUESTS: Guests = &[
     ("player_tech_value", None),
     ("player_best_government", None),
     ("thiscall0_type", None),
+    ("thiscall2_type", None),
     ("city_defenders_wanted", None),
     ("thiscall2", None),
     ("thiscall3", None),
@@ -362,6 +364,7 @@ const MAP_GUESTS: Guests = &[
     ("thiscall6", None),
     ("player_unit_to_disband", None),
     ("player_choice_of_research", None),
+    ("player_target_city", None),
     ("thiscall4", None),
     ("civ_has_trait", None),
     ("civ_aggression", None),
@@ -460,6 +463,13 @@ struct BuildsWorld;
 struct PhaseOther(i64);
 struct TileY(i64);
 struct TripleNodes(Vec<i64>);
+/// The player that destroyed-player chose, whom destroyed-killer does not take.
+struct Destroyed(i64);
+/// The AI player's functions that weigh its and the targets' units by their hit points (ai_player.cpp).
+const UNIT_WEIGHERS: &[&str] = &["player_best_target_city", "player_weakest_target_city", "player_recompute_landmasses", "player_unit_to_disband"];
+/// The other player and the deal of the dealer's with it that deal-theirs chose, which deal-mine and deal-other take.
+#[derive(Clone, Copy)]
+struct DealPair(i64, Option<usize>);
 struct EspionageMission(i64);
 struct SpyAsks(bool);
 /// The deal's kind and what it holds.
@@ -1343,7 +1353,23 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             cx.st.write32(city + CITY_ORDER_ID, id);
             int(city)
         }
-        "phase-player" => int(phase_world(cx, edge)?),
+        "phase-player" => {
+            let player = phase_world(cx, edge)?;
+            if cx.ctx.function == "player_balance_rates" {
+                // Its three rates, which sum to ten tenths as the game keeps them (player_limit_rates), at the player
+                // and at their named globals.
+                let id = phase_id(cx.ctx, base);
+                let lux = cx.rng.randrange_to(5);
+                let sci = cx.rng.randrange_to(11 - lux);
+                for (off, named, v) in [(0x1A4, "players_luxury_rate", lux), (0x1A8, "players_science_rate", sci), (0x1AC, "players_tax_rate", 10 - lux - sci)] {
+                    cx.st.write32(player + off, v);
+                    if let Some(&g) = cx.places.get(named) {
+                        cx.st.write32(g + cq::PLAYER_SIZE * id, v);
+                    }
+                }
+            }
+            int(player)
+        }
         "phase-builder" => {
             let player = phase_world(cx, edge)?;
             let id = phase_id(cx.ctx, base);
@@ -1605,6 +1631,39 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             cx.st.write32(cx.places["main_screen"] + MAIN_SCREEN_PLAYER, who);
             int(cx.places["main_screen"])
         }
+        "destroyed-player" | "destroyed-killer" => {
+            // A player destroyed (main_screen_civ_destroyed's), as check_elimination passes it: one of the world's
+            // others, not the screen's (whose end is the game's); and its killer, the barbarians, the screen's player
+            // or another. The RULE's culture levels (conquests.biq's six, each a name of 64 bytes),
+            // whose name of the dead one's level the message names.
+            let screen = read32(cx.st, cx.places["main_screen"] + MAIN_SCREEN_PLAYER);
+            if base == "destroyed-player" {
+                let others: Vec<i64> = (1..cq::PLAYERS).filter(|k| *k != screen).collect();
+                let dead = cx.rng.choice(&others);
+                cx.ctx.set(Destroyed(dead));
+                let names: Vec<u8> = (0..6).flat_map(|k| civ3_gen_units::ljust(format!("Level {k}").as_bytes(), 64)).collect();
+                let at = place(cx, &names)?;
+                let rules = cx.places["scenario"] + 0x3CDC;
+                cx.st.write32(rules + 0x110, at);
+                cx.st.write32(rules + 0x118, 6);
+                // The main screen's game popup (0x1668c), whose text the summary sets through its vtable's 0x170.
+                cx.st.write32(cx.places["main_screen"] + 0x1668C, cx.places["popup_vtable"]);
+                let level = cx.rng.randrange_to(6);
+                cx.st.write32(cx.places["players"] + cq::PLAYER_SIZE * dead + cq::PLAYER_CULTURE + 0x1C, level);
+                if let Some(&g) = cx.places.get("players_culture") {
+                    cx.st.write32(g + cq::PLAYER_SIZE * dead + 0x1C, level);
+                }
+                return int(dead);
+            }
+            let dead = cx.ctx.get::<Destroyed>().expect("a destroyed-killer argument needs a destroyed-player before it").0;
+            let others: Vec<i64> = (1..cq::PLAYERS).filter(|k| *k != dead).collect();
+            let any = cx.rng.choice(&others);
+            let killer = match edge {
+                Some(e) => [0, screen][e],
+                None => cx.rng.choice(&[0, screen, screen, any]),
+            };
+            int(killer)
+        }
         "phase-retire-screen" => {
             // The players' scores, which retirement's winner compares, are numbers, as averages of integers
             // always are; ties among them.
@@ -1686,6 +1745,15 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             let id = phase_id(cx.ctx, base);
             dealer_world(cx, id)?;
             reviewer_block(cx, player)?;
+            if UNIT_WEIGHERS.contains(&cx.ctx.function.as_str()) {
+                experience_world(cx)?;
+                // The PRTO records' hit point bonus (0xa4), which a unit's hit points add, as the install's have it.
+                let q = query(cx.ctx).clone();
+                for t in 0..q.types {
+                    let v = civ3_gen_checks::real_biq::field_value(cx.rng, "PRTO", 0xA4, 4, true, None)?;
+                    cx.st.write32(q.types_at + cq::TYPE_SIZE * t + 0xA4, v);
+                }
+            }
             int(player)
         }
         "phase-negotiator" | "phase-trader" | "trader-screen" => {
@@ -1765,6 +1833,36 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             diplomacy_world(cx)?;
             let id = phase_id(cx.ctx, base);
             let e = espionage_world(cx, id, player)?;
+            if matches!(cx.ctx.function.as_str(), "spy_can_act" | "player_plan_espionage") {
+                // Now and then its owner has an intelligence agency: a small wonder of allows_spy_missions (0x80) of
+                // no government, which its small wonders' cities place in one of its cities.
+                let q = query(cx.ctx).clone();
+                let own: Vec<i64> = q.listed.iter().copied().filter(|c| q.city_owners[*c as usize] == id).collect();
+                if q.n > 0 && !own.is_empty() && cx.rng.random() < 0.5 {
+                    let b = cx.rng.randrange_to(q.n);
+                    let at = q.buildings_at + cq::BUILDING_SIZE * b;
+                    cx.st.write32(at + cq::BUILDING_SMALL_WONDER_FLAGS, 0x80);
+                    cx.st.write32(at + cq::BUILDING_CHARACTERISTICS, 8);
+                    cx.st.write32(at + cq::BUILDING_REQUIRED_GOVERNMENT, M32);
+                    let ids = read32(cx.st, player + PLAYER_FIELD_SMALL_WONDER_CITIES.0);
+                    let city = q.cities[cx.rng.choice(&own) as usize];
+                    let cid = read32(cx.st, city + cq::CITY_ID);
+                    cx.st.write32(ids + 4 * b, cid);
+                }
+            }
+            if cx.ctx.function == "player_plan_espionage" {
+                // Its two espionage objects whole, as the player's constructor makes them: the vtable, whose slot 0x14
+                // (whether it can act) a callback answers, the owner and the kind (1 the diplomat's, 2 the spy's).
+                let mut slots = vec![0i64; 6];
+                slots[5] = cx.guests["thiscall0"].entry();
+                let vtable = place(cx, &le_words(slots))?;
+                for i in 0..2 {
+                    let at = player + PLAYER_ESPIONAGE + ESPIONAGE_SIZE * i;
+                    cx.st.write32(at, vtable);
+                    cx.st.write32(at + 0x1C, id);
+                    cx.st.write32(at + 0x28, i + 1);
+                }
+            }
             int(if base == "phase-spy" { e } else { player })
         }
         "espionage-screen" => {
@@ -2067,6 +2165,48 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             let (head, tail, nodes) = deal_nodes(cx, vtable, &items)?;
             let word = cx.rng.getrandbits(32);
             int(place(cx, &le_words([word, nodes.len() as i64, head, tail]))?)
+        }
+        "deal-theirs" | "deal-mine" => {
+            // A deal's header on one side, as player_expire_deals passes them to slot 0x38 (player_deal_ends): the
+            // header of the count of items and the turn it ends, then the items. The other's side (theirs) comes
+            // first and chooses the other player, mostly one the dealer has deals with, and one of their deals;
+            // the dealer's side (mine) is that deal's own record. A chain of nodes of its own: the function reads
+            // the nodes alone.
+            let id = phase_id(cx.ctx, base);
+            let (vtable, techs) = {
+                let t = turn(cx.ctx);
+                (t.node_vtable, t.techs)
+            };
+            assert!(vtable != 0, "a {base} argument needs a phase-dealer before it");
+            let goods = query(cx.ctx).goods;
+            if base == "deal-theirs" {
+                let with: Vec<i64> = (1..cq::PLAYERS)
+                    .filter(|k| *k != id && turn(cx.ctx).deals.get(&(*k, id)).is_some_and(|d| !d.is_empty()))
+                    .collect();
+                let others: Vec<i64> = (1..cq::PLAYERS).filter(|k| *k != id).collect();
+                let k = if !with.is_empty() && cx.rng.random() < 0.9 { cx.rng.choice(&with) } else { cx.rng.choice(&others) };
+                let count = turn(cx.ctx).deals.get(&(k, id)).map_or(0, |d| d.len());
+                let index = if count > 0 { Some(cx.rng.randrange_to(count as i64) as usize) } else { None };
+                cx.ctx.set(DealPair(k, index));
+            }
+            let DealPair(k, index) = *cx.ctx.get::<DealPair>().expect("a deal-mine argument needs a deal-theirs before it");
+            let key = if base == "deal-theirs" { (k, id) } else { (id, k) };
+            let held = index.and_then(|i| turn(cx.ctx).deals.get(&key).and_then(|d| d.get(i).cloned()));
+            let (end, items) = match held {
+                Some(d) => d,
+                None => {
+                    let n = cx.rng.choice(&[0, 1, 2, 3]);
+                    (turn(cx.ctx).turn, (0..n).map(|_| deal_item(cx.rng, goods, techs)).collect())
+                }
+            };
+            let mut nodes = vec![(-1, items.len() as i64, end)];
+            nodes.extend(items);
+            let (head, _, _) = deal_nodes(cx, vtable, &nodes)?;
+            int(head)
+        }
+        "deal-other" => {
+            let DealPair(k, _) = *cx.ctx.get::<DealPair>().expect("a deal-other argument needs a deal-theirs before it");
+            int(k)
         }
         "deal-kind" => {
             // The edge states' are the first and the last kind (a deal holds no other).
@@ -2767,6 +2907,11 @@ pub fn module() -> Module {
             plain("deal-kind", DEAL_KIND_EDGES),
             plain("deal-sub", DEAL_SUB_EDGES),
             plain("deal-good", DEAL_GOOD_EDGES),
+            plain("destroyed-player", 1),
+            plain("destroyed-killer", 2),
+            plain("deal-theirs", 1),
+            plain("deal-mine", 1),
+            plain("deal-other", 1),
             KindDecl::new("triple-list", 1).guests(TRIPLE_GUESTS).wide(),
             plain("triple-node", 1),
             phase("phase-negotiator", PHASE_EDGES),

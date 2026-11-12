@@ -1,7 +1,9 @@
 // The main screen's methods (civ3/include/civ3/ui/main_screen.h).
 
 #include "civ3/crt/strings.h"
+#include "civ3/game/biq/government.h"
 #include "civ3/game/biq/unit_type.h"
+#include "civ3/game/scenario.h"
 #include "civ3/game/city.h"
 #include "civ3/game/id_list.h"
 #include "civ3/game/labels.h"
@@ -22,6 +24,8 @@
 #include "civ3/ui/animator.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
+CIV3_RECOMPILED(message_log_add_summary);
+CIV3_RECOMPILED(palace_earn_upgrade);
 CIV3_RECOMPILED(play_sound_effect);
 CIV3_RECOMPILED(map_message_show);
 CIV3_RECOMPILED(main_screen_production_menu);
@@ -1809,6 +1813,65 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 	return 1;
 }
 
+// A civilization destroyed, as the screen's player hears of it. The texts'
+// parameters: the dead one's noun, the killer's adjective (none for the
+// barbarians), the screen player's title and the dead one's culture level.
+// The killer's own screen shows CIV_DESTROYED_BY_PLAYER, whose first answer
+// opens the foreign advisor; in a network game the game's popup shows
+// CIV_DESTROYED_BY_PLAYER_NO_MODAL instead. Any other screen gets the
+// screen's popup set to VERBOSE_ and a summary SUMMARY_ of
+// CIV_DESTROYED_BY_CIV (by a killer it has met) or CIV_DESTROYED, whose click
+// opens the advisor. A dead one that was in play gives the killer's palace
+// its upgrade 0x8000000. The popup and the keys' texts are the original's
+// locals, 0x26c0, 0x2700 and 0x2740 below the entry esp.
+void main_screen_civ_destroyed(rc::Cpu& c, MainScreen self, int32_t dead, int32_t killer) {
+	constexpr uint32_t depth = 0x2754;
+	const uint32_t entry = c.esp;
+	const uint32_t popup = entry - popup_at, key = entry - 0x2700, text = entry - 0x2740;
+	const auto param = [&](uint32_t i, uint32_t s) { call_at(c, depth, civ3_text_param_string, {i, s, none, none}); };
+	const auto player_of = [&](int32_t k) { return Player(c, globals::players + u32(k) * uint32_t{sizeof(Player::Layout)}); };
+	const auto of = [&](uint32_t global, int32_t k, uint32_t off = 0) {
+		return Field<int32_t>(c.mem, global + u32(k) * uint32_t{sizeof(Player::Layout)} + off);
+	};
+	// The text's parameters' two -1s go first, the names' calls below them.
+	param(0, direct_at<players::civ_noun>(c, depth + 8, player_of(dead)).addr);
+	if (killer > 0) param(1, direct_at<players::civ_adjective>(c, depth + 8, player_of(killer)).addr);
+	const int32_t s = self.screen_player();
+	const int32_t gov = of(globals::players_government, s);
+	const int32_t gender = direct_at<players::leader_gender>(c, depth + 8, player_of(s));
+	param(2, direct_at<biq::government::leader_title>(c, depth + 8, globals::leader_titles, gov, gender).addr);
+	const int32_t level = of(globals::players_culture, dead, 0x1c);
+	param(3, u32(level) * 64 + the_scenario(c).rules().culture_level_names().get());
+
+	if (killer == self.screen_player()) {
+		ui::construct_game_popup(c, depth, GamePopup(c, popup));
+		if (call_at(c, depth, civ3_is_multiplayer) & 0xff) {
+			const uint32_t form = call_at(c, depth, civ3_get_popup_form);
+			method_at(c, depth, civ3_popup_form_set_text, form, {globals::script_path, globals::str_civ_destroyed_by_player_no_modal, none, 0, 0x4000, 0});
+			method_at(c, depth, civ3_popup_show, form, {0, 0});
+		} else {
+			virtual_at(c, depth, popup, Popup::text_slot, {globals::script_path, globals::str_civ_destroyed_by_player, none, 0, 0, 0});
+			if (method_at(c, depth, civ3_popup_show, popup, {0, 0}) == 0) method_at(c, depth, civ3_advisors_open, globals::advisors, {3});
+		}
+		ui::destroy_game_popup(c, depth, GamePopup(c, popup));
+	} else {
+		const bool met = killer > 0 && (of(globals::players_contact, s, u32(killer) * 4) & Player::has_contact);
+		rc::wr8(c.mem, key, 0);
+		copy_str(c, key, met ? globals::str_civ_destroyed_by_civ : globals::str_civ_destroyed);
+		rc::wr8(c.mem, text, 0);
+		copy_str(c, text, globals::str_verbose_prefix);
+		copy_str(c, text + u32(std::strlen(ptr(c, text))), key);
+		const uint32_t screen_popup = self.addr + MainScreen::popup_at;
+		virtual_at(c, depth, screen_popup, Popup::text_slot, {globals::script_path, text, none, 0, 0, 0});
+		rc::wr8(c.mem, text, 0);
+		copy_str(c, text, globals::str_summary_prefix);
+		copy_str(c, text + u32(std::strlen(ptr(c, text))), key);
+		method_at(c, depth, civ3_message_log_add_summary, self.addr + MainScreen::main_gui_at, {text, entries::summary_open_foreign_advisor});
+	}
+	if (of(globals::players_id, dead) != 0)
+		method_at(c, depth, civ3_palace_earn_upgrade, globals::palaces + u32(killer) * 0xb0, {0x8000000});
+}
+
 } // namespace civ3::ui
 
 CIV3_ADAPTER(main_screen_map_message, civ3::ui::main_screen_map_message);
@@ -1820,5 +1883,6 @@ CIV3_ADAPTER(main_screen_confirm_population_unit, civ3::ui::main_screen_confirm_
 CIV3_ADAPTER(main_screen_key_down, civ3::ui::main_screen_key_down);
 CIV3_ADAPTER(main_screen_debug_key, civ3::ui::main_screen_debug_key);
 CIV3_ADAPTER(main_screen_perform_action, civ3::ui::main_screen_perform_action);
+CIV3_ADAPTER(main_screen_civ_destroyed, civ3::ui::main_screen_civ_destroyed);
 CIV3_ADAPTER(main_screen_open_right_click_menu, civ3::ui::main_screen_open_right_click_menu);
 CIV3_ADAPTER(open_tile_info, civ3::ui::open_tile_info);

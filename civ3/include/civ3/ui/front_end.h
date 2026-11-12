@@ -24,19 +24,31 @@ struct WorldSetupLayout {
 	int32_t aridity;                   // 0x3c20
 	int32_t temperature;               // 0x3c24
 	int32_t age;                       // 0x3c28
-	uint8_t pad2[0x3c30 - 0x3c2c];
+	int32_t hovered;                   // 0x3c2c, the hit map's spot under the mouse, -1 for none
 	int32_t result;                    // 0x3c30, -1 cancelled
 };
 static_assert(offsetof(WorldSetupLayout, seed_text) == 0x2b40);
 static_assert(offsetof(WorldSetupLayout, world_size) == 0x3c10);
 static_assert(offsetof(WorldSetupLayout, barbarian_activity) == 0x3c14);
 static_assert(offsetof(WorldSetupLayout, age) == 0x3c28);
+static_assert(offsetof(WorldSetupLayout, hovered) == 0x3c2c);
 static_assert(offsetof(WorldSetupLayout, result) == 0x3c30);
 
 struct WorldSetup : View<WorldSetup, WorldSetupLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, seed_text, world_size, barbarian_activity, ocean_coverage, landmass, aridity, temperature,
-	            age, result)
+	            age, hovered, result)
+
+	// Its hit map, a surface whose pixels are the spots of its choices
+	// (255 off them).
+	static constexpr uint32_t hit_map_at = 0x3958;
+	// The hit map's spots: the world sizes (5 random), the barbarians'
+	// activities, the landmass and water's nine and random, then the
+	// climates', the temperatures' and the ages' three and random each.
+	static constexpr int32_t spot_barbarians = 6, spot_landmass = 12, spot_landmass_random = 21, spot_climate = 22,
+	                         spot_temperature = 26, spot_age = 30, spot_end = 34;
+	// The choice that is random.
+	static constexpr int32_t random_choice = 3;
 
 	// Its two controls that it hides as it opens [guess: the scenario's].
 	static constexpr uint32_t hidden_at[2] = {0x2bb0, 0x3284};
@@ -103,6 +115,18 @@ void world_setup_load_art(rc::Cpu& c, WorldSetup self, WorldCharacteristics worl
 // result (-1 cancelled).
 int32_t world_setup_run(rc::Cpu& c, WorldSetup self, WorldCharacteristics world, uint8_t new_game);
 
+// The world setup screen's input (its vtable's 0x6c, 0x74, 0x8c and 0xd4):
+// the spot under the mouse kept, with the sound of a new one; a click's
+// choice (a world size or the barbarians' with one sound, the others with
+// another; a random climate, temperature or age makes the other two random,
+// and a chosen one after a random one makes them the middle); Return
+// accepts (0) and Escape cancels (-1), as do the Continue (0) and Back (-1)
+// buttons, each with its sound, closing the screen.
+void world_setup_mouse_move(rc::Cpu& c, WorldSetup self, int32_t x, int32_t y);
+void world_setup_left_down(rc::Cpu& c, WorldSetup self, int32_t x, int32_t y);
+uint32_t world_setup_key(rc::Cpu& c, WorldSetup self, int32_t character, int32_t key);
+void world_setup_command(rc::Cpu& c, WorldSetup self, int32_t id);
+
 // A new game from the main menu (0x0054ea40), of `mode` (0 a
 // new game, 1, 3 a scenario's, 2 a quick start): the first two, and a
 // scenario without its own world (the scenario's 0x84c), run the world
@@ -117,6 +141,10 @@ bool main_menu_new_game(rc::Cpu& c, int32_t mode);
 
 CIV3_NATIVE(thiscall, civ3::ui::world_setup_load_art, world_setup_load_art);
 CIV3_NATIVE(thiscall, civ3::ui::world_setup_run, world_setup_run);
+CIV3_NATIVE(thiscall, civ3::ui::world_setup_mouse_move, world_setup_mouse_move);
+CIV3_NATIVE(thiscall, civ3::ui::world_setup_left_down, world_setup_left_down);
+CIV3_NATIVE(thiscall, civ3::ui::world_setup_key, world_setup_key);
+CIV3_NATIVE(thiscall, civ3::ui::world_setup_command, world_setup_command);
 CIV3_NATIVE(cdecl, civ3::ui::main_menu_new_game, main_menu_new_game);
 CIV3_NATIVE(cdecl, civ3::ui::title_load_art, title_load_art);
 CIV3_NATIVE(cdecl, civ3::ui::game_start, game_start);

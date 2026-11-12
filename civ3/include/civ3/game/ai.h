@@ -232,6 +232,11 @@ void ai_naval_power(rc::Cpu& c, Unit u);
 // The naval transports' move function (bit 10).
 void ai_naval_transport(rc::Cpu& c, Unit u);
 
+// A unit's strength as a defender, as the AI weighs it inline: its hit
+// points left (0 to 9999) by its fortification and defence, the calls
+// `depth` below the entry esp (civ3/game/ai_units.cpp).
+int32_t defender_strength(rc::Cpu& c, Unit u, uint32_t depth);
+
 } // namespace civ3::units
 
 CIV3_NATIVE(thiscall, civ3::ai::city_site_value, game_city_site_ok);

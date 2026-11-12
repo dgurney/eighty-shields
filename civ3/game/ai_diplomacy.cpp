@@ -931,7 +931,7 @@ void negotiate_with(Cpu& c, Player p, int32_t q) {
 // count of items and the turn it ends, then the items, its own record
 // beside the other's, which it walks together. One ends where its turn
 // has come and one side gives nothing, or between AIs once its turn has
-// passed where slot 0x38 says so: each item ends on its side (but a peace
+// passed where its deal_ends says so: each item ends on its side (but a peace
 // between two players in the game, which stays, and with it the rest of
 // that side), on all machines in a network game. Toward a person, once its
 // turn has passed, the AI weighs it again (slot 0x94): unless it holds
@@ -979,7 +979,7 @@ void expire_deals(Cpu& c, Player p) {
 			const int32_t now = the_game(c).turn();
 			const bool ends = (turn == now && (their_count == 0 || mine_count == 0)) ||
 			                  (!human(c, p.id()) && !human(c, player_id(c, k)) && turn <= the_game(c).turn() &&
-			                   static_cast<uint8_t>(virtual_at(c, depth, p.addr, Player::slot_38, {theirs, mine, u32(k)})));
+			                   static_cast<uint8_t>(virtual_at(c, depth, p.addr, Player::deal_ends, {theirs, mine, u32(k)})));
 			if (ends) {
 				theirs = remove(theirs_list, theirs);
 				mine = remove(mine_list, mine);

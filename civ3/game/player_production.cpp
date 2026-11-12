@@ -311,7 +311,7 @@ void do_production_phase(rc::Cpu& c, Player p) {
 		if (q != p.id() && (game.player_bits() & bit(nth<int32_t>(c, globals::players_id, q))) &&
 		    !(p.contact()[u32(q)] & Player::has_contact))
 			direct_at<check_contact>(c, depth, p, q);
-	if (!human(c, p.id())) virtual_at(c, depth, p.addr, Player::slot_2c);
+	if (!human(c, p.id())) virtual_at(c, depth, p.addr, Player::balance_rates);
 
 	// The wonders' interest, then the deals' gold.
 	const int32_t wonders = direct_at<count_wonders_with_small_flag>(c, depth, p, biq::Building::treasury_interest, City{c, 0});
@@ -366,7 +366,7 @@ void do_production_phase(rc::Cpu& c, Player p) {
 		Field<uint8_t> d90 = p.unknown_d90()[u32(q)];
 		if (d90 != 0 && (direct_at<random::draw>(c, depth, game.random(), 3) & 0xFFFF) == 0) d90 = 0;
 	}
-	if (!human(c, p.id())) virtual_at(c, depth, p.addr, Player::slot_30);
+	if (!human(c, p.id())) virtual_at(c, depth, p.addr, Player::plan_espionage);
 	if (!human(c, p.id())) {
 		virtual_at(c, depth, p.addr, Player::consider_revolution);
 		virtual_at(c, depth, p.addr, Player::consider_mobilization);

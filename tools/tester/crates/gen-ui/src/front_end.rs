@@ -39,6 +39,7 @@ use civ3_gen_checks::real_biq;
 use civ3_gen_controls::ui_parts::begin;
 use civ3_gen_core::registry::{KindDecl, Module};
 use civ3_gen_engine::common::{self, *};
+use civ3_gen_engine::drawing;
 use civ3_gen_stubs::consts::{ART_SIZE, GAME_JOIN_AT, GAME_QUIT_AT, GAME_QUIT_MAGIC, GAME_QUIT_MARK};
 use civ3_gen_stubs::files_stubs::{FS_PROFILE, FS_PTR, PROFILE_ENTRY, PROFILE_KEY, PROFILE_VALUE};
 use civ3_gen_stubs::marks::hall_of_fame::HOF_IMAGE;
@@ -150,9 +151,31 @@ fn world_setup(cx: &mut Cx) -> R<i64> {
         data.put(at, &d(cx.rng.choice(&[-1, 0, 1, 2, 3, 5])));
     }
     data.put(0x3c30, &d(cx.rng.choice(&[-1, 0, 1])));
-    surfaces(cx, &mut data, &[0x3958])?;
+    if WORLD_SETUP_INPUT.contains(&cx.ctx.function.as_str()) {
+        // Its input's: the window's close (8) too, the spot under the mouse, and its hit map, an 8-bit
+        // surface whose pixels are the spots of its choices (0 to 33, as its art's hit map has them), or 255
+        // off them.
+        data.put(0, &d(table(cx, &[(0x8, "thiscall0"), (0x110, "window_run"), (0x124, "thiscall0")])?));
+        data.put(0x3c2c, &d(cx.rng.choice(&[-1, 0, 5, 12, 21, 25, 33])));
+        let hit = drawing::value_int(cx, "drawing-surface-pixels", Some(2))?;
+        let jgl = word(cx, hit + 4);
+        let fmt = word(cx, jgl + 0x18);
+        cx.st.write(fmt, &d(8));
+        let pixels = word(cx, jgl + 0x20);
+        let spots: Vec<u8> = (0..0x100).map(|_| if cx.rng.random() < 0.2 { 0xFF } else { cx.rng.randrange_to(34) as u8 }).collect();
+        cx.st.write(pixels, &spots);
+        data.put(0x3958, &read(cx, hit, SURFACE_SIZE));
+    } else {
+        surfaces(cx, &mut data, &[0x3958])?;
+    }
     place_sparse(cx, &data)
 }
+
+/// A surface's bytes (as drawing's surfaces have them).
+const SURFACE_SIZE: usize = 0x2B8;
+
+/// The world setup screen's input methods (civ3/ui/front_end.cpp), whose screen has a hit map.
+const WORLD_SETUP_INPUT: &[&str] = &["world_setup_mouse_move", "world_setup_left_down", "world_setup_key", "world_setup_command"];
 
 fn player_setup(cx: &mut Cx) -> R<i64> {
     picture(cx)?;
@@ -418,7 +441,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
 fn kinds() -> Vec<KindDecl> {
     let screen = &["thiscall0", "thiscall1", "thiscall2", "thiscall3", "art_size"];
     let mut out = vec![
-        kind("world-setup", 5, screen).wide(),
+        kind("world-setup", 5, &common::distinct(&[screen, drawing::GUEST_NAMES].concat())).wide(),
         kind("player-setup", 5, screen).wide(),
         kind("civilopedia", 5, &["thiscall0", "thiscall2", "thiscall3", "art_size"]).wide(),
         KindDecl::new("pedia-key", 5),

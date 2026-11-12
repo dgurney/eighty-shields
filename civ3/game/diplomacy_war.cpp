@@ -362,7 +362,7 @@ void declare_war(Cpu& c, Player p, int32_t q, int32_t reason) {
 	}
 	const Player victim = player_at(c, q);
 	call_method(c, civ3_player_recompute_landmasses, victim.addr, {1});
-	call_virtual(c, p.addr, Player::slot_44, {1});
+	call_virtual(c, p.addr, Player::recompute_landmasses, {1});
 	if (!human(c, player_id(c, q))) call_method(c, civ3_player_cities_method_4c, victim.addr);
 	if (!human(c, p.id())) call_virtual(c, p.addr, Player::cities_method_4c);
 }
@@ -474,7 +474,7 @@ void make_peace(Cpu& c, Player p, int32_t q) {
 	}
 	const Player other = player_at(c, q);
 	call_method(c, civ3_player_recompute_landmasses, other.addr, {1});
-	call_virtual(c, p.addr, Player::slot_44, {1});
+	call_virtual(c, p.addr, Player::recompute_landmasses, {1});
 	if (!human(c, player_id(c, q))) direct<expire_deals>(c, other);
 	if (!human(c, p.id())) call_virtual(c, p.addr, Player::expire_deals);
 }

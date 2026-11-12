@@ -126,6 +126,10 @@ CIV3_RECOMPILED(window_open);
 CIV3_RECOMPILED(close_popups);
 CIV3_RECOMPILED(strtoul);
 CIV3_HAND_WRITTEN(world_setup_run);
+CIV3_HAND_WRITTEN(surface_get_pixel);
+CIV3_HAND_WRITTEN(feedback_on);
+CIV3_HAND_WRITTEN(feedback_play);
+CIV3_RECOMPILED(play_sound_effect);
 
 namespace civ3::ui {
 
@@ -462,6 +466,98 @@ int32_t world_setup_run(rc::Cpu& c, WorldSetup self, WorldCharacteristics world,
 	world.chosen_barbarian_activity() = std::clamp(self.barbarian_activity().get() - 1, -1, 4);
 	method_at(c, depth, civ3_world_setup_release_art, self.addr);
 	return self.result();
+}
+
+namespace {
+
+// The sounds of a world size's or the barbarians' choice and of the
+// others', and of the screen's acceptance and cancelling.
+constexpr uint32_t sound_size = 0x1b, sound_world = 0x1c, sound_accept = 0, sound_cancel = 1;
+constexpr int32_t key_return = 0xd, key_escape = 0x1b;
+
+uint32_t spot_at(rc::Cpu& c, uint32_t depth, WorldSetup self, int32_t x, int32_t y) {
+	return method_at(c, depth, civ3_surface_get_pixel, self.addr + WorldSetup::hit_map_at, {u32(x), u32(y)});
+}
+void refresh(rc::Cpu& c, uint32_t depth, WorldSetup self) { virtual_at(c, depth, self.addr, Window::refresh); }
+void finish(rc::Cpu& c, uint32_t depth, WorldSetup self, int32_t result, uint32_t sound) {
+	self.result() = result;
+	call_at(c, depth, civ3_play_sound_effect, {sound});
+	virtual_at(c, depth, self.addr, Window::close);
+}
+
+} // namespace
+
+void world_setup_mouse_move(rc::Cpu& c, WorldSetup self, int32_t x, int32_t y) {
+	constexpr uint32_t depth = 8;
+	const int32_t before = self.hovered();
+	const uint32_t spot = spot_at(c, depth, self, x, y);
+	self.hovered() = static_cast<int32_t>(spot);
+	if (spot == 0xff) self.hovered() = -1;
+	if (self.hovered() == before) return;
+	if (self.hovered() != -1 && call_at(c, depth, civ3_feedback_on)) call_at(c, depth, civ3_feedback_play, {globals::str_mouseoverleft});
+	refresh(c, depth, self);
+}
+
+void world_setup_left_down(rc::Cpu& c, WorldSetup self, int32_t x, int32_t y) {
+	constexpr uint32_t depth = 8;
+	using S = WorldSetup;
+	const auto sound = [&](uint32_t s) { call_at(c, depth, civ3_play_sound_effect, {s}); };
+	const int32_t spot = static_cast<int32_t>(spot_at(c, depth, self, x, y));
+	self.hovered() = spot;
+	if (spot < S::spot_barbarians) {
+		self.world_size() = spot;
+		sound(sound_size);
+	} else if (spot < S::spot_landmass) {
+		self.barbarian_activity() = spot - S::spot_barbarians;
+		sound(sound_size);
+	} else if (spot < S::spot_climate) {
+		sound(sound_world);
+		if (self.hovered() == S::spot_landmass_random) {
+			self.landmass() = S::random_choice;
+			self.ocean_coverage() = S::random_choice;
+		} else {
+			// The nine by water across and landmass down, the landmass's rows
+			// from the largest.
+			const int32_t n = self.hovered() - S::spot_landmass;
+			self.ocean_coverage() = n % 3;
+			self.landmass() = n / 3;
+			if (n / 3 != S::random_choice) self.landmass() = 2 - n / 3;
+		}
+	} else if (spot < S::spot_temperature) {
+		const int32_t chosen = spot - S::spot_climate;
+		if (chosen == S::random_choice) {
+			if (self.aridity() != S::random_choice) self.temperature() = S::random_choice, self.age() = S::random_choice;
+		} else if (self.aridity() == S::random_choice) {
+			self.temperature() = 1, self.age() = 1;
+		}
+		self.aridity() = chosen;
+		sound(sound_world);
+	} else if (spot < S::spot_age) {
+		if (self.temperature() == S::random_choice) self.aridity() = 1, self.age() = 1;
+		self.temperature() = spot - S::spot_temperature;
+		sound(sound_world);
+		if (self.temperature() != S::random_choice) self.temperature() = 2 - self.temperature();
+	} else if (spot < S::spot_end) {
+		if (self.age() == S::random_choice) self.aridity() = 1, self.temperature() = 1;
+		self.age() = spot - S::spot_age;
+		sound(sound_world);
+	} else {
+		self.hovered() = -1;
+	}
+	refresh(c, depth, self);
+}
+
+uint32_t world_setup_key(rc::Cpu& c, WorldSetup self, int32_t, int32_t key) {
+	constexpr uint32_t depth = 4;
+	if (key == key_return) finish(c, depth, self, 0, sound_accept);
+	else if (key == key_escape) finish(c, depth, self, -1, sound_cancel);
+	return 1;
+}
+
+void world_setup_command(rc::Cpu& c, WorldSetup self, int32_t id) {
+	constexpr uint32_t depth = 4;
+	if (id == -1) finish(c, depth, self, -1, sound_cancel);
+	else if (id == 0) finish(c, depth, self, 0, sound_accept);
 }
 
 void title_load_art(rc::Cpu& c) {
@@ -976,6 +1072,10 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 
 CIV3_ADAPTER(world_setup_load_art, civ3::ui::world_setup_load_art);
 CIV3_ADAPTER(world_setup_run, civ3::ui::world_setup_run);
+CIV3_ADAPTER(world_setup_mouse_move, civ3::ui::world_setup_mouse_move);
+CIV3_ADAPTER(world_setup_left_down, civ3::ui::world_setup_left_down);
+CIV3_ADAPTER(world_setup_key, civ3::ui::world_setup_key);
+CIV3_ADAPTER(world_setup_command, civ3::ui::world_setup_command);
 CIV3_ADAPTER(main_menu_new_game, civ3::ui::main_menu_new_game);
 CIV3_ADAPTER(title_load_art, civ3::ui::title_load_art);
 CIV3_ADAPTER(game_start, civ3::ui::game_start);

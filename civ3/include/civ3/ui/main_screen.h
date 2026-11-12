@@ -223,6 +223,8 @@ struct MainScreen : View<MainScreen, MainScreenLayout> {
 	            map_list_dirty, mouse_x, mouse_y, animator)
 
 	static constexpr uint32_t main_gui_at = 0x5450, animator_at = 0x2e1b8, timer_at = 0x1c0d0;
+	// Its game popup, whose text a civilization's destruction sets for its summary.
+	static constexpr uint32_t popup_at = 0x1668c;
 	// The mode that a selection leaves as it is.
 	static constexpr int32_t mode_7f00 = 0x7f00;
 };
@@ -411,6 +413,9 @@ uint32_t main_screen_next_unit(rc::Cpu& c, MainScreen self);
 // nearest to it, and so on; units that can bombard first, measured by
 // map_distance_x, the others by the x difference wrapped by hand.
 void main_screen_assemble_units(rc::Cpu& c, MainScreen self);
+// A civilization destroyed (0x004dce90), as the screen's player hears of
+// it: a popup for its killer, else a summary (civ3/ui/main_screen.cpp).
+void main_screen_civ_destroyed(rc::Cpu& c, MainScreen self, int32_t dead, int32_t killer);
 
 // `unit` selected (0x004dba70, C3X's
 // Main_Screen_Form_set_selected_unit), or none; nothing for the selected
@@ -563,6 +568,7 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_map_message, main_screen_map_message
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_right_click_tile, main_screen_right_click_tile);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_next_unit, main_screen_next_unit);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_assemble_units, main_screen_assemble_units);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_civ_destroyed, main_screen_civ_destroyed);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_select_unit, main_screen_select_unit);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_confirm_population_unit, main_screen_confirm_population_unit);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_key_down, main_screen_key_down);

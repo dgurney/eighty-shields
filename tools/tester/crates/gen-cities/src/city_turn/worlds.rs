@@ -144,6 +144,9 @@ pub const GAME_UNKNOWN_144: i64 = 0x144;
 // distance find_nearest_city leaves.
 pub const SCENARIO_ESPIONAGE: i64 = 0xBC0;
 pub const ESPN_SIZE: i64 = 0xEC;
+pub const SCENARIO_EXPERIENCE: i64 = 0xBC4;
+pub const EXPR_SIZE: i64 = 0x2C;
+pub const EXPR_BASE_HIT_POINTS: i64 = 0x24;
 pub const ESPN_PERFORMED_BY: i64 = 0xE4;
 pub const ESPN_BASE_COST: i64 = 0xE8;
 pub const SCENARIO_CULTURES: i64 = 0xBB4;
@@ -187,6 +190,9 @@ pub fn reviewer_world(cx: &mut Cx, k: i64, player: i64, base: i64, n: i64) -> R<
     let mut words: Vec<i64> = (0..FULL_UNIT_SLOTS).map(|_| cx.rng.getrandbits(32)).collect();
     words[(UNIT_UPGRADE_SLOT / 4) as usize] = cx.guests["thiscall0"].entry();
     words[(UNIT_CLEAR_ORDERS_SLOT / 4) as usize] = cx.guests["thiscall0"].entry();
+    // Its turn (0x54) and a pass of its standing orders (0x58), which the player's standing orders call.
+    words[0x54 / 4] = cx.guests["thiscall0"].entry();
+    words[0x58 / 4] = cx.guests["thiscall1"].entry();
     block.put(0, &le_words(words));
     let types = q.types.max(1);
     let rng = &mut *cx.rng;
@@ -202,6 +208,10 @@ pub fn reviewer_world(cx: &mut Cx, k: i64, player: i64, base: i64, n: i64) -> R<
         block.put_u32(at(UNIT_ID + 8), q.y + rng.randrange(-1, 2));
         let owner = if rng.random() < 0.8 { k } else { rng.randrange_to(cq::PLAYERS) };
         block.put_u32(at(UNIT_OWNER), owner);
+        // Its race, its owner's mostly (a unit of another's is a captured or a converted one's).
+        let owner_race = read32(cx.st, cx.places["players"] + cq::PLAYER_SIZE * owner + 0x20);
+        let race = if rng.random() < 0.9 { owner_race } else { rng.randrange_to(2) };
+        block.put_u32(at(0x38), race);
         block.put_u32(at(UNIT_TYPE), rng.randrange_to(types));
         let status = rng.getrandbits(32) & rng.choice(&[0, 0x80, 0x100, 0x180]);
         block.put_u32(at(UNIT_STATUS), status);
@@ -209,6 +219,8 @@ pub fn reviewer_world(cx: &mut Cx, k: i64, player: i64, base: i64, n: i64) -> R<
         block.put_u32(at(UNIT_STATE), rng.choice(&[0, 1, 1, 0xF, 0xF, 2, 0x10, 0x11]));
         block.put(at(UNIT_AUTOMATED), &[rng.choice(&[0u8, 0, 1])]);
         block.put_u32(at(UNIT_ESCORTEE), rng.choice(&[-1, -1, 0, 1]));
+        // Its experience, an EXPR record's index (the game has four), which a unit's hit points read.
+        block.put_u32(at(0x44), rng.randrange_to(4));
         block.put_u32((at_slots + 8 * i) as usize, -1);
         block.put_u32((at_slots + 8 * i + 4) as usize, base + u + UNIT_ITEM);
     }
@@ -228,6 +240,23 @@ pub fn reviewer_world(cx: &mut Cx, k: i64, player: i64, base: i64, n: i64) -> R<
         for i in 0..q.types {
             let v = cx.rng.choice(&STRATEGY_CHOICES);
             cx.st.write32(q.types_at + TYPE_SIZE * i + TYPE_STRATEGIES, v);
+            if matches!(cx.ctx.function.as_str(), "player_unit_to_disband" | "player_run_unit_orders") {
+                // Its strategies, one of the 18 (of the units it weighs) or two, and its moves, one to three as
+                // the land units' are: what the choice of a unit to disband and the standing orders read.
+                let one = 1 << cx.rng.randrange_to(18);
+                let two = one | 1 << cx.rng.randrange_to(18);
+                let v = cx.rng.choice(&[one, one, two]);
+                cx.st.write32(q.types_at + TYPE_SIZE * i + TYPE_STRATEGIES, v);
+                let moves = cx.rng.choice(&[1, 1, 2, 3]);
+                cx.st.write32(q.types_at + TYPE_SIZE * i + 0x70, moves);
+            }
+        }
+        if matches!(cx.ctx.function.as_str(), "player_unit_to_disband" | "player_run_unit_orders") {
+            // The units' moves used this turn, in thirds: none, some, or all of a unit of one move.
+            for i in 0..n {
+                let used = cx.rng.choice(&[0, 0, 1, 3]);
+                cx.st.write32(base + at_units + FULL_UNIT_SIZE * i + 0x50, used);
+            }
         }
     }
     let (city_vtable, civ, civ_count, has_trait, free_tech) = {
@@ -237,6 +266,8 @@ pub fn reviewer_world(cx: &mut Cx, k: i64, player: i64, base: i64, n: i64) -> R<
     // Its best attacker (a type of the world's first three, or none) and the defenders it wants (city.h's slots 0x1c
     // and 0x5c).
     cx.st.write32(city_vtable + 0x1C, cx.guests["thiscall0_type"].entry());
+    // And its best defender (slot 0x20), which the choice of a unit to disband weighs its defenders by.
+    cx.st.write32(city_vtable + 0x20, cx.guests["thiscall2_type"].entry());
     cx.st.write32(city_vtable + 0x5C, cx.guests["city_defenders_wanted"].entry());
     // Its slot 0x24 names a unit type of the world's, or none.
     cx.st.write32(city_vtable + CITY_UNIT_TYPE_SLOT, cx.guests["city_unit_type_choice"].entry());
@@ -585,6 +616,22 @@ pub fn diplomacy_world(cx: &mut Cx) -> R<()> {
 /// A real scenario's field of the section, as bytes.
 fn real_field(rng: &mut Random, tag: &'static str, off: i64) -> R<Vec<u8>> {
     Ok(le_words([real_biq::field_value(rng, tag, off as usize, 4, true, None)?]))
+}
+
+/// The scenario's EXPR records, four as the game has (always 4: Scenario's experience_count), their base hit points
+/// as the install's scenarios have them: what a unit's hit points (unit_max_hit_points) read.
+pub fn experience_world(cx: &mut Cx) -> R<()> {
+    let scenario = cx.places["scenario"];
+    let mut recs = Vec::with_capacity(4);
+    for _ in 0..4 {
+        recs.push(vec![(EXPR_BASE_HIT_POINTS, real_field(cx.rng, "EXPR", EXPR_BASE_HIT_POINTS)?)]);
+    }
+    let at = uq::place_records(cx, &recs, EXPR_SIZE, "scenario.experience[]")?;
+    cx.st.write32(scenario + SCENARIO_EXPERIENCE, at);
+    if let Some(at) = ranges::static_field(ranges::record(), "scenario", "experience_count") {
+        cx.st.write32(at, 4);
+    }
+    Ok(())
 }
 
 /// What espionage reads of a phase-spy's world (the module's doc), and the espionage object.

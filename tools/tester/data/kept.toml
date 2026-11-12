@@ -978,6 +978,7 @@ diplomacy_sound_destroy = { frame = [], registers = [] }
 diplomacy_sound_initialize = { frame = [], registers = [] }
 diplomacy_sounds_destroy = { frame = [], registers = [] }
 diplomacy_sounds_initialize = { frame = [], registers = [] }
+diplomat_can_act = { frame = [], registers = [] }
 direct_draw_release_clipper = { frame = [], registers = [] }
 direct_draw_shutdown = { frame = [], registers = [] }
 domestic_advisor_column_tip = { frame = [], registers = [] }
@@ -1587,6 +1588,7 @@ main_menu_music = { frame = [], registers = [] }
 main_menu_new_game = { frame = [], registers = [] }
 main_menu_pick = { frame = [], registers = [] }
 main_screen_assemble_units = { frame = [], registers = [] }
+main_screen_civ_destroyed = { frame = [], registers = [] }
 main_screen_confirm_population_unit = { frame = [], registers = [] }
 main_screen_confirm_revolution = { frame = [], registers = [] }
 main_screen_debug_key = { frame = [], registers = [] }
@@ -1918,6 +1920,7 @@ plane_sprites_destroy = { frame = [], registers = [] }
 plane_sprites_initialize = { frame = [], registers = [] }
 play_city_sound = { frame = [], registers = [] }
 play_sound_effect = { frame = [], registers = [] }
+player_accepts_converted_city = { frame = [], registers = [] }
 player_accepts_un_election = { frame = [], registers = [] }
 player_add_airbase = { frame = [], registers = [] }
 player_add_colony = { frame = [], registers = [] }
@@ -1969,6 +1972,7 @@ player_anarchy_length = { frame = [], registers = [] }
 player_apply_deal_item = { frame = [], registers = [] }
 player_apply_trade = { frame = [], registers = [] }
 player_attitude_toward = { frame = [], registers = [] }
+player_balance_rates = { frame = [], registers = [] }
 player_barbarian_uprising = { frame = [], registers = [] }
 player_base_construct = { frame = [], registers = [] }
 player_base_delete = { frame = [], registers = [] }
@@ -1976,6 +1980,7 @@ player_base_destruct = { frame = [], registers = [] }
 player_begin_turn = { frame = [], registers = [] }
 player_begin_unit_turns = { frame = [], registers = [] }
 player_best_government = { frame = [], registers = [] }
+player_best_target_city = { frame = [], registers = [] }
 player_best_tech_from = { frame = [], registers = [] }
 player_best_unit = { frame = [], registers = [] }
 player_building_wonder = { frame = [], registers = [] }
@@ -2034,6 +2039,7 @@ player_count_resource_spare = { frame = [], registers = [] }
 player_count_wonders_with_flag = { frame = [], registers = [] }
 player_count_wonders_with_small_flag = { frame = [], registers = [] }
 player_create_city = { frame = [], registers = [] }
+player_deal_ends = { frame = [], registers = [] }
 player_deal_holds = { frame = [], registers = [] }
 player_declare_war = { frame = [], registers = [] }
 player_delete = { frame = [], registers = [] }
@@ -2118,15 +2124,18 @@ player_pay_unit_maintenance = { frame = [], registers = [] }
 player_peace_value = { frame = [], registers = [] }
 player_place_barbarian_camp = { frame = [], registers = [] }
 player_place_camp_units = { frame = [], registers = [] }
+player_plan_espionage = { frame = [], registers = [] }
 player_propose_treaties = { frame = [], registers = [] }
 player_queue_ai_contact = { frame = [], registers = [] }
 player_queue_ai_deal = { frame = [], registers = [] }
 player_radar_towers_on_landmass = { frame = [], registers = [] }
 player_raze_captured_city = { frame = [], registers = [] }
+player_razes_captured_city = { frame = [], registers = [] }
 player_read = { frame = [], registers = [] }
 player_recompute_auto_improvements = { frame = [], registers = [] }
 player_recompute_economy = { frame = [], registers = [] }
 player_recompute_gains = { frame = [], registers = [] }
+player_recompute_landmasses = { frame = [], registers = [] }
 player_recompute_maintenance = { frame = [], registers = [] }
 player_record_export = { frame = [], registers = [] }
 player_record_size = { frame = [], registers = [] }
@@ -2142,6 +2151,7 @@ player_rivals_on_landmass = { frame = [], registers = [] }
 player_roll_to_declare_war = { frame = [], registers = [] }
 player_route_workers_to = { frame = [], registers = [] }
 player_route_workers_to_city_on = { frame = [], registers = [] }
+player_run_unit_orders = { frame = [], registers = [] }
 player_sees_tile = { frame = [], registers = [] }
 player_sell_improvement = { frame = [], registers = [] }
 player_set_capital = { frame = [], registers = [] }
@@ -2179,6 +2189,7 @@ player_trades_resource_with = { frame = [], registers = [] }
 player_tribute_income = { frame = [], registers = [] }
 player_un_vote = { frame = [], registers = [] }
 player_unit_cost = { frame = [], registers = [] }
+player_unit_to_disband = { frame = [], registers = [] }
 player_unit_type_lost = { frame = [], registers = [] }
 player_unit_value = { frame = [], registers = [] }
 player_units_in_state_at = { frame = [], registers = [] }
@@ -2193,6 +2204,7 @@ player_uses_received_resource = { frame = [], registers = [] }
 player_war_count = { frame = [], registers = [] }
 player_war_target_value = { frame = [], registers = [] }
 player_war_weariness = { frame = [], registers = [] }
+player_weakest_target_city = { frame = [], registers = [] }
 player_workers_at = { frame = [], registers = [] }
 player_would_yield_to_demand = { frame = [], registers = [] }
 player_write = { frame = [], registers = [] }
@@ -2777,6 +2789,7 @@ sprite_temporary_destroy = { frame = [], registers = [] }
 sprite_temporary_initialize = { frame = [], registers = [] }
 sprite_temporary_register = { frame = [], registers = [] }
 sprite_width = { frame = [], registers = [] }
+spy_can_act = { frame = [], registers = [] }
 startup_init = { frame = [], registers = [] }
 startup_load_art = { frame = [], registers = [] }
 static_palette_initialize = { frame = [], registers = [] }
@@ -3673,7 +3686,11 @@ world_map_write = { frame = [], registers = [] }
 world_mark_culture_leaders = { frame = [], registers = [] }
 world_plague = { frame = [], registers = [] }
 world_resource_upkeep = { frame = [], registers = [] }
+world_setup_command = { frame = [], registers = [] }
+world_setup_key = { frame = [], registers = [] }
+world_setup_left_down = { frame = [], registers = [] }
 world_setup_load_art = { frame = [], registers = [] }
+world_setup_mouse_move = { frame = [], registers = [] }
 world_setup_run = { frame = [], registers = [] }
 write_char = { frame = [], registers = [] }
 write_multi_char = { frame = [], registers = [] }

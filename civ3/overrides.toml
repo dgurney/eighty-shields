@@ -812,6 +812,13 @@ control_settings = { address = 0x0072ffc8, size = 0x14 }
 control_setting_defaults = { address = 0x00cad498, size = 8 }
 control_static_word = { address = 0x00cad4ac }
 str_mouseoverleft = { address = 0x00684100, size = 14 }
+# The keys of a civilization's destruction (main_screen_civ_destroyed).
+str_summary_prefix = { address = 0x00729384, size = 9 }
+str_verbose_prefix = { address = 0x00729390, size = 9 }
+str_civ_destroyed = { address = 0x0072939c, size = 14 }
+str_civ_destroyed_by_civ = { address = 0x007293ac, size = 21 }
+str_civ_destroyed_by_player = { address = 0x007293c4, size = 24 }
+str_civ_destroyed_by_player_no_modal = { address = 0x007293dc, size = 33 }
 # The list boxes' defaults (civ3/ui/list_box.cpp), which the clear gives a
 # box: of the exe's data four of its look's fields (its 0x38, 0x40, 0x18 and
 # 0x1c), of those the game sets three (0x3c, 0x20 and 0x44); the value a
@@ -7959,7 +7966,10 @@ recompiled = true
 
 [player_recompute_landmasses]
 address = 0x004484c0
-recompiled = true
+args = ["ecx=phase-reviewer", "bool"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [play_city_sound]
 address = 0x00535d20
@@ -8314,6 +8324,15 @@ recompiled = true
 
 [main_screen_civ_destroyed]
 address = 0x004dce90
+args = ["ecx=phase-main-screen", "destroyed-player", "destroyed-killer"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+# The summary's click of a civilization destroyed: the foreign advisor
+# opened on its first answer.
+[summary_open_foreign_advisor]
+address = 0x005859f0
 recompiled = true
 
 [mp_drop_player]
@@ -10369,7 +10388,7 @@ recompiled = true
 # start of a player's turn with the relations, units of the players' races,
 # cultures, governments and ranks that they read
 # (tools/tester/crates/gen-cities/src/city_turn.rs's phase-negotiator), toward another of its players (phase-other). The player's
-# slots that they call (attitude_toward, mood_toward, compare_races and slot_44)
+# slots that they call (attitude_toward, mood_toward, compare_races and recompute_landmasses)
 # are callbacks.
 [diplomacy_by_affinity]
 address = 0x00440750
@@ -10491,6 +10510,62 @@ globals = { map = "map-world" }
 # Its mobilization needs a known tech of the flag, a capital and enemies on its landmass.
 states = 512
 returns = "none"
+level = "native"
+
+# The AI player's choices in its vtable (civ3/game/ai_player.cpp).
+[player_deal_ends]
+address = 0x004398b0
+args = ["ecx=phase-dealer", "deal-theirs", "deal-mine", "deal-other"]
+globals = { map = "map-world", screen_player = "one-of:1,2,3", multiplayer_state = "enum:7" }
+returns = "al"
+level = "native"
+
+[player_accepts_converted_city]
+address = 0x00443a60
+args = ["ecx=capture-owner", "capture-city"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[player_razes_captured_city]
+address = 0x00443b60
+args = ["ecx=capture-owner", "capture-city"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[player_balance_rates]
+address = 0x00444cc0
+args = ["ecx=phase-player"]
+globals = { map = "map-world", screen_player = "one-of:1,2,3,7", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
+
+[player_plan_espionage]
+address = 0x00445490
+args = ["ecx=phase-spy-player"]
+globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[player_unit_to_disband]
+address = 0x00445730
+args = ["ecx=phase-reviewer"]
+globals = { map = "map-world", scenario_road_movement_rate = "only-of:1,3" }
+# Enough states for its cities' defenders and its types' strategies to reach their paths.
+states = 2048
+level = "native"
+
+[player_best_target_city]
+address = 0x00443f80
+args = ["ecx=phase-reviewer", "one-of:0,1,2,3"]
+globals = { map = "map-world" }
+level = "native"
+
+[player_weakest_target_city]
+address = 0x004487f0
+args = ["ecx=phase-reviewer", "one-of:0,1,2,3"]
+globals = { map = "map-world" }
 level = "native"
 
 [player_ai_tech_value]
@@ -11905,6 +11980,8 @@ address = 0x0043dbc0
 args = ["ecx=phase-trader", "offer-list", "offer-list", "phase-other", "bool", "only-of:1", "pointer:4"]
 globals = { map = "map-world", screen_player = "only-of:1,2,3", multiplayer_state = "enum:7", triple_node_vtable = "callback:thiscall1", triple_list_vtable = "image" }
 returns = "al"
+# Enough states for an alliance the two may sign (an embassy, the tech, a war with the enemy and no pact).
+states = 2048
 level = "native"
 
 [player_ai_offer_embargo]
@@ -11952,7 +12029,10 @@ recompiled = true
 
 [player_run_unit_orders]
 address = 0x00449b20
-recompiled = true
+args = ["ecx=phase-reviewer", "bool"]
+globals = { map = "map-world", multiplayer_state = "enum:7", scenario_road_movement_rate = "only-of:1,3" }
+returns = "none"
+level = "native"
 
 [pump_messages]
 address = 0x006268c0
@@ -17411,6 +17491,21 @@ address = 0x00528ca0
 args = ["ecx=phase-spy", "espionage-mission", "spy-target", "espionage-choice"]
 globals = { map = "map-world", screen_player = "spy-screen", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "al"
+level = "native"
+
+# The diplomat's and the spy's slot 0x14 (Espionage::can_act,
+# civ3/game/espionage_missions.cpp), of the vtables at 0x0066dc54 and
+# 0x0066dc38.
+[diplomat_can_act]
+address = 0x005043c0
+args = ["ecx=phase-spy"]
+globals = { map = "map-world" }
+level = "native"
+
+[spy_can_act]
+address = 0x005a5fd0
+args = ["ecx=phase-spy"]
+globals = { map = "map-world" }
 level = "native"
 
 [espionage_start_embassy]
@@ -24018,6 +24113,31 @@ level = "native"
 [world_setup_release_art]
 address = 0x005dd980
 recompiled = true
+
+# Its input (civ3/ui/front_end.cpp): the mouse, a click, a key and its
+# buttons, on a hit map of 8 by 8.
+[world_setup_mouse_move]
+address = 0x005deae0
+args = ["ecx=world-setup", "span:0,7", "span:0,7"]
+returns = "none"
+level = "native"
+
+[world_setup_left_down]
+address = 0x005deb50
+args = ["ecx=world-setup", "span:0,7", "span:0,7"]
+returns = "none"
+level = "native"
+
+[world_setup_key]
+address = 0x005ded50
+args = ["ecx=world-setup", "span:0,255", "one-of:0xd,0x1b,0x20,0x41"]
+level = "native"
+
+[world_setup_command]
+address = 0x005dedb0
+args = ["ecx=world-setup", "one-of:0xffffffff,0"]
+returns = "none"
+level = "native"
 
 [player_setup_load_art]
 address = 0x005819d0

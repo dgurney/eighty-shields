@@ -75,8 +75,8 @@ constexpr int32_t scan_radius = 9;
 // the player's flag that one exists.
 constexpr int32_t site_city_limit = 0x200;
 constexpr uint32_t flag_city_site = 4;
-// The draw that the slot 0x44 is given true on.
-constexpr uint32_t slot_44_draw = 6;
+// The draw on which recompute_landmasses chooses targets anew (1 in 6).
+constexpr uint32_t landmass_targets_draw = 6;
 // The AI's strategies (PRTO ai_strategies): offence, defence, naval power,
 // and those of the upgrade's third pass: naval, [guess: transport, carrier]
 // and [guess: explore by sea].
@@ -92,8 +92,8 @@ constexpr int32_t lake_tiles = 20;
 // [guess: Leonardo's Workshop], and the gold by city and the share.
 constexpr uint32_t small_wonder_upgrades = 8;
 constexpr int32_t upgrade_gold_by_city = 16, upgrade_gold_share = 1000;
-// The count of wars with players whose contact has bit 0x20.
-constexpr bool wars_with_contact_20 = true;
+// The count of wars with the players it plots war against too (Player::war_plotted).
+constexpr bool wars_with_plotted = true;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 uint32_t bit(int32_t id) { return 1u << (u32(id) & 31); }
@@ -228,8 +228,8 @@ void review_units(Cpu& c, Player p) {
 		}
 	}
 	p.flags() = site ? p.flags() | flag_city_site : p.flags() & ~flag_city_site;
-	const bool chance = (direct_at<random::draw>(c, depth, the_game(c).random(), slot_44_draw) & 0xFFFF) == 0;
-	virtual_at(c, depth, p.addr, Player::slot_44, {chance});
+	const bool chance = (direct_at<random::draw>(c, depth, the_game(c).random(), landmass_targets_draw) & 0xFFFF) == 0;
+	virtual_at(c, depth, p.addr, Player::recompute_landmasses, {chance});
 	if (human(c, p.id())) return;
 
 	const int32_t gold = treasury(p);
@@ -237,11 +237,11 @@ void review_units(Cpu& c, Player p) {
 	    direct_at<compute_income>(c, depth, p) < 0 && direct_at<spare_unit_support>(c, depth, p, p.government()) == 0 &&
 	    p.research() != Field<int32_t>(c.mem, globals::scenario_tech_count) && p.tax_rate() > p.science_rate() &&
 	    direct_at<research_turns>(c, depth, p, p.research(), false) > the_scenario(c).rules().min_research_turns() &&
-	    direct_at<war_count>(c, depth, p, wars_with_contact_20) == 0) {
-		if (const Unit u{c.mem, virtual_at(c, depth, p.addr, Player::slot_34)}) direct_at<units::disband>(c, depth, u);
+	    direct_at<war_count>(c, depth, p, wars_with_plotted) == 0) {
+		if (const Unit u{c.mem, virtual_at(c, depth, p.addr, Player::unit_to_disband)}) direct_at<units::disband>(c, depth, u);
 	}
 
-	if (direct_at<war_count>(c, depth, p, wars_with_contact_20) == 0) {
+	if (direct_at<war_count>(c, depth, p, wars_with_plotted) == 0) {
 		if (above_quarter(p, units_offence)) {
 			for (int32_t i = 0; i <= the_unit_list(c).last(); ++i) {
 				const Unit u = unit_at(c, i);
@@ -389,7 +389,7 @@ void ai_begin_turn(Cpu& c, Player p, uint32_t depth, const TripleList& deal_a, c
 		const auto civ = civ3::Ptr<biq::Civilization>(c.mem, globals::scenario_civilizations)[u32(p.race())];
 		const int32_t aggression = static_cast<int32_t>(virtual_at(c, depth, civ.addr, biq::Civilization::effective_aggression));
 		if (!draw(u32(12 - aggression * 2))) return;
-		if (direct_at<war_count>(c, depth, p, wars_with_contact_20) != 0 && !draw(0x10)) return;
+		if (direct_at<war_count>(c, depth, p, wars_with_plotted) != 0 && !draw(0x10)) return;
 		if (p.government() == the_scenario(c).transition_government() && !draw(8)) return;
 		const City capital{c.mem, the_city_list(c).object(p.capital())};
 		if (!capital) return;

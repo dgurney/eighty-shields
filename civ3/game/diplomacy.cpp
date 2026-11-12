@@ -30,7 +30,7 @@ constexpr uint32_t tech_pact = 0x100, tech_passage = 0x200, tech_alliance = 0x40
 // the bit tested with the pact that no code sets.
 constexpr uint32_t treaty_pact = 1, treaty_passage = 2, treaty_4 = 4;
 // The contact's bit that the count of wars counts with its argument.
-constexpr uint32_t contact_20 = 0x20;
+constexpr uint32_t contact_war_plotted = 0x20;
 // A resource trade's bytes: 3 by player, 0x60 by GOOD record.
 constexpr uint32_t trade_by_player = 3, trade_by_good = 0x60;
 
@@ -147,12 +147,12 @@ int32_t contact_count(Cpu& c, Player p) {
 }
 
 // The players 1 to 31 in the game but itself that it is at war with, and
-// with `contact_20` those of that contact bit too.
-int32_t war_count(Cpu& c, Player p, bool with_contact_20) {
+// with `with_plotted` those it plots war against too (contact bit 0x20).
+int32_t war_count(Cpu& c, Player p, bool with_plotted) {
 	int32_t n = 0;
 	for (int32_t q = 1; q < int32_t{Player::count}; ++q) {
 		if (q == p.id() || !in_game(c, q)) continue;
-		if (p.at_war()[u32(q)] || (with_contact_20 && (p.contact()[u32(q)] & contact_20))) ++n;
+		if (p.at_war()[u32(q)] || (with_plotted && (p.contact()[u32(q)] & contact_war_plotted))) ++n;
 	}
 	return n;
 }

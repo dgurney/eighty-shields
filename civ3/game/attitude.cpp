@@ -386,7 +386,7 @@ void choose_war(Cpu& c, Player p) {
 	}
 	if (target == -1) return;
 	p.contact()[u32(target)] |= contact_war_plotted;
-	call_virtual(c, p.addr, Player::slot_44, {war_plotted_arg});
+	call_virtual(c, p.addr, Player::recompute_landmasses, {war_plotted_arg});
 }
 
 } // namespace civ3::players

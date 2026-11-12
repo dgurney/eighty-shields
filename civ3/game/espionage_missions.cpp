@@ -591,6 +591,23 @@ bool start_exposure(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageChoi
 	          mission::expose_spy);
 }
 
+// The diplomat's and the spy's slot 0x14 (Espionage::can_act): the diplomat
+// acts for an owner with a capital and a tech of flag 1 [guess: Writing],
+// the spy for one with a small wonder of flag 0x80 (the intelligence
+// agency); neither under the scenario's transition government (anarchy).
+int32_t diplomat_can_act(Cpu& c, Espionage e) {
+	constexpr uint32_t depth = 4;
+	const int32_t owner = e.owner();
+	if (of<int32_t>(c, globals::players_capital, owner) == -1) return 0;
+	if (!direct_at<players::knows_tech_with_flags>(c, depth, player_at(c, owner), 1u)) return 0;
+	return of<int32_t>(c, globals::players_government, e.owner()) != the_scenario(c).transition_government() ? 1 : 0;
+}
+int32_t spy_can_act(Cpu& c, Espionage e) {
+	constexpr uint32_t depth = 4;
+	if (direct_at<players::count_wonders_with_small_flag>(c, depth, player_at(c, e.owner()), 0x80u, City{c.mem, 0}) <= 0) return 0;
+	return of<int32_t>(c, globals::players_government, e.owner()) != the_scenario(c).transition_government() ? 1 : 0;
+}
+
 } // namespace civ3::espionage
 
 namespace civ3::players {
@@ -636,6 +653,8 @@ void choose_espionage(rc::Cpu& c, Player p, Espionage e, int32_t q) {
 } // namespace civ3::players
 
 CIV3_ADAPTER(espionage_cost, civ3::espionage::cost);
+CIV3_ADAPTER(diplomat_can_act, civ3::espionage::diplomat_can_act);
+CIV3_ADAPTER(spy_can_act, civ3::espionage::spy_can_act);
 CIV3_ADAPTER(espionage_choose_level, civ3::espionage::choose_level);
 CIV3_ADAPTER(espionage_set_up, civ3::espionage::set_up);
 CIV3_ADAPTER(espionage_carry_out, civ3::espionage::carry_out);
