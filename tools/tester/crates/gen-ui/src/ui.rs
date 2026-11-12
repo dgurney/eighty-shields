@@ -1044,6 +1044,19 @@ fn main_screen_keys(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     if cx.ctx.function == "main_screen_found_city" {
         found_city(cx, unit)?;
     }
+    // The modes' cursors and targets: a mode its commands set (main_screen_mode_cursor's callers' and the
+    // helpers' constants, 0x14 by the city's menu at 0x004e9da6), with mode 5's cursor over it or not, its target
+    // shown or not and its range (main_screen_set_mode's -1, or a type's range).
+    if matches!(cx.ctx.function.as_str(), "main_screen_mode_target" | "main_screen_mode_path" | "main_screen_mode_reset") {
+        let mode = cx.rng.choice(&[0, 1, 3, 4, 5, 6, 7, 8, 9, 0xA, 0xB, 0xC, 0xE, 0xF, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16]);
+        let mode_5 = cx.rng.randrange_to(2) as u8;
+        cx.st.write(a + 0x4ECC, &d(mode));
+        cx.st.write(a + 0x4ED0, &[mode_5]);
+        let range = if cx.rng.random() < 0.5 { -1 } else { cx.rng.randrange_to(8) };
+        cx.st.write(a + 0x4ED4, &d(range & M32));
+        let shown = cx.rng.randrange_to(2) as u8;
+        cx.st.write(a + 0x2E1AC, &[shown]);
+    }
     // A fortification in a network game queues its animation for the others (animation_queue.cpp).
     if cx.ctx.function == "main_screen_fortify" {
         civ3_gen_moves::bombard::queue(cx, None, false);

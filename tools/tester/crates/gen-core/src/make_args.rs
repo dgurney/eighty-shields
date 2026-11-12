@@ -100,6 +100,9 @@ pub const COMMAND_WORLDS: &[&str] = &[
     "main_screen_unit_on_screen",
     "main_screen_skip_units",
     "main_screen_player_sits_out",
+    "main_screen_mode_reset",
+    "main_screen_mode_target",
+    "main_screen_mode_path",
 ];
 // The search path's folders as the game sets them at its start, where a state
 // leaves them unwritten: no scenario's folder, the expansion's folder, which is
@@ -1054,7 +1057,7 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
     // Whose map global, written after this, has the vtable of its lookups.
     if let Some(vtable) = ctx.claim_vtable {
         for j in 0..args.len() {
-            if args[j].1.base == "map-world" && matches!(args[j].0, Where::Global(_)) {
+            if matches!(args[j].1.base, "map" | "map-world") && matches!(args[j].0, Where::Global(_)) {
                 if let Val::Bytes(b) = &mut vals[j] {
                     b.put_u32(0, vtable);
                 }
@@ -1536,7 +1539,7 @@ fn map_words(args: &[(Where, Kind)], vals: &mut [Val], ctx: &Ctx) {
         return;
     }
     for j in 0..args.len() {
-        if args[j].1.base == "map-world" && matches!(args[j].0, Where::Global(_)) {
+        if matches!(args[j].1.base, "map" | "map-world") && matches!(args[j].0, Where::Global(_)) {
             if let Val::Bytes(b) = &mut vals[j] {
                 for (w, v) in &ctx.map_words {
                     b.put_u32(4 * *w as usize, v & M32);

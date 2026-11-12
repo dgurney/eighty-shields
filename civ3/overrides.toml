@@ -6027,7 +6027,10 @@ recompiled = true
 
 [main_screen_mode_reset]
 address = 0x004df510
-recompiled = true
+args = ["ecx=main-screen-keys"]
+globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7", cursor_hot_x = "cursor-hot-spots", map_range_shown = "one-of:0,1" }
+returns = "none"
+level = "native"
 
 [main_screen_mode_cursor]
 address = 0x004d8620
@@ -6045,11 +6048,22 @@ level = "native"
 
 [main_screen_mode_target]
 address = 0x004dc2a0
+args = ["ecx=main-screen-keys", "command-x", "command-y"]
+globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7", cursor_hot_x = "cursor-hot-spots", map_range_shown = "one-of:0,1" }
+returns = "al"
+level = "native"
+
+# Whether the unit can teleport to (x, y), the teleport's mode's target (#341's).
+[unit_check_teleport_target]
+address = 0x005c39f0
 recompiled = true
 
 [main_screen_mode_path]
 address = 0x004dc480
-recompiled = true
+args = ["ecx=main-screen-keys"]
+globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7", cursor_hot_x = "cursor-hot-spots", map_range_shown = "one-of:0,1" }
+returns = "none"
+level = "native"
 
 # The ABANDONBASE popup, on the stack: its construction, texts, showing
 # and inline destructor are stubs' and the popup's own.
@@ -15988,9 +16002,15 @@ globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enu
 returns = "none"
 level = "native"
 
+# The map centred on a pixel: main_screen_center_on's, a tile's place less
+# half the map's part of the screen (a map 362 tiles wide reaches 23200),
+# its third and last arguments 0 or 1.
 [main_screen_center_on_tile]
 address = 0x004df700
-recompiled = true
+args = ["ecx=main-screen", "span:-640,10300", "span:-400,5200", "one-of:0,1", "one-of:0,1"]
+globals = { map = "map", map_zoomed = "map-view", city_form_open = "only-of:0,1", map_screen_rect = "only-of:0", "map_screen_rect+4" = "one-of:0,0x24", "map_screen_rect+8" = "one-of:1024,1280", "map_screen_rect+0xc" = "one-of:768,0x2a0,1024" }
+returns = "none"
+level = "native"
 
 [message_log_progress]
 address = 0x00558700

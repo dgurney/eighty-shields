@@ -664,6 +664,18 @@ uint8_t main_screen_tile_from_point(rc::Cpu& c, MainScreen self, int32_t sx, int
 uint8_t main_screen_show_tile(rc::Cpu& c, MainScreen self, int32_t x, int32_t y);
 void main_screen_center_on(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, int32_t a, int32_t b, uint8_t always);
 void main_screen_tile_size(rc::Cpu& c, MainScreen self, gaddr<int32_t> width, gaddr<int32_t> height);
+// The map's middle at the pixel (px, py) of the map (0x004df700), kept on it
+// but under the city screen; the tiles shown set and the map redrawn where
+// it moved, or with `force`. Its third argument is not read.
+void main_screen_center_on_tile(rc::Cpu& c, MainScreen self, int32_t px, int32_t py, int32_t unused, uint8_t force);
+// The mode ended (0x004df510): the arrow, the target of the tile under the
+// mouse and the range taken off the map; whether the mode's target is the
+// tile (x, y) for the selected unit, in goto_shown (0x004dc2a0, 0 without a
+// mode or unit); and the cursor of that, with the target's marker drawn on
+// the tile under the mouse (0x004dc480).
+void main_screen_mode_reset(rc::Cpu& c, MainScreen self);
+uint8_t main_screen_mode_target(rc::Cpu& c, MainScreen self, int32_t x, int32_t y);
+void main_screen_mode_path(rc::Cpu& c, MainScreen self);
 // The turn's helpers: the turn skipped of each of `player`'s units; whether
 // a person plays `player` and its scenario's leader still sits out this turn
 // (biq::Leader::skip_first_turn); the units' 0x24c and the cycle's list
@@ -757,3 +769,7 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_reset_units, main_screen_reset_units
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_hall_of_fame, main_screen_hall_of_fame);
 CIV3_NATIVE(cdecl, civ3::ui::input_pause, input_pause);
 CIV3_NATIVE(cdecl, civ3::ui::main_screen_destroy, main_screen_destroy);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_center_on_tile, main_screen_center_on_tile);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_mode_reset, main_screen_mode_reset);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_mode_target, main_screen_mode_target);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_mode_path, main_screen_mode_path);

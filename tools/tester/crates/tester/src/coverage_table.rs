@@ -32,6 +32,11 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the null test of its `this` that the cast to its DataIO base (0x5b8) compiles to: its callers pass the screen, never null: the static destroyer the global's address (0x0052e220), the deleting destructor (0x00533ea0, slot 0 of the screen's vtable, and the thunks 0x00535ac0 and 0x00535ad0 of its other bases' vtables) the object whose vtable the virtual call read",
     },
     Unreachable {
+        name: "main_screen_mode_reset",
+        blocks: &[0x004DF597, 0x004DF59E],
+        reason: "the mode's path after its target: the reset clears the mode before it (0x004df534, where it is not already 0), and main_screen_mode_target, which runs between, writes only the target's flag (0x2e1ac) of the screen, so the mode it tests (0x004df58d) is always 0",
+    },
+    Unreachable {
         name: "path_finder_find_tile",
         blocks: &[0x0052BE53, 0x0052BE5C, 0x0052BE78, 0x0052BE80, 0x0052BFEF, 0x0052C056],
         reason: "a tile search of a range other than 0, and one not of the overlays as the player knows them: its only caller is path_finder_find (0x0052c78a) for kinds with bit 4, which only the bombard's check passes (unit_check_bombard_target, civ3/game/unit_strikes.cpp: kinds 0x2007 or 0x2207, range 0, known-only 1; the other callers' kinds, the retreat's 0x101, the airdrop's 1, the airlift's 0x1002, the precision strike's 2 and the rebase's 0x403, lack it), so its one place is neighbor_offset's 0, the target itself, which never wraps (0x0052be53 to 0x0052be80), the range's count of places is never 0 (0x0052c056), and the features' second chance (0x0052bfef to 0x0052c045) never runs",

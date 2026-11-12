@@ -135,7 +135,11 @@ fn world_map(cx: &Cx, base: &str) -> WorldMap {
 }
 
 fn map_view(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
-    world_map(cx, "map-view");
+    // The centring of the map on a pixel reads only the map's size, wrap flags and zoom, of the plain map's
+    // sizes and flags (objects::map_object), which a world's small maps and flags never reach.
+    if cx.ctx.function != "main_screen_center_on_tile" {
+        world_map(cx, "map-view");
+    }
     let mut slots: Vec<i64> = (0..MAP_SLOTS).map(|_| cx.rng.getrandbits(32)).collect();
     slots[(MAP_ZOOMED / 4) as usize] = entry(cx, "map_zoom");
     cx.st.write(MAP_ZOOMED_AT, &d(cx.places["map_zoomed"]));

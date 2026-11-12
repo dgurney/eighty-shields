@@ -10,6 +10,7 @@
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
 #include "civ3/ui/controls.h"
+#include "civ3/ui/animator.h"
 #include "civ3/ui/main_screen.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
@@ -18,7 +19,6 @@ CIV3_HAND_WRITTEN(game_prepare_screens);
 CIV3_HAND_WRITTEN(timer_reset);
 CIV3_HAND_WRITTEN(p_key_toggle);
 CIV3_HAND_WRITTEN(unit_skip_turn);
-CIV3_RECOMPILED(main_screen_center_on_tile);
 CIV3_RECOMPILED(main_screen_destruct);
 
 namespace civ3::ui {
@@ -119,8 +119,62 @@ void main_screen_center_on(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, in
 	const int32_t py = (y + 1) * half(tile_height(c));
 	const Field<int32_t> left(c.mem, globals::map_screen_rect), top(c.mem, globals::map_screen_rect + 4);
 	const Field<int32_t> right(c.mem, globals::map_screen_rect + 8), bottom(c.mem, globals::map_screen_rect + 12);
-	call_method(c, civ3_main_screen_center_on_tile, self.addr,
-	            {u32(px - half(right - left)), u32(py - half(bottom - top)), u32(a), u32(b)});
+	direct<main_screen_center_on_tile>(c, self, px - half(right - left), py - half(bottom - top), a, static_cast<uint8_t>(b));
+}
+
+void main_screen_center_on_tile(rc::Cpu& c, MainScreen self, int32_t px, int32_t py, int32_t, uint8_t force) {
+	const int32_t old_x = self.center_x(), old_y = self.center_y();
+	self.center_x() = px;
+	self.center_y() = py;
+	const Map map = the_map(c);
+	const Field<int32_t> left(c.mem, globals::map_screen_rect), top(c.mem, globals::map_screen_rect + 4);
+	const Field<int32_t> right(c.mem, globals::map_screen_rect + 8), bottom(c.mem, globals::map_screen_rect + 12);
+	// The map's size in pixels (each call of the zoom's tile asks the map).
+	const int32_t map_width = half(tile_width(c)) * map.width();
+	const int32_t map_height = half(tile_height(c)) * map.height();
+	const int32_t view_height = bottom - top;
+	// Kept on the map, but under the city screen: round it where it wraps,
+	// else within half a tile of its edges (or, with the flag 4 [guess: no
+	// poles], from 0 to its edge).
+	if (!Field<uint8_t>(c.mem, globals::city_form_open)) {
+		if (!(map.wrap_flags() & Map::wraps_x)) {
+			const int32_t last = left - right + map_width;
+			const int32_t edge = half(tile_width(c));
+			const int32_t x = self.center_x();
+			self.center_x() = last < edge || x < edge ? edge : x > last ? last : x;
+		} else if (self.center_x() < 0) {
+			self.center_x() += map_width;
+		} else if (self.center_x() > map_width) {
+			self.center_x() -= map_width;
+		}
+		const uint32_t wraps = map.wrap_flags();
+		const int32_t y = self.center_y();
+		if (wraps & Map::wraps_y) {
+			if (y < 0)
+				self.center_y() = y + map_height;
+			else if (y > map_height)
+				self.center_y() = y - map_height;
+		} else if (wraps & 4) {
+			const int32_t last = half(tile_height(c)) - view_height + map_height;
+			self.center_y() = last < 0 || y < 0 ? 0 : y > last ? last : y;
+		} else {
+			const int32_t last = map_height - view_height;
+			const int32_t edge = half(tile_height(c));
+			self.center_y() = last < edge || y < edge ? edge : y > last ? last : y;
+		}
+	}
+	if (!force && old_x == self.center_x() && old_y == self.center_y()) return;
+	// The tiles shown, one more around, and the map to be drawn anew.
+	const int32_t x = self.center_x(), y = self.center_y();
+	const int32_t first_x = (left + x) / half(tile_width(c)) - 1;
+	const int32_t last_x = (right + x) / half(tile_width(c)) + 1;
+	const int32_t first_y = (top + y) / half(tile_height(c)) - 1;
+	self.screen_tile_left() = first_x;
+	self.screen_tile_right() = last_x;
+	Animator(c, self.addr + MainScreen::animator_at).map_redraw() = 1;
+	const int32_t last_y = (bottom + y) / half(tile_height(c)) + 1;
+	self.screen_tile_top() = first_y;
+	self.screen_tile_bottom() = last_y;
 }
 
 void main_screen_tile_size(rc::Cpu& c, MainScreen self, gaddr<int32_t> width, gaddr<int32_t> height) {
@@ -186,6 +240,7 @@ CIV3_ADAPTER(main_screen_unit_on_screen, civ3::ui::main_screen_unit_on_screen);
 CIV3_ADAPTER(main_screen_tile_from_point, civ3::ui::main_screen_tile_from_point);
 CIV3_ADAPTER(main_screen_show_tile, civ3::ui::main_screen_show_tile);
 CIV3_ADAPTER(main_screen_center_on, civ3::ui::main_screen_center_on);
+CIV3_ADAPTER(main_screen_center_on_tile, civ3::ui::main_screen_center_on_tile);
 CIV3_ADAPTER(main_screen_tile_size, civ3::ui::main_screen_tile_size);
 CIV3_ADAPTER(main_screen_skip_units, civ3::ui::main_screen_skip_units);
 CIV3_ADAPTER(main_screen_player_sits_out, civ3::ui::main_screen_player_sits_out);
