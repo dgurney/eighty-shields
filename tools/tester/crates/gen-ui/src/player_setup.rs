@@ -68,10 +68,12 @@ pub fn world(cx: &mut Cx) -> SetupWorld {
     let led = LED.contains(&cx.ctx.function.as_str());
     let n = if led { *cx.rng.choice_ref(&[3usize, 9]) } else { *cx.rng.choice_ref(&[0usize, 3, 9]) };
     let map = if n > 0 { n as i64 } else { cx.rng.choice(&[2, 4, 8, 9, 16, 31]) };
-    let human = if n == 0 || (!led && cx.rng.random() < 0.3) { -1 } else { cx.rng.randrange_to(n as i64) };
+    // The first human's (read_leaders makes the first record human where none is: -1 only without them).
+    let human = if n == 0 { -1 } else { cx.rng.randrange_to(n as i64) };
     let leaders: Vec<(i64, i64)> = (0..n)
         .map(|k| {
-            let is_human = i64::from(k as i64 == human || cx.rng.random() < 0.3);
+            let k = k as i64;
+            let is_human = i64::from(k == human || (k > human && cx.rng.random() < 0.3));
             let civ = match cx.rng.randrange_to(5) {
                 0 => -3,
                 1 => -2,

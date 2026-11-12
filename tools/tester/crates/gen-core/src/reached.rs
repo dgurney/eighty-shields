@@ -139,6 +139,8 @@ const ARGS: &[(&str, &str, Test, &str)] = &[
     ("main_menu_pick", "g:title_button_sprites+0x1c", |v| v == 0, TITLE_WHY),
     ("main_menu_draw", "g:title_button_sprites+0x1c", |v| v == 0, TITLE_WHY),
     ("main_menu_choose", "g:title_button_sprites+0x1c", |v| v == 0, TITLE_WHY),
+    ("player_setup_screen_run", "s3", |v| (v & 0xff) == 1, "game_set_up passes whether its mode is a new game's (0x0054e52c), which the main menu's new game asks (civ3/ui/front_end.cpp, main_menu_new_game's mode 0)"),
+    ("player_setup_list_civs", "s0", |v| (v & 0xff) == 1, "player_setup_load_art passes its own flag (0x00581dcb), the run's of a new game (0x005816fb, from game_set_up's 0x0054e52c)"),
     ("tutorial_set_on", "s0", |v| (v & 0xff) == 1, "the preferences' tutorial check box passes its state, 1 where it is checked (0x005883b8; civ3/game/audio_policy.cpp); the main menu passes 0 (0x0054fb09), as the load does (civ3/game/save_body.cpp)"),
     ("main_menu_draw", "g:title_background_sprite+0x18", |v| v == 0, TITLE_WHY),
     ("main_menu_draw", "g:title_background_sprite+0x1c", |v| v == 0, TITLE_WHY),

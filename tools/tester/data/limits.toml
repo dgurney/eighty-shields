@@ -4860,3 +4860,17 @@ why = "a network game to join at the start, which the command line's host and co
 lo = -2147483648
 hi = 2147483647
 why = "the wave device's DirectSound object, which the device's constructor clears (civ3/engine/audio.cpp, device_base) and its creation sets: none where start-up skips the sound's set-up (Shift held or NoSound, civ3/game/start_up.cpp) or the creation fails (device_create), which sound_wave_device_direct_sound (0x005f9170) answers with 0"
+
+# The player setup screen's world (civ3/ui/player_setup.cpp).
+["g:map_civ_count"]
+lo = 1
+hi = 31
+why = "game_set_up (0x0054e140) sets the map's players to the world size's (WSIZ civ_count) through clamp_int(.., 1, 31) (0x0054e298) and, after the setup's screen, to the players chosen clamped to 1..31 (0x0054e6b7; civ3/game/new_game.cpp)"
+["g:scenario_leader_count"]
+lo = 0
+hi = 2147483647
+why = "the LEAD section's count, which read_leaders takes from the scenario's file unchecked and resizes the records to (civ3/game/biq/sections.cpp), 0 without the section"
+["g:scenario_human_leader"]
+lo = -1
+hi = 2147483646
+why = "read_leaders (civ3/game/biq/sections.cpp) sets it to the first LEAD record that is a human's, 0 where it makes the first one human as none is, and -1 only without records: any index below the file's count"
