@@ -57,6 +57,8 @@
 //!   sprites), with its renderer's resources' sprites as renderer-sprites has them; or its WRLD
 //!   record's DataIO;
 //! - landmass-array: a map's array of landmasses as new[] makes it, each with its vtables;
+//! - victory-new-id: a new victory location's id (-1), with the list of them none, full, with free
+//!   slots or neither;
 //! - landmass-order: a permutation of the game-map's landmasses, as their sort gives it, with the
 //!   map's largest sea none or kept;
 //! - minimap-x, minimap-y: a place the advisors' and the replay's minimaps ask the place of:
@@ -529,6 +531,40 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             }
             return Ok(Val::Int(place(cx.rng, cx.lay, cx.st, &block)? + 4));
         }
+        "victory-new-id" => {
+            // A new victory location's id, -1 as its callers pass, with the list of them as a game
+            // has it: none yet (no slots), full (its last slot the capacity's last, none free), with
+            // free slots chained from the latest freed, or neither; its items the objects' list items.
+            // The addition's own object and the list's slots are new's, which it uses unchecked.
+            cx.ctx.allocations_hold = true;
+            let list = cx.places["victory_location_list"];
+            let shape = match edge {
+                Some(e) => e,
+                None => cx.rng.randrange_to(4) as usize,
+            };
+            if shape == 0 {
+                cx.st.write(list + 4, &dwords(&[0, M32, 0, M32, 0]));
+                return Ok(Val::Int(M32));
+            }
+            let capacity = cx.rng.choice(&[2, 4, 8]);
+            let last = if shape == 1 { capacity - 1 } else { cx.rng.randrange_to(capacity) };
+            let freed: Vec<i64> = if shape == 3 && last > 0 { (0..last).filter(|_| cx.rng.random() < 0.4).collect() } else { Vec::new() };
+            let mut words = Vec::with_capacity(2 * capacity as usize);
+            let mut next = M32;
+            let mut nexts = vec![M32; capacity as usize];
+            for &f in &freed {
+                nexts[f as usize] = next;
+                next = f;
+            }
+            for i in 0..capacity {
+                let item = if i <= last && !freed.contains(&i) { cx.lay.place(cx.rng, 0x30, 0)? + LANDMASS_ITEM } else { 0 };
+                words.push(nexts[i as usize]);
+                words.push(item);
+            }
+            let slots = place_bytes(cx.rng, cx.lay, cx.st, &dwords(&words))?;
+            cx.st.write(list + 4, &dwords(&[slots, next, freed.len() as i64, last, capacity]));
+            return Ok(Val::Int(M32));
+        }
         "landmass-order" => {
             // The order the base map's sort gives the game-map's landmasses (map_sort_continents): each
             // new index's old one, a permutation of them; and the map's largest sea, none (-1) as the
@@ -669,6 +705,7 @@ pub fn module() -> Module {
             KindDecl::new("game-map", 2).guests(GAME_MAP_KIND_GUESTS),
             KindDecl::new("game-tile", 2),
             KindDecl::new("landmass-order", 2),
+            KindDecl::new("victory-new-id", 4),
             KindDecl::new("map-shell", 2).guests(&[("thiscall1", None)]).wide(),
             KindDecl::new("map-shell-io", 2).guests(&[("thiscall1", None)]).wide(),
             KindDecl::new("landmass-array", 2),

@@ -300,6 +300,7 @@ colony_list = { address = 0x00a52e50, size = 0x18 }
 # towers, DataIO's five slots, which their constructors set (0x005dbce0,
 # 0x005da860, 0x005dad00, 0x005db230, 0x005db7d0).
 victory_location_vtable = { address = 0x00670300, size = 0x14 }
+victory_location_item_vtable = { address = 0x006702fc, size = 4 }
 colony_vtable = { address = 0x00670318, size = 0x14 }
 airfield_vtable = { address = 0x00670330, size = 0x14 }
 outpost_vtable = { address = 0x00670348, size = 0x14 }
@@ -309,6 +310,7 @@ radar_tower_vtable = { address = 0x00670360, size = 0x14 }
 continent_vtable = { address = 0x0067050c, size = 0x14 }
 continent_item_vtable = { address = 0x00670508, size = 4 }
 str_cont = { address = 0x0072fa50, size = 5 }
+str_vloc = { address = 0x0072f634, size = 5 }
 # tan(22.5 degrees), the bound of an octant of map_direction's (0.41421).
 direction_octant = { address = 0x00665510, size = 8 }
 # The scenario's old_format, which the tiles' read passes to their upgrade:
@@ -7690,9 +7692,15 @@ level = "native"
 address = 0x005dad00
 recompiled = true
 
+# The buildings' placement (civ3/game/map_buildings.cpp), as colony_place's:
+# its makers pass a new object, the id of its slot, a place of the map and
+# its owner, a player.
 [airfield_place]
 address = 0x005dad80
-recompiled = true
+args = ["ecx=pointer:0x34", "one-of:0,2", "map-x", "map-y", "one-of:1,2", "bool"]
+globals = { map = "map-world", screen_player = "phase-map-id" }
+returns = "none"
+level = "native"
 
 [radar_tower_construct]
 address = 0x005db7d0
@@ -7700,7 +7708,10 @@ recompiled = true
 
 [radar_tower_place]
 address = 0x005db850
-recompiled = true
+args = ["ecx=pointer:0x30", "one-of:0,2", "map-x", "map-y", "one-of:1,2"]
+globals = { map = "map-world", screen_player = "phase-map-id" }
+returns = "none"
+level = "native"
 
 [outpost_construct]
 address = 0x005db230
@@ -7708,7 +7719,10 @@ recompiled = true
 
 [outpost_place]
 address = 0x005db2b0
-recompiled = true
+args = ["ecx=pointer:0x30", "one-of:0,2", "map-x", "map-y", "one-of:1,2"]
+globals = { map = "map-world", screen_player = "phase-map-id" }
+returns = "none"
+level = "native"
 
 # Transport and air missions (#182, civ3/game/unit_air.cpp): boarding (C3X's
 # Unit_load) and leaving a transport (Unit_disembark), a transport's
@@ -18753,9 +18767,22 @@ args = ["ecx=section-object:city", "span:0,38"]
 returns = "al"
 level = "native"
 
+# A victory location added (civ3/game/map_buildings.cpp): its callers, the
+# scenario's set-up of its victory points (civ3/game/map_scenario.cpp) and a
+# player's start (civ3/game/player_start.cpp), pass -1 for its id; and its
+# placement.
 [map_add_victory_location]
 address = 0x005d90e0
-recompiled = true
+args = ["ecx=game-map", "map-x", "map-y", "victory-new-id"]
+globals = { map = "map-world", "game+0x14c" = "only-of:0,1,7" }
+level = "native"
+
+[victory_location_place]
+address = 0x005dbd60
+args = ["ecx=pointer:0x30", "one-of:0,2", "map-x", "map-y"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 # Map generation and the new game's setup (#226; civ3/game/map_generate.cpp,
 # civ3/game/new_game.cpp, civ3/game/game_start.cpp,

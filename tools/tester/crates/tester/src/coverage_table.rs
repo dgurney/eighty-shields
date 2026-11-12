@@ -19,6 +19,11 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the vector deleting destructor's array path (flags with bit 1), which the item's slot 0 never takes: its callers are the calls of a list item's slot 0, which all pass 1: the landmass list's destructor (0x004c96f5, civ3/game/map_life.cpp), the deferred deletion's sweep in interface_update (0x005b0529), and the save's and the scenario's lists' (civ3/game/save_body.cpp, civ3/game/scenario_life.cpp); a list's item is one object, never an element of new[]'s array",
     },
     Unreachable {
+        name: "map_add_victory_location",
+        blocks: &[0x005D910A, 0x005D910E, 0x005D9116, 0x005D911E, 0x005D9125, 0x005D912C, 0x005D9148, 0x005D9191, 0x005D9193, 0x005D91A5, 0x005D91AE, 0x005D91BA, 0x005D91C4, 0x005D91D2, 0x005D91E9, 0x005D91F3, 0x005D9208, 0x005D920E, 0x005D9212, 0x005D9219, 0x005D921F, 0x005D9247, 0x005D924D, 0x005D9254, 0x005D926A, 0x005D926E, 0x005D9294, 0x005D9299, 0x005D929F, 0x005D92A6, 0x005D92AD, 0x005D92B5, 0x005D92C6, 0x005D9365, 0x005D9378, 0x005D93A5],
+        reason: "both of its callers pass -1 for a new victory location (map_place_scenario_camps' 0x005d21e0, civ3/game/map_scenario.cpp, and player_start's 0x00567c80, civ3/game/player_start.cpp): the paths of a given id, with the constructor they inline, run in no game; nor does operator new's null result, after which it returns 0 (out of memory)",
+    },
+    Unreachable {
         name: "map_destruct",
         blocks: &[0x005DC8E1],
         reason: "the null test of its `this` that the cast to its WRLD record's DataIO compiles to: its one caller is the map's deleting destructor (0x005d8a53), which passes its own `this`, a map that the map's vtable (0x00670144) or its DataIO's vtable thunk (0x005dc270, the DataIO less 0x1f4) is called on, never null",

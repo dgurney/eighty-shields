@@ -436,12 +436,13 @@ pub const TILE_BUILDING_OWNER_SLOT: i64 = 0x118;
 /// terrain_type's, which is_water calls: the guest tile_terrain_type.
 pub const TILE_TERRAIN_TYPE_SLOT: i64 = 0xC8;
 // set_flags and clear_flags: the callback thiscall4; the setters of the
-// building, the camp's tribe, the resource, the landmark, unknown_24 and the
-// city: thiscall1; the terrain a job changes it to: thiscall0; and
-// set_terrain_at: the guest tile_set_terrain.
+// building, the camp's tribe, the resource, the landmark, unknown_24, the
+// city and unknown_22 (a victory location's id): thiscall1; the terrain a
+// job changes it to: thiscall0; and set_terrain_at: the guest
+// tile_set_terrain.
 pub const TILE_SET_FLAGS_SLOT: i64 = 0xE0;
 pub const TILE_CLEAR_FLAGS_SLOT: i64 = 0xCC;
-pub const TILE_SETTER_SLOTS: [i64; 6] = [0xF8, 0xDC, 0xEC, 0x7C, 0xF0, 0xE4];
+pub const TILE_SETTER_SLOTS: [i64; 7] = [0xF8, 0xDC, 0xEC, 0x7C, 0xF0, 0xE4, 0x10C];
 pub const TILE_TERRAIN_RULE_SLOT: i64 = 0x11C;
 pub const TILE_SET_TERRAIN_SLOT: i64 = 0x128;
 /// terrain_rule_74, the terrain that global warming turns a tile into (one of

@@ -152,6 +152,7 @@ airbase_list_destroy = { frame = [], registers = [] }
 airbase_list_initialize = { frame = [], registers = [] }
 airbase_reset_airlift = { frame = [], registers = [] }
 airfield_item_delete = { frame = [], registers = [] }
+airfield_place = { frame = [], registers = [] }
 airfield_remove = { frame = [], registers = [] }
 airfield_transfer = { frame = [], registers = [] }
 airport_icon_destroy = { frame = [], registers = [] }
@@ -1690,6 +1691,7 @@ malloc = { frame = [], registers = [] }
 map_add_bonus_grassland = { frame = [], registers = [] }
 map_add_continent = { frame = [], registers = [] }
 map_add_river_edge = { frame = [], registers = [] }
+map_add_victory_location = { frame = [], registers = [] }
 map_alloc_resource_counts = { frame = [], registers = [] }
 map_allocate_tiles = { frame = [], registers = [] }
 map_allocate_tiles_for_size = { frame = [], registers = [] }
@@ -1920,6 +1922,7 @@ outpost_item_delete = { frame = [], registers = [] }
 outpost_list_delete = { frame = [], registers = [] }
 outpost_list_destroy = { frame = [], registers = [] }
 outpost_list_initialize = { frame = [], registers = [] }
+outpost_place = { frame = [], registers = [] }
 outpost_remove = { frame = [], registers = [] }
 p_key_toggle = { frame = [], registers = [] }
 palace_add_levels = { frame = [], registers = [] }
@@ -2455,6 +2458,7 @@ radar_tower_item_delete = { frame = [], registers = [] }
 radar_tower_list_delete = { frame = [], registers = [] }
 radar_tower_list_destroy = { frame = [], registers = [] }
 radar_tower_list_initialize = { frame = [], registers = [] }
+radar_tower_place = { frame = [], registers = [] }
 radar_tower_remove = { frame = [], registers = [] }
 radio_list_attach = { frame = [], registers = [] }
 radio_list_chosen = { frame = [], registers = [] }
@@ -3697,6 +3701,7 @@ victory_location_item_delete = { frame = [], registers = [] }
 victory_location_list_delete = { frame = [], registers = [] }
 victory_location_list_destroy = { frame = [], registers = [] }
 victory_location_list_initialize = { frame = [], registers = [] }
+victory_location_place = { frame = [], registers = [] }
 victory_status_destroy = { frame = [], registers = [] }
 victory_status_initialize = { frame = [], registers = [] }
 voice_transmit_to = { frame = [], registers = [] }

@@ -278,6 +278,15 @@ MapBuilding add_colony(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t id, b
 // radar tower or outpost; the trade net's resources recomputed with
 // `recompute`; the owner's sight of the 9 tiles around by its buildings.
 void place_colony(rc::Cpu& c, MapBuilding b, int32_t id, int32_t x, int32_t y, int32_t owner, bool recompute);
+// A new airbase's, outpost's, radar tower's or victory location's fields
+// and its tile's overlay, and the owner's sight of the tiles around it by
+// its buildings: an airbase's 9 (and the trade net's resources with
+// `recompute`), an outpost's 9, 25 or 49 by its terrain, a radar tower's 25
+// with their radar cover. The victory location's alone: id, place and -1.
+void place_airbase(rc::Cpu& c, MapBuilding b, int32_t id, int32_t x, int32_t y, int32_t owner, bool recompute);
+void place_outpost(rc::Cpu& c, MapBuilding b, int32_t id, int32_t x, int32_t y, int32_t owner);
+void place_radar_tower(rc::Cpu& c, MapBuilding b, int32_t id, int32_t x, int32_t y, int32_t owner);
+void place_victory_location(rc::Cpu& c, MapBuilding b, int32_t id, int32_t x, int32_t y);
 
 } // namespace civ3::buildings
 
@@ -287,6 +296,10 @@ namespace civ3::map {
 // and its list the building its id names.
 void remove_radar_tower(rc::Cpu& c, Map m, int32_t x, int32_t y);
 void remove_outpost(rc::Cpu& c, Map m, int32_t x, int32_t y);
+// A victory location at (x, y) of the list's slot `id` (or the first free
+// for -1, none where `id` holds one), counted and given to the tile; it, or
+// none.
+MapBuilding add_victory_location(rc::Cpu& c, Map m, int32_t x, int32_t y, int32_t id);
 // The terrain of (x, y) changed (civ3/game/worker_jobs.cpp): set (the tile's
 // set_terrain_at), and where its base terrain changes, set back unless each
 // of the four groups of tiles whose corner it is has four base terrains;
@@ -331,6 +344,11 @@ CIV3_NATIVE(thiscall, civ3::map::remove_outpost, map_remove_outpost);
 CIV3_NATIVE(thiscall, civ3::buildings::add_airbase, player_add_airbase);
 CIV3_NATIVE(thiscall, civ3::buildings::add_radar_tower, player_add_radar_tower);
 CIV3_NATIVE(thiscall, civ3::buildings::add_outpost, player_add_outpost);
+CIV3_NATIVE(thiscall, civ3::buildings::place_airbase, airfield_place);
+CIV3_NATIVE(thiscall, civ3::buildings::place_outpost, outpost_place);
+CIV3_NATIVE(thiscall, civ3::buildings::place_radar_tower, radar_tower_place);
+CIV3_NATIVE(thiscall, civ3::buildings::place_victory_location, victory_location_place);
+CIV3_NATIVE(thiscall, civ3::map::add_victory_location, map_add_victory_location);
 CIV3_NATIVE(thiscall, civ3::map::change_tile_terrain, map_change_tile_terrain);
 CIV3_NATIVE(thiscall, civ3::map::corner_base_terrains, map_corner_base_terrains);
 CIV3_NATIVE(thiscall, civ3::tile::set_flags_by, tile_set_flags_by);
