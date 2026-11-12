@@ -301,7 +301,7 @@ void start(Cpu& c, Player p, int32_t race) {
 	p.airbase_count() = 0;
 	p.radar_tower_count() = 0;
 	p.outpost_count() = 0;
-	p.unknown_1a0() = 0;
+	p.tech_count() = 0;
 	at<uint8_t>(p, off_password) = 0;
 	for (int32_t k = 0; k < int32_t{Player::count}; ++k) reset_relations(c, p, k);
 	for (uint32_t k = 0; k < kept_orders; ++k) p.kept_queue()[k].type() = 0;

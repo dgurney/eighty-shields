@@ -341,7 +341,7 @@ void power_ranking(rc::Cpu& c, Game) {
 		int32_t v = plus(quotient(c, plus(p.gold_key(), p.gold_rest()), plus(cities, 1), "game_power_ranking"),
 		                 plus(times(cities, 200), 1));
 		const int32_t culture = p.culture().per_turn();
-		v = plus(v, plus(culture < 0 ? 0 : culture, times(times(p.unknown_1a0(), cities), 10)));
+		v = plus(v, plus(culture < 0 ? 0 : culture, times(times(p.tech_count(), cities), 10)));
 		const IdList list = the_city_list(c);
 		for (int32_t i = 0; i <= list.last(); ++i) {
 			const City city = find_city(list, i);

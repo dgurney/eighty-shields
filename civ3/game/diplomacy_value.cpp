@@ -368,7 +368,7 @@ int32_t embargo_value(Cpu& c, Player p, int32_t q, int32_t e) {
 // both have contact with (itself and q among them).
 int32_t communications_value(Cpu& c, Player p, int32_t q) {
 	const int32_t cities = others<int32_t>(c, globals::players_city_count, q, 0);
-	const int32_t more = minus(others<int32_t>(c, globals::players_unknown_1a0, q, 0), p.unknown_1a0());
+	const int32_t more = minus(others<int32_t>(c, globals::players_tech_count, q, 0), p.tech_count());
 	int32_t v = plus(times(plus(cities, 2), value_scale), times(more < 0 ? 0 : more, value_scale));
 	int32_t met = 0;
 	for (int32_t j = 1; j < int32_t{Player::count}; ++j) {

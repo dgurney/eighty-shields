@@ -1953,9 +1953,9 @@ str_link_close = { address = 0x00728d28, size = 2 }
 # 0x63c bytes).
 players_embassy = { address = 0x00a53be8, size = 0x20 }
 # The players' fields that the AI's value of a deal reads at their addresses
-# (civ3/game/diplomacy_value.cpp): its count of techs [guess: unknown_1a0]
+# (civ3/game/diplomacy_value.cpp): its count of techs (tech_count)
 # and its cities by landmass of unknown_1608.
-players_unknown_1a0 = { address = 0x00a53038 }
+players_tech_count = { address = 0x00a53038 }
 players_unknown_1608 = { address = 0x00a544a0 }
 # and the AI's ships and aircraft (civ3/game/ai_fleet.cpp) the flags by
 # landmass of unknown_1600 and by sea of unknown_1604.
@@ -24003,7 +24003,10 @@ level = "native"
 
 [science_advisor_advice]
 address = 0x0042a4f0
-recompiled = true
+args = ["ecx=advisor-words", "buffer:0x100"]
+globals = { map = "map-world", script_file = "image:strings", screen_player = "trader-screen", str_scienceadvicerank_weak = "image", str_scienceadvicerank_average = "image", str_scienceadvicerank_strong = "image", str_scienceadvicerank_weak_funding = "image", str_scienceadvicerank_average_funding = "image", str_scienceadvicerank_strong_funding = "image", str_scienceadvicetechrecommend = "image" }
+returns = "al"
+level = "native"
 
 [foreign_advice_pending]
 address = 0x005356b0

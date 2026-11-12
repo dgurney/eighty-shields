@@ -383,7 +383,7 @@ bool tech_tree_can_close(rc::Cpu& c, uint32_t self) {
 	call(c, civ3_tooltip_hide);
 	const auto thief = [&] { return rdi(c, self + F::thief); };
 	const auto ring = [&] { return Ring(c, rd(c, self + F::ring)); };
-	const auto all_known = [&](Player p) { return p.unknown_1a0() >= rdi(c, globals::scenario_tech_limit); };
+	const auto all_known = [&](Player p) { return p.tech_count() >= rdi(c, globals::scenario_tech_limit); };
 	bool ask = false;
 	if (!multiplayer(c)) {
 		if (thief() != -1) {

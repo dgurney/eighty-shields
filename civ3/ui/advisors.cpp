@@ -315,7 +315,7 @@ bool foreign_advisor_word(rc::Cpu& c, AdvisorWords self, uint32_t text, int32_t 
 		               globals::str_dipl_military_more, globals::str_dipl_military_less, globals::str_dipl_military_equal,
 		               false);
 	case 3: // the two sciences [guess: their technologies' counts]
-		return compare(player(c, me()).unknown_1a0(), them.unknown_1a0(), 5, 4, 3, 4, globals::str_dipl_science_more,
+		return compare(player(c, me()).tech_count(), them.tech_count(), 5, 4, 3, 4, globals::str_dipl_science_more,
 		               globals::str_dipl_science_less, globals::str_dipl_science_equal, true);
 	case 4: // the two cultures
 		param(0, method_at(c, depth, civ3_culture_compare_text, globals::unknown_00a2a7e8,
@@ -352,7 +352,7 @@ bool foreign_advisor_word(rc::Cpu& c, AdvisorWords self, uint32_t text, int32_t 
 		return true;
 	}
 	case 8: // the other's science
-		return compare(player(c, me()).unknown_1a0(), them.unknown_1a0(), 5, 4, 3, 4,
+		return compare(player(c, me()).tech_count(), them.tech_count(), 5, 4, 3, 4,
 		               globals::str_dipl_their_science_less, globals::str_dipl_their_science_more,
 		               globals::str_dipl_their_science_equal, true);
 	case 9: { // the player's best unit, which the other fears

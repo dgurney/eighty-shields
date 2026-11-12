@@ -326,7 +326,7 @@ int32_t cost(rc::Cpu& c, Espionage e, int32_t m, int32_t id) {
 	case mission::steal_tech: {
 		const auto sizes = Ptr<biq::WorldSize>(c.mem, globals::scenario_world_sizes);
 		const int32_t rate = sizes[u32(the_map(c).world().world_size())].tech_rate();
-		base = times(times(of<int32_t>(c, globals::players_unknown_1a0, city.owner()), rate), record(c, m).base_cost()) / 100;
+		base = times(times(of<int32_t>(c, globals::players_tech_count, city.owner()), rate), record(c, m).base_cost()) / 100;
 		break;
 	}
 	case mission::steal_world_map: {
@@ -623,7 +623,7 @@ void choose_espionage(rc::Cpu& c, Player p, Espionage e, int32_t q) {
 	switch (draw) {
 	case 0:
 	case 1:
-		if (may(mission::steal_tech) && p.unknown_1a0() < of<int32_t>(c, globals::players_unknown_1a0, q))
+		if (may(mission::steal_tech) && p.tech_count() < of<int32_t>(c, globals::players_tech_count, q))
 			direct_at<start>(c, depth, e, mission::steal_tech, q, gaddr<EspionageChoice>{0});
 		break;
 	case 2:

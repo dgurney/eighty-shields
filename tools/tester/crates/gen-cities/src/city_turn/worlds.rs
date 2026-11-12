@@ -703,7 +703,7 @@ pub fn espionage_world(cx: &mut Cx, k: i64, player: i64) -> R<i64> {
         let unit_count = cx.rng.choice(&[0, 1, 5, 40]);
         let culture = if j == k || cx.rng.random() < 0.97 { cx.rng.choice(&[1, 100, 2000, 30000]) } else { 0 };
         for (off, named, extra, v) in [
-            (0x1A0, "players_unknown_1a0", 0, techs),
+            (0x1A0, "players_tech_count", 0, techs),
             (0x18C, "players_unit_count", 0, unit_count),
             (0x20, "players_race", 0, 1),
             (0x181C + 0x20, "players_culture", 0x20, culture),
@@ -1092,7 +1092,7 @@ pub fn value_world(cx: &mut Cx) -> R<()> {
         let capital = cx.rng.choice(&[-1, a, b]);
         for (off, name, v) in [
             (PLAYER_1608, "players_unknown_1608", ids),
-            (PLAYER_1A0, "players_unknown_1a0", techs_known),
+            (PLAYER_1A0, "players_tech_count", techs_known),
             (PLAYER_RANK, "players_unknown_24", rank),
             (PLAYER_CAPITAL, "players_capital", capital),
         ] {

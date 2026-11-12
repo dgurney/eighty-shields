@@ -236,7 +236,7 @@ void unlock_technology(rc::Cpu& c, Player p, int32_t t, uint32_t researched_arg,
 	}
 	if (t == -1 || (tech_mask(c, t) & bit(p.id()))) return finish();
 	the_game(c).per_tech_1()[u32(t)] = static_cast<int32_t>(tech_mask(c, t) | bit(p.id()));
-	p.unknown_1a0() = p.unknown_1a0() + 1;
+	p.tech_count() = p.tech_count() + 1;
 	const bool screen = p.id() == screen_player(c);
 	if (screen && !researched && !silent) {
 		const int32_t gender = rc::rd8(c.mem, p.custom_leader_name().addr) ? p.custom_gender().get()

@@ -197,7 +197,7 @@ struct PlayerLayout {
 	int32_t city_count;                // 0x0194
 	int32_t colony_count;              // 0x0198, which a colony's removal lowers
 	int32_t landmass_count;            // 0x019c, of the arrays at 0x1600 to 0x1610
-	int32_t unknown_1a0;               // 0x01a0
+	int32_t tech_count;                // 0x01a0, the techs it knows: one more for each it is given (player_techs.cpp)
 	int32_t luxury_rate;               // 0x01a4, in tenths
 	int32_t science_rate;              // 0x01a8
 	int32_t tax_rate;                  // 0x01ac
@@ -324,7 +324,7 @@ static_assert(offsetof(PlayerLayout, military_unit_count) == 0x0190);
 static_assert(offsetof(PlayerLayout, city_count) == 0x0194);
 static_assert(offsetof(PlayerLayout, colony_count) == 0x0198);
 static_assert(offsetof(PlayerLayout, landmass_count) == 0x019c);
-static_assert(offsetof(PlayerLayout, unknown_1a0) == 0x01a0);
+static_assert(offsetof(PlayerLayout, tech_count) == 0x01a0);
 static_assert(offsetof(PlayerLayout, luxury_rate) == 0x01a4);
 static_assert(offsetof(PlayerLayout, science_rate) == 0x01a8);
 static_assert(offsetof(PlayerLayout, tax_rate) == 0x01ac);
@@ -414,7 +414,7 @@ struct Player : View<Player, PlayerLayout> {
 	            golden_age_end, flags, gold_key, gold_rest, score, unknown_50, anarchy_turns, government,
 	            mobilized, tiles_discovered, unknown_ac, unknown_ad, unknown_f0, era, research_bulbs, research,
 	            research_turns, future_techs, units_by_strategy, units_in_production, army_count, unit_count,
-	            military_unit_count, city_count, colony_count, landmass_count, unknown_1a0, luxury_rate,
+	            military_unit_count, city_count, colony_count, landmass_count, tech_count, luxury_rate,
 	            science_rate, tax_rate, relations, unknown_b30, unknown_bb0, unknown_c30, unknown_cb0, at_war,
 	            embassy, spy, unknown_d90, unknown_db0, unknown_e30, contact, treaties, alliances,
 	            embargoes, kept_queue, colour, custom_leader_name, custom_leader_title,

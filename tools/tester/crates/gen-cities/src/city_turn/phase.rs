@@ -347,7 +347,7 @@ pub fn phase_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         }
         let v = cx.rng.choice(&[0, 1]);
         cx.st.write32(base + PLAYER_CUSTOM_GENDER, v);
-        if let Some(&g) = cx.places.get("players_unknown_1a0") {
+        if let Some(&g) = cx.places.get("players_tech_count") {
             let v = read32(cx.st, base + PLAYER_1A0);
             cx.st.write32(g + cq::PLAYER_SIZE * j, v);
         }
@@ -638,7 +638,7 @@ pub fn phase_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         for who in 0..cq::PLAYERS {
             let count: i64 = (0..techs).map(|tech| read32(cx.st, known + 4 * tech) >> who & 1).sum();
             cx.st.write32(players + cq::PLAYER_SIZE * who + PLAYER_1A0, count);
-            if let Some(&g) = cx.places.get("players_unknown_1a0") {
+            if let Some(&g) = cx.places.get("players_tech_count") {
                 cx.st.write32(g + cq::PLAYER_SIZE * who, count);
             }
         }

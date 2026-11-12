@@ -2735,6 +2735,7 @@ scenario_write_worker_jobs = { frame = [], registers = [] }
 scenario_write_world_characteristics = { frame = [], registers = [] }
 scenario_write_world_map = { frame = [], registers = [] }
 scenario_write_world_sizes = { frame = [], registers = [] }
+science_advisor_advice = { frame = [], registers = [] }
 science_advisor_button = { frame = [], registers = [] }
 science_advisor_click = { frame = [], registers = [] }
 science_advisor_construct = { frame = [], registers = [] }

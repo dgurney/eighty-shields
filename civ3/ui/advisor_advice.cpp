@@ -4,6 +4,7 @@
 
 #include "civ3/ui/advisors.h"
 
+#include "civ3/game/game.h"
 #include "civ3/game/player.h"
 #include "civ3/override.h"
 #include "civ3/ui/advisor_culture.h"
@@ -12,6 +13,7 @@
 #include "civ3/ui/controls.h"
 
 CIV3_RECOMPILED(text_param_int);
+CIV3_RECOMPILED(text_param_string);
 
 namespace civ3::ui {
 
@@ -119,8 +121,58 @@ bool culture_advisor_advice(rc::Cpu& c, AdvisorWords self, uint32_t text) {
 	}
 }
 
+// The science advisor's word (0x0042a4f0), by its count: 0 the player's
+// rank in techs among the civilizations in the game it has met (the
+// player itself among them), the more ahead of it than not
+// SCIENCEADVICERANK_WEAK, as many AVERAGE, fewer STRONG; 1 its science
+// rate, below 3 WEAK_FUNDING, below 7 AVERAGE_FUNDING, else
+// STRONG_FUNDING, each with its lines skipped as script_line_skip says;
+// 2 where it researches nothing, the tech it would choose
+// (SCIENCEADVICETECHRECOMMEND), where that is a tech. Whether a word was
+// said: the ranks' where their section is missing too.
+bool science_advisor_advice(rc::Cpu& c, AdvisorWords self, uint32_t text) {
+	const Frame f = frame(c);
+	const auto me = [&] { return player(c, rc::rd32(c.mem, globals::screen_player)); };
+	const auto skipping = [&](uint32_t name) {
+		advisor_say_skipping(c, depth, self.addr, name, text);
+		return true;
+	};
+	switch (self.said()[5]) {
+	case 0: {
+		int32_t ahead = 0, behind = 0;
+		for (uint32_t p = 1; p < 32; ++p) {
+			const Player them = player(c, p);
+			if (!(the_game(c).player_bits() & (1u << (u32(them.id()) & 31)))) continue;
+			if (!(me().contact()[p] & Player::has_contact)) continue;
+			if (me().tech_count() < them.tech_count()) ++ahead;
+			else ++behind;
+		}
+		return skipping(behind < ahead    ? globals::str_scienceadvicerank_weak
+		                : ahead == behind ? globals::str_scienceadvicerank_average
+		                                  : globals::str_scienceadvicerank_strong);
+	}
+	case 1: {
+		const int32_t rate = me().science_rate();
+		return skipping(rate < 3   ? globals::str_scienceadvicerank_weak_funding
+		                : rate < 7 ? globals::str_scienceadvicerank_average_funding
+		                           : globals::str_scienceadvicerank_strong_funding);
+	}
+	case 2: {
+		if (me().research() != -1) return false;
+		const int32_t tech = direct_at<players::suggest_research>(c, depth, me(), 0u);
+		if (tech == -1 || tech == static_cast<int32_t>(rc::rd32(c.mem, globals::scenario_tech_count))) return false;
+		call_at(c, depth, civ3_text_param_string,
+		        {0, rc::rd32(c.mem, globals::scenario_techs) + 4 + u32(tech) * 0x74, ~0u, ~0u});
+		say(c, f, globals::str_scienceadvicetechrecommend, text);
+		return true;
+	}
+	default: return false;
+	}
+}
+
 } // namespace civ3::ui
 
 CIV3_ADAPTER(domestic_advisor_advice, civ3::ui::domestic_advisor_advice);
 CIV3_ADAPTER(trade_advisor_advice, civ3::ui::trade_advisor_advice);
 CIV3_ADAPTER(culture_advisor_advice, civ3::ui::culture_advisor_advice);
+CIV3_ADAPTER(science_advisor_advice, civ3::ui::science_advisor_advice);

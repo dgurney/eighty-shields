@@ -71,6 +71,7 @@ bool advisor_quip(rc::Cpu& c, AdvisorWords self, int32_t advisor);
 bool domestic_advisor_advice(rc::Cpu& c, AdvisorWords self, uint32_t text);
 bool trade_advisor_advice(rc::Cpu& c, AdvisorWords self, uint32_t text);
 bool culture_advisor_advice(rc::Cpu& c, AdvisorWords self, uint32_t text);
+bool science_advisor_advice(rc::Cpu& c, AdvisorWords self, uint32_t text);
 
 // An advisor's word on its screen (0x0042b310), by advisor (0
 // domestic, 1 trade, 2 military, 3 foreign, 4 cultural, 5 science; 6 none):
@@ -157,3 +158,4 @@ CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_show, foreign_advisor_show);
 CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_advice, domestic_advisor_advice);
 CIV3_NATIVE(thiscall, civ3::ui::trade_advisor_advice, trade_advisor_advice);
 CIV3_NATIVE(thiscall, civ3::ui::culture_advisor_advice, culture_advisor_advice);
+CIV3_NATIVE(thiscall, civ3::ui::science_advisor_advice, science_advisor_advice);
