@@ -37,7 +37,7 @@ use civ3_gen::pack::choice_bytes;
 use civ3_gen::random::Random;
 use civ3_gen::state::{Sparse, Where};
 use civ3_gen::templates::ESP_SHIFT;
-use civ3_gen_checks::ranges;
+use civ3_gen_checks::{invariants, ranges};
 use civ3_gen_core::registry::{CopyRule, KindDecl, Loop, Module};
 use civ3_gen_units::city_queries::{self as cq, CitiesNeeded, CityQuery};
 use civ3_gen_units::unit_queries::{self as uq, UnitRules};
@@ -69,6 +69,7 @@ pub const DIFF_PER_CITY: i64 = 0x60;
 pub const DIFF_COST_FACTOR: i64 = 0x68;
 pub const DIFFS: i64 = 4;
 pub const DIFF_TRANSITION: i64 = 0x48;
+pub const DIFF_CONTENT_CITIZENS: i64 = 0x44;
 pub const WSIZE_SIZE: i64 = 0x54;
 pub const WSIZE_OPTIMAL: i64 = 0x04;
 pub const WSIZE_TECH_RATE: i64 = 0x08;
@@ -1207,6 +1208,17 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             if cx.ctx.function == "city_start_working_tile" && cx.rng.random() < 0.7 {
                 idle_worker(cx, city);
             }
+            if matches!(cx.ctx.function.as_str(), "city_add_war_happiness" | "city_add_war_weariness" | "city_add_nationality_unhappiness") {
+                war_world(cx);
+            }
+            if cx.ctx.function == "city_set_base_moods" {
+                // The DIFF records' content citizens, as the install's scenarios have them.
+                let diffs = turn(cx.ctx).difficulties;
+                for d in 0..DIFFS {
+                    let v = cx.rng.choice(&[0, 1, 2, 3, 4]);
+                    cx.st.write32(diffs + DIFF_SIZE * d + DIFF_CONTENT_CITIZENS, v);
+                }
+            }
             int(city)
         }
         "turn-city-improvement" | "turn-city-unit" => {
@@ -2137,6 +2149,25 @@ fn idle_worker(cx: &mut Cx, city: i64) {
     if !workers.is_empty() {
         let z = cx.rng.choice(&workers);
         cx.st.write(z + 0x21, &[0]);
+    }
+}
+
+/// Every player's wars, both ways, the barbarians' with all (invariants::wars), its war weariness toward
+/// each (Player's unknown_cb0: below 0, small or past the thresholds of 30, 60 and 120), and its id its index,
+/// at the players and their named globals, for the war's happiness and unhappiness.
+fn war_world(cx: &mut Cx) {
+    let players = cx.places["players"];
+    let wars = invariants::wars(cx.rng, 0.4, invariants::PLAYERS);
+    for j in 0..invariants::PLAYERS {
+        let base = players + cq::PLAYER_SIZE * j as i64;
+        let weariness = choice_bytes(cx.rng, 4, &[0, 0, 1, 19, 30, 31, 45, 61, 100, 121, 2000, -1, -5], 32);
+        let id = le_words([j as i64]);
+        for (off, named, data) in [(PLAYER_AT_WAR, "players_at_war", &wars[j][..]), (PLAYER_WEARINESS, "players_unknown_cb0", &weariness[..]), (cq::PLAYER_ID.0, "players_id", &id[..])] {
+            cx.st.write(base + off, data);
+            if let Some(&g) = cx.places.get(named) {
+                cx.st.write(g + cq::PLAYER_SIZE * j as i64, data);
+            }
+        }
     }
 }
 

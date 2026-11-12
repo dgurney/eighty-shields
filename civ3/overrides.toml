@@ -8605,6 +8605,52 @@ globals = { map = "map-world" }
 returns = "none"
 level = "native"
 
+# The steps of its happiness (civ3/game/city_moods.cpp; C3X's names where
+# it has them), of such a city: its citizens' first moods, the content
+# faces of wars that others started [guess], the unhappy faces of war
+# weariness and of an enemy's nationals, the moods changed, and the owner's
+# cities of its landmass with a building (C3X's
+# City_count_other_buildings_on_continent).
+[city_set_base_moods]
+address = 0x004bdad0
+args = ["ecx=turn-city"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[city_add_war_happiness]
+address = 0x004bd6d0
+args = ["ecx=turn-city", "turn-faces", "turn-faces"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[city_add_war_weariness]
+address = 0x004bd780
+args = ["ecx=turn-city", "turn-faces", "turn-faces"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[city_add_nationality_unhappiness]
+address = 0x004bd9b0
+args = ["ecx=turn-city", "turn-faces", "turn-faces"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[city_change_moods]
+address = 0x004bdbe0
+args = ["ecx=turn-city", "only-of:0,1,2,3,9", "only-of:0,1,2,3,4", "only-of:0,1,2,3,4"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_count_on_continent]
+address = 0x004bdde0
+args = ["ecx=turn-city", "turn-order-id"]
+globals = { map = "map-world" }
+level = "native"
+
 # A city's pollution and culture (civ3/game/city_pollution.cpp and
 # city_culture.cpp; C3X's names), of such a city; the tester keeps the
 # image's 0.51.
@@ -12173,17 +12219,7 @@ globals = { map = "map-world" }
 level = "native"
 
 # What they call: the map's food, shields and commerce of a tile for a
-# player (C3X's Map_calc_*_yield_at), a building's tourism (C3X's
-# City_get_tourism_amount), the income of building wealth (C3X's
-# City_get_income_from_wealth_build), the citizens' moods before the
-# happiness's changes, their changes from one mood to another, the
-# specialists' and the rates' commerce of a kind (the yields' 9 to 11 and 6
-# to 8, kind 1's a quarter more in a science age where asked), whether a
-# GOOD record is a luxury, how many of a city's improvements have a flag
-# (C3X's City_count_improvements_with_flag), the happiness of a war of the
-# owner's against a player it fears [guess], war weariness, the citizens of
-# an enemy's nationality, and how many of the owner's cities of the city's
-# continent have a building (C3X's City_count_other_buildings_on_continent).
+# player (C3X's Map_calc_*_yield_at), and whether a GOOD record is a luxury.
 [map_food_yield_at]
 address = 0x005d7180
 recompiled = true
@@ -12196,32 +12232,8 @@ recompiled = true
 address = 0x005d7ad0
 recompiled = true
 
-[city_set_base_moods]
-address = 0x004bdad0
-recompiled = true
-
-[city_change_moods]
-address = 0x004bdbe0
-recompiled = true
-
 [resource_is_luxury]
 address = 0x005e3720
-recompiled = true
-
-[city_add_war_happiness]
-address = 0x004bd6d0
-recompiled = true
-
-[city_add_war_weariness]
-address = 0x004bd780
-recompiled = true
-
-[city_add_nationality_unhappiness]
-address = 0x004bd9b0
-recompiled = true
-
-[city_count_on_continent]
-address = 0x004bdde0
 recompiled = true
 
 # What they call: whether a player imports a resource, how many players in

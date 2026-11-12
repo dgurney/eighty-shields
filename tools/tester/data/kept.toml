@@ -374,9 +374,12 @@ citizens_list_delete = { frame = [], registers = [] }
 citizens_list_destruct = { frame = [], registers = [] }
 city_add_building_if_done = { frame = [], registers = [] }
 city_add_happiness_from_buildings = { frame = [], registers = [] }
+city_add_nationality_unhappiness = { frame = [], registers = [] }
 city_add_or_remove_improvement = { frame = [], registers = [] }
 city_add_or_remove_tile_yield = { frame = [], registers = [] }
 city_add_population = { frame = [], registers = [] }
+city_add_war_happiness = { frame = [], registers = [] }
+city_add_war_weariness = { frame = [], registers = [] }
 city_ai_choose_production = { frame = [], registers = [] }
 city_ai_defenders_short = { frame = [], registers = [] }
 city_ai_manage = { frame = [], registers = [] }
@@ -403,6 +406,7 @@ city_can_teleport = { frame = [], registers = [] }
 city_can_trade_via_air = { frame = [], registers = [] }
 city_can_trade_via_water = { frame = [], registers = [] }
 city_capture_citizens = { frame = [], registers = [] }
+city_change_moods = { frame = [], registers = [] }
 city_citizen_at = { frame = [], registers = [] }
 city_citizen_count = { frame = [], registers = [] }
 city_citizen_menu = { frame = [], registers = [] }
@@ -412,6 +416,7 @@ city_construct = { frame = [], registers = [] }
 city_controls_tile = { frame = [], registers = [] }
 city_count_citizens_of_race = { frame = [], registers = [] }
 city_count_improvements_with_flag = { frame = [], registers = [] }
+city_count_on_continent = { frame = [], registers = [] }
 city_count_teleport = { frame = [], registers = [] }
 city_culture_flip = { frame = [], registers = [] }
 city_cycle_specialist_type = { frame = [], registers = [] }
@@ -553,6 +558,7 @@ city_reset_specialists = { frame = [], registers = [] }
 city_resisting_citizens = { frame = [], registers = [] }
 city_sell_improvement = { frame = [], registers = [] }
 city_sell_replaced = { frame = [], registers = [] }
+city_set_base_moods = { frame = [], registers = [] }
 city_set_default_governor = { frame = [], registers = [] }
 city_set_flip_grace = { frame = [], registers = [] }
 city_set_production = { frame = [], registers = [] }
@@ -1585,7 +1591,7 @@ map_river_tile_appeal = { frame = [], registers = [] }
 map_separate_continents = { frame = [], registers = [] }
 map_set_up_scenario = { frame = [], registers = [] }
 map_spread_terrain = { frame = [], registers = [] }
-map_tile = { frame = [], registers = ["ecx[16:31]"] }
+map_tile = { frame = [], registers = [] }
 map_tile_unchecked = { frame = [], registers = [] }
 map_tile_xy = { frame = [], registers = [] }
 map_wrap_x = { frame = [], registers = [] }

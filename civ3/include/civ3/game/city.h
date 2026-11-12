@@ -607,6 +607,19 @@ bool make_specialist(rc::Cpu& c, City city, Citizen z, int32_t kind);
 bool start_working_tile(rc::Cpu& c, City city, int32_t n);
 bool stop_working_tile(rc::Cpu& c, City city, int32_t n);
 
+// The steps of its happiness (civ3/game/city_moods.cpp): its citizens'
+// first moods by its owner's difficulty; the content faces of the wars
+// that others started, to `happy` (the second count); the unhappy faces of
+// war weariness and of its citizens of an enemy's nation, taken from it; up to `n` citizens of
+// one mood put in another, and how many; and how many of its owner's other
+// cities on its landmass have a building.
+void set_base_moods(rc::Cpu& c, City city);
+void add_war_happiness(rc::Cpu& c, City city, gaddr<int32_t> unused, gaddr<int32_t> happy);
+void add_war_weariness(rc::Cpu& c, City city, gaddr<int32_t> unused, gaddr<int32_t> happy);
+void add_nationality_unhappiness(rc::Cpu& c, City city, gaddr<int32_t> unused, gaddr<int32_t> happy);
+int32_t change_moods(rc::Cpu& c, City city, int32_t n, int32_t from, int32_t to);
+int32_t count_on_continent(rc::Cpu& c, City city, int32_t b);
+
 // Its founding (civ3/game/city_founding.cpp). A new city's set-up, at its id
 // and place, of its owner: its name (`name`, or for none or an empty one the
 // owner's next), its fields, its governor and grace from the culture flip,
@@ -786,6 +799,12 @@ CIV3_NATIVE(thiscall, civ3::cities::start_working_tile, city_start_working_tile)
 CIV3_NATIVE(thiscall, civ3::cities::stop_working_tile, city_stop_working_tile);
 CIV3_NATIVE(thiscall, civ3::citizens::init, citizen_init);
 CIV3_NATIVE(thiscall, civ3::citizens::add_to, citizen_list_add);
+CIV3_NATIVE(thiscall, civ3::cities::set_base_moods, city_set_base_moods);
+CIV3_NATIVE(thiscall, civ3::cities::add_war_happiness, city_add_war_happiness);
+CIV3_NATIVE(thiscall, civ3::cities::add_war_weariness, city_add_war_weariness);
+CIV3_NATIVE(thiscall, civ3::cities::add_nationality_unhappiness, city_add_nationality_unhappiness);
+CIV3_NATIVE(thiscall, civ3::cities::change_moods, city_change_moods);
+CIV3_NATIVE(thiscall, civ3::cities::count_on_continent, city_count_on_continent);
 CIV3_NATIVE(thiscall, civ3::cities::set_up, city_set_up);
 CIV3_NATIVE(thiscall, civ3::cities::set_flip_grace, city_set_flip_grace);
 CIV3_NATIVE(thiscall, civ3::cities::set_default_governor, city_set_default_governor);

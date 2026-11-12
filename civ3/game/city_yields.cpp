@@ -34,18 +34,12 @@ CIV3_RECOMPILED(map_shield_yield_at);
 CIV3_RECOMPILED(map_commerce_yield_at);
 CIV3_HAND_WRITTEN(city_tourism);
 CIV3_HAND_WRITTEN(city_wealth_income);
-CIV3_RECOMPILED(city_set_base_moods);
 CIV3_HAND_WRITTEN(city_resisting_citizens);
 CIV3_RECOMPILED(count_units_at);
 CIV3_HAND_WRITTEN(city_specialist_commerce);
 CIV3_HAND_WRITTEN(city_rate_commerce);
 CIV3_RECOMPILED(resource_is_luxury);
 CIV3_HAND_WRITTEN(city_count_improvements_with_flag);
-CIV3_RECOMPILED(city_add_war_happiness);
-CIV3_RECOMPILED(city_add_war_weariness);
-CIV3_RECOMPILED(city_add_nationality_unhappiness);
-CIV3_RECOMPILED(city_change_moods);
-CIV3_RECOMPILED(city_count_on_continent);
 
 namespace {
 
@@ -331,7 +325,7 @@ void recompute_happiness(rc::Cpu& c, City city) {
 	using Mood = Citizen::Mood;
 	happy = 0;
 	content = 0;
-	method_at(c, depth, civ3_city_set_base_moods, city.addr);
+	direct_at<set_base_moods>(c, depth, city);
 	direct_at<add_happiness_from_buildings>(c, depth, city, content_at, happy_at);
 	if (city.draft_unhappy_turns() > 0) {
 		const int32_t faces = plus(quotient(c, minus(city.draft_unhappy_turns(), 1),
@@ -373,12 +367,12 @@ void recompute_happiness(rc::Cpu& c, City city) {
 		happy -= rushed;
 		city.unhappiness()[City::unhappy_oppression] += static_cast<uint8_t>(rushed);
 	}
-	method_at(c, depth, civ3_city_add_war_happiness, city.addr, {content_at.addr, happy_at.addr});
-	method_at(c, depth, civ3_city_add_war_weariness, city.addr, {content_at.addr, happy_at.addr});
-	method_at(c, depth, civ3_city_add_nationality_unhappiness, city.addr, {content_at.addr, happy_at.addr});
+	direct_at<add_war_happiness>(c, depth, city, content_at, happy_at);
+	direct_at<add_war_weariness>(c, depth, city, content_at, happy_at);
+	direct_at<add_nationality_unhappiness>(c, depth, city, content_at, happy_at);
 
 	const auto moods = [&](int32_t n, Mood from, Mood to) {
-		return static_cast<int32_t>(method_at(c, depth, civ3_city_change_moods, city.addr, {u32(n), u32(from), u32(to)}));
+		return direct_at<change_moods>(c, depth, city, n, int32_t{from}, int32_t{to});
 	};
 	// The faces that make citizens happier go to the content first, half as
 	// many again to the unhappy, and one unhappy citizen is made content where
@@ -580,7 +574,7 @@ void add_happiness_from_buildings(rc::Cpu& c, City city, gaddr<int32_t> content_
 		}
 		if (others == 0) continue;
 		if (building(c, b).characteristics() & Building::continental_mood_effects)
-			others = static_cast<int32_t>(method_at(c, 0, civ3_city_count_on_continent, city.addr, {u32(b)}));
+			others = direct<count_on_continent>(c, city, b);
 		if (const int32_t h = times(building(c, b).happy_all_cities(), others); h > 0) content += doubled(h);
 		if (const int32_t u = times(building(c, b).unhappy_all_cities(), others); u > 0) {
 			const int32_t v = doubled(u);
