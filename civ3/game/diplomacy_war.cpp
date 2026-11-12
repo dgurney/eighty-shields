@@ -27,8 +27,8 @@ CIV3_RECOMPILED(player_recompute_landmasses);
 CIV3_RECOMPILED(player_cities_method_4c);
 CIV3_RECOMPILED(trade_net_recompute_player_connections);
 CIV3_RECOMPILED(trade_net_recompute_resources);
-CIV3_RECOMPILED(player_civ_formal_name);
-CIV3_RECOMPILED(player_civ_noun);
+CIV3_HAND_WRITTEN(player_civ_formal_name);
+CIV3_HAND_WRITTEN(player_civ_noun);
 CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(message_log_add_summary);
 

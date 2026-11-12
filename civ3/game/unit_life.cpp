@@ -44,7 +44,7 @@ CIV3_RECOMPILED(city_count_improvements_with_flag);
 CIV3_RECOMPILED(player_unit_cost);
 CIV3_RECOMPILED(player_spawn_unit);
 CIV3_RECOMPILED(player_spawn_at_capital);
-CIV3_RECOMPILED(race_player);
+CIV3_HAND_WRITTEN(race_player);
 CIV3_RECOMPILED(replay_add);
 CIV3_RECOMPILED(deferred_delete);
 CIV3_RECOMPILED(int_vector_size);

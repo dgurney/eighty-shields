@@ -123,9 +123,14 @@ namespace government {
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
 int32_t write(rc::Cpu& c, Government g, gaddr<CrtFile> file);
+// A ruler's title of government `gov` for a leader of `gender` (0 or 1),
+// one of its pairs at random (civ3/game/player_names.cpp); thiscall on an
+// object it does not read.
+gaddr<char> leader_title(rc::Cpu& c, uint32_t unread, int32_t gov, int32_t gender);
 
 } // namespace government
 
 } // namespace civ3::biq
 
 CIV3_NATIVE(thiscall, civ3::biq::government::write, biq_government_write);
+CIV3_NATIVE(thiscall, civ3::biq::government::leader_title, government_leader_title);

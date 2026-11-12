@@ -43,7 +43,7 @@ CIV3_RECOMPILED(mp_un_election);
 CIV3_RECOMPILED(mp_request_end);
 CIV3_RECOMPILED(spaceship_screen_update);
 CIV3_RECOMPILED(main_screen_victory_movie);
-CIV3_RECOMPILED(player_leader_name);
+CIV3_HAND_WRITTEN(player_leader_name);
 CIV3_RECOMPILED(date_construct);
 CIV3_RECOMPILED(date_format);
 CIV3_RECOMPILED(text_param_string);

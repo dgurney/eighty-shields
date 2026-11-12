@@ -526,6 +526,8 @@ city_turns_to_build = { frame = [], registers = [] }
 city_update_culture = { frame = [], registers = [] }
 city_write = { frame = [], registers = [] }
 civ3_folder = { frame = [], registers = [] }
+civilization_color = { frame = [], registers = [] }
+civilization_text_color = { frame = [], registers = [] }
 civilopedia_building_construct = { frame = [], registers = [] }
 civilopedia_building_delete = { frame = [], registers = [] }
 civilopedia_building_destruct = { frame = [], registers = [] }
@@ -1243,6 +1245,7 @@ gamespy_qr_shutdown = { frame = [], registers = [] }
 gamespy_qr_think = { frame = [], registers = [] }
 get_int_arg = { frame = [], registers = [] }
 get_popup_form = { frame = [], registers = ["ecx[16:31]"] }
+government_leader_title = { frame = [], registers = [] }
 government_unit_support = { frame = [], registers = [] }
 governor_apply = { frame = [], registers = [] }
 governor_base_delete = { frame = [], registers = [] }
@@ -1762,7 +1765,12 @@ player_cities_gold = { frame = [], registers = [] }
 player_cities_luxury_upkeep = { frame = [], registers = [] }
 player_cities_science = { frame = [], registers = ["ecx"] }
 player_city_value = { frame = [], registers = [] }
+player_civ_adjective = { frame = [], registers = [] }
+player_civ_color = { frame = [], registers = [] }
+player_civ_formal_name = { frame = [], registers = [] }
+player_civ_noun = { frame = [], registers = [] }
 player_collect_income = { frame = [], registers = [] }
+player_color = { frame = [], registers = [] }
 player_communications_value = { frame = [], registers = [] }
 player_compare_races = { frame = [], registers = [] }
 player_compute_income = { frame = [], registers = [] }
@@ -1810,6 +1818,10 @@ player_in_science_age = { frame = [], registers = [] }
 player_knows_building_with_flags = { frame = [], registers = [] }
 player_knows_tech_with_flags = { frame = [], registers = [] }
 player_landmass_has_site = { frame = [], registers = [] }
+player_leader_gender = { frame = [], registers = [] }
+player_leader_name = { frame = [], registers = [] }
+player_leader_pronoun = { frame = [], registers = [] }
+player_leader_title = { frame = [], registers = [] }
 player_limit_rates = { frame = [], registers = [] }
 player_lose_spaceship = { frame = [], registers = [] }
 player_luxury_value = { frame = [], registers = [] }
@@ -1868,6 +1880,7 @@ player_take_goody_hut = { frame = [], registers = [] }
 player_tech_cost = { frame = [], registers = [] }
 player_tech_depth = { frame = [], registers = [] }
 player_tech_to_make_up = { frame = [], registers = [] }
+player_text_color = { frame = [], registers = [] }
 player_third_of_relation_1 = { frame = [], registers = [] }
 player_third_of_relation_2 = { frame = [], registers = [] }
 player_third_of_relation_3 = { frame = [], registers = [] }
@@ -2036,6 +2049,8 @@ pump_mouse_step = { frame = [], registers = [] }
 pump_paint_step = { frame = [], registers = [] }
 qsort = { frame = [], registers = [] }
 radar_tower_list_initialize = { frame = [], registers = [] }
+race_in_play = { frame = [], registers = [] }
+race_player = { frame = [], registers = [] }
 radar_tower_remove = { frame = [], registers = [] }
 radio_list_attach = { frame = [], registers = [] }
 radio_list_chosen = { frame = [], registers = [] }

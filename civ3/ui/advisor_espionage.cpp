@@ -51,7 +51,7 @@ CIV3_RECOMPILED(font_get);
 CIV3_RECOMPILED(message_log_add);
 CIV3_RECOMPILED(close_popups);
 CIV3_RECOMPILED(scroll_bar_defaults_large);
-CIV3_RECOMPILED(player_civ_formal_name);
+CIV3_HAND_WRITTEN(player_civ_formal_name);
 CIV3_RECOMPILED(format_text);
 CIV3_RECOMPILED(count_bits);
 CIV3_RECOMPILED(espionage_can_run);

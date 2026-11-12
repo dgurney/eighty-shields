@@ -39,7 +39,7 @@ CIV3_HAND_WRITTEN(advisors_hover_tabs);
 CIV3_RECOMPILED(city_reaches_capital);
 CIV3_RECOMPILED(font_get);
 CIV3_RECOMPILED(map_resource_sprite);
-CIV3_RECOMPILED(player_civ_formal_name);
+CIV3_HAND_WRITTEN(player_civ_formal_name);
 CIV3_RECOMPILED(player_count_resource_offers);
 CIV3_RECOMPILED(player_count_resource_spare);
 CIV3_RECOMPILED(player_trade_route_to);

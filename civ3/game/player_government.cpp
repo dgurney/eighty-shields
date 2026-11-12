@@ -32,7 +32,7 @@ CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(popup_show);
 CIV3_RECOMPILED(popup_add_choice);
 CIV3_RECOMPILED(popup_form_set_text);
-CIV3_RECOMPILED(player_civ_noun);
+CIV3_HAND_WRITTEN(player_civ_noun);
 CIV3_RECOMPILED(player_recompute_auto_improvements);
 CIV3_RECOMPILED(mp_start_revolution);
 CIV3_RECOMPILED(message_log_add_summary);

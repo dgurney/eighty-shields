@@ -38,8 +38,8 @@ CIV3_RECOMPILED(popup_form_set_text);
 CIV3_RECOMPILED(popup_set_text_key);
 CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(text_param_int);
-CIV3_RECOMPILED(government_leader_title);
-CIV3_RECOMPILED(player_leader_gender);
+CIV3_HAND_WRITTEN(government_leader_title);
+CIV3_HAND_WRITTEN(player_leader_gender);
 CIV3_RECOMPILED(play_city_sound);
 CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_RECOMPILED(city_bombard_defence);
@@ -204,7 +204,7 @@ void int_param(Cpu& c, uint32_t depth, uint32_t index, int32_t value) {
 // The leader's title of a player of its government and gender, as the
 // original inlines player_leader_gender; the noun and adjective of its
 // civilization, as it inlines player_civ_noun and player_civ_adjective.
-uint32_t leader_title(Cpu& c, uint32_t depth, const Player& p) {
+uint32_t ruler_title(Cpu& c, uint32_t depth, const Player& p) {
 	const int32_t gender = rc::rd8(c.mem, p.custom_leader_name().addr) ? p.custom_gender().get()
 	                                                                     : civ_of(c, p.race()).leader_gender().get();
 	return civ3::method_at(c, depth, civ3_government_leader_title, civ3::globals::leader_titles,
@@ -311,7 +311,7 @@ bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, boo
 			// The walls go.
 			const int32_t b = static_cast<int32_t>(method_at(c, depth, civ3_city_bombard_building, city.addr, {0}));
 			if (b != -1 && owner == screen_player(c)) {
-				text_param(c, depth, 0, leader_title(c, depth, loser));
+				text_param(c, depth, 0, ruler_title(c, depth, loser));
 				text_param(c, depth, 1, city.name().addr);
 				text_param(c, depth, 2, tribe_name(c, u));
 				text_param(c, depth, 3, building(c, b).name().addr);
@@ -391,7 +391,7 @@ bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, boo
 				Field<int32_t>(c.mem, pending + 0x10) = -1;
 				return false;
 			}
-			text_param(c, depth, 0, leader_title(c, depth, p));
+			text_param(c, depth, 0, ruler_title(c, depth, p));
 			text_param(c, depth, 1, city.name().addr);
 			popup_form_text(c, depth, popup, wonders ? globals::str_we_convert_city_with_wonder : globals::str_we_convert_city);
 			if (show(c, depth, popup) == 1) {
@@ -402,7 +402,7 @@ bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, boo
 		}
 		if (!human(c, p.id()) && !static_cast<uint8_t>(virtual_at(c, depth, p.addr, Player::slot_14, {city.addr}))) {
 			if (owner == screen_player(c)) {
-				text_param(c, depth, 0, leader_title(c, depth, loser));
+				text_param(c, depth, 0, ruler_title(c, depth, loser));
 				text_param(c, depth, 1, city.name().addr);
 				text_param(c, depth, 2, adjective(c, depth, p));
 				text_param(c, depth, 3, noun(c, depth, p));
@@ -414,7 +414,7 @@ bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, boo
 		}
 		if (human(c, p.id()) && multiplayer(c, depth)) return false;
 		if (owner == screen_player(c)) {
-			text_param(c, depth, 0, leader_title(c, depth, loser));
+			text_param(c, depth, 0, ruler_title(c, depth, loser));
 			text_param(c, depth, 1, city.name().addr);
 			text_param(c, depth, 2, noun(c, depth, p));
 			popup_form_text(c, depth, popup,
@@ -463,13 +463,13 @@ bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, boo
 			                                   {u32(of_player<int32_t>(c, globals::players_race, owner))})) == 1 &&
 			    level == 1) {
 				if (p.id() == screen_player(c)) {
-					text_param(c, depth, 0, leader_title(c, depth, p));
+					text_param(c, depth, 0, ruler_title(c, depth, p));
 					text_param(c, depth, 1, city.name().addr);
 					int_param(c, depth, 0, plus(bonus, taken));
 					popup_text(c, depth, popup, globals::str_we_destroy_city_gold);
 					show(c, depth, popup);
 				} else if (owner == screen_player(c)) {
-					text_param(c, depth, 0, leader_title(c, depth, loser));
+					text_param(c, depth, 0, ruler_title(c, depth, loser));
 					text_param(c, depth, 1, city.name().addr);
 					text_param(c, depth, 2, noun(c, depth, p));
 					int_param(c, depth, 0, taken);
@@ -492,7 +492,7 @@ bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, boo
 	// Kept or razed: a person on the screen chooses, the AI by its slot_18.
 	wonders = wonders_param(c, depth, city);
 	if (p.id() == screen_player(c) && !multiplayer(c, depth)) {
-		text_param(c, depth, 0, leader_title(c, depth, p));
+		text_param(c, depth, 0, ruler_title(c, depth, p));
 		text_param(c, depth, 1, city.name().addr);
 		int_param(c, depth, 0, plus(bonus, taken));
 		popup_text(c, depth, popup, wonders ? globals::str_seize_city_with_wonder : globals::str_we_capture_city_gold);
@@ -503,7 +503,7 @@ bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, boo
 	}
 	if (!human(c, p.id()) && static_cast<uint8_t>(virtual_at(c, depth, p.addr, Player::slot_18, {city.addr}))) {
 		if (owner == screen_player(c)) {
-			text_param(c, depth, 0, leader_title(c, depth, loser));
+			text_param(c, depth, 0, ruler_title(c, depth, loser));
 			text_param(c, depth, 1, city.name().addr);
 			text_param(c, depth, 2, noun(c, depth, p));
 			int_param(c, depth, 0, taken);
@@ -515,7 +515,7 @@ bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, boo
 		return false;
 	}
 	if (owner == screen_player(c)) {
-		text_param(c, depth, 0, leader_title(c, depth, loser));
+		text_param(c, depth, 0, ruler_title(c, depth, loser));
 		text_param(c, depth, 1, city.name().addr);
 		text_param(c, depth, 2, noun(c, depth, p));
 		int_param(c, depth, 0, taken);

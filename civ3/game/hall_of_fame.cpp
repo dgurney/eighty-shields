@@ -68,7 +68,7 @@ CIV3_RECOMPILED(window_set_host);
 CIV3_RECOMPILED(window_show);
 CIV3_RECOMPILED(button_create);
 CIV3_RECOMPILED(button_set_tooltip);
-CIV3_RECOMPILED(player_leader_name);
+CIV3_HAND_WRITTEN(player_leader_name);
 CIV3_RECOMPILED(high_scores_insert);
 CIV3_RECOMPILED(fprintf);
 CIV3_RECOMPILED(fscanf);

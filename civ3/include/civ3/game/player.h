@@ -832,6 +832,22 @@ int32_t tech_value(rc::Cpu& c, Player p, int32_t tech, bool ai, bool noise);
 int32_t suggest_research(rc::Cpu& c, Player p, uint32_t noise);
 int32_t map_value(rc::Cpu& c, Player p, int32_t other, bool own_territory);
 
+// Its names (civ3/game/player_names.cpp): its custom leader's where they are
+// set, else its civilization's, whose getters set the grammar's gender and
+// plurality, as do the custom leader's name and title; its leader's gender;
+// "he" or "she" into `out` (`size` bytes with the NUL); and its colours, as
+// pixels of the screen's format.
+gaddr<char> civ_adjective(rc::Cpu& c, Player p);
+gaddr<char> civ_noun(rc::Cpu& c, Player p);
+gaddr<char> civ_formal_name(rc::Cpu& c, Player p);
+gaddr<char> leader_name(rc::Cpu& c, Player p);
+gaddr<char> leader_title(rc::Cpu& c, Player p);
+int32_t leader_gender(rc::Cpu& c, Player p);
+void leader_pronoun(rc::Cpu& c, Player p, gaddr<char> out, int32_t size);
+uint32_t civ_color(rc::Cpu& c, Player p);
+uint32_t color(rc::Cpu& c, Player p);
+uint32_t text_color(rc::Cpu& c, Player p);
+
 } // namespace players
 
 // A TripleList's methods (civ3/game/diplomacy_deals.cpp): constructed
@@ -998,3 +1014,13 @@ CIV3_NATIVE(thiscall, civ3::players::consider_mobilization, player_consider_mobi
 CIV3_NATIVE(thiscall, civ3::players::tech_value, player_ai_tech_value);
 CIV3_NATIVE(thiscall, civ3::players::suggest_research, player_suggest_research);
 CIV3_NATIVE(thiscall, civ3::players::map_value, player_ai_map_value);
+CIV3_NATIVE(thiscall, civ3::players::civ_adjective, player_civ_adjective);
+CIV3_NATIVE(thiscall, civ3::players::civ_noun, player_civ_noun);
+CIV3_NATIVE(thiscall, civ3::players::civ_formal_name, player_civ_formal_name);
+CIV3_NATIVE(thiscall, civ3::players::leader_name, player_leader_name);
+CIV3_NATIVE(thiscall, civ3::players::leader_title, player_leader_title);
+CIV3_NATIVE(thiscall, civ3::players::leader_gender, player_leader_gender);
+CIV3_NATIVE(thiscall, civ3::players::leader_pronoun, player_leader_pronoun);
+CIV3_NATIVE(thiscall, civ3::players::civ_color, player_civ_color);
+CIV3_NATIVE(thiscall, civ3::players::color, player_color);
+CIV3_NATIVE(thiscall, civ3::players::text_color, player_text_color);

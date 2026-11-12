@@ -59,7 +59,7 @@ CIV3_RECOMPILED(form_clear);
 CIV3_HAND_WRITTEN(window_open);
 CIV3_RECOMPILED(message_log_reset);
 CIV3_RECOMPILED(tile_effects_clear);
-CIV3_RECOMPILED(player_civ_formal_name);
+CIV3_HAND_WRITTEN(player_civ_formal_name);
 CIV3_RECOMPILED(main_screen_center_on);
 CIV3_RECOMPILED(map_view_update);
 CIV3_RECOMPILED(player_ai_greet);

@@ -35,8 +35,8 @@
 CIV3_RECOMPILED(get_popup_form);
 CIV3_RECOMPILED(sprite_construct);
 CIV3_RECOMPILED(sprite_release);
-CIV3_RECOMPILED(government_leader_title);
-CIV3_RECOMPILED(player_leader_gender);
+CIV3_HAND_WRITTEN(government_leader_title);
+CIV3_HAND_WRITTEN(player_leader_gender);
 CIV3_RECOMPILED(scenario_era_name);
 CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(text_param_link);

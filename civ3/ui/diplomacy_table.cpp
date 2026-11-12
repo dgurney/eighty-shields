@@ -6,8 +6,8 @@
 
 #include "civ3/ui/diplomacy_text.h"
 
-CIV3_RECOMPILED(player_civ_formal_name);
-CIV3_RECOMPILED(player_leader_name);
+CIV3_HAND_WRITTEN(player_civ_formal_name);
+CIV3_HAND_WRITTEN(player_leader_name);
 
 namespace civ3::ui {
 

@@ -10,8 +10,8 @@
 
 CIV3_RECOMPILED(diplomacy_form_print_tradable_item_name);
 CIV3_HAND_WRITTEN(form_clear);
-CIV3_RECOMPILED(player_civ_formal_name);
-CIV3_RECOMPILED(player_civ_noun);
+CIV3_HAND_WRITTEN(player_civ_formal_name);
+CIV3_HAND_WRITTEN(player_civ_noun);
 CIV3_HAND_WRITTEN(surface_copy_at);
 CIV3_HAND_WRITTEN(surface_draw_wrapped_at);
 CIV3_HAND_WRITTEN(surface_text_width);

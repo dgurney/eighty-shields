@@ -9,9 +9,9 @@
 #include "civ3/ui/advisor_military.h"
 #include "civ3/ui/advisor_military_text.h"
 
-CIV3_RECOMPILED(player_civ_adjective);
-CIV3_RECOMPILED(player_civ_noun);
-CIV3_RECOMPILED(race_player);
+CIV3_HAND_WRITTEN(player_civ_adjective);
+CIV3_HAND_WRITTEN(player_civ_noun);
+CIV3_HAND_WRITTEN(race_player);
 CIV3_HAND_WRITTEN(scroll_bar_set_position);
 CIV3_HAND_WRITTEN(scroll_bar_set_range);
 CIV3_HAND_WRITTEN(window_shown);

@@ -59,9 +59,9 @@ CIV3_RECOMPILED(mp_send_game_setup);
 CIV3_RECOMPILED(sound_start);
 CIV3_RECOMPILED(map_view_update);
 CIV3_RECOMPILED(date_append_text);
-CIV3_RECOMPILED(player_leader_title);
-CIV3_RECOMPILED(player_leader_name);
-CIV3_RECOMPILED(player_civ_noun);
+CIV3_HAND_WRITTEN(player_leader_title);
+CIV3_HAND_WRITTEN(player_leader_name);
+CIV3_HAND_WRITTEN(player_civ_noun);
 
 namespace {
 

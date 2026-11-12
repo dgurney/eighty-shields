@@ -6860,12 +6860,14 @@ level = "native"
 
 [player_leader_gender]
 address = 0x0055a370
-recompiled = true
+args = ["ecx=names-player"]
+level = "native"
 
 
 [race_player]
 address = 0x00539d60
-recompiled = true
+args = ["ecx=names-civilization"]
+level = "native"
 
 # The civilizations' name getters (biq::Civilization's slots 8 to 0x18),
 # which the tester copies into the vtables of its worlds' RACE records
@@ -6893,7 +6895,8 @@ recompiled = true
 
 [government_leader_title]
 address = 0x0053aa50
-recompiled = true
+args = ["ecx=pointer", "names-government", "only-of:0,1"]
+level = "native"
 
 [palace_earn_upgrade]
 address = 0x0057ccd0
@@ -8700,11 +8703,13 @@ recompiled = true
 # a player's civilization's adjective and noun (C3X's).
 [player_civ_adjective]
 address = 0x0055a210
-recompiled = true
+args = ["ecx=names-player"]
+level = "native"
 
 [player_civ_noun]
 address = 0x0055a240
-recompiled = true
+args = ["ecx=names-player"]
+level = "native"
 
 # a summary message of the log [guess].
 [message_log_add_summary]
@@ -9073,7 +9078,8 @@ level = "native"
 
 [player_civ_color]
 address = 0x0055a3a0
-recompiled = true
+args = ["ecx=diplomacy-colours"]
+level = "native"
 
 [improvement_art_path]
 address = 0x0054bcc0
@@ -11377,7 +11383,8 @@ recompiled = true
 
 [player_civ_formal_name]
 address = 0x0055a340
-recompiled = true
+args = ["ecx=names-player"]
+level = "native"
 
 
 
@@ -14914,7 +14921,8 @@ level = "readable"
 
 [player_leader_name]
 address = 0x0055a270
-recompiled = true
+args = ["ecx=names-player"]
+level = "native"
 
 [high_scores_insert]
 address = 0x00540b70
@@ -16748,11 +16756,14 @@ level = "native"
 # (slot 0x64, called directly).
 [player_leader_title]
 address = 0x0055a2c0
-recompiled = true
+args = ["ecx=names-player"]
+level = "native"
 
 [player_leader_pronoun]
 address = 0x0055a1a0
-recompiled = true
+args = ["ecx=names-player", "buffer:24", "only-of:0x18"]
+globals = { text_labels = "label-table", text_buffer = "text-buffer" }
+level = "native"
 
 [player_best_tech_from]
 address = 0x0044a5b0
@@ -17142,7 +17153,8 @@ recompiled = true
 
 [race_in_play]
 address = 0x0053a060
-recompiled = true
+args = ["ecx=names-civilization"]
+level = "native"
 
 [biq_city_has_building]
 address = 0x005e0cc0
@@ -18978,7 +18990,8 @@ recompiled = true
 
 [player_color]
 address = 0x0055a400
-recompiled = true
+args = ["ecx=diplomacy-colours"]
+level = "native"
 
 [city_has_hud_icon]
 address = 0x004b9bb0
@@ -21838,7 +21851,8 @@ level = "native"
 
 [player_text_color]
 address = 0x0055a430
-recompiled = true
+args = ["ecx=diplomacy-colours"]
+level = "native"
 
 [foreign_advisor_destruct]
 address = 0x0052e230
@@ -30291,3 +30305,25 @@ address = 0x00504450
 args = ["ecx=static-object:diplomacy_form:0x2400"]
 returns = "eax"
 level = "readable"
+
+# A colour scheme's colours as pixels (civ3/game/player_names.cpp): the
+# civilization's, which player_civ_color calls, is #341's (0x00539da0), and
+# the case of a text, which player_leader_pronoun calls with 0 (none), too
+# (0x005cda00: 1 the first letter's, 2 all of them, in upper case).
+[civilization_civ_color]
+address = 0x00539da0
+recompiled = true
+
+[text_change_case]
+address = 0x005cda00
+recompiled = true
+
+[civilization_color]
+address = 0x00539f00
+args = ["ecx=diplomacy-colours", "span:0,31"]
+level = "native"
+
+[civilization_text_color]
+address = 0x00539fb0
+args = ["ecx=diplomacy-colours", "span:0,31"]
+level = "native"

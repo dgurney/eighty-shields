@@ -16,7 +16,7 @@ CIV3_HAND_WRITTEN(is_multiplayer_host);
 CIV3_HAND_WRITTEN(player_declare_war);
 CIV3_RECOMPILED(player_roll_to_declare_war);
 CIV3_HAND_WRITTEN(player_count_aggression);
-CIV3_RECOMPILED(player_civ_adjective);
+CIV3_HAND_WRITTEN(player_civ_adjective);
 CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(get_popup_form);
 CIV3_RECOMPILED(popup_show);

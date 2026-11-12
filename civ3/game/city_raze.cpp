@@ -46,7 +46,7 @@ CIV3_RECOMPILED(player_improvement_is_plain);
 CIV3_RECOMPILED(player_recompute_landmasses);
 CIV3_RECOMPILED(player_remove_unit_strategies);
 CIV3_RECOMPILED(player_unit_cost);
-CIV3_RECOMPILED(race_player);
+CIV3_HAND_WRITTEN(race_player);
 CIV3_RECOMPILED(replay_add);
 CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(trade_net_recompute_player_connections);

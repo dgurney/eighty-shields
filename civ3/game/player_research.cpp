@@ -29,7 +29,7 @@ CIV3_RECOMPILED(mp_unlock_technology);
 CIV3_RECOMPILED(mp_send_research);
 CIV3_RECOMPILED(get_popup_form);
 CIV3_RECOMPILED(advisor_close);
-CIV3_RECOMPILED(government_leader_title);
+CIV3_HAND_WRITTEN(government_leader_title);
 CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(text_param_link);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);

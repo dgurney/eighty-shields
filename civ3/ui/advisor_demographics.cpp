@@ -28,7 +28,7 @@ CIV3_RECOMPILED(surface_draw_text_in_rect);
 CIV3_RECOMPILED(surface_draw_text_centered_at);
 CIV3_RECOMPILED(sprite_draw);
 CIV3_RECOMPILED(play_sound_effect);
-CIV3_RECOMPILED(player_color);
+CIV3_HAND_WRITTEN(player_color);
 CIV3_RECOMPILED(city_draw_framed);
 CIV3_RECOMPILED(city_has_hud_icon);
 CIV3_RECOMPILED(city_draw_hud_icon);
