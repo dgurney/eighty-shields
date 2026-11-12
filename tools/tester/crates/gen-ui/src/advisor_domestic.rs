@@ -160,12 +160,14 @@ fn form_at(cx: &mut Cx, edge: Option<usize>, fixed: Option<i64>) -> R<i64> {
     let mut bytes = d(parent).to_vec();
     bytes.resize(0x10, 0);
     data.put(0x130, &d(place_bytes(cx, &bytes)?));
-    // Its two fonts (0x3eb8 and 0x3ed8), which its destructor releases: each made by its show (a jgl
-    // font, which jgl's slot 0x88 releases) or not yet (none, as its constructor leaves it).
+    // Its two fonts (0x3eb8 and 0x3ed8), which its destructor releases, without a jgl font: the destructor
+    // runs only from the exit's callback (domestic_advisor_destroy; its delete is slot 0 of a static's
+    // vtable), after WinMain's engine_shutdown (civ3/game/win_main.cpp) has released jgl and cleared its
+    // global (engine_release_jgl, civ3/engine/startup.cpp), where a jgl font would have font_release call
+    // through a null jgl.
     if cx.ctx.function == "domestic_advisor_destruct" {
         for at in [0x3EB8, 0x3ED8] {
-            let jgl_font = if cx.rng.random() < 0.8 { place(cx, 0x24)? } else { 0 };
-            data.put(at + 4, &d(jgl_font));
+            data.put(at + 4, &d(0));
         }
     }
     for at in LABELS {

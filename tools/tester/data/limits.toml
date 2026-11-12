@@ -4760,5 +4760,12 @@ lo = 0
 hi = 31
 why = "the builder's player, which add_outpost passes unchecked (p.id(), civ3/game/map_buildings.cpp), from a worker's job of any player's unit (tile::set_flags_by)"
 
+["culture_compare_text:s0"]
+lo = 0
+hi = 2147483647
+why = "a player's culture total (Player's culture.total): every call passes two players' (the cultural advisor's opinion, 0x004fb468; foreign_advisor_word's cases 4 and 7, civ3/ui/advisors.cpp), which a player's start sets to 0 (civ3/game/player_start.cpp) and which is never below none, with no bound above"
 
-
+["culture_compare_text:s1"]
+lo = 0
+hi = 2147483647
+why = "the other player's culture total, as culture_compare_text:s0's"

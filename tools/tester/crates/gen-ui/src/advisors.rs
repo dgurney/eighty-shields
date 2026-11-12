@@ -263,11 +263,12 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
                     }
                 }
             }
-            int(if cx.rng.random() < 0.75 { bits } else { read32(cx.st, cx.places["game"] + 0x64) })
+            // Any but the barbarians (player 0), whom no person plays.
+            int(if cx.rng.random() < 0.75 { bits & !1 } else { read32(cx.st, cx.places["game"] + 0x64) })
         }
         // The scenario's buildings' names as the BLDG reader leaves them (a name of 32 bytes, its NUL in
-        // them), which the cultural advisor's words copy into the game's temporary text; the global's kind
-        // is that text's first dword, which the words write over.
+        // them), which the cultural advisor's words copy into the game's temporary text; the kind is
+        // scenario_buildings', the records' pointer as it was.
         "building-names" => {
             let n = read32(cx.st, cx.places["scenario_building_count"]);
             let at = read32(cx.st, cx.places["scenario_buildings"]);
@@ -277,7 +278,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
                 bytes.resize(32, 0);
                 cx.st.write(at + 0x110 * b + 0x44, &bytes);
             }
-            int(0)
+            int(at)
         }
         "quip-advisor" => {
             let q = cx.ctx.get::<CityQuery>().expect("a quip-advisor needs a trader-screen before it").clone();

@@ -23130,7 +23130,7 @@ level = "native"
 [domestic_advisor_destruct]
 address = 0x00522b50
 args = ["ecx=domestic-form"]
-globals = { map = "map-world", jgl = "drawing-jgl" }
+globals = { map = "map-world", jgl = "only-of:0" }
 returns = "none"
 level = "native"
 
@@ -23997,7 +23997,7 @@ recompiled = true
 [culture_advisor_advice]
 address = 0x0042a200
 args = ["ecx=advisor-words", "buffer:0x100"]
-globals = { map = "map-world", script_file = "image:strings", screen_player = "trader-screen", str_culturaladviceimprovement = "image", str_culturaladviceopinion = "image", str_culturaladvicewonder = "image", str_culturaladvicearts = "image", temp_str = "building-names" }
+globals = { map = "map-world", script_file = "image:strings", screen_player = "trader-screen", str_culturaladviceimprovement = "image", str_culturaladviceopinion = "image", str_culturaladvicewonder = "image", str_culturaladvicearts = "image", scenario_buildings = "building-names" }
 returns = "al"
 level = "native"
 
@@ -24058,14 +24058,14 @@ level = "native"
 [culture_advisor_wonder_advice]
 address = 0x004fb4a0
 args = ["ecx=static-object:culture_advisor:0x4"]
-globals = { map = "map-world", screen_player = "trader-screen", temp_str = "building-names" }
+globals = { map = "map-world", screen_player = "trader-screen", scenario_buildings = "building-names" }
 returns = "al"
 level = "native"
 
 [culture_advisor_improvement_advice]
 address = 0x004fb660
 args = ["ecx=static-object:culture_advisor:0x4"]
-globals = { map = "map-world", screen_player = "trader-screen", temp_str = "building-names" }
+globals = { map = "map-world", screen_player = "trader-screen", scenario_buildings = "building-names" }
 returns = "al"
 level = "native"
 
