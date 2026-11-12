@@ -229,6 +229,9 @@ fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     }
     sprite(&mut data, 0x2834, 0x2C, 9);
     sprite(&mut data, 0x2860, 0x2C, 9);
+    // The marker of a tech flagged 0x20000 and its shadow.
+    sprite(&mut data, 0x288C, 0x2C, 0x2C);
+    sprite(&mut data, 0x28B8, 0x2C, 0x2C);
     // The box sizes, by style and era.
     for k in 0..0x40 {
         sprite(&mut data, 0x28E4 + 0x2C * k, 0xBD, 0x53);
@@ -275,6 +278,11 @@ fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         cx.st.write32(at + 0xC, shown);
         cx.st.write32(at + 0x10, form_rows);
         cx.st.write32(at + 0x14, k);
+    }
+    if cx.ctx.function == "tech_tree_draw_box" && n > 0 && cx.rng.random() < 0.5 {
+        // The row under the pointer, at most one, as the screen's moves keep it.
+        let k = cx.rng.randrange_to(n);
+        cx.st.write(form_rows + ROW * k + 1, &[1]);
     }
     data.put(ROWS, &d(form_rows));
     // The goals: techs of the scenario, as many as fit.
@@ -339,6 +347,62 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             if cx.ctx.get::<Tree>().is_none() {
                 form(cx, edge)?;
             }
+            if matches!(cx.ctx.function.as_str(), "tech_tree_draw_box" | "tech_tree_draw_icons") {
+                // What a box's icons read: the buildings' art (improvement_art, the start-up's load's records)
+                // and the Civilopedia's entries (its 0x9178), as many as civilopedia_link's stub answers, each
+                // with its own small picture or none (the unit's icon then).
+                let n = read32(cx.st, cx.places["scenario_building_count"]);
+                let art = crate::interface_art::improvement_art_records(cx, n)?;
+                cx.st.write32(cx.places["improvement_art"], art);
+                let mut entries = Vec::with_capacity(0x400);
+                let blank = place_bytes(cx, &[0u8; 0xC4])?;
+                let mut named = vec![0u8; 0xC4];
+                named[0x84..0x84 + 16].copy_from_slice(b"art\\units\\a.pcx\0");
+                let named = place_bytes(cx, &named)?;
+                for _ in 0..0x400 {
+                    entries.push(if cx.rng.random() < 0.8 { blank } else { named });
+                }
+                let table = place_bytes(cx, &words(&entries))?;
+                cx.st.write32(cx.places["civilopedia"] + 0x9178, table);
+                // The units' icons (unit_icons, 0x2c bytes each, by PRTO's icon), drawn where an entry has no
+                // picture of its own: a few, each type's icon one of them.
+                const ICON_COUNT: i64 = 4;
+                let mut icons = Vec::new();
+                for _ in 0..ICON_COUNT {
+                    let sprite = drawing::value_int(cx, "drawing-sprite", None)?;
+                    icons.extend_from_slice(&read(cx, sprite, 0x2C));
+                }
+                let placed = place_bytes(cx, &icons)?;
+                cx.st.write32(cx.places["unit_icons"], placed);
+                let unit_types = read32(cx.st, cx.places["scenario_unit_types"]);
+                for u in 0..read32(cx.st, cx.places["scenario_unit_type_count"]) {
+                    let icon = cx.rng.randrange_to(ICON_COUNT);
+                    cx.st.write32(unit_types + 0x138 * u + 0x5C, icon);
+                }
+                // A sprite's release through its vtable's slot 0 (sprite_vector_delete), which sprite_construct's
+                // stub gives the image's: a unit's own picture is drawn from a sprite of the heap, then released.
+                let release = cx.guests["thiscall1"].entry();
+                cx.st.write32(cx.places["sprite_vtable"], release);
+                // Its text measured as its font would (marks::ui::MEASURED_MARK).
+                cx.st.write32(civ3_gen_stubs::marks::ui::MEASURED_MARK, civ3_gen_stubs::marks::ui::MEASURED_MAGIC);
+                // The unit types' base types and techs, the techs' flag 0x20000 and the rows under the pointer,
+                // which pick its icons, its marker and its colour.
+                let types = read32(cx.st, cx.places["scenario_unit_types"]);
+                let n = read32(cx.st, cx.places["scenario_unit_type_count"]);
+                let techs_n = read32(cx.st, cx.places["scenario_tech_count"]).max(1);
+                for u in 0..n {
+                    let v = if u > 0 && cx.rng.random() < 0.2 { cx.rng.randrange_to(u) } else { -1 };
+                    cx.st.write32(types + 0x138 * u + 0xA0, v);
+                    let t = if cx.rng.random() < 0.8 { cx.rng.randrange_to(techs_n) } else { -1 };
+                    cx.st.write32(types + 0x138 * u + 0x74, t);
+                }
+                let techs = read32(cx.st, cx.places["scenario_techs"]);
+                for t in 0..techs_n {
+                    let flags = read32(cx.st, techs + 0x74 * t + 0x68);
+                    let v = if cx.rng.random() < 0.3 { flags | 0x20000 } else { flags & !0x20000 };
+                    cx.st.write32(techs + 0x74 * t + 0x68, v);
+                }
+            }
             if cx.ctx.function == "tech_tree_count_rows" {
                 // The PRTO records' base type (0xa0: -1 for a type of its own, else an earlier record it is a
                 // strategy of), which the count of what a tech brings skips the strategies by.
@@ -350,6 +414,12 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
                 }
             }
             int(tree(cx)?.form)
+        }
+        "tree-place" => {
+            // A box's place on the chart, as its drawing keeps it in its frame: its left and top (a TECH record's
+            // place, in the chart's 1024 by 768), right and bottom (a box's size).
+            let (x, y) = (cx.rng.randrange_to(0x340), cx.rng.randrange_to(0x2B0));
+            int(place_bytes(cx, &words(&[x, y, x + 0xBD, y + 0x53]))?)
         }
         "tree-tech" => {
             let t = tree(cx)?;
@@ -432,6 +502,7 @@ pub fn module() -> Module {
     let kinds = vec![
         kind("tree-form", 3, &guests).wide().files(),
         KindDecl::new("tree-tech", TECH_EDGES),
+        KindDecl::new("tree-place", 1),
         KindDecl::new("tree-goal", 1),
         KindDecl::new("tree-char", 1),
         KindDecl::new("tree-key", 1),

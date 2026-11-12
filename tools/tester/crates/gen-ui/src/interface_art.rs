@@ -328,6 +328,16 @@ fn improvement_players(cx: &mut Cx) -> R<()> {
     Ok(())
 }
 
+/// `n` buildings' art records as improvement_art_load leaves them, at the global improvement_art's place
+/// (the records themselves, 0x40 bytes each), for a world that has the players' eras and civilizations.
+pub(crate) fn improvement_art_records(cx: &mut Cx, n: i64) -> R<i64> {
+    let mut records = Sparse::new((RECORD_SIZE * n.max(1)) as usize);
+    for b in 0..n.max(1) as usize {
+        improvement_record(cx, &mut records, RECORD_SIZE as usize * b)?;
+    }
+    place_sparse(cx, &records)
+}
+
 fn improvement_icon(cx: &mut Cx) -> R<i64> {
     let mut record = Sparse::new(RECORD_SIZE as usize);
     improvement_record(cx, &mut record, 0)?;

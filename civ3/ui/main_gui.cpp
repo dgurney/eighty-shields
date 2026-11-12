@@ -10,6 +10,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
+#include "civ3/ui/interface_art.h"
 #include "civ3/ui/main_screen.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
@@ -410,6 +411,14 @@ void main_gui_click_status_panel(rc::Cpu& c, MainGui self, int32_t x, int32_t y)
 	}
 }
 
+// The order of the jobs' sprites among its command buttons' differs from
+// the TFRM records'.
+uint32_t main_gui_job_icon(rc::Cpu&, MainGui self, int32_t job) {
+	static constexpr uint32_t at[13] = {0x14fcc, 0x14ff8, 0x14fa0, 0x14f48, 0x14f74, 0x1507c, 0x15024,
+	                                    0x15050, 0x150a8, 0x1512c, 0x15158, 0x15184, 0x151b0};
+	return job >= 0 && job < 13 ? self.addr + at[job] : 0;
+}
+
 } // namespace civ3::ui
 
 CIV3_ADAPTER(main_gui_button_press, civ3::ui::main_gui_button_press);
@@ -423,3 +432,4 @@ CIV3_THISCALL(command_button_construct, 0) {
 	civ3::direct<civ3::ui::button_construct>(c, civ3::Button(c, c.ecx));
 	return c.ecx;
 }
+CIV3_ADAPTER(main_gui_job_icon, civ3::ui::main_gui_job_icon);

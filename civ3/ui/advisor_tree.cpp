@@ -21,6 +21,15 @@
 CIV3_HAND_WRITTEN(advisor_advice);
 CIV3_HAND_WRITTEN(advisors_can_close);
 CIV3_HAND_WRITTEN(atexit);
+CIV3_HAND_WRITTEN(surface_draw_text);
+CIV3_HAND_WRITTEN(sprite_draw_filtered);
+CIV3_HAND_WRITTEN(sprite_copy_surface);
+CIV3_HAND_WRITTEN(sprite_construct);
+CIV3_HAND_WRITTEN(main_gui_job_icon);
+CIV3_HAND_WRITTEN(improvement_art_load_icon);
+CIV3_HAND_WRITTEN(civilopedia_entry_small_picture);
+CIV3_HAND_WRITTEN(player_may_build_unit_type);
+CIV3_HAND_WRITTEN(surface_draw_line);
 CIV3_HAND_WRITTEN(button_create);
 CIV3_HAND_WRITTEN(button_set_tooltip);
 CIV3_HAND_WRITTEN(civilopedia_link);
@@ -97,7 +106,6 @@ CIV3_HAND_WRITTEN(player_research_turns_text);
 CIV3_HAND_WRITTEN(player_set_research);
 CIV3_HAND_WRITTEN(scenario_researcher_name);
 CIV3_RECOMPILED(text_spread);
-CIV3_RECOMPILED(tech_tree_draw_box);
 
 namespace civ3::ui {
 
@@ -1000,6 +1008,202 @@ int32_t tech_tree_hit(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 	return -1;
 }
 
+void tech_tree_draw_icon(rc::Cpu& c, uint32_t self, uint32_t sprite, gaddr<int32_t> place, int32_t slot, int32_t tech,
+                         bool crossed) {
+	constexpr uint32_t depth = 0xc;
+	// Four to a line in a box of four, else three.
+	const int32_t per_line = rdi(c, rd(c, self + F::rows) + u32(tech) * R::size + R::units) == 4 ? 4 : 3;
+	const int32_t x = (slot % per_line) * 0x20 + rdi(c, place.addr) + slot + 0x32;
+	const int32_t y = (slot / per_line + 1) * 0x20 + rdi(c, place.addr + 4);
+	const uint32_t surface = self + Form::surface_at;
+	method_at(c, depth, civ3_sprite_draw, sprite, {surface, u32(x), u32(y), 0});
+	if (!crossed) return;
+	// The red of the screen's pixel format.
+	const auto red = [&] { return call_virtual(c, rd(c, globals::jgl), 0xb4) == 1 ? 0x8000f800u : 0x80007c00u; };
+	method_at(c, depth + 4, civ3_surface_draw_line, surface, {u32(x), u32(y), u32(x + 0x1f), u32(y + 0x1f), red()});
+	method_at(c, depth + 4, civ3_surface_draw_line, surface, {u32(x), u32(y + 0x1f), u32(x + 0x1f), u32(y), red()});
+}
+
+void tech_tree_draw_icons(rc::Cpu& c, uint32_t self, int32_t tech, gaddr<int32_t> place) {
+	// The surface a unit's own picture is read into, where the original's
+	// frame has it; the calls go below its frame.
+	constexpr uint32_t depth = 0x2e4;
+	const uint32_t surface = c.esp - 0x2c4;
+	method_at(c, depth, civ3_surface_construct, surface);
+	const uint32_t target = self ? self + Form::surface_at : 0;
+	method_at(c, depth, civ3_sprite_draw, rd(c, self + F::icons) + u32(tech) * 0x2c,
+	          {target, u32(rdi(c, place.addr) + 0xc), u32(rdi(c, place.addr + 4) + 0x20), 0});
+	int32_t slot = 0;
+	const auto room = [&] { return slot < rdi(c, rd(c, self + F::rows) + u32(tech) * R::size + R::units) && slot < 6; };
+	const auto icon = [&](uint32_t sprite, bool crossed) {
+		direct_at<tech_tree_draw_icon>(c, depth, self, sprite, place, slot, tech, crossed);
+		++slot;
+	};
+	const auto types = Ptr<biq::UnitType>(c.mem, globals::scenario_unit_types);
+	const auto buildings = Ptr<biq::Building>(c.mem, globals::scenario_buildings);
+	// The units of their own that the shown player may build: their
+	// Civilopedia entry's own picture, else their icon.
+	for (int32_t u = 0; u < Field<int32_t>(c.mem, globals::scenario_unit_type_count); ++u) {
+		if (!room()) break;
+		if (types[u32(u)].base_type() != -1) continue;
+		if (!static_cast<uint8_t>(method_at(c, depth, civ3_player_may_build_unit_type, shown(c, self).addr, {u32(u), 0}))) continue;
+		if (types[u32(u)].required_tech() != tech) continue;
+		const auto picture = [&] {
+			const uint32_t link = method_at(c, depth, civ3_civilopedia_link, globals::civilopedia, {u32(u), 9});
+			const uint32_t entry = rd(c, rd(c, globals::civilopedia + 0x9178) + link * 4);
+			return method_at(c, depth, civ3_civilopedia_entry_small_picture, entry);
+		};
+		if (!rc::rd8(c.mem, picture())) {
+			icon(rd(c, globals::unit_icons) + u32(types[u32(u)].icon()) * 0x2c, false);
+			continue;
+		}
+		const uint32_t block = call_at(c, depth, civ3_operator_new, {0x2c});
+		const uint32_t sprite = block ? method_at(c, depth, civ3_sprite_construct, block) : 0;
+		const uint32_t path = method_at(c, depth, civ3_scenario_resolve, globals::scenario, {picture(), 1});
+		method_at(c, depth, civ3_pcx_read, surface, {path, 0, 0, 0x100, 1});
+		const uint32_t jgl = rd(c, surface + 4);
+		const uint32_t height = jgl ? call_virtual(c, jgl, 0xdc) : 0;
+		const uint32_t width = jgl ? call_virtual(c, rd(c, surface + 4), 0xd8) : 0;
+		method_at(c, depth, civ3_sprite_copy_surface, sprite, {surface, 0, 0, width, height, 1, 1});
+		icon(sprite, false);
+		if (sprite) call_virtual(c, sprite, 0, {1});
+	}
+	// The buildings it allows, in the colours of the thief or the player.
+	const auto owner = [&] {
+		const int32_t thief = rdi(c, self + F::thief);
+		return u32(thief != -1 ? thief : rdi(c, self + F::player));
+	};
+	const auto building_icon = [&](int32_t b) {
+		return method_at(c, depth, civ3_improvement_art_load_icon, rd(c, globals::improvement_art) + u32(b) * 0x40, {owner(), 0});
+	};
+	const int32_t built = Field<int32_t>(c.mem, globals::scenario_building_count);
+	for (int32_t b = 0; b < built; ++b) {
+		if (!room()) break;
+		if (buildings[u32(b)].required_tech() == tech) icon(building_icon(b), false);
+	}
+	// The worker jobs it allows, and the buildings it makes obsolete,
+	// crossed out, past the room their first one finds.
+	const auto jobs = Ptr<biq::WorkerJob>(c.mem, globals::scenario_worker_jobs);
+	if (room())
+		for (int32_t j = 0; j < 13; ++j)
+			if (jobs[u32(j)].required_tech() == tech)
+				icon(method_at(c, depth, civ3_main_gui_job_icon, globals::main_gui, {u32(j)}), false);
+	if (room())
+		for (int32_t b = 0; b < built; ++b)
+			if (buildings[u32(b)].obsolete_by() == tech) icon(building_icon(b), true);
+	method_at(c, depth, civ3_surface_destruct, surface);
+}
+
+void tech_tree_draw_box(rc::Cpu& c, uint32_t self, int32_t tech) {
+	// Its frame's locals: the box's place (left, top, right, bottom) and two
+	// texts of 0x100 bytes; the calls go below its frame.
+	constexpr uint32_t depth = 0x288;
+	const uint32_t place = c.esp - 0x270, cut_text = c.esp - 0x200, kept_text = c.esp - 0x100;
+	const uint32_t row = rd(c, self + F::rows) + u32(tech) * R::size;
+	if (rc::rd8(c.mem, row + R::off_chart)) return;
+	const auto units = static_cast<int32_t>(rc::rd32(c.mem, row + R::units));
+	const int32_t style = units < 2 ? 0 : units < 4 ? 1 : (units == 4) + 2;
+	// The width its text may take, by its style.
+	static constexpr int32_t text_room[4] = {0x58, 0x8a, 0x8c, 0xae};
+	const int32_t room = text_room[style];
+	const uint32_t box = u32(style * 16 + rdi(c, self + F::era)) * 0x2c;
+	const auto techs = Ptr<biq::Tech>(c.mem, globals::scenario_techs);
+	const int32_t left = techs[u32(tech)].x(), top = techs[u32(tech)].y();
+	rc::wr32(c.mem, place, u32(left));
+	rc::wr32(c.mem, place + 4, u32(top));
+	rc::wr32(c.mem, place + 8, u32(left + rdi(c, self + F::box_widths + box)));
+	rc::wr32(c.mem, place + 0xc, u32(top + rdi(c, self + F::box_heights + box)));
+	const uint32_t surface = self + Form::surface_at;
+	const Player shown = player(c, rd(c, self + F::player));
+	const auto has = [&](Player p) { return static_cast<uint8_t>(method_at(c, depth, civ3_player_has_tech, p.addr, {u32(tech)})) != 0; };
+	const auto researchable = [&](Player p) { return method_at(c, depth, civ3_player_can_research, p.addr, {u32(tech)}) != 0; };
+	// Its box by what the player knows of it: known, a goal, researchable or
+	// out of reach, in the colour its text takes; a thief's chart shows
+	// what the thief may research that the player knows as known.
+	uint32_t sprite, colour;
+	const int32_t thief = rdi(c, self + F::thief);
+	enum { known, goal, open, closed } kind;
+	if (thief == -1)
+		kind = has(shown) ? known : rc::rd8(c.mem, row + R::goal) ? goal : researchable(shown) ? open : closed;
+	else
+		kind = researchable(player(c, u32(thief))) && has(shown) ? known : closed;
+	switch (kind) {
+	case known: sprite = 0x28e4, colour = 0x279c; break;
+	case goal: sprite = 0x2994, colour = 0x27a0; break;
+	case open: sprite = 0x2a44, colour = 0x2798; break;
+	default: sprite = 0x2af4, colour = 0x2794; break;
+	}
+	method_at(c, depth, civ3_sprite_draw, self + sprite + box, {surface, u32(left), u32(top), 0});
+	method_at(c, depth, civ3_surface_set_style0, surface, {rd(c, self + colour), ~0u, 2, 2});
+	direct_at<tech_tree_draw_icons>(c, depth, self, tech, gaddr<int32_t>(place));
+	// The font: the one researched, and the marker of a tech flagged 0x20000.
+	const bool flagged = (techs[u32(tech)].flags() & 0x20000) == 0x20000;
+	const bool researched = shown.research() == tech;
+	const uint32_t font = flagged ? (researched ? 0x2770 : 0x2774) : (researched ? 0x276c : 0x2778);
+	method_at(c, depth, civ3_surface_set_font, surface, {rd(c, self + font), 0, 0, 0});
+	if (flagged) {
+		static constexpr int32_t marker_x[4] = {0x58, 0x91, 0x91, 0xac}, marker_y[4] = {0, -4, -4, -4};
+		const uint32_t mx = u32(left + marker_x[style]), my = u32(top + marker_y[style]);
+		method_at(c, depth, civ3_sprite_draw, self + 0x288c, {surface, mx, my, 0});
+		method_at(c, depth, civ3_sprite_draw_filtered, self + 0x28b8, {surface, mx, my, rd(c, globals::explosion_shade_tables), 0});
+	}
+	// Its text: its goal's number, its name, in debug mode the players in
+	// the game that know it, and where the player may research it, its turns.
+	const uint32_t temp = globals::temp_str;
+	rc::wr8(c.mem, temp, 0);
+	const auto number = [&](int32_t v) {
+		char digits[16];
+		*std::to_chars(digits, digits + 15, v).ptr = 0;
+		append(c, temp, digits);
+	};
+	if (rc::rd8(c.mem, row + R::goal)) {
+		number(rdi(c, row + R::order));
+		append(c, temp, ".");
+	}
+	append_guest(c, temp, techs[u32(tech)].name().addr);
+	if (debugging(c)) {
+		append(c, temp, " ");
+		for (int32_t q = 1; q < 32; ++q) {
+			const Player other = player(c, u32(q));
+			if (!(the_game(c).player_bits() & (1u << (u32(other.id()) & 31))) || !has(other)) continue;
+			number(q);
+			append(c, temp, ",");
+		}
+	}
+	if (thief == -1 && researchable(shown) && (!rc::rd8(c.mem, row + R::goal) || rdi(c, row + R::order) == 1)) {
+		append(c, temp, " ");
+		append(c, temp, "(");
+		method_at(c, depth, civ3_player_research_turns_text, shown.addr, {temp, u32(tech), 1});
+		append(c, temp, ")");
+	}
+	if (rc::rd8(c.mem, row + R::hovered))
+		method_at(c, depth, civ3_surface_set_style0, surface, {rd(c, self + 0x2784), ~0u, 2, 2});
+	// Cut to the room with an ellipsis, but in debug mode.
+	const auto width = [&](uint32_t text) { return static_cast<int32_t>(method_at(c, depth, civ3_surface_text_width, surface, {text})); };
+	if (!debugging(c) && width(temp) + 0xa > room) {
+		bool cut = false;
+		for (uint32_t k = 0; !cut; ++k) {
+			const uint32_t n = k + 1;
+			if (length(c, temp) < n) {
+				copy_string(c, kept_text, temp);
+				break;
+			}
+			for (uint32_t j = 0; j < n; ++j) rc::wr8(c.mem, cut_text + j, rc::rd8(c.mem, temp + j));
+			rc::wr8(c.mem, cut_text + n, 0);
+			if (width(cut_text) + 0xa > room) {
+				cut = true;
+			} else {
+				for (uint32_t j = 0; j < n; ++j) rc::wr8(c.mem, kept_text + j, rc::rd8(c.mem, cut_text + j));
+				rc::wr8(c.mem, kept_text + n, 0);
+			}
+		}
+		rc::wr8(c.mem, temp, 0);
+		append_guest(c, temp, kept_text);
+		if (cut) append(c, temp, "...");
+	}
+	method_at(c, depth, civ3_surface_draw_text, surface, {temp, u32(left + 0xf), u32(top + 0x12), length(c, temp)});
+}
+
 } // namespace civ3::ui
 
 // The static form's constructor, and its destructor registered.
@@ -1035,3 +1239,6 @@ CIV3_ADAPTER(tech_row_queue, civ3::ui::tech_row_queue);
 CIV3_ADAPTER(tech_tree_sync_rows, civ3::ui::tech_tree_sync_rows);
 CIV3_ADAPTER(tech_tree_count_rows, civ3::ui::tech_tree_count_rows);
 CIV3_ADAPTER(tech_tree_hit, civ3::ui::tech_tree_hit);
+CIV3_ADAPTER(tech_tree_draw_icon, civ3::ui::tech_tree_draw_icon);
+CIV3_ADAPTER(tech_tree_draw_icons, civ3::ui::tech_tree_draw_icons);
+CIV3_ADAPTER(tech_tree_draw_box, civ3::ui::tech_tree_draw_box);

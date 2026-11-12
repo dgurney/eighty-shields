@@ -350,7 +350,6 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x005fcab0, "surface_set_clip", 1, true),
     (0x006000d0, "surface_draw_line", 5, true),
     (0x005ffed0, "surface_set_transparent", 2, true),
-    (0x005fe560, "surface_text_width", 1, true),
     (0x005ff1f0, "surface_draw_text_in_rect", 3, true),
     (0x006009f0, "surface_draw_frame", 6, true),
     (0x0055a400, "player_color", 0, true),
@@ -1385,6 +1384,12 @@ fn late_4(t: &mut Tables) {
         let pops = if *this { 4 * n } else { 0 };
         t.game(name, g(*n, rl(&[&ret_n(pops)])).this_if(*this).game());
     }
+    // A text's width: the queue's answer, or where a world marks it (ui::MEASURED_MARK) 8 pixels a letter, as
+    // the drawing world's fonts measure.
+    t.stub(0x005fe560, "surface_text_width");
+    t.game("surface_text_width", g(1, rl(&[&format!("cmp dword ptr [{:#x}], {:#x}", ui::MEASURED_MARK, ui::MEASURED_MAGIC), "jne 5f",
+        "push edi", "mov edi, dword ptr [esp+8]", "xor eax, eax", "1:", "cmp byte ptr [edi+eax], 0", "je 2f", "inc eax", "jmp 1b",
+        "2:", "shl eax, 3", "pop edi", "5:", "ret 4"])).this().game());
     // The tooltip taken away (0x00609d60), which loads ecx with the shown
     // tip's text (window_tooltip_text) before it tests it, and calls on
     // where there is one: its callers' ecx is not theirs after it.

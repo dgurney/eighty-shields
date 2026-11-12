@@ -121,6 +121,23 @@ void tech_tree_count_rows(rc::Cpu& c, uint32_t self);
 // box's picture is not transparent there, or -1.
 int32_t tech_tree_hit(rc::Cpu& c, uint32_t self, int32_t x, int32_t y);
 
+// A tech's icon of what it brings in its box at `place` (0x005a8350): the
+// `slot`th, three or four to a line, crossed out in red where `crossed`.
+void tech_tree_draw_icon(rc::Cpu& c, uint32_t self, uint32_t sprite, gaddr<int32_t> place, int32_t slot, int32_t tech,
+                         bool crossed);
+// The icons in a tech's box at `place` (0x005a7f20): the tech's, then up to
+// six of what it brings, as many as its row counts (tech_tree_count_rows),
+// in its order.
+void tech_tree_draw_icons(rc::Cpu& c, uint32_t self, int32_t tech, gaddr<int32_t> place);
+
+// A tech's box on the chart (0x005a8410), unless it is off it: its
+// picture by what the player knows of it, its icons, its marker where the
+// tech is flagged 0x20000, and its text in the box's font: the goal's
+// number, its name, in debug mode the players that know it, and the turns
+// to it where the player may research it, cut with an ellipsis to the room
+// its style gives but in debug mode.
+void tech_tree_draw_box(rc::Cpu& c, uint32_t self, int32_t tech);
+
 // Its constructor and destructor (the global tech_tree's).
 uint32_t tech_tree_construct(rc::Cpu& c, uint32_t self);
 void tech_tree_destruct(rc::Cpu& c, uint32_t self);
@@ -159,3 +176,6 @@ CIV3_NATIVE(thiscall, civ3::ui::mp_send_goals, mp_send_goals);
 CIV3_NATIVE(thiscall, civ3::ui::tech_tree_sync_rows, tech_tree_sync_rows);
 CIV3_NATIVE(thiscall, civ3::ui::tech_tree_count_rows, tech_tree_count_rows);
 CIV3_NATIVE(thiscall, civ3::ui::tech_tree_hit, tech_tree_hit);
+CIV3_NATIVE(thiscall, civ3::ui::tech_tree_draw_icon, tech_tree_draw_icon);
+CIV3_NATIVE(thiscall, civ3::ui::tech_tree_draw_icons, tech_tree_draw_icons);
+CIV3_NATIVE(thiscall, civ3::ui::tech_tree_draw_box, tech_tree_draw_box);

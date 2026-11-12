@@ -232,6 +232,7 @@ pub const UI_ORDER: &[&str] = &[
     "trade-object-surface",
     "tree-form",
     "tree-tech",
+    "tree-place",
     "tree-goal",
     "tree-char",
     "tree-key",

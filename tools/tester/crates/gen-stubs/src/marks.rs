@@ -252,6 +252,11 @@ pub mod tile_rules {
 
 pub mod ui {
     use super::DATA;
+    // Where MEASURED_MARK holds MEASURED_MAGIC, surface_text_width's stub measures its text as the drawing
+    // world's fonts do (8 pixels a letter) rather than answer: a box's text cut letter by letter
+    // (tech_tree_draw_box) reads what no game's font gives otherwise.
+    pub const MEASURED_MARK: i64 = DATA + 0x6C;
+    pub const MEASURED_MAGIC: i64 = 0x5452_4157;
     // The mark of a state whose world sets the text buffer (text-buffer), in a tester's
     // dword of the data region.
     pub const TEXT_BUFFER_MARK: i64 = DATA + 0x120;

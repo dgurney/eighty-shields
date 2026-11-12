@@ -23673,7 +23673,10 @@ level = "native"
 
 [tech_tree_draw_box]
 address = 0x005a8410
-recompiled = true
+args = ["ecx=tree-form", "tree-tech"]
+globals = { sprite_vtable = "image", unit_icons = "image", improvement_art = "image", map = "map-world", screen_player = "trader-screen", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", language = "only-of:0,4", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", "popup_vtable+0x170" = "callback:popup_text", tech_labels_file = "image:strings", ring_vtable = "image", prefs_value = "image", default_font = "engine-font", "mp_object+0x2060" = "one-of:0,3" }
+returns = "none"
+level = "native"
 
 [tech_tree_hit]
 address = 0x005a91f0
@@ -23750,6 +23753,35 @@ args = ["ecx=tree-form"]
 globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", language = "only-of:0,4", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", "popup_vtable+0x170" = "callback:popup_text", tech_labels_file = "image:strings", ring_vtable = "image", prefs_value = "image", default_font = "engine-font", "mp_object+0x2060" = "one-of:0,3" }
 returns = "al"
 level = "native"
+
+# A box's icons, and one of them: its sprite, place and slot (of the six),
+# crossed out for an obsolete building's (tech_tree_draw_icons).
+[tech_tree_draw_icons]
+address = 0x005a7f20
+args = ["ecx=tree-form", "tree-tech", "tree-place"]
+globals = { sprite_vtable = "image", unit_icons = "image", improvement_art = "image", map = "map-world", screen_player = "trader-screen", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", language = "only-of:0,4", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", "popup_vtable+0x170" = "callback:popup_text", tech_labels_file = "image:strings", ring_vtable = "image", prefs_value = "image", default_font = "engine-font", "mp_object+0x2060" = "one-of:0,3" }
+returns = "none"
+level = "native"
+
+[tech_tree_draw_icon]
+address = 0x005a8350
+args = ["ecx=tree-form", "drawing-sprite", "tree-place", "span:0,5", "tree-tech", "bool"]
+globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", language = "only-of:0,4", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", "popup_vtable+0x170" = "callback:popup_text", tech_labels_file = "image:strings", ring_vtable = "image", prefs_value = "image", default_font = "engine-font", "mp_object+0x2060" = "one-of:0,3" }
+returns = "none"
+level = "native"
+
+# A worker job's command button sprite, by the TFRM record (0 to 12, the
+# tech tree's loop over the thirteen).
+[main_gui_job_icon]
+address = 0x00558720
+args = ["ecx=buffer:4", "span:0,12"]
+returns = "eax"
+level = "native"
+
+# A sprite's vector deleting destructor (its vtable's slot 0).
+[sprite_vector_delete]
+address = 0x00419160
+recompiled = true
 
 [tech_tree_paint]
 address = 0x005a79b0

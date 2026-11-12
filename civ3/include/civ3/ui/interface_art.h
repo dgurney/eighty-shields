@@ -111,6 +111,9 @@ Sprite improvement_art_load_icon(rc::Cpu& c, ImprovementArt self, int32_t player
 // only where the scenario resolves it to another path than the one it read
 // last, but the game's end's and the console's buttons, read each time.
 void main_gui_load_art(rc::Cpu& c, MainGui self);
+// The sprite of a worker job's (a TFRM record's) command button
+// (0x00558720), or none past the thirteen.
+uint32_t main_gui_job_icon(rc::Cpu& c, MainGui self, int32_t job);
 
 } // namespace ui
 } // namespace civ3
@@ -127,3 +130,4 @@ CIV3_NATIVE(cdecl, civ3::ui::improvement_art_load, improvement_art_load);
 CIV3_NATIVE(thiscall, civ3::ui::improvement_art_init, improvement_art_init);
 CIV3_NATIVE(thiscall, civ3::ui::improvement_art_load_icon, improvement_art_load_icon);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_load_art, main_gui_load_art);
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_job_icon, main_gui_job_icon);
