@@ -12,6 +12,8 @@
 //! - foreign-leader: a leader of those the foreign advisor's form compares, past the first, that is in
 //!   the game and that the player has met, as its callers pass one (the pointer over it, the first spoken
 //!   to), or -1 for one that rand picks;
+//! - resource-index: a resource of the scenario's (GOOD records of the three types: bonus, luxury and
+//!   strategic), by index;
 //! - advisors-names: the advisors' form with its tabs' names (#ADVISORS) and the advisors' moods
 //!   (#ADVISOR_MOODS), as the labels give them;
 //! - advisor-line: a line of the script, as a condition's line starts: an advisor's name and a mood in
@@ -324,6 +326,21 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             int(at)
         }
         "advisors-names" => int(advisors_names(cx)?),
+        "resource-index" => {
+            // GOOD records of 0x5c bytes, each its type (0x3c) one of the three.
+            let n = cx.rng.randrange(1, 9);
+            let mut data = Sparse::new(0x5C * n as usize);
+            for k in 0..n as usize {
+                data.put(0x5C * k + 0x3C, &d(cx.rng.randrange_to(3)));
+            }
+            let at = place_sparse(cx, &data)?;
+            cx.st.write(cx.places["scenario_goods"], &d(at));
+            cx.st.write(cx.places["scenario_good_count"], &d(n));
+            int(match edge {
+                Some(_) => n - 1,
+                None => cx.rng.randrange_to(n),
+            })
+        }
         "foreign-leader" => {
             let form = cx.ctx.get::<AdvisorForm>().expect("a foreign-leader needs an advisor-form before it").0;
             let me = cx.ctx.screen_player.expect("a foreign-leader needs a trader-screen before it");
@@ -424,6 +441,7 @@ pub fn module() -> Module {
         KindDecl::new("hotseat-humans", 1),
         KindDecl::new("building-names", 1),
         KindDecl::new("advisors-names", 1),
+        KindDecl::new("resource-index", 1),
         KindDecl::new("foreign-leader", 1),
         KindDecl::new("advisor-line", 1),
     ];

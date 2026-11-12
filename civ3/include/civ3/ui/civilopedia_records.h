@@ -42,6 +42,9 @@ void civilopedia_good_page(rc::Cpu& c, CivilopediaEntry self);
 void civilopedia_good_link(rc::Cpu& c, CivilopediaEntry self);
 void civilopedia_good_picture(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y);
 void civilopedia_good_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t y, uint32_t window);
+// The Civilopedia's section of a resource (0x004c9820), which its links
+// name: 2 for a luxury, 3 for a strategic one, else 1.
+int32_t resource_pedia_section(rc::Cpu& c, int32_t good);
 
 // A government's (vtable 0x0066af8c): it requires its tech, and shows what
 // it allows as links in a row. Without picture files it shows its tech's
@@ -182,3 +185,4 @@ CIV3_NATIVE(thiscall, civ3::ui::civilopedia_worker_job_page, civilopedia_worker_
 CIV3_NATIVE(thiscall, civ3::ui::civilopedia_worker_job_link, civilopedia_worker_job_link);
 CIV3_NATIVE(thiscall, civ3::ui::civilopedia_worker_job_picture, civilopedia_worker_job_picture);
 CIV3_NATIVE(thiscall, civ3::ui::civilopedia_worker_job_icon, civilopedia_worker_job_icon);
+CIV3_NATIVE(cdecl, civ3::ui::resource_pedia_section, resource_pedia_section);

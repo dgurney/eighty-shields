@@ -57,6 +57,11 @@ fn form(cx: &mut Cx) -> R<i64> {
     for (k, at) in LABELS.iter().enumerate() {
         data.put(*at, format!("Label{k}\0").as_bytes());
     }
+    // And the rest of its #TRADE_ADVISOR's 23 lines (0x5b8 on, 0x104 each), which the explanations' tips
+    // begin with.
+    for k in 0x12..0x17 {
+        data.put(0x5B8 + 0x104 * k, format!("Line{k}\0").as_bytes());
+    }
     data.put(0x11E8, b"No route\0");
     data.put(0x12EC, b"No partners\0");
     for at in [0x222Cusize, 0x2230, 0x2234] {
@@ -110,6 +115,22 @@ fn form(cx: &mut Cx) -> R<i64> {
             record[0x4C..0x50].copy_from_slice(&d(-1));
         }
         goods_data.put((0x5C * k) as usize, &record);
+    }
+    if cx.ctx.function.starts_with("trade_explain_") {
+        // The goods' types (GOOD 0x3c: bonus, luxury or strategic), which decide whether one trades, and the
+        // map's tiles in the player's territory (the byte at 5) and on its trade network (the city it is
+        // connected to, 0x6e per player), now and then, which the explanations walk.
+        for k in 0..n_goods {
+            goods_data.put((0x5C * k + 0x3C) as usize, &d(cx.rng.randrange_to(3)));
+        }
+        let m = cx.ctx.world_map.clone().expect("a trade-form's map-world");
+        for t in m.pool.iter().chain([&m.dummy]) {
+            if cx.rng.random() < 0.6 {
+                cx.st.write(t + 5, &[me as u8]);
+            }
+            let city = if cx.rng.random() < 0.6 { 0 } else { -1 };
+            cx.st.write(t + 0x6E + 2 * me, &(city as i16).to_le_bytes());
+        }
     }
     let goods_at = place_sparse(cx, &goods_data)?;
     cx.st.write32(cx.places["scenario_goods"], goods_at);

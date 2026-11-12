@@ -53,8 +53,17 @@ fn game_stubs_0_0(t: &mut Tables) {
     // "%s%d%s" of two strings and a digit, and the progress window's share
     // done, "%d%%" of 0 to 100, which it formats, the tech tree's debug
     // line, "%d:<%s> ", whose name it copies, and the city screen's people,
-    // "%lu", which it formats.
+    // "%lu", which it formats; and a format of strings alone ("%s %s", the
+    // trade advisor's tips), whose strings it joins as the format has them.
     t.game("sprintf", g(3, cat(&[&l(&["push esi", "push edi", "mov eax, dword ptr [esp+16]",
+        "mov esi, eax", "xor ecx, ecx", "20:", "mov dl, byte ptr [esi]", "test dl, dl", "jz 21f", "cmp dl, 0x25",
+        "jne 22f", "cmp byte ptr [esi+1], 0x73", "jne 30f", "inc ecx", "inc esi", "22:", "inc esi", "jmp 20b",
+        "21:", "test ecx, ecx", "jz 30f", "mov edi, dword ptr [esp+12]", "mov esi, eax", "lea edx, [esp+20]",
+        "23:", "mov al, byte ptr [esi]", "test al, al", "jz 24f", "cmp al, 0x25", "jne 25f", "add esi, 2",
+        "mov eax, dword ptr [edx]", "add edx, 4", "push esi", "mov esi, eax", "26:", "mov al, byte ptr [esi]",
+        "test al, al", "jz 27f", "mov byte ptr [edi], al", "inc esi", "inc edi", "jmp 26b", "27:", "pop esi",
+        "jmp 23b", "25:", "mov byte ptr [edi], al", "inc esi", "inc edi", "jmp 23b", "24:", "mov byte ptr [edi], 0",
+        "jmp 8f", "30:", "mov eax, dword ptr [esp+16]",
         "cmp dword ptr [eax], 0x64257325", "jne 9f", "cmp word ptr [eax+4], 0x7325", "jne 8f",
         "cmp byte ptr [eax+6], 0", "jne 8f", "mov edi, dword ptr [esp+12]", "mov esi, dword ptr [esp+20]", "5:",
         "mov al, byte ptr [esi]", "test al, al", "jz 6f", "mov byte ptr [edi], al", "inc esi", "inc edi", "jmp 5b",

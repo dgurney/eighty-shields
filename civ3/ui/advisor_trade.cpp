@@ -9,10 +9,27 @@
 #include "civ3/ui/screen_lifetimes.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/map_renderer.h"
+#include "civ3/ui/civilopedia_records.h"
+#include "civ3/crt/runtime.h"
+#include "civ3/game/map.h"
+#include "civ3/game/tile.h"
+#include "civ3/game/biq/resource.h"
+#include <string>
 
 #include <cstring>
 
 CIV3_HAND_WRITTEN(button_create);
+CIV3_HAND_WRITTEN(sprintf);
+CIV3_HAND_WRITTEN(operator_new);
+CIV3_HAND_WRITTEN(tile_resource_visible_to);
+CIV3_HAND_WRITTEN(trade_net_tile_connected);
+CIV3_HAND_WRITTEN(feedback_play);
+CIV3_HAND_WRITTEN(feedback_on);
+CIV3_HAND_WRITTEN(window_set_cursor_image);
+CIV3_HAND_WRITTEN(window_show_tip);
+CIV3_HAND_WRITTEN(window_invalidate);
+CIV3_HAND_WRITTEN(civilopedia_show_entry);
+CIV3_HAND_WRITTEN(civilopedia_link);
 CIV3_HAND_WRITTEN(city_has_resource);
 CIV3_HAND_WRITTEN(diplomacy_form_do_diplomacy);
 CIV3_HAND_WRITTEN(form_clear);
@@ -50,11 +67,8 @@ CIV3_HAND_WRITTEN(player_trade_route_to);
 CIV3_HAND_WRITTEN(player_uses_received_resource);
 CIV3_RECOMPILED(scroll_bar_defaults_small);
 CIV3_RECOMPILED(text_spread);
-CIV3_RECOMPILED(trade_count_no_route);
-CIV3_RECOMPILED(trade_count_routed);
 CIV3_RECOMPILED(trade_explain_civ);
 CIV3_RECOMPILED(trade_explain_city);
-CIV3_RECOMPILED(trade_explain_received);
 CIV3_RECOMPILED(trade_explain_spare);
 CIV3_RECOMPILED(trade_explain_unused);
 
@@ -181,6 +195,23 @@ bool routed(rc::Cpu& c, int32_t p) {
 	return static_cast<uint8_t>(call_method(c, civ3_player_trade_route_to, me(c).addr, {u32(p), 1})) != 0;
 }
 
+// A civilization the screen may list: one the player has met, or any
+// where the debug bits' 4 is set outside a network game.
+bool listed(rc::Cpu& c, int32_t p) {
+	if (me(c).contact()[u32(p)] & 1) return true;
+	return !static_cast<uint8_t>(call(c, civ3_is_multiplayer)) && (the_game(c).debug_bits() & 4) == 4;
+}
+
+// The civilizations listed that trade no resource with the player, with a
+// route to them (or without).
+int32_t count_untraded(rc::Cpu& c, bool with_route) {
+	int32_t n = 0;
+	each_other(c, [&](int32_t p) {
+		if (listed(c, p) && !trades(c, p) && routed(c, p) == with_route) ++n;
+	});
+	return n;
+}
+
 int32_t count_trades(rc::Cpu& c) {
 	int32_t count = 0;
 	each_other(c, [&](int32_t p) { count += trades(c, p); });
@@ -248,10 +279,13 @@ void trade_button(rc::Cpu& c, uint32_t self, int32_t id) {
 	if (id == 10) call_virtual(c, rd(c, self + offsetof(WindowLayout, parent)), 0xd4, {0});
 }
 
+int32_t trade_count_routed(rc::Cpu& c, uint32_t) { return count_untraded(c, true); }
+int32_t trade_count_no_route(rc::Cpu& c, uint32_t) { return count_untraded(c, false); }
+
 void trade_arrange(rc::Cpu& c, uint32_t self) {
 	const int32_t partners = count_trades(c);
-	const auto routes = static_cast<int32_t>(call_method(c, civ3_trade_count_routed, self));
-	const auto none = static_cast<int32_t>(call_method(c, civ3_trade_count_no_route, self));
+	const auto routes = static_cast<int32_t>(direct<trade_count_routed>(c, self));
+	const auto none = static_cast<int32_t>(direct<trade_count_no_route>(c, self));
 	const int32_t lines = (routes > 0 ? 1 : routes) + partners + none + routes;
 	if (lines < 8)
 		call_virtual(c, self + F::scroll_civs, Window::close);
@@ -382,8 +416,8 @@ void trade_draw_civs(rc::Cpu& c, uint32_t self) {
 	small_font(c, self, 0xc);
 	clear_temp(c);
 	const int32_t partners = count_trades(c);
-	const auto routes = static_cast<int32_t>(call_method(c, civ3_trade_count_routed, self));
-	const auto none = static_cast<int32_t>(call_method(c, civ3_trade_count_no_route, self));
+	const auto routes = static_cast<int32_t>(direct<trade_count_routed>(c, self));
+	const auto none = static_cast<int32_t>(direct<trade_count_no_route>(c, self));
 	const auto box = [&](int32_t n) { return self + F::civ_boxes + u32(n) * 0x10; };
 	const auto label = [&](uint32_t text, int32_t n) {
 		append_guest(c, temp(), self + text);
@@ -411,8 +445,7 @@ void trade_draw_civs(rc::Cpu& c, uint32_t self) {
 	// A civilization listed: one the player has met, or any in debug mode.
 	const auto pass = [&](auto&& wanted) {
 		each_other(c, [&](int32_t p) {
-			const bool met = (me(c).contact()[u32(p)] & 1) != 0;
-			if (!met && (static_cast<uint8_t>(call(c, civ3_is_multiplayer)) || (the_game(c).debug_bits() & 4) != 4)) return;
+			if (!listed(c, p)) return;
 			if (n >= 8 || !wanted(p)) return;
 			if (skip) {
 				--skip;
@@ -456,6 +489,131 @@ bool explain(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, uint32_t pressed) 
 }
 
 } // namespace
+
+namespace {
+
+// What an explanation shows: its tip's rectangle and text, and the label it
+// starts with.
+constexpr uint32_t tip_rect = 0x2b1c, tip_text = 0x2124;
+
+// The Civilopedia opened at a resource's entry, the tip hidden first.
+void open_resource(rc::Cpu& c, int32_t good) {
+	call(c, civ3_tooltip_hide);
+	const int32_t section = direct<resource_pedia_section>(c, good);
+	const uint32_t link = call_method(c, civ3_civilopedia_link, globals::civilopedia, {u32(good), u32(section)});
+	call_method(c, civ3_civilopedia_show_entry, globals::civilopedia, {link, 1});
+}
+
+// The tip of the item under the pointer at (x, y), its rectangle
+// invalidated, then the text `text` makes (sprintf's, in the caller's
+// frame, whose address it gives), its row kept at
+// `kept_at`; the city cursor where the preferences' 0x80000 has it, and the
+// pointer's sound.
+template <class Text> void show_tip(rc::Cpu& c, uint32_t self, uint32_t kept_at, int32_t row, int32_t x, int32_t y, Text&& text) {
+	const uint32_t rect = self + tip_rect;
+	rc::wr32(c.mem, rect, u32(x - 0x14));
+	rc::wr32(c.mem, rect + 4, u32(y));
+	rc::wr32(c.mem, rect + 8, u32(x));
+	rc::wr32(c.mem, rect + 0xc, u32(y + 10));
+	call_method(c, civ3_window_invalidate, self, {rect});
+	const uint32_t made = text();
+	rc::wr8(c.mem, self + tip_text, 0);
+	copy_str(c, self + tip_text, made);
+	call_method(c, civ3_window_show_tip, self, {self + tip_text, rect});
+	rc::wr32(c.mem, kept_at, u32(row));
+	if ((the_game(c).preferences() & 0x80000) && !rc::rd8(c.mem, self + F::cursor_set)) {
+		call_method(c, civ3_window_set_cursor_image, self,
+		            {globals::city_cursor, rd(c, globals::city_cursor_x), rd(c, globals::city_cursor_y)});
+		rc::wr8(c.mem, self + F::cursor_set, 1);
+	}
+	if (call(c, civ3_feedback_on)) call(c, civ3_feedback_play, {globals::str_mouseoverright});
+}
+
+// A block of the heap of a flag per good, cleared.
+uint32_t good_flags(rc::Cpu& c) {
+	const uint32_t goods = rd(c, globals::scenario_good_count);
+	if (!goods) return 0;
+	const uint32_t block = call(c, civ3_operator_new, {goods});
+	std::memset(civ3::ptr(c, block), 0, goods);
+	return block;
+}
+
+} // namespace
+
+bool trade_explain_received(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool pressed) {
+	const uint32_t used = good_flags(c);
+	const auto done = [&](bool said) {
+		call(c, civ3_operator_delete, {used});
+		return said;
+	};
+	const Player p = me(c);
+	const uint32_t capital = city_at(c, p.capital());
+	const int32_t left = rdi(c, self + F::received_box);
+	int32_t row = left + 0x46, total = 0;
+	for (int32_t g = 0; g < rdi(c, globals::scenario_good_count); ++g) {
+		if (!static_cast<uint8_t>(call_method(c, civ3_player_uses_received_resource, me(c).addr, {u32(g)}))) continue;
+		rc::wr8(c.mem, used + u32(g), 1);
+		total += 1 + rc::rd8(c.mem, rd(c, me(c).addr + player_received) + u32(g));
+	}
+	const int32_t step = icon_step(total, rdi(c, self + F::received_box + 8) - left, 0x46);
+	const Map map = the_map(c);
+	// The distance of the city nearest the tile, kept from one tile to
+	// the next until a row passes.
+	int32_t nearest = 0x5f5e0ff;
+	for (int32_t g = 0; g < rdi(c, globals::scenario_good_count); ++g) {
+		if (!rc::rd8(c.mem, used + u32(g))) continue;
+		int32_t offers = static_cast<int32_t>(call_method(c, civ3_player_count_resource_offers, me(c).addr, {u32(g)}));
+		// The player's tiles of the good on the trade network: each past
+		// those it offers away is a row of the city nearest it.
+		for (uint32_t i = 0; i < map.tile_count(); ++i) {
+			const Tile t = map::tile(c, map, static_cast<int32_t>(i));
+			const uint32_t owner = tile::has_colony(c, t) ? call_virtual(c, t.addr, Tile::building_owner)
+			                                              : call_virtual(c, t.addr, Tile::get_territory) & 0xff;
+			if (!owner || owner != rd(c, globals::screen_player) || t.connected_city()[owner] == -1) continue;
+			const auto good = static_cast<int32_t>(call_method(c, civ3_tile_resource_visible_to, t.addr, {owner}));
+			if (good == -1 || good >= rdi(c, globals::scenario_good_count) ||
+			    !biq::resource::is_tradable(c, Ptr<biq::Resource>(c.mem, globals::scenario_goods)[u32(good)]) || good != g)
+				continue;
+			const auto half = static_cast<int32_t>(map.width() >> 1);
+			const auto index = static_cast<int32_t>(i & 0xffff);
+			const uint32_t ty = u32(index / half) & 0xffff, tx = (u32(index / half & 1) + u32(index % half) * 2) & 0xffff;
+			if (!static_cast<uint8_t>(call_method(c, civ3_trade_net_tile_connected, globals::trade_net, {capital, tx, ty})))
+				continue;
+			if (offers) {
+				--offers;
+				continue;
+			}
+			uint32_t city = 0;
+			for (int32_t k = 0; k <= rdi(c, globals::game + city_last); ++k) {
+				const uint32_t at = city_at(c, k);
+				if (!at || !mine(c, at)) continue;
+				const int32_t dx = static_cast<int32_t>(tx) - Field<int16_t>(c.mem, at + 0x24).get();
+				const int32_t dy = static_cast<int32_t>(ty) - Field<int16_t>(c.mem, at + 0x26).get();
+				if (dy * dy + dx * dx < nearest) {
+					city = at;
+					nearest = dy * dy + dx * dx;
+				}
+			}
+			if (city && x > row && x < row + step - 5) {
+				if (pressed) {
+					open_resource(c, g);
+					return done(true);
+				}
+				if (rdi(c, self + F::hover + 4) != row)
+					show_tip(c, self, self + F::hover + 4, row, x, y, [&] {
+						// Where the original's frame has it, below which the calls go.
+						const uint32_t text = c.esp - 0x100;
+						call_at(c, 0x13c, civ3_sprintf, {text, globals::str_two_texts, self + 0x1800, city + city_name});
+						return text;
+					});
+				return done(true);
+			}
+			row += step;
+			nearest = 0x98967f;
+		}
+	}
+	return done(false);
+}
 
 void trade_click(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 	call_method(c, civ3_advisor_click, self, {u32(x), u32(y)});
@@ -649,8 +807,8 @@ void trade_wheel(rc::Cpu& c, uint32_t self, int32_t delta, int32_t x, int32_t y)
 		call_virtual(c, self, Window::refresh);
 	} else if (x >= 0x22c && x <= 0x3c0) {
 		if (rdi(c, self + F::offset_civs) + d < 0) return;
-		const auto routes = [&] { return static_cast<int32_t>(call_method(c, civ3_trade_count_routed, self)); };
-		const auto none = [&] { return static_cast<int32_t>(call_method(c, civ3_trade_count_no_route, self)); };
+		const auto routes = [&] { return static_cast<int32_t>(direct<trade_count_routed>(c, self)); };
+		const auto none = [&] { return static_cast<int32_t>(direct<trade_count_no_route>(c, self)); };
 		const int32_t a = routes() < 1 ? routes() : 1;
 		const int32_t b = none() < 1 ? none() : 1;
 		const int32_t partners = count_trades(c);
@@ -828,6 +986,9 @@ uint32_t trade_delete_from_surface(rc::Cpu& c, uint32_t surface, uint32_t flags)
 
 } // namespace civ3::ui
 
+CIV3_ADAPTER(trade_explain_received, civ3::ui::trade_explain_received);
+CIV3_ADAPTER(trade_count_routed, civ3::ui::trade_count_routed);
+CIV3_ADAPTER(trade_count_no_route, civ3::ui::trade_count_no_route);
 CIV3_ADAPTER(trade_advisor_more_advice, civ3::ui::trade_advisor_more_advice);
 CIV3_ADAPTER(trade_advisor_route_advice, civ3::ui::trade_advisor_route_advice);
 CIV3_ADAPTER(trade_advisor_embargo_advice, civ3::ui::trade_advisor_embargo_advice);

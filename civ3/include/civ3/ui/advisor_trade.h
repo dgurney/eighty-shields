@@ -34,6 +34,18 @@ void trade_reset(rc::Cpu& c, uint32_t self);
 void trade_button(rc::Cpu& c, uint32_t self, int32_t id);
 
 // The three scroll bars set to what the lists hold.
+// The civilizations it may list (met, or any in debug mode outside a
+// network game) that trade no resource with the player and have a trade
+// route with it (0x005ad4c0), or none (0x005ad5b0).
+// What the pointer at (x, y) is over in the received resources' row
+// (0x005adb20): each good the player uses that it receives, each of its
+// tiles of it on the trade network past those it offers away, an icon's
+// step along; over one, with `pressed` the Civilopedia at the good, else
+// its tip (the label and the city nearest the tile), unless it is the one
+// shown. Whether the pointer is over one.
+bool trade_explain_received(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool pressed);
+int32_t trade_count_routed(rc::Cpu& c, uint32_t self);
+int32_t trade_count_no_route(rc::Cpu& c, uint32_t self);
 void trade_arrange(rc::Cpu& c, uint32_t self);
 
 // Slot 0x58: its own drawing.
@@ -98,6 +110,9 @@ uint32_t trade_delete_from_surface(rc::Cpu& c, uint32_t surface, uint32_t flags)
 
 CIV3_NATIVE(thiscall, civ3::ui::trade_reset, trade_reset);
 CIV3_NATIVE(thiscall, civ3::ui::trade_button, trade_button);
+CIV3_NATIVE(thiscall, civ3::ui::trade_explain_received, trade_explain_received);
+CIV3_NATIVE(thiscall, civ3::ui::trade_count_routed, trade_count_routed);
+CIV3_NATIVE(thiscall, civ3::ui::trade_count_no_route, trade_count_no_route);
 CIV3_NATIVE(thiscall, civ3::ui::trade_arrange, trade_arrange);
 CIV3_NATIVE(thiscall, civ3::ui::trade_paint, trade_paint);
 CIV3_NATIVE(thiscall, civ3::ui::trade_draw_heading, trade_draw_heading);

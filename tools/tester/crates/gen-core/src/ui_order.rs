@@ -251,6 +251,7 @@ pub const UI_ORDER: &[&str] = &[
     "advisors-names",
     "advisor-line",
     "foreign-leader",
+    "resource-index",
     "quip-advisor",
     "start-scenario",
     "start-tile-units",

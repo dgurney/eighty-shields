@@ -23487,7 +23487,10 @@ level = "native"
 
 [trade_explain_received]
 address = 0x005adb20
-recompiled = true
+args = ["ecx=trade-form", "trade-x", "trade-y", "bool"]
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
+returns = "al"
+level = "native"
 
 [trade_explain_spare]
 address = 0x005ae060
@@ -25878,6 +25881,14 @@ address = 0x004cf430
 args = ["ecx=pedia-good", "only-of:0x20a", "only-of:0x30"]
 globals = { jgl = "drawing-jgl", sprite_vtable = "image", str_concepts_large = "image", str_concepts_small = "image", str_none = "image" }
 returns = "none"
+level = "native"
+
+# A resource's Civilopedia section, by its type.
+[resource_pedia_section]
+address = 0x004c9820
+args = ["resource-index"]
+globals = { scenario_goods = "image", scenario_good_count = "image" }
+returns = "eax"
 level = "native"
 
 [civilopedia_good_icon]

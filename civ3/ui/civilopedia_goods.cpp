@@ -5,6 +5,7 @@
 #include <charconv>
 
 #include "civ3/game/biq/building.h"
+#include "civ3/game/biq/resource.h"
 #include "civ3/game/labels.h"
 #include "civ3/ui/civilopedia_page.h"
 #include "civ3/ui/map_renderer.h"
@@ -169,6 +170,12 @@ void civilopedia_good_icon(rc::Cpu& c, CivilopediaEntry self, int32_t x, int32_t
 	else draw_file(c, self.small_picture().addr, window_surface(window), x + 2, y + 2);
 }
 
+int32_t resource_pedia_section(rc::Cpu& c, int32_t good) {
+	const biq::Resource r = Ptr<biq::Resource>(c.mem, globals::scenario_goods)[static_cast<uint32_t>(good)];
+	if (biq::resource::is_luxury(c, r)) return 2;
+	return biq::resource::is_strategic(c, r) ? 3 : 1;
+}
+
 } // namespace civ3::ui
 
 CIV3_ADAPTER(civilopedia_good_construct, civ3::ui::civilopedia_good_construct);
@@ -178,3 +185,4 @@ CIV3_ADAPTER(civilopedia_good_page, civ3::ui::civilopedia_good_page);
 CIV3_ADAPTER(civilopedia_good_link, civ3::ui::civilopedia_good_link);
 CIV3_ADAPTER(civilopedia_good_picture, civ3::ui::civilopedia_good_picture);
 CIV3_ADAPTER(civilopedia_good_icon, civ3::ui::civilopedia_good_icon);
+CIV3_ADAPTER(resource_pedia_section, civ3::ui::resource_pedia_section);
