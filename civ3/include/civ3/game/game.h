@@ -121,8 +121,8 @@ struct GameLayout {
 	uint32_t ticks_at_save;            // 0x4ec, GetTickCount at the last load or save; not saved
 	gaddr<int32_t> per_continent;      // 0x4f0, continent_count of them
 	gaddr<int32_t> per_tech_1;         // 0x4f4, one per TECH record: a bit per player that knows the tech
-	gaddr<int32_t> per_building_1;     // 0x4f8, one per BLDG record: the id of the city that has the wonder
-	gaddr<uint8_t> per_building_2;     // 0x4fc, one per BLDG record: whether the wonder is built [likely]
+	gaddr<int32_t> wonder_cities;      // 0x4f8, one per BLDG record: the id of the city that has the wonder
+	gaddr<uint8_t> wonders_built;      // 0x4fc, one per BLDG record: whether the wonder is built (game_set_wonder_built) [likely]
 	gaddr<int32_t> per_building_3;     // 0x500, one per BLDG record
 	gaddr<int32_t> per_building_4;     // 0x504, one per BLDG record
 	gaddr<int32_t> per_unit_type_1;    // 0x508, one per PRTO record
@@ -184,8 +184,8 @@ static_assert(offsetof(GameLayout, unknown_4e8) == 0x4e8);
 static_assert(offsetof(GameLayout, ticks_at_save) == 0x4ec);
 static_assert(offsetof(GameLayout, per_continent) == 0x4f0);
 static_assert(offsetof(GameLayout, per_tech_1) == 0x4f4);
-static_assert(offsetof(GameLayout, per_building_1) == 0x4f8);
-static_assert(offsetof(GameLayout, per_building_2) == 0x4fc);
+static_assert(offsetof(GameLayout, wonder_cities) == 0x4f8);
+static_assert(offsetof(GameLayout, wonders_built) == 0x4fc);
 static_assert(offsetof(GameLayout, per_building_3) == 0x500);
 static_assert(offsetof(GameLayout, per_building_4) == 0x504);
 static_assert(offsetof(GameLayout, per_unit_type_1) == 0x508);
@@ -203,7 +203,7 @@ struct Game : View<Game, GameLayout> {
 	            radar_tower_count, outpost_count, unknown_158, is_pbem, unknown_15d, time_limit, victory_point_limit,
 	            turn_limit, play_time, un_owner, un_voted, un_votes, un_candidates, un_accepted,
 	            is_offline_mp, unknown_33a, record_version, unknown_340, unknown_36c, date, plague,
-	            unknown_4e8, ticks_at_save, per_continent, per_tech_1, per_building_1, per_building_2,
+	            unknown_4e8, ticks_at_save, per_continent, per_tech_1, wonder_cities, wonders_built,
 	            per_building_3, per_building_4, per_unit_type_1, per_unit_type_2, per_tech_2, ai_patrol)
 
 	// flags: loading a saved game keeps its random state, where otherwise the

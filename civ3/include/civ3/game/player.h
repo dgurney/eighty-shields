@@ -189,7 +189,7 @@ struct PlayerLayout {
 	int32_t research_turns;            // 0x0100 [guess]
 	int32_t future_techs;              // 0x0104, the future techs learned, a part of the score (score::turn_score)
 	int16_t units_by_strategy[32];     // 0x0108, units by AI strategy; saves before minor 1 have 18
-	int16_t unknown_148[32];           // 0x0148, the units its cities build, by strategy [likely]; saves before minor 1 have 18
+	int16_t units_in_production[32];   // 0x0148, the units its cities build, by AI strategy (city_set_production adds a unit order's); saves before minor 1 have 18
 	int16_t unknown_188;               // 0x0188, a word (0x0056995a's inc), which the army command reads [guess: armies]
 	uint8_t pad_18a[2];
 	int32_t unit_count;                // 0x018c
@@ -317,7 +317,7 @@ static_assert(offsetof(PlayerLayout, research) == 0x00fc);
 static_assert(offsetof(PlayerLayout, research_turns) == 0x0100);
 static_assert(offsetof(PlayerLayout, future_techs) == 0x0104);
 static_assert(offsetof(PlayerLayout, units_by_strategy) == 0x0108);
-static_assert(offsetof(PlayerLayout, unknown_148) == 0x0148);
+static_assert(offsetof(PlayerLayout, units_in_production) == 0x0148);
 static_assert(offsetof(PlayerLayout, unknown_188) == 0x0188);
 static_assert(offsetof(PlayerLayout, unit_count) == 0x018c);
 static_assert(offsetof(PlayerLayout, military_unit_count) == 0x0190);
@@ -410,7 +410,7 @@ struct Player : View<Player, PlayerLayout> {
 	CIV3_FIELDS(io, id, race, unknown_24, unknown_28, capital, difficulty, government_timer, unknown_38,
 	            golden_age_end, flags, gold_key, gold_rest, score, unknown_50, unknown_9c, government,
 	            mobilized, tiles_discovered, unknown_ac, unknown_ad, unknown_f0, era, research_bulbs, research,
-	            research_turns, future_techs, units_by_strategy, unknown_148, unknown_188, unit_count,
+	            research_turns, future_techs, units_by_strategy, units_in_production, unknown_188, unit_count,
 	            military_unit_count, city_count, colony_count, landmass_count, unknown_1a0, luxury_rate,
 	            science_rate, tax_rate, relations, unknown_b30, unknown_bb0, unknown_c30, unknown_cb0, at_war,
 	            embassy, spy, unknown_d90, unknown_db0, unknown_e30, contact, treaties, alliances,
@@ -942,9 +942,9 @@ uint32_t civ_color(rc::Cpu& c, Player p);
 uint32_t color(rc::Cpu& c, Player p);
 uint32_t text_color(rc::Cpu& c, Player p);
 
-// The units its cities build by AI strategy (unknown_148), of the first 20
-// strategies: those of a unit type added `count` to or taken from, at least
-// 0 (civ3/game/city_orders.cpp).
+// Its units in production by AI strategy (units_in_production), of the
+// first 20 strategies: those of a unit type added `count` to or taken from,
+// at least 0 (civ3/game/city_orders.cpp).
 void add_unit_strategies(rc::Cpu& c, Player p, int32_t type, int32_t count);
 void remove_unit_strategies(rc::Cpu& c, Player p, int32_t type, int32_t count);
 

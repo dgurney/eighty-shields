@@ -163,7 +163,7 @@ pub const CITY_EXTRA_SHIELDS: i64 = 0x3B8;
 const QUEUE_READERS: [&str; 3] = ["city_queue_set", "city_next_in_queue", "city_queue_add"];
 // Its timers toward its buildings' units: a vector's first, last and end.
 pub const CITY_TIMERS: i64 = 0x37C;
-// A player's units in production by AI strategy (player.h's unknown_148).
+// A player's units in production by AI strategy (player.h's units_in_production).
 pub const PLAYER_IN_PRODUCTION: i64 = 0x148;
 // A PRTO record's AI strategies (biq/unit_type.h).
 pub const TYPE_AI_STRATEGIES: i64 = 0x8C;
@@ -1962,7 +1962,7 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             let q = query(cx.ctx).clone();
             if cx.ctx.function.ends_with("_unit_strategies") {
                 // The PRTO records' AI strategies, a few of the 20 that the counts keep each, and the owner's
-                // units in production by strategy (player.h's unknown_148), few.
+                // units in production by strategy (player.h's units_in_production), few.
                 for t in 0..q.types {
                     let bits = cx.rng.getrandbits(20) & cx.rng.getrandbits(20);
                     cx.st.write32(q.types_at + cq::TYPE_SIZE * t + TYPE_AI_STRATEGIES, bits);

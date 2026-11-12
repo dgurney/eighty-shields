@@ -980,7 +980,7 @@ void ai_carrier(Cpu& c, Unit u) {
 			}
 		}
 	}
-	if (others<int16_t>(c, globals::players_units_by_strategy, u.owner(), 8 * 2) == 0 && owner.unknown_148()[8] == 0 &&
+	if (others<int16_t>(c, globals::players_units_by_strategy, u.owner(), 8 * 2) == 0 && owner.units_in_production()[8] == 0 &&
 	    static_cast<int32_t>(method_at(c, depth, civ3_unit_attack_strength, u.addr)) > 0 &&
 	    static_cast<int32_t>(method_at(c, depth, civ3_unit_defence_strength, u.addr)) > 0 &&
 	    method_at(c, depth, civ3_unit_carried_count, u.addr) == 0) {
@@ -1163,7 +1163,7 @@ void ai_naval_missile(Cpu& c, Unit u) {
 			break;
 		}
 	}
-	if (others<int16_t>(c, globals::players_units_by_strategy, u.owner(), 8 * 2) == 0 && player_at(u.owner(), c).unknown_148()[8] == 0 &&
+	if (others<int16_t>(c, globals::players_units_by_strategy, u.owner(), 8 * 2) == 0 && player_at(u.owner(), c).units_in_production()[8] == 0 &&
 	    static_cast<int32_t>(method_at(c, depth, civ3_unit_attack_strength, u.addr)) > 0 &&
 	    static_cast<int32_t>(method_at(c, depth, civ3_unit_defence_strength, u.addr)) > 0 && carried() == 0) {
 		method_at(c, depth, civ3_unit_ai_naval_power, u.addr);
@@ -1970,7 +1970,7 @@ void ai_naval_transport(Cpu& c, Unit u) {
 		clear_target();
 		if (const int32_t d = path(city.x(), city.y(), 0x101u, gaddr<int32_t>(0u)); d != 0) return go(d);
 	}
-	if (others<int16_t>(c, globals::players_units_by_strategy, u.owner(), 8 * 2) == 0 && owner.unknown_148()[8] == 0 &&
+	if (others<int16_t>(c, globals::players_units_by_strategy, u.owner(), 8 * 2) == 0 && owner.units_in_production()[8] == 0 &&
 	    static_cast<int32_t>(method_at(c, depth, civ3_unit_attack_strength, u.addr)) > 0 &&
 	    static_cast<int32_t>(method_at(c, depth, civ3_unit_defence_strength, u.addr)) > 0 &&
 	    method_at(c, depth, civ3_unit_carried_count, u.addr) == 0) {

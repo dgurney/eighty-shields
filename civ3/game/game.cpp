@@ -10,7 +10,7 @@ namespace civ3::game {
 
 // The original reads the array without checking the index.
 int32_t wonder_city(rc::Cpu&, Game g, int32_t building) {
-	return g.per_building_1()[static_cast<uint32_t>(building)];
+	return g.wonder_cities()[static_cast<uint32_t>(building)];
 }
 
 int32_t year_to_turn(rc::Cpu& c, int32_t year) {
@@ -33,11 +33,11 @@ int32_t year_to_turn(rc::Cpu& c, int32_t year) {
 }
 
 void set_wonder_city(rc::Cpu&, Game g, int32_t building, int32_t city) {
-	g.per_building_1()[static_cast<uint32_t>(building)] = city;
+	g.wonder_cities()[static_cast<uint32_t>(building)] = city;
 }
 
 void set_wonder_built(rc::Cpu&, Game g, int32_t building, uint8_t built) {
-	g.per_building_2()[static_cast<uint32_t>(building)] = built;
+	g.wonders_built()[static_cast<uint32_t>(building)] = built;
 }
 
 Order compare_founding(const Date& a, const Date& b) {

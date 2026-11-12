@@ -290,7 +290,7 @@ void start(Cpu& c, Player p, int32_t race) {
 	for (uint32_t k = 0; k < 0x4c; k += 4) at<uint32_t>(p, off_unknown_50 + k) = 0;
 	for (uint32_t k = 0; k < strategies_cleared; ++k) {
 		p.units_by_strategy()[k] = 0;
-		p.unknown_148()[k] = 0;
+		p.units_in_production()[k] = 0;
 	}
 	p.record_version() = record_version;
 	p.unit_count() = 0;

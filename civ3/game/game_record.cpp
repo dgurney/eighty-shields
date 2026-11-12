@@ -118,8 +118,8 @@ void allocate_tech_array(Cpu& c, Game g) {
 
 void allocate_wonder_arrays(Cpu& c, Game g) {
 	if (!building_count(c)) return;
-	g.per_building_1().set(allocate(c, u32(building_count(c)) << 2));
-	g.per_building_2().set(allocate(c, u32(building_count(c))));
+	g.wonder_cities().set(allocate(c, u32(building_count(c)) << 2));
+	g.wonders_built().set(allocate(c, u32(building_count(c))));
 }
 
 // The version written is the current one. The block's write cannot fail:
@@ -134,8 +134,8 @@ int32_t write(Cpu& c, Game g, gaddr<uint8_t> bytes) {
 	const uint32_t techs = u32(tech_count(c)) * 4, units = u32(unit_type_count(c)) * 4;
 	if (g.per_continent()) put(c, bytes.addr, at, g.per_continent().get(), u32(g.continent_count()) << 2);
 	if (g.per_tech_1()) put(c, bytes.addr, at, g.per_tech_1().get(), techs);
-	if (g.per_building_1()) put(c, bytes.addr, at, g.per_building_1().get(), u32(building_count(c)) * 4);
-	if (g.per_building_2()) put(c, bytes.addr, at, g.per_building_2().get(), u32(building_count(c)));
+	if (g.wonder_cities()) put(c, bytes.addr, at, g.wonder_cities().get(), u32(building_count(c)) * 4);
+	if (g.wonders_built()) put(c, bytes.addr, at, g.wonders_built().get(), u32(building_count(c)));
 	if (g.per_building_3()) put(c, bytes.addr, at, g.per_building_3().get(), u32(building_count(c)) * 4);
 	if (g.per_building_4()) put(c, bytes.addr, at, g.per_building_4().get(), u32(building_count(c)) * 4);
 	if (g.per_unit_type_1()) put(c, bytes.addr, at, g.per_unit_type_1().get(), units);
@@ -188,16 +188,16 @@ int32_t read(Cpu& c, Game g, gaddr<const uint8_t> bytes) {
 	for (int32_t i = 0; i < tech_count(c); ++i) g.per_tech_1()[u32(i)] = 0;
 	if (tech_count(c) && g.per_tech_1()) get(c, g.per_tech_1().get(), bytes.addr, at, u32(tech_count(c)) * 4);
 
-	release(c, g.per_building_1());
-	release(c, g.per_building_2());
+	release(c, g.wonder_cities());
+	release(c, g.wonders_built());
 	direct<allocate_wonder_arrays>(c, g);
 	for (int32_t i = 0; i < building_count(c); ++i) {
-		global.per_building_1()[u32(i)] = -1;
-		global.per_building_2()[u32(i)] = 0;
+		global.wonder_cities()[u32(i)] = -1;
+		global.wonders_built()[u32(i)] = 0;
 	}
 	if (building_count(c)) {
-		if (g.per_building_1()) get(c, g.per_building_1().get(), bytes.addr, at, u32(building_count(c)) * 4);
-		if (g.per_building_2()) get(c, g.per_building_2().get(), bytes.addr, at, u32(building_count(c)));
+		if (g.wonder_cities()) get(c, g.wonder_cities().get(), bytes.addr, at, u32(building_count(c)) * 4);
+		if (g.wonders_built()) get(c, g.wonders_built().get(), bytes.addr, at, u32(building_count(c)));
 	}
 	call_method(c, civ3_game_reset_building_arrays, g.addr);
 	if (building_count(c)) {
@@ -238,8 +238,8 @@ int32_t record_size(Cpu& c, Game g) {
 	if (g.continent_count() && g.per_continent()) n += u32(g.continent_count()) * 4;
 	if (techs && g.per_tech_1()) n += techs * 4;
 	if (buildings) {
-		if (g.per_building_1()) n += buildings * 4;
-		if (g.per_building_2()) n += buildings;
+		if (g.wonder_cities()) n += buildings * 4;
+		if (g.wonders_built()) n += buildings;
 		if (g.per_building_3()) n += buildings * 4;
 		if (g.per_building_4()) n += buildings * 4;
 	}

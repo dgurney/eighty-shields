@@ -851,7 +851,7 @@ pub fn players(cx: &mut Cx, buildings: i64) -> Result<(), GenError> {
             }
         }
         // Its units by AI strategy and those in production (player.h's units_by_strategy and
-        // unknown_148), few; and the turn its golden age ends, mostly none (-1), at its named global
+        // units_in_production), few; and the turn its golden age ends, mostly none (-1), at its named global
         // too.
         for field in [PLAYER_BY_STRATEGY, PLAYER_IN_PRODUCTION] {
             let counts = choice_bytes(cx.rng, &[0, 0, 0, 1, 2, 5], 2, 32);

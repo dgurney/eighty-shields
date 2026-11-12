@@ -499,7 +499,7 @@ void Choice::want() {
 	}
 	if (plus(wars != 0 ? 0 : here[0], here[1]) > 0 && worker_tile != 0 && here[12] == 0 &&
 	    (player_at(city.owner(), c).city_count() > 1 || all[12] == 0)) {
-		const int32_t ships = player_at(city.owner(), c).unknown_148()[12];
+		const int32_t ships = player_at(city.owner(), c).units_in_production()[12];
 		if (ships <= player_at(city.owner(), c).city_count() / 8 && !enemy_near) {
 			direct_at<map::neighbor_offset>(c, depth, worker_tile, dx(), dy());
 			const int32_t far = !static_cast<uint8_t>(method_at(c, depth, civ3_city_reaches_capital, city.addr)) &&
@@ -523,7 +523,7 @@ void Choice::want() {
 			if (plus(on_land[1], on_land[0]) < plus(mine(), minus(settlers, wars == 0 ? 1 : 0))) break;
 			int32_t most = wars != 0 ? 1 : 3;
 			if (most <= player_at(city.owner(), c).city_count() / 2) most = player_at(city.owner(), c).city_count() / 2;
-			if (player_at(city.owner(), c).unknown_148()[13] >= most) break;
+			if (player_at(city.owner(), c).units_in_production()[13] >= most) break;
 			if (here[13] > (wars == 0 && site ? 1 : 0)) break;
 			if (wars != 0 && land_13 > 1) break;
 			if (enemy_near && (here[1] < defenders_wanted || on_land[0] < mine())) break;

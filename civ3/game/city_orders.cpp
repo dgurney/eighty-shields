@@ -130,14 +130,14 @@ bool of_strategy(const rc::Cpu& c, int32_t type, uint32_t s) {
 
 void add_unit_strategies(rc::Cpu& c, Player p, int32_t type, int32_t count) {
 	for (uint32_t s = 0; s < strategies; ++s)
-		if (of_strategy(c, type, s)) p.unknown_148()[s] = static_cast<int16_t>(p.unknown_148()[s] + count);
+		if (of_strategy(c, type, s)) p.units_in_production()[s] = static_cast<int16_t>(p.units_in_production()[s] + count);
 }
 
 void remove_unit_strategies(rc::Cpu& c, Player p, int32_t type, int32_t count) {
 	for (uint32_t s = 0; s < strategies; ++s) {
 		if (!of_strategy(c, type, s)) continue;
-		const int32_t left = static_cast<int32_t>(u32(int32_t{p.unknown_148()[s]}) - u32(count));
-		p.unknown_148()[s] = static_cast<int16_t>(at_least_0(left));
+		const int32_t left = static_cast<int32_t>(u32(int32_t{p.units_in_production()[s]}) - u32(count));
+		p.units_in_production()[s] = static_cast<int16_t>(at_least_0(left));
 	}
 }
 

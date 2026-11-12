@@ -253,8 +253,8 @@ CIV3_THISCALL(game_base_destruct, 0) {
 		g.continent_count() = 0;
 	}
 	free_field(c, g.per_tech_1().addr);
-	free_field(c, g.per_building_1().addr);
-	free_field(c, g.per_building_2().addr);
+	free_field(c, g.wonder_cities().addr);
+	free_field(c, g.wonders_built().addr);
 	call_method(c, civ3_game_free_arrays, g.addr);
 	const uint32_t plague = g.plague().addr;
 	call_method(c, civ3_dataio_destruct, plague + 0x98);

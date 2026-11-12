@@ -359,7 +359,7 @@ void hut_outcome(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t kind, gaddr
 			message({globals::main_screen, u32(p.id()), at, up, u32(hut_tribe(c, depth, p)), nothing});
 			break;
 		case settler: {
-			if (plus(p.unknown_148()[13], p.units_by_strategy()[13]) > 0 || p.city_count() > cities_each(c, depth)) {
+			if (plus(p.units_in_production()[13], p.units_by_strategy()[13]) > 0 || p.city_count() > cities_each(c, depth)) {
 				again();
 				break;
 			}

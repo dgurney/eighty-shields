@@ -319,7 +319,7 @@ int32_t tech_value(Cpu& c, Player p, int32_t tech, bool ai, bool noise) {
 			}
 		}
 		if ((type.ai_strategies() & strategy_defence) &&
-		    int32_t{p.unknown_148()[1]} + int32_t{p.units_by_strategy()[1]} == 0)
+		    int32_t{p.units_in_production()[1]} + int32_t{p.units_by_strategy()[1]} == 0)
 			v = plus(v, either(0x40, 4));
 		if ((type.ai_strategies() & strategy_naval_transport) && p.units_by_strategy()[10] == 0) v = plus(v, either(0x20, 4));
 	}
