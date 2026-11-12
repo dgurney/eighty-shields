@@ -14,11 +14,11 @@
 #include "civ3/override.h"
 
 CIV3_HAND_WRITTEN(dataio_destruct);
-CIV3_RECOMPILED(world_characteristics_read);
-CIV3_RECOMPILED(world_map_reset);
-CIV3_RECOMPILED(world_map_read);
+CIV3_HAND_WRITTEN(world_characteristics_read);
+CIV3_HAND_WRITTEN(world_map_reset);
+CIV3_HAND_WRITTEN(world_map_read);
 CIV3_HAND_WRITTEN(map_allocate_tiles);
-CIV3_RECOMPILED(tile_read_biq);
+CIV3_HAND_WRITTEN(tile_read_biq);
 CIV3_HAND_WRITTEN(continent_construct);
 CIV3_HAND_WRITTEN(continent_reset);
 CIV3_HAND_WRITTEN(continent_read);

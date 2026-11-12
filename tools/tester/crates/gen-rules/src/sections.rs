@@ -105,6 +105,22 @@ fn build_format(name: &str) -> Vec<Item> {
         "map" => f.push(Bytes(0x10)),
         // A landmass (CONT): land or water, and its tiles (continent_read).
         "continent" => f.extend([Dword, Dword]),
+        // A tile (TILE, tile_read_biq): its rivers and territory, resource, art and old flags, its
+        // camp's tribe, city, building and landmass, version, unknown_22 and unknown_24, flags
+        // and unknown_34.
+        "tile" => f.extend([
+            Bytes(1), Bytes(1), Dword, Dword, Dword, Bytes(2), Bytes(2), Bytes(2), Bytes(2), Bytes(1), Bytes(2), Dword,
+            Bytes(12), Dword,
+        ]),
+        // The world's settings and size (WCHR, world_characteristics_read): 13 dwords.
+        "world_characteristics" => repeat(13, &mut f),
+        // The map's fields (WMAP, world_map_read): the resources' counts, its fields from
+        // largest_sea to the width, the start locations, the seed and the wrap flags.
+        "world_map" => {
+            f.extend([Count('g'), Array('g', 4)]);
+            repeat(7, &mut f);
+            f.extend([Bytes(0x80), Dword, Dword]);
+        }
         "game" => {
             f.extend([Dword, Dword, Count('c'), Array('c', 4)]);
             repeat(12, &mut f);
@@ -119,9 +135,10 @@ fn build_format(name: &str) -> Vec<Item> {
     f
 }
 
-const FORMAT_NAMES: [&str; 17] = [
+const FORMAT_NAMES: [&str; 20] = [
     "culture", "difficulty", "era", "espionage", "experience", "worker_job", "world_size", "leader", "city", "colony",
-    "start_location", "unit", "rules", "version", "map", "game", "continent",
+    "start_location", "unit", "rules", "version", "map", "game", "continent", "tile", "world_characteristics",
+    "world_map",
 ];
 
 /// FORMATS' entry of the record.
@@ -152,6 +169,9 @@ fn tag_of(name: &str) -> &'static str {
         "version" => "VER#",
         "map" => "TILE",
         "continent" => "CONT",
+        "tile" => "TILE",
+        "world_characteristics" => "WCHR",
+        "world_map" => "WMAP",
         _ => panic!("no section of {name}"),
     }
 }
@@ -797,6 +817,12 @@ fn record_file(rng: &mut Random, name: &str, edge: Option<usize>, small: bool) -
                 held = at;
             }
             at += field.len();
+        }
+        // Nor before WMAP's count, its first field: its reader then keeps what its frame's dword
+        // holds (the map's address) as the count and allocates for it unchecked, which no file
+        // whole to its count makes it do (world_map_read, civ3/game/biq/map_records.cpp).
+        if name == "world_map" && held < 4 {
+            held = 4.min(full.len());
         }
         have = held;
     } else {

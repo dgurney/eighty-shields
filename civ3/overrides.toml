@@ -15799,17 +15799,25 @@ level = "native"
 # landmasses, which have tests of their own on the maps of
 # tools/tester/crates/gen-maps/src/map_slots.rs.
 
+# The readers of the map's records (civ3/game/biq/map_records.cpp), as
+# continent_read's test: a file of one record of each format.
 [world_characteristics_read]
 address = 0x005eb1e0
-recompiled = true
+args = ["ecx=pointer:0x34", "section-file:world_characteristics"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "native"
 
 [world_map_reset]
 address = 0x005f3a30
-recompiled = true
+args = ["ecx=pointer:0x1f4"]
+returns = "none"
+level = "native"
 
 [world_map_read]
 address = 0x005f41b0
-recompiled = true
+args = ["ecx=map-tiles", "section-file:world_map"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "native"
 
 [map_allocate_tiles]
 address = 0x005f3cc0
@@ -15819,7 +15827,9 @@ level = "native"
 
 [tile_read_biq]
 address = 0x005ea1f0
-recompiled = true
+args = ["ecx=tile:thiscall1@0x12c,thiscall1@0x14", "section-file:tile", "one-of:0,1", "bool"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "native"
 
 [continent_construct]
 address = 0x005e0e90

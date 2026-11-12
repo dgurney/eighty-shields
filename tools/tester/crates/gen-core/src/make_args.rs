@@ -724,6 +724,11 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
                 if k.base == "write-stream" {
                     ctx.allocations_hold = true;
                 }
+                // WMAP's reader allocates the map's resources' counts for the count it reads,
+                // unchecked (world_map_read, civ3/game/biq/map_records.cpp).
+                if k.base == "section-file" && k.text == "section-file:world_map" {
+                    ctx.allocations_hold = true;
+                }
                 let w = world_.as_mut().unwrap_or_else(|| panic!("a {} argument needs the stdio world", k.base));
                 vals[j] = objects::world_value(rng, lay, st, w, k.base, edge.then(|| (index % turns) as usize))?;
             }

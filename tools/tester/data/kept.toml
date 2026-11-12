@@ -3264,6 +3264,7 @@ tile_is_water = { frame = [], registers = [] }
 tile_mining_bonus = { frame = [], registers = [] }
 tile_movement_cost = { frame = [], registers = [] }
 tile_read = { frame = [], registers = [] }
+tile_read_biq = { frame = [], registers = [] }
 tile_record_size = { frame = [], registers = [] }
 tile_remove_improvement = { frame = [], registers = [] }
 tile_remove_river = { frame = [], registers = [] }
@@ -3840,8 +3841,11 @@ wonders_screen_scrolled = { frame = [], registers = [] }
 wonders_screen_wheel = { frame = [], registers = [] }
 worked_elsewhere_sprite_destroy = { frame = [], registers = [] }
 worked_elsewhere_sprite_initialize = { frame = [], registers = [] }
+world_characteristics_read = { frame = [], registers = [] }
 world_characteristics_write = { frame = [], registers = [] }
 world_climate = { frame = [], registers = [] }
+world_map_read = { frame = [], registers = [] }
+world_map_reset = { frame = [], registers = [] }
 world_map_write = { frame = [], registers = [] }
 world_mark_culture_leaders = { frame = [], registers = [] }
 world_plague = { frame = [], registers = [] }
