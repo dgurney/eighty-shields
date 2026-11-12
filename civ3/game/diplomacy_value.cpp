@@ -45,7 +45,6 @@ CIV3_RECOMPILED(resource_is_strategic);
 CIV3_RECOMPILED(resource_is_luxury);
 CIV3_HAND_WRITTEN(city_count_citizens_of_race);
 CIV3_HAND_WRITTEN(city_count_improvements_with_flag);
-CIV3_RECOMPILED(player_ai_adjust_value);
 CIV3_RECOMPILED(player_ai_map_value);
 CIV3_RECOMPILED(player_ai_tech_value);
 
@@ -761,10 +760,9 @@ int32_t consider_trade(Cpu& c, Player p, gaddr<TripleList> theirs, gaddr<TripleL
 		given = plus(given, v);
 	}
 	if (!peace) {
-		given = static_cast<int32_t>(call_method(c, civ3_player_ai_adjust_value, p.addr,
-		                                         {u32(q), u32(given), random_adjust, by_attitude_flag}));
-		given_lasting = static_cast<int32_t>(call_method(c, civ3_player_ai_adjust_value, p.addr,
-		                                                 {u32(q), u32(given_lasting), random_adjust, by_attitude_flag}));
+		const bool haggle = (random_adjust & 0xFF) != 0, by_attitude = (by_attitude_flag & 0xFF) != 0;
+		given = direct<ai_adjust_value>(c, p, q, given, haggle, by_attitude);
+		given_lasting = direct<ai_adjust_value>(c, p, q, given_lasting, haggle, by_attitude);
 	}
 	int32_t answer = answer_refused;
 	int32_t wanted = given;

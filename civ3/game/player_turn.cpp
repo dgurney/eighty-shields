@@ -34,7 +34,6 @@ CIV3_HAND_WRITTEN(rand);
 CIV3_RECOMPILED(find_nearest_city);
 CIV3_HAND_WRITTEN(unit_has_military_ability);
 CIV3_HAND_WRITTEN(diplomacy_form_do_diplomacy);
-CIV3_RECOMPILED(player_ai_offer_peace);
 CIV3_HAND_WRITTEN(player_ai_offer_pact);
 CIV3_HAND_WRITTEN(player_ai_offer_alliance);
 CIV3_HAND_WRITTEN(player_ai_offer_embargo);
@@ -478,7 +477,7 @@ void ai_begin_turn(Cpu& c, Player p, uint32_t depth, const TripleList& deal_a, c
 		const auto made = [&](uint32_t r) { return static_cast<uint8_t>(r) != 0; };
 		const auto not_multiplayer = [&] { return static_cast<uint32_t>(!multiplayer()); };
 		if (p.at_war()[u32(q)]) {
-			if (made(method_at(c, depth, civ3_player_ai_offer_peace, p.addr, {b, a, u32(q), not_multiplayer()})))
+			if (direct_at<ai_offer_peace>(c, depth, p, TripleList(c.mem, b), TripleList(c.mem, a), q, not_multiplayer() != 0))
 				offer(offer_peace, 0, 0);
 			continue;
 		}

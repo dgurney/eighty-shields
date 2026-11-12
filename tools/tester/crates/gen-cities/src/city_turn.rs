@@ -1793,6 +1793,20 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
                 None => cx.rng.randrange_to(n),
             })
         }
+        "phase-deal-sum" => {
+            // A deal's sum or limit of value, a local of the AI's makeweights whose address player_ai_add_gold gets
+            // (player_ai_make_up_deal's and player_ai_offer_peace's): a value of items, mostly a few hundred,
+            // now and then none or one past a ten.
+            let e = edge.unwrap_or_else(|| pick(cx.rng, &[1.0, 1.0, 6.0]));
+            let v = match e {
+                0 => cx.rng.choice(&[0, 1, 20, 21, 25, 26, 31]),
+                1 => cx.rng.randrange(-50, 50),
+                _ => cx.rng.randrange_to(3000),
+            };
+            let a = cx.lay.place(cx.rng, 4, 0)?;
+            cx.st.write32(a, v & M32);
+            int(a)
+        }
         "phase-other" => phase_other(cx, edge),
         "end-labels" | "turn-labels" => {
             phase_id(cx.ctx, base);
@@ -2540,6 +2554,7 @@ pub fn module() -> Module {
             phase("phase-valuer", PHASE_EDGES),
             plain("trade-list", TRADE_EDGES),
             plain("phase-good", 2),
+            plain("phase-deal-sum", 3),
             plain("phase-city-id", 2),
             plain("phase-unit-id", 2),
             plain("phase-building", 2),

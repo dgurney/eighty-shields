@@ -17,8 +17,6 @@
 #include "civ3/override.h"
 #include "civ3/ui/diplomacy_form.h"
 
-CIV3_RECOMPILED(player_ai_adjust_value);
-CIV3_RECOMPILED(player_ai_add_gold);
 CIV3_RECOMPILED(triple_list_prepend);
 
 namespace {
@@ -70,10 +68,10 @@ void prepend(Cpu& c, const TripleList& l, int32_t kind, int32_t sub, int32_t amo
 	civ3::call_method(c, civ3_triple_list_prepend, l.addr, {u32(kind), u32(sub), u32(amount)});
 }
 
-// What the AI makes of the other's value of a deal (#334's
-// player_ai_adjust_value), with the offer's two flags.
+// What the AI makes of the other's value of a deal (players::ai_adjust_value),
+// with the offer's two flags, their low bytes.
 int32_t adjusted(Cpu& c, const Player& p, int32_t q, int32_t value, uint32_t flag, uint32_t one) {
-	return static_cast<int32_t>(civ3::call_method(c, civ3_player_ai_adjust_value, p.addr, {u32(q), u32(value), flag, one}));
+	return civ3::direct<civ3::players::ai_adjust_value>(c, p, q, value, (flag & 0xFF) != 0, (one & 0xFF) != 0);
 }
 
 // The third player p is at war with whom q is not, in contact with q, for a
@@ -124,7 +122,7 @@ bool ai_offer_pact(rc::Cpu& c, Player p, TripleList theirs, TripleList ours, int
 	const int32_t wanted = adjusted(c, p, q, value, flag, one);
 	rc::wr32(c.mem, need, u32(wanted));
 	rc::wr32(c.mem, gold, 0);
-	call_method(c, civ3_player_ai_add_gold, p.addr, {u32(q), gold, have, need, 1, 1});
+	direct<ai_add_gold>(c, p, q, civ3::gaddr<int32_t>(gold), civ3::gaddr<int32_t>(have), civ3::gaddr<int32_t>(need), true, true);
 	if (static_cast<int32_t>(rc::rd32(c.mem, have)) < wanted) return false;
 	if (!theirs.addr || !ours.addr) return true;
 	empty(c, theirs);

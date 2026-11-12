@@ -741,6 +741,15 @@ int32_t luxury_value(rc::Cpu& c, Player p, int32_t good, bool offered, bool rece
 int32_t city_value(rc::Cpu& c, Player p, int32_t id);
 int32_t unit_value(rc::Cpu& c, Player p, int32_t id);
 void tech_to_make_up(rc::Cpu& c, Player p, int32_t q, gaddr<int32_t> tech, gaddr<int32_t> have, gaddr<int32_t> want, bool over);
+// The AI's offers (civ3/game/ai_diplomacy.cpp): a value marked up by
+// haggling and its attitude toward other; the gold other adds to `have`
+// toward `need`, at once or a turn, into `gold`; and its offer of peace to q,
+// into the deal's lists, where what it asks is no more than q would give
+// (by `insist`, at least as much): whether it offers it.
+int32_t ai_adjust_value(rc::Cpu& c, Player p, int32_t other, int32_t value, bool haggle, bool by_attitude);
+void ai_add_gold(rc::Cpu& c, Player p, int32_t other, gaddr<int32_t> gold, gaddr<int32_t> have, gaddr<int32_t> need, bool round,
+                 bool a_turn);
+bool ai_offer_peace(rc::Cpu& c, Player p, TripleList ask, TripleList give, int32_t q, bool insist);
 int32_t third_of_relation_1(rc::Cpu& c, Player p, int32_t other);
 int32_t third_of_relation_2(rc::Cpu& c, Player p, int32_t other);
 int32_t third_of_relation_3(rc::Cpu& c, Player p, int32_t other);
@@ -1145,6 +1154,9 @@ CIV3_NATIVE(thiscall, civ3::players::pact_count, player_pact_count);
 CIV3_NATIVE(thiscall, civ3::players::alliances_with_count, player_alliances_with_count);
 CIV3_NATIVE(thiscall, civ3::players::allies_against_count, player_allies_against_count);
 CIV3_NATIVE(thiscall, civ3::players::peace_value, player_peace_value);
+CIV3_NATIVE(thiscall, civ3::players::ai_adjust_value, player_ai_adjust_value);
+CIV3_NATIVE(thiscall, civ3::players::ai_add_gold, player_ai_add_gold);
+CIV3_NATIVE(thiscall, civ3::players::ai_offer_peace, player_ai_offer_peace);
 CIV3_NATIVE(thiscall, civ3::players::pact_value, player_pact_value);
 CIV3_NATIVE(thiscall, civ3::players::passage_value, player_passage_value);
 CIV3_NATIVE(thiscall, civ3::players::alliance_value, player_alliance_value);

@@ -1817,6 +1817,8 @@ player_add_unit_strategies = { frame = [], registers = [] }
 player_advance_era = { frame = [], registers = [] }
 player_advance_research = { frame = [], registers = [] }
 player_after_new_tech = { frame = [], registers = [] }
+player_ai_add_gold = { frame = [], registers = [] }
+player_ai_adjust_value = { frame = [], registers = [] }
 player_ai_choose_war = { frame = [], registers = [] }
 player_ai_crowded_by = { frame = [], registers = [] }
 player_ai_demand_tribute = { frame = [], registers = [] }
@@ -1827,6 +1829,7 @@ player_ai_map_value = { frame = [], registers = [] }
 player_ai_offer_alliance = { frame = [], registers = [] }
 player_ai_offer_embargo = { frame = [], registers = [] }
 player_ai_offer_pact = { frame = [], registers = [] }
+player_ai_offer_peace = { frame = [], registers = [] }
 player_ai_peace_terms = { frame = [], registers = [] }
 player_ai_propaganda_target = { frame = [], registers = [] }
 player_ai_propose = { frame = [], registers = [] }

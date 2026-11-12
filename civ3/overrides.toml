@@ -11383,7 +11383,9 @@ level = "native"
 
 [player_ai_adjust_value]
 address = 0x00438470
-recompiled = true
+args = ["ecx=phase-trader", "phase-rival", "one-of:0,1,7,100,999", "bool", "bool"]
+globals = { map = "map-world", multiplayer_state = "enum:7" }
+level = "native"
 
 
 
@@ -11721,7 +11723,11 @@ level = "native"
 # the person, on the person's player.
 [player_ai_offer_peace]
 address = 0x0043d160
-recompiled = true
+args = ["ecx=phase-trader", "deal-list", "deal-list", "phase-rival", "bool"]
+globals = { map = "map-world", multiplayer_state = "enum:7" }
+returns = "al"
+level = "native"
+states = 2048
 
 [player_ai_offer_pact]
 address = 0x0043d8c0
@@ -17126,7 +17132,10 @@ level = "native"
 
 [player_ai_add_gold]
 address = 0x0043a5d0
-recompiled = true
+args = ["ecx=phase-trader", "phase-rival", "pointer:4:whole", "phase-deal-sum", "phase-deal-sum", "bool", "bool"]
+globals = { map = "map-world", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
 
 # Espionage (civ3/game/espionage_missions.cpp, #209): a
 # mission's cost, level of cost and safety, record and payment, the nine

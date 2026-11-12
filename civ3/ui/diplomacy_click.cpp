@@ -35,7 +35,6 @@ CIV3_RECOMPILED(game_popup_destruct);
 CIV3_RECOMPILED(player_has_treaty);
 CIV3_HAND_WRITTEN(player_total_income);
 CIV3_RECOMPILED(player_in_game);
-CIV3_RECOMPILED(player_ai_offer_peace);
 CIV3_RECOMPILED(triple_list_count);
 CIV3_RECOMPILED(advisor_say);
 CIV3_RECOMPILED(diplomacy_form_print_any_message);
@@ -527,8 +526,7 @@ struct Click {
 		noise(1);
 		const bool yields =
 		    direct_at<players::crowded_by>(c, depth, theirs(), me()) &&
-		    static_cast<uint8_t>(method_at(c, depth, civ3_player_ai_offer_peace, mine().addr,
-		                                   {their_offers().addr, our_offers().addr, u32(other()), 0})) != 0;
+		    direct_at<players::ai_offer_peace>(c, depth, mine(), their_offers(), our_offers(), other(), false);
 		if (yields) {
 			self.mode() = 3;
 			self.their_proposal() = 1;

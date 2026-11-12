@@ -19,7 +19,6 @@ CIV3_RECOMPILED(font_get);
 CIV3_RECOMPILED(surface_set_font);
 CIV3_RECOMPILED(surface_wrap_line);
 CIV3_RECOMPILED(diplomacy_form_print_any_message);
-CIV3_RECOMPILED(player_ai_offer_peace);
 CIV3_HAND_WRITTEN(player_civ_noun);
 CIV3_HAND_WRITTEN(player_trade_route_to);
 CIV3_RECOMPILED(text_param_string);
@@ -117,7 +116,7 @@ void diplomacy_form_ask_peace(rc::Cpu& c, DiplomacyForm self) {
 		direct_at<diplomacy_form_reset_our_message_choices>(c, depth, self);
 		direct_at<leader_art_mood_up>(c, depth, self.leader());
 	};
-	if (static_cast<uint8_t>(method_at(c, depth, civ3_player_ai_offer_peace, them().addr, {ours(self).addr, theirs(self).addr, u32(me(c)), 1}))) {
+	if (direct_at<players::ai_offer_peace>(c, depth, them(), ours(self), theirs(self), me(c), true)) {
 		if (self.mode() != 2) self.mode() = 3;
 		self.their_proposal() = 1;
 		self.messages_said() = self.messages_said() + 1;
