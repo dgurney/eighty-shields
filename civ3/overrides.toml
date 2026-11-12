@@ -6373,10 +6373,13 @@ globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-
 returns = "none"
 level = "native"
 
-# The same with a range around a tile (mode, range, x, y) [guess].
+# The same with a range around a tile (mode, range, x, y): its one caller,
+# main_screen_issue_command, passes the airdrop's mode 4 with the type's
+# operational range and the bombardment's 6 with its bombard range, both
+# 0 to 362 by the PRTO reader's clamps (unit_type_read).
 [main_screen_set_mode_range]
 address = 0x004d8690
-args = ["ecx=main-screen-keys", "only-of:4,6", "span:0,20", "command-x", "command-y"]
+args = ["ecx=main-screen-keys", "only-of:4,6", "span:0,362", "command-x", "command-y"]
 globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6", cursor_hot_x = "cursor-hot-spots" }
 returns = "none"
 level = "native"
@@ -16100,12 +16103,12 @@ globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enu
 returns = "none"
 level = "native"
 
-# The map centred on a pixel: main_screen_center_on's, a tile's place less
-# half the map's part of the screen (a map 362 tiles wide reaches 23200),
-# its third and last arguments 0 or 1.
+# The map centred on a pixel: main_screen_center_on's, a tile's place (up to
+# 362 tiles, the setup's clamp, by 64 pixels; half that down) less half the
+# map's part of the screen; its third and last arguments 0 or 1.
 [main_screen_center_on_tile]
 address = 0x004df700
-args = ["ecx=main-screen", "span:-640,10300", "span:-400,5200", "one-of:0,1", "one-of:0,1"]
+args = ["ecx=main-screen", "span:-640,23200", "span:-512,11600", "one-of:0,1", "one-of:0,1"]
 globals = { map = "map", map_zoomed = "map-view", city_form_open = "only-of:0,1", map_screen_rect = "only-of:0", "map_screen_rect+4" = "one-of:0,0x24", "map_screen_rect+8" = "one-of:1024,1280", "map_screen_rect+0xc" = "one-of:768,0x2a0,1024" }
 returns = "none"
 level = "native"
