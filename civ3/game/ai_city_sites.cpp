@@ -69,7 +69,7 @@ constexpr uint32_t feature_city_area = 1u << 17;
 // What the site's own features, its sea and its fresh water add.
 constexpr int32_t site_chokepoint = 4, site_sea = 8, site_fresh_water = 4;
 // The value every site starts from, and the distance from the nearest city
-// it likes (find_nearest_city's, unknown_009e5ce4).
+// it likes (find_nearest_city's, nearest_city_distance).
 constexpr int32_t site_base = 1000000, best_distance = 5;
 // A sea of more than 20 tiles is no lake.
 constexpr int32_t lake_most = 20;
@@ -266,7 +266,7 @@ int32_t city_site_value(Cpu& c, Game, int32_t x, int32_t y, int32_t player, bool
 	v = plus(plus(plus(plus(v, fresh_water), rivers), sea), chokepoint);
 	if (const uint32_t nearest = call_at(c, depth, civ3_find_nearest_city, {u32(x), u32(y), ~0u, ~0u, ~0u, ~0u, 0})) {
 		if (player != -1 && Field<uint8_t>(c.mem, nearest + 0x28) != u32(player)) v = minus(v, 4);
-		const int32_t off = minus(Field<int32_t>(c.mem, globals::unknown_009e5ce4), best_distance);
+		const int32_t off = minus(Field<int32_t>(c.mem, globals::nearest_city_distance), best_distance);
 		v = plus(v, times(off < 0 ? -off : off, -8));
 	}
 	if (fussy) {

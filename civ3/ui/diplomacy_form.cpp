@@ -85,7 +85,7 @@ CIV3_RECOMPILED(close_popups);
 CIV3_HAND_WRITTEN(rand);
 CIV3_HAND_WRITTEN(player_leader_name);
 CIV3_HAND_WRITTEN(player_civ_adjective);
-CIV3_RECOMPILED(player_best_unit);
+CIV3_HAND_WRITTEN(player_best_unit);
 CIV3_RECOMPILED(diplomacy_form_param_offers);
 CIV3_HAND_WRITTEN(player_mood_toward);
 CIV3_HAND_WRITTEN(text_open);

@@ -30,7 +30,7 @@ CIV3_RECOMPILED(city_citizens_in_state);
 CIV3_RECOMPILED(city_reaches_capital);
 CIV3_RECOMPILED(best_specialist);
 CIV3_RECOMPILED(city_specialists_of);
-CIV3_RECOMPILED(player_strategy_units_on);
+CIV3_HAND_WRITTEN(player_strategy_units_on);
 CIV3_HAND_WRITTEN(player_unit_cost);
 
 namespace {

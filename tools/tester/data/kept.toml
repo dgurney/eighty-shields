@@ -1217,7 +1217,7 @@ game_start_players = { frame = [], registers = [] }
 game_turn_score = { frame = [], registers = [] }
 game_united_nations_vote = { frame = [], registers = [] }
 game_update_score_averages = { frame = [], registers = [] }
-game_wonder_city = { frame = [], registers = ["edx[16:31]"] }
+game_wonder_city = { frame = [], registers = [] }
 game_write = { frame = [], registers = [] }
 gamespy_connecting_answer = { frame = [], registers = [] }
 gamespy_connecting_base_delete = { frame = [], registers = [] }
@@ -1710,6 +1710,7 @@ player_ai_government_value = { frame = [], registers = [] }
 player_ai_make_up_deal = { frame = [], registers = [] }
 player_ai_map_value = { frame = [], registers = [] }
 player_ai_peace_terms = { frame = [], registers = [] }
+player_ai_propaganda_target = { frame = [], registers = [] }
 player_ai_propose_communications = { frame = [], registers = [] }
 player_ai_propose_loan = { frame = [], registers = [] }
 player_ai_propose_luxury = { frame = [], registers = [] }
@@ -1720,6 +1721,7 @@ player_ai_propose_tech = { frame = [], registers = [] }
 player_ai_propose_trade = { frame = [], registers = [] }
 player_ai_raiders_in_range = { frame = [], registers = [] }
 player_ai_rivals_navy = { frame = [], registers = [] }
+player_ai_sabotage_target = { frame = [], registers = [] }
 player_ai_tech_value = { frame = [], registers = [] }
 player_ai_threaten_intruder = { frame = [], registers = [] }
 player_ai_units_of_strategy_on = { frame = [], registers = [] }
@@ -1737,6 +1739,8 @@ player_base_construct = { frame = [], registers = [] }
 player_begin_turn = { frame = [], registers = [] }
 player_begin_unit_turns = { frame = [], registers = [] }
 player_best_government = { frame = [], registers = [] }
+player_best_tech_from = { frame = [], registers = [] }
+player_best_unit = { frame = [], registers = [] }
 player_building_wonder = { frame = [], registers = [] }
 player_can_build_improvement = { frame = [], registers = [] }
 player_can_build_unit = { frame = [], registers = [] }
@@ -1766,7 +1770,9 @@ player_choose_research = { frame = [], registers = [] }
 player_cities_corruption = { frame = [], registers = ["ecx"] }
 player_cities_gold = { frame = [], registers = [] }
 player_cities_luxury_upkeep = { frame = [], registers = [] }
+player_cities_method_4c = { frame = [], registers = [] }
 player_cities_science = { frame = [], registers = ["ecx"] }
+player_city_for_message = { frame = [], registers = [] }
 player_city_value = { frame = [], registers = [] }
 player_civ_adjective = { frame = [], registers = [] }
 player_civ_color = { frame = [], registers = [] }
@@ -1813,6 +1819,9 @@ player_has_resources_for_job = { frame = [], registers = [] }
 player_has_tech = { frame = [], registers = [] }
 player_has_wonder = { frame = [], registers = [] }
 player_has_wonder_doubling_happiness_of = { frame = [], registers = [] }
+player_hash_allocate = { frame = [], registers = [] }
+player_hash_grow = { frame = [], registers = [] }
+player_hash_shrink = { frame = [], registers = [] }
 player_hold_meeting = { frame = [], registers = [] }
 player_hotseat_accepted = { frame = [], registers = [] }
 player_hotseat_offer = { frame = [], registers = [] }
@@ -1827,6 +1836,7 @@ player_improvement_cost = { frame = [], registers = [] }
 player_improvement_is_plain = { frame = [], registers = [] }
 player_improvements_maintenance = { frame = [], registers = [] }
 player_in_science_age = { frame = [], registers = [] }
+player_is_enemy_unit = { frame = [], registers = [] }
 player_knows_building_with_flags = { frame = [], registers = [] }
 player_knows_tech_with_flags = { frame = [], registers = [] }
 player_landmass_has_site = { frame = [], registers = [] }
@@ -1858,6 +1868,7 @@ player_place_camp_units = { frame = [], registers = [] }
 player_propose_treaties = { frame = [], registers = [] }
 player_raze_captured_city = { frame = [], registers = [] }
 player_read = { frame = [], registers = [] }
+player_recompute_auto_improvements = { frame = [], registers = [] }
 player_recompute_economy = { frame = [], registers = [] }
 player_recompute_gains = { frame = [], registers = [] }
 player_recompute_maintenance = { frame = [], registers = [] }
@@ -1875,7 +1886,9 @@ player_route_workers_to = { frame = [], registers = [] }
 player_route_workers_to_city_on = { frame = [], registers = [] }
 player_sees_tile = { frame = [], registers = [] }
 player_sell_improvement = { frame = [], registers = [] }
+player_set_capital = { frame = [], registers = [] }
 player_set_government = { frame = [], registers = [] }
+player_set_research = { frame = [], registers = [] }
 player_set_science_age = { frame = [], registers = [] }
 player_set_treasury = { frame = [], registers = [] }
 player_setup_load_art = { frame = [], registers = [] }
@@ -1888,10 +1901,12 @@ player_start = { frame = [], registers = [] }
 player_start_golden_age = { frame = [], registers = [] }
 player_start_revolution = { frame = [], registers = [] }
 player_strategic_value = { frame = [], registers = [] }
+player_strategy_units_on = { frame = [], registers = [] }
 player_suggest_research = { frame = [], registers = [] }
 player_take_goody_hut = { frame = [], registers = [] }
 player_tech_cost = { frame = [], registers = [] }
 player_tech_depth = { frame = [], registers = [] }
+player_tech_reachable = { frame = [], registers = [] }
 player_tech_to_make_up = { frame = [], registers = [] }
 player_text_color = { frame = [], registers = [] }
 player_third_of_relation_1 = { frame = [], registers = [] }
@@ -3077,6 +3092,7 @@ unit_found_city = { frame = [], registers = [] }
 unit_has_ability = { frame = [], registers = [] }
 unit_has_enough_escorts = { frame = [], registers = [] }
 unit_has_escorters = { frame = [], registers = [] }
+unit_has_military_ability = { frame = [], registers = [] }
 unit_heal = { frame = [], registers = [] }
 unit_holders_at = { frame = [], registers = [] }
 unit_hurry_production = { frame = [], registers = [] }

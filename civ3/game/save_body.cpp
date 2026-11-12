@@ -71,7 +71,7 @@ CIV3_RECOMPILED(main_menu_reset_resources);
 CIV3_RECOMPILED(main_menu_reset_window_b);
 CIV3_RECOMPILED(main_menu_reset_foreign_advice);
 CIV3_RECOMPILED(main_menu_reset_culture);
-CIV3_RECOMPILED(player_recompute_auto_improvements);
+CIV3_HAND_WRITTEN(player_recompute_auto_improvements);
 CIV3_RECOMPILED(trade_net_recompute_player_connections);
 CIV3_RECOMPILED(trade_net_recompute_resources);
 

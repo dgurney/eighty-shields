@@ -156,7 +156,7 @@ pub const PLAYER_1618: i64 = 0x1618;
 pub const PLAYER_1A0: i64 = 0x1A0;
 pub const PLAYER_RANK: i64 = 0x24;
 pub const PLAYER_CAPITAL: i64 = 0x2C;
-pub const NEAREST_DISTANCE: &str = "unknown_009e5ce4";
+pub const NEAREST_DISTANCE: &str = "nearest_city_distance";
 // RULE's array of the spaceship's parts needed of each kind (biq/game_rules.h).
 pub const SCENARIO_SPACESHIP_PARTS: i64 = 0x3CDC + 0x68;
 // A victory location (tile.h's MapBuilding): its size, id, place and holder (a dword the score's averages

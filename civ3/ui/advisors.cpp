@@ -34,7 +34,7 @@ CIV3_RECOMPILED(player_leader_possessive);
 CIV3_RECOMPILED(player_third_of_relation_1);
 CIV3_HAND_WRITTEN(player_trade_route_to);
 CIV3_HAND_WRITTEN(player_can_import_from);
-CIV3_RECOMPILED(player_best_unit);
+CIV3_HAND_WRITTEN(player_best_unit);
 CIV3_RECOMPILED(culture_compare_text);
 CIV3_RECOMPILED(trade_net_resource_amount);
 CIV3_RECOMPILED(text_param_int);

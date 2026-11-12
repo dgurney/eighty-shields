@@ -62,7 +62,7 @@ CIV3_HAND_WRITTEN(clamp_int);
 CIV3_RECOMPILED(map_sea_direction);
 CIV3_RECOMPILED(map_distance_sum);
 CIV3_HAND_WRITTEN(unit_capacity);
-CIV3_RECOMPILED(player_strategy_units_on);
+CIV3_HAND_WRITTEN(player_strategy_units_on);
 
 namespace {
 

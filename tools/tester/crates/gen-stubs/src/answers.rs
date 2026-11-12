@@ -613,6 +613,7 @@ fn callback_returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("advisor_kind", span(0, 6, "one of the six advisors, or 6 for none (advisors.h)"));
     d.insert("advisor_own_kind", span(0, 6, "one of the six advisors, or 6 for none (advisors.h)"));
     d.insert("advisor_screen_key", span(0, 1, "whether the screen took the key, 0 or 1 (0x004fd2d0, 0x005a2a30)"));
+    d.insert("hash_too_full", boolean("whether a PlayerHash's keys fill more than half its buckets (0x0056bb50)"));
     d.insert("tile_bool1", boolean("a tile's test of a player's (map.h's Tile slots)"));
     d.insert("tile_bool0", span(0, 1, "a tile's test, 0 or 1 (map.h's Tile slots)"));
     d.insert("tile_overlays_any", span(-(1 << 0x1f), MOST,

@@ -208,6 +208,10 @@ fn callbacks_2(t: &mut Tables) {
     // worlds (city_queries.rs).
     t.callback("hash_key_index", g(1, l(&["mov eax, dword ptr [esp+4]", "and eax, dword ptr [ecx+0x10]",
         "ret 4"])).this());
+    // And its too_full(), as the game's (0x0056bb50): its keys fill more than
+    // half its buckets.
+    t.callback("hash_too_full", g(0, l(&["push edx", "mov eax, dword ptr [ecx+8]", "add eax, eax", "xor edx, edx",
+        "cmp eax, dword ptr [ecx+12]", "setg dl", "mov eax, edx", "pop edx", "ret"])).this());
     // A DataIO's record methods as a record of its size would have them: the
     // size plus 8, its record's bytes, from size() and write(bytes) or
     // read(bytes); 0 for a size of -8, a failure (players.rs).

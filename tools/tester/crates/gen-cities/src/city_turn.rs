@@ -105,12 +105,19 @@ pub const TYPE_SHIELD_COST: i64 = 0x54;
 pub const TYPE_REQUIRED_TECH: i64 = 0x74;
 pub const TYPE_AVAILABLE_TO: i64 = 0x90;
 pub const TYPE_BASE_TYPE: i64 = 0xA0;
+pub const TYPE_MOVEMENT: i64 = 0x70;
 pub const RULES_CITIES_PER_ARMY: i64 = 0x3CDC + 0x78;
 pub const RULES_BATTLE_UNIT: i64 = 0x3CDC + 0xA8;
 pub const PLAYER_FLAGS: i64 = 0x40;
 pub const PLAYER_ARMIES: i64 = 0x188;
 pub const CITY_QUEUE_COUNT: i64 = 0x1F8;
 pub const CITY_QUEUE: i64 = 0x1FC;
+pub const PLAYER_HASH_AT: i64 = 0x20D0;
+pub const PLAYER_EMBASSY_AT: i64 = 0xD50;
+pub const PLAYER_SPY_AT: i64 = 0xD70;
+pub const HASH_COPIED: [&str; 5] =
+    ["player_hash_allocate", "player_hash_grow", "player_hash_shrink", "player_hash_too_full", "player_hash_key_index"];
+pub const HASH_SLOTS: [i64; 5] = [0x04, 0x08, 0x0C, 0x10, 0x18];
 // The game's human players and difficulty (game.h).
 pub const GAME_HUMANS: i64 = 0x64;
 pub const GAME_DIFFICULTY: i64 = 0x2C;
@@ -233,6 +240,10 @@ pub const FIRST: &[&str] = &[
     "turn-city-unit",
     "turn-player",
     "phase-player",
+    "phase-builder",
+    "phase-cities-4c",
+    "phase-auto",
+    "phase-unit",
     "phase-id",
     "phase-main-screen",
     "phase-retire-screen",
@@ -1019,6 +1030,16 @@ fn capitals(cx: &mut Cx) {
     }
 }
 
+/// A PlayerHash's vtable of the game's methods (HASH_COPIED, at HASH_SLOTS), which the tests that have
+/// one copy: a new one's allocation, its growth and shrinking, its fullness and a key's first bucket.
+fn hash_vtable(cx: &mut Cx) -> R<i64> {
+    let mut words = vec![0i64; 7];
+    for (slot, name) in HASH_SLOTS.iter().zip(HASH_COPIED) {
+        words[(*slot / 4) as usize] = cx.guests[&format!("copy:{name}")].entry();
+    }
+    place(cx, &le_words(words))
+}
+
 /// What a player's rules of building read beyond a phase's world (player_builds.cpp), once: the PRTO
 /// records' costs, civilizations that may build them, techs and base types (a strategy of another
 /// sometimes, as the scenarios' AI strategies are); the RULE's cities per army and unit of a battle; the
@@ -1039,6 +1060,13 @@ fn builds_world(cx: &mut Cx, id: i64) -> R<()> {
             let civs: i64 = if cx.rng.random() < 0.7 { 0xFFFF_FFFE } else { cx.rng.getrandbits(32) };
             cx.st.write32(at + TYPE_AVAILABLE_TO, civs);
             cx.st.write32(at + TYPE_BASE_TYPE, if cx.rng.random() < 0.8 || i == 0 { M32 } else { cx.rng.randrange_to(i) });
+            // Now and then one of no strength, as the Settlers and the Workers: a best unit's score of none.
+            let none = cx.rng.random() < 0.2;
+            for (off, values) in TYPE_STRENGTHS {
+                let v = if none { 0 } else { cx.rng.choice(values) };
+                cx.st.write32(at + off, v);
+            }
+            cx.st.write32(at + TYPE_MOVEMENT, cx.rng.choice(&[1, 1, 2, 3]));
             // A leader, an army and a unit that needs a wonder (abilities 0x1d, 0x12 and 0x10) now and then.
             let more: i64 = [0x1D, 0x12, 0x10].into_iter().filter(|_| cx.rng.random() < 0.25).map(|b| 1 << b).sum();
             let v = read32(cx.st, at + cq::TYPE_ABILITIES) | more;
@@ -1067,6 +1095,11 @@ fn builds_world(cx: &mut Cx, id: i64) -> R<()> {
     cx.st.write32(player + PLAYER_FLAGS, cx.rng.choice(&[0, 1, 0x100, 0x101]));
     cx.st.write(player + PLAYER_ARMIES, &(cx.rng.choice(&[0, 0, 1, 3]) as u16).to_le_bytes());
     cx.st.write32(player + PLAYER_MOBILIZED, cx.rng.choice(&[0, 0, 1]));
+    // Its embassies and spies with each other player, which its capital's tile is shown to.
+    for off in [PLAYER_EMBASSY_AT, PLAYER_SPY_AT] {
+        let bytes = choice_bytes(cx.rng, 1, &[0, 0, 1], 32);
+        cx.st.write(player + off, &bytes);
+    }
     for city in &q.cities {
         let n = cx.rng.choice(&[0, 0, 1, 2, 3]);
         let mut queue = Vec::new();
@@ -1128,6 +1161,136 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             int(city)
         }
         "phase-player" => int(phase_world(cx, edge)?),
+        "phase-builder" => {
+            let player = phase_world(cx, edge)?;
+            let id = phase_id(cx.ctx, base);
+            builds_world(cx, id)?;
+            int(player)
+        }
+        "phase-cities-4c" => {
+            // The cities' slot 0x4c, which the player's slot 0x48 calls on each of its cities: a method of
+            // theirs, here a callback.
+            let player = phase_world(cx, edge)?;
+            let q = query(cx.ctx).clone();
+            let entry = cx.guests["thiscall0"].entry();
+            for city in &q.cities {
+                let vtable = read32(cx.st, *city);
+                cx.st.write32(vtable + 0x4C, entry);
+            }
+            int(player)
+        }
+        "phase-auto" => {
+            // The player's table of improvements without building them, with the game's methods: none yet,
+            // as before its first key, or of 32 buckets, as real games' tables have. And great wonders of the world's buildings that
+            // give improvements, mostly of the player's cities, so that the keys fill the table now and then.
+            let player = phase_world(cx, edge)?;
+            let q = query(cx.ctx).clone();
+            let id = phase_id(cx.ctx, base);
+            let vtable = hash_vtable(cx)?;
+            let size = cx.rng.choice(&[0, 0x20, 0x20]);
+            let buckets = if size == 0 {
+                0
+            } else {
+                let pairs: Vec<i64> = (0..size).flat_map(|_| [M32, 0]).collect();
+                place(cx, &le_words(pairs))?
+            };
+            let hash = le_words([vtable, buckets, 0, size, (size - 1).max(0x1F)]);
+            cx.st.write(player + PLAYER_HASH_AT, &hash);
+            if let Some(&g) = cx.places.get("players_hash") {
+                cx.st.write(g + cq::PLAYER_SIZE * id, &hash);
+            }
+            let wonders = read32(cx.st, cx.places["game"] + cq::GAME_WONDER_CITIES);
+            let own: Vec<i64> = q.cities.iter().zip(&q.city_owners).filter(|(_, o)| **o == id).map(|(c, _)| read32(cx.st, c + cq::CITY_ID)).collect();
+            for b in 0..q.n {
+                if cx.rng.random() < 0.5 {
+                    continue;
+                }
+                let at = q.buildings_at + cq::BUILDING_SIZE * b;
+                let v = read32(cx.st, at + cq::BUILDING_CHARACTERISTICS) | 4;
+                cx.st.write32(at + cq::BUILDING_CHARACTERISTICS, v);
+                // The gifts as the stock rules' wonders name them (cq::buildings): an improvement of the first
+                // seven in every city, one of a few on the landmass.
+                let every: Vec<i64> = (0..7).filter(|g| *g < q.n).collect();
+                let on: Vec<i64> = [1, 2, 3, 7, 15, 17, 20].into_iter().filter(|g| *g < q.n).collect();
+                let v = if every.is_empty() || cx.rng.random() < 0.2 { M32 } else { cx.rng.choice(&every) };
+                cx.st.write32(at + cq::BUILDING_GAIN_IN_EVERY_CITY, v);
+                let v = if on.is_empty() || cx.rng.random() < 0.4 { M32 } else { cx.rng.choice(&on) };
+                cx.st.write32(at + cq::BUILDING_GAIN_ON_CONTINENT, v);
+                if !own.is_empty() && cx.rng.random() < 0.8 {
+                    let city = cx.rng.choice(&own);
+                    cx.st.write32(wonders + 4 * b, city);
+                }
+            }
+            int(player)
+        }
+        "player-hash" => {
+            // A table of improvements without building them, as a player has (player.h's PlayerHash), with
+            // the game's methods: 32 to 256 buckets, a power of two as the game's growth and shrinking keep
+            // them, its mask one less, and keys in some, as many as its count says, at most half of them
+            // after each key put in. Only an allocation meets one without buckets, as a key's insertion
+            // allocates them first.
+            cx.ctx.allocations_hold = true;
+            let vtable = hash_vtable(cx)?;
+            let size = match edge {
+                Some(0) => 0x20,
+                Some(1) => 0x40,
+                _ => cx.rng.choice(&[0x20, 0x20, 0x40, 0x80, 0x100]),
+            };
+            let allocating = cx.ctx.function == "player_hash_allocate";
+            let none = allocating && (edge == Some(2) || (edge.is_none() && cx.rng.random() < 0.3));
+            let (buckets, used) = if none {
+                (0, 0)
+            } else {
+                let half = size / 2;
+                let used = match edge {
+                    Some(0) => half,
+                    _ => cx.rng.randrange_to(half + 1),
+                };
+                let mut keys = vec![M32; size as usize];
+                for i in cx.rng.sample_indices(size as usize, used as usize) {
+                    keys[i] = cx.rng.randrange_to(0x200);
+                }
+                let mut pairs = Vec::with_capacity(2 * size as usize);
+                for k in keys {
+                    pairs.extend([k, if k == M32 { 0 } else { cx.rng.choice(&[0, 0, 1]) }]);
+                }
+                (place(cx, &le_words(pairs))?, used)
+            };
+            int(place(cx, &le_words([vtable, buckets, used, size, size - 1]))?)
+        }
+        "phase-unit" => {
+            // A unit of the world's list, as the game passes one; first among the arguments, of a reviewer's
+            // world (phase-reviewer) of its own.
+            if cx.ctx.phase_id.is_none() {
+                let player = phase_world(cx, edge)?;
+                diplomacy_world(cx)?;
+                let id = phase_id(cx.ctx, base);
+                dealer_world(cx, id)?;
+                reviewer_block(cx, player)?;
+            }
+            let list = cx.places["unit_list"];
+            let slots = read32(cx.st, list + 4);
+            let last = read32(cx.st, list + 0x10);
+            let mut units = Vec::new();
+            for i in 0..=last {
+                let item = read32(cx.st, slots + 8 * i + 4);
+                if item != 0 {
+                    units.push(item - 0x1C);
+                }
+            }
+            let unit = match edge {
+                Some(e) => units[e % units.len()],
+                None => cx.rng.choice(&units),
+            };
+            // Its type's abilities the queries of a unit's side test now and then: hidden nationality, the
+            // military one and bombard (0x11, 0x10, 3).
+            let types = read32(cx.st, cx.places["scenario_unit_types"]);
+            let at = types + cq::TYPE_SIZE * read32(cx.st, unit + 0x40) + cq::TYPE_ABILITIES;
+            let more: i64 = [0x11, 0x10, 3].into_iter().filter(|_| cx.rng.random() < 0.3).map(|b| 1 << b).sum();
+            let v = read32(cx.st, at) | more;
+            cx.st.write32(at, v);
+            int(unit)
+        }
         "phase-main-screen" => {
             // The main screen, the game's (its global, as the game passes it), of which only its player
             // (+0x4dbc) is read: the world's player or another civilization's on the screen.
@@ -1592,9 +1755,17 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             set_map_word(cx.ctx, MAP_RESOURCE_COUNTS / 4, counts);
             int(if base == "phase-map" { cx.places["map"] } else { phase_id(cx.ctx, base) })
         }
-        "phase-tech" | "phase-tech-known" | "phase-tech-costed" => {
+        "phase-tech" | "phase-tech-known" | "phase-tech-costed" | "phase-prerequisite" => {
             phase_id(cx.ctx, base);
             let n = turn(cx.ctx).techs;
+            if base == "phase-prerequisite" {
+                // A tech's prerequisite: none or one of the world's, as the TECH records name them.
+                let any = cx.rng.randrange_to(n);
+                return int(match edge {
+                    Some(e) => [M32, 0, n - 1][e],
+                    None => [M32, any, any, any][cx.rng.randrange_to(4) as usize],
+                });
+            }
             if base == "phase-tech-known" {
                 // One of the world's techs, for code that never takes none (the AI's value of a tech divides by
                 // the turns to research it, which are none for none).
@@ -1839,6 +2010,7 @@ pub fn module() -> Module {
             phase("phase-id", PHASE_EDGES),
             plain("phase-government", GOVERNMENT_EDGES),
             plain("phase-tech", TECH_EDGES),
+            plain("phase-prerequisite", 3),
             plain("phase-tech-known", 2),
             plain("phase-tech-costed", TECH_EDGES - 1),
             phase("phase-main-screen", PHASE_EDGES),
@@ -1871,6 +2043,11 @@ pub fn module() -> Module {
             plain("phase-unit-id", 2),
             plain("phase-building", 2),
             plain("phase-unit-type", 2),
+            phase("phase-unit", 2),
+            phase("phase-builder", PHASE_EDGES),
+            phase("phase-cities-4c", PHASE_EDGES),
+            phase("phase-auto", PHASE_EDGES),
+            KindDecl::new("player-hash", 3),
             phase("phase-trader", PHASE_EDGES),
             phase("trader-screen", PHASE_EDGES),
             phase("phase-spy", PHASE_EDGES),
@@ -1893,6 +2070,7 @@ pub fn module() -> Module {
         copies: vec![
             CopyRule { slot: "territory", names: &[], bases: &["phase-map", "phase-map-id"] },
             CopyRule { slot: "civ", names: CIV_NAMES, bases: CIV_COPYING },
+            CopyRule { slot: "hash", names: &HASH_COPIED, bases: &["phase-auto", "player-hash"] },
         ],
         ..Module::default()
     }

@@ -42,7 +42,7 @@ CIV3_HAND_WRITTEN(government_leader_title);
 CIV3_RECOMPILED(city_zoom_to);
 CIV3_RECOMPILED(city_order_cost);
 CIV3_RECOMPILED(city_count_improvements_with_flag);
-CIV3_RECOMPILED(player_best_tech_from);
+CIV3_HAND_WRITTEN(player_best_tech_from);
 CIV3_RECOMPILED(player_unlock_technology);
 CIV3_RECOMPILED(mp_unlock_technology);
 CIV3_RECOMPILED(mp_send_diplomacy);

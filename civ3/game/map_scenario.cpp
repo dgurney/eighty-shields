@@ -42,7 +42,7 @@ CIV3_RECOMPILED(message_log_begin_progress);
 CIV3_RECOMPILED(message_log_progress);
 CIV3_RECOMPILED(mp_send_city);
 CIV3_RECOMPILED(player_add_colony);
-CIV3_RECOMPILED(player_recompute_auto_improvements);
+CIV3_HAND_WRITTEN(player_recompute_auto_improvements);
 CIV3_RECOMPILED(player_spawn_unit);
 CIV3_HAND_WRITTEN(race_in_play);
 CIV3_HAND_WRITTEN(race_player);

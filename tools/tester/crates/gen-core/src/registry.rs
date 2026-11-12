@@ -202,6 +202,7 @@ pub const COPY_SLOTS: &[&str] = &[
     "map_scenario",
     "civ",
     "audio",
+    "hash",
 ];
 
 /// The dedicated tests, in the order generate() makes them.

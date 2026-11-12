@@ -314,14 +314,14 @@ fn game_stubs_0_2(t: &mut Tables) {
     t.game("fighter_animate_end", g(1, rl(&["ret 4"])).this().game());
     t.game("fighter_animate_start", g(2, rl(&["ret 8"])).this().game());
     // The nearest city: none, or the world's (NEAREST_CITY), as the queue's
-    // bit 0 says. The function leaves its distance in unknown_009e5ce4 and
+    // bit 0 says. The function leaves its distance in nearest_city_distance and
     // its steps in nearest_city_steps, 0x7fffffff where it finds none (its
     // start sets both so); a city's are the world's, which its kinds set, at
     // least 1 (no two players' cities share a tile), which the stub keeps to.
     t.game("find_nearest_city", g(7, cat(&[&RESULT, &l(&["test al, 1", "mov eax, 0", "jnz 5f"]),
         &world_object(NEAREST_CITY), &l(&["5:", "test eax, eax", "jnz 6f",
-        "mov dword ptr [{unknown_009e5ce4}], 0x7fffffff", "mov dword ptr [{nearest_city_steps}], 0x7fffffff", "ret",
-        "6:", "cmp dword ptr [{unknown_009e5ce4}], 0", "jg 7f", "mov dword ptr [{unknown_009e5ce4}], 1", "7:",
+        "mov dword ptr [{nearest_city_distance}], 0x7fffffff", "mov dword ptr [{nearest_city_steps}], 0x7fffffff", "ret",
+        "6:", "cmp dword ptr [{nearest_city_distance}], 0", "jg 7f", "mov dword ptr [{nearest_city_distance}], 1", "7:",
         "cmp dword ptr [{nearest_city_steps}], 0", "jg 8f", "mov dword ptr [{nearest_city_steps}], 1", "8:",
         "ret"])])).game());
     t.game("mp_send_battle", g(2, rl(&["ret 8"])).this().game());

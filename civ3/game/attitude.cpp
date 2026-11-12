@@ -335,7 +335,7 @@ int32_t war_target_value(Cpu& c, Player p, int32_t other) {
 		     {u32(int32_t{capital.x()}), u32(int32_t{capital.y()}), u32(other), u32(int32_t{landmass}), 0xFFFFFFFFu,
 		      0xFFFFFFFFu, 0});
 		// The value find_nearest_city leaves.
-		const int32_t found = Field<int32_t>(c.mem, globals::unknown_009e5ce4);
+		const int32_t found = Field<int32_t>(c.mem, globals::nearest_city_distance);
 		if (found == 0) divide_error(c, "player_war_target_value");
 		v = plus(v, 0x40 / found);
 	}

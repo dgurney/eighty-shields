@@ -88,7 +88,7 @@ CIV3_HAND_WRITTEN(player_leader_gender);
 CIV3_HAND_WRITTEN(player_leader_name);
 CIV3_HAND_WRITTEN(player_leader_title);
 CIV3_RECOMPILED(player_research_turns_text);
-CIV3_RECOMPILED(player_set_research);
+CIV3_HAND_WRITTEN(player_set_research);
 CIV3_RECOMPILED(scenario_era_name);
 CIV3_RECOMPILED(text_spread);
 CIV3_RECOMPILED(tech_tree_count_rows);

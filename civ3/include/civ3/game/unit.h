@@ -412,6 +412,9 @@ namespace units {
 // Whether it has an ability: its type has it, or the type of the units in it
 // if it is an army of one type (army_type), but for the army ability itself.
 bool has_ability(rc::Cpu& c, Unit u, int32_t ability);
+// Whether it is military by its abilities: 0x10, or 3 with a bombard
+// strength (civ3/game/player_choices.cpp).
+bool has_military_ability(rc::Cpu& c, Unit u);
 // Whether it moves onto a terrain at the cost of a road: its type's byte of
 // ignore_movement_cost for it as it is, or with the army's type 0 or 1.
 uint8_t ignores_movement_cost(rc::Cpu& c, Unit u, int32_t terrain);
@@ -786,6 +789,7 @@ CIV3_NATIVE(thiscall, civ3::units::int_vector_construct, int_vector_construct);
 CIV3_NATIVE(thiscall, civ3::units::int_vector_destruct, int_vector_destruct);
 CIV3_NATIVE(thiscall, civ3::units::flak_units_construct, flak_units_construct);
 CIV3_NATIVE(thiscall, civ3::units::has_ability, unit_has_ability);
+CIV3_NATIVE(thiscall, civ3::units::has_military_ability, unit_has_military_ability);
 CIV3_NATIVE(thiscall, civ3::units::ignores_movement_cost, unit_ignores_movement_cost);
 CIV3_NATIVE(thiscall, civ3::units::army_type, unit_army_type);
 CIV3_NATIVE(thiscall, civ3::units::containing_army, unit_containing_army);

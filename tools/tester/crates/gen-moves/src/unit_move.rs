@@ -863,7 +863,7 @@ fn finds(cx: &mut Cx, room: PopupRoom) -> R<()> {
         cx.st.write32(a, cx.rng.choice(&[M32, 0, 1]));
         ranges::reached(cx.st, Where::Address(a), RULE_RECORD, 4);
     }
-    for name in ["nearest_city_steps", "unknown_009e5ce4"] {
+    for name in ["nearest_city_steps", "nearest_city_distance"] {
         if let Some(a) = cx.places.get(name).copied() {
             cx.st.write32(a, cx.rng.choice(&[0, 1, 2, 4, 9]));
         }
@@ -1125,7 +1125,7 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     if !cities.is_empty() {
         cx.st.write32(NEAREST_CITY, cx.rng.choice(&cities));
     }
-    for name in ["unknown_009e5ce4", "nearest_city_steps"] {
+    for name in ["nearest_city_distance", "nearest_city_steps"] {
         cx.st.write32(cx.places[name], cx.rng.choice(&[1, 2, 5, 12]));
     }
     cx.st.write32(NO_OCCUPIERS, 0);

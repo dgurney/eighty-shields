@@ -435,7 +435,7 @@ pub fn tiles_discovered(rng: &mut Random, m: &WorldMap) -> i64 {
 /// The distance and steps to the nearest city that find_nearest_city leaves, which its stub keeps where it gives a city: a
 /// few tiles.
 pub fn nearest_distance(cx: &mut Cx) {
-    for name in ["nearest_city_steps", "unknown_009e5ce4"] {
+    for name in ["nearest_city_steps", "nearest_city_distance"] {
         if let Some(&at) = cx.places.get(name) {
             let v = cx.rng.choice(&[1, 1, 2, 4, 9]);
             cx.st.write32(at, v);

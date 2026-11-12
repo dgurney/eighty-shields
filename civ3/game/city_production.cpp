@@ -72,7 +72,7 @@ CIV3_HAND_WRITTEN(surface_construct);
 CIV3_HAND_WRITTEN(surface_destruct);
 CIV3_HAND_WRITTEN(dataio_destruct);
 CIV3_RECOMPILED(spaceship_screen_update);
-CIV3_RECOMPILED(player_set_capital);
+CIV3_HAND_WRITTEN(player_set_capital);
 CIV3_RECOMPILED(date_construct_turn);
 CIV3_RECOMPILED(game_set_wonder_city);
 CIV3_RECOMPILED(game_set_wonder_built);
@@ -86,7 +86,7 @@ CIV3_RECOMPILED(player_wonder_built);
 CIV3_RECOMPILED(player_can_research);
 CIV3_RECOMPILED(mp_unlock_technology);
 CIV3_RECOMPILED(trade_net_recompute_city_connections);
-CIV3_RECOMPILED(player_recompute_auto_improvements);
+CIV3_HAND_WRITTEN(player_recompute_auto_improvements);
 CIV3_RECOMPILED(culture_building_points);
 CIV3_HAND_WRITTEN(is_multiplayer);
 

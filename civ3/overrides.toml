@@ -251,7 +251,9 @@ map_view_flags = { address = 0x00a0ed88 }
 # level (0 to 6), and a value the bounce of trespassers adds a quarter of
 # near a city [what: not known].
 claim_radii = { address = 0x00670540, size = 0x1c }
-unknown_009e5ce4 = { address = 0x009c34ec }
+# The distance to the city find_nearest_city found, 0x7fffffff where it
+# found none (0x0056d04e, 0x0056d242).
+nearest_city_distance = { address = 0x009c34ec }
 animating = { address = 0x00a281d0, size = 1 }
 # A bit set while a battle's set-up has the screen show it [guess].
 battle_shown = { address = 0x00a281cc }
@@ -6848,7 +6850,10 @@ level = "native"
 # the declaration of war calls directly on an AI it declares war on.
 [player_cities_method_4c]
 address = 0x00448790
-recompiled = true
+args = ["ecx=phase-cities-4c"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [player_declare_war]
 address = 0x00501f20
@@ -8862,7 +8867,10 @@ recompiled = true
 # a player's new capital.
 [player_set_capital]
 address = 0x0055cb20
-recompiled = true
+args = ["ecx=phase-builder", "phase-city"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 # a date of a turn.
 [date_construct_turn]
@@ -9129,7 +9137,10 @@ recompiled = true
 # a player's improvements without building them (C3X's), its gains [guess] and economy (C3X's Leader_recompute_economy).
 [player_recompute_auto_improvements]
 address = 0x0055a560
-recompiled = true
+args = ["ecx=phase-auto"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [player_recompute_gains]
 address = 0x00561290
@@ -9558,7 +9569,10 @@ level = "native"
 # and a city of a player's to name in a message [guess].
 [player_tech_reachable]
 address = 0x005614e0
-recompiled = true
+args = ["ecx=phase-player", "phase-prerequisite"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
 
 [civilopedia_open]
 address = 0x004cbe10
@@ -9830,13 +9844,13 @@ level = "native"
 [player_war_target_value]
 address = 0x00439510
 args = ["ecx=phase-negotiator", "phase-rival"]
-globals = { map = "map-world", unknown_009e5ce4 = "only-of:1,2,3,7,64,0x7fffffff" }
+globals = { map = "map-world", nearest_city_distance = "only-of:1,2,3,7,64,0x7fffffff" }
 level = "native"
 
 [player_ai_choose_war]
 address = 0x004397f0
 args = ["ecx=phase-negotiator"]
-globals = { map = "map-world", unknown_009e5ce4 = "one-of:1,2,3,7,64,0x7fffffff" }
+globals = { map = "map-world", nearest_city_distance = "one-of:1,2,3,7,64,0x7fffffff" }
 returns = "none"
 level = "native"
 
@@ -10248,7 +10262,9 @@ recompiled = true
 
 [player_strategy_units_on]
 address = 0x00449ea0
-recompiled = true
+args = ["ecx=phase-reviewer", "one-of:0,1,2,10", "one-of:0,1,2,3"]
+globals = { map = "map-world" }
+level = "native"
 
 [player_capital_landmass]
 address = 0x00501480
@@ -10714,7 +10730,7 @@ level = "native"
 [player_alliance_value]
 address = 0x004389a0
 args = ["ecx=phase-valuer", "phase-rival", "phase-other"]
-globals = { map = "map-world", unknown_009e5ce4 = "only-of:1,2,3,7,64,0x7fffffff" }
+globals = { map = "map-world", nearest_city_distance = "only-of:1,2,3,7,64,0x7fffffff" }
 level = "native"
 
 [player_embargo_value]
@@ -10952,7 +10968,9 @@ recompiled = true
 
 [player_city_for_message]
 address = 0x00501760
-recompiled = true
+args = ["ecx=phase-player", "one-of:0xffffffff,0,1,2", "pointer-or-null:4"]
+globals = { map = "map-world" }
+level = "native"
 
 # A player's government (#195, civ3/game/player_government.cpp): the turns of
 # anarchy of a revolution (C3X's get_anarchy_length, stdcall), a government
@@ -11003,7 +11021,9 @@ recompiled = true
 
 [unit_has_military_ability]
 address = 0x0044a950
-recompiled = true
+args = ["ecx=phase-unit"]
+globals = { map = "map-world" }
+level = "native"
 
 [map_military_owner_at]
 address = 0x0056d480
@@ -12008,7 +12028,10 @@ level = "native"
 
 [player_is_enemy_unit]
 address = 0x00558f70
-recompiled = true
+args = ["ecx=phase-reviewer", "phase-unit"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
 
 [player_can_build_unit]
 address = 0x0056a7c0
@@ -16693,11 +16716,15 @@ recompiled = true
 
 [player_ai_propaganda_target]
 address = 0x0044a630
-recompiled = true
+args = ["ecx=phase-player", "phase-other"]
+globals = { map = "map-world" }
+level = "native"
 
 [player_ai_sabotage_target]
 address = 0x0044a800
-recompiled = true
+args = ["ecx=phase-player", "phase-other"]
+globals = { map = "map-world" }
+level = "native"
 
 [mp_send_espionage]
 address = 0x00472c90
@@ -16799,7 +16826,9 @@ level = "native"
 
 [player_best_tech_from]
 address = 0x0044a5b0
-recompiled = true
+args = ["ecx=phase-valuer", "phase-other"]
+globals = { map = "map-world" }
+level = "native"
 
 # Map generation's first steps (civ3/game/map_generation.cpp; #221): the
 # world's settings, the land and the water, the
@@ -20927,7 +20956,9 @@ recompiled = true
 
 [player_set_research]
 address = 0x00561830
-recompiled = true
+args = ["ecx=phase-player", "phase-tech"]
+globals = { map = "map-world" }
+level = "native"
 
 [player_research_income]
 address = 0x0055d810
@@ -22176,7 +22207,9 @@ recompiled = true
 
 [player_best_unit]
 address = 0x00448b00
-recompiled = true
+args = ["ecx=phase-builder"]
+globals = { map = "map-world" }
+level = "native"
 
 [culture_compare_text]
 address = 0x004f8dc0
@@ -30373,3 +30406,35 @@ address = 0x0055d900
 args = ["ecx=phase-player"]
 globals = { map = "map-world" }
 level = "native"
+
+# A player's table of improvements without building them: its slots 4, 8
+# and 0xc (civ3/game/player_hash.cpp); its others are #331's.
+# A player's table of improvements without building them: its slots 4, 8
+# and 0xc (civ3/game/player_hash.cpp); its others are #331's.
+[player_hash_allocate]
+address = 0x0056b8d0
+args = ["ecx=player-hash"]
+returns = "none"
+level = "native"
+
+[player_hash_grow]
+address = 0x0056b940
+args = ["ecx=player-hash"]
+returns = "none"
+level = "native"
+
+[player_hash_shrink]
+address = 0x0056ba40
+args = ["ecx=player-hash"]
+returns = "none"
+level = "native"
+
+# The table's slots that are #331's (0x0056bb50, 0x0056bb90), which the
+# tester copies into the tables of its worlds (city_turn.rs's HASH_COPIED).
+[player_hash_too_full]
+address = 0x0056bb50
+recompiled = true
+
+[player_hash_key_index]
+address = 0x0056bb90
+recompiled = true

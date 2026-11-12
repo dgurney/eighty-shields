@@ -354,7 +354,7 @@ void warn_intruder(Cpu& c, Player p, int32_t q) {
 			const uint32_t nearest = call(c, civ3_find_nearest_city,
 			                              {u32(u.x()), u32(u.y()), u32(p.id()), 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0});
 			if (!nearest) continue;
-			int32_t distance = Field<int32_t>(c.mem, globals::unknown_009e5ce4);
+			int32_t distance = Field<int32_t>(c.mem, globals::nearest_city_distance);
 			// A bombard counts whether or not it is harmless, but the original
 			// asks which before and after the ability of military units.
 			const auto bombards = [&](bool harmless) {

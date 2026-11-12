@@ -123,7 +123,7 @@ const ASKED_ACTIONS: [i64; 4] = [0x10000004, 0x10000020, 0x10008000, 0x30000010]
 pub const POPUP_SLOTS: i64 = 0x5E;
 pub const POPUP_TEXT: i64 = 0x170;
 // The global of the nearest city's distance.
-pub const NEAREST_DISTANCE: &str = "unknown_009e5ce4";
+pub const NEAREST_DISTANCE: &str = "nearest_city_distance";
 
 /// The actions the check knows, by word (UnitType::Actions).
 pub static COMMANDS: LazyLock<Vec<i64>> = LazyLock::new(|| {

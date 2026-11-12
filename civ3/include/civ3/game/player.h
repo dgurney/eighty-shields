@@ -143,8 +143,12 @@ struct PlayerHash : View<PlayerHash, PlayerHashLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, buckets, count, bucket_count, mask)
 
-	// The vtable's slot of a key's first bucket (thiscall (key) -> index).
-	static constexpr uint32_t key_index = 0x18;
+	// The vtable's slots (thiscall): its first 32 buckets, empty (allocate);
+	// the buckets doubled and halved, with the keys put back (grow, shrink:
+	// where it has 64 or more and is half full or less); whether it is more
+	// than half full, which grows it before a key goes in (too_full); and a
+	// key's first bucket ((key) -> index).
+	static constexpr uint32_t allocate = 0x04, grow = 0x08, shrink = 0x0c, too_full = 0x10, key_index = 0x18;
 	// A bucket's bytes, its key first.
 	static constexpr uint32_t bucket_size = 8;
 };
@@ -867,6 +871,31 @@ int32_t may_build_unit_type(rc::Cpu& c, Player p, int32_t type, int32_t unread);
 bool can_build_improvement(rc::Cpu& c, Player p, int32_t b, bool strict);
 bool can_build_unit(rc::Cpu& c, Player p, int32_t type, int32_t unread, bool allow_kings);
 
+// What its turn asks of it (civ3/game/player_choices.cpp): whether a tech is
+// reachable (known, or of an era with its prerequisites reachable); its
+// research set anew (0, or the tech where it was already); its at_war byte
+// toward a unit's owner (the barbarians for one of hidden nationality); its
+// capital set (none for none), shown to the players with an embassy or a
+// spy; its cities' slot 0x4c; the AI's best land unit type it has; its
+// units of an AI strategy on a landmass; the tech of other's it values
+// most; the city nearest a barbarian camp of a landmass (any for -1) within
+// 10, with the camp's tribe; and the city of target's to sabotage or to win
+// by propaganda, by id, -1 for none.
+bool tech_reachable(rc::Cpu& c, Player p, int32_t tech);
+int32_t set_research(rc::Cpu& c, Player p, int32_t tech);
+uint8_t is_enemy_unit(rc::Cpu& c, Player p, Unit u);
+void set_capital(rc::Cpu& c, Player p, City city);
+void cities_method_4c(rc::Cpu& c, Player p);
+int32_t best_unit(rc::Cpu& c, Player p);
+int32_t strategy_units_on(rc::Cpu& c, Player p, int32_t strategy, int32_t landmass);
+int32_t best_tech_from(rc::Cpu& c, Player p, int32_t other);
+City city_for_message(rc::Cpu& c, Player p, int32_t landmass, gaddr<int32_t> tribe);
+int32_t ai_sabotage_target(rc::Cpu& c, Player unread, int32_t target);
+int32_t ai_propaganda_target(rc::Cpu& c, Player p, int32_t target);
+// Its table of improvements without building them anew, from its great
+// wonders (civ3/game/player_hash.cpp).
+void recompute_auto_improvements(rc::Cpu& c, Player p);
+
 // Its names (civ3/game/player_names.cpp): its custom leader's where they are
 // set, else its civilization's, whose getters set the grammar's gender and
 // plurality, as do the custom leader's name and title; its leader's gender;
@@ -896,6 +925,13 @@ TripleNode construct_node(rc::Cpu& c, TripleNode n, int32_t a, int32_t b, int32_
 void append(rc::Cpu& c, TripleList l, int32_t a, int32_t b, int32_t item);
 TripleNode remove(rc::Cpu& c, TripleList l, TripleNode n);
 } // namespace triple_list
+
+// A PlayerHash's slots 4, 8 and 0xc (civ3/game/player_hash.cpp).
+namespace player_hash {
+void allocate(rc::Cpu& c, PlayerHash h);
+void grow(rc::Cpu& c, PlayerHash h);
+void shrink(rc::Cpu& c, PlayerHash h);
+} // namespace player_hash
 
 // The person's offer of a revolution to each government a tech allows
 // (NEW_GOVERNMENT_AVAILABLE), on the main screen (civ3/game/player_techs.cpp).
@@ -1059,6 +1095,21 @@ CIV3_NATIVE(thiscall, civ3::players::consider_mobilization, player_consider_mobi
 CIV3_NATIVE(thiscall, civ3::players::tech_value, player_ai_tech_value);
 CIV3_NATIVE(thiscall, civ3::players::suggest_research, player_suggest_research);
 CIV3_NATIVE(thiscall, civ3::players::map_value, player_ai_map_value);
+CIV3_NATIVE(thiscall, civ3::players::tech_reachable, player_tech_reachable);
+CIV3_NATIVE(thiscall, civ3::players::set_research, player_set_research);
+CIV3_NATIVE(thiscall, civ3::players::is_enemy_unit, player_is_enemy_unit);
+CIV3_NATIVE(thiscall, civ3::players::set_capital, player_set_capital);
+CIV3_NATIVE(thiscall, civ3::players::cities_method_4c, player_cities_method_4c);
+CIV3_NATIVE(thiscall, civ3::players::best_unit, player_best_unit);
+CIV3_NATIVE(thiscall, civ3::players::strategy_units_on, player_strategy_units_on);
+CIV3_NATIVE(thiscall, civ3::players::best_tech_from, player_best_tech_from);
+CIV3_NATIVE(thiscall, civ3::players::city_for_message, player_city_for_message);
+CIV3_NATIVE(thiscall, civ3::players::ai_sabotage_target, player_ai_sabotage_target);
+CIV3_NATIVE(thiscall, civ3::players::ai_propaganda_target, player_ai_propaganda_target);
+CIV3_NATIVE(thiscall, civ3::players::recompute_auto_improvements, player_recompute_auto_improvements);
+CIV3_NATIVE(thiscall, civ3::player_hash::allocate, player_hash_allocate);
+CIV3_NATIVE(thiscall, civ3::player_hash::grow, player_hash_grow);
+CIV3_NATIVE(thiscall, civ3::player_hash::shrink, player_hash_shrink);
 CIV3_NATIVE(thiscall, civ3::players::food_cost_factor, player_food_cost_factor);
 CIV3_NATIVE(thiscall, civ3::players::improvement_is_plain, player_improvement_is_plain);
 CIV3_NATIVE(thiscall, civ3::players::improvement_cost, player_improvement_cost);

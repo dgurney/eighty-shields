@@ -42,8 +42,8 @@ CIV3_HAND_WRITTEN(player_civ_adjective);
 CIV3_RECOMPILED(find_nearest_city);
 CIV3_RECOMPILED(city_count_citizens_of_race);
 CIV3_RECOMPILED(culture_opinion);
-CIV3_RECOMPILED(player_ai_propaganda_target);
-CIV3_RECOMPILED(player_ai_sabotage_target);
+CIV3_HAND_WRITTEN(player_ai_propaganda_target);
+CIV3_HAND_WRITTEN(player_ai_sabotage_target);
 CIV3_RECOMPILED(mp_send_espionage);
 CIV3_HAND_WRITTEN(window_refresh);
 
@@ -352,7 +352,7 @@ int32_t cost(rc::Cpu& c, Espionage e, int32_t m, int32_t id) {
 	call_at(c, cost_depth, civ3_find_nearest_city, {u32(int32_t{city.x()}), u32(int32_t{city.y()}), u32(e.owner()), none, none, none, 0});
 	const auto most = [&](uint32_t k) { return int32_t{Field<int32_t>(c.mem, globals::scenario_city_level_max_size + 4 * k)}; };
 	const int32_t level = size > most(1) ? 2 : size > most(0) ? 1 : 0;
-	base = plus(base, times(level + 1, Field<int32_t>(c.mem, globals::unknown_009e5ce4)));
+	base = plus(base, times(level + 1, Field<int32_t>(c.mem, globals::nearest_city_distance)));
 	const int32_t natives = static_cast<int32_t>(
 		method_at(c, cost_depth, civ3_city_count_citizens_of_race, city.addr, {u32(of<int32_t>(c, globals::players_race, e.owner()))}));
 	return quotient(c, times(plus(minus(times(size, 2), natives), 1), base),

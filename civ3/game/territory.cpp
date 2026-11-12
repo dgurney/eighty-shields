@@ -479,7 +479,7 @@ void recompute_borders(Cpu& c, Map map) {
 namespace civ3::players {
 
 // The cost of a place is the trade network's path to it (the map's distance
-// times 100 without one), a quarter of unknown_009e5ce4 more near one of
+// times 100 without one), a quarter of nearest_city_distance more near one of
 // the player's cities, and 100 times that on another landmass. The cost is
 // a local 0x2c below the entry esp, at the original's place, which the
 // path's search fills.
@@ -542,7 +542,7 @@ void bounce_trespassers(Cpu& c, Player p, int32_t other) {
 			const int32_t there = tile_there(c, map, s.x, s.y).landmass_of(c);
 			if (call_at(c, depth, civ3_find_nearest_city, {u32(x), u32(y), u32(p.id()), u32(there), M32, M32, 0}) ||
 			    call_at(c, depth, civ3_find_nearest_city, {u32(x), u32(y), u32(p.id()), M32, M32, M32, 0}))
-				Field<int32_t>(c.mem, cost.addr) += Field<int32_t>(c.mem, globals::unknown_009e5ce4) / 4;
+				Field<int32_t>(c.mem, cost.addr) += Field<int32_t>(c.mem, globals::nearest_city_distance) / 4;
 			if (tile_there(c, map, s.x, s.y).landmass_of(c) != landmass) Field<int32_t>(c.mem, cost.addr) *= 100;
 			if (Field<int32_t>(c.mem, cost.addr) < best) {
 				best = Field<int32_t>(c.mem, cost.addr);

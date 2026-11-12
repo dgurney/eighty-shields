@@ -308,7 +308,7 @@ int32_t alliance_value(Cpu& c, Player p, int32_t q, int32_t e) {
 		const int32_t landmass = static_cast<int16_t>(call_virtual(c, tile.addr, Tile::get_landmass));
 		call(c, civ3_find_nearest_city,
 		     {u32(int32_t{capital.x()}), u32(int32_t{capital.y()}), u32(e), u32(landmass), none, none, 0});
-		v = plus(v, quotient(c, 0x40, Field<int32_t>(c.mem, globals::unknown_009e5ce4), "alliance_value"));
+		v = plus(v, quotient(c, 0x40, Field<int32_t>(c.mem, globals::nearest_city_distance), "alliance_value"));
 	}
 	switch (static_cast<int32_t>(call_virtual(c, p.addr, Player::mood_toward, {u32(e), 0}))) {
 	case 1: v = plus(v, 1); break;

@@ -24,7 +24,7 @@ CIV3_RECOMPILED(map_river_defence_bonus);
 CIV3_HAND_WRITTEN(unit_fortification_bonus);
 CIV3_HAND_WRITTEN(unit_moves_left);
 CIV3_RECOMPILED(mp_despawn);
-CIV3_RECOMPILED(player_is_enemy_unit);
+CIV3_HAND_WRITTEN(player_is_enemy_unit);
 CIV3_RECOMPILED(game_preferences_for);
 CIV3_HAND_WRITTEN(unit_leave_group);
 CIV3_RECOMPILED(animator_start_battle);

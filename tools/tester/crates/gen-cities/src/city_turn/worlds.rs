@@ -729,7 +729,7 @@ pub fn espionage_world(cx: &mut Cx, k: i64, player: i64) -> R<i64> {
         let v = cx.rng.randrange_to(WSIZES);
         cx.st.write32(at, v);
     }
-    if let Some(&at) = cx.places.get("unknown_009e5ce4") {
+    if let Some(&at) = cx.places.get("nearest_city_distance") {
         let v = cx.rng.choice(&[1, 3, 10, 100]);
         cx.st.write32(at, v);
     }

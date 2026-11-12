@@ -46,7 +46,7 @@ CIV3_RECOMPILED(popup_set_text_key);
 CIV3_RECOMPILED(tech_picture);
 CIV3_HAND_WRITTEN(popup_picture_set);
 CIV3_RECOMPILED(popup_show);
-CIV3_RECOMPILED(player_recompute_auto_improvements);
+CIV3_HAND_WRITTEN(player_recompute_auto_improvements);
 CIV3_RECOMPILED(trade_net_recompute_city_connections);
 CIV3_RECOMPILED(trade_net_recompute_player_connections);
 CIV3_RECOMPILED(trade_net_recompute_resources);
@@ -59,7 +59,7 @@ CIV3_RECOMPILED(message_log_add_summary);
 CIV3_RECOMPILED(espionage_screen_open);
 CIV3_RECOMPILED(city_upgrade_type);
 CIV3_RECOMPILED(city_set_production);
-CIV3_RECOMPILED(player_tech_reachable);
+CIV3_HAND_WRITTEN(player_tech_reachable);
 CIV3_RECOMPILED(palace_earn_upgrade);
 CIV3_RECOMPILED(initialize_map_music);
 CIV3_RECOMPILED(advisor_close);
@@ -67,7 +67,7 @@ CIV3_RECOMPILED(play_sound_effect);
 CIV3_RECOMPILED(era_splash_show);
 CIV3_RECOMPILED(unit_refresh_art);
 CIV3_RECOMPILED(map_sea_direction);
-CIV3_RECOMPILED(player_city_for_message);
+CIV3_HAND_WRITTEN(player_city_for_message);
 CIV3_HAND_WRITTEN(is_multiplayer);
 
 namespace {

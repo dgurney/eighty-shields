@@ -43,7 +43,7 @@ CIV3_RECOMPILED(map_neighbor_index);
 CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_RECOMPILED(main_screen_watches_unit_at);
 CIV3_RECOMPILED(animator_wait);
-CIV3_RECOMPILED(player_is_enemy_unit);
+CIV3_HAND_WRITTEN(player_is_enemy_unit);
 CIV3_HAND_WRITTEN(player_civ_adjective);
 CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(city_air_defence);

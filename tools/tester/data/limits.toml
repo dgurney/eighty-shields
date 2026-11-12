@@ -2090,7 +2090,7 @@ lo = -1
 hi = 209715199
 why = "the id list's last slot in use, or -1 for none (id_list.h): a list starts with 100 slots and id_list_grow (0x004c22c0) doubles them, 8 bytes a slot, so at most 100 * 2^21 in the game's 2 GB"
 
-["g:unknown_009e5ce4"]
+["g:nearest_city_distance"]
 lo = 0
 hi = 9998
 why = "the distance find_nearest_city (0x0056d040) leaves for the city it found, the least of its candidates', which it starts from 9999 (0x7fffffff where it found none: ranges.reached)"
