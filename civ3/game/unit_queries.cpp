@@ -45,6 +45,10 @@ constexpr int32_t sight_tiles = 25;
 // The states of a sea unit that sees the water of its landmass farther
 // (Unit::State): fortified and 0xf.
 constexpr int32_t fortified = Unit::fortified, state_0f = 0x0f;
+// The special action that lets a unit teleport, and the tech flag of a
+// precision strike.
+constexpr uint32_t teleport_action = 1u << 15;
+constexpr uint32_t precision_strike_tech = 0x80;
 
 UnitType type_of(const Cpu& c, int32_t type) {
 	return civ3::Ptr<UnitType>(c.mem, civ3::globals::scenario_unit_types)[static_cast<uint32_t>(type)];
@@ -121,6 +125,12 @@ template <auto strength> int32_t army_strength(Cpu& c, const Unit& u) {
 	return mean(sum, count);
 }
 
+// The escorters' vector: its slots, -1 for a free one.
+uint32_t escorter_slots(const Unit& u) {
+	return static_cast<uint32_t>(u.escorters().last().get() - u.escorters().first().get()) / 4;
+}
+int32_t escorter_at(const Unit& u, uint32_t k) { return u.escorters().first()[k]; }
+
 } // namespace
 
 namespace civ3::units {
@@ -170,6 +180,58 @@ Unit containing_army(rc::Cpu& c, Unit u) {
 }
 
 int32_t escortee(rc::Cpu&, Unit u) { return u.escortee(); }
+
+// A slot's id that names no unit of the list does not count.
+int32_t escorter_count(rc::Cpu& c, Unit u, bool here) {
+	int32_t n = 0;
+	if (!u.escorters().first().get()) return 0;
+	for (uint32_t k = 0; k < escorter_slots(u); ++k) {
+		const int32_t id = escorter_at(u, k);
+		if (id == -1) continue;
+		const Unit other = unit(c, id);
+		if (!other) continue;
+		if (!here || (u.x() == other.x() && u.y() == other.y())) ++n;
+	}
+	return n;
+}
+
+// Its callers read the upper half of ecx, which the original leaves at the
+// vector's elements where it finds one.
+int32_t next_escorter(rc::Cpu& c, Unit u, gaddr<int32_t> walk, bool first) {
+	Field<int32_t> slot(u.mem, walk.addr);
+	if (first) slot = -1;
+	if (u.escorters().first().get()) {
+		for (uint32_t k = static_cast<uint32_t>(slot.get()) + 1; k < escorter_slots(u); ++k) {
+			if (escorter_at(u, k) == -1) continue;
+			slot = static_cast<int32_t>(k);
+			c.ecx = u.escorters().first().get();
+			return escorter_at(u, k);
+		}
+	}
+	slot = -1;
+	return -1;
+}
+
+bool has_escorter(rc::Cpu&, Unit u, int32_t id) {
+	if (!u.escorters().first().get()) return false;
+	for (uint32_t k = 0; k < escorter_slots(u); ++k)
+		if (escorter_at(u, k) == id) return true;
+	return false;
+}
+
+// A tenth by `tenth`, rounded toward zero.
+int32_t shield_cost(rc::Cpu& c, Unit u, bool tenth) {
+	const int32_t cost = type_of(c, u.type()).shield_cost();
+	return tenth ? cost / 10 : cost;
+}
+
+bool may_teleport(rc::Cpu& c, Unit u) {
+	return u.container() == -1 && (type_of(c, u.type()).actions()[UnitType::special_actions] & teleport_action) != 0;
+}
+
+bool can_precision_strike(rc::Cpu& c, Unit u) {
+	return direct<players::knows_tech_with_flags>(c, player(c, static_cast<uint32_t>(u.owner())), precision_strike_tech);
+}
 
 // The fewest is the first unit's and then each one's that is no more than
 // the fewest so far, which the original asks again. An army without units
@@ -425,6 +487,12 @@ CIV3_ADAPTER(unit_ignores_movement_cost, civ3::units::ignores_movement_cost);
 CIV3_ADAPTER(unit_army_type, civ3::units::army_type);
 CIV3_ADAPTER(unit_containing_army, civ3::units::containing_army);
 CIV3_ADAPTER(unit_escortee, civ3::units::escortee);
+CIV3_ADAPTER(unit_escorter_count, civ3::units::escorter_count);
+CIV3_ADAPTER(unit_next_escorter, civ3::units::next_escorter);
+CIV3_ADAPTER(unit_has_escorter, civ3::units::has_escorter);
+CIV3_ADAPTER(unit_shield_cost, civ3::units::shield_cost);
+CIV3_ADAPTER(unit_may_teleport, civ3::units::may_teleport);
+CIV3_ADAPTER(unit_can_precision_strike, civ3::units::can_precision_strike);
 CIV3_ADAPTER(unit_max_move_points, civ3::units::max_move_points);
 CIV3_ADAPTER(unit_max_hit_points, civ3::units::max_hit_points);
 CIV3_ADAPTER(unit_attack_strength, civ3::units::attack_strength);

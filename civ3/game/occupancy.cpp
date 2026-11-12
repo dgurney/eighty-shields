@@ -262,6 +262,11 @@ int32_t owner_seen_by(rc::Cpu& c, Unit u, int32_t player) {
 	return u.owner();
 }
 
+int32_t count_at(rc::Cpu& c, Unit u, uint32_t filter, int32_t a, int32_t b, int32_t d) {
+	if (!u) return 0;
+	return direct<map::count_units_at>(c, u.x(), u.y(), filter, a, b, d);
+}
+
 } // namespace civ3::units
 
 CIV3_ADAPTER(city_owner_at, civ3::map::city_owner_at);
@@ -271,3 +276,4 @@ CIV3_ADAPTER(occupier_at, civ3::map::occupier_at);
 CIV3_ADAPTER(holder_at, civ3::map::holder_at);
 CIV3_ADAPTER(count_units_at, civ3::map::count_units_at);
 CIV3_ADAPTER(unit_owner_seen_by, civ3::units::owner_seen_by);
+CIV3_ADAPTER(count_units_at_unit, civ3::units::count_at);

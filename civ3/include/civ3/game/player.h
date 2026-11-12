@@ -445,6 +445,7 @@ struct Player : View<Player, PlayerLayout> {
 	// Bits of `contact`.
 	enum Contact : uint32_t {
 		has_contact = 1u << 0, // the AIs negotiate only with players they have it with
+		contact_20 = 1u << 5,   // a unit of the other counts as hostile (players::is_hostile_unit) [what: not known]
 		military_map = 1u << 6, // it sees the other's invisible units as its own do (C3X's LCF_HAVE_MILITARY_MAP)
 	};
 
@@ -561,6 +562,22 @@ bool has_wonder_doubling_happiness_of(rc::Cpu& c, Player p, int32_t building);
 bool sees_tile(rc::Cpu& c, Player p, int32_t x, int32_t y);
 // Whether one of its cities has the great wonder.
 bool has_wonder(rc::Cpu& c, Player p, int32_t building);
+// Its units in a state (Unit::State) at (x, y), and on a landmass.
+int32_t units_in_state_at(rc::Cpu& c, Player p, int32_t state, int32_t x, int32_t y);
+int32_t units_in_state_on(rc::Cpu& c, Player p, int32_t state, int32_t landmass);
+// The landmass of its capital, -1 for none.
+int32_t capital_landmass(rc::Cpu& c, Player p);
+// The players 1 to 31 in the game, but itself, with cities on a landmass;
+// the other players' cities on a sea; and its colonies, airbases and radar
+// towers on a landmass.
+int32_t rivals_on_landmass(rc::Cpu& c, Player p, int32_t landmass);
+int32_t foreign_cities_on(rc::Cpu& c, Player p, int32_t sea);
+int32_t colonies_on_landmass(rc::Cpu& c, Player p, int32_t landmass);
+int32_t airbases_on_landmass(rc::Cpu& c, Player p, int32_t landmass);
+int32_t radar_towers_on_landmass(rc::Cpu& c, Player p, int32_t landmass);
+// Whether a unit is hostile to it: it is at war with the unit's owner as it
+// sees it, or has contact bit 0x20 with them.
+bool is_hostile_unit(rc::Cpu& c, Player p, Unit u);
 // The number of cities its corruption counts from (civ3/game/city_yields.cpp,
 // C3X's Leader_get_optimal_city_number): the world size's, with its wonders,
 // civilization, government and difficulty, at least 1.
@@ -687,6 +704,9 @@ bool can_trade_maps(rc::Cpu& c, Player p, int32_t q);
 bool can_trade_communications(rc::Cpu& c, Player p, int32_t q);
 bool shares_landmass(rc::Cpu& c, Player p, int32_t q);
 bool trades_resource_with(rc::Cpu& c, Player p, int32_t q);
+// Whether it exchanges a resource with q: as trades_resource_with, the
+// second of its bytes for q set too.
+bool exchanges_resource_with(rc::Cpu& c, Player p, int32_t q);
 int32_t contact_count(rc::Cpu& c, Player p);
 int32_t war_count(rc::Cpu& c, Player p, bool with_contact_20);
 int32_t pact_count(rc::Cpu& c, Player p);
@@ -1037,6 +1057,15 @@ CIV3_NATIVE(thiscall, civ3::players::capital_loss_turns, player_capital_loss_tur
 CIV3_NATIVE(thiscall, civ3::players::check_elimination, player_check_elimination);
 CIV3_NATIVE(thiscall, civ3::players::knows_tech_with_flags, player_knows_tech_with_flags);
 CIV3_NATIVE(thiscall, civ3::culture::add, culture_add);
+CIV3_NATIVE(thiscall, civ3::players::units_in_state_at, player_units_in_state_at);
+CIV3_NATIVE(thiscall, civ3::players::is_hostile_unit, player_is_hostile_unit);
+CIV3_NATIVE(thiscall, civ3::players::units_in_state_on, player_units_in_state_on);
+CIV3_NATIVE(thiscall, civ3::players::capital_landmass, player_capital_landmass);
+CIV3_NATIVE(thiscall, civ3::players::rivals_on_landmass, player_rivals_on_landmass);
+CIV3_NATIVE(thiscall, civ3::players::foreign_cities_on, player_foreign_cities_on);
+CIV3_NATIVE(thiscall, civ3::players::colonies_on_landmass, player_colonies_on_landmass);
+CIV3_NATIVE(thiscall, civ3::players::airbases_on_landmass, player_airbases_on_landmass);
+CIV3_NATIVE(thiscall, civ3::players::radar_towers_on_landmass, player_radar_towers_on_landmass);
 CIV3_NATIVE(thiscall, civ3::players::count_wonders_with_flag, player_count_wonders_with_flag);
 CIV3_NATIVE(thiscall, civ3::players::count_wonders_with_small_flag, player_count_wonders_with_small_flag);
 CIV3_NATIVE(thiscall, civ3::players::has_wonder_doubling_happiness_of, player_has_wonder_doubling_happiness_of);
@@ -1109,6 +1138,7 @@ CIV3_NATIVE(thiscall, civ3::players::can_trade_maps, player_can_trade_maps);
 CIV3_NATIVE(thiscall, civ3::players::can_trade_communications, player_can_trade_communications);
 CIV3_NATIVE(thiscall, civ3::players::shares_landmass, player_shares_landmass);
 CIV3_NATIVE(thiscall, civ3::players::trades_resource_with, player_trades_resource_with);
+CIV3_NATIVE(thiscall, civ3::players::exchanges_resource_with, player_exchanges_resource_with);
 CIV3_NATIVE(thiscall, civ3::players::contact_count, player_contact_count);
 CIV3_NATIVE(thiscall, civ3::players::war_count, player_war_count);
 CIV3_NATIVE(thiscall, civ3::players::pact_count, player_pact_count);

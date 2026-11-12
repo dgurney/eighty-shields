@@ -374,7 +374,7 @@ fn game_stubs_1_5(t: &mut Tables) {
     // (the AI's units, #217), its wait in a state, and the move functions
     // of the AI's strategies that the dispatcher calls (each its own test's).
     t.game("unit_attack_tile", g(3, rl(&["ret 12"])).this().game());
-    t.game("unit_wait", g(1, rl(&["ret 4"])).this().game());
+    t.game("unit_take_order", g(1, rl(&["ret 4"])).this().game());
     // The escort's searches for a city and a victory location, whose paths
     // the moves' world drives where the copies and the hand-written moves
     // part (each its own test's).

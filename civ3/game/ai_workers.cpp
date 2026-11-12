@@ -42,9 +42,6 @@ CIV3_RECOMPILED(map_food_yield_at);
 CIV3_RECOMPILED(map_shield_yield_at);
 CIV3_RECOMPILED(map_commerce_yield_at);
 CIV3_RECOMPILED(map_colony_blocked);
-CIV3_RECOMPILED(tile_base_food);
-CIV3_RECOMPILED(tile_base_shields);
-CIV3_RECOMPILED(tile_base_commerce);
 CIV3_RECOMPILED(tile_mining_bonus);
 CIV3_RECOMPILED(tile_road_bonus);
 CIV3_RECOMPILED(tile_resource_visible_to);
@@ -173,10 +170,10 @@ bool terraform_pays(Cpu& c, City, int32_t x, int32_t y, int32_t kind, int32_t to
 	if (direct<tile::irrigation_bonus>(c, t) > mining) best = direct<tile::irrigation_bonus>(c, t);
 	else best = static_cast<int32_t>(call_method(c, civ3_tile_mining_bonus, t.addr));
 	int32_t now = static_cast<int32_t>(call_method(c, civ3_tile_road_bonus, t.addr));
-	now = plus(now, static_cast<int32_t>(call_method(c, civ3_tile_base_commerce, t.addr)));
-	int32_t sum = plus(static_cast<int32_t>(call_method(c, civ3_tile_base_shields, t.addr)), best);
+	now = plus(now, civ3::direct<civ3::tile::base_commerce>(c, t));
+	int32_t sum = plus(civ3::direct<civ3::tile::base_shields>(c, t), best);
 	sum = plus(sum, now);
-	now = plus(plus(static_cast<int32_t>(call_method(c, civ3_tile_base_food, t.addr)), sum), forest);
+	now = plus(plus(civ3::direct<civ3::tile::base_food>(c, t), sum), forest);
 	forest = to == terrain_plains && static_cast<uint8_t>(tile().call_virtual(c, Tile::has_feature_16)) ? 1 : 0;
 	const biq::Terrain r = terrain(c, to);
 	const int32_t irrigation = r.irrigation_bonus();
@@ -216,9 +213,9 @@ bool prefers_irrigation(Cpu& c, City city, int32_t x, int32_t y, int32_t kind, u
 	if (static_cast<uint8_t>(t.call_virtual(c, Tile::has_mine, {0}))) return false;
 	if (static_cast<uint8_t>(t.call_virtual(c, Tile::has_irrigation, {0}))) return true;
 	const int32_t resource = static_cast<int32_t>(t.call_virtual(c, Tile::get_resource));
-	int32_t food = static_cast<int32_t>(call_method(c, civ3_tile_base_food, t.addr));
+	int32_t food = civ3::direct<civ3::tile::base_food>(c, t);
 	if (resource != -1) food = plus(food, good(c, resource).food());
-	int32_t shields = static_cast<int32_t>(call_method(c, civ3_tile_base_shields, t.addr));
+	int32_t shields = civ3::direct<civ3::tile::base_shields>(c, t);
 	if (resource != -1) shields = plus(shields, good(c, resource).shields());
 	if (terrain_kind(c, direct<map::tile>(c, map, index_of(map, x, y))) == terrain_plains &&
 	    static_cast<uint8_t>(direct<map::tile>(c, map, index_of(map, x, y)).call_virtual(c, Tile::has_feature_16)))

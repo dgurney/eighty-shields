@@ -29,6 +29,11 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the science age's quarter more: every caller passes 0 for it (city_recompute_happiness 0x004bd0be, the players' 0x0055d593, 0x0055d856, 0x0055db43, 0x00562251, 0x00566195, 0x00569ed5)",
     },
     Unreachable {
+        name: "count_units_at_unit",
+        blocks: &[0x005A6038],
+        reason: "no unit (null): its recompiled callers pass a unit they read fields of first, this of unit_ai_move_artillery's helpers (0x00464270, 0x00465b00, 0x00466290, esi from ecx) and a unit of the list it tested not null (0x00445730, edi from 0x00445779, tested at 0x00445788), and the hand-written ones (civ3/game/ai_units.cpp, ai_fleet.cpp, ai_production.cpp) a unit's view they read first",
+    },
+    Unreachable {
         name: "aerial_view_mouse_move",
         blocks: &[0x004154A0, 0x004154D0, 0x004154D8, 0x004154F8, 0x004154FF, 0x00415506, 0x0041550B, 0x00415527],
         reason: "the branch of no building under the mouse (hovered -1): hovered is -1 there only where the hit map's pixel was 255 (0x00415453; the hit map is of 8 bits, aerial_view_open's surface_init at 0x00407875, whose pixels surface_get_pixel gives as 0 to 255), whose test cleared the city cursor already (0x0041547b), so the arrow's two calls after it never find it set; and the sound's choice there is for a building of the scenario's, which -1 is not (0x004154cc)",

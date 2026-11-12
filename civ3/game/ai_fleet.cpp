@@ -12,6 +12,7 @@
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/biq/resource.h"
+#include "civ3/game/biq/terrain.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/city.h"
 #include "civ3/game/fighter.h"
@@ -30,34 +31,22 @@
 #include <utility>
 
 CIV3_RECOMPILED(unit_set_escortee);
-CIV3_RECOMPILED(unit_ai_strike_value);
 CIV3_HAND_WRITTEN(city_count_citizens_of_race);
 CIV3_RECOMPILED(tile_resource_visible_to);
 CIV3_RECOMPILED(resource_is_strategic);
 CIV3_RECOMPILED(resource_is_luxury);
-CIV3_RECOMPILED(unit_ai_can_drop_at);
-CIV3_RECOMPILED(unit_ai_air_danger_at);
 CIV3_HAND_WRITTEN(unit_carried_count);
-CIV3_RECOMPILED(player_units_in_state_at);
-CIV3_RECOMPILED(unit_ai_air_threat_at);
-CIV3_RECOMPILED(unit_can_precision_strike);
 CIV3_HAND_WRITTEN(city_has_improvements);
-CIV3_RECOMPILED(unit_ai_city_cut_off);
 CIV3_RECOMPILED(map_distance_sum);
 CIV3_RECOMPILED(find_nearest_city);
-CIV3_RECOMPILED(unit_ai_wait_for_aircraft);
-CIV3_RECOMPILED(unit_ai_wait_for_escorts);
 CIV3_RECOMPILED(unit_attack_strength);
 CIV3_RECOMPILED(unit_defence_strength);
 CIV3_HAND_WRITTEN(unit_ai_naval_power);
 CIV3_HAND_WRITTEN(city_on_sea);
 CIV3_RECOMPILED(tile_first_unit_at);
-CIV3_RECOMPILED(unit_wake_passengers);
 CIV3_RECOMPILED(unit_ai_seek_escortee);
 CIV3_RECOMPILED(map_military_owner_at);
 CIV3_RECOMPILED(map_territory_near);
-CIV3_RECOMPILED(count_units_at_unit);
-CIV3_RECOMPILED(player_units_in_state_on);
 CIV3_HAND_WRITTEN(clamp_int);
 CIV3_RECOMPILED(map_sea_direction);
 CIV3_RECOMPILED(map_distance_sum);
@@ -81,6 +70,9 @@ namespace globals = civ3::globals;
 
 constexpr uint32_t player_size = sizeof(Player::Layout);
 constexpr uint32_t relation_row = 19 * 4;
+// The state of air superiority, and the wheeled units' ability.
+constexpr int32_t superiority = 0xf;
+constexpr int32_t wheeled = 0;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t quotient(Cpu& c, int32_t a, int32_t b, const char* fn) {
@@ -164,9 +156,152 @@ int32_t unguarded(Cpu& c, Unit u, int32_t x, int32_t y, int32_t value, uint32_t 
 	                                                                                                                             : value / 2;
 }
 
+// Half the sum of the distances from (x, y) to (ux, uy) along x and y, as
+// the original inlines map::distance_x and distance_y: each difference made
+// positive, then the size less it where the map wraps and it is more than
+// half the size.
+int32_t half_distance(const Map& map, int32_t x, int32_t y, int32_t ux, int32_t uy) {
+	const uint32_t wraps = map.wrap_flags();
+	const auto along = [](bool wrap, int32_t size, int32_t d) {
+		if (d < 0) d = minus(0, d);
+		return wrap && d > size / 2 ? minus(size, d) : d;
+	};
+	const int32_t dx = along(wraps & Map::wraps_x, map.width(), minus(x, ux));
+	const int32_t dy = along(wraps & Map::wraps_y, map.height(), minus(y, uy));
+	return plus(dx, dy) / 2;
+}
+
+// A coordinate plus an offset, wrapped once around a map that wraps, as the
+// original inlines map::wrap_x and wrap_y.
+int32_t wrapped(bool wrap, int32_t size, int32_t v) {
+	if (!wrap) return v;
+	if (v < 0) return plus(size, v);
+	return v >= size ? minus(v, size) : v;
+}
+
 } // namespace
 
 namespace civ3::units {
+
+// The enemies' bombers (aircraft of some bombard strength) that the unit's
+// owner sees and whose range reaches (x, y), by half the distances: 16 for
+// each of an enemy's, 1 for each that is only hostile.
+int32_t ai_air_threat_at(Cpu& c, Unit u, int32_t x, int32_t y) {
+	const IdList units = the_unit_list(c);
+	const Map map = the_map(c);
+	const Player owner = player_at(u.owner(), c);
+	int32_t threat = 0;
+	for (int32_t i = 0; i <= units.last(); ++i) {
+		const Unit v{c.mem, units.object(i)};
+		if (!v) continue;
+		const biq::UnitType t = type_of(c, v.type());
+		if (t.unit_class() != biq::UnitType::air || t.bombard_strength() <= 0) continue;
+		if (!direct<is_visible_to>(c, v, u.owner(), 1u)) continue;
+		if (half_distance(map, x, y, v.x(), v.y()) > t.operational_range()) continue;
+		if (static_cast<uint8_t>(call_method(c, civ3_player_is_enemy_unit, owner.addr, {v.addr})))
+			threat = plus(threat, 16);
+		else if (direct<players::is_hostile_unit>(c, owner, v))
+			threat = plus(threat, 1);
+	}
+	return threat;
+}
+
+// What an aircraft risks at (x, y): 1 for a city of an enemy there with an
+// air defence, and one more for each enemy aircraft it sees on air
+// superiority (state 0xf) within half its range (at least 1, none for a
+// range of 0), by half the distances.
+int32_t ai_air_danger_at(Cpu& c, Unit u, int32_t x, int32_t y) {
+	int32_t danger = 0;
+	if (const City city = direct<map::city_at>(c, x, y)) {
+		const uint8_t holder = city.owner();
+		if (int32_t{holder} != u.owner() && static_cast<uint8_t>(call_virtual(c, u.addr, Unit::is_enemy_of_player, {holder, 0})) &&
+		    direct<cities::air_defence>(c, city) > 0)
+			danger = 1;
+	}
+	const IdList units = the_unit_list(c);
+	const Map map = the_map(c);
+	for (int32_t i = 0; i <= units.last(); ++i) {
+		const Unit v{c.mem, units.object(i)};
+		if (!v) continue;
+		if (!static_cast<uint8_t>(call_virtual(c, u.addr, Unit::is_enemy_of_unit, {v.addr, 0}))) continue;
+		if (type_of(c, v.type()).unit_class() != biq::UnitType::air || v.state() != superiority) continue;
+		if (!direct<is_visible_to>(c, v, u.owner(), 1u)) continue;
+		const int32_t range = type_of(c, v.type()).operational_range();
+		const int32_t reach = range == 0 ? 0 : range / 2 > 1 ? range / 2 : 1;
+		if (half_distance(map, x, y, v.x(), v.y()) <= reach) ++danger;
+	}
+	return danger;
+}
+
+// Whether the unit's owner holds a tile within 3 of the city on its
+// landmass: one whose combat occupier, as the owner sees it, is the owner.
+// The offsets are locals 0x10 and 0xc below the entry esp.
+bool ai_holds_near_city(Cpu& c, Unit u, City city) {
+	constexpr uint32_t depth = 0x10;
+	const gaddr<int32_t> dx(c.esp - 0x10), dy(c.esp - 0xc);
+	const Map map = the_map(c);
+	const int16_t land = direct<map::tile>(c, map, index_of(map, city.x(), city.y())).landmass_of(c);
+	for (int32_t n = 1; n < 0x31; ++n) {
+		direct_at<map::neighbor_offset>(c, depth, n, dx, dy);
+		const uint32_t wraps = map.wrap_flags();
+		const int32_t x = wrapped(wraps & Map::wraps_x, map.width(), plus(city.x(), Field<int32_t>(c.mem, dx.addr)));
+		const int32_t y = wrapped(wraps & Map::wraps_y, map.height(), plus(city.y(), Field<int32_t>(c.mem, dy.addr)));
+		if (!inside(map, x, y)) continue;
+		if (direct_at<map::tile>(c, depth, map, index_of(map, x, y)).landmass_of(c) != land) continue;
+		const int32_t owner = u.owner();
+		if (direct_at<map::combat_occupier_at>(c, depth, x, y, owner, true) == owner) return true;
+	}
+	return false;
+}
+
+// Whether the unit can land on (x, y), or with `passengers` the units it
+// carries can: none on impassable terrain, nor a wheeled one on terrain
+// impassable to wheels. The walk of its tile's units keeps its next in the
+// last argument's slot.
+bool ai_can_drop_at(Cpu& c, Unit u, int32_t x, int32_t y, bool passengers) {
+	const Map map = the_map(c);
+	const auto blocked = [&](const Unit& w) {
+		const Tile t = direct<map::tile>(c, map, index_of(map, x, y));
+		const biq::Terrain r = Ptr<biq::Terrain>(c.mem, globals::scenario_terrains)[u32(static_cast<int32_t>(t.call_virtual(c, Tile::terrain_type)))];
+		if (r.impassable()) return true;
+		return direct<has_ability>(c, w, wheeled) && r.impassable_by_wheeled();
+	};
+	if (!passengers) return !blocked(u);
+	const units::Stack walk{c, c.esp + 0xc};
+	int32_t slot = -1;
+	if (direct<map::in_bounds>(c, map, u.x(), u.y())) slot = walk.first(direct<map::tile_at>(c, u.x(), u.y()), 0);
+	const IdList units = the_unit_list(c);
+	for (; slot != -1; slot = walk.after()) {
+		const Unit w{c.mem, units.object(slot)};
+		if (w && w.container() == u.id() && blocked(w)) return false;
+	}
+	return true;
+}
+
+// What a strike at (x, y) is worth to the unit: the cost of the defender it
+// would bombard, an enemy's of another race than its owner's, by its
+// experience (half for green, twice for veteran, four times for elite) if it
+// has an attack or a defence; none unless that is more than the unit's own
+// cost.
+int32_t ai_strike_value(Cpu& c, Unit u, int32_t x, int32_t y) {
+	const Unit d = direct<fighter::bombard_defender>(c, civ3::the_fighter(c), u, x, y, u.owner(), true, true);
+	if (!d) return 0;
+	if (!static_cast<uint8_t>(call_virtual(c, u.addr, Unit::is_enemy_of_unit, {d.addr, 0}))) return 0;
+	if (d.race() == others<int32_t>(c, globals::players_race, u.owner())) return 0;
+	const auto cost = [&](const Unit& v) {
+		return static_cast<int32_t>(call_method(c, civ3_player_unit_cost, player_at(v.owner(), c).addr, {u32(v.type()), 0}));
+	};
+	int32_t value = cost(d);
+	if (direct<attack_strength>(c, d) > 0 || direct<defence_strength>(c, d) > 0) {
+		switch (u32(d.experience())) {
+		case 0: value /= 2; break;
+		case 2: value = plus(value, value); break;
+		case 3: value = times(value, 4); break;
+		default: break;
+		}
+	}
+	return value > cost(u) ? value : 0;
+}
 
 // A city's worth to the unit as a nuclear target ([guess]: the tactical
 // nuke, ICBM and naval missile transport AIs ask it): 0 where its owner is
@@ -243,7 +378,7 @@ void ai_cruise_missile(Cpu& c, Unit u) {
 	const auto [x, y] = best_in_range(
 	    c, depth, u.x(), u.y(), gaddr<int32_t>(c.esp - 8), gaddr<int32_t>(c.esp - 4),
 	    [&] { return type_of(c, u.type()).bombard_range(); },
-	    [&](int32_t tx, int32_t ty) { return static_cast<int32_t>(method_at(c, depth, civ3_unit_ai_strike_value, u.addr, {u32(tx), u32(ty)})); });
+	    [&](int32_t tx, int32_t ty) { return direct_at<ai_strike_value>(c, depth, u, tx, ty); });
 	method_at(c, depth, civ3_unit_set_escortee, u.addr, {~0u});
 	if (x != -1) direct_at<units::bombard>(c, depth, u, x, y);
 	else direct_at<set_state>(c, depth, u, 1);
@@ -339,7 +474,7 @@ int32_t ai_airdrop_value(Cpu& c, Unit u, int32_t x, int32_t y) {
 	const Map map = the_map(c);
 	const int32_t land = static_cast<int16_t>(direct_at<map::tile>(c, depth, map, index_of(map, x, y)).call_virtual(c, Tile::get_landmass));
 	const uint32_t aircraft = type_of(c, u.type()).unit_class() == 2;
-	if (!static_cast<uint8_t>(method_at(c, depth, civ3_unit_ai_can_drop_at, u.addr, {u32(x), u32(y), aircraft}))) return 0;
+	if (!direct_at<ai_can_drop_at>(c, depth, u, x, y, aircraft != 0)) return 0;
 	const int32_t holder = direct_at<map::holder_at>(c, depth, x, y, u.owner(), true);
 	if (holder != -1 && holder != u.owner()) return 0;
 	int32_t value = 0;
@@ -415,7 +550,7 @@ void ai_air_transport(Cpu& c, Unit u) {
 		    c, depth, u.x(), u.y(), gaddr<int32_t>(c.esp - 0xc), gaddr<int32_t>(c.esp - 8),
 		    [&] { return type_of(c, u.type()).operational_range(); },
 		    [&](int32_t tx, int32_t ty) {
-			    if (method_at(c, depth, civ3_unit_ai_air_danger_at, u.addr, {u32(tx), u32(ty)})) return 0;
+			    if (direct_at<ai_air_danger_at>(c, depth, u, tx, ty)) return 0;
 			    return direct_at<ai_airdrop_value>(c, depth, u, tx, ty);
 		    });
 		if (x != -1) {
@@ -534,7 +669,7 @@ void strike(Cpu& c, Unit u, int32_t x, int32_t y, uint32_t depth) {
 	const Map map = the_map(c);
 	const City city = direct_at<map::city_at>(c, depth, x, y);
 	if ((type_of(c, u.type()).actions()[biq::UnitType::air_missions] & 0x10) &&
-	    static_cast<uint8_t>(method_at(c, depth, civ3_unit_can_precision_strike, u.addr)) && city) {
+	    direct_at<units::can_precision_strike>(c, depth, u) && city) {
 		const int32_t land =
 		    static_cast<int16_t>(direct_at<map::tile>(c, depth, map, index_of(map, city.x(), city.y())).call_virtual(c, Tile::get_landmass));
 		const uint32_t homes = others<uint32_t>(c, globals::players_unknown_1608, u.owner());
@@ -578,11 +713,10 @@ void ai_air_defence(Cpu& c, Unit u) {
 		return;
 	}
 	const auto guarding = [&](int32_t x, int32_t y) {
-		return static_cast<int32_t>(method_at(c, depth, civ3_player_units_in_state_at, globals::players + u32(u.owner()) * player_size,
-		                                      {0xf, u32(x), u32(y)}));
+		return direct_at<players::units_in_state_at>(c, depth, player_at(u.owner(), c), 0xf, x, y);
 	};
 	const auto threat = [&](int32_t x, int32_t y) {
-		return static_cast<int32_t>(method_at(c, depth, civ3_unit_ai_air_threat_at, u.addr, {u32(x), u32(y)}));
+		return direct_at<ai_air_threat_at>(c, depth, u, x, y);
 	};
 	if (const City city = direct_at<map::city_at>(c, depth, u.x(), u.y());
 	    city && static_cast<uint8_t>(virtual_at(c, depth, city.addr, City::method_2c))) {
@@ -635,7 +769,7 @@ void ai_air_defence(Cpu& c, Unit u) {
 	    [&] { return type_of(c, u.type()).operational_range(); },
 	    [&](int32_t bx, int32_t by) {
 		    const int32_t value = direct_at<ai_bombard_value>(c, depth, u, bx, by, 1u);
-		    const int32_t danger = static_cast<int32_t>(method_at(c, depth, civ3_unit_ai_air_danger_at, u.addr, {u32(bx), u32(by)}));
+		    const int32_t danger = direct_at<ai_air_danger_at>(c, depth, u, bx, by);
 		    return quotient(c, value, plus(danger, 1), "unit_ai_air_defence");
 	    });
 	if (x == -1) return air_guard(c, u, depth);
@@ -651,7 +785,7 @@ void ai_air_defence(Cpu& c, Unit u) {
 // range, then its carriers that take it (by their slot 0x64) and in that
 // range, then its airbases of at least two defenders of filter 3 in that
 // range, the first kind with one, the base whose owner's cities by
-// landmass (the 0x1608 array) not cut off lie within its operational range
+// landmass (the 0x1608 array) that it holds a tile near lie within its operational range
 // (by map_distance_sum for the cities, half the distances for the others)
 // rate highest: the owner's cities on the landmass and one (two by its
 // flag 2, twice by flag 1) less the base's bombers of filter 2's kind 6
@@ -694,7 +828,7 @@ void ai_air_bombard(Cpu& c, Unit u) {
 			const int32_t y = direct_at<map::wrap_y>(c, depth, map, plus(u.y(), Field<int32_t>(c.mem, dy.addr)));
 			if (!direct_at<map::in_bounds>(c, depth, map, x, y)) continue;
 			const int32_t value = direct_at<ai_bombard_value>(c, depth, u, x, y, 1u);
-			const int32_t danger = static_cast<int32_t>(method_at(c, depth, civ3_unit_ai_air_danger_at, u.addr, {u32(x), u32(y)}));
+			const int32_t danger = direct_at<ai_air_danger_at>(c, depth, u, x, y);
 			const int32_t v = quotient(c, value, plus(danger, 1), "unit_ai_air_bombard");
 			if (v > best) best = v, bx = x, by = y;
 		}
@@ -726,7 +860,7 @@ void ai_air_bombard(Cpu& c, Unit u) {
 	const auto rate = [&](int32_t x, int32_t y, auto&& near) {
 		for (int32_t k = 0; k < landmasses(); ++k) {
 			const City home{c.mem, cities.object(array(globals::players_unknown_1608, k))};
-			if (!home || !static_cast<uint8_t>(method_at(c, depth, civ3_unit_ai_city_cut_off, u.addr, {home.addr})) || !near(home))
+			if (!home || !direct_at<ai_holds_near_city>(c, depth, u, home) || !near(home))
 				continue;
 			const int32_t count = array(globals::players_cities_on_landmass, k);
 			const uint32_t flags = u32(array(globals::players_unknown_1600, k));
@@ -853,7 +987,7 @@ void ai_air_bombard(Cpu& c, Unit u) {
 // moves left; follows its path; heals (state 0x1b) where damaged, unless
 // its orders or the go-to it is given (its state) carry it on; and waits
 // for escorts. Then, where its owner has bombers: where a city of its
-// owner by landmass (the 0x1608 array) of flag 2 and not cut off is
+// owner by landmass (the 0x1608 array) of flag 2 that it holds a tile near is
 // within that range (by half the distances) it stays; else it heads for
 // the nearest empty tile (no units of filter 2's kind 0xb) of its own sea
 // (slot 0x34's) within that range of those cities, by the path's length,
@@ -892,7 +1026,7 @@ void ai_carrier(Cpu& c, Unit u) {
 		method_at(c, depth, civ3_unit_set_escortee, u.addr, {~0u});
 		virtual_at(c, depth, u.addr, Unit::step, {u32(direction), 0});
 	};
-	if (static_cast<uint8_t>(method_at(c, depth, civ3_unit_ai_wait_for_aircraft, u.addr))) return;
+	if (direct_at<ai_wait_for_aircraft>(c, depth, u)) return;
 	const int32_t next = static_cast<int8_t>(direct_at<pop_next_move>(c, depth, u));
 	if (next > 0) {
 		virtual_at(c, depth, u.addr, Unit::step, {u32(next), 0});
@@ -904,7 +1038,7 @@ void ai_carrier(Cpu& c, Unit u) {
 		direct_at<set_state>(c, depth, u, 0x1b);
 		if (static_cast<uint8_t>(virtual_at(c, depth, u.addr, Unit::carry_out_orders)) || u.state() != 0) return;
 	}
-	if (static_cast<uint8_t>(method_at(c, depth, civ3_unit_ai_wait_for_escorts, u.addr))) return;
+	if (direct_at<ai_wait_for_escorts>(c, depth, u)) return;
 	const civ3::TradeNet net(c, globals::trade_net);
 	const gaddr<int32_t> dx(c.esp - 0x10), dy(c.esp - 0xc), length(c.esp - 0x1c);
 	const auto bombers = [&] { return others<int16_t>(c, globals::players_units_by_strategy, u.owner(), 6 * 2) > 0; };
@@ -941,7 +1075,7 @@ void ai_carrier(Cpu& c, Unit u) {
 		for (int32_t k = 0; k < landmasses(); ++k) {
 			if (!(Field<uint32_t>(c.mem, others<uint32_t>(c, globals::players_unknown_1600, u.owner()) + u32(k) * 4) & 2)) continue;
 			const City home{c.mem, cities.object(Field<int32_t>(c.mem, others<uint32_t>(c, globals::players_unknown_1608, u.owner()) + u32(k) * 4))};
-			if (!home || !static_cast<uint8_t>(method_at(c, depth, civ3_unit_ai_city_cut_off, u.addr, {home.addr}))) continue;
+			if (!home || !direct_at<ai_holds_near_city>(c, depth, u, home)) continue;
 			const int32_t far_y = direct_at<map::distance_y>(c, depth, map, u.y(), home.y());
 			const int32_t far_x = direct_at<map::distance_x>(c, depth, map, u.x(), home.x());
 			if (plus(far_x, far_y) / 2 <= range) return fortify();
@@ -1074,7 +1208,7 @@ void ai_naval_missile(Cpu& c, Unit u) {
 		method_at(c, depth, civ3_unit_set_escortee, u.addr, {~0u});
 		virtual_at(c, depth, u.addr, Unit::step, {u32(d), 0});
 	};
-	if (static_cast<uint8_t>(method_at(c, depth, civ3_unit_ai_wait_for_aircraft, u.addr))) return;
+	if (direct_at<ai_wait_for_aircraft>(c, depth, u)) return;
 	const int32_t next = static_cast<int8_t>(direct_at<pop_next_move>(c, depth, u));
 	if (next > 0) {
 		virtual_at(c, depth, u.addr, Unit::step, {u32(next), 0});
@@ -1086,7 +1220,7 @@ void ai_naval_missile(Cpu& c, Unit u) {
 		direct_at<set_state>(c, depth, u, 0x1b);
 		if (static_cast<uint8_t>(virtual_at(c, depth, u.addr, Unit::carry_out_orders)) || u.state() != 0) return;
 	}
-	if (static_cast<uint8_t>(method_at(c, depth, civ3_unit_ai_wait_for_escorts, u.addr))) return;
+	if (direct_at<ai_wait_for_escorts>(c, depth, u)) return;
 	const civ3::TradeNet net(c, globals::trade_net);
 	const IdList cities = the_city_list(c);
 	const auto head = [&](int32_t x, int32_t y) {
@@ -1156,7 +1290,7 @@ void ai_naval_missile(Cpu& c, Unit u) {
 			}
 			if (!inside(map, tx, ty)) continue;
 			if (u.x() == tx && u.y() == ty) {
-				method_at(c, depth, civ3_unit_wake_passengers, u.addr);
+				direct_at<wake_passengers>(c, depth, u);
 				return stay();
 			}
 			if (const int32_t d = head(tx, ty); d != 0) return go(d);
@@ -1178,7 +1312,7 @@ void ai_naval_missile(Cpu& c, Unit u) {
 // One that has attacked this turn without blitz (ability 2) fortifies on
 // a tile of feature 23 or next to (or, of a bombard strength and without
 // ability 3, within bombard range of) its owner's city by landmass (the
-// 0x1608 array) that is cut off; else it waits (state 0x1d), carrying out
+// 0x1608 array) that it holds a tile near; else it waits (state 0x1d), carrying out
 // its orders where it can, or fortifies. Otherwise it fortifies where
 // damaged and able to heal; follows its path; escorts a transport
 // (strategies 10 and 11, the slower and the loaded first); attacks the
@@ -1192,7 +1326,7 @@ void ai_naval_missile(Cpu& c, Unit u) {
 // its only unit of filter 4's kind; then heads, by the path's length, for
 // the nearest of: such a tile of its sea without its owner's units of
 // filter 4; without ability 7, the sea tiles next to its owner's cities by
-// landmass (flag 2) that are cut off, owned by an enemy, on its sea and
+// landmass (flag 2) that it holds a tile near, owned by an enemy, on its sea and
 // trade by water, where no tile of another sea is next to them and no
 // one at peace with the city's owner occupies them (staying where it is
 // the only unit of filter 4 there); of a bombard strength without ability
@@ -1255,18 +1389,18 @@ void ai_naval_power(Cpu& c, Unit u) {
 	const auto home_of = [&](int32_t k) {
 		return City{c.mem, cities.object(Field<int32_t>(c.mem, others<uint32_t>(c, globals::players_unknown_1608, u.owner()) + u32(k) * 4))};
 	};
-	const auto cut_off = [&](City city) { return static_cast<uint8_t>(method_at(c, depth, civ3_unit_ai_city_cut_off, u.addr, {city.addr})) != 0; };
-	// Whether a city at the tile is its owner's city of its landmass and cut
-	// off.
+	const auto held_near = [&](City city) { return direct_at<ai_holds_near_city>(c, depth, u, city); };
+	// Whether a city at the tile is its owner's city of its landmass and the
+	// owner holds a tile near it.
 	const auto besieged_home = [&](int32_t x, int32_t y) {
 		const City city = direct_at<map::city_at>(c, depth, x, y);
 		if (!city) return false;
 		const int32_t id = city.id();
 		return id == Field<int32_t>(c.mem, others<uint32_t>(c, globals::players_unknown_1608, u.owner()) + u32(land_of(city.x(), city.y())) * 4) &&
-		       cut_off(city);
+		       held_near(city);
 	};
 	const auto only = [&](int32_t filter) {
-		return static_cast<int32_t>(call_at(c, depth, civ3_count_units_at_unit, {u.addr, u32(filter), ~0u, 1, ~0u}));
+		return direct_at<units::count_at>(c, depth, u, u32(filter), -1, 1, -1);
 	};
 	const auto here = [&](int32_t x, int32_t y) { return u.x() == x && u.y() == y; };
 	const auto path = [&](int32_t x, int32_t y, uint32_t flags, gaddr<int32_t> len) {
@@ -1390,7 +1524,7 @@ void ai_naval_power(Cpu& c, Unit u) {
 			for (int32_t k = 0; k < landmasses() && !stayed; ++k) {
 				if (!(Field<uint32_t>(c.mem, others<uint32_t>(c, globals::players_unknown_1600, u.owner()) + u32(k) * 4) & 2)) continue;
 				const City home = home_of(k);
-				if (!home || !cut_off(home) || !enemy0(home.owner()) ||
+				if (!home || !held_near(home) || !enemy0(home.owner()) ||
 				    !static_cast<uint8_t>(method_at(c, depth, civ3_city_on_sea, home.addr, {u32(sea)})) ||
 				    !direct_at<cities::can_trade_via_water>(c, depth, home))
 					continue;
@@ -1431,7 +1565,7 @@ void ai_naval_power(Cpu& c, Unit u) {
 			for (int32_t k = 0; k < landmasses() && !stayed; ++k) {
 				if (!(Field<uint32_t>(c.mem, others<uint32_t>(c, globals::players_unknown_1600, u.owner()) + u32(k) * 4) & 2)) continue;
 				const City home = home_of(k);
-				if (!home || !cut_off(home) || !enemy0(home.owner()) ||
+				if (!home || !held_near(home) || !enemy0(home.owner()) ||
 				    !static_cast<uint8_t>(method_at(c, depth, civ3_city_on_sea, home.addr, {u32(sea)})))
 					continue;
 				for (int32_t n = 1; n < tiles_in(bombard_range()); ++n) {
@@ -1479,7 +1613,7 @@ void ai_naval_power(Cpu& c, Unit u) {
 		    (!(Field<uint32_t>(c.mem, others<uint32_t>(c, globals::players_unknown_1604, u.owner()) + u32(sea) * 4) & 4) &&
 		     (!ability(0xc) || direct_at<players::knows_tech_with_flags>(c, depth, owner, 0x4000u)));
 		if (unguarded_sea) {
-			const auto guards = static_cast<int32_t>(method_at(c, depth, civ3_player_units_in_state_on, owner.addr, {0x1a, u32(sea)}));
+			const auto guards = direct_at<players::units_in_state_on>(c, depth, owner, 0x1a, sea);
 			const int32_t wars = direct_at<players::war_count>(c, depth, owner, true);
 			if (guards < (wars != 0 ? 1 : 2) && settle(0x1a)) return -2;
 		}
@@ -1613,7 +1747,7 @@ void ai_naval_transport(Cpu& c, Unit u) {
 		direct_at<disembark_passengers>(c, depth, u, x, y);
 	};
 	const auto count_with = [&](int32_t filter, int32_t a, int32_t b, int32_t d) {
-		return static_cast<int32_t>(call_at(c, depth, civ3_count_units_at_unit, {u.addr, u32(filter), u32(a), u32(b), u32(d)}));
+		return direct_at<units::count_at>(c, depth, u, u32(filter), a, b, d);
 	};
 	const auto turns = [&](int32_t len) { return path_turns(c, u, len, depth, fn); };
 	// The walk of a tile's units by tile_units_get, `next` in the frame.
@@ -1652,7 +1786,7 @@ void ai_naval_transport(Cpu& c, Unit u) {
 	const auto coast = [&](int32_t x, int32_t y) {
 		return static_cast<uint8_t>(method_at(c, depth, civ3_map_sea_direction, globals::map, {u32(x), u32(y), u32(u.owner()), dir.addr, sea_of.addr})) &&
 		       F(dir) != 0 && F(sea_of) == sea &&
-		       static_cast<uint8_t>(method_at(c, depth, civ3_unit_ai_can_drop_at, u.addr, {u32(x), u32(y), 1}));
+		       direct_at<ai_can_drop_at>(c, depth, u, x, y, true);
 	};
 	// The tile of the sea next to a coast in its direction.
 	const auto offshore = [&](int32_t d, int32_t x, int32_t y, int32_t& nx, int32_t& ny) {
@@ -1665,7 +1799,7 @@ void ai_naval_transport(Cpu& c, Unit u) {
 		clear_target();
 		return fortify();
 	}
-	if (static_cast<uint8_t>(method_at(c, depth, civ3_unit_ai_wait_for_aircraft, u.addr))) return;
+	if (direct_at<ai_wait_for_aircraft>(c, depth, u)) return;
 	Field<int32_t>(c.mem, c.esp - 0x2c) = static_cast<int8_t>(direct_at<pop_next_move>(c, depth, u));
 	int32_t direction = Field<int32_t>(c.mem, c.esp - 0x2c);
 	const auto alive_after = [&] {
@@ -1686,7 +1820,7 @@ void ai_naval_transport(Cpu& c, Unit u) {
 	// The searches for its passengers: the direction they give, or 0 to go
 	// on, or -2 where they ended its turn.
 	const auto loaded = [&]() -> int32_t {
-		if (static_cast<uint8_t>(method_at(c, depth, civ3_unit_ai_wait_for_escorts, u.addr))) {
+		if (direct_at<ai_wait_for_escorts>(c, depth, u)) {
 			clear_target();
 			return -2;
 		}
@@ -1984,6 +2118,11 @@ void ai_naval_transport(Cpu& c, Unit u) {
 
 } // namespace civ3::units
 
+CIV3_ADAPTER(unit_ai_air_threat_at, civ3::units::ai_air_threat_at);
+CIV3_ADAPTER(unit_ai_air_danger_at, civ3::units::ai_air_danger_at);
+CIV3_ADAPTER(unit_ai_holds_near_city, civ3::units::ai_holds_near_city);
+CIV3_ADAPTER(unit_ai_can_drop_at, civ3::units::ai_can_drop_at);
+CIV3_ADAPTER(unit_ai_strike_value, civ3::units::ai_strike_value);
 CIV3_ADAPTER(unit_ai_nuke_value, civ3::units::ai_nuke_value);
 CIV3_ADAPTER(unit_ai_cruise_missile, civ3::units::ai_cruise_missile);
 CIV3_ADAPTER(unit_ai_nuke, civ3::units::ai_nuke);

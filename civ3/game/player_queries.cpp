@@ -5,20 +5,28 @@
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/tech.h"
 #include "civ3/game/biq/unit_type.h"
+#include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
+#include "civ3/game/tile.h"
+#include "civ3/game/unit.h"
 #include "civ3/override.h"
+
 
 namespace {
 
 using civ3::City;
+using civ3::IdList;
 using civ3::Player;
+using civ3::Unit;
 using rc::Cpu;
 
 int32_t tech_count(const Cpu& c) { return civ3::Field<int32_t>(c.mem, civ3::globals::scenario_tech_count); }
 int32_t building_count(const Cpu& c) { return civ3::Field<int32_t>(c.mem, civ3::globals::scenario_building_count); }
 civ3::Ptr<civ3::biq::Tech> techs(const Cpu& c) { return {c.mem, civ3::globals::scenario_techs}; }
-civ3::Ptr<civ3::biq::Building> buildings(const Cpu& c) { return {c.mem, civ3::globals::scenario_buildings}; }
+civ3::Ptr<civ3::biq::Building> building_records(const Cpu& c) { return {c.mem, civ3::globals::scenario_buildings}; }
+
+constexpr int32_t hidden_nationality = 0x11;
 
 // The player's bit in the masks by player, as `shl` takes the count: modulo 32.
 uint32_t bit(const Player& p) { return 1u << (static_cast<uint32_t>(p.id().get()) & 31); }
@@ -56,9 +64,108 @@ bool counts(const Player& p, const City& city, const City& only) {
 	return city && (!only || city == only) && static_cast<uint32_t>(city.owner().get()) == static_cast<uint32_t>(p.id().get());
 }
 
+// The landmass of (x, y), whose tile the original finds by tile_at's index,
+// inlined, from coordinates that are words.
+int16_t landmass_at(Cpu& c, int32_t x, int32_t y) {
+	const civ3::Map map = civ3::the_map(c);
+	const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) +
+	                        ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF;
+	const civ3::Tile t = civ3::direct<civ3::map::tile>(c, map, static_cast<int32_t>(index));
+	return static_cast<int16_t>(t.call_virtual(c, civ3::Tile::get_landmass));
+}
+
+// The player's colonies, airbases or radar towers on a landmass: their
+// list's objects of its own (the owner's byte against the whole id).
+int32_t buildings_on(Cpu& c, const Player& p, uint32_t list, int32_t landmass) {
+	const civ3::IdList buildings(c, list);
+	int32_t n = 0;
+	for (int32_t i = 0; i <= buildings.last(); ++i) {
+		const civ3::MapBuilding b(c, buildings.object(i));
+		if (!b || static_cast<uint32_t>(b.owner().get()) != static_cast<uint32_t>(p.id().get())) continue;
+		if (landmass_at(c, b.x(), b.y()) == landmass) ++n;
+	}
+	return n;
+}
+
 } // namespace
 
 namespace civ3::players {
+
+// The unit list's last slot is read once, before the loop.
+int32_t units_in_state_at(Cpu& c, Player p, int32_t state, int32_t x, int32_t y) {
+	const IdList units = the_unit_list(c);
+	const int32_t last = units.last();
+	int32_t n = 0;
+	for (int32_t i = 0; i <= last; ++i) {
+		const Unit u(c, units.object(i));
+		if (u && u.owner() == p.id() && u.x() == x && u.y() == y && u.state() == state) ++n;
+	}
+	return n;
+}
+
+int32_t units_in_state_on(Cpu& c, Player p, int32_t state, int32_t landmass) {
+	const IdList units = the_unit_list(c);
+	int32_t n = 0;
+	for (int32_t i = 0; i <= units.last(); ++i) {
+		const Unit u(c, units.object(i));
+		if (!u || u.owner() != p.id()) continue;
+		if (landmass_at(c, u.x(), u.y()) == landmass && u.state() == state) ++n;
+	}
+	return n;
+}
+
+int32_t capital_landmass(Cpu& c, Player p) {
+	const City capital = find_city(the_city_list(c), p.capital());
+	if (!capital) return -1;
+	return landmass_at(c, capital.x(), capital.y());
+}
+
+// Its own index stands for it, not its id.
+int32_t rivals_on_landmass(Cpu& c, Player p, int32_t landmass) {
+	const uint32_t in_game = the_game(c).player_bits();
+	int32_t n = 0;
+	for (uint32_t q = 1; q < Player::count; ++q) {
+		const Player other = player(c, q);
+		if (!(in_game & (1u << (static_cast<uint32_t>(other.id().get()) & 31)))) continue;
+		if (static_cast<int32_t>(q) == p.id()) continue;
+		if (other.cities_on_landmass()[static_cast<uint32_t>(landmass)] > 0) ++n;
+	}
+	return n;
+}
+
+// Of the other players' cities, those city_on_sea says are on the sea (the
+// owner's byte against the whole id).
+int32_t foreign_cities_on(Cpu& c, Player p, int32_t sea) {
+	const IdList cities = the_city_list(c);
+	int32_t n = 0;
+	for (int32_t i = 0; i <= cities.last(); ++i) {
+		const City city = find_city(cities, i);
+		if (!city || static_cast<uint32_t>(city.owner().get()) == static_cast<uint32_t>(p.id().get())) continue;
+		if (direct<cities::on_sea>(c, city, sea)) ++n;
+	}
+	return n;
+}
+
+// The owner as it sees it, as units::owner_seen_by gives it, which the
+// original inlines twice, asking the ability each time.
+bool is_hostile_unit(Cpu& c, Player p, Unit u) {
+	const auto seen_owner = [&] {
+		const int32_t id = p.id();
+		return direct<units::has_ability>(c, u, hidden_nationality) && id != -1 && id != 0 && id != u.owner() ? 0 : u.owner();
+	};
+	if (p.at_war()[static_cast<uint32_t>(seen_owner())]) return true;
+	return (p.contact()[static_cast<uint32_t>(seen_owner())] & Player::contact_20) != 0;
+}
+
+int32_t colonies_on_landmass(Cpu& c, Player p, int32_t landmass) {
+	return buildings_on(c, p, globals::colony_list, landmass);
+}
+int32_t airbases_on_landmass(Cpu& c, Player p, int32_t landmass) {
+	return buildings_on(c, p, globals::airbase_list, landmass);
+}
+int32_t radar_towers_on_landmass(Cpu& c, Player p, int32_t landmass) {
+	return buildings_on(c, p, globals::radar_tower_list, landmass);
+}
 
 bool has_tech(Cpu& c, Player p, int32_t tech) {
 	if (tech == -1) return true;
@@ -82,7 +189,7 @@ bool knows_tech_with_flags(Cpu& c, Player p, uint32_t flags) {
 int32_t count_wonders_with_flag(Cpu& c, Player p, uint32_t flags, City city) {
 	int32_t count = 0;
 	for (int32_t b = 0; b < building_count(c); ++b) {
-		const biq::Building bldg = buildings(c)[static_cast<uint32_t>(b)];
+		const biq::Building bldg = building_records(c)[static_cast<uint32_t>(b)];
 		if (!allowed(p, bldg) || !(bldg.wonder_flags() & flags)) continue;
 		City at{c, 0};
 		if (bldg.characteristics() & biq::Building::wonder) {
@@ -103,7 +210,7 @@ int32_t count_wonders_with_flag(Cpu& c, Player p, uint32_t flags, City city) {
 int32_t count_wonders_with_small_flag(Cpu& c, Player p, uint32_t flags, City city) {
 	int32_t count = 0;
 	for (int32_t b = 0; b < building_count(c); ++b) {
-		const biq::Building bldg = buildings(c)[static_cast<uint32_t>(b)];
+		const biq::Building bldg = building_records(c)[static_cast<uint32_t>(b)];
 		if (!allowed(p, bldg) || !(bldg.small_wonder_flags() & flags)) continue;
 		City at{c, 0};
 		if (bldg.characteristics() & biq::Building::small_wonder) {
@@ -120,7 +227,7 @@ int32_t count_wonders_with_small_flag(Cpu& c, Player p, uint32_t flags, City cit
 
 bool has_wonder_doubling_happiness_of(Cpu& c, Player p, int32_t building) {
 	for (int32_t b = 0; b < building_count(c); ++b) {
-		const biq::Building bldg = buildings(c)[static_cast<uint32_t>(b)];
+		const biq::Building bldg = building_records(c)[static_cast<uint32_t>(b)];
 		if (!(bldg.characteristics() & biq::Building::wonder) || bldg.doubles_happiness_of() != building ||
 		    !allowed(p, bldg) || obsolete(c, p, bldg))
 			continue;
@@ -180,3 +287,12 @@ CIV3_ADAPTER(player_count_wonders_with_small_flag, civ3::players::count_wonders_
 CIV3_ADAPTER(player_has_wonder_doubling_happiness_of, civ3::players::has_wonder_doubling_happiness_of);
 CIV3_ADAPTER(player_sees_tile, civ3::players::sees_tile);
 CIV3_ADAPTER(player_has_wonder, civ3::players::has_wonder);
+CIV3_ADAPTER(player_units_in_state_at, civ3::players::units_in_state_at);
+CIV3_ADAPTER(player_is_hostile_unit, civ3::players::is_hostile_unit);
+CIV3_ADAPTER(player_units_in_state_on, civ3::players::units_in_state_on);
+CIV3_ADAPTER(player_capital_landmass, civ3::players::capital_landmass);
+CIV3_ADAPTER(player_rivals_on_landmass, civ3::players::rivals_on_landmass);
+CIV3_ADAPTER(player_foreign_cities_on, civ3::players::foreign_cities_on);
+CIV3_ADAPTER(player_colonies_on_landmass, civ3::players::colonies_on_landmass);
+CIV3_ADAPTER(player_airbases_on_landmass, civ3::players::airbases_on_landmass);
+CIV3_ADAPTER(player_radar_towers_on_landmass, civ3::players::radar_towers_on_landmass);

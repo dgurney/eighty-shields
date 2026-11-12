@@ -390,9 +390,10 @@ const ESCORT_TESTS: [&str; 4] = ["unit_has_escorters", "unit_add_escorter", "uni
 
 // The kinds that make the world, which a world's first argument is.
 const FIRST: &[&str] = &[
-    "move-unit", "move-game", "move-unit-item", "strike-unit", "attack-unit", "air-defence-unit", "move-owner", "move-map", "move-tile", "move-city", "production-city",
-    "move-colony", "move-airbase", "move-radar-tower", "move-outpost", "found-unit", "found-owner", "found-city", "capture-owner", "capture-loser",
-    "capture-city", "capture-citizen", "flip-city", "leader-unit",
+    "move-unit", "move-game", "move-unit-item", "strike-unit", "attack-unit", "air-defence-unit", "move-owner", "move-map", "move-tile",
+    "move-city", "production-city", "move-colony", "move-airbase", "move-radar-tower", "move-outpost", "found-unit", "found-owner",
+    "found-city", "found-tile", "found-game", "found-map", "capture-owner", "capture-loser", "capture-city", "capture-citizen",
+    "flip-city", "leader-unit",
 ];
 
 /// GUESTS' move-unit: the commands' and what the moves add, the player's slots that answer and the
@@ -1871,6 +1872,12 @@ fn found(cx: &mut Cx) -> R<()> {
         diffs.put((at + DIFF_FREE_UNITS) as usize, &dwords(&free));
         let support = [rng.choice(&[0, 1, 4]), rng.choice(&[0, 1, 2])];
         diffs.put((at + uq::DIFF_FREE_SUPPORT) as usize, &dwords(&support));
+        // The AI's trade rate, which only the margin of its deals reads (game_ai_trade_margin), as the install's
+        // DIFF records have it.
+        if cx.ctx.function == "game_ai_trade_margin" {
+            let rate = real_biq::field_value(cx.rng, "DIFF", uq::DIFF_AI_TRADE_RATE as usize, 4, true, Some(100))?;
+            diffs.put_u32((at + uq::DIFF_AI_TRADE_RATE) as usize, rate);
+        }
     }
     let a = place_sparse(cx, &diffs)?;
     uq::scenario_array(cx, "difficulties", a, FOUND_DIFFS);
@@ -3384,14 +3391,23 @@ pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
             cx.st.write32(t, bits);
             return Ok(v);
         }
-        "found-unit" | "found-owner" | "found-city" => {
+        "found-unit" | "found-owner" | "found-city" | "found-tile" | "found-game" | "found-map" => {
             let inner = match base {
                 "found-unit" => "move-unit",
                 "found-owner" => "move-owner",
+                "found-tile" => "move-tile",
+                "found-game" => "move-game",
+                "found-map" => "move-map",
                 _ => "move-city",
             };
-            let v = value_of(cx, inner, edge)?;
+            let mut v = value_of(cx, inner, edge)?;
             found(cx)?;
+            // The AI's offence asks of its best target's tile whether it is its owner's target city of the
+            // landmass (tile_is_landmass_city): half the time a city's tile.
+            let city_tiles = city_query(cx.ctx).city_tiles.clone();
+            if base == "found-tile" && !city_tiles.is_empty() && cx.rng.random() < 0.5 {
+                v = cx.rng.choice(&city_tiles);
+            }
             let at = if base == "found-city" { v } else { city_query(cx.ctx).cities[0] };
             cx.ctx.set(Found(at));
             let r = unit_rules(cx.ctx);
@@ -3566,6 +3582,35 @@ pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
     let m = world_map(cx.ctx);
     match base {
         "move-x" => move_x(cx, &q, &m, edge),
+        "move-escort-walk" => {
+            // The slot a walk of the unit's escorters left (unit_next_escorter): -1 where it starts or after its
+            // last, else one it found, an escorter's, or now and then any of the ten.
+            let first = read32(cx.st, q.unit + UNIT_ESCORTERS_FIRST);
+            let held: Vec<i64> =
+                (0..uq::ESCORTER_SLOTS).filter(|k| read32(cx.st, first + 4 * k) != M32).collect();
+            let e = edge.unwrap_or_else(|| pick(cx.rng, &[2.0, 3.0, 1.0]));
+            let slot = match e {
+                0 => M32,
+                1 if !held.is_empty() => cx.rng.choice(&held),
+                _ => cx.rng.randrange_to(uq::ESCORTER_SLOTS),
+            };
+            return place(cx, &le_words([slot]));
+        }
+        "move-escorter-id" => {
+            // A unit's id that the AI asks whether it escorts the unit (unit_has_escorter): mostly one of its
+            // world's units that escorts it, else another of them, the unit itself or none.
+            let first = read32(cx.st, q.unit + UNIT_ESCORTERS_FIRST);
+            let held: Vec<i64> =
+                (0..uq::ESCORTER_SLOTS).map(|k| read32(cx.st, first + 4 * k)).filter(|id| *id != M32).collect();
+            let e = edge.unwrap_or_else(|| pick(cx.rng, &[4.0, 2.0, 1.0, 1.0]));
+            let own = read32(cx.st, q.unit + uq::UNIT_ID);
+            return Ok(match e {
+                0 if !held.is_empty() => cx.rng.choice(&held),
+                0 | 1 => read32(cx.st, cx.rng.choice(&others_of(&q)) + uq::UNIT_ID),
+                2 => own,
+                _ => M32,
+            });
+        }
         "move-in-x" => {
             // A tile the AI looks at around the unit: on the map, mostly a neighbour, else its own or the city's.
             let e = edge.unwrap_or_else(|| pick(cx.rng, &[12.0, 3.0, 3.0]));
@@ -3625,6 +3670,18 @@ pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
             let none = !killer && cx.ctx.negative_kinds.contains(base);
             let other = if anyone { cx.rng.randrange_to(32) } else { cx.rng.randrange_to(PLAYERS) };
             Ok([if none { M32 } else { PLAYERS - 1 }, 0, q.owner, other][e] & M32)
+        }
+        "move-own-x" => {
+            // The unit's own place, which the AI's search of a carrier is given (unit_ai_offence and unit_ai_defence
+            // pass the unit's x and y); move-y gives its y.
+            cx.ctx.set(MoveTo(q.x, q.y));
+            Ok(q.x & M32)
+        }
+        "move-owner-id" => {
+            // A unit's owner, by which the AI's queries index the players' arrays (tile_is_landmass_city's of a
+            // unit_ai_offence): the unit's own mostly, else another of the world's players, whose arrays it sets up.
+            let e = edge.unwrap_or_else(|| pick(cx.rng, &[3.0, 1.0]));
+            Ok(if e == 0 { q.owner } else { cx.rng.randrange_to(PLAYERS) })
         }
         "move-done" => {
             let e = edge.unwrap_or_else(|| pick(cx.rng, &[9.0, 1.0]));
@@ -3876,6 +3933,10 @@ pub fn module() -> Module {
             KindDecl::new("culture-record", 1),
             KindDecl::new("move-x", 5),
             KindDecl::new("move-y", 1),
+            KindDecl::new("move-escort-walk", 3),
+            KindDecl::new("move-escorter-id", 4),
+            KindDecl::new("move-owner-id", 2),
+            KindDecl::new("move-own-x", 1),
             KindDecl::new("move-in-x", 3),
             KindDecl::new("move-in-y", 1),
             KindDecl::new("move-direction", 3),
@@ -3899,6 +3960,9 @@ pub fn module() -> Module {
             world("found-unit", 4),
             world("found-owner", 2),
             world("found-city", 2),
+            world("found-tile", 2),
+            world("found-game", 2),
+            world("found-map", 1),
             KindDecl::new("found-name", 5),
             KindDecl::new("found-id", 7),
             KindDecl::new("found-race", 2),

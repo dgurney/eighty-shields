@@ -126,6 +126,18 @@ bool trades_resource_with(Cpu& c, Player p, int32_t q) {
 	return false;
 }
 
+// Whether it exchanges a resource with q, a player in the game: both the
+// first and the second byte of its trades not 0 for one of the GOOD records.
+bool exchanges_resource_with(Cpu& c, Player p, int32_t q) {
+	if (!(the_game(c).player_bits() & bit(Field<int32_t>(c.mem, globals::players_id + u32(q) * player_size)))) return false;
+	const int32_t goods = Field<int32_t>(c.mem, globals::scenario_good_count);
+	for (int32_t i = 0; i < goods; ++i) {
+		const uint32_t at = u32(q) * trade_by_player + u32(i) * trade_by_good;
+		if (p.unknown_1614()[at] && p.unknown_1614()[at + 1]) return true;
+	}
+	return false;
+}
+
 // The players 1 to 31 in the game but itself that it has contact with.
 int32_t contact_count(Cpu& c, Player p) {
 	int32_t n = 0;
@@ -194,6 +206,7 @@ CIV3_ADAPTER(player_can_trade_maps, civ3::players::can_trade_maps);
 CIV3_ADAPTER(player_can_trade_communications, civ3::players::can_trade_communications);
 CIV3_ADAPTER(player_shares_landmass, civ3::players::shares_landmass);
 CIV3_ADAPTER(player_trades_resource_with, civ3::players::trades_resource_with);
+CIV3_ADAPTER(player_exchanges_resource_with, civ3::players::exchanges_resource_with);
 CIV3_ADAPTER(player_contact_count, civ3::players::contact_count);
 CIV3_ADAPTER(player_war_count, civ3::players::war_count);
 CIV3_ADAPTER(player_pact_count, civ3::players::pact_count);

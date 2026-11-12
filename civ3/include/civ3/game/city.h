@@ -417,6 +417,9 @@ namespace cities {
 bool has_improvement(rc::Cpu& c, City city, int32_t building, bool include_auto);
 // Whether the improvement is obsolete for its owner.
 bool improvement_obsolete(rc::Cpu& c, City city, int32_t building);
+// Whether an improvement beats the best so far: more production, the
+// same with less maintenance, or the same with less pollution.
+bool improvement_beats(rc::Cpu& c, City city, int32_t building, int32_t production, int32_t maintenance, int32_t pollution);
 // Whether it has a resource (a GOOD record's index): the city's own where
 // its owner has no capital or it has no trade route to it, else one the
 // owner imports or the city's own of an owner in the game.
@@ -749,6 +752,7 @@ CIV3_NATIVE(thiscall, civ3::bitmap::init, bitmap_init);
 CIV3_NATIVE(thiscall, civ3::cities::has_improvement, city_has_improvement);
 CIV3_NATIVE(thiscall, civ3::cities::size_level, city_size_level);
 CIV3_NATIVE(thiscall, civ3::cities::improvement_obsolete, city_improvement_obsolete);
+CIV3_NATIVE(thiscall, civ3::cities::improvement_beats, city_improvement_beats);
 CIV3_NATIVE(thiscall, civ3::cities::has_resource, city_has_resource);
 CIV3_NATIVE(thiscall, civ3::cities::can_trade_via_air, city_can_trade_via_air);
 CIV3_NATIVE(thiscall, civ3::cities::can_trade_via_water, city_can_trade_via_water);

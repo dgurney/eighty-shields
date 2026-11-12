@@ -1156,7 +1156,7 @@ fn late_1(t: &mut Tables) {
         (0x005d7180, "map_food_yield_at"), (0x005d75f0, "map_shield_yield_at"),
         (0x005d7ad0, "map_commerce_yield_at"),
         (0x004b4dd0, "city_can_draft"), (0x004b4f70, "city_draft"), (0x004b6010, "city_hurry"),
-        (0x00566140, "player_research_turns"), (0x005b5280, "unit_attack_tile"), (0x00466a60, "unit_wait"),
+        (0x00566140, "player_research_turns"), (0x005b5280, "unit_attack_tile"), (0x00466a60, "unit_take_order"),
         (0x0044d610, "unit_ai_seek_city"), (0x0044dd00, "unit_ai_seek_victory_location"),
         (0x0044fae0, "unit_ai_barbarian"), (0x004507b0, "unit_ai_offence"), (0x00452510, "unit_ai_defence"),
         (0x00455140, "unit_ai_move_artillery"), (0x00455690, "unit_ai_explore"), (0x004557d0, "unit_ai_army"),

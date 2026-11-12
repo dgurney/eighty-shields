@@ -34,9 +34,7 @@
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(rand);
 CIV3_HAND_WRITTEN(is_multiplayer_host);
-CIV3_RECOMPILED(player_exchanges_resource_with);
 CIV3_RECOMPILED(resource_is_tradable);
-CIV3_RECOMPILED(game_ai_trade_margin);
 CIV3_RECOMPILED(mp_unlock_technology);
 CIV3_RECOMPILED(find_nearest_city);
 CIV3_HAND_WRITTEN(diplomacy_form_do_diplomacy);
@@ -770,11 +768,10 @@ void negotiate_with(Cpu& c, Player p, int32_t q) {
 			}
 		}
 		if (ours == -1 && theirs == -1) break;
-		if (ours == -1 && !static_cast<uint8_t>(method_at(c, depth, civ3_player_exchanges_resource_with, p.addr, {u32(q)})))
+		if (ours == -1 && !direct_at<players::exchanges_resource_with>(c, depth, p, q))
 			break;
 		if (ours != -1 && theirs == -1 &&
-		    !static_cast<uint8_t>(
-				method_at(c, depth, civ3_player_exchanges_resource_with, them.addr, {u32(p.id())})))
+		    !direct_at<players::exchanges_resource_with>(c, depth, them, p.id()))
 			break;
 		clear(c, depth, ours_list);
 		clear(c, depth, theirs_list);
@@ -870,7 +867,7 @@ void negotiate_with(Cpu& c, Player p, int32_t q) {
 			rest();
 		}
 		const auto margin = [&] {
-			return static_cast<int32_t>(method_at(c, depth, civ3_game_ai_trade_margin, globals::game));
+			return direct_at<civ3::game::ai_trade_margin>(c, depth, the_game(c));
 		};
 		if (static_cast<int32_t>(u32(margin()) * u32(in)) / 100 <= out ||
 		    static_cast<int32_t>(u32(margin()) * u32(out)) / 100 <= in)

@@ -3824,6 +3824,12 @@ args = ["ecx=claim-map", "claim-x", "claim-y"]
 globals = { map = "map-world" }
 level = "native"
 
+[map_continent]
+address = 0x00437a50
+args = ["ecx=found-map", "only-of:0,1,2,3"]
+globals = { map = "map-world" }
+level = "native"
+
 [territory_stronger_claim]
 address = 0x005d3850
 args = ["ecx=claim-map", "claim-city", "claim-city"]
@@ -5037,11 +5043,16 @@ level = "native"
 # unit is one.
 [unit_escorter_count]
 address = 0x005b2aa0
-recompiled = true
+args = ["ecx=move-unit", "bool"]
+globals = { map = "map-world" }
+level = "native"
 
 [unit_has_escorter]
 address = 0x005b2b80
-recompiled = true
+args = ["ecx=move-unit", "move-escorter-id"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
 
 # The animation that units (at 0x27c) and cities (at 0x3bc) hold
 # (civ3/include/civ3/engine/animation.h), whose constructor draws a random
@@ -10395,11 +10406,16 @@ states = 2048
 # search for a transport (#217).
 [tile_base_shields]
 address = 0x005dbdd0
-recompiled = true
+args = ["ecx=tile:tile_bool0@0x78,tile_terrain_index@0xc8"]
+globals = { scenario_terrains = "rule-terrains" }
+level = "native"
 
 [unit_ai_wait_for_escorts]
 address = 0x0044e610
-recompiled = true
+args = ["ecx=found-unit"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "al"
+level = "native"
 
 # The search of a worker job's work for a unit of another strategy, by
 # the state it would take.
@@ -10410,7 +10426,10 @@ recompiled = true
 # A unit's move to the tile around it that its slot 0x30 values most.
 [unit_ai_seek_best_tile]
 address = 0x0044eb10
-recompiled = true
+args = ["ecx=found-unit"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "al"
+level = "native"
 
 # The odds of the unit's battle against the defender of (x, y), without a
 # fight (C3X's Fighter_eval_tile_vulnerability).
@@ -10438,19 +10457,29 @@ recompiled = true
 # within some turns, as the search of a colony.
 [unit_ai_board_here]
 address = 0x0044d310
-recompiled = true
+args = ["ecx=found-unit"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "al"
+level = "native"
+states = 2048
 
 [unit_ai_find_carrier]
 address = 0x0044d1d0
-recompiled = true
+args = ["ecx=found-unit", "move-own-x", "move-y"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
+level = "native"
 
 [unit_ai_seek_airbase]
 address = 0x0044e0a0
-recompiled = true
+args = ["ecx=found-unit", "only-of:1,3"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
+level = "native"
 
 [unit_ai_seek_radar_tower]
 address = 0x0044e2e0
-recompiled = true
+args = ["ecx=found-unit", "only-of:1,3"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
+level = "native"
 
 # Whether a unit may teleport (in no transport), its teleport by a
 # telepad to (x, y), whether a tile holds its landmass's city of a player's
@@ -10458,7 +10487,10 @@ recompiled = true
 # Unit_ai_eval_airdrop_target).
 [unit_may_teleport]
 address = 0x005c3c20
-recompiled = true
+args = ["ecx=query-unit"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
 
 [unit_teleport_by]
 address = 0x005c4050
@@ -10469,7 +10501,10 @@ level = "native"
 
 [tile_is_landmass_city]
 address = 0x005da140
-recompiled = true
+args = ["ecx=found-tile", "found-player"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
 
 [unit_ai_airdrop_value]
 address = 0x0044b870
@@ -10479,21 +10514,33 @@ level = "native"
 
 [unit_ai_can_drop_at]
 address = 0x0044b6b0
-recompiled = true
+args = ["ecx=found-unit", "move-in-x", "move-in-y", "bool"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "al"
+level = "native"
 
 [unit_ai_air_danger_at]
 address = 0x0044b2a0
-recompiled = true
+args = ["ecx=air-defence-unit", "move-in-x", "move-in-y"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
+level = "native"
 
 # Whether a leader may form an army, and start a scientific golden age
 # (C3X's names).
 [unit_ai_can_form_army]
 address = 0x005bc980
-recompiled = true
+args = ["ecx=leader-unit"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+states = 2048
 
 [unit_ai_can_start_science_age]
 address = 0x005c0300
-recompiled = true
+args = ["ecx=leader-unit"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
 
 # The map building a captive goes home to in a game of Reverse Capture the
 # Flag.
@@ -10569,11 +10616,15 @@ states = 4096
 
 [tile_base_food]
 address = 0x005dbd80
-recompiled = true
+args = ["ecx=tile:tile_bool0@0x78,tile_terrain_index@0xc8"]
+globals = { scenario_terrains = "rule-terrains" }
+level = "native"
 
 [tile_base_commerce]
 address = 0x005dbe20
-recompiled = true
+args = ["ecx=tile:tile_bool0@0x78,tile_terrain_index@0xc8"]
+globals = { scenario_terrains = "rule-terrains" }
+level = "native"
 
 [unit_skip_turn]
 address = 0x005beae0
@@ -10699,7 +10750,9 @@ level = "native"
 # units on a unit's tile by a filter.
 [player_units_in_state_on]
 address = 0x0044a500
-recompiled = true
+args = ["ecx=found-owner", "move-state", "only-of:0,1,2,3"]
+globals = { map = "map-world" }
+level = "native"
 
 [player_strategy_units_on]
 address = 0x00449ea0
@@ -10709,27 +10762,39 @@ level = "native"
 
 [player_capital_landmass]
 address = 0x00501480
-recompiled = true
+args = ["ecx=found-owner"]
+globals = { map = "map-world" }
+level = "native"
 
 [player_rivals_on_landmass]
 address = 0x005014f0
-recompiled = true
+args = ["ecx=found-owner", "only-of:0,1,2,3"]
+globals = { map = "map-world" }
+level = "native"
 
 [player_foreign_cities_on]
 address = 0x00501550
-recompiled = true
+args = ["ecx=found-owner", "only-of:0,1,2,3"]
+globals = { map = "map-world" }
+level = "native"
 
 [player_colonies_on_landmass]
 address = 0x005015b0
-recompiled = true
+args = ["ecx=found-owner", "only-of:0,1,2,3"]
+globals = { map = "map-world" }
+level = "native"
 
 [player_airbases_on_landmass]
 address = 0x00501640
-recompiled = true
+args = ["ecx=found-owner", "only-of:0,1,2,3"]
+globals = { map = "map-world" }
+level = "native"
 
 [player_radar_towers_on_landmass]
 address = 0x005016d0
-recompiled = true
+args = ["ecx=found-owner", "only-of:0,1,2,3"]
+globals = { map = "map-world" }
+level = "native"
 
 [best_specialist]
 address = 0x004baea0
@@ -10737,19 +10802,29 @@ recompiled = true
 
 [city_luxury_faces]
 address = 0x004baf80
-recompiled = true
+args = ["ecx=production-city", "bool"]
+globals = { map = "map-world" }
+level = "native"
 
 [city_improvement_beats]
 address = 0x00433cd0
-recompiled = true
+args = ["ecx=city-world", "city-building", "one-of:0,1,2,5", "one-of:0,1,2", "one-of:0,1,2"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
 
 [city_cheapest_defender_order]
 address = 0x0042bee0
-recompiled = true
+args = ["ecx=production-city", "pointer:8:whole"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [count_units_at_unit]
 address = 0x005a6030
-recompiled = true
+args = ["query-unit", "query-filter", "query-filter-arg", "query-filter-arg", "only-of:0xffffffff"]
+globals = { map = "map-world" }
+level = "native"
 
 # The AI's units (civ3/game/ai_units.cpp, #217): the dispatcher that the
 # unit's turn calls, an escort's turn, C3X's Unit_ai_can_sacrifice, whether
@@ -10872,15 +10947,22 @@ level = "native"
 
 [player_units_in_state_at]
 address = 0x0044a490
-recompiled = true
+args = ["ecx=found-owner", "move-state", "move-in-x", "move-in-y"]
+globals = { map = "map-world" }
+level = "native"
 
 [unit_ai_air_threat_at]
 address = 0x0044b100
-recompiled = true
+args = ["ecx=air-defence-unit", "move-in-x", "move-in-y"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
+level = "native"
 
 [unit_can_precision_strike]
 address = 0x005c7320
-recompiled = true
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
 
 [unit_ai_naval_power]
 address = 0x00458120
@@ -10915,7 +10997,10 @@ states = 1024
 
 [unit_ai_wait_for_aircraft]
 address = 0x0044e520
-recompiled = true
+args = ["ecx=found-unit"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "al"
+level = "native"
 
 
 [unit_ai_nuke_value]
@@ -10927,7 +11012,9 @@ states = 1024
 
 [unit_ai_strike_value]
 address = 0x0044cd40
-recompiled = true
+args = ["ecx=found-unit", "move-in-x", "move-in-y"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
+level = "native"
 
 [unit_ai_nuke]
 address = 0x004602c0
@@ -10954,7 +11041,10 @@ states = 1024
 
 [unit_wake_passengers]
 address = 0x005c5ae0
-recompiled = true
+args = ["ecx=found-unit"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 
 # The reasons its seven calls push: 1, 3 and 12.
@@ -11084,17 +11174,25 @@ level = "native"
 address = 0x0052c850
 recompiled = true
 
-[unit_ai_city_cut_off]
+[unit_ai_holds_near_city]
 address = 0x0044b570
-recompiled = true
+args = ["ecx=found-unit", "found-city"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "al"
+level = "native"
 
 [unit_shield_cost]
 address = 0x005bc940
-recompiled = true
+args = ["ecx=query-unit", "bool"]
+globals = { map = "map-world" }
+level = "native"
 
 [unit_next_escorter]
 address = 0x005b2b20
-recompiled = true
+args = ["ecx=move-unit", "move-escort-walk", "bool"]
+globals = { map = "map-world" }
+keeps.registers = ["ecx[16:31]"]
+level = "native"
 
 # The culture a sacrifice brings: the owner's cost of its type, scaled,
 # doubled by some of its city's improvements.
@@ -11116,9 +11214,12 @@ returns = "eax"
 level = "readable"
 
 
-[unit_wait]
+[unit_take_order]
 address = 0x00466a60
-recompiled = true
+args = ["ecx=move-unit", "move-state"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5" }
+returns = "al"
+level = "native"
 
 # What the attitude calls: the affinity of two sets of flavours.
 [flavors_affinity]
@@ -12405,6 +12506,13 @@ level = "native"
 [player_is_enemy_unit]
 address = 0x00558f70
 args = ["ecx=phase-reviewer", "phase-unit"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[player_is_hostile_unit]
+address = 0x00558fc0
+args = ["ecx=found-owner", "move-other"]
 globals = { map = "map-world" }
 returns = "al"
 level = "native"
@@ -16971,11 +17079,16 @@ recompiled = true
 
 [player_exchanges_resource_with]
 address = 0x0055e940
-recompiled = true
+args = ["ecx=phase-trader", "phase-other"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
 
 [game_ai_trade_margin]
 address = 0x00443a40
-recompiled = true
+args = ["ecx=found-game"]
+globals = { map = "map-world" }
+level = "native"
 
 [game_setup_has_alliances]
 address = 0x005e2420

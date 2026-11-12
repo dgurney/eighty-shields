@@ -217,6 +217,13 @@ bool has_colony(rc::Cpu& c, Tile t);
 int32_t irrigation_bonus(rc::Cpu& c, Tile t);
 int32_t movement_cost(rc::Cpu& c, Tile t);
 int32_t defence_bonus(rc::Cpu& c, Tile t);
+// The food, shields and commerce of its terrain alone, the same way.
+int32_t base_food(rc::Cpu& c, Tile t);
+int32_t base_shields(rc::Cpu& c, Tile t);
+int32_t base_commerce(rc::Cpu& c, Tile t);
+// Whether its city is the one the player's unknown_1608 holds for its
+// landmass.
+bool is_landmass_city(rc::Cpu& c, Tile t, int32_t player);
 // Whether it has a road that the player may use: one outside the territory
 // of a player at war with them.
 bool has_road_for(rc::Cpu& c, Tile t, uint8_t player);
@@ -386,4 +393,8 @@ CIV3_NATIVE(thiscall, civ3::tile::has_colony, tile_has_colony);
 CIV3_NATIVE(thiscall, civ3::tile::irrigation_bonus, tile_irrigation_bonus);
 CIV3_NATIVE(thiscall, civ3::tile::movement_cost, tile_movement_cost);
 CIV3_NATIVE(thiscall, civ3::tile::defence_bonus, tile_defence_bonus);
+CIV3_NATIVE(thiscall, civ3::tile::base_food, tile_base_food);
+CIV3_NATIVE(thiscall, civ3::tile::base_shields, tile_base_shields);
+CIV3_NATIVE(thiscall, civ3::tile::base_commerce, tile_base_commerce);
+CIV3_NATIVE(thiscall, civ3::tile::is_landmass_city, tile_is_landmass_city);
 CIV3_NATIVE(thiscall, civ3::tile::has_road_for, tile_has_road_for);

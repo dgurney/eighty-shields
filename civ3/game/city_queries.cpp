@@ -258,6 +258,16 @@ bool has_improvement(rc::Cpu& c, City city, int32_t b, bool include_auto) {
 
 bool improvement_obsolete(rc::Cpu& c, City city, int32_t b) { return obsolete(c, 0, city, b); }
 
+// More production (none once obsolete), then less maintenance, then less
+// pollution.
+bool improvement_beats(rc::Cpu& c, City city, int32_t b, int32_t production, int32_t maintenance, int32_t pollution) {
+	const Building r = building(c, b);
+	const int32_t own = direct<improvement_obsolete>(c, city, b) ? 0 : r.production().get();
+	if (own != production) return own > production;
+	if (r.maintenance() != maintenance) return r.maintenance() < maintenance;
+	return r.pollution() < pollution;
+}
+
 // The capital is the city list's, inlined; without a route to it, a city's
 // own resources count. The count of the offers is called, and not used.
 bool has_resource(rc::Cpu& c, City city, int32_t r) {
@@ -731,6 +741,7 @@ CIV3_ADAPTER(bitmap_set, civ3::bitmap::set);
 CIV3_ADAPTER(bitmap_init, civ3::bitmap::init);
 CIV3_ADAPTER(city_has_improvement, civ3::cities::has_improvement);
 CIV3_ADAPTER(city_improvement_obsolete, civ3::cities::improvement_obsolete);
+CIV3_ADAPTER(city_improvement_beats, civ3::cities::improvement_beats);
 CIV3_ADAPTER(city_has_resource, civ3::cities::has_resource);
 CIV3_ADAPTER(city_can_trade_via_air, civ3::cities::can_trade_via_air);
 CIV3_ADAPTER(city_can_trade_via_water, civ3::cities::can_trade_via_water);

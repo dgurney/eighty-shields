@@ -64,6 +64,9 @@ Tile tile_xy(rc::Cpu& c, Map map, int32_t x, int32_t y) {
 	return {c, map.call_virtual(c, Map::tile_unchecked_slot, {index})};
 }
 
+// Unchecked.
+Continent continent_at(rc::Cpu&, Map map, int32_t index) { return map.continents()[static_cast<uint32_t>(index)]; }
+
 int32_t wrap_x(rc::Cpu&, Map map, int32_t x) { return wrap(map.wrap_flags() & Map::wraps_x, map.width(), x); }
 
 // Its callers read the upper halves of what the original leaves in ecx and
@@ -167,6 +170,7 @@ CIV3_ADAPTER(map_tile, civ3::map::tile);
 CIV3_ADAPTER(tile_at, civ3::map::tile_at);
 CIV3_ADAPTER(map_tile_unchecked, civ3::map::tile_unchecked);
 CIV3_ADAPTER(map_tile_xy, civ3::map::tile_xy);
+CIV3_ADAPTER(map_continent, civ3::map::continent_at);
 CIV3_ADAPTER(map_wrap_x, civ3::map::wrap_x);
 CIV3_ADAPTER(map_wrap_y, civ3::map::wrap_y);
 CIV3_ADAPTER(map_in_bounds, civ3::map::in_bounds);

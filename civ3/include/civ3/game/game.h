@@ -385,6 +385,8 @@ int32_t year_to_turn(rc::Cpu& c, int32_t year);
 // Their setters: the city's id, and the byte of whether it is built.
 void set_wonder_city(rc::Cpu& c, Game g, int32_t building, int32_t city);
 void set_wonder_built(rc::Cpu& c, Game g, int32_t building, uint8_t built);
+// The AI's trade rate of the game's difficulty.
+int32_t ai_trade_margin(rc::Cpu& c, Game g);
 
 // The GAME record (civ3/game/game_record.cpp): the game's DataIO slots
 // (vtable 0x0066cb04), its write, read and size, which return the record's
@@ -451,6 +453,7 @@ CIV3_NATIVE(thiscall, civ3::game::wonder_city, game_wonder_city);
 CIV3_NATIVE(thiscall, civ3::game::set_wonder_city, game_set_wonder_city);
 CIV3_NATIVE(cdecl, civ3::game::year_to_turn, year_to_turn);
 CIV3_NATIVE(thiscall, civ3::game::set_wonder_built, game_set_wonder_built);
+CIV3_NATIVE(thiscall, civ3::game::ai_trade_margin, game_ai_trade_margin);
 CIV3_NATIVE(thiscall, civ3::game::write, game_write);
 CIV3_NATIVE(thiscall, civ3::game::read, game_read);
 CIV3_NATIVE(thiscall, civ3::game::record_size, game_record_size);

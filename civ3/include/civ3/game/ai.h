@@ -43,6 +43,11 @@ int32_t best_worker_tile(rc::Cpu& c, City city, Unit unit, uint32_t exact);
 // or -1; slot 0x50, which sets its production to the costliest it can
 // build; and slot 0x5c, the defenders it wants.
 void choose_production(rc::Cpu& c, City city, gaddr<CityOrder> out);
+// The cheapest defender it can build (else attacker) as an order into
+// `out`, which takes no order without one; and the faces its luxuries make
+// happy, as with a marketplace where it has one or by `marketplace`.
+void cheapest_defender_order(rc::Cpu& c, City city, CityOrder out);
+int32_t luxury_faces(rc::Cpu& c, City city, bool marketplace);
 void ai_set_production(rc::Cpu& c, City city, uint32_t ask);
 int32_t defenders_short(rc::Cpu& c, City city, int32_t type);
 int32_t unit_value(rc::Cpu& c, City city, int32_t type);
@@ -97,6 +102,36 @@ void ai_move_terraformer(rc::Cpu& c, Unit u);
 // enough escort it), 0x24 (whether one is with it, and one may move), 0x28
 // (a pillage of a tile at war) and 0x38 (whether a transport takes a unit).
 bool ai_dispatch(rc::Cpu& c, Unit u);
+// It lets go of its escortee and takes the state: whether it had its turn,
+// by carrying out its orders or keeping them.
+bool take_order(rc::Cpu& c, Unit u, int32_t state);
+// The searches of an airbase and of a radar tower of its owner on its
+// landmass that no defender holds (nor an attacker, but for a defender's
+// search), reached within `turns`: the direction of the first step toward
+// the nearest, or 0.
+int32_t ai_seek_airbase(rc::Cpu& c, Unit u, int32_t turns);
+int32_t ai_seek_radar_tower(rc::Cpu& c, Unit u, int32_t turns);
+// Its owner's unhurt air transport (strategy bit 9) on (x, y) that can load
+// it and carries the most, or none; and its boarding of the army on its tile
+// that takes it aboard and carries the most: whether it boarded one.
+Unit ai_find_carrier(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+bool ai_board_here(rc::Cpu& c, Unit u);
+// Whether it waits, fortified: for its escorters with no moves left or
+// elsewhere (or, of ability 0x1e, for none at all); and, by pillaging its
+// tile where that pays, for its wounded escorters there that can heal, as
+// many as the unhurt.
+bool ai_wait_for_aircraft(rc::Cpu& c, Unit u);
+bool ai_wait_for_escorts(rc::Cpu& c, Unit u);
+// Its go-to to the tile within 4 that it reaches and its slot 0x30 values
+// most, more than its own: whether it set one.
+bool ai_seek_best_tile(rc::Cpu& c, Unit u);
+// Whether a great leader may form an army (a military one, or one of no
+// kind, in a city of an owner with cities enough), and whether a scientific
+// one may start a scientific age (in a city, its owner in none).
+bool ai_can_form_army(rc::Cpu& c, Unit u);
+bool ai_can_start_science_age(rc::Cpu& c, Unit u);
+// The units it carries on its tile, given no orders.
+void wake_passengers(rc::Cpu& c, Unit u);
 bool ai_escort(rc::Cpu& c, Unit u);
 bool ai_can_sacrifice(rc::Cpu& c, Unit u, uint32_t in_city);
 bool escort_released(rc::Cpu& c, Unit u, int32_t x, int32_t y);
@@ -157,6 +192,19 @@ void ai_nuke(rc::Cpu& c, Unit u);
 void ai_icbm(rc::Cpu& c, Unit u);
 // What an airdrop on (x, y) is worth to it (C3X's Unit_ai_eval_airdrop_target).
 int32_t ai_airdrop_value(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+// The ships', aircraft's and missiles' evaluations (civ3/game/ai_fleet.cpp):
+// the enemies' bombers whose range reaches (x, y), 16 for an enemy's and 1
+// for a hostile one's; the danger of an aircraft there, its enemies' city of
+// an air defence and their aircraft on air superiority within half their
+// range; whether its owner holds a tile within 3 of `city` on its landmass;
+// whether it, or with `passengers` what it carries, can land on (x, y); and
+// what a strike there is worth to it, by the cost and experience of the
+// defender it would bombard.
+int32_t ai_air_threat_at(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+int32_t ai_air_danger_at(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+bool ai_holds_near_city(rc::Cpu& c, Unit u, City city);
+bool ai_can_drop_at(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool passengers);
+int32_t ai_strike_value(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 // The air transports' move function (bit 9).
 void ai_air_transport(rc::Cpu& c, Unit u);
 // The victory location a captive takes home in a game of Reverse Capture
@@ -190,6 +238,8 @@ CIV3_NATIVE(thiscall, civ3::players::route_workers_to, player_route_workers_to);
 CIV3_NATIVE(thiscall, civ3::players::route_workers_to_city_on, player_route_workers_to_city_on);
 CIV3_NATIVE(thiscall, civ3::units::ai_move_terraformer, unit_ai_move_terraformer);
 CIV3_NATIVE(thiscall, civ3::cities::choose_production, city_ai_choose_production);
+CIV3_NATIVE(thiscall, civ3::cities::cheapest_defender_order, city_cheapest_defender_order);
+CIV3_NATIVE(thiscall, civ3::cities::luxury_faces, city_luxury_faces);
 CIV3_NATIVE(thiscall, civ3::cities::ai_set_production, city_ai_set_production);
 CIV3_NATIVE(thiscall, civ3::cities::defenders_short, city_ai_defenders_short);
 CIV3_NATIVE(thiscall, civ3::cities::unit_value, city_ai_unit_value);
@@ -204,6 +254,17 @@ CIV3_NATIVE(thiscall, civ3::players::raiders_in_range, player_ai_raiders_in_rang
 CIV3_NATIVE(thiscall, civ3::players::units_of_strategy_on, player_ai_units_of_strategy_on);
 CIV3_NATIVE(thiscall, civ3::players::rivals_navy, player_ai_rivals_navy);
 CIV3_NATIVE(thiscall, civ3::units::ai_dispatch, unit_ai_dispatch);
+CIV3_NATIVE(thiscall, civ3::units::take_order, unit_take_order);
+CIV3_NATIVE(thiscall, civ3::units::ai_seek_airbase, unit_ai_seek_airbase);
+CIV3_NATIVE(thiscall, civ3::units::ai_seek_radar_tower, unit_ai_seek_radar_tower);
+CIV3_NATIVE(thiscall, civ3::units::ai_find_carrier, unit_ai_find_carrier);
+CIV3_NATIVE(thiscall, civ3::units::ai_board_here, unit_ai_board_here);
+CIV3_NATIVE(thiscall, civ3::units::ai_wait_for_aircraft, unit_ai_wait_for_aircraft);
+CIV3_NATIVE(thiscall, civ3::units::ai_wait_for_escorts, unit_ai_wait_for_escorts);
+CIV3_NATIVE(thiscall, civ3::units::ai_seek_best_tile, unit_ai_seek_best_tile);
+CIV3_NATIVE(thiscall, civ3::units::ai_can_form_army, unit_ai_can_form_army);
+CIV3_NATIVE(thiscall, civ3::units::ai_can_start_science_age, unit_ai_can_start_science_age);
+CIV3_NATIVE(thiscall, civ3::units::wake_passengers, unit_wake_passengers);
 CIV3_NATIVE(thiscall, civ3::units::ai_escort, unit_ai_escort);
 CIV3_NATIVE(thiscall, civ3::units::ai_can_sacrifice, unit_ai_can_sacrifice);
 CIV3_NATIVE(thiscall, civ3::units::escort_released, unit_escort_released);
@@ -238,6 +299,11 @@ CIV3_NATIVE(thiscall, civ3::units::ai_nuke, unit_ai_nuke);
 CIV3_NATIVE(thiscall, civ3::units::ai_icbm, unit_ai_icbm);
 CIV3_NATIVE(thiscall, civ3::units::ai_airdrop_value, unit_ai_airdrop_value);
 CIV3_NATIVE(thiscall, civ3::units::ai_air_transport, unit_ai_air_transport);
+CIV3_NATIVE(thiscall, civ3::units::ai_air_threat_at, unit_ai_air_threat_at);
+CIV3_NATIVE(thiscall, civ3::units::ai_air_danger_at, unit_ai_air_danger_at);
+CIV3_NATIVE(thiscall, civ3::units::ai_holds_near_city, unit_ai_holds_near_city);
+CIV3_NATIVE(thiscall, civ3::units::ai_can_drop_at, unit_ai_can_drop_at);
+CIV3_NATIVE(thiscall, civ3::units::ai_strike_value, unit_ai_strike_value);
 CIV3_NATIVE(thiscall, civ3::units::ai_captive_home, unit_ai_captive_home);
 CIV3_NATIVE(thiscall, civ3::units::ai_air_defence, unit_ai_air_defence);
 CIV3_NATIVE(thiscall, civ3::units::ai_air_bombard, unit_ai_air_bombard);

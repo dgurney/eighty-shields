@@ -38,9 +38,7 @@ CIV3_RECOMPILED(map_river_within);
 CIV3_RECOMPILED(map_lake_within);
 CIV3_RECOMPILED(resource_is_tradable);
 CIV3_RECOMPILED(resource_is_luxury);
-CIV3_RECOMPILED(tile_base_shields);
 CIV3_RECOMPILED(unit_set_escortee);
-CIV3_RECOMPILED(unit_ai_wait_for_escorts);
 
 namespace {
 
@@ -316,7 +314,7 @@ int32_t city_site_value(Cpu& c, Game, int32_t x, int32_t y, int32_t player, bool
 			if (free_resource) yield = plus(yield, good(c, resource).food());
 			if (yield <= 1) continue;
 			++good_tiles;
-			if (static_cast<int32_t>(method_at(c, depth, civ3_tile_base_shields, tile(tx, ty).addr)) > 0 ||
+			if (civ3::direct_at<civ3::tile::base_shields>(c, depth, tile(tx, ty)) > 0 ||
 			    (static_cast<int32_t>(tile(tx, ty).call_virtual(c, Tile::terrain_type)) == terrain_plains &&
 			     static_cast<uint8_t>(tile(tx, ty).call_virtual(c, Tile::has_feature_16))) ||
 			    (free_resource && good(c, resource).shields() > 0))
@@ -545,7 +543,7 @@ void ai_move_settler(Cpu& c, Unit u) {
 		wait(state_wait);
 		return;
 	}
-	if (static_cast<uint8_t>(method_at(c, depth, civ3_unit_ai_wait_for_escorts, u.addr))) return;
+	if (direct_at<units::ai_wait_for_escorts>(c, depth, u)) return;
 	if (in_map(map, best_x, best_y)) {
 		if (u.x() == best_x && u.y() == best_y) {
 			found();

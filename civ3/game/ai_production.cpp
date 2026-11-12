@@ -4,6 +4,7 @@
 #include "civ3/game/ai.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/government.h"
+#include "civ3/game/biq/resource.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
@@ -27,26 +28,16 @@ CIV3_HAND_WRITTEN(city_reaches_capital);
 CIV3_HAND_WRITTEN(player_city_for_message);
 CIV3_HAND_WRITTEN(player_is_enemy_unit);
 CIV3_RECOMPILED(find_nearest_city);
-CIV3_RECOMPILED(count_units_at_unit);
 CIV3_RECOMPILED(unit_has_escorters);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(city_on_sea);
-CIV3_RECOMPILED(city_luxury_faces);
-CIV3_RECOMPILED(city_improvement_beats);
 CIV3_HAND_WRITTEN(city_is_walled_town);
 CIV3_RECOMPILED(best_specialist);
 CIV3_HAND_WRITTEN(city_specialists_of);
-CIV3_RECOMPILED(player_units_in_state_on);
-CIV3_RECOMPILED(player_capital_landmass);
-CIV3_RECOMPILED(player_rivals_on_landmass);
-CIV3_RECOMPILED(player_foreign_cities_on);
-CIV3_RECOMPILED(player_colonies_on_landmass);
-CIV3_RECOMPILED(player_airbases_on_landmass);
-CIV3_RECOMPILED(player_radar_towers_on_landmass);
 CIV3_HAND_WRITTEN(player_improvement_cost);
 CIV3_HAND_WRITTEN(player_unit_cost);
+CIV3_RECOMPILED(resource_is_luxury);
 CIV3_HAND_WRITTEN(clamp_int);
-CIV3_RECOMPILED(city_cheapest_defender_order);
 
 namespace {
 
@@ -208,12 +199,12 @@ void Choice::count() {
 	sea_11 = direct_at<players::units_of_strategy_on>(c, depth, owner, 11, sea);
 	navy_0 = direct_at<players::rivals_navy>(c, depth, owner, false);
 	navy_1 = direct_at<players::rivals_navy>(c, depth, owner, true);
-	state_1a = static_cast<int32_t>(method_at(c, depth, civ3_player_units_in_state_on, owner.addr, {0x1a, u32(int32_t{land})}));
+	state_1a = direct_at<players::units_in_state_on>(c, depth, owner, 0x1a, int32_t{land});
 	defenders_short = direct_at<cities::defenders_short>(c, depth, city, slot_20);
 	defenders_wanted = virtual_of(city, City::defenders_wanted);
 	optimal_twice = times(direct_at<players::optimal_city_count>(c, depth, owner), 2);
 	site = direct_at<players::landmass_has_site>(c, depth, owner, int32_t{land});
-	method_at(c, depth, civ3_player_capital_landmass, owner.addr);
+	direct_at<players::capital_landmass>(c, depth, owner);
 	message_city = method_at(c, depth, civ3_player_city_for_message, owner.addr, {u32(int32_t{land}), 0}) == city.addr;
 	enemy_near = static_cast<uint8_t>(method_at(c, depth, civ3_player_find_enemy_near, owner.addr,
 	                                            {u32(int32_t{city.x()}), u32(int32_t{city.y()}), 1, 1, 0, 0, 0, 0x31, 0})) != 0;
@@ -272,11 +263,11 @@ void Choice::count() {
 		around(n, [&](int32_t x, int32_t y) {
 			if (static_cast<uint8_t>(tile(x, y).call_virtual(c, Tile::is_water))) ++water_tiles;
 		});
-	rivals_on_land = static_cast<int32_t>(method_at(c, depth, civ3_player_rivals_on_landmass, owner.addr, {u32(int32_t{land})}));
-	foreign_on_sea = static_cast<int32_t>(method_at(c, depth, civ3_player_foreign_cities_on, owner.addr, {u32(sea)}));
-	colonies = static_cast<int32_t>(method_at(c, depth, civ3_player_colonies_on_landmass, owner.addr, {u32(int32_t{land})}));
-	airbases = static_cast<int32_t>(method_at(c, depth, civ3_player_airbases_on_landmass, owner.addr, {u32(int32_t{land})}));
-	radars = static_cast<int32_t>(method_at(c, depth, civ3_player_radar_towers_on_landmass, owner.addr, {u32(int32_t{land})}));
+	rivals_on_land = direct_at<players::rivals_on_landmass>(c, depth, owner, int32_t{land});
+	foreign_on_sea = direct_at<players::foreign_cities_on>(c, depth, owner, sea);
+	colonies = direct_at<players::colonies_on_landmass>(c, depth, owner, int32_t{land});
+	airbases = direct_at<players::airbases_on_landmass>(c, depth, owner, int32_t{land});
+	radars = direct_at<players::radar_towers_on_landmass>(c, depth, owner, int32_t{land});
 
 	for (int32_t i = 0; i <= units.last(); ++i) {
 		const Unit u{c.mem, units.object(i)};
@@ -679,8 +670,8 @@ std::optional<int32_t> Choice::improvement_value(int32_t b) {
 	if ((f & 0x200) && grow_needs == -1 && city.yields()[City::food_surplus] > 0)
 		v = plus(v, city.yields()[City::food_surplus] == 1 ? 0x10 : 4);
 	if (f & 0x400) {
-		const int32_t with = static_cast<int32_t>(method_at(c, depth, civ3_city_luxury_faces, city.addr, {1}));
-		v = plus(v, times(minus(with, static_cast<int32_t>(method_at(c, depth, civ3_city_luxury_faces, city.addr, {0}))), 4));
+		const int32_t with = direct_at<cities::luxury_faces>(c, depth, city, true);
+		v = plus(v, times(minus(with, direct_at<cities::luxury_faces>(c, depth, city, false)), 4));
 	}
 	if ((f & 0x800) && grow_needs != -1) v = plus(v, 0x80);
 	if ((f & 0x1000) && grow_needs != -1) v = plus(v, 0x80);
@@ -837,8 +828,7 @@ std::optional<int32_t> Choice::improvement_value(int32_t b) {
 	    (!(r.flags() & 0x200) || city.unknown_5c() == 1 || city.yields()[City::food_surplus] > 1))
 		v = 0;
 	if ((r.flags() & 0x2000) &&
-	    !static_cast<uint8_t>(method_at(c, depth, civ3_city_improvement_beats, city.addr,
-	                                    {u32(b), u32(best_production), u32(best_maintenance), u32(best_pollution)})))
+	    !direct_at<cities::improvement_beats>(c, depth, city, b, best_production, best_maintenance, best_pollution))
 		v = 0;
 	const civ3::Game game = the_game(c);
 	if (city.build_often() != 0 && (game.per_building_4()[u32(b)] & city.build_often()) != 0)
@@ -1259,8 +1249,8 @@ int32_t units_of_strategy_on(Cpu& c, Player p, int32_t strategy, int32_t landmas
 		const Unit u{c.mem, units.object(i)};
 		if (!u || u.owner() != p.id() || !(type_of(c, u.type()).ai_strategies() & bit(strategy))) continue;
 		if (person()) {
-			const int32_t six = static_cast<int32_t>(call(c, civ3_count_units_at_unit, {u.addr, 6, ~0u, ~0u, ~0u}));
-			const int32_t any = static_cast<int32_t>(call(c, civ3_count_units_at_unit, {u.addr, 0, ~0u, ~0u, ~0u}));
+			const int32_t six = direct<units::count_at>(c, u, 6u, -1, -1, -1);
+			const int32_t any = direct<units::count_at>(c, u, 0u, -1, -1, -1);
 			if (any != six && any - six >= 0) continue;
 		}
 		if (!person() && static_cast<uint8_t>(call_method(c, civ3_unit_has_escorters, u.addr))) continue;
@@ -1294,6 +1284,46 @@ int32_t rivals_navy(Cpu& c, Player p, uint32_t armed) {
 } // namespace civ3::players
 
 namespace civ3::cities {
+
+// The cheapest unit for its owner that the city can build (as the AI's
+// choice asks, those it may upgrade too), of the defenders (strategy bit 1)
+// and, cheaper still, of the attackers (bit 0), into `out`, which takes no
+// order without one.
+void cheapest_defender_order(Cpu& c, City city, CityOrder out) {
+	out.type() = City::nothing;
+	int32_t cheapest = 99999;
+	for (int32_t s : {1, 0}) {
+		for (int32_t t = 0; t < Field<int32_t>(c.mem, globals::scenario_unit_type_count); ++t) {
+			if (!direct<can_build_unit>(c, city, t, true, 1, 0u) || !strategy(c, t, s)) continue;
+			const int32_t cost = static_cast<int32_t>(call_method(c, civ3_player_unit_cost, player_at(city.owner(), c).addr, {u32(t), 0}));
+			if (cost >= cheapest) continue;
+			cheapest = cost;
+			out.type() = City::unit;
+			out.id() = t;
+		}
+	}
+}
+
+// The luxuries it has (at most 11), and with an improvement that makes them
+// make more faces happy (one whose obsolete_by tech its owner lacks), or by
+// `marketplace`, the faces they make there.
+int32_t luxury_faces(Cpu& c, City city, bool marketplace) {
+	int32_t luxuries = 0;
+	for (int32_t i = 0; i < Field<int32_t>(c.mem, globals::scenario_good_count); ++i) {
+		if (!direct<has_resource>(c, city, i)) continue;
+		const uint32_t good = Field<uint32_t>(c.mem, globals::scenario_goods) + u32(i) * static_cast<uint32_t>(sizeof(biq::Resource::Layout));
+		if (static_cast<uint8_t>(call_method(c, civ3_resource_is_luxury, good)) && luxuries < 11) ++luxuries;
+	}
+	int32_t markets = 0;
+	for (int32_t b = 0; b < Field<int32_t>(c.mem, globals::scenario_building_count); ++b) {
+		if (!direct<has_improvement>(c, city, b, true)) continue;
+		const int32_t tech = building(c, b).obsolete_by();
+		if (tech >= 0 && direct<players::has_tech>(c, player_at(city.owner(), c), tech)) continue;
+		if (building(c, b).flags() & biq::Building::increases_luxury_trade) ++markets;
+	}
+	if (markets <= 0 && !marketplace) return luxuries;
+	return Field<int32_t>(c.mem, globals::marketplace_luxury_faces + 4 * u32(luxuries));
+}
 
 // The defenders the city lacks (slot 0x5c's want less those on its tile of
 // the type's kind, strategy 1 for one of it, else 0, as strong as the
@@ -1393,7 +1423,7 @@ void ai_set_production(Cpu& c, City city, uint32_t ask) {
 			    direct_at<players::war_count>(c, depth, player_at(city.owner(), c), true) != 0)
 				return false;
 		}
-		method_at(c, depth, civ3_city_cheapest_defender_order, city.addr, {chosen.addr});
+		direct_at<cities::cheapest_defender_order>(c, depth, city, CityOrder(c.mem, chosen.addr));
 		return true;
 	};
 	const bool networked = static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) &&
@@ -1555,6 +1585,8 @@ int32_t best_warship(Cpu& c, City city) {
 
 } // namespace civ3::cities
 
+CIV3_ADAPTER(city_cheapest_defender_order, civ3::cities::cheapest_defender_order);
+CIV3_ADAPTER(city_luxury_faces, civ3::cities::luxury_faces);
 CIV3_ADAPTER(city_ai_choose_production, civ3::cities::choose_production);
 CIV3_ADAPTER(city_ai_set_production, civ3::cities::ai_set_production);
 CIV3_ADAPTER(city_ai_defenders_short, civ3::cities::defenders_short);

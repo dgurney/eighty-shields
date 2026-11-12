@@ -415,6 +415,7 @@ city_can_trade_via_air = { frame = [], registers = [] }
 city_can_trade_via_water = { frame = [], registers = [] }
 city_capture_citizens = { frame = [], registers = [] }
 city_change_moods = { frame = [], registers = [] }
+city_cheapest_defender_order = { frame = [], registers = [] }
 city_citizen_at = { frame = [], registers = [] }
 city_citizen_count = { frame = [], registers = [] }
 city_citizen_menu = { frame = [], registers = [] }
@@ -510,6 +511,7 @@ city_hurry_citizens = { frame = [], registers = [] }
 city_icon_sprites_destroy = { frame = [], registers = [] }
 city_icon_sprites_initialize = { frame = [], registers = [] }
 city_idle_workers = { frame = [], registers = ["edx[16:31]"] }
+city_improvement_beats = { frame = [], registers = [] }
 city_improvement_gold = { frame = [], registers = [] }
 city_improvement_maintenance = { frame = [], registers = [] }
 city_improvement_obsolete = { frame = [], registers = [] }
@@ -524,6 +526,7 @@ city_list_part_delete = { frame = [], registers = [] }
 city_list_relabel = { frame = [], registers = [] }
 city_list_right_press = { frame = [], registers = [] }
 city_list_surface_delete = { frame = [], registers = [] }
+city_luxury_faces = { frame = [], registers = [] }
 city_make_specialist = { frame = [], registers = [] }
 city_naval_bombard_building = { frame = [], registers = [] }
 city_naval_bombard_defence = { frame = [], registers = [] }
@@ -779,6 +782,7 @@ control_static_init = { frame = [], registers = [] }
 control_style_backgrounds_destroy = { frame = [], registers = [] }
 control_style_backgrounds_initialize = { frame = [], registers = [] }
 count_units_at = { frame = [], registers = [] }
+count_units_at_unit = { frame = [], registers = [] }
 cpu_info = { frame = [], registers = [] }
 crc32 = { frame = [], registers = [] }
 credits_construct = { frame = [], registers = [] }
@@ -1287,6 +1291,7 @@ free = { frame = [], registers = [] }
 fseek = { frame = [], registers = [] }
 ftell = { frame = [], registers = [] }
 fwrite = { frame = [], registers = [] }
+game_ai_trade_margin = { frame = [], registers = [] }
 game_allocate_continents = { frame = [], registers = [] }
 game_allocate_tech_array = { frame = [], registers = [] }
 game_allocate_wonder_arrays = { frame = [], registers = [] }
@@ -1556,6 +1561,7 @@ map_choose_terrain_art = { frame = [], registers = [] }
 map_city_site_blocked = { frame = [], registers = [] }
 map_clear_river_edge = { frame = [], registers = [] }
 map_construct = { frame = [], registers = [] }
+map_continent = { frame = [], registers = [] }
 map_corner_base_terrains = { frame = [], registers = [] }
 map_distance = { frame = [], registers = [] }
 map_distance_x = { frame = [], registers = [] }
@@ -1840,6 +1846,7 @@ player_ai_threaten_intruder = { frame = [], registers = [] }
 player_ai_units_of_strategy_on = { frame = [], registers = [] }
 player_ai_warn_intruder = { frame = [], registers = [] }
 player_ai_would_meet_with = { frame = [], registers = [] }
+player_airbases_on_landmass = { frame = [], registers = [] }
 player_alliance_value = { frame = [], registers = [] }
 player_alliances_with_count = { frame = [], registers = [] }
 player_allies_against_count = { frame = [], registers = [] }
@@ -1874,6 +1881,7 @@ player_can_trade_maps = { frame = [], registers = [] }
 player_cancel_deals = { frame = [], registers = [] }
 player_cancel_pact = { frame = [], registers = [] }
 player_cannot_plot_war_against = { frame = [], registers = [] }
+player_capital_landmass = { frame = [], registers = [] }
 player_capital_loss_turns = { frame = [], registers = [] }
 player_capitals_share_landmass = { frame = [], registers = [] }
 player_capture_camp = { frame = [], registers = [] }
@@ -1897,6 +1905,7 @@ player_civ_formal_name = { frame = [], registers = [] }
 player_civ_noun = { frame = [], registers = [] }
 player_clear_arrays = { frame = [], registers = ["ecx"] }
 player_collect_income = { frame = [], registers = [] }
+player_colonies_on_landmass = { frame = [], registers = [] }
 player_color = { frame = [], registers = [] }
 player_communications_value = { frame = [], registers = [] }
 player_compare_races = { frame = [], registers = [] }
@@ -1926,11 +1935,13 @@ player_enter_new_era = { frame = [], registers = [] }
 player_era_free_tech = { frame = [], registers = [] }
 player_erase_export = { frame = [], registers = [] }
 player_establish_embassy = { frame = [], registers = [] }
+player_exchanges_resource_with = { frame = [], registers = [] }
 player_expenses = { frame = [], registers = [] }
 player_expire_deals = { frame = [], registers = [] }
 player_find_enemy_near = { frame = [], registers = [] }
 player_first_deal_node = { frame = [], registers = [] }
 player_food_cost_factor = { frame = [], registers = [] }
+player_foreign_cities_on = { frame = [], registers = [] }
 player_free_arrays = { frame = [], registers = [] }
 player_free_landmass_arrays = { frame = [], registers = [] }
 player_free_unit_count = { frame = [], registers = [] }
@@ -1959,6 +1970,7 @@ player_improvement_is_plain = { frame = [], registers = [] }
 player_improvements_maintenance = { frame = [], registers = [] }
 player_in_science_age = { frame = [], registers = [] }
 player_is_enemy_unit = { frame = [], registers = [] }
+player_is_hostile_unit = { frame = [], registers = [] }
 player_knows_building_with_flags = { frame = [], registers = [] }
 player_knows_tech_with_flags = { frame = [], registers = [] }
 player_landmass_has_site = { frame = [], registers = [] }
@@ -1990,6 +2002,7 @@ player_place_camp_units = { frame = [], registers = [] }
 player_propose_treaties = { frame = [], registers = [] }
 player_queue_ai_contact = { frame = [], registers = [] }
 player_queue_ai_deal = { frame = [], registers = [] }
+player_radar_towers_on_landmass = { frame = [], registers = [] }
 player_raze_captured_city = { frame = [], registers = [] }
 player_read = { frame = [], registers = [] }
 player_recompute_auto_improvements = { frame = [], registers = [] }
@@ -2006,6 +2019,7 @@ player_research_turns = { frame = [], registers = [] }
 player_reveal_map = { frame = [], registers = [] }
 player_review_units = { frame = [], registers = [] }
 player_ring_of = { frame = [], registers = [] }
+player_rivals_on_landmass = { frame = [], registers = [] }
 player_roll_to_declare_war = { frame = [], registers = [] }
 player_route_workers_to = { frame = [], registers = [] }
 player_route_workers_to_city_on = { frame = [], registers = [] }
@@ -2047,6 +2061,8 @@ player_un_vote = { frame = [], registers = [] }
 player_unit_cost = { frame = [], registers = [] }
 player_unit_type_lost = { frame = [], registers = [] }
 player_unit_value = { frame = [], registers = [] }
+player_units_in_state_at = { frame = [], registers = [] }
+player_units_in_state_on = { frame = [], registers = [] }
 player_units_maintenance = { frame = [], registers = [] }
 player_unlock_technology = { frame = [], registers = [] }
 player_update_cities_and_units = { frame = [], registers = [] }
@@ -2918,7 +2934,9 @@ tile_at = { frame = [], registers = [] }
 tile_base_building_owner = { frame = [], registers = [] }
 tile_base_city_owner = { frame = [], registers = [] }
 tile_base_clear_flags = { frame = [], registers = [] }
+tile_base_commerce = { frame = [], registers = [] }
 tile_base_construct = { frame = [], registers = [] }
+tile_base_food = { frame = [], registers = [] }
 tile_base_get_overlays = { frame = [], registers = [] }
 tile_base_has_railroad = { frame = [], registers = [] }
 tile_base_has_road = { frame = [], registers = [] }
@@ -2927,6 +2945,7 @@ tile_base_scalar_deleting_destructor = { frame = [], registers = [] }
 tile_base_set_flags = { frame = [], registers = [] }
 tile_base_set_resource = { frame = [], registers = [] }
 tile_base_set_terrain_at = { frame = [], registers = [] }
+tile_base_shields = { frame = [], registers = [] }
 tile_base_terrain = { frame = [], registers = [] }
 tile_building_owner = { frame = [], registers = [] }
 tile_city_owner = { frame = [], registers = [] }
@@ -2977,6 +2996,7 @@ tile_irrigation_bonus = { frame = [], registers = [] }
 tile_is_chokepoint = { frame = [], registers = [] }
 tile_is_hills_or_mountains = { frame = [], registers = [] }
 tile_is_landmark = { frame = [], registers = [] }
+tile_is_landmass_city = { frame = [], registers = [] }
 tile_is_pine_forest = { frame = [], registers = [] }
 tile_is_snowcapped = { frame = [], registers = [] }
 tile_is_water = { frame = [], registers = [] }
@@ -3092,13 +3112,19 @@ unit_add_to_army = { frame = [], registers = [] }
 unit_adjacent_sea = { frame = [], registers = [] }
 unit_after_win = { frame = [], registers = [] }
 unit_ai_air_bombard = { frame = [], registers = [] }
+unit_ai_air_danger_at = { frame = [], registers = [] }
 unit_ai_air_defence = { frame = [], registers = [] }
+unit_ai_air_threat_at = { frame = [], registers = [] }
 unit_ai_air_transport = { frame = [], registers = [] }
 unit_ai_airdrop_value = { frame = [], registers = [] }
 unit_ai_army = { frame = [], registers = [] }
 unit_ai_barbarian = { frame = [], registers = [] }
+unit_ai_board_here = { frame = [], registers = [] }
 unit_ai_bombard_value = { frame = [], registers = [] }
+unit_ai_can_drop_at = { frame = [], registers = [] }
+unit_ai_can_form_army = { frame = [], registers = [] }
 unit_ai_can_sacrifice = { frame = [], registers = [] }
+unit_ai_can_start_science_age = { frame = [], registers = [] }
 unit_ai_captive_home = { frame = [], registers = [] }
 unit_ai_carrier = { frame = [], registers = [] }
 unit_ai_cruise_missile = { frame = [], registers = [] }
@@ -3106,7 +3132,9 @@ unit_ai_defence = { frame = [], registers = [] }
 unit_ai_dispatch = { frame = [], registers = [] }
 unit_ai_escort = { frame = [], registers = [] }
 unit_ai_explore = { frame = [], registers = [] }
+unit_ai_find_carrier = { frame = [], registers = [] }
 unit_ai_go_to_capital = { frame = [], registers = [] }
+unit_ai_holds_near_city = { frame = [], registers = [] }
 unit_ai_icbm = { frame = [], registers = [] }
 unit_ai_king = { frame = [], registers = [] }
 unit_ai_move_artillery = { frame = [], registers = [] }
@@ -3121,14 +3149,20 @@ unit_ai_nuke_value = { frame = [], registers = [] }
 unit_ai_offence = { frame = [], registers = [] }
 unit_ai_pillage_at = { frame = [], registers = [] }
 unit_ai_pillage_value = { frame = [], registers = [] }
+unit_ai_seek_airbase = { frame = [], registers = [] }
+unit_ai_seek_best_tile = { frame = [], registers = [] }
 unit_ai_seek_city = { frame = [], registers = [] }
 unit_ai_seek_escortee = { frame = [], registers = [] }
+unit_ai_seek_radar_tower = { frame = [], registers = [] }
 unit_ai_seek_victory_location = { frame = [], registers = [] }
 unit_ai_site_value = { frame = [], registers = [] }
+unit_ai_strike_value = { frame = [], registers = [] }
 unit_ai_take_captive_home = { frame = [], registers = [] }
 unit_ai_target_value = { frame = [], registers = [] }
 unit_ai_tile_value = { frame = [], registers = [] }
 unit_ai_upgrade = { frame = [], registers = [] }
+unit_ai_wait_for_aircraft = { frame = [], registers = [] }
+unit_ai_wait_for_escorts = { frame = [], registers = [] }
 unit_ai_work = { frame = [], registers = [] }
 unit_air_recon = { frame = [], registers = [] }
 unit_airdrop = { frame = [], registers = [] }
@@ -3172,6 +3206,7 @@ unit_can_move_to_adjacent_tile = { frame = [], registers = [] }
 unit_can_pass_between = { frame = [], registers = [] }
 unit_can_perform_command = { frame = [], registers = [] }
 unit_can_pillage = { frame = [], registers = [] }
+unit_can_precision_strike = { frame = [], registers = [] }
 unit_can_rescue_captive = { frame = [], registers = [] }
 unit_can_see_tile = { frame = [], registers = [] }
 unit_can_stealth_attack = { frame = [], registers = [] }
@@ -3203,6 +3238,7 @@ unit_escort_released = { frame = [], registers = [] }
 unit_escort_strength = { frame = [], registers = [] }
 unit_escort_worth = { frame = [], registers = [] }
 unit_escortee = { frame = [], registers = ["edx[16:31]"] }
+unit_escorter_count = { frame = [], registers = [] }
 unit_escorter_here = { frame = [], registers = [] }
 unit_escorters_add = { frame = [], registers = [] }
 unit_escorters_delete = { frame = [], registers = [] }
@@ -3222,6 +3258,7 @@ unit_fortification_bonus = { frame = [], registers = [] }
 unit_found_city = { frame = [], registers = [] }
 unit_has_ability = { frame = [], registers = [] }
 unit_has_enough_escorts = { frame = [], registers = [] }
+unit_has_escorter = { frame = [], registers = [] }
 unit_has_escorters = { frame = [], registers = [] }
 unit_has_military_ability = { frame = [], registers = [] }
 unit_heal = { frame = [], registers = [] }
@@ -3245,8 +3282,10 @@ unit_load = { frame = [], registers = [] }
 unit_max_hit_points = { frame = [], registers = [] }
 unit_max_move_points = { frame = [], registers = [] }
 unit_may_declare_war = { frame = [], registers = [] }
+unit_may_teleport = { frame = [], registers = [] }
 unit_move = { frame = [], registers = [] }
 unit_moves_left = { frame = [], registers = [] }
+unit_next_escorter = { frame = [], registers = ["ecx[16:31]"] }
 unit_nuke = { frame = [], registers = [] }
 unit_nuke_blast = { frame = [], registers = [] }
 unit_nuke_intercepted = { frame = [], registers = [] }
@@ -3274,6 +3313,7 @@ unit_select_transport = { frame = [], registers = [] }
 unit_set_escortee = { frame = [], registers = [] }
 unit_set_state = { frame = [], registers = [] }
 unit_set_target = { frame = [], registers = [] }
+unit_shield_cost = { frame = [], registers = [] }
 unit_site_unclaimed = { frame = [], registers = [] }
 unit_skip_turn = { frame = [], registers = [] }
 unit_sound_event = { frame = [], registers = [] }
@@ -3282,6 +3322,7 @@ unit_sounds_initialize = { frame = [], registers = [] }
 unit_start_science_age = { frame = [], registers = [] }
 unit_start_turn = { frame = [], registers = [] }
 unit_step = { frame = [], registers = [] }
+unit_take_order = { frame = [], registers = [] }
 unit_takes_aboard = { frame = [], registers = [] }
 unit_teleport_by = { frame = [], registers = [] }
 unit_terrain_impassable = { frame = [], registers = [] }
@@ -3302,6 +3343,7 @@ unit_upgrade = { frame = [], registers = [] }
 unit_upgrade_cost = { frame = [], registers = [] }
 unit_upgrade_type = { frame = [], registers = [] }
 unit_wake = { frame = [], registers = [] }
+unit_wake_passengers = { frame = [], registers = [] }
 unit_work_simple_job = { frame = [], registers = [] }
 unit_write = { frame = [], registers = [] }
 units_load_art = { frame = [], registers = [] }

@@ -1,6 +1,7 @@
 // The game object's queries (civ3/include/civ3/game/game.h).
 
 #include "civ3/game/biq/game_rules.h"
+#include "civ3/game/biq/difficulty.h"
 #include "civ3/game/game.h"
 #include "civ3/override.h"
 
@@ -40,6 +41,11 @@ void set_wonder_built(rc::Cpu&, Game g, int32_t building, uint8_t built) {
 	g.wonders_built()[static_cast<uint32_t>(building)] = built;
 }
 
+// The original reads the record without checking the index.
+int32_t ai_trade_margin(rc::Cpu& c, Game g) {
+	return Ptr<biq::Difficulty>(c.mem, globals::scenario_difficulties)[static_cast<uint32_t>(g.difficulty().get())].ai_trade_rate();
+}
+
 Order compare_founding(const Date& a, const Date& b) {
 	const auto year = [](const Date& date) { return date.year() ? date.year().get() : 1; };
 	// The months and weeks are compared one up, wrapping as the original's do.
@@ -63,3 +69,4 @@ CIV3_ADAPTER(game_wonder_city, civ3::game::wonder_city);
 CIV3_ADAPTER(game_set_wonder_city, civ3::game::set_wonder_city);
 CIV3_ADAPTER(year_to_turn, civ3::game::year_to_turn);
 CIV3_ADAPTER(game_set_wonder_built, civ3::game::set_wonder_built);
+CIV3_ADAPTER(game_ai_trade_margin, civ3::game::ai_trade_margin);

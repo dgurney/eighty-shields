@@ -643,6 +643,26 @@ int32_t defence_bonus(Cpu& c, Tile t) {
 	return terrain_value<offsetof(biq::TerrainLayout, defence_bonus),
 	                     offsetof(biq::TerrainLayout, landmark_defence_bonus)>(c, t);
 }
+int32_t base_food(Cpu& c, Tile t) {
+	return terrain_value<offsetof(biq::TerrainLayout, food), offsetof(biq::TerrainLayout, landmark_food)>(c, t);
+}
+int32_t base_shields(Cpu& c, Tile t) {
+	return terrain_value<offsetof(biq::TerrainLayout, shields), offsetof(biq::TerrainLayout, landmark_shields)>(c, t);
+}
+int32_t base_commerce(Cpu& c, Tile t) {
+	return terrain_value<offsetof(biq::TerrainLayout, commerce), offsetof(biq::TerrainLayout, landmark_commerce)>(c, t);
+}
+
+// The original indexes the players' unknown_1608 from the first player's,
+// unchecked, and asks for the landmass before the city.
+bool is_landmass_city(Cpu& c, Tile t, int32_t player) {
+	if (!direct<has_city>(c, t)) return false;
+	const int32_t land = word_of(c, t, Tile::get_landmass);
+	const uint32_t cities = Field<uint32_t>(
+		c.mem, globals::players_unknown_1608 + static_cast<uint32_t>(player) * static_cast<uint32_t>(sizeof(Player::Layout)));
+	const int32_t held = Field<int32_t>(c.mem, cities + 4 * static_cast<uint32_t>(land));
+	return word_of(c, t, Tile::get_city) == held;
+}
 
 bool has_road_for(Cpu& c, Tile t, uint8_t player) {
 	if (!t.overlay(c, Tile::has_road, 0)) return false;
@@ -746,4 +766,8 @@ CIV3_ADAPTER(tile_has_colony, civ3::tile::has_colony);
 CIV3_ADAPTER(tile_irrigation_bonus, civ3::tile::irrigation_bonus);
 CIV3_ADAPTER(tile_movement_cost, civ3::tile::movement_cost);
 CIV3_ADAPTER(tile_defence_bonus, civ3::tile::defence_bonus);
+CIV3_ADAPTER(tile_base_food, civ3::tile::base_food);
+CIV3_ADAPTER(tile_base_shields, civ3::tile::base_shields);
+CIV3_ADAPTER(tile_base_commerce, civ3::tile::base_commerce);
+CIV3_ADAPTER(tile_is_landmass_city, civ3::tile::is_landmass_city);
 CIV3_ADAPTER(tile_has_road_for, civ3::tile::has_road_for);

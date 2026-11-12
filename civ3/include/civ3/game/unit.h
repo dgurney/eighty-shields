@@ -425,6 +425,19 @@ int32_t army_type(rc::Cpu& c, Unit u);
 Unit containing_army(rc::Cpu& c, Unit u);
 // The id of the unit it escorts, or -1.
 int32_t escortee(rc::Cpu& c, Unit u);
+// Its escorters: how many there are (those on its tile by `here`); the
+// next one's id after the slot in `walk`, which it moves there (from the
+// start by `first`), -1 with `walk` -1 after the last; and whether `id` is
+// one.
+int32_t escorter_count(rc::Cpu& c, Unit u, bool here);
+int32_t next_escorter(rc::Cpu& c, Unit u, gaddr<int32_t> walk, bool first);
+bool has_escorter(rc::Cpu& c, Unit u, int32_t id);
+// Its type's shield cost, or a tenth of it by `tenth`.
+int32_t shield_cost(rc::Cpu& c, Unit u, bool tenth);
+// Whether it may teleport: in no army or transport, and its type able to.
+bool may_teleport(rc::Cpu& c, Unit u);
+// Whether its owner knows a tech that allows precision strikes.
+bool can_precision_strike(rc::Cpu& c, Unit u);
 // Its move points for a turn: its type's for its owner, or an army's, the
 // fewest of its units' and a move more.
 int32_t max_move_points(rc::Cpu& c, Unit u);
@@ -474,6 +487,8 @@ void skip_turn(rc::Cpu& c, Unit u);
 // The type it upgrades to in the city on its tile (city_upgrade_type), or -1
 // outside a city.
 int32_t upgrade_type(rc::Cpu& c, Unit u);
+// map::count_units_at on its tile, 0 for no unit.
+int32_t count_at(rc::Cpu& c, Unit u, uint32_t filter, int32_t a, int32_t b, int32_t d);
 
 // Moving between tiles and transport (civ3/game/unit_moves.cpp).
 //
@@ -822,11 +837,18 @@ CIV3_NATIVE(thiscall, civ3::units::ignores_movement_cost, unit_ignores_movement_
 CIV3_NATIVE(thiscall, civ3::units::army_type, unit_army_type);
 CIV3_NATIVE(thiscall, civ3::units::containing_army, unit_containing_army);
 CIV3_NATIVE(thiscall, civ3::units::escortee, unit_escortee);
+CIV3_NATIVE(thiscall, civ3::units::escorter_count, unit_escorter_count);
+CIV3_NATIVE(thiscall, civ3::units::next_escorter, unit_next_escorter);
+CIV3_NATIVE(thiscall, civ3::units::has_escorter, unit_has_escorter);
+CIV3_NATIVE(thiscall, civ3::units::shield_cost, unit_shield_cost);
+CIV3_NATIVE(thiscall, civ3::units::may_teleport, unit_may_teleport);
+CIV3_NATIVE(thiscall, civ3::units::can_precision_strike, unit_can_precision_strike);
 CIV3_NATIVE(thiscall, civ3::units::max_move_points, unit_max_move_points);
 CIV3_NATIVE(thiscall, civ3::units::max_hit_points, unit_max_hit_points);
 CIV3_NATIVE(thiscall, civ3::units::attack_strength, unit_attack_strength);
 CIV3_NATIVE(thiscall, civ3::units::defence_strength, unit_defence_strength);
 CIV3_NATIVE(thiscall, civ3::units::owner_seen_by, unit_owner_seen_by);
+CIV3_NATIVE(cdecl, civ3::units::count_at, count_units_at_unit);
 CIV3_NATIVE(thiscall, civ3::units::can_see_tile, unit_can_see_tile);
 CIV3_NATIVE(thiscall, civ3::units::army_bonus, unit_army_bonus);
 CIV3_NATIVE(thiscall, civ3::units::fortification_bonus, unit_fortification_bonus);

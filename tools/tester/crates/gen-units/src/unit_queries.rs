@@ -205,6 +205,7 @@ pub const LEVELS: i64 = 4;
 // (Chieftain to Sid), which a difficulty indexes.
 pub const DIFF_SIZE: i64 = 0x7C;
 pub const DIFF_FREE_SUPPORT: i64 = 0x5C;
+pub const DIFF_AI_TRADE_RATE: i64 = 0x70;
 pub const DIFF_BARBARIAN: i64 = 0x64;
 pub const DIFFS: i64 = 8;
 // A player's fields that the queries read (player.h), the scenario's civilizations (0x974 bytes, a
@@ -292,14 +293,17 @@ pub const CIV_GUEST: &[(&str, Option<i64>)] = &[("thiscall1", None)];
 // The kinds that make a world, before those that take from it.
 const FIRST: &[&str] = &["query-unit", "query-bombarder", "battle-unit", "query-unit-type", "query-game-setup", "query-at-x"];
 // The kinds of unit_move whose worlds are a move's.
-pub const MOVE_WORLDS: [&str; 24] = [
-    "move-game", "move-unit", "move-unit-item", "strike-unit", "attack-unit", "air-defence-unit", "move-owner", "move-map", "move-tile",
-    "move-city",
-    "move-colony", "move-airbase", "move-radar-tower", "move-outpost", "found-unit", "found-owner", "found-city", "capture-owner",
-    "capture-loser", "capture-city", "capture-citizen", "flip-city", "leader-unit", "production-city",
+pub const MOVE_WORLDS: [&str; 27] = [
+    "move-game", "move-unit", "move-unit-item", "strike-unit", "attack-unit", "air-defence-unit", "move-owner", "move-map",
+    "move-tile", "move-city", "move-colony", "move-airbase", "move-radar-tower", "move-outpost", "found-unit", "found-owner",
+    "found-city", "found-tile", "found-game", "found-map", "capture-owner", "capture-loser", "capture-city", "capture-citizen",
+    "flip-city", "leader-unit", "production-city",
 ];
 // The kinds of unit_move whose worlds are the founding's and the AI's.
-pub const FOUND_WORLDS: [&str; 6] = ["found-unit", "found-owner", "found-city", "air-defence-unit", "leader-unit", "production-city"];
+pub const FOUND_WORLDS: [&str; 9] = [
+    "found-unit", "found-owner", "found-city", "found-tile", "found-game", "found-map", "air-defence-unit", "leader-unit",
+    "production-city",
+];
 // The flags of a unit's status that the game sets (0x005b3ab4, 0x005c74b1 and 0x0056be83, and the
 // values of real games' units): bit 1, the air recon's bit 3, bits 4 to 6 and the sentry's 7 and 8,
 // one at a time but for 1 and 6 together; bit 2, the attack this turn, is each state's own choice.

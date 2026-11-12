@@ -424,6 +424,8 @@ struct Map : View<Map, MapLayout> {
 		// (): the terrain's fixes after a reset (0x005ebe80,
 		// #222).
 		fix_terrain_slot = 0x080,
+		// (index) -> &continents[index], unchecked (map::continent_at).
+		continent_slot = 0x084,
 		// (tag, index, void** out): the game's scenario's record accessor,
 		// whatever map it is called on; for an index of -1, the section's
 		// count, out left alone.
@@ -458,6 +460,8 @@ Tile tile_at(rc::Cpu& c, int32_t x, int32_t y);
 // the map's tiles, and at (x, y) by tile_at's index, through the vtable.
 Tile tile_unchecked(rc::Cpu& c, Map map, int32_t index);
 Tile tile_xy(rc::Cpu& c, Map map, int32_t x, int32_t y);
+// The vtable's record of a landmass, by a tile's `landmass`.
+Continent continent_at(rc::Cpu& c, Map map, int32_t index);
 // x wrapped around a map that wraps east to west, and y around one that wraps
 // north to south.
 int32_t wrap_x(rc::Cpu& c, Map map, int32_t x);
@@ -515,6 +519,7 @@ CIV3_NATIVE(thiscall, civ3::map::tile, map_tile);
 CIV3_NATIVE(cdecl, civ3::map::tile_at, tile_at);
 CIV3_NATIVE(thiscall, civ3::map::tile_unchecked, map_tile_unchecked);
 CIV3_NATIVE(thiscall, civ3::map::tile_xy, map_tile_xy);
+CIV3_NATIVE(thiscall, civ3::map::continent_at, map_continent);
 CIV3_NATIVE(thiscall, civ3::map::wrap_x, map_wrap_x);
 CIV3_NATIVE(thiscall, civ3::map::wrap_y, map_wrap_y);
 CIV3_NATIVE(thiscall, civ3::map::in_bounds, map_in_bounds);
