@@ -29,6 +29,11 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the science age's quarter more: every caller passes 0 for it (city_recompute_happiness 0x004bd0be, the players' 0x0055d593, 0x0055d856, 0x0055db43, 0x00562251, 0x00566195, 0x00569ed5)",
     },
     Unreachable {
+        name: "unit_shield_cost",
+        blocks: &[0x005BC960],
+        reason: "a tenth of the cost: its only call (0x0044a9f2, unit_escorts_needed's, civ3/game/ai_units.cpp) pushes 0",
+    },
+    Unreachable {
         name: "count_units_at_unit",
         blocks: &[0x005A6038],
         reason: "no unit (null): its recompiled callers pass a unit they read fields of first, this of unit_ai_move_artillery's helpers (0x00464270, 0x00465b00, 0x00466290, esi from ecx) and a unit of the list it tested not null (0x00445730, edi from 0x00445779, tested at 0x00445788), and the hand-written ones (civ3/game/ai_units.cpp, ai_fleet.cpp, ai_production.cpp) a unit's view they read first",

@@ -3640,17 +3640,17 @@ pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
         }
         "move-escorter-id" => {
             // A unit's id that the AI asks whether it escorts the unit (unit_has_escorter): mostly one of its
-            // world's units that escorts it, else another of them, the unit itself or none.
+            // world's units that escorts it, else another of them or the unit itself; never none, as its caller
+            // passes the unit that joined (unit_ai_seek_escortee).
             let first = read32(cx.st, q.unit + UNIT_ESCORTERS_FIRST);
             let held: Vec<i64> =
                 (0..uq::ESCORTER_SLOTS).map(|k| read32(cx.st, first + 4 * k)).filter(|id| *id != M32).collect();
-            let e = edge.unwrap_or_else(|| pick(cx.rng, &[4.0, 2.0, 1.0, 1.0]));
+            let e = edge.unwrap_or_else(|| pick(cx.rng, &[4.0, 2.0, 1.0]));
             let own = read32(cx.st, q.unit + uq::UNIT_ID);
             return Ok(match e {
                 0 if !held.is_empty() => cx.rng.choice(&held),
                 0 | 1 => read32(cx.st, cx.rng.choice(&others_of(&q)) + uq::UNIT_ID),
-                2 => own,
-                _ => M32,
+                _ => own,
             });
         }
         "move-in-x" => {
@@ -3976,7 +3976,7 @@ pub fn module() -> Module {
             KindDecl::new("move-x", 5),
             KindDecl::new("move-y", 1),
             KindDecl::new("move-escort-walk", 3),
-            KindDecl::new("move-escorter-id", 4),
+            KindDecl::new("move-escorter-id", 3),
             KindDecl::new("move-owner-id", 2),
             KindDecl::new("move-own-x", 1),
             KindDecl::new("found-work-city", 2),

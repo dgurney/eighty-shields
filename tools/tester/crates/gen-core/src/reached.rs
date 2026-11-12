@@ -149,6 +149,15 @@ const ARGS: &[(&str, &str, Test, &str)] = &[
     ("scenario_pane_top_left_destroy", "g:scenario_statics_destroyed_2", |v| (v & 0xff) == 0x3f, EXIT_AGAIN_WHY),
     ("scenario_list_biq_destroy", "g:scenario_lists_destroyed", |v| (v & 0xff) == 0x2, EXIT_AGAIN_WHY),
     ("scenario_list_bix_destroy", "g:scenario_lists_destroyed", |v| (v & 0xff) == 0x3, EXIT_AGAIN_WHY),
+    ("city_improvement_beats", "s0", |v| (0..=0x7fff_ffff).contains(&v), "the AI's production choice asks it of each improvement of flag 0x2000 that it values (civ3/game/ai_production.cpp, the improvement's worth, whose callers walk the BLDG records from 0); a record's flags are the file's, which the reader does not check, so any record can have it"),
+    ("city_improvement_beats", "s1", |v| (0..=0x7fff_ffff).contains(&v), "the best production so far, 0 at first, else a BLDG record's production (civ3/game/ai_production.cpp, best_production), which the reader takes from the file unchecked"),
+    ("unit_ai_work_order", "s0", |v| v == 0x12 || v == 0x14, "ai_work asks for a railroad's work (0x12, worker action bit 3) and an irrigation's or terrain change's (0x14, bits 6 to 8 and 10) after the searches before found none (civ3/game/ai_units.cpp, ai_work)"),
+    ("player_ai_offer_peace", "s3", |v| v == 0, "the diplomacy screen's demand of peace passes 0 (civ3/ui/diplomacy_click.cpp, say_demand_peace), as does a player's turn in a network game (civ3/game/player_turn.cpp, not_multiplayer)"),
+    ("player_ai_adjust_value", "s3", |v| v == 0, "in a network game player_ai_propose passes its proposals the by-attitude flag 0 (civ3/game/ai_diplomacy.cpp, offline(): is_multiplayer), which they pass on (markup)"),
+    ("unit_has_escorter", "s0", |v| (0..=209_715_199).contains(&v), "the id of the unit that joined the escortee (unit_ai_seek_escortee passes the seeker's, 0x0044f00c; civ3/game/ai_units.cpp): a slot of the unit list, which starts with 100 and id_list_grow (0x004c22c0) doubles, so below 100 * 2^21 in the game's 2 GB (limits.toml's g:unit_list+0x10)"),
+    ("tile_is_landmass_city", "s0", |v| (1..=31).contains(&v), "unit_ai_offence passes its unit's owner (civ3/game/ai_units.cpp), any of the players 1 to 31 that the AI plays; the barbarians' units move by unit_ai_barbarian"),
+    ("unit_ai_find_carrier", "s0", |v| (0..=361).contains(&v), "the unit's own x (unit_ai_offence and unit_ai_defence pass it, civ3/game/ai_units.cpp), below the map's width, which the new game's setup clamps to 16..362 (game_set_up, 0x0054e140); a scenario's WMAP reader (world_map_read, 0x005f41b0) takes it from the file unchecked, the bound limits.toml's units[]|x already rests on"),
+    ("unit_ai_find_carrier", "s1", |v| (0..=361).contains(&v), "the unit's own y, below the map's height, bounded as its x (limits.toml's units[]|y)"),
 ];
 
 /// The entries of a function's input, of core's and of the modules'.

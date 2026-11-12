@@ -5043,7 +5043,7 @@ level = "native"
 # unit is one.
 [unit_escorter_count]
 address = 0x005b2aa0
-args = ["ecx=move-unit", "bool"]
+args = ["ecx=move-unit", "only-of:1"]
 globals = { map = "map-world" }
 level = "native"
 
@@ -11211,7 +11211,7 @@ level = "native"
 
 [unit_shield_cost]
 address = 0x005bc940
-args = ["ecx=query-unit", "bool"]
+args = ["ecx=query-unit", "only-of:0"]
 globals = { map = "map-world" }
 level = "native"
 
