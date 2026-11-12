@@ -1899,7 +1899,11 @@ menu_bar_close = { frame = [], registers = [] }
 menu_bar_hover = { frame = [], registers = [] }
 menu_sound_destroy = { frame = [], registers = [] }
 menu_sound_initialize = { frame = [], registers = [] }
+menu_unit_item_assign = { frame = [], registers = [] }
+menu_unit_item_before = { frame = [], registers = [] }
+menu_unit_item_construct = { frame = [], registers = [] }
 menu_unit_items_initialize = { frame = [], registers = [] }
+menu_units_before = { frame = [], registers = [] }
 message_list_delete = { frame = [], registers = [] }
 message_node_delete = { frame = [], registers = [] }
 military_advisor_choose_player = { frame = [], registers = [] }
@@ -3694,6 +3698,7 @@ unit_is_at = { frame = [], registers = [] }
 unit_is_enemy_of_player = { frame = [], registers = [] }
 unit_is_enemy_of_unit = { frame = [], registers = [] }
 unit_is_leader = { frame = [], registers = [] }
+unit_is_military_leader = { frame = [], registers = [] }
 unit_is_visible_to = { frame = [], registers = [] }
 unit_item_delete = { frame = [], registers = [] }
 unit_job_rate = { frame = [], registers = [] }

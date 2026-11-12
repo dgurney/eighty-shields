@@ -37,7 +37,7 @@ use crate::{le_words, pick, place, place_sparse, read32, slots};
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{GenError, M32};
 use civ3_gen::random::Random;
-use civ3_gen::state::{Sparse, Where};
+use civ3_gen::state::{Sparse, State, Where};
 use civ3_gen_checks::{invariants, ranges};
 use civ3_gen_core::make_args::COMMAND_WORLDS;
 use civ3_gen_core::registry::{Hook, KindDecl, Loop, Module, Phase};
@@ -583,6 +583,39 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
         }
         "command-y" => cx.ctx.get::<Target>().expect("a command-y needs a command-x before it").0 .1 & M32,
         "command-target" | "command-carried" => command_target(cx, base, edge)?,
+        "menu-unit-item" => {
+            // An item of the right-click menu's units (main_screen.h's MenuUnitItem) as menu_unit_item_construct makes
+            // it: one of the world's units, now and then none (the menu's empty items), the containers it is in, one in
+            // another, whether one is an army, whether its type has ability 0xd, and whether it has no orders.
+            let q = cx.ctx.get::<Query>().expect("a command's world").clone();
+            let types = cx.ctx.get::<UnitRules>().expect("a command's world").types;
+            let mut units = vec![q.unit];
+            units.extend_from_slice(&q.stack);
+            units.extend_from_slice(&q.near);
+            let unit = if cx.rng.random() < 0.15 { 0 } else { cx.rng.choice(&units) };
+            let mut item = [0u8; 0xC];
+            item[0xA] = 1;
+            if unit != 0 {
+                let abilities = |st: &mut State, u: i64| {
+                    let t = read32(st, u + uq::UNIT_TYPE);
+                    read32(st, types + TYPE_SIZE * t + uq::TYPE_ABILITIES)
+                };
+                item[0x9] = (abilities(cx.st, unit) >> 0xD & 1) as u8;
+                item[0xA] = (read32(cx.st, unit + uq::UNIT_STATE) == 0) as u8;
+                let (mut depth, mut in_army, mut at) = (0u32, 0u8, unit);
+                while let Some(&(holder, _)) = q.ids.iter().find(|(_, id)| *id == read32(cx.st, at + uq::UNIT_CONTAINER)) {
+                    in_army |= (abilities(cx.st, holder) >> uq::ARMY & 1) as u8;
+                    depth += 1;
+                    at = holder;
+                }
+                item[..4].copy_from_slice(&(unit as u32).to_le_bytes());
+                item[4..8].copy_from_slice(&depth.to_le_bytes());
+                item[0x8] = in_army;
+            }
+            let at = cx.lay.place(cx.rng, 0xC, 4)?;
+            cx.st.write(at, &item);
+            at
+        }
         "command-actor" => {
             // The unit a command's helper carries it out for: the one main_screen_issue_command was given, or the selected
             // one, never none (0x004daa7a to 0x004daa88), mostly the world's own.
@@ -724,6 +757,7 @@ pub fn module() -> Module {
             KindDecl::new("command-target", 4),
             KindDecl::new("command-carried", 4),
             KindDecl::new("command-actor", 3),
+            KindDecl::new("menu-unit-item", 1),
             KindDecl::new("command-city", 3),
             KindDecl::new("command-list", 3),
             KindDecl::new("command-list-int", 3),

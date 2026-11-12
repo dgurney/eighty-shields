@@ -787,6 +787,18 @@ void main_screen_disorder_report(rc::Cpu& c, MainScreen self, City city, uint8_t
 void main_screen_other_unit(rc::Cpu& c, MainScreen self, Unit u, uint8_t no_ask);
 void main_screen_name_unit(rc::Cpu& c, MainScreen self, Unit u, uint8_t leader);
 
+// The right-click menu's units (civ3/ui/menu_unit_items.cpp): whether `u` is a
+// great military leader (0x005b66a0); an item made of a unit (0x004e7ae0) or
+// copied (0x004e7b90); and their order in the menu (0x004e7bc0, cdecl, of two
+// units, and 0x004e7e00, of two items, an item without a unit first): great
+// leaders first, units by their outermost containers that differ, then by
+// class, name, experience, units carried and id.
+uint32_t unit_is_military_leader(rc::Cpu& c, Unit u);
+void menu_unit_item_construct(rc::Cpu& c, MenuUnitItem self, Unit u);
+uint32_t menu_unit_item_assign(rc::Cpu& c, MenuUnitItem self, MenuUnitItem from);
+uint8_t menu_units_before(rc::Cpu& c, uint32_t first, uint32_t second);
+uint8_t menu_unit_item_before(rc::Cpu& c, MenuUnitItem self, MenuUnitItem other);
+
 } // namespace ui
 } // namespace civ3
 
@@ -907,3 +919,8 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_production_menu, main_screen_product
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_disorder_report, main_screen_disorder_report);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_other_unit, main_screen_other_unit);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_name_unit, main_screen_name_unit);
+CIV3_NATIVE(thiscall, civ3::ui::unit_is_military_leader, unit_is_military_leader);
+CIV3_NATIVE(thiscall, civ3::ui::menu_unit_item_construct, menu_unit_item_construct);
+CIV3_NATIVE(thiscall, civ3::ui::menu_unit_item_assign, menu_unit_item_assign);
+CIV3_NATIVE(cdecl, civ3::ui::menu_units_before, menu_units_before);
+CIV3_NATIVE(thiscall, civ3::ui::menu_unit_item_before, menu_unit_item_before);
