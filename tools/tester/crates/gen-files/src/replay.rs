@@ -25,7 +25,7 @@ use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::GenError;
 use civ3_gen::layout::Layout;
 use civ3_gen::random::Random;
-use civ3_gen::state::{Sparse, State};
+use civ3_gen::state::{Sparse, State, Where};
 use civ3_gen_core::registry::{KindDecl, Loop, Module};
 use civ3_gen_world::cx::Cx;
 
@@ -108,9 +108,14 @@ fn text(rng: &mut Random, lay: &mut Layout, st: &mut State) -> Result<i64, GenEr
 fn entry(rng: &mut Random, lay: &mut Layout, st: &mut State, vtable: i64) -> Result<i64, GenError> {
     let mut data = Sparse::new(ENTRY_SIZE as usize);
     dataio(rng, &mut data, fourcc("replay-entry"), vtable);
-    data.put_u32(0x24, text(rng, lay, st)?);
+    let text = text(rng, lay, st)?;
+    data.put_u32(0x24, text);
     let a = lay.place(rng, ENTRY_SIZE, 0)?;
     st.write_sparse(a, &data);
+    if text != 0 {
+        let why = "an entry's text: a great leader's name (combat_credit.cpp's replay_add of kind 0xd), or a saved game's (replay_entry_read, 0x0058ad10)";
+        st.mark_reached(Where::Address(a + 0x24), why, 4);
+    }
     Ok(a)
 }
 
@@ -125,9 +130,14 @@ fn turn(rng: &mut Random, lay: &mut Layout, st: &mut State, vtable: i64, entries
     data.put_u32(0x2C, items.len() as i64);
     // Its turn around the game's (Game::turn, 0 to 5 in the tests), which replay_add adds a
     // turn for each turn since.
-    data.put_u32(0x1C, rng.choice(&[0, 1, 2, 3, 5, -1]));
+    let turn = rng.choice(&[0, 1, 2, 3, 5, -1]);
+    data.put_u32(0x1C, turn);
     let a = lay.place(rng, TURN_SIZE, 0)?;
     st.write_sparse(a, &data);
+    if turn < 0 {
+        let why = "a turn a saved game's replay gives it, which its read takes unchecked (replay_turn_read, 0x0058ae50)";
+        st.mark_reached(Where::Address(a + 0x1C), why, 4);
+    }
     Ok(a)
 }
 

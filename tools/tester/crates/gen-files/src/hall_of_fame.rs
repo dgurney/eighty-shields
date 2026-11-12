@@ -73,8 +73,8 @@ use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{DATA, FIXED_SLOTS_END, GenError, M32};
 use civ3_gen::layout::Layout;
 use civ3_gen::random::Random;
-use civ3_gen::state::{Sparse, State};
-use civ3_gen_checks::real_biq;
+use civ3_gen::state::{Sparse, State, Where};
+use civ3_gen_checks::{ranges, real_biq};
 use civ3_gen_core::registry::{KindDecl, Loop, Module};
 use civ3_gen_stubs::files_stubs::{ATTR_ARCHIVE, ATTR_DIRECTORY, ATTR_NORMAL, ATTR_READONLY, F_ATTR, F_SIZE, FILE_SIZE, FS_FAIL, FS_MAP_FAIL, FS_VIEW_FAIL};
 use civ3_gen_stubs::marks::hall_of_fame::{HOF_IMAGE, HOF_LEADER};
@@ -697,11 +697,26 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
         }
         "hof-entry-bytes" => Val::Int(entry_bytes(cx, edge)?),
         "hof-entries" => {
+            // An erase's vector has entries: its one caller erases what the record's constructor made
+            // (campaign_record_construct, after its resize to ten).
+            // A resize's is the new record's, without storage: its one caller resizes the vector its
+            // constructor has just made empty (campaign_record_construct, 0x004a89d0).
+            let edge = if cx.ctx.function == "campaign_entries_erase" && edge.is_some_and(|e| RECORD_EDGES[e].0 == 0) {
+                Some(0)
+            } else if cx.ctx.function == "campaign_entries_resize" {
+                Some(RECORD_EDGES.iter().position(|r| r.0 == 0).expect("an edge without entries"))
+            } else {
+                edge
+            };
             let r = record(cx, edge)?;
             let a = cx.lay.place(cx.rng, RECORD_SIZE as i64, 0)?;
             cx.st.write_sparse(a, &r);
             let first = r.get_u32(RECORD_ENTRIES + 4) as i64;
             let last = r.get_u32(RECORD_ENTRIES + 8) as i64;
+            if first == 0 {
+                let why = "a vector without storage: the record's constructor leaves it so and resizes it to ten (campaign_record_construct, 0x004a89d0), inserting at its last, null";
+                ranges::reached(cx.st, Where::Name("s0".into()), why, 4);
+            }
             cx.ctx.set(Vector { first, last, pos: first });
             Val::Int(a + RECORD_ENTRIES as i64)
         }
@@ -718,9 +733,26 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             cx.ctx.set(Vector { pos: at, ..v });
             Val::Int(at)
         }
-        "hof-count" => Val::Int(match edge {
-            Some(e) => COUNTS[e],
-            None => cx.rng.choice(&COUNTS),
+        // The resize's only caller asks for ten (campaign_record_construct's CampaignEntries::least), and
+        // the insert's call it for more entries than the vector has (the reset's, the read's and the
+        // resize's), never none.
+        "hof-count" => Val::Int(match cx.ctx.function.as_str() {
+            "campaign_entries_resize" => 10,
+            "campaign_entries_insert" => {
+                let n = match edge {
+                    Some(e) => COUNTS[e].max(1),
+                    None => cx.rng.choice(&COUNTS[1..]),
+                };
+                if n != 10 {
+                    let why = "the record's read inserts as many entries as its count from the file (campaign_record_read, 0x004a8e72: the count and ten, less the ten of the clear's reset before it), which its read takes unchecked";
+                    ranges::reached(cx.st, Where::Name("s1".into()), why, 4);
+                }
+                n
+            }
+            _ => match edge {
+                Some(e) => COUNTS[e],
+                None => cx.rng.choice(&COUNTS),
+            },
         }),
         "hof-src" => {
             let n = match edge {

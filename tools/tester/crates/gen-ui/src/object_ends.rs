@@ -364,7 +364,8 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
         // Deleted only with 1: a deal's node by its list's calls (0x00441c76, 0x00441cb0, 0x00441dea, 0x00441e04,
         // 0x00441e22, 0x00441e3c, 0x00441e66), a citizen through its item by its list's end (0x004c2015) and
         // the citizens' removal (0x004c2285); the item's slot passes its flags on to the citizen's.
-        if matches!(cx.ctx.function.as_str(), "triple_node_delete" | "citizen_delete" | "citizen_item_delete") {
+        // A replay's turn and entry only with 1: the log's clear deletes them so (0x0058b309, 0x0058b34a).
+        if matches!(cx.ctx.function.as_str(), "triple_node_delete" | "citizen_delete" | "citizen_item_delete" | "replay_turn_delete" | "replay_entry_delete") {
             return int(1);
         }
         // A campaign entry only with 0: the entries are elements of the record's vector, which destroys each

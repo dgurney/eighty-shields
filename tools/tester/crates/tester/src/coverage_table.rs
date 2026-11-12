@@ -4,6 +4,14 @@ use super::Unreachable;
 
 pub static EXCEPTIONS: &[Unreachable] = &[
     Unreachable {
+        name: "campaign_entries_resize",
+        blocks: &[
+            0x004AAC12, 0x004AAC3E, 0x004AAC84, 0x004AACB2, 0x004AAD72, 0x004AAD8D, 0x004AADF9, 0x004AAE01, 0x004AAE4E,
+            0x004AAE52, 0x004AAE70, 0x004AAE89, 0x004AAEA1, 0x004AAEAA, 0x004AAEBC, 0x004AAEBF,
+        ],
+        reason: "all but a resize of a vector without storage to ten: its one caller, the record's constructor (campaign_record_construct, 0x004a89d0, civ3/game/hall_of_fame.cpp), has just made the vector empty (first, last and end none) and asks for CampaignEntries::least, 10; so the sizes of a vector with storage (0x004aac12, 0x004aac3e, 0x004aac84), the negative length (0x004aacb2), the inserts into room it has (0x004aad72 to 0x004aae43) and the shrink (0x004aae4e to 0x004aaec4) never run",
+    },
+    Unreachable {
         name: "replay_add_first_turn",
         blocks: &[0x0058B084, 0x0058B0AA],
         reason: "a turn the heap had no memory for, which the original then writes through at null (0x0058b086) and crashes, and a list's head whose previous node is none: the log's head is linked to itself when made (replay_construct, civ3/game/replay.cpp) and its nodes' links are set as each is added, never cleared while the log lives",

@@ -1703,6 +1703,11 @@ lo = -2147483648
 hi = 2147483647
 why = "a PRTO record's unit_class, which the reader takes from the file unchecked (unit_type_read, 0x005e54b0), as every caller passes it (0x0047a00b to 0x005c49ac, strike_animations.cpp, combat_credit.cpp)"
 
+["campaign_score:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "a campaign entry's score, which its read takes from the record's file unchecked (campaign_entry_read, 0x004a8660), as both callers pass it (0x004a97a0's, the entry it weighs against a win, and the Campaigns screen's, 0x004aa390); or the won game's score"
+
 ["g:scenario_statics_destroyed"]
 values = [-128, -64, -32, -16, -8, -4, -2, -1]
 why = "the scenario screen's statics' destructors' guard bits, one each (0x0059c720 to 0x0059c920), set as each runs: atexit runs them last registered first, so each finds the bits of those registered after it set and its own clear at the exit's first walk, and its own set too at a second one (exit, 0x0064a10e, walks the whole table on each call, and a later destructor reaches exit(3) on a failed arena allocation; g:engine_cursor_sprite_guard's evidence)"

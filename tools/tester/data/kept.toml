@@ -2070,8 +2070,8 @@ picker_selected_text = { frame = [], registers = [] }
 picker_set_button_sprites = { frame = [], registers = [] }
 picker_set_field_sprites = { frame = [], registers = [] }
 picker_set_parent = { frame = [], registers = [] }
-place_vector_insert = { frame = [], registers = [] }
 picker_show_civilopedia = { frame = [], registers = [] }
+place_vector_insert = { frame = [], registers = [] }
 plague_delete = { frame = [], registers = [] }
 plague_destruct = { frame = [], registers = [] }
 plague_read = { frame = [], registers = [] }
