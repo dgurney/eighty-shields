@@ -38,7 +38,7 @@ CIV3_RECOMPILED(sprite_construct);
 CIV3_RECOMPILED(sprite_release);
 CIV3_HAND_WRITTEN(government_leader_title);
 CIV3_HAND_WRITTEN(player_leader_gender);
-CIV3_RECOMPILED(scenario_era_name);
+CIV3_HAND_WRITTEN(scenario_researcher_name);
 CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(text_param_link);
 CIV3_RECOMPILED(civilopedia_link);
@@ -243,7 +243,7 @@ void unlock_technology(rc::Cpu& c, Player p, int32_t t, uint32_t researched_arg,
 		                                                                     : int32_t{civ_of(c, p.race()).leader_gender()};
 		text_param(c, inner, 0, method_at(c, inner, civ3_government_leader_title, globals::leader_titles,
 		                                  {u32(p.government()), u32(gender)}));
-		text_param(c, inner, 1, method_at(c, inner, civ3_scenario_era_name, globals::scenario, {u32(p.era())}));
+		text_param(c, inner, 1, method_at(c, inner, civ3_scenario_researcher_name, globals::scenario, {u32(p.era())}));
 		const uint32_t link = method_at(c, inner, civ3_civilopedia_link, globals::civilopedia, {u32(t), link_tech});
 		call_at(c, inner, civ3_text_param_link, {0, tech(c, t).name().addr, link});
 		const uint32_t flag = multiplayer(c, inner) ? civ3::Popup::not_now : 0u;

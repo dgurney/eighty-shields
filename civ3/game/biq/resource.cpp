@@ -77,4 +77,13 @@ int32_t civ3::biq::resource::write(rc::Cpu& c, Resource r, gaddr<CrtFile> file) 
 	return w.finish();
 }
 
+bool civ3::biq::resource::is_tradable(rc::Cpu&, Resource r) {
+	return r.type() == Resource::luxury || r.type() == Resource::strategic;
+}
+bool civ3::biq::resource::is_luxury(rc::Cpu&, Resource r) { return r.type() == Resource::luxury; }
+bool civ3::biq::resource::is_strategic(rc::Cpu&, Resource r) { return r.type() == Resource::strategic; }
+
 CIV3_ADAPTER(resource_write, civ3::biq::resource::write);
+CIV3_ADAPTER(resource_is_tradable, civ3::biq::resource::is_tradable);
+CIV3_ADAPTER(resource_is_luxury, civ3::biq::resource::is_luxury);
+CIV3_ADAPTER(resource_is_strategic, civ3::biq::resource::is_strategic);

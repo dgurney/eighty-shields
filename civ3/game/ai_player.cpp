@@ -38,7 +38,7 @@ CIV3_RECOMPILED(find_nearest_city);
 CIV3_RECOMPILED(map_distance_sum);
 CIV3_RECOMPILED(map_military_owner_at);
 CIV3_RECOMPILED(map_river_defence_bonus);
-CIV3_RECOMPILED(resource_is_tradable);
+CIV3_HAND_WRITTEN(resource_is_tradable);
 
 namespace {
 

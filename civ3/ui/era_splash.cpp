@@ -35,7 +35,7 @@ CIV3_RECOMPILED(surface_draw_wrapped_at);
 CIV3_RECOMPILED(font_get);
 CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(error_message);
-CIV3_RECOMPILED(scenario_era_name);
+CIV3_HAND_WRITTEN(scenario_researcher_name);
 CIV3_RECOMPILED(process_text_snippet);
 CIV3_RECOMPILED(text_buffer_check_ptr);
 CIV3_RECOMPILED(radio_list_reset);
@@ -222,7 +222,7 @@ void era_splash_show(rc::Cpu& c, EraSplash self, int32_t era) {
 	const int32_t own_era = Field<int32_t>(c.mem, globals::players + u32(Field<int32_t>(c.mem, globals::screen_player)) *
 	                                                                    uint32_t{sizeof(Player::Layout)} +
 	                                              uint32_t{offsetof(Player::Layout, era)});
-	call_at(c, depth, civ3_text_param_string, {1, method_at(c, depth + 8, civ3_scenario_era_name, globals::scenario, {u32(own_era)}), none, none});
+	call_at(c, depth, civ3_text_param_string, {1, method_at(c, depth + 8, civ3_scenario_researcher_name, globals::scenario, {u32(own_era)}), none, none});
 	rc::wr8(c.mem, globals::temp_str, 0);
 	copy_str(c, globals::temp_str, globals::str_tech_new_era);
 	const int32_t r = static_cast<int32_t>(call_at(c, depth, civ3_rand)) % 2;

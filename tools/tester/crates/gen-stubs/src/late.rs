@@ -839,7 +839,7 @@ fn late_0(t: &mut Tables) {
         (0x00406b40, "unit_refresh_art"),
         (0x00501760, "player_city_for_message"),
         (0x00449530, "player_suggest_research"),
-        (0x005995a0, "scenario_era_name"),
+        (0x005995a0, "scenario_researcher_name"),
         (0x00619c10, "context_menu_construct"),
         (0x00619db0, "context_menu_make_window"),
         (0x00619d30, "context_menu_destruct"),
@@ -864,6 +864,8 @@ fn late_0(t: &mut Tables) {
         (0x004a9cd0, "campaign_screen_destruct"), (0x004a8c80, "campaign_record_destruct"),
         (0x004f8b20, "credits_destruct"), (0x00528db0, "espionage_screen_destruct"),
         (0x0056c590, "game_menu_destruct"),
+        (0x00541fa0, "history_destruct"), (0x00541ac0, "victory_status_destruct"),
+        (0x0058c630, "replay_screen_destruct"),
         (0x0058b110, "replay_construct"),
         (0x0060fdf0, "popup_reset"),
         (0x0060f070, "table_destruct"),
@@ -1610,11 +1612,12 @@ fn late_7(t: &mut Tables) {
 
 fn late_8(t: &mut Tables) {
     // The texts that the game gives from its records (a government's leader
-    // title, a leader's possessive, an era's name, a culture's comparison):
+    // title, a leader's possessive, one of an era's researchers' names, a
+    // culture's comparison):
     // texts of their own, as player_name's, which the callers pass to the
     // popups' parameters; and a message's rectangle, its member at 0x28.
     for (name, k, letter, pops) in [("government_leader_title", 3, 'T', 8), ("player_leader_possessive", 4, 'P', 8),
-                                    ("scenario_era_name", 5, 'E', 4), ("culture_compare_text", 6, 'C', 8)] {
+                                    ("scenario_researcher_name", 5, 'E', 4), ("culture_compare_text", 6, 'C', 8)] {
         t.game_mut(name).body = player_name(k, letter, pops);
     }
     t.game_mut("map_message_rect").body = l(&["lea eax, [ecx+0x28]", "ret"]);

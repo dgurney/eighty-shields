@@ -142,7 +142,7 @@ pub const HASH_SLOTS: [i64; 5] = [0x04, 0x08, 0x0C, 0x10, 0x18];
 pub const GAME_HUMANS: i64 = 0x64;
 pub const GAME_DIFFICULTY: i64 = 0x2C;
 pub const GAME_RANDOM_STATE: i64 = 0x5C;
-// The game's per-tech masks (Game+0x510, game.h's per_tech_2).
+// The game's per-tech masks (Game+0x510, game.h's tech_kinds).
 pub const GAME_TECH_MASKS: i64 = 0x510;
 // A city's fields (city.h) beyond the queries'.
 pub const CITY_STATUS: i64 = 0x30;

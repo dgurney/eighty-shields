@@ -46,6 +46,9 @@ CIV3_HAND_WRITTEN(credits_construct);
 CIV3_RECOMPILED(campaign_screen_destruct);
 CIV3_RECOMPILED(credits_destruct);
 CIV3_RECOMPILED(espionage_screen_destruct);
+CIV3_RECOMPILED(game_menu_destruct);
+CIV3_RECOMPILED(replay_screen_destruct);
+CIV3_HAND_WRITTEN(surface_destruct);
 CIV3_RECOMPILED(culture_advisor_construct);
 CIV3_RECOMPILED(demographics_construct);
 CIV3_RECOMPILED(era_splash_construct);
@@ -200,6 +203,8 @@ CIV3_THISCALL(credits_construct, 0) {
 CIV3_CDECL(campaign_screen_destroy) { return civ3::call_method(c, civ3_campaign_screen_destruct, globals::campaign_screen); }
 CIV3_CDECL(credits_destroy) { return civ3::call_method(c, civ3_credits_destruct, globals::credits); }
 CIV3_CDECL(espionage_screen_destroy) { return civ3::call_method(c, civ3_espionage_screen_destruct, globals::espionage_screen); }
+CIV3_CDECL(game_menu_destroy) { return civ3::call_method(c, civ3_game_menu_destruct, globals::game_menu); }
+CIV3_CDECL(replay_screen_destroy) { return civ3::call_method(c, civ3_replay_screen_destruct, globals::replay_screen); }
 
 // The game's popups.
 CIV3_CDECL(popup_form_initialize) { return game_popup(c, globals::popup_form, entries::popup_form_destroy); }
@@ -242,16 +247,24 @@ CIV3_CDECL(unused_popup_sprite_5_destroy) { return destroy_sprite(c, unused_popu
 
 // The scenario screen's art: the frame of its list (Art\Scenario Mgmt's
 // SCENARIO POP UP.PCX), its background and art\file.pcx's icons, and its
-// three lists of files. The destructors of the middle, the background and
-// the pieces of the frame but the right and the top one are #336's.
+// three lists of files.
 CIV3_CDECL(scenario_pane_middle_initialize) {
 	return object(c, civ3_surface_construct, globals::scenario_pane_middle, entries::scenario_pane_middle_destroy);
 }
+CIV3_CDECL(scenario_pane_middle_destroy) {
+	if (!first_time(c, globals::scenario_statics_destroyed, 0x01)) return c.eax;
+	return civ3::call_method(c, civ3_surface_destruct, globals::scenario_pane_middle);
+}
 CIV3_CDECL(scenario_background_initialize) { return sprite(c, globals::scenario_background, entries::scenario_background_destroy); }
+CIV3_CDECL(scenario_background_destroy) { return destroy_guarded_sprite(c, globals::scenario_statics_destroyed, 0x02, globals::scenario_background); }
 CIV3_CDECL(scenario_pane_bottom_initialize) { return sprite(c, globals::scenario_pane_bottom, entries::scenario_pane_bottom_destroy); }
+CIV3_CDECL(scenario_pane_bottom_destroy) { return destroy_guarded_sprite(c, globals::scenario_statics_destroyed, 0x04, globals::scenario_pane_bottom); }
 CIV3_CDECL(scenario_pane_bottom_left_initialize) { return sprite(c, globals::scenario_pane_bottom_left, entries::scenario_pane_bottom_left_destroy); }
+CIV3_CDECL(scenario_pane_bottom_left_destroy) { return destroy_guarded_sprite(c, globals::scenario_statics_destroyed, 0x08, globals::scenario_pane_bottom_left); }
 CIV3_CDECL(scenario_pane_bottom_right_initialize) { return sprite(c, globals::scenario_pane_bottom_right, entries::scenario_pane_bottom_right_destroy); }
+CIV3_CDECL(scenario_pane_bottom_right_destroy) { return destroy_guarded_sprite(c, globals::scenario_statics_destroyed, 0x10, globals::scenario_pane_bottom_right); }
 CIV3_CDECL(scenario_pane_left_initialize) { return sprite(c, globals::scenario_pane_left, entries::scenario_pane_left_destroy); }
+CIV3_CDECL(scenario_pane_left_destroy) { return destroy_guarded_sprite(c, globals::scenario_statics_destroyed, 0x20, globals::scenario_pane_left); }
 CIV3_CDECL(scenario_pane_right_initialize) { return sprite(c, globals::scenario_pane_right, entries::scenario_pane_right_destroy); }
 CIV3_CDECL(scenario_pane_right_destroy) { return destroy_guarded_sprite(c, globals::scenario_statics_destroyed, 0x40, globals::scenario_pane_right); }
 CIV3_CDECL(scenario_pane_top_initialize) { return sprite(c, globals::scenario_pane_top, entries::scenario_pane_top_destroy); }

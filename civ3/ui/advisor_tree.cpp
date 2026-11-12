@@ -89,7 +89,7 @@ CIV3_HAND_WRITTEN(player_leader_name);
 CIV3_HAND_WRITTEN(player_leader_title);
 CIV3_RECOMPILED(player_research_turns_text);
 CIV3_HAND_WRITTEN(player_set_research);
-CIV3_RECOMPILED(scenario_era_name);
+CIV3_HAND_WRITTEN(scenario_researcher_name);
 CIV3_RECOMPILED(text_spread);
 CIV3_RECOMPILED(tech_tree_count_rows);
 CIV3_RECOMPILED(tech_tree_destruct);
@@ -399,7 +399,7 @@ bool tech_tree_can_close(rc::Cpu& c, uint32_t self) {
 		if (thief() == -1) {
 			const Player me = shown(c, self);
 			leader_title_param(c, 0, me);
-			const uint32_t era = call_method(c, civ3_scenario_era_name, globals::scenario, {u32(me.era())});
+			const uint32_t era = call_method(c, civ3_scenario_researcher_name, globals::scenario, {u32(me.era())});
 			call(c, civ3_text_param_string, {1, era, ~0u, ~0u});
 			key = globals::str_tech_must_select_for_research;
 		} else {

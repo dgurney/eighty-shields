@@ -11,7 +11,7 @@
 #include <cstdlib>
 
 CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_RECOMPILED(game_preferences_for);
+CIV3_HAND_WRITTEN(game_preferences_for);
 CIV3_RECOMPILED(main_screen_show_tile);
 CIV3_RECOMPILED(animator_start_battle);
 CIV3_RECOMPILED(animator_run);

@@ -26,7 +26,7 @@ CIV3_RECOMPILED(play_sound_effect);
 CIV3_HAND_WRITTEN(rand);
 CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(script_line_skip);
-CIV3_RECOMPILED(game_wonder_built);
+CIV3_HAND_WRITTEN(game_wonder_built);
 CIV3_HAND_WRITTEN(player_civ_adjective);
 CIV3_HAND_WRITTEN(player_civ_noun);
 CIV3_HAND_WRITTEN(player_leader_name);

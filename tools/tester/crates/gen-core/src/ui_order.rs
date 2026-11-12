@@ -52,6 +52,7 @@ pub const UI_ORDER: &[&str] = &[
     "end-object",
     "end-flags",
     "end-records",
+    "end-list",
     "game-menu-key",
     "arrays-player",
     "effect-tile",

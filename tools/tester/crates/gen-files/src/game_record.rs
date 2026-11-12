@@ -79,6 +79,10 @@ const IO_END: usize = 0x18;
 // The date's block, 0x1c to 0x6f, and the plague's two, 0x1c to 0x1f and 0x20 to 0x27 (game.h).
 const DATE_BLOCK: i64 = 0x54;
 const PLAGUE_BLOCKS: [(i64, i64); 2] = [(0x1C, 4), (0x20, 8)];
+// The plague's size and its dates (game.h).
+const PLAGUE_SIZE: usize = 0x108;
+const PLAGUE_START: usize = 0x28;
+const PLAGUE_CHECKED: usize = 0x98;
 // The vtable of the date and the plague: the scalar deleting destructor, which nothing here
 // calls, and the records' write, read and size, and the date's read of record version 1.
 const VTABLE: &[(&str, Option<i64>)] =
@@ -350,6 +354,10 @@ fn game_value(cx: &mut Cx, edge: Option<usize>) -> Result<Val, GenError> {
         "game_allocate_continents" => &[GAME_PER_CONTINENT],
         "game_allocate_tech_array" => &[GAME_PER_TECH_1],
         "game_allocate_wonder_arrays" => &[GAME_PER_BUILDING_1, GAME_PER_BUILDING_2],
+        // The kinds' allocation follows their free (game_reset_building_arrays).
+        "game_allocate_kind_arrays" => {
+            &[GAME_PER_BUILDING_3, GAME_PER_BUILDING_4, GAME_PER_UNIT_TYPE_1, GAME_PER_UNIT_TYPE_2, GAME_PER_TECH_2]
+        }
         "game_read" if !ch.prior => &[GAME_PER_CONTINENT, GAME_PER_TECH_1, GAME_PER_BUILDING_1, GAME_PER_BUILDING_2],
         _ => &[],
     };
@@ -503,6 +511,62 @@ fn game_bytes(cx: &mut Cx) -> Result<Val, GenError> {
     }
     let room = write_room(&w);
     Ok(Val::Int(cx.lay.place(cx.rng, room, 0)?))
+}
+
+/// How the plague's read finds its two blocks' records: as written, the first or the second
+/// of another FOURCC (whose read fails, and the rest is read from where it stopped), or of
+/// another size.
+const PLAGUE_EDGES: [(usize, &[u8; 4], i64); 5] = [(2, b"PLGI", 0), (0, b"PLGX", 0), (1, b"PLGX", 0), (0, b"PLGI", 8), (1, b"PLGI", 4)];
+
+/// The plague (game.h's Plague) at the game's 0x3e0, as the game's constructor makes it: its
+/// DataIO of FOURCC PLGI and its block as its last call left it, its dates', whose vtable has
+/// the callbacks (VTABLE), and its three dwords.
+fn plague_value(cx: &mut Cx, edge: Option<usize>) -> Result<Val, GenError> {
+    cx.ctx.allocations_hold = true;
+    let at = cx.places["game"] + GAME_PLAGUE as i64;
+    let mut data = Sparse::new(PLAGUE_SIZE);
+    let (first, size) = PLAGUE_BLOCKS[cx.rng.randrange_to(2) as usize];
+    dataio(&mut data, 0, at, cx.places["plague_vtable"], b"PLGI", first, size);
+    let table = vtable(cx)?;
+    dataio(&mut data, PLAGUE_START, at, table, b"DATE", BLOCK as i64, DATE_BLOCK);
+    dataio(&mut data, PLAGUE_CHECKED, at, table, b"DATE", BLOCK as i64, DATE_BLOCK);
+    // Its dwords: the plagues that have ended (the real games' none or one), and the two the
+    // constructor clears and nothing else sets but a saved game's record.
+    data.put_u32(0x1C, 0);
+    data.put_u32(0x20, cx.rng.randrange_to(2));
+    data.put_u32(0x24, 0);
+    cx.st.write_sparse(at, &data);
+    cx.ctx.set(PlagueEdge(edge.unwrap_or_else(|| if cx.rng.random() < 0.8 { 0 } else { cx.rng.randrange(1, PLAGUE_EDGES.len() as i64) as usize })));
+    Ok(Val::Int(at))
+}
+
+#[derive(Clone, Copy)]
+struct PlagueEdge(usize);
+
+/// For the read, its two records (PLAGUE_EDGES) and its dates'; for the write, room for them
+/// and the dates' records, which the callbacks stand for.
+fn plague_bytes(cx: &mut Cx) -> Result<Val, GenError> {
+    let PlagueEdge(e) = *cx.ctx.get::<PlagueEdge>().expect("plague-record-bytes needs a plague-record before it");
+    if cx.ctx.function != "plague_read" {
+        return Ok(Val::Int(cx.lay.place(cx.rng, 2 * 8 + 12 + 2 * CALLBACK_MOST + SLACK, 0)?));
+    }
+    let (which, fourcc, size) = PLAGUE_EDGES[e];
+    let mut out = Vec::new();
+    for (k, n) in [(0, 4), (1, 8)] {
+        let tag = if which == k { fourcc } else { b"PLGI" };
+        let n = if which == k && size != 0 { size } else { n };
+        header(&mut out, tag, n);
+        out.extend(cx.rng.randbytes(n as usize));
+    }
+    // The two dates' records, which the callbacks step over.
+    for _ in 0..2 {
+        header(&mut out, b"DATE", DATE_BLOCK);
+        out.extend(cx.rng.randbytes(DATE_BLOCK as usize));
+    }
+    out.extend(cx.rng.randbytes(SLACK as usize));
+    let a = cx.lay.place(cx.rng, out.len() as i64, 0)?;
+    cx.st.write(a, &out);
+    Ok(Val::Int(a))
 }
 
 /// The count of continents: none, one, a few or many, as a map has them.
@@ -660,6 +724,8 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             None => cx.rng.randrange_to(65),
         })),
         "history-record" => history_value(cx, edge),
+        "plague-record" => plague_value(cx, edge),
+        "plague-record-bytes" => plague_bytes(cx),
         _ => history_bytes(cx),
     }
 }
@@ -673,9 +739,19 @@ pub fn module() -> Module {
             KindDecl::new("game-record-count", COUNT_EDGES.len() as i64),
             KindDecl::new("history-record", HISTORY_EDGES.len() as i64),
             KindDecl::new("history-record-bytes", 1),
+            KindDecl::new("plague-record", PLAGUE_EDGES.len() as i64).guests(VTABLE),
+            KindDecl::new("plague-record-bytes", 1),
         ],
         // The objects first: the bytes are made for them.
-        looping: Some(Loop::Order(&["game-record", "game-record-bytes", "game-record-count", "history-record", "history-record-bytes"])),
+        looping: Some(Loop::Order(&[
+            "game-record",
+            "game-record-bytes",
+            "game-record-count",
+            "history-record",
+            "history-record-bytes",
+            "plague-record",
+            "plague-record-bytes",
+        ])),
         value: Some(value),
         ..Module::default()
     }

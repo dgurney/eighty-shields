@@ -35,7 +35,7 @@ CIV3_RECOMPILED(text_param_link);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_RECOMPILED(civilopedia_link);
 CIV3_HAND_WRITTEN(civilopedia_link_record);
-CIV3_RECOMPILED(scenario_era_name);
+CIV3_HAND_WRITTEN(scenario_researcher_name);
 CIV3_RECOMPILED(player_suggest_research);
 CIV3_RECOMPILED(context_menu_construct);
 CIV3_RECOMPILED(context_menu_make_window);
@@ -431,7 +431,7 @@ int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached_arg) {
 		                           ? p.custom_gender().get()
 		                           : int32_t{Ptr<biq::Civilization>(c.mem, globals::scenario_civilizations)[u32(p.race())].leader_gender()};
 		text_param(0, method_at(c, depth, civ3_government_leader_title, globals::leader_titles, {u32(p.government()), u32(gender)}));
-		text_param(1, method_at(c, depth, civ3_scenario_era_name, globals::scenario, {u32(p.era())}));
+		text_param(1, method_at(c, depth, civ3_scenario_researcher_name, globals::scenario, {u32(p.era())}));
 		method_at(c, depth, civ3_context_menu_make_window, research_popup, {0});
 		drop_spent_goals(c, p);
 		const uint32_t depth = popup_depth;

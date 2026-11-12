@@ -51,7 +51,7 @@ CIV3_RECOMPILED(advisor_close);
 CIV3_HAND_WRITTEN(city_show_production_done);
 CIV3_RECOMPILED(text_param_string);
 CIV3_HAND_WRITTEN(main_screen_map_message);
-CIV3_RECOMPILED(game_wonder_built);
+CIV3_HAND_WRITTEN(game_wonder_built);
 CIV3_RECOMPILED(building_text_kind);
 CIV3_RECOMPILED(civilopedia_link);
 CIV3_RECOMPILED(text_param_link);

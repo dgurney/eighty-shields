@@ -485,7 +485,7 @@ fn game_stubs_1_6(t: &mut Tables) {
     // or -1, which the choice reads the record of.
     t.game("player_suggest_research", g(1, rl(&["and eax, 7", "cmp eax, 7", "jne 5f", "mov eax, -1", "5:",
         "ret 4"])).this().game());
-    t.game("scenario_era_name", g(1, rl(&["ret 4"])).this().game());
+    t.game("scenario_researcher_name", g(1, rl(&["ret 4"])).this().game());
     // Its constructor empties its list, which the stubs of its items count on.
     t.game("context_menu_construct", g(0, rl(&["mov dword ptr [ecx+0x2184], 0", "ret"])).this().game());
     t.game("context_menu_make_window", g(1, rl(&["ret 4"])).this().game());

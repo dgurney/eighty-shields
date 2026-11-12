@@ -21,8 +21,9 @@ CIV3_HAND_WRITTEN(dataio_write);
 CIV3_HAND_WRITTEN(dataio_record_size);
 CIV3_HAND_WRITTEN(date_construct);
 CIV3_HAND_WRITTEN(date_set_turn);
-CIV3_RECOMPILED(game_free_arrays);
 CIV3_RECOMPILED(player_destruct);
+CIV3_RECOMPILED(game_destruct);
+CIV3_HAND_WRITTEN(opengl_destruct);
 
 namespace {
 
@@ -219,8 +220,33 @@ CIV3_THISCALL(city_population_delete, 1) {
 	return delete_if(c, self, A(0));
 }
 
-// The game's lists by id (radar towers, victory locations, units) deleted,
-// each an IdList of its own vtable; the tiles' units' list's block freed.
+// The game's lists by id (cities, colonies, airbases, radar towers,
+// outposts, victory locations, units) deleted, each an IdList of its own
+// vtable; the tiles' units' list's block freed.
+CIV3_THISCALL(city_id_list_delete, 1) {
+	const uint32_t self = c.ecx;
+	id_list_end(c, self, globals::city_id_list_vtable);
+	return delete_if(c, self, A(0));
+}
+
+CIV3_THISCALL(colony_list_delete, 1) {
+	const uint32_t self = c.ecx;
+	id_list_end(c, self, globals::colony_id_list_vtable);
+	return delete_if(c, self, A(0));
+}
+
+CIV3_THISCALL(airbase_list_delete, 1) {
+	const uint32_t self = c.ecx;
+	id_list_end(c, self, globals::airbase_id_list_vtable);
+	return delete_if(c, self, A(0));
+}
+
+CIV3_THISCALL(outpost_list_delete, 1) {
+	const uint32_t self = c.ecx;
+	id_list_end(c, self, globals::outpost_id_list_vtable);
+	return delete_if(c, self, A(0));
+}
+
 CIV3_THISCALL(radar_tower_list_delete, 1) {
 	const uint32_t self = c.ecx;
 	id_list_end(c, self, globals::radar_tower_id_list_vtable);
@@ -247,6 +273,61 @@ CIV3_THISCALL(tile_units_delete, 1) {
 	return delete_if(c, self, A(0));
 }
 
+// The exit's destroyers of the game's lists by id (civ3/game/game_statics.cpp
+// constructs them): each list's end on its global, and the tiles' units'
+// block freed. What they leave in eax no caller reads.
+CIV3_CDECL(city_list_destroy) {
+	id_list_end(c, globals::city_list, globals::city_id_list_vtable);
+	return c.eax;
+}
+CIV3_CDECL(colony_list_destroy) {
+	id_list_end(c, globals::colony_list, globals::colony_id_list_vtable);
+	return c.eax;
+}
+CIV3_CDECL(airbase_list_destroy) {
+	id_list_end(c, globals::airbase_list, globals::airbase_id_list_vtable);
+	return c.eax;
+}
+CIV3_CDECL(radar_tower_list_destroy) {
+	id_list_end(c, globals::radar_tower_list, globals::radar_tower_id_list_vtable);
+	return c.eax;
+}
+CIV3_CDECL(outpost_list_destroy) {
+	id_list_end(c, globals::outpost_list, globals::outpost_id_list_vtable);
+	return c.eax;
+}
+CIV3_CDECL(victory_location_list_destroy) {
+	id_list_end(c, globals::victory_location_list, globals::victory_location_id_list_vtable);
+	return c.eax;
+}
+CIV3_CDECL(unit_list_destroy) {
+	id_list_end(c, globals::unit_list, globals::unit_id_list_vtable);
+	return c.eax;
+}
+CIV3_CDECL(tile_units_destroy) {
+	const uint32_t self = globals::tile_units;
+	wr(c, self, globals::tile_units_vtable);
+	if (const uint32_t block = rd(c, self + 4)) free_block(c, block);
+	wr(c, self + 4, 0);
+	return c.eax;
+}
+
+// The players' and the cursor's sprites' arrays, each element's destructor
+// through the C runtime's iterator, and the game's and the renderer's
+// destructors on their globals.
+CIV3_CDECL(players_destroy) {
+	direct<civ3::crt::eh_vector_destructor_iterator>(c, civ3::gaddr<void>(globals::players), 0x20e4, 32,
+	                                                 civ3::entries::player_destruct);
+	return c.eax;
+}
+CIV3_CDECL(cursor_sprites_destroy) {
+	direct<civ3::crt::eh_vector_destructor_iterator>(c, civ3::gaddr<void>(globals::cursor_sprites), 0x2c, 23,
+	                                                 civ3::entries::sprite_destruct);
+	return c.eax;
+}
+CIV3_CDECL(game_destroy) { return call_method(c, civ3_game_destruct, globals::game); }
+CIV3_CDECL(opengl_renderer_destroy) { return call_method(c, civ3_opengl_destruct, globals::opengl_renderer); }
+
 // The game's base class's destructor: its arrays by continent (with their
 // count), tech and building freed, the rest of its arrays, then its date's,
 // plague's and its records' DataIO destructors.
@@ -261,7 +342,7 @@ CIV3_THISCALL(game_base_destruct, 0) {
 	free_field(c, g.per_tech_1().addr);
 	free_field(c, g.wonder_cities().addr);
 	free_field(c, g.wonders_built().addr);
-	call_method(c, civ3_game_free_arrays, g.addr);
+	direct<civ3::game::free_kind_arrays>(c, g);
 	const uint32_t plague = g.plague().addr;
 	call_method(c, civ3_dataio_destruct, plague + 0x98);
 	call_method(c, civ3_dataio_destruct, plague + 0x28);
@@ -276,7 +357,6 @@ CIV3_THISCALL(game_base_delete, 1) {
 	return delete_if(c, self, A(0));
 }
 
-CIV3_RECOMPILED(game_destruct);
 CIV3_THISCALL(game_delete, 1) {
 	const uint32_t self = c.ecx;
 	call_method(c, civ3_game_destruct, self);

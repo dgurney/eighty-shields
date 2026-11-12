@@ -702,17 +702,17 @@ void visit(Hasher& h, const DataIO& v) { h.fields(v, {"last_error"}); }
 // The game object's arrays, by the scenario's counts as the GAME record has
 // them.
 void visit(Hasher& h, const Game& g) {
-	h.fields(g, {"per_continent", "per_tech_1", "wonder_cities", "wonders_built", "per_building_3",
-	             "per_building_4", "per_unit_type_1", "per_unit_type_2", "per_tech_2"});
+	h.fields(g, {"per_continent", "per_tech_1", "wonder_cities", "wonders_built", "building_kinds",
+	             "building_kinds_often", "unit_type_kinds", "unit_type_kinds_often", "tech_kinds"});
 	h.array("per_continent", g.per_continent(), g.continent_count());
 	h.array("per_tech_1", g.per_tech_1(), h.tech_count);
 	h.array("wonder_cities", g.wonder_cities(), h.building_count);
 	h.array("wonders_built", g.wonders_built(), h.building_count);
-	h.array("per_building_3", g.per_building_3(), h.building_count);
-	h.array("per_building_4", g.per_building_4(), h.building_count);
-	h.array("per_unit_type_1", g.per_unit_type_1(), h.unit_type_count);
-	h.array("per_unit_type_2", g.per_unit_type_2(), h.unit_type_count);
-	h.array("per_tech_2", g.per_tech_2(), h.tech_count);
+	h.array("building_kinds", g.building_kinds(), h.building_count);
+	h.array("building_kinds_often", g.building_kinds_often(), h.building_count);
+	h.array("unit_type_kinds", g.unit_type_kinds(), h.unit_type_count);
+	h.array("unit_type_kinds_often", g.unit_type_kinds_often(), h.unit_type_count);
+	h.array("tech_kinds", g.tech_kinds(), h.tech_count);
 }
 
 // The map and its tiles. A tile's `effect` is an animation's address.

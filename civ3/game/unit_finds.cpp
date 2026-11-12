@@ -54,7 +54,7 @@ CIV3_RECOMPILED(replay_add);
 CIV3_HAND_WRITTEN(map_direction);
 CIV3_RECOMPILED(animator_play_unit);
 CIV3_RECOMPILED(animation_info_has);
-CIV3_RECOMPILED(game_preferences_for);
+CIV3_HAND_WRITTEN(game_preferences_for);
 CIV3_HAND_WRITTEN(player_can_build_unit);
 CIV3_HAND_WRITTEN(unit_despawn);
 CIV3_RECOMPILED(main_screen_show_tile);

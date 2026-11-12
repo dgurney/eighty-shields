@@ -1532,6 +1532,10 @@ culture_vtable = { address = 0x0066cbe4 }
 # destructors store (civ3/game/object_lifetimes.cpp); and the espionage's
 # FOURCC.
 game_base_vtable = { address = 0x0066cb04 }
+# The plague's (game.h's Plague), its FOURCC and the game's.
+plague_vtable = { address = 0x0066caf0, size = 0x14 }
+str_plgi = { address = 0x0072bc6c, size = 5 }
+str_game_fourcc = { address = 0x0072bc74, size = 5 }
 # The game's own, which game_construct stores over its base's.
 game_vtable = { address = 0x0066cb20, size = 0x14 }
 player_hash_base_vtable = { address = 0x0066cc14 }
@@ -1546,6 +1550,7 @@ str_lead = { address = 0x0072c940, size = 5 }
 scenario_base_unit_type_count = { address = 0x009c3d7c }
 scenario_building_count = { address = 0x009c3d80 }
 scenario_good_count = { address = 0x009c3da4 }
+scenario_citizen_count = { address = 0x009c3d88 }
 scenario_unit_type_count = { address = 0x009c3db0 }
 scenario_biq_major = { address = 0x009c3de0 }
 scenario_biq_minor = { address = 0x009c3de4 }
@@ -1609,12 +1614,13 @@ unit_list = { address = 0x00a52e80, size = 0x18 }
 # (civ3/include/civ3/game/unit.h), the trade network
 # (civ3/include/civ3/game/trade_net.h) and the replay log
 # (civ3/include/civ3/game/replay.h). The tester has no room for the trade
-# network's 0x100038 bytes: it keeps the size of the search's key and the
-# pointer to the visits of each tile that a unit's turn counts, apart from
-# the other globals, as the bounce of trespassers writes the key at
-# addresses whose places would be the game object's.
+# network's 0x100038 bytes: it keeps the size of its fields before the
+# connections, the search's key and the arrays by tile (which a unit's turn
+# counts its visits in and the exit's destroyer frees), apart from the other
+# globals, as the bounce of trespassers writes the key at addresses whose
+# places would be the game object's.
 tile_units = { address = 0x00a52dd4, size = 0x1c }
-trade_net = { address = 0x00b72888, size = 0x20 }
+trade_net = { address = 0x00b72888, size = 0x38 }
 replay = { address = 0x00c88588, size = 0x2c }
 # The replay log's (civ3/game/replay.cpp): the vtables of the log, its turns
 # and their entries, and their records' FOURCCs.
@@ -5344,7 +5350,10 @@ recompiled = true
 
 [game_preferences_for]
 address = 0x005392d0
-recompiled = true
+args = ["ecx=preferences-game", "only-of:0,1,2,3"]
+globals = { multiplayer_state = "enum:7" }
+keeps.registers = ["ecx[16:31]"]
+level = "native"
 
 # A battle's set-up (civ3/game/combat.cpp): the choice of a tile's defender
 # and the weakest one's for a stealth attack, of a place mostly the unit's
@@ -7267,23 +7276,28 @@ level = "native"
 # advisors' name a civilization as the game does.
 [civilization_get_adjective]
 address = 0x00403630
-recompiled = true
+args = ["ecx=biq-civilization"]
+level = "readable"
 
 [civilization_get_name]
 address = 0x0059c680
-recompiled = true
+args = ["ecx=biq-civilization"]
+level = "readable"
 
 [civilization_get_leader_name]
 address = 0x0059c6a0
-recompiled = true
+args = ["ecx=biq-civilization"]
+level = "readable"
 
 [civilization_get_leader_title]
 address = 0x0059c6c0
-recompiled = true
+args = ["ecx=biq-civilization"]
+level = "readable"
 
 [civilization_get_noun]
 address = 0x0059c6e0
-recompiled = true
+args = ["ecx=biq-civilization"]
+level = "readable"
 
 [government_leader_title]
 address = 0x0053aa50
@@ -9768,7 +9782,9 @@ level = "native"
 # whether a wonder is built (the game's 0x4fc byte).
 [game_wonder_built]
 address = 0x00538fe0
-recompiled = true
+args = ["ecx=game", "only-of:0,1,2,3,7,8,14,15"]
+returns = "al"
+level = "native"
 
 # A city's production's turn (civ3/game/city_production.cpp). Its callers
 # are the upkeep (city_do_upkeep, 0x004bebca) and an AI's city whose
@@ -10334,9 +10350,10 @@ level = "native"
 # techs [guess: names]), their texts and pictures, the civilopedia's tech
 # of a link, and the advisors' screens.
 
-[scenario_era_name]
+[scenario_researcher_name]
 address = 0x005995a0
-recompiled = true
+args = ["ecx=scenario-eras", "only-of:0,1,2,3"]
+level = "readable"
 
 [context_menu_construct]
 address = 0x00619c10
@@ -12084,11 +12101,13 @@ states = 512
 # on the other player directly.
 [resource_is_tradable]
 address = 0x005e3700
-recompiled = true
+args = ["ecx=good-record"]
+level = "native"
 
 [resource_is_strategic]
 address = 0x005e3730
-recompiled = true
+args = ["ecx=good-record"]
+level = "native"
 
 [player_uses_received_resource]
 address = 0x0055e700
@@ -12574,7 +12593,9 @@ level = "readable"
 
 [game_ai_diplomacy]
 address = 0x00441f10
-recompiled = true
+args = ["ecx=diplomacy-game"]
+returns = "none"
+level = "native"
 
 [history_book_show]
 address = 0x0053e900
@@ -13097,7 +13118,8 @@ level = "native"
 
 [terrain_name]
 address = 0x005e8d00
-recompiled = true
+args = ["ecx=terrain"]
+level = "native"
 
 # whether it meets another player [guess];
 [player_check_contact]
@@ -13309,7 +13331,8 @@ recompiled = true
 
 [resource_is_luxury]
 address = 0x005e3720
-recompiled = true
+args = ["ecx=good-record"]
+level = "native"
 
 # What they call: whether a player imports a resource, how many players in
 # the game offer it to one that does not import it [what: not known],
@@ -18731,15 +18754,21 @@ recompiled = true
 
 [game_reset_wonder_arrays]
 address = 0x00538880
-recompiled = true
+args = ["ecx=game-record"]
+returns = "none"
+level = "native"
 
 [game_reset_tech_array]
 address = 0x005387f0
-recompiled = true
+args = ["ecx=game-record"]
+returns = "none"
+level = "native"
 
 [game_reset_building_arrays]
 address = 0x00539040
-recompiled = true
+args = ["ecx=game-record"]
+returns = "none"
+level = "native"
 
 [prefs_read_fdt]
 address = 0x005dee10
@@ -18751,11 +18780,15 @@ recompiled = true
 
 [game_has_setup_kind]
 address = 0x00539290
-recompiled = true
+args = ["ecx=game", "only-of:1,2,3"]
+globals = { map_civ_count = "span:1,31", scenario_rules_choice = "one-of:0x10101,0x10202,0x10201,0x10102,0x101,0x10100,0x10001" }
+returns = "al"
+level = "native"
 
 [game_setup_is_playable]
 address = 0x005e2380
-recompiled = true
+args = ["ecx=query-game-setup", "span:-1,40"]
+level = "native"
 
 [map_prepare_generation]
 address = 0x005d8a90
@@ -30385,7 +30418,10 @@ level = "readable"
 
 [city_list_destroy]
 address = 0x00537760
-recompiled = true
+args = []
+globals = { city_list = "end-list" }
+returns = "none"
+level = "readable"
 
 [colony_list_initialize]
 address = 0x005377f0
@@ -30396,7 +30432,10 @@ level = "readable"
 
 [colony_list_destroy]
 address = 0x00537830
-recompiled = true
+args = []
+globals = { colony_list = "end-list" }
+returns = "none"
+level = "readable"
 
 [airbase_list_initialize]
 address = 0x005378c0
@@ -30407,7 +30446,10 @@ level = "readable"
 
 [airbase_list_destroy]
 address = 0x00537900
-recompiled = true
+args = []
+globals = { airbase_list = "end-list" }
+returns = "none"
+level = "readable"
 
 [radar_tower_list_initialize]
 address = 0x00537990
@@ -30418,7 +30460,10 @@ level = "readable"
 
 [radar_tower_list_destroy]
 address = 0x005379d0
-recompiled = true
+args = []
+globals = { radar_tower_list = "end-list" }
+returns = "none"
+level = "readable"
 
 [outpost_list_initialize]
 address = 0x00537a60
@@ -30429,7 +30474,10 @@ level = "readable"
 
 [outpost_list_destroy]
 address = 0x00537aa0
-recompiled = true
+args = []
+globals = { outpost_list = "end-list" }
+returns = "none"
+level = "readable"
 
 [victory_location_list_initialize]
 address = 0x00537b30
@@ -30440,7 +30488,10 @@ level = "readable"
 
 [victory_location_list_destroy]
 address = 0x00537b70
-recompiled = true
+args = []
+globals = { victory_location_list = "end-list" }
+returns = "none"
+level = "readable"
 
 [unit_list_initialize]
 address = 0x00537c00
@@ -30451,7 +30502,10 @@ level = "readable"
 
 [unit_list_destroy]
 address = 0x00537c40
-recompiled = true
+args = []
+globals = { unit_list = "end-list" }
+returns = "none"
+level = "readable"
 
 [tile_units_initialize]
 address = 0x00537cd0
@@ -30462,7 +30516,10 @@ level = "readable"
 
 [tile_units_destroy]
 address = 0x00537d10
-recompiled = true
+args = []
+globals = { "tile_units+4" = "id-slots:0x20", "tile_units+0x14" = "only-of:100" }
+returns = "none"
+level = "readable"
 
 [deferred_deletions_initialize]
 address = 0x005b0300
@@ -30519,7 +30576,10 @@ level = "readable"
 
 [trade_net_destroy]
 address = 0x0057d820
-recompiled = true
+args = []
+globals = { trade_net = "trade-net-global", trade_net_vtable = "image" }
+returns = "none"
+level = "readable"
 
 [stealth_target_candidates_initialize]
 address = 0x005b67d0
@@ -30537,7 +30597,10 @@ level = "readable"
 
 [players_destroy]
 address = 0x00537d70
-recompiled = true
+args = []
+globals = { players = "loader-zeros:players:0x41c80" }
+returns = "none"
+level = "readable"
 
 [player_destruct]
 address = 0x005399b0
@@ -30552,7 +30615,10 @@ level = "readable"
 
 [cursor_sprites_destroy]
 address = 0x00537e20
-recompiled = true
+args = []
+globals = { cursor_sprites = "image", sprite_vtable = "image", jgl = "drawing-jgl" }
+returns = "none"
+level = "readable"
 
 [palaces_initialize]
 address = 0x0057b240
@@ -30696,7 +30762,10 @@ level = "readable"
 
 [game_destroy]
 address = 0x00537db0
-recompiled = true
+args = []
+globals = { game = "image" }
+returns = "none"
+level = "readable"
 
 [opengl_renderer_initialize]
 address = 0x00537dc0
@@ -30707,7 +30776,10 @@ level = "readable"
 
 [opengl_renderer_destroy]
 address = 0x00537de0
-recompiled = true
+args = []
+globals = { opengl_renderer = "image", jgl = "drawing-jgl" }
+returns = "none"
+level = "readable"
 
 [history_initialize]
 address = 0x00541a60
@@ -30722,7 +30794,10 @@ recompiled = true
 
 [history_destroy]
 address = 0x00541a80
-recompiled = true
+args = []
+globals = { history = "image" }
+returns = "none"
+level = "readable"
 
 [victory_status_initialize]
 address = 0x00541a90
@@ -30737,7 +30812,10 @@ recompiled = true
 
 [victory_status_destroy]
 address = 0x00541ab0
-recompiled = true
+args = []
+globals = { victory_status = "image" }
+returns = "none"
+level = "readable"
 
 [static_palette_initialize]
 address = 0x0056bf30
@@ -30748,7 +30826,10 @@ level = "readable"
 
 [static_palette_destroy]
 address = 0x0056bf50
-recompiled = true
+args = []
+globals = { static_palette = "image", jgl = "drawing-jgl" }
+returns = "none"
+level = "readable"
 
 [preferences_initialize]
 address = 0x00587a30
@@ -30759,7 +30840,10 @@ level = "readable"
 
 [preferences_destroy]
 address = 0x00587a50
-recompiled = true
+args = []
+globals = { p_key_object = "image" }
+returns = "none"
+level = "readable"
 
 [replay_vector_initialize]
 address = 0x0058ac50
@@ -30770,7 +30854,10 @@ level = "readable"
 
 [replay_vector_destroy]
 address = 0x0058ac70
-recompiled = true
+args = []
+globals = { replay_vector = "int-vector-global" }
+returns = "none"
+level = "readable"
 
 [flak_units_initialize]
 address = 0x005b2570
@@ -30788,7 +30875,10 @@ level = "readable"
 
 [dummy_tile_destroy]
 address = 0x005d1690
-recompiled = true
+args = []
+globals = { dummy_tile = "image" }
+returns = "none"
+level = "readable"
 
 [campaign_screen_initialize]
 address = 0x004a8420
@@ -30975,7 +31065,10 @@ level = "readable"
 
 [game_menu_destroy]
 address = 0x0056c580
-recompiled = true
+args = []
+globals = { game_menu = "image" }
+returns = "none"
+level = "readable"
 
 [other_window_b_initialize]
 address = 0x0056da60
@@ -31020,7 +31113,10 @@ recompiled = true
 
 [replay_screen_destroy]
 address = 0x0058c480
-recompiled = true
+args = []
+globals = { replay_screen = "image" }
+returns = "none"
+level = "readable"
 
 [unused_buttons_form_initialize]
 address = 0x005a2970
@@ -31206,7 +31302,10 @@ level = "readable"
 
 [replay_destroy]
 address = 0x0058b100
-recompiled = true
+args = []
+globals = { replay = "replay-global", replay_turn_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", replay_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_rpls = "image", str_rplt = "image", str_rple = "image" }
+returns = "none"
+level = "readable"
 
 [mp_join_initialize]
 address = 0x0056bf60
@@ -31489,7 +31588,10 @@ level = "readable"
 
 [scenario_pane_middle_destroy]
 address = 0x0059c720
-recompiled = true
+args = []
+globals = { scenario_pane_middle = "image", scenario_statics_destroyed = "only-of:0xfe,0xff" }
+returns = "none"
+level = "readable"
 
 [scenario_background_initialize]
 address = 0x0059c740
@@ -31500,7 +31602,10 @@ level = "readable"
 
 [scenario_background_destroy]
 address = 0x0059c760
-recompiled = true
+args = []
+globals = { scenario_background = "image", scenario_statics_destroyed = "only-of:0xfc,0xfe", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
 
 [scenario_pane_bottom_initialize]
 address = 0x0059c790
@@ -31511,7 +31616,10 @@ level = "readable"
 
 [scenario_pane_bottom_destroy]
 address = 0x0059c7b0
-recompiled = true
+args = []
+globals = { scenario_pane_bottom = "image", scenario_statics_destroyed = "only-of:0xf8,0xfc", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
 
 [scenario_pane_bottom_left_initialize]
 address = 0x0059c7e0
@@ -31522,7 +31630,10 @@ level = "readable"
 
 [scenario_pane_bottom_left_destroy]
 address = 0x0059c800
-recompiled = true
+args = []
+globals = { scenario_pane_bottom_left = "image", scenario_statics_destroyed = "only-of:0xf0,0xf8", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
 
 [scenario_pane_bottom_right_initialize]
 address = 0x0059c830
@@ -31533,7 +31644,10 @@ level = "readable"
 
 [scenario_pane_bottom_right_destroy]
 address = 0x0059c850
-recompiled = true
+args = []
+globals = { scenario_pane_bottom_right = "image", scenario_statics_destroyed = "only-of:0xe0,0xf0", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
 
 [scenario_pane_left_initialize]
 address = 0x0059c880
@@ -31544,7 +31658,10 @@ level = "readable"
 
 [scenario_pane_left_destroy]
 address = 0x0059c8a0
-recompiled = true
+args = []
+globals = { scenario_pane_left = "image", scenario_statics_destroyed = "only-of:0xc0,0xe0", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
 
 [scenario_pane_right_initialize]
 address = 0x0059c8d0
@@ -32282,9 +32399,11 @@ level = "readable"
 address = 0x00539860
 recompiled = true
 
-[game_free_arrays]
+[game_free_kind_arrays]
 address = 0x00539170
-recompiled = true
+args = ["ecx=game-record"]
+returns = "none"
+level = "native"
 
 # The Mayan calendar's (civ3/game/dates.cpp): a month's days before it,
 # none whatever the month, and a day's haab and tzolkin dates as texts.
@@ -32314,7 +32433,10 @@ recompiled = true
 # The game's base's constructor (#336).
 [game_base_construct]
 address = 0x00537f90
-recompiled = true
+args = ["ecx=zeros:0x518"]
+globals = { game_setup_time_unit = "only-of:0,1,2", str_date = "image", date_vtable = "image", plague_vtable = "image", game_base_vtable = "image", str_plgi = "image", str_game_fourcc = "image" }
+returns = "eax"
+level = "readable"
 
 # The destructors that the static destroyers call (#341, #279).
 [campaign_screen_destruct]
@@ -32608,3 +32730,88 @@ level = "native"
 [direction_of_offset]
 address = 0x005e6da0
 recompiled = true
+
+
+[city_id_list_delete]
+address = 0x005392f0
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[colony_list_delete]
+address = 0x00539370
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[airbase_list_delete]
+address = 0x005393f0
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[outpost_list_delete]
+address = 0x00539470
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+# The history's and the victory status's destructors, and the replay screen's,
+# which their exit's destroyers call (#279's #321 and #320).
+[history_destruct]
+address = 0x00541fa0
+recompiled = true
+
+[victory_status_destruct]
+address = 0x00541ac0
+recompiled = true
+
+[replay_screen_destruct]
+address = 0x0058c630
+recompiled = true
+
+[game_allocate_kind_arrays]
+address = 0x00539200
+args = ["ecx=game-record"]
+returns = "none"
+level = "native"
+
+# The plague's record's slots (civ3/game/game_record.cpp), its destructor and its
+# deleting destructor.
+[plague_delete]
+address = 0x00537e40
+args = ["ecx=plague-record", "end-flags"]
+level = "readable"
+
+[plague_read]
+address = 0x00537e60
+args = ["ecx=plague-record", "plague-record-bytes"]
+level = "readable"
+
+[plague_write]
+address = 0x00537ed0
+args = ["ecx=plague-record", "plague-record-bytes"]
+level = "readable"
+
+[plague_record_size]
+address = 0x00537f40
+args = ["ecx=plague-record"]
+level = "readable"
+
+[plague_destruct]
+address = 0x005397e0
+args = ["ecx=plague-record"]
+returns = "none"
+level = "readable"
+
+# The kinds of builds of the scenario's records (civ3/game/build_kinds.cpp).
+[game_building_kinds]
+address = 0x00443300
+args = ["ecx=game", "build-kinds-building", "bool"]
+level = "native"
+
+[game_unit_type_kinds]
+address = 0x00443600
+args = ["ecx=game", "build-kinds-unit-type", "bool"]
+level = "native"
+
+[game_tech_kinds]
+address = 0x00443730
+args = ["ecx=game", "build-kinds-tech"]
+level = "native"

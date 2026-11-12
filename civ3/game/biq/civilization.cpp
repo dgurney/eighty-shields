@@ -377,3 +377,36 @@ int32_t civ3::biq::civilization::write(rc::Cpu& c, Civilization r, gaddr<CrtFile
 }
 
 CIV3_ADAPTER(biq_civilization_write, civ3::biq::civilization::write);
+
+// The vtables' name getters (Civilization::Slot). The base class's
+// adjective is the scenario's class's too; the scenario's class's others
+// set the text's gender and plurality for the name they give: the
+// civilization's for its name and noun, the leader's, singular, for the
+// leader's name and title.
+namespace {
+
+uint32_t grammar(rc::Cpu& c, int32_t gender, int32_t plural, uint32_t text) {
+	rc::wr32(c.mem, civ3::globals::text_param_default_plural, static_cast<uint32_t>(plural));
+	rc::wr32(c.mem, civ3::globals::text_param_default_gender, static_cast<uint32_t>(gender));
+	return text;
+}
+
+} // namespace
+
+CIV3_THISCALL(civilization_get_adjective, 0) { return civ3::biq::Civilization(c, c.ecx).adjective().addr; }
+CIV3_THISCALL(civilization_get_name, 0) {
+	const civ3::biq::Civilization r(c, c.ecx);
+	return grammar(c, r.gender(), r.plurality(), r.name().addr);
+}
+CIV3_THISCALL(civilization_get_leader_name, 0) {
+	const civ3::biq::Civilization r(c, c.ecx);
+	return grammar(c, r.leader_gender(), 0, r.leader_name().addr);
+}
+CIV3_THISCALL(civilization_get_leader_title, 0) {
+	const civ3::biq::Civilization r(c, c.ecx);
+	return grammar(c, r.leader_gender(), 0, r.leader_title().addr);
+}
+CIV3_THISCALL(civilization_get_noun, 0) {
+	const civ3::biq::Civilization r(c, c.ecx);
+	return grammar(c, r.gender(), r.plurality(), r.noun().addr);
+}

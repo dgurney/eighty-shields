@@ -35,9 +35,25 @@ fn game_stubs_2_0(t: &mut Tables) {
         t.game(name, g(0, l(&["mov eax, ecx", "ret"])).this().game());
     }
     for name in ["history_book_destruct", "campaign_screen_destruct", "campaign_record_destruct", "credits_destruct",
-                 "espionage_screen_destruct", "game_menu_destruct"] {
+                 "espionage_screen_destruct", "game_menu_destruct", "history_destruct", "victory_status_destruct",
+                 "replay_screen_destruct"] {
         t.game(name, g(0, rl(&["ret"])).this().game());
     }
+    // The kinds of builds of a building, a unit type and a tech
+    // (civ3/game/build_kinds.cpp), which only the game's reset of its arrays
+    // of them and the tech's kinds call, and which need the scenario's
+    // records; their own tests copy them.
+    t.stub(0x00443300, "game_building_kinds");
+    t.stub(0x00443600, "game_unit_type_kinds");
+    t.stub(0x00443730, "game_tech_kinds");
+    t.game("game_building_kinds", g(2, rl(&["ret 8"])).this().game());
+    t.game("game_unit_type_kinds", g(2, rl(&["ret 8"])).this().game());
+    t.game("game_tech_kinds", g(1, rl(&["ret 4"])).this().game());
+    // A player's negotiations with all, which the AI players' turn of
+    // negotiations calls (game_ai_diplomacy) and which needs the diplomacy's
+    // world; its own tests copy it.
+    t.stub(0x0043f370, "player_negotiate_all");
+    t.game("player_negotiate_all", g(0, rl(&["ret"])).this().game());
     // And what a new tech calls of the screens: the civilopedia's entry, the
     // diplomats' screen, the map revealed, the era's splash, a unit's art,
     // and a city of a player's to name, none or the world's (NEAREST_CITY)

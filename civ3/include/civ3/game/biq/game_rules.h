@@ -167,6 +167,10 @@ int32_t civ_alliance(rc::Cpu& c, GameSetup g, int32_t civ);
 // civ_alliances not 0).
 bool has_alliances(rc::Cpu& c, GameSetup g);
 
+// Whether a civilization (a RACE record's index) may be played: one of the
+// playable civilizations, or any where the list is empty.
+bool is_playable(rc::Cpu& c, GameSetup g, int32_t civ);
+
 // write(file): the record's length and fields (writer.h), as the reader
 // reads the newer format. Returns fseek's result.
 int32_t write(rc::Cpu& c, GameSetup g, gaddr<CrtFile> file);
@@ -334,6 +338,7 @@ int32_t culture_level(rc::Cpu& c, Rules r, int32_t points);
 
 CIV3_NATIVE(thiscall, civ3::biq::game_setup::civ_alliance, biq_game_setup_civ_alliance);
 CIV3_NATIVE(thiscall, civ3::biq::game_setup::has_alliances, game_setup_has_alliances);
+CIV3_NATIVE(thiscall, civ3::biq::game_setup::is_playable, game_setup_is_playable);
 CIV3_NATIVE(thiscall, civ3::biq::game_setup::write, biq_game_setup_write);
 CIV3_NATIVE(thiscall, civ3::biq::rules::write, biq_rules_write);
 CIV3_NATIVE(thiscall, civ3::biq::rules::culture_level, rules_culture_level);

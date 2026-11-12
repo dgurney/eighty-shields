@@ -2,10 +2,16 @@
 
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/biq/difficulty.h"
+#include "civ3/game/ai_diplomacy.h"
 #include "civ3/game/game.h"
+#include "civ3/game/map.h"
+#include "civ3/game/scenario.h"
+#include "civ3/game/player.h"
 #include "civ3/override.h"
 
 #include <climits>
+
+CIV3_HAND_WRITTEN(is_single_player);
 
 namespace civ3::game {
 
@@ -41,6 +47,51 @@ void set_wonder_built(rc::Cpu&, Game g, int32_t building, uint8_t built) {
 	g.wonders_built()[static_cast<uint32_t>(building)] = built;
 }
 
+uint8_t wonder_built(rc::Cpu&, Game g, int32_t building) {
+	return g.wonders_built()[static_cast<uint32_t>(building)];
+}
+
+// A scenario's rules of its own are any but the default rules it has, as
+// the load sequence loaded them last (0x0059b680, which the original
+// inlines; civ3/game/biq/scenario_file.cpp's default_rules_loaded).
+bool has_setup_kind(rc::Cpu& c, Game, uint8_t kinds) {
+	bool has = false;
+	if ((kinds & 1) && the_map(c).civ_count() > 8) has = true;
+	const Scenario s = the_scenario(c);
+	if ((kinds & 2) && !(s.loaded() && s.rules_kind() && s.default_rules_kind() == s.rules_kind())) has = true;
+	return has;
+}
+
+// The preferences' bits that an air unit's battle in a network game leaves
+// out.
+uint32_t preferences_for(rc::Cpu& c, Game g, int32_t unit_class) {
+	uint32_t prefs = g.preferences();
+	if (!(call(c, civ3_is_single_player) & 0xff) && unit_class == 2) prefs &= 0xfe7ff80fu;
+	return prefs;
+}
+
+// The players by index, from 1: the turn's place among the last player's
+// indices starts the round, and each player in the game that no person
+// plays negotiates. A last player of 0 divides by zero, as the original's
+// first division does; a game always has a player besides the barbarians.
+void ai_diplomacy(rc::Cpu& c, Game) {
+	const Game g = the_game(c);
+	int32_t last = g.last_player();
+	const int32_t turn = g.turn();
+	if (last == 0 || (turn == INT32_MIN && last == -1)) divide_error(c, "game_ai_diplomacy");
+	const int32_t start = turn % last;
+	for (int32_t i = 0; i < last; ++i) {
+		const int32_t sum = static_cast<int32_t>(static_cast<uint32_t>(i) + static_cast<uint32_t>(start));
+		if (sum == INT32_MIN && last == -1) divide_error(c, "game_ai_diplomacy");
+		const Player p = the_players(c)[static_cast<uint32_t>(sum % last + 1)];
+		const uint32_t bit = 1u << (static_cast<uint32_t>(p.id().get()) & 31);
+		if ((g.player_bits() & bit) && !(g.human_players() & bit)) {
+			direct<players::negotiate_all>(c, p);
+			last = g.last_player();
+		}
+	}
+}
+
 // The original reads the record without checking the index.
 int32_t ai_trade_margin(rc::Cpu& c, Game g) {
 	return Ptr<biq::Difficulty>(c.mem, globals::scenario_difficulties)[static_cast<uint32_t>(g.difficulty().get())].ai_trade_rate();
@@ -70,3 +121,7 @@ CIV3_ADAPTER(game_set_wonder_city, civ3::game::set_wonder_city);
 CIV3_ADAPTER(year_to_turn, civ3::game::year_to_turn);
 CIV3_ADAPTER(game_set_wonder_built, civ3::game::set_wonder_built);
 CIV3_ADAPTER(game_ai_trade_margin, civ3::game::ai_trade_margin);
+CIV3_ADAPTER(game_wonder_built, civ3::game::wonder_built);
+CIV3_ADAPTER(game_has_setup_kind, civ3::game::has_setup_kind);
+CIV3_ADAPTER(game_preferences_for, civ3::game::preferences_for);
+CIV3_ADAPTER(game_ai_diplomacy, civ3::game::ai_diplomacy);

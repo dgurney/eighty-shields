@@ -34,7 +34,7 @@ CIV3_RECOMPILED(animator_play_unit);
 CIV3_RECOMPILED(animator_drop_unit);
 CIV3_RECOMPILED(animator_forget_unit);
 CIV3_RECOMPILED(unit_animation_release);
-CIV3_RECOMPILED(game_preferences_for);
+CIV3_HAND_WRITTEN(game_preferences_for);
 CIV3_HAND_WRITTEN(city_can_take_outside_shields);
 CIV3_HAND_WRITTEN(city_order_cost);
 CIV3_HAND_WRITTEN(city_upgrade_type);

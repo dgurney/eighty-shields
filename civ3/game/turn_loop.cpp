@@ -40,7 +40,7 @@ CIV3_RECOMPILED(player_fortify_unit_animations);
 CIV3_RECOMPILED(main_screen_is_human);
 CIV3_RECOMPILED(main_screen_refresh_units);
 CIV3_RECOMPILED(pump_messages);
-CIV3_RECOMPILED(game_ai_diplomacy);
+CIV3_HAND_WRITTEN(game_ai_diplomacy);
 CIV3_RECOMPILED(history_book_show);
 CIV3_RECOMPILED(trade_net_recompute_city_connections);
 CIV3_HAND_WRITTEN(player_has_wonder);

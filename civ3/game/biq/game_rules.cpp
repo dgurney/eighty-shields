@@ -447,7 +447,16 @@ bool has_alliances(rc::Cpu&, GameSetup g) {
 	return false;
 }
 
+bool is_playable(rc::Cpu&, GameSetup g, int32_t civ) {
+	const int32_t n = g.playable_civ_count();
+	if (!n) return true;
+	for (int32_t i = 0; i < n; ++i)
+		if (g.playable_civs()[static_cast<uint32_t>(i)] == civ) return true;
+	return false;
+}
+
 } // namespace civ3::biq::game_setup
 
+CIV3_ADAPTER(game_setup_is_playable, civ3::biq::game_setup::is_playable);
 CIV3_ADAPTER(biq_game_setup_civ_alliance, civ3::biq::game_setup::civ_alliance);
 CIV3_ADAPTER(game_setup_has_alliances, civ3::biq::game_setup::has_alliances);

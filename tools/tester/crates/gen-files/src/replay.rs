@@ -6,6 +6,7 @@
 //!   vtables are callbacks (VTABLE), their turns around the game's: the scalar deleting
 //!   destructor that the log's clear calls, and the records' write, read and size, which step
 //!   over a record by the DataIO's size; its cursor random;
+//! - replay-global: such a log at the game's global (`replay`), as the exit's destroyer finds it;
 //! - replay-turn: a turn of such a log, of the game's layout but for its DataIO's vtable, its
 //!   FOURCC RPLT;
 //! - replay-entry: an entry, its FOURCC RPLE, its text none, empty or a few characters;
@@ -211,11 +212,11 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
         None => cx.rng.randrange_to(4),
     };
     Ok(Val::Int(match k.base {
-        "replay" => {
+        "replay" | "replay-global" => {
             // The game's log always has its first turn, which the constructor and the clear add.
             let n = n.max(1);
             let mut data = Sparse::new(LOG_SIZE as usize);
-            dataio(cx.rng, &mut data, fourcc(k.base), vtable);
+            dataio(cx.rng, &mut data, fourcc("replay"), vtable);
             let mut turns = Vec::new();
             for _ in 0..n {
                 let entries = cx.rng.randrange_to(4);
@@ -223,6 +224,10 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             }
             data.put_u32(0x20, place_list(cx.rng, cx.lay, cx.st, &turns)?);
             data.put_u32(0x24, turns.len() as i64);
+            // The game's log at its global, as the exit's destroyer finds it.
+            if k.base == "replay-global" {
+                return Ok(Val::Bytes(data));
+            }
             let a = cx.lay.place(cx.rng, LOG_SIZE, 0)?;
             cx.st.write_sparse(a, &data);
             a
@@ -237,13 +242,14 @@ pub fn module() -> Module {
         name: "replay",
         kinds: vec![
             KindDecl::new("replay", EDGES).guests(VTABLE),
+            KindDecl::new("replay-global", EDGES).guests(VTABLE),
             KindDecl::new("replay-turn", EDGES).guests(VTABLE),
             KindDecl::new("replay-entry", EDGES).guests(VTABLE),
             KindDecl::new("replay-bytes", EDGES),
             KindDecl::new("replay-room", 1),
         ],
         // The objects first: the bytes are made for the object.
-        looping: Some(Loop::Order(&["replay", "replay-turn", "replay-entry", "replay-bytes", "replay-room"])),
+        looping: Some(Loop::Order(&["replay", "replay-global", "replay-turn", "replay-entry", "replay-bytes", "replay-room"])),
         value: Some(value),
         ..Module::default()
     }

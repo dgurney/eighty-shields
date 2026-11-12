@@ -458,6 +458,9 @@ fn returns_1(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("game_setup_is_playable", span(0, 1, "whether the GAME section allows the civilization"));
     d.insert("game_start", count("the game's quit code (ui::game_start)"));
     d.insert("game_city_site_ok", span(-1, MOST, "a site's value, -1 for none (ai::city_site_value)"));
+    for name in ["game_building_kinds", "game_unit_type_kinds", "game_tech_kinds"] {
+        d.insert(name, span(0, 0x7FFF, "a bit per kind of build of the governor's fifteen"));
+    }
     d.insert("game_preferences_for", span(-(1 << 0x1f), MOST, "the player's preferences, a dword of flags"));
     d.insert("load_game_dialog", span(0, 1, "whether to load again"));
     d.insert("load_game", span(0, 4, "a Load (civ3/include/civ3/game/save.h)"));
@@ -505,7 +508,7 @@ fn returns_1(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("government_leader_title", pointer("a government's leader title, a text of its record", false));
     d.insert("player_leader_possessive", pointer("a leader's possessive, a text of its record", false));
     d.insert("player_leader_name", pointer("a leader's name, a text of its record", false));
-    d.insert("scenario_era_name", pointer("an era's name, a text of its record", false));
+    d.insert("scenario_researcher_name", pointer("one of an era's researchers' names, a text of its record", false));
     d.insert("main_gui_command_tooltip", pointer("a command's tooltip, a text of its table", false));
     d.insert("scenario_resolve", pointer("the path it resolves, its argument", false));
     d.insert("text_buffer_check_ptr", pointer("the label within the text buffer, the buffer's start, or none", true));

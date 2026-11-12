@@ -5,9 +5,11 @@
 // that writes no more than its globals returns no caller reads.
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/unit_type.h"
+#include "civ3/game/game.h"
 #include "civ3/game/hall_of_fame.h"
 #include "civ3/game/id_list.h"
 #include "civ3/game/replay.h"
+#include "civ3/game/tile.h"
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
@@ -26,13 +28,19 @@ CIV3_HAND_WRITTEN(timer_construct);
 CIV3_HAND_WRITTEN(citizen_art_construct);
 CIV3_HAND_WRITTEN(flak_units_construct);
 CIV3_HAND_WRITTEN(game_construct);
-CIV3_RECOMPILED(game_base_construct);
+CIV3_HAND_WRITTEN(game_base_construct);
+CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_RECOMPILED(campaign_record_destruct);
 CIV3_HAND_WRITTEN(timer_destruct);
 CIV3_RECOMPILED(history_construct);
 CIV3_RECOMPILED(unit_art_construct);
 CIV3_HAND_WRITTEN(int_vector_construct_empty);
 CIV3_RECOMPILED(victory_status_construct);
+CIV3_RECOMPILED(history_destruct);
+CIV3_RECOMPILED(victory_status_destruct);
+CIV3_RECOMPILED(trade_net_free_arrays);
+CIV3_HAND_WRITTEN(palette_destruct);
+CIV3_HAND_WRITTEN(preferences_destruct);
 
 namespace {
 
@@ -217,6 +225,87 @@ CIV3_CDECL(remark_groups_initialize) {
 	return r;
 }
 
+// A date in place: its DataIO, the date's vtable and its reset.
+void construct_date(rc::Cpu& c, const civ3::Date& d) {
+	civ3::call_method(c, civ3_dataio_construct, d.addr);
+	d.io().vtable() = globals::date_vtable;
+	civ3::direct<civ3::date::construct>(c, d);
+}
+
+// The game's base (game.h's Game): its DataIO, its date and its plague with
+// the plague's two dates, then its FOURCCs, the arrays none, the rules'
+// defaults of a new game's set-up and the United Nations' election none.
+// The original resets the dates and clears the plague's two dwords twice.
+CIV3_THISCALL(game_base_construct, 0) {
+	const civ3::Game g(c, c.ecx);
+	civ3::call_method(c, civ3_dataio_construct, g.addr);
+	g.random().state() = 0;
+	construct_date(c, g.date());
+	const civ3::Plague plague = g.plague();
+	civ3::call_method(c, civ3_dataio_construct, plague.addr);
+	construct_date(c, plague.start());
+	construct_date(c, plague.checked());
+	plague.io().vtable() = globals::plague_vtable;
+	plague.io().fourcc() = civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {globals::str_plgi, civ3::DataIO::mmio_toupper});
+	const auto reset_plague = [&] {
+		civ3::direct<civ3::date::construct>(c, plague.checked());
+		civ3::direct<civ3::date::construct>(c, plague.start());
+		plague.occurrences() = 0;
+		plague.unknown_1c() = 0;
+	};
+	reset_plague();
+	g.io().vtable() = globals::game_base_vtable;
+	g.io().fourcc() = civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {globals::str_game_fourcc, civ3::DataIO::mmio_toupper});
+	g.ai_patrol() = 1;
+	g.per_continent().set(0);
+	g.per_tech_1().set(0);
+	g.wonder_cities().set(0);
+	g.wonders_built().set(0);
+	g.building_kinds().set(0);
+	g.building_kinds_often().set(0);
+	g.unit_type_kinds().set(0);
+	g.unit_type_kinds_often().set(0);
+	g.tech_kinds().set(0);
+	g.last_player() = 0;
+	g.continent_count() = 0;
+	g.airbase_count() = 0;
+	g.victory_location_count() = 0;
+	g.unknown_340()[3] = 0x42;
+	g.unknown_340()[4] = 0x42;
+	g.record_version() = 5;
+	g.unknown_340()[7] = 5;
+	g.radar_tower_count() = 0;
+	g.outpost_count() = 0;
+	g.unknown_158() = 0;
+	g.is_offline_mp() = 0;
+	g.is_pbem() = 0;
+	g.unknown_15d() = 0;
+	g.time_limit() = 0;
+	g.victory_point_limit() = 50000;
+	g.turn_limit() = 540;
+	g.play_time() = 0;
+	g.unknown_340()[0] = 1;
+	g.unknown_340()[1] = 20000;
+	g.unknown_340()[2] = 100000;
+	g.unknown_340()[5] = 10;
+	g.unknown_340()[6] = 10;
+	g.unknown_340()[8] = 100;
+	g.unknown_340()[9] = 25;
+	g.unknown_340()[10] = 1000;
+	g.unknown_36c() = 0;
+	g.unknown_4e8() = 2;
+	civ3::direct<civ3::date::construct>(c, g.date());
+	reset_plague();
+	g.un_owner() = -1;
+	g.un_accepted() = 0;
+	for (uint32_t i = 0; i < 32; ++i) {
+		g.un_voted()[i] = 0;
+		g.un_votes()[i] = 0;
+		g.un_candidates()[i] = 0;
+	}
+	return g.addr;
+}
+
 // The game, its base's constructor's object with the game's own vtable.
 CIV3_THISCALL(game_construct, 0) {
 	const uint32_t self = c.ecx;
@@ -263,6 +352,27 @@ CIV3_CDECL(replay_initialize) {
 CIV3_CDECL(input_timer_destroy) { return civ3::call_method(c, civ3_timer_destruct, globals::input_timer); }
 CIV3_CDECL(lava_destroy) { return civ3::direct<civ3::units::int_vector_destruct>(c, civ3::biq::IntVector(c, globals::lava)); }
 CIV3_CDECL(campaign_record_destroy) { return civ3::call_method(c, civ3_campaign_record_destruct, globals::campaign_record); }
+CIV3_CDECL(history_destroy) { return civ3::call_method(c, civ3_history_destruct, globals::history); }
+CIV3_CDECL(victory_status_destroy) { return civ3::call_method(c, civ3_victory_status_destruct, globals::victory_status); }
+CIV3_CDECL(static_palette_destroy) { return civ3::call_method(c, civ3_palette_destruct, globals::static_palette); }
+CIV3_CDECL(preferences_destroy) { return civ3::call_method(c, civ3_preferences_destruct, globals::p_key_object); }
+CIV3_CDECL(replay_vector_destroy) {
+	return civ3::direct<civ3::units::int_vector_destruct>(c, civ3::biq::IntVector(c, globals::replay_vector));
+}
+CIV3_CDECL(replay_destroy) {
+	civ3::direct<civ3::replay::destruct>(c, civ3::Replay(c, globals::replay));
+	return c.eax;
+}
+CIV3_CDECL(dummy_tile_destroy) {
+	civ3::direct<civ3::tile::destruct>(c, civ3::Tile(c, globals::dummy_tile));
+	return c.eax;
+}
+// The trade network's destructor, inlined: its own vtable, then its arrays
+// freed.
+CIV3_CDECL(trade_net_destroy) {
+	rc::wr32(c.mem, globals::trade_net, globals::trade_net_vtable);
+	return civ3::call_method(c, civ3_trade_net_free_arrays, globals::trade_net);
+}
 
 // A network game's join: no name, nothing to connect to (the empty string
 // appended to what the loader left, zeros), not direct and not pending.

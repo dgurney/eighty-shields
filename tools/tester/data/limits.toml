@@ -70,6 +70,19 @@ lo = -2147483648
 hi = 2147483647
 why = "the world setup's seed: its number, or a hash of its text (h * 33 + c) that wraps 32 bits (world_setup_run, 0x005dcd50; conquests.ini's WorldSeed), or for 0 timeGetTime()'s milliseconds (civ3/game/map_generate.cpp, generate_world)"
 
+# The scenario's default rules: 1 conquests.biq's, 2 civ3F.bix's, 0 others'.
+# The main menu's new game sets 1 or 2 by its popup's choice (game_start,
+# 0x0054fbbc), and the load sequence makes the kind it loaded the default
+# one (scenario_load_sequence, 0x0059ab50, civ3/game/biq/scenario_file.cpp).
+
+["scenario|rules_kind"]
+values = [0, 1, 2]
+why = "the new game's popup of the default rules sets 1 or 2 (game_start, 0x0054fbbc: setne cl; inc cl); a scenario of its own rules has 0 (scenario_load_sequence, 0x0059ab50)"
+
+["scenario|default_rules_kind"]
+values = [0, 1, 2]
+why = "the load sequence copies the rules_kind it loaded, 0, 1 or 2 (scenario_load_sequence, 0x0059ab50, civ3/game/biq/scenario_file.cpp)"
+
 ["scenario|map.civ_count"]
 lo = 1
 hi = 31

@@ -36,7 +36,7 @@ CIV3_RECOMPILED(best_specialist);
 CIV3_HAND_WRITTEN(city_specialists_of);
 CIV3_HAND_WRITTEN(player_improvement_cost);
 CIV3_HAND_WRITTEN(player_unit_cost);
-CIV3_RECOMPILED(resource_is_luxury);
+CIV3_HAND_WRITTEN(resource_is_luxury);
 CIV3_HAND_WRITTEN(clamp_int);
 
 namespace {
@@ -831,10 +831,10 @@ std::optional<int32_t> Choice::improvement_value(int32_t b) {
 	    !direct_at<cities::improvement_beats>(c, depth, city, b, best_production, best_maintenance, best_pollution))
 		v = 0;
 	const civ3::Game game = the_game(c);
-	if (city.build_often() != 0 && (game.per_building_4()[u32(b)] & city.build_often()) != 0)
+	if (city.build_often() != 0 && (game.building_kinds_often()[u32(b)] & city.build_often()) != 0)
 		v = owner.city_count() > 2 ? plus(v, v) : times(v, 5) / 4;
 	if (city.build_never() != 0) {
-		const uint32_t m = u32(game.per_building_3()[u32(b)]);
+		const uint32_t m = u32(game.building_kinds()[u32(b)]);
 		if ((city.build_never() & m) == m) v = INT32_MIN;
 	}
 	if (r.flags() & 0x40000000) {
@@ -1168,10 +1168,10 @@ int32_t Choice::unit_value(int32_t t) {
 		if (researching) v = 0;
 	}
 	const civ3::Game game = the_game(c);
-	if (city.build_often() != 0 && (game.per_unit_type_2()[u32(t)] & city.build_often()) != 0)
+	if (city.build_often() != 0 && (game.unit_type_kinds_often()[u32(t)] & city.build_often()) != 0)
 		v = owner.city_count() > 2 ? plus(v, v) : times(v, 5) / 4;
 	if (city.build_never() != 0) {
-		const uint32_t m = u32(game.per_unit_type_1()[u32(t)]);
+		const uint32_t m = u32(game.unit_type_kinds()[u32(t)]);
 		if ((city.build_never() & m) == m) v = INT32_MIN;
 	}
 	if (slot_68) {

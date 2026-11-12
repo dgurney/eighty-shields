@@ -18,7 +18,7 @@ CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_HAND_WRITTEN(player_count_aggression);
 CIV3_HAND_WRITTEN(player_start_golden_age);
 CIV3_RECOMPILED(text_param_string);
-CIV3_RECOMPILED(game_preferences_for);
+CIV3_HAND_WRITTEN(game_preferences_for);
 CIV3_RECOMPILED(animator_play_unit);
 CIV3_RECOMPILED(mp_send_unit_experience);
 CIV3_RECOMPILED(mp_send_unit_status);

@@ -5,7 +5,22 @@
 #include "civ3/game/biq/era.h"
 #include "civ3/game/biq/reader.h"
 #include "civ3/game/biq/writer.h"
+#include "civ3/game/scenario.h"
 #include "civ3/override.h"
+
+CIV3_HAND_WRITTEN(rand);
+
+// researcher_name(era), thiscall on the scenario: one of the era's
+// researchers' names, by rand() over those used, or the first where none
+// is. The count is a word, the rand() a draw of the game's.
+CIV3_THISCALL(scenario_researcher_name, 1) {
+	const civ3::Scenario s(c, c.ecx);
+	const civ3::biq::Era era = s.eras()[A(0)];
+	const uint16_t count = static_cast<uint16_t>(era.researcher_name_count().get());
+	uint32_t pick = 0;
+	if (count) pick = static_cast<uint32_t>(static_cast<int32_t>(civ3::call(c, civ3_rand)) % count) & 0xffff;
+	return era.researcher_names()[pick].addr;
+}
 
 // clear_researchers(): none used, each name empty (its first byte cleared).
 // Returns what the original leaves: the address past the last name.

@@ -20,7 +20,7 @@
 #include "civ3/override.h"
 
 CIV3_RECOMPILED(city_get_order);
-CIV3_RECOMPILED(game_wonder_built);
+CIV3_HAND_WRITTEN(game_wonder_built);
 
 namespace {
 

@@ -47,7 +47,7 @@ CIV3_RECOMPILED(sprite_construct);
 CIV3_RECOMPILED(popup_load_art);
 CIV3_RECOMPILED(combo_set_topbar);
 CIV3_RECOMPILED(combo_set_buttons);
-CIV3_RECOMPILED(game_setup_is_playable);
+CIV3_HAND_WRITTEN(game_setup_is_playable);
 CIV3_RECOMPILED(player_setup_list_civs);
 CIV3_RECOMPILED(player_setup_fill_lists);
 CIV3_RECOMPILED(player_setup_make_civ_list);

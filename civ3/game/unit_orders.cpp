@@ -36,8 +36,8 @@ CIV3_RECOMPILED(unit_build_colony);
 CIV3_RECOMPILED(find_nearest_city);
 CIV3_RECOMPILED(trade_net_tile_connected);
 CIV3_RECOMPILED(tile_resource_visible_to);
-CIV3_RECOMPILED(resource_is_tradable);
-CIV3_RECOMPILED(resource_is_luxury);
+CIV3_HAND_WRITTEN(resource_is_tradable);
+CIV3_HAND_WRITTEN(resource_is_luxury);
 CIV3_RECOMPILED(map_sea_direction);
 CIV3_HAND_WRITTEN(player_find_enemy_near);
 

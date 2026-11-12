@@ -27,7 +27,7 @@
 #include <charconv>
 #include <cstring>
 
-CIV3_RECOMPILED(game_setup_is_playable);
+CIV3_HAND_WRITTEN(game_setup_is_playable);
 CIV3_RECOMPILED(count_bits);
 CIV3_RECOMPILED(window_shown);
 CIV3_RECOMPILED(cursor_refresh);

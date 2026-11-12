@@ -432,6 +432,60 @@ unreachable = [
     0x00437ee0, 0x00437ef0, 0x004380a0, 0x004b0700, 0x0055c7b0,
 ]
 
+# The destructors of eight objects that only exception unwinding funclets
+# call, which run only while a throw unwinds, and guest throws are fatal
+# (docs/ARCHITECTURE.md, "Exceptions"): the file browser's list form
+# (0x004a0bd0, from 0x006594b5, 0x006595bd, 0x00660bba, 0x00660caa,
+# 0x00660eab, 0x00660f61, 0x0066107c and 0x00661532), two vectors of
+# campaign entries of 0x348 bytes (0x004a87d0 from 0x0065969c, 0x004aabb0
+# from 0x0065967b), a vector of flavours of 0x118 bytes (0x0052d890, from
+# 0x0065e750 and 0x0065e770), the high scores' list and a high score
+# (0x00540c80 from 0x0065ef60, 0x0065ef6e, 0x0065efd0 and 0x0065efde;
+# 0x00540cc0 from 0x0065f060), the replay's list of turns (0x0058bed0, from
+# 0x006569e0, 0x00656a00, 0x00656a0e, 0x00660a18, 0x00660a36, 0x00660a58
+# and 0x00660aa3) and the scenario list's vector (0x0059c130, from
+# 0x006613ab, 0x006613c4 and 0x006613dd). No code or data takes their
+# addresses.
+[libraries.save_unwind_destructs]
+title = "Scenario and record destructors of unwinding only"
+issue = 336
+code = [[0x004a0bd0, 0x004a0bf2], [0x004a87d0, 0x004a8816], [0x004aabb0, 0x004aabf6], [0x0052d890, 0x0052d8cb],
+        [0x00540c80, 0x00540cb8], [0x00540cc0, 0x00540cc7], [0x0058bed0, 0x0058bf1d], [0x0059c130, 0x0059c14c]]
+unreachable = [0x004a0bd0, 0x004a87d0, 0x004aabb0, 0x0052d890, 0x00540c80, 0x00540cc0, 0x0058bed0, 0x0059c130]
+
+# What hand-written callers inline or call past, whose only callers they
+# were: a tail jump to cursor_refresh (0x004a0640, from save_file_dialog's
+# 0x00592380 and load_game_dialog's 0x00592d90, civ3/game/save_dialogs.cpp,
+# which call cursor_refresh themselves); the history's bits of the players
+# it has counted (0x005426b0, from game_end's 0x004f0e60,
+# civ3/game/victory.cpp, which reads History::players); the replay's list of turns, its construction, its
+# append of a turn and a node of it (0x0058bea0 and 0x0058bf20 from
+# replay_add's 0x0058b5d0, 0x0058c1d0 from replay_construct's 0x0058b110 and
+# replay_read's 0x0058b400, civ3/game/replay.cpp); the names of the
+# scenarios' folders (0x00593f20 and 0x00593f30, from scenario_screen_list's
+# 0x0059d220, scenario_lists_fill's 0x0059dd50, conquests_scenario_find's
+# 0x0059e840 and scenario_screen_choose's 0x0059f6a0, civ3/game/scenario_list.cpp,
+# and campaign_record_create's 0x004a9050, civ3/game/hall_of_fame.cpp, which
+# take str_scenarios and str_conquests_folder); the
+# scenario's bit tests and sets of a section's flags (0x0059b5d0 and
+# 0x0059b5f0, from scenario_load_file's 0x00594290 and
+# scenario_write_file's 0x00597070), its clear of five dwords and its test
+# of three bytes (0x0059b610 and 0x0059b680, from scenario_load_sequence's
+# 0x0059ab50, civ3/game/scenario_life.cpp); a string's assignment from a
+# buffer (0x005cd6b0, from flak_units_construct's 0x005b2590,
+# civ3/game/unit_statics.cpp); and the save's copy of a name with its
+# end-of-file byte (0x005cdc70, from save_game's 0x00591bb0,
+# civ3/game/save.cpp). No code or data takes their addresses.
+[libraries.save_inlined_helpers]
+title = "Scenario, save and record helpers inlined by their callers"
+issue = 336
+code = [[0x004a0640, 0x004a0645], [0x005426b0, 0x005426b4], [0x0058bea0, 0x0058beca], [0x0058bf20, 0x0058bf64],
+        [0x0058c1d0, 0x0058c1fa], [0x00593f20, 0x00593f26], [0x00593f30, 0x00593f36], [0x0059b5d0, 0x0059b5e6],
+        [0x0059b5f0, 0x0059b605], [0x0059b610, 0x0059b621], [0x0059b680, 0x0059b69b], [0x005cd6b0, 0x005cd74d],
+        [0x005cdc70, 0x005cdcae]]
+unreachable = [0x004a0640, 0x005426b0, 0x0058bea0, 0x0058bf20, 0x0058c1d0, 0x00593f20, 0x00593f30, 0x0059b5d0,
+               0x0059b5f0, 0x0059b610, 0x0059b680, 0x005cd6b0, 0x005cdc70]
+
 # The game's subsystems, which the report counts within the game's code
 # (#112): each is the code that its seeds dominate, every path to it from
 # the program's roots (its entry point, the functions whose addresses data

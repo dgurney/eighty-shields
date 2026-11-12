@@ -21,7 +21,7 @@
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(resource_is_tradable);
+CIV3_HAND_WRITTEN(resource_is_tradable);
 CIV3_RECOMPILED(direction_of_offset);
 CIV3_HAND_WRITTEN(is_multiplayer);
 

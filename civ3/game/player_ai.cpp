@@ -33,7 +33,7 @@
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(rand);
 CIV3_RECOMPILED(flavors_affinity);
-CIV3_RECOMPILED(game_wonder_built);
+CIV3_HAND_WRITTEN(game_wonder_built);
 
 namespace {
 
@@ -362,7 +362,7 @@ int32_t tech_value(Cpu& c, Player p, int32_t tech, bool ai, bool noise) {
 	int32_t result = v;
 	if (ai) {
 		if (!human(c, p.id())) {
-			if (u32(game.per_tech_2()[u32(tech)]) & civilization(c, p.race()).build_often())
+			if (u32(game.tech_kinds()[u32(tech)]) & civilization(c, p.race()).build_often())
 				v = times(v, 3) / 2;
 			// Shared among the players in contact that research it.
 			int32_t researchers = 0;

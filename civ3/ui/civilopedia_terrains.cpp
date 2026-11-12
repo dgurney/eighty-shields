@@ -10,7 +10,7 @@
 
 CIV3_HAND_WRITTEN(clamp_int);
 CIV3_HAND_WRITTEN(terrain_construct);
-CIV3_RECOMPILED(terrain_name);
+CIV3_HAND_WRITTEN(terrain_name);
 CIV3_HAND_WRITTEN(terrain_set_resource_count);
 
 namespace civ3::ui {

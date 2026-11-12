@@ -4,6 +4,7 @@
 //! The crates above take from here the worlds' makers, the layouts' offsets, `Query`, `UnitRules`
 //! and `CityQuery`.
 
+pub mod build_kinds;
 pub mod city_queries;
 pub mod escorters;
 pub mod path_search;
@@ -25,6 +26,7 @@ pub fn modules() -> Vec<Module> {
         city_queries::module(),
         unit_commands::module(),
         escorters::module(),
+        build_kinds::module(),
     ]
 }
 

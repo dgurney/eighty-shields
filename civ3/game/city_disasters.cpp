@@ -22,8 +22,8 @@ CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(player_leader_gender);
 CIV3_HAND_WRITTEN(government_leader_title);
-CIV3_RECOMPILED(scenario_era_name);
-CIV3_RECOMPILED(terrain_name);
+CIV3_HAND_WRITTEN(scenario_researcher_name);
+CIV3_HAND_WRITTEN(terrain_name);
 CIV3_HAND_WRITTEN(popup_show);
 CIV3_HAND_WRITTEN(main_screen_map_message);
 
@@ -93,7 +93,7 @@ void disease_popup(rc::Cpu& c, City city, uint32_t, int32_t terrain_index) {
 	const uint32_t gender = method_at(c, depth, civ3_player_leader_gender, player(c, own).addr, {none, none});
 	text(1, method_at(c, depth, civ3_government_leader_title, globals::leader_titles, {u32(government), gender}));
 	const int32_t era = Field<int32_t>(c.mem, globals::players_era + u32(own) * player_size);
-	text(2, method_at(c, depth, civ3_scenario_era_name, globals::scenario, {u32(era)}));
+	text(2, method_at(c, depth, civ3_scenario_researcher_name, globals::scenario, {u32(era)}));
 	rc::wr8(c.mem, globals::temp_str, 0);
 	const auto terrain_text = [&](int32_t t) {
 		text(3, method_at(c, depth, civ3_terrain_name, terrain(c, t).addr, {none, none}));

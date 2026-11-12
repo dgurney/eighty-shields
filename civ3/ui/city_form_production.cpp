@@ -37,7 +37,7 @@ CIV3_HAND_WRITTEN(governor_open);
 CIV3_HAND_WRITTEN(popup_clear_choices);
 CIV3_HAND_WRITTEN(popup_set_position);
 CIV3_HAND_WRITTEN(popup_set_title);
-CIV3_RECOMPILED(resource_is_strategic);
+CIV3_HAND_WRITTEN(resource_is_strategic);
 CIV3_HAND_WRITTEN(popup_picture_set);
 CIV3_HAND_WRITTEN(unit_icon_index);
 CIV3_HAND_WRITTEN(sprite_draw);

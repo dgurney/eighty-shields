@@ -18,9 +18,9 @@
 #include "civ3/override.h"
 
 CIV3_RECOMPILED(palace_earn_upgrade);
-CIV3_RECOMPILED(resource_is_tradable);
-CIV3_RECOMPILED(resource_is_luxury);
-CIV3_RECOMPILED(resource_is_strategic);
+CIV3_HAND_WRITTEN(resource_is_tradable);
+CIV3_HAND_WRITTEN(resource_is_luxury);
+CIV3_HAND_WRITTEN(resource_is_strategic);
 
 namespace {
 

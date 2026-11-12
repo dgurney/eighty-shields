@@ -56,7 +56,7 @@ CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_RECOMPILED(main_screen_unit_on_screen);
 CIV3_RECOMPILED(animator_run);
 CIV3_RECOMPILED(animator_start_battle);
-CIV3_RECOMPILED(game_preferences_for);
+CIV3_HAND_WRITTEN(game_preferences_for);
 CIV3_HAND_WRITTEN(player_civ_adjective);
 CIV3_HAND_WRITTEN(player_civ_noun);
 CIV3_HAND_WRITTEN(player_leader_name);

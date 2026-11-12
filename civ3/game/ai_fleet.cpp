@@ -33,8 +33,8 @@
 CIV3_RECOMPILED(unit_set_escortee);
 CIV3_HAND_WRITTEN(city_count_citizens_of_race);
 CIV3_HAND_WRITTEN(tile_resource_visible_to);
-CIV3_RECOMPILED(resource_is_strategic);
-CIV3_RECOMPILED(resource_is_luxury);
+CIV3_HAND_WRITTEN(resource_is_strategic);
+CIV3_HAND_WRITTEN(resource_is_luxury);
 CIV3_HAND_WRITTEN(unit_carried_count);
 CIV3_HAND_WRITTEN(city_has_improvements);
 CIV3_HAND_WRITTEN(map_distance_sum);

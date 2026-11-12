@@ -103,7 +103,8 @@ struct GameLayout {
 	int32_t outpost_count;             // 0x154, OUTP
 	int32_t unknown_158;               // 0x158, 0 from the constructor
 	uint8_t is_pbem;                   // 0x15c, a play-by-email game
-	uint8_t unknown_15d[0x264 - 0x15d]; // 0x15d
+	uint8_t unknown_15d;               // 0x15d, 0 from the constructor
+	uint8_t unknown_15e[0x264 - 0x15e]; // 0x15e
 	uint32_t time_limit;               // 0x264, a network game's time limit (mp_object's clock, in ms), 0 for none; 0 from the constructor
 	int32_t victory_point_limit;       // 0x268, 50000 from the constructor
 	int32_t turn_limit;                // 0x26c, 540 from the constructor
@@ -126,11 +127,16 @@ struct GameLayout {
 	gaddr<int32_t> per_tech_1;         // 0x4f4, one per TECH record: a bit per player that knows the tech
 	gaddr<int32_t> wonder_cities;      // 0x4f8, one per BLDG record: the id of the city that has the wonder
 	gaddr<uint8_t> wonders_built;      // 0x4fc, one per BLDG record: whether the wonder is built (game_set_wonder_built) [likely]
-	gaddr<int32_t> per_building_3;     // 0x500, one per BLDG record
-	gaddr<int32_t> per_building_4;     // 0x504, one per BLDG record
-	gaddr<int32_t> per_unit_type_1;    // 0x508, one per PRTO record
-	gaddr<int32_t> per_unit_type_2;    // 0x50c, one per PRTO record
-	gaddr<int32_t> per_tech_2;         // 0x510, one per TECH record
+	// The kinds of builds of the governor's Production tab (a bit each, as
+	// City::build_never and build_often have them) that each BLDG and PRTO
+	// record is, and those its often counts for too (game::build_kinds);
+	// and each TECH record's, which its units' and buildings' often kinds
+	// add to.
+	gaddr<int32_t> building_kinds;     // 0x500, one per BLDG record
+	gaddr<int32_t> building_kinds_often; // 0x504, one per BLDG record
+	gaddr<int32_t> unit_type_kinds;    // 0x508, one per PRTO record
+	gaddr<int32_t> unit_type_kinds_often; // 0x50c, one per PRTO record
+	gaddr<int32_t> tech_kinds;         // 0x510, one per TECH record
 	uint8_t ai_patrol;                 // 0x514, 1 from the constructor; the AI patrols unless the ini has NoAIPatrol
 	uint8_t pad0[0x518 - 0x515];
 };
@@ -167,6 +173,7 @@ static_assert(offsetof(GameLayout, outpost_count) == 0x154);
 static_assert(offsetof(GameLayout, unknown_158) == 0x158);
 static_assert(offsetof(GameLayout, is_pbem) == 0x15c);
 static_assert(offsetof(GameLayout, unknown_15d) == 0x15d);
+static_assert(offsetof(GameLayout, unknown_15e) == 0x15e);
 static_assert(offsetof(GameLayout, time_limit) == 0x264);
 static_assert(offsetof(GameLayout, victory_point_limit) == 0x268);
 static_assert(offsetof(GameLayout, turn_limit) == 0x26c);
@@ -189,11 +196,11 @@ static_assert(offsetof(GameLayout, per_continent) == 0x4f0);
 static_assert(offsetof(GameLayout, per_tech_1) == 0x4f4);
 static_assert(offsetof(GameLayout, wonder_cities) == 0x4f8);
 static_assert(offsetof(GameLayout, wonders_built) == 0x4fc);
-static_assert(offsetof(GameLayout, per_building_3) == 0x500);
-static_assert(offsetof(GameLayout, per_building_4) == 0x504);
-static_assert(offsetof(GameLayout, per_unit_type_1) == 0x508);
-static_assert(offsetof(GameLayout, per_unit_type_2) == 0x50c);
-static_assert(offsetof(GameLayout, per_tech_2) == 0x510);
+static_assert(offsetof(GameLayout, building_kinds) == 0x500);
+static_assert(offsetof(GameLayout, building_kinds_often) == 0x504);
+static_assert(offsetof(GameLayout, unit_type_kinds) == 0x508);
+static_assert(offsetof(GameLayout, unit_type_kinds_often) == 0x50c);
+static_assert(offsetof(GameLayout, tech_kinds) == 0x510);
 static_assert(offsetof(GameLayout, ai_patrol) == 0x514);
 static_assert(sizeof(GameLayout) == 0x518);
 
@@ -203,11 +210,11 @@ struct Game : View<Game, GameLayout> {
 	            colony_count, nuclear_events, warming_level, end_kind, winner, un_countdown, turn, unknown_058, random, unknown_060,
 	            human_players, player_bits, races, unknown_070, players_by_rank, unknown_13c, continent_count, last_player,
 	            airbase_count, victory_location_count,
-	            radar_tower_count, outpost_count, unknown_158, is_pbem, unknown_15d, time_limit, victory_point_limit,
+	            radar_tower_count, outpost_count, unknown_158, is_pbem, unknown_15d, unknown_15e, time_limit, victory_point_limit,
 	            turn_limit, play_time, un_owner, un_voted, un_votes, un_candidates, un_accepted,
 	            is_offline_mp, unknown_33a, record_version, unknown_340, unknown_36c, date, plague,
 	            unknown_4e8, ticks_at_save, per_continent, per_tech_1, wonder_cities, wonders_built,
-	            per_building_3, per_building_4, per_unit_type_1, per_unit_type_2, per_tech_2, ai_patrol)
+	            building_kinds, building_kinds_often, unit_type_kinds, unit_type_kinds_often, tech_kinds, ai_patrol)
 
 	// flags: loading a saved game keeps its random state, where otherwise the
 	// generator is seeded from timeGetTime.
@@ -388,6 +395,20 @@ int32_t year_to_turn(rc::Cpu& c, int32_t year);
 // Their setters: the city's id, and the byte of whether it is built.
 void set_wonder_city(rc::Cpu& c, Game g, int32_t building, int32_t city);
 void set_wonder_built(rc::Cpu& c, Game g, int32_t building, uint8_t built);
+// Whether a wonder is built, by its BLDG record's index (the original reads
+// the byte without checking the index).
+uint8_t wonder_built(rc::Cpu& c, Game g, int32_t building);
+// The kinds of game set-up (thiscall on the game, which it does not read):
+// bit 0 a map of more than eight civilizations, bit 1 a scenario's rules of
+// its own (not the default rules that it loaded).
+bool has_setup_kind(rc::Cpu& c, Game unread, uint8_t kinds);
+// The game's preferences for a unit of a class: without the battles'
+// animations and the like for an air unit (class 2) in a network game.
+uint32_t preferences_for(rc::Cpu& c, Game g, int32_t unit_class);
+// The AI players' negotiations of a turn (thiscall on the game, which it
+// does not read): each AI player in the game, from one that the turn moves
+// on, negotiates with all.
+void ai_diplomacy(rc::Cpu& c, Game unread);
 // The AI's trade rate of the game's difficulty.
 int32_t ai_trade_margin(rc::Cpu& c, Game g);
 
@@ -402,6 +423,19 @@ int32_t record_size(rc::Cpu& c, Game g);
 void allocate_continents(rc::Cpu& c, Game g, int32_t count);
 void allocate_tech_array(rc::Cpu& c, Game g);
 void allocate_wonder_arrays(rc::Cpu& c, Game g);
+// The arrays freed and made anew for the scenario's counts: by tech, the
+// wonders' (as none), the kinds of builds' (with their kinds filled), and
+// the allocation and the free of those.
+void reset_tech_array(rc::Cpu& c, Game g);
+void reset_wonder_arrays(rc::Cpu& c, Game g);
+void reset_building_arrays(rc::Cpu& c, Game g);
+void allocate_kind_arrays(rc::Cpu& c, Game g);
+void free_kind_arrays(rc::Cpu& c, Game g);
+// The kinds of builds that a BLDG, a PRTO or a TECH record is
+// (civ3/game/build_kinds.cpp), those its often counts for with `often`.
+int32_t building_kinds(rc::Cpu& c, Game g, int32_t building, bool often);
+int32_t unit_type_kinds(rc::Cpu& c, Game g, int32_t type, bool often);
+int32_t tech_kinds(rc::Cpu& c, Game g, int32_t tech);
 
 // How a city's founding date compares with another's, as the original's
 // comparisons of them go (corruption's distance to the capital, the claims of
@@ -465,6 +499,18 @@ CIV3_NATIVE(thiscall, civ3::game::record_size, game_record_size);
 CIV3_NATIVE(thiscall, civ3::game::allocate_continents, game_allocate_continents);
 CIV3_NATIVE(thiscall, civ3::game::allocate_tech_array, game_allocate_tech_array);
 CIV3_NATIVE(thiscall, civ3::game::allocate_wonder_arrays, game_allocate_wonder_arrays);
+CIV3_NATIVE(thiscall, civ3::game::reset_tech_array, game_reset_tech_array);
+CIV3_NATIVE(thiscall, civ3::game::reset_wonder_arrays, game_reset_wonder_arrays);
+CIV3_NATIVE(thiscall, civ3::game::reset_building_arrays, game_reset_building_arrays);
+CIV3_NATIVE(thiscall, civ3::game::allocate_kind_arrays, game_allocate_kind_arrays);
+CIV3_NATIVE(thiscall, civ3::game::free_kind_arrays, game_free_kind_arrays);
+CIV3_NATIVE(thiscall, civ3::game::building_kinds, game_building_kinds);
+CIV3_NATIVE(thiscall, civ3::game::unit_type_kinds, game_unit_type_kinds);
+CIV3_NATIVE(thiscall, civ3::game::tech_kinds, game_tech_kinds);
+CIV3_NATIVE(thiscall, civ3::game::wonder_built, game_wonder_built);
+CIV3_NATIVE(thiscall, civ3::game::has_setup_kind, game_has_setup_kind);
+CIV3_NATIVE(thiscall, civ3::game::preferences_for, game_preferences_for);
+CIV3_NATIVE(thiscall, civ3::game::ai_diplomacy, game_ai_diplomacy);
 CIV3_NATIVE(cdecl, civ3::world::plague, world_plague);
 CIV3_NATIVE(cdecl, civ3::world::resource_upkeep, world_resource_upkeep);
 CIV3_NATIVE(cdecl, civ3::world::climate, world_climate);

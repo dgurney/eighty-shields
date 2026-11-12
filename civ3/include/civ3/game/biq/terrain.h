@@ -131,6 +131,8 @@ bool has_resource_bits(rc::Cpu& c, Terrain t);
 int32_t causes_disease(rc::Cpu& c, Terrain t);
 int32_t disease_strength(rc::Cpu& c, Terrain t);
 int32_t disease_cured(rc::Cpu& c, Terrain t);
+// Its name, in place.
+gaddr<const char> name(rc::Cpu& c, Terrain t);
 
 } // namespace terrain
 
@@ -141,3 +143,4 @@ CIV3_NATIVE(thiscall, civ3::biq::terrain::has_resource_bits, terrain_has_resourc
 CIV3_NATIVE(thiscall, civ3::biq::terrain::causes_disease, terrain_causes_disease);
 CIV3_NATIVE(thiscall, civ3::biq::terrain::disease_strength, terrain_disease_strength);
 CIV3_NATIVE(thiscall, civ3::biq::terrain::disease_cured, terrain_disease_cured);
+CIV3_NATIVE(thiscall, civ3::biq::terrain::name, terrain_name);

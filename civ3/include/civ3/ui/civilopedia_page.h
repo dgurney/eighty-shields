@@ -23,8 +23,8 @@
 CIV3_RECOMPILED(color_from_rgb);
 CIV3_RECOMPILED(crt_isprint);
 CIV3_RECOMPILED(format_text);
-CIV3_RECOMPILED(resource_is_luxury);
-CIV3_RECOMPILED(resource_is_strategic);
+CIV3_HAND_WRITTEN(resource_is_luxury);
+CIV3_HAND_WRITTEN(resource_is_strategic);
 CIV3_RECOMPILED(sprite_copy_surface);
 CIV3_HAND_WRITTEN(pcx_read);
 CIV3_HAND_WRITTEN(sprite_construct);

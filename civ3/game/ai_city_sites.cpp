@@ -36,8 +36,8 @@ CIV3_HAND_WRITTEN(map_sea_direction);
 CIV3_HAND_WRITTEN(map_has_fresh_water);
 CIV3_HAND_WRITTEN(map_river_within);
 CIV3_HAND_WRITTEN(map_lake_within);
-CIV3_RECOMPILED(resource_is_tradable);
-CIV3_RECOMPILED(resource_is_luxury);
+CIV3_HAND_WRITTEN(resource_is_tradable);
+CIV3_HAND_WRITTEN(resource_is_luxury);
 CIV3_RECOMPILED(unit_set_escortee);
 
 namespace {

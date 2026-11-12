@@ -11,7 +11,14 @@
 //!   tested apart; the tiles' units' list (0x1c bytes), its block or none;
 //! - a player's table's base (PlayerHash), its buckets or none;
 //! - a list of deals' nodes (TripleList), its nodes chained by their next pointers, each node's slot 0 a
-//!   callback, as the node's own deleting destructor is tested apart.
+//!   callback, as the node's own deleting destructor is tested apart;
+//! - end-list: one of the game's static lists by id, at its global, as the exit's destroyer of the list
+//!   (civ3/game/object_lifetimes.cpp) finds it: its own vtable, and no slots (the static constructor's
+//!   none, civ3/game/game_statics.cpp, where the main menu's quit ends the program before a game) or
+//!   the slots of the capacity a list starts with (id_list.cpp's start_capacity, 100), the first few
+//!   used, each an object's list item (0x1c into it) whose id is its slot and whose owner is a player,
+//!   as every list's (invariants::id_list), its item's vtable's slot 0 a callback, as the objects'
+//!   deleting destructors are tested apart.
 
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::M32;
@@ -19,8 +26,13 @@ use civ3_gen_core::registry::{KindDecl, Module};
 use civ3_gen_engine::common::{self, *};
 use civ3_gen_units::place as place_bytes;
 use civ3_gen_world::cx::Cx;
+use civ3_gen::state::{Sparse, Where};
+use civ3_gen_checks::ranges;
+use civ3_gen_world::objects::{ID_LIST_ITEM, ID_LIST_OWNERS};
 
 const ID_SLOTS: i64 = 6;
+// The capacity a list by id starts with (id_list.cpp's start_capacity).
+const LIST_CAPACITY: i64 = 100;
 
 fn block(cx: &mut Cx, size: i64) -> R<i64> {
     let bytes = cx.rng.randbytes(size as usize);
@@ -53,6 +65,56 @@ fn id_list_words(cx: &mut Cx, edge: Option<usize>) -> R<Vec<i64>> {
     let last = if capacity == 0 { M32 } else { capacity - 1 };
     let vtable = cx.rng.getrandbits(32);
     Ok(vec![vtable, slots, last, capacity, M32, capacity])
+}
+
+/// The list's global and its vtable's, by the destroyer's name.
+fn end_list_names(function: &str) -> (&'static str, &'static str) {
+    match function {
+        "city_list_destroy" => ("city_list", "city_id_list_vtable"),
+        "colony_list_destroy" => ("colony_list", "colony_id_list_vtable"),
+        "airbase_list_destroy" => ("airbase_list", "airbase_id_list_vtable"),
+        "radar_tower_list_destroy" => ("radar_tower_list", "radar_tower_id_list_vtable"),
+        "outpost_list_destroy" => ("outpost_list", "outpost_id_list_vtable"),
+        "victory_location_list_destroy" => ("victory_location_list", "victory_location_id_list_vtable"),
+        _ => ("unit_list", "unit_id_list_vtable"),
+    }
+}
+
+fn end_list(cx: &mut Cx, edge: Option<usize>) -> R<Val> {
+    let (list, vtable) = end_list_names(&cx.ctx.function.clone());
+    let owner = ID_LIST_OWNERS.iter().find(|(o, _)| *o == list).map(|(_, o)| *o);
+    let size = (ID_LIST_ITEM + 8).max(owner.map_or(0, |o| o.0 + o.1));
+    let vtable = cx.places[vtable];
+    let none = edge == Some(0) || (edge.is_none() && cx.rng.random() < 0.15);
+    if none {
+        let why = "the list's static constructor leaves no slots (game_statics.cpp), as the exit finds them when no game started";
+        ranges::reached(cx.st, Where::Address(cx.places[list] + 4), why, 4);
+        ranges::reached(cx.st, Where::Address(cx.places[list] + 0x14), why, 4);
+        return Ok(Val::Words(vec![vtable, 0, M32, 0, M32, 0]));
+    }
+    let item_vtable = table(cx, &[(0, "thiscall1")])?;
+    let used = cx.rng.randrange(1, ID_SLOTS + 1);
+    let mut pairs = Vec::new();
+    let mut last = M32;
+    for i in 0..LIST_CAPACITY {
+        if i >= used || cx.rng.random() < 0.3 {
+            pairs.extend([M32, 0]);
+            continue;
+        }
+        let mut object = Sparse::new(size as usize);
+        object.put_u32(ID_LIST_ITEM as usize, item_vtable);
+        object.put_u32(ID_LIST_ITEM as usize + 4, i);
+        if let Some((at, n)) = owner {
+            let p = cx.rng.randrange_to(32);
+            object.put_le(at as usize, p, n as usize);
+        }
+        let a = cx.lay.place(cx.rng, size, 0)?;
+        cx.st.write_sparse(a, &object);
+        pairs.extend([M32, a + ID_LIST_ITEM]);
+        last = i;
+    }
+    let slots = place_bytes(cx, &words(&pairs))?;
+    Ok(Val::Words(vec![vtable, slots, M32, 0, last, LIST_CAPACITY]))
 }
 
 fn id_list(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
@@ -288,6 +350,9 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
         hold_allocations(cx);
         return int(arrays_player(cx, edge)?);
     }
+    if k.base == "end-list" {
+        return end_list(cx, edge);
+    }
     if k.base == "end-records" {
         return records(cx);
     }
@@ -383,6 +448,7 @@ pub fn module() -> Module {
         KindDecl::new("end-object", 2).guests(&[("thiscall1", None), ("thiscall0", None)]),
         KindDecl::new("end-flags", 2),
         KindDecl::new("end-records", 1),
+        KindDecl::new("end-list", 2).guests(&[("thiscall1", None)]),
         KindDecl::new("game-menu-key", 1),
         KindDecl::new("arrays-player", 2),
     ];

@@ -31,7 +31,7 @@ CIV3_HAND_WRITTEN(city_recompute_cultural_level);
 CIV3_RECOMPILED(window_shown);
 CIV3_RECOMPILED(cursor_refresh);
 CIV3_HAND_WRITTEN(game_resize_continents);
-CIV3_RECOMPILED(game_wonder_built);
+CIV3_HAND_WRITTEN(game_wonder_built);
 CIV3_RECOMPILED(map_add_victory_location);
 CIV3_HAND_WRITTEN(map_alloc_resource_counts);
 CIV3_RECOMPILED(map_refresh_tile);

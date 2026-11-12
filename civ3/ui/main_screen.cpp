@@ -141,7 +141,7 @@ CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_RECOMPILED(map_food_yield_at);
 CIV3_RECOMPILED(map_shield_yield_at);
 CIV3_RECOMPILED(map_commerce_yield_at);
-CIV3_RECOMPILED(terrain_name);
+CIV3_HAND_WRITTEN(terrain_name);
 CIV3_RECOMPILED(terrain_landmark_name);
 CIV3_HAND_WRITTEN(tile_resource_visible_to);
 CIV3_RECOMPILED(close_popups);
