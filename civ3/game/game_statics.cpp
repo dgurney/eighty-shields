@@ -347,8 +347,8 @@ CIV3_THISCALL(game_base_construct, 0) {
 	g.unknown_340()[8] = 100;
 	g.unknown_340()[9] = 25;
 	g.unknown_340()[10] = 1000;
-	g.unknown_36c() = 0;
-	g.unknown_4e8() = 2;
+	g.gold_for_capture() = 0;
+	g.aggression() = 2;
 	civ3::direct<civ3::date::construct>(c, g.date());
 	reset_plague();
 	g.un_owner() = -1;

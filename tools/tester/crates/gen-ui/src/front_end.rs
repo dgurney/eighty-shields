@@ -215,11 +215,88 @@ fn player_setup(cx: &mut Cx) -> R<i64> {
         data.put(at, &d(cx.rng.choice(&[0x66, 0x11, 0])));
     }
     surfaces(cx, &mut data, &[0x778, 0x2b60])?;
-    // Its list of the scenario's civilizations and their count (0x6ca2c and 0x6ca30), which the art's
-    // load deletes and makes anew: none yet.
-    data.put(0x6CA2C, &[0; 8]);
+    if PLAYER_SETUP_LISTS.contains(&cx.ctx.function.as_str()) {
+        // The screen as its art's load leaves it for its lists, run and placing (player_setup.rs's world):
+        // the player's civilization (random the count), the other players' (the world's), the
+        // civilizations a player may take (a byte each, none yet where the load has not made them) and the
+        // players the scenario fixes.
+        let w = crate::player_setup::world(cx);
+        let civ = match cx.rng.randrange_to(4) {
+            0 => w.count,
+            _ => cx.rng.randrange(1, w.count),
+        };
+        data.put(0x2E18, &d(civ));
+        data.put(0x2E64, &d(place_bytes(cx, &words(&w.civs))?));
+        let free = if cx.rng.random() < 0.5 {
+            0
+        } else {
+            let bytes: Vec<u8> = (0..=w.count).map(|_| u8::from(cx.rng.random() < 0.8)).collect();
+            place_bytes(cx, &bytes)?
+        };
+        data.put(0x6CA2C, &words(&[free, cx.rng.randrange_to(0x8000_0000)]));
+        data.put(0x6CA28, &d(cx.rng.randrange_to(2) - 1));
+        // The time of the leader's last frame, timeGetTime's as the art's load and the last draw left it.
+        data.put(0x574, &d(cx.rng.randrange_to(0x1000_0000)));
+        // Its choices: the rules, the difficulty, the aggression, the turn limit (none 0) and the victory
+        // conditions, as its art's load reads them and its controls set them.
+        let rules = cx.rng.randrange_to(438794);
+        data.put(0x2E1C, &words(&[rules, cx.rng.randrange_to(8), cx.rng.randrange_to(5), cx.rng.choice(&[0, 540, 1000])]));
+        let victory = crate::player_setup::victory(cx);
+        data.put(0x2E30, &words(&victory));
+        if cx.ctx.function == "player_setup_fill_lists" {
+            setup_pickers(cx, &mut data)?;
+        }
+        // Its vtable: its run, its refresh, its present (its idle work's) and its buttons' open.
+        data.put(0, &d(table(cx, &[(0x110, "window_run"), (0x124, "thiscall0"), (0x128, "thiscall0")])?));
+        if matches!(cx.ctx.function.as_str(), "player_setup_screen_destruct" | "player_setup_delete" | "player_setup_delete_from_surface") {
+            let at = place_sparse(cx, &data)?;
+            crate::leader_art::object_at(cx, None, at + 0xA30)?;
+            return Ok(at);
+        }
+    } else {
+        // Its list of the scenario's civilizations and their count (0x6ca2c and 0x6ca30), which the art's
+        // load deletes and makes anew: none yet.
+        data.put(0x6CA2C, &[0; 8]);
+    }
     place_sparse(cx, &data)
 }
+
+/// The screen's 32 pickers as its constructor leaves them before its lists make them (the parts that
+/// picker_reset, picker_enable and picker_field_close read): their field's and drop list's vtables, the
+/// drop list's vbtable to its form and list part, its form's parent and jgl surface, no choices yet.
+fn setup_pickers(cx: &mut Cx, data: &mut Sparse) -> R<()> {
+    const DROP_VBPTR: i64 = 0x2DBC;
+    const DROP_FORM: i64 = DROP_VBPTR + 0x64;
+    const DROP_PART: i64 = DROP_VBPTR + 0x5DC;
+    let field = table(cx, &[(4, "thiscall1"), (8, "thiscall0")])?;
+    let form = table(cx, &[(4, "thiscall1"), (8, "thiscall0")])?;
+    let vbtable = place_bytes(cx, &words(&[-4, DROP_FORM - DROP_VBPTR, DROP_PART - DROP_VBPTR]))?;
+    let parent = place(cx, 0x274)?;
+    write_table(cx, parent, &[(0x130, "thiscall1")])?;
+    // Its button's window, which picker_enable opens or closes.
+    let button = table(cx, &[(4, "thiscall1"), (8, "thiscall0")])?;
+    for k in 0..32usize {
+        // Enabled (1) and its button's window open and made, as the picker's constructor leaves them.
+        data.put(0x2F28 + 0x34D8 * k + 4, &[1]);
+        data.put(0x2F28 + 0x34D8 * k + 0x26E4, &d(button));
+        data.put(0x2F28 + 0x34D8 * k + 0x26E4 + 0xA0, &d(cx.rng.choice(&[0, 5])));
+        let at = 0x2F28 + 0x34D8 * k;
+        data.put(at + 5, &[0]);
+        data.put(at + 0x1C, &d(-1));
+        data.put(at + 0x215C, &d(field));
+        data.put(at + DROP_VBPTR as usize, &d(vbtable));
+        data.put(at + DROP_FORM as usize, &d(form));
+        data.put(at + (DROP_FORM + 0x130) as usize, &d(parent));
+        data.put(at + (DROP_FORM + 0x274 + 4) as usize, &d(0));
+        data.put(at + (DROP_PART + 0xC0 + 0x10) as usize, &d(0));
+    }
+    Ok(())
+}
+
+/// The player setup screen's lists, run and placing (civ3/ui/player_setup.cpp).
+const PLAYER_SETUP_LISTS: &[&str] = &["player_setup_list_civs", "player_setup_make_civ_list", "player_setup_count_civs",
+    "player_setup_read_rules", "player_setup_fill_lists", "player_setup_place_players", "player_setup_screen_run",
+    "player_setup_animate", "player_setup_screen_destruct", "player_setup_delete", "player_setup_delete_from_surface"];
 
 fn civilopedia(cx: &mut Cx) -> R<i64> {
     picture(cx)?;
@@ -398,6 +475,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         // in the original): what the stack held.
         "world-setup-memory" => int(place(cx, 0x3c34)?),
         "player-setup" => int(player_setup(cx)?),
+        "player-setup-surface" => int(player_setup(cx)? + 0x274),
         // Its history's steps are allocated unchecked, as the interface's hold of allocations says of all of these.
         "civilopedia" => int(civilopedia(cx)?),
         "setup-leaders" => {
@@ -520,6 +598,7 @@ fn kinds() -> Vec<KindDecl> {
         KindDecl::new("world-setup-memory", 1).wide(),
         kind("world-setup-surface", 1, &common::distinct(&[screen, drawing::GUEST_NAMES].concat())).wide(),
         kind("player-setup", 5, screen).wide(),
+        kind("player-setup-surface", 1, screen).wide(),
         kind("civilopedia", 5, &["thiscall0", "thiscall2", "thiscall3", "art_size"]).wide(),
         KindDecl::new("pedia-key", 5),
         KindDecl::new("pedia-name", 5),

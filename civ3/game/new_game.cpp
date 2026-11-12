@@ -16,6 +16,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
+#include "civ3/ui/player_setup.h"
 #include "civ3/ui/map_renderer.h"
 
 CIV3_RECOMPILED(deferred_delete);
@@ -34,9 +35,6 @@ CIV3_HAND_WRITTEN(game_has_setup_kind);
 CIV3_RECOMPILED(initialize_map_music);
 CIV3_HAND_WRITTEN(map_prepare_generation);
 CIV3_RECOMPILED(message_log_begin_progress);
-CIV3_RECOMPILED(player_setup_screen_construct);
-CIV3_RECOMPILED(player_setup_screen_destruct);
-CIV3_RECOMPILED(player_setup_screen_run);
 CIV3_RECOMPILED(prefs_read_fdt);
 CIV3_RECOMPILED(scenario_set_up_leaders);
 CIV3_HAND_WRITTEN(is_multiplayer);
@@ -199,7 +197,7 @@ int32_t set_up(Cpu& c, int32_t mode) {
 		for (uint32_t k = 0; k < 12; ++k)
 			rc::wr32(c.mem, g.addr + offsetof(Game::Layout, unknown_340) + 4 * k,
 			         rc::rd32(c.mem, ng.addr + offsetof(NewGame::Layout, cities_to_eliminate) + 4 * k));
-		g.unknown_4e8() = ng.aggression();
+		g.aggression() = ng.aggression();
 		screen_civ = ng.factions()[0];
 		if (screen_civ <= 0 || screen_civ > s.civilization_count()) screen_civ = 1;
 		// Each other player's faction, or where it is none of the
@@ -229,16 +227,16 @@ int32_t set_up(Cpu& c, int32_t mode) {
 		}
 		if (screen_civ == s.civilization_count()) screen_civ = draw_screen_civ(c, depth, civs);
 	} else {
-		const uint32_t screen = c.esp - screen_at;
-		method_at(c, depth, civ3_player_setup_screen_construct, screen);
+		const PlayerSetup screen(c, c.esp - screen_at);
+		direct_at<ui::player_setup_screen_construct>(c, depth, screen);
 		const bool cancelled =
-			static_cast<int32_t>(method_at(c, depth, civ3_player_setup_screen_run, screen,
-			                               {c.esp - screen_civ_at, civs, leader, mode == mode_new ? 1u : 0u})) != screen_done;
+			direct_at<ui::player_setup_screen_run>(c, depth, screen, gaddr<int32_t>(c.esp - screen_civ_at), gaddr<int32_t>(civs),
+			                                       gaddr<CustomLeaderLayout>(leader), uint8_t{mode == mode_new}) != screen_done;
 		screen_civ = static_cast<int32_t>(rc::rd32(c.mem, c.esp - screen_civ_at));
 		for (int32_t k = 0; k < map.civ_count(); ++k)
 			if (civ_at(k) != 0 && civ_at(k) != -1) ++count;
 		if (screen_civ == s.civilization_count()) screen_civ = draw_screen_civ(c, depth, civs);
-		method_at(c, depth, civ3_player_setup_screen_destruct, screen);
+		direct_at<ui::player_setup_screen_destruct>(c, depth, screen);
 		if (cancelled) return 1;
 	}
 	map.civ_count() = count < 1 ? 1 : count > 31 ? 31 : count;

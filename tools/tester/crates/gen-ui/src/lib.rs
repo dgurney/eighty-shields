@@ -26,6 +26,7 @@ pub mod file_browser;
 pub mod front_end;
 pub mod governor;
 pub mod main_menu;
+pub mod player_setup;
 pub mod interface_art;
 pub mod leader_art;
 pub mod map_view;
@@ -57,6 +58,7 @@ pub fn modules() -> Vec<Module> {
         advisor_domestic::module(),
         advisor_espionage::module(),
         governor::module(),
+        player_setup::module(),
         advisor_foreign::module(),
         advisor_tree::module(),
         advisor_trade::module(),

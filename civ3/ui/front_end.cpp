@@ -23,6 +23,7 @@
 #include "civ3/ui/controls.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/leader_art.h"
+#include "civ3/ui/player_setup.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/screen_clears.h"
 #include "civ3/ui/text_field.h"
@@ -50,11 +51,6 @@ CIV3_RECOMPILED(sprite_construct);
 CIV3_RECOMPILED(combo_set_topbar);
 CIV3_RECOMPILED(combo_set_buttons);
 CIV3_HAND_WRITTEN(game_setup_is_playable);
-CIV3_RECOMPILED(player_setup_list_civs);
-CIV3_RECOMPILED(player_setup_fill_lists);
-CIV3_RECOMPILED(player_setup_make_civ_list);
-CIV3_RECOMPILED(player_setup_count_civs);
-CIV3_RECOMPILED(player_setup_read_rules);
 CIV3_HAND_WRITTEN(operator_delete);
 CIV3_HAND_WRITTEN(prefs_read_int);
 CIV3_RECOMPILED(prefs_read_string);
@@ -356,7 +352,7 @@ void player_setup_load_art(rc::Cpu& c, uint32_t self, uint8_t new_game) {
 	for (uint32_t k = 0; k < 13; ++k) set(0x2e30 + 4 * k, setting(0x90 + 4 * k));
 	the_game(c).flags() = the_game(c).flags() | 0x3ffff;
 	method_at(c, depth, civ3_surface_init, f + 0x778, {0xc8, 0xf0, 0, 1, 0, 0});
-	method_at(c, depth, civ3_player_setup_list_civs, f, {new_game});
+	direct_at<player_setup_list_civs>(c, depth, PlayerSetup(c, f), new_game);
 	const auto label = [&](uint32_t offset) {
 		return method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer,
 		                 {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + offset)});
@@ -398,17 +394,17 @@ void player_setup_load_art(rc::Cpu& c, uint32_t self, uint8_t new_game) {
 	// and gender where it has its own, its civilization unless any (-2).
 	const int32_t leader = Field<int32_t>(c.mem, globals::scenario_human_leader);
 	if (Field<int32_t>(c.mem, globals::scenario_leader_count) > 0 && leader > -1) {
-		method_at(c, depth, civ3_player_setup_make_civ_list, f);
+		direct_at<player_setup_make_civ_list>(c, depth, PlayerSetup(c, f));
 		const auto lead = [&] { return rc::rd32(c.mem, globals::scenario_leaders) + 0x6c * u32(leader); };
 		if (rc::rd32(c.mem, lead() + 4)) {
 			copy_str(c, f + 0x2e70, lead() + 0xc);
 			set(0x2f20, static_cast<int32_t>(rc::rd32(c.mem, lead() + 0x38)));
 		}
-		method_at(c, depth, civ3_player_setup_count_civs, f);
+		direct_at<player_setup_count_civs>(c, depth, PlayerSetup(c, f));
 		if (static_cast<int32_t>(rc::rd32(c.mem, lead() + 0x40)) != -2) set(0x2e20, static_cast<int32_t>(rc::rd32(c.mem, lead() + 0x40)));
 	}
 	if (rc::rd32(c.mem, globals::game_setup_has_turn_limit)) set(0x2e28, Field<int32_t>(c.mem, globals::game_setup_turn_limit));
-	method_at(c, depth, civ3_player_setup_read_rules, f);
+	direct_at<player_setup_read_rules>(c, depth, PlayerSetup(c, f));
 	// The chosen civilization's leader, animated, but for random (the
 	// count).
 	if (get(0x2e18) < Field<int32_t>(c.mem, globals::scenario_civilization_count)) {
@@ -418,7 +414,7 @@ void player_setup_load_art(rc::Cpu& c, uint32_t self, uint8_t new_game) {
 		direct_at<leader_art_reset>(c, depth, art);
 		direct_at<leader_art_set_mood>(c, depth, art, Field<int32_t>(c.mem, globals::player_setup_leader_mood));
 	}
-	method_at(c, depth, civ3_player_setup_fill_lists, f);
+	direct_at<player_setup_fill_lists>(c, depth, PlayerSetup(c, f));
 	method_at(c, depth, civ3_surface_destruct, surface);
 }
 

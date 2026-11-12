@@ -1465,6 +1465,13 @@ governor_vtable = { address = 0x0066ce90, size = 0x170 }
 # The world setup screen's vtables (world_setup_construct), its window's
 # and its surface's.
 world_setup_vtable = { address = 0x00670390, size = 0x170 }
+# The player setup screen's vtables (player_setup_screen_construct), its
+# window's and its surface's, and its pickers' (player_setup_picker_construct);
+# and the screen being run, which its idle work draws (player_setup_animate).
+player_setup_vtable = { address = 0x0066e2f0, size = 0x170 }
+player_setup_surface_vtable = { address = 0x0066e2dc, size = 0x14 }
+player_setup_picker_vtable = { address = 0x0066e460, size = 0xc }
+player_setup_current = { address = 0x00c728c0 }
 world_setup_surface_vtable = { address = 0x00670378, size = 0x14 }
 governor_surface_vtable = { address = 0x0066ce78, size = 0x14 }
 governor_picker_vtable = { address = 0x0066d000, size = 0xc }
@@ -19529,17 +19536,59 @@ args = ["ecx=slot-map"]
 returns = "al"
 level = "native"
 
+# The player setup screen's life, run and lists (civ3/ui/player_setup.cpp).
+# Its deleting destructors are its vtables' slots, whose virtual calls
+# cannot be enumerated: their flags take any value (only bit 0 is read).
 [player_setup_screen_construct]
 address = 0x00581380
-recompiled = true
-
-[player_setup_screen_run]
-address = 0x005816d0
-recompiled = true
+args = ["ecx=player-setup-memory"]
+returns = "eax"
+level = "native"
 
 [player_setup_screen_destruct]
 address = 0x00581510
-recompiled = true
+args = ["ecx=player-setup"]
+returns = "none"
+level = "native"
+
+[player_setup_delete]
+address = 0x005814d0
+args = ["ecx=player-setup", "int32"]
+returns = "eax"
+level = "native"
+
+[player_setup_delete_from_surface]
+address = 0x005859e0
+args = ["ecx=player-setup-surface", "int32"]
+returns = "eax"
+level = "native"
+
+[player_setup_picker_construct]
+address = 0x005814f0
+args = ["ecx=player-setup-picker-memory"]
+returns = "eax"
+level = "native"
+
+[player_setup_screen_run]
+address = 0x005816d0
+args = ["ecx=player-setup", "pointer:4", "setup-civs", "setup-custom-leader", "bool"]
+globals = { scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", new_game = "setup-new-game", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "eax"
+level = "native"
+
+[player_setup_animate]
+address = 0x00585280
+args = []
+globals = { player_setup_current = "player-setup", scenario_civilization_count = "setup-civ-count" }
+returns = "eax"
+level = "native"
+
+[player_setup_place_players]
+address = 0x00584a50
+args = ["ecx=player-setup"]
+globals = { scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", new_game = "setup-new-game", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
 
 [player_allocate_landmass_arrays]
 address = 0x00567b90
@@ -25663,23 +25712,38 @@ level = "native"
 # counted, and its rules read.
 [player_setup_list_civs]
 address = 0x00582e50
-recompiled = true
+args = ["ecx=player-setup", "bool"]
+globals = { scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", new_game = "setup-new-game", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
 
 [player_setup_fill_lists]
 address = 0x00582f80
-recompiled = true
+args = ["ecx=player-setup"]
+globals = { scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", new_game = "setup-new-game", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
 
 [player_setup_make_civ_list]
 address = 0x00585710
-recompiled = true
+args = ["ecx=player-setup"]
+globals = { scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", new_game = "setup-new-game", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
 
 [player_setup_count_civs]
 address = 0x005857e0
-recompiled = true
+args = ["ecx=player-setup"]
+globals = { scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", new_game = "setup-new-game", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
 
 [player_setup_read_rules]
 address = 0x005858d0
-recompiled = true
+args = ["ecx=player-setup"]
+globals = { game_setup = "setup-game-rules", new_game = "setup-new-game" }
+returns = "none"
+level = "native"
 
 # What the main menu calls (game_start): whether the Conquests screen's
 # choice opens (civ3/ui/front_end.cpp).

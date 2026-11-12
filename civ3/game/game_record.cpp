@@ -53,8 +53,8 @@ constexpr float biq_with_base_unit_types = 3.0f, biq_minor_scale = 0.01f;
 // The record versions from which the date is read through its DataIO read
 // (version 1 through its own), the plague's record follows and the two
 // dwords after it.
-constexpr int32_t version_with_date_read = 2, version_with_plague = 3, version_with_unknown_36c = 4,
-                  version_with_unknown_4e8 = 5;
+constexpr int32_t version_with_date_read = 2, version_with_plague = 3, version_with_gold_for_capture = 4,
+                  version_with_aggression = 5;
 // The bits of the x87 status word's condition C0, which fcom sets for less.
 constexpr uint16_t fpu_c0 = 0x100;
 
@@ -219,9 +219,9 @@ int32_t write(Cpu& c, Game g, gaddr<uint8_t> bytes) {
 	if (g.tech_kinds()) put(c, bytes.addr, at, g.tech_kinds().get(), techs);
 	at += g.date().call_virtual(c, DataIO::write, {bytes.addr + at});
 	at += g.plague().call_virtual(c, DataIO::write, {bytes.addr + at});
-	Field<int32_t>(c.mem, bytes.addr + at) = g.unknown_36c();
+	Field<int32_t>(c.mem, bytes.addr + at) = g.gold_for_capture();
 	at += 4;
-	Field<int32_t>(c.mem, bytes.addr + at) = g.unknown_4e8();
+	Field<int32_t>(c.mem, bytes.addr + at) = g.aggression();
 	return static_cast<int32_t>(at + 4);
 }
 
@@ -293,12 +293,12 @@ int32_t read(Cpu& c, Game g, gaddr<const uint8_t> bytes) {
 	else if (version >= version_with_date_read) at += g.date().call_virtual(c, DataIO::read, {bytes.addr + at});
 	if (g.record_version() >= version_with_plague) at += g.plague().call_virtual(c, DataIO::read, {bytes.addr + at});
 	const int32_t last = g.record_version();
-	if (last >= version_with_unknown_36c) {
-		g.unknown_36c() = Field<int32_t>(c.mem, bytes.addr + at);
+	if (last >= version_with_gold_for_capture) {
+		g.gold_for_capture() = Field<int32_t>(c.mem, bytes.addr + at);
 		at += 4;
 	}
-	if (last >= version_with_unknown_4e8) {
-		g.unknown_4e8() = Field<int32_t>(c.mem, bytes.addr + at);
+	if (last >= version_with_aggression) {
+		g.aggression() = Field<int32_t>(c.mem, bytes.addr + at);
 		at += 4;
 	}
 	return static_cast<int32_t>(at);

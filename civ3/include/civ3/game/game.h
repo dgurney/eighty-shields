@@ -118,10 +118,10 @@ struct GameLayout {
 	uint8_t unknown_33a[2];            // 0x33a, in the record, which nothing else writes
 	int32_t record_version;            // 0x33c, of the GAME record: 5 as written
 	int32_t unknown_340[11];           // 0x340, the setup's victory conditions at a new game, in its order
-	int32_t unknown_36c;               // 0x36c, a record of its own from record version 4
+	int32_t gold_for_capture;          // 0x36c, the setup's gold for capturing a flag unit; a record of its own from record version 4
 	embed<Date> date;                  // 0x370
 	embed<Plague> plague;              // 0x3e0, a record of its own from record version 3
-	int32_t unknown_4e8;               // 0x4e8, 2 from the constructor; a record of its own from record version 5
+	int32_t aggression;                // 0x4e8, the setup's at a new game (0x00581791); 2 from the constructor; a record of its own from record version 5
 	uint32_t ticks_at_save;            // 0x4ec, GetTickCount at the last load or save; not saved
 	gaddr<int32_t> per_continent;      // 0x4f0, continent_count of them
 	gaddr<int32_t> per_tech_1;         // 0x4f4, one per TECH record: a bit per player that knows the tech
@@ -187,10 +187,10 @@ static_assert(offsetof(GameLayout, is_offline_mp) == 0x339);
 static_assert(offsetof(GameLayout, unknown_33a) == 0x33a);
 static_assert(offsetof(GameLayout, record_version) == 0x33c);
 static_assert(offsetof(GameLayout, unknown_340) == 0x340);
-static_assert(offsetof(GameLayout, unknown_36c) == 0x36c);
+static_assert(offsetof(GameLayout, gold_for_capture) == 0x36c);
 static_assert(offsetof(GameLayout, date) == 0x370);
 static_assert(offsetof(GameLayout, plague) == 0x3e0);
-static_assert(offsetof(GameLayout, unknown_4e8) == 0x4e8);
+static_assert(offsetof(GameLayout, aggression) == 0x4e8);
 static_assert(offsetof(GameLayout, ticks_at_save) == 0x4ec);
 static_assert(offsetof(GameLayout, per_continent) == 0x4f0);
 static_assert(offsetof(GameLayout, per_tech_1) == 0x4f4);
@@ -212,8 +212,8 @@ struct Game : View<Game, GameLayout> {
 	            airbase_count, victory_location_count,
 	            radar_tower_count, outpost_count, unknown_158, is_pbem, unknown_15d, unknown_15e, time_limit, victory_point_limit,
 	            turn_limit, play_time, un_owner, un_voted, un_votes, un_candidates, un_accepted,
-	            is_offline_mp, unknown_33a, record_version, unknown_340, unknown_36c, date, plague,
-	            unknown_4e8, ticks_at_save, per_continent, per_tech_1, wonder_cities, wonders_built,
+	            is_offline_mp, unknown_33a, record_version, unknown_340, gold_for_capture, date, plague,
+	            aggression, ticks_at_save, per_continent, per_tech_1, wonder_cities, wonders_built,
 	            building_kinds, building_kinds_often, unit_type_kinds, unit_type_kinds_often, tech_kinds, ai_patrol)
 
 	// flags: loading a saved game keeps its random state, where otherwise the
@@ -276,7 +276,7 @@ struct NewGameLayout {
 	int32_t points_cities;             // 0x0b4, "capture cities"
 	int32_t points_locations;          // 0x0b8, "holding vp locations"
 	int32_t points_princess;           // 0x0bc, "capturing princess"
-	int32_t unknown_0c0;               // 0x0c0
+	int32_t gold_for_capture;          // 0x0c0, the game's (Game::gold_for_capture)
 	int32_t aggression;                // 0x0c4, "Aggression"
 	int32_t main_volume;               // 0x0c8, "Main Volume"
 	int32_t sound_volume;              // 0x0cc, "Sound Volume"
@@ -331,7 +331,7 @@ static_assert(offsetof(NewGameLayout, points_advances) == 0x0b0);
 static_assert(offsetof(NewGameLayout, points_cities) == 0x0b4);
 static_assert(offsetof(NewGameLayout, points_locations) == 0x0b8);
 static_assert(offsetof(NewGameLayout, points_princess) == 0x0bc);
-static_assert(offsetof(NewGameLayout, unknown_0c0) == 0x0c0);
+static_assert(offsetof(NewGameLayout, gold_for_capture) == 0x0c0);
 static_assert(offsetof(NewGameLayout, aggression) == 0x0c4);
 static_assert(offsetof(NewGameLayout, main_volume) == 0x0c8);
 static_assert(offsetof(NewGameLayout, sound_volume) == 0x0cc);
@@ -372,7 +372,7 @@ struct NewGame : View<NewGame, NewGameLayout> {
 	CIV3_FIELDS(top_menu, preferences, difficulty, rules, factions, turn_limit, victory_point_limit,
 	            cities_to_eliminate, one_city_culture, all_cities_culture, domination_terrain,
 	            domination_population, points_wonders, points_kills, points_advances, points_cities,
-	            points_locations, points_princess, unknown_0c0, aggression, main_volume, sound_volume,
+	            points_locations, points_princess, gold_for_capture, aggression, main_volume, sound_volume,
 	            music_volume, clean_map, governor, governor_never, governor_often, leader_name, leader_title,
 	            formal_name, noun, adjective, gender, unknown_198, aridity, barbarian_activity, landmass,
 	            ocean_coverage, temperature, age, world_size, seed, seed_name, final_aridity,

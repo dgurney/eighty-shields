@@ -264,7 +264,7 @@ void set_gold(Cpu& c, int32_t p, int32_t total) {
 }
 
 // The flag's reward to the unit's owner and its end: the game's gold and
-// score for a flag (Game's unknown_36c and unknown_340[10]), and the flag
+// score for a flag (Game's gold_for_capture and unknown_340[10]), and the flag
 // unit back at its civilization's capital where the setup's rule asks it.
 void flag_home(Cpu& c, const Unit& u) {
 	const Game game = civ3::the_game(c);
@@ -272,7 +272,7 @@ void flag_home(Cpu& c, const Unit& u) {
 	set_gold(c, owner,
 	         plus(plus(of_player<int32_t>(c, civ3::globals::players_gold_rest, owner),
 	                   of_player<int32_t>(c, civ3::globals::players_gold_key, owner)),
-	              game.unknown_36c()));
+	              game.gold_for_capture()));
 	const int32_t score = game.unknown_340()[10];
 	of_player<int32_t>(c, civ3::globals::players_victory_points, u.owner()) += score;
 	of_player<int32_t>(c, civ3::globals::players_victory_points + 12, u.owner()) += score;

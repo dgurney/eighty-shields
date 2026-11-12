@@ -89,7 +89,7 @@ const PLACE_X: usize = 0x24;
 const PLACE_Y: usize = 0x28;
 const ITEM: i64 = 0x1C;
 // The players' (player.h): treaties by other, and the game's players, its flags' gold and score
-// (unknown_340[10], unknown_36c) and unknown_514.
+// (unknown_340[10], gold_for_capture) and unknown_514.
 const PLAYER_SIZE: i64 = 0x20E4;
 const PLAYER_TREATIES: i64 = 0xF30;
 const PLAYER_BUILDING_COUNTS: i64 = 0x15DC;
