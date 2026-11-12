@@ -94,6 +94,23 @@ struct MenuUnitItem : View<MenuUnitItem, MenuUnitItemLayout> {
 	static constexpr uint32_t size = 0x0c;
 };
 
+// The menu's list of its units (menu_unit_items, MSVC 6's vector of
+// MenuUnitItem): its allocator, an empty class's byte, then its items'
+// first, their end and the end of its room.
+struct MenuUnitItemsLayout {
+	uint8_t allocator;                 // 0x00
+	uint32_t first;                    // 0x04, or null without room
+	uint32_t last;                     // 0x08
+	uint32_t end;                      // 0x0c
+};
+static_assert(offsetof(MenuUnitItemsLayout, first) == 0x04);
+static_assert(offsetof(MenuUnitItemsLayout, end) == 0x0c);
+
+struct MenuUnitItems : View<MenuUnitItems, MenuUnitItemsLayout> {
+	using View::View;
+	CIV3_FIELDS(allocator, first, last, end)
+};
+
 // The main screen, as far as its hand-written methods read it. Its offsets
 // past 0x4e00 are C3X's guides where its names are [guess].
 struct MainScreenLayout {
@@ -798,6 +815,14 @@ void menu_unit_item_construct(rc::Cpu& c, MenuUnitItem self, Unit u);
 uint32_t menu_unit_item_assign(rc::Cpu& c, MenuUnitItem self, MenuUnitItem from);
 uint8_t menu_units_before(rc::Cpu& c, uint32_t first, uint32_t second);
 uint8_t menu_unit_item_before(rc::Cpu& c, MenuUnitItem self, MenuUnitItem other);
+// The list's methods (civ3/ui/menu_unit_items.cpp): its constructor, which
+// makes room for 0x400 empty items (0x004e8760); its atexit destructor
+// (0x004e86f0); the erase of [from, to) (0x004edb80), which gives `from`;
+// and its resize to n items, new ones copies of `value` (0x004ed3b0).
+MenuUnitItems menu_unit_items_construct(rc::Cpu& c, MenuUnitItems self);
+uint32_t menu_unit_items_destroy(rc::Cpu& c);
+uint32_t menu_unit_items_erase(rc::Cpu& c, MenuUnitItems self, uint32_t from, uint32_t to);
+void menu_unit_items_resize(rc::Cpu& c, MenuUnitItems self, uint32_t n, MenuUnitItem value);
 
 } // namespace ui
 } // namespace civ3
@@ -924,3 +949,7 @@ CIV3_NATIVE(thiscall, civ3::ui::menu_unit_item_construct, menu_unit_item_constru
 CIV3_NATIVE(thiscall, civ3::ui::menu_unit_item_assign, menu_unit_item_assign);
 CIV3_NATIVE(cdecl, civ3::ui::menu_units_before, menu_units_before);
 CIV3_NATIVE(thiscall, civ3::ui::menu_unit_item_before, menu_unit_item_before);
+CIV3_NATIVE(thiscall, civ3::ui::menu_unit_items_construct, menu_unit_items_construct);
+CIV3_NATIVE(cdecl, civ3::ui::menu_unit_items_destroy, menu_unit_items_destroy);
+CIV3_NATIVE(thiscall, civ3::ui::menu_unit_items_erase, menu_unit_items_erase);
+CIV3_NATIVE(thiscall, civ3::ui::menu_unit_items_resize, menu_unit_items_resize);

@@ -96,6 +96,16 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the null test of its `this` that the cast to its DataIO base (0x5b8) compiles to: its callers pass the screen, never null: the static destroyer the global's address (0x0052e220), the deleting destructor (0x00533ea0, slot 0 of the screen's vtable, and the thunks 0x00535ac0 and 0x00535ad0 of its other bases' vtables) the object whose vtable the virtual call read",
     },
     Unreachable {
+        name: "menu_unit_items_construct",
+        blocks: &[0x004E87B2, 0x004E87D1, 0x004E87D9, 0x004E8808, 0x004E880A],
+        reason: "the resize of a list with room: the constructor clears the list's first (0x004e878a) just before it tests it (0x004e87ae), so its resize to 0x400 always starts from an empty list",
+    },
+    Unreachable {
+        name: "menu_unit_items_erase",
+        blocks: &[0x004EDB94, 0x004EDB9A, 0x004EDBC5],
+        reason: "the copy of the items after the erased ones: its callers erase to the list's last (main_screen_open_right_click_menu, 0x004e8ac0), or from the 0x400th item of a list with more (the constructor, 0x004e8814, of a list it has just made with 0x400: menu_unit_items_construct's own exception), so nothing follows",
+    },
+    Unreachable {
         name: "main_screen_ambient_sound",
         blocks: &[0x004D7EEB],
         reason: "the remainder of a negative number by 8: rand never gives one (its result is `state >> 16 & 0x7fff`, civ3/crt's rand)",

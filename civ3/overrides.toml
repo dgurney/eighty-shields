@@ -6042,15 +6042,17 @@ level = "native"
 
 [menu_unit_items_erase]
 address = 0x004edb80
-recompiled = true
-
-[menu_unit_items_out_of_range]
-address = 0x004edbe0
-recompiled = true
+args = ["ecx=menu-unit-items", "menu-unit-items-from", "menu-unit-items-last"]
+globals = { map = "map-world", multiplayer_state = "enum:7" }
+returns = "eax"
+level = "native"
 
 [menu_unit_items_resize]
 address = 0x004ed3b0
-recompiled = true
+args = ["ecx=menu-unit-items", "span:0,12", "menu-unit-item"]
+globals = { map = "map-world", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
 
 [menu_unit_item_construct]
 address = 0x004e7ae0
@@ -33292,11 +33294,17 @@ level = "readable"
 
 [menu_unit_items_construct]
 address = 0x004e8760
-recompiled = true
+args = ["ecx=menu-unit-items-new"]
+returns = "eax"
+heap = 0x8000
+level = "native"
 
 [menu_unit_items_destroy]
 address = 0x004e86f0
-recompiled = true
+args = []
+globals = { map = "map-world", multiplayer_state = "enum:7", menu_unit_items = "menu-unit-items-global" }
+returns = "eax"
+level = "native"
 
 [credits_initialize]
 address = 0x004f7470

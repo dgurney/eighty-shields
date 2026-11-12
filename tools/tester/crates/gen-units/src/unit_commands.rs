@@ -584,38 +584,28 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
         "command-y" => cx.ctx.get::<Target>().expect("a command-y needs a command-x before it").0 .1 & M32,
         "command-target" | "command-carried" => command_target(cx, base, edge)?,
         "menu-unit-item" => {
-            // An item of the right-click menu's units (main_screen.h's MenuUnitItem) as menu_unit_item_construct makes
-            // it: one of the world's units, now and then none (the menu's empty items), the containers it is in, one in
-            // another, whether one is an army, whether its type has ability 0xd, and whether it has no orders.
-            let q = cx.ctx.get::<Query>().expect("a command's world").clone();
-            let types = cx.ctx.get::<UnitRules>().expect("a command's world").types;
-            let mut units = vec![q.unit];
-            units.extend_from_slice(&q.stack);
-            units.extend_from_slice(&q.near);
-            let unit = if cx.rng.random() < 0.15 { 0 } else { cx.rng.choice(&units) };
-            let mut item = [0u8; 0xC];
-            item[0xA] = 1;
-            if unit != 0 {
-                let abilities = |st: &mut State, u: i64| {
-                    let t = read32(st, u + uq::UNIT_TYPE);
-                    read32(st, types + TYPE_SIZE * t + uq::TYPE_ABILITIES)
-                };
-                item[0x9] = (abilities(cx.st, unit) >> 0xD & 1) as u8;
-                item[0xA] = (read32(cx.st, unit + uq::UNIT_STATE) == 0) as u8;
-                let (mut depth, mut in_army, mut at) = (0u32, 0u8, unit);
-                while let Some(&(holder, _)) = q.ids.iter().find(|(_, id)| *id == read32(cx.st, at + uq::UNIT_CONTAINER)) {
-                    in_army |= (abilities(cx.st, holder) >> uq::ARMY & 1) as u8;
-                    depth += 1;
-                    at = holder;
-                }
-                item[..4].copy_from_slice(&(unit as u32).to_le_bytes());
-                item[4..8].copy_from_slice(&depth.to_le_bytes());
-                item[0x8] = in_army;
-            }
+            let item = menu_item(cx);
             let at = cx.lay.place(cx.rng, 0xC, 4)?;
             cx.st.write(at, &item);
             at
         }
+        "menu-unit-items" => menu_items(cx, None)?,
+        // The list its constructor makes, at its static's place, before the game's main (menu_unit_items_initialize,
+        // a C++ static initializer): its allocation then holds, or the game could not start.
+        "menu-unit-items-new" => {
+            cx.ctx.allocations_hold = true;
+            cx.places["menu_unit_items"]
+        }
+        // The global's: the list at its place, whose first dword (the allocator's byte and its padding) is 0.
+        "menu-unit-items-global" => {
+            let at = cx.places["menu_unit_items"];
+            menu_items(cx, Some(at))?;
+            0
+        }
+        // Where an erase starts: the items' first (the right-click menu's, 0x004e8ac0). The list's constructor's
+        // erase from its 0x400th item (0x004e880a) needs more than 0x400 of them, and the list it makes is empty.
+        "menu-unit-items-from" => cx.ctx.get::<MenuItems>().expect("a menu-unit-items before it").first,
+        "menu-unit-items-last" => cx.ctx.get::<MenuItems>().expect("a menu-unit-items before it").last,
         "command-actor" => {
             // The unit a command's helper carries it out for: the one main_screen_issue_command was given, or the selected
             // one, never none (0x004daa7a to 0x004daa88), mostly the world's own.
@@ -684,6 +674,76 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
 
 /// A teleport from a city (city_can_teleport): the unit's type lists some of the world's buildings as its
 /// telepads and has the teleport action, as a scenario's PRTO record gives them (unit_type_read), and the city
+
+/// An item of the right-click menu's units (main_screen.h's MenuUnitItem) as menu_unit_item_construct makes
+/// it: one of the world's units, now and then none (the menu's empty items), the containers it is in, one in
+/// another, whether one is an army, whether its type has ability 0xd, and whether it has no orders.
+fn menu_item(cx: &mut Cx) -> [u8; 0xC] {
+    let q = cx.ctx.get::<Query>().expect("a command's world").clone();
+    let types = cx.ctx.get::<UnitRules>().expect("a command's world").types;
+    let mut units = vec![q.unit];
+    units.extend_from_slice(&q.stack);
+    units.extend_from_slice(&q.near);
+    let unit = if cx.rng.random() < 0.15 { 0 } else { cx.rng.choice(&units) };
+    let mut item = [0u8; 0xC];
+    item[0xA] = 1;
+    if unit != 0 {
+        let abilities = |st: &mut State, u: i64| {
+            let t = read32(st, u + uq::UNIT_TYPE);
+            read32(st, types + TYPE_SIZE * t + uq::TYPE_ABILITIES)
+        };
+        item[0x9] = (abilities(cx.st, unit) >> 0xD & 1) as u8;
+        item[0xA] = (read32(cx.st, unit + uq::UNIT_STATE) == 0) as u8;
+        let (mut depth, mut in_army, mut at) = (0u32, 0u8, unit);
+        while let Some(&(holder, _)) = q.ids.iter().find(|(_, id)| *id == read32(cx.st, at + uq::UNIT_CONTAINER)) {
+            in_army |= (abilities(cx.st, holder) >> uq::ARMY & 1) as u8;
+            depth += 1;
+            at = holder;
+        }
+        item[..4].copy_from_slice(&(unit as u32).to_le_bytes());
+        item[4..8].copy_from_slice(&depth.to_le_bytes());
+        item[0x8] = in_army;
+    }
+    item
+}
+
+/// The items of a list of them (main_screen.h's MenuUnitItems), as the right-click menu's code leaves it: a
+/// few of them in room for some more, or no room at all, the allocator's byte 0. Its object goes at `at` (a
+/// static's) or a place of its own.
+fn menu_items(cx: &mut Cx, at: Option<i64>) -> Result<i64, GenError> {
+    // Its growth's allocation holds: the resize uses what operator new gives unchecked (0x004ed45a), so the
+    // game would crash on a failed one.
+    cx.ctx.allocations_hold = true;
+    let n = cx.rng.choice(&[0, 1, 2, 3, 5, 8]);
+    let spare = cx.rng.choice(&[0, 0, 1, 3]);
+    let (first, last, end) = if n == 0 && spare == 0 && cx.rng.random() < 0.5 {
+        (0, 0, 0)
+    } else {
+        let room = cx.lay.place(cx.rng, 0xC * (n + spare).max(1), 4)?;
+        for k in 0..n {
+            let item = menu_item(cx);
+            cx.st.write(room + 0xC * k, &item);
+        }
+        (room, room + 0xC * n, room + 0xC * (n + spare))
+    };
+    let at = match at {
+        Some(a) => a,
+        None => cx.lay.place(cx.rng, 0x10, 4)?,
+    };
+    cx.st.write(at, &[0, 0, 0, 0]);
+    cx.st.write32(at + 4, first);
+    cx.st.write32(at + 8, last);
+    cx.st.write32(at + 0xC, end);
+    cx.ctx.set(MenuItems { first, last });
+    Ok(at)
+}
+
+/// The items' first and end of the list a menu-unit-items made.
+struct MenuItems {
+    first: i64,
+    last: i64,
+}
+
 /// may have teleported a unit this turn (0x004c0ff0 counts it, the upkeep clears it at 0x004be999).
 pub fn city_telepads(cx: &mut Cx, city: i64) -> Result<(), GenError> {
     let q = cx.ctx.get::<Query>().expect("a command's world").clone();
@@ -764,6 +824,11 @@ pub fn module() -> Module {
             KindDecl::new("command-carried", 4),
             KindDecl::new("command-actor", 3),
             KindDecl::new("menu-unit-item", 1),
+            KindDecl::new("menu-unit-items", 1),
+            KindDecl::new("menu-unit-items-new", 1),
+            KindDecl::new("menu-unit-items-global", 1),
+            KindDecl::new("menu-unit-items-from", 1),
+            KindDecl::new("menu-unit-items-last", 1),
             KindDecl::new("command-city", 3),
             KindDecl::new("command-list", 3),
             KindDecl::new("command-list-int", 3),

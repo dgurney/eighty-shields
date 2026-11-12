@@ -36,9 +36,12 @@ const FNV: i64 = 0x811C9DC5;
 // into flavours, which neither the new building record nor the reader's
 // civilization on the stack sets (scenario_read_buildings); map_grow_region's
 // regions around a tile at the edge of a map that does not wrap are the words
-// an earlier call left (civ3/game/map_terrain.cpp).
+// an earlier call left (civ3/game/map_terrain.cpp); the menu unit items'
+// constructor copies a byte of its frame it never writes into the list's
+// allocator and its items' padding (stack-reads.toml's 0x004e8778), bytes
+// that nothing reads.
 const STALE_HEAP: [&str; 2] = ["compress_file", "scenario_read_buildings"];
-const STALE_STACK: [&str; 3] = ["scenario_read_civilizations", "map_grow_region", "unit_ai_captive_home"];
+const STALE_STACK: [&str; 4] = ["scenario_read_civilizations", "map_grow_region", "unit_ai_captive_home", "menu_unit_items_construct"];
 const STALE_STACK_SIZE: i64 = 0x4000;
 // Functions that add 1 to a tally of players[-1], before the players' array,
 // where a unit's or citizen's race is one no player plays (0x00539d60 gives
@@ -128,6 +131,9 @@ pub const COMMAND_WORLDS: &[&str] = &[
     "menu_unit_item_assign",
     "menu_units_before",
     "unit_is_military_leader",
+    "menu_unit_items_destroy",
+    "menu_unit_items_erase",
+    "menu_unit_items_resize",
 ];
 // The search path's folders as the game sets them at its start, where a state
 // leaves them unwritten: no scenario's folder, the expansion's folder, which is

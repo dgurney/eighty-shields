@@ -164,6 +164,34 @@ issue = 332
 code = [[0x00500ec0, 0x00500ef8], [0x005e4a80, 0x005e4a8d], [0x005e4a90, 0x005e4ab8]]
 unreachable = [0x00500ec0, 0x005e4a80, 0x005e4a90]
 
+# The menu unit items' vector code that only the vector's own methods called
+# before they were hand-written (civ3/ui/menu_unit_items.cpp), which inline
+# them: the destructor's erase and free (0x004e8700), the item count
+# (0x004ed5f0) and the checked index (0x004ed610) with its out_of_range
+# throw (0x004edbe0), the insert of copies (0x004ed880) and the resize's
+# copies and fills (0x004edcc0, 0x004edd00, 0x004eddf0, 0x004ede30). Their
+# callers were the destructor (0x004e86f0), the constructor (0x004e8760),
+# the resize (0x004ed3b0) and main_screen_open_right_click_menu (0x004e8850,
+# hand-written, which counts and indexes the items itself); no code or data
+# takes their addresses.
+[libraries.menu_unit_items_leftovers]
+title = "The menu unit items' vector internals"
+issue = 337
+code = [[0x004e8700, 0x004e8753], [0x004ed5f0, 0x004ed610], [0x004ed610, 0x004ed64d], [0x004ed880, 0x004edb7a], [0x004edbe0, 0x004edcb5], [0x004edcc0, 0x004edcfb], [0x004edd00, 0x004edd39], [0x004eddf0, 0x004ede26], [0x004ede30, 0x004ede6a]]
+unreachable = [0x004e8700, 0x004ed5f0, 0x004ed610, 0x004ed880, 0x004edbe0, 0x004edcc0, 0x004edd00, 0x004eddf0, 0x004ede30]
+
+# Two destructors of the main screen's members that only exception
+# unwinding funclets call: its turn timer's (0x004df350, from the funclets
+# 0x0065be9f and 0x0065bf7a) and a vector of word pairs' (0x004ed340, from
+# 0x0065bef3 and 0x0065bfce), of the screen's constructor (0x004df0d0) and
+# destructor (0x004df360). They run only while a throw unwinds, and guest
+# throws are fatal (docs/ARCHITECTURE.md, "Exceptions").
+[libraries.main_screen_unwind_destructs]
+title = "Main screen member destructors of unwinding only"
+issue = 337
+code = [[0x004df350, 0x004df358], [0x004ed340, 0x004ed379]]
+unreachable = [0x004df350, 0x004ed340]
+
 # The destructor of the diplomacy form's message list (message_list_vtable,
 # 0x0066c24c): its only callers are two exception unwinding funclets, of the
 # form's constructor (0x0065d928) and destructor (0x0065da48), which run

@@ -2,6 +2,7 @@
 // MenuUnitItem): an item made of a unit, its copy, and their order in the
 // menu.
 
+#include "civ3/crt/runtime.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/id_list.h"
 #include "civ3/game/unit.h"
@@ -136,6 +137,86 @@ uint8_t menu_unit_item_before(rc::Cpu& c, MenuUnitItem self, MenuUnitItem other)
 	return direct<menu_units_before>(c, self.unit().get(), other.unit().get());
 }
 
+namespace {
+
+// An item's fields copied: its padding (0xb) is nothing's.
+void copy_item(MenuUnitItem to, MenuUnitItem from) {
+	to.unit() = from.unit().get();
+	to.depth() = from.depth().get();
+	to.in_army() = from.in_army().get();
+	to.colored() = from.colored().get();
+	to.idle() = from.idle().get();
+}
+
+uint32_t item_count(MenuUnitItems v) { return v.first() ? (v.last() - v.first()) / MenuUnitItem::size : 0; }
+
+} // namespace
+
+MenuUnitItems menu_unit_items_construct(rc::Cpu& c, MenuUnitItems self) {
+	// Room for 0x400 items, as the original's insert of that many into the
+	// empty list makes, each of no unit.
+	constexpr uint32_t n = 0x400;
+	self.allocator() = 0;
+	self.first() = 0;
+	self.last() = 0;
+	self.end() = 0;
+	const uint32_t room = direct<crt::operator_new>(c, n * MenuUnitItem::size).addr;
+	for (uint32_t k = 0; k < n; ++k) {
+		const MenuUnitItem item(c, room + k * MenuUnitItem::size);
+		item.unit() = 0;
+		item.depth() = 0;
+		item.in_army() = 0;
+		item.colored() = 0;
+		item.idle() = 1;
+	}
+	// The old room freed, which an empty list has none of.
+	direct<crt::operator_delete>(c, gaddr<void>(self.first().get()));
+	self.first() = room;
+	self.last() = room + n * MenuUnitItem::size;
+	self.end() = self.last().get();
+	return self;
+}
+
+uint32_t menu_unit_items_destroy(rc::Cpu& c) {
+	const MenuUnitItems self(c, globals::menu_unit_items);
+	direct<crt::operator_delete>(c, gaddr<void>(self.first().get()));
+	self.first() = 0;
+	self.last() = 0;
+	self.end() = 0;
+	return 0;
+}
+
+uint32_t menu_unit_items_erase(rc::Cpu& c, MenuUnitItems self, uint32_t from, uint32_t to) {
+	uint32_t at = from;
+	for (uint32_t k = to; k != self.last(); k += MenuUnitItem::size, at += MenuUnitItem::size)
+		copy_item(MenuUnitItem(c, at), MenuUnitItem(c, k));
+	self.last() = at;
+	return from;
+}
+
+void menu_unit_items_resize(rc::Cpu& c, MenuUnitItems self, uint32_t n, MenuUnitItem value) {
+	const uint32_t size = item_count(self);
+	if (n <= size) {
+		if (self.first() && n < size) self.last() = self.first() + n * MenuUnitItem::size;
+		return;
+	}
+	const uint32_t more = n - size;
+	uint32_t at = self.last();
+	if ((self.end() - self.last()) / MenuUnitItem::size < more) {
+		// Grown to its size plus the larger of its size and the items added.
+		const uint32_t grown = size + (self.first() && size > more ? size : more);
+		const uint32_t room = direct<crt::operator_new>(c, static_cast<int32_t>(grown) < 0 ? 0 : grown * MenuUnitItem::size).addr;
+		at = room;
+		for (uint32_t k = self.first(); k != self.last(); k += MenuUnitItem::size, at += MenuUnitItem::size)
+			copy_item(MenuUnitItem(c, at), MenuUnitItem(c, k));
+		direct<crt::operator_delete>(c, gaddr<void>(self.first().get()));
+		self.first() = room;
+		self.end() = room + grown * MenuUnitItem::size;
+	}
+	for (uint32_t k = 0; k < more; ++k, at += MenuUnitItem::size) copy_item(MenuUnitItem(c, at), value);
+	self.last() = at;
+}
+
 } // namespace civ3::ui
 
 CIV3_ADAPTER(unit_is_military_leader, civ3::ui::unit_is_military_leader);
@@ -143,3 +224,7 @@ CIV3_ADAPTER(menu_unit_item_construct, civ3::ui::menu_unit_item_construct);
 CIV3_ADAPTER(menu_unit_item_assign, civ3::ui::menu_unit_item_assign);
 CIV3_ADAPTER(menu_units_before, civ3::ui::menu_units_before);
 CIV3_ADAPTER(menu_unit_item_before, civ3::ui::menu_unit_item_before);
+CIV3_ADAPTER(menu_unit_items_construct, civ3::ui::menu_unit_items_construct);
+CIV3_ADAPTER(menu_unit_items_destroy, civ3::ui::menu_unit_items_destroy);
+CIV3_ADAPTER(menu_unit_items_erase, civ3::ui::menu_unit_items_erase);
+CIV3_ADAPTER(menu_unit_items_resize, civ3::ui::menu_unit_items_resize);
