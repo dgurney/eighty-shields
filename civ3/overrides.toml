@@ -6923,9 +6923,11 @@ args = ["ecx=move-owner", "move-x", "move-y"]
 globals = { map = "map-world" }
 level = "native"
 
+# A tech or a prerequisite of one, -1 for none, from the depth 1 that the
+# hut passes (civ3/game/unit_finds.cpp) and one more each step down.
 [player_tech_depth]
 address = 0x00561620
-args = ["ecx=move-owner", "one-of:-1,0,1,3,7,8", "one-of:0,1,5"]
+args = ["ecx=move-owner", "one-of:-1,0,1,3,6", "one-of:1,2"]
 globals = { map = "map-world" }
 level = "native"
 
@@ -7260,12 +7262,14 @@ args = ["ecx=query-unit", "query-x", "query-y"]
 globals = { map = "map-world" }
 level = "native"
 
+# Both its callers pass 0 (unit_disembark_passengers, unit_disembark).
 [unit_can_attack_ashore]
 address = 0x005cd860
-args = ["ecx=query-unit", "bool"]
+args = ["ecx=query-unit", "only-of:0"]
 globals = { map = "map-world" }
 returns = "al"
 level = "native"
+states = 512
 
 [unit_terrain_impassable]
 address = 0x005cd960
@@ -7469,9 +7473,10 @@ recompiled = true
 address = 0x0046be30
 recompiled = true
 
+# Its one caller, unit_despawn, loses one unit (civ3/game/unit_life.cpp).
 [player_unit_type_lost]
 address = 0x0055a020
-args = ["ecx=move-owner", "move-unit-type", "one-of:1,2"]
+args = ["ecx=move-owner", "move-unit-type", "only-of:1"]
 globals = { map = "map-world" }
 returns = "none"
 level = "native"

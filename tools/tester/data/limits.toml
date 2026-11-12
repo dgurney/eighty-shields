@@ -4101,3 +4101,35 @@ why = "a building: a lot's (0 to 78), or aerial_view_building_of's of a constant
 lo = 0
 hi = 2147483647
 why = "the building of the claimed art, which the loaders pass as aerial_view_building_of gives it (0x0040c88e's key search, the claims after 0x00407000, civ3/ui/aerial_view_art.cpp's claim(building_of(art), art)): an art slot (0 to 0x9d), the first building of the art's key, below the BLDG count, which the BLDG reader takes from the file unbounded (scenario|building_count), or the art + 0x4f where none has it"
+
+# A unit's escorters (civ3/game/unit_escorters.cpp).
+["unit_add_escorter:s0"]
+lo = -1
+hi = 2147483647
+why = "a unit's id, its slot in the unit list (id_list.h), the first unit's 0: unit_set_escortee passes the escorter's own id (0x005b3012), unit_read a record's old_escorter (civ3/game/unit.cpp), -1 for none, which it refuses (0x005b2cda)"
+
+["unit_escorters_add:s0"]
+lo = 0
+hi = 2147483647
+why = "a unit's id, its slot in the unit list (id_list.h), the first unit's 0: unit_add_escorter's only call (0x005b2eb9) passes the id it was given, which it has refused where it is -1 (0x005b2cda)"
+
+["units[]|escorters.count"]
+lo = 0
+hi = 2147483647
+why = "the escorters' vector's size, which unit_escorters_read sizes to the IDLS record's count of a saved game unchecked (0x005b2474, its resize at 0x005b249a): a reset gives 10 (0x005b23a6), and a negative count would make the vector's insert grow it past memory"
+
+# What a unit's queries are given (civ3/game/unit_moves.cpp, unit_queries.cpp).
+["unit_terrain_impassable:s0"]
+lo = 0
+hi = 13
+why = "a TERR record's index, the tile's terrain type that its callers pass (unit_disembark_passengers, unit_disembark: the tile's slot 0xc8), which set_terrain keeps to the 14 records (ignore_movement_cost's 14 bytes, biq/unit_type.h), desert 0 among them"
+
+["unit_owner_on_military_map_of:s0"]
+lo = 0
+hi = 31
+why = "a player who looks, 0 to 31: the screen player (main_screen.cpp, city_founding.cpp, unit_move.cpp) or the path search's player (0x0052c670, edi), which nothing keeps above the barbarians' 0"
+
+["unit_delete:s0"]
+lo = 0
+hi = 1
+why = "the scalar deleting destructor's flag, bit 0 to free it: nothing calls it directly; it is the unit vtable's slot 0 (0x0066dcf0) and, through 0x0056bd00, the unit item vtable's (0x0066dce8), which the game's calls through objects' and list items' slot 0 reach with a flag their callers give, so its calls cannot be told apart to bound it below 1"

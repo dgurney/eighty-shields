@@ -47,7 +47,8 @@ fn escorters(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
     };
     let mut data = vec![0u8; SIZE];
     data[..4].copy_from_slice(&(game_place(VTABLE) as u32).to_le_bytes());
-    let fourcc = if cx.rng.random() < 0.9 { IDLS_FOURCC } else { cx.rng.getrandbits(32) };
+    // The constructor's FOURCC, "IDLS" (unit_base_construct), which nothing changes.
+    let fourcc = IDLS_FOURCC;
     data[FOURCC..FOURCC + 4].copy_from_slice(&(fourcc as u32).to_le_bytes());
     data[UNKNOWN_1C] = 1;
     data[ALLOCATOR] = cx.rng.randrange_to(256) as u8;
