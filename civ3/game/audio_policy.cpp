@@ -558,7 +558,7 @@ void preference_slider(rc::Cpu& c, const civ3::ScrollBar& slider, const civ3::Au
                        int32_t x, int32_t y, uint32_t id) {
 	civ3::call_method(c, civ3_scroll_bar_create, slider.addr,
 		{static_cast<uint32_t>(x), static_cast<uint32_t>(y), 0x196, 0x14, prefs.addr, id, 0});
-	slider.colors()[1] = g::unknown_00b617b0;
+	slider.colors()[1] = g::slider_track_sprite;
 	civ3::call_method(c, civ3_scroll_bar_set_range, slider.addr, {0, 127});
 }
 }

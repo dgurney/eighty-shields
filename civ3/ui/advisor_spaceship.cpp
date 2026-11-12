@@ -254,7 +254,7 @@ void spaceship_screen_draw(rc::Cpu& c, Form self) {
 	} else {
 		set_style(c, surface, either(c, 0x80004479, 0x80002239));
 		sprite = f + Ship::launch_sprites + (spot() == launch_spot ? 0x2c : 0);
-		draw_at(c, surface, globals::spaceship_panel_sprite, left + 0x3b8, top + 0x2ce);
+		draw_at(c, surface, globals::exit_box_sprite, left + 0x3b8, top + 0x2ce);
 		draw_at(c, surface, globals::close_button_sprites + (spot() == close_spot ? 0x2c : 0), left + 0x3d5, top + 0x2dd);
 	}
 	draw_at(c, surface, sprite, left + 0x30f, top + 0x1d5);

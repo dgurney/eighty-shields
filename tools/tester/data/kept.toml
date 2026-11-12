@@ -165,6 +165,7 @@ animation_info_frame_count = { frame = [], registers = [] }
 animation_set_target = { frame = [], registers = [] }
 animator_end_messages = { frame = [], registers = [] }
 animator_init = { frame = [], registers = [] }
+animator_load_cursor = { frame = [], registers = [] }
 animator_reset = { frame = [], registers = [] }
 animator_update = { frame = [], registers = [] }
 append_newline = { frame = [], registers = [] }
@@ -898,6 +899,7 @@ control_set_state = { frame = [], registers = [] }
 control_static_init = { frame = [], registers = [] }
 control_style_backgrounds_destroy = { frame = [], registers = [] }
 control_style_backgrounds_initialize = { frame = [], registers = [] }
+controls_load_art = { frame = [], registers = [] }
 count_units_at = { frame = [], registers = [] }
 count_units_at_unit = { frame = [], registers = [] }
 cpu_info = { frame = [], registers = [] }
@@ -954,6 +956,7 @@ cursor_refresh = { frame = [], registers = [] }
 cursor_sprites_destroy = { frame = [], registers = [] }
 cursor_sprites_initialize = { frame = [], registers = [] }
 cursor_update = { frame = [], registers = [] }
+cursors_load_art = { frame = [], registers = [] }
 dataio_construct = { frame = [], registers = [] }
 dataio_delete = { frame = [], registers = [] }
 dataio_destruct = { frame = [], registers = [] }
@@ -1268,6 +1271,8 @@ espionage_start_tech_theft = { frame = [], registers = [] }
 espionage_steal_plans = { frame = [], registers = [] }
 espionage_steal_tech = { frame = [], registers = [] }
 espionage_steal_world_map = { frame = [], registers = [] }
+exit_box_sprite_destroy = { frame = [], registers = [] }
+exit_box_sprite_initialize = { frame = [], registers = [] }
 exit_x_sprites_destroy = { frame = [], registers = [] }
 exit_x_sprites_initialize = { frame = [], registers = [] }
 explode = { frame = [], registers = [] }
@@ -2092,6 +2097,7 @@ palace_construct = { frame = [], registers = [] }
 palace_stage = { frame = [], registers = [] }
 palace_view_init = { frame = [], registers = [] }
 palace_view_initialize = { frame = [], registers = [] }
+palaces_destroy = { frame = [], registers = [] }
 palaces_initialize = { frame = [], registers = [] }
 palette_assign = { frame = [], registers = [] }
 palette_construct = { frame = [], registers = [] }
@@ -2524,10 +2530,12 @@ popup_form_set_text = { frame = [], registers = [] }
 popup_hit_test = { frame = [], registers = [] }
 popup_initialize = { frame = [], registers = [] }
 popup_list_destruct = { frame = [], registers = [] }
+popup_load_art = { frame = [], registers = [] }
 popup_movable1 = { frame = [], registers = [] }
 popup_movable2 = { frame = [], registers = [] }
 popup_new = { frame = [], registers = [] }
 popup_none_shown = { frame = [], registers = [] }
+popup_paint_background = { frame = [], registers = [] }
 popup_picture_set = { frame = [], registers = [] }
 popup_prepare = { frame = [], registers = [] }
 popup_read_script = { frame = [], registers = [] }
@@ -3035,8 +3043,6 @@ sound_wave_static_destroy = { frame = [], registers = [] }
 sound_wave_static_initialize = { frame = [], registers = [] }
 sound_wave_unload = { frame = [], registers = [] }
 spaceship_colors_initialize = { frame = [], registers = [] }
-spaceship_panel_sprite_destroy = { frame = [], registers = [] }
-spaceship_panel_sprite_initialize = { frame = [], registers = [] }
 spaceship_ready_colors_initialize = { frame = [], registers = [] }
 spaceship_screen_animate = { frame = [], registers = [] }
 spaceship_screen_button = { frame = [], registers = [] }
@@ -3113,6 +3119,7 @@ string_trim_end = { frame = [], registers = [] }
 string_trim_start = { frame = [], registers = [] }
 strncpy = { frame = [], registers = [] }
 summary_open_culture_advisor = { frame = [], registers = [] }
+summary_open_foreign_advisor = { frame = [], registers = [] }
 surface_add_dropdown_spot = { frame = [], registers = [] }
 surface_append_text_flow = { frame = [], registers = [] }
 surface_append_text_measure = { frame = [], registers = [] }

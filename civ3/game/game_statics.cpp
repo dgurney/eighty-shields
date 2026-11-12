@@ -248,6 +248,13 @@ CIV3_CDECL(palaces_initialize) {
 	return at_exit(c, entries::palaces_destroy);
 }
 
+// That destructor, which exit calls: the 32 palaces' DataIO parts.
+CIV3_CDECL(palaces_destroy) {
+	civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, civ3::gaddr<void>(globals::palaces), 0xb0, 32,
+	                                                       entries::dataio_only_destruct);
+	return c.eax;
+}
+
 // The destructor of the classes whose own destructor is DataIO's alone (the
 // palaces' and others' that the linker folded into one).
 CIV3_THISCALL(dataio_only_destruct, 0) { return civ3::call_method(c, civ3_dataio_destruct, c.ecx); }

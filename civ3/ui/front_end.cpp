@@ -19,6 +19,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/tutorial.h"
 #include "civ3/override.h"
+#include "civ3/ui/control_art.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/leader_art.h"
@@ -46,7 +47,6 @@ CIV3_HAND_WRITTEN(text_field_set_limit);
 CIV3_RECOMPILED(_ultoa);
 CIV3_RECOMPILED(sprite_from_surface);
 CIV3_RECOMPILED(sprite_construct);
-CIV3_RECOMPILED(popup_load_art);
 CIV3_RECOMPILED(combo_set_topbar);
 CIV3_RECOMPILED(combo_set_buttons);
 CIV3_HAND_WRITTEN(game_setup_is_playable);
@@ -639,7 +639,7 @@ void title_load_art(rc::Cpu& c) {
 			rc::wr32(c.mem, globals::check_box_images + 4 * k, globals::check_box_sprites + Sprite::size * k);
 		release();
 	}
-	call_at(c, depth, civ3_popup_load_art);
+	direct_at<popup_load_art>(c, depth);
 	// The combo boxes' top bar and buttons, three sprites each made on the
 	// heap (a sprite's constructor is sprite_construct's) and handed
 	// over (a failed read ends it all).

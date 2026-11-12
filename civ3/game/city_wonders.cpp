@@ -79,7 +79,7 @@ constexpr uint32_t travelers_reports = 0x4000000;
 // its message log, at 0x5450 (globals::main_gui).
 constexpr uint32_t main_screen_popup = 0x1668c, main_screen_log = 0x5450;
 // The culture advisor's index among the advisors [likely].
-constexpr uint32_t culture_advisor = 4;
+constexpr uint32_t foreign_advisor = 3, culture_advisor = 4;
 // The civilization's traits (its vtable's slot 0 asks of each) and the
 // great wonders' characteristic each needs.
 constexpr uint32_t trait_count = 8;
@@ -97,6 +97,13 @@ civ3::biq::Building building(const Cpu& c, int32_t b) {
 // unless the summary was closed [likely].
 CIV3_CDECL(summary_open_culture_advisor) {
 	if (!A(0)) civ3::call_method(c, civ3_advisors_open, civ3::globals::advisors, {culture_advisor});
+	return c.eax;
+}
+
+// The same of a civilization destroyed (main_screen_civ_destroyed's): the
+// foreign advisor.
+CIV3_CDECL(summary_open_foreign_advisor) {
+	if (!A(0)) civ3::call_method(c, civ3_advisors_open, civ3::globals::advisors, {foreign_advisor});
 	return c.eax;
 }
 

@@ -175,6 +175,20 @@ issue = 332
 code = [[0x0051c820, 0x0051c858]]
 unreachable = [0x0051c820]
 
+# Two destructors of unwinding only: 0x004ede70, which sets a local's two
+# words to -1, whose only caller is the exception unwinding funclet
+# 0x0065c640 of main_screen_redraw_tile (0x004ed0c0); and 0x004ee550, the
+# destructor of the main screen's member at +0x4d70 (its vtable 0x0066b548
+# and a 0), whose only callers are the funclets 0x0065be91 and 0x0065bf6c of
+# main_screen_construct (0x004df0d0) and of 0x004df360. No code or data takes
+# either's address. The funclets run only while a throw unwinds, and guest
+# throws are fatal (docs/ARCHITECTURE.md, "Exceptions").
+[libraries.main_screen_unwind_destructs]
+title = "Main screen destructors of unwinding only"
+issue = 339
+code = [[0x004ede70, 0x004ede7c], [0x004ee550, 0x004ee55e]]
+unreachable = [0x004ede70, 0x004ee550]
+
 # The destructor of a radio list as a form's member (0x00523dc0): its only
 # callers are four exception unwinding funclets (0x0065e148 and 0x0065e178,
 # of the era splash's choices at +0x694; 0x006620b0 and 0x00662140, of a

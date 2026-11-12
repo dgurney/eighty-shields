@@ -23,6 +23,11 @@
 //!   the load reads: the scenario's buildings, their Civilopedia keys, and Text\PediaIcons.txt in the
 //!   stdio world, with an entry of each kind for some keys, the others missing.
 //! - art-improvements: the buildings' art the last load made, or none yet.
+//! - popup-style-backgrounds: the controls' three styles' background surfaces, as surface_init makes them.
+//! - popup-made-surface: a frame's centre surface, as surface_init makes it.
+//! - popup-style-pieces: the styles' frames' first pieces, whose jgl sprites give their palette.
+//! - popup-title-surface, popup-title-window: a form's surface and window as its paint passes them to the
+//!   popups' background hook (popup_paint_background).
 //! - main-gui-art: the main screen's interface, with the paths of its pictures as art-loaded's, and
 //!   Text\labels.txt in the stdio world, with each of its two sections or none.
 
@@ -31,6 +36,7 @@ use civ3_gen::state::Sparse;
 use civ3_gen_checks::real_biq;
 use civ3_gen_core::registry::{KindDecl, Module};
 use civ3_gen_engine::common::{self, *};
+use civ3_gen_engine::{drawing, engine_fonts};
 use civ3_gen_files::hall_of_fame::free_stream;
 use civ3_gen_files::saves::set_file;
 use civ3_gen_stubs::consts::ART_SIZE;
@@ -63,6 +69,19 @@ const NAMES: &[(&str, &[u8])] = &[
     ("str_foreign_tabs", b"art\\Advisors\\foreignTAB.pcx"),
     ("str_more_civs_button", b"art\\Advisors\\MoreCivs_but.pcx"),
     ("str_movement_leds", b"art\\interface\\MovementLED.pcx"),
+    // The controls', popups' and cursors' (civ3/ui/control_art.cpp).
+    ("str_old_interface", b"Art\\oldinterface.pcx"),
+    ("str_popup_borders", b"Art\\popupborders.pcx"),
+    ("str_progress_bar", b"art\\ProgressBar.pcx"),
+    ("str_air_and_harbour", b"art\\cities\\airAndHarb.pcx"),
+    ("str_barracks_icon", b"art\\cities\\barracks.pcx"),
+    ("str_exit_x", b"art\\city view\\city interface\\ExitX.pcx"),
+    ("str_pulldown_arrows", b"Art\\pulldownArrows.pcx"),
+    ("str_scroll", b"Art\\Scroll.PCX"),
+    ("str_buttons_final", b"art\\buttonsFINAL.pcx"),
+    ("str_exit_box_background", b"art\\exitBox-background.pcx"),
+    ("str_exit_box_states", b"art\\exitBox-backgroundStates.pcx"),
+    ("str_cursor_pcx", b"Art\\CURSOR.PCX"),
     // What city_icons_file points to.
     ("city-icons", b"art\\Cities\\city icons.pcx"),
     // The last culture group's, which each load of the cities leaves (civ3/ui/interface_art.cpp,
@@ -344,6 +363,9 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
     match k.base {
         "art-loaded" => {
             picture(cx)?;
+            if cx.ctx.function == "cursors_load_art" {
+                cursor_picture(cx)?;
+            }
             let what = k.text.split_once(':').map_or("", |p| p.1);
             let name = NAMES.iter().find(|n| n.0 == what).unwrap_or_else(|| panic!("art-loaded: no picture {what}")).1;
             let last_only = matches!(what, "city-art" | "city-walls");
@@ -402,14 +424,98 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
         "art-pedia-icons" => int(improvements(cx)?),
         "art-improvements" => int(old_improvements(cx, edge)?),
         "main-gui-art" => int(main_gui(cx, edge)?),
+        "popup-title-surface" => {
+            // A form's surface as its paint passes it to the hook: one of drawing's, whose jgl surface
+            // also gives its bounds (0xd0) and resets its clip (0xc4).
+            let at = drawing::value_int(cx, "drawing-surface-live", None)?;
+            let jgl = word(cx, at + 4);
+            drawing::world(cx)?;
+            write_table(cx, jgl, &drawing::surface_slots_with(&[(0xC4, "thiscall0"), (0xD0, "drawing_get_clip")]))?;
+            int(at)
+        }
+        "popup-title-window" => {
+            // The window whose title it draws: its title's font and colours, its indent and its flags'
+            // left (0x10000) and right (0x40000) alignment, as window_create and the popups set them.
+            let at = place(cx, 0x274)?;
+            let font = engine_fonts::font_live(cx)?;
+            cx.st.write32(at + 0x164, font);
+            let colour = 0x8000_0000 | cx.rng.randrange_to(0x8000);
+            cx.st.write(at + 0x170, &words(&[colour, -1, 2, 2]));
+            let indent = cx.rng.choice(&[0, 4, 8]);
+            cx.st.write32(at + 0x198, indent);
+            let flags = cx.rng.choice(&[0, 0x10000, 0x40000, 0x50000, 0x4]);
+            cx.st.write32(at + 0x9C, flags);
+            int(at)
+        }
+        "popup-style-backgrounds" => Ok(Val::Bytes(whole(&style_backgrounds(cx)?))),
+        "popup-made-surface" => {
+            // A frame's centre (popup_border_centre_surface, progress_frame_background) as surface_init
+            // makes it before the centre is copied in: one of drawing's surfaces.
+            let at = drawing::value_int(cx, "drawing-surface-live", None)?;
+            Ok(Val::Bytes(whole(&read(cx, at, 0x2B8))))
+        }
+        "popup-style-pieces" => {
+            // The frames' first pieces, whose jgl sprites (as sprite_from_surface made them) give the
+            // palette that the styles' backgrounds take.
+            let mut bytes = Vec::new();
+            for _ in 0..3 {
+                let mut sprite = vec![0u8; 0x2C];
+                let vtable = table(cx, &[(0x14, "sprite_palette")])?;
+                let jgl_sprite = place_bytes(cx, &d(vtable))?;
+                sprite[4..8].copy_from_slice(&d(jgl_sprite));
+                bytes.extend_from_slice(&sprite);
+            }
+            Ok(Val::Bytes(whole(&bytes)))
+        }
         b => panic!("interface_art: no kind {b}"),
     }
+}
+
+/// Art\CURSOR.PCX as pcx_read's stub gives it to cursors_load_art: a small picture of 8 bits a pixel
+/// (a scenario's own, of drawing's 8 by 8), whose pixels mark the first cursor's hot spot with 0xfb
+/// here and there; the marks of the others lie beyond it, where surface_get_pixel gives 0.
+fn cursor_picture(cx: &mut Cx) -> R<()> {
+    let at = drawing::value_int(cx, "drawing-surface-pixels", Some(2))?;
+    let jgl = word(cx, at + 4);
+    let format = word(cx, jgl + 0x18);
+    cx.st.write32(format, 8);
+    let pixels = word(cx, jgl + 0x20);
+    let marks: Vec<u8> = (0..0x100).map(|_| if cx.rng.random() < 0.2 { 0xFB } else { cx.rng.randrange_to(0xFB) as u8 }).collect();
+    cx.st.write(pixels, &marks);
+    cx.st.write(HOF_IMAGE, &d(jgl));
+    Ok(())
+}
+
+/// The controls' three styles' backgrounds (control_style_backgrounds), as surface_init makes each of
+/// them before popup_load_art draws its picture on it: one of drawing's surfaces of 8 bits a pixel, its first
+/// pixel the transparent 0xff or another, which decides whether the style keeps it.
+fn style_backgrounds(cx: &mut Cx) -> R<Vec<u8>> {
+    // The picture that pcx_read's stub gives, a whole jgl surface, whose pieces the frames' centres are
+    // copied from (surface_copy_area's blit, slot 0x40), of a size from ART_SIZE.
+    drawing::world(cx)?;
+    let image = table(cx, &drawing::surface_slots_with(&[(0xD8, "art_size"), (0xDC, "art_size")]))?;
+    let mut bytes = d(image).to_vec();
+    bytes.resize(0x40, 0);
+    let at = place_bytes(cx, &bytes)?;
+    cx.st.write(HOF_IMAGE, &d(at));
+    let mut out = Vec::new();
+    for _ in 0..3 {
+        let at = drawing::value_int(cx, "drawing-surface-pixels", Some(2))?;
+        let jgl = word(cx, at + 4);
+        let format = word(cx, jgl + 0x18);
+        cx.st.write32(format, 8);
+        let first = if cx.rng.random() < 0.5 { 0xFF } else { cx.rng.randrange_to(0xFF) as u8 };
+        let pixels = word(cx, jgl + 0x20);
+        cx.st.write(pixels, &[first]);
+        out.extend_from_slice(&read(cx, at, 0x2B8));
+    }
+    Ok(out)
 }
 
 pub fn module() -> Module {
     let names: &[&'static str] = &["art_size", "thiscall0", "thiscall1"];
     let kinds = vec![
-        kind("art-loaded", 3, names).param(),
+        kind("art-loaded", 3, &common::distinct(&[names, drawing::GUEST_NAMES].concat())).param(),
         KindDecl::new("art-shade-tables", 2),
         kind("art-map-renderer", 1, names),
         kind("art-unit-icons", 2, names),
@@ -424,6 +530,11 @@ pub fn module() -> Module {
         KindDecl::new("art-pedia-icons", 1).files().wide(),
         KindDecl::new("art-improvements", 2),
         kind("main-gui-art", 3, names).files().wide(),
+        kind("popup-style-backgrounds", 1, &common::distinct(&[names, drawing::GUEST_NAMES].concat())),
+        kind("popup-style-pieces", 1, &["sprite_palette"]),
+        kind("popup-made-surface", 1, &common::distinct(&[names, drawing::GUEST_NAMES].concat())),
+        kind("popup-title-surface", 1, &common::distinct(&[names, drawing::GUEST_NAMES].concat())),
+        kind("popup-title-window", 1, &common::distinct(&[names, &engine_fonts::guests()].concat())),
     ];
     common::module("interface_art", kinds, |cx, k: &Kind, edge| {
         hold_allocations(cx);

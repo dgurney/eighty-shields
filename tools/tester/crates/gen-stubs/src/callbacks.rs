@@ -72,6 +72,9 @@ fn callbacks_0(t: &mut Tables) {
     t.callback("jgl_set_mode4", g(4, rl(&["ret 16"])).this());
     t.callback("surface_color_key", g(0, rl(&["ret"])).this());
     t.callback("surface_width", g(0, rl(&["ret"])).this());
+    // A jgl sprite's palette (jgl_sprite::palette, 0x14), which popup_load_art hands to a surface's
+    // set_palette.
+    t.callback("sprite_palette", g(0, rl(&["ret"])).this());
     t.callback("surface_height", g(0, rl(&["ret"])).this());
     // The advisor an advisor's screen names (its slot 0x170, advisors.h).
     t.callback("advisor_kind", g(0, rl(&["ret"])).this());

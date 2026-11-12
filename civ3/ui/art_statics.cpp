@@ -77,8 +77,8 @@ CIV3_CDECL(control_style_backgrounds_initialize) { return surfaces(c, globals::c
 CIV3_CDECL(control_style_backgrounds_destroy) { return surfaces_destroy(c, globals::control_style_backgrounds, 3); }
 CIV3_CDECL(foreign_deals_sprite_initialize) { return sprite(c, globals::foreign_deals_sprite, entries::foreign_deals_sprite_destroy); }
 CIV3_CDECL(foreign_deals_sprite_destroy) { return sprite_destroy(c, globals::foreign_deals_sprite); }
-CIV3_CDECL(spaceship_panel_sprite_initialize) { return sprite(c, globals::spaceship_panel_sprite, entries::spaceship_panel_sprite_destroy); }
-CIV3_CDECL(spaceship_panel_sprite_destroy) { return sprite_destroy(c, globals::spaceship_panel_sprite); }
+CIV3_CDECL(exit_box_sprite_initialize) { return sprite(c, globals::exit_box_sprite, entries::exit_box_sprite_destroy); }
+CIV3_CDECL(exit_box_sprite_destroy) { return sprite_destroy(c, globals::exit_box_sprite); }
 CIV3_CDECL(harbour_icon_initialize) { return sprite(c, globals::harbour_icon, entries::harbour_icon_destroy); }
 CIV3_CDECL(harbour_icon_destroy) { return sprite_destroy(c, globals::harbour_icon); }
 CIV3_CDECL(airport_icon_initialize) { return sprite(c, globals::airport_icon, entries::airport_icon_destroy); }
@@ -125,8 +125,8 @@ CIV3_CDECL(progress_border_top_right_initialize) { return sprite(c, globals::pro
 CIV3_CDECL(progress_border_top_right_destroy) { return sprite_destroy(c, globals::progress_border_top_right); }
 CIV3_CDECL(scroll_track_sprite_initialize) { return sprite(c, globals::scroll_track_sprite, entries::scroll_track_sprite_destroy); }
 CIV3_CDECL(scroll_track_sprite_destroy) { return sprite_destroy(c, globals::scroll_track_sprite); }
-CIV3_CDECL(slider_track_sprite_initialize) { return sprite(c, globals::unknown_00b617b0, entries::slider_track_sprite_destroy); }
-CIV3_CDECL(slider_track_sprite_destroy) { return sprite_destroy(c, globals::unknown_00b617b0); }
+CIV3_CDECL(slider_track_sprite_initialize) { return sprite(c, globals::slider_track_sprite, entries::slider_track_sprite_destroy); }
+CIV3_CDECL(slider_track_sprite_destroy) { return sprite_destroy(c, globals::slider_track_sprite); }
 CIV3_CDECL(small_scroll_track_sprite_initialize) { return sprite(c, globals::small_scroll_track_sprite, entries::small_scroll_track_sprite_destroy); }
 CIV3_CDECL(small_scroll_track_sprite_destroy) { return sprite_destroy(c, globals::small_scroll_track_sprite); }
 CIV3_CDECL(list_bar_sprite_initialize) { return sprite(c, globals::list_bar_sprite, entries::list_bar_sprite_destroy); }

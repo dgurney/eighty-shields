@@ -231,7 +231,7 @@ void civilopedia_show(rc::Cpu& c, Civilopedia self) {
 	method_at(c, depth, civ3_scroll_bar_create, row_bar, {0x1b, 0x228, 0x14, 0x96, f, 0, 0});
 	virtual_at(c, depth, row_bar, 8);
 	method_at(c, depth, civ3_scroll_bar_create, column_bar, {0x94, 0x208, 0x12c, 0x14, f, 1, 0});
-	rc::wr32(c.mem, column_bar + 0x5dc, globals::unknown_00b617b0);
+	rc::wr32(c.mem, column_bar + 0x5dc, globals::slider_track_sprite);
 	virtual_at(c, depth, column_bar, 8);
 	method_at(c, depth, civ3_window_open, f, {0});
 	call_at(c, depth, civ3_play_sound_effect, {0x15});
