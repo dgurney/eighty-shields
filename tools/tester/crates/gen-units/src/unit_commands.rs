@@ -625,6 +625,11 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
             if e == 0 && TELEPORT_TESTS.contains(&cx.ctx.function.as_str()) {
                 e = 1;
             }
+            // A disorder's report is of a city in disorder, which its callers find (0x004bdff0's walk of the
+            // player's cities, the right-click menu's city of a tile).
+            if e == 0 && cx.ctx.function == "main_screen_disorder_report" {
+                e = 1;
+            }
             let cities = &cx.ctx.get::<CityQuery>().expect("a command's world").cities;
             let city = cx.ctx.get::<Command>().expect("a command-city needs a command-unit before it").city;
             let any = cx.rng.choice(cities);

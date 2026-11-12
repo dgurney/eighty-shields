@@ -1339,6 +1339,10 @@ str_changemobilization = { address = 0x00729474, size = 19 }
 # The intro movie's preference and path (main_screen_new_game).
 str_play_intro = { address = 0x007294c8, size = 10 }
 str_intro_movie = { address = 0x007294ac, size = 27 }
+# The reports' keys (civ3/ui/main_screen_reports.cpp).
+str_enemy_unit_doubleclick = { address = 0x00729290, size = 23 }
+str_unit_produced_leader = { address = 0x007292b4, size = 21 }
+str_rename_unit = { address = 0x007292a8, size = 12 }
 str_confirm_abandon_city = { address = 0x00729560, size = 21 }
 str_mp_abandon_city_timer = { address = 0x00729548, size = 22 }
 aerial_view = { address = 0x0073e090 }
@@ -5930,7 +5934,10 @@ level = "native"
 
 [main_screen_other_unit]
 address = 0x004da440
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor", "one-of:0,1"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [mp_send_wake_all]
 address = 0x00474510
@@ -5958,6 +5965,19 @@ recompiled = true
 
 [main_screen_disorder_report]
 address = 0x004dd240
+args = ["ecx=main-screen-menu", "command-city", "one-of:0,1"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
+
+# Whether entertainers would restore the city's order [guess] (#341's), and
+# the order restored so (#331's), which the disorder's report asks and offers.
+[city_entertainers_restore_order]
+address = 0x004ba6d0
+recompiled = true
+
+[city_restore_order]
+address = 0x004c1d80
 recompiled = true
 
 # The network's message of a change of a city's citizens: a draft (kind,
@@ -8289,6 +8309,11 @@ recompiled = true
 # The network game's message of a player's mobilization (#234's).
 [mp_send_mobilization]
 address = 0x00473450
+recompiled = true
+
+# The network game's message of a unit's name (#234's).
+[mp_send_unit_name]
+address = 0x00474650
 recompiled = true
 
 [mp_send_interception]
@@ -13212,7 +13237,7 @@ level = "native"
 [game_loop]
 address = 0x004f61b0
 args = ["only-of:0"]
-globals = { map = "map-world", screen_player = "phase-id", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", jgl = "object:jgl_is_rgb565@0xb4", text_labels = "turn-labels" }
+globals = { map = "map-world", screen_player = "phase-id", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6", jgl = "object:jgl_is_rgb565@0xb4", text_labels = "turn-labels", "game+0x339" = "one-of:0,0,1" }
 returns = "none"
 level = "native"
 
@@ -25962,7 +25987,10 @@ recompiled = true
 
 [main_screen_name_unit]
 address = 0x004da770
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor", "one-of:0,1"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [animation_destruct]
 address = 0x004023a0

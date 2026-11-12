@@ -1066,6 +1066,11 @@ fn main_screen_keys(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     if cx.ctx.function == "main_screen_join" && unit != 0 {
         write_table(cx, unit, &[(0x2C, "unit_count_2c"), (0x50, "thiscall3"), (0x54, "thiscall0")])?;
     }
+    // A unit's new name, as the popup's edit field leaves it in entered_text: empty, or a name.
+    if cx.ctx.function == "main_screen_name_unit" {
+        let typed: &[u8] = cx.rng.choice(&[b"\0".as_slice(), b"Hannibal\0".as_slice(), b"First Legion\0".as_slice()]);
+        cx.st.write(cx.places["entered_text"], typed);
+    }
     // The debug key's new unit: of a player and type of the world, at an experience level (its popup's choices,
     // main_screen_debug_key).
     if cx.ctx.function == "main_screen_create_unit" {
@@ -1196,6 +1201,19 @@ fn main_screen_menu(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     cx.st.write(cx.places["menu_unit_items"], &[0; 0x10]);
     // The menu empty, as its clear leaves it, for the stubs to add to; but for the production menu, whose
     // items city_production_menu's stub leaves as they are: some, more than the 22 a page shows now and then.
+    // A disorder's report counts the city's unhappy citizens: the world's cities each with their citizens' list
+    // (city.h's citizens, at 0xdc), as a city has one.
+    if cx.ctx.function == "main_screen_disorder_report" {
+        let cities = cx.ctx.get::<CityQuery>().map(|q| q.cities.clone()).unwrap_or_default();
+        for city in cities {
+            let list = civ3_gen_cities::city_turn::citizens(cx, 8, city)?;
+            cx.st.write(city + 0xDC, &list);
+            // Its unhappy faces by cause (0xcc, 9 of them), as the happiness's recompute leaves them: war
+            // weariness's and aggression's (0xce, 0xcf) the report weighs.
+            let faces: Vec<u8> = (0..9).map(|_| cx.rng.choice(&[0, 0, 0, 1, 2, 4]) as u8).collect();
+            cx.st.write(city + 0xCC, &faces);
+        }
+    }
     if cx.ctx.function == "main_screen_production_menu" {
         production_menu(cx, a)?;
     } else {

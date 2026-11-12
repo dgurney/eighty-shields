@@ -776,6 +776,17 @@ uint8_t main_screen_hides_unit(rc::Cpu& c, MainScreen self, Unit u);
 void main_screen_job_to_tile(rc::Cpu& c, MainScreen self, Unit u, int32_t mode);
 void main_screen_production_menu(rc::Cpu& c, MainScreen self, City city, int32_t sx, int32_t sy);
 
+// The reports of a city or unit (civ3/ui/main_screen_reports.cpp): the
+// screen player's city in disorder, its report's popup, whose choices
+// restore order or open the city (with `deferred` after the turn's update),
+// in a network game asked of the host; another player's unit double-clicked
+// on a tile the player sees, the popup that offers to talk to its player
+// (but with `no_ask`) and the talk; and the name of `u` the player gives, as
+// a rename or a new great leader's (`leader`).
+void main_screen_disorder_report(rc::Cpu& c, MainScreen self, City city, uint8_t deferred);
+void main_screen_other_unit(rc::Cpu& c, MainScreen self, Unit u, uint8_t no_ask);
+void main_screen_name_unit(rc::Cpu& c, MainScreen self, Unit u, uint8_t leader);
+
 } // namespace ui
 } // namespace civ3
 
@@ -893,3 +904,6 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_watches_unit_at, main_screen_watches
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_hides_unit, main_screen_hides_unit);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_job_to_tile, main_screen_job_to_tile);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_production_menu, main_screen_production_menu);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_disorder_report, main_screen_disorder_report);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_other_unit, main_screen_other_unit);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_name_unit, main_screen_name_unit);

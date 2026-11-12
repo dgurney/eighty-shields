@@ -120,6 +120,9 @@ pub const COMMAND_WORLDS: &[&str] = &[
     "main_screen_hides_unit",
     "main_screen_job_to_tile",
     "main_screen_production_menu",
+    "main_screen_disorder_report",
+    "main_screen_other_unit",
+    "main_screen_name_unit",
 ];
 // The search path's folders as the game sets them at its start, where a state
 // leaves them unwritten: no scenario's folder, the expansion's folder, which is
