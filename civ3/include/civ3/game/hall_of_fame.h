@@ -24,7 +24,8 @@ namespace civ3 {
 // +0x13f and +0x140 to +0x347.
 struct CampaignEntryLayout {
 	embed<DataIO> io;                  // 0x000, "GMRC", globals::campaign_entry_vtable
-	int32_t unknown_1c;                // 0x01c, 1 from clear
+	// Its format: 1 or more where its record holds the names (campaign_entry_read).
+	int32_t version;                   // 0x01c, 1 from clear
 	char name[0x104];                  // 0x020, the scenario's file name without its folder and extension
 	int32_t campaign;                  // 0x124, the scenario's GAME unknown_1b94 when it was won; 1 as create makes it
 	int32_t score;                     // 0x128, the score won with; -1 as create makes it, for none
@@ -36,7 +37,7 @@ struct CampaignEntryLayout {
 	char civilization_name[0x104];     // 0x140, its noun
 	char difficulty_name[0x104];       // 0x244
 };
-static_assert(offsetof(CampaignEntryLayout, unknown_1c) == 0x01c);
+static_assert(offsetof(CampaignEntryLayout, version) == 0x01c);
 static_assert(offsetof(CampaignEntryLayout, name) == 0x020);
 static_assert(offsetof(CampaignEntryLayout, campaign) == 0x124);
 static_assert(offsetof(CampaignEntryLayout, score) == 0x128);
@@ -51,7 +52,7 @@ static_assert(sizeof(CampaignEntryLayout) == 0x348);
 
 struct CampaignEntry : View<CampaignEntry, CampaignEntryLayout> {
 	using View::View;
-	CIV3_FIELDS(io, unknown_1c, name, campaign, score, unknown_12c, civilization, difficulty, victory, race,
+	CIV3_FIELDS(io, version, name, campaign, score, unknown_12c, civilization, difficulty, victory, race,
 	            civilization_name, difficulty_name)
 
 	static constexpr uint32_t size = 0x348;

@@ -284,6 +284,11 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "selected-timer cell0xcc37cc starts zero and its only code references are loads6207e9/620846/630650; no address escape, data pointer or containing object spans it",
     },
     Unreachable {
+        name: "campaign_entry_delete",
+        blocks: &[0x004A852F],
+        reason: "the scalar delete: the campaign entries are elements of the record's vector, which the record's code destroys in place through the entry's slot 0 with 0 at each of its calls (0x004a87e1; 0x004a8876 and 0x004a8cb8, whose ebp is 0 from 0x004a8868 and 0x004a8cac; 0x004aabc1, 0x004aaeac, 0x004ab047, 0x004ab3e3), and the vtable (0x00668d98) holds the slot's only address",
+    },
+    Unreachable {
         name: "region_entry_delete",
         blocks: &[0x0060EF78, 0x0060EF8A, 0x0060EF93],
         reason: "entries are constructed only by the array iterators in region_map_grow/reset; their only deleting virtual calls are the owning map's clear/grow, both passing3. The scalar-deletion arm has no instance/caller",

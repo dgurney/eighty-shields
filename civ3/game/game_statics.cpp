@@ -25,10 +25,13 @@ CIV3_HAND_WRITTEN(tile_construct);
 CIV3_HAND_WRITTEN(timer_construct);
 CIV3_RECOMPILED(citizen_art_construct);
 CIV3_HAND_WRITTEN(flak_units_construct);
-CIV3_RECOMPILED(game_construct);
+CIV3_HAND_WRITTEN(game_construct);
+CIV3_RECOMPILED(game_base_construct);
+CIV3_RECOMPILED(campaign_record_destruct);
+CIV3_HAND_WRITTEN(timer_destruct);
 CIV3_RECOMPILED(history_construct);
 CIV3_RECOMPILED(unit_art_construct);
-CIV3_RECOMPILED(vector_construct);
+CIV3_HAND_WRITTEN(int_vector_construct_empty);
 CIV3_RECOMPILED(victory_status_construct);
 
 namespace {
@@ -214,18 +217,37 @@ CIV3_CDECL(remark_groups_initialize) {
 	return r;
 }
 
+// The game, its base's constructor's object with the game's own vtable.
+CIV3_THISCALL(game_construct, 0) {
+	const uint32_t self = c.ecx;
+	civ3::call_method(c, civ3_game_base_construct, self);
+	rc::wr32(c.mem, self, globals::game_vtable);
+	return self;
+}
+
+// An int vector with no storage. The allocator, an empty class, takes the
+// byte at esp+3 after the original's `push ecx`: the top byte of `this`.
+CIV3_THISCALL(int_vector_construct_empty, 0) {
+	const civ3::biq::IntVector v(c, c.ecx);
+	v.allocator() = static_cast<uint8_t>(c.ecx >> 24);
+	v.first().set(0);
+	v.last().set(0);
+	v.end().set(0);
+	return v.addr;
+}
+
 // The objects constructed by their classes' constructors.
 CIV3_CDECL(unit_art_initialize) { return object(c, civ3_unit_art_construct, globals::unit_art, entries::unit_art_destroy); }
 CIV3_CDECL(citizen_art_initialize) { return object(c, civ3_citizen_art_construct, globals::citizen_art, entries::citizen_art_destroy); }
 CIV3_CDECL(input_timer_initialize) { return object(c, civ3_timer_construct, globals::input_timer, entries::input_timer_destroy); }
-CIV3_CDECL(lava_initialize) { return object(c, civ3_vector_construct, globals::lava, entries::lava_destroy); }
+CIV3_CDECL(lava_initialize) { return object(c, civ3_int_vector_construct_empty, globals::lava, entries::lava_destroy); }
 CIV3_CDECL(game_initialize) { return object(c, civ3_game_construct, globals::game, entries::game_destroy); }
 CIV3_CDECL(opengl_renderer_initialize) { return object(c, civ3_opengl_construct, globals::opengl_renderer, entries::opengl_renderer_destroy); }
 CIV3_CDECL(history_initialize) { return object(c, civ3_history_construct, globals::history, entries::history_destroy); }
 CIV3_CDECL(victory_status_initialize) { return object(c, civ3_victory_status_construct, globals::victory_status, entries::victory_status_destroy); }
 CIV3_CDECL(static_palette_initialize) { return object(c, civ3_palette_construct, globals::static_palette, entries::static_palette_destroy); }
 CIV3_CDECL(preferences_initialize) { return object(c, civ3_preferences_construct, globals::p_key_object, entries::preferences_destroy); }
-CIV3_CDECL(replay_vector_initialize) { return object(c, civ3_vector_construct, globals::replay_vector, entries::replay_vector_destroy); }
+CIV3_CDECL(replay_vector_initialize) { return object(c, civ3_int_vector_construct_empty, globals::replay_vector, entries::replay_vector_destroy); }
 CIV3_CDECL(flak_units_initialize) { return object(c, civ3_flak_units_construct, globals::flak_units, entries::flak_units_destroy); }
 CIV3_CDECL(dummy_tile_initialize) { return object(c, civ3_tile_construct, globals::dummy_tile, entries::dummy_tile_destroy); }
 CIV3_CDECL(campaign_record_initialize) {
@@ -236,6 +258,11 @@ CIV3_CDECL(replay_initialize) {
 	civ3::direct<civ3::replay::construct>(c, civ3::Replay(c, globals::replay));
 	return at_exit(c, entries::replay_destroy);
 }
+
+// Their destroyers, each its class's destructor on its global.
+CIV3_CDECL(input_timer_destroy) { return civ3::call_method(c, civ3_timer_destruct, globals::input_timer); }
+CIV3_CDECL(lava_destroy) { return civ3::direct<civ3::units::int_vector_destruct>(c, civ3::biq::IntVector(c, globals::lava)); }
+CIV3_CDECL(campaign_record_destroy) { return civ3::call_method(c, civ3_campaign_record_destruct, globals::campaign_record); }
 
 // A network game's join: no name, nothing to connect to (the empty string
 // appended to what the loader left, zeros), not direct and not pending.

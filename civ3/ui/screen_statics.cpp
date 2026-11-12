@@ -13,6 +13,7 @@
 #include "civ3/ui/controls.h"
 #include "civ3/ui/civilopedia_form.h"
 #include "civ3/ui/context_menu.h"
+#include "civ3/ui/credits.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/name_list.h"
 #include "civ3/ui/scroll_bar.h"
@@ -41,7 +42,10 @@ CIV3_HAND_WRITTEN(hall_of_fame_destruct);
 CIV3_HAND_WRITTEN(hall_of_fame_delete);
 CIV3_HAND_WRITTEN(form_destruct);
 CIV3_RECOMPILED(campaign_screen_construct);
-CIV3_RECOMPILED(credits_construct);
+CIV3_HAND_WRITTEN(credits_construct);
+CIV3_RECOMPILED(campaign_screen_destruct);
+CIV3_RECOMPILED(credits_destruct);
+CIV3_RECOMPILED(espionage_screen_destruct);
 CIV3_RECOMPILED(culture_advisor_construct);
 CIV3_RECOMPILED(demographics_construct);
 CIV3_RECOMPILED(era_splash_construct);
@@ -170,6 +174,32 @@ CIV3_CDECL(resources_by_player_initialize) { return object(c, civ3_resources_by_
 CIV3_CDECL(tutorial_initialize) { return object(c, civ3_tutorial_construct, globals::tutorial, entries::tutorial_destroy); }
 CIV3_CDECL(wonder_movie_initialize) { return object(c, civ3_wonder_movie_construct, globals::wonder_movie, entries::wonder_movie_destroy); }
 CIV3_CDECL(info_screen_f7_initialize) { return object(c, civ3_info_screen_f7_construct, globals::info_screen_f7, entries::info_screen_f7_destroy); }
+
+// The credits' screen: its forms, buttons, sprite, surface and timer, the
+// vtables of its window and surface, the stack and the dwords at 0x574
+// clear, and its top at 0x54.
+CIV3_THISCALL(credits_construct, 0) {
+	const civ3::Credits credits(c, c.ecx);
+	civ3::call_method(c, civ3_form_construct, credits.addr);
+	civ3::direct<civ3::ui::button_construct>(c, credits.button_59c());
+	civ3::call_method(c, civ3_sprite_construct, credits.sprite_1498().addr);
+	civ3::call_method(c, civ3_form_construct, credits.form_14c4().addr);
+	civ3::call_method(c, civ3_surface_construct, credits.surface_1a3c().addr);
+	civ3::direct<civ3::ui::button_construct>(c, credits.button_1cf4());
+	civ3::call_method(c, civ3_timer_construct, credits.addr + offsetof(civ3::CreditsLayout, timer));
+	credits.form().window().vtable() = globals::credits_vtable;
+	credits.form().surface().vtable() = globals::credits_part_vtable;
+	for (uint32_t i = 0; i < decltype(credits.stack())::count; ++i) credits.stack()[i] = 0;
+	for (uint32_t i = 0; i < decltype(credits.unknown_574())::count; ++i) credits.unknown_574()[i] = 0;
+	credits.count() = 0;
+	credits.top() = 0x54;
+	return credits.addr;
+}
+
+// Their destroyers, each its class's destructor on its global.
+CIV3_CDECL(campaign_screen_destroy) { return civ3::call_method(c, civ3_campaign_screen_destruct, globals::campaign_screen); }
+CIV3_CDECL(credits_destroy) { return civ3::call_method(c, civ3_credits_destruct, globals::credits); }
+CIV3_CDECL(espionage_screen_destroy) { return civ3::call_method(c, civ3_espionage_screen_destruct, globals::espionage_screen); }
 
 // The game's popups.
 CIV3_CDECL(popup_form_initialize) { return game_popup(c, globals::popup_form, entries::popup_form_destroy); }

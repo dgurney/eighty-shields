@@ -1497,6 +1497,8 @@ culture_vtable = { address = 0x0066cbe4 }
 # destructors store (civ3/game/object_lifetimes.cpp); and the espionage's
 # FOURCC.
 game_base_vtable = { address = 0x0066cb04 }
+# The game's own, which game_construct stores over its base's.
+game_vtable = { address = 0x0066cb20, size = 0x14 }
 player_hash_base_vtable = { address = 0x0066cc14 }
 espionage_base_vtable = { address = 0x0066cbf8 }
 str_espn = { address = 0x0072ccdc, size = 5 }
@@ -2174,7 +2176,10 @@ version_line = { address = 0x00b424e8, size = 0x100 }
 main_menu_choice = { address = 0x0072c2c8 }
 scenario_rules_choice = { address = 0x009c3524, size = 3 }
 campaign_path = { address = 0x009bb6e8 }
-credits = { address = 0x00a283f0 }
+credits = { address = 0x00a283f0, size = 0x23f8 }
+# The credits' window's and surface's vtables (credits_construct).
+credits_vtable = { address = 0x0066ba10 }
+credits_part_vtable = { address = 0x0066b9fc }
 culture_advisor_state = { address = 0x00a2a7f0 }
 sound_system = { address = 0x00a5008e, size = 2 }
 sound_opened = { address = 0x00b42610, size = 1 }
@@ -29515,7 +29520,10 @@ level = "readable"
 
 [input_timer_destroy]
 address = 0x004dd730
-recompiled = true
+args = []
+globals = { input_timer = "image" }
+returns = "none"
+level = "readable"
 
 [lava_initialize]
 address = 0x004f4330
@@ -29524,13 +29532,18 @@ globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null
 returns = "none"
 level = "readable"
 
-[vector_construct]
+[int_vector_construct_empty]
 address = 0x004f4360
-recompiled = true
+args = ["ecx=zeros:16"]
+returns = "eax"
+level = "readable"
 
 [lava_destroy]
 address = 0x004f4350
-recompiled = true
+args = []
+globals = { lava = "image" }
+returns = "none"
+level = "readable"
 
 [game_initialize]
 address = 0x00537d90
@@ -29541,7 +29554,9 @@ level = "readable"
 
 [game_construct]
 address = 0x00539840
-recompiled = true
+args = ["ecx=zeros:0x518"]
+returns = "eax"
+level = "readable"
 
 [game_destroy]
 address = 0x00537db0
@@ -29652,7 +29667,10 @@ recompiled = true
 
 [campaign_screen_destroy]
 address = 0x004a8440
-recompiled = true
+args = []
+globals = { campaign_screen = "image" }
+returns = "none"
+level = "readable"
 
 [main_screen_initialize]
 address = 0x004d77e0
@@ -29693,11 +29711,16 @@ level = "readable"
 
 [credits_construct]
 address = 0x004f74a0
-recompiled = true
+args = ["ecx=static-object:credits:0x23f8"]
+returns = "eax"
+level = "readable"
 
 [credits_destroy]
 address = 0x004f7490
-recompiled = true
+args = []
+globals = { credits = "image" }
+returns = "none"
+level = "readable"
 
 [culture_advisor_initialize]
 address = 0x004f8fd0
@@ -29772,7 +29795,10 @@ recompiled = true
 
 [espionage_screen_destroy]
 address = 0x00528da0
-recompiled = true
+args = []
+globals = { espionage_screen = "image" }
+returns = "none"
+level = "readable"
 
 [unused_form_initialize]
 address = 0x0052bc40
@@ -30034,7 +30060,10 @@ level = "readable"
 
 [campaign_record_destroy]
 address = 0x004a8470
-recompiled = true
+args = []
+globals = { campaign_record = "image" }
+returns = "none"
+level = "readable"
 
 [replay_initialize]
 address = 0x0058b0e0
@@ -30914,3 +30943,41 @@ level = "readable"
 [date_set_turn_weeks]
 address = 0x005df080
 recompiled = true
+
+# The game's base's constructor (#336).
+[game_base_construct]
+address = 0x00537f90
+recompiled = true
+
+# The destructors that the static destroyers call (#341, #279).
+[campaign_screen_destruct]
+address = 0x004a9cd0
+recompiled = true
+
+[campaign_record_destruct]
+address = 0x004a8c80
+recompiled = true
+
+[credits_destruct]
+address = 0x004f8b20
+recompiled = true
+
+[command_button_construct]
+address = 0x00558c10
+args = ["ecx=pointer:0x6dc"]
+returns = "eax"
+level = "readable"
+
+[campaign_entry_delete]
+address = 0x004a8520
+args = ["ecx=hof-entry", "end-flags"]
+globals = { campaign_entry_vtable = "image" }
+returns = "eax"
+level = "readable"
+
+[campaign_entry_read]
+address = 0x004a8660
+args = ["ecx=hof-entry", "hof-entry-bytes"]
+globals = { campaign_entry_vtable = "image" }
+returns = "eax"
+level = "readable"

@@ -164,6 +164,17 @@ issue = 332
 code = [[0x00500ec0, 0x00500ef8], [0x005e4a80, 0x005e4a8d], [0x005e4a90, 0x005e4ab8]]
 unreachable = [0x00500ec0, 0x005e4a80, 0x005e4a90]
 
+# The destructor of the diplomacy form's message list (message_list_vtable,
+# 0x0066c24c): its only callers are two exception unwinding funclets, of the
+# form's constructor (0x0065d928) and destructor (0x0065da48), which run
+# only while a throw unwinds, and guest throws are fatal
+# (docs/ARCHITECTURE.md, "Exceptions").
+[libraries.message_list_unwind_destruct]
+title = "Message list destructor of unwinding only"
+issue = 332
+code = [[0x0051c820, 0x0051c858]]
+unreachable = [0x0051c820]
+
 # The older engine network/voice managers have no producer. The three
 # UI bridges and the poll callback retain their live zero-manager paths.
 # Their manager cell 0x00cccbc8 has no store, and the four unreachable

@@ -184,6 +184,11 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
         if matches!(cx.ctx.function.as_str(), "triple_node_delete" | "citizen_delete" | "citizen_item_delete") {
             return int(1);
         }
+        // A campaign entry only with 0: the entries are elements of the record's vector, which destroys each
+        // in place (0x004a87e1, 0x004a8876, 0x004a8cb8, 0x004aabc1, 0x004aaeac, 0x004ab047, 0x004ab3e3).
+        if cx.ctx.function == "campaign_entry_delete" {
+            return int(0);
+        }
         return int(edge_or_choice(cx, edge, &[0, 1]));
     }
     // The tests' functions allocate nothing but free what the objects hold.

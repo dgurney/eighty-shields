@@ -857,6 +857,8 @@ fn late_0(t: &mut Tables) {
         (0x0058c490, "replay_screen_construct"), (0x004e8760, "menu_unit_items_construct"),
         (0x00405d40, "unit_art_construct"), (0x005b2590, "flak_units_construct"),
         (0x0053e200, "history_book_destruct"), (0x004a89d0, "campaign_record_construct"),
+        (0x004a9cd0, "campaign_screen_destruct"), (0x004a8c80, "campaign_record_destruct"),
+        (0x004f8b20, "credits_destruct"), (0x00528db0, "espionage_screen_destruct"),
         (0x0058b110, "replay_construct"),
         (0x0060fdf0, "popup_reset"),
         (0x0060f070, "table_destruct"),

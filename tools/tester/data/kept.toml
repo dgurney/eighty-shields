@@ -280,11 +280,15 @@ button_show_tip_now = { frame = [], registers = [] }
 button_timer = { frame = [], registers = [] }
 button_timer_event = { frame = [], registers = [] }
 calloc = { frame = [], registers = [] }
+campaign_entry_delete = { frame = [], registers = [] }
+campaign_entry_read = { frame = [], registers = [] }
 campaign_record_add = { frame = [], registers = [] }
 campaign_record_construct = { frame = [], registers = [] }
 campaign_record_create = { frame = [], registers = [] }
+campaign_record_destroy = { frame = [], registers = [] }
 campaign_record_initialize = { frame = [], registers = [] }
 campaign_record_reload = { frame = [], registers = [] }
+campaign_screen_destroy = { frame = [], registers = [] }
 campaign_screen_init = { frame = [], registers = [] }
 campaign_screen_initialize = { frame = [], registers = [] }
 check_box_attach = { frame = [], registers = [] }
@@ -701,6 +705,7 @@ combo_free_buttons = { frame = [], registers = [] }
 combo_free_topbar = { frame = [], registers = [] }
 combo_set_buttons = { frame = [], registers = [] }
 combo_set_topbar = { frame = [], registers = [] }
+command_button_construct = { frame = [], registers = [] }
 compress_file = { frame = [], registers = [] }
 conquests_scenario_find = { frame = [], registers = [] }
 context_menu_add_item = { frame = [], registers = [] }
@@ -771,6 +776,8 @@ control_style_backgrounds_initialize = { frame = [], registers = [] }
 count_units_at = { frame = [], registers = [] }
 cpu_info = { frame = [], registers = [] }
 crc32 = { frame = [], registers = [] }
+credits_construct = { frame = [], registers = [] }
+credits_destroy = { frame = [], registers = [] }
 credits_initialize = { frame = [], registers = [] }
 credits_sound_destroy = { frame = [], registers = [] }
 credits_sound_initialize = { frame = [], registers = [] }
@@ -1061,6 +1068,7 @@ espionage_screen_base_delete = { frame = [], registers = [] }
 espionage_screen_city_state = { frame = [], registers = [] }
 espionage_screen_close = { frame = [], registers = [] }
 espionage_screen_delete = { frame = [], registers = [] }
+espionage_screen_destroy = { frame = [], registers = [] }
 espionage_screen_draw = { frame = [], registers = [] }
 espionage_screen_initialize = { frame = [], registers = [] }
 espionage_screen_on_button = { frame = [], registers = [] }
@@ -1280,6 +1288,7 @@ game_base_destruct = { frame = [], registers = [] }
 game_check_victory = { frame = [], registers = [] }
 game_city_site_ok = { frame = [], registers = [] }
 game_cleanup = { frame = [], registers = [] }
+game_construct = { frame = [], registers = [] }
 game_culture_to_win = { frame = [], registers = [] }
 game_delete = { frame = [], registers = [] }
 game_end = { frame = [], registers = [] }
@@ -1391,11 +1400,13 @@ improvements_list_slot_84 = { frame = [], registers = [] }
 info_screen_f7_initialize = { frame = [], registers = [] }
 ini_file_path = { frame = [], registers = [] }
 initialize_map_music = { frame = [], registers = [] }
+input_timer_destroy = { frame = [], registers = [] }
 input_timer_initialize = { frame = [], registers = [] }
 int_list_contains = { frame = [], registers = [] }
 int_list_read = { frame = [], registers = [] }
 int_list_reset = { frame = [], registers = [] }
 int_vector_construct = { frame = [], registers = [] }
+int_vector_construct_empty = { frame = [], registers = [] }
 int_vector_destruct = { frame = [], registers = [] }
 integer_square_root = { frame = [], registers = [] }
 interface_art_free = { frame = [], registers = [] }
@@ -1408,6 +1419,7 @@ is_multiplayer_host = { frame = [], registers = [] }
 is_single_player = { frame = [], registers = ["ecx[16:31]"] }
 key_sequence_differs = { frame = [], registers = [] }
 language_set = { frame = [], registers = [] }
+lava_destroy = { frame = [], registers = [] }
 lava_initialize = { frame = [], registers = [] }
 leader_art_advance = { frame = [], registers = [] }
 leader_art_close = { frame = [], registers = [] }

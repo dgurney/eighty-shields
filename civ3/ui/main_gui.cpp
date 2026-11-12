@@ -415,3 +415,11 @@ void main_gui_click_status_panel(rc::Cpu& c, MainGui self, int32_t x, int32_t y)
 CIV3_ADAPTER(main_gui_button_press, civ3::ui::main_gui_button_press);
 CIV3_ADAPTER(main_gui_set_up_command_buttons, civ3::ui::main_gui_set_up_command_buttons);
 CIV3_ADAPTER(main_gui_click_status_panel, civ3::ui::main_gui_click_status_panel);
+
+// A command button as the interface's constructor makes its 42 (the vector
+// constructor's callback, 0x005587e0): its button alone, its command and
+// text left as they are.
+CIV3_THISCALL(command_button_construct, 0) {
+	civ3::direct<civ3::ui::button_construct>(c, civ3::Button(c, c.ecx));
+	return c.ecx;
+}

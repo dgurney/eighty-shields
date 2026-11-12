@@ -260,6 +260,37 @@ fn entry(rng: &mut Random, places: &Places, names: &[Vec<u8>]) -> Sparse {
     e
 }
 
+/// An entry's FOURCC, as campaign_entry_set_fourcc gives it.
+const GMRC: i64 = u32::from_le_bytes(*b"GMRC") as i64;
+/// The bytes of an entry's file records as campaign_entry_read takes them: its version's, its fields' from its
+/// name to its race (0x120 bytes), and from version 1 its names' (0x208). Edge 0 and 1 are versions 0 and 1; 2 a
+/// fields' record shorter than the block (a file of an older entry); 3 a record of another FOURCC, which the
+/// read refuses (a damaged file).
+const ENTRY_BYTES_EDGES: usize = 4;
+fn entry_bytes(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
+    let e = edge.unwrap_or_else(|| if cx.rng.random() < 0.8 { 1 } else { cx.rng.randrange_to(ENTRY_BYTES_EDGES as i64) as usize });
+    let version = match e {
+        0 => 0,
+        1 | 3 => cx.rng.choice(&[1, 1, 2]),
+        _ => cx.rng.randrange_to(2),
+    };
+    let fields = if e == 2 { cx.rng.randrange(0, 0x120) } else { 0x120 };
+    let mut out = Vec::new();
+    for (n, size) in [(0, 4), (1, fields), (2, 0x208)] {
+        let fourcc = if e == 3 && n == 1 { GMRC ^ 0x20 } else { GMRC };
+        out.extend_from_slice(&(fourcc as u32).to_le_bytes());
+        out.extend_from_slice(&(size as u32).to_le_bytes());
+        if n == 0 {
+            out.extend_from_slice(&(version as u32).to_le_bytes());
+        } else {
+            out.extend(cx.rng.randbytes(size as usize));
+        }
+    }
+    let a = cx.lay.place(cx.rng, out.len() as i64, 0)?;
+    cx.st.write(a, &out);
+    Ok(a)
+}
+
 /// The record (RECORD_EDGES), its entries placed.
 fn record(cx: &mut Cx, edge: Option<usize>) -> Result<Sparse, GenError> {
     let (n, mut count) = match edge {
@@ -577,6 +608,16 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
         }
         "hof-scores-out" | "hof-scores-in" => Val::Words(score_file(cx, k, edge)?),
         "hof-record-global" => Val::Bytes(record(cx, edge)?),
+        // An entry of the record, as its constructor and set_fourcc make it.
+        "hof-entry" => {
+            let names = cx.ctx.get::<Names>().map_or(Vec::new(), |n| n.0.clone());
+            let mut e = entry(cx.rng, cx.places, &names);
+            e.put_u32(8, GMRC);
+            let a = cx.lay.place(cx.rng, ENTRY_SIZE as i64, 0)?;
+            cx.st.write_sparse(a, &e);
+            Val::Int(a)
+        }
+        "hof-entry-bytes" => Val::Int(entry_bytes(cx, edge)?),
         _ => {
             let r = record(cx, edge)?;
             let a = cx.lay.place(cx.rng, RECORD_SIZE as i64, 0)?;
@@ -597,6 +638,8 @@ pub fn module() -> Module {
             KindDecl::new("hof-labels", LABEL_EDGES.len() as i64).files(),
             KindDecl::new("hof-labels-file", 3).files(),
             KindDecl::new("hof-name", ENTRY_NAMES.len() as i64),
+            KindDecl::new("hof-entry", 1),
+            KindDecl::new("hof-entry-bytes", ENTRY_BYTES_EDGES as i64),
             KindDecl::new("hof-civs", 1).guests(&[("getter", None)]),
             KindDecl::new("hof-difficulties", 1),
             KindDecl::new("hof-screen", 2).guests(&[("thiscall0", None), ("surface_width", None), ("surface_height", None)]),
@@ -615,7 +658,7 @@ pub fn module() -> Module {
         // The labels, which name the world's files, before the record, whose entries take their
         // names.
         looping: Some(Loop::Order(&[
-            "hof-labels", "hof-folder", "hof-file", "hof-labels-file", "hof-scores-out", "hof-scores-in", "hof-record", "hof-record-global", "hof-name", "hof-civs", "hof-difficulties",
+            "hof-labels", "hof-folder", "hof-file", "hof-labels-file", "hof-scores-out", "hof-scores-in", "hof-record", "hof-record-global", "hof-name", "hof-entry", "hof-entry-bytes", "hof-civs", "hof-difficulties",
             "hof-screen", "hof-hall", "hof-form", "hof-form-surface", "hof-form-global", "hof-players", "hof-civ", "hof-difficulty", "hof-player", "hof-scenario-file",
         ])),
         value: Some(value),

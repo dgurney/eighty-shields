@@ -39,6 +39,7 @@
 
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(dataio_destruct);
+CIV3_HAND_WRITTEN(dataio_read);
 CIV3_HAND_WRITTEN(text_reader_construct);
 CIV3_HAND_WRITTEN(text_reader_open);
 CIV3_HAND_WRITTEN(text_reader_read_line);
@@ -310,7 +311,7 @@ bool civ3::hall_of_fame::record_create(Cpu& c, CampaignRecord record) {
 			const int32_t k = record.count();
 			record.count() = k + 1;
 			const CampaignEntry to = record.entry(k);
-			to.unknown_1c() = e.unknown_1c().get();
+			to.version() = e.version().get();
 			put(c, to.name().addr, text(c, e.name().addr));
 			// The seven dwords from campaign to race.
 			for (uint32_t at = offsetof(CampaignEntryLayout, campaign);
@@ -563,3 +564,31 @@ CIV3_ADAPTER(campaign_record_add, civ3::hall_of_fame::record_add);
 CIV3_ADAPTER(campaign_screen_init, civ3::hall_of_fame::screen_init);
 CIV3_ADAPTER(high_scores_write, civ3::hall_of_fame::scores_write);
 CIV3_ADAPTER(high_scores_read, civ3::hall_of_fame::scores_read);
+
+// An entry's scalar deleting destructor, slot 0 of its vtable.
+CIV3_THISCALL(campaign_entry_delete, 1) {
+	const uint32_t self = c.ecx;
+	civ3::call_method(c, civ3_campaign_entry_destruct, self);
+	if (A(0) & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(self));
+	return self;
+}
+
+// An entry's read (DataIO::read, slot 0xc) from `bytes`: its version's
+// record, then the one of its fields from its name to its race, then, from
+// version 1, its names'. The bytes read.
+CIV3_THISCALL(campaign_entry_read, 1) {
+	const civ3::CampaignEntry e(c, c.ecx);
+	const uint32_t bytes = A(0);
+	const auto read = [&](uint32_t first, uint32_t last, uint32_t last_size, uint32_t at) {
+		e.io().set_block(c, first, last, last_size);
+		return civ3::call_method(c, civ3_dataio_read, e.addr, {at});
+	};
+	const uint32_t version_at = e.addr + offsetof(civ3::CampaignEntryLayout, version);
+	uint32_t n = read(version_at, version_at, 4, bytes);
+	n += read(e.addr + offsetof(civ3::CampaignEntryLayout, name), e.addr + offsetof(civ3::CampaignEntryLayout, race), 4,
+	          bytes + n);
+	if (e.version() >= 1)
+		n += read(e.addr + offsetof(civ3::CampaignEntryLayout, civilization_name),
+		          e.addr + offsetof(civ3::CampaignEntryLayout, difficulty_name), 0x104, bytes + n);
+	return n;
+}

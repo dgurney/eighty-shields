@@ -23,7 +23,7 @@ fn game_stubs_2_0(t: &mut Tables) {
     // the tester cannot copy: it keeps its return address in a global and
     // pops it. The remarks' group's static constructor gives it four.
     t.game("remark", g(4, rl(&["ret"])).game());
-    // Constructors and a destructor that only the static constructors of their
+    // Constructors and destructors that only the static constructors of their
     // globals and the exit's destructors call (civ3/ui/screen_statics.cpp,
     // civ3/game/game_statics.cpp), which need the screens', the units' and the
     // files' worlds, and whose answers from the queue the calls after them
@@ -33,7 +33,10 @@ fn game_stubs_2_0(t: &mut Tables) {
                  "campaign_record_construct", "replay_construct"] {
         t.game(name, g(0, l(&["mov eax, ecx", "ret"])).this().game());
     }
-    t.game("history_book_destruct", g(0, rl(&["ret"])).this().game());
+    for name in ["history_book_destruct", "campaign_screen_destruct", "campaign_record_destruct", "credits_destruct",
+                 "espionage_screen_destruct"] {
+        t.game(name, g(0, rl(&["ret"])).this().game());
+    }
     // And what a new tech calls of the screens: the civilopedia's entry, the
     // diplomats' screen, the map revealed, the era's splash, a unit's art,
     // and a city of a player's to name, none or the world's (NEAREST_CITY)
