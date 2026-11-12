@@ -14,7 +14,7 @@
 #include "civ3/ui/aerial_view.h"
 #include "civ3/ui/aerial_view_parts.h"
 
-CIV3_RECOMPILED(city_bombard_defence);
+CIV3_HAND_WRITTEN(city_bombard_defence);
 CIV3_HAND_WRITTEN(sprite_draw);
 CIV3_HAND_WRITTEN(sprite_draw_direct);
 CIV3_HAND_WRITTEN(sprite_draw_filtered);

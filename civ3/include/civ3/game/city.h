@@ -551,6 +551,38 @@ int32_t specialists_of(rc::Cpu& c, City city, int32_t worker_type);
 int32_t citizens_in_mood(rc::Cpu& c, City city, int32_t mood);
 int32_t idle_workers(rc::Cpu& c, City city);
 
+// More of its queries (civ3/game/city_queries.cpp): its improvements that
+// are not obsolete with a flag; whether it has an improvement that a
+// bombardment can destroy (no wonder, palace, aqueduct or hospital), any or
+// that one; an improvement's cost in gold, and the quarter of its cost that
+// a sale puts toward the order with a tech of flag 0x40 where the order is
+// none or a plain improvement; whether shields from outside (a sale, a
+// worker's job) go toward its order; the commerce a building draws in
+// tourists; the gold of its wealth; the defences of its improvements against
+// a bombardment (a town's only), a naval one and aircraft; whether it is a
+// walled town; whether its trade reaches its owner's capital; the largest
+// sea next to it; whether one of the eight tiles round it is of the
+// landmass `sea`; whether the n-th tile around it is in its area; and its
+// specialists' and its rates' commerce of a kind (as net_commerce).
+int32_t count_improvements_with_flag(rc::Cpu& c, City city, uint32_t flag);
+bool has_improvements(rc::Cpu& c, City city);
+bool has_unprotected_improvement(rc::Cpu& c, City city, int32_t b);
+int32_t improvement_gold(rc::Cpu& c, City city, int32_t b);
+int32_t improvement_shields(rc::Cpu& c, City city, int32_t b);
+bool can_take_outside_shields(rc::Cpu& c, City city, int32_t unused);
+int32_t tourism(rc::Cpu& c, City city, int32_t b);
+int32_t wealth_income(rc::Cpu& c, City city);
+int32_t bombard_defence(rc::Cpu& c, City city);
+bool is_walled_town(rc::Cpu& c, City city);
+int32_t naval_bombard_defence(rc::Cpu& c, City city);
+int32_t air_defence(rc::Cpu& c, City city);
+bool reaches_capital(rc::Cpu& c, City city);
+int32_t largest_adjacent_sea(rc::Cpu& c, City city);
+bool on_sea(rc::Cpu& c, City city, int32_t sea);
+bool tile_in_area(rc::Cpu& c, City city, int32_t n);
+int32_t specialist_commerce(rc::Cpu& c, City city, int32_t kind, bool science_age);
+int32_t rate_commerce(rc::Cpu& c, City city, int32_t kind, bool science_age);
+
 // Its founding (civ3/game/city_founding.cpp). A new city's set-up, at its id
 // and place, of its owner: its name (`name`, or for none or an empty one the
 // owner's next), its fields, its governor and grace from the culture flip,
@@ -693,6 +725,24 @@ CIV3_NATIVE(thiscall, civ3::cities::specialists_of, city_specialists_of);
 CIV3_NATIVE(thiscall, civ3::cities::citizens_in_mood, city_citizens_in_state);
 CIV3_NATIVE(thiscall, civ3::cities::idle_workers, city_idle_workers);
 CIV3_NATIVE(thiscall, civ3::citizens::is_specialist, citizen_is_specialist);
+CIV3_NATIVE(thiscall, civ3::cities::count_improvements_with_flag, city_count_improvements_with_flag);
+CIV3_NATIVE(thiscall, civ3::cities::has_improvements, city_has_improvements);
+CIV3_NATIVE(thiscall, civ3::cities::has_unprotected_improvement, city_has_unprotected_improvement);
+CIV3_NATIVE(thiscall, civ3::cities::improvement_gold, city_improvement_gold);
+CIV3_NATIVE(thiscall, civ3::cities::improvement_shields, city_improvement_shields);
+CIV3_NATIVE(thiscall, civ3::cities::can_take_outside_shields, city_can_take_outside_shields);
+CIV3_NATIVE(thiscall, civ3::cities::tourism, city_tourism);
+CIV3_NATIVE(thiscall, civ3::cities::wealth_income, city_wealth_income);
+CIV3_NATIVE(thiscall, civ3::cities::bombard_defence, city_bombard_defence);
+CIV3_NATIVE(thiscall, civ3::cities::is_walled_town, city_is_walled_town);
+CIV3_NATIVE(thiscall, civ3::cities::naval_bombard_defence, city_naval_bombard_defence);
+CIV3_NATIVE(thiscall, civ3::cities::air_defence, city_air_defence);
+CIV3_NATIVE(thiscall, civ3::cities::reaches_capital, city_reaches_capital);
+CIV3_NATIVE(thiscall, civ3::cities::largest_adjacent_sea, city_largest_adjacent_sea);
+CIV3_NATIVE(thiscall, civ3::cities::on_sea, city_on_sea);
+CIV3_NATIVE(thiscall, civ3::cities::tile_in_area, city_tile_in_area);
+CIV3_NATIVE(thiscall, civ3::cities::specialist_commerce, city_specialist_commerce);
+CIV3_NATIVE(thiscall, civ3::cities::rate_commerce, city_rate_commerce);
 CIV3_NATIVE(thiscall, civ3::cities::set_up, city_set_up);
 CIV3_NATIVE(thiscall, civ3::cities::set_flip_grace, city_set_flip_grace);
 CIV3_NATIVE(thiscall, civ3::cities::set_default_governor, city_set_default_governor);

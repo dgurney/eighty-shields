@@ -20,20 +20,20 @@
 #include <optional>
 
 CIV3_HAND_WRITTEN(player_find_enemy_near);
-CIV3_RECOMPILED(city_largest_adjacent_sea);
+CIV3_HAND_WRITTEN(city_largest_adjacent_sea);
 CIV3_HAND_WRITTEN(city_get_order);
-CIV3_RECOMPILED(city_count_improvements_with_flag);
-CIV3_RECOMPILED(city_reaches_capital);
+CIV3_HAND_WRITTEN(city_count_improvements_with_flag);
+CIV3_HAND_WRITTEN(city_reaches_capital);
 CIV3_HAND_WRITTEN(player_city_for_message);
 CIV3_HAND_WRITTEN(player_is_enemy_unit);
 CIV3_RECOMPILED(find_nearest_city);
 CIV3_RECOMPILED(count_units_at_unit);
 CIV3_RECOMPILED(unit_has_escorters);
 CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_RECOMPILED(city_on_sea);
+CIV3_HAND_WRITTEN(city_on_sea);
 CIV3_RECOMPILED(city_luxury_faces);
 CIV3_RECOMPILED(city_improvement_beats);
-CIV3_RECOMPILED(city_is_walled_town);
+CIV3_HAND_WRITTEN(city_is_walled_town);
 CIV3_RECOMPILED(best_specialist);
 CIV3_HAND_WRITTEN(city_specialists_of);
 CIV3_RECOMPILED(player_units_in_state_on);

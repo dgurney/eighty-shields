@@ -709,7 +709,7 @@ fn late_0(t: &mut Tables) {
         (0x004bdad0, "city_set_base_moods"), (0x004bdbe0, "city_change_moods"),
         (0x004bd6d0, "city_add_war_happiness"), (0x004bd780, "city_add_war_weariness"),
         (0x004bd9b0, "city_add_nationality_unhappiness"), (0x004bdde0, "city_count_on_continent"),
-        (0x004f8ce0, "culture_building_points"), (0x004bb410, "city_count_citizens_of_race"),
+        (0x004f8ce0, "culture_building_points"), (0x004c2420, "city_building_age"), (0x004bb410, "city_count_citizens_of_race"),
         (0x004b0c60, "city_recompute_cultural_level"),
         (0x004acd70, "city_order_cost"),
         (0x00569fe0, "player_improvement_cost"),

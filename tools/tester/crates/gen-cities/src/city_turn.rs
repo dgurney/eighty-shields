@@ -12,7 +12,8 @@
 //!   and a vtable whose methods that the turn calls are callbacks; and the map's tiles mostly in the
 //!   area of the world's cities. The edge states go through TURN_WORLDS;
 //! - turn-city-improvement, turn-city-unit: a turn-city whose order is of that kind;
-//! - turn-citizen: a citizen of such a world's city;
+//! - turn-citizen: a citizen of such a world's city; turn-culture: its owner's culture, of its player
+//!   and mobilized or not, and turn-own-city the city;
 //! - turn-order: the address of an order of such a world's city, its own or a copy;
 //! - turn-faces: the address of a count of a city's faces, 0 as recompute_happiness clears it;
 //! - turn-player: such a world's city's owner;
@@ -254,6 +255,7 @@ pub const FIRST: &[&str] = &[
     "turn-city-unit",
     "turn-player",
     "turn-citizen",
+    "turn-culture",
     "phase-player",
     "phase-builder",
     "phase-cities-4c",
@@ -626,6 +628,18 @@ pub fn city_turn(cx: &mut Cx, a: i64, capital_edge: bool, most: i64, n: i64, typ
     }
     let at = place(cx, &entries)?;
     cx.st.write32(a + CITY_ENTRIES, at);
+    // Some of the buildings draw tourists (wonder_flags' bit 17, the wonders' of the install's rules), for
+    // the tourism's tests.
+    if cx.ctx.function == "city_tourism" {
+        let q = query(cx.ctx).clone();
+        for b in 0..n {
+            if cx.rng.random() < 0.6 {
+                let at = q.buildings_at + cq::BUILDING_SIZE * b + cq::BUILDING_WONDER_FLAGS;
+                let v = read32(cx.st, at) | 1 << 17;
+                cx.st.write32(at, v);
+            }
+        }
+    }
     cx.st.write32(a + CITY_ENTRIES + 4, n);
     let culture = choice_bytes(cx.rng, 4, &[0, 0, 1, 3, 12, 40], 33);
     cx.st.write(a + CITY_CULTURE_INCOME, &culture);
@@ -1165,7 +1179,13 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             // it asks.
             int(place(cx, &[0; 4])?)
         }
-        "turn-city" | "metropolis-city" => int(make_world(cx, edge, true)?),
+        "turn-city" | "metropolis-city" => {
+            let city = make_world(cx, edge, true)?;
+            if cx.ctx.function == "city_wealth_income" {
+                wealth(cx, city);
+            }
+            int(city)
+        }
         "turn-city-improvement" | "turn-city-unit" => {
             // A city whose order is of the kind that the turn's completion of an improvement or a unit is
             // called for (city_production.cpp), as the turn calls each only for its own kind of order.
@@ -1887,6 +1907,31 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             make_world(cx, edge, true)?;
             int(cx.places["players"] + cq::PLAYER_SIZE * query(cx.ctx).owner)
         }
+        "turn-culture" => {
+            // The owner's culture, as the city's culture asks it of its city (city_culture.cpp), at its named
+            // global and in the player: its player is the owner (player_start), and the player is mobilized
+            // or not. It makes the world, whose city turn-own-city is.
+            make_world(cx, edge, true)?;
+            let owner = query(cx.ctx).owner;
+            let mobilized = cx.rng.randrange_to(2);
+            let player = cx.places["players"] + cq::PLAYER_SIZE * owner;
+            cx.st.write32(player + cq::PLAYER_CULTURE + cq::CULTURE_PLAYER, owner);
+            cx.st.write32(player + cq::PLAYER_MOBILIZED, mobilized);
+            if let Some(&g) = cx.places.get("players_culture") {
+                cx.st.write32(g + cq::PLAYER_SIZE * owner + cq::CULTURE_PLAYER, owner);
+            }
+            if let Some(&g) = cx.places.get("players_mobilized") {
+                cx.st.write32(g + cq::PLAYER_SIZE * owner, mobilized);
+            }
+            int(match cx.places.get("players_culture") {
+                Some(&g) => g + cq::PLAYER_SIZE * owner,
+                None => cx.places["players"] + cq::PLAYER_SIZE * owner + cq::PLAYER_CULTURE,
+            })
+        }
+        "turn-own-city" => {
+            let q = cx.ctx.get::<CityQuery>().expect("a turn-own-city argument needs a turn-city's world before it");
+            int(q.cities[q.own as usize])
+        }
         "turn-citizen" => {
             // A citizen of a turn-city's, as the cities' walks of their lists pass each one.
             let city = make_world(cx, edge, true)?;
@@ -1970,6 +2015,35 @@ fn around_city(cx: &mut Cx, base: &str, edge: Option<usize>, x: i64, y: i64, n: 
             [0, 1, M32, 2, 100, 1 << 30, -(1 << 30) & M32, any][e]
         }
         _ => panic!("city_turn: no kind {base}"),
+    }
+}
+
+/// A city that builds wealth (a building of capitalization, BLDG flags' bit 19), of few shields left or
+/// more, whose owner knows a tech that halves the shields of a gold (TECH flags' 0x1000) half the time.
+fn wealth(cx: &mut Cx, city: i64) {
+    let q = query(cx.ctx).clone();
+    if q.n == 0 || cx.rng.random() < 0.15 {
+        return;
+    }
+    let b = cx.rng.randrange_to(q.n);
+    let at = q.buildings_at + cq::BUILDING_SIZE * b + cq::BUILDING_FLAGS;
+    let v = read32(cx.st, at) | 1 << 19;
+    cx.st.write32(at, v);
+    cx.st.write32(city + CITY_ORDER_TYPE, 1);
+    cx.st.write32(city + CITY_ORDER_ID, b);
+    let shields = cx.rng.choice(&[0, 1, 2, 3, 5, 40]);
+    cx.st.write32(city + cq::CITY_YIELDS + 4 * 4, shields);
+    let (count, records) = {
+        let t = turn(cx.ctx);
+        (t.tech_records_count, t.tech_records)
+    };
+    if count != 0 && cx.rng.random() < 0.5 {
+        let tech = records + TECH_FLAGS;
+        let v = read32(cx.st, tech) | 0x1000;
+        cx.st.write32(tech, v);
+        let known = read32(cx.st, cx.places["game"] + cq::GAME_KNOWN);
+        let v = read32(cx.st, known) | 1 << q.owner;
+        cx.st.write32(known, v);
     }
 }
 
@@ -2112,6 +2186,8 @@ pub fn module() -> Module {
             turn("turn-city-unit"),
             turn("turn-player"),
             turn("turn-citizen"),
+            turn("turn-culture"),
+            plain("turn-own-city", 1),
             plain("turn-kind", KIND_EDGES),
             plain("turn-x", 2),
             plain("turn-y", 2),

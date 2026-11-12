@@ -36,7 +36,7 @@ CIV3_RECOMPILED(text_param_int);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_RECOMPILED(get_popup_form);
 CIV3_RECOMPILED(popup_show);
-CIV3_RECOMPILED(city_can_take_outside_shields);
+CIV3_HAND_WRITTEN(city_can_take_outside_shields);
 CIV3_HAND_WRITTEN(city_order_cost);
 CIV3_HAND_WRITTEN(unit_despawn);
 CIV3_RECOMPILED(unit_set_worker_animation);

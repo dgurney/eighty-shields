@@ -27,7 +27,7 @@ CIV3_HAND_WRITTEN(unit_despawn);
 CIV3_HAND_WRITTEN(unit_disembark);
 CIV3_RECOMPILED(mp_despawn);
 CIV3_RECOMPILED(mp_send_nuke);
-CIV3_RECOMPILED(city_has_unprotected_improvement);
+CIV3_HAND_WRITTEN(city_has_unprotected_improvement);
 CIV3_HAND_WRITTEN(city_add_or_remove_improvement);
 CIV3_HAND_WRITTEN(city_remove_population);
 CIV3_RECOMPILED(colony_remove);

@@ -980,6 +980,24 @@ bool item_lasts(rc::Cpu& c, int32_t kind, int32_t sub_kind, int32_t unread);
 
 } // namespace civ3
 
+namespace civ3::culture {
+
+// The culture a building earns `city` a turn by the player's reckoning
+// (civ3/game/city_queries.cpp).
+int32_t building_points(rc::Cpu& c, Culture self, int32_t b, City city);
+
+} // namespace civ3::culture
+
+namespace civ3::hash_table {
+
+// Whether the table holds `key`, and its value into `value` unless that is
+// null (civ3/game/city_queries.cpp).
+bool look_up(rc::Cpu& c, PlayerHash h, int32_t key, gaddr<int32_t> value);
+
+} // namespace civ3::hash_table
+
+CIV3_NATIVE(thiscall, civ3::culture::building_points, culture_building_points);
+CIV3_NATIVE(thiscall, civ3::hash_table::look_up, hash_table_look_up);
 CIV3_NATIVE(thiscall, civ3::players::has_tech, player_has_tech);
 CIV3_NATIVE(thiscall, civ3::players::count_aggression, player_count_aggression);
 CIV3_NATIVE(thiscall, civ3::players::unit_type_lost, player_unit_type_lost);

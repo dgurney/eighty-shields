@@ -403,6 +403,7 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("city_wealth_income", count("the gold of building wealth"));
     d.insert("count_units_at", count("a count of units"));
     d.insert("culture_building_points", count("a building's culture"));
+    d.insert("city_building_age", span(0, 0xFFF, "the years since a building was built: a game's dates' difference, not negative"));
     d.insert("date_units_at_turn", count("the date's time units at a turn"));
     d.insert("fighter_air_bombard_targets", count("a count of targets"));
     d.insert("game_ai_trade_margin", count("the difficulty's margin of the AI's trades"));

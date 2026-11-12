@@ -51,7 +51,7 @@ CIV3_RECOMPILED(tile_resource_visible_to);
 CIV3_RECOMPILED(resource_is_tradable);
 CIV3_RECOMPILED(resource_is_strategic);
 CIV3_RECOMPILED(trade_net_tile_connected);
-CIV3_RECOMPILED(city_reaches_capital);
+CIV3_HAND_WRITTEN(city_reaches_capital);
 CIV3_RECOMPILED(unit_set_escortee);
 CIV3_HAND_WRITTEN(unit_can_build_railroad_at);
 CIV3_HAND_WRITTEN(unit_skip_turn);

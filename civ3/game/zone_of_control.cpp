@@ -18,7 +18,7 @@
 #include <cstdint>
 
 CIV3_HAND_WRITTEN(player_is_enemy_unit);
-CIV3_RECOMPILED(city_is_walled_town);
+CIV3_HAND_WRITTEN(city_is_walled_town);
 CIV3_RECOMPILED(animation_info_has);
 CIV3_RECOMPILED(main_screen_show_tile);
 CIV3_RECOMPILED(animator_run);

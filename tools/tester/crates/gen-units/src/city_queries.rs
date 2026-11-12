@@ -32,7 +32,8 @@
 //!   0, 1, 31 or any of the 32;
 //! - city-unbuilt: the bytes of a city before its constructor, whose allocations then do not fail;
 //! - city-bitmap, city-bit: a bitmap (city.h) of 256 random bits and their counts, with room around
-//!   it, and a bit of it, a building's index as the game's callers pass.
+//!   it, and a bit of it, a building's index as the game's callers pass;
+//! - city-hash: the owner's table of improvements without building them of a city-world that it makes.
 //!
 //! The kinds but the first of each pair need it first among the arguments (ecx, or x).
 
@@ -79,6 +80,10 @@ pub const PLAYER_UNKNOWN_15D0: (i64, &str) = (0x15D0, "");
 pub const PLAYER_UNKNOWN_15D4: (i64, &str) = (0x15D4, "");
 pub const PLAYER_UNKNOWN_15E8: (i64, &str) = (0x15E8, "");
 pub const PLAYER_HASH: i64 = 0x20D0;
+// The player's culture (player.h's Culture, its player at 0x28) and whether it is mobilized.
+pub const PLAYER_CULTURE: i64 = 0x181C;
+pub const CULTURE_PLAYER: i64 = 0x28;
+pub const PLAYER_MOBILIZED: i64 = 0xA4;
 pub const HASH_SIZE: i64 = 0x14;
 pub const PLAYERS: i64 = 4;
 // A BLDG record (biq/building.h) and the fields the queries read.
@@ -210,7 +215,7 @@ const BIT_EDGES: i64 = 8;
 pub const TABLE_GUEST: &[(&str, Option<i64>)] = &[("hash_key_index", None)];
 pub const BOTH_GUESTS: &[(&str, Option<i64>)] = &[("hash_key_index", None), ("thiscall1", None)];
 // The kinds that make a world, before those that take from it.
-const FIRST: &[&str] = &["city-world", "city-world-units", "city-at-x", "city-bitmap"];
+const FIRST: &[&str] = &["city-world", "city-world-units", "city-at-x", "city-bitmap", "city-hash"];
 
 #[derive(Clone, Default)]
 pub struct CityQuery {
@@ -743,6 +748,16 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
             cx.ctx.allocations_hold = true;
             cx.lay.place(cx.rng, CITY_OBJECT_SIZE, 0)?
         }
+        "city-hash" => {
+            // The owner's table of the improvements its cities have without building them, as the
+            // maintenance looks it up (city_queries.cpp). It makes the world.
+            make_world(cx, edge, false)?;
+            let owner = query(cx.ctx).owner;
+            match cx.places.get("players_hash") {
+                Some(&g) => g + PLAYER_SIZE * owner,
+                None => cx.places["players"] + PLAYER_SIZE * owner + PLAYER_HASH,
+            }
+        }
         "city-bitmap" => {
             let a = cx.lay.place(cx.rng, BITMAP_BEFORE + BITMAP_ROOM, 0)? + BITMAP_BEFORE;
             let mut data = cx.rng.randbytes(BITMAP_BYTES as usize);
@@ -853,6 +868,7 @@ pub fn module() -> Module {
             KindDecl::new("city-at-y", 2).wide(),
             KindDecl::new("city-player", PLAYER_EDGES).wide(),
             KindDecl::new("city-bitmap", 1).wide(),
+            KindDecl::new("city-hash", worlds).guests(TABLE_GUEST).wide(),
             KindDecl::new("city-bit", BIT_EDGES).wide(),
         ],
         looping: Some(Loop::First(FIRST)),

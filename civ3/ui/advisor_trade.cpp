@@ -36,7 +36,7 @@ CIV3_HAND_WRITTEN(advisor_click);
 CIV3_HAND_WRITTEN(advisor_draw);
 CIV3_HAND_WRITTEN(advisor_mouse_move);
 CIV3_HAND_WRITTEN(advisors_hover_tabs);
-CIV3_RECOMPILED(city_reaches_capital);
+CIV3_HAND_WRITTEN(city_reaches_capital);
 CIV3_RECOMPILED(font_get);
 CIV3_RECOMPILED(map_resource_sprite);
 CIV3_HAND_WRITTEN(player_civ_formal_name);

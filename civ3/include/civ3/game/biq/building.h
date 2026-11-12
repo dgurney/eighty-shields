@@ -156,6 +156,7 @@ struct Building : View<Building, BuildingLayout> {
 		two_free_advances = 1u << 10,
 		doubles_city_defences = 1u << 12, // of the buildings with a bombard_defence
 		plus_two_ship_movement = 1u << 14,
+		draws_tourists = 1u << 17, // its city earns commerce of its age (city_tourism) [likely]
 	};
 	// The bits of `characteristics` that a format of 0 kept the flavours in
 	// (bits 10 to 16, now flavours' 0 to 6).

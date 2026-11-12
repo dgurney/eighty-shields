@@ -5487,14 +5487,6 @@ level = "native"
 address = 0x004c1590
 recompiled = true
 
-[city_bombard_defence]
-address = 0x004c0c70
-recompiled = true
-
-[city_naval_bombard_defence]
-address = 0x004c1000
-recompiled = true
-
 [city_bombard_building]
 address = 0x004c1320
 recompiled = true
@@ -6526,10 +6518,6 @@ args = ["ecx=city-world"]
 globals = { map = "map-world" }
 level = "native"
 
-[city_is_walled_town]
-address = 0x00437e60
-recompiled = true
-
 [animation_info_has]
 address = 0x00405890
 recompiled = true
@@ -7410,14 +7398,6 @@ level = "native"
 address = 0x004ed120
 recompiled = true
 
-[city_has_improvements]
-address = 0x004b3220
-recompiled = true
-
-[city_air_defence]
-address = 0x004c11e0
-recompiled = true
-
 [path_finder_in_range]
 address = 0x0052c7a0
 recompiled = true
@@ -7791,10 +7771,6 @@ address = 0x00427540
 args = ["ecx=turn-city"]
 globals = { map = "map-world", scenario_city_level_max_size = "only-of:1,2,6", "scenario_city_level_max_size+4" = "only-of:3,4,12" }
 level = "native"
-
-[city_has_unprotected_improvement]
-address = 0x004b3290
-recompiled = true
 
 [city_ctpg_construct]
 address = 0x004ac310
@@ -8440,6 +8416,151 @@ args = ["city-at-x", "city-at-y", "city-player"]
 globals = { map = "map-world" }
 level = "native"
 
+# More of the cities' queries (C3X's names where it has them), of such a
+# city: its improvements with a flag, those a bombardment can destroy, an
+# improvement's gold and the shields its sale puts toward the order, whether
+# it takes shields from outside, its tourism and wealth, its defences
+# against bombardment and aircraft, whether it is a walled town, whether its
+# trade reaches its owner's capital, the largest sea by it, whether a sea is
+# next to it and a tile in its area, and its specialists' and rates'
+# commerce; the culture a building earns it by its owner's reckoning
+# (C3X's), and the look-up of a hash table (C3X's Hash_Table_look_up).
+[city_count_improvements_with_flag]
+address = 0x004b1f90
+args = ["ecx=city-world", "one-of:1,4,8,0x20,0x40,0x100,0x200,0x400,0x800,0x1000,0x80000"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_has_improvements]
+address = 0x004b3220
+args = ["ecx=city-world"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[city_has_unprotected_improvement]
+address = 0x004b3290
+args = ["ecx=city-world", "city-building"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[city_improvement_gold]
+address = 0x004b32f0
+args = ["ecx=city-world", "city-building"]
+globals = { map = "map-world", scenario_shield_cost_in_gold = "one-of:1,2,3,4" }
+level = "native"
+
+[city_improvement_shields]
+address = 0x004b3340
+args = ["ecx=turn-city", "turn-order-id"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_can_take_outside_shields]
+address = 0x004b5050
+args = ["ecx=turn-city", "int32"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[city_tourism]
+address = 0x004b0710
+args = ["ecx=turn-city", "turn-order-id"]
+globals = { map = "map-world" }
+states = 256
+level = "native"
+
+[city_wealth_income]
+address = 0x004b0ac0
+args = ["ecx=turn-city"]
+globals = { map = "map-world", scenario_shield_cost_in_gold = "one-of:1,2,3,4" }
+level = "native"
+
+[city_bombard_defence]
+address = 0x004c0c70
+args = ["ecx=city-world"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_is_walled_town]
+address = 0x00437e60
+args = ["ecx=city-world"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[city_naval_bombard_defence]
+address = 0x004c1000
+args = ["ecx=city-world"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_air_defence]
+address = 0x004c11e0
+args = ["ecx=city-world"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_reaches_capital]
+address = 0x004addc0
+args = ["ecx=city-world"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[city_largest_adjacent_sea]
+address = 0x004ae280
+args = ["ecx=city-world"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_on_sea]
+address = 0x004ae170
+args = ["ecx=city-world", "only-of:0,1,2,3,4,5,6,7"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[city_tile_in_area]
+address = 0x004c2680
+args = ["ecx=city-world", "city-neighbor"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[city_specialist_commerce]
+address = 0x004ac9e0
+args = ["ecx=city-world", "enum:3", "bool"]
+globals = { map = "map-world" }
+precision = [24, 53, 64]
+level = "native"
+
+[city_rate_commerce]
+address = 0x004acae0
+args = ["ecx=city-world", "enum:3", "bool"]
+globals = { map = "map-world" }
+precision = [24, 53, 64]
+level = "native"
+
+[culture_building_points]
+address = 0x004f8ce0
+args = ["ecx=turn-culture", "turn-order-id", "turn-own-city"]
+globals = { map = "map-world" }
+level = "native"
+
+[hash_table_look_up]
+address = 0x004c1f80
+args = ["ecx=city-hash", "city-building", "pointer-or-null:4"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+# What they call: the years since a building was built (#341).
+[city_building_age]
+address = 0x004c2420
+recompiled = true
+
 # The city's yields, corruption and happiness (civ3/game/city_yields.cpp;
 # C3X's names but for the first, City_calc_tile_yield_at, and the
 # recomputation, C3X's City_recompute_yields_and_happiness), of a city of a
@@ -8537,14 +8658,8 @@ returns = "none"
 precision = [24, 53, 64]
 level = "native"
 
-# What they call: the culture a building earns a city by its owner's
-# Culture's reckoning [likely], the citizens of a race (C3X's
-# City_count_citizens_of_race), the citizens, and the recomputation of the
-# city's cultural level (C3X's City_recompute_cultural_level).
-[culture_building_points]
-address = 0x004f8ce0
-recompiled = true
-
+# What they call: the recomputation of the city's cultural level (C3X's
+# City_recompute_cultural_level).
 [city_recompute_cultural_level]
 address = 0x004b0c60
 recompiled = true
@@ -8711,11 +8826,6 @@ recompiled = true
 # a tile's yields added to a city's or taken (C3X's).
 [city_add_or_remove_tile_yield]
 address = 0x004b0470
-recompiled = true
-
-# whether a tile around it is in its area (C3X's City_is_neighboring_tile_in_area).
-[city_tile_in_area]
-address = 0x004c2680
 recompiled = true
 
 # its food, production, commerce and happiness (C3X's recompute_food_eaten_production_commerce_and_happiness).
@@ -9088,11 +9198,6 @@ globals = { map = "map-world" }
 returns = "none"
 level = "native"
 
-# the gold and the shields an improvement sells for.
-[city_improvement_gold]
-address = 0x004b32f0
-recompiled = true
-
 # a player's treasury (C3X's Leader_set_treasury).
 [player_set_treasury]
 address = 0x004c2350
@@ -9100,15 +9205,6 @@ args = ["ecx=phase-player", "span:0,20050016"]
 globals = { map = "map-world" }
 returns = "none"
 level = "native"
-
-# whether it takes shields from outside (C3X's).
-[city_can_take_outside_shields]
-address = 0x004b5050
-recompiled = true
-
-[city_improvement_shields]
-address = 0x004b3340
-recompiled = true
 
 # a wonder's movie [guess].
 [wonder_movie_play]
@@ -10409,10 +10505,6 @@ recompiled = true
 address = 0x005016d0
 recompiled = true
 
-[city_on_sea]
-address = 0x004ae170
-recompiled = true
-
 [best_specialist]
 address = 0x004baea0
 recompiled = true
@@ -11326,10 +11418,6 @@ args = ["ecx=command-unit"]
 globals = { map = "map-world" }
 level = "native"
 
-[city_reaches_capital]
-address = 0x004addc0
-recompiled = true
-
 [main_screen_is_human]
 address = 0x004dfb10
 recompiled = true
@@ -12067,14 +12155,6 @@ recompiled = true
 address = 0x005d7ad0
 recompiled = true
 
-[city_tourism]
-address = 0x004b0710
-recompiled = true
-
-[city_wealth_income]
-address = 0x004b0ac0
-recompiled = true
-
 [city_set_base_moods]
 address = 0x004bdad0
 recompiled = true
@@ -12083,20 +12163,8 @@ recompiled = true
 address = 0x004bdbe0
 recompiled = true
 
-[city_specialist_commerce]
-address = 0x004ac9e0
-recompiled = true
-
-[city_rate_commerce]
-address = 0x004acae0
-recompiled = true
-
 [resource_is_luxury]
 address = 0x005e3720
-recompiled = true
-
-[city_count_improvements_with_flag]
-address = 0x004b1f90
 recompiled = true
 
 [city_add_war_happiness]
@@ -12115,22 +12183,15 @@ recompiled = true
 address = 0x004bdde0
 recompiled = true
 
-# What they call: the look-up of a hash table (C3X's Hash_Table_look_up,
-# (key, &value)), whether a player imports a resource, how many players in
+# What they call: whether a player imports a resource, how many players in
 # the game offer it to one that does not import it [what: not known],
 # whether its science age lasts, whether a unit is an enemy's (C3X's
 # Leader_is_enemy_unit), whether it can build a unit type and an improvement
 # (C3X's Leader_can_build_unit and Leader_can_build_city_improvement),
 # whether an improvement is a plain one (no palace, wonder or small wonder,
-# capitalization or spaceship part); the largest sea next to a city and to a
-# place (C3X's City_get_largest_adjacent_sea), how many of a city's citizens
-# of a race resist (C3X's Citizen.Status) [guess], whether a place has fresh
-# water, a river or a lake within its first n tiles, and the resource a
-# player sees on a tile (C3X's Tile_get_resource_visible_to).
-[hash_table_look_up]
-address = 0x004c1f80
-recompiled = true
-
+# capitalization or spaceship part); the largest sea next to a place, whether
+# a place has fresh water, a river or a lake within its first n tiles, and the
+# resource a player sees on a tile (C3X's Tile_get_resource_visible_to).
 [player_imports_resource]
 address = 0x0055e730
 args = ["ecx=phase-dealer", "deal-good"]
@@ -12178,10 +12239,6 @@ args = ["ecx=phase-player", "phase-building"]
 globals = { map = "map-world" }
 returns = "al"
 level = "native"
-
-[city_largest_adjacent_sea]
-address = 0x004ae280
-recompiled = true
 
 [map_largest_adjacent_sea]
 address = 0x005eedb0

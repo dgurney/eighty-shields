@@ -84,7 +84,7 @@ CIV3_HAND_WRITTEN(sprintf);
 CIV3_HAND_WRITTEN(player_food_cost_factor);
 CIV3_HAND_WRITTEN(date_format);
 CIV3_HAND_WRITTEN(date_append_text);
-CIV3_RECOMPILED(city_count_improvements_with_flag);
+CIV3_HAND_WRITTEN(city_count_improvements_with_flag);
 CIV3_RECOMPILED(resource_is_luxury);
 CIV3_RECOMPILED(luxury_list_reset);
 CIV3_RECOMPILED(luxury_list_at);

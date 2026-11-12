@@ -24,7 +24,7 @@
 #include "civ3/override.h"
 #include "civ3/ui/popup.h"
 
-CIV3_RECOMPILED(city_specialist_commerce);
+CIV3_HAND_WRITTEN(city_specialist_commerce);
 CIV3_RECOMPILED(mp_unlock_technology);
 CIV3_RECOMPILED(mp_send_research);
 CIV3_RECOMPILED(get_popup_form);

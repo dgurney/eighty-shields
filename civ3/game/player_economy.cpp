@@ -23,7 +23,7 @@
 #include "civ3/override.h"
 #include "civ3/ui/popup.h"
 
-CIV3_RECOMPILED(city_specialist_commerce);
+CIV3_HAND_WRITTEN(city_specialist_commerce);
 CIV3_RECOMPILED(city_recompute_food_and_yields);
 CIV3_RECOMPILED(city_destroy_building);
 CIV3_RECOMPILED(player_in_game);
