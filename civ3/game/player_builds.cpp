@@ -238,7 +238,7 @@ bool can_build_improvement(rc::Cpu& c, Player p, int32_t b, bool strict) {
 	const uint32_t small = r.small_wonder_flags();
 	if ((small & needs_flag_1) && !(p.flags() & 0x1)) return false;
 	if ((small & needs_flag_100) && !(p.flags() & 0x100)) return false;
-	if (p.unknown_188() < r.armies_required()) return false;
+	if (p.army_count() < r.armies_required()) return false;
 	if ((small & needs_cities) && p.city_count() < optimal_cities(c) / 2) return false;
 	if (p.mobilized() == 1 && !(r.characteristics() & 0x2) && !(r.flags() & not_built) && !flag_2000 && r.spaceship_part() == -1)
 		return false;
@@ -257,7 +257,7 @@ bool can_build_unit(rc::Cpu& c, Player p, int32_t type, int32_t, bool allow_king
 	if (!knows(c, p, unit_type(c, type).required_tech())) return false;
 	if (type == rules(c).battle_created_unit()) return false;
 	if (direct<biq::unit_type::has_ability>(c, unit_type(c, type), int32_t{UnitType::army}) &&
-	    times(int32_t{p.unknown_188()} + 1, rules(c).cities_per_army()) > p.city_count())
+	    times(int32_t{p.army_count()} + 1, rules(c).cities_per_army()) > p.city_count())
 		return false;
 	if (!direct<biq::unit_type::has_ability>(c, unit_type(c, type), ability_needs_wonder)) return true;
 	bool found = false;

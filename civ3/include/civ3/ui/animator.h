@@ -82,9 +82,15 @@ void animator_update(rc::Cpu& c, Animator self);
 // emptied, the battle units' unknown_24e cleared first; nothing to draw, no
 // messages, no moves, and an empty rectangle.
 void animator_reset(rc::Cpu& c, Animator self);
+// Every map message ended, from the last slot to the first, as
+// animator_end_message ends one (inlined): its unknown_68 and shown
+// cleared, the slots after it moved down over it, the count one less. The
+// hotseat's turn ends them before a player's (civ3/game/turn_loop.cpp).
+void animator_end_messages(rc::Cpu& c, Animator self);
 
 } // namespace ui
 } // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::ui::animator_update, animator_update);
 CIV3_NATIVE(thiscall, civ3::ui::animator_reset, animator_reset);
+CIV3_NATIVE(thiscall, civ3::ui::animator_end_messages, animator_end_messages);

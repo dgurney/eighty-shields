@@ -50,7 +50,7 @@ CIV3_HAND_WRITTEN(player_recompute_auto_improvements);
 CIV3_RECOMPILED(trade_net_recompute_city_connections);
 CIV3_RECOMPILED(trade_net_recompute_player_connections);
 CIV3_RECOMPILED(trade_net_recompute_resources);
-CIV3_RECOMPILED(player_spawn_unit);
+CIV3_HAND_WRITTEN(player_spawn_unit);
 CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_RECOMPILED(replay_add);
 CIV3_RECOMPILED(mp_unlock_technology);

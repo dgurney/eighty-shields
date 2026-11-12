@@ -23,6 +23,7 @@
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
+#include "civ3/ui/game_popup.h"
 
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(dataio_destruct);
@@ -38,19 +39,16 @@ CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_RECOMPILED(colony_remove);
 CIV3_RECOMPILED(map_resource_count);
 CIV3_RECOMPILED(map_set_resource_count);
-CIV3_RECOMPILED(map_resource_site_ok);
+CIV3_HAND_WRITTEN(map_resource_site_ok);
 CIV3_RECOMPILED(trade_net_recompute_resources);
 CIV3_RECOMPILED(dataio_assign);
-CIV3_RECOMPILED(tile_start_effect);
-CIV3_RECOMPILED(tile_stop_effect);
 CIV3_RECOMPILED(lava_resize);
 CIV3_RECOMPILED(lava_size);
 CIV3_RECOMPILED(lava_out_of_range);
-CIV3_RECOMPILED(lava_at);
-CIV3_RECOMPILED(volcano_lava);
+CIV3_HAND_WRITTEN(lava_at);
 CIV3_RECOMPILED(terrain_name);
 CIV3_RECOMPILED(find_nearest_city);
-CIV3_RECOMPILED(player_spawn_unit);
+CIV3_HAND_WRITTEN(player_spawn_unit);
 
 namespace {
 
@@ -98,9 +96,12 @@ constexpr uint32_t map_slot_resource_site = 0x44;
 // A volcano's terrain, its stages (Tile's unknown_34: 1 to 3 smoking, 4
 // erupting), the effects of smoke and lava, the most years that count
 // toward an eruption, the eruption's lava tiles and the chances of a lava
-// flow to a neighbour, more beside another; the neighbours.
+// flow to a neighbour, more beside another; the neighbours. The effects
+// start at a random frame, and their last argument (5), unread.
 constexpr int32_t volcano = 10, erupting = 4, smoke_effect = 9, lava_effect = 0xa, most_years = 50;
-constexpr uint32_t effect_frames = 1, effect_speed = 5, lava_tiles = 3, stage_draw = 4, lava_draw = 100;
+constexpr uint8_t effect_random_start = 1;
+constexpr int32_t effect_unread = 5;
+constexpr uint32_t lava_tiles = 3, stage_draw = 4, lava_draw = 100;
 constexpr int32_t lava_chance = 15, lava_beside_lava = 25, neighbours = 9;
 // Global warming: the terrains it changes (below the count's 0xb), those
 // below 4 told as a change of terrain [guess: the terrain kinds], and the
@@ -216,7 +217,7 @@ void plague_turn(rc::Cpu& c, City city) {
 	if (direct_at<players::has_tech>(c, inner, Player{c.mem, player_at(owner)}, plague_tech)) chance /= 8;
 	const CityCtpg plague = city.ctpg();
 	if (!plague.infected()) {
-		if (r < chance) method_at(c, inner, civ3_city_catch_plague, city.addr);
+		if (r < chance) direct_at<catch_plague>(c, inner, city);
 	}
 	if (plague.infected()) {
 		const int32_t x = city.x(), y = city.y();
@@ -267,6 +268,62 @@ void plague_turn(rc::Cpu& c, City city) {
 		method_at(c, outer, civ3_unit_animation_release, globals::unit_art, {city.animation().addr});
 		city.animation_id() = 0;
 	}
+}
+
+// The plague caught: a city free of it takes the year of a new date of the
+// turn (1 for the year 0) and becomes infected, its losses one more, and a
+// citizen lost where it has more than one; the screen player's city told:
+// by a summary where the player has seen the plague's popup, else (not in
+// a network game) by the popup VERBOSE_PLAGUE, after which the player has.
+// The date and the popup are the original's locals, 0x2730 and 0x26c0
+// below the entry esp.
+void catch_plague(rc::Cpu& c, City city) {
+	constexpr uint32_t depth = 0x2744;
+	const CityCtpg plague = city.ctpg();
+	if (!plague.infected()) {
+		const int32_t turn = the_game(c).turn();
+		const Date d{c.mem, c.esp - 0x2730};
+		method_at(c, depth, civ3_dataio_construct, d.addr);
+		d.io().vtable() = globals::date_vtable;
+		method_at(c, depth, civ3_date_construct, d.addr);
+		direct_at<date::set_turn>(c, depth, d, turn);
+		plague.year() = d.year() == 0 ? 1 : d.year().get();
+		method_at(c, depth, civ3_dataio_destruct, d.addr);
+	}
+	plague.infected() = 1;
+	plague.losses() = plague.losses() + 1;
+	if (city.population().size() > 1) direct_at<remove_population>(c, depth, city, 1, -1, false);
+	const int32_t owner = city.owner();
+	if (owner != screen_player(c)) return;
+	Field<uint32_t> flags(c.mem, player_at(owner) + uint32_t{offsetof(Player::Layout, flags)});
+	if (flags & Player::plague_popup_shown) {
+		text_param(c, depth, 0, city.name().addr);
+		text_param(c, depth, 1, globals::game_setup_plague);
+		map_message(c, depth, city.x(), city.y(), globals::str_summary_plague);
+		return;
+	}
+	if (multiplayer(c, depth)) {
+		flags |= Player::plague_popup_shown;
+		return;
+	}
+	text_param(c, depth, 0, city.name().addr);
+	const Player p{c.mem, player_at(owner)};
+	const int32_t gender = static_cast<int32_t>(direct_at<players::leader_gender>(c, depth + 8, p));
+	// Below the text's parameters' two -1s, which the original pushes first.
+	text_param(c, depth, 1, direct_at<biq::government::leader_title>(c, depth + 8, globals::leader_titles, p.government(), gender).addr);
+	text_param(c, depth, 2, globals::game_setup_plague);
+	rc::wr8(c.mem, globals::temp_str, 0);
+	std::memcpy(ptr(c, globals::temp_str), ptr(c, globals::str_verbose_plague), 15);
+	const uint32_t popup = c.esp - 0x26c0;
+	ui::construct_game_popup(c, depth, GamePopup(c, popup));
+	c.ecx = popup;
+	call_indirect_at(c, depth, Field<uint32_t>(c.mem, globals::popup_vtable + Popup::text_slot),
+	                 {globals::script_path, globals::temp_str, none, 0, 0, 0});
+	if (method_at(c, depth, civ3_popup_show, popup, {0, 0}) != 0) Field<uint8_t>(c.mem, globals::zoom_to_city) = 1;
+	flags |= Player::plague_popup_shown;
+	using ui::Inline;
+	constexpr ui::GamePopupInlines inlines{Inline::once, Inline::whole, Inline::whole, Inline::once, Inline::once};
+	ui::destruct_game_popup<inlines>(c, depth, GamePopup(c, popup));
 }
 
 // The plague's end in a city: its infection and losses cleared, and its
@@ -381,6 +438,68 @@ void resource_upkeep(rc::Cpu& c) {
 // the terrain it warms to, told where the person sees it. Now's date, the
 // lava's neighbours' offsets and a value for the lava's vector are locals
 // below the entry esp, at the original's places.
+// Lava over (x, y): its roads, railroads, mines, irrigation, fortress,
+// barricade and airbase, outpost and radar tower gone, pollution on land,
+// a city on it razed and the units on it lost, each told to the screen
+// player where it is theirs or they see the city, the units once.
+void volcano_lava(rc::Cpu& c, int32_t x, int32_t y) {
+	constexpr uint32_t depth = 0x14;
+	const uint32_t next = c.esp - 4;
+	const Map map = the_map(c);
+	const auto tile = [&] { return tile_at(c, depth, x, y); };
+	const auto has = [&](Tile::Slot slot) { return static_cast<uint8_t>(virtual_at(c, depth, tile().addr, slot, {0})) != 0; };
+	const auto clear = [&](uint32_t bits) { virtual_at(c, depth, tile().addr, Tile::clear_flags, {Tile::overlays, bits, u32(x), u32(y)}); };
+	if (has(Tile::has_railroad)) clear(Tile::railroad);
+	if (virtual_at(c, depth, tile().addr, Tile::get_overlays, {0}) & (Tile::road | Tile::railroad | Tile::mine | Tile::irrigation))
+		clear(Tile::road | Tile::railroad | Tile::mine | Tile::irrigation);
+	if (has(Tile::has_airfield)) {
+		const int16_t id = static_cast<int16_t>(virtual_at(c, depth, tile().addr, Tile::get_building));
+		if (const uint32_t b = IdList(c, globals::airbase_list).object(id))
+			direct_at<buildings::remove_airbase>(c, depth, MapBuilding(c.mem, b), true);
+	}
+	if (has(Tile::has_outpost)) direct_at<map::remove_outpost>(c, depth, map, x, y);
+	if (has(Tile::has_radar)) direct_at<map::remove_radar_tower>(c, depth, map, x, y);
+	clear(Tile::road | Tile::railroad | Tile::mine | Tile::irrigation | Tile::fortress | Tile::barricade | Tile::airfield |
+	      Tile::radar | Tile::outpost);
+	if (static_cast<uint8_t>(virtual_at(c, depth, tile().addr, Tile::is_water))) return;
+	virtual_at(c, depth, tile().addr, Tile::set_flags, {Tile::overlays, Tile::pollution, u32(x), u32(y)});
+	if (const City city = direct_at<map::city_at>(c, depth, x, y)) {
+		const int32_t id = Field<int32_t>(c.mem, globals::players_id + u32(screen_player(c)) * player_size);
+		if (tile().explored() & bit(id)) {
+			text_param(c, depth, 0, city.name().addr);
+			map_message(c, depth, x, y, globals::str_vlc_kills_city);
+		}
+		direct_at<cities::raze>(c, depth, city, int32_t{city.owner()}, false);
+	}
+	// Whether the screen player was told of a unit lost, a byte the original
+	// keeps in the `y` argument's slot, which its caller's frame holds.
+	Field<uint8_t> told(c.mem, c.esp + 8);
+	told = 0;
+	if (!(x >= 0 && x < map.width() && y >= 0 && y < map.height())) return;
+	// The units on it, by tile_units_get, then the walk inlined.
+	const TileUnits list = the_tile_units(c);
+	const IdList units = the_unit_list(c);
+	const int32_t first = static_cast<int32_t>(virtual_at(c, depth, tile().addr, Tile::get_unit));
+	for (int32_t id = direct_at<tile_units::get>(c, depth, list, first, gaddr<int32_t>(next)); id != -1;) {
+		if (const Unit u = find_unit(units, id)) {
+			if (!told && u.owner() == screen_player(c)) {
+				map_message(c, depth, x, y, globals::str_vlc_kills_unit);
+				told = 1;
+			}
+			direct_at<units::despawn>(c, depth, u, 0, false, false, false, false, false, true);
+		}
+		const int32_t slot = Field<int32_t>(c.mem, next);
+		if (list.slots().get() && slot >= 0 && slot <= list.last()) {
+			const auto s = list.slots()[u32(slot)];
+			Field<int32_t>(c.mem, next) = s.next();
+			id = s.unit();
+		} else {
+			Field<int32_t>(c.mem, next) = -1;
+			id = list.no_unit();
+		}
+	}
+}
+
 void climate(rc::Cpu& c) {
 	constexpr uint32_t depth = 0xc0;
 	const uint32_t dx = c.esp - 0xa0, dy = c.esp - 0x9c;
@@ -421,17 +540,17 @@ void climate(rc::Cpu& c) {
 					const int32_t r = draw(c, depth, u32(Field<int32_t>(c.mem, globals::game_setup_eruption_period)));
 					if (r >= years) {
 						virtual_at(c, depth, tile.addr, Tile::set_unknown_34, {0});
-						method_at(c, depth, civ3_tile_stop_effect, tile.addr);
+						direct_at<tile::stop_effect>(c, depth, tile);
 						continue;
 					}
 					const int32_t s = draw(c, depth, stage_draw);
 					virtual_at(c, depth, tile.addr, Tile::set_unknown_34, {u32(s + 1)});
 					if (s >= 3) continue;
-					method_at(c, depth, civ3_tile_start_effect, tile.addr, {u32(smoke_effect), u32(x), u32(y), effect_frames, effect_speed});
+					direct_at<tile::start_effect>(c, depth, tile, smoke_effect, x, y, effect_random_start, effect_unread);
 					if (seen(x, y)) map_message(c, depth, x, y, globals::str_vlc_active);
 				} else if (stage < erupting) {
 					if (tile.effect() == 0)
-						method_at(c, depth, civ3_tile_start_effect, tile.addr, {u32(smoke_effect), u32(x), u32(y), effect_frames, effect_speed});
+						direct_at<tile::start_effect>(c, depth, tile, smoke_effect, x, y, effect_random_start, effect_unread);
 					virtual_at(c, depth, tile.addr, Tile::set_unknown_34, {u32(stage + 1)});
 				} else {
 					const uint32_t lava = globals::lava;
@@ -443,7 +562,7 @@ void climate(rc::Cpu& c) {
 					}
 					if (seen(x, y)) map_message(c, depth, x, y, globals::str_vlc_erupts);
 					virtual_at(c, depth, tile.addr, Tile::set_unknown_34, {0});
-					method_at(c, depth, civ3_tile_start_effect, tile.addr, {u32(lava_effect), u32(x), u32(y), effect_frames, effect_speed});
+					direct_at<tile::start_effect>(c, depth, tile, lava_effect, x, y, effect_random_start, effect_unread);
 					uint32_t flows = 0;
 					for (int32_t k = 1; k < neighbours && flows < 8 * lava_tiles; ++k) {
 						direct_at<map::neighbor_offset>(c, depth, k, gaddr<int32_t>(dx), gaddr<int32_t>(dy));
@@ -469,10 +588,10 @@ void climate(rc::Cpu& c) {
 						if (draw(c, depth, lava_draw) >= chance) continue;
 						Field<int32_t>(c.mem, Field<uint32_t>(c.mem, lava + 4) + flows) = nx;
 						Field<int32_t>(c.mem, Field<uint32_t>(c.mem, lava + 4) + flows + 4) = ny;
-						call_at(c, depth, civ3_volcano_lava, {u32(nx), u32(ny)});
+						direct_at<volcano_lava>(c, depth, nx, ny);
 						flows += 8;
 					}
-					call_at(c, depth, civ3_volcano_lava, {u32(x), u32(y)});
+					direct_at<volcano_lava>(c, depth, x, y);
 				}
 			}
 		}
@@ -694,6 +813,8 @@ void place_barbarian_camp(rc::Cpu& c, Player p) {
 CIV3_ADAPTER(world_plague, civ3::world::plague);
 CIV3_ADAPTER(world_resource_upkeep, civ3::world::resource_upkeep);
 CIV3_ADAPTER(world_climate, civ3::world::climate);
+CIV3_ADAPTER(volcano_lava, civ3::world::volcano_lava);
+CIV3_ADAPTER(city_catch_plague, civ3::cities::catch_plague);
 CIV3_ADAPTER(player_place_barbarian_camp, civ3::players::place_barbarian_camp);
 CIV3_ADAPTER(city_plague_turn, civ3::cities::plague_turn);
 CIV3_ADAPTER(city_plague_end, civ3::cities::plague_end);

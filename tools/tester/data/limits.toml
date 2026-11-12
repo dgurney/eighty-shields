@@ -4348,3 +4348,37 @@ why = "the scalar deleting destructor's flag, bit 0 to free it: nothing calls it
 lo = 1
 hi = 2147483647
 why = "its one caller, city_destroy_building's sale, passes the city's shields (0 or more) plus the sold improvement's shields, which it only passes when above 0 (0x004c1702..0x004c1713); neither is bounded above"
+
+["player_spawn_unit:s6"]
+lo = 0
+hi = 2
+why = "the new unit's leader kind (Unit::LeaderKind): 0 at most calls, 1 for a military leader from a victory (combat_credit.cpp's leader), 2 for a scientific leader (player_techs.cpp's spawn at the capital, the original's 0x00561cc0 pushes 2)"
+
+["unit_set_leader_kind:s0"]
+lo = 0
+hi = 2
+why = "the spawn's leader kind, which its one caller (player_spawn_unit, unit_spawn.cpp; the original's 0x0056986a) passes on: 0, 1 from a victory's military leader (combat_credit.cpp), 2 from a scientific leader (player_techs.cpp, 0x00561cc0)"
+
+["rules_culture_level:s0"]
+lo = 0
+hi = 2147483647
+why = "a player's culture total, which its one caller (culture_add_turn, city_culture.cpp; the original's 0x004f8ee0) passes after adding the turn's culture: kept at none or above, with no cap"
+
+["unit_id_list_insert_after:s0"]
+lo = 0
+hi = 8191
+why = "a new unit's id, which unit_init (unit_spawn.cpp; the original's 0x005bbba0) passes for the screen player's unit: the unit list's first free slot or the one past its last (id_list::insert), 0 for the first unit of an empty list, as at a new game's start, and below 0x2000, as the spawn refuses a unit where the list has 0x2000 (0x005694fe)"
+
+["tile_start_effect:s1"]
+lo = 0
+hi = 99
+why = "the effect's tile's x, which the climate's three calls (world_turn.cpp; the original's 0x004f45a5, 0x004f476f, 0x004f47dc) pass for a volcano's tile or its lava's, any tile of the map: from 0 at its west edge to its width less one, which the world sizes make 99 and more"
+
+["tile_start_effect:s2"]
+lo = 0
+hi = 99
+why = "the effect's tile's y, which the climate's three calls (world_turn.cpp; the original's 0x004f45a6, 0x004f4770, 0x004f47dd) pass for a volcano's tile or its lava's, any tile of the map: from 0 at its north edge to its height less one, which the world sizes make 99 and more"
+
+["unit_id_list_insert_after:s1"]
+values = [0]
+why = "the main screen's cycle cursor, which unit_init (unit_spawn.cpp; the original's 0x005bbba0) passes unchecked: the assembly of the units to cycle sets it null (main_screen_assemble_units, main_screen.cpp), and the insert takes null as the list's end"

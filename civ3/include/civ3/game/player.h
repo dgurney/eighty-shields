@@ -168,7 +168,7 @@ struct PlayerLayout {
 	int32_t capital;                   // 0x002c, a city's id, -1 for none
 	int32_t difficulty;                // 0x0030, a DIFF record's index
 	int32_t government_timer;          // 0x0034, the AI's: when it is not above 0, it picks a government
-	int32_t unknown_38;                // 0x0038
+	int32_t next_military_leader;      // 0x0038, the RACE record's military leader the next great leader is named after
 	int32_t golden_age_end;            // 0x003c, a turn, or -1 [guess]
 	uint32_t flags;                    // 0x0040
 	int32_t gold_key;                  // 0x0044, the treasury is gold_key + gold_rest
@@ -190,7 +190,7 @@ struct PlayerLayout {
 	int32_t future_techs;              // 0x0104, the future techs learned, a part of the score (score::turn_score)
 	int16_t units_by_strategy[32];     // 0x0108, units by AI strategy; saves before minor 1 have 18
 	int16_t units_in_production[32];   // 0x0148, the units its cities build, by AI strategy (city_set_production adds a unit order's); saves before minor 1 have 18
-	int16_t unknown_188;               // 0x0188, a word (0x0056995a's inc), which the army command reads [guess: armies]
+	int16_t army_count;                // 0x0188, its units of a type with ability 0x12 (an army's), which a spawn counts (player_spawn_unit)
 	uint8_t pad_18a[2];
 	int32_t unit_count;                // 0x018c
 	int32_t military_unit_count;       // 0x0190
@@ -265,7 +265,7 @@ struct PlayerLayout {
 	int32_t capital_taker;             // 0x15cc, the player that took its capital last; -1 from the constructor; from version 2
 	uint32_t unknown_15d0;             // 0x15d0, the constructor clears bit 0; from version 3
 	int32_t unknown_15d4;              // 0x15d4, from version 3
-	int32_t unknown_15d8;              // 0x15d8, from version 4
+	int32_t next_scientific_leader;    // 0x15d8, from version 4: the RACE record's scientific leader the next is named after
 	gaddr<int16_t> building_counts;    // 0x15dc, by BLDG record
 	gaddr<int16_t> improvements_ordered; // 0x15e0, by BLDG record
 	gaddr<int16_t> improvement_weights; // 0x15e4, by BLDG record
@@ -297,7 +297,7 @@ static_assert(offsetof(PlayerLayout, unknown_28) == 0x0028);
 static_assert(offsetof(PlayerLayout, capital) == 0x002c);
 static_assert(offsetof(PlayerLayout, difficulty) == 0x0030);
 static_assert(offsetof(PlayerLayout, government_timer) == 0x0034);
-static_assert(offsetof(PlayerLayout, unknown_38) == 0x0038);
+static_assert(offsetof(PlayerLayout, next_military_leader) == 0x0038);
 static_assert(offsetof(PlayerLayout, golden_age_end) == 0x003c);
 static_assert(offsetof(PlayerLayout, flags) == 0x0040);
 static_assert(offsetof(PlayerLayout, gold_key) == 0x0044);
@@ -318,7 +318,7 @@ static_assert(offsetof(PlayerLayout, research_turns) == 0x0100);
 static_assert(offsetof(PlayerLayout, future_techs) == 0x0104);
 static_assert(offsetof(PlayerLayout, units_by_strategy) == 0x0108);
 static_assert(offsetof(PlayerLayout, units_in_production) == 0x0148);
-static_assert(offsetof(PlayerLayout, unknown_188) == 0x0188);
+static_assert(offsetof(PlayerLayout, army_count) == 0x0188);
 static_assert(offsetof(PlayerLayout, unit_count) == 0x018c);
 static_assert(offsetof(PlayerLayout, military_unit_count) == 0x0190);
 static_assert(offsetof(PlayerLayout, city_count) == 0x0194);
@@ -379,7 +379,7 @@ static_assert(offsetof(PlayerLayout, capital_loss_turns) == 0x15c8);
 static_assert(offsetof(PlayerLayout, capital_taker) == 0x15cc);
 static_assert(offsetof(PlayerLayout, unknown_15d0) == 0x15d0);
 static_assert(offsetof(PlayerLayout, unknown_15d4) == 0x15d4);
-static_assert(offsetof(PlayerLayout, unknown_15d8) == 0x15d8);
+static_assert(offsetof(PlayerLayout, next_scientific_leader) == 0x15d8);
 static_assert(offsetof(PlayerLayout, building_counts) == 0x15dc);
 static_assert(offsetof(PlayerLayout, improvements_ordered) == 0x15e0);
 static_assert(offsetof(PlayerLayout, improvement_weights) == 0x15e4);
@@ -406,11 +406,14 @@ static_assert(offsetof(PlayerLayout, hash) == 0x20d0);
 static_assert(sizeof(PlayerLayout) == 0x20e4);
 
 struct Player : View<Player, PlayerLayout> {
+	// A bit of `flags`: the person has seen the plague's popup (VERBOSE_PLAGUE),
+	// after which a city's plague is told by a summary (cities::catch_plague).
+	static constexpr uint32_t plague_popup_shown = 0x200;
 	using View::View;
-	CIV3_FIELDS(io, id, race, unknown_24, unknown_28, capital, difficulty, government_timer, unknown_38,
+	CIV3_FIELDS(io, id, race, unknown_24, unknown_28, capital, difficulty, government_timer, next_military_leader,
 	            golden_age_end, flags, gold_key, gold_rest, score, unknown_50, unknown_9c, government,
 	            mobilized, tiles_discovered, unknown_ac, unknown_ad, unknown_f0, era, research_bulbs, research,
-	            research_turns, future_techs, units_by_strategy, units_in_production, unknown_188, unit_count,
+	            research_turns, future_techs, units_by_strategy, units_in_production, army_count, unit_count,
 	            military_unit_count, city_count, colony_count, landmass_count, unknown_1a0, luxury_rate,
 	            science_rate, tax_rate, relations, unknown_b30, unknown_bb0, unknown_c30, unknown_cb0, at_war,
 	            embassy, spy, unknown_d90, unknown_db0, unknown_e30, contact, treaties, alliances,
@@ -420,7 +423,7 @@ struct Player : View<Player, PlayerLayout> {
 	            next_city_name, unknown_130c, deal_waiting, deal_message, deal_arg, deal_from, deal_no_audience, deal_meeting,
 	            deal_their_proposal, contact_waiting, contact_kind,
 	            record_version, cities_lost, unknown_15b8, capital_loss_turns, capital_taker, unknown_15d0, unknown_15d4,
-	            unknown_15d8, building_counts, improvements_ordered, improvement_weights, small_wonder_cities, unknown_15ec,
+	            next_scientific_leader, building_counts, improvements_ordered, improvement_weights, small_wonder_cities, unknown_15ec,
 	            unit_type_counts, units_ordered, unit_weights, spaceship_parts, unknown_1600, unknown_1604,
 	            unknown_1608, unknown_160c, cities_on_landmass, unknown_1614, spare_resources, lists, culture,
 	            espionage, ring, hotseat_offers, lists_1ed0, hash)
@@ -783,6 +786,20 @@ void hut_outcome(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t kind, gaddr
 void take_goody_hut(rc::Cpu& c, Player p, int32_t x, int32_t y, Unit u);
 void capture_camp(rc::Cpu& c, Player p, int32_t x, int32_t y);
 void spawn_at_capital(rc::Cpu& c, Player p, int32_t type);
+// Its new unit of `type` at (x, y) (civ3/game/unit_spawn.cpp), or none:
+// none where the unit list is full, for no type, where another's unit holds
+// the tile unless `occupied_ok`, or where `id` names a unit already. At `id`
+// in the unit list (-1 for the first free slot); a person's takes its base
+// type's first defending variant; set up (unit_init) with the barbarian
+// `tribe`, of the leader kind and, other than -1, the race given; counted by
+// the player and the game, its art loaded, a great leader named, and moved
+// onto its tile; the wait cursor shown meanwhile.
+Unit spawn_unit(rc::Cpu& c, Player p, int32_t type, int32_t x, int32_t y, int32_t tribe, int32_t id, uint8_t occupied_ok,
+                int32_t leader_kind, int32_t race);
+// A great leader's name for the unit: of its civilization's scientific
+// leaders for a scientific leader where there are any, else of its military
+// ones, the player's next of them, which moves on.
+void name_leader(rc::Cpu& c, Player p, Unit u);
 
 // Its workers' jobs (civ3/game/worker_jobs.cpp): whether it can do a job at
 // (x, y), by the job's own conditions, the tech, the overlays the job needs
@@ -974,6 +991,10 @@ gaddr<char> civ_noun(rc::Cpu& c, Player p);
 gaddr<char> civ_formal_name(rc::Cpu& c, Player p);
 gaddr<char> leader_name(rc::Cpu& c, Player p);
 gaddr<char> leader_title(rc::Cpu& c, Player p);
+// The same texts for the callers that inline them (no call of the
+// functions above).
+gaddr<char> leader_name_text(rc::Cpu& c, Player p);
+gaddr<char> leader_title_text(rc::Cpu& c, Player p);
 int32_t leader_gender(rc::Cpu& c, Player p);
 void leader_pronoun(rc::Cpu& c, Player p, gaddr<char> out, int32_t size);
 uint32_t civ_color(rc::Cpu& c, Player p);
@@ -1033,6 +1054,11 @@ int32_t building_points(rc::Cpu& c, Culture self, int32_t b, City city);
 // civ3/game/city_culture.cpp): the record whose ratio_percent the ratio
 // in a hundred reaches.
 int32_t opinion(rc::Cpu& c, int32_t mine, int32_t theirs);
+// The turn's culture of its owner (civ3/game/city_culture.cpp): none under
+// a government of catastrophic corruption; else its cities' income of the
+// turn, never below none, added to the total, never below none, and the
+// total's level.
+void add_turn(rc::Cpu& c, Culture self);
 
 } // namespace civ3::culture
 
@@ -1046,6 +1072,7 @@ bool look_up(rc::Cpu& c, PlayerHash h, int32_t key, gaddr<int32_t> value);
 
 CIV3_NATIVE(thiscall, civ3::culture::building_points, culture_building_points);
 CIV3_NATIVE(stdcall, civ3::culture::opinion, culture_opinion);
+CIV3_NATIVE(thiscall, civ3::culture::add_turn, culture_add_turn);
 CIV3_NATIVE(thiscall, civ3::hash_table::look_up, hash_table_look_up);
 CIV3_NATIVE(thiscall, civ3::players::add_unit_strategies, player_add_unit_strategies);
 CIV3_NATIVE(thiscall, civ3::players::remove_unit_strategies, player_remove_unit_strategies);
@@ -1136,6 +1163,8 @@ CIV3_NATIVE(thiscall, civ3::players::hut_outcome, player_hut_outcome);
 CIV3_NATIVE(thiscall, civ3::players::take_goody_hut, player_take_goody_hut);
 CIV3_NATIVE(thiscall, civ3::players::capture_camp, player_capture_camp);
 CIV3_NATIVE(thiscall, civ3::players::spawn_at_capital, player_spawn_at_capital);
+CIV3_NATIVE(thiscall, civ3::players::spawn_unit, player_spawn_unit);
+CIV3_NATIVE(thiscall, civ3::players::name_leader, player_name_leader);
 CIV3_NATIVE(thiscall, civ3::players::can_do_worker_job, player_can_do_worker_job);
 CIV3_NATIVE(thiscall, civ3::players::has_resources_for_job, player_has_resources_for_job);
 CIV3_NATIVE(thiscall, civ3::players::embassy_or_spy, player_embassy_or_spy);

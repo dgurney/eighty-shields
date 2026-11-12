@@ -437,6 +437,8 @@ namespace world {
 void plague(rc::Cpu& c);
 void resource_upkeep(rc::Cpu& c);
 void climate(rc::Cpu& c);
+// Lava over (x, y), as an eruption sends it (civ3/game/world_turn.cpp).
+void volcano_lava(rc::Cpu& c, int32_t x, int32_t y);
 // The turn loop's (civ3/game/turn_loop.cpp): the turn between the players'
 // (perform_interturn), and the two most cultured cities marked.
 void interturn(rc::Cpu& c);
@@ -466,6 +468,7 @@ CIV3_NATIVE(thiscall, civ3::game::allocate_wonder_arrays, game_allocate_wonder_a
 CIV3_NATIVE(cdecl, civ3::world::plague, world_plague);
 CIV3_NATIVE(cdecl, civ3::world::resource_upkeep, world_resource_upkeep);
 CIV3_NATIVE(cdecl, civ3::world::climate, world_climate);
+CIV3_NATIVE(cdecl, civ3::world::volcano_lava, volcano_lava);
 CIV3_NATIVE(cdecl, civ3::world::interturn, perform_interturn);
 CIV3_NATIVE(cdecl, civ3::world::mark_culture_leaders, world_mark_culture_leaders);
 CIV3_NATIVE(thiscall, civ3::world::power_ranking, game_power_ranking);

@@ -323,6 +323,10 @@ namespace rules {
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
 int32_t write(rc::Cpu& c, Rules r, gaddr<CrtFile> file);
+// The culture level of a total of culture points: the first level i whose
+// border_expansion_multiplier << i is not below it, else the last
+// (culture_level_count - 1, 0 for none).
+int32_t culture_level(rc::Cpu& c, Rules r, int32_t points);
 
 } // namespace rules
 
@@ -332,3 +336,4 @@ CIV3_NATIVE(thiscall, civ3::biq::game_setup::civ_alliance, biq_game_setup_civ_al
 CIV3_NATIVE(thiscall, civ3::biq::game_setup::has_alliances, game_setup_has_alliances);
 CIV3_NATIVE(thiscall, civ3::biq::game_setup::write, biq_game_setup_write);
 CIV3_NATIVE(thiscall, civ3::biq::rules::write, biq_rules_write);
+CIV3_NATIVE(thiscall, civ3::biq::rules::culture_level, rules_culture_level);

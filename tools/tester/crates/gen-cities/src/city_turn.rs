@@ -264,7 +264,7 @@ pub const CIV_COPIED: [(i64, &str); 5] = [
     (0x18, "civilization_get_noun"),
 ];
 const CIV_NAMES: &[&str] = &[CIV_COPIED[0].1, CIV_COPIED[1].1, CIV_COPIED[2].1, CIV_COPIED[3].1, CIV_COPIED[4].1];
-pub const CIV_COPYING: &[&str] = &["trader-screen", "phase-player"];
+pub const CIV_COPYING: &[&str] = &["trader-screen", "phase-player", "phase-spawner"];
 
 pub const FIRST: &[&str] = &[
     "turn-city",
@@ -280,6 +280,8 @@ pub const FIRST: &[&str] = &[
     "phase-builder",
     "phase-cities-4c",
     "phase-auto",
+    "phase-culture",
+    "phase-spawner",
     "phase-unit",
     "phase-greeter",
     "phase-embargoer",
@@ -1359,6 +1361,129 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
                 cx.st.write32(vtable + 0x4C, entry);
             }
             int(player)
+        }
+        "phase-spawner" => {
+            // A player that spawns units (unit_spawn.cpp): its counts of units as a game keeps them (by AI
+            // strategy, by type, armies, military ones), the game's count, whether a person plays it, its
+            // custom leader's title now and then, and its civilization's leaders' names that a great leader
+            // takes, its next of each within them.
+            // A reviewer's world, whose unit list a phase-unit takes from.
+            let player = phase_world(cx, edge)?;
+            diplomacy_world(cx)?;
+            let id = phase_id(cx.ctx, base);
+            dealer_world(cx, id)?;
+            reviewer_block(cx, player)?;
+            // The civilizations the scenario's array holds now (the phase world places them again where the
+            // test has the RACE getters' copies).
+            let types = query(cx.ctx).types.max(1);
+            let civ = read32(cx.st, cx.places["scenario_civilizations"]);
+            // Great leaders now and then: the types' ability 0x13 (a scientific leader's) and the units' kinds of
+            // leader (Unit::LeaderKind, bit 1 a scientific one).
+            let types_at = query(cx.ctx).types_at;
+            if types_at != 0 {
+                for t in 0..types {
+                    let at = types_at + cq::TYPE_SIZE * t;
+                    let v = read32(cx.st, at + cq::TYPE_ABILITIES);
+                    let v = if cx.rng.random() < 0.5 { v | 1 << 0x13 } else { v & !(1 << 0x13) };
+                    cx.st.write32(at + cq::TYPE_ABILITIES, v);
+                }
+            }
+            let list = cx.places["unit_list"];
+            let (slots, last) = (read32(cx.st, list + LIST_SLOTS), read32(cx.st, list + LIST_LAST));
+            for i in 0..=last {
+                let item = read32(cx.st, slots + 8 * i + 4);
+                if item != 0 {
+                    let kind = cx.rng.choice(&[0, 0, 1, 2]);
+                    cx.st.write32(item - UNIT_ITEM + 0x1F4, kind);
+                }
+            }
+            let small = |cx: &mut Cx| cx.rng.choice(&[0, 0, 1, 3, 12]);
+            for (at, n) in [(0x18C, 1), (0x190, 1)] {
+                for k in 0..n {
+                    let v = small(cx);
+                    cx.st.write32(player + at + 4 * k, v);
+                }
+            }
+            let by: Vec<u8> = (0..20).flat_map(|_| (cx.rng.choice(&[0i16, 0, 1, 4])).to_le_bytes()).collect();
+            cx.st.write(player + PLAYER_UNITS_BY_STRATEGY, &by);
+            let armies = cx.rng.choice(&[0i16, 0, 1, 2]);
+            cx.st.write(player + 0x188, &armies.to_le_bytes());
+            let counts: Vec<u8> = (0..types).flat_map(|_| (cx.rng.choice(&[0i16, 0, 1, 5])).to_le_bytes()).collect();
+            let counts = place(cx, &counts)?;
+            cx.st.write32(player + 0x15F0, counts);
+            let game = cx.places["game"];
+            let units = cx.rng.choice(&[0, 20, 300]);
+            cx.st.write32(game + 0x34, units);
+            let human = if cx.rng.random() < 0.4 { 1 << id } else { 0 };
+            let others = cx.rng.getrandbits(32) & !(1 << id) & !1;
+            cx.st.write32(game + 0x64, human | others);
+            let mut title = vec![0u8; 0x18];
+            if cx.rng.random() < 0.3 {
+                title[..4].copy_from_slice(b"King");
+            }
+            cx.st.write(player + 0x111C, &title);
+            let civ_count = turn(cx.ctx).civ_count.min(CIVS);
+            let race = if id == 0 || civ_count < 2 { 0 } else { cx.rng.randrange(1, civ_count) };
+            cx.st.write32(player + PLAYER_RACE, race);
+            if let Some(&g) = cx.places.get("players_race") {
+                cx.st.write32(g + cq::PLAYER_SIZE * id, race);
+            }
+            if civ != 0 {
+                let rec = civ + CIV_SIZE * race;
+                // Its getters, the game's (a units' world's records have a vtable of their own).
+                let vtable = read32(cx.st, rec);
+                for (slot, name) in CIV_COPIED {
+                    let entry = cx.guests[&format!("copy:{name}")].entry();
+                    cx.st.write32(vtable + slot, entry);
+                }
+                let military = cx.rng.randrange(1, 4);
+                let science = cx.rng.choice(&[0, 0, 2]);
+                let names = |cx: &mut Cx, n: i64| -> R<i64> {
+                    let mut data = vec![0u8; (0x20 * n.max(1)) as usize];
+                    for k in 0..n as usize {
+                        data[k * 0x20..k * 0x20 + 3].copy_from_slice(b"Leo");
+                        data[k * 0x20 + 3] = b'a' + k as u8;
+                    }
+                    place(cx, &data)
+                };
+                let mut name = vec![0u8; 0x20 + 0x18];
+                name[..9].copy_from_slice(b"Cleopatra");
+                name[0x20..0x25].copy_from_slice(b"Queen");
+                cx.st.write(rec + 0x1C, &name);
+                let gender = cx.rng.randrange_to(2);
+                cx.st.write32(rec + 0x910, gender);
+                let m = names(cx, military)?;
+                cx.st.write32(rec + 0x18, m);
+                cx.st.write32(rec + 0x92C, military);
+                let sci = if science == 0 { 0 } else { names(cx, science)? };
+                cx.st.write32(rec + 0x96C, science);
+                cx.st.write32(rec + 0x970, sci);
+                let next_m = cx.rng.randrange_to(military);
+                cx.st.write32(player + 0x38, next_m);
+                let next_s = if science == 0 { 0 } else { cx.rng.randrange_to(science) };
+                cx.st.write32(player + 0x15D8, next_s);
+            }
+            int(player)
+        }
+        "phase-culture" => {
+            // The player's Culture (player.h, at 0x181c), of its owner, its total of culture points and level
+            // as a game gives them, and its last turn's points.
+            let player = phase_world(cx, edge)?;
+            let id = phase_id(cx.ctx, base);
+            let at = player + cq::PLAYER_CULTURE;
+            let total = cx.rng.choice(&[0, 3, 100, 1500, 30000]);
+            // The RULE record's culture levels that its level is of: their count (conquests.biq's 6; none in a
+            // file without them) and the points of the first (border_expansion_multiplier).
+            let rules = cx.places["scenario"] + 0x3CDC;
+            let multiplier = cx.rng.choice(&[10, 100, 1000]);
+            let levels = cx.rng.choice(&[0, 1, 6, 6]);
+            cx.st.write(rules + 0x114, &le_words([multiplier, levels]));
+            let fields = le_words([cx.rng.randrange_to(6), total, cx.rng.choice(&[0, 2, 40]), id]);
+            cx.st.write(at + 0x1C, &fields);
+            if let Some(&g) = cx.places.get("players_culture") {
+                cx.st.write(g + cq::PLAYER_SIZE * id + 0x1C, &fields);
+            }
+            int(at)
         }
         "phase-auto" => {
             // The player's table of improvements without building them, with the game's methods: none yet,
@@ -2661,6 +2786,8 @@ pub fn module() -> Module {
             phase("phase-builder", PHASE_EDGES),
             phase("phase-cities-4c", PHASE_EDGES),
             phase("phase-auto", PHASE_EDGES),
+            phase("phase-culture", PHASE_EDGES),
+            phase("phase-spawner", PHASE_EDGES),
             KindDecl::new("player-hash", 3),
             phase("phase-trader", PHASE_EDGES),
             phase("trader-screen", PHASE_EDGES),

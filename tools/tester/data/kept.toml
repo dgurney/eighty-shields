@@ -148,10 +148,12 @@ aerial_view_set_city = { frame = [], registers = [] }
 aerial_view_static_destruct = { frame = [], registers = [] }
 aerial_view_static_init = { frame = [], registers = [] }
 airbase_list_initialize = { frame = [], registers = [] }
+airbase_reset_airlift = { frame = [], registers = [] }
 airfield_remove = { frame = [], registers = [] }
 airfield_transfer = { frame = [], registers = [] }
 airport_icon_destroy = { frame = [], registers = [] }
 airport_icon_initialize = { frame = [], registers = [] }
+animator_end_messages = { frame = [], registers = [] }
 animator_init = { frame = [], registers = [] }
 animator_reset = { frame = [], registers = [] }
 animator_update = { frame = [], registers = [] }
@@ -428,6 +430,7 @@ city_can_teleport = { frame = [], registers = [] }
 city_can_trade_via_air = { frame = [], registers = [] }
 city_can_trade_via_water = { frame = [], registers = [] }
 city_capture_citizens = { frame = [], registers = [] }
+city_catch_plague = { frame = [], registers = [] }
 city_change_moods = { frame = [], registers = [] }
 city_cheapest_defender_order = { frame = [], registers = [] }
 city_citizen_at = { frame = [], registers = [] }
@@ -737,6 +740,7 @@ clamp_int = { frame = [], registers = [] }
 close_button_sprites_destroy = { frame = [], registers = [] }
 close_button_sprites_initialize = { frame = [], registers = [] }
 colony_list_initialize = { frame = [], registers = [] }
+colony_place = { frame = [], registers = [] }
 colony_remove = { frame = [], registers = [] }
 combat_occupier_at = { frame = [], registers = [] }
 combo_art_free = { frame = [], registers = [] }
@@ -822,6 +826,7 @@ credits_initialize = { frame = [], registers = [] }
 credits_sound_destroy = { frame = [], registers = [] }
 credits_sound_initialize = { frame = [], registers = [] }
 culture_add = { frame = [], registers = [] }
+culture_add_turn = { frame = [], registers = [] }
 culture_advisor_command = { frame = [], registers = [] }
 culture_advisor_delete = { frame = [], registers = [] }
 culture_advisor_delete_from_surface = { frame = [], registers = [] }
@@ -1473,6 +1478,7 @@ is_multiplayer_host = { frame = [], registers = [] }
 is_single_player = { frame = [], registers = ["ecx[16:31]"] }
 key_sequence_differs = { frame = [], registers = [] }
 language_set = { frame = [], registers = [] }
+lava_at = { frame = [], registers = [] }
 lava_destroy = { frame = [], registers = [] }
 lava_initialize = { frame = [], registers = [] }
 leader_art_advance = { frame = [], registers = [] }
@@ -1656,6 +1662,7 @@ map_renderer_init = { frame = [], registers = [] }
 map_renderer_load_images = { frame = [], registers = [] }
 map_reset_terrain = { frame = [], registers = [] }
 map_resource_runs_out = { frame = [], registers = [] }
+map_resource_site_ok = { frame = [], registers = [] }
 map_reveal = { frame = [], registers = [] }
 map_river_course = { frame = [], registers = [] }
 map_river_crosses = { frame = [], registers = [] }
@@ -1860,6 +1867,7 @@ play_city_sound = { frame = [], registers = [] }
 play_sound_effect = { frame = [], registers = [] }
 player_accepts_un_election = { frame = [], registers = [] }
 player_add_airbase = { frame = [], registers = [] }
+player_add_colony = { frame = [], registers = [] }
 player_add_outpost = { frame = [], registers = [] }
 player_add_radar_tower = { frame = [], registers = [] }
 player_add_unit_strategies = { frame = [], registers = [] }
@@ -2044,6 +2052,7 @@ player_make_contact = { frame = [], registers = [] }
 player_make_peace = { frame = [], registers = [] }
 player_may_build_unit_type = { frame = [], registers = [] }
 player_mood_toward = { frame = [], registers = [] }
+player_name_leader = { frame = [], registers = [] }
 player_negotiate_all = { frame = [], registers = [] }
 player_negotiate_with = { frame = [], registers = [] }
 player_next_city_name = { frame = [], registers = [] }
@@ -2092,6 +2101,7 @@ player_shares_landmass = { frame = [], registers = [] }
 player_small_wonder_income = { frame = [], registers = [] }
 player_spare_unit_support = { frame = [], registers = [] }
 player_spawn_at_capital = { frame = [], registers = [] }
+player_spawn_unit = { frame = [], registers = [] }
 player_spy_caught = { frame = [], registers = [] }
 player_start = { frame = [], registers = [] }
 player_start_golden_age = { frame = [], registers = [] }
@@ -2348,6 +2358,7 @@ right_click_menu_initialize = { frame = [], registers = [] }
 ring_remove_at = { frame = [], registers = [] }
 round_button_sprites_destroy = { frame = [], registers = [] }
 round_button_sprites_initialize = { frame = [], registers = [] }
+rules_culture_level = { frame = [], registers = [] }
 save_file_dialog = { frame = [], registers = [] }
 save_game = { frame = [], registers = [] }
 save_game_dialog = { frame = [], registers = [] }
@@ -2879,6 +2890,7 @@ temp_file_destruct = { frame = [], registers = [] }
 terrain_construct = { frame = [], registers = [] }
 terrain_default_landmark = { frame = [], registers = [] }
 terrain_destruct = { frame = [], registers = [] }
+terrain_has_resource_bits = { frame = [], registers = [] }
 terrain_read = { frame = [], registers = [] }
 terrain_set_causes_disease = { frame = [], registers = [] }
 terrain_set_disease_cured = { frame = [], registers = [] }
@@ -3085,6 +3097,8 @@ tile_set_unknown_24 = { frame = [], registers = [] }
 tile_set_unknown_34 = { frame = [], registers = [] }
 tile_set_water_base = { frame = [], registers = [] }
 tile_stage = { frame = [], registers = [] }
+tile_start_effect = { frame = [], registers = [] }
+tile_stop_effect = { frame = [], registers = [] }
 tile_terrain_flags = { frame = [], registers = [] }
 tile_terrain_rule_70 = { frame = [], registers = [] }
 tile_terrain_rule_74 = { frame = [], registers = [] }
@@ -3330,8 +3344,10 @@ unit_has_military_ability = { frame = [], registers = [] }
 unit_heal = { frame = [], registers = [] }
 unit_holders_at = { frame = [], registers = [] }
 unit_hurry_production = { frame = [], registers = [] }
+unit_id_list_insert_after = { frame = [], registers = [] }
 unit_ignores_movement_cost = { frame = [], registers = [] }
 unit_in_rebase_range = { frame = [], registers = [] }
+unit_init = { frame = [], registers = [] }
 unit_is_at = { frame = [], registers = [] }
 unit_is_enemy_of_player = { frame = [], registers = [] }
 unit_is_enemy_of_unit = { frame = [], registers = [] }
@@ -3378,6 +3394,7 @@ unit_score_kill = { frame = [], registers = [] }
 unit_seek_colony = { frame = [], registers = [] }
 unit_select_transport = { frame = [], registers = [] }
 unit_set_escortee = { frame = [], registers = [] }
+unit_set_leader_kind = { frame = [], registers = [] }
 unit_set_state = { frame = [], registers = [] }
 unit_set_target = { frame = [], registers = [] }
 unit_shield_cost = { frame = [], registers = [] }
@@ -3456,6 +3473,7 @@ victory_location_list_delete = { frame = [], registers = [] }
 victory_location_list_initialize = { frame = [], registers = [] }
 victory_status_initialize = { frame = [], registers = [] }
 voice_transmit_to = { frame = [], registers = [] }
+volcano_lava = { frame = [], registers = [] }
 win_main = { frame = [], registers = [] }
 window_add_child = { frame = [], registers = [] }
 window_at_pointer = { frame = [], registers = [] }

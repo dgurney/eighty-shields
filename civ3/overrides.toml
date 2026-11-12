@@ -349,9 +349,9 @@ players_luxury_rate = { address = 0x00a5303c }
 players_science_rate = { address = 0x00a53040 }
 players_city_count = { address = 0x00a5302c }
 players_flags = { address = 0x00a52ed8 }
-# The first player's unknown_188, from which the commands index the
-# owner's (as players_at_war): its armies [likely], as a word.
-players_unknown_188 = { address = 0x00a53020, size = 2 }
+# The first player's army_count, from which the commands index the
+# owner's (as players_at_war), as a word.
+players_army_count = { address = 0x00a53020, size = 2 }
 # The first player's bytes of the barbarian tribes whose attack it has
 # heard of, its two scores that a flag brought home adds to (0x11cc as
 # above, 0x11d8), and the fifth field of its relations with player 0, from
@@ -570,6 +570,7 @@ str_summary_end_science_age = { address = 0x0072c964, size = 24 }
 # of the resources' upkeep, and of a resource gone and come.
 game_setup_plague = { address = 0x009c5b43, size = 0x121 }
 str_plague_kill = { address = 0x0068620c, size = 12 }
+str_verbose_plague = { address = 0x006861ec, size = 15 }
 str_summary_plague = { address = 0x006861fc, size = 15 }
 str_resource_upkeep = { address = 0x007296f8, size = 31 }
 str_good_disappeared = { address = 0x0072f614, size = 16 }
@@ -581,6 +582,8 @@ game_setup_eruption_period = { address = 0x009c5d70 }
 lava = { address = 0x00a283cc, size = 0x10 }
 str_vlc_active = { address = 0x007296e0, size = 11 }
 str_vlc_erupts = { address = 0x007296ec, size = 11 }
+str_vlc_kills_unit = { address = 0x00729694, size = 15 }
+str_vlc_kills_city = { address = 0x007296a4, size = 15 }
 str_global_warming = { address = 0x007296d0, size = 14 }
 str_global_warming_forest_jungle = { address = 0x007296b4, size = 28 }
 # The turn loop's (#197, civ3/game/turn_loop.cpp): the history book, whose
@@ -652,6 +655,8 @@ tech_icons = { address = 0x00c9449c }
 # The units' art: the object of their animations' loads and releases, of
 # their art's refresh, and of map_direction, which does not read it.
 unit_art = { address = 0x0073da40 }
+# The map's animated effects, a list linked by their next (TileEffect).
+tile_effects = { address = 0x00caa40c }
 era_splash = { address = 0x00a40820 }
 # The diplomacy form's byte that it is open (the form's 0xea7), which
 # keeps the person's research and era popups away meanwhile.
@@ -2580,6 +2585,7 @@ victory_location_list = { address = 0x00a52df0, size = 0x18 }
 # selected, and the tile it centres on without one [guess].
 menu_music = { address = 0xa51fe0, size = 0x6c }
 turn_waiting = { address = 0x00a26898, size = 1 }
+unit_id_node_vtable = { address = 0x00666b34, size = 4 }
 loading = { address = 0x00a26899, size = 1 }
 current_unit = { address = 0x009fd474 }
 # The autosaves (civ3/game/save.cpp): the
@@ -9233,10 +9239,14 @@ recompiled = true
 
 # the screen's player's choice of a unit that costs population [guess]: 2 builds it.
 
-# a player's new unit (C3X's Leader_spawn_unit).
+# a player's new unit (C3X's Leader_spawn_unit). Its id is always -1 (a new
+# slot): every call passes it, the original's 40 (0x004ae5bb to 0x005b74ba) and the
+# hand-written ones.
 [player_spawn_unit]
 address = 0x005694d0
-recompiled = true
+args = ["ecx=phase-spawner", "phase-unit-type", "tile-x", "tile-y", "one-of:0xffffffff,0,0x4b", "only-of:0xffffffff", "bool", "one-of:0,1,2", "one-of:0xffffffff,2"]
+globals = { map = "map-world", screen_player = "one-of:1,2,3,7", unit_vtable = "image", unit_item_vtable = "image", str_space = "image" }
+level = "native"
 
 
 
@@ -11693,7 +11703,10 @@ recompiled = true
 
 [airbase_reset_airlift]
 address = 0x005daeb0
-recompiled = true
+args = ["ecx=move-airbase"]
+globals = { map = "map-world" }
+returns = "none"
+level = "readable"
 
 # The network's message of a player's research [guess].
 [mp_send_research]
@@ -12088,9 +12101,11 @@ recompiled = true
 address = 0x005564b0
 recompiled = true
 
-[tile_effects_clear]
+[animator_end_messages]
 address = 0x004f0550
-recompiled = true
+args = ["ecx=message-animator"]
+returns = "none"
+level = "native"
 
 [player_civ_formal_name]
 address = 0x0055a340
@@ -12361,7 +12376,10 @@ level = "native"
 # conditions].
 [city_catch_plague]
 address = 0x004b3700
-recompiled = true
+args = ["ecx=phase-city"]
+globals = { map = "map-world", zoom_to_city = "bool", screen_player = "only-of:1,2,3,7", multiplayer_state = "only-of:0,4,5", "popup_vtable+0x170" = "callback:thiscall6", str_verbose_plague = "image", str_summary_plague = "image" }
+returns = "none"
+level = "native"
 
 [city_form_show]
 address = 0x004216a0
@@ -12370,21 +12388,31 @@ globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enu
 returns = "none"
 level = "native"
 
+# Its flag is always 1: its one call (0x005d6226) pushes it.
 [map_resource_site_ok]
 address = 0x005f3320
-recompiled = true
+args = ["ecx=site-map", "site-x", "site-y", "site-good", "only-of:1"]
+returns = "al"
+level = "native"
 
 # And what the climate calls: a tile's animated effect started and
 # stopped, the lava vector's resize, size, range error and element, a lava
 # flow at (x, y) (its units and city) [guess: its extent], and a TERR
-# record's name.
+# record's name. The start's random start is always 1: the climate's three
+# calls (0x004f45a3, 0x004f476d, 0x004f47da) push it.
 [tile_start_effect]
 address = 0x005da5e0
-recompiled = true
+args = ["ecx=effect-tile", "only-of:9,10", "span:0,99", "span:0,99", "only-of:1", "only-of:5"]
+globals = { tile_effects = "effect-list", animator = "image", unit_art = "image" }
+returns = "none"
+level = "native"
 
 [tile_stop_effect]
 address = 0x005da7a0
-recompiled = true
+args = ["ecx=effect-tile"]
+globals = { animator = "image" }
+returns = "none"
+level = "native"
 
 [lava_resize]
 address = 0x0058bf70
@@ -12398,13 +12426,19 @@ recompiled = true
 address = 0x004f72e0
 recompiled = true
 
+# Its index is below 3: its one call, the climate's (world_turn.cpp; the
+# original's 0x004f4525), walks the eruption's three lava tiles.
 [lava_at]
 address = 0x004f72b0
-recompiled = true
+args = ["ecx=int-vector", "span:0,2"]
+level = "readable"
 
 [volcano_lava]
 address = 0x004f4040
-recompiled = true
+args = ["tile-x", "tile-y"]
+globals = { map = "map-world", screen_player = "phase-map-id", airbase_list = "image" }
+returns = "none"
+level = "native"
 
 [terrain_name]
 address = 0x005e8d00
@@ -12502,7 +12536,10 @@ level = "native"
 
 [culture_add_turn]
 address = 0x004f8e20
-recompiled = true
+args = ["ecx=phase-culture"]
+globals = { map = "map-world", scenario = "image" }
+returns = "none"
+level = "native"
 
 [player_update_war_weariness]
 address = 0x00500ad0
@@ -17884,7 +17921,9 @@ recompiled = true
 
 [player_add_colony]
 address = 0x00566a20
-recompiled = true
+args = ["ecx=move-owner", "move-x", "move-y", "move-building-id", "bool"]
+globals = { map = "map-world" }
+level = "native"
 
 [race_in_play]
 address = 0x0053a060
@@ -31566,3 +31605,70 @@ args = ["ecx=hof-entry", "hof-entry-bytes"]
 globals = { campaign_entry_vtable = "image" }
 returns = "eax"
 level = "readable"
+
+[terrain_has_resource_bits]
+address = 0x005e8c00
+args = ["ecx=terrain"]
+returns = "al"
+level = "native"
+
+# Its culture is never below none: its one call, culture_add_turn's, passes
+# the player's total kept at none or above.
+[rules_culture_level]
+address = 0x005e72d0
+args = ["ecx=section-object:rules", "span:0,0x7fffffff"]
+level = "native"
+
+# What a tile's effect calls of its art (#341): its target's place, the
+# count of the frames of a kind of its art, and the load of an effect's
+# art by its kind.
+[animation_set_target]
+address = 0x00403a70
+recompiled = true
+
+[animation_info_frame_count]
+address = 0x004058b0
+recompiled = true
+
+[effect_animation_load]
+address = 0x004069e0
+recompiled = true
+
+[player_name_leader]
+address = 0x00565fb0
+args = ["ecx=phase-spawner", "phase-unit"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[unit_init]
+address = 0x005bb9e0
+args = ["ecx=move-unit", "one-of:0,1,7", "span:0,3", "one-of:0,1,2", "one-of:0xffffffff,0,3"]
+globals = { map = "map-world", screen_player = "one-of:1,2,3,7" }
+returns = "none"
+level = "native"
+
+[unit_set_leader_kind]
+address = 0x005b6620
+args = ["ecx=move-unit", "one-of:0,1,2"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[unit_id_list_insert_after]
+address = 0x005cd770
+args = ["ecx=unit-id-list", "span:0,40", "unit-id-after"]
+level = "native"
+
+# Whether a unit is a scientific leader (#341): ability 0x13 of its type,
+# or of its type's base, and bit 1 of its leader kind.
+[unit_is_scientific_leader]
+address = 0x005b6720
+recompiled = true
+
+[colony_place]
+address = 0x005da900
+args = ["ecx=pointer:0x30", "one-of:0,2", "tile-x", "tile-y", "one-of:1,2", "bool"]
+globals = { map = "map-world", screen_player = "phase-map-id" }
+returns = "none"
+level = "native"

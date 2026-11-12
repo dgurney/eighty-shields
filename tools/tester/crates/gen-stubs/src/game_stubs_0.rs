@@ -116,6 +116,11 @@ fn game_stubs_0_0(t: &mut Tables) {
     // copied: it works on the unit list, which the tests have.)
     t.game("unit_escorters_reset", g(0, rl(&["ret"])).this().game());
     t.game("animation_construct", g(0, rl(&["ret"])).this().game());
+    // And a tile effect's art (civ3/game/tile_effects.cpp): its load, which reads the art's files and
+    // gives the animation its info (0xe4), and the count of the frames of a kind of its art, asked of that
+    // info, which only the load sets: not logged.
+    t.game("effect_animation_load", g(2, rl(&["ret 8"])).this().game());
+    t.game("animation_info_frame_count", g(1, rl(&["ret 4"])).game());
     t.game("unit_add_escorter", g(1, rl(&["ret 4"])).this().game());
     // A city's animation's set-up after a read (civ3/game/city.cpp), which
     // works on the game's animations and draws a random number, and the

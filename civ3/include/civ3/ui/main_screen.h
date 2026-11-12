@@ -14,19 +14,25 @@ namespace civ3 {
 // the main screen reads it: whether it is shown, and when it was and for how
 // long, in timeGetTime's milliseconds.
 struct MapMessageLayout {
-	uint8_t pad0[0x26];
+	uint8_t pad0[0x20];
+	int32_t index;                     // 0x020, its slot in the animator's messages
+	uint8_t pad2[0x26 - 0x24];
 	uint8_t shown;                     // 0x026
-	uint8_t pad1[0x168 - 0x27];
+	uint8_t pad3[0x68 - 0x27];
+	uint8_t unknown_68;                // 0x068, cleared as the animator ends it
+	uint8_t pad1[0x168 - 0x69];
 	uint32_t shown_at;                 // 0x168
 	uint32_t duration;                 // 0x16c
 };
+static_assert(offsetof(MapMessageLayout, index) == 0x020);
 static_assert(offsetof(MapMessageLayout, shown) == 0x026);
+static_assert(offsetof(MapMessageLayout, unknown_68) == 0x068);
 static_assert(offsetof(MapMessageLayout, shown_at) == 0x168);
 static_assert(sizeof(MapMessageLayout) == 0x170);
 
 struct MapMessage : View<MapMessage, MapMessageLayout> {
 	using View::View;
-	CIV3_FIELDS(shown, shown_at, duration)
+	CIV3_FIELDS(index, shown, unknown_68, shown_at, duration)
 };
 
 // A list of unit ids (C3X's UnitIDList), 0x10 bytes, and its nodes, 0x10
@@ -546,6 +552,10 @@ void screen_shake(rc::Cpu& c);
 // its harbour's, airport's and, for the screen's player, barracks' icons.
 void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, uint32_t surface);
 
+// The unit id `id` in a new node of the list after `after`, where that
+// has a next node, else at the end. The list's count.
+int32_t unit_id_list_insert_after(rc::Cpu& c, UnitIdList list, int32_t id, uint32_t after);
+
 } // namespace ui
 } // namespace civ3
 
@@ -569,3 +579,4 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_upgrade_all_units, main_screen_upgra
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_button_press, main_gui_button_press);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_set_up_command_buttons, main_gui_set_up_command_buttons);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_click_status_panel, main_gui_click_status_panel);
+CIV3_NATIVE(thiscall, civ3::ui::unit_id_list_insert_after, unit_id_list_insert_after);

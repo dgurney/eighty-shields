@@ -138,8 +138,27 @@ int32_t opinion(rc::Cpu& c, int32_t mine, int32_t theirs) {
 	return best == -1 ? 0 : best;
 }
 
+// The original adds the cities' income through the city list inlined.
+void add_turn(rc::Cpu& c, Culture self) {
+	const int32_t p = self.owner();
+	const biq::Government gov = Ptr<biq::Government>(c.mem, globals::scenario_governments)[u32(
+		Field<int32_t>(c.mem, globals::players_government + u32(p) * player_size))];
+	if (gov.corruption() == catastrophic) return;
+	self.per_turn() = 0;
+	const IdList cities = the_city_list(c);
+	for (int32_t i = 0; i <= cities.last(); ++i) {
+		const City city = find_city(cities, i);
+		if (city && int32_t{city.owner()} == p) self.per_turn() = plus(self.per_turn(), city.culture_income());
+	}
+	self.per_turn() = positive(self.per_turn());
+	const int32_t total = plus(self.total(), self.per_turn());
+	self.total() = total < 0 ? 0 : total;
+	self.level() = direct<biq::rules::culture_level>(c, the_scenario(c).rules(), self.total());
+}
+
 } // namespace civ3::culture
 
 CIV3_ADAPTER(city_recompute_culture_income, civ3::cities::recompute_culture_income);
 CIV3_ADAPTER(city_update_culture, civ3::cities::update_culture);
 CIV3_ADAPTER(culture_opinion, civ3::culture::opinion);
+CIV3_ADAPTER(culture_add_turn, civ3::culture::add_turn);

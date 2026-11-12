@@ -27,6 +27,7 @@ CIV3_RECOMPILED(radar_tower_construct);
 CIV3_RECOMPILED(radar_tower_place);
 CIV3_RECOMPILED(outpost_construct);
 CIV3_RECOMPILED(outpost_place);
+CIV3_RECOMPILED(colony_construct);
 CIV3_HAND_WRITTEN(operator_new);
 CIV3_HAND_WRITTEN(airfield_remove);
 CIV3_HAND_WRITTEN(radar_tower_remove);
@@ -140,6 +141,8 @@ bool tile_has(Cpu& c, uint32_t depth, int32_t x, int32_t y, uint32_t slot) {
 
 // The makers' frames: their calls are 0x1c below the entry esp.
 constexpr uint32_t maker_depth = 0x1c;
+// A colony's object.
+constexpr uint32_t colony_size = 0x30;
 
 } // namespace
 
@@ -177,6 +180,58 @@ void add_outpost(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t id) {
 	the_game(c).outpost_count() += 1;
 	set_building(c, depth, x, y, id);
 	method_at(c, depth, civ3_outpost_place, obj, {u32(id), u32(x), u32(y), u32(p.id())});
+}
+
+// The colony's place in its list as the airbases' (insert, with the
+// object in the `id` argument's slot), the counts of the owner and the game,
+// the tile's building, and the colony placed (colony_place).
+MapBuilding add_colony(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t id, bool recompute) {
+	constexpr uint32_t depth = maker_depth;
+	const Map map = the_map(c);
+	const auto index = static_cast<int32_t>((u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xFFFF) >> 1)) & 0xFFFF);
+	if (direct_at<tile::has_colony>(c, depth, direct_at<map::tile>(c, depth, map, index))) return {c.mem, 0};
+	const uint32_t obj = id_list::insert(c, depth, IdList(c, globals::colony_list), id, [&]() -> uint32_t {
+		const uint32_t mem = call_at(c, depth, civ3_operator_new, {colony_size});
+		rc::wr32(c.mem, c.esp + 0xc, mem);
+		return mem ? method_at(c, depth, civ3_colony_construct, mem) : 0;
+	});
+	if (!obj) return {c.mem, 0};
+	p.colony_count() += 1;
+	the_game(c).colony_count() += 1;
+	set_building(c, depth, x, y, id);
+	direct_at<place_colony>(c, depth, MapBuilding(c.mem, obj), id, x, y, p.id(), recompute);
+	return {c.mem, obj};
+}
+
+// The tile's look-ups are the original's inlined ones (the dummy tile off
+// the map), by the place's words; the neighbours' offsets go to the `id`
+// and `owner` arguments' slots.
+void place_colony(rc::Cpu& c, MapBuilding b, int32_t id, int32_t x, int32_t y, int32_t owner, bool recompute) {
+	constexpr uint32_t depth = 0x10;
+	const Map map = the_map(c);
+	rc::wr32(c.mem, b.addr + uint32_t{offsetof(MapBuilding::Layout, id)}, u32(id));
+	rc::wr32(c.mem, b.addr + uint32_t{offsetof(MapBuilding::Layout, x)}, u32(x));
+	rc::wr32(c.mem, b.addr + uint32_t{offsetof(MapBuilding::Layout, y)}, u32(y));
+	rc::wr32(c.mem, b.addr + uint32_t{offsetof(MapBuilding::Layout, owner)}, u32(owner));
+	const auto tile = [&](int16_t tx, int16_t ty) {
+		const uint32_t index = (u32(map.width() >> 1) * u32(int32_t{ty}) + (static_cast<uint16_t>(tx) >> 1)) & 0xFFFF;
+		if (!map.tiles().get() || index >= (map.tile_count() & 0xFFFF)) return Tile(c, globals::dummy_tile);
+		return Tile(c.mem, rc::rd32(c.mem, map.tiles().get() + 4 * index));
+	};
+	const auto sx = static_cast<int16_t>(x), sy = static_cast<int16_t>(y);
+	virtual_at(c, depth, tile(sx, sy).addr, Tile::set_flags, {0, road_bit | railroad_bit, u32(sx), u32(sy)});
+	const int16_t bx = b.x(), by = b.y();
+	virtual_at(c, depth, tile(bx, by).addr, Tile::clear_flags, {0, airfield_bit | radar_bit | outpost_bit, u32(bx), u32(by)});
+	if (recompute) method_at(c, depth, civ3_trade_net_recompute_resources, globals::trade_net, {0});
+	const gaddr<int32_t> dx(c.esp + 4), dy(c.esp + 0x10);
+	for (int32_t k = 0; k < colony_tiles; ++k) {
+		direct_at<map::neighbor_offset>(c, depth, k, dx, dy);
+		int32_t nx = plus(static_cast<int32_t>(rc::rd32(c.mem, dx.addr)), x);
+		if (map.wrap_flags() & Map::wraps_x) nx = nx < 0 ? plus(nx, map.width()) : nx >= map.width() ? nx - map.width() : nx;
+		int32_t ny = plus(static_cast<int32_t>(rc::rd32(c.mem, dy.addr)), y);
+		if (map.wrap_flags() & Map::wraps_y) ny = ny < 0 ? plus(ny, map.height()) : ny >= map.height() ? ny - map.height() : ny;
+		if (on_map(map, nx, ny)) direct_at<players::see_by_buildings>(c, depth, player_of(c, owner), nx, ny);
+	}
 }
 
 // The offsets are the frame's top locals.
@@ -333,6 +388,15 @@ void remove_outpost(rc::Cpu& c, Map, int32_t x, int32_t y) {
 
 CIV3_ADAPTER(colony_remove, civ3::buildings::remove_colony);
 CIV3_ADAPTER(airfield_remove, civ3::buildings::remove_airbase);
+CIV3_ADAPTER(player_add_colony, civ3::buildings::add_colony);
+CIV3_ADAPTER(colony_place, civ3::buildings::place_colony);
+
+// An airbase's airlift of the turn cleared, at its owner's turn
+// (civ3/game/player_government.cpp).
+CIV3_THISCALL(airbase_reset_airlift, 0) {
+	civ3::MapBuilding(c.mem, c.ecx).airlifted() = 0;
+	return c.eax;
+}
 CIV3_ADAPTER(airfield_transfer, civ3::buildings::transfer_airbase);
 CIV3_ADAPTER(radar_tower_remove, civ3::buildings::remove_radar_tower);
 CIV3_ADAPTER(outpost_remove, civ3::buildings::remove_outpost);

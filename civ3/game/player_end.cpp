@@ -27,7 +27,7 @@ CIV3_RECOMPILED(game_city_site_ok);
 CIV3_RECOMPILED(main_screen_civ_destroyed);
 CIV3_RECOMPILED(mp_close);
 CIV3_RECOMPILED(mp_drop_player);
-CIV3_RECOMPILED(player_spawn_unit);
+CIV3_HAND_WRITTEN(player_spawn_unit);
 CIV3_HAND_WRITTEN(race_player);
 CIV3_RECOMPILED(trade_net_recompute_resources);
 CIV3_HAND_WRITTEN(is_multiplayer);

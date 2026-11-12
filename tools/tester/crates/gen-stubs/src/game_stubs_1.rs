@@ -298,7 +298,7 @@ fn game_stubs_1_4(t: &mut Tables) {
     t.game("form_clear", g(1, rl(&["ret 4"])).this().game());
     t.game("window_open", g(1, rl(&["ret 4"])).this().game());
     t.game("message_log_reset", g(1, rl(&["ret 4"])).this().game());
-    t.game("tile_effects_clear", g(0, rl(&["ret"])).this().game());
+    t.game("animator_end_messages", g(0, rl(&["ret"])).this().game());
     t.game("player_civ_formal_name", g(0, player_name(2, 'F', 0)).this().game());
     t.game("popup_add_text", g(2, rl(&["ret 8"])).this().game());
     t.game("text_field_init", g(3, rl(&["ret 12"])).this().game());

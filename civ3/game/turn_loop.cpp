@@ -58,7 +58,7 @@ CIV3_RECOMPILED(text_param_int);
 CIV3_RECOMPILED(form_clear);
 CIV3_HAND_WRITTEN(window_open);
 CIV3_RECOMPILED(message_log_reset);
-CIV3_RECOMPILED(tile_effects_clear);
+CIV3_HAND_WRITTEN(animator_end_messages);
 CIV3_HAND_WRITTEN(player_civ_formal_name);
 CIV3_RECOMPILED(main_screen_center_on);
 CIV3_RECOMPILED(map_view_update);
@@ -456,7 +456,7 @@ void people_turns(rc::Cpu& c) {
 		const uint32_t popup = call_at(c, depth, civ3_get_popup_form);
 		hide_windows();
 		method_at(c, depth, civ3_message_log_reset, globals::main_gui, {0});
-		method_at(c, depth, civ3_tile_effects_clear, globals::animator);
+		method_at(c, depth, civ3_animator_end_messages, globals::animator);
 		const uint32_t own = player(screen).password().addr;
 		if (game.turn() == 0 && same(c, own, globals::str_none)) {
 			enter_password(popup);

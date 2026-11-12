@@ -36,7 +36,7 @@ CIV3_HAND_WRITTEN(player_free_landmass_arrays);
 CIV3_HAND_WRITTEN(player_allocate_landmass_arrays);
 CIV3_HAND_WRITTEN(player_set_capital);
 CIV3_HAND_WRITTEN(player_can_build_unit);
-CIV3_RECOMPILED(player_spawn_unit);
+CIV3_HAND_WRITTEN(player_spawn_unit);
 CIV3_RECOMPILED(map_add_victory_location);
 CIV3_RECOMPILED(main_screen_center_on);
 
@@ -95,7 +95,7 @@ constexpr uint32_t kept_orders = 9;
 // A part of a field that the original writes alone: a byte or a word at
 // `offset` in the player.
 template <class T> Field<T> at(const Player& p, uint32_t offset) { return {p.mem, p.addr + offset}; }
-constexpr uint32_t off_unknown_188 = offsetof(Player::Layout, unknown_188),
+constexpr uint32_t off_army_count = offsetof(Player::Layout, army_count),
                    off_unknown_ad = offsetof(Player::Layout, unknown_ad),
                    off_score = offsetof(Player::Layout, score), off_unknown_50 = offsetof(Player::Layout, unknown_50),
                    off_password = offsetof(Player::Layout, password),
@@ -229,7 +229,7 @@ void start(Cpu& c, Player p, int32_t race) {
 	p.capital_loss_turns() = 0;
 	p.capital_taker() = -1;
 	// Only the low word, as the original writes it.
-	at<uint16_t>(p, off_unknown_188) = 0;
+	at<uint16_t>(p, off_army_count) = 0;
 	method_at(c, 0, civ3_player_set_capital, p.addr, {0});
 	p.culture().level() = 0;
 	p.culture().total() = 0;
@@ -281,8 +281,8 @@ void start(Cpu& c, Player p, int32_t race) {
 	remove_holdings(c, p);
 
 	p.government_timer() = 0;
-	p.unknown_15d8() = 0;
-	p.unknown_38() = 0;
+	p.next_scientific_leader() = 0;
+	p.next_military_leader() = 0;
 	p.next_city_name() = 0;
 	p.golden_age_end() = -1;
 	p.flags() = start_flags;

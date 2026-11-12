@@ -2660,7 +2660,7 @@ bool ai_can_form_army(Cpu& c, Unit u) {
 	const Map map = the_map(c);
 	if (!direct<tile::has_city>(c, direct<map::tile>(c, map, index_of(map, u.x(), u.y())))) return false;
 	const Player owner = player_at(u.owner(), c);
-	return times(plus(int32_t{owner.unknown_188()}, 1), Field<int32_t>(c.mem, globals::scenario_cities_per_army)) <= owner.city_count();
+	return times(plus(int32_t{owner.army_count()}, 1), Field<int32_t>(c.mem, globals::scenario_cities_per_army)) <= owner.city_count();
 }
 
 // A scientific leader (of ability 0x13, its own type's or its army's) in a

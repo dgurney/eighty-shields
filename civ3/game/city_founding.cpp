@@ -59,7 +59,7 @@ CIV3_RECOMPILED(int_vector_insert);
 CIV3_RECOMPILED(int_vector_size);
 CIV3_RECOMPILED(int_vector_erase);
 CIV3_HAND_WRITTEN(player_set_capital);
-CIV3_RECOMPILED(player_spawn_unit);
+CIV3_HAND_WRITTEN(player_spawn_unit);
 CIV3_RECOMPILED(replay_add);
 CIV3_RECOMPILED(tile_road_bonus);
 CIV3_HAND_WRITTEN(trade_net_add_city);

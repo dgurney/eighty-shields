@@ -10,6 +10,7 @@
 #include "civ3/ui/map_renderer.h"
 
 #include <bit>
+#include <cstring>
 
 CIV3_HAND_WRITTEN(window_refresh);
 CIV3_RECOMPILED(map_renderer_draw_changed);
@@ -272,7 +273,23 @@ void animator_reset(rc::Cpu& c, Animator self) {
 	for (uint32_t k = 0; k < 4; ++k) self.dirty()[k] = 0;
 }
 
+void animator_end_messages(rc::Cpu&, Animator self) {
+	for (int32_t slot = self.message_count() - 1; slot >= 0; --slot) {
+		const MapMessage m(self.mem, self.messages()[u32(slot)]);
+		const int32_t at = m.index();
+		m.unknown_68() = 0;
+		const int32_t count = self.message_count();
+		if (at < count - 1) {
+			const uint32_t from = self.messages().addr + 4 * u32(at);
+			std::memmove(self.mem + from, self.mem + from + 4, 4 * u32(count - (at + 1)));
+		}
+		m.shown() = 0;
+		self.message_count() = self.message_count() - 1;
+	}
+}
+
 } // namespace civ3::ui
 
 CIV3_ADAPTER(animator_update, civ3::ui::animator_update);
 CIV3_ADAPTER(animator_reset, civ3::ui::animator_reset);
+CIV3_ADAPTER(animator_end_messages, civ3::ui::animator_end_messages);

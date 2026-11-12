@@ -6,7 +6,7 @@
 //!   else wide enough that the camps' reaches grow (a pool of tiles), wrapping either way,
 //!   both or neither, whose tiles' vtable holds copies of the game's methods that the steps
 //!   and checks ask (is_water, the landmass, the resource, the overlays' huts and camps
-//!   through core's tile_overlays, the features' start location, the city, the building and
+//!   through core's tile_overlays, the features' start location and bit 16, the city, the building and
 //!   its kinds, the territory and the unit) and guests for the terrain's type, whether it
 //!   has a building and its owner, set_resource (logged) and set_flags (logged); and whose
 //!   own vtable holds copies of its tile lookups (slots 0x30 and 0x34), the game's landmass
@@ -27,6 +27,7 @@
 //! - site-x, site-y: a place of the site-map's map: its first, last or middle row or
 //!   column, else any;
 //! - site-player: a player, mostly one of the first four, else -1 or any;
+//! - site-good: a GOOD record of the site-map's world;
 //! - site-multiplier, site-seed, site-slot, site-coastal: the steps' arguments: the seed's
 //!   multiplier (1, as the generation's one call of each step pushes), the start locations'
 //!   seed offset (0 from the generation, a draw of 0xffff from a scenario's), the slot of the
@@ -80,13 +81,14 @@ const MAP_GUESTS: [(i64, &str); 7] = [
 const MAP_COPIED: [(i64, &str); 2] = [(0x30, "map_tile_xy"), (0x34, "map_tile_unchecked")];
 // A tile's slots: the copies of the game's methods (get_unit is dataio_size's code), and
 // the guests.
-const TILE_COPIED: [(i64, &str); 14] = [
+const TILE_COPIED: [(i64, &str); 15] = [
     (0x8C, "tile_is_water"),
     (0xB8, "tile_get_landmass"),
     (0x9C, "tile_get_resource"),
     (0x3C, "tile_has_goody_hut"),
     (0x1C, "tile_has_camp"),
     (0x80, "tile_has_feature_19"),
+    (0x6C, "tile_has_feature_16"),
     (0xAC, "tile_get_features"),
     (0xB4, "tile_get_city"),
     (0xBC, "tile_get_building"),
@@ -105,7 +107,7 @@ const TILE_GUESTS: [(i64, &str); 6] = [
     (0xE0, "thiscall4"),
 ];
 // MAP_COPIED's names, then TILE_COPIED's.
-const COPIED: [&str; 16] = [
+const COPIED: [&str; 17] = [
     "map_tile_xy",
     "map_tile_unchecked",
     "tile_is_water",
@@ -114,6 +116,7 @@ const COPIED: [&str; 16] = [
     "tile_has_goody_hut",
     "tile_has_camp",
     "tile_has_feature_19",
+    "tile_has_feature_16",
     "tile_get_features",
     "tile_get_city",
     "tile_get_building",
@@ -168,6 +171,7 @@ const VICTORY_POINT: Field = TILE.f("unknown_22");
 
 /// The site-map's map, for site-x and site-y.
 struct Site {
+    goods: i64,
     width: i64,
     height: i64,
 }
@@ -333,7 +337,7 @@ fn site_map(rng: &mut Random, lay: &mut Layout, st: &mut State, guests: &Guests,
     data.put_u32(records_at + 4, goods_at);
     data.put_u32(records_at + 8, TERRAINS);
     data.put_u32(records_at + 12, terrains_at);
-    Ok((place(rng, lay, st, &data)?, Site { width, height }))
+    Ok((place(rng, lay, st, &data)?, Site { goods, width, height }))
 }
 
 fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
@@ -386,6 +390,14 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
                 }
             }
         },
+        // A GOOD record of the world's, as the resources' step passes one: the first, the last or any.
+        "site-good" => {
+            let m = cx.ctx.get::<Site>().expect("a site-good argument needs a site-map before it");
+            match edge {
+                Some(e) => [0, m.goods - 1][e],
+                None => rng.randrange_to(m.goods),
+            }
+        }
         // site-x, site-y
         _ => {
             let m = cx.ctx.get::<Site>().unwrap_or_else(|| panic!("a {base} argument needs a site-map before it"));
@@ -406,6 +418,7 @@ pub fn module() -> Module {
             KindDecl::new("site-x", 3),
             KindDecl::new("site-y", 3),
             KindDecl::new("site-player", 3),
+            KindDecl::new("site-good", 2),
             KindDecl::new("site-multiplier", 1),
             KindDecl::new("site-seed", 3),
             KindDecl::new("site-slot", 4),

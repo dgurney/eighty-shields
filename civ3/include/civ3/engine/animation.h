@@ -23,7 +23,9 @@ struct AnimationLayout {
 	int32_t to_y;                      // 0x02c
 	uint8_t pad3[0x0e4 - 0x030];
 	gaddr<void> info;                  // 0x0e4, the unit's art (C3X's Animation_Info): its 0x13c, a table of its kinds' animations
-	uint8_t pad1[0x111 - 0x0e8];
+	uint8_t pad8[0x0fc - 0x0e8];
+	int32_t frame;                     // 0x0fc, the frame it shows [likely]: a tile effect's random start draws it
+	uint8_t pad1[0x111 - 0x100];
 	uint8_t unknown_111;               // 0x111, the zone of control animates only a unit with it set
 	uint8_t pad6[0x12c - 0x112];
 	int32_t unknown_12c;               // 0x12c, 0 from the animator's reset at a load
@@ -44,6 +46,7 @@ static_assert(offsetof(AnimationLayout, x) == 0x018);
 static_assert(offsetof(AnimationLayout, to_x) == 0x028);
 static_assert(offsetof(AnimationLayout, to_y) == 0x02c);
 static_assert(offsetof(AnimationLayout, info) == 0x0e4);
+static_assert(offsetof(AnimationLayout, frame) == 0x0fc);
 static_assert(offsetof(AnimationLayout, unknown_186) == 0x186);
 static_assert(offsetof(AnimationLayout, unknown_184) == 0x184);
 static_assert(offsetof(AnimationLayout, unknown_111) == 0x111);
@@ -53,7 +56,7 @@ static_assert(sizeof(AnimationLayout) == 0x188);
 
 struct Animation : View<Animation, AnimationLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, summary_vtable, direction, queued_kind, tile_x, tile_y, x, y, unknown_20, unknown_24, to_x, to_y, info,
+	CIV3_FIELDS(vtable, summary_vtable, direction, queued_kind, tile_x, tile_y, x, y, unknown_20, unknown_24, to_x, to_y, info, frame,
 	            unknown_111, unknown_12c, object, unknown_184, unknown_186)
 
 	// The kinds of animation, by C3X's AnimationType, of those the code plays.

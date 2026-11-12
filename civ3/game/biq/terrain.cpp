@@ -215,7 +215,12 @@ int32_t civ3::biq::terrain::write(rc::Cpu& c, Terrain t, gaddr<CrtFile> file) {
 	return w.finish();
 }
 
+namespace civ3::biq::terrain {
+bool has_resource_bits(rc::Cpu&, Terrain t) { return t.resource_bits().get() != 0; }
+} // namespace civ3::biq::terrain
+
 CIV3_ADAPTER(terrain_write, civ3::biq::terrain::write);
+CIV3_ADAPTER(terrain_has_resource_bits, civ3::biq::terrain::has_resource_bits);
 
 // read(stream): the record from its length on, with new
 // bits for the resources when the record has their count; the flags of a

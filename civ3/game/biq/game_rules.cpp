@@ -383,7 +383,17 @@ int32_t civ3::biq::rules::write(rc::Cpu& c, Rules r, gaddr<CrtFile> file) {
 	return w.finish();
 }
 
+namespace civ3::biq::rules {
+int32_t culture_level(rc::Cpu&, Rules r, int32_t points) {
+	const int32_t count = r.culture_level_count();
+	for (int32_t i = 0; i < count; ++i)
+		if (points <= static_cast<int32_t>((1u << (i & 31)) * static_cast<uint32_t>(r.border_expansion_multiplier()))) return i;
+	return count == 0 ? 0 : count - 1;
+}
+} // namespace civ3::biq::rules
+
 CIV3_ADAPTER(biq_rules_write, civ3::biq::rules::write);
+CIV3_ADAPTER(rules_culture_level, civ3::biq::rules::culture_level);
 
 // write(file): the GAME record (civ3/include/civ3/game/biq/writer.h), always
 // of the newer format: the reader's fields in its order, those it reads out

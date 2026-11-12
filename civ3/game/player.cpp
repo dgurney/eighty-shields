@@ -347,7 +347,7 @@ CIV3_THISCALL(player_write, 1) {
 	for (uint32_t k = 0; k < 4; ++k, offset += 4) wr(c, bytes + offset, static_cast<uint32_t>(p.unknown_15b8()[k].get()));
 	for (const uint32_t v : {static_cast<uint32_t>(p.capital_loss_turns().get()),
 	                         static_cast<uint32_t>(p.capital_taker().get()), p.unknown_15d0().get(), static_cast<uint32_t>(p.unknown_15d4().get()),
-	                         static_cast<uint32_t>(p.unknown_15d8().get())}) {
+	                         static_cast<uint32_t>(p.next_scientific_leader().get())}) {
 		wr(c, bytes + offset, v);
 		offset += 4;
 	}
@@ -506,6 +506,6 @@ CIV3_THISCALL(player_read, 1) {
 		offset += 4;
 		field(p.unknown_15d4());
 	}
-	if (version >= 4) field(p.unknown_15d8());
+	if (version >= 4) field(p.next_scientific_leader());
 	return offset;
 }

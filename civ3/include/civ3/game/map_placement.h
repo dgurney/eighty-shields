@@ -50,6 +50,15 @@ bool camp_site_ok(rc::Cpu& c, Map map, int32_t x, int32_t y);
 // start location, a camp, a city, a colony, units or a resource, and no
 // hut within the 49 tiles around.
 bool hut_site_ok(rc::Cpu& c, Map map, int32_t x, int32_t y);
+// Slot 0x44: whether the resource `good` may be placed at (x, y): for a
+// luxury, a landmass of 75 tiles (37 not `early`); a terrain whose bits allow
+// it, no resource and no feature 16 on the tile; no other resource
+// (nor the same strategic one) on the eight tiles around of the same
+// landmass, and further, to (2a + 5)^2 tiles for a tradable one (a the map's
+// size (width + height) / 2 by 50, at most 4), no other luxury (nor, for a
+// strategic one, the same) on that landmass; and on water, land among the
+// 20 tiles around. In al.
+bool resource_site_ok(rc::Cpu& c, Map map, int32_t x, int32_t y, int32_t good, uint8_t early);
 
 // The resources (0x005f22a0): the luxuries, each luxury's on
 // one landmass in clusters, then the strategic resources, then bonus ones
@@ -80,6 +89,7 @@ void place_start_locations(rc::Cpu& c, Map map, bool reset, int32_t seed_offset,
 CIV3_NATIVE(thiscall, civ3::map::city_site_blocked, map_city_site_blocked);
 CIV3_NATIVE(thiscall, civ3::map::camp_site_ok, map_camp_site_ok);
 CIV3_NATIVE(thiscall, civ3::map::hut_site_ok, map_hut_site_ok);
+CIV3_NATIVE(thiscall, civ3::map::resource_site_ok, map_resource_site_ok);
 CIV3_NATIVE(thiscall, civ3::map::place_resources, map_place_resources);
 CIV3_NATIVE(thiscall, civ3::map::place_huts, map_place_huts);
 CIV3_NATIVE(thiscall, civ3::map::place_start_locations, map_place_start_locations);

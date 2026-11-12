@@ -380,13 +380,15 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
         };
         cx.st.write(at_players + off + PLAYER_SCIENCE_AGE, &le_words([age, ends]));
     }
-    let (cities_at, armies_at) = (cx.places["players_city_count"], cx.places["players_unknown_188"]);
+    let (cities_at, armies_at) = (cx.places["players_city_count"], cx.places["players_army_count"]);
     let (key_at, rest_at) = (cx.places["players_gold_key"], cx.places["players_gold_rest"]);
     for k in 0..PLAYERS {
         let off = PLAYER_SIZE * k;
         let cities = cx.rng.choice(&[0, 1, 2, 5, 9]);
         cx.st.write32(cities_at + off, cities);
-        let armies = cx.rng.choice(&[0, 0, 1, 2, -1]);
+        // Its armies (player.h's army_count), never below none: a spawn adds one (unit_spawn.cpp), a despawn takes
+        // one off down to none (unit_life.cpp's at_least_0) and a player's start clears it.
+        let armies = cx.rng.choice(&[0, 0, 1, 2, 3]);
         cx.st.write_le(armies_at + off, armies, 2);
         // Its treasury, as a key and the rest (player.h), small or a rich player's.
         let gold = if cx.rng.random() < 0.95 { cx.rng.choice(&[0, 10, 100, 1000, 20000]) } else { cx.rng.randrange_to(100000) };

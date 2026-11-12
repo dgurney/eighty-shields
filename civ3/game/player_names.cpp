@@ -73,19 +73,21 @@ gaddr<char> civ_formal_name(Cpu& c, Player p) {
 	return from_race(c, p, Civilization::get_name);
 }
 
-gaddr<char> leader_name(Cpu& c, Player p) {
+gaddr<char> leader_name_text(Cpu& c, Player p) {
 	if (!set(p.custom_leader_name())) return from_race(c, p, Civilization::get_leader_name);
 	set_gender(c, p.custom_gender());
 	return p.custom_leader_name().addr;
 }
+gaddr<char> leader_name(Cpu& c, Player p) { return leader_name_text(c, p); }
 
 // A custom title takes the gender of the custom leader, or of the
 // civilization's where only the title is set.
-gaddr<char> leader_title(Cpu& c, Player p) {
+gaddr<char> leader_title_text(Cpu& c, Player p) {
 	if (!set(p.custom_leader_title())) return from_race(c, p, Civilization::get_leader_title);
 	set_gender(c, set(p.custom_leader_name()) ? p.custom_gender().get() : race_of(c, p).leader_gender().get());
 	return p.custom_leader_title().addr;
 }
+gaddr<char> leader_title(Cpu& c, Player p) { return leader_title_text(c, p); }
 
 int32_t leader_gender(Cpu& c, Player p) {
 	if (set(p.custom_leader_name())) return p.custom_gender();

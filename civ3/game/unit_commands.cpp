@@ -94,10 +94,8 @@ constexpr int32_t most_points = 9999;
 constexpr uint32_t airport = 0x40000, barracks = 2, harbour = 0x20000;
 // A building's characteristics (Building::Characteristic).
 constexpr uint32_t wonder = Building::wonder, small_wonder = Building::small_wonder;
-// The city's status bit of an airlift out of it this turn, and an airbase's
-// byte of the same.
+// The city's status bit of an airlift out of it this turn.
 constexpr uint32_t airlifted = 4;
-constexpr uint32_t airbase_airlifted = 0x30;
 // The wonder flag that halves the upgrade's cost (a Leonardo's Workshop),
 // and the tech flags of a great leader's sacrifice and of a precision strike.
 constexpr uint32_t halves_upgrades = 0x40, sacrifice_tech = 0x100000, precision_strike_tech = 0x80;
@@ -326,7 +324,7 @@ bool can_perform_command(rc::Cpu& c, Unit u, uint32_t command) {
 				if (!(u.leader_kind() & Unit::military_leader)) return false;
 			}
 			if (!direct<tile::has_city>(c, direct<map::tile_at>(c, x, y))) return false;
-			const int32_t armies = static_cast<int16_t>(of_player<int16_t>(c, globals::players_unknown_188, owner).get());
+			const int32_t armies = static_cast<int16_t>(of_player<int16_t>(c, globals::players_army_count, owner).get());
 			const auto needed = static_cast<int32_t>(u32(plus(armies, 1)) * u32(Field<int32_t>(c.mem, globals::scenario_cities_per_army).get()));
 			return needed <= of_player<int32_t>(c, globals::players_city_count, owner);
 		}
@@ -620,7 +618,7 @@ bool can_airlift(rc::Cpu& c, Unit u) {
 	const Tile t = tile_there(c, 0, u.x(), u.y());
 	if (!overlay(c, 0, t, Tile::has_airfield)) return false;
 	const uint32_t airbase = airbase_at(c, 0, t);
-	return airbase && rc::rd8(c.mem, airbase + airbase_airlifted) == 0;
+	return airbase && civ3::MapBuilding(c.mem, airbase).airlifted() == 0;
 }
 
 // An aircraft that carries something, or a unit that has not moved, in a

@@ -673,6 +673,13 @@ int32_t attack(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player, int32_t
 // colony, airfield, radar tower or outpost, a barbarian camp, a goody hut,
 // a flag brought home; then its sight.
 void move(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+// A new unit's fields (civ3/game/unit_spawn.cpp): its id, type and owner,
+// the owner's race, a barbarian's tribe (0x4b where it has none), no place,
+// no orders, no escorters (those it had let go), and its state 0; on a
+// waiting turn the screen player's unit joins the main screen's units that
+// cycle, after the one the cycle is on.
+void init(rc::Cpu& c, Unit u, int32_t id, int32_t type, int32_t owner, int32_t tribe);
+void set_leader_kind(rc::Cpu& c, Unit u, int32_t kind);
 // Its step to the neighbouring tile in a direction (C3X's
 // Unit_move_to_adjacent_tile, which slot 0x4c calls): 0 if it moved, 1 if not, 10
 // against an ally of the scenario's alliances or while a network game
@@ -939,6 +946,8 @@ CIV3_NATIVE(thiscall, civ3::units::animate_sdi, unit_animate_sdi);
 CIV3_NATIVE(thiscall, civ3::units::after_win, unit_after_win);
 CIV3_NATIVE(thiscall, civ3::units::update_sight, unit_update_sight);
 CIV3_NATIVE(thiscall, civ3::units::attack, unit_attack);
+CIV3_NATIVE(thiscall, civ3::units::init, unit_init);
+CIV3_NATIVE(thiscall, civ3::units::set_leader_kind, unit_set_leader_kind);
 CIV3_NATIVE(thiscall, civ3::units::move, unit_move);
 CIV3_NATIVE(thiscall, civ3::units::step, unit_step);
 CIV3_NATIVE(thiscall, civ3::units::can_pillage, unit_can_pillage);

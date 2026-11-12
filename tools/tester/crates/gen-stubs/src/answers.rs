@@ -550,6 +550,7 @@ fn returns_2(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("date_format", span(0, 0, "0 at its return"));
     d.insert("trade_net_set_up", span(0, 0, "0 at its return"));
     d.insert("int_vector_destruct", span(0, 0, "0 at its return"));
+    d.insert("animation_info_frame_count", span(1, 40, "the frames of an animation of the art's, one at least (an art's .ini lists them)"));
     d.insert("window_move", span(0, 0, "0 at its return"));
     d.insert("window_set_cursor_image", span(0, 0, "0 at its returns"));
 }

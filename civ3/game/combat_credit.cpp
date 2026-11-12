@@ -22,7 +22,7 @@ CIV3_RECOMPILED(game_preferences_for);
 CIV3_RECOMPILED(animator_play_unit);
 CIV3_RECOMPILED(mp_send_unit_experience);
 CIV3_RECOMPILED(mp_send_unit_status);
-CIV3_RECOMPILED(player_spawn_unit);
+CIV3_HAND_WRITTEN(player_spawn_unit);
 CIV3_RECOMPILED(replay_add);
 CIV3_RECOMPILED(main_screen_name_unit);
 CIV3_RECOMPILED(play_sound_effect);

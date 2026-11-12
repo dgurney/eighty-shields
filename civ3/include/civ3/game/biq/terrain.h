@@ -124,9 +124,12 @@ namespace terrain {
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
 int32_t write(rc::Cpu& c, Terrain t, gaddr<CrtFile> file);
+// Whether it has its bits of the resources that can appear on it.
+bool has_resource_bits(rc::Cpu& c, Terrain t);
 
 } // namespace terrain
 
 } // namespace civ3::biq
 
 CIV3_NATIVE(thiscall, civ3::biq::terrain::write, terrain_write);
+CIV3_NATIVE(thiscall, civ3::biq::terrain::has_resource_bits, terrain_has_resource_bits);

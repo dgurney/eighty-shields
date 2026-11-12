@@ -37,16 +37,19 @@ struct MapBuildingLayout {
 	int16_t y;                         // 0x28
 	uint8_t pad2[0x2c - 0x2a];
 	uint8_t owner;                     // 0x2c, a player
+	uint8_t pad3[0x30 - 0x2d];
+	uint8_t airlifted;                 // 0x30, an airbase's: it has airlifted a unit this turn; its owner's turn clears it
 };
 static_assert(offsetof(MapBuildingLayout, item_vtable) == 0x1c);
 static_assert(offsetof(MapBuildingLayout, id) == 0x20);
 static_assert(offsetof(MapBuildingLayout, x) == 0x24);
 static_assert(offsetof(MapBuildingLayout, y) == 0x28);
 static_assert(offsetof(MapBuildingLayout, owner) == 0x2c);
+static_assert(offsetof(MapBuildingLayout, airlifted) == 0x30);
 
 struct MapBuilding : View<MapBuilding, MapBuildingLayout> {
 	using View::View;
-	CIV3_FIELDS(item_vtable, id, x, y, owner)
+	CIV3_FIELDS(item_vtable, id, x, y, owner, airlifted)
 };
 
 namespace tile {
@@ -257,6 +260,13 @@ void remove_outpost(rc::Cpu& c, MapBuilding b);
 MapBuilding add_airbase(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t id, bool recompute);
 void add_radar_tower(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t id);
 void add_outpost(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t id);
+// The player's colony at (x, y) (player_add_colony), as add_airbase makes
+// an airbase, where the tile has none; the colony placed by place_colony.
+MapBuilding add_colony(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t id, bool recompute);
+// A new colony's fields, and its tile's: roads and a railroad, no airfield,
+// radar tower or outpost; the trade net's resources recomputed with
+// `recompute`; the owner's sight of the 9 tiles around by its buildings.
+void place_colony(rc::Cpu& c, MapBuilding b, int32_t id, int32_t x, int32_t y, int32_t owner, bool recompute);
 
 } // namespace civ3::buildings
 
@@ -280,6 +290,14 @@ int32_t corner_base_terrains(rc::Cpu& c, Map m, int32_t x, int32_t y);
 
 namespace civ3::tile {
 
+// Its animated effect of `kind` (civ3/game/tile_effects.cpp): the old one
+// removed, a new one made at (x, y), its art loaded and placed, from a
+// random frame of its kind 3 with `random_start`, and linked at the end of
+// the effects' list. The last argument is unread.
+void start_effect(rc::Cpu& c, Tile t, int32_t kind, int32_t x, int32_t y, uint8_t random_start, int32_t unread);
+// Its effect removed from the animator, and none.
+void stop_effect(rc::Cpu& c, Tile t);
+
 // The overlay bits a worker's job adds (civ3/game/worker_jobs.cpp): for kind
 // 0, an airfield's, outpost's or radar tower's makes its object (the unit's
 // job's end, units::build_airfield and the others), then the tile's
@@ -288,7 +306,11 @@ void set_flags_by(rc::Cpu& c, Tile t, int32_t kind, uint32_t mask, int32_t x, in
 
 } // namespace civ3::tile
 
+CIV3_NATIVE(thiscall, civ3::tile::start_effect, tile_start_effect);
+CIV3_NATIVE(thiscall, civ3::tile::stop_effect, tile_stop_effect);
 CIV3_NATIVE(thiscall, civ3::buildings::remove_colony, colony_remove);
+CIV3_NATIVE(thiscall, civ3::buildings::add_colony, player_add_colony);
+CIV3_NATIVE(thiscall, civ3::buildings::place_colony, colony_place);
 CIV3_NATIVE(thiscall, civ3::buildings::remove_airbase, airfield_remove);
 CIV3_NATIVE(thiscall, civ3::buildings::transfer_airbase, airfield_transfer);
 CIV3_NATIVE(thiscall, civ3::buildings::remove_radar_tower, radar_tower_remove);

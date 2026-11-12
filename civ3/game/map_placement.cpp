@@ -22,6 +22,10 @@
 
 CIV3_RECOMPILED(map_largest_adjacent_sea);
 CIV3_RECOMPILED(sort_by_values);
+CIV3_RECOMPILED(resource_is_tradable);
+CIV3_RECOMPILED(resource_is_luxury);
+CIV3_RECOMPILED(resource_is_strategic);
+CIV3_HAND_WRITTEN(terrain_set_resource_count);
 
 namespace {
 
@@ -237,6 +241,71 @@ bool hut_site_ok(Cpu& c, Map map, int32_t x, int32_t y) {
 			return false;
 	}
 	return true;
+}
+
+// Its locals at the original's places: the GOOD record (its own and
+// another's) and the TERR record the lookup writes, the offsets, and the
+// flag of a site ruled out, a byte in the `early` argument's slot, which the
+// function's `ret` pops.
+bool resource_site_ok(Cpu& c, Map map, int32_t x, int32_t y, int32_t good, uint8_t early) {
+	constexpr uint32_t outer = 0x2c, depth = 0x30;
+	const uint32_t good_at = c.esp - 0x1c, terrain_at = c.esp - 0x18, other_at = c.esp - 4;
+	const gaddr<int32_t> dx(c.esp - 0x10), dy(c.esp - 0xc);
+	Field<int32_t> reach(c.mem, c.esp - 0x14), landmass(c.mem, c.esp - 8);
+	Field<uint8_t> result(c.mem, c.esp - 0x1d), ruled_out(c.mem, c.esp + 0x10);
+	const auto is = [&](uint32_t depth_, rc::HostFn query, uint32_t record) {
+		return static_cast<uint8_t>(method_at(c, depth_, query, record)) != 0;
+	};
+	landmass = landmass_of(c, outer, tile_at_xy(c, outer, map, x, y));
+	const uint32_t rule = record(c, outer, map, good_tag, good, good_at);
+	if (is(outer, civ3_resource_is_luxury, rule)) {
+		const Continent land(c, virtual_at(c, outer, map.addr, Map::continent_slot, {u32(landmass)}));
+		if (land.tile_count() < (early ? start_landmass : small_start_landmass)) return false;
+	}
+	result = 0;
+	const int32_t terrain = static_cast<int32_t>(virtual_at(c, depth, tile_at_xy(c, depth, map, x, y).addr, Tile::terrain_type));
+	const biq::Terrain ground(c, record(c, depth, map, terrain_tag, terrain, terrain_at));
+	if (!direct_at<biq::terrain::has_resource_bits>(c, depth, ground))
+		method_at(c, depth, civ3_terrain_set_resource_count, ground.addr, {u32(record_count(c, depth + 4, map, good_tag)), 1});
+	if (!(rc::rd8(c.mem, ground.resource_bits().get() + u32(good >> 3)) & (1u << (good & 7)))) return result;
+	if (resource_of(c, depth, tile_at_xy(c, depth, map, x, y)) != -1) return result;
+	if (asks(c, depth, tile_at_xy(c, depth, map, x, y), Tile::has_feature_16)) return result;
+	if (is(depth, civ3_resource_is_tradable, rule)) {
+		const int32_t k = std::min(half_of(plus(map.width(), map.height())) / 50, 4) * 2 + 5;
+		reach = times(k, k);
+	} else {
+		reach = 9;
+	}
+	ruled_out = 0;
+	for (int32_t n = 1; n < reach; ++n) {
+		const Place d = offset_of(c, depth, n, dx, dy);
+		Place q;
+		if (neighbor(map, x, y, d.x, d.y, q) && landmass_of(c, depth, tile_at_xy(c, depth, map, q.x, q.y)) == landmass) {
+			const int32_t there = resource_of(c, depth, tile_at_xy(c, depth, map, q.x, q.y));
+			if (there != -1) {
+				if (n < 9) {
+					ruled_out = there != good || is(depth, civ3_resource_is_strategic, rule);
+				} else if (is(depth, civ3_resource_is_strategic, rule)) {
+					ruled_out = there == good;
+				} else if (there != good) {
+					ruled_out = is(depth, civ3_resource_is_luxury, record(c, depth, map, good_tag, there, other_at));
+				}
+			}
+		}
+		if (ruled_out) return result;
+	}
+	result = 1;
+	if (!asks(c, depth, tile_at_xy(c, depth, map, x, y), Tile::is_water)) return result;
+	// On water, land among the 20 tiles around.
+	bool all_water = true;
+	for (int32_t n = 1; n < 21 && all_water; ++n) {
+		const Place d = offset_of(c, depth, n, dx, dy);
+		Place q;
+		if (neighbor(map, x, y, d.x, d.y, q) && !asks(c, depth, tile_at_xy(c, depth, map, q.x, q.y), Tile::is_water))
+			all_water = false;
+	}
+	result = all_water ? 0 : 1;
+	return result;
 }
 
 namespace {
@@ -627,6 +696,7 @@ void place_start_locations(Cpu& c, Map map, bool reset, int32_t seed_offset, int
 CIV3_ADAPTER(map_city_site_blocked, civ3::map::city_site_blocked);
 CIV3_ADAPTER(map_camp_site_ok, civ3::map::camp_site_ok);
 CIV3_ADAPTER(map_hut_site_ok, civ3::map::hut_site_ok);
+CIV3_ADAPTER(map_resource_site_ok, civ3::map::resource_site_ok);
 CIV3_ADAPTER(map_place_resources, civ3::map::place_resources);
 CIV3_ADAPTER(map_place_huts, civ3::map::place_huts);
 CIV3_ADAPTER(map_place_start_locations, civ3::map::place_start_locations);

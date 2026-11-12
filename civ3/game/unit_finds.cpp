@@ -37,7 +37,7 @@ CIV3_RECOMPILED(map_resource_count);
 CIV3_RECOMPILED(map_set_resource_count);
 CIV3_RECOMPILED(count_bits);
 CIV3_RECOMPILED(game_city_site_ok);
-CIV3_RECOMPILED(player_spawn_unit);
+CIV3_HAND_WRITTEN(player_spawn_unit);
 CIV3_RECOMPILED(player_can_build_unit);
 CIV3_HAND_WRITTEN(player_count_aggression);
 CIV3_HAND_WRITTEN(player_civ_noun);

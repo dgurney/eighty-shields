@@ -13,4 +13,8 @@
 # last_error (+0x04) from a stack temporary, which the constructor leaves
 # and only fail sets (heap-reads.toml's copy
 # of the same field for the CITY read).
-copy = [0x0058bea9, 0x004ab7b5]
+# And the unit's base constructor (0x005b2850) copies a byte of its frame
+# that it never writes (0x005b289a) into its escorters' vector's allocator,
+# an empty class's byte that nothing reads (dead-copies.toml's store at
+# 0x005b28a1).
+copy = [0x0058bea9, 0x004ab7b5, 0x005b289a]

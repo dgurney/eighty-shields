@@ -42,7 +42,7 @@ CIV3_RECOMPILED(city_requires_improvement_to_grow);
 CIV3_RECOMPILED(city_add_population);
 CIV3_HAND_WRITTEN(city_count_improvements_with_flag);
 CIV3_HAND_WRITTEN(player_unit_cost);
-CIV3_RECOMPILED(player_spawn_unit);
+CIV3_HAND_WRITTEN(player_spawn_unit);
 CIV3_RECOMPILED(player_spawn_at_capital);
 CIV3_HAND_WRITTEN(race_player);
 CIV3_RECOMPILED(replay_add);
@@ -687,7 +687,7 @@ void despawn(rc::Cpu& c, Unit u, int32_t killer, bool count_loss, bool lose_airc
 	if (count) {
 		count -= 1;
 		if (type_has(c, depth, type, army_ability)) {
-			Field<int16_t> armies{c.mem, p.unknown_188().addr};
+			Field<int16_t> armies{c.mem, p.army_count().addr};
 			armies = static_cast<int16_t>(at_least_0(int32_t{armies} - 1));
 		}
 	}

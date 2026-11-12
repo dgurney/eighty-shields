@@ -304,6 +304,26 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "selected-timer cell0xcc37cc starts zero and its only code references are loads6207e9/620846/630650; no address escape, data pointer or containing object spans it",
     },
     Unreachable {
+        name: "player_spawn_unit",
+        blocks: &[
+            0x0056955C, 0x00569560, 0x00569568, 0x00569570, 0x00569577, 0x0056957E, 0x0056959D, 0x005695B3, 0x005695B5, 0x005695C7,
+            0x005695D0, 0x005695DC, 0x005695E6, 0x005695F3, 0x0056960A, 0x00569614, 0x00569629, 0x0056962F, 0x00569633, 0x0056963A,
+            0x00569640, 0x00569668, 0x0056966E, 0x00569679, 0x0056968F, 0x00569693, 0x005696B9, 0x005696BE, 0x005696C4, 0x005696CB,
+            0x005696D2, 0x005696DA, 0x005696EB,
+        ],
+        reason: "a unit at a given id (0x0056955c to 0x005696fc, the id of 0 or more at 0x00569556): every call passes the id -1, the original's 40 (0x004ae5bb to 0x005b74ba, each pushing 0xffffffff in its place) and the hand-written ones (unit_spawn.cpp's callers: player_end.cpp, city_upkeep.cpp, city_capture.cpp, map_scenario.cpp, player_production.cpp, unit_life.cpp, diplomacy_deals.cpp, player_techs.cpp, city_hurry.cpp, city_production.cpp, unit_finds.cpp, world_turn.cpp, combat_credit.cpp, city_founding.cpp, player_start.cpp)",
+    },
+    Unreachable {
+        name: "player_add_colony",
+        blocks: &[
+            0x00566A86, 0x00566A8A, 0x00566A92, 0x00566A9A, 0x00566AA1, 0x00566AA8, 0x00566ABE, 0x00566AC7, 0x00566AD7, 0x00566AE0,
+            0x00566AEC, 0x00566AF6, 0x00566B03, 0x00566B1A, 0x00566B24, 0x00566B39, 0x00566B3F, 0x00566B43, 0x00566B4A, 0x00566B50,
+            0x00566B78, 0x00566B7E, 0x00566B85, 0x00566B9C, 0x00566BA0, 0x00566BC5, 0x00566BCA, 0x00566BD0, 0x00566BD7, 0x00566BDE,
+            0x00566BE6, 0x00566BF7, 0x00566C94, 0x00566CA7, 0x00566CD4,
+        ],
+        reason: "a colony at a given id, and a failed allocation: both callers pass the id -1 (the worker's colony, 0x005b36e5, and the scenario's, 0x005d24fa), so the list's insert at an id (0x00566a86 to 0x00566c04) never runs; and operator new returns null (0x00566c94, then 0x00566ca7 and the return of none at 0x00566cd4) only when memory runs out (the game allocates unchecked elsewhere, as the colony list's own growth does, 0x004c22c0)",
+    },
+    Unreachable {
         name: "campaign_entry_delete",
         blocks: &[0x004A852F],
         reason: "the scalar delete: the campaign entries are elements of the record's vector, which the record's code destroys in place through the entry's slot 0 with 0 at each of its calls (0x004a87e1; 0x004a8876 and 0x004a8cb8, whose ebp is 0 from 0x004a8868 and 0x004a8cac; 0x004aabc1, 0x004aaeac, 0x004ab047, 0x004ab3e3), and the vtable (0x00668d98) holds the slot's only address",

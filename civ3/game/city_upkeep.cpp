@@ -15,7 +15,7 @@
 #include "civ3/override.h"
 
 CIV3_HAND_WRITTEN(main_screen_map_message);
-CIV3_RECOMPILED(player_spawn_unit);
+CIV3_HAND_WRITTEN(player_spawn_unit);
 CIV3_HAND_WRITTEN(text_param_int);
 CIV3_HAND_WRITTEN(text_param_string);
 

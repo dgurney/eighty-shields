@@ -724,6 +724,9 @@ void force_resettlement(rc::Cpu& c, City city);
 // (civ3/game/world_turn.cpp).
 void plague_turn(rc::Cpu& c, City city);
 void plague_end(rc::Cpu& c, City city);
+// The plague caught (civ3/game/world_turn.cpp): infected, a citizen lost,
+// and the screen player told.
+void catch_plague(rc::Cpu& c, City city);
 // Sells an improvement: its owner gets its cost over the RULE's shield cost
 // in gold, and with a tech of flag 0x40 a quarter of its cost goes into an
 // order that is not an improvement other than a plain one (with
@@ -885,6 +888,7 @@ CIV3_NATIVE(thiscall, civ3::cities::raze, city_raze);
 CIV3_NATIVE(thiscall, civ3::cities::remove_population, city_remove_population);
 CIV3_NATIVE(cdecl, civ3::cities::force_resettlement, city_force_resettlement);
 CIV3_NATIVE(thiscall, civ3::cities::plague_turn, city_plague_turn);
+CIV3_NATIVE(thiscall, civ3::cities::catch_plague, city_catch_plague);
 CIV3_NATIVE(thiscall, civ3::cities::plague_end, city_plague_end);
 CIV3_NATIVE(thiscall, civ3::cities::sell_improvement, city_sell_improvement);
 CIV3_NATIVE(thiscall, civ3::cities::despawn_sea_and_air_units, city_despawn_sea_and_air_units);

@@ -32,11 +32,11 @@
 #include "civ3/override.h"
 #include "civ3/ui/game_popup.h"
 
-CIV3_RECOMPILED(player_spawn_unit);
+CIV3_HAND_WRITTEN(player_spawn_unit);
 CIV3_RECOMPILED(map_sea_direction);
 CIV3_RECOMPILED(message_log_add_summary);
 CIV3_RECOMPILED(player_advance_research);
-CIV3_RECOMPILED(culture_add_turn);
+CIV3_HAND_WRITTEN(culture_add_turn);
 CIV3_RECOMPILED(palace_add_levels);
 CIV3_RECOMPILED(palace_can_upgrade);
 CIV3_RECOMPILED(palace_upgrade);
