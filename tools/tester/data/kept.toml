@@ -78,6 +78,7 @@ advisor_shows_itself = { frame = [], registers = [] }
 advisor_surface_delete = { frame = [], registers = [] }
 advisor_word = { frame = [], registers = [] }
 advisor_words_init = { frame = [], registers = [] }
+advisor_words_initialize = { frame = [], registers = [] }
 advisors_button = { frame = [], registers = [] }
 advisors_can_close = { frame = [], registers = [] }
 advisors_close = { frame = [], registers = [] }
@@ -146,6 +147,7 @@ aerial_view_route = { frame = [], registers = [] }
 aerial_view_set_city = { frame = [], registers = [] }
 aerial_view_static_destruct = { frame = [], registers = [] }
 aerial_view_static_init = { frame = [], registers = [] }
+airbase_list_initialize = { frame = [], registers = [] }
 airfield_remove = { frame = [], registers = [] }
 airfield_transfer = { frame = [], registers = [] }
 airport_icon_destroy = { frame = [], registers = [] }
@@ -469,6 +471,7 @@ city_improvement_obsolete = { frame = [], registers = [] }
 city_instruct_worker = { frame = [], registers = [] }
 city_list_delete = { frame = [], registers = [] }
 city_list_draw_row = { frame = [], registers = [] }
+city_list_initialize = { frame = [], registers = [] }
 city_list_part_delete = { frame = [], registers = [] }
 city_list_relabel = { frame = [], registers = [] }
 city_list_right_press = { frame = [], registers = [] }
@@ -530,8 +533,11 @@ civilopedia_concept_icon = { frame = [], registers = [] }
 civilopedia_concept_page = { frame = [], registers = [] }
 civilopedia_concept_picture = { frame = [], registers = [] }
 civilopedia_construct = { frame = [], registers = [] }
+civilopedia_covers_destroy = { frame = [], registers = [] }
+civilopedia_covers_initialize = { frame = [], registers = [] }
 civilopedia_delete = { frame = [], registers = [] }
 civilopedia_delete_from_surface = { frame = [], registers = [] }
+civilopedia_destroy = { frame = [], registers = [] }
 civilopedia_destruct = { frame = [], registers = [] }
 civilopedia_draw_alphabet = { frame = [], registers = [] }
 civilopedia_entry_draw_link = { frame = [], registers = [] }
@@ -554,6 +560,7 @@ civilopedia_government_icon = { frame = [], registers = [] }
 civilopedia_government_link = { frame = [], registers = [] }
 civilopedia_government_page = { frame = [], registers = [] }
 civilopedia_government_picture = { frame = [], registers = [] }
+civilopedia_initialize = { frame = [], registers = [] }
 civilopedia_invalid_delete = { frame = [], registers = [] }
 civilopedia_invalid_destruct = { frame = [], registers = [] }
 civilopedia_invalid_icon = { frame = [], registers = [] }
@@ -609,6 +616,7 @@ civilopedia_worker_job_picture = { frame = [], registers = [] }
 clamp_int = { frame = [], registers = [] }
 close_button_sprites_destroy = { frame = [], registers = [] }
 close_button_sprites_initialize = { frame = [], registers = [] }
+colony_list_initialize = { frame = [], registers = [] }
 colony_remove = { frame = [], registers = [] }
 combat_occupier_at = { frame = [], registers = [] }
 combo_art_free = { frame = [], registers = [] }
@@ -716,10 +724,12 @@ culture_advisor_wheel = { frame = [], registers = [] }
 culture_city_points = { frame = [], registers = [] }
 culture_date_after = { frame = [], registers = [] }
 cursor_refresh = { frame = [], registers = [] }
+cursor_sprites_initialize = { frame = [], registers = [] }
 cursor_update = { frame = [], registers = [] }
 dataio_construct = { frame = [], registers = [] }
 dataio_destruct = { frame = [], registers = [] }
 dataio_fail = { frame = [], registers = [] }
+dataio_only_destruct = { frame = [], registers = [] }
 dataio_read = { frame = [], registers = [] }
 dataio_record_size = { frame = [], registers = [] }
 dataio_serialize = { frame = [], registers = [] }
@@ -741,6 +751,7 @@ debug_window_register = { frame = [], registers = [] }
 debug_window_reset = { frame = [], registers = [] }
 debug_window_surface_delete = { frame = [], registers = [] }
 decompress_file = { frame = [], registers = [] }
+deferred_deletions_initialize = { frame = [], registers = [] }
 demographics_approval = { frame = [], registers = [] }
 demographics_button = { frame = [], registers = [] }
 demographics_delete = { frame = [], registers = [] }
@@ -1551,10 +1562,12 @@ opengl_stipple_off = { frame = [], registers = [] }
 opengl_stipple_on = { frame = [], registers = [] }
 operator_delete = { frame = [], registers = [] }
 operator_new = { frame = [], registers = [] }
+outpost_list_initialize = { frame = [], registers = [] }
 outpost_remove = { frame = [], registers = [] }
 p_key_toggle = { frame = [], registers = [] }
 palace_stage = { frame = [], registers = [] }
 palace_view_init = { frame = [], registers = [] }
+palaces_initialize = { frame = [], registers = [] }
 palette_assign = { frame = [], registers = [] }
 palette_construct = { frame = [], registers = [] }
 palette_destruct = { frame = [], registers = [] }
@@ -1586,6 +1599,7 @@ palette_set_quads = { frame = [], registers = [] }
 parse_binary = { frame = [], registers = [] }
 parse_engine_number = { frame = [], registers = [] }
 parse_hexadecimal = { frame = [], registers = [] }
+path_finder_initialize = { frame = [], registers = [] }
 pcx_decode = { frame = [], registers = [] }
 pcx_decode16 = { frame = [], registers = [] }
 pcx_decode8 = { frame = [], registers = [] }
@@ -1821,6 +1835,7 @@ player_war_weariness = { frame = [], registers = [] }
 player_workers_at = { frame = [], registers = [] }
 player_would_yield_to_demand = { frame = [], registers = [] }
 player_write = { frame = [], registers = [] }
+players_initialize = { frame = [], registers = [] }
 popup_15e8_destruct = { frame = [], registers = [] }
 popup_1670_destruct = { frame = [], registers = [] }
 popup_add_choice = { frame = [], registers = [] }
@@ -1961,6 +1976,7 @@ pump_mouse = { frame = [], registers = [] }
 pump_mouse_step = { frame = [], registers = [] }
 pump_paint_step = { frame = [], registers = [] }
 qsort = { frame = [], registers = [] }
+radar_tower_list_initialize = { frame = [], registers = [] }
 radar_tower_remove = { frame = [], registers = [] }
 radio_list_attach = { frame = [], registers = [] }
 radio_list_chosen = { frame = [], registers = [] }
@@ -1995,6 +2011,7 @@ region_map_initialize = { frame = [], registers = [] }
 region_map_reset = { frame = [], registers = [] }
 region_map_show_tip = { frame = [], registers = [] }
 region_map_timer = { frame = [], registers = [] }
+remark_groups_initialize = { frame = [], registers = [] }
 remove = { frame = [], registers = [] }
 remove_autosaves = { frame = [], registers = [] }
 rename = { frame = [], registers = [] }
@@ -2022,6 +2039,7 @@ round_button_sprites_initialize = { frame = [], registers = [] }
 save_file_dialog = { frame = [], registers = [] }
 save_game = { frame = [], registers = [] }
 save_game_dialog = { frame = [], registers = [] }
+save_guid_initialize = { frame = [], registers = [] }
 save_present_with_guid = { frame = [], registers = [] }
 save_read_magic = { frame = [], registers = [] }
 save_size = { frame = [], registers = [] }
@@ -2301,8 +2319,10 @@ sound_wave_static_construct = { frame = [], registers = [] }
 sound_wave_static_destroy = { frame = [], registers = [] }
 sound_wave_static_initialize = { frame = [], registers = [] }
 sound_wave_unload = { frame = [], registers = [] }
+spaceship_colors_initialize = { frame = [], registers = [] }
 spaceship_panel_sprite_destroy = { frame = [], registers = [] }
 spaceship_panel_sprite_initialize = { frame = [], registers = [] }
+spaceship_ready_colors_initialize = { frame = [], registers = [] }
 spaceship_screen_animate = { frame = [], registers = [] }
 spaceship_screen_button = { frame = [], registers = [] }
 spaceship_screen_click = { frame = [], registers = [] }
@@ -2355,6 +2375,7 @@ sprite_temporary_register = { frame = [], registers = [] }
 sprite_width = { frame = [], registers = [] }
 startup_init = { frame = [], registers = [] }
 startup_load_art = { frame = [], registers = [] }
+stealth_target_candidates_initialize = { frame = [], registers = [] }
 string_pool_add = { frame = [], registers = [] }
 string_pool_clear = { frame = [], registers = [] }
 string_pool_construct = { frame = [], registers = [] }
@@ -2719,6 +2740,7 @@ tile_terrain_rule_70 = { frame = [], registers = [] }
 tile_terrain_rule_74 = { frame = [], registers = [] }
 tile_terrain_type = { frame = [], registers = [] }
 tile_units_get = { frame = [], registers = [] }
+tile_units_initialize = { frame = [], registers = [] }
 tile_units_reset = { frame = [], registers = [] }
 tile_upgrade = { frame = [], registers = [] }
 tile_write = { frame = [], registers = [] }
@@ -2768,6 +2790,7 @@ trade_draw_unconnected = { frame = [], registers = [] }
 trade_draw_unused = { frame = [], registers = [] }
 trade_move = { frame = [], registers = [] }
 trade_net_connected = { frame = [], registers = [] }
+trade_net_initialize = { frame = [], registers = [] }
 trade_net_movement_cost = { frame = [], registers = [] }
 trade_net_remove_city = { frame = [], registers = [] }
 trade_net_set_unit_path = { frame = [], registers = [] }
@@ -2782,6 +2805,8 @@ triple_list_construct = { frame = [], registers = [] }
 triple_list_destruct = { frame = [], registers = [] }
 triple_list_remove = { frame = [], registers = [] }
 triple_node_construct = { frame = [], registers = [] }
+trivial_static_destroy = { frame = [], registers = [] }
+trivial_static_initialize = { frame = [], registers = [] }
 tutorial_unload = { frame = [], registers = [] }
 ui_styles_init = { frame = [], registers = [] }
 unit_add_path_step = { frame = [], registers = [] }
@@ -2898,6 +2923,7 @@ unit_job_rate = { frame = [], registers = [] }
 unit_job_turns_left = { frame = [], registers = [] }
 unit_join_city = { frame = [], registers = [] }
 unit_land_airdrop = { frame = [], registers = [] }
+unit_list_initialize = { frame = [], registers = [] }
 unit_load = { frame = [], registers = [] }
 unit_max_hit_points = { frame = [], registers = [] }
 unit_max_move_points = { frame = [], registers = [] }
@@ -2952,8 +2978,11 @@ unit_work_simple_job = { frame = [], registers = [] }
 unit_write = { frame = [], registers = [] }
 units_load_art = { frame = [], registers = [] }
 unread_dword_initialize = { frame = [], registers = [] }
+unread_spaceship_colors_initialize = { frame = [], registers = [] }
+unread_spaceship_ready_colors_initialize = { frame = [], registers = [] }
 unused_playlist_destroy = { frame = [], registers = [] }
 unused_playlist_initialize = { frame = [], registers = [] }
+victory_location_list_initialize = { frame = [], registers = [] }
 voice_transmit_to = { frame = [], registers = [] }
 win_main = { frame = [], registers = [] }
 window_add_child = { frame = [], registers = [] }

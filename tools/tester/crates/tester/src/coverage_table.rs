@@ -99,6 +99,11 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the switch on the message's kind: the head's maker (0x0047b420, 0x0049aff0 stores its first argument at +4) was just given 0x65 (0x00475b43), past the switch's range check (0x65 - 9 > 0x4b at 0x00475b7f), so the jump is always taken",
     },
     Unreachable {
+        name: "remark_groups_initialize",
+        blocks: &[0x0058A891, 0x0058A896, 0x0058A89B, 0x0058A8B0],
+        reason: "the add of the group MAIN where the groups' table has it elsewhere than first, or not at all: the image's table holds MAIN alone (0x0072d6c4's count 1, 0x0072d6c8), and the only other writers of the table, this function and remark_group_add (0x0058aaf4), append at the count; remark_group_add's one caller (0x00499810, the network layer's NetWork) is an earlier initialiser of the C runtime's table (0x00680048, before this one's 0x006802b4), which runs each once",
+    },
+    Unreachable {
         name: "wonders_screen_draw",
         blocks: &[0x005D0953, 0x005D096C],
         reason: "the null branches of MSVC's cast of `this` to its surface: the method is reached only through the vtable at 0x0066ff98, which the constructor (0x005d0369) stores in the screen, so `this` is never null",

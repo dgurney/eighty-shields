@@ -852,6 +852,7 @@ fn late_0(t: &mut Tables) {
         (0x00614d90, "popup_picture_set"),
         (0x004cbbf0, "civilopedia_tech_of_link"),
         (0x0049d070, "advisors_open"),
+        (0x0058a900, "remark"),
         (0x0060fdf0, "popup_reset"),
         (0x0060f070, "table_destruct"),
         (0x00425850, "popup_1674_destruct"),

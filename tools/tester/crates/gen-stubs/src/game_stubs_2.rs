@@ -19,6 +19,10 @@ fn game_stubs_2_0(t: &mut Tables) {
     t.game("popup_picture_set", g(3, rl(&["ret 12"])).this().game());
     t.game("civilopedia_tech_of_link", g(1, rl(&["ret 4"])).this().game());
     t.game("advisors_open", g(1, rl(&["ret 4"])).this().game());
+    // A debug remark (0x0058a900), printf's arguments after a level, which
+    // the tester cannot copy: it keeps its return address in a global and
+    // pops it. The remarks' group's static constructor gives it four.
+    t.game("remark", g(4, rl(&["ret"])).game());
     // And what a new tech calls of the screens: the civilopedia's entry, the
     // diplomats' screen, the map revealed, the era's splash, a unit's art,
     // and a city of a player's to name, none or the world's (NEAREST_CITY)

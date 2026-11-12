@@ -409,7 +409,7 @@ str_pollution = { address = 0x006861e0, size = 10 }
 city_form = { address = 0x00740a00 }
 city_form_open = { address = 0x007423cd, size = 1 }
 zoom_to_city = { address = 0x009c34e4, size = 1 }
-civilopedia = { address = 0x009e85f0 }
+civilopedia = { address = 0x009e85f0, size = 0x917c, container = true }
 # Its art (civilopedia_show): the pictures of its eight backgrounds and of
 # their cover-ups (tables of pointers to their paths), the sections' bars
 # (17 paths of 0x40 bytes), the arrows, the description box and the
@@ -3025,6 +3025,43 @@ str_mousescroll = { address = 0x0072a464, size = 12 }
 # The diplomacy screen's clicks (civ3/ui/diplomacy_click.cpp): the key of
 # the popup that asks whether to end a deal with peace.
 str_confirm_renegotiate_peace = { address = 0x00729d1c, size = 24 }
+
+# The static constructors of civ3/game/game_statics.cpp: GUID_NULL, which the
+# saved game's GUID starts as; a copy of spaceship_colors that nothing reads;
+# the lists by id's vtables, a scalar deleting destructor each; and the
+# deferred deletion's list of the objects it is to delete (deferred_delete).
+guid_null = { address = 0x00672cf8, size = 16 }
+unread_spaceship_colors = { address = 0x009c34f0, size = 0x18 }
+city_id_list_vtable = { address = 0x0066cad0, size = 4 }
+colony_id_list_vtable = { address = 0x0066cad4, size = 4 }
+airbase_id_list_vtable = { address = 0x0066cad8, size = 4 }
+radar_tower_id_list_vtable = { address = 0x0066cadc, size = 4 }
+outpost_id_list_vtable = { address = 0x0066cae0, size = 4 }
+victory_location_id_list_vtable = { address = 0x0066cae4, size = 4 }
+unit_id_list_vtable = { address = 0x0066cae8, size = 4 }
+tile_units_vtable = { address = 0x0066caec, size = 4 }
+deferred_deletions = { address = 0x00c9c428, size = 0x18 }
+deferred_deletions_vtable = { address = 0x0066f8e0, size = 4 }
+
+# The vtables that game_statics.cpp's inlined constructors set: the
+# advisors' words', the path finder's and the trade network's.
+advisor_words_vtable = { address = 0x00666aa4, size = 4 }
+path_finder_vtable = { address = 0x0066c8f8, size = 4 }
+trade_net_vtable = { address = 0x0066e280, size = 4 }
+# The candidates of a stealth attack that unit_choose_stealth_target keeps,
+# a vector of dwords.
+stealth_target_candidates = { address = 0x00ca395c, size = 0x10 }
+# The mouse cursors' 23 sprites, which cursors_load_art fills; cursor_images
+# is the 13th on.
+cursor_sprites = { address = 0x00a52240, size = 0x3f4, container = true }
+# The debug remarks' (0x0058a900): the first group's name ("MAIN"), the
+# groups that the command line turns on, two dwords, and where a remark
+# keeps its caller's return address while it prints; the message of a
+# group's add.
+remark_group_main = { address = 0x0072d6bc }
+remark_groups_enabled = { address = 0x00c88580, size = 8 }
+remark_return_address = { address = 0x00c88578 }
+str_adding_remark_group = { address = 0x0072d754, size = 31 }
 
 [imports]
 binkw32 = [{ name = "_BinkOpen@8", as = "BinkOpen" }, { name = "_BinkClose@4", as = "BinkClose" }, { name = "_BinkDoFrame@4", as = "BinkDoFrame" }, { name = "_BinkNextFrame@4", as = "BinkNextFrame" }, { name = "_BinkWait@4", as = "BinkWait" }, { name = "_BinkCopyToBuffer@28", as = "BinkCopyToBuffer" }, { name = "_BinkGetRects@8", as = "BinkGetRects" }, { name = "_BinkSetIOSize@4", as = "BinkSetIOSize" }, { name = "_BinkSetSoundSystem@8", as = "BinkSetSoundSystem" }, { name = "_BinkOpenDirectSound@4", as = "BinkOpenDirectSound" }, { name = "_BinkBufferOpen@16", as = "BinkBufferOpen" }, { name = "_BinkBufferClose@4", as = "BinkBufferClose" }, { name = "_BinkBufferLock@4", as = "BinkBufferLock" }, { name = "_BinkBufferUnlock@4", as = "BinkBufferUnlock" }, { name = "_BinkBufferBlit@12", as = "BinkBufferBlit" }, { name = "_BinkBufferSetOffset@12", as = "BinkBufferSetOffset" }]
@@ -28462,3 +28499,286 @@ args = ["ecx=aerial-view"]
 globals = { map = "map-world", jgl = "drawing-jgl", explosion_shade_tables = "art-shade-tables", game_setup_unknown_1a72 = "only-of:0", screen_width = "only-of:1024", screen_height = "only-of:768", "game+0x20" = "one-of:0,0x80000" }
 returns = "none"
 level = "native"
+
+# The static constructors of the game's lists, tables and constants
+# (civ3/game/game_statics.cpp) and the destructors they register.
+
+[spaceship_colors_initialize]
+address = 0x005a5a00
+args = []
+returns = "none"
+level = "readable"
+
+[spaceship_ready_colors_initialize]
+address = 0x005a5a20
+args = []
+returns = "none"
+level = "readable"
+
+[unread_spaceship_colors_initialize]
+address = 0x004c2940
+args = []
+returns = "none"
+level = "readable"
+
+[unread_spaceship_ready_colors_initialize]
+address = 0x004c2960
+args = []
+returns = "none"
+level = "readable"
+
+[save_guid_initialize]
+address = 0x004fca80
+args = []
+returns = "none"
+level = "readable"
+
+[city_list_initialize]
+address = 0x00537720
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[city_list_destroy]
+address = 0x00537760
+recompiled = true
+
+[colony_list_initialize]
+address = 0x005377f0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[colony_list_destroy]
+address = 0x00537830
+recompiled = true
+
+[airbase_list_initialize]
+address = 0x005378c0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[airbase_list_destroy]
+address = 0x00537900
+recompiled = true
+
+[radar_tower_list_initialize]
+address = 0x00537990
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[radar_tower_list_destroy]
+address = 0x005379d0
+recompiled = true
+
+[outpost_list_initialize]
+address = 0x00537a60
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[outpost_list_destroy]
+address = 0x00537aa0
+recompiled = true
+
+[victory_location_list_initialize]
+address = 0x00537b30
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[victory_location_list_destroy]
+address = 0x00537b70
+recompiled = true
+
+[unit_list_initialize]
+address = 0x00537c00
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[unit_list_destroy]
+address = 0x00537c40
+recompiled = true
+
+[tile_units_initialize]
+address = 0x00537cd0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[tile_units_destroy]
+address = 0x00537d10
+recompiled = true
+
+[deferred_deletions_initialize]
+address = 0x005b0300
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[deferred_deletions_destroy]
+address = 0x005b0340
+recompiled = true
+
+[trivial_static_initialize]
+address = 0x00467d00
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[trivial_static_destroy]
+address = 0x00467d10
+args = []
+returns = "none"
+level = "readable"
+
+[advisor_words_initialize]
+address = 0x00427f90
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[advisor_words_destroy]
+address = 0x00427fb0
+recompiled = true
+
+[path_finder_initialize]
+address = 0x0052bdc0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[path_finder_destroy]
+address = 0x0052bdf0
+recompiled = true
+
+[trade_net_initialize]
+address = 0x0057d7e0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[trade_net_destroy]
+address = 0x0057d820
+recompiled = true
+
+[stealth_target_candidates_initialize]
+address = 0x005b67d0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[stealth_target_candidates_destroy]
+address = 0x005b6800
+recompiled = true
+
+[players_initialize]
+address = 0x00537d40
+args = []
+globals = { players = "loader-zeros:players:0x41c80", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[players_destroy]
+address = 0x00537d70
+recompiled = true
+
+[player_destruct]
+address = 0x005399b0
+recompiled = true
+
+[cursor_sprites_initialize]
+address = 0x00537df0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[cursor_sprites_destroy]
+address = 0x00537e20
+recompiled = true
+
+[palaces_initialize]
+address = 0x0057b240
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[palaces_destroy]
+address = 0x0057b270
+recompiled = true
+
+[palace_construct]
+address = 0x0057cc60
+recompiled = true
+
+[dataio_only_destruct]
+address = 0x004ac3f0
+args = ["ecx=pointer"]
+level = "readable"
+
+[remark_groups_initialize]
+address = 0x0058a870
+args = []
+# The command line that the remarks' parse reads, which GetCommandLineA's
+# stub answers: remark_return_address is the global its kind is given, as
+# nothing reads it before the remark that sets it.
+globals = { remark_group_main = "image", str_adding_remark_group = "image", remark_return_address = "win-command-args" }
+returns = "none"
+level = "readable"
+
+[remark]
+address = 0x0058a900
+recompiled = true
+
+[remark_parse_command_line]
+address = 0x0058a940
+recompiled = true
+
+# The interface's (civ3/ui/screen_statics.cpp).
+
+[civilopedia_initialize]
+address = 0x004c97a0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[civilopedia_destroy]
+address = 0x004c97c0
+args = []
+globals = { "civilopedia+0x360c" = "pedia-index" }
+returns = "none"
+level = "readable"
+
+[civilopedia_covers_initialize]
+address = 0x004c97d0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[civilopedia_covers_destroy]
+address = 0x004c9800
+args = []
+globals = { civilopedia_covers = "image" }
+returns = "none"
+level = "readable"
