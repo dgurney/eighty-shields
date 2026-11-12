@@ -1,0 +1,117 @@
+// The map's WRLD record of a save: its DataIO's (the map's world_record's)
+// slots that write and read it, part by part, through the DataIO's block.
+
+#include "civ3/game/continents.h"
+#include "civ3/game/game.h"
+#include "civ3/game/map.h"
+#include "civ3/game/map_save.h"
+#include "civ3/game/map_slots.h"
+#include "civ3/override.h"
+
+CIV3_HAND_WRITTEN(dataio_write);
+CIV3_HAND_WRITTEN(dataio_read);
+
+namespace {
+
+using civ3::DataIO;
+using civ3::Map;
+using civ3::Tile;
+using rc::Cpu;
+
+uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
+
+Map map_of(Cpu& c, const DataIO& io) { return {c, io.addr - static_cast<uint32_t>(offsetof(Map::Layout, world_record))}; }
+
+// The map's parts as the record has them: the landmasses' count, the WMAP
+// fields from largest_sea to wrap_flags, and the map's own from 0x04 to
+// 0x34.
+DataIO::Block count_part() { return {offsetof(Map::Layout, unknown_230), offsetof(Map::Layout, unknown_230), 2}; }
+DataIO::Block wmap_part() { return {offsetof(Map::Layout, largest_sea), offsetof(Map::Layout, wrap_flags), 4}; }
+constexpr DataIO::Block own_part{0x04, 0x34, 4};
+
+// The tile by its index, or the dummy tile beyond the map's tiles.
+Tile tile_of(Cpu& c, const Map& m, uint16_t index) {
+	if (!m.tiles() || index >= m.tile_count()) return civ3::dummy_tile(c);
+	return {c, m.tiles()[index].get()};
+}
+
+uint32_t good_count(const Cpu& c) { return u32(civ3::Field<int32_t>(c.mem, civ3::globals::scenario_good_count)); }
+
+} // namespace
+
+namespace civ3::map {
+
+uint32_t world_write(Cpu& c, DataIO io, uint32_t bytes) {
+	const Map m = map_of(c, io);
+	io.set_block(c, m.addr, count_part());
+	uint32_t n = call_method(c, civ3_dataio_write, io.addr, {bytes});
+	if (!n) return 0;
+	for (const DataIO::Block& part : {wmap_part(), own_part}) {
+		io.set_block(c, m.addr, part);
+		const uint32_t k = call_method(c, civ3_dataio_write, io.addr, {bytes + n});
+		if (!k) return 0;
+		n += k;
+	}
+	for (uint16_t i = 0; i < m.tile_count(); ++i) {
+		const uint32_t k = tile_of(c, m, i).io().call_virtual(c, DataIO::write, {bytes + n});
+		if (!k) return 0;
+		n += k;
+	}
+	for (int32_t k = 0; k < static_cast<int32_t>(m.call_virtual(c, Map::continent_count_slot)); k = (k + 1) & 0xffff) {
+		const Continent landmass(c, m.call_virtual(c, Map::continent_slot, {u32(k)}));
+		const uint32_t r = landmass.io().call_virtual(c, DataIO::write, {bytes + n});
+		if (!r) return 0;
+		n += r;
+	}
+	if (const uint32_t counts = m.resource_counts().get()) {
+		const uint32_t size = good_count(c) * 4;
+		for (uint32_t b = 0; b < size; b += 4) rc::wr32(c.mem, bytes + n + b, rc::rd32(c.mem, counts + b));
+		n += size;
+	}
+	return n;
+}
+
+uint32_t world_read(Cpu& c, DataIO io, uint32_t bytes) {
+	const Map m = map_of(c, io);
+	io.set_block(c, m.addr, count_part());
+	uint32_t n = call_method(c, civ3_dataio_read, io.addr, {bytes});
+	if (!n) return 0;
+	io.set_block(c, m.addr, wmap_part());
+	const uint32_t k = call_method(c, civ3_dataio_read, io.addr, {bytes + n});
+	if (!k) return 0;
+	n += k;
+	if (Field<int32_t>(c.mem, globals::save_major) >= 13) {
+		io.set_block(c, m.addr, own_part);
+		const uint32_t r = call_method(c, civ3_dataio_read, io.addr, {bytes + n});
+		if (!r) return 0;
+		n += r;
+	}
+	const uint32_t wraps = m.wrap_flags();
+	if (static_cast<uint8_t>(m.call_virtual(c, Map::prepare_generation_slot))) return n;
+	m.wrap_flags() = wraps;
+	Field<int32_t>(c.mem, globals::tile_record_version) = -1;
+	for (uint16_t i = 0; i < m.tile_count(); ++i) {
+		const uint32_t r = tile_of(c, m, i).io().call_virtual(c, DataIO::read, {bytes + n});
+		if (!r) return 0;
+		n += r;
+	}
+	direct<make_continents>(c, m, static_cast<int32_t>(m.call_virtual(c, Map::continent_count_slot)));
+	for (int32_t k2 = 0; k2 < static_cast<int32_t>(m.call_virtual(c, Map::continent_count_slot)); k2 = (k2 + 1) & 0xffff) {
+		const Continent landmass(c, m.call_virtual(c, Map::continent_slot, {u32(k2)}));
+		const uint32_t r = landmass.io().call_virtual(c, DataIO::read, {bytes + n});
+		if (!r) return 0;
+		n += r;
+	}
+	if (const uint32_t counts = m.resource_counts().get()) {
+		const uint32_t size = good_count(c) * 4;
+		for (uint32_t b = 0; b < size; b += 4) rc::wr32(c.mem, counts + b, rc::rd32(c.mem, bytes + n + b));
+		n += size;
+		direct<alloc_resource_counts>(c, m);
+	}
+	return n;
+}
+
+} // namespace civ3::map
+
+CIV3_ADAPTER(map_world_write, civ3::map::world_write);
+CIV3_ADAPTER(map_world_read, civ3::map::world_read);

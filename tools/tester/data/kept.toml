@@ -1813,6 +1813,8 @@ map_tile_unchecked = { frame = [], registers = [] }
 map_tile_xy = { frame = [], registers = [] }
 map_tile_xy_forward = { frame = [], registers = [] }
 map_water_within = { frame = [], registers = [] }
+map_world_read = { frame = [], registers = [] }
+map_world_write = { frame = [], registers = [] }
 map_wrap_x = { frame = [], registers = [] }
 map_wrap_y = { frame = [], registers = ["ecx[16:31]", "edx[16:31]"] }
 map_zoomed_slot = { frame = [], registers = [] }

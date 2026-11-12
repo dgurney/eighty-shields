@@ -15879,6 +15879,22 @@ args = ["ecx=slot-map:building"]
 returns = "none"
 level = "native"
 
+# The map's WRLD record of a save (civ3/game/map_save.cpp): its DataIO's
+# write and read, on the game's map, of the saves' majors that have the
+# map's own fields (13 on), which every save the loader takes has (the
+# oldest major it takes is 14, save.h's SaveHeader::oldest_major).
+[map_world_write]
+address = 0x005d9410
+args = ["ecx=world-record:write", "world-buffer"]
+globals = { map = "map-world" }
+level = "native"
+
+[map_world_read]
+address = 0x005d9580
+args = ["ecx=world-record:read", "world-buffer"]
+globals = { map = "map-world", save_major = "one-of:0x18,0x16,0xe", tile_record_version = "one-of:0xffffffff,3", continent_vtable = "vtable:thiscall1@0,save_record_write@8,save_record_skip@0xc" }
+level = "native"
+
 # The map's slot 0x20, which the base map's sort calls with its order
 # (civ3/game/continents.cpp).
 [map_reorder_continents]

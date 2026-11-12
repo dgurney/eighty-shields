@@ -140,8 +140,19 @@ const GAME_MAP_COPIED: [(i64, &str); 7] = [
     (0x6C, "map_colony_block_at"),
     (0x8C, "map_scenario_record"),
 ];
-const GAME_MAP_GUESTS: [(i64, &str); 2] = [(0x84, "map_continent"), (0x88, "map_continent_count")];
-const GAME_MAP_KIND_GUESTS: &[(&str, Option<i64>)] = &[("map_continent", None), ("map_continent_count", None)];
+// And its preparation for a generation (0x50), which a save's read of the map asks.
+const GAME_MAP_GUESTS: [(i64, &str); 3] = [(0x50, "thiscall0"), (0x84, "map_continent"), (0x88, "map_continent_count")];
+const GAME_MAP_KIND_GUESTS: &[(&str, Option<i64>)] = &[("map_continent", None), ("map_continent_count", None), ("thiscall0", None)];
+const WORLD_RECORD_GUESTS: &[(&str, Option<i64>)] = &[
+    ("map_continent", None),
+    ("map_continent_count", None),
+    ("thiscall0", None),
+    ("thiscall1", None),
+    ("save_record_write", None),
+    ("save_record_skip", None),
+];
+// The map's WRLD FOURCC, which its constructor gives its world_record and a save's records have.
+const WRLD: i64 = 0x444C5257;
 // The map's landmasses' array (MapLayout::continents) and count (unknown_230), largest_sea,
 // and the tiles' territory.
 const MAP_LARGEST_SEA: i64 = 0x150;
@@ -179,6 +190,9 @@ struct SlotMap {
     landmasses: i64,
 }
 
+/// The world-record's buffer, for world-buffer.
+struct WorldBuffer(i64);
+
 /// The game-map's tiles, for game-tile.
 struct GameMap {
     pool: Vec<i64>,
@@ -193,6 +207,92 @@ fn landmass_vtables(cx: &mut Cx) {
     cx.st.write32(cx.places["continent_item_vtable"], item);
     let array = cx.guests["copy:continent_vector_deleting_destructor"].entry();
     cx.st.write32(cx.places["continent_vtable"], array);
+}
+
+/// The game-map's world_record as a save's write or read of it finds it (world-record:write|read),
+/// with the buffer of the record after it (world-buffer): its DataIO's FOURCC, the map's fields
+/// of its three parts written (the map-world's, else 0); its tiles' and its landmasses' DataIOs
+/// with a record's write (save_record_write) and read (save_record_skip), as those of
+/// save_body.rs; its resources' counts, of the scenario's GOOD count, or none. A read's buffer is
+/// the record as a write of the map leaves it, its tiles' and landmasses' records of 4 or 0x2c
+/// bytes; a write's, room for it.
+fn world_record(cx: &mut Cx, map: i64, n: i64, continents: i64, records: usize, pool: &[i64], tile_count: i64, read: bool) -> Result<i64, GenError> {
+    let io = map + MAP_WORLD_RECORD;
+    // A read makes the map's array of landmasses anew (map_make_continents), with new[], which it
+    // uses unchecked.
+    cx.ctx.allocations_hold = true;
+    cx.st.write32(io + 8, WRLD);
+    let io_vtable = vtable(cx.rng, cx.lay, cx.st, cx.guests, 5, &[], &[(0, "thiscall1"), (8, "save_record_write"), (0xC, "save_record_skip")])?;
+    for t in pool {
+        cx.st.write32(t + 0x3C, io_vtable);
+    }
+    for k in 0..records {
+        cx.st.write32(continents + (CONTINENT_SIZE * k) as i64, io_vtable);
+    }
+    let goods = match cx.st.read_word32(cx.places["scenario_good_count"]) {
+        Some(g) if (1..=26).contains(&g) => g,
+        _ => {
+            cx.st.write32(cx.places["scenario_good_count"], 7);
+            7
+        }
+    };
+    let counts = if cx.rng.random() < 0.2 {
+        0
+    } else {
+        let words: Vec<i64> = (0..goods).map(|_| cx.rng.randrange_to(5)).collect();
+        place_bytes(cx.rng, cx.lay, cx.st, &dwords(&words))?
+    };
+    cx.st.write32(map + MAP_RESOURCE_COUNTS as i64, counts);
+    // The parts' fields as the map has them, written where the world left them unwritten: the
+    // players' distance and count as the WSIZ records have them, no start locations, the rest 0.
+    let part = |cx: &mut Cx, from: i64, to: i64| -> Vec<u8> {
+        let mut bytes = Vec::new();
+        for at in (from..to).step_by(4) {
+            let v = cx.st.read_word32(map + at).unwrap_or_else(|| {
+                let v = match at {
+                    0x158 => cx.rng.choice(&[4, 12, 20]),
+                    0x15C => cx.rng.choice(&[4, 8, 16]),
+                    0x16C..=0x1E8 => M32,
+                    _ => 0,
+                };
+                cx.st.write32(map + at, v);
+                v
+            });
+            bytes.extend_from_slice(&(v as u32).to_le_bytes());
+        }
+        bytes
+    };
+    let wmap = part(cx, MAP_LARGEST_SEA, 0x1F4);
+    let own = part(cx, 0x4, 0x38);
+    let tiles = tile_count;
+    if !read {
+        let size = 10 + 8 + 0xA4 + 8 + 0x34 + 0x48 * (tiles + n) + 4 * goods;
+        let buffer = place_big(cx.lay, cx.st, &Sparse::new(size as usize))?;
+        cx.ctx.set(WorldBuffer(buffer));
+        return Ok(io);
+    }
+    let mut bytes = Vec::new();
+    let record = |bytes: &mut Vec<u8>, fourcc: i64, data: &[u8]| {
+        bytes.extend_from_slice(&(fourcc as u32).to_le_bytes());
+        bytes.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        bytes.extend_from_slice(data);
+    };
+    record(&mut bytes, WRLD, &(n as u16).to_le_bytes());
+    record(&mut bytes, WRLD, &wmap);
+    record(&mut bytes, WRLD, &own);
+    for _ in 0..tiles + n {
+        let size = if cx.rng.random() < 0.5 { 4 } else { 0x2C };
+        let data: Vec<u8> = (0..size).map(|_| cx.rng.getrandbits(8) as u8).collect();
+        record(&mut bytes, 0x454C4954, &data);
+    }
+    for _ in 0..goods {
+        bytes.extend_from_slice(&(cx.rng.randrange_to(5) as u32).to_le_bytes());
+    }
+    let mut data = Sparse::new(bytes.len());
+    data.put(0, &bytes);
+    let buffer = place_big(cx.lay, cx.st, &data)?;
+    cx.ctx.set(WorldBuffer(buffer));
+    Ok(io)
 }
 
 /// The renderer's resources' and their shadows' sprites as its art's load leaves them: new[]'s
@@ -432,7 +532,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
                 None => cx.rng.randrange(1, 41),
             }));
         }
-        "game-map" => {
+        "game-map" | "world-record" => {
             let wm = cx.ctx.world_map.clone().unwrap_or_else(|| panic!("a game-map needs the map-world global before it"));
             let map = cx.places["map"];
             let own = vtable(cx.rng, cx.lay, cx.st, cx.guests, MAP_SLOTS, &GAME_MAP_COPIED, &GAME_MAP_GUESTS)?;
@@ -469,6 +569,9 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             }
             landmass_vtables(cx);
             cx.ctx.set(GameMap { pool: wm.pool.clone(), landmasses: n });
+            if base == "world-record" {
+                return Ok(Val::Int(world_record(cx, map, n, continents, records_n, &wm.pool, wm.tiles.len() as i64, param == "read")?));
+            }
             return Ok(Val::Int(map));
         }
         "minimap-x" | "minimap-y" => {
@@ -489,6 +592,9 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
                     }
                 }
             }));
+        }
+        "world-buffer" => {
+            return Ok(Val::Int(cx.ctx.get::<WorldBuffer>().unwrap_or_else(|| panic!("a world-buffer needs a world-record before it")).0));
         }
         "map-shell" | "map-shell-io" => {
             // A map as far as its destructor writes it: through its renderer's three sprites
@@ -704,6 +810,8 @@ pub fn module() -> Module {
             KindDecl::new("resource-viewer", 3),
             KindDecl::new("game-map", 2).guests(GAME_MAP_KIND_GUESTS),
             KindDecl::new("game-tile", 2),
+            KindDecl::new("world-record", 2).guests(WORLD_RECORD_GUESTS).param().wide(),
+            KindDecl::new("world-buffer", 1),
             KindDecl::new("landmass-order", 2),
             KindDecl::new("victory-new-id", 4),
             KindDecl::new("map-shell", 2).guests(&[("thiscall1", None)]).wide(),
@@ -717,9 +825,9 @@ pub fn module() -> Module {
             KindDecl::new("map-object-item", 1),
             KindDecl::new("renderer-sprites", 2).guests(&[("thiscall1", None)]),
         ],
-        looping: Some(Loop::First(&["slot-map", "landmass-list", "game-map"])),
+        looping: Some(Loop::First(&["slot-map", "landmass-list", "game-map", "world-record"])),
         value: Some(value),
-        copies: vec![CopyRule { slot: "map_slots", names: &COPIED, bases: &["slot-map", "landmass-list", "game-map"] }],
+        copies: vec![CopyRule { slot: "map_slots", names: &COPIED, bases: &["slot-map", "landmass-list", "game-map", "world-record"] }],
         ..Module::default()
     }
 }

@@ -411,7 +411,7 @@ struct Map : View<Map, MapLayout> {
 		// (): the list of landmasses emptied (map_clear_continents).
 		clear_continents_slot = 0x01c,
 		// (int* order): the landmasses' records put in that order of their
-		// numbers (0x005d8f80).
+		// numbers (map_reorder_continents).
 		reorder_continents_slot = 0x020,
 		// () -> bool, in al: the map is shown zoomed out [guess], which
 		// halves a tile's size on the screen.
@@ -421,6 +421,9 @@ struct Map : View<Map, MapLayout> {
 		tile_xy_slot = 0x030,
 		// (index) -> tiles[index], unchecked.
 		tile_unchecked_slot = 0x034,
+		// () -> bool in al: the map made ready for a new generation
+		// (map_prepare_generation).
+		prepare_generation_slot = 0x050,
 		// (x, y, count) -> bool in al: a lake among the first `count` tiles
 		// around (x, y) (map_lake_within).
 		lake_within_slot = 0x054,
