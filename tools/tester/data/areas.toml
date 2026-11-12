@@ -186,16 +186,48 @@ issue = 332
 code = [[0x00523dc0, 0x00523e29]]
 unreachable = [0x00523dc0]
 
-# The diplomat's and the spy's slot 0x18 (0x00503ce0, 0x005a5a40), a menu
-# of missions against a city: no code calls it. Its only references are the
-# two vtables' slots (0x0066dc6c, 0x0066dc50); the vtables are written only
-# by the player's constructor (0x00558ce9, 0x00558d03), into the players'
-# members at +0x1848 and +0x1884; and every use of those members (the
-# military advisor, the city's HUD icons and espionage check, the espionage
-# screen, the player's read, write and destructors, 0x0056aa40, and the
-# hand-written espionage functions they are passed to) calls slots 0x0 to
-# 0x14 or a function directly, never 0x18, which lies past DataIO's five
-# slots, so no code through a DataIO calls it either.
+# The diplomat's and the spy's slot 0x18 (0x00503ce0, 0x005a5a40): no code
+# calls it. What it does: a Foreign Ministry popup for a mission against a
+# city (its owner at +0x28, its name at +0x1e0): "currently unavailable"
+# where slot 0x14 says the agent can't act, else the script's
+# ESPIONAGE_DIPLOMATIC_MISSION_SELECT or _SELECT2 (or _SPY_MISSION_SELECT)
+# with each ESPN mission espionage_can_run allows as a choice, or
+# _MISSION_UNAVAILABLE without one, then espionage_start with the choice.
+# The texts are in the Civ3, PTW and Conquests script files alike.
+#
+# Why nothing reaches it, by following the two objects:
+# - Their addresses: the only references to the two functions are the
+#   vtables' slots (0x0066dc6c, 0x0066dc50); the only references to the
+#   vtables are the player's constructor's writes (0x00558ce9, 0x00558d03),
+#   into the player record's members at +0x1848 and +0x1884 (Player's
+#   espionage[2]). Every instruction of the exe with either displacement or
+#   the players' globals' 0xa546e0 or 0xa5471c is one of 58, in
+#   military_advisor_advice, 0x00445490 (the AI's espionage), city_has_hud_icon,
+#   city_draw_hud_icon, city_can_conduct_espionage, espionage_screen_setup,
+#   _draw and _on_left, player_destruct, player_base_destruct,
+#   player_base_construct, player_write, player_read, player_record_size,
+#   0x0056aa40 and six unwind funclets (0x0065eb5e to 0x0065f764, which jump
+#   to the destructor 0x00539b80); no address is formed from the neighbouring
+#   culture member (+0x181c) either.
+# - At each, the pointer is only `this` of slot 0x8 (write), 0xc (read),
+#   0x10 (record size), 0x14 (can act), the constructor 0x0056bbc0, the
+#   destructors 0x00539b80 and dataio_destruct, or of espionage_start,
+#   espionage_set_up, espionage_carry_out and espionage_can_run; an argument
+#   of player_choose_espionage only; and in espionage_screen_draw's two
+#   locals (0x0052a5e4, 0x0052a5e8), read back only for the kind (+0x28) and
+#   as espionage_can_run's `this`. None stores it elsewhere.
+# - Those callees: espionage_can_run, the constructor, dataio_construct,
+#   the block's set-up (0x004fcad0), dataio_write, dataio_read (whose copy
+#   lands in the block, 0x1c to 0x3c, never the vtable), its error
+#   (0x004fcc10), slot 0x10 (0x004fcb10) and slot 0 (0x00539b80, then
+#   operator delete) write only the object's own fields and call no slot.
+#   The hand-written espionage functions (civ3/game/espionage_missions.cpp,
+#   espionage_outcomes.cpp, ai_player.cpp, city_queries.cpp,
+#   ui/advisor_espionage.cpp, player.cpp, object_lifetimes.cpp) take it as
+#   an Espionage view, read its fields, pass it only to one another and to
+#   the calls above, and call no slot of it but 0x8 to 0x14.
+# - DataIO's own vtable has five slots (0x0 to 0x10): code holding the
+#   objects as a DataIO (the player's read, write and size) calls those.
 [libraries.espionage_menus]
 title = "The diplomat's and the spy's unused mission menus"
 issue = 332

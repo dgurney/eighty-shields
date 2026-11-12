@@ -12,7 +12,7 @@ struct EspionageLayout {
 	char description[128];             // 0x04, the prompt: "Choose the civilization for your embassy"
 	char name[64];                     // 0x84
 	char civilopedia_entry[32];        // 0xc4
-	int32_t performed_by;              // 0xe4, bits [guess: 1 diplomats, 2 spies]
+	int32_t performed_by;              // 0xe4, bits: 1 diplomats, 2 spies (an agent's kind, espionage_can_run)
 	int32_t base_cost;                 // 0xe8
 };
 static_assert(offsetof(EspionageLayout, description) == 0x04);
