@@ -27,8 +27,8 @@
 
 CIV3_RECOMPILED(city_get_order);
 CIV3_RECOMPILED(city_order_cost);
-CIV3_RECOMPILED(player_improvement_cost);
-CIV3_RECOMPILED(player_unit_cost);
+CIV3_HAND_WRITTEN(player_improvement_cost);
+CIV3_HAND_WRITTEN(player_unit_cost);
 CIV3_RECOMPILED(city_confirm_production_switch);
 CIV3_RECOMPILED(city_add_or_remove_tile_yield);
 CIV3_RECOMPILED(city_tile_in_area);
@@ -59,7 +59,7 @@ CIV3_RECOMPILED(civilopedia_link);
 CIV3_RECOMPILED(text_param_link);
 CIV3_RECOMPILED(popup_show);
 CIV3_RECOMPILED(get_popup_form);
-CIV3_RECOMPILED(player_can_build_improvement);
+CIV3_HAND_WRITTEN(player_can_build_improvement);
 CIV3_HAND_WRITTEN(player_civ_adjective);
 CIV3_HAND_WRITTEN(player_civ_noun);
 CIV3_RECOMPILED(message_log_add_summary);

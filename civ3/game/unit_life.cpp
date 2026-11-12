@@ -41,7 +41,7 @@ CIV3_RECOMPILED(city_upgrade_type);
 CIV3_RECOMPILED(city_requires_improvement_to_grow);
 CIV3_RECOMPILED(city_add_population);
 CIV3_RECOMPILED(city_count_improvements_with_flag);
-CIV3_RECOMPILED(player_unit_cost);
+CIV3_HAND_WRITTEN(player_unit_cost);
 CIV3_RECOMPILED(player_spawn_unit);
 CIV3_RECOMPILED(player_spawn_at_capital);
 CIV3_HAND_WRITTEN(race_player);

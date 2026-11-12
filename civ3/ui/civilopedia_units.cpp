@@ -7,7 +7,7 @@
 #include "civ3/game/player.h"
 #include "civ3/ui/civilopedia_page.h"
 
-CIV3_RECOMPILED(player_may_build_unit_type);
+CIV3_HAND_WRITTEN(player_may_build_unit_type);
 
 namespace civ3::ui {
 

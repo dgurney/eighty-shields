@@ -7847,7 +7847,9 @@ level = "native"
 # (CIV_DESTROYED), and the network object's drop of a player [guess].
 [player_food_cost_factor]
 address = 0x005660e0
-recompiled = true
+args = ["ecx=phase-player", "bool"]
+globals = { map = "map-world" }
+level = "native"
 
 [player_cancel_deals]
 address = 0x00500830
@@ -8562,12 +8564,16 @@ recompiled = true
 # what an improvement costs a player.
 [player_improvement_cost]
 address = 0x00569fe0
-recompiled = true
+args = ["ecx=phase-player", "phase-building", "bool"]
+globals = { map = "map-world" }
+level = "native"
 
 # and a unit (C3X's Leader_get_unit_cost).
 [player_unit_cost]
 address = 0x0056a210
-recompiled = true
+args = ["ecx=phase-player", "phase-unit-type", "bool"]
+globals = { map = "map-world" }
+level = "native"
 
 # the screen's player's confirmation of a new order (C3X's).
 [city_confirm_production_switch]
@@ -12006,15 +12012,24 @@ recompiled = true
 
 [player_can_build_unit]
 address = 0x0056a7c0
-recompiled = true
+args = ["ecx=phase-player", "phase-unit-type", "int32", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
 
 [player_can_build_improvement]
 address = 0x0056a2a0
-recompiled = true
+args = ["ecx=phase-player", "phase-building", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
 
 [player_improvement_is_plain]
 address = 0x00569bb0
-recompiled = true
+args = ["ecx=phase-player", "phase-building"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
 
 [city_largest_adjacent_sea]
 address = 0x004ae280
@@ -23153,7 +23168,9 @@ level = "native"
 # player's civilization may build a unit type.
 [player_may_build_unit_type]
 address = 0x0056aab0
-recompiled = true
+args = ["ecx=phase-player", "phase-unit-type", "int32"]
+globals = { map = "map-world" }
+level = "native"
 
 # A surface's second text style [guess] (as surface_set_style0's).
 [surface_set_style1]

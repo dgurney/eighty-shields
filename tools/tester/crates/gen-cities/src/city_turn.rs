@@ -99,6 +99,18 @@ pub const WORD_ARRAYS: [(i64, &str, &[i64]); 5] = [
     (0x15F8, "players_unit_weights", &[0, 0, 1, 0x40, -1]),
     (0x15FC, "players_spaceship_parts", &[0, 0, 1]),
 ];
+// What a player's rules of building read (builds_world): the PRTO records' fields, the RULE's, the
+// player's and its cities' queues.
+pub const TYPE_SHIELD_COST: i64 = 0x54;
+pub const TYPE_REQUIRED_TECH: i64 = 0x74;
+pub const TYPE_AVAILABLE_TO: i64 = 0x90;
+pub const TYPE_BASE_TYPE: i64 = 0xA0;
+pub const RULES_CITIES_PER_ARMY: i64 = 0x3CDC + 0x78;
+pub const RULES_BATTLE_UNIT: i64 = 0x3CDC + 0xA8;
+pub const PLAYER_FLAGS: i64 = 0x40;
+pub const PLAYER_ARMIES: i64 = 0x188;
+pub const CITY_QUEUE_COUNT: i64 = 0x1F8;
+pub const CITY_QUEUE: i64 = 0x1FC;
 // The game's human players and difficulty (game.h).
 pub const GAME_HUMANS: i64 = 0x64;
 pub const GAME_DIFFICULTY: i64 = 0x2C;
@@ -390,6 +402,7 @@ pub type Deals = HashMap<(i64, i64), Vec<(i64, Vec<Item>)>>;
 pub struct PhasePlayer(pub i64);
 pub struct SpyWorld;
 pub struct DealsWorld;
+struct BuildsWorld;
 struct PhaseOther(i64);
 struct TileY(i64);
 struct TripleNodes(Vec<i64>);
@@ -1006,6 +1019,67 @@ fn capitals(cx: &mut Cx) {
     }
 }
 
+/// What a player's rules of building read beyond a phase's world (player_builds.cpp), once: the PRTO
+/// records' costs, civilizations that may build them, techs and base types (a strategy of another
+/// sometimes, as the scenarios' AI strategies are); the RULE's cities per army and unit of a battle; the
+/// player's flags of the small wonders that need them, its armies and its mobilization; and its cities'
+/// queues, of improvements and units of the world as the city screen sets them.
+fn builds_world(cx: &mut Cx, id: i64) -> R<()> {
+    if cx.ctx.get::<BuildsWorld>().is_some() {
+        return Ok(());
+    }
+    cx.ctx.set(BuildsWorld);
+    let q = query(cx.ctx).clone();
+    let techs = read32(cx.st, cx.places["scenario_tech_count"]);
+    if q.types_at != 0 {
+        for i in 0..q.types {
+            let at = q.types_at + cq::TYPE_SIZE * i;
+            cx.st.write32(at + TYPE_SHIELD_COST, cx.rng.choice(&[10, 20, 30, 60, 120]));
+            cx.st.write32(at + TYPE_REQUIRED_TECH, if cx.rng.random() < 0.5 || techs == 0 { M32 } else { cx.rng.randrange_to(techs) });
+            let civs: i64 = if cx.rng.random() < 0.7 { 0xFFFF_FFFE } else { cx.rng.getrandbits(32) };
+            cx.st.write32(at + TYPE_AVAILABLE_TO, civs);
+            cx.st.write32(at + TYPE_BASE_TYPE, if cx.rng.random() < 0.8 || i == 0 { M32 } else { cx.rng.randrange_to(i) });
+            // A leader, an army and a unit that needs a wonder (abilities 0x1d, 0x12 and 0x10) now and then.
+            let more: i64 = [0x1D, 0x12, 0x10].into_iter().filter(|_| cx.rng.random() < 0.25).map(|b| 1 << b).sum();
+            let v = read32(cx.st, at + cq::TYPE_ABILITIES) | more;
+            cx.st.write32(at + cq::TYPE_ABILITIES, v);
+        }
+    }
+    // The buildings' flags that the rules test beyond the queries' (wonder flags 0x100 and 0x2000, small
+    // wonder flags 0x10, 0x20, 0x400 and 0x800), now and then, and the game's flags of the space race and
+    // of flag 0x2000's buildings.
+    for b in 0..q.n {
+        let at = q.buildings_at + cq::BUILDING_SIZE * b;
+        let wonder: i64 = [0x100, 0x2000].into_iter().filter(|_| cx.rng.random() < 0.2).sum();
+        let v = read32(cx.st, at + cq::BUILDING_WONDER_FLAGS) | wonder;
+        cx.st.write32(at + cq::BUILDING_WONDER_FLAGS, v);
+        let small: i64 = [0x10, 0x20, 0x400, 0x800].into_iter().filter(|_| cx.rng.random() < 0.15).sum();
+        let v = read32(cx.st, at + cq::BUILDING_SMALL_WONDER_FLAGS) | small;
+        cx.st.write32(at + cq::BUILDING_SMALL_WONDER_FLAGS, v);
+    }
+    let game = cx.places["game"];
+    let flags = read32(cx.st, game + GAME_FLAGS) & !6 | cx.rng.choice(&[0, 2, 4, 6]);
+    cx.st.write32(game + GAME_FLAGS, flags);
+    let scenario = cx.places["scenario"];
+    cx.st.write32(scenario + RULES_CITIES_PER_ARMY, cx.rng.choice(&[1, 4, 4, 10]));
+    cx.st.write32(scenario + RULES_BATTLE_UNIT, if q.types == 0 { M32 } else { cx.rng.randrange_to(q.types) });
+    let player = cx.places["players"] + cq::PLAYER_SIZE * id;
+    cx.st.write32(player + PLAYER_FLAGS, cx.rng.choice(&[0, 1, 0x100, 0x101]));
+    cx.st.write(player + PLAYER_ARMIES, &(cx.rng.choice(&[0, 0, 1, 3]) as u16).to_le_bytes());
+    cx.st.write32(player + PLAYER_MOBILIZED, cx.rng.choice(&[0, 0, 1]));
+    for city in &q.cities {
+        let n = cx.rng.choice(&[0, 0, 1, 2, 3]);
+        let mut queue = Vec::new();
+        for _ in 0..n {
+            let (kind, of) = if cx.rng.random() < 0.7 { (1, q.n) } else { (2, q.types) };
+            queue.extend([cx.rng.randrange_to(of.max(1)), kind]);
+        }
+        cx.st.write32(city + CITY_QUEUE_COUNT, n);
+        cx.st.write(city + CITY_QUEUE, &le_words(queue));
+    }
+    Ok(())
+}
+
 fn phase_id(ctx: &Ctx, base: &str) -> i64 {
     ctx.phase_id.unwrap_or_else(|| panic!("a {base} argument needs a phase-player before it"))
 }
@@ -1336,10 +1410,15 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             phase_id(cx.ctx, base);
             int(trade_list(cx, edge)?)
         }
-        "phase-good" | "phase-city-id" | "phase-unit-id" => {
-            phase_id(cx.ctx, base);
+        "phase-good" | "phase-city-id" | "phase-unit-id" | "phase-building" | "phase-unit-type" => {
+            let id = phase_id(cx.ctx, base);
+            if matches!(base, "phase-building" | "phase-unit-type") {
+                builds_world(cx, id)?;
+            }
             let n = match base {
                 "phase-good" => query(cx.ctx).goods.max(1),
+                "phase-building" => query(cx.ctx).n.max(1),
+                "phase-unit-type" => query(cx.ctx).types.max(1),
                 "phase-city-id" => query(cx.ctx).cities.len() as i64,
                 _ => turn(cx.ctx).units.max(1),
             };
@@ -1790,6 +1869,8 @@ pub fn module() -> Module {
             plain("phase-good", 2),
             plain("phase-city-id", 2),
             plain("phase-unit-id", 2),
+            plain("phase-building", 2),
+            plain("phase-unit-type", 2),
             phase("phase-trader", PHASE_EDGES),
             phase("trader-screen", PHASE_EDGES),
             phase("phase-spy", PHASE_EDGES),

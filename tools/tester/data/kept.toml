@@ -1738,6 +1738,8 @@ player_begin_turn = { frame = [], registers = [] }
 player_begin_unit_turns = { frame = [], registers = [] }
 player_best_government = { frame = [], registers = [] }
 player_building_wonder = { frame = [], registers = [] }
+player_can_build_improvement = { frame = [], registers = [] }
+player_can_build_unit = { frame = [], registers = [] }
 player_can_do_worker_job = { frame = [], registers = [] }
 player_can_export = { frame = [], registers = [] }
 player_can_import_from = { frame = [], registers = [] }
@@ -1803,6 +1805,7 @@ player_expenses = { frame = [], registers = [] }
 player_expire_deals = { frame = [], registers = [] }
 player_find_enemy_near = { frame = [], registers = [] }
 player_first_deal_node = { frame = [], registers = [] }
+player_food_cost_factor = { frame = [], registers = [] }
 player_free_unit_count = { frame = [], registers = [] }
 player_gnp = { frame = [], registers = [] }
 player_gold_paid = { frame = [], registers = [] }
@@ -1820,6 +1823,8 @@ player_hut_kind = { frame = [], registers = [] }
 player_hut_outcome = { frame = [], registers = [] }
 player_hut_unit_type = { frame = [], registers = [] }
 player_imports_resource = { frame = [], registers = [] }
+player_improvement_cost = { frame = [], registers = [] }
+player_improvement_is_plain = { frame = [], registers = [] }
 player_improvements_maintenance = { frame = [], registers = [] }
 player_in_science_age = { frame = [], registers = [] }
 player_knows_building_with_flags = { frame = [], registers = [] }
@@ -1836,6 +1841,7 @@ player_maintenance_free_units = { frame = [], registers = [] }
 player_make_alliance_peace = { frame = [], registers = [] }
 player_make_contact = { frame = [], registers = [] }
 player_make_peace = { frame = [], registers = [] }
+player_may_build_unit_type = { frame = [], registers = [] }
 player_mood_toward = { frame = [], registers = [] }
 player_negotiate_all = { frame = [], registers = [] }
 player_negotiate_with = { frame = [], registers = [] }
@@ -1899,6 +1905,7 @@ player_trades_resource_with = { frame = [], registers = [] }
 player_tribute_income = { frame = [], registers = [] }
 player_un_vote = { frame = [], registers = [] }
 player_unit_type_lost = { frame = [], registers = [] }
+player_unit_cost = { frame = [], registers = [] }
 player_unit_value = { frame = [], registers = [] }
 player_units_maintenance = { frame = [], registers = [] }
 player_unlock_technology = { frame = [], registers = [] }

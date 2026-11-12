@@ -43,8 +43,8 @@ CIV3_RECOMPILED(player_foreign_cities_on);
 CIV3_RECOMPILED(player_colonies_on_landmass);
 CIV3_RECOMPILED(player_airbases_on_landmass);
 CIV3_RECOMPILED(player_radar_towers_on_landmass);
-CIV3_RECOMPILED(player_improvement_cost);
-CIV3_RECOMPILED(player_unit_cost);
+CIV3_HAND_WRITTEN(player_improvement_cost);
+CIV3_HAND_WRITTEN(player_unit_cost);
 CIV3_HAND_WRITTEN(clamp_int);
 CIV3_RECOMPILED(city_cheapest_defender_order);
 

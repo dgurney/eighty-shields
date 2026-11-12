@@ -35,7 +35,7 @@ CIV3_RECOMPILED(player_clear_arrays);
 CIV3_RECOMPILED(player_free_landmass_arrays);
 CIV3_RECOMPILED(player_allocate_landmass_arrays);
 CIV3_RECOMPILED(player_set_capital);
-CIV3_RECOMPILED(player_can_build_unit);
+CIV3_HAND_WRITTEN(player_can_build_unit);
 CIV3_RECOMPILED(player_spawn_unit);
 CIV3_RECOMPILED(map_add_victory_location);
 CIV3_RECOMPILED(main_screen_center_on);

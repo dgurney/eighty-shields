@@ -851,6 +851,22 @@ int32_t tech_value(rc::Cpu& c, Player p, int32_t tech, bool ai, bool noise);
 int32_t suggest_research(rc::Cpu& c, Player p, uint32_t noise);
 int32_t map_value(rc::Cpu& c, Player p, int32_t other, bool own_territory);
 
+// What it can build and what it costs (civ3/game/player_builds.cpp): the
+// cost factor of its difficulty (a person's, or `full`'s, 10), halved under
+// accelerated production, at least 1, which food boxes take too; whether an
+// improvement is plain (no palace, wonder, small wonder, wealth or spaceship
+// part); an improvement's and a unit type's cost; whether its civilization
+// may build a unit type (0 or 1); and whether it may build an improvement
+// (`strict`: none of its cities building a one-of-a-kind improvement) or a
+// unit type (`allow_kings`: a leader too).
+int32_t food_cost_factor(rc::Cpu& c, Player p, bool full);
+bool improvement_is_plain(rc::Cpu& c, Player unread, int32_t b);
+int32_t improvement_cost(rc::Cpu& c, Player p, int32_t b, bool full);
+int32_t unit_cost(rc::Cpu& c, Player p, int32_t type, bool full);
+int32_t may_build_unit_type(rc::Cpu& c, Player p, int32_t type, int32_t unread);
+bool can_build_improvement(rc::Cpu& c, Player p, int32_t b, bool strict);
+bool can_build_unit(rc::Cpu& c, Player p, int32_t type, int32_t unread, bool allow_kings);
+
 // Its names (civ3/game/player_names.cpp): its custom leader's where they are
 // set, else its civilization's, whose getters set the grammar's gender and
 // plurality, as do the custom leader's name and title; its leader's gender;
@@ -1043,6 +1059,13 @@ CIV3_NATIVE(thiscall, civ3::players::consider_mobilization, player_consider_mobi
 CIV3_NATIVE(thiscall, civ3::players::tech_value, player_ai_tech_value);
 CIV3_NATIVE(thiscall, civ3::players::suggest_research, player_suggest_research);
 CIV3_NATIVE(thiscall, civ3::players::map_value, player_ai_map_value);
+CIV3_NATIVE(thiscall, civ3::players::food_cost_factor, player_food_cost_factor);
+CIV3_NATIVE(thiscall, civ3::players::improvement_is_plain, player_improvement_is_plain);
+CIV3_NATIVE(thiscall, civ3::players::improvement_cost, player_improvement_cost);
+CIV3_NATIVE(thiscall, civ3::players::unit_cost, player_unit_cost);
+CIV3_NATIVE(thiscall, civ3::players::may_build_unit_type, player_may_build_unit_type);
+CIV3_NATIVE(thiscall, civ3::players::can_build_improvement, player_can_build_improvement);
+CIV3_NATIVE(thiscall, civ3::players::can_build_unit, player_can_build_unit);
 CIV3_NATIVE(thiscall, civ3::players::civ_adjective, player_civ_adjective);
 CIV3_NATIVE(thiscall, civ3::players::civ_noun, player_civ_noun);
 CIV3_NATIVE(thiscall, civ3::players::civ_formal_name, player_civ_formal_name);

@@ -45,7 +45,7 @@ CIV3_RECOMPILED(city_naval_bombard_defence);
 CIV3_RECOMPILED(city_has_improvements);
 CIV3_RECOMPILED(path_finder_tile_defended);
 CIV3_RECOMPILED(unit_ai_city_cut_off);
-CIV3_RECOMPILED(player_unit_cost);
+CIV3_HAND_WRITTEN(player_unit_cost);
 CIV3_HAND_WRITTEN(unit_ai_barbarian);
 CIV3_RECOMPILED(find_nearest_city);
 CIV3_HAND_WRITTEN(unit_ai_offence);

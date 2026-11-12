@@ -81,7 +81,7 @@ CIV3_HAND_WRITTEN(surface_set_font);
 CIV3_HAND_WRITTEN(surface_draw_text);
 CIV3_HAND_WRITTEN(surface_draw_text_centered);
 CIV3_HAND_WRITTEN(sprintf);
-CIV3_RECOMPILED(player_food_cost_factor);
+CIV3_HAND_WRITTEN(player_food_cost_factor);
 CIV3_RECOMPILED(date_format);
 CIV3_RECOMPILED(date_append_text);
 CIV3_RECOMPILED(city_count_improvements_with_flag);

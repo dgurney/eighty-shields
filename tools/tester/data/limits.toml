@@ -1681,6 +1681,14 @@ why = "a BLDG record's characteristics, a bit each (Building::Characteristic): t
 mask = 0xffffffff
 why = "a BLDG record's flags, a bit each (Building::Flag): the file's dword, which the reader takes unchecked"
 
+["scenario.buildings[]|small_wonder_flags"]
+mask = 0xffffffff
+why = "a BLDG record's small wonder flags, a bit each: the file's dword, which the reader takes unchecked but for bit 9, which it moves to flags in records of format below 4 (biq_building_read, civ3/game/biq/building.cpp); player_can_build_improvement tests bits 4, 5, 10 and 11 (0x0056a5c1, 0x0056a6f1, 0x0056a6a5, 0x0056a6bc)"
+
+["scenario.buildings[]|wonder_flags"]
+mask = 0xffffffff
+why = "a BLDG record's wonder flags, a bit each: the file's dword, which the reader takes unchecked but for bit 15, which it moves to flags in records of format below 3 (biq_building_read, civ3/game/biq/building.cpp); player_can_build_improvement tests bit 13 (0x0056a650) and player_can_build_unit bit 8 (0x0056a906)"
+
 ["kind:scen-player"]
 lo = 0
 hi = 31
