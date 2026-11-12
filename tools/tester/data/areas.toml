@@ -307,7 +307,7 @@ addresses = [0x0059a760, 0x0059fc70]
 [subsystems.map]
 title = "the map and its tiles"
 issue = 108
-rest = [332, 333, 334, 335, 336, 337, 338, 342]
+rest = [332, 334, 335, 336, 337, 338, 342, 343]
 entries = ["map_*", "tile_*", "neighbor_offset", "city_owner_at", "building_owner_at", "combat_occupier_at",
            "occupier_at", "holder_at", "count_units_at", "count_units_at_unit", "find_nearest_city",
            "path_finder_*"]
@@ -322,7 +322,7 @@ addresses = [0x00437970, 0x00441ed0, 0x004378d0, 0x00426c80, 0x0056d2c0, 0x005ea
 [subsystems.units]
 title = "units"
 issue = 108
-rest = [280, 283, 324, 333, 334]
+rest = [280, 283, 324, 334, 343]
 # The unit object, its records and escorters, and its queries; what a unit
 # does is the unit actions' below.
 entries = ["unit_owner_seen_by", "unit_base_construct", "unit_construct", "unit_record_size", "unit_write",
@@ -347,7 +347,7 @@ addresses = [0x005bc8b0, 0x005bc830, 0x005bc6d0, 0x005bca90, 0x005b3030, 0x005be
 [subsystems.unit_actions]
 title = "unit actions"
 issue = 176
-rest = [280, 283, 333]
+rest = [280, 283, 343]
 entries = ["unit_move", "unit_step", "unit_can_perform_command", "unit_work_simple_job", "unit_load",
            "unit_disembark_passengers", "unit_airdrop", "unit_rebase", "unit_upgrade", "unit_disband",
            "unit_join_city", "unit_start_turn", "unit_destroy_tile_improvements", "unit_rescue_captive",
@@ -356,7 +356,7 @@ entries = ["unit_move", "unit_step", "unit_can_perform_command", "unit_work_simp
 [subsystems.players]
 title = "players"
 issue = 108
-rest = [280, 283, 331, 332, 333, 334, 335, 337, 338, 339, 341]
+rest = [280, 283, 331, 332, 334, 335, 337, 338, 339, 341, 343]
 entries = ["player_*", "race_player", "race_in_play", "government_leader_title", "palace_add_levels"]
 # The player's, but the AI's slots 0x1c, 0x54 and 0x58, and its base's.
 # The player setup screen's.
@@ -369,7 +369,7 @@ addresses = [0x00561440, 0x00561480, 0x0055a8d0, 0x0055aa10, 0x0055a7e0, 0x004a8
 [subsystems.cities]
 title = "cities and their turn"
 issue = 108
-rest = [283, 331, 332, 333, 334, 336, 337, 338, 339, 342]
+rest = [283, 331, 332, 334, 336, 337, 338, 339, 342]
 entries = ["city_*", "culture_building_points", "culture_opinion", "culture_add_turn"]
 # The city's, but the AI's slots 0x3c and 0x58, and its base's.
 vtables = [[0x0066dc78, 15], [0x0066dcb8, 6], [0x0066dcd4, 5], [0x00668fa8, 28]]
@@ -447,7 +447,7 @@ addresses = [0x00580540, 0x0057f360, 0x005b3240, 0x0057f0a0, 0x0057d980, 0x0057d
 [subsystems.combat]
 title = "combat"
 issue = 110
-rest = [59, 236, 280, 283, 326, 333]
+rest = [59, 236, 280, 283, 326, 343]
 # The battle, the choice of defender, bombardment and zones of control
 # (#123 to #126), and the unit's automatic bombardment.
 addresses = [0x004a47c0, 0x004a53a0, 0x004a12d0, 0x004a0ed0, 0x004a1590, 0x004a1ae0, 0x004a1cd0, 0x004a2460,
@@ -760,9 +760,8 @@ addresses = [0x00538960, 0x00538d30, 0x00542330, 0x00542450]
 # The report's rows of the game's code that no subsystem's seeds dominate:
 # what only the subsystems' code reaches, and the rest.
 [shared]
-rest = [236, 279, 280, 283, 322, 324, 325, 326, 331, 332, 333, 334, 335, 336, 337, 338, 339,
-        341, 342]
+rest = [236, 279, 280, 283, 322, 324, 325, 326, 331, 332, 334, 335, 336, 337, 338, 339, 341, 342, 343]
 
 [none]
-rest = [59, 234, 236, 237, 238, 279, 280, 283, 320, 321, 322, 324, 325, 326, 331, 332, 333,
-        335, 336, 337, 338, 339, 341, 342]
+rest = [59, 234, 236, 237, 238, 279, 280, 283, 320, 321, 322, 324, 325, 326, 331, 332, 335, 336,
+        337, 338, 339, 341, 342, 343]
