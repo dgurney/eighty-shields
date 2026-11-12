@@ -663,6 +663,12 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
             if e == 0 && cx.ctx.function == "main_screen_disorder_report" {
                 e = 1;
             }
+            // The production menu's city is one: the right-click menus' of a tile with a city (0x004e9cf5,
+            // 0x004ea363), the domestic advisor's row's (0x0051fcb7 tests it) and the military advisor's
+            // (0x00571197 tests it).
+            if e == 0 && cx.ctx.function == "main_screen_production_menu" {
+                e = 2;
+            }
             let cities = &cx.ctx.get::<CityQuery>().expect("a command's world").cities;
             let city = cx.ctx.get::<Command>().expect("a command-city needs a command-unit before it").city;
             let any = cx.rng.choice(cities);

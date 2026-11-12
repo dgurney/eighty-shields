@@ -6420,7 +6420,7 @@ level = "native"
 # The mode of a command that takes a tile entered (mode, -1), its cursor set.
 [main_screen_set_mode]
 address = 0x004d8790
-args = ["ecx=main-screen-keys", "span:0,22", "only-of:0xffffffff"]
+args = ["ecx=main-screen-keys", "one-of:0,1,6,8,0x12,0x16", "only-of:0xffffffff"]
 globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6", cursor_hot_x = "cursor-hot-spots" }
 returns = "none"
 level = "native"
@@ -16166,7 +16166,7 @@ level = "native"
 [main_screen_center_on_tile]
 address = 0x004df700
 args = ["ecx=main-screen", "span:-640,23200", "span:-512,11600", "one-of:0,1", "one-of:0,1"]
-globals = { map = "map", map_zoomed = "map-view", city_form_open = "only-of:0,1", map_screen_rect = "only-of:0", "map_screen_rect+4" = "one-of:0,0x24", "map_screen_rect+8" = "one-of:1024,1280", "map_screen_rect+0xc" = "one-of:768,0x2a0,1024" }
+globals = { map = "map", map_zoomed = "map-view", city_form_open = "only-of:0,1", map_screen_rect = "only-of:0", "map_screen_rect+4" = "only-of:0", "map_screen_rect+8" = "one-of:1024,1280", "map_screen_rect+0xc" = "one-of:768,1024" }
 returns = "none"
 level = "native"
 
