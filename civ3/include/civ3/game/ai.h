@@ -239,7 +239,7 @@ int32_t defender_strength(rc::Cpu& c, Unit u, uint32_t depth);
 
 } // namespace civ3::units
 
-CIV3_NATIVE(thiscall, civ3::ai::city_site_value, game_city_site_ok);
+CIV3_NATIVE(thiscall, civ3::ai::city_site_value, game_city_site_value);
 CIV3_NATIVE(thiscall, civ3::players::landmass_has_site, player_landmass_has_site);
 CIV3_NATIVE(thiscall, civ3::units::site_unclaimed, unit_site_unclaimed);
 CIV3_NATIVE(thiscall, civ3::units::ai_move_settler, unit_ai_move_settler);

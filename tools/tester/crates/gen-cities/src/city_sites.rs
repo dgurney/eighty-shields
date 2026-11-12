@@ -1,4 +1,4 @@
-//! Open city sites beyond the movement world's existing cities, for game_city_site_ok's
+//! Open city sites beyond the movement world's existing cities, for game_city_site_value's
 //! even states (a statement of make_args, not a kind).
 
 use crate::city_turn::{set_map_word, NO_OCCUPIERS, R};
@@ -90,7 +90,7 @@ fn run(p: &mut Phase) -> R<()> {
 pub fn module() -> Module {
     Module {
         name: "city_sites",
-        hooks: vec![Hook { slot: "city_sites", when: |name, _| name == "game_city_site_ok", run }],
+        hooks: vec![Hook { slot: "city_sites", when: |name, _| name == "game_city_site_value", run }],
         ..Module::default()
     }
 }

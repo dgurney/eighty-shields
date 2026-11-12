@@ -618,7 +618,7 @@ void ai_move_settler(Cpu& c, Unit u) {
 
 } // namespace civ3::units
 
-CIV3_ADAPTER(game_city_site_ok, civ3::ai::city_site_value);
+CIV3_ADAPTER(game_city_site_value, civ3::ai::city_site_value);
 CIV3_ADAPTER(player_landmass_has_site, civ3::players::landmass_has_site);
 CIV3_ADAPTER(unit_site_unclaimed, civ3::units::site_unclaimed);
 CIV3_ADAPTER(unit_ai_move_settler, civ3::units::ai_move_settler);

@@ -39,7 +39,7 @@ CIV3_HAND_WRITTEN(player_ai_offer_alliance);
 CIV3_HAND_WRITTEN(player_ai_offer_embargo);
 CIV3_HAND_WRITTEN(player_queue_ai_contact);
 CIV3_HAND_WRITTEN(player_queue_ai_deal);
-CIV3_RECOMPILED(game_city_site_ok);
+CIV3_RECOMPILED(game_city_site_value);
 CIV3_HAND_WRITTEN(city_largest_adjacent_sea);
 CIV3_HAND_WRITTEN(city_reaches_capital);
 CIV3_HAND_WRITTEN(unit_upgrade_type);
@@ -223,7 +223,7 @@ void review_units(Cpu& c, Player p) {
 			const int32_t t = i & 0xFFFF;
 			if (half == 0) divide_error(c, "player_review_units");
 			const int32_t y = t / half, x = (y & 1) + t % half * 2;
-			site = static_cast<int32_t>(method_at(c, depth, civ3_game_city_site_ok, globals::game,
+			site = static_cast<int32_t>(method_at(c, depth, civ3_game_city_site_value, globals::game,
 			                                      {u32(x) & 0xFFFF, u32(y) & 0xFFFF, u32(p.id()), 0, 0})) > 0;
 		}
 	}
@@ -405,7 +405,7 @@ void ai_begin_turn(Cpu& c, Player p, uint32_t depth, const TripleList& deal_a, c
 				const Tile tile = direct_at<map::tile_at>(c, depth, static_cast<int32_t>(u32(x) & 0xFFFF),
 				                                          static_cast<int32_t>(u32(y) & 0xFFFF));
 				if (static_cast<int16_t>(virtual_at(c, depth, tile.addr, Tile::get_landmass)) != home) continue;
-				if (static_cast<int32_t>(method_at(c, depth, civ3_game_city_site_ok, globals::game,
+				if (static_cast<int32_t>(method_at(c, depth, civ3_game_city_site_value, globals::game,
 				                                   {u32(x) & 0xFFFF, u32(y) & 0xFFFF, u32(id), 0, 0})) <= 0)
 					continue;
 				if (!draw(2)) return;

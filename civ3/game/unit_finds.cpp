@@ -36,7 +36,7 @@ CIV3_HAND_WRITTEN(find_nearest_city);
 CIV3_HAND_WRITTEN(map_resource_count);
 CIV3_HAND_WRITTEN(map_set_resource_count);
 CIV3_RECOMPILED(count_bits);
-CIV3_RECOMPILED(game_city_site_ok);
+CIV3_RECOMPILED(game_city_site_value);
 CIV3_HAND_WRITTEN(player_spawn_unit);
 CIV3_RECOMPILED(player_can_build_unit);
 CIV3_HAND_WRITTEN(player_count_aggression);
@@ -335,7 +335,7 @@ void hut_outcome(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t kind, gaddr
 		case city: {
 			if (!has_trait(c, depth, p, trait_2) || p.city_count() > cities_each(c, depth) ||
 			    Field<int32_t>(c.mem, globals::nearest_city_distance) < city_unknown_least || p.city_count() == 0 ||
-			    !call_method(c, civ3_game_city_site_ok, globals::game, {at, up, u32(p.id()), 0, 0}) ||
+			    !call_method(c, civ3_game_city_site_value, globals::game, {at, up, u32(p.id()), 0, 0}) ||
 			    the_game(c).flags() & no_hut_cities) {
 				again();
 				break;

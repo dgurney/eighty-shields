@@ -457,7 +457,7 @@ fn returns_1(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("engine_start", span(0, MOST, "0, or the error of the part of the engine that failed (engine_start.cpp)"));
     d.insert("game_setup_is_playable", span(0, 1, "whether the GAME section allows the civilization"));
     d.insert("game_start", count("the game's quit code (ui::game_start)"));
-    d.insert("game_city_site_ok", span(-1, MOST, "a site's value, -1 for none (ai::city_site_value)"));
+    d.insert("game_city_site_value", span(-1, MOST, "a site's value, -1 for none (ai::city_site_value)"));
     for name in ["game_building_kinds", "game_unit_type_kinds", "game_tech_kinds"] {
         d.insert(name, span(0, 0x7FFF, "a bit per kind of build of the governor's fifteen"));
     }

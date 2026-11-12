@@ -534,7 +534,7 @@ fn game_stubs_0_4(t: &mut Tables) {
     t.game("main_screen_hut_message", g(6, rl(&["ret"])).game());
     t.game("map_resource_count", g(1, rl(&["ret 4"])).this().game());
     t.game("map_set_resource_count", g(2, rl(&["ret 8"])).this().game());
-    t.game("game_city_site_ok", g(5, rl(&["ret 20"])).this().game());
+    t.game("game_city_site_value", g(5, rl(&["ret 20"])).this().game());
     t.game("player_create_city", g(6, cat(&[&RESULT, &l(&["test al, 1", "mov eax, 0", "jz 4f",
         &format!("cmp dword ptr [{:#x}], {:#x}", unit_move::CITY_MADE, unit_move::CITY_MADE_MARK), "jne 5f", "4:"]),
         &world_object(unit_move::HUT_CITY), &l(&["5:", "ret 24"])])).this().game());

@@ -11110,7 +11110,7 @@ level = "native"
 # moves' world (tools/tester/crates/gen-moves/src/unit_move.rs's move-unit), whose unit the site's value, which
 # reads no `this`, takes for the game. The data holds an instruction of the
 # site's value among its words: "L1D\0" at 0x00730a68.
-[game_city_site_ok]
+[game_city_site_value]
 address = 0x00442480
 args = ["ecx=move-game", "move-x", "move-y", "move-player", "bool", "pointer-or-null"]
 globals = { map = "map-world" }
@@ -32573,7 +32573,7 @@ address = 0x005dc190
 args = ["ecx=slot-map"]
 level = "native"
 
-[map_city_site_ok]
+[map_city_site_value]
 address = 0x005d3830
 args = ["ecx=slot-map", "map-x", "map-y"]
 globals = { map = "map-world" }

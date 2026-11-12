@@ -744,7 +744,7 @@ entries = ["territory_*", "sight_*"]
 title = "the AI"
 issue = 211
 done = true
-entries = ["unit_ai_dispatch", "city_ai_choose_production", "game_city_site_ok", "player_ai_government_value",
+entries = ["unit_ai_dispatch", "city_ai_choose_production", "game_city_site_value", "player_ai_government_value",
            "player_ai_choose_war"]
 vtables = [[0x0066dcb4, 1], [0x0066dcd0, 1], [0x0066cb54, 1], [0x0066cb8c, 2]]
 

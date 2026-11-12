@@ -63,7 +63,7 @@ uint32_t allocate_tiles_for_size(Cpu& c, Map map) {
 	return map.call_virtual(c, Map::allocate_tiles_slot, {u32(area / 2)});
 }
 
-int32_t city_site_ok(Cpu& c, Map, int32_t x, int32_t y) {
+int32_t city_site_value(Cpu& c, Map, int32_t x, int32_t y) {
 	return direct<ai::city_site_value>(c, the_game(c), x, y, no_player, true, gaddr<int32_t>(0));
 }
 
@@ -169,7 +169,7 @@ uint32_t scenario_record_of(Cpu& c, Map, uint32_t tag, int32_t index, gaddr<uint
 
 CIV3_ADAPTER(map_allocate_tiles, civ3::map::allocate_tiles);
 CIV3_ADAPTER(map_allocate_tiles_for_size, civ3::map::allocate_tiles_for_size);
-CIV3_ADAPTER(map_city_site_ok, civ3::map::city_site_ok);
+CIV3_ADAPTER(map_city_site_value, civ3::map::city_site_value);
 CIV3_ADAPTER(map_progress_step, civ3::map::progress_step);
 CIV3_ADAPTER(map_free_tiles, civ3::map::free_tiles);
 CIV3_ADAPTER(map_zoomed_slot, civ3::map::zoomed);

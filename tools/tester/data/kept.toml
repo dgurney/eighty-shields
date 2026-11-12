@@ -1404,7 +1404,7 @@ game_base_delete = { frame = [], registers = [] }
 game_base_destruct = { frame = [], registers = [] }
 game_building_kinds = { frame = [], registers = [] }
 game_check_victory = { frame = [], registers = [] }
-game_city_site_ok = { frame = [], registers = [] }
+game_city_site_value = { frame = [], registers = [] }
 game_cleanup = { frame = [], registers = [] }
 game_construct = { frame = [], registers = [] }
 game_culture_to_win = { frame = [], registers = [] }
@@ -1695,7 +1695,7 @@ map_camp_site_ok = { frame = [], registers = [] }
 map_change_tile_terrain = { frame = [], registers = [] }
 map_choose_terrain_art = { frame = [], registers = [] }
 map_city_site_blocked = { frame = [], registers = [] }
-map_city_site_ok = { frame = [], registers = [] }
+map_city_site_value = { frame = [], registers = [] }
 map_clear_continents = { frame = [], registers = [] }
 map_clear_river_edge = { frame = [], registers = [] }
 map_colony_block = { frame = [], registers = [] }

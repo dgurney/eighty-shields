@@ -12,7 +12,7 @@ bool allocate_tiles(rc::Cpu& c, Map map, uint32_t count);
 // Slot 0x04: slot 0 for half the map's width times its height.
 uint32_t allocate_tiles_for_size(rc::Cpu& c, Map map);
 // Slot 0x08: the game's value of (x, y) as a city site of no player, fussy.
-int32_t city_site_ok(rc::Cpu& c, Map map, int32_t x, int32_t y);
+int32_t city_site_value(rc::Cpu& c, Map map, int32_t x, int32_t y);
 // Slot 0x0c: a step of the main interface's progress bar.
 uint32_t progress_step(rc::Cpu& c, Map map);
 // Slot 0x10: the tiles deleted.
@@ -42,7 +42,7 @@ uint32_t scenario_record_of(rc::Cpu& c, Map map, uint32_t tag, int32_t index, ga
 
 CIV3_NATIVE(thiscall, civ3::map::allocate_tiles, map_allocate_tiles);
 CIV3_NATIVE(thiscall, civ3::map::allocate_tiles_for_size, map_allocate_tiles_for_size);
-CIV3_NATIVE(thiscall, civ3::map::city_site_ok, map_city_site_ok);
+CIV3_NATIVE(thiscall, civ3::map::city_site_value, map_city_site_value);
 CIV3_NATIVE(thiscall, civ3::map::progress_step, map_progress_step);
 CIV3_NATIVE(thiscall, civ3::map::free_tiles, map_free_tiles);
 CIV3_NATIVE(thiscall, civ3::map::zoomed, map_zoomed_slot);

@@ -900,7 +900,7 @@ fn late_0(t: &mut Tables) {
         (0x004dcaf0, "main_screen_hut_message"),
         (0x005f3e70, "map_resource_count"),
         (0x005f3e80, "map_set_resource_count"),
-        (0x00442480, "game_city_site_ok"),
+        (0x00442480, "game_city_site_value"),
         (0x005663c0, "player_create_city"),
         (0x0055f7b0, "player_hut_unit_type"),
         (0x00561620, "player_tech_depth"),

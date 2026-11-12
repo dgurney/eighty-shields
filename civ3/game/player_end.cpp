@@ -24,7 +24,7 @@
 #include "civ3/ui/main_screen.h"
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(game_city_site_ok);
+CIV3_RECOMPILED(game_city_site_value);
 CIV3_RECOMPILED(mp_close);
 CIV3_RECOMPILED(mp_drop_player);
 CIV3_HAND_WRITTEN(player_spawn_unit);
@@ -225,7 +225,7 @@ bool check_elimination(rc::Cpu& c, Player p, int32_t landmass, int32_t killer, b
 				}
 				if (!free) continue;
 				const int32_t score = static_cast<int32_t>(
-					method_at(c, depth, civ3_game_city_site_ok, globals::game, {u32(sx), u32(sy), u32(p.id()), 0, 0}));
+					method_at(c, depth, civ3_game_city_site_value, globals::game, {u32(sx), u32(sy), u32(p.id()), 0, 0}));
 				if (score > best) {
 					best = score;
 					best_x = sx;
