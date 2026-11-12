@@ -50,7 +50,7 @@ CIV3_RECOMPILED(request_redraw);
 CIV3_RECOMPILED(scenario_add_start_location);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(trade_net_recompute_player_connections);
-CIV3_RECOMPILED(trade_net_recompute_resources);
+CIV3_HAND_WRITTEN(trade_net_recompute_resources);
 CIV3_HAND_WRITTEN(trade_net_set_up);
 CIV3_HAND_WRITTEN(biq_start_location_reset);
 CIV3_HAND_WRITTEN(is_multiplayer);

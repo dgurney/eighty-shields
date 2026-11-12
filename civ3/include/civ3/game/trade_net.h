@@ -147,6 +147,16 @@ void recompute_city_connections(rc::Cpu& c, TradeNet net, int32_t avoid_enemy_un
 // off tiles enemies' units hold where `avoid_enemy_units`).
 void recompute_player_connections(rc::Cpu& c, TradeNet net, int32_t player, bool by_roads, bool avoid_enemy_units,
                                   int32_t city);
+// A road built or removed at (x, y): each player's cities that the tile's
+// roads reach brought up to date, then the resources.
+void road_changed(rc::Cpu& c, TradeNet net, int32_t x, int32_t y);
+// The resources of the players' cities and their trades made anew from the
+// tiles whose resources their roads reach, and unless `quiet` the screen
+// player told of its first luxury and strategic resource reached.
+void recompute_resources(rc::Cpu& c, TradeNet net, bool quiet);
+// The resource `good` that the player's city `city` reaches: given to the
+// player's cities joined to it and, by its capital, traded or kept.
+void connect_resource(rc::Cpu& c, TradeNet net, int32_t good, int32_t player, int32_t city);
 
 // A city gone (civ3/game/city_raze.cpp): the connections of each player in
 // the game, and of `player`, that is not at war with `player` recomputed
@@ -167,6 +177,9 @@ CIV3_NATIVE(thiscall, civ3::trade_net::remove_city, trade_net_remove_city);
 CIV3_NATIVE(thiscall, civ3::trade_net::add_city, trade_net_add_city);
 CIV3_NATIVE(thiscall, civ3::trade_net::scalar_deleting_destructor, trade_net_scalar_deleting_destructor);
 CIV3_NATIVE(thiscall, civ3::trade_net::set_up, trade_net_set_up);
+CIV3_NATIVE(thiscall, civ3::trade_net::road_changed, trade_net_road_changed);
+CIV3_NATIVE(thiscall, civ3::trade_net::recompute_resources, trade_net_recompute_resources);
+CIV3_NATIVE(thiscall, civ3::trade_net::connect_resource, trade_net_connect_resource);
 CIV3_NATIVE(thiscall, civ3::trade_net::tile_connected, trade_net_tile_connected);
 CIV3_NATIVE(thiscall, civ3::trade_net::recompute_city_connections, trade_net_recompute_city_connections);
 CIV3_NATIVE(thiscall, civ3::trade_net::recompute_player_connections, trade_net_recompute_player_connections);

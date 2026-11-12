@@ -92,6 +92,7 @@ pub const GOOD_SIZE: i64 = 0x5C;
 // The trade network's connections (TradeNetLayout), and a tile's city that each player's roads reach
 // (TileLayout's connected_city, an int16 per player).
 const TRADE_CONNECTIONS: i64 = 0x38;
+const PLAYER_1614: i64 = 0x1614;
 const TILE_CONNECTED_CITY: i64 = 0x6E;
 pub const GOOD_TYPE: i64 = 0x3C;
 pub const TECH_SIZE: i64 = 0x74;
@@ -1592,13 +1593,49 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
                 }
             }
             let net = place_sparse(cx, &data)?;
+            // Each player's trades of each GOOD record with each player (PlayerLayout's unknown_1614, three
+            // bytes each, mostly unset) and its spare copies of each (spare_resources), as the
+            // recomputation of the resources reads and writes them; and the screen player's flags of its
+            // first luxury and strategic resource told (0x40 and 0x20), now and then set.
+            let goods = q.goods.max(1);
+            for k in 0..cq::PLAYERS {
+                let base = cx.places["players"] + cq::PLAYER_SIZE * k;
+                let trades = choice_bytes(cx.rng, 1, &[0, 0, 0, 1], (goods * 32 * 3) as usize);
+                let at = place(cx, &trades)?;
+                cx.st.write32(base + PLAYER_1614, at);
+                let spare = choice_bytes(cx.rng, 1, &[0, 0, 1, 2], goods as usize);
+                let at = place(cx, &spare)?;
+                cx.st.write32(base + PLAYER_1618, at);
+                // A player the world gives no capital has none (-1), as a player without cities.
+                if cx.st.read_word32(base + PLAYER_CAPITAL).is_none() {
+                    cx.st.write32(base + PLAYER_CAPITAL, M32);
+                }
+                let told = cx.rng.choice(&[0, 0, 0, 0x20, 0x40, 0x60]);
+                let flags = cx.st.read_word32(base + PLAYER_FLAGS).unwrap_or(0) & !0x60 | told;
+                cx.st.write32(base + PLAYER_FLAGS, flags);
+            }
+            let screen = if cx.rng.random() < 0.7 { q.owner } else { cx.rng.randrange_to(cq::PLAYERS) };
+            cx.st.write32(cx.places["screen_player"], screen);
             let m = cx.ctx.world_map.clone().expect("a world's map");
             for t in m.pool.iter().chain(q.city_tiles.iter()) {
                 let reached: Vec<i64> = (0..32).map(|_| if cx.rng.random() < 0.4 { M32 } else { cx.rng.randrange_to(count) }).collect();
                 let bytes: Vec<u8> = reached.iter().flat_map(|v| (*v as u16).to_le_bytes()).collect();
                 cx.st.write(t + TILE_CONNECTED_CITY, &bytes);
+                // Its territory one of the world's players' (or none), as a game's tiles are those of its
+                // players (a player's end clears its own).
+                let territory = cx.rng.randrange_to(cq::PLAYERS);
+                cx.st.write(t + 0x05, &[territory as u8]);
             }
             int(net)
+        }
+        "turn-good" => {
+            // A GOOD record of the world's, as the recomputation passes a tile's resource below the
+            // scenario's count of them (trade_net.cpp, recompute_resources).
+            let goods = query(cx.ctx).goods.max(1);
+            int(match edge {
+                Some(e) => [0, goods - 1][e],
+                None => cx.rng.randrange_to(goods),
+            })
         }
         "turn-city-id" => {
             // A city of the world's list by its id, or none (-1): the city whose roads' connections
@@ -3206,6 +3243,7 @@ pub fn module() -> Module {
             plain("turn-own-city", 1),
             plain("turn-owner", 1),
             plain("turn-city-id", 2),
+            plain("turn-good", 2),
             plain("turn-unit-record", 2),
             plain("cult-records", 1),
             plain("turn-kind", KIND_EDGES),

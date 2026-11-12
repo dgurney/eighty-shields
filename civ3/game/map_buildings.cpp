@@ -20,7 +20,7 @@
 #include "civ3/override.h"
 
 CIV3_RECOMPILED(deferred_delete);
-CIV3_RECOMPILED(trade_net_recompute_resources);
+CIV3_HAND_WRITTEN(trade_net_recompute_resources);
 CIV3_RECOMPILED(airfield_construct);
 CIV3_RECOMPILED(airfield_place);
 CIV3_RECOMPILED(radar_tower_construct);

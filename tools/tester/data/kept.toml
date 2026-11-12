@@ -3337,13 +3337,16 @@ trade_draw_unconnected = { frame = [], registers = [] }
 trade_draw_unused = { frame = [], registers = [] }
 trade_move = { frame = [], registers = [] }
 trade_net_add_city = { frame = [], registers = [] }
+trade_net_connect_resource = { frame = [], registers = [] }
 trade_net_connected = { frame = [], registers = [] }
 trade_net_destroy = { frame = [], registers = [] }
 trade_net_initialize = { frame = [], registers = [] }
 trade_net_movement_cost = { frame = [], registers = [] }
 trade_net_recompute_city_connections = { frame = [], registers = [] }
 trade_net_recompute_player_connections = { frame = [], registers = [] }
+trade_net_recompute_resources = { frame = [], registers = [] }
 trade_net_remove_city = { frame = [], registers = [] }
+trade_net_road_changed = { frame = [], registers = [] }
 trade_net_scalar_deleting_destructor = { frame = [], registers = [] }
 trade_net_set_unit_path = { frame = [], registers = [] }
 trade_net_set_up = { frame = [], registers = [] }

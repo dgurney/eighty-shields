@@ -2047,6 +2047,11 @@ str_bombard_succeeded = { address = 0x0072ee90, size = 17 }
 str_their_bombard_succeeded = { address = 0x0072ee78, size = 22 }
 str_have_arty_destroyed = { address = 0x0072ee64, size = 18 }
 str_have_destroyed = { address = 0x0072ee54, size = 14 }
+# The script's entries of the screen player's first luxury and strategic
+# resources reached (civ3/game/trade_net.cpp).
+str_have_luxury = { address = 0x0072cffc, size = 12 }
+str_have_resource = { address = 0x0072cfd4, size = 14 }
+str_have_resource_no_unit = { address = 0x0072cfe4, size = 22 }
 str_units_captured = { address = 0x0072ef98, size = 14 }
 str_unit_captured = { address = 0x0072ef88, size = 13 }
 str_units_destroyed = { address = 0x0072ef78, size = 15 }
@@ -4001,7 +4006,19 @@ level = "native"
 
 [trade_net_recompute_resources]
 address = 0x0057e450
-recompiled = true
+args = ["ecx=turn-trade-net", "bool"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+# The resource that a player's city reaches, which the recomputation gives
+# its cities joined to it and trades or keeps (civ3/game/trade_net.cpp).
+[trade_net_connect_resource]
+address = 0x0057edd0
+args = ["ecx=turn-trade-net", "turn-good", "turn-owner", "turn-city-id"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 # The tiles (civ3/game/tile.cpp). The base's reset calls
 # the tile's methods through its vtable, and so does the base's
@@ -4632,7 +4649,10 @@ recompiled = true
 
 [trade_net_road_changed]
 address = 0x0057def0
-recompiled = true
+args = ["ecx=turn-trade-net", "turn-x", "turn-y"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [animator_remove_animation]
 address = 0x004ef9f0
