@@ -438,6 +438,7 @@ city_buildings_read = { frame = [], registers = [] }
 city_buildings_record_size = { frame = [], registers = [] }
 city_buildings_resize = { frame = [], registers = [] }
 city_buildings_write = { frame = [], registers = [] }
+city_builds_for_mobilization = { frame = [], registers = [] }
 city_can_build_improvement = { frame = [], registers = [] }
 city_can_build_unit = { frame = [], registers = [] }
 city_can_draft = { frame = [], registers = [] }
@@ -1701,6 +1702,7 @@ map_clear_river_edge = { frame = [], registers = [] }
 map_colony_block = { frame = [], registers = [] }
 map_colony_block_at = { frame = [], registers = [] }
 map_colony_blocked = { frame = [], registers = [] }
+map_commerce_yield_at = { frame = [], registers = [] }
 map_construct = { frame = [], registers = [] }
 map_continent = { frame = [], registers = [] }
 map_continent_count = { frame = [], registers = [] }
@@ -1716,6 +1718,7 @@ map_finish_continents = { frame = [], registers = [] }
 map_finish_sorted_continents = { frame = [], registers = [] }
 map_fix_terrain = { frame = [], registers = [] }
 map_fix_tundra_and_coasts = { frame = [], registers = [] }
+map_food_yield_at = { frame = [], registers = [] }
 map_free_tiles = { frame = [], registers = [] }
 map_generate = { frame = [], registers = [] }
 map_generate_world = { frame = [], registers = [] }
@@ -1791,6 +1794,7 @@ map_sea_direction = { frame = [], registers = [] }
 map_separate_continents = { frame = [], registers = [] }
 map_set_resource_count = { frame = [], registers = [] }
 map_set_up_scenario = { frame = [], registers = [] }
+map_shield_yield_at = { frame = [], registers = [] }
 map_sort_continents = { frame = [], registers = [] }
 map_spread_terrain = { frame = [], registers = [] }
 map_territory_near = { frame = [], registers = [] }
@@ -3337,9 +3341,13 @@ trade_net_connected = { frame = [], registers = [] }
 trade_net_destroy = { frame = [], registers = [] }
 trade_net_initialize = { frame = [], registers = [] }
 trade_net_movement_cost = { frame = [], registers = [] }
+trade_net_recompute_city_connections = { frame = [], registers = [] }
+trade_net_recompute_player_connections = { frame = [], registers = [] }
 trade_net_remove_city = { frame = [], registers = [] }
 trade_net_scalar_deleting_destructor = { frame = [], registers = [] }
 trade_net_set_unit_path = { frame = [], registers = [] }
+trade_net_set_up = { frame = [], registers = [] }
+trade_net_tile_connected = { frame = [], registers = [] }
 trade_paint = { frame = [], registers = [] }
 trade_reset = { frame = [], registers = [] }
 trade_right_click = { frame = [], registers = [] }

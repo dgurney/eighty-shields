@@ -132,6 +132,22 @@ int32_t set_unit_path(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 TradeNet scalar_deleting_destructor(rc::Cpu& c, TradeNet net, uint32_t flags);
 uint32_t path_finder_scalar_deleting_destructor(rc::Cpu& c, uint32_t finder, uint32_t flags);
 
+// The search's key cleared, the arrays made anew for the map's tiles, and no
+// connections.
+void set_up(rc::Cpu& c, TradeNet net);
+// Whether the tile at (x, y) is connected to the city for its owner: the
+// city the tile's roads reach, connected to it.
+bool tile_connected(rc::Cpu& c, TradeNet net, City city, int32_t x, int32_t y);
+// Every player but the barbarians in the game's connections recomputed
+// without their roads' search, then the resources; the sea routes keep off
+// enemies' units where `avoid_enemy_units`.
+void recompute_city_connections(rc::Cpu& c, TradeNet net, int32_t avoid_enemy_units);
+// The player's connections recomputed: by roads (searched anew where
+// `by_roads`, of every city or of `city` alone), by air and by sea (keeping
+// off tiles enemies' units hold where `avoid_enemy_units`).
+void recompute_player_connections(rc::Cpu& c, TradeNet net, int32_t player, bool by_roads, bool avoid_enemy_units,
+                                  int32_t city);
+
 // A city gone (civ3/game/city_raze.cpp): the connections of each player in
 // the game, and of `player`, that is not at war with `player` recomputed
 // without the city, then the resources.
@@ -150,4 +166,8 @@ CIV3_NATIVE(thiscall, civ3::trade_net::set_unit_path, trade_net_set_unit_path);
 CIV3_NATIVE(thiscall, civ3::trade_net::remove_city, trade_net_remove_city);
 CIV3_NATIVE(thiscall, civ3::trade_net::add_city, trade_net_add_city);
 CIV3_NATIVE(thiscall, civ3::trade_net::scalar_deleting_destructor, trade_net_scalar_deleting_destructor);
+CIV3_NATIVE(thiscall, civ3::trade_net::set_up, trade_net_set_up);
+CIV3_NATIVE(thiscall, civ3::trade_net::tile_connected, trade_net_tile_connected);
+CIV3_NATIVE(thiscall, civ3::trade_net::recompute_city_connections, trade_net_recompute_city_connections);
+CIV3_NATIVE(thiscall, civ3::trade_net::recompute_player_connections, trade_net_recompute_player_connections);
 CIV3_NATIVE(thiscall, civ3::trade_net::path_finder_scalar_deleting_destructor, path_finder_scalar_deleting_destructor);

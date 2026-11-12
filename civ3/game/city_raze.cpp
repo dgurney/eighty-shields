@@ -51,7 +51,7 @@ CIV3_HAND_WRITTEN(player_unit_cost);
 CIV3_HAND_WRITTEN(race_player);
 CIV3_RECOMPILED(replay_add);
 CIV3_RECOMPILED(text_param_string);
-CIV3_RECOMPILED(trade_net_recompute_player_connections);
+CIV3_HAND_WRITTEN(trade_net_recompute_player_connections);
 CIV3_RECOMPILED(trade_net_recompute_resources);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(popup_show);

@@ -3994,7 +3994,10 @@ level = "native"
 
 [trade_net_recompute_player_connections]
 address = 0x0057d980
-recompiled = true
+args = ["ecx=turn-trade-net", "span:0,31", "bool", "bool", "turn-city-id"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [trade_net_recompute_resources]
 address = 0x0057e450
@@ -7650,7 +7653,10 @@ level = "native"
 
 [trade_net_tile_connected]
 address = 0x0057f130
-recompiled = true
+args = ["ecx=turn-trade-net", "turn-own-city", "turn-x", "turn-y"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
 
 [airfield_construct]
 address = 0x005dad00
@@ -10255,7 +10261,10 @@ states = 512
 
 [trade_net_recompute_city_connections]
 address = 0x0057de90
-recompiled = true
+args = ["ecx=turn-trade-net", "bool"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 # a player's improvements without building them (C3X's), its gains [guess] and economy (C3X's Leader_recompute_economy).
 [player_recompute_auto_improvements]
@@ -13330,15 +13339,23 @@ level = "native"
 # player (C3X's Map_calc_*_yield_at), and whether a GOOD record is a luxury.
 [map_food_yield_at]
 address = 0x005d7180
-recompiled = true
+args = ["ecx=game-map", "turn-x", "turn-y", "span:0,13", "turn-owner", "bool", "turn-city"]
+globals = { map = "map-world", scenario_terrains = "rule-terrains", scenario_terrain_count = "only-of:14" }
+level = "native"
 
 [map_shield_yield_at]
 address = 0x005d75f0
-recompiled = true
+# The flag of the improvements that add a sea tile's shields, 0x800000.
+constants = [0x00800000]
+args = ["ecx=game-map", "turn-x", "turn-y", "span:0,13", "turn-owner", "bool", "turn-city"]
+globals = { map = "map-world", scenario_terrains = "rule-terrains", scenario_terrain_count = "only-of:14" }
+level = "native"
 
 [map_commerce_yield_at]
 address = 0x005d7ad0
-recompiled = true
+args = ["ecx=game-map", "turn-x", "turn-y", "span:0,13", "turn-owner", "bool", "turn-city"]
+globals = { map = "map-world", scenario_terrains = "rule-terrains", scenario_terrain_count = "only-of:14" }
+level = "native"
 
 [resource_is_luxury]
 address = 0x005e3720
@@ -18641,7 +18658,10 @@ level = "native"
 
 [trade_net_set_up]
 address = 0x0057f210
-recompiled = true
+args = ["ecx=trade-net-whole"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [map_view_redraw_tiles]
 address = 0x00578a00
@@ -32836,3 +32856,18 @@ level = "native"
 address = 0x00443730
 args = ["ecx=game", "build-kinds-tech"]
 level = "native"
+
+# Whether a city's production counts toward a mobilized owner's shield
+# more, which the shields' yield asks (civ3/game/map_yields.cpp).
+[city_builds_for_mobilization]
+address = 0x004bfee0
+args = ["ecx=turn-mobilizing-city"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+# What the trade network's recomputation calls that is recompiled (#341):
+# two cities' connections joined, and the cities connected to either.
+[trade_net_join_connections]
+address = 0x0057d840
+recompiled = true

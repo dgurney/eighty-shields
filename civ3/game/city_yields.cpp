@@ -29,9 +29,9 @@
 #include "civ3/game/trade_net.h"
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(map_food_yield_at);
-CIV3_RECOMPILED(map_shield_yield_at);
-CIV3_RECOMPILED(map_commerce_yield_at);
+CIV3_HAND_WRITTEN(map_food_yield_at);
+CIV3_HAND_WRITTEN(map_shield_yield_at);
+CIV3_HAND_WRITTEN(map_commerce_yield_at);
 CIV3_HAND_WRITTEN(city_tourism);
 CIV3_HAND_WRITTEN(city_wealth_income);
 CIV3_HAND_WRITTEN(city_resisting_citizens);

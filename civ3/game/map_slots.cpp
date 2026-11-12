@@ -13,7 +13,7 @@ CIV3_HAND_WRITTEN(integer_square_root);
 CIV3_HAND_WRITTEN(tile_base_construct);
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_RECOMPILED(message_log_progress);
-CIV3_RECOMPILED(trade_net_set_up);
+CIV3_HAND_WRITTEN(trade_net_set_up);
 CIV3_RECOMPILED(map_base_prepare_generation);
 CIV3_RECOMPILED(scenario_record);
 

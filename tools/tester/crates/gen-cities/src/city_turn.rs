@@ -12,6 +12,9 @@
 //!   and a vtable whose methods that the turn calls are callbacks; and the map's tiles mostly in the
 //!   area of the world's cities. The edge states go through TURN_WORLDS;
 //! - turn-city-improvement, turn-city-unit: a turn-city whose order is of that kind;
+//! - turn-mobilizing-city: a turn-city that its mobilized owner's shields may count;
+//! - turn-trade-net: the trade network of a turn-city's world, which it makes; turn-city-id: a city
+//!   of its list by id, or none;
 //! - turn-citizen: a citizen of such a world's city; turn-citizens: its citizens' list, or a new city's; turn-culture: its owner's culture, of its player
 //!   and mobilized or not, and turn-own-city the city;
 //! - cult-records: the scenario's CULT records, the default rules';
@@ -86,6 +89,10 @@ pub const CTZN_CONSTRUCTION: i64 = 0x7C;
 pub const CTZN_TECH: i64 = 0x68;
 pub const CTZNS: i64 = 3;
 pub const GOOD_SIZE: i64 = 0x5C;
+// The trade network's connections (TradeNetLayout), and a tile's city that each player's roads reach
+// (TileLayout's connected_city, an int16 per player).
+const TRADE_CONNECTIONS: i64 = 0x38;
+const TILE_CONNECTED_CITY: i64 = 0x6E;
 pub const GOOD_TYPE: i64 = 0x3C;
 pub const TECH_SIZE: i64 = 0x74;
 pub const TECH_FLAGS: i64 = 0x68;
@@ -281,6 +288,8 @@ pub const FIRST: &[&str] = &[
     "metropolis-city",
     "turn-city-improvement",
     "turn-city-unit",
+    "turn-mobilizing-city",
+    "turn-trade-net",
     "turn-player",
     "turn-citizen",
     "turn-citizens",
@@ -1526,6 +1535,86 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             cx.st.write32(city + CITY_ORDER_ID, id);
             int(city)
         }
+        "turn-mobilizing-city" => {
+            // A city whose production the shields' yield asks counts toward its mobilized owner's
+            // (city_builds_for_mobilization): its owner mobilized or not, its order a unit or an
+            // improvement, and the unit's type a transport or not, of strength or none, as the
+            // editor allows (0 or more of each).
+            let city = make_world(cx, edge, true)?;
+            let q = query(cx.ctx).clone();
+            let mobilized = match edge {
+                Some(_) => 1,
+                None => cx.rng.choice(&[0, 1, 1, 1]),
+            };
+            cx.st.write32(cx.places["players"] + cq::PLAYER_SIZE * q.owner + cq::PLAYER_MOBILIZED, mobilized);
+            if let Some(&g) = cx.places.get("players_mobilized") {
+                cx.st.write32(g + cq::PLAYER_SIZE * q.owner, mobilized);
+            }
+            let kind = if cx.rng.random() < 0.85 { 2 } else { 1 };
+            let id = cx.rng.randrange_to(if kind == 1 { q.n } else { q.types });
+            cx.st.write32(city + CITY_ORDER_TYPE, kind);
+            cx.st.write32(city + CITY_ORDER_ID, id);
+            if kind == 2 {
+                // The type's bombard strength, capacity, defence and attack (UnitTypeLayout).
+                let t = q.types_at + cq::TYPE_SIZE * id;
+                for off in [0x48, 0x50, 0x58, 0x60] {
+                    let v = if cx.rng.random() < 0.6 { 0 } else { cx.rng.choice(&[1, 2, 4, 12]) };
+                    cx.st.write32(t + off, v);
+                }
+            }
+            int(city)
+        }
+        "turn-trade-net" => {
+            // The trade network of a turn-city's world (it makes the world) as its recomputation
+            // reads it: the connections of the world's cities, by their slots in the city list,
+            // mostly none, a player's bit or two, or random bits; the 32 players' wars, both ways
+            // as a game's (invariants::wars); and the city each player's roads reach from each
+            // tile of the map, none or one of the world's cities.
+            make_world(cx, edge, true)?;
+            let q = query(cx.ctx).clone();
+            let count = q.cities.len() as i64;
+            let wars = invariants::wars(cx.rng, 1.0 / 3.0, 32);
+            for (k, row) in wars.iter().enumerate() {
+                cx.st.write(cx.places["players"] + cq::PLAYER_SIZE * k as i64 + invariants::PLAYER_AT_WAR, row);
+            }
+            let mut data = Sparse::new((TRADE_CONNECTIONS + 4 * (512 * (count - 1) + count)) as usize);
+            for row in 0..count {
+                for column in 0..count {
+                    let r = cx.rng.random();
+                    let v = if r < 0.4 {
+                        0
+                    } else if r < 0.9 {
+                        1 << cx.rng.randrange_to(32) | 1 << cx.rng.randrange_to(32)
+                    } else {
+                        cx.rng.getrandbits(32)
+                    };
+                    data.put_u32((TRADE_CONNECTIONS + 4 * (512 * row + column)) as usize, v);
+                }
+            }
+            let net = place_sparse(cx, &data)?;
+            let m = cx.ctx.world_map.clone().expect("a world's map");
+            for t in m.pool.iter().chain(q.city_tiles.iter()) {
+                let reached: Vec<i64> = (0..32).map(|_| if cx.rng.random() < 0.4 { M32 } else { cx.rng.randrange_to(count) }).collect();
+                let bytes: Vec<u8> = reached.iter().flat_map(|v| (*v as u16).to_le_bytes()).collect();
+                cx.st.write(t + TILE_CONNECTED_CITY, &bytes);
+            }
+            int(net)
+        }
+        "turn-city-id" => {
+            // A city of the world's list by its id, or none (-1): the city whose roads' connections
+            // a recomputation clears, or none for every city's.
+            let count = query(cx.ctx).cities.len() as i64;
+            int(match edge {
+                Some(e) => [M32, 0][e],
+                None => {
+                    if cx.rng.random() < 0.4 {
+                        M32
+                    } else {
+                        cx.rng.randrange_to(count)
+                    }
+                }
+            })
+        }
         "phase-player" => {
             let player = phase_world(cx, edge)?;
             if cx.ctx.function == "player_balance_rates" {
@@ -2573,6 +2662,44 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             let q = cx.ctx.get::<CityQuery>().expect("a turn-own-city argument needs a turn-city's world before it");
             int(q.cities[q.own as usize])
         }
+        "turn-owner" => {
+            // The world's city's owner, whose yields of a tile of its area the map's yields give
+            // (civ3/game/city_yields.cpp, tile_yield_at, passes the city's owner).
+            // With the techs their yields ask the owner for (map_yields.cpp): each GOOD record's,
+            // none or one of the world's TECH records (the editor's choice of a record or none),
+            // and the WorkerJobs', of which the railroad's adds to irrigated and mined tiles. The
+            // world's game knows its techs (cq::make_world's per_tech_1).
+            let q = cx.ctx.get::<CityQuery>().expect("a turn-owner argument needs a turn-city's world before it").clone();
+            // The world's count of TECH records where it has set one (it may have none), else the
+            // count its game knows.
+            let techs = match cx.st.read_word32(cx.places["scenario_tech_count"]) {
+                Some(n) => n.min(cq::KNOWN),
+                None => {
+                    cx.st.write32(cx.places["scenario_tech_count"], cq::KNOWN);
+                    cq::KNOWN
+                }
+            };
+            let tech = |rng: &mut Random, none: f64| if techs == 0 || rng.random() < none { M32 } else { rng.randrange_to(techs) };
+            let goods_at = turn(cx.ctx).goods_at;
+            for i in 0..q.goods.max(1) {
+                let v = tech(cx.rng, 0.4);
+                cx.st.write32(goods_at + GOOD_SIZE * i + GOOD_TECH, v);
+                // Its food, shields and commerce (ResourceLayout's 0x50 to 0x58), as the
+                // scenarios' records have them (ranges.bin's scenario.resources[]).
+                for (off, values) in [(0x50, &[0, 0, 1, 2, 4][..]), (0x54, &[0, 0, 1, 2]), (0x58, &[0, 0, 1, 2, 4, 8])] {
+                    let v = cx.rng.choice(values);
+                    cx.st.write32(goods_at + GOOD_SIZE * i + off, v);
+                }
+            }
+            let mut jobs = Sparse::new((JOB_SIZE * JOBS) as usize);
+            for i in 0..JOBS {
+                let v = tech(cx.rng, 0.3);
+                jobs.put_u32((JOB_SIZE * i + JOB_TECH) as usize, v);
+            }
+            let at = place_sparse(cx, &jobs)?;
+            cx.st.write32(cx.places["scenario_worker_jobs"], at);
+            int(q.owner)
+        }
         "cult-records" => {
             // The scenario's CULT records, the default rules' as their reader leaves them, with their count and
             // the lowest's ratio and index.
@@ -3070,11 +3197,15 @@ pub fn module() -> Module {
             turn("metropolis-city"),
             turn("turn-city-improvement"),
             turn("turn-city-unit"),
+            turn("turn-mobilizing-city"),
+            turn("turn-trade-net"),
             turn("turn-player"),
             turn("turn-citizen"),
             KindDecl::new("turn-citizens", 3).guests(TURN_GUESTS).wide(),
             turn("turn-culture"),
             plain("turn-own-city", 1),
+            plain("turn-owner", 1),
+            plain("turn-city-id", 2),
             plain("turn-unit-record", 2),
             plain("cult-records", 1),
             plain("turn-kind", KIND_EDGES),

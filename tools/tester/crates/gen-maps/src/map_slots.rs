@@ -137,6 +137,7 @@ const TERRITORY: Field = TILE.f("territory");
 
 // The trade network as far as its deleting destructor reads it (TradeNetLayout): its arrays.
 const TRADE_NET_HEAD: usize = 0x38;
+const TRADE_NET_SIZE: usize = 0x100038;
 const TRADE_NET_ARRAYS: [usize; 5] = [0x1C, 0x20, 0x24, 0x2C, 0x30];
 
 // The game's array of the players that know each tech (GameLayout::per_tech_1).
@@ -316,6 +317,31 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             cx.st.write32(a + CONTINENT_TILES as i64, tiles);
             return Ok(Val::Int(a));
         }
+        "trade-net-whole" => {
+            // The trade network whole (TradeNetLayout, 0x100038 bytes), which its set-up writes
+            // through to its last connection: its vtable, and arrays or none, as trade-net-arrays.
+            let mut data = Sparse::new(TRADE_NET_SIZE);
+            data.put_u32(0, cx.places["trade_net_vtable"]);
+            let set_up = match edge {
+                Some(e) => e == 0,
+                None => cx.rng.random() < 0.8,
+            };
+            for at in TRADE_NET_ARRAYS {
+                let array = if set_up { cx.lay.place(cx.rng, 0x10, 0)? } else { 0 };
+                data.put_u32(at, array);
+            }
+            // Past the wide tests' room of the BIG region (Layout's wide_end), which has no room
+            // for it, as the game's global (overrides.toml's trade_net) has none in the tester.
+            let n = TRADE_NET_SIZE as i64;
+            let from = civ3_gen::harness::BIG + 2 * civ3_gen::layout::WIDE_ROOM;
+            let a = cx
+                .lay
+                .first_fit(from, civ3_gen::harness::BIG + civ3_gen::harness::BIG_SIZE, n, 0)
+                .ok_or_else(|| GenError::NoRoom(format!("no room in the BIG region for the trade network's {n:#x} bytes")))?;
+            cx.lay.push_span((a, a + n));
+            cx.st.write_sparse(a, &data);
+            return Ok(Val::Int(a));
+        }
         "trade-net-arrays" => {
             let mut data = Sparse::new(TRADE_NET_HEAD);
             data.put_u32(0, cx.places["trade_net_vtable"]);
@@ -363,17 +389,24 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
                 Some(e) => [2, 4][e],
                 None => cx.rng.randrange(2, 5),
             };
-            let mut records = Sparse::new(CONTINENT_SIZE * n as usize);
-            for k in 0..n as usize {
+            // The commerce's yield reads the landmass that the stub of city_largest_adjacent_sea
+            // answers, -1 or 0 to 7 (game_stubs_0.rs, helpers::OWNER): the map has a landmass of
+            // each, as a map's tiles have none beyond its count (map_find_landmasses).
+            let records_n = if cx.ctx.function == "map_commerce_yield_at" { (n as usize).max(8) } else { n as usize };
+            let mut records = Sparse::new(CONTINENT_SIZE * records_n);
+            for k in 0..records_n {
                 records.put_u32(CONTINENT_SIZE * k + CONTINENT_IS_LAND, cx.rng.randrange_to(2));
                 records.put_u32(CONTINENT_SIZE * k + CONTINENT_TILES, cx.rng.choice(&[1, 5, 19, 20, 21, 37, 200]));
             }
             let continents = place(cx.rng, cx.lay, cx.st, &records)?;
             cx.st.write32(map + MAP_CONTINENTS as i64, continents);
             cx.st.write_le(map + MAP_COUNT as i64, n, 2);
+            // The resources of the GOOD records the world has, where it has set their count
+            // already (a city's turn's world), else of the fewest the scenarios have.
+            let goods = cx.st.read_word32(cx.places["scenario_good_count"]).filter(|n| (1..=26).contains(n)).unwrap_or(7);
             for t in &wm.pool {
                 if cx.rng.random() < 0.3 {
-                    let resource = cx.rng.randrange_to(26);
+                    let resource = cx.rng.randrange_to(goods);
                     cx.st.write32(t + RESOURCE.off, resource);
                 }
                 if cx.rng.random() < 0.2 {
@@ -534,6 +567,7 @@ pub fn module() -> Module {
             KindDecl::new("slot-y", 3),
             KindDecl::new("slot-resource", 2),
             KindDecl::new("trade-net-arrays", 2),
+            KindDecl::new("trade-net-whole", 2).wide(),
             KindDecl::new("landmass-count", 3),
             KindDecl::new("resource-viewer", 3),
             KindDecl::new("game-map", 2).guests(GAME_MAP_KIND_GUESTS),

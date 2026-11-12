@@ -83,7 +83,7 @@ CIV3_RECOMPILED(popup_form_set_text);
 CIV3_HAND_WRITTEN(player_wonder_built);
 CIV3_RECOMPILED(player_can_research);
 CIV3_RECOMPILED(mp_unlock_technology);
-CIV3_RECOMPILED(trade_net_recompute_city_connections);
+CIV3_HAND_WRITTEN(trade_net_recompute_city_connections);
 CIV3_HAND_WRITTEN(player_recompute_auto_improvements);
 CIV3_HAND_WRITTEN(culture_building_points);
 CIV3_HAND_WRITTEN(is_multiplayer);

@@ -44,7 +44,7 @@ CIV3_HAND_WRITTEN(player_unit_cost);
 CIV3_HAND_WRITTEN(unit_ai_barbarian);
 CIV3_HAND_WRITTEN(find_nearest_city);
 CIV3_HAND_WRITTEN(resource_is_tradable);
-CIV3_RECOMPILED(trade_net_tile_connected);
+CIV3_HAND_WRITTEN(trade_net_tile_connected);
 CIV3_HAND_WRITTEN(map_near_fresh_water);
 CIV3_HAND_WRITTEN(unit_ai_offence);
 CIV3_HAND_WRITTEN(unit_teleport_by);
