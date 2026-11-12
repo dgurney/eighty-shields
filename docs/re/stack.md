@@ -178,12 +178,12 @@ found of the sessions it ran, so a session added goes through it too
 bisect of each session it changes); `recomp heap-audit` fails on a heap
 reader without a class (`docs/re/heap.md`).
 
-- `stack:a5` fills every dead byte that recompiled code reads with 0xa5. Two
-  sessions play otherwise, `government` and `spacerace`, each through one
-  read alone: the great leader's AI asks `city_order_turns` the turns of an
-  order of its frame that it never sets (0x004bfd29, the id), which decides
-  whether the leader hurries a city or heads for one. The rewrite does not
-  make that read (`docs/re/departures.md`, "The great leader's order"), so
+- `stack:a5` fills every dead byte that recompiled code reads with 0xa5. Three
+  sessions play otherwise, `government`, `spacerace` and `diplowin`, each
+  through one read alone: the great leader's AI asks `city_order_turns` the
+  turns of an order of its frame that it never sets (0x004bfd29, the id),
+  which decides whether the leader hurries a city or heads for one. The
+  rewrite does not make that read (`docs/re/departures.md`, "The great leader's order"), so
   it is of the class **departure** ("Classes"). Every other session plays as
   before, and every saved game is the same but for 63 bytes of one record,
   the game's date (DATE, `Game+0x370`): the date is copied from a stack

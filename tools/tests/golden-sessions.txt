@@ -295,6 +295,12 @@
 #   Netherlands call the election, the person abstains, the AIs vote and the
 #   Netherlands win. The replay plays its first events, and the person goes
 #   back to the main menu.
+# - diplowin: saves/diplo_win_soon.SAV, 1946 AD, the Byzantines' United
+#   Nations a turn from done in Adrianople. The turn ends: the wonder is
+#   built, the people offer to expand the palace, the Byzantines call the
+#   election, the person abstains, the AIs vote and the person wins the
+#   diplomatic victory, goes through the end-of-game screens, plays on and
+#   autosaves.
 # - conquest: saves/rome_conquest.SAV, fate's save with Spain and the Incas
 #   the only players left beside Rome and no new starts: Rome takes Madrid,
 #   razes it, and Cuzco, which ends both, and the turn after starts with
@@ -852,6 +858,7 @@ onward = ;key DOWN;wait idle;key RETURN;wait idle;key RETURN;wait idle;hash;quit
 won = $load;hash;key shift+RETURN;wait idle$(returns 2)$ending$onward
 spacerace = $load;hash;key shift+RETURN;wait idle$(returns 6);click 858 502;wait idle$ending$onward
 unvote = $load;hash;key shift+RETURN;wait idle$(returns 15)$ending_played;key RETURN;wait idle;hash;quit
+diplowin = $load;hash;key shift+RETURN;wait idle$(returns 8)$ending$onward
 # fate's captures of Madrid, razed, and Cuzco, kept, with Spain's end
 # announced in between.
 conquest = $load;hash;click 512 390 right;wait idle;click 565 519;wait idle;click 50 538 right;wait idle
@@ -873,6 +880,7 @@ session culture 3 save=saves/iroquois_culture.SAV script=$won
 session wonderwin 3 save=saves/iroquois_wonders.SAV script=$won
 session spacerace 3 save=saves/celts_space_race.SAV script=$spacerace
 session unvote 3 save=saves/celts_un_vote.SAV script=$unvote
+session diplowin 3 save=saves/diplo_win_soon.SAV script=$diplowin
 session conquest 4 save=saves/rome_conquest.SAV script=$conquest
 session retire 3 autosaves=0 save=saves/idle_workers_gog.SAV script=$retire
 session alliancelimit 3 save=saves/pacific_turn_limit.SAV script=$alliance
