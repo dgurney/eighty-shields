@@ -82,7 +82,7 @@ CIV3_RECOMPILED(text_param_int);
 CIV3_RECOMPILED(sprite_construct);
 CIV3_RECOMPILED(victory_screen_show);
 CIV3_RECOMPILED(replay_screen_show);
-CIV3_RECOMPILED(demographics_show);
+CIV3_HAND_WRITTEN(demographics_show);
 CIV3_RECOMPILED(victory_status_show);
 CIV3_RECOMPILED(rank_view_show);
 CIV3_HAND_WRITTEN(game_has_setup_kind);

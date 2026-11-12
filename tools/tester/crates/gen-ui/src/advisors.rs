@@ -71,7 +71,7 @@ const LABEL_SECTIONS: [&str; 11] = [
     "FOREIGN_ADVISOR",
     "FOREIGN_ADVISOR_BUTTONS",
 ];
-const LABELS_PATH: &[u8] = b"text\\Labels.txt";
+pub(crate) const LABELS_PATH: &[u8] = b"text\\Labels.txt";
 const FLAGS: [usize; 6] = [0x22E5, 0x57C, 0x31C9, 0x37F0, 0x7C04, 0x28D35];
 
 // The quip's frame's city, below its entry's esp: the hand-written code's (advisors.cpp's

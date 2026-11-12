@@ -16,6 +16,8 @@
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
+#include "civ3/game/scenario.h"
+#include "civ3/game/paths.h"
 #include "civ3/override.h"
 #include "civ3/ui/screen_lifetimes.h"
 #include "civ3/ui/civilopedia.h"
@@ -30,7 +32,6 @@ CIV3_RECOMPILED(surface_draw_text_centered_at);
 CIV3_RECOMPILED(sprite_draw);
 CIV3_RECOMPILED(play_sound_effect);
 CIV3_HAND_WRITTEN(player_color);
-CIV3_RECOMPILED(city_draw_framed);
 CIV3_HAND_WRITTEN(city_has_hud_icon);
 CIV3_HAND_WRITTEN(city_draw_hud_icon);
 CIV3_HAND_WRITTEN(city_citizens_in_state);
@@ -44,6 +45,22 @@ CIV3_RECOMPILED(opengl_draw_line);
 CIV3_RECOMPILED(text_spread);
 CIV3_HAND_WRITTEN(cursor_refresh);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
+CIV3_HAND_WRITTEN(close_popups);
+CIV3_HAND_WRITTEN(window_create);
+CIV3_HAND_WRITTEN(sprite_copy_surface);
+CIV3_HAND_WRITTEN(pcx_read);
+CIV3_HAND_WRITTEN(sprite_construct);
+CIV3_HAND_WRITTEN(window_dismiss);
+CIV3_HAND_WRITTEN(window_shown);
+CIV3_HAND_WRITTEN(is_multiplayer);
+CIV3_HAND_WRITTEN(text_reader_base_destruct);
+CIV3_HAND_WRITTEN(text_reader_close);
+CIV3_HAND_WRITTEN(text_reader_read_line);
+CIV3_HAND_WRITTEN(text_reader_open);
+CIV3_HAND_WRITTEN(text_reader_init);
+CIV3_HAND_WRITTEN(text_reader_construct);
+CIV3_HAND_WRITTEN(surface_destruct);
+CIV3_HAND_WRITTEN(surface_construct);
 
 namespace civ3::ui {
 
@@ -561,6 +578,77 @@ void demographics_button(rc::Cpu& c, D self, int32_t id) {
 	if (self.background()) call_virtual(c, self.background(), 0, {1});
 }
 
+void demographics_rank_cities(rc::Cpu& c, Demographics self) {
+	const auto best = self.best_cities();
+	for (uint32_t k = 0; k < 5; ++k) best[k] = -1;
+	const IdList cities = the_city_list(c);
+	// Its owner's culture in it.
+	const auto culture = [](City city) { return city.culture()[city.owner()].get(); };
+	for (int32_t id = 0; id <= cities.last(); ++id) {
+		const uint32_t at = cities.object(id);
+		if (!at) continue;
+		const City city(c, at);
+		for (uint32_t k = 0; k < 5; ++k) {
+			if (best[k] == -1) {
+				best[k] = id;
+				break;
+			}
+			const City other(c, cities.object(best[k]));
+			if (culture(city) < culture(other) ||
+			    (culture(city) == culture(other) && city.population().size() < other.population().size()))
+				continue;
+			for (uint32_t j = 4; j > k; --j) best[j] = best[j - 1].get();
+			best[k] = id;
+			break;
+		}
+	}
+}
+
+void demographics_show(rc::Cpu& c, Demographics self) {
+	// The surface and the text reader, where the original's frame has them;
+	// the calls go below its frame.
+	constexpr uint32_t depth = 0x4ec;
+	const uint32_t surface = c.esp - 0x2c4, reader = c.esp - 0x4e0;
+	method_at(c, depth, civ3_surface_construct, surface);
+	method_at(c, depth, civ3_text_reader_construct, reader);
+	if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) &&
+	    method_at(c, depth, civ3_window_shown, globals::right_click_menu))
+		method_at(c, depth, civ3_window_dismiss, globals::right_click_menu);
+	method_at(c, depth, civ3_text_reader_init, reader, {0x104});
+	const auto resolve = [&](uint32_t name) {
+		return direct_at<paths::scenario_resolve>(c, depth, Scenario(c, globals::scenario), gaddr<const char>(name), true).addr;
+	};
+	if (!method_at(c, depth, civ3_text_reader_open, reader, {resolve(rc::rd32(c.mem, globals::labels_file)), globals::str_demo_win})) {
+		for (uint32_t k = 0; k < 25; ++k) {
+			const uint32_t line = method_at(c, depth + 0xc, civ3_text_reader_read_line, reader);
+			import_at(c, depth + 8, imports::lstrcpynA, {self.labels()[k].addr, line, 0x104});
+		}
+	}
+	method_at(c, depth, civ3_text_reader_close, reader);
+	const uint32_t block = direct_at<crt::operator_new>(c, depth, 0x2cu).addr;
+	self.background() = block ? method_at(c, depth, civ3_sprite_construct, block) : 0;
+	self.key_after() = 0;
+	call_at(c, depth, civ3_play_sound_effect, {0x15});
+	method_at(c, depth, civ3_pcx_read, surface, {resolve(globals::str_art_demographics), 0, 0, 0x100, 1});
+	method_at(c, depth, civ3_sprite_copy_surface, self.background(), {surface, 0, 0, 0x400, 0x300, 1, 1});
+	const auto centred = [&](uint32_t global, int32_t size) { return u32((static_cast<int32_t>(rc::rd32(c.mem, global)) - size) / 2); };
+	method_at(c, depth, civ3_window_create, self.addr,
+	          {centred(globals::screen_width, 0x400), centred(globals::screen_height, 0x300), 0x400, 0x300, 0, 0x20,
+	           globals::main_screen, 0, 0});
+	direct_at<demographics_rank_cities>(c, depth, self);
+	direct_at<window_open>(c, depth, Window(c, self.addr), 0u);
+	call_at(c, depth, civ3_close_popups, {0});
+	virtual_at(c, depth, self.addr, Window::run, {0, 0, 0});
+	if (const int32_t key = self.key_after()) {
+		const uint32_t window = virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_object::window);
+		import_at(c, depth, imports::PostMessageA, {window, 0x100, u32(key), 0});
+		self.key_after() = 0;
+	}
+	Field<uint32_t>(c.mem, reader) = globals::text_reader_vtable;
+	method_at(c, depth, civ3_text_reader_base_destruct, reader);
+	method_at(c, depth, civ3_surface_destruct, surface);
+}
+
 // Its form and its button (0x1f5c), and its vtables.
 Demographics demographics_construct(rc::Cpu& c, Demographics self) {
 	call_method(c, civ3_form_construct, self.addr);
@@ -608,5 +696,7 @@ CIV3_ADAPTER(demographics_key, civ3::ui::demographics_key);
 CIV3_ADAPTER(demographics_button, civ3::ui::demographics_button);
 CIV3_ADAPTER(demographics_construct, civ3::ui::demographics_construct);
 CIV3_ADAPTER(demographics_destruct, civ3::ui::demographics_destruct);
+CIV3_ADAPTER(demographics_rank_cities, civ3::ui::demographics_rank_cities);
+CIV3_ADAPTER(demographics_show, civ3::ui::demographics_show);
 CIV3_ADAPTER(demographics_delete, civ3::ui::demographics_delete);
 CIV3_ADAPTER(demographics_surface_delete, civ3::ui::demographics_surface_delete);

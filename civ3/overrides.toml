@@ -1122,6 +1122,8 @@ str_military_advisor = { address = 0x0072ce04, size = 17 }
 str_military_advisor_buttons = { address = 0x0072cde8, size = 25 }
 str_foreign_advisor = { address = 0x0072add4, size = 16 }
 str_foreign_advisor_buttons = { address = 0x0072adbc, size = 24 }
+str_demo_win = { address = 0x007299cc, size = 9 }
+str_art_demographics = { address = 0x007299ac, size = 30 }
 str_fa_happiness_2 = { address = 0x0072adec, size = 15 }
 str_fa_happiness_1 = { address = 0x0072adfc, size = 15 }
 str_fa_no_can_trade = { address = 0x0072ae0c, size = 16 }
@@ -9216,17 +9218,32 @@ args = ["ecx=phase-player"]
 globals = { map = "map-world" }
 level = "native"
 
+# As its callers draw it: the demographics' cities (demographics_draw_cities,
+# 0, 1, 1, 1) and 0x004c3780 (0, 1, 1, and 1 or 2).
 [city_draw_framed]
 address = 0x004bfbf0
-recompiled = true
+args = ["ecx=turn-city", "pointer:4", "span:0,1023", "span:0,767", "only-of:0", "only-of:1", "only-of:1", "only-of:1,2"]
+globals = { map = "map-world", screen_player = "only-of:1,2,3", city_sprites = "image", scenario_city_level_max_size = "image" }
+returns = "none"
+level = "native"
 
 [text_spread]
 address = 0x005cda40
 recompiled = true
 
+[demographics_rank_cities]
+address = 0x004fd3f0
+args = ["ecx=demographics-self"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "none"
+level = "native"
+
 [demographics_show]
 address = 0x004fd030
-recompiled = true
+args = ["ecx=demographics-self"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7", right_click_menu = "image", jgl = "object:jgl_hwnd@0x20", labels_file = "image:strings", str_demo_win = "image", str_art_demographics = "image" }
+returns = "none"
+level = "native"
 
 [victory_status_show]
 address = 0x00545eb0

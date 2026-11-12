@@ -12,6 +12,9 @@
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::game_place;
 use civ3_gen::state::Sparse;
+use civ3_gen_stubs::files_stubs::FS_PTR;
+use civ3_gen_world::files::one_file;
+use crate::advisors::LABELS_PATH;
 use civ3_gen_checks::invariants;
 use civ3_gen_controls::ui_parts::begin;
 use civ3_gen_core::registry::{KindDecl, Module};
@@ -193,7 +196,27 @@ fn demographics(cx: &mut Cx) -> R<i64> {
     let table_at = place_bytes(cx, &words(&icons))?;
     cx.st.write(game_place(PEDIA_ENTRIES), &d(table_at));
     let mut data = Sparse::new(0x2630);
-    data.put(0, &d(table(cx, &[(0x8, "thiscall0"), (0x114, "thiscall0")])?));
+    if cx.ctx.function == "demographics_show" {
+        // Its window's slots and place, as the advisors' form's (window): the modal loop (0x110) that its
+        // show runs, and the labels' file with its #DEMO_WIN, which its show reads.
+        data.put(0, &d(table(cx, &[(0x8, "thiscall0"), (0x110, "thiscall3"), (0x114, "thiscall0"), (0x124, "thiscall0")])?));
+        window_place(cx, &mut data);
+        let mut labels = b"#DEMO_WIN\r\n".to_vec();
+        for k in 0..25 {
+            labels.extend_from_slice(format!("Label{k}\r\n").as_bytes());
+        }
+        let text = place_bytes(cx, &labels)?;
+        let fs = place_bytes(cx, &one_file(LABELS_PATH, text, labels.len() as i64, true, false, false))?;
+        cx.st.write(FS_PTR, &d(fs));
+        // The right-click menu, which the show dismisses in a network game where it is open (its style's
+        // bit 1, of a window of its own): the end of its modal run, then its close.
+        let menu = cx.places["right_click_menu"];
+        write_table(cx, menu, &[(0x114, "thiscall0")])?;
+        cx.st.write(menu + 0xA0, &d(cx.rng.choice(&[0, 1])));
+        cx.st.write(menu + 0x130, &d(0));
+    } else {
+        data.put(0, &d(table(cx, &[(0x8, "thiscall0"), (0x114, "thiscall0")])?));
+    }
     // Its background, which a key deletes (slot 0), and which is there unless the heap ran out.
     let sprite = place_bytes(cx, &[0; 0x2C])?;
     write_table(cx, sprite, &[(0, "thiscall1")])?;

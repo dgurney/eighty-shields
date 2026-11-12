@@ -72,6 +72,15 @@ int32_t demographics_key(rc::Cpu& c, Demographics self, int32_t character, int32
 // The exit button (slot 0xd4).
 void demographics_button(rc::Cpu& c, Demographics self, int32_t id);
 
+// The five cities of the most culture of their owners' (0x004fd3f0), the
+// larger first of two of the same, into `best_cities`, by id.
+void demographics_rank_cities(rc::Cpu& c, Demographics self);
+// The screen shown until it closes (0x004fd030): its labels (#DEMO_WIN)
+// read, its background read anew (a sprite of the heap that its exit
+// releases), its window made in the screen's middle, its cities ranked,
+// then the modal loop; a key that closed it sent on.
+void demographics_show(rc::Cpu& c, Demographics self);
+
 // Its constructor and destructor.
 Demographics demographics_construct(rc::Cpu& c, Demographics self);
 void demographics_destruct(rc::Cpu& c, Demographics self);
@@ -106,3 +115,5 @@ CIV3_NATIVE(thiscall, civ3::ui::demographics_construct, demographics_construct);
 CIV3_NATIVE(thiscall, civ3::ui::demographics_destruct, demographics_destruct);
 CIV3_NATIVE(thiscall, civ3::ui::demographics_delete, demographics_delete);
 CIV3_NATIVE(thiscall, civ3::ui::demographics_surface_delete, demographics_surface_delete);
+CIV3_NATIVE(thiscall, civ3::ui::demographics_rank_cities, demographics_rank_cities);
+CIV3_NATIVE(thiscall, civ3::ui::demographics_show, demographics_show);

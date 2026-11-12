@@ -1512,6 +1512,45 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
                     cx.st.write32(ids + 4 * b, id);
                 }
             }
+            if cx.ctx.function == "city_draw_framed" {
+                // What picks its picture: its owner's era (one of the four) and its civilization's culture
+                // group (one of the five), the scenario's two sizes of a town and a city (the install's rules'
+                // 6 and 12, now and then others in their order), and the map's zoom (its slot 0x28), a
+                // callback.
+                let players = cx.places["players"];
+                for k in 0..32 {
+                    let era = cx.rng.randrange_to(4);
+                    cx.st.write32(players + cq::PLAYER_SIZE * k + 0xF4, era);
+                }
+                let civs = read32(cx.st, cx.places["scenario_civilizations"]);
+                let count = read32(cx.st, cx.places["scenario_civilization_count"]);
+                for r in 0..count {
+                    let group = cx.rng.randrange_to(5);
+                    cx.st.write32(civs + 0x974 * r + 0x90C, group);
+                }
+                // Its size, a town's to a metropolis's.
+                let size = cx.rng.choice(&[1, 3, 6, 7, 12, 13, 20, 30]);
+                cx.st.write32(city + 0x138, size);
+                // The city pictures' sizes (city_sprites, by era, level and culture group), as the art cuts
+                // them.
+                let sprites = cx.places["city_sprites"];
+                for k in 0..80 {
+                    let (w, h) = cx.rng.choice(&[(0x60, 0x48), (0x80, 0x60), (0xA0, 0x78)]);
+                    cx.st.write32(sprites + 0x2C * k + 0x18, w);
+                    cx.st.write32(sprites + 0x2C * k + 0x1C, h);
+                }
+                if let Some(&sizes) = cx.places.get("scenario_city_level_max_size") {
+                    let (town, big) = cx.rng.choice(&[(6, 12), (6, 12), (4, 8), (8, 16)]);
+                    cx.st.write32(sizes, town);
+                    cx.st.write32(sizes + 4, big);
+                }
+                let map = cx.places["map"];
+                let entry = cx.guests["thiscall0"].entry();
+                let mut words = vec![0i64; 0x2C / 4];
+                words[0x28 / 4] = entry;
+                let vtable = place(cx, &le_words(words))?;
+                cx.st.write32(map, vtable);
+            }
             if cx.ctx.function == "city_upgrade_type" {
                 // The PRTO records' upgrades (to a later type or none) and base types (of an earlier type or
                 // none), as the scenarios chain them.

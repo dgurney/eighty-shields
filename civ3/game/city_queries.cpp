@@ -14,6 +14,7 @@
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/building.h"
+#include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/city.h"
 #include "civ3/game/map.h"
@@ -23,6 +24,7 @@
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
 
+#include <algorithm>
 #include <climits>
 #include <cstring>
 #include <utility>
@@ -33,6 +35,7 @@ CIV3_RECOMPILED(player_in_science_age);
 CIV3_HAND_WRITTEN(player_is_enemy_unit);
 CIV3_HAND_WRITTEN(player_can_build_unit);
 CIV3_HAND_WRITTEN(sprite_draw);
+CIV3_HAND_WRITTEN(sprite_draw_scaled);
 CIV3_HAND_WRITTEN(player_can_build_improvement);
 CIV3_HAND_WRITTEN(player_improvement_is_plain);
 CIV3_HAND_WRITTEN(city_resisting_citizens);
@@ -622,6 +625,26 @@ void draw_hud_icon(rc::Cpu& c, City city, uint32_t surface, int32_t x, int32_t y
 	}
 }
 
+void draw_framed(rc::Cpu& c, City city, uint32_t surface, int32_t x, int32_t y, uint32_t, uint32_t a5, uint32_t a6,
+                 int32_t shift) {
+	constexpr uint32_t depth = 8, sprite_size = 0x2c;
+	const auto sizes = [&](uint32_t k) { return Field<int32_t>(c.mem, globals::scenario_city_level_max_size + 4 * k).get(); };
+	const int32_t size = city.population().size();
+	int32_t level = size > sizes(1) ? 2 : size > sizes(0) ? 1 : 0;
+	const Player owner = player(c, city.owner());
+	if (city.id() == owner.capital()) level = std::min(level + 1, 2);
+	if (level == 0 && direct_at<size_level>(c, depth, city) <= 0 && direct_at<bombard_defence>(c, depth, city) > 0)
+		level = 3;
+	const int32_t group = Ptr<biq::Civilization>(c.mem, globals::scenario_civilizations)[u32(owner.race())].culture_group();
+	const uint32_t sprite = globals::city_sprites + u32((owner.era() + level * 4) * 5 + group) * sprite_size;
+	const auto half = [&](uint32_t at) { return Field<int32_t>(c.mem, sprite + at).get() >> (u32(shift) & 31); };
+	method_at(c, depth, civ3_sprite_draw_scaled, sprite,
+	          {surface, u32(x - half(0x18)), u32(y - half(0x1c)), a5, a6, u32(shift), 0});
+	// The map's zoom asked twice, its answer unread.
+	virtual_at(c, depth, globals::map, Map::zoomed_slot);
+	virtual_at(c, depth, globals::map, Map::zoomed_slot);
+}
+
 int32_t count_improvements_with_flag(rc::Cpu& c, City city, uint32_t flag) { return count_with(c, city, flag); }
 
 bool has_improvements(rc::Cpu& c, City city) {
@@ -887,3 +910,4 @@ CIV3_ADAPTER(city_specialist_commerce, civ3::cities::specialist_commerce);
 CIV3_ADAPTER(city_rate_commerce, civ3::cities::rate_commerce);
 CIV3_ADAPTER(culture_building_points, civ3::culture::building_points);
 CIV3_ADAPTER(hash_table_look_up, civ3::hash_table::look_up);
+CIV3_ADAPTER(city_draw_framed, civ3::cities::draw_framed);
