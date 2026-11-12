@@ -39,7 +39,7 @@ CIV3_HAND_WRITTEN(player_has_resources_for_job);
 CIV3_RECOMPILED(map_colony_blocked);
 CIV3_RECOMPILED(map_near_fresh_water);
 CIV3_RECOMPILED(find_nearest_city);
-CIV3_RECOMPILED(path_finder_find);
+CIV3_HAND_WRITTEN(path_finder_find);
 CIV3_RECOMPILED(popup_set_text_key);
 CIV3_RECOMPILED(popup_add_choice);
 CIV3_RECOMPILED(popup_show);

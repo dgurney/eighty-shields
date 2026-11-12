@@ -1568,6 +1568,7 @@ map_distance_x = { frame = [], registers = [] }
 map_distance_y = { frame = [], registers = [] }
 map_finalize_settings = { frame = [], registers = [] }
 map_find_landmasses = { frame = [], registers = [] }
+map_finish_sorted_continents = { frame = [], registers = [] }
 map_fix_terrain = { frame = [], registers = [] }
 map_fix_tundra_and_coasts = { frame = [], registers = [] }
 map_generate = { frame = [], registers = [] }
@@ -1621,6 +1622,7 @@ map_river_fork = { frame = [], registers = [] }
 map_river_tile_appeal = { frame = [], registers = [] }
 map_separate_continents = { frame = [], registers = [] }
 map_set_up_scenario = { frame = [], registers = [] }
+map_sort_continents = { frame = [], registers = [] }
 map_spread_terrain = { frame = [], registers = [] }
 map_tile = { frame = [], registers = [] }
 map_tile_unchecked = { frame = [], registers = [] }
@@ -1766,6 +1768,11 @@ palette_set_quads = { frame = [], registers = [] }
 parse_binary = { frame = [], registers = [] }
 parse_engine_number = { frame = [], registers = [] }
 parse_hexadecimal = { frame = [], registers = [] }
+path_finder_find = { frame = [], registers = [] }
+path_finder_find_city = { frame = [], registers = [] }
+path_finder_find_tile = { frame = [], registers = [] }
+path_finder_find_unit = { frame = [], registers = [] }
+path_finder_in_range = { frame = [], registers = [] }
 path_finder_initialize = { frame = [], registers = [] }
 pcx_decode = { frame = [], registers = [] }
 pcx_decode16 = { frame = [], registers = [] }
@@ -3195,6 +3202,7 @@ unit_base_delete = { frame = [], registers = [] }
 unit_base_delete_from_item = { frame = [], registers = [] }
 unit_base_destruct = { frame = [], registers = [] }
 unit_bombard_direction = { frame = [], registers = [] }
+unit_bombard_may_hit = { frame = [], registers = [] }
 unit_bombard_tile = { frame = [], registers = [] }
 unit_build_airfield = { frame = [], registers = [] }
 unit_build_outpost = { frame = [], registers = [] }
@@ -3217,6 +3225,7 @@ unit_can_precision_strike = { frame = [], registers = [] }
 unit_can_rescue_captive = { frame = [], registers = [] }
 unit_can_see_tile = { frame = [], registers = [] }
 unit_can_stealth_attack = { frame = [], registers = [] }
+unit_can_teleport_to = { frame = [], registers = [] }
 unit_can_upgrade = { frame = [], registers = [] }
 unit_capacity = { frame = [], registers = [] }
 unit_capture_units = { frame = [], registers = [] }
@@ -3244,6 +3253,8 @@ unit_disembark_passengers = { frame = [], registers = [] }
 unit_escort_released = { frame = [], registers = [] }
 unit_escort_strength = { frame = [], registers = [] }
 unit_escort_worth = { frame = [], registers = [] }
+unit_escorted_step = { frame = [], registers = [] }
+unit_escorted_teleport = { frame = [], registers = [] }
 unit_escortee = { frame = [], registers = ["edx[16:31]"] }
 unit_escorter_count = { frame = [], registers = [] }
 unit_escorter_here = { frame = [], registers = [] }
@@ -3331,6 +3342,7 @@ unit_start_turn = { frame = [], registers = [] }
 unit_step = { frame = [], registers = [] }
 unit_take_order = { frame = [], registers = [] }
 unit_takes_aboard = { frame = [], registers = [] }
+unit_teleport = { frame = [], registers = [] }
 unit_teleport_by = { frame = [], registers = [] }
 unit_terrain_impassable = { frame = [], registers = [] }
 unit_try_flying_over_tile = { frame = [], registers = [] }

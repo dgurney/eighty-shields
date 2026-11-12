@@ -283,6 +283,9 @@ tile_base_vtable = { address = 0x00670690, size = 0x134 }
 str_tile = { address = 0x0072f62c, size = 5 }
 tile_record_version = { address = 0x00caa32c }
 tile_map = { address = 0x00caa830 }
+# The map whose landmasses map_compare_continents compares, which
+# map_sort_continents sets.
+landmass_sort_map = { address = 0x00caa834 }
 # The scenario's TERR and TFRM records, which the tile's methods read, and
 # the lists of the colonies, airbases, radar towers
 # and outposts by id, whose objects building_owner asks for their owner.
@@ -6617,7 +6620,38 @@ recompiled = true
 
 [path_finder_find]
 address = 0x0052c720
-recompiled = true
+args = ["ecx=finder", "finder-kinds", "finder-x", "finder-y", "finder-player", "finder-unit", "finder-range", "finder-relations", "finder-overlays", "finder-known"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,4,5", "game+0x28" = "one-of:0,0,4,8,0xc" }
+returns = "eax"
+level = "native"
+
+[path_finder_find_unit]
+address = 0x0052c260
+args = ["ecx=finder"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,4,5", "game+0x28" = "one-of:0,0,4,8,0xc" }
+returns = "eax"
+level = "native"
+
+[path_finder_find_city]
+address = 0x0052c070
+args = ["ecx=finder"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,4,5", "game+0x28" = "one-of:0,0,4,8,0xc" }
+returns = "eax"
+level = "native"
+
+[path_finder_find_tile]
+address = 0x0052be00
+args = ["ecx=finder", "finder-overlays", "finder-known"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,4,5", "game+0x28" = "one-of:0,0,4,8,0xc" }
+returns = "eax"
+level = "native"
+
+[unit_bombard_may_hit]
+address = 0x0052ca30
+args = ["ecx=move-unit", "bool", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
 
 [unit_owner_on_military_map_of]
 address = 0x004edf20
@@ -6844,6 +6878,42 @@ address = 0x005b8fc0
 args = ["ecx=attack-unit", "move-direction", "only-of:0", "only-of:0", "bool"]
 globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", "mp_object+0x6a268" = "mp-move-queue", "game+0x28" = "one-of:0,0,4,8,0xc", path_opposite = "image", direction_next = "image", direction_previous = "image", text_labels = "label-table", text_buffer = "text-buffer" }
 level = "native"
+
+# The vtable's step (slot 0x4c) and teleport (slot 0x50), each of which
+# lets a stronger escorter go first, the teleport (0x005c44e0) and its
+# check (0x005c40e0), and the holders of the tile in a direction that the
+# step asks (0x005b8f40).
+[unit_escorted_step]
+address = 0x00466f40
+args = ["ecx=attack-unit", "move-direction", "bool"]
+globals = { "popup_vtable+0x170" = "callback:thiscall6", map = "map-world", "mp_object+0x6a268" = "mp-move-queue", multiplayer_state = "one-of:0,4,5", "game+0x28" = "one-of:0,0,4,8,0xc", path_opposite = "image", direction_next = "image", direction_previous = "image", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "eax"
+level = "native"
+
+[unit_escorted_teleport]
+address = 0x00466d30
+args = ["ecx=attack-unit", "teleport-x", "teleport-y", "teleport-pad"]
+globals = { "popup_vtable+0x170" = "callback:thiscall6", map = "map-world", multiplayer_state = "one-of:0,4,5", "game+0x28" = "one-of:0,0,4,8,0xc", path_opposite = "image", direction_next = "image", direction_previous = "image", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "eax"
+level = "native"
+
+[unit_teleport]
+address = 0x005c44e0
+args = ["ecx=attack-unit", "teleport-x", "teleport-y", "teleport-pad"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5", "game+0x28" = "one-of:0,0,4,8,0xc", path_opposite = "image", direction_next = "image", direction_previous = "image", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "eax"
+level = "native"
+
+[unit_can_teleport_to]
+address = 0x005c40e0
+args = ["ecx=attack-unit", "teleport-x", "teleport-y"]
+globals = { map = "map-world" }
+returns = "eax"
+level = "native"
+
+[unit_holders_toward]
+address = 0x005b8f40
+recompiled = true
 
 # What the moves call: the escorters' walk (index, first), a stealth
 # attack's choice of its target (C3X's Unit_select_stealth_attack_target),
@@ -7453,7 +7523,10 @@ recompiled = true
 
 [path_finder_in_range]
 address = 0x0052c7a0
-recompiled = true
+args = ["ecx=finder", "finder-x", "finder-y", "move-x", "move-y", "finder-reach"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
 
 [fighter_air_combat]
 address = 0x004a4520
@@ -14925,6 +14998,34 @@ recompiled = true
 
 [map_clear_continents]
 address = 0x005d8cb0
+recompiled = true
+
+# The base map's sort of its landmasses (its vtable's slot 0x14, at
+# 0x006707e4 of map_base_vtable), which the map's own (0x005d8ea0) ends in
+# a tail jump to, and the comparison of two landmasses' numbers that it
+# gives qsort, of the map in landmass_sort_map.
+[map_sort_continents]
+address = 0x005ebc40
+args = ["ecx=terrain-map"]
+returns = "none"
+level = "native"
+
+[map_compare_continents]
+address = 0x005ebd20
+recompiled = true
+
+# The map's slot 0x14 (0x00670134 of map_vtable): the list's landmasses
+# copied into the map's records, made anew by map_make_continents (the old
+# ones deleted, the count kept at 0x230), and the list emptied; then the
+# base map's sort.
+[map_finish_sorted_continents]
+address = 0x005d8ea0
+args = ["ecx=terrain-map"]
+returns = "none"
+level = "native"
+
+[map_make_continents]
+address = 0x005d8ba0
 recompiled = true
 
 [map_add_continent]

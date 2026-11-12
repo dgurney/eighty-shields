@@ -246,8 +246,8 @@ struct Unit : View<Unit, UnitLayout> {
 		is_enemy_of_unit = 0x40,           // (Unit*, by_contact) -> bool, through is_enemy_of_player
 		ai_upgrade = 0x44,                 // (): its AI's upgrade where it may
 		unknown_48 = 0x48,                 // (a)
-		step = 0x4c,                       // (direction, flag): moves to the neighbouring tile; the go-to's
-		teleport = 0x50,                   // (x, y, Unit*) [guess]
+		step = 0x4c,                       // (direction, fast): units::escorted_step, moves to the neighbouring tile; the go-to's
+		teleport = 0x50,                   // (x, y, Unit* telepad): units::escorted_teleport
 		take_turn = 0x54,                  // (): the unit's turn, its orders carried out
 		standing_orders = 0x58,            // (pass, 0 to 14): take_turn if the type's AI strategy has the pass's bit
 		carry_out_orders = 0x5c,           // (): what `state` asks, auto-bombardment among it
@@ -508,6 +508,9 @@ int32_t can_pass_between(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t to_x,
 // 0xc, 0xd, 0xf and 0x11 for can_pass_between's 1 to 4, 0x10 off the map.
 // `amphibious` lets an amphibious unit that has attacked attack from the sea.
 int32_t can_move_to_adjacent_tile(rc::Cpu& c, Unit u, int32_t direction, bool amphibious);
+// The same of a teleport to (x, y) (0x005c40e0): without the direction, the
+// amphibious attack, a city's hidden nationality and its 0x0a.
+int32_t can_teleport_to(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 // Whether `passenger` can board it, a transport of the same owner on the
 // passenger's tile: room for it and what it carries, its class against the
 // transport's restrictions (aircraft, foot units, tactical missiles), an army
@@ -671,15 +674,32 @@ int32_t attack(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player, int32_t
 // a flag brought home; then its sight.
 void move(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 // Its step to the neighbouring tile in a direction (C3X's
-// Unit_move_to_adjacent_tile, slot 0x4c): 0 if it moved, 1 if not, 10
+// Unit_move_to_adjacent_tile, which slot 0x4c calls): 0 if it moved, 1 if not, 10
 // against an ally of the scenario's alliances or while a network game
 // holds it. Onto another's units an attack; a land unit onto water boards a
 // transport (asked of the screen player unless `no_ask`), a sea unit onto
 // land without a city sets down what it carries; the zone of control, the
 // step's cost, the screen player's animation of it and a city taken. With
 // `fast`, the step costs at least a move point, and needs the game's
-// unknown_514.
+// ai_patrol.
 int32_t step(rc::Cpu& c, Unit u, int32_t direction, bool fast, uint32_t unused, bool no_ask);
+// Its teleport to (x, y) by a telepad, or by the city there for none
+// (0x005c44e0): as the step's, but onto land only, without an attack, the
+// zone of control only from land, all its moves spent, the screen's start
+// of a battle and no move's animation, then its turn done (0x22), and the
+// telepad a hit point down or the city's teleport counted. 0 if it moved,
+// 1 if not (none where the telepad or city cannot carry it), 10 while a
+// network game holds it, or a ship's setting down of what it carries.
+int32_t teleport(rc::Cpu& c, Unit u, int32_t x, int32_t y, Unit telepad);
+// The vtable's step (slot 0x4c) and teleport (slot 0x50): for the screen
+// player outside a network game, the check of the move
+// (can_move_to_adjacent_tile, can_teleport_to), a war confirmed with the
+// first holder there for its 9; then the first escorter on its tile that
+// attacks harder, by its hit points, and has moves left goes first (for a
+// teleport, where the city or telepad takes it), and the unit after it
+// unless it fails. A fast step needs the game's ai_patrol.
+int32_t escorted_step(rc::Cpu& c, Unit u, int32_t direction, bool fast);
+int32_t escorted_teleport(rc::Cpu& c, Unit u, int32_t x, int32_t y, Unit telepad);
 
 // What it takes off a tile (civ3/game/unit_finds.cpp): whether it can
 // pillage (x, y), having not attacked or with blitz, of a tile without a
@@ -863,6 +883,10 @@ CIV3_NATIVE(thiscall, civ3::units::is_visible_to, unit_is_visible_to);
 CIV3_NATIVE(cdecl, civ3::biq::unit_type::max_move_points, unit_type_max_move_points);
 CIV3_NATIVE(thiscall, civ3::units::can_pass_between, unit_can_pass_between);
 CIV3_NATIVE(thiscall, civ3::units::can_move_to_adjacent_tile, unit_can_move_to_adjacent_tile);
+CIV3_NATIVE(thiscall, civ3::units::can_teleport_to, unit_can_teleport_to);
+CIV3_NATIVE(thiscall, civ3::units::teleport, unit_teleport);
+CIV3_NATIVE(thiscall, civ3::units::escorted_step, unit_escorted_step);
+CIV3_NATIVE(thiscall, civ3::units::escorted_teleport, unit_escorted_teleport);
 CIV3_NATIVE(thiscall, civ3::units::capacity, unit_capacity);
 CIV3_NATIVE(thiscall, civ3::units::carried_count, unit_carried_count);
 CIV3_NATIVE(thiscall, civ3::units::holders_at, unit_holders_at);

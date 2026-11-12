@@ -398,12 +398,16 @@ struct Map : View<Map, MapLayout> {
 	enum Slot : uint32_t {
 		// (): the list of landmasses completed, as the CONT section's reader
 		// completes it (map_finish_continents), and sorted, the land's first
-		// and the largest first (0x005d8ea0).
+		// and the largest first (map_finish_sorted_continents; the base
+		// map's, map_sort_continents).
 		finish_sorted_continents_slot = 0x014,
 		// (Continent*): a copy of the landmass added to the list.
 		add_continent_slot = 0x018,
 		// (): the list of landmasses emptied (map_clear_continents).
 		clear_continents_slot = 0x01c,
+		// (int* order): the landmasses' records put in that order of their
+		// numbers (0x005d8f80).
+		reorder_continents_slot = 0x020,
 		// () -> bool, in al: the map is shown zoomed out [guess], which
 		// halves a tile's size on the screen.
 		zoomed_slot = 0x028,
@@ -426,6 +430,8 @@ struct Map : View<Map, MapLayout> {
 		fix_terrain_slot = 0x080,
 		// (index) -> &continents[index], unchecked (map::continent_at).
 		continent_slot = 0x084,
+		// () -> the count of the landmasses (0x005dc360).
+		continent_count_slot = 0x088,
 		// (tag, index, void** out): the game's scenario's record accessor,
 		// whatever map it is called on; for an index of -1, the section's
 		// count, out left alone.
@@ -511,6 +517,12 @@ int32_t count_units_at(rc::Cpu& c, int32_t x, int32_t y, uint32_t filter, int32_
 // `player` (0 to 31) has the tile's bit of radar_cover.
 int32_t building_defence_bonus_at(rc::Cpu& c, int32_t x, int32_t y, int32_t player);
 
+// The landmasses put in order (civ3/game/map_continents.cpp): the map's
+// slot finish_sorted_continents_slot, which copies the list's landmasses into
+// the map's records and empties the list, then the base map's, which sorts
+// their numbers (map_compare_continents' order) and renumbers the tiles.
+void finish_sorted_continents(rc::Cpu& c, Map map);
+void sort_continents(rc::Cpu& c, Map map);
 } // namespace map
 
 } // namespace civ3
@@ -521,6 +533,8 @@ CIV3_NATIVE(thiscall, civ3::map::tile_unchecked, map_tile_unchecked);
 CIV3_NATIVE(thiscall, civ3::map::tile_xy, map_tile_xy);
 CIV3_NATIVE(thiscall, civ3::map::continent_at, map_continent);
 CIV3_NATIVE(thiscall, civ3::map::wrap_x, map_wrap_x);
+CIV3_NATIVE(thiscall, civ3::map::finish_sorted_continents, map_finish_sorted_continents);
+CIV3_NATIVE(thiscall, civ3::map::sort_continents, map_sort_continents);
 CIV3_NATIVE(thiscall, civ3::map::wrap_y, map_wrap_y);
 CIV3_NATIVE(thiscall, civ3::map::in_bounds, map_in_bounds);
 CIV3_NATIVE(cdecl, civ3::map::neighbor_offset, neighbor_offset);

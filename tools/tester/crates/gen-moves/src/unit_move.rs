@@ -388,12 +388,31 @@ const QUEUE_SIZE: usize = 4 * 0x2000;
 // The tests of a unit's escorters (unit_escorters.cpp), whose unit's vector a save can give another size.
 const ESCORT_TESTS: [&str; 4] = ["unit_has_escorters", "unit_add_escorter", "unit_set_escortee", "unit_release_escorters"];
 
+// The path finder's searches as its callers make them (kinds, range, relations, overlays, known only): the
+// retreat's (combat_units.cpp), the airdrop's, the airlift's, the precision strike's and the rebase's
+// (unit_commands.cpp's search), and the bombard's of a cruise missile and of the rest (unit_strikes.cpp's
+// check_bombard_target).
+const SEARCHES: [(i64, i64, i64, i64, i64); 7] = [
+    (0x101, 1, 2, 0, 0),
+    (1, 0, 0xFFFE, 0, 0),
+    (0x1002, 0, 1, 0, 0),
+    (2, 0, 0xFFFE, 0, 0),
+    (0x403, 0, 1, 0, 0),
+    (0x2007, 0, 0xFFFE, 0xF000001F, 1),
+    (0x2207, 0, 0xFFFE, 0xF000001F, 1),
+];
+// The path finder's fields (path_finder.h) and the airlift's improvement flag (an airport's), which its search
+// sets before it (0x005c3439's caller).
+const FINDER_FIELDS: [i64; 7] = [0x04, 0x08, 0x0C, 0x10, 0x14, 0x20, 0x24];
+const FINDER_ABILITY: i64 = 0x18;
+const AIRPORT: i64 = 0x40000;
+
 // The kinds that make the world, which a world's first argument is.
 const FIRST: &[&str] = &[
     "move-unit", "move-game", "move-unit-item", "strike-unit", "attack-unit", "air-defence-unit", "move-owner", "move-map", "move-tile",
     "move-city", "production-city", "move-colony", "move-airbase", "move-radar-tower", "move-outpost", "found-unit", "found-owner",
     "found-city", "found-tile", "found-game", "found-map", "capture-owner", "capture-loser", "capture-city", "capture-citizen",
-    "flip-city", "leader-unit",
+    "flip-city", "leader-unit", "finder",
 ];
 
 /// GUESTS' move-unit: the commands' and what the moves add, the player's slots that answer and the
@@ -442,6 +461,22 @@ struct Capture {
 }
 struct CancelGroup;
 struct VictimPlayer(i64);
+/// A teleport's destination and its telepad (0 for a city's).
+#[derive(Clone, Copy)]
+struct Teleport(i64, i64, i64);
+/// A path finder's search, as a caller sets it up (SEARCHES), at a place.
+#[derive(Clone, Copy)]
+struct Search {
+    kinds: i64,
+    range: i64,
+    relations: i64,
+    overlays: i64,
+    known: i64,
+    x: i64,
+    y: i64,
+    player: i64,
+    unit: i64,
+}
 struct AiProfile(i64);
 struct AiStack(Vec<i64>);
 struct AiHome(i64);
@@ -3504,6 +3539,10 @@ pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
             obj.put(0x20, &(total as u32).to_le_bytes());
             return place_sparse(cx, &obj);
         }
+        "finder" => {
+            make_world(cx, edge.map(|e| e % 4))?;
+            return finder(cx, edge);
+        }
         // A move's world with a battle's (unit_queries' battle-unit).
         "attack-unit" => return make_world(cx, edge),
         "strike-unit" => {
@@ -3676,6 +3715,31 @@ pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
             Ok(to.1 & M32)
         }
         "stealth-player" => stealth_player(cx, &q, &m, edge),
+        "finder-kinds" | "finder-x" | "finder-y" | "finder-player" | "finder-unit" | "finder-range" | "finder-relations"
+        | "finder-overlays" | "finder-known" => {
+            let s = *cx.ctx.get::<Search>().unwrap_or_else(|| panic!("a {base} needs a finder before it"));
+            Ok(match base {
+                "finder-kinds" => s.kinds,
+                "finder-x" => s.x,
+                "finder-y" => s.y,
+                "finder-player" => s.player,
+                "finder-unit" => s.unit,
+                "finder-range" => s.range,
+                "finder-relations" => s.relations,
+                "finder-overlays" => s.overlays,
+                _ => s.known,
+            } & M32)
+        }
+        "teleport-x" => teleport_to(cx, &q, edge),
+        "teleport-y" | "teleport-pad" => {
+            let t = *cx.ctx.get::<Teleport>().unwrap_or_else(|| panic!("a {base} needs a teleport-x before it"));
+            Ok(if base == "teleport-y" { t.1 } else { t.2 } & M32)
+        }
+        "finder-reach" => {
+            // An interceptor's reach (unit_try_flying_over_tile): half its type's operational range, at least 1, or 0
+            // for none.
+            Ok(cx.rng.choice(&[0, 1, 1, 2, 3, 4, 6]))
+        }
         "attack-x" | "attack-y" | "attack-toward" => {
             // (A stealth attack's player picked the tile first.)
             if base == "attack-x" && cx.ctx.get::<AttackTo>().is_none() {
@@ -3839,6 +3903,92 @@ fn move_x(cx: &mut Cx, q: &Query, m: &WorldMap, edge: Option<usize>) -> R<i64> {
 
 /// Captures follow an attack on civilians, artillery or flags. Random military defenders otherwise reject the capture before
 /// any of those paths can run.
+/// The path finder as one of its callers sets it up (SEARCHES), whose searches (path_finder_find_unit, _city and _tile)
+/// it calls by its kinds: for one search's own test, one of the searches of that kind. The place is mostly a tile around
+/// the unit with units on it, else a neighbour or the unit's own; the player the unit's owner, the unit its own. The
+/// fields are those path_finder_find writes, the ability the initializer's 0 (path_finder_initialize, nothing else
+/// writes it) and the improvement flag an airport's where the airlift asks, else as an airlift's search left it or the
+/// initializer's 0.
+fn finder(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    let q = query(cx.ctx);
+    let m = world_map(cx.ctx);
+    let wanted = match cx.ctx.function.as_str() {
+        "path_finder_find_unit" => 1,
+        "path_finder_find_city" => 2,
+        "path_finder_find_tile" => 4,
+        _ => 0,
+    };
+    let fits: Vec<usize> = (0..SEARCHES.len()).filter(|i| wanted == 0 || SEARCHES[*i].0 & wanted != 0).collect();
+    let i = match edge {
+        Some(e) => fits[e % fits.len()],
+        None => cx.rng.choice(&fits),
+    };
+    let (kinds, range, relations, overlays, known) = SEARCHES[i];
+    let here = if on_map(&m, q.x, q.y) { (q.x, q.y) } else { (0, 0) };
+    let around: Vec<(i64, i64)> = q.near_units.iter().map(|n| (n.1, n.2)).filter(|(x, y)| on_map(&m, *x, *y)).collect();
+    let near: Vec<(i64, i64)> = neighbours(q.x, q.y).into_iter().filter(|(x, y)| on_map(&m, *x, *y)).collect();
+    let (x, y) = if !around.is_empty() && cx.rng.random() < 0.6 {
+        cx.rng.choice(&around)
+    } else if !near.is_empty() && cx.rng.random() < 0.7 {
+        cx.rng.choice(&near)
+    } else {
+        here
+    };
+    let s = Search { kinds, range, relations, overlays, known, x, y, player: q.owner, unit: id_of(&q, q.unit) };
+    cx.ctx.set(s);
+    let at = cx.places["path_finder"];
+    for (field, v) in FINDER_FIELDS.iter().zip([s.unit, s.range, s.x, s.y, s.player, s.kinds, s.relations]) {
+        cx.st.write32(at + field, v & M32);
+    }
+    cx.st.write32(at + FINDER_ABILITY, 0);
+    let flags = if kinds == 0x1002 { AIRPORT } else { cx.rng.choice(&[0, AIRPORT]) };
+    cx.st.write32(cx.places["path_finder_building_flags"], flags);
+    Ok(at)
+}
+
+/// A teleport's destination as unit_teleport_by passes it (after unit_find_telepad's or a city's): mostly a telepad
+/// unit's place, of a telepad that may carry the unit (unit_can_carry_by_telepad: the telepad action of its type, the
+/// teleport action of the unit's type listing the telepad's type, more than a hit point left, within its range), else a
+/// city's of the world that its teleport asks (unit_commands::city_telepads), or any place for the checks' failures.
+fn teleport_to(cx: &mut Cx, q: &Query, edge: Option<usize>) -> R<i64> {
+    let e = edge.unwrap_or_else(|| pick(cx.rng, &[6.0, 3.0, 1.0]));
+    let r = unit_rules(cx.ctx);
+    let m = world_map(cx.ctx);
+    let others = others_of(q);
+    // The cities' teleports this turn, which a teleport by a city counts (0x004c0ff0) and the upkeep clears
+    // (0x004be999), and which a new city's set-up starts at 0; the world's city's now and then 1 (city_telepads).
+    for city in city_query(cx.ctx).cities {
+        cx.st.write32(city + cq::CITY_TELEPORTS, 0);
+    }
+    let t = if e == 0 && !others.is_empty() {
+        let pad = cx.rng.choice(&others);
+        let pad_type = r.types + uq::TYPE_SIZE * read32(cx.st, pad + uq::UNIT_TYPE);
+        let own = r.types + uq::TYPE_SIZE * q.unit_type;
+        let v = read32(cx.st, pad_type + unit_commands::TYPE_ACTIONS + 4) | 0x4000;
+        cx.st.write32(pad_type + unit_commands::TYPE_ACTIONS + 4, v);
+        let v = read32(cx.st, own + unit_commands::TYPE_ACTIONS + 4) | 0x8000;
+        cx.st.write32(own + unit_commands::TYPE_ACTIONS + 4, v);
+        let pad_kind = read32(cx.st, pad + uq::UNIT_TYPE);
+        unit_commands::int_list(cx, own + unit_commands::TYPE_TELEPADS, &[pad_kind], unit_commands::TELEPADS)?;
+        cx.st.write32(pad + uq::UNIT_DAMAGE, 0);
+        let (px, py) = read_place(cx.st, pad + uq::UNIT_X);
+        let range = ((px - q.x).abs() + (py - q.y).abs()).max(1) + cx.rng.choice(&[0, 0, 2]);
+        cx.st.write32(pad_type + unit_commands::TYPE_TELEPAD_RANGE, range);
+        ranges::reached(cx.st, Where::Address(pad_type + unit_commands::TYPE_TELEPAD_RANGE), unit_commands::TELEPADS, 4);
+        Teleport(px, py, pad)
+    } else if e <= 1 {
+        let city = cx.ctx.get::<unit_commands::Command>().expect("a command's world").city;
+        unit_commands::city_telepads(cx, city)?;
+        let cq_ = city_query(cx.ctx);
+        Teleport(cq_.x, cq_.y, 0)
+    } else {
+        let x = cx.rng.randrange_to(m.width);
+        Teleport(x, cx.rng.randrange_to(m.height), 0)
+    };
+    cx.ctx.set(t);
+    Ok(t.0 & M32)
+}
+
 /// The player whose units on the tile a stealth attack chooses among (unit_choose_stealth_target): mostly the owner
 /// of a unit on a neighbour the attack's tile is (the attack-x after it), mostly a defended one, as the attack's
 /// caller passes it (unit_attack, 0x005b63a8), else another; and the unit's type mostly with the stealth attack and
@@ -3973,6 +4123,20 @@ pub fn module() -> Module {
             KindDecl::new("attack-toward", 1),
             KindDecl::new("stealth-player", 2),
             KindDecl::new("culture-record", 1),
+            world("finder", 7),
+            KindDecl::new("finder-kinds", 1),
+            KindDecl::new("finder-x", 1),
+            KindDecl::new("finder-y", 1),
+            KindDecl::new("finder-player", 1),
+            KindDecl::new("finder-unit", 1),
+            KindDecl::new("finder-range", 1),
+            KindDecl::new("finder-relations", 1),
+            KindDecl::new("finder-overlays", 1),
+            KindDecl::new("finder-known", 1),
+            KindDecl::new("finder-reach", 1),
+            KindDecl::new("teleport-x", 3),
+            KindDecl::new("teleport-y", 1),
+            KindDecl::new("teleport-pad", 1),
             KindDecl::new("move-x", 5),
             KindDecl::new("move-y", 1),
             KindDecl::new("move-escort-walk", 3),

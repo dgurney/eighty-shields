@@ -231,6 +231,46 @@ fn terrain_map(rng: &mut Random, lay: &mut Layout, st: &mut State, guests: &Gues
     Ok((a, TerrainMap { width, height, places, land, count, place: None }))
 }
 
+/// The map's landmasses as the CONT section's reader or the landmass search leaves them before the finish
+/// (map_finish_sorted_continents): the records an array of operator new[] (its count before them), whose first
+/// record's vtable deletes the array (its slot 0, a callback), and the list's slots, of the records' count or more,
+/// holding landmasses (their list items) and now and then a free slot; its last slot in use, none free.
+fn landmass_list(cx: &mut Cx, map: i64) -> Result<(), GenError> {
+    let rd = |st: &mut State, at: i64| st.read_word32(at).expect("the map world's word");
+    let entry = cx.guests["thiscall1"].entry();
+    let vtable = place_bytes(cx.rng, cx.lay, cx.st, &dwords(&[entry]))?;
+    let old = rd(cx.st, map + MAP_CONTINENTS as i64);
+    let n = rd(cx.st, map + MAP_HIGH as i64) + 1;
+    let mut array = Sparse::new(4 + CONTINENT_SIZE * n as usize);
+    array.put_u32(0, n);
+    for k in 0..n as usize {
+        array.put_u32(4 + CONTINENT_SIZE * k, vtable);
+        let at = old + (CONTINENT_SIZE * k) as i64;
+        array.put_u32(4 + CONTINENT_SIZE * k + CONTINENT_IS_LAND, rd(cx.st, at + CONTINENT_IS_LAND as i64));
+        array.put_u32(4 + CONTINENT_SIZE * k + CONTINENT_TILES, rd(cx.st, at + CONTINENT_TILES as i64));
+    }
+    let records = place(cx.rng, cx.lay, cx.st, &array)? + 4;
+    cx.st.write32(map + MAP_CONTINENTS as i64, records);
+    let capacity = n + cx.rng.choice(&[0, 0, 1, 3]);
+    let mut slots = Vec::with_capacity(2 * capacity as usize);
+    for k in 0..capacity {
+        let item = if k < n && cx.rng.random() < 0.9 {
+            let mut cont = Sparse::new(CONTINENT_SIZE);
+            cont.put_u32(CONTINENT_IS_LAND, (k > 0) as i64);
+            cont.put_u32(CONTINENT_TILES, cx.rng.randrange(1, 60));
+            place(cx.rng, cx.lay, cx.st, &cont)? + 0x1C
+        } else {
+            0
+        };
+        slots.extend([if item != 0 { -1 } else { cx.rng.randrange(-1, capacity) } & M32, item]);
+    }
+    let at = place_bytes(cx.rng, cx.lay, cx.st, &dwords(&slots))?;
+    cx.st.write32(map + 0x21C, at);
+    cx.st.write32(map + 0x220, M32);
+    cx.st.write32(map + 0x22C, capacity);
+    Ok(())
+}
+
 /// terrain-x or terrain-y: of one place, the x's (picked with it).
 fn coordinate(rng: &mut Random, m: &mut TerrainMap, base: &str, edge: Option<usize>) -> i64 {
     let is_x = base == "terrain-x";
@@ -257,6 +297,21 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
     let base = k.base;
     if base == "terrain-map" {
         let (a, m) = terrain_map(cx.rng, cx.lay, cx.st, cx.guests, edge)?;
+        if cx.ctx.function == "map_finish_sorted_continents" {
+            landmass_list(cx, a)?;
+        }
+        // The sort of the landmasses reorders the map's records (its slot 0x20, 0x005d8f80) and sets each tile's
+        // landmass (the tile's slot 0xe8): callbacks of their arguments.
+        if cx.ctx.function == "map_sort_continents" || cx.ctx.function == "map_finish_sorted_continents" {
+            let entry = cx.guests["thiscall1"].entry();
+            let rd = |st: &mut State, at: i64| st.read_word32(at).expect("the map world's word");
+            let map_vtable = rd(cx.st, a);
+            cx.st.write32(map_vtable + 0x20, entry);
+            let tiles = rd(cx.st, a + MAP_TILES as i64);
+            let first = rd(cx.st, tiles);
+            let tile_vtable = rd(cx.st, first);
+            cx.st.write32(tile_vtable + 0xE8, entry);
+        }
         // The steps' blocks of operator new are unchecked: the game would crash where one
         // failed.
         cx.ctx.allocations_hold = true;

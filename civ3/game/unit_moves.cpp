@@ -335,6 +335,63 @@ int32_t can_move_to_adjacent_tile(rc::Cpu& c, Unit u, int32_t direction, bool am
 	return peaceful(first) ? 9 : 0;
 }
 
+// The frame: what unit_holders_at finds of (x, y), 0x14 below the entry
+// esp, and the walk of its units' next slot in y's argument slot.
+int32_t can_teleport_to(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
+	constexpr uint32_t depth = 0x24;
+	const uint32_t found = c.esp - 0x14, y_slot = c.esp + 8;
+	const Map map = the_map(c);
+	const int32_t owner = u.owner();
+	if (direct_at<holders_at>(c, depth, u, gaddr<TileHolders>(found), x, y) == 1) return 0x10;
+	const TileHolders h(c, found);
+	const bool water = is_water(c, depth, tile_there(c, depth, map, u.x(), u.y()));
+	if (inlined_moves_left(c, depth, u, u.moves_used()) == 0) return 2;
+	const auto has = [&](uint32_t ability) { return ability_of(c, depth, u, ability); };
+	const auto attack = [&] { return attack_of(c, depth, u); };
+	const bool attacked = (u.status() & has_attacked) != 0;
+	const bool land = type_of(c, u.type()).unit_class() == UnitType::land;
+	if (h.owner() != -1 && h.owner() != owner) {
+		if (attack() == 0) return 3;
+		if (!land) return 4;
+		if (water) {
+			if (!has(amphibious) || attack() <= 0) return 5;
+			if (attacked && !has(blitz)) return 5;
+		}
+		if (attacked && !has(blitz)) return 8;
+	}
+	if (h.occupier() != -1 && h.occupier() != owner) {
+		if (attack() == 0) return 7;
+		bool walk = false, landing = false;
+		if (land && water) {
+			if (has(amphibious) && attack() > 0) {
+				if (!attacked) landing = true;
+				else if (!has(blitz)) walk = true;
+			} else {
+				walk = true;
+			}
+		}
+		if (walk && direct_at<map::in_bounds>(c, depth, map, h.x(), h.y())) {
+			const IdList units = the_unit_list(c);
+			const Stack s{c, y_slot};
+			for (int32_t slot = s.first(direct_at<map::tile_at>(c, depth, h.x(), h.y()), depth); slot != -1; slot = s.after()) {
+				const Unit v(c, direct_at<id_list::object>(c, depth, units, slot));
+				if (v && v.owner() != owner && defence_of(c, depth, v) > 0) return 6;
+			}
+		}
+		if (!landing && attacked && !type_or_army_has(c, depth, u, army_type_of(c, depth, u), blitz)) return 8;
+	}
+	switch (direct_at<can_pass_between>(c, depth, u, u.x(), u.y(), h.x(), h.y(), true)) {
+	case 1: return 0x0c;
+	case 2: return 0x0d;
+	case 3: return 0x0f;
+	case 4: return 0x11;
+	default: break;
+	}
+	if (type_or_army_has(c, depth, u, army_type_of(c, depth, u), hidden_nationality)) return 0;
+	const int32_t first = h.holder();
+	return first > 0 && first != owner && !at_war(c, owner, first) ? 9 : 0;
+}
+
 // The walk of an army's units keeps its next slot in the passenger's
 // argument slot.
 bool can_load(rc::Cpu& c, Unit t, Unit p) {
@@ -474,6 +531,7 @@ bool can_disembark_anything(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 
 CIV3_ADAPTER(unit_can_pass_between, civ3::units::can_pass_between);
 CIV3_ADAPTER(unit_can_move_to_adjacent_tile, civ3::units::can_move_to_adjacent_tile);
+CIV3_ADAPTER(unit_can_teleport_to, civ3::units::can_teleport_to);
 CIV3_ADAPTER(unit_capacity, civ3::units::capacity);
 CIV3_ADAPTER(unit_carried_count, civ3::units::carried_count);
 CIV3_ADAPTER(unit_holders_at, civ3::units::holders_at);

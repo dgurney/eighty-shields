@@ -15,7 +15,7 @@ CIV3_HAND_WRITTEN(is_multiplayer_host);
 CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_HAND_WRITTEN(player_sees_tile);
 CIV3_HAND_WRITTEN(player_declare_war);
-CIV3_RECOMPILED(path_finder_find);
+CIV3_HAND_WRITTEN(path_finder_find);
 CIV3_RECOMPILED(path_finder_tile_defended);
 CIV3_RECOMPILED(main_screen_redraw_explored_tile);
 CIV3_RECOMPILED(main_screen_show_tile);

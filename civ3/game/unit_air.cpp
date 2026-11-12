@@ -48,7 +48,7 @@ CIV3_HAND_WRITTEN(player_civ_adjective);
 CIV3_RECOMPILED(text_param_string);
 CIV3_HAND_WRITTEN(city_air_defence);
 CIV3_HAND_WRITTEN(city_has_improvements);
-CIV3_RECOMPILED(path_finder_in_range);
+CIV3_HAND_WRITTEN(path_finder_in_range);
 CIV3_RECOMPILED(unit_animate_interception);
 CIV3_RECOMPILED(unit_animate_strike);
 CIV3_RECOMPILED(unit_animate_air_drop);

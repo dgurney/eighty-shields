@@ -4286,3 +4286,35 @@ why = "a tile of the city's 21: the AI's from its walk below 21 (0x004357d0 to 0
 lo = -2147483648
 hi = 2147483647
 why = "a BLDG flag word: the callers' constants (0x2 to 0x2000000) and the path finder's field at +0x1c (sub_0052c070, 0x0052c207 to 0x0052c217), which nothing bounds"
+
+# The path finder (civ3/game/path_finder.cpp) and the escorts' step
+# (civ3/game/unit_move.cpp).
+["kind:finder-x"]
+lo = 0
+hi = 361
+why = "a tile's coordinate on the map, the place its callers search around (a unit's, a bombard's or strike's target, unit_check_bombard_target and unit_commands.cpp's search, the retreat's neighbour in combat_units.cpp): the new game's setup makes a map 16..362 tiles across (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its size less one"
+
+["kind:finder-y"]
+lo = 0
+hi = 361
+why = "a tile's coordinate on the map, the place its callers search around (a unit's, a bombard's or strike's target, unit_check_bombard_target and unit_commands.cpp's search, the retreat's neighbour in combat_units.cpp): the new game's setup makes a map 16..362 tiles across (game_set_up, 0x0054e140, clamp_int), and the map's lookups take 0 to its size less one"
+
+["kind:finder-unit"]
+lo = 0
+hi = 2147483647
+why = "the searching unit's id, its slot in the unit list (id_list.h), the first unit's 0: each caller passes its unit's own id (unit_check_bombard_target, unit_commands.cpp's search, the retreat in combat_units.cpp)"
+
+["kind:finder-player"]
+lo = 0
+hi = 31
+why = "the searching unit's owner, which each caller passes (unit_check_bombard_target, unit_commands.cpp's search, the retreat in combat_units.cpp): any of the 32 players, the barbarians' (0) among them, whose units retreat from a battle as any player's (unit_retreat, civ3/game/combat_units.cpp)"
+
+["kind:finder-reach"]
+lo = 0
+hi = 181
+why = "an interceptor's reach (unit_try_flying_over_tile, civ3/game/unit_air.cpp): half its type's operational range, at least 1, or 0 for none; unit_type_reset clamps the range to 0..362 (civ3/game/biq/unit_type.cpp)"
+
+["unit_escorted_step:s1"]
+lo = 0
+hi = 1
+why = "the step's fast flag, a bool: the go-to's step passes 0 (civ3/game/unit_orders.cpp), the AI's moves 1 (civ3/game/ai_units.cpp's moves along a path and the escort's, civ3/game/ai_fleet.cpp's)"

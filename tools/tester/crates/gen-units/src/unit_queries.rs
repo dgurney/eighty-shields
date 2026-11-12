@@ -293,9 +293,9 @@ pub const CIV_GUEST: &[(&str, Option<i64>)] = &[("thiscall1", None)];
 // The kinds that make a world, before those that take from it.
 const FIRST: &[&str] = &["query-unit", "query-bombarder", "battle-unit", "query-unit-type", "query-game-setup", "query-at-x"];
 // The kinds of unit_move whose worlds are a move's.
-pub const MOVE_WORLDS: [&str; 27] = [
+pub const MOVE_WORLDS: [&str; 28] = [
     "move-game", "move-unit", "move-unit-item", "strike-unit", "attack-unit", "air-defence-unit", "move-owner", "move-map",
-    "move-tile", "move-city", "move-colony", "move-airbase", "move-radar-tower", "move-outpost", "found-unit", "found-owner",
+    "move-tile", "move-city", "finder", "move-colony", "move-airbase", "move-radar-tower", "move-outpost", "found-unit", "found-owner",
     "found-city", "found-tile", "found-game", "found-map", "capture-owner", "capture-loser", "capture-city", "capture-citizen",
     "flip-city", "leader-unit", "production-city",
 ];

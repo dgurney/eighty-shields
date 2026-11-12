@@ -35,6 +35,8 @@
 #include "civ3/ui/game_popup.h"
 
 CIV3_RECOMPILED(unit_escorters_next);
+CIV3_RECOMPILED(unit_next_escorter);
+CIV3_RECOMPILED(unit_holders_toward);
 CIV3_HAND_WRITTEN(unit_leave_group);
 CIV3_RECOMPILED(unit_send_animation);
 CIV3_RECOMPILED(unit_choose_stealth_target);
@@ -149,6 +151,8 @@ constexpr int32_t sight_tiles = 0x31;
 // The keys that swap the preference of following a unit's move: caps lock
 // on, shift down (Win32's VK_CAPITAL, VK_SHIFT).
 constexpr uint32_t vk_capital = 0x14, vk_shift = 0x10;
+// The status bit of a unit that has attacked this turn.
+constexpr uint32_t has_attacked = 4;
 // The city's virtual method that its moves ask after its tiles change
 // [what: not known].
 constexpr uint32_t city_method_38 = 0x38;
@@ -979,6 +983,212 @@ int32_t step(rc::Cpu& c, Unit u, int32_t direction, bool fast, uint32_t unused, 
 	return moved ? 0 : 1;
 }
 
+
+} // namespace civ3::units
+
+namespace {
+
+// The hit points left, from 0 to 9999, by which an escorter's attack is
+// weighed.
+int32_t hp_left(Cpu& c, uint32_t depth, const Unit& u) {
+	const int32_t left = minus(civ3::direct_at<civ3::units::max_hit_points>(c, depth, u), u.damage());
+	return left < 0 ? 0 : left > most_points ? most_points : left;
+}
+// Whether an escorter on the unit's tile goes first: its attack by its hit
+// points above the unit's, with moves left (more than none, or more than
+// 9999 unclamped).
+bool goes_first(Cpu& c, uint32_t depth, const Unit& v, const Unit& u) {
+	if (v.x() != u.x() || v.y() != u.y()) return false;
+	const int32_t mine = hp_left(c, depth, v), theirs = hp_left(c, depth, u);
+	const auto ours = static_cast<int32_t>(u32(civ3::direct_at<civ3::units::attack_strength>(c, depth, u)) * u32(theirs));
+	const auto its = static_cast<int32_t>(u32(civ3::direct_at<civ3::units::attack_strength>(c, depth, v)) * u32(mine));
+	if (its <= ours) return false;
+	const int32_t left = minus(civ3::direct_at<civ3::units::max_move_points>(c, depth, v), v.moves_used());
+	return left >= 0 && (left > most_points || left > 0);
+}
+
+} // namespace
+
+namespace civ3::units {
+
+// The frame: what unit_holders_at finds of the tile, 0x14 below the entry
+// esp, and the escorters' walk's cursor 0x18.
+int32_t escorted_step(rc::Cpu& c, Unit u, int32_t direction, bool fast) {
+	constexpr uint32_t depth = 0x2c;
+	const uint32_t cursor = c.esp - 0x18, found = c.esp - 0x14;
+	if (fast && !the_game(c).ai_patrol()) return 0;
+	if (!multiplayer(c, depth) && u.owner() == screen_player(c)) {
+		const int32_t r = direct_at<can_move_to_adjacent_tile>(c, depth, u, direction, false);
+		if (r == 9) {
+			method_at(c, depth, civ3_unit_holders_toward, u.addr, {u32(direction), found});
+			if (!direct_at<confirm_war>(c, depth, u, TileHolders(c, found).holder(), true)) return 1;
+		} else if (r != 0) {
+			return 1;
+		}
+	}
+	if (!u.group_move()) {
+		const IdList units = the_unit_list(c);
+		for (auto id = static_cast<int32_t>(method_at(c, depth, civ3_unit_next_escorter, u.addr, {cursor, 1})); id != -1;
+		     id = static_cast<int32_t>(method_at(c, depth, civ3_unit_next_escorter, u.addr, {cursor, 0}))) {
+			const Unit v = find_unit(units, id);
+			if (!v || !goes_first(c, depth, v, u)) continue;
+			if (direct_at<step>(c, depth, v, direction, fast, 0, false) != 0) return 1;
+			return direct_at<step>(c, depth, u, direction, fast, 0, false);
+		}
+	}
+	return direct_at<step>(c, depth, u, direction, fast, 0, false);
+}
+
+// The frame: what unit_holders_at finds of (x, y), 0x14 below the entry
+// esp, and the escorters' walk's cursor 0x18. The city's teleport is asked
+// of the unit, not of the escorter.
+int32_t escorted_teleport(rc::Cpu& c, Unit u, int32_t x, int32_t y, Unit telepad) {
+	constexpr uint32_t depth = 0x30;
+	const uint32_t cursor = c.esp - 0x18, found = c.esp - 0x14;
+	const City city = direct_at<map::city_at>(c, depth, x, y);
+	if (!multiplayer(c, depth) && u.owner() == screen_player(c)) {
+		const int32_t r = direct_at<can_teleport_to>(c, depth, u, x, y);
+		if (r == 9) {
+			direct_at<holders_at>(c, depth, u, gaddr<TileHolders>(found), x, y);
+			if (!direct_at<confirm_war>(c, depth, u, TileHolders(c, found).holder(), true)) return 1;
+		} else if (r != 0) {
+			return 1;
+		}
+	}
+	if (!u.group_move()) {
+		const IdList units = the_unit_list(c);
+		for (auto id = static_cast<int32_t>(method_at(c, depth, civ3_unit_next_escorter, u.addr, {cursor, 1})); id != -1;
+		     id = static_cast<int32_t>(method_at(c, depth, civ3_unit_next_escorter, u.addr, {cursor, 0}))) {
+			const Unit v = find_unit(units, id);
+			if (!v || !goes_first(c, depth, v, u)) continue;
+			if (!(city && direct_at<cities::can_teleport>(c, depth, city, u)) &&
+			    !(telepad && direct_at<can_carry_by_telepad>(c, depth, telepad, v)))
+				continue;
+			if (direct_at<teleport>(c, depth, v, x, y, telepad) != 0) return 1;
+			return direct_at<teleport>(c, depth, u, x, y, telepad);
+		}
+	}
+	return direct_at<teleport>(c, depth, u, x, y, telepad);
+}
+
+// As the step's, where the teleport's differ: none onto water, no attack
+// (onto another's units it counts as having attacked), the zone of control
+// only from land, all its moves spent, the screen's start of a battle
+// without a move's animation, and its turn done after. The calls are
+// 0x30 deep, 0x34 from the war's declaration to the city's look-up.
+int32_t teleport(rc::Cpu& c, Unit u, int32_t x, int32_t y, Unit telepad) {
+	constexpr uint32_t depth = 0x30, inner = 0x34;
+	if (multiplayer(c, depth) && u.unknown_22c() != 0) return 10;
+	if (type_or_army_has(c, depth, u, immobile)) return 1;
+	bool moved = false;
+	const int32_t from_x = u.x(), from_y = u.y();
+	const City to_city = direct_at<map::city_at>(c, depth, x, y);
+	if (!in_bounds(c, depth, x, y)) return 1;
+	if (telepad ? !direct_at<can_carry_by_telepad>(c, depth, telepad, u)
+	            : !to_city || !direct_at<cities::can_teleport>(c, depth, to_city, u))
+		return 1;
+	virtual_at(c, depth, tile_there(c, depth, x, y).addr, Tile::get_landmass);
+	const int32_t occupier = direct_at<map::occupier_at>(c, depth, x, y, u.owner(), false);
+	const int32_t holder = direct_at<map::holder_at>(c, depth, x, y, u.owner(), false);
+	const City city = direct_at<map::city_at>(c, depth, x, y);
+	const bool from_water = is_water(c, depth, tile_there(c, depth, from_x, from_y));
+	if (is_water(c, depth, tile_there(c, depth, x, y))) return 1;
+	const int32_t cls = type_of(c, u.type()).unit_class();
+	if (!city && cls == UnitType::sea)
+		return static_cast<int32_t>(method_at(c, depth, civ3_unit_disembark_passengers, u.addr, {u32(x), u32(y)}));
+	if (occupier != -1 && occupier != u.owner()) {
+		u.status() |= has_attacked;
+		multiplayer(c, inner);
+	} else if (holder != -1 && holder != u.owner()) {
+		const auto territory = static_cast<uint8_t>(virtual_at(c, inner, tile_there(c, inner, x, y).addr, Tile::get_territory));
+		method_at(c, inner, civ3_unit_may_declare_war, u.addr, {u32(holder), int32_t{territory} == holder});
+	}
+	if (!from_water) direct_at<fighter::apply_zone_of_control>(c, inner, the_fighter(c), u, from_x, from_y, x, y);
+	u.moves_used() = plus(u.moves_used(), direct_at<max_move_points>(c, inner, u));
+	moved = true;
+	if (from_water && type_of(c, u.type()).unit_class() == UnitType::land) u.moves_used() = direct_at<max_move_points>(c, inner, u);
+	// Whether the screen player watches it, by the game's preferences for
+	// its class: of its own units with no orders or not, of its enemies'
+	// and of the others'. The original asks the preferences once more, for
+	// the step's following of a unit, and drops the answer.
+	bool animate = false;
+	if (direct_at<is_visible_to>(c, inner, u, screen_player(c), 1)) {
+		const int32_t screen = screen_player(c);
+		const Game game = the_game(c);
+		if (multiplayer(c, inner)) game.debug_bits() = game.debug_bits() & ~network_cleared;
+		const bool watched = (game.debug_bits() & reveal_all) == reveal_all ||
+		                     direct_at<players::sees_tile>(c, inner, player_of(c, screen), u.x(), u.y()) ||
+		                     static_cast<uint8_t>(method_at(c, inner, civ3_unit_owner_on_military_map_of, u.addr, {u32(screen)})) ||
+		                     sees(c, inner, screen_player(c), x, y);
+		if (watched) {
+			const auto prefs = [&] {
+				return method_at(c, inner, civ3_game_preferences_for, globals::game, {u32(type_of(c, u.type()).unit_class())});
+			};
+			uint32_t bit;
+			if (u.owner() == screen_player(c))
+				bit = u.state() == no_orders ? 8 : 9;
+			else
+				bit = static_cast<uint8_t>(method_at(c, inner, civ3_player_is_enemy_unit, player_of(c, screen_player(c)).addr,
+				                                     {u.addr}))
+				          ? 0x18
+				          : 0x17;
+			animate = (prefs() >> bit & 1) != 0;
+			prefs();
+		}
+	}
+	import_at(c, inner, imports::GetKeyState, {vk_capital});
+	import_at(c, inner, imports::GetAsyncKeyState, {vk_shift});
+	if (u.group_move()) {
+		const uint32_t vector = u.escorters().addr + 0x24;
+		for (uint32_t k = 0; k < method_at(c, inner, civ3_int_vector_size, vector); ++k) {
+			if (u.escorters().first()[k] != -1) {
+				animate = false;
+				break;
+			}
+		}
+	}
+	if (animate) {
+		const Animation a = u.animation();
+		a.queued_kind() = kind_none;
+		a.unknown_186() = 1;
+		if (sees(c, inner, screen_player(c), x, y)) {
+			if (!sees(c, inner, screen_player(c), from_x, from_y)) u.unknown_24f() = 1;
+		} else if (sees(c, inner, screen_player(c), from_x, from_y)) {
+			u.unknown_250() = 1;
+		}
+		u.unknown_1dc() = 1;
+		method_at(c, inner, civ3_animator_start_battle, globals::animator);
+		u.unknown_1dc() = 0;
+		u.unknown_24f() = 0;
+		u.unknown_250() = 0;
+		a.unknown_186() = 0;
+		a.queued_kind() = kind_idle;
+	}
+	const City taken = direct_at<map::city_at>(c, inner, x, y);
+	if (taken && int32_t{taken.owner()} != u.owner() &&
+	    direct_at<players::capture_city>(c, depth, player_of(c, u.owner()), taken, u, true, false))
+		return 0;
+	method_at(c, depth, civ3_unit_move, u.addr, {u32(x), u32(y)});
+	if (animate && u.owner() == screen_player(c) && u.state() != go_to && human(c, u.owner()) && !u.automated()) {
+		if (!multiplayer(c, depth))
+			method_at(c, depth, civ3_main_screen_show_tile, globals::main_screen, {u32(u.x()), u32(u.y())});
+		Field<uint8_t>(c.mem, globals::animating) = 1;
+		method_at(c, depth, civ3_animator_run, globals::animator);
+		Field<uint8_t>(c.mem, globals::animating) = 0;
+	}
+	if (direct_at<can_perform_command>(c, depth, u, command_redraw) &&
+	    static_cast<uint8_t>(method_at(c, depth, civ3_main_screen_unit_on_screen, globals::main_screen, {u.addr, 0, 0})))
+		Field<uint8_t>(c.mem, globals::map_redraw) = 1;
+	method_at(c, depth, civ3_unit_set_state, u.addr, {u32(turn_done)});
+	if (telepad) {
+		const int32_t worn = plus(telepad.damage(), 1);
+		telepad.damage() = worn < 0 ? 0 : worn;
+	} else if (to_city) {
+		direct_at<cities::count_teleport>(c, depth, to_city, u.addr);
+	}
+	return moved ? 0 : 1;
+}
+
 } // namespace civ3::units
 
 CIV3_ADAPTER(unit_set_state, civ3::units::set_state);
@@ -989,3 +1199,6 @@ CIV3_ADAPTER(unit_update_sight, civ3::units::update_sight);
 CIV3_ADAPTER(unit_attack, civ3::units::attack);
 CIV3_ADAPTER(unit_move, civ3::units::move);
 CIV3_ADAPTER(unit_step, civ3::units::step);
+CIV3_ADAPTER(unit_escorted_step, civ3::units::escorted_step);
+CIV3_ADAPTER(unit_escorted_teleport, civ3::units::escorted_teleport);
+CIV3_ADAPTER(unit_teleport, civ3::units::teleport);

@@ -111,7 +111,7 @@ const COMMAND_EDGES: i64 = 6;
 // A city's order: its record and its kind (city.h).
 const CITY_ORDER: i64 = 0x4C;
 // Why a unit type has telepads and their range (`mark_reached`).
-const TELEPADS: &str = "a scenario's PRTO record's telepads, which its reader reads (unit_type_read, 0x005e54b0)";
+pub const TELEPADS: &str = "a scenario's PRTO record's telepads, which its reader reads (unit_type_read, 0x005e54b0)";
 // The tests of a city's teleports, which take a city of the command world (city_telepads).
 const TELEPORT_TESTS: [&str; 2] = ["city_can_teleport", "city_count_teleport"];
 const TELEPORTED: &str = "a city's teleport this turn, which 0x004c0ff0 counts and the upkeep clears (0x004be999)";
@@ -616,7 +616,7 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
 /// A teleport from a city (city_can_teleport): the unit's type lists some of the world's buildings as its
 /// telepads and has the teleport action, as a scenario's PRTO record gives them (unit_type_read), and the city
 /// may have teleported a unit this turn (0x004c0ff0 counts it, the upkeep clears it at 0x004be999).
-fn city_telepads(cx: &mut Cx, city: i64) -> Result<(), GenError> {
+pub fn city_telepads(cx: &mut Cx, city: i64) -> Result<(), GenError> {
     let q = cx.ctx.get::<Query>().expect("a command's world").clone();
     let r = *cx.ctx.get::<UnitRules>().expect("a command's world");
     let n = cx.ctx.get::<CityQuery>().expect("a command's world").n;
