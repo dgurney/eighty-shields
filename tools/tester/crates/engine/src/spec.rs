@@ -111,6 +111,10 @@ pub enum RangeBase {
     Object,
     /// The objects of the id list at `at`, `at_off` below the list-item bases its slots hold.
     Items,
+    /// The elements of the MSVC 6 vector at `at` (its first at 4, its last at 8), each `at_off` bytes.
+    Elements,
+    /// The same of the vector that register `at` points to.
+    RegElements,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -337,6 +341,12 @@ pub fn head_line(t: &mut Test, tag: &str, f: &[&str], line: &str) -> bool {
                     r.base = RangeBase::Object;
                     r.at = hx(&base[1..]) as u32;
                 }
+                Some(c @ (b'v' | b'w')) if base.contains(':') => {
+                    let (a, b) = base[1..].split_once(':').unwrap();
+                    r.base = if *c == b'v' { RangeBase::Elements } else { RangeBase::RegElements };
+                    r.at = hx(a) as u32;
+                    r.at_off = hx(b) as u32;
+                }
                 Some(b'l') if base.contains(':') => {
                     let (a, b) = base[1..].split_once(':').unwrap();
                     r.base = RangeBase::Items;
@@ -352,7 +362,7 @@ pub fn head_line(t: &mut Test, tag: &str, f: &[&str], line: &str) -> bool {
                 _ if base == "a" => {}
                 _ => die(format!("m line with an unknown base: {line}")),
             }
-            if matches!(r.base, RangeBase::Reg | RangeBase::RegPtr) && r.at >= 8 {
+            if matches!(r.base, RangeBase::Reg | RangeBase::RegPtr | RangeBase::RegElements) && r.at >= 8 {
                 die(format!("m line with no such register: {line}"));
             }
             r.offset = hx(word(1)) as u32;

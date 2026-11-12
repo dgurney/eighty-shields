@@ -10,7 +10,7 @@ use crate::cxx::{self, HandWritten, Job};
 use crate::work::{self, Results, Shared, TestSlot};
 use civ3_engine::results::Counts;
 use civ3_gen::build::{self, link_variants};
-use civ3_gen::harness::{self as h, Con, Snip, Snippet, StateGen, Test, CODE_BASE, DATA, EAX, EBX, OPT_COVER, OPT_FUNC, OPT_X87};
+use civ3_gen::harness::{self as h, Con, Snip, Snippet, StateGen, Test, CODE_BASE, DATA, EAX, EBX, ECX, OPT_COVER, OPT_FUNC, OPT_X87};
 use civ3_gen::gen_x87::M1;
 use civ3_gen::known::{self, Allow, Base, InitialBase, InitialBytes, Known, Ran, Range, Tol, FP_RANGE, MEM, STATUS};
 use civ3_gen::state::X87;
@@ -110,6 +110,25 @@ fn items_test(desc: &str, offset: i64) -> Test {
     let mut x = test(plain(&[&fst]), "x87", desc, state_gen(vec![world], Some(x87_fixed(1, &[0.1]))), OPT_X87, 4);
     x.places = Arc::new([("a_list".to_owned(), list)].into_iter().collect());
     x.known = Some(known_of(Allow { ranges: leak(vec![Range { base: Base::Items("a_list", 0x1C), offset, size: 4 }]), ..NO_ALLOW }));
+    x
+}
+
+/// fst m32 rounding down into an element of a vector (Base::Elements): the vector at M1 + 0x100,
+/// whose one element of 12 bytes is at M1, the vector a place's or ecx's.
+fn elements_test(desc: &str, offset: i64, by_register: bool) -> Test {
+    let vector = M1 + 0x100;
+    let world = h::con(move |_, st| {
+        st.write32(vector + 4, M1);
+        st.write32(vector + 8, M1 + 0xC);
+        if by_register {
+            st.regs[ECX] = vector;
+        }
+    });
+    let fst = format!("fst dword ptr [{}]", h::hb(M1));
+    let mut x = test(plain(&[&fst]), "x87", desc, state_gen(vec![world], Some(x87_fixed(1, &[0.1]))), OPT_X87, 4);
+    x.places = Arc::new([("a_vector".to_owned(), vector)].into_iter().collect());
+    let name = if by_register { "ecx" } else { "a_vector" };
+    x.known = Some(known_of(Allow { ranges: leak(vec![Range { base: Base::Elements(name, 0xC), offset, size: 4 }]), ..NO_ALLOW }));
     x
 }
 
@@ -250,6 +269,9 @@ fn known_cases() -> Vec<Case> {
         case(copied_test(&[fst], "fst m32 rounding down, in states that did not run the copy", Allow { ranges: absolute(M1, 4), when: ran(COPIED, true), ..NO_ALLOW }, Vec::new()), FAIL4, false),
         case(items_test("fst m32 rounding down into a listed object, its bytes allowed", 0), KNOWN4, false),
         case(items_test("fst m32 rounding down into a listed object, other bytes allowed", 4), FAIL4, false),
+        case(elements_test("fst m32 rounding down into a vector's element, its bytes allowed", 0, false), KNOWN4, false),
+        case(elements_test("fst m32 rounding down into a vector's element, other bytes allowed", 4, false), FAIL4, false),
+        case(elements_test("fst m32 rounding down into the element of ecx's vector, its bytes allowed", 0, true), KNOWN4, false),
         case(nan_test(&format!("fstp dword ptr [{}]", h::hb(M1 + 9)), "NaN stored with fstp m32 (unaligned)"), PASS4, false),
         case(nan_test(&format!("fstp qword ptr [{}]", h::hb(M1 + 9)), "NaN stored with fstp m64 (unaligned)"), PASS4, false),
         // A subnormal product (from a game block): the x87 rounds it to 53 bits and then,

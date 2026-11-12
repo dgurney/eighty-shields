@@ -199,12 +199,41 @@ pub fn list_objects(rd: impl Fn(u32) -> Option<u32>, list: u32, item_base: u32) 
         .collect()
 }
 
+/// The elements of the MSVC 6 vector at `vector` (its first at 4 and its last at 8), each `size`
+/// bytes, as `rd` reads the memory (None off it).
+pub fn vector_elements(rd: impl Fn(u32) -> Option<u32>, vector: u32, size: u32) -> Vec<u32> {
+    let (Some(first), Some(last)) = (rd(vector.wrapping_add(4)), rd(vector.wrapping_add(8))) else {
+        return Vec::new();
+    };
+    if size == 0 || first == 0 || last < first {
+        return Vec::new();
+    }
+    // A vector of the tests' worlds is far shorter; the bound keeps a wild one from running on.
+    let n = ((last - first) / size).min(0x10000);
+    (0..n).map(|k| first + k * size).collect()
+}
+
 /// The bytes of the word at w that the m lines allow to differ.
 fn range_bytes(a: &Allow, s: &State, lm: &Side, rm: &Side, w: u32) -> u32 {
     let mut bytes = 0u32;
     for r in &a.ranges {
         if r.base == RangeBase::Object {
             bytes |= object_bytes(r, lm, rm, w);
+            continue;
+        }
+        if matches!(r.base, RangeBase::Elements | RangeBase::RegElements) {
+            let readable = |a: u32| {
+                let page = |a: u32| rm.has_demand(a & !(PAGE - 1)) || rm.has_region(a & !(PAGE - 1));
+                (page(a) && page(a.wrapping_add(3))).then(|| rm.rd32(a))
+            };
+            let vector = if r.base == RangeBase::Elements { r.at } else { s.regs[r.at as usize] as u32 };
+            for object in vector_elements(readable, vector, r.at_off) {
+                for b in 0..4 {
+                    if w.wrapping_add(b).wrapping_sub(object.wrapping_add(r.offset)) < r.size {
+                        bytes |= 0xFF << (8 * b);
+                    }
+                }
+            }
             continue;
         }
         if r.base == RangeBase::Items {

@@ -582,8 +582,9 @@ takes no result from the queue, so that the calls after it get the same results.
 An entry may name the registers and the memory that may differ (`known::Range`: from
 0, from a register's value in the state, from a pointer that the reference's run left
 at an address or in a field of a register's object, in any object of a class, by its
-vtable, or in any object of a game global's id list as the reference's run left it,
-`Base::Items`), and may hold only in the states whose original run shows a game bug's
+vtable, in any object of a game global's id list as the reference's run left it,
+`Base::Items`, or in any element of an MSVC 6 vector, a global's or a register's object,
+`Base::Elements`), and may hold only in the states whose original run shows a game bug's
 precondition (`known::Ran`: the reference ran some of the original's addresses and
 none of others, or a block of its run started at one, which a jump to it gives and
 running on from the code before does not; the captive's way home,

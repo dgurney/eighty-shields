@@ -56,6 +56,10 @@ pub enum Base {
     /// Every object of a game global's id list (id_list.h) as the reference's run left it,
     /// from the list-item base its slots hold: (global, the base's offset in the objects).
     Items(&'static str, i64),
+    /// Every element of an MSVC 6 vector (its first at 4 and its last at 8) as the reference's
+    /// run left it, the vector a game global or a register's object: (global or register, the
+    /// element's size).
+    Elements(&'static str, i64),
 }
 
 pub struct Range {
@@ -235,7 +239,7 @@ pub fn spec_lines(a: &Allow, places: &HashMap<String, i64>, copies: &[Snip]) -> 
             "a known fill needs exact initial bytes or a global's range and a path, and only named register/range outputs"
         );
         assert!(
-            !a.ranges.iter().any(|r| matches!(r.base, Base::Vtable(_) | Base::Items(..))),
+            !a.ranges.iter().any(|r| matches!(r.base, Base::Vtable(_) | Base::Items(..) | Base::Elements(..))),
             "a known fill names exact output ranges, not every object of a class"
         );
         out.push("f".to_owned());
@@ -280,6 +284,11 @@ pub fn spec_lines(a: &Allow, places: &HashMap<String, i64>, copies: &[Snip]) -> 
             Base::Items(global, item_base) => match places.get(global) {
                 None => continue,
                 Some(at) => format!("l{}:{}", signed_hex(*at), signed_hex(item_base)),
+            },
+            Base::Elements(name, size) => match places.get(name) {
+                Some(at) => format!("v{}:{}", signed_hex(*at), signed_hex(size)),
+                None if REG_NAMES.contains(&name) => format!("w{:x}:{}", reg_index(name), signed_hex(size)),
+                None => continue,
             },
             Base::Reg(reg) => format!("r{:x}", reg_index(reg)),
         };
