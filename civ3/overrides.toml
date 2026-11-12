@@ -1489,6 +1489,14 @@ screen_player = { address = 0x009fd4bc }
 player_vtable = { address = 0x0066cb38 }
 player_base_vtable = { address = 0x0066cc30 }
 culture_vtable = { address = 0x0066cbe4 }
+# The vtables of the game's base class, of a player's table's base class
+# and of an espionage's base class, which their
+# destructors store (civ3/game/object_lifetimes.cpp); and the espionage's
+# FOURCC.
+game_base_vtable = { address = 0x0066cb04 }
+player_hash_base_vtable = { address = 0x0066cc14 }
+espionage_base_vtable = { address = 0x0066cbf8 }
+str_espn = { address = 0x0072ccdc, size = 5 }
 espionage_vtable_1 = { address = 0x0066dc54 }
 espionage_vtable_2 = { address = 0x0066dc38 }
 ring_vtable = { address = 0x00666b30 }
@@ -4740,23 +4748,33 @@ level = "native"
 
 [espionage_construct]
 address = 0x0056bbc0
-recompiled = true
+args = ["ecx=zeros:0x3c", "only-of:1,2"]
+level = "readable"
 
 [player_free_arrays]
 address = 0x00567830
-recompiled = true
+args = ["ecx=arrays-player"]
+returns = "none"
+level = "native"
 
 [player_allocate_arrays]
 address = 0x00567960
-recompiled = true
+args = ["ecx=arrays-player"]
+returns = "none"
+level = "native"
 
 [player_clear_arrays]
 address = 0x00567a90
-recompiled = true
+args = ["ecx=arrays-player"]
+keeps = { registers = ["ecx"] }
+returns = "none"
+level = "native"
 
 [player_free_landmass_arrays]
 address = 0x00567bf0
-recompiled = true
+args = ["ecx=arrays-player"]
+returns = "none"
+level = "native"
 
 # The units (civ3/game/unit.cpp): the base's constructor,
 # which all three places that make a unit call (two inline the unit's own),
@@ -8875,7 +8893,8 @@ level = "native"
 # a date of a turn.
 [date_construct_turn]
 address = 0x004c1f20
-recompiled = true
+args = ["ecx=date", "turn"]
+level = "readable"
 
 # the game's wonder's city, and whether it is built.
 [game_set_wonder_city]
@@ -17362,7 +17381,9 @@ recompiled = true
 
 [player_allocate_landmass_arrays]
 address = 0x00567b90
-recompiled = true
+args = ["ecx=arrays-player", "one-of:0,1,2,20"]
+returns = "none"
+level = "native"
 
 # The interface's buttons (civ3/ui/button.cpp): the constructor, the making
 # of the window with its text, and the tooltip. The compiler inlines the
@@ -30437,4 +30458,160 @@ recompiled = true
 
 [player_hash_key_index]
 address = 0x0056bb90
+recompiled = true
+
+# The ends of the game's objects that the players, the game and the cities
+# hold (civ3/game/object_lifetimes.cpp): their destructors and the deleting
+# destructors of their vtables' slot 0.
+[list_item_destruct]
+address = 0x004c1ef0
+args = ["ecx=end-object"]
+returns = "none"
+level = "readable"
+
+[list_item_delete]
+address = 0x004c1f00
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[citizens_list_destruct]
+address = 0x004c1fd0
+args = ["ecx=end-object"]
+returns = "none"
+level = "readable"
+
+[citizens_list_delete]
+address = 0x004c2240
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[citizen_item_delete]
+address = 0x004c2340
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[citizen_delete]
+address = 0x004c23b0
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[citizen_destruct]
+address = 0x004c23d0
+args = ["ecx=end-object"]
+level = "readable"
+
+[city_buildings_destruct]
+address = 0x004c23f0
+args = ["ecx=end-object"]
+level = "readable"
+
+[city_buildings_delete]
+address = 0x004c24c0
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[city_population_destruct]
+address = 0x004c24e0
+args = ["ecx=end-object"]
+level = "readable"
+
+[city_population_record_size]
+address = 0x004c24f0
+args = ["ecx=end-object"]
+level = "readable"
+
+[city_population_write]
+address = 0x004c2510
+args = ["ecx=end-object", "pointer:8"]
+level = "readable"
+
+[city_population_delete]
+address = 0x004c2540
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[radar_tower_list_delete]
+address = 0x005394f0
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[victory_location_list_delete]
+address = 0x00539570
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[unit_list_delete]
+address = 0x005395f0
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[tile_units_delete]
+address = 0x00539670
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[game_base_destruct]
+address = 0x005396d0
+args = ["ecx=game"]
+level = "readable"
+
+[game_base_delete]
+address = 0x005396b0
+args = ["ecx=game", "end-flags"]
+level = "readable"
+
+[game_delete]
+address = 0x00539970
+args = ["ecx=game", "end-flags"]
+level = "readable"
+
+[player_hash_base_delete]
+address = 0x00539b10
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[culture_destruct]
+address = 0x00539b50
+args = ["ecx=end-object"]
+level = "readable"
+
+[culture_delete]
+address = 0x00539b60
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[player_base_destruct]
+address = 0x00539bb0
+args = ["ecx=arrays-player"]
+level = "readable"
+
+[player_base_delete]
+address = 0x00539b90
+args = ["ecx=arrays-player", "end-flags"]
+level = "readable"
+
+[player_delete]
+address = 0x00539d40
+args = ["ecx=arrays-player", "end-flags"]
+level = "readable"
+
+[triple_node_delete]
+address = 0x00441c40
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+[triple_list_delete]
+address = 0x00441e50
+args = ["ecx=end-object", "end-flags"]
+level = "readable"
+
+# The recompiled ends that these call: the game's and the player's
+# destructors (#341's 0x00539860 and 0x005399b0), and the game's free of its
+# later arrays (#336's 0x00539170).
+[game_destruct]
+address = 0x00539860
+recompiled = true
+
+[game_free_arrays]
+address = 0x00539170
 recompiled = true

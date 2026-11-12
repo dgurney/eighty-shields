@@ -361,8 +361,13 @@ choice_list_add = { frame = [], registers = [] }
 cities_load_art = { frame = [], registers = [] }
 cities_load_icons = { frame = [], registers = [] }
 citizen_art_initialize = { frame = [], registers = [] }
+citizen_delete = { frame = [], registers = [] }
+citizen_destruct = { frame = [], registers = [] }
+citizen_item_delete = { frame = [], registers = [] }
 citizen_set_owner = { frame = [], registers = [] }
 citizen_set_resisting = { frame = [], registers = [] }
+citizens_list_delete = { frame = [], registers = [] }
+citizens_list_destruct = { frame = [], registers = [] }
 city_add_building_if_done = { frame = [], registers = [] }
 city_add_happiness_from_buildings = { frame = [], registers = [] }
 city_add_or_remove_improvement = { frame = [], registers = [] }
@@ -382,6 +387,8 @@ city_best_warship = { frame = [], registers = [] }
 city_best_worker_tile = { frame = [], registers = [] }
 city_build_costliest = { frame = [], registers = [] }
 city_building_defence_bonus = { frame = [], registers = [] }
+city_buildings_delete = { frame = [], registers = [] }
+city_buildings_destruct = { frame = [], registers = [] }
 city_can_build_improvement = { frame = [], registers = [] }
 city_can_build_unit = { frame = [], registers = [] }
 city_can_teleport = { frame = [], registers = [] }
@@ -490,6 +497,10 @@ city_plague_end = { frame = [], registers = [] }
 city_plague_turn = { frame = [], registers = [] }
 city_pollution_from_buildings = { frame = [], registers = [] }
 city_pollution_from_population = { frame = [], registers = [] }
+city_population_delete = { frame = [], registers = [] }
+city_population_destruct = { frame = [], registers = [] }
+city_population_record_size = { frame = [], registers = [] }
+city_population_write = { frame = [], registers = [] }
 city_production_button_delete = { frame = [], registers = [] }
 city_production_button_draw = { frame = [], registers = [] }
 city_production_button_part_delete = { frame = [], registers = [] }
@@ -736,6 +747,8 @@ culture_advisor_sort = { frame = [], registers = [] }
 culture_advisor_wheel = { frame = [], registers = [] }
 culture_city_points = { frame = [], registers = [] }
 culture_date_after = { frame = [], registers = [] }
+culture_delete = { frame = [], registers = [] }
+culture_destruct = { frame = [], registers = [] }
 cursor_refresh = { frame = [], registers = [] }
 cursor_sprites_initialize = { frame = [], registers = [] }
 cursor_update = { frame = [], registers = [] }
@@ -749,6 +762,7 @@ dataio_serialize = { frame = [], registers = [] }
 dataio_set_block = { frame = [], registers = [] }
 dataio_size = { frame = [], registers = [] }
 dataio_write = { frame = [], registers = [] }
+date_construct_turn = { frame = [], registers = [] }
 date_set_turn = { frame = [], registers = [] }
 dcl_read_file = { frame = [], registers = [] }
 dcl_write_file = { frame = [], registers = [] }
@@ -971,6 +985,7 @@ engine_zero_argument = { frame = [], registers = [] }
 era_splash_initialize = { frame = [], registers = [] }
 espionage_carry_out = { frame = [], registers = [] }
 espionage_choose_level = { frame = [], registers = [] }
+espionage_construct = { frame = [], registers = [] }
 espionage_cost = { frame = [], registers = [] }
 espionage_establish_embassy = { frame = [], registers = [] }
 espionage_expose_spy = { frame = [], registers = [] }
@@ -1195,10 +1210,13 @@ fwrite = { frame = [], registers = [] }
 game_allocate_continents = { frame = [], registers = [] }
 game_allocate_tech_array = { frame = [], registers = [] }
 game_allocate_wonder_arrays = { frame = [], registers = [] }
+game_base_delete = { frame = [], registers = [] }
+game_base_destruct = { frame = [], registers = [] }
 game_check_victory = { frame = [], registers = [] }
 game_city_site_ok = { frame = [], registers = [] }
 game_cleanup = { frame = [], registers = [] }
 game_culture_to_win = { frame = [], registers = [] }
+game_delete = { frame = [], registers = [] }
 game_end = { frame = [], registers = [] }
 game_initialize = { frame = [], registers = [] }
 game_is_offline_mp = { frame = [], registers = [] }
@@ -1388,6 +1406,8 @@ list_box_slot_e8 = { frame = [], registers = [] }
 list_box_slot_f0 = { frame = [], registers = [] }
 list_box_surface_delete = { frame = [], registers = [] }
 list_box_wheel = { frame = [], registers = [] }
+list_item_delete = { frame = [], registers = [] }
+list_item_destruct = { frame = [], registers = [] }
 list_part_construct = { frame = [], registers = [] }
 list_part_delete = { frame = [], registers = [] }
 list_part_destruct = { frame = [], registers = [] }
@@ -1730,12 +1750,16 @@ player_ai_would_meet_with = { frame = [], registers = [] }
 player_alliance_value = { frame = [], registers = [] }
 player_alliances_with_count = { frame = [], registers = [] }
 player_allies_against_count = { frame = [], registers = [] }
+player_allocate_arrays = { frame = [], registers = [] }
+player_allocate_landmass_arrays = { frame = [], registers = [] }
 player_anarchy_length = { frame = [], registers = [] }
 player_apply_deal_item = { frame = [], registers = [] }
 player_apply_trade = { frame = [], registers = [] }
 player_attitude_toward = { frame = [], registers = [] }
 player_barbarian_uprising = { frame = [], registers = [] }
 player_base_construct = { frame = [], registers = [] }
+player_base_delete = { frame = [], registers = [] }
+player_base_destruct = { frame = [], registers = [] }
 player_begin_turn = { frame = [], registers = [] }
 player_begin_unit_turns = { frame = [], registers = [] }
 player_best_government = { frame = [], registers = [] }
@@ -1778,6 +1802,7 @@ player_civ_adjective = { frame = [], registers = [] }
 player_civ_color = { frame = [], registers = [] }
 player_civ_formal_name = { frame = [], registers = [] }
 player_civ_noun = { frame = [], registers = [] }
+player_clear_arrays = { frame = [], registers = ["ecx"] }
 player_collect_income = { frame = [], registers = [] }
 player_color = { frame = [], registers = [] }
 player_communications_value = { frame = [], registers = [] }
@@ -1796,6 +1821,7 @@ player_count_wonders_with_small_flag = { frame = [], registers = [] }
 player_create_city = { frame = [], registers = [] }
 player_deal_holds = { frame = [], registers = [] }
 player_declare_war = { frame = [], registers = [] }
+player_delete = { frame = [], registers = [] }
 player_dim_color = { frame = [], registers = [] }
 player_do_capture_city = { frame = [], registers = [] }
 player_do_production_phase = { frame = [], registers = [] }
@@ -1812,6 +1838,8 @@ player_expire_deals = { frame = [], registers = [] }
 player_find_enemy_near = { frame = [], registers = [] }
 player_first_deal_node = { frame = [], registers = [] }
 player_food_cost_factor = { frame = [], registers = [] }
+player_free_arrays = { frame = [], registers = [] }
+player_free_landmass_arrays = { frame = [], registers = [] }
 player_free_unit_count = { frame = [], registers = [] }
 player_gnp = { frame = [], registers = [] }
 player_gold_paid = { frame = [], registers = [] }
@@ -1820,6 +1848,7 @@ player_has_tech = { frame = [], registers = [] }
 player_has_wonder = { frame = [], registers = [] }
 player_has_wonder_doubling_happiness_of = { frame = [], registers = [] }
 player_hash_allocate = { frame = [], registers = [] }
+player_hash_base_delete = { frame = [], registers = [] }
 player_hash_grow = { frame = [], registers = [] }
 player_hash_shrink = { frame = [], registers = [] }
 player_hold_meeting = { frame = [], registers = [] }
@@ -2083,6 +2112,7 @@ qsort = { frame = [], registers = [] }
 radar_tower_list_initialize = { frame = [], registers = [] }
 race_in_play = { frame = [], registers = [] }
 race_player = { frame = [], registers = [] }
+radar_tower_list_delete = { frame = [], registers = [] }
 radar_tower_remove = { frame = [], registers = [] }
 radio_list_attach = { frame = [], registers = [] }
 radio_list_chosen = { frame = [], registers = [] }
@@ -2886,6 +2916,7 @@ tile_terrain_flags = { frame = [], registers = [] }
 tile_terrain_rule_70 = { frame = [], registers = [] }
 tile_terrain_rule_74 = { frame = [], registers = [] }
 tile_terrain_type = { frame = [], registers = [] }
+tile_units_delete = { frame = [], registers = [] }
 tile_units_get = { frame = [], registers = [] }
 tile_units_initialize = { frame = [], registers = [] }
 tile_units_reset = { frame = [], registers = [] }
@@ -2949,12 +2980,14 @@ trade_wheel = { frame = [], registers = [] }
 triple_list_append = { frame = [], registers = [] }
 triple_list_clear = { frame = [], registers = [] }
 triple_list_construct = { frame = [], registers = [] }
+triple_list_delete = { frame = [], registers = [] }
 triple_list_destruct = { frame = [], registers = [] }
 triple_list_remove = { frame = [], registers = [] }
 triple_node_construct = { frame = [], registers = [] }
 trivial_static_destroy = { frame = [], registers = [] }
 trivial_static_initialize = { frame = [], registers = [] }
 tutorial_initialize = { frame = [], registers = [] }
+triple_node_delete = { frame = [], registers = [] }
 tutorial_unload = { frame = [], registers = [] }
 ui_styles_init = { frame = [], registers = [] }
 unit_add_escorter = { frame = [], registers = [] }
@@ -3109,6 +3142,7 @@ unit_join_city = { frame = [], registers = [] }
 unit_land_airdrop = { frame = [], registers = [] }
 unit_leave_group = { frame = [], registers = [] }
 unit_list_initialize = { frame = [], registers = [] }
+unit_list_delete = { frame = [], registers = [] }
 unit_load = { frame = [], registers = [] }
 unit_max_hit_points = { frame = [], registers = [] }
 unit_max_move_points = { frame = [], registers = [] }
@@ -3210,6 +3244,7 @@ unused_popup_sprite_8_initialize = { frame = [], registers = [] }
 unused_popup_sprite_9_initialize = { frame = [], registers = [] }
 victory_location_list_initialize = { frame = [], registers = [] }
 victory_status_initialize = { frame = [], registers = [] }
+victory_location_list_delete = { frame = [], registers = [] }
 voice_transmit_to = { frame = [], registers = [] }
 win_main = { frame = [], registers = [] }
 window_add_child = { frame = [], registers = [] }

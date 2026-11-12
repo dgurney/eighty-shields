@@ -896,6 +896,15 @@ int32_t ai_propaganda_target(rc::Cpu& c, Player p, int32_t target);
 // wonders (civ3/game/player_hash.cpp).
 void recompute_auto_improvements(rc::Cpu& c, Player p);
 
+// Its arrays by record (civ3/game/object_lifetimes.cpp): freed, allocated
+// (the resources' trades of none), cleared, and those by landmass allocated
+// and freed.
+void free_arrays(rc::Cpu& c, Player p);
+void allocate_arrays(rc::Cpu& c, Player p);
+void clear_arrays(rc::Cpu& c, Player p);
+void allocate_landmass_arrays(rc::Cpu& c, Player p, int32_t count);
+void free_landmass_arrays(rc::Cpu& c, Player p);
+
 // Its names (civ3/game/player_names.cpp): its custom leader's where they are
 // set, else its civilization's, whose getters set the grammar's gender and
 // plurality, as do the custom leader's name and title; its leader's gender;
@@ -1110,6 +1119,11 @@ CIV3_NATIVE(thiscall, civ3::players::recompute_auto_improvements, player_recompu
 CIV3_NATIVE(thiscall, civ3::player_hash::allocate, player_hash_allocate);
 CIV3_NATIVE(thiscall, civ3::player_hash::grow, player_hash_grow);
 CIV3_NATIVE(thiscall, civ3::player_hash::shrink, player_hash_shrink);
+CIV3_NATIVE(thiscall, civ3::players::free_arrays, player_free_arrays);
+CIV3_NATIVE(thiscall, civ3::players::allocate_arrays, player_allocate_arrays);
+CIV3_NATIVE(thiscall, civ3::players::clear_arrays, player_clear_arrays);
+CIV3_NATIVE(thiscall, civ3::players::allocate_landmass_arrays, player_allocate_landmass_arrays);
+CIV3_NATIVE(thiscall, civ3::players::free_landmass_arrays, player_free_landmass_arrays);
 CIV3_NATIVE(thiscall, civ3::players::food_cost_factor, player_food_cost_factor);
 CIV3_NATIVE(thiscall, civ3::players::improvement_is_plain, player_improvement_is_plain);
 CIV3_NATIVE(thiscall, civ3::players::improvement_cost, player_improvement_cost);

@@ -139,6 +139,31 @@ issue = 277
 code = [[0x004d71a0, 0x004d71c0]]
 unreachable = [0x004d71a0]
 
+# The city base's list item's slot 0 (0x004c2330), which takes its object
+# 0x1c back to the base's deleting destructor. Its vtable (0x00668fa0)
+# holds its only address, and no item keeps that vtable while it is in a
+# list: the city base's constructor stores it (0x004ac79d) and the city's
+# constructors store the city's item vtable over it before they return
+# (0x005664b9, 0x0056bd2e); the base's destructor stores it again
+# (0x004ac865), called only by the city's destructor (0x0056bde0) and the
+# base's deleting destructor, which free the object next.
+[libraries.city_base_item_delete]
+title = "Unused city base list item destructor"
+issue = 332
+code = [[0x004c2330, 0x004c2338]]
+unreachable = [0x004c2330]
+
+# What the player's start called before it was hand-written (0x00567c80,
+# civ3/game/player_start.cpp), which inlines them: a deal's gold item
+# appended to the list toward another player (0x00500ec0) and two lookups
+# of a record's pair (0x005e4a80, 0x005e4a90). The start was their only
+# caller, and no code or data takes their addresses.
+[libraries.player_start_leftovers]
+title = "The player's start's former callees"
+issue = 332
+code = [[0x00500ec0, 0x00500ef8], [0x005e4a80, 0x005e4a8d], [0x005e4a90, 0x005e4ab8]]
+unreachable = [0x00500ec0, 0x005e4a80, 0x005e4a90]
+
 # The older engine network/voice managers have no producer. The three
 # UI bridges and the poll callback retain their live zero-manager paths.
 # Their manager cell 0x00cccbc8 has no store, and the four unreachable

@@ -29,11 +29,11 @@
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(player_free_arrays);
-CIV3_RECOMPILED(player_allocate_arrays);
-CIV3_RECOMPILED(player_clear_arrays);
-CIV3_RECOMPILED(player_free_landmass_arrays);
-CIV3_RECOMPILED(player_allocate_landmass_arrays);
+CIV3_HAND_WRITTEN(player_free_arrays);
+CIV3_HAND_WRITTEN(player_allocate_arrays);
+CIV3_HAND_WRITTEN(player_clear_arrays);
+CIV3_HAND_WRITTEN(player_free_landmass_arrays);
+CIV3_HAND_WRITTEN(player_allocate_landmass_arrays);
 CIV3_HAND_WRITTEN(player_set_capital);
 CIV3_HAND_WRITTEN(player_can_build_unit);
 CIV3_RECOMPILED(player_spawn_unit);

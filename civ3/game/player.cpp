@@ -14,11 +14,11 @@ CIV3_HAND_WRITTEN(dataio_read);
 CIV3_HAND_WRITTEN(dataio_record_size);
 CIV3_HAND_WRITTEN(dataio_size);
 CIV3_HAND_WRITTEN(player_base_construct);
-CIV3_RECOMPILED(espionage_construct);
-CIV3_RECOMPILED(player_free_arrays);
-CIV3_RECOMPILED(player_allocate_arrays);
-CIV3_RECOMPILED(player_clear_arrays);
-CIV3_RECOMPILED(player_free_landmass_arrays);
+CIV3_HAND_WRITTEN(espionage_construct);
+CIV3_HAND_WRITTEN(player_free_arrays);
+CIV3_HAND_WRITTEN(player_allocate_arrays);
+CIV3_HAND_WRITTEN(player_clear_arrays);
+CIV3_HAND_WRITTEN(player_free_landmass_arrays);
 
 namespace {
 
