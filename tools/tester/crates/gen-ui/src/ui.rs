@@ -21,6 +21,7 @@ use civ3_gen_units::place as place_bytes;
 use civ3_gen_stubs::consts::{POPUP_FORM, SPAWNED_UNIT};
 use civ3_gen_stubs::marks::interface_art::{RESOLVE_MAGIC, RESOLVE_MARK, RESOLVE_NAME, RESOLVE_PATH};
 use civ3_gen_stubs::marks::ui::{TEXT_BUFFER_MAGIC, TEXT_BUFFER_MARK};
+use civ3_gen_stubs::marks::unit_move::HUT_CITY;
 use civ3_gen_units::city_queries::CityQuery;
 use civ3_gen_units::player_queries as pq;
 use civ3_gen_units::unit_queries::{Query, UnitRules, FULL_UNIT_SIZE, TYPE_BOMBARD_STRENGTH, UNIT_OWNER, UNIT_TYPE};
@@ -1024,7 +1025,10 @@ fn main_screen_keys(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         let city = cx.rng.choice(&listed);
         cx.st.write(a + 0x4EAC, &d(city));
     }
+    // A city is founded by the selected unit: the command's button and key are the selected unit's
+    // (main_gui_set_up_command_buttons, main_screen_key_down's B), whose founding reads it (0x004d9caf).
     let keep = match edge {
+        _ if cx.ctx.function == "main_screen_found_city" => true,
         Some(e) => [true, false][e],
         None => cx.rng.random() < 0.85,
     };
@@ -1037,7 +1041,39 @@ fn main_screen_keys(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     for k in 0..50 {
         cx.st.write(a + 0x590 + 0x170 * k + 4, &[0]);
     }
+    if cx.ctx.function == "main_screen_found_city" {
+        found_city(cx, unit)?;
+    }
+    // A fortification in a network game queues its animation for the others (animation_queue.cpp).
+    if cx.ctx.function == "main_screen_fortify" {
+        civ3_gen_moves::bombard::queue(cx, None, false);
+    }
     Ok(a)
+}
+
+/// The founding of a city: the world's cities whole with their names, which the name typed must be none of; the
+/// name typed (entered_text, the popup's edit field's), now and then empty, blank or a city's; and the city that
+/// the founding's stub gives (HUT_CITY), on the unit's tile with a name of its own.
+fn found_city(cx: &mut Cx, unit: i64) -> R<()> {
+    let names = whole_cities(cx)?;
+    let mut typed: Vec<u8> = match cx.rng.randrange_to(5) {
+        0 => b"".to_vec(),
+        1 => b"  ".to_vec(),
+        2 if !names.is_empty() => cx.rng.choice_ref(&names).clone(),
+        _ => b"New Town".to_vec(),
+    };
+    typed.push(0);
+    cx.st.write(cx.places["entered_text"], &typed);
+    let mem = snapshot(cx);
+    let (Some(x), Some(y)) = (s32(&mem, cx, unit + 0x24), s32(&mem, cx, unit + 0x28)) else { return Ok(()) };
+    let mut city = Sparse::new(CITY_SIZE);
+    city.put_le(0x24, x as i64, 2);
+    city.put_le(0x26, y as i64, 2);
+    city.put(0x1E0, &ljust(b"Founded", 24));
+    let at = place(cx, CITY_SIZE as i64)?;
+    cx.st.write_sparse(at, &city);
+    cx.st.write(HUT_CITY, &d(at));
+    Ok(())
 }
 
 /// The game's popup (get_popup_form's stub's), as main-screen-keys and main-loop make it.
@@ -1103,12 +1139,20 @@ fn main_screen_menu(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
             cx.st.write(u + 0x74, name);
         }
     }
-    // The world's cities are records of the few fields the units' queries read
-    // (player_queries::CITY_SIZE); the menu of a city's tile reads its rally point too (city.h, 0x1d8
-    // and 0x1dc), which it offers to clear: each city whole, its owner kept, and its rally point -1,
-    // as a new city has and an improvement's order leaves, or a tile of the map.
-    let Some(lst) = cx.places.get("city_list").copied() else { return Ok(a) };
-    let (Some(slots), Some(last)) = (mem.read(cx.st, lst + pq::CITY_LIST_SLOTS, 4), mem.read(cx.st, lst + pq::CITY_LIST_LAST, 4)) else { return Ok(a) };
+    whole_cities(cx)?;
+    Ok(a)
+}
+
+/// The world's cities are records of the few fields the units' queries read
+/// (player_queries::CITY_SIZE); the menus of a city's tile and the founding of a city read more: each city
+/// whole, its owner kept, with its name. Their names.
+fn whole_cities(cx: &mut Cx) -> R<Vec<Vec<u8>>> {
+    let mem = snapshot(cx);
+    let mut names = Vec::new();
+    // The menu of a city's tile reads its rally point too (city.h, 0x1d8 and 0x1dc), which it offers to
+    // clear: -1, as a new city has and an improvement's order leaves, or a tile of the map.
+    let Some(lst) = cx.places.get("city_list").copied() else { return Ok(names) };
+    let (Some(slots), Some(last)) = (mem.read(cx.st, lst + pq::CITY_LIST_SLOTS, 4), mem.read(cx.st, lst + pq::CITY_LIST_LAST, 4)) else { return Ok(names) };
     let slots = u32::from_le_bytes(slots.try_into().unwrap()) as i64;
     let last = i32::from_le_bytes(last.try_into().unwrap()) as i64;
     for k in 0..last + 1 {
@@ -1127,6 +1171,7 @@ fn main_screen_menu(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         let mood = cx.rng.choice(&[0, 0, 0, 1, 2]);
         city.put(0x30, &d(mood | cx.rng.choice(&[0, 0, 0x100, 0x10000])));
         city.put(0x1E0, &ljust(format!("City {k}").as_bytes(), 24));
+        names.push(format!("City {k}").into_bytes());
         let at = if cx.rng.random() < 0.6 {
             [-1, -1]
         } else {
@@ -1138,7 +1183,7 @@ fn main_screen_menu(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         cx.st.write_sparse(c, &city);
         cx.st.write(slots + 8 * k + 4, &d(c + pq::CITY_ITEM));
     }
-    Ok(a)
+    Ok(names)
 }
 
 /// A button's vtable (open, close and refresh callbacks) and tooltip, none or a string of the heap,

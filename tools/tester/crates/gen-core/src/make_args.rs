@@ -92,6 +92,11 @@ pub const COMMAND_WORLDS: &[&str] = &[
     "main_screen_set_mode",
     "main_screen_set_mode_range",
     "main_screen_mode_cursor",
+    "main_screen_fortify",
+    "main_screen_confirm_disband",
+    "main_screen_confirm_sacrifice",
+    "main_screen_confirm_upgrade",
+    "main_screen_found_city",
 ];
 // The search path's folders as the game sets them at its start, where a state
 // leaves them unwritten: no scenario's folder, the expansion's folder, which is

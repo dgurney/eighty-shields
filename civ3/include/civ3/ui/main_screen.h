@@ -638,6 +638,18 @@ void main_screen_rename_unit(rc::Cpu& c, MainScreen self, Unit u);
 // owner on its landmass; `save_tiles` its status bit 0x10.
 void main_screen_auto_city_jobs(rc::Cpu& c, MainScreen self, Unit u, uint8_t save_tiles);
 
+// The commands that ask first or show what they did
+// (civ3/ui/main_screen_confirm.cpp): the fortification (its animation, or in a
+// network game the queue's), the screen player's confirmations of a disband,
+// a sacrifice and an upgrade (whether to go on), and the selected unit's
+// founding of a city with the name the player gives it, which must be no
+// other city's.
+void main_screen_fortify(rc::Cpu& c, MainScreen self, Unit u);
+uint8_t main_screen_confirm_disband(rc::Cpu& c, MainScreen self, Unit u);
+uint8_t main_screen_confirm_sacrifice(rc::Cpu& c, MainScreen self, Unit u);
+uint8_t main_screen_confirm_upgrade(rc::Cpu& c, MainScreen self, Unit u);
+void main_screen_found_city(rc::Cpu& c, MainScreen self);
+
 } // namespace ui
 } // namespace civ3
 
@@ -702,3 +714,8 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_auto_40002000, main_screen_auto_4000
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_go_to_city, main_screen_go_to_city);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_rename_unit, main_screen_rename_unit);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_auto_city_jobs, main_screen_auto_city_jobs);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_fortify, main_screen_fortify);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_confirm_disband, main_screen_confirm_disband);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_confirm_sacrifice, main_screen_confirm_sacrifice);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_confirm_upgrade, main_screen_confirm_upgrade);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_found_city, main_screen_found_city);

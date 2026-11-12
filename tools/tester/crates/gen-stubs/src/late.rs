@@ -1536,6 +1536,16 @@ fn late_7(t: &mut Tables) {
     t.stub(0x00403040, "animation_player_palette");
     t.game("animation_player_palette", g(1, rl(&["mov eax, dword ptr [ecx+0xe4]", "add eax, 0x78", "ret 4"])).this().game()
         .returns(answers::pointer("the animation's art's palette object", false)));
+    // The screen player's next city's name (players::next_city_name: the
+    // buffer, a city), which the founding of a city offers: one of its own.
+    t.stub(0x00565bd0, "player_next_city_name");
+    t.game("player_next_city_name", g(2, rl(&["push eax", "mov eax, dword ptr [esp+8]", "mov dword ptr [eax], 0x656d6f52",
+        "mov byte ptr [eax+4], 0", "pop eax", "ret 8"])).this().game());
+    // The culture a unit's sacrifice gives (0x005c2d60): the queue's low
+    // half.
+    t.stub(0x005c2d60, "unit_sacrifice_culture");
+    t.game("unit_sacrifice_culture", g(0, rl(&["and eax, 0xffff", "ret"])).this().game().returns(answers::span(0, 0x7fffffff,
+        "its type's cost times the rules' factor over ten, doubled by each wonder that doubles it (0x005c2d60)")));
     t.stub(0x0061a480, "context_menu_open");
     t.game("context_menu_open", g(3, rl(&["push edx", "push esi", "mov esi, dword ptr [ecx+0x2184]", "and esi, 0xff",
         "inc esi", "and eax, 0xffff", "xor edx, edx", "div esi", "dec edx", "mov dword ptr [ecx+0x2190], edx",

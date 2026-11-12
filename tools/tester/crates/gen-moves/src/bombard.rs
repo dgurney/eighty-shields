@@ -722,7 +722,7 @@ fn air_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
 
 /// The queue's entries, of animations or of moves: none, or a few whose times rise, mostly around the stubs'
 /// timeGetTime (the queue's results, mostly small), the rest 0. Its first time, which the global's dword is.
-fn queue(cx: &mut Cx, edge: Option<usize>, moves: bool) -> i64 {
+pub fn queue(cx: &mut Cx, edge: Option<usize>, moves: bool) -> i64 {
     let base = cx.places["mp_object"];
     let time = if moves { MOVE_TIME } else { QUEUE_TIME };
     let rng = &mut *cx.rng;

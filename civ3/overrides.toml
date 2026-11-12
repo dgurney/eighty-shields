@@ -1316,6 +1316,14 @@ menu_font = { address = 0x00cadfe4 }
 menu_item_colors = { address = 0x00730344, size = 8 }
 str_rename_city = { address = 0x00729578, size = 12 }
 str_bad_city_name = { address = 0x00729270, size = 12 }
+# The script's keys of the main screen's confirmations and the founding of a
+# city (civ3/ui/main_screen_confirm.cpp).
+str_disband = { address = 0x00729240, size = 8 }
+str_disband_noncom = { address = 0x00729230, size = 14 }
+str_sacrifice = { address = 0x00729248, size = 10 }
+str_upgrade = { address = 0x00729254, size = 8 }
+str_newcity = { address = 0x0072927c, size = 8 }
+str_settlement_founded = { address = 0x0072925c, size = 19 }
 str_confirm_abandon_city = { address = 0x00729560, size = 21 }
 str_mp_abandon_city_timer = { address = 0x00729548, size = 22 }
 aerial_view = { address = 0x0073e090 }
@@ -6292,20 +6300,32 @@ level = "native"
 
 [main_screen_fortify]
 address = 0x004d8870
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 # The screen player's confirmation of a disband (unit).
 [main_screen_confirm_disband]
 address = 0x004d7f90
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "al"
+level = "native"
 
 [main_screen_confirm_upgrade]
 address = 0x004d8b80
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "al"
+level = "native"
 
 [main_screen_confirm_sacrifice]
 address = 0x004d82b0
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "al"
+level = "native"
 
 [main_screen_load]
 address = 0x004d8ae0
@@ -6317,7 +6337,10 @@ level = "native"
 # The city's name asked, then founded.
 [main_screen_found_city]
 address = 0x004d9c80
-recompiled = true
+args = ["ecx=main-screen-keys"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [main_screen_irrigate]
 address = 0x004d8fb0
