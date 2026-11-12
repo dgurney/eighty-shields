@@ -4040,6 +4040,7 @@ unit_heal = { frame = [], registers = [] }
 unit_holders_at = { frame = [], registers = [] }
 unit_hurry_production = { frame = [], registers = [] }
 unit_icon_index = { frame = [], registers = [] }
+unit_id_list_insert = { frame = [], registers = [] }
 unit_id_list_insert_after = { frame = [], registers = [] }
 unit_ignores_movement_cost = { frame = [], registers = [] }
 unit_in_rebase_range = { frame = [], registers = [] }

@@ -6252,7 +6252,9 @@ level = "readable"
 
 [unit_id_list_insert]
 address = 0x004edd40
-recompiled = true
+args = ["ecx=unit-id-list", "span:0,40", "unit-id-after"]
+returns = "eax"
+level = "native"
 
 [main_screen_mode_reset]
 address = 0x004df510

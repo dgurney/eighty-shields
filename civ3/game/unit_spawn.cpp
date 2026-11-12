@@ -155,6 +155,41 @@ void set_leader_kind(rc::Cpu&, Unit u, int32_t kind) { u.leader_kind() = kind; }
 
 namespace civ3::ui {
 
+int32_t unit_id_list_insert(rc::Cpu& c, UnitIdList list, int32_t id, uint32_t before) {
+	// A node of `id` before `before`, or at the front where `before` is none
+	// or the first.
+	const auto node = [&] {
+		const uint32_t at = call_at(c, 0xc, civ3_operator_new, {uint32_t{sizeof(UnitIdNode::Layout)}});
+		if (!at) return at;
+		const UnitIdNode n(c.mem, at);
+		n.vtable() = globals::unit_id_node_vtable;
+		n.id() = id;
+		n.next() = 0;
+		n.prev() = 0;
+		return at;
+	};
+	if (before && UnitIdNode(c.mem, before).prev()) {
+		const UnitIdNode after(c.mem, before);
+		const uint32_t at = node();
+		const UnitIdNode n(c.mem, at);
+		UnitIdNode(c.mem, after.prev()).next() = at;
+		n.prev() = after.prev();
+		after.prev() = at;
+		n.next() = before;
+	} else {
+		const uint32_t at = node();
+		if (const uint32_t first = list.first()) {
+			UnitIdNode(c.mem, first).prev() = at;
+			UnitIdNode(c.mem, at).next() = list.first();
+			list.first() = at;
+		} else {
+			list.last() = at;
+			list.first() = at;
+		}
+	}
+	return list.count() += 1;
+}
+
 int32_t unit_id_list_insert_after(rc::Cpu& c, UnitIdList list, int32_t id, uint32_t after) {
 	const auto node = [&] {
 		const uint32_t at = call_at(c, 0xc, civ3_operator_new, {uint32_t{sizeof(UnitIdNode::Layout)}});
@@ -314,3 +349,4 @@ CIV3_ADAPTER(player_name_leader, civ3::players::name_leader);
 CIV3_ADAPTER(unit_init, civ3::units::init);
 CIV3_ADAPTER(unit_set_leader_kind, civ3::units::set_leader_kind);
 CIV3_ADAPTER(unit_id_list_insert_after, civ3::ui::unit_id_list_insert_after);
+CIV3_ADAPTER(unit_id_list_insert, civ3::ui::unit_id_list_insert);

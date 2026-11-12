@@ -607,6 +607,9 @@ void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, uint32_t surface);
 // The unit id `id` in a new node of the list after `after`, where that
 // has a next node, else at the end. The list's count.
 int32_t unit_id_list_insert_after(rc::Cpu& c, UnitIdList list, int32_t id, uint32_t after);
+// A node of `id` before the node `before`, or at the front where it is none
+// or the first (0x004edd40); gives the count.
+int32_t unit_id_list_insert(rc::Cpu& c, UnitIdList list, int32_t id, uint32_t before);
 
 // A goody hut's outcome told to the screen's player (0x004dcaf0,
 // civ3/ui/main_screen_hut.cpp, cdecl with the screen first): by
@@ -872,6 +875,7 @@ CIV3_NATIVE(thiscall, civ3::ui::main_gui_button_press, main_gui_button_press);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_set_up_command_buttons, main_gui_set_up_command_buttons);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_click_status_panel, main_gui_click_status_panel);
 CIV3_NATIVE(thiscall, civ3::ui::unit_id_list_insert_after, unit_id_list_insert_after);
+CIV3_NATIVE(thiscall, civ3::ui::unit_id_list_insert, unit_id_list_insert);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_needs_improvement, main_screen_needs_improvement);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_mode_cursor, main_screen_mode_cursor);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_set_mode, main_screen_set_mode);

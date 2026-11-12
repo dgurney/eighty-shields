@@ -180,6 +180,15 @@ issue = 337
 code = [[0x004e8700, 0x004e8753], [0x004ed5f0, 0x004ed610], [0x004ed610, 0x004ed64d], [0x004ed880, 0x004edb7a], [0x004edbe0, 0x004edcb5], [0x004edcc0, 0x004edcfb], [0x004edd00, 0x004edd39], [0x004eddf0, 0x004ede26], [0x004ede30, 0x004ede6a]]
 unreachable = [0x004e8700, 0x004ed5f0, 0x004ed610, 0x004ed880, 0x004edbe0, 0x004edcc0, 0x004edd00, 0x004eddf0, 0x004ede30]
 
+# The trade net's path search key forgotten (0x004ede80), whose only caller,
+# main_screen_issue_command (0x004daa70, hand-written in
+# civ3/ui/main_commands.cpp), inlines it; no code or data takes its address.
+[libraries.trade_net_forget_leftover]
+title = "The trade net's key reset of the go-to command"
+issue = 337
+code = [[0x004ede80, 0x004ede95]]
+unreachable = [0x004ede80]
+
 # Two destructors of the main screen's members that only exception
 # unwinding funclets call: its turn timer's (0x004df350, from the funclets
 # 0x0065be9f and 0x0065bf7a) and a vector of word pairs' (0x004ed340, from

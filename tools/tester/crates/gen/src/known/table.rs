@@ -237,19 +237,19 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override menu_unit_items_construct \\| ",
         reason: "the list's allocator (0), an empty class's byte that the original copies from its frame's [esp+3], which nothing set (0x004e8778, stored at 0x004e8788), and an item's padding (0xb), which the original copies with the item's dword at 8 from the item it copies, and so from the blank items its constructor and main_screen_open_right_click_menu make on their stacks (0x004e8760, 0x004e8ac0) over bytes nothing set (dead-copies.toml's stores), and which nothing reads: the items' readers (menu_unit_item_construct, _assign, _before and _write_text, main_screen_open_right_click_menu) read 0 to 0xa only; the hand-written ones copy the item's fields; the hand-written one writes 0: those bytes only",
         allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x0, size: 0x1 }, Range { base: Base::Elements("ecx", 0xc), offset: 0xb, size: 0x1 }], ..NONE },
-        states: 0,
+        states: 82,
     },
     Known {
         pattern: "^override menu_unit_items_resize \\| civ3_menu_unit_items_resize against ",
         reason: "an item's padding (0xb), which the original copies with the item's dword at 8 from the item it copies, and so from the blank items its constructor and main_screen_open_right_click_menu make on their stacks (0x004e8760, 0x004e8ac0) over bytes nothing set (dead-copies.toml's stores), and which nothing reads: the items' readers (menu_unit_item_construct, _assign, _before and _write_text, main_screen_open_right_click_menu) read 0 to 0xa only; the hand-written ones copy the item's fields: that byte of the list's items only",
         allow: Allow { ranges: &[Range { base: Base::Elements("ecx", 0xc), offset: 0xb, size: 0x1 }], ..NONE },
-        states: 0,
+        states: 179,
     },
     Known {
         pattern: "^override main_screen_open_right_click_menu \\| civ3_main_screen_open_right_click_menu against ",
         reason: "an item's padding (0xb), which the original copies with the item's dword at 8 from the item it copies, and so from the blank items its constructor and main_screen_open_right_click_menu make on their stacks (0x004e8760, 0x004e8ac0) over bytes nothing set (dead-copies.toml's stores), and which nothing reads: the items' readers (menu_unit_item_construct, _assign, _before and _write_text, main_screen_open_right_click_menu) read 0 to 0xa only; the hand-written ones copy the item's fields, through the list's resize (0x004ed3b0): that byte of menu_unit_items' items only",
         allow: Allow { ranges: &[Range { base: Base::Elements("menu_unit_items", 0xc), offset: 0xb, size: 0x1 }], ..NONE },
-        states: 0,
+        states: 1646,
     },
     Known {
         pattern: "^override serialize_game_data \\| civ3_serialize_game_data against ",
