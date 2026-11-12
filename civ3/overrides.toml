@@ -1516,6 +1516,10 @@ str_civ3xinf_dat = { address = 0x0072fce4, size = 13 }
 # retreat tries in turn (civ3/game/combat_units.cpp).
 direction_next = { address = 0x006705c4, size = 0x24 }
 direction_previous = { address = 0x006705a0, size = 0x24 }
+# For each tile of the second ring around a tile (neighbor_offset's 9 to 24),
+# the two directions of the first ring between it and the centre, 0 for the
+# centre itself, which the line of sight reads (civ3/game/map_sight.cpp).
+ring2_between = { address = 0x00670610, size = 0x80 }
 # The path finder's object that the retreat asks of a tile [guess: the AI's].
 path_finder = { address = 0x00a46958 }
 # The path finder's building flags, which the airlift's search of a target
@@ -4645,7 +4649,10 @@ level = "native"
 
 [map_refresh_tile]
 address = 0x005d6500
-recompiled = true
+args = ["ecx=game-map", "map-x", "map-y"]
+globals = { map = "map-world", scenario_terrains = "rule-terrains", scenario_terrain_count = "only-of:14", direction_previous = "image", direction_next = "image", ring2_between = "image" }
+returns = "none"
+level = "native"
 
 [trade_net_road_changed]
 address = 0x0057def0

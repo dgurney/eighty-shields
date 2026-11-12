@@ -1762,6 +1762,7 @@ map_place_scenario_units = { frame = [], registers = [] }
 map_place_start_locations = { frame = [], registers = [] }
 map_prepare_generation = { frame = [], registers = [] }
 map_progress_step = { frame = [], registers = [] }
+map_refresh_tile = { frame = [], registers = [] }
 map_remove_outpost = { frame = [], registers = [] }
 map_remove_radar_tower = { frame = [], registers = [] }
 map_renderer_draw_forests = { frame = [], registers = [] }

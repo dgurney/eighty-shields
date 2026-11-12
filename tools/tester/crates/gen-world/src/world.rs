@@ -248,7 +248,7 @@ pub const TILE: Struct = Struct {
         ("flags", Field::new(0x28, b'I', 3)), ("unknown_34", Field::new(0x34, b'i', 1)),
         ("unknown_38", Field::new(0x38, b'i', 1)), ("io", Field::new(0x3C, b'I', 7)),
         ("explored", Field::new(0x58, b'I', 1)), ("visible", Field::new(0x5C, b'I', 3)),
-        ("unknown_68", Field::new(0x68, b'I', 1)), ("city_area", Field::new(0x6C, b'h', 1)),
+        ("sight_mask", Field::new(0x68, b'I', 1)), ("city_area", Field::new(0x6C, b'h', 1)),
         ("connected_city", Field::new(0x6E, b'h', 0x20)), ("seen_overlays", Field::new(0xAE, b'B', 0x20)),
         ("visible_by_recon", Field::new(0xD0, b'I', 1)), ("radar_cover", Field::new(0xD4, b'I', 1)),
         ("effect", Field::new(0xD8, b'I', 1)),
@@ -500,7 +500,7 @@ pub fn world_tile(rng: &mut Random, vtable: i64) -> Sparse {
     ];
     const ZERO_FIELDS: [Field; 9] = [
         TILE.f("territory"), TILE.f("art"), TILE.f("old_flags"), TILE.f("unknown_24"), TILE.f("unknown_34"),
-        TILE.f("unknown_38"), TILE.f("unknown_68"), TILE.f("radar_cover"), TILE.f("effect"),
+        TILE.f("unknown_38"), TILE.f("sight_mask"), TILE.f("radar_cover"), TILE.f("effect"),
     ];
     let mut data = Sparse::new(TILE.size as usize);
     VTABLE.set(&mut data, vtable);
@@ -616,7 +616,7 @@ pub fn method_tile(rng: &mut Random) -> Sparse {
         TILE.f("city_area"),
     ];
     const ZERO_FIELDS: [Field; 5] = [
-        TILE.f("unknown_06"), TILE.f("unknown_21"), TILE.f("unknown_38"), TILE.f("unknown_68"), TILE.f("effect"),
+        TILE.f("unknown_06"), TILE.f("unknown_21"), TILE.f("unknown_38"), TILE.f("sight_mask"), TILE.f("effect"),
     ];
     let mut data = Sparse::new(TILE.size as usize);
     const { TILE.f("version") }.set(&mut data, rng.randrange(-1, 8));

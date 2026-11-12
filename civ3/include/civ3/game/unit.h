@@ -470,7 +470,7 @@ int32_t defence_strength(rc::Cpu& c, Unit u);
 // Whether it sees (x, y): a sea unit in state 1 (fortified) or 0xf sees the
 // water of its landmass up to 3 away; within 2 a unit with radar sees the
 // tile, the others as the line of sight of their tile shows (its
-// unknown_68, a bit per tile of the 25 around it).
+// sight_mask, a bit per tile of the 25 around it).
 bool can_see_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 // Whether a player sees it: its own, the army it is in that it sees, one not
 // invisible, an ally of the scenario's alliances, one with the owner's

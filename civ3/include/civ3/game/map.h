@@ -43,7 +43,7 @@ struct TileLayout {
 	uint32_t explored;                 // 0x58, a bit per player: has explored it (players::reveal_tile)
 	uint32_t visible[3];               // 0x5c, a bit per player in each: sees it now through its units, its
 	                                   // colonies, airfields, radar towers and outposts, its territory
-	uint32_t unknown_68;               // 0x68, a bit per tile of the 25 around it that a unit on it sees [likely: its line of sight]
+	uint32_t sight_mask;               // 0x68, a bit per tile of the 25 around it (neighbor_offset's 0 to 24) that a unit on it sees (map_refresh_tile)
 	int16_t city_area;                 // 0x6c, the id of the city whose area it is in, or -1
 	int16_t connected_city[32];        // 0x6e, per player, -1 from reset [guess: the city it is connected to]
 	uint8_t seen_overlays[32];         // 0xae, per player, the low byte of the overlays they last saw
@@ -73,7 +73,7 @@ static_assert(offsetof(TileLayout, unknown_38) == 0x38);
 static_assert(offsetof(TileLayout, io) == 0x3c);
 static_assert(offsetof(TileLayout, explored) == 0x58);
 static_assert(offsetof(TileLayout, visible) == 0x5c);
-static_assert(offsetof(TileLayout, unknown_68) == 0x68);
+static_assert(offsetof(TileLayout, sight_mask) == 0x68);
 static_assert(offsetof(TileLayout, city_area) == 0x6c);
 static_assert(offsetof(TileLayout, connected_city) == 0x6e);
 static_assert(offsetof(TileLayout, seen_overlays) == 0xae);
@@ -86,7 +86,7 @@ struct Tile : View<Tile, TileLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, rivers, territory, unknown_06, resource, unit, art, old_flags, barbarian_tribe, city,
 	            building, landmass, version, unknown_21, unknown_22, unknown_24, flags, unknown_34, unknown_38, io,
-	            explored, visible, unknown_68, city_area, connected_city, seen_overlays, visible_by_recon,
+	            explored, visible, sight_mask, city_area, connected_city, seen_overlays, visible_by_recon,
 	            radar_cover, effect)
 
 	// The record version the game writes, which reading a record and reset

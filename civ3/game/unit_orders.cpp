@@ -1058,7 +1058,7 @@ void explore(rc::Cpu& c, Unit u) {
 			const int32_t nx = wrapped(x + static_cast<int32_t>(rc::rd32(c.mem, dx)), map.width(), map.wrap_flags() & Map::wraps_x);
 			const int32_t ny = wrapped(y + static_cast<int32_t>(rc::rd32(c.mem, dy)), map.height(), map.wrap_flags() & Map::wraps_y);
 			if (nx < 0 || nx >= map.width() || ny < 0 || ny >= map.height() || explored(nx, ny)) continue;
-			if (tile_there_unchecked(c, depth, x, y).unknown_68() & (1u << j)) frontier = true;
+			if (tile_there_unchecked(c, depth, x, y).sight_mask() & (1u << j)) frontier = true;
 		}
 		if (!frontier) continue;
 		if (search(x, y, flags, length) <= 0) continue;

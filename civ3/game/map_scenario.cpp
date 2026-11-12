@@ -34,7 +34,7 @@ CIV3_HAND_WRITTEN(game_resize_continents);
 CIV3_HAND_WRITTEN(game_wonder_built);
 CIV3_RECOMPILED(map_add_victory_location);
 CIV3_HAND_WRITTEN(map_alloc_resource_counts);
-CIV3_RECOMPILED(map_refresh_tile);
+CIV3_HAND_WRITTEN(map_refresh_tile);
 CIV3_RECOMPILED(map_view_redraw_tiles);
 CIV3_RECOMPILED(map_view_refresh);
 CIV3_RECOMPILED(message_log_begin_progress);

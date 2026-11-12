@@ -22,7 +22,7 @@
 CIV3_RECOMPILED(window_shown);
 CIV3_RECOMPILED(cursor_refresh);
 CIV3_HAND_WRITTEN(game_resize_continents);
-CIV3_RECOMPILED(map_refresh_tile);
+CIV3_HAND_WRITTEN(map_refresh_tile);
 CIV3_RECOMPILED(message_log_begin_progress);
 CIV3_RECOMPILED(request_redraw);
 CIV3_HAND_WRITTEN(is_multiplayer);

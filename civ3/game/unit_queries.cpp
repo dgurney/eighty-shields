@@ -312,7 +312,7 @@ bool can_see_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 	const int32_t of_army = direct<army_type>(c, u);
 	if (type_has(c, 0, u.type(), UnitType::radar)) return true;
 	if (of_army != no_type && type_has(c, 0, of_army, UnitType::radar)) return true;
-	const uint32_t sight = direct<map::tile>(c, map, tile_index(map, ux, uy)).unknown_68();
+	const uint32_t sight = direct<map::tile>(c, map, tile_index(map, ux, uy)).sight_mask();
 	const uint32_t n = call_method(c, civ3_map_neighbor_index, map.addr,
 	                               {static_cast<uint32_t>(ux), static_cast<uint32_t>(uy), static_cast<uint32_t>(x),
 	                                static_cast<uint32_t>(y), static_cast<uint32_t>(sight_tiles)});

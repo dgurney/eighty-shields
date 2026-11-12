@@ -112,7 +112,7 @@ void base::reset(Cpu& c, Tile t, int32_t type) {
 void reset(Cpu& c, Tile t, int32_t type) {
 	t.explored() = 0;
 	for (uint32_t k = 0; k < 3; ++k) t.visible()[k] = 0;
-	t.unknown_68() = 0;
+	t.sight_mask() = 0;
 	t.visible_by_recon() = 0;
 	t.radar_cover() = 0;
 	for (uint32_t k = 0; k < 32; ++k) t.seen_overlays()[k] = 0;
