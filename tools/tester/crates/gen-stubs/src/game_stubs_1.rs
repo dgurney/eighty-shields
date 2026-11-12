@@ -138,7 +138,10 @@ fn game_stubs_1_1(t: &mut Tables) {
     t.game("world_map_read", g(1, rl(&["ret 4"])).this().game());
     t.game("map_allocate_tiles", g(1, rl(&["ret 4"])).this().game());
     t.game("tile_read_biq", g(3, rl(&["ret 12"])).this().game().bytes(&[1, 2]));
-    t.game("continent_construct", g(0, l(&["mov eax, ecx", "ret"])).this().game());
+    // The landmass's constructor makes it land of no tiles, which the map's
+    // finish and sort read of the array's records it constructs.
+    t.game("continent_construct", g(0, l(&["mov dword ptr [ecx+0x20], 1", "mov dword ptr [ecx+0x24], 0", "mov eax, ecx",
+        "ret"])).this().game());
     t.game("continent_reset", g(1, rl(&["ret 4"])).this().game());
     t.game("continent_read", g(1, rl(&["ret 4"])).this().game());
     t.game("map_clear_continents", g(0, cat(&[&l(&["mov dword ptr [ecx+0x150], -1"]), &RESULT,
