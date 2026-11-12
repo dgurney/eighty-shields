@@ -155,6 +155,7 @@ namespace jgl_sprite {
 inline constexpr uint32_t palette = 0x14;  // (): its jgl palette (Palette::jgl_get and jgl_set)
 inline constexpr uint32_t pixels = 0x20;   // (): its pixels, a byte each
 inline constexpr uint32_t written = 0x24;  // (1), after the decoder has written them
+inline constexpr uint32_t pitch = 0x2c;    // (): the bytes a row of its pixels takes
 inline constexpr uint32_t width = 0x30;    // ()
 inline constexpr uint32_t height = 0x34;   // ()
 } // namespace jgl_sprite

@@ -233,6 +233,25 @@ fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     for k in 0..0x40 {
         sprite(&mut data, 0x28E4 + 0x2C * k, 0xBD, 0x53);
     }
+    if cx.ctx.function == "tech_tree_hit" {
+        // The boxes' jgl sprites, as their art's reading makes them: their pixels (here one picture for all, part
+        // transparent, 0xff), their size and pitch, and the slots the hit test asks (the pixels, their release
+        // and the geometry, jgl_sprite's).
+        let (w, h) = (0xBD, 0x53);
+        let pixels: Vec<u8> = (0..w * h).map(|_| if cx.rng.random() < 0.5 { 0xFF } else { cx.rng.randrange_to(0xFF) as u8 }).collect();
+        let at = place_bytes(cx, &pixels)?;
+        let vtable = table(cx, &[(0x20, "drawing_pixels"), (0x24, "drawing_ok1"), (0x2C, "drawing_pitch"), (0x30, "drawing_width"), (0x34, "drawing_height")])?;
+        let mut object = vec![0u8; 0x24];
+        object[0..4].copy_from_slice(&d(vtable));
+        object[0xC..0x10].copy_from_slice(&d(w));
+        object[0x10..0x14].copy_from_slice(&d(h));
+        object[0x14..0x18].copy_from_slice(&d(w));
+        object[0x20..0x24].copy_from_slice(&d(at));
+        let jgl = place_bytes(cx, &object)?;
+        for k in 0..0x40 {
+            data.put(0x28E4 + 0x2C * k + 4, &d(jgl));
+        }
+    }
     let icons = if cx.rng.random() < 0.15 { 0 } else {
         let mut bytes = d(n).to_vec();
         bytes.resize((0x2C * n + 4) as usize, 0);
@@ -409,7 +428,7 @@ fn stubs() -> Vec<(String, Guest)> {
 }
 
 pub fn module() -> Module {
-    let guests = common::distinct(&[&["thiscall0", "thiscall1", "advisor_kind", "popup_text", "art_size", "surface_color_key"][..], &engine_surface_text::guests()].concat());
+    let guests = common::distinct(&[&["thiscall0", "thiscall1", "advisor_kind", "popup_text", "art_size", "surface_color_key", "drawing_pixels", "drawing_ok1", "drawing_pitch", "drawing_width", "drawing_height"][..], &engine_surface_text::guests()].concat());
     let kinds = vec![
         kind("tree-form", 3, &guests).wide().files(),
         KindDecl::new("tree-tech", TECH_EDGES),

@@ -23677,7 +23677,10 @@ recompiled = true
 
 [tech_tree_hit]
 address = 0x005a91f0
-recompiled = true
+args = ["ecx=tree-form", "tree-x", "tree-x"]
+globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", language = "only-of:0,4", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", "popup_vtable+0x170" = "callback:popup_text", tech_labels_file = "image:strings", ring_vtable = "image", prefs_value = "image", default_font = "engine-font", "mp_object+0x2060" = "one-of:0,3" }
+returns = "eax"
+level = "native"
 
 [tech_tree_construct]
 address = 0x005a9ef0

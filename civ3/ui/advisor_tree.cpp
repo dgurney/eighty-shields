@@ -2,6 +2,7 @@
 
 #include "civ3/ui/advisor_tree.h"
 
+#include "civ3/engine/flc.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/worker_job.h"
 #include "civ3/game/biq/building.h"
@@ -97,7 +98,6 @@ CIV3_HAND_WRITTEN(player_set_research);
 CIV3_HAND_WRITTEN(scenario_researcher_name);
 CIV3_RECOMPILED(text_spread);
 CIV3_RECOMPILED(tech_tree_draw_box);
-CIV3_RECOMPILED(tech_tree_hit);
 
 namespace civ3::ui {
 
@@ -975,6 +975,31 @@ void tech_tree_count_rows(rc::Cpu& c, uint32_t self) {
 	}
 }
 
+int32_t tech_tree_hit(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
+	const auto techs = Ptr<biq::Tech>(c.mem, globals::scenario_techs);
+	for (int32_t t = 0; t < Field<int32_t>(c.mem, globals::scenario_tech_count); ++t) {
+		const uint32_t row = rc::rd32(c.mem, self + F::rows) + u32(t) * R::size;
+		if (rc::rd8(c.mem, row + R::off_chart)) continue;
+		// The box's sprite: by how much the tech brings and the era.
+		const auto units = static_cast<int32_t>(rc::rd32(c.mem, row + R::units));
+		const int32_t style = units < 2 ? 0 : units < 4 ? 1 : (units == 4) + 2;
+		const Sprite box(c, self + F::box_widths - 0x18 + u32(style * 16 + static_cast<int32_t>(rc::rd32(c.mem, self + F::era))) * 0x2c);
+		const int32_t left = techs[u32(t)].x(), top = techs[u32(t)].y();
+		if (x < left || x > box.width() + left || y > box.height() + top || y < top) continue;
+		const uint32_t jgl = box.jgl_sprite();
+		const uint32_t pixels = call_virtual(c, jgl, jgl_sprite::pixels);
+		if (!pixels) continue;
+		// Over the box where its picture is not transparent (0xff).
+		const int32_t px = x - techs[u32(t)].x() - box.origin_x(), py = y - techs[u32(t)].y() - box.origin_y();
+		const bool over = px >= 0 && px < static_cast<int32_t>(call_virtual(c, jgl, jgl_sprite::width)) && py >= 0 &&
+		                  py < static_cast<int32_t>(call_virtual(c, jgl, jgl_sprite::height)) &&
+		                  rc::rd8(c.mem, pixels + call_virtual(c, jgl, jgl_sprite::pitch) * u32(py) + u32(px)) != 0xff;
+		call_virtual(c, jgl, jgl_sprite::written, {1});
+		if (over) return t;
+	}
+	return -1;
+}
+
 } // namespace civ3::ui
 
 // The static form's constructor, and its destructor registered.
@@ -1009,3 +1034,4 @@ CIV3_ADAPTER(tech_tree_reset, civ3::ui::tech_tree_reset);
 CIV3_ADAPTER(tech_row_queue, civ3::ui::tech_row_queue);
 CIV3_ADAPTER(tech_tree_sync_rows, civ3::ui::tech_tree_sync_rows);
 CIV3_ADAPTER(tech_tree_count_rows, civ3::ui::tech_tree_count_rows);
+CIV3_ADAPTER(tech_tree_hit, civ3::ui::tech_tree_hit);

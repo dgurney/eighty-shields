@@ -117,6 +117,10 @@ void tech_tree_sync_rows(rc::Cpu& c, uint32_t self);
 // obsolete, and the worker jobs it allows.
 void tech_tree_count_rows(rc::Cpu& c, uint32_t self);
 
+// The tech of the era's chart under (x, y) (0x005a91f0): the first whose
+// box's picture is not transparent there, or -1.
+int32_t tech_tree_hit(rc::Cpu& c, uint32_t self, int32_t x, int32_t y);
+
 // Its constructor and destructor (the global tech_tree's).
 uint32_t tech_tree_construct(rc::Cpu& c, uint32_t self);
 void tech_tree_destruct(rc::Cpu& c, uint32_t self);
@@ -154,3 +158,4 @@ CIV3_NATIVE(thiscall, civ3::ui::player_ring_of, player_ring_of);
 CIV3_NATIVE(thiscall, civ3::ui::mp_send_goals, mp_send_goals);
 CIV3_NATIVE(thiscall, civ3::ui::tech_tree_sync_rows, tech_tree_sync_rows);
 CIV3_NATIVE(thiscall, civ3::ui::tech_tree_count_rows, tech_tree_count_rows);
+CIV3_NATIVE(thiscall, civ3::ui::tech_tree_hit, tech_tree_hit);
