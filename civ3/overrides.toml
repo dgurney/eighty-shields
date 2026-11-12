@@ -13021,7 +13021,10 @@ level = "native"
 # of it, and the palace's screen;
 [palace_add_levels]
 address = 0x0057cda0
-recompiled = true
+args = ["ecx=phase-palace", "phase-id"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [palace_can_upgrade]
 address = 0x0057cd30

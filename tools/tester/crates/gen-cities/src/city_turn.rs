@@ -301,6 +301,7 @@ pub const FIRST: &[&str] = &[
     "phase-trader",
     "trader-screen",
     "phase-spy",
+    "phase-palace",
     "phase-spy-player",
     "espionage-screen",
 ];
@@ -1678,6 +1679,39 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             // The main screen, the game's (its global, as the game passes it).
             int(cx.places["main_screen"])
         }
+        "phase-palace" => {
+            // The phase player's palace (palace.h), of the 32 at `palaces`: the achievements it has earned (a few of the
+            // 32 bits, as a game's), and its levels built and to build, at most 32 together.
+            // Its world is a dealer's, whose players have the arrays of the resources they trade and spare.
+            cx.ctx.set(DealsWorld);
+            phase_world(cx, edge)?;
+            diplomacy_world(cx)?;
+            let id = phase_id(cx.ctx, base);
+            dealer_world(cx, id)?;
+            // Its cities' sizes (of their citizens, some above the achievements' 10, 20 and 30), levels (City's
+            // unknown_5c, 0 to 4) and status bit 2, which its achievements count.
+            let q = query(cx.ctx).clone();
+            for city in &q.cities {
+                let size = cx.rng.choice(&[1, 4, 10, 12, 20, 25, 30]);
+                cx.st.write32(city + cq::CITY_CITIZENS, size);
+                cx.st.write32(city + 0x5C, cx.rng.randrange_to(5));
+                let status = read32(cx.st, city + cq::CITY_STATUS) & !2 | if cx.rng.random() < 0.7 { 2 } else { 0 };
+                cx.st.write32(city + cq::CITY_STATUS, status);
+            }
+            // Its tiles discovered: now and then all the map's.
+            if cx.rng.random() < 0.3 {
+                let tiles = read32(cx.st, cx.places["map"] + 0x40) & 0xFFFF;
+                cx.st.write32(cx.places["players"] + cq::PLAYER_SIZE * id + 0xA8, tiles);
+            }
+            let at = cx.places["palaces"] + 0xB0 * id;
+            let achievements = cx.rng.getrandbits(32) & cx.rng.getrandbits(32) & cx.rng.getrandbits(32);
+            let built = cx.rng.choice(&[0, 0, 3, 10, 31, 32]);
+            let to_build = cx.rng.randrange_to(33 - built).min(cx.rng.choice(&[0, 1, 5, 32]));
+            cx.st.write32(at + 0x1C, achievements);
+            cx.st.write32(at + 0xA4, built);
+            cx.st.write32(at + 0xAC, to_build);
+            int(at)
+        }
         "phase-id" => {
             let screen = matches!(cx.ctx.function.as_str(), "game_check_victory" | "world_resource_upkeep" | "game_people_turns");
             // The score's callers pass the players from 1 (0x00538480) or the screen's (0x00546cb0): never the
@@ -2905,6 +2939,7 @@ pub fn module() -> Module {
             plain("deal-kind", DEAL_KIND_EDGES),
             plain("deal-sub", DEAL_SUB_EDGES),
             plain("deal-good", DEAL_GOOD_EDGES),
+            phase("phase-palace", PHASE_EDGES),
             plain("destroyed-player", 1),
             plain("destroyed-killer", 2),
             plain("deal-theirs", 1),

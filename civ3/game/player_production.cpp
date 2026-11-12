@@ -25,6 +25,7 @@
 #include "civ3/game/city.h"
 #include "civ3/game/game.h"
 #include "civ3/game/map.h"
+#include "civ3/game/palace.h"
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/tile.h"
@@ -37,7 +38,6 @@ CIV3_HAND_WRITTEN(map_sea_direction);
 CIV3_RECOMPILED(message_log_add_summary);
 CIV3_RECOMPILED(player_advance_research);
 CIV3_HAND_WRITTEN(culture_add_turn);
-CIV3_RECOMPILED(palace_add_levels);
 CIV3_RECOMPILED(palace_can_upgrade);
 CIV3_RECOMPILED(palace_upgrade);
 CIV3_RECOMPILED(palace_view_show);
@@ -372,7 +372,7 @@ void do_production_phase(rc::Cpu& c, Player p) {
 		virtual_at(c, depth, p.addr, Player::consider_mobilization);
 	}
 	direct_at<limit_rates>(c, depth, p);
-	method_at(c, depth, civ3_palace_add_levels, globals::palaces + u32(p.id()) * palace_size, {u32(p.id())});
+	direct_at<palaces::add_levels>(c, depth, Palace(c, globals::palaces + u32(p.id()) * palace_size), p.id());
 	if (static_cast<uint8_t>(method_at(c, depth, civ3_palace_can_upgrade, globals::palaces + u32(p.id()) * palace_size)) &&
 	    p.id() == screen_player(c) && !multiplayer(c) && the_scenario(c).game_setup().unknown_1a72() == 0) {
 		palace_popup(c, p, globals::palaces + u32(p.id()) * palace_size);
