@@ -48,7 +48,9 @@
 //!   the world's, which would have the writer's fopen fail (and fprintf crash, as in the game) or a
 //!   read fail short of the end, which the reader's loop never reaches;
 //! - hof-hall: the Hall of Fame (ecx), of random bytes but its two lists, of none to two nodes each,
-//!   whose vtable has thiscall1 at its destructor's slot;
+//!   whose vtable has thiscall1 at its destructor's slot; hof-form, the same as the whole form at
+//!   its global (hall_of_fame) with its vtable, hof-form-surface its surface (+0x274), and
+//!   hof-form-global, that in place;
 //! - hof-players (a global, players): the first four players' race, difficulty, score (a float) and
 //!   victory points (the second of unknown_11c8), where players has them and at their named globals,
 //!   which the originals read, and the leader's name that player_leader_name's stub gives (HOF_LEADER):
@@ -123,6 +125,8 @@ const BUTTON_SLOTS: i64 = 0x10;
 const IMAGE_SLOTS: i64 = 0xE0;
 // The Hall of Fame (HallOfFame): its size, its lists' places, and a node's size and next.
 const HALL_SIZE: usize = 0x2544;
+// The whole form, to the end of its scroll bar (civ3/include/civ3/game/hall_of_fame.h).
+const FORM_SIZE: usize = 0x3904;
 const HALL_LISTS: [usize; 2] = [0x252C, 0x2538];
 const NODE_SIZE: i64 = 0x11C;
 const NODE_NEXT: i64 = 0x118;
@@ -465,8 +469,8 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             cx.st.write32(HOF_IMAGE, image);
             Val::Int(a)
         }
-        "hof-hall" => {
-            let mut hall = Sparse::new(HALL_SIZE);
+        "hof-hall" | "hof-form" | "hof-form-surface" | "hof-form-global" => {
+            let mut hall = Sparse::new(if k.base == "hof-hall" { HALL_SIZE } else { FORM_SIZE });
             let vt = cx.lay.place(cx.rng, 0x20, 0)?;
             cx.st.write32(vt, cx.guests["thiscall1"].entry());
             for at in HALL_LISTS {
@@ -484,9 +488,23 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
                 }
                 hall.put_u32(at + 4, nodes.first().copied().unwrap_or(0));
             }
-            let a = cx.lay.place(cx.rng, HALL_SIZE as i64, 0)?;
+            if k.base == "hof-hall" {
+                let a = cx.lay.place(cx.rng, HALL_SIZE as i64, 0)?;
+                cx.st.write_sparse(a, &hall);
+                return Ok(Val::Int(a));
+            }
+            // The whole form at its global, the only one there is, whose destructor's callees
+            // are the stubs': its vtable is the global's first dword.
+            let a = cx.places["hall_of_fame"];
+            let vtable = cx.places["hall_of_fame_vtable"];
+            hall.put_u32(0, vtable);
             cx.st.write_sparse(a, &hall);
-            Val::Int(a)
+            Val::Int(match k.base {
+                "hof-form" => a,
+                // Its surface's `this`, which the surface's vtable's slots get.
+                "hof-form-surface" => a + 0x274,
+                _ => vtable,
+            })
         }
         "hof-players" => {
             let leader = match edge {
@@ -585,6 +603,9 @@ pub fn module() -> Module {
             KindDecl::new("hof-scores-out", 3).files(),
             KindDecl::new("hof-scores-in", 2).files(),
             KindDecl::new("hof-hall", 3).guests(&[("thiscall1", None)]),
+            KindDecl::new("hof-form", 3).guests(&[("thiscall1", None)]),
+            KindDecl::new("hof-form-surface", 3).guests(&[("thiscall1", None)]),
+            KindDecl::new("hof-form-global", 3).guests(&[("thiscall1", None)]),
             KindDecl::new("hof-players", LEADERS.len() as i64),
             KindDecl::new("hof-civ", CIVS - 1),
             KindDecl::new("hof-difficulty", DIFFICULTIES as i64),
@@ -595,7 +616,7 @@ pub fn module() -> Module {
         // names.
         looping: Some(Loop::Order(&[
             "hof-labels", "hof-folder", "hof-file", "hof-labels-file", "hof-scores-out", "hof-scores-in", "hof-record", "hof-record-global", "hof-name", "hof-civs", "hof-difficulties",
-            "hof-screen", "hof-hall", "hof-players", "hof-civ", "hof-difficulty", "hof-player", "hof-scenario-file",
+            "hof-screen", "hof-hall", "hof-form", "hof-form-surface", "hof-form-global", "hof-players", "hof-civ", "hof-difficulty", "hof-player", "hof-scenario-file",
         ])),
         value: Some(value),
         ..Module::default()

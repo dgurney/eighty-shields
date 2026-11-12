@@ -17,7 +17,8 @@
 //!   them (its only caller runs once, at the start), and allocations that hold (the lists'
 //!   pushes write through them unchecked);
 //! - loader-zeros:<global>:<size>: a global's bytes as the loader leaves them, zeros, as the
-//!   C runtime's static constructors find them.
+//!   C runtime's static constructors find them; static-object:<global>:<size>, the same, and the
+//!   global's address (ecx), for the constructor of a class that only that global is of.
 
 use crate::{d, ljust};
 use civ3_gen::args::{Kind, Val};
@@ -144,10 +145,10 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             cx.ctx.allocations_hold = true;
             0
         }
-        "loader-zeros" => {
+        "loader-zeros" | "static-object" => {
             // A global as the loader leaves it, which a static constructor finds: the C
             // runtime's table runs each of them once, before WinMain and anything else
-            // writes it. The global's first dword is this kind's 0.
+            // writes it. The global's first dword is loader-zeros' 0.
             let (name, size) = param.split_once(':').expect("loader-zeros:<global>:<size>");
             let size = i64::from_str_radix(size.trim_start_matches("0x"), 16).expect("loader-zeros' size in hex");
             let at = cx.places[name];
@@ -155,7 +156,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             let why = "the loader's zeros, which a static constructor of the C runtime's table finds";
             ranges::reached(cx.st, Where::Address(at), why, size);
             ranges::reached(cx.st, Where::Name(format!("g:{name}")), why, 4);
-            0
+            if k.base == "static-object" { at } else { 0 }
         }
         _ => unreachable!("{}", k.base),
     }))
@@ -181,6 +182,7 @@ pub fn module() -> Module {
             KindDecl::new("win-screen-rect", SIZES.len() as i64),
             KindDecl::new("win-art-list", 1),
             KindDecl::new("loader-zeros", 1).param(),
+            KindDecl::new("static-object", 1).param(),
         ],
         looping: Some(Loop::First(&[])),
         value: Some(value),

@@ -12,6 +12,9 @@
 #pragma once
 
 #include "civ3/engine/dataio.h"
+#include "civ3/engine/flc.h"
+#include "civ3/ui/controls.h"
+#include "civ3/ui/scroll_bar.h"
 #include "civ3/native.h"
 #include "civ3/view.h"
 
@@ -168,9 +171,9 @@ struct HighScore : View<HighScore, HighScoreLayout> {
 
 // The Hall of Fame's lists of high scores (0x00b2c678 + 0x252c): the
 // first, by score, and one more, which the read empties too. Each is a
-// field, its first node and a cursor.
+// vtable, its first node and a cursor.
 struct HighScoreListLayout {
-	uint32_t unknown_0;                // 0x0
+	uint32_t vtable;                   // 0x0, globals::high_score_list_vtable
 	gaddr<HighScore> first;            // 0x4
 	gaddr<HighScore> cursor;           // 0x8
 };
@@ -180,22 +183,36 @@ static_assert(sizeof(HighScoreListLayout) == 0xc);
 
 struct HighScoreList : View<HighScoreList, HighScoreListLayout> {
 	using View::View;
-	CIV3_FIELDS(unknown_0, first, cursor)
+	CIV3_FIELDS(vtable, first, cursor)
 };
 
+// The Hall of Fame's form (hall_of_fame), as far as its constructor and
+// destructor know it: its background, cut from a picture of 1024 by 768
+// (0x0053f7bc), two sprites that nothing else uses, its one button (at
+// 0x3de, 0x2da: 0x0053f8d3), its lists and its scroll bar.
 struct HallOfFameLayout {
 	static constexpr bool partial = true;
 
-	uint8_t pad0[0x252c];
+	embed<Form> form;                  // 0x0000
+	uint8_t pad0[0x1dd4 - 0x574];
+	embed<Sprite> background;          // 0x1dd4
+	embed<Sprite> unused_1e00;         // 0x1e00
+	embed<Sprite> unused_1e2c;         // 0x1e2c
+	embed<Button> button;              // 0x1e58
 	embed<HighScoreList> scores;       // 0x252c
 	embed<HighScoreList> others;       // 0x2538
+	embed<ScrollBar> scroll_bar;       // 0x2544
 };
+static_assert(offsetof(HallOfFameLayout, background) == 0x1dd4);
+static_assert(offsetof(HallOfFameLayout, unused_1e00) == 0x1e00);
+static_assert(offsetof(HallOfFameLayout, button) == 0x1e58);
 static_assert(offsetof(HallOfFameLayout, scores) == 0x252c);
 static_assert(offsetof(HallOfFameLayout, others) == 0x2538);
+static_assert(offsetof(HallOfFameLayout, scroll_bar) == 0x2544);
 
 struct HallOfFame : View<HallOfFame, HallOfFameLayout> {
 	using View::View;
-	CIV3_FIELDS(scores, others)
+	CIV3_FIELDS(form, background, unused_1e00, unused_1e2c, button, scores, others, scroll_bar)
 };
 
 namespace hall_of_fame {

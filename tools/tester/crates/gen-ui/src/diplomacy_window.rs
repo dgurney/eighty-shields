@@ -2,7 +2,7 @@
 //!
 //! - `fields`: what the form and its world have more for these methods: the advisor's words' times
 //!   and fade, which the poll steps; the players' wars, which the opening picks the tune by, and the
-//!   menu bar it dismisses; the ids of the network session's players, which the voice chat's key
+//!   right-click menu it dismisses; the ids of the network session's players, which the voice chat's key
 //!   reads; and for the art's load the paths it kept, the picture that pcx_read's stub gives, and
 //!   its lists of names, none before the first game; for the right click the boxes of the screen,
 //!   the table's first offers, the game's popup and what the player entered in it.
@@ -88,8 +88,8 @@ pub fn fields(cx: &mut Cx, data: &mut Sparse) -> R<()> {
             for (p, row) in wars.iter().enumerate() {
                 cx.st.write(cx.places["players"] + invariants::PLAYER_SIZE * p as i64 + PLAYER_AT_WAR, row);
             }
-            // The menu bar, which the opening dismisses where it is shown: the end of its modal run.
-            write_table(cx, cx.places["menu_bar"], &[(0x114, "thiscall0")])?;
+            // The right-click menu, which the opening dismisses where it is shown: the end of its modal run.
+            write_table(cx, cx.places["right_click_menu"], &[(0x114, "thiscall0")])?;
         }
         "diplomacy_form_load_art" => {
             // The paths kept of the pictures: none (before the first game), the name's (which the

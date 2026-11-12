@@ -1,23 +1,128 @@
 // The static constructors of the interface's global screens, forms, popups
 // and their art, which the C runtime's table of initialisers (0x00680004)
 // runs once before WinMain, and the destructors that they give atexit,
-// which its exit calls once, last registered first. Each constructs its
-// global with its class's constructor; the classes' own constructors and
-// destructors are written with their classes, or still recompiled.
+// which its exit calls on each walk of its callbacks, last registered first.
+// Each constructs its global with its class's constructor; the classes'
+// own constructors and destructors are written with their classes, or here
+// for the classes that only these globals are of.
 #include "civ3/crt/runtime.h"
+#include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"
+#include "civ3/game/hall_of_fame.h"
 #include "civ3/override.h"
+#include "civ3/ui/controls.h"
 #include "civ3/ui/civilopedia_form.h"
+#include "civ3/ui/context_menu.h"
+#include "civ3/ui/game_popup.h"
+#include "civ3/ui/name_list.h"
+#include "civ3/ui/scroll_bar.h"
+
+#include <cstring>
 
 CIV3_HAND_WRITTEN(atexit);
+CIV3_HAND_WRITTEN(form_construct);
+CIV3_HAND_WRITTEN(sprite_construct);
+CIV3_HAND_WRITTEN(sprite_release);
+CIV3_HAND_WRITTEN(surface_construct);
+CIV3_HAND_WRITTEN(scroll_bar_construct);
+CIV3_HAND_WRITTEN(scroll_bar_reset);
+CIV3_HAND_WRITTEN(timer_construct);
+CIV3_RECOMPILED(game_popup_construct);
+CIV3_RECOMPILED(right_click_menu_destruct);
+CIV3_RECOMPILED(history_book_destruct);
+CIV3_RECOMPILED(arena_list_destruct);
+CIV3_RECOMPILED(diplomacy_form_destruct);
+CIV3_HAND_WRITTEN(diplomacy_form_construct);
+CIV3_HAND_WRITTEN(right_click_menu_construct);
+CIV3_HAND_WRITTEN(notice_popup_construct);
+CIV3_HAND_WRITTEN(history_book_construct);
+CIV3_HAND_WRITTEN(hall_of_fame_construct);
+CIV3_HAND_WRITTEN(hall_of_fame_destruct);
+CIV3_HAND_WRITTEN(hall_of_fame_delete);
+CIV3_HAND_WRITTEN(form_destruct);
+CIV3_RECOMPILED(campaign_screen_construct);
+CIV3_RECOMPILED(credits_construct);
+CIV3_RECOMPILED(culture_advisor_construct);
+CIV3_RECOMPILED(demographics_construct);
+CIV3_RECOMPILED(era_splash_construct);
+CIV3_RECOMPILED(espionage_screen_construct);
+CIV3_RECOMPILED(foreign_advice_construct);
+CIV3_RECOMPILED(game_menu_construct);
+CIV3_RECOMPILED(info_screen_f7_construct);
+CIV3_RECOMPILED(main_screen_construct);
+CIV3_RECOMPILED(menu_unit_items_construct);
+CIV3_RECOMPILED(other_window_a_construct);
+CIV3_RECOMPILED(other_window_b_construct);
+CIV3_RECOMPILED(palace_view_construct);
+CIV3_RECOMPILED(replay_screen_construct);
+CIV3_RECOMPILED(resources_by_player_construct);
+CIV3_RECOMPILED(spaceship_screen_construct);
+CIV3_RECOMPILED(tile_info_construct);
+CIV3_RECOMPILED(tutorial_construct);
+CIV3_RECOMPILED(unused_buttons_form_construct);
+CIV3_RECOMPILED(unused_form_construct);
+CIV3_RECOMPILED(wonder_movie_construct);
 
 namespace {
 
 namespace globals = civ3::globals;
 namespace entries = civ3::entries;
 using civ3::gaddr;
+using civ3::Sprite;
 
 uint32_t at_exit(rc::Cpu& c, uint32_t destroy) { return civ3::call(c, civ3_atexit, {destroy}); }
+
+// A global constructed by its class's constructor (thiscall, no arguments).
+uint32_t object(rc::Cpu& c, rc::HostFn construct, uint32_t global, uint32_t destroy) {
+	civ3::call_method(c, construct, global);
+	return at_exit(c, destroy);
+}
+uint32_t game_popup(rc::Cpu& c, uint32_t global, uint32_t destroy) {
+	return object(c, civ3_game_popup_construct, global, destroy);
+}
+uint32_t sprite(rc::Cpu& c, uint32_t global, uint32_t destroy) { return object(c, civ3_sprite_construct, global, destroy); }
+
+// A sprite's destructor, inlined: the sprite's own vtable put back over a
+// derived one's, then its release.
+void destruct_sprite(rc::Cpu& c, Sprite s) {
+	s.vtable() = globals::sprite_vtable;
+	civ3::call_method(c, civ3_sprite_release, s.addr);
+}
+uint32_t destroy_sprite(rc::Cpu& c, uint32_t global) {
+	destruct_sprite(c, Sprite(c, global));
+	return c.eax;
+}
+
+// The destructors of the scenario screen's statics, each guarded by a bit of
+// its own, which it sets as it runs: the exit runs it again where a later
+// destructor calls exit and starts the walk of the callbacks again
+// (engine_cursor_sprite_destroy's comment in overrides.toml says how).
+bool first_time(rc::Cpu& c, uint32_t guard, uint8_t bit) {
+	const uint8_t done = rc::rd8(c.mem, guard);
+	if (done & bit) return false;
+	rc::wr8(c.mem, guard, static_cast<uint8_t>(done | bit));
+	return true;
+}
+uint32_t destroy_guarded_sprite(rc::Cpu& c, uint32_t guard, uint8_t bit, uint32_t global) {
+	if (!first_time(c, guard, bit)) return c.eax;
+	Sprite(c, global).vtable() = globals::sprite_vtable;
+	return civ3::call_method(c, civ3_sprite_release, global);
+}
+// A name list's destructor, inlined: the destructor of its virtual base's
+// arena part, which gives the object arena back.
+uint32_t destroy_guarded_list(rc::Cpu& c, uint32_t guard, uint8_t bit, uint32_t global) {
+	if (!first_time(c, guard, bit)) return c.eax;
+	const civ3::NameList list(c, global);
+	civ3::call_method(c, civ3_arena_list_destruct, list.base_vtable().addr);
+	const uint32_t arena = list.base_arena();
+	list.base_vtable() = globals::arena_object_vtable;
+	rc::wr32(c.mem, globals::object_arena, arena);
+	return arena;
+}
+
+// One of the 22 sprites that nothing but their constructors and
+// destructors use.
+uint32_t unused_popup_sprite(uint32_t i) { return globals::unused_popup_sprites + i * Sprite::size; }
 
 } // namespace
 
@@ -32,12 +137,267 @@ CIV3_CDECL(civilopedia_destroy) {
 }
 CIV3_CDECL(civilopedia_covers_initialize) {
 	civ3::direct<civ3::crt::eh_vector_constructor_iterator>(c, gaddr<void>(globals::civilopedia_covers),
-	                                                        civ3::Sprite::size, 8, entries::sprite_construct,
+	                                                        Sprite::size, 8, entries::sprite_construct,
 	                                                        entries::sprite_destruct);
 	return at_exit(c, entries::civilopedia_covers_destroy);
 }
 CIV3_CDECL(civilopedia_covers_destroy) {
 	civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, gaddr<void>(globals::civilopedia_covers),
-	                                                       civ3::Sprite::size, 8, entries::sprite_destruct);
+	                                                       Sprite::size, 8, entries::sprite_destruct);
 	return 0;
 }
+
+// The screens and forms, constructed by their classes' constructors.
+CIV3_CDECL(campaign_screen_initialize) { return object(c, civ3_campaign_screen_construct, globals::campaign_screen, entries::campaign_screen_destroy); }
+CIV3_CDECL(main_screen_initialize) { return object(c, civ3_main_screen_construct, globals::main_screen, entries::main_screen_destroy); }
+CIV3_CDECL(menu_unit_items_initialize) { return object(c, civ3_menu_unit_items_construct, globals::menu_unit_items, entries::menu_unit_items_destroy); }
+CIV3_CDECL(credits_initialize) { return object(c, civ3_credits_construct, globals::credits, entries::credits_destroy); }
+CIV3_CDECL(culture_advisor_initialize) { return object(c, civ3_culture_advisor_construct, globals::culture_advisor_state, entries::culture_advisor_destroy); }
+CIV3_CDECL(demographics_initialize) { return object(c, civ3_demographics_construct, globals::demographics, entries::demographics_destroy); }
+CIV3_CDECL(other_window_a_initialize) { return object(c, civ3_other_window_a_construct, globals::other_window_a, entries::other_window_a_destroy); }
+CIV3_CDECL(era_splash_initialize) { return object(c, civ3_era_splash_construct, globals::era_splash, entries::era_splash_destroy); }
+CIV3_CDECL(espionage_screen_initialize) { return object(c, civ3_espionage_screen_construct, globals::espionage_screen, entries::espionage_screen_destroy); }
+CIV3_CDECL(unused_form_initialize) { return object(c, civ3_unused_form_construct, globals::unused_form, entries::unused_form_destroy); }
+CIV3_CDECL(foreign_advice_initialize) { return object(c, civ3_foreign_advice_construct, globals::foreign_advice, entries::foreign_advice_destroy); }
+CIV3_CDECL(game_menu_initialize) { return object(c, civ3_game_menu_construct, globals::game_menu, entries::game_menu_destroy); }
+CIV3_CDECL(other_window_b_initialize) { return object(c, civ3_other_window_b_construct, globals::other_window_b, entries::other_window_b_destroy); }
+CIV3_CDECL(palace_view_initialize) { return object(c, civ3_palace_view_construct, globals::palace_view, entries::palace_view_destroy); }
+CIV3_CDECL(replay_screen_initialize) { return object(c, civ3_replay_screen_construct, globals::replay_screen, entries::replay_screen_destroy); }
+CIV3_CDECL(unused_buttons_form_initialize) { return object(c, civ3_unused_buttons_form_construct, globals::unused_buttons_form, entries::unused_buttons_form_destroy); }
+CIV3_CDECL(spaceship_screen_initialize) { return object(c, civ3_spaceship_screen_construct, globals::spaceship_screen, entries::spaceship_screen_destroy); }
+CIV3_CDECL(tile_info_initialize) { return object(c, civ3_tile_info_construct, globals::tile_info, entries::tile_info_destroy); }
+CIV3_CDECL(resources_by_player_initialize) { return object(c, civ3_resources_by_player_construct, globals::resources_by_player, entries::resources_by_player_destroy); }
+CIV3_CDECL(tutorial_initialize) { return object(c, civ3_tutorial_construct, globals::tutorial, entries::tutorial_destroy); }
+CIV3_CDECL(wonder_movie_initialize) { return object(c, civ3_wonder_movie_construct, globals::wonder_movie, entries::wonder_movie_destroy); }
+CIV3_CDECL(info_screen_f7_initialize) { return object(c, civ3_info_screen_f7_construct, globals::info_screen_f7, entries::info_screen_f7_destroy); }
+
+// The game's popups.
+CIV3_CDECL(popup_form_initialize) { return game_popup(c, globals::popup_form, entries::popup_form_destroy); }
+CIV3_CDECL(unused_game_popup_a_initialize) { return game_popup(c, globals::unused_game_popup_a, entries::unused_game_popup_a_destroy); }
+CIV3_CDECL(unused_game_popup_b_initialize) { return game_popup(c, globals::unused_game_popup_b, entries::unused_game_popup_b_destroy); }
+CIV3_CDECL(stealth_target_popup_initialize) { return game_popup(c, globals::stealth_target_popup, entries::stealth_target_popup_destroy); }
+CIV3_CDECL(telepad_popup_initialize) { return game_popup(c, globals::telepad_popup, entries::telepad_popup_destroy); }
+CIV3_CDECL(popup_initialize) { return game_popup(c, globals::popup, entries::popup_destroy); }
+
+// The 22 unused sprites, in the table's order, the last first. The
+// destructors of all but the first six are the advisors' issue's (#338).
+CIV3_CDECL(unused_popup_sprite_21_initialize) { return sprite(c, unused_popup_sprite(21), entries::unused_popup_sprite_21_destroy); }
+CIV3_CDECL(unused_popup_sprite_20_initialize) { return sprite(c, unused_popup_sprite(20), entries::unused_popup_sprite_20_destroy); }
+CIV3_CDECL(unused_popup_sprite_19_initialize) { return sprite(c, unused_popup_sprite(19), entries::unused_popup_sprite_19_destroy); }
+CIV3_CDECL(unused_popup_sprite_18_initialize) { return sprite(c, unused_popup_sprite(18), entries::unused_popup_sprite_18_destroy); }
+CIV3_CDECL(unused_popup_sprite_17_initialize) { return sprite(c, unused_popup_sprite(17), entries::unused_popup_sprite_17_destroy); }
+CIV3_CDECL(unused_popup_sprite_16_initialize) { return sprite(c, unused_popup_sprite(16), entries::unused_popup_sprite_16_destroy); }
+CIV3_CDECL(unused_popup_sprite_15_initialize) { return sprite(c, unused_popup_sprite(15), entries::unused_popup_sprite_15_destroy); }
+CIV3_CDECL(unused_popup_sprite_14_initialize) { return sprite(c, unused_popup_sprite(14), entries::unused_popup_sprite_14_destroy); }
+CIV3_CDECL(unused_popup_sprite_13_initialize) { return sprite(c, unused_popup_sprite(13), entries::unused_popup_sprite_13_destroy); }
+CIV3_CDECL(unused_popup_sprite_12_initialize) { return sprite(c, unused_popup_sprite(12), entries::unused_popup_sprite_12_destroy); }
+CIV3_CDECL(unused_popup_sprite_11_initialize) { return sprite(c, unused_popup_sprite(11), entries::unused_popup_sprite_11_destroy); }
+CIV3_CDECL(unused_popup_sprite_10_initialize) { return sprite(c, unused_popup_sprite(10), entries::unused_popup_sprite_10_destroy); }
+CIV3_CDECL(unused_popup_sprite_9_initialize) { return sprite(c, unused_popup_sprite(9), entries::unused_popup_sprite_9_destroy); }
+CIV3_CDECL(unused_popup_sprite_8_initialize) { return sprite(c, unused_popup_sprite(8), entries::unused_popup_sprite_8_destroy); }
+CIV3_CDECL(unused_popup_sprite_7_initialize) { return sprite(c, unused_popup_sprite(7), entries::unused_popup_sprite_7_destroy); }
+CIV3_CDECL(unused_popup_sprite_6_initialize) { return sprite(c, unused_popup_sprite(6), entries::unused_popup_sprite_6_destroy); }
+CIV3_CDECL(unused_popup_sprite_5_initialize) { return sprite(c, unused_popup_sprite(5), entries::unused_popup_sprite_5_destroy); }
+CIV3_CDECL(unused_popup_sprite_4_initialize) { return sprite(c, unused_popup_sprite(4), entries::unused_popup_sprite_4_destroy); }
+CIV3_CDECL(unused_popup_sprite_3_initialize) { return sprite(c, unused_popup_sprite(3), entries::unused_popup_sprite_3_destroy); }
+CIV3_CDECL(unused_popup_sprite_2_initialize) { return sprite(c, unused_popup_sprite(2), entries::unused_popup_sprite_2_destroy); }
+CIV3_CDECL(unused_popup_sprite_1_initialize) { return sprite(c, unused_popup_sprite(1), entries::unused_popup_sprite_1_destroy); }
+CIV3_CDECL(unused_popup_sprite_0_initialize) { return sprite(c, unused_popup_sprite(0), entries::unused_popup_sprite_0_destroy); }
+CIV3_CDECL(unused_popup_sprite_0_destroy) { return destroy_sprite(c, unused_popup_sprite(0)); }
+CIV3_CDECL(unused_popup_sprite_1_destroy) { return destroy_sprite(c, unused_popup_sprite(1)); }
+CIV3_CDECL(unused_popup_sprite_2_destroy) { return destroy_sprite(c, unused_popup_sprite(2)); }
+CIV3_CDECL(unused_popup_sprite_3_destroy) { return destroy_sprite(c, unused_popup_sprite(3)); }
+CIV3_CDECL(unused_popup_sprite_4_destroy) { return destroy_sprite(c, unused_popup_sprite(4)); }
+CIV3_CDECL(unused_popup_sprite_5_destroy) { return destroy_sprite(c, unused_popup_sprite(5)); }
+
+// The scenario screen's art: the frame of its list (Art\Scenario Mgmt's
+// SCENARIO POP UP.PCX), its background and art\file.pcx's icons, and its
+// three lists of files. The destructors of the middle, the background and
+// the pieces of the frame but the right and the top one are #336's.
+CIV3_CDECL(scenario_pane_middle_initialize) {
+	return object(c, civ3_surface_construct, globals::scenario_pane_middle, entries::scenario_pane_middle_destroy);
+}
+CIV3_CDECL(scenario_background_initialize) { return sprite(c, globals::scenario_background, entries::scenario_background_destroy); }
+CIV3_CDECL(scenario_pane_bottom_initialize) { return sprite(c, globals::scenario_pane_bottom, entries::scenario_pane_bottom_destroy); }
+CIV3_CDECL(scenario_pane_bottom_left_initialize) { return sprite(c, globals::scenario_pane_bottom_left, entries::scenario_pane_bottom_left_destroy); }
+CIV3_CDECL(scenario_pane_bottom_right_initialize) { return sprite(c, globals::scenario_pane_bottom_right, entries::scenario_pane_bottom_right_destroy); }
+CIV3_CDECL(scenario_pane_left_initialize) { return sprite(c, globals::scenario_pane_left, entries::scenario_pane_left_destroy); }
+CIV3_CDECL(scenario_pane_right_initialize) { return sprite(c, globals::scenario_pane_right, entries::scenario_pane_right_destroy); }
+CIV3_CDECL(scenario_pane_right_destroy) { return destroy_guarded_sprite(c, globals::scenario_statics_destroyed, 0x40, globals::scenario_pane_right); }
+CIV3_CDECL(scenario_pane_top_initialize) { return sprite(c, globals::scenario_pane_top, entries::scenario_pane_top_destroy); }
+CIV3_CDECL(scenario_pane_top_destroy) { return destroy_guarded_sprite(c, globals::scenario_statics_destroyed, 0x80, globals::scenario_pane_top); }
+CIV3_CDECL(scenario_pane_top_left_initialize) { return sprite(c, globals::scenario_pane_top_left, entries::scenario_pane_top_left_destroy); }
+CIV3_CDECL(scenario_pane_top_left_destroy) { return destroy_guarded_sprite(c, globals::scenario_statics_destroyed_2, 0x01, globals::scenario_pane_top_left); }
+CIV3_CDECL(scenario_pane_top_right_initialize) { return sprite(c, globals::scenario_pane_top_right, entries::scenario_pane_top_right_destroy); }
+CIV3_CDECL(scenario_pane_top_right_destroy) { return destroy_guarded_sprite(c, globals::scenario_statics_destroyed_2, 0x02, globals::scenario_pane_top_right); }
+CIV3_CDECL(scenario_icon_bic_initialize) { return sprite(c, globals::scenario_icon_bic, entries::scenario_icon_bic_destroy); }
+CIV3_CDECL(scenario_icon_bic_destroy) { return destroy_guarded_sprite(c, globals::scenario_statics_destroyed_2, 0x04, globals::scenario_icon_bic); }
+CIV3_CDECL(scenario_icon_bix_initialize) { return sprite(c, globals::scenario_icon_bix, entries::scenario_icon_bix_destroy); }
+CIV3_CDECL(scenario_icon_bix_destroy) { return destroy_guarded_sprite(c, globals::scenario_statics_destroyed_2, 0x08, globals::scenario_icon_bix); }
+CIV3_CDECL(scenario_icon_file_initialize) { return sprite(c, globals::scenario_icon_file, entries::scenario_icon_file_destroy); }
+CIV3_CDECL(scenario_icon_file_destroy) { return destroy_guarded_sprite(c, globals::scenario_statics_destroyed_2, 0x10, globals::scenario_icon_file); }
+// The lists, complete objects.
+CIV3_CDECL(scenario_list_bic_initialize) {
+	civ3::direct<civ3::ui::name_list_construct>(c, civ3::NameList(c, globals::scenario_list_bic), 1);
+	return at_exit(c, entries::scenario_list_bic_destroy);
+}
+CIV3_CDECL(scenario_list_bic_destroy) { return destroy_guarded_list(c, globals::scenario_statics_destroyed_2, 0x20, globals::scenario_list_bic); }
+CIV3_CDECL(scenario_list_bix_initialize) {
+	civ3::direct<civ3::ui::name_list_construct>(c, civ3::NameList(c, globals::scenario_list_bix), 1);
+	return at_exit(c, entries::scenario_list_bix_destroy);
+}
+CIV3_CDECL(scenario_list_bix_destroy) { return destroy_guarded_list(c, globals::scenario_lists_destroyed, 0x01, globals::scenario_list_bix); }
+CIV3_CDECL(scenario_list_biq_initialize) {
+	civ3::direct<civ3::ui::name_list_construct>(c, civ3::NameList(c, globals::scenario_list_biq), 1);
+	return at_exit(c, entries::scenario_list_biq_destroy);
+}
+CIV3_CDECL(scenario_list_biq_destroy) { return destroy_guarded_list(c, globals::scenario_lists_destroyed, 0x02, globals::scenario_list_biq); }
+
+// The main screen's right-click menu, a context menu of a class of its own
+// whose fields after the context menu's are the map's drag state
+// (map_drag): cleared, with its 0x4 1, as a click resets it but for its
+// flag at 0x18 (main_screen.cpp's reset_drag).
+CIV3_THISCALL(right_click_menu_construct, 0) {
+	constexpr uint32_t drag_at = 0x21b4;
+	const civ3::ContextMenu menu(c, c.ecx);
+	civ3::direct<civ3::ui::context_menu_construct>(c, menu);
+	const uint32_t drag = menu.addr + drag_at;
+	menu.form().window().vtable() = globals::right_click_menu_vtable;
+	for (const uint32_t at : {0x00u, 0x0cu, 0x10u, 0x14u}) rc::wr32(c.mem, drag + at, 0);
+	rc::wr8(c.mem, drag + 0x08, 0);
+	menu.form().surface().vtable() = globals::right_click_menu_part_vtable;
+	rc::wr32(c.mem, drag + 0x04, 1);
+	return menu.addr;
+}
+CIV3_CDECL(right_click_menu_initialize) {
+	return object(c, civ3_right_click_menu_construct, globals::right_click_menu, entries::right_click_menu_destroy);
+}
+CIV3_CDECL(right_click_menu_destroy) {
+	return civ3::call_method(c, civ3_right_click_menu_destruct, globals::right_click_menu);
+}
+
+// The notice popup (notice_popup): a game popup with a timer that closes it
+// and a byte of flags.
+namespace {
+constexpr uint32_t notice_timer_at = 0x26b4, notice_flags_at = 0x26e4;
+}
+CIV3_THISCALL(notice_popup_construct, 0) {
+	const civ3::GamePopup popup(c, c.ecx);
+	civ3::ui::construct_game_popup(c, 0, popup);
+	civ3::call_method(c, civ3_timer_construct, popup.addr + notice_timer_at);
+	const civ3::Form form = civ3::Popup(c, popup.addr).form();
+	form.window().vtable() = globals::notice_popup_vtable;
+	form.surface().vtable() = globals::notice_popup_part_vtable;
+	rc::wr8(c.mem, popup.addr + notice_flags_at, 0);
+	return popup.addr;
+}
+CIV3_CDECL(notice_popup_initialize) {
+	return object(c, civ3_notice_popup_construct, globals::notice_popup, entries::notice_popup_destroy);
+}
+
+// The history book, a game popup with the pages of its two lists of
+// entries (eleven and five, each a dword and a byte), its sprite and what
+// it shows, all clear.
+namespace {
+constexpr uint32_t history_book_shown_at = 0x26b4, history_book_entries_at = 0x26b8,
+                   history_book_more_entries_at = 0x2710, history_book_lines_at = 0x2738,
+                   history_book_line_count_at = 0x2758, history_book_sprite_at = 0x275c,
+                   history_book_title_at = 0x2788, history_book_text_at = 0x288c;
+}
+CIV3_THISCALL(history_book_entry_construct, 0) {
+	rc::wr32(c.mem, c.ecx, 0);
+	rc::wr8(c.mem, c.ecx + 4, 0);
+	return c.ecx;
+}
+CIV3_THISCALL(history_book_construct, 0) {
+	const civ3::GamePopup popup(c, c.ecx);
+	const uint32_t book = popup.addr;
+	civ3::ui::construct_game_popup(c, 0, popup);
+	civ3::direct<civ3::crt::eh_vector_constructor_iterator>(c, gaddr<void>(book + history_book_entries_at), 8, 11,
+	                                                        entries::history_book_entry_construct,
+	                                                        entries::history_book_entry_destruct);
+	civ3::direct<civ3::crt::eh_vector_constructor_iterator>(c, gaddr<void>(book + history_book_more_entries_at), 8,
+	                                                        5, entries::history_book_entry_construct,
+	                                                        entries::history_book_entry_destruct);
+	civ3::call_method(c, civ3_sprite_construct, book + history_book_sprite_at);
+	const civ3::Form form = civ3::Popup(c, book).form();
+	form.window().vtable() = globals::history_book_vtable;
+	form.surface().vtable() = globals::history_book_part_vtable;
+	std::memset(civ3::ptr(c, book + history_book_lines_at), 0, 8 * 4);
+	rc::wr8(c.mem, book + history_book_shown_at, 0);
+	rc::wr32(c.mem, book + history_book_line_count_at, 0);
+	rc::wr8(c.mem, book + history_book_title_at, 0);
+	rc::wr8(c.mem, book + history_book_text_at, 0);
+	return book;
+}
+CIV3_CDECL(history_book_initialize) {
+	return object(c, civ3_history_book_construct, globals::history_book, entries::history_book_destroy);
+}
+CIV3_CDECL(history_book_destroy) { return civ3::call_method(c, civ3_history_book_destruct, globals::history_book); }
+
+// The Hall of Fame's form: its sprites, its button, its two lists of high
+// scores, empty, and its scroll bar.
+CIV3_THISCALL(hall_of_fame_construct, 0) {
+	const civ3::HallOfFame hof(c, c.ecx);
+	civ3::call_method(c, civ3_form_construct, hof.addr);
+	for (const Sprite s : {hof.background(), hof.unused_1e00(), hof.unused_1e2c()})
+		civ3::call_method(c, civ3_sprite_construct, s.addr);
+	civ3::direct<civ3::ui::button_construct>(c, hof.button());
+	for (const civ3::HighScoreList list : {hof.scores(), hof.others()}) {
+		list.vtable() = globals::high_score_list_vtable;
+		list.first().set(0);
+		list.cursor().set(0);
+	}
+	civ3::call_method(c, civ3_scroll_bar_construct, hof.scroll_bar().addr);
+	hof.form().window().vtable() = globals::hall_of_fame_vtable;
+	hof.form().surface().vtable() = globals::hall_of_fame_part_vtable;
+	return hof.addr;
+}
+CIV3_THISCALL(hall_of_fame_destruct, 0) {
+	const civ3::HallOfFame hof(c, c.ecx);
+	hof.form().window().vtable() = globals::hall_of_fame_vtable;
+	hof.form().surface().vtable() = globals::hall_of_fame_part_vtable;
+	// The scroll bar's destructor, inlined with its buttons'.
+	const civ3::ScrollBar bar = hof.scroll_bar();
+	bar.form().window().vtable() = globals::scroll_bar_vtable;
+	bar.form().surface().vtable() = globals::scroll_bar_part_vtable;
+	civ3::call_method(c, civ3_scroll_bar_reset, bar.addr);
+	civ3::ui::destruct_popup_button<civ3::ui::Inline::once>(c, 0, bar.last());
+	civ3::ui::destruct_popup_button<civ3::ui::Inline::once>(c, 0, bar.first());
+	civ3::call_method(c, civ3_form_destruct, bar.addr);
+	// The lists' scores deleted, the later list's first.
+	for (const civ3::HighScoreList list : {hof.others(), hof.scores()}) {
+		list.vtable() = globals::high_score_list_vtable;
+		list.cursor().set(list.first().get());
+		while (list.cursor().get()) {
+			list.cursor().set(list.cursor()->next());
+			if (const uint32_t score = list.first().get()) civ3::call_virtual(c, score, 0, {1});
+			list.first().set(list.cursor().get());
+		}
+	}
+	civ3::ui::destruct_popup_button<civ3::ui::Inline::once>(c, 0, hof.button());
+	for (const Sprite s : {hof.unused_1e2c(), hof.unused_1e00(), hof.background()}) destruct_sprite(c, s);
+	return civ3::call_method(c, civ3_form_destruct, hof.addr);
+}
+// Its scalar deleting destructor, slot 0 of its vtable, and the same from
+// its surface's, which `this` 0x274 into the form is.
+CIV3_THISCALL(hall_of_fame_delete, 1) {
+	const uint32_t self = c.ecx;
+	civ3::call_method(c, civ3_hall_of_fame_destruct, self);
+	if (A(0) & 1) civ3::direct<civ3::crt::operator_delete>(c, gaddr<void>(self));
+	return self;
+}
+CIV3_THISCALL(hall_of_fame_delete_from_surface, 1) {
+	return civ3::call_method(c, civ3_hall_of_fame_delete, c.ecx - civ3::Form::surface_at, {A(0)});
+}
+CIV3_CDECL(hall_of_fame_initialize) {
+	return object(c, civ3_hall_of_fame_construct, globals::hall_of_fame, entries::hall_of_fame_destroy);
+}
+CIV3_CDECL(hall_of_fame_destroy) { return civ3::call_method(c, civ3_hall_of_fame_destruct, globals::hall_of_fame); }
+
+// The diplomacy screen's form (civ3/ui/diplomacy_form.cpp has its
+// constructor).
+CIV3_CDECL(diplomacy_form_initialize) {
+	return object(c, civ3_diplomacy_form_construct, globals::diplomacy_form, entries::diplomacy_form_destroy);
+}
+CIV3_CDECL(diplomacy_form_destroy) { return civ3::call_method(c, civ3_diplomacy_form_destruct, globals::diplomacy_form); }

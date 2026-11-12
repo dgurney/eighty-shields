@@ -62,6 +62,11 @@ CIV3_HAND_WRITTEN(popup_show);
 CIV3_RECOMPILED(popup_form_set_text);
 CIV3_RECOMPILED(game_popup_construct);
 CIV3_RECOMPILED(game_popup_destruct);
+CIV3_HAND_WRITTEN(form_construct);
+CIV3_HAND_WRITTEN(sprite_construct);
+CIV3_HAND_WRITTEN(surface_construct);
+CIV3_HAND_WRITTEN(text_field_construct);
+CIV3_RECOMPILED(diplomacy_form_reset);
 CIV3_RECOMPILED(form_destruct);
 CIV3_RECOMPILED(popup_destruct);
 CIV3_RECOMPILED(player_has_treaty);
@@ -1315,3 +1320,44 @@ CIV3_ADAPTER(diplomacy_form_draw_tradeable_items, civ3::ui::diplomacy_form_draw_
 CIV3_ADAPTER(diplomacy_form_assemble_tradable_items, civ3::ui::diplomacy_form_assemble_tradable_items);
 CIV3_ADAPTER(diplomacy_form_print_ai_message, civ3::ui::diplomacy_form_print_ai_message);
 CIV3_ADAPTER(diplomacy_form_do_diplomacy, civ3::ui::diplomacy_form_do_diplomacy);
+
+// The constructor (0x00504450), of the global diplomacy_form alone: the
+// form, the table's lists of offers, the player's choices empty (a message
+// list, constructed inline), the boxes, the art, the leader's surface and
+// head, a text field, then its own vtables; no categories or items yet and
+// no path read, then the reset.
+CIV3_THISCALL(diplomacy_form_construct, 0) {
+	using civ3::gaddr;
+	namespace entries = civ3::entries;
+	namespace crt = civ3::crt;
+	// A text field after the layout's last field, which nothing here names.
+	constexpr uint32_t text_field_at = 0x2070;
+	const civ3::DiplomacyForm f(c, c.ecx);
+	civ3::call_method(c, civ3_form_construct, f.addr);
+	for (const uint32_t offers : {f.their_offers()[0].addr, f.our_offers()[0].addr})
+		civ3::direct<crt::eh_vector_constructor_iterator>(c, gaddr<void>(offers), sizeof(civ3::TripleListLayout), 32,
+		                                                  entries::triple_list_construct, entries::triple_list_destruct);
+	const civ3::TripleList choices = f.our_choices();
+	choices.vtable() = civ3::globals::message_list_vtable;
+	choices.head().set(0);
+	choices.tail().set(0);
+	choices.count() = 0;
+	civ3::direct<civ3::ui::table_construct>(c, f.boxes());
+	for (const civ3::Sprite s : {f.talk_art(), f.proposal_art(), f.trade_art(), f.up_arrow(), f.down_arrow(), f.person_art()})
+		civ3::call_method(c, civ3_sprite_construct, s.addr);
+	for (const uint32_t icons : {f.expanded_icons()[0].addr, f.icons()[0].addr})
+		civ3::direct<crt::eh_vector_constructor_iterator>(c, gaddr<void>(icons), civ3::Sprite::size, 11,
+		                                                  entries::sprite_construct, entries::sprite_destruct);
+	civ3::call_method(c, civ3_sprite_construct, f.advice_box().addr);
+	civ3::call_method(c, civ3_surface_construct, f.leader_surface().addr);
+	civ3::direct<civ3::ui::leader_art_construct>(c, f.leader());
+	civ3::call_method(c, civ3_text_field_construct, f.addr + text_field_at);
+	const civ3::Form form(c, f.addr);
+	form.window().vtable() = civ3::globals::diplomacy_form_vtable;
+	form.surface().vtable() = civ3::globals::diplomacy_form_surface_vtable;
+	f.categories().set(0);
+	for (uint32_t k = 0; k < 11; ++k) f.items()[k].set(0);
+	for (uint32_t k = 0; k < 9; ++k) rc::wr8(c.mem, f.paths().addr + k * 0x104, 0);
+	civ3::call_method(c, civ3_diplomacy_form_reset, f.addr);
+	return f.addr;
+}

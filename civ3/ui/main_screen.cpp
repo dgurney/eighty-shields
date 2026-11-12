@@ -733,7 +733,7 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 	const uint32_t frame = c.esp - depth;
 	const uint32_t next = frame + 0x18, blank = frame + 0x44, digits = frame + 0x50;
 	const uint32_t rename_popup = c.esp - popup_at, abandon_popup = frame + 0x140;
-	const ContextMenu menu(c, globals::menu_bar);
+	const ContextMenu menu(c, globals::right_click_menu);
 	const Game game = the_game(c);
 	const IdList units = the_unit_list(c);
 	const uint32_t items = globals::menu_unit_items, mp = globals::mp_object;
@@ -1360,7 +1360,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 	ch = static_cast<int32_t>(crt::to_upper(u32(key >= 'A' && key <= 'Z' ? key : ch)));
 	if (!shift) {
 		ch = static_cast<int32_t>(crt::to_lower(u32(ch)));
-		method_at(c, depth, civ3_context_menu_reset, globals::menu_bar);
+		method_at(c, depth, civ3_context_menu_reset, globals::right_click_menu);
 	}
 	if (rc::rd8(c.mem, globals::key_swallowed)) {
 		rc::wr8(c.mem, globals::key_swallowed, 0);
@@ -1370,13 +1370,13 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 	if (((import_at(c, depth, imports::GetAsyncKeyState, {0x10}) >> 8) & 0xff) &&
 	    rc::rd8(c.mem, globals::map_drag + 0x08)) {
 		// Shift with the drag's flag turns its direction round and shows it
-		// on the menu bar's item -2 [guess].
+		// on the right-click menu's item -2 [guess].
 		const int32_t dir = static_cast<int32_t>(rc::rd32(c.mem, globals::map_drag + 0x04)) >= 0 ? -1 : 1;
 		rc::wr32(c.mem, globals::map_drag + 0x04, u32(dir));
 		const uint32_t state = globals::drag_states + (dir > 0 ? 44 : 0);
-		method_at(c, depth, civ3_context_menu_set_state, globals::menu_bar, {0xfffffffe, state});
-		const uint32_t item = method_at(c, depth, civ3_context_menu_find, globals::menu_bar, {0xfffffffe});
-		method_at(c, depth, civ3_context_menu_draw_item, globals::menu_bar, {item, 0});
+		method_at(c, depth, civ3_context_menu_set_state, globals::right_click_menu, {0xfffffffe, state});
+		const uint32_t item = method_at(c, depth, civ3_context_menu_find, globals::right_click_menu, {0xfffffffe});
+		method_at(c, depth, civ3_context_menu_draw_item, globals::right_click_menu, {item, 0});
 	}
 	if (!key || key == 0x12) return 1;
 	if (key == 0x1b) {

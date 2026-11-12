@@ -5,15 +5,31 @@
 // its globals returns no caller reads.
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/unit_type.h"
+#include "civ3/game/hall_of_fame.h"
 #include "civ3/game/id_list.h"
+#include "civ3/game/replay.h"
 #include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
+
+#include <cstring>
 
 CIV3_HAND_WRITTEN(atexit);
 CIV3_HAND_WRITTEN(dataio_destruct);
 CIV3_RECOMPILED(remark);
 CIV3_RECOMPILED(remark_parse_command_line);
+CIV3_HAND_WRITTEN(opengl_construct);
+CIV3_HAND_WRITTEN(palette_construct);
+CIV3_HAND_WRITTEN(preferences_construct);
+CIV3_HAND_WRITTEN(tile_construct);
+CIV3_HAND_WRITTEN(timer_construct);
+CIV3_RECOMPILED(citizen_art_construct);
+CIV3_RECOMPILED(flak_units_construct);
+CIV3_RECOMPILED(game_construct);
+CIV3_RECOMPILED(history_construct);
+CIV3_RECOMPILED(unit_art_construct);
+CIV3_RECOMPILED(vector_construct);
+CIV3_RECOMPILED(victory_status_construct);
 
 namespace {
 
@@ -21,6 +37,12 @@ namespace globals = civ3::globals;
 namespace entries = civ3::entries;
 
 uint32_t at_exit(rc::Cpu& c, uint32_t destroy) { return civ3::call(c, civ3_atexit, {destroy}); }
+
+// A global constructed by its class's constructor (thiscall, no arguments).
+uint32_t object(rc::Cpu& c, rc::HostFn construct, uint32_t global, uint32_t destroy) {
+	civ3::call_method(c, construct, global);
+	return at_exit(c, destroy);
+}
 
 // A list by id as its constructor leaves it: empty, with no slots.
 void empty_id_list(rc::Cpu& c, uint32_t list, uint32_t vtable) {
@@ -190,4 +212,38 @@ CIV3_CDECL(remark_groups_initialize) {
 	// What remark kept of its return address.
 	rc::wr32(c.mem, globals::remark_return_address, 0);
 	return r;
+}
+
+// The objects constructed by their classes' constructors.
+CIV3_CDECL(unit_art_initialize) { return object(c, civ3_unit_art_construct, globals::unit_art, entries::unit_art_destroy); }
+CIV3_CDECL(citizen_art_initialize) { return object(c, civ3_citizen_art_construct, globals::citizen_art, entries::citizen_art_destroy); }
+CIV3_CDECL(input_timer_initialize) { return object(c, civ3_timer_construct, globals::input_timer, entries::input_timer_destroy); }
+CIV3_CDECL(lava_initialize) { return object(c, civ3_vector_construct, globals::lava, entries::lava_destroy); }
+CIV3_CDECL(game_initialize) { return object(c, civ3_game_construct, globals::game, entries::game_destroy); }
+CIV3_CDECL(opengl_renderer_initialize) { return object(c, civ3_opengl_construct, globals::opengl_renderer, entries::opengl_renderer_destroy); }
+CIV3_CDECL(history_initialize) { return object(c, civ3_history_construct, globals::history, entries::history_destroy); }
+CIV3_CDECL(victory_status_initialize) { return object(c, civ3_victory_status_construct, globals::victory_status, entries::victory_status_destroy); }
+CIV3_CDECL(static_palette_initialize) { return object(c, civ3_palette_construct, globals::static_palette, entries::static_palette_destroy); }
+CIV3_CDECL(preferences_initialize) { return object(c, civ3_preferences_construct, globals::p_key_object, entries::preferences_destroy); }
+CIV3_CDECL(replay_vector_initialize) { return object(c, civ3_vector_construct, globals::replay_vector, entries::replay_vector_destroy); }
+CIV3_CDECL(flak_units_initialize) { return object(c, civ3_flak_units_construct, globals::flak_units, entries::flak_units_destroy); }
+CIV3_CDECL(dummy_tile_initialize) { return object(c, civ3_tile_construct, globals::dummy_tile, entries::dummy_tile_destroy); }
+CIV3_CDECL(campaign_record_initialize) {
+	civ3::direct<civ3::hall_of_fame::record_construct>(c, civ3::CampaignRecord(c, globals::campaign_record));
+	return at_exit(c, entries::campaign_record_destroy);
+}
+CIV3_CDECL(replay_initialize) {
+	civ3::direct<civ3::replay::construct>(c, civ3::Replay(c, globals::replay));
+	return at_exit(c, entries::replay_destroy);
+}
+
+// A network game's join: no name, nothing to connect to (the empty string
+// appended to what the loader left, zeros), not direct and not pending.
+CIV3_CDECL(mp_join_initialize) {
+	rc::wr8(c.mem, globals::mp_join_name, 0);
+	const uint32_t end = globals::mp_join_connect + static_cast<uint32_t>(std::strlen(civ3::ptr(c, globals::mp_join_connect)));
+	rc::wr8(c.mem, end, rc::rd8(c.mem, globals::str_none));
+	rc::wr8(c.mem, globals::mp_join_direct, 0);
+	rc::wr8(c.mem, globals::mp_join_pending, 0);
+	return c.eax;
 }

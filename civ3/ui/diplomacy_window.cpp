@@ -104,7 +104,7 @@ int32_t diplomacy_form_poll(rc::Cpu& c, DiplomacyForm self) {
 }
 
 void diplomacy_form_open(rc::Cpu& c, DiplomacyForm self, uint32_t how) {
-	if (call_method(c, civ3_window_shown, globals::menu_bar)) direct<window_dismiss>(c, Window(c, globals::menu_bar));
+	if (call_method(c, civ3_window_shown, globals::right_click_menu)) direct<window_dismiss>(c, Window(c, globals::right_click_menu));
 	if (const uint32_t music = rc::rd32(c.mem, globals::map_music)) call_virtual(c, music, sound_fade_slot, {0, ~0u, 3000});
 	self.book_cursor() = 0;
 	if (self.other() > 0) {

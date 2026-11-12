@@ -248,8 +248,8 @@ void advisors_close(rc::Cpu& c, F self) {
 }
 
 void advisors_open(rc::Cpu& c, F self, int32_t which) {
-	if (static_cast<uint8_t>(call(c, civ3_is_multiplayer)) && shown(c, globals::menu_bar))
-		direct<window_dismiss>(c, Window(c, globals::menu_bar));
+	if (static_cast<uint8_t>(call(c, civ3_is_multiplayer)) && shown(c, globals::right_click_menu))
+		direct<window_dismiss>(c, Window(c, globals::right_click_menu));
 	choose(c, self, which);
 	if (shown(c, self.addr)) return;
 	self.key_after() = 0;

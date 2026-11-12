@@ -283,7 +283,7 @@ addresses = [0x0059a760, 0x0059fc70]
 [subsystems.map]
 title = "the map and its tiles"
 issue = 108
-rest = [332, 333, 334, 335, 336, 337, 342]
+rest = [332, 333, 334, 335, 336, 337, 338, 342]
 entries = ["map_*", "tile_*", "neighbor_offset", "city_owner_at", "building_owner_at", "combat_occupier_at",
            "occupier_at", "holder_at", "count_units_at", "count_units_at_unit", "find_nearest_city",
            "path_finder_*"]
@@ -332,7 +332,7 @@ entries = ["unit_move", "unit_step", "unit_can_perform_command", "unit_work_simp
 [subsystems.players]
 title = "players"
 issue = 108
-rest = [280, 283, 331, 332, 333, 334, 335, 337, 338, 339]
+rest = [280, 283, 331, 332, 333, 334, 335, 337, 338, 339, 341]
 entries = ["player_*", "race_player", "race_in_play", "government_leader_title", "palace_add_levels"]
 # The player's, but the AI's slots 0x1c, 0x54 and 0x58, and its base's.
 # The player setup screen's.
@@ -345,7 +345,7 @@ addresses = [0x00561440, 0x00561480, 0x0055a8d0, 0x0055aa10, 0x0055a7e0, 0x004a8
 [subsystems.cities]
 title = "cities and their turn"
 issue = 108
-rest = [283, 331, 332, 333, 334, 337, 338, 339, 342]
+rest = [283, 331, 332, 333, 334, 336, 337, 338, 339, 342]
 entries = ["city_*", "culture_building_points", "culture_opinion", "culture_add_turn"]
 # The city's, but the AI's slots 0x3c and 0x58, and its base's.
 vtables = [[0x0066dc78, 15], [0x0066dcb8, 6], [0x0066dcd4, 5], [0x00668fa8, 28]]
@@ -550,7 +550,7 @@ vtables = [[0x00670194, 4]]
 [subsystems.interface]
 title = "the interface: the game's screens"
 issue = 239
-rest = [58, 234, 236, 238, 279, 280, 283, 332, 336, 337, 338, 339, 340, 341, 342]
+rest = [58, 234, 236, 238, 279, 280, 283, 332, 336, 337, 338, 339, 341, 342]
 entries = ["main_screen_key_down", "main_screen_issue_command", "main_gui_button_press",
            "main_screen_right_click_tile", "animator_update", "city_form_show", "diplomacy_form_do_diplomacy",
            "popup_show", "game_start", "civilopedia_open",
@@ -741,4 +741,4 @@ rest = [236, 279, 280, 283, 322, 324, 325, 326, 331, 332, 333, 334, 335, 336, 33
 
 [none]
 rest = [59, 234, 236, 237, 238, 279, 280, 283, 320, 321, 322, 324, 325, 326, 331, 332, 333,
-        335, 336, 337, 338, 339, 340, 341, 342]
+        335, 336, 337, 338, 339, 341, 342]

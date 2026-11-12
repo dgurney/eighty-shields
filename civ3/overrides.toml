@@ -903,9 +903,10 @@ str_filewin_saveexists = { address = 0x007309d4, size = 19 }
 str_dot_star = { address = 0x007309c4, size = 4 }
 str_jackal = { address = 0x00730a0c, size = 7 }
 str_illegal_name = { address = 0x007309c8, size = 9 }
-# The main screen's (civ3/ui/main_screen.cpp): the map's drag state, just
-# before the screen [guess: what a held mouse button is dragging], which a
-# click resets, and the tile's info form (C3X's open_tile_info's `this`).
+# The main screen's (civ3/ui/main_screen.cpp): the map's drag state, the
+# fields of right_click_menu's class after its context menu's (+0x21b4)
+# [guess: what a held mouse button is dragging], which a click resets, and
+# the tile's info form (C3X's open_tile_info's `this`).
 map_drag = { address = 0x009f86e4, size = 0x1c }
 tile_info = { address = 0x00c950e0 }
 # A byte that a unit's selection sets where the screen's 0x4e80 was set,
@@ -1169,15 +1170,15 @@ airport_icon = { address = 0x00b3f354, size = 0x2c }
 barracks_icon = { address = 0x00b3f328, size = 0x2c }
 # What the main screen's keys read (civ3/ui/main_screen.cpp): whether the
 # main menu or its Hall of Fame is shown (game_start sets it around them,
-# civ3/ui/front_end.cpp), the menu bar, a key the menu bar took
-# already [guess], the keys' switch, the drag's two states on the menu bar
+# civ3/ui/front_end.cpp), the map's right-click menu, a key the menu took
+# already [guess], the keys' switch, the drag's two states on the menu
 # (44 bytes each), the city that Enter zooms to, the game's popup whose
 # window Enter closes (its owner at 0x12c, timer at 0x26b4 and flags at
 # 0x26e4) [guess], the F7 screen, a start the L key's load prepares, the
 # MapZoom preference and its value, and the objects and values of the keys
 # whose meaning is not known.
 main_menu_shown = { address = 0x00b4260a, size = 1 }
-menu_bar = { address = 0x009f6530, size = 0x21a0 }
+right_click_menu = { address = 0x009f6530, size = 0x21d0, container = true }
 key_swallowed = { address = 0x00cad40c, size = 1 }
 keys_off = { address = 0x0072c2cc, size = 1 }
 drag_states = { address = 0x00b3e348, size = 0x58 }
@@ -2406,10 +2407,11 @@ high_score_vtable = { address = 0x0066d364 }
 # fill and the free of its name) and vbtable, and those of their nodes and
 # items, which the search's emptying deletes through; the pointers to the
 # extensions "BIC", "BIX" and "BIQ"; Latest Scenario's key and its default,
-# an empty string; the nine sprites of Art\Scenario Mgmt\SCENARIO_POP_UP.pcx
-# that frame the list box, and Art\file.pcx's icons of a BIC and a BIX
-# file; and the scenario's folders of Civilization III and Play the World
-# (+0x333 and +0x437), which the tester keeps in place.
+# an empty string; the eight sprites and the surface (the middle) of
+# Art\Scenario Mgmt\SCENARIO_POP_UP.pcx that frame the list box, and
+# Art\file.pcx's icons of a BIC and a BIX file; and the scenario's folders
+# of Civilization III and Play the World (+0x333 and +0x437), which the
+# tester keeps in place.
 scenario_list_biq = { address = 0x00c8e2fc, size = 0x30 }
 scenario_list_bix = { address = 0x00c8e330, size = 0x30 }
 scenario_list_bic = { address = 0x00c8e360, size = 0x30 }
@@ -2435,7 +2437,7 @@ scenario_pane_top = { address = 0x00c8e470, size = 0x2c }
 scenario_pane_bottom = { address = 0x00c8e54c, size = 0x2c }
 scenario_pane_left = { address = 0x00c8e4c8, size = 0x2c }
 scenario_pane_right = { address = 0x00c8e49c, size = 0x2c }
-scenario_pane_middle = { address = 0x00c8e5a8, size = 0x2c }
+scenario_pane_middle = { address = 0x00c8e5a8, size = 0x2b8 }
 scenario_icon_bic = { address = 0x00c8e3e8, size = 0x2c }
 scenario_icon_bix = { address = 0x00c8e3bc, size = 0x2c }
 scenario_civ3_root = { address = 0x009c383b, size = 0x104 }
@@ -3062,6 +3064,40 @@ remark_group_main = { address = 0x0072d6bc }
 remark_groups_enabled = { address = 0x00c88580, size = 8 }
 remark_return_address = { address = 0x00c88578 }
 str_adding_remark_group = { address = 0x0072d754, size = 31 }
+
+# The static constructors' of civ3/ui/screen_statics.cpp and
+# civ3/game/game_statics.cpp: the input's timer (input_pause and
+# input_resume), a vector that 0x0058b900 fills [guess: the replay
+# screen's, by its callers], two forms, two game popups and 22 sprites
+# that nothing but their constructors and destructors use; the scenario
+# screen's background (Art\Scenario Mgmt\x_Scenario Mgmt Back.pcx) and
+# art\file.pcx's third icon, which scenario_row_draw draws, and the bytes
+# of the bits by which its statics' destructors run once; and the vtables
+# of the right-click menu, the notice popup, the history book, the Hall of
+# Fame and its lists, and the diplomacy screen.
+input_timer = { address = 0x009f6500, size = 0x30 }
+replay_vector = { address = 0x00c885b4, size = 0x10 }
+unused_form = { address = 0x00a463a0 }
+unused_buttons_form = { address = 0x00c8e860 }
+unused_game_popup_a = { address = 0x009f3e38, size = 0x26b4 }
+unused_game_popup_b = { address = 0x009f1780, size = 0x26b4 }
+unused_popup_sprites = { address = 0x009b4a98, size = 0x3c8 }
+scenario_background = { address = 0x00c8e578, size = 0x2c }
+scenario_icon_file = { address = 0x00c8e390, size = 0x2c }
+scenario_statics_destroyed = { address = 0x00c8e5a4, size = 1 }
+scenario_statics_destroyed_2 = { address = 0x00c8e440, size = 1 }
+scenario_lists_destroyed = { address = 0x00c8e32c, size = 1 }
+right_click_menu_vtable = { address = 0x0066b240 }
+right_click_menu_part_vtable = { address = 0x0066b22c }
+notice_popup_vtable = { address = 0x00668a40 }
+notice_popup_part_vtable = { address = 0x00668a2c }
+history_book_vtable = { address = 0x0066d028 }
+history_book_part_vtable = { address = 0x0066d010 }
+hall_of_fame_vtable = { address = 0x0066d1f0 }
+hall_of_fame_part_vtable = { address = 0x0066d1dc }
+high_score_list_vtable = { address = 0x0066d360 }
+diplomacy_form_vtable = { address = 0x0066c0d8 }
+diplomacy_form_surface_vtable = { address = 0x0066c0c4 }
 
 [imports]
 binkw32 = [{ name = "_BinkOpen@8", as = "BinkOpen" }, { name = "_BinkClose@4", as = "BinkClose" }, { name = "_BinkDoFrame@4", as = "BinkDoFrame" }, { name = "_BinkNextFrame@4", as = "BinkNextFrame" }, { name = "_BinkWait@4", as = "BinkWait" }, { name = "_BinkCopyToBuffer@28", as = "BinkCopyToBuffer" }, { name = "_BinkGetRects@8", as = "BinkGetRects" }, { name = "_BinkSetIOSize@4", as = "BinkSetIOSize" }, { name = "_BinkSetSoundSystem@8", as = "BinkSetSoundSystem" }, { name = "_BinkOpenDirectSound@4", as = "BinkOpenDirectSound" }, { name = "_BinkBufferOpen@16", as = "BinkBufferOpen" }, { name = "_BinkBufferClose@4", as = "BinkBufferClose" }, { name = "_BinkBufferLock@4", as = "BinkBufferLock" }, { name = "_BinkBufferUnlock@4", as = "BinkBufferUnlock" }, { name = "_BinkBufferBlit@12", as = "BinkBufferBlit" }, { name = "_BinkBufferSetOffset@12", as = "BinkBufferSetOffset" }]
@@ -28781,4 +28817,1216 @@ address = 0x004c9800
 args = []
 globals = { civilopedia_covers = "image" }
 returns = "none"
+level = "readable"
+
+# The interface's and the game's objects (civ3/ui/screen_statics.cpp,
+# civ3/game/game_statics.cpp), constructed by their classes' constructors.
+
+[unit_art_initialize]
+address = 0x00405d10
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[unit_art_construct]
+address = 0x00405d40
+recompiled = true
+
+[unit_art_destroy]
+address = 0x00405d30
+recompiled = true
+
+[citizen_art_initialize]
+address = 0x004ab8d0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[citizen_art_construct]
+address = 0x004ac290
+recompiled = true
+
+[citizen_art_destroy]
+address = 0x004ab8f0
+recompiled = true
+
+[input_timer_initialize]
+address = 0x004dd710
+args = []
+globals = { jgl = "only-of:0", timer_vtable = "image", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[input_timer_destroy]
+address = 0x004dd730
+recompiled = true
+
+[lava_initialize]
+address = 0x004f4330
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[vector_construct]
+address = 0x004f4360
+recompiled = true
+
+[lava_destroy]
+address = 0x004f4350
+recompiled = true
+
+[game_initialize]
+address = 0x00537d90
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[game_construct]
+address = 0x00539840
+recompiled = true
+
+[game_destroy]
+address = 0x00537db0
+recompiled = true
+
+[opengl_renderer_initialize]
+address = 0x00537dc0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[opengl_renderer_destroy]
+address = 0x00537de0
+recompiled = true
+
+[history_initialize]
+address = 0x00541a60
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[history_construct]
+address = 0x00541f50
+recompiled = true
+
+[history_destroy]
+address = 0x00541a80
+recompiled = true
+
+[victory_status_initialize]
+address = 0x00541a90
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[victory_status_construct]
+address = 0x00541c20
+recompiled = true
+
+[victory_status_destroy]
+address = 0x00541ab0
+recompiled = true
+
+[static_palette_initialize]
+address = 0x0056bf30
+args = []
+globals = { jgl = "only-of:0", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[static_palette_destroy]
+address = 0x0056bf50
+recompiled = true
+
+[preferences_initialize]
+address = 0x00587a30
+args = []
+globals = { "sound_wave_manager" = "image", "sound_midi_manager" = "image", "sound_input_manager" = "image", "sound_first" = "image", "sound_last" = "image", "sound_exports" = "image", "sound_module" = "image", "sound_initialized" = "audio-policy-state", "sound_device_vtable" = "image", "sound_wave_manager_vtable" = "image", "sound_member_vtable" = "image", "sound_midi_manager_vtable" = "image", "sound_input_manager_vtable" = "image", "sound_proxy_vtable" = "image", "sound_wave_vtable" = "image", "sound_base_vtable" = "image", "sound_amb_vtable" = "image", "sound_stream_vtable" = "image", "str_sound_library" = "image", "interface_sounds" = "image", "diplomacy_music" = "image", "map_music_previous" = "image", "map_music_changed" = "image", "map_music_poll_count" = "image", "map_music_track_count" = "image", "map_music_custom_tracks" = "image", "map_music_custom_previous" = "image", "map_music_previous_track" = "image", "map_music_era" = "image", "map_music_culture_order" = "image", "map_music_names" = "image", "map_music_fantasy_names" = "image", "interface_sound_filenames" = "image", "main_volume" = "image", "sound_volume" = "image", "music_volume" = "image", "map_music_scenario" = "image", "game_setup_unknown_1a72" = "image", "str_music_list" = "image", "str_read" = "image", "ok_click_sound" = "image", "button_hover_sound" = "image", "unit_sounds" = "image", "current_unit_sound" = "image", "ok_click_pitch" = "image", "sound_event_defaults" = "image", "engine_after_key_hook" = "image", "ok_click_hook" = "image", "button_hover_hook" = "image", "menu_music_filename" = "image:strings", "credits_music_filename" = "image", "preference_flags" = "image", "mp_preferences_enabled" = "only-of:0", "scroll_speed" = "only-of:0", "preference_box_x" = "image", "preference_box_y" = "image", "str_preferences_background" = "image", "tutorial_on" = "only-of:0", "unused_playlist_proxy" = "image", "diplomacy_sounds" = "image", "title_music" = "image", "preferences_vtable" = "image", "preferences_surface_vtable" = "image", "preferences_picker_vtable" = "image", "game" = "image", "scenario" = "image", "scenario_title" = "image", "scenario_fantasy" = "image", "map_music" = "image", "menu_music" = "image", "credits_music" = "image", "popup_choices_hook" = "image", "popup_choices_shown" = "image", "window_hook_defaults" = "image", "text_buffer" = "only-of:0", "button_vtable" = "image", "players" = "audio-players", "text_labels" = "only-of:0", "screen_width" = "only-of:1024", "screen_height" = "only-of:768", "jgl" = "only-of:0", "main_menu_shown" = "bool", "screen_player" = "only-of:1", "multiplayer_state" = "enum:7", "tutorial" = "image", "mp_object" = "image", "str_main_volume" = "image", "str_music_volume" = "image", "str_sfx_volume" = "image", "check_box_sprites" = "image", "ok_button_sprites" = "image", "close_button_sprites" = "image", "str_none" = "image", "sprite_vtable" = "image", "unknown_00b617b0" = "image", "prefs_file" = "image:strings", "prefs_section" = "image:strings", "prefs_value" = "only-of:0", "text_reader+0x214" = "only-of:0", "_pctype" = "image:-2:0x202", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[preferences_destroy]
+address = 0x00587a50
+recompiled = true
+
+[replay_vector_initialize]
+address = 0x0058ac50
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[replay_vector_destroy]
+address = 0x0058ac70
+recompiled = true
+
+[flak_units_initialize]
+address = 0x005b2570
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[flak_units_construct]
+address = 0x005b2590
+recompiled = true
+
+[flak_units_destroy]
+address = 0x005b27f0
+recompiled = true
+
+[dummy_tile_initialize]
+address = 0x005d1670
+args = []
+globals = { tile_base_vtable = "vtable:thiscall1@0x2c,thiscall4@0xcc,tile_nibble0@0xc8,thiscall1@0xc,thiscall1@0x100,tile_bool0@0x60,thiscall1@0x4,thiscall1@0x8,tile_nibble0@0xc4", tile_map = "object:thiscall2@0x3c", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[dummy_tile_destroy]
+address = 0x005d1690
+recompiled = true
+
+[campaign_screen_initialize]
+address = 0x004a8420
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[campaign_screen_construct]
+address = 0x004a9c00
+recompiled = true
+
+[campaign_screen_destroy]
+address = 0x004a8440
+recompiled = true
+
+[main_screen_initialize]
+address = 0x004d77e0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[main_screen_construct]
+address = 0x004df0d0
+recompiled = true
+
+[main_screen_destroy]
+address = 0x004d7800
+recompiled = true
+
+[menu_unit_items_initialize]
+address = 0x004e86d0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[menu_unit_items_construct]
+address = 0x004e8760
+recompiled = true
+
+[menu_unit_items_destroy]
+address = 0x004e86f0
+recompiled = true
+
+[credits_initialize]
+address = 0x004f7470
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[credits_construct]
+address = 0x004f74a0
+recompiled = true
+
+[credits_destroy]
+address = 0x004f7490
+recompiled = true
+
+[culture_advisor_initialize]
+address = 0x004f8fd0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[culture_advisor_construct]
+address = 0x004f9000
+recompiled = true
+
+[culture_advisor_destroy]
+address = 0x004f8ff0
+recompiled = true
+
+[demographics_initialize]
+address = 0x004fccb0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[demographics_construct]
+address = 0x004fcce0
+recompiled = true
+
+[demographics_destroy]
+address = 0x004fccd0
+recompiled = true
+
+[other_window_a_initialize]
+address = 0x0051cb00
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[other_window_a_construct]
+address = 0x0051f630
+recompiled = true
+
+[other_window_a_destroy]
+address = 0x0051cb20
+recompiled = true
+
+[era_splash_initialize]
+address = 0x00522db0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[era_splash_construct]
+address = 0x00522ea0
+recompiled = true
+
+[era_splash_destroy]
+address = 0x00522dd0
+recompiled = true
+
+[espionage_screen_initialize]
+address = 0x00528d80
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[espionage_screen_construct]
+address = 0x0052baf0
+recompiled = true
+
+[espionage_screen_destroy]
+address = 0x00528da0
+recompiled = true
+
+[unused_form_initialize]
+address = 0x0052bc40
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[unused_form_construct]
+address = 0x0052bc70
+recompiled = true
+
+[unused_form_destroy]
+address = 0x0052bc60
+recompiled = true
+
+[foreign_advice_initialize]
+address = 0x0052e200
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[foreign_advice_construct]
+address = 0x00533ad0
+recompiled = true
+
+[foreign_advice_destroy]
+address = 0x0052e220
+recompiled = true
+
+[game_menu_initialize]
+address = 0x0056c560
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[game_menu_construct]
+address = 0x0056c770
+recompiled = true
+
+[game_menu_destroy]
+address = 0x0056c580
+recompiled = true
+
+[other_window_b_initialize]
+address = 0x0056da60
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[other_window_b_construct]
+address = 0x00573d30
+recompiled = true
+
+[other_window_b_destroy]
+address = 0x0056da80
+recompiled = true
+
+[palace_view_initialize]
+address = 0x0057b290
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[palace_view_construct]
+address = 0x0057b2c0
+recompiled = true
+
+[palace_view_destroy]
+address = 0x0057b2b0
+recompiled = true
+
+[replay_screen_initialize]
+address = 0x0058c460
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[replay_screen_construct]
+address = 0x0058c490
+recompiled = true
+
+[replay_screen_destroy]
+address = 0x0058c480
+recompiled = true
+
+[unused_buttons_form_initialize]
+address = 0x005a2970
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[unused_buttons_form_construct]
+address = 0x005a3070
+recompiled = true
+
+[unused_buttons_form_destroy]
+address = 0x005a2990
+recompiled = true
+
+[spaceship_screen_initialize]
+address = 0x005a3270
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[spaceship_screen_construct]
+address = 0x005a3370
+recompiled = true
+
+[spaceship_screen_destroy]
+address = 0x005a3290
+recompiled = true
+
+[tile_info_initialize]
+address = 0x005aa6c0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[tile_info_construct]
+address = 0x005aa6f0
+recompiled = true
+
+[tile_info_destroy]
+address = 0x005aa6e0
+recompiled = true
+
+[resources_by_player_initialize]
+address = 0x005ab2f0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[resources_by_player_construct]
+address = 0x005ab320
+recompiled = true
+
+[resources_by_player_destroy]
+address = 0x005ab310
+recompiled = true
+
+[tutorial_initialize]
+address = 0x005b05a0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[tutorial_construct]
+address = 0x005b05d0
+recompiled = true
+
+[tutorial_destroy]
+address = 0x005b05c0
+recompiled = true
+
+[wonder_movie_initialize]
+address = 0x005cf530
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[wonder_movie_construct]
+address = 0x005cf560
+recompiled = true
+
+[wonder_movie_destroy]
+address = 0x005cf550
+recompiled = true
+
+[info_screen_f7_initialize]
+address = 0x005d02c0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[info_screen_f7_construct]
+address = 0x005d02f0
+recompiled = true
+
+[info_screen_f7_destroy]
+address = 0x005d02e0
+recompiled = true
+
+[popup_form_initialize]
+address = 0x0049e8c0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[popup_form_destroy]
+address = 0x0049e8e0
+recompiled = true
+
+[unused_game_popup_a_initialize]
+address = 0x004e0550
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[unused_game_popup_a_destroy]
+address = 0x004e0570
+recompiled = true
+
+[unused_game_popup_b_initialize]
+address = 0x004e0580
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[unused_game_popup_b_destroy]
+address = 0x004e05a0
+recompiled = true
+
+[stealth_target_popup_initialize]
+address = 0x005b67a0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[stealth_target_popup_destroy]
+address = 0x005b67c0
+recompiled = true
+
+[telepad_popup_initialize]
+address = 0x005c3c50
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[telepad_popup_destroy]
+address = 0x005c3c70
+recompiled = true
+
+[popup_initialize]
+address = 0x005c5f40
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[popup_destroy]
+address = 0x005c5f60
+recompiled = true
+
+[campaign_record_initialize]
+address = 0x004a8450
+args = []
+globals = { campaign_record_vtable = "vtable:record1@8,campaign_read@12,record0@16", campaign_entry_vtable = "vtable:thiscall1@0", campaign_record_file = "hof-file", campaign_labels = "hof-labels", str_conquests_folder = "hof-folder", str_any_extension = "image", scenario_extension = "image:strings", str_gmrc = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image", campaign_labels_loaded = "one-of:0", labels_file = "hof-labels-file", str_campaign_record = "image", str_cmrc = "image", str_txt = "image", str_rt = "image", str_hash = "image", _pctype = "image:-2:0x202", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+thread = { 8 = "int32", 0xc = "int32" }
+heap = 0x4000
+level = "readable"
+
+[campaign_record_destroy]
+address = 0x004a8470
+recompiled = true
+
+[replay_initialize]
+address = 0x0058b0e0
+args = []
+globals = { replay_turn_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", replay_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_rpls = "image", str_rplt = "image", str_rple = "image", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[replay_destroy]
+address = 0x0058b100
+recompiled = true
+
+[mp_join_initialize]
+address = 0x0056bf60
+args = []
+globals = { mp_join_connect = "string", str_none = "image" }
+returns = "none"
+level = "readable"
+
+[unused_popup_sprite_21_initialize]
+address = 0x0049eb10
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[unused_popup_sprite_21_destroy]
+address = 0x0049eb30
+recompiled = true
+
+[unused_popup_sprite_20_initialize]
+address = 0x0049eb50
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[unused_popup_sprite_20_destroy]
+address = 0x0049eb70
+recompiled = true
+
+[unused_popup_sprite_19_initialize]
+address = 0x0049eb90
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[unused_popup_sprite_19_destroy]
+address = 0x0049ebb0
+recompiled = true
+
+[unused_popup_sprite_18_initialize]
+address = 0x0049ebd0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[unused_popup_sprite_18_destroy]
+address = 0x0049ebf0
+recompiled = true
+
+[unused_popup_sprite_17_initialize]
+address = 0x0049ec10
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[unused_popup_sprite_17_destroy]
+address = 0x0049ec30
+recompiled = true
+
+[unused_popup_sprite_16_initialize]
+address = 0x0049ec50
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[unused_popup_sprite_16_destroy]
+address = 0x0049ec70
+recompiled = true
+
+[unused_popup_sprite_15_initialize]
+address = 0x0049ec90
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[unused_popup_sprite_15_destroy]
+address = 0x0049ecb0
+recompiled = true
+
+[unused_popup_sprite_14_initialize]
+address = 0x0049ecd0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[unused_popup_sprite_14_destroy]
+address = 0x0049ecf0
+recompiled = true
+
+[unused_popup_sprite_13_initialize]
+address = 0x0049ed10
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[unused_popup_sprite_13_destroy]
+address = 0x0049ed30
+recompiled = true
+
+[unused_popup_sprite_12_initialize]
+address = 0x0049ed50
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[unused_popup_sprite_12_destroy]
+address = 0x0049ed70
+recompiled = true
+
+[unused_popup_sprite_11_initialize]
+address = 0x0049ed90
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[unused_popup_sprite_11_destroy]
+address = 0x0049edb0
+recompiled = true
+
+[unused_popup_sprite_10_initialize]
+address = 0x0049edd0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[unused_popup_sprite_10_destroy]
+address = 0x0049edf0
+recompiled = true
+
+[unused_popup_sprite_9_initialize]
+address = 0x0049ee10
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[unused_popup_sprite_9_destroy]
+address = 0x0049ee30
+recompiled = true
+
+[unused_popup_sprite_8_initialize]
+address = 0x0049ee50
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[unused_popup_sprite_8_destroy]
+address = 0x0049ee70
+recompiled = true
+
+[unused_popup_sprite_7_initialize]
+address = 0x0049ee90
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[unused_popup_sprite_7_destroy]
+address = 0x0049eeb0
+recompiled = true
+
+[unused_popup_sprite_6_initialize]
+address = 0x0049eed0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[unused_popup_sprite_6_destroy]
+address = 0x0049eef0
+recompiled = true
+
+[unused_popup_sprite_5_initialize]
+address = 0x0049ef10
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[unused_popup_sprite_5_destroy]
+address = 0x0049ef30
+args = []
+globals = { unused_popup_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[unused_popup_sprite_4_initialize]
+address = 0x0049ef50
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[unused_popup_sprite_4_destroy]
+address = 0x0049ef70
+args = []
+globals = { unused_popup_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[unused_popup_sprite_3_initialize]
+address = 0x0049ef90
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[unused_popup_sprite_3_destroy]
+address = 0x0049efb0
+args = []
+globals = { unused_popup_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[unused_popup_sprite_2_initialize]
+address = 0x0049efd0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[unused_popup_sprite_2_destroy]
+address = 0x0049eff0
+args = []
+globals = { unused_popup_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[unused_popup_sprite_1_initialize]
+address = 0x0049f010
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[unused_popup_sprite_1_destroy]
+address = 0x0049f030
+args = []
+globals = { unused_popup_sprites = "image" }
+returns = "none"
+level = "readable"
+
+[unused_popup_sprite_0_initialize]
+address = 0x0049f050
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[unused_popup_sprite_0_destroy]
+address = 0x0049f070
+args = []
+globals = { unused_popup_sprites = "image" }
+returns = "none"
+level = "readable"
+
+# The scenario screen's statics. A destructor's guard bit is clear at the
+# exit's first walk of the callbacks and set at a second one
+# (engine_cursor_sprite_destroy's says when there is one); the bits of the
+# destructors registered after it, which run before it, are set by then.
+
+[scenario_pane_middle_initialize]
+address = 0x0059c700
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[scenario_pane_middle_destroy]
+address = 0x0059c720
+recompiled = true
+
+[scenario_background_initialize]
+address = 0x0059c740
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[scenario_background_destroy]
+address = 0x0059c760
+recompiled = true
+
+[scenario_pane_bottom_initialize]
+address = 0x0059c790
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[scenario_pane_bottom_destroy]
+address = 0x0059c7b0
+recompiled = true
+
+[scenario_pane_bottom_left_initialize]
+address = 0x0059c7e0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[scenario_pane_bottom_left_destroy]
+address = 0x0059c800
+recompiled = true
+
+[scenario_pane_bottom_right_initialize]
+address = 0x0059c830
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[scenario_pane_bottom_right_destroy]
+address = 0x0059c850
+recompiled = true
+
+[scenario_pane_left_initialize]
+address = 0x0059c880
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[scenario_pane_left_destroy]
+address = 0x0059c8a0
+recompiled = true
+
+[scenario_pane_right_initialize]
+address = 0x0059c8d0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[scenario_pane_right_destroy]
+address = 0x0059c8f0
+args = []
+globals = { scenario_pane_right = "image", scenario_statics_destroyed = "only-of:0x80,0xc0", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[scenario_pane_top_initialize]
+address = 0x0059c920
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[scenario_pane_top_destroy]
+address = 0x0059c940
+args = []
+globals = { scenario_pane_top = "image", scenario_statics_destroyed = "only-of:0x0,0x80", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[scenario_pane_top_left_initialize]
+address = 0x0059c970
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[scenario_pane_top_left_destroy]
+address = 0x0059c990
+args = []
+globals = { scenario_pane_top_left = "image", scenario_statics_destroyed_2 = "only-of:0x3e,0x3f", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[scenario_pane_top_right_initialize]
+address = 0x0059c9c0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[scenario_pane_top_right_destroy]
+address = 0x0059c9e0
+args = []
+globals = { scenario_pane_top_right = "image", scenario_statics_destroyed_2 = "only-of:0x3c,0x3e", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[scenario_icon_bic_initialize]
+address = 0x0059ca10
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[scenario_icon_bic_destroy]
+address = 0x0059ca30
+args = []
+globals = { scenario_icon_bic = "image", scenario_statics_destroyed_2 = "only-of:0x38,0x3c", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[scenario_icon_bix_initialize]
+address = 0x0059ca60
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[scenario_icon_bix_destroy]
+address = 0x0059ca80
+args = []
+globals = { scenario_icon_bix = "image", scenario_statics_destroyed_2 = "only-of:0x30,0x38", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[scenario_icon_file_initialize]
+address = 0x0059cab0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[scenario_icon_file_destroy]
+address = 0x0059cad0
+args = []
+globals = { scenario_icon_file = "image", scenario_statics_destroyed_2 = "only-of:0x20,0x30", sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[scenario_list_bic_initialize]
+address = 0x0059cb00
+args = []
+globals = { name_list_vbtable = "image", object_arena = "only-of:0", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[scenario_list_bic_destroy]
+address = 0x0059cb20
+args = []
+globals = { scenario_list_bic = "slist-empty", scenario_statics_destroyed_2 = "only-of:0x0,0x20", arena_object_vtable = "image", object_arena = "only-of:0" }
+returns = "none"
+level = "readable"
+
+[scenario_list_bix_initialize]
+address = 0x0059cbd0
+args = []
+globals = { name_list_vbtable = "image", object_arena = "only-of:0", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[scenario_list_bix_destroy]
+address = 0x0059cbf0
+args = []
+globals = { scenario_list_bix = "slist-empty", scenario_lists_destroyed = "only-of:0x2,0x3", arena_object_vtable = "image", object_arena = "only-of:0" }
+returns = "none"
+level = "readable"
+
+[scenario_list_biq_initialize]
+address = 0x0059cc30
+args = []
+globals = { name_list_vbtable = "image", object_arena = "only-of:0", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[scenario_list_biq_destroy]
+address = 0x0059cc50
+args = []
+globals = { scenario_list_biq = "slist-empty", scenario_lists_destroyed = "only-of:0x0,0x2", arena_object_vtable = "image", object_arena = "only-of:0" }
+returns = "none"
+level = "readable"
+
+# The right-click menu's, the notice popup's, the history book's, the
+# Hall of Fame's and the diplomacy screen's static objects, and the
+# constructors and destructors of the classes only they are of.
+
+[right_click_menu_initialize]
+address = 0x004d7a40
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[right_click_menu_destroy]
+address = 0x004d7a60
+args = []
+globals = { right_click_menu = "image" }
+returns = "none"
+level = "readable"
+
+[right_click_menu_construct]
+address = 0x004d7a80
+args = ["ecx=static-object:right_click_menu:0x21d0"]
+returns = "eax"
+level = "readable"
+
+[right_click_menu_destruct]
+address = 0x004d7a70
+recompiled = true
+
+[notice_popup_initialize]
+address = 0x0049e8f0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[notice_popup_construct]
+address = 0x0049fce0
+args = ["ecx=static-object:notice_popup:0x26e8"]
+returns = "eax"
+level = "readable"
+
+[notice_popup_destroy]
+address = 0x0049e910
+recompiled = true
+
+[history_book_initialize]
+address = 0x0053e0c0
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[history_book_destroy]
+address = 0x0053e0e0
+args = []
+globals = { history_book = "image" }
+returns = "none"
+level = "readable"
+
+[history_book_construct]
+address = 0x0053e0f0
+args = ["ecx=static-object:history_book:0x2890"]
+returns = "eax"
+level = "readable"
+
+[history_book_entry_construct]
+address = 0x0053f3d0
+args = ["ecx=zeros:8"]
+returns = "eax"
+level = "readable"
+
+[history_book_destruct]
+address = 0x0053e200
+recompiled = true
+
+[history_book_entry_destruct]
+address = 0x0053f3e0
+recompiled = true
+
+[hall_of_fame_initialize]
+address = 0x0053f410
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[hall_of_fame_destroy]
+address = 0x0053f430
+args = []
+globals = { hall_of_fame = "hof-form-global", jgl = "drawing-jgl" }
+returns = "none"
+level = "readable"
+
+[hall_of_fame_construct]
+address = 0x0053f440
+args = ["ecx=static-object:hall_of_fame:0x3904"]
+returns = "eax"
+level = "readable"
+
+[hall_of_fame_destruct]
+address = 0x0053f520
+args = ["ecx=hof-form"]
+globals = { jgl = "drawing-jgl" }
+returns = "none"
+level = "readable"
+
+[hall_of_fame_delete]
+address = 0x0053f500
+args = ["ecx=hof-form", "one-of:0,1"]
+globals = { jgl = "drawing-jgl" }
+returns = "eax"
+level = "readable"
+
+[hall_of_fame_delete_from_surface]
+address = 0x005419e0
+args = ["ecx=hof-form-surface", "one-of:0,1"]
+globals = { jgl = "drawing-jgl" }
+returns = "eax"
+level = "readable"
+
+[diplomacy_form_initialize]
+address = 0x00504420
+args = []
+globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+returns = "none"
+level = "readable"
+
+[diplomacy_form_destroy]
+address = 0x00504440
+args = []
+globals = { diplomacy_form = "image" }
+returns = "none"
+level = "readable"
+
+[diplomacy_form_construct]
+address = 0x00504450
+args = ["ecx=static-object:diplomacy_form:0x2400"]
+returns = "eax"
 level = "readable"

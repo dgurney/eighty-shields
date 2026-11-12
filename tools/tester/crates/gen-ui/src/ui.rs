@@ -929,10 +929,10 @@ fn main_screen_keys(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         None => cx.rng.random() < 0.85,
     };
     cx.st.write(a + 0x4D74, &d(if keep { unit } else { 0 }));
-    // The menu bar of the main screen, with the game's menu's items.
-    if cx.places.contains_key("menu_bar") {
+    // The main screen's right-click menu, with the items of its menus.
+    if cx.places.contains_key("right_click_menu") {
         let n = cx.rng.randrange(1, 13);
-        menu_bar(cx, n)?;
+        right_click_menu(cx, n)?;
     }
     for k in 0..50 {
         cx.st.write(a + 0x590 + 0x170 * k + 4, &[0]);
@@ -948,10 +948,10 @@ pub fn popup_form(cx: &mut Cx) -> R<()> {
     Ok(())
 }
 
-/// The menu bar's context menu (context_menu.h) with `n` items, as its adds leave them: each a text
+/// The right-click menu (context_menu.h) with `n` items, as its adds leave them: each a text
 /// of the heap, an id of its own (the drag's item -2 among them now and then) and flags, the free
 /// slots after them without a text and of id -1, as the menu's clear leaves them.
-fn menu_bar(cx: &mut Cx, n: i64) -> R<()> {
+fn right_click_menu(cx: &mut Cx, n: i64) -> R<()> {
     let population: Vec<i64> = (0x100..0x200).collect();
     let mut ids = cx.rng.sample(&population, n as usize);
     if n != 0 && cx.rng.random() < 0.5 {
@@ -968,8 +968,8 @@ fn menu_bar(cx: &mut Cx, n: i64) -> R<()> {
             items.extend_from_slice(&words(&[0, 0, -1, 0, 0, 0, 0]));
         }
     }
-    cx.st.write(cx.places["menu_bar"] + MENU_ITEMS, &items);
-    cx.st.write(cx.places["menu_bar"] + MENU_COUNT, &d(n));
+    cx.st.write(cx.places["right_click_menu"] + MENU_ITEMS, &items);
+    cx.st.write(cx.places["right_click_menu"] + MENU_COUNT, &d(n));
     Ok(())
 }
 
@@ -988,7 +988,7 @@ fn main_screen_menu(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     }
     cx.st.write(cx.places["menu_unit_items"], &[0; 0x10]);
     // The menu empty, as its clear leaves it, for the stubs to add to.
-    menu_bar(cx, 0)?;
+    right_click_menu(cx, 0)?;
     // The units' own names (unit.h, 0x74), which the menu sorts them by: empty, as their init leaves
     // them, or one the player gave.
     let mem = snapshot(cx);
