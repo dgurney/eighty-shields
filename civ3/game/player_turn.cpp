@@ -35,11 +35,11 @@ CIV3_RECOMPILED(find_nearest_city);
 CIV3_HAND_WRITTEN(unit_has_military_ability);
 CIV3_HAND_WRITTEN(diplomacy_form_do_diplomacy);
 CIV3_RECOMPILED(player_ai_offer_peace);
-CIV3_RECOMPILED(player_ai_offer_trade);
-CIV3_RECOMPILED(player_ai_offer_demand);
-CIV3_RECOMPILED(player_ai_offer_gift);
-CIV3_RECOMPILED(player_queue_ai_contact);
-CIV3_RECOMPILED(player_queue_ai_deal);
+CIV3_HAND_WRITTEN(player_ai_offer_pact);
+CIV3_HAND_WRITTEN(player_ai_offer_alliance);
+CIV3_HAND_WRITTEN(player_ai_offer_embargo);
+CIV3_HAND_WRITTEN(player_queue_ai_contact);
+CIV3_HAND_WRITTEN(player_queue_ai_deal);
 CIV3_RECOMPILED(game_city_site_ok);
 CIV3_RECOMPILED(city_largest_adjacent_sea);
 CIV3_RECOMPILED(city_reaches_capital);
@@ -140,8 +140,9 @@ constexpr int32_t rank_top = 0x20, grudge_by_city = 10, contact_wait = 0x20;
 constexpr uint32_t meeting_kinds = 0xc;
 constexpr int32_t meeting_slot_74 = 0, meeting_threat = 1, meeting_new = 2;
 // The diplomacy's kinds of the AI's offers: peace, a demand of tribute, a
-// trade, a demand and a gift [guess: from the functions that make them].
-constexpr uint32_t offer_peace = 0x18, offer_tribute = 2, offer_trade = 0x1a, offer_demand = 0x1d, offer_gift = 0x1e;
+// mutual protection pact, an alliance and an embargo against a third player
+// (civ3/game/ai_offers.cpp).
+constexpr uint32_t offer_peace = 0x18, offer_tribute = 2, offer_pact = 0x1a, offer_alliance = 0x1d, offer_embargo = 0x1e;
 // The network's pending deal (mp_pending_deal): its fields and two lists.
 constexpr uint32_t pending_kind = 4, pending_amount = 8, pending_from = 0xc, pending_flags = 0x10,
                    pending_list_a = 0x14, pending_list_b = 0x24;
@@ -499,19 +500,19 @@ void ai_begin_turn(Cpu& c, Player p, uint32_t depth, const TripleList& deal_a, c
 		}
 		if (!draw(2) && direct_at<propose>(c, depth, p, q, 0)) continue;
 		const auto crt_rand = [&] { return static_cast<int32_t>(call_at(c, depth, civ3_rand)); };
-		if (made(method_at(c, depth, civ3_player_ai_offer_trade, p.addr, {b, a, u32(q), not_multiplayer(), 1})) &&
+		if (made(method_at(c, depth, civ3_player_ai_offer_pact, p.addr, {b, a, u32(q), not_multiplayer(), 1})) &&
 		    static_cast<int16_t>(crt_rand() % 3) == 0) {
-			offer(offer_trade, 0, 0);
+			offer(offer_pact, 0, 0);
 			continue;
 		}
-		if (made(method_at(c, depth, civ3_player_ai_offer_demand, p.addr, {b, a, u32(q), not_multiplayer(), 1, amount})) &&
+		if (made(method_at(c, depth, civ3_player_ai_offer_alliance, p.addr, {b, a, u32(q), not_multiplayer(), 1, amount})) &&
 		    static_cast<int16_t>(crt_rand() % 2) == 0) {
-			offer(offer_demand, Field<uint32_t>(c.mem, amount), 0);
+			offer(offer_alliance, Field<uint32_t>(c.mem, amount), 0);
 			continue;
 		}
-		if (made(method_at(c, depth, civ3_player_ai_offer_gift, p.addr, {b, a, u32(q), not_multiplayer(), 1, amount}))) {
+		if (made(method_at(c, depth, civ3_player_ai_offer_embargo, p.addr, {b, a, u32(q), not_multiplayer(), 1, amount}))) {
 			crt_rand();
-			offer(offer_gift, Field<uint32_t>(c.mem, amount), 0);
+			offer(offer_embargo, Field<uint32_t>(c.mem, amount), 0);
 		}
 	}
 }

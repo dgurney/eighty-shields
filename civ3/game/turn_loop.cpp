@@ -62,8 +62,8 @@ CIV3_RECOMPILED(tile_effects_clear);
 CIV3_HAND_WRITTEN(player_civ_formal_name);
 CIV3_RECOMPILED(main_screen_center_on);
 CIV3_RECOMPILED(map_view_update);
-CIV3_RECOMPILED(player_ai_greet);
-CIV3_RECOMPILED(player_ai_propose);
+CIV3_HAND_WRITTEN(player_ai_greet);
+CIV3_HAND_WRITTEN(player_ai_propose);
 CIV3_HAND_WRITTEN(diplomacy_form_do_diplomacy);
 CIV3_RECOMPILED(main_screen_end_human_turn);
 CIV3_RECOMPILED(main_screen_new_game);
@@ -341,7 +341,7 @@ void power_ranking(rc::Cpu& c, Game) {
 		const int32_t cities = p.city_count();
 		int32_t v = plus(quotient(c, plus(p.gold_key(), p.gold_rest()), plus(cities, 1), "game_power_ranking"),
 		                 plus(times(cities, 200), 1));
-		const int32_t culture = p.culture().unknown_24();
+		const int32_t culture = p.culture().per_turn();
 		v = plus(v, plus(culture < 0 ? 0 : culture, times(times(p.unknown_1a0(), cities), 10)));
 		const IdList list = the_city_list(c);
 		for (int32_t i = 0; i <= list.last(); ++i) {
@@ -519,9 +519,9 @@ void people_turns(rc::Cpu& c) {
 		for (int32_t r = 0; r < int32_t{Player::count}; ++r) {
 			const auto ai = [&](int32_t id) { return in_game(id) && id != 0 && !human(id); };
 			if (r != screen) {
-				if (ai(id_of(r)) && player(screen).unknown_1510()[u32(r)])
+				if (ai(id_of(r)) && player(screen).contact_waiting()[u32(r)])
 					method_at(c, depth, civ3_player_ai_greet, player(screen).addr, {u32(r)});
-				if (r != screen && ai(id_of(r)) && player(screen).unknown_130d()[u32(r)])
+				if (r != screen && ai(id_of(r)) && player(screen).deal_waiting()[u32(r)])
 					method_at(c, depth, civ3_player_ai_propose, player(screen).addr, {u32(r)});
 			}
 			const int32_t id = id_of(r);

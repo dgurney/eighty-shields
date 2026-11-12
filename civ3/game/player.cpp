@@ -159,13 +159,13 @@ CIV3_THISCALL(player_base_construct, 0) {
 	const civ3::Culture culture = p.culture();
 	civ3::call_method(c, civ3_dataio_construct, culture.addr);
 	culture.io().vtable() = civ3::globals::culture_vtable;
-	culture.unknown_1c() = 0;
+	culture.level() = 0;
 	culture.total() = 0;
-	culture.unknown_24() = 0;
-	culture.unknown_28() = -1;
+	culture.per_turn() = 0;
+	culture.owner() = -1;
 	culture.io().fourcc() =
 		civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_cult, DataIO::mmio_toupper});
-	culture.io().set_block(c, culture.unknown_1c().addr, culture.unknown_28().addr, 4);
+	culture.io().set_block(c, culture.level().addr, culture.owner().addr, 4);
 	constexpr uint32_t kind_vtables[2] = {civ3::globals::espionage_vtable_1, civ3::globals::espionage_vtable_2};
 	for (uint32_t k = 0; k < 2; ++k) {
 		const civ3::Espionage e = p.espionage()[k];
@@ -216,15 +216,15 @@ CIV3_THISCALL(player_base_construct, 0) {
 	p.capital_loss_turns() = 0;
 	p.capital_taker() = -1;
 	for (uint32_t k = 0; k < list_count; ++k) {
-		p.unknown_1510()[k] = 0;
-		p.unknown_1530()[k] = -1;
-		p.unknown_130d()[k] = 0;
-		p.unknown_1330()[k] = -1;
-		p.unknown_13b0()[k] = -1;
-		p.unknown_1430()[k] = -1;
-		p.unknown_14b0()[k] = 0;
-		p.unknown_14d0()[k] = 0;
-		p.unknown_14f0()[k] = 0;
+		p.contact_waiting()[k] = 0;
+		p.contact_kind()[k] = -1;
+		p.deal_waiting()[k] = 0;
+		p.deal_message()[k] = -1;
+		p.deal_arg()[k] = -1;
+		p.deal_from()[k] = -1;
+		p.deal_no_audience()[k] = 0;
+		p.deal_meeting()[k] = 0;
+		p.deal_their_proposal()[k] = 0;
 		clear_list(c, p.hotseat_offers()[k]);
 		clear_list(c, p.lists_1ed0()[k]);
 		p.hotseat_accepted()[k] = 0;
@@ -376,7 +376,7 @@ CIV3_THISCALL(player_read, 1) {
 			offset += civ3::call_method(c, civ3_dataio_size, p.addr);
 		}
 	} else {
-		const uint32_t last = civ3::save_major(c) < first_major_with_full_block ? p.unknown_1530().addr
+		const uint32_t last = civ3::save_major(c) < first_major_with_full_block ? p.contact_kind().addr
 		                                                                          : p.cities_lost().addr;
 		const uint32_t last_size = civ3::save_major(c) < first_major_with_full_block ? 0x80u : 4u;
 		p.io().set_block(c, p.id().addr, last, last_size);

@@ -114,6 +114,18 @@ pub const CITY_QUEUE_COUNT: i64 = 0x1F8;
 pub const CITY_QUEUE: i64 = 0x1FC;
 pub const PLAYER_HASH_AT: i64 = 0x20D0;
 pub const PLAYER_EMBASSY_AT: i64 = 0xD50;
+// What the AIs keep for a person of a hotseat game (player.h's deal_ and contact_ fields).
+pub const PLAYER_DEAL_WAITING: i64 = 0x130D;
+pub const PLAYER_DEAL_MESSAGE: i64 = 0x1330;
+pub const PLAYER_DEAL_ARG: i64 = 0x13B0;
+pub const PLAYER_DEAL_FROM: i64 = 0x1430;
+pub const PLAYER_DEAL_NO_AUDIENCE: i64 = 0x14B0;
+pub const PLAYER_DEAL_MEETING: i64 = 0x14D0;
+pub const PLAYER_DEAL_THEIR_PROPOSAL: i64 = 0x14F0;
+pub const PLAYER_CONTACT_WAITING: i64 = 0x1510;
+pub const PLAYER_CONTACT_KIND: i64 = 0x1530;
+pub const PLAYER_HOTSEAT_OFFERS: i64 = 0x1CD0;
+pub const PLAYER_LISTS_1ED0: i64 = 0x1ED0;
 pub const PLAYER_SPY_AT: i64 = 0xD70;
 pub const HASH_COPIED: [&str; 5] =
     ["player_hash_allocate", "player_hash_grow", "player_hash_shrink", "player_hash_too_full", "player_hash_key_index"];
@@ -244,6 +256,9 @@ pub const FIRST: &[&str] = &[
     "phase-cities-4c",
     "phase-auto",
     "phase-unit",
+    "phase-greeter",
+    "phase-embargoer",
+    "phase-proposer",
     "phase-id",
     "phase-main-screen",
     "phase-retire-screen",
@@ -1573,6 +1588,77 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             phase_id(cx.ctx, base);
             int(trade_list(cx, edge)?)
         }
+        "offer-list" => {
+            // A list of offers an AI's offer empties and fills: a trade-list whose nodes are the game's (their
+            // vtable triple_node_vtable, whose deletion the test's global makes a callback). Its callers
+            // (player_turn.cpp's begin_turn) pass lists of their own, never none.
+            phase_id(cx.ctx, base);
+            let list = trade_list(cx, edge)?;
+            let node_vtable = cx.places["triple_node_vtable"];
+            let mut node = read32(cx.st, list + 8);
+            while node != 0 {
+                cx.st.write32(node, node_vtable);
+                node = read32(cx.st, node + 0x10);
+            }
+            cx.st.write32(list, cx.places["triple_list_vtable"]);
+            int(list)
+        }
+        "phase-embargoer" => {
+            // A trader that has embassies with every player and knows every tech of the world, so that an
+            // embargo's own conditions (players::can_sign_embargo: its tech, an embassy) hold now and then
+            // against a third player.
+            let player = kind_value(cx, "phase-trader", edge)?.int();
+            let id = phase_id(cx.ctx, base);
+            cx.st.write(player + PLAYER_EMBASSY_AT, &[1u8; 32]);
+            let known = read32(cx.st, cx.places["game"] + cq::GAME_KNOWN);
+            for t in 0..turn(cx.ctx).techs {
+                let v = read32(cx.st, known + 4 * t) | 1 << id;
+                cx.st.write32(known + 4 * t, v);
+            }
+            int(player)
+        }
+        "phase-greeter" | "phase-proposer" => {
+            // A person's player of a hotseat game with what the AIs keep for it: greetings of each kind, or
+            // deals with the diplomacy screen's messages and flags and their two lists of offers, empty or of
+            // the game's nodes (offer-list's).
+            let player = if base == "phase-greeter" { kind_value(cx, "phase-trader", edge)?.int() } else { phase_world(cx, edge)? };
+            let node_vtable = cx.places["triple_node_vtable"];
+            if base == "phase-greeter" {
+                let waiting = choice_bytes(cx.rng, 1, &[0, 0, 1], 32);
+                cx.st.write(player + PLAYER_CONTACT_WAITING, &waiting);
+                let kinds: Vec<i64> = (0..32).map(|_| cx.rng.choice(&[-1, 0, 1, 2])).collect();
+                cx.st.write(player + PLAYER_CONTACT_KIND, &le_words(kinds));
+            } else {
+                let waiting = choice_bytes(cx.rng, 1, &[0, 0, 1], 32);
+                cx.st.write(player + PLAYER_DEAL_WAITING, &waiting);
+                let messages: Vec<i64> = (0..32).map(|_| cx.rng.choice(&[-1, 2, 0x18, 0x1A, 0x1D, 0x1E])).collect();
+                cx.st.write(player + PLAYER_DEAL_MESSAGE, &le_words(messages));
+                let args: Vec<i64> = (0..32).map(|_| cx.rng.choice(&[-1, 0, 1, 3, 50])).collect();
+                cx.st.write(player + PLAYER_DEAL_ARG, &le_words(args));
+                let from: Vec<i64> = (0..32).collect();
+                cx.st.write(player + PLAYER_DEAL_FROM, &le_words(from));
+                for at in [PLAYER_DEAL_NO_AUDIENCE, PLAYER_DEAL_MEETING, PLAYER_DEAL_THEIR_PROPOSAL] {
+                    let flags = choice_bytes(cx.rng, 1, &[0, 0, 1], 32);
+                    cx.st.write(player + at, &flags);
+                }
+                let list_vtable = cx.places["triple_list_vtable"];
+                for at in [PLAYER_HOTSEAT_OFFERS, PLAYER_LISTS_1ED0] {
+                    let mut lists = Vec::with_capacity(4 * 32);
+                    for _ in 0..32 {
+                        if cx.rng.random() < 0.6 {
+                            lists.extend([list_vtable, 0, 0, 0]);
+                        } else {
+                            let kind = cx.rng.randrange_to(8);
+                            let sub = cx.rng.randrange_to(4);
+                            let node = place(cx, &le_words([node_vtable, kind, sub, 0, 0, 0]))?;
+                            lists.extend([list_vtable, 1, node, node]);
+                        }
+                    }
+                    cx.st.write(player + at, &le_words(lists));
+                }
+            }
+            int(player)
+        }
         "phase-good" | "phase-city-id" | "phase-unit-id" | "phase-building" | "phase-unit-type" => {
             let id = phase_id(cx.ctx, base);
             if matches!(base, "phase-building" | "phase-unit-type") {
@@ -2044,6 +2130,10 @@ pub fn module() -> Module {
             plain("phase-building", 2),
             plain("phase-unit-type", 2),
             phase("phase-unit", 2),
+            plain("offer-list", TRADE_EDGES),
+            phase("phase-greeter", PHASE_EDGES),
+            phase("phase-embargoer", PHASE_EDGES),
+            phase("phase-proposer", PHASE_EDGES),
             phase("phase-builder", PHASE_EDGES),
             phase("phase-cities-4c", PHASE_EDGES),
             phase("phase-auto", PHASE_EDGES),

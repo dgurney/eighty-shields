@@ -262,9 +262,9 @@ fn game_stubs_1_3(t: &mut Tables) {
     t.game("player_ai_would_meet_with", g(1, rl(&["ret 4"])).this().game());
     t.game("player_ai_offer_peace", g(4, rl(&["ret 16"])).this().game().bytes(&[3]));
     t.game("player_ai_demand_tribute", g(3, rl(&["ret 12"])).this().game());
-    t.game("player_ai_offer_trade", g(5, rl(&["ret 20"])).this().game().bytes(&[3, 4]));
-    t.game("player_ai_offer_demand", g(6, rl(&["ret 24"])).this().game().bytes(&[3, 4]));
-    t.game("player_ai_offer_gift", g(6, rl(&["ret 24"])).this().game().bytes(&[3, 4]));
+    t.game("player_ai_offer_pact", g(5, rl(&["ret 20"])).this().game().bytes(&[3, 4]));
+    t.game("player_ai_offer_alliance", g(6, rl(&["ret 24"])).this().game().bytes(&[3, 4]));
+    t.game("player_ai_offer_embargo", g(6, rl(&["ret 24"])).this().game().bytes(&[3, 4]));
     t.game("player_queue_ai_contact", g(2, rl(&["ret 8"])).this().game());
     t.game("player_queue_ai_deal", g(8, rl(&["ret 32"])).this().game());
     t.game("main_screen_is_human", g(1, rl(&["ret 4"])).this().game());
@@ -305,7 +305,9 @@ fn game_stubs_1_4(t: &mut Tables) {
     t.game("map_view_update", g(0, rl(&["ret"])).this().game());
     t.game("player_ai_greet", g(1, rl(&["ret 4"])).this().game());
     t.game("player_ai_propose", g(1, rl(&["ret 4"])).this().game());
-    t.game("diplomacy_form_do_diplomacy", g(8, rl(&["ret 32"])).this().game());
+    // Its flags (no audience, a meeting, their proposal) are bytes, which its callers push in registers of
+    // other upper bytes: the log has their low bytes.
+    t.game("diplomacy_form_do_diplomacy", g(8, rl(&["ret 32"])).this().game().bytes(&[3, 4, 5]));
     // What the AI's negotiations call beyond the value of a deal's (#206):
     // the network's messages of a relation and of a deal's item ended, the
     // resources two players trade both ways, the difficulty's margin of a

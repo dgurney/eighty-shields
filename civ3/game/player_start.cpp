@@ -190,15 +190,15 @@ void reset_relations(Cpu& c, Player p, int32_t k) {
 	p.alliances()[q] = 0;
 	p.embargoes()[q] = 0;
 	civ3::direct<civ3::triple_list::clear>(c, p.lists()[q]);
-	p.unknown_1510()[q] = 0;
-	p.unknown_1530()[q] = -1;
-	p.unknown_130d()[q] = 0;
-	p.unknown_1330()[q] = -1;
-	p.unknown_13b0()[q] = -1;
-	p.unknown_1430()[q] = -1;
-	p.unknown_14b0()[q] = 0;
-	p.unknown_14d0()[q] = 0;
-	p.unknown_14f0()[q] = 0;
+	p.contact_waiting()[q] = 0;
+	p.contact_kind()[q] = -1;
+	p.deal_waiting()[q] = 0;
+	p.deal_message()[q] = -1;
+	p.deal_arg()[q] = -1;
+	p.deal_from()[q] = -1;
+	p.deal_no_audience()[q] = 0;
+	p.deal_meeting()[q] = 0;
+	p.deal_their_proposal()[q] = 0;
 	civ3::direct<civ3::triple_list::clear>(c, p.hotseat_offers()[q]);
 	civ3::direct<civ3::triple_list::clear>(c, p.lists_1ed0()[q]);
 	p.hotseat_accepted()[q] = 0;
@@ -231,10 +231,10 @@ void start(Cpu& c, Player p, int32_t race) {
 	// Only the low word, as the original writes it.
 	at<uint16_t>(p, off_unknown_188) = 0;
 	method_at(c, 0, civ3_player_set_capital, p.addr, {0});
-	p.culture().unknown_1c() = 0;
+	p.culture().level() = 0;
 	p.culture().total() = 0;
-	p.culture().unknown_24() = 0;
-	p.culture().unknown_28() = p.id();
+	p.culture().per_turn() = 0;
+	p.culture().owner() = p.id();
 	p.espionage()[0].owner() = p.id();
 	p.espionage()[1].owner() = p.id();
 	p.mobilized() = 0;

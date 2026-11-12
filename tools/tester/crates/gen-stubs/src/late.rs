@@ -1017,9 +1017,9 @@ fn late_0(t: &mut Tables) {
         (0x00440e10, "player_ai_would_meet_with"),
         (0x0043d160, "player_ai_offer_peace"),
         (0x0043b880, "player_ai_demand_tribute"),
-        (0x0043d8c0, "player_ai_offer_trade"),
-        (0x0043dbc0, "player_ai_offer_demand"),
-        (0x0043de10, "player_ai_offer_gift"),
+        (0x0043d8c0, "player_ai_offer_pact"),
+        (0x0043dbc0, "player_ai_offer_alliance"),
+        (0x0043de10, "player_ai_offer_embargo"),
         (0x0056b450, "player_queue_ai_contact"),
         (0x0056b4a0, "player_queue_ai_deal"),
         (0x004dfb10, "main_screen_is_human"),
@@ -1722,8 +1722,8 @@ fn civilopedia_constructors(t: &mut Tables) {
 // Successful demands and gifts name the third player in their last out-parameter (0043dbc0, 0043de10);
 // begin_turn passes that on to the UI.
 fn offers(t: &mut Tables) {
-    for name in ["player_ai_offer_demand", "player_ai_offer_gift"] {
-        let item = if name == "player_ai_offer_demand" { 1 } else { 2 };
+    for name in ["player_ai_offer_alliance", "player_ai_offer_embargo"] {
+        let item = if name == "player_ai_offer_alliance" { 1 } else { 2 };
         let mut nodes = Vec::new();
         for (off, arg) in [(0, "esi"), (24, "edi")] {
             nodes.extend(l(&[

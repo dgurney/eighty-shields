@@ -11221,25 +11221,40 @@ level = "native"
 address = 0x0043d160
 recompiled = true
 
-[player_ai_offer_trade]
+[player_ai_offer_pact]
 address = 0x0043d8c0
-recompiled = true
+args = ["ecx=phase-trader", "offer-list", "offer-list", "phase-other", "bool", "only-of:1"]
+globals = { map = "map-world", screen_player = "only-of:1,2,3", multiplayer_state = "enum:7", triple_node_vtable = "callback:thiscall1", triple_list_vtable = "image" }
+returns = "al"
+level = "native"
 
-[player_ai_offer_demand]
+[player_ai_offer_alliance]
 address = 0x0043dbc0
-recompiled = true
+args = ["ecx=phase-trader", "offer-list", "offer-list", "phase-other", "bool", "only-of:1", "pointer:4"]
+globals = { map = "map-world", screen_player = "only-of:1,2,3", multiplayer_state = "enum:7", triple_node_vtable = "callback:thiscall1", triple_list_vtable = "image" }
+returns = "al"
+level = "native"
 
-[player_ai_offer_gift]
+[player_ai_offer_embargo]
 address = 0x0043de10
-recompiled = true
+args = ["ecx=phase-embargoer", "offer-list", "offer-list", "phase-other", "bool", "only-of:1", "pointer:4"]
+globals = { map = "map-world", screen_player = "only-of:1,2,3", multiplayer_state = "enum:7", triple_node_vtable = "callback:thiscall1", triple_list_vtable = "image" }
+returns = "al"
+level = "native"
 
 [player_queue_ai_contact]
 address = 0x0056b450
-recompiled = true
+args = ["ecx=phase-player", "phase-other", "only-of:0,1,2"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [player_queue_ai_deal]
 address = 0x0056b4a0
-recompiled = true
+args = ["ecx=phase-proposer", "only-of:2,0x18,0x1a,0x1d,0x1e", "one-of:0,1,3,50", "phase-other", "bool", "bool", "bool", "offer-list", "offer-list"]
+globals = { map = "map-world", screen_player = "only-of:1,2,3", multiplayer_state = "enum:7", triple_node_vtable = "callback:thiscall1", triple_list_vtable = "image" }
+returns = "none"
+level = "native"
 
 [mp_unit_set_state]
 address = 0x00472190
@@ -11479,11 +11494,17 @@ recompiled = true
 
 [player_ai_greet]
 address = 0x0056b5e0
-recompiled = true
+args = ["ecx=phase-greeter", "phase-other"]
+globals = { map = "map-world", screen_player = "only-of:1,2,3", multiplayer_state = "enum:7", triple_node_vtable = "callback:thiscall1", triple_list_vtable = "image" }
+returns = "none"
+level = "native"
 
 [player_ai_propose]
 address = 0x0056b680
-recompiled = true
+args = ["ecx=phase-proposer", "phase-other"]
+globals = { map = "map-world", screen_player = "only-of:1,2,3", multiplayer_state = "enum:7", triple_node_vtable = "callback:thiscall1", triple_list_vtable = "image" }
+returns = "none"
+level = "native"
 
 [diplomacy_form_do_diplomacy]
 address = 0x00505f40

@@ -54,20 +54,20 @@ struct TripleList : View<TripleList, TripleListLayout> {
 // the base DataIO's vtable methods.
 struct CultureLayout {
 	embed<DataIO> io;                  // 0x00
-	int32_t unknown_1c;                // 0x1c
-	int32_t total;                     // 0x20, the culture points [guess]
-	int32_t unknown_24;                // 0x24
-	int32_t unknown_28;                // 0x28, -1 from the constructor
+	int32_t level;                     // 0x1c, of the RULE's culture levels (culture_add_turn)
+	int32_t total;                     // 0x20, the culture points, never below none
+	int32_t per_turn;                  // 0x24, its cities' culture of the last turn, never below none
+	int32_t owner;                     // 0x28, the player; -1 from the constructor
 };
-static_assert(offsetof(CultureLayout, unknown_1c) == 0x1c);
+static_assert(offsetof(CultureLayout, level) == 0x1c);
 static_assert(offsetof(CultureLayout, total) == 0x20);
-static_assert(offsetof(CultureLayout, unknown_24) == 0x24);
-static_assert(offsetof(CultureLayout, unknown_28) == 0x28);
+static_assert(offsetof(CultureLayout, per_turn) == 0x24);
+static_assert(offsetof(CultureLayout, owner) == 0x28);
 static_assert(sizeof(CultureLayout) == 0x2c);
 
 struct Culture : View<Culture, CultureLayout> {
 	using View::View;
-	CIV3_FIELDS(io, unknown_1c, total, unknown_24, unknown_28)
+	CIV3_FIELDS(io, level, total, per_turn, owner)
 };
 
 // A player's espionage, of two kinds: a record of its own, "ESPN", of 0x1c
@@ -243,16 +243,21 @@ struct PlayerLayout {
 	char password[0x104];              // 0x1204, a multiplayer game's [guess: its length]
 	int32_t next_city_name;            // 0x1308, the index in its civilization's list of city names the next name starts from
 	uint8_t unknown_130c;              // 0x130c
-	uint8_t unknown_130d[32];          // 0x130d
+	// What an AI has for a person of a hotseat game, by the AI's id, which
+	// the person meets at the start of their turn (civ3/game/ai_offers.cpp):
+	// a deal to open the diplomacy screen with (its message, argument and
+	// the AI's id, with its flags as the screen takes them, its two lists of
+	// offers in hotseat_offers and lists_1ed0) and a greeting of a kind.
+	uint8_t deal_waiting[32];          // 0x130d
 	uint8_t pad2[3];
-	int32_t unknown_1330[32];          // 0x1330, -1 from the constructor
-	int32_t unknown_13b0[32];          // 0x13b0, -1
-	int32_t unknown_1430[32];          // 0x1430, -1
-	uint8_t unknown_14b0[32];          // 0x14b0
-	uint8_t unknown_14d0[32];          // 0x14d0
-	uint8_t unknown_14f0[32];          // 0x14f0
-	uint8_t unknown_1510[32];          // 0x1510
-	int32_t unknown_1530[32];          // 0x1530, -1; the last field of saves before major 0x16
+	int32_t deal_message[32];          // 0x1330, -1 from the constructor
+	int32_t deal_arg[32];              // 0x13b0, -1
+	int32_t deal_from[32];             // 0x1430, -1
+	uint8_t deal_no_audience[32];      // 0x14b0
+	uint8_t deal_meeting[32];          // 0x14d0
+	uint8_t deal_their_proposal[32];   // 0x14f0
+	uint8_t contact_waiting[32];       // 0x1510
+	int32_t contact_kind[32];          // 0x1530, -1: 0 a meeting, 1 a threat, 2 a warning; the last field of saves before major 0x16
 	int32_t record_version;            // 0x15b0, Player::current_record_version as written
 	int32_t cities_lost;               // 0x15b4, the cities others took from it or razed (a capture counts them); the block's last field
 	int32_t unknown_15b8[4];           // 0x15b8, saved after the block from record version 1
@@ -358,15 +363,15 @@ static_assert(offsetof(PlayerLayout, hotseat_accepted) == 0x11e4);
 static_assert(offsetof(PlayerLayout, password) == 0x1204);
 static_assert(offsetof(PlayerLayout, next_city_name) == 0x1308);
 static_assert(offsetof(PlayerLayout, unknown_130c) == 0x130c);
-static_assert(offsetof(PlayerLayout, unknown_130d) == 0x130d);
-static_assert(offsetof(PlayerLayout, unknown_1330) == 0x1330);
-static_assert(offsetof(PlayerLayout, unknown_13b0) == 0x13b0);
-static_assert(offsetof(PlayerLayout, unknown_1430) == 0x1430);
-static_assert(offsetof(PlayerLayout, unknown_14b0) == 0x14b0);
-static_assert(offsetof(PlayerLayout, unknown_14d0) == 0x14d0);
-static_assert(offsetof(PlayerLayout, unknown_14f0) == 0x14f0);
-static_assert(offsetof(PlayerLayout, unknown_1510) == 0x1510);
-static_assert(offsetof(PlayerLayout, unknown_1530) == 0x1530);
+static_assert(offsetof(PlayerLayout, deal_waiting) == 0x130d);
+static_assert(offsetof(PlayerLayout, deal_message) == 0x1330);
+static_assert(offsetof(PlayerLayout, deal_arg) == 0x13b0);
+static_assert(offsetof(PlayerLayout, deal_from) == 0x1430);
+static_assert(offsetof(PlayerLayout, deal_no_audience) == 0x14b0);
+static_assert(offsetof(PlayerLayout, deal_meeting) == 0x14d0);
+static_assert(offsetof(PlayerLayout, deal_their_proposal) == 0x14f0);
+static_assert(offsetof(PlayerLayout, contact_waiting) == 0x1510);
+static_assert(offsetof(PlayerLayout, contact_kind) == 0x1530);
 static_assert(offsetof(PlayerLayout, record_version) == 0x15b0);
 static_assert(offsetof(PlayerLayout, cities_lost) == 0x15b4);
 static_assert(offsetof(PlayerLayout, unknown_15b8) == 0x15b8);
@@ -412,8 +417,8 @@ struct Player : View<Player, PlayerLayout> {
 	            embargoes, kept_queue, colour, custom_leader_name, custom_leader_title,
 	            custom_formal_name, custom_noun, custom_adjective, custom_gender, custom_198, arrays_allocated, destroyed_by,
 	            score_parts, airbase_count, victory_points, radar_tower_count, outpost_count, hotseat_accepted, password,
-	            next_city_name, unknown_130c, unknown_130d, unknown_1330, unknown_13b0, unknown_1430, unknown_14b0, unknown_14d0,
-	            unknown_14f0, unknown_1510, unknown_1530,
+	            next_city_name, unknown_130c, deal_waiting, deal_message, deal_arg, deal_from, deal_no_audience, deal_meeting,
+	            deal_their_proposal, contact_waiting, contact_kind,
 	            record_version, cities_lost, unknown_15b8, capital_loss_turns, capital_taker, unknown_15d0, unknown_15d4,
 	            unknown_15d8, building_counts, improvements_ordered, improvement_weights, small_wonder_cities, unknown_15ec,
 	            unit_type_counts, units_ordered, unit_weights, spaceship_parts, unknown_1600, unknown_1604,
@@ -905,6 +910,22 @@ void clear_arrays(rc::Cpu& c, Player p);
 void allocate_landmass_arrays(rc::Cpu& c, Player p, int32_t count);
 void free_landmass_arrays(rc::Cpu& c, Player p);
 
+// The AI's offers at the start of its turn and what it keeps for a person of
+// a hotseat game (civ3/game/ai_offers.cpp): a mutual protection pact with q,
+// and an alliance and an embargo with q against a third player (into
+// `third`), each put on the lists of offers where they are given; a
+// greeting and a deal queued for a person by the AI `from`, and met.
+bool ai_offer_pact(rc::Cpu& c, Player p, TripleList theirs, TripleList ours, int32_t q, uint32_t flag, uint32_t one);
+bool ai_offer_alliance(rc::Cpu& c, Player p, TripleList theirs, TripleList ours, int32_t q, uint32_t flag, uint32_t one,
+                       gaddr<int32_t> third);
+bool ai_offer_embargo(rc::Cpu& c, Player p, TripleList theirs, TripleList ours, int32_t q, uint32_t flag, uint32_t one,
+                      gaddr<int32_t> third);
+void queue_ai_contact(rc::Cpu& c, Player p, int32_t from, int32_t kind);
+void queue_ai_deal(rc::Cpu& c, Player p, int32_t message, int32_t arg, int32_t from, uint8_t no_audience, uint8_t meeting,
+                   uint8_t their_proposal, TripleList ours, TripleList theirs);
+void ai_greet(rc::Cpu& c, Player p, int32_t from);
+void ai_propose(rc::Cpu& c, Player p, int32_t from);
+
 // Its names (civ3/game/player_names.cpp): its custom leader's where they are
 // set, else its civilization's, whose getters set the grammar's gender and
 // plurality, as do the custom leader's name and title; its leader's gender;
@@ -1124,6 +1145,13 @@ CIV3_NATIVE(thiscall, civ3::players::allocate_arrays, player_allocate_arrays);
 CIV3_NATIVE(thiscall, civ3::players::clear_arrays, player_clear_arrays);
 CIV3_NATIVE(thiscall, civ3::players::allocate_landmass_arrays, player_allocate_landmass_arrays);
 CIV3_NATIVE(thiscall, civ3::players::free_landmass_arrays, player_free_landmass_arrays);
+CIV3_NATIVE(thiscall, civ3::players::ai_offer_pact, player_ai_offer_pact);
+CIV3_NATIVE(thiscall, civ3::players::ai_offer_alliance, player_ai_offer_alliance);
+CIV3_NATIVE(thiscall, civ3::players::ai_offer_embargo, player_ai_offer_embargo);
+CIV3_NATIVE(thiscall, civ3::players::queue_ai_contact, player_queue_ai_contact);
+CIV3_NATIVE(thiscall, civ3::players::queue_ai_deal, player_queue_ai_deal);
+CIV3_NATIVE(thiscall, civ3::players::ai_greet, player_ai_greet);
+CIV3_NATIVE(thiscall, civ3::players::ai_propose, player_ai_propose);
 CIV3_NATIVE(thiscall, civ3::players::food_cost_factor, player_food_cost_factor);
 CIV3_NATIVE(thiscall, civ3::players::improvement_is_plain, player_improvement_is_plain);
 CIV3_NATIVE(thiscall, civ3::players::improvement_cost, player_improvement_cost);

@@ -42,7 +42,7 @@ CIV3_RECOMPILED(find_nearest_city);
 CIV3_HAND_WRITTEN(diplomacy_form_do_diplomacy);
 CIV3_RECOMPILED(mp_send_relation);
 CIV3_RECOMPILED(mp_send_diplomacy);
-CIV3_RECOMPILED(player_queue_ai_deal);
+CIV3_HAND_WRITTEN(player_queue_ai_deal);
 CIV3_RECOMPILED(resource_is_luxury);
 CIV3_RECOMPILED(resource_is_strategic);
 CIV3_HAND_WRITTEN(player_can_import_from);
