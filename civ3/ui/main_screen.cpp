@@ -429,11 +429,11 @@ void main_screen_select_unit(rc::Cpu& c, MainScreen self, uint32_t unit, uint32_
 	if (unit) Unit(c, unit).selected() = 1;
 	self.current_unit() = unit;
 	self.unknown_4dc0() = -1;
-	if (self.unknown_4e80()) {
-		self.unknown_4e80() = 0;
+	if (self.dragging()) {
+		self.dragging() = 0;
 		rc::wr8(c.mem, globals::keep_cursor, 1);
 	}
-	for (uint32_t k = 0; k < 4; ++k) self.unknown_4e84()[k] = -1;
+	for (uint32_t k = 0; k < 4; ++k) self.drag()[k] = -1;
 	if (self.mode_5() || self.mode()) {
 		// The tile under the mouse, which the callee writes into the
 		// argument slot of `unit` and the local below the return address,
@@ -1780,11 +1780,11 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 		return 1;
 	}
 	case ' ':
-		if (self.unknown_4e80()) {
-			self.unknown_4e80() = 0;
+		if (self.dragging()) {
+			self.dragging() = 0;
 			rc::wr8(c.mem, globals::keep_cursor, 1);
 		}
-		for (uint32_t k = 0; k < 4; ++k) self.unknown_4e84()[k] = -1;
+		for (uint32_t k = 0; k < 4; ++k) self.drag()[k] = -1;
 		if (self.mode_5() || self.mode()) {
 			const bool redraw = rc::rd32(c.mem, globals::map_range_shown) != 0;
 			if (self.mode()) end_mode();

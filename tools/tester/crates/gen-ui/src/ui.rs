@@ -986,6 +986,49 @@ fn bombard_defence(cx: &mut Cx, unit: i64, rules: UnitRules) {
     }
 }
 
+/// The screen's mouse's handlers and timers (civ3/ui/main_screen_mouse.cpp).
+const MOUSE: [&str; 8] = [
+    "main_screen_middle_up", "main_screen_left_down", "main_screen_left_up", "main_screen_right_up",
+    "main_screen_mouse_move", "main_screen_left_double_click", "main_screen_hold_timer", "main_screen_click_timer",
+];
+
+/// What the mouse's earlier presses left: a double click's flag, the click's city's box part (none, or one
+/// of its three), its city and unit (none, or the world's), the left button held, and the drag's tiles (-1s
+/// where none is, else the selected unit's and a tile near it).
+fn mouse_state(cx: &mut Cx, a: i64) {
+    let q = cx.ctx.get::<Query>().cloned();
+    let v = cx.rng.randrange_to(2) as u8;
+    cx.st.write(a + 0x4D78, &[v]);
+    let part = cx.rng.choice(&[-1, -1, 0, 1, 2]);
+    cx.st.write(a + 0x4D80, &d(part));
+    let city = if cx.rng.random() < 0.5 { 0 } else { cx.ctx.get::<CityQuery>().map_or(0, |c| c.cities.first().copied().unwrap_or(0)) };
+    cx.st.write(a + 0x4D7C, &d(city));
+    let unit = match &q {
+        Some(q) if cx.rng.random() < 0.6 => {
+            let mut all = vec![q.unit];
+            all.extend_from_slice(&q.near);
+            cx.rng.choice(&all)
+        }
+        _ => 0,
+    };
+    cx.st.write(a + 0x4D84, &d(unit));
+    let v = cx.rng.randrange_to(2) as u8;
+    cx.st.write(a + 0x4E21, &[v]);
+    let drag = match &q {
+        Some(q) if cx.rng.random() < 0.6 => [q.x, q.y, q.x + cx.rng.choice(&[0, 1, 2]), q.y + cx.rng.choice(&[0, 1, 3])],
+        _ => [-1; 4],
+    };
+    cx.st.write(a + 0x4E84, &words(&drag));
+    // The click's and the hold's timers (0x4d88, 0x4e24), as the screen's constructor makes them
+    // (timer_construct): stopped, of resolution 5.
+    let timer = cx.places["timer_vtable"];
+    for at in [0x4D88, 0x4E24] {
+        cx.st.write(a + at, &words(&[timer, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0]));
+    }
+    // The interface's mouse move (its slot 0x6c), which the screen's passes the mouse on to.
+    let _ = write_table(cx, a + 0x5450, &[(0x124, "thiscall0"), (0x6C, "thiscall2")]);
+}
+
 fn main_screen_keys(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let a = main_screen(cx, None)?;
     // The map's renderer (map_grid_object, a global object), whose redraw of the whole map (its slot
@@ -1013,9 +1056,12 @@ fn main_screen_keys(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let x = cx.rng.randrange_to(20);
     let y = cx.rng.randrange_to(20);
     cx.st.write(a + 0x4E98, &words(&[x, y]));
-    // The flag that selecting a unit clears (main_screen.h, unknown_4e80), which a key's path reads.
+    // The flag that selecting a unit clears (main_screen.h, dragging), which a key's path reads.
     let v = cx.rng.randrange_to(2) as u8;
     cx.st.write(a + 0x4E80, &[v]);
+    if MOUSE.contains(&cx.ctx.function.as_str()) {
+        mouse_state(cx, a);
+    }
     cx.st.write(a + 0x2E150, &[0; 0x14]);
     let unit = cx.ctx.get::<Query>().map_or(0, |q| q.unit);
     // The unit's vtable: its AI's liking of a telepad (0x2c, as the commands' world has it) and its
@@ -1503,6 +1549,32 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "list-box" => int(list_box(cx, edge)?),
         "list-box-base" => int(list_box(cx, edge)? + ui_parts::LIST_BOX_BASE as i64),
         "window" => int(window(cx, edge)?),
+        // A timer's context: the screen, or none.
+        "main-screen-or-null" => {
+            if cx.rng.random() < 0.1 {
+                int(0)
+            } else {
+                int(main_screen_keys(cx, edge.filter(|e| *e < 2))?)
+            }
+        }
+        // A held tile as the screen's timers pack it (0x004eb6b0, 0x004eb445): its row of the map's half width
+        // and its x halved, in 16 bits; the mouse, which the tile under the point's stub gives, on it or on
+        // another tile.
+        "held-tile" => {
+            let (w, h) = cx.ctx.world_map.as_ref().map(|m| (m.width, m.height)).expect("a held tile needs the map's world before it");
+            let tile = |cx: &mut Cx| {
+                let y = cx.rng.randrange_to(h);
+                let mut x = cx.rng.randrange_to(w);
+                if (x ^ y) & 1 != 0 {
+                    x ^= 1;
+                }
+                (x, y)
+            };
+            let (x, y) = tile(cx);
+            let (mx, my) = if cx.rng.random() < 0.6 { (x, y) } else { tile(cx) };
+            cx.ctx.point_tile = mx | my << 16;
+            int(((w >> 1) * y + (x >> 1)) & 0xFFFF)
+        }
         // The screen's surface part (0x274) and its DataIO part (0x574), whose vtables' slots take them.
         "main-screen-part" => int(main_screen(cx, edge)? + 0x274),
         // Its block's size, which the screen's constructor sets (dataio_set_block at 0x004df315: its 0x4dbc to its
@@ -1919,6 +1991,8 @@ fn kinds() -> Vec<KindDecl> {
         kind("window-control", 3, &["thiscall1"]),
         KindDecl::new("main-screen", 3).wide().guests(&[("thiscall6", None), ("thiscall0", None), ("thiscall3", None)]),
         KindDecl::new("main-screen-part", 3).wide(),
+        KindDecl::new("held-tile", 1),
+        kind("main-screen-or-null", 3, &["thiscall0", "thiscall1", "thiscall2", "popup_text", "thiscall3"]).wide(),
         KindDecl::new("main-screen-dataio", 3).wide(),
         kind("wonder-splash", 1, &["thiscall0", "thiscall1", "thiscall3"]),
         KindDecl::new("splash-wonder", 1),
@@ -1930,7 +2004,7 @@ fn kinds() -> Vec<KindDecl> {
         kind("tutorial-lessons", 1, &["thiscall6"]),
         kind("main-screen-units", 3, &["thiscall0", "thiscall1"]).wide(),
         KindDecl::new("main-screen-unit", 3),
-        kind("main-screen-keys", 2, &["thiscall0", "thiscall1", "popup_text", "thiscall3"]).wide(),
+        kind("main-screen-keys", 2, &["thiscall0", "thiscall1", "thiscall2", "popup_text", "thiscall3"]).wide(),
         kind("main-screen-menu", 2, &["thiscall0", "thiscall1", "popup_text", "thiscall3"]).wide(),
         kind("main-gui", 3, &main_gui_guests).wide(),
         KindDecl::new("gui-button", 4),

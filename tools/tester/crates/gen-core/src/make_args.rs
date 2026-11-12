@@ -134,6 +134,14 @@ pub const COMMAND_WORLDS: &[&str] = &[
     "menu_unit_items_destroy",
     "menu_unit_items_erase",
     "menu_unit_items_resize",
+    "main_screen_middle_up",
+    "main_screen_left_down",
+    "main_screen_left_up",
+    "main_screen_right_up",
+    "main_screen_mouse_move",
+    "main_screen_left_double_click",
+    "main_screen_hold_timer",
+    "main_screen_click_timer",
 ];
 // The search path's folders as the game sets them at its start, where a state
 // leaves them unwritten: no scenario's folder, the expansion's folder, which is
@@ -1472,6 +1480,7 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
         for (a, v) in [
             (LOG_COUNT, 0),
             (PUMP_CLEARS, ctx.pump_clears),
+            (POINT_TILE, ctx.point_tile),
             (LOG_HASH, FNV),
             (LOG_PTR, log),
             (LOG_END, log + LOG_SIZE),

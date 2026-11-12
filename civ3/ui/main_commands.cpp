@@ -151,12 +151,12 @@ uint8_t main_screen_issue_command(rc::Cpu& c, MainScreen self, uint32_t command,
 			net.key_unit() = 0;
 			net.key_player() = -1;
 			net.key_flags() = 0;
-			self.unknown_4e84()[0] = u.x();
-			self.unknown_4e84()[1] = u.y();
-			self.unknown_4e84()[2] = u.x();
-			self.unknown_4e84()[3] = u.y();
+			self.drag()[0] = u.x();
+			self.drag()[1] = u.y();
+			self.drag()[2] = u.x();
+			self.drag()[3] = u.y();
 			const int32_t mode = self.joining() ? group_goto_mode : goto_mode;
-			self.unknown_4e80() = 1;
+			self.dragging() = 1;
 			set_mode(mode);
 			self.goto_shown() = self.current_unit() && self.mode() == mode;
 			return 1;

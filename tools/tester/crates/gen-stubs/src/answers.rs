@@ -470,6 +470,7 @@ fn returns_1(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("file_browser_load", pointer("the file's path, or none where the player cancels", true));
     d.insert("save_file_dialog", span(0, 1, "whether a file was chosen"));
     d.insert("main_screen_confirm_population_unit", span(0, 1, "the ABANDONBASE popup's choice"));
+    d.insert("main_screen_city_box_at", one_of(&[-1, 0, 1, 2], "the part of the city's box under the point, or -1"));
     d.insert("main_screen_tile_from_point", span(0, 1, "whether the point is on a tile"));
     d.insert("map_city_site_blocked", one_of(&[0, 2, 3, 4, 5], "a SiteBlocked code (map_placement.h)"));
     d.insert("map_colony_blocked", span(0, 6, "1, 6, or map_city_site_blocked's code"));

@@ -177,7 +177,7 @@ void animator_update(rc::Cpu& c, Animator self) {
 	}
 	method_at(c, depth, civ3_main_gui_animate, gui);
 	if (screen.mode() != 0 && screen.mode() != MainScreen::mode_7f00) {
-		if (screen.unknown_4e80() && (screen.mode() == 1 || screen.mode() == 0x12))
+		if (screen.dragging() && (screen.mode() == 1 || screen.mode() == 0x12))
 			method_at(c, depth, civ3_main_screen_goto_path, screen.addr);
 		else
 			method_at(c, depth, civ3_main_screen_mode_path, screen.addr);

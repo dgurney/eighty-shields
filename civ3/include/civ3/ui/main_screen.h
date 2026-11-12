@@ -4,6 +4,7 @@
 #pragma once
 
 #include "civ3/game/city.h"
+#include "civ3/game/player.h"
 #include "civ3/game/unit.h"
 #include "civ3/native.h"
 #include "civ3/ui/controls.h"
@@ -128,13 +129,28 @@ struct MainScreenLayout {
 	embed<MapMessage> map_messages[50]; // 0x0590
 	uint8_t pad1[0x4d74 - 0x4d70];
 	uint32_t current_unit;             // 0x4d74, the selected unit, or null
-	uint8_t pad2[0x4db8 - 0x4d78];
-	int32_t scroll_speed;              // 0x4db8, 0 to 2, which + and - change (C3X's scroll_speed)
+	// A click's: set by a double click, so that the left button's press it
+	// ends takes no other action; what the click came on, the part of a
+	// city's box (main_screen_city_box_at's, -1 for none), its city and
+	// the unit there; and the timer that waits out a double click before a
+	// click on a city's box selects the tile.
+	uint8_t double_clicked;            // 0x4d78
+	uint8_t pad2a[0x4d7c - 0x4d79];
+	uint32_t clicked_city;             // 0x4d7c, or null
+	int32_t clicked_box_part;          // 0x4d80
+	uint32_t clicked_unit;             // 0x4d84, or null
+	uint8_t click_timer[0x30];         // 0x4d88, a Timer
+		int32_t scroll_speed;              // 0x4db8, 0 to 2, which + and - change (C3X's scroll_speed)
 	int32_t screen_player;             // 0x4dbc, the player whose screen it is
 	int32_t unknown_4dc0;              // 0x4dc0, -1 as a unit is selected and at a new game
 	uint8_t pad3[0x4e20 - 0x4dc4];
 	uint8_t units_listed;              // 0x4e20, set where the tile's menu lists units, which adds their types' Civilopedia items
-	uint8_t pad3b[0x4e5c - 0x4e21];
+	// The left button held on a tile with a unit selected, and the timer
+	// after which the hold starts its go-to's drag.
+	uint8_t left_held;                 // 0x4e21
+	uint8_t pad3a[0x4e24 - 0x4e22];
+	uint8_t hold_timer[0x30];          // 0x4e24, a Timer
+	uint8_t pad3b[0x4e5c - 0x4e54];
 	int32_t dirty_area[4];             // 0x4e5c, the bounds of the tiles changed (main_screen_extend_dirty): least x, most x, least y, most y; -1 at a new game
 	uint8_t pad3c[0x4e70 - 0x4e6c];
 	// The tiles shown, whose middle the selectable units are ordered from.
@@ -142,9 +158,10 @@ struct MainScreenLayout {
 	int32_t screen_tile_right;         // 0x4e74
 	int32_t screen_tile_top;           // 0x4e78
 	int32_t screen_tile_bottom;        // 0x4e7c
-	uint8_t unknown_4e80;              // 0x4e80, cleared as a unit is selected, which sets keep_cursor
+	uint8_t dragging;                  // 0x4e80, a go-to dragged by the mouse; its end sets keep_cursor
 	uint8_t pad4[3];
-	int32_t unknown_4e84[4];           // 0x4e84, -1 as a unit is selected
+	// The drag's tiles: from x and y, the unit's, and to x and y; -1s for none.
+	int32_t drag[4];                   // 0x4e84
 	uint8_t unknown_4e94;              // 0x4e94, cleared as a unit is selected, set as a shown battle ends [guess: a redraw]
 	uint8_t joining;                   // 0x4e95, set while J or X issues its command [guess]
 	uint8_t joining_ctrl;              // 0x4e96, whether the key had Ctrl
@@ -226,8 +243,10 @@ static_assert(offsetof(MainScreenLayout, main_menu_line) == 0x2e194);
 static_assert(offsetof(MainScreenLayout, turn_waiting) == 0x2e198);
 static_assert(offsetof(MainScreenLayout, units_listed) == 0x4e20);
 static_assert(offsetof(MainScreenLayout, screen_tile_left) == 0x4e70);
-static_assert(offsetof(MainScreenLayout, unknown_4e80) == 0x4e80);
-static_assert(offsetof(MainScreenLayout, unknown_4e84) == 0x4e84);
+static_assert(offsetof(MainScreenLayout, dragging) == 0x4e80);
+static_assert(offsetof(MainScreenLayout, drag) == 0x4e84);
+static_assert(offsetof(MainScreenLayout, clicked_unit) == 0x4d84);
+static_assert(offsetof(MainScreenLayout, hold_timer) == 0x4e24);
 static_assert(offsetof(MainScreenLayout, unknown_4e94) == 0x4e94);
 static_assert(offsetof(MainScreenLayout, completed_unit_cycle) == 0x4ec0);
 static_assert(offsetof(MainScreenLayout, ambient_sound) == 0x4ec4);
@@ -245,9 +264,10 @@ static_assert(offsetof(MainScreenLayout, mouse_x) == 0x2e1b0);
 
 struct MainScreen : View<MainScreen, MainScreenLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, cnsl, map_messages, current_unit, scroll_speed, screen_player, unknown_4dc0, units_listed,
-	            dirty_area, screen_tile_left, screen_tile_right, screen_tile_top, screen_tile_bottom, unknown_4e80,
-	            unknown_4e84, unknown_4e94, joining, joining_ctrl, center_x, center_y, debug_player, debug_type,
+	CIV3_FIELDS(vtable, cnsl, map_messages, current_unit, double_clicked, clicked_city, clicked_box_part, clicked_unit,
+	            click_timer, scroll_speed, screen_player, unknown_4dc0, units_listed, left_held, hold_timer,
+	            dirty_area, screen_tile_left, screen_tile_right, screen_tile_top, screen_tile_bottom, dragging,
+	            drag, unknown_4e94, joining, joining_ctrl, center_x, center_y, debug_player, debug_type,
 	            debug_experience, mode_city, city_font, city_font_size, map_font, map_font_size, completed_unit_cycle, ambient_sound, unknown_4ec8, mode, mode_5,
 	            unknown_4ed4, turn_window, main_gui, cursor_busy_flag, main_gui_open, main_gui_59dc, turn_panel_3,
 	            turn_panel_2, turn_panel_1, cursor_handle, map_view, map_view_flags, cursor_object, selectable,
@@ -293,7 +313,9 @@ struct MainGuiLayout {
 	uint8_t pad0[0x584 - 0x574];
 	uint8_t unknown_584;               // 0x00584, the status panel's end of the turn is shown [guess]
 	uint8_t open;                      // 0x00585, set once it opened (C3X's is_enabled)
-	uint8_t pad1[0x1294 - 0x586];
+	uint8_t pad1a[0x587 - 0x586];
+	uint8_t unknown_587;               // 0x00587, which the screen's middle button clears, and the message log's code sets [what: not known]
+	uint8_t pad1[0x1294 - 0x588];
 	// The texts of its own buttons, Text\labels.txt's #INTERFACE_LABELS
 	// (main_gui_load_art), 0x104 bytes each.
 	char labels[26][0x104];            // 0x01294
@@ -385,7 +407,7 @@ static_assert(offsetof(MainGuiLayout, command_buttons) == 0x16ce4);
 
 struct MainGui : View<MainGui, MainGuiLayout> {
 	using View::View;
-	CIV3_FIELDS(form, unknown_584, open, labels, loaded_cycle_buttons, loaded_next_turn, loaded_global_warming,
+	CIV3_FIELDS(form, unknown_584, open, unknown_587, labels, loaded_cycle_buttons, loaded_next_turn, loaded_global_warming,
 	            loaded_boxes, loaded_menu_buttons, loaded_player_list_arrows, loaded_player_list_bar,
 	            loaded_player_list_parts, loaded_labels, loaded_buttons, unit_actions, advisors_button, menu_button,
 	            map_button, civilopedia_button, navigator_buttons, city_mode, like_units, unit_mode, navigator,
@@ -770,6 +792,24 @@ void main_screen_redraw_explored_tile(rc::Cpu& c, MainScreen self, int32_t x, in
 // shows.
 uint32_t main_screen_delete(rc::Cpu& c, MainScreen self, uint32_t flags);
 uint32_t right_click_menu_delete(rc::Cpu& c, uint32_t self, uint32_t flags);
+// The screen's mouse (civ3/ui/main_screen_mouse.cpp), its window's slots at
+// (sx, sy) on the screen: the middle button's release (0x7c, 0x004eb090),
+// the left's press (0x78, 0x004eb630) and release (0x74, 0x004eb1d0), the
+// right's release (0x80, 0x004eb480), the move (0x6c, 0x004eb710) and the
+// left's double click (0x98, 0x004eada0); the timers' callbacks of a held
+// press (0x004ee6b0) and of a click's wait for a double click
+// (0x004ee590), with the screen and the packed tile; and whether `self`
+// has explored the tile (x, y) (0x004eded0).
+void main_screen_middle_up(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy);
+void main_screen_left_down(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy);
+void main_screen_left_up(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy);
+void main_screen_right_up(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy);
+void main_screen_mouse_move(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy);
+void main_screen_left_double_click(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy);
+uint32_t main_screen_hold_timer(rc::Cpu& c, uint32_t screen, uint32_t packed);
+uint32_t main_screen_click_timer(rc::Cpu& c, uint32_t screen, uint32_t packed);
+uint32_t player_has_explored_tile(rc::Cpu& c, Player self, uint32_t x, int32_t y);
+
 // The parts' deleting destructors (civ3/ui/main_screen_slots.cpp): the
 // right-click menu's surface part's (0x004edea0), the main screen's surface
 // part's (0x004edeb0) and DataIO part's (0x004edec0); the DataIO part's
@@ -953,6 +993,15 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_draw_tile, main_screen_draw_tile);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_redraw_explored_tile, main_screen_redraw_explored_tile);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_delete, main_screen_delete);
 CIV3_NATIVE(thiscall, civ3::ui::right_click_menu_delete, right_click_menu_delete);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_middle_up, main_screen_middle_up);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_left_down, main_screen_left_down);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_left_up, main_screen_left_up);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_right_up, main_screen_right_up);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_mouse_move, main_screen_mouse_move);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_left_double_click, main_screen_left_double_click);
+CIV3_NATIVE(cdecl, civ3::ui::main_screen_hold_timer, main_screen_hold_timer);
+CIV3_NATIVE(cdecl, civ3::ui::main_screen_click_timer, main_screen_click_timer);
+CIV3_NATIVE(thiscall, civ3::ui::player_has_explored_tile, player_has_explored_tile);
 CIV3_NATIVE(thiscall, civ3::ui::right_click_menu_part_delete, right_click_menu_part_delete);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_part_delete, main_screen_part_delete);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_dataio_delete, main_screen_dataio_delete);

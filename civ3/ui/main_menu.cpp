@@ -15,6 +15,7 @@
 #include <cstring>
 
 CIV3_HAND_WRITTEN(main_menu_draw);
+CIV3_HAND_WRITTEN(main_menu_pick);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(surface_text_width);
 CIV3_HAND_WRITTEN(surface_set_style0);
@@ -47,6 +48,8 @@ constexpr int32_t items = 11, spacing = 0x2a;
 constexpr uint32_t none = 0xffffffff;
 // The sound a pick plays.
 constexpr uint32_t pick_sound = 0x1e;
+// The sound of a click that highlights an item.
+constexpr uint32_t highlight_sound = 0x1b;
 
 // The main screen's surface, which the title is drawn on.
 constexpr uint32_t surface = globals::main_screen + civ3::Form::surface_at;
@@ -95,6 +98,19 @@ int32_t item_under_mouse(rc::Cpu& c, Place at) {
 }
 
 } // namespace
+
+// A click while the menu is shown, wherever the mouse is: the item under the
+// mouse picked where it is the highlighted one, else highlighted, with its
+// sound, and the menu drawn again.
+CIV3_CDECL(main_menu_click) {
+	const int32_t item = item_under_mouse(c, place(c));
+	if (item == -1) return c.eax;
+	civ3::MainScreen screen(c, globals::main_screen);
+	if (item == screen.main_menu_line()) return civ3::call(c, civ3_main_menu_pick, {u32(item)});
+	screen.main_menu_line() = item;
+	civ3::call(c, civ3_play_sound_effect, {highlight_sound});
+	return civ3::call(c, civ3_main_menu_draw);
+}
 
 // The menu shown until an item is picked (main_menu_choice, which the
 // pick's keys and clicks set): the items' style and font, the highlighted

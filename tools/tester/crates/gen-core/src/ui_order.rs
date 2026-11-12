@@ -34,6 +34,8 @@ pub const UI_ORDER: &[&str] = &[
     "window-control",
     "main-screen",
     "main-screen-part",
+    "main-screen-or-null",
+    "held-tile",
     "main-screen-dataio",
     "wonder-splash",
     "splash-wonder",

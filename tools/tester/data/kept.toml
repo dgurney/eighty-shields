@@ -1831,6 +1831,7 @@ main_gui_job_icon = { frame = [], registers = [] }
 main_gui_load_art = { frame = [], registers = [] }
 main_gui_set_up_command_buttons = { frame = [], registers = [] }
 main_menu_choose = { frame = [], registers = [] }
+main_menu_click = { frame = [], registers = [] }
 main_menu_draw = { frame = [], registers = [] }
 main_menu_music = { frame = [], registers = [] }
 main_menu_new_game = { frame = [], registers = [] }
@@ -1860,6 +1861,7 @@ main_screen_cancel = { frame = [], registers = [] }
 main_screen_center_on = { frame = [], registers = [] }
 main_screen_center_on_tile = { frame = [], registers = [] }
 main_screen_civ_destroyed = { frame = [], registers = [] }
+main_screen_click_timer = { frame = [], registers = [] }
 main_screen_confirm_disband = { frame = [], registers = [] }
 main_screen_confirm_population_unit = { frame = [], registers = [] }
 main_screen_confirm_revolution = { frame = [], registers = [] }
@@ -1882,6 +1884,7 @@ main_screen_go_to_city = { frame = [], registers = [] }
 main_screen_group_move = { frame = [], registers = [] }
 main_screen_hall_of_fame = { frame = [], registers = [] }
 main_screen_hides_unit = { frame = [], registers = [] }
+main_screen_hold_timer = { frame = [], registers = [] }
 main_screen_hut_message = { frame = [], registers = [] }
 main_screen_init = { frame = [], registers = [] }
 main_screen_initialize = { frame = [], registers = [] }
@@ -1893,14 +1896,19 @@ main_screen_join = { frame = [], registers = [] }
 main_screen_join_air = { frame = [], registers = [] }
 main_screen_join_city = { frame = [], registers = [] }
 main_screen_key_down = { frame = [], registers = [] }
+main_screen_left_double_click = { frame = [], registers = [] }
+main_screen_left_down = { frame = [], registers = [] }
+main_screen_left_up = { frame = [], registers = [] }
 main_screen_load = { frame = [], registers = [] }
 main_screen_load_leaders = { frame = [], registers = [] }
 main_screen_m_key = { frame = [], registers = [] }
 main_screen_map_message = { frame = [], registers = [] }
+main_screen_middle_up = { frame = [], registers = [] }
 main_screen_mode_cursor = { frame = [], registers = [] }
 main_screen_mode_path = { frame = [], registers = [] }
 main_screen_mode_reset = { frame = [], registers = [] }
 main_screen_mode_target = { frame = [], registers = [] }
+main_screen_mouse_move = { frame = [], registers = [] }
 main_screen_move_unit = { frame = [], registers = [] }
 main_screen_name_unit = { frame = [], registers = [] }
 main_screen_needs_improvement = { frame = [], registers = [] }
@@ -1926,6 +1934,7 @@ main_screen_rename_unit = { frame = [], registers = [] }
 main_screen_reset_units = { frame = [], registers = [] }
 main_screen_retire = { frame = [], registers = [] }
 main_screen_right_click_tile = { frame = [], registers = [] }
+main_screen_right_up = { frame = [], registers = [] }
 main_screen_road_to_tile = { frame = [], registers = [] }
 main_screen_route_key = { frame = [], registers = [] }
 main_screen_save_scroll_speed = { frame = [], registers = [] }
@@ -2485,6 +2494,7 @@ player_free_landmass_arrays = { frame = [], registers = [] }
 player_free_unit_count = { frame = [], registers = [] }
 player_gnp = { frame = [], registers = [] }
 player_gold_paid = { frame = [], registers = [] }
+player_has_explored_tile = { frame = [], registers = [] }
 player_has_resources_for_job = { frame = [], registers = [] }
 player_has_tech = { frame = [], registers = [] }
 player_has_wonder = { frame = [], registers = [] }

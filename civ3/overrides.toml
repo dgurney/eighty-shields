@@ -2666,6 +2666,9 @@ unknown_0074cedc = { address = 0x0072ff68 }
 # cities' three icons, the units' movement LEDs, and the pointer to the
 # cities' icons' file name.
 explosion_shade_tables = { address = 0x009c7344 }
+str_consoledrag = { address = 0x007295a4 }
+str_gcon_embassies = { address = 0x00729594 }
+str_gcon_espionage = { address = 0x00729584 }
 str_decimal_line = { address = 0x00685f24 }
 str_explosion_palette = { address = 0x0072c25c, size = 25 }
 # A unit type's icon's PediaIcons entry: its separator, the scientific
@@ -21973,7 +21976,10 @@ level = "native"
 
 [player_has_explored_tile]
 address = 0x004eded0
-recompiled = true
+args = ["ecx=world-player", "map-x", "map-y"]
+globals = { map = "map-world" }
+returns = "eax"
+level = "native"
 
 [player_color]
 address = 0x0055a400
@@ -36084,3 +36090,70 @@ args = ["ecx=main-screen"]
 globals = { quit_game = "one-of:0,0,1" }
 returns = "none"
 level = "native"
+
+[main_screen_middle_up]
+address = 0x004eb090
+args = ["ecx=main-screen-keys", "span:0,1023", "span:0,767"]
+globals = { map = "map-world", map_zoomed = "map-view", keys_off = "one-of:0,0,0,1", main_menu_shown = "one-of:0,0,0,1", key_swallowed = "one-of:0,0,0,1", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,8,0xc" }
+returns = "none"
+level = "native"
+
+[main_screen_left_down]
+address = 0x004eb630
+args = ["ecx=main-screen-keys", "span:0,1023", "span:0,767"]
+globals = { jgl = "object:jgl_hwnd@0x20", map = "map-world", map_zoomed = "map-view", keys_off = "one-of:0,0,0,1", main_menu_shown = "one-of:0,0,0,1", key_swallowed = "one-of:0,0,0,1", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,8,0xc" }
+returns = "none"
+level = "native"
+
+[main_screen_left_up]
+address = 0x004eb1d0
+args = ["ecx=main-screen-keys", "span:0,1023", "span:0,767"]
+globals = { jgl = "object:jgl_hwnd@0x20", map = "map-world", map_zoomed = "map-view", keys_off = "one-of:0,0,0,1", main_menu_shown = "one-of:0,0,0,1", key_swallowed = "one-of:0,0,0,1", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,8,0xc", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", text_labels = "label-table", text_buffer = "text-buffer", "new_game+0x1b8" = "int32", "title_button_sprites+0x1c" = "one-of:0,0x27" }
+returns = "none"
+level = "native"
+
+[main_screen_right_up]
+address = 0x004eb480
+args = ["ecx=main-screen-keys", "span:0,1023", "span:0,767"]
+globals = { map_range_shown = "one-of:0,0,1", map = "map-world", map_zoomed = "map-view", keys_off = "one-of:0,0,0,1", main_menu_shown = "one-of:0,0,0,1", key_swallowed = "one-of:0,0,0,1", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,8,0xc" }
+returns = "none"
+level = "native"
+
+[main_screen_mouse_move]
+address = 0x004eb710
+args = ["ecx=main-screen-keys", "span:0,1023", "span:0,767"]
+globals = { map = "map-world", map_zoomed = "map-view", keys_off = "one-of:0,0,0,1", main_menu_shown = "one-of:0,0,0,1", key_swallowed = "one-of:0,0,0,1", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,8,0xc" }
+returns = "none"
+level = "native"
+
+[main_screen_left_double_click]
+address = 0x004eada0
+args = ["ecx=main-screen-keys", "span:0,1023", "span:0,767"]
+globals = { map = "map-world", map_zoomed = "map-view", keys_off = "one-of:0,0,0,1", main_menu_shown = "one-of:0,0,0,1", key_swallowed = "one-of:0,0,0,1", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,8,0xc" }
+returns = "none"
+level = "native"
+
+[main_screen_hold_timer]
+address = 0x004ee6b0
+args = ["main-screen-or-null", "held-tile"]
+globals = { map = "map-world", map_zoomed = "map-view", keys_off = "one-of:0,0,0,1", main_menu_shown = "one-of:0,0,0,1", key_swallowed = "one-of:0,0,0,1", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,8,0xc" }
+returns = "none"
+level = "native"
+
+[main_screen_click_timer]
+address = 0x004ee590
+args = ["main-screen-or-null", "held-tile"]
+globals = { map = "map-world", map_zoomed = "map-view", keys_off = "one-of:0,0,0,1", main_menu_shown = "one-of:0,0,0,1", key_swallowed = "one-of:0,0,0,1", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,8,0xc" }
+returns = "none"
+level = "native"
+
+[main_menu_click]
+address = 0x0054ed30
+args = ["span:0,1023", "span:0,767"]
+globals = { screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", text_labels = "label-table", text_buffer = "text-buffer", "new_game+0x1b8" = "int32", "main_screen+0x2e1b0" = "span:0,1023", "main_screen+0x2e1b4" = "span:0,767", "main_screen+0x2e194" = "span:0,10", "title_button_sprites+0x1c" = "one-of:0,0x27" }
+returns = "none"
+level = "readable"
+
+[main_screen_city_box_at]
+address = 0x004eab10
+recompiled = true

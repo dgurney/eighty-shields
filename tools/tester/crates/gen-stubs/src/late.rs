@@ -213,7 +213,6 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x005be970, "unit_can_move", 0, true),
     (0x004df510, "main_screen_mode_reset", 0, true),
     (0x004d8620, "main_screen_mode_cursor", 3, true),
-    (0x004e3c60, "main_screen_tile_from_point", 4, true),
     (0x004dc2a0, "main_screen_mode_target", 2, true),
     (0x004dc480, "main_screen_mode_path", 0, true),
     (0x005b0d80, "tutorial_key_check", 0, true),
@@ -1390,6 +1389,12 @@ fn late_4(t: &mut Tables) {
     t.game("surface_text_width", g(1, rl(&[&format!("cmp dword ptr [{:#x}], {:#x}", ui::MEASURED_MARK, ui::MEASURED_MAGIC), "jne 5f",
         "push edi", "mov edi, dword ptr [esp+8]", "xor eax, eax", "1:", "cmp byte ptr [edi+eax], 0", "je 2f", "inc eax", "jmp 1b",
         "2:", "shl eax, 3", "pop edi", "5:", "ret 4"])).this().game());
+    t.stub(0x004e3c60, "main_screen_tile_from_point");
+    // The part of a city's box under a point (0x004eab10): the queue's, its city written where the pointer
+    // says, none where it finds no box, else the one the state's pointer holds.
+    t.stub(0x004eab10, "main_screen_city_box_at");
+    t.game("main_screen_city_box_at", g(3, rl(&["cmp eax, -1", "jne 1f", "push edx", "mov edx, dword ptr [esp+16]",
+        "mov dword ptr [edx], 0", "pop edx", "1:", "ret 12"])).this().game());
     // A frame of the message pump, whose message loop runs the timers' callbacks: the byte a state names
     // cleared (PUMP_CLEARS), as a map message's first second's callback clears its waiting.
     t.stub(0x00626830, "pump_frame");
@@ -1615,10 +1620,14 @@ fn late_7(t: &mut Tables) {
         "pop esi", "pop edx", "ret 12"])).this().game());
     // The tile under a point: the queue's value's two low bits its x and 1 its
     // y, a tile of any world map, written where the two pointers say, and its
-    // bit 0 the result.
-    t.game("main_screen_tile_from_point", g(4, rl(&["push edx", "mov edx, dword ptr [esp+16]", "push eax",
+    // bit 0 the result; or where the state names a tile (POINT_TILE: x in the
+    // low half, y in the high), that one, on the map.
+    t.game("main_screen_tile_from_point", g(4, rl(&["push edx", &format!("cmp dword ptr [{POINT_TILE:#x}], 0"), "jne 2f",
+        "mov edx, dword ptr [esp+16]", "push eax",
         "and eax, 3", "mov dword ptr [edx], eax", "pop eax", "mov edx, dword ptr [esp+20]", "mov dword ptr [edx], 1",
-        "pop edx", "and eax, 1", "ret 16"])).this().game());
+        "pop edx", "and eax, 1", "ret 16", "2:", "push ecx", &format!("mov ecx, dword ptr [{POINT_TILE:#x}]"),
+        "mov edx, dword ptr [esp+20]", "movzx eax, cx", "mov dword ptr [edx], eax", "shr ecx, 16",
+        "mov edx, dword ptr [esp+24]", "mov dword ptr [edx], ecx", "xor eax, eax", "pop ecx", "pop edx", "ret 16"])).this().game());
     // The main screen's size of a screen in tiles: the queue's value's four low
     // bits its width and 3 its height, written where the two pointers say.
     t.game("main_screen_tile_size", g(2, rl(&["push edx", "mov edx, dword ptr [esp+8]", "push eax", "and eax, 15",

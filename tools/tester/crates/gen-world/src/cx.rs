@@ -33,6 +33,9 @@ pub struct Ctx {
     /// The byte the frame pump's stub clears (consts::PUMP_CLEARS), or 0: what a timer's callback that the
     /// pump's message loop runs clears.
     pub pump_clears: i64,
+    /// The tile that main_screen_tile_from_point's stub writes where its pointers say (consts::POINT_TILE):
+    /// x in the low half, y in the high, or 0 for none written.
+    pub point_tile: i64,
     /// "first-results": a kind's own first results of the queue.
     pub first_results: Vec<i64>,
     /// "drawing": jgl's world is made.
