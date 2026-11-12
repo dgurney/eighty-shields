@@ -4268,3 +4268,21 @@ why = "a bool in its low byte: its one caller sets it to whether the game is sin
 ["player_ai_offer_embargo:s3"]
 values = [0, 1]
 why = "a bool in its low byte: its one caller sets it to whether the game is single-player, from is_multiplayer (through 0x0047b530) with a setcc (0x00447fcd) and pushes the whole register (0x00447fd0), whose upper bytes are left from before; the function passes it on to player_ai_adjust_value, which reads only the byte (0x00438470)"
+
+# The cities' functions' arguments (civ3/game/city_queries.cpp, citizens.cpp,
+# city_tiles.cpp).
+
+["city_specialists_of:s0"]
+lo = 0
+hi = 2147483647
+why = "a CTZN record's index, which the AI takes from best_specialist (0x00430318, 0x0043438f, 0x0043472a): that starts from the scenario's default citizen and returns it where no other is better (0x004baebb to 0x004baf61), and the CTZN count it walks is the file's, which the section's reader does not bound"
+
+["city_start_working_tile:s0"]
+lo = 0
+hi = 20
+why = "a tile of the city's 21: the AI's from its walk below 21 (0x004357d0 to 0x004357e8, and 0x00435a91), the city screen's toggle its own argument (city_toggle_tile, 0x004bbc52) and the network's the tile a peer's toggle sent (0x004784be), which nothing checks"
+
+["city_count_improvements_with_flag:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "a BLDG flag word: the callers' constants (0x2 to 0x2000000) and the path finder's field at +0x1c (sub_0052c070, 0x0052c207 to 0x0052c217), which nothing bounds"

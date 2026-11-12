@@ -2404,12 +2404,6 @@ fn reached_args() -> Vec<civ3_gen_core::registry::ReachedArg> {
             why: "the military advisor opens the city screen with 0x72 (civ3/ui/advisor_military_input.cpp) and the culture advisor with 0x74 (civ3/ui/advisor_culture.cpp, culture_advisor_double_click)",
         },
         ReachedArg {
-            function: "city_specialists_of",
-            input: "s0",
-            test: |v| (0..3).contains(&v),
-            why: "the AI passes best_specialist's choice, a CTZN record (0x00430318, 0x0043438f, 0x0043472a)",
-        },
-        ReachedArg {
             function: "game_set_wonder_city",
             input: "s0",
             test: |v| (0..256).contains(&v),

@@ -8442,7 +8442,7 @@ level = "native"
 # (C3X's), and the look-up of a hash table (C3X's Hash_Table_look_up).
 [city_count_improvements_with_flag]
 address = 0x004b1f90
-args = ["ecx=city-world", "one-of:2,4,8,0x20,0x40,0x100,0x200,0x400,0x800,0x1000,0x80000"]
+args = ["ecx=city-world", "one-of:1,2,4,8,0x20,0x40,0x100,0x200,0x400,0x800,0x1000,0x80000"]
 globals = { map = "map-world" }
 level = "native"
 
@@ -8537,6 +8537,9 @@ globals = { map = "map-world" }
 returns = "al"
 level = "native"
 
+# Its callers ask of the tiles 1 to 20 only, each in a loop from 1 while
+# below 21 (0x004afcdd to 0x004afcf7, 0x004b2609 to 0x004b2623, 0x004ba660
+# to 0x004ba67a), never the city's own, 0.
 [city_tile_in_area]
 address = 0x004c2680
 args = ["ecx=city-world", "only-of:1,2,5,8,10,19,20"]
@@ -8868,7 +8871,7 @@ level = "native"
 
 [city_specialists_of]
 address = 0x004bb460
-args = ["ecx=turn-city", "only-of:1,2"]
+args = ["ecx=turn-city", "only-of:0,1,2"]
 globals = { map = "map-world" }
 level = "native"
 
@@ -8929,7 +8932,7 @@ level = "native"
 
 [city_start_working_tile]
 address = 0x004bb6f0
-args = ["ecx=turn-city", "only-of:1,2,5,8,10,19,20"]
+args = ["ecx=turn-city", "city-neighbor"]
 globals = { map = "map-world", float_100 = "image" }
 returns = "al"
 level = "native"
