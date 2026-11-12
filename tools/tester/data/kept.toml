@@ -1963,8 +1963,8 @@ player_trade_route_to = { frame = [], registers = [] }
 player_trades_resource_with = { frame = [], registers = [] }
 player_tribute_income = { frame = [], registers = [] }
 player_un_vote = { frame = [], registers = [] }
-player_unit_type_lost = { frame = [], registers = [] }
 player_unit_cost = { frame = [], registers = [] }
+player_unit_type_lost = { frame = [], registers = [] }
 player_unit_value = { frame = [], registers = [] }
 player_units_maintenance = { frame = [], registers = [] }
 player_unlock_technology = { frame = [], registers = [] }
@@ -3156,7 +3156,6 @@ unit_job_turns_left = { frame = [], registers = [] }
 unit_join_city = { frame = [], registers = [] }
 unit_land_airdrop = { frame = [], registers = [] }
 unit_leave_group = { frame = [], registers = [] }
-unit_list_initialize = { frame = [], registers = [] }
 unit_list_delete = { frame = [], registers = [] }
 unit_list_initialize = { frame = [], registers = [] }
 unit_load = { frame = [], registers = [] }

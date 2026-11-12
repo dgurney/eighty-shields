@@ -7893,9 +7893,12 @@ level = "native"
 # military alliance and a trade embargo], the end of a game, the network
 # layer's close, the main screen's message of a player destroyed
 # (CIV_DESTROYED), and the network object's drop of a player [guess].
+# Its callers pass 0 for the whole factor (push 0 at 0x004191cc and the
+# others; ebx, 0 from 0x004b21a0 and 0x004b22ff, at 0x004b21a6, 0x004b21f7
+# and 0x004b232e).
 [player_food_cost_factor]
 address = 0x005660e0
-args = ["ecx=phase-player", "bool"]
+args = ["ecx=phase-player", "only-of:0"]
 globals = { map = "map-world" }
 level = "native"
 
@@ -8613,9 +8616,11 @@ address = 0x004acd70
 recompiled = true
 
 # what an improvement costs a player.
+# Its callers pass 0 for the whole cost (push 0 at 0x00430a0c, 0x0041b434
+# and the others; ebx, 0, at 0x004b21a6).
 [player_improvement_cost]
 address = 0x00569fe0
-args = ["ecx=phase-player", "phase-building", "bool"]
+args = ["ecx=phase-player", "phase-building", "only-of:0"]
 globals = { map = "map-world" }
 level = "native"
 
@@ -12101,9 +12106,10 @@ globals = { map = "map-world" }
 returns = "al"
 level = "native"
 
+# The unread argument is 0 or 1 (0x0043b65b, 0x0055f911, 0x005b7bcf).
 [player_can_build_unit]
 address = 0x0056a7c0
-args = ["ecx=phase-player", "phase-unit-type", "int32", "bool"]
+args = ["ecx=phase-player", "phase-unit-type", "only-of:0,1", "bool"]
 globals = { map = "map-world" }
 returns = "al"
 level = "native"
@@ -14333,13 +14339,13 @@ level = "readable"
 [date_format]
 address = 0x005df2b0
 args = ["date-out", "texted-date"]
-globals = { text_labels = "label-table", text_buffer = "text-buffer", date_calendar = "one-of:0,1,2,3,4,5", haab_months = "image:strings", tzolkin_days = "image:strings", days_per_year = "image", haab_day_offset = "image", haab_month_offset = "image", tzolkin_number_offset = "image", tzolkin_day_offset = "image", str_date_number_name = "image", str_date_long_count = "image", str_two_texts = "image", date_long_count_text = "date-mayan-text", date_mayan_text = "date-mayan-text", date_haab_text = "date-mayan-text", date_tzolkin_text = "date-mayan-text" }
+globals = { text_labels = "label-table", text_buffer = "text-buffer", date_calendar = "one-of:0,1,2,3,4", haab_months = "image:strings", tzolkin_days = "image:strings", days_per_year = "image", haab_day_offset = "image", haab_month_offset = "image", tzolkin_number_offset = "image", tzolkin_day_offset = "image", str_date_number_name = "image", str_date_long_count = "image", str_two_texts = "image", date_long_count_text = "date-mayan-text", date_mayan_text = "date-mayan-text", date_haab_text = "date-mayan-text", date_tzolkin_text = "date-mayan-text" }
 level = "readable"
 
 [date_format_current]
 address = 0x005df5d0
 args = ["date-out"]
-globals = { text_labels = "label-table", text_buffer = "text-buffer", date_calendar = "one-of:0,1,2,3,4,5", haab_months = "image:strings", tzolkin_days = "image:strings", days_per_year = "image", haab_day_offset = "image", haab_month_offset = "image", tzolkin_number_offset = "image", tzolkin_day_offset = "image", str_date_number_name = "image", str_date_long_count = "image", str_two_texts = "image", str_date = "image", game_setup_time_unit = "date-time-unit", "game+0x54" = "span:0,540", date_long_count_text = "date-mayan-text", date_mayan_text = "date-mayan-text", date_haab_text = "date-mayan-text", date_tzolkin_text = "date-mayan-text" }
+globals = { text_labels = "label-table", text_buffer = "text-buffer", date_calendar = "one-of:0,1,2,3,4", haab_months = "image:strings", tzolkin_days = "image:strings", days_per_year = "image", haab_day_offset = "image", haab_month_offset = "image", tzolkin_number_offset = "image", tzolkin_day_offset = "image", str_date_number_name = "image", str_date_long_count = "image", str_two_texts = "image", str_date = "image", game_setup_time_unit = "date-time-unit", "game+0x54" = "span:0,540", date_long_count_text = "date-mayan-text", date_mayan_text = "date-mayan-text", date_haab_text = "date-mayan-text", date_tzolkin_text = "date-mayan-text" }
 level = "readable"
 
 # The scenario file read (civ3/game/biq/scenario_file.cpp): the load
@@ -21028,9 +21034,11 @@ recompiled = true
 address = 0x00566270
 recompiled = true
 
+# Its one caller (0x00477178) passes a tech of the player's queue of
+# goals (Player::ring, which the science advisor fills, 0x005a7778).
 [player_set_research]
 address = 0x00561830
-args = ["ecx=phase-player", "phase-tech"]
+args = ["ecx=phase-player", "phase-tech-known"]
 globals = { map = "map-world" }
 level = "native"
 
@@ -21215,7 +21223,7 @@ recompiled = true
 [date_append_text]
 address = 0x005df700
 args = []
-globals = { text_labels = "label-table", text_buffer = "text-buffer", date_calendar = "one-of:0,1,2,3,4,5", haab_months = "image:strings", tzolkin_days = "image:strings", days_per_year = "image", haab_day_offset = "image", haab_month_offset = "image", tzolkin_number_offset = "image", tzolkin_day_offset = "image", str_date_number_name = "image", str_date_long_count = "image", str_two_texts = "image", str_date = "image", game_setup_time_unit = "date-time-unit", temp_str = "date-temp-text", "game+0x54" = "span:0,540", date_long_count_text = "date-mayan-text", date_mayan_text = "date-mayan-text", date_haab_text = "date-mayan-text", date_tzolkin_text = "date-mayan-text" }
+globals = { text_labels = "label-table", text_buffer = "text-buffer", date_calendar = "one-of:0,1,2,3,4", haab_months = "image:strings", tzolkin_days = "image:strings", days_per_year = "image", haab_day_offset = "image", haab_month_offset = "image", tzolkin_number_offset = "image", tzolkin_day_offset = "image", str_date_number_name = "image", str_date_long_count = "image", str_two_texts = "image", str_date = "image", game_setup_time_unit = "date-time-unit", temp_str = "date-temp-text", "game+0x54" = "span:0,540", date_long_count_text = "date-mayan-text", date_mayan_text = "date-mayan-text", date_haab_text = "date-mayan-text", date_tzolkin_text = "date-mayan-text" }
 level = "readable"
 
 [map_wrapped_offset]
@@ -23275,9 +23283,11 @@ level = "native"
 # What they call: an entry's small picture and name drawn as a link, a
 # section of the texts' file read as an entry's paragraphs, and whether a
 # player's civilization may build a unit type.
+# The unread argument is 0 at each call (0x00448f44, 0x004d5484,
+# 0x004d54a0, 0x005a7334, 0x005a7fef).
 [player_may_build_unit_type]
 address = 0x0056aab0
-args = ["ecx=phase-player", "phase-unit-type", "int32"]
+args = ["ecx=phase-player", "phase-unit-type", "only-of:0"]
 globals = { map = "map-world" }
 level = "native"
 
@@ -30543,16 +30553,19 @@ level = "readable"
 [citizen_item_delete]
 address = 0x004c2340
 args = ["ecx=end-object", "end-flags"]
+globals = { citizen_vtable = "image", citizen_item_vtable = "image" }
 level = "readable"
 
 [citizen_delete]
 address = 0x004c23b0
 args = ["ecx=end-object", "end-flags"]
+globals = { citizen_vtable = "image", citizen_item_vtable = "image" }
 level = "readable"
 
 [citizen_destruct]
 address = 0x004c23d0
 args = ["ecx=end-object"]
+globals = { citizen_vtable = "image", citizen_item_vtable = "image" }
 level = "readable"
 
 [city_buildings_destruct]
@@ -30568,21 +30581,25 @@ level = "readable"
 [city_population_destruct]
 address = 0x004c24e0
 args = ["ecx=end-object"]
+globals = { city_population_vtable = "image" }
 level = "readable"
 
 [city_population_record_size]
 address = 0x004c24f0
 args = ["ecx=end-object"]
+globals = { city_population_vtable = "image" }
 level = "readable"
 
 [city_population_write]
 address = 0x004c2510
 args = ["ecx=end-object", "pointer:8"]
+globals = { city_population_vtable = "image" }
 level = "readable"
 
 [city_population_delete]
 address = 0x004c2540
 args = ["ecx=end-object", "end-flags"]
+globals = { city_population_vtable = "image" }
 level = "readable"
 
 [radar_tower_list_delete]
@@ -30681,13 +30698,13 @@ level = "readable"
 [date_haab]
 address = 0x005deeb0
 args = ["only-of:0", "span:0,12", "span:-4000,2050"]
-globals = { text_labels = "label-table", text_buffer = "text-buffer", date_calendar = "one-of:0,1,2,3,4,5", haab_months = "image:strings", tzolkin_days = "image:strings", days_per_year = "image", haab_day_offset = "image", haab_month_offset = "image", tzolkin_number_offset = "image", tzolkin_day_offset = "image", str_date_number_name = "image", str_date_long_count = "image", str_two_texts = "image", date_long_count_text = "date-mayan-text", date_mayan_text = "date-mayan-text", date_haab_text = "date-mayan-text", date_tzolkin_text = "date-mayan-text" }
+globals = { text_labels = "label-table", text_buffer = "text-buffer", date_calendar = "one-of:0,1,2,3,4", haab_months = "image:strings", tzolkin_days = "image:strings", days_per_year = "image", haab_day_offset = "image", haab_month_offset = "image", tzolkin_number_offset = "image", tzolkin_day_offset = "image", str_date_number_name = "image", str_date_long_count = "image", str_two_texts = "image", date_long_count_text = "date-mayan-text", date_mayan_text = "date-mayan-text", date_haab_text = "date-mayan-text", date_tzolkin_text = "date-mayan-text" }
 level = "readable"
 
 [date_tzolkin]
 address = 0x005def70
 args = ["only-of:0", "span:0,12", "span:-4000,2050"]
-globals = { text_labels = "label-table", text_buffer = "text-buffer", date_calendar = "one-of:0,1,2,3,4,5", haab_months = "image:strings", tzolkin_days = "image:strings", days_per_year = "image", haab_day_offset = "image", haab_month_offset = "image", tzolkin_number_offset = "image", tzolkin_day_offset = "image", str_date_number_name = "image", str_date_long_count = "image", str_two_texts = "image", date_long_count_text = "date-mayan-text", date_mayan_text = "date-mayan-text", date_haab_text = "date-mayan-text", date_tzolkin_text = "date-mayan-text" }
+globals = { text_labels = "label-table", text_buffer = "text-buffer", date_calendar = "one-of:0,1,2,3,4", haab_months = "image:strings", tzolkin_days = "image:strings", days_per_year = "image", haab_day_offset = "image", haab_month_offset = "image", tzolkin_number_offset = "image", tzolkin_day_offset = "image", str_date_number_name = "image", str_date_long_count = "image", str_two_texts = "image", date_long_count_text = "date-mayan-text", date_mayan_text = "date-mayan-text", date_haab_text = "date-mayan-text", date_tzolkin_text = "date-mayan-text" }
 level = "readable"
 
 # A date set to a turn's weeks (#341's 0x005df080), which the current

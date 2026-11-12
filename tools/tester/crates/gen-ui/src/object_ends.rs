@@ -55,6 +55,56 @@ fn id_list(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     place_bytes(cx, &words(&[vtable, slots, last, capacity, M32, capacity]))
 }
 
+/// A DataIO's header (dataio.h) at `at`: its vtable, its record's fourcc, and its block from `begin` to
+/// `end`, as DataIO's set_block (0x004fcad0) leaves it, of `end` + 4 - `begin` bytes.
+fn data_io(cx: &mut Cx, at: i64, vtable: i64, fourcc: &[u8; 4], begin: i64, end: i64) {
+    let fourcc = u32::from_le_bytes(*fourcc) as i64;
+    let size = if begin == 0 { 0 } else { end + 4 - begin };
+    let (begin, end) = if begin == 0 { (0, 0) } else { (at + begin, at + end) };
+    cx.st.write(at, &words(&[vtable, 0, fourcc, size, 0, begin, end]));
+}
+
+/// A citizen (city.h's Citizen) as a city's list holds one: made by city_add_citizen's constructor
+/// (0x004c2184), its block the fields from its status to its owner's turn (0x004c21eb), then given its
+/// city, slot, mood, kind and race as city_turn.rs's citizens gives them.
+fn citizen(cx: &mut Cx) -> R<i64> {
+    let at = zeros(cx, 0x14C)?;
+    let vtable = cx.places["citizen_vtable"];
+    data_io(cx, at, vtable, b"CTZN", 0x20, 0x148);
+    cx.st.write(at + 0x1C, &d(cx.places["citizen_item_vtable"]));
+    let status = if cx.rng.random() < 0.8 { 0 } else { 1 };
+    let worker_type = if cx.rng.random() < 0.7 { 0 } else { cx.rng.randrange(1, 6) };
+    let tile = if status != 0 || worker_type != 0 { 0 } else { cx.rng.randrange(1, 21) };
+    cx.st.write(at + 0x20, &[status as u8, tile as u8]);
+    let owner_race = if cx.rng.random() < 0.8 { M32 } else { cx.rng.randrange(1, 32) };
+    let owner_turn = if owner_race == M32 { M32 } else { cx.rng.randrange(0, 540) };
+    let fields = [
+        cx.rng.choice(&[0, 1, 1, 2, 2]),
+        0,
+        cx.rng.choice(&[0, 0, 3, 40]),
+        cx.rng.randrange(0, 280),
+        cx.rng.randrange(0, 35),
+        worker_type,
+        cx.rng.randrange(1, 32),
+        owner_race,
+        owner_turn,
+    ];
+    cx.st.write(at + 0x128, &words(&fields));
+    Ok(at)
+}
+
+/// A city's population (city.h's CityPopulation), its block its two counts as city_base_construct
+/// (0x004ac65a) and its reads give it.
+fn population(cx: &mut Cx) -> R<i64> {
+    let at = zeros(cx, 0x24)?;
+    let vtable = cx.places["city_population_vtable"];
+    data_io(cx, at, vtable, b"POPD", 0x1C, 0x20);
+    let size = cx.rng.randrange(1, 21);
+    let specialists = cx.rng.randrange(0, size.min(17) + 1);
+    cx.st.write(at + 0x1C, &words(&[specialists, size]));
+    Ok(at)
+}
+
 /// A player of the players' array with its arrays by record as allocate_arrays makes them, of small
 /// counts of the scenario's records (which the kind sets), or none where they are freed, by landmass, and
 /// its table's buckets or none.
@@ -128,6 +178,12 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
         return int(arrays_player(cx, edge)?);
     }
     if k.base != "end-object" {
+        // Deleted only with 1: a deal's node by its list's calls (0x00441c76, 0x00441cb0, 0x00441dea, 0x00441e04,
+        // 0x00441e22, 0x00441e3c, 0x00441e66), a citizen through its item by its list's end (0x004c2015) and
+        // the citizens' removal (0x004c2285); the item's slot passes its flags on to the citizen's.
+        if matches!(cx.ctx.function.as_str(), "triple_node_delete" | "citizen_delete" | "citizen_item_delete") {
+            return int(1);
+        }
         return int(edge_or_choice(cx, edge, &[0, 1]));
     }
     // The tests' functions allocate nothing but free what the objects hold.
@@ -137,10 +193,10 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
         "list_item_destruct" | "list_item_delete" => block(cx, 4)?,
         "culture_destruct" | "culture_delete" => block(cx, 0x2C)?,
         "city_population_destruct" | "city_population_delete" | "city_population_record_size" | "city_population_write" => {
-            block(cx, 0x24)?
+            population(cx)?
         }
-        "citizen_destruct" | "citizen_delete" => block(cx, 0x14C)?,
-        "citizen_item_delete" => block(cx, 0x14C)? + 0x1C,
+        "citizen_destruct" | "citizen_delete" => citizen(cx)?,
+        "citizen_item_delete" => citizen(cx)? + 0x1C,
         "city_buildings_destruct" | "city_buildings_delete" => {
             let at = block(cx, 0x20)?;
             let held = if edge == Some(0) || cx.rng.random() < 0.2 { 0 } else { block(cx, 8)? };

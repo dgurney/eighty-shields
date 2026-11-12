@@ -4213,52 +4213,58 @@ why = "the items player_queue_ai_deal copies in from a deal's list (0x0056b591, 
 # The same fields under the names the record of real games has them by (ranges.bin, made before they
 # were named): the same evidence.
 
-["players[]|unknown_130d[]"]
-lo = 0
-hi = 1
-why = "set to 1 by player_queue_ai_deal (0x0056b4d8), back to 0 by player_ai_propose (0x0056b742) and the player's start"
 
-["players[]|unknown_1330[]"]
-lo = -2147483648
-hi = 2147483647
-why = "the diplomacy screen's message player_queue_ai_deal stores as its callers pass it (0x0056b4e0; player_turn.cpp's offers and ai_diplomacy.cpp's deliveries, of kinds they compute), -1 from player_ai_propose (0x0056b74c)"
 
-["players[]|unknown_13b0[]"]
-lo = -2147483648
-hi = 2147483647
-why = "the message's argument player_queue_ai_deal stores as its callers pass it (0x0056b4eb: an amount or a player), -1 from player_ai_propose (0x0056b753)"
 
-["players[]|unknown_1430[]"]
-lo = -1
-hi = 31
-why = "the AI's id that player_queue_ai_deal stores, which it checks is 0 to 31 (0x0056b4ae, 0x0056b4b7, 0x0056b4f6), -1 from player_ai_propose (0x0056b75a)"
 
-["players[]|unknown_14b0[]"]
-lo = 0
-hi = 255
-why = "a byte player_queue_ai_deal stores from its callers' argument (0x0056b4fd), 0 from player_ai_propose"
 
-["players[]|unknown_14d0[]"]
-lo = 0
-hi = 255
-why = "a byte player_queue_ai_deal stores from its callers' argument (0x0056b50a), 0 from player_ai_propose"
 
-["players[]|unknown_14f0[]"]
-lo = 0
-hi = 255
-why = "a byte player_queue_ai_deal stores from its callers' argument (0x0056b514), 0 from player_ai_propose"
 
-["players[]|unknown_1510[]"]
-lo = 0
-hi = 1
-why = "set to 1 by player_queue_ai_contact (0x0056b481), back to 0 by player_ai_greet (0x0056b65f)"
 
-["players[]|unknown_1530[]"]
-lo = -2147483648
-hi = 2147483647
-why = "the greeting's kind player_queue_ai_contact stores as its caller passes it (0x0056b489; player_turn.cpp's 0 to 2), -1 from player_ai_greet (0x0056b667)"
 
 ["players[].lists_1cd0[]|count"]
 lo = 0
 hi = 2147483647
 why = "the items player_queue_ai_deal copies in from a deal's list (0x0056b5c6, triple_list_append counting up), emptied by player_ai_propose"
+
+["g:date_calendar"]
+lo = 0
+hi = 4
+why = "the calendar that the start-up's preference read sets, 0 to 4 by the text it finds (0x005dee10, its only writer, called at 0x0054e1a3)"
+
+["g:game_setup_time_unit"]
+lo = -2147483648
+hi = 2147483647
+why = "the GAME record's base_time_unit, an int32 of the file that its reader takes unchecked (biq_game_setup_read, 0x005e26e0: only the start date is clamped); the dates take years, months and weeks for 0 to 2 (Date::Unit) and leave a date of another unit as it is"
+
+["date_construct_turn:s0"]
+lo = 0
+hi = 1000
+why = "the game's turn (Game::turn, 0x00a526ac, at 0x004ad133 and 0x0053ebbd), none past the turn limit, which the GAME reset clamps to 1..1000 (scenario|game_setup.turn_limit)"
+
+["date_units_at_turn:s0"]
+lo = 0
+hi = 1000
+why = "the game's turn (Game::turn, at 0x004f0f9d and 0x004f11e7), the turn limit (Game::turn_limit, 0x00a528c4, at 0x004f0fd0 and 0x004f11fd) or date_set_turn's turn (0x005df682, date_set_turn:s0), none past the turn limit, which the GAME reset clamps to 1..1000"
+
+["civilization_color:s0"]
+lo = 0
+hi = 31
+why = "a player's colour (Player::colour, at 0x0055a403), which the game's start takes from the files' LEAD and RACE colours or the first free from 0 (civ3/game/game_start.cpp, choose_colours), one of 32"
+
+["civilization_text_color:s0"]
+lo = 0
+hi = 31
+why = "a player's colour (Player::colour, at 0x0055a433), which the game's start takes from the files' LEAD and RACE colours or the first free from 0 (civ3/game/game_start.cpp, choose_colours), one of 32"
+
+["player_ai_offer_pact:s3"]
+values = [0, 1]
+why = "a bool in its low byte: its one caller sets it to whether the game is single-player, from is_multiplayer (through 0x0047b530) with a setcc (0x00447b87) and pushes the whole register (0x00447b8a), whose upper bytes are left from before; the function passes it on to player_ai_adjust_value, which reads only the byte (0x00438470)"
+
+["player_ai_offer_alliance:s3"]
+values = [0, 1]
+why = "a bool in its low byte: its one caller sets it to whether the game is single-player, from is_multiplayer (through 0x0047b530) with a setcc (0x00447d56) and pushes the whole register (0x00447d59), whose upper bytes are left from before; the function passes it on to player_ai_adjust_value, which reads only the byte (0x00438470)"
+
+["player_ai_offer_embargo:s3"]
+values = [0, 1]
+why = "a bool in its low byte: its one caller sets it to whether the game is single-player, from is_multiplayer (through 0x0047b530) with a setcc (0x00447fcd) and pushes the whole register (0x00447fd0), whose upper bytes are left from before; the function passes it on to player_ai_adjust_value, which reads only the byte (0x00438470)"
