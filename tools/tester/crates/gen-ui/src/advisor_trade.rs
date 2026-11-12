@@ -59,8 +59,10 @@ fn form(cx: &mut Cx) -> R<i64> {
     }
     // And the rest of its #TRADE_ADVISOR's 23 lines (0x5b8 on, 0x104 each), which the explanations' tips
     // begin with.
-    for k in 0x12..0x17 {
-        data.put(0x5B8 + 0x104 * k, format!("Line{k}\0").as_bytes());
+    for k in 0..0x17 {
+        if !LABELS.contains(&(0x5B8 + 0x104 * k)) {
+            data.put(0x5B8 + 0x104 * k, format!("Line{k}\0").as_bytes());
+        }
     }
     data.put(0x11E8, b"No route\0");
     data.put(0x12EC, b"No partners\0");

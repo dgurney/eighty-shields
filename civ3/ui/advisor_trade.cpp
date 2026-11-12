@@ -69,8 +69,6 @@ CIV3_RECOMPILED(scroll_bar_defaults_small);
 CIV3_RECOMPILED(text_spread);
 CIV3_RECOMPILED(trade_explain_civ);
 CIV3_RECOMPILED(trade_explain_city);
-CIV3_RECOMPILED(trade_explain_spare);
-CIV3_RECOMPILED(trade_explain_unused);
 
 namespace civ3::ui {
 
@@ -89,6 +87,8 @@ constexpr uint32_t city_slots = 0x814, city_last = 0x820, city_item = 0x1c, city
 constexpr uint32_t rgb565_slot = 0xb4;
 // A player's bytes of what it gets of each good past the first.
 constexpr uint32_t player_received = 0x1618;
+// Its deals with each other player, 0x10 bytes each: their first item at 0.
+constexpr uint32_t player_deals = 0x1624;
 
 uint32_t surface_of(uint32_t self) { return self + Form::surface_at; }
 uint32_t temp() { return globals::temp_str; }
@@ -506,9 +506,7 @@ void open_resource(rc::Cpu& c, int32_t good) {
 
 // The tip of the item under the pointer at (x, y), its rectangle
 // invalidated, then the text `text` makes (sprintf's, in the caller's
-// frame, whose address it gives), its row kept at
-// `kept_at`; the city cursor where the preferences' 0x80000 has it, and the
-// pointer's sound.
+// frame, whose address it gives), its row kept at `kept_at`.
 template <class Text> void show_tip(rc::Cpu& c, uint32_t self, uint32_t kept_at, int32_t row, int32_t x, int32_t y, Text&& text) {
 	const uint32_t rect = self + tip_rect;
 	rc::wr32(c.mem, rect, u32(x - 0x14));
@@ -521,11 +519,18 @@ template <class Text> void show_tip(rc::Cpu& c, uint32_t self, uint32_t kept_at,
 	copy_str(c, self + tip_text, made);
 	call_method(c, civ3_window_show_tip, self, {self + tip_text, rect});
 	rc::wr32(c.mem, kept_at, u32(row));
-	if ((the_game(c).preferences() & 0x80000) && !rc::rd8(c.mem, self + F::cursor_set)) {
-		call_method(c, civ3_window_set_cursor_image, self,
-		            {globals::city_cursor, rd(c, globals::city_cursor_x), rd(c, globals::city_cursor_y)});
-		rc::wr8(c.mem, self + F::cursor_set, 1);
-	}
+}
+
+// The city cursor, where the preferences' 0x80000 has it, once.
+void city_cursor(rc::Cpu& c, uint32_t self) {
+	if (!(the_game(c).preferences() & 0x80000) || rc::rd8(c.mem, self + F::cursor_set)) return;
+	call_method(c, civ3_window_set_cursor_image, self,
+	            {globals::city_cursor, rd(c, globals::city_cursor_x), rd(c, globals::city_cursor_y)});
+	rc::wr8(c.mem, self + F::cursor_set, 1);
+}
+
+// The pointer's sound over an item.
+void pointer_sound(rc::Cpu& c) {
 	if (call(c, civ3_feedback_on)) call(c, civ3_feedback_play, {globals::str_mouseoverright});
 }
 
@@ -599,17 +604,138 @@ bool trade_explain_received(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, boo
 					open_resource(c, g);
 					return done(true);
 				}
-				if (rdi(c, self + F::hover + 4) != row)
+				if (rdi(c, self + F::hover + 4) != row) {
 					show_tip(c, self, self + F::hover + 4, row, x, y, [&] {
 						// Where the original's frame has it, below which the calls go.
 						const uint32_t text = c.esp - 0x100;
 						call_at(c, 0x13c, civ3_sprintf, {text, globals::str_two_texts, self + 0x1800, city + city_name});
 						return text;
 					});
+					city_cursor(c, self);
+					pointer_sound(c);
+				}
 				return done(true);
 			}
 			row += step;
 			nearest = 0x98967f;
+		}
+	}
+	return done(false);
+}
+
+bool trade_explain_spare(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool pressed) {
+	const uint32_t spare = good_flags(c);
+	const auto done = [&](bool said) {
+		call(c, civ3_operator_delete, {spare});
+		return said;
+	};
+	const auto count = [&](int32_t g) {
+		return static_cast<int32_t>(call_method(c, civ3_player_count_resource_spare, me(c).addr, {u32(g)}));
+	};
+	const int32_t left = rdi(c, self + F::spare_box);
+	int32_t row = left + 0x46, total = 0;
+	for (int32_t g = 0; g < rdi(c, globals::scenario_good_count); ++g) {
+		if (!count(g)) continue;
+		rc::wr8(c.mem, spare + u32(g), 1);
+		total += count(g);
+	}
+	const int32_t step = icon_step(total, rdi(c, self + F::spare_box + 8) - left, 0x46);
+	for (int32_t g = 0; g < rdi(c, globals::scenario_good_count); ++g) {
+		if (!rc::rd8(c.mem, spare + u32(g))) continue;
+		// Each copy to spare a row; over one, the first other in the game
+		// that buys the good of the player (a deal's item of kind 5 or 6)
+		// and not yet passed in the row.
+		bool passed[32] = {};
+		for (int32_t k = 0; k < count(g); ++k) {
+			for (int32_t q = 1; q < 32; ++q) {
+				const Player them = player(c, u32(q));
+				if (!(the_game(c).player_bits() & (1u << (u32(them.id()) & 31))) || q == rdi(c, globals::screen_player)) continue;
+				if (!static_cast<uint8_t>(call_method(c, civ3_player_trades_resource_with, them.addr, {rd(c, globals::screen_player)})))
+					continue;
+				for (uint32_t node = rd(c, them.addr + player_deals + rd(c, globals::screen_player) * 0x10); node;
+				     node = rd(c, node + 0x10)) {
+					const uint32_t kind = rd(c, node + 4);
+					if ((kind != 5 && kind != 6) || rdi(c, node + 8) != g) continue;
+					if (!passed[q] && x > row && x < row + step - 5) {
+						if (pressed) open_resource(c, g);
+						if (rdi(c, self + F::hover + 8) != row) {
+							show_tip(c, self, self + F::hover + 8, row, x, y, [&] {
+								// Where the original's frame has it, below which the calls go.
+								const uint32_t text = c.esp - 0x100;
+								const uint32_t good = rd(c, globals::scenario_goods) + u32(g) * resource_record + 4;
+								const uint32_t name = call_method(c, civ3_player_civ_formal_name, them.addr);
+								call_at(c, 0x148, civ3_sprintf, {text, globals::str_good_and_civ, self + 0x1904, good, name});
+								return text;
+							});
+							pointer_sound(c);
+						}
+						city_cursor(c, self);
+						return done(true);
+					}
+					passed[q] = true;
+				}
+			}
+			row += step;
+		}
+	}
+	return done(false);
+}
+
+bool trade_explain_unused(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool pressed) {
+	const uint32_t offered = good_flags(c);
+	const auto done = [&](bool said) {
+		call(c, civ3_operator_delete, {offered});
+		return said;
+	};
+	const auto count = [&](int32_t g) {
+		return static_cast<int32_t>(call_method(c, civ3_player_count_resource_offers, me(c).addr, {u32(g)}));
+	};
+	const int32_t left = rdi(c, self + F::unused_box);
+	int32_t row = left + 0x46, total = 0;
+	for (int32_t g = 0; g < rdi(c, globals::scenario_good_count); ++g) {
+		if (!count(g)) continue;
+		rc::wr8(c.mem, offered + u32(g), 1);
+		total += count(g);
+	}
+	const int32_t step = icon_step(total, rdi(c, self + F::unused_box + 8) - left, 0x46);
+	for (int32_t g = 0; g < rdi(c, globals::scenario_good_count); ++g) {
+		if (!rc::rd8(c.mem, offered + u32(g))) continue;
+		// Each offer a row; over one, the first other in the game that the
+		// player sells the good to (its deal's item of kind 5 or 6) not yet
+		// passed, where as many as the row's number are passed in turn.
+		bool passed[32] = {};
+		for (int32_t k = 0; k < count(g);) {
+			int32_t left_to_pass = ++k;
+			for (int32_t q = 1; q < 32; ++q) {
+				const Player them = player(c, u32(q));
+				if (!(the_game(c).player_bits() & (1u << (u32(them.id()) & 31))) || q == rdi(c, globals::screen_player)) continue;
+				if (!static_cast<uint8_t>(call_method(c, civ3_player_trades_resource_with, me(c).addr, {u32(q)}))) continue;
+				for (uint32_t node = rd(c, me(c).addr + player_deals + u32(q) * 0x10); node; node = rd(c, node + 0x10)) {
+					const uint32_t kind = rd(c, node + 4);
+					if ((kind != 5 && kind != 6) || rdi(c, node + 8) != g) continue;
+					if (!passed[q] && x > row && x < row + step - 5) {
+						if (pressed) open_resource(c, g);
+						if (rdi(c, self + F::hover + 0xc) != row) {
+							show_tip(c, self, self + F::hover + 0xc, row, x, y, [&] {
+								// Where the original's frame has it, below which the calls go.
+								const uint32_t text = c.esp - 0x100;
+								const uint32_t good = rd(c, globals::scenario_goods) + u32(g) * resource_record + 4;
+								const uint32_t name = call_method(c, civ3_player_civ_formal_name, them.addr);
+								call_at(c, 0x150, civ3_sprintf, {text, globals::str_three_texts, good, self + 0x16fc, name});
+								return text;
+							});
+							pointer_sound(c);
+						}
+						city_cursor(c, self);
+						return done(true);
+					}
+					if (left_to_pass) {
+						--left_to_pass;
+						passed[q] = true;
+					}
+				}
+			}
+			row += step;
 		}
 	}
 	return done(false);
@@ -987,6 +1113,8 @@ uint32_t trade_delete_from_surface(rc::Cpu& c, uint32_t surface, uint32_t flags)
 } // namespace civ3::ui
 
 CIV3_ADAPTER(trade_explain_received, civ3::ui::trade_explain_received);
+CIV3_ADAPTER(trade_explain_spare, civ3::ui::trade_explain_spare);
+CIV3_ADAPTER(trade_explain_unused, civ3::ui::trade_explain_unused);
 CIV3_ADAPTER(trade_count_routed, civ3::ui::trade_count_routed);
 CIV3_ADAPTER(trade_count_no_route, civ3::ui::trade_count_no_route);
 CIV3_ADAPTER(trade_advisor_more_advice, civ3::ui::trade_advisor_more_advice);

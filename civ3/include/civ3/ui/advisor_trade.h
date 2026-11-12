@@ -44,6 +44,18 @@ void trade_button(rc::Cpu& c, uint32_t self, int32_t id);
 // its tip (the label and the city nearest the tile), unless it is the one
 // shown. Whether the pointer is over one.
 bool trade_explain_received(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool pressed);
+// The same of the spare resources' row (0x005ae060): each copy of a good
+// the player has to spare, an icon's step along; over one, the first other
+// in the game that buys it of the player, not yet passed in the row, with
+// `pressed` the Civilopedia at the good, and its tip (the label, the good
+// and the buyer), unless it is the one shown.
+bool trade_explain_spare(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool pressed);
+// The same of the resources offered away (0x005ae460): each offer of a
+// good, an icon's step along; over one, the first other in the game that
+// the player sells it to, not yet passed (each row passes as many more as
+// its number), with `pressed` the Civilopedia at the good, and its tip
+// (the good, the label and the buyer), unless it is the one shown.
+bool trade_explain_unused(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool pressed);
 int32_t trade_count_routed(rc::Cpu& c, uint32_t self);
 int32_t trade_count_no_route(rc::Cpu& c, uint32_t self);
 void trade_arrange(rc::Cpu& c, uint32_t self);
@@ -111,6 +123,8 @@ uint32_t trade_delete_from_surface(rc::Cpu& c, uint32_t surface, uint32_t flags)
 CIV3_NATIVE(thiscall, civ3::ui::trade_reset, trade_reset);
 CIV3_NATIVE(thiscall, civ3::ui::trade_button, trade_button);
 CIV3_NATIVE(thiscall, civ3::ui::trade_explain_received, trade_explain_received);
+CIV3_NATIVE(thiscall, civ3::ui::trade_explain_spare, trade_explain_spare);
+CIV3_NATIVE(thiscall, civ3::ui::trade_explain_unused, trade_explain_unused);
 CIV3_NATIVE(thiscall, civ3::ui::trade_count_routed, trade_count_routed);
 CIV3_NATIVE(thiscall, civ3::ui::trade_count_no_route, trade_count_no_route);
 CIV3_NATIVE(thiscall, civ3::ui::trade_arrange, trade_arrange);
