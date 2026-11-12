@@ -32893,8 +32893,11 @@ globals = { map = "map-world" }
 returns = "al"
 level = "native"
 
-# What the trade network's recomputation calls that is recompiled (#341):
-# two cities' connections joined, and the cities connected to either.
+# Two cities' connections joined, and the cities connected to either
+# (civ3/game/trade_net.cpp); the cities are slots of the city list.
 [trade_net_join_connections]
 address = 0x0057d840
-recompiled = true
+args = ["ecx=turn-trade-net", "span:0,31", "turn-city-slot", "turn-city-slot"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"

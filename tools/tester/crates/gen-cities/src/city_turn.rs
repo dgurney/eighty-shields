@@ -1628,6 +1628,14 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             }
             int(net)
         }
+        "turn-city-slot" => {
+            // A slot of the world's city list, as the recomputation joins two cities by theirs.
+            let count = query(cx.ctx).cities.len() as i64;
+            int(match edge {
+                Some(e) => [0, count - 1][e],
+                None => cx.rng.randrange_to(count),
+            })
+        }
         "turn-good" => {
             // A GOOD record of the world's, as the recomputation passes a tile's resource below the
             // scenario's count of them (trade_net.cpp, recompute_resources).
@@ -3244,6 +3252,7 @@ pub fn module() -> Module {
             plain("turn-owner", 1),
             plain("turn-city-id", 2),
             plain("turn-good", 2),
+            plain("turn-city-slot", 2),
             plain("turn-unit-record", 2),
             plain("cult-records", 1),
             plain("turn-kind", KIND_EDGES),

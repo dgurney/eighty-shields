@@ -17,7 +17,6 @@
 #include "civ3/ui/popup.h"
 
 CIV3_RECOMPILED(trade_net_free_arrays);
-CIV3_RECOMPILED(trade_net_join_connections);
 CIV3_RECOMPILED(resource_is_tradable);
 CIV3_RECOMPILED(resource_is_luxury);
 CIV3_RECOMPILED(resource_is_strategic);
@@ -116,6 +115,29 @@ bool tile_connected(Cpu& c, TradeNet net, City city, int32_t x, int32_t y) {
 	return static_cast<uint32_t>(net.connections()[u32(city.id())][u32(there.id())].get()) & 1u << (owner & 31);
 }
 
+// Cities a and b joined for the player, and with them every city joined to
+// b joined to a, and then every two cities joined to a joined to each other.
+void join_connections(Cpu& c, TradeNet net, int32_t player, int32_t a, int32_t b) {
+	const uint32_t bit = 1u << (u32(player) & 31);
+	const auto conn = [&](int32_t i, int32_t j) { return net.connections()[u32(i)][u32(j)]; };
+	const auto join = [&](int32_t i, int32_t j) { conn(i, j) = static_cast<int32_t>(u32(conn(i, j).get()) | bit); };
+	const auto joined = [&](int32_t i, int32_t j) { return (u32(conn(i, j).get()) & bit) != 0; };
+	join(a, b);
+	join(b, a);
+	const IdList cities = the_city_list(c);
+	for (int32_t k = 0; k <= cities.last(); ++k) {
+		if (!joined(b, k)) continue;
+		join(a, k);
+		join(k, a);
+	}
+	for (int32_t i = 0; i <= cities.last(); ++i)
+		for (int32_t j = 0; j <= cities.last(); ++j) {
+			if (!joined(a, i) || !joined(a, j)) continue;
+			join(i, j);
+			join(j, i);
+		}
+}
+
 // Each other player in the game's connections recomputed, then the
 // resources.
 void recompute_city_connections(Cpu& c, TradeNet net, int32_t avoid_enemy_units) {
@@ -195,7 +217,7 @@ void recompute_player_connections(Cpu& c, TradeNet net, int32_t player, bool by_
 					                                             player, flags, gaddr<int32_t>(0));
 					if (length <= 0) continue;
 				}
-				call_method(c, civ3_trade_net_join_connections, net.addr, {u32(player), u32(i), u32(j)});
+				direct<join_connections>(c, net, player, i, j);
 			}
 		}
 	}
@@ -331,7 +353,7 @@ void road_changed(Cpu& c, TradeNet net, int32_t x, int32_t y) {
 					direct<map::tile>(c, map, static_cast<int32_t>(i)).connected_city()[p] = static_cast<int16_t>(first);
 			}
 			if (!(u32(net.connections()[u32(first)][u32(there)].get()) & 1u << p))
-				call_method(c, civ3_trade_net_join_connections, net.addr, {p, u32(first), u32(there)});
+				direct<join_connections>(c, net, static_cast<int32_t>(p), first, there);
 		}
 		if (searched) {
 			recompute(-1);
@@ -562,6 +584,7 @@ CIV3_ADAPTER(trade_net_recompute_resources, civ3::trade_net::recompute_resources
 CIV3_ADAPTER(trade_net_road_changed, civ3::trade_net::road_changed);
 CIV3_ADAPTER(trade_net_connected, civ3::trade_net::connected);
 CIV3_ADAPTER(trade_net_set_up, civ3::trade_net::set_up);
+CIV3_ADAPTER(trade_net_join_connections, civ3::trade_net::join_connections);
 CIV3_ADAPTER(trade_net_tile_connected, civ3::trade_net::tile_connected);
 CIV3_ADAPTER(trade_net_recompute_city_connections, civ3::trade_net::recompute_city_connections);
 CIV3_ADAPTER(trade_net_recompute_player_connections, civ3::trade_net::recompute_player_connections);

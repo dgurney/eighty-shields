@@ -264,13 +264,21 @@ unreachable = [0x004059e0, 0x00405a10, 0x00405a40, 0x00405a70, 0x00405aa0]
 # civ3/game/path_search.cpp's ring), and the TERR record's landmark movement
 # cost and defence bonus (0x005e8cd0 and 0x005e8ce0, from
 # tile_movement_cost's and tile_defence_bonus's tail calls at 0x005dbf87
-# and 0x005dbfd7, civ3/game/tile_methods.cpp's terrain_value). No code or
-# data takes their addresses.
+# and 0x005dbfd7, civ3/game/tile_methods.cpp's terrain_value), and the TERR
+# record's landmark food, shields and commerce and its landmark irrigation,
+# mining and road bonuses (0x005e8c70 to 0x005e8cc0, from the map's yields
+# 0x005d7180, 0x005d75f0 and 0x005d7ad0, civ3/game/map_yields.cpp's
+# terrain_value, and from tile_base_food to tile_road_bonus, 0x005dbd80 to
+# 0x005dbf10, civ3/game/tile_methods.cpp's terrain_value). No code or data
+# takes their addresses.
 [libraries.map_inlined_helpers]
 title = "Map and terrain helpers inlined by their callers"
 issue = 335
-code = [[0x0059b4a0, 0x0059b4fd], [0x005e6e30, 0x005e6e50], [0x005e8cd0, 0x005e8cd7], [0x005e8ce0, 0x005e8ce7]]
-unreachable = [0x0059b4a0, 0x005e6e30, 0x005e8cd0, 0x005e8ce0]
+code = [[0x0059b4a0, 0x0059b4fd], [0x005e6e30, 0x005e6e50], [0x005e8c70, 0x005e8c77], [0x005e8c80, 0x005e8c87],
+        [0x005e8c90, 0x005e8c97], [0x005e8ca0, 0x005e8ca7], [0x005e8cb0, 0x005e8cb7], [0x005e8cc0, 0x005e8cc7],
+        [0x005e8cd0, 0x005e8cd7], [0x005e8ce0, 0x005e8ce7]]
+unreachable = [0x0059b4a0, 0x005e6e30, 0x005e8c70, 0x005e8c80, 0x005e8c90, 0x005e8ca0, 0x005e8cb0, 0x005e8cc0,
+               0x005e8cd0, 0x005e8ce0]
 
 # Two queries of the battle's whose only callers are hand-written and test
 # what they test themselves: whether a civilization is one of the 32 bits of

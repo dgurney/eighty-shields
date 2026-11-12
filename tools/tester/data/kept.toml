@@ -3342,6 +3342,7 @@ trade_net_connect_resource = { frame = [], registers = [] }
 trade_net_connected = { frame = [], registers = [] }
 trade_net_destroy = { frame = [], registers = [] }
 trade_net_initialize = { frame = [], registers = [] }
+trade_net_join_connections = { frame = [], registers = [] }
 trade_net_movement_cost = { frame = [], registers = [] }
 trade_net_recompute_city_connections = { frame = [], registers = [] }
 trade_net_recompute_player_connections = { frame = [], registers = [] }

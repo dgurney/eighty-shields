@@ -147,6 +147,9 @@ void recompute_city_connections(rc::Cpu& c, TradeNet net, int32_t avoid_enemy_un
 // off tiles enemies' units hold where `avoid_enemy_units`).
 void recompute_player_connections(rc::Cpu& c, TradeNet net, int32_t player, bool by_roads, bool avoid_enemy_units,
                                   int32_t city);
+// Cities a and b (slots of the city list) joined for the player, and every
+// city joined to either joined to the others.
+void join_connections(rc::Cpu& c, TradeNet net, int32_t player, int32_t a, int32_t b);
 // A road built or removed at (x, y): each player's cities that the tile's
 // roads reach brought up to date, then the resources.
 void road_changed(rc::Cpu& c, TradeNet net, int32_t x, int32_t y);
@@ -178,6 +181,7 @@ CIV3_NATIVE(thiscall, civ3::trade_net::add_city, trade_net_add_city);
 CIV3_NATIVE(thiscall, civ3::trade_net::scalar_deleting_destructor, trade_net_scalar_deleting_destructor);
 CIV3_NATIVE(thiscall, civ3::trade_net::set_up, trade_net_set_up);
 CIV3_NATIVE(thiscall, civ3::trade_net::road_changed, trade_net_road_changed);
+CIV3_NATIVE(thiscall, civ3::trade_net::join_connections, trade_net_join_connections);
 CIV3_NATIVE(thiscall, civ3::trade_net::recompute_resources, trade_net_recompute_resources);
 CIV3_NATIVE(thiscall, civ3::trade_net::connect_resource, trade_net_connect_resource);
 CIV3_NATIVE(thiscall, civ3::trade_net::tile_connected, trade_net_tile_connected);
