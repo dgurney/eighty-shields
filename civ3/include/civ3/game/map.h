@@ -329,7 +329,7 @@ struct MapLayout {
 	embed<MapJob> jobs[13];            // 0x044, one per worker job
 	gaddr<gaddr<Tile>> tiles;          // 0x148, tile_count of them, or null
 	gaddr<int32_t> resource_counts;    // 0x14c, one per GOOD record [community: C3X's name], or null
-	int32_t unknown_150;               // 0x150, WMAP's; the landmasses' clear sets -1, which CONT's reader undoes
+	int32_t largest_sea;               // 0x150, WMAP's: the first sea of the landmasses in order, land first and the largest first (map_reorder_continents); the landmasses' clear sets -1, which CONT's reader undoes
 	int32_t height;                    // 0x154
 	int32_t civ_distance;              // 0x158, as WSIZ's [community: C3X's name]
 	int32_t civ_count;                 // 0x15c, as WSIZ's [community: C3X's name]
@@ -360,7 +360,7 @@ static_assert(offsetof(MapLayout, tile_count) == 0x040);
 static_assert(offsetof(MapLayout, jobs) == 0x044);
 static_assert(offsetof(MapLayout, tiles) == 0x148);
 static_assert(offsetof(MapLayout, resource_counts) == 0x14c);
-static_assert(offsetof(MapLayout, unknown_150) == 0x150);
+static_assert(offsetof(MapLayout, largest_sea) == 0x150);
 static_assert(offsetof(MapLayout, height) == 0x154);
 static_assert(offsetof(MapLayout, civ_distance) == 0x158);
 static_assert(offsetof(MapLayout, civ_count) == 0x15c);
@@ -380,7 +380,7 @@ static_assert(sizeof(MapLayout) <= 0x21104);
 
 struct Map : View<Map, MapLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, world, landmass_regions, tile_regions, tile_count, jobs, tiles, resource_counts, unknown_150,
+	CIV3_FIELDS(vtable, world, landmass_regions, tile_regions, tile_count, jobs, tiles, resource_counts, largest_sea,
 	            height, civ_distance, civ_count, unknown_160, unknown_164, width, start_locations, seed, wrap_flags,
 	            world_record, unknown_210, continents, landmasses, unknown_230, renderer)
 

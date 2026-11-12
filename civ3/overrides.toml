@@ -187,6 +187,7 @@ fighter = { address = 0x009c7348 }
 scenario_vtable = { address = 0x0066a63c, size = 0x14 }
 scenario_base_vtable = { address = 0x0066a654, size = 0x14 }
 landmass_list_vtable = { address = 0x0066a668, size = 4 }
+map_renderer_vtable = { address = 0x0066a508, size = 4 }
 map_vtable = { address = 0x00670120, size = 4 }
 map_io_vtable = { address = 0x0067010c, size = 0x14 }
 map_base_vtable = { address = 0x006707d0, size = 4 }
@@ -15861,6 +15862,43 @@ level = "native"
 [map_finish_continents]
 address = 0x005d8dc0
 args = ["ecx=slot-map:building"]
+returns = "none"
+level = "native"
+
+# The map's slot 0x20, which the base map's sort calls with its order
+# (civ3/game/continents.cpp).
+[map_reorder_continents]
+address = 0x005d8f80
+args = ["ecx=game-map", "landmass-order"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+# The map's destructors and its landmass list's (civ3/game/map_life.cpp):
+# what they take down are the callees' (the renderer's art and surface,
+# the DataIO's and the base map's), which they hand their addresses.
+[map_destruct]
+address = 0x005dc390
+args = ["ecx=map-shell"]
+globals = { jgl = "drawing-jgl" }
+returns = "none"
+level = "native"
+
+[map_scalar_deleting_destructor]
+address = 0x005d8a50
+args = ["ecx=map-shell", "enum:2"]
+globals = { jgl = "drawing-jgl" }
+level = "native"
+
+[map_io_delete]
+address = 0x005dc270
+args = ["ecx=map-shell-io", "enum:2"]
+globals = { jgl = "drawing-jgl" }
+level = "native"
+
+[landmass_list_destruct]
+address = 0x004c96b0
+args = ["ecx=landmass-list:building"]
 returns = "none"
 level = "native"
 
@@ -32694,6 +32732,20 @@ address = 0x005da8e0
 args = ["ecx=pointer:0x28", "enum:2"]
 level = "native"
 
+# The landmass's vector deleting destructor and its list item's slot 0,
+# which a map's array and its list of landmasses delete them through.
+[continent_vector_deleting_destructor]
+address = 0x005d8c50
+args = ["ecx=landmass-array", "enum:4"]
+level = "native"
+
+[continent_item_delete]
+address = 0x005e1060
+# Its callers, the calls of a list item's slot 0, all pass 1
+# (tools/tester/crates/gen-checks/src/coverage_table.rs).
+args = ["ecx=map-object-item", "only-of:1"]
+level = "native"
+
 [map_object_record_size]
 address = 0x005e0f20
 args = ["ecx=dataio"]
@@ -32741,16 +32793,12 @@ returns = "none"
 level = "native"
 
 # What they call that is recompiled: the base map's preparation for a new
-# map (slot 0x50, #341), the map's destructor (#335), the scenario's record
-# lookup (#335), the trade network's freeing of its arrays (#341) and the
+# map (slot 0x50, #341), the scenario's record lookup (#335), the trade network's freeing of its arrays (#341) and the
 # tile's base's destructor (#341).
 [map_base_prepare_generation]
 address = 0x005f3c40
 recompiled = true
 
-[map_destruct]
-address = 0x005dc390
-recompiled = true
 
 [scenario_record]
 address = 0x00599600

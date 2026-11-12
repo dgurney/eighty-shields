@@ -122,8 +122,29 @@ Continent scalar_deleting_destructor(Cpu& c, Continent self, uint32_t flags) {
 	return self;
 }
 
-// The list item's slot 0 of each class: the deleting destructor of the
-// object the item is part of.
+// The landmass's vector deleting destructor (its DataIO's slot 0): with bit
+// 1 of `flags`, the array it starts, of the count before it, taken down and
+// deleted where bit 0 is set; else the landmass alone.
+Continent vector_deleting_destructor(Cpu& c, Continent self, uint32_t flags) {
+	if (flags & 2) {
+		const uint32_t block = self.addr - 4;
+		direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>(self.addr), sizeof(Continent::Layout),
+		                                           static_cast<int32_t>(rc::rd32(c.mem, block)), entries::map_object_destruct);
+		if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(block));
+		return {c, block};
+	}
+	direct<destruct>(c, self);
+	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
+	return self;
+}
+
+// The landmass's list item's slot 0: its vector deleting destructor.
+Continent continent_item_delete(Cpu& c, uint32_t item, uint32_t flags) {
+	return direct<vector_deleting_destructor>(c, Continent(c, item - IdList::item_base), flags);
+}
+
+// The list item's slot 0 of each other class: the deleting destructor of
+// the object the item is part of.
 Continent item_delete(Cpu& c, uint32_t item, uint32_t flags) {
 	return direct<scalar_deleting_destructor>(c, Continent(c, item - IdList::item_base), flags);
 }
@@ -205,7 +226,7 @@ void make_continents(Cpu& c, Map map, int32_t count) {
 
 void clear_continents(Cpu& c, Map map) {
 	direct<make_continents>(c, map, 0);
-	map.unknown_150() = -1;
+	map.largest_sea() = -1;
 }
 
 // A copy of `from` added to the list; where the map counts no landmass, the
@@ -241,6 +262,29 @@ void finish_continents(Cpu& c, Map map) {
 	if (list.slots()) release_slots(c, list);
 }
 
+// Slot 0x20: the landmasses put in the order of `order` (the new index's
+// old one), through a copy of them in a new array, and the first sea of the
+// new order kept as the largest where the map has none.
+void reorder_continents(Cpu& c, Map map, gaddr<int32_t> order) {
+	const auto count = [&] { return static_cast<int32_t>(map.call_virtual(c, Map::continent_count_slot)); };
+	const uint32_t n = u32(count());
+	uint32_t copy = 0;
+	if (const uint32_t block = direct<crt::operator_new>(c, n * sizeof(Continent::Layout) + 4).addr) {
+		rc::wr32(c.mem, block, n);
+		copy = block + 4;
+		direct<crt::eh_vector_constructor_iterator>(c, gaddr<void>(copy), sizeof(Continent::Layout), static_cast<int32_t>(n),
+		                                            entries::continent_construct, entries::map_object_destruct);
+	}
+	const auto copies = [&](uint32_t i) { return Continent(c, copy + i * sizeof(Continent::Layout)); };
+	for (int32_t i = 0; i < count(); ++i)
+		copy_landmass(copies(u32(i)), Continent(c, map.call_virtual(c, Map::continent_slot, {u32(i)})));
+	for (int32_t i = 0; i < count(); ++i) {
+		copy_landmass(map.continents()[u32(i)], copies(rc::rd32(c.mem, order.addr + u32(i) * 4)));
+		if (map.largest_sea() == -1 && !map.continents()[u32(i)].is_land()) map.largest_sea() = i;
+	}
+	if (copy) call_virtual(c, copy, 0, {delete_array});
+}
+
 } // namespace civ3::map
 
 namespace civ3::game {
@@ -270,11 +314,14 @@ CIV3_ADAPTER(map_make_continents, civ3::map::make_continents);
 CIV3_ADAPTER(map_clear_continents, civ3::map::clear_continents);
 CIV3_ADAPTER(map_add_continent, civ3::map::add_continent);
 CIV3_ADAPTER(map_finish_continents, civ3::map::finish_continents);
+CIV3_ADAPTER(map_reorder_continents, civ3::map::reorder_continents);
 CIV3_ADAPTER(game_resize_continents, civ3::game::resize_continents);
 
 // The item vtables' slot 0 of the victory location, the colony, the
 // airfield, the outpost and the radar tower: each its own function of the
 // same code.
+CIV3_ADAPTER(continent_vector_deleting_destructor, civ3::map_object::vector_deleting_destructor);
+CIV3_ADAPTER(continent_item_delete, civ3::map_object::continent_item_delete);
 CIV3_ADAPTER(victory_location_item_delete, civ3::map_object::item_delete);
 CIV3_ADAPTER(colony_item_delete, civ3::map_object::item_delete);
 CIV3_ADAPTER(airfield_item_delete, civ3::map_object::item_delete);

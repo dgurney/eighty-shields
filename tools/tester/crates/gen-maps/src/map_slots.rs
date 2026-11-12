@@ -53,17 +53,23 @@
 //!   compare (a lake's 20), of which the tiles' are; its tiles (the pool) have a resource
 //!   now and then and now and then another player's territory;
 //! - game-tile: a tile of the game-map's pool;
+//! - map-shell, map-shell-io: a map's block as far as its destructor writes it (its renderer's
+//!   sprites), with its renderer's resources' sprites as renderer-sprites has them; or its WRLD
+//!   record's DataIO;
+//! - landmass-array: a map's array of landmasses as new[] makes it, each with its vtables;
+//! - landmass-order: a permutation of the game-map's landmasses, as their sort gives it, with the
+//!   map's largest sea none or kept;
 //! - minimap-x, minimap-y: a place the advisors' and the replay's minimaps ask the place of:
 //!   one of the map-world's mostly, else -1 (an advisor's with the other coordinate set) or a
 //!   record's word past the map;
 //! - nearest-landmass: a landmass for the search of the nearest city (-1 mostly), with the
-//!   map's unknown_150, from which the landmasses are seas there (-1, none, now and then);
+//!   map's largest_sea, from which the landmasses are seas there (-1, none, now and then);
 //! - nearest-filter: a player for its filters, -1 mostly, else one of the first four.
 //!
 //! The kinds but slot-map, landmass-list, slot-landmass and map-object-item need a slot-map
 //! first among the arguments (ecx).
 
-use crate::map_generation::{dwords, place, place_bytes, vtable, CONTINENT_IS_LAND, CONTINENT_SIZE, CONTINENT_TILES, MAP_BYTES, MAP_CONTINENTS, MAP_COUNT, MAP_HEIGHT, MAP_HIGH, MAP_LOW, MAP_SLOTS, MAP_TILES, MAP_TILE_COUNT, MAP_WIDTH, VTABLE};
+use crate::map_generation::{dwords, place, place_big, place_bytes, vtable, CONTINENT_IS_LAND, CONTINENT_SIZE, CONTINENT_TILES, MAP_BYTES, MAP_CONTINENTS, MAP_COUNT, MAP_HEIGHT, MAP_HIGH, MAP_LOW, MAP_SLOTS, MAP_TILES, MAP_TILE_COUNT, MAP_WIDTH, VTABLE};
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{GenError, M32};
 use civ3_gen::state::Sparse;
@@ -82,7 +88,7 @@ const MAP_COPIED: [(i64, &str); 3] = [(0x30, "map_tile_xy"), (0x34, "map_tile_un
 const TILE_GUESTS: [(i64, &str); 2] = [(0x10, "thiscall1"), (0x12C, "thiscall1")];
 const TILE_COPIED: [(i64, &str); 1] = [(0x9C, "tile_get_resource")];
 // MAP_COPIED's names, then TILE_COPIED's.
-const COPIED: [&str; 8] = [
+const COPIED: [&str; 10] = [
     "map_tile_xy",
     "map_tile_unchecked",
     "map_scenario_record",
@@ -91,6 +97,10 @@ const COPIED: [&str; 8] = [
     "map_has_fresh_water",
     "map_colony_block",
     "map_colony_block_at",
+    // The landmass's deleting destructors, which the list's items' vtable and the array's
+    // records' (the image's continent_item_vtable and continent_vtable) have at slot 0.
+    "continent_item_delete",
+    "continent_vector_deleting_destructor",
 ];
 // The guests' names, sorted.
 const SLOT_MAP_GUESTS: &[(&str, Option<i64>)] = &[("map_continent_count", None), ("thiscall0", None), ("thiscall1", None)];
@@ -130,9 +140,13 @@ const GAME_MAP_COPIED: [(i64, &str); 7] = [
 ];
 const GAME_MAP_GUESTS: [(i64, &str); 2] = [(0x84, "map_continent"), (0x88, "map_continent_count")];
 const GAME_MAP_KIND_GUESTS: &[(&str, Option<i64>)] = &[("map_continent", None), ("map_continent_count", None)];
-// The map's landmasses' array (MapLayout::continents) and count (unknown_230), unknown_150,
+// The map's landmasses' array (MapLayout::continents) and count (unknown_230), largest_sea,
 // and the tiles' territory.
-const MAP_UNKNOWN_150: i64 = 0x150;
+const MAP_LARGEST_SEA: i64 = 0x150;
+const MAP_RENDERER: i64 = 0x234;
+const MAP_WORLD_RECORD: i64 = 0x1F4;
+// Through the renderer's last array of sprites (0x191a4, of 0x2d9).
+const MAP_SHELL: i64 = MAP_RENDERER + 0x191a4 + 0x2d9 * 0x2c;
 const TERRITORY: Field = TILE.f("territory");
 
 // The trade network as far as its deleting destructor reads it (TradeNetLayout): its arrays.
@@ -166,6 +180,42 @@ struct SlotMap {
 /// The game-map's tiles, for game-tile.
 struct GameMap {
     pool: Vec<i64>,
+    landmasses: i64,
+}
+
+/// The landmass's vtables of the image as the game's code reaches them: their slot 0, the game's
+/// deleting destructors, is the copy's, as the tester keeps the image's pointers to code the game's
+/// (relocation.rs's ImageData), which no copy is at.
+fn landmass_vtables(cx: &mut Cx) {
+    let item = cx.guests["copy:continent_item_delete"].entry();
+    cx.st.write32(cx.places["continent_item_vtable"], item);
+    let array = cx.guests["copy:continent_vector_deleting_destructor"].entry();
+    cx.st.write32(cx.places["continent_vtable"], array);
+}
+
+/// The renderer's resources' and their shadows' sprites as its art's load leaves them: new[]'s
+/// arrays of a scenario's GOOD count of sprites, each with its vtable, or none.
+fn renderer_sprites(cx: &mut Cx, renderer: i64, edge: Option<usize>) -> Result<(), GenError> {
+    let loaded = match edge {
+        Some(e) => e == 0,
+        None => cx.rng.random() < 0.85,
+    };
+    let goods = cx.rng.choice(&GOOD_COUNTS) as usize;
+    for at in RENDERER_SPRITES {
+        let array = if loaded {
+            let element_vtable = vtable(cx.rng, cx.lay, cx.st, cx.guests, 1, &[], &[(0, "thiscall1")])?;
+            let mut block = Sparse::new(4 + SPRITE_SIZE * goods);
+            block.put_u32(0, goods as i64);
+            for k in 0..goods {
+                block.put_u32(4 + SPRITE_SIZE * k, element_vtable);
+            }
+            place(cx.rng, cx.lay, cx.st, &block)? + 4
+        } else {
+            0
+        };
+        cx.st.write32(renderer + at, array);
+    }
+    Ok(())
 }
 
 /// A landmass's fields as the map's code reads them: land or water, and a count of tiles.
@@ -240,6 +290,7 @@ fn slot_map(cx: &mut Cx, param: &str, edge: Option<usize>) -> Result<(i64, SlotM
     data.put_u32(LIST_FREE_HEAD, M32);
     data.put_u32(MAP_LOW, 0);
     let item_vtable = cx.places["continent_item_vtable"];
+    landmass_vtables(cx);
     let used = if phase == Phase::Building { landmasses } else { 0 };
     let capacity = if used != 0 {
         (used as u64).next_power_of_two() as i64
@@ -414,7 +465,8 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
                     cx.st.write_le(t + TERRITORY.off, player, 1);
                 }
             }
-            cx.ctx.set(GameMap { pool: wm.pool.clone() });
+            landmass_vtables(cx);
+            cx.ctx.set(GameMap { pool: wm.pool.clone(), landmasses: n });
             return Ok(Val::Int(map));
         }
         "minimap-x" | "minimap-y" => {
@@ -436,6 +488,68 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
                 }
             }));
         }
+        "map-shell" | "map-shell-io" => {
+            // A map as far as its destructor writes it: through its renderer's three sprites
+            // (0x234 + 0x3f0c), which it gives their vtable; and its renderer's resources' sprites as
+            // renderer-sprites has them, which it frees. The rest it hands its callees by address;
+            // map-shell-io is its WRLD record's DataIO (0x1f4).
+            let map = place_big(cx.lay, cx.st, &Sparse::new(MAP_SHELL as usize))?;
+            // Its renderer's sprites as their constructor leaves them, of no art (none loaded).
+            cx.st.write(map + MAP_RENDERER, &vec![0u8; (MAP_SHELL - MAP_RENDERER) as usize]);
+            // Its list of landmasses by id as their completion leaves it: emptied, its slots kept
+            // (all free of items) or none from the constructor.
+            let capacity = match edge {
+                Some(e) => [0, 4][e],
+                None => cx.rng.choice(&[0, 1, 4, 16]),
+            };
+            let slots = if capacity == 0 {
+                0
+            } else {
+                let words: Vec<i64> = (0..capacity).flat_map(|_| [M32, 0]).collect();
+                place_bytes(cx.rng, cx.lay, cx.st, &dwords(&words))?
+            };
+            let list = map + MAP_LANDMASSES;
+            cx.st.write(list, &dwords(&[cx.places["landmass_list_vtable"], slots, M32, 0, M32, capacity]));
+            renderer_sprites(cx, map + MAP_RENDERER, edge)?;
+            return Ok(Val::Int(if base == "map-shell" { map } else { map + MAP_WORLD_RECORD }));
+        }
+        "landmass-array" => {
+            // A map's array of landmasses as new[] makes it, its count before it, each with its
+            // vtables as the constructor leaves them; or one landmass alone (the vector deleting
+            // destructor's flags say which it is given).
+            let n = match edge {
+                Some(e) => [1, 3][e],
+                None => cx.rng.randrange(1, 5),
+            };
+            let mut block = Sparse::new(4 + CONTINENT_SIZE * n as usize);
+            block.put_u32(0, n);
+            for k in 0..n as usize {
+                block.put_u32(4 + CONTINENT_SIZE * k, cx.places["continent_vtable"]);
+                block.put_u32(4 + CONTINENT_SIZE * k + LANDMASS_ITEM as usize, cx.places["continent_item_vtable"]);
+            }
+            return Ok(Val::Int(place(cx.rng, cx.lay, cx.st, &block)? + 4));
+        }
+        "landmass-order" => {
+            // The order the base map's sort gives the game-map's landmasses (map_sort_continents): each
+            // new index's old one, a permutation of them; and the map's largest sea, none (-1) as the
+            // landmasses' clear leaves it, or one a CONT section's reader kept.
+            let n = cx.ctx.get::<GameMap>().unwrap_or_else(|| panic!("a landmass-order needs a game-map before it")).landmasses;
+            // The reorder's copy of the landmasses is new[]'s, which it uses unchecked.
+            cx.ctx.allocations_hold = true;
+            let mut order: Vec<i64> = (0..n).collect();
+            if edge != Some(0) {
+                for i in (1..order.len()).rev() {
+                    let j = cx.rng.randrange_to(i as i64 + 1) as usize;
+                    order.swap(i, j);
+                }
+            }
+            let sea = match edge {
+                Some(e) => [M32, 0][e],
+                None => if cx.rng.random() < 0.7 { M32 } else { cx.rng.randrange_to(n) },
+            };
+            cx.st.write32(cx.places["map"] + MAP_LARGEST_SEA, sea);
+            return Ok(Val::Int(place_bytes(cx.rng, cx.lay, cx.st, &dwords(&order))?));
+        }
         "game-tile" => {
             let m = cx.ctx.get::<GameMap>().unwrap_or_else(|| panic!("a game-tile needs a game-map before it"));
             return Ok(Val::Int(match edge {
@@ -448,7 +562,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
                 Some(e) => [M32, 1, 2][e],
                 None => cx.rng.choice(&[M32, M32, 1, 2]),
             };
-            cx.st.write32(cx.places["map"] + MAP_UNKNOWN_150, seas_from);
+            cx.st.write32(cx.places["map"] + MAP_LARGEST_SEA, seas_from);
             return Ok(Val::Int(match edge {
                 Some(e) => [M32, 0, 2][e],
                 None => {
@@ -475,25 +589,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
         "map-object-item" => return Ok(Val::Int(cx.lay.place(cx.rng, CONTINENT_SIZE as i64, 0)? + LANDMASS_ITEM)),
         "renderer-sprites" => {
             let renderer = cx.places["map_grid_object"];
-            let loaded = match edge {
-                Some(e) => e == 0,
-                None => cx.rng.random() < 0.85,
-            };
-            let goods = cx.rng.choice(&GOOD_COUNTS) as usize;
-            for at in RENDERER_SPRITES {
-                let array = if loaded {
-                    let element_vtable = vtable(cx.rng, cx.lay, cx.st, cx.guests, 1, &[], &[(0, "thiscall1")])?;
-                    let mut block = Sparse::new(4 + SPRITE_SIZE * goods);
-                    block.put_u32(0, goods as i64);
-                    for k in 0..goods {
-                        block.put_u32(4 + SPRITE_SIZE * k, element_vtable);
-                    }
-                    place(cx.rng, cx.lay, cx.st, &block)? + 4
-                } else {
-                    0
-                };
-                cx.st.write32(renderer + at, array);
-            }
+            renderer_sprites(cx, renderer, edge)?;
             return Ok(Val::Int(renderer));
         }
         _ => {}
@@ -572,6 +668,10 @@ pub fn module() -> Module {
             KindDecl::new("resource-viewer", 3),
             KindDecl::new("game-map", 2).guests(GAME_MAP_KIND_GUESTS),
             KindDecl::new("game-tile", 2),
+            KindDecl::new("landmass-order", 2),
+            KindDecl::new("map-shell", 2).guests(&[("thiscall1", None)]).wide(),
+            KindDecl::new("map-shell-io", 2).guests(&[("thiscall1", None)]).wide(),
+            KindDecl::new("landmass-array", 2),
             KindDecl::new("minimap-x", 5),
             KindDecl::new("minimap-y", 5),
             KindDecl::new("nearest-landmass", 3),

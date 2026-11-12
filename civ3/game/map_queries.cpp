@@ -344,7 +344,7 @@ int32_t colony_blocked(Cpu& c, Map map, int32_t x, int32_t y, int32_t player) {
 
 // The city nearest (x, y) by map::distance of those the filters leave (each
 // for -1 none): of `owner`, on `landmass` or, for a sea (from the map's
-// unknown_150 on), beside it, not of `not_owner`, on a tile `seen_by` has
+// largest_sea on), beside it, not of `not_owner`, on a tile `seen_by` has
 // explored (all in a network game whose debug bits show the map), and not
 // `exclude`; the first of the nearest, of those nearer than 9999. Its
 // distance in nearest_city_distance and half the sum of the two distances
@@ -364,7 +364,7 @@ City nearest_city(Cpu& c, int32_t x, int32_t y, int32_t owner, int32_t landmass,
 		if (!city) continue;
 		if (owner >= 0 && city.owner() != owner) continue;
 		if (landmass >= 0) {
-			const int32_t seas_from = map.unknown_150();
+			const int32_t seas_from = map.largest_sea();
 			if (landmass >= seas_from && seas_from != -1) {
 				if (!direct_at<cities::on_sea>(c, depth, city, landmass)) continue;
 			} else if (landmass_of(c, game_tile(c, city.x(), city.y())) != landmass) {

@@ -14,6 +14,16 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "a tile search of a range other than 0, and one not of the overlays as the player knows them: its only caller is path_finder_find (0x0052c78a) for kinds with bit 4, which only the bombard's check passes (unit_check_bombard_target, civ3/game/unit_strikes.cpp: kinds 0x2007 or 0x2207, range 0, known-only 1; the other callers' kinds, the retreat's 0x101, the airdrop's 1, the airlift's 0x1002, the precision strike's 2 and the rebase's 0x403, lack it), so its one place is neighbor_offset's 0, the target itself, which never wraps (0x0052be53 to 0x0052be80), the range's count of places is never 0 (0x0052c056), and the features' second chance (0x0052bfef to 0x0052c045) never runs",
     },
     Unreachable {
+        name: "continent_item_delete",
+        blocks: &[0x005D8C5D, 0x005D8C77, 0x005D8C80],
+        reason: "the vector deleting destructor's array path (flags with bit 1), which the item's slot 0 never takes: its callers are the calls of a list item's slot 0, which all pass 1: the landmass list's destructor (0x004c96f5, civ3/game/map_life.cpp), the deferred deletion's sweep in interface_update (0x005b0529), and the save's and the scenario's lists' (civ3/game/save_body.cpp, civ3/game/scenario_life.cpp); a list's item is one object, never an element of new[]'s array",
+    },
+    Unreachable {
+        name: "map_destruct",
+        blocks: &[0x005DC8E1],
+        reason: "the null test of its `this` that the cast to its WRLD record's DataIO compiles to: its one caller is the map's deleting destructor (0x005d8a53), which passes its own `this`, a map that the map's vtable (0x00670144) or its DataIO's vtable thunk (0x005dc270, the DataIO less 0x1f4) is called on, never null",
+    },
+    Unreachable {
         name: "map_object_destruct",
         blocks: &[0x005952B2],
         reason: "the null test of its `this` that the cast to the list item compiles to: its callers pass a landmass, building or victory location they hold, never null: the deleting destructors' `this` (0x005d8c8a, 0x005da8e3; 0x005e1060's item less 0x1c, reached only through the item's vtable 0x00670508), the array iterators' elements of new[]'s arrays (0x005d8c6d, and as the destructor of 0x005d8ba0's and 0x005d8f80's constructions) and two unwind funclets (0x00661170, 0x00662cc0), which never run",

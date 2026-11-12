@@ -274,14 +274,14 @@ void ai_manage(Cpu& c, City city) {
 		return;
 	}
 	if (strategy(c, id, 10)) {
-		if (sea != map.unknown_150()) return;
+		if (sea != map.largest_sea()) return;
 		const IdList units = the_unit_list(c);
 		if (units.last() >= 0) {
 			int32_t ships = 0;
 			for (int32_t i = 0; i <= units.last(); ++i) {
 				const Unit u{c.mem, units.object(i)};
 				if (!u || u.owner() != own || !strategy(c, u.type(), 10)) continue;
-				const int32_t there = map.unknown_150();
+				const int32_t there = map.largest_sea();
 				if (static_cast<int32_t>(virtual_at(c, depth, u.addr, Unit::adjacent_sea)) == there) ++ships;
 			}
 			if (ships != 0) return;
@@ -289,7 +289,7 @@ void ai_manage(Cpu& c, City city) {
 		if (turns() > 2) hurry(7);
 		return;
 	}
-	if (!strategy(c, id, 8) || sea != map.unknown_150()) return;
+	if (!strategy(c, id, 8) || sea != map.largest_sea()) return;
 	const Player p = player_at(own, c);
 	const int32_t ships = plus(direct_at<players::units_of_strategy_on>(c, depth, p, 0xb, sea),
 	                           direct_at<players::units_of_strategy_on>(c, depth, p, 10, sea));

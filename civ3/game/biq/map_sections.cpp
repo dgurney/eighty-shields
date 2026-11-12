@@ -98,7 +98,7 @@ void civ3::biq::read_tiles(Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	}
 }
 
-// CONT: the map's landmasses cleared (but its unknown_150, which the clear
+// CONT: the map's landmasses cleared (but its largest_sea, which the clear
 // sets to -1, kept), then each record reset, read into a local
 // landmass and added to the map, and the map told that they are all there.
 // The local one is destroyed as its DataIO.
@@ -111,9 +111,9 @@ void civ3::biq::read_continents(Cpu& c, Scenario, gaddr<CrtFile> file) {
 	method_at(c, depth, civ3_continent_construct, local.addr);
 	read_header(c, depth, file.addr, c.esp - 0x38, count);
 	const Map map = the_map(c);
-	const int32_t kept = map.unknown_150();
+	const int32_t kept = map.largest_sea();
 	method_at(c, depth, civ3_map_clear_continents, map.addr);
-	map.unknown_150() = kept;
+	map.largest_sea() = kept;
 	for (int32_t i = 0; i < static_cast<int32_t>(rc::rd32(c.mem, count)); ++i) {
 		method_at(c, depth, civ3_continent_reset, local.addr, {0});
 		method_at(c, depth, civ3_continent_read, local.addr, {file.addr});

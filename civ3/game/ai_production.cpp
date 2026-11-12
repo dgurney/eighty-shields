@@ -465,7 +465,7 @@ void Choice::want() {
 	{
 		const int32_t needed = wars != 0 || sea_10_count != 0 || land_ring >= 14 ? 1 : 0;
 		if (here[1] > needed && sea != -1 && tiles_of(sea) >= 0x4b) {
-			if (sea == map().unknown_150()) {
+			if (sea == map().largest_sea()) {
 				const int32_t harbours = count_flag(0x20000) > 0 ? plus(player_at(city.owner(), c).city_count() / 4, 1) : 1;
 				const int32_t more = player_at(city.owner(), c).city_count() < optimal_twice &&
 				                             (player_at(city.owner(), c).flags() & 4)
@@ -485,8 +485,8 @@ void Choice::want() {
 	if (here[1] > 1 && sea != -1 && tiles_of(sea) >= 0x4b && foreign_on_sea > 0 && count_flag(0x20000) > 0 &&
 	    plus(all[7], all[6]) > times(all[11], 4)) {
 		const int32_t n = player_at(city.owner(), c).city_count();
-		const int32_t v = n / (sea != map().unknown_150() ? 16 : 8);
-		wanted[11] = minus(plus(v, sea == map().unknown_150() ? 1 : 0), on_sea[11]);
+		const int32_t v = n / (sea != map().largest_sea() ? 16 : 8);
+		wanted[11] = minus(plus(v, sea == map().largest_sea() ? 1 : 0), on_sea[11]);
 	}
 	if (plus(wars != 0 ? 0 : here[0], here[1]) > 0 && worker_tile != 0 && here[12] == 0 &&
 	    (player_at(city.owner(), c).city_count() > 1 || all[12] == 0)) {
@@ -528,7 +528,7 @@ void Choice::want() {
 		const int32_t sea_15 = on_sea[15];
 		if (sea != -1 && tiles_of(sea) >= 0x4b && foreign_on_sea > 0 && here[15] == 0) {
 			int32_t v;
-			if (sea == map().unknown_150()) {
+			if (sea == map().largest_sea()) {
 				const int32_t n = player_at(city.owner(), c).city_count();
 				const int32_t at_least = navy_0 > n / 8 + 1 ? navy_0 : n / 8 + 1;
 				v = n < at_least ? n : at_least;

@@ -463,7 +463,7 @@ CIV3_HAND_WRITTEN(strcmp);
     // The readers of the map's sections.
     Plant { name: "scenario_read_world_characteristics", bug: r#"resets the world size to 1"#, code: File("game/biq/map_sections.cpp", &[(r#"w.world_size() = 2;"#, r#"w.world_size() = 1;"#, 1)]), fails: true },
     Plant { name: "scenario_read_tiles", bug: r#"gives the tiles' units 0"#, code: File("game/biq/map_sections.cpp", &[(r#"Tile::set_unit, {0xffffffff}"#, r#"Tile::set_unit, {0}"#, 1)]), fails: true },
-    Plant { name: "scenario_read_continents", bug: r#"leaves the clear's -1 in unknown_150"#, code: File("game/biq/map_sections.cpp", &[(r#"	map.unknown_150() = kept;
+    Plant { name: "scenario_read_continents", bug: r#"leaves the clear's -1 in largest_sea"#, code: File("game/biq/map_sections.cpp", &[(r#"	map.largest_sea() = kept;
 "#, r#""#, 1)]), fails: true },
     // The writer, VER#'s writer and the section writers.
     Plant { name: "scenario_write_file", bug: r#"writes BICX"#, code: File("game/biq/scenario_writer.cpp", &[(r#"put(c, depth, f, magic_at, Scenario::magic_bicq);"#, r#"put(c, depth, f, magic_at, Scenario::magic_bicx);"#, 1)]), fails: true },

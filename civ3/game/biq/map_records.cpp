@@ -32,7 +32,7 @@ int32_t civ3::biq::world_map::write(rc::Cpu& c, Map map, gaddr<CrtFile> file) {
 	w.field(count, 4);
 	if (const uint32_t n = rc::rd32(c.mem, count); n && map.resource_counts())
 		w.field(map.resource_counts().get(), n * 4);
-	w.fields(map.unknown_150(), map.height(), map.civ_distance(), map.civ_count(), map.unknown_160(),
+	w.fields(map.largest_sea(), map.height(), map.civ_distance(), map.civ_count(), map.unknown_160(),
 	         map.unknown_164(), map.width(), map.start_locations(), map.seed(), map.wrap_flags());
 	return w.finish();
 }

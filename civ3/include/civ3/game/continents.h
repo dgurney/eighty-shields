@@ -27,6 +27,12 @@ namespace civ3::map_object {
 void destruct(rc::Cpu& c, Continent self);
 // The destructor, and the object deleted where bit 0 of `flags` is set.
 Continent scalar_deleting_destructor(rc::Cpu& c, Continent self, uint32_t flags);
+// The landmass's vector deleting destructor: an array of them where bit 1
+// of `flags` is set, else the one; deleted where bit 0 is.
+Continent vector_deleting_destructor(rc::Cpu& c, Continent self, uint32_t flags);
+// Its list item's slot 0: the vector deleting destructor of the landmass the
+// item `item` is part of.
+Continent continent_item_delete(rc::Cpu& c, uint32_t item, uint32_t flags);
 // The scalar deleting destructor of the object whose list item `item` is.
 Continent item_delete(rc::Cpu& c, uint32_t item, uint32_t flags);
 // The DataIO's record size.
@@ -42,12 +48,15 @@ Continent landmass_list_add(rc::Cpu& c, IdList list, gaddr<int32_t> id_out);
 // The array by a tile's `landmass` made anew for the landmasses the map
 // counts, `count` kept as their count (unknown_230).
 void make_continents(rc::Cpu& c, Map map, int32_t count);
-// Slot 0x1c: no array of landmasses, none counted, and unknown_150 -1.
+// Slot 0x1c: no array of landmasses, none counted, and largest_sea -1.
 void clear_continents(rc::Cpu& c, Map map);
 // Slot 0x18: a copy of the landmass added to the list; returns it.
 Continent add_continent(rc::Cpu& c, Map map, Continent from);
 // The list copied into a new array and emptied.
 void finish_continents(rc::Cpu& c, Map map);
+// Slot 0x20: the landmasses put in the order of `order`, the first sea kept
+// as the largest where the map has none.
+void reorder_continents(rc::Cpu& c, Map map, gaddr<int32_t> order);
 
 } // namespace civ3::map
 
@@ -63,6 +72,8 @@ CIV3_NATIVE(thiscall, civ3::continent::reset, continent_reset);
 CIV3_NATIVE(thiscall, civ3::continent::read, continent_read);
 CIV3_NATIVE(thiscall, civ3::map_object::destruct, map_object_destruct);
 CIV3_NATIVE(thiscall, civ3::map_object::scalar_deleting_destructor, map_object_scalar_deleting_destructor);
+CIV3_NATIVE(thiscall, civ3::map_object::vector_deleting_destructor, continent_vector_deleting_destructor);
+CIV3_NATIVE(thiscall, civ3::map_object::continent_item_delete, continent_item_delete);
 CIV3_NATIVE(thiscall, civ3::map_object::item_delete, victory_location_item_delete);
 CIV3_NATIVE(thiscall, civ3::map_object::record_size, map_object_record_size);
 CIV3_NATIVE(thiscall, civ3::map::landmass_list_add, landmass_list_add);
@@ -70,6 +81,7 @@ CIV3_NATIVE(thiscall, civ3::map::make_continents, map_make_continents);
 CIV3_NATIVE(thiscall, civ3::map::clear_continents, map_clear_continents);
 CIV3_NATIVE(thiscall, civ3::map::add_continent, map_add_continent);
 CIV3_NATIVE(thiscall, civ3::map::finish_continents, map_finish_continents);
+CIV3_NATIVE(thiscall, civ3::map::reorder_continents, map_reorder_continents);
 CIV3_NATIVE(thiscall, civ3::game::resize_continents, game_resize_continents);
 CIV3_HAND_WRITTEN(colony_item_delete);
 CIV3_HAND_WRITTEN(airfield_item_delete);

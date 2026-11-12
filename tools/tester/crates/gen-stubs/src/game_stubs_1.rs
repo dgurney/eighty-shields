@@ -130,7 +130,7 @@ fn game_stubs_1_1(t: &mut Tables) {
     // a tile's reader of its BIQ record, whose flags (old_format and an old
     // version) it reads as bytes, and a landmass's constructor, reset and
     // reader and the map's clear, addition and completion of its landmasses.
-    // The clear sets the map's unknown_150 to -1, as the game's does, which
+    // The clear sets the map's largest_sea to -1, as the game's does, which
     // the CONT reader puts back. The call log has them with their objects and
     // arguments.
     t.game("world_characteristics_read", g(1, rl(&["ret 4"])).this().game());
@@ -139,9 +139,11 @@ fn game_stubs_1_1(t: &mut Tables) {
     t.game("map_allocate_tiles", g(1, rl(&["ret 4"])).this().game());
     t.game("tile_read_biq", g(3, rl(&["ret 12"])).this().game().bytes(&[1, 2]));
     // The landmass's constructor makes it land of no tiles, which the map's
-    // finish and sort read of the array's records it constructs.
-    t.game("continent_construct", g(0, l(&["mov dword ptr [ecx+0x20], 1", "mov dword ptr [ecx+0x24], 0", "mov eax, ecx",
-        "ret"])).this().game());
+    // finish and sort read of the array's records it constructs, with its
+    // vtables, through which the reorder deletes its array.
+    t.game("continent_construct", g(0, l(&["mov dword ptr [ecx], {continent_vtable}",
+        "mov dword ptr [ecx+0x1c], {continent_item_vtable}", "mov dword ptr [ecx+0x20], 1",
+        "mov dword ptr [ecx+0x24], 0", "mov eax, ecx", "ret"])).this().game());
     t.game("continent_reset", g(1, rl(&["ret 4"])).this().game());
     t.game("continent_read", g(1, rl(&["ret 4"])).this().game());
     t.game("map_clear_continents", g(0, cat(&[&l(&["mov dword ptr [ecx+0x150], -1"]), &RESULT,

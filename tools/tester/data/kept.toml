@@ -830,8 +830,10 @@ context_menu_set_state = { frame = [], registers = [] }
 context_menu_show = { frame = [], registers = [] }
 context_menu_surface_delete = { frame = [], registers = [] }
 continent_construct = { frame = [], registers = [] }
+continent_item_delete = { frame = [], registers = [] }
 continent_read = { frame = [], registers = [] }
 continent_reset = { frame = [], registers = [] }
+continent_vector_deleting_destructor = { frame = [], registers = [] }
 continent_write = { frame = [], registers = [] }
 control_border_bottom_lefts_destroy = { frame = [], registers = [] }
 control_border_bottom_lefts_initialize = { frame = [], registers = [] }
@@ -1557,6 +1559,7 @@ is_multiplayer_host = { frame = [], registers = [] }
 is_single_player = { frame = [], registers = ["ecx[16:31]"] }
 key_sequence_differs = { frame = [], registers = [] }
 landmass_list_add = { frame = [], registers = [] }
+landmass_list_destruct = { frame = [], registers = [] }
 language_set = { frame = [], registers = [] }
 lava_at = { frame = [], registers = [] }
 lava_destroy = { frame = [], registers = [] }
@@ -1707,6 +1710,7 @@ map_construct = { frame = [], registers = [] }
 map_continent = { frame = [], registers = [] }
 map_continent_count = { frame = [], registers = [] }
 map_corner_base_terrains = { frame = [], registers = [] }
+map_destruct = { frame = [], registers = [] }
 map_direction = { frame = [], registers = [] }
 map_distance = { frame = [], registers = [] }
 map_distance_sum = { frame = [], registers = [] }
@@ -1726,6 +1730,7 @@ map_grow_region = { frame = [], registers = [] }
 map_has_fresh_water = { frame = [], registers = [] }
 map_hut_site_ok = { frame = [], registers = [] }
 map_in_bounds = { frame = [], registers = ["ecx[16:31]"] }
+map_io_delete = { frame = [], registers = [] }
 map_job_construct = { frame = [], registers = [] }
 map_lake_within = { frame = [], registers = [] }
 map_largest_adjacent_sea = { frame = [], registers = [] }
@@ -1777,6 +1782,7 @@ map_renderer_draw_tiles = { frame = [], registers = [] }
 map_renderer_free_resource_sprites = { frame = [], registers = [] }
 map_renderer_init = { frame = [], registers = [] }
 map_renderer_load_images = { frame = [], registers = [] }
+map_reorder_continents = { frame = [], registers = [] }
 map_reset_terrain = { frame = [], registers = [] }
 map_resource_count = { frame = [], registers = [] }
 map_resource_runs_out = { frame = [], registers = [] }
@@ -1790,6 +1796,7 @@ map_river_edge_appeal = { frame = [], registers = [] }
 map_river_fork = { frame = [], registers = [] }
 map_river_tile_appeal = { frame = [], registers = [] }
 map_river_within = { frame = [], registers = [] }
+map_scalar_deleting_destructor = { frame = [], registers = [] }
 map_scenario_record = { frame = [], registers = [] }
 map_sea_direction = { frame = [], registers = [] }
 map_separate_continents = { frame = [], registers = [] }
