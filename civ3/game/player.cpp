@@ -191,7 +191,7 @@ CIV3_THISCALL(player_base_construct, 0) {
 	ring.start() = 0;
 	ring.count() = 0;
 	ring.changed() = 1;
-	p.unknown_15d0() &= ~1u;
+	p.age_flags() &= ~1u;
 	p.building_counts() = nullptr;
 	p.improvements_ordered() = nullptr;
 	p.improvement_weights() = nullptr;
@@ -346,7 +346,7 @@ CIV3_THISCALL(player_write, 1) {
 	write_lists(c, p.lists_1ed0(), bytes, offset);
 	for (uint32_t k = 0; k < 4; ++k, offset += 4) wr(c, bytes + offset, static_cast<uint32_t>(p.unknown_15b8()[k].get()));
 	for (const uint32_t v : {static_cast<uint32_t>(p.capital_loss_turns().get()),
-	                         static_cast<uint32_t>(p.capital_taker().get()), p.unknown_15d0().get(), static_cast<uint32_t>(p.unknown_15d4().get()),
+	                         static_cast<uint32_t>(p.capital_taker().get()), p.age_flags().get(), static_cast<uint32_t>(p.science_age_end().get()),
 	                         static_cast<uint32_t>(p.next_scientific_leader().get())}) {
 		wr(c, bytes + offset, v);
 		offset += 4;
@@ -502,9 +502,9 @@ CIV3_THISCALL(player_read, 1) {
 		field(p.capital_taker());
 	}
 	if (version >= 3) {
-		p.unknown_15d0() = rd(c, bytes + offset);
+		p.age_flags() = rd(c, bytes + offset);
 		offset += 4;
-		field(p.unknown_15d4());
+		field(p.science_age_end());
 	}
 	if (version >= 4) field(p.next_scientific_leader());
 	return offset;

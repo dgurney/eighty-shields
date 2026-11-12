@@ -349,11 +349,11 @@ void start_golden_age(rc::Cpu& c, Player p) {
 // or its end.
 void set_science_age(rc::Cpu& c, Player p, bool start) {
 	if (!start) {
-		p.unknown_15d0() = p.unknown_15d0() & ~1u;
+		p.age_flags() = p.age_flags() & ~1u;
 		return;
 	}
-	p.unknown_15d0() = p.unknown_15d0() | 1;
-	p.unknown_15d4() = plus(the_game(c).turn(), science_age_turns);
+	p.age_flags() = p.age_flags() | 1;
+	p.science_age_end() = plus(the_game(c).turn(), science_age_turns);
 	if (p.id() == screen_player(c)) summary(c, 0, globals::str_summary_science_age);
 }
 
@@ -364,10 +364,10 @@ void update_cities_and_units(rc::Cpu& c, Player p) {
 	constexpr uint32_t depth = 0x10;
 	each_city(c, p, [&](const City& city) { method_at(c, depth, civ3_city_do_upkeep, city.addr); });
 	if (p.capital_loss_turns() > 0) p.capital_loss_turns() = p.capital_loss_turns() - 1;
-	const bool age = (p.unknown_15d0() & 1) != 0;
-	if (!age || the_game(c).turn() > p.unknown_15d4()) {
+	const bool age = (p.age_flags() & 1) != 0;
+	if (!age || the_game(c).turn() > p.science_age_end()) {
 		if (age && p.id() == screen_player(c)) summary(c, depth, globals::str_summary_end_science_age);
-		p.unknown_15d0() = p.unknown_15d0() & ~1u;
+		p.age_flags() = p.age_flags() & ~1u;
 	}
 	const IdList airbases{c, globals::airbase_list};
 	for (int32_t i = 0; i <= airbases.last(); ++i) {

@@ -14,6 +14,8 @@
 //!   to), or -1 for one that rand picks;
 //! - resource-index: a resource of the scenario's (GOOD records of the three types: bonus, luxury and
 //!   strategic), by index;
+//! - text-room: a text that a callee appends to, as its callers' buffers hold one: empty or a few words,
+//!   with room for what is added (0x100 bytes);
 //! - advisors-names: the advisors' form with its tabs' names (#ADVISORS) and the advisors' moods
 //!   (#ADVISOR_MOODS), as the labels give them;
 //! - advisor-line: a line of the script, as a condition's line starts: an advisor's name and a mood in
@@ -326,6 +328,14 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             int(at)
         }
         "advisors-names" => int(advisors_names(cx)?),
+        "text-room" => {
+            let words: &[u8] = cx.rng.choice(&[&b""[..], b"Research: ", b"Bronze Working ("]);
+            let mut bytes = words.to_vec();
+            bytes.resize(0x100, 0);
+            let at = place(cx, 0x100)?;
+            cx.st.write(at, &bytes);
+            int(at)
+        }
         "resource-index" => {
             // GOOD records of 0x5c bytes, each its type (0x3c) one of the three.
             let n = cx.rng.randrange(1, 9);
@@ -441,6 +451,7 @@ pub fn module() -> Module {
         KindDecl::new("hotseat-humans", 1),
         KindDecl::new("building-names", 1),
         KindDecl::new("advisors-names", 1),
+        KindDecl::new("text-room", 1),
         KindDecl::new("resource-index", 1),
         KindDecl::new("foreign-leader", 1),
         KindDecl::new("advisor-line", 1),

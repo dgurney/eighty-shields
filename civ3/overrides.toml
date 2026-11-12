@@ -23636,7 +23636,11 @@ recompiled = true
 
 [player_research_turns_text]
 address = 0x00566270
-recompiled = true
+args = ["ecx=phase-player", "text-room", "phase-tech", "bool"]
+globals = { map = "map-world", text_labels = "label-table", text_buffer = "text-buffer" }
+precision = [24, 53, 64]
+returns = "none"
+level = "native"
 
 # Its one caller (0x00477178) passes a tech of the player's queue of
 # goals (Player::ring, which the science advisor fills, 0x005a7778).
@@ -23648,7 +23652,10 @@ level = "native"
 
 [player_research_income]
 address = 0x0055d810
-recompiled = true
+args = ["ecx=phase-player"]
+globals = { map = "map-world" }
+precision = [24, 53, 64]
+level = "native"
 
 [tech_tree_count_rows]
 address = 0x005a72f0
@@ -24291,7 +24298,10 @@ level = "native"
 
 [player_research_name]
 address = 0x00561350
-recompiled = true
+args = ["ecx=phase-player", "text-room"]
+globals = { map = "map-world", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
 
 [domestic_advisor_arrange]
 address = 0x00522890

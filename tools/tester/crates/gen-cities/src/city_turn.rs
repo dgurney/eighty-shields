@@ -1728,6 +1728,23 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
         }
         "phase-player" => {
             let player = phase_world(cx, edge)?;
+            if cx.ctx.function == "player_research_name" {
+                // The TECH records' names (0x20 bytes at 4), NUL within them as the reader leaves them, which the
+                // name of what the player researches copies.
+                let techs = read32(cx.st, cx.places["scenario_techs"]);
+                let n = read32(cx.st, cx.places["scenario_tech_count"]);
+                for t in 0..n {
+                    let name: &[u8] = cx.rng.choice(&[&b"Bronze Working"[..], b"Alphabet", b"Theory of Gravity"]);
+                    cx.st.write(techs + 0x74 * t + 4, &civ3_gen_units::ljust(name, 0x20));
+                }
+                // What it researches, a tech or the future tech (the count), as its callers ask only then (the
+                // domestic advisor's income, which returns for -1).
+                let research = cx.rng.randrange_to(n + 1);
+                cx.st.write32(player + 0xFC, research);
+                if let Some(&g) = cx.places.get("players_research") {
+                    cx.st.write32(g + cq::PLAYER_SIZE * phase_id(cx.ctx, base), research);
+                }
+            }
             if cx.ctx.function == "player_balance_rates" {
                 // Its three rates, which sum to ten tenths as the game keeps them (player_limit_rates), at the player
                 // and at their named globals.

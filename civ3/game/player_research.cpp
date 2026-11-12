@@ -127,7 +127,7 @@ int32_t science(Cpu& c, const Player& p, bool ask_age) {
 	}
 	sum = plus(sum, civ3::direct<civ3::players::cities_science>(c, p));
 	const bool age = ask_age ? civ3::direct<civ3::players::in_science_age>(c, p)
-	                         : (p.unknown_15d0() & 1) && civ3::the_game(c).turn() <= p.unknown_15d4();
+	                         : (p.age_flags() & 1) && civ3::the_game(c).turn() <= p.science_age_end();
 	if (age) {
 		rc::fpush(c, static_cast<double>(sum));
 		rc::farith(c, 0, rc::ldf32(c.mem, civ3::globals::float_1_25), '*', false);
@@ -220,7 +220,7 @@ int32_t cities_science(rc::Cpu& c, Player p) {
 }
 
 bool in_science_age(rc::Cpu& c, Player p) {
-	return (p.unknown_15d0() & 1) && the_game(c).turn() <= p.unknown_15d4();
+	return (p.age_flags() & 1) && the_game(c).turn() <= p.science_age_end();
 }
 
 // The future tech's cost is the RULE's; a tech's is its own, times the
@@ -276,8 +276,7 @@ int32_t research_cost(rc::Cpu& c, Player p, int32_t t, bool full) {
 
 // The turns of research to a tech at its science (`left`: less the bulbs
 // it has, for the tech it researches), at least 1; 9999 without science.
-int32_t research_turns(rc::Cpu& c, Player p, int32_t t, bool left) {
-	if (t == -1) return 0;
+int32_t research_income(rc::Cpu& c, Player p) {
 	int32_t sci = 0;
 	for (int32_t i = 0; i <= the_city_list(c).last(); ++i) {
 		const City city = city_at(c, i);
@@ -285,11 +284,17 @@ int32_t research_turns(rc::Cpu& c, Player p, int32_t t, bool left) {
 			sci = plus(sci, static_cast<int32_t>(call_method(c, civ3_city_specialist_commerce, city.addr, {science_kind, 0})));
 	}
 	sci = plus(sci, direct<cities_science>(c, p));
-	if ((p.unknown_15d0() & 1) && the_game(c).turn() <= p.unknown_15d4()) {
+	if ((p.age_flags() & 1) && the_game(c).turn() <= p.science_age_end()) {
 		rc::fpush(c, static_cast<double>(sci));
 		rc::farith(c, 0, rc::ldf32(c.mem, globals::float_1_25), '*', false);
 		sci = static_cast<int32_t>(direct<crt::_ftol>(c));
 	}
+	return sci;
+}
+
+int32_t research_turns(rc::Cpu& c, Player p, int32_t t, bool left) {
+	if (t == -1) return 0;
+	const int32_t sci = direct<research_income>(c, p);
 	if (sci == 0) return never;
 	int32_t cost = direct<research_cost>(c, p, t, false);
 	if (left && p.research() == t) cost = minus(cost, p.research_bulbs());
@@ -550,6 +555,42 @@ int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached_arg) {
 	return next;
 }
 
+// The C runtime's strcat onto `to`, which the original inlines.
+void append_to(Cpu& c, uint32_t to, uint32_t from) {
+	uint32_t end = to;
+	while (rc::rd8(c.mem, end)) ++end;
+	copy_string(c, end, from);
+}
+
+void research_turns_text(rc::Cpu& c, Player p, uint32_t text, int32_t t, bool left) {
+	const int32_t turns = direct<research_turns>(c, p, t, left);
+	if (turns == never) {
+		append_to(c, text, globals::str_dash_dash);
+	} else {
+		uint32_t end = text;
+		while (rc::rd8(c.mem, end)) ++end;
+		civ3::crt::write_decimal(c, end, turns);
+	}
+	append_to(c, text, globals::str_space);
+	const uint32_t labels = Field<uint32_t>(c.mem, globals::text_labels);
+	append_to(c, text, call_method(c, civ3_text_buffer_check_ptr, globals::text_buffer,
+	                               {rc::rd32(c.mem, labels + (turns == 1 ? civ3::labels::turn : civ3::labels::turns))}));
+}
+
+void research_name(rc::Cpu& c, Player p, uint32_t text) {
+	if (p.research() != tech_count(c)) {
+		append_to(c, text, Field<uint32_t>(c.mem, globals::scenario_techs) + u32(p.research()) * 0x74 + 4);
+		return;
+	}
+	const uint32_t labels = Field<uint32_t>(c.mem, globals::text_labels);
+	append_to(c, text, call_method(c, civ3_text_buffer_check_ptr, globals::text_buffer,
+	                               {rc::rd32(c.mem, labels + civ3::labels::future_tech)}));
+	append_to(c, text, globals::str_space);
+	uint32_t end = text;
+	while (rc::rd8(c.mem, end)) ++end;
+	civ3::crt::write_decimal(c, end, p.future_techs() + 1);
+}
+
 } // namespace civ3::players
 
 CIV3_ADAPTER(player_choose_research, civ3::players::choose_research);
@@ -558,6 +599,9 @@ CIV3_ADAPTER(player_in_science_age, civ3::players::in_science_age);
 CIV3_ADAPTER(player_tech_cost, civ3::players::tech_cost);
 CIV3_ADAPTER(player_research_cost, civ3::players::research_cost);
 CIV3_ADAPTER(player_research_turns, civ3::players::research_turns);
+CIV3_ADAPTER(player_research_income, civ3::players::research_income);
+CIV3_ADAPTER(player_research_turns_text, civ3::players::research_turns_text);
+CIV3_ADAPTER(player_research_name, civ3::players::research_name);
 CIV3_ADAPTER(player_can_research, civ3::players::can_research);
 CIV3_ADAPTER(player_advance_research, civ3::players::advance_research);
 CIV3_ADAPTER(player_update_great_library, civ3::players::update_great_library);

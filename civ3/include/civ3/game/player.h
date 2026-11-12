@@ -263,8 +263,8 @@ struct PlayerLayout {
 	int32_t unknown_15b8[4];           // 0x15b8, saved after the block from record version 1
 	int32_t capital_loss_turns;        // 0x15c8, 1 once another takes its capital, less 1 after its cities' turns; from version 2
 	int32_t capital_taker;             // 0x15cc, the player that took its capital last; -1 from the constructor; from version 2
-	uint32_t unknown_15d0;             // 0x15d0, the constructor clears bit 0; from version 3
-	int32_t unknown_15d4;              // 0x15d4, from version 3
+	uint32_t age_flags;                // 0x15d0, bit 0 in a scientific age (set_science_age); the constructor clears it; from version 3
+	int32_t science_age_end;           // 0x15d4, the scientific age's last turn; from version 3
 	int32_t next_scientific_leader;    // 0x15d8, from version 4: the RACE record's scientific leader the next is named after
 	gaddr<int16_t> building_counts;    // 0x15dc, by BLDG record
 	gaddr<int16_t> improvements_ordered; // 0x15e0, by BLDG record
@@ -377,8 +377,8 @@ static_assert(offsetof(PlayerLayout, cities_lost) == 0x15b4);
 static_assert(offsetof(PlayerLayout, unknown_15b8) == 0x15b8);
 static_assert(offsetof(PlayerLayout, capital_loss_turns) == 0x15c8);
 static_assert(offsetof(PlayerLayout, capital_taker) == 0x15cc);
-static_assert(offsetof(PlayerLayout, unknown_15d0) == 0x15d0);
-static_assert(offsetof(PlayerLayout, unknown_15d4) == 0x15d4);
+static_assert(offsetof(PlayerLayout, age_flags) == 0x15d0);
+static_assert(offsetof(PlayerLayout, science_age_end) == 0x15d4);
 static_assert(offsetof(PlayerLayout, next_scientific_leader) == 0x15d8);
 static_assert(offsetof(PlayerLayout, building_counts) == 0x15dc);
 static_assert(offsetof(PlayerLayout, improvements_ordered) == 0x15e0);
@@ -422,7 +422,7 @@ struct Player : View<Player, PlayerLayout> {
 	            score_parts, airbase_count, victory_points, radar_tower_count, outpost_count, hotseat_accepted, password,
 	            next_city_name, unknown_130c, deal_waiting, deal_message, deal_arg, deal_from, deal_no_audience, deal_meeting,
 	            deal_their_proposal, contact_waiting, contact_kind,
-	            record_version, cities_lost, unknown_15b8, capital_loss_turns, capital_taker, unknown_15d0, unknown_15d4,
+	            record_version, cities_lost, unknown_15b8, capital_loss_turns, capital_taker, age_flags, science_age_end,
 	            next_scientific_leader, building_counts, improvements_ordered, improvement_weights, small_wonder_cities, small_wonders_announced,
 	            unit_type_counts, units_ordered, unit_weights, spaceship_parts, unknown_1600, unknown_1604,
 	            unknown_1608, unknown_160c, cities_on_landmass, unknown_1614, spare_resources, lists, culture,
@@ -647,7 +647,16 @@ int32_t cities_science(rc::Cpu& c, Player p);
 bool in_science_age(rc::Cpu& c, Player p);
 int32_t tech_cost(rc::Cpu& c, Player p, int32_t tech, bool full);
 int32_t research_cost(rc::Cpu& c, Player p, int32_t tech, bool full);
+// Its science a turn (0x0055d810): its cities' specialists' and their
+// science, a quarter more in a scientific age (truncated).
+int32_t research_income(rc::Cpu& c, Player p);
 int32_t research_turns(rc::Cpu& c, Player p, int32_t tech, bool left);
+// The turns to `tech` (research_turns) put after `text` (0x00566270): the
+// number, or "--" where it has no science, and "turn" or "turns".
+void research_turns_text(rc::Cpu& c, Player p, uint32_t text, int32_t tech, bool left);
+// The name of what it researches put after `text` (0x00561350): the
+// tech's, or "Future Tech" and the number of the next.
+void research_name(rc::Cpu& c, Player p, uint32_t text);
 bool can_research(rc::Cpu& c, Player p, int32_t tech);
 void advance_research(rc::Cpu& c, Player p);
 void update_great_library(rc::Cpu& c, Player p);
@@ -1160,6 +1169,9 @@ CIV3_NATIVE(thiscall, civ3::players::total_income, player_total_income);
 CIV3_NATIVE(thiscall, civ3::players::expenses, player_expenses);
 CIV3_NATIVE(thiscall, civ3::players::cities_science, player_cities_science);
 CIV3_NATIVE(thiscall, civ3::players::in_science_age, player_in_science_age);
+CIV3_NATIVE(thiscall, civ3::players::research_income, player_research_income);
+CIV3_NATIVE(thiscall, civ3::players::research_turns_text, player_research_turns_text);
+CIV3_NATIVE(thiscall, civ3::players::research_name, player_research_name);
 CIV3_NATIVE(thiscall, civ3::players::tech_cost, player_tech_cost);
 CIV3_NATIVE(thiscall, civ3::players::research_cost, player_research_cost);
 CIV3_NATIVE(thiscall, civ3::players::research_turns, player_research_turns);

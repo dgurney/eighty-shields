@@ -194,6 +194,7 @@ inline constexpr uint32_t next_city = 0xad4;              // "Next City"
 inline constexpr uint32_t previous_city = 0xad8;          // "Previous City"
 inline constexpr uint32_t expand = 0x230;                 // "Expand"
 inline constexpr uint32_t in = 0x304;                     // "in"
+inline constexpr uint32_t future_tech = 0x308;            // "Future Tech"
 
 // The copyright's four lines under the title.
 inline constexpr uint32_t copyright_1 = 0xabc;
