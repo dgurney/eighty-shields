@@ -3962,7 +3962,19 @@ pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
             let anyone = !killer && cx.rng.random() >= 0.95;
             let none = !killer && cx.ctx.negative_kinds.contains(base);
             let other = if anyone { cx.rng.randrange_to(32) } else { cx.rng.randrange_to(PLAYERS) };
-            Ok([if none { M32 } else { PLAYERS - 1 }, 0, q.owner, other][e] & M32)
+            let v = [if none { M32 } else { PLAYERS - 1 }, 0, q.owner, other][e];
+            // A player beyond the world's that it set up has no capital (-1, the player's constructor's) where
+            // the world gave it none, as the city site's value reads it (game_city_site_value, 0x0044284d).
+            if (0..32).contains(&v) {
+                let at = cx.places["players"] + PLAYER_SIZE * v + CAPTURE_CAPITAL.0;
+                if cx.st.read_word32(at).is_none() {
+                    cx.st.write32(at, M32);
+                    if let Some(&g) = cx.places.get(CAPTURE_CAPITAL.1) {
+                        cx.st.write32(g + PLAYER_SIZE * v, M32);
+                    }
+                }
+            }
+            Ok(v & M32)
         }
         "move-own-x" => {
             // The unit's own place, which the AI's search of a carrier is given (unit_ai_offence and unit_ai_defence
