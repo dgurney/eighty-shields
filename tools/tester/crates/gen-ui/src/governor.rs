@@ -196,7 +196,7 @@ fn rects(cx: &mut Cx, edge: Option<usize>) -> [[i64; 4]; 4] {
 
 /// The popups' frame (popup_frame): its eight sprites and its pattern, which the start-up loads from
 /// Art\popupborders.pcx, at their globals.
-fn popup_frame_art(cx: &mut Cx) -> R<()> {
+pub fn popup_frame_art(cx: &mut Cx) -> R<()> {
     for name in [
         "popup_border_top_left", "popup_border_top_right", "popup_border_bottom_left", "popup_border_bottom_right",
         "popup_border_top", "popup_border_bottom", "popup_border_left", "popup_border_right",

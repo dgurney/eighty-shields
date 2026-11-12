@@ -1130,7 +1130,13 @@ engine_ui_init = { frame = [], registers = [] }
 engine_ui_shutdown = { frame = [], registers = [] }
 engine_zero = { frame = [], registers = [] }
 engine_zero_argument = { frame = [], registers = [] }
+era_splash_answer = { frame = [], registers = [] }
+era_splash_command = { frame = [], registers = [] }
+era_splash_draw = { frame = [], registers = [] }
 era_splash_initialize = { frame = [], registers = [] }
+era_splash_key = { frame = [], registers = [] }
+era_splash_show = { frame = [], registers = [] }
+era_splash_tick = { frame = [], registers = [] }
 espionage_carry_out = { frame = [], registers = [] }
 espionage_choose_level = { frame = [], registers = [] }
 espionage_construct = { frame = [], registers = [] }

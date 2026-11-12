@@ -114,7 +114,7 @@ fn controls(cx: &mut Cx) -> R<i64> {
 
 /// The picture that pcx_read's stub gives the art (marks::hall_of_fame::HOF_IMAGE): its width and height (slots
 /// 0xd8 and 0xdc), of a size from ART_SIZE.
-fn picture(cx: &mut Cx) -> R<()> {
+pub fn picture(cx: &mut Cx) -> R<()> {
     let image = table(cx, &[(0xD8, "art_size"), (0xDC, "art_size")])?;
     let mut bytes = d(image).to_vec();
     bytes.resize(0x40, 0);

@@ -694,6 +694,10 @@ str_tech_has_not_learned = { address = 0x0072ead0, size = 21 }
 str_tech_theft_confirmation = { address = 0x0072eae8, size = 24 }
 str_tech_already_learned = { address = 0x0072eb00, size = 21 }
 str_pedia_icons = { address = 0x007295dc, size = 20 }
+# The keys of an era's splash (era_splash_show): its picture's entry in
+# Text\PediaIcons.txt and its text's section of the script.
+str_era_splash_prefix = { address = 0x0072a51c, size = 12 }
+str_tech_new_era = { address = 0x0072a4f0, size = 13 }
 str_pedia_icons_missing_entry = { address = 0x0072a500, size = 25 }
 str_art_science_nav = { address = 0x0066efd8, size = 0x104 }
 str_art_tech_boxes = { address = 0x0066f0dc, size = 0x104 }
@@ -12080,9 +12084,47 @@ level = "readable"
 address = 0x004cbab0
 recompiled = true
 
+# The splash of a new era (civ3/ui/era_splash.cpp): its show, its vtable's
+# drawing, key, button and timer (0x58, 0x8c, 0xd4 and 0x118 of 0x0066c418),
+# and its choices' callback.
 [era_splash_show]
 address = 0x00523080
-recompiled = true
+args = ["ecx=era-splash", "span:1,4"]
+globals = { map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer", str_pedia_icons = "image", str_pedia_icons_missing_entry = "image", str_era_splash_prefix = "image", str_tech_new_era = "image", text_reader_vtable = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image", __pioinfo = "stdio-world" }
+returns = "none"
+level = "native"
+
+[era_splash_draw]
+address = 0x00523bf0
+args = ["ecx=era-splash"]
+returns = "none"
+level = "native"
+
+[era_splash_key]
+address = 0x005239c0
+args = ["ecx=era-splash", "span:0,255", "one-of:0xd,0x1b,0x20"]
+globals = { map = "map-world" }
+level = "native"
+
+[era_splash_command]
+address = 0x00523b00
+args = ["ecx=era-splash", "one-of:0,1"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[era_splash_tick]
+address = 0x00523d30
+args = ["ecx=era-splash"]
+globals = { multiplayer_state = "enum:7" }
+level = "native"
+
+[era_splash_answer]
+address = 0x00522de0
+args = ["era-splash-choice"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [unit_refresh_art]
 address = 0x00406b40
@@ -24695,6 +24737,10 @@ recompiled = true
 
 [_ultoa]
 address = 0x0064c9a7
+recompiled = true
+
+[_itoa]
+address = 0x0064c91e
 recompiled = true
 
 # What the world setup's art calls: a surface's rectangle filled with a

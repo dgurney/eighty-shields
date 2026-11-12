@@ -21,6 +21,7 @@ pub mod civilopedia;
 pub mod diplomacy_draw;
 pub mod diplomacy_screen;
 pub mod diplomacy_window;
+pub mod era_splash;
 pub mod file_browser;
 pub mod front_end;
 pub mod governor;
@@ -76,5 +77,6 @@ pub fn modules() -> Vec<Module> {
         tile_effects::module(),
         unit_id_lists::module(),
         date_texts::module(),
+        era_splash::module(),
     ]
 }

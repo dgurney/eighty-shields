@@ -73,8 +73,13 @@ pub fn rows_without_arena(cx: &mut Cx, ids: &[i64], names: &[&'static [u8]]) -> 
 
 /// A check box or, of the radio list's layout, a radio list.
 pub fn make(cx: &mut Cx, edge: Option<usize>, size: i64, form: i64, base: i64) -> R<i64> {
-    let (uform, ubase) = (form as usize, base as usize);
     let a = place(cx, size)?;
+    make_at(cx, a, edge, size, form, base)
+}
+
+/// `make` at `a`, a place of `size` bytes the caller has (an object's member: the era splash's radio list).
+pub fn make_at(cx: &mut Cx, a: i64, edge: Option<usize>, size: i64, form: i64, base: i64) -> R<i64> {
+    let (uform, ubase) = (form as usize, base as usize);
     let mut obj = Sparse::new(size as usize);
     let t = place(cx, 12)?;
     cx.st.write(t, &words(&[0, form, base]));

@@ -321,6 +321,8 @@ pub const UI_ORDER: &[&str] = &[
     "diplomacy-colours",
     "diplomacy-mouse-x",
     "diplomacy-mouse-y",
+    "era-splash",
+    "era-splash-choice",
     "world-setup",
     "player-setup",
     "civilopedia",

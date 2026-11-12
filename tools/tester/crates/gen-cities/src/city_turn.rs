@@ -48,7 +48,7 @@ use civ3_gen_world::cx::{Ctx, Cx};
 use std::collections::HashMap;
 
 pub type R<T> = Result<T, GenError>;
-type Guests = &'static [(&'static str, Option<i64>)];
+pub type Guests = &'static [(&'static str, Option<i64>)];
 
 // The records: GOVT (biq/government.h) and its corruption and police limit, DIFF (biq/difficulty.h),
 // WSIZ (biq/world_size.h), RACE (0x974 bytes, a vtable first; the barbarians' and three civilizations',
@@ -330,7 +330,7 @@ const TURN_GUESTS: Guests = &[
     ("thiscall2_type", None),
     ("city_defenders_wanted", None),
 ];
-const PHASE_GUESTS: Guests = &[
+pub const PHASE_GUESTS: Guests = &[
     ("hash_key_index", None),
     ("thiscall1", None),
     ("thiscall0", None),

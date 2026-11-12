@@ -30,6 +30,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
+#include "civ3/ui/era_splash.h"
 #include "civ3/ui/popup.h"
 
 CIV3_RECOMPILED(get_popup_form);
@@ -64,7 +65,6 @@ CIV3_RECOMPILED(palace_earn_upgrade);
 CIV3_RECOMPILED(initialize_map_music);
 CIV3_RECOMPILED(advisor_close);
 CIV3_RECOMPILED(play_sound_effect);
-CIV3_RECOMPILED(era_splash_show);
 CIV3_RECOMPILED(unit_refresh_art);
 CIV3_HAND_WRITTEN(map_sea_direction);
 CIV3_HAND_WRITTEN(player_city_for_message);
@@ -446,7 +446,7 @@ void enter_new_era(rc::Cpu& c, Player p, uint32_t silent, uint32_t local_arg) {
 		call_at(c, depth, civ3_advisor_close);
 		if (!diplomacy_open(c) && !multiplayer(c, depth) && game.turn() > 0) {
 			call_at(c, depth, civ3_play_sound_effect, {sound_new_era});
-			method_at(c, depth, civ3_era_splash_show, globals::era_splash, {u32(p.era())});
+			direct_at<ui::era_splash_show>(c, depth, EraSplash(c, globals::era_splash), p.era());
 		}
 	}
 	const auto era_tech = [&](int32_t t) {
