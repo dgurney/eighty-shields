@@ -185,6 +185,34 @@ issue = 301
 code = [[0x006306a0, 0x00633700], [0x00642500, 0x00642710]]
 unreachable = [0x00630780, 0x006307d0, 0x00630820, 0x00632ed0]
 
+# The destructors of five classes of a buffer at +4 (vtables 0x006654cc to
+# 0x006654e0): their only callers are exception unwinding funclets, of
+# 0x004044b0 (0x006568f8, 0x00656906, 0x00656914, 0x00656922, 0x00656930,
+# 0x0065693e, 0x0065694c) and of 0x00404ab0 (0x0065699b), which run only
+# while a throw unwinds, and guest throws are fatal (docs/ARCHITECTURE.md,
+# "Exceptions"). No code or data takes their addresses.
+[libraries.buffer_unwind_destructs]
+title = "Buffer destructors of unwinding only"
+issue = 335
+code = [[0x004059e0, 0x00405a02], [0x00405a10, 0x00405a32], [0x00405a40, 0x00405a62], [0x00405a70, 0x00405a92],
+        [0x00405aa0, 0x00405ac2]]
+unreachable = [0x004059e0, 0x00405a10, 0x00405a40, 0x00405a70, 0x00405aa0]
+
+# What hand-written callers inline, whose only callers they were: a file's
+# Adler-32 sum (0x0059b4a0, from scenario_find_folder's 0x00597fe0,
+# civ3/game/paths.cpp's file_adler32), the ring of neighbor_offset's n-th
+# tile (0x005e6e30, from trade_net_movement_cost's 0x0057f360,
+# civ3/game/path_search.cpp's ring), and the TERR record's landmark movement
+# cost and defence bonus (0x005e8cd0 and 0x005e8ce0, from
+# tile_movement_cost's and tile_defence_bonus's tail calls at 0x005dbf87
+# and 0x005dbfd7, civ3/game/tile_methods.cpp's terrain_value). No code or
+# data takes their addresses.
+[libraries.map_inlined_helpers]
+title = "Map and terrain helpers inlined by their callers"
+issue = 335
+code = [[0x0059b4a0, 0x0059b4fd], [0x005e6e30, 0x005e6e50], [0x005e8cd0, 0x005e8cd7], [0x005e8ce0, 0x005e8ce7]]
+unreachable = [0x0059b4a0, 0x005e6e30, 0x005e8cd0, 0x005e8ce0]
+
 # Two queries of the battle's whose only callers are hand-written and test
 # what they test themselves: whether a civilization is one of the 32 bits of
 # a mask of its record (0x004a8320, from fighter_odds' 0x004a0ed0, which
