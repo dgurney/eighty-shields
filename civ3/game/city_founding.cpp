@@ -463,7 +463,7 @@ void set_up(rc::Cpu& c, City city, int32_t id, int32_t x, int32_t y, int32_t own
 	city.unknown_5c() = new_city_5c;
 	city.unknown_68() = 0;
 	city.unknown_d8() = 0;
-	city.unknown_6c() = 0;
+	city.draft_count() = 0;
 	city.draft_unhappy_turns() = 0;
 	// Not set by the original, which leaves the heap's bytes until the
 	// first upkeep (docs/re/departures.md, "A new city's teleports").

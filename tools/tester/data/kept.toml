@@ -407,6 +407,8 @@ city_buildings_delete = { frame = [], registers = [] }
 city_buildings_destruct = { frame = [], registers = [] }
 city_can_build_improvement = { frame = [], registers = [] }
 city_can_build_unit = { frame = [], registers = [] }
+city_can_draft = { frame = [], registers = [] }
+city_can_hurry = { frame = [], registers = [] }
 city_can_take_outside_shields = { frame = [], registers = [] }
 city_can_teleport = { frame = [], registers = [] }
 city_can_trade_via_air = { frame = [], registers = [] }
@@ -428,6 +430,7 @@ city_culture_flip = { frame = [], registers = [] }
 city_cycle_specialist_type = { frame = [], registers = [] }
 city_defenders_wanted = { frame = [], registers = [] }
 city_despawn_sea_and_air_units = { frame = [], registers = [] }
+city_draft = { frame = [], registers = [] }
 city_draw_citizens = { frame = [], registers = [] }
 city_draw_order_icon = { frame = [], registers = [] }
 city_draw_production_income_icons = { frame = [], registers = [] }
@@ -502,6 +505,8 @@ city_has_improvement = { frame = [], registers = [] }
 city_has_improvements = { frame = [], registers = [] }
 city_has_resource = { frame = [], registers = [] }
 city_has_unprotected_improvement = { frame = [], registers = [] }
+city_hurry = { frame = [], registers = [] }
+city_hurry_citizens = { frame = [], registers = [] }
 city_icon_sprites_destroy = { frame = [], registers = [] }
 city_icon_sprites_initialize = { frame = [], registers = [] }
 city_idle_workers = { frame = [], registers = ["edx[16:31]"] }

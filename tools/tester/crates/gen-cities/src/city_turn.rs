@@ -145,7 +145,12 @@ pub const GAME_RANDOM_STATE: i64 = 0x5C;
 pub const GAME_TECH_MASKS: i64 = 0x510;
 // A city's fields (city.h) beyond the queries'.
 pub const CITY_STATUS: i64 = 0x30;
+pub const CITY_DRAFT_COUNT: i64 = 0x6C;
 pub const CITY_DRAFT_UNHAPPY_TURNS: i64 = 0x70;
+pub const GOV_HURRYING: i64 = 0x1A0;
+pub const GOV_DRAFT_LIMIT: i64 = 0x1A8;
+// The functions whose worlds have the governments' hurrying and draft limits and the cities' drafts.
+const HURRY_READERS: &[&str] = &["city_can_draft", "city_draft", "city_hurry_citizens", "city_can_hurry", "city_hurry"];
 pub const CITY_PROPAGANDA_UNHAPPY: i64 = 0x1C0;
 pub const CITY_RUSH_UNHAPPY_TURNS: i64 = 0x1C4;
 pub const CITY_DATE_UNIT: i64 = 0x358;
@@ -317,6 +322,7 @@ const TURN_GUESTS: Guests = &[
     ("player_tech_value", None),
     ("player_best_government", None),
     ("thiscall0_type", None),
+    ("thiscall2_type", None),
     ("city_defenders_wanted", None),
 ];
 const PHASE_GUESTS: Guests = &[
@@ -739,6 +745,17 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>, shown: bool) -> R<i64> {
             cx.st.write32(g + field, v);
         }
     }
+    // The drafts' and rushes' fields (city_hurry.cpp): how a government hurries (none, citizens or gold, the
+    // editor's three) and the drafts a city of it may make, small as real games' are.
+    if HURRY_READERS.contains(&cx.ctx.function.as_str()) {
+        for i in 0..GOVS {
+            let g = t.governments + GOV_SIZE * i;
+            let hurrying = cx.rng.randrange_to(3);
+            cx.st.write32(g + GOV_HURRYING, hurrying);
+            let limit = cx.rng.choice(&[0, 1, 2]);
+            cx.st.write32(g + GOV_DRAFT_LIMIT, limit);
+        }
+    }
     // The difficulties' optimal cities and corruption, and the world sizes' optimal cities, as the editor's
     // limits give them (data/limits.toml).
     let diffs = records(
@@ -844,6 +861,18 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>, shown: bool) -> R<i64> {
     if let Some(&at) = cx.places.get("scenario_shield_cost_in_gold") {
         let v = if zero { 1 } else { cx.rng.choice(&[1, 2, 3, 4]) };
         cx.st.write32(at, v);
+    }
+
+    // The RULE's gold a rushed shield costs and shields a citizen gives (city_hurry.cpp), divisors at least 1
+    // as the rules' reset leaves them.
+    for name in ["scenario_shield_value_in_gold", "scenario_citizen_value_in_shields"] {
+        if !HURRY_READERS.contains(&cx.ctx.function.as_str()) {
+            break;
+        }
+        if let Some(&at) = cx.places.get(name) {
+            let v = if zero { 1 } else { cx.rng.choice(&[1, 2, 4, 20]) };
+            cx.st.write32(at, v);
+        }
     }
 
     // The players' fields, at `players` and at their named globals; their arrays of words in one block.
@@ -987,8 +1016,10 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>, shown: bool) -> R<i64> {
     if let Some(&records_at) = cx.places.get("scenario_techs") {
         let mut techs = cx.rng.choice(&[0, 1, 2, 2]);
         let mut flags = Sparse::new((TECH_SIZE * techs.max(1)) as usize);
+        // The draft asks for a tech of flag 0x10 (Conscription's in the install's scenarios).
+        let drafts = matches!(cx.ctx.function.as_str(), "city_can_draft" | "city_draft");
         for i in 0..techs {
-            let v = cx.rng.choice(&[0, 0, 1, 0x40, 0x41]);
+            let v = if drafts { cx.rng.choice(&[0, 0x10, 0x10, 0x11]) } else { cx.rng.choice(&[0, 0, 1, 0x40, 0x41]) };
             flags.put_u32((TECH_SIZE * i + TECH_FLAGS) as usize, v);
         }
         match place_sparse(cx, &flags) {
@@ -1222,6 +1253,14 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             }
             if matches!(cx.ctx.function.as_str(), "city_unit_experience" | "city_produce_units") {
                 unit_buildings(cx, city)?;
+            }
+            if matches!(cx.ctx.function.as_str(), "city_can_draft" | "city_draft") {
+                // Its best draftable unit type (city.h's best_defender with `draftable`), or none, and the
+                // citizens it drafted, which the draft holds below the government's limit.
+                let vtable = read32(cx.st, city);
+                cx.st.write32(vtable + 0x20, cx.guests["thiscall2_type"].entry());
+                let drafted = cx.rng.choice(&[0, 0, 1, 2]);
+                cx.st.write32(city + CITY_DRAFT_COUNT, drafted);
             }
             if cx.ctx.function == "city_quell_resistance" {
                 // The DIFF records' citizens a unit quells: 1 in all the install's scenarios.
@@ -2071,6 +2110,22 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
                 _ => int(cx.rng.choice(&items) - CITIZEN_ITEM),
             }
         }
+        "turn-draftee" => {
+            // What city_can_draft's callers pass: none (the city screen's button, the AI), or a citizen of the
+            // city that the city screen's citizens and the domestic advisor ask of.
+            let q = cx.ctx.get::<CityQuery>().expect("a turn-draftee argument needs a turn-city before it");
+            let city = q.cities[q.own as usize];
+            if edge == Some(0) || edge.is_none() && cx.rng.random() < 0.4 {
+                return int(0);
+            }
+            let slots = read32(cx.st, city + CITY_CITIZENS + 4);
+            let last = read32(cx.st, city + CITY_CITIZENS + 0x10);
+            let items: Vec<i64> = (0..=last).map(|i| read32(cx.st, slots + 8 * i + 4)).filter(|i| *i != 0).collect();
+            match items.as_slice() {
+                [] => int(0),
+                _ => int(cx.rng.choice(&items) - CITIZEN_ITEM),
+            }
+        }
         "turn-order" => {
             // What city_order_turns's callers pass: the city's own order (the HUD's, the advisors'), or a
             // copy of an order of the world's that the AI keeps in its frame (ai_city_turn.cpp).
@@ -2451,6 +2506,7 @@ pub fn module() -> Module {
             plain("turn-yield", YIELD_EDGES),
             plain("turn-order-id", ORDER_EDGES),
             plain("turn-order", 2),
+            plain("turn-draftee", 2),
             phase("phase-player", PHASE_EDGES),
             phase("phase-id", PHASE_EDGES),
             plain("phase-government", GOVERNMENT_EDGES),

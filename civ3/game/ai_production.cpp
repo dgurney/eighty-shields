@@ -1498,8 +1498,8 @@ void build_costliest(Cpu& c, City city) {
 }
 
 // The cheapest unit type of the best of a kind it can build (-1 for none):
-// its slot 0x1c, of strategy 0 by attack; its slot 0x20, of ability 9 for
-// `aircraft` (any type for a person's then), else of strategy 1 or, with
+// its slot 0x1c, of strategy 0 by attack; its slot 0x20, draftable ones for
+// `draftable` (of any strategy for a person's), else of strategy 1 or, with
 // `offence`, strategy 0 too, by defence, a defender winning a tie of cost
 // with `offence`; its slot 0x24, of strategy 8 by attack and defence.
 int32_t best_attacker(Cpu& c, City city) {
@@ -1517,12 +1517,12 @@ int32_t best_attacker(Cpu& c, City city) {
 	return best;
 }
 
-int32_t best_defender(Cpu& c, City city, uint32_t aircraft, uint32_t offence) {
-	const bool air = static_cast<uint8_t>(aircraft) != 0, any = static_cast<uint8_t>(offence) != 0;
+int32_t best_defender(Cpu& c, City city, uint32_t draftable, uint32_t offence) {
+	const bool drafted = static_cast<uint8_t>(draftable) != 0, any = static_cast<uint8_t>(offence) != 0;
 	const auto fits = [&](int32_t t) {
-		if (air && !direct<biq::unit_type::has_ability>(c, type_of(c, t), 9)) return false;
+		if (drafted && !direct<biq::unit_type::has_ability>(c, type_of(c, t), biq::UnitType::draftable)) return false;
 		if (!direct<can_build_unit>(c, city, t, true, 0, false)) return false;
-		if (air && human_id(c, others<int32_t>(c, globals::players_id, int32_t{city.owner()}))) return true;
+		if (drafted && human_id(c, others<int32_t>(c, globals::players_id, int32_t{city.owner()}))) return true;
 		return strategy(c, t, 1) || (any && strategy(c, t, 0));
 	};
 	const int32_t count = Field<int32_t>(c.mem, globals::scenario_unit_type_count);

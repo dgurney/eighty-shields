@@ -1868,6 +1868,20 @@ players_unknown_1600 = { address = 0x00a54498 }
 players_unknown_1604 = { address = 0x00a5449c }
 scenario_shield_cost_in_gold = { address = 0x009c7268 }
 scenario_start_gold = { address = 0x009c72ac }
+# Drafting and hurrying's (civ3/game/city_hurry.cpp): the RULE's gold a
+# shield of a rushed order costs and shields a citizen gives, and the
+# hurry's messages.
+scenario_shield_value_in_gold = { address = 0x009c7280 }
+scenario_citizen_value_in_shields = { address = 0x009c7284 }
+str_hurry_civil_disorder = { address = 0x006862f0, size = 21 }
+str_hurry_resistance = { address = 0x006862dc, size = 17 }
+str_hurry_cannot = { address = 0x006862cc, size = 13 }
+str_hurry_not_necessary = { address = 0x006862b8, size = 20 }
+str_hurry_not_enough_gold = { address = 0x006862a0, size = 22 }
+str_hurry_gold = { address = 0x00686294, size = 11 }
+str_hurry_not_enough_people = { address = 0x0068627c, size = 24 }
+str_hurry_people = { address = 0x0068626c, size = 13 }
+str_hurry_unavailable = { address = 0x00686258, size = 18 }
 game_setup_place_captured_units = { address = 0x009c40e8, size = 4 }
 game_setup_auto_place_kings = { address = 0x009c40ec, size = 4 }
 float_minus_1 = { address = 0x0066b54c, size = 4 }
@@ -8727,6 +8741,57 @@ globals = { map = "map-world", screen_player = "only-of:1,2,3" }
 returns = "none"
 level = "native"
 
+# Drafting and hurrying (civ3/game/city_hurry.cpp). The callers' reasons
+# for a rush: 0 from the city screen, the HUD and the map's menu, 1 to 8
+# from the AI's (0x004343c5 to 0x00436b9b). The hurry's price for the AI
+# (0x004b50a0) and its payment (0x004b5ca0) are #341's, and its message to
+# the other players of a network game (type 0x1c) #236's.
+[city_can_draft]
+address = 0x004b4dd0
+args = ["ecx=turn-city", "turn-draftee"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[city_draft]
+address = 0x004b4f70
+args = ["ecx=turn-city"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[city_hurry_citizens]
+address = 0x004b5190
+args = ["ecx=turn-city", "only-of:0"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_can_hurry]
+address = 0x004b5290
+args = ["ecx=turn-city", "only-of:0,1,2,3,4,5,6,7,8"]
+globals = { map = "map-world", screen_player = "only-of:1,2,3", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "al"
+level = "native"
+
+[city_hurry]
+address = 0x004b6010
+args = ["ecx=turn-city", "only-of:0,1,2,3,4,5,6,7,8"]
+globals = { map = "map-world", screen_player = "only-of:1,2,3", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
+
+[city_hurry_price]
+address = 0x004b50a0
+recompiled = true
+
+[city_pay_hurry]
+address = 0x004b5ca0
+recompiled = true
+
+[mp_send_hurry]
+address = 0x00472270
+recompiled = true
+
 # A city's pollution and culture (civ3/game/city_pollution.cpp and
 # city_culture.cpp; C3X's names), of such a city; the tester keeps the
 # image's 0.51.
@@ -10680,18 +10745,6 @@ recompiled = true
 
 [city_cheapest_defender_order]
 address = 0x0042bee0
-recompiled = true
-
-[city_can_draft]
-address = 0x004b4dd0
-recompiled = true
-
-[city_draft]
-address = 0x004b4f70
-recompiled = true
-
-[city_hurry]
-address = 0x004b6010
 recompiled = true
 
 [count_units_at_unit]

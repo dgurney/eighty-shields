@@ -727,6 +727,7 @@ fn late_0(t: &mut Tables) {
         (0x005694d0, "player_spawn_unit"),
         (0x004b0160, "city_unit_experience"),
         (0x004aecc0, "city_raze"),
+        (0x0041bab0, "city_form_after_draft"),
         (0x00568950, "player_check_elimination"),
         (0x005c3900, "unit_check_rebase_target"),
         (0x005c71c0, "unit_rebase"),

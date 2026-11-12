@@ -404,6 +404,8 @@ fn game_stubs_0_3(t: &mut Tables) {
         "mov dword ptr [eax+0x28], edx", "5:", "ret 32"])])).this().game());
     t.game("city_unit_experience", g(1, rl(&["ret 4"])).this().game());
     t.game("city_raze", g(2, rl(&["ret 8"])).this().game());
+    // The city screen after its city drafted, which the draft calls where the screen is shown.
+    t.game("city_form_after_draft", g(0, rl(&["ret"])).this().game());
     // Its flag of a king lost in regicide is read as a byte (the despawn
     // sets al alone).
     t.game("player_check_elimination", g(3, rl(&["ret 12"])).this().game().bytes(&[2]));

@@ -198,7 +198,7 @@ struct CityLayout {
 	uint8_t unknown_60[8];             // 0x060
 	uint8_t unknown_68;                // 0x068, 0 in a new city
 	uint8_t unknown_69[3];             // 0x069
-	int32_t unknown_6c;                // 0x06c, 0 in a new city [community: C3X's DraftCount]
+	int32_t draft_count;               // 0x06c, counted up by city_draft, which city_can_draft holds below the government's draft_limit
 	int32_t draft_unhappy_turns;       // 0x070, 0 in a new city: the happiness counts a face per draft_turn_penalty
 	int32_t variants[6];               // 0x074, distinct rand() % 8 in a new city [guess: art]
 	int32_t variants_too[4];           // 0x08c, the first four of `variants`
@@ -261,7 +261,7 @@ static_assert(offsetof(CityLayout, unknown_5c) == 0x05c);
 static_assert(offsetof(CityLayout, unknown_60) == 0x060);
 static_assert(offsetof(CityLayout, unknown_68) == 0x068);
 static_assert(offsetof(CityLayout, unknown_69) == 0x069);
-static_assert(offsetof(CityLayout, unknown_6c) == 0x06c);
+static_assert(offsetof(CityLayout, draft_count) == 0x06c);
 static_assert(offsetof(CityLayout, draft_unhappy_turns) == 0x070);
 static_assert(offsetof(CityLayout, variants) == 0x074);
 static_assert(offsetof(CityLayout, variants_too) == 0x08c);
@@ -307,7 +307,7 @@ struct City : View<City, CityLayout> {
 	using View::View;
 	CIV3_FIELDS(io, item_vtable, id, x, y, owner, unknown_29, upkeep, status, governor, build_never, build_often,
 	            food, shields, pollution, order, old_founding_year, flip_grace, unknown_5c, unknown_60, unknown_68,
-	            unknown_69, unknown_6c, draft_unhappy_turns, variants, variants_too, resources, unknown_a0, unknown_a1,
+	            unknown_69, draft_count, draft_unhappy_turns, variants, variants_too, resources, unknown_a0, unknown_a1,
 	            animation_id, buildings, unhappiness, unknown_d5, unknown_d8, citizens, unknown_f4, population, culture_income,
 	            culture, propaganda_unhappy, rush_unhappy_turns, tile_yields, queue_row, rally_x, rally_y, name,
 	            queue_count, queue, yields, improvements, improvements_too, founded, teleports, record_version,
@@ -340,7 +340,7 @@ struct City : View<City, CityLayout> {
 		sell_replaced = 0x14,              // (): sells the improvements that a better one replaces
 		ai_manage = 0x18,                  // (): the AI's defence, drafts, rushes and upgrades
 		best_attacker = 0x1c,              // () -> the cheapest of the best attackers (strategy 0) it can build, or -1
-		best_defender = 0x20,              // (aircraft, offence) -> the cheapest of the best defenders, or -1
+		best_defender = 0x20,              // (draftable, offence) -> the cheapest of the best defenders, or -1
 		best_warship = 0x24,               // () -> the cheapest of the best of strategy 8, or -1
 		ai_keeps = 0x28,                   // (unit type) -> bool, whether a defender of the type stays in it [guess]
 		method_2c = 0x2c,                  // ()
@@ -631,6 +631,18 @@ int32_t unit_experience(rc::Cpu& c, City city, gaddr<biq::UnitType> type);
 void quell_resistance(rc::Cpu& c, City city);
 void produce_units(rc::Cpu& c, City city);
 
+// Drafting and hurrying (civ3/game/city_hurry.cpp). Whether the city can
+// draft (`citizen` of the owner's race, or none), and the draft: true if it
+// made a unit.
+bool can_draft(rc::Cpu& c, City city, Citizen citizen);
+bool draft(rc::Cpu& c, City city);
+// The citizens that rushing its order takes, the AI's price by `reason`.
+int32_t hurry_citizens(rc::Cpu& c, City city, int32_t reason);
+// Whether it can rush its order, the screen's player told why not or asked
+// to pay; and the rush where it can.
+bool can_hurry(rc::Cpu& c, City city, int32_t reason);
+void hurry(rc::Cpu& c, City city, int32_t reason);
+
 // Its founding (civ3/game/city_founding.cpp). A new city's set-up, at its id
 // and place, of its owner: its name (`name`, or for none or an empty one the
 // owner's next), its fields, its governor and grace from the culture flip,
@@ -825,6 +837,11 @@ CIV3_NATIVE(thiscall, civ3::cities::count_on_continent, city_count_on_continent)
 CIV3_NATIVE(thiscall, civ3::cities::unit_experience, city_unit_experience);
 CIV3_NATIVE(thiscall, civ3::cities::quell_resistance, city_quell_resistance);
 CIV3_NATIVE(thiscall, civ3::cities::produce_units, city_produce_units);
+CIV3_NATIVE(thiscall, civ3::cities::can_draft, city_can_draft);
+CIV3_NATIVE(thiscall, civ3::cities::draft, city_draft);
+CIV3_NATIVE(thiscall, civ3::cities::hurry_citizens, city_hurry_citizens);
+CIV3_NATIVE(thiscall, civ3::cities::can_hurry, city_can_hurry);
+CIV3_NATIVE(thiscall, civ3::cities::hurry, city_hurry);
 CIV3_NATIVE(thiscall, civ3::cities::set_up, city_set_up);
 CIV3_NATIVE(thiscall, civ3::cities::set_flip_grace, city_set_flip_grace);
 CIV3_NATIVE(thiscall, civ3::cities::set_default_governor, city_set_default_governor);

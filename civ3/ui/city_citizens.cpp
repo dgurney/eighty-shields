@@ -31,8 +31,8 @@ CIV3_HAND_WRITTEN(city_reset_specialists);
 CIV3_HAND_WRITTEN(city_recompute_food_and_yields);
 CIV3_HAND_WRITTEN(city_update_food_consumption);
 CIV3_HAND_WRITTEN(city_resisting_citizens);
-CIV3_RECOMPILED(city_can_draft);
-CIV3_RECOMPILED(city_draft);
+CIV3_HAND_WRITTEN(city_can_draft);
+CIV3_HAND_WRITTEN(city_draft);
 CIV3_RECOMPILED(mp_send_specialist_type);
 CIV3_RECOMPILED(mp_send_city_citizens);
 

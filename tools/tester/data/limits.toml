@@ -4280,7 +4280,7 @@ why = "a CTZN record's index, which the AI takes from best_specialist (0x0043031
 ["city_start_working_tile:s0"]
 lo = 0
 hi = 20
-why = "a tile of the city's 21: the AI's from its walk below 21 (0x004357d0 to 0x004357e8, and 0x00435a91), the city screen's toggle its own argument (city_toggle_tile, 0x004bbc52) and the network's the tile a peer's toggle sent (0x004784be), which nothing checks"
+why = "a tile of the city's 21: the AI's from its walk below 21 (0x004357d0 to 0x004357e8, and 0x00435a91), the city screen's toggle its own argument (city_toggle_tile, 0x004bbc52) and the network's (0x004784be) the tile byte of one of the city's citizens ([ebp+0x21], read at 0x00478493 to 0x00478498), which only city_start_working_tile sets, from 0 to 20"
 
 ["city_count_improvements_with_flag:s0"]
 lo = -2147483648

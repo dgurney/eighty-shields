@@ -21,9 +21,9 @@
 
 CIV3_HAND_WRITTEN(city_largest_adjacent_sea);
 CIV3_HAND_WRITTEN(city_has_unprotected_improvement);
-CIV3_RECOMPILED(city_can_draft);
-CIV3_RECOMPILED(city_draft);
-CIV3_RECOMPILED(city_hurry);
+CIV3_HAND_WRITTEN(city_can_draft);
+CIV3_HAND_WRITTEN(city_draft);
+CIV3_HAND_WRITTEN(city_hurry);
 CIV3_HAND_WRITTEN(city_order_turns);
 CIV3_HAND_WRITTEN(city_shields_toward_order);
 CIV3_HAND_WRITTEN(city_citizens_in_state);

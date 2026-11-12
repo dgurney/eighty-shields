@@ -46,7 +46,7 @@ struct GovernmentLayout {
 	int32_t diplomat_level;            // 0x194
 	int32_t spy_level;                 // 0x198
 	gaddr<GovernmentRelation> relations; // 0x19c, relation_count of them, or null
-	int32_t hurrying;                  // 0x1a0
+	int32_t hurrying;                  // 0x1a0, Government::Hurrying
 	int32_t assimilation;              // 0x1a4
 	int32_t draft_limit;               // 0x1a8
 	int32_t military_police_limit;     // 0x1ac
@@ -102,6 +102,9 @@ static_assert(sizeof(GovernmentLayout) == 0x1e8);
 struct Government : View<Government, GovernmentLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("GOVT");
+	// How a city rushes its order (city_can_hurry): not at all, with its
+	// citizens, or with gold.
+	enum Hurrying : int32_t { no_hurrying = 0, forced_labor = 1, paid = 2 };
 	CIV3_FIELDS(vtable, relations_borrowed, unread, is_default, is_transition, requires_maintenance, unknown_18,
 	            tile_penalty, trade_bonus, xenophobic, force_resettlement, name, civilopedia, ruler_titles,
 	            corruption, immune_to, diplomat_level, spy_level, relations, hurrying, assimilation, draft_limit,

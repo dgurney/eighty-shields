@@ -153,6 +153,7 @@ struct UnitType : View<UnitType, UnitTypeLayout> {
 	// Abilities, by the index has_ability takes.
 	static constexpr uint32_t radar = 5;
 	static constexpr uint32_t invisible = 7;
+	static constexpr uint32_t draftable = 9;
 	static constexpr uint32_t immobile = 10;
 	static constexpr uint32_t starts_golden_age = 0x0f;
 	static constexpr uint32_t army = 0x12;
