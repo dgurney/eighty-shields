@@ -15,9 +15,9 @@
 
 CIV3_RECOMPILED(building_text_kind);
 CIV3_RECOMPILED(city_can_build_improvement);
-CIV3_RECOMPILED(city_next_in_queue);
-CIV3_RECOMPILED(city_queue_add);
-CIV3_RECOMPILED(city_queue_set);
+CIV3_HAND_WRITTEN(city_next_in_queue);
+CIV3_HAND_WRITTEN(city_queue_add);
+CIV3_HAND_WRITTEN(city_queue_set);
 CIV3_RECOMPILED(city_set_production);
 CIV3_RECOMPILED(city_turns_to_build);
 CIV3_HAND_WRITTEN(city_zoom_to);

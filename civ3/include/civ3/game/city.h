@@ -396,6 +396,8 @@ inline City find_city(const IdList& cities, int32_t id) { return {cities.mem, ci
 namespace bitmap {
 
 bool contains(rc::Cpu& c, Bitmap bits, int32_t i);
+// Its counts for `count` bits, and with `clear` its bits cleared.
+void init(rc::Cpu& c, Bitmap bits, int32_t count, bool clear);
 void set(rc::Cpu& c, Bitmap bits, int32_t i, bool on);
 
 } // namespace bitmap
@@ -539,6 +541,14 @@ int32_t shields_toward_order(rc::Cpu& c, City city);
 int32_t order_cost(rc::Cpu& c, City city);
 int32_t order_turns(rc::Cpu& c, City city, gaddr<CityOrder> order, bool use_stored);
 void zoom_to(rc::Cpu& c, City city, int32_t opener);
+// Its production queue: an entry set (op 1, the count grown where it is at
+// or past it) or removed (op 0); the first entry it can build made its
+// order, those before it dropped; and an entry added at an index (-1 its
+// end), whether it was.
+enum QueueOp : int32_t { queue_remove = 0, queue_put = 1 };
+void queue_set(rc::Cpu& c, City city, int32_t type, int32_t id, int32_t index, int32_t op);
+bool next_in_queue(rc::Cpu& c, City city);
+bool queue_add(rc::Cpu& c, City city, int32_t type, int32_t id, int32_t index, bool insert);
 
 // Its citizens (civ3/game/citizens.cpp): those that resist, of a race
 // or of any (-1); all of them; those of a race; its specialists of a CTZN
@@ -675,6 +685,7 @@ void set_resisting(rc::Cpu& c, Citizen z, bool resisting);
 
 CIV3_NATIVE(thiscall, civ3::bitmap::contains, bitmap_contains);
 CIV3_NATIVE(thiscall, civ3::bitmap::set, bitmap_set);
+CIV3_NATIVE(thiscall, civ3::bitmap::init, bitmap_init);
 CIV3_NATIVE(thiscall, civ3::cities::has_improvement, city_has_improvement);
 CIV3_NATIVE(thiscall, civ3::cities::size_level, city_size_level);
 CIV3_NATIVE(thiscall, civ3::cities::improvement_obsolete, city_improvement_obsolete);
@@ -718,6 +729,9 @@ CIV3_NATIVE(thiscall, civ3::cities::shields_toward_order, city_shields_toward_or
 CIV3_NATIVE(thiscall, civ3::cities::order_cost, city_order_cost);
 CIV3_NATIVE(thiscall, civ3::cities::order_turns, city_order_turns);
 CIV3_NATIVE(thiscall, civ3::cities::zoom_to, city_zoom_to);
+CIV3_NATIVE(thiscall, civ3::cities::queue_set, city_queue_set);
+CIV3_NATIVE(thiscall, civ3::cities::next_in_queue, city_next_in_queue);
+CIV3_NATIVE(thiscall, civ3::cities::queue_add, city_queue_add);
 CIV3_NATIVE(thiscall, civ3::cities::resisting_citizens, city_resisting_citizens);
 CIV3_NATIVE(thiscall, civ3::cities::citizen_count, city_citizen_count);
 CIV3_NATIVE(thiscall, civ3::cities::count_citizens_of_race, city_count_citizens_of_race);

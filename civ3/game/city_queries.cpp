@@ -24,6 +24,7 @@
 #include "civ3/override.h"
 
 #include <climits>
+#include <cstring>
 #include <utility>
 
 CIV3_HAND_WRITTEN(player_imports_resource);
@@ -234,6 +235,12 @@ void set(rc::Cpu&, Bitmap bits, int32_t i, bool on) {
 	const uint32_t at = u32(i >> 3);
 	const auto mask = static_cast<uint8_t>(1u << (i & 7));
 	bits.bits()[at] = static_cast<uint8_t>(on ? bits.bits()[at] | mask : bits.bits()[at] & ~mask);
+}
+
+void init(rc::Cpu& c, Bitmap bits, int32_t count, bool clear) {
+	bits.bit_count() = count;
+	bits.byte_count() = static_cast<int32_t>(u32(count) + 7) / 8;
+	if (clear) std::memset(c.mem + bits.bits().addr, 0, sizeof(Bitmap::Layout::bits));
 }
 
 } // namespace civ3::bitmap
@@ -721,6 +728,7 @@ int32_t building_defence_bonus_at(rc::Cpu& c, int32_t x, int32_t y, int32_t play
 
 CIV3_ADAPTER(bitmap_contains, civ3::bitmap::contains);
 CIV3_ADAPTER(bitmap_set, civ3::bitmap::set);
+CIV3_ADAPTER(bitmap_init, civ3::bitmap::init);
 CIV3_ADAPTER(city_has_improvement, civ3::cities::has_improvement);
 CIV3_ADAPTER(city_improvement_obsolete, civ3::cities::improvement_obsolete);
 CIV3_ADAPTER(city_has_resource, civ3::cities::has_resource);

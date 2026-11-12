@@ -45,7 +45,7 @@ CIV3_HAND_WRITTEN(font_get);
 CIV3_HAND_WRITTEN(surface_set_style0);
 CIV3_HAND_WRITTEN(surface_draw_text_centered_in);
 CIV3_HAND_WRITTEN(play_sound_effect);
-CIV3_RECOMPILED(city_queue_set);
+CIV3_HAND_WRITTEN(city_queue_set);
 CIV3_RECOMPILED(mp_send_queue_set);
 CIV3_RECOMPILED(mp_send_production);
 CIV3_RECOMPILED(city_citizen_set_tip);

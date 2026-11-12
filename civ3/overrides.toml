@@ -8287,20 +8287,12 @@ level = "readable"
 address = 0x004bcca0
 recompiled = true
 
-[bitmap_init]
-address = 0x005df860
-recompiled = true
-
 [date_construct]
 address = 0x005df250
 args = ["ecx=date"]
 globals = { game_setup_time_unit = "only-of:0,1,2", str_date = "image" }
 level = "native"
 
-
-[year_to_turn]
-address = 0x005df710
-recompiled = true
 
 [city_ctpg_init]
 address = 0x004ac400
@@ -8315,6 +8307,12 @@ recompiled = true
 address = 0x005df8d0
 args = ["ecx=city-bitmap", "city-bit"]
 returns = "al"
+level = "native"
+
+[bitmap_init]
+address = 0x005df860
+args = ["ecx=city-bitmap", "one-of:0,1,7,8,9,0x40,0xff,0x100", "bool"]
+returns = "none"
 level = "native"
 
 [bitmap_set]
@@ -8716,6 +8714,45 @@ globals = { map = "map-world" }
 returns = "none"
 level = "native"
 
+# Its production queue: an entry set or removed, the next entry it can
+# build made its order, and an entry added (C3X's names where it has them).
+[city_queue_set]
+address = 0x004affe0
+args = ["ecx=turn-city", "only-of:1,2", "turn-order-id", "only-of:0,1,2,3,4,5,6,7,8", "only-of:0,1"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[city_next_in_queue]
+address = 0x004b0090
+args = ["ecx=turn-city"]
+globals = { map = "map-world", screen_player = "only-of:1", multiplayer_state = "enum:7", city_form_open = "only-of:0,1" }
+returns = "al"
+level = "native"
+
+[city_queue_add]
+address = 0x004b3130
+args = ["ecx=turn-city", "only-of:1,2", "turn-order-id", "only-of:0xffffffff,0,1,4,8,9", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+# The units its cities build by AI strategy, more or fewer, of a player of
+# such a world (civ3/game/city_orders.cpp).
+[player_add_unit_strategies]
+address = 0x0055a0e0
+args = ["ecx=turn-player", "turn-order-id", "only-of:1"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[player_remove_unit_strategies]
+address = 0x0055a080
+args = ["ecx=turn-player", "turn-order-id", "only-of:1"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
 # A city's citizens (civ3/game/citizens.cpp; C3X's names where it
 # has them), of such a city: whether one is a specialist, and the counts
 # of those that resist, of all, of a race, of a CTZN record's
@@ -8838,15 +8875,6 @@ recompiled = true
 address = 0x004b0540
 recompiled = true
 
-# a player's counts of a unit type's AI strategies, less or more.
-[player_remove_unit_strategies]
-address = 0x0055a080
-recompiled = true
-
-[player_add_unit_strategies]
-address = 0x0055a0e0
-recompiled = true
-
 # the main screen told of a wonder begun [guess].
 [main_screen_wonder_started]
 address = 0x004dd420
@@ -8871,11 +8899,6 @@ recompiled = true
 # a network game's message of a unit [guess].
 [mp_send_unit]
 address = 0x004708b0
-recompiled = true
-
-# its next order from the queue, or false.
-[city_next_in_queue]
-address = 0x004b0090
 recompiled = true
 
 # [what: not known], before an order's message.
@@ -9084,14 +9107,6 @@ recompiled = true
 address = 0x0047b490
 recompiled = true
 
-[city_queue_set]
-address = 0x004affe0
-recompiled = true
-
-[city_queue_add]
-address = 0x004b3130
-recompiled = true
-
 # a player's new capital.
 [player_set_capital]
 address = 0x0055cb20
@@ -9105,15 +9120,6 @@ level = "native"
 address = 0x004c1f20
 args = ["ecx=date", "turn"]
 level = "readable"
-
-# the game's wonder's city, and whether it is built.
-[game_set_wonder_city]
-address = 0x00539010
-recompiled = true
-
-[game_set_wonder_built]
-address = 0x00538ff0
-recompiled = true
 
 # an event of the replay.
 # The replay log (civ3/game/replay.cpp, #230): its constructor and
@@ -12312,6 +12318,26 @@ level = "native"
 address = 0x00539030
 args = ["ecx=game", "only-of:0,1,2,3,7,8,14,15"]
 keeps.registers = ["edx[16:31]"]
+level = "native"
+
+# Its setters: the city of a wonder and whether it is built.
+[game_set_wonder_city]
+address = 0x00539010
+args = ["ecx=game", "only-of:0,1,2,3,7,8,14,15", "one-of:0xffffffff,0,1,5"]
+returns = "none"
+level = "native"
+
+[game_set_wonder_built]
+address = 0x00538ff0
+args = ["ecx=game", "only-of:0,1,2,3,7,8,14,15", "bool"]
+returns = "none"
+level = "native"
+
+# The turn of a year (cdecl), of the scenario's time scale.
+[year_to_turn]
+address = 0x005df710
+args = ["one-of:0xfffff060,0xfffff448,0,1,1000,1999,2050"]
+globals = { game_setup_time_unit = "only-of:0,0,0,1", game_setup_start_year = "one-of:0xfffff060,0xfffff448,0", "game_setup_turns_per_timescale_part" = "table:7:only-of:0,1,10,50,100", "game_setup_time_units" = "table:7:only-of:1,2,5,10,20,25,50" }
 level = "native"
 
 [id_list_reset]

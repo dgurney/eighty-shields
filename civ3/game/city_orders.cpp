@@ -2,6 +2,7 @@
 // the shields toward it and the turns it takes, and the city screen opened
 // on the city.
 
+#include "civ3/game/biq/unit_type.h"
 #include "civ3/game/city.h"
 #include "civ3/game/player.h"
 #include "civ3/override.h"
@@ -17,6 +18,11 @@ using rc::Cpu;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t at_least_0(int32_t v) { return v < 0 ? 0 : v; }
+int32_t queue_room(int32_t v) { return v < 0 ? 0 : v > City::queue_capacity ? City::queue_capacity : v; }
+void copy_entry(const City& city, int32_t to, int32_t from) {
+	city.queue()[u32(to)].type() = city.queue()[u32(from)].type();
+	city.queue()[u32(to)].id() = city.queue()[u32(from)].id();
+}
 
 } // namespace
 
@@ -59,11 +65,92 @@ void zoom_to(rc::Cpu& c, City city, int32_t opener) {
 	direct<ui::city_form_show>(c, CityForm(c, globals::city_form), city.addr, opener);
 }
 
+// Removing an entry other than the one at the count shortens the queue and
+// moves the later ones up; removing the one at the count does nothing.
+void queue_set(rc::Cpu&, City city, int32_t type, int32_t id, int32_t index, int32_t op) {
+	if (op == queue_remove) {
+		if (city.queue_count() == index) return;
+		city.queue_count() = queue_room(city.queue_count() - 1);
+		for (int32_t i = index; i < city.queue_count(); ++i) copy_entry(city, i, i + 1);
+	} else if (op == queue_put) {
+		city.queue()[u32(index)].type() = type;
+		city.queue()[u32(index)].id() = id;
+		if (index >= city.queue_count()) city.queue_count() = queue_room(city.queue_count() + 1);
+	}
+}
+
+bool next_in_queue(rc::Cpu& c, City city) {
+	if (city.queue_count() == 0) return false;
+	bool found = false;
+	int32_t type = 0, id = 0;
+	do {
+		type = city.queue()[0].type();
+		id = city.queue()[0].id();
+		city.queue_count() = queue_room(city.queue_count() - 1);
+		for (int32_t i = 0; i < city.queue_count(); ++i) copy_entry(city, i, i + 1);
+		if (type == City::improvement) found = direct<can_build_improvement>(c, city, id, 1u);
+		else if (type == City::unit) found = direct<can_build_unit>(c, city, id, true, 1, 0u);
+	} while (city.queue_count() != 0 && !found);
+	if (found) direct<set_production>(c, city, type, id, 1u);
+	return found;
+}
+
+// An entry at the queue's end where `index` is -1; one before the end, or
+// past the queue's room (put last), only with `insert`, which moves the
+// entries from it on down, the last falling off a full queue.
+bool queue_add(rc::Cpu&, City city, int32_t type, int32_t id, int32_t index, bool insert) {
+	if (index == -1) index = city.queue_count();
+	if (index >= City::queue_capacity) {
+		if (!insert) return false;
+		index = City::queue_capacity - 1;
+	} else if (index < city.queue_count()) {
+		if (!insert) return false;
+		const int32_t last = city.queue_count() >= City::queue_capacity ? City::queue_capacity - 1 : city.queue_count().get();
+		for (int32_t k = last; k > index; --k) copy_entry(city, k, k - 1);
+	}
+	city.queue_count() = queue_room(static_cast<int32_t>(u32(city.queue_count()) + 1));
+	city.queue()[u32(index)].type() = type;
+	city.queue()[u32(index)].id() = id;
+	return true;
+}
+
 } // namespace civ3::cities
 
+namespace civ3::players {
+
+namespace {
+
+constexpr uint32_t strategies = 20;
+
+bool of_strategy(const rc::Cpu& c, int32_t type, uint32_t s) {
+	return (Ptr<biq::UnitType>(c.mem, globals::scenario_unit_types)[u32(type)].ai_strategies() & 1u << s) != 0;
+}
+
+} // namespace
+
+void add_unit_strategies(rc::Cpu& c, Player p, int32_t type, int32_t count) {
+	for (uint32_t s = 0; s < strategies; ++s)
+		if (of_strategy(c, type, s)) p.unknown_148()[s] = static_cast<int16_t>(p.unknown_148()[s] + count);
+}
+
+void remove_unit_strategies(rc::Cpu& c, Player p, int32_t type, int32_t count) {
+	for (uint32_t s = 0; s < strategies; ++s) {
+		if (!of_strategy(c, type, s)) continue;
+		const int32_t left = static_cast<int32_t>(u32(int32_t{p.unknown_148()[s]}) - u32(count));
+		p.unknown_148()[s] = static_cast<int16_t>(at_least_0(left));
+	}
+}
+
+} // namespace civ3::players
+
+CIV3_ADAPTER(player_add_unit_strategies, civ3::players::add_unit_strategies);
+CIV3_ADAPTER(player_remove_unit_strategies, civ3::players::remove_unit_strategies);
 CIV3_ADAPTER(city_get_order, civ3::cities::get_order);
 CIV3_ADAPTER(city_order_extra_shields, civ3::cities::order_extra_shields);
 CIV3_ADAPTER(city_shields_toward_order, civ3::cities::shields_toward_order);
 CIV3_ADAPTER(city_order_cost, civ3::cities::order_cost);
 CIV3_ADAPTER(city_order_turns, civ3::cities::order_turns);
 CIV3_ADAPTER(city_zoom_to, civ3::cities::zoom_to);
+CIV3_ADAPTER(city_queue_set, civ3::cities::queue_set);
+CIV3_ADAPTER(city_next_in_queue, civ3::cities::next_in_queue);
+CIV3_ADAPTER(city_queue_add, civ3::cities::queue_add);

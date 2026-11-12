@@ -189,7 +189,7 @@ struct PlayerLayout {
 	int32_t research_turns;            // 0x0100 [guess]
 	int32_t future_techs;              // 0x0104, the future techs learned, a part of the score (score::turn_score)
 	int16_t units_by_strategy[32];     // 0x0108, units by AI strategy; saves before minor 1 have 18
-	int16_t unknown_148[32];           // 0x0148, the same; saves before minor 1 have 18
+	int16_t unknown_148[32];           // 0x0148, the units its cities build, by strategy [likely]; saves before minor 1 have 18
 	int16_t unknown_188;               // 0x0188, a word (0x0056995a's inc), which the army command reads [guess: armies]
 	uint8_t pad_18a[2];
 	int32_t unit_count;                // 0x018c
@@ -942,6 +942,12 @@ uint32_t civ_color(rc::Cpu& c, Player p);
 uint32_t color(rc::Cpu& c, Player p);
 uint32_t text_color(rc::Cpu& c, Player p);
 
+// The units its cities build by AI strategy (unknown_148), of the first 20
+// strategies: those of a unit type added `count` to or taken from, at least
+// 0 (civ3/game/city_orders.cpp).
+void add_unit_strategies(rc::Cpu& c, Player p, int32_t type, int32_t count);
+void remove_unit_strategies(rc::Cpu& c, Player p, int32_t type, int32_t count);
+
 } // namespace players
 
 // A TripleList's methods (civ3/game/diplomacy_deals.cpp): constructed
@@ -998,6 +1004,8 @@ bool look_up(rc::Cpu& c, PlayerHash h, int32_t key, gaddr<int32_t> value);
 
 CIV3_NATIVE(thiscall, civ3::culture::building_points, culture_building_points);
 CIV3_NATIVE(thiscall, civ3::hash_table::look_up, hash_table_look_up);
+CIV3_NATIVE(thiscall, civ3::players::add_unit_strategies, player_add_unit_strategies);
+CIV3_NATIVE(thiscall, civ3::players::remove_unit_strategies, player_remove_unit_strategies);
 CIV3_NATIVE(thiscall, civ3::players::has_tech, player_has_tech);
 CIV3_NATIVE(thiscall, civ3::players::count_aggression, player_count_aggression);
 CIV3_NATIVE(thiscall, civ3::players::unit_type_lost, player_unit_type_lost);

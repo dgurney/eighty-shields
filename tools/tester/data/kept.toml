@@ -250,6 +250,7 @@ biq_worker_job_write = { frame = [], registers = [] }
 biq_world_size_read = { frame = [], registers = [] }
 biq_world_size_write = { frame = [], registers = [] }
 bitmap_contains = { frame = [], registers = [] }
+bitmap_init = { frame = [], registers = [] }
 bitmap_set = { frame = [], registers = [] }
 building_defence_bonus_at = { frame = [], registers = [] }
 building_owner_at = { frame = [], registers = [] }
@@ -508,6 +509,7 @@ city_naval_bombard_building = { frame = [], registers = [] }
 city_naval_bombard_defence = { frame = [], registers = [] }
 city_naval_power = { frame = [], registers = [] }
 city_net_commerce = { frame = [], registers = [] }
+city_next_in_queue = { frame = [], registers = [] }
 city_not_capped_or_starving = { frame = [], registers = [] }
 city_on_sea = { frame = [], registers = [] }
 city_order_cost = { frame = [], registers = [] }
@@ -527,6 +529,8 @@ city_production_button_draw = { frame = [], registers = [] }
 city_production_button_part_delete = { frame = [], registers = [] }
 city_production_button_right_click = { frame = [], registers = [] }
 city_production_menu = { frame = [], registers = [] }
+city_queue_add = { frame = [], registers = [] }
+city_queue_set = { frame = [], registers = [] }
 city_rate_commerce = { frame = [], registers = [] }
 city_raze = { frame = [], registers = [] }
 city_reaches_capital = { frame = [], registers = [] }
@@ -1269,6 +1273,8 @@ game_read = { frame = [], registers = [] }
 game_record_size = { frame = [], registers = [] }
 game_reset = { frame = [], registers = [] }
 game_set_up = { frame = [], registers = [] }
+game_set_wonder_built = { frame = [], registers = [] }
+game_set_wonder_city = { frame = [], registers = [] }
 game_setup_has_alliances = { frame = [], registers = [] }
 game_start = { frame = [], registers = [] }
 game_start_players = { frame = [], registers = [] }
@@ -1761,6 +1767,7 @@ player_accepts_un_election = { frame = [], registers = [] }
 player_add_airbase = { frame = [], registers = [] }
 player_add_outpost = { frame = [], registers = [] }
 player_add_radar_tower = { frame = [], registers = [] }
+player_add_unit_strategies = { frame = [], registers = [] }
 player_advance_era = { frame = [], registers = [] }
 player_advance_research = { frame = [], registers = [] }
 player_after_new_tech = { frame = [], registers = [] }
@@ -1953,6 +1960,7 @@ player_record_export = { frame = [], registers = [] }
 player_record_size = { frame = [], registers = [] }
 player_relation_score = { frame = [], registers = [] }
 player_remove_deal_node = { frame = [], registers = [] }
+player_remove_unit_strategies = { frame = [], registers = [] }
 player_research_cost = { frame = [], registers = [] }
 player_research_turns = { frame = [], registers = [] }
 player_reveal_map = { frame = [], registers = [] }
@@ -3436,5 +3444,6 @@ world_setup_run = { frame = [], registers = [] }
 write_char = { frame = [], registers = [] }
 write_multi_char = { frame = [], registers = [] }
 write_string = { frame = [], registers = [] }
+year_to_turn = { frame = [], registers = [] }
 
 [recompiled]

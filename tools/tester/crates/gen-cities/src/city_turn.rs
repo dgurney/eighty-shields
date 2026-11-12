@@ -155,6 +155,10 @@ pub const CITY_ORDER_TYPE: i64 = 0x50;
 pub const CITY_RALLY_X: i64 = 0x1D8;
 pub const CITY_RALLY_Y: i64 = 0x1DC;
 pub const CITY_EXTRA_SHIELDS: i64 = 0x3B8;
+// A player's units in production by AI strategy (player.h's unknown_148).
+pub const PLAYER_IN_PRODUCTION: i64 = 0x148;
+// A PRTO record's AI strategies (biq/unit_type.h).
+pub const TYPE_AI_STRATEGIES: i64 = 0x8C;
 pub const CITY_UPKEEP: i64 = 0x2C;
 pub const CITY_TILE_YIELDS: i64 = 0x1C8;
 pub const CITY_UNHAPPINESS: i64 = 0xCC;
@@ -589,6 +593,21 @@ pub fn city_turn(cx: &mut Cx, a: i64, capital_edge: bool, most: i64, n: i64, typ
     ] {
         cx.st.write32(a + off, v);
     }
+    // Its production queue, empty in most games: orders of the world's up to the count, and past it the
+    // orders that it held before, or none.
+    let queued = cx.rng.choice(&[0, 0, 0, 1, 2, 5, 8, 9]);
+    let mut queue = Vec::with_capacity(9 * 8);
+    for i in 0..9 {
+        let kind = if i >= queued && cx.rng.random() < 0.5 { 0 } else if n == 0 { 2 } else { cx.rng.randrange(1, 3) };
+        let id = match kind {
+            0 => 0,
+            1 => cx.rng.randrange_to(n),
+            _ => cx.rng.randrange_to(types.max(1)),
+        };
+        queue.extend_from_slice(&le_words([id, kind]));
+    }
+    cx.st.write32(a + CITY_QUEUE_COUNT, queued);
+    cx.st.write(a + CITY_QUEUE, &queue);
     if propaganda != 0 {
         ranges::reached(cx.st, Where::Address(a + CITY_PROPAGANDA_UNHAPPY), "a propaganda mission's unhappy faces (civ3/game/espionage_outcomes.cpp)", 4);
     }
@@ -1905,7 +1924,18 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
         }
         "turn-player" => {
             make_world(cx, edge, true)?;
-            int(cx.places["players"] + cq::PLAYER_SIZE * query(cx.ctx).owner)
+            let q = query(cx.ctx).clone();
+            if cx.ctx.function.ends_with("_unit_strategies") {
+                // The PRTO records' AI strategies, a few of the 20 that the counts keep each, and the owner's
+                // units in production by strategy (player.h's unknown_148), few.
+                for t in 0..q.types {
+                    let bits = cx.rng.getrandbits(20) & cx.rng.getrandbits(20);
+                    cx.st.write32(q.types_at + cq::TYPE_SIZE * t + TYPE_AI_STRATEGIES, bits);
+                }
+                let counts = choice_bytes(cx.rng, 2, &[0, 0, 0, 1, 2, 5], 32);
+                cx.st.write(cx.places["players"] + cq::PLAYER_SIZE * q.owner + PLAYER_IN_PRODUCTION, &counts);
+            }
+            int(cx.places["players"] + cq::PLAYER_SIZE * q.owner)
         }
         "turn-culture" => {
             // The owner's culture, as the city's culture asks it of its city (city_culture.cpp), at its named

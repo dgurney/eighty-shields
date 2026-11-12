@@ -122,7 +122,7 @@ struct GameLayout {
 	gaddr<int32_t> per_continent;      // 0x4f0, continent_count of them
 	gaddr<int32_t> per_tech_1;         // 0x4f4, one per TECH record: a bit per player that knows the tech
 	gaddr<int32_t> per_building_1;     // 0x4f8, one per BLDG record: the id of the city that has the wonder
-	gaddr<uint8_t> per_building_2;     // 0x4fc, one per BLDG record
+	gaddr<uint8_t> per_building_2;     // 0x4fc, one per BLDG record: whether the wonder is built [likely]
 	gaddr<int32_t> per_building_3;     // 0x500, one per BLDG record
 	gaddr<int32_t> per_building_4;     // 0x504, one per BLDG record
 	gaddr<int32_t> per_unit_type_1;    // 0x508, one per PRTO record
@@ -377,6 +377,14 @@ namespace game {
 // The id of the city that has a wonder, by its BLDG record's index; the
 // callers look it up in the city list.
 int32_t wonder_city(rc::Cpu& c, Game g, int32_t building);
+// The turn of a year, of a game of years: -1 for one before the start or a
+// game of months or weeks; within a part of the time scale its years over
+// that part's per turn, without the turns of the parts before, as the
+// original has it (cdecl).
+int32_t year_to_turn(rc::Cpu& c, int32_t year);
+// Their setters: the city's id, and the byte of whether it is built.
+void set_wonder_city(rc::Cpu& c, Game g, int32_t building, int32_t city);
+void set_wonder_built(rc::Cpu& c, Game g, int32_t building, uint8_t built);
 
 // The GAME record (civ3/game/game_record.cpp): the game's DataIO slots
 // (vtable 0x0066cb04), its write, read and size, which return the record's
@@ -440,6 +448,9 @@ void game_loop(rc::Cpu& c, int32_t mode);
 } // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::game::wonder_city, game_wonder_city);
+CIV3_NATIVE(thiscall, civ3::game::set_wonder_city, game_set_wonder_city);
+CIV3_NATIVE(cdecl, civ3::game::year_to_turn, year_to_turn);
+CIV3_NATIVE(thiscall, civ3::game::set_wonder_built, game_set_wonder_built);
 CIV3_NATIVE(thiscall, civ3::game::write, game_write);
 CIV3_NATIVE(thiscall, civ3::game::read, game_read);
 CIV3_NATIVE(thiscall, civ3::game::record_size, game_record_size);
