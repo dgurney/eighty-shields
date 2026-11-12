@@ -74,11 +74,11 @@
 use crate::map_generation::{dwords, place, place_big, place_bytes, vtable, CONTINENT_IS_LAND, CONTINENT_SIZE, CONTINENT_TILES, MAP_BYTES, MAP_CONTINENTS, MAP_COUNT, MAP_HEIGHT, MAP_HIGH, MAP_LOW, MAP_SLOTS, MAP_TILES, MAP_TILE_COUNT, MAP_WIDTH, VTABLE};
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{GenError, M32};
-use civ3_gen::state::Sparse;
+use civ3_gen::state::{Sparse, Where};
 use civ3_gen_core::registry::{CopyRule, KindDecl, Loop, Module};
 use civ3_gen_world::cx::Cx;
 use civ3_gen_world::objects::map_side;
-use civ3_gen_checks::real_biq;
+use civ3_gen_checks::{ranges, real_biq};
 use civ3_gen_world::world::{Field, PLAYER, TILE, TILE_SLOTS};
 
 // The map's own vtable: its guests and the copies of the game's functions (overrides.toml's
@@ -477,12 +477,20 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
         }
         "trade-net-whole" => {
             // The trade network whole (TradeNetLayout, 0x100038 bytes), which its set-up writes
-            // through to its last connection: its vtable, and the arrays of its last set-up, which
-            // every set-up of the record finds (none null).
+            // through to its last connection: its vtable, and the arrays of its last set-up, or none
+            // before its first. Its callers are the scenario's set-up (map_set_up_scenario,
+            // 0x005d1840) and the map's slot 0x50 (map_prepare_generation, 0x005d8a90: a new game's,
+            // a scenario's and a save's load, map_world_read); nothing else allocates the arrays, and
+            // trade_net_initialize (0x0057d7e0) leaves them null at start-up, so a process's first
+            // map finds them null.
             let mut data = Sparse::new(TRADE_NET_SIZE);
             data.put_u32(0, cx.places["trade_net_vtable"]);
+            let first = match edge {
+                Some(e) => e == 1,
+                None => cx.rng.random() < 0.2,
+            };
             for at in TRADE_NET_ARRAYS {
-                let array = cx.lay.place(cx.rng, 0x10, 0)?;
+                let array = if first { 0 } else { cx.lay.place(cx.rng, 0x10, 0)? };
                 data.put_u32(at, array);
             }
             // Past the wide tests' room of the BIG region (Layout's wide_end), which has no room
@@ -495,6 +503,11 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
                 .ok_or_else(|| GenError::NoRoom(format!("no room in the BIG region for the trade network's {n:#x} bytes")))?;
             cx.lay.push_span((a, a + n));
             cx.st.write_sparse(a, &data);
+            if first {
+                for at in TRADE_NET_ARRAYS {
+                    ranges::reached(cx.st, Where::Address(a + at as i64), "the network's arrays before its first set-up (trade_net_initialize)", 4);
+                }
+            }
             return Ok(Val::Int(a));
         }
         "trade-net-arrays" => {

@@ -513,7 +513,7 @@ unreachable = [0x004a0640, 0x005426b0, 0x0058bea0, 0x0058bf20, 0x0058c1d0, 0x005
 [subsystems.scenario]
 title = "the scenario data: the rules' records and readers"
 issue = 81
-rest = [279, 321, 335, 336, 337, 338, 342]
+rest = [279, 321, 336, 337, 338, 342]
 entries = ["biq_*", "scenario_*", "terrain*", "unit_type*", "resource*", "int_list_*", "flavor_vector_*"]
 # The texts and art read again after a scenario loads, and the scenario
 # screen's list.
@@ -522,7 +522,7 @@ addresses = [0x0059a760, 0x0059fc70]
 [subsystems.map]
 title = "the map and its tiles"
 issue = 108
-rest = [335, 336, 337, 338, 342]
+rest = [336, 337, 338, 342]
 entries = ["map_*", "tile_*", "neighbor_offset", "city_owner_at", "building_owner_at", "combat_occupier_at",
            "occupier_at", "holder_at", "count_units_at", "count_units_at_unit", "find_nearest_city",
            "path_finder_*"]
@@ -571,7 +571,7 @@ entries = ["unit_move", "unit_step", "unit_can_perform_command", "unit_work_simp
 [subsystems.players]
 title = "players"
 issue = 108
-rest = [280, 283, 335, 337, 338, 339, 341]
+rest = [280, 283, 337, 338, 339, 341]
 entries = ["player_*", "race_player", "race_in_play", "government_leader_title", "palace_add_levels"]
 # The player's, but the AI's slots 0x1c, 0x54 and 0x58, and its base's.
 # The player setup screen's.
@@ -654,7 +654,7 @@ vtables = [[0x0066b870, 5], [0x0066b888, 92]]
 [subsystems.trade]
 title = "the trade network and the path search"
 issue = 109
-rest = [335]
+done = true
 # The path search and its movement cost (#120, #121), the connection test
 # (#113), and the network's recomputation of connections and resources.
 addresses = [0x00580540, 0x0057f360, 0x005b3240, 0x0057f0a0, 0x0057d980, 0x0057de90, 0x0057e450]
@@ -740,7 +740,7 @@ addresses = [0x005a5fd0, 0x005043c0]
 [subsystems.territory]
 title = "territory and visibility"
 issue = 171
-rest = [335]
+done = true
 entries = ["territory_*", "sight_*"]
 
 # The AI (#211): the units' dispatcher and move functions, the cities'
@@ -976,8 +976,8 @@ addresses = [0x00538960, 0x00538d30, 0x00542330, 0x00542450]
 # The report's rows of the game's code that no subsystem's seeds dominate:
 # what only the subsystems' code reaches, and the rest.
 [shared]
-rest = [236, 279, 280, 283, 322, 324, 325, 326, 335, 336, 337, 338, 339, 341, 342]
+rest = [236, 279, 280, 283, 322, 324, 325, 326, 336, 337, 338, 339, 341, 342]
 
 [none]
-rest = [59, 234, 236, 237, 238, 279, 280, 283, 320, 321, 322, 324, 325, 326, 335, 336, 337,
-        338, 339, 341, 342]
+rest = [59, 234, 236, 237, 238, 279, 280, 283, 320, 321, 322, 324, 325, 326, 336, 337, 338,
+        339, 341, 342]
