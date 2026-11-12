@@ -540,6 +540,17 @@ int32_t order_cost(rc::Cpu& c, City city);
 int32_t order_turns(rc::Cpu& c, City city, gaddr<CityOrder> order, bool use_stored);
 void zoom_to(rc::Cpu& c, City city, int32_t opener);
 
+// Its citizens (civ3/game/citizens.cpp): those that resist, of a race
+// or of any (-1); all of them; those of a race; its specialists of a CTZN
+// record; those in a mood (Citizen::Mood); and its workers that work no
+// tile, neither resisting nor specialists.
+int32_t resisting_citizens(rc::Cpu& c, City city, int32_t race);
+int32_t citizen_count(rc::Cpu& c, City city);
+int32_t count_citizens_of_race(rc::Cpu& c, City city, int32_t race);
+int32_t specialists_of(rc::Cpu& c, City city, int32_t worker_type);
+int32_t citizens_in_mood(rc::Cpu& c, City city, int32_t mood);
+int32_t idle_workers(rc::Cpu& c, City city);
+
 // Its founding (civ3/game/city_founding.cpp). A new city's set-up, at its id
 // and place, of its owner: its name (`name`, or for none or an empty one the
 // owner's next), its fields, its governor and grace from the culture flip,
@@ -620,6 +631,9 @@ void despawn_sea_and_air_units(rc::Cpu& c, City city, int32_t player);
 // the screen once none resists.
 namespace citizens {
 
+// Whether it is a specialist: of another CTZN record than the scenario's
+// default citizen (civ3/game/citizens.cpp).
+bool is_specialist(rc::Cpu& c, Citizen z);
 void set_owner(rc::Cpu& c, Citizen z, int32_t player);
 void set_resisting(rc::Cpu& c, Citizen z, bool resisting);
 
@@ -672,6 +686,13 @@ CIV3_NATIVE(thiscall, civ3::cities::shields_toward_order, city_shields_toward_or
 CIV3_NATIVE(thiscall, civ3::cities::order_cost, city_order_cost);
 CIV3_NATIVE(thiscall, civ3::cities::order_turns, city_order_turns);
 CIV3_NATIVE(thiscall, civ3::cities::zoom_to, city_zoom_to);
+CIV3_NATIVE(thiscall, civ3::cities::resisting_citizens, city_resisting_citizens);
+CIV3_NATIVE(thiscall, civ3::cities::citizen_count, city_citizen_count);
+CIV3_NATIVE(thiscall, civ3::cities::count_citizens_of_race, city_count_citizens_of_race);
+CIV3_NATIVE(thiscall, civ3::cities::specialists_of, city_specialists_of);
+CIV3_NATIVE(thiscall, civ3::cities::citizens_in_mood, city_citizens_in_state);
+CIV3_NATIVE(thiscall, civ3::cities::idle_workers, city_idle_workers);
+CIV3_NATIVE(thiscall, civ3::citizens::is_specialist, citizen_is_specialist);
 CIV3_NATIVE(thiscall, civ3::cities::set_up, city_set_up);
 CIV3_NATIVE(thiscall, civ3::cities::set_flip_grace, city_set_flip_grace);
 CIV3_NATIVE(thiscall, civ3::cities::set_default_governor, city_set_default_governor);

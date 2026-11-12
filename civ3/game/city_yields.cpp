@@ -35,7 +35,7 @@ CIV3_RECOMPILED(map_commerce_yield_at);
 CIV3_RECOMPILED(city_tourism);
 CIV3_RECOMPILED(city_wealth_income);
 CIV3_RECOMPILED(city_set_base_moods);
-CIV3_RECOMPILED(city_resisting_citizens);
+CIV3_HAND_WRITTEN(city_resisting_citizens);
 CIV3_RECOMPILED(count_units_at);
 CIV3_RECOMPILED(city_specialist_commerce);
 CIV3_RECOMPILED(city_rate_commerce);

@@ -363,6 +363,7 @@ cities_load_icons = { frame = [], registers = [] }
 citizen_art_initialize = { frame = [], registers = [] }
 citizen_delete = { frame = [], registers = [] }
 citizen_destruct = { frame = [], registers = [] }
+citizen_is_specialist = { frame = [], registers = [] }
 citizen_item_delete = { frame = [], registers = [] }
 citizen_set_owner = { frame = [], registers = [] }
 citizen_set_resisting = { frame = [], registers = [] }
@@ -396,10 +397,13 @@ city_can_trade_via_air = { frame = [], registers = [] }
 city_can_trade_via_water = { frame = [], registers = [] }
 city_capture_citizens = { frame = [], registers = [] }
 city_citizen_at = { frame = [], registers = [] }
+city_citizen_count = { frame = [], registers = [] }
 city_citizen_menu = { frame = [], registers = [] }
+city_citizens_in_state = { frame = [], registers = [] }
 city_compute_corrupted_yield = { frame = [], registers = [] }
 city_construct = { frame = [], registers = [] }
 city_controls_tile = { frame = [], registers = [] }
+city_count_citizens_of_race = { frame = [], registers = [] }
 city_count_teleport = { frame = [], registers = [] }
 city_culture_flip = { frame = [], registers = [] }
 city_cycle_specialist_type = { frame = [], registers = [] }
@@ -479,6 +483,7 @@ city_has_improvement = { frame = [], registers = [] }
 city_has_resource = { frame = [], registers = [] }
 city_icon_sprites_destroy = { frame = [], registers = [] }
 city_icon_sprites_initialize = { frame = [], registers = [] }
+city_idle_workers = { frame = [], registers = ["edx[16:31]"] }
 city_improvement_maintenance = { frame = [], registers = [] }
 city_improvement_obsolete = { frame = [], registers = [] }
 city_instruct_worker = { frame = [], registers = [] }
@@ -521,6 +526,7 @@ city_record_size = { frame = [], registers = [] }
 city_release_animation = { frame = [], registers = [] }
 city_remove_population = { frame = [], registers = [] }
 city_requires_improvement_to_grow = { frame = [], registers = [] }
+city_resisting_citizens = { frame = [], registers = [] }
 city_sell_improvement = { frame = [], registers = [] }
 city_sell_replaced = { frame = [], registers = [] }
 city_set_default_governor = { frame = [], registers = [] }
@@ -531,6 +537,7 @@ city_shields_toward_order = { frame = [], registers = [] }
 city_size_level = { frame = [], registers = [] }
 city_spawn_pollution = { frame = [], registers = [] }
 city_spawn_unit_if_done = { frame = [], registers = [] }
+city_specialists_of = { frame = [], registers = [] }
 city_sprites_destroy = { frame = [], registers = [] }
 city_sprites_initialize = { frame = [], registers = [] }
 city_stops_stealth_attack = { frame = [], registers = [] }

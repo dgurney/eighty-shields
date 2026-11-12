@@ -43,7 +43,7 @@ CIV3_HAND_WRITTEN(player_unit_cost);
 CIV3_RECOMPILED(resource_is_tradable);
 CIV3_RECOMPILED(resource_is_strategic);
 CIV3_RECOMPILED(resource_is_luxury);
-CIV3_RECOMPILED(city_count_citizens_of_race);
+CIV3_HAND_WRITTEN(city_count_citizens_of_race);
 CIV3_RECOMPILED(city_count_improvements_with_flag);
 CIV3_RECOMPILED(player_ai_adjust_value);
 CIV3_RECOMPILED(player_ai_map_value);

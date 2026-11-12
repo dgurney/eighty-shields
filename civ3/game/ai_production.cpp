@@ -35,7 +35,7 @@ CIV3_RECOMPILED(city_luxury_faces);
 CIV3_RECOMPILED(city_improvement_beats);
 CIV3_RECOMPILED(city_is_walled_town);
 CIV3_RECOMPILED(best_specialist);
-CIV3_RECOMPILED(city_specialists_of);
+CIV3_HAND_WRITTEN(city_specialists_of);
 CIV3_RECOMPILED(player_units_in_state_on);
 CIV3_RECOMPILED(player_capital_landmass);
 CIV3_RECOMPILED(player_rivals_on_landmass);

@@ -31,7 +31,7 @@
 
 CIV3_RECOMPILED(unit_set_escortee);
 CIV3_RECOMPILED(unit_ai_strike_value);
-CIV3_RECOMPILED(city_count_citizens_of_race);
+CIV3_HAND_WRITTEN(city_count_citizens_of_race);
 CIV3_RECOMPILED(tile_resource_visible_to);
 CIV3_RECOMPILED(resource_is_strategic);
 CIV3_RECOMPILED(resource_is_luxury);

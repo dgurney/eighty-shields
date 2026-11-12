@@ -32,7 +32,7 @@ CIV3_HAND_WRITTEN(player_can_build_unit);
 CIV3_HAND_WRITTEN(player_can_build_improvement);
 CIV3_HAND_WRITTEN(player_improvement_is_plain);
 CIV3_RECOMPILED(city_largest_adjacent_sea);
-CIV3_RECOMPILED(city_resisting_citizens);
+CIV3_HAND_WRITTEN(city_resisting_citizens);
 CIV3_RECOMPILED(map_largest_adjacent_sea);
 CIV3_RECOMPILED(map_has_fresh_water);
 CIV3_RECOMPILED(map_river_within);

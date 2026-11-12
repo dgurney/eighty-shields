@@ -12,6 +12,7 @@
 //!   and a vtable whose methods that the turn calls are callbacks; and the map's tiles mostly in the
 //!   area of the world's cities. The edge states go through TURN_WORLDS;
 //! - turn-city-improvement, turn-city-unit: a turn-city whose order is of that kind;
+//! - turn-citizen: a citizen of such a world's city;
 //! - turn-order: the address of an order of such a world's city, its own or a copy;
 //! - turn-faces: the address of a count of a city's faces, 0 as recompute_happiness clears it;
 //! - turn-player: such a world's city's owner;
@@ -252,6 +253,7 @@ pub const FIRST: &[&str] = &[
     "turn-city-improvement",
     "turn-city-unit",
     "turn-player",
+    "turn-citizen",
     "phase-player",
     "phase-builder",
     "phase-cities-4c",
@@ -1885,6 +1887,17 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             make_world(cx, edge, true)?;
             int(cx.places["players"] + cq::PLAYER_SIZE * query(cx.ctx).owner)
         }
+        "turn-citizen" => {
+            // A citizen of a turn-city's, as the cities' walks of their lists pass each one.
+            let city = make_world(cx, edge, true)?;
+            let slots = read32(cx.st, city + CITY_CITIZENS + 4);
+            let last = read32(cx.st, city + CITY_CITIZENS + 0x10);
+            let items: Vec<i64> = (0..=last).map(|i| read32(cx.st, slots + 8 * i + 4)).filter(|i| *i != 0).collect();
+            match items.as_slice() {
+                [] => Err(GenError::NoRoom("a turn-city whose citizens' slots are all empty".into())),
+                _ => int(cx.rng.choice(&items) - CITIZEN_ITEM),
+            }
+        }
         "turn-order" => {
             // What city_order_turns's callers pass: the city's own order (the HUD's, the advisors'), or a
             // copy of an order of the world's that the AI keeps in its frame (ai_city_turn.cpp).
@@ -2098,6 +2111,7 @@ pub fn module() -> Module {
             turn("turn-city-improvement"),
             turn("turn-city-unit"),
             turn("turn-player"),
+            turn("turn-citizen"),
             plain("turn-kind", KIND_EDGES),
             plain("turn-x", 2),
             plain("turn-y", 2),

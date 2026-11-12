@@ -62,7 +62,7 @@ CIV3_HAND_WRITTEN(player_can_build_improvement);
 CIV3_HAND_WRITTEN(player_civ_adjective);
 CIV3_HAND_WRITTEN(player_civ_noun);
 CIV3_RECOMPILED(message_log_add_summary);
-CIV3_RECOMPILED(city_resisting_citizens);
+CIV3_HAND_WRITTEN(city_resisting_citizens);
 CIV3_RECOMPILED(city_add_citizen);
 CIV3_RECOMPILED(citizen_init);
 CIV3_HAND_WRITTEN(text_reader_construct);

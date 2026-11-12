@@ -11,8 +11,8 @@
 #include "civ3/override.h"
 
 CIV3_RECOMPILED(culture_building_points);
-CIV3_RECOMPILED(city_count_citizens_of_race);
-CIV3_RECOMPILED(city_citizen_count);
+CIV3_HAND_WRITTEN(city_count_citizens_of_race);
+CIV3_HAND_WRITTEN(city_citizen_count);
 CIV3_RECOMPILED(city_recompute_cultural_level);
 
 namespace {

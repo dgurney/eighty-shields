@@ -8545,14 +8545,6 @@ level = "native"
 address = 0x004f8ce0
 recompiled = true
 
-[city_count_citizens_of_race]
-address = 0x004bb410
-recompiled = true
-
-[city_citizen_count]
-address = 0x004bb300
-recompiled = true
-
 [city_recompute_cultural_level]
 address = 0x004b0c60
 recompiled = true
@@ -8607,6 +8599,56 @@ address = 0x004acd20
 args = ["ecx=turn-city", "only-of:0,0x70,0x72,0x74"]
 globals = { map = "map-world" }
 returns = "none"
+level = "native"
+
+# A city's citizens (civ3/game/citizens.cpp; C3X's names where it
+# has them), of such a city: whether one is a specialist, and the counts
+# of those that resist, of all, of a race, of a CTZN record's
+# specialists, of a mood and of the workers that work no tile.
+[citizen_is_specialist]
+address = 0x004abe70
+args = ["ecx=turn-citizen"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[city_resisting_citizens]
+address = 0x004bb2a0
+args = ["ecx=turn-city", "one-of:0xffffffff,1,2,3"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_citizen_count]
+address = 0x004bb300
+args = ["ecx=turn-city"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_count_citizens_of_race]
+address = 0x004bb410
+args = ["ecx=turn-city", "one-of:1,2,3"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_specialists_of]
+address = 0x004bb460
+args = ["ecx=turn-city", "only-of:0,1,2"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_citizens_in_state]
+address = 0x004bdd90
+args = ["ecx=turn-city", "only-of:0,1,2,3,4"]
+globals = { map = "map-world" }
+level = "native"
+
+# Its caller reads the upper half of edx, which the last specialist test
+# leaves.
+[city_idle_workers]
+address = 0x004bb230
+args = ["ecx=turn-city"]
+globals = { map = "map-world" }
+keeps = { frame = [], registers = ["edx[16:31]"] }
 level = "native"
 
 [city_set_production]
@@ -10375,10 +10417,6 @@ recompiled = true
 address = 0x004baea0
 recompiled = true
 
-[city_specialists_of]
-address = 0x004bb460
-recompiled = true
-
 [city_luxury_faces]
 address = 0x004baf80
 recompiled = true
@@ -10401,10 +10439,6 @@ recompiled = true
 
 [city_hurry]
 address = 0x004b6010
-recompiled = true
-
-[city_citizens_in_state]
-address = 0x004bdd90
 recompiled = true
 
 [count_units_at_unit]
@@ -12147,10 +12181,6 @@ level = "native"
 
 [city_largest_adjacent_sea]
 address = 0x004ae280
-recompiled = true
-
-[city_resisting_citizens]
-address = 0x004bb2a0
 recompiled = true
 
 [map_largest_adjacent_sea]
@@ -20316,11 +20346,6 @@ args = ["ecx=city-form-shown-city", "span:0,1023", "span:0,767", "city-form-citi
 globals = { jgl = "object:jgl_is_rgb565@0xb4,pointer_cursor_pos@0x2c,window_host_rect@0x38", window_host = "pointer", window_tooltip_text = "window-tooltip-text", map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,4,8,0xc,0xd", screen_player = "only-of:1,2", text_labels = "label-table", text_buffer = "text-buffer", "popup_vtable+0x170" = "callback:thiscall6", city_form = "city-form-at-global-lists" }
 returns = "none"
 level = "native"
-
-# A citizen of another kind than the scenario's default.
-[citizen_is_specialist]
-address = 0x004abe70
-recompiled = true
 
 # A worker made a specialist of a kind (-1 the best), its tile let go.
 [city_make_specialist]
