@@ -9,6 +9,13 @@
 //! - hotseat-humans: the game's human players of a hotseat or network game: every player in it,
 //!   now and then with no resource traded yet;
 //! - building-names: the scenario's buildings' names, NUL within their 32 bytes, as their reader leaves them;
+//! - foreign-leader: a leader of those the foreign advisor's form compares, past the first, that is in
+//!   the game and that the player has met, as its callers pass one (the pointer over it, the first spoken
+//!   to), or -1 for one that rand picks;
+//! - advisors-names: the advisors' form with its tabs' names (#ADVISORS) and the advisors' moods
+//!   (#ADVISOR_MOODS), as the labels give them;
+//! - advisor-line: a line of the script, as a condition's line starts: an advisor's name and a mood in
+//!   either order, in any case, with spaces after them, one of them or neither, then the line's text;
 //! - quip-advisor: the advisor whose quip is drawn (0 to 5), as the quip's test calls it directly, with
 //!   the city the quip saw last, which it reads from its frame before it sets it: none, or a city of
 //!   the world (city_turn's trader-screen) that an earlier quip left there.
@@ -30,6 +37,9 @@ use civ3_gen_world::cx::Cx;
 use civ3_gen_world::files::one_file;
 
 const FORM_SIZE: usize = 0x28E00;
+
+// The advisor's form last made, which a foreign-leader picks from.
+struct AdvisorForm(i64);
 // The buttons the screens show or hide.
 const BUTTONS: [usize; 13] = [0x1800, 0x1ED4, 0x22E8, 0x3604, 0x38F0, 0x4D1C, 0x53F0, 0x59D0, 0x60A4, 0x6778, 0x6E4C, 0x7520, 0x81CC];
 // Bytes the screens test.
@@ -122,6 +132,14 @@ fn form(cx: &mut Cx) -> R<i64> {
     };
     let (end, room) = if rows != 0 { (rows + 0x1C * n, rows + 0x1C * n.max(1)) } else { (0, 0) };
     data.put(MILITARY_ROWS, &words(&[0, rows, end, room]));
+    // The foreign advisor's count of its words on leaders (0x3754), 0 to 2 as its next word's kind turns
+    // it, and the strongest unit type it has seen of each player (0x3758), none from its reset, or the
+    // first type, which every world has.
+    data.put(0x3754, &d(cx.rng.randrange_to(3)));
+    for k in 0..32 {
+        let v = if cx.rng.random() < 0.8 { -1 } else { 0 };
+        data.put(0x3758 + 4 * k, &d(v));
+    }
     // The military advisor's map (0x3600), whose redraw of its tiles (0x00585b20) walks its tile buffer
     // (0x844): here none, which the redraw skips.
     data.put(MILITARY_MAP, &d(place_bytes(cx, &[0; 0x848])?));
@@ -151,6 +169,25 @@ fn form(cx: &mut Cx) -> R<i64> {
     data.put(MODE, &d(cx.rng.choice(&[0, 1, 2])));
     for k in 0..8 {
         data.put(COMPARED + 4 * k, &d(cx.rng.choice(&[-1, -1, 0, 1, 2, 3, 5])));
+    }
+    if cx.ctx.function == "foreign_advice_text" {
+        // As its show lists them (foreign_advisor_show): the screen's player first, then others in the game
+        // that it has met, of the world's players (the trader-screen's, 1 to 3), the rest none.
+        let me = cx.ctx.screen_player.expect("a foreign advisor's form needs a trader-screen before it");
+        let players = cx.places["players"];
+        let bits = read32(cx.st, cx.places["game"] + 0x64);
+        let mut others: Vec<i64> = (1..4)
+            .filter(|p| {
+                *p != me
+                    && bits & (1 << p) != 0
+                    && read32(cx.st, players + invariants::PLAYER_SIZE * me + invariants::PLAYER_CONTACT + 4 * p) & 1 != 0
+            })
+            .collect();
+        cx.rng.shuffle(&mut others);
+        for k in 0..8 {
+            let p = if k == 0 { me } else { others.get(k - 1).copied().unwrap_or(-1) };
+            data.put(COMPARED + 4 * k, &d(p));
+        }
     }
     for at in COMPARED_FLAGS {
         for k in 0..8 {
@@ -198,6 +235,52 @@ fn advisors_form(cx: &mut Cx) -> R<i64> {
     place_sparse(cx, &data)
 }
 
+// The labels' #ADVISORS (the six tabs' names and the word after them) and #ADVISOR_MOODS.
+const ADVISOR_NAMES: [&[u8]; 7] = [b"Domestic", b"Trade", b"Military", b"Foreign", b"Cultural", b"Science", b"Advisor"];
+const ADVISOR_MOODS: [&[u8]; 4] = [b"Happy", b"Angry", b"Sad", b"Surprised"];
+const TAB_NAMES: usize = 0x594;
+const MOOD_NAMES: usize = 0xCB0;
+
+fn advisors_names(cx: &mut Cx) -> R<i64> {
+    let mut data = Sparse::new(0x10C0);
+    for (k, name) in ADVISOR_NAMES.iter().enumerate() {
+        data.put(TAB_NAMES + 0x104 * k, &[*name, &[0]].concat());
+    }
+    for (k, name) in ADVISOR_MOODS.iter().enumerate() {
+        data.put(MOOD_NAMES + 0x104 * k, &[*name, &[0]].concat());
+    }
+    place_sparse(cx, &data)
+}
+
+fn advisor_line(cx: &mut Cx) -> R<i64> {
+    let rng = &mut *cx.rng;
+    let mut word = |words: &[&[u8]]| -> Vec<u8> {
+        let w = rng.choice(words);
+        let mut w = match rng.randrange_to(3) {
+            0 => w.to_vec(),
+            1 => w.to_ascii_uppercase(),
+            _ => w.to_ascii_lowercase(),
+        };
+        w.extend_from_slice(rng.choice(&[&b" "[..], b"  ", b"\t ", b""]));
+        w
+    };
+    let name = word(&ADVISOR_NAMES[..6]);
+    let mood = word(&ADVISOR_MOODS);
+    let mut line = match rng.randrange_to(6) {
+        0 => [name, mood].concat(),
+        1 => [mood, name].concat(),
+        2 => name,
+        3 => mood,
+        4 => b"Advisor ".to_vec(),
+        _ => Vec::new(),
+    };
+    line.extend_from_slice(rng.choice(&[&b"We must build more cities!"[..], b"", b"Happy"]));
+    line.push(0);
+    let at = place(cx, line.len() as i64)?;
+    cx.st.write(at, &line);
+    Ok(at)
+}
+
 fn advisor_words(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let mut data = Sparse::new(WORDS_SIZE);
     let kind = edge_or_randrange(cx, edge, 11);
@@ -231,7 +314,33 @@ pub fn quip_lines(cx: &mut Cx) -> R<()> {
 
 fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     match base {
-        "advisor-form" => int(form(cx)?),
+        "advisor-form" => {
+            let at = form(cx)?;
+            cx.ctx.set(AdvisorForm(at));
+            if cx.ctx.function == "foreign_advice_text" {
+                // The script's section that the advisor's word reads (advisor_say_key).
+                quip_lines(cx)?;
+            }
+            int(at)
+        }
+        "advisors-names" => int(advisors_names(cx)?),
+        "foreign-leader" => {
+            let form = cx.ctx.get::<AdvisorForm>().expect("a foreign-leader needs an advisor-form before it").0;
+            let me = cx.ctx.screen_player.expect("a foreign-leader needs a trader-screen before it");
+            let players = cx.places["players"];
+            let bits = read32(cx.st, cx.places["game"] + 0x64);
+            let leaders: Vec<i64> = (1..8)
+                .filter(|k| {
+                    let p = read32(cx.st, form + COMPARED as i64 + 4 * k);
+                    p != -1
+                        && (0..32).contains(&p)
+                        && bits & (1 << p) != 0
+                        && read32(cx.st, players + invariants::PLAYER_SIZE * me + invariants::PLAYER_CONTACT + 4 * p) & 1 != 0
+                })
+                .collect();
+            int(if edge == Some(0) || leaders.is_empty() || cx.rng.random() < 0.3 { -1 } else { cx.rng.choice(&leaders) })
+        }
+        "advisor-line" => int(advisor_line(cx)?),
         "advisors-form" => int(advisors_form(cx)?),
         "advisor-words" => {
             // The players' military units (player.h, 0x190), which the foreign advisor's words weigh against
@@ -240,7 +349,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
                 let v = cx.rng.choice(&[0, 1, 4, 12, 40, 150]);
                 cx.st.write(cx.places["players"] + invariants::PLAYER_SIZE * p + 0x190, &d(v));
             }
-            if matches!(cx.ctx.function.as_str(), "foreign_advisor_word" | "domestic_advisor_advice" | "trade_advisor_advice" | "culture_advisor_advice" | "science_advisor_advice" | "military_advisor_advice") {
+            if matches!(cx.ctx.function.as_str(), "foreign_advisor_word" | "advisor_say" | "advisor_say_key" | "domestic_advisor_advice" | "trade_advisor_advice" | "culture_advisor_advice" | "science_advisor_advice" | "military_advisor_advice") {
                 // Give the text-reader stub real section lines, so its inlined parsing and condition
                 // handling can run.
                 quip_lines(cx)?;
@@ -314,6 +423,9 @@ pub fn module() -> Module {
         KindDecl::new("quip-advisor", 48),
         KindDecl::new("hotseat-humans", 1),
         KindDecl::new("building-names", 1),
+        KindDecl::new("advisors-names", 1),
+        KindDecl::new("foreign-leader", 1),
+        KindDecl::new("advisor-line", 1),
     ];
     let mut m = common::module("advisors", kinds, |cx, k: &Kind, edge| {
         begin(cx, k);

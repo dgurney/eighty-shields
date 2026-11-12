@@ -454,7 +454,7 @@ fn returns_1(d: &mut OrdMap<&'static str, Returns>) {
     // Choices, screens and loads.
     d.insert("campaign_screen_show", span(0, 1,
         "the screen's result (0x1aa4), which it clears first and its callers ask for 1 [guess: 1 for a campaign chosen]"));
-    d.insert("foreign_advice_pending", span(0, 1, "whether there is advice (0, or 0 incremented)"));
+    d.insert("foreign_advisor_first_spoken", span(0, 7, "the first of the foreign advisor's eight leaders spoken to (0x37f1), or 0 for none"));
     d.insert("game_set_up", span(0, 1, "whether the new game was set up"));
     d.insert("scenario_start_up", boolean("whether the start-up failed (its labels could not be read)"));
     d.insert("engine_start", span(0, MOST, "0, or the error of the part of the engine that failed (engine_start.cpp)"));
@@ -531,8 +531,7 @@ fn returns_1(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("realloc", pointer("a block, or null", true));
     d.insert("operator_new", pointer("a block, or null", true));
     d.insert("building_text_kind", one_of(&[5, 0xa, 0xb], "10 for a wonder, else 11, or 5 for a small wonder"));
-    d.insert("foreign_advice_arg", span(0, 2,
-        "the foreign advisor's kind of advice (0x3754), of the three that foreign_advice_text tells apart [guess: no other]"));
+    d.insert("foreign_advisor_next_word_kind", span(0, 2, "the foreign advisor's next word's kind (0x3754), 0 to 2"));
     d.insert("player_leader_gender", span(0, 1, "a leader's gender"));
     d.insert("player_color", span(0, 0xffffff, "a colour, three bytes of the palette's"));
     d.insert("save_size", count("the save's size"));

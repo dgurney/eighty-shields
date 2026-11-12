@@ -27,7 +27,6 @@ CIV3_RECOMPILED(civilopedia_link);
 CIV3_RECOMPILED(civilopedia_open);
 CIV3_RECOMPILED(civilopedia_show_entry);
 CIV3_HAND_WRITTEN(culture_building_points);
-CIV3_RECOMPILED(date_before);
 CIV3_HAND_WRITTEN(date_append_text);
 CIV3_HAND_WRITTEN(map_minimap_place);
 CIV3_RECOMPILED(play_sound_effect);
@@ -163,6 +162,25 @@ bool culture_date_after(rc::Cpu& c, uint32_t self, uint32_t other) {
 	// The same year and the same part of it (never an earlier or later one: the quirk stays).
 	const uint32_t part = calendar == 1 ? 0x60 : 0x64;
 	return mine == theirs && rd(c, self + part) == rd(c, other + part);
+}
+
+bool date_before(rc::Cpu& c, uint32_t self, uint32_t other) {
+	const auto at_least_one = [&](uint32_t date) {
+		const int32_t v = rds(c, date + 0x68);
+		return v ? v : 1;
+	};
+	const int32_t mine = at_least_one(self), theirs = at_least_one(other);
+	// The part's comparison of the original, one added to each first.
+	const auto part_before = [&](uint32_t part) {
+		return static_cast<int32_t>(rd(c, self + part) + 1) < static_cast<int32_t>(rd(c, other + part) + 1);
+	};
+	switch (rd(c, self + 0x5c)) {
+	case 0: return mine < theirs;
+	case 1: return mine < theirs || (mine == theirs && part_before(0x60));
+	// The same year only, whatever its part: the quirk stays.
+	case 2: return mine == theirs;
+	default: return false;
+	}
 }
 
 void culture_city_points(rc::Cpu& c, uint32_t self, uint32_t city, gaddr<int32_t> wonders, gaddr<int32_t> buildings,
@@ -992,6 +1010,7 @@ uint32_t culture_advisor_delete_from_surface(rc::Cpu& c, uint32_t surface, int32
 
 } // namespace civ3::ui
 
+CIV3_ADAPTER(date_before, civ3::ui::date_before);
 CIV3_ADAPTER(culture_date_after, civ3::ui::culture_date_after);
 CIV3_ADAPTER(culture_city_points, civ3::ui::culture_city_points);
 CIV3_ADAPTER(culture_advisor_init, civ3::ui::culture_advisor_init);

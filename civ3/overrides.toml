@@ -1122,6 +1122,16 @@ str_military_advisor = { address = 0x0072ce04, size = 17 }
 str_military_advisor_buttons = { address = 0x0072cde8, size = 25 }
 str_foreign_advisor = { address = 0x0072add4, size = 16 }
 str_foreign_advisor_buttons = { address = 0x0072adbc, size = 24 }
+str_fa_happiness_2 = { address = 0x0072adec, size = 15 }
+str_fa_happiness_1 = { address = 0x0072adfc, size = 15 }
+str_fa_no_can_trade = { address = 0x0072ae0c, size = 16 }
+str_fa_import_good = { address = 0x0072ae1c, size = 15 }
+str_fa_no_surplus = { address = 0x0072ae2c, size = 14 }
+str_fa_export_good = { address = 0x0072ae3c, size = 15 }
+str_fa_we_no_surplus = { address = 0x0072ae4c, size = 17 }
+str_fa_best_unit = { address = 0x0072ae60, size = 13 }
+str_fa_no_knowledge = { address = 0x0072ae70, size = 16 }
+str_fa_cultural = { address = 0x0072ae80, size = 12 }
 str_art_leader_highlight = { address = 0x0072ad98, size = 34 }
 # The pictures of the foreign advisor's button [guess: the advisors'], three
 # sprites.
@@ -23250,7 +23260,10 @@ recompiled = true
 
 [advisor_say]
 address = 0x0042b2a0
-recompiled = true
+args = ["ecx=advisor-words", "diplomacy-other"]
+globals = { map = "map-world", script_file = "image:strings", screen_player = "trader-screen", str_dipl_fear = "image", str_dipl_their_science_equal = "image", str_dipl_their_science_more = "image", str_dipl_their_science_less = "image", str_dipl_their_cultural = "image", str_dipl_act_of_aggression = "image", str_dipl_best_unit = "image", str_dipl_cultural = "image", str_dipl_science_equal = "image", str_dipl_science_less = "image", str_dipl_science_more = "image", str_dipl_military_equal = "image", str_dipl_military_less = "image", str_dipl_military_more = "image", str_dipl_trade_has_route_surplus = "image", str_dipl_trade_has_route_them = "image", str_dipl_trade_has_route = "image", str_dipl_foreign_betrayal = "image", str_dipl_foreign_liar = "image", str_dipl_foreign_have_not_met = "image" }
+returns = "none"
+level = "native"
 
 [advisor_say_snippet]
 address = 0x0042b580
@@ -23571,9 +23584,14 @@ globals = { map = "map-world", screen_player = "trader-screen", text_labels = "l
 returns = "none"
 level = "native"
 
+# The advisor is the screen's (slot 0x170): the foreign advisor's (3,
+# foreign_advice_text) or the tech tree's (5, tech_tree_move).
 [advisor_say_key]
 address = 0x0042b520
-recompiled = true
+args = ["ecx=advisor-words", "only-of:3,5", "string"]
+globals = { script_file = "image:strings", prefs_value = "prefs-text" }
+returns = "none"
+level = "native"
 
 [color_from_rgb]
 address = 0x0048d180
@@ -23778,7 +23796,9 @@ level = "native"
 
 [date_before]
 address = 0x004fc4c0
-recompiled = true
+args = ["ecx=culture-date", "culture-date-other"]
+returns = "al"
+level = "native"
 
 [date_append_text]
 address = 0x005df700
@@ -23794,6 +23814,10 @@ level = "native"
 
 [_stricmp]
 address = 0x0064ccc0
+recompiled = true
+
+[_strnicmp]
+address = 0x0064cfc0
 recompiled = true
 
 [culture_date_after]
@@ -24868,17 +24892,30 @@ globals = { map = "map-world", script_file = "image:strings", screen_player = "t
 returns = "al"
 level = "native"
 
-[foreign_advice_pending]
+# The foreign advisor's first leader spoken to.
+[foreign_advisor_first_spoken]
 address = 0x005356b0
-recompiled = true
+args = ["ecx=advisor-form"]
+returns = "eax"
+level = "native"
 
-[foreign_advice_arg]
+# The foreign advisor's next word's kind.
+[foreign_advisor_next_word_kind]
 address = 0x00535680
-recompiled = true
+args = ["ecx=advisor-form"]
+returns = "eax"
+level = "native"
 
+# A leader of those compared (foreign-leader): -1 for one rand picks
+# (advisor_advice), else one under the pointer past the first
+# (foreign_advisor_on_move) or the first spoken to (advisor_advice); a kind
+# of the three.
 [foreign_advice_text]
 address = 0x00534cf0
-recompiled = true
+args = ["ecx=advisor-form", "foreign-leader", "only-of:0,1,2"]
+globals = { map = "map-world", script_file = "image:strings", screen_player = "trader-screen", prefs_value = "prefs-text", str_fa_happiness_1 = "image", str_fa_happiness_2 = "image", str_fa_no_can_trade = "image", str_fa_import_good = "image", str_fa_no_surplus = "image", str_fa_export_good = "image", str_fa_we_no_surplus = "image", str_fa_best_unit = "image", str_fa_no_knowledge = "image", str_fa_cultural = "image" }
+returns = "al"
+level = "native"
 
 [script_line_condition]
 address = 0x0049fc70
@@ -24886,7 +24923,9 @@ recompiled = true
 
 [advisors_evaluate]
 address = 0x0049dca0
-recompiled = true
+args = ["ecx=advisors-names", "advisor-line", "pointer-or-null:4", "pointer-or-null:4"]
+returns = "none"
+level = "native"
 
 [process_text_snippet]
 address = 0x0061bca0
@@ -24897,7 +24936,9 @@ states = 128
 
 [player_leader_possessive]
 address = 0x0055a130
-recompiled = true
+args = ["ecx=names-player", "buffer:16", "only-of:0xa"]
+globals = { text_labels = "label-table", text_buffer = "text-buffer" }
+level = "native"
 
 [player_best_unit]
 address = 0x00448b00

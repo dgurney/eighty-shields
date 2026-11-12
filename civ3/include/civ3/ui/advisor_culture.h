@@ -10,6 +10,10 @@ namespace civ3::ui {
 // A date whose calendar (0x5c, 0 by years, 1 by months, 2 by weeks [guess])
 // falls after another's by that calendar's fields; its parts that are 0 count as 1.
 bool culture_date_after(rc::Cpu& c, uint32_t self, uint32_t other);
+// Whether it falls before another's (0x004fc4c0): by years an earlier
+// year, by months an earlier year or month of the same year, and by weeks
+// the same year.
+bool date_before(rc::Cpu& c, uint32_t self, uint32_t other);
 
 // A city's culture a turn as `this` (the player's) sees it: what its wonders
 // earn, what its other buildings earn, and the rest of its income. Each output
@@ -65,6 +69,7 @@ uint32_t culture_advisor_delete_from_surface(rc::Cpu& c, uint32_t surface, int32
 } // namespace civ3::ui
 
 CIV3_NATIVE(thiscall, civ3::ui::culture_date_after, culture_date_after);
+CIV3_NATIVE(thiscall, civ3::ui::date_before, date_before);
 CIV3_NATIVE(thiscall, civ3::ui::culture_city_points, culture_city_points);
 CIV3_NATIVE(thiscall, civ3::ui::culture_advisor_init, culture_advisor_init);
 CIV3_NATIVE(thiscall, civ3::ui::culture_advisor_command, culture_advisor_command);

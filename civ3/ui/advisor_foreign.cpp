@@ -11,9 +11,14 @@
 #include "civ3/engine/dataio.h"
 #include "civ3/game/attitude.h"
 #include "civ3/game/game.h"
+#include "civ3/game/map.h"
 #include "civ3/game/player.h"
+#include "civ3/game/scenario.h"
+#include "civ3/game/unit.h"
 #include "civ3/override.h"
 #include "civ3/ui/screen_lifetimes.h"
+#include "civ3/ui/advisor_culture.h"
+#include "civ3/ui/advisors.h"
 #include "civ3/ui/check_box.h"
 #include "civ3/ui/civilopedia.h"
 #include "civ3/ui/context_menu.h"
@@ -71,7 +76,6 @@ CIV3_HAND_WRITTEN(player_leader_name);
 CIV3_HAND_WRITTEN(player_leader_title);
 CIV3_HAND_WRITTEN(player_trade_route_to);
 CIV3_RECOMPILED(scroll_bar_defaults_large);
-CIV3_RECOMPILED(foreign_advice_text);
 CIV3_HAND_WRITTEN(player_text_color);
 CIV3_RECOMPILED(text_spread);
 CIV3_HAND_WRITTEN(deal_item_text);
@@ -83,6 +87,9 @@ CIV3_HAND_WRITTEN(advisors_hover_tabs);
 CIV3_RECOMPILED(eh_vector_vb_constructor_iterator);
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(dataio_destruct);
+CIV3_HAND_WRITTEN(rand);
+CIV3_HAND_WRITTEN(surface_reset_links);
+CIV3_HAND_WRITTEN(window_refresh);
 
 namespace civ3::ui {
 
@@ -1279,6 +1286,133 @@ void foreign_advisor_on_right(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 	method_at(c, depth, civ3_context_menu_destruct, menu);
 }
 
+int32_t foreign_advisor_next_word_kind(rc::Cpu& c, uint32_t self) {
+	Field<int32_t> said(c.mem, self + S::said);
+	said = said.get() + 1;
+	if (said.get() == 3) said = 0;
+	return said;
+}
+
+int32_t foreign_advisor_first_spoken(rc::Cpu& c, uint32_t self) {
+	for (int32_t k = 0; k < 8; ++k)
+		if (rc::rd8(c.mem, self + S::spoken + u32(k))) return k;
+	return 0;
+}
+
+bool foreign_advice_text(rc::Cpu& c, uint32_t self, int32_t which, int32_t kind) {
+	// Its frame's 0x14 bytes and four registers saved.
+	constexpr uint32_t depth = 0x24;
+	const auto compared = [&](int32_t k) { return i32(c, self + S::compared + 4 * u32(k)); };
+	if (which == -1) {
+		const auto known = [&](int32_t k) { return compared(k) != -1 && met(c, me(c), compared(k)); };
+		int32_t count = 0;
+		for (int32_t k = 1; k < 8; ++k)
+			if (known(k)) ++count;
+		if (!count) return false;
+		int32_t left = static_cast<int32_t>(call_at(c, depth, civ3_rand)) % count;
+		for (int32_t k = 1; k < 8; ++k) {
+			if (!known(k)) continue;
+			if (left == 0) {
+				kind = static_cast<int32_t>(call_at(c, depth, civ3_rand)) % 3;
+				which = k;
+			}
+			--left;
+		}
+		if (which == -1) return false;
+	}
+	const int32_t other = compared(which);
+	const Player them = player(c, u32(other));
+	method_at(c, depth, civ3_surface_reset_links, self + 0x274);
+	// The text parameters' last two arguments go on the stack before the
+	// text is asked for.
+	const auto param = [&](uint32_t n, uint32_t text) { call_at(c, depth, civ3_text_param_string, {n, text, ~0u, ~0u}); };
+	const auto adjective = [&] { return direct_at<players::civ_adjective>(c, depth + 8, them).addr; };
+	const auto noun = [&] { return direct_at<players::civ_noun>(c, depth + 8, them).addr; };
+	const auto advisor_key = [&](uint32_t key) {
+		const auto advisor = static_cast<int32_t>(virtual_at(c, depth + 4, self, 0x170));
+		direct_at<advisor_say_key>(c, depth, AdvisorWords(c, globals::advisor_words), advisor, key);
+	};
+	const auto opened = [&] {
+		rc::wr32(c.mem, self + 0x5ac, call_import(c, imports::timeGetTime));
+		rc::wr8(c.mem, self + 0x57c, 0);
+	};
+	const auto say = [&](uint32_t key) {
+		opened();
+		advisor_key(key);
+		method_at(c, depth, civ3_window_refresh, self);
+		return true;
+	};
+	const bool relations = rc::rd32(c.mem, self + S::mode) == 0;
+	if (kind == 0) {
+		// Its mood toward the player, in the words of the labels' lines
+		// 0x1c to 0x20.
+		param(0, noun());
+		const int32_t mood = direct_at<players::mood_toward>(c, depth, them, me(c), 0);
+		const auto line = [&](uint32_t k) { return self + 0x62c + 0x104 * k; };
+		const auto mood_word = [&](uint32_t k, int32_t value, uint32_t key) {
+			param(1, line(k));
+			Field<int32_t>(c.mem, globals::advice_value) = value;
+			method_at(c, depth, civ3_window_refresh, globals::advisors);
+			advisor_key(key);
+		};
+		if (mood == 0 || mood == 1) mood_word(0x1c + (mood != 0), 0, globals::str_fa_happiness_1);
+		if (mood == 2) mood_word(0x1e, 0, globals::str_fa_happiness_1);
+		else if (mood == 3 || mood == 4) mood_word(0x1f + (mood != 3), 2, globals::str_fa_happiness_2);
+		opened();
+		method_at(c, depth, civ3_window_refresh, self);
+		return true;
+	}
+	const Player mine = player(c, rc::rd32(c.mem, globals::screen_player));
+	if (relations && kind == 1) {
+		// The strongest attack of the units of theirs that the player sees
+		// or knows of through an embassy or spy, kept by player.
+		Field<int32_t> best(c.mem, self + 0x3758 + 4 * u32(other));
+		const auto types = the_scenario(c).unit_types();
+		const Map map = the_map(c);
+		const IdList units = the_unit_list(c);
+		for (int32_t k = 0; k <= units.last(); ++k) {
+			const Unit u = find_unit(units, k);
+			if (!u || u.owner() != other) continue;
+			const auto index = static_cast<int32_t>((u32(map.width() >> 1) * u32(u.y()) + ((u32(u.x()) & 0xffff) >> 1)) & 0xffff);
+			const Tile at = map::tile(c, map, index), on = map::tile_at(c, u.x(), u.y());
+			const uint32_t seen = at.visible()[0] | at.visible()[1] | on.visible()[2] | on.visible_by_recon();
+			if (!(seen & (1u << (u32(mine.id()) & 31))) && !direct_at<players::embassy_or_spy>(c, depth, mine, other))
+				continue;
+			if (best == -1 || types[u32(u.type())].attack() > types[u32(best.get())].attack()) best = u.type();
+		}
+		if (best == -1) {
+			param(0, adjective());
+			return say(globals::str_fa_no_knowledge);
+		}
+		param(0, noun());
+		param(1, types[u32(best.get())].name().addr);
+		return say(globals::str_fa_best_unit);
+	}
+	if (relations && kind == 2) {
+		param(0, adjective());
+		param(1, direct_at<culture_compare_text>(c, depth + 8, globals::unknown_00a2a7e8, mine.culture().total(),
+		                                         them.culture().total()));
+		return say(globals::str_fa_cultural);
+	}
+	if (relations || (kind != 1 && kind != 2)) return true;
+	// Trade: a good that they could sell the player (1) or the player them
+	// (2), with a trade route between them.
+	if (!direct_at<players::trade_route_to>(c, depth, mine, other, true)) {
+		param(0, adjective());
+		return say(globals::str_fa_no_can_trade);
+	}
+	const Player seller = kind == 1 ? them : mine;
+	const int32_t buyer = kind == 1 ? me(c) : other;
+	for (int32_t g = 0; g < the_scenario(c).resource_count(); ++g) {
+		if (!direct_at<players::can_export>(c, depth, seller, buyer, g, true, 1, true)) continue;
+		param(0, noun());
+		param(1, the_scenario(c).resources()[u32(g)].name().addr);
+		return say(kind == 1 ? globals::str_fa_import_good : globals::str_fa_export_good);
+	}
+	param(0, noun());
+	return say(kind == 1 ? globals::str_fa_no_surplus : globals::str_fa_we_no_surplus);
+}
+
 } // namespace civ3::ui
 
 CIV3_ADAPTER(foreign_advisor_knows_pair, civ3::ui::foreign_advisor_knows_pair);
@@ -1307,6 +1441,9 @@ CIV3_ADAPTER(foreign_advisor_on_left, civ3::ui::foreign_advisor_on_left);
 CIV3_ADAPTER(foreign_advisor_on_button, civ3::ui::foreign_advisor_on_button);
 CIV3_ADAPTER(foreign_advisor_on_double, civ3::ui::foreign_advisor_on_double);
 CIV3_ADAPTER(foreign_advisor_on_right, civ3::ui::foreign_advisor_on_right);
+CIV3_ADAPTER(foreign_advisor_next_word_kind, civ3::ui::foreign_advisor_next_word_kind);
+CIV3_ADAPTER(foreign_advisor_first_spoken, civ3::ui::foreign_advisor_first_spoken);
+CIV3_ADAPTER(foreign_advice_text, civ3::ui::foreign_advice_text);
 
 // A scroll bar's tracking (slot 0xe4, of this form and of others): taken
 // as its setting, slot 0xe8 of the same window.

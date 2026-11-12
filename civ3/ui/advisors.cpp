@@ -13,8 +13,11 @@
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
+#include "civ3/ui/advisor_foreign.h"
+#include "civ3/ui/advisors_form.h"
 #include "civ3/ui/controls.h"
 
+#include <cstring>
 #include <utility>
 
 CIV3_HAND_WRITTEN(text_reader_construct);
@@ -30,7 +33,6 @@ CIV3_HAND_WRITTEN(game_wonder_built);
 CIV3_HAND_WRITTEN(player_civ_adjective);
 CIV3_HAND_WRITTEN(player_civ_noun);
 CIV3_HAND_WRITTEN(player_leader_name);
-CIV3_RECOMPILED(player_leader_possessive);
 CIV3_RECOMPILED(player_third_of_relation_1);
 CIV3_HAND_WRITTEN(player_trade_route_to);
 CIV3_HAND_WRITTEN(player_can_import_from);
@@ -43,14 +45,12 @@ CIV3_RECOMPILED(trade_advisor_advice);
 CIV3_RECOMPILED(military_advisor_advice);
 CIV3_RECOMPILED(culture_advisor_advice);
 CIV3_RECOMPILED(science_advisor_advice);
-CIV3_RECOMPILED(foreign_advice_pending);
-CIV3_RECOMPILED(foreign_advice_arg);
-CIV3_RECOMPILED(foreign_advice_text);
 CIV3_HAND_WRITTEN(text_open);
 CIV3_HAND_WRITTEN(text_read_line);
 CIV3_RECOMPILED(script_line_condition);
-CIV3_RECOMPILED(advisors_evaluate);
 CIV3_RECOMPILED(process_text_snippet);
+CIV3_RECOMPILED(_strnicmp);
+CIV3_HAND_WRITTEN(string_trim_start);
 CIV3_HAND_WRITTEN(text_reader_close);
 CIV3_HAND_WRITTEN(surface_construct);
 CIV3_HAND_WRITTEN(surface_destruct);
@@ -159,6 +159,51 @@ uint32_t new_sprites(rc::Cpu& c, uint32_t depth) {
 }
 
 } // namespace
+
+void advisors_evaluate(rc::Cpu& c, AdvisorsForm self, uint32_t line, gaddr<int32_t> advisor, gaddr<int32_t> mood) {
+	// Its frame's 0xc bytes and four registers saved.
+	constexpr uint32_t depth = 0x1c;
+	if (advisor.addr) Field<int32_t>(c.mem, advisor.addr) = 0;
+	if (mood.addr) Field<int32_t>(c.mem, mood.addr) = 0;
+	bool named = false, moody = false;
+	// The first of `count` texts at `at` that the line starts with, case
+	// aside: the line past it and its spaces, its index kept at `out`.
+	const auto match = [&](uint32_t at, int32_t count, bool& found, gaddr<int32_t> out) {
+		for (int32_t k = 0; line && !found && k < count; ++k) {
+			const uint32_t text = at + u32(k) * 0x104;
+			const auto n = static_cast<uint32_t>(std::strlen(ptr(c, text)));
+			if (call_at(c, depth, civ3__strnicmp, {line, text, n})) continue;
+			found = true;
+			line += n;
+			call_at(c, depth, civ3_string_trim_start, {line});
+			if (out.addr) Field<int32_t>(c.mem, out.addr) = k;
+		}
+	};
+	for (int32_t pass = 0; line && !(named && moody) && pass < 2; ++pass) {
+		match(self.tab_names().addr, 6, named, advisor);
+		match(self.mood_names().addr, 4, moody, mood);
+	}
+}
+
+void advisor_say(rc::Cpu& c, AdvisorWords self, int32_t other) {
+	Field<int32_t>(c.mem, globals::advice_value) = 0;
+	self.trade_word().bytes()[0] = 0;
+	do {
+		if (++self.kind() > 10) self.kind() = 0;
+	} while (!direct_at<foreign_advisor_word>(c, 0xc, self, self.trade_word().addr, other));
+}
+
+void advisor_say_key(rc::Cpu& c, AdvisorWords self, int32_t advisor, uint32_t name) {
+	if (advisor == 6) return;
+	constexpr uint32_t depth = 4;
+	const uint32_t word = self.words()[u32(advisor)].addr;
+	rc::wr8(c.mem, word, 0);
+	const uint32_t script = direct_at<paths::scenario_resolve>(
+	    c, depth, Scenario(c, globals::scenario), gaddr<const char>(rc::rd32(c.mem, globals::script_file)), true).addr;
+	if (call_at(c, depth, civ3_text_open, {script, name})) return;
+	call_at(c, depth, civ3_text_read_line);
+	call_at(c, depth, civ3_process_text_snippet, {rc::rd32(c.mem, globals::prefs_value), word});
+}
 
 // The section `name` of the script, read where it opens, its lines (past
 // a leading '#') walked for the first one whose condition is not one
@@ -502,9 +547,9 @@ void advisor_advice(rc::Cpu& c, AdvisorWords self, int32_t advisor) {
 			// The foreign advisor: a word of its own where one waits; else,
 			// the first time round, its text of the player's rank, or the
 			// line of FOREIGNADVICERANK in the script whose condition holds.
-			if (const uint32_t pending = method_at(c, depth, civ3_foreign_advice_pending, globals::foreign_advisor)) {
+			if (const uint32_t pending = method_at(c, depth, civ3_foreign_advisor_first_spoken, globals::foreign_advisor)) {
 				method_at(c, depth, civ3_foreign_advice_text, globals::foreign_advisor,
-				          {pending, method_at(c, depth, civ3_foreign_advice_arg, globals::foreign_advisor)});
+				          {pending, method_at(c, depth, civ3_foreign_advisor_next_word_kind, globals::foreign_advisor)});
 				return;
 			}
 			done = false;
@@ -875,6 +920,9 @@ bool foreign_advisor_show(rc::Cpu& c, uint32_t self) {
 
 } // namespace civ3::ui
 
+CIV3_ADAPTER(advisors_evaluate, civ3::ui::advisors_evaluate);
+CIV3_ADAPTER(advisor_say, civ3::ui::advisor_say);
+CIV3_ADAPTER(advisor_say_key, civ3::ui::advisor_say_key);
 CIV3_ADAPTER(foreign_advisor_word, civ3::ui::foreign_advisor_word);
 CIV3_ADAPTER(advisor_quip, civ3::ui::advisor_quip);
 CIV3_ADAPTER(advisor_advice, civ3::ui::advisor_advice);

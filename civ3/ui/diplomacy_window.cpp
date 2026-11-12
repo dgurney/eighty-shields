@@ -21,7 +21,7 @@
 
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_RECOMPILED(mp_poll);
-CIV3_RECOMPILED(advisor_say);
+CIV3_HAND_WRITTEN(advisor_say);
 CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(sound_mixer_remove);

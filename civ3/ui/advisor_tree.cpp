@@ -76,7 +76,7 @@ CIV3_HAND_WRITTEN(sprintf);
 CIV3_HAND_WRITTEN(advisor_click);
 CIV3_HAND_WRITTEN(advisor_draw);
 CIV3_HAND_WRITTEN(advisor_mouse_move);
-CIV3_RECOMPILED(advisor_say_key);
+CIV3_HAND_WRITTEN(advisor_say_key);
 CIV3_HAND_WRITTEN(advisors_hover_tabs);
 CIV3_RECOMPILED(color_from_rgb);
 CIV3_RECOMPILED(error_message);

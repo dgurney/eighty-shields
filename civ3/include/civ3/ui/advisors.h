@@ -3,6 +3,7 @@
 #pragma once
 
 #include "civ3/native.h"
+#include "civ3/ui/advisors_form.h"
 #include "civ3/view.h"
 
 namespace civ3 {
@@ -41,6 +42,23 @@ namespace ui {
 bool advisor_say_script(rc::Cpu& c, uint32_t depth, uint32_t name, uint32_t into, uint32_t line_at, uint32_t other_at,
                         uint32_t value_at);
 void advisor_say_skipping(rc::Cpu& c, uint32_t depth, uint32_t self, uint32_t name, uint32_t into);
+
+// A script line's condition (0x0049dca0) read from `line`: up to twice,
+// an advisor's name (one of the six tabs') and a mood (one of the four),
+// each where the line starts with it, case aside, and then skipped with
+// the spaces after it; their indexes kept at `advisor` and `mood` (0 where
+// none is found), either of which may be null.
+void advisors_evaluate(rc::Cpu& c, AdvisorsForm self, uint32_t line, gaddr<int32_t> advisor, gaddr<int32_t> mood);
+
+// The foreign advisor's next word on the diplomacy screen with `other`
+// (0x0042b2a0) into its trade word: the condition's value cleared, then
+// each kind in turn after the last (0 after 10) until one is said.
+void advisor_say(rc::Cpu& c, AdvisorWords self, int32_t other);
+
+// An advisor's word (0x0042b520, not for advisor 6, which has none): its
+// text emptied, then the first line of the script's section `name`, where
+// it opens.
+void advisor_say_key(rc::Cpu& c, AdvisorWords self, int32_t advisor, uint32_t name);
 
 // The foreign advisor's word on the diplomacy screen with `other`
 // (0x00427fc0) into `text`, of the kind its turn has (0x104):
@@ -161,3 +179,6 @@ CIV3_NATIVE(thiscall, civ3::ui::trade_advisor_advice, trade_advisor_advice);
 CIV3_NATIVE(thiscall, civ3::ui::culture_advisor_advice, culture_advisor_advice);
 CIV3_NATIVE(thiscall, civ3::ui::science_advisor_advice, science_advisor_advice);
 CIV3_NATIVE(thiscall, civ3::ui::military_advisor_advice, military_advisor_advice);
+CIV3_NATIVE(thiscall, civ3::ui::advisors_evaluate, advisors_evaluate);
+CIV3_NATIVE(thiscall, civ3::ui::advisor_say, advisor_say);
+CIV3_NATIVE(thiscall, civ3::ui::advisor_say_key, advisor_say_key);

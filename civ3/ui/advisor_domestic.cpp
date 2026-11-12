@@ -31,7 +31,7 @@ CIV3_HAND_WRITTEN(city_cycle_specialist_type);
 CIV3_HAND_WRITTEN(city_zoom_to);
 CIV3_RECOMPILED(civilopedia_open);
 CIV3_RECOMPILED(domestic_advisor_arrange);
-CIV3_RECOMPILED(date_before);
+CIV3_HAND_WRITTEN(date_before);
 CIV3_HAND_WRITTEN(player_gnp);
 CIV3_HAND_WRITTEN(player_total_income);
 CIV3_RECOMPILED(player_research_name);

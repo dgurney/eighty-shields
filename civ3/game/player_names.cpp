@@ -104,6 +104,15 @@ void leader_pronoun(Cpu& c, Player p, gaddr<char> out, int32_t size) {
 	call(c, civ3_text_change_case, {out.addr, 0});
 }
 
+// "his" or "her" (the labels 0xe7 and 0xe8), as leader_pronoun.
+void leader_possessive(Cpu& c, Player p, gaddr<char> out, int32_t size) {
+	const uint32_t key = leader_gender(c, p) == 1 ? 0xe8 : 0xe7;
+	const uint32_t label = rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + 4 * key);
+	const uint32_t text = call_method(c, civ3_text_buffer_check_ptr, globals::text_buffer, {label});
+	call_import(c, imports::lstrcpynA, {out.addr, text, u32(size)});
+	call(c, civ3_text_change_case, {out.addr, 0});
+}
+
 // Its colours: the civilization's (the scheme's entry 0x42, a RACE method
 // left recompiled), the bright one (0x44) and the text's (0x45).
 uint32_t civ_color(Cpu& c, Player p) {
@@ -160,6 +169,7 @@ CIV3_ADAPTER(player_leader_name, civ3::players::leader_name);
 CIV3_ADAPTER(player_leader_title, civ3::players::leader_title);
 CIV3_ADAPTER(player_leader_gender, civ3::players::leader_gender);
 CIV3_ADAPTER(player_leader_pronoun, civ3::players::leader_pronoun);
+CIV3_ADAPTER(player_leader_possessive, civ3::players::leader_possessive);
 CIV3_ADAPTER(player_civ_color, civ3::players::civ_color);
 CIV3_ADAPTER(player_color, civ3::players::color);
 CIV3_ADAPTER(player_text_color, civ3::players::text_color);

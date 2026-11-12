@@ -13,7 +13,7 @@ struct AdvisorsFormLayout {
 	embed<Form> form;                  // 0x0000
 	uint32_t screens[8];               // 0x0574, by index, six and two empty places
 	char tab_names[7][0x104];          // 0x0594, the tabs' names, and the word after them
-	uint8_t pad0[0x10c0 - 0x0cb0];
+	char mood_names[4][0x104];         // 0x0cb0, the advisors' moods (#ADVISOR_MOODS), which a script line's condition may name
 	char tip[0x104];                   // 0x10c0, the hovered tab's tooltip
 	uint8_t pad1[0x2510 - 0x11c4];
 	int32_t current;                   // 0x2510, the screen shown
@@ -31,6 +31,7 @@ struct AdvisorsFormLayout {
 };
 static_assert(offsetof(AdvisorsFormLayout, screens) == 0x574);
 static_assert(offsetof(AdvisorsFormLayout, tab_names) == 0x594);
+static_assert(offsetof(AdvisorsFormLayout, mood_names) == 0x0cb0);
 static_assert(offsetof(AdvisorsFormLayout, tip) == 0x10c0);
 static_assert(offsetof(AdvisorsFormLayout, current) == 0x2510);
 static_assert(offsetof(AdvisorsFormLayout, key_after) == 0x251c);
@@ -41,7 +42,7 @@ static_assert(offsetof(AdvisorsFormLayout, area_bottom) == 0x2534);
 
 struct AdvisorsForm : View<AdvisorsForm, AdvisorsFormLayout> {
 	using View::View;
-	CIV3_FIELDS(form, screens, tab_names, tip, current, hovered, mood, key_after, plain_font, bold_font, area_left,
+	CIV3_FIELDS(form, screens, tab_names, mood_names, tip, current, hovered, mood, key_after, plain_font, bold_font, area_left,
 	            area_top, area_right, area_bottom)
 
 	// Its sprites, 0x2c bytes each: its ten backgrounds (the ninth the word

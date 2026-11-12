@@ -84,6 +84,27 @@ void foreign_advisor_on_double(rc::Cpu& c, uint32_t self, int32_t x, int32_t y);
 // The right button (slot 0x80): the Civilopedia, or with shift the menu.
 void foreign_advisor_on_right(rc::Cpu& c, uint32_t self, int32_t x, int32_t y);
 
+// The screen's next word's kind on a leader (0x00535680): its count of
+// words said (0x3754) turned to the next of 0, 1 and 2.
+int32_t foreign_advisor_next_word_kind(rc::Cpu& c, uint32_t self);
+// The first of its eight leaders spoken to (0x005356b0), or 0 for none.
+int32_t foreign_advisor_first_spoken(rc::Cpu& c, uint32_t self);
+// The foreign advisor's word on the leader `which` of those it compares
+// (0x00534cf0), or with -1 on one that rand picks of those the player has
+// met past the first, of a kind rand picks; the advisor's text then made
+// in its word (advisor_say_key), the time it spoke (0x5ac) kept and the
+// screen refreshed. Of kind 0 the leader's mood toward the player
+// (FA_HAPPINESS_1, or _2 for the two worst moods), with a label's line
+// of it. On the relations tab, kind 1 the strongest attack of their units
+// that the player has seen or knows of through an embassy or spy, kept by
+// player at 0x3758 (FA_BEST_UNIT, else FA_NO_KNOWLEDGE), and kind 2 the
+// two cultures compared (FA_CULTURAL). On the trade tab, with a trade
+// route between them, kind 1 a resource they could sell the player
+// (FA_IMPORT_GOOD, else FA_NO_SURPLUS) and kind 2 one the player could
+// sell them (FA_EXPORT_GOOD, else FA_WE_NO_SURPLUS); without one,
+// FA_NO_CAN_TRADE. Whether a leader was there to speak of.
+bool foreign_advice_text(rc::Cpu& c, uint32_t self, int32_t which, int32_t kind);
+
 } // namespace civ3::ui
 
 CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_knows_pair, foreign_advisor_knows_pair);
@@ -112,3 +133,6 @@ CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_on_left, foreign_advisor_on_left
 CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_on_button, foreign_advisor_on_button);
 CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_on_double, foreign_advisor_on_double);
 CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_on_right, foreign_advisor_on_right);
+CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_next_word_kind, foreign_advisor_next_word_kind);
+CIV3_NATIVE(thiscall, civ3::ui::foreign_advisor_first_spoken, foreign_advisor_first_spoken);
+CIV3_NATIVE(thiscall, civ3::ui::foreign_advice_text, foreign_advice_text);
