@@ -1,6 +1,6 @@
 // The tech tree (F6): the science advisor's chart of the era's technologies,
 // which sets the player's research and goals, and picks the tech a spy
-// steals. One static form (the global tech_pictures).
+// steals. One static form (the global tech_tree).
 #pragma once
 
 #include "civ3/native.h"

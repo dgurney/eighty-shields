@@ -1,4 +1,4 @@
-// The wonders screen (F7, the global info_screen_f7): a form with a page of
+// The wonders screen (F7, the global wonders_screen): a form with a page of
 // six rows of wonders built or being built, by a scroll bar; and the splash
 // that fades in the picture of a wonder as it is built.
 #pragma once

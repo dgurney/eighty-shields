@@ -277,7 +277,7 @@ bool foreign_advisor_word(rc::Cpu& c, AdvisorWords self, uint32_t text, int32_t 
 		const auto goods = [&] { return Field<int32_t>(c.mem, globals::scenario_good_count).get(); };
 		const auto amount = [&](int32_t g) {
 			return static_cast<int32_t>(
-			    method_at(c, depth, civ3_trade_net_resource_amount, globals::resources_by_player, {u32(g), u32(from), u32(to)}));
+			    method_at(c, depth, civ3_trade_net_resource_amount, globals::trade_advisor, {u32(g), u32(from), u32(to)}));
 		};
 		if (goods() <= 0) return false;
 		for (int32_t g = 0; g < goods(); ++g)
@@ -502,15 +502,15 @@ void advisor_advice(rc::Cpu& c, AdvisorWords self, int32_t advisor) {
 			// The foreign advisor: a word of its own where one waits; else,
 			// the first time round, its text of the player's rank, or the
 			// line of FOREIGNADVICERANK in the script whose condition holds.
-			if (const uint32_t pending = method_at(c, depth, civ3_foreign_advice_pending, globals::foreign_advice)) {
-				method_at(c, depth, civ3_foreign_advice_text, globals::foreign_advice,
-				          {pending, method_at(c, depth, civ3_foreign_advice_arg, globals::foreign_advice)});
+			if (const uint32_t pending = method_at(c, depth, civ3_foreign_advice_pending, globals::foreign_advisor)) {
+				method_at(c, depth, civ3_foreign_advice_text, globals::foreign_advisor,
+				          {pending, method_at(c, depth, civ3_foreign_advice_arg, globals::foreign_advisor)});
 				return;
 			}
 			done = false;
 			if (!rc::rd32(c.mem, self.addr + 0x714)) {
 				done = true;
-				if (!static_cast<uint8_t>(method_at(c, depth, civ3_foreign_advice_text, globals::foreign_advice, {~0u, 0}))) {
+				if (!static_cast<uint8_t>(method_at(c, depth, civ3_foreign_advice_text, globals::foreign_advisor, {~0u, 0}))) {
 					const uint32_t script = direct_at<paths::scenario_resolve>(
 					    c, depth, Scenario(c, globals::scenario), gaddr<const char>(rc::rd32(c.mem, globals::script_file)),
 					    true).addr;

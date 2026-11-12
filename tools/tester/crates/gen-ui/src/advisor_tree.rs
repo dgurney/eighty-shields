@@ -390,9 +390,9 @@ fn stubs() -> Vec<(String, Guest)> {
         // mp_send_pillage) the same after its bombard's flag, of which the receiver reads only the byte
         // (0x00479e3b).
         ("mp_message_send".to_owned(), g(3, l(&["push esi", "push edi", "push ecx", "mov esi, dword ptr [esp+20]", "mov ecx, dword ptr [esi]",
-            "sub ecx, 0x30", "shr ecx, 2", "add esi, 0x30", "lea edi, dword ptr [{tech_pictures}]", "rep movsd",
-            "mov esi, dword ptr [esp+20]", "cmp dword ptr [esi+4], 0x14", "jne 1f", "and dword ptr [{tech_pictures}+8], 0xff", "1:",
-            "cmp dword ptr [esi+4], 0x61", "jne 2f", "and dword ptr [{tech_pictures}], 0xff", "2:",
+            "sub ecx, 0x30", "shr ecx, 2", "add esi, 0x30", "lea edi, dword ptr [{tech_tree}]", "rep movsd",
+            "mov esi, dword ptr [esp+20]", "cmp dword ptr [esi+4], 0x14", "jne 1f", "and dword ptr [{tech_tree}+8], 0xff", "1:",
+            "cmp dword ptr [esi+4], 0x61", "jne 2f", "and dword ptr [{tech_tree}], 0xff", "2:",
             "pop ecx", "pop edi", "pop esi", "ret"])).game()),
         ("tech_tree_destruct".to_owned(), g(0, rl(&["ret"])).this().game()),
     ]

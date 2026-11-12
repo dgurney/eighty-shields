@@ -400,7 +400,7 @@ void domestic_advisor_right_up(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 		const uint32_t chosen = city_at(c, held);
 		if (!chosen) continue;
 		// To the cultural advisor, on that city.
-		direct<culture_advisor_select_city>(c, Form(c, globals::culture_advisor_state), chosen);
+		direct<culture_advisor_select_city>(c, Form(c, globals::culture_advisor), chosen);
 		const uint32_t current = globals::advisors + offsetof(AdvisorsFormLayout, current);
 		if (rd(c, current) == 4) continue;
 		const AdvisorsForm advisors(c, globals::advisors);

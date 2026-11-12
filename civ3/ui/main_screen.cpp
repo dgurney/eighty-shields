@@ -65,7 +65,7 @@ CIV3_RECOMPILED(timer_stop);
 CIV3_HAND_WRITTEN(city_zoom_to);
 CIV3_RECOMPILED(units_control_toggle);
 CIV3_RECOMPILED(advisors_open);
-CIV3_RECOMPILED(info_screen_f7_show);
+CIV3_RECOMPILED(wonders_screen_show);
 CIV3_RECOMPILED(victory_status_show);
 CIV3_RECOMPILED(palace_view_show);
 CIV3_RECOMPILED(spaceship_screen_update);
@@ -1440,7 +1440,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 		case 0x71: case 0x72: case 0x73: case 0x74: case 0x75:
 			method_at(c, depth, civ3_advisors_open, globals::advisors, {u32(key - 0x70)});
 			return 1;
-		case 0x76: method_at(c, depth, civ3_info_screen_f7_show, globals::info_screen_f7); return 1;
+		case 0x76: method_at(c, depth, civ3_wonders_screen_show, globals::wonders_screen); return 1;
 		case 0x77: method_at(c, depth, civ3_victory_status_show, globals::victory_status); return 1;
 		case 0x78:
 			if (rc::rd8(c.mem, globals::game_setup_unknown_1a72)) return 1;

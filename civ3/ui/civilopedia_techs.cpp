@@ -243,7 +243,7 @@ void civilopedia_tech_picture(rc::Cpu& c, CivilopediaEntry self, int32_t x, int3
 	constexpr uint32_t depth = 0x38;
 	const uint32_t picture = c.esp - depth;
 	method_at(c, depth, civ3_sprite_construct, picture);
-	method_at(c, depth, civ3_tech_picture, globals::tech_pictures, {u32(self.record()), picture});
+	method_at(c, depth, civ3_tech_picture, globals::tech_tree, {u32(self.record()), picture});
 	method_at(c, depth, civ3_sprite_draw, picture, {form_surface(c), u32(x + 1), u32(y + 1), 0});
 	method_at(c, depth, civ3_sprite_release, picture);
 	end_sprite(c, depth, picture);

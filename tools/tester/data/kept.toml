@@ -1341,7 +1341,7 @@ fonts_init = { frame = [], registers = [] }
 fonts_initialize = { frame = [], registers = [] }
 fonts_shutdown = { frame = [], registers = [] }
 fopen = { frame = [], registers = [] }
-foreign_advice_initialize = { frame = [], registers = [] }
+foreign_advisor_initialize = { frame = [], registers = [] }
 foreign_advisor_base_delete = { frame = [], registers = [] }
 foreign_advisor_can_close = { frame = [], registers = [] }
 foreign_advisor_count_crossing = { frame = [], registers = [] }
@@ -1538,7 +1538,7 @@ improvements_list_click = { frame = [], registers = [] }
 improvements_list_slot_74 = { frame = [], registers = [] }
 improvements_list_slot_80 = { frame = [], registers = [] }
 improvements_list_slot_84 = { frame = [], registers = [] }
-info_screen_f7_initialize = { frame = [], registers = [] }
+wonders_screen_initialize = { frame = [], registers = [] }
 ini_file_path = { frame = [], registers = [] }
 initialize_map_music = { frame = [], registers = [] }
 input_timer_destroy = { frame = [], registers = [] }
@@ -1920,8 +1920,8 @@ opengl_stipple_off = { frame = [], registers = [] }
 opengl_stipple_on = { frame = [], registers = [] }
 operator_delete = { frame = [], registers = [] }
 operator_new = { frame = [], registers = [] }
-other_window_a_initialize = { frame = [], registers = [] }
-other_window_b_initialize = { frame = [], registers = [] }
+domestic_advisor_initialize = { frame = [], registers = [] }
+military_advisor_initialize = { frame = [], registers = [] }
 outpost_item_delete = { frame = [], registers = [] }
 outpost_list_delete = { frame = [], registers = [] }
 outpost_list_destroy = { frame = [], registers = [] }
@@ -2527,7 +2527,7 @@ resource_is_strategic = { frame = [], registers = [] }
 resource_is_tradable = { frame = [], registers = [] }
 resource_read = { frame = [], registers = [] }
 resource_write = { frame = [], registers = [] }
-resources_by_player_initialize = { frame = [], registers = [] }
+trade_advisor_initialize = { frame = [], registers = [] }
 resources_resize = { frame = [], registers = [] }
 rewind = { frame = [], registers = [] }
 right_click_menu_construct = { frame = [], registers = [] }
@@ -3671,7 +3671,7 @@ units_load_art = { frame = [], registers = [] }
 unread_dword_initialize = { frame = [], registers = [] }
 unread_spaceship_colors_initialize = { frame = [], registers = [] }
 unread_spaceship_ready_colors_initialize = { frame = [], registers = [] }
-unused_buttons_form_initialize = { frame = [], registers = [] }
+science_advisor_initialize = { frame = [], registers = [] }
 unused_form_initialize = { frame = [], registers = [] }
 unused_game_popup_a_initialize = { frame = [], registers = [] }
 unused_game_popup_b_initialize = { frame = [], registers = [] }

@@ -226,7 +226,7 @@ fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     background(cx)?;
     advisors_window(cx)?;
     // The cultural screen, whose list a right click looks a city up in: none yet.
-    let culture = cx.places["culture_advisor_state"];
+    let culture = cx.places["culture_advisor"];
     cx.st.write(culture + 0x294C, &d(0));
     Ok(at)
 }

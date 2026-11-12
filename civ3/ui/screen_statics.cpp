@@ -53,20 +53,20 @@ CIV3_RECOMPILED(culture_advisor_construct);
 CIV3_RECOMPILED(demographics_construct);
 CIV3_RECOMPILED(era_splash_construct);
 CIV3_RECOMPILED(espionage_screen_construct);
-CIV3_RECOMPILED(foreign_advice_construct);
+CIV3_RECOMPILED(foreign_advisor_construct);
 CIV3_HAND_WRITTEN(game_menu_construct);
-CIV3_RECOMPILED(info_screen_f7_construct);
+CIV3_RECOMPILED(wonders_screen_construct);
 CIV3_RECOMPILED(main_screen_construct);
 CIV3_RECOMPILED(menu_unit_items_construct);
-CIV3_RECOMPILED(other_window_a_construct);
-CIV3_RECOMPILED(other_window_b_construct);
+CIV3_RECOMPILED(domestic_advisor_construct);
+CIV3_RECOMPILED(military_advisor_construct);
 CIV3_RECOMPILED(palace_view_construct);
 CIV3_RECOMPILED(replay_screen_construct);
-CIV3_RECOMPILED(resources_by_player_construct);
+CIV3_RECOMPILED(trade_construct);
 CIV3_RECOMPILED(spaceship_screen_construct);
 CIV3_RECOMPILED(tile_info_construct);
 CIV3_RECOMPILED(tutorial_construct);
-CIV3_RECOMPILED(unused_buttons_form_construct);
+CIV3_RECOMPILED(science_advisor_construct);
 CIV3_RECOMPILED(unused_form_construct);
 CIV3_RECOMPILED(wonder_movie_construct);
 
@@ -159,24 +159,24 @@ CIV3_CDECL(campaign_screen_initialize) { return object(c, civ3_campaign_screen_c
 CIV3_CDECL(main_screen_initialize) { return object(c, civ3_main_screen_construct, globals::main_screen, entries::main_screen_destroy); }
 CIV3_CDECL(menu_unit_items_initialize) { return object(c, civ3_menu_unit_items_construct, globals::menu_unit_items, entries::menu_unit_items_destroy); }
 CIV3_CDECL(credits_initialize) { return object(c, civ3_credits_construct, globals::credits, entries::credits_destroy); }
-CIV3_CDECL(culture_advisor_initialize) { return object(c, civ3_culture_advisor_construct, globals::culture_advisor_state, entries::culture_advisor_destroy); }
+CIV3_CDECL(culture_advisor_initialize) { return object(c, civ3_culture_advisor_construct, globals::culture_advisor, entries::culture_advisor_destroy); }
 CIV3_CDECL(demographics_initialize) { return object(c, civ3_demographics_construct, globals::demographics, entries::demographics_destroy); }
-CIV3_CDECL(other_window_a_initialize) { return object(c, civ3_other_window_a_construct, globals::other_window_a, entries::other_window_a_destroy); }
+CIV3_CDECL(domestic_advisor_initialize) { return object(c, civ3_domestic_advisor_construct, globals::domestic_advisor, entries::domestic_advisor_destroy); }
 CIV3_CDECL(era_splash_initialize) { return object(c, civ3_era_splash_construct, globals::era_splash, entries::era_splash_destroy); }
 CIV3_CDECL(espionage_screen_initialize) { return object(c, civ3_espionage_screen_construct, globals::espionage_screen, entries::espionage_screen_destroy); }
 CIV3_CDECL(unused_form_initialize) { return object(c, civ3_unused_form_construct, globals::unused_form, entries::unused_form_destroy); }
-CIV3_CDECL(foreign_advice_initialize) { return object(c, civ3_foreign_advice_construct, globals::foreign_advice, entries::foreign_advice_destroy); }
+CIV3_CDECL(foreign_advisor_initialize) { return object(c, civ3_foreign_advisor_construct, globals::foreign_advisor, entries::foreign_advisor_destroy); }
 CIV3_CDECL(game_menu_initialize) { return object(c, civ3_game_menu_construct, globals::game_menu, entries::game_menu_destroy); }
-CIV3_CDECL(other_window_b_initialize) { return object(c, civ3_other_window_b_construct, globals::other_window_b, entries::other_window_b_destroy); }
+CIV3_CDECL(military_advisor_initialize) { return object(c, civ3_military_advisor_construct, globals::military_advisor, entries::military_advisor_destroy); }
 CIV3_CDECL(palace_view_initialize) { return object(c, civ3_palace_view_construct, globals::palace_view, entries::palace_view_destroy); }
 CIV3_CDECL(replay_screen_initialize) { return object(c, civ3_replay_screen_construct, globals::replay_screen, entries::replay_screen_destroy); }
-CIV3_CDECL(unused_buttons_form_initialize) { return object(c, civ3_unused_buttons_form_construct, globals::unused_buttons_form, entries::unused_buttons_form_destroy); }
+CIV3_CDECL(science_advisor_initialize) { return object(c, civ3_science_advisor_construct, globals::science_advisor, entries::science_advisor_destroy); }
 CIV3_CDECL(spaceship_screen_initialize) { return object(c, civ3_spaceship_screen_construct, globals::spaceship_screen, entries::spaceship_screen_destroy); }
 CIV3_CDECL(tile_info_initialize) { return object(c, civ3_tile_info_construct, globals::tile_info, entries::tile_info_destroy); }
-CIV3_CDECL(resources_by_player_initialize) { return object(c, civ3_resources_by_player_construct, globals::resources_by_player, entries::resources_by_player_destroy); }
+CIV3_CDECL(trade_advisor_initialize) { return object(c, civ3_trade_construct, globals::trade_advisor, entries::trade_advisor_destroy); }
 CIV3_CDECL(tutorial_initialize) { return object(c, civ3_tutorial_construct, globals::tutorial, entries::tutorial_destroy); }
 CIV3_CDECL(wonder_movie_initialize) { return object(c, civ3_wonder_movie_construct, globals::wonder_movie, entries::wonder_movie_destroy); }
-CIV3_CDECL(info_screen_f7_initialize) { return object(c, civ3_info_screen_f7_construct, globals::info_screen_f7, entries::info_screen_f7_destroy); }
+CIV3_CDECL(wonders_screen_initialize) { return object(c, civ3_wonders_screen_construct, globals::wonders_screen, entries::wonders_screen_destroy); }
 
 // The credits' screen: its forms, buttons, sprite, surface and timer, the
 // vtables of its window and surface, the stack and the dwords at 0x574

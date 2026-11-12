@@ -479,7 +479,7 @@ int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached_arg) {
 			}
 			// The popup's text, and its picture of a tech.
 			const auto show_picture = [&](int32_t t) {
-				method_at(c, depth, civ3_tech_picture, globals::tech_pictures, {u32(t), picture});
+				method_at(c, depth, civ3_tech_picture, globals::tech_tree, {u32(t), picture});
 				Popup(c, popup).unknown_13d8() =
 				    static_cast<int32_t>(Field<uint32_t>(c.mem, popup + Popup::no_image_at) == 0 ? picture : 0);
 				method_at(c, depth, civ3_popup_picture_set, popup + Popup::image_at, {picture, 0, u32(t)});

@@ -370,10 +370,10 @@ void city_form_show(rc::Cpu& c, CityForm self, uint32_t city_addr, int32_t opene
 	Field<uint8_t>(c.mem, globals::city_form_kept_zoom) = Field<uint8_t>(c.mem, globals::map_zoomed);
 	Field<uint32_t>(c.mem, globals::battle_shown) |= 1;
 	const auto shown = [&](uint32_t w) { return call_method(c, civ3_window_shown, w) != 0; };
-	Field<uint8_t>(c.mem, globals::city_form_kept_window_a) = shown(globals::other_window_a);
-	const bool b = shown(globals::other_window_b);
+	Field<uint8_t>(c.mem, globals::city_form_kept_domestic_advisor) = shown(globals::domestic_advisor);
+	const bool b = shown(globals::military_advisor);
 	Field<uint8_t>(c.mem, globals::city_form_shift_held) = 0;
-	Field<uint8_t>(c.mem, globals::city_form_kept_window_b) = b;
+	Field<uint8_t>(c.mem, globals::city_form_kept_military_advisor) = b;
 	self.opener() = opener;
 	self.city() = city_addr;
 	direct<city_form_center>(c, self);

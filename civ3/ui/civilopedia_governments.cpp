@@ -103,7 +103,7 @@ void civilopedia_government_picture(rc::Cpu& c, CivilopediaEntry self, int32_t x
 	} else if (const int32_t tech = government(c, self).required_tech(); tech != -1) {
 		// Its tech's picture.
 		method_at(c, depth, civ3_sprite_construct, other_sprite);
-		method_at(c, depth, civ3_tech_picture, globals::tech_pictures, {u32(tech), other_sprite});
+		method_at(c, depth, civ3_tech_picture, globals::tech_tree, {u32(tech), other_sprite});
 		draw(other_sprite);
 		method_at(c, depth, civ3_sprite_release, other_sprite);
 		end_sprite(c, depth, other_sprite);

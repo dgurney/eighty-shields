@@ -66,10 +66,10 @@ CIV3_RECOMPILED(main_menu_reset_tutorial);
 CIV3_RECOMPILED(tutorial_load);
 CIV3_RECOMPILED(main_screen_start_turns);
 CIV3_RECOMPILED(diplomacy_form_reset);
-CIV3_RECOMPILED(main_menu_reset_window_a);
-CIV3_RECOMPILED(main_menu_reset_resources);
-CIV3_RECOMPILED(main_menu_reset_window_b);
-CIV3_RECOMPILED(main_menu_reset_foreign_advice);
+CIV3_RECOMPILED(domestic_advisor_reset_for_game);
+CIV3_RECOMPILED(trade_advisor_reset_for_game);
+CIV3_RECOMPILED(military_advisor_reset_for_game);
+CIV3_RECOMPILED(foreign_advisor_reset_for_game);
 CIV3_RECOMPILED(main_menu_reset_culture);
 CIV3_HAND_WRITTEN(player_recompute_auto_improvements);
 CIV3_HAND_WRITTEN(trade_net_recompute_player_connections);
@@ -398,11 +398,11 @@ void civ3::save::rebuild_trade_network(rc::Cpu& c) {
 }
 
 void civ3::save::reset_screens(rc::Cpu& c) {
-	call_method(c, civ3_main_menu_reset_window_a, globals::other_window_a);
-	call_method(c, civ3_main_menu_reset_resources, globals::resources_by_player);
-	call_method(c, civ3_main_menu_reset_window_b, globals::other_window_b);
-	call_method(c, civ3_main_menu_reset_foreign_advice, globals::foreign_advice);
-	call_method(c, civ3_main_menu_reset_culture, globals::culture_advisor_state);
+	call_method(c, civ3_domestic_advisor_reset_for_game, globals::domestic_advisor);
+	call_method(c, civ3_trade_advisor_reset_for_game, globals::trade_advisor);
+	call_method(c, civ3_military_advisor_reset_for_game, globals::military_advisor);
+	call_method(c, civ3_foreign_advisor_reset_for_game, globals::foreign_advisor);
+	call_method(c, civ3_main_menu_reset_culture, globals::culture_advisor);
 }
 
 void civ3::tutorial::unload(rc::Cpu& c, Tutorial self) {

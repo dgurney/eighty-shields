@@ -248,7 +248,7 @@ void unlock_technology(rc::Cpu& c, Player p, int32_t t, uint32_t researched_arg,
 		call_at(c, inner, civ3_text_param_link, {0, tech(c, t).name().addr, link});
 		const uint32_t flag = multiplayer(c, inner) ? civ3::Popup::not_now : 0u;
 		method_at(c, inner, civ3_popup_set_text_key, popup, {globals::script_path, globals::str_tech_free, none, 0, flag});
-		method_at(c, inner, civ3_tech_picture, globals::tech_pictures, {u32(t), picture});
+		method_at(c, inner, civ3_tech_picture, globals::tech_tree, {u32(t), picture});
 		show_picture(c, inner, popup, picture, t);
 		method_at(c, inner, civ3_popup_show, popup, {0, 0});
 	}

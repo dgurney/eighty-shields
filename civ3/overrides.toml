@@ -666,7 +666,7 @@ players_era = { address = 0x00a52f8c }
 # person's achievements announced.
 tutorial_on = { address = 0x00c9c45c, size = 1 }
 # The espionage screen (espionage_screen_open's), the techs' small
-# pictures (the tech tree's sprites, tech_pictures' 0x27ac: 0x2c bytes by
+# pictures (the tech tree's sprites, tech_tree's 0x27ac: 0x2c bytes by
 # tech), the units' art (unit_refresh_art's) and the era's splash
 # (era_splash_show's).
 espionage_screen = { address = 0x00a422f8 }
@@ -680,9 +680,9 @@ era_splash = { address = 0x00a40820 }
 # The diplomacy form's byte that it is open (the form's 0xea7), which
 # keeps the person's research and era popups away meanwhile.
 diplomacy_form_open = { address = 0x00a360a7, size = 1 }
-# The techs' pictures (tech_picture's object), and the advisors' screens
-# (advisors_open's).
-tech_pictures = { address = 0x00c91cf0 }
+# The tech tree's screen (its class's vtable 0x0066f420), also the object
+# of tech_picture, and the advisors' screens (advisors_open's).
+tech_tree = { address = 0x00c91cf0 }
 # The page the science advisor shows, which picks its background [guess].
 science_advisor_page = { address = 0x00c92fd4 }
 # The tech tree's strings and art; the scenario's era records (0x10c bytes each)
@@ -998,19 +998,19 @@ shake_y_back = { address = 0x00a283c9, size = 1 }
 # tile another city works, and the improvements' icons and the list's
 # small icons of their gold, tourism, culture and happiness.
 # What the screen keeps as it opens, to restore as it closes: the message
-# log's being shown, the map's zoom, two other windows' being shown [guess:
-# screens it covers]; whether Shift is held over the production queue, as
+# log's being shown, the map's zoom, the domestic and military advisors'
+# being shown; whether Shift is held over the production queue, as
 # the screen's key handler (city_form_key_up_down) shows the production
 # list's other texts and the queue's other title meanwhile, which the screen
 # clears as it opens; the city the map's renderer marks (its 0x3e94); the
 # main screen's animator.
 city_form_shift_held = { address = 0x007409f8, size = 1 }
-city_form_kept_window_b = { address = 0x007409f9, size = 1 }
-city_form_kept_window_a = { address = 0x007409fa, size = 1 }
+city_form_kept_military_advisor = { address = 0x007409f9, size = 1 }
+city_form_kept_domestic_advisor = { address = 0x007409fa, size = 1 }
 city_form_kept_zoom = { address = 0x007409fb, size = 1 }
 city_form_kept_log = { address = 0x007409fc, size = 1 }
-other_window_a = { address = 0x00a38c18 }
-other_window_b = { address = 0x00b450f8 }
+domestic_advisor = { address = 0x00a38c18 }
+military_advisor = { address = 0x00b450f8 }
 map_city_shown = { address = 0x009cb434 }
 animator = { address = 0x00a268b8, size = 0x1af0, container = { type = "civ3::AnimatorLayout", header = "civ3/ui/animator.h" } }
 str_editorbldg = { address = 0x00684020, size = 11 }
@@ -1102,10 +1102,10 @@ str_art_leader_highlight = { address = 0x0072ad98, size = 34 }
 # The pictures of the foreign advisor's button [guess: the advisors'], three
 # sprites.
 advisor_button_sprites = { address = 0x00b3eda8, size = 0x84 }
-# The foreign advisor's words of its own [guess] (foreign_advice_*), the
-# script's section of its words on the player's rank, and the value of the
+# The foreign advisor's screen (its class's vtable 0x0066c930), the
+# object of foreign_advice_*; the script's section of its words on the player's rank, and the value of the
 # last of its conditions [guess].
-foreign_advice = { address = 0x00a46980 }
+foreign_advisor = { address = 0x00a46980 }
 str_foreign_advice_rank = { address = 0x00684644, size = 18 }
 advice_value = { address = 0x009b22b0 }
 # The script's sections of the foreign advisor's words on the diplomacy
@@ -1134,9 +1134,9 @@ str_dipl_trade_water = { address = 0x0072a3f4, size = 23 }
 str_dipl_foreign_betrayal = { address = 0x0068442c, size = 28 }
 str_dipl_foreign_liar = { address = 0x00684448, size = 24 }
 str_dipl_foreign_have_not_met = { address = 0x00684460, size = 32 }
-# The resources each player has, by good [guess] (trade_net_resource_amount's
-# object).
-resources_by_player = { address = 0x00c95d58 }
+# The trade advisor's screen (its class's vtable 0x0066f750), the object of
+# trade_net_resource_amount.
+trade_advisor = { address = 0x00c95d58 }
 # The script's sections of the advisors' quips.
 str_quip_timesleep = { address = 0x006847ec, size = 10 }
 str_quip_mysterious = { address = 0x006847e0, size = 11 }
@@ -1227,7 +1227,7 @@ keys_off = { address = 0x0072c2cc, size = 1 }
 drag_states = { address = 0x00b3e348, size = 0x58 }
 zoom_city = { address = 0x00729208 }
 notice_popup = { address = 0x009b4e68, size = 0x26e8 }
-info_screen_f7 = { address = 0x00ca7cd0 }
+wonders_screen = { address = 0x00ca7cd0 }
 start_pending = { address = 0x00a94b18 }
 # The folder that a saved game's files are searched for in, which the save
 # holds after its records (serialize_game_data), and the path of the saved game that a
@@ -2310,7 +2310,7 @@ credits = { address = 0x00a283f0, size = 0x23f8 }
 # The credits' window's and surface's vtables (credits_construct).
 credits_vtable = { address = 0x0066ba10 }
 credits_part_vtable = { address = 0x0066b9fc }
-culture_advisor_state = { address = 0x00a2a7f0 }
+culture_advisor = { address = 0x00a2a7f0 }
 sound_system = { address = 0x00a5008e, size = 2 }
 sound_opened = { address = 0x00b42610, size = 1 }
 unknown_0074cf90 = { address = 0x007300d8 }
@@ -3258,7 +3258,8 @@ str_adding_remark_group = { address = 0x0072d754, size = 31 }
 # The static constructors' of civ3/ui/screen_statics.cpp and
 # civ3/game/game_statics.cpp: the input's timer (input_pause and
 # input_resume), a vector that 0x0058b900 fills [guess: the replay
-# screen's, by its callers], two forms, two game popups and 22 sprites
+# screen's, by its callers], a form, the science advisor's screen (its
+# class's vtable 0x0066ec40), two game popups and 22 sprites
 # that nothing but their constructors and destructors use; the scenario
 # screen's background (Art\Scenario Mgmt\x_Scenario Mgmt Back.pcx) and
 # art\file.pcx's third icon, which scenario_row_draw draws, and the bytes
@@ -3268,7 +3269,7 @@ str_adding_remark_group = { address = 0x0072d754, size = 31 }
 input_timer = { address = 0x009f6500, size = 0x30 }
 replay_vector = { address = 0x00c885b4, size = 0x10 }
 unused_form = { address = 0x00a463a0 }
-unused_buttons_form = { address = 0x00c8e860 }
+science_advisor = { address = 0x00c8e860 }
 unused_game_popup_a = { address = 0x009f3e38, size = 0x26b4 }
 unused_game_popup_b = { address = 0x009f1780, size = 0x26b4 }
 unused_popup_sprites = { address = 0x009b4a98, size = 0x3c8 }
@@ -6149,7 +6150,7 @@ recompiled = true
 address = 0x0047a880
 recompiled = true
 
-[info_screen_f7_show]
+[wonders_screen_show]
 address = 0x005d08a0
 recompiled = true
 
@@ -24957,11 +24958,11 @@ returns = "none"
 address = 0x004fbdb0
 recompiled = true
 
-[main_menu_reset_foreign_advice]
+[foreign_advisor_reset_for_game]
 address = 0x00535a30
 recompiled = true
 
-[main_menu_reset_resources]
+[trade_advisor_reset_for_game]
 address = 0x005b0010
 recompiled = true
 
@@ -24969,11 +24970,11 @@ recompiled = true
 address = 0x005b0b00
 recompiled = true
 
-[main_menu_reset_window_a]
+[domestic_advisor_reset_for_game]
 address = 0x0051f250
 recompiled = true
 
-[main_menu_reset_window_b]
+[military_advisor_reset_for_game]
 address = 0x00576670
 recompiled = true
 
@@ -31159,18 +31160,18 @@ recompiled = true
 address = 0x004fccd0
 recompiled = true
 
-[other_window_a_initialize]
+[domestic_advisor_initialize]
 address = 0x0051cb00
 args = []
 globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
 returns = "none"
 level = "readable"
 
-[other_window_a_construct]
+[domestic_advisor_construct]
 address = 0x0051f630
 recompiled = true
 
-[other_window_a_destroy]
+[domestic_advisor_destroy]
 address = 0x0051cb20
 recompiled = true
 
@@ -31222,18 +31223,18 @@ recompiled = true
 address = 0x0052bc60
 recompiled = true
 
-[foreign_advice_initialize]
+[foreign_advisor_initialize]
 address = 0x0052e200
 args = []
 globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
 returns = "none"
 level = "readable"
 
-[foreign_advice_construct]
+[foreign_advisor_construct]
 address = 0x00533ad0
 recompiled = true
 
-[foreign_advice_destroy]
+[foreign_advisor_destroy]
 address = 0x0052e220
 recompiled = true
 
@@ -31251,18 +31252,18 @@ globals = { game_menu = "image" }
 returns = "none"
 level = "readable"
 
-[other_window_b_initialize]
+[military_advisor_initialize]
 address = 0x0056da60
 args = []
 globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
 returns = "none"
 level = "readable"
 
-[other_window_b_construct]
+[military_advisor_construct]
 address = 0x00573d30
 recompiled = true
 
-[other_window_b_destroy]
+[military_advisor_destroy]
 address = 0x0056da80
 recompiled = true
 
@@ -31299,18 +31300,18 @@ globals = { replay_screen = "image" }
 returns = "none"
 level = "readable"
 
-[unused_buttons_form_initialize]
+[science_advisor_initialize]
 address = 0x005a2970
 args = []
 globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
 returns = "none"
 level = "readable"
 
-[unused_buttons_form_construct]
+[science_advisor_construct]
 address = 0x005a3070
 recompiled = true
 
-[unused_buttons_form_destroy]
+[science_advisor_destroy]
 address = 0x005a2990
 recompiled = true
 
@@ -31344,18 +31345,18 @@ recompiled = true
 address = 0x005aa6e0
 recompiled = true
 
-[resources_by_player_initialize]
+[trade_advisor_initialize]
 address = 0x005ab2f0
 args = []
 globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
 returns = "none"
 level = "readable"
 
-[resources_by_player_construct]
+[trade_construct]
 address = 0x005ab320
 recompiled = true
 
-[resources_by_player_destroy]
+[trade_advisor_destroy]
 address = 0x005ab310
 recompiled = true
 
@@ -31389,18 +31390,18 @@ recompiled = true
 address = 0x005cf550
 recompiled = true
 
-[info_screen_f7_initialize]
+[wonders_screen_initialize]
 address = 0x005d02c0
 args = []
 globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
 returns = "none"
 level = "readable"
 
-[info_screen_f7_construct]
+[wonders_screen_construct]
 address = 0x005d02f0
 recompiled = true
 
-[info_screen_f7_destroy]
+[wonders_screen_destroy]
 address = 0x005d02e0
 recompiled = true
 

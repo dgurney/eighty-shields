@@ -875,7 +875,7 @@ uint32_t player_ring_of(rc::Cpu&, uint32_t self) { return self + offsetof(Player
 
 // The static form's constructor, and its destructor registered.
 CIV3_CDECL(tech_tree_static_init) {
-	civ3::call_method(c, civ3_tech_tree_construct, civ3::globals::tech_pictures);
+	civ3::call_method(c, civ3_tech_tree_construct, civ3::globals::tech_tree);
 	return civ3::call(c, civ3_atexit, {civ3::entries::tech_tree_static_destruct});
 }
 
