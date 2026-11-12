@@ -443,7 +443,7 @@ void main_screen_select_unit(rc::Cpu& c, MainScreen self, uint32_t unit, uint32_
 		method_at(c, depth, civ3_main_screen_mode_reset, self.addr);
 		if (self.mode())
 			method_at(c, depth, civ3_main_screen_mode_cursor, self.addr,
-			          {0, rc::rd32(c.mem, globals::unknown_00a749dc), rc::rd32(c.mem, globals::unknown_00a74980)});
+			          {0, rc::rd32(c.mem, globals::cursor_hot_x), rc::rd32(c.mem, globals::cursor_hot_y)});
 		self.unknown_4ed4() = -1;
 		if (method_at(c, depth, civ3_main_screen_tile_from_point, self.addr,
 		              {u32(self.mouse_x()), u32(self.mouse_y()), tile_x, tile_y})) {
@@ -580,8 +580,8 @@ void main_screen_debug_key(rc::Cpu& c, MainScreen self) {
 			self.mode() = create_unit;
 			self.mode_5() = 0;
 			method_at(c, depth, civ3_window_set_cursor_image, self.addr,
-			          {globals::cursor_images, rc::rd32(c.mem, globals::unknown_00a74a0c),
-			           rc::rd32(c.mem, globals::unknown_00a749b0)});
+			          {globals::cursor_images, rc::rd32(c.mem, globals::cursor_images_hot_x),
+			           rc::rd32(c.mem, globals::cursor_images_hot_y)});
 			call_at(c, depth, civ3_cursor_update);
 		}
 		self.unknown_4ed4() = -1;
@@ -1786,10 +1786,10 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 		}
 		for (uint32_t k = 0; k < 4; ++k) self.unknown_4e84()[k] = -1;
 		if (self.mode_5() || self.mode()) {
-			const bool redraw = rc::rd32(c.mem, globals::unknown_009ea05c) != 0;
+			const bool redraw = rc::rd32(c.mem, globals::map_range_shown) != 0;
 			if (self.mode()) end_mode();
 			retarget();
-			rc::wr32(c.mem, globals::unknown_009ea05c, 0);
+			rc::wr32(c.mem, globals::map_range_shown, 0);
 			if (redraw) refresh(self.addr);
 			if (self.mode()) end_mode();
 			retarget();

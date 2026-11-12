@@ -964,8 +964,10 @@ tile_info_part_vtable = { address = 0x0066f5b4, size = 4 }
 # and two values a selection in a mode gives the mode's cursor
 # (main_screen_mode_cursor) [what: not known].
 keep_cursor = { address = 0x00a281c6, size = 1 }
-unknown_00a749dc = { address = 0x00a521e0 }
-unknown_00a74980 = { address = 0x00a52180 }
+# The cursors' hot spots, by their sprites (cursor_sprites), as
+# cursors_load_art sets them: their x and their y, 23 each.
+cursor_hot_x = { address = 0x00a521e0, size = 0x5c, container = true }
+cursor_hot_y = { address = 0x00a52180, size = 0x5c, container = true }
 str_abandonbase = { address = 0x00729284, size = 12 }
 # The unit commands' (civ3/ui/unit_commands.cpp, civ3/ui/main_gui.cpp): the
 # script's keys of the upgrade of all units, the Civilopedia's entry of the
@@ -1285,7 +1287,12 @@ game_menu = { address = 0x00b42a30 }
 p_key_object = { address = 0x00c728c8 }
 clean_map = { address = 0x00a52c44 }
 unknown_009ea07c = { address = 0x009c787c }
-unknown_009ea05c = { address = 0x009c785c }
+# The range of a mode around a tile that the map shows (main_screen_set_mode_range):
+# whether it is shown, the range and the tile.
+map_range_shown = { address = 0x009c785c }
+map_range = { address = 0x009c7870 }
+map_range_x = { address = 0x009c7874 }
+map_range_y = { address = 0x009c7878 }
 # The debug key's: its popup's text, the unit type, toggle [guess] and
 # experience it chose last, the mode's cursor images and two values the
 # mode's cursor takes [what: not known].
@@ -1294,8 +1301,8 @@ debug_unit_type = { address = 0x00a283b8 }
 debug_unit_all = { address = 0x00a283b4 }
 debug_unit_experience = { address = 0x00729224 }
 cursor_images = { address = 0x00a52450 }
-unknown_00a74a0c = { address = 0x00a52210 }
-unknown_00a749b0 = { address = 0x00a521b0 }
+cursor_images_hot_x = { address = 0x00a52210 }
+cursor_images_hot_y = { address = 0x00a521b0 }
 # The tile's info box's: its picture's file and the ", " between the
 # place's numbers (its close button's sprites are close_button_sprites).
 str_tile_info_pcx = { address = 0x0072eb2c, size = 17 }
@@ -6004,7 +6011,10 @@ recompiled = true
 
 [main_screen_mode_cursor]
 address = 0x004d8620
-recompiled = true
+args = ["ecx=main-screen-keys", "span:0,22", "span:0,31", "span:0,31"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [main_screen_tile_from_point]
 address = 0x004e3c60
@@ -6267,12 +6277,18 @@ level = "native"
 # The mode of a command that takes a tile entered (mode, -1), its cursor set.
 [main_screen_set_mode]
 address = 0x004d8790
-recompiled = true
+args = ["ecx=main-screen-keys", "span:0,22", "only-of:0xffffffff"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6", cursor_hot_x = "cursor-hot-spots" }
+returns = "none"
+level = "native"
 
 # The same with a range around a tile (mode, range, x, y) [guess].
 [main_screen_set_mode_range]
 address = 0x004d8690
-recompiled = true
+args = ["ecx=main-screen-keys", "only-of:4,6", "span:0,20", "command-x", "command-y"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6", cursor_hot_x = "cursor-hot-spots" }
+returns = "none"
+level = "native"
 
 [main_screen_fortify]
 address = 0x004d8870
@@ -6293,7 +6309,10 @@ recompiled = true
 
 [main_screen_load]
 address = 0x004d8ae0
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 # The city's name asked, then founded.
 [main_screen_found_city]
@@ -6302,59 +6321,101 @@ recompiled = true
 
 [main_screen_irrigate]
 address = 0x004d8fb0
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [main_screen_automate]
 address = 0x004d9060
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [main_screen_join_city]
 address = 0x004d9090
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [main_screen_build_airfield]
 address = 0x004d90d0
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [main_screen_build_radar_tower]
 address = 0x004d9170
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [main_screen_build_outpost]
 address = 0x004d9120
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [main_screen_build_barricade]
 address = 0x004d8f60
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [main_screen_bombing]
 address = 0x004d91c0
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6", cursor_hot_x = "cursor-hot-spots" }
+returns = "none"
+level = "native"
 
 [main_screen_recon]
 address = 0x004d92c0
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6", cursor_hot_x = "cursor-hot-spots" }
+returns = "none"
+level = "native"
 
 [main_screen_intercept]
 address = 0x004d93c0
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [main_screen_rebase]
 address = 0x004d93f0
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6", cursor_hot_x = "cursor-hot-spots" }
+returns = "none"
+level = "native"
 
 [main_screen_precision_strike]
 address = 0x004d94f0
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6", cursor_hot_x = "cursor-hot-spots" }
+returns = "none"
+level = "native"
 
 [main_screen_sentry_wait]
 address = 0x004d95f0
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [main_screen_auto_bombard]
 address = 0x004d9620
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6", cursor_hot_x = "cursor-hot-spots" }
+returns = "none"
+level = "native"
 
 # A job's mode at a tile the player picks (unit, mode) [guess].
 [main_screen_job_to_tile]
@@ -6363,59 +6424,115 @@ recompiled = true
 
 [main_screen_road_to_tile]
 address = 0x004d97b0
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [main_screen_railroad_to_tile]
 address = 0x004d97e0
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [main_screen_auto_trade_routes]
 address = 0x004d9810
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [main_screen_auto_irrigate]
 address = 0x004d9840
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [main_screen_auto_clear_forest]
 address = 0x004d98f0
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [main_screen_auto_clear_swamp]
 address = 0x004d9920
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [main_screen_auto_clear_pollution]
 address = 0x004d9950
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [main_screen_auto_city_actions]
 address = 0x004d9980
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [main_screen_auto_save_tiles]
 address = 0x004d99b0
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [main_screen_auto_air_bombard]
 address = 0x004d99e0
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6", cursor_hot_x = "cursor-hot-spots" }
+returns = "none"
+level = "native"
 
 [main_screen_auto_40002000]
 address = 0x004d9ae0
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6", cursor_hot_x = "cursor-hot-spots" }
+returns = "none"
+level = "native"
 
 [main_screen_auto_save_city_tiles]
 address = 0x004d9be0
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
+
+# The nearest city's jobs of a worker, saving the tiles or not (its two
+# callers, 0x004d999a and 0x004d9bf8, push 0 and 1).
+[main_screen_auto_city_jobs]
+address = 0x004e2f70
+args = ["ecx=main-screen-keys", "command-actor", "one-of:0,1"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [main_screen_go_to_city]
 address = 0x004d9c10
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
+
+# The go-to of a city: the popup of the cities the unit can reach [guess].
+[main_screen_go_to_city_popup]
+address = 0x004eb9c0
 recompiled = true
 
 [main_screen_rename_unit]
 address = 0x004d9c40
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 [unit_build_colony]
 address = 0x005b36e0

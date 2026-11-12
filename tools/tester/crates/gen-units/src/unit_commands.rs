@@ -19,7 +19,8 @@
 //! - command-x, command-y: a target: mostly the unit's place, a unit's around it or the city's, else the map's
 //!   first column or any tile of it;
 //! - command-target: another unit of the world, mostly one on its tile or around it, else none or the unit
-//!   itself; command-carried, the same but never none (a unit a telepad would carry);
+//!   itself; command-carried, the same but never none (a unit a telepad would carry); command-actor, the unit of a
+//!   command's helper: mostly the world's own, else one on its tile or around it, never none;
 //! - command-city: the world's city near the unit, the city on its tile, or none (the check's own look-up);
 //! - command-list, command-list-int: a unit type's list of ints (IntList), a few or none, and an int, mostly
 //!   one in it;
@@ -580,6 +581,18 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
         }
         "command-y" => cx.ctx.get::<Target>().expect("a command-y needs a command-x before it").0 .1 & M32,
         "command-target" | "command-carried" => command_target(cx, base, edge)?,
+        "command-actor" => {
+            // The unit a command's helper carries it out for: the one main_screen_issue_command was given, or the selected
+            // one, never none (0x004daa7a to 0x004daa88), mostly the world's own.
+            let q = cx.ctx.get::<Query>().expect("a command's world").clone();
+            let e = match edge {
+                Some(e) => e,
+                None => pick(cx.rng, &[6., 1., 1.]),
+            };
+            let stacked = if q.stack.is_empty() { q.unit } else { cx.rng.choice(&q.stack) };
+            let near = if q.near.is_empty() { q.unit } else { cx.rng.choice(&q.near) };
+            [q.unit, stacked, near][e]
+        }
         "command-type" => {
             popup_form(cx)?;
             let q = cx.ctx.get::<Query>().expect("a command's world").unit_type;
@@ -695,6 +708,7 @@ pub fn module() -> Module {
             KindDecl::new("command-y", 1),
             KindDecl::new("command-target", 4),
             KindDecl::new("command-carried", 4),
+            KindDecl::new("command-actor", 3),
             KindDecl::new("command-city", 3),
             KindDecl::new("command-list", 3),
             KindDecl::new("command-list-int", 3),

@@ -48,8 +48,9 @@ const STALE_BELOW_PLAYERS: [&str; 2] = ["city_remove_population", "unit_despawn"
 const PLAYER_TALLY: i64 = 0x1F4;
 const TALLY_ROW: i64 = 0x4C;
 /// The main screen's functions that read the selected unit's world (the
-/// commands' world, unit_commands::make_world) though no input names a unit.
-pub const COMMAND_WORLDS: [&str; 8] = [
+/// commands' world, unit_commands::make_world) though no input names a unit,
+/// and the helpers of its commands, whose unit (command-actor) is one of it.
+pub const COMMAND_WORLDS: &[&str] = &[
     "main_screen_unit_at",
     "main_screen_perform_action",
     "main_screen_open_right_click_menu",
@@ -58,6 +59,39 @@ pub const COMMAND_WORLDS: [&str; 8] = [
     "main_screen_upgrade_all_units",
     "main_gui_button_press",
     "main_gui_set_up_command_buttons",
+    "main_screen_load",
+    "main_screen_build_barricade",
+    "main_screen_build_airfield",
+    "main_screen_build_outpost",
+    "main_screen_build_radar_tower",
+    "main_screen_irrigate",
+    "main_screen_automate",
+    "main_screen_join_city",
+    "main_screen_bombing",
+    "main_screen_recon",
+    "main_screen_precision_strike",
+    "main_screen_intercept",
+    "main_screen_rebase",
+    "main_screen_sentry_wait",
+    "main_screen_auto_bombard",
+    "main_screen_road_to_tile",
+    "main_screen_railroad_to_tile",
+    "main_screen_auto_trade_routes",
+    "main_screen_auto_irrigate",
+    "main_screen_auto_clear_forest",
+    "main_screen_auto_clear_swamp",
+    "main_screen_auto_clear_pollution",
+    "main_screen_auto_city_actions",
+    "main_screen_auto_save_city_tiles",
+    "main_screen_auto_save_tiles",
+    "main_screen_auto_air_bombard",
+    "main_screen_auto_40002000",
+    "main_screen_go_to_city",
+    "main_screen_rename_unit",
+    "main_screen_auto_city_jobs",
+    "main_screen_set_mode",
+    "main_screen_set_mode_range",
+    "main_screen_mode_cursor",
 ];
 // The search path's folders as the game sets them at its start, where a state
 // leaves them unwritten: no scenario's folder, the expansion's folder, which is

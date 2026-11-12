@@ -585,6 +585,59 @@ void place_vector_insert(rc::Cpu& c, uint32_t vector, uint32_t position, uint32_
 // (0x004dd530, civ3/game/city_growth.cpp).
 void main_screen_needs_improvement(rc::Cpu& c, MainScreen self, City city, int32_t building);
 
+// The mode of a command that takes a tile (MainScreen::mode) and its cursor
+// (0x004d8620): the cursor sprite of the mode, with its hot spot at (x, y),
+// or the arrow for mode 0. Mode 5's cursor is shown over the mode before it,
+// which MainScreen::mode_5 says and which keeps its own.
+void main_screen_mode_cursor(rc::Cpu& c, MainScreen self, int32_t mode, int32_t x, int32_t y);
+// A mode entered (0x004d8790), with its cursor, `target` [guess: the range
+// of its target, or -1] and the target of the tile under the mouse; or one
+// of a range around (x, y) (0x004d8690), which the map shows.
+void main_screen_set_mode(rc::Cpu& c, MainScreen self, int32_t mode, int32_t target);
+void main_screen_set_mode_range(rc::Cpu& c, MainScreen self, int32_t mode, int32_t range, int32_t x, int32_t y);
+
+// What main_screen_issue_command hands its commands to
+// (civ3/ui/main_screen_orders.cpp), each for `u` where it can carry it out
+// (units::can_perform_command): boarding a transport the player picks;
+// the workers' barricade, airfield, outpost, radar tower and irrigation,
+// their automation and joining a city; the air missions' modes, the
+// interception and the rebase; the sentry; the bombardment's mode; a road
+// or railroad to a tile, the automatic jobs and air missions; the go-to of
+// a city; the unit's name.
+void main_screen_load(rc::Cpu& c, MainScreen self, Unit u);
+void main_screen_build_barricade(rc::Cpu& c, MainScreen self, Unit u);
+void main_screen_build_airfield(rc::Cpu& c, MainScreen self, Unit u);
+void main_screen_build_outpost(rc::Cpu& c, MainScreen self, Unit u);
+void main_screen_build_radar_tower(rc::Cpu& c, MainScreen self, Unit u);
+void main_screen_irrigate(rc::Cpu& c, MainScreen self, Unit u);
+void main_screen_automate(rc::Cpu& c, MainScreen self, Unit u);
+void main_screen_join_city(rc::Cpu& c, MainScreen self, Unit u);
+void main_screen_bombing(rc::Cpu& c, MainScreen self, Unit u);
+void main_screen_recon(rc::Cpu& c, MainScreen self, Unit u);
+void main_screen_precision_strike(rc::Cpu& c, MainScreen self, Unit u);
+void main_screen_intercept(rc::Cpu& c, MainScreen self, Unit u);
+void main_screen_rebase(rc::Cpu& c, MainScreen self, Unit u);
+void main_screen_sentry_wait(rc::Cpu& c, MainScreen self, Unit u);
+void main_screen_auto_bombard(rc::Cpu& c, MainScreen self, Unit u);
+void main_screen_road_to_tile(rc::Cpu& c, MainScreen self, Unit u);
+void main_screen_railroad_to_tile(rc::Cpu& c, MainScreen self, Unit u);
+void main_screen_auto_trade_routes(rc::Cpu& c, MainScreen self, Unit u);
+void main_screen_auto_irrigate(rc::Cpu& c, MainScreen self, Unit u);
+void main_screen_auto_clear_forest(rc::Cpu& c, MainScreen self, Unit u);
+void main_screen_auto_clear_swamp(rc::Cpu& c, MainScreen self, Unit u);
+void main_screen_auto_clear_pollution(rc::Cpu& c, MainScreen self, Unit u);
+void main_screen_auto_city_actions(rc::Cpu& c, MainScreen self, Unit u);
+void main_screen_auto_save_city_tiles(rc::Cpu& c, MainScreen self, Unit u);
+void main_screen_auto_save_tiles(rc::Cpu& c, MainScreen self, Unit u);
+void main_screen_auto_air_bombard(rc::Cpu& c, MainScreen self, Unit u);
+void main_screen_auto_40002000(rc::Cpu& c, MainScreen self, Unit u);
+void main_screen_go_to_city(rc::Cpu& c, MainScreen self, Unit u);
+void main_screen_rename_unit(rc::Cpu& c, MainScreen self, Unit u);
+// The automation of a worker of its nearest city's jobs (0x004e2f70): of a
+// type of the AI's strategy bit 12 [guess: a worker], for a city of its
+// owner on its landmass; `save_tiles` its status bit 0x10.
+void main_screen_auto_city_jobs(rc::Cpu& c, MainScreen self, Unit u, uint8_t save_tiles);
+
 } // namespace ui
 } // namespace civ3
 
@@ -616,3 +669,36 @@ CIV3_NATIVE(thiscall, civ3::ui::main_gui_set_up_command_buttons, main_gui_set_up
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_click_status_panel, main_gui_click_status_panel);
 CIV3_NATIVE(thiscall, civ3::ui::unit_id_list_insert_after, unit_id_list_insert_after);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_needs_improvement, main_screen_needs_improvement);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_mode_cursor, main_screen_mode_cursor);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_set_mode, main_screen_set_mode);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_set_mode_range, main_screen_set_mode_range);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_load, main_screen_load);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_build_barricade, main_screen_build_barricade);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_build_airfield, main_screen_build_airfield);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_build_outpost, main_screen_build_outpost);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_build_radar_tower, main_screen_build_radar_tower);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_irrigate, main_screen_irrigate);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_automate, main_screen_automate);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_join_city, main_screen_join_city);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_bombing, main_screen_bombing);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_recon, main_screen_recon);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_precision_strike, main_screen_precision_strike);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_intercept, main_screen_intercept);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_rebase, main_screen_rebase);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_sentry_wait, main_screen_sentry_wait);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_auto_bombard, main_screen_auto_bombard);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_road_to_tile, main_screen_road_to_tile);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_railroad_to_tile, main_screen_railroad_to_tile);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_auto_trade_routes, main_screen_auto_trade_routes);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_auto_irrigate, main_screen_auto_irrigate);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_auto_clear_forest, main_screen_auto_clear_forest);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_auto_clear_swamp, main_screen_auto_clear_swamp);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_auto_clear_pollution, main_screen_auto_clear_pollution);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_auto_city_actions, main_screen_auto_city_actions);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_auto_save_city_tiles, main_screen_auto_save_city_tiles);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_auto_save_tiles, main_screen_auto_save_tiles);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_auto_air_bombard, main_screen_auto_air_bombard);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_auto_40002000, main_screen_auto_40002000);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_go_to_city, main_screen_go_to_city);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_rename_unit, main_screen_rename_unit);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_auto_city_jobs, main_screen_auto_city_jobs);

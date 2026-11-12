@@ -1410,6 +1410,20 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             cx.st.write_sparse(a, &data);
             int(a)
         }
+        "cursor-hot-spots" => {
+            // The 23 cursors' hot spots, x then y, as cursors_load_art finds them: the column and row of the marker
+            // pixel (0xfb) in their 32 by 32 pictures, or 0 (0x0054af5c to 0x0054af9e).
+            // The global the kind is given is the x's first, which takes the value returned.
+            let mut first = 0;
+            for name in ["cursor_hot_x", "cursor_hot_y"] {
+                let spots: Vec<i64> = (0..23).map(|_| if cx.rng.random() < 0.2 { 0 } else { cx.rng.randrange_to(32) }).collect();
+                cx.st.write(cx.places[name], &words(&spots));
+                if name == "cursor_hot_x" {
+                    first = spots[0];
+                }
+            }
+            int(first)
+        }
         "gui-button" => {
             let e = match edge {
                 Some(e) => e,
@@ -1641,6 +1655,7 @@ fn kinds() -> Vec<KindDecl> {
         KindDecl::new("popup-line", POPUP_LINES.len() as i64 + 1),
         KindDecl::new("debug-unit-types", 1),
         KindDecl::new("debug-experience", 1),
+        KindDecl::new("cursor-hot-spots", 1),
     ]
 }
 
