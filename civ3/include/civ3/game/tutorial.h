@@ -38,8 +38,13 @@ inline Tutorial the_tutorial(const rc::Cpu& c) { return {c, globals::tutorial}; 
 namespace tutorial {
 
 // Where it runs: its texts freed (null after) and it stopped, as
-// main_menu_reset_tutorial(0) inlines it; nothing where it does not.
+// set_on(false) does; nothing where it does not.
 void unload(rc::Cpu& c, Tutorial self);
+
+// It started (its texts loaded, tutorial_load's result) where it does not
+// run yet, or stopped (unload), as the preferences' check box and the
+// game's start and load ask (0x005b0b00); 0 but for the load.
+uint32_t set_on(rc::Cpu& c, Tutorial self, bool on);
 
 // Its lesson of a city in disorder (0x005b1830, civ3/game/city_disorder.cpp).
 bool disorder_lesson(rc::Cpu& c, Tutorial self, City city);
@@ -48,4 +53,5 @@ bool disorder_lesson(rc::Cpu& c, Tutorial self, City city);
 } // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::tutorial::unload, tutorial_unload);
+CIV3_NATIVE(thiscall, civ3::tutorial::set_on, tutorial_set_on);
 CIV3_NATIVE(thiscall, civ3::tutorial::disorder_lesson, tutorial_disorder_lesson);

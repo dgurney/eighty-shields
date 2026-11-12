@@ -96,6 +96,10 @@ struct WorldSetup : View<WorldSetup, WorldSetupLayout> {
 
 namespace ui {
 
+// Whether the Conquests screen's choice can be played: its scenario's
+// file (campaign_path, at its 0x1aa8) opens for reading.
+bool campaign_chosen(rc::Cpu& c, uint32_t self);
+
 // The main menu (0x0054f5d0), from the start of the game: the
 // volumes from the preferences, the version and its remark (Text\version.txt),
 // the labels; then until a game starts or the game quits: the title drawn
@@ -227,4 +231,5 @@ CIV3_NATIVE(thiscall, civ3::ui::world_setup_command, world_setup_command);
 CIV3_NATIVE(cdecl, civ3::ui::main_menu_new_game, main_menu_new_game);
 CIV3_NATIVE(cdecl, civ3::ui::title_load_art, title_load_art);
 CIV3_NATIVE(cdecl, civ3::ui::game_start, game_start);
+CIV3_NATIVE(thiscall, civ3::ui::campaign_chosen, campaign_chosen);
 CIV3_NATIVE(thiscall, civ3::ui::player_setup_load_art, player_setup_load_art);

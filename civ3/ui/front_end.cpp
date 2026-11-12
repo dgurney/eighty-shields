@@ -17,11 +17,13 @@
 #include "civ3/game/new_game.h"
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
+#include "civ3/game/tutorial.h"
 #include "civ3/override.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/leader_art.h"
 #include "civ3/ui/popup.h"
+#include "civ3/ui/screen_clears.h"
 #include "civ3/ui/text_field.h"
 
 CIV3_HAND_WRITTEN(rand);
@@ -79,13 +81,7 @@ CIV3_RECOMPILED(sound_is_playing);
 CIV3_RECOMPILED(sound_fade_out);
 CIV3_RECOMPILED(sound_play);
 CIV3_RECOMPILED(main_menu_music);
-CIV3_RECOMPILED(main_menu_choose);
-CIV3_RECOMPILED(domestic_advisor_reset_for_game);
-CIV3_RECOMPILED(trade_advisor_reset_for_game);
-CIV3_RECOMPILED(military_advisor_reset_for_game);
-CIV3_RECOMPILED(foreign_advisor_reset_for_game);
-CIV3_RECOMPILED(main_menu_reset_culture);
-CIV3_RECOMPILED(main_menu_reset_tutorial);
+CIV3_HAND_WRITTEN(main_menu_choose);
 CIV3_RECOMPILED(scenario_load_default);
 CIV3_RECOMPILED(scenario_load);
 CIV3_RECOMPILED(popup_construct);
@@ -99,7 +95,6 @@ CIV3_RECOMPILED(cursor_refresh);
 CIV3_HAND_WRITTEN(load_game_dialog);
 CIV3_RECOMPILED(input_resume);
 CIV3_RECOMPILED(campaign_screen_show);
-CIV3_RECOMPILED(campaign_chosen);
 CIV3_RECOMPILED(main_screen_hall_of_fame);
 CIV3_RECOMPILED(credits_run);
 CIV3_RECOMPILED(sound_open_device);
@@ -705,6 +700,13 @@ bool main_menu_new_game(rc::Cpu& c, int32_t mode) {
 	}
 }
 
+bool campaign_chosen(rc::Cpu& c, uint32_t self) {
+	const gaddr<CrtFile> file = direct<crt::fopen>(c, gaddr<const char>(self + 0x1aa8), gaddr<const char>(globals::str_rb));
+	if (!file.addr) return false;
+	direct<crt::fclose>(c, file);
+	return true;
+}
+
 int32_t game_start(rc::Cpu& c, uint8_t quick) {
 	// The text reader, the popup of the choice of the default rules, the
 	// scenarios' choices and a hotseat game's names, where the original's
@@ -829,12 +831,12 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 		}
 		settings.top_menu() = choice;
 		call_at(c, depth, civ3_prefs_write_setup);
-		method_at(c, depth, civ3_domestic_advisor_reset_for_game, globals::domestic_advisor);
-		method_at(c, depth, civ3_trade_advisor_reset_for_game, globals::trade_advisor);
-		method_at(c, depth, civ3_military_advisor_reset_for_game, globals::military_advisor);
-		method_at(c, depth, civ3_foreign_advisor_reset_for_game, globals::foreign_advisor);
-		method_at(c, depth, civ3_main_menu_reset_culture, globals::culture_advisor);
-		method_at(c, depth, civ3_main_menu_reset_tutorial, globals::tutorial, {0});
+		direct_at<domestic_advisor_reset_for_game>(c, depth, globals::domestic_advisor);
+		direct_at<trade_advisor_reset_for_game>(c, depth, globals::trade_advisor);
+		direct_at<military_advisor_reset_for_game>(c, depth, globals::military_advisor);
+		direct_at<foreign_advisor_reset_for_game>(c, depth, globals::foreign_advisor);
+		direct_at<culture_advisor_reset_for_game>(c, depth, globals::culture_advisor);
+		direct_at<tutorial::set_on>(c, depth, the_tutorial(c), false);
 		const auto load_default = [&](uint32_t flag) { return method_at(c, depth, civ3_scenario_load_default, globals::scenario, {flag}) != 0; };
 		const auto new_game = [&](int32_t mode) { return direct_at<main_menu_new_game>(c, depth, mode); };
 		// A scenario's choices (five words of -1) and its load.
@@ -899,7 +901,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 		case 5: again = load_scenario(c.esp - 0x2bfc, 0, 1) || new_game(3); break;
 		case 6:
 			if (load_default(0) || method_at(c, depth, civ3_campaign_screen_show, globals::campaign_screen, {1}) != 1 ||
-			    !static_cast<uint8_t>(method_at(c, depth, civ3_campaign_chosen, globals::campaign_screen))) {
+			    !direct_at<campaign_chosen>(c, depth, globals::campaign_screen)) {
 				again = true;
 					break;
 			}
@@ -1076,4 +1078,5 @@ CIV3_ADAPTER(world_setup_command, civ3::ui::world_setup_command);
 CIV3_ADAPTER(main_menu_new_game, civ3::ui::main_menu_new_game);
 CIV3_ADAPTER(title_load_art, civ3::ui::title_load_art);
 CIV3_ADAPTER(game_start, civ3::ui::game_start);
+CIV3_ADAPTER(campaign_chosen, civ3::ui::campaign_chosen);
 CIV3_ADAPTER(player_setup_load_art, civ3::ui::player_setup_load_art);

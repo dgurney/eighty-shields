@@ -40,6 +40,7 @@
 #include "civ3/override.h"
 #include "civ3/ui/animator.h"
 #include "civ3/ui/main_screen.h"
+#include "civ3/ui/screen_clears.h"
 
 CIV3_HAND_WRITTEN(dataio_serialize);
 CIV3_HAND_WRITTEN(dataio_write);
@@ -62,15 +63,9 @@ CIV3_RECOMPILED(outpost_construct);
 CIV3_RECOMPILED(palace_reset);
 CIV3_RECOMPILED(palace_view_reset);
 CIV3_HAND_WRITTEN(history_clear);
-CIV3_RECOMPILED(main_menu_reset_tutorial);
 CIV3_RECOMPILED(tutorial_load);
 CIV3_RECOMPILED(main_screen_start_turns);
 CIV3_RECOMPILED(diplomacy_form_reset);
-CIV3_RECOMPILED(domestic_advisor_reset_for_game);
-CIV3_RECOMPILED(trade_advisor_reset_for_game);
-CIV3_RECOMPILED(military_advisor_reset_for_game);
-CIV3_RECOMPILED(foreign_advisor_reset_for_game);
-CIV3_RECOMPILED(main_menu_reset_culture);
 CIV3_HAND_WRITTEN(player_recompute_auto_improvements);
 CIV3_HAND_WRITTEN(trade_net_recompute_player_connections);
 CIV3_HAND_WRITTEN(trade_net_recompute_resources);
@@ -336,7 +331,7 @@ uint32_t civ3::save::serialize_game_data(rc::Cpu& c, gaddr<uint8_t> at, bool wri
 		if (!multiplayer(c) && tutorial.on()) direct<tutorial::unload>(c, tutorial);
 		if (!r.add(call_method(c, civ3_dataio_read, tutorial.addr, {r.here()}))) return 0;
 		if (!multiplayer(c) && tutorial.on()) {
-			call_method(c, civ3_main_menu_reset_tutorial, tutorial.addr, {0});
+			direct<tutorial::set_on>(c, tutorial, false);
 			call_method(c, civ3_tutorial_load, tutorial.addr);
 		}
 		r.progress();
@@ -398,11 +393,11 @@ void civ3::save::rebuild_trade_network(rc::Cpu& c) {
 }
 
 void civ3::save::reset_screens(rc::Cpu& c) {
-	call_method(c, civ3_domestic_advisor_reset_for_game, globals::domestic_advisor);
-	call_method(c, civ3_trade_advisor_reset_for_game, globals::trade_advisor);
-	call_method(c, civ3_military_advisor_reset_for_game, globals::military_advisor);
-	call_method(c, civ3_foreign_advisor_reset_for_game, globals::foreign_advisor);
-	call_method(c, civ3_main_menu_reset_culture, globals::culture_advisor);
+	direct<ui::domestic_advisor_reset_for_game>(c, globals::domestic_advisor);
+	direct<ui::trade_advisor_reset_for_game>(c, globals::trade_advisor);
+	direct<ui::military_advisor_reset_for_game>(c, globals::military_advisor);
+	direct<ui::foreign_advisor_reset_for_game>(c, globals::foreign_advisor);
+	direct<ui::culture_advisor_reset_for_game>(c, globals::culture_advisor);
 }
 
 void civ3::tutorial::unload(rc::Cpu& c, Tutorial self) {
@@ -417,4 +412,11 @@ void civ3::tutorial::unload(rc::Cpu& c, Tutorial self) {
 CIV3_ADAPTER(serialize_game_data, civ3::save::serialize_game_data);
 CIV3_ADAPTER(rebuild_trade_network, civ3::save::rebuild_trade_network);
 CIV3_ADAPTER(reset_screens, civ3::save::reset_screens);
+uint32_t civ3::tutorial::set_on(rc::Cpu& c, Tutorial self, bool on) {
+	if (on) return self.on() ? 0 : call_method(c, civ3_tutorial_load, self.addr);
+	direct<unload>(c, self);
+	return 0;
+}
+
 CIV3_ADAPTER(tutorial_unload, civ3::tutorial::unload);
+CIV3_ADAPTER(tutorial_set_on, civ3::tutorial::set_on);

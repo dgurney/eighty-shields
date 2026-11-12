@@ -50,7 +50,7 @@ CIV3_HAND_WRITTEN(scroll_bar_set_position);
 CIV3_HAND_WRITTEN(sound_mixer_enable);
 CIV3_HAND_WRITTEN(prefs_write_setup);
 CIV3_HAND_WRITTEN(cursor_refresh);
-CIV3_HAND_WRITTEN(main_menu_reset_tutorial);
+CIV3_HAND_WRITTEN(tutorial_set_on);
 CIV3_HAND_WRITTEN(window_close);
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(scroll_bar_reset);
@@ -465,7 +465,7 @@ CIV3_THISCALL(preferences_close, 0) {
 				    rc::rd8(c.mem, g::mp_preferences_enabled))
 					civ3::call_method(c, civ3_mp_send_preferences, g::mp_object, {rd(c, g::screen_player), checked});
 			} else if (flag == 0xfffffffeu)
-				civ3::call_method(c, civ3_main_menu_reset_tutorial, g::tutorial, {prefs.box(i).checked()});
+				civ3::call_method(c, civ3_tutorial_set_on, g::tutorial, {prefs.box(i).checked()});
 		}
 		wr(c, g::scroll_speed, static_cast<uint32_t>(prefs.animation_speed().get()));
 		const int32_t main = static_cast<int32_t>(rc::fist_trunc<int64_t>(c, prefs.main_volume()));

@@ -86,6 +86,20 @@ pub mod hall_of_fame {
     pub const HOF_IMAGE: i64 = DATA + 0x84;
 }
 
+pub mod main_menu {
+    use super::DATA;
+    // Where MENU_MARK holds MENU_MAGIC plus a count (main_menu.rs's main-menu-choosing), the stub of
+    // the messages' pump (pump_messages_idle) moves the mouse (the word at MENU_MOUSE_AT, the main
+    // screen's mouse_y, toggled by 0x20) that many more times, then picks the first item
+    // (main_menu_choice, at MENU_CHOICE_AT), as the player's keys or clicks do while the menu waits: the
+    // menu's loop (main_menu_choose) needs a player who picks one in the end. The mark keeps the other
+    // tests, whose data region holds random words there, as they were.
+    pub const MENU_MARK: i64 = DATA + 0x134;
+    pub const MENU_CHOICE_AT: i64 = DATA + 0x138;
+    pub const MENU_MOUSE_AT: i64 = DATA + 0x13C;
+    pub const MENU_MAGIC: i64 = 0x4D454E00;
+}
+
 pub mod interface_art {
     use super::DATA;
     // Where RESOLVE_MARK holds RESOLVE_MAGIC, scenario_resolve's stub resolves the name at

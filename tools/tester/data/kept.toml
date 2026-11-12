@@ -293,6 +293,7 @@ button_show_tip_now = { frame = [], registers = [] }
 button_timer = { frame = [], registers = [] }
 button_timer_event = { frame = [], registers = [] }
 calloc = { frame = [], registers = [] }
+campaign_chosen = { frame = [], registers = [] }
 campaign_entries_construct_n = { frame = [], registers = [] }
 campaign_entries_construct_range = { frame = [], registers = [] }
 campaign_entries_copy = { frame = [], registers = [] }
@@ -931,6 +932,7 @@ culture_advisor_list_cities = { frame = [], registers = [] }
 culture_advisor_mouse_move = { frame = [], registers = [] }
 culture_advisor_paint = { frame = [], registers = [] }
 culture_advisor_release = { frame = [], registers = [] }
+culture_advisor_reset_for_game = { frame = [], registers = [] }
 culture_advisor_right_up = { frame = [], registers = [] }
 culture_advisor_scrolled = { frame = [], registers = [] }
 culture_advisor_select_city = { frame = [], registers = [] }
@@ -1090,6 +1092,7 @@ domestic_advisor_paint = { frame = [], registers = [] }
 domestic_advisor_press = { frame = [], registers = [] }
 domestic_advisor_release = { frame = [], registers = [] }
 domestic_advisor_release_drag = { frame = [], registers = [] }
+domestic_advisor_reset_for_game = { frame = [], registers = [] }
 domestic_advisor_right_up = { frame = [], registers = [] }
 domestic_advisor_scrolled = { frame = [], registers = [] }
 domestic_advisor_show = { frame = [], registers = [] }
@@ -1390,6 +1393,7 @@ fonts_init = { frame = [], registers = [] }
 fonts_initialize = { frame = [], registers = [] }
 fonts_shutdown = { frame = [], registers = [] }
 fopen = { frame = [], registers = [] }
+foreign_advice_initialize = { frame = [], registers = [] }
 foreign_advisor_base_delete = { frame = [], registers = [] }
 foreign_advisor_can_close = { frame = [], registers = [] }
 foreign_advisor_construct = { frame = [], registers = [] }
@@ -1423,6 +1427,7 @@ foreign_advisor_on_move = { frame = [], registers = [] }
 foreign_advisor_on_right = { frame = [], registers = [] }
 foreign_advisor_poll = { frame = [], registers = [] }
 foreign_advisor_reset = { frame = [], registers = [] }
+foreign_advisor_reset_for_game = { frame = [], registers = [] }
 foreign_advisor_scrolled = { frame = [], registers = [] }
 foreign_advisor_show = { frame = [], registers = [] }
 foreign_advisor_word = { frame = [], registers = [] }
@@ -1712,6 +1717,7 @@ main_gui_button_press = { frame = [], registers = [] }
 main_gui_click_status_panel = { frame = [], registers = [] }
 main_gui_load_art = { frame = [], registers = [] }
 main_gui_set_up_command_buttons = { frame = [], registers = [] }
+main_menu_choose = { frame = [], registers = [] }
 main_menu_draw = { frame = [], registers = [] }
 main_menu_music = { frame = [], registers = [] }
 main_menu_new_game = { frame = [], registers = [] }
@@ -1911,6 +1917,7 @@ military_advisor_left_click = { frame = [], registers = [] }
 military_advisor_list_by_type = { frame = [], registers = [] }
 military_advisor_mouse_move = { frame = [], registers = [] }
 military_advisor_reset = { frame = [], registers = [] }
+military_advisor_reset_for_game = { frame = [], registers = [] }
 military_advisor_right_click = { frame = [], registers = [] }
 military_advisor_scroll_set = { frame = [], registers = [] }
 military_advisor_scroll_tracked = { frame = [], registers = [] }
@@ -3421,6 +3428,7 @@ title_sound_initialize = { frame = [], registers = [] }
 tooltip_hide = { frame = [], registers = [] }
 trade_advisor_destroy = { frame = [], registers = [] }
 trade_advisor_initialize = { frame = [], registers = [] }
+trade_advisor_reset_for_game = { frame = [], registers = [] }
 trade_advisor_show = { frame = [], registers = [] }
 trade_arrange = { frame = [], registers = [] }
 trade_busy = { frame = [], registers = [] }
@@ -3478,6 +3486,7 @@ tutorial_delete = { frame = [], registers = [] }
 tutorial_destroy = { frame = [], registers = [] }
 tutorial_disorder_lesson = { frame = [], registers = [] }
 tutorial_initialize = { frame = [], registers = [] }
+tutorial_set_on = { frame = [], registers = [] }
 tutorial_unload = { frame = [], registers = [] }
 ui_styles_init = { frame = [], registers = [] }
 unit_add_escorter = { frame = [], registers = [] }

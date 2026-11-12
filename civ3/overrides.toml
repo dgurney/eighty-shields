@@ -25158,11 +25158,13 @@ recompiled = true
 address = 0x005858d0
 recompiled = true
 
-# What the main menu calls (game_start):
-# whether a conquest was chosen [guess].
+# What the main menu calls (game_start): whether the Conquests screen's
+# choice opens (civ3/ui/front_end.cpp).
 [campaign_chosen]
 address = 0x004aaa40
-recompiled = true
+args = ["ecx=campaign-screen"]
+returns = "al"
+level = "native"
 
 # the credits' screen run.
 [credits_run]
@@ -25174,10 +25176,12 @@ recompiled = true
 address = 0x00497dc0
 recompiled = true
 
-# the main menu's screen run, its choice left in main_menu_choice.
+# The main menu shown until a pick (civ3/ui/main_menu.cpp).
 [main_menu_choose]
 address = 0x0054f370
-recompiled = true
+args = []
+globals = { jgl = "object:jgl_is_rgb565@0xb4", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", text_labels = "label-table", text_buffer = "text-buffer", "new_game+0x1b8" = "int32", "main_screen+0x2e1b0" = "span:0,1023", "main_screen+0x2e1b4" = "span:0,767", "title_button_sprites+0x1c" = "one-of:0,0x27", main_menu_choice = "main-menu-choosing" }
+level = "readable"
 
 # the menu's music made ready [guess].
 [main_menu_music]
@@ -25188,29 +25192,43 @@ level = "readable"
 returns = "none"
 
 
-[main_menu_reset_culture]
+# The advisors' states cleared as a game starts (civ3/ui/screen_clears.cpp).
+[culture_advisor_reset_for_game]
 address = 0x004fbdb0
-recompiled = true
+args = ["ecx=screen-object:culture_advisor"]
+returns = "none"
+level = "native"
 
 [foreign_advisor_reset_for_game]
 address = 0x00535a30
-recompiled = true
+args = ["ecx=screen-object:foreign_advisor"]
+globals = { loading = "only-of:0,1" }
+returns = "none"
+level = "native"
 
 [trade_advisor_reset_for_game]
 address = 0x005b0010
-recompiled = true
+args = ["ecx=screen-object:trade_advisor"]
+returns = "none"
+level = "native"
 
-[main_menu_reset_tutorial]
+[tutorial_set_on]
 address = 0x005b0b00
-recompiled = true
+args = ["ecx=save-tutorial", "bool"]
+returns = "eax"
+level = "native"
 
 [domestic_advisor_reset_for_game]
 address = 0x0051f250
-recompiled = true
+args = ["ecx=screen-object:domestic_advisor"]
+returns = "none"
+level = "native"
 
 [military_advisor_reset_for_game]
 address = 0x00576670
-recompiled = true
+args = ["ecx=screen-object:military_advisor"]
+returns = "none"
+level = "native"
 
 # the main menu's choice 7 [guess: the hall of fame].
 [main_screen_hall_of_fame]

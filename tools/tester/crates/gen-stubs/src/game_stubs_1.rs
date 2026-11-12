@@ -444,7 +444,16 @@ fn game_stubs_1_6(t: &mut Tables) {
     t.game("timer_set", g(4, rl(&["ret 16"])).this().game());
     t.game("mp_run_game", g(0, rl(&["ret"])).this().game());
     t.game("mp_host_end", g(0, rl(&["ret"])).this().game());
-    t.game("pump_messages_idle", g(0, rl(&["ret"])).game());
+    // The messages' pump, which where the main menu's mark is moves the mouse or picks an item
+    // (marks::main_menu).
+    {
+        use crate::marks::main_menu::{MENU_CHOICE_AT, MENU_MAGIC, MENU_MARK, MENU_MOUSE_AT};
+        t.game("pump_messages_idle", g(0, rl(&["push edx", &format!("mov edx, dword ptr [{MENU_MARK:#x}]"),
+            &format!("sub edx, {MENU_MAGIC:#x}"), "cmp edx, 8", "ja 9f", "test edx, edx", "jnz 1f",
+            &format!("mov edx, dword ptr [{MENU_CHOICE_AT:#x}]"), "mov dword ptr [edx], 0", "jmp 9f", "1:",
+            &format!("dec dword ptr [{MENU_MARK:#x}]"), &format!("mov edx, dword ptr [{MENU_MOUSE_AT:#x}]"),
+            "xor dword ptr [edx], 0x20", "9:", "pop edx", "ret"])).game());
+    }
     t.game("window_close", g(0, rl(&["ret"])).this().game());
     // A production order's text (city_form_order_text, 0x00424c50, thiscall (id, other, type)): the
     // game makes it of the order's name and turns, apart at a `|`, and gives a copy of the heap, or none

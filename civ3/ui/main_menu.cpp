@@ -29,6 +29,10 @@ CIV3_HAND_WRITTEN(text_reader_init);
 CIV3_HAND_WRITTEN(text_reader_base_destruct);
 CIV3_HAND_WRITTEN(surface_construct);
 CIV3_HAND_WRITTEN(surface_destruct);
+CIV3_HAND_WRITTEN(surface_set_font);
+CIV3_HAND_WRITTEN(feedback_on);
+CIV3_HAND_WRITTEN(feedback_play);
+CIV3_HAND_WRITTEN(pump_messages_idle);
 
 namespace {
 
@@ -80,7 +84,42 @@ bool rgb565(rc::Cpu& c, uint32_t depth) {
 }
 uint32_t pick(rc::Cpu& c, uint32_t depth, uint32_t if565, uint32_t if555) { return rgb565(c, depth) ? if565 : if555; }
 
+// The item under the mouse, or -1 for none: the first of the items shown.
+int32_t item_under_mouse(rc::Cpu& c, Place at) {
+	for (int32_t k = 0; k < items; ++k) {
+		if (!shown(c, k)) continue;
+		const int32_t width = s32(civ3::call_method(c, civ3_surface_text_width, surface, {item_text(c, 0, k)}));
+		if (under_mouse(c, at, k, width)) return k;
+	}
+	return -1;
+}
+
 } // namespace
+
+// The menu shown until an item is picked (main_menu_choice, which the
+// pick's keys and clicks set): the items' style and font, the highlighted
+// line the menu last chose (the new game's top_menu), the menu drawn, then
+// drawn again with the sound of a new item each time the mouse comes onto
+// another, the messages pumped between.
+CIV3_CDECL(main_menu_choose) {
+	const Place at = place(c);
+	civ3::call_method(c, civ3_surface_set_style0, surface, {pick(c, 0, 0x8000ffff, 0x80007fff), none, 2, 2});
+	const uint32_t font = civ3::call_method(c, civ3_font_table_get, globals::font_table, {0x12, 0});
+	civ3::call_method(c, civ3_surface_set_font, surface, {font, 0, 0, 0});
+	int32_t hovered = item_under_mouse(c, at);
+	civ3::MainScreen(c, globals::main_screen).main_menu_line() = civ3::the_new_game(c).top_menu();
+	civ3::call(c, civ3_main_menu_draw);
+	do {
+		const int32_t now = item_under_mouse(c, at);
+		if (now != hovered) {
+			if (civ3::call(c, civ3_feedback_on)) civ3::call(c, civ3_feedback_play, {globals::str_mouseoverleft});
+			civ3::call(c, civ3_main_menu_draw);
+			hovered = now;
+		}
+		civ3::call(c, civ3_pump_messages_idle);
+	} while (rd(c, globals::main_menu_choice) == -1);
+	return c.eax;
+}
 
 // The pick of item `item`, or with -1 of the one under the mouse (none,
 // -1, where it is on none): the menu drawn again and the pick's sound

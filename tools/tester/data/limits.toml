@@ -1483,7 +1483,7 @@ why = "the C runtime's count of the streams' buffers made, which only the three 
 
 ["g:tutorial_on"]
 values = [0, 1]
-why = "the byte at 0x00c9c45c of the TUTR object (0x00c9c440), which the preferences dialog's checkbox -2 (0x0058839e) turns on or off through 0x005b0b00: on, 0x005b0b50 reads text\\tutorial.txt's #Variables (the install's has them) and sets it at 0x005b0c7d; main_menu_reset_tutorial clears it (0x005b0b44)"
+why = "the byte at 0x00c9c45c of the TUTR object (0x00c9c440), which the preferences dialog's checkbox -2 (0x0058839e) turns on or off through 0x005b0b00: on, 0x005b0b50 reads text\\tutorial.txt's #Variables (the install's has them) and sets it at 0x005b0c7d; tutorial_set_on clears it (0x005b0b44)"
 
 ["g:game+0x15c"]
 values = [0, 1]
