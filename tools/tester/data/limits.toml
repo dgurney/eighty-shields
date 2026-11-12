@@ -685,6 +685,11 @@ why = "the RACE record's governor bits, 0x11 from the reset, else the file's dwo
 mask = 0xFFFFFFFF
 why = "the RACE record's building-kind bits, 0 from the reset, else the file's dword, which the reader takes unchecked (civ3/game/biq/civilization.cpp)"
 
+["scenario.civilizations[]|culture_group"]
+lo = -2147483648
+hi = 2147483647
+why = "the RACE record's culture group, -1 from the reset, else the file's int32, which the reader (biq_civilization_read, 0x005e6300; civ3/game/biq/civilization.cpp) takes unchecked: the editor's five groups are a sample of it"
+
 ["scenario.civilizations[]|default_colour"]
 lo = -2147483648
 hi = 2147483647

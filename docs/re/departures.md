@@ -25,6 +25,7 @@ differs from the original and isn't listed here is a bug.
 | [The game popup's picture after its caller](#the-game-popups-picture-after-its-caller) | A show of the game's popup that reads a picture before a reset, after a free tech or a research choice | No picture | The popup's layout and drawing |
 | [A Mayan date of no unit](#a-mayan-date-of-no-unit) | The Mayan calendar on, a date of a time unit other than years, months and weeks | No text | The date's text |
 | [The production picker's choice without an order](#the-production-pickers-choice-without-an-order) | The production-done popup of a city left without an order | No choice | The picker's choice, the city's next order |
+| [The City View's unnamed culture](#the-city-views-unnamed-culture) | A city whose civilization's culture group is past the editor's five | No file | The palace's staged pictures and the walls' pieces |
 
 ## Adding a case
 
@@ -375,3 +376,22 @@ reasons cite these sections by title, so a renamed section means updating them t
   `city_show_production_done`, the calls after the choice, both only in the states that run
   0x004b77cc.
 
+## The City View's unnamed culture
+
+- **Where:** `aerial_view_load_cultures`, 0x0040cfd0, the culture's art of the City View.
+- **When:** the city's owner's civilization has a culture group past the editor's five: the
+  RACE record's int32, which its reader (`biq_civilization_read`, 0x005e6300) takes
+  unchecked. The one caller (0x0040cf53) calls it for any culture above -1. For a
+  palace past its cave stage (0x0040d685), the palace's name's switch (0x0040d6a1:
+  `ja` past 4 to 0x0040d71f) and the shadows' (0x0040d88c) copy no culture's name into
+  the buffer at the frame's esp+0x3d8, and neither does the walls' (0x0040e0c8, to
+  0x0040e146); nothing else in the function writes that buffer.
+- **Original:** builds the palace's two file names and the walls' folder from that buffer,
+  bytes of its frame that nothing set, and reads whatever files they name.
+- **Rewrite:** takes no name, so it reads neither the palace's staged pictures nor the
+  walls' nine pieces.
+- **Differs:** the palaces' pictures and shadows (buildings 0 and 0x4e) and the walls' pieces
+  5 to 13, as the files read would fill them, and the file reads made.
+- **Known:** `aerial_view_load_cultures`: no walls' case ran (0x0040e0da, 0x0040e0f0,
+  0x0040e106, 0x0040e11c, 0x0040e132) and the walls' join did (0x0040e146); the call log and
+  those sprites only (#348).

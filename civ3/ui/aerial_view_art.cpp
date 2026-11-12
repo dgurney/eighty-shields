@@ -614,6 +614,12 @@ void aerial_view_load_wonders(rc::Cpu& c, AerialView self) {
 void aerial_view_load_cultures(rc::Cpu& c, AerialView self) {
 	Loader l(c, self, 0x4e8, 0x3c8, 0x4cc);
 	const int32_t culture = self.culture();
+	// Whether it is one of the five that have names. Its caller passes any
+	// culture above -1 (0x0040cf53), and a scenario's RACE record may give
+	// another, unchecked: the original then names the palace's and the
+	// walls' files from a buffer nothing set, which loads none here
+	// (docs/re/departures.md, "The City View's unnamed culture").
+	const bool named = u32(culture) < 5;
 	// The culture's column of each sheet.
 	{
 		const int32_t x = culture * 0x4c + 1;
@@ -665,8 +671,10 @@ void aerial_view_load_cultures(rc::Cpu& c, AerialView self) {
 				const int32_t x = owner_palace_stage(c, l.depth, self) * 0x4c - 0x4b;
 				if (second) l.cut(second, x, 0x6e, 0x4b, 0x6c);
 			};
-			staged(".pcx", Into::pictures);
-			staged("_sh.pcx", Into::shadows);
+			if (named) {
+				staged(".pcx", Into::pictures);
+				staged("_sh.pcx", Into::shadows);
+			}
 		}
 	}
 	{
@@ -680,7 +688,7 @@ void aerial_view_load_cultures(rc::Cpu& c, AerialView self) {
 		sheet(l, globals::str_city_view_won_cultures4, globals::str_city_view_won_cultures4_sh, cells);
 	}
 	// The culture's walls: their pieces 5 to 13 (AerialView::pieces).
-	{
+	if (named) {
 		const std::string folder = std::string("art\\city view\\City Walls\\Wall") + std::string(culture_names[culture]);
 		constexpr std::string_view parts[9] = {"0-Harb_Sh.pcx", "1-SML.pcx",    "1-SMLold.pcx", "2-Fort.pcx", "2-NOFort.pcx",
 		                                       "3-Harb.pcx",    "3-NOHarb.pcx", "4-SML.pcx",    "4-SMLold.pcx"};

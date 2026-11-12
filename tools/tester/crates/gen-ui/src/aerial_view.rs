@@ -410,10 +410,16 @@ fn view(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let era = if edge.is_some() { e as i64 % 4 } else { cx.rng.randrange_to(4) };
     let players = cx.places["players"];
     cx.st.write(players + PLAYER_SIZE * owner + PLAYER_ERA, &d(era));
-    // Its civilization's culture group, of the editor's five, or none.
+    // Its civilization's culture group, of the editor's five, or none (the RACE record's constructor's -1).
     let race = cx.rng.randrange_to(4);
     cx.st.write(players + PLAYER_SIZE * owner + PLAYER_RACE, &d(race));
-    let culture = cx.rng.choice(&[-1, 0, 1, 2, 3, 4]);
+    // The cultures' loader has one caller, which passes it any culture above -1 (0x0040cf53); a scenario's RACE
+    // record may give a group past the editor's five, which its reader takes unchecked (biq/civilization.cpp).
+    let culture = if cx.ctx.function == "aerial_view_load_cultures" {
+        cx.rng.choice(&[0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 5, 9])
+    } else {
+        cx.rng.choice(&[-1, 0, 1, 2, 3, 4])
+    };
     let mut civs = Sparse::new((CIV_SIZE * 4) as usize);
     for r in 0..4 {
         civs.put((CIV_SIZE * r + CIV_CULTURE) as usize, &d(if r == race { culture } else { cx.rng.randrange_to(5) }));
