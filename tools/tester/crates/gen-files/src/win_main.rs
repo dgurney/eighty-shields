@@ -3,7 +3,8 @@
 //!
 //! - win-command-args: the command line (GetCommandLineA's stub answers it, from
 //!   marks::win_main), with a network game's switches or none, and the part after the program's
-//!   name, which the C runtime passes and WinMain does not read;
+//!   name, which the C runtime passes and WinMain does not read; win-command-line, the command line
+//!   alone, for a global whose value is the loader's 0;
 //! - win-prefs:<keys>: the keys of the preferences that WinMain (`main`) or the AI's flavours'
 //!   reader (`flavors`) reads, each with a value now and then, in the INI file's table (the stdio
 //!   world's profile, whose entries they take): a global's kind whose global the function
@@ -77,6 +78,17 @@ const SIZES: [(i64, i64); 4] = [(1024, 768), (1152, 864), (1280, 1024), (1600, 1
 fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
     let param = k.text.split_once(':').map_or("", |p| p.1);
     Ok(Val::Int(match k.base {
+        "win-command-line" => {
+            // The command line alone, for a global the function writes before anything
+            // reads it, whose value is the loader's 0.
+            let line = match edge {
+                Some(e) => LINES[e],
+                None => cx.rng.choice(&LINES),
+            };
+            let a = crate::string(cx.rng, cx.lay, cx.st, line)?;
+            cx.st.write32(COMMAND_LINE, a);
+            0
+        }
         "win-command-args" => {
             let line = match edge {
                 Some(e) => LINES[e],
@@ -167,6 +179,7 @@ pub fn module() -> Module {
         name: "win_main",
         kinds: vec![
             KindDecl::new("win-command-args", LINES.len() as i64),
+            KindDecl::new("win-command-line", LINES.len() as i64),
             KindDecl::new("win-prefs", 1).param().files(),
             KindDecl::new("win-jgl", 1).guests(&[
                 ("thiscall0", None),

@@ -1,8 +1,8 @@
 // The static constructors of the game's global lists, tables and constants,
 // which the C runtime's table of initialisers (0x00680004) runs once before
 // WinMain, and the destructors that they give atexit, which its exit calls
-// once, last registered first. What a constructor that writes no more than
-// its globals returns no caller reads.
+// on each walk of its callbacks, last registered first. What a constructor
+// that writes no more than its globals returns no caller reads.
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/hall_of_fame.h"

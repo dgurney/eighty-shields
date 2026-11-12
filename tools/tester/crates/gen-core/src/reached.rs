@@ -28,6 +28,14 @@ pub fn input(w: &str) -> Option<&'static str> {
 
 pub type Test = fn(i64) -> bool;
 
+// The scenario screen's statics' destructors (civ3/ui/screen_statics.cpp) on the exit's
+// second walk of its callbacks, with their own guard bit set by the first: exit (0x0064a10e)
+// walks the whole atexit table from its end on each call (0x0064a173 to 0x0064a192), and the
+// static windows' and popups' destructors, run after the engine's, reach exit(3) on a failed
+// arena allocation (overrides.toml, engine_cursor_sprite_destroy's comment), which starts the
+// walk again. The first walk's values are the sessions'.
+const EXIT_AGAIN_WHY: &str = "the exit's second walk of the callbacks, which a destructor's exit(3) on a failed arena allocation starts (exit, 0x0064a173 to 0x0064a192): the destructor's own bit is set by the first";
+
 /// The kinds of which some values are of games that the real games' sessions do
 /// not play, by which values and why: a stealth attack's target, which the attack
 /// passes the battle; a city that the barbarians (player 0) capture; a network
@@ -131,6 +139,17 @@ const ARGS: &[(&str, &str, Test, &str)] = &[
     ("main_menu_draw", "g:title_button_sprites+0x1c", |v| v == 0, TITLE_WHY),
     ("main_menu_draw", "g:title_background_sprite+0x18", |v| v == 0, TITLE_WHY),
     ("main_menu_draw", "g:title_background_sprite+0x1c", |v| v == 0, TITLE_WHY),
+    ("scenario_pane_top_destroy", "g:scenario_statics_destroyed", |v| (v & 0xff) == 0x80, EXIT_AGAIN_WHY),
+    ("scenario_pane_right_destroy", "g:scenario_statics_destroyed", |v| (v & 0xff) == 0xc0, EXIT_AGAIN_WHY),
+    ("scenario_pane_right_destroy", "g:scenario_statics_destroyed", |v| (v & 0xff) == 0x80, "the first walk's value, the top piece's bit set (its destructor runs before), which the sessions' record holds as the one byte's -128"),
+    ("scenario_list_bic_destroy", "g:scenario_statics_destroyed_2", |v| (v & 0xff) == 0x20, EXIT_AGAIN_WHY),
+    ("scenario_icon_file_destroy", "g:scenario_statics_destroyed_2", |v| (v & 0xff) == 0x30, EXIT_AGAIN_WHY),
+    ("scenario_icon_bix_destroy", "g:scenario_statics_destroyed_2", |v| (v & 0xff) == 0x38, EXIT_AGAIN_WHY),
+    ("scenario_icon_bic_destroy", "g:scenario_statics_destroyed_2", |v| (v & 0xff) == 0x3c, EXIT_AGAIN_WHY),
+    ("scenario_pane_top_right_destroy", "g:scenario_statics_destroyed_2", |v| (v & 0xff) == 0x3e, EXIT_AGAIN_WHY),
+    ("scenario_pane_top_left_destroy", "g:scenario_statics_destroyed_2", |v| (v & 0xff) == 0x3f, EXIT_AGAIN_WHY),
+    ("scenario_list_biq_destroy", "g:scenario_lists_destroyed", |v| (v & 0xff) == 0x2, EXIT_AGAIN_WHY),
+    ("scenario_list_bix_destroy", "g:scenario_lists_destroyed", |v| (v & 0xff) == 0x3, EXIT_AGAIN_WHY),
 ];
 
 /// The entries of a function's input, of core's and of the modules'.

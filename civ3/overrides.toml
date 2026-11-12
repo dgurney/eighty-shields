@@ -28775,9 +28775,9 @@ level = "readable"
 address = 0x0058a870
 args = []
 # The command line that the remarks' parse reads, which GetCommandLineA's
-# stub answers: remark_return_address is the global its kind is given, as
-# nothing reads it before the remark that sets it.
-globals = { remark_group_main = "image", str_adding_remark_group = "image", remark_return_address = "win-command-args" }
+# stub answers: its kind is remark_return_address's, the loader's 0, which
+# nothing reads before the remark that sets it.
+globals = { remark_group_main = "image", str_adding_remark_group = "image", remark_return_address = "win-command-line" }
 returns = "none"
 level = "readable"
 
@@ -28948,7 +28948,7 @@ recompiled = true
 [preferences_initialize]
 address = 0x00587a30
 args = []
-globals = { "sound_wave_manager" = "image", "sound_midi_manager" = "image", "sound_input_manager" = "image", "sound_first" = "image", "sound_last" = "image", "sound_exports" = "image", "sound_module" = "image", "sound_initialized" = "audio-policy-state", "sound_device_vtable" = "image", "sound_wave_manager_vtable" = "image", "sound_member_vtable" = "image", "sound_midi_manager_vtable" = "image", "sound_input_manager_vtable" = "image", "sound_proxy_vtable" = "image", "sound_wave_vtable" = "image", "sound_base_vtable" = "image", "sound_amb_vtable" = "image", "sound_stream_vtable" = "image", "str_sound_library" = "image", "interface_sounds" = "image", "diplomacy_music" = "image", "map_music_previous" = "image", "map_music_changed" = "image", "map_music_poll_count" = "image", "map_music_track_count" = "image", "map_music_custom_tracks" = "image", "map_music_custom_previous" = "image", "map_music_previous_track" = "image", "map_music_era" = "image", "map_music_culture_order" = "image", "map_music_names" = "image", "map_music_fantasy_names" = "image", "interface_sound_filenames" = "image", "main_volume" = "image", "sound_volume" = "image", "music_volume" = "image", "map_music_scenario" = "image", "game_setup_unknown_1a72" = "image", "str_music_list" = "image", "str_read" = "image", "ok_click_sound" = "image", "button_hover_sound" = "image", "unit_sounds" = "image", "current_unit_sound" = "image", "ok_click_pitch" = "image", "sound_event_defaults" = "image", "engine_after_key_hook" = "image", "ok_click_hook" = "image", "button_hover_hook" = "image", "menu_music_filename" = "image:strings", "credits_music_filename" = "image", "preference_flags" = "image", "mp_preferences_enabled" = "only-of:0", "scroll_speed" = "only-of:0", "preference_box_x" = "image", "preference_box_y" = "image", "str_preferences_background" = "image", "tutorial_on" = "only-of:0", "unused_playlist_proxy" = "image", "diplomacy_sounds" = "image", "title_music" = "image", "preferences_vtable" = "image", "preferences_surface_vtable" = "image", "preferences_picker_vtable" = "image", "game" = "image", "scenario" = "image", "scenario_title" = "image", "scenario_fantasy" = "image", "map_music" = "image", "menu_music" = "image", "credits_music" = "image", "popup_choices_hook" = "image", "popup_choices_shown" = "image", "window_hook_defaults" = "image", "text_buffer" = "only-of:0", "button_vtable" = "image", "players" = "audio-players", "text_labels" = "only-of:0", "screen_width" = "only-of:1024", "screen_height" = "only-of:768", "jgl" = "only-of:0", "main_menu_shown" = "bool", "screen_player" = "only-of:1", "multiplayer_state" = "enum:7", "tutorial" = "image", "mp_object" = "image", "str_main_volume" = "image", "str_music_volume" = "image", "str_sfx_volume" = "image", "check_box_sprites" = "image", "ok_button_sprites" = "image", "close_button_sprites" = "image", "str_none" = "image", "sprite_vtable" = "image", "unknown_00b617b0" = "image", "prefs_file" = "image:strings", "prefs_section" = "image:strings", "prefs_value" = "only-of:0", "text_reader+0x214" = "only-of:0", "_pctype" = "image:-2:0x202", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
+globals = { "sound_wave_manager" = "image", "sound_midi_manager" = "image", "sound_input_manager" = "image", "sound_first" = "image", "sound_last" = "image", "sound_exports" = "image", "sound_module" = "image", "sound_initialized" = "audio-policy-static-state", "sound_device_vtable" = "image", "sound_wave_manager_vtable" = "image", "sound_member_vtable" = "image", "sound_midi_manager_vtable" = "image", "sound_input_manager_vtable" = "image", "sound_proxy_vtable" = "image", "sound_wave_vtable" = "image", "sound_base_vtable" = "image", "sound_amb_vtable" = "image", "sound_stream_vtable" = "image", "str_sound_library" = "image", "interface_sounds" = "image", "diplomacy_music" = "image", "map_music_previous" = "image", "map_music_changed" = "image", "map_music_poll_count" = "image", "map_music_track_count" = "image", "map_music_custom_tracks" = "image", "map_music_custom_previous" = "image", "map_music_previous_track" = "image", "map_music_era" = "image", "map_music_culture_order" = "image", "map_music_names" = "image", "map_music_fantasy_names" = "image", "interface_sound_filenames" = "image", "main_volume" = "image", "sound_volume" = "image", "music_volume" = "image", "map_music_scenario" = "image", "game_setup_unknown_1a72" = "image", "str_music_list" = "image", "str_read" = "image", "ok_click_sound" = "image", "button_hover_sound" = "image", "unit_sounds" = "image", "current_unit_sound" = "image", "ok_click_pitch" = "image", "sound_event_defaults" = "image", "engine_after_key_hook" = "image", "ok_click_hook" = "image", "button_hover_hook" = "image", "menu_music_filename" = "image:strings", "credits_music_filename" = "image", "preference_flags" = "image", "mp_preferences_enabled" = "only-of:0", "scroll_speed" = "only-of:0", "preference_box_x" = "image", "preference_box_y" = "image", "str_preferences_background" = "image", "tutorial_on" = "only-of:0", "unused_playlist_proxy" = "image", "diplomacy_sounds" = "image", "title_music" = "image", "preferences_vtable" = "image", "preferences_surface_vtable" = "image", "preferences_picker_vtable" = "image", "game" = "image", "scenario" = "image", "scenario_title" = "image", "scenario_fantasy" = "image", "map_music" = "image", "menu_music" = "image", "credits_music" = "image", "popup_choices_hook" = "image", "popup_choices_shown" = "image", "window_hook_defaults" = "image", "text_buffer" = "only-of:0", "button_vtable" = "image", "players" = "audio-players", "text_labels" = "only-of:0", "screen_width" = "only-of:1024", "screen_height" = "only-of:768", "jgl" = "only-of:0", "main_menu_shown" = "bool", "screen_player" = "only-of:1", "multiplayer_state" = "enum:7", "tutorial" = "image", "mp_object" = "image", "str_main_volume" = "image", "str_music_volume" = "image", "str_sfx_volume" = "image", "check_box_sprites" = "image", "ok_button_sprites" = "image", "close_button_sprites" = "image", "str_none" = "image", "sprite_vtable" = "image", "unknown_00b617b0" = "image", "prefs_file" = "image:strings", "prefs_section" = "image:strings", "prefs_value" = "only-of:0", "text_reader+0x214" = "only-of:0", "_pctype" = "image:-2:0x202", "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null", "_locktable+0x44" = "pointer" }
 returns = "none"
 level = "readable"
 
@@ -29416,7 +29416,7 @@ recompiled = true
 [mp_join_initialize]
 address = 0x0056bf60
 args = []
-globals = { mp_join_connect = "string", str_none = "image" }
+globals = { mp_join_connect = "loader-zeros:mp_join_connect:0x104", str_none = "image" }
 returns = "none"
 level = "readable"
 
@@ -29980,7 +29980,7 @@ level = "readable"
 [hall_of_fame_destroy]
 address = 0x0053f430
 args = []
-globals = { hall_of_fame = "hof-form-global", jgl = "drawing-jgl" }
+globals = { hall_of_fame = "hof-form-global", jgl = "only-of:0" }
 returns = "none"
 level = "readable"
 
@@ -29993,21 +29993,21 @@ level = "readable"
 [hall_of_fame_destruct]
 address = 0x0053f520
 args = ["ecx=hof-form"]
-globals = { jgl = "drawing-jgl" }
+globals = { jgl = "only-of:0" }
 returns = "none"
 level = "readable"
 
 [hall_of_fame_delete]
 address = 0x0053f500
 args = ["ecx=hof-form", "one-of:0,1"]
-globals = { jgl = "drawing-jgl" }
+globals = { jgl = "only-of:0" }
 returns = "eax"
 level = "readable"
 
 [hall_of_fame_delete_from_surface]
 address = 0x005419e0
 args = ["ecx=hof-form-surface", "one-of:0,1"]
-globals = { jgl = "drawing-jgl" }
+globals = { jgl = "only-of:0" }
 returns = "eax"
 level = "readable"
 
