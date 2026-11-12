@@ -67,10 +67,10 @@ constexpr int32_t hidden_nationality = 0x11;
 constexpr uint32_t attacked = 0x04;
 // The special action of collateral damage (UnitType::actions[1]).
 constexpr uint32_t collateral_damage_action = 0x10080000;
-// The states a defender keeps, fortified and 0xf, and the animations: idle,
+// The states a defender keeps, fortified and sentry, and the animations: idle,
 // attack, death and fortify (civ3::Animation::Kind), and the direction a
 // fortified unit faces (3) [guess: why].
-constexpr int32_t fortified = 1, kept_state = 0x0f;
+constexpr int32_t fortified = Unit::fortified, sentry = Unit::sentry;
 constexpr int32_t idle = civ3::Animation::idle, attack = civ3::Animation::attack, death = 6,
                   fortify = civ3::Animation::fortify;
 constexpr int32_t fortified_facing = 3;
@@ -89,9 +89,8 @@ constexpr uint32_t attacked_near = 0xa4, attacked_far = 0xa0, won_near = 0x3c, w
 constexpr int32_t near_city = 6;
 
 // The calls go below the Surface the original constructs at 0x2c4 below the
-// entry esp, and below the kind of animation at 0x2d4, a local it reads
-// before it sets it on some paths, as its own calls do.
-constexpr uint32_t depth = 0x300, surface_at = 0x2c4, kind_at = 0x2d4;
+// entry esp, as its own calls do.
+constexpr uint32_t depth = 0x300, surface_at = 0x2c4;
 
 UnitType type_of(const Cpu& c, const Unit& u) {
 	return civ3::Ptr<UnitType>(c.mem, civ3::globals::scenario_unit_types)[static_cast<uint32_t>(u.type().get())];
@@ -102,7 +101,6 @@ int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(static_cast<uin
 struct Battle {
 	Cpu& c;
 	Fighter f;
-	uint32_t entry;
 
 	Unit att() const { return *f.attacker(); }
 	Unit def() const { return *f.defender(); }
@@ -238,13 +236,6 @@ struct Battle {
 		}
 		animate_end(u);
 	}
-	// The kind of animation the defender returns to: its fortification, or
-	// idle. For a defender in state 0xf the original never sets it, and takes
-	// what its frame holds there from earlier code: it goes into the
-	// defender's animation, which outlives the battle.
-	int32_t defender_kind(int32_t kind, bool set) const {
-		return set ? kind : civ3::Field<int32_t>(c.mem, entry - kind_at);
-	}
 };
 
 } // namespace
@@ -252,7 +243,7 @@ struct Battle {
 namespace civ3::fighter {
 
 bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candidate) {
-	Battle b{c, f, c.esp};
+	Battle b{c, f};
 	const uint32_t surface = c.esp - surface_at;
 	method_at(c, depth, civ3_surface_construct, surface);
 	const auto end = [&](bool result) {
@@ -315,16 +306,15 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 		method_at(c, depth, civ3_mp_forget_unit, globals::mp_object, {static_cast<uint32_t>(b.att().id().get())});
 		method_at(c, depth, civ3_mp_forget_unit, globals::mp_object, {static_cast<uint32_t>(b.def().id().get())});
 	}
-	int32_t kind = 0;
-	bool kind_set = true;
-	if (b.def().state() == fortified) {
+	// The animation the defender returns to: its fortification, or idle. A
+	// sentry keeps its orders, and the original never sets its animation,
+	// taking what its frame held (0x004a6f28, 0x004a706c): the rewrite takes
+	// idle (docs/re/departures.md, "A sentry's animation after a battle").
+	int32_t kind = idle;
+	if (b.def().state() == fortified)
 		kind = fortify;
-	} else if (b.def().state() != fortified && b.def().state() != kept_state) {
+	else if (b.def().state() != sentry)
 		method_at(c, depth, civ3_unit_set_state, b.def().addr, {0});
-		kind = idle;
-	} else {
-		kind_set = false;
-	}
 
 	// The defensive bombard, before the battle that begin set up.
 	const Unit bombarder = direct_at<defensive_bombarder>(c, depth, f, b.att(), b.def());
@@ -558,12 +548,11 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 					method_at(c, depth, civ3_unit_despawn, b.att().addr,
 					          {static_cast<uint32_t>(b.def().owner().get()), 0, 0, 0, 0, 0, 0});
 				if (b.shows() && !b.multiplayer() && b.sees(b.att(), b.def())) {
-					const int32_t k = b.defender_kind(kind, kind_set);
-					if (k == fortify) b.def().animation().direction() = fortified_facing;
-					Battle::set_kind(b.def(), k);
+					if (kind == fortify) b.def().animation().direction() = fortified_facing;
+					Battle::set_kind(b.def(), kind);
 					if (b.has(b.def(), army)) {
-						if (k == fortify) defending.animation().direction() = fortified_facing;
-						Battle::set_kind(defending, k);
+						if (kind == fortify) defending.animation().direction() = fortified_facing;
+						Battle::set_kind(defending, kind);
 					}
 				}
 				won = false;
@@ -578,12 +567,11 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 					if (b.shows() || b.multiplayer()) {
 						if (b.sees(b.att(), b.def()) && !b.multiplayer()) {
 							Battle::set_kind(b.att(), idle);
-							const int32_t k = b.defender_kind(kind, kind_set);
-							if (k == fortify) b.def().animation().direction() = fortified_facing;
-							Battle::set_kind(b.def(), k);
+							if (kind == fortify) b.def().animation().direction() = fortified_facing;
+							Battle::set_kind(b.def(), kind);
 							if (b.has(b.def(), army)) {
-								if (k == fortify) defending.animation().direction() = fortified_facing;
-								Battle::set_kind(defending, k);
+								if (kind == fortify) defending.animation().direction() = fortified_facing;
+								Battle::set_kind(defending, kind);
 							}
 						}
 						b.animate_end(fighting);

@@ -26,6 +26,7 @@ differs from the original and isn't listed here is a bug.
 | [A Mayan date of no unit](#a-mayan-date-of-no-unit) | The Mayan calendar on, a date of a time unit other than years, months and weeks | No text | The date's text |
 | [The production picker's choice without an order](#the-production-pickers-choice-without-an-order) | The production-done popup of a city left without an order | No choice | The picker's choice, the city's next order |
 | [The City View's unnamed culture](#the-city-views-unnamed-culture) | A city whose civilization's culture group is past the editor's five | No file | The palace's staged pictures and the walls' pieces |
+| [A sentry's animation after a battle](#a-sentrys-animation-after-a-battle) | A shown battle against a sentry that the attacker loses or breaks off | Idle | The defender's next animation and its facing |
 
 ## Adding a case
 
@@ -395,3 +396,22 @@ reasons cite these sections by title, so a renamed section means updating them t
 - **Known:** `aerial_view_load_cultures`: no walls' case ran (0x0040e0da, 0x0040e0f0,
   0x0040e106, 0x0040e11c, 0x0040e132) and the walls' join did (0x0040e146); the call log and
   those sprites only (#348).
+
+## A sentry's animation after a battle
+
+- **Where:** `fighter_fight`, 0x004a53a0, a battle of two units.
+- **When:** the defender's orders are sentry (`Unit::sentry`, 0xf): the function sets the
+  kind of animation the defender returns to only for a fortified defender (0x004a56d9,
+  fortify) or one whose orders it clears (0x004a56f6, idle), and skips both for a sentry
+  (0x004a56eb). The battle is shown on this machine and the attacker dies (0x004a6f28) or
+  breaks off at its last hit point (0x004a706c).
+- **Original:** reads the local at its esp+0x2c, which nothing set, as the kind: it puts
+  it into the animation of the defender and, for an army, of its unit that fought, and
+  turns them to face 3 where it holds 7.
+- **Rewrite:** takes idle, as for a defender whose orders it clears.
+- **Differs:** the next animation kind of the defender and its army's unit (a unit's 0x288)
+  and their facing (0x284), which outlive the battle.
+- **Known:** `fighter_fight` and its callers that the tests reach it through
+  (`unit_attack`, `unit_step`, `unit_escorted_step`, `main_screen_move_unit`): the states
+  that ran one of the reads (0x004a6f43, 0x004a7087) and neither set (0x004a56d9,
+  0x004a56f0); those two fields of the unit list's units only.

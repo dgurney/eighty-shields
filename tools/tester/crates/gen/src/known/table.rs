@@ -142,6 +142,36 @@ pub static KNOWN: &[Known] = &[
         states: 7471,
     },
     Known {
+        pattern: "^override fighter_fight \\| civ3_fighter_fight against ",
+        reason: "a sentry's battle that the attacker loses or breaks off, shown on this machine: fighter_fight (0x004a53a0) sets the defender's animation kind only for a fortified defender (0x004a56d9) or one it clears the orders of (0x004a56f6), and for a sentry reads the local unset (0x004a6f28, 0x004a706c) into the animation of the defender and of its army's unit, facing them 3 where it holds 7; the rewrite takes idle (docs/re/departures.md, \"A sentry's animation after a battle\"); only the listed units' animation kinds and directions (0x288, 0x284)",
+        allow: Allow { ranges: &[Range { base: Base::Items("unit_list", 0x1c), offset: 0x284, size: 0x8 }], when: &[Ran { all: &[0x4a6f43], none: &[0x4a56d9, 0x4a56f0], starts: &[] }, Ran { all: &[0x4a7087], none: &[0x4a56d9, 0x4a56f0], starts: &[] }], ..NONE },
+        states: 147,
+    },
+    Known {
+        pattern: "^override unit_attack \\| civ3_unit_attack against ",
+        reason: "a sentry's battle that the attacker loses or breaks off, shown on this machine: fighter_fight (0x004a53a0) sets the defender's animation kind only for a fortified defender (0x004a56d9) or one it clears the orders of (0x004a56f6), and for a sentry reads the local unset (0x004a6f28, 0x004a706c) into the animation of the defender and of its army's unit, facing them 3 where it holds 7; the rewrite takes idle (docs/re/departures.md, \"A sentry's animation after a battle\"); only the listed units' animation kinds and directions (0x288, 0x284)",
+        allow: Allow { ranges: &[Range { base: Base::Items("unit_list", 0x1c), offset: 0x284, size: 0x8 }], when: &[Ran { all: &[0x4a6f43], none: &[0x4a56d9, 0x4a56f0], starts: &[] }, Ran { all: &[0x4a7087], none: &[0x4a56d9, 0x4a56f0], starts: &[] }], ..NONE },
+        states: 11,
+    },
+    Known {
+        pattern: "^override unit_step \\| civ3_unit_step against ",
+        reason: "a sentry's battle that the attacker loses or breaks off, shown on this machine: fighter_fight (0x004a53a0) sets the defender's animation kind only for a fortified defender (0x004a56d9) or one it clears the orders of (0x004a56f6), and for a sentry reads the local unset (0x004a6f28, 0x004a706c) into the animation of the defender and of its army's unit, facing them 3 where it holds 7; the rewrite takes idle (docs/re/departures.md, \"A sentry's animation after a battle\"); only the listed units' animation kinds and directions (0x288, 0x284)",
+        allow: Allow { ranges: &[Range { base: Base::Items("unit_list", 0x1c), offset: 0x284, size: 0x8 }], when: &[Ran { all: &[0x4a6f43], none: &[0x4a56d9, 0x4a56f0], starts: &[] }, Ran { all: &[0x4a7087], none: &[0x4a56d9, 0x4a56f0], starts: &[] }], ..NONE },
+        states: 3,
+    },
+    Known {
+        pattern: "^override unit_escorted_step \\| civ3_unit_escorted_step against ",
+        reason: "a sentry's battle that the attacker loses or breaks off, shown on this machine: fighter_fight (0x004a53a0) sets the defender's animation kind only for a fortified defender (0x004a56d9) or one it clears the orders of (0x004a56f6), and for a sentry reads the local unset (0x004a6f28, 0x004a706c) into the animation of the defender and of its army's unit, facing them 3 where it holds 7; the rewrite takes idle (docs/re/departures.md, \"A sentry's animation after a battle\"); only the listed units' animation kinds and directions (0x288, 0x284)",
+        allow: Allow { ranges: &[Range { base: Base::Items("unit_list", 0x1c), offset: 0x284, size: 0x8 }], when: &[Ran { all: &[0x4a6f43], none: &[0x4a56d9, 0x4a56f0], starts: &[] }, Ran { all: &[0x4a7087], none: &[0x4a56d9, 0x4a56f0], starts: &[] }], ..NONE },
+        states: 6,
+    },
+    Known {
+        pattern: "^override main_screen_move_unit \\| civ3_main_screen_move_unit against ",
+        reason: "a sentry's battle that the attacker loses or breaks off, shown on this machine: fighter_fight (0x004a53a0) sets the defender's animation kind only for a fortified defender (0x004a56d9) or one it clears the orders of (0x004a56f6), and for a sentry reads the local unset (0x004a6f28, 0x004a706c) into the animation of the defender and of its army's unit, facing them 3 where it holds 7; the rewrite takes idle (docs/re/departures.md, \"A sentry's animation after a battle\"); only the listed units' animation kinds and directions (0x288, 0x284)",
+        allow: Allow { ranges: &[Range { base: Base::Items("unit_list", 0x1c), offset: 0x284, size: 0x8 }], when: &[Ran { all: &[0x4a6f43], none: &[0x4a56d9, 0x4a56f0], starts: &[] }, Ran { all: &[0x4a7087], none: &[0x4a56d9, 0x4a56f0], starts: &[] }], ..NONE },
+        states: 1,
+    },
+    Known {
         pattern: "^override serialize_game_data \\| civ3_serialize_game_data against ",
         reason: "the units a load makes: the unit's base constructor (unit_base_construct, 0x005b2850) copies a byte of its frame that nothing set into the escorters' vector's allocator (the unit's 0x21c), an empty class's byte that neither the game nor a save reads (the IDLS record is the vector's count and ids, and the value hash leaves the allocators out); the hand-written body calls the constructor from its entry esp, where the original's frame and its earlier calls' return addresses put other bytes: that byte of each unit only",
         allow: Allow { ranges: &[Range { base: Base::Vtable("unit_vtable"), offset: 0x21c, size: 0x1 }], ..NONE },

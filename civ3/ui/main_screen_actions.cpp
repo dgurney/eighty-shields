@@ -84,9 +84,8 @@ uint8_t main_screen_move_unit(rc::Cpu& c, MainScreen self, Unit u, int32_t direc
 		step = result == 0 || (multiplayer(c, depth) && result == 9);
 	if (step) {
 		const int32_t x = u.x(), y = u.y();
-		// Its last argument as the caller gave it, the call below the
-		// register the original saves first.
-		result = static_cast<int32_t>(method_at(c, depth + 4, civ3_unit_step, u.addr, {u32(direction), 0, 0, no_ask}));
+		// Its last argument as the caller gave it.
+		result = static_cast<int32_t>(method_at(c, depth, civ3_unit_step, u.addr, {u32(direction), 0, 0, no_ask}));
 		if (u.x() == x && u.y() == y && moves_left(c, u, depth) > 0)
 			virtual_at(c, depth, self.addr + MainScreen::main_gui_at, Window::refresh);
 	}
