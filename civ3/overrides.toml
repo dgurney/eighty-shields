@@ -1907,6 +1907,12 @@ float_1_5 = { address = 0x00666ae4, size = 4 }
 # The share of an army's units' strengths that it adds in a battle
 # (civ3/game/unit_queries.cpp, unit_army_bonus).
 float_one_sixth = { address = 0x0066fb50, size = 4 }
+# The factors of a target's attack and defence in its AI's value of a unit
+# to attack (civ3/game/unit_slots.cpp, unit_ai_target_value).
+double_1_1 = { address = 0x00666af0, size = 8 }
+double_1_25 = { address = 0x00666af8, size = 8 }
+double_1_5 = { address = 0x00666b00, size = 8 }
+double_1_2 = { address = 0x00666b08, size = 8 }
 # The culture a civilization needs to win's factors (civ3/game/score.cpp,
 # which uses them as literals), named for the tester, which sets them.
 float_0_01 = { address = 0x00666ac8, size = 4 }
@@ -3128,6 +3134,9 @@ ole32 = ["CoCreateGuid"]
 # entries from data that holds no pointer, which the progress report leaves
 # out, as 0x<function> = [addresses] (overrides.check_strays).
 [strays]
+# The CD scan's drive "A:\" at .rdata 0x0072c318, whose bytes read as a
+# place inside 0x005c39f0.
+0x005c39f0 = [0x005c3a41]
 # The victory status and histograph's draw: "PDT" in the C runtime's time
 # zone names (.data 0x0073d464), which points inside an instruction, and
 # "_TT" in the end-of-game table (.data 0x0072966c).
@@ -4779,6 +4788,75 @@ address = 0x005cd0a0
 args = ["ecx=unit", "unit-record"]
 globals = { save_major = "enum:0x1a", save_minor = "one-of:0,1,0x10000", "unit_list+4" = "pointer:0x80", "unit_list+0x10" = "only-of:0,7,15" }
 level = "readable"
+
+# The unit vtable's small slots (civ3/game/unit_slots.cpp), in the moves'
+# world, whose units' vtables have callbacks for the slots these call.
+[unit_adjacent_sea]
+address = 0x00466aa0
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+level = "native"
+
+[unit_is_enemy_of_player]
+address = 0x00466bb0
+args = ["ecx=move-unit", "move-killer", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[unit_is_enemy_of_unit]
+address = 0x00466c60
+args = ["ecx=move-unit", "move-other", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[unit_ai_upgrade]
+address = 0x00466cc0
+args = ["ecx=move-unit"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5" }
+returns = "none"
+level = "native"
+states = 1024
+
+[unit_set_target]
+address = 0x0056be20
+args = ["ecx=move-unit", "move-x", "move-y"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[unit_escorter_here]
+address = 0x0044aed0
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[unit_clear_orders]
+address = 0x0056be70
+args = ["ecx=move-unit"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5" }
+returns = "none"
+level = "native"
+
+[unit_ai_target_value]
+address = 0x0044b470
+args = ["ecx=move-unit", "move-other"]
+globals = { map = "map-world", double_1_1 = "image", double_1_25 = "image", double_1_5 = "image", double_1_2 = "image" }
+level = "native"
+
+[unit_ai_site_value]
+address = 0x0044bef0
+args = ["ecx=move-unit", "move-x", "move-y", "bool"]
+globals = { map = "map-world" }
+level = "native"
+
+[unit_ai_tile_value]
+address = 0x0044bc60
+args = ["ecx=move-unit", "move-x", "move-y"]
+globals = { map = "map-world" }
+level = "native"
 
 # A unit's escorters (civ3/game/unit_escorters.cpp): their record of ids,
 # alone (its own kinds, gen-units' escorters.rs) and in the units of the

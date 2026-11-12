@@ -155,7 +155,7 @@ void ai_manage(Cpu& c, City city) {
 		for (int32_t id = walk.first(direct_at<map::tile>(c, depth, map, index_of(map, city.x(), city.y())), depth); id != -1;
 		     id = walk.after()) {
 			const Unit u{c.mem, units.object(id)};
-			if (u && u.x() == city.x() && u.y() == city.y() && strategy(c, u.type(), s)) virtual_at(c, depth, u.addr, Unit::unknown_44);
+			if (u && u.x() == city.x() && u.y() == city.y() && strategy(c, u.type(), s)) virtual_at(c, depth, u.addr, Unit::ai_upgrade);
 		}
 	};
 
@@ -282,7 +282,7 @@ void ai_manage(Cpu& c, City city) {
 				const Unit u{c.mem, units.object(i)};
 				if (!u || u.owner() != own || !strategy(c, u.type(), 10)) continue;
 				const int32_t there = map.unknown_150();
-				if (static_cast<int32_t>(virtual_at(c, depth, u.addr, Unit::unknown_34)) == there) ++ships;
+				if (static_cast<int32_t>(virtual_at(c, depth, u.addr, Unit::adjacent_sea)) == there) ++ships;
 			}
 			if (ships != 0) return;
 		}

@@ -308,7 +308,7 @@ upgrades:
 		for (int32_t i = 0; i <= the_unit_list(c).last(); ++i) {
 			const Unit u = unit_at(c, i);
 			if (u && u.owner() == p.id() && (type_of(c, u.type()).ai_strategies() & strategies))
-				virtual_at(c, depth, u.addr, Unit::unknown_44);
+				virtual_at(c, depth, u.addr, Unit::ai_upgrade);
 		}
 	}
 	for (int32_t i = 0; i <= the_unit_list(c).last(); ++i) {
@@ -317,7 +317,7 @@ upgrades:
 		int32_t needed = static_cast<int32_t>(u32(p.city_count()) * upgrade_gold_by_city);
 		if (const int32_t n = direct_at<count_wonders_with_small_flag>(c, depth, p, small_wonder_upgrades, City{c, 0}); n > 0)
 			needed = static_cast<int32_t>(u32(needed) + u32(upgrade_gold_share / n));
-		if (treasury(p) > needed) virtual_at(c, depth, u.addr, Unit::unknown_44);
+		if (treasury(p) > needed) virtual_at(c, depth, u.addr, Unit::ai_upgrade);
 	}
 }
 

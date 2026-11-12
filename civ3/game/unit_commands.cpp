@@ -706,7 +706,7 @@ bool find_teleport_target(rc::Cpu& c, Unit u, gaddr<int32_t> out_x, gaddr<int32_
 	for (int32_t id = 0; id <= units.last(); ++id) {
 		const Unit v = find_unit(units, id);
 		if (!v || v.owner() != u.owner() || !direct<can_carry_by_telepad>(c, v, u)) continue;
-		const auto score = static_cast<int32_t>(call_virtual(c, u.addr, Unit::unknown_2c, {u32(v.x()), u32(v.y()), 0}));
+		const auto score = static_cast<int32_t>(call_virtual(c, u.addr, Unit::ai_site_value, {u32(v.x()), u32(v.y()), 0}));
 		if (score <= best) continue;
 		best = score;
 		rc::wr32(c.mem, out_x.addr, u32(v.x()));
@@ -719,7 +719,7 @@ bool find_teleport_target(rc::Cpu& c, Unit u, gaddr<int32_t> out_x, gaddr<int32_
 		    !direct<cities::can_teleport>(c, city, u))
 			continue;
 		const int32_t cx = city.x(), cy = city.y();
-		const auto score = static_cast<int32_t>(call_virtual(c, u.addr, Unit::unknown_2c, {u32(cx), u32(cy), city.addr}));
+		const auto score = static_cast<int32_t>(call_virtual(c, u.addr, Unit::ai_site_value, {u32(cx), u32(cy), city.addr}));
 		if (score <= best) continue;
 		best = score;
 		rc::wr32(c.mem, out_x.addr, u32(cx));

@@ -238,13 +238,13 @@ struct Unit : View<Unit, UnitLayout> {
 		has_enough_escorts = 0x20,         // () -> bool, against escorts_needed
 		escorts_with_it = 0x24,            // (any*, moving*): whether an escorter is with it, and one may move
 		ai_pillage_at = 0x28,              // (x, y): an AI's pillage of a tile of a player at war
-		unknown_2c = 0x2c,                 // (a, b, c)
-		unknown_30 = 0x30,                 // (a, b)
-		unknown_34 = 0x34,                 // ()
+		ai_site_value = 0x2c,              // (x, y, any) -> its AI's value of a telepad's site
+		ai_tile_value = 0x30,              // (x, y) -> its AI's value of a tile, from ai_site_value
+		adjacent_sea = 0x34,               // () -> the landmass of its city's sea or its tile's water, or -1
 		takes_aboard = 0x38,               // (unit) -> bool, whether the transport takes the unit
-		is_enemy_of_player = 0x3c,         // (player, bool) -> bool [guess]
-		is_enemy_of_unit = 0x40,           // (Unit*, bool) -> bool, through is_enemy_of_player [guess]
-		unknown_44 = 0x44,                 // (), may upgrade the unit
+		is_enemy_of_player = 0x3c,         // (player, by_contact) -> bool
+		is_enemy_of_unit = 0x40,           // (Unit*, by_contact) -> bool, through is_enemy_of_player
+		ai_upgrade = 0x44,                 // (): its AI's upgrade where it may
 		unknown_48 = 0x48,                 // (a)
 		step = 0x4c,                       // (direction, flag): moves to the neighbouring tile; the go-to's
 		teleport = 0x50,                   // (x, y, Unit*) [guess]
@@ -252,9 +252,9 @@ struct Unit : View<Unit, UnitLayout> {
 		standing_orders = 0x58,            // (pass, 0 to 14): take_turn if the type's AI strategy has the pass's bit
 		carry_out_orders = 0x5c,           // (): what `state` asks, auto-bombardment among it
 		set_target = 0x60,                 // (x, y): target_x and target_y, for types with a flag
-		unknown_64 = 0x64,                 // ()
+		escorter_here = 0x64,              // () -> bool, an escorter of its on its tile
 		clear_orders = 0x68,               // (): no orders, not automated, not escorting
-		unknown_6c = 0x6c,                 // (Unit*): compares the two units' types
+		ai_target_value = 0x6c,            // (Unit*) -> its AI's value of a target unit
 	};
 	static constexpr uint32_t slot_count = 0x70 / 4;
 
@@ -384,6 +384,23 @@ uint32_t delete_unit(rc::Cpu& c, Unit u, int32_t flags);
 biq::IntVector int_vector_construct(rc::Cpu& c, biq::IntVector v, gaddr<const uint8_t> allocator);
 uint32_t int_vector_destruct(rc::Cpu& c, biq::IntVector v);
 biq::IntVector flak_units_construct(rc::Cpu& c, biq::IntVector v);
+
+} // namespace units
+
+// The vtable's small slots (civ3/game/unit_slots.cpp), as Unit::Slot names
+// them.
+namespace units {
+
+int32_t adjacent_sea(rc::Cpu& c, Unit u);
+bool is_enemy_of_player(rc::Cpu& c, Unit u, int32_t player, bool by_contact);
+bool is_enemy_of_unit(rc::Cpu& c, Unit u, Unit other, bool by_contact);
+void ai_upgrade(rc::Cpu& c, Unit u);
+void set_target(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+bool escorter_here(rc::Cpu& c, Unit u);
+void clear_orders(rc::Cpu& c, Unit u);
+int32_t ai_target_value(rc::Cpu& c, Unit u, Unit target);
+int32_t ai_site_value(rc::Cpu& c, Unit u, int32_t x, int32_t y, uint32_t third);
+int32_t ai_tile_value(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 
 } // namespace units
 
@@ -738,6 +755,16 @@ int32_t max_move_points(rc::Cpu& c, UnitType t, int32_t owner);
 } // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::tile_units::get, tile_units_get);
+CIV3_NATIVE(thiscall, civ3::units::adjacent_sea, unit_adjacent_sea);
+CIV3_NATIVE(thiscall, civ3::units::is_enemy_of_player, unit_is_enemy_of_player);
+CIV3_NATIVE(thiscall, civ3::units::is_enemy_of_unit, unit_is_enemy_of_unit);
+CIV3_NATIVE(thiscall, civ3::units::ai_upgrade, unit_ai_upgrade);
+CIV3_NATIVE(thiscall, civ3::units::set_target, unit_set_target);
+CIV3_NATIVE(thiscall, civ3::units::escorter_here, unit_escorter_here);
+CIV3_NATIVE(thiscall, civ3::units::clear_orders, unit_clear_orders);
+CIV3_NATIVE(thiscall, civ3::units::ai_target_value, unit_ai_target_value);
+CIV3_NATIVE(thiscall, civ3::units::ai_site_value, unit_ai_site_value);
+CIV3_NATIVE(thiscall, civ3::units::ai_tile_value, unit_ai_tile_value);
 CIV3_NATIVE(thiscall, civ3::units::escorters_add, unit_escorters_add);
 CIV3_NATIVE(thiscall, civ3::units::escorters_reset, unit_escorters_reset);
 CIV3_NATIVE(thiscall, civ3::units::escorters_next, unit_escorters_next);

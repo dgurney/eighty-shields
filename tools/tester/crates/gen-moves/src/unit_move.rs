@@ -104,6 +104,7 @@ const GAME_514: i64 = 0x514;
 // prerequisites, flags); the game's turn, cities and the tribes it uses (bytes from 0x70).
 const PLAYER_SLOTS: i64 = 0x40;
 const PLAYER_TECH_LIKING: i64 = 0x54;
+const PLAYER_ATTITUDE: i64 = 0x84;
 const PLAYER_ERA: i64 = 0xF4;
 const PLAYER_RESEARCH: i64 = 0xFC;
 const CIV_SIZE: i64 = 0x974;
@@ -396,7 +397,7 @@ pub static MOVE_GUESTS: LazyLock<Vec<(&'static str, Option<i64>)>> = LazyLock::n
     for g in [
         "thiscall2", "thiscall6", "thiscall0_type", "thiscall2_type", "thiscall0_landmass", "getter", "civ_aggression", "player_best_government",
         "city_best_worker_tile_slot", "city_defenders_wanted", "unit_count_2c", "unit_escorts_needed", "unit_escorts_with_it", "city_level", "city_method_6c",
-        "city_count_44", "city_supported_units", "city_instruct_worker", "unit_tile_value", "unit_is_enemy_of_player",
+        "city_count_44", "city_supported_units", "city_instruct_worker", "unit_tile_value", "unit_is_enemy_of_player", "player_attitude",
     ] {
         out.push((g, None));
     }
@@ -511,6 +512,26 @@ fn all_units(q: &Query) -> Vec<i64> {
 }
 
 /// The stack and the near units, or the unit without them.
+/// A unit that starts a golden age (ability 0xf), whose AI's upgrade (unit_ai_upgrade) waits for its owner's golden
+/// age unless its type's strategy bit 1 lets it: such types are the scenario's great leaders' (their PRTO records'
+/// abilities, which the reader takes as they are), and the golden age's end is a turn once one has begun, else -1
+/// (player.h's golden_age_end).
+fn leader_upgrade(cx: &mut Cx, u: i64) {
+    let r = unit_rules(cx.ctx);
+    let t = r.types + uq::TYPE_SIZE * read32(cx.st, u + uq::UNIT_TYPE);
+    if cx.rng.random() < 0.6 {
+        let v = read32(cx.st, t + uq::TYPE_ABILITIES) | 1 << 0xf;
+        cx.st.write32(t + uq::TYPE_ABILITIES, v);
+    }
+    if cx.rng.random() < 0.3 {
+        let v = read32(cx.st, t + TYPE_STRATEGIES) | 1 << 1;
+        cx.st.write32(t + TYPE_STRATEGIES, v);
+    }
+    let owner = read32(cx.st, u + uq::UNIT_OWNER);
+    let end = if cx.rng.random() < 0.5 { -1 } else { cx.rng.randrange(20, 200) };
+    cx.st.write32(cx.places["players"] + PLAYER_SIZE * owner + uq::PLAYER_GOLDEN_AGE_END, end);
+}
+
 /// A hut's unit types (player_hut_unit_type): some that the barbarians may build too, as the stock rules' early
 /// types are (their PRTO records' available_to has bit 0), and the finder of the hut mostly in the first era, which
 /// the types without a tech are of.
@@ -744,6 +765,9 @@ fn finds(cx: &mut Cx, room: PopupRoom) -> R<()> {
     // The players' vtables, eras and research.
     let mut words: Vec<i64> = (0..PLAYER_SLOTS).map(|_| cx.rng.getrandbits(32)).collect();
     words[(PLAYER_TECH_LIKING / 4) as usize] = entry(cx, "player_tech_value");
+    // And its attitude toward another, which a unit of hidden nationality's enmity asks through its owner's mood
+    // (unit_is_enemy_of_player, players::mood_toward).
+    words[(PLAYER_ATTITUDE / 4) as usize] = entry(cx, "player_attitude");
     let vtable = place(cx, &le_words(words))?;
     for k in 0..PLAYERS {
         let at = players + PLAYER_SIZE * k;
@@ -3312,6 +3336,9 @@ pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
         "flip-city" => return flip(cx, edge),
         "move-unit" | "move-game" | "move-unit-item" => {
             let u = make_world(cx, edge)?;
+            if cx.ctx.function == "unit_ai_upgrade" {
+                leader_upgrade(cx, u);
+            }
             // The unit's list item, which the unit list's slots point to, where the item vtable's methods take it.
             return Ok(match base {
                 "move-game" => cx.places["game"],

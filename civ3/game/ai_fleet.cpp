@@ -610,7 +610,7 @@ void ai_air_defence(Cpu& c, Unit u) {
 		const Unit carrier{c.mem, units.object(id)};
 		if (carrier && carrier.owner() == u.owner() && direct_at<can_load>(c, depth, carrier, u) &&
 		    direct_at<in_rebase_range>(c, depth, u, carrier.x(), carrier.y()) &&
-		    static_cast<uint8_t>(virtual_at(c, depth, carrier.addr, Unit::unknown_64)))
+		    static_cast<uint8_t>(virtual_at(c, depth, carrier.addr, Unit::escorter_here)))
 			weigh(carrier.x(), carrier.y());
 	}
 	const IdList bases(c, globals::airbase_list);
@@ -755,7 +755,7 @@ void ai_air_bombard(Cpu& c, Unit u) {
 	};
 	const auto carrier_takes = [&](Unit carrier) {
 		return carrier && carrier.owner() == u.owner() && direct_at<can_load>(c, depth, carrier, u) &&
-		       static_cast<uint8_t>(virtual_at(c, depth, carrier.addr, Unit::unknown_64)) &&
+		       static_cast<uint8_t>(virtual_at(c, depth, carrier.addr, Unit::escorter_here)) &&
 		       direct_at<in_rebase_range>(c, depth, u, carrier.x(), carrier.y());
 	};
 	if (cities.last() >= 0) {
@@ -797,7 +797,7 @@ void ai_air_bombard(Cpu& c, Unit u) {
 		    city && !static_cast<uint8_t>(virtual_at(c, depth, city.addr, City::method_2c)))
 			return true;
 		if (const Unit carrier{c.mem, units.object(u.container())};
-		    carrier && !static_cast<uint8_t>(virtual_at(c, depth, carrier.addr, Unit::unknown_64)))
+		    carrier && !static_cast<uint8_t>(virtual_at(c, depth, carrier.addr, Unit::escorter_here)))
 			return true;
 		if (!direct_at<map::tile>(c, depth, map, index_of(map, u.x(), u.y())).overlay(c, Tile::has_airfield, 0)) return false;
 		const int16_t id = static_cast<int16_t>(
@@ -870,7 +870,7 @@ void ai_air_bombard(Cpu& c, Unit u) {
 void ai_carrier(Cpu& c, Unit u) {
 	constexpr uint32_t depth = 0x40;
 	const Map map = the_map(c);
-	const int32_t sea = static_cast<int32_t>(virtual_at(c, depth, u.addr, Unit::unknown_34));
+	const int32_t sea = static_cast<int32_t>(virtual_at(c, depth, u.addr, Unit::adjacent_sea));
 	const Player owner = player_at(u.owner(), c);
 	int32_t range = 0x16a;
 	for (int32_t t = 0; t < Field<int32_t>(c.mem, globals::scenario_unit_type_count); ++t)
@@ -1016,7 +1016,7 @@ void ai_carrier(Cpu& c, Unit u) {
 void ai_naval_missile(Cpu& c, Unit u) {
 	constexpr uint32_t depth = 0x50;
 	const Map map = the_map(c);
-	const int32_t sea = static_cast<int32_t>(virtual_at(c, depth, u.addr, Unit::unknown_34));
+	const int32_t sea = static_cast<int32_t>(virtual_at(c, depth, u.addr, Unit::adjacent_sea));
 	const IdList units = the_unit_list(c);
 	const TileUnits list = the_tile_units(c);
 	const gaddr<int32_t> next_slot(c.esp - 0x2c), dx(c.esp - 0x14), dy(c.esp - 0x10), length(c.esp - 0x20);
@@ -1217,7 +1217,7 @@ void ai_naval_power(Cpu& c, Unit u) {
 	constexpr uint32_t depth = 0x54;
 	constexpr const char* fn = "unit_ai_naval_power";
 	const Map map = the_map(c);
-	const int32_t sea = static_cast<int32_t>(virtual_at(c, depth, u.addr, Unit::unknown_34));
+	const int32_t sea = static_cast<int32_t>(virtual_at(c, depth, u.addr, Unit::adjacent_sea));
 	const civ3::TradeNet net(c, globals::trade_net);
 	const IdList cities = the_city_list(c);
 	const gaddr<int32_t> dx(c.esp - 0x2c), dy(c.esp - 0x28), length(c.esp - 0x14), attack_length(c.esp - 0xc);
@@ -1594,7 +1594,7 @@ void ai_naval_transport(Cpu& c, Unit u) {
 	const gaddr<int32_t> dir(c.esp - 0x30), sea_of(c.esp - 0x24),
 	    length(c.esp - 0x5c), ndx(c.esp - 0x20), ndy(c.esp - 0x1c);
 	const auto F = [&](gaddr<int32_t> a) { return Field<int32_t>(c.mem, a.addr); };
-	const int32_t sea = static_cast<int32_t>(virtual_at(c, depth, u.addr, Unit::unknown_34));
+	const int32_t sea = static_cast<int32_t>(virtual_at(c, depth, u.addr, Unit::adjacent_sea));
 	const auto land_of = [&](int32_t x, int32_t y) {
 		return static_cast<int16_t>(direct_at<map::tile>(c, depth, map, index_of(map, x, y)).call_virtual(c, Tile::get_landmass));
 	};
