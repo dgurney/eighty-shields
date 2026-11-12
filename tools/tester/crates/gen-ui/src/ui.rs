@@ -691,6 +691,10 @@ fn main_screen(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     }
     let v = cx.rng.randrange_to(3);
     cx.st.write(a + 0x4DBC, &d(v));
+    // A unit's step refreshes the units' control, whose vtable the screen's interface holds (at 0x5450).
+    if cx.ctx.function == "main_screen_move_unit" {
+        write_table(cx, a + 0x5450, &[(0x124, "thiscall0")])?;
+    }
     // The unit that main_screen_unit_at's stub gives, at 0x5000: none, or one of random bytes but its
     // place (x at 0x24, y at 0x28) at 0x5004.
     let v = if cx.rng.random() < 0.5 { a + 0x5004 } else { 0 };
@@ -1056,6 +1060,17 @@ fn main_screen_keys(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         cx.st.write(a + 0x4ED4, &d(range & M32));
         let shown = cx.rng.randrange_to(2) as u8;
         cx.st.write(a + 0x2E1AC, &[shown]);
+    }
+    // A group's go-to has its leader take its turn (Unit::take_turn, the unit's vtable's 0x54).
+    if cx.ctx.function == "main_screen_join" && unit != 0 {
+        write_table(cx, unit, &[(0x2C, "unit_count_2c"), (0x50, "thiscall3"), (0x54, "thiscall0")])?;
+    }
+    // The debug key's new unit: of a player and type of the world, at an experience level (its popup's choices,
+    // main_screen_debug_key).
+    if cx.ctx.function == "main_screen_create_unit" {
+        let n = cx.ctx.get::<UnitRules>().map_or(1, |r| r.n);
+        let (p, t, e) = (cx.rng.randrange_to(4), cx.rng.randrange_to(n), cx.rng.randrange_to(4));
+        cx.st.write(a + 0x4EA0, &words(&[p, t, e]));
     }
     // A fortification in a network game queues its animation for the others (animation_queue.cpp).
     if cx.ctx.function == "main_screen_fortify" {

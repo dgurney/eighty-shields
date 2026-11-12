@@ -591,7 +591,8 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
             };
             let stacked = if q.stack.is_empty() { q.unit } else { cx.rng.choice(&q.stack) };
             let near = if q.near.is_empty() { q.unit } else { cx.rng.choice(&q.near) };
-            let chosen = [q.unit, stacked, near][e];
+            // A group's leader is the selected unit, whose mode's click main_screen_perform_action hands on (0x004e6db0).
+            let chosen = if cx.ctx.function == "main_screen_join" { q.unit } else { [q.unit, stacked, near][e] };
             // The fortification's and the irrigation's animation, played where the unit's animation has its byte set (its
             // 0x111, the unit's 0x38d), as unit_move's worlds have it now and then.
             if matches!(cx.ctx.function.as_str(), "main_screen_fortify" | "main_screen_irrigate") {

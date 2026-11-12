@@ -103,6 +103,12 @@ pub const COMMAND_WORLDS: &[&str] = &[
     "main_screen_mode_reset",
     "main_screen_mode_target",
     "main_screen_mode_path",
+    "main_screen_unit_action",
+    "main_screen_unit_target",
+    "main_screen_create_unit",
+    "main_screen_join",
+    "main_screen_join_air",
+    "main_screen_redraw_explored_tile",
 ];
 // The search path's folders as the game sets them at its start, where a state
 // leaves them unwritten: no scenario's folder, the expansion's folder, which is

@@ -688,6 +688,25 @@ void main_screen_hall_of_fame(rc::Cpu& c, MainScreen self);
 void input_pause(rc::Cpu& c);
 void main_screen_destroy(rc::Cpu& c);
 
+// What the clicks and keys have the units do (civ3/ui/main_screen_actions.cpp):
+// a step of `u` in `direction` (map_neighbor_index's), the screen player
+// asked to confirm a war, and told why it was not taken (0 for no
+// direction, else 1); the bombardment or precision strike (mode 0x21) a
+// mode's click orders at (x, y); the road, railroad or colony to a tile of
+// its landmass (modes 0x11 to 0x13); the debug key's new unit at (x, y); the
+// group's move or go-to toward (x, y), with the units of its tile and class
+// (of its type with `like`), and its air units' rebase; the map redrawn
+// where the tiles shown hold (x, y), and where the screen player has
+// explored that tile.
+uint8_t main_screen_move_unit(rc::Cpu& c, MainScreen self, Unit u, int32_t direction, uint32_t no_ask);
+void main_screen_unit_action(rc::Cpu& c, MainScreen self, Unit u, int32_t x, int32_t y, int32_t mode);
+void main_screen_unit_target(rc::Cpu& c, MainScreen self, Unit u, int32_t x, int32_t y, int32_t mode);
+uint8_t main_screen_create_unit(rc::Cpu& c, MainScreen self, int32_t x, int32_t y);
+void main_screen_join(rc::Cpu& c, MainScreen self, Unit u, int32_t x, int32_t y, uint8_t like);
+void main_screen_join_air(rc::Cpu& c, MainScreen self, Unit u, int32_t x, int32_t y, uint8_t like);
+void main_screen_draw_tile(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, int32_t unused_a, int32_t unused_b);
+void main_screen_redraw_explored_tile(rc::Cpu& c, MainScreen self, int32_t x, int32_t y);
+
 } // namespace ui
 } // namespace civ3
 
@@ -773,3 +792,11 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_center_on_tile, main_screen_center_o
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_mode_reset, main_screen_mode_reset);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_mode_target, main_screen_mode_target);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_mode_path, main_screen_mode_path);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_move_unit, main_screen_move_unit);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_unit_action, main_screen_unit_action);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_unit_target, main_screen_unit_target);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_create_unit, main_screen_create_unit);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_join, main_screen_join);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_join_air, main_screen_join_air);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_draw_tile, main_screen_draw_tile);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_redraw_explored_tile, main_screen_redraw_explored_tile);
