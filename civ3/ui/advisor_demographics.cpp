@@ -34,7 +34,7 @@ CIV3_RECOMPILED(city_has_hud_icon);
 CIV3_RECOMPILED(city_draw_hud_icon);
 CIV3_RECOMPILED(city_citizens_in_state);
 CIV3_RECOMPILED(player_food_cost_factor);
-CIV3_RECOMPILED(player_gnp);
+CIV3_HAND_WRITTEN(player_gnp);
 CIV3_RECOMPILED(opengl_init);
 CIV3_RECOMPILED(opengl_set_opacity);
 CIV3_RECOMPILED(opengl_set_color);

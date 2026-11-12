@@ -33,7 +33,7 @@ CIV3_RECOMPILED(surface_wrap_line);
 CIV3_RECOMPILED(game_popup_construct);
 CIV3_RECOMPILED(game_popup_destruct);
 CIV3_RECOMPILED(player_has_treaty);
-CIV3_RECOMPILED(player_total_income);
+CIV3_HAND_WRITTEN(player_total_income);
 CIV3_RECOMPILED(player_in_game);
 CIV3_RECOMPILED(player_ai_offer_peace);
 CIV3_RECOMPILED(triple_list_count);

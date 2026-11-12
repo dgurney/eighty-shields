@@ -24,8 +24,8 @@
 #include "civ3/override.h"
 
 CIV3_RECOMPILED(hash_table_look_up);
-CIV3_RECOMPILED(player_imports_resource);
-CIV3_RECOMPILED(player_count_resource_offers);
+CIV3_HAND_WRITTEN(player_imports_resource);
+CIV3_HAND_WRITTEN(player_count_resource_offers);
 CIV3_RECOMPILED(player_in_science_age);
 CIV3_RECOMPILED(player_is_enemy_unit);
 CIV3_RECOMPILED(player_can_build_unit);

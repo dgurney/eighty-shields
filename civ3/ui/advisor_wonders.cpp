@@ -30,7 +30,7 @@ CIV3_RECOMPILED(opengl_set_opacity);
 CIV3_RECOMPILED(pcx_read);
 CIV3_HAND_WRITTEN(player_civ_noun);
 CIV3_HAND_WRITTEN(player_civ_color);
-CIV3_RECOMPILED(player_has_wonder);
+CIV3_HAND_WRITTEN(player_has_wonder);
 CIV3_RECOMPILED(sprite_construct);
 CIV3_RECOMPILED(sprite_draw);
 CIV3_RECOMPILED(sprite_draw_direct);

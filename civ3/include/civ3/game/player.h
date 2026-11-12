@@ -541,6 +541,8 @@ int32_t count_wonders_with_small_flag(rc::Cpu& c, Player p, uint32_t flags, City
 bool has_wonder_doubling_happiness_of(rc::Cpu& c, Player p, int32_t building);
 // Whether it sees (x, y) now, on the game's map.
 bool sees_tile(rc::Cpu& c, Player p, int32_t x, int32_t y);
+// Whether one of its cities has the great wonder.
+bool has_wonder(rc::Cpu& c, Player p, int32_t building);
 // The number of cities its corruption counts from (civ3/game/city_yields.cpp,
 // C3X's Leader_get_optimal_city_number): the world size's, with its wonders,
 // civilization, government and difficulty, at least 1.
@@ -591,6 +593,11 @@ bool sell_improvement(rc::Cpu& c, Player p);
 void limit_rates(rc::Cpu& c, Player p);
 void recompute_economy(rc::Cpu& c, Player p);
 void recompute_gains(rc::Cpu& c, Player p);
+// Its cities' commerce with their corruption (its GNP); its gross income of a
+// turn, which compute_income nets; and what it pays a turn.
+int32_t gnp(rc::Cpu& c, Player p);
+int32_t total_income(rc::Cpu& c, Player p);
+int32_t expenses(rc::Cpu& c, Player p);
 
 // Its research (civ3/game/player_research.cpp): its cities' science yields;
 // whether its scientific age lasts; a tech's cost (`full`: at a person's
@@ -814,6 +821,18 @@ void apply_deal_item(rc::Cpu& c, Player p, int32_t other, int32_t kind, int32_t 
 void end_deal_item(rc::Cpu& c, Player p, int32_t other, int32_t kind, int32_t sub, int32_t amount);
 void apply_trade(rc::Cpu& c, Player p, int32_t other, TripleList a, TripleList b);
 void cancel_pact(rc::Cpu& c, Player p, int32_t other, int32_t kind, int32_t sub, bool count_broken);
+// Its resource trades (the same file): whether it gets the resource for its
+// own use; whether it gets it from a player in the game; how many players
+// but itself it gets it from, and how many it trades it with without
+// getting it; whether a trade route joins its capital to other's (not at war
+// with it where `route_war` says so); and whether other may export the
+// resource to it (as can_export).
+bool uses_received_resource(rc::Cpu& c, Player p, int32_t good);
+bool imports_resource(rc::Cpu& c, Player p, int32_t good);
+int32_t count_resource_spare(rc::Cpu& c, Player p, int32_t good);
+int32_t count_resource_offers(rc::Cpu& c, Player p, int32_t good);
+bool trade_route_to(rc::Cpu& c, Player p, int32_t other, bool route_war);
+bool can_import_from(rc::Cpu& c, Player p, int32_t other, int32_t good, bool spare_only, int32_t route_war, bool routed);
 
 // The AI's evaluations (civ3/game/player_ai.cpp): a government's value
 // (INT32_MIN for one of high war weariness while its own is 90 or more) and the
@@ -899,6 +918,7 @@ CIV3_NATIVE(thiscall, civ3::players::count_wonders_with_flag, player_count_wonde
 CIV3_NATIVE(thiscall, civ3::players::count_wonders_with_small_flag, player_count_wonders_with_small_flag);
 CIV3_NATIVE(thiscall, civ3::players::has_wonder_doubling_happiness_of, player_has_wonder_doubling_happiness_of);
 CIV3_NATIVE(thiscall, civ3::players::sees_tile, player_sees_tile);
+CIV3_NATIVE(thiscall, civ3::players::has_wonder, player_has_wonder);
 CIV3_NATIVE(thiscall, civ3::players::optimal_city_count, player_optimal_city_count);
 CIV3_NATIVE(thiscall, civ3::players::do_production_phase, player_do_production_phase);
 CIV3_NATIVE(thiscall, civ3::players::set_treasury, player_set_treasury);
@@ -919,6 +939,9 @@ CIV3_NATIVE(thiscall, civ3::players::sell_improvement, player_sell_improvement);
 CIV3_NATIVE(thiscall, civ3::players::limit_rates, player_limit_rates);
 CIV3_NATIVE(thiscall, civ3::players::recompute_economy, player_recompute_economy);
 CIV3_NATIVE(thiscall, civ3::players::recompute_gains, player_recompute_gains);
+CIV3_NATIVE(thiscall, civ3::players::gnp, player_gnp);
+CIV3_NATIVE(thiscall, civ3::players::total_income, player_total_income);
+CIV3_NATIVE(thiscall, civ3::players::expenses, player_expenses);
 CIV3_NATIVE(thiscall, civ3::players::cities_science, player_cities_science);
 CIV3_NATIVE(thiscall, civ3::players::in_science_age, player_in_science_age);
 CIV3_NATIVE(thiscall, civ3::players::tech_cost, player_tech_cost);
@@ -1006,6 +1029,12 @@ CIV3_NATIVE(thiscall, civ3::players::apply_deal_item, player_apply_deal_item);
 CIV3_NATIVE(thiscall, civ3::players::end_deal_item, player_end_deal_item);
 CIV3_NATIVE(thiscall, civ3::players::apply_trade, player_apply_trade);
 CIV3_NATIVE(thiscall, civ3::players::cancel_pact, player_cancel_pact);
+CIV3_NATIVE(thiscall, civ3::players::uses_received_resource, player_uses_received_resource);
+CIV3_NATIVE(thiscall, civ3::players::imports_resource, player_imports_resource);
+CIV3_NATIVE(thiscall, civ3::players::count_resource_spare, player_count_resource_spare);
+CIV3_NATIVE(thiscall, civ3::players::count_resource_offers, player_count_resource_offers);
+CIV3_NATIVE(thiscall, civ3::players::trade_route_to, player_trade_route_to);
+CIV3_NATIVE(thiscall, civ3::players::can_import_from, player_can_import_from);
 CIV3_NATIVE(thiscall, civ3::players::government_value, player_ai_government_value);
 CIV3_NATIVE(thiscall, civ3::players::best_government, player_best_government);
 CIV3_NATIVE(thiscall, civ3::players::update_government, player_update_government);

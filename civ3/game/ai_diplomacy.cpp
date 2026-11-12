@@ -45,7 +45,7 @@ CIV3_RECOMPILED(mp_send_diplomacy);
 CIV3_RECOMPILED(player_queue_ai_deal);
 CIV3_RECOMPILED(resource_is_luxury);
 CIV3_RECOMPILED(resource_is_strategic);
-CIV3_RECOMPILED(player_can_import_from);
+CIV3_HAND_WRITTEN(player_can_import_from);
 CIV3_RECOMPILED(player_ai_adjust_value);
 CIV3_RECOMPILED(player_ai_add_gold);
 CIV3_RECOMPILED(player_ai_map_value);

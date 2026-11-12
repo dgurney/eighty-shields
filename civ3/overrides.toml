@@ -8072,7 +8072,9 @@ level = "native"
 
 [player_gnp]
 address = 0x0055d690
-recompiled = true
+args = ["ecx=phase-player"]
+globals = { map = "map-world" }
+level = "native"
 
 [city_draw_framed]
 address = 0x004bfbf0
@@ -9733,7 +9735,10 @@ level = "native"
 
 [player_trade_route_to]
 address = 0x0055e9b0
-recompiled = true
+args = ["ecx=phase-dealer", "phase-other", "bool"]
+globals = { map = "map-world", screen_player = "one-of:1,2,3", multiplayer_state = "enum:7" }
+returns = "al"
+level = "native"
 
 # The network's message of a diplomatic change (from, to, kind, flag):
 # contact, the AI's contact bit, war.
@@ -10794,11 +10799,16 @@ recompiled = true
 
 [player_uses_received_resource]
 address = 0x0055e700
-recompiled = true
+args = ["ecx=phase-dealer", "deal-good"]
+globals = { map = "map-world", screen_player = "one-of:1,2,3", multiplayer_state = "enum:7" }
+level = "native"
 
 [player_can_import_from]
 address = 0x0055ec40
-recompiled = true
+args = ["ecx=phase-dealer", "phase-other", "deal-good", "bool", "only-of:0,1", "bool"]
+globals = { map = "map-world", screen_player = "one-of:1,2,3", multiplayer_state = "enum:7" }
+returns = "al"
+level = "native"
 
 [player_ai_adjust_value]
 address = 0x00438470
@@ -11205,7 +11215,9 @@ recompiled = true
 
 [player_has_wonder]
 address = 0x0055a510
-recompiled = true
+args = ["ecx=query-player", "query-building"]
+returns = "al"
+level = "native"
 
 # The score and its history (civ3/game/score.cpp, #229), in a production
 # phase's world: a player's score of the turn and its parts, the averages and
@@ -11971,11 +11983,16 @@ recompiled = true
 
 [player_imports_resource]
 address = 0x0055e730
-recompiled = true
+args = ["ecx=phase-dealer", "deal-good"]
+globals = { map = "map-world", screen_player = "one-of:1,2,3", multiplayer_state = "enum:7" }
+returns = "al"
+level = "native"
 
 [player_count_resource_offers]
 address = 0x0055e850
-recompiled = true
+args = ["ecx=phase-dealer", "deal-good"]
+globals = { map = "map-world", screen_player = "one-of:1,2,3", multiplayer_state = "enum:7" }
+level = "native"
 
 [player_in_science_age]
 address = 0x0055c890
@@ -20751,7 +20768,9 @@ level = "native"
 
 [player_count_resource_spare]
 address = 0x0055e7b0
-recompiled = true
+args = ["ecx=phase-dealer", "deal-good"]
+globals = { map = "map-world", screen_player = "one-of:1,2,3", multiplayer_state = "enum:7" }
+level = "native"
 
 [trade_count_routed]
 address = 0x005ad4c0
@@ -21497,7 +21516,9 @@ level = "native"
 
 [player_total_income]
 address = 0x0055da60
-recompiled = true
+args = ["ecx=phase-player"]
+globals = { map = "map-world" }
+level = "native"
 
 [player_research_name]
 address = 0x00561350
@@ -30326,4 +30347,12 @@ level = "native"
 [civilization_text_color]
 address = 0x00539fb0
 args = ["ecx=diplomacy-colours", "span:0,31"]
+level = "native"
+
+# What it pays a turn: its units' and improvements' maintenance and the
+# gold it pays others (civ3/game/player_economy.cpp).
+[player_expenses]
+address = 0x0055d900
+args = ["ecx=phase-player"]
+globals = { map = "map-world" }
 level = "native"

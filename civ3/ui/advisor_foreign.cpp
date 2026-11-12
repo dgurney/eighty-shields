@@ -66,7 +66,7 @@ CIV3_HAND_WRITTEN(player_civ_formal_name);
 CIV3_HAND_WRITTEN(player_civ_noun);
 CIV3_HAND_WRITTEN(player_leader_name);
 CIV3_HAND_WRITTEN(player_leader_title);
-CIV3_RECOMPILED(player_trade_route_to);
+CIV3_HAND_WRITTEN(player_trade_route_to);
 CIV3_RECOMPILED(scroll_bar_defaults_large);
 CIV3_RECOMPILED(foreign_advice_text);
 CIV3_HAND_WRITTEN(player_text_color);

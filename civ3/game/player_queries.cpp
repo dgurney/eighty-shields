@@ -129,6 +129,13 @@ bool has_wonder_doubling_happiness_of(Cpu& c, Player p, int32_t building) {
 	return false;
 }
 
+// Whether one of its cities has the great wonder: the game's city of it,
+// owned by it.
+bool has_wonder(Cpu& c, Player p, int32_t building) {
+	const City city = great_wonder_city(c, building);
+	return city && int32_t{city.owner()} == p.id();
+}
+
 // The original inlines tile_at's index, unchecked, and looks the tile up once
 // for each of the four masks, the same tile each time.
 bool sees_tile(Cpu& c, Player p, int32_t x, int32_t y) {
@@ -172,3 +179,4 @@ CIV3_ADAPTER(player_count_wonders_with_flag, civ3::players::count_wonders_with_f
 CIV3_ADAPTER(player_count_wonders_with_small_flag, civ3::players::count_wonders_with_small_flag);
 CIV3_ADAPTER(player_has_wonder_doubling_happiness_of, civ3::players::has_wonder_doubling_happiness_of);
 CIV3_ADAPTER(player_sees_tile, civ3::players::sees_tile);
+CIV3_ADAPTER(player_has_wonder, civ3::players::has_wonder);

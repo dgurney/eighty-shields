@@ -17,6 +17,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/sight.h"
 #include "civ3/game/tile.h"
+#include "civ3/game/trade_net.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
 #include "civ3/ui/popup.h"
@@ -30,7 +31,6 @@ CIV3_RECOMPILED(message_log_add_summary);
 CIV3_HAND_WRITTEN(player_civ_formal_name);
 CIV3_HAND_WRITTEN(player_civ_noun);
 CIV3_RECOMPILED(player_spawn_unit);
-CIV3_RECOMPILED(player_trade_route_to);
 CIV3_RECOMPILED(mp_send_diplomacy);
 CIV3_RECOMPILED(mp_despawn);
 CIV3_HAND_WRITTEN(is_multiplayer);
@@ -105,6 +105,13 @@ TripleList others_list(const Cpu& c, int32_t q, int32_t who) {
 // A player's bytes of resource trades, at the players_ global of the pointer.
 uint32_t trades_of(const Cpu& c, int32_t q) { return Field<uint32_t>(c.mem, civ3::globals::players_unknown_1614 + u32(q) * player_size); }
 uint32_t trade_at(int32_t good, int32_t q) { return (u32(good) * players + u32(q)) * trade_by_player; }
+// Its bytes of a resource's trade with q: [0] a trade with q (with itself,
+// its own use), [1] that it is the one that receives it.
+bool receives(const Cpu& c, const Player& p, int32_t good, int32_t q) {
+	const uint32_t at = p.unknown_1614().get() + trade_at(good, q);
+	return rc::rd8(c.mem, at) && rc::rd8(c.mem, at + 1);
+}
+
 
 void text_param(Cpu& c, uint32_t index, uint32_t text) { civ3::call(c, civ3_text_param_string, {index, text, none, none}); }
 uint32_t formal_name(Cpu& c, const Player& p) { return civ3::call_method(c, civ3_player_civ_formal_name, p.addr, {none, none}); }
@@ -279,13 +286,69 @@ bool can_export(Cpu& c, Player p, int32_t other, int32_t good, bool spare_only, 
 			if (rc::rd8(c.mem, at) && rc::rd8(c.mem, at + 1)) return false;
 		}
 	}
-	if (routed && !static_cast<uint8_t>(call_method(c, civ3_player_trade_route_to, p.addr, {u32(other), u32(route_war)})))
+	if (routed && !direct<trade_route_to>(c, p, other, static_cast<uint8_t>(route_war) != 0))
 		return false;
 	const uint32_t own = p.unknown_1614().get();
 	if (rc::rd8(c.mem, own + trade_at(good, other))) return false;
 	if (p.spare_resources()[u32(good)]) return true;
 	if (spare_only) return false;
 	return rc::rd8(c.mem, own + trade_at(good, p.id())) != 0;
+}
+
+bool uses_received_resource(Cpu& c, Player p, int32_t good) { return receives(c, p, good, p.id()); }
+
+// Whether it gets the resource from a player in the game, while it is in the
+// game itself.
+bool imports_resource(Cpu& c, Player p, int32_t good) {
+	if (good == -1 || !in_game(c, p.id())) return false;
+	for (int32_t q = 1; q < int32_t{Player::count}; ++q)
+		if (in_game(c, player_id(c, q)) && receives(c, p, good, q)) return true;
+	return false;
+}
+
+// The players in the game but itself that it gets the resource from, and
+// those it trades it with and doesn't get it from (itself among them, for
+// its own use of it).
+int32_t count_resource_spare(Cpu& c, Player p, int32_t good) {
+	if (good == -1 || !in_game(c, p.id())) return 0;
+	int32_t count = 0;
+	for (int32_t q = 1; q < int32_t{Player::count}; ++q)
+		if (q != p.id() && in_game(c, player_id(c, q)) && receives(c, p, good, q)) ++count;
+	return count;
+}
+
+int32_t count_resource_offers(Cpu& c, Player p, int32_t good) {
+	if (good == -1 || !in_game(c, p.id())) return 0;
+	int32_t count = 0;
+	for (int32_t q = 1; q < int32_t{Player::count}; ++q) {
+		if (!in_game(c, player_id(c, q))) continue;
+		const uint32_t at = p.unknown_1614().get() + trade_at(good, q);
+		if (rc::rd8(c.mem, at) && !rc::rd8(c.mem, at + 1)) ++count;
+	}
+	return count;
+}
+
+// Whether a trade route joins its capital to other's: both in the game and
+// civilizations, each with a capital, in contact, not at war where
+// `route_war` says so, with no embargo either way, and the trade network
+// connecting the two capitals for either city's owner.
+bool trade_route_to(Cpu& c, Player p, int32_t other, bool route_war) {
+	if (!in_game(c, player_id(c, other)) || !in_game(c, p.id())) return false;
+	if (other == 0 || p.id() == 0) return false;
+	const int32_t mine = p.capital();
+	const int32_t theirs = Field<int32_t>(c.mem, civ3::globals::players_capital + u32(other) * player_size);
+	if (mine == -1 || theirs == -1) return false;
+	if (!(p.contact()[u32(other)] & Player::has_contact)) return false;
+	if (route_war && p.at_war()[u32(other)]) return false;
+	if (p.embargoes()[u32(other)] || others<uint32_t>(c, civ3::globals::players_embargoes, other, p.id())) return false;
+	const civ3::IdList cities = civ3::the_city_list(c);
+	const City a = civ3::find_city(cities, mine), b = civ3::find_city(cities, theirs);
+	return direct<civ3::trade_net::connected>(c, civ3::TradeNet(c.mem, civ3::globals::trade_net), a, b, -1);
+}
+
+// Whether other may export the resource to it.
+bool can_import_from(Cpu& c, Player p, int32_t other, int32_t good, bool spare_only, int32_t route_war, bool routed) {
+	return direct<can_export>(c, player_at(c, other), p.id(), good, spare_only, route_war, routed);
 }
 
 // The resource exported to `to`, where it may be: a spare copy, else its
@@ -563,6 +626,12 @@ void cancel_pact(Cpu& c, Player p, int32_t other, int32_t kind, int32_t sub, boo
 
 } // namespace civ3::players
 
+CIV3_ADAPTER(player_uses_received_resource, civ3::players::uses_received_resource);
+CIV3_ADAPTER(player_imports_resource, civ3::players::imports_resource);
+CIV3_ADAPTER(player_count_resource_spare, civ3::players::count_resource_spare);
+CIV3_ADAPTER(player_count_resource_offers, civ3::players::count_resource_offers);
+CIV3_ADAPTER(player_trade_route_to, civ3::players::trade_route_to);
+CIV3_ADAPTER(player_can_import_from, civ3::players::can_import_from);
 CIV3_ADAPTER(triple_list_construct, civ3::triple_list::construct);
 CIV3_ADAPTER(triple_list_destruct, civ3::triple_list::destruct);
 CIV3_ADAPTER(triple_list_clear, civ3::triple_list::clear);

@@ -21,7 +21,7 @@ CIV3_RECOMPILED(surface_wrap_line);
 CIV3_RECOMPILED(diplomacy_form_print_any_message);
 CIV3_RECOMPILED(player_ai_offer_peace);
 CIV3_HAND_WRITTEN(player_civ_noun);
-CIV3_RECOMPILED(player_trade_route_to);
+CIV3_HAND_WRITTEN(player_trade_route_to);
 CIV3_RECOMPILED(text_param_string);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_RECOMPILED(mp_send_relation);

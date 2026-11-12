@@ -53,7 +53,7 @@ CIV3_RECOMPILED(resource_is_strategic);
 CIV3_RECOMPILED(resource_is_luxury);
 CIV3_RECOMPILED(player_can_research);
 CIV3_RECOMPILED(player_would_trade_tech);
-CIV3_RECOMPILED(player_can_import_from);
+CIV3_HAND_WRITTEN(player_can_import_from);
 CIV3_RECOMPILED(player_shares_landmass);
 CIV3_RECOMPILED(diplomacy_form_end_meeting);
 CIV3_RECOMPILED(message_log_add);

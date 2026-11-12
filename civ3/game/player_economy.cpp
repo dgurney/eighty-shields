@@ -156,6 +156,33 @@ int32_t unit_costs(const Cpu& c, const Player& p, int32_t gov) {
 	return std::max(times(minus(minus(p.unit_count(), free_units(c, p, gov)), free_of_maintenance(c, p)), cost), 0);
 }
 
+// The parts of a turn's money that several functions inline: its cities'
+// commerce with their corruption, their specialists' and tiles' gold, their
+// improvements' upkeep under a government that charges it, and what it pays
+// the players in the game, by their ids.
+int32_t commerce(const Cpu& c, const Player& p) {
+	return sum_cities(c, p, [](const City& city) {
+		return plus(int32_t{city.yields()[City::commerce_net]}, int32_t{city.yields()[City::corruption]});
+	});
+}
+int32_t specialists_gold(Cpu& c, const Player& p) {
+	int32_t sum = 0;
+	each_city(c, p, [&](const City& city) {
+		sum = plus(sum, static_cast<int32_t>(civ3::call_method(c, civ3_city_specialist_commerce, city.addr, {u32(gold_kind), 0})));
+	});
+	return sum;
+}
+int32_t upkeep(const Cpu& c, const Player& p, int32_t gov) {
+	if (government(c, gov).requires_maintenance() == 0) return 0;
+	return sum_cities(c, p, [](const City& city) { return int32_t{city.upkeep()}; });
+}
+int32_t paid_to_others(const Cpu& c, const Player& p) {
+	int32_t sum = 0;
+	for (int32_t q = 1; q < int32_t{Player::count}; ++q)
+		if (civ3::the_game(c).player_bits() & bit(nth<int32_t>(c, civ3::globals::players_id, q))) sum = plus(sum, p.unknown_e30()[u32(q)]);
+	return sum;
+}
+
 } // namespace
 
 namespace civ3::players {
@@ -189,26 +216,14 @@ void collect_income(rc::Cpu& c, Player p) {
 	}
 }
 
-int32_t cities_gold(rc::Cpu& c, Player p) {
-	int32_t sum = 0;
-	each_city(c, p, [&](const City& city) {
-		sum = plus(sum, static_cast<int32_t>(call_method(c, civ3_city_specialist_commerce, city.addr, {u32(gold_kind), 0})));
-	});
-	return sum;
-}
+int32_t cities_gold(rc::Cpu& c, Player p) { return specialists_gold(c, p); }
 
 // The original leaves the player in ecx, which a caller reads.
 int32_t cities_corruption(rc::Cpu& c, Player p) {
 	return sum_cities(c, p, [](const City& city) { return int32_t{city.yields()[City::corruption]}; });
 }
 
-// What it pays the players in the game a turn, by their ids.
-int32_t gold_paid(rc::Cpu& c, Player p) {
-	int32_t sum = 0;
-	for (int32_t q = 1; q < int32_t{Player::count}; ++q)
-		if (the_game(c).player_bits() & bit(nth<int32_t>(c, globals::players_id, q))) sum = plus(sum, p.unknown_e30()[u32(q)]);
-	return sum;
-}
+int32_t gold_paid(rc::Cpu& c, Player p) { return paid_to_others(c, p); }
 
 // Its cities' gold, what the players in the game pay it, its cities'
 // commerce and corruption, and the wonders' interest, less what it pays
@@ -236,6 +251,29 @@ int32_t compute_income(rc::Cpu& c, Player p) {
 		if (static_cast<uint8_t>(call_method(c, civ3_player_in_game, globals::players + u32(q) * player_size)))
 			paid = plus(paid, p.unknown_e30()[u32(q)]);
 	return minus(minus(income, paid), plus(plus(plus(science_yield, luxury), plus(improvements, corruption)), units));
+}
+
+// Its cities' commerce, corruption included.
+int32_t gnp(rc::Cpu& c, Player p) { return commerce(c, p); }
+
+// Its gross income of a turn: its cities' commerce, what the players in the
+// game pay it, its cities' gold, and the wonders' interest.
+int32_t total_income(rc::Cpu& c, Player p) {
+	int32_t paid_to_it = 0;
+	for (int32_t q = 1; q < int32_t{Player::count}; ++q)
+		if (the_game(c).player_bits() & bit(nth<int32_t>(c, globals::players_id, q)))
+			paid_to_it = plus(paid_to_it, nth<int32_t>(c, globals::players_unknown_e30 + u32(p.id()) * 4, q));
+	const int32_t income = plus(plus(commerce(c, p), paid_to_it), specialists_gold(c, p));
+	const int32_t wonders = direct<count_wonders_with_small_flag>(c, p, treasury_interest, City{c, 0});
+	return plus(std::min(times(wonders, gold(p)) / interest_divisor, interest_cap), income);
+}
+
+// What it pays a turn: its units' and improvements' maintenance under its
+// government, and what it pays the players in the game.
+int32_t expenses(rc::Cpu& c, Player p) {
+	const int32_t gov = p.government();
+	const int32_t units = unit_costs(c, p, gov);
+	return plus(paid_to_others(c, p), plus(upkeep(c, p, gov), units));
 }
 
 void unit_support(rc::Cpu& c, int32_t player, int32_t gov, gaddr<int32_t> cost, gaddr<int32_t> free) {
@@ -293,10 +331,7 @@ void pay_unit_maintenance(rc::Cpu& c, Player p) {
 	set_gold(c, p, plus(minus(p.gold_key(), owed), p.gold_rest()));
 }
 
-int32_t improvements_maintenance(rc::Cpu& c, Player p, int32_t gov) {
-	if (government(c, gov).requires_maintenance() == 0) return 0;
-	return sum_cities(c, p, [](const City& city) { return int32_t{city.upkeep()}; });
-}
+int32_t improvements_maintenance(rc::Cpu& c, Player p, int32_t gov) { return upkeep(c, p, gov); }
 
 void recompute_maintenance(rc::Cpu& c, Player p) {
 	each_city(c, p, [&](const City& city) {
@@ -352,6 +387,9 @@ void recompute_gains(rc::Cpu& c, Player p) {
 } // namespace civ3::players
 
 CIV3_ADAPTER(player_set_treasury, civ3::players::set_treasury);
+CIV3_ADAPTER(player_gnp, civ3::players::gnp);
+CIV3_ADAPTER(player_total_income, civ3::players::total_income);
+CIV3_ADAPTER(player_expenses, civ3::players::expenses);
 CIV3_ADAPTER(player_collect_income, civ3::players::collect_income);
 CIV3_ADAPTER(player_cities_gold, civ3::players::cities_gold);
 CIV3_ADAPTER(player_cities_corruption, civ3::players::cities_corruption);

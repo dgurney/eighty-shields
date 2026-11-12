@@ -44,7 +44,7 @@ CIV3_RECOMPILED(pump_messages);
 CIV3_RECOMPILED(game_ai_diplomacy);
 CIV3_RECOMPILED(history_book_show);
 CIV3_RECOMPILED(trade_net_recompute_city_connections);
-CIV3_RECOMPILED(player_has_wonder);
+CIV3_HAND_WRITTEN(player_has_wonder);
 CIV3_RECOMPILED(unit_art_refresh);
 CIV3_RECOMPILED(interface_update);
 CIV3_RECOMPILED(get_popup_form);
