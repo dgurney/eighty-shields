@@ -17,7 +17,6 @@ CIV3_HAND_WRITTEN(dataio_destruct);
 CIV3_HAND_WRITTEN(dataio_write);
 CIV3_HAND_WRITTEN(dataio_read);
 CIV3_HAND_WRITTEN(dataio_record_size);
-CIV3_RECOMPILED(replay_clear);
 
 namespace {
 
@@ -32,9 +31,6 @@ using rc::Cpu;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-// Where the destructor and the log's read call the recompiled clear, below
-// their frames.
-constexpr uint32_t clear_depth_destruct = 0x1c, clear_depth_read = 0x30;
 
 uint32_t make_fourcc(Cpu& c, uint32_t text) {
 	return civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {text, DataIO::mmio_toupper});
@@ -116,7 +112,95 @@ uint32_t text_size(Cpu& c, uint32_t text) {
 	return static_cast<uint32_t>(std::strlen(reinterpret_cast<const char*>(c.mem + text))) + 1;
 }
 
+
+// A list's nodes after its head unlinked and freed one by one, its count
+// taken down by each.
+void free_nodes(Cpu& c, uint32_t head, Field<int32_t> count) {
+	for (uint32_t node = ListNode{c.mem, head}.next(); node != head;) {
+		const ListNode n{c.mem, node};
+		node = n.next();
+		ListNode{c.mem, n.prev()}.next() = n.next().get();
+		ListNode{c.mem, n.next()}.prev() = n.prev().get();
+		civ3::direct<civ3::crt::operator_delete>(c, gaddr<void>(n.addr));
+		count -= 1;
+	}
+}
+
+// The work of a function below a frame of `depth` bytes.
+struct Below {
+	Cpu& c;
+	uint32_t depth;
+	Below(Cpu& cpu, uint32_t d) : c(cpu), depth(d) { c.esp -= depth; }
+	~Below() { c.esp += depth; }
+	Below(const Below&) = delete;
+	Below& operator=(const Below&) = delete;
+};
+
+// The frames of the clear and of the first turn's add.
+constexpr uint32_t clear_frame = 0x14, first_turn_frame = 0x24;
+
 } // namespace
+
+namespace civ3::replay {
+
+void first_turn(Cpu& c, Replay r, uint32_t entry);
+
+// A first turn, turn 0, at the end of the log's list (0x0058b000, which the
+// clear jumps to). A turn the heap had no memory for is written at 0.
+void add_first_turn(Cpu& c, Replay r) { first_turn(c, r, c.esp); }
+
+// It, from a frame whose entry esp is `entry`. The turn's byte at 0x24 is
+// one of the original's frame that nothing set (0x0058b041), which nothing
+// reads (replay_turn_write, 0x0058ade0, saves none of it): this one's is 0.
+void first_turn(Cpu& c, Replay r, uint32_t entry) {
+	const uint32_t esp = c.esp;
+	c.esp = entry - first_turn_frame;
+	const ReplayTurn t = new_turn(c, 0);
+	Field<uint8_t>(c.mem, t.addr + 0x20) = 1;
+	Field<int32_t>(c.mem, t.addr + 0x1c) = 0;
+	push_back(c, r.turns(), t.addr);
+	r.turn_count() += 1;
+	c.esp = esp;
+}
+
+// The log emptied: each turn's entries deleted (slot 0 with 1), the nodes
+// of its list freed, the turn deleted; then the turns' nodes freed; and a
+// first turn added.
+void clear(Cpu& c, Replay r) {
+	{
+		const Below below(c, clear_frame);
+		for (uint32_t node = ListNode{c.mem, r.turns()}.next(); node != r.turns().get();
+		     node = ListNode{c.mem, node}.next()) {
+			const ReplayTurn t{c.mem, ListNode{c.mem, node}.value()};
+			for (uint32_t e = ListNode{c.mem, t.entries()}.next(); e != t.entries().get(); e = ListNode{c.mem, e}.next())
+				if (const uint32_t entry = ListNode{c.mem, e}.value()) call_virtual(c, entry, 0, {1});
+			free_nodes(c, t.entries(), t.entry_count());
+			call_virtual(c, t.addr, 0, {1});
+		}
+		free_nodes(c, r.turns(), r.turn_count());
+	}
+	first_turn(c, r, c.esp);
+}
+
+// A turn's and an entry's destructors (the turn's leaves its entries to
+// the clear) and the deleting destructors of the three.
+void destruct_turn(Cpu& c, ReplayTurn t) {
+	free_nodes(c, t.entries(), t.entry_count());
+	direct<crt::operator_delete>(c, gaddr<void>(t.entries().get()));
+	t.entries() = 0;
+	t.entry_count() = 0;
+	call_method(c, civ3_dataio_destruct, t.addr);
+}
+void destruct_entry(Cpu& c, ReplayEntry e) {
+	e.io().vtable() = globals::replay_entry_vtable;
+	if (e.text()) direct<crt::operator_delete>(c, gaddr<void>(e.text().get()));
+	e.x() = -1;
+	e.y() = -1;
+	c.eax = 0xffff;
+	call_method(c, civ3_dataio_destruct, e.addr);
+}
+
+} // namespace civ3::replay
 
 namespace civ3::replay {
 
@@ -137,12 +221,10 @@ Replay construct(Cpu& c, Replay r) {
 }
 
 // The clear deletes the turns and their entries and adds a first turn,
-// which the nodes' deletion here leaves allocated. The recompiled clear
-// copies a byte of its frame into that turn, so it is called at the
-// original's depth, below its frame.
+// which the nodes' deletion here leaves allocated.
 void destruct(Cpu& c, Replay r) {
 	r.io().vtable() = globals::replay_vtable;
-	method_at(c, clear_depth_destruct, civ3_replay_clear, r.addr);
+	direct<clear>(c, r);
 	const uint32_t head = r.turns();
 	for (uint32_t node = ListNode{c.mem, head}.next(); node != head;) {
 		const ListNode n{c.mem, node};
@@ -207,7 +289,7 @@ int32_t read(Cpu& c, Replay r, gaddr<const uint8_t> bytes) {
 	const int32_t count = Field<int32_t>(c.mem, bytes.addr + 4);
 	uint32_t at = bytes.addr + 8;
 	int32_t total = 8;
-	method_at(c, clear_depth_read, civ3_replay_clear, r.addr);
+	direct<clear>(c, r);
 	for (int32_t i = 0; i < count; ++i) {
 		const ReplayTurn t = new_turn(c, static_cast<uint8_t>(at));
 		const int32_t n = static_cast<int32_t>(call_virtual(c, t.addr, DataIO::read, {at}));
@@ -301,6 +383,29 @@ int32_t entry_size(Cpu& c, ReplayEntry e) {
 } // namespace civ3::replay
 
 CIV3_ADAPTER(replay_construct, civ3::replay::construct);
+CIV3_ADAPTER(replay_add_first_turn, civ3::replay::add_first_turn);
+CIV3_ADAPTER(replay_clear, civ3::replay::clear);
+CIV3_ADAPTER(replay_turn_destruct, civ3::replay::destruct_turn);
+CIV3_ADAPTER(replay_entry_destruct, civ3::replay::destruct_entry);
+
+CIV3_THISCALL(replay_delete, 1) {
+	const uint32_t self = c.ecx;
+	civ3::direct<civ3::replay::destruct>(c, Replay(c, self));
+	if (A(0) & 1) civ3::direct<civ3::crt::operator_delete>(c, gaddr<void>(self));
+	return self;
+}
+CIV3_THISCALL(replay_turn_delete, 1) {
+	const uint32_t self = c.ecx;
+	civ3::direct<civ3::replay::destruct_turn>(c, ReplayTurn(c, self));
+	if (A(0) & 1) civ3::direct<civ3::crt::operator_delete>(c, gaddr<void>(self));
+	return self;
+}
+CIV3_THISCALL(replay_entry_delete, 1) {
+	const uint32_t self = c.ecx;
+	civ3::direct<civ3::replay::destruct_entry>(c, ReplayEntry(c, self));
+	if (A(0) & 1) civ3::direct<civ3::crt::operator_delete>(c, gaddr<void>(self));
+	return self;
+}
 CIV3_ADAPTER(replay_destruct, civ3::replay::destruct);
 CIV3_ADAPTER(replay_add, civ3::replay::add);
 CIV3_ADAPTER(replay_write, civ3::replay::write);

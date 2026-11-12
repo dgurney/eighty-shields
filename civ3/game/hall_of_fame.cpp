@@ -51,17 +51,16 @@ CIV3_HAND_WRITTEN(surface_release);
 CIV3_HAND_WRITTEN(pcx_read);
 CIV3_HAND_WRITTEN(text_reader_init);
 CIV3_HAND_WRITTEN(text_reader_base_destruct);
-CIV3_RECOMPILED(campaign_entry_set_fourcc);
-CIV3_RECOMPILED(campaign_entry_clear);
-CIV3_RECOMPILED(campaign_entry_destruct);
-CIV3_RECOMPILED(campaign_entries_construct);
-CIV3_RECOMPILED(campaign_entries_insert);
-CIV3_RECOMPILED(campaign_entries_erase);
-CIV3_RECOMPILED(campaign_entries_copy);
-CIV3_RECOMPILED(campaign_entries_destroy);
-CIV3_RECOMPILED(campaign_entries_reset);
-CIV3_RECOMPILED(campaign_record_clear);
-CIV3_RECOMPILED(campaign_score);
+CIV3_HAND_WRITTEN(campaign_entry_set_fourcc);
+CIV3_HAND_WRITTEN(campaign_entry_clear);
+CIV3_HAND_WRITTEN(campaign_entry_destruct);
+CIV3_HAND_WRITTEN(campaign_entries_resize);
+CIV3_HAND_WRITTEN(campaign_entries_insert);
+CIV3_HAND_WRITTEN(campaign_entries_erase);
+CIV3_HAND_WRITTEN(campaign_entries_copy);
+CIV3_HAND_WRITTEN(campaign_entries_destroy);
+CIV3_HAND_WRITTEN(campaign_entries_reset);
+CIV3_HAND_WRITTEN(campaign_record_clear);
 CIV3_RECOMPILED(sprite_copy_surface);
 CIV3_RECOMPILED(sprite_from_surface);
 CIV3_RECOMPILED(window_set_rect);
@@ -228,7 +227,7 @@ civ3::CampaignRecord civ3::hall_of_fame::record_construct(Cpu& c, CampaignRecord
 	fill.io().vtable() = globals::campaign_entry_vtable;
 	method_at(c, depth, civ3_campaign_entry_set_fourcc, fill.addr, {globals::str_gmrc});
 	method_at(c, depth, civ3_campaign_entry_clear, fill.addr);
-	method_at(c, depth, civ3_campaign_entries_construct, entries.addr, {CampaignEntries::least, fill.addr});
+	method_at(c, depth, civ3_campaign_entries_resize, entries.addr, {CampaignEntries::least, fill.addr});
 	method_at(c, depth, civ3_campaign_entry_destruct, fill.addr);
 	record.io().vtable() = globals::campaign_record_vtable;
 	const MappedFile mapped(c, c.esp - mapped_at);
@@ -375,8 +374,7 @@ bool civ3::hall_of_fame::record_add(Cpu& c, CampaignRecord record, int32_t campa
 	const CampaignEntry e = record.entry(i);
 	// The campaign's entry takes the win where its own weighs no more.
 	const auto old_weight = [&] {
-		return static_cast<int32_t>(call_at(c, depth, civ3_campaign_score, {static_cast<uint32_t>(e.score().get()),
-		                                                                    static_cast<uint32_t>(e.difficulty().get())}));
+		return direct_at<civ3::hall_of_fame::score>(c, depth, e.score().get(), e.difficulty().get());
 	};
 	if (i >= record.count() || old_weight() > weight) {
 		entry_destruct(c, depth, won);
@@ -564,6 +562,21 @@ CIV3_ADAPTER(campaign_record_add, civ3::hall_of_fame::record_add);
 CIV3_ADAPTER(campaign_screen_init, civ3::hall_of_fame::screen_init);
 CIV3_ADAPTER(high_scores_write, civ3::hall_of_fame::scores_write);
 CIV3_ADAPTER(high_scores_read, civ3::hall_of_fame::scores_read);
+
+int32_t civ3::hall_of_fame::score(Cpu& c, int32_t score, int32_t difficulty) { return weighed(c, 0, score, difficulty); }
+
+// Whether every campaign of the record, read again, is won: its score weighed
+// by its difficulty at least 1. None where the read fails.
+bool civ3::hall_of_fame::record_all_won(Cpu& c, CampaignRecord record) {
+	if (!direct<record_reload>(c, record)) return false;
+	const int32_t n = record.count();
+	for (int32_t i = 0; i < n; ++i)
+		if (weighed(c, 0, record.entry(i).score(), record.entry(i).difficulty()) < 1) return false;
+	return true;
+}
+
+CIV3_ADAPTER(campaign_score, civ3::hall_of_fame::score);
+CIV3_ADAPTER(campaign_record_all_won, civ3::hall_of_fame::record_all_won);
 
 // An entry's scalar deleting destructor, slot 0 of its vtable.
 CIV3_THISCALL(campaign_entry_delete, 1) {

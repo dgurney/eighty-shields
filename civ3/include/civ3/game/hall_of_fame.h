@@ -240,6 +240,11 @@ bool record_add(rc::Cpu& c, CampaignRecord record, int32_t campaign, gaddr<const
 // `show_next`. 1.
 bool screen_init(rc::Cpu& c, CampaignScreen screen, uint8_t show_next);
 
+// A campaign's score weighed by its difficulty (cdecl), and whether every
+// campaign of the record is won.
+int32_t score(rc::Cpu& c, int32_t score, int32_t difficulty);
+bool record_all_won(rc::Cpu& c, CampaignRecord record);
+
 // The game's end appends a line to HighScores.cv3: the screen player's
 // leader's name (its spaces '_'), race, score, difficulty, the end's kind
 // and whether the player won.
@@ -258,4 +263,6 @@ CIV3_NATIVE(thiscall, civ3::hall_of_fame::record_reload, campaign_record_reload)
 CIV3_NATIVE(thiscall, civ3::hall_of_fame::record_add, campaign_record_add);
 CIV3_NATIVE(thiscall, civ3::hall_of_fame::screen_init, campaign_screen_init);
 CIV3_NATIVE(thiscall, civ3::hall_of_fame::scores_write, high_scores_write);
+CIV3_NATIVE(cdecl, civ3::hall_of_fame::score, campaign_score);
+CIV3_NATIVE(thiscall, civ3::hall_of_fame::record_all_won, campaign_record_all_won);
 CIV3_NATIVE(thiscall, civ3::hall_of_fame::scores_read, high_scores_read);

@@ -807,3 +807,15 @@ CIV3_THISCALL(picker_destruct, 0) {
 	civ3::call_method(c, civ3_picker_field_destruct, p.field().addr);
 	return destruct_popup<false>(c, p.addr + Picker::popup_at);
 }
+
+// The picker base's default slots after its destructor: a choice opens its
+// entry's page of the Civilopedia, and a hover plays the click.
+CIV3_HAND_WRITTEN(civilopedia_show_entry);
+CIV3_HAND_WRITTEN(play_sound_effect);
+CIV3_THISCALL(picker_show_civilopedia, 1) {
+	return civ3::call_method(c, civ3_civilopedia_show_entry, civ3::globals::civilopedia, {A(0), 1});
+}
+CIV3_THISCALL(picker_click_sound, 0) {
+	civ3::call(c, civ3_play_sound_effect, {0xf});
+	return c.eax;
+}

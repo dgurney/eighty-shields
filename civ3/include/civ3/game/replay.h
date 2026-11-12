@@ -98,7 +98,7 @@ struct Replay : View<Replay, ReplayLayout> {
 namespace replay {
 
 // The log's constructor (with its first turn, 0) and destructor (which
-// empties it by the recompiled clear first, which adds a first turn again).
+// empties it by the clear first, which adds a first turn again).
 Replay construct(rc::Cpu& c, Replay r);
 void destruct(rc::Cpu& c, Replay r);
 // An entry for now: first a turn for each turn since the last one's, then
@@ -116,6 +116,12 @@ int32_t turn_size(rc::Cpu& c, ReplayTurn t);
 int32_t write_entry(rc::Cpu& c, ReplayEntry e, gaddr<uint8_t> bytes);
 int32_t read_entry(rc::Cpu& c, ReplayEntry e, gaddr<const uint8_t> bytes);
 int32_t entry_size(rc::Cpu& c, ReplayEntry e);
+// The log emptied and given a first turn again, that add, and the turn's and
+// the entry's destructors.
+void clear(rc::Cpu& c, Replay r);
+void add_first_turn(rc::Cpu& c, Replay r);
+void destruct_turn(rc::Cpu& c, ReplayTurn t);
+void destruct_entry(rc::Cpu& c, ReplayEntry e);
 
 } // namespace replay
 
@@ -123,6 +129,10 @@ int32_t entry_size(rc::Cpu& c, ReplayEntry e);
 
 CIV3_NATIVE(thiscall, civ3::replay::construct, replay_construct);
 CIV3_NATIVE(thiscall, civ3::replay::destruct, replay_destruct);
+CIV3_NATIVE(thiscall, civ3::replay::clear, replay_clear);
+CIV3_NATIVE(thiscall, civ3::replay::add_first_turn, replay_add_first_turn);
+CIV3_NATIVE(thiscall, civ3::replay::destruct_turn, replay_turn_destruct);
+CIV3_NATIVE(thiscall, civ3::replay::destruct_entry, replay_entry_destruct);
 CIV3_NATIVE(thiscall, civ3::replay::add, replay_add);
 CIV3_NATIVE(thiscall, civ3::replay::write, replay_write);
 CIV3_NATIVE(thiscall, civ3::replay::read, replay_read);

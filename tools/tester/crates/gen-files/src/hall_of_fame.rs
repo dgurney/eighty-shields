@@ -17,6 +17,17 @@
 //!   the count from none to all of them (where create makes the vector grow), each with the entries'
 //!   vtable and a name of the world's files, one without its extension, "x", "a", "b" or none;
 //!   hof-record-global, the same in place (campaign_record);
+//! - hof-entries: the vector of such a record's entries (ecx, the record's +0x24), for its own
+//!   methods; hof-entries-pos, one of its places, from its first entry to its end; hof-entries-end, a
+//!   place at that one or after it, to the end; hof-count, a count of entries to insert or to make the
+//!   vector, none to 13 (the record's own are its count and ten more, and ten);
+//! - hof-src: a few entries (none to three) in a row, as the vector's algorithms take a range of its
+//!   entries; hof-src-end, its end; hof-dest, as many entries in a row to copy them over, and
+//!   hof-dest-end the end of such a row of its own; hof-raw, room for 13 entries of the driver's fill, as a block the vector
+//!   allocates holds before its entries are built there;
+//! - hof-record-bytes: for the record's read, its two dwords' records ("CMRC"), the count none to four,
+//!   and an entry's records (GMRC, as hof-entry-bytes') for each; for the write, room for what it
+//!   writes;
 //! - hof-file (a global): the pointer to the record's file's name, "h", and the world's file of that
 //!   name: one that the mapped file maps, an empty one and a directory, which it does not, none, or a
 //!   read-only one, which create cannot make again;
@@ -76,6 +87,7 @@ const ENTRY_SIZE: usize = 0x348;
 const DATAIO_SIZE_FIELD: usize = 0x0C;
 const RECORD_COUNT: usize = 0x20;
 const RECORD_ENTRIES: usize = 0x24;
+const ENTRY_VERSION: usize = 0x1C;
 const ENTRY_NAME: usize = 0x20;
 const ENTRY_SCORE: usize = 0x128;
 const ENTRY_DIFFICULTY: usize = 0x134;
@@ -237,10 +249,22 @@ fn labels(cx: &mut Cx, edge: Option<usize>) -> Vec<i64> {
     words(&data)
 }
 
-/// An entry, of random bytes (the driver's fill) but its vtable, its name and its texts.
-fn entry(rng: &mut Random, places: &Places, names: &[Vec<u8>]) -> Sparse {
+/// The functions whose entries' records go by their version and their DataIO's size (the
+/// record's read, write and size and an entry's write and size): their entries have the version that a clear (1) or an
+/// old file's read (0) leaves, and the size of the block that the read or write set last.
+const VERSIONED: [&str; 5] =
+    ["campaign_record_read", "campaign_record_write", "campaign_record_record_size", "campaign_entry_write", "campaign_entry_record_size"];
+
+/// An entry, of random bytes (the driver's fill) but its vtable, its name and its texts, and for
+/// the VERSIONED functions its version and its DataIO's size.
+fn entry(rng: &mut Random, places: &Places, names: &[Vec<u8>], versioned: bool) -> Sparse {
     let mut e = Sparse::new(ENTRY_SIZE);
     e.put_u32(0, places["campaign_entry_vtable"]);
+    if versioned {
+        let version = if rng.random() < 0.8 { 1 } else { 0 };
+        e.put_u32(ENTRY_VERSION, version);
+        e.put_u32(DATAIO_SIZE_FIELD, if version >= 1 { 0x208 } else { 0x120 });
+    }
     let pick = rng.random();
     let name: &[u8] = if !names.is_empty() && pick < 0.3 {
         rng.choice_ref(names)
@@ -314,7 +338,7 @@ fn record(cx: &mut Cx, edge: Option<usize>) -> Result<Sparse, GenError> {
         let first = cx.lay.place(cx.rng, room * size, 0)?;
         let names = cx.ctx.get::<Names>().map_or(&[][..], |n| &n.0);
         for k in 0..room {
-            let e = entry(cx.rng, cx.places, names);
+            let e = entry(cx.rng, cx.places, names, VERSIONED.contains(&cx.ctx.function.as_str()));
             cx.st.write_sparse(first + k * size, &e);
         }
         r.put_u32(RECORD_ENTRIES + 4, first);
@@ -325,6 +349,60 @@ fn record(cx: &mut Cx, edge: Option<usize>) -> Result<Sparse, GenError> {
     }
     Ok(r)
 }
+
+/// The vector of entries that the methods' kinds made: its first entry and its end, and its last
+/// place given.
+#[derive(Clone, Copy)]
+struct Vector {
+    first: i64,
+    last: i64,
+    pos: i64,
+}
+
+/// The range of entries the algorithms' kinds made: its first entry and their count.
+#[derive(Clone, Copy)]
+struct Range(i64, i64);
+
+/// `n` entries in a row, placed.
+fn entries(cx: &mut Cx, n: i64) -> Result<i64, GenError> {
+    let first = cx.lay.place(cx.rng, (n * ENTRY_SIZE as i64).max(4), 0)?;
+    let names = cx.ctx.get::<Names>().map_or(Vec::new(), |n| n.0.clone());
+    for k in 0..n {
+        let mut e = entry(cx.rng, cx.places, &names, VERSIONED.contains(&cx.ctx.function.as_str()));
+        e.put_u32(8, GMRC);
+        cx.st.write_sparse(first + k * ENTRY_SIZE as i64, &e);
+    }
+    Ok(first)
+}
+
+/// The record's file records that its read reads: its two dwords' and its entries'.
+fn record_bytes(cx: &mut Cx) -> Result<i64, GenError> {
+    if cx.ctx.function != "campaign_record_read" {
+        return Ok(cx.lay.place(cx.rng, 0x10 + 5 * 0x340, 0)?);
+    }
+    let n = cx.rng.randrange_to(5);
+    let mut out = Vec::new();
+    for v in [cx.rng.randrange_to(2), n] {
+        out.extend_from_slice(&(CMRC as u32).to_le_bytes());
+        out.extend_from_slice(&4u32.to_le_bytes());
+        out.extend_from_slice(&(v as u32).to_le_bytes());
+    }
+    for _ in 0..n {
+        for size in [4, 0x120, 0x208] {
+            out.extend_from_slice(&(GMRC as u32).to_le_bytes());
+            out.extend_from_slice(&(size as u32).to_le_bytes());
+            out.extend(cx.rng.randbytes(size));
+        }
+    }
+    let a = cx.lay.place(cx.rng, out.len() as i64, 0)?;
+    cx.st.write(a, &out);
+    Ok(a)
+}
+
+/// The record's FOURCC.
+const CMRC: i64 = u32::from_le_bytes(*b"CMRC") as i64;
+/// The counts of entries the vector's methods take: none, one, a few, ten (the reset's) and more.
+const COUNTS: [i64; 6] = [0, 1, 2, 3, 10, 13];
 
 fn labels_text(rng: &mut Random, key: bool) -> Vec<u8> {
     let mut out = Vec::new();
@@ -611,13 +689,64 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
         // An entry of the record, as its constructor and set_fourcc make it.
         "hof-entry" => {
             let names = cx.ctx.get::<Names>().map_or(Vec::new(), |n| n.0.clone());
-            let mut e = entry(cx.rng, cx.places, &names);
+            let mut e = entry(cx.rng, cx.places, &names, VERSIONED.contains(&cx.ctx.function.as_str()));
             e.put_u32(8, GMRC);
             let a = cx.lay.place(cx.rng, ENTRY_SIZE as i64, 0)?;
             cx.st.write_sparse(a, &e);
             Val::Int(a)
         }
         "hof-entry-bytes" => Val::Int(entry_bytes(cx, edge)?),
+        "hof-entries" => {
+            let r = record(cx, edge)?;
+            let a = cx.lay.place(cx.rng, RECORD_SIZE as i64, 0)?;
+            cx.st.write_sparse(a, &r);
+            let first = r.get_u32(RECORD_ENTRIES + 4) as i64;
+            let last = r.get_u32(RECORD_ENTRIES + 8) as i64;
+            cx.ctx.set(Vector { first, last, pos: first });
+            Val::Int(a + RECORD_ENTRIES as i64)
+        }
+        "hof-entries-pos" | "hof-entries-end" => {
+            let v = *cx.ctx.get::<Vector>().expect("a place of hof-entries after it");
+            let from = if k.base == "hof-entries-pos" { v.first } else { v.pos };
+            let n = (v.last - from) / ENTRY_SIZE as i64;
+            let k = match edge {
+                Some(0) => 0,
+                Some(_) => n,
+                None => cx.rng.randrange_to(n + 1),
+            };
+            let at = from + k * ENTRY_SIZE as i64;
+            cx.ctx.set(Vector { pos: at, ..v });
+            Val::Int(at)
+        }
+        "hof-count" => Val::Int(match edge {
+            Some(e) => COUNTS[e],
+            None => cx.rng.choice(&COUNTS),
+        }),
+        "hof-src" => {
+            let n = match edge {
+                Some(e) => e as i64,
+                None => cx.rng.randrange_to(4),
+            };
+            let first = entries(cx, n)?;
+            cx.ctx.set(Range(first, n));
+            Val::Int(first)
+        }
+        "hof-src-end" => {
+            let Range(first, n) = *cx.ctx.get::<Range>().expect("hof-src before it");
+            Val::Int(first + n * ENTRY_SIZE as i64)
+        }
+        "hof-dest-end" => {
+            let Range(_, n) = *cx.ctx.get::<Range>().expect("hof-src before it");
+            Val::Int(entries(cx, n)? + n * ENTRY_SIZE as i64)
+        }
+        "hof-dest" => {
+            let Range(_, n) = *cx.ctx.get::<Range>().expect("hof-src before it");
+            let first = entries(cx, n)?;
+            cx.ctx.set(Range(first, n));
+            Val::Int(first)
+        }
+        "hof-raw" => Val::Int(cx.lay.place(cx.rng, 13 * ENTRY_SIZE as i64, 0)?),
+        "hof-record-bytes" => Val::Int(record_bytes(cx)?),
         _ => {
             let r = record(cx, edge)?;
             let a = cx.lay.place(cx.rng, RECORD_SIZE as i64, 0)?;
@@ -640,6 +769,16 @@ pub fn module() -> Module {
             KindDecl::new("hof-name", ENTRY_NAMES.len() as i64),
             KindDecl::new("hof-entry", 1),
             KindDecl::new("hof-entry-bytes", ENTRY_BYTES_EDGES as i64),
+            KindDecl::new("hof-entries", RECORD_EDGES.len() as i64),
+            KindDecl::new("hof-entries-pos", 2),
+            KindDecl::new("hof-entries-end", 2),
+            KindDecl::new("hof-count", COUNTS.len() as i64),
+            KindDecl::new("hof-src", 4),
+            KindDecl::new("hof-src-end", 1),
+            KindDecl::new("hof-dest", 1),
+            KindDecl::new("hof-dest-end", 1),
+            KindDecl::new("hof-raw", 1),
+            KindDecl::new("hof-record-bytes", 1),
             KindDecl::new("hof-civs", 1).guests(&[("getter", None)]),
             KindDecl::new("hof-difficulties", 1),
             KindDecl::new("hof-screen", 2).guests(&[("thiscall0", None), ("surface_width", None), ("surface_height", None)]),
@@ -658,7 +797,7 @@ pub fn module() -> Module {
         // The labels, which name the world's files, before the record, whose entries take their
         // names.
         looping: Some(Loop::Order(&[
-            "hof-labels", "hof-folder", "hof-file", "hof-labels-file", "hof-scores-out", "hof-scores-in", "hof-record", "hof-record-global", "hof-name", "hof-entry", "hof-entry-bytes", "hof-civs", "hof-difficulties",
+            "hof-labels", "hof-folder", "hof-file", "hof-labels-file", "hof-scores-out", "hof-scores-in", "hof-record", "hof-record-global", "hof-entries", "hof-entries-pos", "hof-entries-end", "hof-count", "hof-src", "hof-src-end", "hof-dest", "hof-dest-end", "hof-raw", "hof-record-bytes", "hof-name", "hof-entry", "hof-entry-bytes", "hof-civs", "hof-difficulties",
             "hof-screen", "hof-hall", "hof-form", "hof-form-surface", "hof-form-global", "hof-players", "hof-civ", "hof-difficulty", "hof-player", "hof-scenario-file",
         ])),
         value: Some(value),

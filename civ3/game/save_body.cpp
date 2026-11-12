@@ -61,7 +61,7 @@ CIV3_RECOMPILED(radar_tower_construct);
 CIV3_RECOMPILED(outpost_construct);
 CIV3_RECOMPILED(palace_reset);
 CIV3_RECOMPILED(palace_view_reset);
-CIV3_RECOMPILED(history_clear);
+CIV3_HAND_WRITTEN(history_clear);
 CIV3_RECOMPILED(main_menu_reset_tutorial);
 CIV3_RECOMPILED(tutorial_load);
 CIV3_RECOMPILED(main_screen_start_turns);

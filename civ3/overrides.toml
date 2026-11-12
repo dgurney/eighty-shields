@@ -2036,7 +2036,7 @@ map_music = { address = 0x00a52160 }
 credits_music = { address = 0xa51f70, size = 0x6c }
 replay_screen = { address = 0x00c885c8 }
 demographics = { address = 0x00a32bd0 }
-victory_status = { address = 0x00b30248 }
+victory_status = { address = 0x00b30248, size = 0x8a18 }
 hall_of_fame = { address = 0x00b2c678 }
 campaign_screen = { address = 0x009b9c40 }
 victory_screen_vtable = { address = 0x0066b888 }
@@ -2717,6 +2717,15 @@ str_savefailed = { address = 0x0072d91c, size = 11 }
 cnsl = { address = 0x009f8c74, size = 0x1c }
 history = { address = 0x00b38c60, size = 0x40 }
 history_turn_vtable = { address = 0x0066d4fc }
+# The history's own vtable and FOURCC, the victory status screen's vtables
+# and its pickers', and the palace's vtable and FOURCC.
+history_vtable = { address = 0x0066d500 }
+str_hist = { address = 0x0072be00, size = 5 }
+victory_status_vtable = { address = 0x0066d380 }
+victory_status_part_vtable = { address = 0x0066d36c }
+victory_status_picker_vtable = { address = 0x0066d4f0 }
+palace_vtable = { address = 0x0066e268 }
+str_palv = { address = 0x0072cfcc, size = 5 }
 tutorial = { address = 0x00c9c440, size = 0x1c }
 # The tutorial's vtables, its DataIO's and its popup's (0xd0) window's and
 # surface part's, and its record's FOURCC.
@@ -8676,7 +8685,12 @@ recompiled = true
 
 [campaign_record_all_won]
 address = 0x004a96c0
-recompiled = true
+args = ["ecx=hof-record"]
+globals = { campaign_record_vtable = "vtable:record1@8,campaign_read@12,record0@16", campaign_entry_vtable = "vtable:thiscall1@0", campaign_record_file = "hof-file", campaign_labels = "hof-labels", str_conquests_folder = "hof-folder", str_any_extension = "image", scenario_extension = "image:strings", str_gmrc = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image" }
+thread = { 8 = "int32", 0xc = "int32" }
+heap = 0x8000
+returns = "al"
+level = "native"
 
 [campaign_screen_show]
 address = 0x004aa190
@@ -10203,7 +10217,10 @@ level = "native"
 
 [replay_clear]
 address = 0x0058b2e0
-recompiled = true
+args = ["ecx=replay"]
+globals = { replay_turn_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", replay_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_rpls = "image", str_rplt = "image", str_rple = "image" }
+returns = "none"
+level = "native"
 
 # a player's buildings' maintenance (C3X's Leader_recompute_buildings_maintenance).
 [player_recompute_maintenance]
@@ -16516,47 +16533,80 @@ level = "native"
 
 [campaign_entry_set_fourcc]
 address = 0x004ab8b0
-recompiled = true
+args = ["ecx=hof-entry", "string"]
+returns = "eax"
+level = "readable"
 
 [campaign_entry_clear]
 address = 0x004a8550
-recompiled = true
+args = ["ecx=hof-entry"]
+returns = "eax"
+level = "readable"
 
 [campaign_entry_destruct]
 address = 0x004a8540
-recompiled = true
+args = ["ecx=hof-entry"]
+globals = { campaign_entry_vtable = "image" }
+returns = "none"
+level = "readable"
 
-[campaign_entries_construct]
+[campaign_entries_resize]
 address = 0x004aac00
-recompiled = true
+args = ["ecx=hof-entries", "hof-count", "hof-entry"]
+globals = { campaign_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_gmrc = "image" }
+heap = 0x8000
+returns = "none"
+level = "readable"
 
 [campaign_entries_insert]
 address = 0x004aaf00
-recompiled = true
+args = ["ecx=hof-entries", "hof-entries-pos", "hof-count", "hof-entry"]
+globals = { campaign_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_gmrc = "image" }
+heap = 0x8000
+returns = "none"
+level = "readable"
 
 [campaign_entries_erase]
 address = 0x004ab2f0
-recompiled = true
+args = ["ecx=hof-entries", "hof-entries-pos", "hof-entries-end"]
+globals = { campaign_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_gmrc = "image" }
+returns = "eax"
+level = "readable"
 
 [campaign_entries_copy]
 address = 0x004ab6b0
-recompiled = true
+args = ["hof-src", "hof-src-end", "hof-dest"]
+globals = { campaign_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_gmrc = "image" }
+returns = "eax"
+level = "readable"
 
 [campaign_entries_destroy]
 address = 0x004ab420
-recompiled = true
+args = ["ecx=hof-entries", "hof-src", "hof-src-end"]
+globals = { campaign_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_gmrc = "image" }
+returns = "none"
+level = "readable"
 
 [campaign_entries_reset]
 address = 0x004a8820
-recompiled = true
+args = ["ecx=hof-entries"]
+globals = { campaign_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_gmrc = "image" }
+heap = 0x8000
+returns = "none"
+level = "readable"
 
 [campaign_record_clear]
 address = 0x004a8d00
-recompiled = true
+args = ["ecx=hof-record"]
+globals = { campaign_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_gmrc = "image" }
+heap = 0x8000
+returns = "none"
+level = "readable"
 
 [campaign_score]
 address = 0x004a8480
-recompiled = true
+args = ["span:-1,100000", "hof-difficulty"]
+level = "native"
 
 [sprite_copy_surface]
 address = 0x005f8080
@@ -18991,7 +19041,10 @@ recompiled = true
 
 [history_clear]
 address = 0x00542020
-recompiled = true
+args = ["ecx=history-record"]
+globals = { history_turn_vtable = "vtable:thiscall1@0" }
+returns = "none"
+level = "readable"
 
 [game_reset_wonder_arrays]
 address = 0x00538880
@@ -30945,7 +30998,10 @@ recompiled = true
 
 [palace_construct]
 address = 0x0057cc60
-recompiled = true
+args = ["ecx=zeros:0xb0"]
+globals = { str_palv = "image" }
+returns = "eax"
+level = "readable"
 
 [dataio_only_destruct]
 address = 0x004ac3f0
@@ -31102,7 +31158,10 @@ level = "readable"
 
 [history_construct]
 address = 0x00541f50
-recompiled = true
+args = ["ecx=static-object:history:0x40"]
+globals = { str_hist = "image" }
+returns = "eax"
+level = "readable"
 
 [history_destroy]
 address = 0x00541a80
@@ -31120,7 +31179,9 @@ level = "readable"
 
 [victory_status_construct]
 address = 0x00541c20
-recompiled = true
+args = ["ecx=static-object:victory_status:0x8a18"]
+returns = "eax"
+level = "readable"
 
 [victory_status_destroy]
 address = 0x00541ab0
@@ -33364,3 +33425,174 @@ args = ["ecx=turn-trade-net", "span:0,31", "turn-city-slot", "turn-city-slot"]
 globals = { map = "map-world" }
 returns = "none"
 level = "native"
+
+# The campaigns' record's vector of entries, its algorithms and the record's
+# and an entry's DataIO slots (civ3/game/campaign_entries.cpp).
+[campaign_entry_assign]
+address = 0x004a85b0
+args = ["ecx=hof-entry", "hof-entry"]
+returns = "eax"
+level = "readable"
+
+[campaign_entry_construct_copy]
+address = 0x004ab7a0
+args = ["hof-raw", "hof-entry"]
+globals = { campaign_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_gmrc = "image" }
+returns = "none"
+level = "readable"
+
+[campaign_entries_construct_range]
+address = 0x004ab450
+args = ["ecx=hof-entries", "hof-src", "hof-src-end", "hof-raw"]
+globals = { campaign_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_gmrc = "image" }
+returns = "eax"
+level = "readable"
+
+[campaign_entries_construct_n]
+address = 0x004ab490
+args = ["ecx=hof-entries", "hof-raw", "hof-count", "hof-entry"]
+globals = { campaign_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_gmrc = "image" }
+returns = "none"
+level = "readable"
+
+# Its loop keeps offsets of the names in its argument slots, which its
+# callers (0x004aade1, 0x004aae36) pop at once.
+[campaign_entries_fill]
+address = 0x004ab4c0
+args = ["hof-src", "hof-src-end", "hof-entry"]
+globals = { campaign_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_gmrc = "image" }
+returns = "none"
+dead_args = true
+level = "readable"
+
+[campaign_entries_copy_backward]
+address = 0x004ab5c0
+args = ["hof-src", "hof-src-end", "hof-dest-end"]
+globals = { campaign_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_gmrc = "image" }
+returns = "eax"
+level = "readable"
+
+[campaign_entries_size]
+address = 0x004aaed0
+args = ["ecx=hof-entries"]
+globals = { campaign_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_gmrc = "image" }
+returns = "eax"
+level = "readable"
+
+[campaign_entry_write]
+address = 0x004a86e0
+args = ["ecx=hof-entry", "hof-record-bytes"]
+returns = "eax"
+level = "readable"
+
+[campaign_entry_record_size]
+address = 0x004a8760
+args = ["ecx=hof-entry"]
+returns = "eax"
+level = "readable"
+
+[campaign_record_read]
+address = 0x004a8d20
+args = ["ecx=hof-record", "hof-record-bytes"]
+globals = { campaign_entry_vtable = "vtable:thiscall1@0,record1@8,record1@0xc,record0@0x10", str_gmrc = "image" }
+heap = 0x8000
+returns = "eax"
+level = "readable"
+
+[campaign_record_write]
+address = 0x004a8f50
+args = ["ecx=hof-record", "hof-record-bytes"]
+globals = { campaign_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10" }
+returns = "eax"
+level = "readable"
+
+[campaign_record_record_size]
+address = 0x004a8fd0
+args = ["ecx=hof-record"]
+globals = { campaign_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10" }
+returns = "eax"
+level = "readable"
+
+[campaign_record_delete]
+address = 0x004a8c60
+args = ["ecx=hof-record", "end-flags"]
+returns = "eax"
+level = "readable"
+
+# The replay log's first turn, which its clear adds, and the deleting
+# destructors and destructors of the log, its turns and its entries
+# (civ3/game/replay.cpp).
+[replay_add_first_turn]
+address = 0x0058b000
+args = ["ecx=replay"]
+globals = { replay_turn_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", replay_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_rpls = "image", str_rplt = "image", str_rple = "image" }
+returns = "none"
+level = "native"
+
+[replay_delete]
+address = 0x0058b220
+args = ["ecx=replay", "end-flags"]
+globals = { replay_turn_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", replay_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_rpls = "image", str_rplt = "image", str_rple = "image" }
+returns = "eax"
+level = "readable"
+
+[replay_turn_destruct]
+address = 0x0058c400
+args = ["ecx=replay-turn"]
+globals = { replay_turn_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", replay_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_rpls = "image", str_rplt = "image", str_rple = "image" }
+returns = "none"
+level = "native"
+
+[replay_turn_delete]
+address = 0x0058c3e0
+args = ["ecx=replay-turn", "end-flags"]
+globals = { replay_turn_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", replay_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_rpls = "image", str_rplt = "image", str_rple = "image" }
+returns = "eax"
+level = "readable"
+
+[replay_entry_destruct]
+address = 0x0058c3b0
+args = ["ecx=replay-entry"]
+globals = { replay_turn_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", replay_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_rpls = "image", str_rplt = "image", str_rple = "image" }
+returns = "none"
+level = "native"
+
+[replay_entry_delete]
+address = 0x0058c390
+args = ["ecx=replay-entry", "end-flags"]
+globals = { replay_turn_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", replay_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_rpls = "image", str_rplt = "image", str_rple = "image" }
+returns = "eax"
+level = "readable"
+
+[victory_status_picker_construct]
+address = 0x00541cf0
+args = ["ecx=end-object"]
+returns = "eax"
+level = "readable"
+
+[font_table_delete]
+address = 0x00550900
+args = ["ecx=engine-font-table", "end-flags"]
+globals = { jgl = "drawing-jgl" }
+returns = "eax"
+level = "readable"
+
+# The picker base's slots after its destructor (picker_vtable).
+[picker_show_civilopedia]
+address = 0x0056bf00
+args = ["ecx=zeros:4", "only-of:0,1,2,3,5,7,19,450"]
+returns = "none"
+level = "readable"
+
+[picker_click_sound]
+address = 0x0056bf20
+args = ["ecx=zeros:4"]
+returns = "none"
+level = "readable"
+
+# The debug remarks' output to the debugger (0x0072d6b8's function).
+[remark_output_debug_string]
+address = 0x0058a860
+args = ["string"]
+returns = "none"
+level = "readable"

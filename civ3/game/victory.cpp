@@ -77,7 +77,7 @@ CIV3_RECOMPILED(victory_status_show);
 CIV3_RECOMPILED(rank_view_show);
 CIV3_HAND_WRITTEN(game_has_setup_kind);
 CIV3_RECOMPILED(hall_of_fame_show);
-CIV3_RECOMPILED(campaign_record_all_won);
+CIV3_HAND_WRITTEN(campaign_record_all_won);
 CIV3_RECOMPILED(campaign_screen_show);
 
 namespace {

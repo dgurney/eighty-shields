@@ -24,6 +24,8 @@
 
 CIV3_HAND_WRITTEN(atexit);
 CIV3_HAND_WRITTEN(form_construct);
+CIV3_HAND_WRITTEN(button_construct);
+CIV3_HAND_WRITTEN(picker_construct);
 CIV3_HAND_WRITTEN(sprite_construct);
 CIV3_HAND_WRITTEN(sprite_release);
 CIV3_HAND_WRITTEN(surface_construct);
@@ -217,6 +219,30 @@ CIV3_THISCALL(credits_construct, 0) {
 	credits.count() = 0;
 	credits.top() = 0x54;
 	return credits.addr;
+}
+
+// The victory status screen (globals::victory_status): its form, two sprites,
+// its scroll bar and button, and its two pickers, each the picker's object
+// with the screen's picker vtable; then its own vtables.
+CIV3_THISCALL(victory_status_picker_construct, 0) {
+	const uint32_t self = c.ecx;
+	civ3::call_method(c, civ3_picker_construct, self);
+	rc::wr32(c.mem, self, globals::victory_status_picker_vtable);
+	return self;
+}
+CIV3_THISCALL(victory_status_construct, 0) {
+	const uint32_t self = c.ecx;
+	civ3::call_method(c, civ3_form_construct, self);
+	civ3::call_method(c, civ3_sprite_construct, self + 0x588);
+	civ3::call_method(c, civ3_sprite_construct, self + 0x5b4);
+	civ3::call_method(c, civ3_scroll_bar_construct, self + 0x5f8);
+	civ3::call_method(c, civ3_button_construct, self + 0x19b8);
+	civ3::direct<civ3::crt::eh_vector_constructor_iterator>(c, gaddr<void>(self + 0x2090), 0x34c4, 2,
+	                                                        entries::victory_status_picker_construct,
+	                                                        entries::picker_destruct_thunk);
+	rc::wr32(c.mem, self, globals::victory_status_vtable);
+	rc::wr32(c.mem, self + 0x274, globals::victory_status_part_vtable);
+	return self;
 }
 
 // Their destroyers, each its class's destructor on its global.

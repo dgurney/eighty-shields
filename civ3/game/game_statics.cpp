@@ -8,6 +8,7 @@
 #include "civ3/game/game.h"
 #include "civ3/game/hall_of_fame.h"
 #include "civ3/game/id_list.h"
+#include "civ3/game/palace.h"
 #include "civ3/game/replay.h"
 #include "civ3/game/tile.h"
 #include "civ3/game/trade_net.h"
@@ -32,7 +33,7 @@ CIV3_HAND_WRITTEN(game_base_construct);
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_RECOMPILED(campaign_record_destruct);
 CIV3_HAND_WRITTEN(timer_destruct);
-CIV3_RECOMPILED(history_construct);
+CIV3_HAND_WRITTEN(history_construct);
 CIV3_RECOMPILED(unit_art_construct);
 CIV3_HAND_WRITTEN(int_vector_construct_empty);
 CIV3_RECOMPILED(victory_status_construct);
@@ -275,6 +276,10 @@ void construct_date(rc::Cpu& c, const civ3::Date& d) {
 	civ3::direct<civ3::date::construct>(c, d);
 }
 
+// The debug remarks' output (0x0072d6b8's function): the text to the
+// debugger.
+CIV3_CDECL(remark_output_debug_string) { return civ3::call_import(c, civ3::imports::OutputDebugStringA, {A(0)}); }
+
 // The game's base (game.h's Game): its DataIO, its date and its plague with
 // the plague's two dates, then its FOURCCs, the arrays none, the rules'
 // defaults of a new game's set-up and the United Nations' election none.
@@ -347,6 +352,42 @@ CIV3_THISCALL(game_base_construct, 0) {
 		g.un_candidates()[i] = 0;
 	}
 	return g.addr;
+}
+
+// The history (score.h's History): its DataIO, no turns, no players, "HIST";
+// and its clear, each turn deleted (slot 0 with 1) from the first.
+CIV3_THISCALL(history_construct, 0) {
+	const uint32_t self = c.ecx;
+	civ3::call_method(c, civ3_dataio_construct, self);
+	rc::wr32(c.mem, self, globals::history_vtable);
+	for (const uint32_t at : {0x24u, 0x28u, 0x1cu, 0x20u}) rc::wr32(c.mem, self + at, 0);
+	rc::wr32(c.mem, self + 8, civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {globals::str_hist, civ3::DataIO::mmio_toupper}));
+	return self;
+}
+CIV3_THISCALL(history_clear, 0) {
+	const uint32_t self = c.ecx;
+	rc::wr32(c.mem, self + 0x1c, 0);
+	rc::wr32(c.mem, self + 0x20, 0);
+	while (const uint32_t first = rc::rd32(c.mem, self + 0x24)) {
+		const uint32_t next = rc::rd32(c.mem, first + 4);
+		civ3::call_virtual(c, first, 0, {1});
+		rc::wr32(c.mem, self + 0x24, next);
+	}
+	rc::wr32(c.mem, self + 0x28, 0);
+	return c.eax;
+}
+
+// A palace (palace.h's Palace), an element of the players' array: its
+// DataIO, no levels to build, "PalV", its block from its achievements to
+// those levels.
+CIV3_THISCALL(palace_construct, 0) {
+	const civ3::Palace p(c, c.ecx);
+	civ3::call_method(c, civ3_dataio_construct, p.addr);
+	p.io().vtable() = globals::palace_vtable;
+	p.levels_to_build() = 0;
+	p.io().fourcc() = civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {globals::str_palv, civ3::DataIO::mmio_toupper});
+	p.io().set_block(c, p.achievements().addr, p.levels_to_build().addr, 4);
+	return p.addr;
 }
 
 // The game, its base's constructor's object with the game's own vtable.

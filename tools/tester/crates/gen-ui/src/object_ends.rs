@@ -424,6 +424,8 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
         // The constructors' objects are unset memory, as `new` gives it; the citizens' art is a static.
         "citizen_art_construct" | "citizen_art_destruct" | "citizen_art_delete" => zeros(cx, 0x69A4)?,
         "game_menu_construct" => zeros(cx, 0x26C0)?,
+        // A picker of the victory status screen's array, which its constructor's iterator constructs.
+        "victory_status_picker_construct" => zeros(cx, 0x34C4)?,
         "player_hash_destruct" | "player_hash_delete" => {
             let at = block(cx, 0x1C)?;
             let held = if edge == Some(0) || cx.rng.random() < 0.2 { 0 } else { block(cx, 8)? };

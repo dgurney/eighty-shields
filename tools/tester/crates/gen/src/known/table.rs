@@ -130,10 +130,16 @@ pub static KNOWN: &[Known] = &[
         states: 78,
     },
     Known {
-        pattern: "^override replay_(construct|add|destruct) \\| civ3_replay_(construct|add|destruct) against ",
-        reason: "the replay log's constructor and the turns that replay_add and the log's clear make take a byte of the original's frame that nothing set (the log's 0x1c and each turn's 0x24), which neither the game nor a save reads (replay_write and replay_turn_write, 0x0058b3a0 and 0x0058ade0, save neither); the hand-written ones write none, and the clear tail-jumps to the turn's addition, which takes it from another place: those bytes only",
+        pattern: "^override replay_(construct|add|clear|add_first_turn) \\| civ3_replay_(construct|add|clear|add_first_turn) against ",
+        reason: "the replay log's constructor and the turns that replay_add and the log's clear (its first turn's addition, 0x0058b000, through the clear's tail jump) make take a byte of the original's frame that nothing set (the log's 0x1c and each turn's 0x24, dead-copies.toml's stores), which neither the game nor a save reads (replay_write and replay_turn_write, 0x0058b3a0 and 0x0058ade0, save neither); the hand-written ones write 0: those bytes only",
         allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x1c, size: 0x1 }, Range { base: Base::Vtable("replay_turn_vtable"), offset: 0x24, size: 0x1 }], ..NONE },
-        states: 929,
+        states: 1052,
+    },
+    Known {
+        pattern: "^override campaign_(entries_reset|record_read|record_clear|record_all_won|record_add|screen_init) \\| civ3_campaign_(entries_reset|record_read|record_clear|record_all_won|record_add|screen_init) against ",
+        reason: "the cleared entry that the campaigns' record's reset and read fill their vector with (0x004a8889, 0x004a8d79) leaves its DataIO's last_error as its frame held it, which no constructor sets and the entries' copy constructor copies into each entry (stack-reads.toml's copy at 0x004ab7b5); nothing reads it (DataIO's code only sets it, in dataio_fail, 0x004fcc10, and the CMRC and GMRC records keep none of the DataIO), and the hand-written fill's is 0: the entries' last_error only",
+        allow: Allow { ranges: &[Range { base: Base::Vtable("campaign_entry_vtable"), offset: 0x4, size: 0x4 }], ..NONE },
+        states: 7471,
     },
     Known {
         pattern: "^override serialize_game_data \\| civ3_serialize_game_data against ",

@@ -24,7 +24,7 @@ CIV3_HAND_WRITTEN(main_screen_select_unit);
 CIV3_RECOMPILED(main_screen_reset_units);
 CIV3_RECOMPILED(palace_reset);
 CIV3_RECOMPILED(palace_view_reset);
-CIV3_RECOMPILED(history_clear);
+CIV3_HAND_WRITTEN(history_clear);
 CIV3_HAND_WRITTEN(game_reset_wonder_arrays);
 CIV3_HAND_WRITTEN(game_reset_tech_array);
 CIV3_HAND_WRITTEN(game_reset_building_arrays);

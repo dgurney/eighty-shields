@@ -121,6 +121,14 @@ CIV3_THISCALL(font_table_release,0) {
 	table.fonts()=nullptr;
 	return c.eax;
 }
+// Its deleting destructor (slot 0): its own vtable, its fonts released.
+CIV3_THISCALL(font_table_delete, 1) {
+	const uint32_t self = c.ecx;
+	rc::wr32(c.mem, self, civ3::globals::font_table_vtable);
+	civ3::call_method(c, civ3_font_table_release, self);
+	if (A(0) & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(self));
+	return self;
+}
 CIV3_THISCALL(font_table_create,5) {
 	const DrawingFontTable table(c,c.ecx);const uint32_t path=A(0),name=A(1);const int32_t lo=A(2),hi=A(3),step=A(4);
 	if (!step) return 3;
