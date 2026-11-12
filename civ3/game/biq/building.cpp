@@ -165,7 +165,7 @@ void civ3::biq::read_buildings(rc::Cpu& c, Scenario s, gaddr<CrtFile> file) {
 	if (version.below(eax, removed_in)) {
 		import_at(c, depth, imports::OutputDebugStringA, {globals::str_buildings_removed_11_18});
 		for (int32_t k = 0; k < s.building_count(); ++k)
-			s.buildings()[static_cast<uint32_t>(k)].flags() &= ~Building::removed_in_11_18;
+			s.buildings()[static_cast<uint32_t>(k)].flags() &= ~Building::takes_special_bombard;
 	}
 }
 

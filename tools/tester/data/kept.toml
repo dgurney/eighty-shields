@@ -384,6 +384,7 @@ city_build_costliest = { frame = [], registers = [] }
 city_building_defence_bonus = { frame = [], registers = [] }
 city_can_build_improvement = { frame = [], registers = [] }
 city_can_build_unit = { frame = [], registers = [] }
+city_can_teleport = { frame = [], registers = [] }
 city_can_trade_via_air = { frame = [], registers = [] }
 city_can_trade_via_water = { frame = [], registers = [] }
 city_capture_citizens = { frame = [], registers = [] }
@@ -392,6 +393,7 @@ city_citizen_menu = { frame = [], registers = [] }
 city_compute_corrupted_yield = { frame = [], registers = [] }
 city_construct = { frame = [], registers = [] }
 city_controls_tile = { frame = [], registers = [] }
+city_count_teleport = { frame = [], registers = [] }
 city_culture_flip = { frame = [], registers = [] }
 city_cycle_specialist_type = { frame = [], registers = [] }
 city_defenders_wanted = { frame = [], registers = [] }
@@ -479,6 +481,8 @@ city_list_part_delete = { frame = [], registers = [] }
 city_list_relabel = { frame = [], registers = [] }
 city_list_right_press = { frame = [], registers = [] }
 city_list_surface_delete = { frame = [], registers = [] }
+city_naval_bombard_building = { frame = [], registers = [] }
+city_naval_power = { frame = [], registers = [] }
 city_net_commerce = { frame = [], registers = [] }
 city_not_capped_or_starving = { frame = [], registers = [] }
 city_owner_at = { frame = [], registers = [] }
@@ -513,6 +517,8 @@ city_spawn_pollution = { frame = [], registers = [] }
 city_spawn_unit_if_done = { frame = [], registers = [] }
 city_sprites_destroy = { frame = [], registers = [] }
 city_sprites_initialize = { frame = [], registers = [] }
+city_stops_stealth_attack = { frame = [], registers = [] }
+city_takes_special_bombard = { frame = [], registers = [] }
 city_tile_yield_at = { frame = [], registers = [] }
 city_toggle_tile = { frame = [], registers = [] }
 city_total_pollution = { frame = [], registers = [] }
@@ -1030,7 +1036,9 @@ fighter_fight = { frame = [], registers = [] }
 fighter_finish_air_combat = { frame = [], registers = [] }
 fighter_missile_bombard = { frame = [], registers = [] }
 fighter_odds = { frame = [], registers = [] }
+fighter_prefer_attacker = { frame = [], registers = [] }
 fighter_prefer_defender = { frame = [], registers = [] }
+fighter_prefer_weaker_defender = { frame = [], registers = [] }
 fighter_shows_battle = { frame = [], registers = [] }
 fighter_special_bombard = { frame = [], registers = [] }
 file_browser_accept = { frame = [], registers = [] }
@@ -1759,6 +1767,7 @@ player_consider_revolution = { frame = [], registers = [] }
 player_consider_trade = { frame = [], registers = [] }
 player_construct = { frame = [], registers = [] }
 player_contact_count = { frame = [], registers = [] }
+player_count_aggression = { frame = [], registers = [] }
 player_count_wonders_with_flag = { frame = [], registers = [] }
 player_count_wonders_with_small_flag = { frame = [], registers = [] }
 player_create_city = { frame = [], registers = [] }
@@ -1861,6 +1870,7 @@ player_total_costs = { frame = [], registers = [] }
 player_trades_resource_with = { frame = [], registers = [] }
 player_tribute_income = { frame = [], registers = [] }
 player_un_vote = { frame = [], registers = [] }
+player_unit_type_lost = { frame = [], registers = [] }
 player_unit_value = { frame = [], registers = [] }
 player_units_maintenance = { frame = [], registers = [] }
 player_unlock_technology = { frame = [], registers = [] }
@@ -2936,6 +2946,7 @@ unit_airlift = { frame = [], registers = [] }
 unit_animate_cruise_missile = { frame = [], registers = [] }
 unit_animate_nuke_launch = { frame = [], registers = [] }
 unit_animate_sdi = { frame = [], registers = [] }
+unit_army_bonus = { frame = [], registers = [] }
 unit_army_fighter = { frame = [], registers = [] }
 unit_army_type = { frame = [], registers = [] }
 unit_art_build_dim_tables = { frame = [], registers = [] }

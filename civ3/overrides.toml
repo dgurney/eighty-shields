@@ -1904,6 +1904,9 @@ mp_city_flags = { address = 0x007c6d34, size = 0x200 }
 # the forest's shields of the RULE section, the key of the warning of a job
 # that replaces an improvement, and the message of a forest's shields.
 float_1_5 = { address = 0x00666ae4, size = 4 }
+# The share of an army's units' strengths that it adds in a battle
+# (civ3/game/unit_queries.cpp, unit_army_bonus).
+float_one_sixth = { address = 0x0066fb50, size = 4 }
 # The culture a civilization needs to win's factors (civ3/game/score.cpp,
 # which uses them as literals), named for the tester, which sets them.
 float_0_01 = { address = 0x00666ac8, size = 4 }
@@ -5069,7 +5072,9 @@ level = "native"
 
 [unit_army_bonus]
 address = 0x005bcae0
-recompiled = true
+args = ["ecx=query-unit", "bool"]
+globals = { map = "map-world", float_one_sixth = "image" }
+level = "native"
 
 [mp_despawn]
 address = 0x00474140
@@ -5177,7 +5182,10 @@ recompiled = true
 # from the units it moves with [guess].
 [fighter_prefer_weaker_defender]
 address = 0x004a1430
-recompiled = true
+args = ["ecx=fighter", "query-unit", "query-strength", "query-rival", "query-strength", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
 
 [unit_leave_group]
 address = 0x005cd300
@@ -5248,7 +5256,10 @@ level = "native"
 # mp_check_current_combat), and the message log's line.
 [player_count_aggression]
 address = 0x005631b0
-recompiled = true
+args = ["ecx=move-owner", "move-killer", "one-of:1,2,8"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [unit_bombard_animation]
 address = 0x005caf80
@@ -5320,9 +5331,12 @@ globals = { map = "map-world" }
 returns = "none"
 level = "native"
 
-[city_has_special_bombard_defence]
+[city_takes_special_bombard]
 address = 0x004c0dc0
-recompiled = true
+args = ["ecx=city-world"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
 
 [mp_send_air_bombard]
 address = 0x00474d10
@@ -5361,7 +5375,9 @@ recompiled = true
 
 [city_naval_bombard_building]
 address = 0x004c1470
-recompiled = true
+args = ["ecx=turn-city", "pointer:4"]
+globals = { map = "map-world", screen_player = "only-of:1", multiplayer_state = "enum:7" }
+level = "native"
 
 [fighter_air_bombard_targets]
 address = 0x004a36c0
@@ -6364,9 +6380,25 @@ level = "native"
 # [guess], whether a unit's art has an animation of a kind, a sound (C3X's
 # play_sound_effect), and the message of a unit's animation to the other
 # players of a network game [guess].
-[city_naval_defence]
+[city_stops_stealth_attack]
+address = 0x004c0e60
+args = ["ecx=city-world"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[city_count_teleport]
+address = 0x004c0ff0
+args = ["ecx=command-city", "command-unit"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[city_naval_power]
 address = 0x004c1280
-recompiled = true
+args = ["ecx=city-world"]
+globals = { map = "map-world" }
+level = "native"
 
 [city_is_walled_town]
 address = 0x00437e60
@@ -6423,7 +6455,10 @@ level = "native"
 # Unit_move).
 [fighter_prefer_attacker]
 address = 0x004a11f0
-recompiled = true
+args = ["ecx=fighter", "query-unit", "query-strength", "query-rival", "query-strength", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
 
 [neighbor_direction]
 address = 0x005e6d70
@@ -7429,7 +7464,10 @@ recompiled = true
 
 [player_unit_type_lost]
 address = 0x0055a020
-recompiled = true
+args = ["ecx=move-owner", "move-unit-type", "one-of:1,2"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [player_set_science_age]
 address = 0x0055c830
@@ -8023,7 +8061,10 @@ recompiled = true
 
 [city_can_teleport]
 address = 0x004c0f00
-recompiled = true
+args = ["ecx=command-city", "command-unit"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
 
 [unit_can_build_railroad_at]
 address = 0x00467c70

@@ -60,7 +60,7 @@ CIV3_RECOMPILED(player_civ_noun);
 CIV3_RECOMPILED(player_leader_name);
 CIV3_RECOMPILED(player_leader_gender);
 CIV3_RECOMPILED(player_is_enemy_unit);
-CIV3_RECOMPILED(player_count_aggression);
+CIV3_HAND_WRITTEN(player_count_aggression);
 CIV3_RECOMPILED(player_capture_camp);
 CIV3_RECOMPILED(player_take_goody_hut);
 CIV3_RECOMPILED(player_spawn_at_capital);

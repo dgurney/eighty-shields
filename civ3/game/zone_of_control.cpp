@@ -18,7 +18,6 @@
 #include <cstdint>
 
 CIV3_RECOMPILED(player_is_enemy_unit);
-CIV3_RECOMPILED(city_naval_defence);
 CIV3_RECOMPILED(city_is_walled_town);
 CIV3_RECOMPILED(animation_info_has);
 CIV3_RECOMPILED(main_screen_show_tile);
@@ -194,7 +193,7 @@ void apply_zone_of_control(rc::Cpu& c, Fighter f, Unit u, int32_t from_x, int32_
 			if (const City city = direct_at<map::city_at>(c, depth, x, y)) {
 				const int32_t owner = city.owner();
 				if (sees(c, u, owner) && is_enemy(c, owner, u)) {
-					const auto naval = static_cast<int32_t>(method_at(c, depth, civ3_city_naval_defence, city.addr));
+					const auto naval = direct_at<cities::naval_power>(c, depth, city);
 					if (naval > best) {
 						best = naval;
 						best_city = city;

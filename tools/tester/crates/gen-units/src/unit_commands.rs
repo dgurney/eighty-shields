@@ -51,7 +51,8 @@ const AMPHIBIOUS: i64 = 6;
 pub const TYPE_RANGE: i64 = 0x64;
 pub const TYPE_ACTIONS: i64 = 0xA8;
 pub const TYPE_BASE: i64 = 0xA0;
-pub const TYPE_D8: i64 = 0xD8;
+pub const TYPE_TELEPAD_RANGE: i64 = 0xD8;
+pub const TYPE_BUILDING_TELEPADS: i64 = 0x110;
 pub const TYPE_BOMBARD_RANGE: i64 = 0x4C;
 pub const TYPE_AIR_DEFENCE: i64 = 0x134;
 pub const TYPE_TELEPADS: i64 = 0xDC;
@@ -109,6 +110,9 @@ const COMMAND_EDGES: i64 = 6;
 const CITY_ORDER: i64 = 0x4C;
 // Why a unit type has telepads and their range (`mark_reached`).
 const TELEPADS: &str = "a scenario's PRTO record's telepads, which its reader reads (unit_type_read, 0x005e54b0)";
+// The tests of a city's teleports, which take a city of the command world (city_telepads).
+const TELEPORT_TESTS: [&str; 2] = ["city_can_teleport", "city_count_teleport"];
+const TELEPORTED: &str = "a city's teleport this turn, which 0x004c0ff0 counts and the upkeep clears (0x004be999)";
 const FIRST: &[&str] = &["command-unit", "command-list"];
 pub const COMMAND_GUESTS: &[(&str, Option<i64>)] =
     &[("hash_key_index", None), ("thiscall1", None), ("thiscall3", None), ("thiscall0", None), ("unit_count_2c", None)];
@@ -175,10 +179,10 @@ pub fn types(cx: &mut Cx, r: UnitRules) -> Result<(), GenError> {
         int_list(cx, at + TYPE_STEALTH, &stealth, "")?;
         let base = if cx.rng.random() < 0.7 { M32 } else { cx.rng.randrange_to(n) };
         cx.st.write32(at + TYPE_BASE, base);
-        let d8 = cx.rng.choice(&[0, 0, 1, 2, 5]);
-        cx.st.write32(at + TYPE_D8, d8);
-        if d8 != 0 {
-            ranges::reached(cx.st, Where::Address(at + TYPE_D8), TELEPADS, 4);
+        let range = cx.rng.choice(&[0, 0, 1, 2, 5]);
+        cx.st.write32(at + TYPE_TELEPAD_RANGE, range);
+        if range != 0 {
+            ranges::reached(cx.st, Where::Address(at + TYPE_TELEPAD_RANGE), TELEPADS, 4);
         }
         // The operational range: mostly small, else up to what the AI's walks of the tiles in range end in.
         let range = if cx.rng.random() < 0.95 { cx.rng.choice(&[0, 0, 1, 3, 8]) } else { cx.rng.randrange_to(20) };
@@ -534,17 +538,52 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
         }
         // command-city
         _ => {
-            let e = match edge {
+            let mut e = match edge {
                 Some(e) => e,
                 None => pick(cx.rng, &[3., 2., 2.]),
             };
+            // A city a teleport asks is one: each of its callers tests the city first (0x005c3cf5, 0x00466eb1,
+            // 0x005c3b6b, 0x005c45bd).
+            if e == 0 && TELEPORT_TESTS.contains(&cx.ctx.function.as_str()) {
+                e = 1;
+            }
             let cities = &cx.ctx.get::<CityQuery>().expect("a command's world").cities;
             let city = cx.ctx.get::<Command>().expect("a command-city needs a command-unit before it").city;
             let any = cx.rng.choice(cities);
-            [0, city, any][e]
+            let chosen = [0, city, any][e];
+            if TELEPORT_TESTS.contains(&cx.ctx.function.as_str()) {
+                city_telepads(cx, chosen)?;
+            }
+            chosen
         }
     };
     Ok(Val::Int(v))
+}
+
+/// A teleport from a city (city_can_teleport): the unit's type lists some of the world's buildings as its
+/// telepads and has the teleport action, as a scenario's PRTO record gives them (unit_type_read), and the city
+/// may have teleported a unit this turn (0x004c0ff0 counts it, the upkeep clears it at 0x004be999).
+fn city_telepads(cx: &mut Cx, city: i64) -> Result<(), GenError> {
+    let q = cx.ctx.get::<Query>().expect("a command's world").clone();
+    let r = *cx.ctx.get::<UnitRules>().expect("a command's world");
+    let n = cx.ctx.get::<CityQuery>().expect("a command's world").n;
+    let t = r.types + TYPE_SIZE * q.unit_type;
+    if cx.rng.random() < 0.7 {
+        let v = read32(cx.st, t + TYPE_ACTIONS + 4) | 0x8000;
+        cx.st.write32(t + TYPE_ACTIONS + 4, v);
+    }
+    let count = cx.rng.choice(&[0, 1, 2, 4]);
+    let pads: Vec<i64> = (0..count).map(|_| cx.rng.randrange_to(n)).collect();
+    int_list(cx, t + TYPE_BUILDING_TELEPADS, &pads, if pads.is_empty() { "" } else { TELEPADS })?;
+    // Its count, which the hand-written set-up of a new city starts at 0 (docs/re/departures.md, "A new city's
+    // teleports").
+    if cx.rng.random() < 0.3 {
+        cx.st.write32(city + cq::CITY_TELEPORTS, 1);
+        ranges::reached(cx.st, Where::Address(city + cq::CITY_TELEPORTS), TELEPORTED, 4);
+    } else {
+        cx.st.write32(city + cq::CITY_TELEPORTS, 0);
+    }
+    Ok(())
 }
 
 fn command_target(cx: &mut Cx, base: &str, edge: Option<usize>) -> Result<i64, GenError> {

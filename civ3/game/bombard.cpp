@@ -20,7 +20,7 @@
 #include <cstdint>
 
 CIV3_RECOMPILED(map_river_defence_bonus);
-CIV3_RECOMPILED(player_count_aggression);
+CIV3_HAND_WRITTEN(player_count_aggression);
 CIV3_RECOMPILED(unit_bombard_animation);
 CIV3_HAND_WRITTEN(unit_fortification_bonus);
 CIV3_RECOMPILED(unit_can_pillage);
@@ -31,9 +31,8 @@ CIV3_RECOMPILED(city_destroy_building);
 CIV3_RECOMPILED(city_bombard_defence);
 CIV3_RECOMPILED(city_naval_bombard_defence);
 CIV3_RECOMPILED(city_bombard_building);
-CIV3_RECOMPILED(city_naval_bombard_building);
+CIV3_HAND_WRITTEN(city_naval_bombard_building);
 CIV3_RECOMPILED(fighter_air_bombard_targets);
-CIV3_RECOMPILED(city_has_special_bombard_defence);
 CIV3_RECOMPILED(main_screen_tile_on_screen);
 CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_RECOMPILED(main_screen_show_tile);
@@ -464,7 +463,7 @@ void special_bombard(rc::Cpu& c, Fighter f, Unit u, int32_t direction) {
 	const int32_t x = direct_at<map::wrap_x>(c, depth, the_map(c), plus(u.x(), Field<int32_t>(c.mem, dx.addr)));
 	const int32_t y = direct_at<map::wrap_y>(c, depth, the_map(c), plus(u.y(), Field<int32_t>(c.mem, dy.addr)));
 	if (const City city = direct<map::city_at>(c, x, y)) {
-		if (!static_cast<uint8_t>(call_method(c, civ3_city_has_special_bombard_defence, city.addr))) {
+		if (!direct<cities::takes_special_bombard>(c, city)) {
 			animate(c, u, x, y, false);
 			return;
 		}

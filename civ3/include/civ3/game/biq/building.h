@@ -124,7 +124,11 @@ struct Building : View<Building, BuildingLayout> {
 		// Its tiles in water yield more shields, food or commerce: the city's
 		// tiles are summed again when it is added or removed.
 		water_yields = 7u << 23,
-		removed_in_11_18 = 1u << 26, // cleared in a scenario before 11.18
+		// A special bombard of the city's tile strikes the city only with it
+		// (fighter_special_bombard); cleared in a scenario before 11.18.
+		takes_special_bombard = 1u << 26,
+		stops_stealth_attack = 1u << 27, // the stealth attack's target is not chosen in its city
+		unit_telepad = 1u << 28,          // a unit type that lists it teleports from its city
 		from_wonder_bit_15 = 1u << 30, // a format before 3 had it in wonder_flags' bit 15
 		// The resources it needs are on the city's tiles: a format before 4
 		// had it in small_wonder_flags' bit 9.

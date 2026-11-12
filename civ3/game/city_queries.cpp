@@ -387,6 +387,77 @@ int32_t building_defence_bonus(rc::Cpu& c, City city) {
 	return best;
 }
 
+// The improvements it has (or gets everywhere, with `include_auto`) that
+// are not obsolete for its owner, as the original walks them, the count read
+// again after each.
+template <class F> void each_working(rc::Cpu& c, City city, bool include_auto, F&& f) {
+	for (int32_t b = 0; b < building_count(c); ++b)
+		if (direct<has_improvement>(c, city, b, include_auto) && !obsolete(c, 0, city, b))
+			if (f(b, building(c, b))) return;
+}
+
+int32_t naval_power(rc::Cpu& c, City city) {
+	int32_t sum = 0;
+	each_working(c, city, true, [&](int32_t, const Building& b) {
+		sum = static_cast<int32_t>(u32(sum) + u32(b.naval_power()));
+		return false;
+	});
+	return sum;
+}
+
+bool working_with_flag(rc::Cpu& c, City city, uint32_t flag) {
+	bool found = false;
+	each_working(c, city, true, [&](int32_t, const Building& b) { return found = (b.flags() & flag) != 0; });
+	return found;
+}
+
+bool takes_special_bombard(rc::Cpu& c, City city) { return working_with_flag(c, city, Building::takes_special_bombard); }
+
+bool stops_stealth_attack(rc::Cpu& c, City city) { return working_with_flag(c, city, Building::stops_stealth_attack); }
+
+// The type's teleport action is in the special actions' word, as the
+// telepad check's (unit_can_carry_by_telepad).
+bool can_teleport(rc::Cpu& c, City city, Unit u) {
+	const UnitType t = unit_type(c, u.type());
+	bool found = false;
+	each_working(c, city, true, [&](int32_t k, const Building& b) {
+		if (!(b.flags() & Building::unit_telepad)) return false;
+		if (!(t.actions()[UnitType::special_actions] & 0x10008000u)) return false;
+		if (!direct<biq::int_list::contains>(c, t.building_telepads(), k)) return false;
+		return found = city.teleports() < 1;
+	});
+	return found;
+}
+
+void count_teleport(rc::Cpu&, City city, uint32_t) { city.teleports() += 1; }
+
+// The original walks the improvements a second time where the first finds
+// none and it was asked whether one was destroyed, which finds none again;
+// its flag of none destroyed is set only after a second walk that finds
+// one, which none does.
+int32_t naval_bombard_building(rc::Cpu& c, City city, gaddr<uint8_t> none_destroyed) {
+	if (none_destroyed.addr) rc::wr8(c.mem, none_destroyed.addr, 0);
+	int32_t best = 0, chosen = 0;
+	for (int32_t pass = 0;; ++pass) {
+		each_working(c, city, false, [&](int32_t k, const Building& b) {
+			if (b.naval_bombard_defence() > best) {
+				best = b.naval_bombard_defence();
+				chosen = k;
+			}
+			return false;
+		});
+		if (best != 0) {
+			if (pass == 0) {
+				direct<add_or_remove_improvement>(c, city, chosen, 0u, 0u);
+			} else {
+				rc::wr8(c.mem, none_destroyed.addr, 1);
+			}
+			return chosen;
+		}
+		if (!none_destroyed.addr || pass == 1) return -1;
+	}
+}
+
 } // namespace civ3::cities
 
 namespace civ3::map {
@@ -437,4 +508,10 @@ CIV3_ADAPTER(city_requires_improvement_to_grow, civ3::cities::requires_improveme
 CIV3_ADAPTER(city_can_build_unit, civ3::cities::can_build_unit);
 CIV3_ADAPTER(city_can_build_improvement, civ3::cities::can_build_improvement);
 CIV3_ADAPTER(city_building_defence_bonus, civ3::cities::building_defence_bonus);
+CIV3_ADAPTER(city_naval_power, civ3::cities::naval_power);
+CIV3_ADAPTER(city_takes_special_bombard, civ3::cities::takes_special_bombard);
+CIV3_ADAPTER(city_stops_stealth_attack, civ3::cities::stops_stealth_attack);
+CIV3_ADAPTER(city_can_teleport, civ3::cities::can_teleport);
+CIV3_ADAPTER(city_count_teleport, civ3::cities::count_teleport);
+CIV3_ADAPTER(city_naval_bombard_building, civ3::cities::naval_bombard_building);
 CIV3_ADAPTER(building_defence_bonus_at, civ3::map::building_defence_bonus_at);

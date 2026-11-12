@@ -44,7 +44,6 @@ CIV3_RECOMPILED(city_count_improvements_with_flag);
 CIV3_RECOMPILED(player_unit_cost);
 CIV3_RECOMPILED(player_spawn_unit);
 CIV3_RECOMPILED(player_spawn_at_capital);
-CIV3_RECOMPILED(player_unit_type_lost);
 CIV3_RECOMPILED(race_player);
 CIV3_RECOMPILED(replay_add);
 CIV3_RECOMPILED(deferred_delete);
@@ -634,7 +633,7 @@ void despawn(rc::Cpu& c, Unit u, int32_t killer, bool count_loss, bool lose_airc
 	}();
 	if (is_military) of_player<int32_t>(c, globals::players_military_unit_count, owner) -= 1;
 	const Player p = player_of(c, owner);
-	method_at(c, depth, civ3_player_unit_type_lost, p.addr, {u32(type), 1});
+	direct_at<players::unit_type_lost>(c, depth, p, type, 1);
 	Field<int16_t> count = p.unit_type_counts()[u32(type)];
 	if (count) {
 		count -= 1;

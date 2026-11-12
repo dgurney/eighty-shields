@@ -514,6 +514,13 @@ namespace players {
 // Whether it knows a tech: -1, no tech, it does, and the tech count, none,
 // it does not.
 bool has_tech(rc::Cpu& c, Player p, int32_t tech);
+// Its aggression against another player, n more in the other's relations
+// toward it (aggression and aggression_now), but for the barbarians and
+// itself.
+void count_aggression(rc::Cpu& c, Player p, int32_t other, int32_t n);
+// n units of a type lost: its units by strategy of the type's strategies,
+// less n and not below 0.
+void unit_type_lost(rc::Cpu& c, Player p, int32_t type, int32_t n);
 // Whether it knows a tech whose flags include all of `flags`.
 bool knows_tech_with_flags(rc::Cpu& c, Player p, uint32_t flags);
 // How many of its cities, or `city` alone unless it is none, have a wonder
@@ -852,6 +859,8 @@ bool item_lasts(rc::Cpu& c, int32_t kind, int32_t sub_kind, int32_t unread);
 } // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::players::has_tech, player_has_tech);
+CIV3_NATIVE(thiscall, civ3::players::count_aggression, player_count_aggression);
+CIV3_NATIVE(thiscall, civ3::players::unit_type_lost, player_unit_type_lost);
 CIV3_NATIVE(thiscall, civ3::players::create_city, player_create_city);
 CIV3_NATIVE(thiscall, civ3::players::next_city_name, player_next_city_name);
 CIV3_NATIVE(thiscall, civ3::players::capture_city, player_capture_city);

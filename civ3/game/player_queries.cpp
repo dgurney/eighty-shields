@@ -4,6 +4,7 @@
 
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/tech.h"
+#include "civ3/game/biq/unit_type.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/override.h"
@@ -139,9 +140,33 @@ bool sees_tile(Cpu& c, Player p, int32_t x, int32_t y) {
 	return (seen & bit(p)) != 0;
 }
 
+// Neither the barbarians count it nor are counted, nor a player itself.
+// The original reads the other's relations from the first player's.
+void count_aggression(rc::Cpu& c, Player p, int32_t other, int32_t n) {
+	if (p.id() == 0) return;
+	const Player o = player(c, static_cast<uint32_t>(other));
+	if (o.id() == 0 || other == p.id()) return;
+	o.relations()[static_cast<uint32_t>(p.id().get())][Player::aggression] += n;
+	o.relations()[static_cast<uint32_t>(p.id().get())][Player::aggression_now] += n;
+}
+
+// Its count of each of the first twenty strategies that the type has, less
+// n and not below 0.
+void unit_type_lost(rc::Cpu& c, Player p, int32_t type, int32_t n) {
+	constexpr uint32_t strategies = 20;
+	for (uint32_t k = 0; k < strategies; ++k) {
+		const auto t = Ptr<biq::UnitType>(c.mem, globals::scenario_unit_types)[static_cast<uint32_t>(type)];
+		if (!(t.ai_strategies() & 1u << k)) continue;
+		const auto v = static_cast<int32_t>(static_cast<uint32_t>(p.units_by_strategy()[k].get()) - static_cast<uint32_t>(n));
+		p.units_by_strategy()[k] = static_cast<int16_t>(v < 0 ? 0 : v);
+	}
+}
+
 } // namespace civ3::players
 
 CIV3_ADAPTER(player_has_tech, civ3::players::has_tech);
+CIV3_ADAPTER(player_count_aggression, civ3::players::count_aggression);
+CIV3_ADAPTER(player_unit_type_lost, civ3::players::unit_type_lost);
 CIV3_ADAPTER(player_knows_tech_with_flags, civ3::players::knows_tech_with_flags);
 CIV3_ADAPTER(player_count_wonders_with_flag, civ3::players::count_wonders_with_flag);
 CIV3_ADAPTER(player_count_wonders_with_small_flag, civ3::players::count_wonders_with_small_flag);

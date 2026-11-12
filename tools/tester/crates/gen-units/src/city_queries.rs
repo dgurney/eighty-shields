@@ -37,7 +37,7 @@
 //! The kinds but the first of each pair need it first among the arguments (ecx, or x).
 
 use crate::unit_queries::{self, Query, UnitRules};
-use crate::{le_words, pick, place, place_sparse, put32, read32, slots};
+use crate::{get_u32, le_words, pick, place, place_sparse, put32, read32, slots};
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{GenError, M32};
 use civ3_gen::random::Random;
@@ -61,6 +61,8 @@ pub const CITY_BUILD_NEVER: i64 = 0x38;
 pub const CITY_BUILD_OFTEN: i64 = 0x3C;
 pub const CITY_SHIELDS: i64 = 0x44;
 pub const CITY_RESOURCES: i64 = 0x9C;
+// Its teleports this turn, which the upkeep clears (0x004be999).
+pub const CITY_TELEPORTS: i64 = 0x36C;
 pub const CITY_CITIZENS: i64 = 0x138;
 pub const CITY_YIELDS: i64 = 0x244;
 pub const CITY_IMPROVEMENTS: i64 = 0x274 + 0x1C;
@@ -116,6 +118,16 @@ pub const BUILDING_UNIT_FREQUENCY: i64 = 0x10C;
 // The bits of those that the queries and what they call test.
 pub const FLAGS: [i64; 12] = [0, 5, 6, 11, 12, 13, 14, 15, 19, 20, 21, 31];
 pub const CHARACTERISTICS: [i64; 4] = [0, 2, 3, 6];
+// The flags that only these functions test (biq/building.h's Flag): a special bombard's target, the stealth
+// attack's barrier and a unit telepad, which the other tests' records leave clear.
+const BARRIER_TESTS: [&str; 3] = ["city_takes_special_bombard", "city_stops_stealth_attack", "city_can_teleport"];
+const BARRIER_FLAGS: [i64; 3] = [26, 27, 28];
+
+/// The flags of BARRIER_FLAGS that a building of `function`'s states has: none outside BARRIER_TESTS, which
+/// draws nothing.
+pub fn barrier_bits(rng: &mut Random, function: &str) -> i64 {
+    if BARRIER_TESTS.contains(&function) { unit_queries::few(rng, &BARRIER_FLAGS, 0.3) } else { 0 }
+}
 pub const SMALL_WONDER_FLAGS: [i64; 3] = [1, 2, 5];
 pub const WONDER_FLAGS: [i64; 3] = [7, 10, 12];
 // A PRTO record (biq/unit_type.h): its upgrade, resources, abilities and class.
@@ -466,7 +478,12 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>, units: bool) -> Result<i64, 
     if !units {
         cx.st.write32(cx.places["scenario_building_count"], n);
         let plain = cx.rng.random() < 0.3;
-        let data = buildings(cx.rng, n, techs, goods, plain, ntypes);
+        let mut data = buildings(cx.rng, n, techs, goods, plain, ntypes);
+        for i in 0..n {
+            let bits = barrier_bits(cx.rng, &cx.ctx.function);
+            let flags = get_u32(&data, BUILDING_SIZE * i + BUILDING_FLAGS) | bits;
+            put32(&mut data, BUILDING_SIZE * i + BUILDING_FLAGS, flags);
+        }
         buildings_at = place_sparse(cx, &data)?;
         cx.st.write32(cx.places["scenario_buildings"], buildings_at);
         cx.st.write32(cx.places["scenario_tech_count"], techs);

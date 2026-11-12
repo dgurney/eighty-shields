@@ -456,6 +456,18 @@ bool can_build_improvement(rc::Cpu& c, City city, int32_t building, uint32_t str
 // obsolete, twice that of one with a bombard_defence where the owner has a
 // wonder that doubles them, and of those only in a town.
 int32_t building_defence_bonus(rc::Cpu& c, City city);
+// Of the improvements it has that are not obsolete for its owner: the sum
+// of their naval power (a zone of control's against ships); whether one
+// lets a special bombard strike it (Building::takes_special_bombard), one
+// stops a stealth attack's choice of target in it; and the one of the most
+// naval bombard defence that a ship's bombard destroys (-1 for none),
+// `none_destroyed` cleared. (A unit's teleport from it: unit.h.)
+int32_t naval_power(rc::Cpu& c, City city);
+bool takes_special_bombard(rc::Cpu& c, City city);
+bool stops_stealth_attack(rc::Cpu& c, City city);
+int32_t naval_bombard_building(rc::Cpu& c, City city, gaddr<uint8_t> none_destroyed);
+// A teleport from it this turn; the argument is not read.
+void count_teleport(rc::Cpu& c, City city, uint32_t unused);
 
 // Its yields, corruption and happiness (civ3/game/city_yields.cpp).
 // A tile's food, shields or commerce (kinds 0 to 2, else 0) for the city's
@@ -618,6 +630,11 @@ CIV3_NATIVE(thiscall, civ3::cities::requires_improvement_to_grow, city_requires_
 CIV3_NATIVE(thiscall, civ3::cities::can_build_unit, city_can_build_unit);
 CIV3_NATIVE(thiscall, civ3::cities::can_build_improvement, city_can_build_improvement);
 CIV3_NATIVE(thiscall, civ3::cities::building_defence_bonus, city_building_defence_bonus);
+CIV3_NATIVE(thiscall, civ3::cities::naval_power, city_naval_power);
+CIV3_NATIVE(thiscall, civ3::cities::takes_special_bombard, city_takes_special_bombard);
+CIV3_NATIVE(thiscall, civ3::cities::stops_stealth_attack, city_stops_stealth_attack);
+CIV3_NATIVE(thiscall, civ3::cities::naval_bombard_building, city_naval_bombard_building);
+CIV3_NATIVE(thiscall, civ3::cities::count_teleport, city_count_teleport);
 CIV3_NATIVE(thiscall, civ3::cities::tile_yield_at, city_tile_yield_at);
 CIV3_NATIVE(thiscall, civ3::cities::recompute_yields_and_happiness, city_recompute_yields_and_happiness);
 CIV3_NATIVE(thiscall, civ3::cities::recompute_production, city_recompute_production);

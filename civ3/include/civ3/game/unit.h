@@ -421,6 +421,10 @@ bool is_visible_to(rc::Cpu& c, Unit u, int32_t player, uint32_t unused);
 // nationality that is not the player's, unless the player is -1 or the
 // barbarians themselves.
 int32_t owner_seen_by(rc::Cpu& c, Unit u, int32_t player);
+// What the army it is, or is in, adds to its attack or with `defending` its
+// defence in a battle: a sixth of its units' sum, rounded down; 0 for one
+// that is no army's, off the map or of an army without units there.
+int32_t army_bonus(rc::Cpu& c, Unit u, bool defending);
 // The defence bonus of a fortified land unit (the rules'
 // fortification_defence_bonus): of the outermost army it is in, or its own,
 // fortified (Unit::fortified) with moves left on land; else 0.
@@ -702,6 +706,10 @@ namespace cities {
 // is_not_pop_capped_or_starving), and its field at 0x250 is not below 0
 // [guess: its food].
 bool not_capped_or_starving(rc::Cpu& c, City city);
+// Whether a unit can teleport from it: by an improvement it has, not
+// obsolete for its owner, that the unit's type lists as a telepad
+// (Building::unit_telepad), once a turn (City::teleports).
+bool can_teleport(rc::Cpu& c, City city, Unit u);
 
 } // namespace cities
 
@@ -746,6 +754,7 @@ CIV3_NATIVE(thiscall, civ3::units::attack_strength, unit_attack_strength);
 CIV3_NATIVE(thiscall, civ3::units::defence_strength, unit_defence_strength);
 CIV3_NATIVE(thiscall, civ3::units::owner_seen_by, unit_owner_seen_by);
 CIV3_NATIVE(thiscall, civ3::units::can_see_tile, unit_can_see_tile);
+CIV3_NATIVE(thiscall, civ3::units::army_bonus, unit_army_bonus);
 CIV3_NATIVE(thiscall, civ3::units::fortification_bonus, unit_fortification_bonus);
 CIV3_NATIVE(thiscall, civ3::units::moves_left, unit_moves_left);
 CIV3_NATIVE(thiscall, civ3::units::is_leader, unit_is_leader);
@@ -845,6 +854,7 @@ CIV3_NATIVE(thiscall, civ3::units::start_turn, unit_start_turn);
 CIV3_NATIVE(thiscall, civ3::units::despawn, unit_despawn);
 CIV3_NATIVE(thiscall, civ3::units::found_city, unit_found_city);
 CIV3_NATIVE(stdcall, civ3::cities::not_capped_or_starving, city_not_capped_or_starving);
+CIV3_NATIVE(thiscall, civ3::cities::can_teleport, city_can_teleport);
 
 namespace civ3::units {
 

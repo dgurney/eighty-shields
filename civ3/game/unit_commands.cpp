@@ -30,7 +30,6 @@ CIV3_HAND_WRITTEN(unit_carried_count);
 CIV3_RECOMPILED(city_count_improvements_with_flag);
 CIV3_RECOMPILED(city_get_order);
 CIV3_RECOMPILED(city_upgrade_type);
-CIV3_RECOMPILED(city_can_teleport);
 CIV3_RECOMPILED(player_unit_cost);
 CIV3_RECOMPILED(player_improvement_cost);
 CIV3_RECOMPILED(player_in_science_age);
@@ -651,7 +650,7 @@ bool find_telepad(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool ask, gaddr<uint
 		method_at(c, depth, civ3_popup_set_text_key, globals::telepad_popup,
 		          {globals::script_path, globals::str_select_telepad, M32, 0, 0x40});
 	if (const City city = city_at(c, depth, x, y);
-	    city && static_cast<uint8_t>(method_at(c, depth, civ3_city_can_teleport, city.addr, {u.addr})))
+	    city && direct_at<cities::can_teleport>(c, depth, city, u))
 		return true;
 	if (!direct_at<map::in_bounds>(c, depth, map, x, y)) return false;
 	const Stack s{c, next};
@@ -717,7 +716,7 @@ bool find_teleport_target(rc::Cpu& c, Unit u, gaddr<int32_t> out_x, gaddr<int32_
 	for (int32_t id = 0; id <= cities.last(); ++id) {
 		const City city = find_city(cities, id);
 		if (!city || int32_t{city.owner()} != u.owner() ||
-		    !static_cast<uint8_t>(call_method(c, civ3_city_can_teleport, city.addr, {u.addr})))
+		    !direct<cities::can_teleport>(c, city, u))
 			continue;
 		const int32_t cx = city.x(), cy = city.y();
 		const auto score = static_cast<int32_t>(call_virtual(c, u.addr, Unit::unknown_2c, {u32(cx), u32(cy), city.addr}));

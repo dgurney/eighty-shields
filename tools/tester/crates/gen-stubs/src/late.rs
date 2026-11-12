@@ -21,7 +21,7 @@ pub const STRIKE_STUBS: &[(i64, &str, i64, bool, &[i64])] = &[
     (0x004a2b40, "fighter_missile_bombard", 2, true, &[]),
     (0x004a3320, "fighter_special_bombard", 2, true, &[]),
     (0x004a3a70, "fighter_bombard_tile", 4, true, &[]),
-    (0x004c0dc0, "city_has_special_bombard_defence", 0, true, &[]),
+    (0x004c0dc0, "city_takes_special_bombard", 0, true, &[]),
     (0x0052c850, "path_finder_tile_defended", 4, false, &[2, 3]),
     (0x005b3bb0, "unit_prepare_nuke", 2, true, &[]),
     (0x005b4070, "unit_nuke_blast", 3, true, &[]),

@@ -723,6 +723,7 @@ pub fn wonders(cx: &mut Cx) -> Result<i64, GenError> {
     let chosen = if cx.rng.random() < 0.85 { cx.rng.randrange(1, 4) } else { 0 };
     let great = cx.rng.sample_indices(n as usize, chosen as usize);
     let mut data = Sparse::new((pq::BUILDING_SIZE * n) as usize);
+    let function = cx.ctx.function.clone();
     for i in 0..n {
         let at = pq::BUILDING_SIZE * i;
         let rng = &mut *cx.rng;
@@ -756,7 +757,7 @@ pub fn wonders(cx: &mut Cx) -> Result<i64, GenError> {
         // and then, as the reader moves it).
         data.put((at + cq::BUILDING_REQUIRED_RESOURCES) as usize, &[0xFF; 8]);
         let flags = if rng.random() < 0.9 { few(rng, &cq::FLAGS[..cq::FLAGS.len() - 1], 0.15) } else { 1 << 31 };
-        put32(&mut data, at + cq::BUILDING_FLAGS, flags);
+        put32(&mut data, at + cq::BUILDING_FLAGS, flags | cq::barrier_bits(rng, &function));
     }
     cx.st.write32(cx.places["scenario_building_count"], n);
     let at = place_sparse(cx, &data)?;

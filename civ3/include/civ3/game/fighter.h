@@ -56,6 +56,19 @@ namespace fighter {
 // hit points. The battle itself is not read.
 bool prefer_defender(rc::Cpu& c, Fighter f, Unit u, int32_t strength, Unit best, int32_t best_strength,
                      bool positive);
+// Whether a unit of an attacking strength takes the place of the best
+// attacker so far (none, or one of best_strength), as an army's choice of
+// its next fighter walks its units: the stronger, and of equal strengths,
+// above 0 (`positive`) or not negative, the one that defends, bombards and
+// has fewer hit points less.
+bool prefer_attacker(rc::Cpu& c, Fighter f, Unit u, int32_t strength, Unit best, int32_t best_strength, bool positive);
+// Whether a unit of a defending strength takes the place of the weakest
+// defender so far, as a stealth attack's choice of a target walks a tile's
+// units: a king only after the others, then the weaker, and of equal
+// strengths, as prefer_defender's, the one that carries more, attacks,
+// bombards and has more hit points.
+bool prefer_weaker_defender(rc::Cpu& c, Fighter f, Unit u, int32_t strength, Unit best, int32_t best_strength,
+                            bool positive);
 // The defender's chance of winning a round against the attacker, out of
 // 1024 and from 1 to 1023: their strengths
 // (the attacker's bombard strength when it bombards), each with its army's
@@ -166,6 +179,8 @@ void defensive_bombard_damage(rc::Cpu& c, Fighter f, Unit bombarder, Unit attack
 } // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::fighter::prefer_defender, fighter_prefer_defender);
+CIV3_NATIVE(thiscall, civ3::fighter::prefer_attacker, fighter_prefer_attacker);
+CIV3_NATIVE(thiscall, civ3::fighter::prefer_weaker_defender, fighter_prefer_weaker_defender);
 CIV3_NATIVE(thiscall, civ3::fighter::odds, fighter_odds);
 CIV3_NATIVE(thiscall, civ3::fighter::can_defend, fighter_can_defend);
 CIV3_NATIVE(thiscall, civ3::fighter::defensive_bombarder, fighter_defensive_bombarder);

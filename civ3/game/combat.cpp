@@ -23,11 +23,9 @@ CIV3_HAND_WRITTEN(unit_carried_count);
 CIV3_RECOMPILED(map_river_defence_bonus);
 CIV3_HAND_WRITTEN(unit_fortification_bonus);
 CIV3_HAND_WRITTEN(unit_moves_left);
-CIV3_RECOMPILED(unit_army_bonus);
 CIV3_RECOMPILED(mp_despawn);
 CIV3_RECOMPILED(player_is_enemy_unit);
 CIV3_RECOMPILED(game_preferences_for);
-CIV3_RECOMPILED(fighter_prefer_weaker_defender);
 CIV3_RECOMPILED(unit_leave_group);
 CIV3_RECOMPILED(animator_start_battle);
 CIV3_RECOMPILED(animator_run);
@@ -240,6 +238,39 @@ bool prefer_defender(rc::Cpu& c, Fighter, Unit u, int32_t strength, Unit best, i
 	return direct<units::max_hit_points>(c, u) < direct<units::max_hit_points>(c, best);
 }
 
+// The original asks the strengths of a tie again before it tests them.
+bool prefer_attacker(rc::Cpu& c, Fighter, Unit u, int32_t strength, Unit best, int32_t best_strength, bool positive) {
+	if (strength > best_strength) return true;
+	if (!(positive ? best_strength > 0 : best_strength >= 0) || strength != best_strength) return false;
+	if (!best) return true;
+	if (direct<units::defence_strength>(c, u) < direct<units::defence_strength>(c, best)) return true;
+	if (direct<units::defence_strength>(c, u) != direct<units::defence_strength>(c, best)) return false;
+	const int32_t u_bombard = bombard_strength(c, u), best_bombard = bombard_strength(c, best);
+	if (u_bombard != best_bombard) return u_bombard < best_bombard;
+	return direct<units::max_hit_points>(c, u) < direct<units::max_hit_points>(c, best);
+}
+
+// The original asks whether the unit is a king again before its second
+// test, and the attacks of a tie again.
+bool prefer_weaker_defender(rc::Cpu& c, Fighter, Unit u, int32_t strength, Unit best, int32_t best_strength,
+                            bool positive) {
+	if (best && strength > 0) {
+		if (has(c, u, king) && !has(c, best, king)) return true;
+		if (!has(c, u, king) && has(c, best, king)) return false;
+	}
+	if (strength < best_strength) return true;
+	if (strength == best_strength && strength == 0 && has(c, u, king)) return true;
+	if (!(positive ? best_strength > 0 : best_strength >= 0) || strength != best_strength) return false;
+	if (!best) return true;
+	const int32_t u_carried = carried(c, u), best_carried = carried(c, best);
+	if (u_carried != best_carried) return u_carried > best_carried;
+	if (direct<units::attack_strength>(c, u) > direct<units::attack_strength>(c, best)) return true;
+	if (direct<units::attack_strength>(c, u) != direct<units::attack_strength>(c, best)) return false;
+	const int32_t u_bombard = bombard_strength(c, u), best_bombard = bombard_strength(c, best);
+	if (u_bombard != best_bombard) return u_bombard > best_bombard;
+	return direct<units::max_hit_points>(c, u) > direct<units::max_hit_points>(c, best);
+}
+
 int32_t odds(rc::Cpu& c, Fighter, Unit attacker, Unit defender, bool bombarding, bool ignore_bonuses) {
 	const int32_t attack = bombarding ? bombard_strength(c, attacker) : direct<units::attack_strength>(c, attacker);
 	const int32_t defence = direct<units::defence_strength>(c, defender);
@@ -275,8 +306,8 @@ int32_t odds(rc::Cpu& c, Fighter, Unit attacker, Unit defender, bool bombarding,
 			attack_bonus = plus(attack_bonus, 25);
 	}
 
-	const int32_t attacker_total = plus(attack, static_cast<int32_t>(call_method(c, civ3_unit_army_bonus, attacker.addr, {0})));
-	const int32_t defender_total = plus(static_cast<int32_t>(call_method(c, civ3_unit_army_bonus, defender.addr, {1})), defence);
+	const int32_t attacker_total = plus(attack, direct<units::army_bonus>(c, attacker, false));
+	const int32_t defender_total = plus(direct<units::army_bonus>(c, defender, true), defence);
 	const int32_t defender_part = times(defender_total, plus(defence_bonus, 100));
 	const int32_t total = plus(times(plus(attack_bonus, 100), attacker_total), defender_part);
 	const int32_t scaled = static_cast<int32_t>(static_cast<uint32_t>(defender_part) << 10);
@@ -420,10 +451,7 @@ Unit bombard_defender(rc::Cpu& c, Fighter f, Unit attacker, int32_t x, int32_t y
 Unit choose_weakest_defender(rc::Cpu& c, Fighter f, int32_t x, int32_t y) {
 	return walk_defenders(c, f, x, y, weakest_start, true,
 	                      [&](uint32_t depth, Unit u, int32_t strength, Unit best, int32_t best_strength) {
-		                      return static_cast<uint8_t>(method_at(
-				                      c, depth, civ3_fighter_prefer_weaker_defender, f.addr,
-				                      {u.addr, static_cast<uint32_t>(strength), best.addr,
-				                       static_cast<uint32_t>(best_strength), 1})) != 0;
+		                      return direct_at<prefer_weaker_defender>(c, depth, f, u, strength, best, best_strength, true);
 	                      });
 }
 
@@ -463,6 +491,8 @@ void begin_against(rc::Cpu& c, Fighter f, Unit attacker, Unit defender, int32_t 
 } // namespace civ3::fighter
 
 CIV3_ADAPTER(fighter_prefer_defender, civ3::fighter::prefer_defender);
+CIV3_ADAPTER(fighter_prefer_attacker, civ3::fighter::prefer_attacker);
+CIV3_ADAPTER(fighter_prefer_weaker_defender, civ3::fighter::prefer_weaker_defender);
 CIV3_ADAPTER(fighter_odds, civ3::fighter::odds);
 CIV3_ADAPTER(fighter_can_defend, civ3::fighter::can_defend);
 CIV3_ADAPTER(fighter_defensive_bombarder, civ3::fighter::defensive_bombarder);

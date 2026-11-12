@@ -4,6 +4,7 @@
 // (the walks' next slots, neighbor_offset's offsets), it stays where the
 // original has it, and the calls are below it.
 
+#include "civ3/crt/runtime.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/experience.h"
@@ -358,6 +359,43 @@ int32_t upgrade_type(rc::Cpu& c, Unit u) {
 	return static_cast<int32_t>(call_method(c, civ3_city_upgrade_type, city.addr, {static_cast<uint32_t>(u.type().get())}));
 }
 
+// The army: the unit, or the army it is in. Its units are those on the
+// unit's tile whose container it is, and the sum of their strengths is a
+// float of the original's, rounded to a float at each step. The walk's next
+// slot is a local 0xc below the entry esp.
+int32_t army_bonus(rc::Cpu& c, Unit u, bool defending) {
+	constexpr uint32_t depth = 0xc;
+	Unit a = u;
+	if (!unit_has(c, depth, u, army)) {
+		const Unit container = unit(c, u.container());
+		if (!container || !unit_has(c, depth, container, army)) return 0;
+		a = unit(c, u.container());
+	}
+	if (!a) return 0;
+	const Map map = the_map(c);
+	const int32_t x = u.x(), y = u.y();
+	if (!direct_at<map::in_bounds>(c, depth, map, x, y)) return 0;
+	const Stack s{c, c.esp - depth};
+	const Tile t = direct_at<map::tile>(c, depth, map, tile_index(map, x, y));
+	float sum = 0;
+	int32_t count = 0;
+	for (int32_t slot = s.first(t, depth); slot != -1; slot = s.after()) {
+		const Unit v = unit(c, slot);
+		if (!v || v.container() != a.id()) continue;
+		++count;
+		const int32_t strength =
+			defending ? direct_at<defence_strength>(c, depth, v) : direct_at<attack_strength>(c, depth, v);
+		rc::fpush(c, static_cast<double>(strength));
+		rc::farith(c, 0, static_cast<double>(sum), '+', false);
+		sum = static_cast<float>(FST(0));
+		rc::fpop(c);
+	}
+	if (count == 0) return 0;
+	rc::fpush(c, static_cast<double>(sum));
+	rc::farith(c, 0, rc::ldf32(c.mem, globals::float_one_sixth), '*', false);
+	return static_cast<int32_t>(direct_at<crt::_ftol>(c, depth));
+}
+
 } // namespace civ3::units
 
 namespace civ3::biq::unit_type {
@@ -393,6 +431,7 @@ CIV3_ADAPTER(unit_attack_strength, civ3::units::attack_strength);
 CIV3_ADAPTER(unit_defence_strength, civ3::units::defence_strength);
 CIV3_ADAPTER(unit_can_see_tile, civ3::units::can_see_tile);
 CIV3_ADAPTER(unit_is_visible_to, civ3::units::is_visible_to);
+CIV3_ADAPTER(unit_army_bonus, civ3::units::army_bonus);
 CIV3_ADAPTER(unit_fortification_bonus, civ3::units::fortification_bonus);
 CIV3_ADAPTER(unit_moves_left, civ3::units::moves_left);
 CIV3_ADAPTER(unit_is_leader, civ3::units::is_leader);

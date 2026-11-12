@@ -17,8 +17,7 @@
 
 #include <cstdint>
 
-CIV3_RECOMPILED(player_count_aggression);
-CIV3_RECOMPILED(fighter_prefer_attacker);
+CIV3_HAND_WRITTEN(player_count_aggression);
 CIV3_RECOMPILED(tile_first_unit_at);
 CIV3_HAND_WRITTEN(unit_carried_count);
 CIV3_HAND_WRITTEN(unit_fortification_bonus);
@@ -97,11 +96,8 @@ int32_t strength(Cpu& c, uint32_t depth, const Unit& u, bool attacking) {
 // Whether a unit takes the place of the best so far, by the choice of a
 // defender's rules (fighter_prefer_defender) or the attacker's.
 bool prefers(Cpu& c, uint32_t depth, bool attacking, const Unit& u, int32_t s, const Unit& best, int32_t best_s) {
-	const uint32_t fighter = civ3::globals::fighter;
 	if (attacking)
-		return static_cast<uint8_t>(civ3::method_at(c, depth, civ3_fighter_prefer_attacker, fighter,
-		                                            {u.addr, static_cast<uint32_t>(s), best.addr,
-		                                             static_cast<uint32_t>(best_s), 1})) != 0;
+		return civ3::direct_at<civ3::fighter::prefer_attacker>(c, depth, civ3::the_fighter(c), u, s, best, best_s, true);
 	return civ3::direct_at<civ3::fighter::prefer_defender>(c, depth, civ3::the_fighter(c), u, s, best, best_s, true);
 }
 

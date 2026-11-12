@@ -40,7 +40,7 @@ CIV3_RECOMPILED(game_city_site_ok);
 CIV3_RECOMPILED(player_spawn_unit);
 CIV3_RECOMPILED(player_hut_unit_type);
 CIV3_RECOMPILED(player_tech_depth);
-CIV3_RECOMPILED(player_count_aggression);
+CIV3_HAND_WRITTEN(player_count_aggression);
 CIV3_RECOMPILED(player_civ_noun);
 CIV3_RECOMPILED(player_civ_adjective);
 CIV3_RECOMPILED(city_add_population);
