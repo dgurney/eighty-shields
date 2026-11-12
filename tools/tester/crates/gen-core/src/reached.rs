@@ -137,6 +137,8 @@ const ARGS: &[(&str, &str, Test, &str)] = &[
     ("ui_styles_init", "g:control_metrics+0xc", |v| v == 0, "title_load_art returns before it sets the controls' metrics where the popups' background does not read (0x0054b208; civ3/ui/front_end.cpp), and the start runs it (startup_load_art, 0x005508a4) before fonts_init's ui_styles_init (0x005508a9)"),
     ("main_menu_pick", "g:title_button_sprites+0x1c", |v| v == 0, TITLE_WHY),
     ("main_menu_draw", "g:title_button_sprites+0x1c", |v| v == 0, TITLE_WHY),
+    ("main_menu_choose", "g:title_button_sprites+0x1c", |v| v == 0, TITLE_WHY),
+    ("tutorial_set_on", "s0", |v| (v & 0xff) == 1, "the preferences' tutorial check box passes its state, 1 where it is checked (0x005883b8; civ3/game/audio_policy.cpp); the main menu passes 0 (0x0054fb09), as the load does (civ3/game/save_body.cpp)"),
     ("main_menu_draw", "g:title_background_sprite+0x18", |v| v == 0, TITLE_WHY),
     ("main_menu_draw", "g:title_background_sprite+0x1c", |v| v == 0, TITLE_WHY),
     ("scenario_pane_top_destroy", "g:scenario_statics_destroyed", |v| (v & 0xff) == 0x80, EXIT_AGAIN_WHY),
