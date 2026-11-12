@@ -14,6 +14,7 @@
 //! - turn-city-improvement, turn-city-unit: a turn-city whose order is of that kind;
 //! - turn-citizen: a citizen of such a world's city; turn-citizens: its citizens' list, or a new city's; turn-culture: its owner's culture, of its player
 //!   and mobilized or not, and turn-own-city the city;
+//! - cult-records: the scenario's CULT records, the default rules', or none;
 //! - turn-order: the address of an order of such a world's city, its own or a copy;
 //! - turn-faces: the address of a count of a city's faces, 0 as recompute_happiness clears it;
 //! - turn-player: such a world's city's owner;
@@ -1978,6 +1979,27 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             let q = cx.ctx.get::<CityQuery>().expect("a turn-own-city argument needs a turn-city's world before it");
             int(q.cities[q.own as usize])
         }
+        "cult-records" => {
+            // The scenario's CULT records, the default rules' as their reader leaves them, or none (a count of 0,
+            // where the opinion takes the scenario's lowest), with their count and the lowest's ratio and index.
+            let none = edge == Some(1) || edge.is_none() && cx.rng.random() < 0.1;
+            let records: Vec<Vec<u8>> = if none {
+                Vec::new()
+            } else {
+                civ3_gen_checks::real_biq::first_file_records("CULT").iter().map(|b| civ3_gen_checks::real_biq::memory("CULT", b)).collect()
+            };
+            let bytes: Vec<u8> = records.iter().flatten().copied().collect();
+            let a = if bytes.is_empty() { 0 } else { place(cx, &bytes)? };
+            cx.st.write32(cx.places["scenario_culture_count"], records.len() as i64);
+            let ratio = |r: &Vec<u8>| i32::from_le_bytes([r[0x48], r[0x49], r[0x4A], r[0x4B]]) as i64;
+            let lowest = (0..records.len()).min_by_key(|k| ratio(&records[*k])).map_or(-1, |k| k as i64);
+            if let Some(&s) = cx.places.get("scenario") {
+                let low = if lowest >= 0 { ratio(&records[lowest as usize]) } else { 0 };
+                cx.st.write32(s + 0x860, low);
+                cx.st.write32(s + 0x864, lowest);
+            }
+            int(a)
+        }
         "turn-citizens" => {
             // A city's citizens' list as a citizen is added to it: a new city's, without slots (its
             // constructor's, which its set-up adds the first to), or the city's, some of whose slots are freed
@@ -2313,6 +2335,7 @@ pub fn module() -> Module {
             KindDecl::new("turn-citizens", 3).guests(TURN_GUESTS).wide(),
             turn("turn-culture"),
             plain("turn-own-city", 1),
+            plain("cult-records", 2),
             plain("turn-kind", KIND_EDGES),
             plain("turn-x", 2),
             plain("turn-y", 2),

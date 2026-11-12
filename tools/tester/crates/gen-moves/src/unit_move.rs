@@ -353,6 +353,11 @@ const SCORE_GAMES: i64 = 0x26000;
 const ELIMINATION_GAMES: i64 = 0x400;
 const SCENARIO_DEFAULT_CITIZEN: i64 = 0x85C;
 const GOVERNMENT_RESETTLES: i64 = 0x28;
+// A GOVT record's relations toward each government (biq/government.h) and assimilation.
+const GOVERNMENT_RELATIONS: i64 = 0x19C;
+const GOVERNMENT_ASSIMILATION: i64 = 0x1A4;
+// The scenario's lowest CULT ratio and its record's index (scenario.h).
+const SCENARIO_LOWEST_CULTURE_RATIO: i64 = 0x860;
 pub const CONTINENTS: i64 = 8;
 const CONTINENT_TILES: i64 = 0x24;
 const TYPE_SPECIAL_ACTIONS: i64 = 0xAC;
@@ -2825,12 +2830,80 @@ fn capture_value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
         }
         _ => {
             // capture-citizen
+            if matches!(cx.ctx.function.as_str(), "citizen_update_resistance" | "citizen_assimilate") {
+                resistance_world(cx)?;
+            }
             let e = edge.unwrap_or_else(|| pick(cx.rng, &[1.0, 2.0]));
             let citizens = cx.ctx.get::<Capture>().unwrap().citizens.clone();
             let one = cx.rng.choice(&citizens);
             Ok([citizens[0], one][e])
         }
     }
+}
+
+/// What a citizen's resistance and assimilation read beyond a capture's world: the CULT records (the default
+/// rules', the lowest's ratio and index the scenario's), the players' culture, the governments' assimilation and their resistance modifiers toward each other (GOVT's relations,
+/// as many as the governments).
+fn resistance_world(cx: &mut Cx) -> R<()> {
+    // conquests.biq's CULT records, as a game of the default rules has them.
+    let records: Vec<Vec<u8>> = real_biq::first_file_records("CULT").iter().map(|body| real_biq::memory("CULT", body)).collect();
+    let bytes: Vec<u8> = records.iter().flatten().copied().collect();
+    let a = place(cx, &bytes)?;
+    uq::scenario_array(cx, "cultures", a, records.len() as i64);
+    let ratio = |r: &Vec<u8>| i32::from_le_bytes([r[0x48], r[0x49], r[0x4A], r[0x4B]]) as i64;
+    let lowest = (0..records.len()).min_by_key(|k| ratio(&records[*k])).map_or(-1, |k| k as i64);
+    if let Some(&s) = cx.places.get("scenario") {
+        let low = if lowest >= 0 { ratio(&records[lowest as usize]) } else { 0 };
+        cx.st.write32(s + SCENARIO_LOWEST_CULTURE_RATIO, low);
+        cx.st.write32(s + SCENARIO_LOWEST_CULTURE_RATIO + 4, lowest);
+    }
+    let players = cx.places["players"];
+    let culture_global = cx.places.get("players_culture").copied();
+    for k in 0..32 {
+        let total = cx.rng.choice(&[0, 0, 5, 40, 100, 1000, 30000]);
+        cx.st.write32(players + PLAYER_SIZE * k + PLAYER_CULTURE_TOTAL, total);
+        if let Some(g) = culture_global {
+            cx.st.write32(g + PLAYER_SIZE * k + 0x20, total);
+        }
+    }
+    // Every player's government one of the records, and the city in the list, whose citizens the game walks.
+    let government_global = cx.places.get(CAPTURE_GOVERNMENT.1).copied();
+    for k in 0..32 {
+        let g = cx.rng.randrange_to(GOVERNMENTS);
+        cx.st.write32(players + PLAYER_SIZE * k + CAPTURE_GOVERNMENT.0, g);
+        if let Some(at) = government_global {
+            cx.st.write32(at + PLAYER_SIZE * k, g);
+        }
+    }
+    // The players past the world's own, which a citizen's nation (race_player) can be: their counts of cities,
+    // where the world leaves them (none of the list's are theirs).
+    let count_global = cx.places.get(CAPTURE_CITY_COUNT.1).copied();
+    for k in PLAYERS..32 {
+        let count = cx.rng.choice(&[0, 0, 1, 3]);
+        if cx.st.read_written(players + PLAYER_SIZE * k + CAPTURE_CITY_COUNT.0, 4).is_none() {
+            cx.st.write32(players + PLAYER_SIZE * k + CAPTURE_CITY_COUNT.0, count);
+        }
+        if let Some(g) = count_global {
+            if cx.st.read_written(g + PLAYER_SIZE * k, 4).is_none() {
+                cx.st.write32(g + PLAYER_SIZE * k, count);
+            }
+        }
+    }
+    let city = cx.ctx.get::<Capture>().expect("a capture world").city;
+    let cid = read32(cx.st, city + CITY_ID);
+    let slots = read32(cx.st, cx.places["city_list"] + 4);
+    cx.st.write(slots + 8 * cid, &le_words([-1, city + 0x1C]));
+    if let Some(at) = cx.places.get("scenario_governments").copied() {
+        let govs = read32(cx.st, at);
+        for g in 0..GOVERNMENTS {
+            let base = govs + GOVERNMENT_SIZE * g;
+            cx.st.write32(base + GOVERNMENT_ASSIMILATION, cx.rng.choice(&[0, 1, 2, 3, 4]));
+            let relations: Vec<i64> = (0..GOVERNMENTS).flat_map(|_| [0, 0, cx.rng.choice(&[-10, -5, 0, 0, 5])]).collect();
+            let rows = place(cx, &le_words(relations))?;
+            cx.st.write32(base + GOVERNMENT_RELATIONS, rows);
+        }
+    }
+    Ok(())
 }
 
 /// A city of a capture's world with what the culture flip reads beyond it, as the edge's case has it; the city.

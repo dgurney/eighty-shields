@@ -991,6 +991,10 @@ namespace civ3::culture {
 // The culture a building earns `city` a turn by the player's reckoning
 // (civ3/game/city_queries.cpp).
 int32_t building_points(rc::Cpu& c, Culture self, int32_t b, City city);
+// The CULT record of one culture over another's (stdcall,
+// civ3/game/city_culture.cpp): the record whose ratio_percent the ratio
+// in a hundred reaches.
+int32_t opinion(rc::Cpu& c, int32_t mine, int32_t theirs);
 
 } // namespace civ3::culture
 
@@ -1003,6 +1007,7 @@ bool look_up(rc::Cpu& c, PlayerHash h, int32_t key, gaddr<int32_t> value);
 } // namespace civ3::hash_table
 
 CIV3_NATIVE(thiscall, civ3::culture::building_points, culture_building_points);
+CIV3_NATIVE(stdcall, civ3::culture::opinion, culture_opinion);
 CIV3_NATIVE(thiscall, civ3::hash_table::look_up, hash_table_look_up);
 CIV3_NATIVE(thiscall, civ3::players::add_unit_strategies, player_add_unit_strategies);
 CIV3_NATIVE(thiscall, civ3::players::remove_unit_strategies, player_remove_unit_strategies);

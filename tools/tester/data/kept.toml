@@ -362,6 +362,7 @@ choice_list_add = { frame = [], registers = [] }
 cities_load_art = { frame = [], registers = [] }
 cities_load_icons = { frame = [], registers = [] }
 citizen_art_initialize = { frame = [], registers = [] }
+citizen_assimilate = { frame = [], registers = [] }
 citizen_delete = { frame = [], registers = [] }
 citizen_destruct = { frame = [], registers = [] }
 citizen_init = { frame = [], registers = [] }
@@ -370,6 +371,7 @@ citizen_item_delete = { frame = [], registers = [] }
 citizen_list_add = { frame = [], registers = [] }
 citizen_set_owner = { frame = [], registers = [] }
 citizen_set_resisting = { frame = [], registers = [] }
+citizen_update_resistance = { frame = [], registers = [] }
 citizens_list_delete = { frame = [], registers = [] }
 citizens_list_destruct = { frame = [], registers = [] }
 city_add_building_if_done = { frame = [], registers = [] }
@@ -800,6 +802,7 @@ culture_city_points = { frame = [], registers = [] }
 culture_date_after = { frame = [], registers = [] }
 culture_delete = { frame = [], registers = [] }
 culture_destruct = { frame = [], registers = [] }
+culture_opinion = { frame = [], registers = [] }
 cursor_refresh = { frame = [], registers = [] }
 cursor_sprites_initialize = { frame = [], registers = [] }
 cursor_update = { frame = [], registers = [] }

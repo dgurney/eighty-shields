@@ -318,7 +318,7 @@ bool foreign_advisor_word(rc::Cpu& c, AdvisorWords self, uint32_t text, int32_t 
 		return compare(player(c, me()).unknown_1a0(), them.unknown_1a0(), 5, 4, 3, 4, globals::str_dipl_science_more,
 		               globals::str_dipl_science_less, globals::str_dipl_science_equal, true);
 	case 4: // the two cultures
-		param(0, method_at(c, depth, civ3_culture_compare_text, globals::unknown_00a4cfe8,
+		param(0, method_at(c, depth, civ3_culture_compare_text, globals::unknown_00a2a7e8,
 		                   {u32(them.culture().total()), u32(player(c, me()).culture().total())}));
 		param(1, adjective(other));
 		return script(globals::str_dipl_cultural);
@@ -337,7 +337,7 @@ bool foreign_advisor_word(rc::Cpu& c, AdvisorWords self, uint32_t text, int32_t 
 	case 7: { // the other's culture against the player's, with the
 		      // condition's value turned over (0 and 2 swapped) and 0 unless
 		      // the player's is below three quarters of the other's
-		param(0, method_at(c, depth, civ3_culture_compare_text, globals::unknown_00a4cfe8,
+		param(0, method_at(c, depth, civ3_culture_compare_text, globals::unknown_00a2a7e8,
 		                   {u32(player(c, me()).culture().total()), u32(them.culture().total())}));
 		param(1, adjective(other));
 		advisor_say_script(c, depth, globals::str_dipl_their_cultural, text, line_at, other_at, value_at);

@@ -41,7 +41,7 @@ CIV3_HAND_WRITTEN(player_civ_formal_name);
 CIV3_HAND_WRITTEN(player_civ_adjective);
 CIV3_RECOMPILED(find_nearest_city);
 CIV3_HAND_WRITTEN(city_count_citizens_of_race);
-CIV3_RECOMPILED(culture_opinion);
+CIV3_HAND_WRITTEN(culture_opinion);
 CIV3_HAND_WRITTEN(player_ai_propaganda_target);
 CIV3_HAND_WRITTEN(player_ai_sabotage_target);
 CIV3_RECOMPILED(mp_send_espionage);
@@ -526,7 +526,7 @@ bool start_propaganda(rc::Cpu& c, Espionage e, int32_t target, gaddr<EspionageCh
 	const int32_t cost = direct_at<espionage::cost>(c, depth, e, mission::propaganda, id);
 	const auto culture = [&](int32_t q) { return u32(of<int32_t>(c, globals::players_culture + 0x20, q)); };
 	const int32_t opinion = static_cast<int32_t>(
-		method_at(c, depth, civ3_culture_opinion, globals::unknown_00a4cfe8, {culture(e.owner()), culture(owner)}));
+		method_at(c, depth, civ3_culture_opinion, globals::unknown_00a2a7e8, {culture(e.owner()), culture(owner)}));
 	const int32_t chance = the_scenario(c).cultures()[u32(opinion)].propaganda_chance();
 	return go(c, depth, e, chance, id, cost, mission::propaganda);
 }

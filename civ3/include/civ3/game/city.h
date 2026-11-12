@@ -709,6 +709,10 @@ bool is_specialist(rc::Cpu& c, Citizen z);
 // that is null (civ3/game/city_tiles.cpp).
 void init(rc::Cpu& c, Citizen z, int32_t index, int32_t city_id, int32_t race);
 Citizen add_to(rc::Cpu& c, IdList list, gaddr<int32_t> id);
+// Its resistance anew, `first` for one just conquered, and its status
+// after; and its taking of its owner's race (civ3/game/citizens.cpp).
+uint8_t update_resistance(rc::Cpu& c, Citizen z, bool first);
+bool assimilate(rc::Cpu& c, Citizen z);
 void set_owner(rc::Cpu& c, Citizen z, int32_t player);
 void set_resisting(rc::Cpu& c, Citizen z, bool resisting);
 
@@ -772,6 +776,8 @@ CIV3_NATIVE(thiscall, civ3::cities::specialists_of, city_specialists_of);
 CIV3_NATIVE(thiscall, civ3::cities::citizens_in_mood, city_citizens_in_state);
 CIV3_NATIVE(thiscall, civ3::cities::idle_workers, city_idle_workers);
 CIV3_NATIVE(thiscall, civ3::citizens::is_specialist, citizen_is_specialist);
+CIV3_NATIVE(thiscall, civ3::citizens::update_resistance, citizen_update_resistance);
+CIV3_NATIVE(thiscall, civ3::citizens::assimilate, citizen_assimilate);
 CIV3_NATIVE(thiscall, civ3::cities::count_improvements_with_flag, city_count_improvements_with_flag);
 CIV3_NATIVE(thiscall, civ3::cities::has_improvements, city_has_improvements);
 CIV3_NATIVE(thiscall, civ3::cities::has_unprotected_improvement, city_has_unprotected_improvement);

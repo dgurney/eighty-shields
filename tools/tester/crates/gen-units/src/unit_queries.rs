@@ -309,8 +309,9 @@ pub const ESCORTER_SLOTS: i64 = 10;
 const SMALL_WONDER_FLAGS: [i64; 13] = [0, 0, 1, 4, 5, 8, 16, 32, 64, 128, 256, 1025, 1026];
 // The scenario's arrays' counts that a global names (the others by the record's offsets,
 // ranges::static_field), and the scenario's field of each (ranges::SCENARIO_ARRAYS).
-const COUNT_GLOBALS: [(&str, &str); 7] = [
+const COUNT_GLOBALS: [(&str, &str); 8] = [
     ("buildings", "scenario_building_count"),
+    ("cultures", "scenario_culture_count"),
     ("civilizations", "scenario_civilization_count"),
     ("governments", "scenario_government_count"),
     ("terrains", "scenario_terrain_count"),

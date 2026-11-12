@@ -56,7 +56,7 @@ CIV3_RECOMPILED(city_recompute_cultural_level);
 CIV3_HAND_WRITTEN(city_zoom_to);
 CIV3_RECOMPILED(city_ctpg_construct);
 CIV3_RECOMPILED(dataio_assign);
-CIV3_RECOMPILED(citizen_update_resistance);
+CIV3_HAND_WRITTEN(citizen_update_resistance);
 CIV3_RECOMPILED(unit_animation_release);
 CIV3_RECOMPILED(player_spawn_unit);
 CIV3_HAND_WRITTEN(player_set_capital);

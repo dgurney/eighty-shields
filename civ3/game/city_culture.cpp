@@ -4,10 +4,13 @@
 // The owner's culture is the player's Culture object, which the original
 // reads at an address of its own (players_culture) indexed by the owner.
 
+#include "civ3/crt/runtime.h"
 #include "civ3/game/biq/building.h"
+#include "civ3/game/biq/culture.h"
 #include "civ3/game/biq/government.h"
 #include "civ3/game/city.h"
 #include "civ3/game/player.h"
+#include "civ3/game/scenario.h"
 #include "civ3/override.h"
 
 CIV3_HAND_WRITTEN(culture_building_points);
@@ -112,5 +115,31 @@ void update_culture(rc::Cpu& c, City city) {
 
 } // namespace civ3::cities
 
+namespace civ3::culture {
+
+// The ratio of the two in a hundred, rounded on the x87 at the guest's
+// precision, and the CULT record of the largest ratio_percent it reaches,
+// the first among equals; else the scenario's lowest, or 0.
+int32_t opinion(rc::Cpu& c, int32_t mine, int32_t theirs) {
+	rc::fpush(c, static_cast<double>(mine));
+	rc::farith(c, 0, rc::ldf32(c.mem, globals::float_100), '*', false);
+	rc::farith(c, 0, static_cast<double>(theirs), '/', false);
+	rc::farith(c, 0, rc::ldf32(c.mem, globals::float_half), '+', false);
+	const auto ratio = static_cast<int32_t>(direct<crt::_ftol>(c));
+	const Scenario s = the_scenario(c);
+	int32_t best = -1;
+	for (int32_t i = 0; i < s.culture_count(); ++i) {
+		const int32_t r = s.cultures()[u32(i)].ratio_percent();
+		if (best != -1 && r <= s.cultures()[u32(best)].ratio_percent()) continue;
+		if (ratio >= r) best = i;
+	}
+	if (best != -1) return best;
+	best = s.lowest_culture_ratio_index();
+	return best == -1 ? 0 : best;
+}
+
+} // namespace civ3::culture
+
 CIV3_ADAPTER(city_recompute_culture_income, civ3::cities::recompute_culture_income);
 CIV3_ADAPTER(city_update_culture, civ3::cities::update_culture);
+CIV3_ADAPTER(culture_opinion, civ3::culture::opinion);

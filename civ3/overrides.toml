@@ -1518,6 +1518,9 @@ scenario_spaceship_part_count = { address = 0x009c72a8 }
 scenario_tech_count = { address = 0x009c3dbc }
 scenario_techs = { address = 0x009c7320 }
 scenario_buildings = { address = 0x009c40ac }
+# The CULT records and their count.
+scenario_cultures = { address = 0x009c40bc }
+scenario_culture_count = { address = 0x009c3d90 }
 # The scenario's PRTO, EXPR and RACE records (0x3cd8, 0xbc4, 0x3cc8), its
 # RULE's road_movement_rate (0x3dc0), a unit's move points in a move, and
 # its GAME object (0xbc8), whose alliances the sight reads, which the
@@ -2742,7 +2745,7 @@ str_espionage_start_sabotage = { address = 0x0072a730, size = 44 }
 str_espionage_sabotage_immune = { address = 0x0072a700, size = 45 }
 str_espionage_start_exposure = { address = 0x0072a784, size = 36 }
 str_espionage_exposure_immune = { address = 0x0072a75c, size = 37 }
-unknown_00a4cfe8 = { address = 0x00a2a7e8 }
+unknown_00a2a7e8 = { address = 0x00a2a7e8 }
 # The levels of a mission's cost and safety: the percentages of its cost
 # (100, 150, 200) and what each adds to its chance (-20, 0, 10), and what a
 # government's level of diplomats or spies adds (-30, 0, 10, 25). An
@@ -7730,6 +7733,30 @@ globals = { map = "map-world" }
 returns = "none"
 level = "native"
 
+# Its resistance anew, the first time (1) or after (0), and its taking of
+# its owner's race (C3X's names where it has them), of a captured city's
+# citizen; and the CULT record of one culture over another (stdcall).
+[citizen_update_resistance]
+address = 0x004abe90
+args = ["ecx=capture-citizen", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[citizen_assimilate]
+address = 0x004ac140
+args = ["ecx=capture-citizen"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[culture_opinion]
+address = 0x004f8c50
+args = ["one-of:0,1,50,99,100,1000,30000", "one-of:1,2,50,100,1000,30000"]
+globals = { float_100 = "image", float_half = "image", scenario_cultures = "cult-records" }
+precision = [24, 53, 64]
+level = "native"
+
 # The culture flip (#189, civ3/game/city_flip.cpp): a city's test each turn
 # of whether its people go over to another player, and the owner's turns of
 # the loss of its capital, which make it likelier.
@@ -7770,10 +7797,6 @@ recompiled = true
 
 [dataio_assign]
 address = 0x004f4c80
-recompiled = true
-
-[citizen_update_resistance]
-address = 0x004abe90
 recompiled = true
 
 # The town's and the city's most citizens, a scenario's (RULE, which the
@@ -16964,10 +16987,6 @@ states = 1024
 # propaganda in and to sabotage (the player's slots 0x68 and 0x6c, called
 # directly), the network's mission sent to the host, and the missions'
 # outcomes (#210, at the end).
-
-[culture_opinion]
-address = 0x004f8c50
-recompiled = true
 
 [player_ai_propaganda_target]
 address = 0x0044a630
