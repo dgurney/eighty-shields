@@ -474,6 +474,7 @@ city_form_unit_menu = { frame = [], registers = [] }
 city_form_unit_row_at = { frame = [], registers = [] }
 city_form_units_scroll = { frame = [], registers = [] }
 city_form_wheel = { frame = [], registers = [] }
+city_get_order = { frame = [], registers = [] }
 city_has_improvement = { frame = [], registers = [] }
 city_has_resource = { frame = [], registers = [] }
 city_icon_sprites_destroy = { frame = [], registers = [] }
@@ -492,6 +493,9 @@ city_naval_bombard_building = { frame = [], registers = [] }
 city_naval_power = { frame = [], registers = [] }
 city_net_commerce = { frame = [], registers = [] }
 city_not_capped_or_starving = { frame = [], registers = [] }
+city_order_cost = { frame = [], registers = [] }
+city_order_extra_shields = { frame = [], registers = ["ecx", "edx"] }
+city_order_turns = { frame = [], registers = [] }
 city_owner_at = { frame = [], registers = [] }
 city_plague_end = { frame = [], registers = [] }
 city_plague_turn = { frame = [], registers = [] }
@@ -523,6 +527,7 @@ city_set_default_governor = { frame = [], registers = [] }
 city_set_flip_grace = { frame = [], registers = [] }
 city_set_production = { frame = [], registers = [] }
 city_set_up = { frame = [], registers = [] }
+city_shields_toward_order = { frame = [], registers = [] }
 city_size_level = { frame = [], registers = [] }
 city_spawn_pollution = { frame = [], registers = [] }
 city_spawn_unit_if_done = { frame = [], registers = [] }
@@ -536,6 +541,7 @@ city_total_pollution = { frame = [], registers = [] }
 city_turns_to_build = { frame = [], registers = [] }
 city_update_culture = { frame = [], registers = [] }
 city_write = { frame = [], registers = [] }
+city_zoom_to = { frame = [], registers = [] }
 civ3_folder = { frame = [], registers = [] }
 civilization_color = { frame = [], registers = [] }
 civilization_text_color = { frame = [], registers = [] }

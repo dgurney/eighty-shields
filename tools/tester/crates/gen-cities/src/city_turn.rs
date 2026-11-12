@@ -12,6 +12,7 @@
 //!   and a vtable whose methods that the turn calls are callbacks; and the map's tiles mostly in the
 //!   area of the world's cities. The edge states go through TURN_WORLDS;
 //! - turn-city-improvement, turn-city-unit: a turn-city whose order is of that kind;
+//! - turn-order: the address of an order of such a world's city, its own or a copy;
 //! - turn-faces: the address of a count of a city's faces, 0 as recompute_happiness clears it;
 //! - turn-player: such a world's city's owner;
 //! - phase-player and the kinds over it: the barbarians or such a world's city's owner, with what a
@@ -1884,6 +1885,18 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             make_world(cx, edge, true)?;
             int(cx.places["players"] + cq::PLAYER_SIZE * query(cx.ctx).owner)
         }
+        "turn-order" => {
+            // What city_order_turns's callers pass: the city's own order (the HUD's, the advisors'), or a
+            // copy of an order of the world's that the AI keeps in its frame (ai_city_turn.cpp).
+            let q = cx.ctx.get::<CityQuery>().expect("a turn-order argument needs a turn-city before it");
+            let (city, n, types) = (q.cities[q.own as usize], q.n, q.types);
+            if edge == Some(0) || edge.is_none() && cx.rng.random() < 0.5 {
+                return int(city + CITY_ORDER_ID);
+            }
+            let kind = cx.rng.randrange(1, 3);
+            let id = cx.rng.randrange_to(if kind == 1 { n } else { types }.max(1));
+            int(place(cx, &le_words([id, kind]))?)
+        }
         // The kinds that take from a turn-city's world before them.
         _ => {
             let q = cx.ctx.get::<CityQuery>().unwrap_or_else(|| panic!("a {base} argument needs a turn-city before it"));
@@ -2092,6 +2105,7 @@ pub fn module() -> Module {
             plain("tile-y", 1),
             plain("turn-yield", YIELD_EDGES),
             plain("turn-order-id", ORDER_EDGES),
+            plain("turn-order", 2),
             phase("phase-player", PHASE_EDGES),
             phase("phase-id", PHASE_EDGES),
             plain("phase-government", GOVERNMENT_EDGES),

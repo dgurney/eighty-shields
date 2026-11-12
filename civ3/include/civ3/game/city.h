@@ -528,6 +528,18 @@ void add_or_remove_improvement(rc::Cpu& c, City city, int32_t building, uint32_t
 // Grows by `count` citizens of a race (the owner's for -1).
 void add_population(rc::Cpu& c, City city, int32_t count, int32_t race);
 
+// Its order (civ3/game/city_orders.cpp): its type and id into the
+// pointers that are not null; the shields of `extra_shields` that go toward
+// an improvement; the shields toward it, at least 0; what it costs its owner
+// (nothing for none); the turns an order takes at its production; and the
+// city screen opened on it, `opener` passed on.
+void get_order(rc::Cpu& c, City city, gaddr<int32_t> type, gaddr<int32_t> id);
+int32_t order_extra_shields(rc::Cpu& c, City city);
+int32_t shields_toward_order(rc::Cpu& c, City city);
+int32_t order_cost(rc::Cpu& c, City city);
+int32_t order_turns(rc::Cpu& c, City city, gaddr<CityOrder> order, bool use_stored);
+void zoom_to(rc::Cpu& c, City city, int32_t opener);
+
 // Its founding (civ3/game/city_founding.cpp). A new city's set-up, at its id
 // and place, of its owner: its name (`name`, or for none or an empty one the
 // owner's next), its fields, its governor and grace from the culture flip,
@@ -654,6 +666,12 @@ CIV3_NATIVE(thiscall, civ3::cities::spawn_unit_if_done, city_spawn_unit_if_done)
 CIV3_NATIVE(thiscall, civ3::cities::add_building_if_done, city_add_building_if_done);
 CIV3_NATIVE(thiscall, civ3::cities::add_or_remove_improvement, city_add_or_remove_improvement);
 CIV3_NATIVE(thiscall, civ3::cities::add_population, city_add_population);
+CIV3_NATIVE(thiscall, civ3::cities::get_order, city_get_order);
+CIV3_NATIVE(thiscall, civ3::cities::order_extra_shields, city_order_extra_shields);
+CIV3_NATIVE(thiscall, civ3::cities::shields_toward_order, city_shields_toward_order);
+CIV3_NATIVE(thiscall, civ3::cities::order_cost, city_order_cost);
+CIV3_NATIVE(thiscall, civ3::cities::order_turns, city_order_turns);
+CIV3_NATIVE(thiscall, civ3::cities::zoom_to, city_zoom_to);
 CIV3_NATIVE(thiscall, civ3::cities::set_up, city_set_up);
 CIV3_NATIVE(thiscall, civ3::cities::set_flip_grace, city_set_flip_grace);
 CIV3_NATIVE(thiscall, civ3::cities::set_default_governor, city_set_default_governor);

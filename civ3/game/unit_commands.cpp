@@ -28,7 +28,7 @@
 CIV3_RECOMPILED(tile_first_unit_at);
 CIV3_HAND_WRITTEN(unit_carried_count);
 CIV3_RECOMPILED(city_count_improvements_with_flag);
-CIV3_RECOMPILED(city_get_order);
+CIV3_HAND_WRITTEN(city_get_order);
 CIV3_RECOMPILED(city_upgrade_type);
 CIV3_HAND_WRITTEN(player_unit_cost);
 CIV3_HAND_WRITTEN(player_improvement_cost);

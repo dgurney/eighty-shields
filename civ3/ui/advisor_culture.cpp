@@ -17,7 +17,7 @@ CIV3_HAND_WRITTEN(advisor_click);
 CIV3_HAND_WRITTEN(advisor_mouse_move);
 CIV3_HAND_WRITTEN(advisor_draw);
 CIV3_RECOMPILED(building_text_kind);
-CIV3_RECOMPILED(city_zoom_to);
+CIV3_HAND_WRITTEN(city_zoom_to);
 CIV3_RECOMPILED(civilopedia_link);
 CIV3_RECOMPILED(civilopedia_open);
 CIV3_RECOMPILED(civilopedia_show_entry);

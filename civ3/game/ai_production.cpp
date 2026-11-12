@@ -21,7 +21,7 @@
 
 CIV3_HAND_WRITTEN(player_find_enemy_near);
 CIV3_RECOMPILED(city_largest_adjacent_sea);
-CIV3_RECOMPILED(city_get_order);
+CIV3_HAND_WRITTEN(city_get_order);
 CIV3_RECOMPILED(city_count_improvements_with_flag);
 CIV3_RECOMPILED(city_reaches_capital);
 CIV3_HAND_WRITTEN(player_city_for_message);

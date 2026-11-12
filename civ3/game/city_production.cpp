@@ -38,7 +38,6 @@ CIV3_RECOMPILED(player_remove_unit_strategies);
 CIV3_RECOMPILED(player_add_unit_strategies);
 CIV3_RECOMPILED(main_screen_wonder_started);
 CIV3_HAND_WRITTEN(city_form_refresh);
-CIV3_RECOMPILED(city_order_extra_shields);
 CIV3_HAND_WRITTEN(main_screen_confirm_population_unit);
 CIV3_RECOMPILED(player_spawn_unit);
 CIV3_RECOMPILED(city_unit_experience);
@@ -174,11 +173,11 @@ bool multiplayer(Cpu& c) { return static_cast<uint8_t>(civ3::call(c, civ3_is_mul
 
 // The order's type and id, through the city's getter into the locals at
 // `type` and `id`.
-void get_order(Cpu& c, uint32_t depth, const City& city, uint32_t type, uint32_t id) {
-	civ3::method_at(c, depth, civ3_city_get_order, city.addr, {type, id});
+void read_order(Cpu& c, uint32_t depth, const City& city, uint32_t type, uint32_t id) {
+	civ3::direct_at<civ3::cities::get_order>(c, depth, city, civ3::gaddr<int32_t>(type), civ3::gaddr<int32_t>(id));
 }
-int32_t order_cost(Cpu& c, uint32_t depth, const City& city) {
-	return static_cast<int32_t>(civ3::method_at(c, depth, civ3_city_order_cost, city.addr));
+int32_t cost_now(Cpu& c, uint32_t depth, const City& city) {
+	return civ3::direct_at<civ3::cities::order_cost>(c, depth, city);
 }
 // The shields an order of the type costs its owner; `other` for one of no
 // type, which the original takes from an argument slot.
@@ -195,7 +194,7 @@ int32_t cost_of(Cpu& c, uint32_t depth, const City& city, int32_t type, int32_t 
 // The shields the city keeps once an order is done: none where the order
 // now costs something, else what it costs (the original asks twice).
 int32_t shields_left(Cpu& c, uint32_t depth, const City& city) {
-	return order_cost(c, depth, city) > 0 ? 0 : order_cost(c, depth, city);
+	return cost_now(c, depth, city) > 0 ? 0 : cost_now(c, depth, city);
 }
 bool capitalization(const Cpu& c, int32_t b) { return (building(c, b).flags() & Building::capitalization) != 0; }
 
@@ -317,7 +316,7 @@ int32_t turns_to_build(rc::Cpu& c, City city, int32_t type, int32_t id, bool use
 		cost = 0;
 	} else if (type == improvement) {
 		cost = cost_of(c, depth, city, type, id, id);
-		get_order(c, depth, city, entry - 4, entry - 8);
+		read_order(c, depth, city, entry - 4, entry - 8);
 		int32_t construction = 0;
 		if (Field<int32_t>(c.mem, entry - 4) == improvement) {
 			for (int32_t i = 0; i <= city.citizens().last(); ++i) {
@@ -365,14 +364,14 @@ void set_production(rc::Cpu& c, City city, int32_t type, int32_t id, uint32_t as
 		}
 		if (counts) {
 			const int32_t shields = city.shields();
-			get_order(c, depth, city, entry - 0x10, entry + 8);
+			read_order(c, depth, city, entry - 0x10, entry + 8);
 			const int32_t cost = cost_of(c, depth, city, Field<int32_t>(c.mem, entry - 0x10),
 			                             Field<int32_t>(c.mem, entry + 8), static_cast<int32_t>(ask));
 			if (shields > cost) {
-				get_order(c, depth, city, entry - 0xc, entry + 8);
+				read_order(c, depth, city, entry - 0xc, entry + 8);
 				const int32_t cap = cost_of(c, depth, city, Field<int32_t>(c.mem, entry - 0xc),
 				                            Field<int32_t>(c.mem, entry + 8), static_cast<int32_t>(ask));
-				city.shields() = cap < order_cost(c, depth, city) ? cap : order_cost(c, depth, city);
+				city.shields() = cap < cost_now(c, depth, city) ? cap : cost_now(c, depth, city);
 			}
 		}
 		if (owner_field<int32_t>(c, city, globals::players_mobilized) == 1) {
@@ -425,10 +424,10 @@ void set_production(rc::Cpu& c, City city, int32_t type, int32_t id, uint32_t as
 void spawn_unit_if_done(rc::Cpu& c, City city) {
 	constexpr uint32_t depth = 8;
 	const uint32_t entry = c.esp;
-	get_order(c, depth, city, entry - 4, entry - 8);
+	read_order(c, depth, city, entry - 4, entry - 8);
 	const int32_t id = Field<int32_t>(c.mem, entry - 8);
 	const int32_t shields = city.shields();
-	const int32_t extra = static_cast<int32_t>(method_at(c, depth, civ3_city_order_extra_shields, city.addr));
+	const int32_t extra = direct_at<order_extra_shields>(c, depth, city);
 	const int32_t cost = cost_of(c, depth, city, unit, id, id);
 	if (at_least_0(plus(extra, shields)) < cost) return;
 	if (city.population().size() <= unit_type(c, id).population_cost()) {
@@ -542,13 +541,13 @@ void spawn_unit_if_done(rc::Cpu& c, City city) {
 void add_building_if_done(rc::Cpu& c, City city) {
 	constexpr uint32_t depth = 0x26dc;
 	const uint32_t entry = c.esp;
-	get_order(c, depth, city, entry - 0x26cc, entry - 0x26d0);
+	read_order(c, depth, city, entry - 0x26cc, entry - 0x26d0);
 	const int32_t b = Field<int32_t>(c.mem, entry - 0x26d0);
 	if ((building(c, b).characteristics() & Building::wonder) &&
 	    static_cast<uint8_t>(method_at(c, depth, civ3_game_wonder_built, globals::game, {u32(b)}))) {
 		if (!human(c, city)) {
 			virtual_at(c, depth, city.addr, City::method_54, {});
-			get_order(c, depth, city, entry - 0x26cc, entry - 0x26d0);
+			read_order(c, depth, city, entry - 0x26cc, entry - 0x26d0);
 			if (Field<int32_t>(c.mem, entry - 0x26cc) != improvement || Field<int32_t>(c.mem, entry - 0x26d0) != b)
 				method_at(c, depth, civ3_city_wonder_lost, city.addr);
 			return;
@@ -556,7 +555,7 @@ void add_building_if_done(rc::Cpu& c, City city) {
 		virtual_at(c, depth, city.addr, City::build_costliest, {});
 		if (!on_screen_player(c, city)) return;
 		if (multiplayer(c)) {
-			get_order(c, depth, city, entry - 0x26d4, entry - 0x26d8);
+			read_order(c, depth, city, entry - 0x26d4, entry - 0x26d8);
 			const uint32_t pending = globals::mp_object + mp_pending;
 			Field<uint32_t>(c.mem, pending) = mp_pending_lost_wonder;
 			Field<int32_t>(c.mem, pending + 4) = Field<int32_t>(c.mem, entry - 0x26d8);
@@ -567,7 +566,7 @@ void add_building_if_done(rc::Cpu& c, City city) {
 		}
 		text_param(c, depth, 0, city.name().addr);
 		link_param(c, depth, 0, b);
-		get_order(c, depth, city, entry - 0x26d4, entry - 0x26d8);
+		read_order(c, depth, city, entry - 0x26d4, entry - 0x26d8);
 		const int32_t type = Field<int32_t>(c.mem, entry - 0x26d4), id = Field<int32_t>(c.mem, entry - 0x26d8);
 		if (type == improvement) {
 			link_param(c, depth, 1, id);
@@ -595,7 +594,7 @@ void add_building_if_done(rc::Cpu& c, City city) {
 		return;
 	}
 	const int32_t shields = city.shields();
-	get_order(c, depth, city, entry - 0x26c4, entry - 0x26c8);
+	read_order(c, depth, city, entry - 0x26c4, entry - 0x26c8);
 	const int32_t extra = Field<int32_t>(c.mem, entry - 0x26c4) == improvement ? city.extra_shields().get() : 0;
 	const int32_t cost = cost_of(c, depth, city, improvement, b, b);
 	if (at_least_0(plus(shields, extra)) < cost) return;
@@ -714,7 +713,7 @@ void add_or_remove_improvement(rc::Cpu& c, City city, int32_t b, uint32_t add, u
 					const int32_t s = static_cast<int32_t>(method_at(c, depth, civ3_city_improvement_shields, city.addr, {u32(other)}));
 					if (s > 0) {
 						const int32_t v = plus(city.shields(), s);
-						city.shields() = v < order_cost(c, depth, city) ? v : order_cost(c, depth, city);
+						city.shields() = v < cost_now(c, depth, city) ? v : cost_now(c, depth, city);
 					}
 				}
 				direct_at<add_or_remove_improvement>(c, depth, city, other, 0u, 0u);

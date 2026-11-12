@@ -21,7 +21,7 @@ CIV3_HAND_WRITTEN(opengl_set_opacity);
 CIV3_HAND_WRITTEN(opengl_set_line_width);
 CIV3_HAND_WRITTEN(opengl_set_color);
 CIV3_HAND_WRITTEN(opengl_draw_line);
-CIV3_RECOMPILED(city_order_turns);
+CIV3_HAND_WRITTEN(city_order_turns);
 CIV3_HAND_WRITTEN(player_civ_formal_name);
 CIV3_RECOMPILED(surface_width);
 CIV3_HAND_WRITTEN(scroll_bar_set_range);

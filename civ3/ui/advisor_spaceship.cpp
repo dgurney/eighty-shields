@@ -20,7 +20,7 @@ CIV3_RECOMPILED(city_queue_add);
 CIV3_RECOMPILED(city_queue_set);
 CIV3_RECOMPILED(city_set_production);
 CIV3_RECOMPILED(city_turns_to_build);
-CIV3_RECOMPILED(city_zoom_to);
+CIV3_HAND_WRITTEN(city_zoom_to);
 CIV3_RECOMPILED(civilopedia_link);
 CIV3_RECOMPILED(civilopedia_open);
 CIV3_RECOMPILED(civilopedia_show_entry);

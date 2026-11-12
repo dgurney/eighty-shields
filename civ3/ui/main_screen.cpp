@@ -58,7 +58,7 @@ CIV3_RECOMPILED(context_menu_set_state);
 CIV3_RECOMPILED(context_menu_find);
 CIV3_RECOMPILED(main_screen_cancel);
 CIV3_RECOMPILED(timer_stop);
-CIV3_RECOMPILED(city_zoom_to);
+CIV3_HAND_WRITTEN(city_zoom_to);
 CIV3_RECOMPILED(units_control_toggle);
 CIV3_RECOMPILED(advisors_open);
 CIV3_RECOMPILED(info_screen_f7_show);

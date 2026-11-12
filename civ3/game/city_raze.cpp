@@ -34,7 +34,7 @@
 CIV3_RECOMPILED(city_add_or_remove_tile_yield);
 CIV3_RECOMPILED(city_tile_in_area);
 CIV3_RECOMPILED(city_update_food_consumption);
-CIV3_RECOMPILED(city_get_order);
+CIV3_HAND_WRITTEN(city_get_order);
 CIV3_RECOMPILED(deferred_delete);
 CIV3_RECOMPILED(find_nearest_city);
 CIV3_HAND_WRITTEN(main_screen_map_message);

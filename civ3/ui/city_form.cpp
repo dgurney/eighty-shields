@@ -53,7 +53,7 @@ CIV3_RECOMPILED(close_popups);
 CIV3_HAND_WRITTEN(tooltip_hide);
 CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_RECOMPILED(governor_open);
-CIV3_RECOMPILED(city_order_cost);
+CIV3_HAND_WRITTEN(city_order_cost);
 CIV3_RECOMPILED(city_hurry);
 CIV3_HAND_WRITTEN(window_set_cursor_image);
 CIV3_HAND_WRITTEN(window_set_cursor);
@@ -91,7 +91,7 @@ CIV3_RECOMPILED(resource_is_strategic);
 CIV3_RECOMPILED(map_resource_sprite);
 CIV3_HAND_WRITTEN(surface_draw_text_centered);
 CIV3_HAND_WRITTEN(surface_draw_text_centered_in);
-CIV3_RECOMPILED(city_shields_toward_order);
+CIV3_HAND_WRITTEN(city_shields_toward_order);
 
 namespace civ3::ui {
 

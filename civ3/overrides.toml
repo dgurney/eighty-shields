@@ -7818,10 +7818,6 @@ globals = { map = "map-world", scenario_city_level_max_size = "only-of:1,2,6", "
 returns = "none"
 level = "native"
 
-[city_zoom_to]
-address = 0x004acd20
-recompiled = true
-
 [player_set_relation]
 address = 0x0047a850
 recompiled = true
@@ -8569,6 +8565,50 @@ args = ["ecx=turn-city", "only-of:1,2", "turn-order-id", "bool"]
 globals = { map = "map-world" }
 level = "native"
 
+# A city's order (civ3/game/city_orders.cpp; C3X's names where it has
+# them), of such a city: its type and id, its shields of extra_shields,
+# those toward it, its cost and its turns, and the city screen opened on
+# the city.
+[city_get_order]
+address = 0x00437e30
+args = ["ecx=turn-city", "pointer-or-null:4", "pointer-or-null:4"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+# Its callers read ecx and edx after it, as it leaves them.
+[city_order_extra_shields]
+address = 0x004b0ab0
+args = ["ecx=turn-city"]
+globals = { map = "map-world" }
+keeps = { frame = [], registers = ["ecx", "edx"] }
+level = "native"
+
+[city_shields_toward_order]
+address = 0x004acd40
+args = ["ecx=turn-city"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_order_cost]
+address = 0x004acd70
+args = ["ecx=turn-city"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_order_turns]
+address = 0x004bfd20
+args = ["ecx=turn-city", "turn-order", "bool"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_zoom_to]
+address = 0x004acd20
+args = ["ecx=turn-city", "only-of:0,0x70,0x72,0x74"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
 [city_set_production]
 address = 0x004afab0
 args = ["ecx=turn-city", "only-of:0,1,2", "turn-order-id", "only-of:0,1"]
@@ -8604,16 +8644,6 @@ args = ["ecx=turn-city", "only-of:1,2,3", "only-of:0xffffffff,0,1,2"]
 globals = { map = "map-world" }
 returns = "none"
 level = "native"
-
-# What they call: the city's order's type and id, into two pointers.
-[city_get_order]
-address = 0x00437e30
-recompiled = true
-
-# what its order costs (C3X's City_get_order_cost).
-[city_order_cost]
-address = 0x004acd70
-recompiled = true
 
 # what an improvement costs a player.
 # Its callers pass 0 for the whole cost (push 0 at 0x00430a0c, 0x0041b434
@@ -8671,11 +8701,6 @@ address = 0x004dd420
 recompiled = true
 
 # the city screen's refresh [guess].
-
-# its extra shields toward an improvement.
-[city_order_extra_shields]
-address = 0x004b0ab0
-recompiled = true
 
 # the screen's player's choice of a unit that costs population [guess]: 2 builds it.
 
@@ -10376,14 +10401,6 @@ recompiled = true
 
 [city_hurry]
 address = 0x004b6010
-recompiled = true
-
-[city_order_turns]
-address = 0x004bfd20
-recompiled = true
-
-[city_shields_toward_order]
-address = 0x004acd40
 recompiled = true
 
 [city_citizens_in_state]

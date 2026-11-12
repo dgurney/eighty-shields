@@ -16,7 +16,7 @@
 #include <cstring>
 
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
-CIV3_RECOMPILED(city_get_order);
+CIV3_HAND_WRITTEN(city_get_order);
 CIV3_RECOMPILED(unit_icon_index);
 CIV3_RECOMPILED(building_text_kind);
 
