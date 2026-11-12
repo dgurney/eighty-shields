@@ -343,8 +343,8 @@ struct City : View<City, CityLayout> {
 		best_defender = 0x20,              // (draftable, offence) -> the cheapest of the best defenders, or -1
 		best_warship = 0x24,               // () -> the cheapest of the best of strategy 8, or -1
 		ai_keeps = 0x28,                   // (unit type) -> bool, whether a defender of the type stays in it [guess]
-		method_2c = 0x2c,                  // ()
-		method_30 = 0x30,                  // () -> about the tiles around it
+		enough_defenders = 0x2c,           // () -> bool: as many defenders as it wants, fewer with no enemy near (ai_city_slots.cpp)
+		has_polluted_tile = 0x30,          // () -> bool: a tile of its area it controls has pollution or craters
 		// () -> the tile of its area that it works (1 to 20) that
 		// 0x0042b670 values least of its yield there, or 0: the one it
 		// gives up first.
@@ -355,17 +355,17 @@ struct City : View<City, CityLayout> {
 		assign_citizens = 0x38,
 		instruct_worker = 0x3c,            // (x, y, exact, unit) -> a worker's state for its job on (x, y), or 0
 		best_worker_tile = 0x40,           // (unit, exact) -> the tile of its area a worker should work, 1 to 20, or 0
-		method_44 = 0x44,                  // (a)
-		supported_units = 0x48,            // () -> the units of its owner whose home it is [likely]
-		method_4c = 0x4c,                  // ()
+		tiles_without_jobs = 0x44,         // (exact) -> the tiles of its area, landmass and territory with no worker's job
+		supported_units = 0x48,            // () -> the units of its owner of its id's ai_city [likely: whose home it is]
+		rush_unit = 0x4c,                  // (): its production chosen anew if need be, a unit of offence or defence rushed
 		build_costliest = 0x50,            // (): sets its production to the costliest it can build
-		method_54 = 0x54,                  // ()
+		take_wonder = 0x54,                // (): another city's wonder taken over, or its production chosen anew
 		ai_set_production = 0x58,          // (ask): the AI's choice of its production
 		defenders_wanted = 0x5c,           // () -> the defenders the AI wants in it
 		is_metropolis = 0x60,              // () -> bool: size above Rules::city_level_max_size[1] [likely]
 		is_city_or_larger = 0x64,          // () -> bool: above city_level_max_size[0] [likely]
-		method_68 = 0x68,                  // (a, b, c)
-		method_6c = 0x6c,                  // (a, b)
+		flag_needs = 0x68,                 // (flags, holds, ships) -> bool: in a capture-the-flag game, its flags and ships
+		counts_unit = 0x6c,                // (unit, type) -> bool: a land defender, or a ship or aircraft with room
 	};
 	static constexpr uint32_t slot_count = 0x70 / 4;
 
@@ -649,6 +649,29 @@ bool destroy_building(rc::Cpu& c, City city, int32_t player);
 void set_shields(rc::Cpu& c, City city, int32_t shields);
 // The rally point of its owner's cities on its landmass (civ3/game/city_orders.cpp).
 void set_landmass_rally(rc::Cpu& c, City city, int32_t x, int32_t y);
+// The AI city's slots (civ3/game/ai_city_slots.cpp, City::Slot's), and the
+// value of a tile it could work, short of `food_needed` food.
+int32_t ai_tile_value(rc::Cpu& c, City city, int32_t x, int32_t y, int32_t food_needed);
+bool ai_keeps(rc::Cpu& c, City city, int32_t type);
+bool ai_enough_defenders(rc::Cpu& c, City city);
+bool ai_has_polluted_tile(rc::Cpu& c, City city);
+int32_t worst_worked_tile(rc::Cpu& c, City city);
+void assign_citizens(rc::Cpu& c, City city, uint32_t keep);
+int32_t ai_tiles_without_jobs(rc::Cpu& c, City city, uint32_t exact);
+int32_t supported_units(rc::Cpu& c, City city);
+void ai_rush_unit(rc::Cpu& c, City city);
+void ai_take_wonder(rc::Cpu& c, City city);
+bool ai_counts_unit(rc::Cpu& c, City city, gaddr<void> unit, int32_t type);
+bool ai_flags(rc::Cpu& c, City city, gaddr<int32_t> flags, gaddr<uint8_t> holds, gaddr<uint8_t> ships);
+// Whether it switches its production to (type, id), the screen's player
+// asked where it loses shields (civ3/game/city_wonders.cpp).
+bool confirm_production_switch(rc::Cpu& c, City city, int32_t type, int32_t id);
+// The splash of wonder `building` built in `city` (civ3/game/city_wonders.cpp),
+// on the splash's window `self`.
+void wonder_movie_play(rc::Cpu& c, uint32_t self, int32_t building, City city);
+// The popup of (type, id) done and the choice of what the city builds next
+// (0x004b8740, civ3/game/city_wonders.cpp).
+void show_production_done(rc::Cpu& c, City city, int32_t type, int32_t id);
 
 // Drafting and hurrying (civ3/game/city_hurry.cpp). Whether the city can
 // draft (`citizen` of the owner's race, or none), and the draft: true if it
@@ -870,6 +893,21 @@ CIV3_NATIVE(thiscall, civ3::cities::draw_hud_icon, city_draw_hud_icon);
 CIV3_NATIVE(thiscall, civ3::cities::destroy_building, city_destroy_building);
 CIV3_NATIVE(thiscall, civ3::cities::set_shields, city_set_shields);
 CIV3_NATIVE(thiscall, civ3::cities::set_landmass_rally, city_set_landmass_rally);
+CIV3_NATIVE(thiscall, civ3::cities::ai_tile_value, city_ai_tile_value);
+CIV3_NATIVE(thiscall, civ3::cities::ai_keeps, city_ai_keeps);
+CIV3_NATIVE(thiscall, civ3::cities::ai_enough_defenders, city_ai_enough_defenders);
+CIV3_NATIVE(thiscall, civ3::cities::ai_has_polluted_tile, city_ai_has_polluted_tile);
+CIV3_NATIVE(thiscall, civ3::cities::worst_worked_tile, city_worst_worked_tile);
+CIV3_NATIVE(thiscall, civ3::cities::assign_citizens, city_assign_citizens);
+CIV3_NATIVE(thiscall, civ3::cities::ai_tiles_without_jobs, city_ai_tiles_without_jobs);
+CIV3_NATIVE(thiscall, civ3::cities::supported_units, city_supported_units);
+CIV3_NATIVE(thiscall, civ3::cities::ai_rush_unit, city_ai_rush_unit);
+CIV3_NATIVE(thiscall, civ3::cities::ai_take_wonder, city_ai_take_wonder);
+CIV3_NATIVE(thiscall, civ3::cities::ai_counts_unit, city_ai_counts_unit);
+CIV3_NATIVE(thiscall, civ3::cities::ai_flags, city_ai_flags);
+CIV3_NATIVE(thiscall, civ3::cities::confirm_production_switch, city_confirm_production_switch);
+CIV3_NATIVE(thiscall, civ3::cities::wonder_movie_play, wonder_movie_play);
+CIV3_NATIVE(thiscall, civ3::cities::show_production_done, city_show_production_done);
 CIV3_NATIVE(thiscall, civ3::citizens::set_tip, citizen_set_tip);
 CIV3_NATIVE(thiscall, civ3::cities::can_draft, city_can_draft);
 CIV3_NATIVE(thiscall, civ3::cities::draft, city_draft);

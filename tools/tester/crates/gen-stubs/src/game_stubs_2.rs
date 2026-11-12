@@ -17,7 +17,8 @@ fn game_stubs_2_0(t: &mut Tables) {
     t.game("scroll_bar_defaults_large", g(0, rl(&["ret"])).game());
     t.game("tech_picture", g(2, rl(&["ret 8"])).this().game());
     t.game("popup_picture_set", g(3, rl(&["ret 12"])).this().game());
-    t.game("civilopedia_tech_of_link", g(1, rl(&["ret 4"])).this().game());
+    t.game("civilopedia_link_record", g(1, rl(&["ret 4"])).this().game());
+    t.game("civilopedia_link_kind", g(1, rl(&["ret 4"])).this().game());
     t.game("advisors_open", g(1, rl(&["ret 4"])).this().game());
     // A debug remark (0x0058a900), printf's arguments after a level, which
     // the tester cannot copy: it keeps its return address in a global and

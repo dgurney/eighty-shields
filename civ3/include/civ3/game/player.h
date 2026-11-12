@@ -688,6 +688,9 @@ void start_revolution(rc::Cpu& c, Player p);
 int32_t war_weariness(rc::Cpu& c, Player p);
 void update_war_weariness(rc::Cpu& c, Player p);
 void start_golden_age(rc::Cpu& c, Player p);
+// After a wonder (civ3/game/city_wonders.cpp): a golden age begun where its
+// great wonders cover every trait of its civilization.
+void wonder_golden_age(rc::Cpu& c, Player p);
 void set_science_age(rc::Cpu& c, Player p, bool start);
 void update_cities_and_units(rc::Cpu& c, Player p);
 
@@ -1176,6 +1179,7 @@ CIV3_NATIVE(thiscall, civ3::players::start_revolution, player_start_revolution);
 CIV3_NATIVE(thiscall, civ3::players::war_weariness, player_war_weariness);
 CIV3_NATIVE(thiscall, civ3::players::update_war_weariness, player_update_war_weariness);
 CIV3_NATIVE(thiscall, civ3::players::start_golden_age, player_start_golden_age);
+CIV3_NATIVE(thiscall, civ3::players::wonder_golden_age, player_wonder_built);
 CIV3_NATIVE(thiscall, civ3::players::set_science_age, player_set_science_age);
 CIV3_NATIVE(thiscall, civ3::players::update_cities_and_units, player_update_cities_and_units);
 CIV3_NATIVE(thiscall, civ3::players::place_barbarian_camp, player_place_barbarian_camp);

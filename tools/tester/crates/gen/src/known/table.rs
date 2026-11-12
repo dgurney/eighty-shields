@@ -4,6 +4,18 @@ use super::*;
 
 pub static KNOWN: &[Known] = &[
     Known {
+        pattern: "^override city_production_picker \\| civ3_city_production_picker against ",
+        reason: "a city without an order (0x004b74fd to 0x004b77cc, which the AI's choice leaves where the city can build none of what it looks at): the original passes picker_select (0x004b77d8) the local its items' links are kept in, which nothing set yet, so the picker's choice is what the stack held; the rewrite chooses none, -1 (docs/re/departures.md, \"The production picker's choice without an order\"); only the choice's call and the picker's chosen (0x1c) can change",
+        allow: Allow { ranges: &[Range { base: Base::Field("esp", -0x5ffc), offset: 0x1c, size: 0x4 }], stub_traces: true, when: &[Ran { all: &[0x4b77cc], none: &[], starts: &[] }], known_fill: true, ..NONE },
+        states: 28,
+    },
+    Known {
+        pattern: "^override city_show_production_done \\| civ3_city_show_production_done against ",
+        reason: "a city without an order, whose picker the original's city_production_picker gives the choice the stack held (0x004b77cc, 0x004b77d8): the rewrite chooses none, -1 (docs/re/departures.md, \"The production picker's choice without an order\"); only the calls after can change: the choice's, the link's record and kind it reads after the popup (0x004b89e0) and the city's order set from them",
+        allow: Allow { stub_traces: true, when: &[Ran { all: &[0x4b77cc], none: &[], starts: &[] }], known_fill: true, ..NONE },
+        states: 62,
+    },
+    Known {
         pattern: "^override city_set_up \\| civ3_city_set_up against ",
         reason: "a new city's teleports this turn (0x36c), which neither the original's constructors nor its set-up set, so that until the first upkeep clears it (0x004be999) city_can_teleport (0x004c0f00) compares what the heap held there: the rewrite's set-up sets none, 0 (docs/re/departures.md, \"A new city's teleports\"); those four bytes only",
         allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x36c, size: 0x4 }], ..NONE },

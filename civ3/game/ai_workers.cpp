@@ -641,7 +641,7 @@ void ai_move_terraformer(Cpu& c, Unit u) {
 		if (orders() || u.state() != 0) return;
 		u.ai_city() = was;
 	}
-	if (static_cast<uint8_t>(virtual_at(c, depth, city.addr, City::method_30))) {
+	if (static_cast<uint8_t>(virtual_at(c, depth, city.addr, City::has_polluted_tile))) {
 		escortee_none();
 		state(state_stay);
 		if (orders() || u.state() != 0) {
@@ -665,7 +665,7 @@ void ai_move_terraformer(Cpu& c, Unit u) {
 			    !static_cast<uint8_t>(direct_at<map::tile>(c, depth, map, index).call_virtual(c, Tile::has_pollution_or_craters, {0}))) {
 				const int32_t size = city.population().size(), id = city.id();
 				const int32_t capital = others<int32_t>(c, globals::players_capital, int32_t{city.owner()});
-				const int32_t workable = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::method_44, {terrain_flag(u)}));
+				const int32_t workable = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::tiles_without_jobs, {terrain_flag(u)}));
 				if (plus(plus(id == capital ? 1 : 0, 1), size) < workable) skip = true;
 			}
 			if (!skip) {
@@ -792,7 +792,7 @@ void ai_move_terraformer(Cpu& c, Unit u) {
 			if (direct_at<map::tile>(c, depth, map, index).city_area() == -1 &&
 			    !static_cast<uint8_t>(direct_at<map::tile>(c, depth, map, index).call_virtual(c, Tile::has_pollution_or_craters, {0}))) {
 				const int32_t size = other.population().size();
-				if (size <= static_cast<int32_t>(virtual_at(c, depth, other.addr, City::method_44, {terrain_flag(u)}))) continue;
+				if (size <= static_cast<int32_t>(virtual_at(c, depth, other.addr, City::tiles_without_jobs, {terrain_flag(u)}))) continue;
 			}
 		}
 		if (from_unit(x, y, path_road, length) <= 0) continue;

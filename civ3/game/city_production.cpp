@@ -29,14 +29,14 @@ CIV3_RECOMPILED(city_get_order);
 CIV3_RECOMPILED(city_order_cost);
 CIV3_HAND_WRITTEN(player_improvement_cost);
 CIV3_HAND_WRITTEN(player_unit_cost);
-CIV3_RECOMPILED(city_confirm_production_switch);
+CIV3_HAND_WRITTEN(city_confirm_production_switch);
 CIV3_HAND_WRITTEN(city_add_or_remove_tile_yield);
 CIV3_HAND_WRITTEN(city_tile_in_area);
 CIV3_HAND_WRITTEN(city_recompute_food_and_yields);
 CIV3_HAND_WRITTEN(city_update_food_consumption);
 CIV3_HAND_WRITTEN(player_remove_unit_strategies);
 CIV3_HAND_WRITTEN(player_add_unit_strategies);
-CIV3_RECOMPILED(main_screen_wonder_started);
+CIV3_HAND_WRITTEN(main_screen_wonder_started);
 CIV3_HAND_WRITTEN(city_form_refresh);
 CIV3_HAND_WRITTEN(main_screen_confirm_population_unit);
 CIV3_HAND_WRITTEN(player_spawn_unit);
@@ -48,7 +48,7 @@ CIV3_HAND_WRITTEN(unit_set_state);
 CIV3_RECOMPILED(mp_send_unit);
 CIV3_HAND_WRITTEN(city_next_in_queue);
 CIV3_RECOMPILED(advisor_close);
-CIV3_RECOMPILED(city_show_production_done);
+CIV3_HAND_WRITTEN(city_show_production_done);
 CIV3_RECOMPILED(text_param_string);
 CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_RECOMPILED(game_wonder_built);
@@ -79,9 +79,9 @@ CIV3_RECOMPILED(replay_add);
 CIV3_HAND_WRITTEN(city_improvement_gold);
 CIV3_HAND_WRITTEN(city_can_take_outside_shields);
 CIV3_HAND_WRITTEN(city_improvement_shields);
-CIV3_RECOMPILED(wonder_movie_play);
+CIV3_HAND_WRITTEN(wonder_movie_play);
 CIV3_RECOMPILED(popup_form_set_text);
-CIV3_RECOMPILED(player_wonder_built);
+CIV3_HAND_WRITTEN(player_wonder_built);
 CIV3_RECOMPILED(player_can_research);
 CIV3_RECOMPILED(mp_unlock_technology);
 CIV3_RECOMPILED(trade_net_recompute_city_connections);
@@ -546,7 +546,7 @@ void add_building_if_done(rc::Cpu& c, City city) {
 	if ((building(c, b).characteristics() & Building::wonder) &&
 	    static_cast<uint8_t>(method_at(c, depth, civ3_game_wonder_built, globals::game, {u32(b)}))) {
 		if (!human(c, city)) {
-			virtual_at(c, depth, city.addr, City::method_54, {});
+			virtual_at(c, depth, city.addr, City::take_wonder, {});
 			read_order(c, depth, city, entry - 0x26cc, entry - 0x26d0);
 			if (Field<int32_t>(c.mem, entry - 0x26cc) != improvement || Field<int32_t>(c.mem, entry - 0x26d0) != b)
 				method_at(c, depth, civ3_city_wonder_lost, city.addr);

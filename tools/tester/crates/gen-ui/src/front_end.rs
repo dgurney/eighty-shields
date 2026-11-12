@@ -434,8 +434,45 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             int(string(cx, key)?)
         }
         "pedia-file" => int(pedia_file(cx, edge)?),
+        "pedia-entries" => int(pedia_entries(cx, edge)?),
+        "pedia-link" => {
+            // A link the game passes: none (-1, a picker's choice before one), or one of the entries, as
+            // civilopedia_link gives them (its table holds entries' indexes).
+            let count = cx.ctx.get::<PediaEntries>().expect("a pedia-link needs pedia-entries before it").0;
+            int(match edge {
+                Some(0) => -1,
+                Some(_) => count - 1,
+                None => cx.rng.randrange(-1, count),
+            })
+        }
         _ => int(records(cx, base)?),
     }
+}
+
+/// The count of the entries pedia-entries made, for pedia-link.
+struct PediaEntries(i64);
+
+/// The Civilopedia's entries as its reading makes them (civilopedia_read, 0x004c9930): each of a kind
+/// (Civilopedia::Kind) and its record's index in the scenario, or -1 for a section's head and the invalid
+/// entry; at least the 17 sections' heads.
+fn pedia_entries(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    let count: i64 = match edge {
+        Some(_) => 17,
+        None => cx.rng.choice(&[17, 18, 40, 300]),
+    };
+    let mut entries = Sparse::new(4 * count as usize);
+    for k in 0..count as usize {
+        let mut e = Sparse::new(0x134);
+        let kind = if k < 17 { 0xD } else { cx.rng.choice(&[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0xA, 0xB, 0xC, 0x10]) };
+        let record = if matches!(kind, 0xD | 0x10) { -1 } else { cx.rng.randrange_to(83) };
+        e.put(0x10C, &words(&[kind, record]));
+        entries.put(4 * k, &d(place_sparse(cx, &e)?));
+    }
+    let mut data = Sparse::new(0x917C);
+    data.put(0x9070, &d(count));
+    data.put(0x9178, &d(place_sparse(cx, &entries)?));
+    cx.ctx.set(PediaEntries(count));
+    place_sparse(cx, &data)
 }
 
 fn kinds() -> Vec<KindDecl> {
@@ -448,6 +485,8 @@ fn kinds() -> Vec<KindDecl> {
         KindDecl::new("pedia-file", 5),
         KindDecl::new("pedia-row", PEDIA_ROWS.len() as i64),
         KindDecl::new("pedia-kind", PEDIA_KINDS.len() as i64),
+        KindDecl::new("pedia-entries", 1).wide(),
+        KindDecl::new("pedia-link", 2),
         KindDecl::new("setup-leaders", 2),
         KindDecl::new("setup-human-leader", 2),
         kind("main-loop", 2, &["thiscall0", "thiscall1", "popup_text"]),

@@ -60,6 +60,16 @@ int32_t civilopedia_link(rc::Cpu& c, Civilopedia self, int32_t index, int32_t ki
 	return static_cast<int32_t>(rc::rd32(c.mem, self.links()[u32(kind)] + u32(index) * 4));
 }
 
+int32_t civilopedia_link_record(rc::Cpu&, Civilopedia self, int32_t link) {
+	if (link < 0 || link > self.count()) return -1;
+	return self.entry(link).record();
+}
+
+int32_t civilopedia_link_kind(rc::Cpu&, Civilopedia self, int32_t link) {
+	if (link < 0 || link > self.count()) return -1;
+	return self.entry(link).kind();
+}
+
 void civilopedia_open(rc::Cpu& c, Civilopedia self, uint32_t key, uint8_t remember) {
 	constexpr uint32_t depth = 0x18;
 	int32_t found = -1;
@@ -539,6 +549,8 @@ void civilopedia_read(rc::Cpu& c, Civilopedia self, uint32_t texts, uint32_t ico
 } // namespace civ3::ui
 
 CIV3_ADAPTER(civilopedia_link, civ3::ui::civilopedia_link);
+CIV3_ADAPTER(civilopedia_link_record, civ3::ui::civilopedia_link_record);
+CIV3_ADAPTER(civilopedia_link_kind, civ3::ui::civilopedia_link_kind);
 CIV3_ADAPTER(civilopedia_open, civ3::ui::civilopedia_open);
 CIV3_ADAPTER(civilopedia_show_entry, civ3::ui::civilopedia_show_entry);
 CIV3_ADAPTER(civilopedia_show, civ3::ui::civilopedia_show);

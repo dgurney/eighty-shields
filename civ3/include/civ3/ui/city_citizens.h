@@ -6,6 +6,7 @@
 #include "civ3/game/city.h"
 #include "civ3/native.h"
 #include "civ3/ui/context_menu.h"
+#include "civ3/ui/picker.h"
 
 namespace civ3::ui {
 
@@ -59,9 +60,18 @@ void city_citizen_menu(rc::Cpu& c, City self, int32_t x, int32_t y, Citizen citi
 // the order, which comes first here.
 void city_production_menu(rc::Cpu& c, City self, ContextMenu menu);
 
+// The same items without icons in `picker` (0x004b74d0), the order chosen:
+// the choices of the production-done popup (city_show_production_done).
+// A city with no order (the AI's choice for one that can build none of
+// what it looks at: ai_set_production) chooses none, where the original
+// passes picker_select a local nothing set (docs/re/departures.md, "The
+// production picker's choice without an order").
+void city_production_picker(rc::Cpu& c, City self, Picker picker);
+
 } // namespace civ3::ui
 
 CIV3_NATIVE(thiscall, civ3::ui::city_toggle_tile, city_toggle_tile);
 CIV3_NATIVE(thiscall, civ3::ui::city_cycle_specialist_type, city_cycle_specialist_type);
 CIV3_NATIVE(thiscall, civ3::ui::city_citizen_menu, city_citizen_menu);
 CIV3_NATIVE(thiscall, civ3::ui::city_production_menu, city_production_menu);
+CIV3_NATIVE(thiscall, civ3::ui::city_production_picker, city_production_picker);

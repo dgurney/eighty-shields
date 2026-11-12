@@ -145,7 +145,7 @@ const CITY_INSTRUCT_SLOT: i64 = 0x3C;
 // The AI's other slots that the production choice and the city's turn call (ai_production.cpp,
 // ai_city_turn.cpp), guests of their arguments, and those the air transports and the workers' search
 // ask of a city (ai_fleet.cpp, ai_units.cpp).
-const CITY_AI_SLOTS: [(i64, &str); 16] = [
+const CITY_AI_SLOTS: [(i64, &str); 17] = [
     (0x1C, "thiscall0_type"),
     (0x20, "thiscall2_type"),
     (0x24, "thiscall0_type"),
@@ -162,11 +162,14 @@ const CITY_AI_SLOTS: [(i64, &str); 16] = [
     (0x44, "city_count_44"),
     (0x48, "city_supported_units"),
     (0x3C, "city_instruct_worker"),
+    (0x34, "city_worst_worked_tile_slot"),
 ];
 // The network object's queue of moves' units (animation_queue.cpp).
 const MOVE_IDS: i64 = 0x44268;
 // The governments (GOVT, 0x1e8 bytes) and their military police limit.
 const GOVERNMENTS: i64 = 4;
+// The functions that weigh a tile by the AI's value of it (ai_city_slots.cpp).
+const TILE_VALUE_READERS: &[&str] = &["city_ai_tile_value", "city_worst_worked_tile", "city_assign_citizens"];
 const GOVERNMENT_SIZE: i64 = 0x1E8;
 const GOVERNMENT_POLICE: i64 = 0x1AC;
 const GOVERNMENT_FREE_UNITS: i64 = 0x1D0;
@@ -440,7 +443,7 @@ pub static MOVE_GUESTS: LazyLock<Vec<(&'static str, Option<i64>)>> = LazyLock::n
     for g in [
         "thiscall2", "thiscall6", "thiscall0_type", "thiscall2_type", "thiscall0_landmass", "getter", "civ_aggression", "player_best_government",
         "city_best_worker_tile_slot", "city_defenders_wanted", "unit_count_2c", "unit_escorts_needed", "unit_escorts_with_it", "city_level", "city_method_6c",
-        "city_count_44", "city_supported_units", "city_instruct_worker", "city_worker_job", "unit_tile_value", "unit_is_enemy_of_player", "player_attitude", "unit_target_value", "unit_step",
+        "city_count_44", "city_supported_units", "city_worst_worked_tile_slot", "city_instruct_worker", "city_worker_job", "unit_tile_value", "unit_is_enemy_of_player", "player_attitude", "unit_target_value", "unit_step",
     ] {
         out.push((g, None));
     }
@@ -1368,6 +1371,12 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
             // stock rules' are.
             let free = [rng.choice(&[-1, 0]), rng.choice(&[0, 1, 2, 4]), rng.choice(&[0, 1, 2, 4]), rng.choice(&[0, 1, 2, 4]), rng.choice(&[1, 1, 2])];
             govs.put((at + GOVERNMENT_FREE_UNITS) as usize, &dwords(&free));
+            // Its corruption (0 minimal to 5 communal), which the AI's value of a tile its city works asks
+            // (ai_city_slots.cpp's ai_tile_value, catastrophic's 4 taking no shields or commerce).
+            if TILE_VALUE_READERS.contains(&cx.ctx.function.as_str()) {
+                let v = cx.rng.randrange_to(6);
+                govs.put_u32((at + 0x18C) as usize, v);
+            }
         }
         let a = place_sparse(cx, &govs)?;
         uq::scenario_array(cx, "governments", a, GOVERNMENTS);
@@ -3512,6 +3521,69 @@ fn scenario_city_name(cx: &mut Cx, name: &[u8]) -> R<i64> {
 }
 
 /// A value of one of KINDS, with the edge'th case in edge states.
+/// The city as a game holds it for its citizens' assignment. Its default citizen (the scenario's
+/// default_citizen, 0x85c) makes no luxury, research or tax, as the specialists' choice takes the CTZN of
+/// the most and make_specialist refuses the default one. Now and then it has idle citizens (their tile
+/// byte 0) and no tile left to work (every tile of the world's pool another city's area or its own), as a
+/// city has whose area is full: the tester's stubs of city_start_working_tile and city_stop_working_tile
+/// change no citizen, so that idle citizens with a free tile would never end the assignment's loop of
+/// them (0x0043570b..0x004357f6), which only a real start_working_tile does.
+fn assigned_city(cx: &mut Cx, city: i64) {
+    if let (Some(&records), Some(&scenario)) = (cx.places.get("scenario_citizens"), cx.places.get("scenario")) {
+        let records = read32(cx.st, records);
+        let default = read32(cx.st, scenario + 0x85C);
+        if records != 0 && default >= 0 {
+            cx.st.write(records + 0x80 * default + 0x6C, &[0; 12]);
+        }
+    }
+    if cx.rng.random() < 0.6 {
+        return;
+    }
+    let m = world_map(cx.ctx);
+    let id = read32(cx.st, city + 0x20);
+    for t in m.pool.iter().chain([&m.dummy]) {
+        cx.st.write_le(*t + TILE_AREA, id, 2);
+    }
+    let slots = read32(cx.st, city + 0xE0);
+    let last = read32(cx.st, city + 0xEC);
+    if slots == 0 {
+        return;
+    }
+    for i in 0..=last {
+        let item = read32(cx.st, slots + 8 * i + 4);
+        if item != 0 && cx.rng.random() < 0.4 {
+            cx.st.write(item - 0x1C + 0x21, &[0]);
+        }
+    }
+}
+
+/// Other cities of the city's owner building wonders (great or small, a reducer of corruption now and
+/// then), with fewer shields toward them than the city has, which city_ai_take_wonder takes over.
+fn wonders_elsewhere(cx: &mut Cx, city: i64) {
+    let q = city_query(cx.ctx);
+    let records = read32(cx.st, cx.places["scenario_buildings"]);
+    let n = read32(cx.st, cx.places["scenario_building_count"]);
+    let Some(own) = q.cities.iter().position(|c| *c == city) else { return };
+    if records == 0 || n <= 0 {
+        return;
+    }
+    cx.st.write32(city + cq::CITY_SHIELDS, cx.rng.randrange(20, 300));
+    for (i, other) in q.cities.iter().enumerate() {
+        if *other == city || q.city_owners[i] != q.city_owners[own] || cx.rng.random() < 0.3 {
+            continue;
+        }
+        let b = cx.rng.randrange_to(n);
+        let at = records + cq::BUILDING_SIZE * b;
+        cx.st.write32(at + cq::BUILDING_CHARACTERISTICS, cx.rng.choice(&[4, 8]));
+        cx.st.write32(at + cq::BUILDING_SMALL_WONDER_FLAGS, cx.rng.choice(&[0, 0, 0x20]));
+        cx.st.write32(at + cq::BUILDING_COST, cx.rng.randrange(10, 60));
+        cx.st.write32(other + 0x4C, b);
+        cx.st.write32(other + 0x50, 1);
+        cx.st.write32(other + cq::CITY_SHIELDS, cx.rng.randrange(0, 20));
+        cx.st.write32(other + 0x3B8, 0);
+    }
+}
+
 pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
     match base {
         "production-city" => {
@@ -3705,6 +3777,14 @@ pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
         make_world(cx, None)?;
     }
     match base {
+        "move-unit-or-null" => {
+            // The unit city_ai_counts_unit asks of (the flags' counts pass one of the city's tile), or none, where
+            // the AI's production asks of a type (ai_production.cpp, ai_city_turn.cpp pass 0).
+            if edge == Some(0) || edge.is_none() && cx.rng.random() < 0.4 {
+                return Ok(0);
+            }
+            return value_of(cx, "move-unit", None);
+        }
         "move-unit-type" | "move-unit-type-or-none" => {
             // A PRTO record of the world, as the AI's production asks of each (and of none, -1, where it asks of a
             // city's defenders of any type).
@@ -3723,6 +3803,12 @@ pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
             let city = [cities[0], any][e];
             invariants::register(cx.st, "city", city);
             cx.ctx.set(ChosenCity(city));
+            if cx.ctx.function == "city_ai_take_wonder" {
+                wonders_elsewhere(cx, city);
+            }
+            if cx.ctx.function == "city_assign_citizens" {
+                assigned_city(cx, city);
+            }
             return Ok(city);
         }
         "move-tile" => {
@@ -4291,6 +4377,7 @@ pub fn module() -> Module {
             world("flip-city", 4),
             world("leader-unit", 4),
             KindDecl::new("move-unit-type", 2),
+            KindDecl::new("move-unit-or-null", 2),
             KindDecl::new("move-unit-type-or-none", 3),
             world("production-city", 160),
             world("move-colony", 2),

@@ -220,9 +220,9 @@ void ai_manage(Cpu& c, City city) {
 		Field<int32_t>(c.mem, ask_count.addr) = 0;
 		Field<uint8_t>(c.mem, ask_a.addr) = 0;
 		Field<uint8_t>(c.mem, ask_b.addr) = 0;
-		if (static_cast<uint8_t>(virtual_at(c, depth, city.addr, City::method_68, {ask_count.addr, ask_a.addr, ask_b.addr})) &&
+		if (static_cast<uint8_t>(virtual_at(c, depth, city.addr, City::flag_needs, {ask_count.addr, ask_a.addr, ask_b.addr})) &&
 		    turns() > 1 &&
-		    virtual_at(c, depth, city.addr, City::method_6c, {0, u32(Field<int32_t>(c.mem, order_id.addr).get())}) != 0)
+		    virtual_at(c, depth, city.addr, City::counts_unit, {0, u32(Field<int32_t>(c.mem, order_id.addr).get())}) != 0)
 			hurry(2);
 		const int32_t id = Field<int32_t>(c.mem, order_id.addr);
 		if (!direct_at<biq::unit_type::has_ability>(c, depth, type_of(c, id), 0xf) ||

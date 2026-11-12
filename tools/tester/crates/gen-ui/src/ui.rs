@@ -11,12 +11,14 @@ use civ3_gen::pack::choice_bytes;
 use civ3_gen::state::{Sparse, M32};
 use civ3_gen_checks::invariants;
 use civ3_gen_checks::memory::Memory;
+use civ3_gen_checks::real_biq;
 use civ3_gen_controls::ui_parts::{self, begin, font, list_box, list_box_parent, CHOICES_SIZE, CHOICES_VBTABLE, CHOICE_KINDS, LIST_NAMES};
 use civ3_gen_core::registry::{CopyRule, Hook, KindDecl, Module, Phase};
 use civ3_gen_engine::common::{self, kind, *};
 use civ3_gen_files::scenario_list;
 use civ3_gen_rules::rules;
 use civ3_gen_stubs::consts::{POPUP_FORM, SPAWNED_UNIT};
+use civ3_gen_stubs::marks::interface_art::{RESOLVE_MAGIC, RESOLVE_MARK, RESOLVE_NAME, RESOLVE_PATH};
 use civ3_gen_stubs::marks::ui::{TEXT_BUFFER_MAGIC, TEXT_BUFFER_MARK};
 use civ3_gen_units::city_queries::CityQuery;
 use civ3_gen_units::player_queries as pq;
@@ -1183,7 +1185,57 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "list-box" => int(list_box(cx, edge)?),
         "list-box-base" => int(list_box(cx, edge)? + ui_parts::LIST_BOX_BASE as i64),
         "window" => int(window(cx, edge)?),
-        "main-screen" => int(main_screen(cx, edge)?),
+        "main-screen" => {
+            let at = main_screen(cx, edge)?;
+            if cx.ctx.function == "main_screen_wonder_started" {
+                // Its popup at 0x1668c, whose text slot (0x170) the report sets, a callback.
+                let vtable = table(cx, &[(0x170, "thiscall6")])?;
+                cx.st.write32(at + 0x1668C, vtable);
+                // Whether the player's turn waits for its end (MainScreen::turn_waiting), mostly not.
+                let waiting = if cx.rng.random() < 0.2 { 1 } else { 0 };
+                cx.st.write(at + 0x2E198, &[waiting]);
+                // The screen's player's contacts with the others (players_contact, a dword each), as a game
+                // has them: none with itself.
+                if let (Some(&contact), Some(screen)) = (cx.places.get("players_contact"), cx.st.read_word32(at + 0x4DBC)) {
+                    for k in 0..32 {
+                        let v = if k == screen || cx.rng.random() < 0.4 { 0 } else { 1 };
+                        cx.st.write32(contact + 0x20E4 * screen + 4 * k, v);
+                    }
+                }
+            }
+            int(at)
+        }
+        "wonder-splash" => {
+            // The wonder splash (wonder_movie, 0x00ca6160), as its static constructor (0x005cf560) leaves it,
+            // or as an earlier splash left it: callbacks for its vtable's run (0x110) and its eye's and Close's
+            // buttons' (0xdb0, 0x1484) show (0x8) and enable (0x4), which button_create's stub doesn't set.
+            let at = cx.places["wonder_movie"];
+            write_table(cx, at, &[(0x110, "thiscall3")])?;
+            for button in [0xDB0, 0x1484] {
+                write_table(cx, at + button, &[(0x4, "thiscall1"), (0x8, "thiscall0")])?;
+            }
+            // The pictures pcx_read's stub reads (the background, the icon and the eye's): of the art's sizes,
+            // or none where a read fails, as one does without the room for its jgl surface.
+            let image = table(cx, &[(0xD8, "surface_width"), (0xDC, "surface_height")])?;
+            let image = civ3_gen_units::place(cx, &d(image))?;
+            cx.st.write(civ3_gen_stubs::marks::hall_of_fame::HOF_IMAGE, &d(image));
+            cx.ctx.pcx_reads_hold = cx.rng.random() < 0.8;
+            int(at)
+        }
+        "splash-wonder" => int(splash_wonder(cx)?),
+        "biq-great-wonder" => {
+            // A great wonder of conquests.biq's BLDG records (biq-records:BLDG): its index.
+            let wonders: Vec<i64> = real_biq::first_file_records("BLDG")
+                .iter()
+                .enumerate()
+                .filter(|(_, body)| {
+                    let m = real_biq::memory("BLDG", body);
+                    u32::from_le_bytes(m[0xF0..0xF4].try_into().unwrap()) & 0x4 != 0
+                })
+                .map(|(i, _)| i as i64)
+                .collect();
+            int(*cx.rng.choice_ref(&wonders))
+        }
         "main-screen-keys" => int(main_screen_keys(cx, edge)?),
         "main-screen-menu" => int(main_screen_menu(cx, edge)?),
         "main-gui" => int(main_gui(cx, edge)?),
@@ -1429,7 +1481,10 @@ fn kinds() -> Vec<KindDecl> {
         KindDecl::new("list-box-text", 5),
         kind("window", 3, &["thiscall0", "thiscall1", "cdecl0"]),
         kind("window-control", 3, &["thiscall1"]),
-        KindDecl::new("main-screen", 3).wide(),
+        KindDecl::new("main-screen", 3).wide().guests(&[("thiscall6", None)]),
+        kind("wonder-splash", 1, &["thiscall0", "thiscall1", "thiscall3"]),
+        KindDecl::new("splash-wonder", 1),
+        KindDecl::new("biq-great-wonder", 1),
         kind("main-screen-units", 3, &["thiscall0", "thiscall1"]).wide(),
         KindDecl::new("main-screen-unit", 3),
         kind("main-screen-keys", 2, &["thiscall0", "thiscall1", "popup_text", "thiscall3"]).wide(),
@@ -1449,6 +1504,45 @@ fn kinds() -> Vec<KindDecl> {
         KindDecl::new("debug-unit-types", 1),
         KindDecl::new("debug-experience", 1),
     ]
+}
+
+/// A wonder that a city of the screen's player has built (the splash's only caller, 0x004ad4f8, plays it for
+/// a great or small wonder): one of conquests.biq's BLDG records (biq-records:BLDG), with the splash's files as
+/// the game's text has them, each now and then without its entry: Text\PediaIcons.txt with the wonder's
+/// WON_SPLASH_ picture, which the resolver finds (marks::interface_art::RESOLVE_MARK), and the script with
+/// WONDERSPLASH, at a path script_file names.
+fn splash_wonder(cx: &mut Cx) -> R<i64> {
+    const PEDIA_PATH: &[u8] = b"t\\icons.txt";
+    const SCRIPT_PATH: &[u8] = b"t\\script.txt";
+    let records = real_biq::first_file_records("BLDG");
+    let wonders: Vec<(usize, Vec<u8>)> = records
+        .iter()
+        .enumerate()
+        .filter_map(|(i, body)| {
+            let m = real_biq::memory("BLDG", body);
+            let kinds = u32::from_le_bytes(m[0xF0..0xF4].try_into().unwrap());
+            (kinds & 0xC != 0).then(|| (i, m[0x64..0x84].split(|b| *b == 0).next().unwrap().to_vec()))
+        })
+        .collect();
+    let (index, key) = cx.rng.choice_ref(&wonders).clone();
+    let mut icons = b"; the civilopedia's icons\r\n".to_vec();
+    if cx.rng.random() < 0.85 {
+        icons.extend_from_slice(b"#WON_SPLASH_");
+        icons.extend_from_slice(&key);
+        icons.extend_from_slice(b"\r\nart\\wonder splash\\pyramid.pcx\r\n");
+    }
+    let mut script = b"; the script\r\n".to_vec();
+    if cx.rng.random() < 0.85 {
+        script.extend_from_slice(b"#WONDERSPLASH\r\n$RULER_TITLE0, we have completed $LINK0 in $CITY1.\r\n");
+    }
+    let path = string(cx, PEDIA_PATH)?;
+    cx.st.write(RESOLVE_MARK, &d(RESOLVE_MAGIC));
+    cx.st.write(RESOLVE_NAME, &d(cx.places["str_pedia_icons"]));
+    cx.st.write(RESOLVE_PATH, &d(path));
+    let name = string(cx, SCRIPT_PATH)?;
+    cx.st.write(cx.places["script_file"], &d(name));
+    crate::interface_art::text_files(cx, &[(PEDIA_PATH, &icons), (SCRIPT_PATH, &script)])?;
+    Ok(index as i64)
 }
 
 pub fn module() -> Module {

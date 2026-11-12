@@ -24,6 +24,7 @@ differs from the original and isn't listed here is a bug.
 | [The file browser's lost focus](#the-file-browsers-lost-focus) | OK clicked in a browser whose window has moved no focus, the last control to lose it at its text field's address | The field lost nothing | Whether the name is taken as typed, where its controls moved without the focus |
 | [The game popup's picture after its caller](#the-game-popups-picture-after-its-caller) | A show of the game's popup that reads a picture before a reset, after a free tech or a research choice | No picture | The popup's layout and drawing |
 | [A Mayan date of no unit](#a-mayan-date-of-no-unit) | The Mayan calendar on, a date of a time unit other than years, months and weeks | No text | The date's text |
+| [The production picker's choice without an order](#the-production-pickers-choice-without-an-order) | The production-done popup of a city left without an order | No choice | The picker's choice, the city's next order |
 
 ## Adding a case
 
@@ -341,3 +342,36 @@ reasons cite these sections by title, so a renamed section means updating them t
 - **Differs:** the text appended to the output.
 - **Known:** none: no tester state has a date of another unit (the kinds' are years, months
   and weeks), and no session plays a scenario of one.
+
+## The production picker's choice without an order
+
+- **Where:** `city_production_picker`, 0x004b74d0, which fills the picker of
+  `city_show_production_done` (0x004b8740) with what the city can build.
+- **When:** the popup shows what the screen's player's city built: a unit
+  (`city_spawn_unit_if_done`'s call at 0x004b9113) or an improvement (`city_add_building_if_done`'s,
+  0x004b96fe). Just before it, the city's queue gives no
+  next order (`city_next_in_queue`, 0x004b90c4 and 0x004b96b7, returns 0), so the city's slot
+  0x58, `ai_set_production` (0x00436fe0), chooses with `ask` 1 (0x004b90d3, 0x004b96c6). That
+  first sets the order to none (`set_production` with 0 and -1, 0x00437011), then sets the one
+  it chose (0x004371b6), which is none in two ways:
+  - no defender on the city's tile (or one, in a young city of a small peaceful empire), and
+    the governor doesn't forbid it: the cheapest defender or attacker
+    (`cheapest_defender_order`, 0x0042bee0, called at 0x00437195), which is none where the city
+    can build no unit of either strategy;
+  - else `choose_production` (0x0042c8a0, called at 0x004371a3), which is none where the city
+    can build none of the improvements and units it weighs.
+
+  The scenario's rules decide what a city can build, so the code doesn't rule this out.
+- **Original:** with an order of neither kind, the picker's first item and its link are skipped
+  (0x004b74fd to 0x004b77cc), and `picker_select` (0x004b77d8) takes the local the items' links
+  are kept in, which nothing set yet: what the stack holds there. A value other than -1 becomes
+  the picker's choice, which `city_show_production_done` reads after the popup (0x004b89e0) and
+  makes the city's order (`civilopedia_link_record`, `civilopedia_link_kind`, `set_production`)
+  where the person doesn't choose another.
+- **Rewrite:** chooses none (-1), so the picker keeps its constructor's none.
+- **Differs:** the picker's choice and its drawing, and the city's next order where the person
+  leaves the picker as it opened.
+- **Known:** `city_production_picker`, the choice's call and the picker's `chosen`, and
+  `city_show_production_done`, the calls after the choice, both only in the states that run
+  0x004b77cc.
+

@@ -216,7 +216,7 @@ void Choice::count() {
 	Field<int32_t>(c.mem, slot_68_count().addr) = 0;
 	Field<uint8_t>(c.mem, slot_68_a().addr) = 0;
 	Field<uint8_t>(c.mem, slot_68_b().addr) = 0;
-	slot_68 = static_cast<uint8_t>(virtual_at(c, depth, city.addr, City::method_68,
+	slot_68 = static_cast<uint8_t>(virtual_at(c, depth, city.addr, City::flag_needs,
 	                                          {slot_68_count().addr, slot_68_a().addr, slot_68_b().addr})) != 0;
 
 	const IdList units = the_unit_list(c);
@@ -1176,7 +1176,7 @@ int32_t Choice::unit_value(int32_t t) {
 	}
 	if (slot_68) {
 		const uint8_t asked = r.unit_class() != 0 ? Field<uint8_t>(c.mem, slot_68_b().addr) : Field<uint8_t>(c.mem, slot_68_a().addr);
-		if (asked && virtual_at(c, depth, city.addr, City::method_6c, {0, u32(t)}) != 0) {
+		if (asked && virtual_at(c, depth, city.addr, City::counts_unit, {0, u32(t)}) != 0) {
 			rc::fpush(c, static_cast<double>(v));
 			rc::farith(c, 0, rc::ldf32(c.mem, globals::float_4_b), '*', false);
 			v = static_cast<int32_t>(direct_at<crt::_ftol>(c, depth));

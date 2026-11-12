@@ -37,6 +37,7 @@ use civ3_gen_stubs::consts::ART_SIZE;
 use civ3_gen_stubs::files_stubs::{ATTR_NORMAL, FS_FAIL};
 use civ3_gen_stubs::marks::hall_of_fame::HOF_IMAGE;
 use civ3_gen_stubs::marks::interface_art::{RESOLVE_MAGIC, RESOLVE_MARK, RESOLVE_NAME, RESOLVE_PATH};
+use civ3_gen_units::city_queries::CityQuery;
 use civ3_gen_units::{place as place_bytes, place_sparse};
 use civ3_gen_world::cx::Cx;
 
@@ -181,11 +182,22 @@ fn pedia_icons(cx: &mut Cx, keys: &[&[u8]]) -> Vec<u8> {
 /// The stdio world's file at `path` holding `data`, on a free stream and handle, which the reader's open
 /// takes: no failure of the stdio world's, as the game's files read whole.
 pub fn text_file(cx: &mut Cx, path: &'static [u8], data: &[u8]) -> R<()> {
+    text_files(cx, &[(path, data)])
+}
+
+/// The stdio world's files at their paths, each in a file of its own, as text_file makes one.
+pub fn text_files(cx: &mut Cx, files: &[(&'static [u8], &[u8])]) -> R<()> {
     let w = cx.world.as_deref_mut().expect("a text file needs the stdio world");
     cx.st.write32(w.fs + FS_FAIL, 0);
     free_stream(cx.rng, cx.lay, cx.st, cx.places, w)?;
-    let i = (0..w.files.len()).find(|i| w.records[*i].2 >= data.len() as i64).expect("a file of the world with room for the text");
-    set_file(cx.st, w, i, Some(data), Some(path), Some(ATTR_NORMAL));
+    let mut taken = Vec::new();
+    for (path, data) in files {
+        let i = (0..w.files.len())
+            .find(|i| !taken.contains(i) && w.records[*i].2 >= data.len() as i64)
+            .expect("a file of the world with room for the text");
+        taken.push(i);
+        set_file(cx.st, w, i, Some(data), Some(path), Some(ATTR_NORMAL));
+    }
     // No key indexes: the reader seeks its keys line by line.
     if let Some(indexes) = cx.places.get("text_indexes").copied() {
         for k in 0..TEXT_INDEXES {
@@ -226,6 +238,65 @@ fn improvements(cx: &mut Cx) -> R<i64> {
     text_file(cx, PEDIA_PATH, &text)?;
     cx.ctx.get_or_insert_with(Keys::default).buildings = n;
     Ok(0)
+}
+
+/// A building's art record as improvement_art_load leaves it (improvement_art_init's kind, single, by era or
+/// by culture group, and its row; its paths, one for each era or culture group, some none).
+fn improvement_record(cx: &mut Cx, record: &mut Sparse, at: usize) -> R<()> {
+    let mut paths = [0i64; 10];
+    for (k, path) in paths.iter_mut().enumerate() {
+        if cx.rng.random() < 0.85 {
+            *path = string(cx, format!("art\\city screen\\b{k}.pcx").as_bytes())?;
+        }
+    }
+    let small = place_bytes(cx, &words(&paths[..5]))?;
+    let large = place_bytes(cx, &words(&paths[5..]))?;
+    record.put(at, &words(&[cx.rng.randrange_to(3), cx.rng.randrange_to(30)]));
+    record.put(at + 0x38, &words(&[small, large]));
+    Ok(())
+}
+
+/// What improvement_art_path reads of the players: each one's era (0 to 3) and civilization, whose record's
+/// culture group (0x90c, of the five) it takes; and the pictures pcx_read's stub gives, or none.
+fn improvement_players(cx: &mut Cx) -> R<()> {
+    const PLAYER_SIZE: i64 = 0x20E4;
+    const RACE_SIZE: i64 = 0x974;
+    const RACE_CULTURE: usize = 0x90C;
+    let races = 8;
+    let mut civs = Sparse::new((RACE_SIZE * races) as usize);
+    for r in 0..races as usize {
+        civs.put(RACE_SIZE as usize * r + RACE_CULTURE, &d(cx.rng.randrange_to(5)));
+    }
+    let civs = place_sparse(cx, &civs)?;
+    cx.st.write32(cx.places["scenario_civilizations"], civs);
+    for p in 0..32 {
+        cx.st.write32(cx.places["players_era"] + PLAYER_SIZE * p, cx.rng.randrange_to(4));
+        cx.st.write32(cx.places["players_race"] + PLAYER_SIZE * p, cx.rng.randrange_to(races));
+    }
+    cx.ctx.pcx_reads_hold = cx.rng.random() < 0.8;
+    Ok(())
+}
+
+fn improvement_icon(cx: &mut Cx) -> R<i64> {
+    let mut record = Sparse::new(RECORD_SIZE as usize);
+    improvement_record(cx, &mut record, 0)?;
+    improvement_players(cx)?;
+    place_sparse(cx, &record)
+}
+
+/// The buildings' art records of a city-world's buildings, as the start-up's improvement_art_load leaves
+/// them (an array of new[], its count before it); the world has the players' eras and civilizations that
+/// improvement_art_path reads.
+fn loaded_improvements(cx: &mut Cx) -> R<i64> {
+    let q = cx.ctx.get::<CityQuery>().expect("an art-improvements-loaded needs a city-world before it").clone();
+    let n = q.n.max(1);
+    let mut records = Sparse::new((RECORD_SIZE * n + 4) as usize);
+    records.put(0, &d(n));
+    for b in 0..n as usize {
+        improvement_record(cx, &mut records, 4 + RECORD_SIZE as usize * b)?;
+    }
+    cx.ctx.pcx_reads_hold = cx.rng.random() < 0.8;
+    Ok(place_sparse(cx, &records)? + 4)
 }
 
 /// The buildings' art the last load made, or none yet: a count before its records, which the
@@ -326,6 +397,8 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
             cx.st.write(at, &bytes);
             int(at)
         }
+        "art-improvement-icon" => int(improvement_icon(cx)?),
+        "art-improvements-loaded" => int(loaded_improvements(cx)?),
         "art-pedia-icons" => int(improvements(cx)?),
         "art-improvements" => int(old_improvements(cx, edge)?),
         "main-gui-art" => int(main_gui(cx, edge)?),
@@ -346,6 +419,8 @@ pub fn module() -> Module {
         KindDecl::new("art-improvement-kind", 3),
         KindDecl::new("art-improvement-number", 1),
         KindDecl::new("art-improvement-memory", 1),
+        KindDecl::new("art-improvement-icon", 1).wide(),
+        KindDecl::new("art-improvements-loaded", 1).wide(),
         KindDecl::new("art-pedia-icons", 1).files().wide(),
         KindDecl::new("art-improvements", 2),
         kind("main-gui-art", 3, names).files().wide(),

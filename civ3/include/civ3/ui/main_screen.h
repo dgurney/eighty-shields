@@ -417,6 +417,9 @@ void main_screen_assemble_units(rc::Cpu& c, MainScreen self);
 // it: a popup for its killer, else a summary (civ3/ui/main_screen.cpp).
 void main_screen_civ_destroyed(rc::Cpu& c, MainScreen self, int32_t dead, int32_t killer);
 
+// Another player's wonder begun, as the travelers report it (civ3/game/city_wonders.cpp).
+void main_screen_wonder_started(rc::Cpu& c, MainScreen self, int32_t player, int32_t building);
+
 // `unit` selected (0x004dba70, C3X's
 // Main_Screen_Form_set_selected_unit), or none; nothing for the selected
 // one, or one that moves with others in a network game. The selection's
@@ -565,6 +568,7 @@ int32_t unit_id_list_insert_after(rc::Cpu& c, UnitIdList list, int32_t id, uint3
 } // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_map_message, main_screen_map_message);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_wonder_started, main_screen_wonder_started);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_right_click_tile, main_screen_right_click_tile);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_next_unit, main_screen_next_unit);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_assemble_units, main_screen_assemble_units);

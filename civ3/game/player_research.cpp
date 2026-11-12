@@ -34,7 +34,7 @@ CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(text_param_link);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_RECOMPILED(civilopedia_link);
-CIV3_RECOMPILED(civilopedia_tech_of_link);
+CIV3_HAND_WRITTEN(civilopedia_link_record);
 CIV3_RECOMPILED(scenario_era_name);
 CIV3_RECOMPILED(player_suggest_research);
 CIV3_RECOMPILED(context_menu_construct);
@@ -519,7 +519,7 @@ int32_t choose_research(rc::Cpu& c, Player p, uint32_t goal_reached_arg) {
 			int32_t t;
 			do {
 				const auto selected = [&] {
-					return static_cast<int32_t>(method_at(c, depth, civ3_civilopedia_tech_of_link, globals::civilopedia,
+					return static_cast<int32_t>(method_at(c, depth, civ3_civilopedia_link_record, globals::civilopedia,
 					                                      {Field<uint32_t>(c.mem, list + list_selected)}));
 				};
 				if (multiplayer_at()) {

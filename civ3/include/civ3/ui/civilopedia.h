@@ -296,6 +296,12 @@ namespace ui {
 // the game's texts link to: the kind's table (0x3618) read at `index`.
 int32_t civilopedia_link(rc::Cpu& c, Civilopedia self, int32_t index, int32_t kind);
 
+// The record (0x004cbbf0) and the kind (0x004cbbc0) of the entry a link
+// names, -1 for a link below 0 or past the count; a link of the count
+// passes, reading the pointer after the last.
+int32_t civilopedia_link_record(rc::Cpu& c, Civilopedia self, int32_t link);
+int32_t civilopedia_link_kind(rc::Cpu& c, Civilopedia self, int32_t link);
+
 // The Civilopedia opened at the entry whose key is `key` (0x004cbe10,
 // C3X's Civilopedia_open), or at none (-1) where no entry has
 // it: civilopedia_show_entry with `remember`.
@@ -338,6 +344,8 @@ void civilopedia_read(rc::Cpu& c, Civilopedia self, uint32_t texts, uint32_t ico
 } // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::ui::civilopedia_link, civilopedia_link);
+CIV3_NATIVE(thiscall, civ3::ui::civilopedia_link_record, civilopedia_link_record);
+CIV3_NATIVE(thiscall, civ3::ui::civilopedia_link_kind, civilopedia_link_kind);
 CIV3_NATIVE(thiscall, civ3::ui::civilopedia_open, civilopedia_open);
 CIV3_NATIVE(thiscall, civ3::ui::civilopedia_show_entry, civilopedia_show_entry);
 CIV3_NATIVE(thiscall, civ3::ui::civilopedia_show, civilopedia_show);

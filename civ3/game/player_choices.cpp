@@ -134,7 +134,7 @@ void set_capital(rc::Cpu& c, Player p, City city) {
 void cities_method_4c(rc::Cpu& c, Player p) {
 	for (int32_t i = 0; i <= the_city_list(c).last(); ++i)
 		if (const City city = find_city(the_city_list(c), i); city && int32_t{city.owner()} == p.id())
-			call_virtual(c, city.addr, City::method_4c);
+			call_virtual(c, city.addr, City::rush_unit);
 }
 
 // The land unit type it can build and has a unit of with the best of three

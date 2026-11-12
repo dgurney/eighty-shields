@@ -398,13 +398,23 @@ city_add_population = { frame = [], registers = [] }
 city_add_war_happiness = { frame = [], registers = [] }
 city_add_war_weariness = { frame = [], registers = [] }
 city_ai_choose_production = { frame = [], registers = [] }
+city_ai_counts_unit = { frame = [], registers = [] }
 city_ai_defenders_short = { frame = [], registers = [] }
+city_ai_enough_defenders = { frame = [], registers = [] }
+city_ai_flags = { frame = [], registers = [] }
+city_ai_has_polluted_tile = { frame = [], registers = [] }
+city_ai_keeps = { frame = [], registers = [] }
 city_ai_manage = { frame = [], registers = [] }
 city_ai_prefers_irrigation = { frame = [], registers = [] }
+city_ai_rush_unit = { frame = [], registers = [] }
 city_ai_set_production = { frame = [], registers = [] }
+city_ai_take_wonder = { frame = [], registers = [] }
 city_ai_terraform_pays = { frame = [], registers = [] }
+city_ai_tile_value = { frame = [], registers = [] }
+city_ai_tiles_without_jobs = { frame = [], registers = [] }
 city_ai_unit_value = { frame = [], registers = [] }
 city_air_defence = { frame = [], registers = [] }
+city_assign_citizens = { frame = [], registers = [] }
 city_at = { frame = [], registers = [] }
 city_base_construct = { frame = [], registers = [] }
 city_base_delete = { frame = [], registers = [] }
@@ -440,6 +450,7 @@ city_citizen_count = { frame = [], registers = [] }
 city_citizen_menu = { frame = [], registers = [] }
 city_citizens_in_state = { frame = [], registers = [] }
 city_compute_corrupted_yield = { frame = [], registers = [] }
+city_confirm_production_switch = { frame = [], registers = [] }
 city_construct = { frame = [], registers = [] }
 city_controls_tile = { frame = [], registers = [] }
 city_count_citizens_of_race = { frame = [], registers = [] }
@@ -586,6 +597,7 @@ city_production_button_draw = { frame = [], registers = [] }
 city_production_button_part_delete = { frame = [], registers = [] }
 city_production_button_right_click = { frame = [], registers = [] }
 city_production_menu = { frame = [], registers = [] }
+city_production_picker = { frame = [], registers = [] }
 city_quell_resistance = { frame = [], registers = [] }
 city_queue_add = { frame = [], registers = [] }
 city_queue_set = { frame = [], registers = [] }
@@ -615,6 +627,7 @@ city_set_production = { frame = [], registers = [] }
 city_set_shields = { frame = [], registers = [] }
 city_set_up = { frame = [], registers = [] }
 city_shields_toward_order = { frame = [], registers = [] }
+city_show_production_done = { frame = [], registers = [] }
 city_size_level = { frame = [], registers = [] }
 city_spawn_pollution = { frame = [], registers = [] }
 city_spawn_unit_if_done = { frame = [], registers = [] }
@@ -625,6 +638,7 @@ city_sprites_initialize = { frame = [], registers = [] }
 city_start_working_tile = { frame = [], registers = [] }
 city_stop_working_tile = { frame = [], registers = [] }
 city_stops_stealth_attack = { frame = [], registers = [] }
+city_supported_units = { frame = [], registers = [] }
 city_takes_special_bombard = { frame = [], registers = [] }
 city_tile_in_area = { frame = [], registers = [] }
 city_tile_yield_at = { frame = [], registers = [] }
@@ -637,6 +651,7 @@ city_update_culture = { frame = [], registers = [] }
 city_update_food_consumption = { frame = [], registers = ["ecx"] }
 city_upgrade_type = { frame = [], registers = [] }
 city_wealth_income = { frame = [], registers = [] }
+city_worst_worked_tile = { frame = [], registers = [] }
 city_write = { frame = [], registers = [] }
 city_zoom_to = { frame = [], registers = [] }
 civ3_folder = { frame = [], registers = [] }
@@ -693,6 +708,8 @@ civilopedia_invalid_page = { frame = [], registers = [] }
 civilopedia_invalid_picture = { frame = [], registers = [] }
 civilopedia_key = { frame = [], registers = [] }
 civilopedia_link = { frame = [], registers = [] }
+civilopedia_link_kind = { frame = [], registers = [] }
+civilopedia_link_record = { frame = [], registers = [] }
 civilopedia_move = { frame = [], registers = [] }
 civilopedia_next = { frame = [], registers = [] }
 civilopedia_open = { frame = [], registers = [] }
@@ -1461,6 +1478,7 @@ improvement_art_construct = { frame = [], registers = [] }
 improvement_art_free = { frame = [], registers = [] }
 improvement_art_init = { frame = [], registers = [] }
 improvement_art_load = { frame = [], registers = [] }
+improvement_art_load_icon = { frame = [], registers = [] }
 improvements_list_click = { frame = [], registers = [] }
 improvements_list_slot_74 = { frame = [], registers = [] }
 improvements_list_slot_80 = { frame = [], registers = [] }
@@ -1610,6 +1628,7 @@ main_screen_select_unit = { frame = [], registers = [] }
 main_screen_tile_to_point = { frame = [], registers = [] }
 main_screen_unit_at = { frame = [], registers = [] }
 main_screen_upgrade_all_units = { frame = [], registers = [] }
+main_screen_wonder_started = { frame = [], registers = [] }
 malloc = { frame = [], registers = [] }
 map_add_bonus_grassland = { frame = [], registers = [] }
 map_add_continent = { frame = [], registers = [] }
@@ -2205,6 +2224,7 @@ player_war_count = { frame = [], registers = [] }
 player_war_target_value = { frame = [], registers = [] }
 player_war_weariness = { frame = [], registers = [] }
 player_weakest_target_city = { frame = [], registers = [] }
+player_wonder_built = { frame = [], registers = [] }
 player_workers_at = { frame = [], registers = [] }
 player_would_yield_to_demand = { frame = [], registers = [] }
 player_write = { frame = [], registers = [] }
@@ -2808,6 +2828,7 @@ string_trim = { frame = [], registers = [] }
 string_trim_end = { frame = [], registers = [] }
 string_trim_start = { frame = [], registers = [] }
 strncpy = { frame = [], registers = [] }
+summary_open_culture_advisor = { frame = [], registers = [] }
 surface_add_dropdown_spot = { frame = [], registers = [] }
 surface_append_text_flow = { frame = [], registers = [] }
 surface_append_text_measure = { frame = [], registers = [] }
@@ -3684,6 +3705,7 @@ windows_redraw = { frame = [], registers = [] }
 windows_refresh_clips = { frame = [], registers = [] }
 windows_update = { frame = [], registers = [] }
 wonder_movie_initialize = { frame = [], registers = [] }
+wonder_movie_play = { frame = [], registers = [] }
 wonder_splash_draw = { frame = [], registers = [] }
 wonders_screen_button = { frame = [], registers = [] }
 wonders_screen_click = { frame = [], registers = [] }

@@ -34,6 +34,8 @@ CIV3_HAND_WRITTEN(text_reader_close);
 CIV3_HAND_WRITTEN(text_reader_base_destruct);
 CIV3_HAND_WRITTEN(text_param_string);
 CIV3_RECOMPILED(error_message);
+CIV3_RECOMPILED(improvement_art_path);
+CIV3_HAND_WRITTEN(sprite_copy_surface);
 CIV3_RECOMPILED(crt_isdigit);
 CIV3_RECOMPILED(controls_load_art);
 CIV3_RECOMPILED(cursors_load_art);
@@ -373,6 +375,20 @@ void improvement_art_load(rc::Cpu& c, gaddr<const char> file) {
 	method_at(c, depth, civ3_text_reader_base_destruct, reader);
 }
 
+Sprite improvement_art_load_icon(rc::Cpu& c, ImprovementArt self, int32_t player, bool large) {
+	constexpr uint32_t depth = 0x2c8;
+	const uint32_t surface = c.esp - 0x2c4;
+	method_at(c, depth, civ3_surface_construct, surface);
+	const uint32_t path = method_at(c, depth, civ3_improvement_art_path, self.addr, {u32(player), large ? 1u : 0u});
+	const gaddr<char> file = direct_at<paths::scenario_resolve>(c, depth, the_scenario(c), gaddr<const char>(path), true);
+	method_at(c, depth, civ3_pcx_read, surface, {file.addr, 0, 0, 0x100, 1});
+	const uint32_t size = large ? 0x80 : 0x20;
+	const Sprite sprite = self.sprite();
+	method_at(c, depth, civ3_sprite_copy_surface, sprite.addr, {surface, 0, 0, size, size, 1, 1});
+	method_at(c, depth, civ3_surface_destruct, surface);
+	return sprite;
+}
+
 void improvement_art_init(rc::Cpu& c, ImprovementArt self, int32_t kind, int32_t number) {
 	self.kind() = kind;
 	self.number() = number;
@@ -561,6 +577,7 @@ CIV3_ADAPTER(movement_leds_load, civ3::ui::movement_leds_load);
 CIV3_ADAPTER(improvement_art_load, civ3::ui::improvement_art_load);
 CIV3_ADAPTER(main_gui_load_art, civ3::ui::main_gui_load_art);
 CIV3_ADAPTER(improvement_art_init, civ3::ui::improvement_art_init);
+CIV3_ADAPTER(improvement_art_load_icon, civ3::ui::improvement_art_load_icon);
 
 // A building's art record as the vector constructor makes each (0x0054c820):
 // its sprite constructed, no kind, number or names.

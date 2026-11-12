@@ -571,7 +571,7 @@ void ai_air_transport(Cpu& c, Unit u) {
 	int32_t best = 0, tx = -1, ty = -1;
 	for (int32_t id = 0; id <= cities.last(); ++id) {
 		const City city{c.mem, cities.object(id)};
-		if (!city || city.owner() != u.owner() || !static_cast<uint8_t>(virtual_at(c, depth, city.addr, City::method_2c)) ||
+		if (!city || city.owner() != u.owner() || !static_cast<uint8_t>(virtual_at(c, depth, city.addr, City::enough_defenders)) ||
 		    !direct_at<in_rebase_range>(c, depth, u, city.x(), city.y()))
 			continue;
 		for (int32_t k = 0; k < landmasses(); ++k) {
@@ -719,7 +719,7 @@ void ai_air_defence(Cpu& c, Unit u) {
 		return direct_at<ai_air_threat_at>(c, depth, u, x, y);
 	};
 	if (const City city = direct_at<map::city_at>(c, depth, u.x(), u.y());
-	    city && static_cast<uint8_t>(virtual_at(c, depth, city.addr, City::method_2c))) {
+	    city && static_cast<uint8_t>(virtual_at(c, depth, city.addr, City::enough_defenders))) {
 		auto need = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::is_city_or_larger));
 		need = need < 1 ? 1 : static_cast<int32_t>(virtual_at(c, depth, city.addr, City::is_city_or_larger));
 		if (guarding(u.x(), u.y()) < need) return air_guard(c, u, depth);
@@ -735,7 +735,7 @@ void ai_air_defence(Cpu& c, Unit u) {
 	const IdList cities = the_city_list(c);
 	for (int32_t id = 0; id <= cities.last(); ++id) {
 		const City city{c.mem, cities.object(id)};
-		if (city && city.owner() == u.owner() && static_cast<uint8_t>(virtual_at(c, depth, city.addr, City::method_2c)) &&
+		if (city && city.owner() == u.owner() && static_cast<uint8_t>(virtual_at(c, depth, city.addr, City::enough_defenders)) &&
 		    direct_at<in_rebase_range>(c, depth, u, city.x(), city.y()))
 			weigh(city.x(), city.y());
 	}
@@ -895,7 +895,7 @@ void ai_air_bombard(Cpu& c, Unit u) {
 	if (cities.last() >= 0) {
 		for (int32_t id = 0; id <= cities.last(); ++id) {
 			const City city{c.mem, cities.object(id)};
-			if (!city || city.owner() != u.owner() || !static_cast<uint8_t>(virtual_at(c, depth, city.addr, City::method_2c)) ||
+			if (!city || city.owner() != u.owner() || !static_cast<uint8_t>(virtual_at(c, depth, city.addr, City::enough_defenders)) ||
 			    !direct_at<in_rebase_range>(c, depth, u, city.x(), city.y()))
 				continue;
 			rate(city.x(), city.y(), [&](City home) {
@@ -928,7 +928,7 @@ void ai_air_bombard(Cpu& c, Unit u) {
 	const auto exposed = [&] {
 		if (!inside(map, bx, by)) return true;
 		if (const City city = direct_at<map::city_at>(c, depth, u.x(), u.y());
-		    city && !static_cast<uint8_t>(virtual_at(c, depth, city.addr, City::method_2c)))
+		    city && !static_cast<uint8_t>(virtual_at(c, depth, city.addr, City::enough_defenders)))
 			return true;
 		if (const Unit carrier{c.mem, units.object(u.container())};
 		    carrier && !static_cast<uint8_t>(virtual_at(c, depth, carrier.addr, Unit::escorter_here)))
@@ -956,7 +956,7 @@ void ai_air_bombard(Cpu& c, Unit u) {
 			const City city{c.mem, cities.object(id)};
 			if (!city || city.owner() != u.owner()) continue;
 			const int32_t there = here(city.x(), city.y()) ? 1 : 0;
-			if (bombers(city.x(), city.y()) > plus(there, 2) || !static_cast<uint8_t>(virtual_at(c, depth, city.addr, City::method_2c)) ||
+			if (bombers(city.x(), city.y()) > plus(there, 2) || !static_cast<uint8_t>(virtual_at(c, depth, city.addr, City::enough_defenders)) ||
 			    !direct_at<in_rebase_range>(c, depth, u, city.x(), city.y()))
 				continue;
 			toward_enemies(city.x(), city.y());

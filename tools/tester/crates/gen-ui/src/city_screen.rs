@@ -1446,6 +1446,13 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             cx.ctx.set(OrderType(t));
             int(t)
         }
+        "city-form-built-type" => {
+            // What a city built, as its production's end tells it: an improvement or a unit (0x004b96fe,
+            // 0x004b9113), for city-form-order-id.
+            let t = edge_or_choice(cx, edge, &[1, 2]);
+            cx.ctx.set(OrderType(t));
+            int(t)
+        }
         "city-form-order-id" => {
             let q = cx.ctx.get::<CityQuery>().expect("a city-form-order-id needs a city-world before it").clone();
             let t = cx.ctx.get::<OrderType>().map_or(0, |t| t.0);
@@ -1576,6 +1583,7 @@ pub fn module() -> Module {
         KindDecl::new("city-form-orders-form", 2),
         KindDecl::new("city-form-production-id", 1),
         KindDecl::new("city-form-order-type", 3),
+        KindDecl::new("city-form-built-type", 2),
         KindDecl::new("city-form-order-id", 1),
         KindDecl::new("city-form-row-type", 2),
         KindDecl::new("city-form-unit-type", 1),

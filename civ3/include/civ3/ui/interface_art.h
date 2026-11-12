@@ -98,6 +98,13 @@ void improvement_art_load(rc::Cpu& c, gaddr<const char> file);
 // allocated only where the scenario has eras.
 void improvement_art_init(rc::Cpu& c, ImprovementArt self, int32_t kind, int32_t number);
 
+// A record's icon for `player` (0x0054bde0): the picture its path for the
+// player's era or culture group names (improvement_art_path), the large
+// one of 128 by 128 or the small one of 32 by 32, cut into its sprite,
+// which it returns. The surface it is read into is at its place in the
+// original's frame.
+Sprite improvement_art_load_icon(rc::Cpu& c, ImprovementArt self, int32_t player, bool large);
+
 // The main screen's interface's art (0x00556670): Text\labels.txt's
 // #INTERFACE_LABELS and #UNIT_ACTIONS, and the pictures of
 // art\interface and art\multiplayer it cuts into its sprites, each read
@@ -118,4 +125,5 @@ CIV3_NATIVE(cdecl, civ3::ui::cities_load_icons, cities_load_icons);
 CIV3_NATIVE(cdecl, civ3::ui::movement_leds_load, movement_leds_load);
 CIV3_NATIVE(cdecl, civ3::ui::improvement_art_load, improvement_art_load);
 CIV3_NATIVE(thiscall, civ3::ui::improvement_art_init, improvement_art_init);
+CIV3_NATIVE(thiscall, civ3::ui::improvement_art_load_icon, improvement_art_load_icon);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_load_art, main_gui_load_art);

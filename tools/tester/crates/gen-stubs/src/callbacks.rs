@@ -129,6 +129,7 @@ fn callbacks_1(t: &mut Tables) {
     t.callback("city_method_6c", g(2, rl(&["ret 8"])).this());
     t.callback("city_count_44", g(1, rl(&["ret 4"])).this());
     t.callback("city_supported_units", g(0, rl(&["ret"])).this());
+    t.callback("city_worst_worked_tile_slot", g(0, rl(&["ret"])).this());
     t.callback("city_instruct_worker", g(4, rl(&["ret 16"])).this());
     t.callback("city_worker_job", g(4, rl(&["ret 16"])).this());
     // A player's comparison of the civilizations' flavours (its slot 0xa8),

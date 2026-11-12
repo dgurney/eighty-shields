@@ -1905,6 +1905,22 @@ str_hurry_gold = { address = 0x00686294, size = 11 }
 str_hurry_not_enough_people = { address = 0x0068627c, size = 24 }
 str_hurry_people = { address = 0x0068626c, size = 13 }
 str_hurry_unavailable = { address = 0x00686258, size = 18 }
+# The AI's citizens' (civ3/game/ai_city_slots.cpp): the RULE's fewest
+# turns of research.
+scenario_min_research_turns = { address = 0x009c7310 }
+# The travelers' reports of another player's wonder (city_wonders.cpp).
+str_verbose_travelers_report = { address = 0x0072941c, size = 25 }
+str_summary_travelers_report = { address = 0x00729400, size = 25 }
+str_confirmswitch = { address = 0x00686178, size = 14 }
+str_improvement_complete = { address = 0x00686308, size = 21 }
+# The wonder splash's (wonder_movie_play): its pictures, its icon's key's
+# prefix and its text's entry, and the sprite whose size its eye's button
+# has.
+str_wonder_background = { address = 0x0072f3ac, size = 39 }
+str_won_splash = { address = 0x0072f3a0, size = 12 }
+str_wondersplash = { address = 0x0072f390, size = 13 }
+str_wonders_eye = { address = 0x0072f370, size = 29 }
+wonder_splash_eye_sprite = { address = 0x00746d38, size = 0x2c }
 # The cities' plumbing (civ3/game/object_lifetimes.cpp, city.cpp): the
 # citizens' art's vtable, the game menu's and its form part's, and the
 # maintenance shortfall's sale's message (city_destroy_building).
@@ -9116,6 +9132,96 @@ globals = { map = "map-world" }
 returns = "none"
 level = "native"
 
+
+# The AI city's vtable slots (civ3/game/ai_city_slots.cpp, City::Slot's)
+# and the value of a tile it could work (0x0042b670), with what the
+# moves' world gives a city (unit_move.rs's move-city, whose AI slots are
+# callbacks).
+
+[city_ai_tile_value]
+address = 0x0042b670
+args = ["ecx=move-city", "move-x", "move-y", "span:0,8"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_ai_keeps]
+address = 0x00435090
+args = ["ecx=move-city", "move-unit-type"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[city_ai_enough_defenders]
+address = 0x00435260
+args = ["ecx=move-city"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[city_ai_has_polluted_tile]
+address = 0x00435340
+args = ["ecx=move-city"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
+
+[city_worst_worked_tile]
+address = 0x00435430
+args = ["ecx=move-city"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_assign_citizens]
+address = 0x00435520
+args = ["ecx=move-city", "bool"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[city_ai_tiles_without_jobs]
+address = 0x00436830
+args = ["ecx=move-city", "bool"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_supported_units]
+address = 0x004369a0
+args = ["ecx=move-city"]
+globals = { map = "map-world" }
+level = "native"
+
+[city_ai_rush_unit]
+address = 0x00436a10
+args = ["ecx=move-city"]
+globals = { map = "map-world", scenario_citizen_value_in_shields = "one-of:1,2,4,20" }
+returns = "none"
+level = "native"
+
+[city_ai_take_wonder]
+address = 0x00436d10
+args = ["ecx=move-city"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[city_ai_counts_unit]
+address = 0x0042c210
+args = ["ecx=move-city", "move-unit-or-null", "move-unit-type"]
+globals = { map = "map-world" }
+returns = "eax"
+level = "native"
+
+[city_ai_flags]
+address = 0x0042c3a0
+args = ["ecx=move-city", "pointer:4", "pointer:1", "pointer:1"]
+globals = { map = "map-world", "game+0x24" = "one-of:0,0x4000,0x20000,0x24000" }
+returns = "al"
+level = "native"
+
+[city_add_specialists]
+address = 0x004ba850
+recompiled = true
+
 # A city's pollution and culture (civ3/game/city_pollution.cpp and
 # city_culture.cpp; C3X's names), of such a city; the tester keeps the
 # image's 0.51.
@@ -9428,12 +9534,18 @@ level = "native"
 # the screen's player's confirmation of a new order (C3X's).
 [city_confirm_production_switch]
 address = 0x004af5d0
-recompiled = true
+args = ["ecx=turn-city", "turn-kind", "turn-order-id"]
+globals = { map = "map-world", screen_player = "only-of:1,2,3", "popup_vtable+0x170" = "callback:thiscall6", str_confirmswitch = "image" }
+returns = "al"
+level = "native"
 
 # the main screen told of a wonder begun [guess].
 [main_screen_wonder_started]
 address = 0x004dd420
-recompiled = true
+args = ["ecx=main-screen", "span:0,31", "biq-great-wonder"]
+globals = { map = "map-world", scenario_buildings = "biq-records:BLDG", "game+0x20" = "one-of:0,0x4000000", str_verbose_travelers_report = "image", str_summary_travelers_report = "image" }
+returns = "none"
+level = "native"
 
 # the city screen's refresh [guess].
 
@@ -9464,9 +9576,14 @@ level = "readable"
 returns = "none"
 
 
+# Its callers pass what the city built: a unit (0x004b9113) or an
+# improvement (0x004b96fe), after its next order was set.
 [city_show_production_done]
 address = 0x004b8740
-recompiled = true
+args = ["ecx=city-form-shown-city", "city-form-built-type", "city-form-order-id"]
+globals = { map = "map-world", map_zoomed = "map-view", city_form = "city-form-at-global-lists", screen_player = "only-of:1,2", "popup_vtable+0x170" = "callback:thiscall6", improvement_art = "art-improvements-loaded", unit_icons = "city-form-unit-icons", text_labels = "label-table", text_buffer = "text-buffer", str_none = "image", str_improvement_complete = "image" }
+returns = "none"
+level = "native"
 
 # whether a wonder is built (the game's 0x4fc byte).
 [game_wonder_built]
@@ -9760,7 +9877,10 @@ level = "native"
 # a wonder's movie [guess].
 [wonder_movie_play]
 address = 0x005cf640
-recompiled = true
+args = ["ecx=wonder-splash", "splash-wonder", "turn-city"]
+globals = { map = "map-world", scenario_buildings = "biq-records:BLDG", game_setup_unknown_1a72 = "one-of:0,0,1", str_wonder_background = "image", str_won_splash = "image", str_wondersplash = "image", str_wonders_eye = "image", str_pedia_icons = "image", str_pedia_icons_missing_entry = "image", wonder_splash_eye_sprite = "image", text_reader_vtable = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image", __pioinfo = "stdio-world" }
+returns = "none"
+level = "native"
 
 # The wonders screen and the splash of a wonder (civ3/ui/advisor_wonders.cpp).
 [wonder_splash_draw]
@@ -9867,12 +9987,31 @@ level = "native"
 address = 0x0054bcc0
 recompiled = true
 
+# Its callers pass the city's owner (0x004b897d) and the Science
+# Advisor's tech tree's player (tech_tree_paint, 0x005a81e9, 0x005a82eb).
+[improvement_art_load_icon]
+address = 0x0054bde0
+args = ["ecx=art-improvement-icon", "span:0,31", "bool"]
+globals = { str_none = "image" }
+returns = "eax"
+level = "native"
+
 # the popup's text of a network game.
 
 # a player's update after building a wonder [guess].
+[summary_open_culture_advisor]
+address = 0x00585a10
+args = ["bool"]
+globals = { advisors = "image" }
+returns = "none"
+level = "readable"
+
 [player_wonder_built]
 address = 0x0055c9a0
-recompiled = true
+args = ["ecx=phase-player"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 # whether a player can research a tech.
 [player_can_research]
@@ -10271,9 +10410,22 @@ recompiled = true
 address = 0x005a67f0
 recompiled = true
 
-[civilopedia_tech_of_link]
+# The record of the entry a link names (its index in the scenario's
+# records, a section's number, or -1), and the entry's kind; -1 for a link
+# below 0 or past the count. A link of the count passes and reads the
+# pointer after the last, which no caller gives: they pass a picker's
+# choice (-1 before one) or a link that civilopedia_link gave.
+[civilopedia_link_record]
 address = 0x004cbbf0
-recompiled = true
+args = ["ecx=pedia-entries", "pedia-link"]
+returns = "eax"
+level = "native"
+
+[civilopedia_link_kind]
+address = 0x004cbbc0
+args = ["ecx=pedia-entries", "pedia-link"]
+returns = "eax"
+level = "native"
 
 [advisors_open]
 address = 0x0049d070
@@ -21218,6 +21370,15 @@ level = "readable"
 address = 0x004b6050
 args = ["ecx=city-form-shown-city", "context-menu"]
 globals = { map = "map-world", map_zoomed = "map-view", city_form = "city-form-at-global-lists", unit_icons = "city-form-unit-icons", screen_player = "only-of:1,2", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+# Its one caller's picker (city_show_production_done's, 0x004b87e2), of
+# which the picker's stubs write the choice.
+[city_production_picker]
+address = 0x004b74d0
+args = ["ecx=city-form-shown-city", "zeros:0x40"]
+globals = { map = "map-world", map_zoomed = "map-view", city_form = "city-form-at-global-lists", screen_player = "only-of:1,2", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "none"
 level = "native"
 

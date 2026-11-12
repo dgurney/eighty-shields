@@ -368,7 +368,8 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("unit_upgrade_type", index("scenario_unit_type_count", "the type it upgrades to, or none", true));
     d.insert("player_best_unit", index("scenario_unit_type_count", "the best type, or none", true));
     d.insert("player_hut_unit_type", index("scenario_unit_type_count", "the type a hut gives", false));
-    d.insert("civilopedia_tech_of_link", index("scenario_tech_count", "the tech of a link, or none", true));
+    d.insert("civilopedia_link_record", index("scenario_tech_count", "the record of a link's entry (a tech's here), or none", true));
+    d.insert("civilopedia_link_kind", one_of(&[-1, 5, 9, 0xA, 0xB], "the kind of a link's entry (Civilopedia::Kind): an improvement's, a unit's or a wonder's, or none"));
     d.insert("player_best_tech_from", index("scenario_tech_count", "the tech to steal, or none", true));
     d.insert("player_choose_research", index("scenario_tech_count", "its next research, or none", true));
     d.insert("player_suggest_research", index("scenario_tech_count", "the AI's suggestion, or none", true));
@@ -647,6 +648,7 @@ fn callback_returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("city_level", span(0, 1, "whether it is a metropolis, or a city or larger (city.h)"));
     d.insert("city_method_6c", span(0, 1, "0 or 1 at its returns"));
     d.insert("city_count_44", count("a count its slot 0x44 keeps, from 0"));
+    d.insert("city_worst_worked_tile_slot", span(0, 20, "the tile of its area it gives up first (city.h's worst_worked_tile), 1 to 20, or 0 for none"));
     d.insert("city_supported_units", count("the units of its owner whose home it is (city.h)"));
     d.insert("city_worker_job", span(2, 0xe,
         "a worker's job state, 2 to 0xe, for the tile its city's best_worker_tile chose (unit_orders.cpp's auto_city_tiles)"));

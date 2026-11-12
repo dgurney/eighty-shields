@@ -942,7 +942,7 @@ bool ai_work_city_tile(Cpu& c, Unit u, gaddr<uint32_t> shared) {
 		if (kept()) return true;
 		u.ai_city() = was;
 	}
-	if (static_cast<uint8_t>(virtual_at(c, depth, city.addr, City::method_30))) {
+	if (static_cast<uint8_t>(virtual_at(c, depth, city.addr, City::has_polluted_tile))) {
 		method_at(c, depth, civ3_unit_set_escortee, u.addr, {~0u});
 		direct_at<set_state>(c, depth, u, 0x18);
 		if (kept()) {
@@ -961,7 +961,7 @@ bool ai_work_city_tile(Cpu& c, Unit u, gaddr<uint32_t> shared) {
 	const Tile t = direct_at<map::tile>(c, depth, map, index_of(map, wx, wy));
 	if (t.city_area() == -1 && !static_cast<uint8_t>(t.call_virtual(c, Tile::has_pollution_or_craters, {0}))) {
 		const int32_t capital = others<int32_t>(c, globals::players_capital, int32_t{city.owner()});
-		const int32_t worth = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::method_44, {exact}));
+		const int32_t worth = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::tiles_without_jobs, {exact}));
 		if (worth > plus(city.population().size(), city.id() == capital ? 2 : 1)) return false;
 	}
 	if (u.x() == x && u.y() == y) {
