@@ -7,7 +7,8 @@ use civ3_recomp::cfg::Program;
 use civ3_recomp::emit::{EmitOptions, emit_module};
 use civ3_recomp::frame::{Exposure, arguments_end};
 use civ3_recomp::libraries::{
-    Dropped, dominators, dropped, libraries, shared, subsystems, unhashed,
+    Dropped, Tracking, dominators, dropped, libraries, shared, stored, subsystems, tracking,
+    unhashed,
 };
 use civ3_recomp::lift::ZF;
 use civ3_recomp::metadata::{Computed, MetaFunction, Metadata};
@@ -17,7 +18,7 @@ use civ3_recomp::overrides::{
 };
 use civ3_recomp::pe::{Image, Import, Section};
 use civ3_recomp::registers::{self, How, levels, mask};
-use civ3_recomp::report::folders;
+use civ3_recomp::report::{folders, named_entries, reached};
 use civ3_recomp::stack::StackDepths;
 use civ3_recomp::util::{FxMap, FxSet, OrdMap, RecompileError, Res};
 use iced_x86::Register as R;
@@ -2569,6 +2570,100 @@ mod report_areas {
         std::fs::create_dir_all(src.join("misc")).unwrap();
         std::fs::write(src.join("misc/b.cpp"), "CIV3_REGISTERS(g) {\n}\n").unwrap();
         assert_err(folders(src.path()), "g is in civ3/misc, which has no area");
+    }
+
+    #[test]
+    fn tracking_of_rows() {
+        let rows = "[shared]\ndone = true\n[none]\nrest = [7]\n";
+        let table = |sub: &str| parse_table(&format!("[subsystems.one]\n{sub}{rows}")).unwrap();
+        let got = tracking(&table("rest = [3, 5]\n"), &["shared", "none"]).unwrap();
+        let got: Vec<(&str, &Tracking)> = got.iter().map(|(k, v)| (k.as_str(), v)).collect();
+        assert_eq!(
+            got,
+            [
+                ("one", &Tracking::Rest(vec![3, 5])),
+                ("shared", &Tracking::Done),
+                ("none", &Tracking::Rest(vec![7]))
+            ]
+        );
+        let rows_of = |sub: &str| tracking(&table(sub), &["shared", "none"]);
+        assert_err(
+            rows_of("done = true\nrest = [3]\n"),
+            "subsystem one has both `done` and `rest`",
+        );
+        assert_err(
+            rows_of(""),
+            "subsystem one has neither `done = true` nor `rest`",
+        );
+        assert_err(
+            rows_of("done = false\n"),
+            "subsystem one's `done` is not `true`",
+        );
+        assert_err(
+            rows_of("rest = []\n"),
+            "subsystem one's `rest` is not a list",
+        );
+        assert_err(
+            rows_of("rest = [\"#3\"]\n"),
+            "subsystem one's `rest` holds something",
+        );
+        assert_err(
+            tracking(&table("done = true\n"), &["shared", "none", "other"]),
+            "\\[other\\] is missing",
+        );
+    }
+
+    #[test]
+    fn reached_in_the_hand_written_build() {
+        // The entry point calls a, which calls b and takes c's address; data holds the
+        // hand-written h, whose original code calls d and e; d calls g; e, which the
+        // hand-written code names, calls f. What only h's original code reaches is
+        // not reached through it.
+        let [a, b, c, h, d, e, f, g] = [0u32, 1, 2, 3, 4, 5, 6, 7].map(|k| TEXT + 0x100 + 0x20 * k);
+        let slot = DATA + 0x200;
+        let mut prog = program(&[
+            (TEXT, cat(&[&call(TEXT, a), b"\xc3"])),
+            (a, cat(&[&call(a, b), b"\x68", &le(&[c as i64]), b"\xc3"])),
+            (b, b"\xc3".to_vec()),
+            (c, b"\xc3".to_vec()),
+            (h, cat(&[&call(h, d), &call(h + 5, e), b"\xc3"])),
+            (d, cat(&[&call(d, g), b"\xc3"])),
+            (e, cat(&[&call(e, f), b"\xc3"])),
+            (f, b"\xc3".to_vec()),
+            (g, b"\xc3".to_vec()),
+            (slot, le(&[h as i64])),
+        ]);
+        prog.discover().unwrap();
+        let kept: FxSet<u32> = prog.functions.keys().copied().collect();
+        assert_eq!(kept, set_of(&[TEXT, a, b, c, h, d, e, f, g]));
+        let mut roots = stored(&prog);
+        roots.extend([TEXT, e]);
+        let got = reached(&prog, &kept, &set_of(&[h]), &roots);
+        assert_eq!(got, set_of(&[TEXT, a, b, c, h, e, f]));
+    }
+
+    #[test]
+    fn entries_the_sources_name() {
+        let src = TempDir::new();
+        let ovr_path = src.join("overrides.toml");
+        let [e, g, k, x] = [0x401000, 0x401010, 0x401020, 0x401030];
+        std::fs::write(
+            &ovr_path,
+            format!(
+                "[f_e]\naddress = {e:#x}\nrecompiled = true\n[f_g]\naddress = {g:#x}\nrecompiled = true\n\
+                 [f_k]\naddress = {k:#x}\nrecompiled = true\n[f_x]\naddress = {x:#x}\nrecompiled = true\n"
+            ),
+        )
+        .unwrap();
+        let ovr = overrides::load(&ovr_path).unwrap();
+        std::fs::create_dir_all(src.join("game")).unwrap();
+        std::fs::write(
+            src.join("game/a.cpp"),
+            "civ3::call(c, civ3_f_e, {});\ncall(c, entries::f_k);\nmy_civ3_f_x; civ3_f_xy;\n",
+        )
+        .unwrap();
+        std::fs::write(src.join("game/b.h"), "CIV3_RECOMPILED(f_g);\n").unwrap();
+        assert_eq!(named_entries(src.path(), &ovr).unwrap(), set_of(&[e, g, k]));
     }
 }
 

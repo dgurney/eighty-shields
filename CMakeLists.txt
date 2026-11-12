@@ -356,6 +356,9 @@ if(IOS)
 	return()
 endif()
 enable_testing()
+# A subsystem that tools/tester/data/areas.toml calls done has no recompiled
+# function left that something reaches (recomp report --check, #330).
+add_test(NAME areas_done COMMAND "${RECOMP}" report "${CIV3_EXE}" --check)
 add_executable(gl_raster_test hle/test/gl_raster_test.cpp hle/src/gl_raster.cpp)
 target_include_directories(gl_raster_test PRIVATE hle/src)
 target_link_libraries(gl_raster_test PRIVATE Freetype::Freetype)

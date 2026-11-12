@@ -3,7 +3,8 @@
 //! level and area, and the frontier.
 //!
 //! ```text
-//! recomp report ../game_gog/Conquests/Civ3Conquests.exe [--frontier N] [--out report.bin]
+//! recomp report ../game_gog/Conquests/Civ3Conquests.exe [--frontier N] [--list N|all]
+//!     [--out report.bin] [--functions functions.tsv] [--check]
 //! ```
 //!
 //! A function is hand-written at its level (civ3/overrides.toml) or recompiled.
@@ -22,6 +23,18 @@
 //! in the subsystem whose seeds dominate it, the nearest of them on every path to
 //! it from the program's roots; the rest is shared, where those paths all go
 //! through some subsystem's code (libraries::shared), or in none.
+//!
+//! Under each subsystem's row, and under shared and none, the text lists the
+//! largest of its recompiled functions but the funclets (--list), marking those
+//! that nothing reaches in the hand-written build, those whose callers and
+//! address takers are all hand-written, and those that only data holds. What
+//! reaches a function is a walk from the entry point, the exports, the functions
+//! whose addresses data holds and the `recompiled = true` entries that civ3/
+//! names, through the calls, tail jumps and taken addresses of recompiled
+//! functions; a hand-written function's original code no longer runs, so the
+//! walk stops at it. --functions writes a line for every function. Each row has
+//! `done` or `rest` in data/areas.toml, and --check, instead of the text, fails
+//! on a reached function of a done row and prints the rest's issues.
 //!
 //! The frontier is the recompiled functions whose direct callees are all
 //! hand-written: those that call nothing among them, and those whose indirect
@@ -45,7 +58,9 @@
 use crate::args::Args;
 use crate::bail;
 use crate::cfg::{FUNCINFO_MAGIC, Function, Kind, Program};
-use crate::libraries::{self, Library, dropped, edges, load_areas, shared, subsystems, thunk};
+use crate::libraries::{
+    self, Dropped, Library, Tracking, dropped, edges, load_areas, shared, stored, subsystems, thunk,
+};
 use crate::map;
 use crate::metadata::metadata_for;
 use crate::overrides::{self, LEVELS, Override, Overrides, parse_table};
@@ -88,9 +103,10 @@ fn folder_area(folder: &str) -> Option<&'static str> {
     })
 }
 
-/// The .cpp files under `src`, sorted: not what is under a hidden name.
-fn cpp_files(src: &str) -> Vec<String> {
-    fn walk(dir: &Path, out: &mut Vec<String>) {
+/// The files under `src` with one of `extensions`, sorted: not what is under a
+/// hidden name.
+fn source_files(src: &str, extensions: &[&str]) -> Vec<String> {
+    fn walk(dir: &Path, extensions: &[&str], out: &mut Vec<String>) {
         let Ok(entries) = std::fs::read_dir(dir) else {
             return;
         };
@@ -101,16 +117,43 @@ fn cpp_files(src: &str) -> Vec<String> {
             }
             let path = e.path();
             if path.is_dir() {
-                walk(&path, out);
-            } else if name.ends_with(".cpp") {
+                walk(&path, extensions, out);
+            } else if extensions.iter().any(|x| name.ends_with(x)) {
                 out.push(path_str(&path));
             }
         }
     }
     let mut out = Vec::new();
-    walk(Path::new(src), &mut out);
+    walk(Path::new(src), extensions, &mut out);
     out.sort();
     out
+}
+
+fn cpp_files(src: &str) -> Vec<String> {
+    source_files(src, &[".cpp"])
+}
+
+/// The `recompiled = true` entries of `ovr` that the hand-written code under
+/// `src` names, headers included (civ3/include/civ3/override.h):
+/// `CIV3_RECOMPILED(name)`, `entries::name` and `civ3_name`.
+pub fn named_entries(src: &str, ovr: &Overrides) -> Res<FxSet<u32>> {
+    let name = Regex::new(r"\bCIV3_RECOMPILED\(\s*(\w+)|\bentries::(\w+)|\bciv3_(\w+)").unwrap();
+    let recompiled: FxMap<&str, u32> = ovr
+        .values()
+        .filter(|ov| ov.recompiled)
+        .map(|ov| (ov.name.as_str(), ov.entry))
+        .collect();
+    let mut out = FxSet::default();
+    for path in source_files(src, &[".cpp", ".h"]) {
+        let text = read_text(&path)?;
+        for c in name.captures_iter(&text) {
+            let n = c.iter().skip(1).flatten().next().unwrap().as_str();
+            if let Some(va) = recompiled.get(n) {
+                out.insert(*va);
+            }
+        }
+    }
+    Ok(out)
 }
 
 fn relative<'a>(path: &'a str, src: &str) -> &'a str {
@@ -268,6 +311,221 @@ fn funclet_parents(prog: &Program, start: u64) -> FxMap<u32, u32> {
         }
     }
     out
+}
+
+/// The functions of `kept` that can run in the hand-written build: `roots`, and
+/// what the recompiled functions among them call, tail-jump to or take the
+/// address of, and so on. A hand-written function (`hand`) is reached, but what
+/// its original code refers to is not, as that code no longer runs. A call by a
+/// computed address from hand-written code is not seen.
+pub fn reached(
+    prog: &Program,
+    kept: &FxSet<u32>,
+    hand: &FxSet<u32>,
+    roots: &FxSet<u32>,
+) -> FxSet<u32> {
+    let mut out = FxSet::default();
+    let mut work: Vec<u32> = roots.iter().copied().collect();
+    while let Some(va) = work.pop() {
+        if !kept.contains(&va) || !out.insert(va) || hand.contains(&va) {
+            continue;
+        }
+        let f = &prog.functions[&va];
+        work.extend(edges(f));
+        work.extend(libraries::taken(f));
+    }
+    out
+}
+
+/// What refers to each function in the original code, sorted: the functions
+/// that call or tail-jump to it, those that take its address, and the data
+/// slots that hold it. A function's references to itself and the strays' are
+/// left out.
+struct References {
+    callers: FxMap<u32, Vec<u32>>,
+    takers: FxMap<u32, Vec<u32>>,
+    slots: FxMap<u32, Vec<u32>>,
+}
+
+impl References {
+    fn new(prog: &Program, strays: &FxSet<u32>) -> References {
+        let mut callers: FxMap<u32, Vec<u32>> = FxMap::default();
+        let mut takers: FxMap<u32, Vec<u32>> = FxMap::default();
+        for (va, f) in prog.functions.iter().filter(|(va, _)| !strays.contains(va)) {
+            for t in edges(f).into_iter().filter(|t| t != va) {
+                callers.entry(t).or_default().push(*va);
+            }
+            for t in libraries::taken(f) {
+                if t != *va && prog.functions.contains_key(&t) {
+                    takers.entry(t).or_default().push(*va);
+                }
+            }
+        }
+        let mut slots: FxMap<u32, Vec<u32>> = FxMap::default();
+        for s in prog.img.data_sections() {
+            let data = prog.img.read(s.va as u64, s.vsize.min(s.raw_size) as u64);
+            for (k, w) in data.as_chunks::<4>().0.iter().enumerate() {
+                let v = u32::from_le_bytes(*w);
+                if prog.functions.contains_key(&v) {
+                    slots.entry(v).or_default().push(s.va + 4 * k as u32);
+                }
+            }
+        }
+        for list in callers
+            .values_mut()
+            .chain(takers.values_mut())
+            .chain(slots.values_mut())
+        {
+            list.sort_unstable();
+            list.dedup();
+        }
+        References {
+            callers,
+            takers,
+            slots,
+        }
+    }
+
+    fn of(map: &FxMap<u32, Vec<u32>>, va: u32) -> &[u32] {
+        map.get(&va).map_or(&[], Vec::as_slice)
+    }
+
+    fn callers(&self, va: u32) -> &[u32] {
+        Self::of(&self.callers, va)
+    }
+
+    fn takers(&self, va: u32) -> &[u32] {
+        Self::of(&self.takers, va)
+    }
+
+    fn slots(&self, va: u32) -> &[u32] {
+        Self::of(&self.slots, va)
+    }
+}
+
+/// The marks of the subsystems' lists: nothing reaches the function in the
+/// hand-written build; it is reached and every function that calls it or takes
+/// its address is hand-written; it is reached and only data slots hold it.
+const UNREACHED: &str = "unreached";
+const HAND_CALLERS: &str = "hand";
+const DATA_ONLY: &str = "data";
+
+/// What the per-function data (`--functions`), the subsystems' lists and the
+/// unreached totals say of each function.
+struct Census<'a> {
+    prog: &'a Program,
+    ovr: &'a Overrides,
+    hand: &'a FxMap<u32, &'a Override>,
+    kept: &'a FxSet<u32>,
+    strays: &'a FxSet<u32>,
+    gone: &'a Dropped,
+    parents: &'a FxMap<u32, u32>,
+    funclets: i64,
+    size: &'a FxMap<u32, i64>,
+    refs: References,
+    reachable: FxSet<u32>,
+}
+
+impl Census<'_> {
+    /// The function of a funclet.
+    fn funclet_of(&self, va: u32) -> Option<u32> {
+        if va as i64 >= self.funclets {
+            self.parents.get(&va).copied()
+        } else {
+            None
+        }
+    }
+
+    fn recompiled(&self, va: u32) -> bool {
+        self.kept.contains(&va) && !self.hand.contains_key(&va)
+    }
+
+    /// A recompiled function that some issue has to take: funclets stay
+    /// recompiled (#276).
+    fn remaining(&self, va: u32) -> bool {
+        self.recompiled(va) && self.funclet_of(va).is_none()
+    }
+
+    fn name(&self, va: u32) -> String {
+        self.ovr.get(&va).map_or_else(
+            || self.prog.functions[&va].name.clone(),
+            |ov| ov.name.clone(),
+        )
+    }
+
+    fn state(&self, va: u32) -> &str {
+        if self.strays.contains(&va) {
+            "stray"
+        } else if thunk(self.prog, &self.prog.functions[&va]) {
+            "thunk"
+        } else if self.gone.gone.contains(&va) {
+            "dropped"
+        } else if self.gone.traps.contains(&va) {
+            "trap"
+        } else if let Some(ov) = self.hand.get(&va) {
+            ov.level.as_str()
+        } else if self.ovr.get(&va).is_some() {
+            "recompiled-entry"
+        } else {
+            "recompiled"
+        }
+    }
+
+    /// The mark of a recompiled function in the subsystems' lists, if any.
+    fn mark(&self, va: u32) -> Option<&'static str> {
+        if !self.reachable.contains(&va) {
+            return Some(UNREACHED);
+        }
+        let code: Vec<u32> = self
+            .refs
+            .callers(va)
+            .iter()
+            .chain(self.refs.takers(va))
+            .copied()
+            .filter(|c| self.kept.contains(c))
+            .collect();
+        if code.is_empty() {
+            (!self.refs.slots(va).is_empty()).then_some(DATA_ONLY)
+        } else if code.iter().all(|c| self.hand.contains_key(c)) {
+            Some(HAND_CALLERS)
+        } else {
+            None
+        }
+    }
+
+    /// A function's line of `--functions`. `subsystem` is None outside the
+    /// game's code.
+    fn row(&self, va: u32, area: String, subsystem: Option<String>) -> Value {
+        let mut callees: Vec<u32> = edges(&self.prog.functions[&va])
+            .into_iter()
+            .filter(|t| *t != va && self.prog.functions.contains_key(t))
+            .collect();
+        callees.sort_unstable();
+        map! {
+            "entry" => va,
+            "name" => self.name(va),
+            "bytes" => self.size[&va],
+            "state" => self.state(va),
+            "funclet_of" => self.funclet_of(va),
+            "area" => area,
+            "subsystem" => subsystem,
+            "reached" => self.recompiled(va).then(|| self.reachable.contains(&va)),
+            "callers" => self.refs.callers(va).to_vec(),
+            "takers" => self.refs.takers(va).to_vec(),
+            "slots" => self.refs.slots(va).to_vec(),
+            "callees" => callees,
+        }
+    }
+
+    /// A function of a subsystem's list.
+    fn listed(&self, va: u32) -> Value {
+        map! {
+            "entry" => va,
+            "name" => self.name(va),
+            "bytes" => self.size[&va],
+            "mark" => self.mark(va),
+        }
+    }
 }
 
 /// A session's counts, as rc/coverage.h writes them.
@@ -542,6 +800,69 @@ pub fn report(
         c[0] += 1;
         c[1] += size[va];
     }
+    let tracks = libraries::tracking(table, &[SHARED, NONE])?;
+    let mut roots = stored(prog);
+    roots.insert(prog.img.entry);
+    roots.extend(prog.img.export_addresses());
+    roots.extend(named_entries(src, &ovr)?);
+    let hand_set: FxSet<u32> = hand.keys().copied().collect();
+    let census = Census {
+        prog,
+        ovr: &ovr,
+        hand: &hand,
+        kept: &kept,
+        strays: &strays,
+        gone: &gone,
+        parents: &parents,
+        funclets,
+        size: &size,
+        refs: References::new(prog, &strays),
+        reachable: reached(prog, &kept, &hand_set, &roots),
+    };
+    let mut all: Vec<u32> = prog.functions.keys().copied().collect();
+    all.sort_unstable();
+    let function_rows: Vec<Value> = all
+        .iter()
+        .map(|&va| census.row(va, area(va), game.contains(&va).then(|| subsystem(va))))
+        .collect();
+    // Each subsystem's remaining functions, the largest first.
+    let mut remaining: Vec<u32> = game
+        .iter()
+        .copied()
+        .filter(|va| census.remaining(*va))
+        .collect();
+    remaining.sort_by_key(|va| (-size[va], *va));
+    let mut listed: FxMap<String, Vec<Value>> = FxMap::default();
+    for &va in &remaining {
+        listed
+            .entry(subsystem(va))
+            .or_default()
+            .push(census.listed(va));
+    }
+    // The remaining functions that nothing reaches, everywhere, by area.
+    const GAME: &str = "the game's code";
+    let mut unreached: FxMap<String, [i64; 2]> = FxMap::default();
+    for &va in all
+        .iter()
+        .filter(|va| census.remaining(**va) && !census.reachable.contains(va))
+    {
+        let key = if game.contains(&va) {
+            GAME.to_string()
+        } else {
+            main_area(area(va))
+        };
+        let cell = unreached.entry(key).or_default();
+        cell[0] += 1;
+        cell[1] += size[&va];
+    }
+    let unreached_rows: Vec<(String, Value)> = [GAME, "C runtime", "engine", "third party"]
+        .iter()
+        .filter_map(|a| {
+            unreached
+                .get(*a)
+                .map(|c| (a.to_string(), Value::from(c.to_vec())))
+        })
+        .collect();
     let apart_functions: FxSet<u32> = libs
         .iter()
         .filter(|l| l.issue.is_some())
@@ -799,12 +1120,31 @@ pub fn report(
         };
     }
     let has_coverage = coverage.truthy();
+    let subsystem_row = |name: &str, title: &str, issue: Option<i64>| {
+        let (done, rest) = match tracks.get(&name.to_string()).unwrap() {
+            Tracking::Done => (true, Value::Null),
+            Tracking::Rest(issues) => (false, Value::from(issues.clone())),
+        };
+        map! {
+            "name" => name,
+            "title" => title,
+            "issue" => issue,
+            "done" => done,
+            "rest" => rest,
+            "columns" => columns_value(by_sub.get(&name.to_string()).unwrap()),
+            "remaining" => listed.get(name).cloned().unwrap_or_default(),
+        }
+    };
     let mut subsystem_rows: Vec<Value> = subs
         .iter()
-        .map(|s| map! {"name" => s.name.as_str(), "title" => s.title.as_str(), "issue" => s.issue, "columns" => columns_value(by_sub.get(&s.name).unwrap())})
+        .map(|s| subsystem_row(&s.name, &s.title, s.issue))
         .collect();
-    subsystem_rows.push(map! {"name" => SHARED, "title" => "reached only through the subsystems' code", "issue" => Value::Null, "columns" => columns_value(by_sub.get(&SHARED.to_string()).unwrap())});
-    subsystem_rows.push(map! {"name" => NONE, "title" => "in no subsystem", "issue" => Value::Null, "columns" => columns_value(by_sub.get(&NONE.to_string()).unwrap())});
+    subsystem_rows.push(subsystem_row(
+        SHARED,
+        "reached only through the subsystems' code",
+        None,
+    ));
+    subsystem_rows.push(subsystem_row(NONE, "in no subsystem", None));
     let apart_rows: Vec<Value> = libs
         .iter()
         .filter(|l| l.issue.is_some())
@@ -858,6 +1198,8 @@ pub fn report(
     Ok(map! {
         "areas" => Value::Map(ORDER.iter().filter_map(|a| totals.get(*a).map(|c| (a.to_string(), columns_value(c)))).collect()),
         "subsystems" => Value::List(subsystem_rows),
+        "unreached" => Value::Map(unreached_rows),
+        "functions" => Value::List(function_rows),
         "apart" => Value::List(apart_rows),
         "leaks" => Value::Map(leaks),
         "frontier" => Value::List(frontier_rows),
@@ -890,7 +1232,70 @@ fn cells(columns: &Value) -> String {
     out
 }
 
-pub fn text(r: &Value, limit: usize) -> String {
+/// A subsystem row's issue and what tracks the rest: `(#108; rest #331, #341)`,
+/// `(#171, done)`.
+fn tracking_text(s: &Value) -> String {
+    let issue = s["issue"]
+        .truthy()
+        .then(|| format!("#{}", s["issue"].int()));
+    let rest = if s["done"].bool() {
+        "done".to_string()
+    } else {
+        let issues: Vec<String> = s["rest"]
+            .list()
+            .iter()
+            .map(|n| format!("#{}", n.int()))
+            .collect();
+        format!("rest {}", issues.join(", "))
+    };
+    match (issue, s["done"].bool()) {
+        (Some(i), true) => format!(" ({i}, {rest})"),
+        (Some(i), false) => format!(" ({i}; {rest})"),
+        (None, _) => format!(" ({rest})"),
+    }
+}
+
+/// A subsystem's remaining functions: their counts by mark, and the `list`
+/// largest (all of them for None).
+fn remaining_text(fns: &[Value], list: Option<usize>) -> Vec<String> {
+    let marked = |m: &str| {
+        fns.iter()
+            .filter(|f| !f["mark"].is_null() && f["mark"].str() == m)
+            .count()
+    };
+    let shown = list.map_or(fns.len(), |n| n.min(fns.len()));
+    let mut out = vec![format!(
+        "    {} recompiled, {} bytes: {} with only hand-written callers, {} held only by data, {} that nothing reaches; {}:",
+        commas(fns.len() as i64),
+        commas(fns.iter().map(|f| f["bytes"].int()).sum()),
+        marked(HAND_CALLERS),
+        marked(DATA_ONLY),
+        marked(UNREACHED),
+        if shown == fns.len() {
+            "all of them".to_string()
+        } else {
+            format!("the {shown} largest")
+        }
+    )];
+    for f in &fns[..shown] {
+        let mark = if f["mark"].is_null() {
+            ""
+        } else {
+            f["mark"].str()
+        };
+        out.push(format!(
+            "      {:08x} {:>7}  {mark:<9}  {}",
+            f["entry"].int(),
+            commas(f["bytes"].int()),
+            f["name"].str()
+        ));
+    }
+    out
+}
+
+/// `list` is how many of each subsystem's remaining functions to name, None
+/// for all.
+pub fn text(r: &Value, limit: usize, list: Option<usize>) -> String {
     let mut head = format!("{:<16}", "");
     for c in COLUMNS {
         head.push_str(&format!("{c:>17}"));
@@ -907,19 +1312,53 @@ pub fn text(r: &Value, limit: usize) -> String {
     }
     out.push(format!("{:<16}{}", "total", cells(&columns_value(&total))));
     out.push("the game's code (game, and game or engine) by subsystem:".into());
+    let legend = format!(
+        "under each row, its recompiled functions but the funclets: their count and {} of them, \
+         the largest first (--functions has them all), marked {UNREACHED} where nothing reaches \
+         it in the hand-written build, {HAND_CALLERS} where every function that calls it or takes \
+         its address is hand-written, and {DATA_ONLY} where only data holds it",
+        match list {
+            Some(n) => format!("the {n} largest"),
+            None => "all".to_string(),
+        }
+    );
+    out.extend(wrap(&legend, 100, "  "));
     for s in r["subsystems"].list() {
-        let issue = if s["issue"].truthy() {
-            format!(" (#{})", s["issue"].int())
-        } else {
-            String::new()
-        };
         out.push(format!(
-            "  {:<14}{}  {}{issue}",
+            "  {:<14}{}  {}{}",
             s["name"].str(),
             cells(&s["columns"]),
-            s["title"].str()
+            s["title"].str(),
+            tracking_text(s)
         ));
+        let fns = s["remaining"].list();
+        if !fns.is_empty() {
+            out.extend(remaining_text(fns, list));
+        }
     }
+    let unreached = r["unreached"].entries();
+    let total = |k: usize| {
+        unreached
+            .iter()
+            .map(|(_, c)| c.list()[k].int())
+            .sum::<i64>()
+    };
+    let by_area: Vec<String> = unreached
+        .iter()
+        .map(|(a, c)| {
+            format!(
+                "{a} {} ({} bytes)",
+                commas(c.list()[0].int()),
+                commas(c.list()[1].int())
+            )
+        })
+        .collect();
+    out.push(format!(
+        "unreached in the hand-written build: {} recompiled functions, {} bytes, not counting funclets: {}",
+        commas(total(0)),
+        commas(total(1)),
+        by_area.join(", ")
+    ));
     for lib in r["apart"].list() {
         let state = if lib["dropped"].bool() {
             "dropped"
@@ -1231,6 +1670,76 @@ fn coverage_text(cov: &Value, frontier: &[Value]) -> Vec<String> {
     out
 }
 
+/// `--functions`: the report's functions, a line each, with a header.
+fn functions_tsv(r: &Value) -> String {
+    let hexes = |v: &Value| -> String {
+        v.list()
+            .iter()
+            .map(|va| format!("{:08x}", va.int()))
+            .collect::<Vec<_>>()
+            .join(",")
+    };
+    let mut out = String::from(
+        "address\tname\tbytes\tstate\tfunclet_of\tarea\tsubsystem\treached\tcallers\ttakers\tslots\tcallees\n",
+    );
+    for f in r["functions"].list() {
+        let funclet_of = match &f["funclet_of"] {
+            Value::Null => String::new(),
+            p => format!("{:08x}", p.int()),
+        };
+        let subsystem = if f["subsystem"].is_null() {
+            "-"
+        } else {
+            f["subsystem"].str()
+        };
+        let reached = match &f["reached"] {
+            Value::Null => "-",
+            v if v.bool() => "yes",
+            _ => "no",
+        };
+        out.push_str(&format!(
+            "{:08x}\t{}\t{}\t{}\t{funclet_of}\t{}\t{subsystem}\t{reached}\t{}\t{}\t{}\t{}\n",
+            f["entry"].int(),
+            f["name"].str(),
+            f["bytes"].int(),
+            f["state"].str(),
+            f["area"].str(),
+            hexes(&f["callers"]),
+            hexes(&f["takers"]),
+            hexes(&f["slots"]),
+            hexes(&f["callees"])
+        ));
+    }
+    out
+}
+
+/// `--check`: a line for each remaining function that a `done` row still has and
+/// that something reaches, and the issues that the rows' `rest` name.
+fn check(r: &Value) -> (Vec<String>, Vec<i64>) {
+    let mut errors = Vec::new();
+    let mut rest: Vec<i64> = Vec::new();
+    for s in r["subsystems"].list() {
+        if !s["done"].bool() {
+            rest.extend(s["rest"].list().iter().map(Value::int));
+            continue;
+        }
+        for f in s["remaining"].list() {
+            if f["mark"].is_null() || f["mark"].str() != UNREACHED {
+                errors.push(format!(
+                    "{} is done (data/areas.toml), but {:08x} {} ({} bytes) is recompiled and reached",
+                    s["name"].str(),
+                    f["entry"].int(),
+                    f["name"].str(),
+                    f["bytes"].int()
+                ));
+            }
+        }
+    }
+    rest.sort_unstable();
+    rest.dedup();
+    (errors, rest)
+}
+
 pub fn write_value(path: &str, v: &Value) -> Res<()> {
     std::fs::write(path, v.encode()).map_err(|e| crate::util::os_error(&e, path))
 }
@@ -1240,8 +1749,15 @@ pub fn main(argv: &[String]) -> i32 {
     let root = repo_root();
     let mut args = Args::parse(
         argv,
-        &["--overrides", "--src", "--frontier", "--out"],
-        &[],
+        &[
+            "--overrides",
+            "--src",
+            "--frontier",
+            "--list",
+            "--out",
+            "--functions",
+        ],
+        &["--check"],
         &["--coverage"],
     );
     let exe = args.positional(0, "exe");
@@ -1254,6 +1770,12 @@ pub fn main(argv: &[String]) -> i32 {
     let frontier: usize = args
         .value("--frontier")
         .map_or(30, |v| v.parse().expect("--frontier takes a number"));
+    let list: Option<usize> = match args.value("--list").as_deref() {
+        None => Some(10),
+        Some("all") => None,
+        Some(v) => Some(v.parse().expect("--list takes a number or all")),
+    };
+    let checking = args.flag("--check");
     let coverage = args.values("--coverage");
     args.finish(1);
     let run = || -> Res<Value> {
@@ -1279,12 +1801,27 @@ pub fn main(argv: &[String]) -> i32 {
             return 1;
         }
     };
-    println!("{}", text(&r, frontier));
+    if checking {
+        let (errors, rest) = check(&r);
+        let rest: Vec<String> = rest.iter().map(i64::to_string).collect();
+        println!("rest: {}", rest.join(" "));
+        for e in &errors {
+            eprintln!("error: {e}");
+        }
+        return i32::from(!errors.is_empty());
+    }
+    println!("{}", text(&r, frontier, list));
     if let Some(path) = args.value("--out") {
         if let Err(e) = write_value(&path, &r) {
             eprintln!("error: {e}");
             return 1;
         }
+    }
+    if let Some(path) = args.value("--functions")
+        && let Err(e) = std::fs::write(&path, functions_tsv(&r))
+    {
+        eprintln!("error: {}", crate::util::os_error(&e, &path));
+        return 1;
     }
     0
 }

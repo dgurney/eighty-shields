@@ -166,6 +166,9 @@ without a long run.
   golden master): a line per phase with its wall and CPU time, and one verdict.
 - **Coverage:** `tools/tests/coverage.sh <build> <out>`, on a `-DCIV3_COVERAGE=ON` build,
   lists what the golden master's sessions run and the hand-written functions they miss.
+- **Closing an area's issue:** set its subsystem's `done` or `rest` in
+  `tools/tester/data/areas.toml`, then run `tools/tests/areas-issues.sh`, which checks
+  them against `recomp report --check` and the issues' states on GitHub.
 - **The shadow check:** `tools/tests/shadow.sh <build> <out> <function>,...`, on a
   `-DCIV3_SHADOW=ON` build, runs each named hand-written function beside its original at
   every call in the golden master's sessions and compares what they leave. Use it for

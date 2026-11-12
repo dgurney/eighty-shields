@@ -240,6 +240,56 @@ pub struct Subsystem {
     pub seeds: FxSet<u32>,
 }
 
+/// What is left of a row of the report's subsystems: nothing (`done = true`),
+/// or what the open issues of `rest` list.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Tracking {
+    Done,
+    Rest(Vec<i64>),
+}
+
+fn tracking_of(what: &str, spec: &Value) -> Res<Tracking> {
+    let areas = areas_path();
+    match (spec.get("done"), spec.get("rest")) {
+        (Some(Value::Boolean(true)), None) => Ok(Tracking::Done),
+        (None, Some(Value::Array(a))) if !a.is_empty() => {
+            let issues: Vec<i64> = a.iter().filter_map(Value::as_integer).collect();
+            if issues.len() != a.len() {
+                bail!("{areas}: {what}'s `rest` holds something that is not an issue number");
+            }
+            Ok(Tracking::Rest(issues))
+        }
+        (Some(_), Some(_)) => bail!("{areas}: {what} has both `done` and `rest`"),
+        (None, None) => bail!("{areas}: {what} has neither `done = true` nor `rest`"),
+        (Some(_), None) => bail!("{areas}: {what}'s `done` is not `true`"),
+        (None, Some(_)) => bail!("{areas}: {what}'s `rest` is not a list of issue numbers"),
+    }
+}
+
+/// The tracking of each subsystem of data/areas.toml, and of the top-level
+/// tables `rows` (the report's rows outside the subsystems), by name.
+pub fn tracking(table: &Table, rows: &[&str]) -> Res<OrdMap<String, Tracking>> {
+    let empty = Table::new();
+    let specs = table
+        .get("subsystems")
+        .and_then(Value::as_table)
+        .unwrap_or(&empty);
+    let mut out = OrdMap::new();
+    for (name, spec) in specs {
+        out.insert(
+            name.clone(),
+            tracking_of(&format!("subsystem {name}"), spec)?,
+        );
+    }
+    for name in rows {
+        let Some(spec) = table.get(*name) else {
+            bail!("{}: [{name}] is missing", areas_path());
+        };
+        out.insert(name.to_string(), tracking_of(&format!("[{name}]"), spec)?);
+    }
+    Ok(out)
+}
+
 /// The functions whose addresses the data sections hold: vtables' slots, tables
 /// of callbacks and handlers.
 pub fn stored(prog: &Program) -> FxSet<u32> {

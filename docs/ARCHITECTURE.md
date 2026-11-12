@@ -785,7 +785,8 @@ call graph:
 
 ```sh
 tools/tests/recomp.sh report game_gog/Conquests/Civ3Conquests.exe \
-    [--frontier N] [--out out.bin] [--coverage <session>.tsv ...]
+    [--frontier N] [--list N|all] [--out out.bin] [--functions out.tsv] \
+    [--coverage <session>.tsv ...] [--check]
 ```
 
 It counts functions and instruction bytes by level (and
@@ -834,6 +835,37 @@ some subsystem's code, if through no one subsystem's seeds (a helper that two su
 call), and in "none" otherwise: code that something outside the subsystems reaches,
 which no issue plans yet. The rows add up to the two areas' rows; with `--coverage` the report also gives what the sessions reach of each
 subsystem, and the frontier gives each function's subsystem.
+
+Under each subsystem's row, and under "shared" and "none", the report counts the
+recompiled functions that are not funclets, which some issue still has to take, and
+lists the largest (`--list N`, 10 by default, or `--list all`), marked:
+
+- **unreached**: nothing reaches it in the hand-written build. The walk starts at the
+  entry point, the exports, the functions whose addresses data holds, and the
+  `recompiled = true` entries that the sources of `civ3/` name (`CIV3_RECOMPILED(name)`,
+  `entries::name`, `civ3_name`), and follows the calls, tail jumps and taken addresses of
+  recompiled functions. It stops at a hand-written function, whose original code no
+  longer runs. It cannot see a call by an address that hand-written code computes,
+  so such a callee would be marked wrongly. The recompiler still emits these functions:
+  the build without overrides needs them, and so would such a call;
+- **hand**: it is reached, and every function that calls it or takes its address is
+  hand-written: the rewrite of its callers stopped at it;
+- **data**: it is reached, and only data holds it: vtable slots and tables of functions.
+
+A line after the subsystems totals the unreached functions everywhere, by area.
+`--functions <file>` writes every function, a line each: its address, name, bytes,
+state (its level, `recompiled`, `recompiled-entry` for a `recompiled = true` entry,
+`dropped`, `trap`, `thunk` or `stray`), the function of a funclet, its area,
+subsystem and whether a recompiled one is reached, and its callers, the functions that
+take its address, the data slots that hold it and its callees.
+
+An area's issue closing is a claim that the report tests. Each subsystem in
+`areas.toml`, and the `[shared]` and `[none]` tables for those rows, has either
+`done = true` or `rest`, the open issues that list what is left of it; the row shows
+them (`(#108; rest #331, #341)`, `(#282, done)`). `recomp report --check`, which ctest
+runs (`areas_done`), fails on each reached function of a done row and prints the
+`rest` issues; `tools/tests/areas-issues.sh` runs it and also fails if one of those
+issues is closed, which needs `gh` and the network, so only it does.
 
 Intel's CPU-info library and the GameSpy SDK are dropped rather than rewritten (#86,
 #87, "Dropped libraries"): the report lists them apart, out of the totals, and as

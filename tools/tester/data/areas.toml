@@ -39,6 +39,18 @@
 #                size]: the golden master's state hash takes it for zeros
 #                (rc::ModuleDesc::unhashed), as it is in a build that drops
 #                the library.
+#   [subsystems.<name>]
+#                a subsystem of the game's code, below: `title`, the issue
+#                that planned it (`issue`), its seeds, and exactly one of
+#                `done = true`, once nothing of it is recompiled but
+#                funclets and functions that nothing reaches, or `rest`, the
+#                open issues that list what is left of it (#330).
+#                `recomp report --check` fails on a done subsystem that
+#                still has such a function, and tools/tests/areas-issues.sh
+#                on a `rest` issue that is closed.
+#   [shared], [none]
+#                `done` or `rest` for the report's rows of the game's code
+#                outside the subsystems.
 
 engine = [0x005f7850, 0x006486d0]
 
@@ -262,6 +274,7 @@ unreachable = [0x0061f230]
 [subsystems.scenario]
 title = "the scenario data: the rules' records and readers"
 issue = 81
+rest = [279, 321, 335, 336, 337, 338]
 entries = ["biq_*", "scenario_*", "terrain*", "unit_type*", "resource*", "int_list_*", "flavor_vector_*"]
 # The texts and art read again after a scenario loads, and the scenario
 # screen's list.
@@ -270,6 +283,7 @@ addresses = [0x0059a760, 0x0059fc70]
 [subsystems.map]
 title = "the map and its tiles"
 issue = 108
+rest = [332, 333, 334, 335, 336, 337]
 entries = ["map_*", "tile_*", "neighbor_offset", "city_owner_at", "building_owner_at", "combat_occupier_at",
            "occupier_at", "holder_at", "count_units_at", "count_units_at_unit", "find_nearest_city",
            "path_finder_*"]
@@ -284,6 +298,7 @@ addresses = [0x00437970, 0x00441ed0, 0x004378d0, 0x00426c80, 0x0056d2c0, 0x005ea
 [subsystems.units]
 title = "units"
 issue = 108
+rest = [280, 283, 324, 333, 334]
 # The unit object, its records and escorters, and its queries; what a unit
 # does is the unit actions' below.
 entries = ["unit_owner_seen_by", "unit_base_construct", "unit_construct", "unit_record_size", "unit_write",
@@ -308,6 +323,7 @@ addresses = [0x005bc8b0, 0x005bc830, 0x005bc6d0, 0x005bca90, 0x005b3030, 0x005be
 [subsystems.unit_actions]
 title = "unit actions"
 issue = 176
+rest = [280, 283, 333]
 entries = ["unit_move", "unit_step", "unit_can_perform_command", "unit_work_simple_job", "unit_load",
            "unit_disembark_passengers", "unit_airdrop", "unit_rebase", "unit_upgrade", "unit_disband",
            "unit_join_city", "unit_start_turn", "unit_destroy_tile_improvements", "unit_rescue_captive",
@@ -316,6 +332,7 @@ entries = ["unit_move", "unit_step", "unit_can_perform_command", "unit_work_simp
 [subsystems.players]
 title = "players"
 issue = 108
+rest = [280, 283, 331, 332, 333, 334, 335, 337, 338, 339]
 entries = ["player_*", "race_player", "race_in_play", "government_leader_title", "palace_add_levels"]
 # The player's, but the AI's slots 0x1c, 0x54 and 0x58, and its base's.
 # The player setup screen's.
@@ -328,6 +345,7 @@ addresses = [0x00561440, 0x00561480, 0x0055a8d0, 0x0055aa10, 0x0055a7e0, 0x004a8
 [subsystems.cities]
 title = "cities and their turn"
 issue = 108
+rest = [283, 331, 332, 333, 334, 337, 338, 339]
 entries = ["city_*", "culture_building_points", "culture_opinion", "culture_add_turn"]
 # The city's, but the AI's slots 0x3c and 0x58, and its base's.
 vtables = [[0x0066dc78, 15], [0x0066dcb8, 6], [0x0066dcd4, 5], [0x00668fa8, 28]]
@@ -351,6 +369,7 @@ addresses = [0x005df8d0, 0x005df890, 0x004acb50, 0x004accc0, 0x004ade30, 0x004ad
 [subsystems.city_fates]
 title = "cities' founding, capture and loss"
 issue = 184
+rest = [283, 331]
 entries = ["unit_found_city", "player_create_city", "player_next_city_name", "city_set_up",
            "city_set_flip_grace", "city_set_default_governor", "player_capture_city", "player_do_capture_city",
            "player_raze_captured_city", "player_choose_capital", "player_lose_spaceship",
@@ -366,6 +385,7 @@ entries = ["unit_found_city", "player_create_city", "player_next_city_name", "ci
 [subsystems.turn]
 title = "the player's turn"
 issue = 190
+rest = [59, 279, 280, 283, 332, 337]
 entries = ["game_loop", "game_people_turns", "perform_interturn", "player_begin_turn", "player_review_units",
            "player_compute_income", "player_pay_unit_maintenance", "player_advance_research",
            "player_unlock_technology", "player_enter_new_era", "player_start_revolution",
@@ -381,6 +401,7 @@ entries = ["game_loop", "game_people_turns", "perform_interturn", "player_begin_
 [subsystems.game_end]
 title = "the end of the game"
 issue = 227
+rest = [279, 283, 321, 332, 336, 339]
 entries = ["game_check_victory", "game_united_nations_vote", "player_accepts_un_election", "player_un_vote",
            "player_check_elimination", "game_end", "main_screen_retire", "game_turn_score",
            "game_update_score_averages", "game_culture_to_win", "history_record_turn", "history_rank_cities",
@@ -394,6 +415,7 @@ vtables = [[0x0066b870, 5], [0x0066b888, 92]]
 [subsystems.trade]
 title = "the trade network and the path search"
 issue = 109
+rest = [335]
 # The path search and its movement cost (#120, #121), the connection test
 # (#113), and the network's recomputation of connections and resources.
 addresses = [0x00580540, 0x0057f360, 0x005b3240, 0x0057f0a0, 0x0057d980, 0x0057de90, 0x0057e450]
@@ -401,6 +423,7 @@ addresses = [0x00580540, 0x0057f360, 0x005b3240, 0x0057f0a0, 0x0057d980, 0x0057d
 [subsystems.combat]
 title = "combat"
 issue = 110
+rest = [59, 236, 280, 283, 326, 333]
 # The battle, the choice of defender, bombardment and zones of control
 # (#123 to #126), and the unit's automatic bombardment.
 addresses = [0x004a47c0, 0x004a53a0, 0x004a12d0, 0x004a0ed0, 0x004a1590, 0x004a1ae0, 0x004a1cd0, 0x004a2460,
@@ -422,6 +445,7 @@ entries = ["fighter_bombard_defender", "fighter_eval_tile_vulnerability", "unit_
 [subsystems.diplomacy]
 title = "diplomacy"
 issue = 199
+rest = [334]
 entries = ["diplomacy_by_affinity", "diplomacy_item_lasts", "player_ai_choose_war",
            "player_ai_demand_tribute", "player_ai_propose_communications", "player_ai_propose_luxury",
            "player_ai_propose_map_0", "player_ai_propose_map_1", "player_ai_propose_tech",
@@ -455,6 +479,7 @@ entries = ["diplomacy_by_affinity", "diplomacy_item_lasts", "player_ai_choose_wa
 [subsystems.espionage]
 title = "espionage"
 issue = 207
+rest = [283, 332]
 entries = ["espionage_start", "espionage_carry_out", "player_choose_espionage", "espionage_cost",
            "espionage_choose_level", "espionage_set_up", "espionage_start_embassy",
            "espionage_start_investigation", "espionage_start_tech_theft", "espionage_start_map_theft",
@@ -475,6 +500,7 @@ addresses = [0x005a5fd0, 0x005a5a40, 0x005043c0, 0x00503ce0]
 [subsystems.territory]
 title = "territory and visibility"
 issue = 171
+rest = [335]
 entries = ["territory_*", "sight_*"]
 
 # The AI (#211): the units' dispatcher and move functions, the cities'
@@ -485,6 +511,7 @@ entries = ["territory_*", "sight_*"]
 [subsystems.ai]
 title = "the AI"
 issue = 211
+rest = [334]
 entries = ["unit_ai_dispatch", "city_ai_choose_production", "game_city_site_ok", "player_ai_government_value",
            "player_ai_choose_war"]
 vtables = [[0x0066dcb4, 1], [0x0066dcd0, 1], [0x0066cb54, 1], [0x0066cb8c, 2]]
@@ -498,6 +525,7 @@ vtables = [[0x0066dcb4, 1], [0x0066dcd0, 1], [0x0066cb54, 1], [0x0066cb8c, 2]]
 [subsystems.new_game]
 title = "map generation and the new game's setup"
 issue = 219
+rest = [336]
 entries = ["game_set_up", "map_generate_world", "map_set_up_scenario", "map_place_scenario_things",
            "game_start_players", "map_reveal", "map_place_start_locations", "map_mark_chokepoints", "player_start",
            # The steps and their helpers and a scenario's placers, which the
@@ -522,6 +550,7 @@ vtables = [[0x00670194, 4]]
 [subsystems.interface]
 title = "the interface: the game's screens"
 issue = 239
+rest = [58, 234, 236, 238, 279, 280, 283, 332, 336, 337, 338, 339, 340, 341]
 entries = ["main_screen_key_down", "main_screen_issue_command", "main_gui_button_press",
            "main_screen_right_click_tile", "animator_update", "city_form_show", "diplomacy_form_do_diplomacy",
            "popup_show", "game_start", "civilopedia_open",
@@ -653,6 +682,7 @@ addresses = [0x004df0d0, 0x004d77e0, 0x00552340, 0x00554860, 0x005b0b50, 0x004b6
 [subsystems.sound]
 title = "sound and preferences"
 issue = 275
+rest = [283]
 addresses = [0x00536080, 0x005366c0, 0x00537540, 0x005882e0, 0x00588610]
 
 # The start-up and the end (#282): WinMain, the global object's static
@@ -667,6 +697,7 @@ addresses = [0x00536080, 0x005366c0, 0x00537540, 0x005882e0, 0x00588610]
 [subsystems.startup]
 title = "the start-up, the art it loads and the end"
 issue = 282
+done = true
 # The global object's functions, whose names are the scenario's (scenario_*,
 # biq_*) or the map's (map_*, tile_*), but which only its life reaches, and
 # the start-up's initialisers whose names are the cities', the map's or the
@@ -697,6 +728,17 @@ addresses = [0x0056bf90, 0x0054b9f0, 0x0054bef0, 0x00556670, 0x0054c880,
 [subsystems.saves]
 title = "the save's body and the Save dialog"
 issue = 282
+done = true
 entries = ["serialize_game_data", "save_file_dialog", "load_game_dialog", "game_record_size", "history_record_size",
            "scenario_clear_loaded"]
 addresses = [0x00538960, 0x00538d30, 0x00542330, 0x00542450]
+
+# The report's rows of the game's code that no subsystem's seeds dominate:
+# what only the subsystems' code reaches, and the rest.
+[shared]
+rest = [236, 279, 280, 283, 322, 324, 325, 326, 331, 332, 333, 334, 335, 336, 337, 338, 339,
+        341]
+
+[none]
+rest = [59, 234, 236, 237, 238, 279, 280, 283, 320, 321, 322, 324, 325, 326, 331, 332, 333,
+        335, 336, 337, 338, 339, 340, 341]
