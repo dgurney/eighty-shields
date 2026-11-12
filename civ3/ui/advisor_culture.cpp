@@ -3,6 +3,10 @@
 #include "civ3/ui/advisor_culture.h"
 
 #include "civ3/crt/runtime.h"
+#include "civ3/game/biq/building.h"
+#include "civ3/game/city.h"
+#include "civ3/game/game.h"
+#include "civ3/game/player.h"
 #include "civ3/override.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/advisor_text.h"
@@ -27,6 +31,8 @@ CIV3_RECOMPILED(date_before);
 CIV3_HAND_WRITTEN(date_append_text);
 CIV3_HAND_WRITTEN(map_minimap_place);
 CIV3_RECOMPILED(play_sound_effect);
+CIV3_HAND_WRITTEN(rand);
+CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(scroll_bar_defaults_small);
 CIV3_RECOMPILED(_stricmp);
 CIV3_RECOMPILED(text_spread);
@@ -826,6 +832,127 @@ void culture_advisor_sort(rc::Cpu& c, Form self) {
 	for (int32_t k = 0; k < field(c, self, count_at); ++k) set_field(c, self, slots_at + 4 * u32(k), order[static_cast<size_t>(k)]);
 }
 
+// The text of how a culture compares with another's (0x004f8dc0): the
+// CULT record culture::opinion picks, and advice_value 0 where the first is
+// under three quarters of the second, 2 where it is between three quarters
+// and four thirds of it but not equal to the latter, else left. Its `this`
+// is unread.
+uint32_t culture_compare_text(rc::Cpu& c, uint32_t, int32_t mine, int32_t theirs) {
+	Field<int32_t> value(c.mem, globals::advice_value);
+	if (theirs * 4 < mine * 3) value = 0;
+	else if (mine * 4 - theirs * 3 != 0 && theirs * 3 <= mine * 4) value = 2;
+	const int32_t k = direct<culture::opinion>(c, mine, theirs);
+	return rc::rd32(c.mem, globals::scenario_cultures) + 4 + u32(k) * 0x5c;
+}
+
+// The cultural advisor's words' parameters (culture_advisor_advice); each
+// counts what it speaks of and names the one that rand picks (among the
+// count's low 16 bits). Their `this` is the advisor, which they do not read.
+namespace {
+uint32_t pick(rc::Cpu& c, uint32_t count) {
+	const uint32_t n = count & 0xffff;
+	return n ? u32(static_cast<int32_t>(call(c, civ3_rand)) % static_cast<int32_t>(n)) & 0xffff : 0;
+}
+void param_text(rc::Cpu& c, uint32_t index, uint32_t text) { call(c, civ3_text_param_string, {index, text, ~0u, ~0u}); }
+int32_t screen_player_id(const rc::Cpu& c) { return static_cast<int32_t>(rc::rd32(c.mem, globals::screen_player)); }
+// Players 1 to 32 as the original's loop walks them: past the last of the
+// array its 32 is the bytes after it, read as a player's id and contact.
+bool met_in_game(rc::Cpu& c, uint32_t p) {
+	const int32_t me = screen_player_id(c);
+	if (static_cast<int32_t>(p) == me) return false;
+	const uint32_t id = rc::rd32(c.mem, globals::players + p * sizeof(PlayerLayout) + offsetof(PlayerLayout, id));
+	if (!(the_game(c).player_bits() & (1u << (id & 31)))) return false;
+	const uint32_t contact = globals::players + u32(me) * sizeof(PlayerLayout) + offsetof(PlayerLayout, contact) + 4 * p;
+	return rc::rd8(c.mem, contact) & Player::has_contact;
+}
+// The buildings a city of the screen player's can build (city_can_build_improvement
+// with 1) that `want` takes, by building and then city slot; `on` is
+// called with each's index and the count so far. Whether `on` stopped.
+template <class Want, class On>
+bool each_buildable(rc::Cpu& c, Want want, On on) {
+	const int32_t buildings = static_cast<int32_t>(rc::rd32(c.mem, globals::scenario_building_count));
+	const IdList cities = the_city_list(c);
+	for (int32_t b = 0; b < buildings; ++b)
+		for (int32_t k = 0; k <= cities.last(); ++k) {
+			const City city = find_city(cities, k);
+			if (!city || city.owner() != screen_player_id(c)) continue;
+			if (!direct<cities::can_build_improvement>(c, city, b, true)) continue;
+			if (want(Ptr<biq::Building>(c.mem, globals::scenario_buildings)[u32(b)]) && on(b)) return true;
+		}
+	return false;
+}
+// A building's name, copied into the game's temporary text as the
+// parameter (its strcat onto an emptied temp_str).
+void building_param(rc::Cpu& c, int32_t b) {
+	const biq::Building r = Ptr<biq::Building>(c.mem, globals::scenario_buildings)[u32(b)];
+	const std::string_view name = r.name();
+	std::memcpy(ptr(c, globals::temp_str), name.data(), name.size());
+	rc::wr8(c.mem, globals::temp_str + u32(name.size()), 0);
+	param_text(c, 0, globals::temp_str);
+}
+template <class Want>
+bool building_advice(rc::Cpu& c, Want want) {
+	uint32_t count = 0;
+	each_buildable(c, want, [&](int32_t) {
+		++count;
+		return false;
+	});
+	if (!count) return false;
+	uint32_t k = pick(c, count);
+	each_buildable(c, want, [&](int32_t b) {
+		if (!k) {
+			building_param(c, b);
+			return true;
+		}
+		--k;
+		return false;
+	});
+	return true;
+}
+} // namespace
+
+// CULTURALADVICEOPINION's civilization (0x004fb330): one in the game that
+// the screen player has met, its formal name, how its culture compares with
+// the player's (culture_compare_text) and its adjective. Whether there is
+// one.
+bool culture_advisor_opinion_advice(rc::Cpu& c, uint32_t) {
+	uint32_t count = 0;
+	for (uint32_t p = 1; p <= 32; ++p)
+		if (met_in_game(c, p)) ++count;
+	if (!count) return false;
+	uint32_t k = pick(c, count);
+	for (uint32_t p = 1; p <= 32; ++p) {
+		if (!met_in_game(c, p)) continue;
+		if (!k) {
+			const Player them = player(c, p);
+			param_text(c, 0, direct<players::civ_formal_name>(c, them).addr);
+			const int32_t mine = player(c, u32(screen_player_id(c))).culture().total();
+			param_text(c, 1, direct<culture_compare_text>(c, globals::unknown_00a2a7e8, mine, them.culture().total()));
+			param_text(c, 2, direct<players::civ_adjective>(c, them).addr);
+			return true;
+		}
+		--k;
+	}
+	return true;
+}
+
+// CULTURALADVICEWONDER's wonder (0x004fb4a0): one a city of the screen
+// player's can build. Whether there is one.
+bool culture_advisor_wonder_advice(rc::Cpu& c, uint32_t) {
+	return building_advice(c, [](biq::Building r) { return (r.characteristics() & biq::Building::wonder) != 0; });
+}
+
+// CULTURALADVICEIMPROVEMENT's improvement (0x004fb660): one a city of the
+// screen player's can build that is neither a wonder nor a small wonder,
+// has none of the flags' bit 0 and gives culture. Whether there is one.
+bool culture_advisor_improvement_advice(rc::Cpu& c, uint32_t) {
+	return building_advice(c, [](biq::Building r) {
+		const uint32_t kinds = r.characteristics();
+		return !(kinds & biq::Building::wonder) && !(kinds & biq::Building::small_wonder) && !(r.flags() & 1) &&
+		       r.culture() > 0;
+	});
+}
+
 int32_t culture_advisor_kind(rc::Cpu&, Form) { return 4; }
 
 uint8_t culture_advisor_keeps_art(rc::Cpu& c, Form self) { return rc::rd8(c.mem, self.addr + keeps_art_at); }
@@ -887,6 +1014,10 @@ CIV3_ADAPTER(culture_advisor_double_click, civ3::ui::culture_advisor_double_clic
 CIV3_ADAPTER(culture_advisor_list_cities, civ3::ui::culture_advisor_list_cities);
 CIV3_ADAPTER(culture_advisor_header_click, civ3::ui::culture_advisor_header_click);
 CIV3_ADAPTER(culture_advisor_sort, civ3::ui::culture_advisor_sort);
+CIV3_ADAPTER(culture_compare_text, civ3::ui::culture_compare_text);
+CIV3_ADAPTER(culture_advisor_opinion_advice, civ3::ui::culture_advisor_opinion_advice);
+CIV3_ADAPTER(culture_advisor_wonder_advice, civ3::ui::culture_advisor_wonder_advice);
+CIV3_ADAPTER(culture_advisor_improvement_advice, civ3::ui::culture_advisor_improvement_advice);
 CIV3_ADAPTER(culture_advisor_kind, civ3::ui::culture_advisor_kind);
 CIV3_ADAPTER(culture_advisor_keeps_art, civ3::ui::culture_advisor_keeps_art);
 CIV3_ADAPTER(culture_advisor_construct, civ3::ui::culture_advisor_construct);

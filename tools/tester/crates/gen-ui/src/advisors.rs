@@ -8,6 +8,7 @@
 //!   the diplomacy screen (one edge each), its words and counts;
 //! - hotseat-humans: the game's human players of a hotseat or network game: every player in it,
 //!   now and then with no resource traded yet;
+//! - building-names: the scenario's buildings' names, NUL within their 32 bytes, as their reader leaves them;
 //! - quip-advisor: the advisor whose quip is drawn (0 to 5), as the quip's test calls it directly, with
 //!   the city the quip saw last, which it reads from its frame before it sets it: none, or a city of
 //!   the world (city_turn's trader-screen) that an earlier quip left there.
@@ -239,7 +240,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
                 let v = cx.rng.choice(&[0, 1, 4, 12, 40, 150]);
                 cx.st.write(cx.places["players"] + invariants::PLAYER_SIZE * p + 0x190, &d(v));
             }
-            if matches!(cx.ctx.function.as_str(), "foreign_advisor_word" | "domestic_advisor_advice" | "trade_advisor_advice") {
+            if matches!(cx.ctx.function.as_str(), "foreign_advisor_word" | "domestic_advisor_advice" | "trade_advisor_advice" | "culture_advisor_advice") {
                 // Give the text-reader stub real section lines, so its inlined parsing and condition
                 // handling can run.
                 quip_lines(cx)?;
@@ -263,6 +264,20 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
                 }
             }
             int(if cx.rng.random() < 0.75 { bits } else { read32(cx.st, cx.places["game"] + 0x64) })
+        }
+        // The scenario's buildings' names as the BLDG reader leaves them (a name of 32 bytes, its NUL in
+        // them), which the cultural advisor's words copy into the game's temporary text; the global's kind
+        // is that text's first dword, which the words write over.
+        "building-names" => {
+            let n = read32(cx.st, cx.places["scenario_building_count"]);
+            let at = read32(cx.st, cx.places["scenario_buildings"]);
+            for b in 0..n {
+                let name: &[u8] = cx.rng.choice(&[&b"Temple"[..], b"Colosseum", b"The Great Library", b""]);
+                let mut bytes = name.to_vec();
+                bytes.resize(32, 0);
+                cx.st.write(at + 0x110 * b + 0x44, &bytes);
+            }
+            int(0)
         }
         "quip-advisor" => {
             let q = cx.ctx.get::<CityQuery>().expect("a quip-advisor needs a trader-screen before it").clone();
@@ -297,6 +312,7 @@ pub fn module() -> Module {
         KindDecl::new("advisor-words", 11),
         KindDecl::new("quip-advisor", 48),
         KindDecl::new("hotseat-humans", 1),
+        KindDecl::new("building-names", 1),
     ];
     let mut m = common::module("advisors", kinds, |cx, k: &Kind, edge| {
         begin(cx, k);

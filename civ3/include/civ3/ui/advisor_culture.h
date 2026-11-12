@@ -49,6 +49,13 @@ void culture_advisor_sort(rc::Cpu& c, Form self);
 int32_t culture_advisor_kind(rc::Cpu& c, Form self);
 uint8_t culture_advisor_keeps_art(rc::Cpu& c, Form self);
 // Its scalar deleting destructor, and the same from its surface's place.
+// How a culture compares with another's (its text), and the parameters of
+// the cultural advisor's words (CULTURALADVICEOPINION, WONDER,
+// IMPROVEMENT); whether each has something to speak of.
+uint32_t culture_compare_text(rc::Cpu& c, uint32_t self, int32_t mine, int32_t theirs);
+bool culture_advisor_opinion_advice(rc::Cpu& c, uint32_t self);
+bool culture_advisor_wonder_advice(rc::Cpu& c, uint32_t self);
+bool culture_advisor_improvement_advice(rc::Cpu& c, uint32_t self);
 // Its constructor and destructor (the global culture_advisor's).
 Form culture_advisor_construct(rc::Cpu& c, Form self);
 void culture_advisor_destruct(rc::Cpu& c, Form self);
@@ -81,6 +88,10 @@ CIV3_NATIVE(thiscall, civ3::ui::culture_advisor_header_click, culture_advisor_he
 CIV3_NATIVE(thiscall, civ3::ui::culture_advisor_sort, culture_advisor_sort);
 CIV3_NATIVE(thiscall, civ3::ui::culture_advisor_kind, culture_advisor_kind);
 CIV3_NATIVE(thiscall, civ3::ui::culture_advisor_keeps_art, culture_advisor_keeps_art);
+CIV3_NATIVE(thiscall, civ3::ui::culture_compare_text, culture_compare_text);
+CIV3_NATIVE(thiscall, civ3::ui::culture_advisor_opinion_advice, culture_advisor_opinion_advice);
+CIV3_NATIVE(thiscall, civ3::ui::culture_advisor_wonder_advice, culture_advisor_wonder_advice);
+CIV3_NATIVE(thiscall, civ3::ui::culture_advisor_improvement_advice, culture_advisor_improvement_advice);
 CIV3_NATIVE(thiscall, civ3::ui::culture_advisor_construct, culture_advisor_construct);
 CIV3_NATIVE(thiscall, civ3::ui::culture_advisor_destruct, culture_advisor_destruct);
 CIV3_NATIVE(thiscall, civ3::ui::culture_advisor_delete, culture_advisor_delete);

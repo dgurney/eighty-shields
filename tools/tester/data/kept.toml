@@ -909,6 +909,7 @@ credits_sound_destroy = { frame = [], registers = [] }
 credits_sound_initialize = { frame = [], registers = [] }
 culture_add = { frame = [], registers = [] }
 culture_add_turn = { frame = [], registers = [] }
+culture_advisor_advice = { frame = [], registers = [] }
 culture_advisor_command = { frame = [], registers = [] }
 culture_advisor_construct = { frame = [], registers = [] }
 culture_advisor_delete = { frame = [], registers = [] }
@@ -923,6 +924,7 @@ culture_advisor_draw_row = { frame = [], registers = [] }
 culture_advisor_draw_titles = { frame = [], registers = [] }
 culture_advisor_draw_total = { frame = [], registers = [] }
 culture_advisor_header_click = { frame = [], registers = [] }
+culture_advisor_improvement_advice = { frame = [], registers = [] }
 culture_advisor_init = { frame = [], registers = [] }
 culture_advisor_initialize = { frame = [], registers = [] }
 culture_advisor_keeps_art = { frame = [], registers = [] }
@@ -930,6 +932,7 @@ culture_advisor_kind = { frame = [], registers = [] }
 culture_advisor_left_down = { frame = [], registers = [] }
 culture_advisor_list_cities = { frame = [], registers = [] }
 culture_advisor_mouse_move = { frame = [], registers = [] }
+culture_advisor_opinion_advice = { frame = [], registers = [] }
 culture_advisor_paint = { frame = [], registers = [] }
 culture_advisor_release = { frame = [], registers = [] }
 culture_advisor_reset_for_game = { frame = [], registers = [] }
@@ -939,8 +942,10 @@ culture_advisor_select_city = { frame = [], registers = [] }
 culture_advisor_show = { frame = [], registers = [] }
 culture_advisor_sort = { frame = [], registers = [] }
 culture_advisor_wheel = { frame = [], registers = [] }
+culture_advisor_wonder_advice = { frame = [], registers = [] }
 culture_building_points = { frame = [], registers = [] }
 culture_city_points = { frame = [], registers = [] }
+culture_compare_text = { frame = [], registers = [] }
 culture_date_after = { frame = [], registers = [] }
 culture_delete = { frame = [], registers = [] }
 culture_destruct = { frame = [], registers = [] }

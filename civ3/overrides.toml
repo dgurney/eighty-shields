@@ -23996,7 +23996,10 @@ recompiled = true
 
 [culture_advisor_advice]
 address = 0x0042a200
-recompiled = true
+args = ["ecx=advisor-words", "buffer:0x100"]
+globals = { map = "map-world", script_file = "image:strings", screen_player = "trader-screen", str_culturaladviceimprovement = "image", str_culturaladviceopinion = "image", str_culturaladvicewonder = "image", str_culturaladvicearts = "image", temp_str = "building-names" }
+returns = "al"
+level = "native"
 
 [science_advisor_advice]
 address = 0x0042a4f0
@@ -24039,9 +24042,35 @@ args = ["ecx=phase-builder"]
 globals = { map = "map-world" }
 level = "native"
 
+# The cultural advisor's words' parameters (advisor_advice.cpp's cultural
+# advisor's word); their `this`, which they do not read, is the advisor's
+# global.
+[culture_advisor_opinion_advice]
+address = 0x004fb330
+args = ["ecx=static-object:culture_advisor:0x4"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "al"
+level = "native"
+
+[culture_advisor_wonder_advice]
+address = 0x004fb4a0
+args = ["ecx=static-object:culture_advisor:0x4"]
+globals = { map = "map-world", screen_player = "trader-screen", temp_str = "building-names" }
+returns = "al"
+level = "native"
+
+[culture_advisor_improvement_advice]
+address = 0x004fb660
+args = ["ecx=static-object:culture_advisor:0x4"]
+globals = { map = "map-world", screen_player = "trader-screen", temp_str = "building-names" }
+returns = "al"
+level = "native"
+
 [culture_compare_text]
 address = 0x004f8dc0
-recompiled = true
+args = ["ecx=static-object:unknown_00a2a7e8:0x4", "span:0,100000", "span:0,100000"]
+returns = "eax"
+level = "native"
 
 # The trade advisor's words' parameters (advisor_advice.cpp's trade
 # advisor's word); their `this`, which they do not read, is the advisor's

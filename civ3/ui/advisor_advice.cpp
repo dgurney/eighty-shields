@@ -6,6 +6,7 @@
 
 #include "civ3/game/player.h"
 #include "civ3/override.h"
+#include "civ3/ui/advisor_culture.h"
 #include "civ3/ui/advisor_domestic.h"
 #include "civ3/ui/advisor_trade.h"
 #include "civ3/ui/controls.h"
@@ -95,7 +96,31 @@ bool trade_advisor_advice(rc::Cpu& c, AdvisorWords self, uint32_t text) {
 	}
 }
 
+// The cultural advisor's word (0x0042a200), by its count: 2 an
+// improvement that gives culture (CULTURALADVICEIMPROVEMENT), 3 how a
+// civilization's culture compares (CULTURALADVICEOPINION), 4 a wonder
+// (CULTURALADVICEWONDER), each where its helper finds one; 5 always the
+// arts (CULTURALADVICEARTS). Whether a word was said.
+bool culture_advisor_advice(rc::Cpu& c, AdvisorWords self, uint32_t text) {
+	const Frame f = frame(c);
+	const uint32_t culture = globals::culture_advisor;
+	const auto word = [&](bool found, uint32_t name) {
+		if (found) say(c, f, name, text);
+		return found;
+	};
+	switch (self.said()[4]) {
+	case 2: return word(direct_at<culture_advisor_improvement_advice>(c, depth, culture), globals::str_culturaladviceimprovement);
+	case 3: return word(direct_at<culture_advisor_opinion_advice>(c, depth, culture), globals::str_culturaladviceopinion);
+	case 4: return word(direct_at<culture_advisor_wonder_advice>(c, depth, culture), globals::str_culturaladvicewonder);
+	case 5:
+		say(c, f, globals::str_culturaladvicearts, text);
+		return true;
+	default: return false;
+	}
+}
+
 } // namespace civ3::ui
 
 CIV3_ADAPTER(domestic_advisor_advice, civ3::ui::domestic_advisor_advice);
 CIV3_ADAPTER(trade_advisor_advice, civ3::ui::trade_advisor_advice);
+CIV3_ADAPTER(culture_advisor_advice, civ3::ui::culture_advisor_advice);
