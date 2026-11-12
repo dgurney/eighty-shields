@@ -4133,3 +4133,8 @@ why = "a player who looks, 0 to 31: the screen player (main_screen.cpp, city_fou
 lo = 0
 hi = 1
 why = "the scalar deleting destructor's flag, bit 0 to free it: nothing calls it directly; it is the unit vtable's slot 0 (0x0066dcf0) and, through 0x0056bd00, the unit item vtable's (0x0066dce8), which the game's calls through objects' and list items' slot 0 reach with a flag their callers give, so its calls cannot be told apart to bound it below 1"
+
+["unit_is_enemy_of_unit:s1"]
+lo = 0
+hi = 1
+why = "a bool, which it passes on to the vtable's is_enemy_of_player as it is (0x00466c8f, 0x00466ca5): nothing calls it directly, and the calls through the unit vtable's slot 0x40 (0x0066dd30) give a flag of their callers', which the game's other classes' slot 0x40 calls cannot be told apart from"
