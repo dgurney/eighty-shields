@@ -126,6 +126,11 @@ namespace terrain {
 int32_t write(rc::Cpu& c, Terrain t, gaddr<CrtFile> file);
 // Whether it has its bits of the resources that can appear on it.
 bool has_resource_bits(rc::Cpu& c, Terrain t);
+// Its disease (0x005e8d10, 0x005e8d50 and 0x005e8d70): whether it causes
+// it (1 or 0), its strength, and whether the cure spares its cities.
+int32_t causes_disease(rc::Cpu& c, Terrain t);
+int32_t disease_strength(rc::Cpu& c, Terrain t);
+int32_t disease_cured(rc::Cpu& c, Terrain t);
 
 } // namespace terrain
 
@@ -133,3 +138,6 @@ bool has_resource_bits(rc::Cpu& c, Terrain t);
 
 CIV3_NATIVE(thiscall, civ3::biq::terrain::write, terrain_write);
 CIV3_NATIVE(thiscall, civ3::biq::terrain::has_resource_bits, terrain_has_resource_bits);
+CIV3_NATIVE(thiscall, civ3::biq::terrain::causes_disease, terrain_causes_disease);
+CIV3_NATIVE(thiscall, civ3::biq::terrain::disease_strength, terrain_disease_strength);
+CIV3_NATIVE(thiscall, civ3::biq::terrain::disease_cured, terrain_disease_cured);

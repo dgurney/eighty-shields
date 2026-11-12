@@ -119,6 +119,7 @@ struct Building : View<Building, BuildingLayout> {
 		replaces_other_buildings = 1u << 13, // the shields' bonus of the building it requires is its own
 		must_be_near_water = 1u << 14, // a river or a lake within the city's 21 tiles
 		must_be_near_river = 1u << 15,
+		melts_down = 1u << 16, // a nuclear plant: in disorder, one in ten melts down (city_meltdown)
 		veteran_sea_units = 1u << 17,
 		veteran_air_units = 1u << 18,
 		capitalization = 1u << 19, // it turns shields into gold

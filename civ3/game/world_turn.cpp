@@ -32,7 +32,7 @@ CIV3_HAND_WRITTEN(date_construct);
 CIV3_HAND_WRITTEN(city_bombard_defence);
 CIV3_RECOMPILED(city_catch_plague);
 CIV3_HAND_WRITTEN(city_form_show);
-CIV3_RECOMPILED(city_animation_setup);
+CIV3_HAND_WRITTEN(city_animation_setup);
 CIV3_RECOMPILED(unit_animation_release);
 CIV3_RECOMPILED(text_param_string);
 CIV3_HAND_WRITTEN(main_screen_map_message);
@@ -87,7 +87,7 @@ constexpr int32_t most_losses = 20, most_size = 12;
 constexpr int32_t plague_tech = 8, immune_ability = 0x1d;
 // A city's animation of the plague.
 constexpr int32_t plague_animation = 0xb;
-constexpr uint32_t animation_frames = 1, animation_speed = 5;
+constexpr uint32_t animation_random_start = 1, animation_unread = 5;
 // The resources' upkeep's turns, and the GOOD types that can run out
 // (luxuries and strategic ones) and that move elsewhere (strategic ones).
 constexpr int32_t upkeep_turns = 5;
@@ -263,7 +263,7 @@ void plague_turn(rc::Cpu& c, City city) {
 		const Tile t = tile_at(c, outer, city.x(), city.y());
 		const int32_t screen_id = Field<int32_t>(c.mem, globals::players_id + u32(screen_player(c)) * player_size);
 		if (t.explored() & bit(screen_id))
-			method_at(c, outer, civ3_city_animation_setup, city.addr, {u32(plague_animation), animation_frames, animation_speed});
+			method_at(c, outer, civ3_city_animation_setup, city.addr, {u32(plague_animation), animation_random_start, animation_unread});
 	} else if (city.animation_id() == plague_animation) {
 		method_at(c, outer, civ3_unit_animation_release, globals::unit_art, {city.animation().addr});
 		city.animation_id() = 0;
@@ -607,7 +607,7 @@ void climate(rc::Cpu& c) {
 	}
 	int32_t pollution = 0;
 	each_city(c, [&](const City& city) { pollution = plus(pollution, direct_at<cities::total_pollution>(c, depth, city)); });
-	pollution = plus(pollution, times(game.unknown_040(), game.unknown_040()));
+	pollution = plus(pollution, times(game.nuclear_events(), game.nuclear_events()));
 	const int32_t tiles = map.tile_count();
 	game.warming_level() = pollution > tiles >> 1 ? 3 : pollution > tiles >> 2 ? 2 : pollution > 0 ? 1 : 0;
 	const int32_t times_left = plus(pollution / 10, 1);

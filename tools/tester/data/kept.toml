@@ -154,6 +154,8 @@ airfield_remove = { frame = [], registers = [] }
 airfield_transfer = { frame = [], registers = [] }
 airport_icon_destroy = { frame = [], registers = [] }
 airport_icon_initialize = { frame = [], registers = [] }
+animation_info_frame_count = { frame = [], registers = [] }
+animation_set_target = { frame = [], registers = [] }
 animator_end_messages = { frame = [], registers = [] }
 animator_init = { frame = [], registers = [] }
 animator_reset = { frame = [], registers = [] }
@@ -414,6 +416,7 @@ city_ai_tile_value = { frame = [], registers = [] }
 city_ai_tiles_without_jobs = { frame = [], registers = [] }
 city_ai_unit_value = { frame = [], registers = [] }
 city_air_defence = { frame = [], registers = [] }
+city_animation_setup = { frame = [], registers = [] }
 city_assign_citizens = { frame = [], registers = [] }
 city_at = { frame = [], registers = [] }
 city_base_construct = { frame = [], registers = [] }
@@ -443,6 +446,7 @@ city_can_trade_via_air = { frame = [], registers = [] }
 city_can_trade_via_water = { frame = [], registers = [] }
 city_capture_citizens = { frame = [], registers = [] }
 city_catch_plague = { frame = [], registers = [] }
+city_celebration = { frame = [], registers = [] }
 city_change_moods = { frame = [], registers = [] }
 city_cheapest_defender_order = { frame = [], registers = [] }
 city_citizen_at = { frame = [], registers = [] }
@@ -469,6 +473,11 @@ city_delete = { frame = [], registers = [] }
 city_despawn_sea_and_air_units = { frame = [], registers = [] }
 city_destroy_building = { frame = [], registers = [] }
 city_destruct = { frame = [], registers = [] }
+city_disease = { frame = [], registers = [] }
+city_disease_popup = { frame = [], registers = [] }
+city_disorder = { frame = [], registers = [] }
+city_do_production = { frame = [], registers = [] }
+city_do_upkeep = { frame = [], registers = [] }
 city_draft = { frame = [], registers = [] }
 city_draw_citizens = { frame = [], registers = [] }
 city_draw_hud_icon = { frame = [], registers = [] }
@@ -541,6 +550,7 @@ city_form_unit_row_at = { frame = [], registers = [] }
 city_form_units_scroll = { frame = [], registers = [] }
 city_form_wheel = { frame = [], registers = [] }
 city_get_order = { frame = [], registers = [] }
+city_grow = { frame = [], registers = [] }
 city_has_hud_icon = { frame = [], registers = [] }
 city_has_improvement = { frame = [], registers = [] }
 city_has_improvements = { frame = [], registers = [] }
@@ -571,6 +581,7 @@ city_list_right_press = { frame = [], registers = [] }
 city_list_surface_delete = { frame = [], registers = [] }
 city_luxury_faces = { frame = [], registers = [] }
 city_make_specialist = { frame = [], registers = [] }
+city_meltdown = { frame = [], registers = [] }
 city_naval_bombard_building = { frame = [], registers = [] }
 city_naval_bombard_defence = { frame = [], registers = [] }
 city_naval_power = { frame = [], registers = [] }
@@ -600,12 +611,14 @@ city_production_menu = { frame = [], registers = [] }
 city_production_picker = { frame = [], registers = [] }
 city_quell_resistance = { frame = [], registers = [] }
 city_queue_add = { frame = [], registers = [] }
+city_queue_has = { frame = [], registers = [] }
 city_queue_set = { frame = [], registers = [] }
 city_rate_commerce = { frame = [], registers = [] }
 city_raze = { frame = [], registers = [] }
 city_reaches_capital = { frame = [], registers = [] }
 city_read = { frame = [], registers = [] }
 city_recompute_commerce = { frame = [], registers = [] }
+city_recompute_cultural_level = { frame = [], registers = [] }
 city_recompute_culture_income = { frame = [], registers = [] }
 city_recompute_food_and_yields = { frame = [], registers = [] }
 city_recompute_happiness = { frame = [], registers = [] }
@@ -1072,6 +1085,7 @@ edit_field_press = { frame = [], registers = [] }
 edit_field_release = { frame = [], registers = [] }
 edit_field_set_focus = { frame = [], registers = [] }
 edit_field_wrap = { frame = [], registers = [] }
+effect_animation_load = { frame = [], registers = [] }
 eh_vector_constructor_iterator = { frame = [], registers = [] }
 eh_vector_destructor_iterator = { frame = [], registers = [] }
 engine_check_box_sprite_first_construct = { frame = [], registers = [] }
@@ -1624,6 +1638,7 @@ main_screen_initialize = { frame = [], registers = [] }
 main_screen_issue_command = { frame = [], registers = [] }
 main_screen_key_down = { frame = [], registers = [] }
 main_screen_map_message = { frame = [], registers = [] }
+main_screen_needs_improvement = { frame = [], registers = [] }
 main_screen_new_government_available = { frame = [], registers = [] }
 main_screen_next_unit = { frame = [], registers = [] }
 main_screen_open_right_click_menu = { frame = [], registers = [] }
@@ -2984,9 +2999,12 @@ tech_tree_static_init = { frame = [], registers = [] }
 telepad_popup_destroy = { frame = [], registers = [] }
 telepad_popup_initialize = { frame = [], registers = [] }
 temp_file_destruct = { frame = [], registers = [] }
+terrain_causes_disease = { frame = [], registers = [] }
 terrain_construct = { frame = [], registers = [] }
 terrain_default_landmark = { frame = [], registers = [] }
 terrain_destruct = { frame = [], registers = [] }
+terrain_disease_cured = { frame = [], registers = [] }
+terrain_disease_strength = { frame = [], registers = [] }
 terrain_has_resource_bits = { frame = [], registers = [] }
 terrain_read = { frame = [], registers = [] }
 terrain_set_causes_disease = { frame = [], registers = [] }
@@ -3279,6 +3297,7 @@ triple_node_construct = { frame = [], registers = [] }
 triple_node_delete = { frame = [], registers = [] }
 trivial_static_destroy = { frame = [], registers = [] }
 trivial_static_initialize = { frame = [], registers = [] }
+tutorial_disorder_lesson = { frame = [], registers = [] }
 tutorial_initialize = { frame = [], registers = [] }
 tutorial_unload = { frame = [], registers = [] }
 ui_styles_init = { frame = [], registers = [] }

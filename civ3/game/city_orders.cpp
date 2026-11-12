@@ -101,6 +101,12 @@ void queue_set(rc::Cpu&, City city, int32_t type, int32_t id, int32_t index, int
 	}
 }
 
+bool queue_has(rc::Cpu&, City city, int32_t type, int32_t id) {
+	for (int32_t k = 0; k < city.queue_count(); ++k)
+		if (city.queue()[u32(k)].type() == type && city.queue()[u32(k)].id() == id) return true;
+	return false;
+}
+
 bool next_in_queue(rc::Cpu& c, City city) {
 	if (city.queue_count() == 0) return false;
 	bool found = false;
@@ -177,3 +183,4 @@ CIV3_ADAPTER(city_set_landmass_rally, civ3::cities::set_landmass_rally);
 CIV3_ADAPTER(city_queue_set, civ3::cities::queue_set);
 CIV3_ADAPTER(city_next_in_queue, civ3::cities::next_in_queue);
 CIV3_ADAPTER(city_queue_add, civ3::cities::queue_add);
+CIV3_ADAPTER(city_queue_has, civ3::cities::queue_has);

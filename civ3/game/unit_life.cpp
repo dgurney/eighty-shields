@@ -63,7 +63,7 @@ CIV3_HAND_WRITTEN(unit_despawn);
 CIV3_HAND_WRITTEN(unit_add_to_army);
 CIV3_HAND_WRITTEN(unit_update_sight);
 CIV3_RECOMPILED(unit_sacrifice_culture);
-CIV3_RECOMPILED(city_recompute_cultural_level);
+CIV3_HAND_WRITTEN(city_recompute_cultural_level);
 
 namespace {
 

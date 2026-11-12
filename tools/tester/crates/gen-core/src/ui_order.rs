@@ -29,6 +29,8 @@ pub const UI_ORDER: &[&str] = &[
     "hut-kind",
     "hut-value",
     "icon-unit-type",
+    "animation-info",
+    "tutorial-lessons",
     "main-screen-units",
     "main-screen-unit",
     "main-screen-keys",

@@ -4,6 +4,7 @@
 // writes are declared, those of the zone of control's animation.
 #pragma once
 
+#include "civ3/native.h"
 #include "civ3/view.h"
 
 namespace civ3 {
@@ -67,4 +68,28 @@ struct Animation : View<Animation, AnimationLayout> {
 	};
 };
 
+namespace animations {
+
+// Where it goes (0x00403a70): to_x and to_y of the map's pixels at (x, y),
+// as animation_set_position puts x and y: 64 and 32 more.
+void set_target(rc::Cpu& c, Animation self, int32_t x, int32_t y);
+
+// Its art's value of `kind` (0x004058b0): the art's 0x1e4 vector's
+// element, unchecked [guess: the kind's count of frames, below which a
+// city's animation starts at random].
+int32_t info_frame_count(rc::Cpu& c, uint32_t info, int32_t kind);
+
+// The units' art's load (unit_art_load_animation) of an effect's animation
+// of `kind` into `animation` (0x004069e0), a city's or a tile's effect's:
+// 1 disorder, 2 fireworks, 3 to 6 the hits, 7 a miss, 8 a miss on water,
+// 9 smoulder, 10 an eruption, 11 plague; nothing for another, which
+// returns kind - 1.
+uint32_t load_effect(rc::Cpu& c, uint32_t art, Animation animation, int32_t kind);
+
+} // namespace animations
+
 } // namespace civ3
+
+CIV3_NATIVE(thiscall, civ3::animations::set_target, animation_set_target);
+CIV3_NATIVE(thiscall, civ3::animations::info_frame_count, animation_info_frame_count);
+CIV3_NATIVE(thiscall, civ3::animations::load_effect, effect_animation_load);

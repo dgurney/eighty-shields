@@ -270,7 +270,7 @@ struct PlayerLayout {
 	gaddr<int16_t> improvements_ordered; // 0x15e0, by BLDG record
 	gaddr<int16_t> improvement_weights; // 0x15e4, by BLDG record
 	gaddr<int32_t> small_wonder_cities; // 0x15e8, by BLDG record, -1 from the allocation: the id of the city that has the small wonder
-	gaddr<uint8_t> unknown_15ec;       // 0x15ec, by BLDG record
+	gaddr<uint8_t> small_wonders_announced; // 0x15ec, by BLDG record: 1 once one of its cities can build the small wonder (city_do_upkeep)
 	gaddr<int16_t> unit_type_counts;   // 0x15f0, by PRTO record
 	gaddr<int16_t> units_ordered;      // 0x15f4, by PRTO record
 	gaddr<int16_t> unit_weights;       // 0x15f8, by PRTO record
@@ -384,7 +384,7 @@ static_assert(offsetof(PlayerLayout, building_counts) == 0x15dc);
 static_assert(offsetof(PlayerLayout, improvements_ordered) == 0x15e0);
 static_assert(offsetof(PlayerLayout, improvement_weights) == 0x15e4);
 static_assert(offsetof(PlayerLayout, small_wonder_cities) == 0x15e8);
-static_assert(offsetof(PlayerLayout, unknown_15ec) == 0x15ec);
+static_assert(offsetof(PlayerLayout, small_wonders_announced) == 0x15ec);
 static_assert(offsetof(PlayerLayout, unit_type_counts) == 0x15f0);
 static_assert(offsetof(PlayerLayout, units_ordered) == 0x15f4);
 static_assert(offsetof(PlayerLayout, unit_weights) == 0x15f8);
@@ -423,7 +423,7 @@ struct Player : View<Player, PlayerLayout> {
 	            next_city_name, unknown_130c, deal_waiting, deal_message, deal_arg, deal_from, deal_no_audience, deal_meeting,
 	            deal_their_proposal, contact_waiting, contact_kind,
 	            record_version, cities_lost, unknown_15b8, capital_loss_turns, capital_taker, unknown_15d0, unknown_15d4,
-	            next_scientific_leader, building_counts, improvements_ordered, improvement_weights, small_wonder_cities, unknown_15ec,
+	            next_scientific_leader, building_counts, improvements_ordered, improvement_weights, small_wonder_cities, small_wonders_announced,
 	            unit_type_counts, units_ordered, unit_weights, spaceship_parts, unknown_1600, unknown_1604,
 	            unknown_1608, unknown_160c, cities_on_landmass, unknown_1614, spare_resources, lists, culture,
 	            espionage, ring, hotseat_offers, lists_1ed0, hash)

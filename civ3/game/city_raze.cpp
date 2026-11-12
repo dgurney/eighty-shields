@@ -184,7 +184,7 @@ namespace civ3::cities {
 void raze(rc::Cpu& c, City city, int32_t player, bool ending) {
 	constexpr uint32_t depth = 0x28;
 	const uint32_t dx = c.esp - 0x28, dy = c.esp - 0x24, other_dx = c.esp - 0x10, other_dy = c.esp - 0x14;
-	const int32_t level = city.unknown_5c();
+	const int32_t level = city.culture_level();
 	const int32_t id = city.id();
 	const int32_t x = city.x(), y = city.y();
 	const int32_t landmass =

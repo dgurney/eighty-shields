@@ -178,7 +178,7 @@ int32_t hole_owner(Cpu& c, Map map, int32_t x, int32_t y, int32_t index, int32_t
 namespace {
 
 // The cities' claims' reach by cultural level, the squared distance from the
-// city (unknown_5c, 1 to 6, indexes it unchecked), and the levels a later
+// city (culture_level, 1 to 6, indexes it unchecked), and the levels a later
 // claim's distance is held to.
 constexpr int32_t radius_levels = 6;
 // The 169 tiles the claims look at around a tile (neighbor_offset's 0 to
@@ -401,7 +401,7 @@ void recompute_borders(Cpu& c, Map map) {
 			const Place p = neighbor(c, map, depth, dx, dy, n, x, y, false);
 			if (!on_map(map, p) || (ocean_tile && n >= area_tiles)) continue;
 			const City city = direct_at<map::city_at>(c, depth, p.x, p.y);
-			if (!city || offset_squared(n) > radius(c, city.unknown_5c())) continue;
+			if (!city || offset_squared(n) > radius(c, city.culture_level())) continue;
 			if (!best) {
 				best_n = n;
 				best = city;

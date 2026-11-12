@@ -1351,6 +1351,24 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
                 int(string(cx, name)?)
             }
         }
+        "tutorial-lessons" => {
+            // The tutorial (0x00c9c440) as a game leaves it: running or not, its lesson of disorder given
+            // or not yet, and its popup (0xd0), whose text slot (0x170) is a callback.
+            let at = cx.places["tutorial"];
+            cx.st.write(at + 0x1C, &[cx.rng.randrange_to(2) as u8]);
+            cx.st.write32(at + 0x5C, *cx.rng.choice_ref(&[0, 0, 1, 3]));
+            write_table(cx, at + 0xD0, &[(0x170, "thiscall6")])?;
+            int(at)
+        }
+        "animation-info" => {
+            // A unit's art (an animation's info, 0x0e4) as its INI's reader leaves it: its 0x1e4 vector of a
+            // value for each of the 21 kinds [guess: their frames' counts], at least 1.
+            let values: Vec<i64> = (0..21).map(|_| cx.rng.randrange(1, 40)).collect();
+            let table = civ3_gen_units::place(cx, &words(&values))?;
+            let mut art = Sparse::new(0x200);
+            art.put(0x1E8, &words(&[table, table + 4 * 21, table + 4 * 21]));
+            int(civ3_gen_units::place_sparse(cx, &art)?)
+        }
         "main-screen-keys" => int(main_screen_keys(cx, edge)?),
         "main-screen-menu" => int(main_screen_menu(cx, edge)?),
         "main-gui" => int(main_gui(cx, edge)?),
@@ -1603,6 +1621,8 @@ fn kinds() -> Vec<KindDecl> {
         KindDecl::new("hut-kind", 8),
         KindDecl::new("icon-unit-type", 3),
         KindDecl::new("hut-value", 1),
+        KindDecl::new("animation-info", 1),
+        kind("tutorial-lessons", 1, &["thiscall6"]),
         kind("main-screen-units", 3, &["thiscall0", "thiscall1"]).wide(),
         KindDecl::new("main-screen-unit", 3),
         kind("main-screen-keys", 2, &["thiscall0", "thiscall1", "popup_text", "thiscall3"]).wide(),

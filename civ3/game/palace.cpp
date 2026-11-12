@@ -125,7 +125,7 @@ void add_levels(Cpu& c, Palace self, int32_t player) {
 		const City city{c.mem, list.object(id)};
 		if (!city || int32_t{city.owner()} != player) continue;
 		++cities;
-		const int32_t size = city.population().size(), level = city.unknown_5c();
+		const int32_t size = city.population().size(), level = city.culture_level();
 		const auto capital_of = [&] { return city.id() == of<int32_t>(c, globals::players_capital, city.owner()); };
 		const bool status_2 = (city.status() & 2) != 0;
 		if (capital_of()) {

@@ -243,6 +243,12 @@ pub struct CityQuery {
 /// which a kind above sets before the world is made.
 pub struct CitiesNeeded;
 
+/// A world whose cities are whole, their animation (0x3bc, 0x188 bytes) too: the upkeep's, which sets it up
+/// (city_animation_setup) and reads its art and flags.
+pub struct WholeCities;
+/// A city with its animation.
+pub const WHOLE_CITY_SIZE: usize = 0x544;
+
 /// n BLDG records of random bytes but for the fields the queries read, and those that name other
 /// records, which name ones the world has (of its `types` PRTO records); `plain` ones need nothing but
 /// their resources on the city's tiles.
@@ -532,7 +538,11 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>, units: bool) -> Result<i64, 
         // Never the barbarians (player 0), who raid a city rather than take it (player_capture_city,
         // 0x00563410) and own none in any of the install's scenarios.
         let owner = cx.rng.randrange(1, PLAYERS);
-        let data = city_object(cx.rng, cid, x, y, owner, n, goods);
+        let mut data = city_object(cx.rng, cid, x, y, owner, n, goods);
+        if cx.ctx.get::<WholeCities>().is_some() {
+            data.data.resize(WHOLE_CITY_SIZE, 0);
+            data.set.resize(WHOLE_CITY_SIZE, 0);
+        }
         addresses.push(place_sparse(cx, &data)?);
         owners.push(owner);
         // (on_map's place is always a tile: the maps are 16 wide at least.)

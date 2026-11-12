@@ -114,10 +114,10 @@ constexpr int32_t railroad_job = 4;
 constexpr int32_t area_tiles = 21, flip_tiles = 77;
 // An owner that is no player's (they are 0 to 31).
 constexpr uint8_t no_player = 0xff;
-// The grace of a new city, its cultural level (City::unknown_5c), its
+// The grace of a new city, its cultural level (City::culture_level), its
 // production queue's largest count and the size up to which it gets its
 // citizen.
-constexpr int32_t new_city_grace = 10, new_city_5c = 1, queue_most = 9, citizens_most = 0xff;
+constexpr int32_t new_city_grace = 10, new_city_culture_level = 1, queue_most = 9, citizens_most = 0xff;
 // The game's flags of the flag games (capture the flag, return it), and of
 // those that give a new city of the AI's a defender beyond the second
 // difficulty [guess: which modes].
@@ -460,9 +460,9 @@ void set_up(rc::Cpu& c, City city, int32_t id, int32_t x, int32_t y, int32_t own
 	for (uint32_t k = 0; k < queue_most; ++k) city.queue()[k].type() = City::nothing;
 	direct_at<date::set_turn>(c, depth, city.founded(), the_game(c).turn());
 	direct_at<set_flip_grace>(c, depth, city, new_city_grace);
-	city.unknown_5c() = new_city_5c;
-	city.unknown_68() = 0;
-	city.unknown_d8() = 0;
+	city.culture_level() = new_city_culture_level;
+	city.diseased() = 0;
+	city.disease_kind() = 0;
 	city.draft_count() = 0;
 	city.draft_unhappy_turns() = 0;
 	// Not set by the original, which leaves the heap's bytes until the
@@ -496,7 +496,7 @@ void set_up(rc::Cpu& c, City city, int32_t id, int32_t x, int32_t y, int32_t own
 			spawn(c, depth, p, Field<uint32_t>(c.mem, globals::scenario_flag_unit), x, y);
 	}
 	if (recompute_borders) direct_at<territory::recompute_borders>(c, depth, map);
-	method_at(c, depth, civ3_map_view_refresh, globals::map_view, {u32(x), u32(y), u32(city.unknown_5c())});
+	method_at(c, depth, civ3_map_view_refresh, globals::map_view, {u32(x), u32(y), u32(city.culture_level())});
 	method_at(c, depth, civ3_replay_add, globals::replay,
 	          {map.unknown_210() ? replay_city_0 : replay_city, u32(owner), u32(x), u32(y), city.name().addr, 0});
 

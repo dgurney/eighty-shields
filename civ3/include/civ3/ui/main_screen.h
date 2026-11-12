@@ -572,6 +572,10 @@ int32_t unit_id_list_insert_after(rc::Cpu& c, UnitIdList list, int32_t id, uint3
 void main_screen_hut_message(rc::Cpu& c, MainScreen self, int32_t player, int32_t x, int32_t y, int32_t tribe, int32_t kind,
                              uint32_t value, int32_t extra);
 
+// The screen's player's popup that `city` needs `building` to grow
+// (0x004dd530, civ3/game/city_growth.cpp).
+void main_screen_needs_improvement(rc::Cpu& c, MainScreen self, City city, int32_t building);
+
 } // namespace ui
 } // namespace civ3
 
@@ -599,3 +603,4 @@ CIV3_NATIVE(thiscall, civ3::ui::main_gui_button_press, main_gui_button_press);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_set_up_command_buttons, main_gui_set_up_command_buttons);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_click_status_panel, main_gui_click_status_panel);
 CIV3_NATIVE(thiscall, civ3::ui::unit_id_list_insert_after, unit_id_list_insert_after);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_needs_improvement, main_screen_needs_improvement);

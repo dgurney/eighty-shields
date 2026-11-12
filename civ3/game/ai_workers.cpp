@@ -580,7 +580,7 @@ void ai_move_terraformer(Cpu& c, Unit u) {
 
 	// A road from the city to a tradable resource it lacks in its reach.
 	const auto reach = [&] {
-		const int32_t side = plus(times(city.unknown_5c(), 2), 1);
+		const int32_t side = plus(times(city.culture_level(), 2), 1);
 		return times(side, side);
 	};
 	for (int32_t i = 1; i < reach(); ++i) {

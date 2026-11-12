@@ -194,9 +194,9 @@ struct CityLayout {
 	embed<CityOrder> order;            // 0x04c, what it builds
 	int32_t old_founding_year;         // 0x054, the founding date's year in saved games before minor 4 [likely]
 	int32_t flip_grace;                // 0x058, the turns before its people may go over to another player by culture
-	int32_t unknown_5c;                // 0x05c, 1 in a new city
+	int32_t culture_level;             // 0x05c, 1 to 6, its borders' radius (city_recompute_cultural_level); 1 in a new city
 	uint8_t unknown_60[8];             // 0x060
-	uint8_t unknown_68;                // 0x068, 0 in a new city
+	uint8_t diseased;                  // 0x068, it loses a citizen a turn until it recovers (city_disease); 0 in a new city
 	uint8_t unknown_69[3];             // 0x069
 	int32_t draft_count;               // 0x06c, counted up by city_draft, which city_can_draft holds below the government's draft_limit
 	int32_t draft_unhappy_turns;       // 0x070, 0 in a new city: the happiness counts a face per draft_turn_penalty
@@ -209,7 +209,10 @@ struct CityLayout {
 	embed<CityBuildings> buildings;    // 0x0a8
 	uint8_t unhappiness[9];            // 0x0cc, the unhappy faces by cause (City::Unhappiness), as percentages once recomputed
 	uint8_t unknown_d5[3];             // 0x0d5
-	int32_t unknown_d8;                // 0x0d8, 0 in a new city
+	// The disease's cause, which its popup names: 0 not known, 1 jungle, 2 a
+	// terrain or flood plain, 3 a terrain or none named; 3 as a terrain's
+	// disease starts, 0 as it ends and in a new city.
+	int32_t disease_kind;              // 0x0d8
 	embed<IdList> citizens;            // 0x0dc, of Citizen
 	int32_t hud_icons[9];              // 0x0f4, the HUD's icons city_draw_hud_icon drew: three of a city_icon_sprites index, x and y; -1 in a new city
 	embed<CityPopulation> population;  // 0x118
@@ -257,9 +260,9 @@ static_assert(offsetof(CityLayout, pollution) == 0x048);
 static_assert(offsetof(CityLayout, order) == 0x04c);
 static_assert(offsetof(CityLayout, old_founding_year) == 0x054);
 static_assert(offsetof(CityLayout, flip_grace) == 0x058);
-static_assert(offsetof(CityLayout, unknown_5c) == 0x05c);
+static_assert(offsetof(CityLayout, culture_level) == 0x05c);
 static_assert(offsetof(CityLayout, unknown_60) == 0x060);
-static_assert(offsetof(CityLayout, unknown_68) == 0x068);
+static_assert(offsetof(CityLayout, diseased) == 0x068);
 static_assert(offsetof(CityLayout, unknown_69) == 0x069);
 static_assert(offsetof(CityLayout, draft_count) == 0x06c);
 static_assert(offsetof(CityLayout, draft_unhappy_turns) == 0x070);
@@ -272,7 +275,7 @@ static_assert(offsetof(CityLayout, animation_id) == 0x0a4);
 static_assert(offsetof(CityLayout, buildings) == 0x0a8);
 static_assert(offsetof(CityLayout, unhappiness) == 0x0cc);
 static_assert(offsetof(CityLayout, unknown_d5) == 0x0d5);
-static_assert(offsetof(CityLayout, unknown_d8) == 0x0d8);
+static_assert(offsetof(CityLayout, disease_kind) == 0x0d8);
 static_assert(offsetof(CityLayout, citizens) == 0x0dc);
 static_assert(offsetof(CityLayout, hud_icons) == 0x0f4);
 static_assert(offsetof(CityLayout, population) == 0x118);
@@ -306,9 +309,9 @@ static_assert(sizeof(CityLayout) == 0x544);
 struct City : View<City, CityLayout> {
 	using View::View;
 	CIV3_FIELDS(io, item_vtable, id, x, y, owner, unknown_29, upkeep, status, governor, build_never, build_often,
-	            food, shields, pollution, order, old_founding_year, flip_grace, unknown_5c, unknown_60, unknown_68,
+	            food, shields, pollution, order, old_founding_year, flip_grace, culture_level, unknown_60, diseased,
 	            unknown_69, draft_count, draft_unhappy_turns, variants, variants_too, resources, hud_drawn, unknown_a1,
-	            animation_id, buildings, unhappiness, unknown_d5, unknown_d8, citizens, hud_icons, population, culture_income,
+	            animation_id, buildings, unhappiness, unknown_d5, disease_kind, citizens, hud_icons, population, culture_income,
 	            culture, propaganda_unhappy, rush_unhappy_turns, tile_yields, queue_row, rally_x, rally_y, name,
 	            queue_count, queue, yields, improvements, improvements_too, founded, teleports, record_version,
 	            timer_count, timers_allocator, timers, timers_last, timers_end, ctpg, extra_shields, animation)
@@ -564,6 +567,8 @@ void zoom_to(rc::Cpu& c, City city, int32_t opener);
 enum QueueOp : int32_t { queue_remove = 0, queue_put = 1 };
 void queue_set(rc::Cpu& c, City city, int32_t type, int32_t id, int32_t index, int32_t op);
 bool next_in_queue(rc::Cpu& c, City city);
+// Whether its queue holds (type, id) (0x004b31e0).
+bool queue_has(rc::Cpu& c, City city, int32_t type, int32_t id);
 bool queue_add(rc::Cpu& c, City city, int32_t type, int32_t id, int32_t index, bool insert);
 
 // Its citizens (civ3/game/citizens.cpp): those that resist, of a race
@@ -714,6 +719,32 @@ void renew_citizens(rc::Cpu& c, uint32_t depth, City city);
 // kind 0xb with CTPG's byte set.
 void capture_citizens(rc::Cpu& c, City city, int32_t taker, int32_t loser, bool involuntary, bool converted);
 void release_animation(rc::Cpu& c, City city, bool force);
+// Its animation of `kind` set up on its tile (0x004c0ac0,
+// civ3/game/city_upkeep.cpp), from a frame at random where `random_start`;
+// the third argument is not read.
+void animation_setup(rc::Cpu& c, City city, int32_t kind, bool random_start, uint32_t unread);
+
+// Its disasters (civ3/game/city_disasters.cpp): its disease's turn
+// (0x004b45a0) and the screen's player's popup of it (0x004b40d0, whose first
+// argument is not read), and its nuclear plants' meltdown (0x004b4970).
+void disease(rc::Cpu& c, City city);
+void disease_popup(rc::Cpu& c, City city, uint32_t unread, int32_t terrain);
+void meltdown(rc::Cpu& c, City city);
+// Its civil disorder's turn (0x004bdff0) and its celebration's (0x004be440),
+// civ3/game/city_disorder.cpp.
+void disorder(rc::Cpu& c, City city);
+void celebration(rc::Cpu& c, City city);
+// Its food's turn: its store, starvation and growth (0x004b2030,
+// civ3/game/city_growth.cpp).
+void grow(rc::Cpu& c, City city);
+// Its turn's upkeep (0x004be970, civ3/game/city_upkeep.cpp).
+void do_upkeep(rc::Cpu& c, City city);
+// Its cultural level from its owner's culture in it (0x004b0c60,
+// civ3/game/city_culture.cpp).
+void recompute_cultural_level(rc::Cpu& c, City city, bool force, bool quiet, bool keep_borders);
+// Its production's turn: shields toward its order, and what is done made
+// (0x004b9950, civ3/game/city_production.cpp).
+void do_production(rc::Cpu& c, City city);
 
 // The culture flip (civ3/game/city_flip.cpp), its test each turn: its grace
 // counted down, or with the game's cultural conversions, for a city that is
@@ -840,6 +871,7 @@ CIV3_NATIVE(thiscall, civ3::cities::order_turns, city_order_turns);
 CIV3_NATIVE(thiscall, civ3::cities::zoom_to, city_zoom_to);
 CIV3_NATIVE(thiscall, civ3::cities::queue_set, city_queue_set);
 CIV3_NATIVE(thiscall, civ3::cities::next_in_queue, city_next_in_queue);
+CIV3_NATIVE(thiscall, civ3::cities::queue_has, city_queue_has);
 CIV3_NATIVE(thiscall, civ3::cities::queue_add, city_queue_add);
 CIV3_NATIVE(thiscall, civ3::cities::resisting_citizens, city_resisting_citizens);
 CIV3_NATIVE(thiscall, civ3::cities::citizen_count, city_citizen_count);
@@ -919,6 +951,16 @@ CIV3_NATIVE(thiscall, civ3::cities::set_flip_grace, city_set_flip_grace);
 CIV3_NATIVE(thiscall, civ3::cities::set_default_governor, city_set_default_governor);
 CIV3_NATIVE(thiscall, civ3::cities::capture_citizens, city_capture_citizens);
 CIV3_NATIVE(thiscall, civ3::cities::release_animation, city_release_animation);
+CIV3_NATIVE(thiscall, civ3::cities::animation_setup, city_animation_setup);
+CIV3_NATIVE(thiscall, civ3::cities::disease, city_disease);
+CIV3_NATIVE(thiscall, civ3::cities::disease_popup, city_disease_popup);
+CIV3_NATIVE(thiscall, civ3::cities::meltdown, city_meltdown);
+CIV3_NATIVE(thiscall, civ3::cities::disorder, city_disorder);
+CIV3_NATIVE(thiscall, civ3::cities::celebration, city_celebration);
+CIV3_NATIVE(thiscall, civ3::cities::grow, city_grow);
+CIV3_NATIVE(thiscall, civ3::cities::do_upkeep, city_do_upkeep);
+CIV3_NATIVE(thiscall, civ3::cities::recompute_cultural_level, city_recompute_cultural_level);
+CIV3_NATIVE(thiscall, civ3::cities::do_production, city_do_production);
 CIV3_NATIVE(thiscall, civ3::cities::culture_flip, city_culture_flip);
 CIV3_NATIVE(thiscall, civ3::citizens::set_owner, citizen_set_owner);
 CIV3_NATIVE(thiscall, civ3::citizens::set_resisting, citizen_set_resisting);

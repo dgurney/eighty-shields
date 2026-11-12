@@ -509,7 +509,7 @@ entries = ["unit_move", "unit_step", "unit_can_perform_command", "unit_work_simp
 [subsystems.players]
 title = "players"
 issue = 108
-rest = [280, 283, 331, 335, 337, 338, 339, 341]
+rest = [280, 283, 335, 337, 338, 339, 341]
 entries = ["player_*", "race_player", "race_in_play", "government_leader_title", "palace_add_levels"]
 # The player's, but the AI's slots 0x1c, 0x54 and 0x58, and its base's.
 # The player setup screen's.
@@ -522,7 +522,7 @@ addresses = [0x00561440, 0x00561480, 0x0055a8d0, 0x0055aa10, 0x0055a7e0, 0x004a8
 [subsystems.cities]
 title = "cities and their turn"
 issue = 108
-rest = [283, 331, 336, 337, 338, 339, 342]
+rest = [283, 336, 337, 338, 339, 342]
 entries = ["city_*", "culture_building_points", "culture_opinion", "culture_add_turn"]
 # The city's, but the AI's slots 0x3c and 0x58, and its base's.
 vtables = [[0x0066dc78, 15], [0x0066dcb8, 6], [0x0066dcd4, 5], [0x00668fa8, 28]]
@@ -546,7 +546,7 @@ addresses = [0x005df8d0, 0x005df890, 0x004acb50, 0x004accc0, 0x004ade30, 0x004ad
 [subsystems.city_fates]
 title = "cities' founding, capture and loss"
 issue = 184
-rest = [283, 331]
+rest = [283]
 entries = ["unit_found_city", "player_create_city", "player_next_city_name", "city_set_up",
            "city_set_flip_grace", "city_set_default_governor", "player_capture_city", "player_do_capture_city",
            "player_raze_captured_city", "player_choose_capital", "player_lose_spaceship",
@@ -914,8 +914,8 @@ addresses = [0x00538960, 0x00538d30, 0x00542330, 0x00542450]
 # The report's rows of the game's code that no subsystem's seeds dominate:
 # what only the subsystems' code reaches, and the rest.
 [shared]
-rest = [236, 279, 280, 283, 322, 324, 325, 326, 331, 335, 336, 337, 338, 339, 341, 342]
+rest = [236, 279, 280, 283, 322, 324, 325, 326, 335, 336, 337, 338, 339, 341, 342]
 
 [none]
-rest = [59, 234, 236, 237, 238, 279, 280, 283, 320, 321, 322, 324, 325, 326, 331, 335, 336, 337,
+rest = [59, 234, 236, 237, 238, 279, 280, 283, 320, 321, 322, 324, 325, 326, 335, 336, 337,
         338, 339, 341, 342]

@@ -825,7 +825,7 @@ std::optional<int32_t> Choice::improvement_value(int32_t b) {
 		if (city.yields()[City::shields_net] < 2) v = 0;
 	}
 	if (owner.city_count() == 1 && all[13] == 0 && !(r.flags() & 0x80000) &&
-	    (!(r.flags() & 0x200) || city.unknown_5c() == 1 || city.yields()[City::food_surplus] > 1))
+	    (!(r.flags() & 0x200) || city.culture_level() == 1 || city.yields()[City::food_surplus] > 1))
 		v = 0;
 	if ((r.flags() & 0x2000) &&
 	    !direct_at<cities::improvement_beats>(c, depth, city, b, best_production, best_maintenance, best_pollution))
@@ -1155,7 +1155,7 @@ int32_t Choice::unit_value(int32_t t) {
 	    owner.unit_type_counts()[u32(t)] < plus(owner.city_count(), 1) / 2)
 		v = times(v, 5) / 4;
 	if (city.population().size() <= r.population_cost()) {
-		const int32_t needed = count_flag(0x200) > 0 || city.unknown_5c() == 1 ? 1 : 2;
+		const int32_t needed = count_flag(0x200) > 0 || city.culture_level() == 1 ? 1 : 2;
 		if (city.yields()[City::food_surplus] < needed) v = 0;
 		else if (city.population().size() < r.population_cost()) v = times(v, 3) / 4;
 		else v = times(v, 7) / 8;
@@ -1442,7 +1442,7 @@ void ai_set_production(Cpu& c, City city, uint32_t ask) {
 // The defenders it wants, its slot 0x5c: 2 to 4 by its size's level, one
 // more for each wonder it has that its owner's government and techs let
 // work, half as many again in a capital of three cities or more, the
-// foreign tiles of its area where it has unknown_5c above 1, and by the
+// foreign tiles of its area where it has culture_level above 1, and by the
 // game's rules (flags 0x400, 0x800, 0x1000, 0x2000, 0x24000) with units of
 // filters 0x12 and 0x13 there. The rules' part calls higher, as the
 // original's frame loses two registers before it.
@@ -1466,7 +1466,7 @@ int32_t defenders_wanted(Cpu& c, City city) {
 	}
 	if (city.id() == others<int32_t>(c, globals::players_capital, own) && others<int32_t>(c, globals::players_city_count, own) >= 3)
 		n = times(n, 3) / 2;
-	if (city.unknown_5c() > 1) {
+	if (city.culture_level() > 1) {
 		int32_t foreign = 0;
 		const Map map = the_map(c);
 		for (int32_t k = 1; k < 21; ++k) {

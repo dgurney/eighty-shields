@@ -19,7 +19,7 @@
 # The map. A generated map is the world size's (WSIZ) width and height,
 # which the new game's setup clamps; no smaller map is made.
 
-["game|unknown_040"]
+["game|nuclear_events"]
 lo = -2147483648
 hi = 2147483647
 why = "the saved GAME nuclear-strike count starts at 0 and unit_nuke_blast (0x005b4070) increments it in 32 bits for every explosion, without a cap; the original stores the wrapped dword, which the climate code squares (world_climate, 0x004f4380)"
@@ -4642,3 +4642,23 @@ why = "the key the window's key dispatch passes to its slot 0x8c: any the player
 lo = 1
 hi = 3
 why = "the player's new era, which enter_new_era passes after advance_era raised it by one from 0 to at most last_era, 3 (player_techs.cpp): every era past the first"
+
+["animation_set_target:s1"]
+lo = 0
+hi = 23104
+why = "a place's x in the map's pixels: a tile's x * 64 (city_animation_setup, 0x004c0b5a; 0x0046cc27; fighter_animate_end, 0x004a4b60; the tile effects' start, tile_effects.cpp), or a battle move's, which adds an offset to a tile's (unit_animate_battle_move, 0x005bacef); of a map of 362 columns at most (game_set_up's clamp, 0x0054e140): 0 to 361 * 64"
+
+["animation_set_target:s2"]
+lo = 0
+hi = 11552
+why = "a place's y in the map's pixels: a tile's y * 32, or a battle move's, by the callers of animation_set_target:s1's; of a map of 362 rows at most: 0 to 361 * 32"
+
+["city_animation_setup:s0"]
+values = [1, 2, 11]
+why = "the kinds its callers pass: disorder's 1 (0x004be381), fireworks' 2 (0x004be5e6) and the plague's 0x0b (0x004b4059, world_turn.cpp), or the city's saved one, which only these set (city_read, 0x004bbf30)"
+
+["effect_animation_load:s1"]
+lo = 1
+hi = 11
+why = "the kinds its callers pass: a city's 1, 2 or 0x0b (city_animation_setup), a tile effect's 9 or 10 (tile_effects.cpp, world_turn.cpp) and a strike's 3 to 8 (0x005cb193)"
+

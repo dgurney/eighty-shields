@@ -11,12 +11,22 @@
 #include "civ3/game/city.h"
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
+#include "civ3/game/territory.h"
 #include "civ3/override.h"
+#include "civ3/ui/popup.h"
 
 CIV3_HAND_WRITTEN(culture_building_points);
 CIV3_HAND_WRITTEN(city_count_citizens_of_race);
 CIV3_HAND_WRITTEN(city_citizen_count);
-CIV3_RECOMPILED(city_recompute_cultural_level);
+CIV3_HAND_WRITTEN(get_popup_form);
+CIV3_HAND_WRITTEN(is_multiplayer);
+CIV3_HAND_WRITTEN(text_param_string);
+CIV3_HAND_WRITTEN(player_leader_gender);
+CIV3_HAND_WRITTEN(government_leader_title);
+CIV3_HAND_WRITTEN(popup_show);
+CIV3_HAND_WRITTEN(main_screen_map_message);
+CIV3_RECOMPILED(map_view_refresh);
+CIV3_RECOMPILED(main_screen_tile_on_screen);
 
 namespace {
 
@@ -113,6 +123,68 @@ void update_culture(rc::Cpu& c, City city) {
 	method_at(c, 0, civ3_city_recompute_cultural_level, city.addr, {0, 0, 0});
 }
 
+// Its cultural level, by its owner's culture in it: 1, and one more for
+// each power of the border factor it reaches, up to 6. Where it changed (or
+// with `force`), kept, the map's borders recomputed and the view refreshed
+// (but with `keep_borders`), its tiles worked anew where both levels are
+// at most 2, and the map redrawn where its new reach is on the screen.
+// Unless forced or quiet, the screen's player hears of a city's borders
+// growing (the popup the first time outside a network game, the map's
+// messages after) or shrinking.
+void recompute_cultural_level(rc::Cpu& c, City city, bool force, bool quiet, bool keep_borders) {
+	constexpr uint32_t depth = 0x14;
+	constexpr uint32_t none = 0xFFFFFFFFu;
+	// The players' flag that the screen's player has seen the borders' popup.
+	constexpr uint32_t borders_told = 8;
+	constexpr int32_t most_levels = 6;
+	const uint32_t popup = call_at(c, depth, civ3_get_popup_form);
+	const int32_t factor = Field<int32_t>(c.mem, globals::scenario_border_factor);
+	int32_t level = 1;
+	for (int32_t needed = factor; level < most_levels; ++level, needed = static_cast<int32_t>(static_cast<uint32_t>(needed) * static_cast<uint32_t>(factor)))
+		if (city.culture()[city.owner()] < needed) break;
+	const int32_t old = city.culture_level();
+	if (!force && level == old) return;
+	city.culture_level() = level;
+	const auto x = static_cast<uint32_t>(int32_t{city.x()}), y = static_cast<uint32_t>(int32_t{city.y()});
+	if (!keep_borders) {
+		direct_at<territory::recompute_borders>(c, depth, the_map(c));
+		method_at(c, depth, civ3_map_view_refresh, globals::map_view, {x, y, static_cast<uint32_t>(level)});
+	}
+	if (old <= 2 && level <= 2) virtual_at(c, depth, city.addr, City::assign_citizens, {1});
+	const int32_t screen = Field<int32_t>(c.mem, globals::screen_player);
+	const auto message = [&](uint32_t key) {
+		method_at(c, depth, civ3_main_screen_map_message, globals::main_screen, {x, y, key, 1});
+	};
+	if (!force && !quiet && int32_t{city.owner()} == screen) {
+		if (level > old) {
+			Field<uint32_t> flags(c.mem, globals::players_flags + static_cast<uint32_t>(screen) * sizeof(Player::Layout));
+			if ((flags & borders_told) || static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer))) {
+				message(globals::str_culture_border);
+			} else {
+				const uint8_t own = city.owner();
+				const int32_t government = Field<int32_t>(c.mem, globals::players_government + own * sizeof(Player::Layout));
+				const uint32_t gender = method_at(c, depth, civ3_player_leader_gender, player(c, own).addr, {none, none});
+				const uint32_t title = method_at(c, depth, civ3_government_leader_title, globals::leader_titles,
+				                                 {static_cast<uint32_t>(government), gender});
+				call_at(c, depth, civ3_text_param_string, {0, title, none, none});
+				call_at(c, depth, civ3_text_param_string, {1, city.name().addr, none, none});
+				// The popup's flag of a network game, which it is not here.
+				const uint32_t networked = static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) ? 0x4000u : 0u;
+				virtual_at(c, depth, popup, Popup::text_slot,
+				           {globals::script_path, globals::str_culture_border_verbose, none, 0, networked, 0});
+				method_at(c, depth, civ3_popup_show, popup, {0, 0});
+				flags |= borders_told;
+			}
+		} else {
+			message(globals::str_culture_border_over);
+		}
+	}
+	const int32_t reach = level > old ? level : old;
+	if (static_cast<uint8_t>(method_at(c, depth, civ3_main_screen_tile_on_screen, globals::main_screen,
+	                                   {x, y, static_cast<uint32_t>(-reach), static_cast<uint32_t>(-reach)})))
+		Field<uint8_t>(c.mem, globals::map_redraw) = 1;
+}
+
 } // namespace civ3::cities
 
 namespace civ3::culture {
@@ -162,3 +234,4 @@ CIV3_ADAPTER(city_recompute_culture_income, civ3::cities::recompute_culture_inco
 CIV3_ADAPTER(city_update_culture, civ3::cities::update_culture);
 CIV3_ADAPTER(culture_opinion, civ3::culture::opinion);
 CIV3_ADAPTER(culture_add_turn, civ3::culture::add_turn);
+CIV3_ADAPTER(city_recompute_cultural_level, civ3::cities::recompute_cultural_level);

@@ -120,7 +120,7 @@ fn array_counts() -> HashMap<String, (Option<&'static str>, String, i64)> {
         add(format!("game.{a}[]"), Some("scenario"), "building_count", 1);
     }
     add("game.per_continent[]".into(), None, "continent_count", 1);
-    for a in ["building_counts", "unknown_15e0", "unknown_15e4", "unknown_15e8", "unknown_15ec"] {
+    for a in ["building_counts", "unknown_15e0", "unknown_15e4", "unknown_15e8", "small_wonders_announced"] {
         add(format!("players[].{a}[]"), Some("scenario"), "building_count", 1);
     }
     for a in ["unit_type_counts", "unknown_15f4", "unknown_15f8"] {

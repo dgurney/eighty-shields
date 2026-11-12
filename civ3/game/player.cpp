@@ -196,7 +196,7 @@ CIV3_THISCALL(player_base_construct, 0) {
 	p.improvements_ordered() = nullptr;
 	p.improvement_weights() = nullptr;
 	p.small_wonder_cities() = nullptr;
-	p.unknown_15ec() = nullptr;
+	p.small_wonders_announced() = nullptr;
 	p.unit_type_counts() = nullptr;
 	p.units_ordered() = nullptr;
 	p.unit_weights() = nullptr;
@@ -244,7 +244,7 @@ CIV3_THISCALL(player_record_size, 0) {
 			if (p.improvements_ordered()) total += 2 * n;
 			if (p.improvement_weights()) total += 2 * n;
 			if (p.small_wonder_cities()) total += 4 * n;
-			if (p.unknown_15ec()) total += n;
+			if (p.small_wonders_announced()) total += n;
 		}
 		if (const uint32_t n = static_cast<uint32_t>(unit_type_count(c))) {
 			if (p.unit_type_counts()) total += 2 * n;
@@ -303,7 +303,7 @@ CIV3_THISCALL(player_write, 1) {
 			copy_dwords(c, bytes + offset, a, n);
 			offset += 4 * n;
 		}
-		copy(p.unknown_15ec().get(), static_cast<uint32_t>(building_count(c)));
+		copy(p.small_wonders_announced().get(), static_cast<uint32_t>(building_count(c)));
 		if (p.arrays_allocated()) {
 			copy(p.unit_type_counts().get(), 2 * static_cast<uint32_t>(unit_type_count(c)));
 			copy(p.units_ordered().get(), 2 * static_cast<uint32_t>(unit_type_count(c)));
@@ -401,7 +401,7 @@ CIV3_THISCALL(player_read, 1) {
 				copy_dwords(c, a, bytes + offset, static_cast<uint32_t>(building_count(c)));
 				offset += 4 * static_cast<uint32_t>(building_count(c));
 			}
-			copy(p.unknown_15ec().get(), static_cast<uint32_t>(building_count(c)));
+			copy(p.small_wonders_announced().get(), static_cast<uint32_t>(building_count(c)));
 		}
 		int32_t units;
 		if (civ3::save_major(c) >= first_major_with_minor) {

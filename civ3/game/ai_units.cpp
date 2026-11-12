@@ -981,7 +981,7 @@ bool ai_work_city_tile(Cpu& c, Unit u, gaddr<uint32_t> shared) {
 }
 
 // A road (state 0x11) or railroad (0x12) to connect a resource to the city:
-// of the tiles within its radius (unknown_5c) on the unit's landmass and its
+// of the tiles within its radius (culture_level) on the unit's landmass and its
 // owner's territory that the trade network has not connected, one of a
 // tradable resource the owner sees and the city lacks that no other worker
 // is routed to, the nearest from the city by a path; the unit at it builds
@@ -998,7 +998,7 @@ bool ai_work_resource_route(Cpu& c, Unit u, gaddr<uint32_t> shared) {
 	const civ3::TradeNet net(c, globals::trade_net);
 	int32_t shortest = 9999, bx = -1, by = -1;
 	for (int32_t n = 1;; ++n) {
-		const int32_t side = plus(times(city.unknown_5c(), 2), 1);
+		const int32_t side = plus(times(city.culture_level(), 2), 1);
 		if (n >= times(side, side)) break;
 		direct_at<map::neighbor_offset>(c, depth, n, dx, dy);
 		const int32_t wx = direct_at<map::wrap_x>(c, depth, map, plus(int32_t{city.x()}, Field<int32_t>(c.mem, dx.addr)));

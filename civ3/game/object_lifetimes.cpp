@@ -547,7 +547,7 @@ void allocate_arrays(rc::Cpu& c, Player p) {
 		p.improvements_ordered().set(new_block(c, u32(count_of(c, globals::scenario_building_count)) * 2));
 		p.improvement_weights().set(new_block(c, u32(count_of(c, globals::scenario_building_count)) * 2));
 		p.small_wonder_cities().set(new_block(c, u32(count_of(c, globals::scenario_building_count)) * 4));
-		p.unknown_15ec().set(new_block(c, u32(count_of(c, globals::scenario_building_count))));
+		p.small_wonders_announced().set(new_block(c, u32(count_of(c, globals::scenario_building_count))));
 	}
 	if (count_of(c, globals::scenario_unit_type_count)) {
 		p.unit_type_counts().set(new_block(c, u32(count_of(c, globals::scenario_unit_type_count)) * 2));
@@ -579,7 +579,7 @@ void clear_arrays(rc::Cpu& c, Player p) {
 		p.improvements_ordered()[u32(b)] = 0;
 		p.improvement_weights()[u32(b)] = 0;
 		p.small_wonder_cities()[u32(b)] = -1;
-		p.unknown_15ec()[u32(b)] = 0;
+		p.small_wonders_announced()[u32(b)] = 0;
 	}
 	for (int32_t t = 0; t < count_of(c, globals::scenario_unit_type_count); ++t) {
 		p.unit_type_counts()[u32(t)] = 0;

@@ -315,3 +315,13 @@ pub mod world {
     // A city's citizen's record, and where its index is in it.
     pub const CITY_CITIZEN_INDEX: i64 = 0x138 - 0x20;
 }
+
+pub mod population {
+    use super::DATA;
+    // Where POPULATION_MARK holds POPULATION_MAGIC, city_remove_population's stub takes its count off the city's
+    // size (0x138, none below 0), as the game's removal does: the growth's world (city_grow), whose starving
+    // city of one citizen is razed (0x004b20b8).
+    pub const POPULATION_MARK: i64 = DATA + 0x124;
+    pub const POPULATION_MAGIC: i64 = 0x504F_504C;
+}
+

@@ -760,7 +760,7 @@ fn late_0(t: &mut Tables) {
         (0x006027c0, "window_refresh"),
         (0x004b8740, "city_show_production_done"),
         (0x00538fe0, "game_wonder_built"),
-        (0x004b9950, "city_wonder_lost"),
+        (0x004b9950, "city_do_production"),
         (0x004c9860, "building_text_kind"),
         (0x004cbba0, "civilopedia_link"),
         (0x004cbab0, "civilopedia_find_key"),

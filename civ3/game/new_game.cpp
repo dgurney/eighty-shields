@@ -372,7 +372,7 @@ void reset(Cpu& c) {
 	g.radar_tower_count() = 0;
 	g.outpost_count() = 0;
 	g.victory_location_count() = 0;
-	g.unknown_040() = 0;
+	g.nuclear_events() = 0;
 	g.warming_level() = 0;
 	call_method(c, civ3_game_reset_wonder_arrays, g.addr);
 	call_method(c, civ3_game_reset_tech_array, g.addr);

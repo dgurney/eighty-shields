@@ -80,7 +80,7 @@ struct GameLayout {
 	int32_t unit_count;                // 0x034, UNIT records in a saved game
 	int32_t city_count;                // 0x038, CITY
 	int32_t colony_count;              // 0x03c, CLNY
-	int32_t unknown_040;               // 0x040, squared into the world's pollution [guess: nuclear attacks]
+	int32_t nuclear_events;               // 0x040, the nuclear attacks and meltdowns, squared into the world's pollution
 	int32_t warming_level;             // 0x044, 0 to 3 by the world's pollution against its tiles (world::climate)
 	int32_t end_kind;                  // 0x048, the kind of the game's end, -1 before it (Game::EndKind)
 	int32_t winner;                    // 0x04c, the player who won, whom the end compares with the screen player
@@ -143,7 +143,7 @@ static_assert(offsetof(GameLayout, unknown_030) == 0x030);
 static_assert(offsetof(GameLayout, unit_count) == 0x034);
 static_assert(offsetof(GameLayout, city_count) == 0x038);
 static_assert(offsetof(GameLayout, colony_count) == 0x03c);
-static_assert(offsetof(GameLayout, unknown_040) == 0x040);
+static_assert(offsetof(GameLayout, nuclear_events) == 0x040);
 static_assert(offsetof(GameLayout, warming_level) == 0x044);
 static_assert(offsetof(GameLayout, end_kind) == 0x048);
 static_assert(offsetof(GameLayout, winner) == 0x04c);
@@ -200,7 +200,7 @@ static_assert(sizeof(GameLayout) == 0x518);
 struct Game : View<Game, GameLayout> {
 	using View::View;
 	CIV3_FIELDS(io, save_nonce, preferences, flags, debug_bits, difficulty, unknown_030, unit_count, city_count,
-	            colony_count, unknown_040, warming_level, end_kind, winner, un_countdown, turn, unknown_058, random, unknown_060,
+	            colony_count, nuclear_events, warming_level, end_kind, winner, un_countdown, turn, unknown_058, random, unknown_060,
 	            human_players, player_bits, races, unknown_070, players_by_rank, unknown_13c, continent_count, last_player,
 	            airbase_count, victory_location_count,
 	            radar_tower_count, outpost_count, unknown_158, is_pbem, unknown_15d, time_limit, victory_point_limit,

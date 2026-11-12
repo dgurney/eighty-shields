@@ -52,7 +52,6 @@ CIV3_HAND_WRITTEN(city_show_production_done);
 CIV3_RECOMPILED(text_param_string);
 CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_RECOMPILED(game_wonder_built);
-CIV3_RECOMPILED(city_wonder_lost);
 CIV3_RECOMPILED(building_text_kind);
 CIV3_RECOMPILED(civilopedia_link);
 CIV3_RECOMPILED(text_param_link);
@@ -538,6 +537,61 @@ void spawn_unit_if_done(rc::Cpu& c, City city) {
 // changes' popup, or a network game's pending message), an AI's choose
 // again unless it already has; an improvement it has or cannot build waits
 // for the queue or a choice.
+// Its production's turn. Making capitalization, it keeps no shields (or
+// the negative cost of its order) and, its queue empty, the AI chooses its
+// next order where its owner is not a person or its governor lets it. Else
+// it adds its net shields toward its order, up to the order's cost; an
+// improvement also gets its citizens' construction, and what is done is
+// made. A city of no order has its extra shields dropped and the AI choose.
+// The order is read into the original's frame.
+void do_production(rc::Cpu& c, City city) {
+	constexpr uint32_t depth = 0x14;
+	const uint32_t entry = c.esp;
+	const uint32_t type_at = entry - 8, id_at = entry - 0xc;
+	if (city.status() & status_capitalizing) {
+		city.shields() = shields_left(c, depth, city);
+		if (static_cast<uint8_t>(method_at(c, depth, civ3_city_next_in_queue, city.addr))) return;
+		if (human(c, city) && (city.governor() & governor_10) != governor_10) return;
+		virtual_at(c, depth, city.addr, City::ai_set_production, {1});
+		return;
+	}
+	if (const int32_t net = city.yields()[City::shields_net]; net > 0) {
+		const int32_t total = plus(city.shields(), net);
+		read_order(c, depth, city, type_at, id_at);
+		// The original's switch takes none (0, cost 0: 0x004b9a6a), an
+		// improvement and a unit, and for any other kind reads a local nothing
+		// set (0x004b9a6e). No code makes another kind: the order's type is set
+		// only by the founding (0) and city_set_production, whose 19 callers
+		// pass 0, 1 or 2, another city's order (0x00436f78), the AI's choice
+		// (0x004371b3), the queue's next (0x004b0145, which queue_add and
+		// queue_set fill with 1 or 2), the city screen's and the main screen's
+		// rows (1 or 2: 0x0041bffa, 0x004e7a92) or a network game's order of
+		// another copy's (0x00476dfd); a save holds what these set. Such an
+		// order costs nothing here.
+		const int32_t type = Field<int32_t>(c.mem, type_at), id = Field<int32_t>(c.mem, id_at);
+		const int32_t cost = type == improvement || type == unit ? cost_of(c, depth, city, type, id, 0) : 0;
+		city.shields() = total < cost ? total : cost_now(c, depth, city);
+	}
+	switch (city.order().type()) {
+	case City::nothing:
+		city.extra_shields() = 0;
+		virtual_at(c, depth, city.addr, City::ai_set_production, {0});
+		return;
+	case improvement: {
+		int32_t construction = 0;
+		for (int32_t i = 0; i <= city.citizens().last(); ++i) {
+			const Citizen z{c.mem, city.citizens().object(i)};
+			if (z && z.status() == 0) construction = plus(construction, citizen_type(c, z.worker_type()).construction());
+		}
+		city.extra_shields() = plus(city.extra_shields(), construction);
+		direct_at<add_building_if_done>(c, depth, city);
+		return;
+	}
+	case unit: direct_at<spawn_unit_if_done>(c, depth, city); return;
+	default: return;
+	}
+}
+
 void add_building_if_done(rc::Cpu& c, City city) {
 	constexpr uint32_t depth = 0x26dc;
 	const uint32_t entry = c.esp;
@@ -549,7 +603,7 @@ void add_building_if_done(rc::Cpu& c, City city) {
 			virtual_at(c, depth, city.addr, City::take_wonder, {});
 			read_order(c, depth, city, entry - 0x26cc, entry - 0x26d0);
 			if (Field<int32_t>(c.mem, entry - 0x26cc) != improvement || Field<int32_t>(c.mem, entry - 0x26d0) != b)
-				method_at(c, depth, civ3_city_wonder_lost, city.addr);
+				direct_at<do_production>(c, depth, city);
 			return;
 		}
 		virtual_at(c, depth, city.addr, City::build_costliest, {});
@@ -847,5 +901,6 @@ CIV3_ADAPTER(city_turns_to_build, civ3::cities::turns_to_build);
 CIV3_ADAPTER(city_set_production, civ3::cities::set_production);
 CIV3_ADAPTER(city_spawn_unit_if_done, civ3::cities::spawn_unit_if_done);
 CIV3_ADAPTER(city_add_building_if_done, civ3::cities::add_building_if_done);
+CIV3_ADAPTER(city_do_production, civ3::cities::do_production);
 CIV3_ADAPTER(city_add_or_remove_improvement, civ3::cities::add_or_remove_improvement);
 CIV3_ADAPTER(city_add_population, civ3::cities::add_population);

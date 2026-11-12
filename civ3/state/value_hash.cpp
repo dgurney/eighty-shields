@@ -790,7 +790,7 @@ void visit(Hasher& h, const PlayerHash& v) {
 	h.pointer("buckets", v.buckets());
 }
 void visit(Hasher& h, const Player& p) {
-	h.fields(p, {"building_counts", "improvements_ordered", "improvement_weights", "small_wonder_cities", "unknown_15ec", "unit_type_counts",
+	h.fields(p, {"building_counts", "improvements_ordered", "improvement_weights", "small_wonder_cities", "small_wonders_announced", "unit_type_counts",
 	             "units_ordered", "unit_weights", "spaceship_parts", "unknown_1600", "unknown_1604", "unknown_1608",
 	             "unknown_160c", "cities_on_landmass", "unknown_1614", "spare_resources"});
 	// Not allocated, the arrays' pointers are whatever they were.
@@ -799,7 +799,7 @@ void visit(Hasher& h, const Player& p) {
 		h.array("improvements_ordered", p.improvements_ordered(), h.building_count);
 		h.array("improvement_weights", p.improvement_weights(), h.building_count);
 		h.array("small_wonder_cities", p.small_wonder_cities(), h.building_count);
-		h.array("unknown_15ec", p.unknown_15ec(), h.building_count);
+		h.array("small_wonders_announced", p.small_wonders_announced(), h.building_count);
 		h.array("unit_type_counts", p.unit_type_counts(), h.unit_type_count);
 		h.array("units_ordered", p.units_ordered(), h.unit_type_count);
 		h.array("unit_weights", p.unit_weights(), h.unit_type_count);

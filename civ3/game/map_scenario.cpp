@@ -27,7 +27,7 @@
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(city_recompute_cultural_level);
+CIV3_HAND_WRITTEN(city_recompute_cultural_level);
 CIV3_RECOMPILED(window_shown);
 CIV3_RECOMPILED(cursor_refresh);
 CIV3_HAND_WRITTEN(game_resize_continents);
@@ -516,7 +516,7 @@ void place_scenario_cities(Cpu& c, Map map) {
 		if (!city) continue;
 		method_at(c, depth, civ3_city_recompute_cultural_level, city.addr, {0, 1, 1});
 		method_at(c, depth, civ3_map_view_refresh, globals::map_view,
-		          {u32(int32_t{city.x()}), u32(int32_t{city.y()}), u32(city.unknown_5c())});
+		          {u32(int32_t{city.x()}), u32(int32_t{city.y()}), u32(city.culture_level())});
 	}
 	log_step(c, depth);
 	direct_at<territory::recompute_borders>(c, depth, map);
@@ -525,7 +525,7 @@ void place_scenario_cities(Cpu& c, Map map) {
 		if (!city) continue;
 		virtual_at(c, depth, city.addr, City::assign_citizens, {1});
 		method_at(c, depth, civ3_map_view_refresh, globals::map_view,
-		          {u32(int32_t{city.x()}), u32(int32_t{city.y()}), u32(city.unknown_5c())});
+		          {u32(int32_t{city.x()}), u32(int32_t{city.y()}), u32(city.culture_level())});
 	}
 	method_at(c, depth, civ3_replay_add, globals::replay, {replay_scenario_placed, 0, 0, 0, 0, 0});
 }

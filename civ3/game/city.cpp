@@ -25,7 +25,7 @@ CIV3_RECOMPILED(int_vector_resize);
 CIV3_RECOMPILED(int_vector_insert);
 CIV3_RECOMPILED(int_vector_size);
 CIV3_RECOMPILED(int_vector_erase);
-CIV3_RECOMPILED(city_animation_setup);
+CIV3_HAND_WRITTEN(city_animation_setup);
 CIV3_RECOMPILED(id_list_reset);
 CIV3_RECOMPILED(id_list_clear);
 CIV3_RECOMPILED(id_list_grow);
@@ -43,8 +43,9 @@ using rc::Cpu;
 
 // What the constructor's methods are called with: the bitmaps cleared.
 constexpr uint32_t clear = 1;
-// The animation's set-up after a read: started, and 5 [what: not known].
-constexpr uint32_t animation_start = 1, animation_5 = 5;
+// The animation's set-up after a read: from a frame at random, and a 5
+// that city_animation_setup does not read.
+constexpr uint32_t animation_start = 1, animation_unread = 5;
 // The list's clear, with its objects handed to the deferred deletion.
 constexpr uint32_t deferred = 1;
 // The capacity the list starts with when an object is put in a list without
@@ -69,7 +70,7 @@ int32_t timer_size(const City& city) {
 // The blocks of the CITY records before the parts.
 constexpr DataIO::Block head_blocks[5] = {
 	{offsetof(City::Layout, id), offsetof(City::Layout, animation_id), 4},
-	{offsetof(City::Layout, unhappiness), offsetof(City::Layout, unknown_d8), 4},
+	{offsetof(City::Layout, unhappiness), offsetof(City::Layout, disease_kind), 4},
 	{offsetof(City::Layout, hud_icons), offsetof(City::Layout, hud_icons), 0x24},
 	{offsetof(City::Layout, culture_income), offsetof(City::Layout, rally_y), 4},
 	// The fifth's last field is the last three of `yields`.
@@ -424,7 +425,7 @@ CIV3_THISCALL(city_read, 1) {
 	uint32_t read = civ3::method_at(c, depth, civ3_dataio_read, city.addr, {bytes});
 	if (!read) return 0;
 	if (const auto animation = static_cast<uint32_t>(city.animation_id().get()))
-		civ3::method_at(c, depth, civ3_city_animation_setup, city.addr, {animation, animation_start, animation_5});
+		civ3::method_at(c, depth, civ3_city_animation_setup, city.addr, {animation, animation_start, animation_unread});
 	for (int k = 1; k < 5; ++k) {
 		set_head_block(c, depth, city, k);
 		const uint32_t n = civ3::method_at(c, depth, civ3_dataio_read, city.addr, {bytes + read});

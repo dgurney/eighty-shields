@@ -52,7 +52,7 @@ CIV3_HAND_WRITTEN(city_stop_working_tile);
 CIV3_HAND_WRITTEN(city_resisting_citizens);
 CIV3_HAND_WRITTEN(city_has_unprotected_improvement);
 CIV3_HAND_WRITTEN(city_largest_adjacent_sea);
-CIV3_RECOMPILED(city_recompute_cultural_level);
+CIV3_HAND_WRITTEN(city_recompute_cultural_level);
 CIV3_HAND_WRITTEN(city_zoom_to);
 CIV3_HAND_WRITTEN(city_ctpg_construct);
 CIV3_RECOMPILED(dataio_assign);
@@ -292,7 +292,7 @@ bool capture_city(rc::Cpu& c, Player p, City city, Unit u, bool involuntary, boo
 	const int32_t owner = city.owner();
 	const Tile here = direct_at<map::tile_at>(c, depth, city.x(), city.y());
 	const int32_t landmass = static_cast<int16_t>(virtual_at(c, depth, here.addr, Tile::get_landmass));
-	const int32_t level = city.unknown_5c();
+	const int32_t level = city.culture_level();
 	const Player loser = player_of(c, owner);
 
 	if (p.id() == 0) {
@@ -541,7 +541,7 @@ bool do_capture_city(rc::Cpu& c, Player p, City city, bool involuntary, bool con
 	saved.infected() = city.ctpg().infected();
 	saved.losses() = city.ctpg().losses();
 	const int32_t owner = city.owner();
-	const int32_t level = city.unknown_5c();
+	const int32_t level = city.culture_level();
 	const Tile here = direct_at<map::tile_at>(c, depth, city.x(), city.y());
 	const int32_t landmass = static_cast<int16_t>(virtual_at(c, depth, here.addr, Tile::get_landmass));
 	const Player loser = player_of(c, owner);

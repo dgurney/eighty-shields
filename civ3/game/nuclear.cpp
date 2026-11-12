@@ -210,7 +210,7 @@ void nuke_blast(Cpu& c, Unit u, int32_t x, int32_t y, gaddr<uint8_t> victims) {
 	} else if (ours_to_send(c, u)) {
 		remove_unit(c, u);
 	}
-	the_game(c).unknown_040() += 1;
+	the_game(c).nuclear_events() += 1;
 	if (const City city = direct<map::city_at>(c, x, y)) {
 		for (int32_t b = 0; b < Field<int32_t>(c.mem, globals::scenario_building_count); ++b)
 			if (static_cast<uint8_t>(call_method(c, civ3_city_has_unprotected_improvement, city.addr, {u32(b)})) && draw(c, 2) == 0)

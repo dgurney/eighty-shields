@@ -166,7 +166,16 @@ pub const CITY_RALLY_X: i64 = 0x1D8;
 pub const CITY_RALLY_Y: i64 = 0x1DC;
 pub const CITY_EXTRA_SHIELDS: i64 = 0x3B8;
 // The functions that read a city's production queue.
-const QUEUE_READERS: [&str; 3] = ["city_queue_set", "city_next_in_queue", "city_queue_add"];
+const QUEUE_READERS: [&str; 8] = [
+    "city_queue_set", "city_next_in_queue", "city_queue_add", "city_queue_has", "main_screen_needs_improvement", "city_do_production",
+    "city_grow", "city_do_upkeep",
+];
+// The upkeep's functions (civ3/game/city_upkeep.cpp and the files of its parts), whose world has what they
+// read beyond the turn's (upkeep_world).
+const UPKEEP_FUNCTIONS: [&str; 12] = [
+    "city_do_upkeep", "city_grow", "city_disease", "city_disease_popup", "city_meltdown", "city_disorder", "city_celebration",
+    "city_do_production", "city_animation_setup", "city_recompute_cultural_level", "main_screen_needs_improvement", "city_queue_has",
+];
 // Its timers toward its buildings' units: a vector's first, last and end.
 pub const CITY_TIMERS: i64 = 0x37C;
 // A player's units in production by AI strategy (player.h's units_in_production).
@@ -702,6 +711,9 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>, shown: bool) -> R<i64> {
     if cx.ctx.function == "city_compute_corrupted_yield" {
         cx.ctx.set(CitiesNeeded);
     }
+    if UPKEEP_FUNCTIONS.contains(&cx.ctx.function.as_str()) {
+        cx.ctx.set(cq::WholeCities);
+    }
     let city = cq::make_world(cx, None, false)?;
     let q = query(cx.ctx).clone();
     let (n, goods) = (q.n, q.goods);
@@ -965,6 +977,12 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>, shown: bool) -> R<i64> {
     let mut words: Vec<i64> = (0..CITY_SLOTS).map(|_| cx.rng.getrandbits(32)).collect();
     for (slot, guest) in CITY_METHODS {
         words[(slot / 4) as usize] = cx.guests[guest].entry();
+    }
+    // The upkeep calls an AI city's sales of replaced buildings and its management (City::sell_replaced, ai_manage).
+    if UPKEEP_FUNCTIONS.contains(&cx.ctx.function.as_str()) {
+        for slot in [0x14, 0x18] {
+            words[slot / 4] = cx.guests["thiscall0"].entry();
+        }
     }
     t.city_vtable = place(cx, &le_words(words))?;
     for (i, a) in q.cities.iter().enumerate() {
@@ -1236,6 +1254,159 @@ fn int(v: i64) -> R<Val> {
     Ok(Val::Int(v))
 }
 
+/// What the upkeep reads of a turn-city's world beyond the turn's: the city's cultural level (1 to 6), its disease
+/// and the disease's kind, its animation (none, disorder's, fireworks' or the plague's, animated or not) and
+/// the plague's infection; each player's flags of the popups it has seen (disease 0x10, borders 8), its era and
+/// its small wonders announced; and the difficulties' food cost factors.
+fn upkeep_world(cx: &mut Cx, city: i64) -> R<()> {
+    const CITY_CULTURE_LEVEL: i64 = 0x5C;
+    const CITY_DISEASED: i64 = 0x68;
+    const CITY_DISEASE_KIND: i64 = 0xD8;
+    const CITY_ANIMATION_ID: i64 = 0xA4;
+    const CITY_ANIMATES: i64 = 0x3BC + 0x111;
+    const CITY_PLAGUED: i64 = 0x388 + 0x28;
+    const PLAYER_FLAGS: i64 = 0x40;
+    const PLAYER_ERA: i64 = 0xF4;
+    const PLAYER_SMALL_WONDERS_ANNOUNCED: i64 = 0x15EC;
+    let n = query(cx.ctx).n.max(1);
+    cx.st.write32(city + CITY_CULTURE_LEVEL, cx.rng.choice(&[1, 1, 2, 3, 4, 6]));
+    cx.st.write(city + CITY_DISEASED, &[(cx.rng.random() < 0.3) as u8]);
+    cx.st.write32(city + CITY_DISEASE_KIND, cx.rng.choice(&[0, 0, 1, 2, 3]));
+    cx.st.write32(city + CITY_ANIMATION_ID, cx.rng.choice(&[0, 0, 1, 2, 0xB]));
+    cx.st.write(city + CITY_ANIMATES, &[cx.rng.randrange_to(2) as u8]);
+    cx.st.write(city + CITY_PLAGUED, &[(cx.rng.random() < 0.2) as u8]);
+    for k in 0..cq::PLAYERS {
+        let base = cx.places["players"] + cq::PLAYER_SIZE * k;
+        cx.st.write32(base + PLAYER_FLAGS, cx.rng.choice(&[0, 8, 0x10, 0x18]));
+        cx.st.write32(base + PLAYER_ERA, cx.rng.randrange_to(4));
+        let announced: Vec<u8> = (0..n).map(|_| (cx.rng.random() < 0.3) as u8).collect();
+        let at = place(cx, &announced)?;
+        cx.st.write32(base + PLAYER_SMALL_WONDERS_ANNOUNCED, at);
+    }
+    // The terrains whole, as the disease reads them: each one's name, whether it causes disease (flood
+    // plain's, jungle's and marsh's in the rules, now and then others') and whether the cure spares its
+    // cities, and the disease's strength (the editor's 0 to 100); the impassability the world gave them kept.
+    const TERR_NAME: usize = 0xC;
+    const TERR_FLAGS: usize = 0xE8;
+    let old = cx.st.read_word32(cx.places["scenario_terrains"]).unwrap_or(0);
+    let mut terrains = civ3_gen::state::Sparse::new((uq::TERR_SIZE * uq::TERRAINS) as usize);
+    for k in 0..uq::TERRAINS as usize {
+        let at = uq::TERR_SIZE as usize * k;
+        let impassable = if old != 0 { cx.st.read_word32(old + at as i64 + uq::TERR_IMPASSABLE - 2).unwrap_or(0) } else { 0 };
+        terrains.put(at + uq::TERR_IMPASSABLE as usize - 2, &le_words([impassable]));
+        terrains.put(at + TERR_NAME, format!("Terrain {k}\0").as_bytes());
+        let causes = matches!(k, 4 | 8 | 9) || cx.rng.random() < 0.1;
+        let cured = causes && cx.rng.random() < 0.5;
+        let flags = (causes as i64) << 2 | (cured as i64) << 3 | cx.rng.randrange_to(2);
+        // Its flags (0xe8) and the disease's strength after them (0xec).
+        terrains.put(at + TERR_FLAGS, &le_words([flags, cx.rng.choice(&[0, 20, 50, 50, 80, 100])]));
+    }
+    let at = place_sparse(cx, &terrains)?;
+    uq::scenario_array(cx, "terrains", at, uq::TERRAINS);
+    let diffs = read32(cx.st, cx.places["scenario_difficulties"]);
+    for d in 0..DIFFS {
+        cx.st.write32(diffs + DIFF_SIZE * d + DIFF_COST_FACTOR, cx.rng.choice(&[4, 6, 8, 10, 12]));
+    }
+    let q = query(cx.ctx).clone();
+    let building = |b: i64| q.buildings_at + cq::BUILDING_SIZE * b;
+    if cx.ctx.function == "city_meltdown" {
+        // A city in disorder, now and then, with buildings that melt down (Building::melts_down, a nuclear
+        // plant's), and the game's next draw now and then 0, under the one in ten that melts one down.
+        if cx.rng.random() < 0.7 {
+            let status = read32(cx.st, city + CITY_STATUS) | 1;
+            cx.st.write32(city + CITY_STATUS, status);
+        }
+        for b in 0..q.n {
+            if cx.rng.random() < 0.4 {
+                let flags = read32(cx.st, building(b) + cq::BUILDING_FLAGS) | 1 << 16;
+                cx.st.write32(building(b) + cq::BUILDING_FLAGS, flags);
+            }
+        }
+        if cx.rng.random() < 0.5 {
+            cx.st.write32(cx.places["game"] + uq::GAME_RANDOM_STATE, uq::GAME_RANDOM_DRAWS_ZERO);
+        }
+    }
+    if cx.ctx.function == "city_disorder" {
+        // The rule's chance that disorder destroys a building (the RULE's 0x7c, a per cent the reader clamps
+        // to 0..100), and the game's next draw now and then 0, under it.
+        cx.st.write32(cx.places["scenario_cities_per_army"] + 4, cx.rng.choice(&[0, 20, 50, 100]));
+        if cx.rng.random() < 0.5 {
+            cx.st.write32(cx.places["game"] + uq::GAME_RANDOM_STATE, uq::GAME_RANDOM_DRAWS_ZERO);
+        }
+    }
+    if cx.ctx.function == "city_grow" {
+        // Granaries (Building::doubles_city_growth) now and then; a small wonder of the city's that grows its
+        // owner's cities (wonder_flags' bit 9, the player's small_wonder_cities holding the city); and a city
+        // that starves now and then: its store nearly empty, its surplus below none.
+        for b in 0..q.n {
+            if cx.rng.random() < 0.3 {
+                let flags = read32(cx.st, building(b) + cq::BUILDING_FLAGS) | 1 << 9;
+                cx.st.write32(building(b) + cq::BUILDING_FLAGS, flags);
+            }
+        }
+        if q.n > 0 && cx.rng.random() < 0.7 {
+            let b = cx.rng.randrange_to(q.n);
+            let kinds = read32(cx.st, building(b) + cq::BUILDING_CHARACTERISTICS) & !4 | 8;
+            cx.st.write32(building(b) + cq::BUILDING_CHARACTERISTICS, kinds);
+            let wonders = read32(cx.st, building(b) + cq::BUILDING_WONDER_FLAGS) | 1 << 9;
+            cx.st.write32(building(b) + cq::BUILDING_WONDER_FLAGS, wonders);
+            let owner = cx.st.read_written(city + cq::CITY_OWNER, 1).map_or(0, |v| v[0] as i64);
+            let cities = read32(cx.st, cx.places["players"] + cq::PLAYER_SIZE * owner + cq::PLAYER_UNKNOWN_15E8.0);
+            let id = read32(cx.st, city + cq::CITY_ID);
+            cx.st.write32(cities + 4 * b, id);
+        }
+        if cx.rng.random() < 0.4 {
+            cx.st.write32(city + CITY_FOOD, cx.rng.choice(&[0, 1]));
+            cx.st.write32(city + cq::CITY_YIELDS + 4 * 3, cx.rng.choice(&[-1, -3]));
+        }
+        // The removal of a starving citizen takes it off the city's size, so that a city of one is razed.
+        cx.st.write32(civ3_gen_stubs::marks::population::POPULATION_MARK, civ3_gen_stubs::marks::population::POPULATION_MAGIC);
+    }
+    if cx.ctx.function == "city_do_upkeep" {
+        // The whole turn: a culture flip's grace still running (a new city's 10 turns, city_culture_flip counts
+        // it down and returns; its own world tests the flip), and the DIFF records' citizens a unit quells, 1
+        // in all the install's scenarios (city_quell_resistance's).
+        const CITY_FLIP_GRACE: i64 = 0x58;
+        cx.st.write32(city + CITY_FLIP_GRACE, cx.rng.randrange(1, 11));
+        for d in 0..DIFFS {
+            cx.st.write32(diffs + DIFF_SIZE * d + DIFF_QUELLED, 1);
+        }
+        // What its citizens' assimilation weighs (citizen_assimilate): each player's culture total, the same for
+        // all (as at a game's start), so that none converts here and the game's random draws stay the turn's
+        // (citizen_assimilate's own tests convert them), and the governments' chance (GOVT's 0x1a4, a per
+        // cent); and the players' leaders with their custom title and name, as a person sets them, for the
+        // celebration's message (player_leader_title; its own tests ask the civilization's).
+        const PLAYER_CULTURE_TOTAL: i64 = cq::PLAYER_CULTURE + 0x20;
+        const PLAYER_CUSTOM_NAME: i64 = 0x10FC;
+        const PLAYER_CUSTOM_TITLE: i64 = 0x111C;
+        const PLAYER_CUSTOM_GENDER: i64 = 0x11AC;
+        const GOV_ASSIMILATION: i64 = 0x1A4;
+        // Its citizens of no former owner, as a city never taken has them, which assimilation leaves.
+        const CITY_CITIZEN_SLOTS: i64 = CITY_CITIZENS + 4;
+        let slots = read32(cx.st, city + CITY_CITIZEN_SLOTS);
+        let last = read32(cx.st, city + CITY_CITIZEN_SLOTS + 0xC) as i32 as i64;
+        for i in 0..=last {
+            let item = cx.st.read_word32(slots + 8 * i + 4).unwrap_or(0);
+            if item != 0 {
+                cx.st.write32(item - CITIZEN_ITEM + 0x148, M32);
+            }
+        }
+        let culture = cx.rng.choice(&[0, 10, 1000]);
+        for k in 0..32 {
+            let base = cx.places["players"] + cq::PLAYER_SIZE * k;
+            cx.st.write32(base + PLAYER_CULTURE_TOTAL, culture);
+            cx.st.write(base + PLAYER_CUSTOM_NAME, b"Abraham\0");
+            cx.st.write(base + PLAYER_CUSTOM_TITLE, b"Chief\0");
+            cx.st.write32(base + PLAYER_CUSTOM_GENDER, cx.rng.randrange_to(2));
+        }
+        let governments = read32(cx.st, cx.places["scenario_governments"]);
+        for g in 0..GOVS {
+            cx.st.write32(governments + GOV_SIZE * g + GOV_ASSIMILATION, cx.rng.choice(&[1, 5, 10]));
+        }
+    }
+    Ok(())
+}
+
 /// The three worlds of a phase-reviewer's and those over it share this block: its units are `n` in all.
 fn reviewer_block(cx: &mut Cx, player: i64) -> R<(i64, i64)> {
     let n = cx.rng.randrange(1, 4);
@@ -1257,6 +1428,9 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             let city = make_world(cx, edge, true)?;
             if cx.ctx.function == "city_wealth_income" {
                 wealth(cx, city);
+            }
+            if UPKEEP_FUNCTIONS.contains(&cx.ctx.function.as_str()) {
+                upkeep_world(cx, city)?;
             }
             if cx.ctx.function == "city_start_working_tile" && cx.rng.random() < 0.7 {
                 idle_worker(cx, city);

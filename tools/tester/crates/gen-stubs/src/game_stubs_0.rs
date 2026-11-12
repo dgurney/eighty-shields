@@ -290,7 +290,11 @@ fn game_stubs_0_1(t: &mut Tables) {
     t.game("unit_check_bombard_target", g(2, rl(&["ret 8"])).this().game());
     t.game("unit_bombard_tile", g(2, rl(&["ret 8"])).this().game());
     t.game("city_destroy_building", g(1, rl(&["ret 4"])).this().game());
-    t.game("city_remove_population", g(3, rl(&["ret 12"])).this().game());
+    t.game("city_remove_population", g(3, rl(&[
+        &format!("cmp dword ptr [{:#x}], {:#x}", population::POPULATION_MARK, population::POPULATION_MAGIC), "jne 6f",
+        "push eax", "mov eax, dword ptr [esp+8]", "sub dword ptr [ecx+0x138], eax", "jns 7f", "mov dword ptr [ecx+0x138], 0", "7:",
+        "pop eax", "6:", "ret 12",
+    ])).this().game());
     t.game("city_bombard_defence", g(0, rl(&["ret"])).this().game());
     t.game("city_naval_bombard_defence", g(0, rl(&["ret"])).this().game());
     t.game("city_bombard_building", g(1, cat(&[&RESULT, &NONE_DESTROYED, &l(&["ret 4"])])).this().game());
@@ -677,7 +681,7 @@ fn game_stubs_0_6(t: &mut Tables) {
     t.game("window_refresh", g(0, rl(&["ret"])).this().game());
     t.game("city_show_production_done", g(2, rl(&["ret 8"])).this().game());
     t.game("game_wonder_built", g(1, rl(&["ret 4"])).this().game());
-    t.game("city_wonder_lost", g(0, rl(&["ret"])).this().game());
+    t.game("city_do_production", g(0, rl(&["ret"])).this().game());
     t.game("building_text_kind", g(1, rl(&["ret"])).game());
     t.game("civilopedia_link", g(2, rl(&["ret 8"])).this().game());
     t.game("civilopedia_find_key", g(1, rl(&["ret 4"])).this().game());

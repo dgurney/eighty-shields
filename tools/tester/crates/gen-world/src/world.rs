@@ -380,7 +380,7 @@ pub const PLAYER: Struct = Struct {
         ("landmass_count", Field::new(0x19C, b'i', 1)), ("arrays_allocated", Field::new(0x11B4, b'B', 1)),
         ("record_version", Field::new(0x15B0, b'i', 1)), ("building_counts", Field::new(0x15DC, b'I', 1)),
         ("unknown_15e0", Field::new(0x15E0, b'I', 1)), ("unknown_15e4", Field::new(0x15E4, b'I', 1)),
-        ("unknown_15e8", Field::new(0x15E8, b'I', 1)), ("unknown_15ec", Field::new(0x15EC, b'I', 1)),
+        ("unknown_15e8", Field::new(0x15E8, b'I', 1)), ("small_wonders_announced", Field::new(0x15EC, b'I', 1)),
         ("unit_type_counts", Field::new(0x15F0, b'I', 1)), ("unknown_15f4", Field::new(0x15F4, b'I', 1)),
         ("unknown_15f8", Field::new(0x15F8, b'I', 1)), ("spaceship_parts", Field::new(0x15FC, b'I', 1)),
         ("unknown_1600", Field::new(0x1600, b'I', 1)), ("unknown_1604", Field::new(0x1604, b'I', 1)),
