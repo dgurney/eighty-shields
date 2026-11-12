@@ -1685,6 +1685,10 @@ why = "the screen shake's flag of its x, which each shake (0x004f0660) toggles b
 values = [0, 1]
 why = "the screen shake's flag of its y, which each shake (0x004f0660) toggles between 0 and 1 (0x004f076a)"
 
+["g:deferred_deletions_destroyed"]
+values = [0, 1]
+why = "bit 0, which only the deferred deletions' exit callback sets (0x005b0361): clear at the exit's first walk of the callbacks, set at a second one, as g:engine_cursor_sprite_guard's evidence says (exit walks the whole table on each call, and a later destructor's failed arena allocation calls exit(3))"
+
 ["g:engine_cursor_sprite_guard"]
 values = [0, 1]
 why = "bit 0, which only the cursor sprite's exit callback sets (0x006342a8): clear at the exit's first walk of the callbacks, set at a second one: exit (0x0064a10e) walks the whole atexit table from its end on each call (0x0064a173 to 0x0064a192), and the game's static windows' and popups' destructors, which run after the engine's, reach exit(3) on a failed arena allocation (window_reset, tooltip_hide, window_present_rectangle, sprite_draw, pcx_read, palette_list_template_add, 0x0040182d), which walks it again"

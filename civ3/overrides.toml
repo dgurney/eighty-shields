@@ -23633,7 +23633,7 @@ level = "native"
 [foreign_advisor_destruct]
 address = 0x0052e230
 args = ["ecx=foreign-form"]
-globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4" }
 returns = "none"
 level = "readable"
 
