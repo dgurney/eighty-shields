@@ -19,6 +19,7 @@
 #include <cstring>
 
 CIV3_HAND_WRITTEN(button_create);
+CIV3_HAND_WRITTEN(civilopedia_open);
 CIV3_HAND_WRITTEN(sprintf);
 CIV3_HAND_WRITTEN(operator_new);
 CIV3_HAND_WRITTEN(tile_resource_visible_to);
@@ -68,7 +69,6 @@ CIV3_HAND_WRITTEN(player_uses_received_resource);
 CIV3_RECOMPILED(scroll_bar_defaults_small);
 CIV3_RECOMPILED(text_spread);
 CIV3_RECOMPILED(trade_explain_civ);
-CIV3_RECOMPILED(trade_explain_city);
 
 namespace civ3::ui {
 
@@ -741,6 +741,52 @@ bool trade_explain_unused(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool 
 	return done(false);
 }
 
+bool trade_explain_city(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool pressed) {
+	// The rows of the player's cities off the network, past those scrolled
+	// by, 0x2c apart: a row's top and its line's bottom.
+	int32_t skip = rdi(c, self + F::offset_unconnected);
+	int32_t top = rdi(c, self + F::city_boxes + 4) + 5, bottom = rdi(c, self + F::city_boxes + 4) + 0x25;
+	for (int32_t k = 0; k <= rdi(c, globals::game + city_last); ++k) {
+		const uint32_t city = city_at(c, k);
+		if (!city || !mine(c, city) || reaches(c, city)) continue;
+		if (skip) {
+			--skip;
+			continue;
+		}
+		if (y <= bottom - 0x16 || y >= bottom) {
+			top += 0x2c;
+			bottom += 0x2c;
+			continue;
+		}
+		// Whether it is on its capital's landmass.
+		const Map map = the_map(c);
+		const auto tile_of = [&](uint32_t at) {
+			const uint32_t tx = rc::rd16(c.mem, at + 0x24), ty = rc::rd16(c.mem, at + 0x26);
+			return map::tile(c, map, static_cast<int32_t>((u32(map.width() >> 1) * ty + (tx >> 1)) & 0xffff));
+		};
+		const Tile capital = tile_of(city_at(c, me(c).capital())), here = tile_of(city);
+		const auto landmass = [&](Tile t) { return static_cast<int16_t>(call_virtual(c, t.addr, Tile::get_landmass)); };
+		const int16_t its = landmass(here);
+		const bool shared = landmass(capital) == its;
+		if (pressed) {
+			call(c, civ3_tooltip_hide);
+			call_method(c, civ3_civilopedia_open, globals::civilopedia, {globals::str_gcon_trade, 1});
+			return true;
+		}
+		// Where the original's frame has it, below which the calls go.
+		const uint32_t text = c.esp - 0x100;
+		call_at(c, 0x11c, civ3_sprintf,
+		        {text, globals::str_four_texts, self + 0x15f8, self + (shared ? 0x13f0 : 0x14f4), self + 0x16fc, city + city_name});
+		if (rdi(c, self + F::hover + 0x10) != top) {
+			show_tip(c, self, self + F::hover + 0x10, top, x, y, [&] { return text; });
+			pointer_sound(c);
+		}
+		city_cursor(c, self);
+		return true;
+	}
+	return false;
+}
+
 void trade_click(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 	call_method(c, civ3_advisor_click, self, {u32(x), u32(y)});
 	explain(c, self, x, y, 0);
@@ -1115,6 +1161,7 @@ uint32_t trade_delete_from_surface(rc::Cpu& c, uint32_t surface, uint32_t flags)
 CIV3_ADAPTER(trade_explain_received, civ3::ui::trade_explain_received);
 CIV3_ADAPTER(trade_explain_spare, civ3::ui::trade_explain_spare);
 CIV3_ADAPTER(trade_explain_unused, civ3::ui::trade_explain_unused);
+CIV3_ADAPTER(trade_explain_city, civ3::ui::trade_explain_city);
 CIV3_ADAPTER(trade_count_routed, civ3::ui::trade_count_routed);
 CIV3_ADAPTER(trade_count_no_route, civ3::ui::trade_count_no_route);
 CIV3_ADAPTER(trade_advisor_more_advice, civ3::ui::trade_advisor_more_advice);

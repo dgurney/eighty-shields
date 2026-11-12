@@ -170,6 +170,19 @@ fn form(cx: &mut Cx) -> R<i64> {
         let name: &[u8] = cx.rng.choice(&[&b"Rome\0"[..], &b"Alexandria\0"[..], &b"Constantinople Grad\0"[..]]);
         cx.st.write(city + 0x1E0, name);
     }
+    if cx.ctx.function == "trade_explain_city" {
+        // A player with cities has a capital: its first city's founding gives it one (city_founding.cpp's
+        // set_capital), and a capture or razing of it moves it to another of its cities (choose_capital, whose
+        // score is at least a city's size). Only a scenario's cities without a palace leave it none, where the
+        // original reads the capital's tile through a null city (0x005ae9a4) and crashes.
+        let q = cx.ctx.get::<cq::CityQuery>().expect("a trader-screen's cities").clone();
+        let own: Vec<i64> = q.listed.iter().copied().filter(|c| q.city_owners[*c as usize] == me).collect();
+        let at = players_at + civ3_gen_checks::invariants::PLAYER_SIZE * me + cq::PLAYER_CAPITAL.0;
+        if !own.is_empty() && cx.st.read_word32(at).is_none_or(|v| !own.contains(&v)) {
+            let capital = cx.rng.choice(&own);
+            cq::set_player(cx, me, cq::PLAYER_CAPITAL, capital);
+        }
+    }
     cx.ctx.set(Trade { form, me });
     Ok(form)
 }
@@ -188,8 +201,10 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             Some(e) => [0x60, 0x180, 0x300, 0xF4, 0x216, 0x3C0, 0x60, 0x180][e % 8],
             None => cx.rng.randrange(0, 0x400),
         }),
+        // Among the edges, the lines of the first two of the cities' rows (the reset's boxes from 0x16b,
+        // 0x2c apart, a line from 0xf below a box's top to 0x25), which the explanation of a city tells of.
         "trade-y" => int(match edge {
-            Some(e) => [0x80, 0xC0, 0x100, 0x170, 0x200, 0x157, 0x299, 0x10][e % 8],
+            Some(e) => [0x80, 0xC0, 0x100, 0x170, 0x200, 0x157, 0x299, 0x10, 0x185, 0x1B1][e % 10],
             None => cx.rng.randrange(0, 0x300),
         }),
         "trade-delta" => int(cx.rng.choice(&[-120, 120, 0, -1, 1])),
@@ -235,7 +250,7 @@ pub fn module() -> Module {
     let kinds = vec![
         kind("trade-form", 1, &guests).wide(),
         KindDecl::new("trade-x", 8),
-        KindDecl::new("trade-y", 8),
+        KindDecl::new("trade-y", 10),
         KindDecl::new("trade-delta", 1),
         KindDecl::new("trade-box", 1),
         KindDecl::new("trade-box-city", 1),
