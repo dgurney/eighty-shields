@@ -441,6 +441,7 @@ struct Player : View<Player, PlayerLayout> {
 		incidents = 5,       // its attacks in the other's territory or near it (unit_may_declare_war, unit_attack_tile) [guess]
 		aggression = 13,     // attacks and captures by it (player_count_aggression), halved at peace
 		aggression_now = 14, // the same this turn: cleared at peace and at each turn's start
+		abandoned_cities = 16, // the other's cities it abandoned whose citizens were most of this player's race (main_screen_abandon_city)
 		units_lost = 17,     // units of this race lost to it (unit_despawn) [guess]
 		threats = 18,        // the AI's threats over its units in this territory (0x00438370)
 	};

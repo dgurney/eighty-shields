@@ -142,6 +142,10 @@ pub const COMMAND_WORLDS: &[&str] = &[
     "main_screen_left_double_click",
     "main_screen_hold_timer",
     "main_screen_click_timer",
+    "main_screen_wake_transported",
+    "main_screen_wake_all",
+    "main_screen_fortify_all",
+    "main_screen_abandon_city",
 ];
 // The search path's folders as the game sets them at its start, where a state
 // leaves them unwritten: no scenario's folder, the expansion's folder, which is

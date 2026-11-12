@@ -589,6 +589,32 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
             cx.st.write(at, &item);
             at
         }
+        // The id of one of the world's units, which the tile's menu passes for its actions on that unit's tile
+        // (main_screen_open_right_click_menu: the unit it was opened on).
+        "command-unit-id" => {
+            let q = cx.ctx.get::<Query>().expect("a command's world").clone();
+            let mut units = vec![q.unit];
+            units.extend_from_slice(&q.stack);
+            units.extend_from_slice(&q.near);
+            let u = cx.rng.choice(&units);
+            read32(cx.st, u + 0x20)
+        }
+        // The player abandoning a city, the screen's (0 to 7), and each player's count of the cities it abandoned
+        // of their people (Player::relations[by][16], player.h's abandoned_cities), which the abandonment adds to.
+        "abandon-player" => {
+            let players = cx.places["players"];
+            let by = cx.rng.randrange_to(8);
+            for k in 0..32 {
+                let n = cx.rng.choice(&[0, 0, 1, 3]);
+                cx.st.write32(players + k * 0x20E4 + 0x1B0 + by * 0x4C + 0x40, n);
+            }
+            by
+        }
+        // A city's id, of the world's cities, which the tile's menu passes for its city's actions.
+        "command-city-id" => {
+            let cities = cx.ctx.get::<CityQuery>().map(|q| q.cities.clone()).unwrap_or_default();
+            if cities.is_empty() { -1 } else { read32(cx.st, cx.rng.choice(&cities) + 0x20) }
+        }
         "menu-unit-items" => menu_items(cx, None)?,
         // The list its constructor makes, at its static's place, before the game's main (menu_unit_items_initialize,
         // a C++ static initializer): its allocation then holds, or the game could not start.
@@ -825,6 +851,9 @@ pub fn module() -> Module {
             KindDecl::new("command-actor", 3),
             KindDecl::new("menu-unit-item", 1),
             KindDecl::new("menu-unit-items", 1),
+            KindDecl::new("command-unit-id", 1),
+            KindDecl::new("command-city-id", 1),
+            KindDecl::new("abandon-player", 1),
             KindDecl::new("menu-unit-items-new", 1),
             KindDecl::new("menu-unit-items-global", 1),
             KindDecl::new("menu-unit-items-from", 1),

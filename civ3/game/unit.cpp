@@ -81,7 +81,7 @@ CIV3_THISCALL(unit_base_construct, 0) {
 	u.unknown_240() = 0;
 	u.unknown_230() = -1;
 	u.unknown_23c() = 0;
-	u.unknown_248() = -1;
+	u.opponent() = -1;
 	u.unknown_234() = 0;
 	u.unknown_238() = 0;
 	u.unknown_244() = 0;

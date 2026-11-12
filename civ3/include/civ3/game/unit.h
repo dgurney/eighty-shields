@@ -110,7 +110,7 @@ struct UnitLayout {
 	int32_t unknown_240;               // 0x240, 0
 	uint8_t unknown_244;               // 0x244, 0
 	uint8_t pad5[0x248 - 0x245];
-	int32_t unknown_248;               // 0x248, -1
+	int32_t opponent;                  // 0x248, a network game's battle's other unit's id, or -1
 	uint8_t unknown_24c;               // 0x24c, 0
 	uint8_t unknown_24d;               // 0x24d, 0; set_state picks an animation by it
 	uint8_t unknown_24e;               // 0x24e, 0
@@ -178,7 +178,7 @@ static_assert(offsetof(UnitLayout, unknown_238) == 0x238);
 static_assert(offsetof(UnitLayout, unknown_23c) == 0x23c);
 static_assert(offsetof(UnitLayout, unknown_240) == 0x240);
 static_assert(offsetof(UnitLayout, unknown_244) == 0x244);
-static_assert(offsetof(UnitLayout, unknown_248) == 0x248);
+static_assert(offsetof(UnitLayout, opponent) == 0x248);
 static_assert(offsetof(UnitLayout, unknown_24c) == 0x24c);
 static_assert(offsetof(UnitLayout, unknown_24d) == 0x24d);
 static_assert(offsetof(UnitLayout, unknown_24e) == 0x24e);
@@ -200,7 +200,7 @@ struct Unit : View<Unit, UnitLayout> {
 	            unknown_1cc, army_top_defender, army_size, old_escorter, unknown_1dc, bombard_x, bombard_y,
 	            group_move, captive_type, captive_race, unknown_1ed, record_version, leader_kind, escorters,
 	            unknown_22c, unknown_230, unknown_234, unknown_238, unknown_23c, unknown_240, unknown_244,
-	            unknown_248, unknown_24c, unknown_24d, unknown_24e, unknown_24f, unknown_250, unknown_254,
+	            opponent, unknown_24c, unknown_24d, unknown_24e, unknown_24f, unknown_250, unknown_254,
 	            unknown_258, unknown_259, screen_rect, unknown_26c, animation)
 
 	// The UNIT record's format that the game writes: from 2 on, the escorters

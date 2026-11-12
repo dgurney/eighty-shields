@@ -792,6 +792,16 @@ void main_screen_redraw_explored_tile(rc::Cpu& c, MainScreen self, int32_t x, in
 // shows.
 uint32_t main_screen_delete(rc::Cpu& c, MainScreen self, uint32_t flags);
 uint32_t right_click_menu_delete(rc::Cpu& c, uint32_t self, uint32_t flags);
+// The tile menu's actions (civ3/ui/main_screen_tile_menu.cpp): the units
+// loaded on the tile of the unit of id `transport` woken (0x004ea400), the
+// tile's units with orders woken (0x004ea590) or its idle ones fortified
+// (0x004ea710), of the unit of id `of`; and the city of id `id` abandoned
+// by player `by` (0x004ea8e0).
+void main_screen_wake_transported(rc::Cpu& c, MainScreen self, int32_t transport);
+void main_screen_wake_all(rc::Cpu& c, MainScreen self, int32_t of);
+void main_screen_fortify_all(rc::Cpu& c, MainScreen self, int32_t of);
+void main_screen_abandon_city(rc::Cpu& c, MainScreen self, int32_t id, int32_t by);
+
 // The screen's mouse (civ3/ui/main_screen_mouse.cpp), its window's slots at
 // (sx, sy) on the screen: the middle button's release (0x7c, 0x004eb090),
 // the left's press (0x78, 0x004eb630) and release (0x74, 0x004eb1d0), the
@@ -993,6 +1003,10 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_draw_tile, main_screen_draw_tile);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_redraw_explored_tile, main_screen_redraw_explored_tile);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_delete, main_screen_delete);
 CIV3_NATIVE(thiscall, civ3::ui::right_click_menu_delete, right_click_menu_delete);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_wake_transported, main_screen_wake_transported);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_wake_all, main_screen_wake_all);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_fortify_all, main_screen_fortify_all);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_abandon_city, main_screen_abandon_city);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_middle_up, main_screen_middle_up);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_left_down, main_screen_left_down);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_left_up, main_screen_left_up);

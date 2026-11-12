@@ -135,8 +135,8 @@ struct Battle {
 	}
 	// The unit a network game's battle pairs with another [guess], by its id
 	// at 0x248, which the original keeps in an object of the unit's at 0x22c.
-	static void set_opponent(const Unit& u, const Unit& other) { u.unknown_248() = other ? other.id().get() : -1; }
-	Unit opponent(const Unit& u) const { return civ3::find_unit(civ3::the_unit_list(c), u.unknown_248()); }
+	static void set_opponent(const Unit& u, const Unit& other) { u.opponent() = other ? other.id().get() : -1; }
+	Unit opponent(const Unit& u) const { return civ3::find_unit(civ3::the_unit_list(c), u.opponent()); }
 
 	// The death of a unit: its animation, or in a network game its entry in
 	// the queue of animations, with the time asked before it whether there is

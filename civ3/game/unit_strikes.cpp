@@ -221,7 +221,7 @@ int32_t after_win(Cpu& c, Unit u, int32_t x, int32_t y, int32_t victim) {
 	                   ? stack.first(direct_at<map::tile_at>(c, depth, x, y), depth) : -1;
 	for (; slot != -1; slot = stack.after()) {
 		const Unit defender = find_unit(the_unit_list(c), slot);
-		if (!defender || defender.addr == find_unit(the_unit_list(c), u.unknown_248()).addr ||
+		if (!defender || defender.addr == find_unit(the_unit_list(c), u.opponent()).addr ||
 		    direct_at<defence_strength>(c, depth, defender) <= 0) continue;
 		const int32_t hp = static_cast<int32_t>(u32(direct_at<max_hit_points>(c, depth, defender)) - u32(defender.damage()));
 		if (std::clamp(hp, 0, 9999) == 0) continue;

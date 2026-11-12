@@ -108,7 +108,7 @@ uint8_t main_screen_issue_command(rc::Cpu& c, MainScreen self, uint32_t command,
 		if (!u) return 1;
 	}
 	if (multiplayer(c) &&
-	    (find_unit(the_unit_list(c), u.unknown_248()) ||
+	    (find_unit(the_unit_list(c), u.opponent()) ||
 	     static_cast<uint8_t>(call_method(c, civ3_mp_check_current_combat, globals::mp_object, {u32(u.x()), u32(u.y())}))))
 		return 0;
 	if (!direct<units::can_perform_command>(c, u, command)) return 0;

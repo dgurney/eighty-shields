@@ -6147,15 +6147,24 @@ recompiled = true
 
 [main_screen_wake_all]
 address = 0x004ea590
-recompiled = true
+args = ["ecx=main-screen-keys", "command-unit-id"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x68" = "int32" }
+returns = "none"
+level = "native"
 
 [main_screen_wake_transported]
 address = 0x004ea400
-recompiled = true
+args = ["ecx=main-screen-keys", "command-unit-id"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x68" = "int32" }
+returns = "none"
+level = "native"
 
 [main_screen_fortify_all]
 address = 0x004ea710
-recompiled = true
+args = ["ecx=main-screen-keys", "command-unit-id"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x68" = "int32" }
+returns = "none"
+level = "native"
 
 [main_screen_disorder_report]
 address = 0x004dd240
@@ -6207,7 +6216,10 @@ recompiled = true
 
 [main_screen_abandon_city]
 address = 0x004ea8e0
-recompiled = true
+args = ["ecx=main-screen-keys", "command-city-id", "abandon-player"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x68" = "int32" }
+returns = "none"
+level = "native"
 
 
 # The cycle of the screen player's units (main-screen-units: the screen
@@ -36156,4 +36168,11 @@ level = "readable"
 
 [main_screen_city_box_at]
 address = 0x004eab10
+recompiled = true
+
+# A unit's activation where it is not in a network battle: out of its
+# transport and its orders cleared, and the screen's player's selected, or
+# told it has moved (0x005c6570; the network game's menu actions call it).
+[unit_activate]
+address = 0x005c6570
 recompiled = true

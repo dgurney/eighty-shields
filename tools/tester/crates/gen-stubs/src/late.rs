@@ -375,6 +375,7 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x004f08f0, "animator_draw_effects", 3, true),
     (0x004f0780, "animator_draw_messages", 4, true),
     (0x004d7d40, "map_message_draw", 2, true),
+    (0x005c6570, "unit_activate", 0, true),
     (0x004f04f0, "animator_end_message", 1, true),
     (0x006025f0, "window_present", 1, true),
     (0x00425060, "city_form_list_refresh", 0, true),
