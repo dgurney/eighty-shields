@@ -14,7 +14,7 @@
 //! - turn-city-improvement, turn-city-unit: a turn-city whose order is of that kind;
 //! - turn-citizen: a citizen of such a world's city; turn-citizens: its citizens' list, or a new city's; turn-culture: its owner's culture, of its player
 //!   and mobilized or not, and turn-own-city the city;
-//! - cult-records: the scenario's CULT records, the default rules', or none;
+//! - cult-records: the scenario's CULT records, the default rules';
 //! - turn-unit-record: a PRTO record of such a world;
 //! - turn-order: the address of an order of such a world's city, its own or a copy;
 //! - turn-faces: the address of a count of a city's faces, 0 as recompute_happiness clears it;
@@ -1994,16 +1994,12 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             int(q.cities[q.own as usize])
         }
         "cult-records" => {
-            // The scenario's CULT records, the default rules' as their reader leaves them, or none (a count of 0,
-            // where the opinion takes the scenario's lowest), with their count and the lowest's ratio and index.
-            let none = edge == Some(1) || edge.is_none() && cx.rng.random() < 0.1;
-            let records: Vec<Vec<u8>> = if none {
-                Vec::new()
-            } else {
-                civ3_gen_checks::real_biq::first_file_records("CULT").iter().map(|b| civ3_gen_checks::real_biq::memory("CULT", b)).collect()
-            };
+            // The scenario's CULT records, the default rules' as their reader leaves them, with their count and
+            // the lowest's ratio and index.
+            let records: Vec<Vec<u8>> =
+                civ3_gen_checks::real_biq::first_file_records("CULT").iter().map(|b| civ3_gen_checks::real_biq::memory("CULT", b)).collect();
             let bytes: Vec<u8> = records.iter().flatten().copied().collect();
-            let a = if bytes.is_empty() { 0 } else { place(cx, &bytes)? };
+            let a = place(cx, &bytes)?;
             cx.st.write32(cx.places["scenario_culture_count"], records.len() as i64);
             let ratio = |r: &Vec<u8>| i32::from_le_bytes([r[0x48], r[0x49], r[0x4A], r[0x4B]]) as i64;
             let lowest = (0..records.len()).min_by_key(|k| ratio(&records[*k])).map_or(-1, |k| k as i64);
@@ -2369,6 +2365,67 @@ fn phase_rival(cx: &mut Cx, edge: Option<usize>) -> R<Val> {
     int(q)
 }
 
+/// Values of the cities' functions' inputs outside the record that callers pass, each with the call sites.
+fn reached_args() -> Vec<civ3_gen_core::registry::ReachedArg> {
+    use civ3_gen_core::registry::ReachedArg;
+    vec![
+        ReachedArg {
+            function: "city_queue_set",
+            input: "s2",
+            test: |v| (0..9).contains(&v),
+            why: "an entry of the queue's nine: the city screen's queue sets the row it shows (city_form_queue_set, 0x0041c274) and the spaceship screen each of its parts' (0x005a51bc, 0x005a5244, 0x005a52b1)",
+        },
+        ReachedArg {
+            function: "city_reset_specialists",
+            input: "s1",
+            test: |v| (0..0x10000).contains(&v),
+            why: "citizen_set_resisting (0x004ac07d) passes the slot of the citizen that begins to resist, of the city's list",
+        },
+        ReachedArg {
+            function: "city_make_specialist",
+            input: "s1",
+            test: |v| (0..3).contains(&v),
+            why: "the citizens' menu passes the specialist the person picks, a CTZN record (city_citizen_menu, 0x004bf4db and 0x004bf625; the network's 0x004783d6)",
+        },
+        ReachedArg {
+            function: "city_improvement_gold",
+            input: "s0",
+            test: |v| (0..256).contains(&v),
+            why: "a BLDG record's index, any of a scenario's: the improvements' popup and the sale pass any building the city has (city_form_improvement_popup, city_add_or_remove_improvement)",
+        },
+        ReachedArg {
+            function: "city_zoom_to",
+            input: "s0",
+            test: |v| v == 0x72 || v == 0x74,
+            why: "the military advisor opens the city screen with 0x72 (civ3/ui/advisor_military_input.cpp) and the culture advisor with 0x74 (civ3/ui/advisor_culture.cpp, culture_advisor_double_click)",
+        },
+        ReachedArg {
+            function: "city_specialists_of",
+            input: "s0",
+            test: |v| (0..3).contains(&v),
+            why: "the AI passes best_specialist's choice, a CTZN record (0x00430318, 0x0043438f, 0x0043472a)",
+        },
+        ReachedArg {
+            function: "game_set_wonder_city",
+            input: "s0",
+            test: |v| (0..256).contains(&v),
+            why: "city_add_or_remove_improvement (0x004ad204, 0x004ad81b) passes the wonder it adds or removes, a BLDG record of any index a scenario gives its wonders (the default rules' are 22 to 37)",
+        },
+        ReachedArg {
+            function: "game_set_wonder_built",
+            input: "s0",
+            test: |v| (0..256).contains(&v),
+            why: "city_add_or_remove_improvement (0x004ad211) passes the wonder it adds, a BLDG record of any index a scenario gives its wonders (the default rules' are 22 to 37)",
+        },
+        ReachedArg {
+            function: "bitmap_init",
+            input: "s0",
+            test: |v| (0..=256).contains(&v),
+            why: "city_base_construct (0x004ac6bb, 0x004ac711) passes the scenario's BLDG count, which the section's reader takes from the file, up to the bitmap's 256",
+        },
+    ]
+}
+
 pub fn module() -> Module {
     let worlds = TURN_WORLDS.len() as i64;
     let turn = |base| KindDecl::new(base, worlds).guests(TURN_GUESTS).wide();
@@ -2387,7 +2444,7 @@ pub fn module() -> Module {
             turn("turn-culture"),
             plain("turn-own-city", 1),
             plain("turn-unit-record", 2),
-            plain("cult-records", 2),
+            plain("cult-records", 1),
             plain("turn-kind", KIND_EDGES),
             plain("turn-x", 2),
             plain("turn-y", 2),
@@ -2461,6 +2518,7 @@ pub fn module() -> Module {
         ],
         looping: Some(Loop::First(FIRST)),
         value: Some(value),
+        reached_args: reached_args(),
         copies: vec![
             CopyRule { slot: "territory", names: &[], bases: &["phase-map", "phase-map-id"] },
             CopyRule { slot: "civ", names: CIV_NAMES, bases: CIV_COPYING },

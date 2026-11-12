@@ -8328,7 +8328,7 @@ level = "native"
 
 [bitmap_init]
 address = 0x005df860
-args = ["ecx=city-bitmap", "one-of:0,1,7,8,9,0x40,0xff,0x100", "bool"]
+args = ["ecx=city-bitmap", "one-of:1,7,8,9,0x40,0xff,0x100", "only-of:1"]
 returns = "none"
 level = "native"
 
@@ -8442,7 +8442,7 @@ level = "native"
 # (C3X's), and the look-up of a hash table (C3X's Hash_Table_look_up).
 [city_count_improvements_with_flag]
 address = 0x004b1f90
-args = ["ecx=city-world", "one-of:1,4,8,0x20,0x40,0x100,0x200,0x400,0x800,0x1000,0x80000"]
+args = ["ecx=city-world", "one-of:2,4,8,0x20,0x40,0x100,0x200,0x400,0x800,0x1000,0x80000"]
 globals = { map = "map-world" }
 level = "native"
 
@@ -8463,7 +8463,7 @@ level = "native"
 [city_improvement_gold]
 address = 0x004b32f0
 args = ["ecx=city-world", "city-building"]
-globals = { map = "map-world", scenario_shield_cost_in_gold = "one-of:1,2,3,4" }
+globals = { map = "map-world", scenario_shield_cost_in_gold = "only-of:4" }
 level = "native"
 
 [city_improvement_shields]
@@ -8474,7 +8474,7 @@ level = "native"
 
 [city_can_take_outside_shields]
 address = 0x004b5050
-args = ["ecx=turn-city", "int32"]
+args = ["ecx=turn-city", "only-of:0"]
 globals = { map = "map-world" }
 returns = "al"
 level = "native"
@@ -8489,7 +8489,7 @@ level = "native"
 [city_wealth_income]
 address = 0x004b0ac0
 args = ["ecx=turn-city"]
-globals = { map = "map-world", scenario_shield_cost_in_gold = "one-of:1,2,3,4" }
+globals = { map = "map-world", scenario_shield_cost_in_gold = "only-of:4" }
 level = "native"
 
 [city_bombard_defence]
@@ -8539,23 +8539,21 @@ level = "native"
 
 [city_tile_in_area]
 address = 0x004c2680
-args = ["ecx=city-world", "city-neighbor"]
+args = ["ecx=city-world", "only-of:1,2,5,8,10,19,20"]
 globals = { map = "map-world" }
 returns = "al"
 level = "native"
 
 [city_specialist_commerce]
 address = 0x004ac9e0
-args = ["ecx=city-world", "enum:3", "bool"]
+args = ["ecx=city-world", "enum:3", "only-of:0"]
 globals = { map = "map-world" }
-precision = [24, 53, 64]
 level = "native"
 
 [city_rate_commerce]
 address = 0x004acae0
-args = ["ecx=city-world", "enum:3", "bool"]
+args = ["ecx=city-world", "only-of:0", "only-of:0"]
 globals = { map = "map-world" }
-precision = [24, 53, 64]
 level = "native"
 
 [culture_building_points]
@@ -8566,7 +8564,7 @@ level = "native"
 
 [hash_table_look_up]
 address = 0x004c1f80
-args = ["ecx=city-hash", "city-building", "pointer-or-null:4"]
+args = ["ecx=city-hash", "city-building", "only-of:0"]
 globals = { map = "map-world" }
 returns = "al"
 level = "native"
@@ -8666,7 +8664,7 @@ level = "native"
 
 [city_change_moods]
 address = 0x004bdbe0
-args = ["ecx=turn-city", "only-of:0,1,2,3,9", "only-of:0,1,2,3,4", "only-of:0,1,2,3,4"]
+args = ["ecx=turn-city", "only-of:0,1,2,3,9", "only-of:0,1,2", "only-of:0,1,2"]
 globals = { map = "map-world" }
 level = "native"
 
@@ -8762,7 +8760,7 @@ level = "native"
 # the city.
 [city_get_order]
 address = 0x00437e30
-args = ["ecx=turn-city", "pointer-or-null:4", "pointer-or-null:4"]
+args = ["ecx=turn-city", "pointer:4", "pointer:4"]
 globals = { map = "map-world" }
 returns = "none"
 level = "native"
@@ -8789,7 +8787,7 @@ level = "native"
 
 [city_order_turns]
 address = 0x004bfd20
-args = ["ecx=turn-city", "turn-order", "bool"]
+args = ["ecx=turn-city", "turn-order", "only-of:1"]
 globals = { map = "map-world" }
 level = "native"
 
@@ -8852,7 +8850,7 @@ level = "native"
 
 [city_resisting_citizens]
 address = 0x004bb2a0
-args = ["ecx=turn-city", "one-of:0xffffffff,1,2,3"]
+args = ["ecx=turn-city", "only-of:0xffffffff"]
 globals = { map = "map-world" }
 level = "native"
 
@@ -8870,13 +8868,13 @@ level = "native"
 
 [city_specialists_of]
 address = 0x004bb460
-args = ["ecx=turn-city", "only-of:0,1,2"]
+args = ["ecx=turn-city", "only-of:1,2"]
 globals = { map = "map-world" }
 level = "native"
 
 [city_citizens_in_state]
 address = 0x004bdd90
-args = ["ecx=turn-city", "only-of:0,1,2,3,4"]
+args = ["ecx=turn-city", "only-of:0,1,2,3"]
 globals = { map = "map-world" }
 level = "native"
 
@@ -8918,7 +8916,7 @@ level = "native"
 
 [city_reset_specialists]
 address = 0x004baaf0
-args = ["ecx=turn-city", "only-of:0,1,2,5,99", "only-of:0xffffffff,0,1,2,3"]
+args = ["ecx=turn-city", "only-of:0,1,2,5", "only-of:0xffffffff,0,1,2,3"]
 globals = { map = "map-world", float_100 = "image" }
 level = "native"
 
@@ -8931,7 +8929,7 @@ level = "native"
 
 [city_start_working_tile]
 address = 0x004bb6f0
-args = ["ecx=turn-city", "city-neighbor"]
+args = ["ecx=turn-city", "only-of:1,2,5,8,10,19,20"]
 globals = { map = "map-world", float_100 = "image" }
 returns = "al"
 level = "native"
@@ -8952,7 +8950,7 @@ level = "native"
 
 [citizen_list_add]
 address = 0x004c2040
-args = ["ecx=turn-citizens", "pointer-or-null:4"]
+args = ["ecx=turn-citizens", "pointer:4"]
 globals = { map = "map-world" }
 level = "native"
 
@@ -12413,13 +12411,13 @@ level = "native"
 # Its setters: the city of a wonder and whether it is built.
 [game_set_wonder_city]
 address = 0x00539010
-args = ["ecx=game", "only-of:0,1,2,3,7,8,14,15", "one-of:0xffffffff,0,1,5"]
+args = ["ecx=game", "only-of:1,2,3,7,8,14,15", "one-of:0xffffffff,0,1,5"]
 returns = "none"
 level = "native"
 
 [game_set_wonder_built]
 address = 0x00538ff0
-args = ["ecx=game", "only-of:0,1,2,3,7,8,14,15", "bool"]
+args = ["ecx=game", "only-of:1,2,3,7,8,14,15", "only-of:1"]
 returns = "none"
 level = "native"
 

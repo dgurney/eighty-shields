@@ -19,6 +19,16 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "an escorters' vector without storage, and the erase of a resize to one more: the vector always has storage (unit_escorters_reset's entry has the evidence), so its sizes of none (0x005b22bc, 0x005b22d2, 0x005b22e6) and the counts of none after a write through it (0x005b2290 then 0x005b229e; 0x005b233f then 0x005b2349) never are; and the resize to the size plus one erases (0x005b22de, unsigned) only for a size of 0xffffffff, which (last - first) >> 2 of a vector whose last is not below its first never gives (0x005b2307 to 0x005b2335)",
     },
     Unreachable {
+        name: "city_rate_commerce",
+        blocks: &[0x004ACAF7, 0x004ACAFF, 0x004ACB2E, 0x004ACB43],
+        reason: "the kind 1 path and its science age: its one caller, city_recompute_happiness (0x004bd0c9), passes kind 0 and no science age (both ebp, 0)",
+    },
+    Unreachable {
+        name: "city_specialist_commerce",
+        blocks: &[0x004AC9FF, 0x004ACA2E],
+        reason: "the science age's quarter more: every caller passes 0 for it (city_recompute_happiness 0x004bd0be, the players' 0x0055d593, 0x0055d856, 0x0055db43, 0x00562251, 0x00566195, 0x00569ed5)",
+    },
+    Unreachable {
         name: "aerial_view_mouse_move",
         blocks: &[0x004154A0, 0x004154D0, 0x004154D8, 0x004154F8, 0x004154FF, 0x00415506, 0x0041550B, 0x00415527],
         reason: "the branch of no building under the mouse (hovered -1): hovered is -1 there only where the hit map's pixel was 255 (0x00415453; the hit map is of 8 bits, aerial_view_open's surface_init at 0x00407875, whose pixels surface_get_pixel gives as 0 to 255), whose test cleared the city cursor already (0x0041547b), so the arrow's two calls after it never find it set; and the sound's choice there is for a building of the scenario's, which -1 is not (0x004154cc)",
