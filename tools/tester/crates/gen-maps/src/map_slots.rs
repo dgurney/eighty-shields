@@ -190,9 +190,8 @@ struct SlotMap {
     landmasses: i64,
 }
 
-/// A place-vector's places, for place-vector-position.
+/// A place-vector's end, for place-vector-end.
 struct PlaceVector {
-    first: i64,
     last: i64,
 }
 
@@ -478,15 +477,12 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
         }
         "trade-net-whole" => {
             // The trade network whole (TradeNetLayout, 0x100038 bytes), which its set-up writes
-            // through to its last connection: its vtable, and arrays or none, as trade-net-arrays.
+            // through to its last connection: its vtable, and the arrays of its last set-up, which
+            // every set-up of the record finds (none null).
             let mut data = Sparse::new(TRADE_NET_SIZE);
             data.put_u32(0, cx.places["trade_net_vtable"]);
-            let set_up = match edge {
-                Some(e) => e == 0,
-                None => cx.rng.random() < 0.8,
-            };
             for at in TRADE_NET_ARRAYS {
-                let array = if set_up { cx.lay.place(cx.rng, 0x10, 0)? } else { 0 };
+                let array = cx.lay.place(cx.rng, 0x10, 0)?;
                 data.put_u32(at, array);
             }
             // Past the wide tests' room of the BIG region (Layout's wide_end), which has no room
@@ -662,19 +658,15 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             };
             cx.st.write(vector, &[cx.rng.randrange_to(256) as u8]);
             cx.st.write(vector + 4, &dwords(&[first, first + 4 * n, first + 4 * (n + room)]));
-            cx.ctx.set(PlaceVector { first, last: first + 4 * n });
+            cx.ctx.set(PlaceVector { last: first + 4 * n });
             // Its growth's new[], which it uses unchecked.
             cx.ctx.allocations_hold = true;
             return Ok(Val::Int(if base == "place-vector" { vector } else { cx.places["main_screen"] }));
         }
-        "place-vector-position" => {
-            let v = cx.ctx.get::<PlaceVector>().unwrap_or_else(|| panic!("a place-vector-position needs a place-vector before it"));
-            let (first, last) = (v.first, v.last);
-            let k = (last - first) / 4;
-            return Ok(Val::Int(match edge {
-                Some(e) => [first, last][e],
-                None => first + 4 * cx.rng.randrange_to(k + 1),
-            }));
+        "place-vector-end" => {
+            // The list's end, where its one caller inserts (main_screen_redraw_tile).
+            let v = cx.ctx.get::<PlaceVector>().unwrap_or_else(|| panic!("a place-vector-end needs a place-vector before it"));
+            return Ok(Val::Int(v.last));
         }
         "place-vector-value" => {
             let v = cx.rng.randrange_to(0x80) | cx.rng.randrange_to(0x80) << 16;
@@ -693,38 +685,6 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             };
             cx.st.write(screen + 0x4E5C, &dwords(&bounds));
             return Ok(Val::Int(screen));
-        }
-        "record-tag" => {
-            // A section's tag for the scenario's record look-up, with the game's map's fields that
-            // TILE and CONT read: a few tiles (each placed, as the map's tiles are) or none, and its
-            // landmasses' count (unknown_230, else by the list's last and free count, which is 0: no
-            // slot of the list is ever free, scenario_life.rs's landmasses) and array.
-            const TAGS: [i64; 28] = [
-                0x47444c42, 0x59544943, 0x594e4c43, 0x4e5a5443, 0x544c5543, 0x46464944, 0x53415245, 0x4e505345, 0x52505845,
-                0x444f4f47, 0x54564f47, 0x4441454c, 0x4f545250, 0x45434152, 0x434f4c53, 0x48434554, 0x4d524654, 0x52524554,
-                0x54494e55, 0x5a495357, 0x23524556, 0x454d4147, 0x454c5552, 0x52484357, 0x50414d57, 0x454c4954, 0x544e4f43,
-                // FLAV, which it does not know.
-                0x56414c46,
-            ];
-            let map = cx.places["map"];
-            let tiles = cx.rng.choice(&[0, 2, 5]);
-            let mut pointers = Vec::new();
-            for _ in 0..tiles {
-                pointers.push(cx.lay.place(cx.rng, TILE.size, 0)?);
-            }
-            let array = if tiles == 0 { 0 } else { place_bytes(cx.rng, cx.lay, cx.st, &dwords(&pointers))? };
-            cx.st.write_le(map + MAP_TILE_COUNT as i64, tiles, 2);
-            cx.st.write32(map + MAP_TILES as i64, array);
-            let (count, free, last) = cx.rng.choice(&[(3, 0, 2), (0, 0, 2), (0, 0, 4), (0, 0, -1)]);
-            cx.st.write_le(cx.places["map_landmass_count"], count, 2);
-            cx.st.write32(cx.places["map_landmass_free_count"], free);
-            cx.st.write32(cx.places["map_landmass_last"], last);
-            let continents = cx.lay.place(cx.rng, CONTINENT_SIZE as i64 * 4, 0)?;
-            cx.st.write32(cx.places["map_continents"], continents);
-            return Ok(Val::Int(match edge {
-                Some(e) => TAGS[e],
-                None => cx.rng.choice(&TAGS),
-            }));
         }
         "victory-new-id" => {
             // A new victory location's id, -1 as its callers pass, with the list of them as a game
@@ -903,10 +863,9 @@ pub fn module() -> Module {
             KindDecl::new("world-buffer", 1),
             KindDecl::new("landmass-order", 2),
             KindDecl::new("victory-new-id", 4),
-            KindDecl::new("record-tag", 28),
             KindDecl::new("place-vector", 2),
             KindDecl::new("redraw-screen", 2),
-            KindDecl::new("place-vector-position", 2),
+            KindDecl::new("place-vector-end", 1),
             KindDecl::new("place-vector-value", 1),
             KindDecl::new("dirty-screen", 2),
             KindDecl::new("map-shell", 2).guests(&[("thiscall1", None)]).wide(),

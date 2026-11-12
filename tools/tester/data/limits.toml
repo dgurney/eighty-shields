@@ -4722,3 +4722,34 @@ lo = 1
 hi = 11
 why = "the kinds its callers pass: a city's 1, 2 or 0x0b (city_animation_setup), a tile effect's 9 or 10 (tile_effects.cpp, world_turn.cpp) and a strike's 3 to 8 (0x005cb193)"
 
+
+# The trade network, the map's buildings and the main screen's tiles to
+# redraw (#335).
+
+["trade_net_recompute_player_connections:s0"]
+lo = 0
+hi = 31
+why = "a player of the 32: the war's and the peace's recomputation (civ3/game/diplomacy_war.cpp, recompute_trade) passes both players unchecked, the others pass 1 to 31 (map_scenario.cpp, territory.cpp, city_raze.cpp, trade_net.cpp's recompute_city_connections)"
+
+["trade_net_join_connections:s0"]
+lo = 0
+hi = 31
+why = "the player of trade_net_recompute_player_connections (its limit) or of road_changed's loop (1 to 31), which pass it on (civ3/game/trade_net.cpp)"
+
+["trade_net_join_connections:s2"]
+lo = 0
+hi = 511
+why = "a city's slot of the network's 512: road_changed passes the city that a neighbour's road reaches, any slot, and the recomputation slots above the first (civ3/game/trade_net.cpp)"
+
+["outpost_place:s0"]
+lo = 0
+hi = 2147483647
+why = "the outpost's slot in its list, which add_outpost's insert gives (id_list::insert, civ3/game/id_list.cpp): the first free slot or a new one, from 0, the list growing without a bound"
+
+["outpost_place:s3"]
+lo = 0
+hi = 31
+why = "the builder's player, which add_outpost passes unchecked (p.id(), civ3/game/map_buildings.cpp), from a worker's job of any player's unit (tile::set_flags_by)"
+
+
+

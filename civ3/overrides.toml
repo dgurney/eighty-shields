@@ -4022,7 +4022,7 @@ level = "native"
 # its cities joined to it and trades or keeps (civ3/game/trade_net.cpp).
 [trade_net_connect_resource]
 address = 0x0057edd0
-args = ["ecx=turn-trade-net", "turn-good", "turn-owner", "turn-city-id"]
+args = ["ecx=turn-trade-net", "turn-good", "turn-owner", "turn-city-slot"]
 globals = { map = "map-world" }
 returns = "none"
 level = "native"
@@ -4823,7 +4823,9 @@ level = "native"
 
 [place_vector_insert]
 address = 0x004ed650
-args = ["ecx=place-vector", "place-vector-position", "only-of:0,1,2,5", "place-vector-value"]
+# Its one caller, main_screen_redraw_tile, inserts one place at the list's
+# end.
+args = ["ecx=place-vector", "place-vector-end", "only-of:1", "place-vector-value"]
 returns = "none"
 level = "native"
 
@@ -15818,13 +15820,14 @@ level = "native"
 # continent_read's test: a file of one record of each format.
 [world_characteristics_read]
 address = 0x005eb1e0
-args = ["ecx=pointer:0x34", "section-file:world_characteristics"]
+args = ["ecx=zeros:0x34", "section-file:world_characteristics"]
 thread = { 8 = "int32", 0xc = "int32" }
 level = "native"
 
 [world_map_reset]
 address = 0x005f3a30
-args = ["ecx=pointer:0x1f4"]
+args = ["ecx=game-map"]
+globals = { map = "map-world" }
 returns = "none"
 level = "native"
 
@@ -15917,7 +15920,7 @@ level = "native"
 [map_world_read]
 address = 0x005d9580
 args = ["ecx=world-record:read", "world-buffer"]
-globals = { map = "map-world", save_major = "one-of:0x18,0x16,0xe", tile_record_version = "one-of:0xffffffff,3", continent_vtable = "vtable:thiscall1@0,save_record_write@8,save_record_skip@0xc" }
+globals = { map = "map-world", save_major = "one-of:0x18,0x16,0xe", tile_record_version = "one-of:3,6", continent_vtable = "vtable:thiscall1@0,save_record_write@8,save_record_skip@0xc" }
 level = "native"
 
 # The map's slot 0x20, which the base map's sort calls with its order
@@ -32808,7 +32811,9 @@ level = "native"
 # which a map's array and its list of landmasses delete them through.
 [continent_vector_deleting_destructor]
 address = 0x005d8c50
-args = ["ecx=landmass-array", "enum:4"]
+# Its callers pass 1 (its list item's slot 0, continent_item_delete) or 3
+# (the map's array, map_make_continents and the reorder's copy).
+args = ["ecx=landmass-array", "only-of:1,3"]
 level = "native"
 
 [continent_item_delete]
@@ -32872,12 +32877,12 @@ address = 0x005f3c40
 recompiled = true
 
 
-# The scenario's look-up of a record (civ3/game/scenario_records.cpp): each
-# section's tag, FLAV's (which it does not know, -1), an index below 0 (a
-# count's ask), in the section, past it, and an address for it or none.
+# The scenario's look-up of a record (civ3/game/scenario_records.cpp): of
+# GOOD and TERR, which its callers ask (gen-rules' sections.rs, record-tag),
+# for the count (-1) or a record below it, and an address for it or none.
 [scenario_record]
 address = 0x00599600
-args = ["ecx=section-scenario", "record-tag", "one-of:0xffffffff,0,1,3,100", "pointer-or-null:4"]
+args = ["ecx=section-scenario", "record-tag", "record-index", "pointer-or-null:4"]
 level = "native"
 
 [trade_net_free_arrays]

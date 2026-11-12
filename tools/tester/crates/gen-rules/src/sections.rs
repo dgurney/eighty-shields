@@ -23,6 +23,8 @@
 //!   records): every field of the format, the record's length shorter at each field, longer,
 //!   empty, and the file ending before it, and counts of arrays and sections at their edges (a
 //!   section's records each ending where its length says, but for the last);
+//! - record-tag, record-index: a tag that the scenario's record look-up is asked for (GOOD or
+//!   TERR) and an index: -1, or below the section-scenario's count of it;
 //! - section-version: a float version, as the loader passes the GAME reader: that of each of
 //!   VERSIONS;
 //! - section-labels (a global): the text labels' table, the pointers to the strings that TFRM's
@@ -930,6 +932,18 @@ fn labels(rng: &mut Random, lay: &mut Layout, st: &mut State) -> Result<i64, Gen
 
 // The state's scenario's version, which tells a section's file.
 struct ScenarioVersion(f64);
+/// The section-scenario's object and a record-tag's tag, for record-index.
+struct ScenarioAt(i64);
+struct RecordTag(i64);
+// The tags that the scenario's record look-up is asked for: GOOD and TERR, the only ones its one
+// caller, the map's slot 0x8c (0x005d90d0), is given (map_placement.cpp, map_queries.cpp,
+// map_slots.cpp, map_rivers.cpp; the original's pushes at 0x004e54c3, 0x005e9a22 and so on); the
+// other sections' FOURCCs in the code are their writers' (0x00597147 to 0x00597dc4). And where
+// the scenario object keeps their counts (ScenarioLayout's resource_count and terrain_count).
+const RECORD_TAGS: [(i64, i64); 2] = [(0x444F4F47, 0x89C), (0x52524554, 0x8BC)];
+// Their arrays' fields (resources, terrains), their records' sizes, and their counts as real
+// scenarios have them (GOOD's 17 to 26, TERR's 14).
+const RECORD_ARRAYS: [(i64, i64, &[i64]); 2] = [(0x3CCC, 0x5C, &[17, 26]), (0x3E20, 0xF0, &[14])];
 
 fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
     let param = k.text.split_once(':').map_or("", |p| p.1);
@@ -957,7 +971,44 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
         "section-scenario" => {
             let (obj, version) = scenario_object(cx.rng, cx.lay, cx.st, edge)?;
             cx.ctx.set(ScenarioVersion(version));
+            cx.ctx.set(ScenarioAt(obj));
             obj
+        }
+        "record-tag" => {
+            let tag = match edge {
+                Some(e) => RECORD_TAGS[e].0,
+                None => cx.rng.choice(&RECORD_TAGS.map(|t| t.0)),
+            };
+            cx.ctx.set(RecordTag(tag));
+            // The section's records where the scenario has none of them (SECTIONS has no GOOD or
+            // TERR, and a real scenario has records of both): an array of a real scenario's count,
+            // which the look-up only addresses.
+            let obj = cx.ctx.get::<ScenarioAt>().unwrap_or_else(|| panic!("a record-tag needs a section-scenario")).0;
+            let k = RECORD_TAGS.iter().position(|t| t.0 == tag).unwrap();
+            let (array_at, size, counts) = RECORD_ARRAYS[k];
+            if cx.st.read_word32(obj + RECORD_TAGS[k].1).unwrap_or(0) <= 0 {
+                let n = cx.rng.choice(counts);
+                let array = cx.lay.place(cx.rng, n * size, 0)?;
+                cx.st.write32(obj + RECORD_TAGS[k].1, n);
+                cx.st.write32(obj + array_at, array);
+            }
+            tag
+        }
+        "record-index" => {
+            // An index its callers ask for: -1 for the section's count, or a record's, below the count
+            // (a tile's resource or terrain, a loop's index over the count).
+            let obj = cx.ctx.get::<ScenarioAt>().unwrap_or_else(|| panic!("a record-index needs a section-scenario")).0;
+            let tag = cx.ctx.get::<RecordTag>().unwrap_or_else(|| panic!("a record-index needs a record-tag before it")).0;
+            let at = RECORD_TAGS.iter().find(|t| t.0 == tag).unwrap().1;
+            let count = cx.st.read_word32(obj + at).unwrap_or(0);
+            if count <= 0 || edge == Some(0) || edge.is_none() && cx.rng.random() < 0.3 {
+                M32
+            } else {
+                match edge {
+                    Some(_) => count - 1,
+                    None => cx.rng.randrange_to(count),
+                }
+            }
         }
         "section-version" => {
             let floats = float_versions();
@@ -992,6 +1043,8 @@ pub fn module() -> Module {
             KindDecl::new("biq-reset", 1).param(),
             KindDecl::new("section-object", SECTION_OBJECT_EDGES as i64).param().wide(),
             KindDecl::new("section-scenario", VERSIONS.len() as i64).param(),
+            KindDecl::new("record-tag", RECORD_TAGS.len() as i64),
+            KindDecl::new("record-index", 2),
             KindDecl::new("section-file", SECTION_FILE_EDGES).param().files(),
             KindDecl::new("section-version", float_versions().len() as i64).param(),
             KindDecl::new("section-labels", 1).param(),
