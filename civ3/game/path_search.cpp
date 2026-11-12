@@ -138,7 +138,7 @@ bool enemy_of(Cpu& c, const Unit& u, int32_t other, bool entering) {
 
 // Its moves left this turn, as clamp_int(max_move_points - moves_used, 0,
 // 9999) gives them.
-int32_t moves_left(Cpu& c, uint32_t depth, const Unit& u) {
+int32_t inlined_moves_left(Cpu& c, uint32_t depth, const Unit& u) {
 	const int32_t used = u.moves_used();
 	const auto v = static_cast<int32_t>(
 		static_cast<uint32_t>(civ3::direct_at<civ3::units::max_move_points>(c, depth, u)) - static_cast<uint32_t>(used));
@@ -249,7 +249,7 @@ int32_t movement_cost(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 					if (rate < most) most = rate;
 					const int32_t held = territory(c, there);
 					if (has(c, there, Tile::has_barricade) && territory(c, there) != player && !has_passage(c, player, held)) {
-						if (times(moves_left(c, 0, u), rate) > most) return times(moves_left(c, 0, u), rate);
+						if (times(inlined_moves_left(c, 0, u), rate) > most) return times(inlined_moves_left(c, 0, u), rate);
 					}
 					return most;
 				}
@@ -369,7 +369,7 @@ int32_t movement_cost(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 	// Into a barricade of a player it has no right of passage from, all its
 	// moves left.
 	if (held_there != player && !has_passage(c, player, held_there) && u && has(c, there, Tile::has_barricade))
-		cost = times(moves_left(c, 0, u), rate);
+		cost = times(inlined_moves_left(c, 0, u), rate);
 
 	if (!rules || !u || !steps.addr) return cost;
 	// Onto a sea or ocean it may sink in, only with more moves left than
@@ -464,7 +464,7 @@ int32_t set_unit_path(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 		start.cost() = 0;
 		start.estimate() = 0;
 		if (u) {
-			int32_t moves = moves_left(c, depth, u);
+			int32_t moves = inlined_moves_left(c, depth, u);
 			if (moves == 0) moves = direct_at<units::max_move_points>(c, depth, u);
 			start.flags() = (start.flags() & 0xFF00FFFFu) | (static_cast<uint32_t>(moves) & 0xFF) << PathStep::moves_shift;
 		}

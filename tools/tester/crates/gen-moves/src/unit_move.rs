@@ -379,10 +379,12 @@ const SCEN_CITY_NAME: usize = 0x02;
 const SCEN_CITY_NAME_SIZE: usize = 0x18;
 const SCEN_CITY_BUILDINGS: i64 = 0x20;
 const QUEUE_SIZE: usize = 4 * 0x2000;
+// The tests of a unit's escorters (unit_escorters.cpp), whose unit's vector a save can give another size.
+const ESCORT_TESTS: [&str; 4] = ["unit_has_escorters", "unit_add_escorter", "unit_set_escortee", "unit_release_escorters"];
 
 // The kinds that make the world, which a world's first argument is.
 const FIRST: &[&str] = &[
-    "move-unit", "move-game", "strike-unit", "attack-unit", "air-defence-unit", "move-owner", "move-map", "move-tile", "move-city", "production-city",
+    "move-unit", "move-game", "move-unit-item", "strike-unit", "attack-unit", "air-defence-unit", "move-owner", "move-map", "move-tile", "move-city", "production-city",
     "move-colony", "move-airbase", "move-radar-tower", "move-outpost", "found-unit", "found-owner", "found-city", "capture-owner", "capture-loser",
     "capture-city", "capture-citizen", "flip-city", "leader-unit",
 ];
@@ -965,6 +967,24 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         at.sort_unstable();
         for (k, e) in at.iter().zip(&mine) {
             escorters[*k] = *e;
+        }
+        // The escorts' own tests also take the unit's vector of another size: one a save's record gives
+        // (unit_escorters_read sizes it to the record's count, 0x005b2474, unchecked), or none.
+        // Its escorters keep their slots, at the front of a short one. The vector always has storage: the
+        // constructor's reset gives it ten slots (unit_base_construct), and a read's resize to none keeps it.
+        if *v == u && ESCORT_TESTS.contains(&cx.ctx.function.as_str()) && cx.rng.random() < 0.4 {
+            // Their vector grows by operator new unchecked (int_vector_insert, 0x0057aff0), as every caller of
+            // it does: only running out of memory fails it.
+            cx.ctx.allocations_hold = true;
+            let size = cx.rng.choice(&[0, 3, 12]).max(mine.len() as i64) as usize;
+            let mut ids = mine.clone();
+            ids.resize(size, M32);
+            let first = place(cx, &le_words(ids.iter().copied().chain([0]).take(size.max(1))))?;
+            let end = first + 4 * size as i64;
+            cx.st.write(v + UNIT_ESCORTERS_FIRST, &le_words([first, end, end]));
+            cx.st.write32(v + UNIT_ESCORTEE, escortee.iter().find(|e| e.0 == *i).unwrap().1);
+            cx.st.write(v + UNIT_GROUP_MOVE, &[0]);
+            continue;
         }
         let first = place(cx, &le_words(escorters))?;
         let end = first + 4 * n as i64;
@@ -3273,9 +3293,14 @@ pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
     }
     match base {
         "flip-city" => return flip(cx, edge),
-        "move-unit" | "move-game" => {
+        "move-unit" | "move-game" | "move-unit-item" => {
             let u = make_world(cx, edge)?;
-            return Ok(if base == "move-game" { cx.places["game"] } else { u });
+            // The unit's list item, which the unit list's slots point to, where the item vtable's methods take it.
+            return Ok(match base {
+                "move-game" => cx.places["game"],
+                "move-unit-item" => u + ITEM,
+                _ => u,
+            });
         }
         // A move's world with a battle's (unit_queries' battle-unit).
         "attack-unit" => return make_world(cx, edge),
@@ -3470,6 +3495,15 @@ pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
             let other = cx.rng.choice(&others_of(&q));
             Ok([other, q.unit][e])
         }
+        "move-unit-id" => {
+            // A unit's id as the escorts' callers pass it: another unit's, the unit's own, none (-1, which
+            // unit_set_escortee takes to let go and unit_add_escorter refuses), or one the unit list lacks (a
+            // unit gone since its id was kept: unit_ai_escort's escortee).
+            let e = edge.unwrap_or_else(|| pick(cx.rng, &[8.0, 1.0, 2.0, 1.0]));
+            let other = cx.rng.choice(&others_of(&q));
+            let gone = q.ids.iter().map(|(_, id)| *id).max().unwrap_or(0) + 1;
+            Ok([id_of(&q, other), id_of(&q, q.unit), M32, gone][e])
+        }
         "move-finder" => {
             // The worker whose job ends, which the job's end passes to tile_set_flags_by; the unit that builds an airfield, a
             // radar tower or an outpost, or none from the callers that set none of those.
@@ -3649,6 +3683,7 @@ pub fn module() -> Module {
         name: "unit_move",
         kinds: vec![
             world("move-unit", 4),
+            world("move-unit-item", 4),
             world("move-game", 4),
             world("strike-unit", 4),
             world("attack-unit", 4),
@@ -3676,6 +3711,7 @@ pub fn module() -> Module {
             KindDecl::new("move-terrain", 2),
             KindDecl::new("move-building-id", 1),
             KindDecl::new("move-other", 2),
+            KindDecl::new("move-unit-id", 4),
             world("move-city", 2),
             world("found-unit", 4),
             world("found-owner", 2),

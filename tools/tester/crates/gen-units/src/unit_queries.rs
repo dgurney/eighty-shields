@@ -292,8 +292,9 @@ pub const CIV_GUEST: &[(&str, Option<i64>)] = &[("thiscall1", None)];
 // The kinds that make a world, before those that take from it.
 const FIRST: &[&str] = &["query-unit", "query-bombarder", "battle-unit", "query-unit-type", "query-game-setup", "query-at-x"];
 // The kinds of unit_move whose worlds are a move's.
-pub const MOVE_WORLDS: [&str; 23] = [
-    "move-game", "move-unit", "strike-unit", "attack-unit", "air-defence-unit", "move-owner", "move-map", "move-tile", "move-city",
+pub const MOVE_WORLDS: [&str; 24] = [
+    "move-game", "move-unit", "move-unit-item", "strike-unit", "attack-unit", "air-defence-unit", "move-owner", "move-map", "move-tile",
+    "move-city",
     "move-colony", "move-airbase", "move-radar-tower", "move-outpost", "found-unit", "found-owner", "found-city", "capture-owner",
     "capture-loser", "capture-city", "capture-citizen", "flip-city", "leader-unit", "production-city",
 ];
@@ -1894,6 +1895,15 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
             let own = cx.rng.choice(&query(cx.ctx).owners);
             [M32, 0, 31, 2, PLAYERS - 1, 1, own][e] & M32
         }
+        "query-viewer" => {
+            // A player who looks at the unit, as unit_owner_on_military_map_of's callers pass one: the screen player
+            // or a player of the game (main_screen's walks of the players, a city's founding's viewer), whose contacts
+            // the world sets.
+            let e = weighted_edge(cx.rng, edge, &[1., 1., 1., 6.]);
+            let own = cx.rng.choice(&query(cx.ctx).owners);
+            let any = cx.rng.randrange_to(PLAYERS);
+            [0, 1, PLAYERS - 1, cx.rng.choice(&[own, any])][e]
+        }
         "query-ability" => {
             let e = weighted_edge(cx.rng, edge, &[1., 1., 1., 1., 1., 1., 1., 1., 8.]);
             // An ability's index, as the callers pass: 0 to 30, the constants of unit_has_ability's 311 calls,
@@ -2098,6 +2108,7 @@ pub fn module() -> Module {
             KindDecl::new("query-unit-type", 1).guests(CIV_GUEST).wide(),
             KindDecl::new("query-owner", OWNER_EDGES).wide(),
             KindDecl::new("query-mover", OWNER_EDGES).wide(),
+            KindDecl::new("query-viewer", 4).wide(),
             KindDecl::new("query-ability", ABILITY_EDGES).wide(),
             KindDecl::new("query-terrain", TERRAIN_EDGES).wide(),
             KindDecl::new("query-x", PLACE_EDGES).wide(),

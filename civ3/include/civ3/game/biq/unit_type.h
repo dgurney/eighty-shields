@@ -82,7 +82,7 @@ struct UnitTypeLayout {
 	uint8_t pad0[2];
 	int32_t requires_support;          // 0x0d0
 	int32_t cost_format;               // 0x0d4, UnitType::current_cost_format: older ones count in tens
-	int32_t unknown_d8;                // 0x0d8
+	int32_t telepad_range;             // 0x0d8, the tiles, in x and y, a telepad of the type carries over
 	embed<IntList> unit_telepads;      // 0x0dc
 	int32_t enslave_results_in;        // 0x0f4, a PRTO record's index, or -1
 	embed<IntList> stealth_targets;    // 0x0f8, PRTO records' indexes
@@ -123,7 +123,7 @@ static_assert(offsetof(UnitTypeLayout, bombard_effects) == 0x0bc);
 static_assert(offsetof(UnitTypeLayout, ignore_movement_cost) == 0x0c0);
 static_assert(offsetof(UnitTypeLayout, requires_support) == 0x0d0);
 static_assert(offsetof(UnitTypeLayout, cost_format) == 0x0d4);
-static_assert(offsetof(UnitTypeLayout, unknown_d8) == 0x0d8);
+static_assert(offsetof(UnitTypeLayout, telepad_range) == 0x0d8);
 static_assert(offsetof(UnitTypeLayout, unit_telepads) == 0x0dc);
 static_assert(offsetof(UnitTypeLayout, enslave_results_in) == 0x0f4);
 static_assert(offsetof(UnitTypeLayout, stealth_targets) == 0x0f8);
@@ -141,7 +141,7 @@ struct UnitType : View<UnitType, UnitTypeLayout> {
 	            shield_cost, defence, icon, attack, operational_range, population_cost, rate_of_fire, movement,
 	            required_tech, upgrade_to, required_resources, abilities, ai_strategies, available_to, old_orders,
 	            old_air_missions, unit_class, base_type, hit_point_bonus, actions, bombard_effects,
-	            ignore_movement_cost, requires_support, cost_format, unknown_d8, unit_telepads, enslave_results_in,
+	            ignore_movement_cost, requires_support, cost_format, telepad_range, unit_telepads, enslave_results_in,
 	            stealth_targets, building_telepads, creates_craters, worker_strength, more_abilities, air_defence)
 
 	// unit_class.

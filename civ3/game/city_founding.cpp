@@ -42,7 +42,7 @@
 CIV3_RECOMPILED(get_popup_form);
 CIV3_RECOMPILED(popup_show);
 CIV3_RECOMPILED(game_has_debug_bit);
-CIV3_RECOMPILED(unit_in_contact_with);
+CIV3_HAND_WRITTEN(unit_owner_on_military_map_of);
 CIV3_RECOMPILED(main_screen_show_tile);
 CIV3_RECOMPILED(main_screen_tile_on_screen);
 CIV3_RECOMPILED(animator_play_unit);
@@ -240,7 +240,7 @@ City found_city(rc::Cpu& c, Unit u, gaddr<const char> name, int32_t id) {
 	const int32_t viewer = screen_player(c);
 	if (static_cast<uint8_t>(method_at(c, depth, civ3_game_has_debug_bit, globals::game, {see_everything})) ||
 	    direct_at<players::sees_tile>(c, depth, player_of(c, viewer), u.x(), u.y()) ||
-	    static_cast<uint8_t>(method_at(c, depth, civ3_unit_in_contact_with, u.addr, {u32(viewer)}))) {
+	    static_cast<uint8_t>(method_at(c, depth, civ3_unit_owner_on_military_map_of, u.addr, {u32(viewer)}))) {
 		method_at(c, depth, civ3_main_screen_show_tile, globals::main_screen, {u32(u.x()), u32(u.y())});
 		if (Field<uint8_t>(c.mem, u.addr + unit_byte_38d) && !multiplayer(c, depth)) {
 			Field<uint8_t>(c.mem, globals::animating) = 1;

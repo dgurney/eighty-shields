@@ -23,7 +23,7 @@ CIV3_HAND_WRITTEN(popup_form_set_text);
 CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(text_param_int);
 CIV3_RECOMPILED(mp_check_current_combat);
-CIV3_RECOMPILED(unit_skip_turn);
+CIV3_HAND_WRITTEN(unit_skip_turn);
 CIV3_RECOMPILED(unit_attack_tile);
 CIV3_RECOMPILED(unit_rescue_captive);
 CIV3_RECOMPILED(unit_sacrifice);

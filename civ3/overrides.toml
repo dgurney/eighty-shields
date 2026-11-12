@@ -4777,22 +4777,112 @@ args = ["ecx=unit", "unit-record"]
 globals = { save_major = "enum:0x1a", save_minor = "one-of:0,1,0x10000", "unit_list+4" = "pointer:0x80", "unit_list+0x10" = "only-of:0,7,15" }
 level = "readable"
 
-# What the units' functions call: the escorters' reset to ten free slots,
-# a unit's escortee's change, which the tester copies (it lets go of the
-# escorter in its escortee's escorters, which the tester's unit list can
-# hold), an escorter's addition and the animation's constructor. The others
-# the tester stubs.
+# A unit's escorters (civ3/game/unit_escorters.cpp): their record of ids,
+# alone (its own kinds, gen-units' escorters.rs) and in the units of the
+# moves' world, whose escortees and escorters' vectors agree; and the unit's
+# destructors.
+[unit_escorters_add]
+address = 0x005b2230
+args = ["ecx=unit-escorters", "one-of:0,1,5,17,0x7fffffff"]
+returns = "al"
+level = "native"
+
 [unit_escorters_reset]
 address = 0x005b2370
-recompiled = true
+args = ["ecx=unit-escorters"]
+returns = "none"
+level = "native"
 
-[unit_set_escortee]
-address = 0x005b2f10
-recompiled = true
+[unit_escorters_next]
+address = 0x005b21e0
+args = ["ecx=unit-escorters", "pointer:4", "bool"]
+level = "native"
+
+[unit_escorters_destruct]
+address = 0x005b2180
+args = ["ecx=unit-escorters"]
+returns = "none"
+level = "native"
+
+[unit_escorters_delete]
+address = 0x005b2160
+args = ["ecx=unit-escorters", "only-of:0,1"]
+level = "native"
+
+[unit_escorters_record_size]
+address = 0x005b2420
+args = ["ecx=unit-escorters"]
+level = "native"
+
+[unit_escorters_read]
+address = 0x005b2450
+args = ["ecx=unit-escorters", "escorters-record"]
+level = "native"
+
+[unit_escorters_write]
+address = 0x005b2520
+args = ["ecx=unit-escorters", "zeros:0x80"]
+level = "native"
+
+[unit_has_escorters]
+address = 0x005b2ed0
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
 
 [unit_add_escorter]
 address = 0x005b2cd0
-recompiled = true
+args = ["ecx=move-unit", "move-unit-id"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,4,5" }
+returns = "al"
+level = "native"
+
+[unit_set_escortee]
+address = 0x005b2f10
+args = ["ecx=move-unit", "move-unit-id"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[unit_release_escorters]
+address = 0x005b2bc0
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[unit_base_destruct]
+address = 0x005b29e0
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[unit_base_delete]
+address = 0x005b29c0
+args = ["ecx=move-unit", "only-of:0,1"]
+globals = { map = "map-world" }
+level = "native"
+
+[unit_base_delete_from_item]
+address = 0x005cd820
+args = ["ecx=move-unit-item", "only-of:0,1"]
+globals = { map = "map-world" }
+level = "native"
+
+[unit_destruct]
+address = 0x0056bee0
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[unit_delete]
+address = 0x0056bec0
+args = ["ecx=move-unit", "only-of:0,1"]
+globals = { map = "map-world" }
+level = "native"
 
 # Its escorters (on its tile by the argument's low byte), and whether a
 # unit is one.
@@ -4967,11 +5057,15 @@ recompiled = true
 
 [unit_fortification_bonus]
 address = 0x0042b5b0
-recompiled = true
+args = ["ecx=query-unit"]
+globals = { map = "map-world" }
+level = "native"
 
 [unit_moves_left]
 address = 0x00467ce0
-recompiled = true
+args = ["ecx=query-unit"]
+globals = { map = "map-world" }
+level = "native"
 
 [unit_army_bonus]
 address = 0x005bcae0
@@ -5461,7 +5555,10 @@ level = "native"
 # path [guess].
 [unit_can_move]
 address = 0x005be970
-recompiled = true
+args = ["ecx=command-unit"]
+globals = { map = "map-world", "game+0x64" = "one-of:0,2,6,0x1e,0xfffffffe" }
+returns = "al"
+level = "native"
 
 [pump_frame]
 address = 0x00626830
@@ -6336,9 +6433,11 @@ recompiled = true
 address = 0x0052c720
 recompiled = true
 
-[unit_in_contact_with]
+[unit_owner_on_military_map_of]
 address = 0x004edf20
-recompiled = true
+args = ["ecx=query-unit", "query-viewer"]
+globals = { map = "map-world" }
+level = "native"
 
 [unit_animate_move]
 address = 0x005bae60
@@ -6566,10 +6665,6 @@ level = "native"
 # in, by what is left there [guess]), a transport left for (x, y) (-1 for
 # none; C3X's Unit_disembark), a sea unit's passengers set down on land,
 # a unit added to an army, and the tile's test that it holds units.
-[unit_escorters_next]
-address = 0x005b21e0
-recompiled = true
-
 [unit_choose_stealth_target]
 address = 0x005b6820
 recompiled = true
@@ -7119,15 +7214,22 @@ level = "native"
 # interception, a unit's move) and its check of a unit it is moving.
 [unit_is_at]
 address = 0x005cd830
-recompiled = true
+args = ["ecx=query-unit", "query-x", "query-y"]
+globals = { map = "map-world" }
+level = "native"
 
 [unit_can_attack_ashore]
 address = 0x005cd860
-recompiled = true
+args = ["ecx=query-unit", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
 
 [unit_terrain_impassable]
 address = 0x005cd960
-recompiled = true
+args = ["ecx=query-unit", "query-terrain"]
+globals = { map = "map-world" }
+level = "native"
 
 [main_screen_watches_unit_at]
 address = 0x004ed120
@@ -7923,9 +8025,12 @@ recompiled = true
 address = 0x004c0f00
 recompiled = true
 
-[unit_can_build_road_to_tile]
+[unit_can_build_railroad_at]
 address = 0x00467c70
-recompiled = true
+args = ["ecx=command-unit", "command-x", "command-y"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
 
 [map_colony_blocked]
 address = 0x005d7080
@@ -7943,11 +8048,15 @@ recompiled = true
 # PopupForm_set_text_key_and_flags, PopupSelection_add_item, show_popup).
 [unit_capacity]
 address = 0x00437f20
-recompiled = true
+args = ["ecx=query-unit"]
+globals = { map = "map-world" }
+level = "native"
 
 [unit_carried_count]
 address = 0x005be9e0
-recompiled = true
+args = ["ecx=query-unit"]
+globals = { map = "map-world" }
+level = "native"
 
 [tile_first_unit_at]
 address = 0x00467be0
@@ -7955,7 +8064,9 @@ recompiled = true
 
 [unit_holders_at]
 address = 0x005b8e10
-recompiled = true
+args = ["ecx=query-unit", "pointer:0x14", "query-x", "query-y"]
+globals = { map = "map-world" }
+level = "native"
 
 
 
@@ -9748,7 +9859,10 @@ recompiled = true
 
 [unit_teleport_by]
 address = 0x005c4050
-recompiled = true
+args = ["ecx=command-unit", "command-target", "command-x", "command-y"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [tile_is_landmass_city]
 address = 0x005da140
@@ -9766,11 +9880,6 @@ recompiled = true
 
 [unit_ai_air_danger_at]
 address = 0x0044b2a0
-recompiled = true
-
-# A unit's letting go of its escorters.
-[unit_release_escorters]
-address = 0x005b2bc0
 recompiled = true
 
 # Whether a leader may form an army, and start a scientific golden age
@@ -9865,7 +9974,10 @@ recompiled = true
 
 [unit_skip_turn]
 address = 0x005beae0
-recompiled = true
+args = ["ecx=move-unit"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 # The AI's production choice (civ3/game/ai_production.cpp, #216): C3X's
 # City_ai_choose_production and the city's slot 0x58 that sets what it
@@ -10060,10 +10172,6 @@ recompiled = true
 
 [city_citizens_in_state]
 address = 0x004bdd90
-recompiled = true
-
-[unit_has_escorters]
-address = 0x005b2ed0
 recompiled = true
 
 [count_units_at_unit]
@@ -10923,7 +11031,9 @@ recompiled = true
 
 [unit_upgrade_type]
 address = 0x005c04a0
-recompiled = true
+args = ["ecx=command-unit"]
+globals = { map = "map-world" }
+level = "native"
 
 [city_reaches_capital]
 address = 0x004addc0
@@ -21320,7 +21430,10 @@ level = "native"
 
 [unit_is_leader]
 address = 0x005b6630
-recompiled = true
+args = ["ecx=query-unit"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
 
 # A unit's health bar beside its icon (surface, x, y, a flag), which
 # city_draw_units draws for the city screen.

@@ -53,8 +53,8 @@ CIV3_RECOMPILED(resource_is_strategic);
 CIV3_RECOMPILED(trade_net_tile_connected);
 CIV3_RECOMPILED(city_reaches_capital);
 CIV3_RECOMPILED(unit_set_escortee);
-CIV3_RECOMPILED(unit_can_build_road_to_tile);
-CIV3_RECOMPILED(unit_skip_turn);
+CIV3_HAND_WRITTEN(unit_can_build_railroad_at);
+CIV3_HAND_WRITTEN(unit_skip_turn);
 
 namespace {
 
@@ -830,7 +830,7 @@ void ai_move_terraformer(Cpu& c, Unit u) {
 		});
 		if (in_map(map, bx, by) &&
 		    ((job_tech(job_road) && job_resources(job_road, cx(), cy())) ||
-		     static_cast<uint8_t>(method_at(c, depth, civ3_unit_can_build_road_to_tile, u.addr, {u32(cx()), u32(cy())})))) {
+		     static_cast<uint8_t>(method_at(c, depth, civ3_unit_can_build_railroad_at, u.addr, {u32(cx()), u32(cy())})))) {
 			if (connected(city, u.x(), u.y()) && from_unit(bx, by, path_route, gaddr<int32_t>(0u)) > 0) {
 				u.ai_city() = city.id();
 				escortee_none();

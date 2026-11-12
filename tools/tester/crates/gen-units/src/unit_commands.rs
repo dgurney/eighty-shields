@@ -72,6 +72,7 @@ const UNIT_ANIMATION_24: i64 = 0x27C + 0x24;
 const ANIMATION_24: [i64; 16] = [1, 1, 2, 3, 4, 6, 7, 8, 10, 12, 13, 14, 15, 16, 17, 18];
 const AI_LIKES_SLOT: i64 = 0x2C;
 const CLEAR_ORDERS_SLOT: i64 = 0x68;
+const TELEPORT_SLOT: i64 = 0x50;
 // The players' fields the commands read, by their named globals.
 const PLAYER_SIZE: i64 = 0x20E4;
 // Their treaties (a dword by other) and wars (a byte by other).
@@ -245,6 +246,8 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
     // Its clearing of its orders, which waking it calls (the status panel's click on a sentried unit), a callback
     // too.
     words[(CLEAR_ORDERS_SLOT / 4) as usize] = cx.guests["thiscall0"].entry();
+    // Its teleport, which the teleport by a telepad calls (unit_teleport_by), one too.
+    words[(TELEPORT_SLOT / 4) as usize] = cx.guests["thiscall3"].entry();
     let vtable = place(cx, &le_words(words))?;
     let u = q.unit;
     // The class's vtable, every unit's (a search for a telepad calls each's), and its animation's unknown_24 (1 to

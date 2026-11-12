@@ -15,7 +15,7 @@ CIV3_RECOMPILED(color_from_rgb);
 CIV3_RECOMPILED(text_spread);
 CIV3_HAND_WRITTEN(surface_copy_same_area);
 CIV3_HAND_WRITTEN(surface_copy_area);
-CIV3_RECOMPILED(unit_is_leader);
+CIV3_HAND_WRITTEN(unit_is_leader);
 CIV3_RECOMPILED(map_wrapped_offset);
 CIV3_HAND_WRITTEN(opengl_set_opacity);
 CIV3_HAND_WRITTEN(opengl_set_line_width);

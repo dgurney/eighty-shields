@@ -1133,7 +1133,7 @@ pub const UNIT_TYPE: Struct = Struct {
         ("base_type", Field::new(0xA0, b'i', 1)), ("hit_point_bonus", Field::new(0xA4, b'i', 1)),
         ("actions", Field::new(0xA8, b'I', 5)), ("bombard_effects", Field::new(0xBC, b'i', 1)),
         ("ignore_movement_cost", Field::new(0xC0, b'B', 14)), ("requires_support", Field::new(0xD0, b'i', 1)),
-        ("cost_format", Field::new(0xD4, b'i', 1)), ("unknown_d8", Field::new(0xD8, b'i', 1)),
+        ("cost_format", Field::new(0xD4, b'i', 1)), ("telepad_range", Field::new(0xD8, b'i', 1)),
         ("unit_telepads", Field::new(0xDC, b'I', 6)), ("enslave_results_in", Field::new(0xF4, b'i', 1)),
         ("stealth_targets", Field::new(0xF8, b'I', 6)), ("building_telepads", Field::new(0x110, b'I', 6)),
         ("creates_craters", Field::new(0x128, b'B', 1)), ("worker_strength", Field::new(0x12C, b'f', 1)),

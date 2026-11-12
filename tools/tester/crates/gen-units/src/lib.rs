@@ -5,6 +5,7 @@
 //! and `CityQuery`.
 
 pub mod city_queries;
+pub mod escorters;
 pub mod path_search;
 pub mod player_queries;
 pub mod unit_commands;
@@ -23,6 +24,7 @@ pub fn modules() -> Vec<Module> {
         unit_queries::module(),
         city_queries::module(),
         unit_commands::module(),
+        escorters::module(),
     ]
 }
 

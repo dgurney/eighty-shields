@@ -26,7 +26,7 @@
 #include "civ3/override.h"
 
 CIV3_RECOMPILED(tile_first_unit_at);
-CIV3_RECOMPILED(unit_carried_count);
+CIV3_HAND_WRITTEN(unit_carried_count);
 CIV3_RECOMPILED(city_count_improvements_with_flag);
 CIV3_RECOMPILED(city_get_order);
 CIV3_RECOMPILED(city_upgrade_type);
@@ -36,7 +36,6 @@ CIV3_RECOMPILED(player_improvement_cost);
 CIV3_RECOMPILED(player_in_science_age);
 CIV3_HAND_WRITTEN(player_can_do_worker_job);
 CIV3_HAND_WRITTEN(player_has_resources_for_job);
-CIV3_RECOMPILED(unit_can_build_road_to_tile);
 CIV3_RECOMPILED(map_colony_blocked);
 CIV3_RECOMPILED(map_near_fresh_water);
 CIV3_RECOMPILED(find_nearest_city);
@@ -392,7 +391,7 @@ bool can_perform_command(rc::Cpu& c, Unit u, uint32_t command) {
 			return again(0x10000010);
 		case 0x40000004:
 			if (job_tech(c, 0, owner, road) && job_resources(c, 0, owner, road, x, y)) return true;
-			return static_cast<uint8_t>(call_method(c, civ3_unit_can_build_road_to_tile, u.addr, {u32(x), u32(y)})) != 0;
+			return direct<can_build_railroad_at>(c, u, x, y);
 		case 0x40000008: return job_tech(c, 0, owner, road) && job_resources(c, 0, owner, road, x, y);
 		case 0x40000010: return job_tech(c, 0, owner, railroad) && job_resources(c, 0, owner, railroad, x, y);
 		case 0x40000020:
@@ -768,7 +767,23 @@ bool can_carry_by_telepad(rc::Cpu& c, Unit telepad, Unit traveller) {
 	if (hit_points_left(c, 0, telepad) - 1 <= 0) return false;
 	if (hit_points_left(c, 0, telepad) - 1 == 0) return false;
 	const int32_t d = plus(magnitude(minus(telepad.y(), traveller.y())), magnitude(minus(telepad.x(), traveller.x())));
-	return d <= t.unknown_d8();
+	return d <= t.telepad_range();
+}
+
+bool can_build_railroad_at(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
+	return job_tech(c, 0, u.owner(), railroad) && job_resources(c, 0, u.owner(), railroad, x, y);
+}
+
+// Its teleport (the vtable's), onto the map only, and by a telepad within
+// the telepad's type's range by the distances in x and y.
+void teleport_by(rc::Cpu& c, Unit u, Unit telepad, int32_t x, int32_t y) {
+	const Map map = the_map(c);
+	if (x < 0 || x >= map.width() || y < 0 || y >= map.height()) return;
+	if (telepad) {
+		const int32_t d = plus(magnitude(minus(u.y(), telepad.y())), magnitude(minus(u.x(), telepad.x())));
+		if (d > type_of(c, telepad.type()).telepad_range()) return;
+	}
+	u.call_virtual(c, Unit::teleport, {u32(x), u32(y), telepad.addr});
 }
 
 } // namespace civ3::units
@@ -789,5 +804,7 @@ CIV3_ADAPTER(unit_in_rebase_range, civ3::units::in_rebase_range);
 CIV3_ADAPTER(unit_check_rebase_target, civ3::units::check_rebase_target);
 CIV3_ADAPTER(unit_find_telepad, civ3::units::find_telepad);
 CIV3_ADAPTER(unit_find_teleport_target, civ3::units::find_teleport_target);
+CIV3_ADAPTER(unit_can_build_railroad_at, civ3::units::can_build_railroad_at);
+CIV3_ADAPTER(unit_teleport_by, civ3::units::teleport_by);
 CIV3_ADAPTER(unit_can_stealth_attack, civ3::units::can_stealth_attack);
 CIV3_ADAPTER(unit_can_carry_by_telepad, civ3::units::can_carry_by_telepad);

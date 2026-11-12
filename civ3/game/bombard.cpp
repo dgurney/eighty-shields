@@ -22,7 +22,7 @@
 CIV3_RECOMPILED(map_river_defence_bonus);
 CIV3_RECOMPILED(player_count_aggression);
 CIV3_RECOMPILED(unit_bombard_animation);
-CIV3_RECOMPILED(unit_fortification_bonus);
+CIV3_HAND_WRITTEN(unit_fortification_bonus);
 CIV3_RECOMPILED(unit_can_pillage);
 CIV3_RECOMPILED(unit_destroy_tile_improvements);
 CIV3_HAND_WRITTEN(unit_set_state);

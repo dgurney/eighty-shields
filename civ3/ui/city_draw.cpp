@@ -19,7 +19,7 @@
 CIV3_HAND_WRITTEN(clamp_int);
 CIV3_RECOMPILED(citizen_head_sprite);
 CIV3_RECOMPILED(race_player);
-CIV3_RECOMPILED(unit_is_leader);
+CIV3_HAND_WRITTEN(unit_is_leader);
 CIV3_RECOMPILED(unit_draw_health_bar);
 
 namespace civ3::ui {

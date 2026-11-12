@@ -42,7 +42,7 @@ CIV3_HAND_WRITTEN(unit_disembark);
 CIV3_HAND_WRITTEN(unit_disembark_passengers);
 CIV3_HAND_WRITTEN(unit_add_to_army);
 CIV3_RECOMPILED(unit_animate_move);
-CIV3_RECOMPILED(unit_in_contact_with);
+CIV3_HAND_WRITTEN(unit_owner_on_military_map_of);
 CIV3_RECOMPILED(mp_send_leave_group);
 CIV3_RECOMPILED(mp_send_war);
 CIV3_RECOMPILED(unit_id_list_append);
@@ -227,7 +227,7 @@ bool type_or_army_has(Cpu& c, uint32_t depth, const Unit& u, uint32_t ability) {
 bool has(Cpu& c, uint32_t depth, const Unit& u, uint32_t ability) {
 	return civ3::direct_at<civ3::units::has_ability>(c, depth, u, static_cast<int32_t>(ability));
 }
-int32_t moves_left(Cpu& c, uint32_t depth, const Unit& u) {
+int32_t inlined_moves_left(Cpu& c, uint32_t depth, const Unit& u) {
 	const int32_t left = minus(civ3::direct_at<civ3::units::max_move_points>(c, depth, u), u.moves_used());
 	return left < 0 ? 0 : left > most_points ? most_points : left;
 }
@@ -355,8 +355,8 @@ void set_state(rc::Cpu& c, Unit u, int32_t state) {
 	if (u.state() == state) return;
 	// The moves left are asked twice, as the original asks them:
 	// max_move_points calls recompiled code.
-	if (!multiplayer(c, depth) && state != no_orders && moves_left(c, depth, u) <= 0 && u.container() == -1 &&
-	    state != state_1f && state != state_20 && state != state_21 && moves_left(c, depth, u) <= 0) {
+	if (!multiplayer(c, depth) && state != no_orders && inlined_moves_left(c, depth, u) <= 0 && u.container() == -1 &&
+	    state != state_1f && state != state_20 && state != state_21 && inlined_moves_left(c, depth, u) <= 0) {
 		u.state() = turn_done;
 		return;
 	}
@@ -865,7 +865,7 @@ int32_t step(rc::Cpu& c, Unit u, int32_t direction, bool fast, uint32_t unused, 
 			if (multiplayer(c, depth)) game.debug_bits() = game.debug_bits() & ~network_cleared;
 			const bool watched = (game.debug_bits() & reveal_all) == reveal_all ||
 			                     direct_at<players::sees_tile>(c, depth, player_of(c, screen), u.x(), u.y()) ||
-			                     static_cast<uint8_t>(method_at(c, depth, civ3_unit_in_contact_with, u.addr, {u32(screen)})) ||
+			                     static_cast<uint8_t>(method_at(c, depth, civ3_unit_owner_on_military_map_of, u.addr, {u32(screen)})) ||
 			                     sees(c, depth, screen, nx, ny);
 			if (watched) {
 				const auto prefs = [&] {

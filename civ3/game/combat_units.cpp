@@ -20,12 +20,12 @@
 CIV3_RECOMPILED(player_count_aggression);
 CIV3_RECOMPILED(fighter_prefer_attacker);
 CIV3_RECOMPILED(tile_first_unit_at);
-CIV3_RECOMPILED(unit_carried_count);
-CIV3_RECOMPILED(unit_fortification_bonus);
-CIV3_RECOMPILED(unit_moves_left);
+CIV3_HAND_WRITTEN(unit_carried_count);
+CIV3_HAND_WRITTEN(unit_fortification_bonus);
+CIV3_HAND_WRITTEN(unit_moves_left);
 CIV3_RECOMPILED(neighbor_direction);
 CIV3_RECOMPILED(path_finder_find);
-CIV3_RECOMPILED(unit_in_contact_with);
+CIV3_HAND_WRITTEN(unit_owner_on_military_map_of);
 CIV3_RECOMPILED(unit_animate_move);
 CIV3_HAND_WRITTEN(unit_set_state);
 CIV3_HAND_WRITTEN(unit_move);
@@ -113,7 +113,7 @@ bool screen_sees(Cpu& c, const Unit& u, int32_t x, int32_t y) {
 	if (multiplayer(c)) game.debug_bits() = game.debug_bits() & ~network_cleared;
 	if (game.debug_bits() & reveal_all) return true;
 	if (civ3::direct<civ3::players::sees_tile>(c, civ3::player(c, static_cast<uint32_t>(screen)), u.x(), u.y())) return true;
-	if (static_cast<uint8_t>(civ3::call_method(c, civ3_unit_in_contact_with, u.addr, {static_cast<uint32_t>(screen)})))
+	if (static_cast<uint8_t>(civ3::call_method(c, civ3_unit_owner_on_military_map_of, u.addr, {static_cast<uint32_t>(screen)})))
 		return true;
 	// The first of the tile's bits by its index, unchecked, the others by
 	// tile_at, which gives the dummy tile off the map.

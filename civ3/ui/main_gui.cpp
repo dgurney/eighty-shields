@@ -43,7 +43,7 @@ CIV3_RECOMPILED(main_gui_command_at);
 CIV3_RECOMPILED(main_gui_command_tooltip);
 CIV3_RECOMPILED(sprite_draw_for_hud);
 CIV3_RECOMPILED(unit_icon_index);
-CIV3_RECOMPILED(unit_carried_count);
+CIV3_HAND_WRITTEN(unit_carried_count);
 
 namespace civ3::ui {
 

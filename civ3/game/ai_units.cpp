@@ -23,14 +23,14 @@
 #include <climits>
 #include <utility>
 
-CIV3_RECOMPILED(unit_skip_turn);
+CIV3_HAND_WRITTEN(unit_skip_turn);
 CIV3_RECOMPILED(unit_set_escortee);
-CIV3_RECOMPILED(unit_carried_count);
+CIV3_HAND_WRITTEN(unit_carried_count);
 CIV3_RECOMPILED(unit_shield_cost);
 CIV3_RECOMPILED(unit_next_escorter);
 CIV3_RECOMPILED(unit_escorter_count);
 CIV3_RECOMPILED(unit_has_escorter);
-CIV3_RECOMPILED(unit_fortification_bonus);
+CIV3_HAND_WRITTEN(unit_fortification_bonus);
 CIV3_RECOMPILED(unit_sacrifice);
 CIV3_RECOMPILED(unit_wait);
 CIV3_RECOMPILED(unit_attack_tile);
@@ -50,7 +50,7 @@ CIV3_HAND_WRITTEN(unit_ai_barbarian);
 CIV3_RECOMPILED(find_nearest_city);
 CIV3_HAND_WRITTEN(unit_ai_offence);
 CIV3_RECOMPILED(unit_may_teleport);
-CIV3_RECOMPILED(unit_teleport_by);
+CIV3_HAND_WRITTEN(unit_teleport_by);
 CIV3_RECOMPILED(tile_is_landmass_city);
 CIV3_HAND_WRITTEN(unit_ai_airdrop_value);
 CIV3_RECOMPILED(player_contact_count);
@@ -67,7 +67,7 @@ CIV3_RECOMPILED(unit_ai_seek_best_tile);
 CIV3_HAND_WRITTEN(unit_ai_explore);
 CIV3_HAND_WRITTEN(unit_ai_army);
 CIV3_RECOMPILED(unit_rescue_captive);
-CIV3_RECOMPILED(unit_capacity);
+CIV3_HAND_WRITTEN(unit_capacity);
 CIV3_RECOMPILED(map_military_owner_at);
 CIV3_RECOMPILED(map_territory_near);
 CIV3_HAND_WRITTEN(unit_ai_cruise_missile);
@@ -137,8 +137,8 @@ bool alive(Cpu& c, Unit u) {
 	return left >= 0 && (left > 9999 || left != 0);
 }
 // Its capacity, one more with ability 0x12 where its owner has a wonder of
-// small flag 4.
-int32_t capacity(Cpu& c, Unit u) {
+// small flag 4: unit_capacity, which the original inlines here.
+int32_t inlined_capacity(Cpu& c, Unit u) {
 	if (civ3::direct<civ3::units::has_ability>(c, u, 0x12) &&
 	    civ3::direct<civ3::players::count_wonders_with_small_flag>(c, player_at(u.owner(), c), 4, City{c, 0}) > 0)
 		return plus(type_of(c, u.type()).capacity(), 1);
@@ -292,7 +292,7 @@ bool ai_dispatch(Cpu& c, Unit u) {
 // The unit's slot 0x14: the escorters it wants, 1 to 3, by its cost, its
 // passengers and its capacity.
 int32_t escorts_needed(Cpu& c, Unit u) {
-	const int32_t room = capacity(c, u);
+	const int32_t room = inlined_capacity(c, u);
 	const int32_t cost = static_cast<int32_t>(call_method(c, civ3_unit_shield_cost, u.addr, {0}));
 	const int32_t carried = static_cast<int32_t>(call_method(c, civ3_unit_carried_count, u.addr));
 	const int32_t n = plus(plus(cost, times(carried, 25)), times(room, 8)) / 40;
@@ -307,7 +307,7 @@ int32_t escort_worth(Cpu& c, Unit u) {
 	const int32_t cost = r.shield_cost();
 	int32_t defence = times(r.defence(), 3);
 	if (defence < 2) defence = 1;
-	const int32_t room = capacity(c, u);
+	const int32_t room = inlined_capacity(c, u);
 	const int32_t carried = static_cast<int32_t>(call_method(c, civ3_unit_carried_count, u.addr));
 	return plus(plus(cost, room / 2), times(carried, 2)) / defence;
 }
@@ -565,7 +565,7 @@ int32_t ai_bombard_value(Cpu& c, Unit u, int32_t x, int32_t y, uint32_t unread) 
 				case 1: sea = plus(sea, cost); break;
 				case 2: air_cost = plus(air_cost, cost); break;
 				}
-				if (capacity(c, v) > 0) carrier = 2;
+				if (inlined_capacity(c, v) > 0) carrier = 2;
 			}
 			sea_cost = sea;
 		}

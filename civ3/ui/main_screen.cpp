@@ -25,8 +25,8 @@ CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_RECOMPILED(play_sound_effect);
 CIV3_RECOMPILED(map_message_show);
 CIV3_RECOMPILED(main_screen_production_menu);
-CIV3_RECOMPILED(unit_in_contact_with);
-CIV3_RECOMPILED(unit_can_move);
+CIV3_HAND_WRITTEN(unit_owner_on_military_map_of);
+CIV3_HAND_WRITTEN(unit_can_move);
 CIV3_RECOMPILED(main_screen_tile_on_screen);
 CIV3_RECOMPILED(main_screen_center_on);
 CIV3_RECOMPILED(game_prepare_screens);
@@ -112,7 +112,7 @@ CIV3_RECOMPILED(mp_send_city_rally);
 CIV3_RECOMPILED(mp_send_city_mode_21);
 CIV3_RECOMPILED(city_mode_21);
 CIV3_RECOMPILED(unit_bombard_tile);
-CIV3_RECOMPILED(unit_teleport_by);
+CIV3_HAND_WRITTEN(unit_teleport_by);
 CIV3_RECOMPILED(main_screen_unit_target);
 CIV3_RECOMPILED(main_screen_unit_action);
 CIV3_RECOMPILED(main_screen_create_unit);
@@ -285,7 +285,7 @@ void main_screen_right_click_tile(rc::Cpu& c, MainScreen self, int32_t x, int32_
 			for (uint32_t k = 0; k < 3; ++k) seen |= direct<map::tile_at>(c, u.x(), u.y()).visible()[k];
 			seen |= direct<map::tile_at>(c, u.x(), u.y()).visible_by_recon();
 			const uint32_t bit = 1u << (static_cast<uint32_t>(player(c, u32(p)).id().get()) & 31);
-			known_unit = (seen & bit) || static_cast<uint8_t>(call_method(c, civ3_unit_in_contact_with, unit, {u32(p)}));
+			known_unit = (seen & bit) || static_cast<uint8_t>(call_method(c, civ3_unit_owner_on_military_map_of, unit, {u32(p)}));
 		}
 	}
 	const bool shift = (call_import(c, imports::GetAsyncKeyState, {0x10}) >> 8) & 0xff;
@@ -794,7 +794,7 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 		shows_units = static_cast<uint8_t>(method_at(c, depth, civ3_game_has_debug_bit, globals::game, {reveal_all})) ||
 		              static_cast<uint8_t>(method_at(c, depth, civ3_player_sees_tile, player(c, u32(p)).addr,
 		                                             {u32(u.x()), u32(u.y())})) ||
-		              static_cast<uint8_t>(method_at(c, depth, civ3_unit_in_contact_with, unit, {u32(p)}));
+		              static_cast<uint8_t>(method_at(c, depth, civ3_unit_owner_on_military_map_of, unit, {u32(p)}));
 	}
 	// The types of the units listed, whose Civilopedia entries it offers: a
 	// strategy's under its base type.

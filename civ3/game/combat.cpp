@@ -19,10 +19,10 @@
 #include <cstdint>
 #include <array>
 
-CIV3_RECOMPILED(unit_carried_count);
+CIV3_HAND_WRITTEN(unit_carried_count);
 CIV3_RECOMPILED(map_river_defence_bonus);
-CIV3_RECOMPILED(unit_fortification_bonus);
-CIV3_RECOMPILED(unit_moves_left);
+CIV3_HAND_WRITTEN(unit_fortification_bonus);
+CIV3_HAND_WRITTEN(unit_moves_left);
 CIV3_RECOMPILED(unit_army_bonus);
 CIV3_RECOMPILED(mp_despawn);
 CIV3_RECOMPILED(player_is_enemy_unit);

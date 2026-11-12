@@ -4,6 +4,16 @@ use super::Unreachable;
 
 pub static EXCEPTIONS: &[Unreachable] = &[
     Unreachable {
+        name: "unit_escorters_reset",
+        blocks: &[0x005B239A, 0x005B23CB, 0x005B23CC, 0x005B23DA, 0x005B23FA],
+        reason: "an escorters' vector without storage, and the copy of an empty range: the unit's constructor resets the vector to ten slots (unit_base_construct, civ3/game/unit.cpp), which allocates them, a failed allocation ending the game in int_vector_insert's copy into it, and only the destructors free them (unit_base_destruct, unit_escorters_destruct; the resizes of a read, unit_escorters_read, and of an add keep the storage), so the size of none (0x005b239a, from 0x005b2385 and its repeat at 0x005b2396) and the count of none after the fill wrote through it (0x005b23e9, 0x005b23fa) never are; and the inlined erase down to ten copies the elements from last to last (0x005b23c2 starts its source at last), none (0x005b23cb to its end at 0x005b23da)",
+    },
+    Unreachable {
+        name: "unit_escorters_add",
+        blocks: &[0x005B229E, 0x005B22BC, 0x005B22D2, 0x005B22E6, 0x005B2307, 0x005B230B, 0x005B2319, 0x005B2349],
+        reason: "an escorters' vector without storage, and the erase of a resize to one more: the vector always has storage (unit_escorters_reset's entry has the evidence), so its sizes of none (0x005b22bc, 0x005b22d2, 0x005b22e6) and the counts of none after a write through it (0x005b2290 then 0x005b229e; 0x005b233f then 0x005b2349) never are; and the resize to the size plus one erases (0x005b22de, unsigned) only for a size of 0xffffffff, which (last - first) >> 2 of a vector whose last is not below its first never gives (0x005b2307 to 0x005b2335)",
+    },
+    Unreachable {
         name: "aerial_view_mouse_move",
         blocks: &[0x004154A0, 0x004154D0, 0x004154D8, 0x004154F8, 0x004154FF, 0x00415506, 0x0041550B, 0x00415527],
         reason: "the branch of no building under the mouse (hovered -1): hovered is -1 there only where the hit map's pixel was 255 (0x00415453; the hit map is of 8 bits, aerial_view_open's surface_init at 0x00407875, whose pixels surface_get_pixel gives as 0 to 255), whose test cleared the city cursor already (0x0041547b), so the arrow's two calls after it never find it set; and the sound's choice there is for a building of the scenario's, which -1 is not (0x004154cc)",

@@ -151,7 +151,7 @@ CIV3_THISCALL(unit_type_reset, 0) {
 	t.bombard_effects() = 0;
 	t.requires_support() = 1;
 	for (uint32_t k = 0; k < 14; ++k) t.ignore_movement_cost()[k] = 0;
-	t.unknown_d8() = 0;
+	t.telepad_range() = 0;
 	t.unit_telepads().unknown_0() = 1;
 	t.unit_telepads().count() = 0;
 	// The 0 the vector's resize takes by reference, in the slot that
@@ -276,7 +276,7 @@ CIV3_THISCALL(unit_type_read, 2) {
 	in.field(t.ignore_movement_cost().addr, 0xe);
 	in.field(t.requires_support().addr, 4);
 	if (!in.field(t.cost_format().addr, 4)) t.cost_format() = 0;
-	if (!in.field(t.unknown_d8().addr, 4)) t.unknown_d8() = 0;
+	if (!in.field(t.telepad_range().addr, 4)) t.telepad_range() = 0;
 	civ3::call_method(c, civ3_int_list_read, t.unit_telepads().addr, {in.file(), t.addr});
 	if (!in.field(t.enslave_results_in().addr, 4)) t.enslave_results_in() = -1;
 	civ3::call_method(c, civ3_int_list_read, t.stealth_targets().addr, {in.file(), t.addr});
@@ -317,7 +317,7 @@ int32_t civ3::biq::unit_type::write(rc::Cpu& c, UnitType t, gaddr<CrtFile> file)
 	         t.population_cost(), t.rate_of_fire(), t.movement(), t.required_tech(), t.upgrade_to(),
 	         t.required_resources(), t.abilities(), t.ai_strategies(), t.available_to(), t.old_orders(),
 	         t.old_air_missions(), t.unit_class(), t.base_type(), t.hit_point_bonus(), t.actions(),
-	         t.bombard_effects(), t.ignore_movement_cost(), t.requires_support(), t.cost_format(), t.unknown_d8());
+	         t.bombard_effects(), t.ignore_movement_cost(), t.requires_support(), t.cost_format(), t.telepad_range());
 	list(t.unit_telepads());
 	w.fields(t.enslave_results_in());
 	list(t.stealth_targets());

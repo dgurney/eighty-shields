@@ -321,6 +321,64 @@ void enter(rc::Cpu& c, Unit u, Tile t);
 
 } // namespace tile_units
 
+// What unit_holders_at finds of a tile, in a structure its callers keep in
+// their frames.
+struct TileHoldersLayout {
+	int32_t x;                         // 0x00
+	int32_t y;                         // 0x04
+	int32_t occupier;                  // 0x08, the player whose units are there, or -1
+	int32_t owner;                     // 0x0c, the owner of its city, colony or barbarian camp (0), or -1
+	int32_t holder;                    // 0x10, the owner if there is one, else the occupier
+};
+static_assert(offsetof(TileHoldersLayout, occupier) == 0x08);
+static_assert(offsetof(TileHoldersLayout, owner) == 0x0c);
+static_assert(offsetof(TileHoldersLayout, holder) == 0x10);
+static_assert(sizeof(TileHoldersLayout) == 0x14);
+
+struct TileHolders : View<TileHolders, TileHoldersLayout> {
+	using View::View;
+	CIV3_FIELDS(x, y, occupier, owner, holder)
+};
+
+// Its escorters and the unit's destructors (civ3/game/unit_escorters.cpp).
+namespace units {
+
+// The escorters' record of ids: an id added once, in the first free slot
+// or one more (whether it was added); reset to ten free slots; the next id
+// after the slot at `cursor` (from the first with `restart`), its slot left
+// at `cursor`, -1 at the end; and the vtable's destructor, delete, size,
+// read and write of the record (IDLS: unknown_1c and the count, then the
+// ids).
+bool escorters_add(rc::Cpu& c, UnitEscorters e, int32_t id);
+void escorters_reset(rc::Cpu& c, UnitEscorters e);
+int32_t escorters_next(rc::Cpu& c, UnitEscorters e, gaddr<int32_t> cursor, bool restart);
+void escorters_destruct(rc::Cpu& c, UnitEscorters e);
+uint32_t escorters_delete(rc::Cpu& c, UnitEscorters e, int32_t flags);
+uint32_t escorters_record_size(rc::Cpu& c, UnitEscorters e);
+uint32_t escorters_read(rc::Cpu& c, UnitEscorters e, uint32_t bytes);
+uint32_t escorters_write(rc::Cpu& c, UnitEscorters e, uint32_t bytes);
+// Whether a unit escorts it.
+bool has_escorters(rc::Cpu& c, Unit u);
+// The unit `id` added to its escorters, where it wants more or the new one
+// is nearer than its farthest, which it lets go and fortifies; whether it
+// was.
+bool add_escorter(rc::Cpu& c, Unit u, int32_t id);
+// It escorts the unit `id` (-1 for none) where that one takes it, and
+// leaves its escortee's escorters before.
+void set_escortee(rc::Cpu& c, Unit u, int32_t id);
+// Its escorters let go, and their record reset.
+void release_escorters(rc::Cpu& c, Unit u);
+// The destructors of the unit and of its base, which the animator and the
+// unit's art forget and whose escorters' record goes with it, and the
+// vtables' scalar deleting destructors, the base item's for its list item.
+void base_destruct(rc::Cpu& c, Unit u);
+uint32_t base_delete(rc::Cpu& c, Unit u, int32_t flags);
+uint32_t base_delete_from_item(rc::Cpu& c, uint32_t item, int32_t flags);
+void destruct(rc::Cpu& c, Unit u);
+uint32_t delete_unit(rc::Cpu& c, Unit u, int32_t flags);
+
+} // namespace units
+
 // The units' queries (civ3/game/unit_queries.cpp). An army is a unit whose
 // type has the army ability, and the units whose `container` is its id, on
 // its tile, are in it.
@@ -363,6 +421,27 @@ bool is_visible_to(rc::Cpu& c, Unit u, int32_t player, uint32_t unused);
 // nationality that is not the player's, unless the player is -1 or the
 // barbarians themselves.
 int32_t owner_seen_by(rc::Cpu& c, Unit u, int32_t player);
+// The defence bonus of a fortified land unit (the rules'
+// fortification_defence_bonus): of the outermost army it is in, or its own,
+// fortified (Unit::fortified) with moves left on land; else 0.
+int32_t fortification_bonus(rc::Cpu& c, Unit u);
+// Its moves left this turn: its move points less those used, 0 to 9999.
+int32_t moves_left(rc::Cpu& c, Unit u);
+// Whether it is a great leader (ability 0x13), or an army of them.
+bool is_leader(rc::Cpu& c, Unit u);
+// Whether it is at (x, y).
+bool is_at(rc::Cpu& c, Unit u, int32_t x, int32_t y);
+// Whether a player has the military map of its owner (Player::military_map).
+bool owner_on_military_map_of(rc::Cpu& c, Unit u, int32_t player);
+// Whether the player at the screen can still move it: a person's, not
+// automated, without orders, with moves left and not in a group's move.
+bool can_move(rc::Cpu& c, Unit u);
+// Its turn given up: a damaged unit that has not moved rests (it heals),
+// and its moves are used.
+void skip_turn(rc::Cpu& c, Unit u);
+// The type it upgrades to in the city on its tile (city_upgrade_type), or -1
+// outside a city.
+int32_t upgrade_type(rc::Cpu& c, Unit u);
 
 // Moving between tiles and transport (civ3/game/unit_moves.cpp).
 //
@@ -386,6 +465,23 @@ int32_t can_move_to_adjacent_tile(rc::Cpu& c, Unit u, int32_t direction, bool am
 // passenger's tile: room for it and what it carries, its class against the
 // transport's restrictions (aircraft, foot units, tactical missiles), an army
 // only into an army.
+// The units it can carry: its type's capacity, one more for an army of an
+// owner with a small wonder of flag 4.
+int32_t capacity(rc::Cpu& c, Unit u);
+// The units it carries, and those they carry: the units on its tile whose
+// container it is, each with its own; 0 off the map.
+int32_t carried_count(rc::Cpu& c, Unit u);
+// Who holds (x, y) for it, in `out`: the place, the player whose units are
+// there (occupier_at, for its owner), the owner of the city, colony or
+// barbarian camp (0) there, and the first of those that is not -1, each -1
+// for none. 1 off the map, with only the place, else 0.
+int32_t holders_at(rc::Cpu& c, Unit u, gaddr<TileHolders> out, int32_t x, int32_t y);
+// Whether a terrain stops it: impassable, or impassable to wheeled units and
+// it, or its army's type, is one.
+bool terrain_impassable(rc::Cpu& c, Unit u, int32_t terrain);
+// Whether it can attack from a transport onto the land: an amphibious unit
+// with an attack, that has not attacked yet, has blitz, or `again` allows it.
+bool can_attack_ashore(rc::Cpu& c, Unit u, bool again);
 bool can_load(rc::Cpu& c, Unit transport, Unit passenger);
 // A transport on (x, y) that it can board, or none: the first, or with `ask`
 // for the player at the screen the one the player picks among several.
@@ -449,6 +545,12 @@ bool check_rebase_target(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 bool find_telepad(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool ask, gaddr<uint32_t> out);
 bool find_teleport_target(rc::Cpu& c, Unit u, gaddr<int32_t> out_x, gaddr<int32_t> out_y);
 bool can_carry_by_telepad(rc::Cpu& c, Unit telepad, Unit traveller);
+// Its teleport (the vtable's teleport) to (x, y) on the map, by `telepad`
+// (none for a city's) where the telepad's type's range reaches it.
+void teleport_by(rc::Cpu& c, Unit u, Unit telepad, int32_t x, int32_t y);
+// Whether its owner can build a railroad at (x, y): the job's tech and its
+// resources there.
+bool can_build_railroad_at(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 // Whether its attack may pick `target` among the defenders: one of its
 // type's stealth targets, attacked from land or by an amphibious unit.
 bool can_stealth_attack(rc::Cpu& c, Unit u, Unit target);
@@ -616,6 +718,23 @@ int32_t max_move_points(rc::Cpu& c, UnitType t, int32_t owner);
 } // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::tile_units::get, tile_units_get);
+CIV3_NATIVE(thiscall, civ3::units::escorters_add, unit_escorters_add);
+CIV3_NATIVE(thiscall, civ3::units::escorters_reset, unit_escorters_reset);
+CIV3_NATIVE(thiscall, civ3::units::escorters_next, unit_escorters_next);
+CIV3_NATIVE(thiscall, civ3::units::escorters_destruct, unit_escorters_destruct);
+CIV3_NATIVE(thiscall, civ3::units::escorters_delete, unit_escorters_delete);
+CIV3_NATIVE(thiscall, civ3::units::escorters_record_size, unit_escorters_record_size);
+CIV3_NATIVE(thiscall, civ3::units::escorters_read, unit_escorters_read);
+CIV3_NATIVE(thiscall, civ3::units::escorters_write, unit_escorters_write);
+CIV3_NATIVE(thiscall, civ3::units::has_escorters, unit_has_escorters);
+CIV3_NATIVE(thiscall, civ3::units::add_escorter, unit_add_escorter);
+CIV3_NATIVE(thiscall, civ3::units::set_escortee, unit_set_escortee);
+CIV3_NATIVE(thiscall, civ3::units::release_escorters, unit_release_escorters);
+CIV3_NATIVE(thiscall, civ3::units::base_destruct, unit_base_destruct);
+CIV3_NATIVE(thiscall, civ3::units::base_delete, unit_base_delete);
+CIV3_NATIVE(thiscall, civ3::units::base_delete_from_item, unit_base_delete_from_item);
+CIV3_NATIVE(thiscall, civ3::units::destruct, unit_destruct);
+CIV3_NATIVE(thiscall, civ3::units::delete_unit, unit_delete);
 CIV3_NATIVE(thiscall, civ3::units::has_ability, unit_has_ability);
 CIV3_NATIVE(thiscall, civ3::units::ignores_movement_cost, unit_ignores_movement_cost);
 CIV3_NATIVE(thiscall, civ3::units::army_type, unit_army_type);
@@ -627,10 +746,23 @@ CIV3_NATIVE(thiscall, civ3::units::attack_strength, unit_attack_strength);
 CIV3_NATIVE(thiscall, civ3::units::defence_strength, unit_defence_strength);
 CIV3_NATIVE(thiscall, civ3::units::owner_seen_by, unit_owner_seen_by);
 CIV3_NATIVE(thiscall, civ3::units::can_see_tile, unit_can_see_tile);
+CIV3_NATIVE(thiscall, civ3::units::fortification_bonus, unit_fortification_bonus);
+CIV3_NATIVE(thiscall, civ3::units::moves_left, unit_moves_left);
+CIV3_NATIVE(thiscall, civ3::units::is_leader, unit_is_leader);
+CIV3_NATIVE(thiscall, civ3::units::is_at, unit_is_at);
+CIV3_NATIVE(thiscall, civ3::units::owner_on_military_map_of, unit_owner_on_military_map_of);
+CIV3_NATIVE(thiscall, civ3::units::can_move, unit_can_move);
+CIV3_NATIVE(thiscall, civ3::units::skip_turn, unit_skip_turn);
+CIV3_NATIVE(thiscall, civ3::units::upgrade_type, unit_upgrade_type);
 CIV3_NATIVE(thiscall, civ3::units::is_visible_to, unit_is_visible_to);
 CIV3_NATIVE(cdecl, civ3::biq::unit_type::max_move_points, unit_type_max_move_points);
 CIV3_NATIVE(thiscall, civ3::units::can_pass_between, unit_can_pass_between);
 CIV3_NATIVE(thiscall, civ3::units::can_move_to_adjacent_tile, unit_can_move_to_adjacent_tile);
+CIV3_NATIVE(thiscall, civ3::units::capacity, unit_capacity);
+CIV3_NATIVE(thiscall, civ3::units::carried_count, unit_carried_count);
+CIV3_NATIVE(thiscall, civ3::units::holders_at, unit_holders_at);
+CIV3_NATIVE(thiscall, civ3::units::terrain_impassable, unit_terrain_impassable);
+CIV3_NATIVE(thiscall, civ3::units::can_attack_ashore, unit_can_attack_ashore);
 CIV3_NATIVE(thiscall, civ3::units::can_load, unit_can_load);
 CIV3_NATIVE(thiscall, civ3::units::select_transport, unit_select_transport);
 CIV3_NATIVE(thiscall, civ3::units::can_disembark_anything, unit_can_disembark_anything);
@@ -653,6 +785,8 @@ CIV3_NATIVE(thiscall, civ3::units::check_rebase_target, unit_check_rebase_target
 CIV3_NATIVE(thiscall, civ3::units::find_telepad, unit_find_telepad);
 CIV3_NATIVE(thiscall, civ3::units::find_teleport_target, unit_find_teleport_target);
 CIV3_NATIVE(thiscall, civ3::units::can_carry_by_telepad, unit_can_carry_by_telepad);
+CIV3_NATIVE(thiscall, civ3::units::teleport_by, unit_teleport_by);
+CIV3_NATIVE(thiscall, civ3::units::can_build_railroad_at, unit_can_build_railroad_at);
 CIV3_NATIVE(thiscall, civ3::units::can_stealth_attack, unit_can_stealth_attack);
 CIV3_NATIVE(thiscall, civ3::units::set_state, unit_set_state);
 CIV3_NATIVE(thiscall, civ3::units::pop_next_move, unit_pop_next_move);

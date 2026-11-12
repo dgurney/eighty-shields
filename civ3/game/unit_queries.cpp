@@ -8,6 +8,8 @@
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/experience.h"
 #include "civ3/game/biq/game_rules.h"
+#include "civ3/game/city.h"
+#include "civ3/game/game.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
@@ -16,6 +18,7 @@
 
 CIV3_RECOMPILED(map_distance_sum);
 CIV3_RECOMPILED(map_neighbor_index);
+CIV3_RECOMPILED(city_upgrade_type);
 
 namespace {
 
@@ -29,6 +32,11 @@ using rc::Cpu;
 
 constexpr int32_t no_type = -1;
 constexpr uint32_t army = UnitType::army;
+constexpr uint32_t leader = 0x13;
+// Its moves left are clamped to this.
+constexpr int32_t most_moves = 9999;
+// The status bit of a unit that rested a turn without moving.
+constexpr uint32_t rests = 1;
 // The tiles around a unit that its tile's line of sight has a bit for, and
 // those its sight looks at for a unit that detects the invisible: the tile
 // and its first two rings.
@@ -298,6 +306,58 @@ bool is_visible_to(rc::Cpu& c, Unit u, int32_t player, uint32_t unused) {
 	return false;
 }
 
+// The outermost army it is in fights for it: its class, tile, orders and
+// moves decide.
+int32_t fortification_bonus(rc::Cpu& c, Unit u) {
+	Unit outer = u;
+	for (Unit a = direct<containing_army>(c, outer); a; a = direct<containing_army>(c, outer)) outer = a;
+	if (type_of(c, outer.type()).unit_class() != UnitType::land) return 0;
+	const Map map = the_map(c);
+	const Tile t = direct<map::tile>(c, map, tile_index(map, outer.x(), outer.y()));
+	if (static_cast<uint8_t>(call_virtual(c, t.addr, Tile::is_water))) return 0;
+	if (outer.state() != Unit::fortified) return 0;
+	if (direct<moves_left>(c, outer) <= 0) return 0;
+	return Field<int32_t>(c.mem, globals::scenario_fortification_defence_bonus);
+}
+
+int32_t moves_left(rc::Cpu& c, Unit u) {
+	const int32_t used = u.moves_used();
+	const auto v = static_cast<int32_t>(static_cast<uint32_t>(direct<max_move_points>(c, u)) - static_cast<uint32_t>(used));
+	return v < 0 ? 0 : v > most_moves ? most_moves : v;
+}
+
+bool is_leader(rc::Cpu& c, Unit u) {
+	const int32_t of_army = direct<army_type>(c, u);
+	if (type_has(c, 0, u.type(), leader)) return true;
+	return of_army != no_type && type_has(c, 0, of_army, leader);
+}
+
+bool is_at(rc::Cpu&, Unit u, int32_t x, int32_t y) { return u.x() == x && u.y() == y; }
+
+bool owner_on_military_map_of(rc::Cpu& c, Unit u, int32_t player) {
+	return (contact_of(c, player, u.owner()) & Player::military_map) != 0;
+}
+
+bool can_move(rc::Cpu& c, Unit u) {
+	if (!(the_game(c).human_players() & 1u << (player(c, static_cast<uint32_t>(u.owner().get())).id() & 31))) return false;
+	if (u.automated() || u.state() != Unit::no_orders) return false;
+	if (direct<moves_left>(c, u) == 0) return false;
+	return !u.group_move();
+}
+
+// A unit that has lost hit points and not moved rests (status bit 0), and
+// its moves are used up.
+void skip_turn(rc::Cpu& c, Unit u) {
+	if (u.damage() > 0 && u.moves_used() == 0) u.status() |= rests;
+	u.moves_used() = direct<max_move_points>(c, u);
+}
+
+int32_t upgrade_type(rc::Cpu& c, Unit u) {
+	const City city = direct<map::city_at>(c, u.x(), u.y());
+	if (!city) return no_type;
+	return static_cast<int32_t>(call_method(c, civ3_city_upgrade_type, city.addr, {static_cast<uint32_t>(u.type().get())}));
+}
+
 } // namespace civ3::units
 
 namespace civ3::biq::unit_type {
@@ -333,4 +393,12 @@ CIV3_ADAPTER(unit_attack_strength, civ3::units::attack_strength);
 CIV3_ADAPTER(unit_defence_strength, civ3::units::defence_strength);
 CIV3_ADAPTER(unit_can_see_tile, civ3::units::can_see_tile);
 CIV3_ADAPTER(unit_is_visible_to, civ3::units::is_visible_to);
+CIV3_ADAPTER(unit_fortification_bonus, civ3::units::fortification_bonus);
+CIV3_ADAPTER(unit_moves_left, civ3::units::moves_left);
+CIV3_ADAPTER(unit_is_leader, civ3::units::is_leader);
+CIV3_ADAPTER(unit_is_at, civ3::units::is_at);
+CIV3_ADAPTER(unit_owner_on_military_map_of, civ3::units::owner_on_military_map_of);
+CIV3_ADAPTER(unit_can_move, civ3::units::can_move);
+CIV3_ADAPTER(unit_skip_turn, civ3::units::skip_turn);
+CIV3_ADAPTER(unit_upgrade_type, civ3::units::upgrade_type);
 CIV3_ADAPTER(unit_type_max_move_points, civ3::biq::unit_type::max_move_points);

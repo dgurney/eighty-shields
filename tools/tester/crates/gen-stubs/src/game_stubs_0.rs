@@ -328,7 +328,7 @@ fn game_stubs_0_2(t: &mut Tables) {
     // the path finder's look at a tile, the contact of a unit's owner, the
     // animation of its move, whose facing and flag are bytes, and the move.
     t.game("path_finder_find", g(9, rl(&["ret 36"])).this().game());
-    t.game("unit_in_contact_with", g(1, rl(&["ret 4"])).this().game());
+    t.game("unit_owner_on_military_map_of", g(1, rl(&["ret 4"])).this().game());
     t.game("unit_animate_move", g(5, rl(&["ret 20"])).this().game().bytes(&[3, 4]));
     t.game("unit_move", g(2, rl(&["ret 8"])).this().game());
     // What the city's turn calls (civ3/game/city_yields.cpp) that works on the
@@ -428,7 +428,7 @@ fn game_stubs_0_3(t: &mut Tables) {
     t.game("city_can_teleport", g(1, rl(&["ret 4"])).this().game());
     t.game("player_can_do_worker_job", g(4, rl(&["ret 16"])).this().game());
     t.game("player_has_resources_for_job", g(3, rl(&["ret 12"])).this().game());
-    t.game("unit_can_build_road_to_tile", g(2, rl(&["ret 8"])).this().game());
+    t.game("unit_can_build_railroad_at", g(2, rl(&["ret 8"])).this().game());
     t.game("map_colony_blocked", g(3, rl(&["ret 12"])).this().game());
     t.game("map_city_site_blocked", g(4, rl(&["ret 16"])).this().game());
     t.game("map_near_fresh_water", g(3, rl(&["ret 12"])).this().game());

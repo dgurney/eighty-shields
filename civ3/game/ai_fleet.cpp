@@ -37,7 +37,7 @@ CIV3_RECOMPILED(resource_is_strategic);
 CIV3_RECOMPILED(resource_is_luxury);
 CIV3_RECOMPILED(unit_ai_can_drop_at);
 CIV3_RECOMPILED(unit_ai_air_danger_at);
-CIV3_RECOMPILED(unit_carried_count);
+CIV3_HAND_WRITTEN(unit_carried_count);
 CIV3_RECOMPILED(player_units_in_state_at);
 CIV3_RECOMPILED(unit_ai_air_threat_at);
 CIV3_RECOMPILED(unit_can_precision_strike);
@@ -61,7 +61,7 @@ CIV3_RECOMPILED(player_units_in_state_on);
 CIV3_HAND_WRITTEN(clamp_int);
 CIV3_RECOMPILED(map_sea_direction);
 CIV3_RECOMPILED(map_distance_sum);
-CIV3_RECOMPILED(unit_capacity);
+CIV3_HAND_WRITTEN(unit_capacity);
 CIV3_RECOMPILED(player_strategy_units_on);
 
 namespace {

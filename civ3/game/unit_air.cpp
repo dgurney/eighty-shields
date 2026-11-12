@@ -33,10 +33,10 @@ CIV3_RECOMPILED(popup_form_set_text);
 CIV3_RECOMPILED(popup_add_choice);
 CIV3_RECOMPILED(popup_show);
 CIV3_RECOMPILED(tile_first_unit_at);
-CIV3_RECOMPILED(unit_moves_left);
-CIV3_RECOMPILED(unit_is_at);
-CIV3_RECOMPILED(unit_terrain_impassable);
-CIV3_RECOMPILED(unit_can_attack_ashore);
+CIV3_HAND_WRITTEN(unit_moves_left);
+CIV3_HAND_WRITTEN(unit_is_at);
+CIV3_HAND_WRITTEN(unit_terrain_impassable);
+CIV3_HAND_WRITTEN(unit_can_attack_ashore);
 CIV3_HAND_WRITTEN(unit_add_to_army);
 CIV3_HAND_WRITTEN(unit_despawn);
 CIV3_RECOMPILED(map_neighbor_index);
@@ -175,7 +175,7 @@ int32_t draw(Cpu& c, uint32_t depth, uint32_t limit) {
 	return civ3::direct_at<civ3::random::draw>(c, depth, civ3::the_game(c).random(), limit) & 0xffff;
 }
 // Whether it has moves left: its moves less those used, above 0.
-bool moves_left(Cpu& c, uint32_t depth, const Unit& u) {
+bool inlined_moves_left(Cpu& c, uint32_t depth, const Unit& u) {
 	const int32_t used = u.moves_used();
 	return minus(civ3::direct_at<civ3::units::max_move_points>(c, depth, u), used) > 0;
 }
@@ -643,7 +643,7 @@ bool try_flying_over_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
 		const Unit v{c.mem, units.object(i)};
 		if (!v || !enemy_of(v)) continue;
 		const UnitType vt = type_of(c, v.type());
-		if (vt.unit_class() != air || v.state() != air_superiority || !moves_left(c, depth, v)) continue;
+		if (vt.unit_class() != air || v.state() != air_superiority || !inlined_moves_left(c, depth, v)) continue;
 		const int32_t range = type_of(c, v.type()).operational_range();
 		const int32_t reach = range ? (range / 2 > 1 ? range / 2 : 1) : 0;
 		if (!static_cast<uint8_t>(method_at(c, depth, civ3_path_finder_in_range, globals::path_finder,
