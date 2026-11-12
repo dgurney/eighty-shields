@@ -104,7 +104,7 @@ struct MainScreenLayout {
 	uint8_t pad3[0x4e20 - 0x4dc4];
 	uint8_t units_listed;              // 0x4e20, set where the tile's menu lists units, which adds their types' Civilopedia items
 	uint8_t pad3b[0x4e5c - 0x4e21];
-	int32_t unknown_4e5c[4];           // 0x4e5c, -1 at a new game
+	int32_t dirty_area[4];             // 0x4e5c, the bounds of the tiles changed (main_screen_extend_dirty): least x, most x, least y, most y; -1 at a new game
 	uint8_t pad3c[0x4e70 - 0x4e6c];
 	// The tiles shown, whose middle the selectable units are ordered from.
 	int32_t screen_tile_left;          // 0x4e70
@@ -174,8 +174,7 @@ struct MainScreenLayout {
 	uint8_t turn_waiting;              // 0x2e198, set while the player's turn waits for its end (C3X's turn_end_flag)
 	uint8_t loading;                   // 0x2e199, set by a load and cleared once the turn loop resumed its turn (C3X's is_now_loading_game)
 	uint8_t pad11[0x2e19c - 0x2e19a];
-	uint8_t map_list[0xc];             // 0x2e19c, the tiles to draw on the map's navigator [guess], its first and last at 4 and 8
-	uint8_t pad11a[0x2e1ac - 0x2e1a8];
+	uint8_t map_list[0x10];            // 0x2e19c, the tiles to redraw (main_screen_redraw_tile adds them): an MSVC vector of their places, x and y words, its first, last and end at 4, 8 and 0xc
 	uint8_t goto_shown;                // 0x2e1ac, set where the go-to's mode is on for the selected unit [guess]
 	uint8_t map_list_dirty;            // 0x2e1ad
 	uint8_t pad11b[0x2e1b0 - 0x2e1ae];
@@ -214,7 +213,7 @@ static_assert(offsetof(MainScreenLayout, mouse_x) == 0x2e1b0);
 struct MainScreen : View<MainScreen, MainScreenLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, cnsl, map_messages, current_unit, scroll_speed, screen_player, unknown_4dc0, units_listed,
-	            unknown_4e5c, screen_tile_left, screen_tile_right, screen_tile_top, screen_tile_bottom, unknown_4e80,
+	            dirty_area, screen_tile_left, screen_tile_right, screen_tile_top, screen_tile_bottom, unknown_4e80,
 	            unknown_4e84, unknown_4e94, joining, joining_ctrl, center_x, center_y, debug_player, debug_type,
 	            debug_experience, mode_city, city_font, map_font, completed_unit_cycle, unknown_4ec8, mode, mode_5,
 	            unknown_4ed4, turn_window, main_gui, cursor_busy_flag, main_gui_open, main_gui_59dc, turn_panel_3,
@@ -571,6 +570,16 @@ int32_t unit_id_list_insert_after(rc::Cpu& c, UnitIdList list, int32_t id, uint3
 // hut's barbarian tribe.
 void main_screen_hut_message(rc::Cpu& c, MainScreen self, int32_t player, int32_t x, int32_t y, int32_t tribe, int32_t kind,
                              uint32_t value, int32_t extra);
+// The main screen's tiles to redraw (civ3/ui/main_screen_tiles.cpp): the
+// bounds of the tiles changed extended to (x, y); the tile at (x, y) added
+// last to its list to redraw (map_list).
+void main_screen_extend_dirty(rc::Cpu& c, MainScreen self, int32_t x, int32_t y);
+void main_screen_redraw_tile(rc::Cpu& c, MainScreen self, int32_t x, int32_t y);
+// The list's insert (MSVC's vector::insert(position, n, value) of its
+// 4-byte places): n copies of *value before `position`, the list grown to
+// its size plus the larger of its size and n where it has no room, the old
+// places' destructor (-1 words) run before their block is deleted.
+void place_vector_insert(rc::Cpu& c, uint32_t vector, uint32_t position, uint32_t n, gaddr<uint32_t> value);
 
 // The screen's player's popup that `city` needs `building` to grow
 // (0x004dd530, civ3/game/city_growth.cpp).
@@ -582,6 +591,9 @@ void main_screen_needs_improvement(rc::Cpu& c, MainScreen self, City city, int32
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_map_message, main_screen_map_message);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_wonder_started, main_screen_wonder_started);
 CIV3_NATIVE(cdecl, civ3::ui::main_screen_hut_message, main_screen_hut_message);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_extend_dirty, main_screen_extend_dirty);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_redraw_tile, main_screen_redraw_tile);
+CIV3_NATIVE(thiscall, civ3::ui::place_vector_insert, place_vector_insert);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_right_click_tile, main_screen_right_click_tile);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_next_unit, main_screen_next_unit);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_assemble_units, main_screen_assemble_units);

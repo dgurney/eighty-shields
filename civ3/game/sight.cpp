@@ -11,8 +11,8 @@
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(main_screen_redraw_tile);
-CIV3_RECOMPILED(main_screen_extend_dirty);
+CIV3_HAND_WRITTEN(main_screen_redraw_tile);
+CIV3_HAND_WRITTEN(main_screen_extend_dirty);
 CIV3_RECOMPILED(advisor_close);
 CIV3_HAND_WRITTEN(unit_update_sight);
 CIV3_HAND_WRITTEN(window_refresh);

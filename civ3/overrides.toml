@@ -972,9 +972,9 @@ str_menu_main = { address = 0x0072c838, size = 10 }
 achievement_city_tries = { address = 0x00c9c474 }
 unit_icons = { address = 0x00b421c4 }
 # The animator's (civ3/ui/animator.cpp): the main screen's list of tiles to
-# draw on the map's navigator [guess] and its flag, and the frames' count,
+# redraw (MainScreenLayout::map_list) and its flag, and the frames' count,
 # from 0 to 7.
-map_list = { address = 0x00a2689c, size = 0xc }
+map_list = { address = 0x00a2689c, size = 0x10 }
 map_list_dirty = { address = 0x00a268ad, size = 1 }
 animator_frames = { address = 0x00a283bc }
 # The map's art (civ3/ui/map_renderer.cpp): the terrain's, the rivers' and
@@ -4804,13 +4804,28 @@ level = "native"
 # map to redraw by one [guess], each (x, y); a unit's sight again, (0, 0,
 # 0) after the borders change; and the message log's refresh [guess], which
 # the main screen's player's sight calls.
+# The main screen's tiles to redraw (civ3/ui/main_screen_tiles.cpp): a
+# place of the map added to its list, the bounds of the tiles changed
+# extended, and the list's insert.
 [main_screen_redraw_tile]
 address = 0x004ed0c0
-recompiled = true
+args = ["ecx=redraw-screen", "map-x", "map-y"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [main_screen_extend_dirty]
 address = 0x004de210
-recompiled = true
+args = ["ecx=dirty-screen", "map-x", "map-y"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[place_vector_insert]
+address = 0x004ed650
+args = ["ecx=place-vector", "place-vector-position", "only-of:0,1,2,5", "place-vector-value"]
+returns = "none"
+level = "native"
 
 
 

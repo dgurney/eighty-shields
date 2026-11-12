@@ -190,6 +190,12 @@ struct SlotMap {
     landmasses: i64,
 }
 
+/// A place-vector's places, for place-vector-position.
+struct PlaceVector {
+    first: i64,
+    last: i64,
+}
+
 /// The world-record's buffer, for world-buffer.
 struct WorldBuffer(i64);
 
@@ -637,6 +643,57 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             }
             return Ok(Val::Int(place(cx.rng, cx.lay, cx.st, &block)? + 4));
         }
+        "place-vector" | "redraw-screen" => {
+            // A vector of the main screen's places of tiles to redraw (MainScreenLayout::map_list): its
+            // allocator's byte, then first, last and end; none (as the main screen's constructor leaves
+            // it), full, or with room after its places, which are x and y words of a map. For
+            // redraw-screen, the main screen's own, as its list (the animator empties it each frame).
+            let n = match edge {
+                Some(e) => [0, 3][e],
+                None => cx.rng.choice(&[0, 1, 3, 6]),
+            };
+            let room = if n == 0 && cx.rng.random() < 0.5 { 0 } else { cx.rng.choice(&[0, 0, 1, 2, 4]) };
+            let words: Vec<i64> = (0..n + room).map(|_| cx.rng.randrange_to(0x80) | cx.rng.randrange_to(0x80) << 16).collect();
+            let first = if n + room == 0 { 0 } else { place_bytes(cx.rng, cx.lay, cx.st, &dwords(&words))? };
+            let vector = if base == "place-vector" {
+                cx.lay.place(cx.rng, 0x10, 0)?
+            } else {
+                cx.places["map_list"]
+            };
+            cx.st.write(vector, &[cx.rng.randrange_to(256) as u8]);
+            cx.st.write(vector + 4, &dwords(&[first, first + 4 * n, first + 4 * (n + room)]));
+            cx.ctx.set(PlaceVector { first, last: first + 4 * n });
+            // Its growth's new[], which it uses unchecked.
+            cx.ctx.allocations_hold = true;
+            return Ok(Val::Int(if base == "place-vector" { vector } else { cx.places["main_screen"] }));
+        }
+        "place-vector-position" => {
+            let v = cx.ctx.get::<PlaceVector>().unwrap_or_else(|| panic!("a place-vector-position needs a place-vector before it"));
+            let (first, last) = (v.first, v.last);
+            let k = (last - first) / 4;
+            return Ok(Val::Int(match edge {
+                Some(e) => [first, last][e],
+                None => first + 4 * cx.rng.randrange_to(k + 1),
+            }));
+        }
+        "place-vector-value" => {
+            let v = cx.rng.randrange_to(0x80) | cx.rng.randrange_to(0x80) << 16;
+            return Ok(Val::Int(place_bytes(cx.rng, cx.lay, cx.st, &dwords(&[v]))?));
+        }
+        "dirty-screen" => {
+            // The main screen with the bounds of the tiles changed: none yet (-1, as a new game and each
+            // redraw leave them) or of a few places of a map.
+            let screen = cx.places["main_screen"];
+            let none = edge == Some(0) || edge.is_none() && cx.rng.random() < 0.4;
+            let bounds: Vec<i64> = if none {
+                vec![M32; 4]
+            } else {
+                let (x0, y0) = (cx.rng.randrange_to(60), cx.rng.randrange_to(60));
+                vec![x0, x0 + cx.rng.randrange_to(20), y0, y0 + cx.rng.randrange_to(20)]
+            };
+            cx.st.write(screen + 0x4E5C, &dwords(&bounds));
+            return Ok(Val::Int(screen));
+        }
         "record-tag" => {
             // A section's tag for the scenario's record look-up, with the game's map's fields that
             // TILE and CONT read: a few tiles (each placed, as the map's tiles are) or none, and its
@@ -847,6 +904,11 @@ pub fn module() -> Module {
             KindDecl::new("landmass-order", 2),
             KindDecl::new("victory-new-id", 4),
             KindDecl::new("record-tag", 28),
+            KindDecl::new("place-vector", 2),
+            KindDecl::new("redraw-screen", 2),
+            KindDecl::new("place-vector-position", 2),
+            KindDecl::new("place-vector-value", 1),
+            KindDecl::new("dirty-screen", 2),
             KindDecl::new("map-shell", 2).guests(&[("thiscall1", None)]).wide(),
             KindDecl::new("map-shell-io", 2).guests(&[("thiscall1", None)]).wide(),
             KindDecl::new("landmass-array", 2),

@@ -353,7 +353,7 @@ void reset(Cpu& c) {
 	call_method(c, civ3_main_screen_select_unit, globals::main_screen, {0, 0});
 	the_main_screen(c).unknown_4dc0() = -1;
 	call_method(c, civ3_main_screen_reset_units, globals::main_screen);
-	for (uint32_t k = 0; k < 4; ++k) the_main_screen(c).unknown_4e5c()[k] = -1;
+	for (uint32_t k = 0; k < 4; ++k) the_main_screen(c).dirty_area()[k] = -1;
 	const Game g = the_game(c);
 	g.play_time() = 0;
 	g.ticks_at_save() = call_import(c, imports::GetTickCount);

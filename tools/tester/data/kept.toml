@@ -1667,6 +1667,7 @@ main_screen_confirm_population_unit = { frame = [], registers = [] }
 main_screen_confirm_revolution = { frame = [], registers = [] }
 main_screen_debug_key = { frame = [], registers = [] }
 main_screen_draw_city_hud = { frame = [], registers = [] }
+main_screen_extend_dirty = { frame = [], registers = [] }
 main_screen_hut_message = { frame = [], registers = [] }
 main_screen_init = { frame = [], registers = [] }
 main_screen_initialize = { frame = [], registers = [] }
@@ -1679,6 +1680,7 @@ main_screen_next_unit = { frame = [], registers = [] }
 main_screen_open_right_click_menu = { frame = [], registers = [] }
 main_screen_perform_action = { frame = [], registers = [] }
 main_screen_player = { frame = [], registers = [] }
+main_screen_redraw_tile = { frame = [], registers = [] }
 main_screen_retire = { frame = [], registers = [] }
 main_screen_right_click_tile = { frame = [], registers = [] }
 main_screen_save_scroll_speed = { frame = [], registers = [] }
@@ -2009,6 +2011,7 @@ picker_selected_text = { frame = [], registers = [] }
 picker_set_button_sprites = { frame = [], registers = [] }
 picker_set_field_sprites = { frame = [], registers = [] }
 picker_set_parent = { frame = [], registers = [] }
+place_vector_insert = { frame = [], registers = [] }
 plague_delete = { frame = [], registers = [] }
 plague_destruct = { frame = [], registers = [] }
 plague_read = { frame = [], registers = [] }
