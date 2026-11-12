@@ -36,7 +36,7 @@ CIV3_RECOMPILED(animator_start_battle);
 CIV3_RECOMPILED(animator_run);
 CIV3_RECOMPILED(animator_wait);
 CIV3_RECOMPILED(animator_play_unit);
-CIV3_RECOMPILED(find_nearest_city);
+CIV3_HAND_WRITTEN(find_nearest_city);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_RECOMPILED(message_log_add);
 CIV3_RECOMPILED(play_sound_effect);

@@ -33,7 +33,7 @@
 #include "civ3/ui/game_popup.h"
 
 CIV3_HAND_WRITTEN(player_spawn_unit);
-CIV3_RECOMPILED(map_sea_direction);
+CIV3_HAND_WRITTEN(map_sea_direction);
 CIV3_RECOMPILED(message_log_add_summary);
 CIV3_RECOMPILED(player_advance_research);
 CIV3_HAND_WRITTEN(culture_add_turn);

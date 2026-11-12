@@ -32,7 +32,7 @@ CIV3_RECOMPILED(count_bits);
 CIV3_RECOMPILED(window_shown);
 CIV3_RECOMPILED(cursor_refresh);
 CIV3_RECOMPILED(error_message);
-CIV3_RECOMPILED(map_largest_adjacent_sea);
+CIV3_HAND_WRITTEN(map_largest_adjacent_sea);
 CIV3_RECOMPILED(message_log_begin_progress);
 CIV3_RECOMPILED(message_log_progress);
 CIV3_HAND_WRITTEN(race_in_play);

@@ -43,7 +43,7 @@ CIV3_RECOMPILED(unit_set_worker_animation);
 CIV3_RECOMPILED(unit_clear_worker_animation);
 CIV3_HAND_WRITTEN(tile_mining_bonus);
 CIV3_HAND_WRITTEN(tile_road_bonus);
-CIV3_RECOMPILED(map_near_fresh_water);
+CIV3_HAND_WRITTEN(map_near_fresh_water);
 CIV3_RECOMPILED(trade_net_tile_connected);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(unit_set_state);

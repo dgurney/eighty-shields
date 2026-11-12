@@ -39,7 +39,7 @@ CIV3_RECOMPILED(text_param_string);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(player_civ_formal_name);
 CIV3_HAND_WRITTEN(player_civ_adjective);
-CIV3_RECOMPILED(find_nearest_city);
+CIV3_HAND_WRITTEN(find_nearest_city);
 CIV3_HAND_WRITTEN(city_count_citizens_of_race);
 CIV3_HAND_WRITTEN(culture_opinion);
 CIV3_HAND_WRITTEN(player_ai_propaganda_target);

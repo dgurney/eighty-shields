@@ -31,11 +31,11 @@
 
 CIV3_HAND_WRITTEN(clamp_int);
 CIV3_HAND_WRITTEN(player_find_enemy_near);
-CIV3_RECOMPILED(find_nearest_city);
-CIV3_RECOMPILED(map_sea_direction);
-CIV3_RECOMPILED(map_has_fresh_water);
-CIV3_RECOMPILED(map_river_within);
-CIV3_RECOMPILED(map_lake_within);
+CIV3_HAND_WRITTEN(find_nearest_city);
+CIV3_HAND_WRITTEN(map_sea_direction);
+CIV3_HAND_WRITTEN(map_has_fresh_water);
+CIV3_HAND_WRITTEN(map_river_within);
+CIV3_HAND_WRITTEN(map_lake_within);
 CIV3_RECOMPILED(resource_is_tradable);
 CIV3_RECOMPILED(resource_is_luxury);
 CIV3_RECOMPILED(unit_set_escortee);

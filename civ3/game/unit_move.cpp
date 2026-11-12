@@ -76,7 +76,7 @@ CIV3_RECOMPILED(map_remove_outpost);
 CIV3_RECOMPILED(colony_remove);
 CIV3_RECOMPILED(airfield_transfer);
 CIV3_RECOMPILED(airfield_remove);
-CIV3_RECOMPILED(find_nearest_city);
+CIV3_HAND_WRITTEN(find_nearest_city);
 CIV3_RECOMPILED(int_vector_size);
 CIV3_RECOMPILED(replay_add);
 CIV3_RECOMPILED(get_popup_form);

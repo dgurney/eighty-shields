@@ -38,7 +38,7 @@ CIV3_RECOMPILED(mp_start_revolution);
 CIV3_RECOMPILED(message_log_add_summary);
 CIV3_RECOMPILED(replay_add);
 CIV3_HAND_WRITTEN(unit_has_military_ability);
-CIV3_RECOMPILED(map_military_owner_at);
+CIV3_HAND_WRITTEN(map_military_owner_at);
 CIV3_RECOMPILED(city_do_upkeep);
 CIV3_HAND_WRITTEN(airbase_reset_airlift);
 CIV3_HAND_WRITTEN(is_multiplayer);

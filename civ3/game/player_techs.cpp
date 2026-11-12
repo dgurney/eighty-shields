@@ -66,7 +66,7 @@ CIV3_RECOMPILED(advisor_close);
 CIV3_RECOMPILED(play_sound_effect);
 CIV3_RECOMPILED(era_splash_show);
 CIV3_RECOMPILED(unit_refresh_art);
-CIV3_RECOMPILED(map_sea_direction);
+CIV3_HAND_WRITTEN(map_sea_direction);
 CIV3_HAND_WRITTEN(player_city_for_message);
 CIV3_HAND_WRITTEN(is_multiplayer);
 

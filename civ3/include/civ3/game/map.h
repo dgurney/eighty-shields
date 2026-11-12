@@ -421,12 +421,18 @@ struct Map : View<Map, MapLayout> {
 		tile_xy_slot = 0x030,
 		// (index) -> tiles[index], unchecked.
 		tile_unchecked_slot = 0x034,
+		// (x, y, count) -> bool in al: a lake among the first `count` tiles
+		// around (x, y) (map_lake_within).
+		lake_within_slot = 0x054,
 		// (tiles) -> bool in al: a tile made for each of the map's into the
 		// array (map_make_tiles, the base's map_base_make_tiles).
 		make_tiles_slot = 0x04c,
 		// (x, y) -> bool in al: fresh water at or near (x, y)
 		// (map_has_fresh_water).
 		has_fresh_water_slot = 0x060,
+		// (tile, player, colonies) -> what keeps a colony off the tile
+		// (map_colony_block).
+		colony_block_slot = 0x068,
 		// (x, y, x2, y2, limit) -> the number (neighbor_offset's) of the
 		// place (x2, y2) around (x, y), the shorter way round whether or not
 		// the map wraps (map_neighbor_index).

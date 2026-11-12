@@ -35,13 +35,13 @@
 
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(player_find_enemy_near);
-CIV3_RECOMPILED(find_nearest_city);
+CIV3_HAND_WRITTEN(find_nearest_city);
 CIV3_HAND_WRITTEN(map_neighbor_index);
-CIV3_RECOMPILED(map_near_fresh_water);
+CIV3_HAND_WRITTEN(map_near_fresh_water);
 CIV3_RECOMPILED(map_food_yield_at);
 CIV3_RECOMPILED(map_shield_yield_at);
 CIV3_RECOMPILED(map_commerce_yield_at);
-CIV3_RECOMPILED(map_colony_blocked);
+CIV3_HAND_WRITTEN(map_colony_blocked);
 CIV3_HAND_WRITTEN(tile_mining_bonus);
 CIV3_HAND_WRITTEN(tile_road_bonus);
 CIV3_HAND_WRITTEN(tile_resource_visible_to);

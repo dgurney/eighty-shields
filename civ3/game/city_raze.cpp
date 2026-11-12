@@ -38,7 +38,7 @@ CIV3_HAND_WRITTEN(city_tile_in_area);
 CIV3_HAND_WRITTEN(city_update_food_consumption);
 CIV3_HAND_WRITTEN(city_get_order);
 CIV3_RECOMPILED(deferred_delete);
-CIV3_RECOMPILED(find_nearest_city);
+CIV3_HAND_WRITTEN(find_nearest_city);
 CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_RECOMPILED(map_view_refresh);
 CIV3_RECOMPILED(mp_despawn);

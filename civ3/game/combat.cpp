@@ -20,7 +20,7 @@
 #include <array>
 
 CIV3_HAND_WRITTEN(unit_carried_count);
-CIV3_RECOMPILED(map_river_defence_bonus);
+CIV3_HAND_WRITTEN(map_river_defence_bonus);
 CIV3_HAND_WRITTEN(unit_fortification_bonus);
 CIV3_HAND_WRITTEN(unit_moves_left);
 CIV3_RECOMPILED(mp_despawn);

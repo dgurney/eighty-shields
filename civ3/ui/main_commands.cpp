@@ -28,7 +28,7 @@ CIV3_HAND_WRITTEN(unit_attack_tile);
 CIV3_HAND_WRITTEN(unit_rescue_captive);
 CIV3_HAND_WRITTEN(unit_sacrifice);
 CIV3_RECOMPILED(unit_build_colony);
-CIV3_RECOMPILED(map_colony_blocked);
+CIV3_HAND_WRITTEN(map_colony_blocked);
 CIV3_RECOMPILED(advisor_close);
 CIV3_RECOMPILED(main_screen_unit_on_screen);
 CIV3_RECOMPILED(main_screen_set_mode);

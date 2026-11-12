@@ -19,7 +19,7 @@
 
 #include <cstdint>
 
-CIV3_RECOMPILED(map_river_defence_bonus);
+CIV3_HAND_WRITTEN(map_river_defence_bonus);
 CIV3_HAND_WRITTEN(player_count_aggression);
 CIV3_RECOMPILED(unit_bombard_animation);
 CIV3_HAND_WRITTEN(unit_fortification_bonus);

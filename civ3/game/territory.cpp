@@ -23,7 +23,7 @@ CIV3_RECOMPILED(replay_add);
 CIV3_RECOMPILED(colony_remove);
 CIV3_RECOMPILED(player_capture_camp);
 CIV3_RECOMPILED(player_take_goody_hut);
-CIV3_RECOMPILED(find_nearest_city);
+CIV3_HAND_WRITTEN(find_nearest_city);
 CIV3_HAND_WRITTEN(unit_rebase);
 CIV3_HAND_WRITTEN(unit_despawn);
 CIV3_RECOMPILED(airfield_transfer);

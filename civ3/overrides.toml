@@ -308,6 +308,8 @@ radar_tower_vtable = { address = 0x00670360, size = 0x14 }
 continent_vtable = { address = 0x0067050c, size = 0x14 }
 continent_item_vtable = { address = 0x00670508, size = 4 }
 str_cont = { address = 0x0072fa50, size = 5 }
+# tan(22.5 degrees), the bound of an octant of map_direction's (0.41421).
+direction_octant = { address = 0x00665510, size = 8 }
 # The scenario's old_format, which the tiles' read passes to their upgrade:
 # a field of the scenario, named for the tester, which sets globals of a
 # size only. The byte is followed by the scenario's padding.
@@ -5236,7 +5238,9 @@ level = "native"
 # network game.
 [map_river_defence_bonus]
 address = 0x0056cd80
-recompiled = true
+args = ["map-x", "map-y", "map-x", "map-y"]
+globals = { map = "map-world", scenario_terrains = "rule-terrains", scenario_river_defence_bonus = "only-of:25" }
+level = "native"
 
 [unit_fortification_bonus]
 address = 0x0042b5b0
@@ -5343,7 +5347,9 @@ recompiled = true
 
 [find_nearest_city]
 address = 0x0056d040
-recompiled = true
+args = ["ecx=claim-map", "claim-x", "claim-y", "nearest-filter", "nearest-landmass", "nearest-filter", "nearest-filter", "claim-city"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,4,8,0xc" }
+level = "native"
 
 [mp_forget_unit]
 address = 0x0046be70
@@ -7188,7 +7194,9 @@ recompiled = true
 
 [map_direction]
 address = 0x004066e0
-recompiled = true
+args = ["span:-30,30", "span:-30,30"]
+globals = { map = "map-world" }
+level = "native"
 
 [mp_send_capture]
 address = 0x00471370
@@ -8343,11 +8351,16 @@ level = "native"
 
 [map_colony_blocked]
 address = 0x005d7080
-recompiled = true
+args = ["ecx=game-map", "map-x", "map-y", "resource-viewer"]
+globals = { map = "map-world", "tile_units+0x18" = "only-of:0xffffffff", scenario_goods = "biq-records:GOOD", scenario_good_count = "only-of:26", scenario_terrains = "rule-terrains", scenario_terrain_count = "only-of:14" }
+level = "native"
 
 [map_near_fresh_water]
 address = 0x005d8400
-recompiled = true
+args = ["ecx=game-map", "map-x", "map-y", "bool"]
+globals = { map = "map-world", "tile_units+0x18" = "only-of:0xffffffff", scenario_goods = "biq-records:GOOD", scenario_good_count = "only-of:26", scenario_terrains = "rule-terrains", scenario_terrain_count = "only-of:14" }
+returns = "al"
+level = "native"
 
 # What they call: a unit's capacity (one more for an army with the small
 # wonder), the units it carries and what those carry, the first unit on a
@@ -10615,7 +10628,10 @@ level = "native"
 
 [map_territory_near]
 address = 0x005d8890
-recompiled = true
+args = ["ecx=game-map", "map-x", "map-y", "span:0,3"]
+globals = { map = "map-world", "tile_units+0x18" = "only-of:0xffffffff", scenario_goods = "biq-records:GOOD", scenario_good_count = "only-of:26", scenario_terrains = "rule-terrains", scenario_terrain_count = "only-of:14" }
+returns = "al"
+level = "native"
 
 # A defender's boarding of a transport on its tile, and its carrier on
 # (x, y); its searches of an airbase and of a radar tower of its owner's
@@ -11337,7 +11353,10 @@ level = "native"
 
 [path_finder_tile_defended]
 address = 0x0052c850
-recompiled = true
+args = ["query-at-x", "query-at-y", "bool", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
 
 [unit_ai_holds_near_city]
 address = 0x0044b570
@@ -11715,7 +11734,9 @@ level = "native"
 
 [map_military_owner_at]
 address = 0x0056d480
-recompiled = true
+args = ["query-at-x", "query-at-y", "query-owner", "bool"]
+globals = { map = "map-world" }
+level = "native"
 
 [city_do_upkeep]
 address = 0x004be970
@@ -11753,7 +11774,10 @@ level = "native"
 # that a player's unit could reach [guess], into a pointer;
 [map_sea_direction]
 address = 0x005d8520
-recompiled = true
+args = ["ecx=game-map", "map-x", "map-y", "nearest-filter", "pointer-or-null:4", "pointer-or-null:4"]
+globals = { map = "map-world", "tile_units+0x18" = "only-of:0xffffffff", scenario_goods = "biq-records:GOOD", scenario_good_count = "only-of:26", scenario_terrains = "rule-terrains", scenario_terrain_count = "only-of:14" }
+returns = "al"
+level = "native"
 
 # a new barbarian camp on a random tile (#196, civ3/game/world_turn.cpp);
 [player_place_barbarian_camp]
@@ -12739,19 +12763,29 @@ level = "native"
 
 [map_largest_adjacent_sea]
 address = 0x005eedb0
-recompiled = true
+args = ["ecx=game-map", "map-x", "map-y"]
+globals = { map = "map-world", "tile_units+0x18" = "only-of:0xffffffff", scenario_goods = "biq-records:GOOD", scenario_good_count = "only-of:26", scenario_terrains = "rule-terrains", scenario_terrain_count = "only-of:14" }
+level = "native"
 
 [map_has_fresh_water]
 address = 0x005f39e0
-recompiled = true
+args = ["ecx=game-map", "map-x", "map-y"]
+globals = { map = "map-world", "tile_units+0x18" = "only-of:0xffffffff", scenario_goods = "biq-records:GOOD", scenario_good_count = "only-of:26", scenario_terrains = "rule-terrains", scenario_terrain_count = "only-of:14" }
+level = "native"
 
 [map_river_within]
 address = 0x005f37f0
-recompiled = true
+args = ["ecx=game-map", "map-x", "map-y", "one-of:9,21,25"]
+globals = { map = "map-world", "tile_units+0x18" = "only-of:0xffffffff", scenario_goods = "biq-records:GOOD", scenario_good_count = "only-of:26", scenario_terrains = "rule-terrains", scenario_terrain_count = "only-of:14" }
+returns = "al"
+level = "native"
 
 [map_lake_within]
 address = 0x005f38c0
-recompiled = true
+args = ["ecx=game-map", "map-x", "map-y", "one-of:9,21,25"]
+globals = { map = "map-world", "tile_units+0x18" = "only-of:0xffffffff", scenario_goods = "biq-records:GOOD", scenario_good_count = "only-of:26", scenario_terrains = "rule-terrains", scenario_terrain_count = "only-of:14" }
+returns = "al"
+level = "native"
 
 [tile_resource_visible_to]
 address = 0x005da1a0
@@ -31872,4 +31906,33 @@ recompiled = true
 # offset among the first n around a tile.
 [neighbor_index_of_offset]
 address = 0x005e6d20
+recompiled = true
+
+# The map's queries of the tiles around a place (civ3/game/map_queries.cpp):
+# the slots of water within a ring (0x5c) and of a colony's site (0x68, and
+# 0x6c of the tile at a place), on the game's map with a vtable of its own
+# (tools/tester/crates/gen-maps/src/map_slots.rs, game-map).
+[map_water_within]
+address = 0x005f3720
+args = ["ecx=game-map", "map-x", "map-y", "one-of:9,21,25"]
+globals = { map = "map-world", "tile_units+0x18" = "only-of:0xffffffff", scenario_goods = "biq-records:GOOD", scenario_good_count = "only-of:26", scenario_terrains = "rule-terrains", scenario_terrain_count = "only-of:14" }
+returns = "al"
+level = "native"
+
+[map_colony_block]
+address = 0x005f3090
+args = ["ecx=game-map", "game-tile", "span:0,3", "bool"]
+globals = { map = "map-world", "tile_units+0x18" = "only-of:0xffffffff", scenario_goods = "biq-records:GOOD", scenario_good_count = "only-of:26", scenario_terrains = "rule-terrains", scenario_terrain_count = "only-of:14" }
+level = "native"
+
+[map_colony_block_at]
+address = 0x005f3060
+args = ["ecx=game-map", "map-x", "map-y", "span:0,3", "one-of:0,1"]
+globals = { map = "map-world", "tile_units+0x18" = "only-of:0xffffffff", scenario_goods = "biq-records:GOOD", scenario_good_count = "only-of:26", scenario_terrains = "rule-terrains", scenario_terrain_count = "only-of:14" }
+level = "native"
+
+# What they call that is recompiled (#341): the direction of an offset, by
+# its octant.
+[direction_of_offset]
+address = 0x005e6da0
 recompiled = true

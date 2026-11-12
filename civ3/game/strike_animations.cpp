@@ -21,7 +21,7 @@ CIV3_RECOMPILED(animator_forget_unit);
 CIV3_RECOMPILED(sight_see_by_units);
 CIV3_RECOMPILED(unit_update_strike_sight);
 CIV3_RECOMPILED(unit_animate_move);
-CIV3_RECOMPILED(map_direction);
+CIV3_HAND_WRITTEN(map_direction);
 CIV3_RECOMPILED(int_vector_insert);
 CIV3_RECOMPILED(animation_construct);
 CIV3_RECOMPILED(animation_destruct);

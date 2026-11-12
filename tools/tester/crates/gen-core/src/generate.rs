@@ -888,9 +888,12 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path, named_places: &HashMa
         let c = tables.callbacks.get(&(*n).to_owned()).unwrap_or_else(|| panic!("no callback {n}"));
         callbacks.push((*n, g.guest(&format!("C_{n}"), c)));
     }
-    let audio_roots: Vec<i64> = slot_methods.iter().find(|s| s.0 == "audio").unwrap().2.clone();
+    // The slots whose copies are of functions the other tests stub (the audio's; the map's
+    // queries', map_slots.rs), which take their copies, not their stubs.
+    let stubbed_slot_roots: Vec<i64> =
+        slot_methods.iter().filter(|s| matches!(s.0, "audio" | "map_slots")).flat_map(|s| s.2.iter().copied()).collect();
     let mut close_roots = vec![va];
-    close_roots.extend(audio_roots.iter().copied());
+    close_roots.extend(stubbed_slot_roots.iter().copied());
     let mut deps = g.closure_copies(&p.closure, &close_roots);
     deps.extend(p.stub_of.iter().map(|(_, s)| s.clone()));
     deps.extend(callbacks.iter().map(|(_, s)| s.clone()));
@@ -992,8 +995,8 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path, named_places: &HashMa
     }
     for (slot, names, vas) in &slot_methods {
         for (n, f) in names.iter().zip(vas) {
-            // The audio policy's are roots of their own.
-            let c = if *slot == "audio" { g.root_copy(*f) } else { g.copies[f].clone() };
+            // The audio policy's and the map's queries' are roots of their own.
+            let c = if matches!(*slot, "audio" | "map_slots") { g.root_copy(*f) } else { g.copies[f].clone() };
             guests.insert(format!("copy:{n}"), c);
         }
     }

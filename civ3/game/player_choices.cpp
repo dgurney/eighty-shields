@@ -20,7 +20,7 @@
 #include <cstdint>
 
 CIV3_RECOMPILED(trade_net_recompute_resources);
-CIV3_RECOMPILED(find_nearest_city);
+CIV3_HAND_WRITTEN(find_nearest_city);
 CIV3_RECOMPILED(count_units_at);
 CIV3_RECOMPILED(city_count_citizens_of_race);
 CIV3_RECOMPILED(city_count_improvements_with_flag);

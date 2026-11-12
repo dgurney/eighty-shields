@@ -45,6 +45,18 @@
 //!   new[]'s arrays of a scenario's GOOD count of sprites, each with its vtable, or none (before
 //!   the load, or where the scenario has no goods).
 //!
+//! - game-map: the game's map, map-world's (which the test's globals make first), given the
+//!   vtable of its own that the map's queries call (civ3/game/map_queries.cpp): copies of its
+//!   tile lookups (0x30, 0x34), of its lake, fresh water and colony site checks (0x54, 0x60,
+//!   0x68, 0x6c) and of the scenario's record lookup (0x8c), and the landmasses' lookups
+//!   (0x84, 0x88), with a few landmasses of land and water around the sizes the queries
+//!   compare (a lake's 20), of which the tiles' are; its tiles (the pool) have a resource
+//!   now and then and now and then another player's territory;
+//! - game-tile: a tile of the game-map's pool;
+//! - nearest-landmass: a landmass for the search of the nearest city (-1 mostly), with the
+//!   map's unknown_150, from which the landmasses are seas there (-1, none, now and then);
+//! - nearest-filter: a player for its filters, -1 mostly, else one of the first four.
+//!
 //! The kinds but slot-map, landmass-list, slot-landmass and map-object-item need a slot-map
 //! first among the arguments (ecx).
 
@@ -67,7 +79,16 @@ const MAP_COPIED: [(i64, &str); 3] = [(0x30, "map_tile_xy"), (0x34, "map_tile_un
 const TILE_GUESTS: [(i64, &str); 2] = [(0x10, "thiscall1"), (0x12C, "thiscall1")];
 const TILE_COPIED: [(i64, &str); 1] = [(0x9C, "tile_get_resource")];
 // MAP_COPIED's names, then TILE_COPIED's.
-const COPIED: [&str; 4] = ["map_tile_xy", "map_tile_unchecked", "map_scenario_record", "tile_get_resource"];
+const COPIED: [&str; 8] = [
+    "map_tile_xy",
+    "map_tile_unchecked",
+    "map_scenario_record",
+    "tile_get_resource",
+    "map_lake_within",
+    "map_has_fresh_water",
+    "map_colony_block",
+    "map_colony_block_at",
+];
 // The guests' names, sorted.
 const SLOT_MAP_GUESTS: &[(&str, Option<i64>)] = &[("map_continent_count", None), ("thiscall0", None), ("thiscall1", None)];
 
@@ -94,6 +115,23 @@ const SPRITE_SIZE: usize = 0x2C;
 // those called on a map before its tiles' allocation, or of its resources' counts.
 const ALLOCATIONS_FAIL: [&str; 4] = ["map_allocate_tiles", "map_make_tiles", "map_base_make_tiles", "map_make_continents"];
 const BEFORE_TILES: [&str; 4] = ["map_allocate_tiles", "map_allocate_tiles_for_size", "map_free_tiles", "map_alloc_resource_counts"];
+// The game-map's vtable: its copies (overrides.toml's names) and its guests.
+const GAME_MAP_COPIED: [(i64, &str); 7] = [
+    (0x30, "map_tile_xy"),
+    (0x34, "map_tile_unchecked"),
+    (0x54, "map_lake_within"),
+    (0x60, "map_has_fresh_water"),
+    (0x68, "map_colony_block"),
+    (0x6C, "map_colony_block_at"),
+    (0x8C, "map_scenario_record"),
+];
+const GAME_MAP_GUESTS: [(i64, &str); 2] = [(0x84, "map_continent"), (0x88, "map_continent_count")];
+const GAME_MAP_KIND_GUESTS: &[(&str, Option<i64>)] = &[("map_continent", None), ("map_continent_count", None)];
+// The map's landmasses' array (MapLayout::continents) and count (unknown_230), unknown_150,
+// and the tiles' territory.
+const MAP_UNKNOWN_150: i64 = 0x150;
+const TERRITORY: Field = TILE.f("territory");
+
 // The trade network as far as its deleting destructor reads it (TradeNetLayout): its arrays.
 const TRADE_NET_HEAD: usize = 0x38;
 const TRADE_NET_ARRAYS: [usize; 5] = [0x1C, 0x20, 0x24, 0x2C, 0x30];
@@ -119,6 +157,11 @@ struct SlotMap {
     count: i64,
     goods: i64,
     landmasses: i64,
+}
+
+/// The game-map's tiles, for game-tile.
+struct GameMap {
+    pool: Vec<i64>,
 }
 
 /// A landmass's fields as the map's code reads them: land or water, and a count of tiles.
@@ -306,6 +349,73 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
                 None => cx.rng.randrange(0, 41),
             }));
         }
+        "game-map" => {
+            let wm = cx.ctx.world_map.clone().unwrap_or_else(|| panic!("a game-map needs the map-world global before it"));
+            let map = cx.places["map"];
+            let own = vtable(cx.rng, cx.lay, cx.st, cx.guests, MAP_SLOTS, &GAME_MAP_COPIED, &GAME_MAP_GUESTS)?;
+            cx.st.write32(map, own);
+            // The tiles' landmasses are 0 or 1 (world::world_tile), and a few more.
+            let n = match edge {
+                Some(e) => [2, 4][e],
+                None => cx.rng.randrange(2, 5),
+            };
+            let mut records = Sparse::new(CONTINENT_SIZE * n as usize);
+            for k in 0..n as usize {
+                records.put_u32(CONTINENT_SIZE * k + CONTINENT_IS_LAND, cx.rng.randrange_to(2));
+                records.put_u32(CONTINENT_SIZE * k + CONTINENT_TILES, cx.rng.choice(&[1, 5, 19, 20, 21, 37, 200]));
+            }
+            let continents = place(cx.rng, cx.lay, cx.st, &records)?;
+            cx.st.write32(map + MAP_CONTINENTS as i64, continents);
+            cx.st.write_le(map + MAP_COUNT as i64, n, 2);
+            for t in &wm.pool {
+                if cx.rng.random() < 0.3 {
+                    let resource = cx.rng.randrange_to(26);
+                    cx.st.write32(t + RESOURCE.off, resource);
+                }
+                if cx.rng.random() < 0.2 {
+                    let player = cx.rng.randrange(1, 4);
+                    cx.st.write_le(t + TERRITORY.off, player, 1);
+                }
+            }
+            cx.ctx.set(GameMap { pool: wm.pool.clone() });
+            return Ok(Val::Int(map));
+        }
+        "game-tile" => {
+            let m = cx.ctx.get::<GameMap>().unwrap_or_else(|| panic!("a game-tile needs a game-map before it"));
+            return Ok(Val::Int(match edge {
+                Some(e) => m.pool[e % m.pool.len()],
+                None => cx.rng.choice(&m.pool),
+            }));
+        }
+        "nearest-landmass" => {
+            let seas_from = match edge {
+                Some(e) => [M32, 1, 2][e],
+                None => cx.rng.choice(&[M32, M32, 1, 2]),
+            };
+            cx.st.write32(cx.places["map"] + MAP_UNKNOWN_150, seas_from);
+            return Ok(Val::Int(match edge {
+                Some(e) => [M32, 0, 2][e],
+                None => {
+                    if cx.rng.random() < 0.6 {
+                        M32
+                    } else {
+                        cx.rng.randrange_to(4)
+                    }
+                }
+            }));
+        }
+        "nearest-filter" => {
+            return Ok(Val::Int(match edge {
+                Some(e) => [M32, 0, 1][e],
+                None => {
+                    if cx.rng.random() < 0.6 {
+                        M32
+                    } else {
+                        cx.rng.randrange_to(4)
+                    }
+                }
+            }))
+        }
         "map-object-item" => return Ok(Val::Int(cx.lay.place(cx.rng, CONTINENT_SIZE as i64, 0)? + LANDMASS_ITEM)),
         "renderer-sprites" => {
             let renderer = cx.places["map_grid_object"];
@@ -405,13 +515,17 @@ pub fn module() -> Module {
             KindDecl::new("trade-net-arrays", 2),
             KindDecl::new("landmass-count", 3),
             KindDecl::new("resource-viewer", 3),
+            KindDecl::new("game-map", 2).guests(GAME_MAP_KIND_GUESTS),
+            KindDecl::new("game-tile", 2),
+            KindDecl::new("nearest-landmass", 3),
+            KindDecl::new("nearest-filter", 3),
             KindDecl::new("slot-landmass", 4),
             KindDecl::new("map-object-item", 1),
             KindDecl::new("renderer-sprites", 2).guests(&[("thiscall1", None)]),
         ],
-        looping: Some(Loop::First(&["slot-map", "landmass-list"])),
+        looping: Some(Loop::First(&["slot-map", "landmass-list", "game-map"])),
         value: Some(value),
-        copies: vec![CopyRule { slot: "map_slots", names: &COPIED, bases: &["slot-map", "landmass-list"] }],
+        copies: vec![CopyRule { slot: "map_slots", names: &COPIED, bases: &["slot-map", "landmass-list", "game-map"] }],
         ..Module::default()
     }
 }

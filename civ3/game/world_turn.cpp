@@ -47,7 +47,7 @@ CIV3_RECOMPILED(lava_size);
 CIV3_RECOMPILED(lava_out_of_range);
 CIV3_HAND_WRITTEN(lava_at);
 CIV3_RECOMPILED(terrain_name);
-CIV3_RECOMPILED(find_nearest_city);
+CIV3_HAND_WRITTEN(find_nearest_city);
 CIV3_HAND_WRITTEN(player_spawn_unit);
 
 namespace {

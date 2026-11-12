@@ -30,7 +30,7 @@
 
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_RECOMPILED(count_bits);
-CIV3_RECOMPILED(find_nearest_city);
+CIV3_HAND_WRITTEN(find_nearest_city);
 CIV3_RECOMPILED(flavors_affinity);
 
 namespace {

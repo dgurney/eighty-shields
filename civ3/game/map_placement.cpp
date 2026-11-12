@@ -20,7 +20,7 @@
 
 #include <algorithm>
 
-CIV3_RECOMPILED(map_largest_adjacent_sea);
+CIV3_HAND_WRITTEN(map_largest_adjacent_sea);
 CIV3_RECOMPILED(sort_by_values);
 CIV3_RECOMPILED(resource_is_tradable);
 CIV3_RECOMPILED(resource_is_luxury);
