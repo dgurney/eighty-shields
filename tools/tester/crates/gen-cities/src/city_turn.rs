@@ -159,6 +159,8 @@ pub const CITY_ORDER_TYPE: i64 = 0x50;
 pub const CITY_RALLY_X: i64 = 0x1D8;
 pub const CITY_RALLY_Y: i64 = 0x1DC;
 pub const CITY_EXTRA_SHIELDS: i64 = 0x3B8;
+// The functions that read a city's production queue.
+const QUEUE_READERS: [&str; 3] = ["city_queue_set", "city_next_in_queue", "city_queue_add"];
 // Its timers toward its buildings' units: a vector's first, last and end.
 pub const CITY_TIMERS: i64 = 0x37C;
 // A player's units in production by AI strategy (player.h's unknown_148).
@@ -600,21 +602,23 @@ pub fn city_turn(cx: &mut Cx, a: i64, capital_edge: bool, most: i64, n: i64, typ
     ] {
         cx.st.write32(a + off, v);
     }
-    // Its production queue, empty in most games: orders of the world's up to the count, and past it the
-    // orders that it held before, or none.
-    let queued = cx.rng.choice(&[0, 0, 0, 1, 2, 5, 8, 9]);
-    let mut queue = Vec::with_capacity(9 * 8);
-    for i in 0..9 {
-        let kind = if i >= queued && cx.rng.random() < 0.5 { 0 } else if n == 0 { 2 } else { cx.rng.randrange(1, 3) };
-        let id = match kind {
-            0 => 0,
-            1 => cx.rng.randrange_to(n),
-            _ => cx.rng.randrange_to(types.max(1)),
-        };
-        queue.extend_from_slice(&le_words([id, kind]));
+    // Its production queue, for the functions that work on it (the others' draws stay as they were): empty in
+    // most games, orders of the world's up to the count, and past it the orders that it held before, or none.
+    if QUEUE_READERS.contains(&cx.ctx.function.as_str()) {
+        let queued = cx.rng.choice(&[0, 0, 0, 1, 2, 5, 8, 9]);
+        let mut queue = Vec::with_capacity(9 * 8);
+        for i in 0..9 {
+            let kind = if i >= queued && cx.rng.random() < 0.5 { 0 } else if n == 0 { 2 } else { cx.rng.randrange(1, 3) };
+            let id = match kind {
+                0 => 0,
+                1 => cx.rng.randrange_to(n),
+                _ => cx.rng.randrange_to(types.max(1)),
+            };
+            queue.extend_from_slice(&le_words([id, kind]));
+        }
+        cx.st.write32(a + CITY_QUEUE_COUNT, queued);
+        cx.st.write(a + CITY_QUEUE, &queue);
     }
-    cx.st.write32(a + CITY_QUEUE_COUNT, queued);
-    cx.st.write(a + CITY_QUEUE, &queue);
     if propaganda != 0 {
         ranges::reached(cx.st, Where::Address(a + CITY_PROPAGANDA_UNHAPPY), "a propaganda mission's unhappy faces (civ3/game/espionage_outcomes.cpp)", 4);
     }
