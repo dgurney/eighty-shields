@@ -83,6 +83,35 @@ why = "the new game's popup of the default rules sets 1 or 2 (game_start, 0x0054
 values = [0, 1, 2]
 why = "the load sequence copies the rules_kind it loaded, 0, 1 or 2 (scenario_load_sequence, 0x0059ab50, civ3/game/biq/scenario_file.cpp)"
 
+# The governor's kinds of builds of the game's records: the bits that the
+# game's reset ORs in (civ3/game/build_kinds.cpp, 0x00443300, 0x00443600 and
+# 0x00443730), fifteen of them.
+
+["game.building_kinds[]|"]
+lo = 0
+hi = 0x7fff
+why = "the OR of the kinds' fifteen bits (game_building_kinds, 0x00443300) that game_reset_building_arrays (0x00539040) stores"
+
+["game.building_kinds_often[]|"]
+lo = 0
+hi = 0x7fff
+why = "the OR of the kinds' fifteen bits (game_building_kinds, 0x00443300) that game_reset_building_arrays (0x00539040) stores"
+
+["game.unit_type_kinds[]|"]
+lo = 0
+hi = 0x7fff
+why = "the OR of the kinds' fifteen bits (game_unit_type_kinds, 0x00443600) that game_reset_building_arrays (0x00539040) stores"
+
+["game.unit_type_kinds_often[]|"]
+lo = 0
+hi = 0x7fff
+why = "the OR of the kinds' fifteen bits (game_unit_type_kinds, 0x00443600) that game_reset_building_arrays (0x00539040) stores"
+
+["game.tech_kinds[]|"]
+lo = 0
+hi = 0x7fff
+why = "the OR of the kinds' fifteen bits (game_tech_kinds, 0x00443730) that game_reset_building_arrays (0x00539040) stores"
+
 ["scenario|map.civ_count"]
 lo = 1
 hi = 31
@@ -1659,6 +1688,24 @@ why = "the screen shake's flag of its y, which each shake (0x004f0660) toggles b
 ["g:engine_cursor_sprite_guard"]
 values = [0, 1]
 why = "bit 0, which only the cursor sprite's exit callback sets (0x006342a8): clear at the exit's first walk of the callbacks, set at a second one: exit (0x0064a10e) walks the whole atexit table from its end on each call (0x0064a173 to 0x0064a192), and the game's static windows' and popups' destructors, which run after the engine's, reach exit(3) on a failed arena allocation (window_reset, tooltip_hide, window_present_rectangle, sprite_draw, pcx_read, palette_list_template_add, 0x0040182d), which walks it again"
+
+["game_setup_is_playable:s0"]
+lo = 0
+hi = 32
+why = "a RACE record's index, of at most 32 (the RACE reader's cap): 0x00581cc9 passes 1 to the count, the other callers (0x00484b93, 0x0048e0d0, 0x0054e4c4, 0x0054e5fa, 0x0054e755, 0x0058236a, 0x00582412, 0x00582ee0, 0x00585796, 0x0058589f) less"
+
+["game_preferences_for:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "a PRTO record's unit_class, which the reader takes from the file unchecked (unit_type_read, 0x005e54b0), as every caller passes it (0x0047a00b to 0x005c49ac, strike_animations.cpp, combat_credit.cpp)"
+
+["g:scenario_statics_destroyed"]
+values = [-128, -64, -32, -16, -8, -4, -2, -1]
+why = "the scenario screen's statics' destructors' guard bits, one each (0x0059c720 to 0x0059c920), set as each runs: atexit runs them last registered first, so each finds the bits of those registered after it set and its own clear at the exit's first walk, and its own set too at a second one (exit, 0x0064a10e, walks the whole table on each call, and a later destructor reaches exit(3) on a failed arena allocation; g:engine_cursor_sprite_guard's evidence)"
+
+["g:scenario_rules_choice"]
+values = [0x10101, 0x10202, 0x10201, 0x10102, 0x101, 0x10100, 0x10001]
+why = "the scenario's rules_kind, default_rules_kind and loaded bytes (scenario.h), each of rules_kind's values 0, 1 and 2 (scenario|rules_kind's evidence), loaded the load sequence's 0 or 1 (scenario_load_sequence, 0x0059ab50), and the fourth byte rules_file's first, empty for these default rules"
 
 ["g:palette_list_destroyed"]
 values = [0, 1]

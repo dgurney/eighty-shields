@@ -4,6 +4,11 @@ use super::Unreachable;
 
 pub static EXCEPTIONS: &[Unreachable] = &[
     Unreachable {
+        name: "game_has_setup_kind",
+        blocks: &[0x0053929B, 0x005392A4],
+        reason: "the kind of bit 0, a map of more than eight civilizations: every call pushes 2 (0x00424a0f, 0x0049352c, 0x0049383d, 0x00493a37, 0x00493ae1, 0x004f1691, 0x0054e3d1, 0x00582f31, 0x00593453, 0x0059f03e, 0x005ba77c)",
+    },
+    Unreachable {
         name: "path_finder_find_tile",
         blocks: &[0x0052BE53, 0x0052BE5C, 0x0052BE78, 0x0052BE80, 0x0052BFEF, 0x0052C056],
         reason: "a tile search of a range other than 0, and one not of the overlays as the player knows them: its only caller is path_finder_find (0x0052c78a) for kinds with bit 4, which only the bombard's check passes (unit_check_bombard_target, civ3/game/unit_strikes.cpp: kinds 0x2007 or 0x2207, range 0, known-only 1; the other callers' kinds, the retreat's 0x101, the airdrop's 1, the airlift's 0x1002, the precision strike's 2 and the rebase's 0x403, lack it), so its one place is neighbor_offset's 0, the target itself, which never wraps (0x0052be53 to 0x0052be80), the range's count of places is never 0 (0x0052c056), and the features' second chance (0x0052bfef to 0x0052c045) never runs",

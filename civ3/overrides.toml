@@ -5348,9 +5348,14 @@ level = "native"
 address = 0x00474140
 recompiled = true
 
+# The class of every call is a PRTO record's unit_class (+0x9c), which the
+# reader takes from the file unchecked (unit_type_read, 0x005e54b0): the
+# originals at 0x0047a00b, 0x004a1d7a, 0x004a1e50, 0x004a1f4c, 0x004a1f7b,
+# 0x005b54c8 and those of the units' code from 0x005b724a to 0x005c49ac, and
+# the hand-written strike_animations.cpp and combat_credit.cpp.
 [game_preferences_for]
 address = 0x005392d0
-args = ["ecx=preferences-game", "only-of:0,1,2,3"]
+args = ["ecx=preferences-game", "one-of:0,1,2,3,-1,0x7fffffff"]
 globals = { multiplayer_state = "enum:7" }
 keeps.registers = ["ecx[16:31]"]
 level = "native"
@@ -9780,9 +9785,15 @@ returns = "none"
 level = "native"
 
 # whether a wonder is built (the game's 0x4fc byte).
+# Every caller asks it of a great wonder alone, a BLDG record whose
+# characteristics have bit 4: the originals at 0x0042ad79, 0x00448eb7,
+# 0x004490f4, 0x004b92d2, 0x004f2000, 0x00545084, 0x0056a62e, 0x0056a926
+# and 0x005d28c3 test it before the call, and so do the hand-written
+# player_ai.cpp, city_production.cpp, victory.cpp, advisors.cpp,
+# map_scenario.cpp and player_builds.cpp.
 [game_wonder_built]
 address = 0x00538fe0
-args = ["ecx=game", "only-of:0,1,2,3,7,8,14,15"]
+args = ["ecx=wonder-game", "wonder-building"]
 returns = "al"
 level = "native"
 
@@ -18780,14 +18791,21 @@ recompiled = true
 
 [game_has_setup_kind]
 address = 0x00539290
-args = ["ecx=game", "only-of:1,2,3"]
-globals = { map_civ_count = "span:1,31", scenario_rules_choice = "one-of:0x10101,0x10202,0x10201,0x10102,0x101,0x10100,0x10001" }
+args = ["ecx=game", "only-of:2"]
+globals = { scenario_rules_choice = "one-of:0x10101,0x10202,0x10201,0x10102,0x101,0x10100,0x10001" }
 returns = "al"
 level = "native"
 
+# The civilization of every call is a RACE record's index, at most 32 records:
+# 0x00484b93's bit of the players' races, 0x0048e0d0's, 0x0054e4c4's,
+# 0x0054e5fa's and 0x0054e755's draws of 1 to the count less one,
+# 0x00581cc9's choice of 1 to the count, 0x0058236a's, 0x00582412's,
+# 0x00585796's and 0x0058589f's choices other than the count, 0x00582ee0's
+# of 0 to the count less one, and game_start.cpp's and new_game.cpp's
+# civilizations of the setup.
 [game_setup_is_playable]
 address = 0x005e2380
-args = ["ecx=query-game-setup", "span:-1,40"]
+args = ["ecx=query-game-setup", "span:0,32"]
 level = "native"
 
 [map_prepare_generation]
@@ -30613,10 +30631,13 @@ globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null
 returns = "none"
 level = "readable"
 
+# The exit's destroyers of objects that jgl drew, which find it released:
+# WinMain releases jgl (engine_release_jgl, which clears the global) before
+# it returns to the C runtime's exit.
 [cursor_sprites_destroy]
 address = 0x00537e20
 args = []
-globals = { cursor_sprites = "image", sprite_vtable = "image", jgl = "drawing-jgl" }
+globals = { cursor_sprites = "image", sprite_vtable = "image", jgl = "only-of:0" }
 returns = "none"
 level = "readable"
 
@@ -30777,7 +30798,7 @@ level = "readable"
 [opengl_renderer_destroy]
 address = 0x00537de0
 args = []
-globals = { opengl_renderer = "image", jgl = "drawing-jgl" }
+globals = { opengl_renderer = "image", jgl = "only-of:0" }
 returns = "none"
 level = "readable"
 
@@ -30827,7 +30848,7 @@ level = "readable"
 [static_palette_destroy]
 address = 0x0056bf50
 args = []
-globals = { static_palette = "image", jgl = "drawing-jgl" }
+globals = { static_palette = "image", jgl = "only-of:0" }
 returns = "none"
 level = "readable"
 

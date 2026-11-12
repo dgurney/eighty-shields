@@ -26,6 +26,10 @@
 //! - good-record: a GOOD record, the install's, as the scenario's array holds one;
 //! - preferences-game: the game object (its global) with its preferences, the bits of the new
 //!   game's setup that a game has, those that the network game's air battles mask among them;
+//! - wonder-game: the game object (its global) with its wonders' flags, one byte per BLDG record
+//!   as the game allocates them (game_allocate_wonder_arrays), none or one each, of the scenario's
+//!   buildings, conquests.biq's records; wonder-building, a great wonder of them (its
+//!   characteristics' bit 4), which is all that game_wonder_built's callers ask of it;
 //! - scenario-eras: the scenario (its global), with its four ERAS records (always four: the
 //!   section's reader, civ3/game/biq/era.cpp), the install's, whose researchers' names one of
 //!   them gives (scenario_researcher_name).
@@ -257,6 +261,14 @@ fn tech_world(cx: &mut Cx, techs: i64) -> R<()> {
 }
 
 const ERA_SIZE: i64 = 0x10C;
+// A BLDG record's characteristics and their great wonder's bit, and the game's array of the
+// wonders' flags (biq/building.h, game.h).
+const BUILDING_CHARACTERISTICS: usize = 0xF0;
+const GREAT_WONDER: u32 = 0x4;
+const GAME_WONDERS_BUILT: i64 = 0x4FC;
+
+/// The great wonders of wonder-game's buildings.
+struct Wonders(Vec<i64>);
 const ERA_RESEARCHER_COUNT: i64 = 0x104;
 // The game's and the players' fields (game.h, player.h).
 const GAME_PREFERENCES: i64 = 0x20;
@@ -274,6 +286,33 @@ const TRADE_NET_SIZE: usize = 0x34;
 const TRADE_NET_ARRAYS: [usize; 5] = [0x1C, 0x20, 0x24, 0x2C, 0x30];
 
 fn value(cx: &mut Cx, k: &Kind, _edge: Option<usize>) -> R<Val> {
+    if k.base == "wonder-game" {
+        let files = real_biq::first_file_records("BLDG");
+        let n = files.len() as i64;
+        let mut data = Sparse::new((BUILDING_SIZE * n.max(1)) as usize);
+        let mut wonders = Vec::new();
+        for (i, body) in files.iter().enumerate() {
+            let m = real_biq::memory("BLDG", body);
+            data.put(BUILDING_SIZE as usize * i + BUILDING_CHARACTERISTICS, &m[BUILDING_CHARACTERISTICS..BUILDING_CHARACTERISTICS + 4]);
+            if u32::from_le_bytes(m[BUILDING_CHARACTERISTICS..BUILDING_CHARACTERISTICS + 4].try_into().unwrap()) & GREAT_WONDER != 0 {
+                wonders.push(i as i64);
+            }
+        }
+        let a = place_sparse(cx, &data)?;
+        cx.st.write32(cx.places["scenario_buildings"], a);
+        cx.st.write32(cx.places["scenario_building_count"], n);
+        let flags: Vec<u8> = (0..n.max(1)).map(|_| cx.rng.choice(&[0u8, 0, 1])).collect();
+        let at = cx.lay.place(cx.rng, flags.len() as i64, 0)?;
+        cx.st.write(at, &flags);
+        let game = cx.places["game"];
+        cx.st.write32(game + GAME_WONDERS_BUILT, at);
+        cx.ctx.set(Wonders(wonders));
+        return Ok(Val::Int(game));
+    }
+    if k.base == "wonder-building" {
+        let w = cx.ctx.get::<Wonders>().expect("wonder-game before it").0.clone();
+        return Ok(Val::Int(cx.rng.choice(&w)));
+    }
     if k.base == "good-record" {
         let recs = records(cx.rng, "GOOD", 1, GOOD_SIZE);
         let mut data = Sparse::new(GOOD_SIZE as usize);
@@ -373,6 +412,8 @@ pub fn module() -> Module {
             KindDecl::new("trade-net-global", 1),
             KindDecl::new("diplomacy-game", 2),
             KindDecl::new("good-record", 1),
+            KindDecl::new("wonder-game", 1),
+            KindDecl::new("wonder-building", 1),
             KindDecl::new("preferences-game", 1),
         ],
         looping: Some(Loop::First(&[])),
