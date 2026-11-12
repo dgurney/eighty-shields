@@ -16,8 +16,8 @@
 #include "civ3/override.h"
 
 CIV3_HAND_WRITTEN(dataio_destruct);
-CIV3_RECOMPILED(continent_construct);
-CIV3_RECOMPILED(continent_reset);
+CIV3_HAND_WRITTEN(continent_construct);
+CIV3_HAND_WRITTEN(continent_reset);
 
 namespace {
 

@@ -132,6 +132,8 @@ namespace city {
 // The buildings where the count is not 0 and the city has them, count * 4
 // bytes (wrapping).
 int32_t write(rc::Cpu& c, City r, gaddr<CrtFile> file);
+// Whether the city's buildings hold the BLDG index.
+bool has_building(rc::Cpu& c, City r, int32_t building);
 } // namespace city
 
 namespace colony {
@@ -149,6 +151,7 @@ int32_t write(rc::Cpu& c, Unit r, gaddr<CrtFile> file);
 } // namespace civ3::biq
 
 CIV3_NATIVE(thiscall, civ3::biq::city::write, biq_city_write);
+CIV3_NATIVE(thiscall, civ3::biq::city::has_building, biq_city_has_building);
 CIV3_NATIVE(thiscall, civ3::biq::colony::write, biq_colony_write);
 CIV3_NATIVE(thiscall, civ3::biq::start_location::write, biq_start_location_write);
 CIV3_NATIVE(thiscall, civ3::biq::unit::write, biq_unit_write);

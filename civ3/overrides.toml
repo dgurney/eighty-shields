@@ -303,6 +303,11 @@ colony_vtable = { address = 0x00670318, size = 0x14 }
 airfield_vtable = { address = 0x00670330, size = 0x14 }
 outpost_vtable = { address = 0x00670348, size = 0x14 }
 radar_tower_vtable = { address = 0x00670360, size = 0x14 }
+# A landmass's DataIO's vtable and its list item's, which its constructor
+# sets (civ3/game/continents.cpp), and its FOURCC.
+continent_vtable = { address = 0x0067050c, size = 0x14 }
+continent_item_vtable = { address = 0x00670508, size = 4 }
+str_cont = { address = 0x0072fa50, size = 5 }
 # The scenario's old_format, which the tiles' read passes to their upgrade:
 # a field of the scenario, named for the tester, which sets globals of a
 # size only. The byte is followed by the scenario's padding.
@@ -4528,7 +4533,9 @@ level = "native"
 # (C3X's City_stop_working_tile), which its flag methods call.
 [tile_destruct]
 address = 0x005da7d0
-recompiled = true
+args = ["ecx=tile"]
+returns = "none"
+level = "native"
 
 [map_refresh_tile]
 address = 0x005d6500
@@ -6937,7 +6944,9 @@ level = "native"
 
 [tile_has_units]
 address = 0x005ea9f0
-recompiled = true
+args = ["ecx=tile:tile_dword0@0xa0"]
+returns = "al"
+level = "native"
 
 # The network game's messages that the moves send: a unit leaving its
 # group, a war declared, an attack queued and sent [guess], and its battle.
@@ -7141,11 +7150,14 @@ recompiled = true
 
 [map_resource_count]
 address = 0x005f3e70
-recompiled = true
+args = ["ecx=slot-map", "slot-resource"]
+level = "native"
 
 [map_set_resource_count]
 address = 0x005f3e80
-recompiled = true
+args = ["ecx=slot-map", "slot-resource", "span:0,200"]
+returns = "none"
+level = "native"
 
 [count_bits]
 address = 0x005df900
@@ -7364,11 +7376,15 @@ recompiled = true
 
 [tile_mining_bonus]
 address = 0x005dbec0
-recompiled = true
+args = ["ecx=tile:tile_bool0@0x78,tile_terrain_index@0xc8"]
+globals = { scenario_terrains = "rule-terrains" }
+level = "native"
 
 [tile_road_bonus]
 address = 0x005dbf10
-recompiled = true
+args = ["ecx=tile:tile_bool0@0x78,tile_terrain_index@0xc8"]
+globals = { scenario_terrains = "rule-terrains" }
+level = "native"
 
 [trade_net_tile_connected]
 address = 0x0057f130
@@ -8353,7 +8369,9 @@ level = "native"
 
 [tile_first_unit_at]
 address = 0x00467be0
-recompiled = true
+args = ["query-at-x", "query-at-y", "pointer-or-null:4"]
+globals = { map = "map-world" }
+level = "native"
 
 [unit_holders_at]
 address = 0x005b8e10
@@ -8366,11 +8384,13 @@ level = "native"
 
 [map_distance_sum]
 address = 0x0044a8d0
-recompiled = true
+args = ["ecx=map", "map-x:off", "map-y:off", "map-x:off", "map-y:off"]
+level = "native"
 
 [map_neighbor_index]
 address = 0x005f3f50
-recompiled = true
+args = ["ecx=map", "map-x", "map-y", "map-x:off", "map-y:off", "one-of:9,21,25,45"]
+level = "native"
 
 # The cities (civ3/game/city.cpp). The city kind is a city whose parts and
 # citizens have callbacks for their record methods, city-records the records
@@ -12735,7 +12755,9 @@ recompiled = true
 
 [tile_resource_visible_to]
 address = 0x005da1a0
-recompiled = true
+args = ["ecx=tile", "resource-viewer"]
+globals = { scenario_goods = "biq-records:GOOD", scenario_good_count = "only-of:26" }
+level = "native"
 
 # The lookups of the game's lists by id (civ3/game/id_list.cpp, unit.cpp): an
 # object by id, and a unit on a tile and the next one's slot in the tile
@@ -15028,12 +15050,13 @@ thread = { 8 = "int32", 0xc = "int32" }
 returns = "none"
 level = "native"
 
-# What the map's readers call that is recompiled, which the tester stubs:
-# WCHR's and WMAP's records' readers and WMAP's reset of the map, the map's
-# allocation of its tiles and a tile's reader of its BIQ record (file,
-# old_format, version below 12.00), and a landmass's constructor, reset
+# What the map's readers call, which the tester stubs for them: WCHR's and
+# WMAP's records' readers and WMAP's reset of the map, a tile's reader of its
+# BIQ record (file, old_format, version below 12.00), which are recompiled;
+# and the map's allocation of its tiles, a landmass's constructor, reset
 # (water) and reader and the map's clear, addition and completion of its
-# landmasses.
+# landmasses, which have tests of their own on the maps of
+# tools/tester/crates/gen-maps/src/map_slots.rs.
 
 [world_characteristics_read]
 address = 0x005eb1e0
@@ -15049,7 +15072,9 @@ recompiled = true
 
 [map_allocate_tiles]
 address = 0x005f3cc0
-recompiled = true
+args = ["ecx=slot-map", "slot-count"]
+returns = "al"
+level = "native"
 
 [tile_read_biq]
 address = 0x005ea1f0
@@ -15057,19 +15082,26 @@ recompiled = true
 
 [continent_construct]
 address = 0x005e0e90
-recompiled = true
+args = ["ecx=pointer:0x28"]
+level = "native"
 
 [continent_reset]
 address = 0x005e0f30
-recompiled = true
+args = ["ecx=pointer:0x28", "bool"]
+returns = "none"
+level = "native"
 
 [continent_read]
 address = 0x005e0fe0
-recompiled = true
+args = ["ecx=pointer:0x28", "section-file:continent"]
+thread = { 8 = "int32", 0xc = "int32" }
+level = "native"
 
 [map_clear_continents]
 address = 0x005d8cb0
-recompiled = true
+args = ["ecx=slot-map:finished"]
+returns = "none"
+level = "native"
 
 # The base map's sort of its landmasses (its vtable's slot 0x14, at
 # 0x006707e4 of map_base_vtable), which the map's own (0x005d8ea0) ends in
@@ -15095,17 +15127,16 @@ args = ["ecx=terrain-map"]
 returns = "none"
 level = "native"
 
-[map_make_continents]
-address = 0x005d8ba0
-recompiled = true
-
 [map_add_continent]
 address = 0x005d8cd0
-recompiled = true
+args = ["ecx=slot-map:building", "slot-landmass"]
+level = "native"
 
 [map_finish_continents]
 address = 0x005d8dc0
-recompiled = true
+args = ["ecx=slot-map:building"]
+returns = "none"
+level = "native"
 
 # What the loader calls that stays recompiled: FLAV's reader, and the swap of
 # two players' places, which moves the first human player to the first.
@@ -17897,7 +17928,9 @@ recompiled = true
 
 [map_alloc_resource_counts]
 address = 0x005f3ea0
-recompiled = true
+args = ["ecx=slot-map"]
+returns = "none"
+level = "native"
 
 [request_redraw]
 address = 0x0056d030
@@ -17905,7 +17938,9 @@ recompiled = true
 
 [game_resize_continents]
 address = 0x00538750
-recompiled = true
+args = ["ecx=game", "landmass-count"]
+returns = "none"
+level = "native"
 
 [trade_net_set_up]
 address = 0x0057f210
@@ -17932,7 +17967,9 @@ level = "native"
 
 [biq_city_has_building]
 address = 0x005e0cc0
-recompiled = true
+args = ["ecx=section-object:city", "span:-1,10"]
+returns = "al"
+level = "native"
 
 [map_add_victory_location]
 address = 0x005d90e0
@@ -18059,7 +18096,9 @@ recompiled = true
 
 [map_prepare_generation]
 address = 0x005d8a90
-recompiled = true
+args = ["ecx=slot-map"]
+returns = "al"
+level = "native"
 
 [player_setup_screen_construct]
 address = 0x00581380
@@ -20265,7 +20304,8 @@ level = "native"
 
 [map_resource_sprite]
 address = 0x004c59e0
-recompiled = true
+args = ["ecx=renderer-sprites", "span:0,25", "bool"]
+level = "native"
 
 [surface_draw_text_centered]
 address = 0x005ff0e0
@@ -21838,9 +21878,11 @@ args = []
 globals = { text_labels = "label-table", text_buffer = "text-buffer", date_calendar = "one-of:0,1,2,3,4", haab_months = "image:strings", tzolkin_days = "image:strings", days_per_year = "image", haab_day_offset = "image", haab_month_offset = "image", tzolkin_number_offset = "image", tzolkin_day_offset = "image", str_date_number_name = "image", str_date_long_count = "image", str_two_texts = "image", str_date = "image", game_setup_time_unit = "date-time-unit", temp_str = "date-temp-text", "game+0x54" = "span:0,540", date_long_count_text = "date-mayan-text", date_mayan_text = "date-mayan-text", date_haab_text = "date-mayan-text", date_tzolkin_text = "date-mayan-text" }
 level = "readable"
 
-[map_wrapped_offset]
+[map_minimap_place]
 address = 0x0057a760
-recompiled = true
+args = ["map-x:off", "map-y:off", "pointer:4", "pointer:4", "span:1,300", "span:1,300"]
+globals = { map = "map-world" }
+level = "native"
 
 [_stricmp]
 address = 0x0064ccc0
@@ -31672,3 +31714,162 @@ args = ["ecx=pointer:0x30", "one-of:0,2", "tile-x", "tile-y", "one-of:1,2", "boo
 globals = { map = "map-world", screen_player = "phase-map-id" }
 returns = "none"
 level = "native"
+
+# The map's vtable's small slots and its base's, the landmasses and the map's
+# lists of them, and what a landmass shares with the map's buildings and
+# victory locations (civ3/game/map_slots.cpp, continents.cpp; #335), on the
+# maps of tools/tester/crates/gen-maps/src/map_slots.rs.
+[map_allocate_tiles_for_size]
+address = 0x005dc190
+args = ["ecx=slot-map"]
+level = "native"
+
+[map_city_site_ok]
+address = 0x005d3830
+args = ["ecx=slot-map", "map-x", "map-y"]
+globals = { map = "map-world" }
+level = "native"
+
+[map_progress_step]
+address = 0x005d16e0
+args = ["ecx=slot-map"]
+level = "native"
+
+[map_free_tiles]
+address = 0x005f3e00
+args = ["ecx=slot-map"]
+returns = "none"
+level = "native"
+
+[map_zoomed_slot]
+address = 0x005d16d0
+args = ["ecx=slot-map"]
+globals = { map_zoomed = "one-of:0,1" }
+returns = "al"
+level = "native"
+
+[map_tile_xy_forward]
+address = 0x005dc1f0
+args = ["ecx=slot-map", "slot-x", "slot-y"]
+level = "native"
+
+[map_make_tiles]
+address = 0x005d8ab0
+args = ["ecx=slot-map", "slot-tiles"]
+globals = { tile_base_vtable = "vtable:thiscall1@0x2c,thiscall4@0xcc,tile_nibble0@0xc8,thiscall1@0xc,thiscall1@0x100,tile_bool0@0x60,thiscall1@0x4,thiscall1@0x8,tile_nibble0@0xc4", tile_map = "object:thiscall2@0x3c" }
+returns = "al"
+level = "native"
+
+[map_base_make_tiles]
+address = 0x005f3d70
+args = ["ecx=slot-map", "slot-tiles"]
+globals = { tile_base_vtable = "vtable:thiscall1@0x2c,thiscall4@0xcc,tile_nibble0@0xc8,thiscall1@0xc,thiscall1@0x100,tile_bool0@0x60,thiscall1@0x4,thiscall1@0x8,tile_nibble0@0xc4", tile_map = "object:thiscall2@0x3c" }
+level = "native"
+
+[map_continent_count]
+address = 0x005dc360
+args = ["ecx=slot-map"]
+level = "native"
+
+[map_scenario_record]
+address = 0x005d90d0
+args = ["ecx=slot-map", "one-of:0x444f4f47", "only-of:0xffffffff", "only-of:0"]
+level = "native"
+
+[map_make_continents]
+address = 0x005d8ba0
+args = ["ecx=slot-map", "slot-continent-count"]
+returns = "none"
+level = "native"
+
+[landmass_list_add]
+address = 0x005dc000
+args = ["ecx=landmass-list:building", "only-of:0"]
+level = "native"
+
+[map_object_destruct]
+address = 0x005952a0
+args = ["ecx=pointer:0x28"]
+returns = "none"
+level = "native"
+
+[map_object_scalar_deleting_destructor]
+address = 0x005da8e0
+args = ["ecx=pointer:0x28", "enum:2"]
+level = "native"
+
+[map_object_record_size]
+address = 0x005e0f20
+args = ["ecx=dataio"]
+level = "native"
+
+[victory_location_item_delete]
+address = 0x005dc260
+args = ["ecx=map-object-item", "enum:2"]
+level = "native"
+
+[colony_item_delete]
+address = 0x005dc220
+args = ["ecx=map-object-item", "enum:2"]
+level = "native"
+
+[airfield_item_delete]
+address = 0x005dc230
+args = ["ecx=map-object-item", "enum:2"]
+level = "native"
+
+[outpost_item_delete]
+address = 0x005dc240
+args = ["ecx=map-object-item", "enum:2"]
+level = "native"
+
+[radar_tower_item_delete]
+address = 0x005dc250
+args = ["ecx=map-object-item", "enum:2"]
+level = "native"
+
+[trade_net_scalar_deleting_destructor]
+address = 0x0057f330
+args = ["ecx=trade-net-arrays", "enum:2"]
+level = "native"
+
+[path_finder_scalar_deleting_destructor]
+address = 0x0052c9e0
+args = ["ecx=pointer:0x20", "enum:2"]
+level = "native"
+
+[map_renderer_free_resource_sprites]
+address = 0x004c7a70
+args = ["ecx=renderer-sprites"]
+returns = "none"
+level = "native"
+
+# What they call that is recompiled: the base map's preparation for a new
+# map (slot 0x50, #341), the map's destructor (#335), the scenario's record
+# lookup (#335), the trade network's freeing of its arrays (#341) and the
+# tile's base's destructor (#341).
+[map_base_prepare_generation]
+address = 0x005f3c40
+recompiled = true
+
+[map_destruct]
+address = 0x005dc390
+recompiled = true
+
+[scenario_record]
+address = 0x00599600
+recompiled = true
+
+[trade_net_free_arrays]
+address = 0x0057f2c0
+recompiled = true
+
+[tile_base_destruct]
+address = 0x005e9890
+recompiled = true
+
+# What map_neighbor_index calls that is recompiled (#341): the number of an
+# offset among the first n around a tile.
+[neighbor_index_of_offset]
+address = 0x005e6d20
+recompiled = true

@@ -20,7 +20,7 @@ CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_RECOMPILED(main_screen_tile_from_point);
 CIV3_RECOMPILED(surface_set_clip);
 CIV3_RECOMPILED(surface_draw_line);
-CIV3_RECOMPILED(map_distance_sum);
+CIV3_HAND_WRITTEN(map_distance_sum);
 CIV3_HAND_WRITTEN(surface_construct);
 CIV3_HAND_WRITTEN(surface_destruct);
 CIV3_HAND_WRITTEN(surface_release);
@@ -33,6 +33,11 @@ namespace civ3::ui {
 namespace {
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
+
+// A sprite's bytes, in the arrays of the resources' sprites.
+constexpr uint32_t sprite_size = 0x2c;
+// The vector deleting destructor's flags for an array.
+constexpr uint32_t delete_array = 3;
 
 // The map's zoom (Map::zoomed_slot) and a tile's width and height on the
 // screen by it, halved where it is zoomed out.
@@ -729,10 +734,10 @@ void map_renderer_load_images(rc::Cpu& c, MapRenderer self) {
 	// The resources' sprites anew, where the scenario has goods: cells of 49
 	// pixels a 50 apart, as many as the pictures hold, in arrays of the
 	// heap, the old ones deleted.
-	for (const uint32_t at : {self.addr + 0x3eac, self.addr + 0x3eb0}) {
-		if (const uint32_t old = rc::rd32(c.mem, at)) {
-			virtual_at(c, depth, old, 0, {3});
-			rc::wr32(c.mem, at, 0);
+	for (Field<uint32_t> sprites : {self.resource_shadow_sprites(), self.resource_sprites()}) {
+		if (const uint32_t old = sprites) {
+			virtual_at(c, depth, old, 0, {delete_array});
+			sprites = 0;
 		}
 	}
 	if (Field<int32_t>(c.mem, globals::scenario_good_count)) {
@@ -742,26 +747,26 @@ void map_renderer_load_images(rc::Cpu& c, MapRenderer self) {
 		const int32_t cols = static_cast<int32_t>(jgl ? virtual_at(c, depth, jgl, 0xd8) : 0) / 50;
 		const uint32_t jgl2 = Surface(c, surface).jgl_surface();
 		const int32_t rows = static_cast<int32_t>(jgl2 ? virtual_at(c, depth, jgl2, 0xdc) : 0) / 50;
-		const auto cells = [&](uint32_t at) {
+		const auto cells = [&](Field<uint32_t> at) {
 			if (!cols || !rows) return;
 			const uint32_t count = u32(cols) * u32(rows);
-			const uint32_t block = direct_at<crt::operator_new>(c, depth, count * 0x2c + 4).addr;
+			const uint32_t block = direct_at<crt::operator_new>(c, depth, count * sprite_size + 4).addr;
 			uint32_t sprites = 0;
 			if (block) {
 				rc::wr32(c.mem, block, count);
 				sprites = block + 4;
-				direct_at<crt::eh_vector_constructor_iterator>(c, depth, gaddr<void>(sprites), 0x2cu,
+				direct_at<crt::eh_vector_constructor_iterator>(c, depth, gaddr<void>(sprites), sprite_size,
 				                                               static_cast<int32_t>(count), entries::sprite_construct,
 				                                               entries::sprite_destruct);
 			}
-			rc::wr32(c.mem, at, sprites);
+			at = sprites;
 			for (int32_t r = 0; r < rows; ++r)
 				for (int32_t col = 0; col < cols; ++col)
-					cut(rc::rd32(c.mem, at) + (u32(r) * u32(cols) + u32(col)) * 0x2c, 1 + 50 * col, 1 + 50 * r, 0x31, 0x31);
+					cut(at + (u32(r) * u32(cols) + u32(col)) * sprite_size, 1 + 50 * col, 1 + 50 * r, 0x31, 0x31);
 		};
-		cells(self.addr + 0x3eac);
+		cells(self.resource_shadow_sprites());
 		read(resolve(globals::art_names));
-		cells(self.addr + 0x3eb0);
+		cells(self.resource_sprites());
 	}
 	method_at(c, depth, civ3_surface_release, surface);
 	method_at(c, depth, civ3_surface_destruct, surface);
@@ -803,6 +808,22 @@ void map_renderer_draw_range(rc::Cpu& c, MapRenderer self, uint32_t surface, int
 	outline(c, self, surface, px, py, self.range_color());
 }
 
+uint32_t map_renderer_resource_sprite(rc::Cpu&, MapRenderer self, int32_t icon, bool picture) {
+	const uint32_t sprites = picture ? self.resource_sprites() : self.resource_shadow_sprites();
+	return sprites + u32(icon) * sprite_size;
+}
+
+// The shadows' first, each array through its first sprite's vector deleting
+// destructor.
+void map_renderer_free_resource_sprites(rc::Cpu& c, MapRenderer self) {
+	for (Field<uint32_t> sprites : {self.resource_shadow_sprites(), self.resource_sprites()}) {
+		if (const uint32_t array = sprites) {
+			call_virtual(c, array, 0, {delete_array});
+			sprites = 0;
+		}
+	}
+}
+
 } // namespace civ3::ui
 
 CIV3_ADAPTER(map_renderer_draw_tile, civ3::ui::map_renderer_draw_tile);
@@ -815,3 +836,5 @@ CIV3_ADAPTER(map_renderer_load_images, civ3::ui::map_renderer_load_images);
 CIV3_ADAPTER(map_renderer_draw_irrigation, civ3::ui::map_renderer_draw_irrigation);
 CIV3_ADAPTER(map_renderer_draw_grid, civ3::ui::map_renderer_draw_grid);
 CIV3_ADAPTER(map_renderer_draw_range, civ3::ui::map_renderer_draw_range);
+CIV3_ADAPTER(map_resource_sprite, civ3::ui::map_renderer_resource_sprite);
+CIV3_ADAPTER(map_renderer_free_resource_sprites, civ3::ui::map_renderer_free_resource_sprites);

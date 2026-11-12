@@ -6,6 +6,7 @@
 #include "civ3/game/player.h"
 #include "civ3/override.h"
 #include "civ3/ui/controls.h"
+#include "civ3/ui/map_renderer.h"
 
 #include <cstring>
 
@@ -38,7 +39,6 @@ CIV3_HAND_WRITTEN(advisor_mouse_move);
 CIV3_HAND_WRITTEN(advisors_hover_tabs);
 CIV3_HAND_WRITTEN(city_reaches_capital);
 CIV3_RECOMPILED(font_get);
-CIV3_RECOMPILED(map_resource_sprite);
 CIV3_HAND_WRITTEN(player_civ_formal_name);
 CIV3_HAND_WRITTEN(player_count_resource_offers);
 CIV3_HAND_WRITTEN(player_count_resource_spare);
@@ -127,7 +127,8 @@ int32_t icon_step(int32_t count, int32_t width, int32_t inset) {
 
 uint32_t good_icon(rc::Cpu& c, uint32_t good, uint32_t style) {
 	const uint32_t record = rd(c, globals::scenario_goods) + good * resource_record + resource_icon;
-	return call_method(c, civ3_map_resource_sprite, globals::map_grid_object, {rd(c, record), style});
+	return direct<map_renderer_resource_sprite>(c, MapRenderer(c, globals::map_grid_object), static_cast<int32_t>(rd(c, record)),
+	                                            static_cast<uint8_t>(style) != 0);
 }
 
 void draw_shadow(rc::Cpu& c, uint32_t self, uint32_t good, int32_t x, int32_t y) {

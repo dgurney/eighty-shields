@@ -17,14 +17,14 @@ CIV3_HAND_WRITTEN(dataio_destruct);
 CIV3_RECOMPILED(world_characteristics_read);
 CIV3_RECOMPILED(world_map_reset);
 CIV3_RECOMPILED(world_map_read);
-CIV3_RECOMPILED(map_allocate_tiles);
+CIV3_HAND_WRITTEN(map_allocate_tiles);
 CIV3_RECOMPILED(tile_read_biq);
-CIV3_RECOMPILED(continent_construct);
-CIV3_RECOMPILED(continent_reset);
-CIV3_RECOMPILED(continent_read);
-CIV3_RECOMPILED(map_clear_continents);
-CIV3_RECOMPILED(map_add_continent);
-CIV3_RECOMPILED(map_finish_continents);
+CIV3_HAND_WRITTEN(continent_construct);
+CIV3_HAND_WRITTEN(continent_reset);
+CIV3_HAND_WRITTEN(continent_read);
+CIV3_HAND_WRITTEN(map_clear_continents);
+CIV3_HAND_WRITTEN(map_add_continent);
+CIV3_HAND_WRITTEN(map_finish_continents);
 
 namespace {
 

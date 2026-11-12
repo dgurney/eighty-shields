@@ -162,6 +162,9 @@ void remove_improvement(rc::Cpu& c, Tile t, uint32_t which);
 
 // The tile's own methods, where the base has others (tile::base below).
 Tile scalar_deleting_destructor(rc::Cpu& c, Tile t, uint32_t flags);
+// The destructor: its effect released, the DataIO's destructor, then the
+// base's.
+void destruct(rc::Cpu& c, Tile t);
 // None on a city's or a colony's tile whose owner lacks the tech of the
 // road's or railroad's worker job; otherwise the base's.
 bool has_railroad(rc::Cpu& c, Tile t, uint32_t player);
@@ -213,6 +216,8 @@ void reset(rc::Cpu& c, Tile t, int32_t type);
 // search call.
 // get_city is not -1.
 bool has_city(rc::Cpu& c, Tile t);
+// get_unit is not -1.
+bool has_units(rc::Cpu& c, Tile t);
 // A building that is not an airfield, a radar tower or an outpost.
 bool has_colony(rc::Cpu& c, Tile t);
 // Of its terrain's TERR record, or of the record's landmark for a landmark:
@@ -220,6 +225,12 @@ bool has_colony(rc::Cpu& c, Tile t);
 int32_t irrigation_bonus(rc::Cpu& c, Tile t);
 int32_t movement_cost(rc::Cpu& c, Tile t);
 int32_t defence_bonus(rc::Cpu& c, Tile t);
+// Its terrain's mining and road bonuses, the same way.
+int32_t mining_bonus(rc::Cpu& c, Tile t);
+int32_t road_bonus(rc::Cpu& c, Tile t);
+// Its resource, or -1 where it has none or the player lacks the resource's
+// tech.
+int32_t resource_visible_to(rc::Cpu& c, Tile t, int32_t player);
 // The food, shields and commerce of its terrain alone, the same way.
 int32_t base_food(rc::Cpu& c, Tile t);
 int32_t base_shields(rc::Cpu& c, Tile t);
@@ -389,6 +400,11 @@ CIV3_NATIVE(thiscall, civ3::tile::terrain_rule_74, tile_terrain_rule_74);
 CIV3_NATIVE(thiscall, civ3::tile::add_improvement, tile_add_improvement);
 CIV3_NATIVE(thiscall, civ3::tile::remove_improvement, tile_remove_improvement);
 CIV3_NATIVE(thiscall, civ3::tile::scalar_deleting_destructor, tile_scalar_deleting_destructor);
+CIV3_NATIVE(thiscall, civ3::tile::destruct, tile_destruct);
+CIV3_NATIVE(thiscall, civ3::tile::has_units, tile_has_units);
+CIV3_NATIVE(thiscall, civ3::tile::mining_bonus, tile_mining_bonus);
+CIV3_NATIVE(thiscall, civ3::tile::road_bonus, tile_road_bonus);
+CIV3_NATIVE(thiscall, civ3::tile::resource_visible_to, tile_resource_visible_to);
 CIV3_NATIVE(thiscall, civ3::tile::has_railroad, tile_has_railroad);
 CIV3_NATIVE(thiscall, civ3::tile::has_road, tile_has_road);
 CIV3_NATIVE(thiscall, civ3::tile::get_overlays, tile_get_overlays);

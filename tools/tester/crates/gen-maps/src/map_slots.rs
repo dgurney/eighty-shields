@@ -1,0 +1,417 @@
+//! The map's vtable's small slots and its landmasses' lists for the overrides suite
+//! (civ3/game/map_slots.cpp, continents.cpp). Core registers the kinds among its combined
+//! ones, whose edge cases combine:
+//!
+//! - slot-map[:phase]: a map as a game has it, small (the new game's least sizes and a little
+//!   more) with its tiles, or before its tiles' allocation none (the constructor's). Its tiles
+//!   are a pool of its own whose vtable holds guests for the deleting destructor (0x10) and the
+//!   reset (0x12c) and a copy of get_resource; their resources none or one of the scenario's,
+//!   whose GOOD count the kind sets (the stock rules' 26, or 17). Its own vtable holds guests
+//!   for the tiles' allocation (0x00), their freeing (0x10), their making (0x4c) and the
+//!   landmasses' count (0x88), and copies of its tile lookups (0x30, 0x34) and the scenario's
+//!   record lookup (0x8c); its resources' counts are one per GOOD record, or none. Its
+//!   landmasses are in one of the two phases a game leaves them in (`phase`, or either):
+//!   `building`, between the clear and the completion of the CONT section's reader or the
+//!   landmasses' search, with none counted (unknown_230 0), no array and a few in the list by
+//!   id, whose capacity its additions double from 1; or `finished`, after the completion,
+//!   their count in unknown_230 and their array of as many (new[], with its count before it),
+//!   the list emptied (its slots kept, or none from the constructor). No slot of the list is
+//!   ever free (scenario_life.rs's landmasses).
+//! - landmass-list[:phase]: such a map's list by id.
+//! - slot-count: the count of tiles that the allocation (slot 0x00) is asked for: the map's
+//!   own (slot 0x04's half its width times its height), or a TILE section's count, which its
+//!   reader passes unchecked: another map's, none, or with bits above the 16 the map keeps.
+//! - slot-tiles: the array that the allocation gives the making (slot 0x4c): a block of the
+//!   heap of a dword per tile, or none where its allocation failed.
+//! - slot-continent-count: what the array's making is asked to keep as the count: none (the
+//!   clear's) or the landmasses the map counts (the completions').
+//! - slot-landmass: a landmass as a reset and a CONT record's read leave the one the map's
+//!   addition copies: land or water, of a count of tiles, or a record's words (the reader's
+//!   is unchecked).
+//! - slot-x, slot-y: a place on the slot-map;
+//! - slot-resource: a GOOD record's index of the slot-map's scenario;
+//! - trade-net-arrays: the trade network as far as its deleting destructor reads it: its five
+//!   arrays, which its set-up allocates, or none before;
+//! - landmass-count: a count of a map's landmasses, as its callers pass the game's array of a
+//!   value per landmass.
+//! - resource-viewer: a player (0 to 31) who asks a tile for its resource, with what its tech
+//!   test reads: its id, the scenario's TECH count (a real scenario's, as the GOOD records'
+//!   prerequisites are) and the game's mask per tech of the players that know it, the
+//!   player's bit set in some.
+//! - map-object-item: a landmass's or a building's list item (its object's 0x1c), for its
+//!   item vtable's slot 0.
+//! - renderer-sprites: the map's renderer (map_grid_object, the only one, which every caller
+//!   passes) with its resources' and their shadows' sprites as its art's load leaves them:
+//!   new[]'s arrays of a scenario's GOOD count of sprites, each with its vtable, or none (before
+//!   the load, or where the scenario has no goods).
+//!
+//! The kinds but slot-map, landmass-list, slot-landmass and map-object-item need a slot-map
+//! first among the arguments (ecx).
+
+use crate::map_generation::{dwords, place, place_bytes, vtable, CONTINENT_IS_LAND, CONTINENT_SIZE, CONTINENT_TILES, MAP_BYTES, MAP_CONTINENTS, MAP_COUNT, MAP_HEIGHT, MAP_HIGH, MAP_LOW, MAP_SLOTS, MAP_TILES, MAP_TILE_COUNT, MAP_WIDTH, VTABLE};
+use civ3_gen::args::{Kind, Val};
+use civ3_gen::harness::{GenError, M32};
+use civ3_gen::state::Sparse;
+use civ3_gen_core::registry::{CopyRule, KindDecl, Loop, Module};
+use civ3_gen_world::cx::Cx;
+use civ3_gen_world::objects::map_side;
+use civ3_gen_checks::real_biq;
+use civ3_gen_world::world::{Field, PLAYER, TILE, TILE_SLOTS};
+
+// The map's own vtable: its guests and the copies of the game's functions (overrides.toml's
+// names).
+const MAP_GUESTS: [(i64, &str); 5] =
+    [(0x00, "thiscall1"), (0x04, "thiscall0"), (0x10, "thiscall0"), (0x4C, "thiscall1"), (0x88, "map_continent_count")];
+const MAP_COPIED: [(i64, &str); 3] = [(0x30, "map_tile_xy"), (0x34, "map_tile_unchecked"), (0x8C, "map_scenario_record")];
+// The tiles': the deleting destructor and the reset, and get_resource.
+const TILE_GUESTS: [(i64, &str); 2] = [(0x10, "thiscall1"), (0x12C, "thiscall1")];
+const TILE_COPIED: [(i64, &str); 1] = [(0x9C, "tile_get_resource")];
+// MAP_COPIED's names, then TILE_COPIED's.
+const COPIED: [&str; 4] = ["map_tile_xy", "map_tile_unchecked", "map_scenario_record", "tile_get_resource"];
+// The guests' names, sorted.
+const SLOT_MAP_GUESTS: &[(&str, Option<i64>)] = &[("map_continent_count", None), ("thiscall0", None), ("thiscall1", None)];
+
+// The map's resources' counts, and its landmasses' list (MapLayout, IdListLayout).
+const MAP_RESOURCE_COUNTS: usize = 0x14C;
+const MAP_LANDMASSES: i64 = 0x218;
+const LIST_VTABLE: usize = 0x218;
+const LIST_SLOTS: usize = 0x21C;
+const LIST_FREE_HEAD: usize = 0x220;
+const LIST_CAPACITY: usize = 0x22C;
+// A landmass's list item (ContinentLayout::item_vtable), whose address a slot holds.
+const LANDMASS_ITEM: i64 = 0x1C;
+// A few landmasses, as the small maps here have.
+const MOST_LANDMASSES: i64 = 6;
+// The rules' GOOD counts: the stock rules' and a scenario's of fewer (real_biq).
+const GOOD_COUNTS: [i64; 2] = [26, 17];
+const RESOURCE: Field = TILE.f("resource");
+
+// The renderer's arrays of the resources' sprites (MapRendererLayout), and a sprite's bytes.
+const RENDERER_SPRITES: [i64; 2] = [0x3EAC, 0x3EB0];
+const SPRITE_SIZE: usize = 0x2C;
+
+// The functions that meet a failed allocation, which the others' callers would crash on; and
+// those called on a map before its tiles' allocation, or of its resources' counts.
+const ALLOCATIONS_FAIL: [&str; 4] = ["map_allocate_tiles", "map_make_tiles", "map_base_make_tiles", "map_make_continents"];
+const BEFORE_TILES: [&str; 4] = ["map_allocate_tiles", "map_allocate_tiles_for_size", "map_free_tiles", "map_alloc_resource_counts"];
+// The trade network as far as its deleting destructor reads it (TradeNetLayout): its arrays.
+const TRADE_NET_HEAD: usize = 0x38;
+const TRADE_NET_ARRAYS: [usize; 5] = [0x1C, 0x20, 0x24, 0x2C, 0x30];
+
+// The game's array of the players that know each tech (GameLayout::per_tech_1).
+const GAME_KNOWN: i64 = 0x4F4;
+
+// The edge maps: width, height, no tiles, and the phase (0 building, 1 finished) and the
+// landmasses' count.
+const SLOT_EDGES: [(i64, i64, bool, usize, i64); 6] =
+    [(16, 16, false, 0, 0), (16, 16, true, 0, 0), (18, 16, false, 0, 1), (16, 18, false, 0, 4), (16, 16, false, 1, 0), (20, 16, false, 1, 3)];
+
+#[derive(Clone, Copy, PartialEq)]
+enum Phase {
+    Building,
+    Finished,
+}
+
+/// The slot-map's map, for the kinds after it.
+struct SlotMap {
+    width: i64,
+    height: i64,
+    count: i64,
+    goods: i64,
+    landmasses: i64,
+}
+
+/// A landmass's fields as the map's code reads them: land or water, and a count of tiles.
+fn landmass_fields(cx: &mut Cx, data: &mut Sparse, at: usize) {
+    data.put_u32(at + CONTINENT_IS_LAND, cx.rng.randrange_to(2));
+    data.put_u32(at + CONTINENT_TILES, cx.rng.choice(&[1, 5, 20, 21, 37, 75, 200]));
+}
+
+/// A slot-map (the module's doc): its address.
+fn slot_map(cx: &mut Cx, param: &str, edge: Option<usize>) -> Result<(i64, SlotMap), GenError> {
+    let (width, height, no_tiles, phase, landmasses) = match edge {
+        Some(e) => {
+            let (w, h, none, p, n) = SLOT_EDGES[e];
+            (w, h, none, [Phase::Building, Phase::Finished][p], n)
+        }
+        None => {
+            let width = map_side(cx.rng, 20);
+            let height = map_side(cx.rng, 20);
+            let phase = if cx.rng.random() < 0.5 { Phase::Building } else { Phase::Finished };
+            (width, height, cx.rng.random() < 0.1, phase, cx.rng.randrange(0, MOST_LANDMASSES + 1))
+        }
+    };
+    let function = cx.ctx.function.as_str();
+    let no_tiles = no_tiles && BEFORE_TILES.contains(&function);
+    if !ALLOCATIONS_FAIL.contains(&function) {
+        // The others use the blocks they allocate unchecked: the game would crash where one
+        // failed.
+        cx.ctx.allocations_hold = true;
+    }
+    let counts_null = function == "map_alloc_resource_counts";
+    let phase = match param {
+        "building" => Phase::Building,
+        "finished" => Phase::Finished,
+        _ => phase,
+    };
+    let goods = cx.rng.choice(&GOOD_COUNTS);
+    let good_count = cx.places["scenario_good_count"];
+    cx.st.write32(good_count, goods);
+
+    let mut data = Sparse::new(MAP_BYTES);
+    let count = if no_tiles { 0 } else { (width >> 1) * height };
+    if count != 0 {
+        let tile_vtable = vtable(cx.rng, cx.lay, cx.st, cx.guests, TILE_SLOTS, &TILE_COPIED, &TILE_GUESTS)?;
+        let mut pool = Vec::with_capacity(4);
+        for _ in 0..4 {
+            let mut tile = Sparse::new(TILE.size as usize);
+            VTABLE.set(&mut tile, tile_vtable);
+            let resource = if cx.rng.random() < 0.7 { -1 } else { cx.rng.randrange_to(goods) };
+            RESOURCE.set(&mut tile, resource);
+            pool.push(place(cx.rng, cx.lay, cx.st, &tile)?);
+        }
+        let tiles: Vec<i64> = (0..count).map(|_| cx.rng.choice(&pool)).collect();
+        data.put_u32(MAP_TILES, place_bytes(cx.rng, cx.lay, cx.st, &dwords(&tiles))?);
+    } else {
+        data.put_u32(MAP_TILES, 0);
+    }
+    data.put_le(MAP_TILE_COUNT, count, 2);
+    data.put_u32(MAP_WIDTH, width);
+    data.put_u32(MAP_HEIGHT, height);
+    // The counts, which the scenario's set-up makes (map_set_up_scenario, map_prepare_generation)
+    // before anything asks them.
+    let counts = if counts_null && cx.rng.random() < 0.2 {
+        0
+    } else {
+        let words: Vec<i64> = (0..goods).map(|_| cx.rng.randrange_to(count + 1)).collect();
+        place_bytes(cx.rng, cx.lay, cx.st, &dwords(&words))?
+    };
+    data.put_u32(MAP_RESOURCE_COUNTS, counts);
+
+    // The landmasses, by the phase.
+    data.put_u32(LIST_VTABLE, cx.places["landmass_list_vtable"]);
+    data.put_u32(LIST_FREE_HEAD, M32);
+    data.put_u32(MAP_LOW, 0);
+    let item_vtable = cx.places["continent_item_vtable"];
+    let used = if phase == Phase::Building { landmasses } else { 0 };
+    let capacity = if used != 0 {
+        (used as u64).next_power_of_two() as i64
+    } else if cx.rng.random() < 0.5 {
+        0
+    } else {
+        cx.rng.choice(&[1, 2, 4, 8])
+    };
+    let slots = if capacity != 0 {
+        let mut words = Vec::with_capacity(2 * capacity as usize);
+        for i in 0..capacity {
+            let item = if i < used {
+                let mut landmass = Sparse::new(CONTINENT_SIZE);
+                landmass.put_u32(LANDMASS_ITEM as usize, item_vtable);
+                landmass_fields(cx, &mut landmass, 0);
+                place(cx.rng, cx.lay, cx.st, &landmass)? + LANDMASS_ITEM
+            } else {
+                0
+            };
+            words.extend([M32, item]);
+        }
+        place_bytes(cx.rng, cx.lay, cx.st, &dwords(&words))?
+    } else {
+        0
+    };
+    data.put_u32(LIST_SLOTS, slots);
+    data.put_u32(LIST_CAPACITY, capacity);
+    data.put_u32(MAP_HIGH, (used - 1) & M32);
+    let (counted, array) = if phase == Phase::Finished && landmasses != 0 {
+        // new[]'s block: the count, then the records, each with its vtable, whose slot 0 is
+        // the vector deleting destructor.
+        let element_vtable = vtable(cx.rng, cx.lay, cx.st, cx.guests, 1, &[], &[(0, "thiscall1")])?;
+        let mut block = Sparse::new(4 + CONTINENT_SIZE * landmasses as usize);
+        block.put_u32(0, landmasses);
+        for k in 0..landmasses as usize {
+            let at = 4 + CONTINENT_SIZE * k;
+            block.put_u32(at, element_vtable);
+            landmass_fields(cx, &mut block, at);
+        }
+        (landmasses, place(cx.rng, cx.lay, cx.st, &block)? + 4)
+    } else {
+        (0, 0)
+    };
+    data.put_le(MAP_COUNT, counted, 2);
+    data.put_u32(MAP_CONTINENTS, array);
+
+    let own = vtable(cx.rng, cx.lay, cx.st, cx.guests, MAP_SLOTS, &MAP_COPIED, &MAP_GUESTS)?;
+    data.put_u32(0, own);
+    let a = place(cx.rng, cx.lay, cx.st, &data)?;
+    Ok((a, SlotMap { width, height, count, goods, landmasses: if phase == Phase::Building { used } else { counted } }))
+}
+
+fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
+    let base = k.base;
+    let param = k.text.split_once(':').map_or("", |p| p.1);
+    match base {
+        "slot-map" | "landmass-list" => {
+            let (a, m) = slot_map(cx, param, edge)?;
+            cx.ctx.set(m);
+            return Ok(Val::Int(if base == "landmass-list" { a + MAP_LANDMASSES } else { a }));
+        }
+        "slot-landmass" => {
+            let a = cx.lay.place(cx.rng, CONTINENT_SIZE as i64, 0)?;
+            let (land, tiles) = match edge {
+                Some(e) => [(1, 1), (0, 20), (1, 200), (2, 0)][e],
+                None => {
+                    if cx.rng.random() < 0.85 {
+                        (cx.rng.randrange_to(2), cx.rng.choice(&[1, 5, 20, 21, 37, 75, 200, 1500]))
+                    } else {
+                        (cx.rng.getrandbits(32), cx.rng.getrandbits(32))
+                    }
+                }
+            };
+            cx.st.write32(a + CONTINENT_IS_LAND as i64, land);
+            cx.st.write32(a + CONTINENT_TILES as i64, tiles);
+            return Ok(Val::Int(a));
+        }
+        "trade-net-arrays" => {
+            let mut data = Sparse::new(TRADE_NET_HEAD);
+            data.put_u32(0, cx.places["trade_net_vtable"]);
+            let set_up = match edge {
+                Some(e) => e == 0,
+                None => cx.rng.random() < 0.8,
+            };
+            for at in TRADE_NET_ARRAYS {
+                let array = if set_up { cx.lay.place(cx.rng, 0x10, 0)? } else { 0 };
+                data.put_u32(at, array);
+            }
+            return Ok(Val::Int(place(cx.rng, cx.lay, cx.st, &data)?));
+        }
+        "resource-viewer" => {
+            let player = match edge {
+                Some(e) => [0, 31, 1][e],
+                None => cx.rng.randrange_to(32),
+            };
+            let at = cx.places["players"] + PLAYER.size * player;
+            cx.st.write32(at + PLAYER.f("id").off, player);
+            let techs = real_biq::counts("TECH").first().copied().unwrap_or(83);
+            cx.st.write32(cx.places["scenario_tech_count"], techs);
+            let masks: Vec<i64> = (0..techs).map(|_| if cx.rng.random() < 0.5 { cx.rng.getrandbits(32) | 1 << player } else { cx.rng.getrandbits(32) & !(1 << player) }).collect();
+            let array = place_bytes(cx.rng, cx.lay, cx.st, &dwords(&masks))?;
+            cx.st.write32(cx.places["game"] + GAME_KNOWN, array);
+            return Ok(Val::Int(player));
+        }
+        "landmass-count" => {
+            // Its callers' counts of a map's landmasses (continent_count): new[] of them, whose
+            // block they use unchecked.
+            cx.ctx.allocations_hold = true;
+            return Ok(Val::Int(match edge {
+                Some(e) => [0, 1, 40][e],
+                None => cx.rng.randrange(0, 41),
+            }));
+        }
+        "map-object-item" => return Ok(Val::Int(cx.lay.place(cx.rng, CONTINENT_SIZE as i64, 0)? + LANDMASS_ITEM)),
+        "renderer-sprites" => {
+            let renderer = cx.places["map_grid_object"];
+            let loaded = match edge {
+                Some(e) => e == 0,
+                None => cx.rng.random() < 0.85,
+            };
+            let goods = cx.rng.choice(&GOOD_COUNTS) as usize;
+            for at in RENDERER_SPRITES {
+                let array = if loaded {
+                    let element_vtable = vtable(cx.rng, cx.lay, cx.st, cx.guests, 1, &[], &[(0, "thiscall1")])?;
+                    let mut block = Sparse::new(4 + SPRITE_SIZE * goods);
+                    block.put_u32(0, goods as i64);
+                    for k in 0..goods {
+                        block.put_u32(4 + SPRITE_SIZE * k, element_vtable);
+                    }
+                    place(cx.rng, cx.lay, cx.st, &block)? + 4
+                } else {
+                    0
+                };
+                cx.st.write32(renderer + at, array);
+            }
+            return Ok(Val::Int(renderer));
+        }
+        _ => {}
+    }
+    let m = cx.ctx.get::<SlotMap>().unwrap_or_else(|| panic!("a {base} argument needs a slot-map before it"));
+    let (width, height, count, goods, landmasses) = (m.width, m.height, m.count, m.goods, m.landmasses);
+    let rng = &mut *cx.rng;
+    Ok(Val::Int(match base {
+        "slot-count" => {
+            let other = (map_side(rng, 20) >> 1) * map_side(rng, 20);
+            let edges = [count, 0, other, 0x10000 + count, 0x10000, count + 1];
+            match edge {
+                Some(e) => edges[e],
+                None => {
+                    if rng.random() < 0.5 {
+                        count
+                    } else {
+                        rng.choice(&edges)
+                    }
+                }
+            }
+        }
+        "slot-tiles" => {
+            let null = match edge {
+                Some(e) => e == 1,
+                None => rng.random() < 0.1,
+            };
+            if null {
+                0
+            } else {
+                let a = cx.lay.place(rng, 4 * count.max(1), 0)?;
+                let words: Vec<i64> = (0..count.max(1)).map(|_| rng.getrandbits(32)).collect();
+                cx.st.write(a, &dwords(&words));
+                a
+            }
+        }
+        "slot-x" => match edge {
+            Some(e) => [0, width - 1, width / 2][e],
+            None => rng.randrange_to(width),
+        },
+        "slot-y" => match edge {
+            Some(e) => [0, height - 1, height / 2][e],
+            None => rng.randrange_to(height),
+        },
+        "slot-resource" => match edge {
+            Some(e) => [0, goods - 1][e],
+            None => rng.randrange_to(goods),
+        },
+        // slot-continent-count
+        _ => match edge {
+            Some(e) => [0, landmasses][e],
+            None => {
+                if rng.random() < 0.5 {
+                    0
+                } else {
+                    landmasses
+                }
+            }
+        },
+    }))
+}
+
+pub fn module() -> Module {
+    Module {
+        name: "map_slots",
+        kinds: vec![
+            KindDecl::new("slot-map", SLOT_EDGES.len() as i64).guests(SLOT_MAP_GUESTS).param(),
+            KindDecl::new("landmass-list", SLOT_EDGES.len() as i64).guests(SLOT_MAP_GUESTS).param(),
+            KindDecl::new("slot-count", 6),
+            KindDecl::new("slot-tiles", 2),
+            KindDecl::new("slot-continent-count", 2),
+            KindDecl::new("slot-x", 3),
+            KindDecl::new("slot-y", 3),
+            KindDecl::new("slot-resource", 2),
+            KindDecl::new("trade-net-arrays", 2),
+            KindDecl::new("landmass-count", 3),
+            KindDecl::new("resource-viewer", 3),
+            KindDecl::new("slot-landmass", 4),
+            KindDecl::new("map-object-item", 1),
+            KindDecl::new("renderer-sprites", 2).guests(&[("thiscall1", None)]),
+        ],
+        looping: Some(Loop::First(&["slot-map", "landmass-list"])),
+        value: Some(value),
+        copies: vec![CopyRule { slot: "map_slots", names: &COPIED, bases: &["slot-map", "landmass-list"] }],
+        ..Module::default()
+    }
+}

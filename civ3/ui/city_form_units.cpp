@@ -32,7 +32,7 @@ CIV3_HAND_WRITTEN(tooltip_hide);
 CIV3_HAND_WRITTEN(window_to_screen);
 CIV3_HAND_WRITTEN(window_from_pointer);
 CIV3_RECOMPILED(main_screen_tile_from_point);
-CIV3_RECOMPILED(map_neighbor_index);
+CIV3_HAND_WRITTEN(map_neighbor_index);
 CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_HAND_WRITTEN(unit_upgrade_type);
 CIV3_RECOMPILED(mp_unit_wake);

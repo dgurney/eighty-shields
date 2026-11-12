@@ -5,7 +5,10 @@
 // what their callers read of the original's (tools/tester/data/kept.toml).
 
 #include "civ3/game/map.h"
+#include "civ3/game/unit.h"
 #include "civ3/override.h"
+
+CIV3_RECOMPILED(neighbor_index_of_offset);
 
 namespace {
 
@@ -152,6 +155,57 @@ int32_t distance(rc::Cpu&, Map map, int32_t x1, int32_t y1, int32_t x2, int32_t 
 	return sub(longer, add(sub(add(dx, dy) / 2, shorter), 1) / 2);
 }
 
+// Half the sum of the two distances, each the short way round where the map
+// wraps that way; the sum wraps, and halves towards zero.
+int32_t distance_sum(rc::Cpu&, Map map, int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
+	const uint32_t wraps = map.wrap_flags();
+	return add(span(wraps & Map::wraps_x, map.width(), x1, x2), span(wraps & Map::wraps_y, map.height(), y1, y2)) / 2;
+}
+
+// The offset taken the shorter way round, whether or not the map wraps
+// that way, then its number among the first `limit`.
+int32_t neighbor_index(rc::Cpu& c, Map map, int32_t x, int32_t y, int32_t x2, int32_t y2, int32_t limit) {
+	const auto around = [](int32_t d, int32_t size) {
+		if (d > size / 2) return sub(d, size);
+		if (d < -(size / 2)) return add(d, size);
+		return d;
+	};
+	const int32_t dx = around(sub(x2, x), map.width());
+	const int32_t dy = around(sub(y2, y), map.height());
+	return static_cast<int32_t>(
+		civ3::call(c, civ3_neighbor_index_of_offset, {static_cast<uint32_t>(dx), static_cast<uint32_t>(dy), static_cast<uint32_t>(limit)}));
+}
+
+// (x, y), wrapped once, on a picture `width` by `height` of the game's map:
+// x by the map's width and y by its height less one, as the original
+// divides them. Answers 1 for a place off the map, which writes nothing.
+int32_t minimap_place(rc::Cpu& c, int32_t x, int32_t y, gaddr<int32_t> out_x, gaddr<int32_t> out_y, int32_t width,
+                      int32_t height) {
+	const Map map = the_map(c);
+	const uint32_t wraps = map.wrap_flags();
+	x = wrap(wraps & Map::wraps_x, map.width(), x);
+	y = wrap(wraps & Map::wraps_y, map.height(), y);
+	if (!in_bounds(c, map, x, y)) return 1;
+	rc::wr32(c.mem, out_x.addr, static_cast<uint32_t>(mul(x, width) / map.width()));
+	// A map of one row divides by zero, as the original's idiv does.
+	const int32_t rows = sub(map.height(), 1);
+	if (!rows) civ3::divide_error(c, "map_minimap_place");
+	rc::wr32(c.mem, out_y.addr, static_cast<uint32_t>(mul(y, height) / rows));
+	return 0;
+}
+
+// The unit the tile units' list holds first at (x, y), its next in `next`
+// where that is not null; -1 off the map, which writes nothing.
+int32_t first_unit_at(rc::Cpu& c, int32_t x, int32_t y, gaddr<int32_t> next) {
+	const Map map = the_map(c);
+	if (!in_bounds(c, map, x, y)) return -1;
+	const uint32_t half_width = static_cast<uint32_t>(map.width() >> 1);
+	const uint32_t index = (half_width * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xFFFF) >> 1)) & 0xFFFF;
+	const Tile t = civ3::direct<tile>(c, map, static_cast<int32_t>(index));
+	const auto unit = static_cast<int32_t>(t.call_virtual(c, Tile::get_unit));
+	return civ3::direct<tile_units::get>(c, the_tile_units(c), unit, next);
+}
+
 // The original inlines tile_at, after checking the bounds, and the city
 // list's lookup.
 City city_at(rc::Cpu& c, int32_t x, int32_t y) {
@@ -179,3 +233,7 @@ CIV3_ADAPTER(map_distance_x, civ3::map::distance_x);
 CIV3_ADAPTER(map_distance_y, civ3::map::distance_y);
 CIV3_ADAPTER(map_distance, civ3::map::distance);
 CIV3_ADAPTER(city_at, civ3::map::city_at);
+CIV3_ADAPTER(map_distance_sum, civ3::map::distance_sum);
+CIV3_ADAPTER(map_neighbor_index, civ3::map::neighbor_index);
+CIV3_ADAPTER(map_minimap_place, civ3::map::minimap_place);
+CIV3_ADAPTER(tile_first_unit_at, civ3::map::first_unit_at);

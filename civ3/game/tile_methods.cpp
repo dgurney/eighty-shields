@@ -4,6 +4,7 @@
 // methods and the path search call.
 
 #include "civ3/crt/runtime.h"
+#include "civ3/game/biq/resource.h"
 #include "civ3/game/biq/terrain.h"
 #include "civ3/game/biq/worker_job.h"
 #include "civ3/game/city.h"
@@ -11,11 +12,10 @@
 #include "civ3/game/tile.h"
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(tile_destruct);
 CIV3_RECOMPILED(map_refresh_tile);
 CIV3_RECOMPILED(trade_net_road_changed);
 CIV3_HAND_WRITTEN(city_stop_working_tile);
-CIV3_RECOMPILED(map_neighbor_index);
+CIV3_HAND_WRITTEN(map_neighbor_index);
 
 namespace {
 
@@ -412,7 +412,7 @@ void remove_improvement(Cpu& c, Tile t, uint32_t which) {
 }
 
 Tile scalar_deleting_destructor(Cpu& c, Tile t, uint32_t flags) {
-	call_method(c, civ3_tile_destruct, t.addr);
+	direct<destruct>(c, t);
 	if (flags & 1) direct<crt::operator_delete>(c, t.addr);
 	return t;
 }
@@ -626,6 +626,8 @@ void set_terrain_at(Cpu& c, Tile t, int32_t type, int32_t x, int32_t y) {
 
 bool has_city(Cpu& c, Tile t) { return word_of(c, t, Tile::get_city) != -1; }
 
+bool has_units(Cpu& c, Tile t) { return static_cast<int32_t>(t.call_virtual(c, Tile::get_unit)) != -1; }
+
 bool has_colony(Cpu& c, Tile t) {
 	return word_of(c, t, Tile::get_building) != -1 && !t.overlay(c, Tile::has_airfield, 0) &&
 	       !t.overlay(c, Tile::has_radar, 0) && !t.overlay(c, Tile::has_outpost, 0);
@@ -649,6 +651,22 @@ int32_t base_food(Cpu& c, Tile t) {
 int32_t base_shields(Cpu& c, Tile t) {
 	return terrain_value<offsetof(biq::TerrainLayout, shields), offsetof(biq::TerrainLayout, landmark_shields)>(c, t);
 }
+int32_t mining_bonus(Cpu& c, Tile t) {
+	return terrain_value<offsetof(biq::TerrainLayout, mining_bonus), offsetof(biq::TerrainLayout, landmark_mining_bonus)>(c, t);
+}
+int32_t road_bonus(Cpu& c, Tile t) {
+	return terrain_value<offsetof(biq::TerrainLayout, road_bonus), offsetof(biq::TerrainLayout, landmark_road_bonus)>(c, t);
+}
+
+// The resource field read, not asked of the tile.
+int32_t resource_visible_to(Cpu& c, Tile t, int32_t player) {
+	if (t.resource() == -1) return -1;
+	const civ3::Ptr<biq::Resource> goods{c.mem, civ3::globals::scenario_goods};
+	const int32_t tech = goods[static_cast<uint32_t>(t.resource().get())].required_tech();
+	if (!direct<civ3::players::has_tech>(c, civ3::the_players(c)[static_cast<uint32_t>(player)], tech)) return -1;
+	return t.resource();
+}
+
 int32_t base_commerce(Cpu& c, Tile t) {
 	return terrain_value<offsetof(biq::TerrainLayout, commerce), offsetof(biq::TerrainLayout, landmark_commerce)>(c, t);
 }
@@ -762,6 +780,10 @@ CIV3_ADAPTER(tile_base_city_owner, civ3::tile::base::city_owner);
 CIV3_ADAPTER(tile_base_building_owner, civ3::tile::base::building_owner);
 CIV3_ADAPTER(tile_base_set_terrain_at, civ3::tile::base::set_terrain_at);
 CIV3_ADAPTER(tile_has_city, civ3::tile::has_city);
+CIV3_ADAPTER(tile_has_units, civ3::tile::has_units);
+CIV3_ADAPTER(tile_mining_bonus, civ3::tile::mining_bonus);
+CIV3_ADAPTER(tile_road_bonus, civ3::tile::road_bonus);
+CIV3_ADAPTER(tile_resource_visible_to, civ3::tile::resource_visible_to);
 CIV3_ADAPTER(tile_has_colony, civ3::tile::has_colony);
 CIV3_ADAPTER(tile_irrigation_bonus, civ3::tile::irrigation_bonus);
 CIV3_ADAPTER(tile_movement_cost, civ3::tile::movement_cost);

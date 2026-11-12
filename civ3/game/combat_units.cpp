@@ -18,7 +18,7 @@
 #include <cstdint>
 
 CIV3_HAND_WRITTEN(player_count_aggression);
-CIV3_RECOMPILED(tile_first_unit_at);
+CIV3_HAND_WRITTEN(tile_first_unit_at);
 CIV3_HAND_WRITTEN(unit_carried_count);
 CIV3_HAND_WRITTEN(unit_fortification_bonus);
 CIV3_HAND_WRITTEN(unit_moves_left);
@@ -28,7 +28,7 @@ CIV3_HAND_WRITTEN(unit_owner_on_military_map_of);
 CIV3_RECOMPILED(unit_animate_move);
 CIV3_HAND_WRITTEN(unit_set_state);
 CIV3_HAND_WRITTEN(unit_move);
-CIV3_RECOMPILED(map_neighbor_index);
+CIV3_HAND_WRITTEN(map_neighbor_index);
 CIV3_HAND_WRITTEN(is_multiplayer);
 
 namespace {

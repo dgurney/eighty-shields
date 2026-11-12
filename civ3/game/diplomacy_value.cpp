@@ -32,7 +32,7 @@
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_RECOMPILED(count_bits);
 CIV3_RECOMPILED(find_nearest_city);
-CIV3_RECOMPILED(map_resource_count);
+CIV3_HAND_WRITTEN(map_resource_count);
 CIV3_HAND_WRITTEN(player_imports_resource);
 CIV3_HAND_WRITTEN(player_uses_received_resource);
 CIV3_HAND_WRITTEN(player_can_import_from);

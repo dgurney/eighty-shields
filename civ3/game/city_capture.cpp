@@ -65,7 +65,7 @@ CIV3_HAND_WRITTEN(player_recompute_auto_improvements);
 CIV3_RECOMPILED(player_recompute_landmasses);
 CIV3_RECOMPILED(map_sea_direction);
 CIV3_RECOMPILED(map_view_refresh);
-CIV3_RECOMPILED(tile_road_bonus);
+CIV3_HAND_WRITTEN(tile_road_bonus);
 CIV3_RECOMPILED(replay_add);
 CIV3_RECOMPILED(mp_forget_city);
 CIV3_RECOMPILED(mp_send_city);

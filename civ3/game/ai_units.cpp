@@ -33,7 +33,7 @@ CIV3_HAND_WRITTEN(unit_attack_tile);
 CIV3_RECOMPILED(map_sea_direction);
 CIV3_HAND_WRITTEN(clamp_int);
 CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_RECOMPILED(tile_resource_visible_to);
+CIV3_HAND_WRITTEN(tile_resource_visible_to);
 CIV3_RECOMPILED(resource_is_strategic);
 CIV3_RECOMPILED(resource_is_luxury);
 CIV3_HAND_WRITTEN(city_bombard_defence);

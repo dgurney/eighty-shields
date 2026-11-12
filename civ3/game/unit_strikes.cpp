@@ -22,7 +22,7 @@ CIV3_RECOMPILED(main_screen_show_tile);
 CIV3_RECOMPILED(main_screen_watches_unit_at);
 CIV3_RECOMPILED(unit_animate_strike);
 CIV3_RECOMPILED(unit_play_attack_animation);
-CIV3_RECOMPILED(map_neighbor_index);
+CIV3_HAND_WRITTEN(map_neighbor_index);
 CIV3_RECOMPILED(map_direction);
 CIV3_RECOMPILED(game_preferences_for);
 CIV3_HAND_WRITTEN(unit_attack_tile);

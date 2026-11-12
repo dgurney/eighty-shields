@@ -32,7 +32,7 @@ CIV3_RECOMPILED(clamp_int);
 CIV3_RECOMPILED(game_setup_is_playable);
 CIV3_RECOMPILED(game_has_setup_kind);
 CIV3_RECOMPILED(initialize_map_music);
-CIV3_RECOMPILED(map_prepare_generation);
+CIV3_HAND_WRITTEN(map_prepare_generation);
 CIV3_RECOMPILED(message_log_begin_progress);
 CIV3_RECOMPILED(player_setup_screen_construct);
 CIV3_RECOMPILED(player_setup_screen_destruct);

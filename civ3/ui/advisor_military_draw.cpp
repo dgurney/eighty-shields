@@ -16,7 +16,7 @@ CIV3_RECOMPILED(text_spread);
 CIV3_HAND_WRITTEN(surface_copy_same_area);
 CIV3_HAND_WRITTEN(surface_copy_area);
 CIV3_HAND_WRITTEN(unit_is_leader);
-CIV3_RECOMPILED(map_wrapped_offset);
+CIV3_HAND_WRITTEN(map_minimap_place);
 CIV3_HAND_WRITTEN(opengl_set_opacity);
 CIV3_HAND_WRITTEN(opengl_set_line_width);
 CIV3_HAND_WRITTEN(opengl_set_color);
@@ -296,7 +296,7 @@ void military_advisor_draw_map(rc::Cpu& c, uint32_t self, bool redraw, int32_t x
 	method_at(c, depth, civ3_window_fill_rect, self, {l, t, w(), h(), back});
 	method_at(c, depth, civ3_surface_copy_area, map + 0x858, {surface, 0, 0, l, t, w(), h()});
 	if (x >= 0 || y >= 0) {
-		call_at(c, depth, civ3_map_wrapped_offset, {u32(x), u32(y), map_x, map_y, w(), h()});
+		call_at(c, depth, civ3_map_minimap_place, {u32(x), u32(y), map_x, map_y, w(), h()});
 		const uint32_t gl = globals::opengl_renderer;
 		method_at(c, depth, civ3_opengl_set_opacity, gl, {0xc0});
 		method_at(c, depth, civ3_opengl_set_line_width, gl, {1});

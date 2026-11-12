@@ -18,6 +18,7 @@
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/civilopedia_section.h"
 #include "civ3/ui/controls.h"
+#include "civ3/ui/map_renderer.h"
 #include "civ3/ui/popup.h"
 
 #include <charconv>
@@ -37,7 +38,6 @@ CIV3_HAND_WRITTEN(popup_clear_choices);
 CIV3_HAND_WRITTEN(popup_set_position);
 CIV3_HAND_WRITTEN(popup_set_title);
 CIV3_RECOMPILED(resource_is_strategic);
-CIV3_RECOMPILED(map_resource_sprite);
 CIV3_HAND_WRITTEN(popup_picture_set);
 CIV3_RECOMPILED(unit_icon_index);
 CIV3_HAND_WRITTEN(sprite_draw);
@@ -220,8 +220,8 @@ void city_form_button(rc::Cpu& c, CityForm self, int32_t id) {
 			append(c, globals::temp_str, globals::str_colon);
 			const uint32_t spare = player(c, city().owner()).spare_resources().get();
 			append_decimal(c, globals::temp_str, rc::rd8(c.mem, spare + u32(g)) + 1);
-			const uint32_t sprite = call_method(c, civ3_map_resource_sprite, globals::map_grid_object,
-			                                    {u32(good.icon()), 0});
+			const uint32_t sprite =
+				direct<map_renderer_resource_sprite>(c, MapRenderer(c, globals::map_grid_object), good.icon().get(), false);
 			popup.unknown_13d8() = s32(Field<uint32_t>(c.mem, popup.addr + Popup::no_image_at) ? 0 : sprite);
 			call_method(c, civ3_popup_picture_set, popup.addr + Popup::image_at, {sprite, globals::temp_str, u32(g)});
 		}

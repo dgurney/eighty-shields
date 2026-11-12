@@ -103,6 +103,8 @@ fn build_format(name: &str) -> Vec<Item> {
         // The map's sections (WCHR, WMAP, TILE, CONT), whose readers give the records on to the
         // map's readers, which the tests stub.
         "map" => f.push(Bytes(0x10)),
+        // A landmass (CONT): land or water, and its tiles (continent_read).
+        "continent" => f.extend([Dword, Dword]),
         "game" => {
             f.extend([Dword, Dword, Count('c'), Array('c', 4)]);
             repeat(12, &mut f);
@@ -117,9 +119,9 @@ fn build_format(name: &str) -> Vec<Item> {
     f
 }
 
-const FORMAT_NAMES: [&str; 16] = [
+const FORMAT_NAMES: [&str; 17] = [
     "culture", "difficulty", "era", "espionage", "experience", "worker_job", "world_size", "leader", "city", "colony",
-    "start_location", "unit", "rules", "version", "map", "game",
+    "start_location", "unit", "rules", "version", "map", "game", "continent",
 ];
 
 /// FORMATS' entry of the record.
@@ -149,6 +151,7 @@ fn tag_of(name: &str) -> &'static str {
         "game" => "GAME",
         "version" => "VER#",
         "map" => "TILE",
+        "continent" => "CONT",
         _ => panic!("no section of {name}"),
     }
 }

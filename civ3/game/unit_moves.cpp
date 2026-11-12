@@ -18,8 +18,8 @@
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(map_neighbor_index);
-CIV3_RECOMPILED(tile_first_unit_at);
+CIV3_HAND_WRITTEN(map_neighbor_index);
+CIV3_HAND_WRITTEN(tile_first_unit_at);
 CIV3_RECOMPILED(popup_set_text_key);
 CIV3_RECOMPILED(popup_add_choice);
 CIV3_RECOMPILED(popup_show);

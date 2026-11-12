@@ -995,6 +995,7 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
     slot!("map_placement");
     slot!("map_terrain");
     slot!("map_rivers");
+    slot!("map_slots");
     slot!("tile_rules");
     slot!("command_world");
     slot!("unit_commands");

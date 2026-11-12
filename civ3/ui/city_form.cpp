@@ -32,7 +32,7 @@ CIV3_RECOMPILED(scenario_unit_art_path);
 CIV3_RECOMPILED(unit_art_load_animation);
 CIV3_RECOMPILED(map_draw_tile_yields);
 CIV3_HAND_WRITTEN(sprite_draw);
-CIV3_RECOMPILED(map_neighbor_index);
+CIV3_HAND_WRITTEN(map_neighbor_index);
 CIV3_HAND_WRITTEN(surface_draw_line);
 CIV3_HAND_WRITTEN(clamp_int);
 CIV3_HAND_WRITTEN(window_shown);
@@ -88,7 +88,6 @@ CIV3_HAND_WRITTEN(surface_draw_text_fit);
 CIV3_HAND_WRITTEN(city_count_improvements_with_flag);
 CIV3_HAND_WRITTEN(surface_draw_text_right);
 CIV3_RECOMPILED(resource_is_strategic);
-CIV3_RECOMPILED(map_resource_sprite);
 CIV3_HAND_WRITTEN(surface_draw_text_centered);
 CIV3_HAND_WRITTEN(surface_draw_text_centered_in);
 CIV3_HAND_WRITTEN(city_shields_toward_order);
@@ -1390,7 +1389,8 @@ void city_form_draw(rc::Cpu& c, CityForm self) {
 	} else {
 		int32_t x = left + 6;
 		const auto icon = [&](int32_t g) {
-			return method_at(c, depth, civ3_map_resource_sprite, globals::map_grid_object, {u32(goods()[u32(g)].icon()), 0});
+			return direct_at<map_renderer_resource_sprite>(c, depth, MapRenderer(c, globals::map_grid_object),
+			                                               goods()[u32(g)].icon().get(), false);
 		};
 		for (int32_t g = good_count() - 1; g >= 0; --g) {
 			if (!strategic(g)) continue;

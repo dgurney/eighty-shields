@@ -70,10 +70,9 @@ CIV3_HAND_WRITTEN(government_leader_title);
 CIV3_HAND_WRITTEN(race_player);
 CIV3_RECOMPILED(palace_earn_upgrade);
 CIV3_HAND_WRITTEN(city_stop_working_tile);
-CIV3_RECOMPILED(map_neighbor_index);
+CIV3_HAND_WRITTEN(map_neighbor_index);
 CIV3_RECOMPILED(map_remove_radar_tower);
 CIV3_RECOMPILED(map_remove_outpost);
-CIV3_RECOMPILED(tile_has_units);
 CIV3_RECOMPILED(colony_remove);
 CIV3_RECOMPILED(airfield_transfer);
 CIV3_RECOMPILED(airfield_remove);
@@ -951,7 +950,7 @@ int32_t step(rc::Cpu& c, Unit u, int32_t direction, bool fast, uint32_t unused, 
 				const int32_t left = minus(direct_at<max_move_points>(c, depth, u), u.moves_used());
 				bool start = left <= 0;
 				if (!start) {
-					if (static_cast<uint8_t>(method_at(c, depth, civ3_tile_has_units, tile_there(c, depth, nx, ny).addr))) {
+					if (direct_at<civ3::tile::has_units>(c, depth, tile_there(c, depth, nx, ny))) {
 						start = true;
 					} else if (!sees(c, depth, screen_player(c), nx, ny)) {
 						const Game game = the_game(c);

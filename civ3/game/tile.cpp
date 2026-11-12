@@ -11,11 +11,13 @@
 #include "civ3/override.h"
 
 CIV3_HAND_WRITTEN(dataio_construct);
+CIV3_HAND_WRITTEN(dataio_destruct);
 CIV3_HAND_WRITTEN(dataio_write);
 CIV3_HAND_WRITTEN(dataio_read);
 CIV3_HAND_WRITTEN(dataio_record_size);
 CIV3_HAND_WRITTEN(tile_base_construct);
 CIV3_RECOMPILED(animator_remove_animation);
+CIV3_RECOMPILED(tile_base_destruct);
 
 namespace {
 
@@ -122,9 +124,20 @@ void reset(Cpu& c, Tile t, int32_t type) {
 	civ3::direct<base::reset>(c, t, type);
 }
 
+void destruct(Cpu& c, Tile t) {
+	t.vtable() = civ3::globals::tile_vtable;
+	t.io().vtable() = civ3::globals::tile_dataio_vtable;
+	if (const uint32_t effect = t.effect())
+		civ3::call_method(c, civ3_animator_remove_animation, civ3::globals::animator, {effect, 1});
+	t.effect() = 0;
+	civ3::call_method(c, civ3_dataio_destruct, t.io().addr);
+	civ3::call_method(c, civ3_tile_base_destruct, t.addr);
+}
+
 } // namespace civ3::tile
 
 CIV3_ADAPTER(tile_base_reset, civ3::tile::base::reset);
+CIV3_ADAPTER(tile_destruct, civ3::tile::destruct);
 CIV3_ADAPTER(tile_reset, civ3::tile::reset);
 
 // The records' size, each record's with its header.

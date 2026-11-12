@@ -27,14 +27,13 @@
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(biq_city_has_building);
 CIV3_RECOMPILED(city_recompute_cultural_level);
 CIV3_RECOMPILED(window_shown);
 CIV3_RECOMPILED(cursor_refresh);
-CIV3_RECOMPILED(game_resize_continents);
+CIV3_HAND_WRITTEN(game_resize_continents);
 CIV3_RECOMPILED(game_wonder_built);
 CIV3_RECOMPILED(map_add_victory_location);
-CIV3_RECOMPILED(map_alloc_resource_counts);
+CIV3_HAND_WRITTEN(map_alloc_resource_counts);
 CIV3_RECOMPILED(map_refresh_tile);
 CIV3_RECOMPILED(map_view_redraw_tiles);
 CIV3_RECOMPILED(map_view_refresh);
@@ -500,7 +499,7 @@ void place_scenario_cities(Cpu& c, Map map) {
 			const int32_t player = r.owner_type() == owner_civilization
 			                           ? race_player(c, depth, civilization(c, r.owner()))
 			                           : slot_of(r.owner());
-			if (!static_cast<uint8_t>(method_at(c, depth, civ3_biq_city_has_building, r.addr, {u32(b)}))) continue;
+			if (!direct_at<biq::city::has_building>(c, depth, r, b)) continue;
 			const City city = direct_at<city_at>(c, depth, r.x(), r.y());
 			if (!city) continue;
 			if ((building().characteristics() & small_wonder) &&

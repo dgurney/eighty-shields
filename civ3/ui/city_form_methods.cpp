@@ -61,7 +61,7 @@ CIV3_HAND_WRITTEN(form_fill_area);
 CIV3_HAND_WRITTEN(feedback_on);
 CIV3_HAND_WRITTEN(feedback_play);
 CIV3_RECOMPILED(main_screen_tile_from_point);
-CIV3_RECOMPILED(map_neighbor_index);
+CIV3_HAND_WRITTEN(map_neighbor_index);
 CIV3_RECOMPILED(city_worker_of_tile);
 CIV3_RECOMPILED(map_draw_tile_yields);
 CIV3_RECOMPILED(scroll_bar_defaults_small);

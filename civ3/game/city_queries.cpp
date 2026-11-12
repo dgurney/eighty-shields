@@ -40,7 +40,7 @@ CIV3_RECOMPILED(map_largest_adjacent_sea);
 CIV3_RECOMPILED(map_has_fresh_water);
 CIV3_RECOMPILED(map_river_within);
 CIV3_RECOMPILED(map_lake_within);
-CIV3_RECOMPILED(tile_resource_visible_to);
+CIV3_HAND_WRITTEN(tile_resource_visible_to);
 CIV3_RECOMPILED(player_improvement_cost);
 CIV3_RECOMPILED(city_building_age);
 

@@ -7,8 +7,8 @@
 #include "civ3/game/biq/building.h"
 #include "civ3/game/labels.h"
 #include "civ3/ui/civilopedia_page.h"
+#include "civ3/ui/map_renderer.h"
 
-CIV3_RECOMPILED(map_resource_sprite);
 
 namespace civ3::ui {
 
@@ -35,7 +35,8 @@ uint32_t allowed_heading(int32_t kind) {
 // The map's sprite of the resource, which stands for a picture it has no
 // file of.
 Sprite map_sprite(rc::Cpu& c, CivilopediaEntry self) {
-	return {c, call_method(c, civ3_map_resource_sprite, globals::map_grid_object, {u32(resource(c, self.record()).icon()), 0})};
+	return {c, direct<map_renderer_resource_sprite>(c, MapRenderer(c, globals::map_grid_object),
+	                                                resource(c, self.record()).icon().get(), false)};
 }
 
 } // namespace

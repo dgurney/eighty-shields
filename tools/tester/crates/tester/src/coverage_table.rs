@@ -9,6 +9,11 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "a tile search of a range other than 0, and one not of the overlays as the player knows them: its only caller is path_finder_find (0x0052c78a) for kinds with bit 4, which only the bombard's check passes (unit_check_bombard_target, civ3/game/unit_strikes.cpp: kinds 0x2007 or 0x2207, range 0, known-only 1; the other callers' kinds, the retreat's 0x101, the airdrop's 1, the airlift's 0x1002, the precision strike's 2 and the rebase's 0x403, lack it), so its one place is neighbor_offset's 0, the target itself, which never wraps (0x0052be53 to 0x0052be80), the range's count of places is never 0 (0x0052c056), and the features' second chance (0x0052bfef to 0x0052c045) never runs",
     },
     Unreachable {
+        name: "map_object_destruct",
+        blocks: &[0x005952B2],
+        reason: "the null test of its `this` that the cast to the list item compiles to: its callers pass a landmass, building or victory location they hold, never null: the deleting destructors' `this` (0x005d8c8a, 0x005da8e3; 0x005e1060's item less 0x1c, reached only through the item's vtable 0x00670508), the array iterators' elements of new[]'s arrays (0x005d8c6d, and as the destructor of 0x005d8ba0's and 0x005d8f80's constructions) and two unwind funclets (0x00661170, 0x00662cc0), which never run",
+    },
+    Unreachable {
         name: "flak_units_construct",
         blocks: &[0x005B2609],
         reason: "the range error's throw (0x005b2609 to the throw at 0x005b265e), of a slot past the vector's size: the vector's insert of the four slots (0x005b25d3) gives it storage of four, which only a failed allocation at startup, out of memory, does not, and nothing changes it before the four subscripts (0x005b25da to 0x005b25f4)",

@@ -127,6 +127,11 @@ int32_t movement_cost(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 int32_t set_unit_path(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to_x, int32_t to_y, Unit u,
                       int32_t player, uint32_t flags, gaddr<int32_t> length);
 
+// The network's arrays freed, and the network deleted where bit 0 of
+// `flags` is set; and the path finder's (0x0066c8f8's slot 0).
+TradeNet scalar_deleting_destructor(rc::Cpu& c, TradeNet net, uint32_t flags);
+uint32_t path_finder_scalar_deleting_destructor(rc::Cpu& c, uint32_t finder, uint32_t flags);
+
 // A city gone (civ3/game/city_raze.cpp): the connections of each player in
 // the game, and of `player`, that is not at war with `player` recomputed
 // without the city, then the resources.
@@ -144,3 +149,5 @@ CIV3_NATIVE(thiscall, civ3::trade_net::movement_cost, trade_net_movement_cost);
 CIV3_NATIVE(thiscall, civ3::trade_net::set_unit_path, trade_net_set_unit_path);
 CIV3_NATIVE(thiscall, civ3::trade_net::remove_city, trade_net_remove_city);
 CIV3_NATIVE(thiscall, civ3::trade_net::add_city, trade_net_add_city);
+CIV3_NATIVE(thiscall, civ3::trade_net::scalar_deleting_destructor, trade_net_scalar_deleting_destructor);
+CIV3_NATIVE(thiscall, civ3::trade_net::path_finder_scalar_deleting_destructor, path_finder_scalar_deleting_destructor);

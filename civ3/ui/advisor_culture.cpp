@@ -25,7 +25,7 @@ CIV3_RECOMPILED(culture_advisor_destruct);
 CIV3_HAND_WRITTEN(culture_building_points);
 CIV3_RECOMPILED(date_before);
 CIV3_HAND_WRITTEN(date_append_text);
-CIV3_RECOMPILED(map_wrapped_offset);
+CIV3_HAND_WRITTEN(map_minimap_place);
 CIV3_RECOMPILED(play_sound_effect);
 CIV3_RECOMPILED(scroll_bar_defaults_small);
 CIV3_RECOMPILED(_stricmp);
@@ -574,7 +574,7 @@ void culture_advisor_draw_map(rc::Cpu& c, Form self, bool redraw, int32_t x, int
 		// The city's place in the map's pixels, which the function fills through pointers; the call goes below them.
 		constexpr uint32_t depth = 8;
 		const uint32_t px = c.esp - 4, py = c.esp - 8;
-		call_at(c, depth, civ3_map_wrapped_offset, {u32(x), u32(y), px, py, rd(c, view + 0xb10), rd(c, view + 0xb14)});
+		call_at(c, depth, civ3_map_minimap_place, {u32(x), u32(y), px, py, rd(c, view + 0xb10), rd(c, view + 0xb14)});
 		const int32_t at_x = rds(c, px), at_y = rds(c, py);
 		call_method(c, civ3_opengl_set_opacity, globals::opengl_renderer, {0xc0});
 		call_method(c, civ3_opengl_set_line_width, globals::opengl_renderer, {1});

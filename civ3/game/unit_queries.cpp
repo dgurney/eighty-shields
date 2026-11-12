@@ -17,8 +17,8 @@
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(map_distance_sum);
-CIV3_RECOMPILED(map_neighbor_index);
+CIV3_HAND_WRITTEN(map_distance_sum);
+CIV3_HAND_WRITTEN(map_neighbor_index);
 CIV3_HAND_WRITTEN(city_upgrade_type);
 
 namespace {

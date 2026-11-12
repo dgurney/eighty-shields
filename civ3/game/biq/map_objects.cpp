@@ -205,6 +205,12 @@ CIV3_THISCALL(biq_unit_read, 1) {
 	return in.finish();
 }
 
+bool civ3::biq::city::has_building(rc::Cpu&, City r, int32_t building) {
+	for (int32_t i = 0; i < r.building_count(); ++i)
+		if (r.buildings()[static_cast<uint32_t>(i)] == building) return true;
+	return false;
+}
+
 // The writes.
 
 // The building count is read after it is written; the buildings are
@@ -245,6 +251,7 @@ int32_t civ3::biq::unit::write(rc::Cpu& c, Unit r, gaddr<CrtFile> file) {
 }
 
 CIV3_ADAPTER(biq_city_write, civ3::biq::city::write);
+CIV3_ADAPTER(biq_city_has_building, civ3::biq::city::has_building);
 CIV3_ADAPTER(biq_colony_write, civ3::biq::colony::write);
 CIV3_ADAPTER(biq_start_location_write, civ3::biq::start_location::write);
 CIV3_ADAPTER(biq_unit_write, civ3::biq::unit::write);

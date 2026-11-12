@@ -396,6 +396,11 @@ struct Map : View<Map, MapLayout> {
 
 	// The vtable's slots (thiscall) that hand-written code calls.
 	enum Slot : uint32_t {
+		// (count) -> bool in al: the map's tiles made for `count`
+		// (map_allocate_tiles).
+		allocate_tiles_slot = 0x000,
+		// (): the tiles deleted (map_free_tiles).
+		free_tiles_slot = 0x010,
 		// (): the list of landmasses completed, as the CONT section's reader
 		// completes it (map_finish_continents), and sorted, the land's first
 		// and the largest first (map_finish_sorted_continents; the base
@@ -416,12 +421,15 @@ struct Map : View<Map, MapLayout> {
 		tile_xy_slot = 0x030,
 		// (index) -> tiles[index], unchecked.
 		tile_unchecked_slot = 0x034,
+		// (tiles) -> bool in al: a tile made for each of the map's into the
+		// array (map_make_tiles, the base's map_base_make_tiles).
+		make_tiles_slot = 0x04c,
 		// (x, y) -> bool in al: fresh water at or near (x, y)
 		// (map_has_fresh_water).
 		has_fresh_water_slot = 0x060,
 		// (x, y, x2, y2, limit) -> the number (neighbor_offset's) of the
-		// place (x2, y2) around (x, y), the shorter way round where the map
-		// wraps (map_neighbor_index).
+		// place (x2, y2) around (x, y), the shorter way round whether or not
+		// the map wraps (map_neighbor_index).
 		neighbor_index_slot = 0x070,
 		// (): the landmasses found again (map::find_landmasses).
 		find_landmasses_slot = 0x07c,
@@ -430,7 +438,7 @@ struct Map : View<Map, MapLayout> {
 		fix_terrain_slot = 0x080,
 		// (index) -> &continents[index], unchecked (map::continent_at).
 		continent_slot = 0x084,
-		// () -> the count of the landmasses (0x005dc360).
+		// () -> the count of the landmasses (continent_count).
 		continent_count_slot = 0x088,
 		// (tag, index, void** out): the game's scenario's record accessor,
 		// whatever map it is called on; for an index of -1, the section's
@@ -489,6 +497,19 @@ int32_t distance_y(rc::Cpu& c, Map map, int32_t y1, int32_t y2);
 int32_t distance(rc::Cpu& c, Map map, int32_t x1, int32_t y1, int32_t x2, int32_t y2);
 // The city at (x, y) on the game's map, or none.
 City city_at(rc::Cpu& c, int32_t x, int32_t y);
+// Half the sum of distance_x and distance_y.
+int32_t distance_sum(rc::Cpu& c, Map map, int32_t x1, int32_t y1, int32_t x2, int32_t y2);
+// The number (neighbor_offset's) of (x2, y2) around (x, y), the shorter way
+// round, whether or not the map wraps; -1 if it is not among the first
+// `limit`.
+int32_t neighbor_index(rc::Cpu& c, Map map, int32_t x, int32_t y, int32_t x2, int32_t y2, int32_t limit);
+// (x, y) on a picture of the game's map `width` by `height` (the advisors'
+// maps); 1 for a place off the map, else 0.
+int32_t minimap_place(rc::Cpu& c, int32_t x, int32_t y, gaddr<int32_t> out_x, gaddr<int32_t> out_y, int32_t width,
+                      int32_t height);
+// The first unit on (x, y) of the game's map in the tile units' list, and its
+// next; -1 off the map.
+int32_t first_unit_at(rc::Cpu& c, int32_t x, int32_t y, gaddr<int32_t> next);
 
 // Who holds (x, y) on the game's map (civ3/game/occupancy.cpp), as player
 // ids, -1 for none. The owner of the city there, and of the colony (or other
@@ -542,6 +563,10 @@ CIV3_NATIVE(thiscall, civ3::map::distance_x, map_distance_x);
 CIV3_NATIVE(thiscall, civ3::map::distance_y, map_distance_y);
 CIV3_NATIVE(thiscall, civ3::map::distance, map_distance);
 CIV3_NATIVE(cdecl, civ3::map::city_at, city_at);
+CIV3_NATIVE(thiscall, civ3::map::distance_sum, map_distance_sum);
+CIV3_NATIVE(thiscall, civ3::map::neighbor_index, map_neighbor_index);
+CIV3_NATIVE(cdecl, civ3::map::minimap_place, map_minimap_place);
+CIV3_NATIVE(cdecl, civ3::map::first_unit_at, tile_first_unit_at);
 CIV3_NATIVE(cdecl, civ3::map::city_owner_at, city_owner_at);
 CIV3_NATIVE(cdecl, civ3::map::building_owner_at, building_owner_at);
 CIV3_NATIVE(cdecl, civ3::map::combat_occupier_at, combat_occupier_at);

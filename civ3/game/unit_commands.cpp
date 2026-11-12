@@ -26,7 +26,7 @@
 #include "civ3/override.h"
 #include "civ3/ui/popup.h"
 
-CIV3_RECOMPILED(tile_first_unit_at);
+CIV3_HAND_WRITTEN(tile_first_unit_at);
 CIV3_HAND_WRITTEN(unit_carried_count);
 CIV3_HAND_WRITTEN(city_count_improvements_with_flag);
 CIV3_HAND_WRITTEN(city_get_order);
