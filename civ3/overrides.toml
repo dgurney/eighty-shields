@@ -5871,7 +5871,10 @@ level = "native"
 
 [main_screen_production_menu]
 address = 0x004e79b0
-recompiled = true
+args = ["ecx=main-screen-menu", "command-city", "span:0,1023", "span:0,767"]
+globals = { map = "map-world", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
 
 [main_screen_hides_unit]
 address = 0x004e3d90
@@ -6520,10 +6523,15 @@ globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-
 returns = "none"
 level = "native"
 
-# A job's mode at a tile the player picks (unit, mode) [guess].
+# A job's mode at a tile the player picks: its callers pass the modes 0x11
+# to 0x13 (main_screen_road_to_tile's, main_screen_railroad_to_tile's and
+# main_screen_issue_command's for 0x40000004).
 [main_screen_job_to_tile]
 address = 0x004e2c30
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor", "only-of:0x11,0x12,0x13"]
+globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7", cursor_hot_x = "cursor-hot-spots" }
+returns = "none"
+level = "native"
 
 [main_screen_road_to_tile]
 address = 0x004d97b0

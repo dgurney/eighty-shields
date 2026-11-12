@@ -3,6 +3,7 @@
 // the game's commands, and the messages it shows on the map.
 #pragma once
 
+#include "civ3/game/city.h"
 #include "civ3/game/unit.h"
 #include "civ3/native.h"
 #include "civ3/ui/controls.h"
@@ -766,6 +767,15 @@ void main_screen_start_turns(rc::Cpu& c, MainScreen self);
 uint8_t main_screen_watches_unit_at(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, Unit u);
 uint8_t main_screen_hides_unit(rc::Cpu& c, MainScreen self, Unit u);
 
+// A worker's job to a tile (civ3/ui/main_screen_jobs.cpp, 0x004e2c30): the
+// mode of a road (0x11), a railroad (0x12) or a colony that either leads to
+// (0x13), where `u`'s type and its owner's techs and resources allow it,
+// with its cursor and the target under the mouse; and the production menu of
+// `city` at (sx, sy), its choice the city's production (in a network game
+// sent).
+void main_screen_job_to_tile(rc::Cpu& c, MainScreen self, Unit u, int32_t mode);
+void main_screen_production_menu(rc::Cpu& c, MainScreen self, City city, int32_t sx, int32_t sy);
+
 } // namespace ui
 } // namespace civ3
 
@@ -881,3 +891,5 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_debug_start, main_screen_debug_start
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_start_turns, main_screen_start_turns);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_watches_unit_at, main_screen_watches_unit_at);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_hides_unit, main_screen_hides_unit);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_job_to_tile, main_screen_job_to_tile);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_production_menu, main_screen_production_menu);

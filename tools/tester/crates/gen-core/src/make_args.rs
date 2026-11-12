@@ -118,6 +118,8 @@ pub const COMMAND_WORLDS: &[&str] = &[
     "main_screen_debug_start",
     "main_screen_watches_unit_at",
     "main_screen_hides_unit",
+    "main_screen_job_to_tile",
+    "main_screen_production_menu",
 ];
 // The search path's folders as the game sets them at its start, where a state
 // leaves them unwritten: no scenario's folder, the expansion's folder, which is

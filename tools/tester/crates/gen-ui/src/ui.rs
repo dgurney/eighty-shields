@@ -1145,6 +1145,41 @@ fn right_click_menu(cx: &mut Cx, n: i64) -> R<()> {
     Ok(())
 }
 
+/// The production menu's items and what they link to: the Civilopedia's entries (its 0x9070, the last, and
+/// 0x9178, their table), each of a kind (0x10c: 9 for a unit type's) and a record (0x110), and the items' ids,
+/// links of them (city_production_menu adds the improvements' and the unit types' entries).
+fn production_menu(cx: &mut Cx, screen: i64) -> R<()> {
+    const ENTRIES: i64 = 8;
+    // The menu opens at the click's place on the screen (window_to_screen): the main screen is the game's top
+    // window over the whole screen, at 0 and scrolled by none (0x1ac to 0x1c0), and without a parent (its flag
+    // 0x20 clear).
+    cx.st.write(screen + 0x9C, &d(0));
+    for at in [0x1AC, 0x1B0, 0x1BC, 0x1C0] {
+        cx.st.write(screen + at, &d(0));
+    }
+    let mut table = Vec::new();
+    for _ in 0..ENTRIES {
+        let entry = place(cx, 0x114)?;
+        let kind = cx.rng.choice(&[9, 9, 0x13, 4]);
+        let record = cx.rng.randrange_to(4);
+        cx.st.write(entry + 0x10C, &words(&[kind, record]));
+        table.push(entry);
+    }
+    let at = place(cx, 4 * ENTRIES)?;
+    cx.st.write(at, &words(&table));
+    let pedia = cx.places["civilopedia"];
+    cx.st.write(pedia + 0x9070, &d(ENTRIES - 1));
+    cx.st.write(pedia + 0x9178, &d(at));
+    let n = cx.rng.choice(&[0, 1, 5, 23, 30]);
+    right_click_menu(cx, n)?;
+    let menu = cx.places["right_click_menu"];
+    for k in 0..n {
+        let id = cx.rng.randrange_to(ENTRIES);
+        cx.st.write(menu + MENU_ITEMS + MENU_ITEM_SIZE * k + 8, &d(id));
+    }
+    Ok(())
+}
+
 fn main_screen_menu(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let a = main_screen_keys(cx, edge)?;
     let q = cx.ctx.get::<Query>().expect("a unit's world").clone();
@@ -1159,8 +1194,13 @@ fn main_screen_menu(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         cx.st.write(r.types + UNIT_TYPE_SIZE * t + 0xA0, &d(base));
     }
     cx.st.write(cx.places["menu_unit_items"], &[0; 0x10]);
-    // The menu empty, as its clear leaves it, for the stubs to add to.
-    right_click_menu(cx, 0)?;
+    // The menu empty, as its clear leaves it, for the stubs to add to; but for the production menu, whose
+    // items city_production_menu's stub leaves as they are: some, more than the 22 a page shows now and then.
+    if cx.ctx.function == "main_screen_production_menu" {
+        production_menu(cx, a)?;
+    } else {
+        right_click_menu(cx, 0)?;
+    }
     // The units' own names (unit.h, 0x74), which the menu sorts them by: empty, as their init leaves
     // them, or one the player gave.
     let mem = snapshot(cx);
