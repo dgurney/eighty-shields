@@ -5,15 +5,19 @@
 #include "civ3/ui/advisors.h"
 
 #include "civ3/game/game.h"
+#include "civ3/game/scenario.h"
 #include "civ3/game/player.h"
+#include "civ3/game/unit.h"
 #include "civ3/override.h"
 #include "civ3/ui/advisor_culture.h"
 #include "civ3/ui/advisor_domestic.h"
+#include "civ3/ui/advisor_military.h"
 #include "civ3/ui/advisor_trade.h"
 #include "civ3/ui/controls.h"
 
 CIV3_RECOMPILED(text_param_int);
 CIV3_RECOMPILED(text_param_string);
+CIV3_HAND_WRITTEN(clamp_int);
 
 namespace civ3::ui {
 
@@ -170,9 +174,109 @@ bool science_advisor_advice(rc::Cpu& c, AdvisorWords self, uint32_t text) {
 	}
 }
 
+namespace {
+// A unit's weight in the military advisor's rank: its attack by its hit
+// points left, thrice, its type's bombard strength, and twice its defence
+// with its fortification's bonus by its hit points left.
+int32_t military_weight(rc::Cpu& c, Unit u) {
+	const auto left = [&] {
+		const int32_t most = direct_at<units::max_hit_points>(c, depth, u);
+		return static_cast<int32_t>(call_at(c, depth, civ3_clamp_int, {u32(most - u.damage()), 0, 9999}));
+	};
+	const int32_t attack_hp = left(), defence_hp = left();
+	const int32_t bonus = direct_at<units::fortification_bonus>(c, depth, u);
+	const int32_t defence = direct_at<units::defence_strength>(c, depth, u);
+	const int32_t bombard = the_scenario(c).unit_types()[u32(u.type())].bombard_strength();
+	const int32_t attack = direct_at<units::attack_strength>(c, depth, u);
+	return attack * attack_hp * 3 + bombard + (bonus + 100) * defence * defence_hp / 100 * 2;
+}
+} // namespace
+
+// The military advisor's word (0x00429970), by its count, each section's
+// lines skipped as script_line_skip says but the last's:
+// 0 the player's military against the civilization the screen shows, which
+//   must be in the game and not the barbarians: MILITARYADVICERANK_WEAK
+//   under four fifths of it, STRONG over five fourths, else AVERAGE;
+// 1 its units' support: TOO_COSTLY where its income is within its cities
+//   and its units cost upkeep, else NOTENOUGHUNITS, with its best unit
+//   where it has one;
+// 2 a barbarian tribe's city (MILITARYADVICEBARBARIANS);
+// 3 where its spy can act, the spy's kind may plant a spy (ESPN record 4),
+//   and a civilization in the game it has met has a capital and none of
+//   its spies (MILITARYADVICEMOLE).
+// Whether a word was said: where its section is missing too.
+bool military_advisor_advice(rc::Cpu& c, AdvisorWords self, uint32_t text) {
+	const auto me = [&] { return player(c, rc::rd32(c.mem, globals::screen_player)); };
+	const uint32_t military = globals::military_advisor;
+	const auto shown = [&] { return direct_at<military_advisor_shown_player>(c, depth, military); };
+	const auto skipping = [&](uint32_t name) {
+		advisor_say_skipping(c, depth, self.addr, name, text);
+		return true;
+	};
+	switch (self.said()[2]) {
+	case 0: {
+		if (!player(c, u32(shown())).id()) return false;
+		if (!(the_game(c).player_bits() & (1u << (u32(player(c, u32(shown())).id()) & 31)))) return false;
+		int32_t mine = 0, theirs = 0;
+		const IdList units = the_unit_list(c);
+		for (int32_t k = 0; k <= units.last(); ++k) {
+			const Unit u = find_unit(units, k);
+			if (!u) continue;
+			if (u.owner() == shown()) theirs += military_weight(c, u);
+			else if (u.owner() == static_cast<int32_t>(rc::rd32(c.mem, globals::screen_player))) mine += military_weight(c, u);
+		}
+		return skipping(mine < theirs * 4 / 5   ? globals::str_militaryadvicerank_weak
+		                : theirs < mine * 4 / 5 ? globals::str_militaryadvicerank_strong
+		                                        : globals::str_militaryadvicerank_average);
+	}
+	case 1: {
+		const int32_t cities = me().city_count();
+		if (direct_at<players::compute_income>(c, depth, me()) <= cities &&
+		    direct_at<players::units_maintenance>(c, depth, me(), me().government()) > 0)
+			return skipping(globals::str_militaryadvicesupport_too_costly);
+		const int32_t best = direct_at<players::best_unit>(c, depth, me());
+		if (best == -1) return skipping(globals::str_militaryadvicesupport_notenoughunits);
+		call_at(c, depth, civ3_text_param_string, {0, the_scenario(c).unit_types()[u32(best)].name().addr, ~0u, ~0u});
+		return skipping(globals::str_militaryadvicesupport_notenoughunits_bestunit);
+	}
+	case 2: {
+		// The tribe, which the city's search writes 4 below the entry esp.
+		const uint32_t tribe_at = c.esp - 4;
+		const City city = direct_at<players::city_for_message>(c, 0x18, me(), -1, gaddr<int32_t>(tribe_at));
+		if (!city) return false;
+		// A tribe's name is a city name of the barbarians' civilization.
+		const uint32_t tribe = the_scenario(c).civilizations()[0].city_names()[rc::rd32(c.mem, tribe_at)].addr;
+		call_at(c, depth, civ3_text_param_string, {0, tribe, ~0u, ~0u});
+		call_at(c, depth, civ3_text_param_string, {1, city.addr + u32(offsetof(CityLayout, name)), ~0u, ~0u});
+		return skipping(globals::str_militaryadvicebarbarians);
+	}
+	case 3: {
+		const Espionage spy = me().espionage()[1];
+		if (!static_cast<uint8_t>(call_virtual(c, spy.addr, 0x14))) return false;
+		// The ESPN record of the spy's planting (4): whether the spy's kind performs it.
+		if (!(the_scenario(c).espionage()[4].performed_by() & spy.kind())) return false;
+		uint32_t p = 1;
+		for (; p < 32; ++p) {
+			const Player them = player(c, p);
+			if (!(the_game(c).player_bits() & (1u << (u32(them.id()) & 31)))) continue;
+			if (!(me().contact()[p] & Player::has_contact)) continue;
+			if (me().spy()[p]) continue;
+			if (them.capital() != -1) break;
+		}
+		if (p == 32) return false;
+		// The line's parse position and advisors_evaluate's results, deeper
+		// in this frame than the other words'.
+		advisor_say_script(c, 0x28, globals::str_militaryadvicemole, text, c.esp - 8, c.esp - 0x10, c.esp - 0xc);
+		return true;
+	}
+	default: return false;
+	}
+}
+
 } // namespace civ3::ui
 
 CIV3_ADAPTER(domestic_advisor_advice, civ3::ui::domestic_advisor_advice);
 CIV3_ADAPTER(trade_advisor_advice, civ3::ui::trade_advisor_advice);
 CIV3_ADAPTER(culture_advisor_advice, civ3::ui::culture_advisor_advice);
 CIV3_ADAPTER(science_advisor_advice, civ3::ui::science_advisor_advice);
+CIV3_ADAPTER(military_advisor_advice, civ3::ui::military_advisor_advice);

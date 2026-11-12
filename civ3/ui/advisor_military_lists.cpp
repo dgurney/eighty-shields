@@ -314,8 +314,12 @@ void military_advisor_draw(rc::Cpu& c, uint32_t self) {
 	call_method(c, civ3_advisor_draw, self);
 }
 
+// The player the screen shows (0x00574cd0), or -1.
+int32_t military_advisor_shown_player(rc::Cpu& c, uint32_t self) { return shown_player(c, self); }
+
 } // namespace civ3::ui
 
 CIV3_ADAPTER(military_advisor_list_by_type, civ3::ui::military_advisor_list_by_type);
 CIV3_ADAPTER(military_advisor_draw_type_row, civ3::ui::military_advisor_draw_type_row);
 CIV3_ADAPTER(military_advisor_draw, civ3::ui::military_advisor_draw);
+CIV3_ADAPTER(military_advisor_shown_player, civ3::ui::military_advisor_shown_player);

@@ -954,6 +954,11 @@ pub fn money(cx: &mut Cx, q: &CityQuery, k: i64, player: i64) -> R<()> {
         u.put_u32(UNIT_STATE as usize, state);
         u.put_u32(0xB0, q.x);
         u.put_u32(0xB4, q.y);
+        if cx.ctx.function == "military_advisor_advice" {
+            // Its experience, an EXPR record's index (the game has four), which the advisor's weighing of its hit
+            // points reads.
+            u.put_u32(0x44, cx.rng.randrange_to(4));
+        }
         let a = place_sparse(cx, &u)?;
         items.push(if cx.rng.random() < 0.05 { 0 } else { a + UNIT_ITEM });
     }

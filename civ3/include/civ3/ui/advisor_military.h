@@ -11,6 +11,9 @@
 
 namespace civ3::ui {
 
+// The player the screen shows (its 0x35c4), or -1.
+int32_t military_advisor_shown_player(rc::Cpu& c, uint32_t self);
+
 // The text of a script's snippet made an advisor's word (0x0042b580), but
 // for advisor 6, which has none.
 void advisor_say_snippet(rc::Cpu& c, AdvisorWords self, int32_t advisor, uint32_t snippet);
@@ -138,3 +141,4 @@ CIV3_NATIVE(thiscall, civ3::ui::military_advisor_choose_player, military_advisor
 CIV3_NATIVE(thiscall, civ3::ui::military_advisor_unit_menu, military_advisor_unit_menu);
 CIV3_NATIVE(thiscall, civ3::ui::military_advisor_reset, military_advisor_reset);
 CIV3_NATIVE(thiscall, civ3::ui::military_advisor_draw, military_advisor_draw);
+CIV3_NATIVE(thiscall, civ3::ui::military_advisor_shown_player, military_advisor_shown_player);

@@ -59,14 +59,20 @@ fn game_stubs_2_0(t: &mut Tables) {
     // And what a new tech calls of the screens: the civilopedia's entry, the
     // diplomats' screen, the map revealed, the era's splash, a unit's art,
     // and a city of a player's to name, none or the world's (NEAREST_CITY)
-    // as the queue's bit 0 says.
+    // as the queue's bit 0 says, with the tribe of the camp near it where
+    // the caller asks for one: none (-1) without a city, else one of the
+    // game's 0x4C (Game's unknown_070), the city's id's low six bits.
     t.game("civilopedia_open", g(2, rl(&["ret 8"])).this().game());
     t.game("espionage_screen_open", g(1, rl(&["ret 4"])).this().game());
     t.game("map_reveal", g(1, rl(&["ret 4"])).this().game());
     t.game("era_splash_show", g(1, rl(&["ret 4"])).this().game());
     t.game("unit_refresh_art", g(1, rl(&["ret 4"])).this().game());
-    t.game("player_city_for_message", g(2, cat(&[&RESULT, &l(&["test al, 1", "mov eax, 0", "jnz 5f"]),
-        &world_object(NEAREST_CITY), &l(&["5:", "ret 8"])])).this().game());
+    t.game("player_city_for_message", g(2, cat(&[
+        &l(&["mov edx, dword ptr [esp+8]", "test edx, edx", "jz 7f", "mov dword ptr [edx], -1", "7:"]),
+        &RESULT, &l(&["test al, 1", "mov eax, 0", "jnz 5f"]), &world_object(NEAREST_CITY),
+        &l(&["test eax, eax", "jz 5f", "mov edx, dword ptr [esp+8]", "test edx, edx", "jz 5f",
+            "mov ecx, dword ptr [eax+0x20]", "and ecx, 0x3f", "mov dword ptr [edx], ecx", "5:", "ret 8"]),
+    ])).this().game());
     // And the popup's destructor's, which it inlines.
     t.game("popup_reset", g(0, rl(&["ret"])).this().game());
     // as pcx.rs's

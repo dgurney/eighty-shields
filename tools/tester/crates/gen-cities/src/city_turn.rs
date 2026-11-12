@@ -1426,6 +1426,33 @@ fn reviewer_block(cx: &mut Cx, player: i64) -> R<(i64, i64)> {
     Ok((block, n))
 }
 
+/// A player's two espionage objects whole, as the player's constructor makes them: the vtable, whose slot 0x14
+/// (whether it can act) a callback answers, the owner and the kind (1 the diplomat's, 2 the spy's).
+fn espionage_objects(cx: &mut Cx, player: i64, id: i64) -> R<()> {
+    let mut slots = vec![0i64; 6];
+    slots[5] = cx.guests["thiscall0"].entry();
+    let vtable = place(cx, &le_words(slots))?;
+    for i in 0..2 {
+        let at = player + PLAYER_ESPIONAGE + ESPIONAGE_SIZE * i;
+        cx.st.write32(at, vtable);
+        cx.st.write32(at + 0x1C, id);
+        cx.st.write32(at + 0x28, i + 1);
+    }
+    Ok(())
+}
+
+/// The barbarians' tribes' names, which name a camp's barbarians: the barbarians' civilization's city names
+/// (city_capture.cpp's tribe_name), one for each of the game's tribes (Game's unknown_070, 0x4C bytes, which
+/// place_camp_units indexes by a camp's tribe).
+fn tribe_names(cx: &mut Cx) -> R<()> {
+    const TRIBES: i64 = 0x4C;
+    let names: Vec<u8> = (0..TRIBES).flat_map(|i| civ3_gen_units::ljust(format!("Tribe {i}").as_bytes(), 24)).collect();
+    let at = place(cx, &names)?;
+    let civs = read32(cx.st, cx.places["scenario_civilizations"]);
+    cx.st.write32(civs + 0x14, at);
+    Ok(())
+}
+
 /// The kinds' values, before the capitals are settled.
 fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
     match base {
@@ -2200,17 +2227,7 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
                 }
             }
             if cx.ctx.function == "player_plan_espionage" {
-                // Its two espionage objects whole, as the player's constructor makes them: the vtable, whose slot 0x14
-                // (whether it can act) a callback answers, the owner and the kind (1 the diplomat's, 2 the spy's).
-                let mut slots = vec![0i64; 6];
-                slots[5] = cx.guests["thiscall0"].entry();
-                let vtable = place(cx, &le_words(slots))?;
-                for i in 0..2 {
-                    let at = player + PLAYER_ESPIONAGE + ESPIONAGE_SIZE * i;
-                    cx.st.write32(at, vtable);
-                    cx.st.write32(at + 0x1C, id);
-                    cx.st.write32(at + 0x28, i + 1);
-                }
+                espionage_objects(cx, player, id)?;
             }
             int(if base == "phase-spy" { e } else { player })
         }
@@ -2222,6 +2239,19 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             diplomacy_world(cx)?;
             let id = phase_id(cx.ctx, base);
             espionage_world(cx, id, player)?;
+            if cx.ctx.function == "military_advisor_advice" {
+                // The scenario's experience levels and the PRTO records' hit point bonus (0xa4), which the military
+                // advisor's word weighs units' hit points by, as the install's have it, and the espionage objects
+                // whose spy it asks whether it can act.
+                experience_world(cx)?;
+                let q = query(cx.ctx).clone();
+                for t in 0..q.types {
+                    let v = civ3_gen_checks::real_biq::field_value(cx.rng, "PRTO", 0xA4, 4, true, None)?;
+                    cx.st.write32(q.types_at + cq::TYPE_SIZE * t + 0xA4, v);
+                }
+                espionage_objects(cx, player, id)?;
+                tribe_names(cx)?;
+            }
             cx.ctx.screen_player = Some(id);
             int(id)
         }

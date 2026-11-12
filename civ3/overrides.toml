@@ -1031,7 +1031,7 @@ city_form_kept_domestic_advisor = { address = 0x007409fa, size = 1 }
 city_form_kept_zoom = { address = 0x007409fb, size = 1 }
 city_form_kept_log = { address = 0x007409fc, size = 1 }
 domestic_advisor = { address = 0x00a38c18 }
-military_advisor = { address = 0x00b450f8 }
+military_advisor = { address = 0x00b450f8, size = 0x28d34 }
 map_city_shown = { address = 0x009cb434 }
 # The map's part of the screen, a RECT (left, top, right, bottom), which the
 # main screen centres a tile in (main_screen_center_on).
@@ -24842,7 +24842,17 @@ level = "native"
 
 [military_advisor_advice]
 address = 0x00429970
-recompiled = true
+args = ["ecx=advisor-words", "buffer:0x100"]
+globals = { map = "map-world", script_file = "image:strings", screen_player = "espionage-screen", "military_advisor+0x35c4" = "phase-other", str_militaryadvicerank_weak = "image", str_militaryadvicerank_strong = "image", str_militaryadvicerank_average = "image", str_militaryadvicesupport_too_costly = "image", str_militaryadvicesupport_notenoughunits = "image", str_militaryadvicesupport_notenoughunits_bestunit = "image", str_militaryadvicebarbarians = "image", str_militaryadvicemole = "image" }
+returns = "al"
+level = "native"
+
+# The player the military advisor shows.
+[military_advisor_shown_player]
+address = 0x00574cd0
+args = ["ecx=military-form"]
+returns = "eax"
+level = "native"
 
 [culture_advisor_advice]
 address = 0x0042a200

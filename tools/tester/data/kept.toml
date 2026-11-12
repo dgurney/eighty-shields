@@ -2048,6 +2048,7 @@ menu_unit_items_initialize = { frame = [], registers = [] }
 menu_units_before = { frame = [], registers = [] }
 message_list_delete = { frame = [], registers = [] }
 message_node_delete = { frame = [], registers = [] }
+military_advisor_advice = { frame = [], registers = [] }
 military_advisor_choose_player = { frame = [], registers = [] }
 military_advisor_closing = { frame = [], registers = [] }
 military_advisor_delete = { frame = [], registers = [] }
@@ -2076,6 +2077,7 @@ military_advisor_scroll_set = { frame = [], registers = [] }
 military_advisor_scroll_tracked = { frame = [], registers = [] }
 military_advisor_scrolled = { frame = [], registers = [] }
 military_advisor_show = { frame = [], registers = [] }
+military_advisor_shown_player = { frame = [], registers = [] }
 military_advisor_surface_delete = { frame = [], registers = [] }
 military_advisor_unit_menu = { frame = [], registers = [] }
 military_advisor_wheel = { frame = [], registers = [] }
