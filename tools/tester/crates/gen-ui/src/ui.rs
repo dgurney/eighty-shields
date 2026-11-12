@@ -1552,9 +1552,11 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         }
         "sits-out-leaders" => {
             // The scenario's leaders (LEAD, 0x6c bytes), none or one for each of the eight players, and its human
-            // leader, none or one of them: the turns each sits out at the start (skip_first_turn, its 0x60), mostly 0.
+            // leader, none without records and else one of them (scenario_read_leaders makes the first human, a
+            // network game's load leaves it in place): the turns each sits out at the start (skip_first_turn, its
+            // 0x60), mostly 0.
             let n = if cx.rng.random() < 0.3 { 0 } else { 8 };
-            let human = if cx.rng.random() < 0.3 { -1 } else { cx.rng.randrange_to(8) };
+            let human = if n == 0 { -1 } else { cx.rng.randrange_to(8) };
             let mut leaders = Sparse::new(0x6C * 8);
             for k in 0..8 {
                 leaders.put(0x6C * k + 0x60, &d(cx.rng.choice(&[0, 0, 0, 1, 2, 10])));

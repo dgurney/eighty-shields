@@ -1988,6 +1988,16 @@ lo = -2147483648
 hi = 2147483647
 why = "a LEAD record's difficulty, which its reader reads as the file has it (biq_leader_read, 0x005e4490: only an old record's 6 turns into -2); the player setup takes it where it is not -2 (civ3/ui/front_end.cpp, player_setup_load_art)"
 
+["scenario.leaders[]|skip_first_turn"]
+lo = -2147483648
+hi = 2147483647
+why = "a LEAD record's turns sat out at the start, which its reader reads as the file has it, clearing it only where the record ends before it (biq_leader_read, 0x005e4490, civ3/game/biq/leader.cpp)"
+
+["scenario|first_human_player"]
+lo = -1
+hi = 2147483646
+why = "the first human LEAD record's index, or -1 without records (scenario_read_leaders, 0x00595b80, civ3/game/biq/sections.cpp): below the record count, which the reader takes from the file unbounded; the load moves it to 0 outside a network game only (scenario_load_sequence, 0x0059ab50, civ3/game/biq/scenario_file.cpp)"
+
 ["scenario.unit_types[]|unit_telepads.count"]
 lo = 0
 hi = 2147483647
