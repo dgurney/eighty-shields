@@ -521,6 +521,11 @@ void count_aggression(rc::Cpu& c, Player p, int32_t other, int32_t n);
 // n units of a type lost: its units by strategy of the type's strategies,
 // less n and not below 0.
 void unit_type_lost(rc::Cpu& c, Player p, int32_t type, int32_t n);
+// A goody hut's unit (civ3/game/unit_finds.cpp): the type it gives at (x,
+// y), or the scenario's count of types for none; and the depth of a tech's
+// prerequisites from `depth` on, which a hut's tech is chosen by.
+int32_t hut_unit_type(rc::Cpu& c, Player p, int32_t x, int32_t y);
+int32_t tech_chain_depth(rc::Cpu& c, Player p, int32_t tech, int32_t depth);
 // Whether it knows a tech whose flags include all of `flags`.
 bool knows_tech_with_flags(rc::Cpu& c, Player p, uint32_t flags);
 // How many of its cities, or `city` alone unless it is none, have a wonder
@@ -861,6 +866,8 @@ bool item_lasts(rc::Cpu& c, int32_t kind, int32_t sub_kind, int32_t unread);
 CIV3_NATIVE(thiscall, civ3::players::has_tech, player_has_tech);
 CIV3_NATIVE(thiscall, civ3::players::count_aggression, player_count_aggression);
 CIV3_NATIVE(thiscall, civ3::players::unit_type_lost, player_unit_type_lost);
+CIV3_NATIVE(thiscall, civ3::players::hut_unit_type, player_hut_unit_type);
+CIV3_NATIVE(thiscall, civ3::players::tech_chain_depth, player_tech_depth);
 CIV3_NATIVE(thiscall, civ3::players::create_city, player_create_city);
 CIV3_NATIVE(thiscall, civ3::players::next_city_name, player_next_city_name);
 CIV3_NATIVE(thiscall, civ3::players::capture_city, player_capture_city);

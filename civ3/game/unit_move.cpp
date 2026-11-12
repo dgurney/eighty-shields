@@ -35,7 +35,7 @@
 #include "civ3/ui/game_popup.h"
 
 CIV3_RECOMPILED(unit_escorters_next);
-CIV3_RECOMPILED(unit_leave_group);
+CIV3_HAND_WRITTEN(unit_leave_group);
 CIV3_RECOMPILED(unit_send_animation);
 CIV3_RECOMPILED(unit_choose_stealth_target);
 CIV3_HAND_WRITTEN(unit_disembark);

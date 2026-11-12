@@ -47,8 +47,8 @@ CIV3_RECOMPILED(player_spawn_at_capital);
 CIV3_RECOMPILED(race_player);
 CIV3_RECOMPILED(replay_add);
 CIV3_RECOMPILED(deferred_delete);
-CIV3_RECOMPILED(unit_set_escortee);
-CIV3_RECOMPILED(unit_leave_group);
+CIV3_RECOMPILED(int_vector_size);
+CIV3_RECOMPILED(int_vector_resize);
 CIV3_HAND_WRITTEN(unit_fortification_bonus);
 CIV3_HAND_WRITTEN(unit_moves_left);
 CIV3_RECOMPILED(mp_unit_busy);
@@ -142,6 +142,7 @@ bool multiplayer(Cpu& c, uint32_t depth) { return static_cast<uint8_t>(civ3::cal
 bool human(const Cpu& c, int32_t player) {
 	return (civ3::the_game(c).human_players() & bit(of_player<int32_t>(c, civ3::globals::players_id, player))) != 0;
 }
+Unit unit_by_id(const Cpu& c, int32_t id) { return civ3::find_unit(civ3::the_unit_list(c), id); }
 UnitType type_of(const Cpu& c, int32_t t) { return Ptr<UnitType>(c.mem, civ3::globals::scenario_unit_types)[u32(t)]; }
 uint32_t name_of(const Cpu& c, const Unit& u) {
 	return rc::rd8(c.mem, u.name().addr) ? u.name().addr : type_of(c, u.type()).name().addr;
@@ -660,6 +661,47 @@ void despawn(rc::Cpu& c, Unit u, int32_t killer, bool count_loss, bool lose_airc
 	}
 }
 
+// It hands the group on: its first escorter escorts its escortee, or,
+// where it led the group, takes over its go-to; then each of its escorters
+// is let go, its record reset to ten free slots by the vector's resize, and
+// it leaves its escortee and stands without orders. The escorters' cursor,
+// and the 0 the resize grows by, are a local 4 below the entry esp.
+void leave_group(rc::Cpu& c, Unit u) {
+	constexpr uint32_t depth = 4;
+	const uint32_t local = c.esp - depth;
+	const UnitEscorters e = u.escorters();
+	const uint32_t vector = e.allocator().addr;
+	const auto size = [&] { return method_at(c, depth, civ3_int_vector_size, vector); };
+	const auto first_escorter = [&] {
+		return unit_by_id(c, direct_at<escorters_next>(c, depth, e, gaddr<int32_t>(local), true));
+	};
+	for (uint32_t i = 0; i < size(); ++i) {
+		if (static_cast<int32_t>(rc::rd32(c.mem, e.first().get() + 4 * i)) == -1) continue;
+		if (const Unit v = first_escorter()) direct_at<set_escortee>(c, depth, v, u.escortee());
+		break;
+	}
+	if (u.escortee() == -1) {
+		if (const Unit v = first_escorter()) {
+			const int32_t gx = u.goto_x(), gy = u.goto_y();
+			direct_at<set_state>(c, depth, v, Unit::go_to);
+			v.goto_x() = gx;
+			v.goto_y() = gy;
+		}
+	}
+	for (uint32_t i = 0; e.first().get() && i < (static_cast<uint32_t>(static_cast<int32_t>(e.last().get() - e.first().get()) >> 2)); ++i) {
+		const int32_t id = static_cast<int32_t>(rc::rd32(c.mem, e.first().get() + 4 * i));
+		if (id == -1) continue;
+		if (const Unit v = unit_by_id(c, id)) direct_at<set_escortee>(c, depth, v, -1);
+	}
+	rc::wr32(c.mem, local, 0);
+	method_at(c, depth, civ3_int_vector_resize, vector, {10, local});
+	for (uint32_t i = 0; i < 10; ++i) rc::wr32(c.mem, e.first().get() + 4 * i, 0xFFFFFFFFu);
+	e.count() = e.first().get() ? static_cast<int32_t>(static_cast<int32_t>(e.last().get() - e.first().get()) >> 2) : 0;
+	direct_at<set_escortee>(c, depth, u, -1);
+	u.group_move() = 0;
+	direct_at<set_state>(c, depth, u, Unit::no_orders);
+}
+
 } // namespace civ3::units
 
 CIV3_ADAPTER(city_not_capped_or_starving, civ3::cities::not_capped_or_starving);
@@ -675,3 +717,4 @@ CIV3_ADAPTER(unit_heal, civ3::units::heal);
 CIV3_ADAPTER(unit_wake, civ3::units::wake);
 CIV3_ADAPTER(unit_start_turn, civ3::units::start_turn);
 CIV3_ADAPTER(unit_despawn, civ3::units::despawn);
+CIV3_ADAPTER(unit_leave_group, civ3::units::leave_group);

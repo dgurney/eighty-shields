@@ -38,8 +38,7 @@ CIV3_RECOMPILED(map_set_resource_count);
 CIV3_RECOMPILED(count_bits);
 CIV3_RECOMPILED(game_city_site_ok);
 CIV3_RECOMPILED(player_spawn_unit);
-CIV3_RECOMPILED(player_hut_unit_type);
-CIV3_RECOMPILED(player_tech_depth);
+CIV3_RECOMPILED(player_can_build_unit);
 CIV3_HAND_WRITTEN(player_count_aggression);
 CIV3_RECOMPILED(player_civ_noun);
 CIV3_RECOMPILED(player_civ_adjective);
@@ -377,7 +376,7 @@ void hut_outcome(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t kind, gaddr
 			break;
 		}
 		case unit: {
-			const auto type = static_cast<int32_t>(method_at(c, depth, civ3_player_hut_unit_type, p.addr, {at, up}));
+			const int32_t type = direct_at<hut_unit_type>(c, depth, p, static_cast<int32_t>(at), static_cast<int32_t>(up));
 			if (type == Field<int32_t>(c.mem, globals::scenario_unit_type_count)) {
 				again();
 				break;
@@ -417,8 +416,7 @@ void hut_outcome(rc::Cpu& c, Player p, int32_t x, int32_t y, int32_t kind, gaddr
 				if (t >= 0 && t < count()) {
 					int32_t deepest = least_depth;
 					for (uint32_t k = 0; k < 4; ++k) {
-						const auto d = static_cast<int32_t>(method_at(c, depth, civ3_player_tech_depth, p.addr,
-						                                              {u32(tech_of(c, t).prerequisites()[k]), 1}));
+						const int32_t d = direct_at<tech_chain_depth>(c, depth, p, tech_of(c, t).prerequisites()[k], 1);
 						if (d > deepest) deepest = d;
 					}
 					if (deepest > most_depth) continue;
@@ -528,6 +526,56 @@ void spawn_at_capital(rc::Cpu& c, Player p, int32_t type) {
 	const City capital{c.mem, IdList(c, globals::city_list).object(p.capital())};
 	call_method(c, civ3_player_spawn_unit, p.addr,
 	            {u32(type), u32(int32_t{capital.x()}), u32(int32_t{capital.y()}), none, none, 0, 0, none});
+}
+
+// From a random type on (the game's draw of the count), each type in steps
+// of 3 (or 1 where 3 divides the count): one not of ability 0 that the
+// barbarians and the player's civilization have, of the tile's class (sea
+// on water), of the player's era (a type without a tech of the first), and
+// that every other player in the game has or can build. The count where
+// none is.
+int32_t hut_unit_type(rc::Cpu& c, Player p, int32_t x, int32_t y) {
+	const Map map = the_map(c);
+	const int32_t cls = static_cast<uint8_t>(direct<map::tile>(c, map, static_cast<int32_t>(
+		(u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xFFFF) >> 1)) & 0xFFFF)).call_virtual(c, Tile::is_water)) ? 1 : 0;
+	const auto count = [&] { return Field<int32_t>(c.mem, globals::scenario_unit_type_count).get(); };
+	const int32_t step = count() % 3 != 0 ? 3 : 1;
+	int32_t t = direct<random::draw>(c, the_game(c).random(), u32(count())) & 0xffff;
+	for (int32_t k = 0; k < count(); ++k) {
+		const auto type = Ptr<biq::UnitType>(c.mem, globals::scenario_unit_types)[u32(t)];
+		bool fits = !direct<biq::unit_type::has_ability>(c, type, 0) && (type.available_to() & 1) &&
+		            (type.available_to() & 1u << (u32(p.race().get()) & 31)) && type.unit_class() == cls;
+		if (fits) {
+			const int32_t tech = type.required_tech();
+			fits = p.era() == (tech == -1 ? 0 : tech_of(c, tech).era());
+		}
+		if (fits) {
+			int32_t players = 0, have = 0;
+			for (uint32_t k2 = 1; k2 < Player::count; ++k2) {
+				const Player q = player(c, k2);
+				if (!(the_game(c).player_bits() & 1u << (u32(q.id().get()) & 31))) continue;
+				++players;
+				const int16_t n = q.unit_type_counts()[u32(t)];
+				if (n > 0) have += n;
+				else if (static_cast<uint8_t>(method_at(c, 0, civ3_player_can_build_unit, q.addr, {u32(t), 1, 0}))) ++have;
+			}
+			if (have >= players && players > 0) return t;
+		}
+		t = static_cast<int32_t>(u32(t) + u32(step)) % count();
+	}
+	return count();
+}
+
+// `depth` plus the longest chain of prerequisites under a tech: `depth`
+// itself for a tech outside the scenario's, such as none (-1).
+int32_t tech_chain_depth(rc::Cpu& c, Player p, int32_t tech, int32_t depth) {
+	if (tech < 0 || tech >= Field<int32_t>(c.mem, globals::scenario_tech_count)) return depth;
+	int32_t deepest = -9999;
+	for (uint32_t k = 0; k < 4; ++k) {
+		const int32_t d = direct<tech_chain_depth>(c, p, tech_of(c, tech).prerequisites()[k], plus(depth, 1));
+		if (d > deepest) deepest = d;
+	}
+	return deepest;
 }
 
 } // namespace civ3::players
@@ -855,6 +903,8 @@ uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player) 
 } // namespace civ3::units
 
 CIV3_ADAPTER(player_hut_kind, civ3::players::hut_kind);
+CIV3_ADAPTER(player_hut_unit_type, civ3::players::hut_unit_type);
+CIV3_ADAPTER(player_tech_depth, civ3::players::tech_chain_depth);
 CIV3_ADAPTER(player_hut_outcome, civ3::players::hut_outcome);
 CIV3_ADAPTER(player_take_goody_hut, civ3::players::take_goody_hut);
 CIV3_ADAPTER(player_capture_camp, civ3::players::capture_camp);

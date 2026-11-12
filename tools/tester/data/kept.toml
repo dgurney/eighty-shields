@@ -1084,6 +1084,8 @@ file_window_title_free = { frame = [], registers = [] }
 file_window_title_load = { frame = [], registers = [] }
 fill16 = { frame = [], registers = [] }
 find_character_back = { frame = [], registers = [] }
+flak_units_construct = { frame = [], registers = [] }
+flak_units_destroy = { frame = [], registers = [] }
 flak_units_initialize = { frame = [], registers = [] }
 flavor_prefs_read = { frame = [], registers = [] }
 flavors_write = { frame = [], registers = [] }
@@ -1304,6 +1306,8 @@ input_timer_initialize = { frame = [], registers = [] }
 int_list_contains = { frame = [], registers = [] }
 int_list_read = { frame = [], registers = [] }
 int_list_reset = { frame = [], registers = [] }
+int_vector_construct = { frame = [], registers = [] }
+int_vector_destruct = { frame = [], registers = [] }
 integer_square_root = { frame = [], registers = [] }
 interface_art_free = { frame = [], registers = [] }
 interface_load_art = { frame = [], registers = [] }
@@ -1800,6 +1804,7 @@ player_hotseat_offers = { frame = [], registers = [] }
 player_hotseat_withdraw = { frame = [], registers = [] }
 player_hut_kind = { frame = [], registers = [] }
 player_hut_outcome = { frame = [], registers = [] }
+player_hut_unit_type = { frame = [], registers = [] }
 player_improvements_maintenance = { frame = [], registers = [] }
 player_in_science_age = { frame = [], registers = [] }
 player_knows_building_with_flags = { frame = [], registers = [] }
@@ -1861,6 +1866,7 @@ player_strategic_value = { frame = [], registers = [] }
 player_suggest_research = { frame = [], registers = [] }
 player_take_goody_hut = { frame = [], registers = [] }
 player_tech_cost = { frame = [], registers = [] }
+player_tech_depth = { frame = [], registers = [] }
 player_tech_to_make_up = { frame = [], registers = [] }
 player_third_of_relation_1 = { frame = [], registers = [] }
 player_third_of_relation_2 = { frame = [], registers = [] }
@@ -1926,6 +1932,7 @@ popup_click_region = { frame = [], registers = [] }
 popup_construct = { frame = [], registers = [] }
 popup_defaults_init = { frame = [], registers = [] }
 popup_defaults_release = { frame = [], registers = [] }
+popup_destroy = { frame = [], registers = [] }
 popup_draw_picture = { frame = [], registers = [] }
 popup_draw_text = { frame = [], registers = [] }
 popup_form_initialize = { frame = [], registers = [] }
@@ -2462,7 +2469,9 @@ sprite_width = { frame = [], registers = [] }
 startup_init = { frame = [], registers = [] }
 startup_load_art = { frame = [], registers = [] }
 static_palette_initialize = { frame = [], registers = [] }
+stealth_target_candidates_destroy = { frame = [], registers = [] }
 stealth_target_candidates_initialize = { frame = [], registers = [] }
+stealth_target_popup_destroy = { frame = [], registers = [] }
 stealth_target_popup_initialize = { frame = [], registers = [] }
 string_pool_add = { frame = [], registers = [] }
 string_pool_clear = { frame = [], registers = [] }
@@ -2618,6 +2627,7 @@ tech_tree_reset = { frame = [], registers = [] }
 tech_tree_right_click = { frame = [], registers = [] }
 tech_tree_show = { frame = [], registers = [] }
 tech_tree_static_init = { frame = [], registers = [] }
+telepad_popup_destroy = { frame = [], registers = [] }
 telepad_popup_initialize = { frame = [], registers = [] }
 temp_file_destruct = { frame = [], registers = [] }
 terrain_construct = { frame = [], registers = [] }
@@ -3040,6 +3050,7 @@ unit_job_rate = { frame = [], registers = [] }
 unit_job_turns_left = { frame = [], registers = [] }
 unit_join_city = { frame = [], registers = [] }
 unit_land_airdrop = { frame = [], registers = [] }
+unit_leave_group = { frame = [], registers = [] }
 unit_list_initialize = { frame = [], registers = [] }
 unit_load = { frame = [], registers = [] }
 unit_max_hit_points = { frame = [], registers = [] }

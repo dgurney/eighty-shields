@@ -37,6 +37,15 @@ fn game_stubs_0_0(t: &mut Tables) {
     // These end the process.
     t.game("exit", g(1, l(&[&format!("mov eax, dword ptr [{EXIT:#x}]"), "ret"])));
     t.game("_exit", g(1, l(&[&format!("mov eax, dword ptr [{EXIT:#x}]"), "ret"])));
+    // So does the C++ runtime's throw (_CxxThrowException), whose exceptions
+    // the game never catches (docs/ARCHITECTURE.md, "Exceptions"): the vectors'
+    // range errors that a failed allocation leads to.
+    t.game("cxx_throw_exception", g(2, l(&[&format!("mov eax, dword ptr [{EXIT:#x}]"), "ret 8"])));
+    // And the range error's string and object that the flak list's constructor
+    // makes before it (0x005cd6b0, 0x005b2670), whose string copy has a catch
+    // the tester cannot copy: they give back `this`.
+    t.game("flak_range_error_text", g(2, l(&["mov eax, ecx", "ret 8"])).this());
+    t.game("flak_range_error", g(1, l(&["mov eax, ecx", "ret 4"])).this());
     // The C runtime's sprintf, which DataIO's message formats with: the
     // call log has the buffer, the format and the first argument, whose
     // bytes the tests compare where they are, and it writes nothing, but for

@@ -64,10 +64,10 @@ CIV3_RECOMPILED(map_view_update);
 CIV3_RECOMPILED(domestic_advisor_arrange);
 CIV3_RECOMPILED(military_advisor_arrange);
 CIV3_RECOMPILED(unit_rows_erase);
-CIV3_RECOMPILED(unit_row_construct);
+CIV3_HAND_WRITTEN(int_vector_construct);
 CIV3_RECOMPILED(unit_row_reset);
 CIV3_RECOMPILED(unit_rows_resize);
-CIV3_RECOMPILED(unit_row_destruct);
+CIV3_HAND_WRITTEN(int_vector_destruct);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_RECOMPILED(font_get);
 CIV3_RECOMPILED(surface_set_font);
@@ -727,10 +727,10 @@ bool military_advisor_show(rc::Cpu& c, uint32_t self) {
 		rc::wr32(c.mem, rows + 0x14, 0);
 		rc::wr32(c.mem, rows + 0x18, ~0u);
 		method_at(c, depth, civ3_unit_rows_erase, rows, {first, last});
-		method_at(c, depth, civ3_unit_row_construct, row, {allocator});
+		method_at(c, depth, civ3_int_vector_construct, row, {allocator});
 		method_at(c, depth, civ3_unit_row_reset, row);
 		method_at(c, depth, civ3_unit_rows_resize, rows, {rc::rd32(c.mem, globals::scenario_unit_type_count), row});
-		method_at(c, depth, civ3_unit_row_destruct, row);
+		method_at(c, depth, civ3_int_vector_destruct, row);
 		rc::wr8(c.mem, rows + 0x10, 0);
 	}
 	const bool result = rc::rd8(c.mem, self + 0x28d35) == 0;

@@ -7,15 +7,19 @@
 //!   only the destructor frees; the count the vector's size, as every writer of the vector leaves it;
 //! - escorters-record: an IDLS record as a save holds it after its unit's (unit_escorters_write's):
 //!   FOURCC and size, unknown_1c and the count, then that many ids, mostly of the object's FOURCC
-//!   and size 8; with room after it for the ids the count says.
+//!   and size 8; with room after it for the ids the count says;
+//! - int-vector, int-vector-global: an int vector (biq/unit_type.h's IntVector) as the units' statics
+//!   and the advisors' rows hold one: empty as its constructor leaves it (and as a static's storage is
+//!   before its initialiser runs), or with a few ints; the global's its bytes in place.
 
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{game_place, GenError};
+use civ3_gen::state::Sparse;
 use civ3_gen_core::registry::{KindDecl, Loop, Module};
 use civ3_gen_world::cx::Cx;
 use civ3_gen_world::world::{escorter_ids, Escorters, IDLS_FOURCC};
 
-use crate::{le_words, pick, place};
+use crate::{le_words, pick, place, place_sparse};
 
 // unit.h: the record's DataIO and fields.
 const SIZE: usize = 0x34;
@@ -72,18 +76,49 @@ fn record(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
     place(cx, &le_words(words))
 }
 
+/// An int vector's 16 bytes (the module's doc): the allocator, then first, last and end.
+fn int_vector(cx: &mut Cx, edge: Option<usize>) -> Result<Sparse, GenError> {
+    // The flak list's constructor grows it at startup, where only running out of memory fails the allocation, and
+    // that throws a range error that ends the game (flak_units_construct, 0x005b2609).
+    cx.ctx.allocations_hold = true;
+    let n = match edge {
+        Some(e) => [0, 4][e],
+        None => cx.rng.choice(&[0, 0, 1, 4, 10]),
+    };
+    let mut data = Sparse::new(0x10);
+    data.put(0, &[cx.rng.randrange_to(256) as u8]);
+    if n != 0 {
+        let ints: Vec<i64> = (0..n).map(|_| cx.rng.randrange(-1, 64)).collect();
+        let first = place(cx, &le_words(ints))?;
+        data.put(4, &le_words([first, first + 4 * n, first + 4 * n]));
+    } else {
+        data.put(4, &[0; 12]);
+    }
+    Ok(data)
+}
+
 fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
-    Ok(Val::Int(match k.base {
-        "unit-escorters" => escorters(cx, edge)?,
-        _ => record(cx, edge)?,
-    }))
+    Ok(match k.base {
+        "unit-escorters" => Val::Int(escorters(cx, edge)?),
+        "int-vector" => {
+            let data = int_vector(cx, edge)?;
+            Val::Int(place_sparse(cx, &data)?)
+        }
+        "int-vector-global" => Val::Bytes(int_vector(cx, edge)?),
+        _ => Val::Int(record(cx, edge)?),
+    })
 }
 
 pub fn module() -> Module {
     Module {
         name: "escorters",
         slot: Some("tile_rules"),
-        kinds: vec![KindDecl::new("unit-escorters", EDGES.len() as i64), KindDecl::new("escorters-record", COUNTS.len() as i64)],
+        kinds: vec![
+            KindDecl::new("unit-escorters", EDGES.len() as i64),
+            KindDecl::new("escorters-record", COUNTS.len() as i64),
+            KindDecl::new("int-vector", 2),
+            KindDecl::new("int-vector-global", 2),
+        ],
         looping: Some(Loop::First(&[])),
         value: Some(value),
         ..Module::default()

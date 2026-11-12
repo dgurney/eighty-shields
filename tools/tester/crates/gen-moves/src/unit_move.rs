@@ -511,6 +511,23 @@ fn all_units(q: &Query) -> Vec<i64> {
 }
 
 /// The stack and the near units, or the unit without them.
+/// A hut's unit types (player_hut_unit_type): some that the barbarians may build too, as the stock rules' early
+/// types are (their PRTO records' available_to has bit 0), and the finder of the hut mostly in the first era, which
+/// the types without a tech are of.
+fn hut_types(cx: &mut Cx, owner: i64) {
+    let r = unit_rules(cx.ctx);
+    for t in 0..r.n {
+        if cx.rng.random() < 0.6 {
+            let at = r.types + uq::TYPE_SIZE * t + uq::TYPE_AVAILABLE_TO;
+            let v = read32(cx.st, at) | 1;
+            cx.st.write32(at, v);
+        }
+    }
+    if cx.rng.random() < 0.7 {
+        cx.st.write32(cx.places["players"] + PLAYER_SIZE * owner + PLAYER_ERA, 0);
+    }
+}
+
 fn others_of(q: &Query) -> Vec<i64> {
     let mut units: Vec<i64> = q.stack.iter().chain(&q.near).copied().collect();
     if units.is_empty() {
@@ -3392,6 +3409,9 @@ pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
         "move-owner" => {
             let e = edge.unwrap_or_else(|| pick(cx.rng, &[3.0, 1.0]));
             let k = if e == 0 { query(cx.ctx).owner } else { cx.rng.randrange_to(PLAYERS) };
+            if cx.ctx.function == "player_hut_unit_type" {
+                hut_types(cx, k);
+            }
             return Ok(cx.places["players"] + PLAYER_SIZE * k);
         }
         "move-map" => {

@@ -24,7 +24,7 @@ CIV3_HAND_WRITTEN(preferences_construct);
 CIV3_HAND_WRITTEN(tile_construct);
 CIV3_HAND_WRITTEN(timer_construct);
 CIV3_RECOMPILED(citizen_art_construct);
-CIV3_RECOMPILED(flak_units_construct);
+CIV3_HAND_WRITTEN(flak_units_construct);
 CIV3_RECOMPILED(game_construct);
 CIV3_RECOMPILED(history_construct);
 CIV3_RECOMPILED(unit_art_construct);

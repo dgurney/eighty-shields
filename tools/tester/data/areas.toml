@@ -161,6 +161,18 @@ issue = 333
 code = [[0x004a8320, 0x004a834c], [0x005c13e0, 0x005c1402]]
 unreachable = [0x004a8320, 0x005c13e0]
 
+# The range error that the flak list's constructor (0x005b2590) built inline
+# before its throw: the out_of_range copy of the string (0x005b2670), which
+# only that constructor called. The hand-written constructor
+# (civ3/game/unit_statics.cpp) throws the same error through
+# vector_out_of_range, as every vector's check does; the string's copy at
+# 0x005cd6b0 is #342's.
+[libraries.flak_range_error]
+title = "The flak list's inline range error"
+issue = 333
+code = [[0x005b2670, 0x005b27e1]]
+unreachable = [0x005b2670]
+
 # The engine's start options that its only caller's constant flags 0x9a87
 # (0x0056c30b) leave out: the cursor's sprite (0x400) and the sine table
 # (0x4000), whose builders only the start calls, and the table's two

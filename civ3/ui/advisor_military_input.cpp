@@ -48,8 +48,8 @@ CIV3_HAND_WRITTEN(unit_disband);
 CIV3_HAND_WRITTEN(unit_has_ability);
 CIV3_HAND_WRITTEN(unit_is_leader);
 CIV3_HAND_WRITTEN(unit_max_move_points);
-CIV3_RECOMPILED(unit_row_construct);
-CIV3_RECOMPILED(unit_row_destruct);
+CIV3_HAND_WRITTEN(int_vector_construct);
+CIV3_HAND_WRITTEN(int_vector_destruct);
 CIV3_RECOMPILED(unit_row_make);
 CIV3_RECOMPILED(unit_row_reset);
 CIV3_RECOMPILED(unit_rows_erase);
@@ -96,13 +96,13 @@ void reset_table(rc::Cpu& c, uint32_t depth, uint32_t rows, uint32_t row, bool c
 		method_at(c, depth, civ3_unit_rows_erase, rows, {rc::rd32(c.mem, rows + 4), rc::rd32(c.mem, rows + 8)});
 	uint32_t made = row;
 	if (allocator) {
-		method_at(c, depth, civ3_unit_row_construct, row, {allocator});
+		method_at(c, depth, civ3_int_vector_construct, row, {allocator});
 		method_at(c, depth, civ3_unit_row_reset, row);
 	} else {
 		made = method_at(c, depth, civ3_unit_row_make, row);
 	}
 	method_at(c, depth, civ3_unit_rows_resize, rows, {rc::rd32(c.mem, globals::scenario_unit_type_count), made});
-	method_at(c, depth, civ3_unit_row_destruct, row);
+	method_at(c, depth, civ3_int_vector_destruct, row);
 	rc::wr8(c.mem, rows + 0x10, 0);
 }
 

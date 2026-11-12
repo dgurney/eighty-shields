@@ -9,7 +9,7 @@
 #include <cstring>
 
 CIV3_HAND_WRITTEN(process_text_snippet);
-CIV3_RECOMPILED(unit_row_destruct);
+CIV3_HAND_WRITTEN(int_vector_destruct);
 CIV3_RECOMPILED(military_advisor_destruct);
 CIV3_HAND_WRITTEN(surface_draw_text_rect_with_font);
 
@@ -62,7 +62,7 @@ void military_draw_text_in(rc::Cpu& c, uint32_t surface, uint32_t font, uint32_t
 
 void unit_rows_clear(rc::Cpu& c, uint32_t rows) {
 	const uint32_t first = rc::rd32(c.mem, rows + 4), end = rc::rd32(c.mem, rows + 8);
-	for (uint32_t row = first; row != end; row += row_size) call_method(c, civ3_unit_row_destruct, row);
+	for (uint32_t row = first; row != end; row += row_size) call_method(c, civ3_int_vector_destruct, row);
 	rc::wr32(c.mem, rows + 8, first);
 }
 

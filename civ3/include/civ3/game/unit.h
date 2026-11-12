@@ -377,6 +377,14 @@ uint32_t base_delete_from_item(rc::Cpu& c, uint32_t item, int32_t flags);
 void destruct(rc::Cpu& c, Unit u);
 uint32_t delete_unit(rc::Cpu& c, Unit u, int32_t flags);
 
+// The units' static objects (civ3/game/unit_statics.cpp): an int vector made
+// empty with the allocator byte at `allocator`, and destroyed, its storage
+// freed (the advisors' rows of units are such vectors); and the flak list of
+// four slots of 0.
+biq::IntVector int_vector_construct(rc::Cpu& c, biq::IntVector v, gaddr<const uint8_t> allocator);
+uint32_t int_vector_destruct(rc::Cpu& c, biq::IntVector v);
+biq::IntVector flak_units_construct(rc::Cpu& c, biq::IntVector v);
+
 } // namespace units
 
 // The units' queries (civ3/game/unit_queries.cpp). An army is a unit whose
@@ -689,6 +697,10 @@ bool can_heal_at(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 void heal(rc::Cpu& c, Unit u);
 void wake(rc::Cpu& c, Unit u);
 void start_turn(rc::Cpu& c, Unit u);
+// It leaves the group it moves with: its first escorter escorts its
+// escortee instead, or takes over its go-to where it led; its escorters let
+// go, and it stands without orders.
+void leave_group(rc::Cpu& c, Unit u);
 void despawn(rc::Cpu& c, Unit u, int32_t killer, bool count_loss, bool lose_aircraft_passengers, bool keep_landmass,
              bool keep_landmass_too, bool quiet, bool flag_home);
 // Its founding of a city at its place (civ3/game/city_founding.cpp), named
@@ -743,6 +755,9 @@ CIV3_NATIVE(thiscall, civ3::units::base_delete, unit_base_delete);
 CIV3_NATIVE(thiscall, civ3::units::base_delete_from_item, unit_base_delete_from_item);
 CIV3_NATIVE(thiscall, civ3::units::destruct, unit_destruct);
 CIV3_NATIVE(thiscall, civ3::units::delete_unit, unit_delete);
+CIV3_NATIVE(thiscall, civ3::units::int_vector_construct, int_vector_construct);
+CIV3_NATIVE(thiscall, civ3::units::int_vector_destruct, int_vector_destruct);
+CIV3_NATIVE(thiscall, civ3::units::flak_units_construct, flak_units_construct);
 CIV3_NATIVE(thiscall, civ3::units::has_ability, unit_has_ability);
 CIV3_NATIVE(thiscall, civ3::units::ignores_movement_cost, unit_ignores_movement_cost);
 CIV3_NATIVE(thiscall, civ3::units::army_type, unit_army_type);
@@ -851,6 +866,7 @@ CIV3_NATIVE(thiscall, civ3::units::can_heal_at, unit_can_heal_at);
 CIV3_NATIVE(thiscall, civ3::units::heal, unit_heal);
 CIV3_NATIVE(thiscall, civ3::units::wake, unit_wake);
 CIV3_NATIVE(thiscall, civ3::units::start_turn, unit_start_turn);
+CIV3_NATIVE(thiscall, civ3::units::leave_group, unit_leave_group);
 CIV3_NATIVE(thiscall, civ3::units::despawn, unit_despawn);
 CIV3_NATIVE(thiscall, civ3::units::found_city, unit_found_city);
 CIV3_NATIVE(stdcall, civ3::cities::not_capped_or_starving, city_not_capped_or_starving);

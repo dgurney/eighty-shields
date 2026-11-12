@@ -4,6 +4,11 @@ use super::Unreachable;
 
 pub static EXCEPTIONS: &[Unreachable] = &[
     Unreachable {
+        name: "flak_units_construct",
+        blocks: &[0x005B2609],
+        reason: "the range error's throw (0x005b2609 to the throw at 0x005b265e), of a slot past the vector's size: the vector's insert of the four slots (0x005b25d3) gives it storage of four, which only a failed allocation at startup, out of memory, does not, and nothing changes it before the four subscripts (0x005b25da to 0x005b25f4)",
+    },
+    Unreachable {
         name: "unit_escorters_reset",
         blocks: &[0x005B239A, 0x005B23CB, 0x005B23CC, 0x005B23DA, 0x005B23FA],
         reason: "an escorters' vector without storage, and the copy of an empty range: the unit's constructor resets the vector to ten slots (unit_base_construct, civ3/game/unit.cpp), which allocates them, a failed allocation ending the game in int_vector_insert's copy into it, and only the destructors free them (unit_base_destruct, unit_escorters_destruct; the resizes of a read, unit_escorters_read, and of an add keep the storage), so the size of none (0x005b239a, from 0x005b2385 and its repeat at 0x005b2396) and the count of none after the fill wrote through it (0x005b23e9, 0x005b23fa) never are; and the inlined erase down to ten copies the elements from last to last (0x005b23c2 starts its source at last), none (0x005b23cb to its end at 0x005b23da)",

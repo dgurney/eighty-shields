@@ -548,7 +548,7 @@ fn returns_2(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("player_check_elimination", span(0, 1, "whether the player was eliminated"));
     d.insert("date_format", span(0, 0, "0 at its return"));
     d.insert("trade_net_set_up", span(0, 0, "0 at its return"));
-    d.insert("unit_row_destruct", span(0, 0, "0 at its return"));
+    d.insert("int_vector_destruct", span(0, 0, "0 at its return"));
     d.insert("window_move", span(0, 0, "0 at its return"));
     d.insert("window_set_cursor_image", span(0, 0, "0 at its returns"));
 }
