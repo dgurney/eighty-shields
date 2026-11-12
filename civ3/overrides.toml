@@ -10421,7 +10421,35 @@ level = "native"
 # the state it would take.
 [unit_ai_work_order]
 address = 0x00454270
-recompiled = true
+args = ["ecx=found-unit", "only-of:1,0x11,0x12,0x14", "found-work-city"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6", multiplayer_state = "one-of:0,4,5" }
+returns = "al"
+level = "native"
+states = 2048
+
+[unit_ai_work_city_tile]
+address = 0x00454400
+args = ["ecx=found-unit", "found-work-city"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6", multiplayer_state = "one-of:0,4,5" }
+returns = "al"
+level = "native"
+states = 2048
+
+[unit_ai_work_resource_route]
+address = 0x00454700
+args = ["ecx=found-unit", "found-work-city"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6", multiplayer_state = "one-of:0,4,5" }
+returns = "al"
+level = "native"
+states = 4096
+
+[unit_ai_work_fortress]
+address = 0x00454da0
+args = ["ecx=found-unit", "found-work-city"]
+globals = { map = "map-world", "popup_vtable+0x170" = "callback:thiscall6", multiplayer_state = "one-of:0,4,5" }
+returns = "al"
+level = "native"
+states = 2048
 
 # A unit's move to the tile around it that its slot 0x30 values most.
 [unit_ai_seek_best_tile]

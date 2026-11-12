@@ -2419,6 +2419,48 @@ fn found_value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
             let e = edge.unwrap_or_else(|| pick(cx.rng, &[3.0, 1.0]));
             Ok(if e == 0 { q.owner } else { cx.rng.randrange(1, PLAYERS) })
         }
+        "found-work-city" => {
+            // The slot of the city that ai_work's searches of a job's work share (unit_ai_work_order): none at first,
+            // which the order fills with the unit's city or its owner's nearest, then that city for the searches
+            // after; the searches themselves get one, as the order gives them.
+            // The order's city is the unit's own (ai_city, which it keeps from one turn to the next) or the nearest,
+            // so mostly the nearest of its owner's here, which the searches' tiles and paths are around.
+            let cities = city_query(cx.ctx);
+            let own: Vec<i64> =
+                cities.cities.iter().zip(&cities.city_owners).filter(|(_, o)| **o == q.owner).map(|(c, _)| *c).collect();
+            let near = |city: &i64| {
+                let (x, y) = read_shorts(cx.st, city + CITY_X);
+                (x - q.x).abs().max((y - q.y).abs())
+            };
+            let nearest = own.iter().copied().min_by_key(near);
+            let first = cx.ctx.function == "unit_ai_work_order" && edge.unwrap_or_else(|| pick(cx.rng, &[1.0, 1.0])) == 0;
+            let city = match nearest {
+                Some(n) if !first => if cx.rng.random() < 0.6 { n } else { cx.rng.choice(&own) },
+                Some(_) => {
+                    // The unit's city before the order looks for the nearest: one of its owner's now and then.
+                    if cx.rng.random() < 0.4 {
+                        let id = read32(cx.st, cx.rng.choice(&own) + CITY_ID);
+                        cx.st.write32(q.unit + UNIT_AI_CITY, id);
+                    }
+                    0
+                }
+                None => 0,
+            };
+            // A worker that went to connect a resource stands on it: now and then a resource on the unit's tile, of the
+            // world's goods, which the search of a road to it asks of.
+            let m = world_map(cx.ctx);
+            if matches!(cx.ctx.function.as_str(), "unit_ai_work_resource_route" | "unit_ai_work_order")
+                && cities.goods > 0
+                && on_map(&m, q.x, q.y)
+                && cx.rng.random() < 0.3
+            {
+                let good = cx.rng.randrange_to(cities.goods.min(4));
+                let tile = uq::tile_of(&m, q.x, q.y);
+                cx.st.write32(tile + TILE_RESOURCE, good);
+                cx.st.write(tile + TILE_TERRITORY, &[q.owner as u8]);
+            }
+            return place(cx, &le_words([city]));
+        }
         "found-own-id" => {
             let e = edge.unwrap_or_else(|| pick(cx.rng, &[6.0, 1.0]));
             let id = read32(cx.st, found_at + 0x20);
@@ -3937,6 +3979,7 @@ pub fn module() -> Module {
             KindDecl::new("move-escorter-id", 4),
             KindDecl::new("move-owner-id", 2),
             KindDecl::new("move-own-x", 1),
+            KindDecl::new("found-work-city", 2),
             KindDecl::new("move-in-x", 3),
             KindDecl::new("move-in-y", 1),
             KindDecl::new("move-direction", 3),

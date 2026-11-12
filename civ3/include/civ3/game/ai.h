@@ -170,6 +170,15 @@ bool seek_escortee(rc::Cpu& c, Unit u, int32_t s, uint32_t slower, uint32_t away
 // The worker jobs a unit of another strategy takes on: whether it took one
 // (the argument is unread).
 bool ai_work(rc::Cpu& c, Unit u, uint32_t unread);
+// The searches of that work for a job's state (ai_work_order): the city it
+// works for, found once into `shared`; the city's tile to work, a road to
+// connect a resource to the city, and a fortress on a chokepoint its
+// defenders hold. Whether it took a job (the fortress's: whether it began
+// it where it stands).
+bool ai_work_order(rc::Cpu& c, Unit u, int32_t state, gaddr<uint32_t> shared);
+bool ai_work_city_tile(rc::Cpu& c, Unit u, gaddr<uint32_t> shared);
+bool ai_work_resource_route(rc::Cpu& c, Unit u, gaddr<uint32_t> shared);
+bool ai_work_fortress(rc::Cpu& c, Unit u, gaddr<uint32_t> shared);
 // The barbarians' move function, and those of the AI's strategies: the
 // attackers' (bit 0), the defenders' (bit 1), the artillery's (bit 2), the
 // explorers' (bit 3), the armies' (bit 4), the leaders' (bit 14) and the
@@ -285,6 +294,10 @@ CIV3_NATIVE(thiscall, civ3::units::ai_go_to_capital, unit_ai_go_to_capital);
 CIV3_NATIVE(thiscall, civ3::units::ai_take_captive_home, unit_ai_take_captive_home);
 CIV3_NATIVE(thiscall, civ3::units::seek_escortee, unit_ai_seek_escortee);
 CIV3_NATIVE(thiscall, civ3::units::ai_work, unit_ai_work);
+CIV3_NATIVE(thiscall, civ3::units::ai_work_order, unit_ai_work_order);
+CIV3_NATIVE(thiscall, civ3::units::ai_work_city_tile, unit_ai_work_city_tile);
+CIV3_NATIVE(thiscall, civ3::units::ai_work_resource_route, unit_ai_work_resource_route);
+CIV3_NATIVE(thiscall, civ3::units::ai_work_fortress, unit_ai_work_fortress);
 CIV3_NATIVE(thiscall, civ3::units::ai_barbarian, unit_ai_barbarian);
 CIV3_NATIVE(thiscall, civ3::units::ai_army, unit_ai_army);
 CIV3_NATIVE(thiscall, civ3::units::ai_defence, unit_ai_defence);

@@ -3164,6 +3164,10 @@ unit_ai_upgrade = { frame = [], registers = [] }
 unit_ai_wait_for_aircraft = { frame = [], registers = [] }
 unit_ai_wait_for_escorts = { frame = [], registers = [] }
 unit_ai_work = { frame = [], registers = [] }
+unit_ai_work_city_tile = { frame = [], registers = [] }
+unit_ai_work_fortress = { frame = [], registers = [] }
+unit_ai_work_order = { frame = [], registers = [] }
+unit_ai_work_resource_route = { frame = [], registers = [] }
 unit_air_recon = { frame = [], registers = [] }
 unit_airdrop = { frame = [], registers = [] }
 unit_airdrop_passengers = { frame = [], registers = [] }

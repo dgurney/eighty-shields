@@ -9,6 +9,7 @@
 #include "civ3/game/biq/resource.h"
 #include "civ3/game/biq/terrain.h"
 #include "civ3/game/biq/unit_type.h"
+#include "civ3/game/biq/worker_job.h"
 #include "civ3/game/city.h"
 #include "civ3/game/fighter.h"
 #include "civ3/game/game.h"
@@ -31,6 +32,7 @@ CIV3_HAND_WRITTEN(unit_sacrifice);
 CIV3_HAND_WRITTEN(unit_attack_tile);
 CIV3_RECOMPILED(map_sea_direction);
 CIV3_HAND_WRITTEN(clamp_int);
+CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_RECOMPILED(tile_resource_visible_to);
 CIV3_RECOMPILED(resource_is_strategic);
 CIV3_RECOMPILED(resource_is_luxury);
@@ -41,6 +43,9 @@ CIV3_RECOMPILED(path_finder_tile_defended);
 CIV3_HAND_WRITTEN(player_unit_cost);
 CIV3_HAND_WRITTEN(unit_ai_barbarian);
 CIV3_RECOMPILED(find_nearest_city);
+CIV3_RECOMPILED(resource_is_tradable);
+CIV3_RECOMPILED(trade_net_tile_connected);
+CIV3_RECOMPILED(map_near_fresh_water);
 CIV3_HAND_WRITTEN(unit_ai_offence);
 CIV3_HAND_WRITTEN(unit_teleport_by);
 CIV3_HAND_WRITTEN(unit_ai_airdrop_value);
@@ -68,7 +73,6 @@ CIV3_HAND_WRITTEN(unit_ai_icbm);
 CIV3_HAND_WRITTEN(unit_ai_naval_missile);
 CIV3_HAND_WRITTEN(unit_ai_king);
 CIV3_HAND_WRITTEN(player_find_enemy_near);
-CIV3_RECOMPILED(unit_ai_work_order);
 
 namespace {
 
@@ -875,6 +879,255 @@ bool seek_escortee(Cpu& c, Unit u, int32_t s, uint32_t slower, uint32_t away, ui
 	return true;
 }
 
+// The searches of a worker job's work that ai_work makes (unit_ai_work_order
+// and its three): the city whose work it does is in `shared`, its own city
+// (ai_city), else the nearest of its owner's on its landmass, which they find
+// once and keep for the next search.
+namespace {
+
+City shared_city(Cpu& c, gaddr<uint32_t> shared) { return {c.mem, Field<uint32_t>(c.mem, shared.addr)}; }
+bool can(Cpu& c, uint32_t depth, Unit u, int32_t job, int32_t x, int32_t y) {
+	return direct_at<players::can_do_worker_job>(c, depth, player_at(u.owner(), c), job, x, y, false);
+}
+// Whether its owner has the tech and resources of a job (3, a road; 4, a
+// railroad) at (x, y).
+bool may_build(Cpu& c, uint32_t depth, Unit u, int32_t job, int32_t x, int32_t y) {
+	const int32_t tech = Ptr<biq::WorkerJob>(c.mem, globals::scenario_worker_jobs)[u32(job)].required_tech();
+	return direct_at<players::has_tech>(c, depth, player_at(u.owner(), c), tech) &&
+	       direct_at<players::has_resources_for_job>(c, depth, player_at(u.owner(), c), job, x, y);
+}
+// Its job's state, after letting go of its escortee, for the city's work.
+void work_for(Cpu& c, uint32_t depth, Unit u, City city, int32_t state) {
+	u.ai_city() = city.id();
+	method_at(c, depth, civ3_unit_set_escortee, u.addr, {~0u});
+	direct_at<set_state>(c, depth, u, state);
+}
+// The worker strategy's bit of the type's worker actions that builds a
+// barricade.
+bool barricades(const Cpu& c, Unit u) { return (type_of(c, u.type()).actions()[biq::UnitType::worker_actions] & (1u << 16)) != 0; }
+constexpr int32_t job_road = 3, job_railroad = 4, job_fortress = 2, job_barricade = 0xc;
+bool connected(Cpu& c, uint32_t depth, City city, int32_t x, int32_t y) {
+	return static_cast<uint8_t>(method_at(c, depth, civ3_trade_net_tile_connected, globals::trade_net, {city.addr, u32(x), u32(y)})) != 0;
+}
+
+} // namespace
+
+// The city's tile to work, by its slot 0x40, where a path reaches it: but
+// first an aqueduct's job (state 0x14) in a small city that cannot grow
+// without one, where its owner lacks the tech flag 2 and no fresh water is
+// near, and the city's slot 0x30's job (state 0x18), each where the unit
+// keeps it. A tile of no city's area that is no pollution is worked only
+// where slot 0x44 is at most the city's 0x138 and one (two for the
+// capital). The offsets are locals 0x10 and 0xc below the entry esp.
+bool ai_work_city_tile(Cpu& c, Unit u, gaddr<uint32_t> shared) {
+	constexpr uint32_t depth = 0x10;
+	const gaddr<int32_t> dx(c.esp - 0x10), dy(c.esp - 0xc);
+	const City city = shared_city(c, shared);
+	if (!city) return false;
+	// Whether its orders are exact (status bit 4 clear), which the original
+	// passes in the low byte of the status shifted.
+	const uint32_t exact = ((u.status() >> 4) & 0xFFFFFF00u) | (((u.status() >> 4) & 1) ^ 1);
+	const auto kept = [&] {
+		return static_cast<uint8_t>(virtual_at(c, depth, u.addr, Unit::carry_out_orders)) || u.state() != 0;
+	};
+	if (!direct_at<players::knows_tech_with_flags>(c, depth, player_at(u.owner(), c), 2u) && city.yields()[City::food_surplus] <= 1 &&
+	    direct_at<cities::requires_improvement_to_grow>(c, depth, city) == -1 &&
+	    !static_cast<uint8_t>(method_at(c, depth, civ3_map_near_fresh_water, globals::map, {u32(int32_t{city.x()}), u32(int32_t{city.y()}), 1})) &&
+	    (exact & 1)) {
+		const int32_t was = u.ai_city();
+		u.ai_city() = city.id();
+		method_at(c, depth, civ3_unit_set_escortee, u.addr, {~0u});
+		direct_at<set_state>(c, depth, u, 0x14);
+		if (kept()) return true;
+		u.ai_city() = was;
+	}
+	if (static_cast<uint8_t>(virtual_at(c, depth, city.addr, City::method_30))) {
+		method_at(c, depth, civ3_unit_set_escortee, u.addr, {~0u});
+		direct_at<set_state>(c, depth, u, 0x18);
+		if (kept()) {
+			u.ai_city() = -1;
+			return true;
+		}
+	}
+	const int32_t n = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::best_worker_tile, {u.addr, exact}));
+	if (n == 0) return false;
+	direct_at<map::neighbor_offset>(c, depth, n, dx, dy);
+	const Map map = the_map(c);
+	const int32_t wx = direct_at<map::wrap_x>(c, depth, map, plus(int32_t{city.x()}, Field<int32_t>(c.mem, dx.addr)));
+	const int32_t wy = direct_at<map::wrap_y>(c, depth, map, plus(int32_t{city.y()}, Field<int32_t>(c.mem, dy.addr)));
+	const int32_t x = wx & 0xFFFF, y = wy & 0xFFFF;
+	if (x >= map.width() || y >= map.height()) return false;
+	const Tile t = direct_at<map::tile>(c, depth, map, index_of(map, wx, wy));
+	if (t.city_area() == -1 && !static_cast<uint8_t>(t.call_virtual(c, Tile::has_pollution_or_craters, {0}))) {
+		const int32_t capital = others<int32_t>(c, globals::players_capital, int32_t{city.owner()});
+		const int32_t worth = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::method_44, {exact}));
+		if (worth > plus(city.population().size(), city.id() == capital ? 2 : 1)) return false;
+	}
+	if (u.x() == x && u.y() == y) {
+		u.ai_city() = city.id();
+		method_at(c, depth, civ3_unit_set_escortee, u.addr, {~0u});
+		const int32_t state = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::instruct_worker, {u32(u.x()), u32(u.y()), exact, 0}));
+		direct_at<set_state>(c, depth, u, state);
+		return true;
+	}
+	if (direct_at<trade_net::set_unit_path>(c, depth, civ3::TradeNet(c, globals::trade_net), u.x(), u.y(), x, y, u, u.owner(), 1u,
+	                                        gaddr<int32_t>(0u)) <= 0)
+		return false;
+	work_for(c, depth, u, city, going_to);
+	u.goto_x() = x;
+	u.goto_y() = y;
+	return true;
+}
+
+// A road (state 0x11) or railroad (0x12) to connect a resource to the city:
+// of the tiles within its radius (unknown_5c) on the unit's landmass and its
+// owner's territory that the trade network has not connected, one of a
+// tradable resource the owner sees and the city lacks that no other worker
+// is routed to, the nearest from the city by a path; the unit at it builds
+// toward the city, else where it is connected goes there to build, else
+// outside a network game it goes to the city. The offsets and the path's
+// length are locals 0x14, 0x10 and 0x20 below the entry esp.
+bool ai_work_resource_route(Cpu& c, Unit u, gaddr<uint32_t> shared) {
+	constexpr uint32_t depth = 0x20;
+	const gaddr<int32_t> dx(c.esp - 0x14), dy(c.esp - 0x10), length(c.esp - 0x20);
+	const int16_t land = direct_at<map::tile_at>(c, depth, u.x(), u.y()).landmass_of(c);
+	const City city = shared_city(c, shared);
+	if (!city) return false;
+	const Map map = the_map(c);
+	const civ3::TradeNet net(c, globals::trade_net);
+	int32_t shortest = 9999, bx = -1, by = -1;
+	for (int32_t n = 1;; ++n) {
+		const int32_t side = plus(times(city.unknown_5c(), 2), 1);
+		if (n >= times(side, side)) break;
+		direct_at<map::neighbor_offset>(c, depth, n, dx, dy);
+		const int32_t wx = direct_at<map::wrap_x>(c, depth, map, plus(int32_t{city.x()}, Field<int32_t>(c.mem, dx.addr)));
+		const int32_t wy = direct_at<map::wrap_y>(c, depth, map, plus(int32_t{city.y()}, Field<int32_t>(c.mem, dy.addr)));
+		const int32_t x = wx & 0xFFFF, y = wy & 0xFFFF;
+		if (!direct_at<map::in_bounds>(c, depth, map, x, y)) continue;
+		if (direct_at<map::tile_at>(c, depth, x, y).landmass_of(c) != land) continue;
+		const Tile t = direct_at<map::tile>(c, depth, map, index_of(map, wx, wy));
+		if ((t.call_virtual(c, Tile::get_territory) & 0xFF) != u32(u.owner())) continue;
+		if (connected(c, depth, city, x, y)) continue;
+		const int32_t r = static_cast<int32_t>(
+		    method_at(c, depth, civ3_tile_resource_visible_to, direct_at<map::tile>(c, depth, map, index_of(map, wx, wy)).addr, {u32(u.owner())}));
+		if (r == -1) continue;
+		const uint32_t good = Field<uint32_t>(c.mem, globals::scenario_goods) + u32(r) * static_cast<uint32_t>(sizeof(biq::Resource::Layout));
+		if (!static_cast<uint8_t>(method_at(c, depth, civ3_resource_is_tradable, good))) continue;
+		if (direct_at<cities::has_resource>(c, depth, city, r)) continue;
+		if (direct_at<players::route_workers_to>(c, depth, player_at(u.owner(), c), x, y) != 0) continue;
+		if (direct_at<trade_net::set_unit_path>(c, depth, net, int32_t{city.x()}, int32_t{city.y()}, x, y, u, u.owner(), 0x21u, length) <= 0)
+			continue;
+		const int32_t len = Field<int32_t>(c.mem, length.addr);
+		if (len < shortest) shortest = len, bx = x, by = y;
+	}
+	if (bx < 0 || bx >= map.width() || by < 0 || by >= map.height()) return false;
+	const int32_t cx = city.x(), cy = city.y();
+	if (!may_build(c, depth, u, job_road, cx, cy) && !may_build(c, depth, u, job_railroad, cx, cy)) return false;
+	const auto build = [&](int32_t x, int32_t y, bool rail_by_target) {
+		const bool rail = rail_by_target ? may_build(c, depth, u, job_railroad, bx, by) : may_build(c, depth, u, job_railroad, cx, cy);
+		work_for(c, depth, u, city, rail ? 0x12 : 0x11);
+		u.goto_x() = x;
+		u.goto_y() = y;
+		return true;
+	};
+	if (u.x() == bx && u.y() == by && (may_build(c, depth, u, job_road, bx, by) || may_build(c, depth, u, job_railroad, bx, by)) &&
+	    direct_at<trade_net::set_unit_path>(c, depth, net, u.x(), u.y(), cx, cy, u, u.owner(), 0x41u, gaddr<int32_t>(0u)) > 0)
+		return build(cx, cy, true);
+	if (connected(c, depth, city, u.x(), u.y()) &&
+	    direct_at<trade_net::set_unit_path>(c, depth, net, u.x(), u.y(), bx, by, u, u.owner(), 0x41u, gaddr<int32_t>(0u)) > 0)
+		return build(bx, by, false);
+	if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer))) return false;
+	if (direct_at<trade_net::set_unit_path>(c, depth, net, u.x(), u.y(), cx, cy, u, u.owner(), 1u, gaddr<int32_t>(0u)) <= 0) return false;
+	work_for(c, depth, u, city, going_to);
+	u.goto_x() = cx;
+	u.goto_y() = cy;
+	return true;
+}
+
+// A fortress (state 4) or barricade (0xe) on a chokepoint of its owner's
+// territory on its landmass that its defenders (filter 3's kind 1) hold
+// and no other worker is at: its own tile, else the cheapest by the path's
+// length and the defenders there of filter 2's kind 0xc, which it heads
+// for (state 0x10) without taking it on now (false). The path's length is
+// a local 0x20 below the entry esp.
+bool ai_work_fortress(Cpu& c, Unit u, gaddr<uint32_t> shared) {
+	constexpr uint32_t depth = 0x20;
+	const gaddr<int32_t> length(c.esp - 0x20);
+	const Map map = the_map(c);
+	const int16_t land = direct<map::tile>(c, map, index_of(map, u.x(), u.y())).landmass_of(c);
+	if (!shared_city(c, shared)) return false;
+	int32_t cheapest = 9999, bx = -1, by = -1;
+	for (int32_t i = 0; i < int32_t{map.tile_count()}; ++i) {
+		const int32_t half = map.width() >> 1;
+		const int32_t ty = quotient(c, i & 0xFFFF, half, "unit_ai_work_fortress");
+		const int32_t tx = plus(ty & 1, times((i & 0xFFFF) % half, 2));
+		if (direct_at<map::tile>(c, depth, map, index_of(map, tx, ty)).landmass_of(c) != land) continue;
+		const Tile t = direct_at<map::tile>(c, depth, map, index_of(map, tx, ty));
+		if ((t.call_virtual(c, Tile::get_territory) & 0xFF) != u32(u.owner())) continue;
+		if (!static_cast<uint8_t>(direct_at<map::tile>(c, depth, map, index_of(map, tx, ty)).call_virtual(c, Tile::is_chokepoint))) continue;
+		const int32_t x = tx & 0xFFFF, y = ty & 0xFFFF;
+		if (direct_at<map::count_units_at>(c, depth, x, y, 3u, 1, -1, -1) == 0) continue;
+		const bool here = u.x() == x && u.y() == y;
+		if (!here && direct_at<players::workers_at>(c, depth, player_at(u.owner(), c), x, y) > 1) continue;
+		if (!can(c, depth, u, job_fortress, x, y) && !(can(c, depth, u, job_barricade, x, y) && barricades(c, u))) continue;
+		if (here) {
+			bx = x, by = y;
+			break;
+		}
+		if (direct_at<trade_net::set_unit_path>(c, depth, civ3::TradeNet(c, globals::trade_net), u.x(), u.y(), x, y, u, u.owner(), 1u,
+		                                        length) <= 0)
+			continue;
+		const int32_t len = plus(Field<int32_t>(c.mem, length.addr), 1);
+		const int32_t cost = times(plus(direct_at<map::count_units_at>(c, depth, x, y, 2u, 0xc, -1, -1), 1), len);
+		if (cost < cheapest) cheapest = cost, bx = x, by = y;
+	}
+	if (bx < 0 || bx >= map.width() || by < 0 || by >= map.height()) return false;
+	u.ai_city() = -1;
+	method_at(c, depth, civ3_unit_set_escortee, u.addr, {~0u});
+	if (u.x() == bx && u.y() == by) {
+		direct_at<set_state>(c, depth, u, can(c, depth, u, job_barricade, bx, by) && barricades(c, u) ? 0xe : 4);
+		return true;
+	}
+	direct_at<set_state>(c, depth, u, going_to);
+	u.goto_x() = bx;
+	u.goto_y() = by;
+	return false;
+}
+
+// The work of a job's state (ai_work's): a fortress for 1, a road or
+// railroad for 0x11 and 0x12 (the city's tile first), the city's tile for
+// 0x14 and 0x16 to 0x18, none for the others. Without a city to work for,
+// one of the AI's with cities takes none, and any other fortifies.
+bool ai_work_order(Cpu& c, Unit u, int32_t state, gaddr<uint32_t> shared) {
+	const Map map = the_map(c);
+	const int16_t land = direct<map::tile>(c, map, index_of(map, u.x(), u.y())).landmass_of(c);
+	if (!shared_city(c, shared)) {
+		Field<uint32_t>(c.mem, shared.addr) = find_city(the_city_list(c), u.ai_city()).addr;
+		if (!shared_city(c, shared)) {
+			Field<uint32_t>(c.mem, shared.addr) =
+			    call(c, civ3_find_nearest_city, {u32(u.x()), u32(u.y()), u32(u.owner()), u32(int32_t{land}), ~0u, ~0u, 0});
+			if (!shared_city(c, shared)) {
+				u.ai_city() = -1;
+				if (!human(c, u.owner()) && others<int32_t>(c, globals::players_city_count, u.owner()) > 0) return false;
+				u.ai_city() = -1;
+				call_method(c, civ3_unit_set_escortee, u.addr, {~0u});
+				direct<set_state>(c, u, Unit::fortified);
+				return true;
+			}
+		}
+	}
+	switch (state) {
+	case 1: return direct<ai_work_fortress>(c, u, shared);
+	case 0x11:
+	case 0x12: return direct<ai_work_city_tile>(c, u, shared) || direct<ai_work_resource_route>(c, u, shared);
+	case 0x14:
+	case 0x16:
+	case 0x17:
+	case 0x18: return direct<ai_work_city_tile>(c, u, shared);
+	default: return false;
+	}
+}
+
 // The worker jobs a unit of another strategy takes on as its type's worker
 // actions allow: a fortress (bit 4, state 1), a road or railroad to a
 // target (bits 2 and 3, states 0x11 and 0x12), irrigation and the changes
@@ -887,7 +1140,7 @@ bool ai_work(Cpu& c, Unit u, uint32_t) {
 	Field<int32_t>(c.mem, shared) = 0;
 	const biq::UnitType r = type_of(c, u.type());
 	const auto work = [&](uint32_t state) {
-		return static_cast<uint8_t>(method_at(c, depth, civ3_unit_ai_work_order, u.addr, {state, shared})) != 0;
+		return direct_at<ai_work_order>(c, depth, u, static_cast<int32_t>(state), gaddr<uint32_t>(shared));
 	};
 	if ((r.actions()[2] & (1u << 4)) && work(1)) return true;
 	if ((r.actions()[2] & (1u << 2)) && work(0x11)) return true;
@@ -2449,6 +2702,10 @@ CIV3_ADAPTER(unit_ai_seek_best_tile, civ3::units::ai_seek_best_tile);
 CIV3_ADAPTER(unit_ai_can_form_army, civ3::units::ai_can_form_army);
 CIV3_ADAPTER(unit_ai_can_start_science_age, civ3::units::ai_can_start_science_age);
 CIV3_ADAPTER(unit_wake_passengers, civ3::units::wake_passengers);
+CIV3_ADAPTER(unit_ai_work_order, civ3::units::ai_work_order);
+CIV3_ADAPTER(unit_ai_work_city_tile, civ3::units::ai_work_city_tile);
+CIV3_ADAPTER(unit_ai_work_resource_route, civ3::units::ai_work_resource_route);
+CIV3_ADAPTER(unit_ai_work_fortress, civ3::units::ai_work_fortress);
 CIV3_ADAPTER(unit_ai_escort, civ3::units::ai_escort);
 CIV3_ADAPTER(unit_ai_can_sacrifice, civ3::units::ai_can_sacrifice);
 CIV3_ADAPTER(unit_escort_released, civ3::units::escort_released);
