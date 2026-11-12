@@ -12320,8 +12320,6 @@ address = 0x0043dbc0
 args = ["ecx=phase-trader", "offer-list", "offer-list", "phase-other", "bool", "only-of:1", "pointer:4"]
 globals = { map = "map-world", screen_player = "only-of:1,2,3", multiplayer_state = "enum:7", triple_node_vtable = "callback:thiscall1", triple_list_vtable = "image" }
 returns = "al"
-# Enough states for an alliance the two may sign (an embassy, the tech, a war with the enemy and no pact).
-states = 2048
 level = "native"
 
 [player_ai_offer_embargo]
