@@ -1011,6 +1011,7 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path, named_places: &HashMa
     let arg_texts: Vec<&str> = ov.args.iter().map(String::as_str).collect();
     let global_texts: Vec<&str> = ov.globals.iter().map(|(n, _)| n.as_str()).collect();
     let inputs = ranges::inputs(&arg_texts, &global_texts, ov.thread.len());
+    let input_sizes = ranges::input_sizes(arg_texts.len(), &global_texts, ov.thread.len(), |n| g.names.sizes.get(&n.to_owned()).copied());
     let mut spec = Spec::new(args_.clone(), g.globals_at.clone());
     spec.thread = thread;
     spec.recorded = recorded;
@@ -1023,6 +1024,7 @@ fn override_tests(g: &mut Gen, ov: &Override, path: &Path, named_places: &HashMa
     spec.rec = rec;
     spec.name = if is_game { ov.name.clone() } else { String::new() };
     spec.inputs = inputs;
+    spec.input_sizes = input_sizes;
     let (args, enumerated) = make_args(reg, spec);
     // The hand-written function's test calls a copy of its own, whose entry the lifted
     // side replaces with the hand-written function.

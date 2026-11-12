@@ -90,6 +90,8 @@ pub struct Spec {
     /// The hand-written function checked against real games, "" for none.
     pub name: String,
     pub inputs: Vec<Option<String>>,
+    /// The size the record holds each input's values at (ranges::input_sizes).
+    pub input_sizes: Vec<u32>,
 }
 
 impl Spec {
@@ -109,6 +111,7 @@ impl Spec {
             rec: None,
             name: String::new(),
             inputs: Vec::new(),
+            input_sizes: Vec::new(),
         }
     }
 }
@@ -366,12 +369,13 @@ pub fn make_args(reg: &'static Registry, s: Spec) -> (IndexedCon, i64) {
         enumerated = enumerated.max(2 * RESULT_EDGES.len() as i64);
     }
 
+    let size = |j: usize| s.input_sizes.get(j).copied().unwrap_or(4);
     // The kinds of the inputs real games pass negative values to this function
     // (-1 for none).
     let mut negative = HashSet::new();
-    for (w, (_, k)) in s.inputs.iter().zip(args.iter()) {
+    for (j, (w, (_, k))) in s.inputs.iter().zip(args.iter()).enumerate() {
         if let Some(w) = w {
-            if ranges::recorded_outside(s.rec, &s.name, Some(w.as_str()), &[]).iter().any(|v| *v < 0) {
+            if ranges::recorded_outside(s.rec, &s.name, Some(w.as_str()), size(j), &[]).iter().any(|v| *v < 0) {
                 negative.insert(k.base);
             }
         }
@@ -402,8 +406,8 @@ pub fn make_args(reg: &'static Registry, s: Spec) -> (IndexedCon, i64) {
                 return Pass::Nothing;
             }
             match k.base {
-                "bool" => Pass::Bool(ranges::recorded_outside(s.rec, &s.name, input(j), &[0, 1]).iter().map(|h| h & M32).collect()),
-                "one-of" => Pass::OneOf(ranges::recorded_outside(s.rec, &s.name, input(j), &k.values)),
+                "bool" => Pass::Bool(ranges::recorded_outside(s.rec, &s.name, input(j), size(j), &[0, 1]).iter().map(|h| h & M32).collect()),
+                "one-of" => Pass::OneOf(ranges::recorded_outside(s.rec, &s.name, input(j), size(j), &k.values)),
                 "world-player" => Pass::WorldPlayer(turns),
                 "id-list" => Pass::IdList(turns),
                 "game" => Pass::Game,
@@ -516,7 +520,7 @@ pub fn make_args(reg: &'static Registry, s: Spec) -> (IndexedCon, i64) {
     });
     let any_string = bases.iter().any(|b| STRINGS.contains(b));
     let invariant_places = invariants::Places::new(&s.places);
-    let plan = s.rec.filter(|_| !s.name.is_empty()).map(|rec| ranges::Plan::new(rec, &s.name, &s.inputs, &s.args));
+    let plan = s.rec.filter(|_| !s.name.is_empty()).map(|rec| ranges::Plan::new(rec, &s.name, &s.inputs, &s.input_sizes, &s.args));
     let made = Arc::new(Made {
         invariant_places,
         plan,

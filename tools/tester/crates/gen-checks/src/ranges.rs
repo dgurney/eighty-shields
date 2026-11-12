@@ -299,6 +299,17 @@ pub fn bits(label: &str) -> i64 {
 /// g:<global> (overrides.toml's key), and None for what the record has not (the
 /// x87's, a 64-bit pair, the thread's). `args` are overrides.toml's texts,
 /// `globals` the globals' keys.
+/// The size each of `inputs`' values is recorded at (civ3/state/value_hash.cpp's
+/// ranges_call, which takes `recomp ranges probes`' sizes): a global's own size up to
+/// a dword, where its name has no offset, and a dword for the others, the registers'
+/// and the stack's. `size` gives a global's declared size, by its name.
+pub fn input_sizes(args: usize, globals: &[&str], thread: usize, size: impl Fn(&str) -> Option<i64>) -> Vec<u32> {
+    let mut out = vec![4; args];
+    out.extend(globals.iter().map(|g| if g.contains('+') { 4 } else { size(g).unwrap_or(4).clamp(1, 4) as u32 }));
+    out.extend((0..thread).map(|_| 4));
+    out
+}
+
 pub fn inputs(args: &[&str], globals: &[&str], thread: usize) -> Vec<Option<String>> {
     let mut out = Vec::with_capacity(args.len() + globals.len() + thread);
     let mut slot = 0;
@@ -771,15 +782,16 @@ pub fn static_field(rec: Option<&Record>, base: &str, field: &str) -> Option<i64
 /// The values of the input `where_` (an input's record name) of the function
 /// `name` that real games passed outside `values`, in the record `rec`: its
 /// least and greatest, or the recorded values, of those outside; none without a
-/// record. What a generator gives beyond a kind's usual values.
-pub fn recorded_outside(rec: Option<&Record>, name: &str, where_: Option<&str>, values: &[i64]) -> Vec<i64> {
+/// record. `size` is the input's (input_sizes), which the record holds it as a signed
+/// number of. What a generator gives beyond a kind's usual values.
+pub fn recorded_outside(rec: Option<&Record>, name: &str, where_: Option<&str>, size: u32, values: &[i64]) -> Vec<i64> {
     let (Some(rec), Some(where_)) = (rec, where_.filter(|w| !w.is_empty())) else { return Vec::new() };
     let raw = &rec.raw;
     let Some(r) = raw.function(name).and_then(|f| raw.input(f, where_)) else { return Vec::new() };
     if r.scalars == 0 {
         return Vec::new();
     }
-    let outside = |v: &i64| !values.iter().any(|x| signed(*x, 4) == *v);
+    let outside = |v: &i64| !values.iter().any(|x| signed(*x, size) == *v);
     match raw.values_of(r.values).filter(|v| !v.is_empty()) {
         Some(list) => list.iter().copied().filter(outside).collect(),
         None => {
@@ -861,9 +873,11 @@ fn limit_text(limit: &Limit) -> String {
 // Why the value v of an input is outside its record and its limit
 // (data/limits.toml: the input's, `g:<global>` or `<function>:<input>`, or
 // `input:<input>`, or its kind's, `kind:<kind>`), or None.
-fn input_finding(r: &Input, v: i64, limit: InputLimit) -> Option<String> {
-    let v = v & M32;
-    let s = signed(v, 4);
+fn input_finding(r: &Input, v: i64, size: u32, limit: InputLimit) -> Option<String> {
+    // The record holds a value as a signed number of the input's size (input_sizes): a
+    // byte's 0x80 as -128.
+    let v = v & if size < 4 { (1i64 << (8 * size)) - 1 } else { M32 };
+    let s = signed(v, size);
     if input_in_limit(limit, s) || v == 0 && r.nulls != 0 {
         return None;
     }
@@ -1514,6 +1528,8 @@ impl Check<'_> {
 struct PlanInput {
     // Its place in `vals`.
     j: usize,
+    // The size the record holds its values at (input_sizes).
+    size: u32,
     where_: String,
     // `<where> <kind's text>`: the finding's name.
     label: String,
@@ -1540,8 +1556,8 @@ pub struct Plan {
 impl Plan {
     /// For the function `name`, whose args `args` (and globals) the record names
     /// `inputs` (each of `args`' record name, or None for one the record has
-    /// not).
-    pub fn new(rec: &'static Record, name: &str, inputs: &[Option<String>], args: &[(ArgWhere, Kind)]) -> Plan {
+    /// not), recorded at `sizes` (input_sizes).
+    pub fn new(rec: &'static Record, name: &str, inputs: &[Option<String>], sizes: &[u32], args: &[(ArgWhere, Kind)]) -> Plan {
         let raw = &rec.raw;
         let fs = raw.function(name);
         let lims = limits();
@@ -1599,6 +1615,7 @@ impl Plan {
             });
             out.push(PlanInput {
                 j,
+                size: sizes.get(j).copied().unwrap_or(4),
                 where_: where_.clone(),
                 label: format!("{where_} {}", k.text),
                 arrow: format!("{where_}->"),
@@ -1646,7 +1663,7 @@ pub fn check(st: &mut State, plan: &Plan, vals: &[Val], start: usize, edge: bool
         let Some(Val::Int(v)) = vals.get(p.j) else { continue };
         let v = *v;
         let r = &raw.inputs[p.record as usize];
-        if let Some(why) = input_finding(r, v, p.limit) {
+        if let Some(why) = input_finding(r, v, p.size, p.limit) {
             if !marked_input(c.st, &p.where_) && !c.s.out.iter().any(|(k, _)| *k == p.label) {
                 c.s.out.push((p.label.clone(), why));
             }

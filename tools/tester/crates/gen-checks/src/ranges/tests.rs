@@ -56,6 +56,10 @@ struct I {
     nulls: u64,
     pointers: u64,
     scalars: u64,
+    // The least and greatest of the scalars, as the recorder writes them: signed
+    // numbers of the input's size.
+    lo: Option<i64>,
+    hi: Option<i64>,
     pointees: Vec<(&'static str, u64)>,
 }
 
@@ -138,7 +142,10 @@ fn bytes(mut bases: Vec<B>, inputs: Vec<I>) -> Vec<u8> {
             for v in [i.n, i.nulls, i.pointers, i.scalars] {
                 u(&mut out, v);
             }
-            out.push(if i.pointees.is_empty() { 0 } else { 8 });
+            out.push(i.lo.is_some() as u8 | (i.hi.is_some() as u8) << 1 | if i.pointees.is_empty() { 0 } else { 8 });
+            for v in [i.lo, i.hi].into_iter().flatten() {
+                s(&mut out, v);
+            }
             if !i.pointees.is_empty() {
                 u(&mut out, i.pointees.len() as u64);
                 for (w, n) in &i.pointees {
@@ -158,13 +165,13 @@ fn record(bases: Vec<B>, inputs: Vec<I>) -> &'static Record {
 /// What the check finds of `st` for a function of one pointer argument in ecx.
 fn check_ecx(st: &mut State, rec: &'static Record, kind: &'static str, value: i64, used: &[(i64, i64)]) -> Vec<(String, String)> {
     let args = [(ArgWhere::Reg("ecx"), Kind::new(kind, "pointer"))];
-    let plan = Plan::new(rec, "f", &[Some("ecx".to_owned())], &args);
+    let plan = Plan::new(rec, "f", &[Some("ecx".to_owned())], &[4], &args);
     check(st, &plan, &[Val::Int(value)], 0, false, used, &mut Memory::default());
     st.ranges.iter().map(|(i, w, _)| (i.clone(), w.clone())).collect()
 }
 
 fn check_none(st: &mut State, rec: &'static Record, used: &[(i64, i64)], mem: &mut Memory) -> Vec<(String, String, bool)> {
-    let plan = Plan::new(rec, "f", &[], &[]);
+    let plan = Plan::new(rec, "f", &[], &[], &[]);
     mem.clear();
     check(st, &plan, &[], 0, false, used, mem);
     st.ranges.clone()
@@ -380,7 +387,7 @@ fn pointer_boundaries() {
 // One session's record of the game's turns and an input of function f.
 fn session(lo: i64, hi: i64, nulls: u64) -> &'static Record {
     let turn = F { name: "turn[]", kind: b'i', size: 4, offset: 8, n: 2, dims: vec![(4, 2)], addresses: Some(0), nulls: None, lo: Some(lo), hi: Some(hi) };
-    let ecx = I { name: "ecx", n: 3, nulls, pointers: 1, scalars: nulls, pointees: Vec::new() };
+    let ecx = I { name: "ecx", n: 3, nulls, pointers: 1, scalars: nulls, ..I::default() };
     record(vec![root("game", 0x500000, 0x20, vec![turn])], vec![ecx])
 }
 
@@ -396,6 +403,29 @@ fn check_finds_what_no_game_has() {
     reached(&mut st, Where::Address(game + 12), "the game's own", 4);
     reached(&mut st, Where::Name("ecx".to_owned()), "the game's own", 4);
     assert_eq!(check_ecx(&mut st, rec, "pointer:4", 0, &[]), []);
+}
+
+#[test]
+fn a_byte_global_is_checked_at_its_size() {
+    // A one-byte global's 0x80, which the recorder holds as -128 (value_hash.cpp's
+    // InputStat::add of a probe of size 1), is inside its record; 0x81 is not.
+    let guard = I { name: "g:guard", n: 1, scalars: 1, lo: Some(-128), hi: Some(-128), ..I::default() };
+    let rec = record(Vec::new(), vec![guard]);
+    let found = |value: i64, size: u32| {
+        let args = [(ArgWhere::Global(0), Kind::new("only-of", "only-of"))];
+        let plan = Plan::new(rec, "f", &[Some("g:guard".to_owned())], &[size], &args);
+        let mut st = State::default();
+        check(&mut st, &plan, &[Val::Int(value)], 0, false, &[], &mut Memory::default());
+        st.ranges.len()
+    };
+    assert_eq!(found(0x80, 1), 0);
+    assert_eq!(found(0x81, 1), 1);
+    // Read as a dword, it would be 128, outside.
+    assert_eq!(found(0x80, 4), 1);
+    assert_eq!(input_sizes(1, &["guard", "table+4", "wide"], 1, |n| (n == "guard").then_some(1).or((n == "wide").then_some(0x10))), [4, 1, 4, 4, 4]);
+    assert!(recorded_outside(Some(rec), "f", Some("g:guard"), 1, &[0x80]).is_empty());
+    // The record has no list of values here: its least and greatest.
+    assert_eq!(recorded_outside(Some(rec), "f", Some("g:guard"), 4, &[0x80]), [-128, -128]);
 }
 
 #[test]
