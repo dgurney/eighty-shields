@@ -29,14 +29,16 @@ fn game_stubs_2_0(t: &mut Tables) {
     // civ3/game/game_statics.cpp), which need the screens', the units' and the
     // files' worlds, and whose answers from the queue the calls after them
     // (atexit's) would take otherwise; their own tests copy them. Each
-    // returns its `this`.
+    // returns its `this`. The deleting destructors of the destructors' classes
+    // (the era splash's, the tutorial's and others') call them too.
     for name in ["replay_screen_construct", "menu_unit_items_construct", "unit_art_construct", "flak_units_construct",
                  "campaign_record_construct", "replay_construct"] {
         t.game(name, g(0, l(&["mov eax, ecx", "ret"])).this().game());
     }
     for name in ["history_book_destruct", "campaign_screen_destruct", "campaign_record_destruct", "credits_destruct",
                  "espionage_screen_destruct", "game_menu_destruct", "history_destruct", "victory_status_destruct",
-                 "replay_screen_destruct"] {
+                 "replay_screen_destruct", "notice_popup_destruct", "era_splash_destruct", "unused_form_destruct",
+                 "tile_info_destruct", "tutorial_destruct", "wonder_movie_destruct"] {
         t.game(name, g(0, rl(&["ret"])).this().game());
     }
     // The kinds of builds of a building, a unit type and a tech

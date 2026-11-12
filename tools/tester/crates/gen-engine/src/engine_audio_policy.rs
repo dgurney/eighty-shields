@@ -35,7 +35,7 @@ const POLICY_GUESTS: &[&str] = &["policy_create", "policy_playing", "policy_load
 
 // KINDS, which are all COPYING.
 const KINDS: &[&str] = &[
-    "audio-preferences", "audio-preferences-memory", "audio-policy-state", "audio-players", "audio-preference-enable", "audio-preference-all", "audio-effect-id",
+    "audio-preferences", "audio-preferences-surface", "audio-preferences-memory", "audio-policy-state", "audio-players", "audio-preference-enable", "audio-preference-all", "audio-effect-id",
     "audio-unit-index", "audio-event", "audio-player", "audio-era", "audio-introduction", "audio-command", "audio-key",
 ];
 
@@ -453,6 +453,8 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             int(wrapped_or_choice(cx, edge, &values))
         }
         "audio-preferences" => int(preferences(cx, edge, playlist)?),
+        // Its surface part (0x274), where that part's slot 0xc is called.
+        "audio-preferences-surface" => int(preferences(cx, edge, playlist)? + 0x274),
         _ => panic!("engine_audio_policy: no kind {base}"),
     }
 }

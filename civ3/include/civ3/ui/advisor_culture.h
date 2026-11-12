@@ -49,6 +49,9 @@ void culture_advisor_sort(rc::Cpu& c, Form self);
 int32_t culture_advisor_kind(rc::Cpu& c, Form self);
 uint8_t culture_advisor_keeps_art(rc::Cpu& c, Form self);
 // Its scalar deleting destructor, and the same from its surface's place.
+// Its constructor and destructor (the global culture_advisor's).
+Form culture_advisor_construct(rc::Cpu& c, Form self);
+void culture_advisor_destruct(rc::Cpu& c, Form self);
 uint32_t culture_advisor_delete(rc::Cpu& c, Form self, int32_t flags);
 uint32_t culture_advisor_delete_from_surface(rc::Cpu& c, uint32_t surface, int32_t flags);
 
@@ -78,5 +81,7 @@ CIV3_NATIVE(thiscall, civ3::ui::culture_advisor_header_click, culture_advisor_he
 CIV3_NATIVE(thiscall, civ3::ui::culture_advisor_sort, culture_advisor_sort);
 CIV3_NATIVE(thiscall, civ3::ui::culture_advisor_kind, culture_advisor_kind);
 CIV3_NATIVE(thiscall, civ3::ui::culture_advisor_keeps_art, culture_advisor_keeps_art);
+CIV3_NATIVE(thiscall, civ3::ui::culture_advisor_construct, culture_advisor_construct);
+CIV3_NATIVE(thiscall, civ3::ui::culture_advisor_destruct, culture_advisor_destruct);
 CIV3_NATIVE(thiscall, civ3::ui::culture_advisor_delete, culture_advisor_delete);
 CIV3_NATIVE(thiscall, civ3::ui::culture_advisor_delete_from_surface, culture_advisor_delete_from_surface);

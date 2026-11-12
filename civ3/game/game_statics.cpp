@@ -137,6 +137,33 @@ CIV3_CDECL(deferred_deletions_initialize) {
 	empty_id_list(c, globals::deferred_deletions, globals::deferred_deletions_vtable);
 	return at_exit(c, entries::deferred_deletions_destroy);
 }
+// The deferred deletions' destructor, guarded by a bit of its own as the
+// scenario screen's statics' are (screen_statics.cpp): the list's vtable
+// and its slots freed.
+CIV3_CDECL(deferred_deletions_destroy) {
+	const uint8_t done = rc::rd8(c.mem, globals::deferred_deletions_destroyed);
+	if (done & 1) return c.eax;
+	const civ3::IdList l(c, globals::deferred_deletions);
+	l.vtable() = globals::deferred_deletions_vtable;
+	rc::wr8(c.mem, globals::deferred_deletions_destroyed, static_cast<uint8_t>(done | 1));
+	if (const uint32_t slots = l.slots().get()) {
+		civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(slots));
+		l.slots().set(0);
+	}
+	return c.eax;
+}
+// The deferred deletions' list's scalar deleting destructor, slot 0 of its
+// vtable: its vtable, its slots freed, and itself where the flags say.
+CIV3_THISCALL(deferred_deletions_delete, 1) {
+	const civ3::IdList l(c, c.ecx);
+	l.vtable() = globals::deferred_deletions_vtable;
+	if (const uint32_t slots = l.slots().get()) {
+		civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(slots));
+		l.slots().set(0);
+	}
+	if (A(0) & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(l.addr));
+	return l.addr;
+}
 // The tiles' chains of units: a list by id too, with the id that a lookup
 // outside its slots gives, 0 until the game's start sets it to -1.
 CIV3_CDECL(tile_units_initialize) {
@@ -163,6 +190,22 @@ CIV3_CDECL(path_finder_initialize) {
 	rc::wr32(c.mem, globals::path_finder + 0x18, 0);
 	rc::wr32(c.mem, globals::path_finder_building_flags, 0);
 	return at_exit(c, entries::path_finder_destroy);
+}
+// Their destructors, which only put the class's vtable back.
+CIV3_CDECL(advisor_words_destroy) {
+	rc::wr32(c.mem, globals::advisor_words, globals::advisor_words_vtable);
+	return c.eax;
+}
+CIV3_CDECL(path_finder_destroy) {
+	rc::wr32(c.mem, globals::path_finder, globals::path_finder_vtable);
+	return c.eax;
+}
+// The advisors' words' scalar deleting destructor, slot 0 of their vtable.
+CIV3_THISCALL(advisor_words_delete, 1) {
+	const uint32_t self = c.ecx;
+	rc::wr32(c.mem, self, globals::advisor_words_vtable);
+	if (A(0) & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(self));
+	return self;
 }
 // The trade network without its arrays: their pointers null.
 CIV3_CDECL(trade_net_initialize) {

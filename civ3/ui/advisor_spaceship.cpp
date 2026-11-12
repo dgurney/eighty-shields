@@ -12,6 +12,7 @@
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
 #include "civ3/override.h"
+#include "civ3/ui/screen_lifetimes.h"
 
 CIV3_RECOMPILED(building_text_kind);
 CIV3_RECOMPILED(city_can_build_improvement);
@@ -42,7 +43,6 @@ CIV3_RECOMPILED(popup_show);
 CIV3_RECOMPILED(region_map_at);
 CIV3_RECOMPILED(feedback_on);
 CIV3_RECOMPILED(spaceship_screen_close);
-CIV3_RECOMPILED(spaceship_screen_destruct);
 CIV3_RECOMPILED(spaceship_screen_fill);
 CIV3_RECOMPILED(spaceship_screen_update);
 CIV3_RECOMPILED(sprite_draw);
@@ -609,8 +609,45 @@ void spaceship_screen_parts_popup(rc::Cpu& c, Form) {
 	call_method(c, civ3_popup_show, popup, {0, 0});
 }
 
+// Its form, its surface (0x574), its sprites (0x834 and 0xb4c) and arrays
+// of sprites (17 at 0x860, 6 at 0xb78, 3 at 0xc80), and its vtables.
+namespace {
+constexpr uint32_t ship_surface_at = 0x574, ship_sprite_a = 0x834, ship_sprite_b = 0xb4c;
+constexpr uint32_t ship_parts_at = 0x860, ship_parts = 17, ship_arrows_at = 0xb78, ship_arrows = 6;
+constexpr uint32_t ship_icons_at = 0xc80, ship_icons = 3;
+void construct_sprites(rc::Cpu& c, uint32_t at, uint32_t n) {
+	direct<crt::eh_vector_constructor_iterator>(c, gaddr<void>(at), Sprite::size, n, entries::sprite_construct,
+	                                            entries::sprite_destruct);
+}
+void destruct_sprites(rc::Cpu& c, uint32_t at, uint32_t n) {
+	direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>(at), Sprite::size, n, entries::sprite_destruct);
+}
+} // namespace
+Form spaceship_screen_construct(rc::Cpu& c, Form self) {
+	const uint32_t a = self.addr;
+	call_method(c, civ3_form_construct, a);
+	call_method(c, civ3_surface_construct, a + ship_surface_at);
+	construct_sprite(c, a + ship_sprite_a);
+	construct_sprites(c, a + ship_parts_at, ship_parts);
+	construct_sprite(c, a + ship_sprite_b);
+	construct_sprites(c, a + ship_arrows_at, ship_arrows);
+	construct_sprites(c, a + ship_icons_at, ship_icons);
+	set_form_vtables(c, a, globals::spaceship_screen_vtable, globals::spaceship_screen_part_vtable);
+	return self;
+}
+void spaceship_screen_destruct(rc::Cpu& c, Form self) {
+	const uint32_t a = self.addr;
+	destruct_sprites(c, a + ship_icons_at, ship_icons);
+	destruct_sprites(c, a + ship_arrows_at, ship_arrows);
+	destruct_sprite(c, a + ship_sprite_b);
+	destruct_sprites(c, a + ship_parts_at, ship_parts);
+	destruct_sprite(c, a + ship_sprite_a);
+	call_method(c, civ3_surface_destruct, a + ship_surface_at);
+	call_method(c, civ3_form_destruct, a);
+}
+
 uint32_t spaceship_screen_delete(rc::Cpu& c, Form self, uint32_t flags) {
-	call_method(c, civ3_spaceship_screen_destruct, self.addr);
+	direct<spaceship_screen_destruct>(c, self);
 	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
 	return self.addr;
 }
@@ -643,6 +680,8 @@ CIV3_ADAPTER(spaceship_screen_click, civ3::ui::spaceship_screen_click);
 CIV3_ADAPTER(spaceship_screen_right_click, civ3::ui::spaceship_screen_right_click);
 CIV3_ADAPTER(spaceship_screen_button, civ3::ui::spaceship_screen_button);
 CIV3_ADAPTER(spaceship_screen_parts_popup, civ3::ui::spaceship_screen_parts_popup);
+CIV3_ADAPTER(spaceship_screen_construct, civ3::ui::spaceship_screen_construct);
+CIV3_ADAPTER(spaceship_screen_destruct, civ3::ui::spaceship_screen_destruct);
 CIV3_ADAPTER(spaceship_screen_delete, civ3::ui::spaceship_screen_delete);
 CIV3_ADAPTER(spaceship_screen_part_delete, civ3::ui::spaceship_screen_part_delete);
 CIV3_ADAPTER(mp_send_spaceship_choice, civ3::ui::mp_send_spaceship_choice);

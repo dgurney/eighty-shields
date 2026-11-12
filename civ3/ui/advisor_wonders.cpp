@@ -12,6 +12,7 @@
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
+#include "civ3/ui/screen_lifetimes.h"
 #include "civ3/ui/scroll_bar.h"
 
 CIV3_RECOMPILED(building_text_kind);
@@ -52,7 +53,6 @@ CIV3_RECOMPILED(text_buffer_check_ptr);
 CIV3_RECOMPILED(text_spread);
 CIV3_RECOMPILED(window_set_cursor);
 CIV3_RECOMPILED(window_set_cursor_image);
-CIV3_RECOMPILED(wonders_screen_destruct);
 
 namespace civ3::ui {
 
@@ -398,8 +398,32 @@ void wonders_screen_mouse_move(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 	}
 }
 
+// Its form, three sprites (0x574, 0x5a0 and 0x5cc), its scroll bar (0x5f8)
+// and its button (0x1f54), and its vtables.
+namespace {
+constexpr uint32_t wonder_sprites[3] = {0x574, 0x5a0, 0x5cc};
+constexpr uint32_t wonder_bar_at = 0x5f8, wonder_button_at = 0x1f54;
+} // namespace
+Form wonders_screen_construct(rc::Cpu& c, Form self) {
+	const uint32_t a = self.addr;
+	call_method(c, civ3_form_construct, a);
+	for (const uint32_t at : wonder_sprites) construct_sprite(c, a + at);
+	construct_scroll_bar(c, a + wonder_bar_at);
+	construct_button(c, a + wonder_button_at);
+	set_form_vtables(c, a, globals::wonders_screen_vtable, globals::wonders_screen_part_vtable);
+	return self;
+}
+void wonders_screen_destruct(rc::Cpu& c, Form self) {
+	const uint32_t a = self.addr;
+	set_form_vtables(c, a, globals::wonders_screen_vtable, globals::wonders_screen_part_vtable);
+	destruct_button_inline(c, a + wonder_button_at);
+	destruct_scroll_bar<true>(c, a + wonder_bar_at);
+	for (int k = 2; k >= 0; --k) destruct_sprite(c, a + wonder_sprites[k]);
+	call_method(c, civ3_form_destruct, a);
+}
+
 uint32_t wonders_screen_delete(rc::Cpu& c, Form self, uint32_t flags) {
-	call_method(c, civ3_wonders_screen_destruct, self.addr);
+	direct<wonders_screen_destruct>(c, self);
 	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
 	return self.addr;
 }
@@ -421,5 +445,7 @@ CIV3_ADAPTER(wonders_screen_scrolled, civ3::ui::wonders_screen_scrolled);
 CIV3_ADAPTER(wonders_screen_button, civ3::ui::wonders_screen_button);
 CIV3_ADAPTER(wonders_screen_wheel, civ3::ui::wonders_screen_wheel);
 CIV3_ADAPTER(wonders_screen_mouse_move, civ3::ui::wonders_screen_mouse_move);
+CIV3_ADAPTER(wonders_screen_construct, civ3::ui::wonders_screen_construct);
+CIV3_ADAPTER(wonders_screen_destruct, civ3::ui::wonders_screen_destruct);
 CIV3_ADAPTER(wonders_screen_delete, civ3::ui::wonders_screen_delete);
 CIV3_ADAPTER(wonders_screen_part_delete, civ3::ui::wonders_screen_part_delete);

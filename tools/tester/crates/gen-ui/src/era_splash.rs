@@ -6,6 +6,7 @@
 //!   the fade ended, the era's picture's share (alpha, 1 down in sixteenths), its choices (a radio
 //!   list at 0x694) and its buttons (0xd30 and 0x1404); and for the functions that take a choice or
 //!   show it, the screen player's world (a phase player's, city_turn::phase_world).
+//! - era-splash-surface: the same splash's surface part (0x274), where its slot 0xc is called.
 //! - era-splash-choice: the choice its callback is called with: the science advisor (0) or not (1).
 
 use civ3_gen::args::{Kind, Val};
@@ -165,6 +166,7 @@ struct Made;
 fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     match base {
         "era-splash" => int(splash(cx, edge)?),
+        "era-splash-surface" => int(splash(cx, edge)? + SURFACE as i64),
         "era-splash-choice" => {
             splash(cx, None)?;
             int(edge_or_randrange(cx, edge, 2) as i64)
@@ -176,7 +178,11 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
 fn kinds() -> Vec<KindDecl> {
     let phase: Vec<&'static str> = PHASE_GUESTS.iter().map(|g| g.0).collect();
     let names = common::distinct(&[&box_guests()[..], &["window_run", "thiscall1", "thiscall4", "art_size"], &phase[..]].concat());
-    vec![kind("era-splash", 2, &names).wide(), kind("era-splash-choice", 2, &names).wide()]
+    vec![
+        kind("era-splash", 2, &names).wide(),
+        kind("era-splash-surface", 2, &names).wide(),
+        kind("era-splash-choice", 2, &names).wide(),
+    ]
 }
 
 pub fn module() -> Module {

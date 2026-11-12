@@ -6,6 +6,7 @@
 
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"
+#include "civ3/ui/screen_lifetimes.h"
 #include "civ3/ui/advisors_form.h"
 
 CIV3_RECOMPILED(play_sound_effect);
@@ -20,7 +21,6 @@ CIV3_RECOMPILED(surface_draw_text);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(feedback_on);
 CIV3_HAND_WRITTEN(feedback_play);
-CIV3_RECOMPILED(advisor_destruct);
 
 namespace civ3::ui {
 
@@ -147,8 +147,10 @@ void advisor_reset(rc::Cpu&, Advisor self) {
 	self.fading() = 0;
 }
 
+void advisor_destruct(rc::Cpu& c, Advisor self) { destruct_advisor_base(c, self.addr); }
+
 Advisor advisor_delete(rc::Cpu& c, Advisor self, uint32_t flags) {
-	call_method(c, civ3_advisor_destruct, self.addr);
+	direct<advisor_destruct>(c, self);
 	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
 	return self;
 }
@@ -172,6 +174,7 @@ CIV3_ADAPTER(advisor_poll, civ3::ui::advisor_poll);
 CIV3_ADAPTER(advisor_poll_jump, civ3::ui::advisor_poll_jump);
 CIV3_ADAPTER(advisor_shows_itself, civ3::ui::advisor_shows_itself);
 CIV3_ADAPTER(advisor_reset, civ3::ui::advisor_reset);
+CIV3_ADAPTER(advisor_destruct, civ3::ui::advisor_destruct);
 CIV3_ADAPTER(advisor_delete, civ3::ui::advisor_delete);
 CIV3_ADAPTER(advisor_surface_delete, civ3::ui::advisor_surface_delete);
 CIV3_ADAPTER(advisor_may_close, civ3::ui::advisor_may_close);

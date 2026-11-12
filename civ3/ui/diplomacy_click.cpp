@@ -30,7 +30,7 @@ CIV3_HAND_WRITTEN(advisors_open);
 CIV3_HAND_WRITTEN(window_open);
 CIV3_RECOMPILED(font_get);
 CIV3_RECOMPILED(surface_wrap_line);
-CIV3_RECOMPILED(game_popup_construct);
+CIV3_HAND_WRITTEN(game_popup_construct);
 CIV3_RECOMPILED(game_popup_destruct);
 CIV3_RECOMPILED(player_has_treaty);
 CIV3_HAND_WRITTEN(player_total_income);

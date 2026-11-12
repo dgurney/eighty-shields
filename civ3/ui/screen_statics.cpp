@@ -6,6 +6,7 @@
 // own constructors and destructors are written with their classes, or here
 // for the classes that only these globals are of.
 #include "civ3/crt/runtime.h"
+#include "civ3/engine/dataio.h"
 #include "civ3/engine/flc.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/game/hall_of_fame.h"
@@ -16,6 +17,7 @@
 #include "civ3/ui/credits.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/name_list.h"
+#include "civ3/ui/popup.h"
 #include "civ3/ui/scroll_bar.h"
 
 #include <cstring>
@@ -28,7 +30,7 @@ CIV3_HAND_WRITTEN(surface_construct);
 CIV3_HAND_WRITTEN(scroll_bar_construct);
 CIV3_HAND_WRITTEN(scroll_bar_reset);
 CIV3_HAND_WRITTEN(timer_construct);
-CIV3_RECOMPILED(game_popup_construct);
+CIV3_HAND_WRITTEN(game_popup_construct);
 CIV3_RECOMPILED(right_click_menu_destruct);
 CIV3_RECOMPILED(history_book_destruct);
 CIV3_RECOMPILED(arena_list_destruct);
@@ -45,30 +47,48 @@ CIV3_RECOMPILED(campaign_screen_construct);
 CIV3_HAND_WRITTEN(credits_construct);
 CIV3_RECOMPILED(campaign_screen_destruct);
 CIV3_RECOMPILED(credits_destruct);
-CIV3_RECOMPILED(espionage_screen_destruct);
 CIV3_RECOMPILED(game_menu_destruct);
 CIV3_RECOMPILED(replay_screen_destruct);
 CIV3_HAND_WRITTEN(surface_destruct);
-CIV3_RECOMPILED(culture_advisor_construct);
-CIV3_RECOMPILED(demographics_construct);
-CIV3_RECOMPILED(era_splash_construct);
-CIV3_RECOMPILED(espionage_screen_construct);
-CIV3_RECOMPILED(foreign_advisor_construct);
+CIV3_HAND_WRITTEN(espionage_screen_destruct);
+CIV3_HAND_WRITTEN(culture_advisor_construct);
+CIV3_HAND_WRITTEN(demographics_construct);
+CIV3_HAND_WRITTEN(era_splash_construct);
+CIV3_HAND_WRITTEN(espionage_screen_construct);
+CIV3_HAND_WRITTEN(foreign_advisor_construct);
 CIV3_HAND_WRITTEN(game_menu_construct);
-CIV3_RECOMPILED(wonders_screen_construct);
+CIV3_HAND_WRITTEN(wonders_screen_construct);
 CIV3_RECOMPILED(main_screen_construct);
 CIV3_RECOMPILED(menu_unit_items_construct);
-CIV3_RECOMPILED(domestic_advisor_construct);
+CIV3_HAND_WRITTEN(domestic_advisor_construct);
 CIV3_RECOMPILED(military_advisor_construct);
 CIV3_RECOMPILED(palace_view_construct);
 CIV3_RECOMPILED(replay_screen_construct);
-CIV3_RECOMPILED(trade_construct);
-CIV3_RECOMPILED(spaceship_screen_construct);
-CIV3_RECOMPILED(tile_info_construct);
-CIV3_RECOMPILED(tutorial_construct);
-CIV3_RECOMPILED(science_advisor_construct);
-CIV3_RECOMPILED(unused_form_construct);
-CIV3_RECOMPILED(wonder_movie_construct);
+CIV3_HAND_WRITTEN(trade_construct);
+CIV3_HAND_WRITTEN(spaceship_screen_construct);
+CIV3_HAND_WRITTEN(tile_info_construct);
+CIV3_HAND_WRITTEN(tutorial_construct);
+CIV3_HAND_WRITTEN(science_advisor_construct);
+CIV3_HAND_WRITTEN(unused_form_construct);
+CIV3_HAND_WRITTEN(wonder_movie_construct);
+
+CIV3_RECOMPILED(game_popup_destruct);
+CIV3_RECOMPILED(notice_popup_destruct);
+CIV3_HAND_WRITTEN(culture_advisor_destruct);
+CIV3_HAND_WRITTEN(demographics_destruct);
+CIV3_HAND_WRITTEN(domestic_advisor_destruct);
+CIV3_RECOMPILED(era_splash_destruct);
+CIV3_RECOMPILED(unused_form_destruct);
+CIV3_HAND_WRITTEN(foreign_advisor_destruct);
+CIV3_RECOMPILED(military_advisor_destruct);
+CIV3_HAND_WRITTEN(science_advisor_destruct);
+CIV3_HAND_WRITTEN(spaceship_screen_destruct);
+CIV3_HAND_WRITTEN(tech_tree_destruct);
+CIV3_RECOMPILED(tile_info_destruct);
+CIV3_HAND_WRITTEN(trade_destruct);
+CIV3_RECOMPILED(tutorial_destruct);
+CIV3_RECOMPILED(wonder_movie_destruct);
+CIV3_HAND_WRITTEN(wonders_screen_destruct);
 
 namespace {
 
@@ -205,6 +225,23 @@ CIV3_CDECL(credits_destroy) { return civ3::call_method(c, civ3_credits_destruct,
 CIV3_CDECL(espionage_screen_destroy) { return civ3::call_method(c, civ3_espionage_screen_destruct, globals::espionage_screen); }
 CIV3_CDECL(game_menu_destroy) { return civ3::call_method(c, civ3_game_menu_destruct, globals::game_menu); }
 CIV3_CDECL(replay_screen_destroy) { return civ3::call_method(c, civ3_replay_screen_destruct, globals::replay_screen); }
+CIV3_CDECL(popup_form_destroy) { return civ3::call_method(c, civ3_game_popup_destruct, globals::popup_form); }
+CIV3_CDECL(notice_popup_destroy) { return civ3::call_method(c, civ3_notice_popup_destruct, globals::notice_popup); }
+CIV3_CDECL(culture_advisor_destroy) { return civ3::call_method(c, civ3_culture_advisor_destruct, globals::culture_advisor); }
+CIV3_CDECL(demographics_destroy) { return civ3::call_method(c, civ3_demographics_destruct, globals::demographics); }
+CIV3_CDECL(domestic_advisor_destroy) { return civ3::call_method(c, civ3_domestic_advisor_destruct, globals::domestic_advisor); }
+CIV3_CDECL(era_splash_destroy) { return civ3::call_method(c, civ3_era_splash_destruct, globals::era_splash); }
+CIV3_CDECL(unused_form_destroy) { return civ3::call_method(c, civ3_unused_form_destruct, globals::unused_form); }
+CIV3_CDECL(foreign_advisor_destroy) { return civ3::call_method(c, civ3_foreign_advisor_destruct, globals::foreign_advisor); }
+CIV3_CDECL(military_advisor_destroy) { return civ3::call_method(c, civ3_military_advisor_destruct, globals::military_advisor); }
+CIV3_CDECL(science_advisor_destroy) { return civ3::call_method(c, civ3_science_advisor_destruct, globals::science_advisor); }
+CIV3_CDECL(spaceship_screen_destroy) { return civ3::call_method(c, civ3_spaceship_screen_destruct, globals::spaceship_screen); }
+CIV3_CDECL(tech_tree_static_destruct) { return civ3::call_method(c, civ3_tech_tree_destruct, globals::tech_tree); }
+CIV3_CDECL(tile_info_destroy) { return civ3::call_method(c, civ3_tile_info_destruct, globals::tile_info); }
+CIV3_CDECL(trade_advisor_destroy) { return civ3::call_method(c, civ3_trade_destruct, globals::trade_advisor); }
+CIV3_CDECL(tutorial_destroy) { return civ3::call_method(c, civ3_tutorial_destruct, globals::tutorial); }
+CIV3_CDECL(wonder_movie_destroy) { return civ3::call_method(c, civ3_wonder_movie_destruct, globals::wonder_movie); }
+CIV3_CDECL(wonders_screen_destroy) { return civ3::call_method(c, civ3_wonders_screen_destruct, globals::wonders_screen); }
 
 // The game's popups.
 CIV3_CDECL(popup_form_initialize) { return game_popup(c, globals::popup_form, entries::popup_form_destroy); }
@@ -214,8 +251,7 @@ CIV3_CDECL(stealth_target_popup_initialize) { return game_popup(c, globals::stea
 CIV3_CDECL(telepad_popup_initialize) { return game_popup(c, globals::telepad_popup, entries::telepad_popup_destroy); }
 CIV3_CDECL(popup_initialize) { return game_popup(c, globals::popup, entries::popup_destroy); }
 
-// The 22 unused sprites, in the table's order, the last first. The
-// destructors of all but the first six are the advisors' issue's (#338).
+// The 22 unused sprites, in the table's order, the last first.
 CIV3_CDECL(unused_popup_sprite_21_initialize) { return sprite(c, unused_popup_sprite(21), entries::unused_popup_sprite_21_destroy); }
 CIV3_CDECL(unused_popup_sprite_20_initialize) { return sprite(c, unused_popup_sprite(20), entries::unused_popup_sprite_20_destroy); }
 CIV3_CDECL(unused_popup_sprite_19_initialize) { return sprite(c, unused_popup_sprite(19), entries::unused_popup_sprite_19_destroy); }
@@ -244,6 +280,22 @@ CIV3_CDECL(unused_popup_sprite_2_destroy) { return destroy_sprite(c, unused_popu
 CIV3_CDECL(unused_popup_sprite_3_destroy) { return destroy_sprite(c, unused_popup_sprite(3)); }
 CIV3_CDECL(unused_popup_sprite_4_destroy) { return destroy_sprite(c, unused_popup_sprite(4)); }
 CIV3_CDECL(unused_popup_sprite_5_destroy) { return destroy_sprite(c, unused_popup_sprite(5)); }
+CIV3_CDECL(unused_popup_sprite_6_destroy) { return destroy_sprite(c, unused_popup_sprite(6)); }
+CIV3_CDECL(unused_popup_sprite_7_destroy) { return destroy_sprite(c, unused_popup_sprite(7)); }
+CIV3_CDECL(unused_popup_sprite_8_destroy) { return destroy_sprite(c, unused_popup_sprite(8)); }
+CIV3_CDECL(unused_popup_sprite_9_destroy) { return destroy_sprite(c, unused_popup_sprite(9)); }
+CIV3_CDECL(unused_popup_sprite_10_destroy) { return destroy_sprite(c, unused_popup_sprite(10)); }
+CIV3_CDECL(unused_popup_sprite_11_destroy) { return destroy_sprite(c, unused_popup_sprite(11)); }
+CIV3_CDECL(unused_popup_sprite_12_destroy) { return destroy_sprite(c, unused_popup_sprite(12)); }
+CIV3_CDECL(unused_popup_sprite_13_destroy) { return destroy_sprite(c, unused_popup_sprite(13)); }
+CIV3_CDECL(unused_popup_sprite_14_destroy) { return destroy_sprite(c, unused_popup_sprite(14)); }
+CIV3_CDECL(unused_popup_sprite_15_destroy) { return destroy_sprite(c, unused_popup_sprite(15)); }
+CIV3_CDECL(unused_popup_sprite_16_destroy) { return destroy_sprite(c, unused_popup_sprite(16)); }
+CIV3_CDECL(unused_popup_sprite_17_destroy) { return destroy_sprite(c, unused_popup_sprite(17)); }
+CIV3_CDECL(unused_popup_sprite_18_destroy) { return destroy_sprite(c, unused_popup_sprite(18)); }
+CIV3_CDECL(unused_popup_sprite_19_destroy) { return destroy_sprite(c, unused_popup_sprite(19)); }
+CIV3_CDECL(unused_popup_sprite_20_destroy) { return destroy_sprite(c, unused_popup_sprite(20)); }
+CIV3_CDECL(unused_popup_sprite_21_destroy) { return destroy_sprite(c, unused_popup_sprite(21)); }
 
 // The scenario screen's art: the frame of its list (Art\Scenario Mgmt's
 // SCENARIO POP UP.PCX), its background and art\file.pcx's icons, and its
@@ -444,3 +496,99 @@ CIV3_CDECL(diplomacy_form_initialize) {
 	return object(c, civ3_diplomacy_form_construct, globals::diplomacy_form, entries::diplomacy_form_destroy);
 }
 CIV3_CDECL(diplomacy_form_destroy) { return civ3::call_method(c, civ3_diplomacy_form_destruct, globals::diplomacy_form); }
+
+// The forms that only these globals are of: their constructors, their
+// scalar deleting destructors (slot 0 of the window's vtable) and the same
+// from their surface part's (slot 0xc), which `this` 0x274 into the form
+// is.
+CIV3_HAND_WRITTEN(radio_list_construct);
+CIV3_HAND_WRITTEN(dataio_construct);
+CIV3_HAND_WRITTEN(operator_delete);
+CIV3_RECOMPILED(tile_info_delete);
+namespace {
+uint32_t delete_with(rc::Cpu& c, rc::HostFn destruct, uint32_t self, uint32_t flags) {
+	civ3::call_method(c, destruct, self);
+	if (flags & 1) civ3::call(c, civ3_operator_delete, {self});
+	return self;
+}
+void set_vtables(rc::Cpu& c, uint32_t form, uint32_t window, uint32_t part) {
+	const civ3::Form f(c, form);
+	f.window().vtable() = window;
+	f.surface().vtable() = part;
+}
+} // namespace
+
+// A form with a sprite (0x580) that nothing else uses.
+CIV3_THISCALL(unused_form_construct, 0) {
+	const uint32_t self = c.ecx;
+	civ3::call_method(c, civ3_form_construct, self);
+	civ3::call_method(c, civ3_sprite_construct, self + 0x580);
+	set_vtables(c, self, globals::unused_form_vtable, globals::unused_form_part_vtable);
+	return self;
+}
+CIV3_THISCALL(unused_form_delete, 1) { return delete_with(c, civ3_unused_form_destruct, c.ecx, A(0)); }
+CIV3_THISCALL(unused_form_delete_from_surface, 1) {
+	return civ3::call_method(c, civ3_unused_form_delete, c.ecx - civ3::Form::surface_at, {A(0)});
+}
+
+// The tile's info box: a form with its sprite (0x574) and its button
+// (0x5a0).
+CIV3_THISCALL(tile_info_construct, 0) {
+	const uint32_t self = c.ecx;
+	civ3::call_method(c, civ3_form_construct, self);
+	civ3::call_method(c, civ3_sprite_construct, self + 0x574);
+	civ3::direct<civ3::ui::button_construct>(c, civ3::Button(c, self + 0x5a0));
+	set_vtables(c, self, globals::tile_info_vtable, globals::tile_info_part_vtable);
+	return self;
+}
+CIV3_THISCALL(tile_info_delete_from_surface, 1) {
+	return civ3::call_method(c, civ3_tile_info_delete, c.ecx - civ3::Form::surface_at, {A(0)});
+}
+
+// The wonder's movie: a form with three sprites (0x57c), choices (a radio
+// list, 0x714), two buttons (0xdb0 and 0x1484) and the movie's rectangle
+// (0x1b5c: left, top, right, bottom).
+CIV3_THISCALL(wonder_movie_construct, 0) {
+	const uint32_t self = c.ecx;
+	civ3::call_method(c, civ3_form_construct, self);
+	civ3::direct<civ3::crt::eh_vector_constructor_iterator>(c, gaddr<void>(self + 0x57c), Sprite::size, 3,
+	                                                        entries::sprite_construct, entries::sprite_destruct);
+	civ3::call_method(c, civ3_radio_list_construct, self + 0x714, {1});
+	civ3::direct<civ3::ui::button_construct>(c, civ3::Button(c, self + 0xdb0));
+	civ3::direct<civ3::ui::button_construct>(c, civ3::Button(c, self + 0x1484));
+	set_vtables(c, self, globals::wonder_movie_vtable, globals::wonder_movie_part_vtable);
+	const uint32_t rect = self + 0x1b5c;
+	rc::wr32(c.mem, rect, 0x15f);
+	rc::wr32(c.mem, rect + 4, 0x6d);
+	rc::wr32(c.mem, rect + 8, 0x29f);
+	rc::wr32(c.mem, rect + 12, 0x1ad);
+	return self;
+}
+CIV3_THISCALL(wonder_movie_delete, 1) { return delete_with(c, civ3_wonder_movie_destruct, c.ecx, A(0)); }
+CIV3_THISCALL(wonder_movie_delete_from_surface, 1) {
+	return civ3::call_method(c, civ3_wonder_movie_delete, c.ecx - civ3::Form::surface_at, {A(0)});
+}
+
+// The tutorial: a DataIO whose block is its byte `on`, a byte after it and
+// 0x58 bytes of flags (0x1c to 0x77), 0x58 bytes more (0x78), its popup
+// (0xd0) with a form (0x2208) and a byte (0x2204), and four dwords at
+// 0x2784; all clear, its FOURCC "TUTR".
+CIV3_THISCALL(tutorial_construct, 0) {
+	const uint32_t self = c.ecx;
+	constexpr uint32_t popup_at = 0xd0;
+	const civ3::DataIO io(c, self);
+	civ3::call_method(c, civ3_dataio_construct, self);
+	const civ3::Popup popup = civ3::direct<civ3::ui::popup_construct>(c, civ3::Popup(c, self + popup_at));
+	civ3::call_method(c, civ3_form_construct, popup.addr + 0x2138);
+	rc::wr8(c.mem, popup.addr + 0x2134, 0);
+	set_vtables(c, popup.addr, globals::tutorial_popup_vtable, globals::tutorial_popup_part_vtable);
+	io.vtable() = globals::tutorial_vtable;
+	rc::wr16(c.mem, self + 0x1c, 0);
+	std::memset(civ3::ptr(c, self + 0x20), 0, 0x58);
+	std::memset(civ3::ptr(c, self + 0x78), 0, 0x58);
+	std::memset(civ3::ptr(c, self + 0x2784), 0, 0x10);
+	io.fourcc() = civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {globals::str_tutr, civ3::DataIO::mmio_toupper});
+	io.set_block(c, self + 0x1c, self + 0x20, 0x58);
+	return self;
+}
+CIV3_THISCALL(tutorial_delete, 1) { return delete_with(c, civ3_tutorial_destruct, c.ecx, A(0)); }

@@ -14,6 +14,7 @@
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
+#include "civ3/ui/screen_lifetimes.h"
 #include "civ3/ui/civilopedia.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/scroll_bar.h"
@@ -55,7 +56,7 @@ CIV3_HAND_WRITTEN(player_civ_formal_name);
 CIV3_RECOMPILED(format_text);
 CIV3_RECOMPILED(count_bits);
 CIV3_RECOMPILED(espionage_can_run);
-CIV3_RECOMPILED(espionage_screen_destruct);
+CIV3_RECOMPILED(scroll_bar_destruct);
 CIV3_RECOMPILED(civilopedia_find_key);
 CIV3_HAND_WRITTEN(operator_delete);
 
@@ -720,6 +721,47 @@ CIV3_ADAPTER(player_knows_building_with_flags, civ3::ui::player_knows_building_w
 
 // The scroll bars' notice: slot 0xe4 of the same window.
 CIV3_THISCALL(window_scroll_notice, 2) { return civ3::call_virtual(c, c.ecx, 0xe4, {A(0), A(1)}); }
+
+// The screen's members: its form, a sprite (0x574), two buttons (0x5a0
+// and 0xc74), four arrays of sprites, two scroll bars (0x158c) and its
+// surface (0x3dc8), and its vtables; its byte at 0x40a0 clear.
+namespace {
+constexpr uint32_t spy_sprite_at = 0x574, spy_buttons[2] = {0x5a0, 0xc74}, spy_bars_at = 0x158c, spy_surface_at = 0x3dc8;
+struct SpriteArray {
+	uint32_t at, count;
+};
+constexpr SpriteArray spy_sprites[4] = {{0x1348, 3}, {0x13cc, 4}, {0x147c, 4}, {0x152c, 2}};
+} // namespace
+CIV3_THISCALL(espionage_screen_construct, 0) {
+	const uint32_t a = c.ecx;
+	civ3::call_method(c, civ3_form_construct, a);
+	civ3::ui::construct_sprite(c, a + spy_sprite_at);
+	for (const uint32_t at : spy_buttons) civ3::ui::construct_button(c, a + at);
+	for (const SpriteArray& s : spy_sprites)
+		civ3::direct<civ3::crt::eh_vector_constructor_iterator>(c, civ3::gaddr<void>(a + s.at), civ3::Sprite::size, s.count,
+		                                                        civ3::entries::sprite_construct, civ3::entries::sprite_destruct);
+	civ3::direct<civ3::crt::eh_vector_constructor_iterator>(c, civ3::gaddr<void>(a + spy_bars_at), sizeof(civ3::ScrollBarLayout), 2,
+	                                                        civ3::entries::scroll_bar_construct,
+	                                                        civ3::entries::scroll_bar_destruct);
+	civ3::call_method(c, civ3_surface_construct, a + spy_surface_at);
+	civ3::ui::set_form_vtables(c, a, civ3::globals::espionage_screen_vtable, civ3::globals::espionage_screen_part_vtable);
+	rc::wr8(c.mem, a + 0x40a0, 0);
+	return a;
+}
+CIV3_THISCALL(espionage_screen_destruct, 0) {
+	const uint32_t a = c.ecx;
+	civ3::ui::set_form_vtables(c, a, civ3::globals::espionage_screen_vtable, civ3::globals::espionage_screen_part_vtable);
+	civ3::call_method(c, civ3_surface_destruct, a + spy_surface_at);
+	civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, civ3::gaddr<void>(a + spy_bars_at), sizeof(civ3::ScrollBarLayout), 2,
+	                                                       civ3::entries::scroll_bar_destruct);
+	for (int k = 3; k >= 0; --k)
+		civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, civ3::gaddr<void>(a + spy_sprites[k].at), civ3::Sprite::size,
+		                                                       spy_sprites[k].count, civ3::entries::sprite_destruct);
+	civ3::ui::destruct_button_inline(c, a + spy_buttons[1]);
+	civ3::ui::destruct_button_inline(c, a + spy_buttons[0]);
+	civ3::ui::destruct_sprite(c, a + spy_sprite_at);
+	return civ3::call_method(c, civ3_form_destruct, a);
+}
 
 // The deleting destructor (the vtable's slot 0).
 CIV3_THISCALL(espionage_screen_delete, 1) {

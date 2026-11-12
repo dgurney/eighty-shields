@@ -6,6 +6,7 @@
 //!   F1 to F6 set it; a tab under the mouse or none; a key left for later;
 //! - advisor-self: an advisor's screen: its fade by steps of 0x33 from 0 (advisor_poll), and the
 //!   advisor it is, the same at each call as a class's slot is;
+//! - advisors-map-view: the form's map view (0x41e0), its buffers as its drawing leaves them;
 //! - tab-x, tab-y, box-x, box-y: the mouse, over the tabs or the word box or elsewhere.
 
 use civ3_gen::args::{Kind, Val};
@@ -225,6 +226,30 @@ fn coordinate(cx: &mut Cx, lo: i64, hi: i64, most: i64) -> i64 {
     }
 }
 
+/// The form's map view as its drawing leaves it (0x005782c8 to 0x005783da): its tiles' buffer
+/// (0x840), a dword per tile, or none, and its array of rows (0x844), one of 0x18 bytes per tile
+/// with new[]'s count before it, each row's block at 8 or none, or none. The map's tiles are its
+/// width times its height, of even sizes from the new game's set-up's 16 up; the smaller maps'
+/// here, which keep each state's calls of the rows' destructor few.
+fn map_view(cx: &mut Cx) -> R<i64> {
+    let at = window(cx)? + MAP_VIEW as i64;
+    let tiles = 2 * cx.rng.randrange(8, 17) * 2 * cx.rng.randrange(8, 17);
+    let buffer = if cx.rng.random() < 0.8 { place_bytes(cx, &[0; 16])? } else { 0 };
+    let rows = if cx.rng.random() < 0.8 {
+        let array = place_bytes(cx, &vec![0; 4 + 0x18 * tiles as usize])?;
+        cx.st.write(array, &d(tiles));
+        for k in 0..tiles {
+            let block = if cx.rng.random() < 0.5 { place_bytes(cx, &[0; 8])? } else { 0 };
+            cx.st.write(array + 4 + 0x18 * k + 8, &d(block));
+        }
+        array + 4
+    } else {
+        0
+    };
+    cx.st.write(at + 0x840, &words(&[buffer, rows]));
+    Ok(at)
+}
+
 fn value(cx: &mut Cx, base: &str) -> R<Val> {
     match base {
         "advisors-window" => int(window(cx)?),
@@ -232,6 +257,7 @@ fn value(cx: &mut Cx, base: &str) -> R<Val> {
         // The thunks' this, the form's surface (0x274).
         "advisors-surface" => int(window(cx)? + 0x274),
         "advisor-surface" => int(advisor(cx)? + 0x274),
+        "advisors-map-view" => int(map_view(cx)?),
         "science-self" => int(science(cx)?),
         "science-surface" => int(science(cx)? + 0x274),
         "demographics-self" => int(demographics(cx)?),
@@ -250,6 +276,7 @@ pub fn module() -> Module {
         kind("advisor-self", 1, &["thiscall0", "advisor_own_kind"]),
         kind("advisors-surface", 1, &["thiscall0", "thiscall1", "thiscall2", "thiscall3", "advisor_screen_key"]).wide(),
         kind("advisor-surface", 1, &["thiscall0", "advisor_own_kind"]),
+        kind("advisors-map-view", 1, &["thiscall0", "thiscall1", "thiscall2", "thiscall3", "advisor_screen_key"]).wide(),
         kind("science-self", 1, &["thiscall0", "thiscall1", "thiscall6", "advisor_own_kind"]),
         kind("science-surface", 1, &["thiscall0", "thiscall1", "thiscall6", "advisor_own_kind"]),
         kind("demographics-self", 1, &["thiscall0", "thiscall1", "thiscall3"]).wide(),

@@ -4,11 +4,11 @@
 
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"
+#include "civ3/ui/screen_lifetimes.h"
 
 CIV3_RECOMPILED(font_get);
 CIV3_RECOMPILED(surface_set_font);
 CIV3_RECOMPILED(surface_vline);
-CIV3_RECOMPILED(science_advisor_destruct);
 CIV3_HAND_WRITTEN(form_clear);
 CIV3_HAND_WRITTEN(window_shown);
 
@@ -89,8 +89,31 @@ void science_advisor_reset(rc::Cpu& c, S self) {
 	}
 }
 
+// The advisors' base, its two arrows (0x1800) and its vtables; its lines
+// of text empty (0x5b8, 14 of 0x104 bytes), the dwords at 0x25b4 none (6)
+// and at 0x25cc clear (4), the words at 0x25dc clear and the 16 dwords at
+// 0x25e0 none.
+ScienceAdvisor science_advisor_construct(rc::Cpu& c, ScienceAdvisor self) {
+	const uint32_t a = self.addr;
+	construct_advisor_base(c, a);
+	direct<crt::eh_vector_constructor_iterator>(c, gaddr<void>(a + 0x1800), Button::size, 2, entries::button_construct,
+	                                            entries::button_destruct);
+	set_form_vtables(c, a, globals::science_advisor_vtable, globals::science_advisor_part_vtable);
+	for (uint32_t k = 0; k < 14; ++k) rc::wr8(c.mem, a + 0x5b8 + 0x104 * k, 0);
+	for (uint32_t k = 0; k < 6; ++k) rc::wr32(c.mem, a + 0x25b4 + 4 * k, 0xffffffffu);
+	for (uint32_t k = 0; k < 4; ++k) rc::wr32(c.mem, a + 0x25cc + 4 * k, 0);
+	rc::wr16(c.mem, a + 0x25dc, 0);
+	rc::wr16(c.mem, a + 0x25de, 0);
+	for (uint32_t k = 0; k < 16; ++k) rc::wr32(c.mem, a + 0x25e0 + 4 * k, 0xffffffffu);
+	return self;
+}
+void science_advisor_destruct(rc::Cpu& c, ScienceAdvisor self) {
+	direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>(self.addr + 0x1800), Button::size, 2, entries::button_destruct);
+	destruct_advisor_base(c, self.addr);
+}
+
 S science_advisor_delete(rc::Cpu& c, S self, uint32_t flags) {
-	call_method(c, civ3_science_advisor_destruct, self.addr);
+	direct<science_advisor_destruct>(c, self);
 	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
 	return self;
 }
@@ -122,6 +145,8 @@ CIV3_ADAPTER(science_advisor_click, civ3::ui::science_advisor_click);
 CIV3_ADAPTER(science_advisor_key, civ3::ui::science_advisor_key);
 CIV3_ADAPTER(science_advisor_button, civ3::ui::science_advisor_button);
 CIV3_ADAPTER(science_advisor_reset, civ3::ui::science_advisor_reset);
+CIV3_ADAPTER(science_advisor_construct, civ3::ui::science_advisor_construct);
+CIV3_ADAPTER(science_advisor_destruct, civ3::ui::science_advisor_destruct);
 CIV3_ADAPTER(science_advisor_delete, civ3::ui::science_advisor_delete);
 CIV3_ADAPTER(science_advisor_surface_delete, civ3::ui::science_advisor_surface_delete);
 CIV3_ADAPTER(science_advisor_draw, civ3::ui::science_advisor_draw);

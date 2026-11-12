@@ -7,10 +7,13 @@
 #include <cstring>
 #include <utility>
 
+#include "civ3/crt/runtime.h"
+#include "civ3/engine/dataio.h"
 #include "civ3/game/attitude.h"
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
 #include "civ3/override.h"
+#include "civ3/ui/screen_lifetimes.h"
 #include "civ3/ui/check_box.h"
 #include "civ3/ui/civilopedia.h"
 #include "civ3/ui/context_menu.h"
@@ -77,7 +80,9 @@ CIV3_HAND_WRITTEN(advisor_click);
 CIV3_HAND_WRITTEN(advisor_draw);
 CIV3_HAND_WRITTEN(advisor_poll);
 CIV3_HAND_WRITTEN(advisors_hover_tabs);
-CIV3_RECOMPILED(foreign_advisor_destruct);
+CIV3_RECOMPILED(eh_vector_vb_constructor_iterator);
+CIV3_HAND_WRITTEN(dataio_construct);
+CIV3_HAND_WRITTEN(dataio_destruct);
 
 namespace civ3::ui {
 
@@ -1307,6 +1312,91 @@ CIV3_ADAPTER(foreign_advisor_on_right, civ3::ui::foreign_advisor_on_right);
 // as its setting, slot 0xe8 of the same window.
 CIV3_THISCALL(window_scroll_tracked, 2) { return civ3::call_virtual(c, c.ecx, 0xe8, {A(0), A(1)}); }
 
+// The screen's members: the advisors' base, a DataIO (0x5b8, "FAXX", whose
+// block is 0x5d4 to the screen player at 0x60c and seven players after it),
+// two buttons (0x38f0 and 0x3fc4), two arrays of check boxes (six at
+// 0x4698, three at 0x6e10) and a scroll bar (0x81cc).
+namespace {
+constexpr uint32_t faxx_at = 0x5b8, faxx_first = 0x5d4, faxx_last = 0x60c;
+constexpr uint32_t foreign_buttons[2] = {0x38f0, 0x3fc4}, foreign_bar_at = 0x81cc;
+struct BoxArray {
+	uint32_t at, count;
+};
+constexpr BoxArray foreign_boxes[2] = {{0x4698, 6}, {0x6e10, 3}};
+constexpr uint32_t check_box_size = 0x694;
+// The leaders' places, by the slot of the screen: the corners of each
+// leader's box (0x3830, 16 bytes each, their right and bottom 0x72 past
+// their left and top) and the two dwords at 0x3614 and 0x3634.
+constexpr int32_t leader_left[8] = {0x16b, 0xb9, 0x210, 0x6b, 0x263, 0xb9, 0x210, 0x16b};
+constexpr int32_t leader_top[8] = {0x63, 0xad, 0xad, 0x15e, 0x15e, 0x20e, 0x20e, 0x255};
+constexpr int32_t leader_3614[8] = {0x1a4, 0xf2, 0x249, 0xa4, 0x29c, 0xf2, 0x249, 0x1a4};
+constexpr int32_t leader_3634[8] = {0x9c, 0xe6, 0xe6, 0x197, 0x197, 0x247, 0x247, 0x28e};
+} // namespace
+
+CIV3_THISCALL(foreign_advisor_construct, 0) {
+	const uint32_t a = c.ecx;
+	civ3::ui::construct_advisor_base(c, a);
+	civ3::call_method(c, civ3_dataio_construct, a + faxx_at);
+	for (const uint32_t at : foreign_buttons) civ3::ui::construct_button(c, a + at);
+	for (const BoxArray& b : foreign_boxes)
+		civ3::call(c, civ3_eh_vector_vb_constructor_iterator,
+		           {a + b.at, check_box_size, b.count, civ3::entries::check_box_construct,
+		            civ3::entries::check_box_complete_destruct});
+	civ3::ui::construct_scroll_bar(c, a + foreign_bar_at);
+	civ3::ui::set_form_vtables(c, a, civ3::globals::foreign_advisor_vtable, civ3::globals::foreign_advisor_part_vtable);
+	rc::wr32(c.mem, a + faxx_at, civ3::globals::foreign_advisor_dataio_vtable);
+	for (uint32_t k = 0; k < 0x2c; ++k) rc::wr8(c.mem, a + 0x62c + 0x104 * k, 0);
+	for (uint32_t k = 0; k < 6; ++k) rc::wr32(c.mem, a + 0x35fc + 4 * k, 0xffffffffu);
+	// The screen player, then for each of the players 1 to 7 the last
+	// player from it on who is in the game, played by a person and not the
+	// screen player (the original's loop, which starts each search at the
+	// slot's own player).
+	const int32_t me = static_cast<int32_t>(rc::rd32(c.mem, civ3::globals::screen_player));
+	rc::wr32(c.mem, a + faxx_last, static_cast<uint32_t>(me));
+	const civ3::Game game = civ3::the_game(c);
+	for (int32_t k = 1; k < 8; ++k)
+		for (int32_t j = k; j < 32; ++j) {
+			const uint32_t bit = 1u << (static_cast<uint32_t>(civ3::the_players(c)[static_cast<uint32_t>(j)].id().get()) & 31);
+			if ((game.player_bits() & bit) && j != me && (game.human_players() & bit))
+				rc::wr32(c.mem, a + 0x610 + 4 * static_cast<uint32_t>(k - 1), static_cast<uint32_t>(j));
+		}
+	for (uint32_t k = 0; k < 8; ++k) {
+		rc::wr8(c.mem, a + 0x37f1 + k, 0);
+		rc::wr8(c.mem, a + 0x5f8 + k, 0);
+		const uint32_t box = a + 0x3830 + 16 * k;
+		rc::wr32(c.mem, box, static_cast<uint32_t>(leader_left[k]));
+		rc::wr32(c.mem, box + 4, static_cast<uint32_t>(leader_top[k]));
+		rc::wr32(c.mem, box + 8, static_cast<uint32_t>(leader_left[k] + 0x72));
+		rc::wr32(c.mem, box + 12, static_cast<uint32_t>(leader_top[k] + 0x72));
+		rc::wr32(c.mem, a + 0x3614 + 4 * k, static_cast<uint32_t>(leader_3614[k]));
+		rc::wr32(c.mem, a + 0x3634 + 4 * k, static_cast<uint32_t>(leader_3634[k]));
+	}
+	rc::wr8(c.mem, a + 0x5f8, 1);
+	for (uint32_t k = 0; k < 6; ++k) rc::wr8(c.mem, a + 0x600 + k, k < 2 ? 1 : 0);
+	for (uint32_t k = 0; k < 3; ++k) rc::wr8(c.mem, a + 0x606 + k, k < 2 ? 1 : 0);
+	rc::wr32(c.mem, a + faxx_first, 0);
+	const civ3::DataIO io(c, a + faxx_at);
+	io.fourcc() = civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {civ3::globals::str_faxx, civ3::DataIO::mmio_toupper});
+	io.set_block(c, a + faxx_first, a + faxx_last, 0x20);
+	return a;
+}
+
+// The members' destructors, the last first; it leaves the vtables as they
+// are.
+CIV3_THISCALL(foreign_advisor_destruct, 0) {
+	const uint32_t a = c.ecx;
+	civ3::ui::destruct_scroll_bar<true>(c, a + foreign_bar_at);
+	for (int k = 1; k >= 0; --k)
+		civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, civ3::gaddr<void>(a + foreign_boxes[k].at), check_box_size,
+		                                                       foreign_boxes[k].count,
+		                                                       civ3::entries::check_box_complete_destruct);
+	civ3::ui::destruct_button_inline(c, a + foreign_buttons[1]);
+	civ3::ui::destruct_button_inline(c, a + foreign_buttons[0]);
+	civ3::call_method(c, civ3_dataio_destruct, a + faxx_at);
+	civ3::ui::destruct_advisor_base(c, a);
+	return c.eax;
+}
+
 // The deleting destructor (the vtable's slot 0).
 CIV3_THISCALL(foreign_advisor_delete, 1) {
 	const uint32_t self = c.ecx, flags = A(0);
@@ -1323,4 +1413,10 @@ CIV3_THISCALL(foreign_advisor_base_delete, 1) {
 	civ3::call_method(c, civ3_foreign_advisor_destruct, self);
 	if (flags & 1) civ3::call(c, civ3_operator_delete, {self});
 	return self;
+}
+
+// The same from its DataIO base's vtable (0x66c908, slot 0), the base at
+// 0x5b8: a jump to the deleting destructor.
+CIV3_THISCALL(foreign_advisor_dataio_delete, 1) {
+	return civ3::call_method(c, civ3_foreign_advisor_delete, c.ecx - 0x5b8, {A(0)});
 }

@@ -524,6 +524,8 @@ popup_vtable = { address = 0x00666408, size = 0x174 }
 popup_part_vtable = { address = 0x006663f0, size = 4 }
 spaceship_screen = { address = 0x00c90e80 }
 wonder_movie = { address = 0x00ca6160 }
+wonder_movie_vtable = { address = 0x0066fe08, size = 4 }
+wonder_movie_part_vtable = { address = 0x0066fdf4, size = 4 }
 str_cityproduce = { address = 0x00686320, size = 12 }
 str_wonderchange = { address = 0x00684c0c, size = 13 }
 str_wonderproduce = { address = 0x00686358, size = 14 }
@@ -677,6 +679,9 @@ unit_art = { address = 0x0073da40 }
 # The map's animated effects, a list linked by their next (TileEffect).
 tile_effects = { address = 0x00caa40c }
 era_splash = { address = 0x00a40820 }
+# The splash's vtables: its window's and its surface part's.
+era_splash_vtable = { address = 0x0066c418, size = 4 }
+era_splash_part_vtable = { address = 0x0066c404, size = 4 }
 # The diplomacy form's byte that it is open (the form's 0xea7), which
 # keeps the person's research and era popups away meanwhile.
 diplomacy_form_open = { address = 0x00a360a7, size = 1 }
@@ -952,6 +957,8 @@ str_illegal_name = { address = 0x007309c8, size = 9 }
 # the tile's info form (C3X's open_tile_info's `this`).
 map_drag = { address = 0x009f86e4, size = 0x1c }
 tile_info = { address = 0x00c950e0 }
+tile_info_vtable = { address = 0x0066f5c8, size = 4 }
+tile_info_part_vtable = { address = 0x0066f5b4, size = 4 }
 # A byte that a unit's selection sets where the screen's 0x4e80 was set,
 # which keeps the cursor at the animator's next frame (Animator::keep_cursor),
 # and two values a selection in a mode gives the mode's cursor
@@ -1106,6 +1113,8 @@ advisor_button_sprites = { address = 0x00b3eda8, size = 0x84 }
 # object of foreign_advice_*; the script's section of its words on the player's rank, and the value of the
 # last of its conditions [guess].
 foreign_advisor = { address = 0x00a46980 }
+foreign_advisor_dataio_vtable = { address = 0x0066c908, size = 4 }
+str_faxx = { address = 0x0072ade4, size = 5 }
 str_foreign_advice_rank = { address = 0x00684644, size = 18 }
 advice_value = { address = 0x009b22b0 }
 # The script's sections of the foreign advisor's words on the diplomacy
@@ -2310,7 +2319,37 @@ credits = { address = 0x00a283f0, size = 0x23f8 }
 # The credits' window's and surface's vtables (credits_construct).
 credits_vtable = { address = 0x0066ba10 }
 credits_part_vtable = { address = 0x0066b9fc }
+# The cultural advisor's screen, and its class's vtables: its window's and
+# its surface part's; and the advisors' base class's.
 culture_advisor = { address = 0x00a2a7f0 }
+culture_advisor_vtable = { address = 0x0066bbc0, size = 4 }
+culture_advisor_part_vtable = { address = 0x0066bbac, size = 4 }
+advisor_vtable = { address = 0x0066bd60, size = 4 }
+advisor_part_vtable = { address = 0x0066bd4c, size = 4 }
+# The other screens' classes' vtables, their windows' and their surface
+# parts': the demographics', the domestic, foreign, military, science and
+# trade advisors', the espionage screen's, the spaceship's, the tech
+# tree's and the wonders screen's.
+demographics_vtable = { address = 0x0066bf10, size = 4 }
+demographics_part_vtable = { address = 0x0066bef8, size = 4 }
+domestic_advisor_vtable = { address = 0x0066c270, size = 4 }
+domestic_advisor_part_vtable = { address = 0x0066c258, size = 4 }
+espionage_screen_vtable = { address = 0x0066c5e0, size = 4 }
+espionage_screen_part_vtable = { address = 0x0066c5cc, size = 4 }
+foreign_advisor_vtable = { address = 0x0066c930, size = 4 }
+foreign_advisor_part_vtable = { address = 0x0066c91c, size = 4 }
+military_advisor_vtable = { address = 0x0066df50, size = 4 }
+military_advisor_part_vtable = { address = 0x0066df38, size = 4 }
+science_advisor_vtable = { address = 0x0066ec40, size = 4 }
+science_advisor_part_vtable = { address = 0x0066ec28, size = 4 }
+spaceship_screen_vtable = { address = 0x0066ee48, size = 4 }
+spaceship_screen_part_vtable = { address = 0x0066ee34, size = 4 }
+tech_tree_vtable = { address = 0x0066f420, size = 4 }
+tech_tree_part_vtable = { address = 0x0066f408, size = 4 }
+trade_advisor_vtable = { address = 0x0066f750, size = 4 }
+trade_advisor_part_vtable = { address = 0x0066f73c, size = 4 }
+wonders_screen_vtable = { address = 0x0066ff98, size = 4 }
+wonders_screen_part_vtable = { address = 0x0066ff80, size = 4 }
 sound_system = { address = 0x00a5008e, size = 2 }
 sound_opened = { address = 0x00b42610, size = 1 }
 unknown_0074cf90 = { address = 0x007300d8 }
@@ -2679,6 +2718,12 @@ cnsl = { address = 0x009f8c74, size = 0x1c }
 history = { address = 0x00b38c60, size = 0x40 }
 history_turn_vtable = { address = 0x0066d4fc }
 tutorial = { address = 0x00c9c440, size = 0x1c }
+# The tutorial's vtables, its DataIO's and its popup's (0xd0) window's and
+# surface part's, and its record's FOURCC.
+tutorial_vtable = { address = 0x0066f8e8, size = 4 }
+tutorial_popup_vtable = { address = 0x0066f910, size = 4 }
+tutorial_popup_part_vtable = { address = 0x0066f8fc, size = 4 }
+str_tutr = { address = 0x0072edec, size = 5 }
 faxx = { address = 0x00a46f38, size = 0x1c }
 victory_location_list = { address = 0x00a52df0, size = 0x18 }
 # What a load sets and asks besides the records: the menu's music, the bytes
@@ -3233,6 +3278,7 @@ victory_location_id_list_vtable = { address = 0x0066cae4, size = 4 }
 unit_id_list_vtable = { address = 0x0066cae8, size = 4 }
 tile_units_vtable = { address = 0x0066caec, size = 4 }
 deferred_deletions = { address = 0x00c9c428, size = 0x18 }
+deferred_deletions_destroyed = { address = 0x00c9c424, size = 1 }
 deferred_deletions_vtable = { address = 0x0066f8e0, size = 4 }
 
 # The vtables that game_statics.cpp's inlined constructors set: the
@@ -3269,6 +3315,8 @@ str_adding_remark_group = { address = 0x0072d754, size = 31 }
 input_timer = { address = 0x009f6500, size = 0x30 }
 replay_vector = { address = 0x00c885b4, size = 0x10 }
 unused_form = { address = 0x00a463a0 }
+unused_form_vtable = { address = 0x0066c768, size = 4 }
+unused_form_part_vtable = { address = 0x0066c754, size = 4 }
 science_advisor = { address = 0x00c8e860 }
 unused_game_popup_a = { address = 0x009f3e38, size = 0x26b4 }
 unused_game_popup_b = { address = 0x009f1780, size = 0x26b4 }
@@ -6518,6 +6566,13 @@ level = "native"
 
 [advisors_map_view_destruct]
 address = 0x00578000
+args = ["ecx=advisors-map-view"]
+returns = "none"
+level = "readable"
+
+# Its rows' destructor [guess: a row of tiles]: the vector at 4 freed.
+[advisors_map_view_row_destruct]
+address = 0x005780c0
 recompiled = true
 
 [advisor_click]
@@ -6574,7 +6629,9 @@ level = "native"
 
 [advisor_destruct]
 address = 0x004fc730
-recompiled = true
+args = ["ecx=advisor-self"]
+returns = "none"
+level = "native"
 
 [advisor_may_close]
 address = 0x004fc6a0
@@ -8456,7 +8513,10 @@ level = "native"
 
 [demographics_destruct]
 address = 0x004fcd60
-recompiled = true
+args = ["ecx=demographics-self"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "none"
+level = "native"
 
 [demographics_draw_headings]
 address = 0x004fcdf0
@@ -9943,7 +10003,10 @@ recompiled = true
 # The spaceship screen (civ3/ui/advisor_spaceship.cpp).
 [spaceship_screen_destruct]
 address = 0x005a32a0
-recompiled = true
+args = ["ecx=spaceship-screen"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [spaceship_screen_delete]
 address = 0x005a3450
@@ -10183,7 +10246,10 @@ level = "native"
 
 [wonders_screen_destruct]
 address = 0x005d03b0
-recompiled = true
+args = ["ecx=wonders-screen"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [wonders_screen_draw]
 address = 0x005d0940
@@ -12314,7 +12380,10 @@ level = "native"
 
 [espionage_screen_destruct]
 address = 0x00528db0
-recompiled = true
+args = ["ecx=espionage-form"]
+globals = { map = "map-world", screen_player = "espionage-screen" }
+returns = "none"
+level = "readable"
 
 [espionage_can_run]
 address = 0x00528be0
@@ -22035,7 +22104,10 @@ recompiled = true
 
 [diplomacy_form_destruct]
 address = 0x00504690
-recompiled = true
+args = ["ecx=diplomacy-form"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "none"
+level = "readable"
 
 # A network game's messages of the diplomacy screen: the audience ended,
 # for the other and, with 1, the player too; an expression of the
@@ -22442,7 +22514,10 @@ recompiled = true
 
 [trade_destruct]
 address = 0x005b0060
-recompiled = true
+args = ["ecx=trade-form"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "none"
+level = "native"
 
 [trade_explain_received]
 address = 0x005adb20
@@ -22507,7 +22582,9 @@ level = "native"
 
 [science_advisor_destruct]
 address = 0x005a29a0
-recompiled = true
+args = ["ecx=science-self"]
+returns = "none"
+level = "native"
 
 [science_advisor_draw]
 address = 0x005a31b0
@@ -22600,15 +22677,23 @@ recompiled = true
 
 [tech_tree_construct]
 address = 0x005a9ef0
-recompiled = true
+args = ["ecx=static-object:tech_tree:0x33ec"]
+returns = "eax"
+level = "native"
 
 [tech_tree_destruct]
 address = 0x005aa0e0
-recompiled = true
+args = ["ecx=tree-form"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "none"
+level = "native"
 
 [tech_tree_static_destruct]
 address = 0x005a67e0
-recompiled = true
+args = []
+globals = { tech_tree = "image" }
+returns = "none"
+level = "readable"
 
 [mp_send_goals]
 address = 0x00471790
@@ -22750,7 +22835,10 @@ level = "native"
 
 [culture_advisor_destruct]
 address = 0x004fc7c0
-recompiled = true
+args = ["ecx=culture-form"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [date_before]
 address = 0x004fc4c0
@@ -22955,7 +23043,10 @@ level = "native"
 
 [domestic_advisor_destruct]
 address = 0x00522b50
-recompiled = true
+args = ["ecx=domestic-form"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [domestic_advisor_list_cities]
 address = 0x0051f280
@@ -23541,7 +23632,10 @@ level = "native"
 
 [foreign_advisor_destruct]
 address = 0x0052e230
-recompiled = true
+args = ["ecx=foreign-form"]
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "readable"
 
 [foreign_advisor_draw_title]
 address = 0x0052e410
@@ -23721,6 +23815,13 @@ level = "native"
 [foreign_advisor_base_delete]
 address = 0x00535ac0
 args = ["ecx=foreign-form-base", "only-of:0,1"]
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "eax"
+level = "readable"
+
+[foreign_advisor_dataio_delete]
+address = 0x00535ad0
+args = ["ecx=foreign-form-dataio", "only-of:0,1"]
 globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
 returns = "eax"
 level = "readable"
@@ -23946,7 +24047,9 @@ level = "native"
 
 [game_popup_construct]
 address = 0x004a0090
-recompiled = true
+args = ["ecx=static-object:popup_form:0x26b4"]
+returns = "eax"
+level = "readable"
 
 [game_popup_destruct]
 address = 0x00427360
@@ -28967,6 +29070,12 @@ args = ["ecx=audio-preferences", "only-of:1"]
 globals = { scroll_bar_vtable = "image", scroll_bar_part_vtable = "image", button_part_vtable = "image", "sound_wave_manager" = "image", "sound_midi_manager" = "image", "sound_input_manager" = "image", "sound_first" = "image", "sound_last" = "image", "sound_exports" = "image", "sound_module" = "image", "sound_initialized" = "audio-policy-state", "sound_device_vtable" = "image", "sound_wave_manager_vtable" = "image", "sound_member_vtable" = "image", "sound_midi_manager_vtable" = "image", "sound_input_manager_vtable" = "image", "sound_proxy_vtable" = "image", "sound_wave_vtable" = "image", "sound_base_vtable" = "image", "sound_amb_vtable" = "image", "sound_stream_vtable" = "image", "str_sound_library" = "image", "interface_sounds" = "image", "diplomacy_music" = "image", "map_music_previous" = "image", "map_music_changed" = "image", "map_music_poll_count" = "image", "map_music_track_count" = "image", "map_music_custom_tracks" = "image", "map_music_custom_previous" = "image", "map_music_previous_track" = "image", "map_music_era" = "image", "map_music_culture_order" = "image", "map_music_names" = "image", "map_music_fantasy_names" = "image", "interface_sound_filenames" = "image", "main_volume" = "image", "sound_volume" = "image", "music_volume" = "image", "map_music_scenario" = "image", "game_setup_unknown_1a72" = "image", "str_music_list" = "image", "str_read" = "image", "ok_click_sound" = "image", "button_hover_sound" = "image", "unit_sounds" = "image", "current_unit_sound" = "image", "ok_click_pitch" = "image", "sound_event_defaults" = "image", "engine_after_key_hook" = "image", "ok_click_hook" = "image", "button_hover_hook" = "image", "menu_music_filename" = "image:strings", "credits_music_filename" = "image", "preference_flags" = "image", "mp_preferences_enabled" = "bool", "scroll_speed" = "only-of:0,1,2", "preference_box_x" = "image", "preference_box_y" = "image", "str_preferences_background" = "image", "tutorial_on" = "bool", "unused_playlist_proxy" = "image", "diplomacy_sounds" = "image", "title_music" = "image", "preferences_vtable" = "image", "preferences_surface_vtable" = "image", "preferences_picker_vtable" = "image", "game" = "image", "scenario" = "image", "scenario_title" = "image", "scenario_fantasy" = "image", "map_music" = "image", "menu_music" = "image", "credits_music" = "image", "popup_choices_hook" = "image", "popup_choices_shown" = "image", "window_hook_defaults" = "image", "text_buffer" = "text-buffer", "button_vtable" = "image", "players" = "audio-players", "text_labels" = "label-table", "screen_width" = "only-of:1024", "screen_height" = "only-of:768", "jgl" = "object:jgl_is_rgb565@0xb4,thiscall0@0x150,thiscall2_null@0x7c", "main_menu_shown" = "bool", "screen_player" = "only-of:1", "multiplayer_state" = "enum:7", "tutorial" = "image", "mp_object" = "image", "str_main_volume" = "image", "str_music_volume" = "image", "str_sfx_volume" = "image", "check_box_sprites" = "image", "ok_button_sprites" = "image", "close_button_sprites" = "image", "str_none" = "image", "sprite_vtable" = "image", "unknown_00b617b0" = "image", "prefs_file" = "image:strings", "prefs_section" = "image:strings", "prefs_value" = "prefs-text", "text_reader+0x214" = "prefs-line", "_pctype" = "image:-2:0x202" }
 level = "readable"
 
+[preferences_delete_from_surface]
+address = 0x00589360
+args = ["ecx=audio-preferences-surface", "only-of:1"]
+globals = { scroll_bar_vtable = "image", scroll_bar_part_vtable = "image", button_part_vtable = "image", "sound_wave_manager" = "image", "sound_midi_manager" = "image", "sound_input_manager" = "image", "sound_first" = "image", "sound_last" = "image", "sound_exports" = "image", "sound_module" = "image", "sound_initialized" = "audio-policy-state", "sound_device_vtable" = "image", "sound_wave_manager_vtable" = "image", "sound_member_vtable" = "image", "sound_midi_manager_vtable" = "image", "sound_input_manager_vtable" = "image", "sound_proxy_vtable" = "image", "sound_wave_vtable" = "image", "sound_base_vtable" = "image", "sound_amb_vtable" = "image", "sound_stream_vtable" = "image", "str_sound_library" = "image", "interface_sounds" = "image", "diplomacy_music" = "image", "map_music_previous" = "image", "map_music_changed" = "image", "map_music_poll_count" = "image", "map_music_track_count" = "image", "map_music_custom_tracks" = "image", "map_music_custom_previous" = "image", "map_music_previous_track" = "image", "map_music_era" = "image", "map_music_culture_order" = "image", "map_music_names" = "image", "map_music_fantasy_names" = "image", "interface_sound_filenames" = "image", "main_volume" = "image", "sound_volume" = "image", "music_volume" = "image", "map_music_scenario" = "image", "game_setup_unknown_1a72" = "image", "str_music_list" = "image", "str_read" = "image", "ok_click_sound" = "image", "button_hover_sound" = "image", "unit_sounds" = "image", "current_unit_sound" = "image", "ok_click_pitch" = "image", "sound_event_defaults" = "image", "engine_after_key_hook" = "image", "ok_click_hook" = "image", "button_hover_hook" = "image", "menu_music_filename" = "image:strings", "credits_music_filename" = "image", "preference_flags" = "image", "mp_preferences_enabled" = "bool", "scroll_speed" = "only-of:0,1,2", "preference_box_x" = "image", "preference_box_y" = "image", "str_preferences_background" = "image", "tutorial_on" = "bool", "unused_playlist_proxy" = "image", "diplomacy_sounds" = "image", "title_music" = "image", "preferences_vtable" = "image", "preferences_surface_vtable" = "image", "preferences_picker_vtable" = "image", "game" = "image", "scenario" = "image", "scenario_title" = "image", "scenario_fantasy" = "image", "map_music" = "image", "menu_music" = "image", "credits_music" = "image", "popup_choices_hook" = "image", "popup_choices_shown" = "image", "window_hook_defaults" = "image", "text_buffer" = "text-buffer", "button_vtable" = "image", "players" = "audio-players", "text_labels" = "label-table", "screen_width" = "only-of:1024", "screen_height" = "only-of:768", "jgl" = "object:jgl_is_rgb565@0xb4,thiscall0@0x150,thiscall2_null@0x7c", "main_menu_shown" = "bool", "screen_player" = "only-of:1", "multiplayer_state" = "enum:7", "tutorial" = "image", "mp_object" = "image", "str_main_volume" = "image", "str_music_volume" = "image", "str_sfx_volume" = "image", "check_box_sprites" = "image", "ok_button_sprites" = "image", "close_button_sprites" = "image", "str_none" = "image", "sprite_vtable" = "image", "unknown_00b617b0" = "image", "prefs_file" = "image:strings", "prefs_section" = "image:strings", "prefs_value" = "prefs-text", "text_reader+0x214" = "prefs-line", "_pctype" = "image:-2:0x202" }
+level = "readable"
+
 
 [preferences_paint]
 address = 0x00587df0
@@ -30709,7 +30818,17 @@ level = "readable"
 
 [deferred_deletions_destroy]
 address = 0x005b0340
-recompiled = true
+args = []
+globals = { deferred_deletions_destroyed = "only-of:0,1", "deferred_deletions+4" = "pointer-or-null:8" }
+returns = "none"
+level = "readable"
+
+# Its vtable's slot 0, reached only through the vtable.
+[deferred_deletions_delete]
+address = 0x005b0560
+args = ["ecx=id-list", "one-of:0,1"]
+returns = "eax"
+level = "readable"
 
 [trivial_static_initialize]
 address = 0x00467d00
@@ -30733,7 +30852,16 @@ level = "readable"
 
 [advisor_words_destroy]
 address = 0x00427fb0
-recompiled = true
+args = []
+returns = "none"
+level = "readable"
+
+# Their vtable's slot 0, reached only through the vtable.
+[advisor_words_delete]
+address = 0x0042b650
+args = ["ecx=static-object:advisor_words:4", "one-of:0,1"]
+returns = "eax"
+level = "readable"
 
 [path_finder_initialize]
 address = 0x0052bdc0
@@ -30744,7 +30872,9 @@ level = "readable"
 
 [path_finder_destroy]
 address = 0x0052bdf0
-recompiled = true
+args = []
+returns = "none"
+level = "readable"
 
 [trade_net_initialize]
 address = 0x0057d7e0
@@ -31139,11 +31269,16 @@ level = "readable"
 
 [culture_advisor_construct]
 address = 0x004f9000
-recompiled = true
+args = ["ecx=static-object:culture_advisor:0x83c4"]
+returns = "eax"
+level = "native"
 
 [culture_advisor_destroy]
 address = 0x004f8ff0
-recompiled = true
+args = []
+globals = { culture_advisor = "image" }
+returns = "none"
+level = "readable"
 
 [demographics_initialize]
 address = 0x004fccb0
@@ -31154,11 +31289,16 @@ level = "readable"
 
 [demographics_construct]
 address = 0x004fcce0
-recompiled = true
+args = ["ecx=static-object:demographics:0x2630"]
+returns = "eax"
+level = "native"
 
 [demographics_destroy]
 address = 0x004fccd0
-recompiled = true
+args = []
+globals = { demographics = "image" }
+returns = "none"
+level = "readable"
 
 [domestic_advisor_initialize]
 address = 0x0051cb00
@@ -31169,11 +31309,16 @@ level = "readable"
 
 [domestic_advisor_construct]
 address = 0x0051f630
-recompiled = true
+args = ["ecx=static-object:domestic_advisor:0x7bf4"]
+returns = "eax"
+level = "native"
 
 [domestic_advisor_destroy]
 address = 0x0051cb20
-recompiled = true
+args = []
+globals = { domestic_advisor = "image" }
+returns = "none"
+level = "readable"
 
 [era_splash_initialize]
 address = 0x00522db0
@@ -31184,10 +31329,33 @@ level = "readable"
 
 [era_splash_construct]
 address = 0x00522ea0
-recompiled = true
+args = ["ecx=static-object:era_splash:0x1ad8"]
+returns = "eax"
+level = "readable"
 
 [era_splash_destroy]
 address = 0x00522dd0
+args = []
+globals = { era_splash = "image" }
+returns = "none"
+level = "readable"
+
+# Its vtable's slot 0, the scalar deleting destructor, and the surface
+# part's slot 0xc, which goes to it.
+[era_splash_delete]
+address = 0x00522f30
+args = ["ecx=era-splash", "one-of:0,1"]
+returns = "eax"
+level = "readable"
+
+[era_splash_delete_from_surface]
+address = 0x00523e30
+args = ["ecx=era-splash-surface", "one-of:0,1"]
+returns = "eax"
+level = "readable"
+
+[era_splash_destruct]
+address = 0x00522f50
 recompiled = true
 
 [espionage_screen_initialize]
@@ -31199,7 +31367,9 @@ level = "readable"
 
 [espionage_screen_construct]
 address = 0x0052baf0
-recompiled = true
+args = ["ecx=static-object:espionage_screen:0x40a4"]
+returns = "eax"
+level = "readable"
 
 [espionage_screen_destroy]
 address = 0x00528da0
@@ -31217,10 +31387,31 @@ level = "readable"
 
 [unused_form_construct]
 address = 0x0052bc70
-recompiled = true
+args = ["ecx=static-object:unused_form:0x5ac"]
+returns = "eax"
+level = "readable"
 
 [unused_form_destroy]
 address = 0x0052bc60
+args = []
+globals = { unused_form = "image" }
+returns = "none"
+level = "readable"
+
+[unused_form_delete]
+address = 0x0052bda0
+args = ["ecx=unused-form", "one-of:0,1"]
+returns = "eax"
+level = "readable"
+
+[unused_form_delete_from_surface]
+address = 0x0052bcd0
+args = ["ecx=unused-form-surface", "one-of:0,1"]
+returns = "eax"
+level = "readable"
+
+[unused_form_destruct]
+address = 0x0052bcf0
 recompiled = true
 
 [foreign_advisor_initialize]
@@ -31232,11 +31423,17 @@ level = "readable"
 
 [foreign_advisor_construct]
 address = 0x00533ad0
-recompiled = true
+args = ["ecx=static-object:foreign_advisor:0x958c"]
+globals = { screen_player = "loader-zeros:screen_player:0x4", game = "loader-zeros:game:0x518", players = "loader-zeros:players:0x41c80" }
+returns = "eax"
+level = "readable"
 
 [foreign_advisor_destroy]
 address = 0x0052e220
-recompiled = true
+args = []
+globals = { foreign_advisor = "image" }
+returns = "none"
+level = "readable"
 
 [game_menu_initialize]
 address = 0x0056c560
@@ -31265,7 +31462,10 @@ recompiled = true
 
 [military_advisor_destroy]
 address = 0x0056da80
-recompiled = true
+args = []
+globals = { military_advisor = "image" }
+returns = "none"
+level = "readable"
 
 [palace_view_initialize]
 address = 0x0057b290
@@ -31309,11 +31509,16 @@ level = "readable"
 
 [science_advisor_construct]
 address = 0x005a3070
-recompiled = true
+args = ["ecx=static-object:science_advisor:0x2620"]
+returns = "eax"
+level = "native"
 
 [science_advisor_destroy]
 address = 0x005a2990
-recompiled = true
+args = []
+globals = { science_advisor = "image" }
+returns = "none"
+level = "readable"
 
 [spaceship_screen_initialize]
 address = 0x005a3270
@@ -31324,11 +31529,16 @@ level = "readable"
 
 [spaceship_screen_construct]
 address = 0x005a3370
-recompiled = true
+args = ["ecx=static-object:spaceship_screen:0xd04"]
+returns = "eax"
+level = "native"
 
 [spaceship_screen_destroy]
 address = 0x005a3290
-recompiled = true
+args = []
+globals = { spaceship_screen = "image" }
+returns = "none"
+level = "readable"
 
 [tile_info_initialize]
 address = 0x005aa6c0
@@ -31339,10 +31549,29 @@ level = "readable"
 
 [tile_info_construct]
 address = 0x005aa6f0
-recompiled = true
+args = ["ecx=static-object:tile_info:0xc74"]
+returns = "eax"
+level = "readable"
 
 [tile_info_destroy]
 address = 0x005aa6e0
+args = []
+globals = { tile_info = "image" }
+returns = "none"
+level = "readable"
+
+[tile_info_delete]
+address = 0x005aa760
+recompiled = true
+
+[tile_info_delete_from_surface]
+address = 0x005ab2e0
+args = ["ecx=tile-info-surface", "one-of:0,1"]
+returns = "eax"
+level = "readable"
+
+[tile_info_destruct]
+address = 0x005aa780
 recompiled = true
 
 [trade_advisor_initialize]
@@ -31354,11 +31583,16 @@ level = "readable"
 
 [trade_construct]
 address = 0x005ab320
-recompiled = true
+args = ["ecx=static-object:trade_advisor:0x66cc"]
+returns = "eax"
+level = "native"
 
 [trade_advisor_destroy]
 address = 0x005ab310
-recompiled = true
+args = []
+globals = { trade_advisor = "image" }
+returns = "none"
+level = "readable"
 
 [tutorial_initialize]
 address = 0x005b05a0
@@ -31369,10 +31603,25 @@ level = "readable"
 
 [tutorial_construct]
 address = 0x005b05d0
-recompiled = true
+args = ["ecx=static-object:tutorial:0x2794"]
+returns = "eax"
+level = "readable"
 
 [tutorial_destroy]
 address = 0x005b05c0
+args = []
+globals = { tutorial = "image" }
+returns = "none"
+level = "readable"
+
+[tutorial_delete]
+address = 0x005b06b0
+args = ["ecx=tutorial-object", "one-of:0,1"]
+returns = "eax"
+level = "readable"
+
+[tutorial_destruct]
+address = 0x005b08d0
 recompiled = true
 
 [wonder_movie_initialize]
@@ -31384,10 +31633,31 @@ level = "readable"
 
 [wonder_movie_construct]
 address = 0x005cf560
-recompiled = true
+args = ["ecx=static-object:wonder_movie:0x1b6c"]
+returns = "eax"
+level = "readable"
 
 [wonder_movie_destroy]
 address = 0x005cf550
+args = []
+globals = { wonder_movie = "image" }
+returns = "none"
+level = "readable"
+
+[wonder_movie_delete]
+address = 0x005cf620
+args = ["ecx=wonder-movie", "one-of:0,1"]
+returns = "eax"
+level = "readable"
+
+[wonder_movie_delete_from_surface]
+address = 0x005d02b0
+args = ["ecx=wonder-movie-surface", "one-of:0,1"]
+returns = "eax"
+level = "readable"
+
+[wonder_movie_destruct]
+address = 0x005cfec0
 recompiled = true
 
 [wonders_screen_initialize]
@@ -31399,11 +31669,16 @@ level = "readable"
 
 [wonders_screen_construct]
 address = 0x005d02f0
-recompiled = true
+args = ["ecx=static-object:wonders_screen:0x2628"]
+returns = "eax"
+level = "native"
 
 [wonders_screen_destroy]
 address = 0x005d02e0
-recompiled = true
+args = []
+globals = { wonders_screen = "image" }
+returns = "none"
+level = "readable"
 
 [popup_form_initialize]
 address = 0x0049e8c0
@@ -31414,7 +31689,10 @@ level = "readable"
 
 [popup_form_destroy]
 address = 0x0049e8e0
-recompiled = true
+args = []
+globals = { popup_form = "image" }
+returns = "none"
+level = "readable"
 
 [unused_game_popup_a_initialize]
 address = 0x004e0550
@@ -31505,7 +31783,10 @@ level = "readable"
 
 [unused_popup_sprite_21_destroy]
 address = 0x0049eb30
-recompiled = true
+args = []
+globals = { unused_popup_sprites = "image" }
+returns = "none"
+level = "readable"
 
 [unused_popup_sprite_20_initialize]
 address = 0x0049eb50
@@ -31516,7 +31797,10 @@ level = "readable"
 
 [unused_popup_sprite_20_destroy]
 address = 0x0049eb70
-recompiled = true
+args = []
+globals = { unused_popup_sprites = "image" }
+returns = "none"
+level = "readable"
 
 [unused_popup_sprite_19_initialize]
 address = 0x0049eb90
@@ -31527,7 +31811,10 @@ level = "readable"
 
 [unused_popup_sprite_19_destroy]
 address = 0x0049ebb0
-recompiled = true
+args = []
+globals = { unused_popup_sprites = "image" }
+returns = "none"
+level = "readable"
 
 [unused_popup_sprite_18_initialize]
 address = 0x0049ebd0
@@ -31538,7 +31825,10 @@ level = "readable"
 
 [unused_popup_sprite_18_destroy]
 address = 0x0049ebf0
-recompiled = true
+args = []
+globals = { unused_popup_sprites = "image" }
+returns = "none"
+level = "readable"
 
 [unused_popup_sprite_17_initialize]
 address = 0x0049ec10
@@ -31549,7 +31839,10 @@ level = "readable"
 
 [unused_popup_sprite_17_destroy]
 address = 0x0049ec30
-recompiled = true
+args = []
+globals = { unused_popup_sprites = "image" }
+returns = "none"
+level = "readable"
 
 [unused_popup_sprite_16_initialize]
 address = 0x0049ec50
@@ -31560,7 +31853,10 @@ level = "readable"
 
 [unused_popup_sprite_16_destroy]
 address = 0x0049ec70
-recompiled = true
+args = []
+globals = { unused_popup_sprites = "image" }
+returns = "none"
+level = "readable"
 
 [unused_popup_sprite_15_initialize]
 address = 0x0049ec90
@@ -31571,7 +31867,10 @@ level = "readable"
 
 [unused_popup_sprite_15_destroy]
 address = 0x0049ecb0
-recompiled = true
+args = []
+globals = { unused_popup_sprites = "image" }
+returns = "none"
+level = "readable"
 
 [unused_popup_sprite_14_initialize]
 address = 0x0049ecd0
@@ -31582,7 +31881,10 @@ level = "readable"
 
 [unused_popup_sprite_14_destroy]
 address = 0x0049ecf0
-recompiled = true
+args = []
+globals = { unused_popup_sprites = "image" }
+returns = "none"
+level = "readable"
 
 [unused_popup_sprite_13_initialize]
 address = 0x0049ed10
@@ -31593,7 +31895,10 @@ level = "readable"
 
 [unused_popup_sprite_13_destroy]
 address = 0x0049ed30
-recompiled = true
+args = []
+globals = { unused_popup_sprites = "image" }
+returns = "none"
+level = "readable"
 
 [unused_popup_sprite_12_initialize]
 address = 0x0049ed50
@@ -31604,7 +31909,10 @@ level = "readable"
 
 [unused_popup_sprite_12_destroy]
 address = 0x0049ed70
-recompiled = true
+args = []
+globals = { unused_popup_sprites = "image" }
+returns = "none"
+level = "readable"
 
 [unused_popup_sprite_11_initialize]
 address = 0x0049ed90
@@ -31615,7 +31923,10 @@ level = "readable"
 
 [unused_popup_sprite_11_destroy]
 address = 0x0049edb0
-recompiled = true
+args = []
+globals = { unused_popup_sprites = "image" }
+returns = "none"
+level = "readable"
 
 [unused_popup_sprite_10_initialize]
 address = 0x0049edd0
@@ -31626,7 +31937,10 @@ level = "readable"
 
 [unused_popup_sprite_10_destroy]
 address = 0x0049edf0
-recompiled = true
+args = []
+globals = { unused_popup_sprites = "image" }
+returns = "none"
+level = "readable"
 
 [unused_popup_sprite_9_initialize]
 address = 0x0049ee10
@@ -31637,7 +31951,10 @@ level = "readable"
 
 [unused_popup_sprite_9_destroy]
 address = 0x0049ee30
-recompiled = true
+args = []
+globals = { unused_popup_sprites = "image" }
+returns = "none"
+level = "readable"
 
 [unused_popup_sprite_8_initialize]
 address = 0x0049ee50
@@ -31648,7 +31965,10 @@ level = "readable"
 
 [unused_popup_sprite_8_destroy]
 address = 0x0049ee70
-recompiled = true
+args = []
+globals = { unused_popup_sprites = "image" }
+returns = "none"
+level = "readable"
 
 [unused_popup_sprite_7_initialize]
 address = 0x0049ee90
@@ -31659,7 +31979,10 @@ level = "readable"
 
 [unused_popup_sprite_7_destroy]
 address = 0x0049eeb0
-recompiled = true
+args = []
+globals = { unused_popup_sprites = "image" }
+returns = "none"
+level = "readable"
 
 [unused_popup_sprite_6_initialize]
 address = 0x0049eed0
@@ -31670,7 +31993,10 @@ level = "readable"
 
 [unused_popup_sprite_6_destroy]
 address = 0x0049eef0
-recompiled = true
+args = []
+globals = { unused_popup_sprites = "image" }
+returns = "none"
+level = "readable"
 
 [unused_popup_sprite_5_initialize]
 address = 0x0049ef10
@@ -32028,6 +32354,13 @@ level = "readable"
 
 [notice_popup_destroy]
 address = 0x0049e910
+args = []
+globals = { notice_popup = "image" }
+returns = "none"
+level = "readable"
+
+[notice_popup_destruct]
+address = 0x0049e920
 recompiled = true
 
 [history_book_initialize]

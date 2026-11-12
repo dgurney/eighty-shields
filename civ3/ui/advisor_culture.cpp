@@ -9,6 +9,7 @@
 #include "civ3/ui/advisors_form.h"
 #include "civ3/ui/aerial_view.h"
 #include "civ3/ui/regions.h"
+#include "civ3/ui/screen_lifetimes.h"
 #include "civ3/ui/scroll_bar.h"
 
 #include <array>
@@ -21,7 +22,6 @@ CIV3_HAND_WRITTEN(city_zoom_to);
 CIV3_RECOMPILED(civilopedia_link);
 CIV3_RECOMPILED(civilopedia_open);
 CIV3_RECOMPILED(civilopedia_show_entry);
-CIV3_RECOMPILED(culture_advisor_destruct);
 CIV3_HAND_WRITTEN(culture_building_points);
 CIV3_RECOMPILED(date_before);
 CIV3_HAND_WRITTEN(date_append_text);
@@ -830,8 +830,31 @@ int32_t culture_advisor_kind(rc::Cpu&, Form) { return 4; }
 
 uint8_t culture_advisor_keeps_art(rc::Cpu& c, Form self) { return rc::rd8(c.mem, self.addr + keeps_art_at); }
 
+// Its buttons, its regions' table and its two scroll bars.
+constexpr std::array<uint32_t, 6> button_ats = {0x31cc, 0x38a0, 0x3f74, 0x4648, 0x4d1c, 0x53f0};
+constexpr uint32_t table_at = 0x5bd4, scroll_bar_ats[2] = {0x5c44, 0x7004};
+
+Form culture_advisor_construct(rc::Cpu& c, Form self) {
+	construct_advisor_base(c, self.addr);
+	for (const uint32_t at : button_ats) construct_button(c, self.addr + at);
+	construct_table(c, self.addr + table_at);
+	for (const uint32_t at : scroll_bar_ats) construct_scroll_bar(c, self.addr + at);
+	set_form_vtables(c, self.addr, globals::culture_advisor_vtable, globals::culture_advisor_part_vtable);
+	return self;
+}
+
+// The members' destructors, the last first, the buttons' inlined.
+void culture_advisor_destruct(rc::Cpu& c, Form self) {
+	set_form_vtables(c, self.addr, globals::culture_advisor_vtable, globals::culture_advisor_part_vtable);
+	destruct_scroll_bar(c, self.addr + scroll_bar_ats[1]);
+	destruct_scroll_bar(c, self.addr + scroll_bar_ats[0]);
+	destruct_table(c, self.addr + table_at);
+	for (size_t k = button_ats.size(); k-- > 0;) destruct_button_inline(c, self.addr + button_ats[k]);
+	destruct_advisor_base(c, self.addr);
+}
+
 uint32_t culture_advisor_delete(rc::Cpu& c, Form self, int32_t flags) {
-	call_method(c, civ3_culture_advisor_destruct, self.addr);
+	direct<culture_advisor_destruct>(c, self);
 	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
 	return self.addr;
 }
@@ -866,5 +889,7 @@ CIV3_ADAPTER(culture_advisor_header_click, civ3::ui::culture_advisor_header_clic
 CIV3_ADAPTER(culture_advisor_sort, civ3::ui::culture_advisor_sort);
 CIV3_ADAPTER(culture_advisor_kind, civ3::ui::culture_advisor_kind);
 CIV3_ADAPTER(culture_advisor_keeps_art, civ3::ui::culture_advisor_keeps_art);
+CIV3_ADAPTER(culture_advisor_construct, civ3::ui::culture_advisor_construct);
+CIV3_ADAPTER(culture_advisor_destruct, civ3::ui::culture_advisor_destruct);
 CIV3_ADAPTER(culture_advisor_delete, civ3::ui::culture_advisor_delete);
 CIV3_ADAPTER(culture_advisor_delete_from_surface, civ3::ui::culture_advisor_delete_from_surface);

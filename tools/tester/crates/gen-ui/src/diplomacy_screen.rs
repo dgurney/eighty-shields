@@ -294,7 +294,14 @@ pub fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
 
 fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     match base {
-        "diplomacy-form" => int(form(cx, edge)?),
+        "diplomacy-form" => {
+            let at = form(cx, edge)?;
+            // The other party's head (0x1bf4) as the screen holds it, which its destructor releases.
+            if cx.ctx.function == "diplomacy_form_destruct" {
+                crate::leader_art::object_at(cx, None, at + 0x1BF4)?;
+            }
+            int(at)
+        }
         "diplomacy-civ" | "diplomacy-other" => {
             let me = cx.ctx.screen_player.unwrap_or_else(|| panic!("a {base} needs a trader-screen before it"));
             let ai = cx.ctx.phase_id.expect("a trader-screen's AI");

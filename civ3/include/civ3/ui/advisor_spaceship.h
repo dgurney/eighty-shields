@@ -32,6 +32,9 @@ void spaceship_screen_right_click(rc::Cpu& c, Form self, int32_t x, int32_t y);
 // the parts of the players it knows of.
 void spaceship_screen_button(rc::Cpu& c, Form self, int32_t id);
 void spaceship_screen_parts_popup(rc::Cpu& c, Form self);
+// Its constructor and destructor.
+Form spaceship_screen_construct(rc::Cpu& c, Form self);
+void spaceship_screen_destruct(rc::Cpu& c, Form self);
 uint32_t spaceship_screen_delete(rc::Cpu& c, Form self, uint32_t flags);
 // The same through the vtable of the form's surface, at 0x274.
 uint32_t spaceship_screen_part_delete(rc::Cpu& c, uint32_t surface, uint32_t flags);
@@ -50,6 +53,8 @@ CIV3_NATIVE(thiscall, civ3::ui::spaceship_screen_click, spaceship_screen_click);
 CIV3_NATIVE(thiscall, civ3::ui::spaceship_screen_right_click, spaceship_screen_right_click);
 CIV3_NATIVE(thiscall, civ3::ui::spaceship_screen_button, spaceship_screen_button);
 CIV3_NATIVE(thiscall, civ3::ui::spaceship_screen_parts_popup, spaceship_screen_parts_popup);
+CIV3_NATIVE(thiscall, civ3::ui::spaceship_screen_construct, spaceship_screen_construct);
+CIV3_NATIVE(thiscall, civ3::ui::spaceship_screen_destruct, spaceship_screen_destruct);
 CIV3_NATIVE(thiscall, civ3::ui::spaceship_screen_delete, spaceship_screen_delete);
 CIV3_NATIVE(thiscall, civ3::ui::spaceship_screen_part_delete, spaceship_screen_part_delete);
 CIV3_NATIVE(thiscall, civ3::ui::mp_send_spaceship_choice, mp_send_spaceship_choice);

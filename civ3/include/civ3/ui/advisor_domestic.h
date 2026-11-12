@@ -57,6 +57,9 @@ void domestic_advisor_command(rc::Cpu& c, Form self, int32_t id);
 // What a city builds, its icon drawn: a unit's or an improvement's.
 void city_draw_order_icon(rc::Cpu& c, uint32_t city, uint32_t surface, int32_t x, int32_t y);
 uint8_t domestic_advisor_keeps_art(rc::Cpu& c, Form self);
+// Its constructor and destructor.
+Form domestic_advisor_construct(rc::Cpu& c, Form self);
+void domestic_advisor_destruct(rc::Cpu& c, Form self);
 uint32_t domestic_advisor_delete(rc::Cpu& c, Form self, int32_t flags);
 uint32_t domestic_advisor_delete_from_surface(rc::Cpu& c, uint32_t surface, int32_t flags);
 
@@ -84,6 +87,8 @@ CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_release, domestic_advisor_relea
 CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_wheel, domestic_advisor_wheel);
 CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_command, domestic_advisor_command);
 CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_keeps_art, domestic_advisor_keeps_art);
+CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_construct, domestic_advisor_construct);
+CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_destruct, domestic_advisor_destruct);
 CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_delete, domestic_advisor_delete);
 CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_delete_from_surface, domestic_advisor_delete_from_surface);
 CIV3_NATIVE(thiscall, civ3::ui::city_draw_order_icon, city_draw_order_icon);

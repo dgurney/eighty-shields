@@ -21,6 +21,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
+#include "civ3/ui/screen_lifetimes.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/text_field.h"
@@ -60,7 +61,7 @@ CIV3_RECOMPILED(message_log_add);
 CIV3_HAND_WRITTEN(get_popup_form);
 CIV3_HAND_WRITTEN(popup_show);
 CIV3_RECOMPILED(popup_form_set_text);
-CIV3_RECOMPILED(game_popup_construct);
+CIV3_HAND_WRITTEN(game_popup_construct);
 CIV3_RECOMPILED(game_popup_destruct);
 CIV3_HAND_WRITTEN(form_construct);
 CIV3_HAND_WRITTEN(sprite_construct);
@@ -1360,4 +1361,59 @@ CIV3_THISCALL(diplomacy_form_construct, 0) {
 	for (uint32_t k = 0; k < 9; ++k) rc::wr8(c.mem, f.paths().addr + k * 0x104, 0);
 	civ3::call_method(c, civ3_diplomacy_form_reset, f.addr);
 	return f.addr;
+}
+
+// The destructor: the vtables, the tradable items' lists freed, the edit
+// field (0x2070, its destructor inlined: its own reset, its timer and its
+// scroll bar's, which calls its buttons' destructors), the leader, the
+// surface, the sprites, the boxes, the messages the player can say (each
+// node deleted) and the lists of offers, and the form's.
+CIV3_HAND_WRITTEN(text_field_destroy);
+CIV3_HAND_WRITTEN(timer_destruct);
+CIV3_HAND_WRITTEN(scroll_bar_reset);
+CIV3_THISCALL(diplomacy_form_destruct, 0) {
+	using civ3::gaddr;
+	namespace crt = civ3::crt;
+	constexpr uint32_t text_field_at = 0x2070, timer_at = 0x1974, bar_at = 0x574;
+	const civ3::DiplomacyForm f(c, c.ecx);
+	const civ3::Form form(c, f.addr);
+	form.window().vtable() = civ3::globals::diplomacy_form_vtable;
+	form.surface().vtable() = civ3::globals::diplomacy_form_surface_vtable;
+	if (const uint32_t list = f.categories().get()) civ3::direct<crt::operator_delete>(c, gaddr<void>(list));
+	for (uint32_t k = 0; k < 11; ++k)
+		if (const uint32_t list = f.items()[k].get()) civ3::direct<crt::operator_delete>(c, gaddr<void>(list));
+	const uint32_t field = f.addr + text_field_at;
+	civ3::ui::set_form_vtables(c, field, civ3::globals::edit_field_vtable, civ3::globals::edit_field_surface_vtable);
+	civ3::call_method(c, civ3_text_field_destroy, field);
+	civ3::call_method(c, civ3_timer_destruct, field + timer_at);
+	const civ3::ScrollBar bar(c, field + bar_at);
+	civ3::ui::set_form_vtables(c, bar.addr, civ3::globals::scroll_bar_vtable, civ3::globals::scroll_bar_part_vtable);
+	civ3::call_method(c, civ3_scroll_bar_reset, bar.addr);
+	civ3::ui::destruct_button(c, bar.last().addr);
+	civ3::ui::destruct_button(c, bar.first().addr);
+	civ3::call_method(c, civ3_form_destruct, bar.addr);
+	civ3::call_method(c, civ3_form_destruct, field);
+	civ3::direct<civ3::ui::leader_art_destruct>(c, f.leader());
+	civ3::call_method(c, civ3_surface_destruct, f.leader_surface().addr);
+	civ3::ui::destruct_sprite(c, f.advice_box().addr);
+	for (const uint32_t icons : {f.icons()[0].addr, f.expanded_icons()[0].addr})
+		civ3::direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>(icons), civ3::Sprite::size, 11,
+		                                                 civ3::entries::sprite_destruct);
+	for (const civ3::Sprite s : {f.person_art(), f.down_arrow(), f.up_arrow(), f.trade_art(), f.proposal_art(), f.talk_art()})
+		civ3::ui::destruct_sprite(c, s.addr);
+	civ3::direct<civ3::ui::table_destruct>(c, f.boxes());
+	const civ3::TripleList choices = f.our_choices();
+	choices.vtable() = civ3::globals::message_list_vtable;
+	for (uint32_t node = choices.head().get(); node;) {
+		const uint32_t next = civ3::TripleNode(c, node).next().get();
+		civ3::call_virtual(c, node, 0, {1});
+		node = next;
+	}
+	choices.head().set(0);
+	choices.tail().set(0);
+	choices.count() = 0;
+	for (const uint32_t offers : {f.our_offers()[0].addr, f.their_offers()[0].addr})
+		civ3::direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>(offers), sizeof(civ3::TripleListLayout), 32,
+		                                                 civ3::entries::triple_list_destruct);
+	return civ3::call_method(c, civ3_form_destruct, f.addr);
 }

@@ -67,6 +67,8 @@ bool advisor_shows_itself(rc::Cpu& c, Advisor self);
 // Made anew (slot 0x184): the fade and the time of the word cleared.
 void advisor_reset(rc::Cpu& c, Advisor self);
 
+// The destructor: the word box's sprite's and the form's.
+void advisor_destruct(rc::Cpu& c, Advisor self);
 // The deleting destructor (slot 0), and its thunk for the form's surface.
 Advisor advisor_delete(rc::Cpu& c, Advisor self, uint32_t flags);
 Advisor advisor_surface_delete(rc::Cpu& c, uint32_t surface, uint32_t flags);
@@ -90,6 +92,7 @@ CIV3_NATIVE(thiscall, civ3::ui::advisor_poll, advisor_poll);
 CIV3_NATIVE(thiscall, civ3::ui::advisor_poll_jump, advisor_poll_jump);
 CIV3_NATIVE(thiscall, civ3::ui::advisor_shows_itself, advisor_shows_itself);
 CIV3_NATIVE(thiscall, civ3::ui::advisor_reset, advisor_reset);
+CIV3_NATIVE(thiscall, civ3::ui::advisor_destruct, advisor_destruct);
 CIV3_NATIVE(thiscall, civ3::ui::advisor_delete, advisor_delete);
 CIV3_NATIVE(thiscall, civ3::ui::advisor_surface_delete, advisor_surface_delete);
 CIV3_NATIVE(thiscall, civ3::ui::advisor_may_close, advisor_may_close);

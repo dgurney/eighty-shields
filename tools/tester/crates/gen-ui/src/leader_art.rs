@@ -112,6 +112,11 @@ fn animation(cx: &mut Cx, data: &mut Sparse, base: i64, at: usize, frames: i64) 
 
 fn object(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let base = place(cx, SIZE as i64)?;
+    object_at(cx, edge, base)
+}
+
+/// The same at `base`: the diplomacy screen's own (its 0x1bf4), for its destructor.
+pub fn object_at(cx: &mut Cx, edge: Option<usize>, base: i64) -> R<i64> {
     let mut data = Sparse::new(SIZE);
     data.put(0, &d(cx.places["leader_art_vtable"]));
     // The surface as its constructor leaves it, which only the destructor's stub is given.

@@ -17,6 +17,7 @@
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/override.h"
+#include "civ3/ui/screen_lifetimes.h"
 #include "civ3/ui/civilopedia.h"
 
 CIV3_RECOMPILED(font_get);
@@ -41,7 +42,6 @@ CIV3_RECOMPILED(opengl_set_color);
 CIV3_RECOMPILED(opengl_set_line_width);
 CIV3_RECOMPILED(opengl_draw_line);
 CIV3_RECOMPILED(text_spread);
-CIV3_RECOMPILED(demographics_destruct);
 CIV3_HAND_WRITTEN(cursor_refresh);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 
@@ -561,8 +561,21 @@ void demographics_button(rc::Cpu& c, D self, int32_t id) {
 	if (self.background()) call_virtual(c, self.background(), 0, {1});
 }
 
+// Its form and its button (0x1f5c), and its vtables.
+Demographics demographics_construct(rc::Cpu& c, Demographics self) {
+	call_method(c, civ3_form_construct, self.addr);
+	construct_button(c, self.addr + 0x1f5c);
+	set_form_vtables(c, self.addr, globals::demographics_vtable, globals::demographics_part_vtable);
+	return self;
+}
+void demographics_destruct(rc::Cpu& c, Demographics self) {
+	set_form_vtables(c, self.addr, globals::demographics_vtable, globals::demographics_part_vtable);
+	destruct_button_inline(c, self.addr + 0x1f5c);
+	call_method(c, civ3_form_destruct, self.addr);
+}
+
 D demographics_delete(rc::Cpu& c, D self, uint32_t flags) {
-	call_method(c, civ3_demographics_destruct, self.addr);
+	direct<demographics_destruct>(c, self);
 	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
 	return self;
 }
@@ -593,5 +606,7 @@ CIV3_ADAPTER(demographics_draw_cities, civ3::ui::demographics_draw_cities);
 CIV3_ADAPTER(demographics_draw_statistics, civ3::ui::demographics_draw_statistics);
 CIV3_ADAPTER(demographics_key, civ3::ui::demographics_key);
 CIV3_ADAPTER(demographics_button, civ3::ui::demographics_button);
+CIV3_ADAPTER(demographics_construct, civ3::ui::demographics_construct);
+CIV3_ADAPTER(demographics_destruct, civ3::ui::demographics_destruct);
 CIV3_ADAPTER(demographics_delete, civ3::ui::demographics_delete);
 CIV3_ADAPTER(demographics_surface_delete, civ3::ui::demographics_surface_delete);

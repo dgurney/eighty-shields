@@ -36,6 +36,7 @@ pub mod object_ends;
 pub mod tile_effects;
 pub mod unit_id_lists;
 pub mod player_names;
+pub mod screen_statics;
 pub mod start_up;
 pub mod ui;
 
@@ -78,5 +79,6 @@ pub fn modules() -> Vec<Module> {
         unit_id_lists::module(),
         date_texts::module(),
         era_splash::module(),
+        screen_statics::module(),
     ]
 }

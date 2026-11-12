@@ -147,6 +147,13 @@ fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let mut bytes = d(parent).to_vec();
     bytes.resize(0x10, 0);
     data.put(0x130, &d(place_bytes(cx, &bytes)?));
+    // Its two fonts (0x3eb8 and 0x3ed8), which its destructor releases, as its constructor
+    // leaves them (font_construct, no jgl font): a screen the exit's destructor finds unshown.
+    if cx.ctx.function == "domestic_advisor_destruct" {
+        for at in [0x3EB8, 0x3ED8] {
+            data.put(at + 4, &d(0));
+        }
+    }
     for at in LABELS {
         let text: &[u8] = cx.rng.choice(&[&b"Food\0"[..], b"\0", b"per turn\0"]);
         data.put(at, text);

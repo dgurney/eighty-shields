@@ -4,6 +4,7 @@
 
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"
+#include "civ3/ui/screen_lifetimes.h"
 #include "civ3/ui/city_draw.h"
 #include "civ3/ui/city_form.h"
 #include "civ3/ui/advisor_culture.h"
@@ -27,7 +28,6 @@ CIV3_HAND_WRITTEN(city_zoom_to);
 CIV3_RECOMPILED(civilopedia_open);
 CIV3_RECOMPILED(domestic_advisor_arrange);
 CIV3_RECOMPILED(date_before);
-CIV3_RECOMPILED(domestic_advisor_destruct);
 CIV3_HAND_WRITTEN(player_gnp);
 CIV3_HAND_WRITTEN(player_total_income);
 CIV3_RECOMPILED(player_research_name);
@@ -706,8 +706,39 @@ void domestic_advisor_command(rc::Cpu& c, Form self, int32_t id) {
 
 uint8_t domestic_advisor_keeps_art(rc::Cpu& c, Form self) { return rc::rd8(c.mem, self.addr + keeps_art_at); }
 
+// The advisors' base, two fonts (0x3eb8 and 0x3ed8), its regions' table
+// (0x4020), a sprite (0x4570), its scroll bar (0x45a8) and five buttons,
+// and its vtables.
+namespace {
+constexpr uint32_t domestic_fonts[2] = {0x3eb8, 0x3ed8};
+constexpr uint32_t domestic_table_at = 0x4020, domestic_sprite_at = 0x4570, domestic_bar_at = 0x45a8;
+constexpr uint32_t domestic_buttons[5] = {0x59d0, 0x60a4, 0x6778, 0x6e4c, 0x7520};
+} // namespace
+Form domestic_advisor_construct(rc::Cpu& c, Form self) {
+	const uint32_t a = self.addr;
+	construct_advisor_base(c, a);
+	for (const uint32_t at : domestic_fonts) call_method(c, civ3_font_construct, a + at);
+	construct_table(c, a + domestic_table_at);
+	construct_sprite(c, a + domestic_sprite_at);
+	construct_scroll_bar(c, a + domestic_bar_at);
+	for (const uint32_t at : domestic_buttons) construct_button(c, a + at);
+	set_form_vtables(c, a, globals::domestic_advisor_vtable, globals::domestic_advisor_part_vtable);
+	return self;
+}
+void domestic_advisor_destruct(rc::Cpu& c, Form self) {
+	const uint32_t a = self.addr;
+	set_form_vtables(c, a, globals::domestic_advisor_vtable, globals::domestic_advisor_part_vtable);
+	for (int k = 4; k >= 0; --k) destruct_button_inline(c, a + domestic_buttons[k]);
+	destruct_scroll_bar(c, a + domestic_bar_at);
+	destruct_sprite(c, a + domestic_sprite_at);
+	destruct_table(c, a + domestic_table_at);
+	destruct_font(c, a + domestic_fonts[1]);
+	destruct_font(c, a + domestic_fonts[0]);
+	destruct_advisor_base(c, a);
+}
+
 uint32_t domestic_advisor_delete(rc::Cpu& c, Form self, int32_t flags) {
-	call_method(c, civ3_domestic_advisor_destruct, self.addr);
+	direct<domestic_advisor_destruct>(c, self);
 	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
 	return self.addr;
 }
@@ -1206,6 +1237,8 @@ CIV3_ADAPTER(domestic_advisor_release, civ3::ui::domestic_advisor_release);
 CIV3_ADAPTER(domestic_advisor_wheel, civ3::ui::domestic_advisor_wheel);
 CIV3_ADAPTER(domestic_advisor_command, civ3::ui::domestic_advisor_command);
 CIV3_ADAPTER(domestic_advisor_keeps_art, civ3::ui::domestic_advisor_keeps_art);
+CIV3_ADAPTER(domestic_advisor_construct, civ3::ui::domestic_advisor_construct);
+CIV3_ADAPTER(domestic_advisor_destruct, civ3::ui::domestic_advisor_destruct);
 CIV3_ADAPTER(domestic_advisor_delete, civ3::ui::domestic_advisor_delete);
 CIV3_ADAPTER(domestic_advisor_delete_from_surface, civ3::ui::domestic_advisor_delete_from_surface);
 CIV3_ADAPTER(domestic_advisor_draw_title, civ3::ui::domestic_advisor_draw_title);

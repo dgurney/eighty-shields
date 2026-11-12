@@ -6,6 +6,7 @@
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
 #include "civ3/override.h"
+#include "civ3/ui/screen_lifetimes.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/game_popup.h"
 
@@ -92,8 +93,6 @@ CIV3_HAND_WRITTEN(player_set_research);
 CIV3_HAND_WRITTEN(scenario_researcher_name);
 CIV3_RECOMPILED(text_spread);
 CIV3_RECOMPILED(tech_tree_count_rows);
-CIV3_RECOMPILED(tech_tree_destruct);
-CIV3_RECOMPILED(tech_tree_construct);
 CIV3_RECOMPILED(tech_tree_draw_box);
 CIV3_RECOMPILED(tech_tree_hit);
 CIV3_RECOMPILED(tech_tree_sync_rows);
@@ -859,8 +858,55 @@ void mp_send_goals(rc::Cpu& c, uint32_t self, int32_t p) {
 
 int32_t tech_tree_advisor(rc::Cpu&, uint32_t) { return 5; }
 
+// The advisors' base, two arrows (0x12e8), a button (0x2090) and two arrays
+// of sprites (7 at 0x27b0 and the techs' 64 at 0x28e4), and its vtables;
+// its texts empty, its rows' dwords none, its pointers null.
+namespace {
+constexpr uint32_t tree_arrows_at = 0x12e8, tree_button_at = 0x2090, tree_sprites_at = 0x27b0, tree_icons_at = 0x28e4;
+constexpr uint32_t tree_sprites = 7, tree_icons = 64;
+// The object at 0x27ac, deleted (slot 0) with 3, and the block at 0x33e4.
+constexpr uint32_t tree_object_at = 0x27ac, tree_block_at = 0x33e4;
+} // namespace
+uint32_t tech_tree_construct(rc::Cpu& c, uint32_t self) {
+	construct_advisor_base(c, self);
+	direct<crt::eh_vector_constructor_iterator>(c, gaddr<void>(self + tree_arrows_at), Button::size, 2,
+	                                            entries::button_construct, entries::button_destruct);
+	construct_button(c, self + tree_button_at);
+	direct<crt::eh_vector_constructor_iterator>(c, gaddr<void>(self + tree_sprites_at), Sprite::size, tree_sprites,
+	                                            entries::sprite_construct, entries::sprite_destruct);
+	direct<crt::eh_vector_constructor_iterator>(c, gaddr<void>(self + tree_icons_at), Sprite::size, tree_icons,
+	                                            entries::sprite_construct, entries::sprite_destruct);
+	set_form_vtables(c, self, globals::tech_tree_vtable, globals::tech_tree_part_vtable);
+	rc::wr8(c.mem, self + 0x5b8, 0);
+	for (uint32_t k = 0; k < 4; ++k) rc::wr8(c.mem, self + 0x5b9 + 0x104 * k, 0);
+	for (uint32_t k = 0; k < 4; ++k) rc::wr8(c.mem, self + 0xdc9 + 0x104 * k, 0);
+	for (const uint32_t at : {0x2780u, 0x2784u, 0x2788u, 0x2790u, 0x2794u, 0x2798u, 0x279cu, 0x27a0u, 0x27a4u, 0x27a8u})
+		rc::wr32(c.mem, self + at, 0xffffffffu);
+	rc::wr8(c.mem, self + 0x11d9, 0);
+	for (const uint32_t at : {0x12e0u, 0x278cu, tree_block_at, 0x33e8u, tree_object_at}) rc::wr32(c.mem, self + at, 0);
+	return self;
+}
+void tech_tree_destruct(rc::Cpu& c, uint32_t self) {
+	set_form_vtables(c, self, globals::tech_tree_vtable, globals::tech_tree_part_vtable);
+	if (const uint32_t object = rc::rd32(c.mem, self + tree_object_at)) {
+		call_virtual(c, object, 0, {3});
+		rc::wr32(c.mem, self + tree_object_at, 0);
+	}
+	if (const uint32_t block = rc::rd32(c.mem, self + tree_block_at)) {
+		direct<crt::operator_delete>(c, gaddr<void>(block));
+		rc::wr32(c.mem, self + tree_block_at, 0);
+	}
+	direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>(self + tree_icons_at), Sprite::size, tree_icons,
+	                                           entries::sprite_destruct);
+	direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>(self + tree_sprites_at), Sprite::size, tree_sprites,
+	                                           entries::sprite_destruct);
+	destruct_button_inline(c, self + tree_button_at);
+	direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>(self + tree_arrows_at), Button::size, 2, entries::button_destruct);
+	destruct_advisor_base(c, self);
+}
+
 uint32_t tech_tree_delete(rc::Cpu& c, uint32_t self, uint32_t flags) {
-	call_method(c, civ3_tech_tree_destruct, self);
+	direct<tech_tree_destruct>(c, self);
 	if (flags & 1) call(c, civ3_operator_delete, {self});
 	return self;
 }
@@ -875,12 +921,14 @@ uint32_t player_ring_of(rc::Cpu&, uint32_t self) { return self + offsetof(Player
 
 // The static form's constructor, and its destructor registered.
 CIV3_CDECL(tech_tree_static_init) {
-	civ3::call_method(c, civ3_tech_tree_construct, civ3::globals::tech_tree);
+	civ3::direct<civ3::ui::tech_tree_construct>(c, civ3::globals::tech_tree);
 	return civ3::call(c, civ3_atexit, {civ3::entries::tech_tree_static_destruct});
 }
 
 CIV3_ADAPTER(mp_send_goals, civ3::ui::mp_send_goals);
 CIV3_ADAPTER(tech_tree_advisor, civ3::ui::tech_tree_advisor);
+CIV3_ADAPTER(tech_tree_construct, civ3::ui::tech_tree_construct);
+CIV3_ADAPTER(tech_tree_destruct, civ3::ui::tech_tree_destruct);
 CIV3_ADAPTER(tech_tree_delete, civ3::ui::tech_tree_delete);
 CIV3_ADAPTER(tech_tree_delete_from_surface, civ3::ui::tech_tree_delete_from_surface);
 CIV3_ADAPTER(player_ring_of, civ3::ui::player_ring_of);

@@ -108,6 +108,9 @@ int32_t tech_tree_advisor(rc::Cpu& c, uint32_t self);
 
 // The scalar deleting destructor (slot 0), and its second vtable's entry
 // (0x0066f408's slot 0xc), which holds the form's surface.
+// Its constructor and destructor (the global tech_tree's).
+uint32_t tech_tree_construct(rc::Cpu& c, uint32_t self);
+void tech_tree_destruct(rc::Cpu& c, uint32_t self);
 uint32_t tech_tree_delete(rc::Cpu& c, uint32_t self, uint32_t flags);
 uint32_t tech_tree_delete_from_surface(rc::Cpu& c, uint32_t surface, uint32_t flags);
 
@@ -134,6 +137,8 @@ CIV3_NATIVE(thiscall, civ3::ui::tech_tree_free, tech_tree_free);
 CIV3_NATIVE(thiscall, civ3::ui::tech_tree_reset, tech_tree_reset);
 CIV3_NATIVE(thiscall, civ3::ui::tech_row_queue, tech_row_queue);
 CIV3_NATIVE(thiscall, civ3::ui::tech_tree_advisor, tech_tree_advisor);
+CIV3_NATIVE(thiscall, civ3::ui::tech_tree_construct, tech_tree_construct);
+CIV3_NATIVE(thiscall, civ3::ui::tech_tree_destruct, tech_tree_destruct);
 CIV3_NATIVE(thiscall, civ3::ui::tech_tree_delete, tech_tree_delete);
 CIV3_NATIVE(thiscall, civ3::ui::tech_tree_delete_from_surface, tech_tree_delete_from_surface);
 CIV3_NATIVE(thiscall, civ3::ui::player_ring_of, player_ring_of);

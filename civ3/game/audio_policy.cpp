@@ -760,6 +760,11 @@ CIV3_THISCALL(preferences_delete, 1) {
 	if (flags & 1) civ3::call(c, civ3_operator_delete, {self});
 	return self;
 }
+// The same from its surface part's vtable (slot 0xc), which `this` 0x274
+// into the form is.
+CIV3_THISCALL(preferences_delete_from_surface, 1) {
+	return civ3::call_method(c, civ3_preferences_delete, c.ecx - 0x274, {A(0)});
+}
 
 CIV3_RECOMPILED(sprite_draw);
 CIV3_RECOMPILED(surface_set_style0);

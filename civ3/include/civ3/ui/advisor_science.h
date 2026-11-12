@@ -55,6 +55,9 @@ void science_advisor_button(rc::Cpu& c, ScienceAdvisor self, int32_t id);
 // arrows made.
 void science_advisor_reset(rc::Cpu& c, ScienceAdvisor self);
 
+// Its constructor and destructor.
+ScienceAdvisor science_advisor_construct(rc::Cpu& c, ScienceAdvisor self);
+void science_advisor_destruct(rc::Cpu& c, ScienceAdvisor self);
 // The deleting destructor (slot 0) and its thunk for the form's surface.
 ScienceAdvisor science_advisor_delete(rc::Cpu& c, ScienceAdvisor self, uint32_t flags);
 ScienceAdvisor science_advisor_surface_delete(rc::Cpu& c, uint32_t surface, uint32_t flags);
@@ -69,6 +72,8 @@ CIV3_NATIVE(thiscall, civ3::ui::science_advisor_click, science_advisor_click);
 CIV3_NATIVE(thiscall, civ3::ui::science_advisor_key, science_advisor_key);
 CIV3_NATIVE(thiscall, civ3::ui::science_advisor_button, science_advisor_button);
 CIV3_NATIVE(thiscall, civ3::ui::science_advisor_reset, science_advisor_reset);
+CIV3_NATIVE(thiscall, civ3::ui::science_advisor_construct, science_advisor_construct);
+CIV3_NATIVE(thiscall, civ3::ui::science_advisor_destruct, science_advisor_destruct);
 CIV3_NATIVE(thiscall, civ3::ui::science_advisor_delete, science_advisor_delete);
 CIV3_NATIVE(thiscall, civ3::ui::science_advisor_surface_delete, science_advisor_surface_delete);
 CIV3_NATIVE(thiscall, civ3::ui::science_advisor_draw, science_advisor_draw);

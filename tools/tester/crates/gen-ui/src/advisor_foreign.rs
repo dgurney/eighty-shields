@@ -5,6 +5,7 @@
 //!   leaders' places, flags and boxes, the tab, what is hovered, its check boxes (each a virtual base
 //!   whose vbtable's second place gives its window), and the two players' deals of the place chosen.
 //! - foreign-form-base: the same at its second base (0x274).
+//! - foreign-form-dataio: the same at its DataIO base (0x5b8), whose vtable's slot 0 is called.
 //! - foreign-x, foreign-y: where the pointer is: on a tab, a leader, the check-all words or elsewhere.
 
 use civ3_gen::args::{Kind, Val};
@@ -21,6 +22,7 @@ use crate::advisor_espionage::pedia_and_needs;
 
 const FORM_SIZE: usize = 0x9590;
 const SURFACE: usize = 0x274;
+const DATAIO: usize = 0x5B8;
 const SURFACE_SIZE: usize = 0x2B8;
 const PARENT: usize = 0x130;
 const MODE: usize = 0x5D4;
@@ -287,6 +289,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     match base {
         "foreign-form" => int(form(cx, edge)?),
         "foreign-form-base" => int(form(cx, edge)? + SURFACE as i64),
+        "foreign-form-dataio" => int(form(cx, edge)? + DATAIO as i64),
         "foreign-x" => {
             // On a leader mostly, else a tab, a word or nothing; foreign-y takes the same place.
             let k = cx.rng.randrange_to(8) as usize;
@@ -310,6 +313,7 @@ pub fn module() -> Module {
     let kinds = vec![
         kind("foreign-form", 3, guests).wide(),
         kind("foreign-form-base", 3, guests).wide(),
+        kind("foreign-form-dataio", 3, guests).wide(),
         KindDecl::new("foreign-x", 1),
         KindDecl::new("foreign-y", 1),
     ];

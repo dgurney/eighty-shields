@@ -36,6 +36,9 @@ void wonders_screen_button(rc::Cpu& c, Form self, int32_t id);
 void wonders_screen_wheel(rc::Cpu& c, Form self, int32_t delta, uint32_t x, uint32_t y);
 // The hand cursor over a row with a wonder, where the game's preference has it.
 void wonders_screen_mouse_move(rc::Cpu& c, Form self, int32_t x, int32_t y);
+// Its constructor and destructor.
+Form wonders_screen_construct(rc::Cpu& c, Form self);
+void wonders_screen_destruct(rc::Cpu& c, Form self);
 uint32_t wonders_screen_delete(rc::Cpu& c, Form self, uint32_t flags);
 // The same through the vtable of the form's surface, at 0x274.
 uint32_t wonders_screen_part_delete(rc::Cpu& c, uint32_t surface, uint32_t flags);
@@ -53,5 +56,7 @@ CIV3_NATIVE(thiscall, civ3::ui::wonders_screen_scrolled, wonders_screen_scrolled
 CIV3_NATIVE(thiscall, civ3::ui::wonders_screen_button, wonders_screen_button);
 CIV3_NATIVE(thiscall, civ3::ui::wonders_screen_wheel, wonders_screen_wheel);
 CIV3_NATIVE(thiscall, civ3::ui::wonders_screen_mouse_move, wonders_screen_mouse_move);
+CIV3_NATIVE(thiscall, civ3::ui::wonders_screen_construct, wonders_screen_construct);
+CIV3_NATIVE(thiscall, civ3::ui::wonders_screen_destruct, wonders_screen_destruct);
 CIV3_NATIVE(thiscall, civ3::ui::wonders_screen_delete, wonders_screen_delete);
 CIV3_NATIVE(thiscall, civ3::ui::wonders_screen_part_delete, wonders_screen_part_delete);

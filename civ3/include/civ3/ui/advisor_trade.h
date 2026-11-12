@@ -80,6 +80,9 @@ uint8_t trade_busy(rc::Cpu& c, uint32_t self);
 
 // The scalar deleting destructor (slot 0), and its second vtable's entry
 // (0x0066f73c's slot 0xc), which holds the form's surface.
+// Its constructor and destructor (the global trade_advisor's).
+uint32_t trade_construct(rc::Cpu& c, uint32_t self);
+void trade_destruct(rc::Cpu& c, uint32_t self);
 uint32_t trade_delete(rc::Cpu& c, uint32_t self, uint32_t flags);
 uint32_t trade_delete_from_surface(rc::Cpu& c, uint32_t surface, uint32_t flags);
 
@@ -106,5 +109,7 @@ CIV3_NATIVE(thiscall, civ3::ui::trade_scrolled, trade_scrolled);
 CIV3_NATIVE(thiscall, civ3::ui::trade_double_click, trade_double_click);
 CIV3_NATIVE(thiscall, civ3::ui::trade_wheel, trade_wheel);
 CIV3_NATIVE(thiscall, civ3::ui::trade_busy, trade_busy);
+CIV3_NATIVE(thiscall, civ3::ui::trade_construct, trade_construct);
+CIV3_NATIVE(thiscall, civ3::ui::trade_destruct, trade_destruct);
 CIV3_NATIVE(thiscall, civ3::ui::trade_delete, trade_delete);
 CIV3_NATIVE(thiscall, civ3::ui::trade_delete_from_surface, trade_delete_from_surface);

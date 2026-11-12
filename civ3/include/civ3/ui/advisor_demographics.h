@@ -72,6 +72,9 @@ int32_t demographics_key(rc::Cpu& c, Demographics self, int32_t character, int32
 // The exit button (slot 0xd4).
 void demographics_button(rc::Cpu& c, Demographics self, int32_t id);
 
+// Its constructor and destructor.
+Demographics demographics_construct(rc::Cpu& c, Demographics self);
+void demographics_destruct(rc::Cpu& c, Demographics self);
 // The deleting destructor (slot 0) and its thunk for the form's surface.
 Demographics demographics_delete(rc::Cpu& c, Demographics self, uint32_t flags);
 Demographics demographics_surface_delete(rc::Cpu& c, uint32_t surface, uint32_t flags);
@@ -99,5 +102,7 @@ CIV3_NATIVE(thiscall, civ3::ui::demographics_draw_cities, demographics_draw_citi
 CIV3_NATIVE(thiscall, civ3::ui::demographics_draw_statistics, demographics_draw_statistics);
 CIV3_NATIVE(thiscall, civ3::ui::demographics_key, demographics_key);
 CIV3_NATIVE(thiscall, civ3::ui::demographics_button, demographics_button);
+CIV3_NATIVE(thiscall, civ3::ui::demographics_construct, demographics_construct);
+CIV3_NATIVE(thiscall, civ3::ui::demographics_destruct, demographics_destruct);
 CIV3_NATIVE(thiscall, civ3::ui::demographics_delete, demographics_delete);
 CIV3_NATIVE(thiscall, civ3::ui::demographics_surface_delete, demographics_surface_delete);

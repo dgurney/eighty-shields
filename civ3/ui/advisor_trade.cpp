@@ -5,6 +5,7 @@
 #include "civ3/game/game.h"
 #include "civ3/game/player.h"
 #include "civ3/override.h"
+#include "civ3/ui/screen_lifetimes.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/map_renderer.h"
 
@@ -48,7 +49,6 @@ CIV3_RECOMPILED(scroll_bar_defaults_small);
 CIV3_RECOMPILED(text_spread);
 CIV3_RECOMPILED(trade_count_no_route);
 CIV3_RECOMPILED(trade_count_routed);
-CIV3_RECOMPILED(trade_destruct);
 CIV3_RECOMPILED(trade_explain_civ);
 CIV3_RECOMPILED(trade_explain_city);
 CIV3_RECOMPILED(trade_explain_received);
@@ -662,8 +662,30 @@ void trade_wheel(rc::Cpu& c, uint32_t self, int32_t delta, int32_t x, int32_t y)
 
 uint8_t trade_busy(rc::Cpu& c, uint32_t self) { return rc::rd8(c.mem, self + F::busy); }
 
+// The advisors' base, a button (0x22e8), its regions' table (0x2b2c) and
+// three scroll bars, and its vtables; the six dwords at 0x22c8 none.
+namespace {
+constexpr uint32_t trade_button_at = 0x22e8, trade_table_at = 0x2b2c, trade_bars[3] = {0x2b8c, 0x3f4c, 0x530c};
+} // namespace
+uint32_t trade_construct(rc::Cpu& c, uint32_t self) {
+	construct_advisor_base(c, self);
+	construct_button(c, self + trade_button_at);
+	construct_table(c, self + trade_table_at);
+	for (const uint32_t at : trade_bars) construct_scroll_bar(c, self + at);
+	for (uint32_t k = 0; k < 6; ++k) rc::wr32(c.mem, self + 0x22c8 + 4 * k, 0xffffffffu);
+	set_form_vtables(c, self, globals::trade_advisor_vtable, globals::trade_advisor_part_vtable);
+	return self;
+}
+void trade_destruct(rc::Cpu& c, uint32_t self) {
+	set_form_vtables(c, self, globals::trade_advisor_vtable, globals::trade_advisor_part_vtable);
+	for (int k = 2; k >= 0; --k) destruct_scroll_bar<true>(c, self + trade_bars[k]);
+	destruct_table(c, self + trade_table_at);
+	destruct_button_inline(c, self + trade_button_at);
+	destruct_advisor_base(c, self);
+}
+
 uint32_t trade_delete(rc::Cpu& c, uint32_t self, uint32_t flags) {
-	call_method(c, civ3_trade_destruct, self);
+	direct<trade_destruct>(c, self);
 	if (flags & 1) call(c, civ3_operator_delete, {self});
 	return self;
 }
@@ -674,6 +696,8 @@ uint32_t trade_delete_from_surface(rc::Cpu& c, uint32_t surface, uint32_t flags)
 
 } // namespace civ3::ui
 
+CIV3_ADAPTER(trade_construct, civ3::ui::trade_construct);
+CIV3_ADAPTER(trade_destruct, civ3::ui::trade_destruct);
 CIV3_ADAPTER(trade_reset, civ3::ui::trade_reset);
 CIV3_ADAPTER(trade_button, civ3::ui::trade_button);
 CIV3_ADAPTER(trade_arrange, civ3::ui::trade_arrange);

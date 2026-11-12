@@ -9,6 +9,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
+#include "civ3/ui/controls.h"
 
 #include <cstring>
 
@@ -371,3 +372,34 @@ CIV3_ADAPTER(era_splash_key, civ3::ui::era_splash_key);
 CIV3_ADAPTER(era_splash_command, civ3::ui::era_splash_command);
 CIV3_ADAPTER(era_splash_tick, civ3::ui::era_splash_tick);
 CIV3_ADAPTER(era_splash_answer, civ3::ui::era_splash_answer);
+
+CIV3_HAND_WRITTEN(form_construct);
+CIV3_HAND_WRITTEN(radio_list_construct);
+CIV3_HAND_WRITTEN(operator_delete);
+CIV3_RECOMPILED(era_splash_destruct);
+
+// The splash's constructor: its form, its choices and its two buttons, the
+// vtables of its window and surface, and no pictures.
+CIV3_THISCALL(era_splash_construct, 0) {
+	const civ3::EraSplash self(c, c.ecx);
+	civ3::call_method(c, civ3_form_construct, self.addr);
+	civ3::call_method(c, civ3_radio_list_construct, self.addr + civ3::EraSplash::choices_at, {1});
+	civ3::direct<civ3::ui::button_construct>(c, civ3::Button(c, self.addr + civ3::EraSplash::ok_at));
+	civ3::direct<civ3::ui::button_construct>(c, civ3::Button(c, self.addr + civ3::EraSplash::close_at));
+	self.vtable() = civ3::globals::era_splash_vtable;
+	self.surface_vtable() = civ3::globals::era_splash_part_vtable;
+	self.picture() = 0;
+	self.next_picture() = 0;
+	return self.addr;
+}
+// Its scalar deleting destructor, slot 0 of its vtable, and the same from
+// its surface's (slot 0xc), which `this` 0x274 into the form is.
+CIV3_THISCALL(era_splash_delete, 1) {
+	const uint32_t self = c.ecx;
+	civ3::call_method(c, civ3_era_splash_destruct, self);
+	if (A(0) & 1) civ3::call(c, civ3_operator_delete, {self});
+	return self;
+}
+CIV3_THISCALL(era_splash_delete_from_surface, 1) {
+	return civ3::call_method(c, civ3_era_splash_delete, c.ecx - civ3::EraSplash::surface_at, {A(0)});
+}

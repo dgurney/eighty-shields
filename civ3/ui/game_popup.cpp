@@ -47,3 +47,10 @@ void destruct_game_popup_5a4(rc::Cpu& c, uint32_t depth, GamePopup self) {
 }
 
 } // namespace civ3::ui
+
+// The game popup's constructor: the steps above, from its entry esp.
+CIV3_THISCALL(game_popup_construct, 0) {
+	const uint32_t self = c.ecx;
+	civ3::ui::construct_game_popup(c, 0, civ3::GamePopup(c, self));
+	return self;
+}
