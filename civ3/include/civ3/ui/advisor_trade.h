@@ -62,6 +62,16 @@ bool trade_explain_unused(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool 
 // concept, else its tip (labels by whether it is on the capital's
 // landmass, and its name), unless it is the one shown.
 bool trade_explain_city(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool pressed);
+// The same of the civilizations' boxes (0x005aeb80): the box under the
+// pointer kept (0x22c4), with a sound for a new one. Over one with no
+// route, why (a war, an embargo either way, or the capitals' landmasses,
+// whose Civilopedia entry `pressed` opens), its tip unless it is the one
+// shown or `pressed`. Over one with a route (counted past those scrolled
+// by), each good it can sell the player, an icon's step along: over one,
+// with `pressed` the Civilopedia at the good, else its tip (the label, the
+// good and the seller), unless it is the one shown. Whether it was over a
+// box of a civilization with a route, or one without.
+bool trade_explain_civ(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool pressed);
 int32_t trade_count_routed(rc::Cpu& c, uint32_t self);
 int32_t trade_count_no_route(rc::Cpu& c, uint32_t self);
 void trade_arrange(rc::Cpu& c, uint32_t self);
@@ -132,6 +142,7 @@ CIV3_NATIVE(thiscall, civ3::ui::trade_explain_received, trade_explain_received);
 CIV3_NATIVE(thiscall, civ3::ui::trade_explain_spare, trade_explain_spare);
 CIV3_NATIVE(thiscall, civ3::ui::trade_explain_unused, trade_explain_unused);
 CIV3_NATIVE(thiscall, civ3::ui::trade_explain_city, trade_explain_city);
+CIV3_NATIVE(thiscall, civ3::ui::trade_explain_civ, trade_explain_civ);
 CIV3_NATIVE(thiscall, civ3::ui::trade_count_routed, trade_count_routed);
 CIV3_NATIVE(thiscall, civ3::ui::trade_count_no_route, trade_count_no_route);
 CIV3_NATIVE(thiscall, civ3::ui::trade_arrange, trade_arrange);

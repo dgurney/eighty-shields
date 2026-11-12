@@ -19,6 +19,7 @@
 #include <cstring>
 
 CIV3_HAND_WRITTEN(button_create);
+CIV3_HAND_WRITTEN(player_civ_noun);
 CIV3_HAND_WRITTEN(civilopedia_open);
 CIV3_HAND_WRITTEN(sprintf);
 CIV3_HAND_WRITTEN(operator_new);
@@ -68,7 +69,6 @@ CIV3_HAND_WRITTEN(player_trade_route_to);
 CIV3_HAND_WRITTEN(player_uses_received_resource);
 CIV3_RECOMPILED(scroll_bar_defaults_small);
 CIV3_RECOMPILED(text_spread);
-CIV3_RECOMPILED(trade_explain_civ);
 
 namespace civ3::ui {
 
@@ -787,6 +787,103 @@ bool trade_explain_city(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool pr
 	return false;
 }
 
+bool trade_explain_civ(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool pressed) {
+	// The tips' text, where the original's frame has it; the calls go below
+	// its frame.
+	constexpr uint32_t depth = 0x124;
+	const uint32_t text = c.esp - 0x100;
+	const uint32_t capital = city_at(c, me(c).capital());
+	// The box under the pointer of the eight, or -1, and who it shows (from
+	// the list's first, or past those scrolled by).
+	const auto box_at = [&]() -> int32_t {
+		for (int32_t k = 0; k < 8; ++k) {
+			const uint32_t box = self + F::civ_boxes + u32(k) * 0x10;
+			if (x >= rdi(c, box) && x <= rdi(c, box + 8) && y <= rdi(c, box + 0xc) && y >= rdi(c, box + 4)) return k;
+		}
+		return -1;
+	};
+	const auto civ = [&](int32_t k) { return rdi(c, self + F::civ_ids + u32(k) * 4); };
+	const int32_t k = box_at();
+	const int32_t over = k == -1 ? -1 : civ(k);
+	if (over != rdi(c, self + F::hover)) {
+		rc::wr32(c.mem, self + F::hover, u32(over));
+		if (over != -1 && call(c, civ3_feedback_on)) call(c, civ3_feedback_play, {globals::str_mouseoverdoubleclick});
+	}
+	if (k != -1 && over > 0 && !routed(c, over)) {
+		// Why there is no route: a war, an embargo either way, or the two
+		// capitals' landmasses.
+		const Player them = player(c, u32(over));
+		const uint32_t theirs = city_at(c, them.capital());
+		if (!theirs) return true;
+		const auto noun = [&] { return call_method(c, civ3_player_civ_noun, them.addr); };
+		const auto arrow = [&] {
+			call_method(c, civ3_window_set_cursor, self, {0x7f00});
+			rc::wr8(c.mem, self + F::cursor_set, 0);
+		};
+		if (me(c).at_war()[u32(over)]) {
+			call_at(c, depth, civ3_sprintf, {text, globals::str_two_texts_exclaimed, self + 0x1a08, noun()});
+			arrow();
+		} else if (me(c).embargoes()[u32(over)]) {
+			call_at(c, depth, civ3_sprintf, {text, globals::str_two_texts, self + 0x1b0c, noun()});
+			arrow();
+		} else if (them.embargoes()[rd(c, globals::screen_player)]) {
+			call_at(c, depth, civ3_sprintf, {text, globals::str_two_texts, noun(), self + 0x1c10});
+			arrow();
+		} else {
+			const Map map = the_map(c);
+			const auto tile_of = [&](uint32_t at) {
+				const uint32_t tx = rc::rd16(c.mem, at + 0x24), ty = rc::rd16(c.mem, at + 0x26);
+				return map::tile(c, map, static_cast<int32_t>((u32(map.width() >> 1) * ty + (tx >> 1)) & 0xffff));
+			};
+			const Tile ours = tile_of(capital), there = tile_of(theirs);
+			const auto landmass = [&](Tile t) { return static_cast<int16_t>(call_virtual(c, t.addr, Tile::get_landmass)); };
+			const int16_t our_landmass = landmass(ours);
+			const bool shared = our_landmass == landmass(there);
+			if (pressed) {
+				call(c, civ3_tooltip_hide);
+				call_method(c, civ3_civilopedia_open, globals::civilopedia, {globals::str_gcon_trade, 1});
+				return true;
+			}
+			call_at(c, depth, civ3_sprintf,
+			        {text, globals::str_four_texts, self + 0x15f8, self + (shared ? 0x13f0 : 0x14f4), self + 0x16fc, theirs + city_name});
+			city_cursor(c, self);
+		}
+		if (rdi(c, self + F::hover + 0x18) == over || pressed) return true;
+		show_tip(c, self, self + F::hover + 0x18, over, x, y, [&] { return text; });
+		return true;
+	}
+	// One with a route: the goods it can sell the player, an icon's step
+	// along.
+	if (k == -1) return false;
+	const int32_t other = civ(k + rdi(c, self + F::offset_civs));
+	if (other == -1 || !routed(c, other)) return false;
+	const Player them = player(c, u32(other));
+	const auto sells = [&](int32_t g) {
+		return static_cast<uint8_t>(call_method(c, civ3_player_can_export, them.addr, {rd(c, globals::screen_player), u32(g), 1, 1, 1})) != 0;
+	};
+	const int32_t left = rdi(c, self + F::civ_boxes);
+	int32_t total = 0;
+	for (int32_t g = 0; g < rdi(c, globals::scenario_good_count); ++g) total += sells(g);
+	const int32_t step = icon_step(total, rdi(c, self + F::civ_boxes + 8) - left, 0x5a);
+	int32_t row = left + 0x5a;
+	for (int32_t g = 0; g < rdi(c, globals::scenario_good_count); ++g) {
+		if (!sells(g)) continue;
+		if (x > row && x < row + step && rdi(c, self + F::hover + 0x14) != row) {
+			if (pressed) {
+				open_resource(c, g);
+				return true;
+			}
+			const uint32_t good = rd(c, globals::scenario_goods) + u32(g) * resource_record + 4;
+			const uint32_t name = call_method(c, civ3_player_civ_formal_name, them.addr);
+			call_at(c, depth, civ3_sprintf, {text, globals::str_good_and_civ, self + 0x1904, good, name});
+			show_tip(c, self, self + F::hover + 0x14, row, x, y, [&] { return text; });
+			city_cursor(c, self);
+		}
+		row += step;
+	}
+	return true;
+}
+
 void trade_click(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 	call_method(c, civ3_advisor_click, self, {u32(x), u32(y)});
 	explain(c, self, x, y, 0);
@@ -1162,6 +1259,7 @@ CIV3_ADAPTER(trade_explain_received, civ3::ui::trade_explain_received);
 CIV3_ADAPTER(trade_explain_spare, civ3::ui::trade_explain_spare);
 CIV3_ADAPTER(trade_explain_unused, civ3::ui::trade_explain_unused);
 CIV3_ADAPTER(trade_explain_city, civ3::ui::trade_explain_city);
+CIV3_ADAPTER(trade_explain_civ, civ3::ui::trade_explain_civ);
 CIV3_ADAPTER(trade_count_routed, civ3::ui::trade_count_routed);
 CIV3_ADAPTER(trade_count_no_route, civ3::ui::trade_count_no_route);
 CIV3_ADAPTER(trade_advisor_more_advice, civ3::ui::trade_advisor_more_advice);

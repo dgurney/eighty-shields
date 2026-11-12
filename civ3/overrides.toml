@@ -1869,6 +1869,8 @@ str_two_texts = { address = 0x0072d6b0, size = 6 }
 str_good_and_civ = { address = 0x0072eb68, size = 11 }
 str_three_texts = { address = 0x0072eb74, size = 9 }
 str_four_texts = { address = 0x0072d07c, size = 12 }
+str_two_texts_exclaimed = { address = 0x0072eb80, size = 7 }
+str_mouseoverdoubleclick = { address = 0x00685164, size = 21 }
 str_date = { address = 0x0072f9a8, size = 5 }
 # The game's popup form, which get_popup_form returns (civ3/ui/popup.cpp);
 # the popup that select_transport shows and its list of choices
@@ -23518,7 +23520,10 @@ level = "native"
 
 [trade_explain_civ]
 address = 0x005aeb80
-recompiled = true
+args = ["ecx=trade-form", "trade-x", "trade-y", "bool"]
+globals = { map = "map-world", screen_player = "trader-screen", jgl = "drawing-jgl", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", diplomacy_form_open = "only-of:0,0,0,1" }
+returns = "al"
+level = "native"
 
 [trade_advisor_show]
 address = 0x005ac900

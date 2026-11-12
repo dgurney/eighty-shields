@@ -170,11 +170,11 @@ fn form(cx: &mut Cx) -> R<i64> {
         let name: &[u8] = cx.rng.choice(&[&b"Rome\0"[..], &b"Alexandria\0"[..], &b"Constantinople Grad\0"[..]]);
         cx.st.write(city + 0x1E0, name);
     }
-    if cx.ctx.function == "trade_explain_city" {
+    if matches!(cx.ctx.function.as_str(), "trade_explain_city" | "trade_explain_civ") {
         // A player with cities has a capital: its first city's founding gives it one (city_founding.cpp's
         // set_capital), and a capture or razing of it moves it to another of its cities (choose_capital, whose
         // score is at least a city's size). Only a scenario's cities without a palace leave it none, where the
-        // original reads the capital's tile through a null city (0x005ae9a4) and crashes.
+        // original reads the capital's tile through a null city (0x005ae9a4, 0x005aefc2) and crashes.
         let q = cx.ctx.get::<cq::CityQuery>().expect("a trader-screen's cities").clone();
         let own: Vec<i64> = q.listed.iter().copied().filter(|c| q.city_owners[*c as usize] == me).collect();
         let at = players_at + civ3_gen_checks::invariants::PLAYER_SIZE * me + cq::PLAYER_CAPITAL.0;
