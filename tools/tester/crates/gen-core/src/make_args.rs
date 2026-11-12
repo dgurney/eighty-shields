@@ -115,6 +115,9 @@ pub const COMMAND_WORLDS: &[&str] = &[
     "main_screen_bracket_key",
     "main_screen_group_move",
     "main_screen_m_key",
+    "main_screen_debug_start",
+    "main_screen_watches_unit_at",
+    "main_screen_hides_unit",
 ];
 // The search path's folders as the game sets them at its start, where a state
 // leaves them unwritten: no scenario's folder, the expansion's folder, which is

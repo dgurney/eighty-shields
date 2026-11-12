@@ -14,7 +14,12 @@ namespace civ3 {
 // the main screen reads it: whether it is shown, and when it was and for how
 // long, in timeGetTime's milliseconds.
 struct MapMessageLayout {
-	uint8_t pad0[0x20];
+	uint8_t pad0[0x8];
+	uint32_t font;                     // 0x008, the font its text is drawn in
+	uint32_t flags;                    // 0x00c, 0x80000000 as the turns start [what: not known]
+	int32_t unknown_10;                // 0x010, -1 as the turns start
+	uint32_t color;                    // 0x014, white: 0x8000ffff in RGB 565, else 0x80007fff
+	uint8_t pad0b[0x20 - 0x18];
 	int32_t index;                     // 0x020, its slot in the animator's messages
 	uint8_t pad2[0x26 - 0x24];
 	uint8_t shown;                     // 0x026
@@ -24,6 +29,8 @@ struct MapMessageLayout {
 	uint32_t shown_at;                 // 0x168
 	uint32_t duration;                 // 0x16c
 };
+static_assert(offsetof(MapMessageLayout, font) == 0x008);
+static_assert(offsetof(MapMessageLayout, color) == 0x014);
 static_assert(offsetof(MapMessageLayout, index) == 0x020);
 static_assert(offsetof(MapMessageLayout, shown) == 0x026);
 static_assert(offsetof(MapMessageLayout, unknown_68) == 0x068);
@@ -32,7 +39,7 @@ static_assert(sizeof(MapMessageLayout) == 0x170);
 
 struct MapMessage : View<MapMessage, MapMessageLayout> {
 	using View::View;
-	CIV3_FIELDS(index, shown, unknown_68, shown_at, duration)
+	CIV3_FIELDS(font, flags, unknown_10, color, index, shown, unknown_68, shown_at, duration)
 };
 
 // A list of unit ids (C3X's UnitIDList), 0x10 bytes, and its nodes, 0x10
@@ -126,9 +133,9 @@ struct MainScreenLayout {
 	int32_t debug_experience;          // 0x4ea8
 	int32_t mode_city;                 // 0x4eac, the city that modes 20 and 21 are of
 	uint32_t city_font;                // 0x4eb0, the cities' boxes' on the map
-	uint8_t pad5b[0x4eb8 - 0x4eb4];
+	int32_t city_font_size;            // 0x4eb4, 10
 	uint32_t map_font;                 // 0x4eb8, the surface's after the boxes [guess: the map's]
-	uint8_t pad5c[0x4ec0 - 0x4ebc];
+	int32_t map_font_size;             // 0x4ebc, 12
 	uint8_t completed_unit_cycle;      // 0x4ec0, set where the cycle went round
 	uint8_t pad6[0x4ec4 - 0x4ec1];
 	int32_t ambient_sound;             // 0x4ec4, the interface's sound the ambient timer played last, 0x37 to 0x3e
@@ -217,7 +224,7 @@ struct MainScreen : View<MainScreen, MainScreenLayout> {
 	CIV3_FIELDS(vtable, cnsl, map_messages, current_unit, scroll_speed, screen_player, unknown_4dc0, units_listed,
 	            dirty_area, screen_tile_left, screen_tile_right, screen_tile_top, screen_tile_bottom, unknown_4e80,
 	            unknown_4e84, unknown_4e94, joining, joining_ctrl, center_x, center_y, debug_player, debug_type,
-	            debug_experience, mode_city, city_font, map_font, completed_unit_cycle, ambient_sound, unknown_4ec8, mode, mode_5,
+	            debug_experience, mode_city, city_font, city_font_size, map_font, map_font_size, completed_unit_cycle, ambient_sound, unknown_4ec8, mode, mode_5,
 	            unknown_4ed4, turn_window, main_gui, cursor_busy_flag, main_gui_open, main_gui_59dc, turn_panel_3,
 	            turn_panel_2, turn_panel_1, cursor_handle, map_view, map_view_flags, cursor_object, selectable,
 	            cycle_cursor, turn_timer, main_menu_line, turn_waiting, loading, map_list, goto_shown,
@@ -746,6 +753,19 @@ uint8_t main_screen_group_move(rc::Cpu& c, MainScreen self, Unit u, uint8_t ctrl
 void main_screen_cancel(rc::Cpu& c, MainScreen self);
 void main_screen_m_key(rc::Cpu& c, MainScreen self);
 
+// At a game's start and in its turns (civ3/ui/main_screen_start.cpp): the
+// intro movie, with the preferences' PlayIntro, but where a network game is
+// to be joined; the debug mode's show-all toggled, the screen player's
+// score and civilization's names marked; the fonts and the map's messages
+// set up for the turns; whether the screen player sees the tile (x, y) or
+// owns `u` (watches_unit_at); and whether it does not see `u` (in a city, a transport, or out
+// of sight), but in the debug mode and in contact bit 6 [guess].
+void main_screen_new_game(rc::Cpu& c, MainScreen self);
+void main_screen_debug_start(rc::Cpu& c, MainScreen self);
+void main_screen_start_turns(rc::Cpu& c, MainScreen self);
+uint8_t main_screen_watches_unit_at(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, Unit u);
+uint8_t main_screen_hides_unit(rc::Cpu& c, MainScreen self, Unit u);
+
 } // namespace ui
 } // namespace civ3
 
@@ -856,3 +876,8 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_bracket_key, main_screen_bracket_key
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_group_move, main_screen_group_move);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_cancel, main_screen_cancel);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_m_key, main_screen_m_key);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_new_game, main_screen_new_game);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_debug_start, main_screen_debug_start);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_start_turns, main_screen_start_turns);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_watches_unit_at, main_screen_watches_unit_at);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_hides_unit, main_screen_hides_unit);

@@ -611,7 +611,7 @@ fn callback_returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("jgl_height", span(1, 0x7fff, "the window's height (jgl's GetHeight)"));
     d.insert("jgl_is_rgb565", span(0, 0, "IsRGB565, always 0"));
     d.insert("jgl_instance", span(-(1 << 0x1f), MOST, "the module's instance handle, which only Windows reads"));
-    for name in ["jgl_set_mode3", "jgl_set_mode5", "jgl_set_mode4"] {
+    for name in ["jgl_set_mode2", "jgl_set_mode3", "jgl_set_mode5", "jgl_set_mode4"] {
         d.insert(name, span(0, 1, "0 where jgl set the display, else its failure [guess: 1]"));
     }
     d.insert("surface_color_key", span(0, 0xffff, "a surface's colour key, a 16-bit colour"));

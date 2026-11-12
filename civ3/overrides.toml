@@ -1336,6 +1336,9 @@ str_blitzlimit = { address = 0x00684cd8, size = 11 }
 # The quit's and the mobilization's popups (main_screen_cancel, main_screen_m_key).
 str_reallyquit = { address = 0x00729490, size = 11 }
 str_changemobilization = { address = 0x00729474, size = 19 }
+# The intro movie's preference and path (main_screen_new_game).
+str_play_intro = { address = 0x007294c8, size = 10 }
+str_intro_movie = { address = 0x007294ac, size = 27 }
 str_confirm_abandon_city = { address = 0x00729560, size = 21 }
 str_mp_abandon_city_timer = { address = 0x00729548, size = 22 }
 aerial_view = { address = 0x0073e090 }
@@ -5872,7 +5875,10 @@ recompiled = true
 
 [main_screen_hides_unit]
 address = 0x004e3d90
-recompiled = true
+args = ["ecx=main-screen-keys", "command-actor"]
+globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,4,8,0xc,0xf" }
+returns = "al"
+level = "native"
 
 [menu_unit_items_erase]
 address = 0x004edb80
@@ -8201,7 +8207,10 @@ level = "native"
 
 [main_screen_watches_unit_at]
 address = 0x004ed120
-recompiled = true
+args = ["ecx=main-screen-keys", "command-x", "command-y", "command-actor"]
+globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,4,8,0xc,0xf" }
+returns = "al"
+level = "native"
 
 [path_finder_in_range]
 address = 0x0052c7a0
@@ -13353,9 +13362,14 @@ level = "readable"
 address = 0x004dfb90
 recompiled = true
 
+# The intro movie: the wave manager's device none, which its getter tests
+# for (0x005f9173), as a sound system without DirectSound leaves it.
 [main_screen_new_game]
 address = 0x004e26a0
-recompiled = true
+args = ["ecx=main-screen"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4,jgl_hwnd@0x20,jgl_set_mode2@0x6c,thiscall0@0x70", "sound_wave_manager+0x14" = "only-of:0", mp_join_pending = "one-of:0,1", key_swallowed = "bool", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", _pctype = "image:-2:0x202", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line" }
+returns = "none"
+level = "native"
 
 [game_prepare_start]
 address = 0x005508c0
@@ -13379,7 +13393,10 @@ states = 512
 
 [main_screen_start_turns]
 address = 0x004eb8a0
-recompiled = true
+args = ["ecx=main-screen"]
+globals = { map = "map-world", map_zoomed = "map-view", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
 
 [sound_start]
 address = 0x005780e0
@@ -13395,7 +13412,10 @@ recompiled = true
 
 [main_screen_debug_start]
 address = 0x004e3210
-recompiled = true
+args = ["ecx=main-screen-keys"]
+globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,4,8,0xc,0xf" }
+returns = "none"
+level = "native"
 
 [window_shown]
 address = 0x00609ba0

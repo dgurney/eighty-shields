@@ -327,6 +327,7 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x004df360, "main_screen_destruct", 0, true),
     (0x00557e70, "main_gui_reset_group_buttons", 0, true),
     (0x004d7a70, "right_click_menu_destruct", 0, true),
+    (0x0062ba10, "movie_player_play", 4, true),
     (0x004d9c40, "main_screen_rename_unit", 1, true),
     (0x004714c0, "mp_send_unit_command", 2, true),
     (0x00470c90, "mp_send_build_city", 0, true),

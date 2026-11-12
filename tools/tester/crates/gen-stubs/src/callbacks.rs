@@ -66,6 +66,7 @@ fn callbacks_0(t: &mut Tables) {
     // refresh rate, or kept at a size (slots 0x58, 0x5c and 0x60), which
     // WinMain asks for (civ3/game/win_main.cpp).
     t.callback("jgl_instance", g(0, rl(&["ret"])).this());
+    t.callback("jgl_set_mode2", g(2, rl(&["ret 8"])).this());
     t.callback("jgl_set_mode3", g(3, rl(&["ret 12"])).this());
     t.callback("jgl_set_mode5", g(5, rl(&["ret 20"])).this());
     t.callback("jgl_set_mode4", g(4, rl(&["ret 16"])).this());
