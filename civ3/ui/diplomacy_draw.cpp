@@ -4,11 +4,20 @@
 #include "civ3/ui/diplomacy_draw.h"
 
 #include "civ3/engine/flc.h"
+#include "civ3/game/biq/civilization.h"
+#include "civ3/game/biq/resource.h"
+#include "civ3/game/biq/tech.h"
+#include "civ3/game/biq/unit_type.h"
+#include "civ3/game/city.h"
+#include "civ3/game/id_list.h"
+#include "civ3/game/scenario.h"
+#include "civ3/game/unit.h"
 #include "civ3/game/attitude.h"
 #include "civ3/ui/advisors.h"
 #include "civ3/ui/diplomacy_text.h"
 
-CIV3_RECOMPILED(diplomacy_form_print_tradable_item_name);
+CIV3_HAND_WRITTEN(diplomacy_form_print_tradable_item_name);
+CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(form_clear);
 CIV3_HAND_WRITTEN(player_civ_formal_name);
 CIV3_HAND_WRITTEN(player_civ_noun);
@@ -20,6 +29,39 @@ CIV3_HAND_WRITTEN(window_shown);
 namespace civ3::ui {
 
 using namespace diplomacy_screen;
+
+void diplomacy_form_print_tradable_item_name(rc::Cpu& c, DiplomacyForm, gaddr<char> out, int32_t kind, int32_t id,
+                                             uint32_t label, uint32_t, uint32_t) {
+	const auto add = [&](uint32_t text) { copy_str(c, out.addr + u32(std::strlen(ptr(c, out.addr))), text); };
+	if (label != ~0u) return add(call_method(c, civ3_text_buffer_check_ptr, globals::text_buffer, {label}));
+	const Scenario s = the_scenario(c);
+	switch (kind) {
+	case DiplomacyForm::strategic_resources:
+	case DiplomacyForm::luxuries:
+		return add(s.resources().get() + u32(id) * elem_size<biq::Resource> + offsetof(biq::ResourceLayout, name));
+	case DiplomacyForm::technologies:
+		return add(s.techs().get() + u32(id) * elem_size<biq::Tech> + offsetof(biq::TechLayout, name));
+	case DiplomacyForm::cities:
+		if (const uint32_t city = IdList(c, globals::city_list).object(id)) add(City(c, city).name().addr);
+		return;
+	case DiplomacyForm::units: {
+		const uint32_t at = IdList(c, globals::unit_list).object(id);
+		if (!at) return;
+		const Unit unit(c, at);
+		// Its own name, else its type's; then its nation's in brackets.
+		add(rc::rd8(c.mem, unit.name().addr) ? unit.name().addr
+		                   : s.unit_types().get() + u32(unit.type()) * elem_size<biq::UnitType> + offsetof(biq::UnitTypeLayout, name));
+		add(globals::str_space);
+		add(globals::str_open_paren);
+		const uint32_t civ = s.civilizations().get() + u32(unit.race()) * elem_size<biq::Civilization>;
+		add(call_virtual(c, civ, civilization_get_name_slot));
+		add(globals::str_close_paren);
+		return;
+	}
+	default:
+		return;
+	}
+}
 
 void deal_item_text(rc::Cpu& c, DiplomacyForm self, gaddr<char> out, int32_t kind, int32_t id, int32_t amount) {
 	const auto add = [&](uint32_t text) { append(c, out.addr, text); };
@@ -244,6 +286,7 @@ void diplomacy_form_draw(rc::Cpu& c, DiplomacyForm self) {
 } // namespace civ3::ui
 
 CIV3_ADAPTER(deal_item_text, civ3::ui::deal_item_text);
+CIV3_ADAPTER(diplomacy_form_print_tradable_item_name, civ3::ui::diplomacy_form_print_tradable_item_name);
 CIV3_ADAPTER(player_dim_color, civ3::ui::player_dim_color);
 CIV3_ADAPTER(diplomacy_form_draw, civ3::ui::diplomacy_form_draw);
 CIV3_ADAPTER(diplomacy_form_draw_advice, civ3::ui::diplomacy_form_draw_advice);

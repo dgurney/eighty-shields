@@ -25800,9 +25800,15 @@ globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
 keeps = { registers = ["edx"] }
 
+# An item's name as its list in the form holds it (the draw of the lists
+# and deal_item_text pass its kind, its id and its three words: its label,
+# then its sides' flags and its offers' bits, which go unread).
 [diplomacy_form_print_tradable_item_name]
 address = 0x0050e4a0
-recompiled = true
+args = ["ecx=diplomacy-shown", "diplomacy-text", "diplomacy-item-kind", "diplomacy-item-id", "diplomacy-item-label", "only-of:0,0x1010101", "only-of:0,1,2,3"]
+globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table", str_space = "image", str_open_paren = "image", str_close_paren = "image" }
+returns = "none"
+level = "readable"
 
 [diplomacy_form_draw_tradeable_items]
 address = 0x00518aa0

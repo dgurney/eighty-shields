@@ -8,6 +8,16 @@
 
 namespace civ3::ui {
 
+// An item's name in the screen's lists (0x0050e4a0), added to `out`: the
+// label its list gives, if any, else by its kind a resource's, a tech's, a
+// city's or a unit's (its own, else its type's, with its nation's in
+// brackets); none for others or for a city or a unit the lists lack. The
+// last two of the item's words go unread.
+void diplomacy_form_print_tradable_item_name(rc::Cpu& c, DiplomacyForm self, gaddr<char> out, int32_t kind, int32_t id,
+                                             uint32_t label, uint32_t, uint32_t);
+// The civilization record's slot that gives its name (civilization_get_name).
+inline constexpr uint32_t civilization_get_name_slot = 0xc;
+
 // An item of a deal as text (0x0050e6a0), added to `out`: "Alliance",
 // "Embargo" or "Contact" and the third player's civilization, an amount of
 // gold (with the item's name in brackets unless it is the item 1), or else
@@ -69,6 +79,7 @@ void diplomacy_form_mouse_move(rc::Cpu& c, DiplomacyForm self, int32_t x, int32_
 } // namespace civ3::ui
 
 CIV3_NATIVE(thiscall, civ3::ui::deal_item_text, deal_item_text);
+CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_print_tradable_item_name, diplomacy_form_print_tradable_item_name);
 CIV3_NATIVE(thiscall, civ3::ui::player_dim_color, player_dim_color);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_draw, diplomacy_form_draw);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_draw_advice, diplomacy_form_draw_advice);

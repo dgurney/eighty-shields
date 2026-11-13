@@ -95,6 +95,64 @@ const STALE_ENTRY: i64 = 0x2D;
 
 /// The kind drawn, for diplomacy-item-id.
 struct ItemKind(i64);
+#[derive(Clone, Copy)]
+struct ItemId(i64);
+
+/// The names an item of a list of records or objects has, which its name copies: a resource's, a tech's,
+/// a city's, or a unit's own (or none), its type's and its nation's.
+fn item_names(cx: &mut Cx, kind: i64, id: i64) {
+    let word = |cx: &mut Cx, a: i64| cx.st.read_word32(a);
+    let base = |cx: &mut Cx, global: &str| cx.places.get(global).copied().and_then(|g| cx.st.read_word32(g));
+    // An object of an id list (IdList::object), where the world has one.
+    let object = |cx: &mut Cx, list: &str| -> Option<i64> {
+        let at = cx.places[list];
+        let slots = word(cx, at + 4).filter(|s| *s != 0)?;
+        if id > word(cx, at + 0x10)? {
+            return None;
+        }
+        word(cx, slots + 8 * id + 4).filter(|i| *i != 0).map(|i| i - 0x1C)
+    };
+    match kind {
+        5 | 6 => {
+            if let Some(r) = base(cx, "scenario_goods") {
+                cx.st.write(r + 0x5C * id + 4, b"Iron\0");
+            }
+        }
+        8 => {
+            if let Some(t) = base(cx, "scenario_techs") {
+                cx.st.write(t + 0x74 * id + 4, b"Writing\0");
+            }
+        }
+        9 => {
+            if let Some(city) = object(cx, "city_list") {
+                cx.st.write(city + 0x1E0, b"Thebes\0");
+            }
+        }
+        _ => {
+            if let Some(unit) = object(cx, "unit_list") {
+                let own: &[u8] = cx.rng.choice(&[&b"\0"[..], &b"Hannibal\0"[..]]);
+                cx.st.write(unit + 0x74, own);
+                if let (Some(types), Some(t)) = (base(cx, "scenario_unit_types"), word(cx, unit + 0x40)) {
+                    cx.st.write(types + 0x138 * t + 8, b"Warrior\0");
+                }
+                // Its race, which the world's units lack: one of the world's civilizations, as a unit's owner's
+                // (unit.h, 0x38).
+                let race = match word(cx, unit + 0x38) {
+                    Some(r) => r,
+                    None => {
+                        let n = base(cx, "scenario_civilization_count").map_or(1, |n| n.max(1));
+                        let r = cx.rng.randrange_to(n);
+                        cx.st.write32(unit + 0x38, r);
+                        r
+                    }
+                };
+                if let Some(civs) = base(cx, "scenario_civilizations") {
+                    cx.st.write(civs + 0x974 * race + 0x9C, b"Rome\0");
+                }
+            }
+        }
+    }
+}
 /// Where the pointer is, for diplomacy-mouse-y.
 struct Pointer(i64);
 
@@ -277,6 +335,21 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             cx.st.write(a, text);
             int(a)
         }
+        // The item's label, its first word: -1 in the lists of the resources, the techs, the cities and the
+        // units (diplomacy_form_load_tables and the art's load, 0x00504d47, set them so), else the name of
+        // its line in Text\diplomacy.txt that the art's load reads.
+        "diplomacy-item-label" => {
+            let kind = cx.ctx.get::<ItemKind>().expect("a diplomacy-item-label needs a diplomacy-item-kind before it").0;
+            if matches!(kind, 5 | 6 | 8 | 9 | 10) {
+                if cx.ctx.function == "diplomacy_form_print_tradable_item_name" {
+                    let id = cx.ctx.get::<ItemId>().expect("an item's label needs its id before it").0;
+                    item_names(cx, kind, id);
+                }
+                return int(civ3_gen::state::M32);
+            }
+            let name: &[u8] = cx.rng.choice(&[&b"Peace Treaty\0"[..], &b"Alliance\0"[..], &b"World Map\0"[..], &b"\0"[..]]);
+            int(place_bytes(cx, name)?)
+        }
         "diplomacy-item-kind" => {
             let kind = edge_or_randrange(cx, edge, KINDS) as i64;
             cx.ctx.set(ItemKind(kind));
@@ -284,10 +357,19 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         }
         "diplomacy-item-id" => {
             let kind = cx.ctx.get::<ItemKind>().expect("a diplomacy-item-id needs a diplomacy-item-kind before it").0;
-            int(match edge {
+            let mut id = match edge {
                 Some(e) => e as i64 % ITEMS[kind as usize],
                 None => item_of(cx, kind),
-            })
+            };
+            // The name reads a resource's or a tech's record by its id: the lists hold one item per record
+            // (diplomacy_form_load_tables), so an id of the world's.
+            if cx.ctx.function == "diplomacy_form_print_tradable_item_name" && matches!(kind, 5 | 6 | 8) {
+                let count = if kind == 8 { "scenario_tech_count" } else { "scenario_good_count" };
+                let n = cx.st.read_word32(cx.places[count]).unwrap_or(1).max(1);
+                id %= n;
+            }
+            cx.ctx.set(ItemId(id));
+            int(id)
         }
         "diplomacy-colours" => {
             // The colours' palettes: each its jgl palette at 4, whose slot 0x20 gives an entry.
@@ -349,6 +431,7 @@ pub fn module() -> Module {
         KindDecl::new("diplomacy-text", 1),
         KindDecl::new("diplomacy-item-kind", KINDS),
         KindDecl::new("diplomacy-item-id", 6),
+        KindDecl::new("diplomacy-item-label", 1),
         kind("diplomacy-colours", 4, &["palette_entry", "drawing_rgb565"]).wide(),
         KindDecl::new("diplomacy-mouse-x", 8),
         KindDecl::new("diplomacy-mouse-y", 1),

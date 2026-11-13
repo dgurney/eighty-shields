@@ -405,6 +405,7 @@ pub const UI_ORDER: &[&str] = &[
     "diplomacy-text",
     "diplomacy-item-kind",
     "diplomacy-item-id",
+    "diplomacy-item-label",
     "diplomacy-colours",
     "diplomacy-mouse-x",
     "diplomacy-mouse-y",
