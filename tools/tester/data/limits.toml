@@ -5528,3 +5528,36 @@ why = "the element's place: the vectors' copies construct into a block that oper
 lo = 0
 hi = 1
 why = "the dword pushed: unit_art_init_lists (civ3/game/win_main.cpp) and 0x00404710 (0x00404a6d) push 0, 0x00404ab0 pushes 1 (0x00404db6)"
+
+["preferences_scrolled:s1"]
+lo = 0
+hi = 127
+why = "a slider's place, which the scroll bar passes its parent (scroll_bar_drop, scroll_bar_key, scroll_bar_arrow_click and the drag in civ3/ui/scroll_bar_input.cpp) within its range: the preferences' three sliders' are 0 to 127 (preference_slider's scroll_bar_set_range, civ3/game/audio_policy.cpp), 0 at the left"
+
+["diplomacy_form_print_any_message:s0"]
+values = [0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2a, 0x2b, 0x2c, 0x2f, 0x30, 0x36, 0x45, 0x48, 0x4b, 0x4c, 0x4d]
+why = "the messages its callers pass: the AI's yield and thanks (0x22, 0x23) and its answers to a deal (consider_trade's, 0x24 to 0x2c, civ3/game/diplomacy_value.cpp) in civ3/ui/diplomacy_deal.cpp, its asks for a proposal and a counter (0x2f, 0x30) in civ3/ui/diplomacy_click.cpp, and the player's counted choices (0x36, 0x45, 0x48, 0x4b to 0x4d) in civ3/ui/diplomacy_form.cpp"
+
+["message_list_append:s2"]
+lo = 1
+hi = 2147483647
+why = "the lines a choice's words take at 0x1a8 wide, which the choices' reset counts by wrapping them (civ3/ui/diplomacy_form.cpp, add and add_counted), at least one: the words come from Text\\diplomacy.txt, whose lines the code takes at any length"
+
+["wonder_movie_key:s0"]
+lo = -128
+hi = 127
+why = "the key's character, which window_key_down passes its window's slot 0x8c (civ3/engine/window_input.cpp): the typed character as a signed byte (civ3/engine/window_routing.cpp's signed_ch), 0 for a key without one"
+
+["wonder_movie_key:s1"]
+lo = 0
+hi = 2147483647
+why = "the virtual key, which window_key_down passes its window's slot 0x8c as the keyboard's pump gave it (civ3/engine/window_input.cpp): any key the person presses while the splash is up"
+
+["wonder_movie_button:s0"]
+values = [-2, -1, 0, 1]
+why = "the button's id: the splash's eye's (0) and close button's (1), which button_create gives them (civ3/game/city_wonders.cpp), or what window_key_down passes its slot 0xd4 for Return (-1) and Escape (-2) (civ3/engine/window_input.cpp)"
+
+["diplomacy_form_choose_player:s0"]
+lo = 1
+hi = 31
+why = "the screen's player, which the screen's open passes (diplomacy_form_do_diplomacy, civ3/ui/diplomacy_form.cpp: me()), a player a person plays, as g:screen_player's limit"

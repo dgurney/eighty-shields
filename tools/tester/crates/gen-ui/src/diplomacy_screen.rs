@@ -401,12 +401,10 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         }
         // The player's choices of the form, a list the choices' reset fills.
         "diplomacy-choices" => int(form(cx, edge)? + CHOICES as i64),
-        // A text the screen wraps line by line: none at its end, else words as the AI's and the
-        // player's are, or what is left of them after a line.
+        // A text the screen wraps line by line: words as the AI's and the player's are, or what is left
+        // of them after a line; never none, as each caller stops at none (diplomacy_form.cpp,
+        // diplomacy_click.cpp and diplomacy_deal.cpp: `for (text = temp_str; text; ...)`).
         "diplomacy-wrap-text" => {
-            if edge == Some(0) || cx.rng.random() < 0.2 {
-                return int(0);
-            }
             let text: &[u8] = cx.rng.choice(&WORDS);
             let mut bytes = text.to_vec();
             if cx.rng.random() < 0.3 {

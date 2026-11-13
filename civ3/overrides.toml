@@ -11005,14 +11005,14 @@ level = "native"
 # pointer's move and clicks.
 [wonder_movie_key]
 address = 0x005d0010
-args = ["ecx=wonder-splash-shown", "only-of:0", "only-of:0x1b,0xd,0x20"]
+args = ["ecx=wonder-splash-shown", "span:-128,127", "only-of:0x1b,0xd,0x20,0x1000d"]
 globals = { map = "map-world", game_setup_unknown_1a72 = "one-of:0,0,1", "game+0x20" = "one-of:0,0x80000" }
 returns = "eax"
 level = "native"
 
 [wonder_movie_button]
 address = 0x005d00e0
-args = ["ecx=wonder-splash-shown", "only-of:0,1"]
+args = ["ecx=wonder-splash-shown", "only-of:0,1,0xffffffff,0xfffffffe"]
 globals = { map = "map-world", game_setup_unknown_1a72 = "one-of:0,0,1", "game+0x20" = "one-of:0,0x80000" }
 returns = "none"
 level = "native"
@@ -23441,12 +23441,13 @@ globals = { map = "map-world", screen_player = "trader-screen", multiplayer_stat
 returns = "none"
 level = "native"
 
-# The words' parameters 0 to 7 of a side's offers to the other party, as
-# the AI's and the player's words take them (diplomacy_form.cpp,
-# diplomacy_messages.cpp).
+# A side's offers to the other party as the words' parameter, at the
+# places their specs leave for them: 0 and 1, 3, 5 and 6 of the AI's
+# (diplomacy_form.cpp's words, the "--" places), 0 of the player's
+# (diplomacy_messages.cpp).
 [diplomacy_form_param_offers]
 address = 0x0050ea80
-args = ["ecx=diplomacy-form", "span:0,7", "diplomacy-form-offers", "bool"]
+args = ["ecx=diplomacy-form", "only-of:0,1,3,5,6", "diplomacy-form-offers", "bool"]
 globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "none"
 level = "readable"
@@ -23779,9 +23780,14 @@ globals = { map = "map-world", screen_player = "trader-screen", multiplayer_stat
 returns = "none"
 level = "native"
 
+# The messages its callers pass: the AI's yield and thanks (0x22, 0x23)
+# and its answers to a deal (consider_trade's, 0x24 to 0x2c) in
+# diplomacy_deal.cpp, its asks for a proposal and a counter (0x2f, 0x30)
+# in diplomacy_click.cpp, and the player's counted choices (0x36, 0x45,
+# 0x48, 0x4b to 0x4d) in diplomacy_form.cpp.
 [diplomacy_form_print_any_message]
 address = 0x005161a0
-args = ["ecx=diplomacy-form", "only-of:0,1,2,3,4,5,6,7,8,9,0xa,0xb,0xc,0xd,0xe,0xf,0x10,0x11,0x12,0x13,0x14,0x15,0x16,0x17,0x18,0x19,0x1a,0x1b,0x1c,0x1d,0x1e,0x1f,0x20,0x21,0x22,0x23,0x24,0x25,0x26,0x27,0x28,0x29,0x2a,0x2b,0x2c,0x2d,0x2e,0x2f,0x30,0x31,0x32,0x33,0x34,0x35,0x36,0x37,0x38,0x39,0x3a,0x3b,0x3c,0x3d,0x3e,0x3f,0x40,0x41,0x42,0x43,0x44,0x45,0x46,0x47,0x48,0x49,0x4a,0x4b,0x4c,0x4d", "only-of:0"]
+args = ["ecx=diplomacy-form", "only-of:0x22,0x23,0x24,0x25,0x26,0x27,0x28,0x2a,0x2b,0x2c,0x2f,0x30,0x36,0x45,0x48,0x4b,0x4c,0x4d", "only-of:0"]
 globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7", "game+0x28" = "only-of:0,0xc,0xd", str_diplomacy_file = "image", str_user_sections = "image", str_space = "image", text_labels = "label-table", text_buffer = "text-buffer", _pctype = "image:-2:0x202", __mb_cur_max = "image" , str_ai_sections = "image" }
 returns = "none"
 level = "readable"
