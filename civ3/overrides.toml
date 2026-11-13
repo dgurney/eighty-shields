@@ -6659,7 +6659,8 @@ globals = { default_font = "engine-font", jgl = "drawing-jgl" }
 
 [terrain_landmark_name]
 address = 0x005e8cf0
-recompiled = true
+args = ["ecx=terrain"]
+level = "native"
 
 # The debug key's popup (main-screen-keys' screen), whose popups are
 # stubs': the unit types' names, its choices and its button.
@@ -35219,7 +35220,9 @@ level = "readable"
 
 [tile_info_delete]
 address = 0x005aa760
-recompiled = true
+args = ["ecx=tile-info", "one-of:0,1"]
+returns = "eax"
+level = "readable"
 
 [tile_info_delete_from_surface]
 address = 0x005ab2e0

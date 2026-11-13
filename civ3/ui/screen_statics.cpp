@@ -632,7 +632,7 @@ CIV3_CDECL(diplomacy_form_destroy) { return civ3::call_method(c, civ3_diplomacy_
 CIV3_HAND_WRITTEN(radio_list_construct);
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(operator_delete);
-CIV3_RECOMPILED(tile_info_delete);
+CIV3_HAND_WRITTEN(tile_info_delete);
 namespace {
 uint32_t delete_with(rc::Cpu& c, rc::HostFn destruct, uint32_t self, uint32_t flags) {
 	civ3::call_method(c, destruct, self);
@@ -695,6 +695,8 @@ CIV3_THISCALL(tile_info_destruct, 0) {
 	civ3::call_method(c, civ3_sprite_release, self + 0x574);
 	return civ3::call_method(c, civ3_form_destruct, self);
 }
+
+CIV3_THISCALL(tile_info_delete, 1) { return delete_with(c, civ3_tile_info_destruct, c.ecx, A(0)); }
 CIV3_THISCALL(tile_info_delete_from_surface, 1) {
 	return civ3::call_method(c, civ3_tile_info_delete, c.ecx - civ3::Form::surface_at, {A(0)});
 }

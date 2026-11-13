@@ -3857,6 +3857,7 @@ terrain_destruct = { frame = [], registers = [] }
 terrain_disease_cured = { frame = [], registers = [] }
 terrain_disease_strength = { frame = [], registers = [] }
 terrain_has_resource_bits = { frame = [], registers = [] }
+terrain_landmark_name = { frame = [], registers = [] }
 terrain_name = { frame = [], registers = [] }
 terrain_read = { frame = [], registers = [] }
 terrain_set_causes_disease = { frame = [], registers = [] }
@@ -4038,6 +4039,7 @@ tile_has_units = { frame = [], registers = [] }
 tile_has_unknown_22 = { frame = [], registers = [] }
 tile_in_stage = { frame = [], registers = [] }
 tile_info_construct = { frame = [], registers = [] }
+tile_info_delete = { frame = [], registers = [] }
 tile_info_delete_from_surface = { frame = [], registers = [] }
 tile_info_destroy = { frame = [], registers = [] }
 tile_info_destruct = { frame = [], registers = [] }

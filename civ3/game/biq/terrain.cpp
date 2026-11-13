@@ -221,6 +221,7 @@ int32_t causes_disease(rc::Cpu&, Terrain t) { return (t.flags() & Terrain::cause
 int32_t disease_strength(rc::Cpu&, Terrain t) { return t.disease_strength(); }
 int32_t disease_cured(rc::Cpu&, Terrain t) { return (t.flags() & Terrain::disease_cured) ? 1 : 0; }
 gaddr<const char> name(rc::Cpu&, Terrain t) { return gaddr<const char>(t.name().addr); }
+gaddr<const char> landmark_name(rc::Cpu&, Terrain t) { return gaddr<const char>(t.landmark_name().addr); }
 } // namespace civ3::biq::terrain
 
 CIV3_ADAPTER(terrain_write, civ3::biq::terrain::write);
@@ -229,6 +230,7 @@ CIV3_ADAPTER(terrain_causes_disease, civ3::biq::terrain::causes_disease);
 CIV3_ADAPTER(terrain_disease_strength, civ3::biq::terrain::disease_strength);
 CIV3_ADAPTER(terrain_disease_cured, civ3::biq::terrain::disease_cured);
 CIV3_ADAPTER(terrain_name, civ3::biq::terrain::name);
+CIV3_ADAPTER(terrain_landmark_name, civ3::biq::terrain::landmark_name);
 
 // read(stream): the record from its length on, with new
 // bits for the resources when the record has their count; the flags of a
