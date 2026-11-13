@@ -69,7 +69,7 @@ namespace civ3::tutorial {
 // where it runs; whether it was the first time.
 bool disorder_lesson(rc::Cpu& c, Tutorial self, City city) {
 	constexpr uint32_t depth = 0xc;
-	if (self.disorder_lessons()) return false;
+	if (self.given()[Tutorial::civil_disorder]) return false;
 	call_at(c, depth - 4, civ3_text_param_string, {0, city.name().addr, none, none});
 	if (self.on()) {
 		const uint32_t file = rc::rd32(c.mem, globals::tutorial_file);
@@ -79,12 +79,12 @@ bool disorder_lesson(rc::Cpu& c, Tutorial self, City city) {
 		           {path.addr, rc::rd32(c.mem, globals::tutorial_key_civil_disorder), none, 0, 0, 0});
 		method_at(c, depth, civ3_popup_show, popup, {0, 0});
 	}
-	self.disorder_lessons() += 1;
+	self.given()[Tutorial::civil_disorder] += 1;
 	return true;
 }
 
 bool city_screen_lessons(rc::Cpu& c, Tutorial self) {
-	if (self.city_lessons()[0]) return false;
+	if (self.given()[Tutorial::first_city_management]) return false;
 	const CityForm form(c, globals::city_form);
 	const uint32_t popup = self.addr + Tutorial::popup_at;
 	// A lesson: its text from text\tutorial.txt shown where the tutorial
@@ -111,12 +111,12 @@ bool city_screen_lessons(rc::Cpu& c, Tutorial self) {
 	const uint32_t first = rc::rd32(c.mem, globals::tutorial_key_first_city_management);
 	lesson(text(first));
 	self.showing()[0] = 1;
-	self.city_lessons()[0] += 1;
+	self.given()[Tutorial::first_city_management] += 1;
 	self.city_lessons_given() = 1;
 	const uint32_t button = rc::rd32(c.mem, globals::tutorial_key_production_button);
 	lesson(text(button));
 	self.showing()[0] = 0;
-	self.city_lessons()[1] += 1;
+	self.given()[Tutorial::production_button] += 1;
 	redraw();
 	self.showing()[1] = 1;
 	const uint32_t shields = rc::rd32(c.mem, globals::tutorial_key_shields);
@@ -127,7 +127,7 @@ bool city_screen_lessons(rc::Cpu& c, Tutorial self) {
 		p.flags() |= 1;
 	});
 	self.showing()[1] = 0;
-	self.city_lessons()[2] += 1;
+	self.given()[Tutorial::shields] += 1;
 	redraw();
 	self.showing()[2] = 1;
 	const uint32_t citizens = rc::rd32(c.mem, globals::tutorial_key_citizens);
@@ -136,7 +136,7 @@ bool city_screen_lessons(rc::Cpu& c, Tutorial self) {
 		                                0, 0u, 0);
 	});
 	self.showing()[2] = 0;
-	self.city_lessons()[3] += 1;
+	self.given()[Tutorial::citizens] += 1;
 	redraw();
 	return true;
 }

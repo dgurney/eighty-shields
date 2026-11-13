@@ -17,12 +17,10 @@ struct TutorialLayout {
 	embed<DataIO> io;                  // 0x0000, "TUTR"
 	uint8_t on;                        // 0x001c, it runs, its texts loaded (the global tutorial_on)
 	uint8_t city_lessons_given;        // 0x001d, set by the city screen's lessons
-	uint8_t pad0[0x5c - 0x1e];
-	int32_t disorder_lessons;          // 0x005c, the times its lesson of disorder was given
-	uint8_t pad1[0x68 - 0x60];
-	// The times the city screen's four lessons were given: managing the
-	// first city, its production button, its shields and its citizens.
-	int32_t city_lessons[4];           // 0x0068
+	uint8_t pad0[0x20 - 0x1e];
+	// The times each lesson was given, by its index in tutorial_keys
+	// (Tutorial::Lesson).
+	int32_t given[22];                 // 0x0020
 	uint8_t pad2[0xc4 - 0x78];
 	// Set while the lesson of the production button, the shields or the
 	// citizens shows [guess: what the city screen highlights].
@@ -32,15 +30,25 @@ struct TutorialLayout {
 };
 static_assert(offsetof(TutorialLayout, on) == 0x1c);
 static_assert(offsetof(TutorialLayout, city_lessons_given) == 0x1d);
-static_assert(offsetof(TutorialLayout, disorder_lessons) == 0x5c);
-static_assert(offsetof(TutorialLayout, city_lessons) == 0x68);
+static_assert(offsetof(TutorialLayout, given) == 0x20);
 static_assert(offsetof(TutorialLayout, showing) == 0xc4);
 static_assert(offsetof(TutorialLayout, texts) == 0x2784);
 
 struct Tutorial : View<Tutorial, TutorialLayout> {
 	using View::View;
-	CIV3_FIELDS(io, on, city_lessons_given, disorder_lessons, city_lessons, showing, texts)
+	CIV3_FIELDS(io, on, city_lessons_given, given, showing, texts)
 
+	// The lessons, by their keys' order in tutorial_keys (text\tutorial.txt's
+	// TUT_ entries): the first message, the five of a good city site, the
+	// first move, irrigation, mines, roads, a strategic resource, a strategic
+	// luxury, connecting cities, the first military unit, one city, civil
+	// disorder, ships, air units, and the city screen's four.
+	enum Lesson : int32_t {
+		first_message = 0, good_city_site = 1, first_move = 6, irrigate = 7, mine = 8, road = 9,
+		strategic_resource = 10, strategic_luxury = 11, connect_cities = 12, first_military_unit = 13,
+		one_city = 14, civil_disorder = 15, ship = 16, air_unit = 17, first_city_management = 18,
+		production_button = 19, shields = 20, citizens = 21,
+	};
 	// Its popup (a Popup), which its lessons show.
 	static constexpr uint32_t popup_at = 0xd0;
 };
