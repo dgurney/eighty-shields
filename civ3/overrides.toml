@@ -38511,6 +38511,14 @@ globals = { map = "map-world", map_zoomed = "map-view", unit_icons = "gui-icons"
 returns = "none"
 level = "native"
 
+[main_gui_unit_strengths]
+address = 0x005543b0
+# Its one caller, the status panel's drawing (0x00554c7e), passes temp_str and the unit it shows.
+args = ["ecx=main-gui", "screen-object:temp_str", "query-unit"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
 [unit_draw_still]
 address = 0x005cca00
 # Its one caller, the main GUI's box of the selected unit (0x00554319), passes its surface and the box. Its

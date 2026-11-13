@@ -680,6 +680,8 @@ void main_gui_click_status_panel(rc::Cpu& c, MainGui self, int32_t x, int32_t y)
 // The selected unit's picture on its status panel, `unit` drawn still or
 // the selected unit's icon.
 void main_gui_draw_unit_picture(rc::Cpu& c, MainGui self, Unit unit);
+// A unit's strengths and moves as its status panel shows them, into `text`.
+void main_gui_unit_strengths(rc::Cpu& c, MainGui self, gaddr<char> text, Unit unit);
 
 // Where the tile (x, y) is drawn on the screen (0x004e3b10,
 // C3X's Main_Screen_Form_tile_to_screen_coords), into `sx` and `sy`: half a
@@ -1076,6 +1078,7 @@ CIV3_NATIVE(thiscall, civ3::ui::main_gui_create_command_buttons, main_gui_create
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_open_progress, main_gui_open_progress);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_click_status_panel, main_gui_click_status_panel);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_draw_unit_picture, main_gui_draw_unit_picture);
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_unit_strengths, main_gui_unit_strengths);
 CIV3_NATIVE(thiscall, civ3::ui::unit_id_list_insert_after, unit_id_list_insert_after);
 CIV3_NATIVE(thiscall, civ3::ui::unit_id_list_insert, unit_id_list_insert);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_needs_improvement, main_screen_needs_improvement);

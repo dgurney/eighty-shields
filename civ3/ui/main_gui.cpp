@@ -3,6 +3,10 @@
 // for the selected unit, what its buttons do, and a click on the unit's
 // status panel.
 
+#include <algorithm>
+#include <cstring>
+#include <string>
+
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/game.h"
 #include "civ3/game/id_list.h"
@@ -62,6 +66,10 @@ CIV3_HAND_WRITTEN(window_set_bottom_border);
 CIV3_HAND_WRITTEN(window_set_margin);
 CIV3_HAND_WRITTEN(flush_paint_messages);
 CIV3_HAND_WRITTEN(main_gui_draw_unit_picture);
+CIV3_HAND_WRITTEN(main_gui_unit_strengths);
+CIV3_HAND_WRITTEN(unit_attack_strength);
+CIV3_HAND_WRITTEN(unit_defence_strength);
+CIV3_HAND_WRITTEN(unit_max_move_points);
 CIV3_RECOMPILED(main_gui_draw_passengers);
 CIV3_HAND_WRITTEN(flc_player_sprite);
 CIV3_HAND_WRITTEN(sprite_draw);
@@ -481,6 +489,35 @@ void main_gui_draw_unit_picture(rc::Cpu& c, MainGui self, Unit unit) {
 	method_at(c, depth, civ3_sprite_draw, sprite.addr, {surface, u32(x), u32(y), 0});
 }
 
+// (0x005543b0) A unit's strengths as the status panel shows them, into
+// `text`: its attack, its type's bombard in brackets where it has one, a
+// dot and its defence; and but for an immobile unit a dot, its moves left
+// (0 to 9999 points, rounded up to whole moves) and its whole moves.
+void main_gui_unit_strengths(rc::Cpu& c, MainGui, gaddr<char> text, Unit unit) {
+	constexpr uint32_t depth = 0x60;
+	const int32_t attack = direct_at<units::attack_strength>(c, depth, unit);
+	const biq::UnitType type = Ptr<biq::UnitType>(c.mem, globals::scenario_unit_types)[u32(unit.type())];
+	const int32_t bombard = type.bombard_strength();
+	const int32_t defence = direct_at<units::defence_strength>(c, depth, unit);
+	std::string s = std::to_string(attack);
+	if (bombard > 0) s += "(" + std::to_string(bombard) + ")";
+	s += "." + std::to_string(defence);
+	if (!direct_at<units::has_ability>(c, depth, unit, biq::UnitType::immobile)) {
+		const int32_t used = unit.moves_used();
+		const int32_t left = std::clamp(direct_at<units::max_move_points>(c, depth, unit) - used, 0, 9999);
+		// A move's points (the rules' road movement rate), by which the
+		// original's idiv traps.
+		const int32_t rate = Field<int32_t>(c.mem, globals::scenario_road_movement_rate);
+		const auto whole = [&](int32_t points) {
+			if (rate == 0 || (points == INT32_MIN && rate == -1)) divide_error(c, "main_gui_unit_strengths");
+			return points / rate;
+		};
+		s += "." + std::to_string(whole(rate - 1 + left));
+		s += "/" + std::to_string(whole(direct_at<units::max_move_points>(c, depth, unit)));
+	}
+	std::memcpy(c.mem + text.addr, s.c_str(), s.size() + 1);
+}
+
 // The order of the jobs' sprites among its command buttons' differs from
 // the TFRM records'.
 uint32_t main_gui_job_icon(rc::Cpu&, MainGui self, int32_t job) {
@@ -612,6 +649,7 @@ CIV3_ADAPTER(main_gui_create_command_buttons, civ3::ui::main_gui_create_command_
 CIV3_ADAPTER(main_gui_place_boxes, civ3::ui::main_gui_place_boxes);
 CIV3_ADAPTER(main_gui_open_progress, civ3::ui::main_gui_open_progress);
 CIV3_ADAPTER(main_gui_draw_unit_picture, civ3::ui::main_gui_draw_unit_picture);
+CIV3_ADAPTER(main_gui_unit_strengths, civ3::ui::main_gui_unit_strengths);
 
 namespace {
 
