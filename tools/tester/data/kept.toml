@@ -2574,6 +2574,7 @@ player_deal_ends = { frame = [], registers = [] }
 player_deal_holds = { frame = [], registers = [] }
 player_declare_war = { frame = [], registers = [] }
 player_delete = { frame = [], registers = [] }
+player_destruct = { frame = [], registers = [] }
 player_dim_color = { frame = [], registers = [] }
 player_do_capture_city = { frame = [], registers = [] }
 player_do_production_phase = { frame = [], registers = [] }

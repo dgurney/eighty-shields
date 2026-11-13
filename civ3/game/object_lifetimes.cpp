@@ -21,7 +21,7 @@ CIV3_HAND_WRITTEN(dataio_write);
 CIV3_HAND_WRITTEN(dataio_record_size);
 CIV3_HAND_WRITTEN(date_construct);
 CIV3_HAND_WRITTEN(date_set_turn);
-CIV3_RECOMPILED(player_destruct);
+CIV3_HAND_WRITTEN(player_destruct);
 CIV3_HAND_WRITTEN(game_destruct);
 CIV3_HAND_WRITTEN(opengl_destruct);
 
@@ -548,8 +548,9 @@ CIV3_THISCALL(unit_item_delete, 1) { return call_method(c, civ3_unit_delete, c.e
 // The player's base class's destructor: its arrays freed, its table's
 // buckets, its lists' of three kinds by their destructor, the ring's fields
 // cleared, its espionages' and culture's DataIO destructors, then its own.
-CIV3_THISCALL(player_base_destruct, 0) {
-	const Player p(c, c.ecx);
+// The player's own destructor (0x005399b0) is the same code.
+namespace {
+uint32_t destruct_player_base(Cpu& c, Player p) {
 	p.io().vtable() = globals::player_base_vtable;
 	direct<civ3::players::free_arrays>(c, p);
 	direct<civ3::players::free_landmass_arrays>(c, p);
@@ -576,6 +577,9 @@ CIV3_THISCALL(player_base_destruct, 0) {
 	lists(p.lists()[0].addr);
 	return call_method(c, civ3_dataio_destruct, p.addr);
 }
+} // namespace
+CIV3_THISCALL(player_base_destruct, 0) { return destruct_player_base(c, Player(c, c.ecx)); }
+CIV3_THISCALL(player_destruct, 0) { return destruct_player_base(c, Player(c, c.ecx)); }
 
 CIV3_THISCALL(player_base_delete, 1) {
 	const uint32_t self = c.ecx;

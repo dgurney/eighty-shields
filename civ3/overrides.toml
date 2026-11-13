@@ -33347,7 +33347,8 @@ level = "readable"
 
 [player_destruct]
 address = 0x005399b0
-recompiled = true
+args = ["ecx=arrays-player"]
+level = "readable"
 
 [cursor_sprites_initialize]
 address = 0x00537df0
