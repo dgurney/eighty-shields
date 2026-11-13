@@ -169,10 +169,23 @@ airport_icon_destroy = { frame = [], registers = [] }
 airport_icon_initialize = { frame = [], registers = [] }
 animation_info_frame_count = { frame = [], registers = [] }
 animation_set_target = { frame = [], registers = [] }
+animator_add_message = { frame = [], registers = [] }
+animator_collect_units = { frame = [], registers = [] }
+animator_construct = { frame = [], registers = [] }
+animator_draw_animation = { frame = [], registers = [] }
+animator_draw_deaths = { frame = [], registers = [] }
+animator_draw_marker = { frame = [], registers = [] }
+animator_draw_units = { frame = [], registers = [] }
+animator_drop_unit = { frame = [], registers = [] }
+animator_end_message = { frame = [], registers = [] }
 animator_end_messages = { frame = [], registers = [] }
 animator_forget_unit = { frame = [], registers = [] }
 animator_init = { frame = [], registers = [] }
 animator_load_cursor = { frame = [], registers = [] }
+animator_message_over = { frame = [], registers = [] }
+animator_place = { frame = [], registers = [] }
+animator_queue_animations = { frame = [], registers = [] }
+animator_remove_animation = { frame = [], registers = [] }
 animator_reset = { frame = [], registers = [] }
 animator_update = { frame = [], registers = [] }
 append_newline = { frame = [], registers = [] }
@@ -1842,6 +1855,7 @@ main_menu_draw = { frame = [], registers = [] }
 main_menu_music = { frame = [], registers = [] }
 main_menu_new_game = { frame = [], registers = [] }
 main_menu_pick = { frame = [], registers = [] }
+main_screen_abandon_city = { frame = [], registers = [] }
 main_screen_ambient_sound = { frame = [], registers = [] }
 main_screen_assemble_units = { frame = [], registers = [] }
 main_screen_auto_40002000 = { frame = [], registers = [] }
@@ -1892,6 +1906,7 @@ main_screen_draw_tile = { frame = [], registers = [] }
 main_screen_end_mode = { frame = [], registers = [] }
 main_screen_extend_dirty = { frame = [], registers = [] }
 main_screen_fortify = { frame = [], registers = [] }
+main_screen_fortify_all = { frame = [], registers = [] }
 main_screen_found_city = { frame = [], registers = [] }
 main_screen_go_to_city = { frame = [], registers = [] }
 main_screen_go_to_city_popup = { frame = [], registers = [] }
@@ -1972,6 +1987,8 @@ main_screen_unit_on_screen = { frame = [], registers = [] }
 main_screen_unit_target = { frame = [], registers = [] }
 main_screen_upgrade_all_units = { frame = [], registers = [] }
 main_screen_victory_movie = { frame = [], registers = [] }
+main_screen_wake_all = { frame = [], registers = [] }
+main_screen_wake_transported = { frame = [], registers = [] }
 main_screen_watches_unit_at = { frame = [], registers = [] }
 main_screen_wheel = { frame = [], registers = [] }
 main_screen_wonder_started = { frame = [], registers = [] }
@@ -2029,6 +2046,7 @@ map_io_delete = { frame = [], registers = [] }
 map_job_construct = { frame = [], registers = [] }
 map_lake_within = { frame = [], registers = [] }
 map_largest_adjacent_sea = { frame = [], registers = [] }
+map_list_erase = { frame = [], registers = [] }
 map_make_climate = { frame = [], registers = [] }
 map_make_coasts = { frame = [], registers = [] }
 map_make_continents = { frame = [], registers = [] }
@@ -2039,6 +2057,12 @@ map_make_regions = { frame = [], registers = [] }
 map_make_rivers = { frame = [], registers = [] }
 map_make_tiles = { frame = [], registers = [] }
 map_mark_chokepoints = { frame = [], registers = [] }
+map_message_construct = { frame = [], registers = [] }
+map_message_draw = { frame = [], registers = [] }
+map_message_first_second = { frame = [], registers = [] }
+map_message_rect = { frame = [], registers = [] }
+map_message_show = { frame = [], registers = [] }
+map_message_time_restart = { frame = [], registers = [] }
 map_military_owner_at = { frame = [], registers = [] }
 map_minimap_place = { frame = [], registers = [] }
 map_music_custom = { frame = [], registers = [] }
@@ -3734,6 +3758,7 @@ tile_is_landmark = { frame = [], registers = [] }
 tile_is_landmass_city = { frame = [], registers = [] }
 tile_is_pine_forest = { frame = [], registers = [] }
 tile_is_snowcapped = { frame = [], registers = [] }
+tile_is_volcano = { frame = [], registers = [] }
 tile_is_water = { frame = [], registers = [] }
 tile_mining_bonus = { frame = [], registers = [] }
 tile_movement_cost = { frame = [], registers = [] }
@@ -4258,6 +4283,7 @@ victory_status_initialize = { frame = [], registers = [] }
 victory_status_picker_construct = { frame = [], registers = [] }
 voice_transmit_to = { frame = [], registers = [] }
 volcano_lava = { frame = [], registers = [] }
+volcano_offset = { frame = [], registers = [] }
 win_main = { frame = [], registers = [] }
 window_add_child = { frame = [], registers = [] }
 window_at_pointer = { frame = [], registers = [] }
