@@ -37,6 +37,7 @@ const POLICY_GUESTS: &[&str] = &["policy_create", "policy_playing", "policy_load
 const KINDS: &[&str] = &[
     "audio-preferences", "audio-preferences-surface", "audio-preferences-memory", "audio-policy-state", "audio-players", "audio-preference-enable", "audio-preference-all", "audio-effect-id",
     "audio-unit-index", "audio-event", "audio-player", "audio-era", "audio-introduction", "audio-command", "audio-key",
+    "audio-speed-picker",
 ];
 
 fn callbacks() -> Vec<(String, Guest)> {
@@ -453,6 +454,27 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             int(wrapped_or_choice(cx, edge, &values))
         }
         "audio-preferences" => int(preferences(cx, edge, playlist)?),
+        // The preferences' speed picker (0xec64), as the paint leaves it: its owner and place, its
+        // surface's picture or none, the speed set (0 to 2, the picker's three items) and what was
+        // picked, an item or none (-1).
+        "audio-speed-picker" => {
+            let prefs = preferences(cx, edge, playlist)?;
+            let picker = prefs + 0xEC64;
+            let speed = cx.rng.randrange_to(3);
+            cx.st.write(prefs + 0x15C88, &d(speed));
+            let (x, y) = (cx.rng.randrange_to(1024), cx.rng.randrange_to(768));
+            cx.st.write(picker + 0x34BC, &words(&[prefs, 3, 0, x, y, cx.rng.randrange(0x40, 0x120), 100]));
+            cx.st.write(picker + 0x1C, &d(cx.rng.randrange(-1, 3)));
+            let picture = if cx.rng.random() < 0.3 {
+                0
+            } else {
+                let at = place(cx, 4)?;
+                write_table(cx, at, &[(0xDC, "surface_height")])?;
+                at
+            };
+            cx.st.write(picker + 0x23D4, &d(picture));
+            int(picker)
+        }
         // Its surface part (0x274), where that part's slot 0xc is called.
         "audio-preferences-surface" => int(preferences(cx, edge, playlist)? + 0x274),
         _ => panic!("engine_audio_policy: no kind {base}"),
@@ -559,6 +581,7 @@ fn preferences(cx: &mut Cx, edge: Option<usize>, playlist: i64) -> R<i64> {
 fn kinds() -> Vec<KindDecl> {
     let mut names = engine_audio::GUEST_NAMES.to_vec();
     names.extend_from_slice(POLICY_GUESTS);
+    names.push("surface_height");
     KINDS.iter().map(|b| kind(b, if *b == "audio-effect-id" { 48 } else { 8 }, &names).wide()).collect()
 }
 

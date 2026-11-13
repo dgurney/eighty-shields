@@ -1153,6 +1153,7 @@ pub const UI_ORDER: &[&str] = &[
     "audio-introduction",
     "audio-command",
     "audio-key",
+    "audio-speed-picker",
     "snippet-source",
     "snippet-state",
     "snippet-slot",

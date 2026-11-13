@@ -700,6 +700,7 @@ pub const POLICY_UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x0060cd50, "scroll_bar_reset", 0, true),
     (0x00620c80, "picker_create", 6, true),
     (0x00621010, "picker_reset", 0, true),
+    (0x00621550, "picker_open", 0, true),
     (0x00495a70, "mp_poll", 0, false),
     (0x004750b0, "mp_send_preferences", 2, true),
     (0x005ff300, "surface_draw_text_centered_at", 4, true),

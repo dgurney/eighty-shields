@@ -11,6 +11,7 @@
 #include "civ3/game/install.h"
 #include "civ3/override.h"
 
+#include <bit>
 #include <cstring>
 #include <string>
 
@@ -44,6 +45,9 @@ CIV3_HAND_WRITTEN(preferences_music);
 CIV3_HAND_WRITTEN(preferences_effects);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(play_sound_effect);
+CIV3_RECOMPILED(picker_select);
+CIV3_RECOMPILED(picker_open);
+CIV3_RECOMPILED(name_list_clear);
 CIV3_HAND_WRITTEN(sprite_release);
 CIV3_HAND_WRITTEN(check_box_reset);
 CIV3_HAND_WRITTEN(scroll_bar_set_position);
@@ -668,6 +672,94 @@ CIV3_THISCALL(p_key_toggle, 0) {
 		civ3::call_virtual(c, prefs.addr, 0x110, {0, 0, 0});
 	}
 	return civ3::call_method(c, civ3_surface_destruct, temp);
+}
+
+// A slider's new place (slot 0xe4): the effects' (0) and the music's (1)
+// volumes, which their mixers take at the main fraction; the main volume's
+// (2), as a fraction of its slider's maximum, which both mixers take again;
+// the animations' speed (3).
+CIV3_THISCALL(preferences_scrolled, 2) {
+	const civ3::AudioPreferences prefs(c, c.ecx);
+	const uint32_t id = A(0);
+	const double position = static_cast<double>(static_cast<int32_t>(A(1)));
+	const auto volume = [&](double a, double b) {
+		return static_cast<uint32_t>(rc::fist_trunc<int64_t>(c, rc::fop(c, a, b, '*')));
+	};
+	const auto set_volume = [&](uint32_t kind, uint32_t value) {
+		return civ3::call_method(c, civ3_sound_mixer_set_volume, g::sound_wave_manager, {kind, value});
+	};
+	switch (id) {
+	case 0:
+		prefs.sound_volume() = position;
+		return set_volume(1, volume(position, prefs.main_fraction()));
+	case 1:
+		prefs.music_volume() = position;
+		return set_volume(0, volume(position, prefs.main_fraction()));
+	case 2: {
+		const double maximum = static_cast<double>(prefs.main_slider().maximum().get());
+		prefs.main_fraction() = rc::fop(c, position, maximum, '/');
+		set_volume(1, volume(prefs.main_fraction(), prefs.sound_volume()));
+		set_volume(0, volume(prefs.music_volume(), prefs.main_fraction()));
+		prefs.main_volume() = position;
+		// The original leaves the copy's low word in eax.
+		return static_cast<uint32_t>(std::bit_cast<uint64_t>(position));
+	}
+	case 3: prefs.animation_speed() = static_cast<int32_t>(A(1)); return id;
+	default: return id;
+	}
+}
+
+// The speed picker's open (its slot 0): the list emptied, the speed set
+// first and the other two after it, the picker made as high as its
+// surface's picture and 0x39, or that and 0x156 where less, in the dialog
+// font, then opened on the speed set with sound 0x27.
+CIV3_THISCALL(preferences_speed_open, 0) {
+	const civ3::AudioPicker picker(c, c.ecx);
+	const uint32_t window = picker.base().window().addr;
+	civ3::call_method(c, civ3_name_list_clear, window + 0xc0);
+	wr(c, window + 0xf0, 0);
+	wr(c, picker.addr + 0x2de4, 0);
+	wr(c, picker.addr + 0x2dec, 0);
+	const auto speed = [&] { return static_cast<uint32_t>(civ3::AudioPreferences(c, picker.owner()).animation_speed().get()); };
+	const auto add = [&](uint32_t k) {
+		const uint32_t label =
+		    civ3::call_method(c, civ3_text_buffer_check_ptr, g::text_buffer, {rd(c, rd(c, g::text_labels) + 0xc4 + 4 * k)});
+		civ3::call_method(c, civ3_picker_add, picker.addr, {label, k});
+	};
+	add(speed());
+	for (uint32_t k = 0; k < 3; ++k)
+		if (k != speed()) add(k);
+	const uint32_t surface = picker.surface().addr;
+	const auto picture_height = [&]() -> int32_t {
+		const uint32_t jgl = rd(c, surface + 4);
+		return jgl ? static_cast<int32_t>(civ3::call_virtual(c, jgl, 0xdc)) : 0;
+	};
+	const int32_t low = picture_height() + 0x39;
+	const int32_t high = picture_height() + 0x156;
+	const int32_t height = picture_height() + (low < high ? 0x39 : 0x156);
+	civ3::call_method(c, civ3_picker_create, picker.addr,
+	                  {static_cast<uint32_t>(picker.x().get()), static_cast<uint32_t>(picker.y().get()),
+	                   static_cast<uint32_t>(picker.width().get()), static_cast<uint32_t>(height), picker.owner(), 0});
+	civ3::call_method(c, civ3_window_set_font, window, {civ3::call(c, civ3_font_get, {0xe, 0, 0}), 0, 0});
+	civ3::call_method(c, civ3_surface_set_font, surface, {civ3::call(c, civ3_font_get, {0xe, 0, 0}), 0, 0, 0});
+	civ3::call_method(c, civ3_picker_open, picker.addr);
+	civ3::call_method(c, civ3_picker_reset, picker.addr);
+	civ3::call_method(c, civ3_picker_select, picker.addr, {speed()});
+	return civ3::call(c, civ3_play_sound_effect, {0x27});
+}
+
+// A speed picked (the picker's slot 2): the preferences' speed set and their
+// window refreshed where it is another, then sound 0x1b and the picker reset.
+CIV3_THISCALL(preferences_speed_picked, 0) {
+	const civ3::AudioPicker picker(c, c.ecx);
+	const civ3::AudioPreferences prefs(c, picker.owner());
+	const int32_t chosen = static_cast<int32_t>(rd(c, picker.addr + 0x1c));
+	if (chosen != prefs.animation_speed() && chosen != -1) {
+		prefs.animation_speed() = chosen;
+		civ3::call_virtual(c, picker.owner(), 0x124);
+	}
+	civ3::call(c, civ3_play_sound_effect, {0x1b});
+	return civ3::call_method(c, civ3_picker_reset, picker.addr);
 }
 
 CIV3_THISCALL(preferences_command, 1) {

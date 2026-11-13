@@ -14,6 +14,11 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the base's inlined clear of a list with a first node: the list's own clear before it (0x004232a9 to 0x0042331f) leaves the first node none whether it found one or not, and what it calls between (the list's slot 4, which frees an item's name, and the items' and nodes' deleting destructors) adds no node",
     },
     Unreachable {
+        name: "preferences_scrolled",
+        blocks: &[0x0058913D, 0x00589147],
+        reason: "a slider other than the main, music and effects ones: the slot's callers are scroll bars telling their parent their own id (scroll_bar_drop, scroll_bar_key, scroll_bar_arrow_click, 0x0060d939, 0x0060dade, 0x0060dff7, and the drag in civ3/ui/scroll_bar_input.cpp), directly or through the dragging slot's window_scroll_notice (0x00589050); the preferences' only scroll bars are the three that preferences_paint makes with ids 2, 1 and 0 (preference_slider, civ3/game/audio_policy.cpp), so the speed's case (0x0058913d) and the others (0x00589147) never run",
+    },
+    Unreachable {
         name: "flavor_vector_insert",
         blocks: &[
             0x0052D97F, 0x0052DA14, 0x0052DA1C, 0x0052DA20, 0x0052DAF9, 0x0052DB01, 0x0052DB05, 0x0052DB1B, 0x0052DB5F,
