@@ -2193,6 +2193,8 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         }
         "main-screen-menu" => int(main_screen_menu(cx, edge)?),
         "main-gui" => int(main_gui(cx, edge)?),
+        // Its surface part (its 0x274), whose vtable's slot 0xc deletes it.
+        "main-gui-surface" => int(main_gui(cx, edge)? + 0x274),
         "debug-unit-types" => {
             // The scenario's unit types (PRTO), three, as their reader leaves real scenarios'
             // (rules::unit_type).
@@ -2593,6 +2595,7 @@ fn kinds() -> Vec<KindDecl> {
         KindDecl::new("goto-redrawn-y", 1),
         kind("main-screen-menu", 2, &["thiscall0", "thiscall1", "popup_text", "thiscall3"]).wide(),
         kind("main-gui", 3, &main_gui_guests).wide(),
+        kind("main-gui-surface", 3, &main_gui_guests).wide(),
         KindDecl::new("gui-button", 4),
         KindDecl::new("gui-x", 5),
         KindDecl::new("gui-y", 5),

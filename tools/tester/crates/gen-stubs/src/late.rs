@@ -185,6 +185,8 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     // The tutorial popup's text and the game popup's close, which its paint and its close end in.
     (0x00613bb0, "popup_draw_text", 0, true),
     (0x0049f520, "game_popup_hide_head", 0, true),
+    // The interface's destructor, which its deletions call.
+    (0x004edf50, "main_gui_destruct", 0, true),
     (0x004dd800, "main_screen_draw_city_site", 0, true),
     // And its oval under a unit and the selected unit's marker.
     (0x005f84b0, "sprite_draw_keyed_scaled", 8, true),

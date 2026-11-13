@@ -15,6 +15,8 @@
 #include "civ3/ui/main_screen.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
+CIV3_HAND_WRITTEN(operator_delete);
+CIV3_HAND_WRITTEN(main_gui_destruct);
 CIV3_RECOMPILED(tooltip_hide);
 CIV3_HAND_WRITTEN(timer_reset);
 CIV3_RECOMPILED(main_screen_confirm_disband);
@@ -563,3 +565,21 @@ CIV3_ADAPTER(main_gui_job_icon, civ3::ui::main_gui_job_icon);
 CIV3_ADAPTER(main_gui_create_command_buttons, civ3::ui::main_gui_create_command_buttons);
 CIV3_ADAPTER(main_gui_place_boxes, civ3::ui::main_gui_place_boxes);
 CIV3_ADAPTER(main_gui_open_progress, civ3::ui::main_gui_open_progress);
+
+// Its vtable's (0x0066b570) slot 0x7c, the middle button let go at (x, y):
+// unknown_587 cleared.
+CIV3_THISCALL(main_gui_middle_up, 2) {
+	civ3::MainGui(c, c.ecx).unknown_587() = 0;
+	return c.eax;
+}
+// Its deleting destructor (its vtable's slot 0), and its surface part's
+// (0x0066b558's slot 0xc), of the interface the part (at its 0x274) is of.
+CIV3_THISCALL(main_gui_delete, 1) {
+	const uint32_t self = c.ecx;
+	civ3::call_method(c, civ3_main_gui_destruct, self);
+	if (A(0) & 1) civ3::call(c, civ3_operator_delete, {self});
+	return self;
+}
+CIV3_THISCALL(main_gui_delete_from_surface, 1) {
+	return civ3::call_method(c, civ3_main_gui_delete, c.ecx - civ3::Form::surface_at, {A(0)});
+}

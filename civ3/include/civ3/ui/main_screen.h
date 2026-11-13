@@ -327,7 +327,7 @@ struct MainGuiLayout {
 	uint8_t unknown_584;               // 0x00584, the status panel's end of the turn is shown [guess]
 	uint8_t open;                      // 0x00585, set once it opened (C3X's is_enabled)
 	uint8_t pad1a[0x587 - 0x586];
-	uint8_t unknown_587;               // 0x00587, which the screen's middle button clears, and the message log's code sets [what: not known]
+	uint8_t unknown_587;               // 0x00587, which the middle button's release clears (the screen's and its own, main_gui_middle_up), and the message log's code sets [what: not known]
 	uint8_t pad1b[0x58c - 0x588];
 	// How its command buttons are laid out, which Backspace toggles
 	// (units_control_toggle): 0 in rows of 14 on its third box, 1 in three

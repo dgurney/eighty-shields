@@ -72,6 +72,7 @@ pub const UI_ORDER: &[&str] = &[
     "goto-redrawn-y",
     "main-screen-menu",
     "main-gui",
+    "main-gui-surface",
     "gui-button",
     "gui-x",
     "gui-y",

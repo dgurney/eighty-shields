@@ -1951,9 +1951,12 @@ luxury_list_static_initialize = { frame = [], registers = [] }
 main_gui_button_press = { frame = [], registers = [] }
 main_gui_click_status_panel = { frame = [], registers = [] }
 main_gui_create_command_buttons = { frame = [], registers = [] }
+main_gui_delete = { frame = [], registers = [] }
+main_gui_delete_from_surface = { frame = [], registers = [] }
 main_gui_destruct = { frame = [], registers = [] }
 main_gui_job_icon = { frame = [], registers = [] }
 main_gui_load_art = { frame = [], registers = [] }
+main_gui_middle_up = { frame = [], registers = [] }
 main_gui_open_progress = { frame = [], registers = [] }
 main_gui_place_boxes = { frame = [], registers = [] }
 main_gui_reset_group_buttons = { frame = [], registers = [] }

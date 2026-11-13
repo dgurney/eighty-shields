@@ -38425,3 +38425,24 @@ args = ["ecx=tutorial-popup-part", "one-of:0,1"]
 globals = { name_list_vbtable = "image" }
 returns = "eax"
 level = "native"
+
+[main_gui_middle_up]
+address = 0x004ee3f0
+args = ["ecx=main-gui", "span:0,1023", "span:0,767"]
+globals = { map = "map-world" }
+returns = "none"
+level = "readable"
+
+[main_gui_delete]
+address = 0x004ee400
+args = ["ecx=main-gui", "one-of:0,1"]
+globals = { map = "map-world" }
+returns = "eax"
+level = "readable"
+
+[main_gui_delete_from_surface]
+address = 0x004ee3e0
+args = ["ecx=main-gui-surface", "one-of:0,1"]
+globals = { map = "map-world" }
+returns = "eax"
+level = "readable"
