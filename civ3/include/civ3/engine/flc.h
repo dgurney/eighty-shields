@@ -123,9 +123,9 @@ struct SpriteLayout {
 	uint32_t jgl_sprite;               // 0x04, JglSprite's slots below
 	gaddr<int8_t> path;                // 0x08, a deferred PCX file, or null
 	gaddr<struct Palette> palette;     // 0x0c, owned, or null
-	int32_t trimmed_width;             // 0x10, of the pixels drawn: the transparent edges trimmed
+	int32_t trimmed_width;             // 0x10, without the transparent edges a capture trims (sprite_capture8)
 	int32_t trimmed_height;            // 0x14
-	int32_t width;                     // 0x18, as cut
+	int32_t width;                     // 0x18, the rectangle captured
 	int32_t height;                    // 0x1c
 	int32_t origin_x;                  // 0x20, added to a draw's destination
 	int32_t origin_y;                  // 0x24

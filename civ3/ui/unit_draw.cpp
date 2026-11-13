@@ -113,8 +113,8 @@ uint32_t unit_frame_rect(rc::Cpu& c, Unit self, int32_t dx, int32_t dy, int32_t 
 		const int32_t left = sprite.origin_x() - sprite.width() / 2 + x, top = sprite.origin_y() - sprite.height() / 2 + y;
 		rc::wr32(c.mem, r, u32(left));
 		rc::wr32(c.mem, r + 4, u32(top));
-		rc::wr32(c.mem, r + 8, u32(left + sprite.unknown_10()));
-		rc::wr32(c.mem, r + 0xc, u32(top + sprite.uncut_height()));
+		rc::wr32(c.mem, r + 8, u32(left + sprite.trimmed_width()));
+		rc::wr32(c.mem, r + 0xc, u32(top + sprite.trimmed_height()));
 	}
 	// A tile's width or height, asked of the map anew each time.
 	const auto tile_size = [&](bool width) {
@@ -358,7 +358,7 @@ void unit_draw_army(rc::Cpu& c, Unit self, uint32_t surface, int32_t dx, int32_t
 
 // The unit drawn still in `box` on `surface` (0x005cca00): its idle art
 // attached and decoded facing direction 2 as mirrored (unit_art_mirror's),
-// centred in the box by its size before cutting and its origin, in the
+// centred in the box by its trimmed size and its origin, in the
 // screen player's colours as its idle animation has them (its kind made
 // idle for the asking), and an army's with its owner's colours in the
 // palette's 0x40 to 0x7f.
@@ -386,8 +386,8 @@ void unit_draw_still(rc::Cpu& c, Unit self, uint32_t surface, gaddr<int32_t> box
 		virtual_at(c, depth, mine.jgl_palette(), 0x14, {colours, 0x40, 0x40});
 	}
 	const auto edge = [&](uint32_t i) { return static_cast<int32_t>(rc::rd32(c.mem, box.addr + 4 * i)); };
-	const int32_t y = (edge(3) - edge(1)) / 2 - sprite.origin_y() - sprite.uncut_height() / 2 + edge(1);
-	const int32_t x = (edge(2) - edge(0)) / 2 - sprite.origin_x() - sprite.unknown_10() / 2 + edge(0);
+	const int32_t y = (edge(3) - edge(1)) / 2 - sprite.origin_y() - sprite.trimmed_height() / 2 + edge(1);
+	const int32_t x = (edge(2) - edge(0)) / 2 - sprite.origin_x() - sprite.trimmed_width() / 2 + edge(0);
 	method_at(c, depth, civ3_sprite_draw_blended, sprite.addr,
 	          {surface, surface, u32(x), u32(y), rc::rd32(c.mem, globals::explosion_shade_tables), palette});
 }

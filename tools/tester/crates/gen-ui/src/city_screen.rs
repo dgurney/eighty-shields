@@ -680,8 +680,8 @@ fn form_at(cx: &mut Cx, edge: Option<usize>, place_at: Option<i64>) -> R<i64> {
     for at in ICON_WIDTHS {
         data.put(at, &d(cx.rng.choice(&[0, 4, 12, 30])));
     }
-    // Its 25 icons as the art's load cuts them (sprite_from_surface's dimensions: the size before cutting
-    // as cut, no origin), of the sizes chosen above where they were.
+    // Its 25 icons as the art's load cuts them (sprite_from_surface's dimensions: the trimmed size the
+    // rectangle's, no origin), of the sizes chosen above where they were.
     for k in 0..25 {
         let at = ICONS + 0x2C * k;
         // The food's two (6 and 7) and the commerce's and the pollution's widths (2 and 11) were chosen.

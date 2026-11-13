@@ -14,7 +14,7 @@
 //! - menu-index: an index of the menu's slots in use (0 for a menu of none), as hide's and
 //!   show's callers pass them: context_menu_split (0x004d7af0) and its scroll (0x004d7bf0) take
 //!   the items of a menu of more than 22 from the first, below the count, never -1;
-//! - menu-icon: an icon's sprite (its size before cutting at +0x10 and +0x14), never none:
+//! - menu-icon: an icon's sprite (its trimmed size at +0x10 and +0x14), never none:
 //!   set_state's callers pass an icon (add_item only when it has one, the main screen's menu
 //!   bar and context_menu_split's arrows a sprite of theirs);
 //! - menu-color: a colour of add_item_and_set_color's callers;
@@ -91,7 +91,7 @@ pub fn sprite(w: i64, h: i64, origin: i64) -> Vec<u8> {
     words(&[0, 0, 0, 0, w, h, w, h, origin, origin, 0])
 }
 
-/// A sprite as an icon of an item: its size before cutting (+0x10, +0x14) and as cut (+0x18,
+/// A sprite as an icon of an item: its trimmed size (+0x10, +0x14) and its rectangle's (+0x18,
 /// +0x1c), the pictures of the advisors' and the map's menus being small.
 fn icon(cx: &mut Cx) -> R<i64> {
     let (w, h) = (cx.rng.randrange(8, 49), cx.rng.randrange(8, 49));
