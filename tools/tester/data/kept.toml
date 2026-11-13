@@ -4303,8 +4303,8 @@ unused_form_construct = { frame = [], registers = [] }
 unused_form_delete = { frame = [], registers = [] }
 unused_form_delete_from_surface = { frame = [], registers = [] }
 unused_form_destroy = { frame = [], registers = [] }
-unused_form_draw = { frame = [], registers = [] }
 unused_form_destruct = { frame = [], registers = [] }
+unused_form_draw = { frame = [], registers = [] }
 unused_form_initialize = { frame = [], registers = [] }
 unused_game_popup_a_destroy = { frame = [], registers = [] }
 unused_game_popup_a_initialize = { frame = [], registers = [] }
@@ -4498,8 +4498,8 @@ wonder_movie_construct = { frame = [], registers = [] }
 wonder_movie_delete = { frame = [], registers = [] }
 wonder_movie_delete_from_surface = { frame = [], registers = [] }
 wonder_movie_destroy = { frame = [], registers = [] }
-wonder_movie_idle = { frame = [], registers = [] }
 wonder_movie_destruct = { frame = [], registers = [] }
+wonder_movie_idle = { frame = [], registers = [] }
 wonder_movie_initialize = { frame = [], registers = [] }
 wonder_movie_key = { frame = [], registers = [] }
 wonder_movie_mouse_move = { frame = [], registers = [] }
