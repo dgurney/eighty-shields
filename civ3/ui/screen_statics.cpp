@@ -442,7 +442,7 @@ CIV3_CDECL(right_click_menu_destroy) {
 // The notice popup (notice_popup): a game popup with a timer that closes it
 // and a byte of flags.
 namespace {
-constexpr uint32_t notice_timer_at = 0x26b4, notice_flags_at = 0x26e4;
+constexpr uint32_t notice_timer_at = civ3::NoticePopup::timer_at, notice_flags_at = civ3::NoticePopup::flags_at;
 }
 CIV3_THISCALL(notice_popup_construct, 0) {
 	const civ3::GamePopup popup(c, c.ecx);

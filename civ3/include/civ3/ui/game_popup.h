@@ -22,6 +22,16 @@ CIV3_HAND_WRITTEN(button_destruct);
 CIV3_RECOMPILED(button_destruct_members);
 CIV3_RECOMPILED(button_base_destruct);
 
+namespace civ3 {
+
+// The notice popup (notice_popup), a game popup with a timer that closes it
+// and a byte of flags after it.
+struct NoticePopup {
+	static constexpr uint32_t timer_at = 0x26b4, flags_at = 0x26e4;
+};
+
+} // namespace civ3
+
 namespace civ3::ui {
 
 // The constructor: the popup's, the head's, then the game popup's vtables

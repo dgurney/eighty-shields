@@ -29,6 +29,7 @@ differs from the original and isn't listed here is a bug.
 | [A sentry's animation after a battle](#a-sentrys-animation-after-a-battle) | A shown battle against a sentry that the attacker loses or breaks off | Idle | The defender's next animation and its facing |
 | [The file window's frame without a JGL surface](#the-file-windows-frame-without-a-jgl-surface) | The Save or Load dialog's file window, where its window's making made no JGL surface | No frame | The frame's drawing |
 | [The spaceship screen's parts past the scenario's](#the-spaceship-screens-parts-past-the-scenarios) | The spaceship screen opened in a scenario of one to nine kinds of part | Not built | The screen's parts built, their progress, and its closing sound |
+| [A map_center directive without a number](#a-map_center-directive-without-a-number) | A popup's script line `map_center` with no number after it | Nothing centred | Whether the map is centred, and on which city |
 
 ## Adding a case
 
@@ -458,3 +459,19 @@ reasons cite these sections by title, so a renamed section means updating them t
 - **Known:** `spaceship_screen_fill`: a scenario of one to nine kinds of part; the parts
   built and the progress of the parts past the first only.
 
+## A map_center directive without a number
+
+- **Where:** `game_popup_center_on_city`, 0x0049fe20, which `game_popup_read_directive`
+  calls (0x0049fba1) for a line of a popup's script that starts with `map_center `.
+- **When:** the rest of the line has no number: its `sscanf` with `%d` (0x0049fe3c) assigns
+  nothing, and the function never looks at its result. The scripts are text files that a
+  scenario may bring (its `Text\script.txt`), which nothing checks; those of the install all
+  give a number (`map_center 0` to `3`).
+- **Original:** takes what its frame holds at the number's local (`[esp+0x10]`) as the index
+  of an entered text (0x00cb8b38, 0x1000 bytes each), copies that text into its frame
+  (0x0049fe5b to 0x0049fe7f) and centres the map on each city of that name whose tile the
+  screen player has explored (`main_screen_center_on`, 0x0049ff62).
+- **Rewrite:** centres nothing.
+- **Differs:** whether the map is centred, and on which city.
+- **Known:** none: the tester's states give the line a number (`map-center-number`), as the
+  original's outcome there depends on what its stack holds; no session plays such a script.

@@ -525,6 +525,12 @@ fn timer_user(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
 
 fn timer(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
     let a = place(cx, 0x30)?;
+    timer_at(cx, a, base, edge)?;
+    Ok(a)
+}
+
+/// An `engine-timer` (or variant `base`) made at `a`, a member of another object.
+pub fn timer_at(cx: &mut Cx, a: i64, base: &str, edge: Option<usize>) -> R<()> {
     // 0x006238b0 configures a text caret before 0x00625890 starts it; the other starts are
     // called by the configuring wrappers. Reset and newly constructed timers occur in stop and
     // destruction, but not start.
@@ -587,7 +593,7 @@ fn timer(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
     if matches!(base, "engine-timer-caret" | "engine-timer-plain" | "engine-timer-method") {
         keys(cx).configuring_timer = a;
     }
-    Ok(a)
+    Ok(())
 }
 
 pub fn value_int(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {

@@ -2885,6 +2885,10 @@ name_item_vtable = { address = 0x006653d4, size = 4 }
 scenario_extensions = { address = 0x0072e57c, size = 12 }
 str_latest_scenario = { address = 0x0072e56c, size = 16 }
 str_none = { address = 0x0073da38, size = 1 }
+# The directives a line of a popup's script may start with
+# (game_popup_read_directive, script_line_condition): eight strings'
+# addresses, "advisor " to "timer ".
+directive_texts = { address = 0x00685eb4, size = 0x20 }
 # The vectors' range error's (vector_out_of_range): its message, and the
 # out_of_range's vtable and the throw's description of its type.
 str_invalid_vector_subscript = { address = 0x006841e8, size = 28 }
@@ -25725,9 +25729,13 @@ globals = { map = "map-world", script_file = "image:strings", screen_player = "t
 returns = "al"
 level = "native"
 
+# The directive that a script's line starts with (civ3/ui/game_popup_slots.cpp),
+# through the line's pointer.
 [script_line_condition]
 address = 0x0049fc70
-recompiled = true
+args = ["directive-line-ref"]
+globals = { directive_texts = "image:strings" }
+level = "readable"
 
 [advisors_evaluate]
 address = 0x0049dca0
@@ -34820,8 +34828,155 @@ globals = { notice_popup = "image" }
 returns = "none"
 level = "readable"
 
+# The notice popup's destructor, deleting destructors and slots
+# (civ3/ui/game_popup_slots.cpp): the game popup's with its timer at
+# 0x26b4 (notice-popup-destructed), whose destructor is engine-timer's.
 [notice_popup_destruct]
 address = 0x0049e920
+args = ["ecx=notice-popup-destructed"]
+globals = { name_list_vbtable = "image", jgl = "drawing-jgl", timer_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[notice_popup_delete]
+address = 0x0049fd70
+args = ["ecx=notice-popup-destructed", "one-of:0,1"]
+globals = { name_list_vbtable = "image", jgl = "drawing-jgl", timer_vtable = "image" }
+level = "readable"
+
+[notice_popup_surface_delete]
+address = 0x004a0080
+args = ["ecx=notice-popup-destructed-surface", "one-of:0,1"]
+globals = { name_list_vbtable = "image", jgl = "drawing-jgl", timer_vtable = "image" }
+level = "readable"
+
+[notice_popup_closed]
+address = 0x0049fd90
+args = ["ecx=notice-popup"]
+returns = "none"
+level = "readable"
+
+[notice_popup_close_head]
+address = 0x0049fdf0
+args = ["ecx=notice-popup"]
+returns = "none"
+level = "readable"
+
+[the_notice_popup]
+address = 0x0049fc60
+args = []
+level = "readable"
+
+# The game popup's vtable slots (civ3/ui/game_popup_slots.cpp), on a game
+# popup with its buttons' and links' region maps (game-popup-slots), whose
+# head's and own slots are callbacks.
+[game_popup_read_script]
+address = 0x0049f090
+args = ["ecx=game-popup-slots", "control-script-file", "control-script-key", "control-script-choice", "control-script-text", "control-script-flags", "control-script-frame"]
+level = "readable"
+
+[game_popup_open_civilopedia]
+address = 0x0049f0e0
+args = ["ecx=game-popup-slots", "int32", "pedia-key"]
+level = "readable"
+
+[game_popup_show_civilopedia_entry]
+address = 0x0049f150
+args = ["ecx=game-popup-slots", "int32", "only-of:0,1,2,3,5,7,19,450"]
+level = "readable"
+
+[game_popup_answer]
+address = 0x0049f1c0
+args = ["ecx=game-popup-slots", "one-of:-2,-1,0,1,5"]
+returns = "none"
+level = "readable"
+
+[game_popup_close_with_head]
+address = 0x0049f240
+args = ["ecx=game-popup-slots", "int32", "int32"]
+returns = "none"
+level = "readable"
+
+[game_popup_mouse_move]
+address = 0x0049f2a0
+args = ["ecx=game-popup-slots", "engine-region-x", "engine-region-y"]
+globals = { region_map_vtable = "image", region_entry_vtable = "image", str_mouseoverleft = "image" }
+returns = "none"
+level = "readable"
+
+[game_popup_draw_choice_text]
+address = 0x0049f360
+args = ["int32", "popup-line", "drawing-surface"]
+level = "readable"
+
+[game_popup_reset_style]
+address = 0x0049f3b0
+args = ["ecx=game-popup-slots"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4", radio_button_sprites = "image" }
+level = "readable"
+
+[game_popup_poll]
+address = 0x0049f460
+args = ["ecx=game-popup-slots"]
+globals = { "mp_object+0x38" = "one-of:0,1" }
+level = "readable"
+
+[game_popup_close_head]
+address = 0x0049f500
+args = ["ecx=game-popup-slots"]
+returns = "none"
+level = "readable"
+
+[game_popup_hide_head]
+address = 0x0049f520
+args = ["ecx=game-popup-slots"]
+returns = "none"
+level = "readable"
+
+[game_popup_text_limit]
+address = 0x0049f570
+args = ["ecx=game-popup-slots", "pointer:4", "int32", "int32"]
+returns = "none"
+level = "readable"
+
+[game_popup_show_head]
+address = 0x0049f8c0
+args = ["ecx=game-popup-slots"]
+returns = "none"
+level = "readable"
+
+[game_popup_read_directive]
+address = 0x0049f8e0
+args = ["ecx=game-popup-slots", "directive-line"]
+globals = { directive_texts = "image:strings", language = "one-of:0,4", screen_player = "only-of:0,1,7", advisor_sprites = "image" }
+returns = "al"
+level = "readable"
+
+# The map centred on a city named in the entered texts, on the world's
+# cities with their names (map-center-number).
+[game_popup_center_on_city]
+address = 0x0049fe20
+args = ["ecx=game-popup-slots", "map-center-number"]
+globals = { map = "map-world", screen_player = "only-of:0,1,7" }
+returns = "none"
+level = "readable"
+
+[game_popup_place_beside_head]
+address = 0x0049fbe0
+args = ["ecx=game-popup-slots"]
+returns = "none"
+level = "readable"
+
+[mp_session_poll]
+address = 0x0048b7e0
+recompiled = true
+
+[gamespy_poll]
+address = 0x00498a10
+recompiled = true
+
+[mp_lobby_poll]
+address = 0x0047f4a0
 recompiled = true
 
 [history_book_initialize]

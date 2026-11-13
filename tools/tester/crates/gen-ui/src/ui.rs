@@ -72,6 +72,22 @@ const SHOW_SLOTS: Slots = &[
 
 // A line of a popup's text as the game's scripts give them: plain, or after the marks of a new
 // paragraph (^), of an indented one (^^) or of a centred one (^^^), or the mark alone.
+const DIRECTIVE_LINES: [&[u8]; 14] = [
+    b"advisor domestic happy",
+    b"advisor  Science Sad",
+    b"civ 3",
+    b"power 1",
+    b"mood angry",
+    b"random 4",
+    b"popup_center",
+    b"map_center 2",
+    b"map_center  x",
+    b"timer 30",
+    b"advisor",
+    b"Some text",
+    b"  advisor x",
+    b"",
+];
 const POPUP_LINES: [&[u8]; 7] = [b"Some text", b"^A new paragraph", b"^^Indented", b"^^^Centred", b"^", b"^^", b""];
 
 // The names its two calls look for, a found file's cFileName, never none (0x0062934a, 0x0062957a).
@@ -466,8 +482,25 @@ fn show(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
 /// which the destructors give back to object_arena: none, as the constructor takes object_arena,
 /// which no popup's construction holds; and the stubs' anchor of the popup made.
 fn popup_destructed(cx: &mut Cx) -> R<i64> {
-    let a = place(cx, 0x26B4)?;
-    let bytes = cx.rng.randbytes(0x26B4);
+    popup_destructed_sized(cx, 0x26B4)
+}
+
+/// The notice popup (screen_statics.cpp's notice_popup): a game popup with its timer at 0x26b4
+/// and a byte of flags at 0x26e4, of 0x26e8 bytes.
+const NOTICE_SIZE: i64 = 0x26E8;
+const NOTICE_TIMER: i64 = 0x26B4;
+const NOTICE_FLAGS: i64 = 0x26E4;
+
+fn notice_timer(cx: &mut Cx, a: i64) -> R<()> {
+    civ3_gen_engine::engine_windows::timer_at(cx, a + NOTICE_TIMER, "engine-timer", None)?;
+    let flags = cx.rng.getrandbits(8);
+    cx.st.write(a + NOTICE_FLAGS, &[flags as u8]);
+    Ok(())
+}
+
+fn popup_destructed_sized(cx: &mut Cx, size: i64) -> R<i64> {
+    let a = place(cx, size)?;
+    let bytes = cx.rng.randbytes(size as usize);
     cx.st.write(a, &bytes);
     for list in [0x13E8, 0x1418] {
         cx.st.write(a + list + 4, &d(cx.places["name_list_vbtable"]));
@@ -480,8 +513,74 @@ fn popup_destructed(cx: &mut Cx) -> R<i64> {
 }
 
 pub fn game_popup(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
-    let a = place(cx, 0x26B4)?;
-    let mut obj = Sparse::new(0x26B4);
+    game_popup_sized(cx, edge, 0x26B4)
+}
+
+/// A game popup whose slots (civ3/ui/game_popup_slots.cpp) look at its buttons' and links'
+/// region maps (0x328, 0x4c8), as its layout leaves them, of `size` bytes.
+fn game_popup_with_regions(cx: &mut Cx, edge: Option<usize>, size: i64) -> R<i64> {
+    let a = game_popup_sized(cx, edge, size)?;
+    for at in [0x328, 0x4C8] {
+        let map = civ3_gen_engine::engine_regions::regions(cx, None, civ3_gen_engine::engine_regions::Regions::Plain)?;
+        let bytes = snapshot(cx).read(cx.st, map, 0x60).expect("the region map was just made");
+        cx.st.write(a + at, &bytes);
+    }
+    // Its own and its head's slots that the slots call: the close (8), the head's open (4) and
+    // the popup's 0x184.
+    let own = table(cx, &[(0x8, "thiscall0"), (0x184, "thiscall0")])?;
+    cx.st.write(a, &d(own));
+    let head = table(cx, &[(0x4, "thiscall1"), (0x8, "thiscall0"), (0x128, "thiscall0")])?;
+    cx.st.write(a + 0x2138, &d(head));
+    // The surfaces' jgl objects whose sizes the slots ask (0xd8 width, 0xdc height), or none
+    // where a surface was never made: the popup's (0x278) and the head's (0x23b0).
+    for at in [0x278, 0x23B0] {
+        let jgl = if cx.rng.randrange_to(4) == 0 {
+            0
+        } else {
+            let o = place(cx, 8)?;
+            let t = table(cx, &[(0xD8, "surface_width"), (0xDC, "surface_height")])?;
+            cx.st.write(o, &d(t));
+            o
+        };
+        cx.st.write(a + at, &d(jgl));
+    }
+    // The text's rows (0x2090), whose line height is at 0x18, or none.
+    let rows = if cx.rng.randrange_to(3) == 0 {
+        0
+    } else {
+        let r = place(cx, 0x1C)?;
+        cx.st.write(r + 0x18, &d(*cx.rng.choice_ref(&[12, 14, 16, 20])));
+        r
+    };
+    cx.st.write(a + 0x2090, &d(rows));
+    // The head's window: shown or not (0x21d8's bit 0), and its rect (0x22e4).
+    cx.st.write(a + 0x21D8, &[cx.rng.getrandbits(8) as u8]);
+    let (left, top) = (cx.rng.randrange(0, 700), cx.rng.randrange(0, 500));
+    let (w, h) = (cx.rng.randrange(50, 300), cx.rng.randrange(50, 300));
+    cx.st.write(a + 0x22E4, &words(&[left, top, left + w, top + h]));
+    // The window's button pressed (0x208) and held (0x214), mostly neither, and its cursor
+    // (0x218): the hand (IDC_HAND) or the arrow (IDC_ARROW).
+    for at in [0x208, 0x214] {
+        let v = if cx.rng.randrange_to(4) == 0 { 1 } else { 0 };
+        cx.st.write(a + at, &d(v));
+    }
+    let cursor = *cx.rng.choice_ref(&[0x7F89, 0x7F00]);
+    cx.st.write(a + 0x218, &d(cursor));
+    // Its title (0x5c8), which a new one's setter frees: none, or a block of the heap.
+    let title = if cx.rng.randrange_to(2) == 0 { 0 } else { place(cx, 8)? };
+    cx.st.write(a + 0x5C8, &d(title));
+    // The modal window: this popup, another or none.
+    if let Some(&modal) = cx.places.get("modal_window") {
+        let other = place(cx, 4)?;
+        let v = *cx.rng.choice_ref(&[a, a, other, 0]);
+        cx.st.write(modal, &d(v));
+    }
+    Ok(a)
+}
+
+fn game_popup_sized(cx: &mut Cx, edge: Option<usize>, size: i64) -> R<i64> {
+    let a = place(cx, size)?;
+    let mut obj = Sparse::new(size as usize);
     obj.put(0, &d(table(cx, &[(0x184, "thiscall0")])?));
     // The edge states: not now, or with an advisor, centred, or neither.
     let e = edge_or_randrange(cx, edge, 4);
@@ -2105,6 +2204,67 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             write_table(cx, cx.places["map_grid_object"], &[(0x118, "thiscall6")])?;
             int(a)
         }
+        // A line of a popup's script (game_popup_read_directive, script_line_condition): each of
+        // the eight directives (0x00685eb4) with what may follow it, a word that starts like one
+        // without its space, and lines of none; the advisor directive's names are the
+        // advisors' form's, at its global.
+        "directive-line" | "directive-line-ref" => {
+            let e = edge_or_randrange(cx, edge, DIRECTIVE_LINES.len() as i64);
+            let text = DIRECTIVE_LINES[e];
+            let align = cx.rng.randrange_to(4);
+            let a = cx.lay.place(cx.rng, text.len() as i64 + 1, align)?;
+            cx.st.write(a, &[text, &[0]].concat());
+            crate::advisors::advisor_names_at_global(cx);
+            // The main interface's surface's jgl surface (main_screen + 0x5450's form, its 0x278),
+            // whose clear colour the advisor's head takes, or none.
+            let jgl = if cx.rng.randrange_to(4) == 0 {
+                0
+            } else {
+                let o = place(cx, 8)?;
+                let t = table(cx, &[(0xC0, "surface_color_key")])?;
+                cx.st.write(o, &d(t));
+                o
+            };
+            cx.st.write(cx.places["main_screen"] + 0x56C8, &d(jgl));
+            if base == "directive-line" {
+                return int(a);
+            }
+            let cell = place(cx, 4)?;
+            cx.st.write(cell, &d(a));
+            int(cell)
+        }
+        // The number after a script's "map_center" (game_popup_center_on_city): an entered
+        // text's index (entered_text, 0x1000 bytes each, ten of them), with spaces before it or
+        // not, and that text a city's name of a world of cities (city_queries::make_world), each
+        // named, another or empty. A text without a number is not among them: the original reads
+        // the number's local unset there (docs/re/departures.md, "A map_center directive without
+        // a number").
+        "map-center-number" => {
+            civ3_gen_units::city_queries::make_world(cx, None, false)?;
+            let cities = cx.ctx.get::<CityQuery>().expect("make_world's query").cities.clone();
+            let mut names = Vec::new();
+            for (k, at) in cities.iter().enumerate() {
+                let name = format!("City {k}").into_bytes();
+                cx.st.write(at + 0x1E0, &ljust(&name, 24));
+                names.push(name);
+            }
+            let n = cx.rng.randrange_to(10);
+            let mut name: Vec<u8> = match cx.rng.randrange_to(4) {
+                0 => b"".to_vec(),
+                1 => b"Nowhere".to_vec(),
+                _ if !names.is_empty() => cx.rng.choice_ref(&names).clone(),
+                _ => b"City 0".to_vec(),
+            };
+            name.push(0);
+            cx.st.write(cx.places["entered_text"] + 0x1000 * n, &name);
+            let text = match edge_or_randrange(cx, edge, 2) {
+                0 => format!("{n}"),
+                _ => format!("  {n} more"),
+            };
+            let a = place(cx, text.len() as i64 + 1)?;
+            cx.st.write(a, &[text.as_bytes(), &[0]].concat());
+            int(a)
+        }
         "popup-line" => {
             let e = edge_or_randrange(cx, edge, POPUP_LINES.len() as i64 + 1);
             if e == POPUP_LINES.len() {
@@ -2218,6 +2378,17 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             int(a)
         }
         "game-popup" => int(game_popup(cx, edge)?),
+        "game-popup-slots" => int(game_popup_with_regions(cx, edge, 0x26B4)?),
+        "notice-popup" => {
+            let a = game_popup_with_regions(cx, edge, NOTICE_SIZE)?;
+            notice_timer(cx, a)?;
+            int(a)
+        }
+        "notice-popup-destructed" | "notice-popup-destructed-surface" => {
+            let a = popup_destructed_sized(cx, NOTICE_SIZE)?;
+            notice_timer(cx, a)?;
+            int(if base == "notice-popup-destructed" { a } else { a + 0x274 })
+        }
         "popup-destructed" => int(popup_destructed(cx)?),
         // The game object with its debug bits, as the cheats' menu and a network game's clear leave
         // them: none, the reveal's 1, the sees-all 4 and 8, and combinations.
@@ -2264,6 +2435,11 @@ fn kinds() -> Vec<KindDecl> {
         KindDecl::new("ui-font", 1),
         KindDecl::new("button-tooltip", 2),
         kind("game-popup", 4, &["thiscall0", "thiscall1"]),
+        kind("game-popup-slots", 4, &["thiscall0", "thiscall1"]),
+        // The notice popup's timer's callbacks (engine_windows::timer_at).
+        kind("notice-popup", 4, &["thiscall0", "thiscall1", "cdecl1", "cdecl2"]),
+        kind("notice-popup-destructed", 1, &["cdecl1", "cdecl2"]),
+        kind("notice-popup-destructed-surface", 1, &["cdecl1", "cdecl2"]),
         KindDecl::new("popup-destructed", 1),
         KindDecl::new("game-debug-bits", 1),
         KindDecl::new("popup-destructed-surface", 1),
@@ -2325,6 +2501,9 @@ fn kinds() -> Vec<KindDecl> {
         KindDecl::new("label-table", 1).wide(),
         KindDecl::new("text-buffer", 1),
         KindDecl::new("popup-line", POPUP_LINES.len() as i64 + 1),
+        kind("directive-line", DIRECTIVE_LINES.len() as i64, &[]),
+        KindDecl::new("map-center-number", 2).guests(civ3_gen_units::city_queries::TABLE_GUEST).wide(),
+        kind("directive-line-ref", DIRECTIVE_LINES.len() as i64, &[]),
         KindDecl::new("debug-unit-types", 1),
         KindDecl::new("debug-experience", 1),
         KindDecl::new("cursor-hot-spots", 1),

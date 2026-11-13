@@ -245,6 +245,19 @@ const ADVISOR_MOODS: [&[u8]; 4] = [b"Happy", b"Angry", b"Sad", b"Surprised"];
 const TAB_NAMES: usize = 0x594;
 const MOOD_NAMES: usize = 0xCB0;
 
+/// The advisors' form's tab and mood names at its global (`advisors`), as its reset reads them
+/// from the labels' file, for the game popups' advisor directive, which advisors_evaluate reads
+/// against them.
+pub fn advisor_names_at_global(cx: &mut Cx) {
+    let at = cx.places["advisors"];
+    for (k, name) in ADVISOR_NAMES.iter().enumerate() {
+        cx.st.write(at + (TAB_NAMES + 0x104 * k) as i64, &[*name, &[0]].concat());
+    }
+    for (k, name) in ADVISOR_MOODS.iter().enumerate() {
+        cx.st.write(at + (MOOD_NAMES + 0x104 * k) as i64, &[*name, &[0]].concat());
+    }
+}
+
 fn advisors_names(cx: &mut Cx) -> R<i64> {
     let mut data = Sparse::new(0x10C0);
     for (k, name) in ADVISOR_NAMES.iter().enumerate() {

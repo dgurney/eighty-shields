@@ -217,6 +217,21 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x004dc480, "main_screen_mode_path", 0, true),
     (0x005b0d80, "tutorial_key_check", 0, true),
     (0x006207b0, "timer_reset", 0, true),
+    // What the game popups' slots (civ3/ui/game_popup_slots.cpp) call of the popup and the
+    // network: the right-click menu's dismissal, the popup's script, answer, choices' sprites
+    // and colours and its test of none shown, the network's setup screens' polls, and the
+    // map's centring on a named city.
+    (0x0061a880, "window_dismiss", 0, true),
+    (0x00610df0, "popup_read_script", 6, true),
+    (0x00613680, "popup_answer", 1, true),
+    (0x00614240, "popup_set_choices_words", 3, true),
+    (0x00614270, "popup_set_choices_word_14e0", 1, true),
+    (0x00614280, "popup_set_choices_word_14e4", 1, true),
+    (0x00613ba0, "popup_none_shown", 0, true),
+    (0x0048b7e0, "mp_session_poll", 0, true),
+    (0x00498a10, "gamespy_poll", 0, true),
+    (0x0047f4a0, "mp_lobby_poll", 0, true),
+    (0x0049fe20, "game_popup_center_on_city", 1, true),
     (0x0054ec40, "main_menu_pick", 1, false),
     (0x0054ee20, "main_menu_draw", 0, false),
     (0x0046a3e0, "mp_key_down", 2, true),
@@ -1519,10 +1534,12 @@ fn late_5(t: &mut Tables) {
         &l(&["mov dword ptr [edx], eax", "mov edx, dword ptr [esp+12]"]), &RESULT, &l(&["mov dword ptr [edx], eax",
         "pop edx", "ret 24"])])).this().game().bytes(&[4, 5]));
     // The advisors' evaluation of a script's condition (advisors.cpp's
-    // scripts) writes its two results, which the scripts' callers read.
+    // scripts) writes its two results, which the scripts' callers read: an
+    // advisor of the six tabs' (0 to 5) and a mood of the four (0 to 3), as
+    // the function finds them or 0 (civ3/ui/advisors.cpp, advisors_evaluate).
     t.game("advisors_evaluate", g(3, cat(&[&l(&["push edx", "mov edx, dword ptr [esp+12]"]), &RESULT,
-        &l(&["mov dword ptr [edx], eax", "mov edx, dword ptr [esp+16]"]), &RESULT, &l(&["mov dword ptr [edx], eax",
-        "pop edx"]), &RESULT, &l(&["ret 12"])])).this().game());
+        &l(&["and eax, 7", "cmp eax, 5", "jbe 1f", "sub eax, 4", "1:", "mov dword ptr [edx], eax", "mov edx, dword ptr [esp+16]"]), &RESULT,
+        &l(&["and eax, 3", "mov dword ptr [edx], eax", "pop edx"]), &RESULT, &l(&["ret 12"])])).this().game());
     // The front end's stubs whose flag is a byte that its callers push with
     // what they like above it: a new game's (world_setup_run's 2nd,
     // world_setup_load_art's), a new game's list (player_setup_list_civs) and a

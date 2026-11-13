@@ -330,6 +330,8 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("surface_line_height", span(1, MOST, "a font's height: every font has one"));
     d.insert("window_contains", span(0, 1, "whether the point is in the window"));
     d.insert("window_shown", span(0, 1, "whether the window is shown"));
+    d.insert("popup_none_shown", boolean("whether no popup is shown"));
+    d.insert("popup_read_script", status("0 or the script's error"));
     d.insert("text_read_field_pooled", pointer("the field's copy in the engine's string pool", true));
     d.insert("mp_slot_of_player", span(1, 9, "the slot of the session's record that plays the player, one past the eight for none (0x00469780)"));
     d.insert("advisors_hover_tabs", span(0, 1, "whether the mouse is over one of the advisors' tabs"));
