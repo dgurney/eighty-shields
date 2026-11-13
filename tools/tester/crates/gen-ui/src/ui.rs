@@ -128,6 +128,9 @@ const KEY_MARKS: [i64; 3] = [0x20, 0xBC, 0xBE];
 
 /// The main interface's status panel.
 struct Gui([i64; 4]);
+// The interface main-gui made, whose own surface main-gui-own-surface gives.
+#[derive(Clone)]
+struct GuiAt(i64);
 /// The controls of the window made in this state, which only window-control reads, and its one
 /// function has a window before it.
 struct WindowControls(Vec<i64>);
@@ -1801,6 +1804,30 @@ fn main_gui(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         };
         cx.st.write32(cx.places["turn_window"] + 0x278, jgl);
     }
+    if cx.ctx.function == "main_gui_draw_navigator" {
+        // Its navigator's view laid out (as main_gui_click_map's world) and the jgl surface of its own surface,
+        // whose slot 0xc0 gives the colour it clears with, or none.
+        let aspect = *cx.rng.choice_ref(&[0, 1, 1, 2, 3]);
+        let (bw, bh) = (cx.rng.randrange(20, 240), cx.rng.randrange(20, 180));
+        let (mut w, mut h) = (bw, bh);
+        if aspect > 1 {
+            h /= aspect;
+        } else if aspect < 1 {
+            w /= cx.rng.randrange(2, 4);
+        }
+        w += w & 1;
+        cx.st.write(a + 0x10720 + 0x84C, &words(&[aspect, bw, bh]));
+        cx.st.write(a + 0x10720 + 0xB10, &words(&[w, h]));
+        let jgl = if cx.rng.random() < 0.8 {
+            let t = table(cx, &[(0xC0, "surface_color_key")])?;
+            place_bytes(cx, &d(t))?
+        } else {
+            0
+        };
+        cx.st.write32(a + 0x278, jgl);
+        let (l, t) = (cx.rng.randrange_to(800), cx.rng.randrange_to(600));
+        cx.st.write(a + 0x13FF8, &words(&[l, t, l + bw + 0x34, t + bh + 0x17]));
+    }
     if cx.ctx.function == "main_gui_paint" {
         // The selected unit's id as it last painted, the world's unit's or another's (none, -1, among them),
         // the picture's unit, its map's box (the navigator's corner) and what clear_panel reads (below).
@@ -1902,6 +1929,7 @@ fn main_gui(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     };
     cx.st.write(a + 0x13FE8, &words(&rect));
     cx.ctx.set(Gui(rect));
+    cx.ctx.set(GuiAt(a));
     Ok(a)
 }
 
@@ -2347,6 +2375,12 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "main-gui" => int(main_gui(cx, edge)?),
         // Its surface part (its 0x274), whose vtable's slot 0xc deletes it.
         "main-gui-surface" => int(main_gui(cx, edge)? + 0x274),
+        // The surface part of the interface the test's main-gui made: the navigator's drawing's one caller, the
+        // paint (0x005584dd), passes its own.
+        "main-gui-own-surface" => {
+            let GuiAt(a) = cx.ctx.get::<GuiAt>().cloned().expect("a main-gui-own-surface needs a main-gui");
+            int(a + 0x274)
+        }
         "debug-unit-types" => {
             // The scenario's unit types (PRTO), three, as their reader leaves real scenarios'
             // (rules::unit_type).
@@ -2764,6 +2798,7 @@ fn kinds() -> Vec<KindDecl> {
         kind("main-screen-menu", 2, &["thiscall0", "thiscall1", "popup_text", "thiscall3"]).wide(),
         kind("main-gui", 3, &main_gui_guests).wide(),
         kind("main-gui-surface", 3, &main_gui_guests).wide(),
+        KindDecl::new("main-gui-own-surface", 1),
         KindDecl::new("gui-button", 4),
         KindDecl::new("gui-x", 5),
         KindDecl::new("gui-y", 5),

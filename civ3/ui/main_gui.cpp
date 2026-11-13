@@ -80,7 +80,10 @@ CIV3_HAND_WRITTEN(main_gui_paint);
 CIV3_HAND_WRITTEN(main_gui_open_menu_buttons);
 CIV3_RECOMPILED(main_gui_animate);
 CIV3_RECOMPILED(main_gui_draw_unit_box);
-CIV3_RECOMPILED(main_gui_draw_navigator);
+CIV3_HAND_WRITTEN(main_gui_draw_navigator);
+CIV3_RECOMPILED(navigator_draw);
+CIV3_HAND_WRITTEN(surface_draw_line);
+CIV3_HAND_WRITTEN(request_redraw);
 CIV3_HAND_WRITTEN(main_gui_show_notice);
 CIV3_HAND_WRITTEN(the_notice_popup);
 CIV3_HAND_WRITTEN(popup_set_position);
@@ -733,6 +736,8 @@ CIV3_ADAPTER(main_gui_open_buttons, civ3::ui::main_gui_open_buttons);
 
 namespace {
 
+uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
+
 // A box (left, top, right, bottom) holds (x, y).
 bool within(rc::Cpu& c, uint32_t box, int32_t x, int32_t y) {
 	const auto at = [&](uint32_t k) { return static_cast<int32_t>(rc::rd32(c.mem, box + 4 * k)); };
@@ -908,6 +913,67 @@ CIV3_THISCALL(main_gui_drop_hand_cursor, 2) {
 	civ3::method_at(c, 4, civ3_window_set_cursor, self, {0x7f00});
 	civ3::method_at(c, 4, civ3_main_gui_draw_status_panel, self);
 	civ3::method_at(c, 4, civ3_window_blit, self);
+	return c.eax;
+}
+
+// (0x005534c0) Its navigator drawn on `surface` with its corner at (x, y):
+// the map's box cleared first where `surface` is its own; then, where it
+// is open (and the map redrawn first with `redo`), the navigator's box the
+// map's less 0x1a at the sides and 0xc above and below (and a pixel lower),
+// a frame of its size at (x + 0x1a, y + 0xc) filled black, the lines that
+// end the map's shape (above and below a map wider than high, at the sides
+// of one higher than wide) in yellow, the navigator (navigator_draw, with
+// `a`) in it and its border's sprites over it, the map's button opened and
+// the status panel drawn; the sight drawn again where the navigator asks.
+CIV3_THISCALL(main_gui_draw_navigator, 5) {
+	constexpr uint32_t depth = 0x20;
+	const uint32_t self = c.ecx, surface = A(0);
+	const auto x = static_cast<int32_t>(A(1)), y = static_cast<int32_t>(A(2));
+	const civ3::MainGui gui(c, self);
+	const uint32_t own = self + civ3::Form::surface_at;
+	if (surface == own) {
+		const uint32_t jgl = civ3::Surface(c, own).jgl_surface();
+		const uint32_t colour = jgl ? civ3::virtual_at(c, 8, jgl, civ3::jgl_surface::clear_colour) : 0xff;
+		civ3::method_at(c, 8, civ3_form_fill_area, self, {self + map_box_at, colour});
+	}
+	if (!gui.open()) return c.eax;
+	if (static_cast<uint8_t>(A(4))) civ3::call_at(c, 8, civ3_request_redraw);
+	const auto map_box = [&](uint32_t k) { return static_cast<int32_t>(rc::rd32(c.mem, self + map_box_at + 4 * k)); };
+	auto nav = gui.navigator_rect();
+	nav[0] = map_box(0) + 0x1a;
+	nav[1] = map_box(1) + 0xc;
+	nav[2] = map_box(2) - 0x1a;
+	nav[3] = map_box(3) - 0xc + 1;
+	// The frame, where the original's frame has it, as its address is passed
+	// on.
+	const uint32_t frame = c.esp - 0x10;
+	const int32_t left = x + 0x1a, top = y + 0xc;
+	const int32_t right = (int32_t{nav[2]} - int32_t{nav[0]}) + left, bottom = (int32_t{nav[3]} - int32_t{nav[1]}) + top;
+	for (const auto [k, v] : {std::pair{0u, left}, std::pair{1u, top}, std::pair{2u, right}, std::pair{3u, bottom}})
+		rc::wr32(c.mem, frame + 4 * k, u32(v));
+	const uint32_t jgl = rc::rd32(c.mem, civ3::globals::jgl);
+	civ3::virtual_at(c, depth, jgl, 0xb4);
+	civ3::method_at(c, depth, civ3_form_fill_area, self, {frame, 0x80000000});
+	const civ3::MapView view(c, gui.navigator().addr);
+	const auto line = [&](int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
+		const uint32_t colour = civ3::virtual_at(c, depth, jgl, 0xb4) == 1 ? 0x8000ffffu : 0x80007fffu;
+		civ3::method_at(c, depth, civ3_surface_draw_line, own, {u32(x1), u32(y1), u32(x2), u32(y2), colour});
+	};
+	if (view.aspect() > 1) {
+		const int32_t dy = (view.box_height() - view.height()) / 2;
+		line(left, top + dy - 1, right, top + dy - 1);
+		line(left, bottom - dy, right, bottom - dy);
+	} else if (view.aspect() < 1) {
+		const int32_t dx = (view.box_width() - view.width()) / 2;
+		line(left + dx - 1, top, left + dx - 1, bottom);
+		line(right - dx, top, right - dx, bottom);
+	}
+	const bool asks = static_cast<uint8_t>(civ3::method_at(c, depth, civ3_navigator_draw, view.addr, {surface, frame, A(3)})) != 0;
+	civ3::method_at(c, depth, civ3_sprite_draw_for_hud, gui.image(56),
+	                {gui.image(57), civ3::globals::main_screen + civ3::Form::surface_at, own, u32(x), u32(y), 0});
+	civ3::virtual_at(c, depth, gui.map_button().addr, civ3::Window::open, {0});
+	if (asks) rc::wr8(c.mem, civ3::globals::sight_redraw, 1);
+	civ3::method_at(c, 0x14, civ3_main_gui_draw_status_panel, self);
 	return c.eax;
 }
 

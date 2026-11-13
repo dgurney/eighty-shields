@@ -73,6 +73,7 @@ pub const UI_ORDER: &[&str] = &[
     "main-screen-menu",
     "main-gui",
     "main-gui-surface",
+    "main-gui-own-surface",
     "gui-button",
     "gui-x",
     "gui-y",

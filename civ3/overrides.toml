@@ -38552,10 +38552,14 @@ level = "native"
 address = 0x00554860
 recompiled = true
 
-# (surface, x, y, a, redo): the navigator drawn in the map's box at (x, y).
+# (surface, x, y, a, redo): the navigator drawn in the map's box at (x, y). Its one caller, the paint
+# (0x005584e0), passes its own surface, its map box's corner, 0 and 0.
 [main_gui_draw_navigator]
 address = 0x005534c0
-recompiled = true
+args = ["ecx=main-gui", "main-gui-own-surface", "span:0,1023", "span:0,767", "only-of:0", "only-of:0"]
+globals = { map = "map-world", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
 
 [main_gui_clear_panel]
 address = 0x00553450
