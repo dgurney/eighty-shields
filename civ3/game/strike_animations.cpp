@@ -17,7 +17,7 @@ CIV3_RECOMPILED(animator_start_battle);
 CIV3_RECOMPILED(animator_run);
 CIV3_RECOMPILED(animator_wait);
 CIV3_RECOMPILED(animator_play_unit);
-CIV3_RECOMPILED(animator_forget_unit);
+CIV3_HAND_WRITTEN(animator_forget_unit);
 CIV3_RECOMPILED(sight_see_by_units);
 CIV3_RECOMPILED(unit_update_strike_sight);
 CIV3_RECOMPILED(unit_animate_move);

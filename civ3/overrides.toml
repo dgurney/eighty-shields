@@ -8698,7 +8698,9 @@ level = "native"
 
 [animator_forget_unit]
 address = 0x004ef740
-recompiled = true
+args = ["ecx=battle-animator", "animated-unit"]
+returns = "none"
+level = "native"
 
 [unit_animation_release]
 address = 0x00406200

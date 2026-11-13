@@ -58,6 +58,15 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "a complete object's vbtable and arena object: its two callers construct their derived lists, whose constructors made the virtual base, and push 0 (main_screen_go_to_city_popup at 0x004eba13, main_screen_l_key at 0x004ecc25, ebx and ebp cleared at 0x004eb9e0 and 0x004ecbf1); file_browser_list, hand-written, inlines its calls",
     },
     Unreachable {
+        name: "animator_forget_unit",
+        blocks: &[
+            0x004EF7EC, 0x004EF825, 0x004EF839, 0x004EF83D, 0x004EF841, 0x004EF849, 0x004EF860, 0x004EF864, 0x004EF86D,
+            0x004EF878, 0x004EF87A, 0x004EF889, 0x004EF88B, 0x004EF90C, 0x004EF917, 0x004EF94C, 0x004EF959, 0x004EF967,
+            0x004EF96B, 0x004EF985, 0x004EF994, 0x004EF99B, 0x004EF9A8, 0x004EF9C8,
+        ],
+        reason: "the inlined vector code of a battle unit it found: a found one is in [first, last), so the vector has storage (its two tests of none, 0x004ef7ec and 0x004ef825) and its size n is at least 1, so the resize to n - 1 never grows it (0x004ef839 to 0x004ef9ab, the inserts with and without new storage) and its shrink copies [last, last), which its test of the end against itself (0x004ef9c4) skips",
+    },
+    Unreachable {
         name: "animator_remove_animation",
         blocks: &[0x004EFA44, 0x004EFA81, 0x004EFA91, 0x004EFA95, 0x004EFA99, 0x004EFAA1, 0x004EFACF],
         reason: "the inlined vector code of an animation it found: a found one is in [first, last), so the vector has storage (its two tests of none, 0x004efa44 and 0x004efa81) and its size n is at least 1, so the resize to n - 1 never grows it (the insert, 0x004efa91 to 0x004efab2) and its shrink copies [last, last), which its test of the end against itself (0x004efacb) skips",

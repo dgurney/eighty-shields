@@ -521,6 +521,30 @@ fn effects_animator(cx: &mut Cx) -> R<i64> {
     place_sparse(cx, &data)
 }
 
+/// The animator's units: those of its timers (animator.h's `timers`, the units animated, which
+/// animator_forget_unit takes out) and a strike's units (`battle_units`, a vector, in room for more, whose shift
+/// reads the slot past the last), mostly some of the timers'; and the unit one lets go of, mostly one of the
+/// timers', now and then another (animator_reset's every other one, unit_despawn's).
+#[derive(Clone)]
+struct BattleUnits(Vec<i64>);
+
+fn battle_animator(cx: &mut Cx) -> R<i64> {
+    const UNIT_SIZE: i64 = 0x404;
+    let n = cx.rng.choice(&[0, 1, 2, 4]);
+    let units: Vec<i64> = (0..n + 2).map(|_| place(cx, UNIT_SIZE)).collect::<R<_>>()?;
+    let mut data = Sparse::new(ANIMATOR_SIZE);
+    data.put(8, &words(&units[..n as usize]));
+    data.put_u32(0x1008, n);
+    let battle: Vec<i64> = units.iter().filter(|_| cx.rng.random() < 0.6).copied().collect();
+    let room = battle.len() as i64 + cx.rng.randrange(1, 3);
+    let mut bytes = words(&battle);
+    bytes.extend(std::iter::repeat_n(0u8, 4 * (room as usize - battle.len())));
+    let items = place_bytes(cx, &bytes)?;
+    data.put(0x1900, &words(&[items, items + 4 * battle.len() as i64, items + 4 * room]));
+    cx.ctx.set(BattleUnits(units.clone()));
+    place_sparse(cx, &data)
+}
+
 /// The map's list of tiles to redraw (main_screen.h's map_list, at its global): an MSVC vector of x and y words,
 /// a few of them in room for more; the range animator_update erases, the whole of it.
 fn map_list(cx: &mut Cx) -> R<i64> {
@@ -569,6 +593,11 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "frame-animation" => int(frame_animation(cx)?),
         "view-animator" => int(view_animator(cx)?),
         "effects-animator" => int(effects_animator(cx)?),
+        "battle-animator" => int(battle_animator(cx)?),
+        "animated-unit" => {
+            let BattleUnits(units) = cx.ctx.get::<BattleUnits>().cloned().expect("an animated-unit needs a battle-animator");
+            int(cx.rng.choice(&units))
+        }
         "animator-effect" => {
             let Effects(effects, gone) = cx.ctx.get::<Effects>().cloned().expect("an animator-effect needs an effects-animator");
             int(if !gone.is_empty() && cx.rng.random() < 0.25 { cx.rng.choice(&gone) } else { cx.rng.choice(&effects) })
@@ -601,6 +630,8 @@ pub fn module() -> Module {
         KindDecl::new("frame-animation", 1),
         KindDecl::new("view-animator", 1),
         KindDecl::new("effects-animator", 1),
+        KindDecl::new("battle-animator", 1),
+        KindDecl::new("animated-unit", 1),
         KindDecl::new("animator-effect", 1),
         kind("marker-animator", 1, &["drawing_ok6", "drawing_ok9"]),
         KindDecl::new("map-list", 1),

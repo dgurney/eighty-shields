@@ -47,7 +47,7 @@ CIV3_RECOMPILED(map_message_rect);
 CIV3_RECOMPILED(map_message_draw);
 CIV3_RECOMPILED(animator_end_message);
 CIV3_RECOMPILED(window_present);
-CIV3_RECOMPILED(animator_forget_unit);
+CIV3_HAND_WRITTEN(animator_forget_unit);
 
 namespace civ3::ui {
 
@@ -470,6 +470,40 @@ uint32_t animator_remove_animation(rc::Cpu& c, Animator self, uint32_t effect, u
 	return next;
 }
 
+void animator_forget_unit(rc::Cpu&, Animator self, Unit u) {
+	const int32_t count = self.timer_count();
+	int32_t i = 0;
+	while (i < count && self.timers()[u32(i)] != u.addr) ++i;
+	if (i >= count) return;
+	u.unknown_24d() = 0;
+	u.animation().unknown_12c() = 0;
+	if (i < count - 1) {
+		const uint32_t at = self.timers().addr + 4 * u32(i);
+		std::memmove(self.mem + at, self.mem + at + 4, 4 * u32(count - (i + 1)));
+	}
+	// Out of the battle's units as remove_animation takes an animation out
+	// of the animations: the later ones moved down, up to the slot past the
+	// last, then the vector resized to one fewer, which only shrinks it (a
+	// found unit is in [first, last)).
+	const biq::IntVector v = self.battle_units();
+	const auto size = [&] { return v.first() ? u32(static_cast<int32_t>(v.last().get() - v.first().get()) >> 2) : 0; };
+	for (uint32_t j = 0; v.first() && j < size(); ++j) {
+		if (u32(v.first()[j]) != u.addr) continue;
+		const int32_t n = static_cast<int32_t>(size());
+		if (static_cast<int32_t>(j) < n - 1) {
+			int32_t k = static_cast<int32_t>(j);
+			do {
+				++k;
+				v.first()[u32(k - 1)] = v.first()[u32(k)].get();
+			} while (k < n);
+		}
+		const uint32_t to = u32(n - 1);
+		if (v.first() && to < size()) rc::wr32(self.mem, v.addr + 8, v.first().get() + to * 4);
+		break;
+	}
+	self.timer_count() = self.timer_count() - 1;
+}
+
 uint32_t map_list_erase(rc::Cpu& c, uint32_t list, uint32_t first, uint32_t last) {
 	const uint32_t end = rc::rd32(c.mem, list + 8);
 	uint32_t to = first;
@@ -494,3 +528,4 @@ CIV3_ADAPTER(animator_place, civ3::ui::animator_place);
 CIV3_ADAPTER(animator_draw_marker, civ3::ui::animator_draw_marker);
 CIV3_ADAPTER(animator_draw_deaths, civ3::ui::animator_draw_deaths);
 CIV3_ADAPTER(animator_remove_animation, civ3::ui::animator_remove_animation);
+CIV3_ADAPTER(animator_forget_unit, civ3::ui::animator_forget_unit);

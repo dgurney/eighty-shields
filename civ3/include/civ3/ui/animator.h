@@ -126,6 +126,11 @@ void animator_draw_deaths(rc::Cpu& c, Animator self, uint32_t changed, uint8_t x
 // animation released and destroyed and the effect deleted. Gives the next
 // effect of the list, or 0.
 uint32_t animator_remove_animation(rc::Cpu& c, Animator self, uint32_t effect, uint8_t from_animations);
+// A unit let go of (0x004ef740): where `timers` holds it, its 24d and its
+// animation's 12c cleared, taken out of `timers` (the later ones moved up)
+// and, where it is one, out of `battle_units` (the later ones moved down,
+// the vector one shorter).
+void animator_forget_unit(rc::Cpu& c, Animator self, Unit u);
 // The map's list of tiles to redraw (main_screen.h's map_list, an MSVC
 // vector of their x and y words) with [first, last) erased: the rest moved
 // down, the freed places set to -1 (0x004f0cd0); gives `first`.
@@ -147,3 +152,4 @@ CIV3_NATIVE(thiscall, civ3::ui::animator_place, animator_place);
 CIV3_NATIVE(thiscall, civ3::ui::animator_draw_marker, animator_draw_marker);
 CIV3_NATIVE(thiscall, civ3::ui::animator_draw_deaths, animator_draw_deaths);
 CIV3_NATIVE(thiscall, civ3::ui::animator_remove_animation, animator_remove_animation);
+CIV3_NATIVE(thiscall, civ3::ui::animator_forget_unit, animator_forget_unit);

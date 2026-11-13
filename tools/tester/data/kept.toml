@@ -170,6 +170,7 @@ airport_icon_initialize = { frame = [], registers = [] }
 animation_info_frame_count = { frame = [], registers = [] }
 animation_set_target = { frame = [], registers = [] }
 animator_end_messages = { frame = [], registers = [] }
+animator_forget_unit = { frame = [], registers = [] }
 animator_init = { frame = [], registers = [] }
 animator_load_cursor = { frame = [], registers = [] }
 animator_reset = { frame = [], registers = [] }
