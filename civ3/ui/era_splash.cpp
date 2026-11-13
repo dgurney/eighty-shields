@@ -37,7 +37,7 @@ CIV3_RECOMPILED(surface_set_font);
 CIV3_RECOMPILED(surface_draw_wrapped_at);
 CIV3_RECOMPILED(font_get);
 CIV3_RECOMPILED(text_param_string);
-CIV3_RECOMPILED(error_message);
+CIV3_HAND_WRITTEN(error_message);
 CIV3_HAND_WRITTEN(scenario_researcher_name);
 CIV3_RECOMPILED(process_text_snippet);
 CIV3_RECOMPILED(text_buffer_check_ptr);

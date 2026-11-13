@@ -573,6 +573,7 @@ pub fn returns() -> OrdMap<&'static str, Returns> {
     returns_1(&mut d);
     returns_2(&mut d);
     for name in BOOLS {
+    d.insert("mp_local_player_slot", span(0, 8, "the local player's slot of the network game's nine records (the screen's player outside one, 1 to 8 in one, 0 for none found)"));
         d.insert(*name, boolean("a C++ bool, of which its callers read al"));
     }
     d

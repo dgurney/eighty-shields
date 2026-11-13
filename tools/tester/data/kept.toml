@@ -1336,6 +1336,7 @@ era_splash_initialize = { frame = [], registers = [] }
 era_splash_key = { frame = [], registers = [] }
 era_splash_show = { frame = [], registers = [] }
 era_splash_tick = { frame = [], registers = [] }
+error_message = { frame = [], registers = [] }
 espionage_can_run = { frame = [], registers = [] }
 espionage_carry_out = { frame = [], registers = [] }
 espionage_choose_level = { frame = [], registers = [] }
@@ -1685,6 +1686,7 @@ game_set_wonder_built = { frame = [], registers = [] }
 game_set_wonder_city = { frame = [], registers = [] }
 game_setup_has_alliances = { frame = [], registers = [] }
 game_setup_is_playable = { frame = [], registers = [] }
+game_shutdown = { frame = [], registers = [] }
 game_start = { frame = [], registers = [] }
 game_start_players = { frame = [], registers = [] }
 game_start_single = { frame = [], registers = [] }

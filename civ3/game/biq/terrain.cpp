@@ -27,7 +27,7 @@ CIV3_HAND_WRITTEN(terrain_read);
 CIV3_HAND_WRITTEN(terrains_resize);
 CIV3_RECOMPILED(text_param_int);
 CIV3_RECOMPILED(text_param_string);
-CIV3_RECOMPILED(error_message);
+CIV3_HAND_WRITTEN(error_message);
 
 namespace {
 

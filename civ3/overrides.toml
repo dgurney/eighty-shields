@@ -14932,8 +14932,19 @@ args = ["snippet-slot", "snippet-text", "snippet-gender", "snippet-plural"]
 globals = { entered_text = "image", text_param_colors = "image", text_param_plurals = "image", text_param_default_gender = "image", text_param_default_plural = "image" }
 level = "readable"
 
+# The fatal error: its callers' keys are the script's (install.cpp,
+# city_wonders.cpp, game_start.cpp), their codes 1 or an error's.
 [error_message]
 address = 0x005cdac0
+args = ["only-of:0x0072c348,0x0072a500,0x0072e608", "int32"]
+globals = { map = "map-world", multiplayer_state = "one-of:0,0,4,5", text_labels = "label-table", text_buffer = "text-buffer", script_path = "image", "popup_vtable+0x170" = "callback:thiscall6", mp_slot_words = "table:16:one-of:0,7,7", mp_slot_names = "image", mp_player_records = "image" }
+noreturn = true
+level = "readable"
+
+# What error_message calls: the local player's slot of the network game's
+# records (the screen's player outside one).
+[mp_local_player_slot]
+address = 0x00495ab0
 recompiled = true
 
 # The scenario's rules of group 2 (civ3/game/biq/). The records' readers get
@@ -37235,4 +37246,11 @@ level = "readable"
 address = 0x005b2820
 args = ["ecx=query-opponent-ref"]
 globals = { map = "map-world" }
+level = "readable"
+
+# What error_message calls before its exit (win_main's end inlines it).
+[game_shutdown]
+address = 0x0056c540
+args = []
+globals = { instance_mutex = "one-of:0,0x1234" }
 level = "readable"

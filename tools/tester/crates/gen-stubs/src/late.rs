@@ -357,6 +357,12 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x004b6050, "city_production_menu", 1, true),
     (0x00471fb0, "mp_send_production", 3, true),
     (0x004c1d80, "city_restore_order", 0, true),
+    // The shutdowns that game_shutdown calls before the fatal error's exit, of the process's devices.
+    (0x0060bcd0, "feedback_shutdown", 0, false),
+    (0x005f9cd0, "sound_shutdown", 0, false),
+    (0x006204b0, "engine_shutdown", 0, false),
+    // The local player's slot of the network game's records, which the fatal error's message reads.
+    (0x00495ab0, "mp_local_player_slot", 0, false),
     (0x004ba6d0, "city_can_add_specialist", 1, true),
     (0x00474650, "mp_send_unit_name", 2, true),
     (0x004d9c40, "main_screen_rename_unit", 1, true),

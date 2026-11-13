@@ -36,7 +36,7 @@ CIV3_HAND_WRITTEN(text_reader_read_line);
 CIV3_HAND_WRITTEN(text_reader_close);
 CIV3_HAND_WRITTEN(text_reader_base_destruct);
 CIV3_HAND_WRITTEN(text_param_string);
-CIV3_RECOMPILED(error_message);
+CIV3_HAND_WRITTEN(error_message);
 CIV3_RECOMPILED(improvement_art_path);
 CIV3_HAND_WRITTEN(sprite_copy_surface);
 CIV3_RECOMPILED(crt_isdigit);

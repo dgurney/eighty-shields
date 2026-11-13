@@ -34,7 +34,7 @@ CIV3_HAND_WRITTEN(text_read_number);
 CIV3_HAND_WRITTEN(text_close);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_RECOMPILED(text_param_int);
-CIV3_RECOMPILED(error_message);
+CIV3_HAND_WRITTEN(error_message);
 CIV3_HAND_WRITTEN(language_set);
 CIV3_RECOMPILED(labels_load);
 CIV3_HAND_WRITTEN(popup_set_cancel_text);

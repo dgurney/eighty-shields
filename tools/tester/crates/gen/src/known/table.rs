@@ -4,6 +4,12 @@ use super::*;
 
 pub static KNOWN: &[Known] = &[
     Known {
+        pattern: "^override error_message \\| civ3_error_message against ",
+        reason: "the fatal error (0x005cdac0) registers its exception handler's frame in the thread's exception list (fs:0, the harness's FS_BASE, 0x005cdad3) and never takes it back, as exit ends the process (0x005cdc43, noreturn); the tester's exit returns, which leaves the original's list pointing into its dead frame. Nothing runs after exit to read it: that word only",
+        allow: Allow { ranges: &[Range { base: Base::Zero, offset: 0x22000800, size: 0x4 }], ..NONE },
+        states: 484,
+    },
+    Known {
         pattern: "^override replay_(catch_up|first_turn_caught_up) \\| civ3_replay_(catch_up|first_turn_caught_up) against ",
         reason: "the turns that the replay's catch-up adds (0x0058b7b0, and through it 0x0058b8e0) take a byte of the original's frame that nothing set at their 0x24 ([esp+13h], 0x0058b81f, stored at 0x0058b82a, dead-copies.toml), which neither the game nor a save reads (replay_write and replay_turn_write, 0x0058b3a0 and 0x0058ade0, save neither); the hand-written catch-up writes 0: that byte of each new turn only",
         allow: Allow { ranges: &[Range { base: Base::Vtable("replay_turn_vtable"), offset: 0x24, size: 0x1 }], ..NONE },

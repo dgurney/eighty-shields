@@ -57,7 +57,7 @@ CIV3_HAND_WRITTEN(cursor_refresh);
 CIV3_HAND_WRITTEN(aerial_view_open);
 CIV3_HAND_WRITTEN(player_leader_gender);
 CIV3_HAND_WRITTEN(government_leader_title);
-CIV3_RECOMPILED(error_message);
+CIV3_HAND_WRITTEN(error_message);
 CIV3_RECOMPILED(main_screen_center_on);
 CIV3_RECOMPILED(close_popups);
 CIV3_HAND_WRITTEN(text_param_int);

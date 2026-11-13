@@ -28,7 +28,7 @@
 #include <strings.h>
 #endif
 
-CIV3_RECOMPILED(error_message);
+CIV3_HAND_WRITTEN(error_message);
 CIV3_RECOMPILED(text_param_string);
 
 namespace {

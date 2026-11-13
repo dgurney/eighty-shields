@@ -9,6 +9,11 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the erases' moves of the elements after the erased range, the compiler's erase(begin(), end()) of each vector: loops from the vector's last to its last, behind `cmp eax, eax` (0x004ee8f2, 0x004ee92f, 0x004ee95e), which always jumps past them",
     },
     Unreachable {
+        name: "error_message",
+        blocks: &[0x005CDC5B, 0x005CDC65, 0x005CDC68],
+        reason: "save_read_magic's (0x005cdc50, the next function): exit, which never returns (noreturn), is the fatal error's last call (0x005cdc43), and the bytes after it are padding (0x005cdc4b to 0x005cdc4f) that the blocks' search takes for the call's fall-through into the next function",
+    },
+    Unreachable {
         name: "main_screen_destruct",
         blocks: &[0x004DF3BF, 0x004DF3F6, 0x004DF3FB],
         reason: "the redraw list's erase's move of the elements after the range, a loop from its last to its last behind `cmp eax, eax` (0x004df3b1); and the vector's destructor's destroy of [first, last) (0x004df3ec), after the erase set its last to its first (0x004df3df): between them only the animator's destructor runs (0x004ee8c0), which frees the animator's vectors and destroys its animation (0x004023a0: the animation's sprites and owned object), and the list's only adder is main_screen_redraw_tile (0x004ed0c0)",

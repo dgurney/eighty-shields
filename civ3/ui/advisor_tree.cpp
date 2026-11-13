@@ -93,7 +93,7 @@ CIV3_HAND_WRITTEN(advisor_mouse_move);
 CIV3_HAND_WRITTEN(advisor_say_key);
 CIV3_HAND_WRITTEN(advisors_hover_tabs);
 CIV3_RECOMPILED(color_from_rgb);
-CIV3_RECOMPILED(error_message);
+CIV3_HAND_WRITTEN(error_message);
 CIV3_RECOMPILED(font_get);
 CIV3_HAND_WRITTEN(government_leader_title);
 CIV3_RECOMPILED(mp_unlock_technology);

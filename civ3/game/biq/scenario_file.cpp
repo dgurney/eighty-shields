@@ -88,7 +88,7 @@ CIV3_HAND_WRITTEN(flavors_read);
 CIV3_HAND_WRITTEN(scenario_swap_players);
 CIV3_RECOMPILED(text_param_int);
 CIV3_RECOMPILED(text_param_string);
-CIV3_RECOMPILED(error_message);
+CIV3_HAND_WRITTEN(error_message);
 CIV3_RECOMPILED(get_popup_form);
 CIV3_RECOMPILED(popup_form_set_text);
 CIV3_RECOMPILED(popup_show);
