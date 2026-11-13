@@ -15,7 +15,7 @@ CIV3_RECOMPILED(animation_set_position);
 CIV3_HAND_WRITTEN(animation_set_target);
 CIV3_HAND_WRITTEN(animation_info_frame_count);
 CIV3_HAND_WRITTEN(effect_animation_load);
-CIV3_RECOMPILED(lava_out_of_range);
+CIV3_HAND_WRITTEN(lava_out_of_range);
 CIV3_HAND_WRITTEN(tile_base_set_resource);
 CIV3_HAND_WRITTEN(rand);
 

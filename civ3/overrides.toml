@@ -2885,6 +2885,11 @@ name_item_vtable = { address = 0x006653d4, size = 4 }
 scenario_extensions = { address = 0x0072e57c, size = 12 }
 str_latest_scenario = { address = 0x0072e56c, size = 16 }
 str_none = { address = 0x0073da38, size = 1 }
+# The vectors' range error's (vector_out_of_range): its message, and the
+# out_of_range's vtable and the throw's description of its type.
+str_invalid_vector_subscript = { address = 0x006841e8, size = 28 }
+out_of_range_vtable = { address = 0x00666a7c, size = 4 }
+out_of_range_throw_info = { address = 0x0067414c, size = 16 }
 scenario_pane_top_left = { address = 0x00c8e444, size = 0x2c }
 scenario_pane_top_right = { address = 0x00c8e414, size = 0x2c }
 scenario_pane_bottom_left = { address = 0x00c8e520, size = 0x2c }
@@ -8602,15 +8607,19 @@ globals = { map = "map-world", multiplayer_state = "only-of:0,4,5" }
 returns = "none"
 level = "native"
 
-# Its callers' indices are their loops' (sub_00570a70, military_advisor_list_by_type, unit_try_flying_over_tile), past the vector's end only where the range error ends them.
+# Its callers' indices are their loops' (sub_00570a70, military_advisor_list_by_type, unit_try_flying_over_tile), which the range error ends past the vector's end.
 [int_vector_at]
 address = 0x00576960
 args = ["ecx=vector-ints", "vector-count"]
+globals = { str_invalid_vector_subscript = "image", str_none = "image", out_of_range_vtable = "image", out_of_range_throw_info = "image" }
 level = "readable"
 
 [vector_out_of_range]
 address = 0x00576cd0
-recompiled = true
+args = ["ecx=vector-ints"]
+globals = { str_invalid_vector_subscript = "image", str_none = "image", out_of_range_vtable = "image", out_of_range_throw_info = "image" }
+returns = "none"
+level = "readable"
 
 [mp_send_unit_action]
 address = 0x00473f80
@@ -14143,9 +14152,13 @@ globals = { animator = "image" }
 returns = "none"
 level = "native"
 
+# The lava's copy of the range error, as vector_out_of_range.
 [lava_out_of_range]
 address = 0x004f72e0
-recompiled = true
+args = ["ecx=vector-pairs"]
+globals = { str_invalid_vector_subscript = "image", str_none = "image", out_of_range_vtable = "image", out_of_range_throw_info = "image" }
+returns = "none"
+level = "readable"
 
 # Its callers ask for 3 (world_climate, civ3/game/world_turn.cpp) and for
 # the size and 10 more (0x0058b900, at 0x0058b9c6 and 0x0058ba80).
@@ -25310,9 +25323,14 @@ level = "native"
 address = 0x00577f10
 recompiled = true
 
+# The military advisor's unit rows' copy of the range error, as
+# vector_out_of_range (civ3/game/int_vector.cpp).
 [unit_rows_out_of_range]
 address = 0x005771d0
-recompiled = true
+args = ["ecx=vector-ints"]
+globals = { str_invalid_vector_subscript = "image", str_none = "image", out_of_range_vtable = "image", out_of_range_throw_info = "image" }
+returns = "none"
+level = "readable"
 
 
 # The units' static objects (civ3/game/unit_statics.cpp): the flak list's
@@ -36087,6 +36105,7 @@ level = "native"
 
 [cxx_throw_exception]
 address = 0x0064aa07
+noreturn = true
 recompiled = true
 
 # The scenario's load and what it calls (civ3/game/scenario_load.cpp,
@@ -36397,6 +36416,23 @@ level = "readable"
 address = 0x0052e080
 args = ["ecx=vector-ints", "vector-ints-other"]
 level = "readable"
+
+# The C++ library's string's methods that the vectors' range error calls (#342's), and the C runtime's exception constructor and throw.
+[string_grow]
+address = 0x004265f0
+recompiled = true
+
+[string_tidy]
+address = 0x00426580
+recompiled = true
+
+[string_assign]
+address = 0x00426380
+recompiled = true
+
+[exception_construct]
+address = 0x0064a918
+recompiled = true
 
 
 # A flavour's reset, destructor and the flavours' count (civ3/game/biq/flavor.cpp).
