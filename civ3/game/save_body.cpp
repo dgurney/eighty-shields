@@ -65,7 +65,7 @@ CIV3_RECOMPILED(palace_view_reset);
 CIV3_HAND_WRITTEN(history_clear);
 CIV3_RECOMPILED(tutorial_load);
 CIV3_RECOMPILED(main_screen_start_turns);
-CIV3_RECOMPILED(diplomacy_form_reset);
+CIV3_HAND_WRITTEN(diplomacy_form_reset);
 CIV3_HAND_WRITTEN(player_recompute_auto_improvements);
 CIV3_HAND_WRITTEN(trade_net_recompute_player_connections);
 CIV3_HAND_WRITTEN(trade_net_recompute_resources);

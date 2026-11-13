@@ -278,6 +278,78 @@ TripleList message_list_delete(rc::Cpu& c, TripleList self, uint32_t flags) {
 	return self;
 }
 
+void diplomacy_form_reset(rc::Cpu& c, DiplomacyForm self) {
+	self.mode() = 1;
+	self.trade_state() = 1;
+	self.other() = -1;
+	self.messages_said() = 0;
+	self.drawn() = 0;
+	self.drawn_choices() = 0;
+	self.drawn_theirs() = 0;
+	self.drawn_ours() = 0;
+	self.drawn_table() = 0;
+	self.drawn_advice() = 0;
+	self.drawn_expressions() = 0;
+	self.open() = 0;
+	self.meeting() = 0;
+	self.outcome() = 0;
+	self.hovered_choice() = -1;
+	self.hovered_ours() = -1;
+	self.hovered_theirs() = -1;
+	self.hovered_their_offer() = -1;
+	self.hovered_our_offer() = -1;
+	self.first_ours() = 0;
+	self.first_theirs() = 0;
+	self.first_their_offer() = 0;
+	self.first_our_offer() = 0;
+	self.first_deal() = 0;
+	self.fade_time() = 0;
+	self.advice_shade() = 0;
+	self.advice_time() = 0;
+	self.advice_fades() = 0;
+	self.their_proposal() = 0;
+	self.leader_time() = 0;
+	self.advice_stays() = 0;
+	for (uint32_t k = 0; k < 7; ++k) self.can_say()[k] = 0;
+	for (uint32_t k = 0; k < DiplomacyForm::category_count; ++k) {
+		self.expanded()[k] = 0;
+		self.our_open()[k] = 0;
+		self.their_open()[k] = 0;
+		self.our_counts()[k] = 0;
+		self.their_counts()[k] = 0;
+	}
+	for (uint32_t p = 0; p < 32; ++p) {
+		empty(c, self.their_offers()[p]);
+		empty(c, self.our_offers()[p]);
+	}
+	empty(c, self.our_choices());
+	self.their_message() = -1;
+	self.their_message_arg() = 0;
+	self.their_message_lines() = 0;
+	// The categories' names, each tradable on both sides; each list's items
+	// on neither and offered by none, as many as its kind has.
+	const auto items = [&](uint32_t list, uint32_t count_global, int32_t count, uint8_t tradable) {
+		if (!list) return;
+		for (int32_t j = 0; j < (count_global ? Field<int32_t>(c.mem, count_global).get() : count); ++j) {
+			const TradableItem item(c, list + u32(j) * uint32_t{sizeof(TradableItemLayout)});
+			item.ours() = tradable;
+			item.ours_tradable() = tradable;
+			item.theirs() = tradable;
+			item.theirs_tradable() = tradable;
+			item.offered() = 0;
+		}
+	};
+	items(self.categories().get(), 0, DiplomacyForm::category_count, 1);
+	constexpr int32_t counts[DiplomacyForm::category_count] = {3, 32, 32, 2, 32, 0, 0, 2, 0, 0x200, 0x2000};
+	for (uint32_t k = 0; k < DiplomacyForm::category_count; ++k) {
+		const uint32_t global = k == DiplomacyForm::strategic_resources || k == DiplomacyForm::luxuries ? globals::scenario_good_count
+		                        : k == DiplomacyForm::technologies                                         ? globals::scenario_tech_count
+		                                                                                                 : 0;
+		items(self.items()[k].get(), global, counts[k], 0);
+	}
+	self.book_cursor() = 0;
+}
+
 void diplomacy_form_end_meeting(rc::Cpu& c, DiplomacyForm self) {
 	self.meeting() = 0;
 	if (multiplayer(c)) {
@@ -390,6 +462,7 @@ CIV3_ADAPTER(message_node_delete, civ3::ui::message_node_delete);
 CIV3_ADAPTER(message_list_delete, civ3::ui::message_list_delete);
 CIV3_ADAPTER(message_list_append, civ3::ui::message_list_append);
 CIV3_ADAPTER(diplomacy_form_end_meeting, civ3::ui::diplomacy_form_end_meeting);
+CIV3_ADAPTER(diplomacy_form_reset, civ3::ui::diplomacy_form_reset);
 CIV3_ADAPTER(diplomacy_form_show_drawn, civ3::ui::diplomacy_form_show_drawn);
 CIV3_ADAPTER(diplomacy_form_idle, civ3::ui::diplomacy_form_idle);
 CIV3_ADAPTER(voice_transmit_to, civ3::net::voice_transmit_to);

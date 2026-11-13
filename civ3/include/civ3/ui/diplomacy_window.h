@@ -81,6 +81,13 @@ DiplomacyForm diplomacy_form_surface_delete(rc::Cpu& c, uint32_t surface, uint32
 // (0x0051c8f0), which deletes its nodes.
 TripleNode message_node_delete(rc::Cpu& c, TripleNode self, uint32_t flags);
 TripleList message_list_delete(rc::Cpu& c, TripleList self, uint32_t flags);
+// The screen set as at its start (0x00505670, which its constructor, the
+// tables' load and a save's load call): no other party, meeting (1), every
+// flag, hover and first row cleared, the offers and the player's choices
+// deleted, the other's words none; the categories tradable on both sides,
+// the lists' items on neither, as many as each kind's table holds.
+void diplomacy_form_reset(rc::Cpu& c, DiplomacyForm self);
+
 // The meeting ended (0x00517150): no longer meeting, and the deals between
 // the two that it left ended on both sides, or in a network game sent to
 // end.
@@ -135,6 +142,7 @@ CIV3_NATIVE(thiscall, civ3::ui::message_node_delete, message_node_delete);
 CIV3_NATIVE(thiscall, civ3::ui::message_list_delete, message_list_delete);
 CIV3_NATIVE(thiscall, civ3::ui::message_list_append, message_list_append);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_end_meeting, diplomacy_form_end_meeting);
+CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_reset, diplomacy_form_reset);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_show_drawn, diplomacy_form_show_drawn);
 CIV3_NATIVE(cdecl, civ3::ui::diplomacy_form_idle, diplomacy_form_idle);
 CIV3_NATIVE(cdecl, civ3::net::voice_transmit_to, voice_transmit_to);

@@ -16783,7 +16783,10 @@ recompiled = true
 
 [diplomacy_form_reset]
 address = 0x00505670
-recompiled = true
+args = ["ecx=diplomacy-form"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7" }
+returns = "none"
+level = "readable"
 
 # What they call of the game: the sizes of the objects' records that are
 # not DataIO's, and the screen's, the sound's and the main screen's that a

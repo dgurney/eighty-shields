@@ -69,7 +69,7 @@ CIV3_HAND_WRITTEN(form_construct);
 CIV3_HAND_WRITTEN(sprite_construct);
 CIV3_HAND_WRITTEN(surface_construct);
 CIV3_HAND_WRITTEN(text_field_construct);
-CIV3_RECOMPILED(diplomacy_form_reset);
+CIV3_HAND_WRITTEN(diplomacy_form_reset);
 CIV3_RECOMPILED(form_destruct);
 CIV3_HAND_WRITTEN(popup_destruct);
 CIV3_HAND_WRITTEN(player_has_treaty);
