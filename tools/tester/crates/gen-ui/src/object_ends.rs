@@ -503,13 +503,25 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
         }
         "unused_form_destruct" => block(cx, 0x5AC)?,
         "tile_info_destruct" => block(cx, 0xC74)?,
+        // The INI file (0x468 bytes) as its callers leave it: its folder and name none or blocks, and
+        // its text reader (at 0x24c) closed, where nothing was read or the open failed, or open on a
+        // stream of the stdio world, as its reads leave it (they open it, 0x00427b21 and 0x00427d11,
+        // and only the destructor closes it, 0x00427ad3).
         "ini_file_destruct" | "ini_file_delete" => {
             let at = block(cx, 0x468)?;
             for field in [4, 8] {
                 let held = if edge == Some(0) || cx.rng.random() < 0.3 { 0 } else { block(cx, 0x20)? };
                 cx.st.write(at + field, &d(held));
             }
-            cx.st.write32(at + 0x24C + 0x210, 0);
+            let open = edge_or_choice(cx, edge, &[0, 1]) != 0;
+            let stream = if open {
+                let w = cx.world.as_deref_mut().expect("the INI file's kind has the stdio world");
+                let text: &[u8] = cx.rng.choice(&[&b"[Section]\r\nKey=1\r\n"[..], b"[Section]\r\n", b""]);
+                civ3_gen_world::files::read_stream(cx.rng, cx.lay, cx.st, w, text, None)?
+            } else {
+                0
+            };
+            cx.st.write32(at + 0x24C + 0x210, stream);
             at
         }
         // The victory status screen (its global, 0x8a18 bytes) as its key and button slots find it:

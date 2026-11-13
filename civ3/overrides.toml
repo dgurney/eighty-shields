@@ -19345,19 +19345,21 @@ level = "native"
 # The file's folder and name from a path. Its one caller, the file's
 # constructor (0x00427a00, at 0x00427a5a), passes its own argument on: its
 # caller 0x00404ab0's scenario_resolve result (0x00404ae0), never null.
-# Its destructor and deleting destructor, on a file as its reads leave it,
-# its folder and name none or blocks, its reader closed (an open one's close
-# is text_reader_close's test) and its base's destructor the stub's
+# Its destructor and deleting destructor, on a file as its callers leave
+# it, its folder and name none or blocks, its reader closed or open on a
+# stream of the stdio world, and its reader's base destructor the stub's
 # (object_ends.rs).
 [ini_file_destruct]
 address = 0x00427a80
 args = ["ecx=end-object"]
+globals = { __pioinfo = "stdio-world" }
 returns = "none"
 level = "native"
 
 [ini_file_delete]
 address = 0x004279e0
 args = ["ecx=end-object", "one-of:0,1"]
+globals = { __pioinfo = "stdio-world" }
 level = "native"
 
 [ini_file_set_path]
