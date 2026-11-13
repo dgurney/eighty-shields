@@ -1279,7 +1279,7 @@ void take_turn(rc::Cpu& c, Unit u) {
 		const int32_t left = minus(direct_at<max_move_points>(c, depth, u), u.moves_used());
 		if (left <= 0) return;
 		if (!alive_now(c, depth, u)) return;
-		if (multiplayer(c, depth) && !u.unknown_258()) return;
+		if (multiplayer(c, depth) && !u.network_ready()) return;
 		if (multiplayer(c, depth)) u.path_length() = 0;
 		forget_search(c);
 		if (u.state() == no_orders) {

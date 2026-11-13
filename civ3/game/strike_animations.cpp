@@ -204,7 +204,7 @@ void animate_cruise_missile(Cpu& c, Unit u, int32_t x, int32_t y) {
 	units.last() = units.first();
 	Field<uint32_t>(c.mem, globals::battle_shown) &= ~1u;
 	if (static_cast<uint8_t>(method_at(c, depth, civ3_animation_has_death, a.addr))) {
-		u.unknown_259() = 1;
+		u.spent() = 1;
 		method_at(c, depth, civ3_animator_forget_unit, globals::animator, {u.addr});
 	} else {
 		wait(c, depth, 250);

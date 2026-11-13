@@ -139,7 +139,7 @@ int32_t bombard_direction(Cpu& c, Unit u, int32_t x, int32_t y) {
 		if (multiplayer(c)) {
 			if (static_cast<uint8_t>(call(c, civ3_is_multiplayer_host)))
 				call_method(c, civ3_mp_send_air_bombard, globals::mp_object, {u32(u.id()), u32(x), u32(y), u32(direction)});
-			u.unknown_258() = 0;
+			u.network_ready() = 0;
 			return -1;
 		}
 	} else {

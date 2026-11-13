@@ -537,10 +537,10 @@ void animator_draw_units(rc::Cpu& c, Animator self, uint32_t changed, uint8_t x_
 	const auto has = [&](const Unit& u, uint32_t ability) {
 		return static_cast<uint8_t>(method_at(c, depth, civ3_unit_has_ability, u.addr, {ability})) != 0;
 	};
-	// An attack's animation (kinds 3 to 5) of a unit whose 258 is set.
+	// An attack's animation (kinds 3 to 5) of a unit that is network_ready.
 	const auto attacking = [](const Unit& u) {
 		const int32_t kind = u.animation().kind();
-		return (kind == 3 || kind == 4 || kind == 5) && u.unknown_258();
+		return (kind == 3 || kind == 4 || kind == 5) && u.network_ready();
 	};
 	// The idle kind queued through the animation's folded 4-byte setter
 	// (its +4's +8, queued_kind).
@@ -616,7 +616,7 @@ void animator_collect_units(rc::Cpu& c, Animator self) {
 			const int32_t wy = static_cast<int32_t>(method_at(c, depth, civ3_map_wrap_y, globals::map, {u32(y)}));
 			if (wx < 0 || wx >= map.width() || wy < 0 || wy >= map.height() || ((wx ^ wy) & 1)) continue;
 			const Unit u(c, method_at(c, depth, civ3_main_screen_unit_at, screen.addr, {u32(wx), u32(wy), 0}));
-			if (!u || u.unknown_259()) continue;
+			if (!u || u.spent()) continue;
 			if (!u.unknown_24f() && !u.unknown_24e() &&
 			    !static_cast<uint8_t>(method_at(c, depth, civ3_unit_seen_by, u.addr, {rc::rd32(c.mem, globals::screen_player), u32(wx), u32(wy)})))
 				continue;

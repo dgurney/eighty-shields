@@ -132,7 +132,7 @@ uint32_t animator_remove_animation(rc::Cpu& c, Animator self, uint32_t effect, u
 // the vector one shorter).
 void animator_forget_unit(rc::Cpu& c, Animator self, Unit u);
 // The animated units (`timers`) on the map drawn (0x004f08f0): in a network
-// game an army attacking (its animation's kind 3 to 5, with its 258 set)
+// game an army attacking (its animation's kind 3 to 5, network_ready)
 // has its units' animations and its own queue their idle one; each one's
 // animation stepped, an army's top defender's too (its id cleared where the
 // list has none); placed by its view, its frame's rectangle (0x005cbc30)

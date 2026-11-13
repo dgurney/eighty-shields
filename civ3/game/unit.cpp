@@ -105,9 +105,9 @@ CIV3_THISCALL(unit_base_construct, 0) {
 	u.unknown_254() = -1;
 	u.bombard_x() = -1;
 	u.bombard_y() = -1;
-	u.unknown_258() = 1;
+	u.network_ready() = 1;
 	u.record_version() = Unit::current_record_version;
-	u.unknown_259() = 0;
+	u.spent() = 0;
 	return u.addr;
 }
 

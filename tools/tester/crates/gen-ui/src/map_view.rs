@@ -547,7 +547,7 @@ fn battle_animator(cx: &mut Cx) -> R<i64> {
 
 /// The animator's animated units (its timers) of a units' world: units on its map mostly (the draw skips one off
 /// it), their animations of the kinds the game plays (Animation::Kind: none, idle, the attacks 3 to 5, a death),
-/// the 258 a unit's init sets and a strike clears, the 184 drawn ones have, their rectangles on the screen; an
+/// its network_ready, which a unit's init sets and an air strike's sending clears, the 184 drawn ones have, their rectangles on the screen; an
 /// army's top defender one of the world's units, none (-1) or the id of a slot the list no longer fills (a
 /// unit since deleted).
 fn units_animator(cx: &mut Cx) -> R<i64> {
@@ -582,7 +582,7 @@ fn units_animator(cx: &mut Cx) -> R<i64> {
 
 /// The animator as its gathering of the units to animate finds it: a units' world's units animated now (its
 /// timers) and in the battle's units (a vector), their flags of moving and fighting and being animated (the
-/// 24d to 250, 259, 5d), their animations loaded or not (111); the screen's tiles (main_screen's 0x4e70 to
+/// 24d to 250, spent (259), 5d), their animations loaded or not (111); the screen's tiles (main_screen's 0x4e70 to
 /// 0x4e7c), a few columns and rows of the map, and the unit main_screen_unit_at's stub shows on them (the
 /// global screen's 0x5000), one of the world's or none.
 fn collect_animator(cx: &mut Cx) -> R<i64> {

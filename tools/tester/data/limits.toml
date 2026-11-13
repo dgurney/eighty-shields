@@ -454,15 +454,15 @@ lo = -1
 hi = 12
 why = "a worker's job, the map's index of it of the 13 TFRM records, or -1 for none (unit_set_state and unit_move set -1, 0x005b3227, 0x005bd27d)"
 
-["units[]|unknown_258"]
+["units[]|network_ready"]
 lo = 0
 hi = 1
-why = "a byte that unit_init sets to 1 (civ3/game/unit.cpp) and a strike's end clears (civ3/game/unit_strikes.cpp), which nothing else writes but through the whole unit's copy"
+why = "the network game's flag that the unit may act: unit_init sets 1 (civ3/game/unit.cpp), the sending of an air strike clears it (civ3/game/unit_strikes.cpp, 0x005c12db), unit_send_animation sets its bool argument (0x005cd4a1); nothing else writes it but through the whole unit's copy"
 
-["units[]|unknown_259"]
+["units[]|spent"]
 lo = 0
 hi = 1
-why = "a byte that a unit's init and spawn clear (civ3/game/unit.cpp, unit_spawn.cpp) and a strike's animation sets to 1 (civ3/game/strike_animations.cpp, 0x005c928e), as a byte flag"
+why = "a spent cruise missile's flag: a unit's init and spawn clear it (civ3/game/unit.cpp, unit_spawn.cpp, 0x005b29a3, 0x005bba23) and the missile's strike sets 1 once its death has played (civ3/game/strike_animations.cpp, 0x005c928e)"
 
 ["units[]|animation.kind"]
 lo = 0

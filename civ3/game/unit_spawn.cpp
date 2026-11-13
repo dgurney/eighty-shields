@@ -86,7 +86,7 @@ void init(rc::Cpu& c, Unit u, int32_t id, int32_t type, int32_t owner, int32_t t
 	u.y() = -1;
 	u.previous_x() = -1;
 	u.previous_y() = -1;
-	u.unknown_259() = 0;
+	u.spent() = 0;
 	u.owner() = owner;
 	u.barbarian_tribe() = tribe;
 	u.race() = Field<int32_t>(c.mem, globals::players_race + u32(owner) * uint32_t{sizeof(Player::Layout)});

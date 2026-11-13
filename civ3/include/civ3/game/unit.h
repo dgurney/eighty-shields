@@ -118,8 +118,8 @@ struct UnitLayout {
 	uint8_t unknown_250;               // 0x250, 0
 	uint8_t pad6[0x254 - 0x251];
 	int32_t unknown_254;               // 0x254, -1
-	uint8_t unknown_258;               // 0x258, 1
-	uint8_t unknown_259;               // 0x259, 0
+	uint8_t network_ready;             // 0x258, a network game's: it may act (unit_orders.cpp) and its attack is animated (animator_draw_units); 1 from init, cleared as its air strike is sent to the others (unit_strikes.cpp), set by unit_send_animation's argument (0x005cd490)
+	uint8_t spent;                     // 0x259, a cruise missile whose death has played (strike_animations.cpp, 0x005c928e), which the animator no longer gathers (animator_collect_units); 0 from init and spawn
 	uint8_t pad7[0x25c - 0x25a];
 	int32_t screen_rect[4];            // 0x25c, nothing of the constructor's [guess: where it was last drawn]
 	int32_t unknown_26c[4];            // 0x26c, from init
@@ -185,8 +185,8 @@ static_assert(offsetof(UnitLayout, unknown_24e) == 0x24e);
 static_assert(offsetof(UnitLayout, unknown_24f) == 0x24f);
 static_assert(offsetof(UnitLayout, unknown_250) == 0x250);
 static_assert(offsetof(UnitLayout, unknown_254) == 0x254);
-static_assert(offsetof(UnitLayout, unknown_258) == 0x258);
-static_assert(offsetof(UnitLayout, unknown_259) == 0x259);
+static_assert(offsetof(UnitLayout, network_ready) == 0x258);
+static_assert(offsetof(UnitLayout, spent) == 0x259);
 static_assert(offsetof(UnitLayout, screen_rect) == 0x25c);
 static_assert(offsetof(UnitLayout, unknown_26c) == 0x26c);
 static_assert(offsetof(UnitLayout, animation) == 0x27c);
@@ -201,7 +201,7 @@ struct Unit : View<Unit, UnitLayout> {
 	            group_move, captive_type, captive_race, unknown_1ed, record_version, leader_kind, escorters,
 	            unknown_22c, unknown_230, unknown_234, unknown_238, unknown_23c, unknown_240, unknown_244,
 	            opponent, unknown_24c, unknown_24d, unknown_24e, unknown_24f, unknown_250, unknown_254,
-	            unknown_258, unknown_259, screen_rect, unknown_26c, animation)
+	            network_ready, spent, screen_rect, unknown_26c, animation)
 
 	// The UNIT record's format that the game writes: from 2 on, the escorters
 	// follow it.
