@@ -6695,7 +6695,9 @@ level = "native"
 
 [tutorial_key_check]
 address = 0x005b0d80
-recompiled = true
+args = ["ecx=tutorial-lessons"]
+returns = "none"
+level = "native"
 
 [timer_reset]
 address = 0x006207b0
@@ -38307,3 +38309,116 @@ address = 0x00539e50
 args = ["ecx=diplomacy-colours", "span:0,31"]
 level = "native"
 
+[tutorial_show_lesson]
+address = 0x005b0cf0
+# Its one caller, the unit's lessons, passes the keys of the strategic resource and of connecting cities with
+# the lessons' flag 0x4000 (0x005b0f72, 0x005b0fcb).
+args = ["ecx=tutorial-lessons", "only-of:0x0072eccc,0x0072eca0", "only-of:0x4000"]
+returns = "none"
+level = "native"
+
+[tutorial_unit_lessons]
+address = 0x005b0da0
+args = ["ecx=tutorial-lessons"]
+globals = { map = "map-world", scenario_goods = "biq-records:GOOD", scenario_good_count = "only-of:26", current_unit = "tutorial-unit" }
+returns = "none"
+level = "native"
+
+[tutorial_city_site_lesson]
+address = 0x005b1050
+args = ["ecx=tutorial-lessons", "tutorial-unit"]
+globals = { map = "map-world", scenario_goods = "biq-records:GOOD", scenario_good_count = "only-of:26", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "al"
+level = "native"
+
+[tutorial_irrigate_lesson]
+address = 0x005b1170
+args = ["ecx=tutorial-lessons", "tutorial-unit"]
+globals = { map = "map-world", scenario_goods = "biq-records:GOOD", scenario_good_count = "only-of:26", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "al"
+level = "native"
+
+[tutorial_mine_lesson]
+address = 0x005b12d0
+args = ["ecx=tutorial-lessons", "tutorial-unit"]
+globals = { map = "map-world", scenario_goods = "biq-records:GOOD", scenario_good_count = "only-of:26", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "al"
+level = "native"
+
+[tutorial_road_lesson]
+address = 0x005b1480
+args = ["ecx=tutorial-lessons", "tutorial-unit"]
+globals = { map = "map-world", scenario_goods = "biq-records:GOOD", scenario_good_count = "only-of:26", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "al"
+level = "native"
+
+[tutorial_luxury_lesson]
+address = 0x005b15f0
+args = ["ecx=tutorial-lessons", "tutorial-unit"]
+globals = { map = "map-world", scenario_goods = "biq-records:GOOD", scenario_good_count = "only-of:26", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "al"
+level = "native"
+
+[tutorial_one_city_lesson]
+address = 0x005b1710
+args = ["ecx=tutorial-lessons", "tutorial-unit"]
+globals = { map = "map-world", scenario_goods = "biq-records:GOOD", scenario_good_count = "only-of:26", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "al"
+level = "native"
+
+[tutorial_draw_pointer]
+address = 0x005b1ac0
+# Its one caller, the city screen lessons' pointers (0x005b1c29 and on), passes points on the screen, the
+# city screen and a box of its frame.
+args = ["ecx=tutorial-lessons", "span:0,1023", "span:0,767", "span:0,1023", "span:0,767", "screen-object:city_form", "buffer:16"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[tutorial_unit_type_needing]
+address = 0x005b1d10
+# Its one caller passes a resource near the unit (tutorial_strategic_resource_near): a GOOD record's index.
+args = ["ecx=tutorial-lessons", "span:0,25"]
+globals = { map = "map-world", current_unit = "tutorial-unit" }
+returns = "eax"
+level = "native"
+
+[tutorial_city_site_kind]
+address = 0x005b1d60
+args = ["ecx=tutorial-lessons", "tutorial-site", "buffer:4"]
+returns = "eax"
+level = "native"
+
+[tutorial_strategic_resource_near]
+address = 0x005b1e90
+args = ["ecx=tutorial-lessons", "tutorial-unit"]
+globals = { map = "map-world", scenario_goods = "biq-records:GOOD", scenario_good_count = "only-of:26", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "eax"
+level = "native"
+
+[tutorial_luxury_near]
+address = 0x005b1fd0
+args = ["ecx=tutorial-lessons", "tutorial-unit"]
+globals = { map = "map-world", scenario_goods = "biq-records:GOOD", scenario_good_count = "only-of:26", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "eax"
+level = "native"
+
+[tutorial_popup_close]
+address = 0x005b2110
+args = ["ecx=tutorial-popup"]
+returns = "none"
+level = "native"
+
+[tutorial_popup_paint]
+address = 0x005b2140
+args = ["ecx=tutorial-popup"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[tutorial_popup_part_delete]
+address = 0x005b2150
+args = ["ecx=tutorial-popup-part", "one-of:0,1"]
+globals = { name_list_vbtable = "image" }
+returns = "eax"
+level = "native"

@@ -141,16 +141,39 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
             for list in [0x1418, 0x13e8] {
                 cx.st.write(popup + list + 4, &d(cx.places["name_list_vbtable"]));
             }
+            if cx.ctx.function == "tutorial_popup_paint" {
+                // The lessons' pointers that its paint draws: the city screen's lessons given or not, their
+                // pointers shown, and the screen's and the city screen's surfaces (their 0x274), whose jgl
+                // surfaces the pointers copy between (their slot 0x40).
+                let tutorial = popup - TUTORIAL_POPUP;
+                cx.st.write(tutorial + 0x1D, &[cx.rng.randrange_to(2) as u8]);
+                let showing: Vec<i64> = (0..3).map(|_| cx.rng.randrange_to(2)).collect();
+                cx.st.write(tutorial + 0xC4, &words(&showing));
+                let copy = table(cx, &[(0x40, "thiscall3")])?;
+                for screen in ["main_screen", "city_form"] {
+                    let jgl = place(cx, 4)?;
+                    cx.st.write(jgl, &d(copy));
+                    cx.st.write(cx.places[screen] + 0x278, &d(jgl));
+                }
+            }
             popup
+        }
+        // The tutorial's popup's part (its 0x274, its surface's part), whose vtable's slot 0xc deletes the popup.
+        "tutorial-popup-part" => {
+            let popup = form(cx, "tutorial", 0x2794, TUTORIAL_POPUP)? + TUTORIAL_POPUP;
+            for list in [0x1418, 0x13e8] {
+                cx.st.write(popup + list + 4, &d(cx.places["name_list_vbtable"]));
+            }
+            popup + 0x274
         }
         b => unreachable!("screen_statics: no kind {b}"),
     }))
 }
 
 pub fn module() -> civ3_gen_core::registry::Module {
-    let mut kinds: Vec<_> = ["unused-form", "unused-form-surface", "wonder-movie", "wonder-movie-surface", "tile-info-surface", "tutorial-object", "tutorial-popup"]
+    let mut kinds: Vec<_> = ["unused-form", "unused-form-surface", "wonder-movie", "wonder-movie-surface", "tile-info-surface", "tutorial-object", "tutorial-popup", "tutorial-popup-part"]
         .iter()
-        .map(|b| common::kind(b, 1, &[]).wide())
+        .map(|b| common::kind(b, 1, if *b == "tutorial-popup" { &["thiscall3"] } else { &[] }).wide())
         .collect();
     kinds.push(common::kind("replay-screen-static", 1, &[]));
     for b in ["victory-screen", "victory-screen-surface"] {

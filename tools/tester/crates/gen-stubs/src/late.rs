@@ -182,6 +182,9 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x005c1ad0, "unit_can_perform_command", 1, true),
     (0x005d4290, "territory_claimant_at", 2, true),
     (0x005d4370, "territory_hole_owner", 4, true),
+    // The tutorial popup's text and the game popup's close, which its paint and its close end in.
+    (0x00613bb0, "popup_draw_text", 0, true),
+    (0x0049f520, "game_popup_hide_head", 0, true),
     (0x004dd800, "main_screen_draw_city_site", 0, true),
     // And its oval under a unit and the selected unit's marker.
     (0x005f84b0, "sprite_draw_keyed_scaled", 8, true),

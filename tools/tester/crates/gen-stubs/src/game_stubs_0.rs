@@ -555,7 +555,12 @@ fn game_stubs_0_4(t: &mut Tables) {
     t.game("main_screen_hut_message", g(6, rl(&["ret"])).game());
     t.game("map_resource_count", g(1, rl(&["ret 4"])).this().game());
     t.game("map_set_resource_count", g(2, rl(&["ret 8"])).this().game());
-    t.game("game_city_site_value", g(5, rl(&["ret 20"])).this().game());
+    // A site's value, and its counts written to its record (the fifth argument) where a world gives them
+    // (marks::tutorial::SITE_COUNTS).
+    t.game("game_city_site_value", g(5, cat(&[&RESULT, &l(&["push esi", "push edi", "push ecx",
+        &format!("mov esi, dword ptr [{:#x}]", tutorial::SITE_COUNTS), "test esi, esi", "jz 9f",
+        "mov edi, dword ptr [esp+32]", "test edi, edi", "jz 9f", "mov ecx, 11", "cld", "rep movsd", "9:", "pop ecx",
+        "pop edi", "pop esi", "ret 20"])])).this().game());
     t.game("player_create_city", g(6, cat(&[&RESULT, &l(&["test al, 1", "mov eax, 0", "jz 4f",
         &format!("cmp dword ptr [{:#x}], {:#x}", unit_move::CITY_MADE, unit_move::CITY_MADE_MARK), "jne 5f", "4:"]),
         &world_object(unit_move::HUT_CITY), &l(&["5:", "ret 24"])])).this().game());

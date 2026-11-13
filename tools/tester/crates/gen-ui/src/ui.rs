@@ -2044,6 +2044,79 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
                 int(string(cx, name)?)
             }
         }
+        "tutorial-unit" => {
+            // The selected unit the tutorial's lessons are of: a units' world's unit, a settler (type 0), a worker
+            // (1) or of another of the world's types; the selected unit (current_unit) mostly, none now and then;
+            // its owner's cities, 0 to 3 (the lessons of one city and of connecting them).
+            use civ3_gen_units::unit_queries::{self as uq, Query, UnitRules};
+            if cx.ctx.get::<Query>().is_none() {
+                uq::make_world(cx, None)?;
+            }
+            let q = cx.ctx.get::<Query>().cloned().expect("the world just made");
+            let n = cx.ctx.get::<UnitRules>().map(|r| r.n).unwrap_or(2);
+            let other = cx.rng.randrange(2.min(n - 1).max(0), n.max(1));
+            let ty = *cx.rng.choice_ref(&[0, 1, 1, other]);
+            cx.st.write32(q.unit + 0x40, ty);
+            let selected = if cx.rng.random() < 0.9 { q.unit } else { 0 };
+            cx.st.write32(cx.places["current_unit"], selected);
+            let owner = civ3_gen_units::read32(cx.st, q.unit + 0x34);
+            cx.st.write32(cx.places["players"] + 0x20E4 * owner + 0x194, cx.rng.randrange_to(4));
+            // The counts of the unit's tile's site value (game_city_site_value's record), each 0 to 6, which
+            // its stub writes (marks::tutorial::SITE_COUNTS), for the lesson of a good city site.
+            let counts: Vec<i64> = (0..11).map(|_| cx.rng.randrange_to(7)).collect();
+            let at = civ3_gen_units::place(cx, &words(&counts))?;
+            cx.ctx.site_counts = at;
+            // The city nearest the unit that find_nearest_city's stub gives (marks::city_turn::NEAREST_CITY), now
+            // and then none: its name (0x1e0) and its citizens' list (0xdc: free slots 0x0c, last slot 0x10), of 1
+            // to 8 citizens; and the distances the search leaves, which its stub keeps where they are above 0.
+            let city = if cx.rng.random() < 0.8 {
+                let mut c = Sparse::new(0x544);
+                c.put(0x1E0, b"Rome\0");
+                let last = cx.rng.randrange(0, 10);
+                let free = cx.rng.randrange(0, 2.min(last + 1));
+                c.put(0xDC + 0xC, &words(&[free, last]));
+                civ3_gen_units::place_sparse(cx, &c)?
+            } else {
+                0
+            };
+            cx.st.write32(civ3_gen_stubs::marks::city_turn::NEAREST_CITY, city);
+            for g in ["nearest_city_distance", "nearest_city_steps"] {
+                cx.st.write32(cx.places[g], cx.rng.randrange(1, 20));
+            }
+            // The scenario's techs (the install's TECH records, which a GOOD record's tech is one of, or -1) and
+            // who knows each, a bit per player (game.h's per_tech_1), which the lessons near a resource ask of
+            // its tech.
+            let techs = real_biq::counts("TECH").first().copied().unwrap_or(83);
+            cx.st.write32(cx.places["scenario_tech_count"], techs);
+            let masks: Vec<i64> = (0..techs).map(|_| cx.rng.getrandbits(32)).collect();
+            let known = civ3_gen_units::place(cx, &words(&masks))?;
+            cx.st.write32(cx.places["game"] + 0x4F4, known);
+            // Resources on the map's tiles now and then (the strategic resource's and luxury's lessons near the
+            // unit): one of the test's 26 GOOD records (invariants::the_map); and hills and mountains.
+            if let Some(m) = cx.ctx.world_map.clone() {
+                let flags = civ3_gen_world::world::TILE.f("flags");
+                for t in m.pool.iter().chain([&m.dummy]) {
+                    let r = if cx.rng.random() < 0.5 { cx.rng.randrange_to(26) } else { -1 };
+                    cx.st.write32(t + 0x8, r);
+                    // Hills (5) and mountains (6) now and then, a terrain and base of their own (the mine's lesson).
+                    if cx.rng.random() < 0.4 {
+                        let at = t + flags.off + 4;
+                        let terrain = *cx.rng.choice_ref(&[5, 6]);
+                        let v = civ3_gen_units::read32(cx.st, at) & !0xFF00 | terrain << 12 | terrain << 8;
+                        cx.st.write32(at, v);
+                    }
+                }
+            }
+            // Of the selected unit's lessons (tutorial_unit_lessons, which reads it from current_unit, the global
+            // this kind is given to), the selected unit or none; of the others the unit.
+            int(if cx.ctx.function == "tutorial_unit_lessons" { selected } else { q.unit })
+        }
+        "tutorial-site" => {
+            // A site's value's counts (game_city_site_value's record of 11), as the lessons of a good city site
+            // read them: each 0 to 6.
+            let counts: Vec<i64> = (0..11).map(|_| cx.rng.randrange_to(7)).collect();
+            int(civ3_gen_units::place(cx, &words(&counts))?)
+        }
         "tutorial-lessons" => {
             // The tutorial (0x00c9c440) as a game leaves it: running or not, its lesson of disorder given
             // or not yet, and its popup (0xd0), whose text slot (0x170) is a callback.
@@ -2051,6 +2124,30 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             cx.st.write(at + 0x1C, &[cx.rng.randrange_to(2) as u8]);
             cx.st.write32(at + 0x5C, *cx.rng.choice_ref(&[0, 0, 1, 3]));
             write_table(cx, at + 0xD0, &[(0x170, "thiscall6")])?;
+            if cx.ctx.function.starts_with("tutorial_") && cx.ctx.function != "tutorial_city_screen_lessons"
+                && cx.ctx.function != "tutorial_disorder_lesson"
+            {
+                // The unit's lessons' counts, each given once or not yet (their tests take them one at a time),
+                // its four texts, which the lessons pass on, the city screen's lessons given or not and their
+                // pointers shown, and its popup's place and flags.
+                let given: Vec<i64> = (0..22).map(|_| *cx.rng.choice_ref(&[0, 0, 1])).collect();
+                cx.st.write(at + 0x20, &words(&given));
+                let texts: Vec<i64> = (0..4).map(|_| civ3_gen_units::place(cx, b"text\0")).collect::<R<_>>()?;
+                cx.st.write(at + 0x2784, &words(&texts));
+                cx.st.write(at + 0x1D, &[cx.rng.randrange_to(2) as u8]);
+                let showing: Vec<i64> = (0..3).map(|_| cx.rng.randrange_to(2)).collect();
+                cx.st.write(at + 0xC4, &words(&showing));
+                let (x, y) = (cx.rng.randrange(0, 600), cx.rng.randrange(0, 400));
+                cx.st.write(at + 0xD0 + 0x1FD0, &words(&[x, y]));
+                cx.st.write32(at + 0xD0 + 0x1F80, cx.rng.getrandbits(32) & 0x00FF3FFF);
+                // The screen's surface and the city screen's (their 0x274), whose jgl surfaces the pointers copy
+                // between (their slot 0x40).
+                let copy = table(cx, &[(0x40, "thiscall3")])?;
+                for screen in ["main_screen", "city_form"] {
+                    let jgl = civ3_gen_units::place(cx, &d(copy))?;
+                    cx.st.write32(cx.places[screen] + 0x278, jgl);
+                }
+            }
             if cx.ctx.function == "tutorial_city_screen_lessons" {
                 // The city screen's lessons: given or not yet, their counts and flags of what shows,
                 // and its popup's place and flags, which the shields' lesson moves the screen's
@@ -2479,7 +2576,9 @@ fn kinds() -> Vec<KindDecl> {
         KindDecl::new("icon-unit-type", 3),
         KindDecl::new("hut-value", 1),
         KindDecl::new("animation-info", 1),
-        kind("tutorial-lessons", 1, &["thiscall6"]),
+        kind("tutorial-lessons", 1, &["thiscall6", "thiscall3"]),
+        KindDecl::new("tutorial-unit", 1).wide(),
+        KindDecl::new("tutorial-site", 1),
         kind("main-screen-units", 3, &["thiscall0", "thiscall1"]).wide(),
         KindDecl::new("main-screen-unit", 3),
         kind("main-screen-keys", 2, &["thiscall0", "thiscall1", "thiscall2", "popup_text", "thiscall3"]).wide(),

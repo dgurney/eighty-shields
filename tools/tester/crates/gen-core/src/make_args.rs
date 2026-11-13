@@ -1493,6 +1493,7 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
             (LOG_COUNT, 0),
             (PUMP_CLEARS, ctx.pump_clears),
             (POINT_TILE, ctx.point_tile),
+            (civ3_gen_stubs::marks::tutorial::SITE_COUNTS, ctx.site_counts),
             (LOG_HASH, FNV),
             (LOG_PTR, log),
             (LOG_END, log + LOG_SIZE),

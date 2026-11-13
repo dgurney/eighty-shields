@@ -36,6 +36,9 @@ pub struct Ctx {
     /// The tile that main_screen_tile_from_point's stub writes where its pointers say (consts::POINT_TILE):
     /// x in the low half, y in the high, or 0 for none written.
     pub point_tile: i64,
+    /// The site's counts that game_city_site_value's stub writes to its record (marks::tutorial::SITE_COUNTS):
+    /// their address, or 0 for none written.
+    pub site_counts: i64,
     /// "first-results": a kind's own first results of the queue.
     pub first_results: Vec<i64>,
     /// "drawing": jgl's world is made.
