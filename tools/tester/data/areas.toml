@@ -497,16 +497,25 @@ unreachable = [0x004a0bd0, 0x004a87d0, 0x004aabb0, 0x0052d890, 0x00540c80, 0x005
 # buffer (0x005cd6b0, from flak_units_construct's 0x005b2590,
 # civ3/game/unit_statics.cpp); and the save's copy of a name with its
 # end-of-file byte (0x005cdc70, from save_game's 0x00591bb0,
-# civ3/game/save.cpp). No code or data takes their addresses.
+# civ3/game/save.cpp); two copies of the flavours' vector's elements
+# (0x0052ddb0 and 0x0052de90, from
+# flavor_vector_insert's 0x0052d900, civ3/game/biq/flavor.cpp); a tile's
+# copy (0x005d9a10, from map_world_record_size's 0x005d9740,
+# civ3/game/map_save.cpp, which copies only what the record's size
+# reads); and a tile's free of its blocks, the one at 0x14c first (0x005eb3e0, from
+# map_free's 0x005d8a70, civ3/game/map_life.cpp). No code or data takes
+# their addresses.
 [libraries.save_inlined_helpers]
 title = "Scenario, save and record helpers inlined by their callers"
 issue = 336
-code = [[0x004a0640, 0x004a0645], [0x005426b0, 0x005426b4], [0x0058bea0, 0x0058beca], [0x0058bf20, 0x0058bf64],
-        [0x0058c1d0, 0x0058c1fa], [0x00593f20, 0x00593f26], [0x00593f30, 0x00593f36], [0x0059b5d0, 0x0059b5e6],
-        [0x0059b5f0, 0x0059b605], [0x0059b610, 0x0059b621], [0x0059b680, 0x0059b69b], [0x005cd6b0, 0x005cd74d],
-        [0x005cdc70, 0x005cdcae]]
-unreachable = [0x004a0640, 0x005426b0, 0x0058bea0, 0x0058bf20, 0x0058c1d0, 0x00593f20, 0x00593f30, 0x0059b5d0,
-               0x0059b5f0, 0x0059b610, 0x0059b680, 0x005cd6b0, 0x005cdc70]
+code = [[0x004a0640, 0x004a0645], [0x0052ddb0, 0x0052de82], [0x0052de90, 0x0052e05d], [0x005426b0, 0x005426b4],
+        [0x0058bea0, 0x0058beca], [0x0058bf20, 0x0058bf64], [0x0058c1d0, 0x0058c1fa], [0x00593f20, 0x00593f26],
+        [0x00593f30, 0x00593f36], [0x0059b5d0, 0x0059b5e6], [0x0059b5f0, 0x0059b605], [0x0059b610, 0x0059b621],
+        [0x0059b680, 0x0059b69b], [0x005cd6b0, 0x005cd74d], [0x005cdc70, 0x005cdcae], [0x005d9a10, 0x005d9aa0],
+        [0x005eb3e0, 0x005eb43a]]
+unreachable = [0x004a0640, 0x0052ddb0, 0x0052de90, 0x005426b0, 0x0058bea0, 0x0058bf20, 0x0058c1d0, 0x00593f20,
+               0x00593f30, 0x0059b5d0, 0x0059b5f0, 0x0059b610, 0x0059b680, 0x005cd6b0, 0x005cdc70, 0x005d9a10,
+               0x005eb3e0]
 
 # The game's subsystems, which the report counts within the game's code
 # (#112): each is the code that its seeds dominate, every path to it from
@@ -527,7 +536,7 @@ unreachable = [0x004a0640, 0x005426b0, 0x0058bea0, 0x0058bf20, 0x0058c1d0, 0x005
 [subsystems.scenario]
 title = "the scenario data: the rules' records and readers"
 issue = 81
-rest = [279, 321, 336, 337, 338, 342]
+rest = [279, 321, 337, 338, 341, 342]
 entries = ["biq_*", "scenario_*", "terrain*", "unit_type*", "resource*", "int_list_*", "flavor_vector_*"]
 # The texts and art read again after a scenario loads, and the scenario
 # screen's list.
@@ -536,7 +545,7 @@ addresses = [0x0059a760, 0x0059fc70]
 [subsystems.map]
 title = "the map and its tiles"
 issue = 108
-rest = [336, 337, 338, 341, 342]
+rest = [337, 338, 341, 342]
 entries = ["map_*", "tile_*", "neighbor_offset", "city_owner_at", "building_owner_at", "combat_occupier_at",
            "occupier_at", "holder_at", "count_units_at", "count_units_at_unit", "find_nearest_city",
            "path_finder_*"]
@@ -598,7 +607,7 @@ addresses = [0x00561440, 0x00561480, 0x0055a8d0, 0x0055aa10, 0x0055a7e0, 0x004a8
 [subsystems.cities]
 title = "cities and their turn"
 issue = 108
-rest = [236, 283, 337, 338, 341, 342]
+rest = [234, 236, 337, 338, 341, 342]
 entries = ["city_*", "culture_building_points", "culture_opinion", "culture_add_turn"]
 # The city's, but the AI's slots 0x3c and 0x58, and its base's.
 vtables = [[0x0066dc78, 15], [0x0066dcb8, 6], [0x0066dcd4, 5], [0x00668fa8, 28]]
@@ -654,7 +663,7 @@ entries = ["game_loop", "game_people_turns", "perform_interturn", "player_begin_
 [subsystems.game_end]
 title = "the end of the game"
 issue = 227
-rest = [59, 279, 283, 321, 336]
+rest = [59, 234, 279, 283, 321]
 entries = ["game_check_victory", "game_united_nations_vote", "player_accepts_un_election", "player_un_vote",
            "player_check_elimination", "game_end", "main_screen_retire", "game_turn_score",
            "game_update_score_averages", "game_culture_to_win", "history_record_turn", "history_rank_cities",
@@ -779,7 +788,7 @@ vtables = [[0x0066dcb4, 1], [0x0066dcd0, 1], [0x0066cb54, 1], [0x0066cb8c, 2]]
 [subsystems.new_game]
 title = "map generation and the new game's setup"
 issue = 219
-rest = [336]
+done = true
 entries = ["game_set_up", "map_generate_world", "map_set_up_scenario", "map_place_scenario_things",
            "game_start_players", "map_reveal", "map_place_start_locations", "map_mark_chokepoints", "player_start",
            # The steps and their helpers and a scenario's placers, which the
@@ -804,7 +813,7 @@ vtables = [[0x00670194, 4]]
 [subsystems.interface]
 title = "the interface: the game's screens"
 issue = 239
-rest = [58, 234, 236, 238, 279, 280, 283, 336, 337, 338, 341, 342]
+rest = [58, 234, 236, 238, 279, 280, 283, 337, 338, 341, 342]
 entries = ["main_screen_key_down", "main_screen_issue_command", "main_gui_button_press",
            "main_screen_right_click_tile", "animator_update", "city_form_show", "diplomacy_form_do_diplomacy",
            "popup_show", "game_start", "civilopedia_open",
@@ -990,8 +999,8 @@ addresses = [0x00538960, 0x00538d30, 0x00542330, 0x00542450]
 # The report's rows of the game's code that no subsystem's seeds dominate:
 # what only the subsystems' code reaches, and the rest.
 [shared]
-rest = [234, 236, 279, 280, 283, 322, 324, 325, 326, 336, 337, 338, 341, 342]
+rest = [234, 236, 279, 280, 283, 322, 324, 325, 326, 337, 338, 341, 342]
 
 [none]
-rest = [59, 234, 236, 237, 238, 279, 280, 283, 320, 321, 322, 324, 325, 326, 336, 337, 338,
+rest = [59, 234, 236, 237, 238, 279, 280, 283, 320, 321, 322, 324, 325, 326, 337, 338,
         341, 342]

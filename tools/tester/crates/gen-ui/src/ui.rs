@@ -1418,6 +1418,32 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "context-menu" => int(menu(cx, edge)?),
         "menu-text" => int(menu_text(cx, edge)?),
         "popup-show" => int(show(cx, edge)?),
+        "dawn-civilizations" => {
+            // The scenario's civilizations (RACE records, 0x974 bytes), as far as the Dawn of Man's popup
+            // asks them: each its vtable's trait test (0), adjective and noun (8, 0x18: the record itself,
+            // whose first bytes are then the text) and free techs (0x1c), for any of the 32 players' races.
+            const SIZE: i64 = 0x974;
+            const COUNT: i64 = 32;
+            let vtable = table(cx, &[(0x0, "civ_has_trait"), (0x8, "getter"), (0x18, "getter"), (0x1C, "civ_free_tech")])?;
+            let first = place(cx, SIZE * COUNT)?;
+            for k in 0..COUNT {
+                cx.st.write(first + k * SIZE, &words(&[vtable, 0]));
+            }
+            int(first)
+        }
+        "popup-form-mark" => {
+            // For a global's place: the game's popup that get_popup_form's stub gives (POPUP_FORM), with
+            // its text slot (0x170) and its showing's (0x184).
+            popup_form(cx)?;
+            // Its title none, as its script's read leaves it before the title is set: the popup's reset
+            // at each read without the kept flag (0x80) frees it (0x0060ffe6).
+            if let Some(form) = cx.st.read_word32(POPUP_FORM) {
+                cx.st.write32(form + 0x5C8, 0);
+            }
+            // The static form's own first dword, its vtable as its constructor gives it
+            // (construct_game_popup: popup_vtable).
+            int(cx.places["popup_vtable"])
+        }
         "ui-font" => int(font(cx)?),
         "name-list" => int(name_list(cx, edge)?),
         "list-box" => int(list_box(cx, edge)?),
@@ -1425,6 +1451,19 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "window" => int(window(cx, edge)?),
         "main-screen" => {
             let at = main_screen(cx, edge)?;
+            if cx.ctx.function == "main_screen_victory_movie" {
+                // Its show (0x128) before the movie, and the map's music, none or a playlist whose fade
+                // (0x34) is a callback.
+                write_table(cx, at, &[(0x128, "thiscall0")])?;
+                let music = if cx.rng.random() < 0.3 {
+                    0
+                } else {
+                    let m = place(cx, 4)?;
+                    write_table(cx, m, &[(0x34, "thiscall3")])?;
+                    m
+                };
+                cx.st.write32(cx.places["map_music"], music);
+            }
             if cx.ctx.function == "main_screen_wonder_started" {
                 // Its popup at 0x1668c, whose text slot (0x170) the report sets, a callback.
                 let vtable = table(cx, &[(0x170, "thiscall6")])?;
@@ -1774,6 +1813,8 @@ fn kinds() -> Vec<KindDecl> {
         KindDecl::new("ui-font", 1),
         KindDecl::new("button-tooltip", 2),
         kind("game-popup", 4, &["thiscall0", "thiscall1"]),
+        kind("popup-form-mark", 1, &["thiscall0", "thiscall1", "popup_text"]),
+        kind("dawn-civilizations", 1, &["civ_has_trait", "getter", "civ_free_tech"]).wide(),
         KindDecl::new("name-list", 5),
         KindDecl::new("name-item", 2),
         KindDecl::new("name-list-memory", 1),
@@ -1784,7 +1825,7 @@ fn kinds() -> Vec<KindDecl> {
         KindDecl::new("list-box-text", 5),
         kind("window", 3, &["thiscall0", "thiscall1", "cdecl0"]),
         kind("window-control", 3, &["thiscall1"]),
-        KindDecl::new("main-screen", 3).wide().guests(&[("thiscall6", None)]),
+        KindDecl::new("main-screen", 3).wide().guests(&[("thiscall6", None), ("thiscall0", None), ("thiscall3", None)]),
         kind("wonder-splash", 1, &["thiscall0", "thiscall1", "thiscall3"]),
         KindDecl::new("splash-wonder", 1),
         KindDecl::new("biq-great-wonder", 1),

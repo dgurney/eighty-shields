@@ -4,11 +4,26 @@
 // items by letter.
 
 #include "civ3/crt/runtime.h"
+#include "civ3/game/game.h"
 #include "civ3/override.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/popup.h"
 
 CIV3_HAND_WRITTEN(popup_construct);
+CIV3_HAND_WRITTEN(popup_show);
+CIV3_HAND_WRITTEN(prefs_read_int);
+CIV3_HAND_WRITTEN(font_get);
+CIV3_HAND_WRITTEN(window_set_font);
+CIV3_HAND_WRITTEN(is_multiplayer);
+CIV3_HAND_WRITTEN(get_popup_form);
+CIV3_RECOMPILED(game_menu_show_main);
+CIV3_RECOMPILED(main_screen_load_game);
+CIV3_RECOMPILED(main_screen_leave);
+CIV3_RECOMPILED(main_screen_hall_of_fame);
+CIV3_RECOMPILED(main_screen_cancel);
+CIV3_RECOMPILED(mp_save_game);
+CIV3_HAND_WRITTEN(main_screen_retire);
+CIV3_HAND_WRITTEN(save_game_dialog);
 CIV3_RECOMPILED(form_construct);
 CIV3_RECOMPILED(game_menu_destruct);
 CIV3_HAND_WRITTEN(popup_movable2);
@@ -22,7 +37,7 @@ using rc::Cpu;
 // Its form part, 0x274 into it as a game popup's; the screen it shows (0
 // the main menu, 7 the in-game menu [likely]) and its flags, of which bit 7
 // Escape clears outside screen 7 and the in-game menu's Q item sets.
-constexpr uint32_t part_offset = 0x274, screen_at = 0x26b4, flags_at = 0x26b8;
+constexpr uint32_t part_offset = 0x274, screen_at = 0x26b4, flags_at = 0x26b8, fonts_at = 0x26bc;
 constexpr int32_t main_menu = 0, in_game = 7;
 constexpr uint32_t escape = 0x1b, escape_flag = 0x80;
 
@@ -97,3 +112,56 @@ CIV3_THISCALL(game_menu_key, 2) {
 	}
 	return civ3::call_method(c, civ3_popup_movable2, self, {ch, vk});
 }
+
+// The in-game menu shown (main_gui's, the menu button's, and Ctrl-M's,
+// main_screen_key_down): its screen 7 and flags cleared, the script's
+// GMENU_MAIN, its list's fonts of conquests.ini's MainFontSize (plain,
+// italic and bold [guess: font_get's styles]), and the item chosen, but
+// where its flags' bit 7 is set (the Q key's, game_menu_key): 0 the main
+// menu's menu (game_menu_show_main), 1 loading a game (the MP_NO_LOAD
+// popup in a network or hotseat game), 2 leaving the game, 3 the Hall of
+// Fame, 4 retirement, 5 saving (the network game's save in one, none in a
+// play-by-email game), 6 quitting. Each but the popup's is the original's
+// tail jump.
+CIV3_THISCALL(game_menu_show, 0) {
+	constexpr uint32_t depth = 8;
+	const uint32_t self = c.ecx;
+	rc::wr32(c.mem, self + screen_at, in_game);
+	rc::wr32(c.mem, self + flags_at, 0);
+	civ3::virtual_at(c, depth, self, Popup::text_slot, {civ3::globals::script_path, civ3::globals::str_gmenu_main, 0xffffffffu, 0, 0x40, 0});
+	const uint32_t size = civ3::call_at(c, depth, civ3_prefs_read_int, {civ3::globals::str_main_font_size, 0x10, 0});
+	// Their arguments stay pushed until all four calls are done.
+	const uint32_t styles[] = {0, 4, 2};
+	for (uint32_t k = 0; k < 3; ++k)
+		rc::wr32(c.mem, self + fonts_at + 4 * k, civ3::call_at(c, depth + 0xc * (k + 1), civ3_font_get, {size, styles[k], 0}));
+	const uint32_t list = self + Popup::choices_vbtable;
+	const uint32_t window = list + rc::rd32(c.mem, rc::rd32(c.mem, list) + 8);
+	civ3::method_at(c, depth, civ3_window_set_font, window,
+	                {rc::rd32(c.mem, self + fonts_at), rc::rd32(c.mem, self + fonts_at + 4), rc::rd32(c.mem, self + fonts_at + 8)});
+	const uint32_t item = civ3::method_at(c, depth, civ3_popup_show, self, {0, 0});
+	if (rc::rd8(c.mem, self + flags_at) & escape_flag) return item;
+	const civ3::Game game = civ3::the_game(c);
+	const auto multiplayer = [&] { return static_cast<uint8_t>(civ3::call_at(c, depth, civ3_is_multiplayer)) != 0; };
+	switch (item) {
+	case 0: return civ3::method_at(c, 0, civ3_game_menu_show_main, self);
+	case 1:
+		if (multiplayer() || game.is_offline_mp()) {
+			const uint32_t popup = civ3::call_at(c, depth, civ3_get_popup_form);
+			civ3::virtual_at(c, depth, popup, Popup::text_slot,
+			                 {civ3::globals::script_path, civ3::globals::str_mp_no_load, 0xffffffffu, 0, 0x4000, 0});
+			return civ3::method_at(c, depth, civ3_popup_show, popup, {0, 0});
+		}
+		return civ3::method_at(c, 0, civ3_main_screen_load_game, civ3::globals::main_screen);
+	case 2: return civ3::method_at(c, 0, civ3_main_screen_leave, civ3::globals::main_screen);
+	case 3: return civ3::method_at(c, 0, civ3_main_screen_hall_of_fame, civ3::globals::main_screen);
+	case 4: return civ3::method_at(c, 0, civ3_main_screen_retire, civ3::globals::main_screen);
+	case 5:
+		if (multiplayer()) return civ3::method_at(c, 0, civ3_mp_save_game, civ3::globals::mp_object);
+		if (!game.is_pbem()) return civ3::call_at(c, 0, civ3_save_game_dialog);
+		return c.eax;
+	case 6: return civ3::method_at(c, 0, civ3_main_screen_cancel, civ3::globals::main_screen);
+	default: return item;
+	}
+}
+CIV3_HAND_WRITTEN(game_menu_show);
+

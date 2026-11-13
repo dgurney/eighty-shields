@@ -4,6 +4,32 @@ use super::*;
 
 pub static KNOWN: &[Known] = &[
     Known {
+        pattern: "^override campaign_screen_key_close \\| civ3_campaign_screen_key_close against ",
+        reason: "the original's tail jump to its vtable's slot 0xd4 (0x004aabaa) passes the button's 2 in its own argument's slot, which the slot's callee pops (ret 4 at 0x004aab5e, 0x004aab7d, 0x004aab92) and nothing reads after; the rewrite calls the slot with an argument of its own, so that slot of its caller's keeps the key",
+        allow: Allow { ranges: &[Range { base: Base::Reg("esp"), offset: -0x5ffc, size: 0x4 }], ..NONE },
+        states: 70,
+    },
+    Known {
+        pattern: "^override file_window_create \\| civ3_file_window_create against ",
+        reason: "the window's surface without a JGL surface after window_create (0x00602030 returns before surface_init gives it one where window_create_base or surface_init fails): the original draws the popups' frame (0x004a0241) in its local rectangle, which only the JGL surface's slot 0xd0 sets (0x004a0228), so at what the stack holds; the rewrite draws none (docs/re/departures.md, \"The file window's frame without a JGL surface\"); only the stubs' calls and answers can change, and what the later stubs' answers set: the three icons' sizes (sprite_from_surface's, +0x18 and +0x1c), the list's row height from the folder icon's (list part +0x38, at ecx+0x3a68), and the three words at +0x654 of OK and Cancel (ecx+0x135c, ecx+0x1a30) that the browser's open sets from its buttons' making",
+        allow: Allow {
+            ranges: &[
+                Range { base: Base::Zero, offset: 0x218c3e8c, size: 0x8 },
+                Range { base: Base::Zero, offset: 0x218c3eb8, size: 0x8 },
+                Range { base: Base::Zero, offset: 0x218c3ee4, size: 0x8 },
+                Range { base: Base::Reg("ecx"), offset: 0x135c, size: 0xc },
+                Range { base: Base::Reg("ecx"), offset: 0x1a30, size: 0xc },
+                Range { base: Base::Reg("ecx"), offset: 0x3a68, size: 0x4 },
+            ],
+            stub_traces: true,
+            when: &[Ran { all: &[0x4a0235], none: &[0x4a0228], starts: &[] }],
+            initial: &[InitialBytes { base: InitialBase::Reg("ecx"), data: b"\0\0\0\0", offset: 0x278 }],
+            known_fill: true,
+            ..NONE
+        },
+        states: 29,
+    },
+    Known {
         pattern: "^override city_production_picker \\| civ3_city_production_picker against ",
         reason: "a city without an order (0x004b74fd to 0x004b77cc, which the AI's choice leaves where the city can build none of what it looks at): the original passes picker_select (0x004b77d8) the local its items' links are kept in, which nothing set yet, so the picker's choice is what the stack held; the rewrite chooses none, -1 (docs/re/departures.md, \"The production picker's choice without an order\"); only the choice's call and the picker's chosen (0x1c) can change",
         allow: Allow { ranges: &[Range { base: Base::Field("esp", -0x5ffc), offset: 0x1c, size: 0x4 }], stub_traces: true, when: &[Ran { all: &[0x4b77cc], none: &[], starts: &[] }], known_fill: true, ..NONE },
@@ -136,10 +162,28 @@ pub static KNOWN: &[Known] = &[
         states: 1052,
     },
     Known {
-        pattern: "^override campaign_(entries_reset|record_read|record_clear|record_all_won|record_add|screen_init) \\| civ3_campaign_(entries_reset|record_read|record_clear|record_all_won|record_add|screen_init) against ",
+        pattern: "^override scenario_(set_up|renew_flavors) \\| civ3_scenario_(set_up|renew_flavors) against ",
+        reason: "the BIQ data's set-up makes FLAV's object anew (0x00595a70), whose constructor (0x0052ce58) takes its vector's allocator byte from a byte of its frame that nothing set; an allocator is an empty class, whose byte neither the game nor a scenario's FLAV section (flavors_write writes the version, name, count and flavours) reads, and the hand-written constructor's is 0: the new object's 0xc only",
+        allow: Allow { ranges: &[Range { base: Base::Field("ecx", 0x3e2c), offset: 0xc, size: 0x1 }], ..NONE },
+        states: 138,
+    },
+    Known {
+        pattern: "^override flavors_construct \\| civ3_flavors_construct against ",
+        reason: "FLAV's object's constructor (0x0052ce58) takes its vector's allocator byte from a byte of its frame that nothing set; an allocator is an empty class, whose byte neither the game nor a scenario's FLAV section (flavors_write writes the version, name, count and flavours) reads, and the hand-written constructor's is 0: the object's 0xc only",
+        allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0xc, size: 0x1 }], ..NONE },
+        states: 66,
+    },
+    Known {
+        pattern: "^override flavors_read \\| civ3_flavors_read against ",
+        reason: "the relations of the default flavour that FLAV's reader inserts copies of (0x0052d32f) take their allocator byte from a byte of the original's frame that nothing set, which the flavours' copy constructor (0x0052de04) copies into each new flavour's relations; an allocator is an empty class, whose byte neither the game nor a scenario's FLAV section (flavors_write writes the version, name, count and ints) reads, and the hand-written default's is 0: the first nine flavours' relations' (0x108 of each, the most flavours the tests' files have); and the reader's throw on a version not 1 (0x0052d31d), which ends the game (docs/ARCHITECTURE.md, \"Exceptions\"), leaves fs:[0] at the original's exception registration in its frame, which the hand-written reader does not make and nothing reads after the throw, which the HLE reports and traps on: the thread's fs:[0], which differs only in the states that throw",
+        allow: Allow { ranges: &[Range { base: Base::Field("ecx", 0x10), offset: 0x108, size: 0x1 }, Range { base: Base::Field("ecx", 0x10), offset: 0x220, size: 0x1 }, Range { base: Base::Field("ecx", 0x10), offset: 0x338, size: 0x1 }, Range { base: Base::Field("ecx", 0x10), offset: 0x450, size: 0x1 }, Range { base: Base::Field("ecx", 0x10), offset: 0x568, size: 0x1 }, Range { base: Base::Field("ecx", 0x10), offset: 0x680, size: 0x1 }, Range { base: Base::Field("ecx", 0x10), offset: 0x798, size: 0x1 }, Range { base: Base::Field("ecx", 0x10), offset: 0x8b0, size: 0x1 }, Range { base: Base::Field("ecx", 0x10), offset: 0x9c8, size: 0x1 }, Range { base: Base::Zero, offset: 0x22000800, size: 0x4 }], ..NONE },
+        states: 1085,
+    },
+    Known {
+        pattern: "^override campaign_(entries_reset|record_read|record_clear|record_all_won|record_add|screen_init|screen_show) \\| civ3_campaign_(entries_reset|record_read|record_clear|record_all_won|record_add|screen_init|screen_show) against ",
         reason: "the cleared entry that the campaigns' record's reset and read fill their vector with (0x004a8889, 0x004a8d79) leaves its DataIO's last_error as its frame held it, which no constructor sets and the entries' copy constructor copies into each entry (stack-reads.toml's copy at 0x004ab7b5); nothing reads it (DataIO's code only sets it, in dataio_fail, 0x004fcc10, and the CMRC and GMRC records keep none of the DataIO), and the hand-written fill's is 0: the entries' last_error only",
         allow: Allow { ranges: &[Range { base: Base::Vtable("campaign_entry_vtable"), offset: 0x4, size: 0x4 }], ..NONE },
-        states: 7471,
+        states: 9783,
     },
     Known {
         pattern: "^override fighter_fight \\| civ3_fighter_fight against ",

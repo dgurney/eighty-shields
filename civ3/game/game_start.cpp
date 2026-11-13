@@ -10,7 +10,10 @@
 // dialog's texts are formatted on the host: the original's _itoa buffer
 // in its frame is read by nothing else.
 
+#include "civ3/crt/strings.h"
 #include "civ3/game/biq/civilization.h"
+#include "civ3/game/biq/era.h"
+#include "civ3/game/biq/tech.h"
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/biq/leader.h"
 #include "civ3/game/espionage.h"
@@ -23,6 +26,7 @@
 #include "civ3/game/save.h"
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
+#include "civ3/ui/popup.h"
 
 #include <charconv>
 #include <cstring>
@@ -38,6 +42,23 @@ CIV3_RECOMPILED(message_log_progress);
 CIV3_HAND_WRITTEN(race_in_play);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(rand);
+CIV3_HAND_WRITTEN(get_popup_form);
+CIV3_HAND_WRITTEN(date_append_text);
+CIV3_HAND_WRITTEN(text_param_string);
+CIV3_HAND_WRITTEN(player_leader_name);
+CIV3_HAND_WRITTEN(player_leader_gender);
+CIV3_HAND_WRITTEN(government_leader_title);
+CIV3_HAND_WRITTEN(scenario_researcher_name);
+CIV3_RECOMPILED(append_trait_name);
+CIV3_HAND_WRITTEN(player_tech_cost);
+CIV3_HAND_WRITTEN(civilopedia_link);
+CIV3_HAND_WRITTEN(is_multiplayer);
+CIV3_HAND_WRITTEN(popup_set_title);
+CIV3_HAND_WRITTEN(popup_show);
+CIV3_HAND_WRITTEN(dataio_construct);
+CIV3_HAND_WRITTEN(dataio_destruct);
+CIV3_HAND_WRITTEN(date_construct);
+CIV3_HAND_WRITTEN(date_set_turn);
 
 namespace {
 
@@ -570,3 +591,181 @@ void start_players(Cpu& c, int32_t count, gaddr<int32_t> civs, int32_t screen_ci
 } // namespace civ3::game
 
 CIV3_ADAPTER(game_start_players, civ3::game::start_players);
+
+namespace {
+
+// The Dawn of Man popup's frame: its depth (0xac, then 0x10 more of its
+// four saved registers) and its one local whose address goes to a callee,
+// at the same place: the date of its title and, before it, _itoa's buffer
+// of a link's number.
+constexpr uint32_t dawn_depth = 0xbc, dawn_date_at = 0x7c;
+constexpr uint32_t none = 0xffffffffu;
+// The popup's text parameters, and the label "and" between a list's last
+// two.
+constexpr uint32_t param_leader = 0, param_title = 1, param_researcher = 2, param_techs = 3, param_traits = 4,
+                   param_date = 5, param_adjective = 6;
+constexpr uint32_t label_and = 0x510;
+// The free techs' shortest list: the leader's own where the scenario has
+// players and the screen player's (its slot less one) is custom, else
+// four of its civilization's; the list shows four at most.
+constexpr int32_t default_free_techs = 4, most_listed = 4;
+// The first turn's date, 4000 BC in years, whose title is none.
+constexpr int32_t first_year = -4000;
+
+void append(Cpu& c, uint32_t src) {
+	uint32_t end = globals::temp_str;
+	while (rc::rd8(c.mem, end)) ++end;
+	for (;; ++src, ++end) {
+		const uint8_t b = rc::rd8(c.mem, src);
+		rc::wr8(c.mem, end, b);
+		if (!b) break;
+	}
+}
+
+// A list's separator after an item, `left` the items still to come: " and "
+// before the last, ", " before the others.
+void separate(Cpu& c, int32_t left) {
+	if (left == 1) {
+		append(c, globals::str_space);
+		append(c, civ3::method_at(c, dawn_depth, civ3_text_buffer_check_ptr, globals::text_buffer,
+		                          {Field<uint32_t>(c.mem, Field<uint32_t>(c.mem, globals::text_labels) + label_and)}));
+		append(c, globals::str_space);
+	} else if (left != 0) {
+		append(c, globals::str_comma_space);
+	}
+}
+
+void param(Cpu& c, uint32_t depth, uint32_t k, uint32_t text) {
+	civ3::call_at(c, depth, civ3_text_param_string, {k, text, none, none});
+}
+
+} // namespace
+
+// The Dawn of Man popup at a single player's game's start (cdecl), where a
+// person plays: its date, the leader's name and title, the era's
+// researcher, its civilization's traits and the free techs (the four
+// cheapest to the screen player at most, by player_tech_cost, a list of
+// links each), and the script's DAWN_OF_MAN entry of what it has (a
+// scenario's DAWN_OF_SCENARIO, with the civilization's adjective and noun,
+// where the setup's 1a72 is set), "only OK" in a network game; its title
+// the scenario's or the era's (none at 4000 BC).
+CIV3_CDECL(game_start_single) {
+	constexpr uint32_t depth = dawn_depth;
+	const uint32_t popup = civ3::call_at(c, 0xac, civ3_get_popup_form);
+	const Game game = civ3::the_game(c);
+	if (static_cast<int32_t>(game.human_players().get()) <= 0) return popup;
+	const int32_t sp = screen_player(c);
+	const Player p = player_at(c, sp);
+	rc::wr8(c.mem, globals::temp_str, 0);
+	civ3::call_at(c, depth, civ3_date_append_text);
+	param(c, depth, param_date, globals::temp_str);
+	param(c, depth, param_leader, civ3::method_at(c, depth + 8, civ3_player_leader_name, p.addr));
+	{
+		const uint32_t government = u32(p.government());
+		const uint32_t gender = civ3::method_at(c, depth + 8, civ3_player_leader_gender, p.addr);
+		param(c, depth, param_title, civ3::method_at(c, depth + 8, civ3_government_leader_title, globals::leader_titles, {government, gender}));
+	}
+	param(c, depth, param_researcher, civ3::method_at(c, depth + 8, civ3_scenario_researcher_name, globals::scenario, {u32(p.era())}));
+	const biq::Civilization civ = race(c, p.race());
+	const auto has_trait = [&](int32_t t) { return static_cast<uint8_t>(civ3::virtual_at(c, depth, civ.addr, biq::Civilization::has_trait, {u32(t)})) != 0; };
+	int32_t traits = 0;
+	for (int32_t t = 0; t < 8; ++t)
+		if (has_trait(t)) ++traits;
+	rc::wr8(c.mem, globals::temp_str, 0);
+	bool any_trait = false;
+	for (int32_t t = 0; t < 8 && traits != 0; ++t) {
+		if (!has_trait(t)) continue;
+		append(c, globals::str_link_open);
+		any_trait = true;
+		civ3::method_at(c, depth, civ3_append_trait_name, civ3::the_scenario(c).flavors().addr, {u32(t)});
+		append(c, globals::str_link_equals);
+		append(c, globals::str_gcon_strengths);
+		append(c, globals::str_link_close);
+		separate(c, --traits);
+	}
+	if (any_trait) param(c, depth, param_traits, globals::temp_str);
+
+	// The leader's slot: its index less one, as the scenario's LEAD records
+	// count the barbarians' out.
+	const civ3::Scenario s = civ3::the_scenario(c);
+	const int32_t slot = sp >= 0 ? sp - 1 : sp;
+	const auto own_techs = [&] { return scenario_players(s) && s.leaders()[u32(slot)].custom_civ_data() != 0; };
+	const int32_t free_techs = own_techs() ? int32_t{s.leaders()[u32(slot)].start_tech_count()} : default_free_techs;
+	const auto free_tech = [&](int32_t k) -> int32_t {
+		if (own_techs()) return Field<int32_t>(c.mem, s.leaders()[u32(slot)].start_techs().get() + 4 * u32(k));
+		return static_cast<int32_t>(civ3::virtual_at(c, depth, civ.addr, biq::Civilization::get_free_tech, {u32(k)}));
+	};
+	int32_t listed = 0;
+	for (int32_t k = 0; k < free_techs; ++k)
+		if (free_tech(k) > -1) ++listed;
+	if (listed >= most_listed) listed = most_listed;
+	rc::wr8(c.mem, globals::temp_str, 0);
+	bool any_tech = false;
+	struct Cheapest {
+		int32_t tech, cost;
+	} cheapest[most_listed];
+	for (auto& e : cheapest) e = {-1, 0};
+	for (int32_t k = 0; k < free_techs; ++k) {
+		const int32_t tech = free_tech(k);
+		if (tech <= -1) continue;
+		const int32_t cost = static_cast<int32_t>(civ3::method_at(c, depth, civ3_player_tech_cost, p.addr, {u32(tech), 1}));
+		bool placed = false;
+		for (auto& e : cheapest)
+			if (e.tech == -1) {
+				e = {tech, cost};
+				placed = true;
+				break;
+			}
+		if (placed) continue;
+		for (auto& e : cheapest)
+			if (e.cost < cost) {
+				e = {tech, cost};
+				break;
+			}
+	}
+	const uint32_t digits = c.esp - dawn_date_at;
+	for (int32_t k = 0; k < most_listed && listed > 0; ++k) {
+		const int32_t tech = cheapest[k].tech;
+		if (tech == -1) continue;
+		append(c, globals::str_link_open);
+		any_tech = true;
+		append(c, civ3::Ptr<biq::Tech>(c.mem, globals::scenario_techs)[u32(tech)].name().addr);
+		append(c, globals::str_link_equals);
+		civ3::crt::write_decimal(c, digits, static_cast<int32_t>(civ3::method_at(c, depth, civ3_civilopedia_link, globals::civilopedia, {u32(tech), 6})));
+		append(c, digits);
+		append(c, globals::str_link_close);
+		separate(c, --listed);
+	}
+	if (any_tech) param(c, depth, param_techs, globals::temp_str);
+
+	const bool scenario_intro = rc::rd8(c.mem, globals::game_setup_unknown_1a72) != 0;
+	uint32_t key;
+	if (scenario_intro) {
+		param(c, depth, param_adjective, civ3::virtual_at(c, depth + 8, civ.addr, biq::Civilization::get_adjective));
+		param(c, depth, param_researcher, civ3::virtual_at(c, depth + 8, civ.addr, biq::Civilization::get_noun));
+		key = globals::str_dawn_of_scenario;
+	} else if (!any_tech) {
+		key = any_trait ? globals::str_dawn_of_man_no_techs : globals::str_dawn_of_man_bare;
+	} else {
+		key = any_trait ? globals::str_dawn_of_man : globals::str_dawn_of_man_no_bonus;
+	}
+	const uint32_t flags = static_cast<uint8_t>(civ3::call_at(c, depth, civ3_is_multiplayer)) ? 0x4000u : 0u;
+	civ3::virtual_at(c, depth, popup, civ3::Popup::text_slot, {globals::script_path, key, none, 0, flags, 0});
+	if (scenario_intro) {
+		civ3::method_at(c, depth, civ3_popup_set_title, popup, {globals::scenario_title});
+	} else {
+		const civ3::Date date(c, c.esp - dawn_date_at);
+		civ3::method_at(c, depth, civ3_dataio_construct, date.addr);
+		date.io().vtable() = globals::date_vtable;
+		civ3::method_at(c, depth, civ3_date_construct, date.addr);
+		civ3::method_at(c, depth, civ3_date_set_turn, date.addr, {u32(game.turn())});
+		if (date.unit() != 0 || date.year() == 0 || date.year() != first_year) {
+			const biq::Era era = civ3::Ptr<biq::Era>(c.mem, globals::scenario_eras)[u32(p.era())];
+			civ3::method_at(c, depth, civ3_popup_set_title, popup, {era.name().addr});
+		}
+		civ3::method_at(c, depth, civ3_dataio_destruct, date.addr);
+	}
+	return civ3::method_at(c, depth, civ3_popup_show, popup, {0, 0});
+}
+CIV3_HAND_WRITTEN(game_start_single);
+

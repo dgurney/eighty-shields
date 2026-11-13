@@ -90,7 +90,7 @@ CIV3_HAND_WRITTEN(window_shown);
 CIV3_RECOMPILED(cursor_refresh);
 CIV3_HAND_WRITTEN(load_game_dialog);
 CIV3_RECOMPILED(input_resume);
-CIV3_RECOMPILED(campaign_screen_show);
+CIV3_HAND_WRITTEN(campaign_screen_show);
 CIV3_RECOMPILED(main_screen_hall_of_fame);
 CIV3_RECOMPILED(credits_run);
 CIV3_RECOMPILED(sound_open_device);

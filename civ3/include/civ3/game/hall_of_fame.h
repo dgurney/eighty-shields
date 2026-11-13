@@ -112,8 +112,9 @@ struct CampaignRecord : View<CampaignRecord, CampaignRecordLayout> {
 
 inline CampaignRecord the_campaign_record(const rc::Cpu& c) { return {c, globals::campaign_record}; }
 
-// The Campaigns screen (globals::campaign_screen, 0x009b9c40), as far
-// as its set-up reads and writes it.
+// The Campaigns screen (globals::campaign_screen, 0x009b9c40; vtables
+// campaign_screen_vtable and campaign_screen_part_vtable), as far as its
+// functions read and write it.
 struct CampaignScreenLayout {
 	static constexpr bool partial = true;
 
@@ -127,6 +128,9 @@ struct CampaignScreenLayout {
 	uint8_t next_images[3][0x2c];      // 0x1348, the Next button's sprites
 	uint8_t next_button[0x6d4];        // 0x13cc
 	uint8_t show_next;                 // 0x1aa0, the set-up's flag: the Hall of Fame and Next buttons
+	uint8_t pad1[3];
+	int32_t result;                    // 0x1aa4, the show's: 1 where Next closed it
+	char next_path[0x104];             // 0x1aa8, campaign_path: the next campaign's file, which Next plays
 };
 static_assert(offsetof(CampaignScreenLayout, width) == 0x058c);
 static_assert(offsetof(CampaignScreenLayout, height) == 0x0590);
@@ -135,11 +139,13 @@ static_assert(offsetof(CampaignScreenLayout, hall_of_fame_button) == 0x0c74);
 static_assert(offsetof(CampaignScreenLayout, next_images) == 0x1348);
 static_assert(offsetof(CampaignScreenLayout, next_button) == 0x13cc);
 static_assert(offsetof(CampaignScreenLayout, show_next) == 0x1aa0);
+static_assert(offsetof(CampaignScreenLayout, result) == 0x1aa4);
+static_assert(offsetof(CampaignScreenLayout, next_path) == 0x1aa8);
 
 struct CampaignScreen : View<CampaignScreen, CampaignScreenLayout> {
 	using View::View;
 	CIV3_FIELDS(background, width, height, background_rest, exit_button, hall_of_fame_button, next_images, next_button,
-	            show_next)
+	            show_next, result, next_path)
 
 	// A button's images, normal, highlighted and pressed [guess].
 	static constexpr uint32_t button_images = 0x654;
@@ -239,6 +245,17 @@ bool record_add(rc::Cpu& c, CampaignRecord record, int32_t campaign, gaddr<const
 // background and the buttons, the Hall of Fame and Next ones only with
 // `show_next`. 1.
 bool screen_init(rc::Cpu& c, CampaignScreen screen, uint8_t show_next);
+// The screen's constructor (0x004a9c00), its show (set up with `show_next`,
+// opened over the popups closed, and run), whose result is 1 where Next
+// closed it; its paint (the vtable's slot 0x58) and the table of the
+// record it draws; the search of Conquests!' folder for the file of the
+// campaign `name` into next_path; and its buttons (slot 0xd4).
+CampaignScreen screen_construct(rc::Cpu& c, CampaignScreen self);
+int32_t screen_show(rc::Cpu& c, CampaignScreen self, uint8_t show_next);
+void screen_paint(rc::Cpu& c, CampaignScreen self);
+void screen_draw_table(rc::Cpu& c, CampaignScreen self);
+bool screen_find_next(rc::Cpu& c, CampaignScreen self, gaddr<const char> name);
+void screen_button(rc::Cpu& c, CampaignScreen self, int32_t id);
 
 // A campaign's score weighed by its difficulty (cdecl), and whether every
 // campaign of the record is won.
@@ -262,6 +279,12 @@ CIV3_NATIVE(thiscall, civ3::hall_of_fame::record_create, campaign_record_create)
 CIV3_NATIVE(thiscall, civ3::hall_of_fame::record_reload, campaign_record_reload);
 CIV3_NATIVE(thiscall, civ3::hall_of_fame::record_add, campaign_record_add);
 CIV3_NATIVE(thiscall, civ3::hall_of_fame::screen_init, campaign_screen_init);
+CIV3_NATIVE(thiscall, civ3::hall_of_fame::screen_construct, campaign_screen_construct);
+CIV3_NATIVE(thiscall, civ3::hall_of_fame::screen_show, campaign_screen_show);
+CIV3_NATIVE(thiscall, civ3::hall_of_fame::screen_paint, campaign_screen_paint);
+CIV3_NATIVE(thiscall, civ3::hall_of_fame::screen_draw_table, campaign_screen_draw_table);
+CIV3_NATIVE(thiscall, civ3::hall_of_fame::screen_find_next, campaign_screen_find_next);
+CIV3_NATIVE(thiscall, civ3::hall_of_fame::screen_button, campaign_screen_button);
 CIV3_NATIVE(thiscall, civ3::hall_of_fame::scores_write, high_scores_write);
 CIV3_NATIVE(cdecl, civ3::hall_of_fame::score, campaign_score);
 CIV3_NATIVE(thiscall, civ3::hall_of_fame::record_all_won, campaign_record_all_won);

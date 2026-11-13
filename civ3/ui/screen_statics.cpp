@@ -18,6 +18,8 @@
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/name_list.h"
 #include "civ3/ui/popup.h"
+#include "civ3/ui/replay_screen.h"
+#include "civ3/ui/check_box.h"
 #include "civ3/ui/scroll_bar.h"
 
 #include <cstring>
@@ -45,7 +47,7 @@ CIV3_HAND_WRITTEN(hall_of_fame_construct);
 CIV3_HAND_WRITTEN(hall_of_fame_destruct);
 CIV3_HAND_WRITTEN(hall_of_fame_delete);
 CIV3_HAND_WRITTEN(form_destruct);
-CIV3_RECOMPILED(campaign_screen_construct);
+CIV3_HAND_WRITTEN(campaign_screen_construct);
 CIV3_HAND_WRITTEN(credits_construct);
 CIV3_RECOMPILED(campaign_screen_destruct);
 CIV3_RECOMPILED(credits_destruct);
@@ -65,7 +67,10 @@ CIV3_RECOMPILED(menu_unit_items_construct);
 CIV3_HAND_WRITTEN(domestic_advisor_construct);
 CIV3_RECOMPILED(military_advisor_construct);
 CIV3_RECOMPILED(palace_view_construct);
-CIV3_RECOMPILED(replay_screen_construct);
+CIV3_HAND_WRITTEN(replay_screen_construct);
+CIV3_RECOMPILED(minimap_construct);
+CIV3_HAND_WRITTEN(list_box_construct);
+CIV3_HAND_WRITTEN(get_popup_form);
 CIV3_HAND_WRITTEN(trade_construct);
 CIV3_HAND_WRITTEN(spaceship_screen_construct);
 CIV3_HAND_WRITTEN(tile_info_construct);
@@ -229,6 +234,31 @@ CIV3_THISCALL(credits_construct, 0) {
 	credits.count() = 0;
 	credits.top() = 0x54;
 	return credits.addr;
+}
+
+// The replay screen (globals::replay_screen): its form, its sprites (one,
+// five arrays of three, one more), its picker with the screen's picker
+// vtable, its list box, button and check box, its minimap; its own vtables,
+// the popup form and its flag.
+CIV3_THISCALL(replay_screen_construct, 0) {
+	const civ3::ReplayScreen screen(c, c.ecx);
+	civ3::call_method(c, civ3_form_construct, screen.addr);
+	civ3::call_method(c, civ3_sprite_construct, screen.sprite_574().addr);
+	for (uint32_t k = 0; k < 5; ++k)
+		civ3::direct<civ3::crt::eh_vector_constructor_iterator>(c, gaddr<void>(screen.sprites_5a0()[3 * k].addr), Sprite::size, 3,
+		                                                        civ3::entries::sprite_construct, civ3::entries::sprite_destruct);
+	civ3::call_method(c, civ3_sprite_construct, screen.sprite_834().addr);
+	civ3::call_method(c, civ3_picker_construct, screen.picker().addr);
+	rc::wr32(c.mem, screen.picker().addr, globals::replay_picker_vtable);
+	civ3::call_method(c, civ3_list_box_construct, screen.list_box().addr, {1});
+	civ3::direct<civ3::ui::button_construct>(c, civ3::Button(c, screen.button().addr));
+	civ3::direct<civ3::ui::check_box_construct>(c, civ3::CheckBox(c, screen.check_box().addr), 1u);
+	civ3::call_method(c, civ3_minimap_construct, screen.minimap().addr);
+	screen.form().window().vtable() = globals::replay_screen_vtable;
+	screen.form().surface().vtable() = globals::replay_screen_part_vtable;
+	screen.popup_form() = civ3::call(c, civ3_get_popup_form);
+	screen.flag_51dc() = 0;
+	return screen.addr;
 }
 
 // The victory status screen (globals::victory_status): its form, two sprites,

@@ -51,6 +51,9 @@
 //! - hof-screen: the Campaigns screen (ecx), as far as its background's size and its Next button,
 //!   whose vtable has thiscall0 at 8, and the image that pcx_read's stub gives the surface
 //!   (HOF_IMAGE): none, or one whose vtable has surface_width and surface_height at 0xd8 and 0xdc;
+//! - campaign-form: the Campaigns screen whole (ecx), as its show, paint and buttons find it: its
+//!   random bytes but its vtable, its background's size, its buttons' vtables and its set-up's flag,
+//!   and hof-screen's image;
 //! - hof-scores-out, hof-scores-in (globals, in place): HighScores.cv3's name, "S", and the world's
 //!   file of that name, that the writer appends to and the reader reads: none (with a free record for
 //!   the writer's), an empty one (the writer's), or 1 to 4 lines as the writer writes them, names with
@@ -90,6 +93,7 @@ const RECORD_ENTRIES: usize = 0x24;
 const ENTRY_VERSION: usize = 0x1C;
 const ENTRY_NAME: usize = 0x20;
 const ENTRY_SCORE: usize = 0x128;
+const ENTRY_CIVILIZATION: usize = 0x130;
 const ENTRY_DIFFICULTY: usize = 0x134;
 const ENTRY_CIV_NAME: usize = 0x140;
 const ENTRY_DIFFICULTY_NAME: usize = 0x244;
@@ -130,6 +134,11 @@ const DIFFICULTY_SIZE: i64 = 0x7C;
 // The Campaigns screen (CampaignScreen): its size, the background's size's fields, the Next button's
 // place and the vtable slots that the set-up calls on it and on the background's image.
 const SCREEN_SIZE: usize = 0x1AA4;
+// The whole screen (hall_of_fame.h's CampaignScreen), to its next file's path, its buttons (Exit, the
+// Hall of Fame, Next) and its set-up's flag.
+const CAMPAIGN_SCREEN_SIZE: usize = 0x1BAC;
+const CAMPAIGN_BUTTONS: [usize; 3] = [0x5A0, 0xC74, 0x13CC];
+const CAMPAIGN_SHOW_NEXT: usize = 0x1AA0;
 const SCREEN_WIDTH: usize = 0x58C;
 const SCREEN_HEIGHT: usize = 0x590;
 const NEXT_BUTTON: usize = 0x13CC;
@@ -281,6 +290,8 @@ fn entry(rng: &mut Random, places: &Places, names: &[Vec<u8>], versioned: bool) 
     let any = rng.randrange_to(1 << 16);
     e.put_u32(ENTRY_SCORE, rng.choice(&[-1, 0, 230, any]));
     e.put_u32(ENTRY_DIFFICULTY, rng.randrange_to(8));
+    // A RACE record's index, record_add's (the screen player's race).
+    e.put_u32(ENTRY_CIVILIZATION, rng.randrange_to(CIVS));
     e
 }
 
@@ -578,6 +589,45 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             cx.st.write32(HOF_IMAGE, image);
             Val::Int(a)
         }
+        "campaign-form" => {
+            // Its bytes random but its vtable (its close, button, run and redraw), its background's size
+            // (the PCX file's), its three buttons' vtables (their show, hide and redraw) and its set-up's
+            // flag.
+            let mut screen = Sparse::new(CAMPAIGN_SCREEN_SIZE);
+            screen.put(0, &cx.rng.randbytes(CAMPAIGN_SCREEN_SIZE));
+            let slots = |cx: &mut Cx, list: &[(i64, &str)]| -> Result<i64, GenError> {
+                let vt = cx.lay.place(cx.rng, list.iter().map(|s| s.0).max().unwrap() + 4, 0)?;
+                for (at, name) in list {
+                    let entry = cx.guests[*name].entry();
+                    cx.st.write32(vt + at, entry);
+                }
+                Ok(vt)
+            };
+            screen.put_u32(0, slots(cx, &[(0x8, "thiscall0"), (0xD4, "thiscall1"), (0x110, "thiscall3"), (0x124, "thiscall0")])?);
+            let any = cx.rng.randrange(1, 0x800);
+            screen.put_u32(SCREEN_WIDTH, cx.rng.choice(&[0x400, 0x320, any]));
+            let any = cx.rng.randrange(1, 0x600);
+            screen.put_u32(SCREEN_HEIGHT, cx.rng.choice(&[0x300, 0x258, any]));
+            for at in CAMPAIGN_BUTTONS {
+                screen.put_u32(at, slots(cx, &[(0x4, "thiscall1"), (0x8, "thiscall0"), (0x124, "thiscall0")])?);
+            }
+            screen.put(CAMPAIGN_SHOW_NEXT, &[cx.rng.randrange_to(2) as u8]);
+            let a = cx.lay.place(cx.rng, CAMPAIGN_SCREEN_SIZE as i64, 0)?;
+            cx.st.write_sparse(a, &screen);
+            // The image that pcx_read's stub gives its set-up's surface, as hof-screen's.
+            let mut image = 0;
+            if cx.rng.random() < 0.8 {
+                let vt = cx.lay.place(cx.rng, IMAGE_SLOTS, 0)?;
+                let width = cx.guests["surface_width"].entry();
+                let height = cx.guests["surface_height"].entry();
+                cx.st.write32(vt + 0xD8, width);
+                cx.st.write32(vt + 0xDC, height);
+                image = cx.lay.place(cx.rng, 0x10, 0)?;
+                cx.st.write32(image, vt);
+            }
+            cx.st.write32(HOF_IMAGE, image);
+            Val::Int(a)
+        }
         "hof-hall" | "hof-form" | "hof-form-surface" | "hof-form-global" => {
             let mut hall = Sparse::new(if k.base == "hof-hall" { HALL_SIZE } else { FORM_SIZE });
             let vt = cx.lay.place(cx.rng, 0x20, 0)?;
@@ -814,6 +864,7 @@ pub fn module() -> Module {
             KindDecl::new("hof-civs", 1).guests(&[("getter", None)]),
             KindDecl::new("hof-difficulties", 1),
             KindDecl::new("hof-screen", 2).guests(&[("thiscall0", None), ("surface_width", None), ("surface_height", None)]),
+            KindDecl::new("campaign-form", 1).guests(&[("thiscall0", None), ("thiscall1", None), ("thiscall3", None), ("surface_width", None), ("surface_height", None)]),
             KindDecl::new("hof-scores-out", 3).files(),
             KindDecl::new("hof-scores-in", 2).files(),
             KindDecl::new("hof-hall", 3).guests(&[("thiscall1", None)]),
@@ -830,7 +881,7 @@ pub fn module() -> Module {
         // names.
         looping: Some(Loop::Order(&[
             "hof-labels", "hof-folder", "hof-file", "hof-labels-file", "hof-scores-out", "hof-scores-in", "hof-record", "hof-record-global", "hof-entries", "hof-entries-pos", "hof-entries-end", "hof-count", "hof-src", "hof-src-end", "hof-dest", "hof-dest-end", "hof-raw", "hof-record-bytes", "hof-name", "hof-entry", "hof-entry-bytes", "hof-civs", "hof-difficulties",
-            "hof-screen", "hof-hall", "hof-form", "hof-form-surface", "hof-form-global", "hof-players", "hof-civ", "hof-difficulty", "hof-player", "hof-scenario-file",
+            "hof-screen", "campaign-form", "hof-hall", "hof-form", "hof-form-surface", "hof-form-global", "hof-players", "hof-civ", "hof-difficulty", "hof-player", "hof-scenario-file",
         ])),
         value: Some(value),
         ..Module::default()

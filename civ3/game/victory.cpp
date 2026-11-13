@@ -14,6 +14,7 @@
 // run on, and the campaign's name; retirement its popup.
 
 #include "civ3/crt/runtime.h"
+#include "civ3/engine/drawing.h"
 #include "civ3/game/biq/building.h"
 #include "civ3/game/biq/game_rules.h"
 #include "civ3/game/attitude.h"
@@ -23,6 +24,7 @@
 #include "civ3/game/id_list.h"
 #include "civ3/game/labels.h"
 #include "civ3/game/map.h"
+#include "civ3/game/paths.h"
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/score.h"
@@ -42,7 +44,15 @@ CIV3_RECOMPILED(mp_close);
 CIV3_RECOMPILED(mp_un_election);
 CIV3_RECOMPILED(mp_request_end);
 CIV3_RECOMPILED(spaceship_screen_update);
-CIV3_RECOMPILED(main_screen_victory_movie);
+CIV3_HAND_WRITTEN(main_screen_victory_movie);
+CIV3_HAND_WRITTEN(game_cleanup);
+CIV3_HAND_WRITTEN(movie_player_construct);
+CIV3_HAND_WRITTEN(movie_player_play);
+CIV3_HAND_WRITTEN(movie_player_destruct);
+CIV3_HAND_WRITTEN(min_install);
+CIV3_HAND_WRITTEN(pump_messages_idle);
+CIV3_HAND_WRITTEN(form_clear);
+CIV3_HAND_WRITTEN(sound_wave_device_direct_sound);
 CIV3_HAND_WRITTEN(player_leader_name);
 CIV3_HAND_WRITTEN(date_construct);
 CIV3_HAND_WRITTEN(date_format);
@@ -78,7 +88,10 @@ CIV3_RECOMPILED(rank_view_show);
 CIV3_HAND_WRITTEN(game_has_setup_kind);
 CIV3_RECOMPILED(hall_of_fame_show);
 CIV3_HAND_WRITTEN(campaign_record_all_won);
-CIV3_RECOMPILED(campaign_screen_show);
+CIV3_HAND_WRITTEN(campaign_screen_show);
+CIV3_HAND_WRITTEN(feedback_on);
+CIV3_HAND_WRITTEN(feedback_play);
+CIV3_HAND_WRITTEN(play_sound_effect);
 
 namespace {
 
@@ -484,6 +497,16 @@ void destruct_members(Cpu& c, uint32_t depth, uint32_t at, uint32_t count) {
 	destruct_array(c, depth, at, member_size, count, civ3::entries::sprite_destruct);
 }
 
+// The victory screen's destructor (0x004f1990), which the end inlines: its
+// members in reverse, then its form.
+void destruct_victory_screen(Cpu& c, uint32_t depth, uint32_t screen) {
+	for (auto at = std::rbegin(victory_screen_singles); at != std::rend(victory_screen_singles); ++at)
+		destruct_member(c, depth, screen + *at);
+	destruct_members(c, depth, screen + victory_screen_members, victory_screen_member_count);
+	destruct_member(c, depth, screen + victory_screen_member);
+	method_at(c, depth, civ3_form_destruct, screen);
+}
+
 // The Historical Ranking (art\RankView), constructed on the frame, run and
 // destroyed.
 void show_rank_view(Cpu& c, uint32_t depth) {
@@ -582,11 +605,7 @@ void show_end_screens(Cpu& c, uint32_t depth, const Game& game, int32_t kind, in
 		method_at(c, depth, civ3_sound_fade_out, globals::credits_music, {fade_ms});
 	}
 
-	for (auto at = std::rbegin(victory_screen_singles); at != std::rend(victory_screen_singles); ++at)
-		destruct_member(c, depth, screen + *at);
-	destruct_members(c, depth, screen + victory_screen_members, victory_screen_member_count);
-	destruct_member(c, depth, screen + victory_screen_member);
-	method_at(c, depth, civ3_form_destruct, screen);
+	destruct_victory_screen(c, depth, screen);
 }
 
 // The map's music stopped, through its playlist's vtable, where it has one.
@@ -1308,6 +1327,59 @@ void end(Cpu& c, int32_t kind, int32_t winner) {
 
 namespace civ3::main_screen {
 
+// The movie of a win (thiscall on the main screen): the space race's
+// (Art\Movies\race.bik) or the campaigns' (victory_movie.bik), after the
+// game's clean-up, played at 640 by 480 where the JGL can set that mode
+// (its slot 0x6c, and 0x70 after), else in the middle of the screen, with
+// the map's music faded out around it and the screen cleared after. The
+// player and the path are where the original's frame has them, the calls
+// below it. Min_Install is asked as the original asks it; the remaster's is
+// never a minimal install (civ3/game/install.cpp), so the movie is the
+// install's and the CD's never looked for.
+void victory_movie(rc::Cpu& c, gaddr<void> screen, uint8_t race) {
+	constexpr uint32_t depth = 0x138;
+	const MoviePlayer player(c, c.esp - 0x12c);
+	const uint32_t path = c.esp - 0x110;
+	call_at(c, depth, civ3_game_cleanup);
+	method_at(c, depth, civ3_movie_player_construct, player.addr);
+	player.window() = call_virtual(c, rc::rd32(c.mem, globals::jgl), 0x20);
+	call_at(c, depth, civ3_min_install);
+	const uint32_t movie = race ? globals::str_race_movie : globals::str_victory_movie_file;
+	const uint32_t file = direct_at<paths::scenario_resolve>(c, depth, the_scenario(c), gaddr<const char>(movie), false).addr;
+	for (uint32_t from = file, to = path;; ++from, ++to) {
+		const uint8_t b = rc::rd8(c.mem, from);
+		rc::wr8(c.mem, to, b);
+		if (!b) break;
+	}
+	const uint32_t jgl = rc::rd32(c.mem, globals::jgl);
+	const auto clear = [&](uint32_t form) {
+		call_virtual(c, rc::rd32(c.mem, globals::jgl), 0xb4);
+		method_at(c, depth, civ3_form_clear, form, {0x80000000u});
+	};
+	const auto fade = [&](uint32_t from, uint32_t to) {
+		if (const uint32_t music = rc::rd32(c.mem, globals::map_music)) virtual_at(c, depth, music, 0x34, {from, to, 0x7d0});
+	};
+	call_at(c, depth, civ3_pump_messages_idle);
+	clear(screen.addr);
+	virtual_at(c, depth, screen.addr, 0x128);
+	fade(0, 0xffffffffu);
+	call_at(c, depth, civ3_pump_messages_idle);
+	if (virtual_at(c, depth, jgl, 0x6c, {0x280, 0x1e0}) == 0) {
+		const uint32_t sound = method_at(c, depth, civ3_sound_wave_device_direct_sound, globals::sound_wave_manager);
+		method_at(c, depth, civ3_movie_player_play, player.addr, {path, 0, 0x3c, sound});
+		virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0x70);
+	} else {
+		const int32_t height = Field<int32_t>(c.mem, globals::screen_height), width = Field<int32_t>(c.mem, globals::screen_width);
+		const uint32_t sound = method_at(c, depth, civ3_sound_wave_device_direct_sound, globals::sound_wave_manager);
+		method_at(c, depth, civ3_movie_player_play, player.addr, {path, u32((width - 0x280) / 2), u32((height - 0x168) / 2), sound});
+	}
+	fade(0xffffffffu, 0);
+	clear(screen.addr);
+	if (multiplayer(c, depth)) clear(screen.addr + 0x4ed8);
+	call_at(c, depth, civ3_pump_messages_idle);
+	method_at(c, depth, civ3_movie_player_destruct, player.addr);
+}
+
 // On any answer but the first the game goes back to the menu, but in a
 // hotseat game where another person is in the game. The winner is the
 // highest score of the players up to Game::last_player, from -1.0f, the
@@ -1370,9 +1442,81 @@ void retire(Cpu& c, gaddr<void> screen) {
 
 } // namespace civ3::main_screen
 
+namespace {
+
+// The victory screen's close box, a square of 0x2a at (0x3cc, 0xf) of its
+// picture centred on the screen, in the original's frame at `rect` (its
+// address goes to PtInRect); whether (x, y) is in it.
+bool in_close_box(Cpu& c, uint32_t depth, civ3::VictoryScreen self, uint32_t rect, int32_t x, int32_t y) {
+	const int32_t top = (Field<int32_t>(c.mem, globals::screen_height) - self.picture().height()) / 2 + 0xf;
+	const int32_t left = (Field<int32_t>(c.mem, globals::screen_width) - self.picture().width()) / 2 + 0x3cc;
+	const int32_t box[] = {left, top, left + 0x2a, top + 0x2a};
+	for (uint32_t k = 0; k < 4; ++k) rc::wr32(c.mem, rect + 4 * k, u32(box[k]));
+	return civ3::import_at(c, depth, civ3::imports::PtInRect, {rect, u32(x), u32(y)}) != 0;
+}
+
+} // namespace
+
+namespace civ3::victory {
+
+// Their frames: 0x10 bytes of the rectangle and esi.
+void screen_mouse_move(rc::Cpu& c, VictoryScreen self, int32_t x, int32_t y) {
+	constexpr uint32_t depth = 0x14;
+	if (in_close_box(c, depth, self, c.esp - 0x10, x, y)) {
+		if (self.hovered() == VictoryScreen::close_box) return;
+		if (call_at(c, depth, civ3_feedback_on)) call_at(c, depth, civ3_feedback_play, {globals::str_mouseoverleft});
+		self.hovered() = VictoryScreen::close_box;
+	} else {
+		if (self.hovered() == -1) return;
+		self.hovered() = -1;
+	}
+	virtual_at(c, depth, self.addr, 0x124);
+}
+
+void screen_click(rc::Cpu& c, VictoryScreen self, int32_t x, int32_t y) {
+	constexpr uint32_t depth = 0x14;
+	if (!in_close_box(c, depth, self, c.esp - 0x10, x, y)) return;
+	call_at(c, depth, civ3_play_sound_effect, {1});
+	self.done() = 1;
+}
+
+int32_t screen_key_down(rc::Cpu& c, VictoryScreen self, uint32_t, uint32_t key) {
+	if (key == 0xd) {
+		self.next_change() = import_at(c, 4, imports::timeGetTime);
+	} else if (key == 0x1b) {
+		call_at(c, 4, civ3_play_sound_effect, {1});
+		self.done() = 1;
+	}
+	return 0;
+}
+
+} // namespace civ3::victory
+
+// The victory screen's destructor, its deleting destructor (its vtable's
+// slot 0) and its surface part's (`this` 0x274 into it).
+CIV3_THISCALL(victory_screen_destruct, 0) {
+	destruct_victory_screen(c, 0x14, c.ecx);
+	return c.eax;
+}
+CIV3_HAND_WRITTEN(victory_screen_destruct);
+CIV3_THISCALL(victory_screen_delete, 1) {
+	const uint32_t self = c.ecx;
+	method_at(c, 4, civ3_victory_screen_destruct, self);
+	if (A(0) & 1) civ3::direct_at<civ3::crt::operator_delete>(c, 4, gaddr<void>(self));
+	return self;
+}
+CIV3_HAND_WRITTEN(victory_screen_delete);
+CIV3_THISCALL(victory_screen_part_delete, 1) {
+	return civ3::call_method(c, civ3_victory_screen_delete, c.ecx - screen_part_vtable, {A(0)});
+}
+
 CIV3_ADAPTER(game_check_victory, civ3::victory::check);
 CIV3_ADAPTER(game_united_nations_vote, civ3::victory::hotseat_vote);
 CIV3_ADAPTER(player_accepts_un_election, civ3::victory::accepts_election);
 CIV3_ADAPTER(player_un_vote, civ3::victory::vote);
 CIV3_ADAPTER(game_end, civ3::victory::end);
+CIV3_ADAPTER(victory_screen_mouse_move, civ3::victory::screen_mouse_move);
+CIV3_ADAPTER(victory_screen_click, civ3::victory::screen_click);
+CIV3_ADAPTER(victory_screen_key_down, civ3::victory::screen_key_down);
 CIV3_ADAPTER(main_screen_retire, civ3::main_screen::retire);
+CIV3_ADAPTER(main_screen_victory_movie, civ3::main_screen::victory_movie);

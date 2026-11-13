@@ -239,6 +239,10 @@ str_flavor_tech_base_portion = { address = 0x006849fc, size = 22 }
 # (civ3/game/animation_queue.cpp, its last array ends at
 # 0x7a26c, where the meetings begin).
 mp_object = { address = 0x0074af60, size = 0x7a26c, container = true }
+# The in-game menu's script entries and its font size's key.
+str_gmenu_main = { address = 0x0072cdd0, size = 11 }
+str_main_font_size = { address = 0x0072cdb4, size = 13 }
+str_mp_no_load = { address = 0x0072cdc4, size = 11 }
 # The main screen (C3X's p_main_screen_form) and its main interface
 # (MainScreen::main_gui), whose message log a bombard's messages go to; the screen's flag that a tile needs redrawing
 # [guess], and a byte set while the screen shows a battle's animation
@@ -1990,6 +1994,14 @@ game_setup_retain_culture = { address = 0x009c5d6c, size = 1 }
 str_link_open = { address = 0x00728d40, size = 7 }
 str_link_equals = { address = 0x00728d2c, size = 2 }
 str_link_close = { address = 0x00728d28, size = 2 }
+# The Dawn of Man popup's: its traits' links' target, and the script's
+# entries of its kinds.
+str_gcon_strengths = { address = 0x0072c3dc, size = 15 }
+str_dawn_of_scenario = { address = 0x0072c3c8, size = 17 }
+str_dawn_of_man_bare = { address = 0x0072c3b4, size = 17 }
+str_dawn_of_man_no_techs = { address = 0x0072c39c, size = 21 }
+str_dawn_of_man_no_bonus = { address = 0x0072c384, size = 21 }
+str_dawn_of_man = { address = 0x0072c378, size = 12 }
 # The razing of cities and a player's end (#188, civ3/game/city_raze.cpp,
 # player_end.cpp): the first player's 17th relation with player 0 and its
 # 0xd50 by other player, from which the citizens' loss and a player's end
@@ -2116,12 +2128,20 @@ str_period_spaces = { address = 0x00683fec, size = 4 }
 # turn-limit suffix and time-taken suffix, and retirement's question.
 game_end_running = { address = 0x0074d0a0, size = 1 }
 map_music = { address = 0x00a52160 }
+# The movies of a win: the space race's and the campaigns'.
+str_race_movie = { address = 0x007294f4, size = 20 }
+str_victory_movie_file = { address = 0x007294d4, size = 29 }
 credits_music = { address = 0xa51f70, size = 0x6c }
 replay_screen = { address = 0x00c885c8 }
+replay_screen_vtable = { address = 0x0066e838 }
+replay_screen_part_vtable = { address = 0x0066e820 }
+replay_picker_vtable = { address = 0x0066e9a8 }
 demographics = { address = 0x00a32bd0 }
 victory_status = { address = 0x00b30248, size = 0x8a18 }
 hall_of_fame = { address = 0x00b2c678 }
 campaign_screen = { address = 0x009b9c40 }
+campaign_screen_vtable = { address = 0x00668dd8 }
+campaign_screen_part_vtable = { address = 0x00668dc0 }
 victory_screen_vtable = { address = 0x0066b888 }
 victory_screen_part_vtable = { address = 0x0066b870 }
 rank_view_vtable = { address = 0x0066b700 }
@@ -6824,8 +6844,30 @@ recompiled = true
 address = 0x004ecbd0
 recompiled = true
 
+# The in-game menu (civ3/ui/game_menu.cpp), on the menu as its constructor
+# and its last show leave it (tools/tester/crates/gen-ui/src/object_ends.rs),
+# its items' tail jumps the tester's stubs, each tested apart.
 [game_menu_show]
 address = 0x0056c7f0
+args = ["ecx=end-object"]
+globals = { multiplayer_state = "enum:7", "game+0x339" = "bool", "game+0x15c" = "bool", script_path = "image", str_gmenu_main = "image", str_main_font_size = "image", str_mp_no_load = "image", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", _pctype = "image:-2:0x202" }
+returns = "none"
+level = "readable"
+
+[game_menu_show_main]
+address = 0x0056c980
+recompiled = true
+
+[main_screen_load_game]
+address = 0x004e2a90
+recompiled = true
+
+[main_screen_leave]
+address = 0x004e0500
+recompiled = true
+
+[mp_save_game]
+address = 0x00473040
 recompiled = true
 
 [main_screen_m_key]
@@ -8910,6 +8952,52 @@ returns = "none"
 precision = [24, 53, 64]
 level = "native"
 
+# The victory screen (civ3/game/victory.cpp), which the end makes on its
+# frame and destroys inline (0x004f0e60): its destructor, deleting
+# destructor and its surface part's, and its input's slots, on the screen as
+# its run leaves it (tools/tester/crates/gen-ui/src/screen_statics.rs). Its
+# close box's state is its set-up's -1 (0x005cdf7c) or the mouse's; the key
+# is any (window_key_down passes its own).
+[victory_screen_destruct]
+address = 0x004f1990
+args = ["ecx=victory-screen"]
+globals = { sprite_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[victory_screen_delete]
+address = 0x004f1b20
+args = ["ecx=victory-screen", "one-of:0,1"]
+globals = { sprite_vtable = "image" }
+returns = "eax"
+level = "readable"
+
+[victory_screen_part_delete]
+address = 0x004f73d0
+args = ["ecx=victory-screen-surface", "one-of:0,1"]
+globals = { sprite_vtable = "image" }
+returns = "eax"
+level = "readable"
+
+[victory_screen_mouse_move]
+address = 0x005cf3b0
+args = ["ecx=victory-screen", "victory-x", "victory-y"]
+globals = { feedback_project = "only-of:0", str_mouseoverleft = "image" }
+returns = "none"
+level = "native"
+
+[victory_screen_click]
+address = 0x005cf4b0
+args = ["ecx=victory-screen", "victory-x", "victory-y"]
+returns = "none"
+level = "native"
+
+[victory_screen_key_down]
+address = 0x005cf470
+args = ["ecx=victory-screen", "span:-128,127", "one-of:0xd,0x1b,0x20,0x41,0x1000d"]
+returns = "eax"
+level = "native"
+
 [main_screen_retire]
 address = 0x004e0130
 args = ["ecx=phase-retire-screen"]
@@ -9150,10 +9238,6 @@ thread = { 8 = "int32", 0xc = "int32" }
 heap = 0x8000
 returns = "al"
 level = "native"
-
-[campaign_screen_show]
-address = 0x004aa190
-recompiled = true
 
 [sprite_destruct]
 address = 0x00403450
@@ -13492,9 +13576,15 @@ globals = { map = "map-world", "game+0x68" = "one-of:0xf,0x7,0x3,0xb,0xd,0xe,0x9
 returns = "none"
 level = "native"
 
+# The movie of a win (civ3/game/victory.cpp): the space race's (the check,
+# 0x004f1b60) and the campaigns' (the end, 0x004f0e60), with the JGL's mode
+# set or not, and the map's music or none.
 [main_screen_victory_movie]
 address = 0x004e2820
-recompiled = true
+args = ["ecx=main-screen", "bool"]
+globals = { jgl = "object:jgl_hwnd@0x20,jgl_is_rgb565@0xb4,jgl_set_mode2@0x6c,thiscall0@0x70", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", multiplayer_state = "enum:7", sound_wave_manager = "image", str_race_movie = "image", str_victory_movie_file = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image" }
+returns = "none"
+level = "native"
 
 [mp_un_election]
 address = 0x0046e3c0
@@ -13551,7 +13641,10 @@ level = "native"
 
 [game_prepare_start]
 address = 0x005508c0
-recompiled = true
+args = []
+globals = { "new_game+0xc" = "int32" }
+returns = "eax"
+level = "readable"
 
 [game_prepare_screens]
 address = 0x00626a20
@@ -13618,9 +13711,15 @@ level = "native"
 address = 0x004de6c0
 recompiled = true
 
+# The Dawn of Man popup (civ3/game/game_start.cpp), at a game's start in
+# a world's players (phase-id) and the date's settings as the date's own
+# tests have them.
 [game_start_single]
 address = 0x0054d840
-recompiled = true
+args = []
+globals = { map = "map-world", screen_player = "phase-id", "game+0x54" = "only-of:0", game_setup_unknown_1a72 = "one-of:0,0,1", text_labels = "label-table", text_buffer = "text-buffer", date_calendar = "one-of:0,1,2,3,4", haab_months = "image:strings", tzolkin_days = "image:strings", days_per_year = "image", haab_day_offset = "image", haab_month_offset = "image", tzolkin_number_offset = "image", tzolkin_day_offset = "image", str_date_number_name = "image", str_date_long_count = "image", str_two_texts = "image", str_date = "image", game_setup_time_unit = "date-time-unit", date_long_count_text = "date-mayan-text", date_mayan_text = "date-mayan-text", date_haab_text = "date-mayan-text", date_tzolkin_text = "date-mayan-text", script_path = "image", scenario_title = "image", str_gcon_strengths = "image", str_dawn_of_scenario = "image", str_dawn_of_man_bare = "image", str_dawn_of_man_no_techs = "image", str_dawn_of_man_no_bonus = "image", str_dawn_of_man = "image", str_link_open = "image", str_link_equals = "image", str_link_close = "image", str_comma_space = "image", str_space = "image", multiplayer_state = "enum:7", date_vtable = "image", popup_form = "popup-form-mark", scenario_eras = "biq-records:ERAS", scenario_civilizations = "dawn-civilizations", scenario_techs = "biq-records:TECH", scenario_tech_count = "only-of:83" }
+returns = "none"
+level = "readable"
 
 [timer_set]
 address = 0x006205d0
@@ -17129,6 +17228,66 @@ thread = { 8 = "int32", 0xc = "int32" }
 heap = 0x3000
 returns = "al"
 level = "native"
+
+# The Campaigns screen (civ3/ui/campaign_screen.cpp): its constructor (of the
+# static screen, 0x004a8420), its show (the main menu's, with the Next
+# button, 0x0054f5d0; the end's, without, 0x004f0e60), its paint and table,
+# the search for the next campaign's file, its buttons and the key that
+# closes it, on the screen whole (tools/tester/crates/gen-files/src/hall_of_fame.rs,
+# campaign-form) and the record (hof-record-global). The buttons' ids are
+# its buttons' (2 to 4, campaign_screen_init's), the key's 2 and
+# window_key_down's -1 and -2 (Enter and Escape).
+[campaign_screen_construct]
+address = 0x004a9c00
+args = ["ecx=end-object"]
+globals = { sprite_vtable = "image" }
+returns = "eax"
+level = "native"
+
+[campaign_screen_show]
+address = 0x004aa190
+args = ["ecx=campaign-form", "bool"]
+globals = { campaign_record_vtable = "vtable:record1@8,campaign_read@12,record0@16", campaign_entry_vtable = "vtable:thiscall1@0", campaign_record_file = "hof-file", campaign_labels = "hof-labels", str_conquests_folder = "hof-folder", str_any_extension = "image", scenario_extension = "image:strings", str_gmrc = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image", campaign_record = "hof-record-global", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", "ok_button_sprites+0x18" = "only-of:20", "ok_button_sprites+0x1c" = "only-of:20", "close_button_sprites+0x18" = "only-of:16", "close_button_sprites+0x1c" = "only-of:20" }
+thread = { 8 = "int32", 0xc = "int32" }
+heap = 0x3000
+returns = "eax"
+level = "native"
+
+[campaign_screen_paint]
+address = 0x004aa1e0
+args = ["ecx=campaign-form"]
+globals = { campaign_record_vtable = "vtable:record1@8,campaign_read@12,record0@16", campaign_entry_vtable = "vtable:thiscall1@0", campaign_record = "hof-record-global", scenario_civilizations = "hof-civs", scenario_difficulties = "hof-difficulties", campaign_labels = "hof-labels", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", jgl = "object:jgl_is_rgb565@0xb4", name_list_vtable = "slist-vtable", name_list_vbtable = "image", conquests_scenario_list_made = "slist-made", conquests_scenario_list = "slist-conquests", str_conquests_folder = "image", str_scenarios = "image", str_any_extension = "image", scenario_extensions = "image:strings", name_node_vbtable = "image", name_node_vtable = "vtable:thiscall1@0", name_item_vbtable = "image", name_item_vtable = "vtable:thiscall1@0", __onexitend = "onexit" }
+heap = 0x3000
+returns = "none"
+level = "native"
+
+[campaign_screen_draw_table]
+address = 0x004aa390
+args = ["ecx=campaign-form"]
+globals = { campaign_record_vtable = "vtable:record1@8,campaign_read@12,record0@16", campaign_entry_vtable = "vtable:thiscall1@0", campaign_record = "hof-record-global", scenario_civilizations = "hof-civs", scenario_difficulties = "hof-difficulties", campaign_labels = "hof-labels", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", jgl = "object:jgl_is_rgb565@0xb4", name_list_vtable = "slist-vtable", name_list_vbtable = "image", conquests_scenario_list_made = "slist-made", conquests_scenario_list = "slist-conquests", str_conquests_folder = "image", str_scenarios = "image", str_any_extension = "image", scenario_extensions = "image:strings", name_node_vbtable = "image", name_node_vtable = "vtable:thiscall1@0", name_item_vbtable = "image", name_item_vtable = "vtable:thiscall1@0", __onexitend = "onexit" }
+heap = 0x3000
+returns = "none"
+level = "native"
+
+[campaign_screen_find_next]
+address = 0x004aaa70
+args = ["ecx=campaign-form", "slist-name"]
+globals = { name_list_vtable = "slist-vtable", name_list_vbtable = "image", conquests_scenario_list_made = "slist-made", conquests_scenario_list = "slist-conquests", str_conquests_folder = "image", str_scenarios = "image", str_any_extension = "image", scenario_extensions = "image:strings", name_node_vbtable = "image", name_node_vtable = "vtable:thiscall1@0", name_item_vbtable = "image", name_item_vtable = "vtable:thiscall1@0", __onexitend = "onexit" }
+heap = 0x3000
+returns = "al"
+level = "native"
+
+[campaign_screen_button]
+address = 0x004aab30
+args = ["ecx=campaign-form", "one-of:-2,-1,2,3,4"]
+returns = "none"
+level = "native"
+
+[campaign_screen_key_close]
+address = 0x004aaba0
+args = ["ecx=campaign-form", "int32"]
+returns = "eax"
+level = "readable"
 
 [campaign_screen_init]
 address = 0x004a9df0
@@ -32362,10 +32521,6 @@ globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null
 returns = "none"
 level = "readable"
 
-[campaign_screen_construct]
-address = 0x004a9c00
-recompiled = true
-
 [campaign_screen_destroy]
 address = 0x004a8440
 args = []
@@ -32736,6 +32891,13 @@ level = "readable"
 
 [replay_screen_construct]
 address = 0x0058c490
+args = ["ecx=replay-screen-static"]
+globals = { sprite_vtable = "image" }
+returns = "eax"
+level = "readable"
+
+[minimap_construct]
+address = 0x00577f80
 recompiled = true
 
 [replay_screen_destroy]
@@ -34784,6 +34946,7 @@ address = 0x0058a860
 args = ["string"]
 returns = "none"
 level = "readable"
+
 # The base map's slots 0x24 and 0x38 (map_base_vtable), its scalar
 # deleting destructor and its freeing of the resources' counts and the
 # tiles (civ3/game/map_life.cpp).

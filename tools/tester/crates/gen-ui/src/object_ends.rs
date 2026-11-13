@@ -26,6 +26,10 @@ use civ3_gen_core::registry::{KindDecl, Module};
 use civ3_gen_engine::common::{self, *};
 use civ3_gen_units::place as place_bytes;
 use civ3_gen_world::cx::Cx;
+use civ3_gen::harness::SLOT_POPUP_CHOICES;
+use civ3_gen_stubs::consts::{POPUP_CHOICES_AT, POPUP_CHOICES_LIST};
+use civ3_gen_stubs::guest::{g, rl, Guest};
+use civ3_gen_stubs::tables::Contribution;
 use civ3_gen::state::{Sparse, Where};
 use civ3_gen_checks::ranges;
 use civ3_gen_world::objects::{ID_LIST_ITEM, ID_LIST_OWNERS};
@@ -413,6 +417,20 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
         // Their destructors are the tester's stubs: blocks of their sizes.
         "campaign_screen_delete" | "game_menu_delete" => block(cx, 0x300)?,
         "campaign_screen_part_delete" | "game_menu_part_delete" => block(cx, 0x300)? + 0x274,
+        "game_menu_show" => {
+            // Its vtable's text slot (0x170), its list's vbtable (at 0x146c, as popup_construct's), and the
+            // game's popup form that get_popup_form's stub gives (POPUP_FORM), with its text slot.
+            let at = block(cx, 0x26C8)?;
+            let vtable = table(cx, &[(0x170, "game_menu_script")])?;
+            cx.st.write(at, &d(vtable));
+            let vbtable = place_bytes(cx, &words(&[-4, 0x5C, 0x784]))?;
+            cx.st.write(at + 0x146C, &d(vbtable));
+            let popup = block(cx, 0x26B4)?;
+            let popup_vtable = table(cx, &[(0x170, "thiscall6")])?;
+            cx.st.write(popup, &d(popup_vtable));
+            cx.st.write32(civ3_gen_stubs::marks::city_turn::POPUP_FORM, popup);
+            at
+        }
         "game_menu_key" => {
             let at = block(cx, 0x26C0)?;
             let screen = edge_or_choice(cx, edge, &[0, 7, 0, 7, 3]);
@@ -424,6 +442,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
         }
         // The constructors' objects are unset memory, as `new` gives it; the citizens' art is a static.
         "citizen_art_construct" | "citizen_art_destruct" | "citizen_art_delete" => zeros(cx, 0x69A4)?,
+        "campaign_screen_construct" => zeros(cx, 0x1BAC)?,
         "game_menu_construct" => zeros(cx, 0x26C0)?,
         // A picker of the victory status screen's array, which its constructor's iterator constructs.
         "victory_status_picker_construct" => zeros(cx, 0x34C4)?,
@@ -446,14 +465,32 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
     int(v)
 }
 
+/// The in-game menu's script (its slot 0x170, GMENU_MAIN): its seven items, 0 to 6, as popup_show's stub
+/// answers from what a popup's list was given.
+fn callbacks() -> Vec<(String, Guest)> {
+    let mut lines = vec![
+        format!("lea eax, [ecx+{POPUP_CHOICES_AT:#x}]"),
+        format!("mov dword ptr [{POPUP_CHOICES_LIST:#x}], eax"),
+        format!("mov dword ptr [{SLOT_POPUP_CHOICES:#x}], 7"),
+    ];
+    for k in 0..7 {
+        lines.push(format!("mov dword ptr [{:#x}], {k}", SLOT_POPUP_CHOICES + 4 + 4 * k));
+    }
+    lines.push("ret 24".to_owned());
+    let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+    vec![("game_menu_script".to_owned(), g(6, rl(&lines)).this())]
+}
+
 pub fn module() -> Module {
     let kinds = vec![
-        KindDecl::new("end-object", 2).guests(&[("thiscall1", None), ("thiscall0", None)]),
+        KindDecl::new("end-object", 2).guests(&[("thiscall1", None), ("thiscall0", None), ("thiscall6", None), ("game_menu_script", None)]),
         KindDecl::new("end-flags", 2),
         KindDecl::new("end-records", 1),
         KindDecl::new("end-list", 2).guests(&[("thiscall1", None)]),
         KindDecl::new("game-menu-key", 1),
         KindDecl::new("arrays-player", 2),
     ];
-    common::module("object_ends", kinds, value)
+    let mut m = common::module("object_ends", kinds, value);
+    m.stubs = Some(|| Contribution { module: "ui.object_ends", callbacks: callbacks(), ..Contribution::default() });
+    m
 }

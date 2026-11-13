@@ -826,6 +826,11 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "joining a neighbour's region needs a landmass with 0xffff regions or more, which no map holds (the function counts only regions with tiles)",
     },
     Unreachable {
+        name: "main_screen_victory_movie",
+        blocks: &[0x004E2884, 0x004E2894, 0x004E289A, 0x004E28A4, 0x004E28EB, 0x004E28FB, 0x004E2901, 0x004E290B],
+        reason: "the movies' paths on a CD (0x0054c950's drive), after min_install's true (0x004e287e, 0x004e28e5); the remaster's min_install is always false (civ3/game/install.cpp, its stub's xor eax,eax)",
+    },
+    Unreachable {
         name: "campaign_record_reload",
         blocks: &[0x004A9618, 0x004A9622],
         reason: "the truncation to 10 entries runs on a vector that has just been emptied",

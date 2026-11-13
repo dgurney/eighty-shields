@@ -7,6 +7,14 @@
 //! - wonder-movie, wonder-movie-surface: the wonder's movie, the same;
 //! - tile-info-surface: the tile's info box's surface part;
 //! - scenario-screen: the scenario screen, as its own methods find it (scenario_screen());
+//! - victory-screen: the victory screen (civ3/include/civ3/game/victory.h) as its run leaves it to its
+//!   input: its random bytes but its vtable's redraw, its close box's state (its set-up's -1,
+//!   0x005cdf7c, or the mouse's over it) and its picture's size (a PCX file's), the screen's size
+//!   too (screen_width, screen_height), and the close box's place for victory-x and victory-y, which
+//!   are in it or near it; victory-screen-surface, its surface part (0x274).
+//! - replay-screen-static: the replay screen's global as the loader leaves it (zeros), which its static
+//!   constructor finds, and the game's popup form that get_popup_form's stub gives (POPUP_FORM), the
+//!   static form's place, which the loader made before.
 //! - tutorial-object: the tutorial, its DataIO's vtable and its popup's (0xd0); tutorial-popup,
 //!   that popup.
 
@@ -68,7 +76,34 @@ fn scenario_screen(cx: &mut Cx) -> R<i64> {
     Ok(a)
 }
 
-fn value(cx: &mut Cx, k: &Kind, _edge: Option<usize>) -> R<Val> {
+/// The victory screen's close box: its left and top.
+struct CloseBox(i64, i64);
+
+fn victory_screen(cx: &mut Cx) -> R<i64> {
+    const SIZE: usize = 0x8FC;
+    let a = place(cx, SIZE as i64)?;
+    cx.st.write(a, &cx.rng.randbytes(SIZE));
+    let vtable = table(cx, &[(0x124, "thiscall0")])?;
+    cx.st.write(a, &d(vtable));
+    let hovered = cx.rng.choice(&[-1, 0x1F]);
+    cx.st.write(a + 0x6B0, &d(hovered));
+    let (sw, sh) = cx.rng.choice(&[(1024, 768), (1280, 1024), (1600, 1200)]);
+    // Its picture no larger than the screen, which the tests keep its close box on.
+    let (pw, ph) = (cx.rng.randrange(1, sw + 1), cx.rng.randrange(1, sh + 1));
+    cx.st.write(a + 0x6C0 + 0x18, &words(&[pw, ph]));
+    cx.st.write32(cx.places["screen_width"], sw);
+    cx.st.write32(cx.places["screen_height"], sh);
+    cx.ctx.set(CloseBox((sw - pw) / 2 + 0x3CC, (sh - ph) / 2 + 0xF));
+    Ok(a)
+}
+
+/// A coordinate in the close box or by it: from 4 before it to 4 past it, its edges among them.
+fn near(cx: &mut Cx, start: i64, edge: Option<usize>) -> i64 {
+    const AT: [i64; 8] = [-4, -1, 0, 1, 0x15, 0x29, 0x2A, 0x2E];
+    start + edge_or_choice(cx, edge, &AT)
+}
+
+fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
     begin(cx, k);
     Ok(Val::Int(match k.base {
         "unused-form" => form(cx, "unused_form", 0x5AC, 0)?,
@@ -78,6 +113,26 @@ fn value(cx: &mut Cx, k: &Kind, _edge: Option<usize>) -> R<Val> {
         "tile-info-surface" => form(cx, "tile_info", 0xC74, 0)? + SURFACE,
         "tutorial-object" => form(cx, "tutorial", 0x2794, TUTORIAL_POPUP)?,
         "scenario-screen" => scenario_screen(cx)?,
+        "replay-screen-static" => {
+            const SIZE: i64 = 0x5D00;
+            let at = cx.places["replay_screen"];
+            cx.st.write_zeros(at, SIZE);
+            let why = "the loader's zeros, which a static constructor of the C runtime's table finds";
+            civ3_gen_checks::ranges::reached(cx.st, civ3_gen::state::Where::Address(at), why, SIZE);
+            civ3_gen_checks::ranges::reached(cx.st, civ3_gen::state::Where::Name("g:replay_screen".to_owned()), why, 4);
+            cx.st.write32(civ3_gen_stubs::marks::city_turn::POPUP_FORM, cx.places["popup_form"]);
+            at
+        }
+        "victory-screen" => victory_screen(cx)?,
+        "victory-screen-surface" => victory_screen(cx)? + SURFACE,
+        "victory-x" => {
+            let left = cx.ctx.get::<CloseBox>().expect("victory-x after victory-screen").0;
+            near(cx, left, edge)
+        }
+        "victory-y" => {
+            let top = cx.ctx.get::<CloseBox>().expect("victory-y after victory-screen").1;
+            near(cx, top, edge)
+        }
         "scenario-screen-surface" => scenario_screen(cx)? + SURFACE,
         "tutorial-popup" => {
             // Its two lists of names' vbtables, which its destructor reads its lists' virtual bases by
@@ -97,6 +152,13 @@ pub fn module() -> civ3_gen_core::registry::Module {
         .iter()
         .map(|b| common::kind(b, 1, &[]).wide())
         .collect();
+    kinds.push(common::kind("replay-screen-static", 1, &[]));
+    for b in ["victory-screen", "victory-screen-surface"] {
+        kinds.push(common::kind(b, 1, &["thiscall0"]));
+    }
+    for b in ["victory-x", "victory-y"] {
+        kinds.push(common::kind(b, 8, &[]));
+    }
     for b in ["scenario-screen", "scenario-screen-surface"] {
         kinds.push(common::kind(b, 1, &["surface_color_key", "surface_height", "surface_width", "thiscall0", "thiscall1", "thiscall3"]).wide());
     }

@@ -67,7 +67,6 @@ CIV3_HAND_WRITTEN(diplomacy_form_do_diplomacy);
 CIV3_RECOMPILED(main_screen_end_human_turn);
 CIV3_RECOMPILED(main_screen_new_game);
 CIV3_RECOMPILED(flush_paint_messages);
-CIV3_RECOMPILED(game_prepare_start);
 CIV3_RECOMPILED(game_prepare_screens);
 CIV3_RECOMPILED(game_start);
 CIV3_RECOMPILED(main_screen_start_turns);
@@ -80,7 +79,8 @@ CIV3_RECOMPILED(window_shown);
 CIV3_RECOMPILED(cursor_refresh);
 CIV3_RECOMPILED(input_pause);
 CIV3_RECOMPILED(input_resume);
-CIV3_RECOMPILED(game_start_single);
+CIV3_HAND_WRITTEN(game_prepare_start);
+CIV3_HAND_WRITTEN(game_start_single);
 CIV3_RECOMPILED(timer_set);
 CIV3_RECOMPILED(advisor_close);
 CIV3_RECOMPILED(mp_run_game);
@@ -832,3 +832,11 @@ CIV3_ADAPTER(game_loop, civ3::world::game_loop);
 CIV3_ADAPTER(game_power_ranking, civ3::world::power_ranking);
 CIV3_ADAPTER(history_years_since, civ3::history::years_since);
 CIV3_ADAPTER(date_set_turn, civ3::date::set_turn);
+
+// A game's start made ready (cdecl), where one is pending (start_pending):
+// the input resumed, and the game's rules the new game's.
+CIV3_CDECL(game_prepare_start) {
+	civ3::call_at(c, 0, civ3_input_resume);
+	return civ3::the_game(c).flags() = civ3::the_new_game(c).rules();
+}
+

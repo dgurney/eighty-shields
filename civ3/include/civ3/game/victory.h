@@ -5,9 +5,40 @@
 // retirement ("The end of the game").
 #pragma once
 
+#include "civ3/engine/flc.h"
 #include "civ3/game/player.h"
 #include "civ3/native.h"
 #include "civ3/view.h"
+
+namespace civ3 {
+
+// The victory screen (the end's form on its frame, 0x8fc bytes), as far as
+// its input reads and writes it.
+struct VictoryScreenLayout {
+	static constexpr bool partial = true;
+
+	uint8_t pad0[0x57c];
+	int32_t done;                      // 0x57c, ends its run's loop
+	uint8_t pad1[0x584 - 0x580];
+	uint32_t next_change;              // 0x584, the time (timeGetTime's) its paint changes the picture at
+	uint8_t pad2[0x6b0 - 0x588];
+	int32_t hovered;                   // 0x6b0, close_box while the mouse is over the close box, else -1
+	uint8_t pad3[0x6c0 - 0x6b4];
+	embed<Sprite> picture;             // 0x6c0, the close box is placed by its size
+};
+static_assert(offsetof(VictoryScreenLayout, done) == 0x57c);
+static_assert(offsetof(VictoryScreenLayout, next_change) == 0x584);
+static_assert(offsetof(VictoryScreenLayout, hovered) == 0x6b0);
+static_assert(offsetof(VictoryScreenLayout, picture) == 0x6c0);
+
+struct VictoryScreen : View<VictoryScreen, VictoryScreenLayout> {
+	using View::View;
+	CIV3_FIELDS(done, next_change, hovered, picture)
+
+	static constexpr int32_t close_box = 0x1f;
+};
+
+} // namespace civ3
 
 namespace civ3::victory {
 
@@ -42,6 +73,14 @@ void vote(rc::Cpu& c, Player p, gaddr<uint8_t> candidates, gaddr<int32_t> votes)
 // defeat, the end's screens and the high scores, and a campaign's win.
 void end(rc::Cpu& c, int32_t kind, int32_t winner);
 
+// The victory screen's input (thiscall): the mouse over its close box,
+// which it redraws on the way in and out (the force feedback's
+// mouse-over on the way in); a click in it, and Escape, which end its run
+// with the sound 1; Enter, which brings its picture's next change to now.
+void screen_mouse_move(rc::Cpu& c, VictoryScreen self, int32_t x, int32_t y);
+void screen_click(rc::Cpu& c, VictoryScreen self, int32_t x, int32_t y);
+int32_t screen_key_down(rc::Cpu& c, VictoryScreen self, uint32_t character, uint32_t key);
+
 } // namespace civ3::victory
 
 namespace civ3::main_screen {
@@ -51,6 +90,9 @@ namespace civ3::main_screen {
 // game with another person in the game the screen player alone leaves it
 // and the game goes on.
 void retire(rc::Cpu& c, gaddr<void> screen);
+// The movie of a win (thiscall on the main screen): the space race's with
+// `race`, else the campaigns'.
+void victory_movie(rc::Cpu& c, gaddr<void> screen, uint8_t race);
 
 } // namespace civ3::main_screen
 
@@ -59,4 +101,8 @@ CIV3_NATIVE(cdecl, civ3::victory::hotseat_vote, game_united_nations_vote);
 CIV3_NATIVE(thiscall, civ3::victory::accepts_election, player_accepts_un_election);
 CIV3_NATIVE(thiscall, civ3::victory::vote, player_un_vote);
 CIV3_NATIVE(cdecl, civ3::victory::end, game_end);
+CIV3_NATIVE(thiscall, civ3::victory::screen_mouse_move, victory_screen_mouse_move);
+CIV3_NATIVE(thiscall, civ3::victory::screen_click, victory_screen_click);
+CIV3_NATIVE(thiscall, civ3::victory::screen_key_down, victory_screen_key_down);
 CIV3_NATIVE(thiscall, civ3::main_screen::retire, main_screen_retire);
+CIV3_NATIVE(thiscall, civ3::main_screen::victory_movie, main_screen_victory_movie);

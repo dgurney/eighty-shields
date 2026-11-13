@@ -2036,6 +2036,13 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
                 let v = read32(cx.st, humans) | 1 << id;
                 cx.st.write32(humans, v);
             }
+            if cx.ctx.function == "game_start_single" {
+                // A single player's new game: its one person the screen player, or none where its
+                // start failed (game_start.cpp's start of a game not over the network).
+                let humans = cx.places["game"] + GAME_HUMANS;
+                let v = if cx.rng.random() < 0.1 { 0 } else { 1 << id };
+                cx.st.write32(humans, v);
+            }
             int(id)
         }
         "phase-diplomat" => {
