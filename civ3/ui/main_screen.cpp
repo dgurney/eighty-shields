@@ -24,7 +24,7 @@
 #include "civ3/ui/animator.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_RECOMPILED(message_log_add_summary);
+CIV3_HAND_WRITTEN(main_gui_show_notice);
 CIV3_HAND_WRITTEN(palace_earn_upgrade);
 CIV3_RECOMPILED(play_sound_effect);
 CIV3_RECOMPILED(map_message_show);
@@ -1890,7 +1890,7 @@ void main_screen_civ_destroyed(rc::Cpu& c, MainScreen self, int32_t dead, int32_
 		rc::wr8(c.mem, text, 0);
 		copy_str(c, text, globals::str_summary_prefix);
 		copy_str(c, text + u32(std::strlen(ptr(c, text))), key);
-		method_at(c, depth, civ3_message_log_add_summary, self.addr + MainScreen::main_gui_at, {text, entries::summary_open_foreign_advisor});
+		method_at(c, depth, civ3_main_gui_show_notice, self.addr + MainScreen::main_gui_at, {text, entries::summary_open_foreign_advisor});
 	}
 	if (of(globals::players_id, dead) != 0)
 		method_at(c, depth, civ3_palace_earn_upgrade, globals::palaces + u32(killer) * 0xb0, {0x8000000});

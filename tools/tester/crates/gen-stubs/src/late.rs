@@ -919,7 +919,7 @@ fn late_0(t: &mut Tables) {
         (0x0049fc50, "get_popup_form"),
         (0x0055a210, "player_civ_adjective"),
         (0x0055a240, "player_civ_noun"),
-        (0x005565b0, "message_log_add_summary"),
+        (0x005565b0, "main_gui_show_notice"),
         (0x004c2040, "citizen_list_add"),
         (0x004abd90, "citizen_init"),
         (0x0060e7f0, "text_reader_base_destruct"),

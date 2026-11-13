@@ -31,7 +31,7 @@ CIV3_RECOMPILED(get_popup_form);
 CIV3_RECOMPILED(popup_show);
 CIV3_HAND_WRITTEN(popup_picture_set);
 CIV3_RECOMPILED(text_param_string);
-CIV3_RECOMPILED(message_log_add_summary);
+CIV3_HAND_WRITTEN(main_gui_show_notice);
 CIV3_HAND_WRITTEN(player_civ_adjective);
 CIV3_HAND_WRITTEN(player_civ_noun);
 CIV3_HAND_WRITTEN(player_leader_name);
@@ -149,7 +149,7 @@ void tell(Cpu& c, uint32_t depth, uint32_t popup, uint32_t key) {
 	civ3::method_at(c, depth, civ3_popup_show, popup, {0, 0});
 }
 void summary(Cpu& c, uint32_t depth, uint32_t key) {
-	civ3::method_at(c, depth, civ3_message_log_add_summary, globals::main_gui, {key, 0});
+	civ3::method_at(c, depth, civ3_main_gui_show_notice, globals::main_gui, {key, 0});
 }
 // The spy's leader as the victim learns of it: the title, name and noun.
 void spy_texts(Cpu& c, uint32_t depth, int32_t spy) {

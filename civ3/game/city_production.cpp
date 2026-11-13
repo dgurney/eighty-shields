@@ -60,7 +60,7 @@ CIV3_RECOMPILED(get_popup_form);
 CIV3_HAND_WRITTEN(player_can_build_improvement);
 CIV3_HAND_WRITTEN(player_civ_adjective);
 CIV3_HAND_WRITTEN(player_civ_noun);
-CIV3_RECOMPILED(message_log_add_summary);
+CIV3_HAND_WRITTEN(main_gui_show_notice);
 CIV3_HAND_WRITTEN(city_resisting_citizens);
 CIV3_HAND_WRITTEN(citizen_list_add);
 CIV3_HAND_WRITTEN(citizen_init);
@@ -683,7 +683,7 @@ void add_building_if_done(rc::Cpu& c, City city) {
 		const uint32_t noun = method_at(c, depth, civ3_player_civ_noun, player(c, own).addr, {none, none});
 		text_param(c, depth, 0, noun);
 		text_param(c, depth, 1, building_name(c, b));
-		method_at(c, depth, civ3_message_log_add_summary, globals::main_gui, {globals::str_their_spaceship_part, 0});
+		method_at(c, depth, civ3_main_gui_show_notice, globals::main_gui, {globals::str_their_spaceship_part, 0});
 	}
 }
 

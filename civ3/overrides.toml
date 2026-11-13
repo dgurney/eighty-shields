@@ -10998,9 +10998,14 @@ args = ["ecx=names-player"]
 level = "native"
 
 # a summary message of the log [guess].
-[message_log_add_summary]
+[main_gui_show_notice]
 address = 0x005565b0
-recompiled = true
+# Its callers pass a script key and 0 or a function to run (main_screen.cpp's summary_open_foreign_advisor,
+# 0x004dd514's 0x00585a10).
+args = ["ecx=main-gui", "screen-object:str_summary_low_treasury", "one-of:0,0x00585a10"]
+globals = { map = "map-world", multiplayer_state = "enum:7", notice_popup = "notice-vtable", popup_running = "running-popup" }
+returns = "none"
+level = "native"
 
 
 # The spaceship screen (civ3/ui/advisor_spaceship.cpp).

@@ -20,6 +20,7 @@
 #include "civ3/ui/interface_art.h"
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/map_view.h"
+#include "civ3/ui/popup.h"
 #include "civ3/ui/unit_draw.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
@@ -75,6 +76,12 @@ CIV3_HAND_WRITTEN(main_gui_open_buttons);
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(window_close);
 CIV3_HAND_WRITTEN(main_gui_close);
+CIV3_HAND_WRITTEN(main_gui_show_notice);
+CIV3_HAND_WRITTEN(the_notice_popup);
+CIV3_HAND_WRITTEN(popup_set_position);
+CIV3_HAND_WRITTEN(popup_show);
+CIV3_HAND_WRITTEN(text_params_save);
+CIV3_HAND_WRITTEN(window_register);
 CIV3_HAND_WRITTEN(form_fill_area);
 CIV3_HAND_WRITTEN(player_knows_tech_with_flags);
 CIV3_HAND_WRITTEN(player_embassy_or_spy);
@@ -762,6 +769,35 @@ CIV3_THISCALL(main_gui_left_up, 2) {
 	}
 	if (within(c, self + box_14048_at, x, y)) return c.eax;
 	if (within(c, self + box_14038_at, x, y)) civ3::method_at(c, depth, civ3_main_gui_click_box_14038, self, {A(0), A(1)});
+	return c.eax;
+}
+
+// (0x005565b0) The notice of script entry `key` shown without waiting:
+// the notice popup (the_notice_popup) loaded with it (flag 0x4000 in a
+// network game), placed at (900, 700) and shown, then kept with `action`
+// and marked shown, the text parameters saved; and a popup that runs,
+// shown, modal and not the notice nor of flag 0x4000, registered again
+// [guess: so that it stays above the notice].
+CIV3_THISCALL(main_gui_show_notice, 2) {
+	constexpr uint32_t depth = 0xc;
+	const uint32_t self = c.ecx;
+	const uint32_t popup = civ3::call_at(c, depth, civ3_the_notice_popup);
+	if (!popup) return c.eax;
+	const uint32_t flags = static_cast<uint8_t>(civ3::call_at(c, depth, civ3_is_multiplayer)) ? 0x4000 : 0;
+	if (civ3::virtual_at(c, depth, popup, 0x170, {civ3::globals::script_path, A(0), 0xffffffff, 0, flags, 0})) return c.eax;
+	civ3::method_at(c, depth, civ3_popup_set_position, popup, {0x384, 0x2bc});
+	civ3::method_at(c, depth, civ3_popup_show, popup, {0, 0});
+	const civ3::MainGui gui(c, self);
+	gui.notice().set(popup);
+	gui.notice_shown() = 1;
+	gui.notice_action() = A(1);
+	civ3::call_at(c, depth, civ3_text_params_save);
+	const uint32_t running = rc::rd32(c.mem, civ3::globals::popup_running);
+	if (!running || !civ3::method_at(c, depth, civ3_window_shown, running)) return c.eax;
+	const uint32_t again = rc::rd32(c.mem, civ3::globals::popup_running);
+	if (civ3::Popup(c, again).flags() & 0x4000) return c.eax;
+	if (again != rc::rd32(c.mem, civ3::globals::modal_window) || again == popup) return c.eax;
+	civ3::method_at(c, depth, civ3_window_register, again);
 	return c.eax;
 }
 

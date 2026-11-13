@@ -1971,6 +1971,7 @@ main_gui_place_boxes = { frame = [], registers = [] }
 main_gui_reset_group_buttons = { frame = [], registers = [] }
 main_gui_right_up = { frame = [], registers = [] }
 main_gui_set_up_command_buttons = { frame = [], registers = [] }
+main_gui_show_notice = { frame = [], registers = [] }
 main_gui_unit_strengths = { frame = [], registers = [] }
 main_menu_choose = { frame = [], registers = [] }
 main_menu_click = { frame = [], registers = [] }

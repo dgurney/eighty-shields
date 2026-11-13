@@ -761,7 +761,7 @@ fn game_stubs_0_6(t: &mut Tables) {
     t.game("get_popup_form", g(0, cat(&[&world_object(POPUP_FORM), &l(&["ret"])])).game().unrecorded());
     t.game("player_civ_adjective", g(0, player_name(0, 'A', 0)).this().game());
     t.game("player_civ_noun", g(0, player_name(1, 'N', 0)).this().game());
-    t.game("message_log_add_summary", g(2, rl(&["ret 8"])).this().game());
+    t.game("main_gui_show_notice", g(2, rl(&["ret 8"])).this().game());
     // A citizen's index into the dword its argument points to, as the list's
     // add gives it, and the citizen: one of the tester's own (CITIZEN), whose
     // init is a stub too, or none, now and then, where the list cannot grow.

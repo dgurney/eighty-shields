@@ -321,13 +321,17 @@ struct MainGuiLayout {
 	static constexpr bool partial = true;
 
 	embed<Form> form;                  // 0x00000
-	uint8_t pad0[0x580 - 0x574];
+	// The notice it shows without waiting (main_gui_show_notice): the popup,
+	// set as it shows, and what it runs [guess: on a click], 0 or a
+	// function.
+	gaddr<void> notice;                // 0x00574
+	uint8_t pad0[0x580 - 0x578];
 	uint8_t progress_open;             // 0x00580, set as main_gui_open_progress opens its progress window, which message_log_progress steps
 	uint8_t pad0a[0x583 - 0x581];
 	uint8_t boxes_placed;              // 0x00583, set once main_gui_place_boxes placed its boxes
 	uint8_t unknown_584;               // 0x00584, the status panel's end of the turn is shown [guess]
 	uint8_t open;                      // 0x00585, set once it opened (C3X's is_enabled)
-	uint8_t pad1a[0x587 - 0x586];
+	uint8_t notice_shown;              // 0x00586
 	uint8_t unknown_587;               // 0x00587, which the middle button's release clears (the screen's and its own, main_gui_middle_up), and the message log's code sets [what: not known]
 	uint8_t pad1b[0x58c - 0x588];
 	// How its command buttons are laid out, which Backspace toggles
@@ -422,7 +426,9 @@ struct MainGuiLayout {
 	uint8_t game_end_image[0x2c];      // 0x140d8
 	uint8_t player_list_divider[0x2c]; // 0x14104
 	uint8_t images[0x16c80 - 0x14130]; // 0x14130, its sprites, 0x2c bytes each: the buttons' alpha first
-	uint8_t timer[0x16ce4 - 0x16c80];  // 0x16c80, a timer (timer_reset's)
+	uint8_t timer[0x30];               // 0x16c80, a timer (timer_reset's)
+	uint8_t pad9[0x16ce0 - 0x16cb0];
+	uint32_t notice_action;            // 0x16ce0
 	embed<CommandButton> command_buttons[42]; // 0x16ce4
 };
 static_assert(offsetof(MainGuiLayout, unknown_584) == 0x584);
@@ -461,15 +467,16 @@ static_assert(offsetof(MainGuiLayout, game_end_image) == 0x140d8);
 static_assert(offsetof(MainGuiLayout, player_list_divider) == 0x14104);
 static_assert(offsetof(MainGuiLayout, images) == 0x14130);
 static_assert(offsetof(MainGuiLayout, timer) == 0x16c80);
+static_assert(offsetof(MainGuiLayout, notice_action) == 0x16ce0);
 static_assert(offsetof(MainGuiLayout, command_buttons) == 0x16ce4);
 
 struct MainGui : View<MainGui, MainGuiLayout> {
 	using View::View;
-	CIV3_FIELDS(form, progress_open, boxes_placed, unknown_584, open, unknown_587, units_control, messages, next_message, message_x, message_y, jump_at, message_time, message_colour, labels, loaded_cycle_buttons, loaded_next_turn, loaded_global_warming,
+	CIV3_FIELDS(form, notice, progress_open, boxes_placed, unknown_584, open, notice_shown, unknown_587, units_control, messages, next_message, message_x, message_y, jump_at, message_time, message_colour, labels, loaded_cycle_buttons, loaded_next_turn, loaded_global_warming,
 	            loaded_boxes, loaded_menu_buttons, loaded_player_list_arrows, loaded_player_list_bar,
 	            loaded_player_list_parts, loaded_labels, loaded_buttons, unit_actions, advisors_button, menu_button,
 	            map_button, civilopedia_button, navigator_buttons, screen_buttons, button_ff44, font_12, font_16, saved_cursor, city_mode, unknown_10640, like_units, unit_mode, navigator, progress, navigator_rect, unknown_13f58, status_left, status_top, status_right, status_bottom, boxes, game_end_image,
-	            player_list_divider, images, timer, command_buttons)
+	            player_list_divider, images, timer, notice_action, command_buttons)
 
 	// A sprite of `images`, by its index.
 	static constexpr uint32_t sprite_size = 0x2c;

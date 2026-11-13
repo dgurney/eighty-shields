@@ -626,6 +626,8 @@ fn callback_returns_0(d: &mut OrdMap<&'static str, Returns>) {
         d.insert(name, span(0, 1, "0 where jgl set the display, else its failure [guess: 1]"));
     }
     d.insert("surface_color_key", span(0, 0xffff, "a surface's colour key, a 16-bit colour"));
+    d.insert("popup_text", span(0, 1,
+        "popup_read_script's: 0 at its section's end, 1 where the section is not found (popup.h); its callers give a key"));
     d.insert("surface_width", span(0, 0x7fff, "a surface's width"));
     d.insert("sprite_palette", span(-(1 << 0x1f), MOST, "a jgl sprite's palette, which only jgl's set_palette reads"));
     d.insert("surface_height", span(0, 0x7fff, "a surface's height"));

@@ -35,7 +35,7 @@ CIV3_RECOMPILED(popup_form_set_text);
 CIV3_HAND_WRITTEN(player_civ_noun);
 CIV3_HAND_WRITTEN(player_recompute_auto_improvements);
 CIV3_RECOMPILED(mp_start_revolution);
-CIV3_RECOMPILED(message_log_add_summary);
+CIV3_HAND_WRITTEN(main_gui_show_notice);
 CIV3_RECOMPILED(replay_add);
 CIV3_HAND_WRITTEN(unit_has_military_ability);
 CIV3_HAND_WRITTEN(map_military_owner_at);
@@ -126,7 +126,7 @@ template <class F> void each_city(const Cpu& c, const Player& p, F f) {
 }
 
 void summary(Cpu& c, uint32_t depth, uint32_t key) {
-	civ3::method_at(c, depth, civ3_message_log_add_summary, civ3::globals::main_gui, {key, 0});
+	civ3::method_at(c, depth, civ3_main_gui_show_notice, civ3::globals::main_gui, {key, 0});
 }
 // The tile at a place, as the original inlines tile_at's index, and its
 // territory.

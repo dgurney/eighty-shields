@@ -29,7 +29,7 @@ CIV3_RECOMPILED(main_screen_unit_on_screen);
 CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_RECOMPILED(main_screen_show_tile);
 CIV3_HAND_WRITTEN(main_screen_select_unit);
-CIV3_RECOMPILED(message_log_add_summary);
+CIV3_HAND_WRITTEN(main_gui_show_notice);
 CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(text_param_int);
 CIV3_RECOMPILED(animator_play_unit);
@@ -423,7 +423,7 @@ void start_science_age(rc::Cpu& c, Unit u) {
 	if (direct_at<map::city_at>(c, depth, u.x(), u.y())) {
 		direct_at<players::set_science_age>(c, depth, player_of(c, u.owner()), true);
 		if (u.id() == screen_player(c))
-			method_at(c, depth, civ3_message_log_add_summary, globals::main_gui, {globals::str_summary_golden_age, 0});
+			method_at(c, depth, civ3_main_gui_show_notice, globals::main_gui, {globals::str_summary_golden_age, 0});
 	}
 	despawn_unit(c, depth, u, {0, 1, 0, 0, 0, 0, 0});
 }

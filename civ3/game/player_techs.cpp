@@ -56,7 +56,7 @@ CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_RECOMPILED(replay_add);
 CIV3_RECOMPILED(mp_unlock_technology);
 CIV3_RECOMPILED(mp_send_research);
-CIV3_RECOMPILED(message_log_add_summary);
+CIV3_HAND_WRITTEN(main_gui_show_notice);
 CIV3_HAND_WRITTEN(espionage_screen_open);
 CIV3_HAND_WRITTEN(city_upgrade_type);
 CIV3_RECOMPILED(city_set_production);
@@ -159,7 +159,7 @@ void text_param(Cpu& c, uint32_t depth, uint32_t i, uint32_t text) {
 	civ3::call_at(c, depth, civ3_text_param_string, {i, text, none, none});
 }
 void summary(Cpu& c, uint32_t depth, uint32_t key) {
-	civ3::method_at(c, depth, civ3_message_log_add_summary, civ3::globals::main_gui, {key, 0});
+	civ3::method_at(c, depth, civ3_main_gui_show_notice, civ3::globals::main_gui, {key, 0});
 }
 // The popup's picture: of the tech, or the government's of a tech, kept in
 // the popup unless it has one of its own.
@@ -363,7 +363,7 @@ void unlock_technology(rc::Cpu& c, Player p, int32_t t, uint32_t researched_arg,
 		rc::wr8(c.mem, globals::temp_str, 0);
 		append(c, globals::str_achieved);
 		append(c, tech(c, t).civilopedia().addr);
-		method_at(c, inner, civ3_message_log_add_summary, globals::main_gui, {globals::temp_str, 0});
+		method_at(c, inner, civ3_main_gui_show_notice, globals::main_gui, {globals::temp_str, 0});
 	}
 	if (free_tech) {
 		int32_t next = p.research();

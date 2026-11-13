@@ -29,7 +29,7 @@ CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(text_param_link);
 CIV3_HAND_WRITTEN(building_civilopedia_kind);
 CIV3_HAND_WRITTEN(civilopedia_link);
-CIV3_RECOMPILED(message_log_add_summary);
+CIV3_HAND_WRITTEN(main_gui_show_notice);
 CIV3_HAND_WRITTEN(advisors_open);
 CIV3_HAND_WRITTEN(player_start_golden_age);
 CIV3_HAND_WRITTEN(popup_show);
@@ -251,7 +251,7 @@ void main_screen_wonder_started(rc::Cpu& c, MainScreen self, int32_t player, int
 	call_at(c, depth + 4, civ3_text_param_link, {0, name, link});
 	virtual_at(c, depth + 4, self.addr + main_screen_popup, Popup::text_slot,
 	           {globals::script_path, globals::str_verbose_travelers_report, none, 0, 0, 0});
-	method_at(c, depth + 4, civ3_message_log_add_summary, self.addr + main_screen_log,
+	method_at(c, depth + 4, civ3_main_gui_show_notice, self.addr + main_screen_log,
 	          {globals::str_summary_travelers_report, entries::summary_open_culture_advisor});
 }
 

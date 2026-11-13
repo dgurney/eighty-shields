@@ -26,7 +26,7 @@ CIV3_RECOMPILED(unit_animation_release);
 CIV3_RECOMPILED(animation_set_position);
 CIV3_HAND_WRITTEN(rand);
 CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_RECOMPILED(message_log_add_summary);
+CIV3_HAND_WRITTEN(main_gui_show_notice);
 CIV3_HAND_WRITTEN(window_refresh);
 CIV3_HAND_WRITTEN(city_form_show);
 
@@ -236,7 +236,7 @@ void do_upkeep(rc::Cpu& c, City city) {
 		rc::wr8(c.mem, civ3::player(c, city.owner()).small_wonders_announced().get() + u32(b), 1);
 		if (!on_screen(c, city) || static_cast<uint8_t>(call_at(c, depth + 4, civ3_is_multiplayer))) continue;
 		call_at(c, depth + 4, civ3_text_param_string, {0, building(c, b).name().addr, none, none});
-		method_at(c, depth + 4, civ3_message_log_add_summary, globals::main_gui, {globals::str_summary_new_small_wonder, 0});
+		method_at(c, depth + 4, civ3_main_gui_show_notice, globals::main_gui, {globals::str_summary_new_small_wonder, 0});
 	}
 	for (int32_t i = 0; i <= city.citizens().last(); ++i) {
 		const Citizen z{c.mem, city.citizens().object(i)};

@@ -2531,6 +2531,23 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             cx.ctx.set(TextLabels(labels, 8 * LABELS));
             int(a)
         }
+        "notice-vtable" => {
+            // The notice popup's vtable (its first word), whose slot 0x170 loads a script entry into it: 0, or an
+            // error the notice gives up on.
+            int(table(cx, &[(0x170, "popup_text")])?)
+        }
+        "running-popup" => {
+            // The popup that runs (popup_running), as main_gui_show_notice meets it: none, the notice itself, or
+            // another, of flag 0x4000 or not (its 0x1f80); the modal window it, or another.
+            let notice = cx.places["notice_popup"];
+            let other = place(cx, 0x1F84)?;
+            let flags = if cx.rng.random() < 0.3 { 0x4000 } else { 0 };
+            cx.st.write32(other + 0x1F80, flags);
+            let running = *cx.rng.choice_ref(&[0, notice, other, other, other]);
+            let modal = if cx.rng.random() < 0.7 { running } else { place(cx, 4)? };
+            cx.st.write32(cx.places["modal_window"], modal);
+            int(running)
+        }
         "text-buffer" => {
             // The labels' text is the text buffer's, whose check of a label's pointer keeps it within
             // (text_buffer_check_ptr).
@@ -2747,6 +2764,8 @@ fn kinds() -> Vec<KindDecl> {
         KindDecl::new("key-char", 4),
         kind("tile-info", 1, &["thiscall0", "thiscall1", "thiscall3", "thiscall6"]).wide(),
         KindDecl::new("label-table", 1).wide(),
+        kind("notice-vtable", 1, &["popup_text"]),
+        KindDecl::new("running-popup", 1),
         KindDecl::new("text-buffer", 1),
         KindDecl::new("popup-line", POPUP_LINES.len() as i64 + 1),
         kind("directive-line", DIRECTIVE_LINES.len() as i64, &[]),
