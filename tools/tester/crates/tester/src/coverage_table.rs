@@ -4,6 +4,20 @@ use super::Unreachable;
 
 pub static EXCEPTIONS: &[Unreachable] = &[
     Unreachable {
+        name: "flavor_vector_insert",
+        blocks: &[
+            0x0052D97F, 0x0052DA14, 0x0052DA1C, 0x0052DA20, 0x0052DAF9, 0x0052DB01, 0x0052DB05, 0x0052DB1B, 0x0052DB5F,
+            0x0052DB87, 0x0052DB8F, 0x0052DBAC, 0x0052DBC6, 0x0052DBCE, 0x0052DBD9, 0x0052DBFB, 0x0052DC0C, 0x0052DC2E,
+            0x0052DC36, 0x0052DC43, 0x0052DC4B, 0x0052DC5A, 0x0052DC6B, 0x0052DC9D, 0x0052DCA5, 0x0052DCA8,
+        ],
+        reason: "all but an insert at the end of more flavours than the vector has: its three callers, FLAV's reset, reader and write (0x0052d010, 0x0052d3ed, flavors_write's call in civ3/game/biq/flavor.cpp), insert at `last` the count's flavours beyond the size, only where the size is below the count; so the flavours after the place, which the new block takes (0x0052da14 to 0x0052da20) and the room's moves and fills cover (0x0052daf9 to 0x0052db1b, 0x0052db5f, 0x0052db87 to 0x0052dca8), are none; and a negative new size (0x0052d97f) is a count past what the heap holds, whose copies the original then writes past its block of none",
+    },
+    Unreachable {
+        name: "flavor_vector_erase",
+        blocks: &[0x0052DCDA, 0x0052DCE0, 0x0052DCF2, 0x0052DD03, 0x0052DD32, 0x0052DD67],
+        reason: "all but an erase of the flavours from the count's to the end: its three callers, FLAV's reset, reader and write (0x0052d03d, 0x0052d427, flavors_write's call in civ3/game/biq/flavor.cpp), erase (first + count, last) only where the size is above the count; so nothing after the range moves down (0x0052dcda to 0x0052dd32) and the range is never empty (0x0052dd67)",
+    },
+    Unreachable {
         name: "campaign_entries_resize",
         blocks: &[
             0x004AAC12, 0x004AAC3E, 0x004AAC84, 0x004AACB2, 0x004AAD72, 0x004AAD8D, 0x004AADF9, 0x004AAE01, 0x004AAE4E,

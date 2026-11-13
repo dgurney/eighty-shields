@@ -16,6 +16,17 @@
 //! - biq-flavors: FLAV's object, its vector of flavours null or a block of them, as many as its
 //!   count or fewer or more (FLAVOR_EDGES), each flavour's relations null or a block of ints as
 //!   many as its count or more;
+//!   biq-flavors:read is one as the reset and the reader leave it: as many flavours as its count,
+//!   each with as many relations;
+//! - biq-flavor: a flavour of such a vector, or (biq-flavor:default) the default one that the
+//!   vector's callers insert copies of; flavor-vector, the object's vector as its callers have
+//!   it, with flavor-vector-last, flavor-vector-pos and flavor-count, the places and the count
+//!   they pass; biq-flavors-new, the block that the scenario's
+//!   constructor makes FLAV's object in (0x00595a70: new of 0x1c bytes), which its constructor
+//!   sets;
+//! - flav-stream and flav-stream:one: a stream that reads FLAV's section after its tag (the
+//!   version and count, then each flavour) or one flavour's record, mostly of version 1, cut
+//!   short now and then;
 //! - biq-scenario:<tag>: the scenario's fields that the section's resize and reader use, the
 //!   rest of it unmapped, with the section's array (null, or one or two records, a government's
 //!   with a callback for its deleting destructor) and the scenario's version around the bounds
@@ -287,14 +298,21 @@ pub fn civilization_bytes(rng: &mut Random, lay: &mut Layout, st: &mut State, ed
 }
 
 /// A flavour: its version (mostly 1), a name, and its relations, null with a count of 0 or
-/// less, or a block of ints with a count up to it.
-fn flavor(rng: &mut Random, lay: &mut Layout, st: &mut State) -> Result<Vec<u8>, GenError> {
+/// less, or a block of ints with a count up to it; or, `as_read`, `as_read` relations, as the
+/// reset and the reader make them.
+fn flavor(rng: &mut Random, lay: &mut Layout, st: &mut State, as_read: Option<i64>) -> Result<Vec<u8>, GenError> {
     let version = if rng.random() < 0.8 { 1 } else { dword(rng) };
     let mut out = d(version);
     out.extend(text(rng, 0x100));
     out.resize(FLAVOR_SIZE as usize, 0);
     let (n, first, last, end);
-    if rng.random() < 0.85 {
+    if let Some(count) = as_read {
+        let at = lay.place(rng, 4 * count.max(1), 0)?;
+        let ints: Vec<u8> = (0..count.max(1)).flat_map(|_| d(one_or_dword(rng, &[50, 100]))).collect();
+        st.write(at, &ints);
+        (first, last, end) = (at, at + 4 * count, at + 4 * count);
+        n = count;
+    } else if rng.random() < 0.85 {
         let capacity = rng.randrange_to(9);
         let size = if rng.random() < 0.7 { capacity } else { rng.randrange_to(capacity + 1) };
         let at = lay.place(rng, 4 * capacity.max(1), 0)?;
@@ -333,13 +351,14 @@ pub fn flavors(rng: &mut Random, lay: &mut Layout, st: &mut State, edge: Option<
             (count_, state)
         }
     };
+    let count_ = if as_read { state.map_or(0, |s| s.1) } else { count_ };
     let (first, last, end) = match state {
         None => (0, 0, 0),
         Some((capacity, size)) => {
             let first = lay.place(rng, FLAVOR_SIZE * capacity.max(1), 0)?;
             let mut all = Vec::with_capacity((FLAVOR_SIZE * capacity.max(1)) as usize);
             for _ in 0..capacity.max(1) {
-                all.extend(flavor(rng, lay, st)?);
+                all.extend(flavor(rng, lay, st, as_read.then_some(count_))?);
             }
             st.write(first, &all);
             (first, first + FLAVOR_SIZE * size, first + FLAVOR_SIZE * capacity)
@@ -351,6 +370,51 @@ pub fn flavors(rng: &mut Random, lay: &mut Layout, st: &mut State, edge: Option<
     st.write(obj + 4, &[d(version), d(count_)].concat());
     st.write(obj + 0x10, &[d(first), d(last), d(end)].concat());
     Ok(obj)
+}
+
+#[derive(Clone, Copy)]
+struct FlavorVec {
+    first: i64,
+    last: i64,
+}
+
+/// A flavour's record: its version, mostly 1, its name, its count of relations and as many,
+/// 50 and 100 mostly (the editor's); and FLAV's section after its tag, the version and count
+/// and as many flavours. Not made: counts past a few, which the readers make as many
+/// flavours and relations of unchecked, allocating for them (the original's insert takes the
+/// count as it is), beyond what the tester's heap holds.
+fn flavor_record(rng: &mut Random) -> Vec<u8> {
+    let mut out = d(if rng.random() < 0.9 { 1 } else { dword(rng) });
+    out.extend(text(rng, 0x100));
+    let n = if rng.random() < 0.8 { rng.randrange_to(9) } else { rng.choice(&[0, 7, 9]) };
+    out.extend(d(n));
+    for _ in 0..n {
+        out.extend(d(one_or_dword(rng, &[50, 100])));
+    }
+    out
+}
+const FLAV_COUNTS: [i64; 4] = [7, 0, 1, 3];
+fn flav_stream(rng: &mut Random, one: bool, edge: Option<usize>) -> Vec<u8> {
+    let mut out = if one {
+        flavor_record(rng)
+    } else {
+        let n = match edge {
+            Some(e) => FLAV_COUNTS[e],
+            None => rng.choice(&[0, 1, 2, 3, 7, 7, 8]),
+        };
+        let mut out = d(if rng.random() < 0.9 { 1 } else { dword(rng) });
+        out.extend(d(n));
+        for _ in 0..n {
+            out.extend(flavor_record(rng));
+        }
+        out
+    };
+    // A file cut short now and then, which a read past its end leaves as it was.
+    if rng.random() < 0.1 && !out.is_empty() {
+        let k = rng.randrange_to(out.len() as i64) as usize;
+        out.truncate(k);
+    }
+    out
 }
 
 /// The scenario's fields that the section's code uses, at `this` and the window's and the
@@ -706,9 +770,75 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
         }
         "biq-flavors" => {
             // The writer's default flavour's relations, and the vectors it grows, are allocated
-            // unchecked too.
+            // unchecked too, as are the reset's and the reader's.
             cx.ctx.allocations_hold = true;
-            flavors(cx.rng, cx.lay, cx.st, edge, false)?
+            flavors(cx.rng, cx.lay, cx.st, edge, param == "read")?
+        }
+        "biq-flavor" if param == "default" => {
+            // The default flavour that the reset, the reader and the write insert copies of: version
+            // 1, no name and seven relations of 0 (flavor_set_defaults, 0x0052cac0, and the
+            // reader's and the write's own), its allocator byte its frame's.
+            let mut data = d(1);
+            data.resize(FLAVOR_SIZE as usize, 0);
+            data[0x104..0x108].copy_from_slice(&d(7));
+            let at = place_bytes(cx.rng, cx.lay, cx.st, &[0; 28])?;
+            data[FLAVOR_RELATIONS] = cx.rng.getrandbits(8) as u8;
+            data[FLAVOR_RELATIONS + 4..FLAVOR_RELATIONS + 0x10].copy_from_slice(&[d(at), d(at + 28), d(at + 28)].concat());
+            place_bytes(cx.rng, cx.lay, cx.st, &data)?
+        }
+        "biq-flavor" => {
+            cx.ctx.allocations_hold = true;
+            let data = flavor(cx.rng, cx.lay, cx.st, None)?;
+            place_bytes(cx.rng, cx.lay, cx.st, &data)?
+        }
+        "flavor-vector" => {
+            // FLAV's object's vector, as the insert's and the erase's callers have it (the reset,
+            // the reader and the write): the erase's has flavours, as it erases those past the
+            // count only where the vector has more.
+            cx.ctx.allocations_hold = true;
+            let erase = cx.ctx.function == "flavor_vector_erase";
+            let mut edge = edge;
+            loop {
+                let obj = flavors(cx.rng, cx.lay, cx.st, edge, false)?;
+                let first = cx.st.read_word32(obj + 0x10).unwrap_or(0);
+                let last = cx.st.read_word32(obj + 0x14).unwrap_or(0);
+                if !erase || last != first {
+                    cx.ctx.set(FlavorVec { first, last });
+                    break obj + 0xC;
+                }
+                edge = None;
+            }
+        }
+        // The insert's place and the erase's end: the vector's last, where its callers insert and
+        // to which they erase.
+        "flavor-vector-last" => cx.ctx.get::<FlavorVec>().expect("a flavor-vector before it").last,
+        // The erase's first: the count's flavour, of a count below the vector's size.
+        "flavor-vector-pos" => {
+            let v = *cx.ctx.get::<FlavorVec>().expect("a flavor-vector before it");
+            let n = (v.last - v.first) / FLAVOR_SIZE;
+            let k = match edge {
+                Some(0) => 0,
+                Some(_) => n - 1,
+                None => cx.rng.randrange_to(n),
+            };
+            v.first + k * FLAVOR_SIZE
+        }
+        // The insert's count: the flavours that the callers' count has beyond the vector's size,
+        // the reset's seven or a file's count, of which a few (flav_stream).
+        "flavor-count" => match edge {
+            Some(0) => 1,
+            Some(_) => 7,
+            None => cx.rng.randrange(1, 9),
+        },
+        "biq-flavors-new" => {
+            cx.ctx.allocations_hold = true;
+            let data = cx.rng.randbytes(0x1C);
+            place_bytes(cx.rng, cx.lay, cx.st, &data)?
+        }
+        "flav-stream" => {
+            let data = flav_stream(cx.rng, param == "one", edge);
+            let w = cx.world.as_deref().expect("a stream's kind has the stdio world");
+            files::read_stream(cx.rng, cx.lay, cx.st, w, &data, None)?
         }
         "biq-civilization-source" => {
             let mut words: Vec<i64> = (0..8).map(|_| cx.rng.getrandbits(32)).collect();
@@ -760,6 +890,9 @@ fn check(text: &str) {
     let refused = match base {
         "biq-scenario" => !TAGS.contains(&param),
         "biq-stream" => !TAGS.contains(&tag) || !matches!(whole, "" | "section"),
+        "biq-flavors" => !matches!(param, "" | "read"),
+        "flav-stream" => !matches!(param, "" | "one"),
+        "biq-flavor" => !matches!(param, "" | "default"),
         _ => !param.is_empty(),
     };
     assert!(!refused, "{text}");
@@ -775,6 +908,13 @@ pub fn module() -> Module {
             KindDecl::new("biq-civilization", RECORD_EDGES).param(),
             KindDecl::new("biq-civilization-source", RECORD_EDGES).param(),
             KindDecl::new("biq-flavors", FLAVOR_EDGES.len() as i64).param(),
+            KindDecl::new("biq-flavor", 1).param(),
+            KindDecl::new("flavor-vector", FLAVOR_EDGES.len() as i64),
+            KindDecl::new("flavor-vector-last", 1),
+            KindDecl::new("flavor-vector-pos", 2),
+            KindDecl::new("flavor-count", 2),
+            KindDecl::new("biq-flavors-new", 1),
+            KindDecl::new("flav-stream", FLAV_COUNTS.len() as i64).files().param(),
             KindDecl::new("biq-scenario", VERSIONS.len() as i64).param(),
             KindDecl::new("biq-stream", STREAM_EDGES as i64).files().param(),
         ],

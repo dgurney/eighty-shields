@@ -32,7 +32,7 @@
 
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(rand);
-CIV3_RECOMPILED(flavors_affinity);
+CIV3_HAND_WRITTEN(flavors_affinity);
 CIV3_HAND_WRITTEN(game_wonder_built);
 
 namespace {

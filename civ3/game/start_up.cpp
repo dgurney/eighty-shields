@@ -12,7 +12,7 @@
 
 CIV3_RECOMPILED(id_list_clear);
 CIV3_RECOMPILED(id_list_reset);
-CIV3_RECOMPILED(flavors_reset);
+CIV3_HAND_WRITTEN(flavors_reset);
 CIV3_HAND_WRITTEN(sound_set_up);
 
 namespace civ3::game {

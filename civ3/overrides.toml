@@ -3047,6 +3047,40 @@ flavor_relation_portion = { address = 0x006849b0, size = 4 }
 flavor_linear = { address = 0x00666ad4, size = 4 }
 flavor_square = { address = 0x00666ad0, size = 4 }
 flavor_cubic = { address = 0x00666acc, size = 4 }
+# FLAV's object's vtable, its slot 0 the scalar deleting destructor.
+flavors_vtable = { address = 0x0066c900, size = 4 }
+# The ThrowInfo of an int, which FLAV's readers throw on a version not 1.
+throw_info_int = { address = 0x006755ac, size = 4 }
+# The art's and texts' files that the scenario's load reads anew
+# (civ3/ui/scenario_art.cpp): the units' palettes' names, the citizens'
+# heads and labels (pointers to their names) and their sections, the
+# leaders' picture without a Civilopedia entry, the advisors' backgrounds,
+# pictures, industrial background, tabs and close button and their labels'
+# sections, and the dates' calendar's key.
+str_unit_palettes = { address = 0x006805a0, size = 23 }
+citizen_heads_file = { address = 0x006860c4 }
+citizen_labels_file = { address = 0x006860c8 }
+str_citizen_unhappy_reasons = { address = 0x006860f8, size = 24 }
+str_citizen_descriptions = { address = 0x00686110, size = 21 }
+str_foreign_mystery = { address = 0x007295bc, size = 32 }
+advisor_background_files = { address = 0x00667860, size = 0xa28 }
+advisor_picture_files = { address = 0x00668288, size = 0x618 }
+str_advisor_science_industrial = { address = 0x00685e90, size = 36 }
+str_advisor_tab = { address = 0x00685e70, size = 31 }
+str_advisor_exit = { address = 0x00685e50, size = 29 }
+str_advisors_section = { address = 0x00685e44, size = 9 }
+str_advisor_moods = { address = 0x00685e34, size = 14 }
+str_fdt_prefs = { address = 0x0072f984, size = 9 }
+# The scenario screen's labels' section, its art's files, the map's size's
+# " X ", and the bits of GAME's rules that its description's captions
+# show, a dword each by the captions' labels (civ3/ui/scenario_screen.cpp).
+str_scenario_window_labels = { address = 0x0072e5ec, size = 23 }
+str_scenario_background = { address = 0x0072e5c0, size = 43 }
+str_scenario_pane = { address = 0x0072e598, size = 38 }
+str_file_icons = { address = 0x0072e588, size = 13 }
+str_by = { address = 0x0072e604, size = 4 }
+victory_condition_bits = { address = 0x0066ea50, size = 0x18 }
+rule_bits = { address = 0x0066ea68, size = 0x30 }
 float_1 = { address = 0x006653b8, size = 4 }
 # The production choice's (#216): the ratio of a unit's cost to the
 # treasury below which it adds the least, the armies' share of 16, 1.0
@@ -12579,7 +12613,8 @@ level = "native"
 # What the attitude calls: the affinity of two sets of flavours.
 [flavors_affinity]
 address = 0x0052d770
-recompiled = true
+args = ["ecx=biq-flavors:read", "span:-1,8", "span:-1,8"]
+level = "native"
 
 # The AI's value of a deal (civ3/game/diplomacy_value.cpp), in a production
 # phase's world with the players' diplomacy and what the values read
@@ -16505,12 +16540,18 @@ args = ["ecx=landmass-list:building"]
 returns = "none"
 level = "native"
 
-# What the loader calls that stays recompiled: FLAV's reader, and the swap of
-# two players' places, which moves the first human player to the first.
+# What the loader calls: FLAV's reader (civ3/game/biq/flavor.cpp), and the
+# swap of two players' places, which moves the first human player to the
+# first (civ3/game/scenario_load.cpp).
 
 [flavors_read]
 address = 0x0052d2c0
-recompiled = true
+args = ["ecx=biq-flavors", "flav-stream"]
+globals = { text_labels = "label-table", text_buffer = "text-buffer", "text_buffer+0x18" = "only-of:1" }
+thread = { 8 = "int32", 0xc = "int32" }
+returns = "none"
+heap = 0x8000
+level = "native"
 
 [scenario_swap_players]
 address = 0x00599cf0
@@ -16763,11 +16804,15 @@ level = "native"
 
 [flavor_vector_insert]
 address = 0x0052d900
-recompiled = true
+args = ["ecx=flavor-vector", "flavor-vector-last", "flavor-count", "biq-flavor:default"]
+returns = "none"
+heap = 0x8000
+level = "native"
 
 [flavor_vector_erase]
 address = 0x0052dcc0
-recompiled = true
+args = ["ecx=flavor-vector", "flavor-vector-pos", "flavor-vector-last"]
+level = "native"
 
 # The map's records' writes (civ3/game/biq/map_records.cpp), in the same
 # shape, which the map's section writers call on the game's map: the world's
@@ -17384,7 +17429,11 @@ recompiled = true
 
 [flavors_reset]
 address = 0x0052cf90
-recompiled = true
+args = ["ecx=biq-flavors"]
+globals = { text_labels = "label-table", text_buffer = "text-buffer", "text_buffer+0x18" = "one-of:0,1" }
+returns = "none"
+heap = 0x8000
+level = "native"
 
 # What the game asks of its install (civ3/game/install.cpp): whether it is a
 # minimal install, whose movies and music are on a CD, which the original
@@ -34580,4 +34629,50 @@ level = "native"
 address = 0x005f4400
 args = ["ecx=pointer:0x2e4"]
 level = "native"
+
+# FLAV's object's constructor, destructors and a flavour's read
+# (civ3/game/biq/flavor.cpp), whose reset the constructor and the destructor
+# call, and the flavour's defaults, the vectors of ints' assignment and the
+# throw of the readers, which stay recompiled.
+[flavor_read]
+address = 0x0052ccc0
+args = ["ecx=biq-flavor", "flav-stream:one"]
+thread = { 8 = "int32", 0xc = "int32" }
+returns = "none"
+heap = 0x8000
+level = "native"
+
+[flavors_construct]
+address = 0x0052ce40
+args = ["ecx=biq-flavors-new"]
+globals = { text_labels = "label-table", text_buffer = "text-buffer", "text_buffer+0x18" = "one-of:0,1" }
+heap = 0x8000
+level = "native"
+
+[flavors_destruct]
+address = 0x0052cec0
+args = ["ecx=biq-flavors"]
+globals = { text_labels = "label-table", text_buffer = "text-buffer", "text_buffer+0x18" = "one-of:0,1" }
+returns = "none"
+heap = 0x8000
+level = "native"
+
+[flavors_scalar_deleting_destructor]
+address = 0x0052cea0
+args = ["ecx=biq-flavors", "only-of:1"]
+globals = { text_labels = "label-table", text_buffer = "text-buffer", "text_buffer+0x18" = "one-of:0,1" }
+heap = 0x8000
+level = "native"
+
+[flavor_set_defaults]
+address = 0x0052cac0
+recompiled = true
+
+[int_vector_assign]
+address = 0x0052e080
+recompiled = true
+
+[cxx_throw_exception]
+address = 0x0064aa07
+recompiled = true
 

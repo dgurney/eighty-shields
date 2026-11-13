@@ -1,8 +1,7 @@
 // The scenario's flavours, its FLAV section: the
 // heap object at the scenario's `flavors`, whose std::vector holds one group
 // of flavours, each with its relations to the others. Laid out flat. Its
-// write is in civ3/game/biq/flavor.cpp; its
-// reset and readers stay recompiled.
+// methods are in civ3/game/biq/flavor.cpp.
 #pragma once
 
 #include "civ3/crt/runtime.h"
@@ -70,14 +69,47 @@ struct Flavors : View<Flavors, FlavorsLayout> {
 	static constexpr int32_t current_version = 1, default_relation_count = 7;
 };
 
+namespace flavor {
+
+// A flavour's record read from `file` (FLAV's reader's, for each flavour):
+// the defaults first (version 1, no name, seven relations of 0), then the
+// version, which must be 1, the name, the count, and as many relations.
+void read(rc::Cpu& c, Flavor f, gaddr<CrtFile> file);
+
+} // namespace flavor
+
 namespace flavors {
 
 // write(file): the version, the count and each flavour, after the vector is
 // made as many as the count.
 void write(rc::Cpu& c, Flavors f, gaddr<CrtFile> file);
+// The constructor (the scenario's, which makes the object on the heap),
+// its vector empty and then reset; the destructor and the scalar deleting
+// destructor, slot 0 of the vtable.
+Flavors construct(rc::Cpu& c, Flavors f);
+void destruct(rc::Cpu& c, Flavors f);
+Flavors scalar_deleting_destructor(rc::Cpu& c, Flavors f, uint32_t flags);
+// The seven default flavours, and FLAV's section read from `file`.
+void reset(rc::Cpu& c, Flavors f);
+void read(rc::Cpu& c, Flavors f, gaddr<CrtFile> file);
+// The affinity of two sets of flavours, a bit each: the mean of their
+// relations, 50 for none.
+int32_t affinity(rc::Cpu& c, Flavors f, uint32_t ours, uint32_t theirs);
+// std::vector<Flavor>'s insert(pos, n, &value) and erase(first, last).
+void vector_insert(rc::Cpu& c, FlavorVector v, uint32_t pos, uint32_t n, uint32_t value);
+uint32_t vector_erase(rc::Cpu& c, FlavorVector v, uint32_t first, uint32_t last);
 
 } // namespace flavors
 
 } // namespace civ3::biq
 
 CIV3_NATIVE(thiscall, civ3::biq::flavors::write, flavors_write);
+CIV3_NATIVE(thiscall, civ3::biq::flavor::read, flavor_read);
+CIV3_NATIVE(thiscall, civ3::biq::flavors::construct, flavors_construct);
+CIV3_NATIVE(thiscall, civ3::biq::flavors::destruct, flavors_destruct);
+CIV3_NATIVE(thiscall, civ3::biq::flavors::scalar_deleting_destructor, flavors_scalar_deleting_destructor);
+CIV3_NATIVE(thiscall, civ3::biq::flavors::reset, flavors_reset);
+CIV3_NATIVE(thiscall, civ3::biq::flavors::read, flavors_read);
+CIV3_NATIVE(thiscall, civ3::biq::flavors::affinity, flavors_affinity);
+CIV3_NATIVE(thiscall, civ3::biq::flavors::vector_insert, flavor_vector_insert);
+CIV3_NATIVE(thiscall, civ3::biq::flavors::vector_erase, flavor_vector_erase);

@@ -1360,6 +1360,15 @@ flak_units_construct = { frame = [], registers = [] }
 flak_units_destroy = { frame = [], registers = [] }
 flak_units_initialize = { frame = [], registers = [] }
 flavor_prefs_read = { frame = [], registers = [] }
+flavor_read = { frame = [], registers = [] }
+flavor_vector_erase = { frame = [], registers = [] }
+flavor_vector_insert = { frame = [], registers = [] }
+flavors_affinity = { frame = [], registers = [] }
+flavors_construct = { frame = [], registers = [] }
+flavors_destruct = { frame = [], registers = [] }
+flavors_read = { frame = [], registers = [] }
+flavors_reset = { frame = [], registers = [] }
+flavors_scalar_deleting_destructor = { frame = [], registers = [] }
 flavors_write = { frame = [], registers = [] }
 flc_black = { frame = [], registers = [] }
 flc_byte_run = { frame = [], registers = [] }
