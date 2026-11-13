@@ -198,6 +198,10 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x00552340, "main_gui_draw_status_panel", 0, true),
     // And the unit's picture's: the units it carries and its still drawing.
     (0x00553830, "main_gui_draw_passengers", 0, true),
+    // And its buttons' opening's of what the screen's player knows.
+    (0x00561480, "player_knows_tech_with_flags", 1, true),
+    (0x00501910, "player_embassy_or_spy", 1, true),
+    (0x00561440, "player_has_tech", 1, true),
     (0x005cca00, "unit_draw_still", 2, true),
     (0x004dd800, "main_screen_draw_city_site", 0, true),
     // And its oval under a unit and the selected unit's marker.

@@ -478,6 +478,9 @@ fn returns_1(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("main_screen_tile_from_point", span(0, 1, "whether the point is on a tile"));
     d.insert("map_city_site_blocked", one_of(&[0, 2, 3, 4, 5], "a SiteBlocked code (map_placement.h)"));
     d.insert("unit_can_perform_command", boolean("whether the unit can perform the command"));
+    d.insert("player_knows_tech_with_flags", boolean("whether the player knows a tech of the flags"));
+    d.insert("player_embassy_or_spy", boolean("whether the player has an embassy or a spy with the other"));
+    d.insert("player_has_tech", boolean("whether the player knows the tech"));
     d.insert("territory_claimant_at", span(0, 31, "a player, or 0 for none (territory.h)"));
     d.insert("territory_hole_owner", span(0, 31, "a player, or 0 for none (territory.h)"));
     d.insert("map_colony_blocked", span(0, 6, "1, 6, or map_city_site_blocked's code"));

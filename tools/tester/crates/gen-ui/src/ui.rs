@@ -1715,7 +1715,10 @@ fn main_gui(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     write_table(cx, cx.places["advisors"], &[(0x110, "window_run")])?;
     let a = place(cx, GUI_SIZE)?;
     write_table(cx, a, &[(0x124, "thiscall0")])?;
-    for k in 0..12 {
+    // Its advisors', menu's, map's and civilopedia's buttons and the navigator's; and its screens' where it opens
+    // them.
+    let buttons = if cx.ctx.function == "main_gui_open_buttons" { 18 } else { 12 };
+    for k in 0..buttons {
         button_at(cx, a + 0x845C + 0x6D4 * k)?;
     }
     for k in 0..42 {
@@ -1766,6 +1769,42 @@ fn main_gui(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         }
         cx.st.write32(a + 0x106BC, cx.rng.randrange_to(13));
         cx.st.write(a + 0x580, &[cx.rng.randrange_to(2) as u8]);
+    }
+    if cx.ctx.function == "main_gui_open_buttons" {
+        // What its buttons open by: the players in the game (a bit each, the barbarians' 0 among them) and their
+        // own indexes, the screen's player's contacts (mutual) and spies with the others, its palace's levels built and
+        // to build (at most 32 together, palace.h), the turn, and the rules' spaceship parts: their count and
+        // buildings that are a part (0 to 9) or none, each of a tech or none.
+        let sp = cx.rng.randrange(1, 32);
+        cx.st.write32(cx.places["screen_player"], sp);
+        let game = cx.places["game"];
+        let bits = cx.rng.getrandbits(32) | 1 | (1 << sp);
+        cx.st.write32(game + 0x68, bits);
+        cx.st.write32(game + 0x54, cx.rng.choice(&[0, 5, 9, 10, 11, 200]));
+        let players = cx.places["players"];
+        for k in 0..32 {
+            cx.st.write32(players + 0x20E4 * k + 0x1C, k);
+            // Contact is mutual (the state checks hold it).
+            let met = if k != sp && cx.rng.random() < 0.3 { 1 } else { 0 };
+            cx.st.write32(players + 0x20E4 * sp + 0xEB0 + 4 * k, met);
+            cx.st.write32(players + 0x20E4 * k + 0xEB0 + 4 * sp, met);
+            cx.st.write(players + 0x20E4 * sp + 0xD70 + k, &[u8::from(cx.rng.random() < 0.1)]);
+        }
+        let built = *cx.rng.choice_ref(&[0, 0, 1, 5]);
+        let to_build = *cx.rng.choice_ref(&[0, 0, 1, 2]);
+        cx.st.write32(cx.places["palaces"] + 0xB0 * sp + 0xA4, built);
+        cx.st.write32(cx.places["palaces"] + 0xB0 * sp + 0xAC, to_build);
+        cx.st.write(cx.places["game_setup_unknown_1a72"], &[u8::from(cx.rng.random() < 0.3)]);
+        cx.st.write32(cx.places["scenario_spaceship_part_count"], *cx.rng.choice_ref(&[10, 10, 0, 9]));
+        let n = cx.rng.randrange_to(6);
+        let records = place(cx, 0x110 * n.max(1))?;
+        for k in 0..n {
+            let part = if cx.rng.random() < 0.5 { -1 } else { cx.rng.randrange_to(10) };
+            let tech = if cx.rng.random() < 0.2 { -1 } else { cx.rng.randrange_to(80) };
+            cx.st.write(records + 0x110 * k + 0xD8, &words(&[part, tech]));
+        }
+        cx.st.write32(cx.places["scenario_buildings"], records);
+        cx.st.write32(cx.places["scenario_building_count"], n);
     }
     if cx.ctx.function == "main_gui_draw_unit_picture" {
         // Its 12-point font, which message_log_start gets before the panel is drawn.

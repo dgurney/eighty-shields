@@ -7,10 +7,12 @@
 #include <cstring>
 #include <string>
 
+#include "civ3/game/biq/building.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/game.h"
 #include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
+#include "civ3/game/palace.h"
 #include "civ3/game/player.h"
 #include "civ3/game/unit.h"
 #include "civ3/engine/audio.h"
@@ -67,6 +69,11 @@ CIV3_HAND_WRITTEN(window_set_margin);
 CIV3_HAND_WRITTEN(flush_paint_messages);
 CIV3_HAND_WRITTEN(main_gui_draw_unit_picture);
 CIV3_HAND_WRITTEN(main_gui_unit_strengths);
+CIV3_HAND_WRITTEN(main_gui_open_buttons);
+CIV3_HAND_WRITTEN(window_shown);
+CIV3_HAND_WRITTEN(player_knows_tech_with_flags);
+CIV3_HAND_WRITTEN(player_embassy_or_spy);
+CIV3_HAND_WRITTEN(player_has_tech);
 CIV3_HAND_WRITTEN(unit_attack_strength);
 CIV3_HAND_WRITTEN(unit_defence_strength);
 CIV3_HAND_WRITTEN(unit_max_move_points);
@@ -518,6 +525,61 @@ void main_gui_unit_strengths(rc::Cpu& c, MainGui, gaddr<char> text, Unit unit) {
 	std::memcpy(c.mem + text.addr, s.c_str(), s.size() + 1);
 }
 
+// (0x005545d0) Its buttons opened where they are not shown and the game
+// has their screens for the screen's player: diplomacy for each other
+// player in the game it has met, espionage for each it has an embassy or
+// a spy with (or for all where it knows a tech of flag 1), its palace where
+// it has built or can build a level of it (not in a game of the set-up's
+// 0x1a72), the victory status from turn 10, the spaceship where the rules
+// have its ten parts and it knows the tech of one of them, and a new
+// game's in a game of the set-up's 0x1a72; and the navigator's eight.
+void main_gui_open_buttons(rc::Cpu& c, MainGui self) {
+	constexpr uint32_t depth = 0x14;
+	const auto shown = [&](uint32_t button) { return method_at(c, depth, civ3_window_shown, button) != 0; };
+	const auto open = [&](uint32_t button) { virtual_at(c, depth, button, Window::open, {0}); };
+	const Game game = the_game(c);
+	const auto in_game = [&](const Player p) { return (game.player_bits() & (1u << (u32(p.id()) & 0x1f))) != 0; };
+	const uint32_t diplomacy = self.screen_buttons()[0].addr, espionage = self.screen_buttons()[1].addr;
+	if (!shown(diplomacy))
+		for (int32_t k = 0; k < 32; ++k) {
+			const Player other = player(c, u32(k));
+			if (in_game(other) && k != screen_player(c) && other.id() &&
+			    (player(c, u32(screen_player(c))).contact()[u32(k)] & 1))
+				open(diplomacy);
+		}
+	if (!shown(espionage))
+		for (int32_t k = 0; k < 32; ++k) {
+			const Player other = player(c, u32(k));
+			if (k == screen_player(c) || !in_game(other) || !other.id()) continue;
+			const Player mine = player(c, u32(screen_player(c)));
+			if (direct_at<players::knows_tech_with_flags>(c, depth, mine, 1u) ||
+			    direct_at<players::embassy_or_spy>(c, depth, player(c, u32(screen_player(c))), k) ||
+			    player(c, u32(screen_player(c))).spy()[u32(k)])
+				open(espionage);
+		}
+	const uint32_t palace = self.screen_buttons()[2].addr;
+	if (!shown(palace) && !Field<uint8_t>(c.mem, globals::game_setup_unknown_1a72)) {
+		const Palace own = the_palaces(c)[u32(screen_player(c))];
+		if (own.levels_built() > 0 || own.levels_to_build() > 0) open(palace);
+	}
+	const uint32_t victory = self.screen_buttons()[3].addr;
+	if (!shown(victory) && game.turn() >= 10) open(victory);
+	const uint32_t spaceship = self.screen_buttons()[4].addr;
+	if (!shown(spaceship) && Field<int32_t>(c.mem, globals::scenario_spaceship_part_count) == 10)
+		for (int32_t k = 0; k < Field<int32_t>(c.mem, globals::scenario_building_count); ++k) {
+			const biq::Building b = Ptr<biq::Building>(c.mem, globals::scenario_buildings)[u32(k)];
+			if (b.spaceship_part() == -1) continue;
+			if (direct_at<players::has_tech>(c, depth, player(c, u32(screen_player(c))), int32_t{b.required_tech()})) {
+				open(spaceship);
+				break;
+			}
+		}
+	const uint32_t new_game = self.screen_buttons()[5].addr;
+	if (!shown(new_game) && Field<uint8_t>(c.mem, globals::game_setup_unknown_1a72)) open(new_game);
+	for (uint32_t k = 0; k < 8; ++k)
+		if (!shown(self.navigator_buttons()[k].addr)) open(self.navigator_buttons()[k].addr);
+}
+
 // The order of the jobs' sprites among its command buttons' differs from
 // the TFRM records'.
 uint32_t main_gui_job_icon(rc::Cpu&, MainGui self, int32_t job) {
@@ -650,6 +712,7 @@ CIV3_ADAPTER(main_gui_place_boxes, civ3::ui::main_gui_place_boxes);
 CIV3_ADAPTER(main_gui_open_progress, civ3::ui::main_gui_open_progress);
 CIV3_ADAPTER(main_gui_draw_unit_picture, civ3::ui::main_gui_draw_unit_picture);
 CIV3_ADAPTER(main_gui_unit_strengths, civ3::ui::main_gui_unit_strengths);
+CIV3_ADAPTER(main_gui_open_buttons, civ3::ui::main_gui_open_buttons);
 
 namespace {
 
