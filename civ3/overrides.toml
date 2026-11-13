@@ -7807,9 +7807,14 @@ globals = { map = "map-world" }
 returns = "eax"
 level = "native"
 
+# Its callers' directions are a move's, 1 to 8 (unit_escorted_step,
+# main_screen_move_unit, which returns before it for none), and their
+# results' room their frames'.
 [unit_holders_toward]
 address = 0x005b8f40
-recompiled = true
+args = ["ecx=query-unit", "span:1,8", "pointer:0x14"]
+globals = { map = "map-world" }
+level = "native"
 
 # The orders (civ3/game/unit_orders.cpp): the vtable's turn (slot 0x54),
 # standing orders (0x58, of the passes 0 to 14) and carrying out of its

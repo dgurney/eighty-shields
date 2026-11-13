@@ -181,6 +181,23 @@ int32_t holders_at(rc::Cpu& c, Unit u, gaddr<TileHolders> out, int32_t x, int32_
 	return 0;
 }
 
+// What unit_holders_at finds of the n-th tile around the unit's, wrapped
+// where the map wraps. The offsets go into a local and n's slot.
+int32_t holders_toward(rc::Cpu& c, Unit u, int32_t n, gaddr<TileHolders> out) {
+	constexpr uint32_t depth = 0x10;
+	const gaddr<int32_t> dx(c.esp - 4), dy(c.esp + 4);
+	const int32_t ux = u.x(), uy = u.y();
+	direct_at<map::neighbor_offset>(c, depth, n, dx, dy);
+	const Map map = the_map(c);
+	const uint32_t wraps = map.wrap_flags() & 0xff;
+	const auto wrap = [](int32_t v, int32_t size) { return v < 0 ? plus(v, static_cast<uint32_t>(size)) : v >= size ? plus(v, -static_cast<uint32_t>(size)) : v; };
+	int32_t y = plus(Field<int32_t>(c.mem, dy.addr), static_cast<uint32_t>(uy));
+	if (wraps & Map::wraps_y) y = wrap(y, map.height());
+	int32_t x = plus(Field<int32_t>(c.mem, dx.addr), static_cast<uint32_t>(ux));
+	if (wraps & Map::wraps_x) x = wrap(x, map.width());
+	return direct_at<holders_at>(c, depth, u, out, x, y);
+}
+
 bool terrain_impassable(rc::Cpu& c, Unit u, int32_t terrain) {
 	const Terrain t = terrain_of(c, terrain);
 	if (t.impassable()) return true;
@@ -535,6 +552,7 @@ CIV3_ADAPTER(unit_can_teleport_to, civ3::units::can_teleport_to);
 CIV3_ADAPTER(unit_capacity, civ3::units::capacity);
 CIV3_ADAPTER(unit_carried_count, civ3::units::carried_count);
 CIV3_ADAPTER(unit_holders_at, civ3::units::holders_at);
+CIV3_ADAPTER(unit_holders_toward, civ3::units::holders_toward);
 CIV3_ADAPTER(unit_terrain_impassable, civ3::units::terrain_impassable);
 CIV3_ADAPTER(unit_can_attack_ashore, civ3::units::can_attack_ashore);
 CIV3_ADAPTER(unit_can_load, civ3::units::can_load);

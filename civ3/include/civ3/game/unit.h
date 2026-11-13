@@ -551,6 +551,8 @@ int32_t carried_count(rc::Cpu& c, Unit u);
 // barbarian camp (0) there, and the first of those that is not -1, each -1
 // for none. 1 off the map, with only the place, else 0.
 int32_t holders_at(rc::Cpu& c, Unit u, gaddr<TileHolders> out, int32_t x, int32_t y);
+// And of the n-th tile around the unit's.
+int32_t holders_toward(rc::Cpu& c, Unit u, int32_t n, gaddr<TileHolders> out);
 // Whether a terrain stops it: impassable, or impassable to wheeled units and
 // it, or its army's type, is one.
 bool terrain_impassable(rc::Cpu& c, Unit u, int32_t terrain);
@@ -975,6 +977,7 @@ CIV3_NATIVE(thiscall, civ3::units::escorted_teleport, unit_escorted_teleport);
 CIV3_NATIVE(thiscall, civ3::units::capacity, unit_capacity);
 CIV3_NATIVE(thiscall, civ3::units::carried_count, unit_carried_count);
 CIV3_NATIVE(thiscall, civ3::units::holders_at, unit_holders_at);
+CIV3_NATIVE(thiscall, civ3::units::holders_toward, unit_holders_toward);
 CIV3_NATIVE(thiscall, civ3::units::terrain_impassable, unit_terrain_impassable);
 CIV3_NATIVE(thiscall, civ3::units::can_attack_ashore, unit_can_attack_ashore);
 CIV3_NATIVE(thiscall, civ3::units::can_load, unit_can_load);

@@ -4221,6 +4221,7 @@ unit_has_military_ability = { frame = [], registers = [] }
 unit_has_strong_escorts = { frame = [], registers = [] }
 unit_heal = { frame = [], registers = [] }
 unit_holders_at = { frame = [], registers = [] }
+unit_holders_toward = { frame = [], registers = [] }
 unit_hurry_production = { frame = [], registers = [] }
 unit_icon_index = { frame = [], registers = [] }
 unit_id_list_insert = { frame = [], registers = [] }
