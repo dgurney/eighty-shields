@@ -117,7 +117,9 @@ CIV3_HAND_WRITTEN(player_has_tech);
 CIV3_HAND_WRITTEN(unit_attack_strength);
 CIV3_HAND_WRITTEN(unit_defence_strength);
 CIV3_HAND_WRITTEN(unit_max_move_points);
-CIV3_RECOMPILED(main_gui_draw_passengers);
+CIV3_HAND_WRITTEN(main_gui_draw_passengers);
+CIV3_HAND_WRITTEN(clamp_int);
+CIV3_HAND_WRITTEN(surface_draw_frame);
 CIV3_HAND_WRITTEN(flc_player_sprite);
 CIV3_HAND_WRITTEN(sprite_draw);
 
@@ -514,6 +516,70 @@ void main_gui_click_status_panel(rc::Cpu& c, MainGui self, int32_t x, int32_t y)
 	}
 }
 
+// (0x00553830) The selected unit and the units it carries in a row on its
+// status panel, from 0x2a in from its left to 0x2a short of its right, by
+// the selected unit's icon (its height centring the row on the panel's
+// upper quarter), squeezed together (each at least a pixel) where they do
+// not fit: each in the screen player's colours, the one the picture shows
+// framed (the selected unit, unless its picture's unit was kept); with the
+// row's backing drawn at the screen's bottom right first.
+void main_gui_draw_passengers(rc::Cpu& c, MainGui self) {
+	// The tile's next unit's slot and the colours, where the original's
+	// frame has them, as their addresses are passed on.
+	constexpr uint32_t depth = 0x324;
+	const uint32_t next = c.esp - 0x314, colours = c.esp - 0x300;
+	const Unit unit = screen_unit(c);
+	if (self.picture_unit() == -1) self.picture_unit() = unit.id();
+	const auto icon_of = [&](const Unit u, int32_t owner) {
+		const auto k = static_cast<int32_t>(call_at(c, depth, civ3_unit_icon_index, {u32(u.type()), u32(owner), 0}));
+		return rc::rd32(c.mem, globals::unit_icons) + 0x2c * u32(k);
+	};
+	const uint32_t own = icon_of(unit, screen_player(c)) - rc::rd32(c.mem, globals::unit_icons);
+	int32_t x = self.status_left() + 0x2a;
+	const int32_t right = self.status_right() - 0x2a;
+	const auto height = [&](uint32_t sprite) { return static_cast<int32_t>(rc::rd32(c.mem, sprite + 0x1c)); };
+	const auto width = [&](uint32_t sprite) { return static_cast<int32_t>(rc::rd32(c.mem, sprite + 0x18)); };
+	const int32_t top = (self.status_bottom() - self.status_top()) / 4 -
+	                    height(rc::rd32(c.mem, globals::unit_icons) + own) / 2 - 0x14 + self.status_top();
+	const uint32_t surface = self.addr + Form::surface_at;
+	method_at(c, depth, civ3_sprite_draw_for_hud, self.image(58),
+	          {self.image(59), globals::main_screen + Form::surface_at, surface,
+	           rc::rd32(c.mem, globals::screen_width) - 0x126, rc::rd32(c.mem, globals::screen_height) - 0x11f, 0});
+	const int32_t span = right - x;
+	const int32_t w = width(rc::rd32(c.mem, globals::unit_icons) + own);
+	const int32_t shown = static_cast<int32_t>(method_at(c, depth, civ3_unit_carried_count, unit.addr)) + 1;
+	int32_t step = w;
+	if (shown > 1 && shown * w > span)
+		step = static_cast<int32_t>(call_at(c, depth, civ3_clamp_int, {u32((span - w) / (shown - 1)), 1, u32(w)}));
+	const Map map = the_map(c);
+	if (!direct_at<map::in_bounds>(c, depth, map, unit.x(), unit.y())) return;
+	const int32_t index =
+	    static_cast<int32_t>((u32(map.width() >> 1) * u32(unit.y()) + ((u32(unit.x()) & 0xffff) >> 1)) & 0xffff);
+	const units::Stack stack{c, next};
+	for (int32_t id = stack.first(direct_at<map::tile>(c, depth, map, index), depth); id != -1; id = stack.after()) {
+		const Unit v = find_unit(the_unit_list(c), id);
+		if (!v || (v.id() != unit.id() && v.container() != unit.id())) continue;
+		const uint32_t sprite = icon_of(v, v.owner());
+		const Palette scheme(c, rc::rd32(c.mem, globals::player_palettes +
+		                                           4 * u32(player(c, u32(screen_player(c))).colour())));
+		if (const uint32_t jgl = scheme.jgl_palette()) virtual_at(c, depth, jgl, 0x10, {colours, 0, 0x40});
+		if (sprite) {
+			if (const uint32_t jgl = Sprite(c, sprite).jgl_sprite()) {
+				const uint32_t palette = virtual_at(c, depth, jgl, 0x14);
+				virtual_at(c, depth, palette, 0x14, {colours, 0, 0x40});
+			}
+			method_at(c, depth, civ3_sprite_draw, sprite, {surface, u32(x), u32(top), 0});
+		}
+		if (v.id() == self.picture_unit()) {
+			virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0xb4);
+			const uint32_t mine = rc::rd32(c.mem, globals::unit_icons) + own;
+			method_at(c, depth, civ3_surface_draw_frame, surface,
+			          {u32(x), u32(top), u32(x + width(mine) - 1), u32(top + height(mine) - 1), 0x8000001f, 0x8000001f});
+		}
+		x += step;
+	}
+}
+
 // (0x00554280) The selected unit's picture on its status panel, in a box
 // from the panel's left to 0x1b short of its right, from 0xb under its
 // middle to 0x1b and twice the 12-point font's baseline height above its
@@ -767,6 +833,7 @@ CIV3_ADAPTER(main_gui_place_boxes, civ3::ui::main_gui_place_boxes);
 CIV3_ADAPTER(main_gui_open_progress, civ3::ui::main_gui_open_progress);
 CIV3_ADAPTER(main_gui_draw_unit_picture, civ3::ui::main_gui_draw_unit_picture);
 CIV3_ADAPTER(main_gui_unit_strengths, civ3::ui::main_gui_unit_strengths);
+CIV3_ADAPTER(main_gui_draw_passengers, civ3::ui::main_gui_draw_passengers);
 CIV3_ADAPTER(main_gui_open_buttons, civ3::ui::main_gui_open_buttons);
 
 namespace {

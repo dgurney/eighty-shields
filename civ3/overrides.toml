@@ -38565,7 +38565,11 @@ recompiled = true
 
 [main_gui_draw_passengers]
 address = 0x00553830
-recompiled = true
+# Its one caller, the unit's picture (0x0055429a), where the selected unit carries any.
+args = ["ecx=main-gui"]
+globals = { map = "map-world", current_unit = "gui-unit", unit_icons = "gui-icons", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
 
 [main_gui_draw_unit_picture]
 address = 0x00554280

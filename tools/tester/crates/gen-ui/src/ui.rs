@@ -1782,6 +1782,22 @@ fn main_gui(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         cx.st.write32(a + 0x106BC, cx.rng.randrange_to(13));
         cx.st.write(a + 0x580, &[cx.rng.randrange_to(2) as u8]);
     }
+    if cx.ctx.function == "main_gui_draw_passengers" {
+        // The picture's unit (-1 for the selected unit's own, set again), the players' colour schemes and the
+        // palettes by scheme, each its jgl palette at 4 or none, whose slot 0x10 gives the entries asked for
+        // (as framed-unit's world has them).
+        cx.st.write32(a + 0x10644, *cx.rng.choice_ref(&[-1, -1, 0, 3]));
+        let get = table(cx, &[(0x10, "thiscall3")])?;
+        let jgl_palette = place_bytes(cx, &d(get))?;
+        let with = place_bytes(cx, &words(&[0, jgl_palette]))?;
+        let without = place_bytes(cx, &words(&[0, 0]))?;
+        let palettes: Vec<i64> = (0..32).map(|_| *cx.rng.choice_ref(&[with, with, with, without])).collect();
+        cx.st.write(cx.places["player_palettes"], &words(&palettes));
+        let players = cx.places["players"];
+        for p in 0..32 {
+            cx.st.write32(players + 0x20E4 * p + 0x10F8, cx.rng.randrange_to(31));
+        }
+    }
     if cx.ctx.function == "main_gui_start" {
         // Its map's and players' panel's boxes, as its boxes' layout (main_gui_place_boxes, stubbed) places
         // them on the screen, and whether it was open already.
@@ -2566,18 +2582,27 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "gui-y" => int(gui_point(cx, 1, edge)),
         "gui-unit" => {
             let unit = cx.ctx.get::<Query>().map_or(0, |q| q.unit);
-            let keep = match edge {
-                Some(e) => e != 0,
-                None => cx.rng.random() < 0.85,
-            };
+            // The passengers' row is drawn only for a selected unit (main_gui_draw_unit_picture, 0x0055428f).
+            let keep = cx.ctx.function == "main_gui_draw_passengers"
+                || match edge {
+                    Some(e) => e != 0,
+                    None => cx.rng.random() < 0.85,
+                };
             int(if keep { unit } else { 0 })
         }
         "gui-icons" => {
             // Eight sprites, of which unit_icon_index's stub gives one, as the units' art cuts them: 32 by 32
             // untrimmed (interface_art.cpp's units_load_art, its sprite_from_surface's trim 0), so their trimmed
             // size the same and their origin none.
+            // Each with its jgl sprite, whose palette (its slot 0x14) takes the colours it is drawn in (that palette's
+            // slot 0x14).
+            let set = table(cx, &[(0x14, "thiscall3")])?;
+            let palette = place_bytes(cx, &d(set))?;
+            let get = table(cx, &[(0x14, "sprite_palette_part")])?;
+            let jgl = place_bytes(cx, &words(&[get, palette]))?;
             let a = place(cx, 8 * 0x2C)?;
             for k in 0..8 {
+                cx.st.write32(a + 0x2C * k + 4, jgl);
                 cx.st.write(a + 0x2C * k + 0x10, &words(&[32, 32, 32, 32, 0, 0]));
             }
             int(a)
@@ -2907,7 +2932,7 @@ fn kinds() -> Vec<KindDecl> {
         KindDecl::new("gui-x", 5),
         KindDecl::new("gui-y", 5),
         KindDecl::new("gui-unit", 2),
-        KindDecl::new("gui-icons", 1),
+        kind("gui-icons", 1, &["thiscall3", "sprite_palette_part"]),
         KindDecl::new("key-code", 8),
         KindDecl::new("key-char", 4),
         kind("tile-info", 1, &["thiscall0", "thiscall1", "thiscall3", "thiscall6"]).wide(),
