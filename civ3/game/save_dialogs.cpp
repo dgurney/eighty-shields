@@ -53,7 +53,7 @@ CIV3_HAND_WRITTEN(scroll_bar_destruct);
 CIV3_RECOMPILED(message_log_begin_progress);
 CIV3_RECOMPILED(message_log_progress);
 CIV3_RECOMPILED(mp_send_game_setup);
-CIV3_RECOMPILED(sound_start);
+CIV3_RECOMPILED(map_view_lay_out);
 CIV3_RECOMPILED(map_view_update);
 CIV3_HAND_WRITTEN(date_append_text);
 CIV3_HAND_WRITTEN(player_leader_title);
@@ -342,18 +342,18 @@ std::string failure_key(int32_t r) {
 // The message log's steps of the load.
 constexpr uint32_t load_steps = 0x31, rules_steps = 0xd, view_steps = 4;
 
-// The saved game's maps' views set up anew after a load in a game: the map's
-// and the second view's, each a step of the progress.
+// The saved game's maps' views set up anew after a load in a game: the main
+// GUI's map view and the advisors', each a step of the progress.
 void views_steps(rc::Cpu& c, uint32_t depth) {
 	using civ3::method_at;
 	if (rd32(c, globals::no_game_running) == 0) {
-		method_at(c, depth, civ3_sound_start, globals::map_view, {none, none, 1});
+		method_at(c, depth, civ3_map_view_lay_out, globals::map_view, {none, none, 1});
 		method_at(c, depth, civ3_message_log_progress, globals::main_gui, {1, 0});
 		method_at(c, depth, civ3_map_view_update, globals::map_view);
 		method_at(c, depth, civ3_message_log_progress, globals::main_gui, {1, 0});
-		method_at(c, depth, civ3_sound_start, globals::sound_player, {0x12c, 0x91, 1});
+		method_at(c, depth, civ3_map_view_lay_out, globals::advisor_map_view, {0x12c, 0x91, 1});
 		method_at(c, depth, civ3_message_log_progress, globals::main_gui, {1, 0});
-		method_at(c, depth, civ3_map_view_update, globals::sound_player);
+		method_at(c, depth, civ3_map_view_update, globals::advisor_map_view);
 		method_at(c, depth, civ3_message_log_progress, globals::main_gui, {1, 0});
 	} else {
 		method_at(c, depth, civ3_message_log_progress, globals::main_gui, {view_steps, 0});

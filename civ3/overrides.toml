@@ -678,7 +678,8 @@ str_mp_invalid_password = { address = 0x00729758, size = 20 }
 str_movement_phase = { address = 0x00729748, size = 15 }
 str_mp_pbem_question = { address = 0x00729734, size = 17 }
 str_mp_enter_admin_password = { address = 0x00729798, size = 24 }
-sound_player = { address = 0x009b3f78 }
+# The advisors' map view (a map_view, as map_view is the main GUI's), laid out at 300 by 145.
+advisor_map_view = { address = 0x009b3f78 }
 map_start_locations = { address = 0x009c74d8, size = 0x80 }
 cursor_busy_flag = { address = 0x009fe0d0, size = 1 }
 cursor_object = { address = 0x00a11440 }
@@ -14268,8 +14269,9 @@ globals = { map = "map-world", map_zoomed = "map-view", jgl = "object:jgl_is_rgb
 returns = "none"
 level = "native"
 
-[sound_start]
+[map_view_lay_out]
 address = 0x005780e0
+# (width, height, flag): a map view laid out at that size, or the main GUI's box where either is below 0.
 recompiled = true
 
 [history_book_start]

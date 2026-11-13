@@ -430,7 +430,7 @@ fn game_stubs_1_6(t: &mut Tables) {
     t.game("game_prepare_screens", g(0, rl(&["ret"])).game());
     t.game("game_start", g(1, rl(&["ret"])).game().bytes(&[0]));
     t.game("main_screen_start_turns", g(0, rl(&["ret"])).this().game());
-    t.game("sound_start", g(3, rl(&["ret 12"])).this().game());
+    t.game("map_view_lay_out", g(3, rl(&["ret 12"])).this().game());
     t.game("history_book_start", g(0, rl(&["ret"])).this().game());
     t.game("message_log_start", g(0, rl(&["ret"])).this().game());
     t.game("map_place_scenario_things", g(0, rl(&["ret"])).this().game());

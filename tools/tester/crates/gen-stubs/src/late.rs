@@ -1111,7 +1111,7 @@ fn late_0(t: &mut Tables) {
         (0x00626a20, "game_prepare_screens"),
         (0x0054f5d0, "game_start"),
         (0x004eb8a0, "main_screen_start_turns"),
-        (0x005780e0, "sound_start"),
+        (0x005780e0, "map_view_lay_out"),
         (0x0053e860, "history_book_start"),
         (0x005574d0, "message_log_start"),
         (0x005d1ea0, "map_place_scenario_things"),

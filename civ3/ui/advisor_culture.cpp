@@ -264,7 +264,7 @@ void culture_advisor_init(rc::Cpu& c, Form self) {
 	// The map's frame (left, top, right, bottom, twice).
 	static constexpr std::array<uint32_t, 8> frame = {0x5e, 0x140, 0x5e, 0x2c7, 0x3d5, 0x140, 0x3d5, 0x2c7};
 	for (uint32_t k = 0; k < frame.size(); ++k) rc::wr32(c.mem, a + 0x5ac4 + 4 * k, frame[k]);
-	rc::wr32(c.mem, a + map_at, globals::sound_player);
+	rc::wr32(c.mem, a + map_at, globals::advisor_map_view);
 	call(c, civ3_scroll_bar_defaults_small);
 	call_method(c, civ3_scroll_bar_create, a + rows_bar_at, {0x5e, 0x142, 0xa, 0x160, a, 0, 0});
 	call_method(c, civ3_scroll_bar_create, a + buildings_bar_at, {0x3c5, 0x131, 0xa, 0x18d, a, 1, 0});

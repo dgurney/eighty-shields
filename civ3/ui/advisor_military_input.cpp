@@ -643,7 +643,7 @@ void military_advisor_reset(rc::Cpu& c, uint32_t self) {
 	for (uint32_t at = 0x3d38; at <= 0x3d44; at += 4) put(at, 0);
 	rc::wr8(c.mem, self + 0x35f2, 1);
 	rc::wr8(c.mem, self + 0x35f3, 0);
-	put(0x3600, globals::sound_player);
+	put(0x3600, globals::advisor_map_view);
 	rc::wr8(c.mem, self + 0x35f0, 0);
 	rc::wr8(c.mem, self + 0x35f1, 0);
 	const auto bar = [&](uint32_t at, uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint32_t id) {

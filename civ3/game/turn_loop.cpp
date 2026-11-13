@@ -70,7 +70,7 @@ CIV3_RECOMPILED(flush_paint_messages);
 CIV3_RECOMPILED(game_prepare_screens);
 CIV3_RECOMPILED(game_start);
 CIV3_RECOMPILED(main_screen_start_turns);
-CIV3_RECOMPILED(sound_start);
+CIV3_RECOMPILED(map_view_lay_out);
 CIV3_RECOMPILED(history_book_start);
 CIV3_RECOMPILED(message_log_start);
 CIV3_RECOMPILED(main_screen_debug_start);
@@ -656,7 +656,7 @@ void game_loop(rc::Cpu& c, int32_t mode) {
 		Field<int32_t>(c.mem, globals::no_game_running) = 0;
 		if (!multiplayer(c, depth)) {
 			method_at(c, depth, civ3_main_screen_start_turns, globals::main_screen);
-			method_at(c, depth, civ3_sound_start, globals::sound_player, {0x12c, 0x91, 1});
+			method_at(c, depth, civ3_map_view_lay_out, globals::advisor_map_view, {0x12c, 0x91, 1});
 		}
 		if (!loading) direct_at<history::record_turn>(c, depth, History{c.mem, globals::history});
 		method_at(c, depth, civ3_history_book_start, globals::history_book);
