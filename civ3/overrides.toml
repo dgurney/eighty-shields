@@ -38531,6 +38531,14 @@ globals = { map = "map-world", screen_player = "span:1,8" }
 returns = "none"
 level = "native"
 
+# Its one caller, message_log_start (0x0055764b).
+[main_gui_make_navigator_buttons]
+address = 0x00551de0
+args = ["ecx=main-gui"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
 # Its one caller, message_log_start (0x005575cf).
 [main_gui_make_menu_buttons]
 address = 0x00551a30

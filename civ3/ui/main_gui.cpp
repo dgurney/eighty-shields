@@ -4,6 +4,7 @@
 // status panel.
 
 #include <algorithm>
+#include <array>
 #include <cstring>
 #include <string>
 
@@ -81,6 +82,7 @@ CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(window_close);
 CIV3_HAND_WRITTEN(main_gui_close);
 CIV3_HAND_WRITTEN(main_gui_make_menu_buttons);
+CIV3_HAND_WRITTEN(main_gui_make_navigator_buttons);
 CIV3_HAND_WRITTEN(button_create);
 CIV3_HAND_WRITTEN(button_set_tooltip);
 CIV3_RECOMPILED(text_buffer_check_ptr);
@@ -924,6 +926,68 @@ CIV3_THISCALL(main_gui_make_menu_buttons, 0) {
 	make(gui.menu_button().addr, 0x31, 0x15, 0x24, 48, 45, gui.addr + 0x2cfc, 0x7cc);
 	make(gui.civilopedia_button().addr, 0x32, 0x39, 0x24, 51, 46, gui.addr + 0x2e00, 0x514);
 	make(gui.advisors_button().addr, 0x33, 0x5e, 0x22, 1, 47, gui.messages()[12].addr, 0x7c8);
+	return c.eax;
+}
+
+// (0x00551de0) Its screens' buttons and its navigator's made by its status
+// panel, closed, with its navigator's modes reset (the cities' and the
+// units' 0, the like units' -1) and the end of the turn's box unhovered
+// (-1): the screens' seven, 0xf square, at 0x10e across and from 0x1e
+// below the panel's middle 0x11 apart (ids 0x2b on, their labels 2 on as
+// their text and 10 on as their tooltips); and the navigator's, ids 0x34
+// to 0x3b, along the panel's middle, each with its images (by its mode
+// for the modes' buttons and the group's moves) and its label as its
+// tooltip.
+CIV3_THISCALL(main_gui_make_navigator_buttons, 0) {
+	constexpr uint32_t depth = 0x1c;
+	const civ3::MainGui gui(c, c.ecx);
+	const int32_t left = gui.status_left();
+	gui.end_turn_hovered() = -1;
+	gui.end_turn_hover() = -1;
+	gui.unknown_10654() = 1;
+	gui.city_mode() = 0;
+	gui.unit_mode() = 0;
+	gui.like_units() = -1;
+	const int32_t middle = (gui.status_bottom() - gui.status_top()) / 2 + gui.status_top();
+	const auto label = [&](uint32_t k) { return gui.labels()[k].addr; };
+	const auto make = [&](uint32_t button, uint32_t text, uint32_t id, int32_t x, int32_t y, uint32_t w, uint32_t h,
+	                      std::initializer_list<uint32_t> images, uint32_t tooltip) {
+		civ3::method_at(c, depth, civ3_button_create, button, {text, id, u32(x), u32(y), w, h, gui.addr, 0});
+		uint32_t at = button + 0x654;
+		for (const uint32_t image : images) {
+			rc::wr32(c.mem, at, image);
+			at += 4;
+		}
+		civ3::method_at(c, depth, civ3_button_set_tooltip, button, {tooltip});
+		rc::wr32(c.mem, button + 0x630, 0);
+		civ3::virtual_at(c, depth, button, civ3::Window::close);
+	};
+	const auto images = [&](uint32_t first) {
+		return std::array<uint32_t, 4>{gui.image(first), gui.image(first + 1), gui.image(first + 2), gui.image(first + 3)};
+	};
+	for (uint32_t k = 0; k < 7; ++k) {
+		const uint32_t button = gui.screen_buttons()[0].addr + civ3::Button::size * k;
+		make(button, label(2 + k), 0x2b + k, left + 0x10e, middle + 0x1e + 0x11 * static_cast<int32_t>(k), 0xf, 0xf,
+		     {gui.image(4), gui.image(5), gui.image(6)}, label(10 + k));
+	}
+	const auto nav = [&](uint32_t k) { return gui.navigator_buttons()[k].addr; };
+	const auto put4 = [&](uint32_t button, uint32_t text, uint32_t id, int32_t x, int32_t y, uint32_t w, uint32_t first,
+	                      uint32_t tooltip) {
+		const auto i = images(first);
+		make(button, text, id, x, y, w, 0x1c, {i[0], i[1], i[2], i[3]}, tooltip);
+	};
+	put4(nav(0), 0, 0x34, left + 0x3c, middle - 0x10, 0xe, 7, label(20));
+	put4(nav(1), 0, 0x35, left + 0x4b, middle - 0x11, 0x1c, 7 + 4 * ((gui.city_mode() != 0) + 4), label(0x16 + (gui.city_mode() != 0)));
+	put4(nav(2), 0, 0x36, left + 0x68, middle - 0x11, 0xe, 11, label(21));
+	// The group's moves, lit where the like units' move is on.
+	const bool like = gui.like_units() == 1;
+	make(nav(6), 0, 0x3a, left + 0x80, middle - 0x11, 0x1c, 0x1c,
+	     {gui.image(like ? 17 : 15), gui.image(like ? 17 : 16), gui.image(17), gui.image(18)}, label(24));
+	make(nav(7), 0, 0x3b, left + 0x9d, middle - 0x11, 0x1c, 0x1c,
+	     {gui.image(like ? 21 : 19), gui.image(like ? 21 : 20), gui.image(21), gui.image(22)}, label(25));
+	put4(nav(3), 0, 0x37, left + 0xc3, middle - 0x10, 0xe, 7, label(16));
+	put4(nav(4), 0, 0x38, left + 0xd2, middle - 0x11, 0x1c, 7 + 4 * ((gui.unit_mode() != 0) + 6), label(0x12 + (gui.unit_mode() != 0)));
+	put4(nav(5), 0, 0x39, left + 0xef, middle - 0x11, 0xe, 11, label(17));
 	return c.eax;
 }
 

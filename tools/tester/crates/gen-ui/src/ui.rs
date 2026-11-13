@@ -1725,7 +1725,11 @@ fn main_gui(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     write_table(cx, a, &[(0x124, "thiscall0")])?;
     // Its advisors', menu's, map's and civilopedia's buttons and the navigator's; and its screens' and the one at
     // 0xff44 where it opens or closes them.
-    let buttons = if ["main_gui_open_buttons", "main_gui_close"].contains(&cx.ctx.function.as_str()) { 19 } else { 12 };
+    let buttons = if ["main_gui_open_buttons", "main_gui_close", "main_gui_make_navigator_buttons"].contains(&cx.ctx.function.as_str()) {
+        19
+    } else {
+        12
+    };
     for k in 0..buttons {
         button_at(cx, a + 0x845C + 0x6D4 * k)?;
     }
