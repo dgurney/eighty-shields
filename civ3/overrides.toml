@@ -14318,6 +14318,13 @@ recompiled = true
 address = 0x0053e860
 recompiled = true
 
+# Its one caller, the main screen's constructor (0x004df177).
+[main_gui_construct]
+address = 0x005587e0
+args = ["ecx=main-gui-memory"]
+returns = "eax"
+level = "native"
+
 [main_gui_start]
 address = 0x005574d0
 # Its callers start a game's interface (turn_loop.cpp, 0x00494e76, 0x00495064, 0x004f62f2).

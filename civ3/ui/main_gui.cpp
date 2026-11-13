@@ -22,6 +22,7 @@
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/map_view.h"
 #include "civ3/ui/popup.h"
+#include "civ3/ui/screen_lifetimes.h"
 #include "civ3/ui/unit_draw.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
@@ -86,6 +87,12 @@ CIV3_HAND_WRITTEN(main_gui_make_menu_buttons);
 CIV3_HAND_WRITTEN(main_gui_start);
 CIV3_HAND_WRITTEN(main_gui_place_boxes);
 CIV3_HAND_WRITTEN(main_gui_create_command_buttons);
+CIV3_HAND_WRITTEN(main_gui_construct);
+CIV3_RECOMPILED(minimap_construct);
+CIV3_HAND_WRITTEN(progress_window_construct);
+CIV3_HAND_WRITTEN(timer_construct);
+CIV3_RECOMPILED(main_gui_lay_out_boxes);
+CIV3_RECOMPILED(main_gui_lay_out_command_buttons);
 CIV3_RECOMPILED(map_view_lay_out);
 CIV3_HAND_WRITTEN(font_get);
 CIV3_HAND_WRITTEN(window_create);
@@ -1007,6 +1014,80 @@ CIV3_THISCALL(main_gui_close, 1) {
 		close(b);
 	civ3::virtual_at(c, depth, self, civ3::Window::refresh);
 	return c.eax;
+}
+
+// (0x005587e0) Its constructor: its form; its advisors', menu's, map's and
+// Civilopedia's buttons, the navigator's eight and the screens' seven; the
+// navigator's map view; the notice window (a popup and a form after it, of
+// the popup's vtables, its 0x2134 cleared); the progress window; its
+// sprites; its two timers; its 42 command buttons; its vtables; and its
+// fields as a game finds them: no unit painted or pictured (-1), no
+// notice (its advisor 6), open, its panel's mode 0, and its art's loaded
+// paths empty.
+CIV3_THISCALL(main_gui_construct, 0) {
+	constexpr uint32_t depth = 0x20;
+	const uint32_t self = c.ecx;
+	const civ3::MainGui gui(c, self);
+	civ3::method_at(c, depth, civ3_form_construct, self);
+	for (const uint32_t b : {gui.advisors_button().addr, gui.menu_button().addr, gui.map_button().addr, gui.civilopedia_button().addr})
+		civ3::direct_at<civ3::ui::button_construct>(c, depth, civ3::Button(c, b));
+	const auto array = [&](uint32_t at, uint32_t size, int32_t n, uint32_t ctor, uint32_t dtor) {
+		civ3::direct_at<civ3::crt::eh_vector_constructor_iterator>(c, depth, civ3::gaddr<void>(at), size, n, ctor, dtor);
+	};
+	array(gui.navigator_buttons().addr, civ3::Button::size, 8, civ3::entries::button_construct, civ3::entries::button_destruct);
+	array(gui.screen_buttons().addr, civ3::Button::size, 7, civ3::entries::button_construct, civ3::entries::button_destruct);
+	civ3::method_at(c, depth, civ3_minimap_construct, gui.navigator().addr);
+	const uint32_t notice = gui.notice_window().addr;
+	civ3::direct_at<civ3::ui::popup_construct>(c, depth, civ3::Popup(c, notice));
+	civ3::method_at(c, depth, civ3_form_construct, notice + 0x2138);
+	rc::wr32(c.mem, notice, civ3::globals::popup_vtable);
+	rc::wr32(c.mem, notice + civ3::Form::surface_at, civ3::globals::popup_part_vtable);
+	rc::wr8(c.mem, notice + 0x2134, 0);
+	civ3::method_at(c, depth, civ3_progress_window_construct, gui.progress().addr);
+	const auto sprite = [&](uint32_t at) { civ3::method_at(c, depth, civ3_sprite_construct, at); };
+	const auto sprites = [&](uint32_t at, int32_t n) {
+		array(at, civ3::MainGui::sprite_size, n, civ3::entries::sprite_construct, civ3::entries::sprite_destruct);
+	};
+	sprite(gui.game_end_image().addr);
+	sprite(gui.player_list_divider().addr);
+	sprite(gui.image(0));
+	for (const uint32_t k : {1u, 4u, 7u}) sprites(gui.image(k), k == 7 ? 0x20 : 3);
+	for (const uint32_t k : {39u, 42u, 45u, 48u, 51u}) sprites(gui.image(k), 3);
+	sprites(gui.image(54), 0xba);
+	for (const uint32_t k : {240u, 241u, 242u}) sprite(gui.image(k));
+	sprites(gui.image(243), 3);
+	sprites(gui.image(246), 3);
+	for (const uint32_t k : {249u, 250u, 251u}) sprite(gui.image(k));
+	civ3::method_at(c, depth, civ3_timer_construct, gui.timer().addr);
+	civ3::method_at(c, depth, civ3_timer_construct, self + 0x16cb0);
+	array(gui.command_buttons().addr, sizeof(civ3::CommandButtonLayout), 42, civ3::entries::command_button_construct,
+	      civ3::entries::command_button_destruct);
+	civ3::ui::set_form_vtables(c, self, civ3::globals::main_gui_vtable, civ3::globals::main_gui_part_vtable);
+	gui.painted_unit() = -1;
+	gui.picture_unit() = -1;
+	gui.notice_mood() = 0;
+	gui.notice_advisor() = 6;
+	gui.progress_open() = 0;
+	rc::wr8(c.mem, self + 0x583, 0);
+	gui.unknown_584() = 0;
+	gui.open() = 1;
+	gui.notice_shown() = 0;
+	gui.unknown_587() = 0;
+	rc::wr32(c.mem, self + panel_mode_at, 0);
+	gui.notice().set(0);
+	// Its art's paths as loaded, so that its load reads every picture
+	// anew (main_gui_load_art).
+	for (uint32_t k = 0; k < 4; ++k) rc::wr8(c.mem, gui.loaded_cycle_buttons()[k].addr, 0);
+	for (uint32_t k = 0; k < 2; ++k) rc::wr8(c.mem, gui.loaded_next_turn()[k].addr, 0);
+	rc::wr8(c.mem, gui.loaded_global_warming().addr, 0);
+	for (uint32_t k = 0; k < 6; ++k) rc::wr8(c.mem, gui.loaded_boxes()[k].addr, 0);
+	for (uint32_t k = 0; k < 2; ++k) rc::wr8(c.mem, gui.loaded_menu_buttons()[k].addr, 0);
+	for (uint32_t k = 0; k < 3; ++k) rc::wr8(c.mem, gui.loaded_player_list_arrows()[k].addr, 0);
+	rc::wr8(c.mem, gui.loaded_player_list_bar().addr, 0);
+	rc::wr8(c.mem, gui.loaded_player_list_parts().addr, 0);
+	rc::wr8(c.mem, gui.loaded_labels().addr, 0);
+	for (uint32_t k = 0; k < 4; ++k) rc::wr8(c.mem, gui.loaded_buttons()[k].addr, 0);
+	return self;
 }
 
 // (0x005574d0) It started for a game: its fonts (12 points, 16, and three

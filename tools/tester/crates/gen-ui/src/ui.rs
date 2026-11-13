@@ -2469,6 +2469,8 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         }
         "main-screen-menu" => int(main_screen_menu(cx, edge)?),
         "main-gui" => int(main_gui(cx, edge)?),
+        // The interface's memory before its constructor (main_gui_construct), as operator new leaves it.
+        "main-gui-memory" => int(place(cx, GUI_SIZE)?),
         // Its surface part (its 0x274), whose vtable's slot 0xc deletes it.
         "main-gui-surface" => int(main_gui(cx, edge)? + 0x274),
         // A click on the players' panel (its left button's release, main_gui_left_up, within its box): in its
@@ -2962,6 +2964,7 @@ fn kinds() -> Vec<KindDecl> {
         kind("main-gui", 3, &main_gui_guests).wide(),
         kind("main-gui-surface", 3, &main_gui_guests).wide(),
         KindDecl::new("main-gui-own-surface", 1),
+        KindDecl::new("main-gui-memory", 1).wide(),
         KindDecl::new("players-x", 1),
         KindDecl::new("players-y", 1),
         KindDecl::new("gui-button", 4),

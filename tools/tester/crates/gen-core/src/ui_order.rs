@@ -74,6 +74,7 @@ pub const UI_ORDER: &[&str] = &[
     "main-gui",
     "main-gui-surface",
     "main-gui-own-surface",
+    "main-gui-memory",
     "players-x",
     "players-y",
     "gui-button",
