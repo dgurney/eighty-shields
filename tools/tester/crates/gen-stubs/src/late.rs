@@ -200,6 +200,8 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     // And its oval under a unit and the selected unit's marker.
     (0x005f84b0, "sprite_draw_keyed_scaled", 8, true),
     (0x004f03e0, "animator_draw_marker", 2, true),
+    // And the still drawing's decoding of the unit's idle art (unit_draw_still); its attach is the flc test's.
+    (0x005f7dd0, "flc_player_decode", 3, true),
     (0x004e5580, "main_screen_draw_city_hud", 1, true),
     (0x004e48d0, "main_screen_draw_colony_labels", 1, true),
     (0x004bfbf0, "city_draw_framed", 7, true),

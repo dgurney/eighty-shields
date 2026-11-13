@@ -37,6 +37,9 @@ CIV3_HAND_WRITTEN(animator_draw_marker);
 CIV3_RECOMPILED(animation_player_palette);
 CIV3_RECOMPILED(unit_escorters_any);
 CIV3_HAND_WRITTEN(unit_draw_army);
+CIV3_HAND_WRITTEN(unit_draw_still);
+CIV3_HAND_WRITTEN(flc_player_attach);
+CIV3_HAND_WRITTEN(flc_player_decode);
 CIV3_RECOMPILED(unit_draw_health_bar);
 CIV3_RECOMPILED(main_screen_draw_city_site);
 
@@ -353,8 +356,45 @@ void unit_draw_army(rc::Cpu& c, Unit self, uint32_t surface, int32_t dx, int32_t
 	method_at(c, depth, civ3_unit_draw_health_bar, self.addr, {surface, u32(tx - across), u32(ty - down), rest});
 }
 
+// The unit drawn still in `box` on `surface` (0x005cca00): its idle art
+// attached and decoded facing direction 2 as mirrored (unit_art_mirror's),
+// centred in the box by its size before cutting and its origin, in the
+// screen player's colours as its idle animation has them (its kind made
+// idle for the asking), and an army's with its owner's colours in the
+// palette's 0x40 to 0x7f.
+void unit_draw_still(rc::Cpu& c, Unit self, uint32_t surface, gaddr<int32_t> box) {
+	// The colours, where the original's frame has them, as their address is
+	// passed on.
+	constexpr uint32_t depth = 0xd0;
+	const uint32_t colours = c.esp - 0xc0;
+	const Animation a = self.animation();
+	const uint32_t flc = a.addr + Animation::flc_at;
+	const uint32_t idle = rc::rd32(c.mem, rc::rd32(c.mem, a.info().get() + 0x13c) + 4);
+	method_at(c, depth, civ3_flc_player_attach, flc, {idle, 0});
+	method_at(c, depth, civ3_flc_player_decode, flc, {rc::rd32(c.mem, globals::unit_art_mirror + 4 * 2), 1, 0});
+	const Sprite sprite(c, method_at(c, depth, civ3_flc_player_sprite, flc));
+	const int32_t kind = a.kind();
+	a.kind() = 1;
+	const uint32_t palette = method_at(c, depth, civ3_animation_player_palette, a.addr, {rc::rd32(c.mem, globals::screen_player)});
+	a.kind() = kind;
+	if (static_cast<uint8_t>(direct_at<units::has_ability>(c, depth, self, army_ability))) {
+		const Palette own(c, rc::rd32(c.mem, globals::player_palettes + 4 * u32(civ3::player(c, u32(self.owner())).colour())));
+		if (const uint32_t jgl = own.jgl_palette()) virtual_at(c, depth, jgl, 0x10, {colours, 0, 0x10});
+		for (uint32_t k = 1; k < 4; ++k) std::memmove(c.mem + colours + 0x30 * k, c.mem + colours, 0x30);
+		const Palette mine(c, palette);
+		if (!mine.jgl_palette()) virtual_at(c, depth, palette, 0);
+		virtual_at(c, depth, mine.jgl_palette(), 0x14, {colours, 0x40, 0x40});
+	}
+	const auto edge = [&](uint32_t i) { return static_cast<int32_t>(rc::rd32(c.mem, box.addr + 4 * i)); };
+	const int32_t y = (edge(3) - edge(1)) / 2 - sprite.origin_y() - sprite.uncut_height() / 2 + edge(1);
+	const int32_t x = (edge(2) - edge(0)) / 2 - sprite.origin_x() - sprite.unknown_10() / 2 + edge(0);
+	method_at(c, depth, civ3_sprite_draw_blended, sprite.addr,
+	          {surface, surface, u32(x), u32(y), rc::rd32(c.mem, globals::explosion_shade_tables), palette});
+}
+
 } // namespace civ3::ui
 
+CIV3_ADAPTER(unit_draw_still, civ3::ui::unit_draw_still);
 CIV3_ADAPTER(unit_draw_army, civ3::ui::unit_draw_army);
 CIV3_ADAPTER(unit_draw, civ3::ui::unit_draw);
 CIV3_ADAPTER(unit_frame_rect, civ3::ui::unit_frame_rect);

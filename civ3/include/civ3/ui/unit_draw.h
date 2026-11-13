@@ -17,8 +17,12 @@ void unit_draw(rc::Cpu& c, Unit self, uint32_t surface, int32_t dx, int32_t dy, 
 // An army drawn with its top defender, in the army's palette.
 void unit_draw_army(rc::Cpu& c, Unit self, uint32_t surface, int32_t dx, int32_t dy, uint32_t palette, uint32_t rest);
 
+// The unit drawn still, centred in `box`.
+void unit_draw_still(rc::Cpu& c, Unit self, uint32_t surface, gaddr<int32_t> box);
+
 } // namespace civ3::ui
 
 CIV3_NATIVE(thiscall, civ3::ui::unit_frame_rect, unit_frame_rect);
 CIV3_NATIVE(thiscall, civ3::ui::unit_draw, unit_draw);
 CIV3_NATIVE(thiscall, civ3::ui::unit_draw_army, unit_draw_army);
+CIV3_NATIVE(thiscall, civ3::ui::unit_draw_still, unit_draw_still);

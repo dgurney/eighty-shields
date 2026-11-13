@@ -770,6 +770,17 @@ struct FramedPalette(i64);
 
 fn framed_unit(cx: &mut Cx, army: bool) -> R<i64> {
     use civ3_gen_units::unit_queries::{self as uq, Query};
+    if cx.ctx.function == "unit_draw_still" {
+        // The still drawing attaches the unit's idle art, which the game's attach always loads (its art is
+        // the game's own files), so the world holds the flc test's mark for the shared stub to do as the game
+        // does: the player then has the idle art and a jgl sprite.
+        use civ3_gen::harness::{FLC_WORLD_MAGIC, FLC_WORLD_MARK, FLC_WORLD_SPRITE};
+        assert!(cx.lay.free(FLC_WORLD_SPRITE, FLC_WORLD_SPRITE + 4), "framed-unit: the flc world's sprite slot is taken");
+        cx.lay.push_span((FLC_WORLD_SPRITE, FLC_WORLD_SPRITE + 4));
+        let jgl = place(cx, 0x40)?;
+        cx.st.write(FLC_WORLD_SPRITE, &d(jgl));
+        cx.st.write(FLC_WORLD_MARK, &words(&[FLC_WORLD_MAGIC, 0]));
+    }
     cx.ctx.unit_kinds.insert("units-animator");
     if cx.ctx.get::<Query>().is_none() {
         uq::make_world(cx, None)?;
@@ -804,9 +815,13 @@ fn framed_unit(cx: &mut Cx, army: bool) -> R<i64> {
     let set = table(cx, &[(0x14, "thiscall3")])?;
     for &u in &all {
         let jgl = place_bytes(cx, &d(set))?;
-        let mut info = Sparse::new(0x78 + 0x60);
+        let mut info = Sparse::new(0x140);
         info.put(0x78, &words(&[make, if cx.rng.random() < 0.8 { jgl } else { 0 }]));
         info.put(0x78 + 0x5C, &d(jgl));
+        // Its kinds' animations (its 0x13c), of which the still drawing attaches the idle one's (kind 1).
+        let flc = place(cx, 0x40)?;
+        let kinds = place_bytes(cx, &words(&[0, flc]))?;
+        info.put(0x13C, &d(kinds));
         let info = place_sparse(cx, &info)?;
         cx.st.write(u + 0x27C + 0xE4, &d(info));
     }
@@ -840,7 +855,8 @@ fn framed_unit(cx: &mut Cx, army: bool) -> R<i64> {
     let other = cx.rng.choice(&all);
     let selected = if cx.rng.random() < 0.3 { unit } else { cx.rng.choice(&[0, other]) };
     cx.st.write(cx.places["current_unit"], &d(selected));
-    let prefs = cx.st.read_word32(game + 0x20).unwrap_or_else(|| cx.rng.getrandbits(32)) & !0x800
+    // A real game's preferences where no other kind set them.
+    let prefs = cx.st.read_word32(game + 0x20).unwrap_or_else(|| world::preferences(cx.rng, &[])) & !0x800
         | if cx.rng.random() < 0.3 { 0x800 } else { 0 };
     cx.st.write(game + 0x20, &d(prefs));
     let shown = if cx.rng.random() < 0.7 { cx.rng.choice(&all) } else { 0 };

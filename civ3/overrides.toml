@@ -38496,3 +38496,12 @@ recompiled = true
 [main_gui_draw_status_panel]
 address = 0x00552340
 recompiled = true
+
+[unit_draw_still]
+address = 0x005cca00
+# Its one caller, the main GUI's box of the selected unit (0x00554319), passes its surface and the box. Its
+# direction, unit_art_mirror's entry 2, is 2: the start-up's table (0x00406da9) is its only writer.
+args = ["ecx=framed-unit", "map-surface", "drawing-rect"]
+globals = { map = "map-world", map_zoomed = "map-view", "unit_art_mirror+8" = "only-of:2" }
+returns = "none"
+level = "native"
