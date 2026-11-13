@@ -101,7 +101,8 @@ CIV3_RECOMPILED(main_screen_bracket_key);
 CIV3_HAND_WRITTEN(popup_form_set_text);
 CIV3_HAND_WRITTEN(popup_add_choice);
 CIV3_HAND_WRITTEN(popup_clear_choices);
-CIV3_RECOMPILED(main_screen_choose_player);
+CIV3_HAND_WRITTEN(main_screen_choose_player);
+CIV3_HAND_WRITTEN(player_civ_noun);
 CIV3_RECOMPILED(window_set_cursor_image);
 CIV3_HAND_WRITTEN(map_neighbor_index);
 CIV3_RECOMPILED(mp_send_battle);
@@ -531,7 +532,7 @@ void main_screen_debug_key(rc::Cpu& c, MainScreen self) {
 			rc::wr8(c.mem, globals::temp_str, 0);
 			copy_str(c, globals::temp_str, names + stride * u32(k));
 			direct_at<popup_add_choice>(c, depth, p.choices(), gaddr<const char>(globals::temp_str), k);
-			if (k == chosen) p.unknown_5c4() = k;
+			if (k == chosen) p.preset() = k;
 		}
 	};
 	for (;;) {
@@ -543,7 +544,7 @@ void main_screen_debug_key(rc::Cpu& c, MainScreen self) {
 			rc::wr8(c.mem, globals::temp_str, 0);
 			copy_str(c, globals::temp_str, types + 0x138 * u32(t));
 			direct_at<popup_add_choice>(c, depth, p.choices(), gaddr<const char>(globals::temp_str), t);
-			if (t == static_cast<int32_t>(rc::rd32(c.mem, globals::debug_unit_type))) p.unknown_5c4() = t;
+			if (t == static_cast<int32_t>(rc::rd32(c.mem, globals::debug_unit_type))) p.preset() = t;
 		}
 		const int32_t chosen = direct_at<popup_show>(c, depth, p, 0, 0);
 		rc::wr32(c.mem, globals::popup_player_list, 0);
@@ -1872,9 +1873,44 @@ void main_screen_civ_destroyed(rc::Cpu& c, MainScreen self, int32_t dead, int32_
 		method_at(c, depth, civ3_palace_earn_upgrade, globals::palaces + u32(killer) * 0xb0, {0x8000000});
 }
 
+namespace {
+
+// The player popup's destructor as the original inlines it: the choices'
+// list's members, its text's list whole and its other list's arena part, and
+// both buttons' members.
+constexpr GamePopupInlines player_inlines{Inline::once, Inline::whole, Inline::once, Inline::once, Inline::once};
+
+} // namespace
+
+int32_t main_screen_choose_player(rc::Cpu& c, MainScreen, int32_t chosen, int32_t first) {
+	// A popup on the stack where the original has it ("EDITORWHO"), of the
+	// civilizations' nouns of the players in the game from `first` on,
+	// `chosen` selected where it is one; gives the player picked, or -1.
+	constexpr uint32_t depth = 0x26d0, popup_at = 0x26c0;
+	const uint32_t popup = c.esp - popup_at;
+	construct_game_popup(c, depth, GamePopup(c, popup));
+	rc::wr32(c.mem, globals::popup_player_list, 6);
+	c.ecx = popup;
+	call_indirect_at(c, depth, rc::rd32(c.mem, globals::popup_vtable + Popup::text_slot),
+	                 {globals::script_path, globals::str_editor_who, 0xffffffff, 0, 0x40, 0});
+	const Game game = the_game(c);
+	for (int32_t p = first; p < static_cast<int32_t>(Player::count); ++p) {
+		const Player who = player(c, u32(p));
+		if (!(game.player_bits() & (1u << (who.id() & 0x1f)))) continue;
+		const uint32_t noun = method_at(c, depth, civ3_player_civ_noun, who.addr);
+		method_at(c, depth, civ3_popup_add_choice, popup + Popup::choices_at, {noun, u32(p)});
+	}
+	if (chosen >= 0) Popup(c, popup).preset() = chosen;
+	const int32_t picked = static_cast<int32_t>(method_at(c, depth, civ3_popup_show, popup, {0, 0}));
+	rc::wr32(c.mem, globals::popup_player_list, 0);
+	destruct_game_popup<player_inlines>(c, depth, GamePopup(c, popup));
+	return picked;
+}
+
 } // namespace civ3::ui
 
 CIV3_ADAPTER(main_screen_map_message, civ3::ui::main_screen_map_message);
+CIV3_ADAPTER(main_screen_choose_player, civ3::ui::main_screen_choose_player);
 CIV3_ADAPTER(main_screen_right_click_tile, civ3::ui::main_screen_right_click_tile);
 CIV3_ADAPTER(main_screen_next_unit, civ3::ui::main_screen_next_unit);
 CIV3_ADAPTER(main_screen_assemble_units, civ3::ui::main_screen_assemble_units);

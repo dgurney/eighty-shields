@@ -255,7 +255,7 @@ Popup popup_construct(rc::Cpu& c, Popup self) {
 	self.result() = 0;
 	self.flags() = 0;
 	self.unknown_1f84() = 0;
-	self.unknown_5c4() = -1;
+	self.preset() = -1;
 	for (uint32_t k = 0; k < 8; ++k) self.choice_buttons()[k] = nullptr;
 	self.parent() = 0;
 	// The last two the other way round.

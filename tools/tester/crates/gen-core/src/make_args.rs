@@ -148,6 +148,7 @@ pub const COMMAND_WORLDS: &[&str] = &[
     "main_screen_fortify_all",
     "main_screen_abandon_city",
     "main_screen_goto_path",
+    "main_screen_choose_player",
     "main_screen_draw_goto_path",
     "main_screen_draw_goto_marker",
 ];

@@ -1865,6 +1865,7 @@ main_screen_build_radar_tower = { frame = [], registers = [] }
 main_screen_cancel = { frame = [], registers = [] }
 main_screen_center_on = { frame = [], registers = [] }
 main_screen_center_on_tile = { frame = [], registers = [] }
+main_screen_choose_player = { frame = [], registers = [] }
 main_screen_civ_destroyed = { frame = [], registers = [] }
 main_screen_click_timer = { frame = [], registers = [] }
 main_screen_confirm_disband = { frame = [], registers = [] }

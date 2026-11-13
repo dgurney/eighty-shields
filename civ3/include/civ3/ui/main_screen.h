@@ -510,6 +510,10 @@ int32_t main_screen_confirm_population_unit(rc::Cpu& c, MainScreen self, int32_t
 // create-unit mode (12) at the tile under the mouse. On the stack, with its
 // inline destructor, or its called one where it was cancelled.
 void main_screen_debug_key(rc::Cpu& c, MainScreen self);
+// Its Player button's popup (0x004e3370): the nouns of the players in the
+// game from `first` on, `chosen` the default where it is one; the player
+// picked, or -1.
+int32_t main_screen_choose_player(rc::Cpu& c, MainScreen self, int32_t chosen, int32_t first);
 
 // A key the main screen takes (0x004e05f0, C3X's
 // Main_Screen_Form_handle_key_down): `ch` its character, `key` its virtual
@@ -931,6 +935,7 @@ void menu_unit_item_write_text(rc::Cpu& c, MenuUnitItem self);
 } // namespace ui
 } // namespace civ3
 
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_choose_player, main_screen_choose_player);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_map_message, main_screen_map_message);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_wonder_started, main_screen_wonder_started);
 CIV3_NATIVE(cdecl, civ3::ui::main_screen_hut_message, main_screen_hut_message);

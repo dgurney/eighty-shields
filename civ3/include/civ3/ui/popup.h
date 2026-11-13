@@ -39,7 +39,7 @@ struct PopupLayout {
 	// constructor sets it.
 	uint32_t frame;                      // 0x05bc
 	int32_t result;                    // 0x05c0, what popup_show returns unless cancelled
-	int32_t unknown_5c4;               // 0x05c4, -1 from the constructor
+	int32_t preset;                    // 0x05c4, the choices' default, -1 (none) from the constructor
 	uint32_t parent;                     // 0x05c8, which its window is made in, or null
 	uint8_t pad1[0x5dc - 0x5cc];
 	embed<Button> ok_button;           // 0x05dc
@@ -175,7 +175,7 @@ static_assert(sizeof(PopupLayout) == 0x2134);
 
 struct Popup : View<Popup, PopupLayout> {
 	using View::View;
-	CIV3_FIELDS(form, unknown_574, script_text, script_path, script_key, script_choice, script_flags, script_frame, owner, owner_x, owner_y, owner_width, owner_height, frame, result, unknown_5c4,
+	CIV3_FIELDS(form, unknown_574, script_text, script_path, script_key, script_choice, script_flags, script_frame, owner, owner_x, owner_y, owner_width, owner_height, frame, result, preset,
 	            parent, ok_button, cancel_button, unknown_1384, choice_buttons, picture, unknown_13d8, unknown_13dc,
 	            text_margins, text_flags, unknown_1460, text_style, choices_hook, style, flags, unknown_1f84,
 	            unknown_1f88, x, y, width, height, unknown_1f9c, button_width, button_height, unknown_1fac,

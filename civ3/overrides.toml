@@ -1326,6 +1326,8 @@ map_range_y = { address = 0x009c7878 }
 # thirteenth on) and their first's hot spot (cursor_hot_x's and
 # cursor_hot_y's thirteenth).
 str_debug_unit = { address = 0x00729528, size = 11 }
+# The debug key's popup of the players ("EDITORWHO").
+str_editor_who = { address = 0x0072951c, size = 10 }
 # "+", after a dragged go-to's turns for the like units' go-to.
 str_plus = { address = 0x00729534, size = 2 }
 # The tile a dragged go-to last had the map drawn anew at, -1 at the start.
@@ -6516,7 +6518,9 @@ recompiled = true
 
 [main_screen_choose_player]
 address = 0x004e3370
-recompiled = true
+args = ["ecx=main-screen-keys", "one-of:0xffffffff,0,1,7,31", "only-of:0"]
+globals = { map = "map-world", "game+0x68" = "int32", "popup_vtable+0x170" = "callback:thiscall6" }
+level = "native"
 
 [window_set_cursor_image]
 address = 0x00604460

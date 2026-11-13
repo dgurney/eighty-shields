@@ -237,7 +237,7 @@ uint32_t popup_prepare(rc::Cpu& c, Popup self) {
 
 	// The choices' default and the notice of a choice, by their kind.
 	const uint32_t choices = self.addr + Popup::choices_at;
-	const int32_t preset = self.unknown_5c4();
+	const int32_t preset = self.preset();
 	switch (rdi(c, self.addr + choices_kind_at)) {
 	case Kind::none:
 		break;

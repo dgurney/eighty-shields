@@ -105,7 +105,7 @@ uint32_t popup_read_script(rc::Cpu& c, Popup self, uint32_t path, uint32_t key, 
 		method(civ3_window_shown, frame);
 		self.frame().set(frame);
 	}
-	self.unknown_5c4() = choice;
+	self.preset() = choice;
 	if (!key) return 3;
 	if (text) method(civ3_text_field_group_set_label, self.addr + text_field_at, {text, 0});
 	if (call_c(civ3_text_open, {path ? path : globals::script_path, key})) return 1;
@@ -194,7 +194,7 @@ uint32_t popup_read_script(rc::Cpu& c, Popup self, uint32_t path, uint32_t key, 
 			rc::wr32(c.mem, self.addr + choices_kind_at, 4);
 			break;
 		case Word::active:
-			self.unknown_5c4() = number(s);
+			self.preset() = number(s);
 			break;
 		case Word::text:
 			in_text = true;

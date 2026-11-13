@@ -164,7 +164,7 @@ void popup_reset(rc::Cpu& c, Popup self) {
 		self.unknown_13d8() = 0;
 	}
 	self.result() = 0;
-	self.unknown_5c4() = -1;
+	self.preset() = -1;
 	if (self.parent()) {
 		direct<crt::free>(c, gaddr<void>(self.parent()));
 		self.parent() = 0;
