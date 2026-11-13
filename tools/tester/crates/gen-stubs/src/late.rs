@@ -176,7 +176,7 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x004fc7c0, "culture_advisor_destruct", 0, true),
     (0x00522b50, "domestic_advisor_destruct", 0, true),
     (0x0051f280, "domestic_advisor_list_cities", 0, true),
-    (0x00520c60, "domestic_advisor_update_scroll", 0, true),
+    (0x00520c60, "domestic_advisor_draw_government", 0, true),
     (0x00522080, "domestic_advisor_set_science", 1, true),
     (0x00522260, "domestic_advisor_set_luxury", 1, true),
     (0x00561350, "player_research_name", 1, true),

@@ -30,6 +30,21 @@ void domestic_advisor_init(rc::Cpu& c, Form self);
 // A key (slot 0x8c): up and down scroll a row. Whether it was one of those.
 int32_t domestic_advisor_key(rc::Cpu& c, Form self, uint32_t character, int32_t key);
 void domestic_advisor_paint(rc::Cpu& c, Form self);
+// The screen's player's cities listed (0x0051f280): their ids, and the top
+// kept within them (below 0 with fewer than the rows, as the original has it).
+void domestic_advisor_list_cities(rc::Cpu& c, Form self);
+// The science (0x00522080) or luxury (0x00522260) rate moved by `delta`
+// tenths, within the government's cap and the ten; in a network game the
+// change is sent instead.
+void domestic_advisor_set_science(rc::Cpu& c, Form self, int32_t delta);
+void domestic_advisor_set_luxury(rc::Cpu& c, Form self, int32_t delta);
+// The sliders' four arrows and the close button made at their boxes, all
+// hidden (0x00522890).
+void domestic_advisor_arrange(rc::Cpu& c, Form self);
+// The government's panel (0x00520c60): its label, button and name, the
+// mobilization's where the player knows a tech of its flag, and the
+// cities' scroll bar, shown where they do not fit.
+void domestic_advisor_draw_government(rc::Cpu& c, Form self);
 // The list's headers and its rows: each city's name, its yields, upkeep and citizens, what it builds.
 void domestic_advisor_draw_cities(rc::Cpu& c, Form self);
 // The income panel: what comes in and goes out, the balance and the research.
@@ -99,3 +114,8 @@ CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_destruct, domestic_advisor_dest
 CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_delete, domestic_advisor_delete);
 CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_delete_from_surface, domestic_advisor_delete_from_surface);
 CIV3_NATIVE(thiscall, civ3::ui::city_draw_order_icon, city_draw_order_icon);
+CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_list_cities, domestic_advisor_list_cities);
+CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_set_science, domestic_advisor_set_science);
+CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_set_luxury, domestic_advisor_set_luxury);
+CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_arrange, domestic_advisor_arrange);
+CIV3_NATIVE(thiscall, civ3::ui::domestic_advisor_draw_government, domestic_advisor_draw_government);

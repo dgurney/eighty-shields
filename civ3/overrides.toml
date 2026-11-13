@@ -23783,6 +23783,11 @@ level = "native"
 address = 0x00419160
 recompiled = true
 
+# A network game's message of a change of the science (1) or luxury (0) rate.
+[mp_send_rate_change]
+address = 0x00471de0
+recompiled = true
+
 [tech_tree_paint]
 address = 0x005a79b0
 args = ["ecx=tree-form"]
@@ -24095,19 +24100,33 @@ level = "native"
 
 [domestic_advisor_list_cities]
 address = 0x0051f280
-recompiled = true
+args = ["ecx=domestic-form"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
-[domestic_advisor_update_scroll]
+[domestic_advisor_draw_government]
 address = 0x00520c60
-recompiled = true
+args = ["ecx=domestic-form"]
+globals = { map = "map-world", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
 
+# The change the sliders' drags (the rate to the place less the rate) and
+# arrows (1 or -1) give, of the ten tenths.
 [domestic_advisor_set_science]
 address = 0x00522080
-recompiled = true
+args = ["ecx=domestic-form", "span:-10,10"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "mp_object+0x2060" = "one-of:0,3" }
+returns = "none"
+level = "native"
 
 [domestic_advisor_set_luxury]
 address = 0x00522260
-recompiled = true
+args = ["ecx=domestic-form", "span:-10,10"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "mp_object+0x2060" = "one-of:0,3" }
+returns = "none"
+level = "native"
 
 [domestic_advisor_draw_cities]
 address = 0x0051cc50
@@ -24346,7 +24365,10 @@ level = "native"
 
 [domestic_advisor_arrange]
 address = 0x00522890
-recompiled = true
+args = ["ecx=domestic-form"]
+globals = { map = "map-world", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
 
 [domestic_advisor_show]
 address = 0x00522440

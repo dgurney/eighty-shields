@@ -30,8 +30,14 @@ CIV3_HAND_WRITTEN(citizen_set_tip);
 CIV3_HAND_WRITTEN(city_cycle_specialist_type);
 CIV3_HAND_WRITTEN(city_zoom_to);
 CIV3_RECOMPILED(civilopedia_open);
-CIV3_RECOMPILED(domestic_advisor_arrange);
 CIV3_HAND_WRITTEN(date_before);
+CIV3_HAND_WRITTEN(text_buffer_check_ptr);
+CIV3_HAND_WRITTEN(button_create);
+CIV3_HAND_WRITTEN(is_multiplayer);
+CIV3_HAND_WRITTEN(scroll_bar_set_position);
+CIV3_HAND_WRITTEN(scroll_bar_set_range);
+CIV3_HAND_WRITTEN(button_set_tooltip);
+CIV3_RECOMPILED(mp_send_rate_change);
 CIV3_HAND_WRITTEN(player_gnp);
 CIV3_HAND_WRITTEN(player_total_income);
 CIV3_HAND_WRITTEN(player_research_name);
@@ -48,10 +54,6 @@ CIV3_RECOMPILED(government_unit_support);
 CIV3_RECOMPILED(player_maintenance_free_units);
 CIV3_RECOMPILED(player_free_unit_count);
 CIV3_RECOMPILED(player_improvements_maintenance);
-CIV3_RECOMPILED(domestic_advisor_list_cities);
-CIV3_RECOMPILED(domestic_advisor_set_luxury);
-CIV3_RECOMPILED(domestic_advisor_set_science);
-CIV3_RECOMPILED(domestic_advisor_update_scroll);
 CIV3_RECOMPILED(main_screen_production_menu);
 CIV3_RECOMPILED(main_screen_confirm_revolution);
 CIV3_RECOMPILED(main_screen_m_key);
@@ -300,7 +302,7 @@ int32_t domestic_advisor_key(rc::Cpu& c, Form self, uint32_t, int32_t key) {
 	if (key == 0x26 || key == 0x68) {
 		if (top > 0) {
 			rc::wr16(c.mem, self.addr + top_at, static_cast<uint16_t>(top - 1));
-			call_method(c, civ3_domestic_advisor_update_scroll, self.addr);
+			call_method(c, civ3_domestic_advisor_draw_government, self.addr);
 			refresh(c, self);
 		}
 		return 1;
@@ -308,7 +310,7 @@ int32_t domestic_advisor_key(rc::Cpu& c, Form self, uint32_t, int32_t key) {
 	if (key == 0x28 || key == 0x62) {
 		if (top + s32(rows) < field16(c, self, count_at)) {
 			rc::wr16(c.mem, self.addr + top_at, static_cast<uint16_t>(top + 1));
-			call_method(c, civ3_domestic_advisor_update_scroll, self.addr);
+			call_method(c, civ3_domestic_advisor_draw_government, self.addr);
 			refresh(c, self);
 		}
 		return 1;
@@ -329,7 +331,7 @@ void domestic_advisor_paint(rc::Cpu& c, Form self) {
 		direct<domestic_advisor_draw_income>(c, self);
 	}
 	call_method(c, civ3_advisor_draw, self.addr);
-	call_method(c, civ3_domestic_advisor_update_scroll, self.addr);
+	call_method(c, civ3_domestic_advisor_draw_government, self.addr);
 }
 
 void domestic_advisor_left_down(rc::Cpu& c, Form self, int32_t x, int32_t y) {
@@ -1258,6 +1260,149 @@ void city_draw_order_icon(rc::Cpu& c, uint32_t city, uint32_t surface, int32_t x
 	call_method(c, civ3_sprite_draw, sprite, {surface, u32(x), u32(y), 0});
 }
 
+void domestic_advisor_list_cities(rc::Cpu& c, Form self) {
+	rc::wr16(c.mem, self.addr + count_at, 0);
+	for (uint32_t k = 0; k < 0x100; ++k) rc::wr32(c.mem, self.addr + ids_at + 4 * k, ~0u);
+	for (int32_t k = 0; k <= the_city_list(c).last(); ++k) {
+		const uint32_t city = the_city_list(c).object(k);
+		if (!city || City(c, city).owner() != rd(c, globals::screen_player)) continue;
+		const int32_t n = field16(c, self, count_at);
+		rc::wr16(c.mem, self.addr + ids_at + 2 * u32(n), static_cast<uint16_t>(k));
+		rc::wr16(c.mem, self.addr + count_at, static_cast<uint16_t>(n + 1));
+	}
+	// The list's top kept within it; with fewer than its rows' cities the
+	// top goes below 0, as the original has it.
+	if (!field16(c, self, top_at)) return;
+	const int32_t n = field16(c, self, count_at);
+	if (n < s32(rows)) rc::wr16(c.mem, self.addr + top_at, 0);
+	if (n < field16(c, self, top_at) + s32(rows)) rc::wr16(c.mem, self.addr + top_at, static_cast<uint16_t>(n - s32(rows)));
+}
+
+namespace {
+
+// The player's science or luxury rate moved by `delta` tenths, within its
+// government's cap and the ten: down, into the taxes; up, the other two
+// lowered to fit. In a network game the change is sent instead. The
+// sound of the change, and the screen refreshed outside a network game.
+void set_rate(rc::Cpu& c, Form self, int32_t delta, bool science) {
+	// Its two registers saved; the calls go below them.
+	constexpr uint32_t depth = 8;
+	const auto me = [&] { return player(c, rd(c, globals::screen_player)); };
+	const auto rate = [&] { return science ? me().science_rate() : me().luxury_rate(); };
+	const auto other = [&] { return science ? me().luxury_rate() : me().science_rate(); };
+	const auto economy = [&] { direct<players::recompute_economy>(c, me()); };
+	const int32_t now = rate();
+	const int32_t cap = Ptr<biq::Government>(c.mem, globals::scenario_governments)[u32(me().government())].rate_cap();
+	const bool network = static_cast<uint8_t>(call(c, civ3_is_multiplayer)) != 0;
+	uint32_t sound;
+	if (delta < 1) {
+		const int32_t down = -delta != now && now <= -delta ? now : -delta;
+		if (network) {
+			method_at(c, depth, civ3_mp_send_rate_change, globals::mp_object, {u32(-down), science});
+		} else {
+			rate() = rate() - down;
+			economy();
+			me().tax_rate() = me().tax_rate() + down;
+			economy();
+		}
+		sound = 0x1f;
+	} else {
+		if (cap < now + delta) delta = cap - now;
+		if (network) {
+			method_at(c, depth, civ3_mp_send_rate_change, globals::mp_object, {u32(delta), science});
+		} else {
+			rate() = rate() + delta;
+			economy();
+			if (other() + rate() > 10) {
+				other() = 10 - rate();
+				economy();
+			}
+			if (me().tax_rate() + other() + rate() > 10) {
+				me().tax_rate() = 10 - other() - rate();
+				economy();
+			}
+		}
+		sound = 0x20;
+	}
+	call_at(c, depth, civ3_play_sound_effect, {sound});
+	if (!static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer))) virtual_at(c, depth, self.addr, slot_refresh);
+}
+
+} // namespace
+
+void domestic_advisor_set_science(rc::Cpu& c, Form self, int32_t delta) { set_rate(c, self, delta, true); }
+void domestic_advisor_set_luxury(rc::Cpu& c, Form self, int32_t delta) { set_rate(c, self, delta, false); }
+
+void domestic_advisor_arrange(rc::Cpu& c, Form self) {
+	// The sliders' four arrows (minus and plus of each), at their boxes.
+	static constexpr struct { uint32_t button, box, art; } arrows[4] = {
+	    {0x59d0, 0x5968, minus_art_at}, {0x6778, 0x5978, plus_art_at}, {0x60a4, 0x5988, minus_art_at}, {0x6e4c, 0x5998, plus_art_at}};
+	const auto art = [&](uint32_t button, uint32_t sprites) {
+		rc::wr32(c.mem, button + 0x654, sprites);
+		rc::wr32(c.mem, button + 0x658, sprites + 0x2c);
+		rc::wr32(c.mem, button + 0x65c, sprites + 0x58);
+	};
+	for (uint32_t k = 0; k < 4; ++k) {
+		const uint32_t box = self.addr + arrows[k].box, button = self.addr + arrows[k].button;
+		const int32_t left = rds(c, box), top = rds(c, box + 4);
+		call_method(c, civ3_button_create, button,
+		            {0, k, u32(left), u32(top), u32(rds(c, box + 8) - left), u32(rds(c, box + 12) - top), self.addr, 0});
+		art(button, rd(c, self.addr + arrows[k].art));
+		call_virtual(c, button, slot_hide);
+	}
+	const uint32_t close = self.addr + 0x7520;
+	call_method(c, civ3_button_create, close, {0, 4, 0x3b8, 0x2ce, 0x48, 0x30, self.addr, 0});
+	art(close, globals::advisor_close_sprites);
+	temp_clear(c);
+	const uint32_t labels = rd(c, globals::text_labels);
+	temp_append_at(c, call_method(c, civ3_text_buffer_check_ptr, globals::text_buffer, {rd(c, labels + 0x6f0)}));
+	call_method(c, civ3_button_set_tooltip, close, {temp});
+	call_virtual(c, close, slot_hide);
+}
+
+void domestic_advisor_draw_government(rc::Cpu& c, Form self) {
+	const uint32_t surface = surface_of(self);
+	call_virtual(c, rd(c, globals::jgl), 0xb4);
+	call_method(c, civ3_surface_set_style0, surface, {0x80000000u, ~0u, 2, 2});
+	const auto label = [&](uint32_t text, uint32_t box) {
+		temp_clear(c);
+		temp_append_at(c, text);
+		draw_temp_at(c, surface, font(c, 0xc), field(c, self, box) - 0x5a, field(c, self, box + 4) + 0xb);
+		temp_clear(c);
+	};
+	const auto button = [&](uint32_t box, uint32_t pressed_at) {
+		const uint32_t art = rc::rd8(c.mem, self.addr + pressed_at) ? self.addr + 0x45a0 : self.addr + button_art_at;
+		call_method(c, civ3_sprite_draw, rd(c, art), {surface, u32(field(c, self, box)), u32(field(c, self, box + 4)), 0});
+	};
+	const auto text = [&](uint32_t box) { draw_temp_at(c, surface, font(c, 0xc), field(c, self, box) + 7, field(c, self, box + 4) + 8); };
+	// The government: its label, its button and its name.
+	label(self.addr + 0x377c, government_box_at);
+	button(government_box_at, panel_shown_at);
+	const Player me = player(c, rd(c, globals::screen_player));
+	temp_append_at(c, rd(c, globals::scenario_governments) + u32(me.government()) * 0x1e8 + 0x2c);
+	text(government_box_at);
+	temp_clear(c);
+	// The mobilization, with a tech of its flag 0x20: its label, its button
+	// and its state, of the two.
+	if (direct<players::knows_tech_with_flags>(c, me, 0x20)) {
+		label(self.addr + 0x3880, mobilize_box_at);
+		button(mobilize_box_at, panel_shown_at + 1);
+		const int32_t mobilized = player(c, rd(c, globals::screen_player)).mobilized();
+		if (mobilized == 0) temp_append_at(c, self.addr + 0x3984);
+		else if (mobilized == 1) temp_append_at(c, self.addr + 0x3a88);
+		text(mobilize_box_at);
+	}
+	// The cities' scroll bar, shown where they do not fit.
+	const uint32_t bar = self.addr + bar_at;
+	if (field16(c, self, top_at) < 1 && field16(c, self, count_at) <= field16(c, self, top_at) + s32(rows)) {
+		call_virtual(c, bar, slot_hide);
+		return;
+	}
+	call_method(c, civ3_scroll_bar_set_range, bar, {0, u32(field16(c, self, count_at) - s32(rows))});
+	call_method(c, civ3_scroll_bar_set_position, bar, {u32(field16(c, self, top_at))});
+	call_virtual(c, bar, 4, {0});
+}
+
 } // namespace civ3::ui
 
 namespace civ3::game {
@@ -1363,3 +1508,8 @@ CIV3_ADAPTER(player_small_wonder_income, civ3::game::player_small_wonder_income)
 CIV3_ADAPTER(player_tribute_income, civ3::game::player_tribute_income);
 CIV3_ADAPTER(player_cities_luxury_upkeep, civ3::game::player_cities_luxury_upkeep);
 CIV3_ADAPTER(player_total_costs, civ3::game::player_total_costs);
+CIV3_ADAPTER(domestic_advisor_list_cities, civ3::ui::domestic_advisor_list_cities);
+CIV3_ADAPTER(domestic_advisor_set_science, civ3::ui::domestic_advisor_set_science);
+CIV3_ADAPTER(domestic_advisor_set_luxury, civ3::ui::domestic_advisor_set_luxury);
+CIV3_ADAPTER(domestic_advisor_arrange, civ3::ui::domestic_advisor_arrange);
+CIV3_ADAPTER(domestic_advisor_draw_government, civ3::ui::domestic_advisor_draw_government);

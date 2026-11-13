@@ -49,7 +49,7 @@ const ART: [usize; 2] = [0x59C8, 0x59CC];
 const PANEL_SHOWN: usize = 0x7BF4;
 const PANEL: usize = 0x7BF8;
 const KEEPS_ART: usize = 0x7C04;
-const LABELS: [usize; 39] = [0x11E8, 0x10E4, 0x2C50, 0x2D54, 0x2E58, 0x6BC, 0x8C4, 0x7C0, 0x9C8, 0x1F1C, 0x2020, 0x1E18, 0x232C, 0xBD0, 0xCD4, 0xDD8, 0xEDC, 0xACC, 0x12EC, 0x2228, 0x1904, 0x1800, 0x14F4, 0x1A08, 0x1B0C, 0x1C10, 0x15F8, 0x16FC, 0x1D14, 0x2430, 0x2534, 0x2638, 0x273C, 0x2944, 0x2A48, 0x2B4C, 0x3984, 0x3A88, 0x5B8];
+const LABELS: [usize; 41] = [0x377C, 0x3880, 0x11E8, 0x10E4, 0x2C50, 0x2D54, 0x2E58, 0x6BC, 0x8C4, 0x7C0, 0x9C8, 0x1F1C, 0x2020, 0x1E18, 0x232C, 0xBD0, 0xCD4, 0xDD8, 0xEDC, 0xACC, 0x12EC, 0x2228, 0x1904, 0x1800, 0x14F4, 0x1A08, 0x1B0C, 0x1C10, 0x15F8, 0x16FC, 0x1D14, 0x2430, 0x2534, 0x2638, 0x273C, 0x2944, 0x2A48, 0x2B4C, 0x3984, 0x3A88, 0x5B8];
 const PLAYER_SIZE: i64 = 0x20E4;
 const CITY_TOP: i64 = 0x131;
 
@@ -64,6 +64,8 @@ fn player_world(cx: &mut Cx, player: i64) -> R<()> {
         records.put(0x1E8 * k + 0x1D0, &words(&[cx.rng.choice(&[-1, 0]), 0, 0, 1, 2]));
         records.put(0x1E8 * k + 0x14, &d(cx.rng.randrange_to(2)));
         records.put(0x1E8 * k + 0x2C, b"Monarchy\0");
+        // Its rates' cap, as the install's GOVT records have it, which the sliders keep within.
+        records.put(0x1E8 * k + 0x1BC, &d(civ3_gen_checks::real_biq::field_value(cx.rng, "GOVT", 0x1BC, 4, true, None)?));
     }
     let at = place_sparse(cx, &records)?;
     cx.st.write(cx.places["scenario_governments"], &d(at));
@@ -101,6 +103,8 @@ fn player_world(cx: &mut Cx, player: i64) -> R<()> {
     let luxury = cx.rng.randrange_to(11 - science);
     cx.st.write(cx.places["players_science_rate"] + PLAYER_SIZE * player, &d(science));
     cx.st.write(cx.places["players_luxury_rate"] + PLAYER_SIZE * player, &d(luxury));
+    // And the taxes, the rest of the ten (player_limit_rates keeps the three at ten).
+    cx.st.write(cx.places["players"] + PLAYER_SIZE * player + 0x1AC, &d(10 - science - luxury));
     // Its gold, and what it researches, a tech or none.
     let gold = cx.rng.choice(&[0, 40, 900, 30000]);
     cx.st.write(cx.places["players"] + PLAYER_SIZE * player + 0x44, &words(&[gold, 0]));
@@ -248,6 +252,15 @@ fn form_at(cx: &mut Cx, edge: Option<usize>, fixed: Option<i64>) -> R<i64> {
     data.put(SCIENCE_BOX + 48, &words(&[0x28A, 0xD1, 0x352, 0xE7]));
     data.put(TRACKS, &words(&[0x23B, 0x57, 0x2E9, 0x6E, 0x23B, 0x86, 0x2E9, 0x9D]));
     data.put(PANEL_SHOWN, &[0, 0]);
+    if cx.ctx.function == "domestic_advisor_arrange" {
+        // The sliders' four arrows and the close button, which the arrangement makes and hides (slot 8).
+        let button = table(cx, &[(0x8, "thiscall0")])?;
+        for at in [0x59D0usize, 0x6778, 0x60A4, 0x6E4C, 0x7520] {
+            data.put(at, &d(button));
+        }
+        // Their boxes, as the screen's set-up gives them (domestic_advisor_init).
+        data.put(0x5968, &words(&[0x2DF, 0x6F, 0x2EB, 0x7B, 0x233, 0x72, 0x23F, 0x78, 0x2DF, 0x7E, 0x2EB, 0x8A, 0x233, 0x81, 0x23F, 0x87]));
+    }
     // The panel shown, then the row under the mouse and the row the advisor last spoke for: none, or a
     // row of the list (domestic_advisor_mouse_move sets the first below the count or -1, and the second
     // from it).
