@@ -22,7 +22,7 @@ CIV3_RECOMPILED(form_reset);
 CIV3_RECOMPILED(font_get);
 CIV3_RECOMPILED(form_clear);
 CIV3_RECOMPILED(form_fill_area);
-CIV3_RECOMPILED(improvement_art_path);
+CIV3_HAND_WRITTEN(improvement_art_path);
 CIV3_RECOMPILED(opengl_draw_line);
 CIV3_RECOMPILED(opengl_init);
 CIV3_RECOMPILED(opengl_set_color);

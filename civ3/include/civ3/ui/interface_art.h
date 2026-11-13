@@ -107,6 +107,9 @@ void improvement_art_destruct(rc::Cpu& c, ImprovementArt self);
 // which it returns. The surface it is read into is at its place in the
 // original's frame.
 Sprite improvement_art_load_icon(rc::Cpu& c, ImprovementArt self, int32_t player, bool large);
+// The path of an improvement's picture for a player (0x0054bcc0), its large
+// one with `large`: the empty text where it has none.
+uint32_t improvement_art_path(rc::Cpu& c, ImprovementArt self, int32_t player, bool large);
 
 // The main screen's interface's art (0x00556670): Text\labels.txt's
 // #INTERFACE_LABELS and #UNIT_ACTIONS, and the pictures of
@@ -133,5 +136,6 @@ CIV3_NATIVE(cdecl, civ3::ui::improvement_art_load, improvement_art_load);
 CIV3_NATIVE(thiscall, civ3::ui::improvement_art_init, improvement_art_init);
 CIV3_NATIVE(thiscall, civ3::ui::improvement_art_destruct, improvement_art_destruct);
 CIV3_NATIVE(thiscall, civ3::ui::improvement_art_load_icon, improvement_art_load_icon);
+CIV3_NATIVE(thiscall, civ3::ui::improvement_art_path, improvement_art_path);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_load_art, main_gui_load_art);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_job_icon, main_gui_job_icon);

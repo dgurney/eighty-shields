@@ -11371,9 +11371,15 @@ address = 0x0055a3a0
 args = ["ecx=diplomacy-colours"]
 level = "native"
 
+# Its callers' players are a city's owner (the city screen's improvements,
+# 0x004d1278, 0x004d147a), the icon's (0x0054be29, 0x0054be73) and the
+# wonder's builder (0x005d0e3f).
 [improvement_art_path]
 address = 0x0054bcc0
-recompiled = true
+args = ["ecx=art-improvement-icon", "span:0,31", "bool"]
+globals = { str_none = "image" }
+returns = "eax"
+level = "native"
 
 # Its callers pass the city's owner (0x004b897d) and the Science
 # Advisor's tech tree's player (tech_tree_paint, 0x005a81e9, 0x005a82eb).

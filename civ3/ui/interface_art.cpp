@@ -13,6 +13,7 @@
 #include "civ3/crt/strings.h"
 #include "civ3/engine/pcx.h"
 #include "civ3/game/biq/building.h"
+#include "civ3/game/biq/civilization.h"
 #include "civ3/game/paths.h"
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
@@ -37,7 +38,7 @@ CIV3_HAND_WRITTEN(text_reader_close);
 CIV3_HAND_WRITTEN(text_reader_base_destruct);
 CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(error_message);
-CIV3_RECOMPILED(improvement_art_path);
+CIV3_HAND_WRITTEN(improvement_art_path);
 CIV3_HAND_WRITTEN(sprite_copy_surface);
 CIV3_RECOMPILED(crt_isdigit);
 
@@ -542,6 +543,33 @@ void main_gui_load_art(rc::Cpu& c, MainGui self) {
 	method_at(c, depth, civ3_text_reader_base_destruct, reader);
 }
 
+// The path of an improvement's picture for `player`, its large one with
+// `large`: a single record's one, a by_era record's of the player's era, a
+// by_culture record's of its civilization's culture group (each 0 where it
+// is not positive); the empty text for none, or for a record of no kind.
+uint32_t improvement_art_path(rc::Cpu& c, ImprovementArt self, int32_t player, bool large) {
+	constexpr uint32_t player_size = 0x20e4;
+	const uint32_t table = rc::rd32(c.mem, self.addr + (large ? offsetof(ImprovementArtLayout, large) : offsetof(ImprovementArtLayout, small)));
+	const auto at_least_0 = [](int32_t v) { return v < 1 ? 0u : static_cast<uint32_t>(v); };
+	uint32_t index = 0;
+	switch (self.kind()) {
+	case ImprovementArt::single: break;
+	case ImprovementArt::by_era:
+		index = at_least_0(static_cast<int32_t>(rc::rd32(c.mem, globals::players_era + player_size * static_cast<uint32_t>(player))));
+		break;
+	case ImprovementArt::by_culture: {
+		const uint32_t race = rc::rd32(c.mem, globals::players_race + player_size * static_cast<uint32_t>(player));
+		index = at_least_0(static_cast<int32_t>(
+			rc::rd32(c.mem, rc::rd32(c.mem, globals::scenario_civilizations) + offsetof(biq::CivilizationLayout, culture_group) +
+			                    static_cast<uint32_t>(sizeof(biq::CivilizationLayout)) * race)));
+		break;
+	}
+	default: return globals::str_none;
+	}
+	const uint32_t path = rc::rd32(c.mem, table + 4 * index);
+	return path ? path : globals::str_none;
+}
+
 } // namespace civ3::ui
 
 CIV3_ADAPTER(startup_load_art, civ3::ui::startup_load_art);
@@ -557,6 +585,7 @@ CIV3_ADAPTER(main_gui_load_art, civ3::ui::main_gui_load_art);
 CIV3_ADAPTER(improvement_art_init, civ3::ui::improvement_art_init);
 CIV3_ADAPTER(improvement_art_destruct, civ3::ui::improvement_art_destruct);
 CIV3_ADAPTER(improvement_art_load_icon, civ3::ui::improvement_art_load_icon);
+CIV3_ADAPTER(improvement_art_path, civ3::ui::improvement_art_path);
 
 // A building's art record as the vector constructor makes each (0x0054c820):
 // its sprite constructed, no kind, number or names.

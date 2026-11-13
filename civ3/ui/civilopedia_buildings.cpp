@@ -7,7 +7,7 @@
 #include "civ3/game/labels.h"
 #include "civ3/ui/civilopedia_page.h"
 
-CIV3_RECOMPILED(improvement_art_path);
+CIV3_HAND_WRITTEN(improvement_art_path);
 
 namespace civ3::ui {
 

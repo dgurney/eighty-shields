@@ -1800,6 +1800,7 @@ improvement_art_free = { frame = [], registers = [] }
 improvement_art_init = { frame = [], registers = [] }
 improvement_art_load = { frame = [], registers = [] }
 improvement_art_load_icon = { frame = [], registers = [] }
+improvement_art_path = { frame = [], registers = [] }
 improvements_list_click = { frame = [], registers = [] }
 improvements_list_slot_74 = { frame = [], registers = [] }
 improvements_list_slot_80 = { frame = [], registers = [] }
