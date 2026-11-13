@@ -61,7 +61,7 @@ CIV3_HAND_WRITTEN(espionage_screen_open);
 CIV3_HAND_WRITTEN(city_upgrade_type);
 CIV3_RECOMPILED(city_set_production);
 CIV3_HAND_WRITTEN(player_tech_reachable);
-CIV3_RECOMPILED(palace_earn_upgrade);
+CIV3_HAND_WRITTEN(palace_earn_upgrade);
 CIV3_RECOMPILED(initialize_map_music);
 CIV3_RECOMPILED(advisor_close);
 CIV3_RECOMPILED(play_sound_effect);

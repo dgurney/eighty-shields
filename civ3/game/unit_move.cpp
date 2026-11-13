@@ -68,7 +68,7 @@ CIV3_RECOMPILED(player_take_goody_hut);
 CIV3_RECOMPILED(player_spawn_at_capital);
 CIV3_HAND_WRITTEN(government_leader_title);
 CIV3_HAND_WRITTEN(race_player);
-CIV3_RECOMPILED(palace_earn_upgrade);
+CIV3_HAND_WRITTEN(palace_earn_upgrade);
 CIV3_HAND_WRITTEN(city_stop_working_tile);
 CIV3_HAND_WRITTEN(map_neighbor_index);
 CIV3_RECOMPILED(map_remove_radar_tower);

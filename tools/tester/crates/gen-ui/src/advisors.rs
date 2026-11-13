@@ -349,6 +349,16 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             cx.st.write(at, &bytes);
             int(at)
         }
+        "case-text" => {
+            // A text whose case text_change_case changes: the pronouns its callers pass (labels.txt's "his",
+            // "her", "he" and "she"), one already raised, none, and one of a byte above 0x7f first.
+            let words: &[u8] = cx.rng.choice(&[&b"his"[..], b"her", b"he", b"she", b"His", b"", b"\xe9t\xe9"]);
+            let mut bytes = words.to_vec();
+            bytes.resize(0x20, 0);
+            let at = place(cx, 0x20)?;
+            cx.st.write(at, &bytes);
+            int(at)
+        }
         "resource-index" => {
             // GOOD records of 0x5c bytes, each its type (0x3c) one of the three.
             let n = cx.rng.randrange(1, 9);
@@ -483,6 +493,7 @@ pub fn module() -> Module {
         KindDecl::new("advisors-names", 1),
         KindDecl::new("text-room", 1),
         KindDecl::new("resource-index", 1),
+        KindDecl::new("case-text", 1),
         KindDecl::new("building-index", 1),
         KindDecl::new("foreign-leader", 1),
         KindDecl::new("advisor-line", 1),

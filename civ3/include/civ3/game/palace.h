@@ -88,6 +88,9 @@ namespace palaces {
 int32_t stage(rc::Cpu& c, Palace self);
 // The levels a player's achievements earn its palace at its turn
 // (0x0057cda0, civ3/game/palace.cpp).
+// A level earned for achievement `a` (a bit of achievements), once, up to
+// 32 levels built and to build.
+void earn_upgrade(rc::Cpu& c, Palace self, uint32_t a);
 void add_levels(rc::Cpu& c, Palace self, int32_t player);
 
 } // namespace palaces
@@ -95,4 +98,5 @@ void add_levels(rc::Cpu& c, Palace self, int32_t player);
 } // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::palaces::stage, palace_stage);
+CIV3_NATIVE(thiscall, civ3::palaces::earn_upgrade, palace_earn_upgrade);
 CIV3_NATIVE(thiscall, civ3::palaces::add_levels, palace_add_levels);

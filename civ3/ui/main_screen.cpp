@@ -25,7 +25,7 @@
 
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_RECOMPILED(message_log_add_summary);
-CIV3_RECOMPILED(palace_earn_upgrade);
+CIV3_HAND_WRITTEN(palace_earn_upgrade);
 CIV3_RECOMPILED(play_sound_effect);
 CIV3_RECOMPILED(map_message_show);
 CIV3_RECOMPILED(main_screen_production_menu);

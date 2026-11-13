@@ -14,6 +14,7 @@ use civ3_gen_world::cx::Cx;
 
 const PALACE_SIZE: i64 = 0xB0;
 const PALACES: i64 = 32;
+const ACHIEVEMENTS: i64 = 0x1C;
 const LEVELS_BUILT: i64 = 0xA4;
 const BUILT: i64 = 0xA8;
 const LEVELS_TO_BUILD: i64 = 0xAC;
@@ -49,6 +50,12 @@ fn value(cx: &mut Cx, _k: &Kind, edge: Option<usize>) -> R<Val> {
     cx.st.write32(at + LEVELS_BUILT, levels_built);
     cx.st.write32(at + BUILT, built);
     cx.st.write32(at + LEVELS_TO_BUILD, levels_to_build);
+    if cx.ctx.function == "palace_earn_upgrade" {
+        // The achievements earned so far, a few of the 32 bits, as a game's, which the earning tests.
+        let p = cx.rng.choice(&[0.0, 0.1, 0.3]);
+        let achievements = (0..32).filter(|_| cx.rng.random() < p).fold(0, |b, k| b | 1i64 << k);
+        cx.st.write32(at + ACHIEVEMENTS, achievements);
+    }
     Ok(Val::Int(at))
 }
 

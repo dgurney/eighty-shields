@@ -19,6 +19,9 @@ inline constexpr uint32_t turn = 0x36c;             // "turn"
 inline constexpr uint32_t turns = 0x370;            // "turns"
 inline constexpr uint32_t ok = 0x374;               // "OK"
 inline constexpr uint32_t cancel = 0x378;           // "Cancel"
+// The civilizations' eight traits' names, by trait (biq::Civilization's
+// has_trait): "Militaristic" first.
+inline constexpr uint32_t traits = 0x4d4;
 inline constexpr uint32_t and_word = 0x510;         // "and"
 inline constexpr uint32_t civilopedia = 0x514;      // "Civilopedia"
 inline constexpr uint32_t at_war = 0x568;           // "at War"

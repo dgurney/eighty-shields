@@ -17,7 +17,6 @@
 #include "civ3/game/player.h"
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(palace_earn_upgrade);
 CIV3_HAND_WRITTEN(resource_is_tradable);
 CIV3_HAND_WRITTEN(resource_is_luxury);
 CIV3_HAND_WRITTEN(resource_is_strategic);
@@ -94,6 +93,15 @@ int32_t stage(rc::Cpu&, Palace self) {
 	return earned > 0 ? 1 : 0;
 }
 
+// A level earned for achievement `a` (a bit), once, and while the levels
+// built and to build are fewer than 32.
+void earn_upgrade(Cpu&, Palace self, uint32_t a) {
+	if (self.achievements() & a) return;
+	if (self.levels_built() + self.levels_to_build() >= most_levels) return;
+	self.levels_to_build() = self.levels_to_build() + 1;
+	self.achievements() = self.achievements() | a;
+}
+
 // The levels a player's achievements earn its palace at its turn, each
 // once and up to 32 levels in all, as palace_earn_upgrade earns them (the
 // original inlines it but for the last three). Its cities' are counted
@@ -105,13 +113,8 @@ void add_levels(Cpu& c, Palace self, int32_t player) {
 	constexpr uint32_t depth = 0x40;
 	Field<int32_t> slot(c.mem, c.esp + 4);
 	const Player p{c.mem, globals::players + u32(player) * player_size};
-	const auto earn = [&](uint32_t a) {
-		if (self.achievements() & a) return;
-		if (self.levels_built() + self.levels_to_build() >= most_levels) return;
-		self.levels_to_build() = self.levels_to_build() + 1;
-		self.achievements() = self.achievements() | a;
-	};
-	const auto earn_call = [&](uint32_t a) { method_at(c, depth, civ3_palace_earn_upgrade, self.addr, {a}); };
+	const auto earn = [&](uint32_t a) { earn_upgrade(c, self, a); };
+	const auto earn_call = [&](uint32_t a) { direct_at<earn_upgrade>(c, depth, self, a); };
 
 	if (direct_at<players::gnp>(c, depth, p) > 500) earn(rich);
 	const int32_t culture = of<int32_t>(c, globals::players_culture, player, 0x20);
@@ -203,4 +206,5 @@ void add_levels(Cpu& c, Palace self, int32_t player) {
 } // namespace civ3::palaces
 
 CIV3_ADAPTER(palace_stage, civ3::palaces::stage);
+CIV3_ADAPTER(palace_earn_upgrade, civ3::palaces::earn_upgrade);
 CIV3_ADAPTER(palace_add_levels, civ3::palaces::add_levels);

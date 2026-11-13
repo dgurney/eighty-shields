@@ -155,10 +155,11 @@ namespace civilization {
 // write(file): the record's length and fields (writer.h), as its reader
 // reads them. Returns fseek's result.
 int32_t write(rc::Cpu& c, Civilization r, gaddr<CrtFile> file);
-// A colour scheme's bright colour and text colour as pixels of the screen's
-// format, methods whose record is unread; the player that plays the
+// A colour scheme's colour, bright colour and text colour as pixels of the
+// screen's format, methods whose record is unread; the player that plays the
 // civilization, or -1; and its bit of the game's races in play, not 0 where
 // one does (civ3/game/player_names.cpp).
+uint32_t civ_color(rc::Cpu& c, Civilization unread, int32_t scheme);
 uint32_t color(rc::Cpu& c, Civilization unread, int32_t scheme);
 uint32_t text_color(rc::Cpu& c, Civilization unread, int32_t scheme);
 int32_t player(rc::Cpu& c, Civilization r);
@@ -169,6 +170,7 @@ uint32_t in_play(rc::Cpu& c, Civilization r);
 } // namespace civ3::biq
 
 CIV3_NATIVE(thiscall, civ3::biq::civilization::write, biq_civilization_write);
+CIV3_NATIVE(thiscall, civ3::biq::civilization::civ_color, civilization_civ_color);
 CIV3_NATIVE(thiscall, civ3::biq::civilization::color, civilization_color);
 CIV3_NATIVE(thiscall, civ3::biq::civilization::text_color, civilization_text_color);
 CIV3_NATIVE(thiscall, civ3::biq::civilization::player, race_player);

@@ -8106,9 +8106,13 @@ address = 0x0053aa50
 args = ["ecx=pointer", "names-government", "only-of:0,1"]
 level = "native"
 
+# Its callers' achievements are a bit each (palace.cpp, unit_move.cpp,
+# player_techs.cpp, main_screen.cpp).
 [palace_earn_upgrade]
 address = 0x0057ccd0
-recompiled = true
+args = ["ecx=palace", "one-of:1,2,4,0x80,0x8000000,0x40000000,0x80000000"]
+returns = "none"
+level = "native"
 
 
 
@@ -27291,12 +27295,16 @@ globals = { scenario_civilization_count = "setup-civ-count", map_civ_count = "se
 returns = "none"
 level = "native"
 
-# Recompiled callees of the player setup's drawing and limits: a trait's name
-# appended to temp_str (#341) and the virtual base's destructor of a popup's
-# member at 0x14c8 (#342).
+# Callees of the player setup's drawing and limits: a trait's name appended
+# to temp_str (its callers' traits are 0 to 7, has_trait's: game_start.cpp,
+# 0x005826f0) and the virtual base's destructor of a popup's member at
+# 0x14c8 (#342).
 [append_trait_name]
 address = 0x0052d820
-recompiled = true
+args = ["ecx=pointer", "span:0,7"]
+globals = { text_labels = "label-table", text_buffer = "text-buffer", temp_str = "date-temp-text" }
+returns = "none"
+level = "readable"
 
 # What the main menu calls (game_start): whether the Conquests screen's
 # choice opens (civ3/ui/front_end.cpp).
@@ -28713,7 +28721,9 @@ recompiled = true
 
 [save_version_reset]
 address = 0x00593f00
-recompiled = true
+args = []
+returns = "none"
+level = "readable"
 
 # Its callers push 0 and 1: unit_art_init_lists (civ3/game/win_main.cpp)
 # and 0x00404710 push 0 (0x00404a6d), 0x00404ab0 pushes 1 (0x00404db6).
@@ -35331,16 +35341,17 @@ returns = "eax"
 level = "readable"
 
 # A colour scheme's colours as pixels (civ3/game/player_names.cpp): the
-# civilization's, which player_civ_color calls, is #341's (0x00539da0), and
-# the case of a text, which player_leader_pronoun calls with 0 (none), too
-# (0x005cda00: 1 the first letter's, 2 all of them, in upper case).
+# civilization's, which player_civ_color calls, and the case of a text
+# (civ3/engine/text_helpers.cpp), which player_leader_pronoun calls with 0.
 [civilization_civ_color]
 address = 0x00539da0
-recompiled = true
+args = ["ecx=diplomacy-colours", "span:0,31"]
+level = "native"
 
 [text_change_case]
 address = 0x005cda00
-recompiled = true
+args = ["case-text", "only-of:0,1,2"]
+level = "readable"
 
 [civilization_color]
 address = 0x00539f00

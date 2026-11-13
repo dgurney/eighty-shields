@@ -194,6 +194,7 @@ animator_remove_animation = { frame = [], registers = [] }
 animator_reset = { frame = [], registers = [] }
 animator_update = { frame = [], registers = [] }
 append_newline = { frame = [], registers = [] }
+append_trait_name = { frame = [], registers = [] }
 arena_alloc = { frame = [], registers = [] }
 arena_construct = { frame = [], registers = [] }
 arena_delete = { frame = [], registers = [] }
@@ -772,6 +773,7 @@ city_worst_worked_tile = { frame = [], registers = [] }
 city_write = { frame = [], registers = [] }
 city_zoom_to = { frame = [], registers = [] }
 civ3_folder = { frame = [], registers = [] }
+civilization_civ_color = { frame = [], registers = [] }
 civilization_color = { frame = [], registers = [] }
 civilization_effective_aggression = { frame = [], registers = [] }
 civilization_get_adjective = { frame = [], registers = [] }
@@ -2375,6 +2377,7 @@ outpost_remove = { frame = [], registers = [] }
 p_key_toggle = { frame = [], registers = [] }
 palace_add_levels = { frame = [], registers = [] }
 palace_construct = { frame = [], registers = [] }
+palace_earn_upgrade = { frame = [], registers = [] }
 palace_stage = { frame = [], registers = [] }
 palace_view_init = { frame = [], registers = [] }
 palace_view_initialize = { frame = [], registers = [] }
@@ -3078,6 +3081,7 @@ save_guid_initialize = { frame = [], registers = [] }
 save_present_with_guid = { frame = [], registers = [] }
 save_read_magic = { frame = [], registers = [] }
 save_size = { frame = [], registers = [] }
+save_version_reset = { frame = [], registers = [] }
 scenario_add_start_location = { frame = [], registers = [] }
 scenario_background_destroy = { frame = [], registers = [] }
 scenario_background_initialize = { frame = [], registers = [] }
@@ -3691,6 +3695,7 @@ text_buffer_construct = { frame = [], registers = [] }
 text_buffer_destruct = { frame = [], registers = [] }
 text_buffer_init = { frame = [], registers = [] }
 text_buffer_register = { frame = [], registers = [] }
+text_change_case = { frame = [], registers = [] }
 text_close = { frame = [], registers = [] }
 text_field_base_construct = { frame = [], registers = [] }
 text_field_blink = { frame = [], registers = [] }

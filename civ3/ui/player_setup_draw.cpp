@@ -28,7 +28,7 @@ CIV3_HAND_WRITTEN(surface_wrap);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(game_setup_is_playable);
 CIV3_RECOMPILED(format_text);
-CIV3_RECOMPILED(append_trait_name);
+CIV3_HAND_WRITTEN(append_trait_name);
 
 namespace civ3::ui {
 

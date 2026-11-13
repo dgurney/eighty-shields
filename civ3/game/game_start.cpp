@@ -49,7 +49,7 @@ CIV3_HAND_WRITTEN(player_leader_name);
 CIV3_HAND_WRITTEN(player_leader_gender);
 CIV3_HAND_WRITTEN(government_leader_title);
 CIV3_HAND_WRITTEN(scenario_researcher_name);
-CIV3_RECOMPILED(append_trait_name);
+CIV3_HAND_WRITTEN(append_trait_name);
 CIV3_HAND_WRITTEN(player_tech_cost);
 CIV3_HAND_WRITTEN(civilopedia_link);
 CIV3_HAND_WRITTEN(is_multiplayer);
@@ -769,3 +769,21 @@ CIV3_CDECL(game_start_single) {
 }
 CIV3_HAND_WRITTEN(game_start_single);
 
+
+// The save format set to the current one, which a new game is written in
+// (start_players inlines it).
+CIV3_CDECL(save_version_reset) {
+	civ3::save_major(c) = current_save_major;
+	civ3::save_minor(c) = current_save_minor;
+	return c.eax;
+}
+
+// append_trait_name(trait): the trait's name (its label, through the text
+// buffer's check) appended to the temporary string. Its callers' ecx is
+// the scenario's flavours, which it does not read.
+CIV3_THISCALL(append_trait_name, 1) {
+	constexpr uint32_t depth = 8;
+	const uint32_t label = rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + civ3::labels::traits + 4 * A(0));
+	append(c, civ3::method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer, {label}));
+	return c.eax;
+}
