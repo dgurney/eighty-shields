@@ -111,10 +111,10 @@ CIV3_THISCALL(unit_base_construct, 0) {
 	return u.addr;
 }
 
-// The unit's constructor: the base's, then the unit's vtables. The base is
-// called where the original calls it, below the esi it saves: the base
-// copies a byte of its frame that nothing writes into the escorters'
-// allocator, which only don't-care reads read, but the tester compares.
+// The unit's constructor: the base's, below the esi the original saves,
+// then the unit's vtables. The base writes 0 for the escorters'
+// allocator, which nothing reads, where the original copies a byte of its
+// frame that nothing writes.
 CIV3_THISCALL(unit_construct, 0) {
 	const Unit u(c, c.ecx);
 	civ3::method_at(c, 4, civ3_unit_base_construct, u.addr);

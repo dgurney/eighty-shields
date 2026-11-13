@@ -234,7 +234,7 @@ struct CityLayout {
 	int32_t teleports;                 // 0x36c, its teleports this turn: city_can_teleport (0x004c0f00) wants none, 0x004c0ff0 adds one, the upkeep (0x004be999) clears it
 	int32_t record_version;            // 0x370, the CITY record's: City::current_record_version as written
 	int32_t timer_count;               // 0x374, the timers' when written
-	uint8_t timers_allocator;          // 0x378, the vector's (empty) allocator: a byte of the constructor's frame
+	uint8_t timers_allocator;          // 0x378, the vector's (empty) allocator, which nothing reads: 0 (the original copies a byte of the constructor's frame)
 	uint8_t pad0[0x37c - 0x379];
 	gaddr<int32_t> timers;             // 0x37c, a std::vector<int32_t>, one per improvement: turns toward its unit
 	gaddr<int32_t> timers_last;        // 0x380, past the last

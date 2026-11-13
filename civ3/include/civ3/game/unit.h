@@ -24,7 +24,7 @@ struct UnitEscortersLayout {
 	embed<DataIO> io;                  // 0x00, "IDLS": its record is 0x1c to 0x23, then `count` ids
 	int32_t unknown_1c;                // 0x1c, 1 from the constructor; saved
 	int32_t count;                     // 0x20, the ids saved: the vector's size as reset
-	uint8_t allocator;                 // 0x24, the vector's allocator: a byte the constructor copies from its stack
+	uint8_t allocator;                 // 0x24, the vector's allocator, which nothing reads: 0 (the original copies a byte of the constructor's stack)
 	uint8_t pad0[0x28 - 0x25];
 	gaddr<int32_t> first;              // 0x28, the vector's elements: unit ids, -1 for a free slot
 	gaddr<int32_t> last;               // 0x2c, past the last element

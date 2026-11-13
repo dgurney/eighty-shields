@@ -207,10 +207,10 @@ CIV3_THISCALL(city_base_construct, 0) {
 	return city.addr;
 }
 
-// The constructor: the base's, and the city's vtables. The base is called
-// where the original calls it, below the esi it saves: the base copies a
-// byte of its frame that nothing writes into the timers' allocator, which
-// only don't-care reads read, but the tester compares.
+// The constructor: the base's, below the esi the original saves, and the
+// city's vtables. The base writes 0 for the timers' allocator, which
+// nothing reads, where the original copies a byte of its frame that
+// nothing sets.
 CIV3_THISCALL(city_construct, 0) {
 	const City city(c, c.ecx);
 	civ3::method_at(c, 4, civ3_city_base_construct, city.addr);
