@@ -1947,6 +1947,7 @@ luxury_list_static_destroy = { frame = [], registers = [] }
 luxury_list_static_initialize = { frame = [], registers = [] }
 main_gui_button_press = { frame = [], registers = [] }
 main_gui_click_status_panel = { frame = [], registers = [] }
+main_gui_create_command_buttons = { frame = [], registers = [] }
 main_gui_destruct = { frame = [], registers = [] }
 main_gui_job_icon = { frame = [], registers = [] }
 main_gui_load_art = { frame = [], registers = [] }

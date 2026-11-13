@@ -1448,7 +1448,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 	}
 	if (key == 0x08) {
 		method_at(c, depth, civ3_units_control_toggle, self.addr + MainScreen::main_gui_at,
-		          {u32(self.main_gui_59dc() ^ 1)});
+		          {u32(self.main_gui_units_control() ^ 1)});
 		return 1;
 	}
 	if (key >= 0x70 && key <= 0x7a) {

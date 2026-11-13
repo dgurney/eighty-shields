@@ -198,7 +198,7 @@ struct MainScreenLayout {
 	uint8_t pad9a[0x59d5 - 0x59d1];
 	uint8_t main_gui_open;             // 0x59d5, the interface's 0x585, set once it opened
 	uint8_t pad9b[0x59dc - 0x59d6];
-	int32_t main_gui_59dc;             // 0x59dc, which Backspace gives the interface's 0x47a880 toggled
+	int32_t main_gui_units_control;    // 0x59dc, the interface's units_control, which Backspace gives units_control_toggle toggled
 	uint8_t pad9c[0xd8ac - 0x59e0];
 	// The turn's panels, whose slot 4 the turn loop calls.
 	uint32_t turn_panel_3;             // 0xd8ac
@@ -238,7 +238,7 @@ static_assert(offsetof(MainScreenLayout, screen_player) == 0x4dbc);
 static_assert(offsetof(MainScreenLayout, joining) == 0x4e95);
 static_assert(offsetof(MainScreenLayout, center_x) == 0x4e98);
 static_assert(offsetof(MainScreenLayout, main_gui_open) == 0x59d5);
-static_assert(offsetof(MainScreenLayout, main_gui_59dc) == 0x59dc);
+static_assert(offsetof(MainScreenLayout, main_gui_units_control) == 0x59dc);
 static_assert(offsetof(MainScreenLayout, main_menu_line) == 0x2e194);
 static_assert(offsetof(MainScreenLayout, turn_waiting) == 0x2e198);
 static_assert(offsetof(MainScreenLayout, units_listed) == 0x4e20);
@@ -269,7 +269,7 @@ struct MainScreen : View<MainScreen, MainScreenLayout> {
 	            dirty_area, screen_tile_left, screen_tile_right, screen_tile_top, screen_tile_bottom, dragging,
 	            drag, unknown_4e94, joining, joining_ctrl, center_x, center_y, debug_player, debug_type,
 	            debug_experience, mode_city, city_font, city_font_size, map_font, map_font_size, completed_unit_cycle, ambient_sound, blink, mode, mode_5,
-	            unknown_4ed4, turn_window, main_gui, cursor_busy_flag, main_gui_open, main_gui_59dc, turn_panel_3,
+	            unknown_4ed4, turn_window, main_gui, cursor_busy_flag, main_gui_open, main_gui_units_control, turn_panel_3,
 	            turn_panel_2, turn_panel_1, cursor_handle, map_view, map_view_flags, cursor_object, selectable,
 	            cycle_cursor, turn_timer, main_menu_line, turn_waiting, loading, map_list, goto_shown,
 	            map_list_dirty, mouse_x, mouse_y, animator)
@@ -318,7 +318,12 @@ struct MainGuiLayout {
 	uint8_t open;                      // 0x00585, set once it opened (C3X's is_enabled)
 	uint8_t pad1a[0x587 - 0x586];
 	uint8_t unknown_587;               // 0x00587, which the screen's middle button clears, and the message log's code sets [what: not known]
-	uint8_t pad1[0x1294 - 0x588];
+	uint8_t pad1b[0x58c - 0x588];
+	// How its command buttons are laid out, which Backspace toggles
+	// (units_control_toggle): 0 in rows of 14 on its third box, 1 in three
+	// columns of 14 at its fourth box's right; others make none.
+	int32_t units_control;             // 0x0058c
+	uint8_t pad1[0x1294 - 0x590];
 	// The texts of its own buttons, Text\labels.txt's #INTERFACE_LABELS
 	// (main_gui_load_art), 0x104 bytes each.
 	char labels[26][0x104];            // 0x01294
@@ -358,7 +363,9 @@ struct MainGuiLayout {
 	uint32_t saved_cursor;             // 0x1062c, the cursor before main_gui_open_progress's wait cursor
 	uint8_t pad3a[0x10638 - 0x10630];
 	int32_t city_mode;                 // 0x10638, the navigator's cities' mode, 0 or 1
-	uint8_t pad4[0x10648 - 0x1063c];
+	uint8_t pad4[0x10640 - 0x1063c];
+	int32_t unknown_10640;             // 0x10640, -1 as main_gui_create_command_buttons makes its buttons [what: not known]
+	uint8_t pad4a[0x10648 - 0x10644];
 	int32_t like_units;                // 0x10648, the group's move takes the units of its type only
 	uint8_t pad5[0x10658 - 0x1064c];
 	int32_t unit_mode;                 // 0x10658, the navigator's units' mode, 0 or 1
@@ -368,7 +375,9 @@ struct MainGuiLayout {
 	// (civ3/engine/progress_window.cpp), 0x628 bytes.
 	uint8_t progress[0x13f38 - 0x138f0]; // 0x138f0
 	int32_t navigator_rect[4];         // 0x13f38, where it draws it
-	uint8_t pad7[0x13fe8 - 0x13f48];
+	uint8_t pad7[0x13f58 - 0x13f48];
+	int32_t unknown_13f58[4];          // 0x13f58, a square of 25 pixels inside its second box's corner, as main_gui_create_command_buttons sets it [what: not known]
+	uint8_t pad7a[0x13fe8 - 0x13f68];
 	int32_t status_left;               // 0x13fe8, the unit's status panel (C3X's Unit_Status_Rect)
 	int32_t status_top;                // 0x13fec
 	int32_t status_right;              // 0x13ff0
@@ -418,11 +427,11 @@ static_assert(offsetof(MainGuiLayout, command_buttons) == 0x16ce4);
 
 struct MainGui : View<MainGui, MainGuiLayout> {
 	using View::View;
-	CIV3_FIELDS(form, progress_open, boxes_placed, unknown_584, open, unknown_587, labels, loaded_cycle_buttons, loaded_next_turn, loaded_global_warming,
+	CIV3_FIELDS(form, progress_open, boxes_placed, unknown_584, open, unknown_587, units_control, labels, loaded_cycle_buttons, loaded_next_turn, loaded_global_warming,
 	            loaded_boxes, loaded_menu_buttons, loaded_player_list_arrows, loaded_player_list_bar,
 	            loaded_player_list_parts, loaded_labels, loaded_buttons, unit_actions, advisors_button, menu_button,
-	            map_button, civilopedia_button, navigator_buttons, saved_cursor, city_mode, like_units, unit_mode, navigator, progress,
-	            navigator_rect, status_left, status_top, status_right, status_bottom, boxes, game_end_image,
+	            map_button, civilopedia_button, navigator_buttons, saved_cursor, city_mode, unknown_10640, like_units, unit_mode, navigator, progress,
+	            navigator_rect, unknown_13f58, status_left, status_top, status_right, status_bottom, boxes, game_end_image,
 	            player_list_divider, images, timer, command_buttons)
 
 	// A sprite of `images`, by its index.
@@ -616,6 +625,8 @@ void main_gui_reset_group_buttons(rc::Cpu& c, MainGui self);
 // Its boxes placed on the screen (0x00557720), and its progress window
 // opened (0x005584f0).
 void main_gui_place_boxes(rc::Cpu& c, MainGui self);
+// Its command buttons made for its layout (0x005518c0).
+void main_gui_create_command_buttons(rc::Cpu& c, MainGui self);
 void main_gui_open_progress(rc::Cpu& c, MainGui self, int32_t steps, uint32_t rect, uint32_t font);
 void main_gui_set_up_command_buttons(rc::Cpu& c, MainGui self);
 
@@ -1008,6 +1019,7 @@ CIV3_NATIVE(thiscall, civ3::ui::main_gui_button_press, main_gui_button_press);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_set_up_command_buttons, main_gui_set_up_command_buttons);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_reset_group_buttons, main_gui_reset_group_buttons);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_place_boxes, main_gui_place_boxes);
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_create_command_buttons, main_gui_create_command_buttons);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_open_progress, main_gui_open_progress);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_click_status_panel, main_gui_click_status_panel);
 CIV3_NATIVE(thiscall, civ3::ui::unit_id_list_insert_after, unit_id_list_insert_after);

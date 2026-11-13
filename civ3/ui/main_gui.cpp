@@ -9,6 +9,7 @@
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/game/unit.h"
+#include "civ3/engine/audio.h"
 #include "civ3/override.h"
 #include "civ3/ui/interface_art.h"
 #include "civ3/ui/main_screen.h"
@@ -46,6 +47,7 @@ CIV3_RECOMPILED(sprite_draw_for_hud);
 CIV3_HAND_WRITTEN(unit_icon_index);
 CIV3_HAND_WRITTEN(unit_carried_count);
 CIV3_HAND_WRITTEN(font_get);
+CIV3_HAND_WRITTEN(button_create);
 CIV3_HAND_WRITTEN(progress_window_open);
 CIV3_HAND_WRITTEN(window_set_border);
 CIV3_HAND_WRITTEN(window_set_bottom_border);
@@ -439,6 +441,47 @@ uint32_t main_gui_job_icon(rc::Cpu&, MainGui self, int32_t job) {
 	return job >= 0 && job < 13 ? self.addr + at[job] : 0;
 }
 
+// The interface's 42 command buttons made, each closed, by its layout
+// (units_control): 0 in rows of 14 from its third box's corner, 1 in three
+// columns of 14 ending at its fourth box's right; each of the size of its
+// picture 60, with its parent's event hook 27 the interface's fifth sound.
+// Then the square of 25 pixels in its second box's corner and its 0x10640.
+void main_gui_create_command_buttons(rc::Cpu& c, MainGui self) {
+	constexpr uint32_t depth = 0x18;
+	const auto box = [&](uint32_t k, uint32_t i) {
+		return Field<int32_t>(c.mem, self.addr + offsetof(MainGuiLayout, status_left) + 0x10 * k + 4 * i).get();
+	};
+	const auto size = [&](uint32_t at) { return Field<int32_t>(c.mem, self.image(60) + at).get(); };
+	constexpr uint32_t sprite_width = 0x18, sprite_height = 0x1c;
+	// The columns' shift: the fourth box's width less a button's.
+	int32_t shift = 0;
+	if (self.units_control() == 1) shift = box(3, 2) - size(sprite_width) - box(3, 0);
+	for (int32_t i = 0; i < 42; ++i) {
+		const uint32_t button = self.command_buttons()[u32(i)].button().addr;
+		const int32_t mode = self.units_control();
+		if (mode != 0 && mode != 1) continue;
+		const int32_t w = size(sprite_width), h = size(sprite_height);
+		const int32_t row = i / 14, column = i % 14;
+		int32_t x, y;
+		if (mode == 1) {
+			x = box(3, 0) - (2 - row) * w + shift - 1;
+			y = h * column + box(3, 1);
+		} else {
+			x = w * column + box(2, 0);
+			y = h * row + box(2, 1) + shift;
+		}
+		method_at(c, depth, civ3_button_create, button, {0, u32(i), u32(x), u32(y), u32(w), u32(h), self.addr, 0});
+		Window(c, Window(c, button).parent()).event_hooks()[27] = globals::interface_sounds + 4 * sizeof(SoundProxyLayout);
+		virtual_at(c, depth, button, Window::close);
+	}
+	const int32_t left = box(1, 0) + 1, top = box(1, 1) + 0x19;
+	self.unknown_13f58()[0] = left;
+	self.unknown_13f58()[1] = top;
+	self.unknown_13f58()[2] = left + 0x19;
+	self.unknown_13f58()[3] = top + 0x19;
+	self.unknown_10640() = -1;
+}
+
 // The interface's seven boxes placed on the screen, the status panel's
 // first, from interface_box_layout's records of seven dwords: x and y, the
 // width and height, and the anchor of each axis (0 the screen's left or
@@ -517,5 +560,6 @@ CIV3_THISCALL(command_button_construct, 0) {
 	return c.ecx;
 }
 CIV3_ADAPTER(main_gui_job_icon, civ3::ui::main_gui_job_icon);
+CIV3_ADAPTER(main_gui_create_command_buttons, civ3::ui::main_gui_create_command_buttons);
 CIV3_ADAPTER(main_gui_place_boxes, civ3::ui::main_gui_place_boxes);
 CIV3_ADAPTER(main_gui_open_progress, civ3::ui::main_gui_open_progress);

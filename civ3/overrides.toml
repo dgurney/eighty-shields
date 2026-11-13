@@ -6559,6 +6559,15 @@ level = "native"
 
 # The interface's group move buttons' pictures reset and refreshed, the
 # group's move of a type undone.
+# The interface's command buttons made by its layout, which its start and
+# the units' control's toggle ask for; the buttons' making is a stub.
+[main_gui_create_command_buttons]
+address = 0x005518c0
+args = ["ecx=command-gui"]
+globals = { interface_sounds = "image" }
+returns = "none"
+level = "readable"
+
 # The interface's boxes placed on the screen, from the image's table.
 [main_gui_place_boxes]
 address = 0x00557720

@@ -558,6 +558,29 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             cx.st.write(progress + 0x1BC, &words(&[x, y, x + 300, y + 60]));
             int(at)
         }
+        "command-gui" => {
+            // The main interface as its command buttons' making reads it: its layout (0x58c, 0 or 1, and
+            // one of none), its second to fourth boxes (from 0x13ff8), the size of its picture 60 (at
+            // 0x14b80), and its 42 buttons (from 0x16ce4, 0x6dc each), whose making (button_create) is a
+            // stub: each with its vtable's close (8) a callback and the interface its parent (0x130).
+            let at = place(cx, 0x28B60)?;
+            let layout = cx.rng.choice(&[0, 1, 0, 1, 2]);
+            cx.st.write(at + 0x58C, &d(layout));
+            for k in 1..4 {
+                let (x, y) = (cx.rng.randrange(0, 800), cx.rng.randrange(0, 600));
+                let (w, h) = (cx.rng.randrange(100, 300), cx.rng.randrange(60, 200));
+                cx.st.write(at + 0x13FE8 + 0x10 * k, &words(&[x, y, x + w, y + h]));
+            }
+            let size = cx.rng.choice(&[32, 33, 40]);
+            cx.st.write(at + 0x14B80 + 0x18, &words(&[size, size]));
+            let vtable = table(cx, &[(0x8, "thiscall0")])?;
+            for i in 0..42 {
+                let button = at + 0x16CE4 + 0x6DC * i;
+                cx.st.write(button, &d(vtable));
+                cx.st.write(button + 0x130, &d(at));
+            }
+            int(at)
+        }
         "labels-path" => {
             // The labels' file loaded last (loaded_labels_path, a global's bytes): none, the one the load
             // resolves (Text\labels.txt, which scenario_resolve's stub gives as is) in either case, or another.
@@ -739,6 +762,7 @@ pub fn module() -> Module {
         KindDecl::new("perf-count", 1),
         KindDecl::new("closing-popup-or-null", 1),
         kind("progress-gui", 1, &["thiscall1", "thiscall4"]).wide(),
+        kind("command-gui", 1, &["thiscall0"]).wide(),
         kind("bits-surface", 1, &["thiscall0"]),
         kind("either-format-jgl", 1, &["drawing_rgb565"]),
         KindDecl::new("building-index", 1),
