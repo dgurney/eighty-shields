@@ -23,6 +23,12 @@ fn callbacks_0(t: &mut Tables) {
     t.callback("stdcall4", g(4, rl(&["ret 16"])));
     t.callback("thiscall0", g(0, rl(&["ret"])).this());
     t.callback("civilization_name", g(0, l(&["lea eax, [ecx+0x9c]", "ret"])).this().unrecorded());
+    // A RACE record's other name getters (biq::Civilization's slots 8, 0x10, 0x14 and 0x18): its
+    // adjective, leader's name and title and noun.
+    t.callback("civilization_adjective", g(0, l(&["lea eax, [ecx+0x74]", "ret"])).this().unrecorded());
+    t.callback("civilization_leader_name", g(0, l(&["lea eax, [ecx+0x1c]", "ret"])).this().unrecorded());
+    t.callback("civilization_leader_title", g(0, l(&["lea eax, [ecx+0x3c]", "ret"])).this().unrecorded());
+    t.callback("civilization_noun", g(0, l(&["lea eax, [ecx+0xc4]", "ret"])).this().unrecorded());
     t.callback("thiscall1", g(1, rl(&["ret 4"])).this());
     t.callback("thiscall2", g(2, rl(&["ret 8"])).this());
     // A unit's is_enemy_of_player (0x00466bb0), its flag by its low byte: the

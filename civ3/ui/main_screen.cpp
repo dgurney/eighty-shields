@@ -1886,3 +1886,15 @@ CIV3_ADAPTER(main_screen_perform_action, civ3::ui::main_screen_perform_action);
 CIV3_ADAPTER(main_screen_civ_destroyed, civ3::ui::main_screen_civ_destroyed);
 CIV3_ADAPTER(main_screen_open_right_click_menu, civ3::ui::main_screen_open_right_click_menu);
 CIV3_ADAPTER(open_tile_info, civ3::ui::open_tile_info);
+
+// The deleting destructor (its vtable's only slot) of the main screen's
+// member at 0x4d70, a class of that vtable and the current unit (0x4d74):
+// its vtable put back and the unit cleared, as its destructor does
+// (0x004ee550), then operator delete where bit 0 of the flags is set.
+CIV3_THISCALL(current_unit_holder_delete, 1) {
+	const uint32_t self = c.ecx, flags = A(0);
+	rc::wr32(c.mem, self, civ3::globals::current_unit_holder_vtable);
+	rc::wr32(c.mem, self + 4, 0);
+	if (flags & 1) civ3::call(c, civ3_operator_delete, {self});
+	return self;
+}

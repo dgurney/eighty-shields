@@ -172,6 +172,59 @@ void player_setup_read_rules(rc::Cpu& c, PlayerSetup self);
 // disabled.
 void player_setup_fill_lists(rc::Cpu& c, PlayerSetup self);
 
+// Its drawing (civ3/ui/player_setup_draw.cpp), on its surface and its hit
+// map, whose spots are the screen's choices: the civilizations (1 to the
+// count, random the count's), the custom leader (the count + 1), the
+// difficulties (from the count + 2), the rules (19 from the count + the
+// difficulties + 2, the last all of them), the other players' all random
+// (the count + the difficulties + 0x15) and the aggressions (5 from + 0x16).
+// The screen's paint (the vtable's slot 0x58, 0x00582220): its background,
+// title and each part below.
+void player_setup_draw(rc::Cpu& c, PlayerSetup self);
+// The player's civilizations in two columns, each with its round button,
+// random among them, and the custom leader's button and title line
+// (0x005822b0); the leader's frame where none is chosen.
+void player_setup_draw_civilizations(rc::Cpu& c, PlayerSetup self);
+// The leader's title, name and civilization, with its flavours, from the
+// custom leader where it has them, else the civilization's (where it is one
+// below `limit`), else "?" (0x005826f0).
+void player_setup_draw_leader_title(rc::Cpu& c, PlayerSetup self, int32_t limit);
+// The aggression's five choices (0x00582950).
+void player_setup_draw_aggression(rc::Cpu& c, PlayerSetup self);
+// The difficulties across the screen, with the easiest's and the hardest's
+// labels; those the human leader's difficulty rules out left off
+// (0x00582b70).
+void player_setup_draw_difficulty(rc::Cpu& c, PlayerSetup self);
+// The other players' all random, chosen where each is random, unless the
+// scenario fixes them all (0x005831c0).
+void player_setup_draw_all_random(rc::Cpu& c, PlayerSetup self);
+// The rules' check boxes, those the scenario's own rules or victory
+// conditions leave to the player, and all of them (0x00583470).
+void player_setup_draw_rules(rc::Cpu& c, PlayerSetup self);
+// The rules that all of them sets (0x00585af0).
+uint32_t player_setup_all_rules(rc::Cpu& c);
+
+// Its input (civ3/ui/player_setup_input.cpp): the mouse's move over its
+// spots (slot 0x6c), a left click on one (slot 0x74), a right click, the
+// Civilopedia's page of the civilization under it (slot 0x80), Return and
+// Escape (slot 0x8c, 1), and its buttons (slot 0xd4): Continue (0), Back
+// (-1), Description (1), the Civilopedia's page of the chosen civilization,
+// and Game Limits (2), the limits' popup and each limit's entry.
+void player_setup_mouse_move(rc::Cpu& c, PlayerSetup self, int32_t x, int32_t y);
+void player_setup_left_down(rc::Cpu& c, PlayerSetup self, int32_t x, int32_t y);
+void player_setup_right_down(rc::Cpu& c, PlayerSetup self, int32_t x, int32_t y);
+uint32_t player_setup_key_down(rc::Cpu& c, PlayerSetup self, int32_t character, int32_t key);
+void player_setup_command(rc::Cpu& c, PlayerSetup self, int32_t id);
+// The custom leader's names and gender in the game's popup, from the
+// chosen civilization's where it has none (0x00584c70).
+void player_setup_name_leader(rc::Cpu& c, PlayerSetup self);
+// A picker's slot 0 (0x005852f0): its choices made anew (its own, none,
+// random and the civilizations no other player has), the open picker
+// closed, and it opened; and its slot 8, a choice (0x005856a0): the
+// player's civilization, a refresh of the screen.
+void player_setup_picker_open(rc::Cpu& c, PlayerSetupPicker self);
+void player_setup_picker_chosen(rc::Cpu& c, PlayerSetupPicker self);
+
 } // namespace ui
 } // namespace civ3
 
@@ -188,3 +241,19 @@ CIV3_NATIVE(thiscall, civ3::ui::player_setup_make_civ_list, player_setup_make_ci
 CIV3_NATIVE(thiscall, civ3::ui::player_setup_count_civs, player_setup_count_civs);
 CIV3_NATIVE(thiscall, civ3::ui::player_setup_read_rules, player_setup_read_rules);
 CIV3_NATIVE(thiscall, civ3::ui::player_setup_fill_lists, player_setup_fill_lists);
+CIV3_NATIVE(thiscall, civ3::ui::player_setup_draw, player_setup_draw);
+CIV3_NATIVE(thiscall, civ3::ui::player_setup_draw_civilizations, player_setup_draw_civilizations);
+CIV3_NATIVE(thiscall, civ3::ui::player_setup_draw_leader_title, player_setup_draw_leader_title);
+CIV3_NATIVE(thiscall, civ3::ui::player_setup_draw_aggression, player_setup_draw_aggression);
+CIV3_NATIVE(thiscall, civ3::ui::player_setup_draw_difficulty, player_setup_draw_difficulty);
+CIV3_NATIVE(thiscall, civ3::ui::player_setup_draw_all_random, player_setup_draw_all_random);
+CIV3_NATIVE(thiscall, civ3::ui::player_setup_draw_rules, player_setup_draw_rules);
+CIV3_NATIVE(cdecl, civ3::ui::player_setup_all_rules, player_setup_all_rules);
+CIV3_NATIVE(thiscall, civ3::ui::player_setup_mouse_move, player_setup_mouse_move);
+CIV3_NATIVE(thiscall, civ3::ui::player_setup_left_down, player_setup_left_down);
+CIV3_NATIVE(thiscall, civ3::ui::player_setup_right_down, player_setup_right_down);
+CIV3_NATIVE(thiscall, civ3::ui::player_setup_key_down, player_setup_key_down);
+CIV3_NATIVE(thiscall, civ3::ui::player_setup_command, player_setup_command);
+CIV3_NATIVE(thiscall, civ3::ui::player_setup_name_leader, player_setup_name_leader);
+CIV3_NATIVE(thiscall, civ3::ui::player_setup_picker_open, player_setup_picker_open);
+CIV3_NATIVE(thiscall, civ3::ui::player_setup_picker_chosen, player_setup_picker_chosen);

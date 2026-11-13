@@ -7,7 +7,8 @@
 //!   called.
 //! - world-setup-memory: its place before its constructor.
 //! - player-setup: the player setup screen: its vtable, controls and the scenario's civilizations' list
-//!   (none).
+//!   (none); for its lists, run and placing, and for its drawing and input, as they find it.
+//! - player-setup-picker: a picker of its other players', on such a screen.
 //! - civilopedia: the Civilopedia: its vtable's run (0x110) and redraw (0x124), the entry shown, the
 //!   kinds' tables of entries, the history's step, whether it opened, and its entries (a vtable whose
 //!   0x14 leaves a page, a key of KEYS, a kind and its page); and for the three, the picture that
@@ -45,7 +46,7 @@ use civ3_gen_controls::ui_parts::{begin, font_with};
 use civ3_gen_core::registry::{KindDecl, Module};
 use civ3_gen_engine::common::{self, *};
 use civ3_gen_engine::drawing;
-use civ3_gen_stubs::consts::{ART_SIZE, GAME_JOIN_AT, GAME_QUIT_AT, GAME_QUIT_MAGIC, GAME_QUIT_MARK};
+use civ3_gen_stubs::consts::{ART_SIZE, GAME_JOIN_AT, GAME_QUIT_AT, GAME_QUIT_MAGIC, GAME_QUIT_MARK, POPUP_FORM};
 use civ3_gen_stubs::files_stubs::{FS_PROFILE, FS_PTR, PROFILE_ENTRY, PROFILE_KEY, PROFILE_VALUE};
 use civ3_gen_stubs::marks::hall_of_fame::HOF_IMAGE;
 use civ3_gen_units::{ljust, pick, place as place_bytes, place_sparse, read32};
@@ -215,7 +216,9 @@ fn player_setup(cx: &mut Cx) -> R<i64> {
         data.put(at, &d(cx.rng.choice(&[0x66, 0x11, 0])));
     }
     surfaces(cx, &mut data, &[0x778, 0x2b60])?;
-    if PLAYER_SETUP_LISTS.contains(&cx.ctx.function.as_str()) {
+    if PLAYER_SETUP_SCREEN.contains(&cx.ctx.function.as_str()) {
+        player_setup_screen(cx, &mut data)?;
+    } else if PLAYER_SETUP_LISTS.contains(&cx.ctx.function.as_str()) {
         // The screen as its art's load leaves it for its lists, run and placing (player_setup.rs's world):
         // the player's civilization (random the count), the other players' (the world's), the
         // civilizations a player may take (a byte each, none yet where the load has not made them) and the
@@ -292,6 +295,117 @@ fn setup_pickers(cx: &mut Cx, data: &mut Sparse) -> R<()> {
     }
     Ok(())
 }
+
+/// The player setup screen as its art's load and its input leave it for its drawing, its input and its
+/// pickers' slots (civ3/ui/player_setup_draw.cpp, civ3/ui/player_setup_input.cpp, player_setup.rs's world).
+fn player_setup_screen(cx: &mut Cx, data: &mut Sparse) -> R<()> {
+    let w = crate::player_setup::world(cx);
+    // Its vtable: its close, its run, its refresh and its present.
+    data.put(0, &d(table(cx, &[(0x8, "thiscall0"), (0x110, "window_run"), (0x124, "thiscall0"), (0x128, "thiscall0")])?));
+    // Its surface, one of drawing's with its font, and its three fonts.
+    let surface = drawing::value_int(cx, "drawing-surface-live", None)?;
+    let mut bytes = read(cx, surface, SURFACE_SIZE);
+    bytes[0x5C..0x60].copy_from_slice(&d(font_with(cx, false)?));
+    data.put(0x274, &bytes);
+    for at in [0xEA4, 0xEA8, 0xEAC] {
+        data.put(at, &d(drawing::value_int(cx, "drawing-font", None)?));
+    }
+    // Its hit map, an 8-bit surface that its art's load fills with 255 and its drawing with the spots of
+    // its choices: the civilizations from 1 to the aggressions' last, the count + the difficulties + 0x1a.
+    let last = w.count + w.difficulties + 0x1A;
+    let hit = drawing::value_int(cx, "drawing-surface-pixels", Some(2))?;
+    let jgl = word(cx, hit + 4);
+    let fmt = word(cx, jgl + 0x18);
+    cx.st.write(fmt, &d(8));
+    let pixels = word(cx, jgl + 0x20);
+    let spots: Vec<u8> = (0..0x100).map(|_| if cx.rng.random() < 0.2 { 0xFF } else { cx.rng.randrange(1, last + 1) as u8 }).collect();
+    cx.st.write(pixels, &spots);
+    data.put(0x2B60, &read(cx, hit, SURFACE_SIZE));
+    // The spot under the mouse: none (-1), a spot, or 255 off them, which the clicks keep (0x005838d6).
+    let hovered = match cx.rng.randrange_to(5) {
+        0 => -1,
+        1 => 0xFF,
+        _ => cx.rng.randrange(1, last + 1),
+    };
+    data.put(0x2E68, &d(hovered));
+    // The player's civilization (random the count, else one a click on its spot chose), its choices, the
+    // other players' civilizations and the open picker (none, -1).
+    let civ = match cx.rng.randrange_to(4) {
+        0 => w.count,
+        _ => cx.rng.randrange(1, w.count),
+    };
+    data.put(0x2E18, &d(civ));
+    let rules = cx.rng.randrange_to(438794);
+    data.put(0x2E1C, &words(&[rules, cx.rng.randrange_to(w.difficulties), cx.rng.randrange_to(5), cx.rng.choice(&[0, 540, 1000])]));
+    let victory = crate::player_setup::victory(cx);
+    data.put(0x2E30, &words(&victory));
+    data.put(0x2E64, &d(place_bytes(cx, &words(&w.civs))?));
+    let players = w.map.min(w.count - 1) - 1;
+    let open = if players > 0 && cx.rng.random() < 0.4 { cx.rng.randrange_to(players) } else { -1 };
+    data.put(0x2E6C, &d(open));
+    // The custom leader: each name its own or none, its gender and its 0xb4.
+    let names: [(usize, &[u8]); 5] = [(0, b"Leader\0"), (0x20, b"Chief\0"), (0x38, b"Republic\0"), (0x60, b"Noun\0"), (0x88, b"Adj\0")];
+    for (at, name) in names {
+        data.put(0x2E70 + at, if cx.rng.random() < 0.5 { name } else { b"\0" });
+    }
+    data.put(0x2E70 + 0xB0, &words(&[cx.rng.randrange_to(2), cx.rng.randrange_to(2)]));
+    let free = if cx.rng.random() < 0.5 {
+        0
+    } else {
+        let bytes: Vec<u8> = (0..=w.count).map(|_| u8::from(cx.rng.random() < 0.8)).collect();
+        place_bytes(cx, &bytes)?
+    };
+    data.put(0x6CA2C, &words(&[free, cx.rng.randrange_to(0x8000_0000)]));
+    data.put(0x6CA28, &d(cx.rng.randrange_to(2) - 1));
+    data.put(0x574, &d(cx.rng.randrange_to(0x1000_0000)));
+    // The game's popup (get_popup_form's stub's), of its custom leader's names and its limits: its text's
+    // slot; popup_show's stub writes its 0x1fd8.
+    let script = if cx.ctx.function == "player_setup_command" { "limits_script" } else { "popup_text" };
+    let vtable = table(cx, &[(0x170, script)])?;
+    let popup = place(cx, 0x26B4)?;
+    cx.st.write(popup, &d(vtable));
+    cx.st.write(POPUP_FORM, &d(popup));
+    setup_pickers(cx, data)?;
+    // Its pickers' fields' jgl surfaces, whose height the open picker's list adds to (none, 0, or one).
+    for k in 0..32usize {
+        let jgl = if cx.rng.random() < 0.3 {
+            0
+        } else {
+            let vtable = table(cx, &[(0xDC, "surface_height")])?;
+            place_bytes(cx, &d(vtable))?
+        };
+        data.put(0x2F28 + 0x34D8 * k + 0x23D4, &d(jgl));
+    }
+    Ok(())
+}
+
+/// A picker of the player setup screen's (player-setup-picker): one of its other players', as its lists
+/// made it (player_setup_fill_lists): its screen, its player, its place and size, and its choice (none, -1,
+/// or a civilization, random or none).
+fn player_setup_picker(cx: &mut Cx) -> R<i64> {
+    let screen = player_setup(cx)?;
+    let w = crate::player_setup::world(cx);
+    let players = (w.map.min(w.count - 1) - 1).max(1);
+    let k = cx.rng.randrange_to(players);
+    let columns = (players - 1) / 8 + 1;
+    let per_column = (players - 1) / columns + 1;
+    let width = 0x111 / columns;
+    let at = screen + 0x2F28 + 0x34D8 * k;
+    let x = k / per_column * width + 0x295;
+    let y = k % per_column * (0x140 / per_column) + 0x77;
+    cx.st.write(at + 0x34BC, &words(&[screen, k, 0, x, y, width, 100]));
+    let chosen = if cx.rng.random() < 0.2 { -1 } else { cx.rng.randrange_to(w.count + 1) };
+    cx.st.write(at + 0x1C, &d(chosen));
+    Ok(at)
+}
+
+/// The player setup screen's drawing, input and pickers' slots (civ3/ui/player_setup_draw.cpp,
+/// civ3/ui/player_setup_input.cpp).
+const PLAYER_SETUP_SCREEN: &[&str] = &["player_setup_draw", "player_setup_draw_civilizations",
+    "player_setup_draw_leader_title", "player_setup_draw_aggression", "player_setup_draw_difficulty",
+    "player_setup_draw_all_random", "player_setup_draw_rules", "player_setup_mouse_move", "player_setup_left_down",
+    "player_setup_right_down", "player_setup_key_down", "player_setup_command", "player_setup_name_leader",
+    "player_setup_picker_open", "player_setup_picker_chosen"];
 
 /// The player setup screen's lists, run and placing (civ3/ui/player_setup.cpp).
 const PLAYER_SETUP_LISTS: &[&str] = &["player_setup_list_civs", "player_setup_make_civ_list", "player_setup_count_civs",
@@ -476,6 +590,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "world-setup-memory" => int(place(cx, 0x3c34)?),
         "player-setup" => int(player_setup(cx)?),
         "player-setup-surface" => int(player_setup(cx)? + 0x274),
+        "player-setup-picker" => int(player_setup_picker(cx)?),
         // Its history's steps are allocated unchecked, as the interface's hold of allocations says of all of these.
         "civilopedia" => int(civilopedia(cx)?),
         "setup-leaders" => {
@@ -597,8 +712,9 @@ fn kinds() -> Vec<KindDecl> {
         kind("world-setup", 5, &common::distinct(&[screen, drawing::GUEST_NAMES].concat())).wide(),
         KindDecl::new("world-setup-memory", 1).wide(),
         kind("world-setup-surface", 1, &common::distinct(&[screen, drawing::GUEST_NAMES].concat())).wide(),
-        kind("player-setup", 5, screen).wide(),
+        kind("player-setup", 5, &common::distinct(&[screen, drawing::GUEST_NAMES, &["surface_height", "popup_text", "limits_script", "window_run"]].concat())).wide(),
         kind("player-setup-surface", 1, screen).wide(),
+        kind("player-setup-picker", 5, &common::distinct(&[screen, drawing::GUEST_NAMES, &["surface_height", "popup_text", "limits_script", "window_run"]].concat())).wide(),
         kind("civilopedia", 5, &["thiscall0", "thiscall2", "thiscall3", "art_size"]).wide(),
         KindDecl::new("pedia-key", 5),
         KindDecl::new("pedia-name", 5),

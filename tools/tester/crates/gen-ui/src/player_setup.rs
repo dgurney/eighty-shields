@@ -6,7 +6,17 @@
 //! - setup-leader-count, setup-human, setup-leader-list: the scenario's LEAD records (none, one, a few or
 //!   nine), the human's index among them (-1 for none) and the records: whether each is a human's and its
 //!   civilization (-3 none, as the reader's reset leaves it, -2 random, or a RACE index).
-//! - setup-civilizations: the RACE records, each with its vtable's name (slot 0xc) and a short name.
+//! - setup-civilizations: the RACE records, each with its vtable's trait test (slot 0) and name getters (8 to
+//!   0x18), its names and its leader's gender.
+//! - setup-difficulty-count, setup-difficulties: the scenario's DIFF records, as many as a scenario file of
+//!   the install has, each a real one.
+//! - setup-entered-names: the custom leader popup's five fields as the player left them (entered_text's
+//!   first five texts, 0x1000 apart): the name, the formal name, the noun, the adjective and the title,
+//!   each the one the screen showed or another.
+//! - setup-limit-entry: a limit's entry as the player typed it (entered_text's first text): a number, "0",
+//!   a negative one, or text that is none.
+//! - setup-civ-limit: player_setup_draw_leader_title's limit, the scenario's civilizations' count, which
+//!   both its callers pass (0x005826d1, 0x00584cb3).
 //! - setup-civs: the other players' civilizations, 31 dwords: all -1 before the screen lists them
 //!   (game_set_up's fill, 0x0054e1ba, for player_setup_list_civs), else as the lists leave them (0 none,
 //!   the count random, or a civilization).
@@ -24,7 +34,11 @@ use civ3_gen::harness::M32;
 use civ3_gen::state::{Sparse, Where};
 use civ3_gen_checks::ranges;
 use civ3_gen_checks::real_biq;
+use civ3_gen::harness::SLOT_POPUP_CHOICES;
 use civ3_gen_controls::ui_parts::begin;
+use civ3_gen_stubs::consts::{POPUP_CHOICES_AT, POPUP_CHOICES_LIST};
+use civ3_gen_stubs::guest::{g, rl, Guest};
+use civ3_gen_stubs::tables::Contribution;
 use civ3_gen_core::registry::{KindDecl, Module};
 use civ3_gen_engine::common::{self, *};
 use civ3_gen_units::{place as place_bytes, place_sparse};
@@ -34,6 +48,7 @@ use civ3_gen_world::cx::Cx;
 #[derive(Clone)]
 pub struct SetupWorld {
     pub count: i64,
+    pub difficulties: i64,
     pub map: i64,
     pub human: i64,
     /// Each LEAD record's human flag and civilization.
@@ -62,6 +77,11 @@ pub fn world(cx: &mut Cx) -> SetupWorld {
         counts.push(32);
     }
     let count = cx.rng.choice(&counts);
+    let mut difficulties: Vec<i64> = real_biq::counts("DIFF").iter().copied().filter(|n| *n > 0).collect();
+    if difficulties.is_empty() {
+        difficulties.push(8);
+    }
+    let difficulties = cx.rng.choice(&difficulties);
     // A scenario's leaders are its players, one each (the screen reads the one after the human's for
     // each other player, 0x00585842, unchecked against their count); some scenarios have none. The lists
     // that a scenario's leaders shape run only where one is the human's (player_setup_load_art).
@@ -96,7 +116,7 @@ pub fn world(cx: &mut Cx) -> SetupWorld {
             }
         })
         .collect();
-    let w = SetupWorld { count, map, human, leaders, civs };
+    let w = SetupWorld { count, difficulties, map, human, leaders, civs };
     cx.ctx.set(w.clone());
     w
 }
@@ -149,15 +169,51 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
             int(at)
         }
         "setup-civilizations" => {
-            let mut table = vec![0; 0xC];
-            table.extend_from_slice(&d(entry(cx, "civilization_name")));
-            let vtable = place_bytes(cx, &table)?;
+            let slots: &[(i64, &str)] = &[(0, "thiscall1"), (8, "civilization_adjective"), (0xC, "civilization_name"),
+                (0x10, "civilization_leader_name"), (0x14, "civilization_leader_title"), (0x18, "civilization_noun")];
+            let vtable = table(cx, slots)?;
             let mut data = Sparse::new(RACE_SIZE * w.count as usize);
             for j in 0..w.count as usize {
-                data.put(RACE_SIZE * j, &d(vtable));
-                data.put(RACE_SIZE * j + 0x9C, b"Civ\0");
+                let at = RACE_SIZE * j;
+                data.put(at, &d(vtable));
+                data.put(at + 0x1C, b"Lincoln\0");
+                data.put(at + 0x3C, b"President\0");
+                data.put(at + 0x74, b"American\0");
+                data.put(at + 0x9C, b"Civ\0");
+                data.put(at + 0xC4, b"Americans\0");
+                data.put(at + 0x910, &d(cx.rng.randrange_to(2)));
             }
             int(place_sparse(cx, &data)?)
+        }
+        "setup-difficulty-count" => int(w.difficulties),
+        "setup-difficulties" => {
+            let real = real_biq::first_file_records("DIFF");
+            let mut data = Vec::new();
+            for j in 0..w.difficulties as usize {
+                data.extend(if real.is_empty() { vec![0; 0x7C] } else { real_biq::memory("DIFF", &real[j % real.len()]) });
+            }
+            int(place_bytes(cx, &data)?)
+        }
+        "setup-civ-limit" => int(w.count),
+        "setup-entered-names" => {
+            let mut data = Sparse::new(0x5000);
+            let shown: [&[u8]; 5] = [b"Leader\0", b"Republic\0", b"Noun\0", b"Adj\0", b"Chief\0"];
+            let other: [&[u8]; 5] = [b"Lincoln\0", b"Civ\0", b"Americans\0", b"American\0", b"President\0"];
+            for k in 0..5 {
+                let text: &[u8] = match cx.rng.randrange_to(3) {
+                    0 => shown[k],
+                    1 => other[k],
+                    _ => b"Someone\0",
+                };
+                data.put(0x1000 * k, text);
+            }
+            Ok(Val::Bytes(data))
+        }
+        "setup-limit-entry" => {
+            let mut data = Sparse::new(0x10);
+            let text: &[u8] = cx.rng.choice_ref(&[&b"0\0"[..], b"00\0", b"7\0", b"150\0", b"5000\0", b"2000000\0", b"-3\0", b"abc\0", b"\0"]);
+            data.put(0, text);
+            Ok(Val::Bytes(data))
         }
         "setup-civs" => int(place_bytes(cx, &words(&w.civs))?),
         "setup-custom-leader" => {
@@ -198,6 +254,25 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
     }
 }
 
+/// The game popup's script (slot 0x170) of the limits' popup, END_GAME_LIMITS: its 14 choices, 0 to 13, a
+/// limit each (the command's switch, 0x00584118), and its closing (-1, its Cancel or Escape) as often as
+/// half of them, so that the popup's loop, which shows it until it is closed, ends; as popup_show's stub
+/// answers from what a popup's list was given.
+fn callbacks() -> Vec<(String, Guest)> {
+    let answers: Vec<i64> = (0..14).chain(std::iter::repeat(-1).take(7)).collect();
+    let mut lines = vec![
+        format!("lea eax, [ecx+{POPUP_CHOICES_AT:#x}]"),
+        format!("mov dword ptr [{POPUP_CHOICES_LIST:#x}], eax"),
+        format!("mov dword ptr [{SLOT_POPUP_CHOICES:#x}], {}", answers.len()),
+    ];
+    for (k, v) in answers.iter().enumerate() {
+        lines.push(format!("mov dword ptr [{:#x}], {v}", SLOT_POPUP_CHOICES + 4 + 4 * k as i64));
+    }
+    lines.push("ret 24".to_owned());
+    let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+    vec![("limits_script".to_owned(), g(6, rl(&lines)).this())]
+}
+
 pub fn module() -> Module {
     let kinds = vec![
         KindDecl::new("setup-civ-count", 1),
@@ -205,7 +280,13 @@ pub fn module() -> Module {
         KindDecl::new("setup-leader-count", 1),
         KindDecl::new("setup-human", 1),
         kind("setup-leader-list", 1, &[]).wide(),
-        kind("setup-civilizations", 1, &["civilization_name"]).wide(),
+        kind("setup-civilizations", 1, &["thiscall1", "civilization_adjective", "civilization_name",
+            "civilization_leader_name", "civilization_leader_title", "civilization_noun"]).wide(),
+        KindDecl::new("setup-difficulty-count", 1),
+        KindDecl::new("setup-difficulties", 1).wide(),
+        KindDecl::new("setup-civ-limit", 1),
+        KindDecl::new("setup-entered-names", 1),
+        KindDecl::new("setup-limit-entry", 1),
         KindDecl::new("setup-civs", 1),
         KindDecl::new("setup-custom-leader", 1),
         KindDecl::new("setup-new-game", 1),
@@ -213,8 +294,10 @@ pub fn module() -> Module {
         KindDecl::new("player-setup-memory", 1).wide(),
         KindDecl::new("player-setup-picker-memory", 1).wide(),
     ];
-    common::module("player_setup", kinds, |cx, k: &Kind, edge| {
+    let mut m = common::module("player_setup", kinds, |cx, k: &Kind, edge| {
         begin(cx, k);
         value(cx, k, edge)
-    })
+    });
+    m.stubs = Some(|| Contribution { module: "ui.player_setup", callbacks: callbacks(), ..Contribution::default() });
+    m
 }

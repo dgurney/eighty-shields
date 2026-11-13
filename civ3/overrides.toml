@@ -243,6 +243,9 @@ mp_object = { address = 0x0074af60, size = 0x7a26c, container = true }
 # [guess], and a byte set while the screen shows a battle's animation
 # [guess].
 main_screen = { address = 0x009f8700, size = 0x2fca8, container = { type = "civ3::MainScreenLayout", header = "civ3/ui/main_screen.h" } }
+# The vtable of the main screen's member at 0x4d70 (civ3/ui/main_screen.cpp),
+# whose only slot is its deleting destructor.
+current_unit_holder_vtable = { address = 0x0066b548, size = 4 }
 main_gui = { address = 0x009fdb50 }
 map_redraw = { address = 0x00a281c4, size = 1 }
 # Bits of the main screen's map view [guess: what needs redrawing]: a
@@ -2665,7 +2668,8 @@ str_player_list_arrows_select = { address = 0x0072c50c, size = 47 }
 # The player setup screen's pictures (art\playersetup), the era (-1: the
 # first) and mood its leader's art is loaded with, and the scenario's
 # leaders (LEAD records, 0x6c bytes), their count, its human leader
-# [guess], its civilizations' count and its setup's turn limit.
+# [guess], its civilizations' and difficulties' counts and its setup's turn
+# limit.
 str_player_setup_background = { address = 0x0072d058, size = 32 }
 str_player_setup_leader = { address = 0x0072d038, size = 30 }
 str_player_setup_custom_leader = { address = 0x0072d010, size = 37 }
@@ -2675,8 +2679,36 @@ scenario_leaders = { address = 0x009c71dc }
 scenario_leader_count = { address = 0x009c3dac }
 scenario_human_leader = { address = 0x009c3d74 }
 scenario_civilization_count = { address = 0x009c3db4 }
+scenario_difficulty_count = { address = 0x009c3d94 }
 game_setup_has_turn_limit = { address = 0x009c40f8 }
 game_setup_turn_limit = { address = 0x009c4110 }
+# The player setup screen's texts: its leader's title line (title, name,
+# "of the", noun) and "?" for a name it lacks; a choice's text ("%s"); the
+# rules' bits of its check boxes, in their order (the last, 0x20000, all of
+# them); its limits' popups (the default rules' and a scenario's) and each
+# limit's entry; and its custom leader's names and gender.
+str_leader_title_line = { address = 0x0072d07c, size = 12 }
+str_question_mark = { address = 0x0072d078, size = 2 }
+str_percent_s = { address = 0x00685334, size = 3 }
+player_setup_rule_bits = { address = 0x0066e290, size = 0x4c }
+str_end_game_limits = { address = 0x0072d0a4, size = 16 }
+str_end_game_limits_scenario = { address = 0x0072d088, size = 25 }
+str_limit_turn = { address = 0x00685598, size = 11 }
+str_limit_vp = { address = 0x00685580, size = 9 }
+str_limit_elim = { address = 0x00685574, size = 11 }
+str_limit_city = { address = 0x00685568, size = 11 }
+str_limit_civ = { address = 0x0068555c, size = 10 }
+str_limit_domt = { address = 0x00685550, size = 11 }
+str_limit_domp = { address = 0x00685544, size = 11 }
+str_limit_wonder = { address = 0x00685534, size = 13 }
+str_limit_kills = { address = 0x00685528, size = 12 }
+str_limit_advance = { address = 0x00685518, size = 14 }
+str_limit_conquest = { address = 0x00685508, size = 15 }
+str_limit_vploc = { address = 0x006854fc, size = 12 }
+str_limit_vpcap = { address = 0x006854f0, size = 12 }
+str_limit_goldcap = { address = 0x006854e0, size = 14 }
+str_customnames = { address = 0x00685444, size = 12 }
+str_customgender = { address = 0x00685434, size = 13 }
 str_one = { address = 0x0072d0e8, size = 2 }
 # The new-game setup (civ3/include/civ3/game/game.h), which follows the game
 # object, and its keys in conquests.ini, the strings from "Seafaring" to
@@ -19572,7 +19604,7 @@ level = "native"
 [player_setup_screen_run]
 address = 0x005816d0
 args = ["ecx=player-setup", "pointer:4", "setup-civs", "setup-custom-leader", "bool"]
-globals = { scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", new_game = "setup-new-game", text_labels = "label-table", text_buffer = "text-buffer" }
+globals = { jgl = "drawing-jgl", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", new_game = "setup-new-game", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "eax"
 level = "native"
 
@@ -25744,6 +25776,136 @@ args = ["ecx=player-setup"]
 globals = { game_setup = "setup-game-rules", new_game = "setup-new-game" }
 returns = "none"
 level = "native"
+
+# The player setup screen's drawing and input (civ3/ui/player_setup_draw.cpp,
+# civ3/ui/player_setup_input.cpp).
+[current_unit_holder_delete]
+address = 0x004ee560
+args = ["ecx=pointer:8", "only-of:0,1"]
+returns = "eax"
+level = "native"
+
+[player_setup_draw]
+address = 0x00582220
+args = ["ecx=player-setup"]
+globals = { scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", game_setup = "setup-game-rules", scenario_difficulties = "setup-difficulties" }
+returns = "none"
+level = "native"
+
+[player_setup_draw_civilizations]
+address = 0x005822b0
+args = ["ecx=player-setup"]
+globals = { scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", game_setup = "setup-game-rules", scenario_difficulties = "setup-difficulties" }
+returns = "none"
+level = "native"
+
+[player_setup_draw_leader_title]
+address = 0x005826f0
+args = ["ecx=player-setup", "setup-civ-limit"]
+globals = { scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", game_setup = "setup-game-rules", scenario_difficulties = "setup-difficulties" }
+returns = "none"
+level = "native"
+
+[player_setup_draw_aggression]
+address = 0x00582950
+args = ["ecx=player-setup"]
+globals = { scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", game_setup = "setup-game-rules", scenario_difficulties = "setup-difficulties" }
+returns = "none"
+level = "native"
+
+[player_setup_draw_difficulty]
+address = 0x00582b70
+args = ["ecx=player-setup"]
+globals = { scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", game_setup = "setup-game-rules", scenario_difficulties = "setup-difficulties" }
+returns = "none"
+level = "native"
+
+[player_setup_draw_all_random]
+address = 0x005831c0
+args = ["ecx=player-setup"]
+globals = { scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", game_setup = "setup-game-rules", scenario_difficulties = "setup-difficulties" }
+returns = "none"
+level = "native"
+
+[player_setup_draw_rules]
+address = 0x00583470
+args = ["ecx=player-setup"]
+globals = { scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", game_setup = "setup-game-rules", scenario_difficulties = "setup-difficulties" }
+returns = "none"
+level = "native"
+
+[player_setup_all_rules]
+address = 0x00585af0
+args = []
+returns = "eax"
+level = "native"
+
+[player_setup_mouse_move]
+address = 0x00583840
+args = ["ecx=player-setup", "span:0,7", "span:0,7"]
+globals = { scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[player_setup_left_down]
+address = 0x005838b0
+args = ["ecx=player-setup", "span:0,7", "span:0,7"]
+globals = { entered_text = "setup-entered-names", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", text_labels = "label-table", text_buffer = "text-buffer", game_setup = "setup-game-rules" }
+returns = "none"
+level = "native"
+
+[player_setup_right_down]
+address = 0x00583cb0
+args = ["ecx=player-setup", "span:0,7", "span:0,7"]
+globals = { scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[player_setup_key_down]
+address = 0x00583db0
+args = ["ecx=player-setup", "span:0,255", "one-of:0xd,0x1b,0x20,0x41"]
+globals = { scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "eax"
+level = "native"
+
+[player_setup_command]
+address = 0x00583e10
+args = ["ecx=player-setup", "one-of:0xffffffff,0,1,2,2,2,2,3"]
+globals = { popup_vtable = "vtable:popup_text@0x170", game_setup_has_turn_limit = "one-of:0,1", entered_text = "setup-limit-entry", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", text_labels = "label-table", text_buffer = "text-buffer", game_setup = "setup-game-rules" }
+returns = "none"
+level = "native"
+
+[player_setup_name_leader]
+address = 0x00584c70
+args = ["ecx=player-setup"]
+globals = { entered_text = "setup-entered-names", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[player_setup_picker_open]
+address = 0x005852f0
+args = ["ecx=player-setup-picker"]
+globals = { scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+[player_setup_picker_chosen]
+address = 0x005856a0
+args = ["ecx=player-setup-picker"]
+globals = { scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
+# Recompiled callees of the player setup's drawing and limits: a trait's name
+# appended to temp_str (#341) and the virtual base's destructor of a popup's
+# member at 0x14c8 (#342).
+[append_trait_name]
+address = 0x0052d820
+recompiled = true
+
+[popup_14c8_destruct]
+address = 0x004259d0
+recompiled = true
 
 # What the main menu calls (game_start): whether the Conquests screen's
 # choice opens (civ3/ui/front_end.cpp).
