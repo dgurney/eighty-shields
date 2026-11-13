@@ -27,6 +27,10 @@
 //!   closed since (no window or LISTBOX, no file or extensions, its start folder one of START_FOLDERS),
 //!   its text field's vtable with its slot 4 too.
 //! - browser-parent: the file window's form it opens in, file-browser's window.
+//! - file-window-made: the file window (file_window()) as its constructor leaves it, which its
+//!   window's making opens the browser in; file-window-shown, as it shows, its browser
+//!   file-browser-open's in it; file-window-surface, that one's surface part; file-window-browser,
+//!   that one's browser.
 //! - browser-folder: what the list moves to: one of MOVES (among them folders of FOLDER_MAX bytes and one
 //!   more).
 //! - file-browser-new: the browser as its constructor leaves it (no file, extensions, window or LISTBOX,
@@ -48,6 +52,7 @@ use civ3_gen::state::Sparse;
 use civ3_gen_controls::ui_parts::{begin, list_box_bytes, Row, LIST_BOX_BASE, LIST_BOX_FORM};
 use civ3_gen_core::registry::{KindDecl, Loop, Module};
 use civ3_gen_engine::common::*;
+use civ3_gen_engine::drawing;
 use civ3_gen_stubs::files_stubs::{ATTR_DIRECTORY, ATTR_NORMAL, CWD_MAGIC, CWD_PTR, FILE_SIZE, F_ATTR, F_NAME, NAME_MAX, NFILES};
 use civ3_gen_stubs::marks::file_browser::FOLDER_MAX;
 use civ3_gen_stubs::marks::ini_file::GAME_FOLDER;
@@ -58,6 +63,12 @@ use crate::ui::control;
 
 const SIZE: usize = 0x34BC;
 const FLAGS: usize = 0x004;
+// The file window's size, and its browser's and scroll bar's places in it.
+const FILE_WINDOW_SIZE: i64 = 0x4EF0;
+const IN_WINDOW: i64 = 0x674;
+const SCROLL_BAR: usize = 0x3B30;
+// The slots of a window that a key's routing calls: its key down, raw key down and command.
+const KEY_SLOTS: Slots = &[(0x8C, "window_key_two"), (0x90, "window_key_one"), (0xD4, "window_key_one"), (0x124, "thiscall0")];
 const FOLDER: usize = 0x034;
 const OPENED_IN: usize = 0x138;
 const PATH: usize = 0x23C;
@@ -205,6 +216,13 @@ fn name_world(cx: &mut Cx) -> Vec<(&'static [u8], i64)> {
 /// controls with its cursor on any.
 fn window(cx: &mut Cx, controls: &[i64]) -> R<i64> {
     let a = place(cx, 0x274)?;
+    let obj = window_bytes(cx, controls)?;
+    cx.st.write_sparse(a, &obj);
+    Ok(a)
+}
+
+/// window's bytes, wherever the form is (the file window's own, FileWindow's).
+fn window_bytes(cx: &mut Cx, controls: &[i64]) -> R<Sparse> {
     let mut obj = Sparse::new(0x274);
     obj.put(0, &d(table(cx, WINDOW_SLOTS)?));
     let holder = if cx.rng.random() < 0.5 {
@@ -230,12 +248,20 @@ fn window(cx: &mut Cx, controls: &[i64]) -> R<i64> {
     let k = cx.rng.randrange_to(n as i64);
     let head = cx.rng.getrandbits(32);
     obj.put(0x134, &words(&[head, nodes[0], nodes[k as usize], n as i64, k]));
-    cx.st.write_sparse(a, &obj);
-    Ok(a)
+    Ok(obj)
 }
 
 fn browser(cx: &mut Cx, edge: Option<usize>, opening: bool) -> R<i64> {
-    let a = place(cx, SIZE as i64)?;
+    browser_in(cx, edge, opening, None)
+}
+
+/// The browser, on its own or in the file window `host` (FileWindow's, at IN_WINDOW), which is then its
+/// window.
+fn browser_in(cx: &mut Cx, edge: Option<usize>, opening: bool, host: Option<i64>) -> R<i64> {
+    let a = match host {
+        Some(w) => w + IN_WINDOW,
+        None => place(cx, SIZE as i64)?,
+    };
     let entries = name_world(cx);
     let mut b = Sparse::new(SIZE);
     b.put(FLAGS, &d(cx.rng.choice(&[0, 0, 1, FILES_ONLY, FILES_ONLY | 1])));
@@ -260,13 +286,14 @@ fn browser(cx: &mut Cx, edge: Option<usize>, opening: bool) -> R<i64> {
     b.put(STATE, &d(cx.rng.choice(&[SAVING, LOADING])));
     // Its invisible LISTBOX: open makes one (a handle) unless that fails.
     b.put(LISTBOX_HANDLE, &d(cx.rng.choice(&[0, 0x00010010])));
-    // Its OK and Cancel buttons' vtables, whose reset its close calls.
+    // Its OK and Cancel buttons' vtables, whose reset its close calls (and their show and hide, the file
+    // window's).
     for button in [0x694, 0xD68] {
-        b.put(button, &d(table(cx, &[(0x170, "thiscall0")])?));
+        b.put(button, &d(table(cx, &[(0x4, "thiscall1"), (0x8, "thiscall0"), (0x170, "thiscall0")])?));
     }
     // The text field: its redraw, its buffer of a name and its length, and its caret's timer (+0x1974),
-    // stopped, where the test names its vtable.
-    b.put(FIELD, &d(table(cx, &[(0x124, "thiscall0")])?));
+    // stopped, where the test names its vtable; its show and slot 0xf0, the file window's.
+    b.put(FIELD, &d(table(cx, &[(0x4, "thiscall1"), (0x8C, "window_key_two"), (0x90, "window_key_one"), (0xD4, "window_key_one"), (0xF0, "thiscall1"), (0x124, "thiscall0")])?));
     if let Some(timer) = cx.places.get("timer_vtable").copied() {
         b.put(FIELD + 0x1974, &words(&[timer, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0]));
     }
@@ -292,7 +319,8 @@ fn browser(cx: &mut Cx, edge: Option<usize>, opening: bool) -> R<i64> {
         rows.truncate(keep);
     }
     let rows: Vec<Row> = rows.into_iter().map(|(i, name)| (i, name, cx.rng.randrange(1, 3))).collect();
-    let boxed = list_box_bytes(cx, edge, Some(rows), &[(0x4, "thiscall1")])?;
+    // Its form's open, and the slots the file window's thunks pass on (0x004a0c00, 0x004a0c20).
+    let boxed = list_box_bytes(cx, edge, Some(rows), &[(0x4, "thiscall1"), (0x8C, "window_key_two"), (0x90, "window_key_one"), (0xD4, "window_key_one"), (0xE4, "thiscall0"), (0xE8, "thiscall0")])?;
     for (off, run) in boxed.runs() {
         b.put(LIST_BOX + off, run);
     }
@@ -300,19 +328,22 @@ fn browser(cx: &mut Cx, edge: Option<usize>, opening: bool) -> R<i64> {
     // base's constructor (0x0060bda0) copies the twelve of +0x80..+0xac from list_color_defaults
     // (0x007300a8), in order.
     b.put(LIST_BOX + LIST_BOX_BASE + 0x80, &words(&[0, -1, -1, -1, -1, -1, 1, 1, 1, 1, 1, 1]));
-    let jgl = if cx.rng.random() < 0.5 {
-        let j = place(cx, 4)?;
-        write_table(cx, j, &[(0x10, "surface_lock_bits"), (0x24, "thiscall1")])?;
-        j
-    } else {
-        0
-    };
+    // Its jgl surface, whose rectangle's address (slot 0xd4, at its +0x24) the file window frames.
+    let jgl = if cx.rng.random() < 0.5 { jgl_surface(cx, &[(0x10, "surface_lock_bits"), (0x24, "thiscall1")])? } else { 0 };
     b.put(BOX_FORM_JGL, &d(jgl));
-    let shown = if opening && edge == Some(0) {
-        0
-    } else {
-        let other = control(cx)?;
-        window(cx, &[a + FIELD as i64, a + (LIST_BOX + LIST_BOX_FORM) as i64, other])?
+    let controls = |cx: &mut Cx| -> R<Vec<i64>> { Ok(vec![a + FIELD as i64, a + (LIST_BOX + LIST_BOX_FORM) as i64, control(cx)?]) };
+    let shown = match host {
+        Some(w) => {
+            let controls = controls(cx)?;
+            let form = window_bytes(cx, &controls)?;
+            cx.st.write_sparse(w, &form);
+            w
+        }
+        None if opening && edge == Some(0) => 0,
+        None => {
+            let controls = controls(cx)?;
+            window(cx, &controls)?
+        }
     };
     b.put(WINDOW, &d(shown));
     cx.st.write_sparse(a, &b);
@@ -329,6 +360,121 @@ fn browser(cx: &mut Cx, edge: Option<usize>, opening: bool) -> R<i64> {
     };
     cx.st.write(cx.places["focus_lost"], &d(lost));
     Ok(a)
+}
+
+/// A jgl surface with `slots`, and its rectangle (at +0x24), which its slot 0xd0 copies out and 0xd4 gives
+/// the address of.
+fn jgl_surface(cx: &mut Cx, slots: Slots) -> R<i64> {
+    let j = place(cx, 0x34)?;
+    let mut all = slots.to_vec();
+    all.extend_from_slice(&[(0xD0, "menu_surface_rect"), (0xD4, "menu_surface_area")]);
+    write_table(cx, j, &all)?;
+    let (x, y) = (cx.rng.randrange(0, 700), cx.rng.randrange(0, 400));
+    cx.st.write(j + 0x24, &words(&[x, y, x + cx.rng.randrange(1, 400), y + cx.rng.randrange(1, 400)]));
+    Ok(j)
+}
+
+/// A live drawing surface's bytes (the drawing world's), its vtable `vtable`, as the governor's dialog
+/// has its own; its jgl surface none now and then (where its window's making made none), else a copy of
+/// the live one's that also gives its rectangle `rect` (slots 0xd0 and 0xd4, at its +0x24), as the
+/// menus' drawn one has it.
+fn drawn_surface(cx: &mut Cx, vtable: i64, rect: [i64; 4]) -> R<Vec<u8>> {
+    const SURFACE_SIZE: usize = 0x2B8;
+    let surface = drawing::value_int(cx, "drawing-surface-live", None)?;
+    let mut bytes = read(cx, surface, SURFACE_SIZE);
+    bytes[0..4].copy_from_slice(&d(vtable));
+    let own = if cx.rng.random() < 0.1 {
+        0
+    } else {
+        let jgl = u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as i64;
+        let inner = read(cx, jgl + 4, 0x20);
+        let t = table(cx, &drawing::surface_slots_with(&[(0xD0, "menu_surface_rect"), (0xD4, "menu_surface_area")]))?;
+        let mut copy = d(t).to_vec();
+        copy.extend_from_slice(&inner);
+        copy.extend_from_slice(&words(&rect));
+        let own = place(cx, 0x34)?;
+        cx.st.write(own, &copy);
+        own
+    };
+    bytes[4..8].copy_from_slice(&d(own));
+    Ok(bytes)
+}
+
+/// The file window (civ3/include/civ3/ui/file_window.h) as its constructor leaves it (`made`: as its
+/// window's making finds it, its browser closed, file-browser-closed's) or as it shows: its form the
+/// browser's window (window's), its jgl surface none or one with a rectangle, its title the Save
+/// dialog's or the load's, its browser (file-browser-open's) and its scroll bar, whose vtable has its
+/// show and hide; its bytes but those random.
+fn file_window(cx: &mut Cx, edge: Option<usize>, made: bool) -> R<i64> {
+    let w = place(cx, FILE_WINDOW_SIZE)?;
+    cx.st.write(w, &cx.rng.randbytes(FILE_WINDOW_SIZE as usize));
+    let a = browser_in(cx, edge, true, Some(w))?;
+    let mut o = Sparse::new(FILE_WINDOW_SIZE as usize);
+    // Its surface and its list box's form's, which the popups' frame (its art, popup_frame_art) is drawn
+    // on, and the list box's form's own field in its surface (list_box_bytes').
+    crate::governor::popup_frame_art(cx)?;
+    let vtable = cx.places["file_window_surface_vtable"];
+    let surface = drawn_surface(cx, vtable, [0, 0, 0x156, 0x192])?;
+    o.put(0x274, &surface);
+    let at = IN_WINDOW as usize + LIST_BOX + LIST_BOX_FORM + 0x274;
+    let kept = read(cx, w + at as i64, 0x20);
+    let mut surface = drawn_surface(cx, u32::from_le_bytes(kept[0..4].try_into().unwrap()) as i64, [0, 0, 0x131, 0x120])?;
+    surface[0x1C..0x20].copy_from_slice(&kept[0x1C..0x20]);
+    o.put(at, &surface);
+    // Its parent, the main screen it is made over (window_create's, a stub here).
+    o.put(0x130, &d(cx.places["main_screen"]));
+    text(&mut o, 0x574, cx.rng.choice(&[&b"Save Game"[..], b"Load Game"]));
+    o.put(SCROLL_BAR, &d(table(cx, &[(0x4, "thiscall1"), (0x8, "thiscall0")])?));
+    // Where a key goes (window_key_down's and window_raw_key_down's routing): the text field and the list
+    // box's window, with no callbacks or hooks of their own; the field without scroll bars and controls (a
+    // line's), the list box's window with its scroll bars, none or each a window without controls, which
+    // its list of controls holds (window_create makes them its children).
+    let field = IN_WINDOW as usize + FIELD;
+    let list = IN_WINDOW as usize + LIST_BOX + LIST_BOX_FORM;
+    leaf(&mut o, field, &[]);
+    let mut bars = Vec::new();
+    for at in [0x26C, 0x270] {
+        let bar = if cx.rng.random() < 0.5 {
+            0
+        } else {
+            let b = place(cx, 0x274)?;
+            let mut bytes = Sparse::new(0x274);
+            bytes.put(0, &d(table(cx, KEY_SLOTS)?));
+            bytes.put(0x9C, &d(0));
+            bytes.put(0xA0, &d(0));
+            leaf(&mut bytes, 0, &[]);
+            cx.st.write_sparse(b, &bytes);
+            bars.push(b);
+            b
+        };
+        o.put(list + at, &d(bar));
+    }
+    let nodes = (0..bars.len()).map(|_| place(cx, 0x10)).collect::<R<Vec<i64>>>()?;
+    for (k, node) in nodes.iter().enumerate() {
+        cx.st.write(*node, &words(&[0, bars[k], 0, nodes[(k + 1) % nodes.len()]]));
+    }
+    leaf(&mut o, list, &nodes);
+    cx.st.write_sparse(w, &o);
+    if made {
+        let mut b = Sparse::new(SIZE);
+        cleared(&mut b);
+        text(&mut b, START_FOLDER, cx.rng.choice_ref(&START_FOLDERS));
+        b.put(LISTBOX_HANDLE, &d(0));
+        cx.st.write_sparse(a, &b);
+    }
+    Ok(w)
+}
+
+/// The window at `at` of `o` without the callbacks and hooks a key reaches (input_callbacks 8 and 9, event
+/// hooks 9 to 11) and without scroll bars, its list of controls `nodes`, its cursor on the first.
+fn leaf(o: &mut Sparse, at: usize, nodes: &[i64]) {
+    o.put(at + 0x14 + 9 * 4, &words(&[0, 0, 0]));
+    o.put(at + 0x23C + 8 * 4, &words(&[0, 0]));
+    if nodes.is_empty() {
+        o.put(at + 0x26C, &words(&[0, 0]));
+    }
+    let first = nodes.first().copied().unwrap_or(0);
+    o.put(at + 0x134, &words(&[0, first, first, nodes.len() as i64, 0]));
 }
 
 fn string_at(cx: &mut Cx, s: &[u8]) -> R<i64> {
@@ -388,6 +534,10 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         }
         "file-browser" => int(browser(cx, edge, false)?),
         "file-browser-open" => int(browser(cx, edge, true)?),
+        "file-window-made" => int(file_window(cx, edge, true)?),
+        "file-window-shown" => int(file_window(cx, edge, false)?),
+        "file-window-surface" => int(file_window(cx, edge, false)? + 0x274),
+        "file-window-browser" => int(file_window(cx, edge, false)? + IN_WINDOW),
         "file-browser-closed" => {
             let a = browser(cx, edge, true)?;
             let mut b = Sparse::new(SIZE);
@@ -413,8 +563,23 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     }
 }
 
-const ORDER: &[&str] = &["file-browser", "file-browser-open", "browser-folder", "file-browser-new", "browser-path", "browser-start-folder", "browser-extension", "browser-entry", "file-browser-closed", "browser-parent"];
-const GUESTS: &[(&str, Option<i64>)] = &[("thiscall0", None), ("thiscall1", None), ("thiscall2", None), ("thiscall3", None), ("cdecl1", None), ("surface_lock_bits", None), ("window_run", None)];
+const ORDER: &[&str] = &["file-window-made", "file-window-shown", "file-window-surface", "file-window-browser", "file-browser", "file-browser-open", "browser-folder", "file-browser-new", "browser-path", "browser-start-folder", "browser-extension", "browser-entry", "file-browser-closed", "browser-parent"];
+// The file window's guests: the browser's and the drawing world's.
+static WINDOW_GUESTS: LazyLock<Vec<(&'static str, Option<i64>)>> =
+    LazyLock::new(|| GUESTS.iter().copied().chain(drawing::GUEST_NAMES.iter().map(|n| (*n, None))).collect());
+const GUESTS: &[(&str, Option<i64>)] = &[
+    ("thiscall0", None),
+    ("thiscall1", None),
+    ("thiscall2", None),
+    ("thiscall3", None),
+    ("cdecl1", None),
+    ("surface_lock_bits", None),
+    ("window_run", None),
+    ("menu_surface_rect", None),
+    ("menu_surface_area", None),
+    ("window_key_one", None),
+    ("window_key_two", None),
+];
 
 pub fn module() -> Module {
     Module {
@@ -429,6 +594,10 @@ pub fn module() -> Module {
             KindDecl::new("browser-extension", 1),
             KindDecl::new("browser-entry", ENTRIES.len() as i64),
             KindDecl::new("file-browser-closed", 4).guests(GUESTS).files(),
+            KindDecl::new("file-window-made", 4).guests(&WINDOW_GUESTS).files().wide(),
+            KindDecl::new("file-window-shown", 4).guests(&WINDOW_GUESTS).files().wide(),
+            KindDecl::new("file-window-surface", 4).guests(&WINDOW_GUESTS).files().wide(),
+            KindDecl::new("file-window-browser", 4).guests(&WINDOW_GUESTS).files().wide(),
             KindDecl::new("browser-parent", 1).guests(GUESTS),
         ],
         looping: Some(Loop::Order(ORDER)),

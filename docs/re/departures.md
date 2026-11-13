@@ -27,6 +27,7 @@ differs from the original and isn't listed here is a bug.
 | [The production picker's choice without an order](#the-production-pickers-choice-without-an-order) | The production-done popup of a city left without an order | No choice | The picker's choice, the city's next order |
 | [The City View's unnamed culture](#the-city-views-unnamed-culture) | A city whose civilization's culture group is past the editor's five | No file | The palace's staged pictures and the walls' pieces |
 | [A sentry's animation after a battle](#a-sentrys-animation-after-a-battle) | A shown battle against a sentry that the attacker loses or breaks off | Idle | The defender's next animation and its facing |
+| [The file window's frame without a JGL surface](#the-file-windows-frame-without-a-jgl-surface) | The Save or Load dialog's file window, where its window's making made no JGL surface | No frame | The frame's drawing |
 
 ## Adding a case
 
@@ -415,3 +416,23 @@ reasons cite these sections by title, so a renamed section means updating them t
   (`unit_attack`, `unit_step`, `unit_escorted_step`, `main_screen_move_unit`): the states
   that ran one of the reads (0x004a6f43, 0x004a7087) and neither set (0x004a56d9,
   0x004a56f0); those two fields of the unit list's units only.
+
+## The file window's frame without a JGL surface
+
+- **Where:** `file_window_create`, 0x004a0180, the frame of the window (0x004a0218 to
+  0x004a0241).
+- **When:** the window's surface has no JGL surface after `window_create` (0x00602030), whose
+  result the file window ignores: `window_create` returns before `surface_init` gives the
+  surface one where `window_create_base` fails (a frame surface that can't be allocated, or a
+  form that isn't one) or where `surface_init` fails (the JGL's surface not made). The Save
+  dialog's and the load's file windows (0x00592380, 0x00592d90) are made this way when
+  conquests.ini has no WindowsFileBox.
+- **Original:** asks the JGL surface for the frame's rectangle only where there is one
+  (0x004a0224), and draws the popups' frame (`surface_draw_sprite_frame`, 0x00600640) in the
+  local rectangle either way, so without one it draws at what the stack holds there.
+- **Rewrite:** draws no frame without a JGL surface.
+- **Differs:** the frame's drawing and the calls it makes. In the tester these are stubs, whose
+  answers after it then differ too.
+- **Known:** `file_window_create` (`tools/tester/crates/gen/src/known/table.rs`): where the
+  window's surface has no JGL surface, the stubs' calls and the icons' sizes and the list's row
+  height that later stubs' answers set.

@@ -49,7 +49,8 @@
 //!   widths; the stubs' first results none now and then, so that its parts are made (the buttons', the
 //!   list's bounds').
 //! - browser-jgl: jgl (drawing-jgl's) with its instance's slot (0x24) too, which the file browser's
-//!   open makes its LISTBOX with.
+//!   open makes its LISTBOX with, and its screen's size (0xa8, 0xac) and IsRGB565 (0xb4), which the file window's
+//!   making asks.
 //! - control-grid-input: a picture grid as engine_control_parts makes it, entered at its body's
 //!   `this` (the grid plus 0xe0), with the mouse slots' callbacks (+0xbc to +0xd8, each none or a cdecl
 //!   one) and its region table as its attach leaves it: a region per picture of its id, down each
@@ -88,7 +89,7 @@ const FLC_WORLD_MAGIC: i64 = 0x464C4357;
 pub fn guests() -> Vec<&'static str> {
     let mut names = engine_legacy::progress_guests();
     names.extend(pointer::guests());
-    names.extend_from_slice(&["engine_pump", "thiscall2", "shade_format", "shade_entries", "browser_instance"]);
+    names.extend_from_slice(&["engine_pump", "thiscall2", "shade_format", "shade_entries", "browser_instance", "jgl_width", "jgl_height"]);
     distinct(&names)
 }
 
@@ -518,7 +519,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             data.extend_from_slice(&[0; 8]);
             let t = table(cx, &[
                 (0x24, "browser_instance"), (0x78, "drawing_new_palette"), (0x80, "drawing_new_sprite"), (0x90, "drawing_ok1"), (0x94, "drawing_destroy_sprite"), (0x9C, "drawing_ok3"),
-                (0xA0, "drawing_get_scale"), (0xB8, "drawing_ok0"), (0xBC, "drawing_ok0"), (0xC0, "drawing_ok2"), (0xC4, "drawing_ok0"),
+                (0xA0, "drawing_get_scale"), (0xA8, "jgl_width"), (0xAC, "jgl_height"), (0xB4, "drawing_rgb565"), (0xB8, "drawing_ok0"), (0xBC, "drawing_ok0"), (0xC0, "drawing_ok2"), (0xC4, "drawing_ok0"),
             ])?;
             pack_into("<I", &mut data, 0, &[t]);
             let jgl = place(cx, 24)?;

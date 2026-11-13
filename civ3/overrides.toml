@@ -948,6 +948,9 @@ file_window_open = { address = 0x009b9c04 }
 file_window_vtable = { address = 0x00668c08 }
 file_window_surface_vtable = { address = 0x00668bf4 }
 file_browser_icons_destructed = { address = 0x00cc3e28 }
+# Its icons' file (Art\file.pcx) and its text field's font.
+str_file_window_icons = { address = 0x00685f28, size = 13 }
+file_field_font = { address = 0x00b4224c }
 str_dot_dot = { address = 0x007309c0, size = 3 }
 str_filewin_illegalchar = { address = 0x007309f8, size = 20 }
 str_filewin_load = { address = 0x007309e8, size = 13 }
@@ -16068,6 +16071,144 @@ address = 0x004a0670
 args = ["ecx=file-window"]
 level = "native"
 
+# The file window (civ3/ui/file_window.cpp): its constructor, its window's
+# making over the main screen, its vtable's slots, its destructors and its
+# browser's, on the window as its tests make it
+# (tools/tester/crates/gen-ui/src/file_browser.rs, file-window-made and
+# file-window-shown). Its constructor's callers are the Save dialog's and the
+# load's (0x00592380, 0x00592d90), which make it on their stacks, its
+# making's the same after it; its slots run while it shows.
+[file_window_construct]
+address = 0x004a0110
+args = ["ecx=file-window"]
+globals = { file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image", sprite_vtable = "image", list_box_look = "image", list_box_settings = "image", timer_vtable = "image", file_browser_vtable = "image", form_vtable = "image", form_surface_vtable = "image", window_vtable = "image", button_vtable = "image", button_part_vtable = "image", scroll_bar_vtable = "image", scroll_bar_part_vtable = "image", edit_field_vtable = "image", edit_field_surface_vtable = "image", file_window_vtable = "image", file_window_surface_vtable = "image" }
+heap = 0x3000
+returns = "eax"
+level = "native"
+
+[file_window_create]
+address = 0x004a0180
+args = ["ecx=file-window-made"]
+globals = { _pctype = "image:-2:0x202", file_browser_settings = "image", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image", sprite_vtable = "image", list_box_look = "image", list_box_settings = "image", timer_vtable = "image", file_browser_vtable = "image", file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", jgl = "browser-jgl", popup_button_images = "image", str_listbox = "image", popup_frame = "image", ok_button_sprites = "image", close_button_sprites = "image", str_file_window_icons = "image:strings", file_field_font = "image", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", main_screen = "image", scenario = "image", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image" }
+heap = 0x3000
+returns = "none"
+level = "native"
+
+[file_window_show]
+address = 0x004a0690
+args = ["ecx=file-window-shown", "only-of:0"]
+globals = { file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image", sprite_vtable = "image", list_box_look = "image", list_box_settings = "image", timer_vtable = "image", file_browser_vtable = "image", form_vtable = "image", form_surface_vtable = "image", window_vtable = "image", button_vtable = "image", button_part_vtable = "image", scroll_bar_vtable = "image", scroll_bar_part_vtable = "image", edit_field_vtable = "image", edit_field_surface_vtable = "image", file_window_vtable = "image", file_window_surface_vtable = "image", jgl = "drawing-jgl", file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image" }
+heap = 0x3000
+returns = "none"
+level = "native"
+
+[file_window_hide]
+address = 0x004a07c0
+args = ["ecx=file-window-shown"]
+globals = { file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image", sprite_vtable = "image", list_box_look = "image", list_box_settings = "image", timer_vtable = "image", file_browser_vtable = "image", form_vtable = "image", form_surface_vtable = "image", window_vtable = "image", button_vtable = "image", button_part_vtable = "image", scroll_bar_vtable = "image", scroll_bar_part_vtable = "image", edit_field_vtable = "image", edit_field_surface_vtable = "image", file_window_vtable = "image", file_window_surface_vtable = "image", jgl = "drawing-jgl", file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image" }
+returns = "none"
+level = "native"
+
+[file_window_clicked]
+address = 0x004a07e0
+args = ["ecx=file-window-shown", "one-of:-1,-2,3"]
+globals = { _pctype = "image:-2:0x202", file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image", sprite_vtable = "image", list_box_look = "image", list_box_settings = "image", timer_vtable = "image", file_browser_vtable = "image", form_vtable = "image", form_surface_vtable = "image", window_vtable = "image", button_vtable = "image", button_part_vtable = "image", scroll_bar_vtable = "image", scroll_bar_part_vtable = "image", edit_field_vtable = "image", edit_field_surface_vtable = "image", file_window_vtable = "image", file_window_surface_vtable = "image", jgl = "drawing-jgl", file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image" }
+heap = 0x3000
+returns = "none"
+level = "readable"
+
+[file_window_ok]
+address = 0x004a07f0
+args = ["ecx=file-window-shown", "int32"]
+globals = { _pctype = "image:-2:0x202", file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image", sprite_vtable = "image", list_box_look = "image", list_box_settings = "image", timer_vtable = "image", file_browser_vtable = "image", form_vtable = "image", form_surface_vtable = "image", window_vtable = "image", button_vtable = "image", button_part_vtable = "image", scroll_bar_vtable = "image", scroll_bar_part_vtable = "image", edit_field_vtable = "image", edit_field_surface_vtable = "image", file_window_vtable = "image", file_window_surface_vtable = "image", jgl = "drawing-jgl", file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image" }
+heap = 0x3000
+returns = "none"
+level = "readable"
+
+[file_window_key_down]
+address = 0x004a0800
+args = ["ecx=file-window-shown", "span:-128,127", "one-of:0x21,0x22,0x26,0x28,0x41,0xd"]
+globals = { file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image", sprite_vtable = "image", list_box_look = "image", list_box_settings = "image", timer_vtable = "image", file_browser_vtable = "image", form_vtable = "image", form_surface_vtable = "image", window_vtable = "image", button_vtable = "image", button_part_vtable = "image", scroll_bar_vtable = "image", scroll_bar_part_vtable = "image", edit_field_vtable = "image", edit_field_surface_vtable = "image", file_window_vtable = "image", file_window_surface_vtable = "image", jgl = "drawing-jgl", file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image" }
+heap = 0x3000
+returns = "none"
+level = "native"
+
+[file_window_chosen]
+address = 0x004a0860
+args = ["ecx=file-window-shown", "one-of:0,1,2"]
+globals = { file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image", sprite_vtable = "image", list_box_look = "image", list_box_settings = "image", timer_vtable = "image", file_browser_vtable = "image", form_vtable = "image", form_surface_vtable = "image", window_vtable = "image", button_vtable = "image", button_part_vtable = "image", scroll_bar_vtable = "image", scroll_bar_part_vtable = "image", edit_field_vtable = "image", edit_field_surface_vtable = "image", file_window_vtable = "image", file_window_surface_vtable = "image", jgl = "drawing-jgl", file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image" }
+heap = 0x3000
+returns = "none"
+level = "native"
+
+[file_window_make_scroll_bar]
+address = 0x004a0940
+args = ["ecx=file-window-shown"]
+globals = { file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image", sprite_vtable = "image", list_box_look = "image", list_box_settings = "image", timer_vtable = "image", file_browser_vtable = "image", form_vtable = "image", form_surface_vtable = "image", window_vtable = "image", button_vtable = "image", button_part_vtable = "image", scroll_bar_vtable = "image", scroll_bar_part_vtable = "image", edit_field_vtable = "image", edit_field_surface_vtable = "image", file_window_vtable = "image", file_window_surface_vtable = "image", jgl = "drawing-jgl", file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image" }
+returns = "eax"
+level = "native"
+
+[file_window_paint]
+address = 0x004a09a0
+args = ["ecx=file-window-shown"]
+globals = { file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image", sprite_vtable = "image", list_box_look = "image", list_box_settings = "image", timer_vtable = "image", file_browser_vtable = "image", form_vtable = "image", form_surface_vtable = "image", window_vtable = "image", button_vtable = "image", button_part_vtable = "image", scroll_bar_vtable = "image", scroll_bar_part_vtable = "image", edit_field_vtable = "image", edit_field_surface_vtable = "image", file_window_vtable = "image", file_window_surface_vtable = "image", jgl = "drawing-jgl", file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image" }
+returns = "none"
+level = "native"
+
+[file_window_surface_delete]
+address = 0x004a0a00
+args = ["ecx=file-window-surface", "one-of:0,1"]
+globals = { file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image", sprite_vtable = "image", list_box_look = "image", list_box_settings = "image", timer_vtable = "image", file_browser_vtable = "image", form_vtable = "image", form_surface_vtable = "image", window_vtable = "image", button_vtable = "image", button_part_vtable = "image", scroll_bar_vtable = "image", scroll_bar_part_vtable = "image", edit_field_vtable = "image", edit_field_surface_vtable = "image", file_window_vtable = "image", file_window_surface_vtable = "image", jgl = "drawing-jgl", file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image" }
+heap = 0x3000
+returns = "eax"
+level = "readable"
+
+[file_browser_destruct]
+address = 0x004a0a10
+args = ["ecx=file-window-browser"]
+globals = { file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image", sprite_vtable = "image", list_box_look = "image", list_box_settings = "image", timer_vtable = "image", file_browser_vtable = "image", form_vtable = "image", form_surface_vtable = "image", window_vtable = "image", button_vtable = "image", button_part_vtable = "image", scroll_bar_vtable = "image", scroll_bar_part_vtable = "image", edit_field_vtable = "image", edit_field_surface_vtable = "image", file_window_vtable = "image", file_window_surface_vtable = "image", jgl = "drawing-jgl", file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image" }
+heap = 0x3000
+returns = "none"
+level = "native"
+
+[file_browser_delete]
+address = 0x004a0bb0
+args = ["ecx=file-window-browser", "one-of:0,1"]
+globals = { file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image", sprite_vtable = "image", list_box_look = "image", list_box_settings = "image", timer_vtable = "image", file_browser_vtable = "image", form_vtable = "image", form_surface_vtable = "image", window_vtable = "image", button_vtable = "image", button_part_vtable = "image", scroll_bar_vtable = "image", scroll_bar_part_vtable = "image", edit_field_vtable = "image", edit_field_surface_vtable = "image", file_window_vtable = "image", file_window_surface_vtable = "image", jgl = "drawing-jgl", file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image" }
+heap = 0x3000
+returns = "eax"
+level = "native"
+
+[file_window_list_slot_e4]
+address = 0x004a0c00
+args = ["ecx=file-window-shown"]
+globals = { file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image", sprite_vtable = "image", list_box_look = "image", list_box_settings = "image", timer_vtable = "image", file_browser_vtable = "image", form_vtable = "image", form_surface_vtable = "image", window_vtable = "image", button_vtable = "image", button_part_vtable = "image", scroll_bar_vtable = "image", scroll_bar_part_vtable = "image", edit_field_vtable = "image", edit_field_surface_vtable = "image", file_window_vtable = "image", file_window_surface_vtable = "image", jgl = "drawing-jgl", file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image" }
+returns = "eax"
+level = "readable"
+
+[file_window_list_slot_e8]
+address = 0x004a0c20
+args = ["ecx=file-window-shown"]
+globals = { file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image", sprite_vtable = "image", list_box_look = "image", list_box_settings = "image", timer_vtable = "image", file_browser_vtable = "image", form_vtable = "image", form_surface_vtable = "image", window_vtable = "image", button_vtable = "image", button_part_vtable = "image", scroll_bar_vtable = "image", scroll_bar_part_vtable = "image", edit_field_vtable = "image", edit_field_surface_vtable = "image", file_window_vtable = "image", file_window_surface_vtable = "image", jgl = "drawing-jgl", file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image" }
+returns = "eax"
+level = "readable"
+
+[file_window_delete]
+address = 0x004a0c40
+args = ["ecx=file-window-shown", "one-of:0,1"]
+globals = { file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image", sprite_vtable = "image", list_box_look = "image", list_box_settings = "image", timer_vtable = "image", file_browser_vtable = "image", form_vtable = "image", form_surface_vtable = "image", window_vtable = "image", button_vtable = "image", button_part_vtable = "image", scroll_bar_vtable = "image", scroll_bar_part_vtable = "image", edit_field_vtable = "image", edit_field_surface_vtable = "image", file_window_vtable = "image", file_window_surface_vtable = "image", jgl = "drawing-jgl", file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image" }
+heap = 0x3000
+returns = "eax"
+level = "native"
+
+[file_window_destruct]
+address = 0x004a0c60
+args = ["ecx=file-window-shown"]
+globals = { file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image", sprite_vtable = "image", list_box_look = "image", list_box_settings = "image", timer_vtable = "image", file_browser_vtable = "image", form_vtable = "image", form_surface_vtable = "image", window_vtable = "image", button_vtable = "image", button_part_vtable = "image", scroll_bar_vtable = "image", scroll_bar_part_vtable = "image", edit_field_vtable = "image", edit_field_surface_vtable = "image", file_window_vtable = "image", file_window_surface_vtable = "image", jgl = "drawing-jgl", file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image" }
+heap = 0x3000
+returns = "none"
+level = "native"
+
 # A failed load's mark on the scenario, and the original load_game's copy of
 # the magic, which nothing calls since load_game is hand-written.
 [scenario_clear_loaded]
@@ -16081,21 +16222,8 @@ address = 0x005cdc50
 args = ["buffer:0x100", "save-magic"]
 level = "native"
 
-# What the Save dialog and the load call of the file window: its constructor,
-# its window's making, and its browser's and text field's destructors; and
+# What the Save dialog and the load call of the text field's destructor; and
 # the network game's host's sending of the game's setup to its players.
-[file_window_construct]
-address = 0x004a0110
-recompiled = true
-
-[file_window_create]
-address = 0x004a0180
-recompiled = true
-
-[file_browser_destruct]
-address = 0x004a0a10
-recompiled = true
-
 [text_field_destruct]
 address = 0x00483df0
 recompiled = true
