@@ -933,8 +933,10 @@ fn field_finding(st: &State, own: &Segments, a: i64, rule: &Rule, f: &Field) -> 
     let raw = own.word(st, a, size)?;
     if f.kind == b'p' {
         let nulls = f.nulls.expect("a pointer's record counts its nulls");
+        // Null where the games have none, unless the field's limit (limits.toml) allows 0: a
+        // pointer that the code leaves null in a state the sessions never reach.
         if raw == 0 {
-            return (nulls == 0).then(|| "null, never in the games".to_owned());
+            return (nulls == 0 && !in_limit(limit, 0)).then(|| "null, never in the games".to_owned());
         }
         if nulls == f.n {
             return Some("not null, always null in the games".to_owned());

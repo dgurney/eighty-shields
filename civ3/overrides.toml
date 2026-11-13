@@ -8070,9 +8070,12 @@ address = 0x0059c6e0
 args = ["ecx=biq-civilization"]
 level = "readable"
 
+# Its callers pass a trait's index of the eight (the traits' bits,
+# civilization.h: game_start.cpp's loops to 8, map_yields.cpp's,
+# city_yields.cpp's and new_game.cpp's constants).
 [civilization_has_trait]
 address = 0x0053a080
-args = ["ecx=biq-civilization", "int32"]
+args = ["ecx=biq-civilization", "span:0,7"]
 level = "readable"
 
 # Its callers' indexes are below the free techs' count (player_start's, the
@@ -33604,7 +33607,7 @@ level = "readable"
 [victory_status_reset]
 address = 0x00542e70
 args = ["ecx=end-object"]
-globals = { multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,4,5,0xc", history = "image", screen_player = "only-of:0,1,7", "history+0x20" = "one-of:0,1,0x86,0xffffffff" }
+globals = { multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,4,5,0xc", history = "image", screen_player = "only-of:1,2,7,31", "history+0x20" = "one-of:0,2,0x86,0xfffffffe" }
 returns = "none"
 level = "readable"
 
@@ -33790,21 +33793,22 @@ returns = "eax"
 level = "native"
 
 # The main screen's ends (civ3/ui/main_screen_ends.cpp), which
-# main_screen_destroy calls on the global at the game's exit, on the objects
+# main_screen_destroy calls on the global at the game's exit, after
+# engine_release_jgl has cleared jgl (civ3/engine/startup.cpp), on the objects
 # as their destructors find them (tools/tester/crates/gen-ui/src/object_ends.rs):
 # the members' destructors are the stubs, but for the timers', made in
 # place, and the name lists' of the interface's game popup.
 [main_screen_destruct]
 address = 0x004df360
 args = ["ecx=end-object"]
-globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image" }
+globals = { jgl = "only-of:0", timer_vtable = "image" }
 returns = "none"
 level = "readable"
 
 [main_gui_destruct]
 address = 0x004edf50
 args = ["ecx=end-object"]
-globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image", name_list_vbtable = "image" }
+globals = { jgl = "only-of:0", timer_vtable = "image", name_list_vbtable = "image" }
 returns = "none"
 level = "readable"
 
@@ -33829,14 +33833,14 @@ level = "readable"
 [map_message_destruct]
 address = 0x004ee4d0
 args = ["ecx=end-object"]
-globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image" }
+globals = { jgl = "only-of:0", timer_vtable = "image" }
 returns = "none"
 level = "readable"
 
 [map_message_delete]
 address = 0x004ee530
 args = ["ecx=end-object", "one-of:0,1"]
-globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image" }
+globals = { jgl = "only-of:0", timer_vtable = "image" }
 level = "readable"
 
 [map_list_destroy_range]
@@ -34283,7 +34287,7 @@ level = "readable"
 [tutorial_destruct]
 address = 0x005b08d0
 args = ["ecx=end-object"]
-globals = { name_list_vbtable = "image", jgl = "drawing-jgl" }
+globals = { name_list_vbtable = "image", jgl = "only-of:0" }
 returns = "none"
 level = "readable"
 
@@ -35038,20 +35042,20 @@ level = "readable"
 [notice_popup_destruct]
 address = 0x0049e920
 args = ["ecx=notice-popup-destructed"]
-globals = { name_list_vbtable = "image", jgl = "drawing-jgl", timer_vtable = "image" }
+globals = { name_list_vbtable = "image", jgl = "only-of:0", timer_vtable = "image" }
 returns = "none"
 level = "readable"
 
 [notice_popup_delete]
 address = 0x0049fd70
 args = ["ecx=notice-popup-destructed", "one-of:0,1"]
-globals = { name_list_vbtable = "image", jgl = "drawing-jgl", timer_vtable = "image" }
+globals = { name_list_vbtable = "image", jgl = "only-of:0", timer_vtable = "image" }
 level = "readable"
 
 [notice_popup_surface_delete]
 address = 0x004a0080
 args = ["ecx=notice-popup-destructed-surface", "one-of:0,1"]
-globals = { name_list_vbtable = "image", jgl = "drawing-jgl", timer_vtable = "image" }
+globals = { name_list_vbtable = "image", jgl = "only-of:0", timer_vtable = "image" }
 level = "readable"
 
 [notice_popup_closed]
@@ -35152,7 +35156,7 @@ level = "readable"
 [game_popup_read_directive]
 address = 0x0049f8e0
 args = ["ecx=game-popup-slots", "directive-line"]
-globals = { directive_texts = "image:strings", language = "one-of:0,4", screen_player = "only-of:0,1,7", advisor_sprites = "image" }
+globals = { directive_texts = "image:strings", language = "one-of:0,4", screen_player = "only-of:1,2,7,31", advisor_sprites = "image" }
 returns = "al"
 level = "readable"
 
@@ -35161,7 +35165,7 @@ level = "readable"
 [game_popup_center_on_city]
 address = 0x0049fe20
 args = ["ecx=game-popup-slots", "map-center-number"]
-globals = { map = "map-world", screen_player = "only-of:0,1,7" }
+globals = { map = "map-world", screen_player = "only-of:1,2,7,31" }
 returns = "none"
 level = "readable"
 
@@ -35215,20 +35219,20 @@ level = "readable"
 [history_book_destruct]
 address = 0x0053e200
 args = ["ecx=end-object"]
-globals = { name_list_vbtable = "image", jgl = "drawing-jgl" }
+globals = { name_list_vbtable = "image", jgl = "only-of:0" }
 returns = "none"
 level = "readable"
 
 [history_book_delete]
 address = 0x0053e1e0
 args = ["ecx=end-object", "one-of:0,1"]
-globals = { name_list_vbtable = "image", jgl = "drawing-jgl" }
+globals = { name_list_vbtable = "image", jgl = "only-of:0" }
 level = "readable"
 
 [history_book_surface_delete]
 address = 0x0053f400
 args = ["ecx=end-object", "one-of:0,1"]
-globals = { name_list_vbtable = "image", jgl = "drawing-jgl" }
+globals = { name_list_vbtable = "image", jgl = "only-of:0" }
 level = "readable"
 
 [history_book_entry_destruct]
@@ -35606,7 +35610,7 @@ level = "readable"
 [game_menu_destruct]
 address = 0x0056c590
 args = ["ecx=end-object"]
-globals = { name_list_vbtable = "image", jgl = "drawing-jgl" }
+globals = { name_list_vbtable = "image", jgl = "only-of:0" }
 returns = "none"
 level = "readable"
 

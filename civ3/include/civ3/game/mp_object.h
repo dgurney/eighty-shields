@@ -22,8 +22,9 @@ struct MpObject : View<MpObject, MpObjectLayout> {
 
 	static constexpr int32_t up_from = 2;
 	// A byte that the game popups' poll tests: set, it polls the network's
-	// messages; clear, the network's setup screens [guess: a session is
-	// open].
+	// messages; clear, the network's setup screens. 0 from the static
+	// object, set by the network layer's set-up (0x004952c0) and never
+	// cleared [guess: the layer is up].
 	static constexpr uint32_t session_flag_at = 0x38;
 	bool up() const { return connection_state() > up_from; }
 };

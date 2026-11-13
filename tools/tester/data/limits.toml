@@ -5566,3 +5566,88 @@ why = "the button's id: the splash's eye's (0) and close button's (1), which but
 lo = 1
 hi = 31
 why = "the screen's player, which the screen's open passes (diplomacy_form_do_diplomacy, civ3/ui/diplomacy_form.cpp: me()), a player a person plays, as g:screen_player's limit"
+
+["game_popup_answer:s0"]
+lo = -2
+hi = 2147483647
+why = "the answer that the game popups' answer slot is given, which it passes on to popup_answer (civ3/ui/game_popup_slots.cpp): popup_answer:s0's"
+
+["game_popup_read_script:s5"]
+lo = -2147483648
+hi = 2147483647
+why = "the frame, which the game popups' script slot passes on to popup_read_script (civ3/ui/game_popup_slots.cpp): popup_read_script:s5's"
+
+["game_popup_close_with_head:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "not read: the slot (0x0049f240) pops its two arguments and reads neither"
+
+["game_popup_close_with_head:s1"]
+lo = -2147483648
+hi = 2147483647
+why = "not read: the slot (0x0049f240) pops its two arguments and reads neither"
+
+["game_popup_text_limit:s1"]
+lo = -2147483648
+hi = 2147483647
+why = "not read: the slot (0x0049f570) reads only its first argument, the place it writes"
+
+["game_popup_text_limit:s2"]
+lo = -2147483648
+hi = 2147483647
+why = "not read: the slot (0x0049f570) reads only its first argument, the place it writes"
+
+["replay_first_turn_caught_up:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "not read: 0x0058b8e0 pops its one argument and reads it not"
+
+["game_popup_mouse_move:s0"]
+lo = -8191
+hi = 8191
+why = "the mouse's x relative to the popup, which the window's input gives from a screen point the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp), less the popup's place on it"
+
+["game_popup_mouse_move:s1"]
+lo = -8191
+hi = 8191
+why = "the mouse's y relative to the popup, which the window's input gives from a screen point the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp), less the popup's place on it"
+
+["map_list_destroy_range:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "its one caller, main_screen_destruct (0x004df3d4), passes the redraw list's first, which main_screen_redraw_tile's inserts (0x004ed0c0) fill and nothing before the exit empties: none or a block of the heap"
+
+["map_list_destroy_range:s1"]
+lo = -2147483648
+hi = 2147483647
+why = "its one caller, main_screen_destruct (0x004df3d4), passes the redraw list's last, of the same block as its first (map_list_destroy_range:s0)"
+
+["g:game+0x4e8"]
+lo = -2147483648
+hi = 2147483647
+why = "the game's aggression setting as a global: game|aggression's"
+
+["g:scenario_difficulty_count"]
+lo = 0
+hi = 2147483647
+why = "the scenario's count of DIFF records, which the section reader takes from the file (scenario_read_difficulties, 0x005952c0; game|difficulty's why)"
+
+["g:game+0x54"]
+lo = 0
+hi = 2147483647
+why = "the game's turn (game.h, from 0 at a new game), which each turn's end increments and a save's GAME record gives back"
+
+["g:mp_object+0x38"]
+lo = 0
+hi = 1
+why = "a byte of the network object (MpObject::session_flag_at): 0 from the static object, set to 1 by the network layer's set-up (0x004952c0), which nothing clears"
+
+["trade_net|kept_steps"]
+lo = 0
+hi = 0
+why = "null before the net's first set-up, where its static initializer leaves it (civ3/game/game_statics.cpp, trade_net_initialize), as its exit's destroy finds it where no game was made, else a block of the heap that the set-up allocates (civ3/game/trade_net.cpp, set_up)"
+
+["trade_net|kept_frontier"]
+lo = 0
+hi = 0
+why = "null before the net's first set-up, where its static initializer leaves it (civ3/game/game_statics.cpp, trade_net_initialize), as its exit's destroy finds it where no game was made, else a block of the heap that the set-up allocates (civ3/game/trade_net.cpp, set_up)"
