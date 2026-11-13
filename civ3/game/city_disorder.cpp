@@ -192,11 +192,11 @@ void disorder(rc::Cpu& c, City city) {
 	if (city.status() & City::civil_disorder) {
 		if (rioting) {
 			const biq::Rules rules = the_scenario(c).rules();
-			const int32_t chance = rules.hurry_turn_penalty();
+			const int32_t chance = rules.riot_chance();
 			const int32_t size = city.population().size();
 			if (draw(c, depth, 100) < chance && city.id() != player(c, city.owner()).capital() &&
 			    (size > rules.city_level_max_size()[1] || size > rules.city_level_max_size()[0] ||
-			     draw(c, depth, 100) < 2 * rules.hurry_turn_penalty())) {
+			     draw(c, depth, 100) < 2 * rules.riot_chance())) {
 				const Ptr<biq::Building> buildings(c.mem, globals::scenario_buildings);
 				const int32_t draws = size + extra_draws;
 				for (int32_t k = 0; k <= draws; ++k) {

@@ -876,7 +876,7 @@ lo = 1
 hi = 1000
 why = "biq_rules_reset clamps it to 1..1000 (civ3/game/biq/game_rules.cpp)"
 
-["scenario|rules.hurry_turn_penalty"]
+["scenario|rules.riot_chance"]
 lo = 0
 hi = 100
 why = "biq_rules_reset clamps it to 0..100 (civ3/game/biq/game_rules.cpp)"
@@ -891,7 +891,7 @@ lo = 1
 hi = 1000
 why = "biq_rules_reset clamps it to 1..1000 (civ3/game/biq/game_rules.cpp)"
 
-["scenario|rules.riot_chance"]
+["scenario|rules.hurry_turn_penalty"]
 lo = 0
 hi = 1000
 why = "biq_rules_reset clamps it to 0..1000 (civ3/game/biq/game_rules.cpp)"

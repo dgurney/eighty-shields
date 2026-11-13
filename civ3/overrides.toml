@@ -417,7 +417,7 @@ players_spy = { address = 0x00a53c08, size = 0x20 }
 # The scenario's fields that the city's turn reads: its GOVT, GOOD, CTZN and
 # WSIZ records, the map's world size (0x34, a WSIZ index), the RULE's
 # food_per_citizen (0xd0), draft_turn_penalty (0x80),
-# citizens_per_happy_face (0x8c) and riot_chance (0xd8, by which the
+# citizens_per_happy_face (0x8c) and hurry_turn_penalty (0xd8, by which the
 # happiness divides a city's turns of unhappiness from rushing), and the
 # happy faces a marketplace makes of 0 to 11 luxuries.
 scenario_governments = { address = 0x009c71d8 }
@@ -427,7 +427,7 @@ scenario_world_sizes = { address = 0x009c7330 }
 scenario_food_per_citizen = { address = 0x009c72b4 }
 scenario_draft_turn_penalty = { address = 0x009c7264 }
 scenario_citizens_per_happy_face = { address = 0x009c7270 }
-scenario_riot_chance = { address = 0x009c72bc }
+scenario_hurry_turn_penalty = { address = 0x009c72bc }
 marketplace_luxury_faces = { address = 0x00665868, size = 0x30 }
 # The share of its race below which a xenophobic government's city gathers
 # no culture (0.51), and the key of the message of a city's pollution.

@@ -136,15 +136,15 @@ void ai_manage(Cpu& c, City city) {
 		Field<int32_t>(c.mem, order_id.addr) = city.order().id();
 	};
 	// Whether the government's hurrying by population (1) is held back by
-	// the unhappiness that rushing left: `per` times the riot chance, or
-	// `with` where it has entertainers.
+	// the unhappiness that rushing left: `per` (or `with` where it has
+	// entertainers) times the turns of unhappiness a citizen rushed leaves.
 	const auto unrest = [&](int32_t with, int32_t per) {
 		if (government_of(c, own).hurrying() != 1) return false;
 		const int32_t turns_left = city.rush_unhappy_turns();
-		const int32_t chance = Field<int32_t>(c.mem, globals::scenario_riot_chance);
+		const int32_t penalty = Field<int32_t>(c.mem, globals::scenario_hurry_turn_penalty);
 		const int32_t entertainer = static_cast<int32_t>(method_at(c, depth, civ3_best_specialist, city.addr, {0}));
 		const bool has = method_at(c, depth, civ3_city_specialists_of, city.addr, {u32(entertainer)}) != 0;
-		return turns_left >= times(has ? with : per, chance);
+		return turns_left >= times(has ? with : per, penalty);
 	};
 	// The units on its tile of a strategy, each told by its slot 0x44 that
 	// it may upgrade.

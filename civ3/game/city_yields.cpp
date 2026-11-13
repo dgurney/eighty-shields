@@ -362,7 +362,7 @@ void recompute_happiness(rc::Cpu& c, City city) {
 	happy += minus(faces, propaganda);
 	if (city.rush_unhappy_turns() > 0) {
 		const int32_t rushed = plus(quotient(c, minus(city.rush_unhappy_turns(), 1),
-		                                     rule(c, globals::scenario_riot_chance), "city_recompute_happiness"),
+		                                     rule(c, globals::scenario_hurry_turn_penalty), "city_recompute_happiness"),
 		                            1);
 		happy -= rushed;
 		city.unhappiness()[City::unhappy_oppression] += static_cast<uint8_t>(rushed);

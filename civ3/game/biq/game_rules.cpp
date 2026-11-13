@@ -161,10 +161,10 @@ CIV3_THISCALL(biq_rules_reset, 0) {
 	r.start_unit_2() = -1;
 	r.flag_unit() = -1;
 	r.cities_per_army() = clamp(c, 1, 1, 1000);
-	r.hurry_turn_penalty() = clamp(c, 0, 0, 100);
+	r.riot_chance() = clamp(c, 0, 0, 100);
 	r.draft_turn_penalty() = clamp(c, 0, 0, 1000);
 	r.citizens_per_happy_face() = clamp(c, 1, 1, 1000);
-	r.riot_chance() = clamp(c, 0, 0, 1000);
+	r.hurry_turn_penalty() = clamp(c, 0, 0, 1000);
 	r.love_king_min_population() = clamp(c, 0, 0, 1000);
 	r.border_expansion_multiplier() = clamp(c, 1, 1, 1000000);
 	if (const uint32_t names = r.culture_level_names().get()) civ3::direct<civ3::crt::operator_delete>(c, names);
@@ -326,7 +326,7 @@ CIV3_THISCALL(biq_rules_read, 1) {
 	if (const uint32_t n = static_cast<uint32_t>(r.spaceship_part_count().get()); n && r.spaceship_parts())
 		in.field(r.spaceship_parts().get(), n << 2);
 	in.group({{r.advanced_barbarian().addr, 4}, {r.basic_barbarian().addr, 4}, {r.barbarian_sea_unit().addr, 4},
-	          {r.cities_per_army().addr, 4}, {r.hurry_turn_penalty().addr, 4}, {r.draft_turn_penalty().addr, 4},
+	          {r.cities_per_army().addr, 4}, {r.riot_chance().addr, 4}, {r.draft_turn_penalty().addr, 4},
 	          {r.shield_cost_in_gold().addr, 4}, {r.fortress_defence_bonus().addr, 4},
 	          {r.citizens_per_happy_face().addr, 4}, {r.unknown_90().addr, 4}, {r.unknown_94().addr, 4},
 	          {r.forest_shields().addr, 4}, {r.shield_value_in_gold().addr, 4},
@@ -335,7 +335,7 @@ CIV3_THISCALL(biq_rules_read, 1) {
 	          {r.building_defence_bonus().addr, 4}, {r.citizen_defence_bonus().addr, 4},
 	          {r.default_money_resource().addr, 4}, {r.air_intercept_chance().addr, 4},
 	          {r.stealth_intercept_chance().addr, 4}, {r.starting_treasury().addr, 4}, {r.unknown_cc().addr, 4},
-	          {r.food_per_citizen().addr, 4}, {r.river_defence_bonus().addr, 4}, {r.riot_chance().addr, 4},
+	          {r.food_per_citizen().addr, 4}, {r.river_defence_bonus().addr, 4}, {r.hurry_turn_penalty().addr, 4},
 	          {r.scout_unit().addr, 4}, {r.captured_unit().addr, 4}, {r.road_movement_rate().addr, 4},
 	          {r.start_unit_1().addr, 4}, {r.start_unit_2().addr, 4}, {r.love_king_min_population().addr, 4}});
 	in.group({{r.city_level_defence_bonus().addr, 12}, {r.city_level_max_size().addr, 12}});
@@ -367,12 +367,12 @@ int32_t civ3::biq::rules::write(rc::Cpu& c, Rules r, gaddr<CrtFile> file) {
 	if (const uint32_t n = static_cast<uint32_t>(r.spaceship_part_count().get()); n && r.spaceship_parts())
 		w.field(r.spaceship_parts().get(), n << 2);
 	w.fields(r.advanced_barbarian(), r.basic_barbarian(), r.barbarian_sea_unit(), r.cities_per_army(),
-	         r.hurry_turn_penalty(), r.draft_turn_penalty(), r.shield_cost_in_gold(), r.fortress_defence_bonus(),
+	         r.riot_chance(), r.draft_turn_penalty(), r.shield_cost_in_gold(), r.fortress_defence_bonus(),
 	         r.citizens_per_happy_face(), r.unknown_90(), r.unknown_94(), r.forest_shields(),
 	         r.shield_value_in_gold(), r.citizen_value_in_shields(), r.default_difficulty(),
 	         r.battle_created_unit(), r.build_army_unit(), r.building_defence_bonus(), r.citizen_defence_bonus(),
 	         r.default_money_resource(), r.air_intercept_chance(), r.stealth_intercept_chance(),
-	         r.starting_treasury(), r.unknown_cc(), r.food_per_citizen(), r.river_defence_bonus(), r.riot_chance(),
+	         r.starting_treasury(), r.unknown_cc(), r.food_per_citizen(), r.river_defence_bonus(), r.hurry_turn_penalty(),
 	         r.scout_unit(), r.captured_unit(), r.road_movement_rate(), r.start_unit_1(), r.start_unit_2(),
 	         r.love_king_min_population(), r.city_level_defence_bonus(), r.city_level_max_size(),
 	         r.fortification_defence_bonus(), r.culture_level_count());

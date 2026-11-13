@@ -203,7 +203,7 @@ struct RulesLayout {
 	int32_t basic_barbarian;           // 0x070
 	int32_t barbarian_sea_unit;        // 0x074
 	int32_t cities_per_army;           // 0x078
-	int32_t hurry_turn_penalty;        // 0x07c
+	int32_t riot_chance;               // 0x07c, in 100: the riot's chance in a city in disorder (city_disorder.cpp)
 	int32_t draft_turn_penalty;        // 0x080
 	int32_t shield_cost_in_gold;       // 0x084
 	int32_t fortress_defence_bonus;    // 0x088
@@ -226,7 +226,7 @@ struct RulesLayout {
 	int32_t unknown_cc;                // 0x0cc, nothing resets it
 	int32_t food_per_citizen;          // 0x0d0
 	int32_t river_defence_bonus;       // 0x0d4
-	int32_t riot_chance;               // 0x0d8
+	int32_t hurry_turn_penalty;        // 0x0d8, a rush's turns of unhappiness per citizen it takes
 	int32_t scout_unit;                // 0x0dc, a PRTO index
 	int32_t captured_unit;             // 0x0e0, a PRTO index
 	int32_t road_movement_rate;        // 0x0e4
@@ -254,7 +254,7 @@ static_assert(offsetof(RulesLayout, advanced_barbarian) == 0x06c);
 static_assert(offsetof(RulesLayout, basic_barbarian) == 0x070);
 static_assert(offsetof(RulesLayout, barbarian_sea_unit) == 0x074);
 static_assert(offsetof(RulesLayout, cities_per_army) == 0x078);
-static_assert(offsetof(RulesLayout, hurry_turn_penalty) == 0x07c);
+static_assert(offsetof(RulesLayout, riot_chance) == 0x07c);
 static_assert(offsetof(RulesLayout, draft_turn_penalty) == 0x080);
 static_assert(offsetof(RulesLayout, shield_cost_in_gold) == 0x084);
 static_assert(offsetof(RulesLayout, fortress_defence_bonus) == 0x088);
@@ -277,7 +277,7 @@ static_assert(offsetof(RulesLayout, starting_treasury) == 0x0c8);
 static_assert(offsetof(RulesLayout, unknown_cc) == 0x0cc);
 static_assert(offsetof(RulesLayout, food_per_citizen) == 0x0d0);
 static_assert(offsetof(RulesLayout, river_defence_bonus) == 0x0d4);
-static_assert(offsetof(RulesLayout, riot_chance) == 0x0d8);
+static_assert(offsetof(RulesLayout, hurry_turn_penalty) == 0x0d8);
 static_assert(offsetof(RulesLayout, scout_unit) == 0x0dc);
 static_assert(offsetof(RulesLayout, captured_unit) == 0x0e0);
 static_assert(offsetof(RulesLayout, road_movement_rate) == 0x0e4);
@@ -303,12 +303,12 @@ struct Rules : View<Rules, RulesLayout> {
 	using View::View;
 	static constexpr uint32_t tag = fourcc("RULE");
 	CIV3_FIELDS(vtable, unread, city_level_names, spaceship_parts, advanced_barbarian, basic_barbarian,
-	            barbarian_sea_unit, cities_per_army, hurry_turn_penalty, draft_turn_penalty, shield_cost_in_gold,
+	            barbarian_sea_unit, cities_per_army, riot_chance, draft_turn_penalty, shield_cost_in_gold,
 	            fortress_defence_bonus, citizens_per_happy_face, unknown_90, unknown_94, forest_shields,
 	            shield_value_in_gold, citizen_value_in_shields, default_difficulty, battle_created_unit,
 	            build_army_unit, building_defence_bonus, citizen_defence_bonus, default_money_resource,
 	            air_intercept_chance, stealth_intercept_chance, spaceship_part_count, starting_treasury, unknown_cc,
-	            food_per_citizen, river_defence_bonus, riot_chance, scout_unit, captured_unit, road_movement_rate,
+	            food_per_citizen, river_defence_bonus, hurry_turn_penalty, scout_unit, captured_unit, road_movement_rate,
 	            start_unit_1, start_unit_2, love_king_min_population, city_level_defence_bonus, city_level_max_size,
 	            fortification_defence_bonus, culture_level_names, border_expansion_multiplier, culture_level_count,
 	            border_factor, future_tech_cost, golden_age_turns, max_research_turns, min_research_turns,

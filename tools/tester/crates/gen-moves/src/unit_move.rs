@@ -1383,7 +1383,7 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     }
     // What a city's happiness, which a military unit's police change, reads as city_turn's worlds have it:
     // the rules it divides by and the players' counts of their buildings.
-    for name in ["scenario_citizens_per_happy_face", "scenario_draft_turn_penalty", "scenario_riot_chance"] {
+    for name in ["scenario_citizens_per_happy_face", "scenario_draft_turn_penalty", "scenario_hurry_turn_penalty"] {
         if let Some(a) = cx.places.get(name) {
             cx.st.write32(*a, cx.rng.choice(&[1, 2, 3, 20]));
         }

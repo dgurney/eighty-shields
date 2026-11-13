@@ -879,7 +879,7 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>, shown: bool) -> R<i64> {
     let good = records(cx.rng, goods.max(1), GOOD_SIZE, &mut [(GOOD_TYPE, &mut |rng, _| rng.choice(&[0, 1, 1, 2]))]);
     t.goods_at = place_sparse(cx, &good)?;
     cx.st.write32(cx.places["scenario_goods"], t.goods_at);
-    for (name, edge_value) in [("scenario_food_per_citizen", 2), ("scenario_draft_turn_penalty", 20), ("scenario_citizens_per_happy_face", 2), ("scenario_riot_chance", 20)] {
+    for (name, edge_value) in [("scenario_food_per_citizen", 2), ("scenario_draft_turn_penalty", 20), ("scenario_citizens_per_happy_face", 2), ("scenario_hurry_turn_penalty", 20)] {
         // The divisors are at least 1, as the game divides by them unchecked; the edge world has them at
         // their least.
         let v = if zero {
