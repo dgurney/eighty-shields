@@ -14,6 +14,16 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "save_read_magic's (0x005cdc50, the next function): exit, which never returns (noreturn), is the fatal error's last call (0x005cdc43), and the bytes after it are padding (0x005cdc4b to 0x005cdc4f) that the blocks' search takes for the call's fall-through into the next function",
     },
     Unreachable {
+        name: "biq_leader_set_start_unit",
+        blocks: &[0x005E4A49, 0x005E4A55],
+        reason: "the count's clamps to 1 and to 25: its only caller, biq_leader_assign, pushes a count of 1 (0x005e42dd, civ3/game/biq/leader.cpp)",
+    },
+    Unreachable {
+        name: "text_change_case",
+        blocks: &[0x005CDA0B, 0x005CDA1A],
+        reason: "the cases 2 (CharUpperA) and 1 (toupper of the first): its callers, player_leader_pronoun's (0x0055a18d, 0x0055a1fd; civ3/game/player_names.cpp), push 0",
+    },
+    Unreachable {
         name: "main_screen_destruct",
         blocks: &[0x004DF3BF, 0x004DF3F6, 0x004DF3FB],
         reason: "the redraw list's erase's move of the elements after the range, a loop from its last to its last behind `cmp eax, eax` (0x004df3b1); and the vector's destructor's destroy of [first, last) (0x004df3ec), after the erase set its last to its first (0x004df3df): between them only the animator's destructor runs (0x004ee8c0), which frees the animator's vectors and destroys its animation (0x004023a0: the animation's sprites and owned object), and the list's only adder is main_screen_redraw_tile (0x004ed0c0)",

@@ -5042,7 +5042,7 @@ level = "native"
 # A tile's effect's destructor: its animation's (0x004023a0).
 [tile_effect_destruct]
 address = 0x004efb60
-args = ["ecx=pointer:0x40"]
+args = ["ecx=tile-effect"]
 level = "readable"
 
 # The players' scan for an enemy near a tile (civ3/game/enemy_scan.cpp), over
@@ -6215,10 +6215,11 @@ args = ["ecx=menu-object", "menu-id"]
 level = "native"
 
 # Its callers split from 0 to their menus' last item, past 0x16 or 0x2a
-# items, by pages of as many (main_screen.cpp, main_screen_jobs.cpp).
+# items, by pages of as many (main_screen.cpp, main_screen_jobs.cpp): a last
+# item of 0x2a to the menu's 0x100 slots less one.
 [context_menu_split]
 address = 0x004d7af0
-args = ["ecx=right-click-menu", "only-of:0", "span:0,40", "only-of:0x16,0x2a"]
+args = ["ecx=right-click-menu", "only-of:0", "span:42,255", "only-of:0x16,0x2a"]
 globals = { text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "none"
 level = "readable"
@@ -7534,11 +7535,13 @@ globals = { map = "map-world" }
 returns = "al"
 level = "native"
 
-# Its callers' numbers are of tiles around one (combat_units.cpp, the units'
-# moves' animations).
+# Its callers' numbers are of tiles around one: the fight's direction that
+# unit_retreat passes (combat_units.cpp, fighter.attack_direction's 0 to 8),
+# map_direction's 1 to 8 plus 4 (0x005cb547), and unit_animate_move's
+# direction where it is 9 or more (0x005baea2).
 [neighbor_direction]
 address = 0x005e6d70
-args = ["span:0,48"]
+args = ["span:0,12"]
 level = "readable"
 
 [path_finder_find]
@@ -9473,11 +9476,12 @@ returns = "none"
 level = "native"
 
 # Its callers spread a title by 2 spaces (the advisors' and the screens'),
-# and read none of the arguments' slots, which the original walks its text
-# with.
+# or by 1 (0x00497fc2, 0x0049803f), with an unread room of 0x104 (temp_str's)
+# or 0x1000 (scenario_screen.cpp's), and read none of the arguments' slots,
+# which the original walks its text with.
 [text_spread]
 address = 0x005cda40
-args = ["case-text", "int32", "only-of:0x20", "only-of:2"]
+args = ["case-text", "only-of:0x104,0x1000", "only-of:0x20", "only-of:1,2"]
 dead_args = true
 level = "readable"
 
@@ -10396,11 +10400,12 @@ globals = { map = "map-world", "game+0x24" = "one-of:0,0x4000,0x20000,0x24000" }
 returns = "al"
 level = "native"
 
-# Its callers' counts are 1 or a count of idle workers, their kinds -1 or a
-# CTZN record's index (city_restore_order, ai_city_slots.cpp).
+# Its callers' counts are 1 or a count of idle workers that they asked to be
+# more than 0 (the AI's loop, ai_city_slots.cpp), their kinds -1 or a CTZN
+# record's index (city_restore_order, ai_city_slots.cpp).
 [city_add_specialists]
 address = 0x004ba850
-args = ["ecx=turn-city", "only-of:0,1,2,3", "bool", "only-of:0xffffffff,0,1,2"]
+args = ["ecx=turn-city", "only-of:1,2,3", "bool", "only-of:0xffffffff,0,1,2"]
 globals = { map = "map-world", float_100 = "image" }
 level = "native"
 
@@ -11725,13 +11730,13 @@ level = "readable"
 [scroll_bar_defaults_small]
 address = 0x0054cb90
 args = []
-globals = { "small_scroll_thumb_sprite+0x18" = "only-of:12,16" }
+globals = { "small_scroll_thumb_sprite+0x18" = "only-of:10" }
 level = "readable"
 
 [scroll_bar_defaults_large]
 address = 0x0054caf0
 args = []
-globals = { "scroll_thumb_sprite+0x18" = "only-of:16,20" }
+globals = { "scroll_thumb_sprite+0x18" = "only-of:20" }
 level = "readable"
 
 [tech_picture]
@@ -18548,9 +18553,12 @@ globals = { jgl = "object:jgl_is_rgb565@0xb4", fonts = "table:0x19:pointer-or-nu
 returns = "none"
 level = "readable"
 
+# Its callers' pixels are a surface's 16-bit words, color_from_rgb's, their
+# drawings' callers' colours and the minimap's colours with the top bit set
+# (0x0057ab56 to 0x0057aba4).
 [color_red_byte]
 address = 0x005508d0
-args = ["int32"]
+args = ["only-of:0,0x1f,0x7e0,0xf800,0x7fff,0xffff,0x80002515,0x80001295,0x80001c11,0x80000e11,0x8000026b,0x8000012b"]
 globals = { jgl = "either-format-jgl" }
 level = "readable"
 
@@ -20068,9 +20076,11 @@ level = "native"
 # values (cdecl (count, indices, values, descending)): for each value from
 # the greatest (with `descending`, the least), the entries of that value
 # swapped to the end of the part not yet sorted.
+# Its callers sort the 9 causes of disorder (city_form_methods.cpp) or a
+# map's tiles (map_placement.cpp, at least 16 by 16 halved), both descending.
 [sort_by_values]
 address = 0x005cdcd0
-args = ["only-of:0,1,2,5,9,16", "sort-indices", "sort-values", "bool"]
+args = ["only-of:9,128", "sort-indices", "sort-values", "only-of:1"]
 dead_args = true
 level = "readable"
 
@@ -20324,7 +20334,7 @@ level = "native"
 [request_redraw]
 address = 0x0056d030
 args = []
-globals = { map_view_flags = "one-of:0,1,2,3,0x80" }
+globals = { map_view_flags = "one-of:0,1,2,3" }
 returns = "none"
 level = "readable"
 
@@ -35460,7 +35470,7 @@ level = "native"
 
 [text_change_case]
 address = 0x005cda00
-args = ["case-text", "only-of:0,1,2"]
+args = ["case-text", "only-of:0"]
 level = "readable"
 
 [civilization_color]
@@ -36240,7 +36250,7 @@ level = "native"
 # 0x004dd800 computes (0x004ddb13).
 [neighbor_index_of_offset]
 address = 0x005e6d20
-args = ["span:-6,6", "span:-6,6", "one-of:0,9,21,25,45"]
+args = ["span:-6,6", "span:-6,6", "one-of:9,21,25,45"]
 level = "readable"
 
 # The map's queries of the tiles around a place (civ3/game/map_queries.cpp):
@@ -36268,9 +36278,12 @@ level = "native"
 
 # What they call: the direction of an offset, by its octant. The original
 # keeps the sign of dx in its argument's low byte, which no caller reads.
+# Its callers' offsets are two tiles' differences, each brought within half
+# the map's size (river_defence_bonus, map_queries.cpp; 0x0056ce59), or a
+# ring's (neighbor_direction): at most 181 either way.
 [direction_of_offset]
 address = 0x005e6da0
-args = ["int32", "int32"]
+args = ["span:-181,181", "span:-181,181"]
 dead_args = true
 level = "readable"
 
@@ -36751,11 +36764,11 @@ level = "native"
 address = 0x0053e4b0
 recompiled = true
 
-# Its callers' argument is scenario_load's own (0x0059b030, campaign_screen's
-# find), which the screen keeps unread here.
+# Its callers' argument is scenario_load's own flag (0x0059b030, 0 or 1) or
+# campaign_screen's find's 0 (0x004aaa92), which the screen keeps unread here.
 [scenario_screen_construct]
 address = 0x0059cc90
-args = ["ecx=pointer:0x290c", "int32"]
+args = ["ecx=pointer:0x290c", "only-of:0,1"]
 level = "readable"
 
 [scenario_screen_destruct]
@@ -36778,11 +36791,11 @@ address = 0x005e4270
 args = ["ecx=section-object:leader", "section-object:leader"]
 level = "readable"
 
-# One of its start units set (biq_leader_assign's: each of its new array's,
-# -1 of 1).
+# One of its start units set (biq_leader_assign's, its only caller: each of
+# its new array's, one of no type, 0x005e42dd to 0x005e42e4).
 [biq_leader_set_start_unit]
 address = 0x005e4a40
-args = ["ecx=section-object:leader", "only-of:0", "int32", "span:-1,30"]
+args = ["ecx=section-object:leader", "only-of:0", "only-of:0xffffffff", "only-of:1"]
 level = "readable"
 
 # The tutorial's popup's destructor and deleting destructor, its vtable's
@@ -37305,9 +37318,11 @@ args = []
 globals = { instance_mutex = "one-of:0,0x1234" }
 level = "readable"
 
+# Its callers' pixels are color_red_byte's callers' (0x00578620 to
+# 0x0057ac3b).
 [color_green_byte]
 address = 0x0057b200
-args = ["int32"]
+args = ["only-of:0,0x1f,0x7e0,0xf800,0x7fff,0xffff,0x80002515,0x80001295,0x80001c11,0x80000e11,0x8000026b,0x8000012b"]
 globals = { jgl = "either-format-jgl" }
 level = "readable"
 
@@ -37344,7 +37359,8 @@ level = "readable"
 # Its callers' units are the world's (unit_set_moving).
 [animator_add_moving]
 address = 0x004f0290
-args = ["ecx=animator-moving", "pointer:4"]
+args = ["ecx=animator-moving", "query-unit"]
+globals = { map = "map-world" }
 level = "readable"
 
 [unit_set_moving]

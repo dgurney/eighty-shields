@@ -5656,3 +5656,96 @@ why = "null before the network's first set-up, where its static initializer leav
 lo = -2147483648
 hi = 2147483647
 why = "the trait's index, from callers through the civilization's vtable (its slot 0), which cannot be told apart to bound it: the hand-written ones pass 0 to 7 and the traits' constants, the recompiled ones are virtual calls; the shift's count is taken mod 32, so any int is defined"
+
+["city_hud_icon_at:s0"]
+lo = 0
+hi = 8191
+why = "the mouse's x on the screen, which main_screen_city_box_at (0x004ead4d) passes from its callers, the main screen's left down and right up (civ3/ui/main_screen_mouse.cpp), whose point the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
+
+["city_hud_icon_at:s1"]
+lo = 0
+hi = 8191
+why = "the mouse's y on the screen, which main_screen_city_box_at (0x004ead4d) passes from its callers, the main screen's left down and right up (civ3/ui/main_screen_mouse.cpp), whose point the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
+
+["city_hud_icon_at:s2"]
+mask = 0xFFFFFFFF
+why = "unread: main_screen_city_box_at (0x004ead4a) pushes the city it asks, its ecx, which its callers give as the main screen's clicked city, null before any click (left down, civ3/ui/main_screen_mouse.cpp), or a slot of their frame (right up)"
+
+["city_hurry_price:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "the price before the AI's discount: the citizens for the shields left, which citizens_for divides by the RULE's citizen value in shields, a dword its reader takes unchecked (input:g:scenario_citizen_value_in_shields), so 0 where the value is more than the shields left, doubled for an order with none yet; or their gold, the shield value in gold (1 to 1000) times the shields left (city_hurry.cpp: city_hurry_citizens, city_can_hurry, city_pay_hurry)"
+
+["city_add_specialists:s2"]
+lo = -1
+hi = 2147483647
+why = "the specialists' kind: -1 for the best, which the AI passes where no CTZN record is worth more than 0 to it or has its tech (ai_city_slots.cpp, the idle workers' loop), or the record it chose, or best_specialist's (city_restore_order, city_tiles.cpp): an index of the CTZN section's count, which the scenario's loader takes from the file unchecked (scenario_load_file, 0x00594290)"
+
+["context_menu_split:s1"]
+lo = 22
+hi = 255
+why = "the menu's last item, its count less one, which its callers split only past 0x16 (main_screen_jobs.cpp; 0x004e79ed) or 0x2a items (main_screen.cpp; 0x004e990d), below the 0x100 slots that add_item keeps the count within (civ3/ui/context_menu.cpp)"
+
+["context_menu_split:s2"]
+values = [0x16, 0x2a]
+why = "a page's items, the constants its callers push: 0x16 for the production menu (main_screen_jobs.cpp; 0x004e79f3) and 0x2a for the map's unit menu (main_screen.cpp; 0x004e9913)"
+
+["direction_of_offset:s0"]
+lo = -181
+hi = 181
+why = "an offset's x: two tiles' difference brought within half the map's width (river_defence_bonus, civ3/game/map_queries.cpp; 0x0056ce1e to 0x0056ce55), a map that the new game's setup makes at most 362 wide (game_set_up, 0x0054e140), or a ring's offset (neighbor_direction, 0x005e6d94)"
+
+["direction_of_offset:s1"]
+lo = -181
+hi = 181
+why = "an offset's y: two tiles' difference brought within half the map's height (river_defence_bonus, civ3/game/map_queries.cpp; 0x0056ce2d to 0x0056ce55), a map that the new game's setup makes at most 362 high (game_set_up, 0x0054e140), or a ring's offset (neighbor_direction, 0x005e6d94)"
+
+["neighbor_direction:s0"]
+lo = 0
+hi = 12
+why = "a tile's number around another: unit_retreat passes the fight's attack direction (civ3/game/combat_units.cpp, retreat), 0 to 8 while it is fought (scenario|fighter.attack_direction), and the move's animation map_direction's 1 to 8 plus 4 (0x005cb53b)"
+
+["count_bits:s0"]
+mask = 0xFFFFFFFF
+why = "a set of players: the game's player_bits, any of a game's (game|player_bits), which most of its callers pass (game_start.cpp, ai_diplomacy.cpp, diplomacy_value.cpp, attitude.cpp, unit_finds.cpp, victory.cpp; 0x00440bd4, 0x004f1e6a, 0x0053ea2e, 0x005a1157), or a set their loops build, empty where no player qualifies (0x004796ab, 0x004f2dff, 0x004f6ccf, 0x00569dcf)"
+
+["unit_holders_toward:s0"]
+lo = 1
+hi = 8
+why = "a move's direction: main_screen_move_unit passes the one to the tile it was asked to step to, map_neighbor_index's 1 to 8 of the tiles beside the unit, and returns before it for 0 (civ3/ui/main_screen_actions.cpp), and unit_escorted_step a step's (civ3/game/unit_move.cpp)"
+
+["animation_player_palette:s0"]
+lo = 0
+hi = 31
+why = "the player whose colours the art takes: the screen's player (civ3/ui/animator.cpp) or a city's or unit's owner (city_form_methods.cpp, main_screen_goto.cpp), any of the game's, whose players the new game's setup clamps to 1..31 with the barbarians (civ3/game/new_game.cpp, players_max)"
+
+["civilization_civ_color:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "the player's colour scheme (player_civ_color, civ3/game/player_names.cpp): choose_colours (civ3/game/game_start.cpp) gives the leader's colour, the race's default or unique colour, the RACE record's int32s that its reader takes unchecked (scenario.civilizations[]|default_colour), or the first free one"
+
+["color_red_byte:s0"]
+mask = 0xFFFFFFFF
+why = "a pixel: a surface's 16-bit word (0x0057864b, 0x00578892), color_from_rgb's (0x0054d0c8, 0x0057abb2), a colour that its drawing's caller gives (0x0057865b, 0x005788a2), or the minimap's colours with the top bit set, 0x80000000 and up (0x0057ab56 to 0x0057aba4)"
+
+["color_green_byte:s0"]
+mask = 0xFFFFFFFF
+why = "a pixel: a surface's 16-bit word (0x0057860e, 0x00578855), a colour that its drawing's caller gives (0x0057862a, 0x00578871), or the minimap's colours with the top bit set, 0x80000000 and up (0x0057ab56 to 0x0057aba4, pushed at 0x0057ac3a)"
+
+["city_add_specialists:s0"]
+lo = 1
+hi = 2147483647
+why = "the workers to make specialists: 1 (ai_city_slots.cpp's loop, city_restore_order in city_tiles.cpp) or the city's idle workers, which the AI asked to be more than 0 just before (ai_city_slots.cpp; 0x00435b6b): a count of the city's citizens (citizens.cpp, idle_workers), whose list nothing bounds but its growth"
+
+["sort_by_values:s0"]
+lo = 9
+hi = 65535
+why = "the entries sorted: the city screen's 9 causes of disorder (city_form_methods.cpp; 0x0041f14e) or the map's tiles (map_placement.cpp; 0x005ef1e0), a 16-bit count (map_slots.cpp, allocate_tiles) of a map that the new game's setup makes at least 16 by 16 (game_set_up, 0x0054e140), 128 tiles"
+
+["g:map_view_flags"]
+values = [0, 1, 2, 3]
+why = "the main screen's map view's flags, 0 from its construction, which its writers only set bits of: 1 (request_redraw, civ3/game/sight.cpp; 0x00494b7e, 0x004eee06, 0x004eefee, 0x0055b331) and 2 (civ3/game/city_founding.cpp; 0x004aec3a), and that nothing clears"
+
+["text_spread:s3"]
+values = [1, 2]
+why = "the spaces after each character, the constants its callers push: 2 for the advisors' and screens' titles, 1 at 0x00497f91 and 0x0049800e"

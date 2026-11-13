@@ -337,6 +337,7 @@ pub const UI_ORDER: &[&str] = &[
     "palette-animation",
     "animation-summary",
     "animator-moving",
+    "tile-effect",
     "bits-surface",
     "either-format-jgl",
     "text-room",

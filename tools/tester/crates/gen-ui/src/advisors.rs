@@ -365,10 +365,10 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             int(at)
         }
         "sort-indices" | "sort-values" => {
-            // The arrays sort_by_values orders, room for the most its callers sort (9 causes of
-            // unhappiness, city_form_methods.cpp; a map's tiles, map_placement.cpp, more): indices 0 up, and
-            // values of a small span, some equal.
-            let n = 16;
+            // The arrays sort_by_values orders, room for the counts the tests sort (9 causes of
+            // unhappiness, city_form_methods.cpp; the least map's 128 tiles, map_placement.cpp): indices 0
+            // up, and values of a small span, some equal.
+            let n = 128;
             let words: Vec<i64> = if base == "sort-indices" {
                 (0..n).collect()
             } else {
@@ -493,6 +493,15 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let at = place(cx, 0x1810)?;
             let n = cx.rng.choice(&[0, 1, 7, 0x1FF, 0x200]);
             cx.st.write(at + 0x180C, &d(n));
+            int(at)
+        }
+        "tile-effect" => {
+            // A tile's effect (animator_remove_effect's, civ3/ui/animator.cpp): an allocation of 0x40 of its
+            // own, its animation at 0xc. The record's effects all lay where the last walk before them had a
+            // unit, which pointee (civ3/state/value_hash.cpp) takes them for: it goes by the last walk's
+            // objects, and a unit freed since leaves its memory to later allocations. Its bytes are no unit's.
+            let at = place(cx, 0x40)?;
+            reached_bytes(cx, at, "a tile's effect, an allocation of its own that the record took for the unit the last walk had at its address", 0x40);
             int(at)
         }
         "labels-path" => {
@@ -670,6 +679,7 @@ pub fn module() -> Module {
         kind("palette-animation", 1, &["thiscall0", "thiscall3"]),
         KindDecl::new("animation-summary", 1),
         KindDecl::new("animator-moving", 1),
+        KindDecl::new("tile-effect", 1),
         kind("bits-surface", 1, &["thiscall0"]),
         kind("either-format-jgl", 1, &["drawing_rgb565"]),
         KindDecl::new("building-index", 1),

@@ -696,7 +696,7 @@ city_next_in_queue = { frame = [], registers = [] }
 city_not_capped_or_starving = { frame = [], registers = [] }
 city_on_sea = { frame = [], registers = [] }
 city_order_cost = { frame = [], registers = [] }
-city_order_extra_shields = { frame = [], registers = ["ecx", "edx"] }
+city_order_extra_shields = { frame = [], registers = ["ecx"] }
 city_order_turns = { frame = [], registers = [] }
 city_owner_at = { frame = [], registers = [] }
 city_pay_hurry = { frame = [], registers = [] }
