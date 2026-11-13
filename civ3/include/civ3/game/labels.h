@@ -21,6 +21,8 @@ inline constexpr uint32_t ok = 0x374;               // "OK"
 inline constexpr uint32_t cancel = 0x378;           // "Cancel"
 inline constexpr uint32_t and_word = 0x510;         // "and"
 inline constexpr uint32_t civilopedia = 0x514;      // "Civilopedia"
+inline constexpr uint32_t at_war = 0x568;           // "at War"
+inline constexpr uint32_t at_peace = 0x56c;         // "at Peace"
 inline constexpr uint32_t gold = 0x578;             // "gold"
 inline constexpr uint32_t unhappiness_causes = 0x57c; // "Unhappiness Causes"
 // The United Nations' ballot ("Abstain") and its results' "abstains" and

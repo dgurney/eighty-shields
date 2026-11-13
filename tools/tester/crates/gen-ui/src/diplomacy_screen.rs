@@ -386,6 +386,9 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let at = cx.places["diplomacy_form"];
             Ok(Val::Bytes(form_data(cx, edge, at)?))
         }
+        // The screen's player, whom its own command lets choose whom to talk to (the do_diplomacy's call
+        // passes it).
+        "diplomacy-me" => int(cx.ctx.screen_player.expect("a diplomacy-me needs a trader-screen before it")),
         // Either side's offers to the other party of the last form, the lists its words name.
         "diplomacy-form-offers" => {
             let at = cx.ctx.get::<LastForm>().expect("a form's offers need the form before them").0;
@@ -430,6 +433,7 @@ pub fn module() -> Module {
         kind("diplomacy-choices", 5, &["thiscall0", "thiscall1", "thiscall3", "art_size"]).wide(),
         civ3_gen_core::registry::KindDecl::new("diplomacy-wrap-text", 2),
         civ3_gen_core::registry::KindDecl::new("diplomacy-form-offers", 2),
+        civ3_gen_core::registry::KindDecl::new("diplomacy-me", 1),
         civ3_gen_core::registry::KindDecl::new("voice-peer", 4),
         civ3_gen_core::registry::KindDecl::new("diplomacy-x", 4),
         civ3_gen_core::registry::KindDecl::new("diplomacy-y", 4),

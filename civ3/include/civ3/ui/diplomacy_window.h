@@ -34,6 +34,12 @@ void diplomacy_form_leave(rc::Cpu& c, DiplomacyForm self, uint8_t keep_art);
 // [guess: an alliance], else asks.
 bool diplomacy_form_confirm_war(rc::Cpu& c, DiplomacyForm self, int32_t other);
 
+// The player whom `me` talks to, as a popup asks (0x0050df80, for the
+// player's own command): of the others in the game that it has met, each
+// with its formal name and whether the two are at war; the one chosen, or
+// -1 where there is none to choose.
+int32_t diplomacy_form_choose_player(rc::Cpu& c, DiplomacyForm self, int32_t me);
+
 // The chat's line sent (0x0051c590), unless it is empty: the field
 // emptied, and the line as a network message to the player's own slot and
 // to the other's.
@@ -131,6 +137,7 @@ CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_poll, diplomacy_form_poll);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_open, diplomacy_form_open);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_leave, diplomacy_form_leave);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_confirm_war, diplomacy_form_confirm_war);
+CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_choose_player, diplomacy_form_choose_player);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_send_chat, diplomacy_form_send_chat);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_key, diplomacy_form_key);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_route_key, diplomacy_form_route_key);

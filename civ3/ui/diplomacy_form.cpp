@@ -77,7 +77,7 @@ CIV3_HAND_WRITTEN(player_civ_formal_name);
 CIV3_RECOMPILED(text_param_int);
 CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(player_check_contact);
-CIV3_RECOMPILED(diplomacy_form_choose_player);
+CIV3_HAND_WRITTEN(diplomacy_form_choose_player);
 CIV3_RECOMPILED(player_ai_would_meet_with);
 CIV3_RECOMPILED(mp_send_audience);
 CIV3_RECOMPILED(player_make_contact);

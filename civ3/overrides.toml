@@ -1189,6 +1189,7 @@ str_dipl_act_of_aggression = { address = 0x006842c4, size = 27 }
 str_dipl_best_unit = { address = 0x006842e0, size = 20 }
 str_dipl_cultural = { address = 0x006842f4, size = 20 }
 str_advice_deal_accept = { address = 0x0072a3d4, size = 29 }
+str_pick_whom = { address = 0x00729d5c, size = 9 }
 str_advice_deal_weak_reject = { address = 0x0072a3b0, size = 33 }
 str_advice_deal_neutral_reject = { address = 0x0072a38c, size = 36 }
 str_advice_deal_strong_reject = { address = 0x0072a368, size = 35 }
@@ -25932,7 +25933,9 @@ recompiled = true
 
 [diplomacy_form_choose_player]
 address = 0x0050df80
-recompiled = true
+args = ["ecx=diplomacy-form", "diplomacy-me"]
+globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table", str_space = "image", str_open_paren = "image", str_close_paren = "image" }
+level = "readable"
 
 [mp_pump]
 address = 0x00469880

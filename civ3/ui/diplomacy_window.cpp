@@ -43,6 +43,10 @@ CIV3_HAND_WRITTEN(window_route_key);
 CIV3_RECOMPILED(voice_transmit_stop);
 CIV3_RECOMPILED(diplomacy_form_destruct);
 CIV3_HAND_WRITTEN(popup_show);
+CIV3_HAND_WRITTEN(popup_form_set_text);
+CIV3_HAND_WRITTEN(popup_add_choice);
+CIV3_HAND_WRITTEN(player_civ_formal_name);
+CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(surface_copy_at);
 CIV3_HAND_WRITTEN(pump_messages_idle);
 CIV3_HAND_WRITTEN(form_redraw);
@@ -178,6 +182,43 @@ bool diplomacy_form_confirm_war(rc::Cpu& c, DiplomacyForm, int32_t other) {
 	const bool confirmed = ask(globals::str_confirm_war) != 1;
 	destruct_game_popup<GamePopupInlines{Inline::once, Inline::once}>(c, depth, popup);
 	return confirmed;
+}
+
+int32_t diplomacy_form_choose_player(rc::Cpu& c, DiplomacyForm, int32_t me) {
+	// The popup, where the original's frame has it; the calls go below it.
+	constexpr uint32_t depth = 0x26c0;
+	const GamePopup popup(c, c.esp - depth);
+	construct_game_popup(c, depth, popup);
+	rc::wr32(c.mem, globals::popup_player_list, 6);
+	method_at(c, depth, civ3_popup_form_set_text, popup.addr, {globals::script_path, globals::str_pick_whom, ~0u, 0, 0x40, 0});
+	const auto append = [&](uint32_t text) { copy_str(c, globals::temp_str + u32(std::strlen(ptr(c, globals::temp_str))), text); };
+	bool any = false;
+	// Each other player in the game whom it has met: the civilization's
+	// formal name, then at war or at peace with it.
+	for (int32_t p = 1; p < 32; ++p) {
+		if (p == me) continue;
+		const Player other = player(c, p);
+		if (!(the_game(c).player_bits() & (1u << (u32(other.id()) & 31)))) continue;
+		if (!(player(c, me).contact()[u32(p)] & Player::has_contact)) continue;
+		rc::wr8(c.mem, globals::temp_str, 0);
+		append(method_at(c, depth, civ3_player_civ_formal_name, other.addr));
+		const bool war = player(c, me).at_war()[u32(p)] != 0;
+		append(globals::str_space);
+		append(globals::str_open_paren);
+		append(method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer,
+		                 {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + (war ? labels::at_war : labels::at_peace))}));
+		append(globals::str_close_paren);
+		method_at(c, depth, civ3_popup_add_choice, popup.addr + Popup::choices_at, {globals::temp_str, u32(p)});
+		any = true;
+	}
+	if (!any) {
+		destruct_game_popup<GamePopupInlines{Inline::once}>(c, depth, popup);
+		return -1;
+	}
+	const auto chosen = static_cast<int32_t>(method_at(c, depth, civ3_popup_show, popup.addr, {0, 0}));
+	rc::wr32(c.mem, globals::popup_player_list, 0);
+	destruct_game_popup<GamePopupInlines{Inline::once, Inline::once, Inline::once, Inline::once, Inline::once}>(c, depth, popup);
+	return chosen;
 }
 
 void diplomacy_form_send_chat(rc::Cpu& c, DiplomacyForm self) {
@@ -453,6 +494,7 @@ CIV3_ADAPTER(diplomacy_form_poll, civ3::ui::diplomacy_form_poll);
 CIV3_ADAPTER(diplomacy_form_open, civ3::ui::diplomacy_form_open);
 CIV3_ADAPTER(diplomacy_form_leave, civ3::ui::diplomacy_form_leave);
 CIV3_ADAPTER(diplomacy_form_confirm_war, civ3::ui::diplomacy_form_confirm_war);
+CIV3_ADAPTER(diplomacy_form_choose_player, civ3::ui::diplomacy_form_choose_player);
 CIV3_ADAPTER(diplomacy_form_send_chat, civ3::ui::diplomacy_form_send_chat);
 CIV3_ADAPTER(diplomacy_form_key, civ3::ui::diplomacy_form_key);
 CIV3_ADAPTER(diplomacy_form_route_key, civ3::ui::diplomacy_form_route_key);
