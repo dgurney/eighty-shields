@@ -721,6 +721,8 @@ uint32_t main_gui_command_tooltip(rc::Cpu& c, MainGui self, int32_t slot);
 // turn where the turn waits for it or in a network game, and a click
 // elsewhere centres the map on the selected unit.
 void main_gui_click_status_panel(rc::Cpu& c, MainGui self, int32_t x, int32_t y);
+// The screen player's password changed (Ctrl+P), in a hotseat or email game.
+void player_change_password(rc::Cpu& c, Player self);
 // The selected unit's picture on its status panel, `unit` drawn still or
 // the selected unit's icon.
 void main_gui_draw_unit_picture(rc::Cpu& c, MainGui self, Unit unit);
@@ -1103,6 +1105,7 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_civ_destroyed, main_screen_civ_destr
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_select_unit, main_screen_select_unit);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_confirm_population_unit, main_screen_confirm_population_unit);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_key_down, main_screen_key_down);
+CIV3_NATIVE(thiscall, civ3::ui::player_change_password, player_change_password);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_debug_key, main_screen_debug_key);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_perform_action, main_screen_perform_action);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_open_right_click_menu, main_screen_open_right_click_menu);

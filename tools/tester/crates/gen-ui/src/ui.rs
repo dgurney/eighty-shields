@@ -2706,6 +2706,37 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             cx.ctx.set(TextLabels(labels, 8 * LABELS));
             int(a)
         }
+        "password-player" => {
+            // The screen player whose password Ctrl+P changes (player_change_password): its password, none or one,
+            // the game's own, none or one, and what the prompt was answered with (entered_text), either of them or
+            // another; its custom formal name, or none and its civilization's name (a record's slot 0xc); and the
+            // popup form (get_popup_form's stub's), whose script reading is slot 0x170.
+            let sp = cx.rng.randrange(1, 9);
+            cx.st.write32(cx.places["screen_player"], sp);
+            let p = cx.places["players"] + 0x20E4 * sp;
+            let mine: &[u8] = *cx.rng.choice_ref(&[&b"\0"[..], b"secret\0"]);
+            let game: &[u8] = *cx.rng.choice_ref(&[&b"\0"[..], b"master\0"]);
+            let entered: &[u8] = *cx.rng.choice_ref(&[&b"secret\0"[..], b"master\0", b"wrong\0", b"\0"]);
+            cx.st.write(p + 0x1204, mine);
+            cx.st.write(cx.places["game"] + 0x15D, game);
+            cx.st.write(cx.places["entered_text"], entered);
+            let custom: &[u8] = *cx.rng.choice_ref(&[&b"\0"[..], b"Custom Name\0"]);
+            cx.st.write(p + 0x1134, custom);
+            let name_of = table(cx, &[(0xC, "civ_leader_title")])?;
+            let race = cx.rng.randrange_to(3);
+            let records = place(cx, 0x974 * 3)?;
+            for k in 0..3 {
+                cx.st.write32(records + 0x974 * k, name_of);
+                cx.st.write(records + 0x974 * k + 0x3C, b"Civilization\0");
+            }
+            cx.st.write32(cx.places["scenario_civilizations"], records);
+            cx.st.write32(p + 0x20, race);
+            let popup = place(cx, 0x2134)?;
+            let slots = table(cx, &[(0x170, "popup_text")])?;
+            cx.st.write32(popup, slots);
+            cx.st.write32(civ3_gen_stubs::consts::POPUP_FORM, popup);
+            int(p)
+        }
         "notice-vtable" => {
             // The notice popup's vtable (its first word), whose slot 0x170 loads a script entry into it: 0, or an
             // error the notice gives up on.
@@ -2943,6 +2974,7 @@ fn kinds() -> Vec<KindDecl> {
         kind("tile-info", 1, &["thiscall0", "thiscall1", "thiscall3", "thiscall6"]).wide(),
         KindDecl::new("label-table", 1).wide(),
         kind("notice-vtable", 1, &["popup_text"]),
+        kind("password-player", 1, &["popup_text", "civ_leader_title"]).wide(),
         KindDecl::new("running-popup", 1),
         KindDecl::new("text-buffer", 1),
         KindDecl::new("popup-line", POPUP_LINES.len() as i64 + 1),

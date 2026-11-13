@@ -7166,9 +7166,13 @@ level = "readable"
 returns = "none"
 
 
-[player_p_key]
+[player_change_password]
 address = 0x0056b040
-recompiled = true
+# Its one caller, the main screen's Ctrl+P (main_screen.cpp), passes the screen player.
+args = ["ecx=password-player"]
+globals = { map = "map-world", "game+0x339" = "bool", "game+0x15c" = "bool" }
+returns = "none"
+level = "native"
 
 # The upgrade of all of a type's units (main-screen-keys' screen over its
 # command world, whose units' type the type mostly is): the popups and the

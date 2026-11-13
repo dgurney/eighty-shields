@@ -86,6 +86,7 @@ pub const UI_ORDER: &[&str] = &[
     "tile-info",
     "label-table",
     "notice-vtable",
+    "password-player",
     "running-popup",
     "text-buffer",
     "names-player",

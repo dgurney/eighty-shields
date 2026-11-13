@@ -335,7 +335,7 @@ CIV3_THISCALL(game_base_construct, 0) {
 	g.unknown_158() = 0;
 	g.is_offline_mp() = 0;
 	g.is_pbem() = 0;
-	g.unknown_15d() = 0;
+	rc::wr8(c.mem, g.password().addr, 0);
 	g.time_limit() = 0;
 	g.victory_point_limit() = 50000;
 	g.turn_limit() = 540;

@@ -2711,6 +2711,7 @@ player_capital_loss_turns = { frame = [], registers = [] }
 player_capitals_share_landmass = { frame = [], registers = [] }
 player_capture_camp = { frame = [], registers = [] }
 player_capture_city = { frame = [], registers = [] }
+player_change_password = { frame = [], registers = [] }
 player_check_contact = { frame = [], registers = [] }
 player_check_elimination = { frame = [], registers = [] }
 player_choose_capital = { frame = [], registers = [] }

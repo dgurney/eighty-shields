@@ -315,7 +315,7 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x004ded80, "main_screen_m_key", 0, true),
     (0x004ec5a0, "main_screen_clean_map_popup", 0, true),
     (0x00588610, "p_key_toggle", 0, true),
-    (0x0056b040, "player_p_key", 0, true),
+    (0x0056b040, "player_change_password", 0, true),
     (0x004de8b0, "main_screen_upgrade_all_units", 1, true),
     (0x006044b0, "window_set_cursor", 1, true),
     (0x006268a0, "cursor_update", 0, false),

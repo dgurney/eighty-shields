@@ -113,7 +113,9 @@ CIV3_HAND_WRITTEN(popup_checked);
 CIV3_HAND_WRITTEN(popup_set_checked);
 CIV3_HAND_WRITTEN(prefs_write_setup);
 CIV3_RECOMPILED(p_key_toggle);
-CIV3_RECOMPILED(player_p_key);
+CIV3_HAND_WRITTEN(player_change_password);
+CIV3_RECOMPILED(get_popup_form);
+CIV3_RECOMPILED(popup_form_set_text);
 CIV3_HAND_WRITTEN(main_screen_retire);
 CIV3_HAND_WRITTEN(save_game_dialog);
 CIV3_RECOMPILED(window_set_cursor);
@@ -1706,7 +1708,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 		return 1;
 	case 'P':
 		if (ctrl) {
-			method_at(c, depth, civ3_player_p_key, player(c, rc::rd32(c.mem, globals::screen_player)).addr);
+			direct_at<player_change_password>(c, depth, player(c, rc::rd32(c.mem, globals::screen_player)));
 			return 1;
 		}
 		if (cur) issue(unit_class(cur) == 2 ? 0x40002000 : 0x10000008);
@@ -2253,6 +2255,45 @@ int32_t main_screen_choose_player(rc::Cpu& c, MainScreen, int32_t chosen, int32_
 	return picked;
 }
 
+// (0x0056b040) The screen player's password changed (Ctrl+P), in a
+// hotseat or email game: where it has one, it is asked for first
+// (MP_RETRIEVE_PASSWORD), and a cancel ends it, an answer that is neither
+// its password nor the game's (MP_INVALID_PASSWORD) too; then the new one
+// is asked for (MP_ENTER_PASSWORD), which a cancel clears. The prompts
+// name the player by its custom formal name, else its civilization's
+// name.
+void player_change_password(rc::Cpu& c, Player self) {
+	constexpr uint32_t depth = 0x14;
+	const uint32_t popup = call_at(c, depth, civ3_get_popup_form);
+	const Game game = the_game(c);
+	if (!game.is_offline_mp() && !game.is_pbem()) return;
+	const auto me = [&] { return player(c, rc::rd32(c.mem, globals::screen_player)); };
+	const auto name = [&] {
+		const Player p = me();
+		if (rc::rd8(c.mem, p.custom_formal_name().addr)) return p.custom_formal_name().addr;
+		const uint32_t civ = rc::rd32(c.mem, globals::scenario_civilizations) + 0x974 * u32(p.race());
+		return virtual_at(c, depth, civ, biq::Civilization::get_name);
+	};
+	const auto text = [&](uint32_t at) { return reinterpret_cast<const char*>(c.mem + at); };
+	if (std::strcmp(text(self.password().addr), text(globals::str_none)) != 0) {
+		call_at(c, depth, civ3_text_param_string, {1, name(), ~0u, ~0u});
+		method_at(c, depth, civ3_popup_form_set_text, popup,
+		          {globals::script_path, globals::str_mp_retrieve_password, 0xe4, globals::str_none, 0x44, 0});
+		if (method_at(c, depth, civ3_popup_show, popup, {0, 0})) return;
+		if (std::strcmp(text(globals::entered_text), text(me().password().addr)) != 0 &&
+		    std::strcmp(text(globals::entered_text), text(game.password().addr)) != 0) {
+			virtual_at(c, depth, popup, Popup::text_slot, {globals::script_path, globals::str_mp_invalid_password, ~0u, 0, 0, 0});
+			method_at(c, depth, civ3_popup_show, popup, {0, 0});
+			return;
+		}
+	}
+	call_at(c, depth, civ3_text_param_string, {1, name(), ~0u, ~0u});
+	virtual_at(c, depth, popup, Popup::text_slot, {globals::script_path, globals::str_mp_enter_password, 0xe4, globals::str_none, 0x44, 0});
+	const bool cancelled = method_at(c, depth, civ3_popup_show, popup, {0, 0}) != 0;
+	const char* const from = cancelled ? text(globals::str_none) : text(globals::entered_text);
+	std::memmove(c.mem + me().password().addr, from, std::strlen(from) + 1);
+}
+
 } // namespace civ3::ui
 
 CIV3_ADAPTER(main_screen_map_message, civ3::ui::main_screen_map_message);
@@ -2273,6 +2314,7 @@ CIV3_ADAPTER(main_screen_perform_action, civ3::ui::main_screen_perform_action);
 CIV3_ADAPTER(main_screen_civ_destroyed, civ3::ui::main_screen_civ_destroyed);
 CIV3_ADAPTER(main_screen_open_right_click_menu, civ3::ui::main_screen_open_right_click_menu);
 CIV3_ADAPTER(open_tile_info, civ3::ui::open_tile_info);
+CIV3_ADAPTER(player_change_password, civ3::ui::player_change_password);
 
 // The deleting destructor (its vtable's only slot) of the main screen's
 // member at 0x4d70, a class of that vtable and the current unit (0x4d74):

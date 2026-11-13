@@ -103,8 +103,10 @@ struct GameLayout {
 	int32_t outpost_count;             // 0x154, OUTP
 	int32_t unknown_158;               // 0x158, 0 from the constructor
 	uint8_t is_pbem;                   // 0x15c, a play-by-email game
-	uint8_t unknown_15d;               // 0x15d, 0 from the constructor
-	uint8_t unknown_15e[0x264 - 0x15e]; // 0x15e
+	// The game's own password, which a player's password's prompt takes as
+	// well as the player's own (player_change_password) [what: whose; its
+	// length]; empty from the constructor.
+	char password[0x264 - 0x15d];      // 0x15d
 	uint32_t time_limit;               // 0x264, a network game's time limit (mp_object's clock, in ms), 0 for none; 0 from the constructor
 	int32_t victory_point_limit;       // 0x268, 50000 from the constructor
 	int32_t turn_limit;                // 0x26c, 540 from the constructor
@@ -172,8 +174,7 @@ static_assert(offsetof(GameLayout, radar_tower_count) == 0x150);
 static_assert(offsetof(GameLayout, outpost_count) == 0x154);
 static_assert(offsetof(GameLayout, unknown_158) == 0x158);
 static_assert(offsetof(GameLayout, is_pbem) == 0x15c);
-static_assert(offsetof(GameLayout, unknown_15d) == 0x15d);
-static_assert(offsetof(GameLayout, unknown_15e) == 0x15e);
+static_assert(offsetof(GameLayout, password) == 0x15d);
 static_assert(offsetof(GameLayout, time_limit) == 0x264);
 static_assert(offsetof(GameLayout, victory_point_limit) == 0x268);
 static_assert(offsetof(GameLayout, turn_limit) == 0x26c);
@@ -210,7 +211,7 @@ struct Game : View<Game, GameLayout> {
 	            colony_count, nuclear_events, warming_level, end_kind, winner, un_countdown, turn, unknown_058, random, unknown_060,
 	            human_players, player_bits, races, unknown_070, players_by_rank, unknown_13c, continent_count, last_player,
 	            airbase_count, victory_location_count,
-	            radar_tower_count, outpost_count, unknown_158, is_pbem, unknown_15d, unknown_15e, time_limit, victory_point_limit,
+	            radar_tower_count, outpost_count, unknown_158, is_pbem, password, time_limit, victory_point_limit,
 	            turn_limit, play_time, un_owner, un_voted, un_votes, un_candidates, un_accepted,
 	            is_offline_mp, unknown_33a, record_version, unknown_340, gold_for_capture, date, plague,
 	            aggression, ticks_at_save, per_continent, per_tech_1, wonder_cities, wonders_built,
