@@ -35,7 +35,7 @@ use civ3_gen_engine::common::{self, kind, *};
 use civ3_gen_stubs::consts::{ART_PIXELS, ART_SIZE, MAP_ZOOMED as MAP_ZOOMED_AT};
 use civ3_gen_stubs::marks::hall_of_fame::HOF_IMAGE;
 use civ3_gen_units::city_queries::{self as cq, CityQuery};
-use civ3_gen_units::{pick, place as place_bytes, place_sparse};
+use civ3_gen_units::{pick, place as place_bytes, place_sparse, read32};
 use civ3_gen_world::cx::Cx;
 use civ3_gen_world::objects::{WorldMap, MAP_WRAP};
 use civ3_gen_world::world;
@@ -412,6 +412,53 @@ fn animator(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     place_sparse(cx, &data)
 }
 
+/// The animator's units whose moves are being animated (animator.h's `moving`, which 0x004f0290 adds to, up
+/// to 0x200): a few units, and the unit one asks to take out, mostly one of them (its callers add it before,
+/// unit_animate_move's), now and then another.
+#[derive(Clone)]
+struct Moving(Vec<i64>);
+
+fn moving_animator(cx: &mut Cx) -> R<i64> {
+    let mut data = Sparse::new(ANIMATOR_SIZE);
+    let n = cx.rng.choice(&[0, 1, 2, 3, 5]);
+    let units: Vec<i64> = (0..n).map(|_| place(cx, 0x40)).collect::<R<_>>()?;
+    data.put(0x100C, &words(&units));
+    data.put_u32(0x180C, n);
+    cx.ctx.set(Moving(units));
+    place_sparse(cx, &data)
+}
+
+/// An animation that the animator draws (animator_update's, whose art is loaded): its place on the map, and
+/// its FLC player (its 0x58) with a frame, its sprite of a size and an origin.
+fn frame_animation(cx: &mut Cx) -> R<i64> {
+    let mut an = Sparse::new(ANIMATION_SIZE);
+    an.put(0x18, &words(&[cx.rng.randrange_to(0x2000), cx.rng.randrange_to(0x1000)]));
+    an.put_u32(0x58 + 4, 1);
+    let (w, h) = (cx.rng.choice(&[40, 64, 128]), cx.rng.choice(&[40, 64, 96]));
+    let (uw, uh) = (w + cx.rng.choice(&[0, 0, 8]), h + cx.rng.choice(&[0, 0, 6]));
+    let (ox, oy) = (cx.rng.randrange(-8, 9), cx.rng.randrange(-8, 9));
+    an.put(0x58 + 8, &[0; 0x2C]);
+    an.put(0x58 + 8 + 0x10, &words(&[uw, uh, w, h, ox, oy]));
+    place_sparse(cx, &an)
+}
+
+/// The map's list of tiles to redraw (main_screen.h's map_list, at its global): an MSVC vector of x and y words,
+/// a few of them in room for more; the range animator_update erases, the whole of it.
+fn map_list(cx: &mut Cx) -> R<i64> {
+    let n = cx.rng.choice(&[0, 1, 2, 5]);
+    let room = n + cx.rng.choice(&[0, 3]);
+    let mut bytes = Vec::new();
+    for _ in 0..n {
+        bytes.extend_from_slice(&(cx.rng.randrange_to(100) as u16).to_le_bytes());
+        bytes.extend_from_slice(&(cx.rng.randrange_to(100) as u16).to_le_bytes());
+    }
+    bytes.extend(std::iter::repeat_n(0xFFu8, 4 * (room - n) as usize));
+    let at = if room > 0 { place_bytes(cx, &bytes)? } else { 0 };
+    let list = cx.places["map_list"];
+    cx.st.write(list + 4, &words(&[at, at + 4 * n, at + 4 * room]));
+    Ok(list)
+}
+
 fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     match base {
         "map-view" => int(map_view(cx, edge)?),
@@ -435,6 +482,15 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         }
         "city-hud" => int(city_hud(cx, edge)?),
         "animator" => int(animator(cx, edge)?),
+        "moving-animator" => int(moving_animator(cx)?),
+        "moving-unit" => {
+            let Moving(units) = cx.ctx.get::<Moving>().cloned().expect("a moving-unit needs a moving-animator");
+            int(if !units.is_empty() && cx.rng.random() < 0.85 { cx.rng.choice(&units) } else { place(cx, 0x40)? })
+        }
+        "frame-animation" => int(frame_animation(cx)?),
+        "map-list" => int(map_list(cx)?),
+        "map-list-first" => int(read32(cx.st, cx.places["map_list"] + 4)),
+        "map-list-last" => int(read32(cx.st, cx.places["map_list"] + 8)),
         _ => panic!("map_view: no kind {base}"),
     }
 }
@@ -454,6 +510,12 @@ pub fn module() -> Module {
         KindDecl::new("around-y", 4),
         kind("city-hud", 3, &["thiscall0", "thiscall1", "thiscall3", "hash_key_index", "drawing_get_clip"]).wide(),
         kind("animator", 3, &["thiscall3"]).wide(),
+        KindDecl::new("moving-animator", 1),
+        KindDecl::new("moving-unit", 1),
+        KindDecl::new("frame-animation", 1),
+        KindDecl::new("map-list", 1),
+        KindDecl::new("map-list-first", 1),
+        KindDecl::new("map-list-last", 1),
     ];
     let mut m = common::module("map_view", kinds, |cx, k: &Kind, edge| {
         begin(cx, k);

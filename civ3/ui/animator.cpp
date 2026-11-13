@@ -15,7 +15,7 @@
 CIV3_HAND_WRITTEN(window_refresh);
 CIV3_RECOMPILED(map_renderer_draw_changed);
 CIV3_RECOMPILED(map_renderer_draw_overlays);
-CIV3_RECOMPILED(map_list_flush);
+CIV3_HAND_WRITTEN(map_list_erase);
 CIV3_RECOMPILED(form_clear);
 CIV3_RECOMPILED(form_fill_area);
 CIV3_RECOMPILED(main_gui_animate);
@@ -29,7 +29,8 @@ CIV3_RECOMPILED(int_vector_size);
 CIV3_RECOMPILED(animation_advance);
 CIV3_RECOMPILED(animator_place);
 CIV3_RECOMPILED(volcano_offset);
-CIV3_RECOMPILED(animator_draw_animation);
+CIV3_HAND_WRITTEN(animator_draw_animation);
+CIV3_HAND_WRITTEN(flc_player_sprite);
 CIV3_RECOMPILED(animation_draw_extra);
 CIV3_RECOMPILED(animator_draw_effects);
 CIV3_RECOMPILED(animator_draw_messages);
@@ -88,7 +89,7 @@ void animator_update(rc::Cpu& c, Animator self) {
 	rc::fpop(c);
 	const float elapsed = static_cast<float>(FST(0));
 	rc::fpop(c);
-	if (!Field<uint8_t>(c.mem, globals::turn_waiting) && !self.map_redraw() && self.unknown_180c() <= 0 && !self.animating())
+	if (!Field<uint8_t>(c.mem, globals::turn_waiting) && !self.map_redraw() && self.moving_count() <= 0 && !self.animating())
 		return;
 	bool drawn = false;
 	const Map map = the_map(c);
@@ -114,7 +115,7 @@ void animator_update(rc::Cpu& c, Animator self) {
 	const auto flush = [&] {
 		Field<uint32_t>(c.mem, gui + gui_flags_at) |= 1;
 		direct_at<window_refresh>(c, depth, Form(c, gui));
-		method_at(c, depth, civ3_map_list_flush, globals::map_list,
+		method_at(c, depth, civ3_map_list_erase, globals::map_list,
 		          {rc::rd32(c.mem, globals::map_list + 4), rc::rd32(c.mem, globals::map_list + 8)});
 	};
 	const int32_t player = Field<int32_t>(c.mem, globals::screen_player);
@@ -273,7 +274,7 @@ void animator_reset(rc::Cpu& c, Animator self) {
 		Unit(c.mem, u32(units.first()[k])).unknown_24e() = 0;
 	units.last() = units.first();
 	self.animations().last() = self.animations().first();
-	self.unknown_180c() = 0;
+	self.moving_count() = 0;
 	self.timer_count() = 0;
 	self.message_count() = 0;
 	self.battle_shown() = 0;
@@ -316,6 +317,53 @@ void animator_end_messages(rc::Cpu&, Animator self) {
 		end_message(self, MapMessage(self.mem, self.messages()[u32(slot)]));
 }
 
+uint32_t animator_drop_unit(rc::Cpu&, Animator self, uint32_t unit) {
+	const int32_t count = self.moving_count();
+	int32_t i = 0;
+	while (i < count && self.moving()[u32(i)] != unit) ++i;
+	if (i >= count) return u32(count > 0 ? count : 0);
+	uint32_t eax = u32(i);
+	if (i < count - 1) {
+		const uint32_t at = self.moving().addr + 4 * u32(i);
+		std::memmove(self.mem + at, self.mem + at + 4, 4 * u32(count - (i + 1)));
+		eax = at;
+	}
+	self.moving_count() = self.moving_count() - 1;
+	return eax;
+}
+
+uint32_t animator_draw_animation(rc::Cpu& c, Animator, Animation a, gaddr<int32_t> rect, int32_t x, int32_t y) {
+	// The frame's sprite, asked of the animation's FLC player at each read;
+	// its place halved toward the screen's middle zoomed out.
+	constexpr uint32_t depth = 0x10;
+	const auto sprite = [&] { return Sprite(c, method_at(c, depth, civ3_flc_player_sprite, a.addr + Animation::flc_at)); };
+	int32_t left = a.x() - x, top = a.y() - y;
+	const int32_t width = sprite().width(), height = sprite().height();
+	const int32_t uncut_width = sprite().unknown_10(), uncut_height = sprite().uncut_height();
+	if (rc::rd8(c.mem, globals::map_zoomed)) {
+		const int32_t mx = static_cast<int32_t>(rc::rd32(c.mem, globals::screen_width)) >> 1;
+		left = ((left - mx) >> 1) + mx;
+		const int32_t my = static_cast<int32_t>(rc::rd32(c.mem, globals::screen_height)) >> 1;
+		top = ((top - my) >> 1) + my;
+	}
+	const int32_t l = sprite().origin_x() - (width >> 1) + left;
+	rc::wr32(c.mem, rect.addr, u32(l));
+	const int32_t t = sprite().origin_y() - (height >> 1) + top;
+	rc::wr32(c.mem, rect.addr + 8, u32(l + uncut_width));
+	rc::wr32(c.mem, rect.addr + 4, u32(t));
+	rc::wr32(c.mem, rect.addr + 0xc, u32(t + uncut_height));
+	return u32(uncut_height);
+}
+
+uint32_t map_list_erase(rc::Cpu& c, uint32_t list, uint32_t first, uint32_t last) {
+	const uint32_t end = rc::rd32(c.mem, list + 8);
+	uint32_t to = first;
+	for (uint32_t from = last; from != end; from += 4, to += 4) rc::wr32(c.mem, to, rc::rd32(c.mem, from));
+	for (uint32_t at = to; at != end; at += 4) rc::wr32(c.mem, at, 0xffffffff);
+	rc::wr32(c.mem, list + 8, to);
+	return first;
+}
+
 } // namespace civ3::ui
 
 CIV3_ADAPTER(animator_update, civ3::ui::animator_update);
@@ -324,3 +372,6 @@ CIV3_ADAPTER(animator_end_messages, civ3::ui::animator_end_messages);
 CIV3_ADAPTER(animator_add_message, civ3::ui::animator_add_message);
 CIV3_ADAPTER(animator_end_message, civ3::ui::animator_end_message);
 CIV3_ADAPTER(animator_message_over, civ3::ui::animator_message_over);
+CIV3_ADAPTER(animator_drop_unit, civ3::ui::animator_drop_unit);
+CIV3_ADAPTER(animator_draw_animation, civ3::ui::animator_draw_animation);
+CIV3_ADAPTER(map_list_erase, civ3::ui::map_list_erase);

@@ -16,8 +16,8 @@ struct AnimatorLayout {
 	int64_t frequency;                 // 0x0000, QueryPerformanceCounter's
 	uint32_t timers[0x400];            // 0x0008, units, `timer_count` of them, which animator_forget_unit takes out [guess: whose 0x20 below 0 is spent]
 	int32_t timer_count;               // 0x1008
-	uint8_t pad0[0x180c - 0x100c];
-	int32_t unknown_180c;              // 0x180c, above 0 keeps it running [guess: pending moves]
+	uint32_t moving[0x200];            // 0x100c, the units whose moves are being animated, `moving_count` of them (0x004f0290 adds one, animator_drop_unit takes it out)
+	int32_t moving_count;              // 0x180c, above 0 keeps it running
 	uint32_t messages[0x32];           // 0x1810, the map's messages being shown, `message_count` of them
 	int32_t message_count;             // 0x18d8
 	embed<biq::IntVector> animations;  // 0x18dc, a std::vector of the animations
@@ -44,7 +44,8 @@ struct AnimatorLayout {
 };
 static_assert(offsetof(AnimatorLayout, timers) == 0x8);
 static_assert(offsetof(AnimatorLayout, timer_count) == 0x1008);
-static_assert(offsetof(AnimatorLayout, unknown_180c) == 0x180c);
+static_assert(offsetof(AnimatorLayout, moving) == 0x100c);
+static_assert(offsetof(AnimatorLayout, moving_count) == 0x180c);
 static_assert(offsetof(AnimatorLayout, messages) == 0x1810);
 static_assert(offsetof(AnimatorLayout, message_count) == 0x18d8);
 static_assert(offsetof(AnimatorLayout, animations) == 0x18dc);
@@ -63,7 +64,7 @@ static_assert(offsetof(AnimatorLayout, now) == 0x1ae8);
 
 struct Animator : View<Animator, AnimatorLayout> {
 	using View::View;
-	CIV3_FIELDS(frequency, timers, timer_count, unknown_180c, messages, message_count, animations, battle_effects, battle_units, map_redraw,
+	CIV3_FIELDS(frequency, timers, timer_count, moving, moving_count, messages, message_count, animations, battle_effects, battle_units, map_redraw,
 	            sight_redraw, keep_cursor, present_all, unknown_1910, battle_shown, animating, shaking, views, goto_marker, dirty,
 	            center_x, center_y, last, now)
 };
@@ -97,6 +98,17 @@ void animator_end_messages(rc::Cpu& c, Animator self);
 void animator_add_message(rc::Cpu& c, Animator self, MapMessage m);
 void animator_end_message(rc::Cpu& c, Animator self, MapMessage m);
 uint32_t animator_message_over(rc::Cpu& c, Animator self, gaddr<const int32_t> rect);
+// A unit whose move has been animated taken out of `moving`, the later ones
+// moved up (0x004f02c0); its eax as the original leaves it.
+uint32_t animator_drop_unit(rc::Cpu& c, Animator self, uint32_t unit);
+// Where an animation's frame goes on the screen, the view's corner at
+// (x, y): its rectangle into `rect` (0x004f0320); its eax, the frame's
+// uncut height, as the original leaves it.
+uint32_t animator_draw_animation(rc::Cpu& c, Animator self, Animation a, gaddr<int32_t> rect, int32_t x, int32_t y);
+// The map's list of tiles to redraw (main_screen.h's map_list, an MSVC
+// vector of their x and y words) with [first, last) erased: the rest moved
+// down, the freed places set to -1 (0x004f0cd0); gives `first`.
+uint32_t map_list_erase(rc::Cpu& c, uint32_t list, uint32_t first, uint32_t last);
 
 } // namespace ui
 } // namespace civ3
@@ -107,3 +119,6 @@ CIV3_NATIVE(thiscall, civ3::ui::animator_end_messages, animator_end_messages);
 CIV3_NATIVE(thiscall, civ3::ui::animator_add_message, animator_add_message);
 CIV3_NATIVE(thiscall, civ3::ui::animator_end_message, animator_end_message);
 CIV3_NATIVE(thiscall, civ3::ui::animator_message_over, animator_message_over);
+CIV3_NATIVE(thiscall, civ3::ui::animator_drop_unit, animator_drop_unit);
+CIV3_NATIVE(thiscall, civ3::ui::animator_draw_animation, animator_draw_animation);
+CIV3_NATIVE(thiscall, civ3::ui::map_list_erase, map_list_erase);

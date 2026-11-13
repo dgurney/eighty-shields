@@ -361,7 +361,7 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x0062b450, "opengl_draw_line", 4, true),
     (0x004c4c50, "map_renderer_draw_changed", 2, true),
     (0x004c4ef0, "map_renderer_draw_overlays", 3, true),
-    (0x004f0cd0, "map_list_flush", 2, true),
+    (0x004f0cd0, "map_list_erase", 2, true),
     (0x00602360, "form_fill_area", 2, true),
     (0x00553b40, "main_gui_animate", 0, true),
     (0x004e46c0, "main_screen_goto_path", 0, true),

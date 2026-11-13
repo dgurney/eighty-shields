@@ -8684,7 +8684,8 @@ level = "native"
 # of a type and its scientific age (#195, civ3/game/player_government.cpp).
 [animator_drop_unit]
 address = 0x004f02c0
-recompiled = true
+args = ["ecx=moving-animator", "moving-unit"]
+level = "native"
 
 [animator_forget_unit]
 address = 0x004ef740
@@ -21921,9 +21922,10 @@ recompiled = true
 address = 0x004c4ef0
 recompiled = true
 
-[map_list_flush]
+[map_list_erase]
 address = 0x004f0cd0
-recompiled = true
+args = ["ecx=map-list", "map-list-first", "map-list-last"]
+level = "native"
 
 [form_fill_area]
 address = 0x00602360
@@ -21990,7 +21992,9 @@ recompiled = true
 
 [animator_draw_animation]
 address = 0x004f0320
-recompiled = true
+args = ["ecx=animator", "frame-animation", "buffer:16", "span:-2000,2000", "span:-2000,2000"]
+globals = { map_zoomed = "one-of:0,1", screen_width = "one-of:1024,1600", screen_height = "one-of:768,1200", map = "map-world" }
+level = "native"
 
 [animation_draw_extra]
 address = 0x00403120
