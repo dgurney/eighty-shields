@@ -13818,7 +13818,7 @@ returns = "none"
 level = "readable"
 
 # Its two callers (main_screen_go_to_city_popup at 0x004eba13 and
-# main_screen_l_key at 0x004ecc25) push 0, in ebx and ebp that their
+# main_screen_cities_popup at 0x004ecc25) push 0, in ebx and ebp that their
 # xors cleared (0x004eb9e0, 0x004ecbf1); file_browser_list's calls are
 # hand-written without it. Each has set its derived list's vbtable before
 # (0x004eb9f5), as the test's list has.

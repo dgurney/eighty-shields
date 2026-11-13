@@ -5327,7 +5327,7 @@ why = "a folded body that many classes' vtables share (civ3/game/folded_methods.
 ["name_list_add:s0"]
 lo = -2147483648
 hi = 2147483647
-why = "the node's id: its callers pass ids of their own, from counters and their own arguments that nothing bounds (popup_add_text and popup_setters.cpp's 0, check_box.cpp's and list_part.cpp's row ids, text_field_group.cpp's count, scenario_list.cpp's index, name_list_first.cpp's argument, and the recompiled main_screen_go_to_city_popup and main_screen_l_key)"
+why = "the node's id: its callers pass ids of their own, from counters and their own arguments that nothing bounds (popup_add_text and popup_setters.cpp's 0, check_box.cpp's and list_part.cpp's row ids, text_field_group.cpp's count, scenario_list.cpp's index, name_list_first.cpp's argument, and main_screen.cpp's main_screen_go_to_city_popup and main_screen_cities_popup)"
 
 ["picture_list_add:s0"]
 lo = -2147483648

@@ -195,7 +195,7 @@ unreachable = [0x004ede80]
 # 0x0065bef3 and 0x0065bfce), of the screen's constructor (0x004df0d0) and
 # destructor (0x004df360). They run only while a throw unwinds, and guest
 # throws are fatal (docs/ARCHITECTURE.md, "Exceptions").
-[libraries.main_screen_unwind_destructs]
+[libraries.main_screen_member_unwind_destructs]
 title = "Main screen member destructors of unwinding only"
 issue = 337
 code = [[0x004df350, 0x004df358], [0x004ed340, 0x004ed379]]

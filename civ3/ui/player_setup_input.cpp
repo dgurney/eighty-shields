@@ -300,7 +300,7 @@ void limits(rc::Cpu& c, PlayerSetup self) {
 		for (int32_t k = 0; k < 14; ++k) call_at(c, limits_depth, civ3_text_param_int, {u32(k), u32(value(k).get())});
 		const uint32_t key = defaults() ? globals::str_end_game_limits : globals::str_end_game_limits_scenario;
 		virtual_at(c, limits_depth, form, Popup::text_slot, {globals::script_path, key, ~0u, 0, Popup::cancel, 0});
-		Popup(c, form).unknown_5c4() = choice;
+		Popup(c, form).preset() = choice;
 		const int32_t picked = static_cast<int32_t>(method_at(c, limits_depth, civ3_popup_show, form, {0, 0}));
 		if (!defaults() || u32(picked) > 0xd) break;
 		const Limit& limit = table[picked];
@@ -412,7 +412,7 @@ void player_setup_name_leader(rc::Cpu& c, PlayerSetup self) {
 	virtual_at(c, depth, popup, Popup::text_slot, {globals::script_path, globals::str_customgender, ~0u, 0, 0, 0});
 	method_at(c, depth, civ3_popup_add_choice, popup + Popup::choices_at, {label(c, 0x41c), 0});
 	method_at(c, depth, civ3_popup_add_choice, popup + Popup::choices_at, {label(c, 0x420), 1});
-	Popup(c, popup).unknown_5c4() = gender;
+	Popup(c, popup).preset() = gender;
 	l.gender() = static_cast<int32_t>(method_at(c, depth, civ3_popup_show, popup, {0, 0}));
 }
 
