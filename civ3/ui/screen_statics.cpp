@@ -503,10 +503,11 @@ CIV3_THISCALL(history_book_construct, 0) {
 // An entry's destructor (0x0053f3e0): its block freed, and its byte
 // cleared, where it has one.
 CIV3_THISCALL(history_book_entry_destruct, 0) {
-	if (const uint32_t block = rc::rd32(c.mem, c.ecx)) {
+	const uint32_t entry = c.ecx;
+	if (const uint32_t block = rc::rd32(c.mem, entry)) {
 		civ3::direct<civ3::crt::operator_delete>(c, gaddr<void>(block));
-		rc::wr32(c.mem, c.ecx, 0);
-		rc::wr8(c.mem, c.ecx + 4, 0);
+		rc::wr32(c.mem, entry, 0);
+		rc::wr8(c.mem, entry + 4, 0);
 	}
 	return c.eax;
 }

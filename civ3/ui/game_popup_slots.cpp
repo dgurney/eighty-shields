@@ -40,6 +40,7 @@ CIV3_HAND_WRITTEN(popup_none_shown);
 CIV3_HAND_WRITTEN(surface_set_style0);
 CIV3_HAND_WRITTEN(surface_draw_text_at);
 CIV3_HAND_WRITTEN(string_trim);
+CIV3_RECOMPILED(_strnicmp);
 CIV3_HAND_WRITTEN(timer_destruct);
 CIV3_HAND_WRITTEN(timer_reset);
 CIV3_HAND_WRITTEN(timer_stop);
@@ -119,14 +120,14 @@ enum Directive : int32_t {
 	count
 };
 
-// The directive at the text (`*text`), which then points past it and its
-// spaces, or none.
+// The directive at the text (`*text`), compared without case (the game's
+// _strnicmp), which then points past it and its spaces, or none.
 int32_t directive(rc::Cpu& c, uint32_t& text) {
 	int32_t found = none;
 	for (int32_t i = 0; i < count && found == none; ++i) {
 		const uint32_t name = rd(c, g::directive_texts + 4 * u32(i));
 		const uint32_t n = static_cast<uint32_t>(std::strlen(civ3::ptr(c, name)));
-		if (std::strncmp(civ3::ptr(c, text), civ3::ptr(c, name), n)) continue;
+		if (civ3::call(c, civ3__strnicmp, {text, name, n})) continue;
 		found = i;
 		text += n;
 		civ3::call(c, civ3_string_trim, {text});

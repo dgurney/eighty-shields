@@ -33379,9 +33379,11 @@ globals = { players = "loader-zeros:players:0x41c80" }
 returns = "none"
 level = "readable"
 
+# Its callers, the players' array's iterator, read nothing of eax.
 [player_destruct]
 address = 0x005399b0
 args = ["ecx=arrays-player"]
+returns = "none"
 level = "readable"
 
 [cursor_sprites_initialize]

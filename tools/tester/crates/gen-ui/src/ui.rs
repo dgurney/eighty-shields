@@ -72,8 +72,12 @@ const SHOW_SLOTS: Slots = &[
 
 // A line of a popup's text as the game's scripts give them: plain, or after the marks of a new
 // paragraph (^), of an indented one (^^) or of a centred one (^^^), or the mark alone.
-const DIRECTIVE_LINES: [&[u8]; 14] = [
+const DIRECTIVE_LINES: [&[u8]; 17] = [
     b"advisor domestic happy",
+    // The directives are compared without case (_strnicmp, 0x0064cfc0).
+    b"ADVISOR Trade Happy",
+    b"Map_Center 1",
+    b"POPUP_CENTER",
     b"advisor  Science Sad",
     b"civ 3",
     b"power 1",

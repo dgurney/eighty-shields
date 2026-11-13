@@ -124,13 +124,14 @@ void check_box_set_checked(rc::Cpu& c, CheckBox self, uint32_t mask) {
 } // namespace civ3::ui
 
 // The complete check box's destructor (0x0052e3e0), the preferences'
-// boxes', whose array's iterator takes it: its check box part's at 0x20,
-// its list part's at 0x598, then its form's (a tail jump).
+// boxes', whose array's iterator takes it: its form part's at 0x20 (the
+// check box's own destructor), its list part's at 0x598, then that form's
+// (a tail jump).
 CIV3_THISCALL(check_box_complete_destruct, 0) {
-	const uint32_t self = c.ecx;
-	civ3::call_method(c, civ3_check_box_form_part_destruct, self + 0x20);
+	const uint32_t self = c.ecx, form = self + 0x20;
+	civ3::call_method(c, civ3_check_box_form_part_destruct, form);
 	civ3::call_method(c, civ3_list_part_destruct, self + 0x598);
-	return civ3::call_method(c, civ3_form_destruct, self);
+	return civ3::call_method(c, civ3_form_destruct, form);
 }
 
 CIV3_ADAPTER(check_box_construct, civ3::ui::check_box_construct);
