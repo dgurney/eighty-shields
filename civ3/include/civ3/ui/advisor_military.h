@@ -157,6 +157,10 @@ void military_advisor_draw_taken_units(rc::Cpu& c, uint32_t self);
 // type of no family (its record's 0xa0 is -1) that has one of its own.
 void military_advisor_draw_type_row(rc::Cpu& c, uint32_t self, int32_t i, int32_t row_on_page, int32_t player);
 void military_advisor_list_by_type(rc::Cpu& c, uint32_t self, int32_t player);
+// The four lists' scroll bars (0x005741c0): each shown, with a range past
+// its page's six rows, where the list has rows off its page and its view is
+// the one chosen; else hidden.
+void military_advisor_arrange(rc::Cpu& c, uint32_t self);
 
 // The pointer's input: its wheel over a list's page, a row or a bottom panel
 // (0x00575fa0); its moving, which lights the tabs and notes what it is on
@@ -211,6 +215,7 @@ CIV3_NATIVE(thiscall, civ3::ui::military_draw_text_in, military_draw_text_in);
 CIV3_NATIVE(thiscall, civ3::ui::unit_rows_clear, unit_rows_clear);
 CIV3_NATIVE(thiscall, civ3::ui::military_advisor_construct, military_advisor_construct);
 CIV3_NATIVE(thiscall, civ3::ui::military_advisor_destruct, military_advisor_destruct);
+CIV3_NATIVE(thiscall, civ3::ui::military_advisor_arrange, military_advisor_arrange);
 CIV3_NATIVE(thiscall, civ3::ui::military_advisor_kind, military_advisor_kind);
 CIV3_NATIVE(thiscall, civ3::ui::military_advisor_closing, military_advisor_closing);
 CIV3_NATIVE(thiscall, civ3::ui::military_advisor_delete, military_advisor_delete);

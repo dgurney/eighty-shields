@@ -183,12 +183,18 @@ fn world(cx: &mut Cx) -> R<()> {
             }
         }
     }
-    let counts = place_bytes(cx, &vec![1u8, 0].repeat(types as usize))?;
+    // Each player's units of each type, which its units' creation and loss keep (none of some), and what
+    // its cities build: an improvement, or a unit of a type.
     for p in 0..invariants::PLAYERS as i64 {
+        let held: Vec<u8> = (0..types).flat_map(|_| (cx.rng.choice(&[0i16, 0, 1, 1, 2, 5])).to_le_bytes()).collect();
+        let counts = place_bytes(cx, &held)?;
         cx.st.write(players + invariants::PLAYER_SIZE * p + PLAYER_TYPE_COUNTS, &d(counts));
     }
     for city in &q.cities {
         cx.st.write(city + 0x1E0, b"Rome\0");
+        let kind = cx.rng.choice(&[1, 2, 2]);
+        let id = cx.rng.randrange_to(types.max(1));
+        cx.st.write(city + 0x4C, &words(&[id, kind]));
     }
     if let Some(&list) = cx.places.get("unit_list") {
         let (Some(slots), Some(last)) = (cx.st.read_word32(list + 4), cx.st.read_word32(list + 0x10)) else { return Ok(()) };

@@ -62,7 +62,7 @@ CIV3_RECOMPILED(sprite_construct);
 CIV3_RECOMPILED(map_view_redraw_tiles);
 CIV3_RECOMPILED(map_view_update);
 CIV3_RECOMPILED(domestic_advisor_arrange);
-CIV3_RECOMPILED(military_advisor_arrange);
+CIV3_HAND_WRITTEN(military_advisor_arrange);
 CIV3_HAND_WRITTEN(unit_rows_erase);
 CIV3_HAND_WRITTEN(int_vector_construct);
 CIV3_HAND_WRITTEN(unit_row_reset);

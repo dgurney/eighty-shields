@@ -10,7 +10,7 @@
 #include "civ3/ui/advisor_military_text.h"
 
 CIV3_HAND_WRITTEN(advisor_draw);
-CIV3_RECOMPILED(military_advisor_arrange);
+CIV3_HAND_WRITTEN(military_advisor_arrange);
 CIV3_RECOMPILED(color_from_rgb);
 CIV3_HAND_WRITTEN(form_clear);
 CIV3_HAND_WRITTEN(opengl_init);
@@ -87,6 +87,150 @@ void show_bar(rc::Cpu& c, uint32_t depth, uint32_t self, bool mine, uint32_t k, 
 }
 
 } // namespace
+
+namespace {
+
+// Another player's field, at the players_ global of its field.
+template <class T> Field<T> of(rc::Cpu& c, uint32_t global, int32_t q, uint32_t offset = 0) {
+	return {c.mem, global + u32(q) * uint32_t{sizeof(Player::Layout)} + offset};
+}
+
+// Whether the screen's player may see the other's units by an embassy or the
+// debug bit, as the original tests them inline.
+bool sees(rc::Cpu& c, uint32_t depth, int32_t other) {
+	if (debug_bit(c, depth, 8)) return true;
+	return (of<uint8_t>(c, globals::players_contact, me(c), 4 * u32(other)) & embassy) != 0;
+}
+
+// A list's bar: shown with the rows past its page's six where `more`, else
+// hidden, with the range kept.
+void arrange_bar(rc::Cpu& c, uint32_t depth, uint32_t self, uint32_t bar_at, uint32_t range_at, uint32_t page_at, bool more,
+                 int32_t count) {
+	const uint32_t bar = self + bar_at;
+	if (more) {
+		method_at(c, depth, civ3_scroll_bar_set_range, bar, {0, u32(count - 6)});
+		rc::wr32(c.mem, self + range_at, u32(count - 6));
+		method_at(c, depth, civ3_scroll_bar_set_position, bar, {rc::rd32(c.mem, self + page_at)});
+		if (!method_at(c, depth, civ3_window_shown, bar)) virtual_at(c, depth, bar, 4, {0});
+	} else {
+		virtual_at(c, depth, bar, 8);
+		rc::wr32(c.mem, self + range_at, 0);
+	}
+}
+
+} // namespace
+
+void military_advisor_arrange(rc::Cpu& c, uint32_t self) {
+	constexpr uint32_t depth = 0x28;
+	const auto by_city = [&](bool mine) { return rc::rd8(c.mem, self + (mine ? 0x35f2 : 0x35f3)) != 0; };
+	const auto page = [&](uint32_t at) { return static_cast<int32_t>(rc::rd32(c.mem, self + at)); };
+	const auto off_page = [&](int32_t n, uint32_t at) { return n < page(at) || page(at) + 6 < n; };
+	const IdList cities = the_city_list(c);
+	// The player's cities, and whether some lie off the list's page.
+	{
+		int32_t n = 0;
+		bool more = false;
+		for (int32_t id = 0, last = cities.last(); id <= last; ++id) {
+			const uint32_t at = cities.object(id);
+			if (!at || City(c, at).owner() != rc::rd32(c.mem, globals::screen_player)) continue;
+			if (off_page(n, 0x35d8)) more = true;
+			++n;
+		}
+		arrange_bar(c, depth, self, 0x101e4, 0x28ce4, 0x35d8, more && by_city(true), n);
+	}
+	// The shown player's that the player may see, counted before the test.
+	{
+		int32_t n = 0;
+		bool more = false;
+		for (int32_t id = 0; id <= cities.last(); ++id) {
+			const uint32_t at = cities.object(id);
+			const int32_t shown = shown_player(c, self);
+			if (!at || City(c, at).owner() != u32(shown)) continue;
+			if (shown == me(c) || sees(c, depth, shown)) ++n;
+			if (off_page(n, 0x35dc)) more = true;
+		}
+		arrange_bar(c, depth, self, 0x115a4, 0x28ce8, 0x35dc, more && by_city(false), n);
+	}
+	const uint32_t types = rc::rd32(c.mem, globals::scenario_unit_types);
+	const auto type_count = [&] { return static_cast<int32_t>(rc::rd32(c.mem, globals::scenario_unit_type_count)); };
+	const auto family = [&](int32_t t) { return static_cast<int32_t>(rc::rd32(c.mem, types + u32(t) * 0x138 + 0xa0)); };
+	const auto kin = [&](int32_t k, int32_t t) { return k == t || family(k) == t; };
+	const auto has_units = [&](int32_t p, int32_t k) {
+		return Field<int16_t>(c.mem, of<uint32_t>(c, globals::players_unit_type_counts, p).get() + 2 * u32(k)).get();
+	};
+	// The player's types of no family that are not leaders: each that it has
+	// units of, or a city building, of its kin.
+	{
+		int32_t n = 0;
+		bool more = false;
+		for (int32_t t = 0; t < type_count(); ++t) {
+			if (family(t) != -1) continue;
+			if (n < page(0x35c8)) more = true;
+			if (static_cast<uint8_t>(method_at(c, depth, civ3_unit_type_has_ability, types + u32(t) * 0x138, {u32(leader_ability)})))
+				continue;
+			const int32_t mine = me(c);
+			for (int32_t k = 0; k < type_count(); ++k) {
+				if (!kin(k, t)) continue;
+				if (has_units(mine, k) > 0) {
+					++n;
+					continue;
+				}
+				bool building = false;
+				for (int32_t id = 0, last = cities.last(); id <= last && !building; ++id) {
+					const uint32_t at = cities.object(id);
+					if (!at) continue;
+					const City city(c, at);
+					building = city.owner() == u32(mine) && city.order().type() == City::unit && city.order().id() == k;
+				}
+				if (building) {
+					++n;
+					break;
+				}
+			}
+			if (page(0x35c8) + 6 < n) more = true;
+		}
+		arrange_bar(c, depth, self, 0x12964, 0x28cec, 0x35c8, more && !by_city(true), n);
+	}
+	// The shown player's types of no family that it has a unit of its own
+	// race of, and a unit of the kin that the player may see.
+	{
+		int32_t n = 0;
+		bool more = false;
+		const IdList units = the_unit_list(c);
+		for (int32_t t = 0; t < type_count(); ++t) {
+			const int32_t shown = shown_player(c, self);
+			if (shown == -1) break;
+			if (family(t) != -1) continue;
+			bool found = false;
+			if (n < page(0x35cc)) more = true;
+			for (int32_t k = 0; k < type_count(); ++k) {
+				const int32_t q = shown_player(c, self);
+				if (!kin(k, t) || has_units(q, k) <= 0) continue;
+				bool own_race = false;
+				for (int32_t id = 0; id <= units.last() && !own_race; ++id) {
+					const uint32_t at = units.object(id);
+					own_race = at && Unit(c, at).owner() == q && Unit(c, at).race() == of<int32_t>(c, globals::players_race, q).get();
+				}
+				if (!own_race) continue;
+				for (int32_t id = 0; id <= units.last(); ++id) {
+					const uint32_t at = units.object(id);
+					if (!at || Unit(c, at).owner() != q || Unit(c, at).type() != k) continue;
+					if (q != me(c) && !sees(c, depth, q) &&
+					    !of<uint8_t>(c, globals::players_spy, me(c), u32(shown_player(c, self))))
+						continue;
+					found = true;
+					break;
+				}
+				if (found) {
+					++n;
+					break;
+				}
+			}
+			if (found && page(0x35cc) + 6 < n) more = true;
+		}
+		arrange_bar(c, depth, self, 0x13d24, 0x28cf0, 0x35cc, more && !by_city(false), n);
+	}
+}
 
 void military_advisor_list_by_type(rc::Cpu& c, uint32_t self, int32_t p) {
 	// The 0 that a row's vector grows with, where the original's frame has
@@ -319,6 +463,7 @@ int32_t military_advisor_shown_player(rc::Cpu& c, uint32_t self) { return shown_
 
 } // namespace civ3::ui
 
+CIV3_ADAPTER(military_advisor_arrange, civ3::ui::military_advisor_arrange);
 CIV3_ADAPTER(military_advisor_list_by_type, civ3::ui::military_advisor_list_by_type);
 CIV3_ADAPTER(military_advisor_draw_type_row, civ3::ui::military_advisor_draw_type_row);
 CIV3_ADAPTER(military_advisor_draw, civ3::ui::military_advisor_draw);

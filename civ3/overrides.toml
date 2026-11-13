@@ -24411,7 +24411,10 @@ level = "native"
 
 [military_advisor_arrange]
 address = 0x005741c0
-recompiled = true
+args = ["ecx=military-form"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7", "game+0x28" = "only-of:0,1,0x8,0xc,0xd" }
+returns = "none"
+level = "native"
 
 [military_advisor_destruct]
 address = 0x00577a40
