@@ -636,8 +636,32 @@ fn limits_name_recorded_fields() {
             assert!(raw.field_of(&raw.bases[b], field).is_some(), "{key}");
         } else {
             let (function, input) = key.split_once(':').unwrap_or((key, ""));
-            let f = raw.function(function).unwrap_or_else(|| panic!("{key}: no such function"));
-            assert!(raw.input(f, input).is_some(), "{key}");
+            match raw.function(function) {
+                Some(f) => assert!(raw.input(f, input).is_some(), "{key}"),
+                // A function no recorded session runs: one of its entry's
+                // inputs, as the record would name it.
+                None => {
+                    let names = override_inputs(function).unwrap_or_else(|| panic!("{key}: no such function"));
+                    assert!(names.iter().any(|n| n == input), "{key}");
+                }
+            }
         }
     }
+}
+
+/// The inputs of overrides.toml's entry of `function` (its args and globals)
+/// as the record names them (`inputs`), or None without an entry with args.
+fn override_inputs(function: &str) -> Option<Vec<String>> {
+    static OVERRIDES: std::sync::OnceLock<civ3_gen::toml::Table> = std::sync::OnceLock::new();
+    let table = OVERRIDES.get_or_init(|| {
+        let path = format!("{REPO}/civ3/overrides.toml");
+        civ3_gen::toml::parse(&std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}")))
+    });
+    let entry = table.get(function)?.as_table()?;
+    let args: Vec<&str> = entry.get("args")?.as_array()?.iter().filter_map(|a| a.as_str()).collect();
+    let globals: Vec<&str> = entry
+        .get("globals")
+        .and_then(|g| g.as_table())
+        .map_or_else(Vec::new, |g| g.items.iter().map(|(k, _)| k.as_str()).collect());
+    Some(super::inputs(&args, &globals, 0).into_iter().flatten().collect())
 }

@@ -1698,10 +1698,6 @@ why = "conquests.ini's FlavorRelationPortion, a whole percent that its reader (0
 mask = 0x7fffffff
 why = "game.h's Game::preferences: the same bits as game|preferences"
 
-["game.per_tech_2[]|"]
-mask = 0xffffffff
-why = "a tech's mask that the AI's value of the tech ands with its civilization's build_often (civ3/game/player_ai.cpp): RACE's build_often is the file's dword, which its reader takes unchecked (civ3/game/biq/civilization.cpp)"
-
 ["kind:gui-x"]
 lo = 0
 hi = 1023
@@ -4892,12 +4888,7 @@ why = "the other player's culture total, as culture_compare_text:s0's"
 ["g:cursor_hot_x"]
 lo = 0
 hi = 31
-why = "a cursor's hot spot, which cursors_load_art takes as the column of the marker pixel (0xfb) in the cursor's 32 by 32 picture, or 0 without one (0x0054af5c to 0x0054af9e): the art's file, read as it is"
-
-["g:cursor_hot_y"]
-lo = 0
-hi = 31
-why = "a cursor's hot spot, which cursors_load_art takes as the row of the marker pixel (0xfb) in the cursor's 32 by 32 picture, or 0 without one (0x0054af5c to 0x0054af9e): the art's file, read as it is"
+why = "the cursors' hot spots, the input of the kind (cursor-hot-spots) that writes both g:cursor_hot_x and g:cursor_hot_y, which no input names apart: cursors_load_art takes them as the column and row of the marker pixel (0xfb) in the cursor's 32 by 32 picture, or 0 without one (0x0054af5c to 0x0054af9e): the art's file, read as it is"
 
 ["g:map_screen_rect+8"]
 lo = 1024
