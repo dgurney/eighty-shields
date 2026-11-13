@@ -7,6 +7,7 @@
 #include "civ3/game/game.h"
 #include "civ3/override.h"
 #include "civ3/ui/controls.h"
+#include "civ3/ui/game_popup.h"
 #include "civ3/ui/popup.h"
 
 CIV3_HAND_WRITTEN(popup_construct);
@@ -25,7 +26,7 @@ CIV3_RECOMPILED(mp_save_game);
 CIV3_HAND_WRITTEN(main_screen_retire);
 CIV3_HAND_WRITTEN(save_game_dialog);
 CIV3_RECOMPILED(form_construct);
-CIV3_RECOMPILED(game_menu_destruct);
+CIV3_HAND_WRITTEN(game_menu_destruct);
 CIV3_HAND_WRITTEN(popup_movable2);
 
 namespace {
@@ -63,6 +64,13 @@ CIV3_THISCALL(game_menu_construct, 0) {
 }
 
 // The deleting destructor, and its form part's.
+// Its destructor (0x0056c590): the game popup's, inlined as popup_destruct
+// inlines its members; it sets no vtable of its own.
+CIV3_THISCALL(game_menu_destruct, 0) {
+	civ3::ui::destruct_game_popup<civ3::ui::popup_destruct_inlines>(c, 0, civ3::GamePopup(c, c.ecx));
+	return c.eax;
+}
+
 CIV3_THISCALL(game_menu_delete, 1) {
 	const uint32_t self = c.ecx;
 	civ3::call_method(c, civ3_game_menu_destruct, self);

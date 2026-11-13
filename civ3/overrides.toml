@@ -35557,7 +35557,10 @@ level = "readable"
 
 [game_menu_destruct]
 address = 0x0056c590
-recompiled = true
+args = ["ecx=end-object"]
+globals = { name_list_vbtable = "image", jgl = "drawing-jgl" }
+returns = "none"
+level = "readable"
 
 # The city's parts' records (civ3/game/city.cpp): the CTPG's construction,
 # set-up and two blocks, the population's read (two bytes before major

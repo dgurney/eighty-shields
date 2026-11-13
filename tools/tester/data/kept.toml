@@ -1616,6 +1616,7 @@ game_loop = { frame = [], registers = [] }
 game_menu_construct = { frame = [], registers = [] }
 game_menu_delete = { frame = [], registers = [] }
 game_menu_destroy = { frame = [], registers = [] }
+game_menu_destruct = { frame = [], registers = [] }
 game_menu_initialize = { frame = [], registers = [] }
 game_menu_key = { frame = [], registers = [] }
 game_menu_part_delete = { frame = [], registers = [] }

@@ -501,6 +501,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
         "tile_info_destruct" => block(cx, 0xC74)?,
         "improvement_art_destruct" => improvement_art(cx, edge)?,
         "history_book_destruct" | "history_book_delete" => history_book(cx, edge)?,
+        "game_menu_destruct" => game_popup_end(cx, 0x26C0)?,
         "history_book_surface_delete" => history_book(cx, edge)? + 0x274,
         // An entry of the history book's lists: its block none or one of the heap.
         "history_book_entry_destruct" => {
@@ -595,16 +596,23 @@ fn main_gui(cx: &mut Cx) -> R<i64> {
     Ok(at)
 }
 
-/// The history book at its end (0x2890 bytes): a game popup as popup-destructed's (its name lists'
-/// vbtables, their nodes none, the stubs' popup anchor), its entries' and lines' blocks none or of
-/// the heap.
-fn history_book(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
-    let at = block(cx, 0x2890)?;
+/// A game popup of `size` bytes at its end, as popup-destructed's: its name lists' vbtables, their nodes
+/// none, and the stubs' popup anchor.
+fn game_popup_end(cx: &mut Cx, size: i64) -> R<i64> {
+    let at = block(cx, size)?;
     for list in [0x13E8, 0x1418] {
         cx.st.write(at + list + 4, &d(cx.places["name_list_vbtable"]));
         cx.st.write32(at + list + 0x2C, 0);
     }
     cx.st.write32(civ3_gen_stubs::consts::POPUP_ANCHOR, at);
+    Ok(at)
+}
+
+/// The history book at its end (0x2890 bytes): a game popup as popup-destructed's (its name lists'
+/// vbtables, their nodes none, the stubs' popup anchor), its entries' and lines' blocks none or of
+/// the heap.
+fn history_book(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    let at = game_popup_end(cx, 0x2890)?;
     let mut cells: Vec<i64> = (0..11).map(|k| 0x26B8 + 8 * k).chain((0..5).map(|k| 0x2710 + 8 * k)).collect();
     cells.extend((0..8).map(|k| 0x2738 + 4 * k));
     for cell in cells {
