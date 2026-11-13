@@ -6525,10 +6525,13 @@ returns = "none"
 level = "native"
 
 # The interface's group move buttons' pictures reset and refreshed, the
-# group's move of a type undone (#341's).
+# group's move of a type undone.
 [main_gui_reset_group_buttons]
 address = 0x00557e70
-recompiled = true
+args = ["ecx=main-gui"]
+globals = { map = "map-world" }
+returns = "none"
+level = "readable"
 
 # The tile's menu (main-screen-menu, over a units' world that a global of
 # the entry makes, as main_screen_perform_action's), clicked on the unit's

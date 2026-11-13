@@ -19,7 +19,7 @@ CIV3_HAND_WRITTEN(debug_trace);
 CIV3_HAND_WRITTEN(unit_step);
 CIV3_HAND_WRITTEN(unit_holders_toward);
 CIV3_HAND_WRITTEN(unit_check_teleport_target);
-CIV3_RECOMPILED(main_gui_reset_group_buttons);
+CIV3_HAND_WRITTEN(main_gui_reset_group_buttons);
 
 namespace civ3::ui {
 

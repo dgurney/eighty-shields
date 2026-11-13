@@ -600,6 +600,8 @@ void main_gui_button_press(rc::Cpu& c, MainGui self, int32_t button);
 // workers' actions and air missions above, and with the preferences' bit
 // 0x10000000 the automatic orders at the top; each with its command, text,
 // pictures and tooltip, opened.
+// The group's moves' buttons back to their own pictures.
+void main_gui_reset_group_buttons(rc::Cpu& c, MainGui self);
 void main_gui_set_up_command_buttons(rc::Cpu& c, MainGui self);
 
 // A click at (`x`, `y`) in the unit's status panel (0x00555f80,
@@ -985,6 +987,7 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_issue_command, main_screen_issue_com
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_upgrade_all_units, main_screen_upgrade_all_units);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_button_press, main_gui_button_press);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_set_up_command_buttons, main_gui_set_up_command_buttons);
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_reset_group_buttons, main_gui_reset_group_buttons);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_click_status_panel, main_gui_click_status_panel);
 CIV3_NATIVE(thiscall, civ3::ui::unit_id_list_insert_after, unit_id_list_insert_after);
 CIV3_NATIVE(thiscall, civ3::ui::unit_id_list_insert, unit_id_list_insert);

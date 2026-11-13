@@ -223,6 +223,20 @@ void main_gui_button_press(rc::Cpu& c, MainGui self, int32_t button) {
 	}
 }
 
+// The group's moves' two buttons back to their own pictures, the like
+// units' first, each refreshed (the group's a tail call), and the group's
+// move of a type undone (-1).
+void main_gui_reset_group_buttons(rc::Cpu& c, MainGui self) {
+	self.like_units() = -1;
+	const Button group = self.navigator_buttons()[6], same = self.navigator_buttons()[7];
+	for (uint32_t k = 0; k < 3; ++k) same.images()[k] = self.image(19 + k);
+	same.alpha() = self.image(22);
+	virtual_at(c, 4, same.addr, Window::refresh);
+	for (uint32_t k = 0; k < 3; ++k) group.images()[k] = self.image(15 + k);
+	group.alpha() = self.image(18);
+	virtual_at(c, 0, group.addr, Window::refresh);
+}
+
 void main_gui_set_up_command_buttons(rc::Cpu& c, MainGui self) {
 	for (uint32_t k = 0; k < 42; ++k) virtual_at(c, 0, self.command_buttons()[k].button().addr, Window::close);
 	const Unit unit = screen_unit(c);
@@ -422,6 +436,7 @@ uint32_t main_gui_job_icon(rc::Cpu&, MainGui self, int32_t job) {
 } // namespace civ3::ui
 
 CIV3_ADAPTER(main_gui_button_press, civ3::ui::main_gui_button_press);
+CIV3_ADAPTER(main_gui_reset_group_buttons, civ3::ui::main_gui_reset_group_buttons);
 CIV3_ADAPTER(main_gui_set_up_command_buttons, civ3::ui::main_gui_set_up_command_buttons);
 CIV3_ADAPTER(main_gui_click_status_panel, civ3::ui::main_gui_click_status_panel);
 
