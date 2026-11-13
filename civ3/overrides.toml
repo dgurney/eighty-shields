@@ -1001,11 +1001,14 @@ str_filewin_saveexists = { address = 0x007309d4, size = 19 }
 str_dot_star = { address = 0x007309c4, size = 4 }
 str_jackal = { address = 0x00730a0c, size = 7 }
 str_illegal_name = { address = 0x007309c8, size = 9 }
-# The main screen's (civ3/ui/main_screen.cpp): the map's drag state, the
-# fields of right_click_menu's class after its context menu's (+0x21b4)
-# [guess: what a held mouse button is dragging], which a click resets, and
-# the tile's info form (C3X's open_tile_info's `this`).
-map_drag = { address = 0x009f86e4, size = 0x1c }
+# The main screen's (civ3/ui/main_screen.cpp): the right-click menu's scroll
+# by pages, the fields of right_click_menu's class after its context menu's
+# (+0x21b4): the first item shown, the direction (1 down, -1 up), the split
+# flag, the last item, the first, the page's count and the More item's
+# flag (context_menu_split, 0x004d7af0, and its More item's hook,
+# 0x004d7bf0), which a click resets; and the tile's info form (C3X's
+# open_tile_info's `this`).
+right_click_menu_scroll = { address = 0x009f86e4, size = 0x1c }
 tile_info = { address = 0x00c950e0 }
 tile_info_vtable = { address = 0x0066f5c8, size = 4 }
 tile_info_part_vtable = { address = 0x0066f5b4, size = 4 }
@@ -1335,7 +1338,7 @@ main_menu_shown = { address = 0x00b4260a, size = 1 }
 right_click_menu = { address = 0x009f6530, size = 0x21d0, container = true }
 key_swallowed = { address = 0x00cad40c, size = 1 }
 keys_off = { address = 0x0072c2cc, size = 1 }
-drag_states = { address = 0x00b3e348, size = 0x58 }
+menu_scroll_arrows = { address = 0x00b3e348, size = 0x58 }
 zoom_city = { address = 0x00729208 }
 notice_popup = { address = 0x009b4e68, size = 0x26e8 }
 wonders_screen = { address = 0x00ca7cd0 }
@@ -6208,9 +6211,14 @@ address = 0x0061a2e0
 args = ["ecx=menu-object", "menu-id"]
 level = "native"
 
+# Its callers split from 0 to their menus' last item, past 0x16 or 0x2a
+# items, by pages of as many (main_screen.cpp, main_screen_jobs.cpp).
 [context_menu_split]
 address = 0x004d7af0
-recompiled = true
+args = ["ecx=right-click-menu", "only-of:0", "span:0,40", "only-of:0x16,0x2a"]
+globals = { text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "readable"
 
 [unit_select]
 address = 0x005c6290
@@ -6615,7 +6623,7 @@ level = "readable"
 address = 0x004e05f0
 args = ["ecx=main-screen-keys", "key-char", "key-code"]
 states = 4096
-globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,2,0xc,0xf", screen_player = "only-of:1,2", "game+0x15c" = "one-of:0,1", "game+0x339" = "one-of:0,1", quit_game = "one-of:0,0,0,0,0,0,0,1", main_menu_shown = "one-of:0,0,0,0,0,0,0,1", key_swallowed = "one-of:0,0,0,0,0,0,0,1", keys_off = "only-of:0", "map_drag+8" = "only-of:0", zoom_city = "one-of:0xffffffff,0,1", map_zoomed = "one-of:0,1", game_setup_unknown_1a72 = "one-of:0,0,1", _pctype = "image:-2:0x202", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", str_zero = "image", str_one = "image" }
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,2,0xc,0xf", screen_player = "only-of:1,2", "game+0x15c" = "one-of:0,1", "game+0x339" = "one-of:0,1", quit_game = "one-of:0,0,0,0,0,0,0,1", main_menu_shown = "one-of:0,0,0,0,0,0,0,1", key_swallowed = "one-of:0,0,0,0,0,0,0,1", keys_off = "only-of:0", "right_click_menu_scroll+8" = "only-of:0", zoom_city = "one-of:0xffffffff,0,1", map_zoomed = "one-of:0,1", game_setup_unknown_1a72 = "one-of:0,0,1", _pctype = "image:-2:0x202", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", str_zero = "image", str_one = "image" }
 level = "native"
 
 [tutorial_key_check]
@@ -19326,17 +19334,17 @@ globals = { movement_led_sprites = "image" }
 returns = "none"
 level = "readable"
 
-[drag_states_initialize]
+[menu_scroll_arrows_initialize]
 address = 0x00549550
 args = []
-globals = { drag_states = "image" }
+globals = { menu_scroll_arrows = "image" }
 returns = "none"
 level = "readable"
 
-[drag_states_destroy]
+[menu_scroll_arrows_destroy]
 address = 0x00549580
 args = []
-globals = { drag_states = "image" }
+globals = { menu_scroll_arrows = "image" }
 returns = "none"
 level = "readable"
 
@@ -33893,7 +33901,7 @@ level = "native"
 
 # The right-click menu's wheel slot (0x0066b2a4): a scroll of the wheel's
 # notches (WHEEL_DELTA, 120) and the mouse's place.
-[right_click_menu_drag]
+[right_click_menu_wheel]
 address = 0x004d7cf0
 args = ["ecx=right-click-menu", "one-of:-240,-120,0,120,240", "span:0,1023", "span:0,767"]
 returns = "none"
@@ -33901,7 +33909,7 @@ level = "native"
 
 # The right-click menu's drag item turned the other way, which a network
 # game's key does (mp_key_down).
-[right_click_menu_flip_drag]
+[right_click_menu_flip_scroll]
 address = 0x004d7ba0
 args = ["ecx=right-click-menu"]
 returns = "none"
@@ -37358,4 +37366,11 @@ level = "readable"
 address = 0x00405c70
 args = ["ecx=end-object"]
 returns = "none"
+level = "readable"
+
+# A long right-click menu's More item's hook (context_menu_split sets it), its
+# callers' item -2 and the menu (right_click_menu_wheel, the menu's click).
+[context_menu_more]
+address = 0x004d7bf0
+args = ["only-of:0xfffffffe", "scroll-menu"]
 level = "readable"

@@ -149,8 +149,8 @@ void controls_load_art(rc::Cpu& c) {
 	});
 	// The drop lists' arrows, plain and pressed.
 	load(art, globals::str_pulldown_arrows, globals::loaded_pulldown_arrows, [&] {
-		cut(art, globals::drag_states, 1, 1, 0x14, 0x14);
-		cut(art, sprite_at(globals::drag_states, 1), 1, 0x15, 0x14, 0x14);
+		cut(art, globals::menu_scroll_arrows, 1, 1, 0x14, 0x14);
+		cut(art, sprite_at(globals::menu_scroll_arrows, 1), 1, 0x15, 0x14, 0x14);
 	});
 	// The scroll bars' arrows, three states of each of four, of the large
 	// and of the small bars, their thumbs and tracks, the sliders' track and

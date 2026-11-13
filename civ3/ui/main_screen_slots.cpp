@@ -1,8 +1,8 @@
 // The main screen's small methods and slots (civ3/include/civ3/ui/main_screen.h):
 // its deleting destructor, the mouse wheel's scroll, the end of a mode, the
 // zoom's toggle, the Tab key's voice, the ambient sound's timer, the
-// right-click menu's drag item, and the destructors of two popups nothing
-// shows.
+// right-click menu's scroll by its More item, and the destructors of two
+// popups nothing shows.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/game/map.h"
@@ -13,6 +13,7 @@
 #include "civ3/ui/main_screen.h"
 #include "civ3/game/prefs.h"
 
+CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(window_set_cursor);
 CIV3_HAND_WRITTEN(cursor_update);
 CIV3_HAND_WRITTEN(window_route_key);
@@ -38,9 +39,10 @@ namespace {
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
-// The right-click menu's drag (map_drag's second dword): -1 or 1, the
-// direction the menu's drag item [guess: its scroll] goes.
-constexpr uint32_t drag_direction_at = 0x21b8;
+// The right-click menu's scroll's direction (right_click_menu_scroll's
+// second dword): 1 down, -1 up, the way its More item pages
+// (context_menu_more, 0x004d7bf0).
+constexpr uint32_t scroll_direction_at = 0x21b8;
 // The interface's sounds, 0x6c bytes each (interface_sounds).
 constexpr uint32_t sound_size = 0x6c;
 
@@ -164,23 +166,87 @@ void main_screen_timer_tick(rc::Cpu& c, uint32_t screen) {
 	if (screen) direct<main_screen_ambient_sound>(c, MainScreen(c, screen));
 }
 
-void right_click_menu_flip_drag(rc::Cpu& c, uint32_t self) {
-	Field<int32_t> direction(c.mem, self + drag_direction_at);
+void right_click_menu_flip_scroll(rc::Cpu& c, uint32_t self) {
+	Field<int32_t> direction(c.mem, self + scroll_direction_at);
 	direction = direction < 0 ? 1 : -1;
-	const uint32_t state = globals::drag_states + 0x2c * (direction > 0 ? 1u : 0u);
+	const uint32_t state = globals::menu_scroll_arrows + 0x2c * (direction > 0 ? 1u : 0u);
 	direct<context_menu_set_state>(c, ContextMenu(c, self), -2, state);
 	const int32_t item = direct<context_menu_find>(c, ContextMenu(c, self), -2);
 	call_method(c, civ3_context_menu_draw_item, self, {u32(item), 0});
 }
 
-void right_click_menu_drag(rc::Cpu& c, uint32_t self, int32_t delta, int32_t, int32_t) {
-	// The menu's hook, for the drag's item, where `delta` goes against the
-	// drag's direction; the menu refreshed where it answers.
+void right_click_menu_wheel(rc::Cpu& c, uint32_t self, int32_t delta, int32_t, int32_t) {
+	// The menu's hook, for its More item, where `delta` goes against the
+	// scroll's direction; the menu refreshed where it answers.
 	const uint32_t hook = ContextMenu(c, self).hook();
 	if (!hook) return;
-	const int32_t direction = Field<int32_t>(c.mem, self + drag_direction_at);
+	const int32_t direction = Field<int32_t>(c.mem, self + scroll_direction_at);
 	if (!((delta < 0 && direction > 0) || (delta > 0 && direction < 0))) return;
 	if (call_indirect(c, hook, {0xfffffffe, self})) call_virtual(c, self, Window::refresh);
+}
+
+// The right-click menu's scroll by pages (right_click_menu_scroll): the
+// first item shown, the direction, the split's flag, the last item, the
+// first, the page's count and the More item's flag.
+namespace scroll {
+constexpr uint32_t top = 0x21b4, direction = 0x21b8, split = 0x21bc, last = 0x21c0, first = 0x21c4, page = 0x21c8,
+                   arrow_shown = 0x21cc;
+} // namespace scroll
+
+// A long menu split into pages of `count` from `first` to `last`: the items
+// past the first page hidden, and its More item (id -2, labels' 0xb98) with
+// the down arrow, which context_menu_more pages by.
+void context_menu_split(rc::Cpu& c, ContextMenu self, int32_t first, int32_t last, int32_t count) {
+	constexpr uint32_t depth = 8;
+	const auto at = [&](uint32_t off) { return Field<int32_t>(c.mem, self.addr + off); };
+	at(scroll::last) = last;
+	at(scroll::top) = first;
+	at(scroll::first) = first;
+	at(scroll::direction) = 1;
+	at(scroll::page) = count;
+	rc::wr8(c.mem, self.addr + scroll::split, 1);
+	self.hook() = entries::context_menu_more;
+	rc::wr8(c.mem, self.addr + scroll::arrow_shown, 1);
+	for (int32_t i = self.count() - 1; i >= at(scroll::first) + at(scroll::page); --i) direct_at<context_menu_hide>(c, depth, self, i);
+	const uint32_t label = rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + 0xb98);
+	const uint32_t text = method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer, {label});
+	direct_at<context_menu_add_item>(c, depth, self, -2, gaddr<int8_t>(text), false, 0);
+	direct_at<context_menu_set_state>(c, depth, self, -2, globals::menu_scroll_arrows + 0x2c);
+}
+
+// The More item's hook (cdecl (item, menu)): a page on in the scroll's
+// direction, the first item's page shown again before the last's; at the
+// end the direction turned and the item's arrow with it. 0 for no menu.
+uint32_t context_menu_more(rc::Cpu& c, int32_t item, uint32_t menu) {
+	constexpr uint32_t depth = 8;
+	if (!menu) return 0;
+	const ContextMenu self(c, menu);
+	const auto at = [&](uint32_t off) { return Field<int32_t>(c.mem, menu + off); };
+	const int32_t count = at(scroll::page);
+	uint32_t arrow;
+	if (at(scroll::direction) < 1) {
+		if (at(scroll::top) != at(scroll::first)) {
+			at(scroll::top) = at(scroll::top) + at(scroll::direction);
+			rc::wr8(c.mem, menu + scroll::arrow_shown, 0);
+			direct_at<context_menu_hide>(c, depth, self, at(scroll::top) + count);
+			direct_at<context_menu_show>(c, depth, self, at(scroll::top).get());
+		}
+		if (at(scroll::top) != at(scroll::first)) return 1;
+		at(scroll::direction) = 1;
+		arrow = globals::menu_scroll_arrows + 0x2c;
+	} else {
+		if (u32(at(scroll::top) + count) <= u32(at(scroll::last))) {
+			direct_at<context_menu_hide>(c, depth, self, at(scroll::top).get());
+			direct_at<context_menu_show>(c, depth, self, at(scroll::top) + count);
+			at(scroll::top) = at(scroll::top) + at(scroll::direction);
+		}
+		if (u32(at(scroll::page) + at(scroll::top)) <= u32(at(scroll::last))) return 1;
+		at(scroll::direction) = -1;
+		arrow = globals::menu_scroll_arrows;
+	}
+	rc::wr8(c.mem, menu + scroll::arrow_shown, 1);
+	direct_at<context_menu_set_state>(c, depth + 4, self, item, arrow);
+	return 1;
 }
 
 void unused_game_popup_a_destroy(rc::Cpu& c) { call_method(c, civ3_game_popup_destruct, globals::unused_game_popup_a); }
@@ -201,7 +267,9 @@ CIV3_ADAPTER(main_screen_toggle_zoom, civ3::ui::main_screen_toggle_zoom);
 CIV3_ADAPTER(main_screen_route_key, civ3::ui::main_screen_route_key);
 CIV3_ADAPTER(main_screen_ambient_sound, civ3::ui::main_screen_ambient_sound);
 CIV3_ADAPTER(main_screen_timer_tick, civ3::ui::main_screen_timer_tick);
-CIV3_ADAPTER(right_click_menu_flip_drag, civ3::ui::right_click_menu_flip_drag);
-CIV3_ADAPTER(right_click_menu_drag, civ3::ui::right_click_menu_drag);
+CIV3_ADAPTER(right_click_menu_flip_scroll, civ3::ui::right_click_menu_flip_scroll);
+CIV3_ADAPTER(right_click_menu_wheel, civ3::ui::right_click_menu_wheel);
+CIV3_ADAPTER(context_menu_split, civ3::ui::context_menu_split);
+CIV3_ADAPTER(context_menu_more, civ3::ui::context_menu_more);
 CIV3_ADAPTER(unused_game_popup_a_destroy, civ3::ui::unused_game_popup_a_destroy);
 CIV3_ADAPTER(unused_game_popup_b_destroy, civ3::ui::unused_game_popup_b_destroy);

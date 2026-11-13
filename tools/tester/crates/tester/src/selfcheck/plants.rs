@@ -592,10 +592,10 @@ CIV3_HAND_WRITTEN(strcmp);
     // Not the call that passed one function's argument to another (the menu
     // bar's highlight once was given only its item, and the find its
     // leftover 0, which override.h's check_pops catches): the highlight and
-    // the find run only with Shift down and map_drag+8 (0x009f86ec) set, and
+    // the find run only with Shift down and right_click_menu_scroll+8 (0x009f86ec) set, and
     // its writers (0x004e7a52, bl after xor ebx, ebx; 0x004e997d; 0x004ea3e0;
     // the hand-written reset in main_screen.cpp) store 0, and no instruction
-    // takes an address in map_drag. The least certain part: of the writes at
+    // takes an address in right_click_menu_scroll. The least certain part: of the writes at
     // [reg-0x14] that could reach it through the main screen (0x009f8700),
     // 0x004235e0 stores 0 and the other three (0x004943fb, 0x0057b4ea,
     // 0x005d0791) are taken, by their base registers, to be other objects'.
@@ -616,10 +616,10 @@ CIV3_HAND_WRITTEN(strcmp);
     // Not the call that passed one function's argument to another (the menu
     // bar's highlight once was given only its item, and the find its
     // leftover 0, which override.h's check_pops catches): the highlight and
-    // the find run only with Shift down and map_drag+8 (0x009f86ec) set, and
+    // the find run only with Shift down and right_click_menu_scroll+8 (0x009f86ec) set, and
     // its writers (0x004e7a52, bl after xor ebx, ebx; 0x004e997d; 0x004ea3e0;
     // the hand-written reset in main_screen.cpp) store 0, and no instruction
-    // takes an address in map_drag. The least certain part: of the writes at
+    // takes an address in right_click_menu_scroll. The least certain part: of the writes at
     // [reg-0x14] that could reach it through the main screen (0x009f8700),
     // 0x004235e0 stores 0 and the other three (0x004943fb, 0x0057b4ea,
     // 0x005d0791) are taken, by their base registers, to be other objects'.

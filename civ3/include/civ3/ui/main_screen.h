@@ -465,7 +465,7 @@ void main_screen_map_message(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, 
 // (0x004ea210): with Shift on a city that the screen player
 // owns, its production's menu; else the tile's menu where it has such a
 // city or a unit that the player sees or is in contact with, its info
-// otherwise. Then the map's drag state is reset (map_drag).
+// otherwise. Then the map's drag state is reset (right_click_menu_scroll).
 void main_screen_right_click_tile(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, int32_t sx, int32_t sy);
 
 // The unit the cycle selects next (0x004dbd70, C3X's
@@ -879,8 +879,8 @@ void main_screen_toggle_zoom(rc::Cpu& c, MainScreen self);
 void main_screen_route_key(rc::Cpu& c, MainScreen self, int32_t key, int32_t down);
 void main_screen_ambient_sound(rc::Cpu& c, MainScreen self);
 void main_screen_timer_tick(rc::Cpu& c, uint32_t screen);
-void right_click_menu_flip_drag(rc::Cpu& c, uint32_t self);
-void right_click_menu_drag(rc::Cpu& c, uint32_t self, int32_t delta, int32_t unused_a, int32_t unused_b);
+void right_click_menu_flip_scroll(rc::Cpu& c, uint32_t self);
+void right_click_menu_wheel(rc::Cpu& c, uint32_t self, int32_t delta, int32_t unused_a, int32_t unused_b);
 void unused_game_popup_a_destroy(rc::Cpu& c);
 void unused_game_popup_b_destroy(rc::Cpu& c);
 
@@ -1089,8 +1089,8 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_toggle_zoom, main_screen_toggle_zoom
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_route_key, main_screen_route_key);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_ambient_sound, main_screen_ambient_sound);
 CIV3_NATIVE(cdecl, civ3::ui::main_screen_timer_tick, main_screen_timer_tick);
-CIV3_NATIVE(thiscall, civ3::ui::right_click_menu_flip_drag, right_click_menu_flip_drag);
-CIV3_NATIVE(thiscall, civ3::ui::right_click_menu_drag, right_click_menu_drag);
+CIV3_NATIVE(thiscall, civ3::ui::right_click_menu_flip_scroll, right_click_menu_flip_scroll);
+CIV3_NATIVE(thiscall, civ3::ui::right_click_menu_wheel, right_click_menu_wheel);
 CIV3_NATIVE(cdecl, civ3::ui::unused_game_popup_a_destroy, unused_game_popup_a_destroy);
 CIV3_NATIVE(cdecl, civ3::ui::unused_game_popup_b_destroy, unused_game_popup_b_destroy);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_zoom_key, main_screen_zoom_key);

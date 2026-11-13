@@ -162,6 +162,11 @@ int32_t context_menu_show(rc::Cpu& c, ContextMenu self, int32_t index);
 int32_t context_menu_disable_item(rc::Cpu& c, ContextMenu self, int32_t id);
 int32_t context_menu_check(rc::Cpu& c, ContextMenu self, int32_t id);
 int32_t context_menu_set_state(rc::Cpu& c, ContextMenu self, int32_t id, uint32_t icon);
+// A long menu split into pages (the right-click menu's, whose class's
+// fields after the menu's are its scroll), and its More item's hook (cdecl
+// (item, menu)), civ3/ui/main_screen_slots.cpp.
+void context_menu_split(rc::Cpu& c, ContextMenu self, int32_t first, int32_t last, int32_t count);
+uint32_t context_menu_more(rc::Cpu& c, int32_t item, uint32_t menu);
 
 // The slot of the item of `id` (0x0061af00), searched up to the first free
 // one, or -1.
@@ -202,6 +207,8 @@ CIV3_NATIVE(thiscall, civ3::ui::context_menu_show, context_menu_show);
 CIV3_NATIVE(thiscall, civ3::ui::context_menu_disable_item, context_menu_disable_item);
 CIV3_NATIVE(thiscall, civ3::ui::context_menu_check, context_menu_check);
 CIV3_NATIVE(thiscall, civ3::ui::context_menu_set_state, context_menu_set_state);
+CIV3_NATIVE(thiscall, civ3::ui::context_menu_split, context_menu_split);
+CIV3_NATIVE(cdecl, civ3::ui::context_menu_more, context_menu_more);
 CIV3_NATIVE(thiscall, civ3::ui::context_menu_find, context_menu_find);
 CIV3_NATIVE(thiscall, civ3::ui::context_menu_measure_item, context_menu_measure_item);
 CIV3_NATIVE(thiscall, civ3::ui::context_menu_measure, context_menu_measure);

@@ -179,8 +179,8 @@ CIV3_CDECL(small_plane_sprites_initialize) { return sprites(c, globals::small_pl
 CIV3_CDECL(small_plane_sprites_destroy) { return sprites_destroy(c, globals::small_plane_sprites, 6); }
 CIV3_CDECL(movement_led_sprites_initialize) { return sprites(c, globals::movement_led_sprites, 3, entries::movement_led_sprites_destroy); }
 CIV3_CDECL(movement_led_sprites_destroy) { return sprites_destroy(c, globals::movement_led_sprites, 3); }
-CIV3_CDECL(drag_states_initialize) { return sprites(c, globals::drag_states, 2, entries::drag_states_destroy); }
-CIV3_CDECL(drag_states_destroy) { return sprites_destroy(c, globals::drag_states, 2); }
+CIV3_CDECL(menu_scroll_arrows_initialize) { return sprites(c, globals::menu_scroll_arrows, 2, entries::menu_scroll_arrows_destroy); }
+CIV3_CDECL(menu_scroll_arrows_destroy) { return sprites_destroy(c, globals::menu_scroll_arrows, 2); }
 CIV3_CDECL(title_button_sprites_initialize) { return sprites(c, globals::title_button_sprites, 4, entries::title_button_sprites_destroy); }
 CIV3_CDECL(title_button_sprites_destroy) { return sprites_destroy(c, globals::title_button_sprites, 4); }
 CIV3_CDECL(ok_button_sprites_initialize) { return sprites(c, globals::ok_button_sprites, 3, entries::ok_button_sprites_destroy); }

@@ -19,7 +19,7 @@ CIV3_HAND_WRITTEN(window_to_screen);
 CIV3_RECOMPILED(main_screen_tile_from_point);
 CIV3_RECOMPILED(main_screen_mode_target);
 CIV3_RECOMPILED(main_screen_mode_path);
-CIV3_RECOMPILED(context_menu_split);
+CIV3_HAND_WRITTEN(context_menu_split);
 CIV3_RECOMPILED(mp_send_production);
 
 namespace civ3::ui {
@@ -95,14 +95,14 @@ void main_screen_production_menu(rc::Cpu& c, MainScreen self, City city, int32_t
 	direct_at<context_menu_open>(c, depth, menu, Field<int32_t>(c.mem, px).get(), Field<int32_t>(c.mem, py).get(), 0);
 	const int32_t chosen = direct_at<context_menu_chosen>(c, depth, menu);
 	const int32_t id = chosen < 0x100 && chosen >= 0 ? menu.items()[u32(chosen)].id().get() : -1;
-	// The menu's drag reset (map_drag).
-	rc::wr32(c.mem, globals::map_drag, 0);
-	rc::wr32(c.mem, globals::map_drag + 4, 1);
-	rc::wr8(c.mem, globals::map_drag + 8, 0);
-	rc::wr32(c.mem, globals::map_drag + 0xc, 0);
-	rc::wr32(c.mem, globals::map_drag + 0x10, 0);
-	rc::wr32(c.mem, globals::map_drag + 0x14, 0);
-	rc::wr8(c.mem, globals::map_drag + 0x18, 1);
+	// The menu's drag reset (right_click_menu_scroll).
+	rc::wr32(c.mem, globals::right_click_menu_scroll, 0);
+	rc::wr32(c.mem, globals::right_click_menu_scroll + 4, 1);
+	rc::wr8(c.mem, globals::right_click_menu_scroll + 8, 0);
+	rc::wr32(c.mem, globals::right_click_menu_scroll + 0xc, 0);
+	rc::wr32(c.mem, globals::right_click_menu_scroll + 0x10, 0);
+	rc::wr32(c.mem, globals::right_click_menu_scroll + 0x14, 0);
+	rc::wr8(c.mem, globals::right_click_menu_scroll + 0x18, 1);
 	if (id < 0) return;
 	// The item's link: a unit type's (kind 9, order kind 2) or an
 	// improvement's (1).

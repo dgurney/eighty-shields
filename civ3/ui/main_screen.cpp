@@ -183,7 +183,7 @@ CIV3_HAND_WRITTEN(menu_unit_item_write_text);
 CIV3_RECOMPILED(context_menu_make_window);
 CIV3_RECOMPILED(context_menu_add_item_and_set_color);
 CIV3_RECOMPILED(context_menu_disable_item);
-CIV3_RECOMPILED(context_menu_split);
+CIV3_HAND_WRITTEN(context_menu_split);
 CIV3_HAND_WRITTEN(unit_select);
 CIV3_RECOMPILED(main_screen_other_unit);
 CIV3_RECOMPILED(mp_send_wake_all);
@@ -271,13 +271,13 @@ constexpr ui::GamePopupInlines population_unit_inlines{Inline::once, Inline::who
 constexpr ui::GamePopupInlines debug_key_inlines{Inline::once, Inline::once, Inline::once, Inline::once, Inline::none};
 constexpr ui::GamePopupInlines abandon_inlines{Inline::once, Inline::once, Inline::once, Inline::once, Inline::once};
 
-// The map's drag state that a click leaves (map_drag): no drag, its
-// fields cleared, its 0x4 set and its 0x18 flag [guess].
-void reset_drag(rc::Cpu& c) {
-	for (const uint32_t at : {0x00u, 0x0cu, 0x10u, 0x14u}) rc::wr32(c.mem, globals::map_drag + at, 0);
-	rc::wr32(c.mem, globals::map_drag + 0x04, 1);
-	rc::wr8(c.mem, globals::map_drag + 0x08, 0);
-	rc::wr8(c.mem, globals::map_drag + 0x18, 1);
+// The right-click menu's scroll that a click leaves (right_click_menu_scroll):
+// its fields cleared, its direction 1 (down) and its 0x18 flag.
+void reset_menu_scroll(rc::Cpu& c) {
+	for (const uint32_t at : {0x00u, 0x0cu, 0x10u, 0x14u}) rc::wr32(c.mem, globals::right_click_menu_scroll + at, 0);
+	rc::wr32(c.mem, globals::right_click_menu_scroll + 0x04, 1);
+	rc::wr8(c.mem, globals::right_click_menu_scroll + 0x08, 0);
+	rc::wr8(c.mem, globals::right_click_menu_scroll + 0x18, 1);
 }
 
 } // namespace
@@ -322,7 +322,7 @@ void main_screen_right_click_tile(rc::Cpu& c, MainScreen self, int32_t x, int32_
 		direct<main_screen_open_right_click_menu>(c, self, x, y, sx, sy);
 	else
 		direct<open_tile_info>(c, globals::tile_info, sx, sy, self.screen_player());
-	reset_drag(c);
+	reset_menu_scroll(c);
 }
 
 uint32_t main_screen_next_unit(rc::Cpu& c, MainScreen self) {
@@ -996,7 +996,7 @@ void main_screen_open_right_click_menu(rc::Cpu& c, MainScreen self, int32_t x, i
 		int32_t chosen = menu.chosen();
 		if (chosen != -1 && (menu.items()[u32(chosen)].flags() & MenuItem::submenu)) chosen = -1;
 		const int32_t id = chosen < ContextMenu::capacity && chosen >= 0 ? menu.items()[u32(chosen)].id().get() : -1;
-		reset_drag(c);
+		reset_menu_scroll(c);
 		const auto unit_id = [&] { return u32(Unit(c, unit).id()); };
 		switch (id) {
 		case -2: case -1: break;
@@ -1395,12 +1395,13 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 	}
 	if (rc::rd8(c.mem, globals::keys_off)) return 1;
 	if (((import_at(c, depth, imports::GetAsyncKeyState, {0x10}) >> 8) & 0xff) &&
-	    rc::rd8(c.mem, globals::map_drag + 0x08)) {
-		// Shift with the drag's flag turns its direction round and shows it
-		// on the right-click menu's item -2 [guess].
-		const int32_t dir = static_cast<int32_t>(rc::rd32(c.mem, globals::map_drag + 0x04)) >= 0 ? -1 : 1;
-		rc::wr32(c.mem, globals::map_drag + 0x04, u32(dir));
-		const uint32_t state = globals::drag_states + (dir > 0 ? 44 : 0);
+	    rc::rd8(c.mem, globals::right_click_menu_scroll + 0x08)) {
+		// Shift, with the right-click menu split into pages (its scroll's
+		// 0x8), turns the scroll's direction round and shows it on its More
+		// item (-2).
+		const int32_t dir = static_cast<int32_t>(rc::rd32(c.mem, globals::right_click_menu_scroll + 0x04)) >= 0 ? -1 : 1;
+		rc::wr32(c.mem, globals::right_click_menu_scroll + 0x04, u32(dir));
+		const uint32_t state = globals::menu_scroll_arrows + (dir > 0 ? 44 : 0);
 		method_at(c, depth, civ3_context_menu_set_state, globals::right_click_menu, {0xfffffffe, state});
 		const uint32_t item = method_at(c, depth, civ3_context_menu_find, globals::right_click_menu, {0xfffffffe});
 		method_at(c, depth, civ3_context_menu_draw_item, globals::right_click_menu, {item, 0});

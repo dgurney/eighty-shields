@@ -939,6 +939,7 @@ context_menu_key_down = { frame = [], registers = [] }
 context_menu_make_window = { frame = [], registers = [] }
 context_menu_measure = { frame = [], registers = [] }
 context_menu_measure_item = { frame = [], registers = [] }
+context_menu_more = { frame = [], registers = [] }
 context_menu_mouse_down = { frame = [], registers = [] }
 context_menu_mouse_move = { frame = [], registers = [] }
 context_menu_mouse_up = { frame = [], registers = [] }
@@ -948,6 +949,7 @@ context_menu_right_down = { frame = [], registers = [] }
 context_menu_right_up = { frame = [], registers = [] }
 context_menu_set_state = { frame = [], registers = [] }
 context_menu_show = { frame = [], registers = [] }
+context_menu_split = { frame = [], registers = [] }
 context_menu_surface_delete = { frame = [], registers = [] }
 continent_construct = { frame = [], registers = [] }
 continent_item_delete = { frame = [], registers = [] }
@@ -1230,8 +1232,6 @@ dotted_hline16 = { frame = [], registers = [] }
 dotted_hline8 = { frame = [], registers = [] }
 dotted_vline16 = { frame = [], registers = [] }
 dotted_vline8 = { frame = [], registers = [] }
-drag_states_destroy = { frame = [], registers = [] }
-drag_states_initialize = { frame = [], registers = [] }
 drop_list_chosen = { frame = [], registers = [] }
 drop_list_delete = { frame = [], registers = [] }
 drop_list_destruct = { frame = [], registers = [] }
@@ -2251,6 +2251,8 @@ mapped_file_open = { frame = [], registers = [] }
 menu_bar_choose = { frame = [], registers = [] }
 menu_bar_close = { frame = [], registers = [] }
 menu_bar_hover = { frame = [], registers = [] }
+menu_scroll_arrows_destroy = { frame = [], registers = [] }
+menu_scroll_arrows_initialize = { frame = [], registers = [] }
 menu_sound_destroy = { frame = [], registers = [] }
 menu_sound_initialize = { frame = [], registers = [] }
 menu_unit_item_assign = { frame = [], registers = [] }
@@ -3098,10 +3100,10 @@ right_click_menu_construct = { frame = [], registers = [] }
 right_click_menu_delete = { frame = [], registers = [] }
 right_click_menu_destroy = { frame = [], registers = [] }
 right_click_menu_destruct = { frame = [], registers = [] }
-right_click_menu_drag = { frame = [], registers = [] }
-right_click_menu_flip_drag = { frame = [], registers = [] }
+right_click_menu_flip_scroll = { frame = [], registers = [] }
 right_click_menu_initialize = { frame = [], registers = [] }
 right_click_menu_part_delete = { frame = [], registers = [] }
+right_click_menu_wheel = { frame = [], registers = [] }
 ring_remove_at = { frame = [], registers = [] }
 round_button_sprites_destroy = { frame = [], registers = [] }
 round_button_sprites_initialize = { frame = [], registers = [] }

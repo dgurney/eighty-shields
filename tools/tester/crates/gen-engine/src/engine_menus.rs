@@ -282,6 +282,21 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         }
         "menu-object" => int(menu(cx, edge)?),
         "right-click-menu" => int(right_click_menu(cx, edge)?),
+        "scroll-menu" => {
+            // The right-click menu split into pages as context_menu_split leaves it and its More item's hook pages
+            // on: its first item 0, its last its items' (two at least), a page of fewer, the first shown one of
+            // the pages', the direction either, the split's flag set.
+            let a = right_click_menu(cx, edge)?;
+            let used = keys(cx).used.max(2);
+            let last = used - 1;
+            let page = cx.rng.randrange(1, used);
+            let top = cx.rng.randrange_to(last - page + 2);
+            let direction = cx.rng.choice(&[-1, 1]);
+            let words = [top, direction & M32, 1, last, 0, page];
+            cx.st.write(a + 0x21B4, &words.iter().flat_map(|w| d(*w)).collect::<Vec<u8>>());
+            cx.st.write(a + 0x21CC, &[cx.rng.randrange_to(2) as u8]);
+            int(a)
+        }
         // The menu's surface part, whose vtable's deleting destructor (0x0061b780) is called with it.
         "menu-surface" => int(menu(cx, edge)? + 0x274),
         "menu-slot" => {
@@ -457,7 +472,7 @@ fn kinds() -> Vec<KindDecl> {
     drawn.extend_from_slice(&["thiscall0", "thiscall2", "menu_surface_rect", "menu_surface_area"]);
     let e = EDGES.len() as i64;
     let mut out = vec![
-        kind("menu-object", e, this0), kind("right-click-menu", e, &["thiscall0", "menu_scroll_hook"]), kind("menu-drawn", e, &drawn), kind("menu-surface", e, this0), kind("menu-window", 1, this0), kind("menu-font", 2, &fonts),
+        kind("menu-object", e, this0), kind("right-click-menu", e, &["thiscall0", "menu_scroll_hook"]), kind("scroll-menu", e, &["thiscall0", "menu_scroll_hook"]), kind("menu-drawn", e, &drawn), kind("menu-surface", e, this0), kind("menu-window", 1, this0), kind("menu-font", 2, &fonts),
         kind("menu-default-font", 1, &fonts),
     ];
     const PLAIN: [(&str, i64); 17] = [

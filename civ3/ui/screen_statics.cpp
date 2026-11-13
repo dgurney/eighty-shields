@@ -421,22 +421,23 @@ CIV3_CDECL(scenario_list_biq_initialize) {
 CIV3_CDECL(scenario_list_biq_destroy) { return destroy_guarded_list(c, globals::scenario_lists_destroyed, 0x02, globals::scenario_list_biq); }
 
 // The main screen's right-click menu, a context menu of a class of its own
-// whose fields after the context menu's are the map's drag state
-// (map_drag): cleared, with its 0x4 1, as a click resets it but for its
-// flag at 0x18 (main_screen.cpp's reset_drag).
+// whose fields after the context menu's are its scroll by pages
+// (right_click_menu_scroll, context_menu_split's): cleared, with its
+// direction 1, as a click resets it but for its flag at 0x18
+// (main_screen.cpp's reset_menu_scroll).
 // Its destructor (0x004d7a70), the context menu's (a tail jump).
 CIV3_THISCALL(right_click_menu_destruct, 0) { return civ3::call_method(c, civ3_context_menu_destruct, c.ecx); }
 
 CIV3_THISCALL(right_click_menu_construct, 0) {
-	constexpr uint32_t drag_at = 0x21b4;
+	constexpr uint32_t scroll_at = 0x21b4;
 	const civ3::ContextMenu menu(c, c.ecx);
 	civ3::direct<civ3::ui::context_menu_construct>(c, menu);
-	const uint32_t drag = menu.addr + drag_at;
+	const uint32_t scroll = menu.addr + scroll_at;
 	menu.form().window().vtable() = globals::right_click_menu_vtable;
-	for (const uint32_t at : {0x00u, 0x0cu, 0x10u, 0x14u}) rc::wr32(c.mem, drag + at, 0);
-	rc::wr8(c.mem, drag + 0x08, 0);
+	for (const uint32_t at : {0x00u, 0x0cu, 0x10u, 0x14u}) rc::wr32(c.mem, scroll + at, 0);
+	rc::wr8(c.mem, scroll + 0x08, 0);
 	menu.form().surface().vtable() = globals::right_click_menu_part_vtable;
-	rc::wr32(c.mem, drag + 0x04, 1);
+	rc::wr32(c.mem, scroll + 0x04, 1);
 	return menu.addr;
 }
 CIV3_CDECL(right_click_menu_initialize) {
