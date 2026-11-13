@@ -826,6 +826,9 @@ void map_renderer_free_resource_sprites(rc::Cpu& c, MapRenderer self) {
 
 // A surface with the base's vtable, no grid nor range shown, both colours
 // none (-1), no tile to show the range around and no map.
+// The base's destructor: its surface's, which it is (a jump to it).
+void map_renderer_base_destruct(rc::Cpu& c, MapRenderer self) { call_method(c, civ3_surface_destruct, self.addr); }
+
 MapRenderer map_renderer_base_construct(rc::Cpu& c, MapRenderer self) {
 	call_method(c, civ3_surface_construct, self.addr);
 	self.vtable() = globals::map_renderer_base_vtable;
@@ -858,3 +861,4 @@ CIV3_ADAPTER(map_renderer_draw_range, civ3::ui::map_renderer_draw_range);
 CIV3_ADAPTER(map_resource_sprite, civ3::ui::map_renderer_resource_sprite);
 CIV3_ADAPTER(map_renderer_free_resource_sprites, civ3::ui::map_renderer_free_resource_sprites);
 CIV3_ADAPTER(map_renderer_base_construct, civ3::ui::map_renderer_base_construct);
+CIV3_ADAPTER(map_renderer_base_destruct, civ3::ui::map_renderer_base_destruct);

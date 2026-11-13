@@ -7105,6 +7105,14 @@ globals = { screen_player = "one-of:1,2", science_advisor_page = "only-of:0,1,2,
 returns = "none"
 level = "native"
 
+# The original's test of a point in a rectangle, which its one caller,
+# advisors_hover_tabs (0x0049e430), calls; the hand-written one tests the
+# rectangles itself (civ3/ui/advisors_form.cpp), and nothing takes its address,
+# so nothing reaches it.
+[advisors_point_in_rect]
+address = 0x0049e830
+recompiled = true
+
 [advisors_hover_tabs]
 address = 0x0049e430
 args = ["ecx=advisors-window", "tab-x", "tab-y"]
@@ -17063,6 +17071,13 @@ args = ["ecx=landmass-list:building"]
 returns = "none"
 level = "native"
 
+# Its vtable's slot 0, the deleting destructor.
+[landmass_list_delete]
+address = 0x004c9720
+args = ["ecx=landmass-list:building", "only-of:0,1"]
+returns = "eax"
+level = "native"
+
 # What the loader calls: FLAV's reader (civ3/game/biq/flavor.cpp), and the
 # swap of two players' places, which moves the first human player to the
 # first (civ3/game/scenario_load.cpp).
@@ -26362,6 +26377,19 @@ args = ["ecx=pedia-section", "only-of:1"]
 globals = { jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer", close_button_sprites = "image" }
 returns = "eax"
 level = "native"
+
+# A Civilopedia page's base destructor (its vtable 0x0066b004 put back) and
+# a section's members' destructors, which only unwind funclets call: those of
+# civilopedia_read, the good's, terrain's, worker job's and section's
+# constructors and the terrain's and section's destructors (0x0065ae57 to
+# 0x0065b378), all hand-written, which have none, so nothing reaches them.
+[civilopedia_page_base_destruct]
+address = 0x004d7190
+recompiled = true
+
+[civilopedia_section_unwind_members]
+address = 0x004d5e70
+recompiled = true
 
 [civilopedia_section_destruct]
 address = 0x004d5d30
@@ -35853,6 +35881,36 @@ level = "native"
 address = 0x005f4400
 args = ["ecx=pointer:0x2e4"]
 level = "native"
+
+[map_renderer_base_destruct]
+address = 0x004c8040
+args = ["ecx=drawing-surface"]
+returns = "none"
+level = "native"
+
+# The base's own slots: a toggle of its flag at 0x2b8 (0x110), its deleting
+# destructor (0xc), a forward to its slot 0x50 (0x11c) and its draw of
+# five layers (0x50). They are in no vtable but the base's, which only
+# map_renderer_base_construct stores (civ3/ui/map_renderer.cpp); its one
+# caller, map_renderer_construct (0x004c2980), stores map_renderer_vtable
+# over it (0x004c2f59) after its members' constructors and no virtual call,
+# and nothing takes the base vtable's address otherwise, so nothing calls
+# them.
+[map_renderer_base_toggle]
+address = 0x005f4480
+recompiled = true
+
+[map_renderer_base_delete]
+address = 0x005f4490
+recompiled = true
+
+[map_renderer_base_forward]
+address = 0x005f4550
+recompiled = true
+
+[map_renderer_base_draw_layers]
+address = 0x005f4570
+recompiled = true
 
 # FLAV's object's constructor, destructors and a flavour's read
 # (civ3/game/biq/flavor.cpp), whose reset the constructor and the destructor

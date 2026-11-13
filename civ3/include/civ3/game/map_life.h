@@ -31,6 +31,9 @@ namespace civ3::landmass_list {
 
 // Its slots emptied, each item deleted through its own vtable, and freed.
 void destruct(rc::Cpu& c, IdList self);
+// The deleting destructor: the destructor, then its block freed where
+// `flags`' bit 0 says.
+IdList delete_with(rc::Cpu& c, IdList self, uint32_t flags);
 
 } // namespace civ3::landmass_list
 
@@ -42,3 +45,4 @@ CIV3_NATIVE(thiscall, civ3::map::base_destruct, map_base_destruct);
 CIV3_NATIVE(thiscall, civ3::map::base_scalar_deleting_destructor, map_base_scalar_deleting_destructor);
 CIV3_NATIVE(thiscall, civ3::map::base_free, map_base_free);
 CIV3_NATIVE(thiscall, civ3::landmass_list::destruct, landmass_list_destruct);
+CIV3_NATIVE(thiscall, civ3::landmass_list::delete_with, landmass_list_delete);

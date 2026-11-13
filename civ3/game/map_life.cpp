@@ -125,6 +125,14 @@ void destruct(Cpu& c, IdList self) {
 	self.slots().set(0);
 }
 
+// The deleting destructor (its vtable's slot 0): the destructor inlined,
+// then the list's block freed where the flags' bit 0 says.
+IdList delete_with(Cpu& c, IdList self, uint32_t flags) {
+	destruct(c, self);
+	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
+	return self;
+}
+
 } // namespace civ3::landmass_list
 
 CIV3_ADAPTER(map_destruct, civ3::map::destruct);
@@ -135,3 +143,4 @@ CIV3_ADAPTER(map_base_destruct, civ3::map::base_destruct);
 CIV3_ADAPTER(map_base_scalar_deleting_destructor, civ3::map::base_scalar_deleting_destructor);
 CIV3_ADAPTER(map_base_free, civ3::map::base_free);
 CIV3_ADAPTER(landmass_list_destruct, civ3::landmass_list::destruct);
+CIV3_ADAPTER(landmass_list_delete, civ3::landmass_list::delete_with);
