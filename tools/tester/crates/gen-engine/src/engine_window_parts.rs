@@ -859,6 +859,10 @@ fn callbacks() -> Vec<(String, Guest)> {
             &rl(&["push ecx", "mov ecx, eax", "and eax, 0x1f", "test ecx, 0x20", "jz 7f", "add eax, 0x3e0", "7:", "test ecx, 0x40", "jz 8f", "mov eax, 0x1f4", "8:", "pop ecx", "mov dword ptr [edx], eax"]), &l(&["mov edx, dword ptr [esp+12]"]),
             &rl(&["push ecx", "mov ecx, eax", "and eax, 0x1f", "test ecx, 0x20", "jz 7f", "add eax, 0x2e0", "7:", "test ecx, 0x40", "jz 8f", "mov eax, 0x1f4", "8:", "pop ecx", "mov dword ptr [edx], eax"]), &l(&["pop edx", "mov eax, 1", "ret 8"])]))
             .this().returns(answers::one_of(&[1], "GetCursorPos's BOOL"))),
+        // An image's pixel at (x, y) (slot 0x1c of the advisors' map view's pictures): the address of its
+        // 16-bit pixel, in rows of 32 from its 0x10.
+        ("image_pixel".to_owned(), g(2, l(&["mov eax, dword ptr [esp+8]", "shl eax, 5", "add eax, dword ptr [esp+4]",
+            "lea eax, [ecx+eax*2+0x10]", "ret 8"])).this().returns(answers::pointer("an image's pixel's address", false))),
         // jgl's module (slot 0x24), the game's instance.
         ("jgl_instance".to_owned(), g(0, l(&["mov eax, 0x400000", "ret"])).this().returns(answers::one_of(&[0x400000], "the game's module"))),
         ("jgl_window_init".to_owned(), g(4, rl(&["and eax, 1", "ret 16"])).this().returns(answers::one_of(&[0, 1], "jgl's Init 0x1003b400: 0 or 1"))),

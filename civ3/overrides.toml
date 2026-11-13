@@ -9026,6 +9026,16 @@ level = "native"
 # new city: the connections of the players in the game and not at war with its
 # owner, the owner among them, and the
 # resources recomputed.
+# The advisors' map view's tint of a land tile, which its refresh asks for
+# with a player's civilization colour (player_civ_color; 0x00578fba,
+# 0x00579ec9).
+[map_view_tint_land]
+address = 0x00578c30
+args = ["ecx=tint-view", "tint-target", "tint-tile", "one-of:0,0x7fff,0xffff,0x1234,0x8000f81f"]
+globals = { map = "map-world", jgl = "either-format-jgl" }
+returns = "none"
+level = "readable"
+
 [map_view_refresh]
 address = 0x00578e90
 recompiled = true

@@ -642,6 +642,48 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             cx.st.write(TEXT_LINE_AT, &d(line));
             int(sprite)
         }
+        "tint-view" | "tint-target" | "tint-tile" => {
+            // The advisors' map view's tint of a land tile: the view (its picture at 0x1c), the target (its
+            // picture at 0x4), pictures of 32 by 32 pixels whose slot 0x1c gives a pixel's address, and a
+            // tile of the map world (its x and y, 16 bits each, the map's diagonal grid's) with its points
+            // (a vector of pointers to (x, y) pairs) on the pictures.
+            let parts = match cx.ctx.get::<TintParts>() {
+                Some(p) => p.clone(),
+                None => {
+                    let vtable = table(cx, &[(0x1C, "image_pixel")])?;
+                    let image = |cx: &mut Cx| -> R<i64> {
+                        let at = place(cx, 0x10 + 32 * 32 * 2)?;
+                        cx.st.write(at, &d(vtable));
+                        let bytes = cx.rng.randbytes(32 * 32 * 2);
+                        cx.st.write(at + 0x10, &bytes);
+                        Ok(at)
+                    };
+                    let source = image(cx)?;
+                    let view = place(cx, 0x20)?;
+                    cx.st.write(view + 0x1C, &d(source));
+                    let picture = image(cx)?;
+                    let target = place(cx, 8)?;
+                    cx.st.write(target + 4, &d(picture));
+                    let n = cx.rng.choice(&[0, 1, 3, 6]);
+                    let points = place(cx, (4 * n).max(4))?;
+                    for k in 0..n {
+                        let p = place(cx, 4)?;
+                        let (x, y) = (cx.rng.randrange_to(32), cx.rng.randrange_to(32));
+                        cx.st.write(p, &[x as u8, 0, y as u8, 0]);
+                        cx.st.write(points + 4 * k, &d(p));
+                    }
+                    let tile = place(cx, 0x10)?;
+                    let ty = cx.rng.randrange_to(8);
+                    let tx = 2 * cx.rng.randrange_to(4) + (ty & 1);
+                    cx.st.write(tile, &[tx as u8, 0, ty as u8, 0]);
+                    cx.st.write(tile + 8, &words(&[points, points + 4 * n]));
+                    let parts = TintParts(view, target, tile);
+                    cx.ctx.set(parts.clone());
+                    parts
+                }
+            };
+            int(match base { "tint-view" => parts.0, "tint-target" => parts.1, _ => parts.2 })
+        }
         "labels-path" => {
             // The labels' file loaded last (loaded_labels_path, a global's bytes): none, the one the load
             // resolves (Text\labels.txt, which scenario_resolve's stub gives as is) in either case, or another.
@@ -795,6 +837,10 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     }
 }
 
+// The parts of the advisors' map view's tint ("tint-view"), which its three kinds share.
+#[derive(Clone)]
+struct TintParts(i64, i64, i64);
+
 pub fn module() -> Module {
     let kinds = vec![
         kind("advisor-form", 1, &["thiscall0", "thiscall1", "thiscall4", "advisor_kind", "art_size"]).wide(),
@@ -827,6 +873,9 @@ pub fn module() -> Module {
         KindDecl::new("palace-view", 1),
         kind("grid-object", 1, &["thiscall0"]),
         KindDecl::new("tech-picture-sprite", 1),
+        kind("tint-view", 1, &["image_pixel"]),
+        KindDecl::new("tint-target", 1),
+        KindDecl::new("tint-tile", 1),
         kind("bits-surface", 1, &["thiscall0"]),
         kind("either-format-jgl", 1, &["drawing_rgb565"]),
         KindDecl::new("building-index", 1),
