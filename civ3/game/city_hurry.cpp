@@ -10,6 +10,7 @@
 #include "civ3/game/biq/government.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/city.h"
+#include "civ3/game/game.h"
 #include "civ3/game/player.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
@@ -25,8 +26,6 @@ CIV3_HAND_WRITTEN(text_param_int);
 CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_RECOMPILED(player_spawn_unit);
-CIV3_RECOMPILED(city_hurry_price);
-CIV3_RECOMPILED(city_pay_hurry);
 CIV3_RECOMPILED(mp_send_hurry);
 
 namespace {
@@ -47,6 +46,8 @@ constexpr uint32_t allows_draft = 0x10, network_text = 0x4000;
 constexpr uint32_t price_gold = 0, price_citizens = 1;
 // popup_show's answer to the question of the rush's price that declines it.
 constexpr int32_t declined = 1;
+// The status bit that a rush paid sets [what reads it: not known].
+constexpr uint32_t hurried = 0x10;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
@@ -154,6 +155,35 @@ bool draft(rc::Cpu& c, City city) {
 	return true;
 }
 
+// The AI's price of a rush: `n` (gold for kind 0, citizens for 1), as it
+// is for a person's player and for less than 2 gold or 1 citizen; else
+// scaled by `reason`'s factor (2 for 1, 1 for 2, 4 for 3 and 7, 5 for 4 and
+// 5, 3 otherwise) over the game's difficulty plus 3, toward 0, but never
+// above `n`, and at least a citizen of a positive `n`.
+int32_t hurry_price(rc::Cpu& c, City city, int32_t n, int32_t kind, int32_t reason) {
+	const int32_t id = of<int32_t>(c, globals::players_id, city.owner());
+	if (the_game(c).human_players() & (1u << (u32(id) & 31))) return n;
+	if (kind == static_cast<int32_t>(price_citizens)) {
+		if (n < 1) return n;
+	} else if (kind == static_cast<int32_t>(price_gold) && n < 2) {
+		return n;
+	}
+	int32_t factor = 3;
+	switch (reason) {
+	case 1: factor = 2; break;
+	case 2: factor = 1; break;
+	case 3:
+	case 7: factor = 4; break;
+	case 4:
+	case 5: factor = 5; break;
+	default: break;
+	}
+	const int32_t scaled = quotient(c, times(factor, n), plus(the_game(c).difficulty(), 3), "city_hurry_price");
+	if (scaled >= n) return n;
+	if (scaled < 1 && kind == static_cast<int32_t>(price_citizens)) return n > 0 ? 1 : 0;
+	return scaled;
+}
+
 // The citizens that rushing its order takes, the AI's price by `reason`
 // (city_hurry_price): of the shields left, a citizen each
 // citizen_value_in_shields of them, twice for an order with none yet. The
@@ -174,7 +204,7 @@ int32_t hurry_citizens(rc::Cpu& c, City city, int32_t reason) {
 	if (left < 1) return 0;
 	int32_t n = citizens_for(c, left, "city_hurry_citizens");
 	if (toward() == 0) n = times(n, 2);
-	return static_cast<int32_t>(method_at(c, depth, civ3_city_hurry_price, city.addr, {u32(n), price_citizens, u32(reason)}));
+	return direct_at<hurry_price>(c, depth, city, n, price_citizens, reason);
 }
 
 // Whether the city can rush its order, and for the screen's player whether
@@ -243,7 +273,7 @@ bool can_hurry(rc::Cpu& c, City city, int32_t reason) {
 		if (left >= 1) {
 			n = citizens_for(c, left, "city_can_hurry");
 			if (direct_at<shields_toward_order>(c, depth, city) == 0) n = times(n, 2);
-			n = static_cast<int32_t>(method_at(c, depth, civ3_city_hurry_price, city.addr, {u32(n), price_citizens, u32(reason)}));
+			n = direct_at<hurry_price>(c, depth, city, n, price_citizens, reason);
 		}
 		if (n == 0) {
 			if (on_screen(c, city)) tell(globals::str_hurry_not_necessary);
@@ -265,7 +295,7 @@ bool can_hurry(rc::Cpu& c, City city, int32_t reason) {
 		if (left >= 1) {
 			gold = times(rule(c, globals::scenario_shield_value_in_gold), left);
 			if (direct_at<shields_toward_order>(c, depth, city) == 0) gold = times(gold, 2);
-			gold = static_cast<int32_t>(method_at(c, depth, civ3_city_hurry_price, city.addr, {u32(gold), price_gold, u32(reason)}));
+			gold = direct_at<hurry_price>(c, depth, city, gold, price_gold, reason);
 		}
 		if (gold == 0) {
 			if (on_screen(c, city)) tell(globals::str_hurry_not_necessary);
@@ -289,6 +319,72 @@ bool can_hurry(rc::Cpu& c, City city, int32_t reason) {
 	}
 }
 
+// The rush paid, by the government's hurrying: in citizens (the AI's price
+// by `reason`, city_hurry_price), unless they are more than half its size,
+// which the screen's player is told; or in gold, the treasury no lower than
+// 0 and split anew. Either way its status bit 4 is set, its shields become
+// its order's cost, and the screen's player's map is redrawn. Citizens
+// leave the city's turns of unhappiness from rushing a penalty each.
+// get_order writes the order's id over the argument, as the original's.
+void pay_hurry(rc::Cpu& c, City city, int32_t reason) {
+	constexpr uint32_t depth = 0x18;
+	const uint32_t entry = c.esp;
+	const gaddr<int32_t> arg(entry + 4);
+	const int32_t hurrying = government(c, city).hurrying();
+	if (hurrying != Government::forced_labor && hurrying != Government::paid) return;
+	// The order's type into the local at `type_at` and its id into the
+	// argument; the shields become its cost by its type (its id for a type
+	// of no cost) or the order's cost, the lower.
+	const auto finish = [&](uint32_t type_at) {
+		city.status() = city.status() | hurried;
+		direct_at<get_order>(c, depth, city, gaddr<int32_t>(entry - type_at), arg);
+		const int32_t type = Field<int32_t>(c.mem, entry - type_at), id = Field<int32_t>(c.mem, arg.addr);
+		const civ3::Player owner = player(c, city.owner());
+		int32_t cost = id;
+		if (type == City::nothing) cost = 0;
+		else if (type == City::improvement) cost = direct_at<players::improvement_cost>(c, depth, owner, id, false);
+		else if (type == City::unit) cost = direct_at<players::unit_cost>(c, depth, owner, id, false);
+		city.shields() = cost < direct_at<order_cost>(c, depth, city) ? cost : direct_at<order_cost>(c, depth, city);
+	};
+	if (hurrying == Government::forced_labor) {
+		const int32_t cost = direct_at<order_cost>(c, depth, city);
+		const int32_t left = minus(cost, direct_at<shields_toward_order>(c, depth, city));
+		int32_t n = 0;
+		if (left >= 1) {
+			n = citizens_for(c, left, "city_pay_hurry");
+			if (direct_at<shields_toward_order>(c, depth, city) == 0) n = times(n, 2);
+			n = direct_at<hurry_price>(c, depth, city, n, price_citizens, reason);
+		}
+		if (n > city.population().size() / 2) {
+			if (!on_screen(c, city)) return;
+			const uint32_t form = direct_at<ui::get_popup_form>(c, depth).addr;
+			call_at(c, depth, civ3_text_param_int, {0, u32(n)});
+			const uint32_t flags = static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) ? network_text : 0u;
+			method_at(c, depth, civ3_popup_set_text_key, form,
+			          {globals::script_path, globals::str_hurry_not_enough_people, none, 0, flags});
+			method_at(c, depth, civ3_popup_show, form, {0, 0});
+			return;
+		}
+		finish(4);
+		city.rush_unhappy_turns() = plus(city.rush_unhappy_turns(), times(rule(c, globals::scenario_hurry_turn_penalty), n));
+		direct_at<remove_population>(c, depth, city, n, -1, true);
+	} else {
+		const int32_t toward = at_least_0(plus(direct_at<order_extra_shields>(c, depth, city), city.shields()));
+		const int32_t left = minus(direct_at<order_cost>(c, depth, city), toward);
+		int32_t gold = 0;
+		if (left >= 1) {
+			gold = times(rule(c, globals::scenario_shield_value_in_gold), left);
+			if (direct_at<shields_toward_order>(c, depth, city) == 0) gold = times(gold, 2);
+			gold = direct_at<hurry_price>(c, depth, city, gold, price_gold, reason);
+		}
+		finish(8);
+		const Field<int32_t> key = of<int32_t>(c, globals::players_gold_key, city.owner());
+		const Field<int32_t> rest = of<int32_t>(c, globals::players_gold_rest, city.owner());
+		players::split_treasury(c, depth, key, rest, minus(plus(rest, key), gold));
+	}
+	if (on_screen(c, city)) Field<uint8_t>(c.mem, globals::map_redraw) = 1;
+}
+
 // The rush where the city can: sent to the other players in a network
 // game, else paid (city_pay_hurry).
 void hurry(rc::Cpu& c, City city, int32_t reason) {
@@ -297,13 +393,15 @@ void hurry(rc::Cpu& c, City city, int32_t reason) {
 	if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)))
 		method_at(c, depth, civ3_mp_send_hurry, globals::mp_object, {u32(city.id()), u32(reason)});
 	else
-		method_at(c, depth, civ3_city_pay_hurry, city.addr, {u32(reason)});
+		direct_at<pay_hurry>(c, depth, city, reason);
 }
 
 } // namespace civ3::cities
 
 CIV3_ADAPTER(city_can_draft, civ3::cities::can_draft);
 CIV3_ADAPTER(city_draft, civ3::cities::draft);
+CIV3_ADAPTER(city_hurry_price, civ3::cities::hurry_price);
 CIV3_ADAPTER(city_hurry_citizens, civ3::cities::hurry_citizens);
 CIV3_ADAPTER(city_can_hurry, civ3::cities::can_hurry);
+CIV3_ADAPTER(city_pay_hurry, civ3::cities::pay_hurry);
 CIV3_ADAPTER(city_hurry, civ3::cities::hurry);

@@ -10163,13 +10163,20 @@ globals = { map = "map-world", screen_player = "only-of:1,2,3", "popup_vtable+0x
 returns = "none"
 level = "native"
 
+# Its callers' kinds are 0 and 1 (city_hurry_citizens, city_can_hurry,
+# city_pay_hurry); their reasons are city_hurry's.
 [city_hurry_price]
 address = 0x004b50a0
-recompiled = true
+args = ["ecx=turn-city", "int32", "only-of:0,1", "only-of:0,1,2,3,4,5,6,7,8"]
+globals = { map = "map-world", "game+0x64" = "one-of:0,2,6,0x1e,0xfffffffe" }
+level = "native"
 
 [city_pay_hurry]
 address = 0x004b5ca0
-recompiled = true
+args = ["ecx=turn-city", "only-of:0,1,2,3,4,5,6,7,8"]
+globals = { map = "map-world", screen_player = "only-of:1,2,3", "game+0x64" = "one-of:0,2,6,0x1e,0xfffffffe" }
+returns = "none"
+level = "native"
 
 [mp_send_hurry]
 address = 0x00472270
@@ -36996,3 +37003,45 @@ args = ["ecx=main-screen", "turn-city", "one-of:0,2", "only-of:0"]
 globals = { map = "map-world" }
 returns = "none"
 level = "native"
+
+[player_is_human]
+address = 0x00437d10
+args = ["ecx=phase-player"]
+globals = { map = "map-world", "game+0x64" = "one-of:0,2,6,0x1e,0xfffffffe" }
+level = "readable"
+
+[city_set_governor]
+address = 0x004c1d20
+args = ["ecx=turn-city", "int32"]
+globals = { map = "map-world" }
+level = "readable"
+
+[city_get_governor]
+address = 0x004c1d30
+args = ["ecx=turn-city"]
+globals = { map = "map-world" }
+level = "readable"
+
+[city_set_build_never]
+address = 0x004c1d40
+args = ["ecx=turn-city", "int32"]
+globals = { map = "map-world" }
+level = "readable"
+
+[city_get_build_never]
+address = 0x004c1d50
+args = ["ecx=turn-city"]
+globals = { map = "map-world" }
+level = "readable"
+
+[city_set_build_often]
+address = 0x004c1d60
+args = ["ecx=turn-city", "int32"]
+globals = { map = "map-world" }
+level = "readable"
+
+[city_get_build_often]
+address = 0x004c1d70
+args = ["ecx=turn-city"]
+globals = { map = "map-world" }
+level = "readable"

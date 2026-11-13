@@ -708,11 +708,16 @@ void show_production_done(rc::Cpu& c, City city, int32_t type, int32_t id);
 // made a unit.
 bool can_draft(rc::Cpu& c, City city, Citizen citizen);
 bool draft(rc::Cpu& c, City city);
-// The citizens that rushing its order takes, the AI's price by `reason`.
+// The AI's price of a rush by `reason`, of `n` gold (kind 0) or citizens
+// (kind 1); the citizens that rushing its order takes, the AI's price by
+// `reason`.
+int32_t hurry_price(rc::Cpu& c, City city, int32_t n, int32_t kind, int32_t reason);
 int32_t hurry_citizens(rc::Cpu& c, City city, int32_t reason);
 // Whether it can rush its order, the screen's player told why not or asked
 // to pay; and the rush where it can.
 bool can_hurry(rc::Cpu& c, City city, int32_t reason);
+// The rush paid, in citizens or gold by the government's hurrying.
+void pay_hurry(rc::Cpu& c, City city, int32_t reason);
 void hurry(rc::Cpu& c, City city, int32_t reason);
 
 // Its founding (civ3/game/city_founding.cpp). A new city's set-up, at its id
@@ -978,8 +983,10 @@ CIV3_NATIVE(thiscall, civ3::cities::show_production_done, city_show_production_d
 CIV3_NATIVE(thiscall, civ3::citizens::set_tip, citizen_set_tip);
 CIV3_NATIVE(thiscall, civ3::cities::can_draft, city_can_draft);
 CIV3_NATIVE(thiscall, civ3::cities::draft, city_draft);
+CIV3_NATIVE(thiscall, civ3::cities::hurry_price, city_hurry_price);
 CIV3_NATIVE(thiscall, civ3::cities::hurry_citizens, city_hurry_citizens);
 CIV3_NATIVE(thiscall, civ3::cities::can_hurry, city_can_hurry);
+CIV3_NATIVE(thiscall, civ3::cities::pay_hurry, city_pay_hurry);
 CIV3_NATIVE(thiscall, civ3::cities::hurry, city_hurry);
 CIV3_NATIVE(thiscall, civ3::cities::set_up, city_set_up);
 CIV3_NATIVE(thiscall, civ3::cities::set_flip_grace, city_set_flip_grace);

@@ -159,7 +159,7 @@ pub const CITY_DRAFT_UNHAPPY_TURNS: i64 = 0x70;
 pub const GOV_HURRYING: i64 = 0x1A0;
 pub const GOV_DRAFT_LIMIT: i64 = 0x1A8;
 // The functions whose worlds have the governments' hurrying and draft limits and the cities' drafts.
-const HURRY_READERS: &[&str] = &["city_can_draft", "city_draft", "city_hurry_citizens", "city_can_hurry", "city_hurry"];
+const HURRY_READERS: &[&str] = &["city_can_draft", "city_draft", "city_hurry_citizens", "city_can_hurry", "city_hurry", "city_hurry_price", "city_pay_hurry"];
 pub const CITY_PROPAGANDA_UNHAPPY: i64 = 0x1C0;
 pub const CITY_RUSH_UNHAPPY_TURNS: i64 = 0x1C4;
 pub const CITY_DATE_UNIT: i64 = 0x358;
