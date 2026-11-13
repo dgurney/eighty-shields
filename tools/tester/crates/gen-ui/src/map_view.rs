@@ -442,6 +442,44 @@ fn frame_animation(cx: &mut Cx) -> R<i64> {
     place_sparse(cx, &an)
 }
 
+/// The animator with its views (animator.h's `views`, the middle tile's places and those a map's width or
+/// height back, which animator_update sets): places on the screen's scale of the map's pixels.
+fn view_animator(cx: &mut Cx) -> R<i64> {
+    let mut data = Sparse::new(ANIMATOR_SIZE);
+    let views: Vec<i64> = (0..8).map(|_| cx.rng.randrange(-0x2000, 0x2000)).collect();
+    data.put(0x191C, &words(&views));
+    place_sparse(cx, &data)
+}
+
+/// The animator with its marker (its 0x193c, an animation the start-up loads): its art's palette object,
+/// which animation_player_palette's stub answers, and its FLC player (its 0x58) with its frame's sprite, of a
+/// size and its jgl sprite, which draws it blended (its slot 0x8c) and scaled (0x88); and its battle flags,
+/// whose bit 1 a battle's set-up sets.
+fn marker_animator(cx: &mut Cx) -> R<i64> {
+    let a = place(cx, ANIMATOR_SIZE as i64)?;
+    cx.st.write(a + 0x1914, &d(cx.rng.choice(&[0, 0, 1, 2, 3])));
+    let marker = a + 0x193C;
+    let info = place(cx, 0x80)?;
+    let palette = place(cx, 4)?;
+    cx.st.write(info + 0x78 + 4, &d(palette));
+    cx.st.write(marker + 0xE4, &d(info));
+    cx.st.write(marker + 0x58 + 4, &d(1));
+    let (w, h) = (cx.rng.choice(&[32, 64, 96]), cx.rng.choice(&[32, 48, 64]));
+    cx.st.write(marker + 0x58 + 8, &[0u8; 0x2C]);
+    cx.st.write(marker + 0x58 + 8 + 0x10, &words(&[w, h, w, h, 0, 0]));
+    let frame = table(cx, &[(0x8C, "drawing_ok6"), (0x88, "drawing_ok9")])?;
+    let object = place(cx, 4)?;
+    cx.st.write(object, &d(frame));
+    cx.st.write(marker + 0x58 + 8 + 4, &d(object));
+    // The screen's surface and its turn window's, at the global screen, with their jgl surfaces.
+    let screen = cx.places["main_screen"];
+    for at in [0x274, 0x514C] {
+        let jgl = place(cx, 4)?;
+        cx.st.write(screen + at + 4, &d(jgl));
+    }
+    Ok(a)
+}
+
 /// The map's list of tiles to redraw (main_screen.h's map_list, at its global): an MSVC vector of x and y words,
 /// a few of them in room for more; the range animator_update erases, the whole of it.
 fn map_list(cx: &mut Cx) -> R<i64> {
@@ -488,6 +526,8 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             int(if !units.is_empty() && cx.rng.random() < 0.85 { cx.rng.choice(&units) } else { place(cx, 0x40)? })
         }
         "frame-animation" => int(frame_animation(cx)?),
+        "view-animator" => int(view_animator(cx)?),
+        "marker-animator" => int(marker_animator(cx)?),
         "map-list" => int(map_list(cx)?),
         "map-list-first" => int(read32(cx.st, cx.places["map_list"] + 4)),
         "map-list-last" => int(read32(cx.st, cx.places["map_list"] + 8)),
@@ -513,6 +553,8 @@ pub fn module() -> Module {
         KindDecl::new("moving-animator", 1),
         KindDecl::new("moving-unit", 1),
         KindDecl::new("frame-animation", 1),
+        KindDecl::new("view-animator", 1),
+        kind("marker-animator", 1, &["drawing_ok6", "drawing_ok9"]),
         KindDecl::new("map-list", 1),
         KindDecl::new("map-list-first", 1),
         KindDecl::new("map-list-last", 1),

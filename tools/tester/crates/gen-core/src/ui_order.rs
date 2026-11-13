@@ -110,6 +110,8 @@ pub const UI_ORDER: &[&str] = &[
     "moving-animator",
     "moving-unit",
     "frame-animation",
+    "view-animator",
+    "marker-animator",
     "map-list",
     "map-list-first",
     "map-list-last",

@@ -21984,7 +21984,17 @@ recompiled = true
 
 [animator_place]
 address = 0x004f0b90
-recompiled = true
+args = ["ecx=view-animator", "buffer:4", "buffer:4", "map-x", "map-y", "one-of:0,1", "one-of:0,1"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[animator_draw_marker]
+address = 0x004f03e0
+args = ["ecx=marker-animator", "span:0,1023", "span:0,767"]
+globals = { map = "map-world", map_zoomed = "one-of:0,1", jgl = "drawing-jgl", explosion_shade_tables = "drawing-lut-handle" }
+returns = "none"
+level = "native"
 
 [volcano_offset]
 address = 0x005da590

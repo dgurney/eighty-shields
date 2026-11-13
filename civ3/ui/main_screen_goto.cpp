@@ -132,7 +132,7 @@ void main_screen_draw_goto_marker(rc::Cpu& c, MainScreen, int32_t x, int32_t y) 
 	// (x, y), shaded onto the screen from the turn window's surface; half
 	// as large zoomed out.
 	constexpr uint32_t depth = 8;
-	const uint32_t animation = the_animator(c).goto_marker().addr, flc = animation + Animation::flc_at;
+	const uint32_t animation = the_animator(c).marker().addr, flc = animation + Animation::flc_at;
 	const uint32_t palette = method_at(c, depth, civ3_animation_player_palette, animation, {rc::rd32(c.mem, globals::screen_player)});
 	method_at(c, depth, civ3_animation_advance, animation, {5, 1});
 	const MainScreen self = the_main_screen(c);

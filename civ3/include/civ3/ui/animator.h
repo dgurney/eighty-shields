@@ -34,7 +34,7 @@ struct AnimatorLayout {
 	uint8_t shaking;                   // 0x1919, the screen shakes
 	uint8_t pad3[0x191c - 0x191a];
 	int32_t views[8];                  // 0x191c, the middle tile's places, and those a map's width or height back where the view wraps
-	embed<Animation> goto_marker;      // 0x193c, the marker on a dragged go-to's tile, in the screen's player's colours
+	embed<Animation> marker;           // 0x193c, the animated marker of a tile in the screen's player's colours: a dragged go-to's end's, and animator_draw_marker's
 	int32_t dirty[4];                  // 0x1ac4, the rectangle drawn since the last frame
 	int32_t center_x;                  // 0x1ad4, the middle tile it last drew the map at
 	int32_t center_y;                  // 0x1ad8
@@ -56,7 +56,7 @@ static_assert(offsetof(AnimatorLayout, unknown_1910) == 0x1910);
 static_assert(offsetof(AnimatorLayout, battle_shown) == 0x1914);
 static_assert(offsetof(AnimatorLayout, animating) == 0x1918);
 static_assert(offsetof(AnimatorLayout, views) == 0x191c);
-static_assert(offsetof(AnimatorLayout, goto_marker) == 0x193c);
+static_assert(offsetof(AnimatorLayout, marker) == 0x193c);
 static_assert(offsetof(AnimatorLayout, dirty) == 0x1ac4);
 static_assert(offsetof(AnimatorLayout, center_x) == 0x1ad4);
 static_assert(offsetof(AnimatorLayout, last) == 0x1ae0);
@@ -65,7 +65,7 @@ static_assert(offsetof(AnimatorLayout, now) == 0x1ae8);
 struct Animator : View<Animator, AnimatorLayout> {
 	using View::View;
 	CIV3_FIELDS(frequency, timers, timer_count, moving, moving_count, messages, message_count, animations, battle_effects, battle_units, map_redraw,
-	            sight_redraw, keep_cursor, present_all, unknown_1910, battle_shown, animating, shaking, views, goto_marker, dirty,
+	            sight_redraw, keep_cursor, present_all, unknown_1910, battle_shown, animating, shaking, views, marker, dirty,
 	            center_x, center_y, last, now)
 };
 
@@ -105,6 +105,15 @@ uint32_t animator_drop_unit(rc::Cpu& c, Animator self, uint32_t unit);
 // (x, y): its rectangle into `rect` (0x004f0320); its eax, the frame's
 // uncut height, as the original leaves it.
 uint32_t animator_draw_animation(rc::Cpu& c, Animator self, Animation a, gaddr<int32_t> rect, int32_t x, int32_t y);
+// Where the map's pixel (x, y) is drawn on the screen (0x004f0b90): its
+// view's corner into `out_x` and `out_y`, of the view by its quarter of the
+// map where the view wraps east to west (`x_wrap`) or north to south
+// (`y_wrap`), the middle's view in the half it is in.
+void animator_place(rc::Cpu& c, Animator self, gaddr<int32_t> out_x, gaddr<int32_t> out_y, int32_t x, int32_t y, uint8_t x_wrap,
+                    uint8_t y_wrap);
+// The animated marker drawn at the screen's (x, y), half its size zoomed out,
+// but while a battle is shown (0x004f03e0).
+void animator_draw_marker(rc::Cpu& c, Animator self, int32_t x, int32_t y);
 // The map's list of tiles to redraw (main_screen.h's map_list, an MSVC
 // vector of their x and y words) with [first, last) erased: the rest moved
 // down, the freed places set to -1 (0x004f0cd0); gives `first`.
@@ -122,3 +131,5 @@ CIV3_NATIVE(thiscall, civ3::ui::animator_message_over, animator_message_over);
 CIV3_NATIVE(thiscall, civ3::ui::animator_drop_unit, animator_drop_unit);
 CIV3_NATIVE(thiscall, civ3::ui::animator_draw_animation, animator_draw_animation);
 CIV3_NATIVE(thiscall, civ3::ui::map_list_erase, map_list_erase);
+CIV3_NATIVE(thiscall, civ3::ui::animator_place, animator_place);
+CIV3_NATIVE(thiscall, civ3::ui::animator_draw_marker, animator_draw_marker);

@@ -27,7 +27,10 @@ CIV3_RECOMPILED(animations_step);
 CIV3_RECOMPILED(rect_set);
 CIV3_RECOMPILED(int_vector_size);
 CIV3_RECOMPILED(animation_advance);
-CIV3_RECOMPILED(animator_place);
+CIV3_HAND_WRITTEN(animator_place);
+CIV3_RECOMPILED(animation_player_palette);
+CIV3_HAND_WRITTEN(sprite_draw_blended);
+CIV3_HAND_WRITTEN(sprite_draw_blended_scaled);
 CIV3_RECOMPILED(volcano_offset);
 CIV3_HAND_WRITTEN(animator_draw_animation);
 CIV3_HAND_WRITTEN(flc_player_sprite);
@@ -355,6 +358,41 @@ uint32_t animator_draw_animation(rc::Cpu& c, Animator, Animation a, gaddr<int32_
 	return u32(uncut_height);
 }
 
+void animator_place(rc::Cpu& c, Animator self, gaddr<int32_t> out_x, gaddr<int32_t> out_y, int32_t x, int32_t y, uint8_t x_wrap,
+                    uint8_t y_wrap) {
+	// The views (Animator::views): the middle's, then a map's width back,
+	// its height back, and both, as animator_update makes them.
+	const Map map = the_map(c);
+	const int32_t half_width = map.width() >> 1, half_height = map.height() >> 1;
+	uint32_t view = 0;
+	if (x_wrap && y_wrap) view = x >= half_width ? (y >= half_height ? 0 : 2) : (y >= half_height ? 1 : 3);
+	else if (x_wrap) view = x >= half_width ? 0 : 1;
+	else if (y_wrap) view = y >= half_height ? 0 : 1;
+	rc::wr32(c.mem, out_x.addr, u32(self.views()[2 * view]));
+	rc::wr32(c.mem, out_y.addr, u32(self.views()[2 * view + 1]));
+}
+
+void animator_draw_marker(rc::Cpu& c, Animator self, int32_t x, int32_t y) {
+	// The marker's animation in the screen player's colours, stepped, drawn
+	// shaded onto the screen from the turn window's surface.
+	constexpr uint32_t depth = 0xc;
+	if (self.battle_shown() & 1) return;
+	const uint32_t animation = self.marker().addr, flc = animation + Animation::flc_at;
+	const uint32_t palette = method_at(c, depth, civ3_animation_player_palette, animation, {rc::rd32(c.mem, globals::screen_player)});
+	method_at(c, depth, civ3_animation_advance, animation, {5, 0xffffffff});
+	const MainScreen screen = the_main_screen(c);
+	const uint32_t to = screen.addr + Form::surface_at, from = screen.turn_window().addr + Form::surface_at;
+	const uint32_t shades = rc::rd32(c.mem, globals::explosion_shade_tables);
+	const auto sprite = [&] { return Sprite(c, method_at(c, depth, civ3_flc_player_sprite, flc)); };
+	const int32_t height = sprite().height(), width = sprite().width();
+	if (!rc::rd8(c.mem, globals::map_zoomed)) {
+		method_at(c, depth, civ3_sprite_draw_blended, sprite().addr, {to, from, u32(x - (width >> 1)), u32(y - (height >> 1)), shades, palette});
+	} else {
+		method_at(c, depth, civ3_sprite_draw_blended_scaled, sprite().addr,
+		          {to, from, u32(x - (width >> 2)), u32(y - (height >> 2)), 1, 1, 2, shades, palette});
+	}
+}
+
 uint32_t map_list_erase(rc::Cpu& c, uint32_t list, uint32_t first, uint32_t last) {
 	const uint32_t end = rc::rd32(c.mem, list + 8);
 	uint32_t to = first;
@@ -375,3 +413,5 @@ CIV3_ADAPTER(animator_message_over, civ3::ui::animator_message_over);
 CIV3_ADAPTER(animator_drop_unit, civ3::ui::animator_drop_unit);
 CIV3_ADAPTER(animator_draw_animation, civ3::ui::animator_draw_animation);
 CIV3_ADAPTER(map_list_erase, civ3::ui::map_list_erase);
+CIV3_ADAPTER(animator_place, civ3::ui::animator_place);
+CIV3_ADAPTER(animator_draw_marker, civ3::ui::animator_draw_marker);
