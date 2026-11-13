@@ -12,7 +12,8 @@
 CIV3_RECOMPILED(control_construct);
 CIV3_RECOMPILED(window_create);
 CIV3_RECOMPILED(surface_set_font);
-CIV3_RECOMPILED(button_destruct);
+CIV3_HAND_WRITTEN(button_destruct_members);
+CIV3_HAND_WRITTEN(button_base_destruct);
 CIV3_HAND_WRITTEN(operator_delete);
 
 namespace civ3::ui {
@@ -102,18 +103,26 @@ int32_t button_set_tooltip(rc::Cpu& c, Button self, gaddr<const char> text) {
 	return Button::ok;
 }
 
+void button_destruct(rc::Cpu& c, Button self) {
+	self.control().form().window().vtable() = globals::button_vtable;
+	self.control().form().surface().vtable() = globals::button_part_vtable;
+	call_method(c, civ3_button_destruct_members, self.addr);
+	call_method(c, civ3_button_base_destruct, self.addr);
+}
+
 } // namespace civ3::ui
 
 // The scalar deleting destructor (slot 0), and its surface part's thunk
 // (slot 3 of the part's vtable, 0x274 into the button).
 CIV3_THISCALL(button_delete, 1) {
 	const civ3::Button self(c, c.ecx);
-	civ3::call_method(c, civ3_button_destruct, self.addr);
+	civ3::direct<civ3::ui::button_destruct>(c, self);
 	if (A(0) & 1) civ3::call(c, civ3_operator_delete, {self.addr});
 	return self.addr;
 }
 CIV3_THISCALL(button_surface_delete, 1) { return civ3::call_method(c, civ3_button_delete, c.ecx - 0x274, {A(0)}); }
 
+CIV3_ADAPTER(button_destruct, civ3::ui::button_destruct);
 CIV3_ADAPTER(button_construct, civ3::ui::button_construct);
 CIV3_ADAPTER(button_create, civ3::ui::button_create);
 CIV3_ADAPTER(button_set_tooltip, civ3::ui::button_set_tooltip);

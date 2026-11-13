@@ -14349,7 +14349,9 @@ globals = { jgl = "drawing-jgl" }
 
 [button_destruct]
 address = 0x00416000
-recompiled = true
+args = ["ecx=city-production-button"]
+returns = "none"
+level = "native"
 
 [button_delete]
 address = 0x00416060
@@ -33947,10 +33949,13 @@ args = ["ecx=static-object:science_advisor:0x2620"]
 returns = "eax"
 level = "native"
 
+# A static destructor, which the C runtime's exit runs after
+# engine_release_jgl (civ3/engine/startup.cpp) has cleared jgl, as the file
+# browser icons' destroys take it: the advisor's sprites' releases test it.
 [science_advisor_destroy]
 address = 0x005a2990
 args = []
-globals = { science_advisor = "image" }
+globals = { science_advisor = "image", jgl = "only-of:0" }
 returns = "none"
 level = "readable"
 

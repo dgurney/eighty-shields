@@ -295,6 +295,7 @@ button_click = { frame = [], registers = [] }
 button_construct = { frame = [], registers = [] }
 button_create = { frame = [], registers = [] }
 button_delete = { frame = [], registers = [] }
+button_destruct = { frame = [], registers = [] }
 button_destruct_members = { frame = [], registers = [] }
 button_drag = { frame = [], registers = [] }
 button_draw = { frame = [], registers = [] }
