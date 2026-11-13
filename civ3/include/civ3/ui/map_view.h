@@ -43,7 +43,13 @@ struct MapViewLayout {
 	uint8_t shaded[0x2b8];             // 0x588, a Surface
 	gaddr<uint32_t> points;            // 0x840, by pixel (row by row): its x and y words
 	gaddr<MapViewTileLayout> tiles;    // 0x844, by map tile (row by row, every place of the map's width)
-	uint8_t pad1[0x858 - 0x848];
+	uint8_t pad1[0x84c - 0x848];
+	// The map's width over its height, whole (map_view_lay_out's), and the
+	// size it was laid out at, of which its own (width, height) is the
+	// part the map's shape fills.
+	int32_t aspect;                    // 0x84c
+	int32_t box_width;                 // 0x850
+	int32_t box_height;                // 0x854
 	uint8_t drawn[0x2b8];              // 0x858, a Surface
 	int32_t width;                     // 0xb10
 	int32_t height;                    // 0xb14
@@ -52,12 +58,13 @@ static_assert(offsetof(MapViewLayout, terrain) == 0x18);
 static_assert(offsetof(MapViewLayout, territory) == 0x2d0);
 static_assert(offsetof(MapViewLayout, shaded) == 0x588);
 static_assert(offsetof(MapViewLayout, points) == 0x840);
+static_assert(offsetof(MapViewLayout, aspect) == 0x84c);
 static_assert(offsetof(MapViewLayout, drawn) == 0x858);
 static_assert(offsetof(MapViewLayout, width) == 0xb10);
 
 struct MapView : View<MapView, MapViewLayout> {
 	using View::View;
-	CIV3_FIELDS(unknown_00, shown, terrain, territory, shaded, points, tiles, drawn, width, height)
+	CIV3_FIELDS(unknown_00, shown, terrain, territory, shaded, points, tiles, aspect, box_width, box_height, drawn, width, height)
 };
 
 namespace ui {

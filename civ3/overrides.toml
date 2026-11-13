@@ -38487,7 +38487,11 @@ level = "readable"
 
 [main_gui_click_map]
 address = 0x00555ed0
-recompiled = true
+# Its one caller, its left button's press (0x00557fe0), on its map's box.
+args = ["ecx=main-gui", "span:0,1023", "span:0,767"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [main_gui_click_box_14038]
 address = 0x00555cc0

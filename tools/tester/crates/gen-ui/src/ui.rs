@@ -1770,6 +1770,26 @@ fn main_gui(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         cx.st.write32(a + 0x106BC, cx.rng.randrange_to(13));
         cx.st.write(a + 0x580, &[cx.rng.randrange_to(2) as u8]);
     }
+    if cx.ctx.function == "main_gui_click_map" {
+        // Its navigator's box on the screen and its view laid out in it (map_view_lay_out, 0x005780e0): the
+        // box's size, the map's width over its height, whole, and the part the map's shape fills (its height
+        // divided by that where it is above 1, its width by the height over the width where it is 0), its width
+        // made even.
+        let (bw, bh) = (cx.rng.randrange(20, 240), cx.rng.randrange(20, 180));
+        let (l, t) = (cx.rng.randrange_to(1024 - bw), cx.rng.randrange_to(768 - bh));
+        cx.st.write(a + 0x13F38, &words(&[l, t, l + bw, t + bh]));
+        let aspect = *cx.rng.choice_ref(&[0, 1, 1, 2, 3]);
+        let (mut w, mut h) = (bw, bh);
+        if aspect > 1 {
+            h /= aspect;
+        } else if aspect < 1 {
+            w /= cx.rng.randrange(2, 4);
+        }
+        w += w & 1;
+        let view = a + 0x10720;
+        cx.st.write(view + 0x84C, &words(&[aspect, bw, bh]));
+        cx.st.write(view + 0xB10, &words(&[w, h]));
+    }
     if cx.ctx.function == "main_gui_clear_panel" {
         // Its panel's mode (0 to 2, its boxes at 0x14008 by it) and its surface's jgl surface, whose slot 0xc0
         // gives the colour it clears with, or none.

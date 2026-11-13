@@ -19,6 +19,7 @@
 #include "civ3/override.h"
 #include "civ3/ui/interface_art.h"
 #include "civ3/ui/main_screen.h"
+#include "civ3/ui/map_view.h"
 #include "civ3/ui/unit_draw.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
@@ -27,7 +28,8 @@ CIV3_HAND_WRITTEN(main_gui_destruct);
 CIV3_HAND_WRITTEN(tooltip_hide);
 CIV3_HAND_WRITTEN(window_set_cursor);
 CIV3_HAND_WRITTEN(window_blit);
-CIV3_RECOMPILED(main_gui_click_map);
+CIV3_HAND_WRITTEN(main_gui_click_map);
+CIV3_HAND_WRITTEN(map_view_click);
 CIV3_RECOMPILED(main_gui_click_box_14038);
 CIV3_RECOMPILED(main_gui_draw_status_panel);
 CIV3_HAND_WRITTEN(timer_reset);
@@ -758,6 +760,27 @@ CIV3_THISCALL(main_gui_left_up, 2) {
 	}
 	if (within(c, self + box_14048_at, x, y)) return c.eax;
 	if (within(c, self + box_14038_at, x, y)) civ3::method_at(c, depth, civ3_main_gui_click_box_14038, self, {A(0), A(1)});
+	return c.eax;
+}
+
+// (0x00555ed0) A click at (x, y) on its navigator: within the navigator's
+// box less the margins the map's shape leaves (above and below a map wider
+// than high, at the sides of one higher than wide), unknown_587 set and the
+// navigator's view clicked (map_view_click) at the point within it.
+CIV3_THISCALL(main_gui_click_map, 2) {
+	const civ3::MainGui gui(c, c.ecx);
+	const civ3::MapView view(c, gui.navigator().addr);
+	const auto x = static_cast<int32_t>(A(0)), y = static_cast<int32_t>(A(1));
+	int32_t dx = 0, dy = 0;
+	if (view.aspect() > 1)
+		dy = (view.box_height() - view.height()) / 2;
+	else if (view.aspect() < 1)
+		dx = (view.box_width() - view.width()) / 2;
+	const auto box = [&](uint32_t k) { return int32_t{gui.navigator_rect()[k]}; };
+	const int32_t left = box(0) + dx, top = box(1) + dy, right = box(2) - dx, bottom = box(3) - dy;
+	if (x < left || x > right || y > bottom || y < top) return c.eax;
+	gui.unknown_587() = 1;
+	civ3::direct_at<civ3::ui::map_view_click>(c, 0x20, view, x - left, y - top);
 	return c.eax;
 }
 
