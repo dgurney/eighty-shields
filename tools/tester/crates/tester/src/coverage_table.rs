@@ -36,6 +36,11 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the erase of the whole vector and the shrink of the resize after it: the inlined erase(begin, end) copies [end, end), which its test of the end against itself (0x004a8847) skips, and leaves the size 0, never 10 or more, so the resize to ten never takes its shrinking path (0x004a8977 to 0x004a8998)",
     },
     Unreachable {
+        name: "military_advisor_construct",
+        blocks: &[0x00573E11, 0x00573EDC],
+        reason: "the shrinks of its two tables as it first sizes them: it has just made each empty (first, last and end null, 0x00573d91 and 0x00573e4d), so their size is 0 (unit_rows_size, 0x00576db0, gives 0 without an array) and never above the unit types' count, an unsigned compare (0x00573e0f, 0x00573eda)",
+    },
+    Unreachable {
         name: "unit_row_reset",
         blocks: &[0x005778AD, 0x005778AE, 0x005778BC],
         reason: "the inlined erase(begin, end) of the row's vector copies [end, end): its loop starts at the end it compares with (0x005778a7 moves the end into eax, 0x005778a9 compares eax with it), so it never runs",

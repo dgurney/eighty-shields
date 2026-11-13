@@ -467,6 +467,7 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x00577120, "unit_rows_erase", 2, true),
     (0x005778a0, "unit_row_reset", 0, true),
     (0x005769d0, "unit_rows_resize", 2, true),
+    (0x00576de0, "unit_rows_insert", 3, true),
     (0x0058ac80, "int_vector_destruct", 0, true),
     (0x0061df70, "check_box_reset", 0, true),
     (0x0061e130, "check_box_set_text", 3, true),

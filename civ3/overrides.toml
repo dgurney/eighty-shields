@@ -24415,7 +24415,9 @@ recompiled = true
 
 [military_advisor_destruct]
 address = 0x00577a40
-recompiled = true
+args = ["ecx=military-form"]
+returns = "none"
+level = "native"
 
 [military_advisor_lay_out_rows]
 address = 0x0056e380
@@ -33151,7 +33153,10 @@ level = "readable"
 
 [military_advisor_construct]
 address = 0x00573d30
-recompiled = true
+args = ["ecx=static-object:military_advisor:0x28e00"]
+globals = { scenario_unit_type_count = "only-of:0,1,17,24,31" }
+returns = "eax"
+level = "native"
 
 [military_advisor_destroy]
 address = 0x0056da80

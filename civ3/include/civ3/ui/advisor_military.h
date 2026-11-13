@@ -111,6 +111,12 @@ int32_t military_advisor_kind(rc::Cpu& c, uint32_t self);
 // Whether the screen wants closing when asked [guess].
 bool military_advisor_closing(rc::Cpu& c, uint32_t self);
 
+// Its constructor: the advisors' base, its tables of rows, as many as the
+// unit types, its buttons, region map, sprites and scroll bars, and its
+// vtables.
+uint32_t military_advisor_construct(rc::Cpu& c, uint32_t self);
+void military_advisor_destruct(rc::Cpu& c, uint32_t self);
+
 // The destructor that frees it, from the form and from its surface.
 uint32_t military_advisor_delete(rc::Cpu& c, uint32_t self, int32_t flags);
 uint32_t military_advisor_surface_delete(rc::Cpu& c, uint32_t surface, int32_t flags);
@@ -203,6 +209,8 @@ CIV3_NATIVE(thiscall, civ3::ui::military_advisor_lay_out_rows, military_advisor_
 CIV3_NATIVE(thiscall, civ3::ui::military_unit_captured, military_unit_captured);
 CIV3_NATIVE(thiscall, civ3::ui::military_draw_text_in, military_draw_text_in);
 CIV3_NATIVE(thiscall, civ3::ui::unit_rows_clear, unit_rows_clear);
+CIV3_NATIVE(thiscall, civ3::ui::military_advisor_construct, military_advisor_construct);
+CIV3_NATIVE(thiscall, civ3::ui::military_advisor_destruct, military_advisor_destruct);
 CIV3_NATIVE(thiscall, civ3::ui::military_advisor_kind, military_advisor_kind);
 CIV3_NATIVE(thiscall, civ3::ui::military_advisor_closing, military_advisor_closing);
 CIV3_NATIVE(thiscall, civ3::ui::military_advisor_delete, military_advisor_delete);

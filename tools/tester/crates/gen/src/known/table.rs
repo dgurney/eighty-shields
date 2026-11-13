@@ -162,16 +162,16 @@ pub static KNOWN: &[Known] = &[
         states: 28,
     },
     Known {
+        pattern: "^override military_advisor_construct \\| civ3_military_advisor_construct against ",
+        reason: "the allocators of its two tables of rows (0x5b8 and 0x5d4), which the original copies from a byte of its frame that nothing set ([esp+13h], 0x00573d78 and 0x00573e3d), an empty class's byte that nothing reads (the rows' code only copies the rows' own: dead-copies.toml), where the rewrite writes 0: those two bytes only",
+        allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x5b8, size: 0x1 }, Range { base: Base::Reg("ecx"), offset: 0x5d4, size: 0x1 }], ..NONE },
+        states: 75,
+    },
+    Known {
         pattern: "^override unit_row_make \\| civ3_unit_row_make against ",
         reason: "a row's allocator, an empty class's byte (std::allocator<int>, the row's vector's) that nothing reads: the original stores the top byte of `this` there, its frame's spill of ecx (0x00577873, [esp+3] after the push of ecx), where the rewrite writes 0; the vector code only copies it (the row's copy, 0x00577662, dead-copies.toml): that byte only",
         allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x0, size: 0x1 }], ..NONE },
         states: 65,
-    },
-    Known {
-        pattern: "^override unit_rows_reset \\| civ3_unit_rows_reset against ",
-        reason: "the rows the reset makes copy the allocator of the blank row it makes on its stack (0x00577945), a byte of its frame that nothing set ([esp+13h], 0x00577936), which the row's copy stores (0x00577662, dead-copies.toml): an empty class's byte that nothing reads, where the rewrite's blank row has 0: the allocator bytes of the table's rows only (the scenario's unit types, up to the test's 31)",
-        allow: Allow { ranges: &[Range { base: Base::Field("ecx", 0x4), offset: 0x0, size: 0x1 }, Range { base: Base::Field("ecx", 0x4), offset: 0x1c, size: 0x1 }, Range { base: Base::Field("ecx", 0x4), offset: 0x38, size: 0x1 }, Range { base: Base::Field("ecx", 0x4), offset: 0x54, size: 0x1 }, Range { base: Base::Field("ecx", 0x4), offset: 0x70, size: 0x1 }, Range { base: Base::Field("ecx", 0x4), offset: 0x8c, size: 0x1 }, Range { base: Base::Field("ecx", 0x4), offset: 0xa8, size: 0x1 }, Range { base: Base::Field("ecx", 0x4), offset: 0xc4, size: 0x1 }, Range { base: Base::Field("ecx", 0x4), offset: 0xe0, size: 0x1 }, Range { base: Base::Field("ecx", 0x4), offset: 0xfc, size: 0x1 }, Range { base: Base::Field("ecx", 0x4), offset: 0x118, size: 0x1 }, Range { base: Base::Field("ecx", 0x4), offset: 0x134, size: 0x1 }, Range { base: Base::Field("ecx", 0x4), offset: 0x150, size: 0x1 }, Range { base: Base::Field("ecx", 0x4), offset: 0x16c, size: 0x1 }, Range { base: Base::Field("ecx", 0x4), offset: 0x188, size: 0x1 }, Range { base: Base::Field("ecx", 0x4), offset: 0x1a4, size: 0x1 }, Range { base: Base::Field("ecx", 0x4), offset: 0x1c0, size: 0x1 }, Range { base: Base::Field("ecx", 0x4), offset: 0x1dc, size: 0x1 }, Range { base: Base::Field("ecx", 0x4), offset: 0x1f8, size: 0x1 }, Range { base: Base::Field("ecx", 0x4), offset: 0x214, size: 0x1 }, Range { base: Base::Field("ecx", 0x4), offset: 0x230, size: 0x1 }, Range { base: Base::Field("ecx", 0x4), offset: 0x24c, size: 0x1 }, Range { base: Base::Field("ecx", 0x4), offset: 0x268, size: 0x1 }, Range { base: Base::Field("ecx", 0x4), offset: 0x284, size: 0x1 }, Range { base: Base::Field("ecx", 0x4), offset: 0x2a0, size: 0x1 }, Range { base: Base::Field("ecx", 0x4), offset: 0x2bc, size: 0x1 }, Range { base: Base::Field("ecx", 0x4), offset: 0x2d8, size: 0x1 }, Range { base: Base::Field("ecx", 0x4), offset: 0x2f4, size: 0x1 }, Range { base: Base::Field("ecx", 0x4), offset: 0x310, size: 0x1 }, Range { base: Base::Field("ecx", 0x4), offset: 0x32c, size: 0x1 }, Range { base: Base::Field("ecx", 0x4), offset: 0x348, size: 0x1 }, Range { base: Base::Field("ecx", 0x4), offset: 0x364, size: 0x1 }], ..NONE },
-        states: 52,
     },
     Known {
         pattern: "^override replay_(construct|add|clear|add_first_turn) \\| civ3_replay_(construct|add|clear|add_first_turn) against ",
