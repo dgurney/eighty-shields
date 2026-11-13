@@ -437,6 +437,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "tree-key" => int(cx.rng.choice(&[0x25, 0x27, 100, 0x66, 0x41, 0x26])),
         "tree-button" => int(cx.rng.choice(&[0, 0, 1, 1, 0x17, 2])),
         "tree-x" => int(cx.rng.randrange(0, 1024)),
+        "tree-y" => int(cx.rng.randrange(0, 768)),
         "tree-row" => {
             let t = tree(cx)?;
             int(t.rows + ROW * cx.rng.randrange_to(t.techs))
@@ -508,6 +509,7 @@ pub fn module() -> Module {
         KindDecl::new("tree-key", 1),
         KindDecl::new("tree-button", 1),
         KindDecl::new("tree-x", 1),
+        KindDecl::new("tree-y", 1),
         kind("tree-row", 1, &guests).wide().files(),
         KindDecl::new("tree-order", 1),
         kind("tree-ring", 1, &guests).wide().files(),

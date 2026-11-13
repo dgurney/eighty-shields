@@ -5040,3 +5040,136 @@ why = "where the flavours' resize inserts: the vector's end (civ3/game/biq/flavo
 lo = 0
 hi = 2147483647
 why = "how many flavours the resize adds: the FLAV count less the vector's size (civ3/game/biq/flavor.cpp), the count as the reader takes it from the file unchecked"
+
+# The advisors' screens of #338 (civ3/ui/advisor_trade.cpp, advisor_tree.cpp,
+# advisor_military_hit.cpp, advisor_domestic.cpp, advisor_espionage.cpp,
+# advisor_foreign.cpp, advisor_military_rows.cpp).
+
+["kind:trade-x"]
+lo = 0
+hi = 1023
+why = "the mouse's x on the screen, which the window's mouse messages give within it: the tests' screen is 1024 wide"
+
+["kind:trade-y"]
+lo = 0
+hi = 767
+why = "the mouse's y on the screen, which the window's mouse messages give within it: the tests' screen is 768 high"
+
+["trade_explain_received:s2"]
+values = [0, 1]
+why = "whether it was clicked: the trade advisor's explain passes 0 from its mouse move and 1 from its right click (civ3/ui/advisor_trade.cpp, trade_mouse_move and trade_right_click)"
+
+["trade_explain_spare:s2"]
+values = [0, 1]
+why = "whether it was clicked: the trade advisor's explain passes 0 from its mouse move and 1 from its right click (civ3/ui/advisor_trade.cpp, trade_mouse_move and trade_right_click)"
+
+["trade_explain_unused:s2"]
+values = [0, 1]
+why = "whether it was clicked: the trade advisor's explain passes 0 from its mouse move and 1 from its right click (civ3/ui/advisor_trade.cpp, trade_mouse_move and trade_right_click)"
+
+["trade_explain_city:s2"]
+values = [0, 1]
+why = "whether it was clicked: the trade advisor's explain passes 0 from its mouse move and 1 from its right click (civ3/ui/advisor_trade.cpp, trade_mouse_move and trade_right_click)"
+
+["trade_explain_civ:s2"]
+values = [0, 1]
+why = "whether it was clicked: the trade advisor's explain passes 0 from its mouse move and 1 from its right click (civ3/ui/advisor_trade.cpp, trade_mouse_move and trade_right_click)"
+
+["kind:tree-x"]
+lo = 0
+hi = 1023
+why = "the mouse's x on the screen, which the window's mouse messages give within it: the tests' screen is 1024 wide"
+
+["kind:tree-y"]
+lo = 0
+hi = 767
+why = "the mouse's y on the screen, which the window's mouse messages give within it: the tests' screen is 768 high"
+
+["kind:military-x"]
+lo = 0
+hi = 1023
+why = "the mouse's x on the screen, which the window's mouse messages give within it: the tests' screen is 1024 wide"
+
+["kind:military-y"]
+lo = 0
+hi = 767
+why = "the mouse's y on the screen, which the window's mouse messages give within it: the tests' screen is 768 high"
+
+["kind:military-player"]
+lo = 0
+hi = 31
+why = "the player a military list is of: the screen's or the one the screen shows (0x35c4), which the menu of players sets to any player it has met (military_advisor_choose_player, 0x00570e20), any of the 32"
+
+["kind:military-city-player"]
+lo = 0
+hi = 31
+why = "the player a military list is of: the screen's or the one the screen shows (0x35c4), which the menu of players sets to any player it has met (military_advisor_choose_player, 0x00570e20), any of the 32"
+
+["kind:military-city-page"]
+lo = 0
+hi = 2147483647
+why = "a city list's page (0x35d8, 0x35dc): its scroll bar's position, from 0 up to the range the arrange gives it, the player's cities less six (military_advisor_arrange, 0x00574246 and 0x00574381), which the city list's count bounds and nothing else"
+
+["kind:military-list-row"]
+lo = 0
+hi = 5
+why = "a row of a list's page: the hit test's loop over the six rows (0x005702b3, 0x00570580, 0x0057061f) passes 0 to 5 to the row's hit (0x005705c0, 0x00570668)"
+
+["kind:military-list"]
+lo = 0
+hi = 3
+why = "which list a row is of: the hit test passes 0 or 2 for the player's (0x005705b5) and 1 or 3 for the shown player's (0x0057065d), by their views"
+
+["military_advisor_type_row_hit:s1"]
+lo = 0
+hi = 2147483647
+why = "a list by type's page (0x35c8, 0x35cc), which the row's hit passes (0x00570721, 0x00570750): its scroll bar's position, from 0 up to the range the arrange gives it (0x005745ba, 0x00574881), the rows less six"
+
+["military_advisor_type_row_hit:s2"]
+lo = 0
+hi = 5
+why = "a row of the list's page, which the row's hit passes as the hit test gave it (0x00570680): 0 to 5, the hit test's loop over six rows (0x00570580, 0x0057061f)"
+
+["military_advisor_type_row_hit:s3"]
+lo = 0
+hi = 2147483647
+why = "the icon's column: the row's scroll (0x3d08, 0x3d20 by row, a scroll bar's position from 0) plus the columns of 32 pixels past the row's left that the pointer is (0x0057068d), as the row's hit passes it"
+
+["military_advisor_city_row_hit:s3"]
+lo = 0
+hi = 2147483647
+why = "the icon's column: the row's scroll (0x3cd8, 0x3cf0 by row, a scroll bar's position from 0) plus the columns of 32 pixels past the row's left that the pointer is (0x0057068d), as the row's hit passes it"
+
+["domestic_advisor_set_science:s0"]
+lo = -10
+hi = 10
+why = "the step of the science rate: the track's click and drag pass the rate the pointer is at, 0 to 10 tenths, less the player's, 0 to 10 (civ3/ui/advisor_domestic.cpp, rate_at), and the arrows 1 or -1"
+
+["domestic_advisor_set_luxury:s0"]
+lo = -10
+hi = 10
+why = "the step of the luxury rate: the track's click and drag pass the rate the pointer is at, 0 to 10 tenths, less the player's, 0 to 10 (civ3/ui/advisor_domestic.cpp, rate_at), and the arrows 1 or -1"
+
+["kind:espionage-row"]
+lo = -1
+hi = 31
+why = "a row of the espionage screen's civilizations (at most the 32 players, its 0x3d0c count), or -1 for the first: the screen's openers pass -1 (0x0046acbb, 0x0046d01e, 0x004e129a, 0x004eab00, 0x00557a7b, 0x00562032, and 0x004eae64's ecx, set to -1 at 0x004eae15), the network's kept row ([0x00a4637c], 0x0047816c) and its own reopen the row chosen (civ3/ui/advisor_espionage.cpp, espionage_screen_on_left)"
+
+["foreign_advice_text:s1"]
+values = [0, 1, 2]
+why = "the kind of the advisor's word: the foreign advisor counts its words said 1, 2, then 0 again (civ3/ui/advisor_foreign.cpp: said wraps at 3), the advisors' talk passes the next word's kind (foreign_advisor_next_word_kind) and 0 for its rank (civ3/ui/advisors.cpp)"
+
+["main_gui_job_icon:s0"]
+lo = 0
+hi = 12
+why = "a worker job: the tech tree's icons ask of each of the 13 jobs (tech_tree_draw_icons, its loop to 13, civ3/ui/advisor_tree.cpp), the jobs' count the scenario's WORK records have (biq/worker_job.cpp)"
+
+["unit_rows_insert:s0"]
+lo = 0
+hi = 0
+why = "the place to insert at: the table's end, which is null where the table has no rows yet: the military advisor's constructor inserts at the end of tables it has just emptied (0x00573de6, 0x00573ea5)"
+
+["unit_rows_insert:s1"]
+lo = 1
+hi = 2147483647
+why = "the rows an insert adds: its callers insert the unit types less the rows where the table has fewer (military_advisor_construct, 0x00573dfb and 0x00573ebc; unit_rows_reset, 0x005779ca), at least one, the types' count being an index of the scenario's PRTO records, whose count the PRTO reader takes from the file unbounded"

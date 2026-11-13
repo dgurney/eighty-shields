@@ -23667,7 +23667,7 @@ recompiled = true
 
 [player_research_turns_text]
 address = 0x00566270
-args = ["ecx=phase-player", "text-room", "phase-tech", "bool"]
+args = ["ecx=phase-player", "text-room", "phase-tech-known", "only-of:1"]
 globals = { map = "map-world", text_labels = "label-table", text_buffer = "text-buffer" }
 precision = [24, 53, 64]
 returns = "none"
@@ -23711,7 +23711,7 @@ level = "native"
 
 [tech_tree_hit]
 address = 0x005a91f0
-args = ["ecx=tree-form", "tree-x", "tree-x"]
+args = ["ecx=tree-form", "tree-x", "tree-y"]
 globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", language = "only-of:0,4", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", "popup_vtable+0x170" = "callback:popup_text", tech_labels_file = "image:strings", ring_vtable = "image", prefs_value = "image", default_font = "engine-font", "mp_object+0x2060" = "one-of:0,3" }
 returns = "eax"
 level = "native"
@@ -23835,14 +23835,14 @@ level = "native"
 
 [tech_tree_click]
 address = 0x005a9390
-args = ["ecx=tree-form", "tree-x", "tree-x"]
+args = ["ecx=tree-form", "tree-x", "tree-y"]
 globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", language = "only-of:0,4", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", "popup_vtable+0x170" = "callback:popup_text", tech_labels_file = "image:strings", ring_vtable = "image", prefs_value = "image", default_font = "engine-font", "mp_object+0x2060" = "one-of:0,3" }
 returns = "none"
 level = "native"
 
 [tech_tree_right_click]
 address = 0x005a9980
-args = ["ecx=tree-form", "tree-x", "tree-x"]
+args = ["ecx=tree-form", "tree-x", "tree-y"]
 globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", language = "only-of:0,4", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", "popup_vtable+0x170" = "callback:popup_text", tech_labels_file = "image:strings", ring_vtable = "image", prefs_value = "image", default_font = "engine-font", "mp_object+0x2060" = "one-of:0,3" }
 returns = "none"
 level = "native"
@@ -23856,7 +23856,7 @@ level = "native"
 
 [tech_tree_move]
 address = 0x005a9d00
-args = ["ecx=tree-form", "tree-x", "tree-x"]
+args = ["ecx=tree-form", "tree-x", "tree-y"]
 globals = { map = "map-world", screen_player = "trader-screen", text_labels = "label-table", text_buffer = "text-buffer", jgl = "drawing-jgl", language = "only-of:0,4", "game+0x28" = "one-of:0,4,8,0xc", multiplayer_state = "one-of:0,0,0,4,5", "popup_vtable+0x170" = "callback:popup_text", tech_labels_file = "image:strings", ring_vtable = "image", prefs_value = "image", default_font = "engine-font", "mp_object+0x2060" = "one-of:0,3" }
 returns = "none"
 level = "native"
@@ -24779,7 +24779,7 @@ level = "native"
 
 [unit_rows_insert]
 address = 0x00576de0
-args = ["ecx=unit-rows", "unit-rows-at", "unit-rows-count", "unit-row"]
+args = ["ecx=unit-rows", "unit-rows-at", "unit-rows-more", "unit-row"]
 returns = "none"
 level = "native"
 
@@ -25214,7 +25214,7 @@ recompiled = true
 
 [advisors_evaluate]
 address = 0x0049dca0
-args = ["ecx=advisors-names", "advisor-line", "pointer-or-null:4", "pointer-or-null:4"]
+args = ["ecx=advisors-names", "advisor-line", "pointer:4", "pointer:4"]
 returns = "none"
 level = "native"
 
@@ -33209,7 +33209,9 @@ level = "readable"
 [military_advisor_construct]
 address = 0x00573d30
 args = ["ecx=static-object:military_advisor:0x28e00"]
-globals = { scenario_unit_type_count = "only-of:0,1,17,24,31" }
+# Constructed at the start-up, before any scenario's unit types are read
+# (military_advisor_initialize, a static initializer): no types yet.
+globals = { scenario_unit_type_count = "only-of:0" }
 returns = "eax"
 level = "native"
 

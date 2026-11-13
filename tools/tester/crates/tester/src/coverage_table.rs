@@ -37,8 +37,8 @@ pub static EXCEPTIONS: &[Unreachable] = &[
     },
     Unreachable {
         name: "military_advisor_construct",
-        blocks: &[0x00573E11, 0x00573EDC],
-        reason: "the shrinks of its two tables as it first sizes them: it has just made each empty (first, last and end null, 0x00573d91 and 0x00573e4d), so their size is 0 (unit_rows_size, 0x00576db0, gives 0 without an array) and never above the unit types' count, an unsigned compare (0x00573e0f, 0x00573eda)",
+        blocks: &[0x00573DE6, 0x00573E11, 0x00573EA5, 0x00573EDC],
+        reason: "the inserts and the shrinks of its two tables as it first sizes them: its one caller is the screen's static initializer (military_advisor_initialize, 0x0056da60), which the C runtime's start-up runs before any scenario is read, when the unit types' count is 0; and it has just made each table empty (first, last and end null, 0x00573d91 and 0x00573e4d), so their size is 0 (unit_rows_size, 0x00576db0, gives 0 without an array): never below 0 to insert (0x00573de4, 0x00573ea3) nor above it to shrink (0x00573e0f, 0x00573eda), unsigned compares",
     },
     Unreachable {
         name: "unit_row_reset",

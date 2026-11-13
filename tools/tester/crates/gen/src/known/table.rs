@@ -165,7 +165,7 @@ pub static KNOWN: &[Known] = &[
         pattern: "^override military_advisor_(construct|initialize) \\| civ3_military_advisor_(construct|initialize) against ",
         reason: "the allocators of the screen's two tables of rows (0x5b8 and 0x5d4), as its constructor makes them (and its static initializer, which constructs the global screen through it), which the original copies from a byte of its frame that nothing set ([esp+13h], 0x00573d78 and 0x00573e3d), an empty class's byte that nothing reads (the rows' code only copies the rows' own: dead-copies.toml), where the rewrite writes 0: those two bytes only",
         allow: Allow { ranges: &[Range { base: Base::Vtable("military_advisor_vtable"), offset: 0x5b8, size: 0x1 }, Range { base: Base::Vtable("military_advisor_vtable"), offset: 0x5d4, size: 0x1 }], ..NONE },
-        states: 145,
+        states: 142,
     },
     Known {
         pattern: "^override unit_row_make \\| civ3_unit_row_make against ",

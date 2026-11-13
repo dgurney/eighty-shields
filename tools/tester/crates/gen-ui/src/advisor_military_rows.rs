@@ -6,7 +6,8 @@
 //! - unit-rows-from, unit-rows-to: a range of the last table's rows, the second at or after the first
 //!   (unit-rows-first: the same of a table of its own, where the function takes no table);
 //! - unit-rows-at: a place in the last table, its end included;
-//! - unit-rows-count: how many rows an insert adds, or how many a resize leaves;
+//! - unit-rows-count: how many rows a fill makes, or how many a resize leaves; unit-rows-more: how many an
+//!   insert adds, one at least;
 //! - unit-row: a row of its own, as the tables' rows are, which the copies take as their value;
 //! - unit-row-place: new memory for rows, as operator_new gives the vector (unit-row-place-or-null: or
 //!   none, where it ran out);
@@ -125,6 +126,12 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
             };
             int(n)
         }
+        // What an insert adds: its callers insert only where the table has fewer rows than the unit types
+        // (military_advisor_construct, unit_rows_reset), the types less the rows, one at least.
+        "unit-rows-more" => int(match edge {
+            Some(_) => 1,
+            None => cx.rng.choice(&[1, 2, 3, 7, 20]),
+        }),
         "unit-row" => {
             let bytes = row(cx)?;
             int(place_bytes(cx, &bytes)?)
@@ -155,6 +162,7 @@ pub fn module() -> Module {
         ("unit-rows-to", 1),
         ("unit-rows-at", 2),
         ("unit-rows-count", 1),
+        ("unit-rows-more", 1),
         ("unit-row", 1),
         ("unit-row-place", 1),
         ("unit-row-place-or-null", 1),
