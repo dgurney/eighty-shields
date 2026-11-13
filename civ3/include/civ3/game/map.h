@@ -399,6 +399,9 @@ struct Map : View<Map, MapLayout> {
 		// (count) -> bool in al: the map's tiles made for `count`
 		// (map_allocate_tiles).
 		allocate_tiles_slot = 0x000,
+		// () -> bool in al: the tiles made for the map's width and height
+		// (map_allocate_tiles_for_size).
+		allocate_tiles_for_size_slot = 0x004,
 		// (): the tiles deleted (map_free_tiles).
 		free_tiles_slot = 0x010,
 		// (): the list of landmasses completed, as the CONT section's reader

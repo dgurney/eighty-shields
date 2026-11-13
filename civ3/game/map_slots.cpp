@@ -15,7 +15,6 @@ CIV3_HAND_WRITTEN(tile_base_construct);
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_RECOMPILED(message_log_progress);
 CIV3_HAND_WRITTEN(trade_net_set_up);
-CIV3_RECOMPILED(map_base_prepare_generation);
 
 namespace {
 
@@ -129,8 +128,26 @@ uint32_t base_make_tiles(Cpu& c, Map map, gaddr<uint32_t> tiles) {
 	return failed ? 0 : 1;
 }
 
+// The resources' counts made anew, one per GOOD record, all 0; the tiles
+// made for the map's size (slot 0x4) and its wraps set to 5 (both ways,
+// and bit 2 [what: not known]). True where the tiles' allocation failed.
+uint8_t base_prepare_generation(Cpu& c, Map map) {
+	const uint32_t goods = map.call_virtual(c, Map::scenario_record, {good_tag, 0xffffffffu, 0});
+	if (map.resource_counts()) {
+		direct<crt::operator_delete>(c, gaddr<void>(map.resource_counts().get()));
+		map.resource_counts().set(0);
+	}
+	if (goods) {
+		map.resource_counts().set(direct<crt::operator_new>(c, goods * 4).addr);
+		for (uint32_t k = 0; k < goods; ++k) map.resource_counts()[k] = 0;
+	}
+	const auto made = static_cast<uint8_t>(map.call_virtual(c, Map::allocate_tiles_for_size_slot));
+	map.wrap_flags() = 5;
+	return made == 0 ? 1 : 0;
+}
+
 uint8_t prepare_generation(Cpu& c, Map map) {
-	const uint8_t ok = static_cast<uint8_t>(call_method(c, civ3_map_base_prepare_generation, map.addr));
+	const uint8_t ok = direct<base_prepare_generation>(c, map);
 	call_method(c, civ3_trade_net_set_up, globals::trade_net);
 	return ok;
 }
@@ -176,6 +193,7 @@ CIV3_ADAPTER(map_zoomed_slot, civ3::map::zoomed);
 CIV3_ADAPTER(map_tile_xy_forward, civ3::map::tile_xy_forward);
 CIV3_ADAPTER(map_make_tiles, civ3::map::make_tiles);
 CIV3_ADAPTER(map_base_make_tiles, civ3::map::base_make_tiles);
+CIV3_ADAPTER(map_base_prepare_generation, civ3::map::base_prepare_generation);
 CIV3_ADAPTER(map_prepare_generation, civ3::map::prepare_generation);
 CIV3_ADAPTER(map_resource_count, civ3::map::resource_count);
 CIV3_ADAPTER(map_set_resource_count, civ3::map::set_resource_count);

@@ -36116,13 +36116,13 @@ args = ["ecx=renderer-sprites"]
 returns = "none"
 level = "native"
 
-# What they call that is recompiled: the base map's preparation for a new
-# map (slot 0x50, #341), the trade network's freeing of its arrays (#341) and the
-# tile's base's destructor (#341).
+# What they call: the base map's preparation for a new map (slot 0x50), the
+# trade network's freeing of its arrays and the tile's base's destructor.
 [map_base_prepare_generation]
 address = 0x005f3c40
-recompiled = true
-
+args = ["ecx=slot-map"]
+returns = "al"
+level = "native"
 
 # The scenario's look-up of a record (civ3/game/scenario_records.cpp): of
 # GOOD and TERR, which its callers ask (gen-rules' sections.rs, record-tag),

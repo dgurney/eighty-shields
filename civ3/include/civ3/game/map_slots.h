@@ -25,8 +25,10 @@ uint32_t tile_xy_forward(rc::Cpu& c, Map map, int32_t x, int32_t y);
 // tile's base.
 bool make_tiles(rc::Cpu& c, Map map, gaddr<uint32_t> tiles);
 uint32_t base_make_tiles(rc::Cpu& c, Map map, gaddr<uint32_t> tiles);
-// Slot 0x50: the base's preparation for a new map, then the trade
+// Slot 0x50: the base's preparation for a new map (its resources' counts
+// cleared, its tiles made: true where they could not be), then the trade
 // network's set-up.
+uint8_t base_prepare_generation(rc::Cpu& c, Map map);
 uint8_t prepare_generation(rc::Cpu& c, Map map);
 // The count of the tiles of a resource, unchecked, and its setter.
 int32_t resource_count(rc::Cpu& c, Map map, int32_t resource);
@@ -42,6 +44,7 @@ uint32_t scenario_record_of(rc::Cpu& c, Map map, uint32_t tag, int32_t index, ga
 
 CIV3_NATIVE(thiscall, civ3::map::allocate_tiles, map_allocate_tiles);
 CIV3_NATIVE(thiscall, civ3::map::allocate_tiles_for_size, map_allocate_tiles_for_size);
+CIV3_NATIVE(thiscall, civ3::map::base_prepare_generation, map_base_prepare_generation);
 CIV3_NATIVE(thiscall, civ3::map::city_site_value, map_city_site_value);
 CIV3_NATIVE(thiscall, civ3::map::progress_step, map_progress_step);
 CIV3_NATIVE(thiscall, civ3::map::free_tiles, map_free_tiles);

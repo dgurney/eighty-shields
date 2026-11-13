@@ -2086,6 +2086,7 @@ map_base_construct = { frame = [], registers = [] }
 map_base_destruct = { frame = [], registers = [] }
 map_base_free = { frame = [], registers = [] }
 map_base_make_tiles = { frame = [], registers = [] }
+map_base_prepare_generation = { frame = [], registers = [] }
 map_base_scalar_deleting_destructor = { frame = [], registers = [] }
 map_camp_site_ok = { frame = [], registers = [] }
 map_change_tile_terrain = { frame = [], registers = [] }
