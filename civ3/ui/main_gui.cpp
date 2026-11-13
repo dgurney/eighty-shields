@@ -64,7 +64,8 @@ CIV3_RECOMPILED(main_screen_bracket_key);
 CIV3_RECOMPILED(main_screen_group_move);
 CIV3_RECOMPILED(main_screen_center_on);
 CIV3_HAND_WRITTEN(main_gui_command_at);
-CIV3_RECOMPILED(main_gui_command_tooltip);
+CIV3_HAND_WRITTEN(main_gui_command_tooltip);
+CIV3_HAND_WRITTEN(unit_job_turns_left);
 CIV3_RECOMPILED(sprite_draw_for_hud);
 CIV3_HAND_WRITTEN(unit_icon_index);
 CIV3_HAND_WRITTEN(unit_carried_count);
@@ -328,6 +329,45 @@ uint32_t main_gui_command_at(rc::Cpu&, MainGui, uint32_t w, int32_t k) {
 	return w == 1 ? word1[k] : w << 28 | 1u << k;
 }
 
+// (0x005559e0) The tooltip of the command button of `slot`, in temp_str:
+// its text (its text's index among the texts from 0x4258); the upgrade's
+// with " ", a label (0xf7), " " and the name of the type the selected unit
+// would upgrade to; a worker job's with " (", the turns the selected unit
+// would take on it and "turn" or "turns" (labels 0xdb and 0xdc), and ")".
+uint32_t main_gui_command_tooltip(rc::Cpu& c, MainGui self, int32_t slot) {
+	constexpr uint32_t depth = 0x60;
+	const CommandButton cb = self.command_buttons()[u32(slot)];
+	std::string s = reinterpret_cast<const char*>(c.mem + self.addr + 0x4258 + 0x104 * u32(cb.text()));
+	const auto label = [&](uint32_t k) {
+		const uint32_t at = method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer,
+		                              {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + 4 * k)});
+		return std::string(reinterpret_cast<const char*>(c.mem + at));
+	};
+	const auto done = [&] {
+		std::memcpy(c.mem + globals::temp_str, s.c_str(), s.size() + 1);
+		return globals::temp_str;
+	};
+	const uint32_t command = cb.command();
+	if (command == 0x10000100) {
+		s += " " + label(0xf7) + " ";
+		const int32_t type = direct_at<units::upgrade_type>(c, depth, screen_unit(c));
+		s += reinterpret_cast<const char*>(c.mem + rc::rd32(c.mem, globals::scenario_unit_types) + 0x138 * u32(type) + 8);
+		return done();
+	}
+	// The worker jobs' commands, by the job their turns are of.
+	static constexpr std::pair<uint32_t, int32_t> jobs[] = {
+	    {0x20000020, 0}, {0x20000040, 1}, {0x20000010, 2}, {0x20000004, 3}, {0x20000008, 4}, {0x20000200, 5}, {0x20000080, 6},
+	    {0x20000100, 7}, {0x20000400, 8}, {0x20002000, 9}, {0x20004000, 10}, {0x20008000, 11}, {0x20010000, 12}};
+	const auto job = std::find_if(std::begin(jobs), std::end(jobs), [&](const auto& j) { return j.first == command; });
+	if (job == std::end(jobs)) return done();
+	s += " (";
+	const auto turns = static_cast<int32_t>(method_at(c, depth, civ3_unit_job_turns_left, screen_unit(c).addr, {u32(job->second)}));
+	s += std::to_string(turns);
+	s += label(turns != 1 ? 0xdc : 0xdb);
+	s += ")";
+	return done();
+}
+
 void main_gui_set_up_command_buttons(rc::Cpu& c, MainGui self) {
 	for (uint32_t k = 0; k < 42; ++k) virtual_at(c, 0, self.command_buttons()[k].button().addr, Window::close);
 	const Unit unit = screen_unit(c);
@@ -357,7 +397,7 @@ void main_gui_set_up_command_buttons(rc::Cpu& c, MainGui self) {
 		b.images()[2] = self.image(MainGui::command_images + 2 * MainGui::command_row + index);
 		b.alpha() = self.image(MainGui::alpha_image);
 		b.unknown_664() = globals::main_screen + Form::surface_at;
-		const uint32_t tip = call_method(c, civ3_main_gui_command_tooltip, self.addr, {u32(slot)});
+		const uint32_t tip = direct<main_gui_command_tooltip>(c, self, slot);
 		direct<button_set_tooltip>(c, b, gaddr<const char>(tip));
 		b.unknown_630() = 0;
 		virtual_at(c, 0, b.addr, Window::open, {0});
@@ -818,6 +858,7 @@ CIV3_ADAPTER(main_gui_button_press, civ3::ui::main_gui_button_press);
 CIV3_ADAPTER(main_gui_reset_group_buttons, civ3::ui::main_gui_reset_group_buttons);
 CIV3_ADAPTER(main_gui_set_up_command_buttons, civ3::ui::main_gui_set_up_command_buttons);
 CIV3_ADAPTER(main_gui_command_at, civ3::ui::main_gui_command_at);
+CIV3_ADAPTER(main_gui_command_tooltip, civ3::ui::main_gui_command_tooltip);
 CIV3_ADAPTER(main_gui_click_status_panel, civ3::ui::main_gui_click_status_panel);
 
 // A command button as the interface's constructor makes its 42 (the vector

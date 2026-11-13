@@ -1736,7 +1736,12 @@ fn main_gui(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     for k in 0..42 {
         let b = a + GUI_COMMANDS + COMMAND_BUTTON_SIZE * k;
         button_at(cx, b)?;
-        let command = cx.rng.choice(&unit_commands::COMMANDS[..]);
+        // A command it shows for the unit: the tooltips' world has no upgrade, as a unit that cannot upgrade
+        // has no upgrade's button (main_gui_set_up_command_buttons offers what it can perform).
+        let mut command = cx.rng.choice(&unit_commands::COMMANDS[..]);
+        while cx.ctx.function == "main_gui_command_tooltip" && command == 0x10000100 {
+            command = cx.rng.choice(&unit_commands::COMMANDS[..]);
+        }
         let text = cx.rng.randrange_to(65);
         cx.st.write(b + 0x6D4, &words(&[command, text]));
     }

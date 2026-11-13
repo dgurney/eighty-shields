@@ -7446,7 +7446,11 @@ level = "native"
 
 [main_gui_command_tooltip]
 address = 0x005559e0
-recompiled = true
+# Its callers, the command buttons' setup (0x00550d79 and on, main_gui.cpp), pass a button's slot, 0 to 41,
+# for the selected unit, a unit on the map with the jobs its turns are of (move-unit).
+args = ["ecx=main-gui", "span:0,41"]
+globals = { map = "map-world", current_unit = "move-unit", text_labels = "label-table", text_buffer = "text-buffer", float_1_5 = "image", float_half = "image" }
+level = "native"
 
 [sprite_draw_for_hud]
 address = 0x005f83e0

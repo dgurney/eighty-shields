@@ -710,6 +710,8 @@ void main_gui_open_progress(rc::Cpu& c, MainGui self, int32_t steps, uint32_t re
 void main_gui_set_up_command_buttons(rc::Cpu& c, MainGui self);
 // The command of a word of a unit type's actions and a bit index in it.
 uint32_t main_gui_command_at(rc::Cpu& c, MainGui self, uint32_t w, int32_t k);
+// The tooltip of a command button, in temp_str.
+uint32_t main_gui_command_tooltip(rc::Cpu& c, MainGui self, int32_t slot);
 
 // A click at (`x`, `y`) in the unit's status panel (0x00555f80,
 // C3X's Main_GUI_handle_click_in_status_panel): in its upper
@@ -1124,6 +1126,7 @@ CIV3_NATIVE(thiscall, civ3::ui::main_gui_create_command_buttons, main_gui_create
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_open_progress, main_gui_open_progress);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_click_status_panel, main_gui_click_status_panel);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_command_at, main_gui_command_at);
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_command_tooltip, main_gui_command_tooltip);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_draw_unit_picture, main_gui_draw_unit_picture);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_draw_passengers, main_gui_draw_passengers);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_unit_strengths, main_gui_unit_strengths);
