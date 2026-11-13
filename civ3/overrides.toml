@@ -6588,10 +6588,11 @@ returns = "none"
 level = "readable"
 
 # The interface's progress window opened, which message_log_begin_progress
-# asks for with its steps, a rect of its frame and a font or none.
+# asks for with its steps, a rect of its frame and a font, which its callers
+# give as none (font 12).
 [main_gui_open_progress]
 address = 0x005584f0
-args = ["ecx=progress-gui", "span:1,50", "pointer:0x10", "one-of:0,0,0x1234"]
+args = ["ecx=progress-gui", "span:9,49", "pointer:0x10", "only-of:0"]
 globals = { screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", interface_box_layout = "image", jgl = "object:jgl_is_rgb565@0xb4", interface_frame = "image", main_screen = "image" }
 returns = "none"
 level = "readable"
@@ -7481,10 +7482,10 @@ level = "native"
 # Whether `player` sees the unit at (x, y), its own place for -1: where
 # everything is shown, its tile seen, or its owner's military map had. Its
 # caller, the animator's units' draw (0x004ef56d), asks for the screen's
-# player at an animation's tile.
+# player at a tile it has checked is on the map, never -1.
 [unit_seen_by]
 address = 0x004f0d20
-args = ["ecx=query-unit", "player-id", "one-of:0xffffffff,0,1,5,0x10", "one-of:0xffffffff,0,2,6,0x11"]
+args = ["ecx=query-unit", "player-id", "map-x", "map-y"]
 globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,0,4,8,0xc" }
 level = "native"
 
@@ -9035,11 +9036,13 @@ level = "native"
 # owner, the owner among them, and the
 # resources recomputed.
 # The advisors' map view's tint of a land tile, which its refresh asks for
-# with a player's civilization colour (player_civ_color; 0x00578fba,
-# 0x00579ec9).
+# with a player's civilization colour (0x00578fba, 0x00579ec9, each after
+# player_civ_color at 0x00578fb0, 0x00579eb9): scheme_pixel's
+# (civ3/game/player_names.cpp), whose masks leave bit 31 set over a 16-bit
+# pixel in both formats, 0x80000000 to 0x8000ffff.
 [map_view_tint_land]
 address = 0x00578c30
-args = ["ecx=tint-view", "tint-target", "tint-tile", "one-of:0,0x7fff,0xffff,0x1234,0x8000f81f"]
+args = ["ecx=tint-view", "tint-target", "tint-tile", "one-of:0x80000000,0x80000092,0x80001234,0x80007f1f,0x8000aaaa,0x8000f81f,0x8000ffff"]
 globals = { map = "map-world", jgl = "either-format-jgl" }
 returns = "none"
 level = "readable"
@@ -9362,6 +9365,11 @@ level = "native"
 # of Fame's and the Campaigns screen's runs), whether every campaign is won,
 # and the destructors of the elements of the screens' arrays, which the
 # iterators are passed.
+# The popup that runs may be one: popup_show sets it for the whole of a
+# popup's run (civ3/ui/popup.cpp), and the game popup's poll runs the
+# network game's messages inside that run (game_popup_poll's mp_poll); only
+# its Civilopedia links clear it around the screen they open
+# (civ3/ui/game_popup_slots.cpp, 0x0049f12b to 0x0049f1aa).
 [close_popups]
 address = 0x0049ff90
 args = ["bool"]
@@ -11414,7 +11422,7 @@ level = "native"
 # wonder's builder (0x005d0e3f).
 [improvement_art_path]
 address = 0x0054bcc0
-args = ["ecx=art-improvement-icon", "span:0,31", "bool"]
+args = ["ecx=art-improvement-icon", "span:1,31", "bool"]
 globals = { str_none = "image" }
 returns = "eax"
 level = "native"
@@ -24822,7 +24830,7 @@ level = "readable"
 # drawings and clicks ask (0x0057870c, 0x0057895c, 0x0057a86c, 0x0057afb6).
 [map_minimap_tile]
 address = 0x0057a660
-args = ["span:-2,428", "span:-2,204", "pointer:4", "pointer:4", "span:300,426", "span:145,202", "pointer-or-null:4", "pointer-or-null:4"]
+args = ["span:0,425", "span:0,201", "pointer:4", "pointer:4", "span:300,426", "span:145,202", "pointer-or-null:4", "pointer-or-null:4"]
 globals = { map = "map-world" }
 dead_args = true
 level = "native"
@@ -37274,7 +37282,7 @@ level = "readable"
 # draws ask (0x0057855d, 0x0057879b, 0x0059eda5).
 [minimap_draw]
 address = 0x0057a7f0
-args = ["tint-target", "span:1,24", "span:1,24"]
+args = ["tint-target", "span:10,24", "span:5,24"]
 globals = { map = "map-world", jgl = "either-format-jgl" }
 dead_args = true
 returns = "none"
@@ -37751,7 +37759,7 @@ level = "readable"
 [main_screen_edge_scroll]
 address = 0x004de430
 args = ["ecx=edge-screen"]
-globals = { jgl = "object:jgl_cursor_pos@0x2c,jgl_instance@0x24,window_host_rect@0x38", window_host = "one-of:0", "map_screen_rect" = "one-of:0,0,8", "map_screen_rect+4" = "one-of:0,0x20", "map_screen_rect+8" = "one-of:1024,1016", "map_screen_rect+0xc" = "one-of:768,640" }
+globals = { jgl = "object:jgl_cursor_pos@0x2c,jgl_instance@0x24,window_host_rect@0x38", window_host = "image", "map_screen_rect" = "one-of:0", "map_screen_rect+4" = "one-of:0", "map_screen_rect+8" = "one-of:1024", "map_screen_rect+0xc" = "one-of:768" }
 returns = "none"
 level = "readable"
 

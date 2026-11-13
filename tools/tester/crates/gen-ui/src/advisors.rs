@@ -519,6 +519,8 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let x = cx.rng.randrange(0, 362);
             let y = cx.rng.randrange(0, 362);
             cx.st.write(at + 0x4E98, &words(&[x, y]));
+            // The host window's window: the main screen, which the map view's start makes it (0x004e2b3f).
+            cx.st.write(cx.places["window_host"], &d(at));
             int(at)
         }
         "refresh-table" => {

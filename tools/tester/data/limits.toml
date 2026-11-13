@@ -5802,3 +5802,45 @@ why = "the city's owner, a player's index, which its one caller passes (load_ani
 lo = 1
 hi = 2147483647
 why = "the scenario's GOOD count plus one, which its one caller passes (city_form_draw_luxuries, civ3/ui/city_form_methods.cpp), of a count the loader reads unchecked (g:scenario_good_count)"
+
+["g:mp_popup"]
+mask = 0xFFFFFFFF
+why = "a popup of the network game's [guess] or none, which close_popups resets and forgets (0x004a004a to 0x004a0068); nothing in the original writes it by its address, and writes through a pointer cannot be ruled out, so any"
+
+["g:main_screen+0x1860c"]
+mask = 0xFFFFFFFF
+why = "the main screen's popup's flags (its 0x1668c's 0x1f80), which its texts' setters take from their callers' flags, 0x4000 among them for a network game's texts (civ3/game/city_hurry.cpp's network_text, civ3/ui/popup_setters.cpp's closes_flag)"
+
+["minimap_draw:s1"]
+lo = 10
+hi = 2147483647
+why = "the picture's width: the scenario screen's map (civ3/ui/scenario_screen.cpp, scenario_screen_describe) 230 over the map's height over its width, made even, at least 10 for a map of 16 by 362 (game_set_up's clamp, 0x0054e140), or the minimap's own picture's (its 0xb10, 0x0057855d, 0x0057879b), which nothing here bounds"
+
+["minimap_draw:s2"]
+lo = 5
+hi = 2147483647
+why = "the picture's height: the scenario screen's map (civ3/ui/scenario_screen.cpp, scenario_screen_describe) 110 over the map's width over its height, at least 5 for a map of 362 by 16 (game_set_up's clamp, 0x0054e140), or the minimap's own picture's (its 0xb14, 0x0057855d, 0x0057879b), which nothing here bounds"
+
+["main_screen_city_box_at:s0"]
+lo = 0
+hi = 8191
+why = "the mouse's x on the screen that the main screen's left down and right up pass (civ3/ui/main_screen_mouse.cpp), which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
+
+["main_screen_city_box_at:s1"]
+lo = 0
+hi = 8191
+why = "the mouse's y on the screen that the main screen's left down and right up pass (civ3/ui/main_screen_mouse.cpp), which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
+
+["improvement_art_path:s0"]
+lo = 1
+hi = 31
+why = "the player whose picture it is: a city's owner (the city screen's improvements, 0x004d1278, 0x004d147a), the icon's player (0x0054be29, 0x0054be73) and a wonder's builder (0x005d0e3f), any civilization of a game, whose players the new game's setup clamps to 1..31 (civ3/game/new_game.cpp, players_max)"
+
+["map_view_tint_land:s2"]
+lo = -2147483648
+hi = -2147418113
+why = "a player's civilization colour, 0x80000000 to 0x8000ffff: both callers (0x00578fba, 0x00579ec9) pass player_civ_color's (0x00578fb0, 0x00579eb9), scheme_pixel's (civ3/game/player_names.cpp), whose 0xfff00000 and 0xffe00000 masks shift out to leave bit 31 over the 16-bit pixel in both formats"
+
+["g:popup_running"]
+mask = 0xFFFFFFFF
+why = "the popup that runs, or none: popup_show sets it to the popup for the whole of its run and back after (civ3/ui/popup.cpp; 0x00612a24), and the game popup's poll runs the network game's messages inside that run (game_popup_poll's mp_poll, 0x00495a70), which nothing shows cannot reach a close_popups caller; only its Civilopedia links clear it around the screen they open (civ3/ui/game_popup_slots.cpp, 0x0049f12b to 0x0049f1aa)"
