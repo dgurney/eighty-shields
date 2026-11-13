@@ -1723,7 +1723,6 @@ language_set = { frame = [], registers = [] }
 lava_at = { frame = [], registers = [] }
 lava_destroy = { frame = [], registers = [] }
 lava_initialize = { frame = [], registers = [] }
-lava_out_of_range = { frame = [], registers = [] }
 lava_resize = { frame = [], registers = [] }
 lava_size = { frame = [], registers = [] }
 lava_uninitialized_copy = { frame = [], registers = [] }
@@ -4061,7 +4060,6 @@ unit_rows_fill = { frame = [], registers = [] }
 unit_rows_fill_n = { frame = [], registers = [] }
 unit_rows_free = { frame = [], registers = [] }
 unit_rows_insert = { frame = [], registers = [] }
-unit_rows_out_of_range = { frame = [], registers = [] }
 unit_rows_reset = { frame = [], registers = [] }
 unit_rows_resize = { frame = [], registers = [] }
 unit_rows_size = { frame = [], registers = [] }
@@ -4169,7 +4167,6 @@ unused_popup_sprite_8_destroy = { frame = [], registers = [] }
 unused_popup_sprite_8_initialize = { frame = [], registers = [] }
 unused_popup_sprite_9_destroy = { frame = [], registers = [] }
 unused_popup_sprite_9_initialize = { frame = [], registers = [] }
-vector_out_of_range = { frame = [], registers = [] }
 victory_location_item_delete = { frame = [], registers = [] }
 victory_location_list_delete = { frame = [], registers = [] }
 victory_location_list_destroy = { frame = [], registers = [] }

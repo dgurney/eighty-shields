@@ -304,7 +304,6 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("leader_art_draw", span(-(1 << 0x1f), MOST, "the time it drew at, timeGetTime's"));
     d.insert("flc_open", one_of(&[0, 3, 4, 6, 7, 0x16, 0x17], "what open, load and index return (flc.h's Flc::Error)"));
     d.insert("surface_init", status("0 or the jgl surface's error"));
-    d.insert("string_grow", boolean("whether the string has its block for the text (_Grow)"));
     d.insert("pcx_read", status("0 or the file's or the surface's error"));
     d.insert("context_menu_set_state", status("0 or the window's error"));
     d.insert("context_menu_check", one_of(&[0, 0xb], "0, or 0xb for an item out of range"));

@@ -46,14 +46,6 @@ fn game_stubs_0_0(t: &mut Tables) {
     // the tester cannot copy: they give back `this`.
     t.game("flak_range_error_text", g(2, l(&["mov eax, ecx", "ret 8"])).this());
     t.game("flak_range_error", g(1, l(&["mov eax, ecx", "ret 4"])).this());
-    // The same for vector_out_of_range's string (civ3/game/int_vector.cpp): its storage for the
-    // text and its NUL, a block of the heap at the string's +4 where the heap has one; and the
-    // exception's construction and the string's tidy and copy, which leave their objects.
-    t.game("string_grow", g(2, cat(&[&l(&["push ecx", "mov ecx, dword ptr [esp+8]", "inc ecx"]), &alloc(false),
-        &l(&["pop ecx", "test eax, eax", "jz 1f", "mov dword ptr [ecx+4], eax", "mov eax, 1", "ret 8", "1:", "ret 8"])])).this().game());
-    t.game("string_tidy", g(1, l(&["ret 4"])).this().game());
-    t.game("string_assign", g(3, l(&["mov eax, ecx", "ret 12"])).this().game());
-    t.game("exception_construct", g(1, l(&["mov eax, ecx", "ret 4"])).this().game());
     // The C runtime's sprintf, which DataIO's message formats with: the
     // call log has the buffer, the format and the first argument, whose
     // bytes the tests compare where they are, and it writes nothing, but for

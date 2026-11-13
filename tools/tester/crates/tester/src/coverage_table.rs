@@ -4,11 +4,6 @@ use super::Unreachable;
 
 pub static EXCEPTIONS: &[Unreachable] = &[
     Unreachable {
-        name: "unit_rows_out_of_range",
-        blocks: &[0x005772A5],
-        reason: "the return after the throw: _CxxThrowException (0x0064aa07, its call at 0x005772a0) raises the exception, which the game never catches (docs/ARCHITECTURE.md, \"Exceptions\"), and never returns",
-    },
-    Unreachable {
         name: "flavor_vector_insert",
         blocks: &[
             0x0052D97F, 0x0052DA14, 0x0052DA1C, 0x0052DA20, 0x0052DAF9, 0x0052DB01, 0x0052DB05, 0x0052DB1B, 0x0052DB5F,
@@ -21,11 +16,6 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         name: "flavor_vector_erase",
         blocks: &[0x0052DCDA, 0x0052DCE0, 0x0052DCF2, 0x0052DD03, 0x0052DD32, 0x0052DD67],
         reason: "all but an erase of the flavours from the count's to the end: its three callers, FLAV's reset, reader and write (0x0052d03d, 0x0052d427, flavors_write's call in civ3/game/biq/flavor.cpp), erase (first + count, last) only where the size is above the count; so nothing after the range moves down (0x0052dcda to 0x0052dd32) and the range is never empty (0x0052dd67)",
-    },
-    Unreachable {
-        name: "lava_out_of_range",
-        blocks: &[0x004F73B5],
-        reason: "the return after the throw: _CxxThrowException (0x0064aa07, its call at 0x004f73b0) raises the exception, which the game never catches (docs/ARCHITECTURE.md, \"Exceptions\"), and never returns",
     },
     Unreachable {
         name: "id_list_clear",
@@ -51,11 +41,6 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         name: "lava_at",
         blocks: &[0x004F72CB],
         reason: "the range error: its one call, world_climate's (0x004f4525, civ3/game/world_turn.cpp), comes after the resize of the lava to its three tiles (0x004f44f2) and asks for one of them, and the resize's operator new fails only where the heap runs out",
-    },
-    Unreachable {
-        name: "vector_out_of_range",
-        blocks: &[0x00576DA5],
-        reason: "the return after the throw: _CxxThrowException (0x0064aa07, its call at 0x00576da0) raises the exception, which the game never catches (docs/ARCHITECTURE.md, \"Exceptions\"), and never returns",
     },
     Unreachable {
         name: "name_list_base_construct",
