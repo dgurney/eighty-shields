@@ -522,6 +522,9 @@ void main_screen_clean_map_popup(rc::Cpu& c, MainScreen self);
 // The popup of the cities the screen's player knows of (L, 0x004ecbd0); the
 // one picked is centred on.
 void main_screen_cities_popup(rc::Cpu& c, MainScreen self);
+// The popup of the cities `u` can go to (main_screen_go_to_city's,
+// 0x004eb9c0); the one picked is its go-to's end, or an air unit's base.
+void main_screen_go_to_city_popup(rc::Cpu& c, MainScreen self, Unit u);
 
 // A key the main screen takes (0x004e05f0, C3X's
 // Main_Screen_Form_handle_key_down): `ch` its character, `key` its virtual
@@ -946,6 +949,7 @@ void menu_unit_item_write_text(rc::Cpu& c, MenuUnitItem self);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_choose_player, main_screen_choose_player);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_clean_map_popup, main_screen_clean_map_popup);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_cities_popup, main_screen_cities_popup);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_go_to_city_popup, main_screen_go_to_city_popup);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_map_message, main_screen_map_message);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_wonder_started, main_screen_wonder_started);
 CIV3_NATIVE(cdecl, civ3::ui::main_screen_hut_message, main_screen_hut_message);

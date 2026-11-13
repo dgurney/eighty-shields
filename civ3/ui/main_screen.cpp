@@ -87,6 +87,16 @@ CIV3_HAND_WRITTEN(prefs_write_int);
 CIV3_HAND_WRITTEN(unit_has_ability);
 CIV3_HAND_WRITTEN(player_count_wonders_with_small_flag);
 CIV3_HAND_WRITTEN(main_screen_cities_popup);
+CIV3_HAND_WRITTEN(main_screen_go_to_city_popup);
+CIV3_HAND_WRITTEN(arena_list_destruct);
+CIV3_HAND_WRITTEN(unit_check_rebase_target);
+CIV3_HAND_WRITTEN(unit_rebase);
+CIV3_HAND_WRITTEN(unit_set_state);
+CIV3_HAND_WRITTEN(map_in_bounds);
+CIV3_HAND_WRITTEN(map_wrap_x);
+CIV3_HAND_WRITTEN(map_wrap_y);
+CIV3_HAND_WRITTEN(neighbor_offset);
+CIV3_HAND_WRITTEN(map_tile);
 CIV3_HAND_WRITTEN(name_list_base_construct);
 CIV3_HAND_WRITTEN(name_list_add);
 CIV3_HAND_WRITTEN(name_list_sort);
@@ -2035,6 +2045,163 @@ void main_screen_cities_popup(rc::Cpu& c, MainScreen self) {
 	rc::wr32(c.mem, globals::object_arena, list.base_arena());
 }
 
+void main_screen_go_to_city_popup(rc::Cpu& c, MainScreen self, Unit u) {
+	// The screen player's cities `u` can go to, in a popup (GOTO_CITY) by
+	// name (a name list on the stack sorts them): a land unit's on its
+	// landmass; a sea unit's beside a water landmass of those beside it, or
+	// beside its own where it is on one but none beside it is; an air unit's
+	// it can rebase to. The one picked is its go-to's end (an air unit
+	// rebases there). The list, the popup and the landmasses found are where
+	// the original has them; the original keeps 4 of those before the popup,
+	// whose first bytes the rest take, and reads them back after it made it.
+	constexpr uint32_t depth = 0x2738, inner = 0x2740, list_at = 0x270c, popup_at = 0x26c0, found_at = 0x26d0;
+	constexpr uint32_t dx = 0x2718, dy = 0x271c;
+	constexpr uint32_t sea_label = 0x7e8, air_label = 0x7e0, land_label = 0x7e4;
+	const NameList list(c, c.esp - list_at);
+	const uint32_t popup = c.esp - popup_at, found = c.esp - found_at;
+	list.vbtable() = globals::name_list_vbtable;
+	list.base_vtable() = globals::arena_object_vtable;
+	list.base_arena() = rc::rd32(c.mem, globals::object_arena);
+	rc::wr32(c.mem, globals::object_arena, 0);
+	method_at(c, depth, civ3_name_list_base_construct, list.addr, {0});
+	list.vtable() = globals::name_list_vtable;
+	const auto vbase = [&] { return list.addr + 4 + rc::rd32(c.mem, list.vbtable() + 4); };
+	rc::wr32(c.mem, vbase(), globals::name_list_vbase_vtable);
+	if (!u) {
+		method_at(c, depth, civ3_arena_list_destruct, list.addr + offsetof(NameListLayout, base_vtable));
+		rc::wr32(c.mem, globals::object_arena, list.base_arena());
+		return;
+	}
+	const Map map = the_map(c);
+	const auto tile = [&](int32_t x, int32_t y) {
+		const uint32_t index = (u32(static_cast<int32_t>(map.width()) >> 1) * u32(y) + (static_cast<uint16_t>(x) >> 1)) & 0xffff;
+		return Tile(c, method_at(c, inner, civ3_map_tile, globals::map, {index}));
+	};
+	const auto landmass = [&](const Tile& t) { return static_cast<int32_t>(static_cast<int16_t>(virtual_at(c, inner, t.addr, Tile::get_landmass))); };
+	const auto water = [&](const Tile& t) { return static_cast<uint8_t>(virtual_at(c, inner, t.addr, Tile::is_water)) != 0; };
+	const auto neighbor = [&](int32_t k, int32_t x, int32_t y, int32_t& nx, int32_t& ny) {
+		call_at(c, inner, civ3_neighbor_offset, {u32(k), c.esp - dx, c.esp - dy});
+		nx = static_cast<int32_t>(method_at(c, inner, civ3_map_wrap_x, globals::map, {u32(x + static_cast<int32_t>(rc::rd32(c.mem, c.esp - dx)))}));
+		ny = static_cast<int32_t>(method_at(c, inner, civ3_map_wrap_y, globals::map, {u32(y + static_cast<int32_t>(rc::rd32(c.mem, c.esp - dy)))}));
+	};
+	const auto found_at_index = [&](int32_t j) { return static_cast<int32_t>(rc::rd32(c.mem, found + 4 * u32(j))); };
+	const int32_t x = u.x(), y = u.y();
+	const int32_t kind = Ptr<biq::UnitType>(c.mem, globals::scenario_unit_types)[u32(u.type())].unit_class();
+	int32_t count = 0;
+	// A sea unit off the land's waters: the water landmasses beside it.
+	if (kind == biq::UnitType::sea && (map.largest_sea() == -1 || landmass(tile(x, y)) < map.largest_sea())) {
+		for (int32_t k = 1; k < 9; ++k) {
+			int32_t nx, ny;
+			neighbor(k, x, y, nx, ny);
+			if (!static_cast<uint8_t>(method_at(c, inner, civ3_map_in_bounds, globals::map, {u32(nx), u32(ny)}))) continue;
+			if (!water(tile(nx, ny))) continue;
+			bool fresh = true;
+			for (int32_t j = 0; j < count; ++j)
+				if (landmass(tile(nx, ny)) == found_at_index(j)) fresh = false;
+			if (!fresh) continue;
+			rc::wr32(c.mem, found + 4 * u32(count), u32(landmass(tile(nx, ny))));
+			++count;
+		}
+	}
+	construct_game_popup(c, inner, GamePopup(c, popup));
+	method_at(c, inner, civ3_popup_form_set_text, popup, {globals::script_path, globals::str_goto_city, 0xffffffff, 0, 0x40, 0});
+	const IdList cities = the_city_list(c);
+	const int32_t screen = self.screen_player();
+	bool none = true;
+	const auto add = [&](const City& city, int32_t id) {
+		list.name().set(city.name().addr);
+		list.unknown_20() = 0;
+		list.tag() = 0;
+		none = false;
+		method_at(c, inner, civ3_name_list_add, list.addr, {u32(id)});
+	};
+	for (int32_t id = 0; id <= cities.last(); ++id) {
+		const City city(c, cities.object(id));
+		if (!city || int32_t{city.owner()} != screen) continue;
+		const int32_t cx = city.x(), cy = city.y();
+		if (kind == biq::UnitType::land) {
+			const Tile there = tile(cx, cy), here = tile(x, y);
+			const int16_t theirs = static_cast<int16_t>(landmass(there));
+			if (theirs == static_cast<int16_t>(landmass(here))) add(city, id);
+		} else if (kind == biq::UnitType::sea) {
+			bool open = true;
+			for (int32_t k = 1; k < 9; ++k) {
+				int32_t nx, ny;
+				neighbor(k, cx, cy, nx, ny);
+				if (nx < 0 || nx >= map.width() || ny < 0 || ny >= map.height() || !open) continue;
+				if (!water(tile(nx, ny))) continue;
+				if (count) {
+					for (int32_t j = 0; j < count; ++j) {
+						if (landmass(tile(nx, ny)) == found_at_index(j)) {
+							add(city, id);
+							open = false;
+						}
+					}
+				} else {
+					const Tile there = tile(nx, ny), here = tile(x, y);
+					const int16_t theirs = static_cast<int16_t>(landmass(there));
+					if (theirs == static_cast<int16_t>(landmass(here))) {
+						add(city, id);
+						open = false;
+					}
+				}
+			}
+		} else if (kind == biq::UnitType::air) {
+			if (static_cast<uint8_t>(method_at(c, inner, civ3_unit_check_rebase_target, u.addr, {u32(cx), u32(cy)}))) add(city, id);
+		}
+	}
+	const auto label = [&](uint32_t at) {
+		return method_at(c, inner, civ3_text_buffer_check_ptr, globals::text_buffer, {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + at)});
+	};
+	if (none) {
+		const uint32_t at = kind == biq::UnitType::sea ? sea_label : kind == biq::UnitType::air ? air_label : land_label;
+		method_at(c, inner, civ3_popup_add_text, popup, {label(at), 0});
+	} else {
+		method_at(c, inner, civ3_name_list_sort, list.addr, {0});
+		if (list.count() - 1 >= 0) {
+			list.index() = 0;
+			list.cursor() = list.first().get();
+		}
+		for (int32_t k = 0; k < list.count(); ++k) {
+			uint32_t id = 0, text = 0;
+			if (list.first()) {
+				id = rc::rd32(c.mem, list.cursor() + 4);
+				text = rc::rd32(c.mem, rc::rd32(c.mem, list.cursor() + 8) + 4);
+			}
+			method_at(c, inner, civ3_popup_add_choice, popup + Popup::choices_at, {text, id});
+			method_at(c, inner, civ3_name_list_next, list.addr);
+		}
+	}
+	const int32_t picked = static_cast<int32_t>(method_at(c, inner, civ3_popup_show, popup, {0, 0}));
+	if (const City city{c, cities.object(picked)}; city && !none) {
+		const auto multiplayer = [&] { return static_cast<uint8_t>(call_at(c, inner, civ3_is_multiplayer)) != 0; };
+		const int32_t cx = city.x(), cy = city.y();
+		if (kind == biq::UnitType::air) {
+			if (multiplayer())
+				method_at(c, inner, civ3_mp_send_air_action, globals::mp_object, {u32(u.id()), u32(cx), u32(cy), 4});
+			else
+				method_at(c, inner, civ3_unit_rebase, u.addr, {u32(cx), u32(cy)});
+		} else if (multiplayer()) {
+			method_at(c, inner, civ3_mp_send_goto, globals::mp_object, {u.addr, u32(cx), u32(cy)});
+		} else {
+			method_at(c, inner, civ3_unit_set_state, u.addr, {Unit::go_to});
+			u.goto_x() = cx;
+			u.goto_y() = cy;
+		}
+	}
+	destruct_game_popup<clean_map_inlines>(c, inner, GamePopup(c, popup));
+	// The list's destructor inlined whole: its own vtables and clear, then its
+	// base's and clear again.
+	list.vtable() = globals::name_list_vtable;
+	rc::wr32(c.mem, vbase(), globals::name_list_vbase_vtable);
+	method_at(c, inner, civ3_name_list_clear, list.addr);
+	list.index() = 0;
+	list.vtable() = globals::name_list_base_vtable;
+	rc::wr32(c.mem, vbase(), globals::name_list_base_vbase_vtable);
+	method_at(c, inner, civ3_name_list_clear, list.addr);
+	rc::wr32(c.mem, globals::object_arena, list.base_arena());
+}
+
 int32_t main_screen_choose_player(rc::Cpu& c, MainScreen, int32_t chosen, int32_t first) {
 	// A popup on the stack where the original has it ("EDITORWHO"), of the
 	// civilizations' nouns of the players in the game from `first` on,
@@ -2065,6 +2232,7 @@ int32_t main_screen_choose_player(rc::Cpu& c, MainScreen, int32_t chosen, int32_
 CIV3_ADAPTER(main_screen_map_message, civ3::ui::main_screen_map_message);
 CIV3_ADAPTER(main_screen_choose_player, civ3::ui::main_screen_choose_player);
 CIV3_ADAPTER(main_screen_cities_popup, civ3::ui::main_screen_cities_popup);
+CIV3_ADAPTER(main_screen_go_to_city_popup, civ3::ui::main_screen_go_to_city_popup);
 CIV3_ADAPTER(main_screen_clean_map_popup, civ3::ui::main_screen_clean_map_popup);
 CIV3_ADAPTER(main_screen_right_click_tile, civ3::ui::main_screen_right_click_tile);
 CIV3_ADAPTER(main_screen_next_unit, civ3::ui::main_screen_next_unit);

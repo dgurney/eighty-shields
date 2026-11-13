@@ -24,7 +24,7 @@ CIV3_RECOMPILED(main_screen_tile_from_point);
 CIV3_RECOMPILED(main_screen_mode_target);
 CIV3_RECOMPILED(main_screen_mode_path);
 CIV3_RECOMPILED(main_screen_job_to_tile);
-CIV3_RECOMPILED(main_screen_go_to_city_popup);
+CIV3_HAND_WRITTEN(main_screen_go_to_city_popup);
 CIV3_RECOMPILED(main_screen_name_unit);
 CIV3_RECOMPILED(mp_send_rebase);
 CIV3_RECOMPILED(unit_check_teleport_target);

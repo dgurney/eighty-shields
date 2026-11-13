@@ -2277,6 +2277,8 @@ str_comma = { address = 0x006850cc, size = 2 }
 # The cities' popup's (L): "[" and "] [(" and ")]" round another player's city
 # and its owner, "{" and "}" round a capital.
 str_open_bracket = { address = 0x00684228, size = 2 }
+# The popup of the cities a unit can go to.
+str_goto_city = { address = 0x007295b0, size = 10 }
 str_open_brace = { address = 0x00728d4c, size = 2 }
 str_close_brace = { address = 0x0072960c, size = 2 }
 str_bracket_paren = { address = 0x00729604, size = 5 }
@@ -6912,7 +6914,10 @@ level = "native"
 # The go-to of a city: the popup of the cities the unit can reach [guess].
 [main_screen_go_to_city_popup]
 address = 0x004eb9c0
-recompiled = true
+args = ["ecx=main-screen-cities", "command-actor"]
+globals = { map = "map-world", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", arena_object_vtable = "image", name_list_vbase_vtable = "image", name_list_base_vtable = "image", name_list_base_vbase_vtable = "image" }
+returns = "none"
+level = "native"
 
 [main_screen_rename_unit]
 address = 0x004d9c40

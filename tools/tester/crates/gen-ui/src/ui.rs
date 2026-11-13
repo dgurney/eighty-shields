@@ -1266,6 +1266,10 @@ fn main_screen_cities(cx: &mut Cx) -> R<i64> {
         name[..n.len()].copy_from_slice(n);
         cx.st.write(item - 0x1C + 0x1E0, &name);
     }
+    // The map's first sea of its landmasses (map.h's largest_sea): none (-1, the landmasses' clear's) or one of the
+    // first, which a sea unit's landmass, a harbour's land under it, can be below.
+    let sea = cx.rng.choice(&[-1, 0, 1, 2, 4]);
+    cx.st.write(cx.places["map"] + 0x150, &d(sea));
     Ok(a)
 }
 

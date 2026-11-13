@@ -1894,6 +1894,7 @@ main_screen_extend_dirty = { frame = [], registers = [] }
 main_screen_fortify = { frame = [], registers = [] }
 main_screen_found_city = { frame = [], registers = [] }
 main_screen_go_to_city = { frame = [], registers = [] }
+main_screen_go_to_city_popup = { frame = [], registers = [] }
 main_screen_goto_path = { frame = [], registers = [] }
 main_screen_group_move = { frame = [], registers = [] }
 main_screen_hall_of_fame = { frame = [], registers = [] }
