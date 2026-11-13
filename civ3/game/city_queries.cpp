@@ -660,6 +660,20 @@ void draw_hud_icon(rc::Cpu& c, City city, uint32_t surface, int32_t x, int32_t y
 	}
 }
 
+// The kind of the first icon city_draw_hud_icon drew whose square holds
+// (x, y), the spy's or the embassy's (not the capital's), or -1. The
+// squares are 25 pixels and edges, a constant of .rdata (0x0066d518).
+int32_t hud_icon_at(rc::Cpu&, City city, int32_t x, int32_t y, uint32_t) {
+	constexpr int32_t size = 25, capital_icon = 1;
+	for (uint32_t k = 0; k < 3; ++k) {
+		const int32_t kind = city.hud_icons()[3 * k], left = city.hud_icons()[3 * k + 1], top = city.hud_icons()[3 * k + 2];
+		if (kind <= -1 || kind == capital_icon) continue;
+		if (x < left || x > plus(left, size) || y < top || y > plus(top, size)) continue;
+		return kind;
+	}
+	return -1;
+}
+
 void draw_framed(rc::Cpu& c, City city, uint32_t surface, int32_t x, int32_t y, uint32_t, uint32_t a5, uint32_t a6,
                  int32_t shift) {
 	constexpr uint32_t depth = 8, sprite_size = 0x2c;
@@ -944,6 +958,7 @@ CIV3_ADAPTER(city_has_barracks, civ3::cities::has_barracks);
 CIV3_ADAPTER(city_can_conduct_espionage, civ3::cities::can_conduct_espionage);
 CIV3_ADAPTER(city_has_hud_icon, civ3::cities::has_hud_icon);
 CIV3_ADAPTER(city_draw_hud_icon, civ3::cities::draw_hud_icon);
+CIV3_ADAPTER(city_hud_icon_at, civ3::cities::hud_icon_at);
 CIV3_ADAPTER(building_defence_bonus_at, civ3::map::building_defence_bonus_at);
 CIV3_ADAPTER(city_count_improvements_with_flag, civ3::cities::count_improvements_with_flag);
 CIV3_ADAPTER(city_has_improvements, civ3::cities::has_improvements);

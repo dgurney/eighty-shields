@@ -1528,6 +1528,15 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
                     cx.st.write(city + 0xF4 + 0xC * k, &le_words(vec![kind, x, y]));
                 }
             }
+            if cx.ctx.function == "city_hud_icon_at" {
+                // The same, at places of the screen where city_draw_hud_icon draws (x from 95, y from 40), near
+                // the points the test asks of.
+                for k in 0..3 {
+                    let kind = cx.rng.choice(&[-1, 0, 0, 1, 2, 2]);
+                    let (x, y) = (cx.rng.randrange(95, 136), cx.rng.randrange(40, 81));
+                    cx.st.write(city + 0xF4 + 0xC * k, &le_words(vec![kind, x, y]));
+                }
+            }
             if matches!(cx.ctx.function.as_str(), "city_has_hud_icon" | "city_draw_hud_icon" | "city_can_conduct_espionage") {
                 // Each player's espionages' slot 0x14 (player.h's Espionage::can_act), a callback.
                 let entry = cx.guests["thiscall0"].entry();

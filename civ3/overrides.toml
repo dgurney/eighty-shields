@@ -37067,3 +37067,20 @@ address = 0x004c1d70
 args = ["ecx=turn-city"]
 globals = { map = "map-world" }
 level = "readable"
+
+# Its callers ask of the mouse's place on the screen (main_screen_city_box_at,
+# 0x004ead4d), with ecx as the third argument, which it does not read.
+[city_hud_icon_at]
+address = 0x004b9b40
+args = ["ecx=turn-city", "span:90,170", "span:35,115", "int32"]
+globals = { map = "map-world" }
+level = "readable"
+
+# The 64-bit precision control is not modelled (docs/ARCHITECTURE.md).
+[city_nationals_share]
+address = 0x004bb340
+args = ["ecx=turn-city"]
+globals = { map = "map-world" }
+returns = "st0"
+precision = [24, 53]
+level = "readable"

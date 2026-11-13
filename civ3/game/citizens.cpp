@@ -195,3 +195,21 @@ CIV3_ADAPTER(city_count_citizens_of_race, civ3::cities::count_citizens_of_race);
 CIV3_ADAPTER(city_specialists_of, civ3::cities::specialists_of);
 CIV3_ADAPTER(city_citizens_in_state, civ3::cities::citizens_in_mood);
 CIV3_ADAPTER(city_idle_workers, civ3::cities::idle_workers);
+
+// Its citizens of its owner's race (at the players_ globals, as the
+// original reads it) over all of them, 1 for none, on the x87's stack: the
+// quotient at the guest's precision, as the original's fidiv rounds it.
+// What the sacrifice's culture weighs.
+CIV3_THISCALL(city_nationals_share, 0) {
+	const City city(c, c.ecx);
+	const int32_t race = of<int32_t>(c, civ3::globals::players_race, city.owner());
+	const int32_t nationals = count_if(c, city, [&](Citizen z) { return z.race() == race; });
+	const int32_t all = count_if(c, city, [](Citizen) { return true; });
+	if (all <= 0) {
+		rc::fpush(c, rc::ldf32(c.mem, civ3::globals::float_1));
+	} else {
+		rc::fpush(c, static_cast<double>(nationals));
+		rc::farith(c, 0, static_cast<double>(all), '/', false);
+	}
+	return c.eax;
+}

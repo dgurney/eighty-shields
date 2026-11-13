@@ -648,6 +648,7 @@ city_has_improvement = { frame = [], registers = [] }
 city_has_improvements = { frame = [], registers = [] }
 city_has_resource = { frame = [], registers = [] }
 city_has_unprotected_improvement = { frame = [], registers = [] }
+city_hud_icon_at = { frame = [], registers = [] }
 city_hurry = { frame = [], registers = [] }
 city_hurry_citizens = { frame = [], registers = [] }
 city_hurry_price = { frame = [], registers = [] }
@@ -677,6 +678,7 @@ city_list_surface_delete = { frame = [], registers = [] }
 city_luxury_faces = { frame = [], registers = [] }
 city_make_specialist = { frame = [], registers = [] }
 city_meltdown = { frame = [], registers = [] }
+city_nationals_share = { frame = [], registers = [] }
 city_naval_bombard_building = { frame = [], registers = [] }
 city_naval_bombard_defence = { frame = [], registers = [] }
 city_naval_power = { frame = [], registers = [] }

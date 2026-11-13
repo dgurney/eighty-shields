@@ -493,6 +493,9 @@ int32_t upgrade_type(rc::Cpu& c, City city, int32_t type);
 // embassy's): whether it has one, and their drawing at (x, y).
 bool has_hud_icon(rc::Cpu& c, City city);
 void draw_hud_icon(rc::Cpu& c, City city, uint32_t surface, int32_t x, int32_t y);
+// The kind of the icon it drew at (x, y), but the capital's, or -1; the
+// third argument is unread.
+int32_t hud_icon_at(rc::Cpu& c, City city, int32_t x, int32_t y, uint32_t unread);
 // Its picture on `surface` (0x004bfbf0), centred on (x, y), of its era,
 // culture group and level: 0 to 2 by its size against the scenario's
 // sizes, a level higher for its owner's capital (at most 2), and 3 for a
@@ -968,6 +971,7 @@ CIV3_NATIVE(thiscall, civ3::cities::bombard_building, city_bombard_building);
 CIV3_NATIVE(thiscall, civ3::cities::upgrade_type, city_upgrade_type);
 CIV3_NATIVE(thiscall, civ3::cities::has_hud_icon, city_has_hud_icon);
 CIV3_NATIVE(thiscall, civ3::cities::draw_hud_icon, city_draw_hud_icon);
+CIV3_NATIVE(thiscall, civ3::cities::hud_icon_at, city_hud_icon_at);
 CIV3_NATIVE(thiscall, civ3::cities::draw_framed, city_draw_framed);
 CIV3_NATIVE(thiscall, civ3::cities::destroy_building, city_destroy_building);
 CIV3_NATIVE(thiscall, civ3::cities::set_shields, city_set_shields);
