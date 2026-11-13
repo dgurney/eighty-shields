@@ -1366,3 +1366,214 @@ pub fn run_lists_module() -> Module {
         run_lists(cx, |cx| engine_picker::picker(cx, None, true))
     })
 }
+
+/// The popup's choices for their dispatch to the chosen control (civ3/ui/popup_choices_dispatch.cpp):
+///
+/// - popup-choices-chosen-form, -part: the choices, `this` their form or their list part, of one of the
+///   kinds popup_choices_set_kind stores (the check box 1, the list box 2, the text field 4, the
+///   picture grid 8, the radio list 16, or none, 0), with the chosen control as its own tests make
+///   it: the picture grid as the choices fill it (`control-grid-input`'s, at +0xa0), the others as
+///   engine_check_box's choices make them, the list box with what its input reads
+///   (engine_choice_draw::list_box_complete) and its parent; the form's and the list part's
+///   vtordisps 0, as the choices' constructor sets them (0x00619266, 0x00619270), and the form's
+///   vtable's redraw (0x124), which the controls' input calls;
+/// - popup-choices-chosen-x, -y: a point for the pointer's slots, the grid's in or past its cells;
+/// - popup-choices-chosen-key: a key, the grid's or any.
+struct Chosen(i64);
+
+fn chosen(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    if let Some(c) = cx.ctx.get::<Chosen>() {
+        return Ok(c.0);
+    }
+    let kind = edge_or_choice(cx, edge, &[1, 2, 4, 8, 16, 0]);
+    let a = if kind == 8 {
+        let form = match engine_leftovers::grid_value(cx, "control-grid-input", None, make_grid)? {
+            Val::Int(v) => v,
+            _ => unreachable!(),
+        };
+        let a = form - 0xE0 - GRID_AT;
+        // The choices' list's vbptr, which leads the focus's move to their form.
+        let (at, vb) = crate::ui_parts::CHOICES_VBTABLES[0];
+        let t = place(cx, 12)?;
+        cx.st.write(t, &words(&vb));
+        cx.st.write(a + at, &d(t));
+        a
+    } else {
+        let a = crate::engine_check_box::choices_of(cx, kind)?;
+        let vtable = table(cx, &[(0x124, "thiscall0")])?;
+        cx.st.write(a + 0x20C, &d(vtable));
+        let n = cx.ctx.get::<crate::engine_check_box::Ids>().map_or(0, |ids| ids.0.len() as i64);
+        if kind == 1 || kind == 16 {
+            // What engine_check_box's make writes of the shared list part beyond the rows: the marks,
+            // the place and size its attach makes its window at, and its fonts and styles.
+            let part = a + 0x784;
+            let marks = if n != 0 { cx.rng.getrandbits(n as u32) } else { 0 };
+            cx.st.write(part + 0xF0, &d(marks));
+            cx.st.write(part + 0xF8, &d(0));
+            cx.st.write(part + 0x28, &words(&[0, 0]));
+            for k in 0..3 {
+                let f = if k == 0 { drawing::value_int(cx, "drawing-font", Some(2))? } else { 0 };
+                cx.st.write(part + 0x74 + 4 * k, &d(f));
+                for (at, v) in [(0x80, 0x80000000), (0x8C, -1), (0x98, 1), (0xA4, 1)] {
+                    cx.st.write(part + at + 4 * k, &d(v));
+                }
+            }
+        }
+        if kind == 1 {
+            crate::engine_check_box_form::shown_at(cx, None, a + 0x84, a + 0x20C, a + 0x784)?;
+        }
+        if kind == 16 {
+            crate::engine_choice_draw::drawn_at(cx, a + 0x20C, a + 0x784, true, n)?;
+        }
+        if kind == 4 {
+            // The text field's parts (its window's controls), as engine_window_parts' text-field-form
+            // makes them: up to ten pointers 0x88 before its form part (the choices' +0x208), each
+            // a part whose vtable's refresh (0xf0) its own refresh calls.
+            let vt = table(cx, &[(0xF0, "thiscall1")])?;
+            let count = cx.rng.randrange_to(11);
+            for i in 0..10 {
+                let mut part = 0;
+                if i < count && cx.rng.randrange_to(4) != 0 {
+                    part = place(cx, 4)?;
+                    cx.st.write(part, &d(vt));
+                }
+                cx.st.write(a + 0x208 - 0x88 + 4 * i, &d(part));
+            }
+        }
+        if kind == 2 {
+            // The list box's own vtable (the choices'), whose slot 0 its paint calls, as
+            // engine_list_box's.
+            let own = table(cx, &[(0, "thiscall1")])?;
+            cx.st.write(a, &d(own));
+            // Its callbacks of a selected row (on_select, 0x58) and of a chosen one (0x5c), none or
+            // one, and its form's slots that its input calls, as engine_list_box's.
+            for at in [0x58, 0x5C] {
+                let hook = if cx.rng.random() < 0.5 { entry(cx, "cdecl1") } else { 0 };
+                cx.st.write(a + at, &d(hook));
+            }
+            let form_vtable = table(cx, &crate::ui_parts::slots_with(&[(0x124, "thiscall0")], crate::engine_list_box::FORM_SLOTS))?;
+            cx.st.write(a + 0x20C, &d(form_vtable));
+            if cx.rng.random() < 0.8 {
+                // As engine_list_box's: a parent, now and then with a holder of its focus.
+                let parent = place(cx, 0x274)?;
+                write_table(cx, parent, crate::engine_list_box::PARENT_SLOTS)?;
+                let mut holder = 0;
+                if cx.rng.random() < 0.6 {
+                    holder = place(cx, 4)?;
+                    write_table(cx, holder, &[(0x1C, "thiscall0")])?;
+                }
+                cx.st.write(parent + 0x94, &d(holder));
+                cx.st.write(parent + 0x9C, &d(cx.rng.choice(&[0, 0x1000, 0x1234])));
+                cx.st.write(parent + 0x98, &d(holder));
+                cx.st.write(a + 0x20C + 0x130, &d(parent));
+            } else {
+                cx.st.write(a + 0x20C + 0x130, &d(0));
+            }
+            // The list part's layout, as ui_parts' list_box_bytes gives a list box's: its place, its
+            // columns and the rows a column shows (the paint and the press divide by them).
+            let part = a + 0x784;
+            let columns = cx.rng.choice(&[1, 1, 2, 3]);
+            for (at, v) in [
+                (0x28, cx.rng.randrange(0, 200)),
+                (0x2C, cx.rng.randrange(0, 200)),
+                (0x30, cx.rng.choice(&[0, 16, 40, 200, 400])),
+                (0x34, cx.rng.randrange(100, 400)),
+                (0x38, cx.rng.choice(&[0, 8, 24, 300])),
+                (0x58, columns),
+                (0x5C, cx.rng.randrange(1, 5)),
+            ] {
+                cx.st.write(part + at, &d(v));
+            }
+            // Its rows, the shared list part's.
+            crate::engine_list_box::set_rows(cx, n);
+            // The selected row, which the completion sets where there are rows: in a list of none, none
+            // or 0, as ui_parts' list_box_bytes gives it.
+            if n == 0 {
+                let selected = cx.rng.choice(&[-1, 0]);
+                cx.st.write(a + 0x784 + 0xF0, &d(selected));
+            }
+            crate::engine_choice_draw::list_box_complete(cx, a, 0x20C, 0x784, &[])?;
+        }
+        a
+    };
+    cx.st.write(a + 0x204, &words(&[kind, 0]));
+    cx.st.write(a + 0x780, &d(0));
+    cx.ctx.set(Chosen(a));
+    Ok(a)
+}
+
+/// The choices for the focus's move to the next window (slot 0x12c): their form's window as
+/// engine_window_parts' `text-field-focus` makes it, a window with a ring of controls or one of them,
+/// apart from the choices, which the list's and the text field's vbtables (+4, +0x17c) lead to.
+fn focus_form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    let a = chosen(cx, edge)?;
+    let field = civ3_gen_engine::engine_window_parts::value_int(cx, "text-field-focus", None)?;
+    let block = field - 0x8C;
+    let vbtable = word(cx, block);
+    let window = block + word(cx, vbtable + 4);
+    for (at, vb) in [(0x4, [-4, 0, 0x780]), (0x17C, [0, 0, 0x608])] {
+        let t = place(cx, 12)?;
+        cx.st.write(t, &words(&[vb[0], window - (a + at), vb[2]]));
+        cx.st.write(a + at, &d(t));
+    }
+    Ok(a + 0x20C)
+}
+
+fn chosen_kind(cx: &mut Cx) -> i64 {
+    let a = cx.ctx.get::<Chosen>().expect("the choices are made first").0;
+    word(cx, a + 0x204)
+}
+
+fn dispatch_value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
+    match base {
+        "popup-choices-chosen-form" => int(chosen(cx, edge)? + 0x20C),
+        "popup-choices-chosen-part" => int(chosen(cx, edge)? + 0x784),
+        "popup-choices-focus-form" => int(focus_form(cx, edge)?),
+        "popup-choices-chosen-x" | "popup-choices-chosen-y" | "popup-choices-chosen-key" => {
+            let which = |x: &'static str, y: &'static str, key: &'static str| match base {
+                "popup-choices-chosen-x" => x,
+                "popup-choices-chosen-y" => y,
+                _ => key,
+            };
+            match chosen_kind(cx) {
+                8 => return engine_leftovers::grid_value(cx, which("control-grid-x", "control-grid-y", "control-grid-key"), None, make_grid),
+                1 => return crate::engine_check_box_form::value(cx, which("check-box-x", "check-box-y", "check-box-key"), None),
+                16 => return crate::engine_choice_draw::value(cx, which("choice-x", "choice-y", "choice-key"), None),
+                2 => return crate::engine_choice_draw::list_value(cx, which("list-box-x", "list-box-y", "list-box-key"), None),
+                _ => {}
+            }
+            int(match base {
+                "popup-choices-chosen-x" => cx.rng.randrange(-257, 1281),
+                "popup-choices-chosen-y" => cx.rng.randrange(-257, 1025),
+                _ => cx.rng.randrange_to(0x100),
+            })
+        }
+        _ => panic!("popup_dispatch: no kind {base}"),
+    }
+}
+
+/// The kinds of the choices' dispatch.
+pub fn popup_dispatch_module() -> Module {
+    let g = civ3_gen_engine::common::distinct(&join(&[
+        &grid_guests(),
+        &["cdecl1"],
+        &engine_leftovers::guests(),
+        &crate::engine_check_box::box_guests(),
+        &crate::engine_choice_draw::list_guests(),
+        &["choice_parent_row", "thiscall3", "thiscall4", "check_box_parent_draws", "check_box_parent_draws_row"],
+        engine_fonts::NAMES,
+        &civ3_gen_engine::engine_window_parts::guests_names(),
+    ]));
+    let kinds = vec![
+        kind("popup-choices-chosen-form", 6, &g),
+        kind("popup-choices-chosen-part", 6, &g),
+        kind("popup-choices-focus-form", 6, &g),
+        KindDecl::new("popup-choices-chosen-x", 1),
+        KindDecl::new("popup-choices-chosen-y", 1),
+        KindDecl::new("popup-choices-chosen-key", 1),
+    ];
+    civ3_gen_engine::common::module("popup_dispatch", kinds, |cx, k: &Kind, edge| {
+        begin(cx, k);
+        dispatch_value(cx, k.base, edge)
+    })
+}

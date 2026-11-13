@@ -29,6 +29,7 @@ pub fn modules() -> Vec<Module> {
         engine_controls::module(),
         engine_control_parts::module(),
         engine_control_parts::grid_input_module(),
+        engine_control_parts::popup_dispatch_module(),
         engine_control_parts::run_lists_module(),
         engine_check_box::module(),
         engine_check_box_form::module(),

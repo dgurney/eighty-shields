@@ -904,6 +904,11 @@ fn stubs() -> Vec<(String, Guest)> {
     out.into_iter().map(|(n, s)| (n.to_owned(), s)).collect()
 }
 
+/// The guests of this module's kinds, for kinds of other modules that make its worlds.
+pub fn guests_names() -> Vec<&'static str> {
+    guests()
+}
+
 fn kinds() -> Vec<KindDecl> {
     let names = guests();
     const KINDS: [(&str, i64); 64] = [

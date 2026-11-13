@@ -265,13 +265,20 @@ fn drawn(cx: &mut Cx, edge: Option<usize>, radio: bool) -> R<i64> {
     let p = a + base;
     let n = cx.ctx.get::<cb::Ids>().unwrap().0.len() as i64;
     keys(cx).choice_count = n;
+    drawn_at(cx, a + form, p, radio, n)?;
+    Ok(a)
+}
+
+/// What `drawn` adds to a box or radio list of `n` rows with its form and list part at `f` and `p`: the
+/// popup's choices' too.
+pub fn drawn_at(cx: &mut Cx, f: i64, p: i64, radio: bool, n: i64) -> R<()> {
+    keys(cx).choice_count = n;
     if radio {
         cx.st.write(p + 0xF0, &d(cx.rng.choice(&with_none(1, -1, n))));
     }
     let hovered = cx.rng.choice(&with_none(2, -1, n));
     let last = cx.rng.choice(&with_none(2, -1, n));
     cx.st.write(p + 0xF4, &words(&[hovered, last]));
-    let f = a + form;
     write_table(cx, f, &[(0x124, "thiscall0")])?;
     let mut hook = 0;
     if cx.rng.random() < 0.5 {
@@ -288,10 +295,10 @@ fn drawn(cx: &mut Cx, edge: Option<usize>, radio: bool) -> R<i64> {
         cx.st.write(parent + 0x274, &surface);
     }
     cx.st.write(f + 0x130, &d(parent));
-    Ok(a)
+    Ok(())
 }
 
-fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
+pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     match base {
         "list-box-drawn-form" | "list-box-x" | "list-box-y" | "list-box-press-x" | "list-box-press-y" | "list-box-key" => list_value(cx, base, edge),
         "radio-list-drawn" => int(drawn(cx, edge, true)?),

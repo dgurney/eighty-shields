@@ -65,6 +65,13 @@ fn shown(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         None => cx.rng.choice(&[1, 2, 3]),
     };
     let a = cb::check_box(cx, Some(box_edge))?;
+    shown_at(cx, edge, a, a + cb::FORM, a + cb::BASE)?;
+    Ok(a)
+}
+
+/// What `shown` adds to a box made at `a` with its form and list part at `form` and `base`: the popup's
+/// choices' box (at +0x84 of them, their form and list part shared) too.
+pub fn shown_at(cx: &mut Cx, edge: Option<usize>, a: i64, form: i64, base: i64) -> R<()> {
     let n = cx.ctx.get::<cb::Ids>().unwrap().0.len() as i64;
     // The measure's cells: the gap of the list part's reset (6, from its defaults), a cell's width
     // (the widest text and the picture) and height (a line's), and the rows of a column (one column,
@@ -73,19 +80,20 @@ fn shown(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let columns = if two { 2 } else { 1 };
     let column_rows = (n + columns - 1).div_euclid(columns);
     let (width, height) = (cx.rng.randrange(40, 300), cx.rng.randrange(12, 25));
-    let base = a + cb::BASE;
     cx.st.write(base + 0x38, &d(cx.rng.choice(&[0, 4])));
     let v = cx.rng.choice(&[0, 4]);
     cx.st.write(base + 0x44, &words(&[v, 6]));
     cx.st.write(base + 0x58, &words(&[columns, column_rows]));
     cx.st.write(base + 0x68, &words(&[width, height]));
     // The hover's row (none, or a row), and whether its sound has played.
-    let row = cx.rng.randrange_to(n);
+    // A box of the popup's choices may have no rows: no hover then, the cursor at 0.
+    let row = if n > 0 { cx.rng.randrange_to(n) } else { -1 };
     let hover = cx.rng.choice(&[-1, row]);
     let played = cx.rng.choice(&[0, -1]);
     cx.st.write(base + 0xF4, &words(&[hover, played]));
     // The cursor's row, its callbacks.
-    cx.st.write(a + 4, &d(cx.rng.randrange_to(n)));
+    let cursor = if n > 0 { cx.rng.randrange_to(n) } else { 0 };
+    cx.st.write(a + 4, &d(cursor));
     for at in [8, 0xC] {
         let hook = if cx.rng.random() < 0.6 { entry(cx, "cdecl1") } else { 0 };
         cx.st.write(a + at, &d(hook));
@@ -95,7 +103,6 @@ fn shown(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         let sprite = drawing::value_int(cx, "drawing-sprite", Some(2))?;
         cx.st.write(a + 0x10 + 4 * k, &d(sprite));
     }
-    let form = a + cb::FORM;
     surface_at(cx, form + 0x274)?;
     let mut parent = 0;
     if edge != Some(5) && (edge.is_some() || cx.rng.random() < 0.9) {
@@ -105,10 +112,10 @@ fn shown(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     }
     cx.st.write(form + 0x130, &d(parent));
     cx.ctx.set(Cells { columns, rows: column_rows, width: 6 + width, height: 6 + height });
-    Ok(a)
+    Ok(())
 }
 
-fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
+pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     match base {
         "check-box-shown" => int(shown(cx, edge)? + cb::FORM),
         "check-box-shown-surface" => int(shown(cx, edge)? + cb::FORM + 0x274),
@@ -117,7 +124,8 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let c = cx.ctx.get::<Cells>().unwrap();
             let span = if base == "check-box-x" { c.columns * c.width } else { c.rows * c.height };
             let e = edge_or_randrange(cx, edge, 3);
-            let inside = cx.rng.randrange_to(span);
+            // None for a box without rows (the popup's choices' can be).
+            let inside = if span > 0 { cx.rng.randrange_to(span) } else { 0 };
             int([0, span - 1, inside][e])
         }
         "check-box-key" => int(edge_or_choice(cx, edge, &KEYS)),

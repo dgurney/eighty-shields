@@ -32237,6 +32237,236 @@ address = 0x00426e80
 args = ["ecx=popup-choices-part", "one-of:0,1"]
 level = "readable"
 
+# The choices' dispatch to their chosen control and the vtables' thunks
+# that reach it (civ3/ui/popup_choices_dispatch.cpp).
+[popup_choices_parent_slot_20]
+address = 0x00619940
+args = ["ecx=popup-choices-chosen-form"]
+level = "readable"
+
+[popup_choices_parent_slot_24]
+address = 0x00619980
+args = ["ecx=popup-choices-chosen-form", "int32"]
+level = "readable"
+
+[popup_choices_paint]
+address = 0x00619640
+args = ["ecx=popup-choices-chosen-form"]
+returns = "none"
+level = "readable"
+
+[popup_choices_wheel]
+address = 0x00619bc0
+args = ["ecx=popup-choices-chosen-form", "int32", "int32", "int32"]
+returns = "none"
+level = "readable"
+
+[popup_choices_mouse_move]
+address = 0x00619470
+args = ["ecx=popup-choices-chosen-form", "popup-choices-chosen-x", "popup-choices-chosen-y"]
+returns = "none"
+level = "readable"
+
+[popup_choices_forget_hover]
+address = 0x00619400
+args = ["ecx=popup-choices-chosen-form", "popup-choices-chosen-x", "popup-choices-chosen-y"]
+returns = "none"
+level = "readable"
+
+# A window's slot 0x74, whose result no caller reads. Of the exe's calls
+# through a slot 0x74, those of windows are window_left_up's (0x00605abc)
+# and player_begin_turn's (0x00447107), which read no result,
+# advisors_mouse_down's (0x0049d7be), which hands it to its own callers,
+# the same, and the tail jumps of list_box_parent_slot_74 (0x006188b3) and
+# 0x005fa589, which nothing reaches; the others call the map, the fonts and
+# the sound's objects.
+[popup_choices_parent_slot_74]
+address = 0x006196c0
+args = ["ecx=popup-choices-chosen-form", "popup-choices-chosen-x", "popup-choices-chosen-y"]
+returns = "none"
+level = "readable"
+
+[popup_choices_mouse_down]
+address = 0x006194e0
+args = ["ecx=popup-choices-chosen-form", "popup-choices-chosen-x", "popup-choices-chosen-y"]
+returns = "none"
+level = "readable"
+
+[popup_choices_press_7c]
+address = 0x00619760
+args = ["ecx=popup-choices-chosen-form", "popup-choices-chosen-x", "popup-choices-chosen-y"]
+level = "readable"
+
+[popup_choices_press_80]
+address = 0x006197a0
+args = ["ecx=popup-choices-chosen-form", "popup-choices-chosen-x", "popup-choices-chosen-y"]
+level = "readable"
+
+[popup_choices_press_84]
+address = 0x00619720
+args = ["ecx=popup-choices-chosen-form", "popup-choices-chosen-x", "popup-choices-chosen-y"]
+level = "readable"
+
+[popup_choices_press_88]
+address = 0x00619780
+args = ["ecx=popup-choices-chosen-form", "popup-choices-chosen-x", "popup-choices-chosen-y"]
+level = "readable"
+
+[popup_choices_key_down]
+address = 0x00619550
+args = ["ecx=popup-choices-chosen-form", "popup-choices-chosen-key"]
+level = "readable"
+
+# A window's slot 0x98, whose result no caller reads. Of the exe's calls
+# through a slot 0x98, those of windows are window_left_double_click's
+# (0x0060591c), which reads no result, list_box_notice_98's (0x006187c2),
+# which hands it to the list boxes' slot 0x9c thunks, whose one window
+# caller, window_right_double_click (0x006059ec), reads none, and the tail
+# jumps 0x005f9699 and 0x005fa6c9, which nothing reaches; those that read
+# one call a tile's slot 0x98, its territory's test.
+[popup_choices_chosen]
+address = 0x006195d0
+args = ["ecx=popup-choices-chosen-form", "int32", "int32"]
+returns = "none"
+level = "readable"
+
+[popup_choices_press_9c]
+address = 0x00619740
+args = ["ecx=popup-choices-chosen-form", "popup-choices-chosen-x", "popup-choices-chosen-y"]
+level = "readable"
+
+[popup_choices_scroll]
+address = 0x006197c0
+args = ["ecx=popup-choices-chosen-form", "int32", "int32"]
+level = "readable"
+
+[popup_choices_refresh]
+address = 0x00619860
+args = ["ecx=popup-choices-chosen-form", "only-of:0,1"]
+returns = "none"
+level = "readable"
+
+[popup_choices_focus_next]
+address = 0x006198e0
+args = ["ecx=popup-choices-focus-form"]
+returns = "none"
+level = "readable"
+
+[popup_choices_attach]
+address = 0x006197e0
+args = ["ecx=popup-choices-chosen-part", "control-parent-or-null", "span:0,600", "span:0,500", "one-of:0,4,8,0x20"]
+level = "readable"
+
+[popup_choices_slot_18]
+address = 0x00426d40
+args = ["ecx=popup-choices-chosen-form"]
+level = "readable"
+
+[popup_choices_slot_1c]
+address = 0x00426d50
+args = ["ecx=popup-choices-chosen-form", "int32"]
+level = "readable"
+
+[popup_choices_slot_58]
+address = 0x00426d60
+args = ["ecx=popup-choices-chosen-form"]
+returns = "none"
+level = "readable"
+
+[popup_choices_slot_64]
+address = 0x00426d70
+args = ["ecx=popup-choices-chosen-form", "int32", "int32", "int32"]
+returns = "none"
+level = "readable"
+
+[popup_choices_slot_6c]
+address = 0x00426d80
+args = ["ecx=popup-choices-chosen-form", "popup-choices-chosen-x", "popup-choices-chosen-y"]
+returns = "none"
+level = "readable"
+
+[popup_choices_slot_70]
+address = 0x00426d90
+args = ["ecx=popup-choices-chosen-form", "popup-choices-chosen-x", "popup-choices-chosen-y"]
+returns = "none"
+level = "readable"
+
+[popup_choices_slot_74]
+address = 0x00426da0
+args = ["ecx=popup-choices-chosen-form", "popup-choices-chosen-x", "popup-choices-chosen-y"]
+returns = "none"
+level = "readable"
+
+[popup_choices_slot_78]
+address = 0x00426db0
+args = ["ecx=popup-choices-chosen-form", "popup-choices-chosen-x", "popup-choices-chosen-y"]
+returns = "none"
+level = "readable"
+
+[popup_choices_slot_7c]
+address = 0x00426dc0
+args = ["ecx=popup-choices-chosen-form", "popup-choices-chosen-x", "popup-choices-chosen-y"]
+level = "readable"
+
+[popup_choices_slot_80]
+address = 0x00426dd0
+args = ["ecx=popup-choices-chosen-form", "popup-choices-chosen-x", "popup-choices-chosen-y"]
+level = "readable"
+
+[popup_choices_slot_84]
+address = 0x00426de0
+args = ["ecx=popup-choices-chosen-form", "popup-choices-chosen-x", "popup-choices-chosen-y"]
+level = "readable"
+
+[popup_choices_slot_88]
+address = 0x00426df0
+args = ["ecx=popup-choices-chosen-form", "popup-choices-chosen-x", "popup-choices-chosen-y"]
+level = "readable"
+
+[popup_choices_slot_90]
+address = 0x00426e00
+args = ["ecx=popup-choices-chosen-form", "popup-choices-chosen-key"]
+level = "readable"
+
+[popup_choices_slot_98]
+address = 0x00426e10
+args = ["ecx=popup-choices-chosen-form", "int32", "int32"]
+returns = "none"
+level = "readable"
+
+[popup_choices_slot_9c]
+address = 0x00426e20
+args = ["ecx=popup-choices-chosen-form", "popup-choices-chosen-x", "popup-choices-chosen-y"]
+level = "readable"
+
+[popup_choices_slot_e4]
+address = 0x00426e30
+args = ["ecx=popup-choices-chosen-form", "int32", "int32"]
+level = "readable"
+
+[popup_choices_slot_f0]
+address = 0x00426e40
+args = ["ecx=popup-choices-chosen-form", "only-of:0,1"]
+returns = "none"
+level = "readable"
+
+[popup_choices_slot_12c]
+address = 0x00426e50
+args = ["ecx=popup-choices-focus-form"]
+returns = "none"
+level = "readable"
+
+[popup_choices_part_paint]
+address = 0x00426ea0
+args = ["ecx=popup-choices-chosen-part"]
+returns = "none"
+level = "readable"
+
+[popup_choices_part_attach]
+address = 0x00426e90
+args = ["ecx=popup-choices-chosen-part", "control-parent-or-null", "span:0,600", "span:0,500", "one-of:0,4,8,0x20"]
+level = "readable"
+
 [popup_choices_set_allocation]
 address = 0x00619a50
 args = ["ecx=popup-choices-full", "only-of:0"]

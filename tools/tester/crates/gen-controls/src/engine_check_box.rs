@@ -140,6 +140,16 @@ pub fn check_box(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
 /// The popup's choices (ui's popup-choices), with each member's vbtable (CHOICES_VBTABLES), its
 /// rows' count in the shared list part and the picture grid's count at 0x128.
 fn choices(cx: &mut Cx, edge: Option<usize>, memory: bool) -> R<i64> {
+    let kind = None;
+    choices_kind(cx, edge, memory, kind)
+}
+
+/// The same of the kind given, for the dispatch's own kinds (popup_dispatch).
+pub fn choices_of(cx: &mut Cx, kind: i64) -> R<i64> {
+    choices_kind(cx, None, false, Some(kind))
+}
+
+fn choices_kind(cx: &mut Cx, edge: Option<usize>, memory: bool, of: Option<i64>) -> R<i64> {
     let a = place(cx, CHOICES_SIZE)?;
     if memory {
         let bytes = cx.rng.randbytes(CHOICES_SIZE as usize);
@@ -150,7 +160,10 @@ fn choices(cx: &mut Cx, edge: Option<usize>, memory: bool) -> R<i64> {
         cx.st.write(t, &words(&vb));
         cx.st.write(a + at, &d(t));
     }
-    let kind = edge_or_choice(cx, edge, &CHOICE_KINDS);
+    let kind = match of {
+        Some(k) => k,
+        None => edge_or_choice(cx, edge, &CHOICE_KINDS),
+    };
     if memory {
         return Ok(a);
     }
@@ -159,7 +172,9 @@ fn choices(cx: &mut Cx, edge: Option<usize>, memory: bool) -> R<i64> {
     let (w, h) = (cx.rng.randrange(0, 400), cx.rng.randrange(0, 300));
     cx.st.write(part + 0x60, &words(&[w, h]));
     // The shared rows, which the radio list's and the check box's measures go through.
-    let n = cx.rng.randrange(0, 9) as usize;
+    // A check box chosen for the dispatch has a row at least, as a popup of the check box kind has its
+    // choices (its draw of a row divides by its rows a column, 0x0061e870).
+    let n = if of == Some(1) { cx.rng.randrange(1, 9) } else { cx.rng.randrange(0, 9) } as usize;
     let ids = sample_ids(cx, n);
     let b = rows_without_arena(cx, &ids, &NAMES)?;
     cx.st.write(part + 0xC0, &b);
