@@ -62,7 +62,7 @@ CIV3_RECOMPILED(main_screen_zoom_key);
 CIV3_RECOMPILED(main_screen_bracket_key);
 CIV3_RECOMPILED(main_screen_group_move);
 CIV3_RECOMPILED(main_screen_center_on);
-CIV3_RECOMPILED(main_gui_command_at);
+CIV3_HAND_WRITTEN(main_gui_command_at);
 CIV3_RECOMPILED(main_gui_command_tooltip);
 CIV3_RECOMPILED(sprite_draw_for_hud);
 CIV3_HAND_WRITTEN(unit_icon_index);
@@ -299,6 +299,20 @@ void main_gui_reset_group_buttons(rc::Cpu& c, MainGui self) {
 	virtual_at(c, 0, group.addr, Window::refresh);
 }
 
+// (0x00550930) The command of word `w` (its top four bits) and of bit
+// index `k` in it, as its buttons are set up: 7 of word 0, 13 of word 1, 17
+// of words 2 and 4 and 5 of word 3, each its own bit but word 1's last
+// three (0x8000, 0x100000 and 0x200000); 0 past them or for another word.
+// Its callers count k up from 0.
+uint32_t main_gui_command_at(rc::Cpu&, MainGui, uint32_t w, int32_t k) {
+	static constexpr uint32_t word1[13] = {0x10000001, 0x10000002, 0x10000004, 0x10000008, 0x10000010,
+	                                       0x10000020, 0x10000040, 0x10000080, 0x10000100, 0x10000200,
+	                                       0x10008000, 0x10100000, 0x10200000};
+	static constexpr uint32_t count[5] = {7, 13, 17, 5, 17};
+	if (w > 4 || u32(k) >= count[w]) return 0;
+	return w == 1 ? word1[k] : w << 28 | 1u << k;
+}
+
 void main_gui_set_up_command_buttons(rc::Cpu& c, MainGui self) {
 	for (uint32_t k = 0; k < 42; ++k) virtual_at(c, 0, self.command_buttons()[k].button().addr, Window::close);
 	const Unit unit = screen_unit(c);
@@ -311,7 +325,7 @@ void main_gui_set_up_command_buttons(rc::Cpu& c, MainGui self) {
 		return (w & command & biq::UnitType::action_bits) && direct<units::can_perform_command>(c, unit, command);
 	};
 	const auto command_at = [&](uint32_t w, int32_t k) {
-		return call_method(c, civ3_main_gui_command_at, self.addr, {w, u32(k)});
+		return direct<main_gui_command_at>(c, self, w, k);
 	};
 	const bool all_orders = (the_game(c).preferences() & 0x10000000) != 0;
 	const auto mix = [&](uint32_t bit) { return all_orders && (type.actions()[biq::UnitType::actions_mix] & bit); };
@@ -724,6 +738,7 @@ void main_gui_open_progress(rc::Cpu& c, MainGui self, int32_t steps, uint32_t re
 CIV3_ADAPTER(main_gui_button_press, civ3::ui::main_gui_button_press);
 CIV3_ADAPTER(main_gui_reset_group_buttons, civ3::ui::main_gui_reset_group_buttons);
 CIV3_ADAPTER(main_gui_set_up_command_buttons, civ3::ui::main_gui_set_up_command_buttons);
+CIV3_ADAPTER(main_gui_command_at, civ3::ui::main_gui_command_at);
 CIV3_ADAPTER(main_gui_click_status_panel, civ3::ui::main_gui_click_status_panel);
 
 // A command button as the interface's constructor makes its 42 (the vector

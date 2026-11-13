@@ -7439,7 +7439,10 @@ level = "native"
 
 [main_gui_command_at]
 address = 0x00550930
-recompiled = true
+# Its callers, the command buttons' setup (0x00550eb9 and on, main_gui.cpp), pass a word of 0 to 4 and count
+# the index up from 0, past each word's commands.
+args = ["ecx=screen-object:main_gui", "span:0,5", "span:0,18"]
+level = "native"
 
 [main_gui_command_tooltip]
 address = 0x005559e0

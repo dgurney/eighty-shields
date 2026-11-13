@@ -1954,6 +1954,7 @@ main_gui_click_map = { frame = [], registers = [] }
 main_gui_click_players_panel = { frame = [], registers = [] }
 main_gui_click_status_panel = { frame = [], registers = [] }
 main_gui_close = { frame = [], registers = [] }
+main_gui_command_at = { frame = [], registers = [] }
 main_gui_create_command_buttons = { frame = [], registers = [] }
 main_gui_delete = { frame = [], registers = [] }
 main_gui_delete_from_surface = { frame = [], registers = [] }
