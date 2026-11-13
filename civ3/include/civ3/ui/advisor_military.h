@@ -162,6 +162,25 @@ void military_advisor_list_by_type(rc::Cpu& c, uint32_t self, int32_t player);
 // the one chosen; else hidden.
 void military_advisor_arrange(rc::Cpu& c, uint32_t self);
 
+// What is under the pointer (0x005701c0): the unit, else the city, in the
+// out arguments. On the leaders' panel the leader chosen or the player's
+// first; on the bottom panels (0x00575ae0) a unit taken or lost
+// (0x00575ca0, 0x00575e20), of the player and of the one shown, where the
+// player may see them (0x00576610); on a list's row (0x00570680) the unit at
+// its column, or past them the city that builds one, of the city's row
+// (0x00570780) or the type's (0x00570a70).
+void military_advisor_hit(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, uint32_t out_unit, uint32_t out_city);
+void military_advisor_panels_hit(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, uint32_t out);
+void military_advisor_taken_unit(rc::Cpu& c, uint32_t self, uint32_t out, int32_t column, int32_t player);
+void military_advisor_lost_unit(rc::Cpu& c, uint32_t self, uint32_t out, int32_t column, int32_t player);
+bool military_advisor_sees(rc::Cpu& c, uint32_t self, int32_t player);
+void military_advisor_row_hit(rc::Cpu& c, uint32_t self, uint32_t rect, int32_t x, int32_t y, int32_t row, int32_t list,
+                              uint32_t out_unit, uint32_t out_city);
+void military_advisor_city_row_hit(rc::Cpu& c, uint32_t self, int32_t player, int32_t page, int32_t row, int32_t column,
+                                   uint32_t out_unit, uint32_t out_city);
+void military_advisor_type_row_hit(rc::Cpu& c, uint32_t self, int32_t player, int32_t page, int32_t row, int32_t column,
+                                   uint32_t out_unit, uint32_t out_city);
+
 // The pointer's input: its wheel over a list's page, a row or a bottom panel
 // (0x00575fa0); its moving, which lights the tabs and notes what it is on
 // (0x0056fbc0); its right button, which opens the unit's menu or the city's
@@ -216,6 +235,14 @@ CIV3_NATIVE(thiscall, civ3::ui::unit_rows_clear, unit_rows_clear);
 CIV3_NATIVE(thiscall, civ3::ui::military_advisor_construct, military_advisor_construct);
 CIV3_NATIVE(thiscall, civ3::ui::military_advisor_destruct, military_advisor_destruct);
 CIV3_NATIVE(thiscall, civ3::ui::military_advisor_arrange, military_advisor_arrange);
+CIV3_NATIVE(thiscall, civ3::ui::military_advisor_hit, military_advisor_hit);
+CIV3_NATIVE(thiscall, civ3::ui::military_advisor_panels_hit, military_advisor_panels_hit);
+CIV3_NATIVE(thiscall, civ3::ui::military_advisor_taken_unit, military_advisor_taken_unit);
+CIV3_NATIVE(thiscall, civ3::ui::military_advisor_lost_unit, military_advisor_lost_unit);
+CIV3_NATIVE(thiscall, civ3::ui::military_advisor_sees, military_advisor_sees);
+CIV3_NATIVE(thiscall, civ3::ui::military_advisor_row_hit, military_advisor_row_hit);
+CIV3_NATIVE(thiscall, civ3::ui::military_advisor_city_row_hit, military_advisor_city_row_hit);
+CIV3_NATIVE(thiscall, civ3::ui::military_advisor_type_row_hit, military_advisor_type_row_hit);
 CIV3_NATIVE(thiscall, civ3::ui::military_advisor_kind, military_advisor_kind);
 CIV3_NATIVE(thiscall, civ3::ui::military_advisor_closing, military_advisor_closing);
 CIV3_NATIVE(thiscall, civ3::ui::military_advisor_delete, military_advisor_delete);

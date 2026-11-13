@@ -1072,7 +1072,6 @@ fn late_0(t: &mut Tables) {
         (0x00445ea0, "player_review_units"),
         (0x00472190, "mp_unit_set_state"),
         (0x00471a20, "mp_unit_wake"),
-        (0x005c04a0, "unit_upgrade_type"),
         (0x004addc0, "city_reaches_capital"),
         (0x004380f0, "player_ai_warn_intruder"),
         (0x00438370, "player_ai_threaten_intruder"),

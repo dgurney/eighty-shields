@@ -368,7 +368,6 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("city_requires_improvement_to_grow", index("scenario_building_count",
         "the improvement it needs to grow, or none (cities::requires_improvement_to_grow)", true));
     d.insert("city_upgrade_type", index("scenario_unit_type_count", "the type it upgrades to, or none", true));
-    d.insert("unit_upgrade_type", index("scenario_unit_type_count", "the type it upgrades to, or none", true));
     d.insert("player_best_unit", index("scenario_unit_type_count", "the best type, or none", true));
     d.insert("player_hut_unit_type", index("scenario_unit_type_count", "the type a hut gives", false));
     d.insert("civilopedia_link_record", index("scenario_tech_count", "the record of a link's entry (a tech's here), or none", true));

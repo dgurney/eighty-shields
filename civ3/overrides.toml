@@ -24646,9 +24646,62 @@ globals = { text_buffer = "text-buffer", text_labels = "label-table", screen_wid
 returns = "none"
 level = "native"
 
+# The military advisor's hit test (civ3/ui/advisor_military_hit.cpp).
 [military_advisor_hit]
 address = 0x005701c0
-recompiled = true
+args = ["ecx=military-form", "military-x", "military-y", "pointer:4", "pointer:4"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7", "game+0x28" = "only-of:0,1,0x8,0xc,0xd" }
+returns = "none"
+level = "native"
+
+[military_advisor_panels_hit]
+address = 0x00575ae0
+args = ["ecx=military-form", "military-x", "military-y", "pointer:4"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7", "game+0x28" = "only-of:0,1,0x8,0xc,0xd" }
+returns = "none"
+level = "native"
+
+[military_advisor_taken_unit]
+address = 0x00575ca0
+args = ["ecx=military-form", "pointer:4", "span:0,2", "military-player"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7", "game+0x28" = "only-of:0,1,0x8,0xc,0xd" }
+returns = "none"
+level = "native"
+
+[military_advisor_lost_unit]
+address = 0x00575e20
+args = ["ecx=military-form", "pointer:4", "span:0,1", "military-player"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7", "game+0x28" = "only-of:0,1,0x8,0xc,0xd" }
+returns = "none"
+level = "native"
+
+[military_advisor_sees]
+address = 0x00576610
+args = ["ecx=military-form", "military-player"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7", "game+0x28" = "only-of:0,1,0x8,0xc,0xd" }
+returns = "al"
+level = "native"
+
+[military_advisor_row_hit]
+address = 0x00570680
+args = ["ecx=military-form", "military-rect", "military-x", "military-y", "military-list-row", "military-list", "pointer:4", "pointer:4"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7", "game+0x28" = "only-of:0,1,0x8,0xc,0xd" }
+returns = "none"
+level = "native"
+
+[military_advisor_city_row_hit]
+address = 0x00570780
+args = ["ecx=military-form", "military-city-player", "military-city-page", "military-city-row", "span:0,8", "pointer:4", "pointer:4"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7", "game+0x28" = "only-of:0,1,0x8,0xc,0xd" }
+returns = "none"
+level = "native"
+
+[military_advisor_type_row_hit]
+address = 0x00570a70
+args = ["ecx=military-form", "military-player", "span:0,3", "span:0,5", "span:0,8", "pointer:4", "pointer:4"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7", "game+0x28" = "only-of:0,1,0x8,0xc,0xd" }
+returns = "none"
+level = "native"
 
 
 

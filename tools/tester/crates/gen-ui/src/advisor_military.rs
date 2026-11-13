@@ -10,7 +10,7 @@
 //! - military-player: the player a list is of: the person on the screen or the one the form shows.
 
 use civ3_gen::args::{Kind, Val};
-use civ3_gen::harness::ESP0;
+use civ3_gen::harness::{GenError, ESP0};
 use civ3_gen::templates::ESP_SHIFT;
 use civ3_gen::state::Sparse;
 use civ3_gen_checks::invariants;
@@ -53,9 +53,6 @@ const POINTED: usize = 0x35F4;
 // The rows' scrolls, by city and by type, and the pages' first.
 const SCROLLS: [usize; 4] = [0x3CD8, 0x3CF0, 0x3D08, 0x3D20];
 const PAGES: [usize; 4] = [0x35C8, 0x35CC, 0x35D8, 0x35DC];
-// The constructor's rectangles (0x0056e380 and 0x0056da90): the rows' panels by city, each row's name
-// and rest.
-const CITY_ROWS: [usize; 4] = [0xFDB8, 0xFED8, 0xFE18, 0xFF38];
 // The region map (0x60f240's) of its hot areas: tabs 0 to 3, the player's name 4, and 6 and 7 of the leaders'.
 const REGIONS: usize = 0x100A8;
 const REGION_RECTS: [(i64, i64, i64, i64, i64); 7] = [
@@ -312,10 +309,25 @@ fn form(cx: &mut Cx) -> R<i64> {
             data.put(at + 4 * k, &d(cx.rng.choice(&[0, 0, 1, 7])));
         }
     }
-    for at in PAGES {
-        data.put(at, &d(cx.rng.choice(&[0, 0, 1, 6])));
+    let mut pages = [0i64; 4];
+    for (k, at) in PAGES.iter().enumerate() {
+        pages[k] = cx.rng.choice(&[0, 0, 1, 6]);
+        data.put(*at, &d(pages[k]));
     }
-    data.put(SHOWN, &d(cx.rng.choice(&[-1, 0, 1, 2, 3])));
+    let shown = cx.rng.choice(&[-1, 0, 1, 2, 3]);
+    data.put(SHOWN, &d(shown));
+    // The rows the draw last drew of each list (0x35d0 and 0x35d4 by type, 0x35e0 and 0x35e4 by city):
+    // up to six from the page's first, of the player's cities and of the shown player's.
+    if let Some(q) = cx.ctx.get::<CityQuery>().cloned() {
+        let me = cx.ctx.screen_player.unwrap_or(1);
+        let owners = listed_owners(cx, &q);
+        let count = |p: i64| owners.iter().filter(|o| **o == p).count() as i64;
+        data.put(0x35E0, &d((count(me) - pages[2]).clamp(0, 6)));
+        data.put(0x35E4, &d(if shown < 0 { 0 } else { (count(shown) - pages[3]).clamp(0, 6) }));
+    }
+    for at in [0x35D0, 0x35D4] {
+        data.put(at, &d(cx.rng.randrange(0, 7)));
+    }
     data.put(0x10018, &words(&[0x26E, 0x90, 0x322, 0xC5]));
     for (rect, right) in [(0xFF98, 0xB5), (0xFFA8, 0xDA), (0xFFB8, 0x272), (0xFFC8, 0x297)] {
         rect_of(&mut data, rect, right - 0x18, 0x141, right, 0x14D);
@@ -337,12 +349,14 @@ fn form(cx: &mut Cx) -> R<i64> {
             rect_of(&mut data, at + 0x10 * k as usize, left, top, right, top + 0x2D);
         }
     }
-    for at in CITY_ROWS {
+    // The rows' names and the rest of them, the player's and the other's, as the make leaves them
+    // (0x0056da90).
+    for (at, left, right) in [(0xFDB8, 0x67, 0xB7), (0xFE18, 0xB7, 0x211), (0xFED8, 0x22C, 0x27C), (0xFF38, 0x27C, 0x3B0)] {
         for k in 0..BAR_ROWS as i64 {
             let top = 0x165 + 0x2D * k;
             // The last column's narrow rows have no room for a unit's picture (0x00572340).
-            let right = if cx.rng.random() < 0.15 { 0x90 } else { 0x211 };
-            rect_of(&mut data, at + 0x10 * k as usize, 0x67, top, right, top + 0x2D);
+            let right = if cx.rng.random() < 0.15 { left + 0x29 } else { right };
+            rect_of(&mut data, at + 0x10 * k as usize, left, top, right, top + 0x2D);
         }
     }
     let hit_rects = {
@@ -489,15 +503,25 @@ fn rows(cx: &mut Cx) -> R<i64> {
 }
 
 // Where the pointer is: on an area the screen answers to, or anywhere.
-const SPOTS: [(i64, i64); 15] = [
+const SPOTS: [(i64, i64); 29] = [
     (0xA0, 0x145), (0xC8, 0x145), (0x260, 0x145), (0x285, 0x145), (0x240, 0x100), (0x200, 0x60), (0x280, 0x80),
     (0x100, 0x280), (0xA0, 0x2A0), (0x160, 0x2A0), (0x260, 0x2A0), (0x320, 0x2A0), (0x100, 0x170), (0x280, 0x170), (0x280, 0xA0),
+    // The bottom panels' columns of icons, the taken's three and the lost's two, the player's and the
+    // other's.
+    (0xA0, 0x2B5), (0xDC, 0x2B5), (0x118, 0x2B5), (0x158, 0x2B5), (0x194, 0x2B5), (0x266, 0x2B5), (0x2A2, 0x2B5),
+    (0x2DE, 0x2B5), (0x31E, 0x2B5), (0x35A, 0x2B5),
+    // The lists' city names, the player's and the other's.
+    (0x80, 0x170), (0x80, 0x1C8), (0x240, 0x170), (0x240, 0x1A0),
 ];
 // The areas of the map (REGION_RECTS) that SPOTS begins with.
 const SPOTS_ON_REGIONS: usize = 7;
 // The mouse move's region local, below its entry's esp.
 const REGION_LOCAL: i64 = 4;
 struct Pointer(i64);
+#[derive(Clone, Copy)]
+struct CityRows(i64, i64);
+#[derive(Clone, Copy)]
+struct ListRow(i64);
 #[derive(Clone)]
 struct FormAt(i64);
 
@@ -519,6 +543,18 @@ fn pointer_x(cx: &mut Cx) -> i64 {
         }
     }
     x
+}
+
+// The owners of the cities in the city list (its slots' ids), which the lists count.
+fn listed_owners(cx: &mut Cx, q: &CityQuery) -> Vec<i64> {
+    let Some(slots) = cx.st.read_word32(cx.places["city_list"] + 4) else { return Vec::new() };
+    let mut out = Vec::new();
+    for id in &q.listed {
+        let Some(item) = cx.st.read_word32(slots + 8 * id + 4) else { continue };
+        let Some(owner) = cx.st.read_written(item - 0x1C + 0x28, 1).map(|b| b[0] as i64) else { continue };
+        out.push(owner);
+    }
+    out
 }
 
 fn query(cx: &Cx) -> CityQuery {
@@ -577,6 +613,56 @@ fn value(cx: &mut Cx, base: &str) -> R<Val> {
             let q = query(cx);
             int(cx.rng.choice(&q.owners))
         }
+        // A city's row of a list, as the hit test asks of it (0x00570680): the row is one the draw drew,
+        // so the page and the row are within the player's cities.
+        "military-city-player" => {
+            let q = query(cx);
+            let owners = listed_owners(cx, &q);
+            let with: Vec<i64> = q.owners.iter().copied().filter(|p| owners.contains(p)).collect();
+            // A world whose list holds no city has no row to ask of: it is made again.
+            if with.is_empty() {
+                return Err(GenError::NoRoom("no player has a city in the list".to_owned()));
+            }
+            let p = cx.rng.choice(&with);
+            let n = owners.iter().filter(|o| **o == p).count() as i64;
+            cx.ctx.set(CityRows(n, 0));
+            int(p)
+        }
+        "military-city-page" => {
+            let CityRows(n, _) = *cx.ctx.get::<CityRows>().expect("a page needs its player");
+            let page = cx.rng.randrange(0, n);
+            cx.ctx.set(CityRows(n, page));
+            int(page)
+        }
+        "military-city-row" => {
+            let CityRows(n, page) = *cx.ctx.get::<CityRows>().expect("a row needs its page");
+            int(cx.rng.randrange(0, (n - page).min(6)))
+        }
+        // A row of the lists and the list, of the form: a city's list only where that row holds a city
+        // (its page's first plus the row, of the player's or the shown player's cities).
+        "military-list-row" => {
+            let r = cx.rng.randrange(0, 6);
+            cx.ctx.set(ListRow(r));
+            int(r)
+        }
+        "military-list" => {
+            let q = query(cx);
+            let ListRow(r) = *cx.ctx.get::<ListRow>().expect("a list needs its row");
+            let form = cx.ctx.get::<FormAt>().expect("a list needs its form").0;
+            let field = |cx: &mut Cx, at: i64| cx.st.read_word32(form + at).unwrap_or(0) as u32 as i32 as i64;
+            let owners = listed_owners(cx, &q);
+            let count = |p: i64| owners.iter().filter(|o| **o == p).count() as i64;
+            let me = cx.ctx.screen_player.unwrap_or(1);
+            let shown = field(cx, SHOWN as i64);
+            let mut lists = vec![2, 3];
+            if field(cx, 0x35D8) + r < count(me) {
+                lists.push(0);
+            }
+            if shown >= 0 && field(cx, 0x35DC) + r < count(shown) {
+                lists.push(1);
+            }
+            int(cx.rng.choice(&lists))
+        }
         _ => panic!("advisor_military: no kind {base}"),
     }
 }
@@ -594,6 +680,11 @@ pub fn module() -> Module {
         kind("military-tile-y", 1, &["thiscall0"]),
         kind("military-y", 1, &["thiscall0"]),
         kind("military-rect", 1, &["thiscall0"]),
+        kind("military-city-player", 1, &["thiscall0"]),
+        kind("military-city-page", 1, &["thiscall0"]),
+        kind("military-city-row", 1, &["thiscall0"]),
+        kind("military-list-row", 1, &["thiscall0"]),
+        kind("military-list", 1, &["thiscall0"]),
     ];
     common::module("advisor_military", kinds, |cx, k: &Kind, _edge| {
         begin(cx, k);

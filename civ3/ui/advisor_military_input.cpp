@@ -28,7 +28,7 @@ CIV3_HAND_WRITTEN(context_menu_open);
 CIV3_RECOMPILED(main_screen_center_on);
 CIV3_RECOMPILED(main_screen_confirm_disband);
 CIV3_RECOMPILED(main_screen_production_menu);
-CIV3_RECOMPILED(military_advisor_hit);
+CIV3_HAND_WRITTEN(military_advisor_hit);
 CIV3_RECOMPILED(mp_send_unit_command);
 CIV3_RECOMPILED(mp_unit_wake);
 CIV3_HAND_WRITTEN(feedback_play);

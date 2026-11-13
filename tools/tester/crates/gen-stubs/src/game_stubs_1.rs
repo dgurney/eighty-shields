@@ -254,7 +254,6 @@ fn game_stubs_1_3(t: &mut Tables) {
     // connection to the capital.
     t.game("mp_unit_set_state", g(2, rl(&["ret 8"])).this().game());
     t.game("mp_unit_wake", g(1, rl(&["ret 4"])).this().game());
-    t.game("unit_upgrade_type", g(0, rl(&["ret"])).this().game());
     t.game("city_reaches_capital", g(0, rl(&["ret"])).this().game());
     // What the start of an AI's turn calls: its warning, threat, war, demand
     // and meeting, the offers that fill a meeting's deals, and the hotseat
