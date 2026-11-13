@@ -7029,7 +7029,10 @@ recompiled = true
 
 [main_screen_load_game]
 address = 0x004e2a90
-recompiled = true
+args = ["ecx=main-screen-keys"]
+globals = { map = "map-world", start_pending = "one-of:0,1", map_zoomed = "one-of:0,1", _pctype = "image:-2:0x202", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line" }
+returns = "none"
+level = "readable"
 
 [main_screen_leave]
 address = 0x004e0500
@@ -37311,4 +37314,19 @@ address = 0x005ccb60
 args = ["ecx=query-unit", "bool"]
 globals = { map = "map-world" }
 returns = "none"
+level = "readable"
+
+# Its callers' screen is the main screen (mp_key_down, game_menu_show_main).
+[main_screen_toggle_clean_map]
+address = 0x004eb970
+args = ["ecx=main-screen-keys"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,8,9,0xc,0xd", clean_map_bits = "int32", clean_map = "int32" }
+returns = "none"
+level = "readable"
+
+# Its callers insert before a list's head (its end) or a node of it
+# (unit_art_load_animation, replay_construct).
+[ptr_list_insert]
+address = 0x0058c200
+args = ["ecx=list-holder", "pointer:4", "list-node", "pointer:4"]
 level = "readable"

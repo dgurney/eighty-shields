@@ -441,3 +441,20 @@ CIV3_THISCALL(ptr_list_begin, 1) {
 	rc::wr32(c.mem, A(0), civ3::ListNode(c.mem, head).next());
 	return A(0);
 }
+
+// ptr_list_insert(out, where, value): a node of value made before `where`
+// (of the list's head where `where` has no previous), the list's size one
+// more. Returns out, the node in it.
+CIV3_THISCALL(ptr_list_insert, 3) {
+	const uint32_t self = c.ecx, out = A(0), where = A(1), value = A(2);
+	const uint32_t prev = rc::rd32(c.mem, where + 4);
+	const uint32_t node = civ3::direct_at<civ3::crt::operator_new>(c, 0xc, 0xc).addr;
+	rc::wr32(c.mem, node, where);
+	rc::wr32(c.mem, node + 4, prev ? prev : node);
+	rc::wr32(c.mem, where + 4, node);
+	rc::wr32(c.mem, rc::rd32(c.mem, node + 4), node);
+	if (node + 8) rc::wr32(c.mem, node + 8, rc::rd32(c.mem, value));
+	rc::wr32(c.mem, self + 8, rc::rd32(c.mem, self + 8) + 1);
+	rc::wr32(c.mem, out, node);
+	return out;
+}

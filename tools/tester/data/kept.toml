@@ -2023,6 +2023,7 @@ main_screen_left_double_click = { frame = [], registers = [] }
 main_screen_left_down = { frame = [], registers = [] }
 main_screen_left_up = { frame = [], registers = [] }
 main_screen_load = { frame = [], registers = [] }
+main_screen_load_game = { frame = [], registers = [] }
 main_screen_load_leaders = { frame = [], registers = [] }
 main_screen_m_key = { frame = [], registers = [] }
 main_screen_map_message = { frame = [], registers = [] }
@@ -2073,6 +2074,7 @@ main_screen_tile_on_screen = { frame = [], registers = [] }
 main_screen_tile_size = { frame = [], registers = [] }
 main_screen_tile_to_point = { frame = [], registers = [] }
 main_screen_timer_tick = { frame = [], registers = [] }
+main_screen_toggle_clean_map = { frame = [], registers = [] }
 main_screen_toggle_zoom = { frame = [], registers = [] }
 main_screen_unit_action = { frame = [], registers = [] }
 main_screen_unit_at = { frame = [], registers = [] }
@@ -2975,6 +2977,7 @@ progress_window_reset = { frame = [], registers = [] }
 progress_window_step = { frame = [], registers = [] }
 progress_window_surface_delete = { frame = [], registers = [] }
 ptr_list_begin = { frame = [], registers = [] }
+ptr_list_insert = { frame = [], registers = [] }
 ptw_folder = { frame = [], registers = [] }
 pump_discard_keys = { frame = [], registers = [] }
 pump_discard_mouse = { frame = [], registers = [] }

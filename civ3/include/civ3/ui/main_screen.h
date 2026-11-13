@@ -519,6 +519,9 @@ void main_screen_debug_key(rc::Cpu& c, MainScreen self);
 int32_t main_screen_choose_player(rc::Cpu& c, MainScreen self, int32_t chosen, int32_t first);
 // The clean map's preferences' popup (Ctrl-N, 0x004ec5a0).
 void main_screen_clean_map_popup(rc::Cpu& c, MainScreen self);
+// The clean map turned on or off; and the game menu's load.
+void main_screen_toggle_clean_map(rc::Cpu& c, MainScreen self);
+void main_screen_load_game(rc::Cpu& c, MainScreen self);
 // The popup of the cities the screen's player knows of (L, 0x004ecbd0); the
 // one picked is centred on.
 void main_screen_cities_popup(rc::Cpu& c, MainScreen self);
@@ -953,6 +956,8 @@ void menu_unit_item_write_text(rc::Cpu& c, MenuUnitItem self);
 
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_choose_player, main_screen_choose_player);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_clean_map_popup, main_screen_clean_map_popup);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_toggle_clean_map, main_screen_toggle_clean_map);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_load_game, main_screen_load_game);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_cities_popup, main_screen_cities_popup);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_go_to_city_popup, main_screen_go_to_city_popup);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_map_message, main_screen_map_message);

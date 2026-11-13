@@ -1959,6 +1959,31 @@ void main_screen_clean_map_popup(rc::Cpu& c, MainScreen self) {
 	destruct_game_popup<clean_map_inlines>(c, depth, GamePopup(c, popup));
 }
 
+// The clean map turned on or off (Ctrl-M's, the game menu's): the map's
+// bits the game's, the network game's debug bits 2 and 3 cleared, the debug
+// bit of the clean map toggled, and the screen redrawn (its slot 0x124, a
+// tail call), as the clean map's popup does where it was off.
+void main_screen_toggle_clean_map(rc::Cpu& c, MainScreen self) {
+	rc::wr32(c.mem, globals::clean_map_bits, rc::rd32(c.mem, globals::clean_map));
+	const Game game = the_game(c);
+	if (static_cast<uint8_t>(call_at(c, 4, civ3_is_multiplayer))) game.debug_bits() = game.debug_bits() & ~0x0cu;
+	game.debug_bits() = game.debug_bits() & clean_map_on ? game.debug_bits() & ~clean_map_on : game.debug_bits() | clean_map_on;
+	virtual_at(c, 0, self.addr, 0x124);
+}
+
+// The game menu's load: where the turn waits for its end, the Load dialog;
+// where it loaded nothing, the start's preparation where one is pending,
+// the map's zoom from the preferences, and the map to be drawn anew.
+void main_screen_load_game(rc::Cpu& c, MainScreen self) {
+	constexpr uint32_t depth = 4;
+	if (!self.turn_waiting()) return;
+	if (call_at(c, depth, civ3_load_game_dialog, {0})) return;
+	if (rc::rd32(c.mem, globals::start_pending)) call_at(c, depth, civ3_game_prepare_start);
+	const auto zoom = call_at(c, depth, civ3_prefs_read_int, {globals::str_map_zoom, 0, 0});
+	rc::wr8(c.mem, globals::map_zoomed, zoom != 0 ? 1 : 0);
+	Animator(c, self.addr + MainScreen::animator_at).map_redraw() = 1;
+}
+
 void main_screen_cities_popup(rc::Cpu& c, MainScreen self) {
 	// A popup of the cities on tiles the screen's player has explored, by
 	// name (a name list on the stack sorts them), another player's within
@@ -2234,6 +2259,8 @@ CIV3_ADAPTER(main_screen_choose_player, civ3::ui::main_screen_choose_player);
 CIV3_ADAPTER(main_screen_cities_popup, civ3::ui::main_screen_cities_popup);
 CIV3_ADAPTER(main_screen_go_to_city_popup, civ3::ui::main_screen_go_to_city_popup);
 CIV3_ADAPTER(main_screen_clean_map_popup, civ3::ui::main_screen_clean_map_popup);
+CIV3_ADAPTER(main_screen_toggle_clean_map, civ3::ui::main_screen_toggle_clean_map);
+CIV3_ADAPTER(main_screen_load_game, civ3::ui::main_screen_load_game);
 CIV3_ADAPTER(main_screen_right_click_tile, civ3::ui::main_screen_right_click_tile);
 CIV3_ADAPTER(main_screen_next_unit, civ3::ui::main_screen_next_unit);
 CIV3_ADAPTER(main_screen_assemble_units, civ3::ui::main_screen_assemble_units);

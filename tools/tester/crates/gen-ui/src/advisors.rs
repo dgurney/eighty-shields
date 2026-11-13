@@ -329,6 +329,10 @@ pub fn quip_lines(cx: &mut Cx) -> R<()> {
     Ok(())
 }
 
+/// The list of a list-holder: its head and its node (the head for none).
+#[derive(Clone, Copy)]
+struct ListHead(i64, i64);
+
 fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     match base {
         "advisor-form" => {
@@ -456,14 +460,24 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             int(at)
         }
         "list-holder" => {
-            // An object whose 0x4 is a std::list's head (ptr_list_begin's `this`): the head's next its first node,
-            // or itself for an empty list.
+            // An object whose 0x4 is a std::list's head (ptr_list_begin's `this`), its 0x8 its size: the head's
+            // next and previous its node, or itself for an empty list.
             let head = place(cx, 0xC)?;
-            let first = if cx.rng.random() < 0.3 { head } else { place(cx, 0xC)? };
-            cx.st.write(head, &d(first));
-            let at = place(cx, 8)?;
-            cx.st.write(at + 4, &d(head));
+            let empty = cx.rng.random() < 0.3;
+            let node = if empty { head } else { place(cx, 0xC)? };
+            cx.st.write(head, &[d(node), d(node)].concat());
+            if !empty {
+                cx.st.write(node, &[d(head), d(head), d(cx.rng.getrandbits(32))].concat());
+            }
+            let at = place(cx, 0xC)?;
+            cx.st.write(at + 4, &[d(head), d(if empty { 0 } else { 1 })].concat());
+            cx.ctx.set(ListHead(head, node));
             int(at)
+        }
+        "list-node" => {
+            // A node of the list before it (its head, or its node), where ptr_list_insert's callers insert.
+            let ListHead(head, node) = *cx.ctx.get::<ListHead>().expect("a list-node needs a list-holder before it");
+            int(if cx.rng.random() < 0.5 { head } else { node })
         }
         "resource-index" => {
             // GOOD records of 0x5c bytes, each its type (0x3c) one of the three.
@@ -604,6 +618,7 @@ pub fn module() -> Module {
         KindDecl::new("sort-indices", 1),
         KindDecl::new("sort-values", 1),
         KindDecl::new("list-holder", 1),
+        KindDecl::new("list-node", 1),
         kind("sound-slots", 1, &["thiscall1"]),
         KindDecl::new("animation-summary", 1),
         KindDecl::new("animator-moving", 1),
