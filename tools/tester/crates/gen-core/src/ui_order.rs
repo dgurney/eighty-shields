@@ -143,6 +143,7 @@ pub const UI_ORDER: &[&str] = &[
     "framed-army",
     "framed-palette",
     "site-screen",
+    "map-view-world",
     "animator-effect",
     "marker-animator",
     "map-list",

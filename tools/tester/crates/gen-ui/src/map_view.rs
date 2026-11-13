@@ -888,6 +888,81 @@ fn site_screen(cx: &mut Cx) -> R<i64> {
     Ok(screen)
 }
 
+/// A map view (map_view.h) of the map-world: a few pixels across and down, each pixel's point, and its four
+/// surfaces, each with a jgl surface (map_view_lay_out makes them; the drawing reads their pixels unchecked) whose
+/// pixels are the view's and whose slots answer them (the jgl_* callbacks), copy (0x40) and clear (0x44); of each of
+/// the map's tiles a record of its place, a few of the view's points and room for every one more (as the update
+/// lists them all), dirty or not; the surface it shows, its territory's mostly; its cities' dots' scale (0x848);
+/// and the map's tiles' owners, none or a player's, and a few cities, of the city list city_at looks them up in.
+fn map_view_world(cx: &mut Cx) -> R<i64> {
+    const SIZE: usize = 0xB18;
+    let m = world_map(cx, "map-view-world");
+    let (w, h) = (cx.rng.randrange(2, 9), cx.rng.randrange(2, 7));
+    let mut data = Sparse::new(SIZE);
+    let vtable = table(cx, &[(0x1C, "jgl_pixel_at"), (0x20, "jgl_pixels"), (0x40, "thiscall3"), (0x44, "thiscall2"),
+        (0xD4, "jgl_rect"), (0xD8, "jgl_width"), (0xDC, "jgl_height")])?;
+    for at in [0x18usize, 0x2D0, 0x588, 0x858] {
+        let pixels: Vec<u8> = (0..2 * w * h).map(|_| cx.rng.randrange_to(256) as u8).collect();
+        let pixels = place_bytes(cx, &pixels)?;
+        let jgl = place_bytes(cx, &words(&[vtable, pixels, w, h, 0, 0, w, h]))?;
+        data.put(at + 4, &d(jgl));
+    }
+    let mut points = Vec::new();
+    for y in 0..h {
+        for x in 0..w {
+            points.extend_from_slice(&(x as u16).to_le_bytes());
+            points.extend_from_slice(&(y as u16).to_le_bytes());
+        }
+    }
+    let points = place_bytes(cx, &points)?;
+    let room = (w * h + 4) as usize;
+    let mut records = Vec::with_capacity((m.width * m.height) as usize * 0x18);
+    for ty in 0..m.height {
+        for tx in 0..m.width {
+            let n = cx.rng.randrange_to(4);
+            let mut held = Vec::with_capacity(room * 4);
+            for _ in 0..n {
+                held.extend_from_slice(&d(points + 4 * cx.rng.randrange_to(w * h)));
+            }
+            held.resize(room * 4, 0);
+            let first = place_bytes(cx, &held)?;
+            let mut r = Vec::with_capacity(0x18);
+            r.extend_from_slice(&(tx as u16).to_le_bytes());
+            r.extend_from_slice(&(ty as u16).to_le_bytes());
+            r.extend_from_slice(&words(&[0, first, first + 4 * n, first + 4 * room as i64]));
+            r.extend_from_slice(&[u8::from(cx.rng.random() < 0.5), 0, 0, 0]);
+            records.extend_from_slice(&r);
+        }
+    }
+    let tiles = place_bytes(cx, &records)?;
+    data.put(0x840, &words(&[points, tiles, cx.rng.randrange(4, 17)]));
+    data.put(0xB10, &words(&[w, h]));
+    for t in m.pool.iter().chain([&m.dummy]) {
+        let any = cx.rng.randrange_to(32);
+        cx.st.write(t + 0x5, &[cx.rng.choice(&[0, 0, 1, 2, any]) as u8]);
+    }
+    let n = cx.rng.randrange(1, 4);
+    let mut slots = Vec::new();
+    for k in 0..n {
+        let mut city = Sparse::new(0x3C0);
+        city.put_u32(0x20, k);
+        slots.extend_from_slice(&[-1, civ3_gen_units::place_sparse(cx, &city)? + 0x1C]);
+    }
+    let list_at = place_bytes(cx, &words(&slots))?;
+    let list = cx.places["city_list"];
+    cx.st.write(list + 4, &d(list_at));
+    cx.st.write(list + 0x10, &d(n - 1));
+    for t in m.pool.iter().chain([&m.dummy]) {
+        let id = if cx.rng.random() < 0.6 { -1 } else { cx.rng.randrange_to(n) };
+        cx.st.write(t + 0x1A, &(id as i16).to_le_bytes());
+    }
+    let at = place(cx, SIZE as i64)?;
+    let shown = at + cx.rng.choice(&[0x2D0, 0x2D0, 0x2D0, 0x18, 0x588, 0x858]);
+    data.put(4, &d(shown));
+    cx.st.write_sparse(at, &data);
+    Ok(at)
+}
+
 /// The animator as its gathering of the units to animate finds it: a units' world's units animated now (its
 /// timers) and in the battle's units (a vector), their flags of moving and fighting and being animated (the
 /// 24d to 250, spent (259), 5d), their animations loaded or not (111); the screen's tiles (main_screen's 0x4e70 to
@@ -1073,6 +1148,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "framed-unit" => int(framed_unit(cx, false)?),
         "framed-army" => int(framed_unit(cx, true)?),
         "site-screen" => int(site_screen(cx)?),
+        "map-view-world" => int(map_view_world(cx)?),
         "framed-palette" => {
             let FramedPalette(p) = cx.ctx.get::<FramedPalette>().cloned().expect("a framed-palette needs a framed-unit");
             int(p)
@@ -1132,6 +1208,7 @@ pub fn module() -> Module {
         kind("framed-army", 1, &["palette_make", "thiscall3"]).wide(),
         KindDecl::new("framed-palette", 1),
         KindDecl::new("site-screen", 1),
+        kind("map-view-world", 1, &["jgl_pixel_at", "jgl_pixels", "thiscall3", "thiscall2", "jgl_rect", "jgl_width", "jgl_height"]).wide(),
         KindDecl::new("animator-effect", 1),
         kind("marker-animator", 1, &["drawing_ok6", "drawing_ok9"]),
         KindDecl::new("map-list", 1),

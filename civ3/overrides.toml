@@ -9050,16 +9050,13 @@ level = "readable"
 
 [map_view_refresh]
 address = 0x00578e90
-recompiled = true
+# (x, y, level): a city's place and its culture level, 1 to 6 (city.h), as its callers pass them
+# (city_culture.cpp, city_founding.cpp, map_scenario.cpp, city_capture.cpp, and 0x004af27a in the razing).
+args = ["ecx=map-view-world", "map-x", "map-y", "span:1,6"]
+globals = { map = "map-world", jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:1,2" }
+returns = "none"
+level = "native"
 
-# The taking of cities (#187, civ3/game/city_capture.cpp): a player's capture
-# of a city (C3X's Leader_capture_city) and the barbarians' raid, the change
-# of owner (C3X's Leader_do_capture_city), a city razed by its taker, the
-# loser's new capital and lost spaceship, the citizens under a new owner, a
-# citizen's owner and resistance, and the city's animation off the map.
-#
-# The data at 0x0072d868, the string "SAV" of an autosave's name, holds
-# 0x00564153, one of player_capture_city's instructions.
 [player_capture_city]
 address = 0x00563410
 args = ["ecx=capture-owner", "capture-city", "capture-unit", "bool", "bool"]
@@ -14066,7 +14063,11 @@ level = "native"
 
 [map_view_update]
 address = 0x00578780
-recompiled = true
+# Its callers pass the main GUI's map view or the advisors' (save_dialogs.cpp, turn_loop.cpp).
+args = ["ecx=map-view-world"]
+globals = { map = "map-world", jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:1,2" }
+returns = "none"
+level = "native"
 
 [player_ai_greet]
 address = 0x0056b5e0
@@ -20483,10 +20484,11 @@ level = "native"
 
 [map_view_redraw_tiles]
 address = 0x00578a00
-recompiled = true
+args = ["ecx=map-view-world", "bool"]
+globals = { map = "map-world", jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:1,2" }
+returns = "none"
+level = "native"
 
-# The scenario's addition of a start location (civ3/game/scenario_records.cpp),
-# a reset SLOC record's copy as the map's set-up passes it.
 [scenario_add_start_location]
 address = 0x0059a110
 args = ["ecx=section-scenario", "biq-reset:SLOC"]
@@ -38275,3 +38277,20 @@ args = ["ecx=site-screen"]
 globals = { map = "map-world", map_zoomed = "map-view", map_screen_rect = "only-of:0", "map_screen_rect+4" = "only-of:0", "map_screen_rect+8" = "one-of:1024,1280", "map_screen_rect+0xc" = "one-of:768,1024" }
 returns = "none"
 level = "native"
+
+[map_view_draw_city]
+address = 0x00579120
+recompiled = true
+
+[map_view_draw_territory]
+address = 0x00579e20
+recompiled = true
+
+[map_view_click]
+address = 0x0057af90
+# Its one caller, the main GUI's click on its map (0x00555f62), passes the pixel in the map view.
+args = ["ecx=map-view-world", "span:-2,12", "span:-2,10"]
+globals = { map = "map-world", jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:1,2" }
+returns = "none"
+level = "native"
+

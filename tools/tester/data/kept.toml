@@ -2318,7 +2318,11 @@ map_tile = { frame = [], registers = [] }
 map_tile_unchecked = { frame = [], registers = [] }
 map_tile_xy = { frame = [], registers = [] }
 map_tile_xy_forward = { frame = [], registers = [] }
+map_view_click = { frame = [], registers = [] }
+map_view_redraw_tiles = { frame = [], registers = [] }
+map_view_refresh = { frame = [], registers = [] }
 map_view_tint_land = { frame = [], registers = [] }
+map_view_update = { frame = [], registers = [] }
 map_water_within = { frame = [], registers = [] }
 map_world_read = { frame = [], registers = [] }
 map_world_record_size = { frame = [], registers = [] }

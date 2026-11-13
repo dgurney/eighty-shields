@@ -159,6 +159,15 @@ fn callbacks_1(t: &mut Tables) {
     t.callback("sprite_palette_part", g(0, l(&["mov eax, dword ptr [ecx+4]", "ret"])).this());
     // A palette's make (its slot 0, flc.h's Palette), which sets its jgl palette: the one a world keeps for it
     // past the palette's own fields (+0x5c).
+    // A map view's surfaces' jgl surfaces (map_view.rs's map-view-world): the address of the pixel at (x, y) of
+    // their pixels (at 4, rows of 8's width), the pixels, their width and height (8 and 0xc) and their changed
+    // rectangle (at 0x10).
+    t.callback("jgl_pixel_at", g(2, l(&["mov eax, dword ptr [esp+8]", "imul eax, dword ptr [ecx+8]", "add eax, dword ptr [esp+4]",
+        "add eax, eax", "add eax, dword ptr [ecx+4]", "ret 8"])).this());
+    t.callback("jgl_pixels", g(0, l(&["mov eax, dword ptr [ecx+4]", "ret"])).this());
+    t.callback("jgl_width", g(0, l(&["mov eax, dword ptr [ecx+8]", "ret"])).this());
+    t.callback("jgl_height", g(0, l(&["mov eax, dword ptr [ecx+0xc]", "ret"])).this());
+    t.callback("jgl_rect", g(0, l(&["lea eax, [ecx+0x10]", "ret"])).this());
     t.callback("palette_make", g(0, l(&["push eax", "mov eax, dword ptr [ecx+0x5c]", "mov dword ptr [ecx+4], eax",
         "pop eax", "ret"])).this());
     t.callback("surface_dc", g(0, rl(&["ret"])).this());
