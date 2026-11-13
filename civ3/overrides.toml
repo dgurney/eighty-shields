@@ -23503,11 +23503,17 @@ level = "native"
 
 [trade_count_routed]
 address = 0x005ad4c0
-recompiled = true
+args = ["ecx=trade-form"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "eax"
+level = "native"
 
 [trade_count_no_route]
 address = 0x005ad5b0
-recompiled = true
+args = ["ecx=trade-form"]
+globals = { map = "map-world", screen_player = "trader-screen" }
+returns = "eax"
+level = "native"
 
 [trade_destruct]
 address = 0x005b0060
