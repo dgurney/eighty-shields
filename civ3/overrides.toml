@@ -37270,9 +37270,15 @@ address = 0x0059cd30
 args = ["ecx=scenario-screen", "one-of:0,1"]
 level = "readable"
 
+# The map drawn on a picture, which the minimap's and the scenario screen's
+# draws ask (0x0057855d, 0x0057879b, 0x0059eda5).
 [minimap_draw]
 address = 0x0057a7f0
-recompiled = true
+args = ["tint-target", "span:1,24", "span:1,24"]
+globals = { map = "map-world", jgl = "either-format-jgl" }
+dead_args = true
+returns = "none"
+level = "readable"
 # The game's folded methods (civ3/game/folded_methods.cpp): bodies of one
 # or two instructions that the linker kept once and that many classes'
 # vtables share; some callers call them directly too.

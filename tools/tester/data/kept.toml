@@ -2345,6 +2345,7 @@ military_advisor_wheel = { frame = [], registers = [] }
 military_draw_text_in = { frame = [], registers = [] }
 military_unit_captured = { frame = [], registers = [] }
 min_install = { frame = [], registers = [] }
+minimap_draw = { frame = [], registers = [] }
 movement_led_sprites_destroy = { frame = [], registers = [] }
 movement_led_sprites_initialize = { frame = [], registers = [] }
 movement_leds_load = { frame = [], registers = [] }

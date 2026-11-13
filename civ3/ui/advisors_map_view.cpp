@@ -66,3 +66,103 @@ CIV3_THISCALL(map_view_tint_land, 3) {
 	}
 	return c.eax;
 }
+
+namespace {
+
+// The minimap's colours of the 14 terrains (Tile::terrain_type), in RGB565
+// and RGB555, the top bit set.
+constexpr uint32_t terrain_colors[14][2] = {
+	{0x8000f7b7, 0x80007bd7}, {0x8000d56a, 0x80006aaa}, {0x80008ca6, 0x80004646}, {0x8000df5d, 0x80006fbd},
+	{0x800061a2, 0x800030c2}, {0x80003326, 0x80001986}, {0x8000ce59, 0x80006739}, {0x80004bc6, 0x800025e6},
+	{0x80001ae0, 0x80000d60}, {0x800063cb, 0x800031eb}, {0x80006801, 0x80003401}, {0x80002515, 0x80001295},
+	{0x80001c11, 0x80000e11}, {0x8000026b, 0x8000012b},
+};
+
+} // namespace
+
+CIV3_HAND_WRITTEN(map_wrap_x);
+CIV3_HAND_WRITTEN(map_wrap_y);
+CIV3_HAND_WRITTEN(map_minimap_tile);
+CIV3_HAND_WRITTEN(color_red_byte);
+CIV3_HAND_WRITTEN(color_green_byte);
+CIV3_RECOMPILED(color_from_rgb);
+
+// minimap_draw(image, width, height): the map drawn on `image` (its picture at
+// its 0x4, whose slot 0x1c(0, 0) gives its first pixel), `width` by `height`:
+// each point the map's tile there (map_minimap_tile) and, where it is on the
+// map, a pixel of the four tiles about it (each the terrain's colour, or off
+// the map black where the map does not wrap, else white) blended by the
+// point's remainders, a channel at a time, clamped to a byte. The pixels go
+// one after another; a point off the map writes none. The remainder of x goes
+// in the image's argument slot and that of y, the tile and the point's count
+// in the original's locals (0x34, 0x30, 0x2c below the entry esp).
+CIV3_CDECL(minimap_draw) {
+	constexpr uint32_t depth = 0x44;
+	const int32_t width = static_cast<int32_t>(A(1)), height = static_cast<int32_t>(A(2));
+	const uint32_t rem_x = c.esp + 4, rem_y = c.esp - 0x34, tx = c.esp - 0x30, ty = c.esp - 0x2c;
+	const uint32_t d = static_cast<uint32_t>(width) * static_cast<uint32_t>(height) * 2;
+	const uint32_t image = rc::rd32(c.mem, A(0) + 4);
+	uint32_t pixel = image ? civ3::virtual_at(c, depth - 4, image, pixel_slot, {0, 0}) : 0;
+	const civ3::Map map = civ3::the_map(c);
+	const auto rd = [&](uint32_t at) { return rc::rd32(c.mem, at); };
+	const auto wr = [&](uint32_t at, uint32_t v) { rc::wr32(c.mem, at, v); };
+	const auto rgb565 = [&] {
+		return civ3::virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), civ3::jgl_object::is_rgb565) == 1;
+	};
+	for (int32_t y = 0; y < height; ++y) {
+		for (int32_t x = 0; x < width; ++x) {
+			if (civ3::call_at(c, depth, civ3_map_minimap_tile, {static_cast<uint32_t>(x), static_cast<uint32_t>(y), tx, ty,
+			                                                   static_cast<uint32_t>(width), static_cast<uint32_t>(height), rem_x, rem_y}))
+				continue;
+			const uint32_t half = d >> 1;
+			if (rd(rem_x) < half) {
+				wr(tx, rd(tx) - 1);
+				wr(ty, rd(ty) + 1);
+				wr(rem_x, rd(rem_x) + half);
+			} else {
+				wr(rem_x, rd(rem_x) - half);
+			}
+			if (rd(rem_y) < half) {
+				wr(tx, rd(tx) - 1);
+				wr(ty, rd(ty) - 1);
+				wr(rem_y, rd(rem_y) + half);
+			} else {
+				wr(rem_y, rd(rem_y) - half);
+			}
+			uint32_t red = 0, green = 0, blue = 0;
+			for (uint32_t k = 0; k < 4; ++k) {
+				const int32_t mx = civ3::direct_at<civ3::map::wrap_x>(c, depth, map, static_cast<int32_t>(((k + 1) >> 1) + rd(tx)));
+				const uint32_t right = k & 1, below = k >> 1;
+				const int32_t my = civ3::direct_at<civ3::map::wrap_y>(c, depth, map, static_cast<int32_t>(below - right + rd(ty)));
+				uint32_t color;
+				if (mx < 0 || mx >= map.width() || my < 0 || my >= map.height()) {
+					if ((map.wrap_flags() & 3) == 0) {
+						rgb565();
+						color = 0x80000000;
+					} else {
+						color = rgb565() ? 0x8000ffff : 0x80007fff;
+					}
+				} else {
+					const uint32_t index =
+						(static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(my) + ((static_cast<uint32_t>(mx) >> 1) & 0x7fff)) & 0xffff;
+					const civ3::Tile t = civ3::direct_at<civ3::map::tile>(c, depth, map, static_cast<int32_t>(index));
+					const uint32_t terrain = civ3::virtual_at(c, depth, t.addr, civ3::Tile::terrain_type);
+					if (terrain < 14) color = terrain_colors[terrain][rgb565() ? 0 : 1];
+					else color = civ3::call_at(c, depth, civ3_color_from_rgb, {0, 0, 0});
+				}
+				const auto share = [&](uint32_t v) {
+					const uint32_t wx = right ? rd(rem_x) : d - rd(rem_x), wy = below ? rd(rem_y) : d - rd(rem_y);
+					return v * wx / d * wy / d;
+				};
+				red += share(civ3::call_at(c, depth, civ3_color_red_byte, {color}) & 0xff);
+				green += share(civ3::call_at(c, depth, civ3_color_green_byte, {color}) & 0xff);
+				blue += share(static_cast<uint8_t>(color << 3));
+			}
+			const auto clamp = [](uint32_t v) { return v > 0xff ? 0xffu : v; };
+			const uint32_t packed = civ3::call_at(c, depth, civ3_color_from_rgb, {clamp(red), clamp(green), clamp(blue)});
+			rc::wr16(c.mem, pixel, static_cast<uint16_t>(packed));
+			pixel += 2;
+		}
+	}
+	return c.eax;
+}
