@@ -23,7 +23,11 @@
 //!   room for a copy or a fill, or none (a failed allocation); int-room: room that is never none;
 //! - dword-list: the unit art's lists (civ3/game/win_main.cpp): their array, room and count, full
 //!   or not; flavor-memory: a flavour (biq/flavor.h) of random bytes but its relations' vector, as
-//!   vector-ints makes one; flavor-vector: a vector of flavours, by its pointers.
+//!   vector-ints makes one; flavor-vector: a vector of flavours, by its pointers;
+//! - id-list, id-list-with-slots, id-list-global (its bytes in place): a list of objects by id (civ3/include/civ3/game/id_list.h) as its
+//!   inserts and removes leave it: slots in use below `last` and free ones on the free list, those
+//!   above `last` free and off it; or, for the first, a list without slots; each object's item base
+//!   a vtable whose slot 0, its deleting destructor, is a callback.
 
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{game_place, GenError};
@@ -190,6 +194,48 @@ fn dest(cx: &mut Cx, size: i64, null: bool) -> Result<i64, GenError> {
 
 fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
     Ok(match k.base {
+        "id-list" | "id-list-with-slots" | "id-list-global" => {
+            // The lists' resets and growths allocate unchecked (0x0056bcd4, 0x004c22d9): only running
+            // out of memory fails them.
+            cx.ctx.allocations_hold = true;
+            let none = k.base != "id-list-with-slots" && edge != Some(1) && (edge == Some(0) || cx.rng.random() < 0.2);
+            let cap = match edge {
+                Some(e) => [1, 4, 100][e],
+                None => cx.rng.choice(&[1, 2, 4, 8, 100]),
+            };
+            let list = if none {
+                le_words([0, 0, -1, 0, -1, cx.rng.randrange_to(101)])
+            } else {
+                let deleter = cx.guests["thiscall1"].entry();
+                let table = place(cx, &le_words([deleter]))?;
+                let mut used = Vec::with_capacity(cap as usize);
+                for _ in 0..cap {
+                    used.push(cx.rng.random() < 0.6);
+                }
+                let last = used.iter().rposition(|u| *u).map_or(-1, |i| i as i64);
+                let mut words = Vec::with_capacity(2 * cap as usize);
+                let (mut head, mut count) = (-1, 0);
+                for i in 0..cap {
+                    if used[i as usize] {
+                        let item = place(cx, &le_words([table, 0]))?;
+                        words.extend([-1, item]);
+                    } else if i < last {
+                        words.extend([head, 0]);
+                        head = i;
+                        count += 1;
+                    } else {
+                        words.extend([-1, 0]);
+                    }
+                }
+                let slots = place(cx, &le_words(words))?;
+                le_words([0, slots, head, count, last, cap])
+            };
+            if k.base == "id-list-global" {
+                Val::Bytes(Sparse { set: vec![1; list.len()], data: list })
+            } else {
+                Val::Int(place(cx, &list)?)
+            }
+        }
         "dword-list" => {
             // The pushes grow it by operator new unchecked (0x00403ad1): only running out of memory
             // fails them.
@@ -284,6 +330,9 @@ pub fn module() -> Module {
             KindDecl::new("escorters-record", COUNTS.len() as i64),
             KindDecl::new("int-vector", 2),
             KindDecl::new("int-vector-global", 2),
+            KindDecl::new("id-list", 3).guests(&[("thiscall1", None)]),
+            KindDecl::new("id-list-with-slots", 3).guests(&[("thiscall1", None)]),
+            KindDecl::new("id-list-global", 3).guests(&[("thiscall1", None)]),
             KindDecl::new("dword-list", 2),
             KindDecl::new("flavor-memory", 1),
             KindDecl::new("flavor-vector", 1),

@@ -14393,21 +14393,32 @@ args = ["one-of:0xfffff060,0xfffff448,0,1,1000,1999,2050"]
 globals = { game_setup_time_unit = "only-of:0,0,0,1", game_setup_start_year = "one-of:0xfffff060,0xfffff448,0", "game_setup_turns_per_timescale_part" = "table:7:only-of:0,1,10,50,100", "game_setup_time_units" = "table:7:only-of:1,2,5,10,20,25,50" }
 level = "native"
 
+# Every caller asks for 100 slots: the cities' (civ3/game/city.cpp), the start's (civ3/game/start_up.cpp) and the inserts' and puts' (civ3/game/id_list.cpp).
 [id_list_reset]
 address = 0x0056bc60
-recompiled = true
+args = ["ecx=id-list", "only-of:100"]
+returns = "none"
+level = "native"
 
+# Every caller passes 1, its objects to the deferred deletion: the citizens' renewal (civ3/game/city.cpp), the new game's (civ3/game/new_game.cpp) and the start's (civ3/game/start_up.cpp).
 [id_list_clear]
 address = 0x004c9220
-recompiled = true
+args = ["ecx=id-list", "only-of:1"]
+returns = "none"
+level = "native"
 
 [id_list_grow]
 address = 0x004c22c0
-recompiled = true
+args = ["ecx=id-list-with-slots"]
+returns = "none"
+level = "native"
 
 [deferred_delete]
 address = 0x005b0380
-recompiled = true
+args = ["ecx=pointer:8"]
+globals = { deferred_deletions = "id-list-global" }
+returns = "none"
+level = "native"
 
 # The scenario's unit types, terrains and resources (civ3/game/biq/). Their
 # records and sections are read from streams of the stdio world on BIQ data

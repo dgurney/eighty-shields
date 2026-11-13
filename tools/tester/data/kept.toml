@@ -1021,6 +1021,7 @@ debug_window_register = { frame = [], registers = [] }
 debug_window_reset = { frame = [], registers = [] }
 debug_window_surface_delete = { frame = [], registers = [] }
 decompress_file = { frame = [], registers = [] }
+deferred_delete = { frame = [], registers = [] }
 deferred_deletions_delete = { frame = [], registers = [] }
 deferred_deletions_destroy = { frame = [], registers = [] }
 deferred_deletions_initialize = { frame = [], registers = [] }
@@ -1673,7 +1674,10 @@ history_record_turn = { frame = [], registers = [] }
 history_write = { frame = [], registers = [] }
 history_years_since = { frame = [], registers = [] }
 holder_at = { frame = [], registers = [] }
+id_list_clear = { frame = [], registers = [] }
+id_list_grow = { frame = [], registers = [] }
 id_list_object = { frame = [], registers = [] }
+id_list_reset = { frame = [], registers = [] }
 implode = { frame = [], registers = [] }
 improvement_art_construct = { frame = [], registers = [] }
 improvement_art_free = { frame = [], registers = [] }

@@ -63,6 +63,23 @@ namespace id_list {
 // The game's lookup (0x00437870): IdList::object.
 uint32_t object(rc::Cpu& c, IdList list, int32_t id);
 
+// The list made of `capacity` free slots, its objects handed to the
+// deferred deletion and its old slots given back first.
+void reset(rc::Cpu& c, IdList list, int32_t capacity);
+
+// Its capacity doubled: the slots copied into new ones, the rest free and
+// empty, the old given back.
+void grow(rc::Cpu& c, IdList list);
+
+// Every slot emptied, its object deleted (its vtable's slot 0, with 1) or,
+// where `deferred`, handed to the deferred deletion; no free list.
+void clear(rc::Cpu& c, IdList list, bool deferred);
+
+// An object's list-item base put in the list that interface_update deletes
+// later (deferred_deletions): in a free slot, else after the last, the list
+// made at its first use and grown where it is full. None for null.
+void deferred_delete(rc::Cpu& c, uint32_t item);
+
 // An object put in the list as the game's makers inline the list's insert
 // (the airbases', radar towers' and outposts' and a player's new city): at
 // `id`, or for -1 in the first free slot or a new one, which `id` then is.
@@ -86,3 +103,7 @@ void put(rc::Cpu& c, uint32_t depth, IdList list, int32_t id, uint32_t obj);
 } // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::id_list::object, id_list_object);
+CIV3_NATIVE(thiscall, civ3::id_list::reset, id_list_reset);
+CIV3_NATIVE(thiscall, civ3::id_list::grow, id_list_grow);
+CIV3_NATIVE(thiscall, civ3::id_list::clear, id_list_clear);
+CIV3_NATIVE(thiscall, civ3::id_list::deferred_delete, deferred_delete);

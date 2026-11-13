@@ -1,12 +1,14 @@
-// The game's lookup of an object in a list by id and the insert its makers
-// inline (civ3/include/civ3/game/id_list.h).
+// The game's lists of objects by id (civ3/include/civ3/game/id_list.h):
+// the lookup, the insert its makers inline, the reset, growth and clear,
+// and the deferred deletion's list.
 
+#include "civ3/crt/runtime.h"
 #include "civ3/game/id_list.h"
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(id_list_reset);
-CIV3_RECOMPILED(id_list_grow);
-CIV3_RECOMPILED(deferred_delete);
+CIV3_HAND_WRITTEN(id_list_reset);
+CIV3_HAND_WRITTEN(id_list_grow);
+CIV3_HAND_WRITTEN(deferred_delete);
 
 namespace civ3::id_list {
 
@@ -20,6 +22,94 @@ uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 } // namespace
 
 uint32_t object(rc::Cpu&, IdList list, int32_t id) { return list.object(id); }
+
+namespace {
+
+// No free slots and none in use.
+void empty(IdList list) {
+	list.free_head() = -1;
+	list.free_count() = 0;
+	list.last() = -1;
+}
+
+} // namespace
+
+void reset(rc::Cpu& c, IdList list, int32_t capacity) {
+	if (list.slots().get()) {
+		empty(list);
+		for (int32_t i = 0; i < list.capacity(); ++i) {
+			list.slots()[u32(i)].next_free() = -1;
+			if (list.slots()[u32(i)].item()) direct<deferred_delete>(c, list.slots()[u32(i)].item());
+			list.slots()[u32(i)].item() = 0;
+		}
+		direct<crt::operator_delete>(c, gaddr<void>(list.slots().get()));
+		list.slots().set(0);
+	}
+	list.capacity() = capacity;
+	list.slots().set(direct<crt::operator_new>(c, u32(capacity) * sizeof(IdSlot::Layout)).addr);
+	empty(list);
+	for (int32_t i = 0; i < list.capacity(); ++i) {
+		list.slots()[u32(i)].next_free() = -1;
+		list.slots()[u32(i)].item() = 0;
+	}
+}
+
+void grow(rc::Cpu& c, IdList list) {
+	const int32_t old = list.capacity();
+	const uint32_t slots = list.slots().get();
+	list.capacity() = old * 2;
+	list.slots().set(direct<crt::operator_new>(c, u32(old) * 2 * sizeof(IdSlot::Layout)).addr);
+	for (int32_t i = 0; i < list.capacity(); ++i) {
+		const IdSlot to = list.slots()[u32(i)];
+		if (i < old) {
+			const IdSlot from(c, slots + u32(i) * sizeof(IdSlot::Layout));
+			to.next_free() = from.next_free().get();
+			to.item() = from.item().get();
+		} else {
+			to.next_free() = -1;
+			list.slots()[u32(i)].item() = 0;
+		}
+	}
+	direct<crt::operator_delete>(c, gaddr<void>(slots));
+}
+
+void clear(rc::Cpu& c, IdList list, bool deferred) {
+	empty(list);
+	if (!list.slots().get()) return;
+	for (int32_t i = 0; i < list.capacity(); ++i) {
+		list.slots()[u32(i)].next_free() = -1;
+		if (const uint32_t item = list.slots()[u32(i)].item()) {
+			if (deferred) direct<deferred_delete>(c, item);
+			else call_virtual(c, item, 0, {1});
+		}
+		list.slots()[u32(i)].item() = 0;
+	}
+}
+
+void deferred_delete(rc::Cpu& c, uint32_t item) {
+	if (!item) return;
+	const IdList list(c, globals::deferred_deletions);
+	if (!list.slots().get()) {
+		list.capacity() = start_capacity;
+		list.slots().set(direct<crt::operator_new>(c, start_capacity * sizeof(IdSlot::Layout)).addr);
+		empty(list);
+		for (int32_t i = 0; i < list.capacity(); ++i) {
+			list.slots()[u32(i)].next_free() = -1;
+			list.slots()[u32(i)].item() = 0;
+		}
+	}
+	if (list.last() == list.capacity() - 1 && list.free_count() == 0) grow(c, list);
+	int32_t id;
+	if (list.free_count() <= 0) {
+		id = list.last() += 1;
+	} else {
+		list.free_count() -= 1;
+		id = list.free_head();
+		list.free_head() = list.slots()[u32(id)].next_free();
+	}
+	list.slots()[u32(id)].item() = item;
+	list.slots()[u32(id)].next_free() = -1;
+}
 
 uint32_t insert(rc::Cpu& c, uint32_t depth, IdList list, int32_t& id, const std::function<uint32_t()>& make) {
 	const auto reset = [&] {
@@ -93,3 +183,7 @@ void put(rc::Cpu& c, uint32_t depth, IdList list, int32_t id, uint32_t obj) {
 } // namespace civ3::id_list
 
 CIV3_ADAPTER(id_list_object, civ3::id_list::object);
+CIV3_ADAPTER(id_list_reset, civ3::id_list::reset);
+CIV3_ADAPTER(id_list_grow, civ3::id_list::grow);
+CIV3_ADAPTER(id_list_clear, civ3::id_list::clear);
+CIV3_ADAPTER(deferred_delete, civ3::id_list::deferred_delete);

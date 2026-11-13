@@ -18,6 +18,11 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "all but an erase of the flavours from the count's to the end: its three callers, FLAV's reset, reader and write (0x0052d03d, 0x0052d427, flavors_write's call in civ3/game/biq/flavor.cpp), erase (first + count, last) only where the size is above the count; so nothing after the range moves down (0x0052dcda to 0x0052dd32) and the range is never empty (0x0052dd67)",
     },
     Unreachable {
+        name: "id_list_clear",
+        blocks: &[0x004C926D, 0x004C9271],
+        reason: "an object deleted at once through its vtable, for a flag of 0: every caller, all hand-written, passes 1, its objects to the deferred deletion (the citizens' renewal, civ3/game/city.cpp; the new game's, civ3/game/new_game.cpp; the start's, civ3/game/start_up.cpp)",
+    },
+    Unreachable {
         name: "flavor_set_defaults",
         blocks: &[0x0052CB59, 0x0052CC1F, 0x0052CC3C, 0x0052CC40, 0x0052CC5A, 0x0052CC69, 0x0052CC72, 0x0052CC7F, 0x0052CC9A],
         reason: "its inlined resize of the relations to seven, as int_vector_resize's: a capacity past 0x7fffffff (0x0052cb59); the insert at the end, whose move of the elements after the place (0x0052cc1f) and branch for elements after it (0x0052cc3c to 0x0052cc7f) never run; and the shrink's erase of [end, end) (0x0052cc9a)",
