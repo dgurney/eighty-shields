@@ -495,6 +495,7 @@ city_buildings_write = { frame = [], registers = [] }
 city_builds_for_mobilization = { frame = [], registers = [] }
 city_can_build_improvement = { frame = [], registers = [] }
 city_can_build_unit = { frame = [], registers = [] }
+city_can_conduct_espionage = { frame = [], registers = [] }
 city_can_draft = { frame = [], registers = [] }
 city_can_hurry = { frame = [], registers = [] }
 city_can_take_outside_shields = { frame = [], registers = [] }
@@ -609,6 +610,7 @@ city_form_units_scroll = { frame = [], registers = [] }
 city_form_wheel = { frame = [], registers = [] }
 city_get_order = { frame = [], registers = [] }
 city_grow = { frame = [], registers = [] }
+city_has_barracks = { frame = [], registers = [] }
 city_has_hud_icon = { frame = [], registers = [] }
 city_has_improvement = { frame = [], registers = [] }
 city_has_improvements = { frame = [], registers = [] }

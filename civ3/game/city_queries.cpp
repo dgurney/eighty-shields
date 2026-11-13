@@ -586,6 +586,38 @@ bool has_hud_icon(rc::Cpu& c, City city) {
 	return city.id() == Field<int32_t>(c.mem, globals::players_capital + u32(city.owner()) * player_size);
 }
 
+// Whether the city has barracks: a building of veteran_land_units that its
+// owner has not made obsolete by the building's tech.
+uint32_t has_barracks(rc::Cpu& c, City city) {
+	int32_t n = 0;
+	for (int32_t b = 0; b < building_count(c); ++b) {
+		if (!direct_at<has_improvement>(c, 0x14, city, b, true)) continue;
+		const int32_t obsolete = building(c, b).obsolete_by();
+		if (obsolete >= 0 && direct_at<players::has_tech>(c, 0x18, player(c, city.owner()), obsolete)) continue;
+		if (building(c, b).flags() & Building::veteran_land_units) ++n;
+	}
+	return n > 0;
+}
+
+// Whether the screen's player can carry out espionage from the city's box:
+// in its own city, with an intelligence agency and a spy's espionage that can
+// act, or in its capital with a diplomat's; in another's capital, with an
+// embassy there at peace, or with a spy planted.
+uint8_t can_conduct_espionage(rc::Cpu& c, City city) {
+	const int32_t owner = city.owner(), screen = Field<int32_t>(c.mem, globals::screen_player);
+	const Player p = player(c, u32(owner));
+	if (owner == screen) {
+		if (direct_at<players::count_wonders_with_small_flag>(c, 0xc, p, biq::Building::allows_spy_missions, city) > 0 &&
+		    static_cast<uint8_t>(virtual_at(c, 8, p.espionage()[1].addr, Espionage::can_act)))
+			return 1;
+		return city.id() == p.capital() && static_cast<uint8_t>(virtual_at(c, 8, p.espionage()[0].addr, Espionage::can_act));
+	}
+	if (city.id() != p.capital()) return 0;
+	const Player watcher = player(c, u32(screen));
+	if (watcher.embassy()[u32(owner)] && !watcher.at_war()[u32(owner)]) return 1;
+	return watcher.spy()[u32(owner)] != 0;
+}
+
 // The city's HUD icons, drawn on `surface` at (x, y), each kept with where
 // it is: for the screen's player's city its intelligence agency's (as
 // has_hud_icon's), and for its capital the capital's and, where its
@@ -887,6 +919,8 @@ CIV3_ADAPTER(city_count_teleport, civ3::cities::count_teleport);
 CIV3_ADAPTER(city_naval_bombard_building, civ3::cities::naval_bombard_building);
 CIV3_ADAPTER(city_bombard_building, civ3::cities::bombard_building);
 CIV3_ADAPTER(city_upgrade_type, civ3::cities::upgrade_type);
+CIV3_ADAPTER(city_has_barracks, civ3::cities::has_barracks);
+CIV3_ADAPTER(city_can_conduct_espionage, civ3::cities::can_conduct_espionage);
 CIV3_ADAPTER(city_has_hud_icon, civ3::cities::has_hud_icon);
 CIV3_ADAPTER(city_draw_hud_icon, civ3::cities::draw_hud_icon);
 CIV3_ADAPTER(building_defence_bonus_at, civ3::map::building_defence_bonus_at);

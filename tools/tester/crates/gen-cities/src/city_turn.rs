@@ -1481,7 +1481,7 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             if matches!(cx.ctx.function.as_str(), "city_base_destruct" | "city_base_delete" | "city_destruct" | "city_delete") {
                 citizen_items_deletable(cx, city)?;
             }
-            if matches!(cx.ctx.function.as_str(), "city_has_hud_icon" | "city_draw_hud_icon") {
+            if matches!(cx.ctx.function.as_str(), "city_has_hud_icon" | "city_draw_hud_icon" | "city_can_conduct_espionage") {
                 // Each player's espionages' slot 0x14 (player.h's Espionage::can_act), a callback.
                 let entry = cx.guests["thiscall0"].entry();
                 let words: Vec<i64> = (0..6).map(|i| if i == 5 { entry } else { 0 }).collect();
@@ -1496,6 +1496,20 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
                             let bytes = choice_bytes(cx.rng, 1, &[0, 0, 1], 32);
                             cx.st.write(g + cq::PLAYER_SIZE * k, &bytes);
                         }
+                    }
+                }
+                // The wars between the players, which are mutual (players_at_war), now and then.
+                if let Some(&g) = cx.places.get("players_at_war") {
+                    let mut wars = vec![[0u8; 32]; 32];
+                    for k in 0..32 {
+                        for o in (k + 1)..32 {
+                            let w = u8::from(cx.rng.random() < 0.3);
+                            wars[k][o] = w;
+                            wars[o][k] = w;
+                        }
+                    }
+                    for (k, row) in wars.iter().enumerate() {
+                        cx.st.write(g + cq::PLAYER_SIZE * k as i64, row);
                     }
                 }
                 // Now and then the city has an intelligence agency: a small wonder of allows_spy_missions

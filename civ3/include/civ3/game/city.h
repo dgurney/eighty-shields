@@ -418,6 +418,12 @@ namespace cities {
 
 // Whether it has an improvement: -1, none, it has.
 bool has_improvement(rc::Cpu& c, City city, int32_t building, bool include_auto);
+// Whether the city has barracks (0x004ae0d0): a building of
+// veteran_land_units its owner has not made obsolete.
+uint32_t has_barracks(rc::Cpu& c, City city);
+// Whether the screen's player can carry out espionage from the city's box
+// (0x004b9e40).
+uint8_t can_conduct_espionage(rc::Cpu& c, City city);
 // Whether the improvement is obsolete for its owner.
 bool improvement_obsolete(rc::Cpu& c, City city, int32_t building);
 // Whether an improvement beats the best so far: more production, the
@@ -888,6 +894,8 @@ CIV3_NATIVE(thiscall, civ3::cities::queue_add, city_queue_add);
 CIV3_NATIVE(thiscall, civ3::cities::resisting_citizens, city_resisting_citizens);
 CIV3_NATIVE(thiscall, civ3::cities::citizen_count, city_citizen_count);
 CIV3_NATIVE(thiscall, civ3::cities::count_citizens_of_race, city_count_citizens_of_race);
+CIV3_NATIVE(thiscall, civ3::cities::has_barracks, city_has_barracks);
+CIV3_NATIVE(thiscall, civ3::cities::can_conduct_espionage, city_can_conduct_espionage);
 CIV3_NATIVE(thiscall, civ3::cities::specialists_of, city_specialists_of);
 CIV3_NATIVE(thiscall, civ3::cities::citizens_in_mood, city_citizens_in_state);
 CIV3_NATIVE(thiscall, civ3::cities::idle_workers, city_idle_workers);

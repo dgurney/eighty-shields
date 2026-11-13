@@ -6194,7 +6194,10 @@ recompiled = true
 
 [city_can_conduct_espionage]
 address = 0x004b9e40
-recompiled = true
+args = ["ecx=turn-city"]
+globals = { map = "map-world", screen_player = "only-of:1,2,3" }
+returns = "al"
+level = "native"
 
 [city_espionage_menu]
 address = 0x004c18f0
@@ -22000,7 +22003,10 @@ level = "native"
 
 [city_has_barracks]
 address = 0x004ae0d0
-recompiled = true
+args = ["ecx=city-world"]
+globals = { map = "map-world" }
+returns = "eax"
+level = "native"
 
 [surface_text_width]
 address = 0x005fe560
