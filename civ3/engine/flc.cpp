@@ -91,6 +91,9 @@ CIV3_RECOMPILED(flc_player_attach);
 CIV3_RECOMPILED(sprite_copy);
 CIV3_RECOMPILED(palette_construct);
 CIV3_HAND_WRITTEN(flc_close);
+CIV3_HAND_WRITTEN(flc_destruct);
+CIV3_HAND_WRITTEN(flc_player_release);
+CIV3_HAND_WRITTEN(sprite_release);
 CIV3_HAND_WRITTEN(flc_load);
 CIV3_HAND_WRITTEN(flc_index);
 CIV3_HAND_WRITTEN(flc_next_frame);
@@ -273,6 +276,28 @@ CIV3_THISCALL(flc_close, 0) {
 	flc.header() = nullptr;
 	flc.file_size() = 0;
 	return r;
+}
+
+// The destructor (0x004c8c80): its vtable, its close, then its base's, the
+// FLC player's, inlined (flc_player_destruct, civ3/engine/animation_ends.cpp):
+// the player's vtable and release and its sprite.
+CIV3_THISCALL(flc_destruct, 0) {
+	const civ3::FlcPlayer player(c, c.ecx);
+	player.vtable() = civ3::globals::flc_vtable;
+	civ3::call_method(c, civ3_flc_close, player.addr);
+	player.vtable() = civ3::globals::flc_player_vtable;
+	civ3::call_method(c, civ3_flc_player_release, player.addr);
+	rc::wr32(c.mem, player.sprite().addr, civ3::globals::sprite_vtable);
+	return civ3::call_method(c, civ3_sprite_release, player.sprite().addr);
+}
+
+// The deleting destructor (0x004c8cf0): the destructor, then the FLC freed
+// where the flags' bit 0 is set.
+CIV3_THISCALL(flc_delete, 1) {
+	const uint32_t self = c.ecx;
+	civ3::call_method(c, civ3_flc_destruct, self);
+	if (A(0) & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(self));
+	return self;
 }
 
 // load(flags): the open file's bytes as the FLC's data, the file's view

@@ -62,12 +62,12 @@ use civ3_gen_world::files::one_file;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-pub const NAMES: [&str; 14] = [
+pub const NAMES: [&str; 16] = [
     "flc_construct", "flc_close", "flc_load", "flc_index", "flc_open", "flc_next_frame", "flc_decode_frame", "flc_chunk", "flc_color", "flc_delta_flc", "flc_black", "flc_byte_run",
-    "flc_fli_copy", "flc_delta_fli",
+    "flc_fli_copy", "flc_delta_fli", "flc_destruct", "flc_delete",
 ];
 // The functions the driver calls; it reaches the others through them.
-const DRIVEN: [&str; 4] = ["flc_construct", "flc_open", "flc_decode_frame", "flc_close"];
+const DRIVEN: [&str; 6] = ["flc_construct", "flc_open", "flc_decode_frame", "flc_close", "flc_destruct", "flc_delete"];
 
 // The world, at the start of BIG: the fields the stubs and guest objects read. The next palette
 // of the pool that the palette list makes, the jgl palette that the palettes' slot 0 makes, and
@@ -134,6 +134,8 @@ const OP_CONSTRUCT: i64 = 2;
 const OP_OPEN: i64 = 3;
 const OP_DECODE: i64 = 4;
 const OP_CLOSE: i64 = 5;
+const OP_DESTRUCT: i64 = 6;
+const OP_DELETE: i64 = 7;
 const OP_SIZE: i64 = 28;
 const SCRIPT_MAX: i64 = (LOG_AREA - SCRIPT) / OP_SIZE;
 
@@ -559,7 +561,8 @@ fn driver(name: &str, targets: &HashMap<&str, String>, kept: &HashMap<&str, (i64
         "jmp 18f",
         "11:"
     ];
-    for (op, f, nargs) in [(OP_CONSTRUCT, "flc_construct", 0), (OP_OPEN, "flc_open", 4), (OP_DECODE, "flc_decode_frame", 4), (OP_CLOSE, "flc_close", 0)] {
+    for (op, f, nargs) in [(OP_CONSTRUCT, "flc_construct", 0), (OP_OPEN, "flc_open", 4), (OP_DECODE, "flc_decode_frame", 4), (OP_CLOSE, "flc_close", 0),
+                           (OP_DESTRUCT, "flc_destruct", 0), (OP_DELETE, "flc_delete", 1)] {
         l.push(format!("cmp eax, {op}"));
         l.push(format!("jne {}f", 20 + op));
         for k in (0..nargs).rev() {
@@ -637,6 +640,16 @@ impl Script {
 
     fn close(self) -> Script {
         self.op(OP_CLOSE, FLC_AT, [0; 4], FLC_AT)
+    }
+
+    /// The FLC's end, as its owners' destructors and delete take it (open or closed).
+    fn destruct(self) -> Script {
+        self.op(OP_DESTRUCT, FLC_AT, [0; 4], FLC_AT)
+    }
+
+    /// Its deleting destructor with `flags`: 1 frees it (the stubs' free, which logs it).
+    fn delete(self, flags: i64) -> Script {
+        self.op(OP_DELETE, FLC_AT, [flags, 0, 0, 0], FLC_AT)
     }
 
     /// Every direction's frames, then its first again through the ring frame.
@@ -841,7 +854,7 @@ fn edge_cases(rng: &mut Random) -> Vec<Case> {
             }
         }
     }
-    let s = Script::default().construct().open(PATH, 0, 0, OWN_PALETTE).open(PATH, 0, 0, OWN_PALETTE).open(PATH, 0, 0, FROM_LIST).open(PATH, 0, 0, FROM_LIST).play(2, 3, 0, FLC_AT, 0).close();
+    let s = Script::default().construct().open(PATH, 0, 0, OWN_PALETTE).open(PATH, 0, 0, OWN_PALETTE).open(PATH, 0, 0, FROM_LIST).open(PATH, 0, 0, FROM_LIST).play(2, 3, 0, FLC_AT, 0).close().destruct();
     cases.push(Case { list_nodes: 1, ..Case::new(data.clone(), s, 16, 8) });
     let open_decode_close = || Script::default().construct().open_plain().decode(0, 0, FLC_AT, 0).close();
     // open's failures, and open without a path.
@@ -867,14 +880,14 @@ fn edge_cases(rng: &mut Random) -> Vec<Case> {
     cases.push(Case::new(Input::of(&bad), open_decode_close(), 16, 8));
     let s = Script::default().construct().open(0, 0, PALETTE_AT, 0).open_plain().open(0, CACHED, PALETTE_AT, 0).play(2, 3, 0, FLC_AT, 0).close().open(0, 0, PALETTE_AT, 0);
     cases.push(Case::new(data.clone(), s, 16, 8));
-    let s = Script::default().construct().open_plain().play(2, 3, 0, FLC_AT, 0).open(PATH, COPY, PALETTE_AT, 0).play(2, 3, 0, FLC_AT, 0).close();
+    let s = Script::default().construct().open_plain().play(2, 3, 0, FLC_AT, 0).open(PATH, COPY, PALETTE_AT, 0).play(2, 3, 0, FLC_AT, 0).destruct();
     cases.push(Case::new(data.clone(), s, 16, 8));
     // close with the objects the FLC owns.
     let mut s = Script::default().construct().open(PATH, 0, 0, OWN_PALETTE);
     for (off, obj) in [(0x5c, OWNED_AT), (0x60, OWNED_AT + 4), (0x64, POOL + 8 * PALETTE_SIZE), (0x68, POOL + 9 * PALETTE_SIZE), (0x6c, OWNED_AT + 8), (0x70, OWNED_AT + 12)] {
         s = s.set(FLC_AT + off, obj);
     }
-    cases.push(Case::new(data.clone(), s.close().close(), 16, 8));
+    cases.push(Case::new(data.clone(), s.close().close().delete(0).construct().open_plain().delete(1), 16, 8));
     // Files cut short after a frame: the index and the decoder go on into empty frames. (Cut
     // inside a frame, the chunk sizes lead anywhere.)
     let mut ends = vec![0x80usize];

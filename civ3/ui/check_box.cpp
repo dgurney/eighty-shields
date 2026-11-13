@@ -5,6 +5,9 @@
 #include "civ3/ui/check_box.h"
 
 CIV3_HAND_WRITTEN(form_construct);
+CIV3_HAND_WRITTEN(form_destruct);
+CIV3_HAND_WRITTEN(check_box_form_part_destruct);
+CIV3_HAND_WRITTEN(list_part_destruct);
 CIV3_HAND_WRITTEN(cursor_refresh);
 CIV3_RECOMPILED(list_part_construct);
 CIV3_RECOMPILED(list_part_reset);
@@ -119,6 +122,16 @@ void check_box_set_checked(rc::Cpu& c, CheckBox self, uint32_t mask) {
 }
 
 } // namespace civ3::ui
+
+// The complete check box's destructor (0x0052e3e0), the preferences'
+// boxes', whose array's iterator takes it: its check box part's at 0x20,
+// its list part's at 0x598, then its form's (a tail jump).
+CIV3_THISCALL(check_box_complete_destruct, 0) {
+	const uint32_t self = c.ecx;
+	civ3::call_method(c, civ3_check_box_form_part_destruct, self + 0x20);
+	civ3::call_method(c, civ3_list_part_destruct, self + 0x598);
+	return civ3::call_method(c, civ3_form_destruct, self);
+}
 
 CIV3_ADAPTER(check_box_construct, civ3::ui::check_box_construct);
 CIV3_ADAPTER(check_box_form_part_destruct, civ3::ui::check_box_destruct);

@@ -410,3 +410,12 @@ CIV3_THISCALL(civilization_get_noun, 0) {
 	const civ3::biq::Civilization r(c, c.ecx);
 	return grammar(c, r.gender(), r.plurality(), r.noun().addr);
 }
+
+// Its slots has_trait (the trait's bit of `traits`, the shift's count taken
+// mod 32) and get_free_tech (the free tech at `i`, unchecked).
+CIV3_THISCALL(civilization_has_trait, 1) {
+	return (civ3::biq::Civilization(c, c.ecx).traits() & (1u << (A(0) & 31))) != 0 ? 1u : 0u;
+}
+CIV3_THISCALL(civilization_get_free_tech, 1) {
+	return rc::rd32(c.mem, civ3::biq::Civilization(c, c.ecx).free_techs().addr + 4 * A(0));
+}

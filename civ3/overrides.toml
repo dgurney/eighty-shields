@@ -819,6 +819,14 @@ popup_base_vtable = { address = 0x00666240 }
 popup_part_base_vtable = { address = 0x0066622c }
 arena_object_vtable = { address = 0x006653c8 }
 sprite_vtable = { address = 0x0066544c }
+# The animations' parts' vtables (civ3/engine/animation_ends.cpp): the
+# animation's base's and its list's (at 0x44), its summary's (C3X's
+# AnimationSummary) and the base of the animations' info (C3X's
+# Animation_Info).
+animation_base_vtable = { address = 0x0066547c, size = 4 }
+animation_list_vtable = { address = 0x00665484, size = 4 }
+animation_summary_vtable = { address = 0x00665494, size = 4 }
+animation_info_base_vtable = { address = 0x006654a0, size = 4 }
 # And those that the victory check's and the hotseat vote's inline
 # destructors store (civ3/game/victory.cpp): the popup's member at 0x1468's,
 # its virtual bases', and those of its part at 0x14c8; the vtables of a
@@ -7188,10 +7196,12 @@ args = ["ecx=advisors-map-view"]
 returns = "none"
 level = "readable"
 
-# Its rows' destructor [guess: a row of tiles]: the vector at 4 freed.
+# Its rows' destructor [guess: a row of tiles]: the vector at 4 freed, on a
+# row whose storage is none or a block (object_ends.rs).
 [advisors_map_view_row_destruct]
 address = 0x005780c0
-recompiled = true
+args = ["ecx=end-object"]
+level = "readable"
 
 [advisor_click]
 address = 0x0049dfc0
@@ -8051,6 +8061,18 @@ level = "readable"
 [civilization_get_noun]
 address = 0x0059c6e0
 args = ["ecx=biq-civilization"]
+level = "readable"
+
+[civilization_has_trait]
+address = 0x0053a080
+args = ["ecx=biq-civilization", "int32"]
+level = "readable"
+
+# Its callers' indexes are below the free techs' count (player_start's, the
+# four of default_free_techs in civ3/game/game_start.cpp).
+[civilization_get_free_tech]
+address = 0x0053a0a0
+args = ["ecx=biq-civilization", "span:0,3"]
 level = "readable"
 
 [government_leader_title]
@@ -9424,14 +9446,6 @@ address = 0x00419160
 args = ["ecx=drawing-sprite-deleted", "drawing-sprite-delete-flags"]
 globals = { jgl = "drawing-jgl" }
 level = "readable"
-
-[flc_destruct]
-address = 0x004c8c80
-recompiled = true
-
-[flc_player_destruct]
-address = 0x004034e0
-recompiled = true
 
 [mp_close]
 address = 0x00499940
@@ -10956,6 +10970,21 @@ address = 0x0058b5d0
 args = ["ecx=replay", "only-of:0,1,2,3,4,5,6,11,13,14,15", "only-of:0,1,2,3,7,10", "only-of:0,5,40,135", "only-of:0,3,50,136", "string-or-null", "only-of:0,1,3,8"]
 globals = { "game+0x54" = "only-of:0,1,2,5", replay_turn_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", replay_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_rpls = "image", str_rplt = "image", str_rple = "image" }
 returns = "none"
+level = "native"
+
+# The turns up to the game's added (replay_add inlines it), and that with
+# the cursor at the first turn, whose argument nothing reads.
+[replay_catch_up]
+address = 0x0058b7b0
+args = ["ecx=replay"]
+globals = { "game+0x54" = "only-of:0,1,2,5", replay_turn_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", replay_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_rpls = "image", str_rplt = "image", str_rple = "image" }
+returns = "none"
+level = "native"
+
+[replay_first_turn_caught_up]
+address = 0x0058b8e0
+args = ["ecx=replay", "int32"]
+globals = { "game+0x54" = "only-of:0,1,2,5", replay_turn_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", replay_entry_vtable = "vtable:thiscall1@0,record1@8,record_read@0xc,record0@0x10", str_rpls = "image", str_rplt = "image", str_rple = "image" }
 level = "native"
 
 [replay_write]
@@ -15593,6 +15622,18 @@ level = "readable"
 
 [flc_close]
 address = 0x00600d20
+test = "flc"
+level = "readable"
+
+# Its destructor and deleting destructor (an FLC's owners' ends), which the
+# flc test's scripts run on open and closed FLCs.
+[flc_destruct]
+address = 0x004c8c80
+test = "flc"
+level = "readable"
+
+[flc_delete]
+address = 0x004c8cf0
 test = "flc"
 level = "readable"
 
@@ -28961,6 +29002,33 @@ args = ["ecx=drawing-sprite", "span:1,1024", "span:1,768"]
 level = "readable"
 globals = { jgl = "drawing-jgl" }
 
+# The animations' parts' ends (civ3/engine/animation_ends.cpp): the FLC
+# player whole (drawing-player), the others on blocks of their sizes
+# (object_ends.rs), the base's list's array none or a block.
+[flc_player_destruct]
+address = 0x004034e0
+args = ["ecx=drawing-player"]
+returns = "none"
+level = "readable"
+
+[animation_base_destruct]
+address = 0x00403700
+args = ["ecx=end-object"]
+returns = "none"
+level = "readable"
+
+[animation_summary_destruct]
+address = 0x00403c60
+args = ["ecx=end-object"]
+returns = "none"
+level = "readable"
+
+[animation_info_base_destruct]
+address = 0x00403d00
+args = ["ecx=end-object"]
+returns = "none"
+level = "readable"
+
 [flc_player_release]
 address = 0x005f7d90
 args = ["ecx=drawing-player"]
@@ -31361,9 +31429,13 @@ address = 0x0061de30
 args = ["ecx=check-box-memory", "check-box-derived"]
 level = "native"
 
+# The complete check box's destructor, whose parts' destructors are the
+# stubs, on a block of its size (object_ends.rs).
 [check_box_complete_destruct]
 address = 0x0052e3e0
-recompiled = true
+args = ["ecx=end-object"]
+returns = "none"
+level = "readable"
 
 
 
@@ -34871,7 +34943,10 @@ level = "readable"
 
 [right_click_menu_destruct]
 address = 0x004d7a70
-recompiled = true
+args = ["ecx=right-click-menu"]
+globals = { menu_hooks = "only-of:0", "menu_hooks+4" = "only-of:0" }
+returns = "none"
+level = "readable"
 
 [notice_popup_initialize]
 address = 0x0049e8f0
@@ -35070,13 +35145,33 @@ args = ["ecx=zeros:8"]
 returns = "eax"
 level = "readable"
 
+# Its destructor, deleting destructors and its entries' destructor, on the
+# book as popup-destructed's (its lists of entries none or blocks,
+# object_ends.rs), the game popup's parts the stubs'.
 [history_book_destruct]
 address = 0x0053e200
-recompiled = true
+args = ["ecx=end-object"]
+globals = { name_list_vbtable = "image", jgl = "drawing-jgl" }
+returns = "none"
+level = "readable"
+
+[history_book_delete]
+address = 0x0053e1e0
+args = ["ecx=end-object", "one-of:0,1"]
+globals = { name_list_vbtable = "image", jgl = "drawing-jgl" }
+level = "readable"
+
+[history_book_surface_delete]
+address = 0x0053f400
+args = ["ecx=end-object", "one-of:0,1"]
+globals = { name_list_vbtable = "image", jgl = "drawing-jgl" }
+level = "readable"
 
 [history_book_entry_destruct]
 address = 0x0053f3e0
-recompiled = true
+args = ["ecx=end-object"]
+returns = "none"
+level = "readable"
 
 [hall_of_fame_initialize]
 address = 0x0053f410
@@ -35906,7 +36001,9 @@ recompiled = true
 
 [tile_base_destruct]
 address = 0x005e9890
-recompiled = true
+args = ["ecx=tile"]
+returns = "none"
+level = "native"
 
 # What map_neighbor_index calls that is recompiled (#341): the number of an
 # offset among the first n around a tile.

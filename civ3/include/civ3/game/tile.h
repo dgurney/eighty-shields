@@ -196,6 +196,7 @@ void reset(rc::Cpu& c, Tile t, int32_t type);
 // The base's.
 namespace base {
 
+void destruct(rc::Cpu& c, Tile t);
 Tile scalar_deleting_destructor(rc::Cpu& c, Tile t, uint32_t flags);
 bool has_railroad(rc::Cpu& c, Tile t, uint32_t player);
 bool has_road(rc::Cpu& c, Tile t, uint32_t player);
@@ -445,6 +446,7 @@ CIV3_NATIVE(thiscall, civ3::tile::clear_flags, tile_clear_flags);
 CIV3_NATIVE(thiscall, civ3::tile::set_flags, tile_set_flags);
 CIV3_NATIVE(thiscall, civ3::tile::set_resource, tile_set_resource);
 CIV3_NATIVE(thiscall, civ3::tile::reset, tile_reset);
+CIV3_NATIVE(thiscall, civ3::tile::base::destruct, tile_base_destruct);
 CIV3_NATIVE(thiscall, civ3::tile::base::scalar_deleting_destructor, tile_base_scalar_deleting_destructor);
 CIV3_NATIVE(thiscall, civ3::tile::base::has_railroad, tile_base_has_railroad);
 CIV3_NATIVE(thiscall, civ3::tile::base::has_road, tile_base_has_road);

@@ -554,6 +554,9 @@ void set_resource(Cpu& c, Tile t, int32_t v) {
 
 namespace base {
 
+// The base's destructor (0x005e9890): its vtable.
+void destruct(Cpu&, Tile t) { t.vtable() = globals::tile_base_vtable; }
+
 Tile scalar_deleting_destructor(Cpu& c, Tile t, uint32_t flags) {
 	t.vtable() = globals::tile_base_vtable;
 	if (flags & 1) direct<crt::operator_delete>(c, t.addr);
@@ -781,6 +784,7 @@ CIV3_ADAPTER(tile_base_get_overlays, civ3::tile::base::get_overlays);
 CIV3_ADAPTER(tile_base_clear_flags, civ3::tile::base::clear_flags);
 CIV3_ADAPTER(tile_base_set_flags, civ3::tile::base::set_flags);
 CIV3_ADAPTER(tile_base_set_resource, civ3::tile::base::set_resource);
+CIV3_ADAPTER(tile_base_destruct, civ3::tile::base::destruct);
 CIV3_ADAPTER(tile_base_city_owner, civ3::tile::base::city_owner);
 CIV3_ADAPTER(tile_base_building_owner, civ3::tile::base::building_owner);
 CIV3_ADAPTER(tile_base_set_terrain_at, civ3::tile::base::set_terrain_at);

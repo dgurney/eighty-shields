@@ -120,6 +120,10 @@ int32_t entry_size(rc::Cpu& c, ReplayEntry e);
 // the entry's destructors.
 void clear(rc::Cpu& c, Replay r);
 void add_first_turn(rc::Cpu& c, Replay r);
+// The turns up to the game's added, and that with the cursor set at the
+// first turn, whose turn it returns.
+void catch_up(rc::Cpu& c, Replay r);
+uint32_t first_turn_caught_up(rc::Cpu& c, Replay r, uint32_t unused);
 void destruct_turn(rc::Cpu& c, ReplayTurn t);
 void destruct_entry(rc::Cpu& c, ReplayEntry e);
 
@@ -134,6 +138,8 @@ CIV3_NATIVE(thiscall, civ3::replay::add_first_turn, replay_add_first_turn);
 CIV3_NATIVE(thiscall, civ3::replay::destruct_turn, replay_turn_destruct);
 CIV3_NATIVE(thiscall, civ3::replay::destruct_entry, replay_entry_destruct);
 CIV3_NATIVE(thiscall, civ3::replay::add, replay_add);
+CIV3_NATIVE(thiscall, civ3::replay::catch_up, replay_catch_up);
+CIV3_NATIVE(thiscall, civ3::replay::first_turn_caught_up, replay_first_turn_caught_up);
 CIV3_NATIVE(thiscall, civ3::replay::write, replay_write);
 CIV3_NATIVE(thiscall, civ3::replay::read, replay_read);
 CIV3_NATIVE(thiscall, civ3::replay::size, replay_record_size);

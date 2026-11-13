@@ -240,11 +240,11 @@ void destruct(Cpu& c, Replay r) {
 	call_method(c, civ3_dataio_destruct, r.addr);
 }
 
-// The new turns' bytes at 0x24 are a byte of the original's frame that
-// nothing set, which nothing reads; their turn is the last's plus one, and
-// so on, and a turn the heap had no memory for is written at 0.
-void add(Cpu& c, Replay r, uint8_t kind, uint8_t player, int16_t x, int16_t y, gaddr<const char> text,
-         uint8_t other) {
+// The turns up to the game's added (0x0058b7b0, which add inlines): their
+// bytes at 0x24 are a byte of the original's frame that nothing set, which
+// nothing reads; their turn is the last's plus one, and so on, and a turn
+// the heap had no memory for is written at 0.
+void catch_up(Cpu& c, Replay r) {
 	const ReplayTurn last = last_turn(r);
 	const int32_t behind = static_cast<int32_t>(u32(the_game(c).turn()) - u32(last.turn()));
 	for (int32_t k = 1; k <= behind; ++k) {
@@ -255,6 +255,20 @@ void add(Cpu& c, Replay r, uint8_t kind, uint8_t player, int16_t x, int16_t y, g
 		push_back(c, r.turns(), t.addr);
 		r.turn_count() += 1;
 	}
+}
+
+// The turns caught up, then the cursor at the first turn's node: that
+// turn (0x0058b8e0). Its argument is not read.
+uint32_t first_turn_caught_up(Cpu& c, Replay r, uint32_t) {
+	direct<catch_up>(c, r);
+	const uint32_t node = Field<uint32_t>(c.mem, r.turns());
+	r.cursor() = node;
+	return Field<uint32_t>(c.mem, node + 8);
+}
+
+void add(Cpu& c, Replay r, uint8_t kind, uint8_t player, int16_t x, int16_t y, gaddr<const char> text,
+         uint8_t other) {
+	catch_up(c, r);
 	const ReplayTurn now = last_turn(r);
 	const ReplayEntry e = new_entry(c);
 	Field<uint8_t>(c.mem, e.addr + 0x1c) = kind;
@@ -408,6 +422,8 @@ CIV3_THISCALL(replay_entry_delete, 1) {
 }
 CIV3_ADAPTER(replay_destruct, civ3::replay::destruct);
 CIV3_ADAPTER(replay_add, civ3::replay::add);
+CIV3_ADAPTER(replay_catch_up, civ3::replay::catch_up);
+CIV3_ADAPTER(replay_first_turn_caught_up, civ3::replay::first_turn_caught_up);
 CIV3_ADAPTER(replay_write, civ3::replay::write);
 CIV3_ADAPTER(replay_read, civ3::replay::read);
 CIV3_ADAPTER(replay_record_size, civ3::replay::size);

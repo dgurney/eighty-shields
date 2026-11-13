@@ -99,6 +99,7 @@ advisors_load = { frame = [], registers = [] }
 advisors_load_all = { frame = [], registers = [] }
 advisors_load_texts = { frame = [], registers = [] }
 advisors_map_view_destruct = { frame = [], registers = [] }
+advisors_map_view_row_destruct = { frame = [], registers = [] }
 advisors_mouse_down = { frame = [], registers = [] }
 advisors_mouse_move = { frame = [], registers = [] }
 advisors_mouse_up = { frame = [], registers = [] }
@@ -167,6 +168,8 @@ airfield_remove = { frame = [], registers = [] }
 airfield_transfer = { frame = [], registers = [] }
 airport_icon_destroy = { frame = [], registers = [] }
 airport_icon_initialize = { frame = [], registers = [] }
+animation_base_destruct = { frame = [], registers = [] }
+animation_info_base_destruct = { frame = [], registers = [] }
 animation_info_frame_count = { frame = [], registers = [] }
 animation_set_target = { frame = [], registers = [] }
 animator_add_message = { frame = [], registers = [] }
@@ -178,6 +181,7 @@ animator_draw_marker = { frame = [], registers = [] }
 animator_draw_units = { frame = [], registers = [] }
 animator_drop_unit = { frame = [], registers = [] }
 animator_end_message = { frame = [], registers = [] }
+animation_summary_destruct = { frame = [], registers = [] }
 animator_destruct = { frame = [], registers = [] }
 animator_end_messages = { frame = [], registers = [] }
 animator_forget_unit = { frame = [], registers = [] }
@@ -368,6 +372,7 @@ campaign_screen_part_delete = { frame = [], registers = [] }
 campaign_screen_show = { frame = [], registers = [] }
 check_box_attach = { frame = [], registers = [] }
 check_box_chosen = { frame = [], registers = [] }
+check_box_complete_destruct = { frame = [], registers = [] }
 check_box_construct = { frame = [], registers = [] }
 check_box_delete = { frame = [], registers = [] }
 check_box_draw_row = { frame = [], registers = [] }
@@ -751,10 +756,12 @@ city_zoom_to = { frame = [], registers = [] }
 civ3_folder = { frame = [], registers = [] }
 civilization_color = { frame = [], registers = [] }
 civilization_get_adjective = { frame = [], registers = [] }
+civilization_get_free_tech = { frame = [], registers = [] }
 civilization_get_leader_name = { frame = [], registers = [] }
 civilization_get_leader_title = { frame = [], registers = [] }
 civilization_get_name = { frame = [], registers = [] }
 civilization_get_noun = { frame = [], registers = [] }
+civilization_has_trait = { frame = [], registers = [] }
 civilization_text_color = { frame = [], registers = [] }
 civilopedia_building_construct = { frame = [], registers = [] }
 civilopedia_building_delete = { frame = [], registers = [] }
@@ -1470,8 +1477,10 @@ flc_close = { frame = [], registers = [] }
 flc_color = { frame = [], registers = [] }
 flc_construct = { frame = [], registers = [] }
 flc_decode_frame = { frame = [], registers = [] }
+flc_delete = { frame = [], registers = [] }
 flc_delta_flc = { frame = [], registers = [] }
 flc_delta_fli = { frame = [], registers = [] }
+flc_destruct = { frame = [], registers = [] }
 flc_fli_copy = { frame = [], registers = [] }
 flc_index = { frame = [], registers = [] }
 flc_load = { frame = [], registers = ["ecx", "edx"] }
@@ -1480,6 +1489,7 @@ flc_open = { frame = [], registers = [] }
 flc_player_attach = { frame = [], registers = [] }
 flc_player_construct = { frame = [], registers = [] }
 flc_player_decode = { frame = [], registers = [] }
+flc_player_destruct = { frame = [], registers = [] }
 flc_player_release = { frame = [], registers = [] }
 flc_player_sprite = { frame = [], registers = [] }
 flush_paint_messages = { frame = [], registers = [] }
@@ -1716,9 +1726,13 @@ high_scores_read = { frame = [], registers = [] }
 high_scores_write = { frame = [], registers = [] }
 history_add_turn = { frame = [], registers = [] }
 history_book_construct = { frame = [], registers = [] }
+history_book_delete = { frame = [], registers = [] }
 history_book_destroy = { frame = [], registers = [] }
+history_book_destruct = { frame = [], registers = [] }
 history_book_entry_construct = { frame = [], registers = [] }
+history_book_entry_destruct = { frame = [], registers = [] }
 history_book_initialize = { frame = [], registers = [] }
+history_book_surface_delete = { frame = [], registers = [] }
 history_clear = { frame = [], registers = [] }
 history_construct = { frame = [], registers = [] }
 history_construct_turn = { frame = [], registers = [] }
@@ -2982,6 +2996,7 @@ remove_autosaves = { frame = [], registers = [] }
 rename = { frame = [], registers = [] }
 replay_add = { frame = [], registers = [] }
 replay_add_first_turn = { frame = [], registers = [] }
+replay_catch_up = { frame = [], registers = [] }
 replay_clear = { frame = [], registers = [] }
 replay_construct = { frame = [], registers = [] }
 replay_delete = { frame = [], registers = [] }
@@ -2992,6 +3007,7 @@ replay_entry_destruct = { frame = [], registers = [] }
 replay_entry_read = { frame = [], registers = [] }
 replay_entry_size = { frame = [], registers = [] }
 replay_entry_write = { frame = [], registers = [] }
+replay_first_turn_caught_up = { frame = [], registers = [] }
 replay_initialize = { frame = [], registers = [] }
 replay_read = { frame = [], registers = [] }
 replay_record_size = { frame = [], registers = [] }
@@ -3019,6 +3035,7 @@ rewind = { frame = [], registers = [] }
 right_click_menu_construct = { frame = [], registers = [] }
 right_click_menu_delete = { frame = [], registers = [] }
 right_click_menu_destroy = { frame = [], registers = [] }
+right_click_menu_destruct = { frame = [], registers = [] }
 right_click_menu_drag = { frame = [], registers = [] }
 right_click_menu_flip_drag = { frame = [], registers = [] }
 right_click_menu_initialize = { frame = [], registers = [] }
@@ -3742,6 +3759,7 @@ tile_base_city_owner = { frame = [], registers = [] }
 tile_base_clear_flags = { frame = [], registers = [] }
 tile_base_commerce = { frame = [], registers = [] }
 tile_base_construct = { frame = [], registers = [] }
+tile_base_destruct = { frame = [], registers = [] }
 tile_base_food = { frame = [], registers = [] }
 tile_base_get_overlays = { frame = [], registers = [] }
 tile_base_has_railroad = { frame = [], registers = [] }

@@ -39,7 +39,7 @@ CIV3_HAND_WRITTEN(scenario_researcher_name);
 CIV3_RECOMPILED(player_suggest_research);
 CIV3_RECOMPILED(context_menu_construct);
 CIV3_RECOMPILED(context_menu_make_window);
-CIV3_RECOMPILED(context_menu_destruct);
+CIV3_HAND_WRITTEN(context_menu_destruct);
 CIV3_RECOMPILED(sprite_construct);
 CIV3_RECOMPILED(sprite_release);
 CIV3_HAND_WRITTEN(picker_construct);

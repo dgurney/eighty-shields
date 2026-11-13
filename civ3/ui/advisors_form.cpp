@@ -22,7 +22,7 @@ CIV3_RECOMPILED(close_popups);
 CIV3_RECOMPILED(button_destruct_members);
 CIV3_RECOMPILED(button_base_destruct);
 CIV3_RECOMPILED(form_destruct);
-CIV3_RECOMPILED(advisors_map_view_row_destruct);
+CIV3_HAND_WRITTEN(advisors_map_view_row_destruct);
 CIV3_HAND_WRITTEN(surface_destruct);
 CIV3_HAND_WRITTEN(advisors_map_view_destruct);
 CIV3_HAND_WRITTEN(window_shown);
@@ -312,6 +312,15 @@ CIV3_ADAPTER(advisors_open, civ3::ui::advisors_open);
 CIV3_ADAPTER(advisors_destruct, civ3::ui::advisors_destruct);
 CIV3_ADAPTER(advisors_delete, civ3::ui::advisors_delete);
 CIV3_ADAPTER(advisors_surface_delete, civ3::ui::advisors_surface_delete);
+
+// A row of the map view's (0x18 bytes) [guess: a row of tiles]: its vector
+// at 4's storage freed and its first, last and end cleared.
+CIV3_THISCALL(advisors_map_view_row_destruct, 0) {
+	const uint32_t row = c.ecx;
+	civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(rc::rd32(c.mem, row + 8)));
+	for (const uint32_t at : {8u, 0xcu, 0x10u}) rc::wr32(c.mem, row + at, 0);
+	return 0;
+}
 
 // The map view's destructor (the advisors' form's at 0x41e0, the main
 // screen's and another's): its array of rows, new[]'s, and its tiles'

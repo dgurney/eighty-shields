@@ -465,6 +465,31 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
         "animator_destruct" => animator(cx, edge)?,
         // Their members' destructors are the tester's stubs.
         "command_button_destruct" => block(cx, 0x6DC)?,
+        // The animation's base (its 0x188 bytes, animation.h), its list's array none or a block.
+        "animation_base_destruct" => {
+            let at = block(cx, 0x188)?;
+            let array = if edge == Some(0) || cx.rng.random() < 0.3 { 0 } else { block(cx, 0x10)? };
+            cx.st.write(at + 0x48, &d(array));
+            at
+        }
+        "animation_summary_destruct" => block(cx, 0x30)?,
+        "check_box_complete_destruct" => block(cx, 0x694)?,
+        "history_book_destruct" | "history_book_delete" => history_book(cx, edge)?,
+        "history_book_surface_delete" => history_book(cx, edge)? + 0x274,
+        // An entry of the history book's lists: its block none or one of the heap.
+        "history_book_entry_destruct" => {
+            let at = block(cx, 8)?;
+            let held = if edge == Some(0) || cx.rng.random() < 0.3 { 0 } else { block(cx, 0x10)? };
+            cx.st.write(at, &d(held));
+            at
+        }
+        "advisors_map_view_row_destruct" => {
+            let at = block(cx, 0x18)?;
+            let storage = if edge == Some(0) || cx.rng.random() < 0.3 { 0 } else { block(cx, 0x20)? };
+            cx.st.write(at + 8, &d(storage));
+            at
+        }
+        "animation_info_base_destruct" => block(cx, 0x28)?,
         // A map message (0x170 bytes) and its timer at 0x38, made in place.
         "map_message_destruct" | "map_message_delete" => {
             let at = block(cx, 0x170)?;
@@ -541,6 +566,25 @@ fn main_gui(cx: &mut Cx) -> R<i64> {
         cx.st.write32(game_popup + list + 0x2C, 0);
     }
     cx.st.write32(civ3_gen_stubs::consts::POPUP_ANCHOR, game_popup);
+    Ok(at)
+}
+
+/// The history book at its end (0x2890 bytes): a game popup as popup-destructed's (its name lists'
+/// vbtables, their nodes none, the stubs' popup anchor), its entries' and lines' blocks none or of
+/// the heap.
+fn history_book(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    let at = block(cx, 0x2890)?;
+    for list in [0x13E8, 0x1418] {
+        cx.st.write(at + list + 4, &d(cx.places["name_list_vbtable"]));
+        cx.st.write32(at + list + 0x2C, 0);
+    }
+    cx.st.write32(civ3_gen_stubs::consts::POPUP_ANCHOR, at);
+    let mut cells: Vec<i64> = (0..11).map(|k| 0x26B8 + 8 * k).chain((0..5).map(|k| 0x2710 + 8 * k)).collect();
+    cells.extend((0..8).map(|k| 0x2738 + 4 * k));
+    for cell in cells {
+        let held = if edge == Some(0) || cx.rng.random() < 0.5 { 0 } else { block(cx, 0x10)? };
+        cx.st.write(at + cell, &d(held));
+    }
     Ok(at)
 }
 

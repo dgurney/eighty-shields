@@ -35,8 +35,10 @@ CIV3_HAND_WRITTEN(scroll_bar_construct);
 CIV3_HAND_WRITTEN(scroll_bar_reset);
 CIV3_HAND_WRITTEN(timer_construct);
 CIV3_HAND_WRITTEN(game_popup_construct);
-CIV3_RECOMPILED(right_click_menu_destruct);
-CIV3_RECOMPILED(history_book_destruct);
+CIV3_HAND_WRITTEN(right_click_menu_destruct);
+CIV3_HAND_WRITTEN(context_menu_destruct);
+CIV3_HAND_WRITTEN(history_book_destruct);
+CIV3_HAND_WRITTEN(history_book_delete);
 CIV3_HAND_WRITTEN(arena_list_destruct);
 CIV3_RECOMPILED(diplomacy_form_destruct);
 CIV3_HAND_WRITTEN(diplomacy_form_construct);
@@ -420,6 +422,9 @@ CIV3_CDECL(scenario_list_biq_destroy) { return destroy_guarded_list(c, globals::
 // whose fields after the context menu's are the map's drag state
 // (map_drag): cleared, with its 0x4 1, as a click resets it but for its
 // flag at 0x18 (main_screen.cpp's reset_drag).
+// Its destructor (0x004d7a70), the context menu's (a tail jump).
+CIV3_THISCALL(right_click_menu_destruct, 0) { return civ3::call_method(c, civ3_context_menu_destruct, c.ecx); }
+
 CIV3_THISCALL(right_click_menu_construct, 0) {
 	constexpr uint32_t drag_at = 0x21b4;
 	const civ3::ContextMenu menu(c, c.ecx);
@@ -492,6 +497,57 @@ CIV3_THISCALL(history_book_construct, 0) {
 	rc::wr8(c.mem, book + history_book_title_at, 0);
 	rc::wr8(c.mem, book + history_book_text_at, 0);
 	return book;
+}
+// An entry's destructor (0x0053f3e0): its block freed, and its byte
+// cleared, where it has one.
+CIV3_THISCALL(history_book_entry_destruct, 0) {
+	if (const uint32_t block = rc::rd32(c.mem, c.ecx)) {
+		civ3::direct<civ3::crt::operator_delete>(c, gaddr<void>(block));
+		rc::wr32(c.mem, c.ecx, 0);
+		rc::wr8(c.mem, c.ecx + 4, 0);
+	}
+	return c.eax;
+}
+// Its destructor (0x0053e200): its vtables; the entries' blocks freed, the
+// lines' too, its title and text cleared; its sprite, its two lists of
+// entries (their destructor, from the last), then the game popup's,
+// inlined as popup_destruct inlines its members.
+CIV3_THISCALL(history_book_destruct, 0) {
+	const uint32_t book = c.ecx;
+	const civ3::Form form = civ3::Popup(c, book).form();
+	form.window().vtable() = globals::history_book_vtable;
+	form.surface().vtable() = globals::history_book_part_vtable;
+	const auto free_cells = [&](uint32_t at, uint32_t n, uint32_t stride) {
+		for (uint32_t k = 0; k < n; ++k)
+			if (const uint32_t block = rc::rd32(c.mem, at + stride * k)) {
+				civ3::direct<civ3::crt::operator_delete>(c, gaddr<void>(block));
+				rc::wr32(c.mem, at + stride * k, 0);
+			}
+	};
+	free_cells(book + history_book_entries_at, 11, 8);
+	free_cells(book + history_book_more_entries_at, 5, 8);
+	free_cells(book + history_book_lines_at, 8, 4);
+	rc::wr8(c.mem, book + history_book_title_at, 0);
+	rc::wr8(c.mem, book + history_book_text_at, 0);
+	rc::wr32(c.mem, book + history_book_sprite_at, globals::sprite_vtable);
+	civ3::call_method(c, civ3_sprite_release, book + history_book_sprite_at);
+	civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, gaddr<void>(book + history_book_more_entries_at), 8, 5,
+	                                                       entries::history_book_entry_destruct);
+	civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, gaddr<void>(book + history_book_entries_at), 8, 11,
+	                                                       entries::history_book_entry_destruct);
+	civ3::ui::destruct_game_popup<civ3::ui::popup_destruct_inlines>(c, 0, civ3::GamePopup(c, book));
+	return c.eax;
+}
+// Its deleting destructor (0x0053e1e0), and its surface part's thunk
+// (0x0053f400, 0x274 into it).
+CIV3_THISCALL(history_book_delete, 1) {
+	const uint32_t book = c.ecx;
+	civ3::call_method(c, civ3_history_book_destruct, book);
+	if (A(0) & 1) civ3::direct<civ3::crt::operator_delete>(c, gaddr<void>(book));
+	return book;
+}
+CIV3_THISCALL(history_book_surface_delete, 1) {
+	return civ3::call_method(c, civ3_history_book_delete, c.ecx - 0x274, {A(0)});
 }
 CIV3_CDECL(history_book_initialize) {
 	return object(c, civ3_history_book_construct, globals::history_book, entries::history_book_destroy);

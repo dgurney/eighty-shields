@@ -4,6 +4,12 @@ use super::*;
 
 pub static KNOWN: &[Known] = &[
     Known {
+        pattern: "^override replay_(catch_up|first_turn_caught_up) \\| civ3_replay_(catch_up|first_turn_caught_up) against ",
+        reason: "the turns that the replay's catch-up adds (0x0058b7b0, and through it 0x0058b8e0) take a byte of the original's frame that nothing set at their 0x24 ([esp+13h], 0x0058b81f, stored at 0x0058b82a, dead-copies.toml), which neither the game nor a save reads (replay_write and replay_turn_write, 0x0058b3a0 and 0x0058ade0, save neither); the hand-written catch-up writes 0: that byte of each new turn only",
+        allow: Allow { ranges: &[Range { base: Base::Vtable("replay_turn_vtable"), offset: 0x24, size: 0x1 }], ..NONE },
+        states: 81,
+    },
+    Known {
         pattern: "^override (int_vector_construct_empty|lava_initialize|replay_vector_initialize) \\| civ3_(int_vector_construct_empty|lava_initialize|replay_vector_initialize) against ",
         reason: "an int vector made empty (int_vector_construct_empty, 0x004f4360, and the lava's and the replay's static vectors that it makes, 0x004f4330, 0x0058ac50): its allocator, an empty class's byte (std::allocator<int>), which the original copies from the top byte of the dword that its `push ecx` reserves (0x004f4363, dead-copies.toml) and the rewrite writes 0; the vectors' code never reads it (civ3/game/int_vector.cpp's methods take only the pointers): that byte only",
         allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x0, size: 0x1 }, Range { base: Base::Zero, offset: 0x216283cc, size: 0x1 }, Range { base: Base::Zero, offset: 0x218885b4, size: 0x1 }], ..NONE },
