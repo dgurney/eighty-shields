@@ -44,6 +44,8 @@ struct PathStep : View<PathStep, PathStepLayout> {
 		reached = 1u << 31,
 	};
 	uint8_t moves_left() const { return static_cast<uint8_t>(flags() >> moves_shift); }
+
+	static constexpr uint32_t size = 0x10;
 };
 
 struct TradeNetLayout {
@@ -131,6 +133,10 @@ int32_t set_unit_path(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 // `flags` is set; and the path finder's (0x0066c8f8's slot 0).
 TradeNet scalar_deleting_destructor(rc::Cpu& c, TradeNet net, uint32_t flags);
 uint32_t path_finder_scalar_deleting_destructor(rc::Cpu& c, uint32_t finder, uint32_t flags);
+// The direction, 1 to 8, back from (x, y) toward its last search's start,
+// of the kept searches' steps or the others', or 0 where it did not reach
+// the tile (0x00581330).
+int32_t back_direction(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, uint8_t kept);
 
 // The search's key cleared, the arrays made anew for the map's tiles, and no
 // connections.
@@ -176,6 +182,7 @@ void add_city(rc::Cpu& c, TradeNet net, City city);
 CIV3_NATIVE(thiscall, civ3::trade_net::connected, trade_net_connected);
 CIV3_NATIVE(thiscall, civ3::trade_net::movement_cost, trade_net_movement_cost);
 CIV3_NATIVE(thiscall, civ3::trade_net::set_unit_path, trade_net_set_unit_path);
+CIV3_NATIVE(thiscall, civ3::trade_net::back_direction, trade_net_back_direction);
 CIV3_NATIVE(thiscall, civ3::trade_net::remove_city, trade_net_remove_city);
 CIV3_NATIVE(thiscall, civ3::trade_net::add_city, trade_net_add_city);
 CIV3_NATIVE(thiscall, civ3::trade_net::scalar_deleting_destructor, trade_net_scalar_deleting_destructor);

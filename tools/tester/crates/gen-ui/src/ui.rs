@@ -25,7 +25,7 @@ use civ3_gen_stubs::marks::unit_move::HUT_CITY;
 use civ3_gen_stubs::marks::city_turn::NEAREST_CITY;
 use civ3_gen_units::city_queries::CityQuery;
 use civ3_gen_units::player_queries as pq;
-use civ3_gen_units::unit_queries::{Query, UnitRules, FULL_UNIT_SIZE, TYPE_BOMBARD_STRENGTH, UNIT_OWNER, UNIT_TYPE};
+use civ3_gen_units::unit_queries::{Query, UnitRules, FULL_UNIT_SIZE, NEIGHBOURS, TYPE_BOMBARD_STRENGTH, UNIT_OWNER, UNIT_TYPE};
 use civ3_gen_units::{ljust, pick, read32, unit_commands};
 use civ3_gen_world::cx::Cx;
 use civ3_gen_world::objects::{WorldMap, ARENA_BUFFER, ARENA_BYTES, ARENA_FLAGS, ARENA_FREE, ARENA_NEXT, ARENA_SIZE, ID_LIST_ITEM, ID_SLOTS};
@@ -1029,6 +1029,107 @@ fn mouse_state(cx: &mut Cx, a: i64) {
     let _ = write_table(cx, a + 0x5450, &[(0x124, "thiscall0"), (0x6C, "thiscall2")]);
 }
 
+/// The end of a dragged go-to (main_screen_goto), which main_screen_draw_goto_path's caller passes it.
+#[derive(Clone, Copy)]
+struct GotoEnd(i64, i64);
+
+/// A dragged go-to (civ3/ui/main_screen_goto.cpp), as the go-to's command starts it at the selected unit's tile
+/// (main_commands.cpp, its 0x10) and the drag moves its end: in a mode whose drag the animator draws (animator.cpp:
+/// the go-to's 1, the like units' 0x12). The path search's kept steps (trade_net.h, the search's flags 0x2001) as
+/// set_unit_path leaves them where its stub answers a path: a walk from the start to the end that never crosses
+/// itself, each tile reached with its direction back, the start too (its direction none, 0), the others untouched;
+/// a search that finds the end reached it from the start (path_search.cpp's walk back). The go-to's marker
+/// (the animator's 0x193c) as the start-up loads it: its art's palette object, which animation_player_palette's
+/// stub answers, and its FLC player (its 0x58) with its frame's sprite, of a size.
+fn main_screen_goto(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    let a = main_screen_keys(cx, None)?;
+    let m = cx.ctx.world_map.clone().expect("a go-to's world needs a map-world");
+    let q = cx.ctx.get::<Query>().cloned();
+    // The go-to's turns divide by the unit's move points, which an army without units has none of at a road
+    // rate of 1 (max_move_points): as in the moves' worlds (unit_queries.rs), the game's armies that move have
+    // a unit, so an army's road rate is more than 1 here.
+    let rate_at = cx.places["scenario_road_movement_rate"];
+    if q.as_ref().is_some_and(|q| q.army) && read32(cx.st, rate_at) == 1 {
+        let rate = cx.rng.choice(&[2, 3]);
+        cx.st.write(rate_at, &d(rate));
+    }
+    let mode = cx.rng.choice(&[1, 0x12]);
+    cx.st.write(a + 0x4ECC, &d(mode));
+    cx.st.write(a + 0x4E80, &[1]);
+    let on = |x: i64, y: i64| 0 <= x && x < m.width && 0 <= y && y < m.height;
+    let start = match &q {
+        Some(q) if on(q.x, q.y) => (q.x, q.y),
+        _ => {
+            let y = cx.rng.randrange_to(m.height);
+            ((cx.rng.randrange_to(m.width) & !1) | (y & 1), y)
+        }
+    };
+    let length = match edge {
+        Some(0) => 0,
+        Some(_) => cx.rng.randrange(1, 12),
+        None => if cx.rng.random() < 0.15 { 0 } else { cx.rng.randrange(1, 12) },
+    };
+    let w = m.width;
+    let index = |x: i64, y: i64| (w / 2) * y + x / 2;
+    let mut steps = Sparse::new((0x10 * (w / 2) * m.height) as usize);
+    steps.put((0x10 * index(start.0, start.1) + 3) as usize, &[0xC0]);
+    let mut walked = vec![start];
+    let mut at = start;
+    for _ in 0..length {
+        let next: Vec<(i64, (i64, i64))> = (0..8)
+            .filter_map(|k| {
+                let (dx, dy) = NEIGHBOURS[k as usize];
+                let (mut x, mut y) = (at.0 + dx, at.1 + dy);
+                if m.flags & 1 != 0 {
+                    x = x.rem_euclid(m.width);
+                }
+                if m.flags & 2 != 0 {
+                    y = y.rem_euclid(m.height);
+                }
+                (on(x, y) && !walked.contains(&(x, y))).then_some((k, (x, y)))
+            })
+            .collect();
+        if next.is_empty() {
+            break;
+        }
+        let (k, to) = next[cx.rng.randrange_to(next.len() as i64) as usize];
+        // Its direction back is the step's opposite (neighbor_offset's numbering, less 1).
+        steps.put((0x10 * index(to.0, to.1) + 3) as usize, &[0xC0 | ((k + 4) % 8) as u8]);
+        walked.push(to);
+        at = to;
+    }
+    let kept = civ3_gen_units::place_sparse(cx, &steps)?;
+    let net = cx.places["trade_net"];
+    cx.st.write(net + 4, &d(m.width));
+    cx.st.write(net + 0x20, &d(kept));
+    cx.st.write(a + 0x4E84, &words(&[start.0, start.1, at.0, at.1]));
+    cx.ctx.set(GotoEnd(at.0, at.1));
+    let marker = cx.places["animator"] + 0x193C;
+    let info = place(cx, 0x80)?;
+    let palette = place(cx, 4)?;
+    cx.st.write(info + 0x78 + 4, &d(palette));
+    cx.st.write(marker + 0xE4, &d(info));
+    cx.st.write(marker + 0x58 + 4, &d(1));
+    let (sw, sh) = (cx.rng.choice(&[32, 64, 96]), cx.rng.choice(&[32, 48, 64]));
+    cx.st.write(marker + 0x58 + 8, &[0u8; 0x2C]);
+    cx.st.write(marker + 0x58 + 8 + 0x10, &words(&[sw, sh, sw, sh, 0, 0]));
+    // The frame's jgl sprite, which draws it blended (its slot 0x8c) and scaled (0x88).
+    let frame = table(cx, &[(0x8C, "drawing_ok6"), (0x88, "drawing_ok9")])?;
+    let object = place(cx, 4)?;
+    cx.st.write(object, &d(frame));
+    cx.st.write(marker + 0x58 + 8 + 4, &d(object));
+    // The screen's surface (0x274) and its turn window's (0x514c), each with its jgl surface as the start-up
+    // makes them: this screen's, which the path and the turns are drawn onto, and the global screen's, which
+    // the marker is drawn onto and shaded from.
+    for screen in [a, cx.places["main_screen"]] {
+        for at in [0x274, 0x514C] {
+            let jgl = place(cx, 4)?;
+            cx.st.write(screen + at + 4, &d(jgl));
+        }
+    }
+    Ok(a)
+}
+
 fn main_screen_keys(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let a = main_screen(cx, None)?;
     // The map's renderer (map_grid_object, a global object), whose redraw of the whole map (its slot
@@ -1696,6 +1797,21 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             int(civ3_gen_units::place_sparse(cx, &art)?)
         }
         "main-screen-keys" => int(main_screen_keys(cx, edge)?),
+        "main-screen-goto" => int(main_screen_goto(cx, edge)?),
+        "goto-x" => int(cx.ctx.get::<GotoEnd>().expect("a go-to's end needs a main-screen-goto").0),
+        "goto-y" => int(cx.ctx.get::<GotoEnd>().expect("a go-to's end needs a main-screen-goto").1),
+        "goto-redrawn-x" | "goto-redrawn-y" => {
+            // The tile the map was last drawn anew at for a drag: the drag's end, another, or none yet (-1,
+            // as the game starts).
+            let end = cx.ctx.get::<GotoEnd>().copied();
+            let x = base == "goto-redrawn-x";
+            let v = match end {
+                Some(e) if cx.rng.random() < 0.4 => if x { e.0 } else { e.1 },
+                _ if cx.rng.random() < 0.5 => -1,
+                _ => cx.rng.randrange_to(20),
+            };
+            int(v & M32)
+        }
         "main-screen-menu" => int(main_screen_menu(cx, edge)?),
         "main-gui" => int(main_gui(cx, edge)?),
         "debug-unit-types" => {
@@ -2005,6 +2121,11 @@ fn kinds() -> Vec<KindDecl> {
         kind("main-screen-units", 3, &["thiscall0", "thiscall1"]).wide(),
         KindDecl::new("main-screen-unit", 3),
         kind("main-screen-keys", 2, &["thiscall0", "thiscall1", "thiscall2", "popup_text", "thiscall3"]).wide(),
+        kind("main-screen-goto", 2, &["thiscall0", "thiscall1", "thiscall2", "popup_text", "thiscall3", "drawing_ok6", "drawing_ok9"]).wide(),
+        KindDecl::new("goto-x", 1),
+        KindDecl::new("goto-y", 1),
+        KindDecl::new("goto-redrawn-x", 1),
+        KindDecl::new("goto-redrawn-y", 1),
         kind("main-screen-menu", 2, &["thiscall0", "thiscall1", "popup_text", "thiscall3"]).wide(),
         kind("main-gui", 3, &main_gui_guests).wide(),
         KindDecl::new("gui-button", 4),

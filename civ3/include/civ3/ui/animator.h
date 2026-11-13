@@ -2,6 +2,7 @@
 // that moves the map's animations on each frame and redraws what changed.
 #pragma once
 
+#include "civ3/engine/animation.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/native.h"
 #include "civ3/ui/main_screen.h"
@@ -33,7 +34,7 @@ struct AnimatorLayout {
 	uint8_t shaking;                   // 0x1919, the screen shakes
 	uint8_t pad3[0x191c - 0x191a];
 	int32_t views[8];                  // 0x191c, the middle tile's places, and those a map's width or height back where the view wraps
-	uint8_t pad4[0x1ac4 - 0x193c];
+	embed<Animation> goto_marker;      // 0x193c, the marker on a dragged go-to's tile, in the screen's player's colours
 	int32_t dirty[4];                  // 0x1ac4, the rectangle drawn since the last frame
 	int32_t center_x;                  // 0x1ad4, the middle tile it last drew the map at
 	int32_t center_y;                  // 0x1ad8
@@ -54,6 +55,7 @@ static_assert(offsetof(AnimatorLayout, unknown_1910) == 0x1910);
 static_assert(offsetof(AnimatorLayout, battle_shown) == 0x1914);
 static_assert(offsetof(AnimatorLayout, animating) == 0x1918);
 static_assert(offsetof(AnimatorLayout, views) == 0x191c);
+static_assert(offsetof(AnimatorLayout, goto_marker) == 0x193c);
 static_assert(offsetof(AnimatorLayout, dirty) == 0x1ac4);
 static_assert(offsetof(AnimatorLayout, center_x) == 0x1ad4);
 static_assert(offsetof(AnimatorLayout, last) == 0x1ae0);
@@ -62,7 +64,7 @@ static_assert(offsetof(AnimatorLayout, now) == 0x1ae8);
 struct Animator : View<Animator, AnimatorLayout> {
 	using View::View;
 	CIV3_FIELDS(frequency, timers, timer_count, unknown_180c, messages, message_count, animations, battle_effects, battle_units, map_redraw,
-	            sight_redraw, keep_cursor, present_all, unknown_1910, battle_shown, animating, shaking, views, dirty,
+	            sight_redraw, keep_cursor, present_all, unknown_1910, battle_shown, animating, shaking, views, goto_marker, dirty,
 	            center_x, center_y, last, now)
 };
 

@@ -634,5 +634,21 @@ void add_path_step(rc::Cpu&, Unit u, int8_t direction) {
 } // namespace civ3::units
 
 CIV3_ADAPTER(trade_net_movement_cost, civ3::trade_net::movement_cost);
+namespace civ3::trade_net {
+
+int32_t back_direction(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, uint8_t kept) {
+	// Of the kept searches' steps or the others', the tile's where the search
+	// reached it, else 0.
+	const uint32_t table = kept ? net.kept_steps().get() : net.steps().get();
+	const int32_t index = (net.map_width() / 2) * y + x / 2;
+	const PathStep step(c, table + static_cast<uint32_t>(index) * PathStep::size);
+	const uint32_t flags = step.flags();
+	if (!(flags & PathStep::reached)) return 0;
+	return static_cast<int32_t>((flags >> PathStep::back_shift) & 7) + 1;
+}
+
+} // namespace civ3::trade_net
+
 CIV3_ADAPTER(trade_net_set_unit_path, civ3::trade_net::set_unit_path);
+CIV3_ADAPTER(trade_net_back_direction, civ3::trade_net::back_direction);
 CIV3_ADAPTER(unit_add_path_step, civ3::units::add_path_step);

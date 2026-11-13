@@ -1879,12 +1879,15 @@ main_screen_delete = { frame = [], registers = [] }
 main_screen_destroy = { frame = [], registers = [] }
 main_screen_disorder_report = { frame = [], registers = [] }
 main_screen_draw_city_hud = { frame = [], registers = [] }
+main_screen_draw_goto_marker = { frame = [], registers = [] }
+main_screen_draw_goto_path = { frame = [], registers = [] }
 main_screen_draw_tile = { frame = [], registers = [] }
 main_screen_end_mode = { frame = [], registers = [] }
 main_screen_extend_dirty = { frame = [], registers = [] }
 main_screen_fortify = { frame = [], registers = [] }
 main_screen_found_city = { frame = [], registers = [] }
 main_screen_go_to_city = { frame = [], registers = [] }
+main_screen_goto_path = { frame = [], registers = [] }
 main_screen_group_move = { frame = [], registers = [] }
 main_screen_hall_of_fame = { frame = [], registers = [] }
 main_screen_hides_unit = { frame = [], registers = [] }
@@ -3831,6 +3834,7 @@ trade_explain_spare = { frame = [], registers = [] }
 trade_explain_unused = { frame = [], registers = [] }
 trade_move = { frame = [], registers = [] }
 trade_net_add_city = { frame = [], registers = [] }
+trade_net_back_direction = { frame = [], registers = [] }
 trade_net_connect_resource = { frame = [], registers = [] }
 trade_net_connected = { frame = [], registers = [] }
 trade_net_destroy = { frame = [], registers = [] }

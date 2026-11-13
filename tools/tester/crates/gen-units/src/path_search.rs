@@ -131,6 +131,7 @@ const ORDER: &[&str] = &[
     "path-walker",
     "path-x",
     "path-y",
+    "path-kept",
     "path-to-x",
     "path-to-y",
     "path-goal-x",
@@ -475,6 +476,31 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
             from.0 & M32
         }
         "path-y" => path(cx).from.1 & M32,
+        "path-kept" => {
+            // Either pair of the net's (both are the one pair here), with the start's step as a search
+            // leaves a tile (PathStep's flags, trade_net.h): reached, or in the frontier only, each with its
+            // direction back, or untouched. The search reaches only tiles of its frontier (0x00580540: the
+            // frontier's items) and sets the direction as it adds one (path_search.cpp's walk).
+            let (steps, (x, y)) = {
+                let p = path(cx);
+                (p.steps, p.from)
+            };
+            let w = cx.ctx.world_map.as_ref().expect("a world's map").width;
+            let at = steps + STEP_SIZE * ((w / 2) * y + x / 2);
+            let reached = match edge {
+                Some(e) => e == 0,
+                None => cx.rng.random() < 0.7,
+            };
+            let byte = if reached {
+                0xC0 | cx.rng.randrange_to(8)
+            } else if cx.rng.random() < 0.5 {
+                0x40 | cx.rng.randrange_to(8)
+            } else {
+                0
+            };
+            cx.st.write(at + 3, &[byte as u8]);
+            cx.rng.randrange_to(2)
+        }
         "path-to-x" => {
             let from = path(cx).from;
             let to = to_place(cx, from, edge);
@@ -576,6 +602,7 @@ pub fn module() -> Module {
             KindDecl::new("path-search-net", 2).guests(NET_GUESTS).wide(),
             KindDecl::new("path-x", 2).wide(),
             KindDecl::new("path-y", 1).wide(),
+            KindDecl::new("path-kept", 2).wide(),
             KindDecl::new("path-to-x", 4).wide(),
             KindDecl::new("path-to-y", 1).wide(),
             KindDecl::new("path-goal-x", 3).wide(),

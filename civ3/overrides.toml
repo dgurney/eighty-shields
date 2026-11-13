@@ -1325,7 +1325,12 @@ map_range_y = { address = 0x009c7878 }
 # experience it chose last, the mode's cursor images (cursor_sprites'
 # thirteenth on) and their first's hot spot (cursor_hot_x's and
 # cursor_hot_y's thirteenth).
-str_debug_unit = { address = 0x00729528, size = 16 }
+str_debug_unit = { address = 0x00729528, size = 11 }
+# "+", after a dragged go-to's turns for the like units' go-to.
+str_plus = { address = 0x00729534, size = 2 }
+# The tile a dragged go-to last had the map drawn anew at, -1 at the start.
+goto_redrawn_x = { address = 0x00729228 }
+goto_redrawn_y = { address = 0x0072922c }
 debug_unit_type = { address = 0x00a283b8 }
 debug_unit_all = { address = 0x00a283b4 }
 debug_unit_experience = { address = 0x00729224 }
@@ -14416,6 +14421,14 @@ globals = { map = "map-world", "game+0x64" = "one-of:2,6,0xa,0xfffffffe" }
 level = "native"
 
 # The search, on the same worlds, and the step it adds to a unit's path.
+# The direction back from a tile toward its last search's start, of the
+# kept searches' steps or the others' (trade_net.h).
+[trade_net_back_direction]
+address = 0x00581330
+args = ["ecx=path-search-net", "path-x", "path-y", "path-kept"]
+globals = { map = "map-world" }
+level = "native"
+
 [trade_net_set_unit_path]
 address = 0x00580540
 args = ["ecx=path-search-net", "path-x", "path-y", "path-goal-x", "path-goal-y", "path-unit", "path-player",
@@ -21916,7 +21929,25 @@ recompiled = true
 
 [main_screen_goto_path]
 address = 0x004e46c0
-recompiled = true
+args = ["ecx=main-screen-goto"]
+globals = { map = "map-world", map_zoomed = "map-view", jgl = "drawing-jgl", explosion_shade_tables = "drawing-lut-handle", goto_redrawn_x = "goto-redrawn-x", goto_redrawn_y = "goto-redrawn-y" }
+returns = "none"
+level = "native"
+
+[main_screen_draw_goto_path]
+address = 0x004e4290
+args = ["ecx=main-screen-goto", "goto-x", "goto-y"]
+globals = { map = "map-world", map_zoomed = "map-view", jgl = "drawing-jgl" }
+level = "native"
+# "REN" at .rdata 0x00681c28, a string the scan for code pointers reads as one.
+stray = [0x004e4552]
+
+[main_screen_draw_goto_marker]
+address = 0x004e45e0
+args = ["ecx=main-screen-goto", "span:0,1023", "span:0,767"]
+globals = { map = "map-world", map_zoomed = "one-of:0,1", jgl = "drawing-jgl", explosion_shade_tables = "drawing-lut-handle" }
+returns = "none"
+level = "native"
 
 [animator_queue_units]
 address = 0x004efb70

@@ -66,6 +66,9 @@ struct Animation : View<Animation, AnimationLayout> {
 		attack = 3,   // AT_ATTACK1
 		fortify = 7,  // AT_FORTIFY
 	};
+
+	// Its FLC player, whose sprite is its frame (0x004e45e0 draws it).
+	static constexpr uint32_t flc_at = 0x58;
 };
 
 namespace animations {

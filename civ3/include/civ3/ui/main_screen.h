@@ -826,6 +826,15 @@ uint32_t main_screen_hold_timer(rc::Cpu& c, uint32_t screen, uint32_t packed);
 uint32_t main_screen_click_timer(rc::Cpu& c, uint32_t screen, uint32_t packed);
 uint32_t player_has_explored_tile(rc::Cpu& c, Player self, uint32_t x, int32_t y);
 
+// A dragged go-to (civ3/ui/main_screen_goto.cpp): its path from the
+// selected unit's tile to (to_x, to_y) drawn on the turn window's surface,
+// returning its cost, or -1 for none (0x004e4290); the marker at the point
+// (x, y) (0x004e45e0); and both with the go-to's turns to the drag's tile
+// (0x004e46c0).
+int32_t main_screen_draw_goto_path(rc::Cpu& c, MainScreen self, int32_t to_x, int32_t to_y);
+void main_screen_draw_goto_marker(rc::Cpu& c, MainScreen self, int32_t x, int32_t y);
+void main_screen_goto_path(rc::Cpu& c, MainScreen self);
+
 // The parts' deleting destructors (civ3/ui/main_screen_slots.cpp): the
 // right-click menu's surface part's (0x004edea0), the main screen's surface
 // part's (0x004edeb0) and DataIO part's (0x004edec0); the DataIO part's
@@ -1024,6 +1033,9 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_left_double_click, main_screen_left_
 CIV3_NATIVE(cdecl, civ3::ui::main_screen_hold_timer, main_screen_hold_timer);
 CIV3_NATIVE(cdecl, civ3::ui::main_screen_click_timer, main_screen_click_timer);
 CIV3_NATIVE(thiscall, civ3::ui::player_has_explored_tile, player_has_explored_tile);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_draw_goto_path, main_screen_draw_goto_path);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_draw_goto_marker, main_screen_draw_goto_marker);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_goto_path, main_screen_goto_path);
 CIV3_NATIVE(thiscall, civ3::ui::right_click_menu_part_delete, right_click_menu_part_delete);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_part_delete, main_screen_part_delete);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_dataio_delete, main_screen_dataio_delete);
