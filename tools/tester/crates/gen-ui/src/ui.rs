@@ -1130,6 +1130,81 @@ fn main_screen_goto(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     Ok(a)
 }
 
+/// The colonies' labels' world (civ3/ui/main_screen_colonies.cpp): the screen with its cities' font and its
+/// surface's jgl surface; colonies (colony_list's MapBuilding objects) at tiles of the map, which the tiles'
+/// building words name, as a colony's placing leaves them (map_buildings.cpp), and other tiles of none or of
+/// another kind's building (an airfield's, a radar tower's or an outpost's overlay); the tiles' resources, the
+/// scenario's GOOD records with their icons and the techs they need, which the players know or not; and the
+/// map's resource icons and their shade table.
+fn main_screen_colonies(cx: &mut Cx) -> R<i64> {
+    use civ3_gen_cities::territory::{AIRFIELD, BUILDING_ID, BUILDING_SIZE, LIST_LAST, LIST_SLOTS, OUTPOST, RADAR, TILE_BUILDING, TILE_OVERLAYS, TILE_RESOURCE};
+    const ICONS: i64 = 24;
+    const TECHS: i64 = 8;
+    let a = main_screen(cx, None)?;
+    let font = civ3_gen_engine::drawing::value_int(cx, "drawing-font", None)?;
+    cx.st.write(a + 0x4EB0, &d(font));
+    let surface = civ3_gen_engine::drawing::value_int(cx, "drawing-surface", None)?;
+    let jgl = read32(cx.st, surface + 4);
+    cx.st.write(a + 0x274 + 4, &d(jgl));
+    let m = cx.ctx.world_map.clone().expect("the colonies' world needs a map-world");
+    // The techs and who knows them (player_queries.rs's).
+    cx.st.write(cx.places["scenario_tech_count"], &d(TECHS));
+    let known: Vec<i64> = (0..TECHS).map(|_| cx.rng.getrandbits(32)).collect();
+    let at = place_bytes(cx, &words(&known))?;
+    cx.st.write(cx.places["game"] + civ3_gen_units::player_queries::GAME_KNOWN, &d(at));
+    let n_goods = cx.rng.choice(&[1, 4, 26]);
+    let mut goods = Sparse::new((0x5C * n_goods) as usize);
+    for k in 0..n_goods {
+        let mut record = vec![0; 0x5C];
+        let name = cx.rng.choice(&[&b"Iron"[..], b"Horses", b"Spices"]);
+        record[4..4 + name.len()].copy_from_slice(name);
+        record[0x48..0x4C].copy_from_slice(&d(k % ICONS));
+        let tech = if cx.rng.random() < 0.3 { -1 } else { cx.rng.randrange_to(TECHS) };
+        record[0x4C..0x50].copy_from_slice(&d(tech));
+        goods.put((0x5C * k) as usize, &record);
+    }
+    let goods_at = civ3_gen_units::place_sparse(cx, &goods)?;
+    cx.st.write(cx.places["scenario_goods"], &d(goods_at));
+    cx.st.write(cx.places["scenario_good_count"], &d(n_goods));
+    let grid = cx.places["map_grid_object"];
+    for at in [0x3EAC, 0x3EB0] {
+        let mut sprites = Vec::new();
+        for _ in 0..ICONS {
+            let sprite = civ3_gen_engine::drawing::value_int(cx, "drawing-sprite", None)?;
+            sprites.extend_from_slice(&read(cx, sprite, 0x2C));
+        }
+        let placed = place_bytes(cx, &sprites)?;
+        cx.st.write(grid + at, &d(placed));
+    }
+    let shade = civ3_gen_engine::drawing::value_int(cx, "drawing-lut-handle", None)?;
+    cx.st.write(cx.places["resource_shade"], &d(shade));
+    // The colonies, each at a tile of the map (x and y of the same parity), of a player.
+    let n = cx.rng.randrange(1, 5);
+    let mut objects = Vec::new();
+    for id in 0..n {
+        let mut data = Sparse::new(BUILDING_SIZE as usize);
+        let y = cx.rng.randrange_to(m.height);
+        let x = (cx.rng.randrange_to(m.width) & !1) | (y & 1);
+        data.pack_into("<iHHHHB", BUILDING_ID as usize, &[id, x & 0xFFFF, 0, y, 0, cx.rng.randrange_to(8)]);
+        objects.push(civ3_gen_units::place_sparse(cx, &data)?);
+    }
+    let slots: Vec<i64> = objects.iter().flat_map(|o| [-1, o + 0x1C]).collect();
+    let at = place_bytes(cx, &words(&slots))?;
+    let list = cx.places["colony_list"];
+    cx.st.write(list + LIST_SLOTS, &d(at));
+    cx.st.write(list + LIST_LAST, &d(n - 1));
+    for t in m.pool.iter().chain([&m.dummy]) {
+        let building = if cx.rng.random() < 0.4 { -1 } else { cx.rng.randrange_to(n) };
+        cx.st.write(t + TILE_BUILDING, &(building as i16).to_le_bytes());
+        let other = if building != -1 && cx.rng.random() < 0.2 { cx.rng.choice(&[AIRFIELD, RADAR, OUTPOST]) } else { 0 };
+        let overlays = read32(cx.st, t + TILE_OVERLAYS) & !(AIRFIELD | RADAR | OUTPOST) | other;
+        cx.st.write(t + TILE_OVERLAYS, &d(overlays));
+        let good = if cx.rng.random() < 0.5 { -1 } else { cx.rng.randrange_to(n_goods) };
+        cx.st.write(t + TILE_RESOURCE, &d(good));
+    }
+    Ok(a)
+}
+
 fn main_screen_keys(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let a = main_screen(cx, None)?;
     // The map's renderer (map_grid_object, a global object), whose redraw of the whole map (its slot
@@ -1798,6 +1873,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         }
         "main-screen-keys" => int(main_screen_keys(cx, edge)?),
         "main-screen-goto" => int(main_screen_goto(cx, edge)?),
+        "main-screen-colonies" => int(main_screen_colonies(cx)?),
         "goto-x" => int(cx.ctx.get::<GotoEnd>().expect("a go-to's end needs a main-screen-goto").0),
         "goto-y" => int(cx.ctx.get::<GotoEnd>().expect("a go-to's end needs a main-screen-goto").1),
         "goto-redrawn-x" | "goto-redrawn-y" => {
@@ -2122,6 +2198,7 @@ fn kinds() -> Vec<KindDecl> {
         KindDecl::new("main-screen-unit", 3),
         kind("main-screen-keys", 2, &["thiscall0", "thiscall1", "thiscall2", "popup_text", "thiscall3"]).wide(),
         kind("main-screen-goto", 2, &["thiscall0", "thiscall1", "thiscall2", "popup_text", "thiscall3", "drawing_ok6", "drawing_ok9"]).wide(),
+        kind("main-screen-colonies", 1, &["drawing_ok0"]).wide(),
         KindDecl::new("goto-x", 1),
         KindDecl::new("goto-y", 1),
         KindDecl::new("goto-redrawn-x", 1),

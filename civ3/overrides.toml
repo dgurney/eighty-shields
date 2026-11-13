@@ -21950,6 +21950,13 @@ level = "native"
 # "REN" at .rdata 0x00681c28, a string the scan for code pointers reads as one.
 stray = [0x004e4552]
 
+[main_screen_draw_colony_labels]
+address = 0x004e48d0
+args = ["ecx=main-screen-colonies", "drawing-surface"]
+globals = { map = "map-world", map_zoomed = "map-view", jgl = "drawing-jgl", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
+
 [main_screen_draw_goto_marker]
 address = 0x004e45e0
 args = ["ecx=main-screen-goto", "span:0,1023", "span:0,767"]

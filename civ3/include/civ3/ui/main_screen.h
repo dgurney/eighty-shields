@@ -834,6 +834,9 @@ uint32_t player_has_explored_tile(rc::Cpu& c, Player self, uint32_t x, int32_t y
 int32_t main_screen_draw_goto_path(rc::Cpu& c, MainScreen self, int32_t to_x, int32_t to_y);
 void main_screen_draw_goto_marker(rc::Cpu& c, MainScreen self, int32_t x, int32_t y);
 void main_screen_goto_path(rc::Cpu& c, MainScreen self);
+// The colonies' labels drawn on `surface`, the map's, as the map renderer
+// draws it (civ3/ui/main_screen_colonies.cpp, 0x004e48d0).
+void main_screen_draw_colony_labels(rc::Cpu& c, MainScreen self, uint32_t surface);
 
 // The parts' deleting destructors (civ3/ui/main_screen_slots.cpp): the
 // right-click menu's surface part's (0x004edea0), the main screen's surface
@@ -1039,6 +1042,7 @@ CIV3_NATIVE(thiscall, civ3::ui::player_has_explored_tile, player_has_explored_ti
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_draw_goto_path, main_screen_draw_goto_path);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_draw_goto_marker, main_screen_draw_goto_marker);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_goto_path, main_screen_goto_path);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_draw_colony_labels, main_screen_draw_colony_labels);
 CIV3_NATIVE(thiscall, civ3::ui::right_click_menu_part_delete, right_click_menu_part_delete);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_part_delete, main_screen_part_delete);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_dataio_delete, main_screen_dataio_delete);

@@ -49,6 +49,7 @@ pub const UI_ORDER: &[&str] = &[
     "main-screen-unit",
     "main-screen-keys",
     "main-screen-goto",
+    "main-screen-colonies",
     "goto-x",
     "goto-y",
     "goto-redrawn-x",
