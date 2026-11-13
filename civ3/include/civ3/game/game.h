@@ -229,6 +229,9 @@ struct Game : View<Game, GameLayout> {
 	// preferences: a person's new city takes its capital's governor settings
 	// (cities::set_default_governor) [likely].
 	static constexpr uint32_t capital_governor = 1u << 20;
+	// preferences: the map shows the tiles' yields (tnt.pcx's pictures) and
+	// marks landmark terrain [community: C3X's P_SHOW_YIELDS_ON_MAP].
+	static constexpr uint32_t yields_shown = 1u << 12;
 	// The GAME record's version that the game writes.
 	static constexpr int32_t current_record_version = 5;
 	// end_kind's kinds: a score is the turn limit's or a network game's time

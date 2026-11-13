@@ -22390,6 +22390,342 @@ globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enu
 returns = "none"
 level = "native"
 
+# The renderer's slots that draw its pictures (civ3/ui/map_renderer.cpp).
+[map_renderer_clean_map]
+address = 0x004c3170
+args = ["ecx=map-renderer"]
+globals = { multiplayer_state = "enum:7" }
+returns = "eax"
+level = "native"
+
+[map_renderer_draw_view]
+address = 0x004c31a0
+args = ["ecx=map-renderer", "only-of:1", "only-of:0xffffffff,128", "only-of:0xffffffff,55", "map-surface", "only-of:0", "around-x", "around-y"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_airfield]
+address = 0x004c46e0
+args = ["ecx=map-renderer", "only-of:1", "view-x", "view-y", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_camp]
+address = 0x004c4640
+args = ["ecx=map-renderer", "only-of:0", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_terrain_images]
+address = 0x004c3880
+args = ["ecx=map-renderer", "span:0,8", "span:0,80", "map-surface", "span:-64,1088", "span:-32,800", "span:0,15", "bool"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_city]
+address = 0x004c3780
+args = ["ecx=map-renderer", "only-of:1", "view-x", "view-y", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_colony]
+address = 0x004c4680
+args = ["ecx=map-renderer", "only-of:1", "view-x", "view-y", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_fortress]
+address = 0x004c4540
+args = ["ecx=map-renderer", "only-of:1", "view-x", "view-y", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_barricade]
+address = 0x004c45a0
+args = ["ecx=map-renderer", "only-of:1", "view-x", "view-y", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_flood_plains]
+address = 0x004c3cb0
+args = ["ecx=map-renderer", "span:0,15", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_goody_hut]
+address = 0x004c4600
+args = ["ecx=map-renderer", "span:0,7", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_polar_icecaps]
+address = 0x004c39e0
+args = ["ecx=map-renderer", "span:0,31", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_pollution_picture]
+address = 0x004c44c0
+args = ["ecx=map-renderer", "span:0,24", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_craters]
+address = 0x004c4500
+args = ["ecx=map-renderer", "span:0,24", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_railroads_picture]
+address = 0x004c4440
+args = ["ecx=map-renderer", "span:0,271", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_roads_picture]
+address = 0x004c4400
+args = ["ecx=map-renderer", "span:0,255", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_waterfall]
+address = 0x004c3d40
+args = ["ecx=map-renderer", "span:0,3", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_forests_large]
+address = 0x004c40c0
+args = ["ecx=map-renderer", "span:0,2", "span:0,7", "map-surface", "span:-64,1088", "span:-32,800", "bool"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_forests_pines]
+address = 0x004c4150
+args = ["ecx=map-renderer", "span:0,2", "span:0,11", "map-surface", "span:-64,1088", "span:-32,800", "bool"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_forests_small]
+address = 0x004c41e0
+args = ["ecx=map-renderer", "span:0,2", "span:0,9", "map-surface", "span:-64,1088", "span:-32,800", "bool"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_resource]
+address = 0x004c4ac0
+args = ["ecx=map-renderer", "span:0,25", "only-of:1", "view-x", "view-y", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_hills]
+address = 0x004c3ab0
+args = ["ecx=map-renderer", "span:0,3", "span:0,15", "map-surface", "span:-64,1088", "span:-32,800", "bool"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_mountains_picture]
+address = 0x004c3a20
+args = ["ecx=map-renderer", "span:0,3", "span:0,15", "map-surface", "span:-64,1088", "span:-32,800", "bool"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_volcano]
+address = 0x004c4310
+args = ["ecx=map-renderer", "span:0,3", "span:0,15", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_irrigation_picture]
+address = 0x004c4060
+args = ["ecx=map-renderer", "span:0,3", "span:0,15", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_jungles_large]
+address = 0x004c4360
+args = ["ecx=map-renderer", "span:0,1", "span:0,7", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_jungles_small]
+address = 0x004c43b0
+args = ["ecx=map-renderer", "span:0,1", "span:0,11", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_marsh_large]
+address = 0x004c4270
+args = ["ecx=map-renderer", "span:0,1", "span:0,7", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_marsh_small]
+address = 0x004c42c0
+args = ["ecx=map-renderer", "span:0,1", "span:0,11", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_mine]
+address = 0x004c4480
+args = ["ecx=map-renderer", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_outpost]
+address = 0x004c48a0
+args = ["ecx=map-renderer", "only-of:1", "view-x", "view-y", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_radar]
+address = 0x004c4770
+args = ["ecx=map-renderer", "only-of:1", "view-x", "view-y", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_rivers_picture]
+address = 0x004c3cf0
+args = ["ecx=map-renderer", "span:0,15", "span:0,1", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_ruins]
+address = 0x004c4a10
+args = ["ecx=map-renderer", "span:0,2", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_border]
+address = 0x004c3b40
+args = ["ecx=map-renderer", "only-of:1", "span:0,3", "bool", "view-x", "view-y", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_none]
+address = 0x004c5560
+args = ["ecx=map-renderer", "only-of:1", "view-x", "view-y", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_layer_10000]
+address = 0x004c7ab0
+args = ["ecx=map-renderer", "only-of:1", "view-x", "view-y", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_landmark_terrain]
+address = 0x004c3d80
+args = ["ecx=map-renderer", "span:0,13", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_yields_3]
+address = 0x004c3e40
+args = ["ecx=map-renderer", "span:0,2", "map-surface", "span:-64,1088", "span:-32,800", "only-of:0"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_yields_5]
+address = 0x004c4010
+args = ["ecx=map-renderer", "span:0,2", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_yields_0]
+address = 0x004c3f70
+args = ["ecx=map-renderer", "span:0,2", "map-surface", "span:-64,1088", "span:-32,800", "only-of:0"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_yields_1]
+address = 0x004c3ee0
+args = ["ecx=map-renderer", "span:0,2", "map-surface", "span:-64,1088", "span:-32,800", "only-of:0"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_yields_2]
+address = 0x004c3e90
+args = ["ecx=map-renderer", "span:0,2", "map-surface", "span:-64,1088", "span:-32,800", "only-of:0"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_yields_4]
+address = 0x004c3fc0
+args = ["ecx=map-renderer", "span:0,2", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_victory_point]
+address = 0x004c49d0
+args = ["ecx=map-renderer", "only-of:1", "view-x", "view-y", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_toggle_grid]
+address = 0x004c39a0
+args = ["ecx=map-renderer"]
+globals = { str_grid_on = "image" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_screen]
+address = 0x004c30e0
+args = ["ecx=map-renderer", "only-of:1", "map-surface", "only-of:0"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_delete]
+address = 0x004c7ac0
+args = ["ecx=map-renderer", "only-of:0,1"]
+returns = "eax"
+level = "native"
+
 # The surface's clip to a rectangle (its jgl surface's slot 0x34, an error
 # without one) and its line of a colour (x0, y0, x1, y1, color).
 [surface_set_clip]
