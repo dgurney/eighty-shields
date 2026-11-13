@@ -69,9 +69,9 @@ CIV3_DIR=$PWD/game_gog ./build/Civ3Remaster
 - Windows, from a Developer PowerShell for VS: `cmake --preset windows
   -DCIV3_DIR=<install>`, `cmake --build --preset windows`; `.\run.ps1` does both, with
   `game_gog` as a junction (README, "Windows").
-- iPad, on a Mac with Xcode: `./run.sh --ipad` builds, installs and runs the app on the
-  connected iPad (`--ipad-sim` for the simulator); `./deploy-ipad.sh` only builds and
-  installs (README, "iPad").
+- iPhone and iPad, on a Mac with Xcode: `./run.sh --ios` builds, installs and runs the
+  app on the connected device (`--ios-sim` for a simulator, `IOS_DEVICE` to pick one);
+  `./deploy-ios.sh` only builds and installs (README, "iPhone and iPad").
 
 ## Testing
 

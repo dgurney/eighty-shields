@@ -3,12 +3,12 @@
 # game_gog/, GOG's installer extracted by tools/extract-gog.sh. The arguments
 # are passed to the game.
 #
-# --ipad installs the iPad app on the connected iPad (deploy-ipad.sh) and runs
-# it there with its output here; --ipad-sim does the same in Xcode's iPad
-# simulator.
+# --ios installs the iOS app on the connected iPhone or iPad (deploy-ios.sh)
+# and runs it there with its output here; --ios-sim does the same in one of
+# Xcode's simulators (IOS_DEVICE picks which, tools/ios-device.sh).
 #
 #   ./run.sh [game arguments]
-#   ./run.sh --ipad|--ipad-sim
+#   ./run.sh --ios|--ios-sim
 set -euo pipefail
 cd "$(dirname "$0")"
 game=$PWD/game_gog
@@ -18,17 +18,17 @@ if [[ ! -e $game ]]; then
 	exit 1
 fi
 
-if [[ ${1:-} == --ipad || ${1:-} == --ipad-sim ]]; then
-	sim= build=build-ipad
-	[[ $1 == --ipad-sim ]] && sim=--sim build=build-ipad-sim
-	IPAD=$(tools/ipad-device.sh $sim)
-	export IPAD
-	./deploy-ipad.sh $sim
+if [[ ${1:-} == --ios || ${1:-} == --ios-sim ]]; then
+	sim= build=build-ios
+	[[ $1 == --ios-sim ]] && sim=--sim build=build-ios-sim
+	IOS_DEVICE=$(tools/ios-device.sh $sim)
+	export IOS_DEVICE
+	./deploy-ios.sh $sim
 	bundle_id=$(plutil -extract CFBundleIdentifier raw "$build/Civ3Remaster.app/Info.plist")
-	if [[ $1 == --ipad ]]; then
-		exec xcrun devicectl device process launch --console --terminate-existing --device "$IPAD" "$bundle_id"
+	if [[ $1 == --ios ]]; then
+		exec xcrun devicectl device process launch --console --terminate-existing --device "$IOS_DEVICE" "$bundle_id"
 	fi
-	exec xcrun simctl launch --console-pty --terminate-running-process "$IPAD" "$bundle_id"
+	exec xcrun simctl launch --console-pty --terminate-running-process "$IOS_DEVICE" "$bundle_id"
 fi
 
 if [[ ! -f $build/build.ninja ]] || ! grep -qxF "CIV3_DIR:PATH=$game" "$build/CMakeCache.txt"; then

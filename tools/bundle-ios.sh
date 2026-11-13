@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Makes an iPadOS app (Civ3Remaster.app) out of an iOS build and the install
-# it was built from, and signs it. The app carries the install in game/; it
-# writes nothing inside itself: settings, saves and screenshots go to its
-# Documents folder (src/main.cpp), which the Files app shows. `ninja app` in
-# an iOS build runs this.
+# Makes an iPhone and iPad app (Civ3Remaster.app) out of an iOS build and the
+# install it was built from, and signs it. The app carries the install in
+# game/; it writes nothing inside itself: settings, saves and screenshots go
+# to its Documents folder (src/main.cpp), which the Files app shows. `ninja
+# app` in an iOS build runs this.
 #
 # A simulator build is signed ad hoc. A device build is signed with an Apple
 # Development identity and a provisioning profile for the app's bundle
@@ -63,24 +63,31 @@ for dir in . civ3PTW Conquests; do
 done
 find "$root/game" -name .DS_Store -delete
 
-# The install has the game's icon (goggame-*.ico). iPadOS takes the 76-point
-# icon at 2x, and the 83.5-point one of the iPad Pro.
+# The install has the game's icon (goggame-*.ico). The iPhone takes the
+# 60-point icon at 2x and 3x; the iPad the 76-point one at 2x, and the
+# 83.5-point one of the iPad Pro.
 icon=""
 for ico in "$game"/goggame-*.ico; do
 	[[ -f $ico ]] || break
-	if sips -s format png -z 152 152 "$ico" --out "$root/AppIcon76x76@2x~ipad.png" >/dev/null &&
+	if sips -s format png -z 120 120 "$ico" --out "$root/AppIcon60x60@2x.png" >/dev/null &&
+		sips -s format png -z 180 180 "$ico" --out "$root/AppIcon60x60@3x.png" >/dev/null &&
+		sips -s format png -z 152 152 "$ico" --out "$root/AppIcon76x76@2x~ipad.png" >/dev/null &&
 		sips -s format png -z 167 167 "$ico" --out "$root/AppIcon83.5x83.5@2x~ipad.png" >/dev/null; then
-		icon="<key>CFBundleIcons~ipad</key><dict><key>CFBundlePrimaryIcon</key><dict>
+		icon="<key>CFBundleIcons</key><dict><key>CFBundlePrimaryIcon</key><dict>
+		<key>CFBundleIconFiles</key><array><string>AppIcon60x60</string></array>
+		<key>CFBundleIconName</key><string>AppIcon</string></dict></dict>
+		<key>CFBundleIcons~ipad</key><dict><key>CFBundlePrimaryIcon</key><dict>
 		<key>CFBundleIconFiles</key><array><string>AppIcon76x76</string><string>AppIcon83.5x83.5</string></array>
 		<key>CFBundleIconName</key><string>AppIcon</string></dict></dict>"
 	fi
 	break
 done
 
-# An iPad app in landscape only, always fullscreen. The trackpad and mouse
-# are a pointer with buttons rather than touches (indirect input events), and
-# the Documents folder is the player's in the Files app. The empty launch
-# screen is what makes iPadOS give the app the whole screen at its size.
+# An iPhone and iPad app in landscape only, always fullscreen. The trackpad
+# and mouse are a pointer with buttons rather than touches (indirect input
+# events), and the Documents folder is the player's in the Files app. The
+# empty launch screen is what makes iOS give the app the whole screen at its
+# size.
 cat >"$root/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -99,7 +106,7 @@ cat >"$root/Info.plist" <<EOF
 	$icon
 	<key>LSRequiresIPhoneOS</key><true/>
 	<key>MinimumOSVersion</key><string>$minos</string>
-	<key>UIDeviceFamily</key><array><integer>2</integer></array>
+	<key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
 	<key>UIRequiredDeviceCapabilities</key><array><string>arm64</string></array>
 	<key>UISupportedInterfaceOrientations</key><array>
 		<string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>

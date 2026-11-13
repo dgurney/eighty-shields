@@ -1,7 +1,7 @@
 # Civilization III remaster
 
 A remaster of **Sid Meier's Civilization III Complete** (Conquests 1.22, GOG's
-release) that runs natively on Linux, macOS, Windows and iPadOS, with a modern
+release) that runs natively on Linux, macOS, Windows, iPadOS and iOS, with a modern
 engine: any resolution, HiDPI scaling, Vulkan/Metal presentation, uncapped or
 vsynced frame rates and a new audio engine.
 
@@ -22,7 +22,7 @@ decision and quirk matches the original game.
 | Multiplayer (DirectPlay, GameSpy) | Not supported |
 
 **Hosts:** Linux x86-64 and ARM64; macOS on Apple silicon; Windows on ARM64 (x64
-untested); iPadOS.
+untested); iPadOS; iOS (only in the simulator so far).
 
 ## Game files
 
@@ -102,7 +102,7 @@ a per-user data folder laid out like the install.
 |---|---|---|---|
 | macOS | `ninja -C build app` | `build/Civ3Remaster.app` | `~/Library/Application Support/Civ3Remaster` |
 | Linux | `ninja -C build install-user` | `~/.local/bin/civ3remaster`, desktop entry | `~/.local/share/Civ3Remaster` |
-| iPadOS | `./deploy-ipad.sh` | App on the connected iPad | App's Documents folder (Files app) |
+| iOS, iPadOS | `./deploy-ios.sh` | App on the connected iPhone or iPad | App's Documents folder (Files app) |
 
 - **macOS:** the app is signed ad hoc (`CODESIGN_IDENTITY` picks another identity).
   That works on the building Mac; copies elsewhere need Developer ID signing and
@@ -110,21 +110,24 @@ a per-user data folder laid out like the install.
 - **Linux:** `tools/install-linux.sh` accepts another prefix, and `--uninstall`
   removes the install (not the saves).
 
-### iPad
+### iPhone and iPad
 
-Needs a Mac with Xcode. The `ipad` preset builds FFmpeg, SDL3 and FreeType for iOS.
+Needs a Mac with Xcode. The `ios` preset builds FFmpeg, SDL3 and FreeType for iOS.
+One app runs on both; the iPhone gets the same 1024×768 interface as the iPad,
+unchanged and so very small.
 
 ```sh
-./deploy-ipad.sh      # build and install on the connected iPad
-./run.sh --ipad       # same, then run it with output in the terminal
-./run.sh --ipad-sim   # same, in the iPad simulator
-cmake --preset ipad -DCIV3_DIR=$PWD/game_gog && ninja -C build-ipad app   # by hand
+./deploy-ios.sh      # build and install on the connected iPhone or iPad
+./run.sh --ios       # same, then run it with output in the terminal
+./run.sh --ios-sim   # same, in a simulator (a booted one, else an iPad Pro)
+IOS_DEVICE="iPhone 18 Pro" ./run.sh --ios-sim   # a simulator by name
+cmake --preset ios -DCIV3_DIR=$PWD/game_gog && ninja -C build-ios app   # by hand
 ```
 
 Signing uses your Apple Development identity and a provisioning profile for
 `dev.gurney.civ3remaster` (`IOS_BUNDLE_ID` overrides); `tools/ios/profile.sh` creates
-one if missing, which needs Xcode signed in and the iPad registered.
-`DEVELOPMENT_TEAM` and `IPAD` choose between several teams or devices. Each install
+one if missing, which needs Xcode signed in and the device registered.
+`DEVELOPMENT_TEAM` and `IOS_DEVICE` choose between several teams or devices. Each install
 copies the full 1.8 GB app.
 
 The game runs in landscape fullscreen at the screen's size in points (scaled to fit

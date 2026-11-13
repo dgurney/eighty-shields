@@ -672,8 +672,8 @@ void init() {
 	const float desk_density = dm && dm->pixel_density > 0 ? dm->pixel_density : 1.0f;
 
 #ifdef SDL_PLATFORM_IOS
-	// An iPad app's window is the whole screen, landscape (its Info.plist,
-	// tools/bundle-ios.sh), whichever way the iPad was held as it started,
+	// An iOS app's window is the whole screen, landscape (its Info.plist,
+	// tools/bundle-ios.sh), whichever way the device was held as it started,
 	// and the home indicator's swipe needs a second swipe so that it doesn't
 	// take the game's drags along the bottom edge.
 	if (desk_h > desk_w) std::swap(desk_w, desk_h);

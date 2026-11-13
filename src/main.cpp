@@ -106,10 +106,10 @@ std::optional<fs::path> overlay_from_env() {
 }
 
 // The app bundle is signed and may be read-only (in /Applications, or
-// translocated by Gatekeeper; always, on iPadOS), so its settings, saves and
+// translocated by Gatekeeper; always, on iOS), so its settings, saves and
 // everything else the game writes go to the user's folder
 // (~/Library/Application Support/Civ3Remaster, ~/.local/share/Civ3Remaster
-// on Linux, or the app's Documents on iPadOS, which the Files app shows),
+// on Linux, or the app's Documents on iOS, which the Files app shows),
 // laid out like the install.
 fs::path user_data_dir() {
 #ifdef SDL_PLATFORM_IOS

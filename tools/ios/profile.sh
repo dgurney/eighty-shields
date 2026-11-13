@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Has Xcode register the iPad app's bundle identifier with a team and make
+# Has Xcode register the iOS app's bundle identifier with a team and make
 # its development provisioning profile, for the devices registered with the team, by building
 # a stand-in app (CMakeLists.txt) with automatic signing. Xcode must be signed
 # in to the team's Apple ID. tools/bundle-ios.sh runs this when it finds no

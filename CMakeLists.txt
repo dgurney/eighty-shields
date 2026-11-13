@@ -9,7 +9,7 @@ if(CMAKE_HOST_WIN32 AND NOT DEFINED VCPKG_TARGET_TRIPLET)
 	endif()
 endif()
 project(civ3remaster LANGUAGES C CXX)
-# tools/bundle-ios.sh makes the iPad app out of a plain executable.
+# tools/bundle-ios.sh makes the iOS app out of a plain executable.
 if(IOS)
 	set(CMAKE_MACOSX_BUNDLE OFF)
 	enable_language(OBJCXX) # platform/src/haptic_ios.mm
@@ -320,7 +320,7 @@ endif()
 # Drop-in install: `cmake --install build --strip --prefix "<install>/Conquests"`
 # puts the executable next to Civ3Conquests.exe.
 install(TARGETS Civ3Remaster RUNTIME DESTINATION .)
-# iPadOS: `ninja app` makes Civ3Remaster.app, which carries CIV3_DIR's
+# iOS: `ninja app` makes Civ3Remaster.app, which carries CIV3_DIR's
 # install, and signs it for this build's SDK (tools/bundle-ios.sh, which
 # also installs it on a device or simulator).
 if(IOS)
