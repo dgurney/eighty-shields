@@ -329,10 +329,11 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             })
         }
         "text-field-focus" => {
-            // The focus thunk's virtual base: the field's window, whose control ring
-            // (window-focus-member's) the method reads at +0x8c past it. A window with a ring of
-            // controls, or one of its controls (whose own ring is empty): the method takes the
-            // ring's selected control or moves the focus as a window's.
+            // The focus thunk's virtual base: the field's window, its form part (+0x8c), where the
+            // field's constructor (0x0061f4a0) has it and its vbtable leads (+0x8c from its vbptr),
+            // whose control ring (window-focus-member's) the method reads. A window with a ring of
+            // controls, or one of its controls (whose own ring is empty): the method takes the ring's
+            // selected control or moves the focus as a window's.
             let member = engine_windows::value_int(cx, "window-focus-member", edge)?;
             let mut window = member;
             if cx.rng.randrange_to(2) != 0 {
@@ -344,11 +345,12 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
                     cx.st.write(control, &d(vt));
                 }
             }
-            let block = place(cx, 0x100)?;
-            cx.st.write(block, &[0; 0x100]);
+            let block = place(cx, 0x8C + 0x274)?;
+            cx.st.write(block, &[0; 0x8C]);
             let form = block + 0x8C;
+            engine_windows::move_ring_window(cx, window, form);
             let vbtable = place(cx, 8)?;
-            cx.st.write(vbtable, &words(&[0, window + 0x8C - form]));
+            cx.st.write(vbtable, &words(&[0, 0x8C]));
             cx.st.write(block, &d(vbtable));
             int(form)
         }

@@ -1502,20 +1502,23 @@ fn chosen(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     Ok(a)
 }
 
-/// The choices for the focus's move to the next window (slot 0x12c): their form's window as
-/// engine_window_parts' `text-field-focus` makes it, a window with a ring of controls or one of them,
-/// apart from the choices, which the list's and the text field's vbtables (+4, +0x17c) lead to.
+/// The choices for the focus's move to the next window (slot 0x12c): their form, the window the move
+/// reads (the list's vbtable at +4 and the text field's at +0x17c lead there), as engine_windows'
+/// focus ring makes a window, a window with a ring of controls or one of its controls (whose own ring
+/// is empty), with its ring's pointers to it; for the text field's own move, the ring's controls have
+/// its focus slot (0x12c), as engine_window_parts' `text-field-focus` gives them.
 fn focus_form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let a = chosen(cx, edge)?;
-    let field = civ3_gen_engine::engine_window_parts::value_int(cx, "text-field-focus", None)?;
-    let block = field - 0x8C;
-    let vbtable = word(cx, block);
-    let window = block + word(cx, vbtable + 4);
-    for (at, vb) in [(0x4, [-4, 0, 0x780]), (0x17C, [0, 0, 0x608])] {
-        let t = place(cx, 12)?;
-        cx.st.write(t, &words(&[vb[0], window - (a + at), vb[2]]));
-        cx.st.write(a + at, &d(t));
+    let member = civ3_gen_engine::engine_windows::value_int(cx, "window-focus-member", None)?;
+    let mut window = member;
+    if cx.rng.randrange_to(2) != 0 {
+        window = civ3_gen_engine::engine_windows::keys(cx).control_parent;
+        let vt = table(cx, &[(0x12C, "thiscall0")])?;
+        for control in civ3_gen_engine::engine_windows::keys(cx).control_members.clone() {
+            cx.st.write(control, &d(vt));
+        }
     }
+    civ3_gen_engine::engine_windows::move_ring_window(cx, window, a + 0x20C);
     Ok(a + 0x20C)
 }
 

@@ -596,6 +596,39 @@ pub fn timer_at(cx: &mut Cx, a: i64, base: &str, edge: Option<usize>) -> R<()> {
     Ok(())
 }
 
+/// The focus ring's window `from` (`window-focus-ring`'s parent or one of its controls) moved to `to`,
+/// the place an object of the game has its window at (the text field's form, the popup choices'):
+/// its bytes, and the ring's pointers to it, the controls' parent (+0x130) or its node's control (+4).
+pub fn move_ring_window(cx: &mut Cx, from: i64, to: i64) {
+    // Dword by dword: each its last write's (the ring's fields are written over the window's zeros).
+    let mut bytes = Vec::with_capacity(0x274);
+    for at in (0..0x274).step_by(4) {
+        bytes.extend_from_slice(&d(word(cx, from + at)));
+    }
+    cx.st.write(to, &bytes);
+    let parent = keys(cx).control_parent;
+    let members = keys(cx).control_members.clone();
+    if from == parent {
+        for m in &members {
+            cx.st.write(m + 0x130, &d(to));
+        }
+        keys(cx).control_parent = to;
+        return;
+    }
+    let (mut node, count) = (word(cx, parent + 0x138), word(cx, parent + 0x140));
+    for _ in 0..count {
+        if word(cx, node + 4) == from {
+            cx.st.write(node + 4, &d(to));
+        }
+        node = word(cx, node + 0xC);
+    }
+    for m in &mut keys(cx).control_members {
+        if *m == from {
+            *m = to;
+        }
+    }
+}
+
 pub fn value_int(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
     value(cx, base, edge).map(|v| v.int())
 }
