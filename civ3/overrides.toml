@@ -3681,9 +3681,6 @@ ole32 = ["CoCreateGuid"]
 # entries from data that holds no pointer, which the progress report leaves
 # out, as 0x<function> = [addresses] (overrides.check_strays).
 [strays]
-# The CD scan's drive "A:\" at .rdata 0x0072c318, whose bytes read as a
-# place inside 0x005c39f0.
-0x005c39f0 = [0x005c3a41]
 # The victory status and histograph's draw: "PDT" in the C runtime's time
 # zone names (.data 0x0073d464), which points inside an instruction, and
 # "_TT" in the end-of-game table (.data 0x0072966c).
@@ -6406,10 +6403,16 @@ globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enu
 returns = "al"
 level = "native"
 
-# Whether the unit can teleport to (x, y), the teleport's mode's target (#341's).
+# Whether the unit can teleport to (x, y), the teleport's mode's target. The
+# CD scan's drive "A:\" at .rdata 0x0072c318 reads as a place inside it.
 [unit_check_teleport_target]
 address = 0x005c39f0
-recompiled = true
+args = ["ecx=command-unit", "command-x", "command-y"]
+stray = [0x005c3a41]
+globals = { map = "map-world" }
+returns = "al"
+states = 512
+level = "native"
 
 [main_screen_mode_path]
 address = 0x004dc480

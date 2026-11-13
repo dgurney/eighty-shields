@@ -624,6 +624,8 @@ bool check_rebase_target(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 // player at the screen picks; the place of the telepad its AI likes best
 // and whether it can use it; and whether `telepad` can carry `traveller`.
 bool find_telepad(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool ask, gaddr<uint32_t> out);
+// Whether the teleport's mode may pick (x, y).
+bool check_teleport_target(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 bool find_teleport_target(rc::Cpu& c, Unit u, gaddr<int32_t> out_x, gaddr<int32_t> out_y);
 bool can_carry_by_telepad(rc::Cpu& c, Unit telepad, Unit traveller);
 // Its teleport (the vtable's teleport) to (x, y) on the map, by `telepad`
@@ -1003,6 +1005,7 @@ CIV3_NATIVE(thiscall, civ3::units::check_precision_strike_target, unit_check_pre
 CIV3_NATIVE(thiscall, civ3::units::in_rebase_range, unit_in_rebase_range);
 CIV3_NATIVE(thiscall, civ3::units::check_rebase_target, unit_check_rebase_target);
 CIV3_NATIVE(thiscall, civ3::units::find_telepad, unit_find_telepad);
+CIV3_NATIVE(thiscall, civ3::units::check_teleport_target, unit_check_teleport_target);
 CIV3_NATIVE(thiscall, civ3::units::find_teleport_target, unit_find_teleport_target);
 CIV3_NATIVE(thiscall, civ3::units::can_carry_by_telepad, unit_can_carry_by_telepad);
 CIV3_NATIVE(thiscall, civ3::units::teleport_by, unit_teleport_by);

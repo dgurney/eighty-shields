@@ -758,6 +758,18 @@ bool find_telepad(rc::Cpu& c, Unit u, int32_t x, int32_t y, bool ask, gaddr<uint
 	return picked.addr != 0;
 }
 
+// Whether the teleport's mode may pick (x, y): land the unit's owner has
+// explored, with a telepad of its owner's to carry it there (find_telepad,
+// unasked, whose result goes into y's argument slot).
+bool check_teleport_target(rc::Cpu& c, Unit u, int32_t x, int32_t y) {
+	constexpr uint32_t depth = 0xc;
+	if (is_water(c, depth, tile_there(c, depth, x, y))) return false;
+	const int32_t owner = u.owner();
+	const uint32_t bit = 1u << (u32(of_player<int32_t>(c, globals::players_id, owner)) & 31);
+	if (!(tile_there(c, depth + 4, x, y).explored() & bit)) return false;
+	return direct_at<find_telepad>(c, depth, u, x, y, false, gaddr<uint32_t>(c.esp + 8));
+}
+
 // The telepad its AI likes best (its vtable's unknown_2c) of its owner's
 // units and cities, in `out_x` and `out_y` (-1 for none), and whether it can
 // teleport there; the telepad's result is in out_y's argument slot.
@@ -937,6 +949,7 @@ CIV3_ADAPTER(unit_check_precision_strike_target, civ3::units::check_precision_st
 CIV3_ADAPTER(unit_in_rebase_range, civ3::units::in_rebase_range);
 CIV3_ADAPTER(unit_check_rebase_target, civ3::units::check_rebase_target);
 CIV3_ADAPTER(unit_find_telepad, civ3::units::find_telepad);
+CIV3_ADAPTER(unit_check_teleport_target, civ3::units::check_teleport_target);
 CIV3_ADAPTER(unit_find_teleport_target, civ3::units::find_teleport_target);
 CIV3_ADAPTER(unit_can_build_railroad_at, civ3::units::can_build_railroad_at);
 CIV3_ADAPTER(unit_teleport_by, civ3::units::teleport_by);

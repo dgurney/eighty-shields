@@ -27,7 +27,7 @@ CIV3_RECOMPILED(main_screen_job_to_tile);
 CIV3_HAND_WRITTEN(main_screen_go_to_city_popup);
 CIV3_RECOMPILED(main_screen_name_unit);
 CIV3_RECOMPILED(mp_send_rebase);
-CIV3_RECOMPILED(unit_check_teleport_target);
+CIV3_HAND_WRITTEN(unit_check_teleport_target);
 CIV3_HAND_WRITTEN(sprite_draw_scaled);
 
 namespace civ3::ui {

@@ -4167,6 +4167,7 @@ unit_check_airlift_target = { frame = [], registers = [] }
 unit_check_bombard_target = { frame = [], registers = [] }
 unit_check_precision_strike_target = { frame = [], registers = [] }
 unit_check_rebase_target = { frame = [], registers = [] }
+unit_check_teleport_target = { frame = [], registers = [] }
 unit_choose_stealth_target = { frame = [], registers = [] }
 unit_clear_air_recon = { frame = [], registers = [] }
 unit_clear_orders = { frame = [], registers = [] }

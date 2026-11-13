@@ -18,7 +18,7 @@ CIV3_HAND_WRITTEN(clamp_int);
 CIV3_HAND_WRITTEN(debug_trace);
 CIV3_HAND_WRITTEN(unit_step);
 CIV3_HAND_WRITTEN(unit_holders_toward);
-CIV3_RECOMPILED(unit_check_teleport_target);
+CIV3_HAND_WRITTEN(unit_check_teleport_target);
 CIV3_RECOMPILED(main_gui_reset_group_buttons);
 
 namespace civ3::ui {
