@@ -37337,6 +37337,7 @@ level = "readable"
 [animation_sounds_release]
 address = 0x004030e0
 args = ["ecx=sound-slots"]
+globals = { sound_wave_manager = "image", sound_midi_manager = "image", sound_input_manager = "image", sound_first = "image", sound_last = "image", sound_exports = "image", sound_module = "image", sound_initialized = "audio-state", sound_device_vtable = "image", sound_wave_manager_vtable = "image", sound_member_vtable = "image", sound_midi_manager_vtable = "image", sound_input_manager_vtable = "image", sound_proxy_vtable = "image", sound_wave_vtable = "image", sound_base_vtable = "image", sound_amb_vtable = "image", sound_stream_vtable = "image", str_sound_library = "image" }
 returns = "none"
 level = "readable"
 

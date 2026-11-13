@@ -472,14 +472,15 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         }
         "sound-slots" => {
             // An animation's art (animation_sounds_release's `this`): its 19 sounds at 0x138, none or a sound
-            // whose slot 0 deletes it.
+            // whose slot 0 deletes it, of no mixer's channel (16) as one not playing.
             let at = place(cx, 0x184)?;
             for k in 0..19 {
                 let sound = if cx.rng.random() < 0.5 {
                     0
                 } else {
-                    let s = place(cx, 8)?;
+                    let s = place(cx, 0x60)?;
                     write_table(cx, s, &[(0, "thiscall1")])?;
+                    cx.st.write(s + 0x3C, &d(16));
                     s
                 };
                 cx.st.write(at + 0x138 + 4 * k, &d(sound));

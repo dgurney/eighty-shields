@@ -366,8 +366,7 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x0060f5f0, "string_pool_reset", 1, true),
     (0x0060f6c0, "text_labels_free", 0, false),
     (0x0060e6e0, "text_read_line_pooled", 0, false),
-    // The animations' sounds taken out of the mixer, and a unit added to the animator's moves.
-    (0x005f9260, "sound_mixer_remove", 1, true),
+    // A unit added to the animator's moves.
     (0x004f0290, "animator_add_moving", 1, true),
     // The local player's slot of the network game's records, which the fatal error's message reads.
     (0x00495ab0, "mp_local_player_slot", 0, false),
