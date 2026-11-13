@@ -36004,20 +36004,21 @@ args = ["ecx=drawing-surface"]
 returns = "none"
 level = "native"
 
-# The base's own slots: a toggle of its flag at 0x2b8 (0x110), its deleting
-# destructor (0xc), a forward to its slot 0x50 (0x11c) and its draw of
-# five layers (0x50). They are in no vtable but the base's
-# (map_renderer_base_vtable, 0x00670868), whose address the image holds
-# once: map_renderer_base_construct's store (0x005f442a; its hand-written
-# copy in civ3/ui/map_renderer.cpp), after which it makes no call. Its one
-# caller, map_renderer_construct (0x004c2980), then runs only its members'
+# Two of the base's own slots, a toggle of its flag at 0x2b8 (0x110) and
+# its deleting destructor (0xc), that nothing calls: no call or code
+# address in the image names them (recomp report: no callers, no takers),
+# and they are in no vtable but the base's (map_renderer_base_vtable,
+# 0x00670868), whose address the image holds once:
+# map_renderer_base_construct's store (0x005f442a; its hand-written copy in
+# civ3/ui/map_renderer.cpp), after which it makes no call. Its one caller,
+# map_renderer_construct (0x004c2980), then runs only its members'
 # constructors (sprite_construct and eh_vector_constructor_iterator on
 # them, 0x004c29af to 0x004c2f4e) before it stores map_renderer_vtable
 # over it (0x004c2f59). No destructor installs it again: the derived one's
 # base destructor, map_renderer_base_destruct (0x004c8040), is a jump to
 # surface_destruct, which stores surface_vtable before its first call, and
 # that is also what an unwind of the constructor runs. So no virtual call
-# runs while the base's vtable is installed, and nothing calls them.
+# runs while the base's vtable is installed.
 [map_renderer_base_toggle]
 address = 0x005f4480
 recompiled = true
@@ -36026,6 +36027,11 @@ recompiled = true
 address = 0x005f4490
 recompiled = true
 
+# The base's other two slots, which the renderer's own slots call directly
+# and #337 hand-writes with them: its forward to its slot 0x50 (0x11c),
+# which the renderer's slot 71 (0x004c30e0) calls at 0x004c311a, and its
+# draw of five layers (0x50), which the renderer's slot 20 (0x004c31a0)
+# calls at 0x004c31f0.
 [map_renderer_base_forward]
 address = 0x005f4550
 recompiled = true
