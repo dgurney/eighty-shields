@@ -27,7 +27,10 @@ CIV3_HAND_WRITTEN(map_wrap_y);
 CIV3_HAND_WRITTEN(main_screen_unit_at);
 CIV3_HAND_WRITTEN(player_sees_tile);
 CIV3_RECOMPILED(unit_seen_by);
-CIV3_RECOMPILED(animator_queue_units);
+CIV3_HAND_WRITTEN(animator_queue_animations);
+CIV3_RECOMPILED(int_vector_erase);
+CIV3_HAND_WRITTEN(city_at);
+CIV3_RECOMPILED(animation_complete);
 CIV3_RECOMPILED(animations_step);
 CIV3_RECOMPILED(rect_set);
 CIV3_RECOMPILED(int_vector_size);
@@ -192,7 +195,7 @@ void animator_update(rc::Cpu& c, Animator self) {
 	}
 	if (!Field<int32_t>(c.mem, globals::animator_frames) || drawn) {
 		method_at(c, depth, civ3_animator_collect_units, self.addr);
-		method_at(c, depth, civ3_animator_queue_units, self.addr, {self.animations().addr});
+		method_at(c, depth, civ3_animator_queue_animations, self.addr, {self.animations().addr});
 	}
 	// The cursor's state by the mode, kept where the screen asks it to.
 	const int32_t mode = screen.mode();
@@ -650,6 +653,82 @@ void animator_collect_units(rc::Cpu& c, Animator self) {
 	}
 }
 
+void animator_queue_animations(rc::Cpu& c, Animator self, biq::IntVector v) {
+	// The frame's slots: the inserted value, and the tile's three masks of
+	// who sees it, which the tile_at calls' pushes keep apart.
+	constexpr uint32_t depth = 0x34;
+	const uint32_t value = c.esp - 4;
+	const Map map = the_map(c);
+	const MainScreen screen = the_main_screen(c);
+	method_at(c, depth, civ3_int_vector_erase, v.addr, {v.first().get(), v.last().get()});
+	// Whether the screen's player sees the tile now, the original's four
+	// reads of it: by index for the first (and the second, for an
+	// effect's tile), then by place.
+	const auto seen = [&](int32_t x, int32_t y, bool two_by_index) {
+		const uint32_t index = (u32(static_cast<int32_t>(map.width()) >> 1) * u32(y) + (static_cast<uint16_t>(x) >> 1)) & 0xffff;
+		const uint32_t bit = 1u << (player(c, rc::rd32(c.mem, globals::screen_player)).id() & 0x1f);
+		const uint32_t v0 = Tile(c, method_at(c, depth, civ3_map_tile, globals::map, {index})).visible()[0];
+		uint32_t v1, v2, recon;
+		if (two_by_index) {
+			v1 = Tile(c, method_at(c, depth, civ3_map_tile, globals::map, {index})).visible()[1];
+			v2 = Tile(c, call_at(c, depth, civ3_tile_at, {u32(x), u32(y)})).visible()[2];
+			recon = Tile(c, call_at(c, depth + 8, civ3_tile_at, {u32(x), u32(y)})).visible_by_recon();
+		} else {
+			v1 = Tile(c, call_at(c, depth, civ3_tile_at, {u32(x), u32(y)})).visible()[1];
+			v2 = Tile(c, call_at(c, depth + 8, civ3_tile_at, {u32(x), u32(y)})).visible()[2];
+			recon = Tile(c, call_at(c, depth + 0x10, civ3_tile_at, {u32(x), u32(y)})).visible_by_recon();
+		}
+		return ((recon | v2 | v1 | v0) & bit) != 0;
+	};
+	const auto append = [&](uint32_t from) {
+		const uint32_t end = v.first().get() ? v.first().get() + 4 * u32(static_cast<int32_t>(v.last().get() - v.first().get()) >> 2) : 0;
+		method_at(c, depth, civ3_int_vector_insert, v.addr, {end, 1, from});
+	};
+	// The screen's columns from the right, a map's width on where they wrap
+	// past its edge, and its rows down to the bottom, a map's height on.
+	int32_t right = screen.screen_tile_right(), bottom = screen.screen_tile_bottom();
+	if (screen.screen_tile_right() < screen.screen_tile_left()) right += map.width();
+	if (screen.screen_tile_bottom() < screen.screen_tile_top()) bottom += map.height();
+	for (int32_t y = screen.screen_tile_top(); y <= bottom; ++y) {
+		for (int32_t x = right - 1; x >= screen.screen_tile_left(); --x) {
+			const int32_t wx = static_cast<int32_t>(method_at(c, depth, civ3_map_wrap_x, globals::map, {u32(x)}));
+			const int32_t wy = static_cast<int32_t>(method_at(c, depth, civ3_map_wrap_y, globals::map, {u32(y)}));
+			if (wx < 0 || wx >= map.width() || wy < 0 || wy >= map.height() || ((wx ^ wy) & 1)) continue;
+			const City city(c, call_at(c, depth, civ3_city_at, {u32(wx), u32(wy)}));
+			if (!city || !seen(wx, wy, false) || city.animation_id() <= 0) continue;
+			rc::wr32(c.mem, value, city.animation().addr);
+			append(value);
+		}
+	}
+	// The screen's corners wrapped onto the map, as the effects' places are.
+	const auto wrapped = [](int32_t v, int32_t size, bool wraps) { return !wraps ? v : v < 0 ? v + size : v >= size ? v - size : v; };
+	const bool wx = map.wrap_flags() & Map::wraps_x, wy = map.wrap_flags() & Map::wraps_y;
+	const int32_t left_at = wrapped(screen.screen_tile_left(), map.width(), wx), right_at = wrapped(screen.screen_tile_right(), map.width(), wx);
+	const int32_t top_at = wrapped(screen.screen_tile_top(), map.height(), wy), bottom_at = wrapped(screen.screen_tile_bottom(), map.height(), wy);
+	// Within [from, to], or outside (to, from) where the view wraps.
+	const auto within = [](int32_t v, int32_t from, int32_t to) { return from < to ? v >= from && v <= to : v >= from || v <= to; };
+	for (uint32_t at = rc::rd32(c.mem, globals::tile_effects); at;) {
+		const TileEffect e(c, at);
+		if (e.unknown_194() && u32(e.unknown_194()) < import_at(c, depth, imports::timeGetTime)) {
+			at = method_at(c, depth, civ3_animator_remove_animation, self.addr, {at, 0});
+			continue;
+		}
+		if (static_cast<uint8_t>(method_at(c, depth, civ3_animation_complete, e.animation().addr + uint32_t{offsetof(Animation::Layout, summary_vtable)})) &&
+		    !e.unknown_194() && !e.random_start())
+			e.unknown_194() = static_cast<int32_t>(import_at(c, depth, imports::timeGetTime) + 500);
+		const int32_t x = e.x(), y = e.y();
+		if (x >= 0 && x < map.width() && y >= 0 && y < map.height() && seen(x, y, true) && within(e.x(), left_at, right_at) &&
+		    within(e.y(), top_at, bottom_at)) {
+			rc::wr32(c.mem, value, e.animation().addr);
+			append(value);
+		}
+		at = e.next();
+	}
+	const biq::IntVector effects = self.battle_effects();
+	for (uint32_t j = 0; effects.first() && j < u32(static_cast<int32_t>(effects.last().get() - effects.first().get()) >> 2); ++j)
+		method_at(c, depth, civ3_int_vector_insert, v.addr, {v.last().get(), 1, effects.first().get() + 4 * j});
+}
+
 uint32_t map_list_erase(rc::Cpu& c, uint32_t list, uint32_t first, uint32_t last) {
 	const uint32_t end = rc::rd32(c.mem, list + 8);
 	uint32_t to = first;
@@ -677,3 +756,4 @@ CIV3_ADAPTER(animator_remove_animation, civ3::ui::animator_remove_animation);
 CIV3_ADAPTER(animator_forget_unit, civ3::ui::animator_forget_unit);
 CIV3_ADAPTER(animator_draw_units, civ3::ui::animator_draw_units);
 CIV3_ADAPTER(animator_collect_units, civ3::ui::animator_collect_units);
+CIV3_ADAPTER(animator_queue_animations, civ3::ui::animator_queue_animations);

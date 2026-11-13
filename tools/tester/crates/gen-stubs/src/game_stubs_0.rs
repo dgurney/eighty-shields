@@ -83,8 +83,12 @@ fn game_stubs_0_0(t: &mut Tables) {
         "8:", "pop edi", "pop esi"]), &RESULT,
         &l(&["ret"])])).game());
     // The tiles' animated effects' list (civ3/game/tile.cpp): removing one,
-    // which the call log has with the list and its arguments.
-    t.game("animator_remove_animation", g(2, rl(&["ret 8"])).this().game());
+    // which the call log has with the list and its arguments; it gives the
+    // effect's next one, which the frame's queue walks on to
+    // (civ3/ui/animator.cpp, animator_queue_animations).
+    t.game("animator_remove_animation", g(2, cat(&[&l(&[&format!("cmp dword ptr [{:#x}], {:#x}", ui::EFFECTS_MARK,
+        ui::EFFECTS_MAGIC), "jne 1f", "mov eax, dword ptr [esp+4]", "mov eax, dword ptr [eax+0x198]", "ret 8", "1:"]), &RESULT,
+        &l(&["ret 8"])])).this().game());
     // What the tiles' methods call (civ3/game/tile_methods.cpp): the tile's
     // destructor, the map's redraw of a tile and a city's recomputation of
     // its yields and happiness, which work on the game's lists and map, and

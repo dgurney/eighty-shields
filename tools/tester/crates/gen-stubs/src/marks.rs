@@ -261,6 +261,11 @@ pub mod ui {
     // dword of the data region.
     pub const TEXT_BUFFER_MARK: i64 = DATA + 0x120;
     pub const TEXT_BUFFER_MAGIC: i64 = 0x46554254;
+    // The mark of a state whose world links the tiles' effects (the animator's queue's), in which the
+    // stub of their removal gives the effect's next one of the list, as the removal does: elsewhere a
+    // tile's effect is random bytes, which the stub must not read.
+    pub const EFFECTS_MARK: i64 = DATA + 0x128;
+    pub const EFFECTS_MAGIC: i64 = 0x54434645;
     // The choices' list's vbtable, as its constructor sets it (0x00671a9c): its virtual
     // bases' offsets from the vbtable's place, +4; and all five of the class's, by where
     // in the list each is.

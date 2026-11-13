@@ -360,7 +360,7 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
     // no_default_rules, 5; scenario_writer.cpp's cannot_open, 6): 0 where it loaded or wrote.
     d.insert("scenario_load_sequence", one_of(&[0, 2, 3, 4, 5, 6, 7], "the load file's result, or no default rules (5)"));
     d.insert("animator_remove_animation", span(-(1 << 0x1f), MOST,
-        "what its vector's erase leaves, an effect or a count of either sign, which one caller keeps in a local"));
+        "the effect's next one of the list, or none, which only the animator's queue reads (its world's, EFFECTS_MARK); elsewhere any"));
     // Records' indices.
     d.insert("city_bombard_building", index("scenario_building_count", "the building destroyed, or none", true));
     d.insert("city_naval_bombard_building", index("scenario_building_count", "the building destroyed, or none",

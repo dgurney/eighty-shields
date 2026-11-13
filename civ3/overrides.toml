@@ -21986,9 +21986,13 @@ globals = { map = "map-world", map_zoomed = "one-of:0,1", jgl = "drawing-jgl", e
 returns = "none"
 level = "native"
 
-[animator_queue_units]
+[animator_queue_animations]
 address = 0x004efb70
-recompiled = true
+args = ["ecx=queue-animator", "queue-animations"]
+globals = { map = "map-world" }
+heap = 0x4000
+returns = "none"
+level = "native"
 
 [animations_step]
 address = 0x00405fc0

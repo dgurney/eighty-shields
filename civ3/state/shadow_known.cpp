@@ -98,12 +98,12 @@ constexpr FramePlace frame_places[] = {
 	 "the victory screen"},
 	{FramePlace::Kind::vector, 0, 0x00a28194, 0,
 	 "the animator's animations (Animator::animations, civ3/include/civ3/ui/animator.h), up to the storage's end. "
-	 "The animations of a strike are on its stack, and animator_queue_units (0x004efb70) appends pointers to them; "
+	 "The animations of a strike are on its stack, and animator_queue_animations (0x004efb70) appends pointers to them; "
 	 "those left in [first, last) are read only through, by the animator's recompiled code, as the stack's bytes, "
 	 "which the stack audit's poison runs cover (docs/re/stack.md, \"What the reads change\"). Those past last, "
 	 "which the strikes' clears (last set to first) leave, are read by no one before an append overwrites them: "
 	 "the vectors' insert (0x0057aff0) reads only [first, last), the readers (animator_collect_units, "
-	 "animator_queue_units, animator_draw_deaths, animator_forget_unit, the hand-written animator and strikes) "
+	 "animator_queue_animations, animator_draw_deaths, animator_forget_unit, the hand-written animator and strikes) "
 	 "stop at last, and animator_remove_animation's shift (0x004efa66) reads the slot past last only into the last one, "
 	 "which its resize then drops"},
 	{FramePlace::Kind::vector, 0, 0x00a281a4, 0,

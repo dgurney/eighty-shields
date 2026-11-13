@@ -484,8 +484,8 @@ fn marker_animator(cx: &mut Cx) -> R<i64> {
 /// animator whose animations hold theirs (tile_start_effect appends each effect's animation, its 0xc) among
 /// others, in room for more (the removal's shift reads the slot past the last, which its vector's storage
 /// holds where it has room); and the effect one removes: of the list (tile_stop_effect's tile's own,
-/// animator_queue_units' walk of the list), or one the list no longer holds, whose tile still names it:
-/// animator_queue_units removes a spent effect (0x004efe08) and leaves its tile's pointer (and its animation
+/// animator_queue_animations' walk of the list), or one the list no longer holds, whose tile still names it:
+/// animator_queue_animations removes a spent effect (0x004efe08) and leaves its tile's pointer (and its animation
 /// in the vector, as it removes it with from_animations 0), which the tile's stop, reset or destruction then
 /// passes.
 #[derive(Clone)]
@@ -623,6 +623,63 @@ fn collect_animator(cx: &mut Cx) -> R<i64> {
     place_sparse(cx, &data)
 }
 
+/// The animator as its frame's queue of animations finds it: a units' world's cities on the map (city_at's),
+/// their animations set up or not (their 0xa4); the tiles' effects (tile_effect.h) at places on the map,
+/// linked as tile_start_effect links them, their times spent (0 while they play, then the time 500 ms after the
+/// end, timeGetTime's, which the stub gives), started at a random frame or not; the screen's tiles, a few
+/// columns and rows; the battle's effects (a vector of animations); and its animations, which the queue
+/// erases and refills, in room for some (the vector's insert grows it, its allocation held: the insert uses
+/// what operator new gives unchecked).
+#[derive(Clone, Copy)]
+struct QueueAnimator(i64);
+
+fn queue_animator(cx: &mut Cx) -> R<i64> {
+    use civ3_gen_units::unit_queries::{self as uq, Query};
+    const EFFECT_SIZE: i64 = 0x1A4;
+    cx.ctx.allocations_hold = true;
+    if cx.ctx.get::<Query>().is_none() {
+        uq::make_world(cx, None)?;
+    }
+    let m = cx.ctx.world_map.clone().expect("a units' world's map");
+    let mut data = Sparse::new(ANIMATOR_SIZE);
+    let n = cx.rng.randrange_to(4);
+    let mut effects = Vec::new();
+    for _ in 0..n {
+        let e = place(cx, EFFECT_SIZE)?;
+        let y = cx.rng.randrange_to(m.height);
+        let x = (cx.rng.randrange_to(m.width) & !1) | (y & 1);
+        cx.st.write(e, &words(&[x, y]));
+        let spent = cx.rng.choice(&[0, 0, 1, 0x7FFF_FFFF]);
+        cx.st.write(e + 0x194, &d(spent));
+        cx.st.write(e + 0x1A0, &[cx.rng.randrange_to(2) as u8]);
+        effects.push(e);
+    }
+    for (k, e) in effects.iter().enumerate() {
+        let next = effects.get(k + 1).copied().unwrap_or(0);
+        let prev = if k > 0 { effects[k - 1] } else { 0 };
+        cx.st.write(e + 0x198, &words(&[next, prev]));
+    }
+    cx.st.write(cx.places["tile_effects"], &d(effects.first().copied().unwrap_or(0)));
+    cx.st.write(civ3_gen_stubs::marks::ui::EFFECTS_MARK, &d(civ3_gen_stubs::marks::ui::EFFECTS_MAGIC));
+    let battle: Vec<i64> = (0..cx.rng.randrange_to(3)).map(|_| place(cx, ANIMATION_SIZE as i64)).collect::<R<_>>()?;
+    let items = place_bytes(cx, &words(&battle).into_iter().chain([0; 4]).collect::<Vec<u8>>())?;
+    data.put(0x18F0, &words(&[items, items + 4 * battle.len() as i64, items + 4 * (battle.len() as i64 + 1)]));
+    let old = cx.rng.randrange_to(3);
+    let room = old + cx.rng.choice(&[0, 2, 8]);
+    let stale: Vec<i64> = (0..room).map(|_| cx.rng.getrandbits(32)).collect();
+    let storage = if room > 0 { place_bytes(cx, &words(&stale))? } else { 0 };
+    data.put(0x18E0, &words(&[storage, storage + 4 * old, storage + 4 * room]));
+    let screen = cx.places["main_screen"];
+    let left = cx.rng.randrange(-1, m.width + 1);
+    let top = cx.rng.randrange(-1, m.height + 1);
+    let right = left + cx.rng.randrange(-2, 5);
+    let bottom = top + cx.rng.randrange(-2, 4);
+    cx.st.write(screen + 0x4E70, &words(&[left, right, top, bottom]));
+    let at = place_sparse(cx, &data)?;
+    cx.ctx.set(QueueAnimator(at));
+    Ok(at)
+}
+
 /// The map's list of tiles to redraw (main_screen.h's map_list, at its global): an MSVC vector of x and y words,
 /// a few of them in room for more; the range animator_update erases, the whole of it.
 fn map_list(cx: &mut Cx) -> R<i64> {
@@ -674,6 +731,11 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "battle-animator" => int(battle_animator(cx)?),
         "units-animator" => int(units_animator(cx)?),
         "collect-animator" => int(collect_animator(cx)?),
+        "queue-animator" => int(queue_animator(cx)?),
+        "queue-animations" => {
+            let animator = cx.ctx.get::<QueueAnimator>().map(|q| q.0).expect("queue-animations needs a queue-animator");
+            int(animator + 0x18DC)
+        }
         "animated-unit" => {
             let BattleUnits(units) = cx.ctx.get::<BattleUnits>().cloned().expect("an animated-unit needs a battle-animator");
             int(cx.rng.choice(&units))
@@ -712,6 +774,8 @@ pub fn module() -> Module {
         KindDecl::new("effects-animator", 1),
         kind("units-animator", 1, &["thiscall1", "thiscall2"]).wide(),
         kind("collect-animator", 1, &["thiscall1", "thiscall2"]).wide(),
+        kind("queue-animator", 1, &["thiscall1", "thiscall2"]).wide(),
+        KindDecl::new("queue-animations", 1),
         KindDecl::new("battle-animator", 1),
         KindDecl::new("animated-unit", 1),
         KindDecl::new("animator-effect", 1),
