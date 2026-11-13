@@ -112,6 +112,21 @@ lo = 0
 hi = 0x7fff
 why = "the OR of the kinds' fifteen bits (game_tech_kinds, 0x00443730) that game_reset_building_arrays (0x00539040) stores"
 
+["scenario|biq_size"]
+lo = 0
+hi = 2147483647
+why = "the BIQ data's bytes: the BIQ file's write (scenario_write_file, 0x00597070, civ3/game/biq/scenario_writer.cpp) stores the file's length (ftell) after writing every section the scenario has, whose counts its loader takes from the file unchecked (scenario|resource_count, scenario|tech_count)"
+
+["scenario|resource_count"]
+lo = 0
+hi = 2147483647
+why = "the GOOD section's count, which the scenario's loader (scenario_load_file, 0x00594290, civ3/game/biq/scenario_file.cpp) reads from the file and resizes the array to (resources_resize, 0x0059bd90) unchecked; the resize stores it whatever the allocation does"
+
+["scenario|tech_count"]
+lo = 0
+hi = 2147483647
+why = "the TECH section's count, which the scenario's loader (scenario_load_file, 0x00594290, civ3/game/biq/scenario_file.cpp) reads from the file and resizes the array to (scenario_resize_techs, 0x0059c2c0) unchecked; the resize stores it whatever the allocation does"
+
 ["scenario|map.civ_count"]
 lo = 1
 hi = 31
@@ -4894,3 +4909,134 @@ why = "the LEAD section's count, which read_leaders takes from the scenario's fi
 lo = -1
 hi = 2147483646
 why = "read_leaders (civ3/game/biq/sections.cpp) sets it to the first LEAD record that is a human's, 0 where it makes the first one human as none is, and -1 only without records: any index below the file's count"
+
+# The hand-written functions of #336's last part, their inputs that the
+# record's sessions do not reach all of.
+
+["g:scenario_map_sections_loaded"]
+lo = 0
+hi = 2147483647
+why = "the scenario's mask of the map's sections it loaded (Scenario::sections_loaded()[1]): scenario_set_up and the default rules' load clear it (civ3/game/scenario_load.cpp), and the loader adds each map section's bit as it reads it (civ3/game/biq/scenario_file.cpp's done); front_end.cpp and new_game.cpp test it against 0"
+
+["g:scenario_citizen_count"]
+lo = 0
+hi = 2147483647
+why = "the CTZN section's count, which the scenario's loader (scenario_load_file, 0x00594290, civ3/game/biq/scenario_file.cpp) reads from the file and resizes the array to (scenario_resize_citizens) unchecked"
+
+["g:scenario_civilization_count"]
+lo = 0
+hi = 2147483647
+why = "the RACE section's count, which the scenario's loader (scenario_load_file, 0x00594290, civ3/game/biq/scenario_file.cpp) reads from the file and resizes the array to (scenario_resize_civilizations) unchecked"
+
+["g:scenario_good_count"]
+lo = 0
+hi = 2147483647
+why = "the GOOD section's count, which the scenario's loader (scenario_load_file, 0x00594290) reads from the file and resizes the array to (resources_resize, 0x0059bd90) unchecked (scenario|resource_count)"
+
+["g:scenario_tech_count"]
+lo = 0
+hi = 2147483647
+why = "the TECH section's count, which the scenario's loader (scenario_load_file, 0x00594290) reads from the file and resizes the array to (scenario_resize_techs, 0x0059c2c0) unchecked (scenario|tech_count)"
+
+["g:new_game+0xc"]
+lo = -2147483648
+hi = 2147483647
+why = "the new game's rules (NewGame::rules, bits of Game::flags): the player setup screen's check boxes make any combination of them (civ3/ui/player_setup.cpp: settings.rules() = self.rules() & ~0x20000), from what conquests.ini's Rules gave, and the GAME record's reset clears them (civ3/game/biq/game_rules.cpp)"
+
+["g:map+0x15c"]
+lo = 1
+hi = 31
+why = "the new game's setup clamps the map's players to 1..31 (civ3/game/new_game.cpp, players_max), as scenario|map.civ_count"
+
+["g:scenario_pane_middle+4"]
+lo = 0
+hi = 2147483647
+why = "the scenario screen's pane's surface's JGL surface: none until its art's load makes it (surface_init, 0x005fc710, civ3/ui/scenario_screen.cpp's load_art), and the last load's after it, as the static surface keeps it"
+
+["campaign_screen_show:s0"]
+values = [0, 1]
+why = "whether the Campaigns screen shows its Hall of Fame and Next buttons: the main menu's Campaigns passes 1 (civ3/ui/front_end.cpp, the menu's case 6), a campaign's win at the game's end 0 (civ3/game/victory.cpp, add_campaign_win)"
+
+["campaign_screen_button:s0"]
+values = [-2, -1, 2, 3, 4]
+why = "the command of the Campaigns screen's slot 0xd4: its buttons' ids 2 to 4 (campaign_screen_init), its key's 2 (0x004aaba0), and window_key_down's -1 and -2 for Enter and Escape (civ3/engine/window_input.cpp)"
+
+["scenario_screen_button:s0"]
+values = [-2, -1]
+why = "the command of the scenario screen's slot 0xd4: its OK (-1) and close (-2) buttons' ids (scenario_screen_make_buttons, civ3/ui/scenario_screen.cpp), which window_key_down also passes for Enter and Escape (civ3/engine/window_input.cpp)"
+
+["file_window_clicked:s0"]
+values = [-1, -2, 3]
+why = "the id of the browser's control clicked, which the file window passes on to file_browser_clicked: OK (-1), Cancel (-2) and 3, as file_browser_clicked:s0"
+
+["file_window_chosen:s0"]
+values = [0, 1, 2]
+why = "the chosen row's id, which the list box passes its parent's slot 0x104 (civ3/ui/list_box_input.cpp, selected_id): the browser's rows are a folder's (0), a file's (1) or the parent folder's (2) (file_browser.rs's rows, civ3/ui/file_browser.cpp)"
+
+["file_window_key_down:s0"]
+lo = -128
+hi = 127
+why = "the key's character, which window_key_down passes its window's slot 0x8c (civ3/engine/window_input.cpp): the typed character as a signed byte (civ3/engine/window_routing.cpp's signed_ch), 0 for a key without one, as window_raw_key_down passes it"
+
+["file_window_key_down:s1"]
+lo = 0
+hi = 2147483647
+why = "the virtual key, which window_key_down passes its window's slot 0x8c as the keyboard's pump gave it (civ3/engine/window_input.cpp): any key the person presses, Page Up and Down and the arrows among them, which the file window sends to its list"
+
+["victory_screen_key_down:s0"]
+lo = -128
+hi = 127
+why = "the key's character, which window_key_down passes its window's slot 0x8c (civ3/engine/window_input.cpp): the typed character as a signed byte (civ3/engine/window_routing.cpp's signed_ch), 0 for a key without one"
+
+["victory_screen_key_down:s1"]
+lo = 0
+hi = 2147483647
+why = "the virtual key, which window_key_down passes its window's slot 0x8c as the keyboard's pump gave it (civ3/engine/window_input.cpp): any key the person presses, Enter with its flags (0x1000d) among them"
+
+["victory_screen_mouse_move:s0"]
+lo = 0
+hi = 32767
+why = "the pointer's x on the screen, which the window manager's mouse slots pass the window (civ3/engine/window_input.cpp's pointer_event), anywhere on the screen"
+
+["victory_screen_mouse_move:s1"]
+lo = 0
+hi = 32767
+why = "the pointer's y on the screen, which the window manager's mouse slots pass the window (civ3/engine/window_input.cpp's pointer_event), anywhere on the screen"
+
+["victory_screen_click:s0"]
+lo = 0
+hi = 32767
+why = "the pointer's x on the screen, which the window manager's mouse slots pass the window (civ3/engine/window_input.cpp's pointer_event), anywhere on the screen"
+
+["victory_screen_click:s1"]
+lo = 0
+hi = 32767
+why = "the pointer's y on the screen, which the window manager's mouse slots pass the window (civ3/engine/window_input.cpp's pointer_event), anywhere on the screen"
+
+["main_screen_victory_movie:s0"]
+values = [0, 1]
+why = "which movie: the space race's win passes 1 (civ3/game/victory.cpp, check), the last campaign's win 0 (add_campaign_win)"
+
+["scenario_load_art:s0"]
+values = [0, 1]
+why = "whether the default rules were current, which the load's end passes (civ3/game/scenario_load.cpp, after_load): a load of the rules last loaded with a changed path, or of others"
+
+["scenario_swap_players:s0"]
+lo = 1
+hi = 2147483647
+why = "the place of a LEAD record that the loader moves the first human player down from (civ3/game/biq/scenario_file.cpp: i from first_human_player down to 1), below the LEAD count that the loader takes from the file unchecked"
+
+["scenario_swap_players:s1"]
+lo = 0
+hi = 2147483646
+why = "the place below scenario_swap_players:s0 (i - 1) that the loader moves the first human player to (civ3/game/biq/scenario_file.cpp)"
+
+["flavor_vector_insert:s0"]
+lo = 0
+hi = 2147483647
+why = "where the flavours' resize inserts: the vector's end (civ3/game/biq/flavor.cpp's resize_flavors and flavors_write), none for an empty vector or past the flavours a load or reset made before"
+
+["flavor_vector_insert:s1"]
+lo = 0
+hi = 2147483647
+why = "how many flavours the resize adds: the FLAV count less the vector's size (civ3/game/biq/flavor.cpp), the count as the reader takes it from the file unchecked"
