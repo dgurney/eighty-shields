@@ -331,14 +331,15 @@ struct MainGuiLayout {
 	int32_t notice_mood;               // 0x00578
 	int32_t notice_advisor;            // 0x0057c
 	uint8_t progress_open;             // 0x00580, set as main_gui_open_progress opens its progress window, which message_log_progress steps
-	uint8_t unknown_581;               // 0x00581, cleared as the players' panel is laid out [what: not known]
+	uint8_t toggle_hovered;            // 0x00581, the pointer is on the players' panel's toggle (its mouse's move), cleared as the panel is laid out
 	uint8_t players_expanded;          // 0x00582, the players' panel lists its rows (its toggle's)
 	uint8_t boxes_placed;              // 0x00583, set once main_gui_place_boxes placed its boxes
 	uint8_t unknown_584;               // 0x00584, the status panel's end of the turn is shown [guess]
 	uint8_t open;                      // 0x00585, set once it opened (C3X's is_enabled)
 	uint8_t notice_shown;              // 0x00586
 	uint8_t unknown_587;               // 0x00587, which the middle button's release clears (the screen's and its own, main_gui_middle_up), and the message log's code sets [what: not known]
-	uint8_t pad1b[0x58c - 0x588];
+	uint8_t mark_hovered;              // 0x00588, the pointer is on a mark of the players' panel (its mouse's move)
+	uint8_t pad1b[0x58c - 0x589];
 	// How its command buttons are laid out, which Backspace toggles
 	// (units_control_toggle): 0 in rows of 14 on its third box, 1 in three
 	// columns of 14 at its fourth box's right; others make none.
@@ -403,7 +404,12 @@ struct MainGuiLayout {
 	int32_t unknown_10640;             // 0x10640, -1 as main_gui_create_command_buttons makes its buttons [what: not known]
 	int32_t picture_unit;              // 0x10644
 	int32_t like_units;                // 0x10648, the group's move takes the units of its type only
-	uint8_t pad5[0x10658 - 0x1064c];
+	// Whether the pointer was and is on the end of the turn's box of the
+	// status panel (its mouse's move), which draws the box anew as it
+	// changes.
+	int32_t end_turn_hovered;          // 0x1064c
+	int32_t end_turn_hover;            // 0x10650
+	uint8_t pad5[0x10658 - 0x10654];
 	int32_t unit_mode;                 // 0x10658, the navigator's units' mode, 0 or 1
 	// The places of the log's messages, the newest first, and the next of
 	// them that Shift-J jumps to (message_log_jump); by slot, their times
@@ -495,10 +501,10 @@ static_assert(offsetof(MainGuiLayout, command_buttons) == 0x16ce4);
 
 struct MainGui : View<MainGui, MainGuiLayout> {
 	using View::View;
-	CIV3_FIELDS(form, notice, notice_mood, notice_advisor, progress_open, unknown_581, players_expanded, boxes_placed, unknown_584, open, notice_shown, unknown_587, units_control, messages, next_message, message_x, message_y, jump_at, message_time, message_colour, notice_window, progress, players_toggle, players_box_13f28, labels, loaded_cycle_buttons, loaded_next_turn, loaded_global_warming,
+	CIV3_FIELDS(form, notice, notice_mood, notice_advisor, progress_open, toggle_hovered, players_expanded, boxes_placed, unknown_584, open, notice_shown, unknown_587, mark_hovered, units_control, messages, next_message, message_x, message_y, jump_at, message_time, message_colour, notice_window, progress, players_toggle, players_box_13f28, labels, loaded_cycle_buttons, loaded_next_turn, loaded_global_warming,
 	            loaded_boxes, loaded_menu_buttons, loaded_player_list_arrows, loaded_player_list_bar,
 	            loaded_player_list_parts, loaded_labels, loaded_buttons, unit_actions, advisors_button, menu_button,
-	            map_button, civilopedia_button, navigator_buttons, screen_buttons, button_ff44, font_12, font_16, saved_cursor, city_mode, painted_unit, unknown_10640, picture_unit, like_units, unit_mode, navigator, navigator_rect, unknown_13f58, players_marks, status_left, status_top, status_right, status_bottom, boxes, players_rows, game_end_image,
+	            map_button, civilopedia_button, navigator_buttons, screen_buttons, button_ff44, font_12, font_16, saved_cursor, city_mode, painted_unit, unknown_10640, picture_unit, like_units, end_turn_hovered, end_turn_hover, unit_mode, navigator, navigator_rect, unknown_13f58, players_marks, status_left, status_top, status_right, status_bottom, boxes, players_rows, game_end_image,
 	            player_list_divider, images, timer, notice_action, command_buttons)
 
 	// A sprite of `images`, by its index.

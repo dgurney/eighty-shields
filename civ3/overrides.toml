@@ -38521,6 +38521,13 @@ globals = { map = "map-world", screen_player = "span:1,8" }
 returns = "none"
 level = "native"
 
+[main_gui_mouse_move]
+address = 0x00558100
+args = ["ecx=main-gui", "players-x", "players-y"]
+globals = { map = "map-world", screen_player = "span:1,8" }
+returns = "none"
+level = "native"
+
 # Its one caller, message_log_start (0x00557652).
 [main_gui_lay_out_players_panel]
 address = 0x00551d10

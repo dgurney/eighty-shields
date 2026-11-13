@@ -80,6 +80,9 @@ CIV3_HAND_WRITTEN(main_gui_open_buttons);
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(window_close);
 CIV3_HAND_WRITTEN(main_gui_close);
+CIV3_HAND_WRITTEN(main_gui_mouse_move);
+CIV3_HAND_WRITTEN(feedback_on);
+CIV3_HAND_WRITTEN(feedback_play);
 CIV3_HAND_WRITTEN(main_gui_paint);
 CIV3_HAND_WRITTEN(main_gui_open_menu_buttons);
 CIV3_RECOMPILED(main_gui_animate);
@@ -770,6 +773,16 @@ void clear_panel(rc::Cpu& c, uint32_t depth, uint32_t self) {
 		civ3::direct_at<civ3::ui::main_gui_set_up_command_buttons>(c, depth, gui);
 }
 
+// A hand cursor of the system's (0x7f89, and no image) made the arrow
+// (0x7f00) again, the players' panel drawn and the window blitted.
+void drop_hand_cursor(rc::Cpu& c, uint32_t depth, uint32_t self) {
+	const civ3::Window w(c, self);
+	if (w.cursor_214() || w.cursor_image() || w.system_cursor() != 0x7f89) return;
+	civ3::method_at(c, depth, civ3_window_set_cursor, self, {0x7f00});
+	civ3::method_at(c, depth, civ3_main_gui_draw_players_panel, self);
+	civ3::method_at(c, depth, civ3_window_blit, self);
+}
+
 // What each of its mouse's slots does first: its tooltip hidden and its
 // timer reset.
 void quiet(rc::Cpu& c, uint32_t depth, uint32_t self) {
@@ -869,7 +882,7 @@ CIV3_THISCALL(main_gui_lay_out_players_panel, 0) {
 	const int32_t x = static_cast<int32_t>(rc::rd32(c.mem, c.ecx + players_box_at)),
 	              y = static_cast<int32_t>(rc::rd32(c.mem, c.ecx + players_box_at + 4));
 	gui.players_expanded() = 1;
-	gui.unknown_581() = 0;
+	gui.toggle_hovered() = 0;
 	const auto put = [&](auto box, int32_t l, int32_t t, int32_t r, int32_t b) {
 		box[0] = l;
 		box[1] = t;
@@ -995,11 +1008,74 @@ CIV3_THISCALL(main_gui_right_up, 2) {
 CIV3_THISCALL(main_gui_drop_hand_cursor, 2) {
 	const uint32_t self = c.ecx;
 	quiet(c, 4, self);
-	const civ3::Window w(c, self);
-	if (w.cursor_214() || w.cursor_image() || w.system_cursor() != 0x7f89) return c.eax;
-	civ3::method_at(c, 4, civ3_window_set_cursor, self, {0x7f00});
-	civ3::method_at(c, 4, civ3_main_gui_draw_players_panel, self);
-	civ3::method_at(c, 4, civ3_window_blit, self);
+	drop_hand_cursor(c, 4, self);
+	return c.eax;
+}
+
+// Its slot 0x6c (0x00558100), the mouse moved to (x, y): a drag on the
+// navigator while its click holds (unknown_587) the navigator's click
+// again; the end of the turn's box drawn lit or not as the pointer comes
+// onto it (with a sound) or leaves it, where it is open; the players'
+// panel's toggle refreshed as the pointer comes onto it (with a sound) or
+// leaves it; with sounds on, a sound as the pointer comes onto a mark of
+// the panel (the first, without its rows; else a row's of a player in the
+// game, players 1 to 8); and the system's hand cursor dropped.
+CIV3_THISCALL(main_gui_mouse_move, 2) {
+	constexpr uint32_t depth = 0x24;
+	const uint32_t self = c.ecx;
+	const auto x = static_cast<int32_t>(A(0)), y = static_cast<int32_t>(A(1));
+	const civ3::MainGui gui(c, self);
+	if (gui.unknown_587() && within(c, gui.navigator_rect().addr, x, y)) {
+		quiet(c, depth, self);
+		civ3::method_at(c, depth, civ3_main_gui_click_map, self, {A(0), A(1)});
+	}
+	const auto sound = [&](uint32_t d) { civ3::call_at(c, d, civ3_feedback_play, {civ3::globals::str_mouseoverleft}); };
+	const auto sounds = [&](uint32_t d) { return civ3::call_at(c, d, civ3_feedback_on) != 0; };
+	{
+		const int32_t left = gui.status_left(), top = (gui.status_bottom() - gui.status_top()) / 2 + gui.status_top();
+		const bool on = x >= left && x <= left + 0x2f && y <= top + 0x1c && y >= top;
+		gui.end_turn_hover() = on ? 1 : 0;
+		if (gui.end_turn_hovered() != gui.end_turn_hover()) {
+			if (on && sounds(depth)) sound(depth + 4);
+			if (gui.open())
+				civ3::method_at(c, depth, civ3_sprite_draw_for_hud, gui.image(on ? 40 : 39),
+				                {gui.image(on ? 43 : 42), civ3::globals::main_screen + civ3::Form::surface_at,
+				                 self + civ3::Form::surface_at, u32(left), u32(top), 0});
+			gui.end_turn_hovered() = gui.end_turn_hover();
+		}
+	}
+	if (within(c, gui.players_toggle().addr, x, y)) {
+		if (!gui.toggle_hovered()) {
+			if (sounds(depth)) sound(depth + 4);
+			gui.toggle_hovered() = 1;
+			civ3::virtual_at(c, depth, self, civ3::Window::refresh);
+		}
+	} else if (gui.toggle_hovered()) {
+		gui.toggle_hovered() = 0;
+		civ3::virtual_at(c, depth, self, civ3::Window::refresh);
+	}
+	if (sounds(depth)) {
+		if (!gui.players_expanded()) {
+			if (within(c, gui.players_marks()[0].addr, x, y)) {
+				if (!gui.mark_hovered()) {
+					gui.mark_hovered() = 1;
+					sound(depth + 4);
+				}
+			} else {
+				gui.mark_hovered() = 0;
+			}
+		} else {
+			const civ3::Game game = civ3::the_game(c);
+			uint32_t k = 0;
+			for (; k < 8; ++k) {
+				const uint32_t id = u32(civ3::player(c, k + 1).id());
+				if ((game.player_bits() & (1u << (id & 0x1f))) && within(c, gui.players_marks()[k].addr, x, y)) break;
+			}
+			if (k < 8 && !gui.mark_hovered()) sound(depth + 4);
+			gui.mark_hovered() = k < 8;
+		}
+	}
+	drop_hand_cursor(c, depth, self);
 	return c.eax;
 }
 

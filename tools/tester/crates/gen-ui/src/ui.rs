@@ -1778,7 +1778,28 @@ fn main_gui(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         cx.st.write32(a + 0x106BC, cx.rng.randrange_to(13));
         cx.st.write(a + 0x580, &[cx.rng.randrange_to(2) as u8]);
     }
-    if ["main_gui_click_players_panel", "main_gui_lay_out_players_panel"].contains(&cx.ctx.function.as_str()) {
+    if cx.ctx.function == "main_gui_mouse_move" {
+        // The navigator's box (the map click's drag while it holds, its 0x587), the end of the turn's box hovered
+        // or not as it was last, its toggle and mark hovered or not, and its cursor, the system's hand now and
+        // then (as main_gui_drop_hand_cursor's world).
+        cx.st.write(a + 0x13F38, &words(&[400, 300, 600, 450]));
+        cx.st.write(a + 0x587, &[cx.rng.randrange_to(2) as u8]);
+        cx.st.write(a + 0x581, &[cx.rng.randrange_to(2) as u8]);
+        cx.st.write(a + 0x588, &[cx.rng.randrange_to(2) as u8]);
+        cx.st.write32(a + 0x1064C, cx.rng.randrange_to(2));
+        let image = if cx.rng.random() < 0.8 { 0 } else { cx.rng.getrandbits(32) };
+        cx.st.write32(a + 0x208, image);
+        cx.st.write32(a + 0x214, if cx.rng.random() < 0.8 { 0 } else { 1 });
+        cx.st.write32(a + 0x218, *cx.rng.choice_ref(&[0x7F89, 0x7F89, 0x7F00]));
+        // The players in the game, for the rows' marks.
+        let game = cx.places["game"];
+        cx.st.write32(game + 0x68, cx.rng.getrandbits(32) | 1);
+        let players = cx.places["players"];
+        for k in 0..32 {
+            cx.st.write32(players + 0x20E4 * k + 0x1C, k);
+        }
+    }
+    if ["main_gui_click_players_panel", "main_gui_lay_out_players_panel", "main_gui_mouse_move"].contains(&cx.ctx.function.as_str()) {
         // The players' panel's corner, and its boxes as its layout makes them (main_gui_lay_out_players_panel);
         // its rows shown or not; the notice shown or not, its advisor (6 for none) and mood (0 to 3, the
         // advisors' pictures' per era), the notice window or none, and its action: none or a function of one
@@ -1979,8 +2000,8 @@ fn main_gui(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
 fn gui_point(cx: &mut Cx, axis: usize, edge: Option<usize>) -> i64 {
     let [left, top, right, bottom] = cx.ctx.get::<Gui>().expect("a gui-x or gui-y needs a main-gui before it").0;
     if cx.ctx.function == "main_gui_click_status_panel" && cx.rng.random() < 0.5 {
-        // Click the unit picture as well as the panel's unrelated boxes. All generated icons are 32..64
-        // pixels high, so the middle of the smallest one's visible band also lies inside each larger one.
+        // Click the unit picture as well as the panel's unrelated boxes: inside the icons' band, as the icons are
+        // 32 pixels high (gui-icons).
         let v = if axis == 0 { left + 0x1B + cx.rng.randrange_to(32) } else { top + (bottom - top).div_euclid(4) - 0x14 - 4 };
         return v.max(0).min(GUI_SCREEN[axis] - 1);
     }
@@ -2421,13 +2442,21 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "players-x" | "players-y" => {
             let PlayersBox(x, y) = cx.ctx.get::<PlayersBox>().cloned().expect("a players-x needs the main-gui's players' panel");
             if cx.ctx.get::<PlayersClick>().is_none() {
-                let (l, t, r, b) = match cx.rng.randrange_to(3) {
+                // Its mouse's move goes anywhere: on its navigator too, and on the status panel's end of the turn's
+                // box (main_gui_mouse_move).
+                let moving = cx.ctx.function == "main_gui_mouse_move";
+                let [sl, st, _, sb] = cx.ctx.get::<Gui>().map_or([0; 4], |g| g.0);
+                let mid = (sb - st).div_euclid(2) + st;
+                let (l, t, r, b) = match cx.rng.randrange_to(if moving { 6 } else { 3 }) {
                     0 => (x + 0x124, y + 7, x + 0x14C, y + 0x25),
                     1 => {
                         let row = y + 0x15 + 0x1C * cx.rng.randrange_to(8);
                         (x + 0x102, row - 0x10, x + 0x114, row + 1)
                     }
-                    _ => (x, y, x + 0x1D0, y + 0x100),
+                    2 => (x, y, x + 0x1D0, y + 0x100),
+                    3 => (sl, mid, sl + 0x2F, mid + 0x1C),
+                    4 => (400, 300, 600, 450),
+                    _ => (0, 0, 1023, 767),
                 };
                 let point = (cx.rng.randrange(l, r + 1), cx.rng.randrange(t, b + 1));
                 cx.ctx.set(PlayersClick(point.0, point.1));

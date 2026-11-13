@@ -1967,6 +1967,7 @@ main_gui_left_down = { frame = [], registers = [] }
 main_gui_left_up = { frame = [], registers = [] }
 main_gui_load_art = { frame = [], registers = [] }
 main_gui_middle_up = { frame = [], registers = [] }
+main_gui_mouse_move = { frame = [], registers = [] }
 main_gui_open_buttons = { frame = [], registers = [] }
 main_gui_open_menu_buttons = { frame = [], registers = [] }
 main_gui_open_progress = { frame = [], registers = [] }
