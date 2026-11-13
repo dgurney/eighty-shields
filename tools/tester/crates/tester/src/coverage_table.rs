@@ -58,6 +58,24 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "a complete object's vbtable and arena object: its two callers construct their derived lists, whose constructors made the virtual base, and push 0 (main_screen_go_to_city_popup at 0x004eba13, main_screen_cities_popup at 0x004ecc25, ebx and ebp cleared at 0x004eb9e0 and 0x004ecbf1); file_browser_list, hand-written, inlines its calls",
     },
     Unreachable {
+        name: "main_screen_box_action",
+        blocks: &[0x004EAAB9, 0x004EAAC2, 0x004EAAD6, 0x004EAADA],
+        reason: "the right button's Civilopedia pages: its one caller, city_espionage_menu (0x004c1cfc, civ3/ui/main_screen_tile_menu.cpp), passes the left button, 0",
+    },
+    Unreachable {
+        name: "unit_id_list_insert",
+        blocks: &[0x004EDD77, 0x004EDDBB, 0x004EDDDD],
+        reason: "operator new's null (0x004edd77, 0x004eddbb), after which the code writes through it (0x004edd7c, 0x004eddc4): the game does not survive a failed allocation; and an empty list (0x004edddd): its one caller, main_screen_select_unit (0x004dbc85), inserts at its cursor, a node of the list, in a loop that stops on none",
+    },
+    Unreachable {
+        name: "menu_unit_items_resize",
+        blocks: &[
+            0x004ED3BE, 0x004ED3E7, 0x004ED451, 0x004ED555, 0x004ED55D, 0x004ED59E, 0x004ED5A2, 0x004ED5BD, 0x004ED5CA,
+            0x004ED5DC, 0x004ED5DF,
+        ],
+        reason: "its one caller, main_screen_open_right_click_menu (0x004e8ad1), resizes the list it has just emptied (0x004e8ab5) to at least 2: the list always has storage, its constructor's 0x400 items (0x004e8801), which nothing frees (0x004ed3be, 0x004ed3e7); an empty list keeps no items to move or drop (0x004ed555 to 0x004ed5df); and a new capacity past 0x7fffffff items (0x004ed451) would need a count past any block",
+    },
+    Unreachable {
         name: "animator_forget_unit",
         blocks: &[
             0x004EF7EC, 0x004EF825, 0x004EF839, 0x004EF83D, 0x004EF841, 0x004EF849, 0x004EF860, 0x004EF864, 0x004EF86D,

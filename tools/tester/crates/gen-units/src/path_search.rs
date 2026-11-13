@@ -499,7 +499,8 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
                 0
             };
             cx.st.write(at + 3, &[byte as u8]);
-            cx.rng.randrange_to(2)
+            // The kept searches' steps: its one caller, main_screen_draw_goto_path, passes 1 (0x004e431a).
+            1
         }
         "path-to-x" => {
             let from = path(cx).from;

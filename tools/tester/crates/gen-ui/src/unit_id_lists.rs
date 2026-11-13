@@ -26,7 +26,12 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
     hold_allocations(cx);
     let v = match k.base {
         "unit-id-list" => {
-            let n = edge_or_choice(cx, edge, &[0usize, 1, 3]);
+            // The screen's cycle list, which holds the node its cursor is on when it inserts (0x004dbc85).
+            let n = if cx.ctx.function == "unit_id_list_insert" {
+                edge_or_choice(cx, edge, &[1usize, 1, 3])
+            } else {
+                edge_or_choice(cx, edge, &[0usize, 1, 3])
+            };
             let vtable = cx.rng.getrandbits(32);
             let mut nodes = Vec::with_capacity(n);
             for _ in 0..n {
@@ -45,6 +50,12 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
             cx.ctx.set(Nodes(nodes));
             place_bytes(cx, &[d(vtable), d(n as i64), d(first), d(last)].concat())?
         }
+        // The screen's cycle cursor that main_screen_select_unit inserts at, a node of the list: its loop stops
+        // on none (0x004dbc85).
+        "unit-id-cursor" => {
+            let nodes = cx.ctx.get::<Nodes>().map(|n| n.0.clone()).expect("a unit-id-cursor needs its list's nodes");
+            *cx.rng.choice_ref(&nodes)
+        }
         "unit-id-after" => {
             let nodes = cx.ctx.get::<Nodes>().map_or(Vec::new(), |n| n.0.clone());
             if nodes.is_empty() || edge == Some(0) || (edge.is_none() && cx.rng.random() < 0.3) {
@@ -60,14 +71,6 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
                 cx.ctx.pump_clears = m + 4;
             }
             m
-        }
-        // A timer callback's message, or none (timer_set's context, which a message's own timers give).
-        "message-or-null" => {
-            if cx.rng.random() < 0.2 {
-                0
-            } else {
-                map_message(cx)?
-            }
         }
         // A message's key in the script, one of those the game passes, and the lines of its section that the
         // text reader's stub gives: the install's, or a scenario's own script's, which may hold the directives
@@ -125,6 +128,9 @@ struct Messages(Vec<i64>);
 fn message_animator(cx: &mut Cx, edge: Option<usize>, at: Option<i64>) -> R<i64> {
     let n = edge_or_choice(cx, edge, &[0usize, 1, 4]);
     let mut animator = cx.rng.randbytes(ANIMATOR_SIZE);
+    // Its frequency, which its start-up (0x004ee9f0, screens_start_up.cpp) takes from QueryPerformanceFrequency,
+    // whose answer is always 10,000,000 (hle/src/k32_time.cpp).
+    animator[0..8].copy_from_slice(&10_000_000u64.to_le_bytes());
     let mut messages = Vec::with_capacity(n);
     for slot in 0..n {
         let m = map_message(cx)?;
@@ -174,10 +180,9 @@ fn map_message(cx: &mut Cx) -> R<i64> {
 }
 
 pub fn module() -> Module {
-    let kinds = vec![KindDecl::new("unit-id-list", 3), KindDecl::new("unit-id-after", 1), KindDecl::new("message-animator", 3),
+    let kinds = vec![KindDecl::new("unit-id-list", 3), KindDecl::new("unit-id-after", 1), KindDecl::new("unit-id-cursor", 1), KindDecl::new("message-animator", 3),
         KindDecl::new("message-animator-global", 3),
         KindDecl::new("map-message", 1),
-        KindDecl::new("message-or-null", 1),
         KindDecl::new("message-key", 1),
         KindDecl::new("animator-message", 1),
         KindDecl::new("message-rect", 1),

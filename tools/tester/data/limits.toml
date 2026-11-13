@@ -1163,6 +1163,171 @@ why = "whether the map is zoomed out, a byte that the zoom key toggles and the z
 values = [0, 1]
 why = "a byte of the main screen (+0x2fac4), 0 as it is made, which its writers set to 1, by the address (0x0041f8f1, advisors_can_close's 0x0049d2e5, civ3/game/map_buildings.cpp) and through the screen (0x004dbb84, 0x004e2598)"
 
+["main_screen_left_down:s0"]
+lo = 0
+hi = 8191
+why = "the mouse's x on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
+
+["main_screen_left_down:s1"]
+lo = 0
+hi = 8191
+why = "the mouse's y on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
+
+["main_screen_left_up:s0"]
+lo = 0
+hi = 8191
+why = "the mouse's x on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
+
+["main_screen_left_up:s1"]
+lo = 0
+hi = 8191
+why = "the mouse's y on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
+
+["main_screen_left_double_click:s0"]
+lo = 0
+hi = 8191
+why = "the mouse's x on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
+
+["main_screen_left_double_click:s1"]
+lo = 0
+hi = 8191
+why = "the mouse's y on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
+
+["main_screen_right_up:s0"]
+lo = 0
+hi = 8191
+why = "the mouse's x on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
+
+["main_screen_right_up:s1"]
+lo = 0
+hi = 8191
+why = "the mouse's y on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
+
+["main_screen_middle_up:s0"]
+lo = 0
+hi = 8191
+why = "the mouse's x on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
+
+["main_screen_middle_up:s1"]
+lo = 0
+hi = 8191
+why = "the mouse's y on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
+
+["main_screen_mouse_move:s0"]
+lo = 0
+hi = 8191
+why = "the mouse's x on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
+
+["main_screen_mouse_move:s1"]
+lo = 0
+hi = 8191
+why = "the mouse's y on the screen that the window's message gives the main screen's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
+
+["main_menu_click:s0"]
+lo = 0
+hi = 8191
+why = "main_screen_left_up's x, passed on unchanged while the main menu shows (civ3/ui/main_screen_mouse.cpp, 0x004eb20b): the mouse's on the screen, which the platform clamps to it (hle/src/display.cpp, window_to_screen), up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
+
+["main_menu_click:s1"]
+lo = 0
+hi = 8191
+why = "main_screen_left_up's y, passed on unchanged while the main menu shows (civ3/ui/main_screen_mouse.cpp, 0x004eb20b): the mouse's on the screen, which the platform clamps to it (hle/src/display.cpp, window_to_screen), up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
+
+["main_screen_draw_goto_marker:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "the dragged go-to's tile's point on the screen plus half a tile, which main_screen_goto_path computes (0x004e4747, civ3/ui/main_screen_goto.cpp) by main_screen_tile_to_point, unclamped"
+
+["main_screen_draw_goto_marker:s1"]
+lo = -2147483648
+hi = 2147483647
+why = "the dragged go-to's tile's point on the screen plus half a tile, which main_screen_goto_path computes (0x004e4747, civ3/ui/main_screen_goto.cpp) by main_screen_tile_to_point, unclamped"
+
+["animator_draw_marker:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "the current unit's place on the screen, which its two callers in the unit's drawing compute from where they draw it (0x005cc2b1, 0x005cc7f8 in 0x005cc430), unclamped: a unit drawn partly off the screen gives one past its edges"
+
+["animator_draw_marker:s1"]
+lo = -2147483648
+hi = 2147483647
+why = "the current unit's place on the screen, which its two callers in the unit's drawing compute from where they draw it (0x005cc2b1, 0x005cc7f8 in 0x005cc430), unclamped: a unit drawn partly off the screen gives one past its edges"
+
+["main_screen_click_timer:s1"]
+lo = 0
+hi = 0xffff
+why = "the clicked tile as the screen's click packs it for its timer (0x004eb445, civ3/ui/main_screen_mouse.cpp): its index on the map, its row of the map's half width and its x halved, in 16 bits, of any tile the mouse is on"
+
+["animator_draw_animation:s2"]
+lo = -2147483648
+hi = 2147483647
+why = "the animation's place on the screen, which its two callers take from animator_place for its tile and move by a volcano's shake (0x004ef252, 0x004f0891; civ3/ui/animator.cpp), unclamped: a tile off the screen's edges gives one past them"
+
+["animator_draw_animation:s3"]
+lo = -2147483648
+hi = 2147483647
+why = "the animation's place on the screen, which its two callers take from animator_place for its tile and move by a volcano's shake (0x004ef252, 0x004f0891; civ3/ui/animator.cpp), unclamped: a tile off the screen's edges gives one past them"
+
+["g:goto_redrawn_x"]
+lo = -1
+hi = 361
+why = "-1 until main_screen_goto_path (0x004e478e) sets it to the drag's end (main_screen.h's drag[2]), which the drag's clicks and moves and the go-to's start set to a tile's x (civ3/ui/main_screen_mouse.cpp, main_commands.cpp): a map's, at most 362 wide (scenario|map.width)"
+
+["g:goto_redrawn_y"]
+lo = -1
+hi = 361
+why = "-1 until main_screen_goto_path (0x004e4799) sets it to the drag's end (main_screen.h's drag[3]), which the drag's clicks and moves and the go-to's start set to a tile's y (civ3/ui/main_screen_mouse.cpp, main_commands.cpp): a map's, at most 362 high (scenario|map.height)"
+
+["main_screen_draw_goto_path:s0"]
+lo = -1
+hi = 361
+why = "its one caller's (main_screen_goto_path, 0x004e46c0) drag end, main_screen.h's drag[2]: a tile's x as the drag's clicks and moves and the go-to's start set it (civ3/ui/main_screen_mouse.cpp, main_commands.cpp), at most 362 wide (scenario|map.width), or the -1 of a cleared drag"
+
+["main_screen_draw_goto_path:s1"]
+lo = -1
+hi = 361
+why = "its one caller's (main_screen_goto_path, 0x004e46c0) drag end, main_screen.h's drag[3]: a tile's y as the drag's clicks and moves and the go-to's start set it (civ3/ui/main_screen_mouse.cpp, main_commands.cpp), at most 362 high (scenario|map.height), or the -1 of a cleared drag"
+
+["main_screen_abandon_city:s0"]
+lo = 0
+hi = 2147483647
+why = "an existing city's id: the network message's handler looks the city up before it calls (0x004763f3 to 0x00476437) and the main screen's command passes the city's own (0x004e9fb2, civ3/ui/main_screen.cpp); ids are the city list's slots, from 0, with no bound but the list's"
+
+["main_screen_abandon_city:s1"]
+lo = 0
+hi = 31
+why = "the abandoning player: the network message's handler passes the city's owner, a byte it compares the message's with (0x00476410 to 0x00476415), and the main screen's command the screen's player (0x004e9fb2, civ3/ui/main_screen.cpp)"
+
+["unit_id_list_insert:s0"]
+lo = 0
+hi = 2147483647
+why = "the selected unit's id, which its one caller passes (main_screen_select_unit, 0x004dbc85): a slot of the unit list, from 0, with no bound but the list's"
+
+["menu_unit_items_resize:s0"]
+lo = 2
+hi = 2147483647
+why = "its one caller's count (main_screen_open_right_click_menu, 0x004e8ad1; civ3/ui/main_screen.cpp): one more than the units on the right-clicked tile, the first unit with the others it counts, which nothing bounds"
+
+["g:animator"]
+values = [0, 10000000]
+why = "the animator's first dword, the low half of its timer frequency: 0 in the image until its start-up (0x004ee9f0, civ3/ui/screens_start_up.cpp) takes QueryPerformanceFrequency's, which is always 10,000,000 (hle/src/k32_time.cpp)"
+
+["main_screen_box_action:s1"]
+values = [0, 2]
+why = "the icon: its one caller, city_espionage_menu (0x004c1cfc), passes one it found or the popup chose, never -1 nor the capital's 1, so the spy's 0 or the embassy's 2 (city_draw_hud_icon, civ3/game/city_queries.cpp)"
+
+["g:keys_off"]
+values = [0, 1]
+why = "the interface's input shut off: 1 in the exe's image (0x0072c2cc), which only the front end's start of the main menu clears (0x0054fa3a, civ3/ui/front_end.cpp); every mouse and key slot of the main screen tests it (0x004e07aa, 0x004eadbc, 0x004eb090, 0x004eb21b, 0x004eb481, 0x004eb630, 0x004eb729)"
+
+["g:map_range_shown"]
+values = [0, 1]
+why = "whether a mode's range is shown on the map: the modes' starts set 1 (0x004d8762, 0x004d9286, 0x004d9386, 0x004d95b6, 0x004d9782, 0x004d9aa6, 0x004d9ba6; civ3/ui/main_screen_orders.cpp), the screen's resets and the mode's ends 0 (0x004df5a9, 0x004df684, 0x004eb2b9, 0x004eb59d, 0x004e2004 and 0x004eb104 from a cleared register; civ3/ui/main_screen_mouse.cpp, main_screen_slots.cpp)"
+
+["g:title_button_sprites+0x1c"]
+values = [0, 0x27]
+why = "the title's first button's height: 0 from the sprites' static construction (title_button_sprites_initialize, civ3/ui/art_statics.cpp) until the front end cuts the three buttons 0x27 high whatever the art (civ3/ui/front_end.cpp)"
+
 ["g:main_screen+0x2e1b0"]
 lo = 0
 hi = 8191

@@ -6092,7 +6092,8 @@ level = "native"
 
 [menu_unit_items_resize]
 address = 0x004ed3b0
-args = ["ecx=menu-unit-items", "span:0,12", "menu-unit-item"]
+args = ["ecx=menu-unit-items", "menu-unit-count", "menu-unit-item"]
+heap = 0x8000
 globals = { map = "map-world", multiplayer_state = "enum:7" }
 returns = "none"
 level = "native"
@@ -6312,7 +6313,7 @@ level = "readable"
 
 [unit_id_list_insert]
 address = 0x004edd40
-args = ["ecx=unit-id-list", "span:0,40", "unit-id-after"]
+args = ["ecx=unit-id-list", "span:0,40", "unit-id-cursor"]
 returns = "eax"
 level = "native"
 
@@ -22059,10 +22060,13 @@ globals = { jgl = "drawing-jgl" }
 returns = "none"
 level = "native"
 
+# Its one caller is the main screen's constructor (0x004df10f, its vector of
+# messages), which only the screen's static initializer runs
+# (main_screen_initialize, 0x004d77e5): jgl is not made yet.
 [map_message_construct]
 address = 0x004ee490
 args = ["ecx=pointer:0x170"]
-globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image" }
+globals = { jgl = "only-of:0", timer_vtable = "image" }
 level = "native"
 
 [animator_draw_marker]
@@ -36214,15 +36218,19 @@ level = "readable"
 address = 0x0052d8d0
 args = ["ecx=flavor-vector"]
 level = "readable"
+
+# The two timers' callbacks, whose context is always a message: map_message_show
+# sets the first with itself (0x004d7a01), and the first the second with its
+# message after its own test of none (0x004ee510).
 [map_message_first_second]
 address = 0x004ee500
-args = ["message-or-null"]
+args = ["map-message"]
 returns = "none"
 level = "native"
 
 [map_message_time_restart]
 address = 0x004ee4e0
-args = ["message-or-null"]
+args = ["map-message"]
 returns = "none"
 level = "native"
 
@@ -36318,14 +36326,14 @@ level = "native"
 
 [main_screen_hold_timer]
 address = 0x004ee6b0
-args = ["main-screen-or-null", "held-tile"]
+args = ["timer-main-screen", "held-tile"]
 globals = { map = "map-world", map_zoomed = "map-view", keys_off = "one-of:0,0,0,1", main_menu_shown = "one-of:0,0,0,1", key_swallowed = "one-of:0,0,0,1", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,8,0xc" }
 returns = "none"
 level = "native"
 
 [main_screen_click_timer]
 address = 0x004ee590
-args = ["main-screen-or-null", "held-tile"]
+args = ["timer-main-screen", "held-tile"]
 globals = { map = "map-world", map_zoomed = "map-view", keys_off = "one-of:0,0,0,1", main_menu_shown = "one-of:0,0,0,1", key_swallowed = "one-of:0,0,0,1", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,8,0xc" }
 returns = "none"
 level = "native"
@@ -36348,10 +36356,13 @@ recompiled = true
 address = 0x005c6570
 recompiled = true
 
-# An action on a city box's icon (civ3/ui/main_screen_tile_menu.cpp).
+# An action on a city box's icon (civ3/ui/main_screen_tile_menu.cpp). Its
+# one caller, city_espionage_menu (0x004c1cfc), passes the left button (0)
+# and an icon it found or the popup chose, never -1 nor the capital's: the
+# spy's 0 or the embassy's 2 (city_draw_hud_icon, civ3/game/city_queries.cpp).
 [main_screen_box_action]
 address = 0x004eaab0
-args = ["ecx=main-screen", "turn-city", "span:-1,2", "one-of:0,2,1"]
+args = ["ecx=main-screen", "turn-city", "one-of:0,2", "only-of:0"]
 globals = { map = "map-world" }
 returns = "none"
 level = "native"

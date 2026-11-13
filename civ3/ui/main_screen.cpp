@@ -202,7 +202,7 @@ CIV3_RECOMPILED(city_can_conduct_espionage);
 CIV3_RECOMPILED(city_espionage_menu);
 CIV3_RECOMPILED(governor_open);
 CIV3_RECOMPILED(mp_send_abandon_city);
-CIV3_RECOMPILED(main_screen_abandon_city);
+CIV3_HAND_WRITTEN(main_screen_abandon_city);
 CIV3_RECOMPILED(text_param_int);
 
 namespace civ3::ui {

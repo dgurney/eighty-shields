@@ -583,6 +583,15 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
         }
         "command-y" => cx.ctx.get::<Target>().expect("a command-y needs a command-x before it").0 .1 & M32,
         "command-target" | "command-carried" => command_target(cx, base, edge)?,
+        // The resize's count: one more than the units on the right-clicked tile, the first counted with the
+        // others (0x004e8ad1), at least 2 and unbounded, at times past the list's 0x400 of room.
+        "menu-unit-count" => {
+            if cx.rng.random() < 0.1 {
+                cx.rng.randrange(0x3FF, 0x407)
+            } else {
+                cx.rng.randrange(2, 16)
+            }
+        }
         "menu-unit-item" => {
             let item = menu_item(cx, false);
             let at = cx.lay.place(cx.rng, 0xC, 4)?;
@@ -776,12 +785,13 @@ fn menu_items(cx: &mut Cx, at: Option<i64>) -> Result<i64, GenError> {
     // Its growth's allocation holds: the resize uses what operator new gives unchecked (0x004ed45a), so the
     // game would crash on a failed one.
     cx.ctx.allocations_hold = true;
-    let n = cx.rng.choice(&[0, 1, 2, 3, 5, 8]);
-    let spare = cx.rng.choice(&[0, 0, 1, 3]);
-    let (first, last, end) = if n == 0 && spare == 0 && cx.rng.random() < 0.5 {
-        (0, 0, 0)
-    } else {
-        let room = cx.lay.place(cx.rng, 0xC * (n + spare).max(1), 4)?;
+    // The right-click menu empties it before it resizes it (0x004e8ab5, 0x004e8ad1).
+    let n = if cx.ctx.function == "menu_unit_items_resize" { 0 } else { cx.rng.choice(&[0, 1, 2, 3, 5, 8]) };
+    // It always has room for at least 0x400: its constructor makes 0x400 items (0x004e8801), and neither the
+    // erase nor the resize frees any.
+    let spare = 0x400 - n + cx.rng.choice(&[0, 0, 1, 3]);
+    let (first, last, end) = {
+        let room = cx.lay.place(cx.rng, 0xC * (n + spare), 4)?;
         for k in 0..n {
             let item = menu_item(cx, false);
             cx.st.write(room + 0xC * k, &item);
@@ -893,6 +903,7 @@ pub fn module() -> Module {
             KindDecl::new("abandon-player", 1),
             KindDecl::new("menu-unit-items-new", 1),
             KindDecl::new("menu-unit-items-global", 1),
+            KindDecl::new("menu-unit-count", 1),
             KindDecl::new("menu-unit-items-from", 1),
             KindDecl::new("menu-unit-items-last", 1),
             KindDecl::new("command-city", 3),

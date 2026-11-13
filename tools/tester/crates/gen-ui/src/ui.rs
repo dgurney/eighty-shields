@@ -1794,13 +1794,8 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "list-box-base" => int(list_box(cx, edge)? + ui_parts::LIST_BOX_BASE as i64),
         "window" => int(window(cx, edge)?),
         // A timer's context: the screen, or none.
-        "main-screen-or-null" => {
-            if cx.rng.random() < 0.1 {
-                int(0)
-            } else {
-                int(main_screen_keys(cx, edge.filter(|e| *e < 2))?)
-            }
-        }
+        // A screen timer's context: the screen, which both its timers are set with (0x004eb45e, 0x004eb6cc).
+        "timer-main-screen" => int(main_screen_keys(cx, edge.filter(|e| *e < 2))?),
         // A held tile as the screen's timers pack it (0x004eb6b0, 0x004eb445): its row of the map's half width
         // and its x halved, in 16 bits; the mouse, which the tile under the point's stub gives, on it or on
         // another tile.
@@ -2255,7 +2250,7 @@ fn kinds() -> Vec<KindDecl> {
         KindDecl::new("main-screen", 3).wide().guests(&[("thiscall6", None), ("thiscall0", None), ("thiscall3", None)]),
         KindDecl::new("main-screen-part", 3).wide(),
         KindDecl::new("held-tile", 1),
-        kind("main-screen-or-null", 3, &["thiscall0", "thiscall1", "thiscall2", "popup_text", "thiscall3"]).wide(),
+        kind("timer-main-screen", 3, &["thiscall0", "thiscall1", "thiscall2", "popup_text", "thiscall3"]).wide(),
         KindDecl::new("main-screen-dataio", 3).wide(),
         kind("wonder-splash", 1, &["thiscall0", "thiscall1", "thiscall3"]),
         KindDecl::new("splash-wonder", 1),
