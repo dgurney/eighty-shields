@@ -99,6 +99,41 @@ void select(rc::Cpu& c, Unit u) {
 	direct_at<ui::main_screen_select_unit>(c, depth, MainScreen(c, globals::main_screen), u.addr, 1);
 }
 
+// Its waking, where it is in no network battle (unknown_22c) and no army:
+// it leaves its group and its orders, a ship fortified or on sentry updates
+// its sight, a unit leaves its transport where it stands on its own
+// element, and the screen's player's is selected, or told it has already
+// moved.
+void activate(rc::Cpu& c, Unit u) {
+	constexpr uint32_t depth = 8;
+	if (u.unknown_22c() != 0) return;
+	if (const Unit army = find_unit(the_unit_list(c), u.container()); army && direct_at<has_ability>(c, depth, army, UnitType::army))
+		return;
+	if (u.group_move()) direct_at<leave_group>(c, depth, u);
+	const bool ship = type_of(c, u.type()).unit_class() == UnitType::sea;
+	const bool watching = ship && (u.state() == Unit::fortified || u.state() == Unit::sentry);
+	virtual_at(c, depth + 4, u.addr, Unit::clear_orders);
+	if (watching) direct_at<update_sight>(c, depth, u, false, false, true);
+	if (u.container() != -1) {
+		const Map map = the_map(c);
+		const auto index = static_cast<int32_t>((u32(map.width() >> 1) * u32(u.y()) + ((u32(u.x()) & 0xFFFF) >> 1)) & 0xFFFF);
+		const Tile here = direct_at<map::tile>(c, depth, map, index);
+		const bool sea = type_of(c, u.type()).unit_class() == UnitType::sea;
+		if (static_cast<uint8_t>(virtual_at(c, depth, here.addr, Tile::is_water)) == (sea ? 1 : 0))
+			direct_at<disembark>(c, depth, u, -1, -1);
+	}
+	if (u.owner() != Field<int32_t>(c.mem, globals::screen_player)) return;
+	const int32_t used = u.moves_used();
+	const int32_t left = static_cast<int32_t>(u32(direct_at<max_move_points>(c, depth, u)) - u32(used));
+	if (left <= 0) {
+		method_at(c, depth, civ3_main_screen_redraw_explored_tile, globals::main_screen, {u32(u.x()), u32(u.y())});
+		direct_at<ui::main_screen_map_message>(c, depth, MainScreen(c, globals::main_screen), u.x(), u.y(),
+		                                       gaddr<const char>(globals::str_already_moved), 0);
+		return;
+	}
+	direct_at<ui::main_screen_select_unit>(c, depth, MainScreen(c, globals::main_screen), u.addr, 0);
+}
+
 // The frame: the entry's name 0x104 below the entry esp. The icon of a
 // type for a player (cdecl): the number of its PediaIcons entry
 // UNITICON_<the type's Civilopedia entry>, with _SCI for a scientific
@@ -134,4 +169,5 @@ int32_t icon_index(rc::Cpu& c, int32_t type, int32_t player, uint32_t flags) {
 } // namespace civ3::units
 
 CIV3_ADAPTER(unit_select, civ3::units::select);
+CIV3_ADAPTER(unit_activate, civ3::units::activate);
 CIV3_ADAPTER(unit_icon_index, civ3::units::icon_index);

@@ -23,7 +23,7 @@ CIV3_HAND_WRITTEN(main_screen_select_unit);
 CIV3_HAND_WRITTEN(main_screen_tile_on_screen);
 CIV3_HAND_WRITTEN(map_tile);
 CIV3_HAND_WRITTEN(city_raze);
-CIV3_RECOMPILED(unit_activate);
+CIV3_HAND_WRITTEN(unit_activate);
 CIV3_HAND_WRITTEN(civilopedia_open);
 CIV3_HAND_WRITTEN(popup_show);
 CIV3_HAND_WRITTEN(popup_add_choice);

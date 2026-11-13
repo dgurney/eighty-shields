@@ -4038,6 +4038,7 @@ tutorial_set_on = { frame = [], registers = [] }
 tutorial_step = { frame = [], registers = [] }
 tutorial_unload = { frame = [], registers = [] }
 ui_styles_init = { frame = [], registers = [] }
+unit_activate = { frame = [], registers = [] }
 unit_add_escorter = { frame = [], registers = [] }
 unit_add_path_step = { frame = [], registers = [] }
 unit_add_to_army = { frame = [], registers = [] }

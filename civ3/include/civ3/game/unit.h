@@ -745,6 +745,8 @@ int32_t escorted_teleport(rc::Cpu& c, Unit u, int32_t x, int32_t y, Unit telepad
 // screen's player, and its type's icon (cdecl: the type, the player and a
 // flag of 2 for a scientific leader's).
 void select(rc::Cpu& c, Unit u);
+// Its waking where nothing holds it: selected for the screen's player.
+void activate(rc::Cpu& c, Unit u);
 int32_t icon_index(rc::Cpu& c, int32_t type, int32_t player, uint32_t flags);
 
 // Its orders (civ3/game/unit_orders.cpp): the vtable's turn (take_turn),
@@ -958,6 +960,7 @@ CIV3_NATIVE(thiscall, civ3::units::can_teleport_to, unit_can_teleport_to);
 CIV3_NATIVE(thiscall, civ3::units::teleport, unit_teleport);
 CIV3_NATIVE(thiscall, civ3::units::escorted_step, unit_escorted_step);
 CIV3_NATIVE(thiscall, civ3::units::select, unit_select);
+CIV3_NATIVE(thiscall, civ3::units::activate, unit_activate);
 CIV3_NATIVE(cdecl, civ3::units::icon_index, unit_icon_index);
 CIV3_NATIVE(thiscall, civ3::units::take_turn, unit_take_turn);
 CIV3_NATIVE(thiscall, civ3::units::standing_orders, unit_standing_orders);

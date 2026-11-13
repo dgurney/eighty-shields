@@ -37073,10 +37073,13 @@ recompiled = true
 
 # A unit's activation where it is not in a network battle: out of its
 # transport and its orders cleared, and the screen's player's selected, or
-# told it has moved (0x005c6570; the network game's menu actions call it).
+# told it has moved (the tile's menu and the network game's call it).
 [unit_activate]
 address = 0x005c6570
-recompiled = true
+args = ["ecx=move-unit"]
+globals = { map = "map-world", str_already_moved = "image" }
+returns = "none"
+level = "native"
 
 # An action on a city box's icon (civ3/ui/main_screen_tile_menu.cpp). Its
 # one caller, city_espionage_menu (0x004c1cfc), passes the left button (0)
