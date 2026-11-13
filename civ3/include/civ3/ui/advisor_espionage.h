@@ -29,6 +29,9 @@ struct EspionageScreen {
 	    cursor_set = 0x4098, restart = 0x4099, chosen = 0x409c, open = 0x40a0;
 };
 
+// Opens the screen on the civilization row `row` (-1: the first one), unless
+// a network game is in a deal, which the message log then tells.
+void espionage_screen_open(rc::Cpu& c, uint32_t self, int32_t row);
 // Sets the screen up for the civilization row `row` (-1: the first one), with
 // its art and buttons, as it opens.
 void espionage_screen_setup(rc::Cpu& c, uint32_t self, int32_t row);
@@ -61,6 +64,7 @@ bool player_knows_building_with_flags(rc::Cpu& c, Player self, uint32_t flags);
 
 } // namespace civ3::ui
 
+CIV3_NATIVE(thiscall, civ3::ui::espionage_screen_open, espionage_screen_open);
 CIV3_NATIVE(thiscall, civ3::ui::espionage_screen_setup, espionage_screen_setup);
 CIV3_NATIVE(thiscall, civ3::ui::espionage_screen_draw, espionage_screen_draw);
 CIV3_NATIVE(thiscall, civ3::ui::espionage_screen_city_state, espionage_screen_city_state);

@@ -26,7 +26,7 @@ CIV3_RECOMPILED(navigator_draw);
 CIV3_RECOMPILED(window_redraw_rect);
 CIV3_RECOMPILED(button_set_text);
 CIV3_HAND_WRITTEN(diplomacy_form_do_diplomacy);
-CIV3_RECOMPILED(espionage_screen_open);
+CIV3_HAND_WRITTEN(espionage_screen_open);
 CIV3_RECOMPILED(palace_view_show);
 CIV3_RECOMPILED(victory_status_show);
 CIV3_HAND_WRITTEN(spaceship_screen_update);

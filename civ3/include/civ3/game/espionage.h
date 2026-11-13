@@ -88,6 +88,9 @@ void expose_spy(rc::Cpu& c, Espionage e);
 // it can act, else 0.
 int32_t diplomat_can_act(rc::Cpu& c, Espionage e);
 int32_t spy_can_act(rc::Cpu& c, Espionage e);
+// Whether e may run mission m against player q (the espionage screen's
+// buttons and the AI's choice).
+bool can_run(rc::Cpu& c, Espionage e, int32_t m, int32_t q);
 
 } // namespace espionage
 
@@ -110,6 +113,7 @@ void spy_caught(rc::Cpu& c, Player victim, int32_t spy, bool by_spy);
 } // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::espionage::cost, espionage_cost);
+CIV3_NATIVE(thiscall, civ3::espionage::can_run, espionage_can_run);
 CIV3_NATIVE(thiscall, civ3::espionage::diplomat_can_act, diplomat_can_act);
 CIV3_NATIVE(thiscall, civ3::espionage::spy_can_act, spy_can_act);
 CIV3_NATIVE(thiscall, civ3::espionage::choose_level, espionage_choose_level);

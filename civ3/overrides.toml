@@ -12894,7 +12894,10 @@ level = "native"
 
 [espionage_screen_open]
 address = 0x0052b170
-recompiled = true
+args = ["ecx=espionage-form", "espionage-row"]
+globals = { map = "map-world", screen_player = "espionage-screen", multiplayer_state = "only-of:0,0,4", mp_diplomacy_busy = "bool", "game+0x28" = "one-of:0,1,4,0xc", screen_width = "only-of:1024", screen_height = "only-of:768", text_labels = "label-table", text_buffer = "text-buffer", jgl = "object:jgl_is_rgb565@0xb4", ok_button_sprites = "image", close_button_sprites = "image", str_art_espionage_background = "image", str_art_espionage_parts = "image", str_art_espionage_parts2 = "image" }
+returns = "none"
+level = "native"
 
 [espionage_screen_setup]
 address = 0x00528f20
@@ -13003,7 +13006,10 @@ level = "readable"
 
 [espionage_can_run]
 address = 0x00528be0
-recompiled = true
+args = ["ecx=phase-spy", "espionage-mission", "spy-target"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
 
 [window_scroll_notice]
 address = 0x00589050

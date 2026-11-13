@@ -55,7 +55,7 @@ CIV3_RECOMPILED(scroll_bar_defaults_large);
 CIV3_HAND_WRITTEN(player_civ_formal_name);
 CIV3_RECOMPILED(format_text);
 CIV3_RECOMPILED(count_bits);
-CIV3_RECOMPILED(espionage_can_run);
+CIV3_HAND_WRITTEN(espionage_can_run);
 CIV3_RECOMPILED(scroll_bar_destruct);
 CIV3_RECOMPILED(civilopedia_find_key);
 CIV3_HAND_WRITTEN(operator_delete);
@@ -157,6 +157,8 @@ bool over_missions(int32_t x, int32_t y, int32_t x0, int32_t y0) {
 }
 
 } // namespace
+
+void espionage_screen_open(rc::Cpu& c, uint32_t self, int32_t row) { reopen(c, 4, self, row); }
 
 void espionage_screen_setup(rc::Cpu& c, uint32_t self, int32_t row) {
 	// The surface and the screen's rectangle, where the original's frame has
@@ -706,6 +708,7 @@ bool player_knows_building_with_flags(rc::Cpu& c, Player self, uint32_t flags) {
 
 } // namespace civ3::ui
 
+CIV3_ADAPTER(espionage_screen_open, civ3::ui::espionage_screen_open);
 CIV3_ADAPTER(espionage_screen_setup, civ3::ui::espionage_screen_setup);
 CIV3_ADAPTER(espionage_screen_draw, civ3::ui::espionage_screen_draw);
 CIV3_ADAPTER(espionage_screen_city_state, civ3::ui::espionage_screen_city_state);

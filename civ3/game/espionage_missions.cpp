@@ -608,6 +608,22 @@ int32_t spy_can_act(Cpu& c, Espionage e) {
 	return of<int32_t>(c, globals::players_government, e.owner()) != the_scenario(c).transition_government() ? 1 : 0;
 }
 
+// Whether e's kind of agent may run mission m against player q: one the
+// ESPN record lets it run, and for the embassy and the planting the screen's
+// own player (which the screen gives where there is none yet); else another,
+// for a diplomat one it has an embassy with and isn't at war with, for a spy
+// one it has a spy planted with.
+bool can_run(Cpu& c, Espionage e, int32_t m, int32_t q) {
+	const uint32_t kind = record(c, m).performed_by() & e.kind();
+	if (!kind) return false;
+	const int32_t owner = e.owner();
+	if (m == mission::establish_embassy || m == mission::plant_spy) return q == owner;
+	if (q == owner) return false;
+	const auto with = [&](uint32_t global) { return of<uint8_t>(c, global, owner, u32(q)) != 0; };
+	if (kind == 1 && with(globals::players_embassy) && !with(globals::players_at_war)) return true;
+	return kind == 2 && with(globals::players_spy);
+}
+
 } // namespace civ3::espionage
 
 namespace civ3::players {
@@ -653,6 +669,7 @@ void choose_espionage(rc::Cpu& c, Player p, Espionage e, int32_t q) {
 } // namespace civ3::players
 
 CIV3_ADAPTER(espionage_cost, civ3::espionage::cost);
+CIV3_ADAPTER(espionage_can_run, civ3::espionage::can_run);
 CIV3_ADAPTER(diplomat_can_act, civ3::espionage::diplomat_can_act);
 CIV3_ADAPTER(spy_can_act, civ3::espionage::spy_can_act);
 CIV3_ADAPTER(espionage_choose_level, civ3::espionage::choose_level);
