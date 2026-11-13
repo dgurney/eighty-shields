@@ -14,6 +14,7 @@
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
+#include "civ3/ui/advisors.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(text_open);
@@ -159,6 +160,29 @@ void diplomacy_form_print_message(rc::Cpu& c, DiplomacyForm self, int32_t messag
 	diplomacy_form_print_section(c, self);
 }
 
+void diplomacy_form_ai_answer(rc::Cpu& c, DiplomacyForm self) {
+	// The script's line parse position and advisors_evaluate's two results,
+	// where the original's frame has them; the calls go below it.
+	constexpr uint32_t depth = 0x14;
+	const uint32_t line_at = c.esp - 0xc, value_at = c.esp - 8, other_at = c.esp - 4;
+	const AdvisorWords words(c, globals::advisor_words);
+	words.trade_word().bytes()[0] = 0;
+	const auto me = static_cast<int32_t>(rc::rd32(c.mem, globals::screen_player));
+	const gaddr<TripleList> ours(self.our_offers()[u32(self.other())].addr), theirs(self.their_offers()[u32(self.other())].addr);
+	const int32_t answer = direct_at<players::consider_trade>(c, depth, player(c, self.other()), ours, theirs, me, 0u, 1u, false,
+	                                                         false, gaddr<int32_t>(0), gaddr<int32_t>(0), gaddr<int32_t>(0));
+	const uint32_t into = words.trade_word().addr;
+	switch (answer) {
+	case 0x24: advisor_say_script(c, depth, globals::str_advice_deal_accept, into, line_at, other_at, value_at); break;
+	case 0x25: advisor_say_script(c, depth, globals::str_advice_deal_weak_reject, into, line_at, other_at, value_at); break;
+	case 0x26: advisor_say_script(c, depth, globals::str_advice_deal_neutral_reject, into, line_at, other_at, value_at); break;
+	case 0x27: advisor_say_script(c, depth, globals::str_advice_deal_strong_reject, into, line_at, other_at, value_at); break;
+	default: advisor_say_skipping(c, depth, self.addr, globals::str_advice_deal_total_reject, into); break;
+	}
+	self.advice_stays() = 1;
+	self.advice_time() = import_at(c, depth, imports::timeGetTime);
+}
+
 void diplomacy_form_ai_mood(rc::Cpu& c, DiplomacyForm self) {
 	const auto me = static_cast<int32_t>(rc::rd32(c.mem, globals::screen_player));
 	int32_t mood = 0x32 - 3 * direct<players::attitude_toward>(c, player(c, self.other()), me, false);
@@ -181,3 +205,4 @@ void diplomacy_form_ai_mood(rc::Cpu& c, DiplomacyForm self) {
 
 CIV3_ADAPTER(diplomacy_form_print_message, civ3::ui::diplomacy_form_print_message);
 CIV3_ADAPTER(diplomacy_form_ai_mood, civ3::ui::diplomacy_form_ai_mood);
+CIV3_ADAPTER(diplomacy_form_ai_answer, civ3::ui::diplomacy_form_ai_answer);

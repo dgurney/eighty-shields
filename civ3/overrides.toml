@@ -1188,6 +1188,11 @@ str_dipl_their_cultural = { address = 0x006842a8, size = 25 }
 str_dipl_act_of_aggression = { address = 0x006842c4, size = 27 }
 str_dipl_best_unit = { address = 0x006842e0, size = 20 }
 str_dipl_cultural = { address = 0x006842f4, size = 20 }
+str_advice_deal_accept = { address = 0x0072a3d4, size = 29 }
+str_advice_deal_weak_reject = { address = 0x0072a3b0, size = 33 }
+str_advice_deal_neutral_reject = { address = 0x0072a38c, size = 36 }
+str_advice_deal_strong_reject = { address = 0x0072a368, size = 35 }
+str_advice_deal_total_reject = { address = 0x0072a344, size = 34 }
 str_dipl_science_equal = { address = 0x00684308, size = 31 }
 str_dipl_science_less = { address = 0x00684328, size = 30 }
 str_dipl_science_more = { address = 0x00684348, size = 30 }
@@ -23793,7 +23798,10 @@ level = "readable"
 
 [diplomacy_form_ai_answer]
 address = 0x00517b70
-recompiled = true
+args = ["ecx=diplomacy-form"]
+globals = { map = "map-world", script_file = "image:strings", screen_player = "trader-screen", multiplayer_state = "enum:7", str_advice_deal_accept = "image", str_advice_deal_weak_reject = "image", str_advice_deal_neutral_reject = "image", str_advice_deal_strong_reject = "image", str_advice_deal_total_reject = "image" }
+returns = "none"
+level = "readable"
 
 [advisor_say]
 address = 0x0042b2a0

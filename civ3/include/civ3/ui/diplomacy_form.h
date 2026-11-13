@@ -364,6 +364,13 @@ void diplomacy_form_print_section(rc::Cpu& c, DiplomacyForm self);
 // less by how far it is from that), within 0 and 100.
 void diplomacy_form_ai_mood(rc::Cpu& c, DiplomacyForm self);
 
+// The foreign advisor's word on the trade (0x00517b70): emptied, then the
+// AI's answer to the offers on the table said from the script's section of
+// that answer (accepted, or rejected weakly, neutrally or strongly), or
+// for any other answer the total rejection's lines with script_line_skip.
+// The words then stay their longer time, from now.
+void diplomacy_form_ai_answer(rc::Cpu& c, DiplomacyForm self);
+
 // The screen opened with a player (0x00505f40, C3X's
 // DiploForm_do_diplomacy): a war the player starts confirmed first (and
 // refused while a pending deal of a network game is busy), an AI's
@@ -391,3 +398,4 @@ CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_print_any_message, diplomacy_form
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_param_offers, diplomacy_form_param_offers);
 CIV3_NATIVE(thiscall, civ3::ui::surface_wrap_line, surface_wrap_line);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_ai_mood, diplomacy_form_ai_mood);
+CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_ai_answer, diplomacy_form_ai_answer);

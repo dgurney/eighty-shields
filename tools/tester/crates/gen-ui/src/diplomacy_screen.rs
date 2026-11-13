@@ -177,7 +177,7 @@ fn form_data(cx: &mut Cx, edge: Option<usize>, at: i64) -> R<Sparse> {
     let font = font_with(cx, false)?;
     data.put(SURFACE + SURFACE_FONT, &d(font));
     let screen = cx.ctx.screen_player.map(|me| (me, cx.ctx.phase_id.expect("a trader-screen's AI")));
-    if cx.ctx.function == "diplomacy_form_advise_trade" {
+    if matches!(cx.ctx.function.as_str(), "diplomacy_form_advise_trade" | "diplomacy_form_ai_answer") {
         // The advisors' script, whose sections the foreign advisor's word on trade reads.
         crate::advisors::quip_lines(cx)?;
     } else if screen.is_some() {

@@ -41,7 +41,7 @@ CIV3_RECOMPILED(window_refresh);
 CIV3_HAND_WRITTEN(diplomacy_form_print_any_message);
 CIV3_HAND_WRITTEN(surface_wrap_line);
 CIV3_HAND_WRITTEN(message_list_append);
-CIV3_RECOMPILED(diplomacy_form_ai_answer);
+CIV3_HAND_WRITTEN(diplomacy_form_ai_answer);
 CIV3_RECOMPILED(diplomacy_form_ai_mood);
 CIV3_HAND_WRITTEN(advisor_say);
 CIV3_RECOMPILED(play_sound_effect);
