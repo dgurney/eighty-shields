@@ -1716,21 +1716,13 @@ fn late_7(t: &mut Tables) {
     t.game("surface_line_height", g(0, rl(&[&format!("cmp dword ptr [ecx+0x24], {:#x}",
         ui::engine_edit_field_input::LINE_MARK), "jne 1f", "mov eax, dword ptr [ecx+0x2c]", "ret", "1:",
         "and eax, 0x1f", "inc eax", "ret"])).this().game());
-    // The popup's destructor and its parts. The compiler inlines the destructor
-    // to different depths at each place, even within one function (the file
-    // browser's OK, #169), and how it arranges it is no part
-    // of the game (AGENTS.md): so its stubs and its parts' are not in the call
-    // log and take no result. What the inlined code leaves is the popup's (a
-    // local, dead as its function returns, or the test's) but for the object
-    // arena that a name list's destruction gives back (popup_list_destruct,
-    // which runs as its code), which the stub of the popup's constructor makes
-    // the arena of its lists, so that giving it back changes nothing.
-
+    // The destructors of a popup's parts, which other objects' destructors call
+    // too: each call is logged with its object, as any stub's, so that a missing,
+    // extra or misplaced destruction fails. They take no result. The popup's
+    // stubs forget the popup on the stack (POPUP_ANCHOR) once it is destroyed.
     for name in POPUP_PARTS {
         let drop = name == "popup_destruct" || name == "form_destruct";
-        let stub = t.game_mut(name);
-        stub.body = if drop { cat(&[&DROP_POPUP, &l(&["ret"])]) } else { l(&["ret"]) };
-        stub.recorded = false;
+        t.game_mut(name).body = if drop { cat(&[&DROP_POPUP, &l(&["ret"])]) } else { l(&["ret"]) };
     }
 }
 

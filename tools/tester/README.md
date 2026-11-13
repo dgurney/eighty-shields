@@ -971,11 +971,13 @@ that points into the game popup on a stack that `popup_construct`'s stub was giv
 that popup's frame lives and until the stubs of its destructor's last steps drop it, is logged by its offset in
 the popup (`POPUP_ARGUMENT` plus it), which the depths leave alone, so that a pointer to the wrong member of a
 popup on the stack fails. The anchor is each side's own popup's address, which memory does not compare. The
-compiler inlines a popup's destructor and its text's setters to different depths, so the stubs of the destructor
-and its parts are not logged and take no result, `popup_construct`'s stub gives the popup a vtable whose slot
-0x170 (the text's) is the `popup_text` callback, which the stubs of `popup_set_text_key` and
-`popup_form_set_text` call too, and it makes the arena of the popup's name lists the object arena of the moment,
-which their destruction gives back (`POPUP_PARTS`).
+destructors of a popup's parts, which other objects' destructors call too (`POPUP_PARTS`), are logged with
+their objects as any stub is, so that a missing, extra or misplaced destruction fails, and take no result: the
+originals inline a popup's destructor to different depths, which hand-written code follows
+(`GamePopupInlines`, `civ3/include/civ3/ui/game_popup.h`). The compiler inlines its text's setters to different
+depths too, so `popup_construct`'s stub gives the popup a vtable whose slot 0x170 (the text's) is the
+`popup_text` callback, which the stubs of `popup_set_text_key` and `popup_form_set_text` call too, and it makes
+the arena of the popup's name lists the object arena of the moment, which their destruction gives back.
 
 The calls through pointers that the stubbed functions reach are mostly virtual methods, whose slots give no useful
 bound (slot 0x18 holds 124 methods), and the callbacks stand for such code; the stack audit's runs reached none

@@ -179,13 +179,12 @@ pub const GAME_QUIT_MAGIC: i64 = 0x51C70000;
 // (mp_join_pending, at GAME_JOIN_AT, cleared) where the mark is, as the game's does,
 // so that the main loop shows the menu after it.
 pub const GAME_JOIN_AT: i64 = DATA + 0xEC;
-// The popup's destructor and its parts. The compiler inlines the destructor to
-// different depths at each place, even within one function (the file browser's OK,
-// #169), and how it arranges it is no part of the game (AGENTS.md): so its stubs and
-// its parts' are not in the call log and take no result. What the inlined code leaves
-// is the popup's (a local, dead as its function returns, or the test's) but for the
-// object arena that a name list's destruction gives back (popup_list_destruct, which
-// runs as its code), which the stub of the popup's constructor makes the arena of its
+// The destructors of a popup's parts, which other objects' destructors call too:
+// logged with their objects, and taking no result. The originals inline a popup's
+// destructor to different depths, even within one function (the file browser's
+// accept, 0x00629ee0), which hand-written code follows (GamePopupInlines). A name
+// list's destruction (popup_list_destruct, which runs as its code) gives back the
+// object arena, which the stub of the popup's constructor makes the arena of its
 // lists, so that giving it back changes nothing.
 pub const POPUP_PARTS: [&str; 20] = [
     "popup_destruct", "popup_reset", "table_destruct", "popup_choices_destruct", "popup_choices_destruct_members",

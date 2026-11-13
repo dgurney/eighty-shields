@@ -431,6 +431,15 @@ CIV3_HAND_WRITTEN(strcmp);
     Plant { name: "compress_file", bug: r#"puts the temporary file in the place of the path whatever the out"#, code: File("game/save.cpp", &[(r#"replace(c, temp, out.addr ? out : path, depth);"#, r#"replace(c, temp, path, depth);"#, 1)]), fails: true },
     Plant { name: "decompress_file", bug: r#"reads the temporary file whatever explode gives"#, code: File("game/save.cpp", &[(r#"	if (r != dcl::ok) return path;
 "#, r#""#, 1)]), fails: true },
+    Plant { name: "list_box_delete", bug: r#"leaves its list part undestroyed"#, code: File("ui/list_box_form.cpp", &[(r#"	call_method(c, civ3_list_part_destruct, box.addr + ListBox::base_at);
+"#, "", 1)]), fails: true },
+    Plant { name: "list_box_delete", bug: r#"destroys its form twice"#, code: File("ui/list_box_form.cpp", &[(r#"	call_method(c, civ3_form_destruct, form.addr);
+	if (flags & 1)"#, r#"	call_method(c, civ3_form_destruct, form.addr);
+	call_method(c, civ3_form_destruct, form.addr);
+	if (flags & 1)"#, 1)]), fails: true },
+    Plant { name: "list_box_delete", bug: r#"destroys the form at the box's address"#, code: File("ui/list_box_form.cpp", &[(r#"	call_method(c, civ3_form_destruct, form.addr);
+	if (flags & 1)"#, r#"	call_method(c, civ3_form_destruct, box.addr);
+	if (flags & 1)"#, 1)]), fails: true },
     Plant { name: "temp_file_destruct", bug: r#"deletes the file only where it is not there"#, code: File("game/save.cpp", &[(r#"direct<crt::_access>(c, temp.addr, 0) == 0"#, r#"direct<crt::_access>(c, temp.addr, 0) != 0"#, 1)]), fails: true },
     Plant { name: "save_size", bug: r#"leaves the network game's queue out"#, code: File("game/save.cpp", &[(r#"	n += call_virtual(c, globals::mp_object + mp_queue, DataIO::record_size);
 "#, r#""#, 1)]), fails: true },

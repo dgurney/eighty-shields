@@ -242,7 +242,7 @@ fn stubs() -> Vec<(String, Guest)> {
         ("flc_player_decode".to_owned(), g(3, rl(&["and eax, 1", "ret 12"])).this().game().returns(decoded())),
         ("flc_decode_frame".to_owned(), g(4, rl(&["and eax, 1", "ret 16"])).this().game().returns(decoded())),
         ("sprite_create8".to_owned(), g(2, create).this().game().returns(answers::one_of(&[0, 3, 7], "jgl sprite creation's result"))),
-        ("sprite_release".to_owned(), g(0, release).this().game().unrecorded()),
+        ("sprite_release".to_owned(), g(0, release).this().game()),
         (
             "palette_list_free_item".to_owned(),
             g(1, l(&["push edx", "mov edx, dword ptr [esp+8]", "mov dword ptr [edx+4], 0", "pop edx", "ret 4"])).this().game(),
