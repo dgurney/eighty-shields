@@ -74,13 +74,11 @@ const DRIVEN: [&str; 6] = ["flc_construct", "flc_open", "flc_decode_frame", "flc
 // the jgl sprite and the cache that the player gets.
 pub const W_POOL: i64 = BIG + 0x1c;
 pub const W_JGL_PALETTE: i64 = BIG + 0x20;
-const W_SPRITE: i64 = BIG + 0x24;
+const W_SPRITE: i64 = FLC_WORLD_SPRITE;
 const W_CACHE: i64 = BIG + 0x28;
 // The jgl palette that the palette's constructor gives a palette: none, as the game's does. The
 // pcx test, which shares the stub, sets one (pcx).
-pub const FLC_WORLD_MARK: i64 = 0x20000160;
 pub const W_CONSTRUCTED_JGL: i64 = 0x20000164;
-pub const FLC_WORLD_MAGIC: i64 = 0x464c4357;
 // The objects: the FLC, another player, a target sprite, the jgl sprites (vtable, pixels, width,
 // height), the jgl palette (vtable, entries), a palette with its jgl palette made, the objects the
 // FLC can own, the vtables, the palettes' pool, the cache's sprites, the list's vbtable and virtual

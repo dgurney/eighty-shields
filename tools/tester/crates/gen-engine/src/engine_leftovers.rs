@@ -82,9 +82,7 @@ const COLOURS: [[i64; 3]; 2] = [[0x8000FFFF, 0x8000B676, 0x8000FFBB], [0x80007FF
 // Escape, a letter, the keypad's 5), and an arrow with the Shift bit, as the window's key slot
 // passes them.
 const GRID_KEYS: [i64; 12] = [0x25, 0x26, 0x27, 0x28, 0x62, 0x64, 0x66, 0x68, 0x0D, 0x1B, 0x41, 0x10026];
-// flc's, whose crate this one does not depend on.
-const FLC_WORLD_MARK: i64 = 0x20000160;
-const FLC_WORLD_MAGIC: i64 = 0x464C4357;
+use civ3_gen::harness::{FLC_WORLD_MAGIC, FLC_WORLD_MARK};
 
 pub fn guests() -> Vec<&'static str> {
     let mut names = engine_legacy::progress_guests();

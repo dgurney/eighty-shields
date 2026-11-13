@@ -29,6 +29,13 @@ pub const REGIONS: [(i64, i64); 4] = [(DATA, DATA_SIZE), (ABS, ABS_SIZE), (OUT, 
 pub const BIG: i64 = 0x24000000;
 pub const BIG_SIZE: i64 = 0x1000000;
 pub const DEEP_STACK: i64 = STACK - 0xF8000;
+// The flc test's mark (DATA + 0x160): the shared stubs of the palette's constructor and the FLC player's attach
+// (gen-dedicated's flc::stubs, which every world calls) do as the game's only in a world that holds it, and
+// fail elsewhere. Next to it the jgl palette the constructor gives; the attach gives the player the sprite at
+// FLC_WORLD_SPRITE, in BIG.
+pub const FLC_WORLD_MARK: i64 = 0x20000160;
+pub const FLC_WORLD_MAGIC: i64 = 0x464C4357;
+pub const FLC_WORLD_SPRITE: i64 = BIG + 0x24;
 pub const DEEP_STACK_SIZE: i64 = 0xF8000;
 
 pub const EAX: usize = 0;

@@ -729,7 +729,7 @@ fn put32(b: &mut [u8], at: usize, v: i64) {
 
 /// Writes `case`'s world into the state.
 fn setup(rng: &mut Random, st: &mut State, case: &Case, w: &World) {
-    w32(st, flc::FLC_WORLD_MARK, &[flc::FLC_WORLD_MAGIC, 0]);
+    w32(st, FLC_WORLD_MARK, &[FLC_WORLD_MAGIC, 0]);
     case.data.write(st, IN);
     let size = case.data.len() as i64;
     st.write_shared(IN2, case.data2.clone());
