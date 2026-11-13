@@ -3739,6 +3739,7 @@ tagged_list_box_slot_e4 = { frame = [], registers = [] }
 tagged_list_box_slot_e8 = { frame = [], registers = [] }
 tagged_list_box_slot_f0 = { frame = [], registers = [] }
 tagged_list_box_surface_delete = { frame = [], registers = [] }
+tech_picture = { frame = [], registers = [] }
 tech_row_queue = { frame = [], registers = [] }
 tech_tree_advisor = { frame = [], registers = [] }
 tech_tree_build = { frame = [], registers = [] }

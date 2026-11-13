@@ -627,6 +627,21 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let vtable = table(cx, &[(0x110, "thiscall0")])?;
             Ok(Val::Words(vec![vtable]))
         }
+        "tech-picture-sprite" => {
+            // The sprite of its caller's that a tech's large picture goes into (0x2c bytes, which its stubbed
+            // copy writes), and the PediaIcons line that the found entry's next line read gives (the text
+            // reader's stub: consts::TEXT_LINES), a picture's path, as each entry of the game's file has.
+            let sprite = place(cx, 0x2C)?;
+            let path = b"art\\civilopedia\\icons\\tech chooser\\x_large.pcx\0";
+            let at = place(cx, path.len() as i64)?;
+            cx.st.write(at, path);
+            cx.st.write(TEXT_LINES, &d(at));
+            cx.st.write(TEXT_LEFT, &d(1));
+            let line = place(cx, 0x200)?;
+            cx.st.write(line, &[0]);
+            cx.st.write(TEXT_LINE_AT, &d(line));
+            int(sprite)
+        }
         "labels-path" => {
             // The labels' file loaded last (loaded_labels_path, a global's bytes): none, the one the load
             // resolves (Text\labels.txt, which scenario_resolve's stub gives as is) in either case, or another.
@@ -811,6 +826,7 @@ pub fn module() -> Module {
         kind("command-gui", 1, &["thiscall0"]).wide(),
         KindDecl::new("palace-view", 1),
         kind("grid-object", 1, &["thiscall0"]),
+        KindDecl::new("tech-picture-sprite", 1),
         kind("bits-surface", 1, &["thiscall0"]),
         kind("either-format-jgl", 1, &["drawing_rgb565"]),
         KindDecl::new("building-index", 1),

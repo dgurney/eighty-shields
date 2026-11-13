@@ -730,6 +730,8 @@ science_advisor_page = { address = 0x00c92fd4 }
 # The tech tree's strings and art; the scenario's era records (0x10c bytes each)
 # and their count; what its can-close compares a player's known techs with.
 tech_labels_file = { address = 0x0072ea38 }
+# The suffix of a tech's large picture's PediaIcons key (tech_picture).
+str_large = { address = 0x0072ea3c, size = 7 }
 str_tech_button_labels = { address = 0x0072ea44, size = 19 }
 str_tech_must_select_for_stealing = { address = 0x0072ea58, size = 30 }
 str_tech_must_select_for_research = { address = 0x0072ea78, size = 30 }
@@ -11818,9 +11820,15 @@ args = []
 globals = { "scroll_thumb_sprite+0x18" = "only-of:20" }
 level = "readable"
 
+# A tech's large picture into a sprite of its caller's (the Civilopedia's,
+# the science advisor's and the tech popups'), its `this` the tech tree,
+# unread; its callees are the tester's stubs.
 [tech_picture]
 address = 0x005a67f0
-recompiled = true
+args = ["ecx=pointer", "span:0,82", "tech-picture-sprite"]
+globals = { scenario_techs = "biq-records:TECH", scenario_tech_count = "only-of:83", temp_str = "date-temp-text", str_large = "image", str_pedia_icons = "image", str_pedia_icons_missing_entry = "image", scenario = "image" }
+returns = "none"
+level = "readable"
 
 # The record of the entry a link names (its index in the scenario's
 # records, a section's number, or -1), and the entry's kind; -1 for a link

@@ -3,6 +3,7 @@
 #include "civ3/ui/civilopedia_records.h"
 
 #include <algorithm>
+#include <cstring>
 
 #include "civ3/game/biq/tech.h"
 #include "civ3/game/labels.h"
@@ -12,7 +13,17 @@
 CIV3_HAND_WRITTEN(scroll_bar_defaults_large);
 CIV3_HAND_WRITTEN(surface_draw_text_right_with_font);
 CIV3_HAND_WRITTEN(surface_draw_wrapped_right);
-CIV3_RECOMPILED(tech_picture);
+CIV3_HAND_WRITTEN(tech_picture);
+CIV3_HAND_WRITTEN(surface_construct);
+CIV3_HAND_WRITTEN(surface_destruct);
+CIV3_HAND_WRITTEN(surface_release);
+CIV3_HAND_WRITTEN(scenario_resolve);
+CIV3_HAND_WRITTEN(text_open);
+CIV3_HAND_WRITTEN(text_read_line);
+CIV3_HAND_WRITTEN(pcx_read);
+CIV3_HAND_WRITTEN(sprite_copy_surface);
+CIV3_HAND_WRITTEN(text_param_string);
+CIV3_HAND_WRITTEN(error_message);
 
 namespace civ3::ui {
 
@@ -275,3 +286,35 @@ CIV3_ADAPTER(civilopedia_tech_link, civ3::ui::civilopedia_tech_link);
 CIV3_ADAPTER(civilopedia_tech_picture, civ3::ui::civilopedia_tech_picture);
 CIV3_ADAPTER(civilopedia_tech_icon, civ3::ui::civilopedia_tech_icon);
 CIV3_ADAPTER(civilopedia_tech_leave, civ3::ui::civilopedia_tech_leave);
+
+// tech_picture(tech, sprite): the tech's large picture in `sprite`, 128 by
+// 128, from the PediaIcons entry of its Civilopedia key and _LARGE, which
+// the key's temp_str holds; a missing entry is the fatal
+// PEDIAICONS_MISSING_ENTRY. Its `this` (the tech tree) is unread; its
+// surface is a local 0x2c4 below the entry esp, as the original's.
+CIV3_THISCALL(tech_picture, 2) {
+	const int32_t tech = static_cast<int32_t>(A(0));
+	const uint32_t sprite = A(1), surface = c.esp - 0x2c4;
+	constexpr uint32_t depth = 0x2cc, inner = 0x2c4;
+	civ3::method_at(c, depth, civ3_surface_construct, surface);
+	char* const key = civ3::ptr(c, civ3::globals::temp_str);
+	key[0] = 0;
+	std::strcat(key, civ3::ptr(c, civ3::Ptr<civ3::biq::Tech>(c.mem, civ3::globals::scenario_techs)[static_cast<uint32_t>(tech)].civilopedia().addr));
+	std::strcat(key, civ3::ptr(c, civ3::globals::str_large));
+	const auto resolve = [&](uint32_t at, uint32_t name) {
+		return civ3::method_at(c, at, civ3_scenario_resolve, civ3::globals::scenario, {name, 1});
+	};
+	if (!civ3::call_at(c, depth, civ3_text_open, {resolve(depth + 4, civ3::globals::str_pedia_icons), civ3::globals::temp_str})) {
+		const uint32_t line = civ3::call_at(c, inner, civ3_text_read_line);
+		civ3::method_at(c, inner, civ3_pcx_read, surface, {resolve(inner, line), 0, 0, 0x100, 1});
+		civ3::method_at(c, inner, civ3_sprite_copy_surface, sprite, {surface, 0, 0, 0x80, 0x80, 1, 1});
+		civ3::method_at(c, inner, civ3_surface_release, surface);
+	} else {
+		constexpr uint32_t none = 0xffffffffu;
+		civ3::call_at(c, inner, civ3_text_param_string, {0, resolve(inner + 8, civ3::globals::str_pedia_icons), none, none});
+		civ3::call_at(c, inner + 0x10, civ3_text_param_string, {1, civ3::globals::temp_str, none, none});
+		civ3::call_at(c, inner + 0x20, civ3_error_message, {civ3::globals::str_pedia_icons_missing_entry, 1});
+	}
+	civ3::method_at(c, inner, civ3_surface_destruct, surface);
+	return c.eax;
+}
