@@ -82,15 +82,15 @@ CIV3_THISCALL(progress_window_reset, 0) {
 	return c.eax;
 }
 
-// open(parent, flags, steps, font): its window made, its bar's area its
-// surface's less 2 pixels each side, and its font set; 0.
+// open(rect, parent, steps, font): its window made at `rect` in `parent`, its
+// bar's area its surface's less 2 pixels each side, and its font set; 0.
 CIV3_THISCALL(progress_window_open, 4) {
-	const uint32_t self = c.ecx, parent = A(0), flags = A(1), steps = A(2), font = A(3);
+	const uint32_t self = c.ecx, rect = A(0), parent = A(1), steps = A(2), font = A(3);
 	civ3::call_method(c, civ3_progress_window_reset, self);
-	civ3::call_method(c, civ3_window_set_rect, self, {parent, 0, 0x20, flags, 0, 0});
-	const uint32_t rect = jgl_call(c, self, jgl_rect);
+	civ3::call_method(c, civ3_window_set_rect, self, {rect, 0, 0x20, parent, 0, 0});
+	const uint32_t surface_rect = jgl_call(c, self, jgl_rect);
 	const uint32_t area = self + area_at;
-	for (uint32_t k = 0; k < 16; k += 4) rc::wr32(c.mem, area + k, rd(c, rect + k));
+	for (uint32_t k = 0; k < 16; k += 4) rc::wr32(c.mem, area + k, rd(c, surface_rect + k));
 	civ3::call_import(c, civ3::imports::InflateRect, {area, ~1u, ~1u});
 	const int32_t width = rdi(c, area + 8) - rdi(c, area);
 	rc::wr32(c.mem, self + steps_at, steps);

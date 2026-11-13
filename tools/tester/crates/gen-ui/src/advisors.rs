@@ -542,6 +542,22 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             cx.st.write(at + 0x1F80, &d(flags));
             int(at)
         }
+        "progress-gui" => {
+            // The main interface as its boxes' placing and its progress window's open read it: whether
+            // the boxes are placed (0x583), and its progress window (0x138f0), a window whose vtable's open
+            // (4) and resize (0xc, which its borders' setters call for a child window) are callbacks, of
+            // a style a child's or not, at some place.
+            let at = place(cx, 0x14058)?;
+            let placed = cx.rng.choice(&[0u8, 1]);
+            cx.st.write(at + 0x583, &[placed]);
+            let progress = at + 0x138F0;
+            write_table(cx, progress, &[(0x4, "thiscall1"), (0xC, "thiscall4")])?;
+            let style = cx.rng.choice(&[0, 2, 0x12]);
+            cx.st.write(progress + 0xA0, &d(style));
+            let (x, y) = (cx.rng.randrange(0, 600), cx.rng.randrange(0, 500));
+            cx.st.write(progress + 0x1BC, &words(&[x, y, x + 300, y + 60]));
+            int(at)
+        }
         "labels-path" => {
             // The labels' file loaded last (loaded_labels_path, a global's bytes): none, the one the load
             // resolves (Text\labels.txt, which scenario_resolve's stub gives as is) in either case, or another.
@@ -722,6 +738,7 @@ pub fn module() -> Module {
         kind("refresh-table", 1, &["thiscall0"]),
         KindDecl::new("perf-count", 1),
         KindDecl::new("closing-popup-or-null", 1),
+        kind("progress-gui", 1, &["thiscall1", "thiscall4"]).wide(),
         kind("bits-surface", 1, &["thiscall0"]),
         kind("either-format-jgl", 1, &["drawing_rgb565"]),
         KindDecl::new("building-index", 1),

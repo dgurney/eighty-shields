@@ -310,7 +310,10 @@ struct MainGuiLayout {
 	static constexpr bool partial = true;
 
 	embed<Form> form;                  // 0x00000
-	uint8_t pad0[0x584 - 0x574];
+	uint8_t pad0[0x580 - 0x574];
+	uint8_t progress_open;             // 0x00580, set as main_gui_open_progress opens its progress window
+	uint8_t pad0a[0x583 - 0x581];
+	uint8_t boxes_placed;              // 0x00583, set once main_gui_place_boxes placed its boxes
 	uint8_t unknown_584;               // 0x00584, the status panel's end of the turn is shown [guess]
 	uint8_t open;                      // 0x00585, set once it opened (C3X's is_enabled)
 	uint8_t pad1a[0x587 - 0x586];
@@ -351,21 +354,29 @@ struct MainGuiLayout {
 	embed<Button> map_button;          // 0x09204
 	embed<Button> civilopedia_button;  // 0x098d8
 	embed<Button> navigator_buttons[8]; // 0x09fac: previous city, the cities' mode, next city, previous unit, the units' mode, next unit, the group's move, the like units' move
-	uint8_t pad3[0x10638 - 0xd64c];
+	uint8_t pad3[0x1062c - 0xd64c];
+	uint32_t saved_cursor;             // 0x1062c, the cursor before main_gui_open_progress's wait cursor
+	uint8_t pad3a[0x10638 - 0x10630];
 	int32_t city_mode;                 // 0x10638, the navigator's cities' mode, 0 or 1
 	uint8_t pad4[0x10648 - 0x1063c];
 	int32_t like_units;                // 0x10648, the group's move takes the units of its type only
 	uint8_t pad5[0x10658 - 0x1064c];
 	int32_t unit_mode;                 // 0x10658, the navigator's units' mode, 0 or 1
 	uint8_t pad6[0x10720 - 0x1065c];
-	uint8_t navigator[0x13f38 - 0x10720]; // 0x10720, the map's navigator (C3X's Navigator_Data): its 4 points at its 0x18 or its 0x2d0
+	uint8_t navigator[0x138f0 - 0x10720]; // 0x10720, the map's navigator (C3X's Navigator_Data): its 4 points at its 0x18 or its 0x2d0
+	// The progress window that main_gui_open_progress opens
+	// (civ3/engine/progress_window.cpp), 0x628 bytes.
+	uint8_t progress[0x13f38 - 0x138f0]; // 0x138f0
 	int32_t navigator_rect[4];         // 0x13f38, where it draws it
 	uint8_t pad7[0x13fe8 - 0x13f48];
 	int32_t status_left;               // 0x13fe8, the unit's status panel (C3X's Unit_Status_Rect)
 	int32_t status_top;                // 0x13fec
 	int32_t status_right;              // 0x13ff0
 	int32_t status_bottom;             // 0x13ff4
-	uint8_t pad8[0x140d8 - 0x13ff8];
+	// The other six of the seven boxes that main_gui_place_boxes places
+	// (the status panel is the first), each its left, top, right and bottom.
+	int32_t boxes[6][4];               // 0x13ff8
+	uint8_t pad8[0x140d8 - 0x14058];
 	// The game's end's picture (Art\interface\gameEnd.pcx) and the player
 	// list's divider [guess: a line one pixel wide], sprites of 0x2c bytes.
 	uint8_t game_end_image[0x2c];      // 0x140d8
@@ -407,11 +418,11 @@ static_assert(offsetof(MainGuiLayout, command_buttons) == 0x16ce4);
 
 struct MainGui : View<MainGui, MainGuiLayout> {
 	using View::View;
-	CIV3_FIELDS(form, unknown_584, open, unknown_587, labels, loaded_cycle_buttons, loaded_next_turn, loaded_global_warming,
+	CIV3_FIELDS(form, progress_open, boxes_placed, unknown_584, open, unknown_587, labels, loaded_cycle_buttons, loaded_next_turn, loaded_global_warming,
 	            loaded_boxes, loaded_menu_buttons, loaded_player_list_arrows, loaded_player_list_bar,
 	            loaded_player_list_parts, loaded_labels, loaded_buttons, unit_actions, advisors_button, menu_button,
-	            map_button, civilopedia_button, navigator_buttons, city_mode, like_units, unit_mode, navigator,
-	            navigator_rect, status_left, status_top, status_right, status_bottom, game_end_image,
+	            map_button, civilopedia_button, navigator_buttons, saved_cursor, city_mode, like_units, unit_mode, navigator, progress,
+	            navigator_rect, status_left, status_top, status_right, status_bottom, boxes, game_end_image,
 	            player_list_divider, images, timer, command_buttons)
 
 	// A sprite of `images`, by its index.
@@ -602,6 +613,10 @@ void main_gui_button_press(rc::Cpu& c, MainGui self, int32_t button);
 // pictures and tooltip, opened.
 // The group's moves' buttons back to their own pictures.
 void main_gui_reset_group_buttons(rc::Cpu& c, MainGui self);
+// Its boxes placed on the screen (0x00557720), and its progress window
+// opened (0x005584f0).
+void main_gui_place_boxes(rc::Cpu& c, MainGui self);
+void main_gui_open_progress(rc::Cpu& c, MainGui self, int32_t steps, uint32_t rect, uint32_t font);
 void main_gui_set_up_command_buttons(rc::Cpu& c, MainGui self);
 
 // A click at (`x`, `y`) in the unit's status panel (0x00555f80,
@@ -992,6 +1007,8 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_upgrade_all_units, main_screen_upgra
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_button_press, main_gui_button_press);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_set_up_command_buttons, main_gui_set_up_command_buttons);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_reset_group_buttons, main_gui_reset_group_buttons);
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_place_boxes, main_gui_place_boxes);
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_open_progress, main_gui_open_progress);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_click_status_panel, main_gui_click_status_panel);
 CIV3_NATIVE(thiscall, civ3::ui::unit_id_list_insert_after, unit_id_list_insert_after);
 CIV3_NATIVE(thiscall, civ3::ui::unit_id_list_insert, unit_id_list_insert);

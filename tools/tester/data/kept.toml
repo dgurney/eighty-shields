@@ -1950,6 +1950,8 @@ main_gui_click_status_panel = { frame = [], registers = [] }
 main_gui_destruct = { frame = [], registers = [] }
 main_gui_job_icon = { frame = [], registers = [] }
 main_gui_load_art = { frame = [], registers = [] }
+main_gui_open_progress = { frame = [], registers = [] }
+main_gui_place_boxes = { frame = [], registers = [] }
 main_gui_reset_group_buttons = { frame = [], registers = [] }
 main_gui_set_up_command_buttons = { frame = [], registers = [] }
 main_menu_choose = { frame = [], registers = [] }

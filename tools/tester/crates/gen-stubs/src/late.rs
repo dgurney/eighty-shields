@@ -255,6 +255,9 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x004de2a0, "main_screen_tile_size", 2, true),
     // The map's scroll at its edges, which input_tick calls as the turn waits.
     (0x004de430, "main_screen_edge_scroll", 0, true),
+    // The progress window's open (civ3/engine/progress_window.cpp), whose window the interface's
+    // progress (main_gui_open_progress) makes.
+    (0x0062ca60, "progress_window_open", 4, true),
     (0x004de6f0, "main_screen_move_unit", 3, true),
     (0x004daa70, "main_screen_issue_command", 2, true),
     (0x004cbc20, "civilopedia_show_entry", 2, true),

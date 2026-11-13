@@ -347,6 +347,7 @@ pub const UI_ORDER: &[&str] = &[
     "refresh-table",
     "perf-count",
     "closing-popup-or-null",
+    "progress-gui",
     "bits-surface",
     "either-format-jgl",
     "text-room",

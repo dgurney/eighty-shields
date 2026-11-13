@@ -45,6 +45,12 @@ CIV3_RECOMPILED(main_gui_command_tooltip);
 CIV3_RECOMPILED(sprite_draw_for_hud);
 CIV3_HAND_WRITTEN(unit_icon_index);
 CIV3_HAND_WRITTEN(unit_carried_count);
+CIV3_HAND_WRITTEN(font_get);
+CIV3_HAND_WRITTEN(progress_window_open);
+CIV3_HAND_WRITTEN(window_set_border);
+CIV3_HAND_WRITTEN(window_set_bottom_border);
+CIV3_HAND_WRITTEN(window_set_margin);
+CIV3_HAND_WRITTEN(flush_paint_messages);
 
 namespace civ3::ui {
 
@@ -433,6 +439,69 @@ uint32_t main_gui_job_icon(rc::Cpu&, MainGui self, int32_t job) {
 	return job >= 0 && job < 13 ? self.addr + at[job] : 0;
 }
 
+// The interface's seven boxes placed on the screen, the status panel's
+// first, from interface_box_layout's records of seven dwords: x and y, the
+// width and height, and the anchor of each axis (0 the screen's left or
+// top, 1 its middle, 2 its right or bottom); the seventh is unread. An
+// anchor of none of those keeps the last box's place, the first's `this`,
+// as the original's registers do; the table, the image's, has none.
+void main_gui_place_boxes(rc::Cpu& c, MainGui self) {
+	const int32_t width = Field<int32_t>(c.mem, globals::screen_width), height = Field<int32_t>(c.mem, globals::screen_height);
+	int32_t x = static_cast<int32_t>(self.addr), y = x;
+	for (uint32_t k = 0; k < 7; ++k) {
+		const auto field = [&](uint32_t i) { return Field<int32_t>(c.mem, globals::interface_box_layout + 0x1c * k + 4 * i).get(); };
+		const auto place = [](int32_t anchor, int32_t screen, int32_t size, int32_t& at) {
+			if (anchor == 0) at = 0;
+			else if (anchor == 1) at = screen / 2 - size / 2;
+			else if (anchor == 2) at = screen - size;
+		};
+		place(field(4), width, field(2), x);
+		x += field(0);
+		place(field(5), height, field(3), y);
+		y += field(1);
+		const uint32_t box = self.addr + offsetof(MainGuiLayout, status_left) + 0x10 * k;
+		rc::wr32(c.mem, box, u32(x));
+		rc::wr32(c.mem, box + 4, u32(y));
+		rc::wr32(c.mem, box + 8, u32(field(2) + x));
+		rc::wr32(c.mem, box + 12, u32(field(3) + y));
+	}
+	self.boxes_placed() = 1;
+}
+
+// The interface's progress window opened over `rect` of the main screen, of
+// `steps` steps, in `font` (0 for font 12's): the wait cursor shown, the one
+// before kept; the boxes placed first where they are not; the window's
+// text, bar, fill and frame colours those of the screen's format (RGB565 or
+// 555), no border or margin, the interface's frame; and the paint messages
+// let through.
+void main_gui_open_progress(rc::Cpu& c, MainGui self, int32_t steps, uint32_t rect, uint32_t font) {
+	constexpr uint32_t depth = 0xc;
+	constexpr uint32_t text_color = 0x60c, bar_color = 0x604, fill = 0x610, frame = 0x574;
+	self.saved_cursor() = import_at(c, depth, imports::GetCursor, {});
+	import_at(c, depth, imports::SetCursor, {import_at(c, depth, imports::LoadCursorA, {0, 0x7f02})});
+	if (!self.boxes_placed()) direct_at<main_gui_place_boxes>(c, depth, self);
+	if (!font) font = call_at(c, depth, civ3_font_get, {0xc, 1, 0});
+	const uint32_t progress = self.addr + offsetof(MainGuiLayout, progress);
+	method_at(c, depth, civ3_progress_window_open, progress, {rect, globals::main_screen, u32(steps), font});
+	const auto pick = [&](uint32_t rgb565, uint32_t rgb555) {
+		return virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_object::is_rgb565) == 1 ? rgb565 : rgb555;
+	};
+	const uint32_t text = pick(0x8000ffff, 0x80007fff);
+	rc::wr32(c.mem, progress + text_color, text);
+	rc::wr32(c.mem, progress + bar_color, pick(0x8000b676, 0x80005b36));
+	rc::wr32(c.mem, progress + fill, pick(0x8000ffbb, 0x80007fdb));
+	method_at(c, depth, civ3_window_set_border, progress, {0});
+	method_at(c, depth, civ3_window_set_bottom_border, progress, {0});
+	method_at(c, depth, civ3_window_set_margin, progress, {0});
+	const Window window(c, progress);
+	window.frame_dark() = pick(0x8000ad72, 0x800056b2);
+	window.frame_light() = pick(0x8000ad72, 0x800056b2);
+	rc::wr32(c.mem, progress + frame, globals::interface_frame);
+	virtual_at(c, depth, progress, Window::open, {0});
+	call_at(c, depth, civ3_flush_paint_messages);
+	self.progress_open() = 1;
+}
+
 } // namespace civ3::ui
 
 CIV3_ADAPTER(main_gui_button_press, civ3::ui::main_gui_button_press);
@@ -448,3 +517,5 @@ CIV3_THISCALL(command_button_construct, 0) {
 	return c.ecx;
 }
 CIV3_ADAPTER(main_gui_job_icon, civ3::ui::main_gui_job_icon);
+CIV3_ADAPTER(main_gui_place_boxes, civ3::ui::main_gui_place_boxes);
+CIV3_ADAPTER(main_gui_open_progress, civ3::ui::main_gui_open_progress);

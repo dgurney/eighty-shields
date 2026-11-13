@@ -1543,6 +1543,9 @@ governor_city = { address = 0x00a96544 }
 str_governor_background = { address = 0x0072bcf0, size = 33 }
 str_governor_win = { address = 0x0072bce0, size = 13 }
 popup_frame = { address = 0x0072be70, size = 0x28 }
+# The interface's progress window's frame (main_gui_open_progress) [guess:
+# its sprites, as popup_frame's].
+interface_frame = { address = 0x0072be98, size = 0x28 }
 # The popup shown while the lobby connects to GameSpy
 # (civ3/ui/gamespy_connecting.cpp), and the GameSpy peer, which
 # gamespy_peer_initialize gives and the lobby clears.
@@ -2795,6 +2798,9 @@ str_unit_actions = { address = 0x0072c814, size = 13 }
 str_menu_buttons = { address = 0x0072c7f4, size = 30 }
 str_menu_buttons_alpha = { address = 0x0072c7d0, size = 35 }
 interface_box_files = { address = 0x0066d538, size = 0x618 }
+# The interface's seven boxes' places (main_gui_place_boxes): x, y, width,
+# height and the anchors of the two axes, and a seventh dword, each.
+interface_box_layout = { address = 0x0066db54, size = 0xc4 }
 str_next_turn_color = { address = 0x0072c7a8, size = 40 }
 str_next_turn_alpha = { address = 0x0072c780, size = 40 }
 str_norm_buttons = { address = 0x0072c760, size = 30 }
@@ -6553,6 +6559,23 @@ level = "native"
 
 # The interface's group move buttons' pictures reset and refreshed, the
 # group's move of a type undone.
+# The interface's boxes placed on the screen, from the image's table.
+[main_gui_place_boxes]
+address = 0x00557720
+args = ["ecx=progress-gui"]
+globals = { screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", interface_box_layout = "image" }
+returns = "none"
+level = "readable"
+
+# The interface's progress window opened, which message_log_begin_progress
+# asks for with its steps, a rect of its frame and a font or none.
+[main_gui_open_progress]
+address = 0x005584f0
+args = ["ecx=progress-gui", "span:1,50", "pointer:0x10", "one-of:0,0,0x1234"]
+globals = { screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", interface_box_layout = "image", jgl = "object:jgl_is_rgb565@0xb4", interface_frame = "image", main_screen = "image" }
+returns = "none"
+level = "readable"
+
 [main_gui_reset_group_buttons]
 address = 0x00557e70
 args = ["ecx=main-gui"]
