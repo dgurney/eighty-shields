@@ -36,7 +36,7 @@ CIV3_HAND_WRITTEN(sprite_draw_blended_scaled);
 CIV3_HAND_WRITTEN(animator_draw_marker);
 CIV3_RECOMPILED(animation_player_palette);
 CIV3_RECOMPILED(unit_escorters_any);
-CIV3_RECOMPILED(unit_draw_army);
+CIV3_HAND_WRITTEN(unit_draw_army);
 CIV3_RECOMPILED(unit_draw_health_bar);
 CIV3_RECOMPILED(main_screen_draw_city_site);
 
@@ -257,7 +257,104 @@ void unit_draw(rc::Cpu& c, Unit self, uint32_t surface, int32_t dx, int32_t dy, 
 	          {surface, u32(x - across), u32(y - down), (palette & ~0xffu) | u32(framed)});
 }
 
+// An army drawn with its top defender (0x005cc430), which unit_draw hands
+// it with the army's palette: the defender at the army's place (or its
+// own, unless the army is 0x5d's) and the army's flag a little aside; the
+// palette's 0x40 on given up to four times the first 16 colours of player
+// 0's scheme (not the owner's: the original reads the first player's), by
+// the army's size; the oval (in no one's colour to another player, for an
+// ability 0x11 army), the marker and the health bar at the defender's
+// place, and none of it where unit_draw draws no unit.
+void unit_draw_army(rc::Cpu& c, Unit self, uint32_t surface, int32_t dx, int32_t dy, uint32_t palette, uint32_t rest) {
+	// The colours, where the original's frame has them, as their address is
+	// passed on.
+	constexpr uint32_t depth = 0xf0;
+	const uint32_t colours = c.esp - 0xc0;
+	const Unit top(c, the_unit_list(c).object(self.army_top_defender()));
+	const Animation a = self.animation();
+	const Animation at = self.moving() ? a : top.animation();
+	const bool zoomed = rc::rd8(c.mem, globals::map_zoomed) != 0;
+	int32_t tx = at.x(), ty = at.y(), x = a.x(), y = a.y();
+	if (zoomed) {
+		tx /= 2;
+		ty /= 2;
+		x /= 2;
+		y /= 2;
+	}
+	tx -= dx;
+	ty -= dy;
+	y -= dy;
+	x = x - dx + (zoomed ? 20 : 40);
+	if (a.kind() == 3 && a.unknown_20() == 2) y += zoomed ? -10 : -20;
+	int32_t owner = self.owner();
+	if ((debug_bits(c, depth) & reveal_all) != reveal_all) {
+		const auto screen_player = static_cast<int32_t>(rc::rd32(c.mem, globals::screen_player));
+		if (static_cast<uint8_t>(direct_at<units::has_ability>(c, depth, self, ability_11)) && screen_player != -1 &&
+		    screen_player != 0 && screen_player != self.owner())
+			owner = 0;
+	}
+	// The defender's palette of the army's own owner either way: the
+	// original pushes the owner it compared, not the 0 it keeps for the oval.
+	const uint32_t top_palette =
+	    method_at(c, depth, civ3_animation_player_palette, top.animation().addr, {u32(self.owner())});
+	const Palette first(c, rc::rd32(c.mem, globals::player_palettes + 4 * u32(civ3::player(c, 0).colour())));
+	if (const uint32_t jgl = first.jgl_palette()) virtual_at(c, depth, jgl, 0x10, {colours, 0, 0x10});
+	const int32_t size = self.army_size() >= 4 ? 4 : self.army_size();
+	for (int32_t k = 1; k < size; ++k) std::memmove(c.mem + colours + 0x30 * u32(k), c.mem + colours, 0x30);
+	const Palette mine(c, palette);
+	if (!mine.jgl_palette()) virtual_at(c, depth, palette, 0);
+	virtual_at(c, depth, mine.jgl_palette(), 0x14, {colours, 0x40, u32(size) << 4});
+	const auto viewer = static_cast<int32_t>(rc::rd32(c.mem, globals::screen_player));
+	if (!static_cast<uint8_t>(direct_at<units::is_visible_to>(c, depth, self, viewer, 1u)) &&
+	    (debug_bits(c, depth) & reveal_all) != reveal_all)
+		return;
+	const auto on_city = [&] {
+		const Map map = the_map(c);
+		const uint32_t index = (u32(map.width() >> 1) * u32(self.y()) + ((u32(self.x()) & 0xffff) >> 1)) & 0xffff;
+		return static_cast<uint8_t>(direct_at<tile::has_city>(c, depth, direct_at<map::tile>(c, depth, map, index))) != 0;
+	};
+	if (!(the_game(c).preferences() & units_on_cities) && on_city() && rc::rd32(c.mem, globals::current_unit) != self.addr &&
+	    (a.kind() < 3 || a.kind() > 6))
+		return;
+	if ((the_game(c).preferences() & unit_ovals) && !on_city()) {
+		const uint32_t oval = zoomed ? globals::unit_oval_zoomed_out_sprite : globals::unit_oval_sprite;
+		const Sprite s(c, oval);
+		const int32_t w = s.width(), h = s.height();
+		const uint32_t colour = method_at(c, depth + 0x10, civ3_player_civ_color, civ3::player(c, u32(owner)).addr);
+		if (!zoomed)
+			method_at(c, depth, civ3_sprite_draw_keyed_scaled, oval, {surface, u32(tx - (w >> 1)), u32(ty - (h >> 1)), colour, 1, 1, 1, 0});
+		else
+			method_at(c, depth, civ3_sprite_draw_keyed_scaled, oval, {surface, u32(tx - (w >> 2)), u32(ty - (h >> 2)), colour, 1, 1, 2, 0});
+	}
+	if (rc::rd32(c.mem, globals::current_unit) == self.addr)
+		method_at(c, depth, civ3_animator_draw_marker, globals::animator, {u32(tx), u32(ty)});
+	// The army's frame and then its defender's, each its size asked anew
+	// for each half, drawn blended from `surface` onto the screen's.
+	const uint32_t screen = globals::main_screen + Form::surface_at;
+	const auto draw = [&](Animation an, int32_t px, int32_t py, uint32_t with) {
+		const uint32_t flc = an.addr + Animation::flc_at;
+		const auto sprite = [&](uint32_t d) { return Sprite(c, method_at(c, d, civ3_flc_player_sprite, flc)); };
+		const int32_t h = sprite(depth).height(), w = sprite(depth).width();
+		const uint32_t shades = rc::rd32(c.mem, globals::explosion_shade_tables);
+		if (!zoomed)
+			method_at(c, depth, civ3_sprite_draw_blended, sprite(depth + 0x18).addr,
+			          {screen, surface, u32(px - w / 2), u32(py - h / 2), shades, with});
+		else
+			method_at(c, depth, civ3_sprite_draw_blended_scaled, sprite(depth + 0x24).addr,
+			          {screen, surface, u32(px - w / 4), u32(py - h / 4), 1, 1, 2, shades, with});
+	};
+	draw(a, x, y, palette);
+	draw(top.animation(), tx, ty, top_palette);
+	const auto tile_size = [&](uint32_t d, bool width) {
+		const bool z = static_cast<uint8_t>(virtual_at(c, d, globals::map, Map::zoomed_slot)) != 0;
+		return width ? (z ? 0x40 : 0x80) : (z ? 0x20 : 0x40);
+	};
+	const int32_t across = tile_size(depth, true) >> 2, down = tile_size(depth + 4, false) >> 1;
+	method_at(c, depth, civ3_unit_draw_health_bar, self.addr, {surface, u32(tx - across), u32(ty - down), rest});
+}
+
 } // namespace civ3::ui
 
+CIV3_ADAPTER(unit_draw_army, civ3::ui::unit_draw_army);
 CIV3_ADAPTER(unit_draw, civ3::ui::unit_draw);
 CIV3_ADAPTER(unit_frame_rect, civ3::ui::unit_frame_rect);

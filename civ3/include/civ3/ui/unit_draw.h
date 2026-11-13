@@ -14,7 +14,11 @@ uint32_t unit_frame_rect(rc::Cpu& c, Unit self, int32_t dx, int32_t dy, int32_t 
 // The unit drawn on `surface`, less the view's (dx, dy), with its marks.
 void unit_draw(rc::Cpu& c, Unit self, uint32_t surface, int32_t dx, int32_t dy, uint32_t rest);
 
+// An army drawn with its top defender, in the army's palette.
+void unit_draw_army(rc::Cpu& c, Unit self, uint32_t surface, int32_t dx, int32_t dy, uint32_t palette, uint32_t rest);
+
 } // namespace civ3::ui
 
 CIV3_NATIVE(thiscall, civ3::ui::unit_frame_rect, unit_frame_rect);
 CIV3_NATIVE(thiscall, civ3::ui::unit_draw, unit_draw);
+CIV3_NATIVE(thiscall, civ3::ui::unit_draw_army, unit_draw_army);

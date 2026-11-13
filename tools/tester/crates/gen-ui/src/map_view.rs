@@ -762,7 +762,13 @@ fn units_animator(cx: &mut Cx) -> R<i64> {
 /// sprite unchecked, which none would fault on), and its flag of being drawn over another (0x12c bit 0); an
 /// army's top defender as units_animator has it; the selected unit, the preference that frames every unit
 /// (0x800) and the unit main_screen_unit_at's stub shows (the screen's 0x5000), each now and then.
-fn framed_unit(cx: &mut Cx) -> R<i64> {
+/// framed-army: one whose army's top defender is one of the world's units, as the drawing of an army with its
+/// defender meets it (one the unit list holds: animator_update sets an army's defender that the list no longer
+/// holds to none before it draws), of an army of 0 to 4 units (the record's); framed-palette: the unit's art palette, which unit_draw hands it.
+#[derive(Clone)]
+struct FramedPalette(i64);
+
+fn framed_unit(cx: &mut Cx, army: bool) -> R<i64> {
     use civ3_gen_units::unit_queries::{self as uq, Query};
     cx.ctx.unit_kinds.insert("units-animator");
     if cx.ctx.get::<Query>().is_none() {
@@ -839,6 +845,14 @@ fn framed_unit(cx: &mut Cx) -> R<i64> {
     cx.st.write(game + 0x20, &d(prefs));
     let shown = if cx.rng.random() < 0.7 { cx.rng.choice(&all) } else { 0 };
     cx.st.write(cx.places["main_screen"] + 0x5000, &d(shown));
+    if army {
+        let listed: Vec<i64> = q.ids.iter().map(|(_, id)| *id).collect();
+        let top = cx.rng.choice(&listed);
+        cx.st.write(unit + 0x1D0, &d(top));
+        cx.st.write(unit + 0x1D4, &d(cx.rng.randrange_to(5)));
+    }
+    let info = civ3_gen_units::read32(cx.st, unit + 0x27C + 0xE4);
+    cx.ctx.set(FramedPalette(info + 0x78));
     Ok(unit)
 }
 
@@ -1024,7 +1038,12 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "effects-animator" => int(effects_animator(cx)?),
         "battle-animator" => int(battle_animator(cx)?),
         "units-animator" => int(units_animator(cx)?),
-        "framed-unit" => int(framed_unit(cx)?),
+        "framed-unit" => int(framed_unit(cx, false)?),
+        "framed-army" => int(framed_unit(cx, true)?),
+        "framed-palette" => {
+            let FramedPalette(p) = cx.ctx.get::<FramedPalette>().cloned().expect("a framed-palette needs a framed-unit");
+            int(p)
+        }
         "collect-animator" => int(collect_animator(cx)?),
         "queue-animator" => int(queue_animator(cx)?),
         "queue-animations" => {
@@ -1077,6 +1096,8 @@ pub fn module() -> Module {
         KindDecl::new("battle-animator", 1),
         KindDecl::new("animated-unit", 1),
         kind("framed-unit", 1, &["palette_make", "thiscall3"]).wide(),
+        kind("framed-army", 1, &["palette_make", "thiscall3"]).wide(),
+        KindDecl::new("framed-palette", 1),
         KindDecl::new("animator-effect", 1),
         kind("marker-animator", 1, &["drawing_ok6", "drawing_ok9"]),
         KindDecl::new("map-list", 1),

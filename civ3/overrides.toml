@@ -38260,7 +38260,11 @@ level = "readable"
 
 [unit_draw_army]
 address = 0x005cc430
-recompiled = true
+# Its one caller, unit_draw (0x005cc0b4), passes its own surface, view, palette and last argument.
+args = ["ecx=framed-army", "map-surface", "span:-8192,8191", "span:-8192,8191", "framed-palette", "one-of:0,1"]
+globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
 
 [main_screen_draw_city_site]
 address = 0x004dd800
