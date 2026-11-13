@@ -65,7 +65,7 @@ CIV3_HAND_WRITTEN(feedback_play);
 CIV3_RECOMPILED(main_screen_tile_from_point);
 CIV3_HAND_WRITTEN(map_neighbor_index);
 CIV3_HAND_WRITTEN(city_worker_of_tile);
-CIV3_RECOMPILED(map_draw_tile_yields);
+CIV3_HAND_WRITTEN(map_draw_tile_yields);
 CIV3_HAND_WRITTEN(scroll_bar_defaults_small);
 CIV3_RECOMPILED(improvement_art_row);
 CIV3_HAND_WRITTEN(window_set_font);
@@ -909,7 +909,7 @@ void city_form_draw_stock(rc::Cpu& c, CityForm self, int32_t kind, UiRect box, i
 	const uint32_t surface = self.addr ? self.form().surface().addr : 0;
 	// The grid's steps: the icon's size, or squeezed to fit the box, and the
 	// columns centred where they fit.
-	int32_t dx = icon.unknown_10(), dy = icon.uncut_height();
+	int32_t dx = icon.trimmed_width(), dy = icon.trimmed_height();
 	int32_t indent = 0;
 	const int32_t width = box.right() - box.left();
 	if (width >= dx * cols)
@@ -1169,9 +1169,9 @@ void city_form_draw_unit_art(rc::Cpu& c, CityForm self, uint32_t, uint32_t, uint
 		const Sprite shadow(c, globals::small_plane_sprites + Sprite::size * u32(type - 0x29));
 		const Sprite plane(c, globals::plane_sprites + Sprite::size * u32(type - 0x29));
 		const UiRect a = bounds(), b = bounds();
-		const int32_t x = (b.right() - b.left()) / 2 - plane.origin_x() - plane.unknown_10() / 2 + a.left();
+		const int32_t x = (b.right() - b.left()) / 2 - plane.origin_x() - plane.trimmed_width() / 2 + a.left();
 		const UiRect d = bounds(), e = bounds();
-		const int32_t y = (e.bottom() - e.top()) / 2 - plane.origin_y() - plane.uncut_height() / 2 + d.top() - 5;
+		const int32_t y = (e.bottom() - e.top()) / 2 - plane.origin_y() - plane.trimmed_height() / 2 + d.top() - 5;
 		const City city(c, self.city());
 		recolour_icon(c, depth, player_palette(c, player(c, city.owner()).colour()), plane, colours);
 		method_at(c, depth, civ3_sprite_draw_filtered, shadow.addr, {surface.addr, u32(x), u32(y), shades, 0});
@@ -1202,10 +1202,10 @@ void city_form_draw_production_art(rc::Cpu& c, CityForm self, int32_t type, int3
 		const Sprite icon(c, CityForm(c, globals::city_form).improvement_icons_large() + Sprite::size * u32(id));
 		const Surface surface = Form(c, form).surface();
 		const uint32_t jgl = surface.jgl_surface();
-		icon.origin_x() = ((jgl ? static_cast<int32_t>(virtual_at(c, depth, jgl, jgl_surface::width)) : 0) - icon.unknown_10()) / 2;
+		icon.origin_x() = ((jgl ? static_cast<int32_t>(virtual_at(c, depth, jgl, jgl_surface::width)) : 0) - icon.trimmed_width()) / 2;
 		const uint32_t jgl2 = surface.jgl_surface();
 		icon.origin_y() =
-		    ((jgl2 ? static_cast<int32_t>(virtual_at(c, depth, jgl2, jgl_surface::height)) : 0) - icon.uncut_height()) / 2 - 0x13;
+		    ((jgl2 ? static_cast<int32_t>(virtual_at(c, depth, jgl2, jgl_surface::height)) : 0) - icon.trimmed_height()) / 2 - 0x13;
 		method_at(c, depth, civ3_sprite_draw, icon.addr, {form ? surface.addr : 0, 0, 0, 0});
 	} else if (type == City::unit) {
 		direct_at<city_form_draw_unit_art>(c, depth, self, 0u, 4u, form ? form + Form::surface_at : 0, id);

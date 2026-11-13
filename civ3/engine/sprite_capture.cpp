@@ -90,15 +90,15 @@ uint32_t capture(rc::Cpu& c, const civ3::Sprite sprite, const Capture& a) {
 	slot(unlock, {1});
 	// Those at the bottom.
 	row = at(x, y + height - 1);
-	sprite.uncut_height() = height - sprite.origin_y();
+	sprite.trimmed_height() = height - sprite.origin_y();
 	for (int32_t r = 0; r < height; ++r) {
 		bool blank = true;
 		for (int32_t k = width; k > 0 && blank; --k) blank = clear(row + k - 1);
 		if (!blank) break;
 		row -= pitch;
-		sprite.uncut_height() -= 1;
+		sprite.trimmed_height() -= 1;
 	}
-	if (!sprite.uncut_height()) {
+	if (!sprite.trimmed_height()) {
 		slot(unlock, {2});
 		return 9;
 	}
@@ -106,7 +106,7 @@ uint32_t capture(rc::Cpu& c, const civ3::Sprite sprite, const Capture& a) {
 	// The columns at the left: the fewest transparent pixels a row starts with.
 	row = at(x, y + sprite.origin_y());
 	sprite.origin_x() = width;
-	for (int32_t r = sprite.uncut_height(); r > 0; --r) {
+	for (int32_t r = sprite.trimmed_height(); r > 0; --r) {
 		int32_t k = 0;
 		while (k < width && clear(row + k)) ++k;
 		if (k < sprite.origin_x()) sprite.origin_x() = k;
@@ -116,17 +116,17 @@ uint32_t capture(rc::Cpu& c, const civ3::Sprite sprite, const Capture& a) {
 	// And at the right.
 	row = at(x, y + sprite.origin_y());
 	int32_t right = width;
-	for (int32_t r = sprite.uncut_height(); r > 0; --r) {
+	for (int32_t r = sprite.trimmed_height(); r > 0; --r) {
 		int32_t k = 0;
 		for (int32_t p = width; p > 0 && clear(row + p - 1); --p) ++k;
 		if (k < right) right = k;
 		row += pitch;
 	}
 	slot(unlock, {1});
-	sprite.unknown_10() = width - right - sprite.origin_x();
-	if (!sprite.unknown_10()) return 9;
-	const uint32_t cut_width = static_cast<uint32_t>(sprite.unknown_10().get());
-	const uint32_t cut_height = static_cast<uint32_t>(sprite.uncut_height().get());
+	sprite.trimmed_width() = width - right - sprite.origin_x();
+	if (!sprite.trimmed_width()) return 9;
+	const uint32_t cut_width = static_cast<uint32_t>(sprite.trimmed_width().get());
+	const uint32_t cut_height = static_cast<uint32_t>(sprite.trimmed_height().get());
 	const uint32_t buffer = civ3::direct<civ3::crt::malloc>(c, cut_height * cut_width).addr;
 	if (!buffer) {
 		civ3::call_method(c, civ3_sprite_release, sprite.addr);

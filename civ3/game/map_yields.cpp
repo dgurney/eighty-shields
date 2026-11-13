@@ -23,6 +23,10 @@
 #include "civ3/game/tile.h"
 #include "civ3/override.h"
 
+#include <utility>
+
+CIV3_HAND_WRITTEN(sprite_draw);
+
 namespace {
 
 using civ3::City;
@@ -253,6 +257,80 @@ int32_t commerce_yield_at(Cpu& c, Map map, int32_t x, int32_t y, int32_t, int32_
 	return at_least_0(commerce);
 }
 
+// The yields' icons, among the domestic advisor's: none, shields, commerce
+// and food, and the three highlighted.
+namespace {
+constexpr uint32_t no_yield_icon = 4, shield_icon = 12, commerce_icon = 13, food_icon = 14, highlighted = 7;
+Sprite yield_icon(const rc::Cpu& c, uint32_t k) { return {c, globals::domestic_icons + Sprite::size * k}; }
+} // namespace
+
+void draw_tile_yields(rc::Cpu& c, Map map, Surface surface, int32_t x, int32_t y, int32_t sx, int32_t sy, int32_t player,
+                      bool highlight) {
+	using Yield = int32_t (*)(rc::Cpu&, Map, int32_t, int32_t, int32_t, int32_t, int32_t, City);
+	// The city whose area the tile is in, of the game's map (which every
+	// caller passes).
+	const auto worker = [&] {
+		const Map world = the_map(c);
+		const int32_t index = static_cast<int32_t>((static_cast<uint32_t>(world.width() >> 1) * static_cast<uint32_t>(y) +
+		                                            ((static_cast<uint32_t>(x) & 0xffff) >> 1)) &
+		                                           0xffff);
+		return find_city(the_city_list(c), direct<tile>(c, world, index).city_area());
+	};
+	// Each yield of the tile for the player, as the city that works it gets it.
+	const auto yield = [&]<Yield fn>() {
+		const City city = worker();
+		const uint32_t t = map.call_virtual(c, Map::tile_xy_slot, {static_cast<uint32_t>(x), static_cast<uint32_t>(y)});
+		const auto terrain = static_cast<int32_t>(call_virtual(c, t, Tile::terrain_type));
+		return direct<fn>(c, map, x, y, terrain, player, 0, city);
+	};
+	const int32_t food = yield.operator()<food_yield_at>();
+	const int32_t shields = yield.operator()<shield_yield_at>();
+	const int32_t commerce = yield.operator()<commerce_yield_at>();
+	const int32_t total = food + shields + commerce;
+	const Sprite food_sprite = yield_icon(c, food_icon), shield_sprite = yield_icon(c, shield_icon),
+	             commerce_sprite = yield_icon(c, commerce_icon);
+	int32_t width = yield_icon(c, no_yield_icon).width();
+	if (total) {
+		width = 0;
+		// The icons' trimmed widths (the no-yield icon's is its cut one).
+		if (food > 0) width = food_sprite.trimmed_width() * food;
+		if (shields > 0) width += shield_sprite.trimmed_width() * shields;
+		if (commerce > 0) width += commerce_sprite.trimmed_width() * commerce;
+	}
+	const int32_t half = width >> 1;
+	// Half a tile on the screen, zoomed out or not.
+	const auto half_tile = [&] { return (static_cast<uint8_t>(map.call_virtual(c, Map::zoomed_slot)) ? 0x40 : 0x80) >> 1; };
+	int32_t at = sx - (half < half_tile() - 5 ? half : half_tile() - 5);
+	const int32_t top = sy - (food_sprite.height() >> 1);
+	const auto draw = [&](uint32_t k, int32_t px) {
+		call_method(c, civ3_sprite_draw, yield_icon(c, highlight ? k + highlighted : k).addr,
+		            {surface.addr, static_cast<uint32_t>(px), static_cast<uint32_t>(top), 0});
+	};
+	const std::pair<uint32_t, int32_t> rows[] = {{food_icon, food}, {shield_icon, shields}, {commerce_icon, commerce}};
+	if (half_tile() >= half) {
+		// Each icon at its origin, next to the last.
+		for (const auto& [k, n] : rows) {
+			const Sprite icon = yield_icon(c, k);
+			for (int32_t i = 0; i < n; ++i) {
+				at -= icon.origin_x();
+				draw(k, at);
+				at += icon.origin_x() + icon.trimmed_width();
+			}
+		}
+	} else {
+		// Squeezed into the tile less 10, overlapping by up to 16 a step.
+		const int32_t room = (static_cast<uint8_t>(map.call_virtual(c, Map::zoomed_slot)) ? 0x40 : 0x80) - 10;
+		int32_t step = 0x10;
+		if (total > 1 && total * 0x10 > room) {
+			step = (room - 0x10) / (total - 1);
+			step = step < 1 ? 1 : step > 0x10 ? 0x10 : step;
+		}
+		for (const auto& [k, n] : rows)
+			for (int32_t i = 0; i < n; ++i, at += step) draw(k, at);
+	}
+	if (!total) call_method(c, civ3_sprite_draw, yield_icon(c, no_yield_icon).addr, {surface.addr, static_cast<uint32_t>(at), static_cast<uint32_t>(top), 0});
+}
+
 } // namespace civ3::map
 
 namespace civ3::cities {
@@ -274,6 +352,7 @@ bool builds_for_mobilization(Cpu& c, City city) {
 } // namespace civ3::cities
 
 CIV3_ADAPTER(map_food_yield_at, civ3::map::food_yield_at);
+CIV3_ADAPTER(map_draw_tile_yields, civ3::map::draw_tile_yields);
 CIV3_ADAPTER(map_shield_yield_at, civ3::map::shield_yield_at);
 CIV3_ADAPTER(map_commerce_yield_at, civ3::map::commerce_yield_at);
 CIV3_ADAPTER(city_builds_for_mobilization, civ3::cities::builds_for_mobilization);

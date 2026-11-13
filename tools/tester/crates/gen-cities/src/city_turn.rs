@@ -288,6 +288,7 @@ pub const CIV_COPYING: &[&str] = &["trader-screen", "phase-player", "phase-spawn
 
 pub const FIRST: &[&str] = &[
     "turn-city",
+    "turn-city-owner",
     "turn-city-item",
     "turn-city-buildings",
     "metropolis-city",
@@ -1498,6 +1499,12 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             // The happiness's count of faces that its caller adds to, which recompute_happiness clears before
             // it asks.
             int(place(cx, &[0; 4])?)
+        }
+        // The turn city's world without the city as an argument, for a function of its tiles that
+        // takes their city's owner (map_draw_tile_yields): the world made, then its owner.
+        "turn-city-owner" => {
+            make_world(cx, edge, true)?;
+            kind_value(cx, "turn-owner", None)
         }
         "turn-city" | "metropolis-city" => {
             let city = make_world(cx, edge, true)?;
@@ -3416,6 +3423,7 @@ pub fn module() -> Module {
         name: "city_turn",
         kinds: vec![
             turn("turn-city"),
+            turn("turn-city-owner"),
             turn("metropolis-city"),
             turn("turn-city-improvement"),
             turn("turn-city-unit"),

@@ -2133,6 +2133,7 @@ map_distance = { frame = [], registers = [] }
 map_distance_sum = { frame = [], registers = [] }
 map_distance_x = { frame = [], registers = [] }
 map_distance_y = { frame = [], registers = [] }
+map_draw_tile_yields = { frame = [], registers = [] }
 map_finalize_settings = { frame = [], registers = [] }
 map_find_landmasses = { frame = [], registers = [] }
 map_finish_continents = { frame = [], registers = [] }

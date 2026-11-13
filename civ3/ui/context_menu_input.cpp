@@ -184,14 +184,14 @@ CIV3_THISCALL(context_menu_draw_item, 2) {
 			                 {u32(self.icon_scale_x()), u32(self.icon_scale_y()), u32(self.icon_scale())});
 		const civ3::Sprite icon(c, item.icon());
 		const int32_t over = self.icon_scale();
-		const int32_t h = scale(icon.uncut_height(), self.icon_scale_y(), over);
+		const int32_t h = scale(icon.trimmed_height(), self.icon_scale_y(), over);
 		const int32_t centred = (rect.bottom() - h - rect.top()) / 2;
 		const int32_t oy = scale(icon.origin_y(), self.icon_scale_y(), over);
 		const int32_t y = centred - oy + rect.top();
 		const int32_t ox = scale(icon.origin_x(), self.icon_scale_x(), over);
 		civ3::method_at(c, rect_depth, civ3_sprite_draw, icon.addr, {surface, u32(rect.left() - ox), u32(y), 0});
 		const civ3::Sprite again(c, item.icon());
-		rect.left() = rect.left() + scale(again.unknown_10(), self.icon_scale_x(), self.icon_scale());
+		rect.left() = rect.left() + scale(again.trimmed_width(), self.icon_scale_x(), self.icon_scale());
 		if (jgl(c)) civ3::virtual_at(c, rect_depth, jgl(c), 0x9c, {1, 1, 1});
 	}
 	set_item_style(c, self, item, chosen, flags);

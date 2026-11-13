@@ -14566,6 +14566,17 @@ level = "native"
 
 # What they call: the map's food, shields and commerce of a tile for a
 # player (C3X's Map_calc_*_yield_at), and whether a GOOD record is a luxury.
+# The tile's yields drawn (civ3/game/map_yields.cpp): its two callers, the
+# city screen's yields (city_form_draw_yields, 0x00420c40) and the hovered
+# tile's (city_form_draw_highlighted_yields, 0x00420860), pass a tile of the
+# city's area, the city's owner, and 0 or 1.
+[map_draw_tile_yields]
+address = 0x005d7ff0
+args = ["ecx=game-map", "drawing-surface", "turn-x", "turn-y", "span:-64,1024", "span:-64,768", "turn-city-owner", "only-of:0,1"]
+globals = { map = "map-world", map_zoomed = "map-view", jgl = "drawing-jgl", domestic_icons = "yield-icons" }
+returns = "none"
+level = "native"
+
 [map_food_yield_at]
 address = 0x005d7180
 args = ["ecx=game-map", "turn-x", "turn-y", "span:0,13", "turn-owner", "bool", "turn-city"]
@@ -22571,10 +22582,6 @@ level = "readable"
 
 [unit_art_load_animation]
 address = 0x004062a0
-recompiled = true
-
-[map_draw_tile_yields]
-address = 0x005d7ff0
 recompiled = true
 
 [city_form_load_improvement_art]

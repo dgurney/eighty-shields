@@ -53,6 +53,7 @@ pub const UI_ORDER: &[&str] = &[
     "unit-art-scenario",
     "unit-art-type",
     "unit-art-path",
+    "yield-icons",
     "animation-info",
     "tutorial-lessons",
     "main-screen-units",

@@ -369,7 +369,7 @@ uint32_t animator_draw_animation(rc::Cpu& c, Animator, Animation a, gaddr<int32_
 	const auto sprite = [&] { return Sprite(c, method_at(c, depth, civ3_flc_player_sprite, a.addr + Animation::flc_at)); };
 	int32_t left = a.x() - x, top = a.y() - y;
 	const int32_t width = sprite().width(), height = sprite().height();
-	const int32_t uncut_width = sprite().unknown_10(), uncut_height = sprite().uncut_height();
+	const int32_t trimmed_width = sprite().trimmed_width(), trimmed_height = sprite().trimmed_height();
 	if (rc::rd8(c.mem, globals::map_zoomed)) {
 		const int32_t mx = static_cast<int32_t>(rc::rd32(c.mem, globals::screen_width)) >> 1;
 		left = ((left - mx) >> 1) + mx;
@@ -379,10 +379,10 @@ uint32_t animator_draw_animation(rc::Cpu& c, Animator, Animation a, gaddr<int32_
 	const int32_t l = sprite().origin_x() - (width >> 1) + left;
 	rc::wr32(c.mem, rect.addr, u32(l));
 	const int32_t t = sprite().origin_y() - (height >> 1) + top;
-	rc::wr32(c.mem, rect.addr + 8, u32(l + uncut_width));
+	rc::wr32(c.mem, rect.addr + 8, u32(l + trimmed_width));
 	rc::wr32(c.mem, rect.addr + 4, u32(t));
-	rc::wr32(c.mem, rect.addr + 0xc, u32(t + uncut_height));
-	return u32(uncut_height);
+	rc::wr32(c.mem, rect.addr + 0xc, u32(t + trimmed_height));
+	return u32(trimmed_height);
 }
 
 void animator_place(rc::Cpu& c, Animator self, gaddr<int32_t> out_x, gaddr<int32_t> out_y, int32_t x, int32_t y, uint8_t x_wrap,

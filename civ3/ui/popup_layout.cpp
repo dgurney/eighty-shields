@@ -181,8 +181,8 @@ uint32_t popup_prepare(rc::Cpu& c, Popup self) {
 		const int32_t gap = lines.count() ? self.button_gap() : 0;
 		const int32_t num = self.unknown_1fdc()[0], den = self.unknown_1fdc()[1];
 		if (!den) divide_error(c, "popup_prepare");
-		self.unknown_1fac()[1] = add(add(mul(p.unknown_10(), num) / den, self.button_bottom()), gap);
-		self.unknown_1fac()[2] = mul(p.uncut_height(), num) / den;
+		self.unknown_1fac()[1] = add(add(mul(p.trimmed_width(), num) / den, self.button_bottom()), gap);
+		self.unknown_1fac()[2] = mul(p.trimmed_height(), num) / den;
 	} else {
 		self.unknown_1fac()[1] = 0;
 		self.unknown_1fac()[2] = 0;

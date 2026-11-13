@@ -30,7 +30,7 @@
 
 CIV3_HAND_WRITTEN(scenario_unit_art_path);
 CIV3_RECOMPILED(unit_art_load_animation);
-CIV3_RECOMPILED(map_draw_tile_yields);
+CIV3_HAND_WRITTEN(map_draw_tile_yields);
 CIV3_HAND_WRITTEN(sprite_draw);
 CIV3_HAND_WRITTEN(map_neighbor_index);
 CIV3_HAND_WRITTEN(surface_draw_line);
@@ -277,13 +277,13 @@ void city_form_draw_improvement_icons(rc::Cpu& c, uint32_t list, int32_t buildin
 	const City city(c, rc::rd32(c.mem, globals::city_form_city));
 	const Player owner = player(c, city.owner());
 	// A group of n small icons from `at` to `end`, each its width apart or
-	// squeezed together to fit (by its uncut width, its origin above the
+	// squeezed together to fit (by its trimmed width, its origin above the
 	// middle): the first two clamped by clamp_int, the rest at least 1 even
 	// where the icon is narrower.
 	int32_t at = x + icon.width() - 2, end = at + quarter, step = 0;
 	const auto group = [&](uint32_t at_sprite, int32_t n, int32_t from, bool clamp_call, int32_t mid) {
 		const Sprite sprite(c, at_sprite);
-		const int32_t w = sprite.unknown_10(), room_left = end - from;
+		const int32_t w = sprite.trimmed_width(), room_left = end - from;
 		step = w;
 		if (n > 1 && static_cast<int32_t>(u32(w) * u32(n)) > room_left) {
 			const int32_t v = (room_left - w) / (n - 1);

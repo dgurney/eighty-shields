@@ -410,7 +410,7 @@ void main_screen_draw_city_hud(rc::Cpu& c, MainScreen self, uint32_t surface) {
 		// The trade icons, above the box: the harbour's, the airport's and
 		// the barracks', of the screen's player's own cities.
 		const auto offset = [&](uint32_t sprite) {
-			return Field<uint8_t>(c.mem, globals::map_zoomed) ? Sprite(c, sprite).unknown_10() : 0;
+			return Field<uint8_t>(c.mem, globals::map_zoomed) ? Sprite(c, sprite).trimmed_width() : 0;
 		};
 		const auto icon_at = [&](uint32_t sprite, int32_t x, int32_t y) {
 			method_at(c, depth, civ3_sprite_draw, sprite, {surface, u32(x), u32(y), 0});

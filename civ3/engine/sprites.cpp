@@ -37,7 +37,7 @@ using civ3::virtual_at;
 uint32_t jgl(rc::Cpu& c) { return rc::rd32(c.mem, civ3::globals::jgl); }
 uint32_t palette(rc::Cpu& c, uint32_t p) { return p ? Palette(c, p).jgl_palette() : 0; }
 void dimensions(Sprite s, uint32_t w, uint32_t h) {
-	s.unknown_10() = w; s.width() = w; s.uncut_height() = h; s.height() = h;
+	s.trimmed_width() = w; s.width() = w; s.trimmed_height() = h; s.height() = h;
 	s.origin_x() = 0; s.origin_y() = 0;
 }
 uint32_t deferred(rc::Cpu& c, Sprite s, uint32_t dest, uint32_t x, uint32_t y, uint32_t mode, bool keyed,
@@ -235,7 +235,7 @@ CIV3_THISCALL(sprite_copy, 1) {
 	const Sprite s(c,c.ecx), source(c,A(0));
 	if (!source.jgl_sprite()) return c.eax;
 	call_method(c,civ3_sprite_release,s.addr);
-	s.path()=source.path(); s.unknown_10()=source.unknown_10(); s.uncut_height()=source.uncut_height();
+	s.path()=source.path(); s.trimmed_width()=source.trimmed_width(); s.trimmed_height()=source.trimmed_height();
 	s.width()=source.width(); s.height()=source.height(); s.origin_x()=source.origin_x(); s.origin_y()=source.origin_y(); s.flags()=source.flags();
 	s.jgl_sprite()=call_virtual(c,jgl(c),0x80,{s.addr+4,s.flags()});
 	call_virtual(c,s.jgl_sprite(),0x18,{0xff});

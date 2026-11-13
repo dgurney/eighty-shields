@@ -129,7 +129,7 @@ FileWindow file_window_construct(Cpu& c, FileWindow self) {
 // The window over the main screen, centred, framed with the popups' frame;
 // the browser opened in it with its layout (the list box's, the text
 // field's, OK's and Cancel's rectangles, OK's and Cancel's widths by their
-// sprites' uncut widths) and the icons of Art\file.pcx; then its list's and
+// sprites' trimmed widths) and the icons of Art\file.pcx; then its list's and
 // text field's looks and its buttons shown. The frame is drawn in the
 // rectangle the surface's JGL surface gives, and not without one, where the
 // original's rectangle is what its stack held (docs/re/departures.md, "The

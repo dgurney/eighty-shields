@@ -123,8 +123,8 @@ struct SpriteLayout {
 	uint32_t jgl_sprite;               // 0x04, JglSprite's slots below
 	gaddr<int8_t> path;                // 0x08, a deferred PCX file, or null
 	gaddr<struct Palette> palette;     // 0x0c, owned, or null
-	int32_t unknown_10;                // 0x10, width before cutting
-	int32_t uncut_height;              // 0x14
+	int32_t trimmed_width;             // 0x10, of the pixels drawn: the transparent edges trimmed
+	int32_t trimmed_height;            // 0x14
 	int32_t width;                     // 0x18, as cut
 	int32_t height;                    // 0x1c
 	int32_t origin_x;                  // 0x20, added to a draw's destination
@@ -132,7 +132,7 @@ struct SpriteLayout {
 	uint32_t flags;                    // 0x28, sprite's creation flags
 };
 static_assert(offsetof(SpriteLayout, jgl_sprite) == 0x04);
-static_assert(offsetof(SpriteLayout, unknown_10) == 0x10);
+static_assert(offsetof(SpriteLayout, trimmed_width) == 0x10);
 static_assert(offsetof(SpriteLayout, width) == 0x18);
 static_assert(offsetof(SpriteLayout, height) == 0x1c);
 static_assert(offsetof(SpriteLayout, path) == 0x08);
@@ -144,7 +144,7 @@ static_assert(sizeof(SpriteLayout) == 0x2c);
 
 struct Sprite : View<Sprite, SpriteLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, jgl_sprite, path, palette, unknown_10, uncut_height, width, height, origin_x, origin_y, flags)
+	CIV3_FIELDS(vtable, jgl_sprite, path, palette, trimmed_width, trimmed_height, width, height, origin_x, origin_y, flags)
 
 	// The size of one, as the players' caches have them in an array.
 	static constexpr uint32_t size = 0x2c;

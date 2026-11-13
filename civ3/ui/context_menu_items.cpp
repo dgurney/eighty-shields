@@ -211,7 +211,7 @@ int32_t context_menu_set_state(rc::Cpu& c, ContextMenu self, int32_t id, uint32_
 	item.icon() = icon;
 	item.flags() |= MenuItem::has_icon;
 	direct<context_menu_measure_item>(c, self, k);
-	const int32_t height = scale(Sprite(c, icon).uncut_height(), self.icon_scale_y(), self.icon_scale());
+	const int32_t height = scale(Sprite(c, icon).trimmed_height(), self.icon_scale_y(), self.icon_scale());
 	if (self.row_height() <= height) self.row_height() = height;
 	self.dirty() = 1;
 	return ContextMenu::ok;
@@ -234,7 +234,7 @@ void context_menu_measure_item(rc::Cpu& c, ContextMenu self, int32_t index) {
 	int32_t before = 0;
 	if (item.flags() & MenuItem::checked) before = Sprite(c, rc::rd32(c.mem, globals::check_box_images + 8)).width();
 	if (item.flags() & MenuItem::has_icon)
-		before += scale(Sprite(c, item.icon()).unknown_10(), self.icon_scale_x(), self.icon_scale());
+		before += scale(Sprite(c, item.icon()).trimmed_width(), self.icon_scale_x(), self.icon_scale());
 	const int32_t old = self.text_width();
 	if (const uint32_t after = item.after_bar().get()) {
 		// Measured twice where it is the widest, as the original does.

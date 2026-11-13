@@ -38,6 +38,7 @@ pub mod object_ends;
 pub mod tile_effects;
 pub mod unit_art;
 pub mod unit_id_lists;
+pub mod yield_icons;
 pub mod player_names;
 pub mod screen_statics;
 pub mod start_up;
@@ -80,6 +81,7 @@ pub fn modules() -> Vec<Module> {
         aerial_view::module(),
         player_names::module(),
         unit_art::module(),
+        yield_icons::module(),
         object_ends::module(),
         tile_effects::module(),
         unit_id_lists::module(),

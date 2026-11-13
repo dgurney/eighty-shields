@@ -104,7 +104,7 @@ uint32_t animator_message_over(rc::Cpu& c, Animator self, gaddr<const int32_t> r
 uint32_t animator_drop_unit(rc::Cpu& c, Animator self, uint32_t unit);
 // Where an animation's frame goes on the screen, the view's corner at
 // (x, y): its rectangle into `rect` (0x004f0320); its eax, the frame's
-// uncut height, as the original leaves it.
+// trimmed height, as the original leaves it.
 uint32_t animator_draw_animation(rc::Cpu& c, Animator self, Animation a, gaddr<int32_t> rect, int32_t x, int32_t y);
 // Where the map's pixel (x, y) is drawn on the screen (0x004f0b90): its
 // view's corner into `out_x` and `out_y`, of the view by its quarter of the
