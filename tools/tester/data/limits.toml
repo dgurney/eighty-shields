@@ -2686,7 +2686,7 @@ why = "_lseek's offset, which it passes on, and so any (_lseek:s1)"
 ["civilopedia_link:s1"]
 lo = -2147483648
 hi = 2147483647
-why = "a kind: 37 of its 71 calls push constants 4 to 13, many pass building_text_kind's 5, 10 or 11 (0x004c9860) or 0x004c9820's 1 to 3, and others a kind computed before their blocks (0x004b88b2, 0x0050bb2e, 0x0052a19a, 0x0052b556, 0x005a47f7 and more) that nothing shown bounds"
+why = "a kind: 37 of its 71 calls push constants 4 to 13, many pass building_civilopedia_kind's 5, 10 or 11 (0x004c9860) or 0x004c9820's 1 to 3, and others a kind computed before their blocks (0x004b88b2, 0x0050bb2e, 0x0052a19a, 0x0052b556, 0x005a47f7 and more) that nothing shown bounds"
 
 ["diplomacy_form_print_ai_message:s0"]
 lo = -2147483648
