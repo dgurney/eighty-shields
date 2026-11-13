@@ -129,7 +129,20 @@ fn world(cx: &mut Cx, some_parts: bool) -> R<()> {
     let parts = if some_parts { cx.rng.choice(&[1, 4, 9, 10, 10, 10, 10, 100]) } else { cx.rng.choice(&[0, 1, 4, 10, 10, 10, 10, 100]) };
     cx.st.write(cx.places["scenario_spaceship_part_count"], &d(parts));
     // The parts needed of each: the same reader takes these dwords from the file with no check (limits.toml).
-    let needs: Vec<i64> = (0..parts).map(|_| cx.rng.choice(&[1, 1, 1, 0, 2, 5, 100, -1, 0x7FFFFFFF, -0x80000000])).collect();
+    let mut needs: Vec<i64> = (0..parts).map(|_| cx.rng.choice(&[1, 1, 1, 0, 2, 5, 100, -1, 0x7FFFFFFF, -0x80000000])).collect();
+    // The art's load (spaceship_screen_load) loads it for the game's own race alone, ten parts of one each:
+    // mostly that, drawn for its tests alone.
+    if cx.ctx.function == "spaceship_screen_load" && parts == 10 && cx.rng.random() < 0.8 {
+        needs = vec![1; 10];
+    }
+    // Its pictures' reads succeed, as the install's art has them (pcx_read's stub: consts::PCX_HOLD), each
+    // into a jgl surface of the drawing world's, whose slots give its size.
+    if cx.ctx.function == "spaceship_screen_load" {
+        cx.ctx.pcx_reads_hold = true;
+        let surface = drawing::value_int(cx, "drawing-surface-live", None)?;
+        let jgl = word(cx, surface + 4);
+        cx.st.write32(civ3_gen_stubs::marks::hall_of_fame::HOF_IMAGE, jgl);
+    }
     let at = if parts == 0 { 0 } else { place_bytes(cx, &words(&needs))? };
     cx.st.write(cx.places["scenario_spaceship_parts"], &d(at));
     // The CTZN records, of whose citizens a city's turns to build go.

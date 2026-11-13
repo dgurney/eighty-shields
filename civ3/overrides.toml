@@ -1159,6 +1159,14 @@ advisor_words = { address = 0x0074a810 }
 str_trade_advisor = { address = 0x0072eb58, size = 14 }
 str_trade_advisor_buttons = { address = 0x0072eb40, size = 22 }
 str_soren_advisor = { address = 0x0072e630, size = 14 }
+# The spaceship screen's art (spaceship_screen_load): its background, its 17
+# parts' pictures (the table's paths), its progress bar, launch button and
+# info buttons.
+str_ship_background = { address = 0x0072e908, size = 33 }
+spaceship_part_files = { address = 0x0072e640, size = 0x44 }
+str_ship_progress_bar = { address = 0x0072e8e8, size = 30 }
+str_ship_launch_button = { address = 0x0072e8c8, size = 31 }
+str_ship_big_brother = { address = 0x0072e8a8, size = 29 }
 str_soren_advisor_buttons = { address = 0x0072e618, size = 22 }
 str_culture_advisor = { address = 0x007298f4, size = 16 }
 str_culture_advisor_buttons = { address = 0x007298dc, size = 24 }
@@ -10991,9 +10999,14 @@ level = "native"
 
 # Its art's load: the background, the parts and the buttons cut from the
 # pictures, and the hot spots' surface made; 0xe54 set where all loaded.
+# Its art loaded, where the space race is the game's; its pictures' reads
+# and copies are the tester's stubs.
 [spaceship_screen_load]
 address = 0x005a3470
-recompiled = true
+args = ["ecx=spaceship-screen"]
+globals = { map = "map-world", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", str_ship_background = "image", spaceship_part_files = "image:strings", str_ship_progress_bar = "image", str_ship_launch_button = "image", str_ship_big_brother = "image", scenario = "image" }
+returns = "none"
+level = "native"
 
 # Its hot spots: the part each pixel shows, and the buttons'.
 [spaceship_screen_mark_hot_spots]

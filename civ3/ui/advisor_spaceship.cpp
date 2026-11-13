@@ -55,7 +55,15 @@ CIV3_RECOMPILED(region_map_at);
 CIV3_RECOMPILED(feedback_on);
 CIV3_HAND_WRITTEN(spaceship_screen_close);
 CIV3_HAND_WRITTEN(spaceship_screen_fill);
-CIV3_RECOMPILED(spaceship_screen_load);
+CIV3_HAND_WRITTEN(surface_construct);
+CIV3_HAND_WRITTEN(surface_destruct);
+CIV3_HAND_WRITTEN(surface_init);
+CIV3_HAND_WRITTEN(surface_set_style_brackets);
+CIV3_RECOMPILED(window_set_rect);
+CIV3_HAND_WRITTEN(font_get);
+CIV3_HAND_WRITTEN(scenario_resolve);
+CIV3_HAND_WRITTEN(pcx_read);
+CIV3_HAND_WRITTEN(sprite_copy_surface);
 CIV3_HAND_WRITTEN(sprite_draw_keyed);
 CIV3_HAND_WRITTEN(spaceship_screen_update);
 CIV3_RECOMPILED(sprite_draw);
@@ -617,6 +625,99 @@ void spaceship_screen_close(rc::Cpu& c, Form self) {
 	call_method(c, civ3_form_reset, f);
 }
 
+// Its art loaded, where the scenario's space race is the game's (its ten
+// parts, one of each; else not loaded): its window made the screen's size,
+// its hot spots' surface (8 bits a pixel) cleared to none, its fonts (14
+// plain and bold), its surface's text style, no part built or building
+// (the city, slot and progress of each cleared), the part each building
+// builds; then from art\Spaceship its background, its 17 parts' pictures,
+// the progress bar, the launch button's six (three each of launch and
+// launched) and the info buttons' three. Its loaded flag is set first and
+// cleared where the race is not the game's. A picture's size is its jgl
+// surface's (its height asked first), none without one. The surface the
+// pictures are read into is a local 0x2c4 below the entry esp, and the
+// window's rectangle 0x2d4, as the original's.
+void spaceship_screen_load(rc::Cpu& c, Form self) {
+	constexpr uint32_t outer = 0x2dc, depth = 0x2e4;
+	const uint32_t f = self.addr, surface = c.esp - 0x2c4, rect = c.esp - 0x2d4;
+	method_at(c, outer, civ3_surface_construct, surface);
+	const uint32_t sw = rc::rd32(c.mem, globals::screen_width), sh = rc::rd32(c.mem, globals::screen_height);
+	rc::wr32(c.mem, rect + 8, sw);
+	rc::wr32(c.mem, rect + 12, sh);
+	rc::wr8(c.mem, f + Ship::loaded, 1);
+	rc::wr32(c.mem, rect, 0);
+	rc::wr32(c.mem, rect + 4, 0);
+	const auto race = [&] {
+		if (Field<int32_t>(c.mem, globals::scenario_spaceship_part_count) != 10) return false;
+		const uint32_t counts = rc::rd32(c.mem, globals::scenario_spaceship_parts);
+		for (uint32_t k = 0; k < 10; ++k)
+			if (rc::rd32(c.mem, counts + 4 * k) != 1) return false;
+		return true;
+	};
+	if (!race()) {
+		rc::wr8(c.mem, f + Ship::loaded, 0);
+		method_at(c, outer, civ3_surface_destruct, surface);
+		return;
+	}
+	if (method_at(c, outer, civ3_window_set_rect, f, {rect, 0, 0, 0, 0, 0})) {
+		method_at(c, outer, civ3_surface_destruct, surface);
+		return;
+	}
+	rc::wr32(c.mem, f + Ship::hover, 0xffffffffu);
+	const uint32_t spots = f + Ship::hot_spots;
+	method_at(c, depth, civ3_surface_init, spots, {sw, sh, 8, 1, 0, 0});
+	method_at(c, depth, civ3_surface_fill, spots, {0, 0, sw, sh, u32(no_spot)});
+	rc::wr32(c.mem, f + Ship::font, call_at(c, depth, civ3_font_get, {0xe, 0, 0}));
+	rc::wr32(c.mem, f + Ship::bold_font, call_at(c, depth + 0xc, civ3_font_get, {0xe, 4, 0}));
+	virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_object::is_rgb565);
+	method_at(c, depth, civ3_surface_set_style_brackets, f + Form::surface_at, {0x8000001f, 0xffffffffu, 2, 2});
+	rc::wr32(c.mem, f + Ship::built, 0);
+	for (uint32_t k = 0; k < 10; ++k) {
+		rc::wr32(c.mem, f + Ship::progress + 4 * k, 0);
+		rc::wr32(c.mem, f + Ship::city + 4 * k, 0xffffffffu);
+		rc::wr32(c.mem, f + Ship::building + 4 * k, 0xffffffffu);
+	}
+	for (int32_t b = 0; b < Field<int32_t>(c.mem, globals::scenario_building_count); ++b) {
+		const int32_t part = static_cast<int32_t>(rc::rd32(c.mem, rc::rd32(c.mem, globals::scenario_buildings) + 0x110 * u32(b) + building_part));
+		if (part != -1) rc::wr32(c.mem, f + Ship::building + 4 * u32(part), u32(b));
+	}
+	method_at(c, depth, civ3_surface_init, surface, {sw, sh, 0, 1, 0, 0});
+	const auto read = [&](uint32_t path) {
+		const uint32_t file = method_at(c, depth, civ3_scenario_resolve, globals::scenario, {path, 1});
+		method_at(c, depth, civ3_pcx_read, surface, {file, 0, 0, 0x100, 1});
+	};
+	// The whole picture into `sprite`, of its jgl surface's size.
+	const auto whole = [&](uint32_t sprite) {
+		const Surface s(c, surface);
+		uint32_t width = 0, height = 0;
+		if (s.jgl_surface()) {
+			height = virtual_at(c, depth, s.jgl_surface(), jgl_surface::height);
+			if (s.jgl_surface()) width = virtual_at(c, depth, s.jgl_surface(), jgl_surface::width);
+		}
+		method_at(c, depth, civ3_sprite_copy_surface, sprite, {surface, 0, 0, width, height, 1, 1});
+	};
+	const auto cut = [&](uint32_t sprite, uint32_t x, uint32_t y, uint32_t w, uint32_t h) {
+		method_at(c, depth, civ3_sprite_copy_surface, sprite, {surface, x, y, w, h, 1, 1});
+	};
+	read(globals::str_ship_background);
+	whole(f + Ship::background);
+	for (uint32_t k = 0; k < 17; ++k) {
+		read(rc::rd32(c.mem, globals::spaceship_part_files + 4 * k));
+		whole(f + Ship::parts + Sprite::size * k);
+	}
+	read(globals::str_ship_progress_bar);
+	whole(f + Ship::bar);
+	read(globals::str_ship_launch_button);
+	for (uint32_t k = 0; k < 3; ++k) cut(f + Ship::launched_sprites + Sprite::size * k, 1, 1 + 0x44 * k, 0x97, 0x43);
+	for (uint32_t k = 0; k < 3; ++k) cut(f + Ship::launch_sprites + Sprite::size * k, 0x99, 1 + 0x44 * k, 0x97, 0x43);
+	read(globals::str_ship_big_brother);
+	cut(f + Ship::info_sprites, 1, 1, 0x20, 0x20);
+	cut(f + Ship::info_sprites + Sprite::size, 0x21, 1, 0x20, 0x20);
+	cut(f + Ship::info_sprites + 2 * Sprite::size, 0x40, 1, 0x20, 0x20);
+	method_at(c, depth, civ3_surface_release, surface);
+	method_at(c, depth, civ3_surface_destruct, surface);
+}
+
 // The hot spots' map marked: the surface cleared to none, then each part's
 // pixels (of the art's 17, but the 12th and 13th, whose bits are a part's
 // one) keyed with the part's index where it is not built and its building
@@ -849,6 +950,7 @@ CIV3_ADAPTER(spaceship_screen_update, civ3::ui::spaceship_screen_update);
 CIV3_ADAPTER(spaceship_screen_close, civ3::ui::spaceship_screen_close);
 CIV3_ADAPTER(spaceship_screen_fill, civ3::ui::spaceship_screen_fill);
 CIV3_ADAPTER(spaceship_screen_mark_hot_spots, civ3::ui::spaceship_screen_mark_hot_spots);
+CIV3_ADAPTER(spaceship_screen_load, civ3::ui::spaceship_screen_load);
 CIV3_ADAPTER(spaceship_screen_animate, civ3::ui::spaceship_screen_animate);
 CIV3_ADAPTER(spaceship_screen_draw, civ3::ui::spaceship_screen_draw);
 CIV3_ADAPTER(spaceship_screen_mouse_move, civ3::ui::spaceship_screen_mouse_move);

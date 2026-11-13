@@ -17,6 +17,8 @@ void spaceship_screen_close(rc::Cpu& c, Form self);
 void spaceship_screen_fill(rc::Cpu& c, Form self);
 // Its hot spots' map marked (0x005a3b20).
 void spaceship_screen_mark_hot_spots(rc::Cpu& c, Form self);
+// Its art loaded (0x005a3470).
+void spaceship_screen_load(rc::Cpu& c, Form self);
 // The parts' colours and fades for this frame: a part is brighter under the
 // mouse, and fades in and out for 8 and 16 ticks as the mouse enters and leaves.
 void spaceship_screen_animate(rc::Cpu& c, Form self);
@@ -56,6 +58,7 @@ CIV3_NATIVE(thiscall, civ3::ui::spaceship_screen_update, spaceship_screen_update
 CIV3_NATIVE(thiscall, civ3::ui::spaceship_screen_close, spaceship_screen_close);
 CIV3_NATIVE(thiscall, civ3::ui::spaceship_screen_fill, spaceship_screen_fill);
 CIV3_NATIVE(thiscall, civ3::ui::spaceship_screen_mark_hot_spots, spaceship_screen_mark_hot_spots);
+CIV3_NATIVE(thiscall, civ3::ui::spaceship_screen_load, spaceship_screen_load);
 CIV3_NATIVE(thiscall, civ3::ui::spaceship_screen_animate, spaceship_screen_animate);
 CIV3_NATIVE(thiscall, civ3::ui::spaceship_screen_draw, spaceship_screen_draw);
 CIV3_NATIVE(thiscall, civ3::ui::spaceship_screen_mouse_move, spaceship_screen_mouse_move);
