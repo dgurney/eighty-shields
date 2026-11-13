@@ -719,6 +719,9 @@ bool can_sign_embargo(rc::Cpu& c, Player p, int32_t q, int32_t e, bool ignore_tr
 bool can_trade_maps(rc::Cpu& c, Player p, int32_t q);
 bool can_trade_communications(rc::Cpu& c, Player p, int32_t q);
 bool shares_landmass(rc::Cpu& c, Player p, int32_t q);
+// Its treaty bits with q among `kinds` (0x0051c9a0); asked for the pact
+// (1) or for bit 4 alone, bit 4 answers 1 by itself.
+uint32_t has_treaty(rc::Cpu& c, Player p, int32_t q, uint32_t kinds);
 bool trades_resource_with(rc::Cpu& c, Player p, int32_t q);
 // Whether it exchanges a resource with q: as trades_resource_with, the
 // second of its bytes for q set too.
@@ -1275,6 +1278,7 @@ CIV3_NATIVE(thiscall, civ3::players::count_resource_spare, player_count_resource
 CIV3_NATIVE(thiscall, civ3::players::count_resource_offers, player_count_resource_offers);
 CIV3_NATIVE(thiscall, civ3::players::trade_route_to, player_trade_route_to);
 CIV3_NATIVE(thiscall, civ3::players::can_import_from, player_can_import_from);
+CIV3_NATIVE(thiscall, civ3::players::has_treaty, player_has_treaty);
 CIV3_NATIVE(thiscall, civ3::players::government_value, player_ai_government_value);
 CIV3_NATIVE(thiscall, civ3::players::best_government, player_best_government);
 CIV3_NATIVE(thiscall, civ3::players::update_government, player_update_government);

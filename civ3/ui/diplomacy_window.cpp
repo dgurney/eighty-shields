@@ -16,6 +16,8 @@
 #include "civ3/override.h"
 #include "civ3/ui/context_menu.h"
 #include "civ3/ui/controls.h"
+#include "civ3/ui/diplomacy_text.h"
+#include "civ3/ui/leader_art.h"
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/text_field.h"
 
@@ -41,6 +43,10 @@ CIV3_HAND_WRITTEN(window_route_key);
 CIV3_RECOMPILED(voice_transmit_stop);
 CIV3_RECOMPILED(diplomacy_form_destruct);
 CIV3_HAND_WRITTEN(popup_show);
+CIV3_HAND_WRITTEN(surface_copy_at);
+CIV3_HAND_WRITTEN(pump_messages_idle);
+CIV3_HAND_WRITTEN(form_redraw);
+CIV3_HAND_WRITTEN(surface_line_height);
 
 namespace civ3::ui {
 
@@ -280,6 +286,73 @@ TripleList message_list_delete(rc::Cpu& c, TripleList self, uint32_t flags) {
 	return self;
 }
 
+void message_list_append(rc::Cpu& c, TripleList self, int32_t message, int32_t arg, int32_t lines) {
+	const TripleNode n{c.mem, direct<crt::operator_new>(c, sizeof(TripleNode::Layout)).addr};
+	if (n) {
+		n.vtable() = globals::message_node_vtable;
+		n.next() = nullptr;
+		n.prev() = nullptr;
+		n.item()[0] = message;
+		n.item()[1] = arg;
+		n.item()[2] = lines;
+	}
+	if (const TripleNode tail{c.mem, self.tail().get()}) {
+		tail.next() = n;
+		n.prev() = TripleNode{c.mem, self.tail().get()};
+		self.tail() = n;
+	} else {
+		self.head() = n;
+		self.tail() = n;
+	}
+	self.count() += 1;
+}
+
+int32_t diplomacy_form_show_drawn(rc::Cpu& c, DiplomacyForm self) {
+	if (call_method(c, civ3_window_shown, self.addr)) {
+		self.leader_time() = direct<leader_art_draw>(c, self.leader(), self.leader_time().get(), self.leader_surface().addr);
+		call_method(c, civ3_surface_copy_at, self.leader_surface().addr, {self.addr + Form::surface_at, 0x19b, 0x3b});
+	}
+	call(c, civ3_pump_messages_idle);
+	const auto show = [&](int32_t x, int32_t y, int32_t width, int32_t height) {
+		call_method(c, civ3_form_redraw, self.addr, {u32(x), u32(y), u32(width), u32(height), 0});
+	};
+	// A list's room, less the chat's lines in a network game with a person.
+	const auto list_room = [&] {
+		const bool chat = multiplayer(c) && diplomacy_screen::with_person(c, self);
+		return chat ? static_cast<int32_t>(0x193 - u32(Sprite(c, globals::radio_button_sprites).height()) * 4) : 0x182;
+	};
+	if (self.drawn()) {
+		call_virtual(c, self.addr, Window::present);
+	} else {
+		if (self.drawn_choices()) {
+			const int32_t trading = self.mode() == 2 || self.mode() == 3 ? 0x8a : 0;
+			const auto line = [&] { return static_cast<int32_t>(call_method(c, civ3_surface_line_height, self.addr + Form::surface_at)); };
+			const int32_t first = line();
+			const int32_t rows = 3 * first + line();
+			show(0x130, 0x15e, 0x1a8, 3 * rows + trading);
+		}
+		if (self.drawn_theirs()) show(0x2c, 0xe4, 0xc5, list_room());
+		if (self.drawn_ours()) show(0x319, 0xe4, 0xc5, list_room());
+		if (self.drawn_table()) show(0x13c, 0x1cc, 0x192, 0x50);
+		if (self.drawn_advice()) show(0x32f, 0x6c, 0xc1, 0x5c);
+		if (self.drawn_expressions()) {
+			const int32_t radio = Sprite(c, globals::radio_button_sprites).height();
+			show(0x31c, 0x280 - 3 * radio, 0xc5, 3 * radio + 6);
+		}
+		show(0x19b, 0x3b, 0xc8, 0xf0);
+	}
+	self.drawn() = 0;
+	self.drawn_choices() = 0;
+	self.drawn_theirs() = 0;
+	self.drawn_ours() = 0;
+	self.drawn_table() = 0;
+	self.drawn_advice() = 0;
+	self.drawn_expressions() = 0;
+	return 1;
+}
+
+int32_t diplomacy_form_idle(rc::Cpu& c) { return diplomacy_form_show_drawn(c, DiplomacyForm(c, globals::diplomacy_form)); }
+
 } // namespace civ3::ui
 
 namespace civ3::net {
@@ -313,4 +386,7 @@ CIV3_ADAPTER(diplomacy_form_delete, civ3::ui::diplomacy_form_delete);
 CIV3_ADAPTER(diplomacy_form_surface_delete, civ3::ui::diplomacy_form_surface_delete);
 CIV3_ADAPTER(message_node_delete, civ3::ui::message_node_delete);
 CIV3_ADAPTER(message_list_delete, civ3::ui::message_list_delete);
+CIV3_ADAPTER(message_list_append, civ3::ui::message_list_append);
+CIV3_ADAPTER(diplomacy_form_show_drawn, civ3::ui::diplomacy_form_show_drawn);
+CIV3_ADAPTER(diplomacy_form_idle, civ3::ui::diplomacy_form_idle);
 CIV3_ADAPTER(voice_transmit_to, civ3::net::voice_transmit_to);

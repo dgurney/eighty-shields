@@ -81,6 +81,22 @@ DiplomacyForm diplomacy_form_surface_delete(rc::Cpu& c, uint32_t surface, uint32
 // (0x0051c8f0), which deletes its nodes.
 TripleNode message_node_delete(rc::Cpu& c, TripleNode self, uint32_t flags);
 TripleList message_list_delete(rc::Cpu& c, TripleList self, uint32_t flags);
+// A choice appended to the list (0x0051c860): a node of the message, its
+// argument and its lines, of the screen's node class. A failed allocation
+// leaves no node, whose links the original writes even so.
+void message_list_append(rc::Cpu& c, TripleList self, int32_t message, int32_t arg, int32_t lines);
+
+// The screen's idle (0x0051b4e0, which the window's run takes): the
+// global form's parts drawn since it last ran put on the screen
+// (0x0051b270). Where the window is shown, the leader's art first drawn
+// anew into its surface and that copied onto the form's; then the
+// messages pumped. The whole window where it was drawn whole, else each
+// part drawn again (the player's choices, taller in a trade, their list,
+// ours, both shorter by the chat in a network game with a person, the
+// table, the advisor's words and the expressions, whose height is the
+// radio buttons') and always the leader's. The flags cleared; 1.
+int32_t diplomacy_form_show_drawn(rc::Cpu& c, DiplomacyForm self);
+int32_t diplomacy_form_idle(rc::Cpu& c);
 
 } // namespace ui
 
@@ -112,4 +128,7 @@ CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_delete, diplomacy_form_delete);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_surface_delete, diplomacy_form_surface_delete);
 CIV3_NATIVE(thiscall, civ3::ui::message_node_delete, message_node_delete);
 CIV3_NATIVE(thiscall, civ3::ui::message_list_delete, message_list_delete);
+CIV3_NATIVE(thiscall, civ3::ui::message_list_append, message_list_append);
+CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_show_drawn, diplomacy_form_show_drawn);
+CIV3_NATIVE(cdecl, civ3::ui::diplomacy_form_idle, diplomacy_form_idle);
 CIV3_NATIVE(cdecl, civ3::net::voice_transmit_to, voice_transmit_to);

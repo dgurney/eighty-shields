@@ -29,16 +29,16 @@
 CIV3_RECOMPILED(font_get);
 CIV3_RECOMPILED(surface_set_font);
 CIV3_HAND_WRITTEN(diplomacy_form_print_ai_message);
-CIV3_RECOMPILED(diplomacy_form_print_message);
+CIV3_HAND_WRITTEN(diplomacy_form_print_message);
 CIV3_RECOMPILED(surface_wrap_text);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_RECOMPILED(mp_send_end_deals);
 CIV3_RECOMPILED(mp_send_war);
 CIV3_RECOMPILED(mp_send_relation);
 CIV3_RECOMPILED(window_refresh);
-CIV3_RECOMPILED(diplomacy_form_print_any_message);
-CIV3_RECOMPILED(surface_wrap_line);
-CIV3_RECOMPILED(message_list_append);
+CIV3_HAND_WRITTEN(diplomacy_form_print_any_message);
+CIV3_HAND_WRITTEN(surface_wrap_line);
+CIV3_HAND_WRITTEN(message_list_append);
 CIV3_RECOMPILED(diplomacy_form_ai_answer);
 CIV3_RECOMPILED(diplomacy_form_ai_mood);
 CIV3_HAND_WRITTEN(advisor_say);
@@ -70,7 +70,7 @@ CIV3_HAND_WRITTEN(text_field_construct);
 CIV3_RECOMPILED(diplomacy_form_reset);
 CIV3_RECOMPILED(form_destruct);
 CIV3_HAND_WRITTEN(popup_destruct);
-CIV3_RECOMPILED(player_has_treaty);
+CIV3_HAND_WRITTEN(player_has_treaty);
 CIV3_HAND_WRITTEN(player_civ_formal_name);
 CIV3_RECOMPILED(text_param_int);
 CIV3_RECOMPILED(text_param_string);
@@ -101,6 +101,17 @@ namespace {
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 } // namespace
+
+void diplomacy_form_print_any_message(rc::Cpu& c, DiplomacyForm self, int32_t message, int32_t arg) {
+	if (message < 0x35) direct<diplomacy_form_print_ai_message>(c, self, message, arg);
+	else direct<diplomacy_form_print_message>(c, self, message, arg);
+}
+
+uint32_t surface_wrap_line(rc::Cpu& c, uint32_t surface, uint32_t text, int32_t) {
+	if (!text) return 0;
+	rc::wr32(c.mem, globals::text_flow_used, 0);
+	return call_method(c, civ3_surface_wrap_text, surface, {text, c.esp + 8, u32(std::strlen(ptr(c, text)))});
+}
 
 int32_t diplomacy_form_set_their_message(rc::Cpu& c, DiplomacyForm self, int32_t message, int32_t arg,
                                          int32_t width) {
@@ -1051,11 +1062,11 @@ void diplomacy_form_do_diplomacy(rc::Cpu& c, DiplomacyForm self, int32_t message
 		self.their_proposal() = 0;
 	}
 	self.meeting() = meeting;
-	rc::wr32(c.mem, f + 0xef0, import_at(c, depth, imports::timeGetTime));
+	self.leader_time() = import_at(c, depth, imports::timeGetTime);
 	// The leader's art.
 	const LeaderArt leader = self.leader();
 	direct_at<leader_art_load>(c, depth, leader, other(), false, -1);
-	direct_at<leader_art_draw>(c, depth, leader, rc::rd32(c.mem, f + 0xef0), f + 0x193c);
+	direct_at<leader_art_draw>(c, depth, leader, self.leader_time().get(), self.leader_surface().addr);
 	direct_at<leader_art_reset>(c, depth, leader);
 	rc::wr32(c.mem, f + 0x2068, 1);
 	rc::wr32(c.mem, f + 0x206c, none);
@@ -1314,6 +1325,8 @@ void diplomacy_form_print_ai_message(rc::Cpu& c, DiplomacyForm self, int32_t mes
 
 } // namespace civ3::ui
 
+CIV3_ADAPTER(diplomacy_form_print_any_message, civ3::ui::diplomacy_form_print_any_message);
+CIV3_ADAPTER(surface_wrap_line, civ3::ui::surface_wrap_line);
 CIV3_ADAPTER(diplomacy_form_set_their_message, civ3::ui::diplomacy_form_set_their_message);
 CIV3_ADAPTER(diplomacy_form_close, civ3::ui::diplomacy_form_close);
 CIV3_ADAPTER(diplomacy_form_reset_our_message_choices, civ3::ui::diplomacy_form_reset_our_message_choices);

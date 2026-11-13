@@ -23768,15 +23768,21 @@ level = "native"
 
 [diplomacy_form_print_any_message]
 address = 0x005161a0
-recompiled = true
+args = ["ecx=diplomacy-form", "only-of:0,1,2,3,4,5,6,7,8,9,0xa,0xb,0xc,0xd,0xe,0xf,0x10,0x11,0x12,0x13,0x14,0x15,0x16,0x17,0x18,0x19,0x1a,0x1b,0x1c,0x1d,0x1e,0x1f,0x20,0x21,0x22,0x23,0x24,0x25,0x26,0x27,0x28,0x29,0x2a,0x2b,0x2c,0x2d,0x2e,0x2f,0x30,0x31,0x32,0x33,0x34,0x35,0x36,0x37,0x38,0x39,0x3a,0x3b,0x3c,0x3d,0x3e,0x3f,0x40,0x41,0x42,0x43,0x44,0x45,0x46,0x47,0x48,0x49,0x4a,0x4b,0x4c,0x4d", "only-of:0"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7", "game+0x28" = "only-of:0,0xc,0xd", str_diplomacy_file = "image", str_user_sections = "image", str_space = "image", text_labels = "label-table", text_buffer = "text-buffer", _pctype = "image:-2:0x202", __mb_cur_max = "image" , str_ai_sections = "image" }
+returns = "none"
+level = "readable"
 
 [surface_wrap_line]
 address = 0x0050ea50
-recompiled = true
+args = ["ecx=diplomacy-form-surface", "diplomacy-wrap-text", "only-of:0x1a8"]
+level = "readable"
 
 [message_list_append]
 address = 0x0051c860
-recompiled = true
+args = ["ecx=diplomacy-choices", "only-of:0x35,0x36,0x37,0x38,0x39,0x3a,0x3b,0x3c,0x3d,0x3e,0x3f,0x40,0x41,0x42,0x43,0x44,0x45,0x46,0x47,0x48,0x49,0x4a,0x4b,0x4c,0x4d", "only-of:0", "span:1,6"]
+returns = "none"
+level = "readable"
 
 [diplomacy_form_ai_answer]
 address = 0x00517b70
@@ -25889,7 +25895,9 @@ level = "readable"
 
 [player_has_treaty]
 address = 0x0051c9a0
-recompiled = true
+args = ["ecx=phase-diplomat", "phase-other", "only-of:4"]
+globals = { map = "map-world" }
+level = "readable"
 
 [mp_send_audience]
 address = 0x004726a0
@@ -26103,9 +26111,16 @@ level = "native"
 address = 0x00472a90
 recompiled = true
 
+[diplomacy_form_show_drawn]
+address = 0x0051b270
+args = ["ecx=diplomacy-form"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7", scroll_bar_width = "window-scroll-width", jgl = "window-jgl" }
+level = "readable"
+
 [diplomacy_form_idle]
 address = 0x0051b4e0
-recompiled = true
+globals = { diplomacy_form = "diplomacy-form-global", map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7", scroll_bar_width = "window-scroll-width", jgl = "window-jgl" }
+level = "readable"
 
 # The Civilopedia opened (its art and window).
 [civilopedia_show]

@@ -181,6 +181,12 @@ int32_t allies_against_count(Cpu& c, Player p, int32_t e) {
 	return n;
 }
 
+uint32_t has_treaty(Cpu&, Player p, int32_t q, uint32_t kinds) {
+	const uint32_t treaties = p.treaties()[static_cast<uint32_t>(q)];
+	if ((kinds == treaty_pact || kinds == treaty_4) && (treaties & treaty_4)) return 1;
+	return treaties & kinds;
+}
+
 } // namespace civ3::players
 
 namespace civ3::diplomacy {
@@ -197,6 +203,7 @@ bool item_lasts(Cpu&, int32_t kind, int32_t sub_kind, int32_t) {
 
 } // namespace civ3::diplomacy
 
+CIV3_ADAPTER(player_has_treaty, civ3::players::has_treaty);
 CIV3_ADAPTER(player_embassy_or_spy, civ3::players::embassy_or_spy);
 CIV3_ADAPTER(player_can_sign_pact, civ3::players::can_sign_pact);
 CIV3_ADAPTER(player_can_sign_passage, civ3::players::can_sign_passage);

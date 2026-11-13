@@ -39,6 +39,8 @@ use crate::ui::snapshot;
 
 // Up to the end of its chat's text field (a field of 0x1970 bytes at CHAT).
 const FORM_SIZE: usize = 0x39E0;
+const DRAWN: usize = 0xEA0;
+const LEADER_TIME: usize = 0xEF0;
 const OTHER: usize = 0xE98;
 const MEETING: usize = 0xEA8;
 const OUTCOME: usize = 0xEAC;
@@ -149,9 +151,18 @@ fn section(cx: &mut Cx) -> R<()> {
 }
 
 pub fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    let at = place(cx, FORM_SIZE as i64)?;
+    let data = form_data(cx, edge, at)?;
+    cx.st.write_sparse(at, &data);
+    Ok(at)
+}
+
+/// The form's bytes, for it at `at`.
+fn form_data(cx: &mut Cx, edge: Option<usize>, at: i64) -> R<Sparse> {
     let mut data = Sparse::new(FORM_SIZE);
-    let slots = [&[(0x110, "window_run"), (0x124, "thiscall0"), (0x170, "thiscall1")], diplomacy_window::SLOTS].concat();
-    data.put(0, &d(table(cx, &slots)?));
+    let slots = [&[(0x110, "window_run"), (0x124, "thiscall0"), (0x128, "thiscall0"), (0x170, "thiscall1")], diplomacy_window::SLOTS].concat();
+    let vtable = table(cx, &slots)?;
+    data.put(0, &d(vtable));
     data.put(CHAT, &d(table(cx, &[(0x4, "thiscall1"), (0x8, "thiscall0"), (0x124, "thiscall0")])?));
     // The chat's text and the most characters it takes, which the screen made it with.
     let chat_text = place(cx, 0x100)?;
@@ -160,7 +171,8 @@ pub fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     data.put(CHAT + CHAT_TEXT, &d(chat_text));
     data.put(CHAT + CHAT_LENGTH, &d(cx.rng.choice(&[0x3F, 0xFF])));
     // Its surface's font, which the screen sets before it draws, whose line height the lists divide by.
-    data.put(SURFACE + SURFACE_FONT, &d(font_with(cx, false)?));
+    let font = font_with(cx, false)?;
+    data.put(SURFACE + SURFACE_FONT, &d(font));
     let screen = cx.ctx.screen_player.map(|me| (me, cx.ctx.phase_id.expect("a trader-screen's AI")));
     if cx.ctx.function == "diplomacy_form_advise_trade" {
         // The advisors' script, whose sections the foreign advisor's word on trade reads.
@@ -288,8 +300,25 @@ pub fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         data.put(OUR_COUNTS + 4 * k, &d(ours));
         data.put(THEIR_COUNTS + 4 * k, &d(theirs));
     }
+    // The parts drawn since the idle last showed them: the whole window now and then, else any of the
+    // six that the mouse's moves and the advisor's fade draw again; and the time the leader's art was
+    // drawn last, around the clock's.
+    if matches!(cx.ctx.function.as_str(), "diplomacy_form_show_drawn" | "diplomacy_form_idle") {
+        // Its window and surface as a shown form's of a window tree, which drawing a part again walks to
+        // the screen: the form's own vtable and font kept, its window's form itself.
+        let shown = civ3_gen_engine::engine_window_parts::value_int(cx, "window-shown-form", None)?;
+        let window = read(cx, shown, 0x574);
+        data.put(4, &window[4..]);
+        data.put(0xB0, &d(at));
+        data.put(SURFACE + SURFACE_FONT, &d(font));
+        data.put(DRAWN, &[u8::from(cx.rng.random() < 0.2)]);
+        for k in 1..7 {
+            data.put(DRAWN + k, &[cx.rng.randrange_to(2) as u8]);
+        }
+        data.put(LEADER_TIME, &d(cx.rng.choice(&[0, 0x1388, 0x7FFF_FFFF, -1])));
+    }
     diplomacy_window::fields(cx, &mut data)?;
-    place_sparse(cx, &data)
+    Ok(data)
 }
 
 fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
@@ -348,6 +377,27 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let list = offer_list(cx)?;
             int(place_bytes(cx, &list)?)
         }
+        // The form as the global it is (diplomacy_form), which its idle draws.
+        "diplomacy-form-global" => {
+            let at = cx.places["diplomacy_form"];
+            Ok(Val::Bytes(form_data(cx, edge, at)?))
+        }
+        // The player's choices of the form, a list the choices' reset fills.
+        "diplomacy-choices" => int(form(cx, edge)? + CHOICES as i64),
+        // A text the screen wraps line by line: none at its end, else words as the AI's and the
+        // player's are, or what is left of them after a line.
+        "diplomacy-wrap-text" => {
+            if edge == Some(0) || cx.rng.random() < 0.2 {
+                return int(0);
+            }
+            let text: &[u8] = cx.rng.choice(&WORDS);
+            let mut bytes = text.to_vec();
+            if cx.rng.random() < 0.3 {
+                bytes = [&bytes[..], b" ", &bytes[..], b" ", &bytes[..], b" ", &bytes[..]].concat();
+            }
+            bytes.push(0);
+            int(place_bytes(cx, &bytes)?)
+        }
         "diplomacy-form-surface" | "voice-peer" | "diplomacy-x" | "diplomacy-y" => diplomacy_window::value(cx, base, edge),
         _ => panic!("diplomacy_screen: no kind {base}"),
     }
@@ -362,6 +412,9 @@ pub fn module() -> Module {
         civ3_gen_core::registry::KindDecl::new("diplomacy-no-audience", 2),
         civ3_gen_core::registry::KindDecl::new("diplomacy-city", 2),
         kind("diplomacy-form-surface", 5, &["thiscall0", "thiscall1", "thiscall3", "art_size"]).wide(),
+        kind("diplomacy-form-global", 5, &["thiscall0", "thiscall1", "thiscall3", "art_size"]).wide(),
+        kind("diplomacy-choices", 5, &["thiscall0", "thiscall1", "thiscall3", "art_size"]).wide(),
+        civ3_gen_core::registry::KindDecl::new("diplomacy-wrap-text", 2),
         civ3_gen_core::registry::KindDecl::new("voice-peer", 4),
         civ3_gen_core::registry::KindDecl::new("diplomacy-x", 4),
         civ3_gen_core::registry::KindDecl::new("diplomacy-y", 4),

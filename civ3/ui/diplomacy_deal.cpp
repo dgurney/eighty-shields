@@ -17,8 +17,8 @@
 
 CIV3_RECOMPILED(font_get);
 CIV3_RECOMPILED(surface_set_font);
-CIV3_RECOMPILED(surface_wrap_line);
-CIV3_RECOMPILED(diplomacy_form_print_any_message);
+CIV3_HAND_WRITTEN(surface_wrap_line);
+CIV3_HAND_WRITTEN(diplomacy_form_print_any_message);
 CIV3_HAND_WRITTEN(player_civ_noun);
 CIV3_HAND_WRITTEN(player_trade_route_to);
 CIV3_RECOMPILED(text_param_string);

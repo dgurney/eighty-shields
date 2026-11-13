@@ -44,10 +44,11 @@ struct DiplomacyFormLayout {
 	char paths[9][0x104];              // 0x0574
 	int32_t other;                     // 0x0e98, the other party, a player
 	int32_t messages_said;             // 0x0e9c, the other's messages so far, which pick its line among a group's
-	// Set as the screen draws itself whole, and as a part is drawn again
-	// [guess: for its idle to show]: by a move of the mouse the player's
-	// choices, their list, ours, the table and the expressions, and the
-	// advisor's words at each step of their fade.
+	// Set as the screen draws itself whole, and as a part is drawn again:
+	// by a move of the mouse the player's choices, their list, ours, the
+	// table and the expressions, and the advisor's words at each step of
+	// their fade. The idle (diplomacy_form_show_drawn) puts those on the
+	// screen and clears them.
 	uint8_t drawn;                     // 0x0ea0
 	uint8_t drawn_choices;             // 0x0ea1
 	uint8_t drawn_theirs;              // 0x0ea2
@@ -84,7 +85,7 @@ struct DiplomacyFormLayout {
 	uint8_t their_proposal;            // 0x0ee9, the table holds what the AI proposes; cleared as it closes
 	uint8_t pad6[0xeec - 0xeea];
 	int32_t trade_state;               // 0x0eec, 1 while the two trade, 2 while the table shows their deals in force
-	uint8_t pad7[0xef4 - 0xef0];
+	uint32_t leader_time;              // 0x0ef0, timeGetTime's as the leader's art was drawn last, which its next draw takes
 	int32_t advice_stays;              // 0x0ef4, 1 from the AI's answer (diplomacy_form_ai_answer), else 0
 	int32_t hovered_box;               // 0x0ef8, the box (Box) the mouse was over at its last move, or -1
 	// What the player can still ask, by message from first_refusable: 1
@@ -151,6 +152,7 @@ static_assert(offsetof(DiplomacyFormLayout, fade_time) == 0x0edc);
 static_assert(offsetof(DiplomacyFormLayout, advice_fades) == 0x0ee8);
 static_assert(offsetof(DiplomacyFormLayout, their_proposal) == 0x0ee9);
 static_assert(offsetof(DiplomacyFormLayout, trade_state) == 0x0eec);
+static_assert(offsetof(DiplomacyFormLayout, leader_time) == 0x0ef0);
 static_assert(offsetof(DiplomacyFormLayout, advice_stays) == 0x0ef4);
 static_assert(offsetof(DiplomacyFormLayout, hovered_box) == 0x0ef8);
 static_assert(offsetof(DiplomacyFormLayout, can_say) == 0x0efc);
@@ -184,7 +186,7 @@ struct DiplomacyForm : View<DiplomacyForm, DiplomacyFormLayout> {
 	            drawn_advice, drawn_expressions, open, meeting, outcome, hovered_choice, hovered_ours, hovered_theirs,
 	            hovered_their_offer, hovered_our_offer, first_ours, first_theirs, first_their_offer, first_our_offer,
 	            first_deal, mode, fade_time, advice_shade, advice_time, advice_fades, their_proposal, trade_state,
-	            advice_stays, hovered_box, can_say, expanded, our_open, their_open, our_counts, their_counts,
+	            leader_time, advice_stays, hovered_box, can_say, expanded, our_open, their_open, our_counts, their_counts,
 	            book_cursor, their_offers, our_offers, our_choices, their_message, their_message_arg,
 	            their_message_lines, categories, items, moods, boxes, talk_art, proposal_art, trade_art, up_arrow,
 	            down_arrow, person_art, expanded_icons, icons, advice_box, leader_surface, leader, expression,
@@ -339,6 +341,15 @@ void diplomacy_form_print_message(rc::Cpu& c, DiplomacyForm self, int32_t messag
 // messages so far pick the line in its group. Outside a network game the
 // debugging flag [guess] adds the section's name.
 constexpr uint32_t words_depth = 0x118;
+
+// The other party's words or the player's by the message (0x005161a0):
+// the AI's below 0x35, the player's from it.
+void diplomacy_form_print_any_message(rc::Cpu& c, DiplomacyForm self, int32_t message, int32_t arg);
+
+// The next line of `text` that fits in `width` (0x0050ea50), or none for no
+// text: the surface's wrapping from the text's start, with the width's own
+// argument slot for the wrapping to write its line's width back to.
+uint32_t surface_wrap_line(rc::Cpu& c, uint32_t surface, uint32_t text, int32_t width);
 void diplomacy_form_print_section(rc::Cpu& c, DiplomacyForm self);
 
 // The leader's art set by the AI's mood (0x0051b4f0): 50 less three times
@@ -370,4 +381,6 @@ CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_assemble_tradable_items, diplomac
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_do_diplomacy, diplomacy_form_do_diplomacy);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_print_ai_message, diplomacy_form_print_ai_message);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_print_message, diplomacy_form_print_message);
+CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_print_any_message, diplomacy_form_print_any_message);
+CIV3_NATIVE(thiscall, civ3::ui::surface_wrap_line, surface_wrap_line);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_ai_mood, diplomacy_form_ai_mood);
