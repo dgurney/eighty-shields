@@ -330,6 +330,19 @@ pub mod world {
     pub const CITY_CITIZEN_INDEX: i64 = 0x138 - 0x20;
 }
 
+pub mod biq_write {
+    use super::DATA;
+    // Where BIQ_WRITE_MARK holds BIQ_WRITE_MAGIC, scenario_write_file's stub sets the scenario's
+    // biq_size (0x124) to BIQ_WRITE_SIZE, the bytes the BIQ file it would write holds in the world
+    // (scenario_file.rs's biqfile-out-name), as the write's ftell gives them.
+    pub const BIQ_WRITE_MARK: i64 = DATA + 0x128;
+    pub const BIQ_WRITE_SIZE: i64 = DATA + 0x12C;
+    pub const BIQ_WRITE_MAGIC: i64 = 0x4249_5157;
+    // Where the stub leaves the first word of the mask of the sections it is asked to write (the
+    // rules'), which the save to a stream picks by whether the default rules are loaded.
+    pub const BIQ_WRITE_RULES: i64 = DATA + 0x150;
+}
+
 pub mod population {
     use super::DATA;
     // Where POPULATION_MARK holds POPULATION_MAGIC, city_remove_population's stub takes its count off the city's

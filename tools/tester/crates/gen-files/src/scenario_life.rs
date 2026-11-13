@@ -14,6 +14,9 @@
 //! - life-empty: the empty string (globals::ansi_empty), the one title the base's constructor
 //!   gives VER# (0x00593fc2).
 //!
+//! - unit-art-palettes and diplomacy-tables: the units' art and the diplomacy form as a scenario's
+//!   art finds them, their palettes and tables none or a load's before.
+//!
 //! The destructor runs once, at the game's exit (life-ending): its RULE's two arrays and GAME's
 //! two of the playable civilizations, which the loads allocate (null, or of a count), and the
 //! map's landmasses' list, which a map's load fills: no slots, or some, each with a landmass
@@ -21,15 +24,20 @@
 //! The parts its stubs stand for (the renderer's and the map's base's destructors, and the BIQ
 //! data's reset) read nothing of it here.
 //!
+//! The loads' kinds (load-scenario, load-path, load-folder, load-civilizations, advisors-load)
+//! are what a scenario's load and its art's read find (civ3/game/scenario_load.cpp).
+//!
 //! The run's kinds (life-advisors, life-main-screen, life-improvement-art, life-unit-icons,
 //! life-quick-start) are what the end of a game leaves for the interface's art to free.
 
 use civ3_gen::args::{Kind, Val};
-use civ3_gen::harness::GenError;
+use civ3_gen::harness::{GenError, M32};
 use civ3_gen::state::{State, Where};
 use civ3_gen_checks::ranges;
 use civ3_gen_core::registry::{KindDecl, Loop, Module};
 use civ3_gen_rules::sections::{array, random_array};
+use civ3_gen_stubs::consts::{TEXT_LEFT, TEXT_LINES, TEXT_LINE_AT};
+use civ3_gen_stubs::marks::hall_of_fame::HOF_IMAGE;
 use civ3_gen_stubs::marks::scenario_life::{PALETTE, PALETTE_MARK, PALETTE_MARK_AT};
 use civ3_gen_world::cx::Cx;
 
@@ -73,6 +81,20 @@ const SCREENS: i64 = 0x574;
 const SCREEN_COUNT: i64 = 8;
 const ADVISORS_SIZE: i64 = 0x3160 + 96 * 0x2c;
 const SCROLL_SPEED: i64 = 0x4db8;
+// The BIQ data, as far as the loads read it (ScenarioLayout, to the game's own fields); a RACE
+// record (biq::CivilizationLayout).
+const LOAD_SIZE: i64 = 0x3e30;
+const RACE_SIZE: i64 = 0x974;
+// A LEAD record (biq::LeaderLayout).
+const LEADER_SIZE: i64 = 0x6c;
+
+/// The swap's scenario's count of leaders, and its first place.
+#[derive(Clone, Copy)]
+struct SwapLeaders(i64);
+#[derive(Clone, Copy)]
+struct SwapPlace(i64);
+// The citizens' art, through its specialists' sprites (civ3/include/civ3/ui/scenario_art.h).
+const CITIZEN_ART_SIZE: i64 = 0x8070;
 
 // Why the object's bytes are zeros, outside what the games' walks of the built object saw.
 const ZEROS: &str = "the static constructor (0x004c8d70) builds the object on the loader's zeros, before WinMain";
@@ -210,6 +232,11 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             let obj = cx.lay.place(cx.rng, OBJECT_SIZE, 0)?;
             arrays(cx, obj)?;
             landmasses(cx, obj + MAP + LANDMASSES, edge)?;
+            // The BIQ data's bytes (biq_size, 0x124), which the BIQ file's write sets as it writes
+            // the data (scenario_write_file, 0x00597070), 0 before any.
+            let any = cx.rng.randrange(0, 0x100000);
+            let size = cx.rng.choice(&[0, 0x2a000, 0x7d3c4, any]);
+            cx.st.write32(obj + 0x124, size);
             obj
         }
         "life-run" => {
@@ -306,6 +333,232 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
                 icons
             }
         }
+        "load-scenario" => {
+            // The scenario as the loads find it (civ3/game/scenario_load.cpp): the default rules it
+            // has and loaded last (none, conquests.biq's or civ3F.bix's), whether the last load
+            // succeeded, a rules file of its own or none, whether a folder change or a saved game's
+            // record is under way, and FLAV's object or none (before the first set-up), whose
+            // vtable's slot 0 is its deleting destructor. Its loads, writes and folders are stubs.
+            object_zeros(cx.st, s, LOAD_SIZE);
+            let kind = cx.rng.randrange_to(3);
+            let last = if cx.rng.random() < 0.7 { kind } else { cx.rng.randrange_to(3) };
+            cx.st.write_le(s + 0x1c, kind, 1);
+            cx.st.write_le(s + 0x1d, last, 1);
+            cx.st.write_le(s + 0x1e, cx.rng.randrange_to(2), 1);
+            if cx.rng.random() < 0.2 {
+                cx.st.write(s + 0x1f, b"Rules.biq\0");
+            }
+            cx.st.write_le(s + 0x330, cx.rng.randrange_to(2), 1);
+            cx.st.write_le(s + 0x332, cx.rng.randrange_to(2), 1);
+            let flavors = if cx.rng.random() < 0.2 {
+                0
+            } else {
+                let vtable = cx.lay.place(cx.rng, 4, 0)?;
+                cx.st.write32(vtable, cx.guests["thiscall1"].entry());
+                let f = cx.lay.place(cx.rng, 0x1c, 0)?;
+                cx.st.write32(f, vtable);
+                f
+            };
+            cx.st.write32(s + 0x3e2c, flavors);
+            s
+        }
+        "load-path" | "load-folder" => {
+            // A scenario's path, as the loads' callers pass it, or none or the empty one (which has
+            // the scenario screen choose); a folder, mostly none (the saved games' loads pass one).
+            let r = match edge {
+                Some(e) => e,
+                None => cx.rng.randrange_to(3) as usize,
+            };
+            match (k.base, r) {
+                (_, 0) => 0,
+                ("load-path", 1) => crate::string(cx.rng, cx.lay, cx.st, b"")?,
+                _ => crate::string(cx.rng, cx.lay, cx.st, b"Scenarios\\Test.biq")?,
+            }
+        }
+        "load-civilizations" => {
+            // RACE records of a scenario, as far as the main screen's leaders read them: their
+            // Civilopedia key (0x54).
+            let a = cx.lay.place(cx.rng, RACE_SIZE * 4, 0)?;
+            for i in 0..4 {
+                cx.st.write_zeros(a + RACE_SIZE * i, RACE_SIZE);
+                cx.st.write(a + RACE_SIZE * i + 0x54, format!("RACE_{i}\0").as_bytes());
+            }
+            // Text\PediaIcons.txt's entries as the global text reader's stub reads them
+            // (consts::TEXT_LINES): an entry's two lines, its key's and its picture's, for each
+            // civilization's.
+            let lines: Vec<u8> = (0..4).flat_map(|i| format!("#RACE_{i}\0art\\Leaders\\L{i}.pcx\0").into_bytes()).collect();
+            let at = cx.lay.place(cx.rng, lines.len() as i64, 0)?;
+            cx.st.write(at, &lines);
+            cx.st.write32(TEXT_LINES, at);
+            cx.st.write32(TEXT_LEFT, 8);
+            let line = cx.lay.place(cx.rng, 0x200, 0)?;
+            cx.st.write(line, &[0]);
+            cx.st.write32(TEXT_LINE_AT, line);
+            a
+        }
+        "citizen-art" | "advisors-art" => {
+            // The citizens' or the advisors' art as their loaders find it: the paths they read last
+            // none, or now and then the file's, which the scenario's resolve (a stub) answers with
+            // its name, so that the loader reads nothing again (civ3/ui/scenario_art.cpp).
+            let (size, kept): (i64, &[(i64, &[u8])]) = if k.base == "citizen-art" {
+                (CITIZEN_ART_SIZE, &[(0xe3c, b"art\\smallHeads\\popHeads.pcx"), (0xf40, b"text\\labels.txt")])
+            } else {
+                (ADVISORS_SIZE, &[(0x11c4, b"art\\Advisors\\domestic.pcx"), (0x2204, b"art\\smallheads\\advisor_tab.pcx"), (0x240c, b"text\\labels.txt")])
+            };
+            // In the region of wide kinds: the citizens' art is larger than the data region holds.
+            let end = cx.lay.wide_end.expect("a wide kind");
+            let a = cx.lay.first_fit(civ3_gen::harness::BIG, end, size, 0).ok_or_else(|| GenError::NoRoom(format!("no room for {size:#x} bytes")))?;
+            cx.lay.push_span((a, a + size));
+            cx.st.write_zeros(a, size);
+            for (at, name) in kept {
+                if cx.rng.random() < 0.3 {
+                    cx.st.write(a + at, name);
+                }
+            }
+            // The image that a read gives the surface (marks::hall_of_fame::HOF_IMAGE), whose
+            // vtable has its width and height at 0xd8 and 0xdc, which the advisors' backgrounds
+            // are copied by.
+            if k.base == "advisors-art" {
+                let vt = cx.lay.place(cx.rng, 0xe0, 0)?;
+                cx.st.write32(vt + 0xd8, cx.guests["surface_width"].entry());
+                cx.st.write32(vt + 0xdc, cx.guests["surface_height"].entry());
+                let image = cx.lay.place(cx.rng, 0x10, 0)?;
+                cx.st.write32(image, vt);
+                cx.st.write32(HOF_IMAGE, image);
+            }
+            a
+        }
+        "unit-art-palettes" => {
+            // The units' art (0x90 bytes) as the load of its palettes finds it: each of its 32 palettes
+            // none (the constructor's) or one a load before made (palette_construct's: its vtable, no jgl
+            // palette); and no image for the reads' surface (HOF_IMAGE), which the palettes' reads do
+            // not take.
+            cx.ctx.allocations_hold = true;
+            let a = cx.lay.place(cx.rng, 0x90, 0)?;
+            cx.st.write_zeros(a, 0x90);
+            for k in 0..32 {
+                if cx.rng.random() < 0.5 {
+                    let p = cx.lay.place(cx.rng, 0x58, 0)?;
+                    cx.st.write_zeros(p, 0x58);
+                    cx.st.write32(p, cx.places["palette_vtable"]);
+                    cx.st.write32(a + 4 + 4 * k, p);
+                }
+            }
+            cx.st.write32(HOF_IMAGE, 0);
+            a
+        }
+        "diplomacy-tables" => {
+            // The diplomacy form (0x13c4 bytes, as far as its tables' load reads it) as its constructor
+            // left it or a load before: each of its three tables (0x13b4, 0x13b8, 0x13c0) none or a
+            // block of the heap.
+            cx.ctx.allocations_hold = true;
+            let a = cx.lay.place(cx.rng, 0x13C4, 0)?;
+            cx.st.write_zeros(a, 0x13C4);
+            for at in [0x13B4, 0x13B8, 0x13C0] {
+                if cx.rng.random() < 0.5 {
+                    let b = cx.lay.place(cx.rng, 0x20, 0)?;
+                    cx.st.write32(a + at, b);
+                }
+            }
+            a
+        }
+        "swap-scenario" => {
+            // The scenario as the load sequence's moves of the first human player and a new game's
+            // cut of the leaders find it: a few LEAD records (new[]'s block, its count before it,
+            // their lists none), its first human one, the playable civilizations' count (none, or
+            // fewer than the leaders) and the RACE records', and the map's objects of a player
+            // (owner type 3) or of another kind, their owners among the leaders.
+            // The cut's resize allocates its array unchecked.
+            cx.ctx.allocations_hold = true;
+            object_zeros(cx.st, s, LOAD_SIZE);
+            // The swaps' caller swaps only from a first human player past the first, of two
+            // leaders or more.
+            let swap = cx.ctx.function == "scenario_swap_players";
+            let leaders = cx.rng.randrange(if swap { 2 } else { 1 }, 9);
+            let block = cx.lay.place(cx.rng, 4 + LEADER_SIZE * leaders, 0)?;
+            cx.st.write_zeros(block, 4 + LEADER_SIZE * leaders);
+            cx.st.write32(block, leaders);
+            cx.st.write32(s + 0x3cd4, block + 4);
+            cx.st.write32(s + 0x8a4, leaders);
+            let human = if swap {
+                cx.rng.randrange(1, leaders)
+            } else if cx.rng.random() < 0.1 {
+                M32
+            } else {
+                cx.rng.randrange_to(leaders)
+            };
+            // The default rules it has and loaded last, and whether the last load succeeded, which
+            // the cut's write of the BIQ file asks.
+            let kind = cx.rng.randrange_to(3);
+            cx.st.write_le(s + 0x1c, kind, 1);
+            cx.st.write_le(s + 0x1d, if cx.rng.random() < 0.7 { kind } else { cx.rng.randrange_to(3) }, 1);
+            cx.st.write_le(s + 0x1e, cx.rng.randrange_to(2), 1);
+            cx.st.write32(s + 0x86c, human);
+            cx.ctx.set(SwapLeaders(leaders));
+            cx.ctx.set(SwapPlace(human.min(leaders - 1)));
+            let playable = if cx.rng.random() < 0.3 { 0 } else { cx.rng.randrange(1, leaders + 1) };
+            cx.st.write32(s + 0xbd8, playable);
+            cx.st.write32(s + 0x8ac, cx.rng.randrange(1, 33));
+            // The owner types the scenarios' records have: a player's (3) or the record's other.
+            let objects: [(i64, i64, i64, i64, i64, &[i64]); 4] = [
+                (0x8b0, 0x3e14, 0x10, 0, 4, &[3, 3, 0]),
+                (0x87c, 0xbac, 0x48, 0x1c, 0x2c, &[3, 3, 2]),
+                (0x8c0, 0x3e24, 0x7c, 0x20, 0x28, &[3, 3, 1, 2]),
+                (0x884, 0xbb0, 0x14, 0, 4, &[3, 3, 2]),
+            ];
+            for (count, array, size, kind, owner, types) in objects {
+                let n = cx.rng.randrange_to(5);
+                let a = cx.lay.place(cx.rng, (size * n).max(4), 0)?;
+                cx.st.write_zeros(a, (size * n).max(4));
+                for i in 0..n {
+                    cx.st.write32(a + size * i + kind, cx.rng.choice(types));
+                    cx.st.write32(a + size * i + owner, cx.rng.randrange_to(leaders));
+                }
+                cx.st.write32(s + count, n);
+                cx.st.write32(s + array, a);
+            }
+            s
+        }
+        "swap-player" => {
+            // The load sequence's swaps (biq::load_sequence, civ3/game/biq/scenario_file.cpp): a
+            // place from the first human player's down to 1 (`a`), and the one before it (`b`).
+            let SwapLeaders(n) = *cx.ctx.get::<SwapLeaders>().expect("a swap-scenario before it");
+            let human = cx.ctx.get::<SwapPlace>().expect("a swap-scenario before it").0;
+            if param == "b" {
+                cx.ctx.get::<SwapPlace>().expect("the first place before it").0 - 1
+            } else {
+                let a = cx.rng.randrange(1, human.max(1) + 1).min(n - 1);
+                cx.ctx.set(SwapPlace(a));
+                a
+            }
+        }
+        "advisors-load" => {
+            // The advisors' form as the load's art finds it: its screens, none before a screen is
+            // first shown, each a window whose vtable's slot 0x188 loads its own art (a callback).
+            let end = cx.lay.wide_end.expect("a wide kind");
+            let form = cx.lay.first_fit(civ3_gen::harness::BIG, end, ADVISORS_SIZE, 0).ok_or_else(|| GenError::NoRoom("the advisors' form".into()))?;
+            cx.lay.push_span((form, form + ADVISORS_SIZE));
+            cx.st.write_zeros(form, ADVISORS_SIZE);
+            let vt = cx.lay.place(cx.rng, 0xe0, 0)?;
+            cx.st.write32(vt + 0xd8, cx.guests["surface_width"].entry());
+            cx.st.write32(vt + 0xdc, cx.guests["surface_height"].entry());
+            let image = cx.lay.place(cx.rng, 0x10, 0)?;
+            cx.st.write32(image, vt);
+            cx.st.write32(HOF_IMAGE, image);
+            let vtable = cx.lay.place(cx.rng, 0x18c, 0)?;
+            cx.st.write32(vtable + 0x188, cx.guests["thiscall0"].entry());
+            for i in 0..SCREEN_COUNT {
+                let screen = if i < 6 && (edge == Some(1) || edge.is_none() && cx.rng.random() < 0.8) {
+                    let w = cx.lay.place(cx.rng, 4, 0)?;
+                    cx.st.write32(w, vtable);
+                    w
+                } else {
+                    0
+                };
+                cx.st.write32(form + SCREENS + 4 * i, screen);
+            }
+            form
+        }
         _ => unreachable!("{}", k.base),
     }))
 }
@@ -326,6 +579,17 @@ pub fn module() -> Module {
             KindDecl::new("life-main-screen", 3),
             KindDecl::new("life-improvement-art", 2),
             KindDecl::new("life-unit-icons", 2).guests(&[("thiscall1", None)]),
+            KindDecl::new("load-scenario", 1).guests(&[("thiscall1", None)]),
+            KindDecl::new("load-path", 3),
+            KindDecl::new("load-folder", 2),
+            KindDecl::new("load-civilizations", 1),
+            KindDecl::new("advisors-load", 2).wide().guests(&[("surface_height", None), ("surface_width", None), ("thiscall0", None)]),
+            KindDecl::new("swap-scenario", 1),
+            KindDecl::new("unit-art-palettes", 1),
+            KindDecl::new("diplomacy-tables", 1),
+            KindDecl::new("swap-player", 1).param(),
+            KindDecl::new("citizen-art", 1).wide(),
+            KindDecl::new("advisors-art", 1).wide().guests(&[("surface_height", None), ("surface_width", None)]),
         ],
         looping: Some(Loop::First(&[])),
         value: Some(value),

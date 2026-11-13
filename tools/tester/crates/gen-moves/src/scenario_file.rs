@@ -2,6 +2,7 @@
 //! their request masks and the BIQ files of the stdio world, the scenario that the writer writes,
 //! and the scenario in a saved game.
 
+use civ3_gen_stubs::marks::biq_write::{BIQ_WRITE_MAGIC, BIQ_WRITE_MARK, BIQ_WRITE_SIZE};
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{GenError, M32};
 use civ3_gen::layout::Layout;
@@ -820,6 +821,12 @@ fn temp_name(cx: &mut Cx, base: &str, edge: Option<usize>) -> Result<i64, GenErr
         }
     }
     let cap = found.map_or(0, |i| w.records[i].2);
+    // The bytes the file holds, which the write's stub gives as the BIQ data's (marks::biq_write).
+    if out {
+        let size = found.map_or(0, |i| w.records[i].1);
+        st.write(BIQ_WRITE_MARK, &d(BIQ_WRITE_MAGIC));
+        st.write(BIQ_WRITE_SIZE, &d(size));
+    }
     // Now and then the world's mappings, or their views, fail.
     if rng.random() < 0.1 {
         let which = rng.choice(&[FS_MAP_FAIL, FS_VIEW_FAIL]);

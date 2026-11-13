@@ -120,6 +120,7 @@ const GUI_NAMES: &[(usize, &[u8])] = &[
 const LABELS_PATH: &[u8] = b"text\\labels.txt";
 // Where the resolver finds Text\PediaIcons.txt (marks::interface_art::RESOLVE_MARK).
 const PEDIA_PATH: &[u8] = b"t\\icons.txt";
+const LOAD_LABELS_PATH: &[u8] = b"t\\labels.txt";
 // The buildings' keys: the game's, one more, and none (empty), each entry #ICON_ and the key.
 const KEYS: [&[u8]; 4] = [b"BLDG_Palace", b"BLDG_Temple", b"BLDG_Wall", b""];
 
@@ -224,6 +225,37 @@ pub fn text_files(cx: &mut Cx, files: &[(&'static [u8], &[u8])]) -> R<()> {
         }
     }
     Ok(())
+}
+
+/// Text\\labels.txt as the scenario's load's loaders read it (civ3/ui/scenario_art.cpp), the
+/// game's own file, which always has their sections: the citizens' (`citizen`) or the advisors'
+/// (`advisors`) with their lines, and a section of no interest before them. The global's value
+/// is its name, which the resolver gives the file's place for.
+fn labels(cx: &mut Cx, which: &str) -> R<i64> {
+    let sections: &[(&[u8], usize)] = match which {
+        "citizen" => &[(b"#CITIZEN_DESCRIPTIONS", 5), (b"#CITIZEN_UNHAPPY_REASONS", 9)],
+        "advisors" => &[(b"#ADVISORS", 7), (b"#ADVISOR_MOODS", 4)],
+        "scenario" => &[(b"#SCENARIO_WINDOW_LABELS", 11)],
+        _ => panic!("art-labels: no section {which}"),
+    };
+    let mut text = b"#OTHER\r\nx\r\n".to_vec();
+    for (key, n) in sections {
+        text.extend_from_slice(key);
+        text.extend_from_slice(b"\r\n");
+        for k in 0..*n {
+            let w = cx.rng.randrange(1, 12) as usize;
+            let line: Vec<u8> = (0..w).map(|_| cx.rng.choice(b"abcXYZ ")).collect();
+            text.extend_from_slice(&line);
+            text.extend_from_slice(format!("{k}\r\n").as_bytes());
+        }
+    }
+    let name = string(cx, b"text\\labels.txt")?;
+    let path = string(cx, LOAD_LABELS_PATH)?;
+    cx.st.write(RESOLVE_MARK, &d(RESOLVE_MAGIC));
+    cx.st.write(RESOLVE_NAME, &d(name));
+    cx.st.write(RESOLVE_PATH, &d(path));
+    text_file(cx, LOAD_LABELS_PATH, &text)?;
+    Ok(name)
 }
 
 /// The scenario's buildings with their keys, as many as one of the scenario files with the fewest has,
@@ -422,6 +454,23 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
         "art-improvement-icon" => int(improvement_icon(cx)?),
         "art-improvements-loaded" => int(loaded_improvements(cx)?),
         "art-pedia-icons" => int(improvements(cx)?),
+        "art-labels" => {
+            let which = k.text.split_once(':').map_or("", |p| p.1);
+            let name = labels(cx, which)?;
+            if which == "scenario" {
+                // The global is the section's name, SCENARIO_WINDOW_LABELS, whose file is the image's
+                // name (str_main_gui_labels) that the resolver gives the file's place for.
+                cx.st.write(RESOLVE_NAME, &d(cx.places["str_main_gui_labels"]));
+                let _ = name;
+                Ok(Val::Bytes({
+                    let mut b = Sparse::new(23);
+                    b.put(0, b"SCENARIO_WINDOW_LABELS\0");
+                    b
+                }))
+            } else {
+                int(name)
+            }
+        }
         "art-improvements" => int(old_improvements(cx, edge)?),
         "main-gui-art" => int(main_gui(cx, edge)?),
         "popup-title-surface" => {
@@ -528,6 +577,7 @@ pub fn module() -> Module {
         KindDecl::new("art-improvement-icon", 1).wide(),
         KindDecl::new("art-improvements-loaded", 1).wide(),
         KindDecl::new("art-pedia-icons", 1).files().wide(),
+        KindDecl::new("art-labels", 1).files().param(),
         KindDecl::new("art-improvements", 2),
         kind("main-gui-art", 3, names).files().wide(),
         kind("popup-style-backgrounds", 1, &common::distinct(&[names, drawing::GUEST_NAMES].concat())),

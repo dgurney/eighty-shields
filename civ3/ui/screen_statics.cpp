@@ -75,6 +75,16 @@ CIV3_HAND_WRITTEN(unused_form_construct);
 CIV3_HAND_WRITTEN(wonder_movie_construct);
 
 CIV3_RECOMPILED(game_popup_destruct);
+CIV3_HAND_WRITTEN(popup_reset);
+CIV3_HAND_WRITTEN(table_destruct);
+CIV3_RECOMPILED(popup_1674_destruct);
+CIV3_HAND_WRITTEN(list_part_destruct);
+CIV3_RECOMPILED(name_list_clear);
+CIV3_RECOMPILED(name_list_base_destruct);
+CIV3_HAND_WRITTEN(button_destruct_members);
+CIV3_HAND_WRITTEN(button_base_destruct);
+CIV3_HAND_WRITTEN(arena_destruct);
+CIV3_HAND_WRITTEN(tutorial_popup_destruct);
 CIV3_RECOMPILED(notice_popup_destruct);
 CIV3_HAND_WRITTEN(culture_advisor_destruct);
 CIV3_HAND_WRITTEN(demographics_destruct);
@@ -618,3 +628,38 @@ CIV3_THISCALL(tutorial_construct, 0) {
 	return self;
 }
 CIV3_THISCALL(tutorial_delete, 1) { return delete_with(c, civ3_tutorial_destruct, c.ecx, A(0)); }
+// The tutorial's popup's destructor and deleting destructor (its vtable's
+// slot 0): its form at 0x2138, then the popup's own destructor, which the
+// original inlines.
+CIV3_THISCALL(tutorial_popup_destruct, 0) {
+	constexpr uint32_t depth = 0x14;
+	const uint32_t self = c.ecx;
+	civ3::method_at(c, depth, civ3_form_destruct, self + 0x2138);
+	set_vtables(c, self, globals::popup_base_vtable, globals::popup_part_base_vtable);
+	civ3::method_at(c, depth, civ3_popup_reset, self);
+	civ3::method_at(c, depth, civ3_table_destruct, self + 0x1f1c);
+	civ3::method_at(c, depth, civ3_popup_1674_destruct, self + 0x1674);
+	civ3::method_at(c, depth, civ3_list_part_destruct, self + 0x1bec);
+	civ3::method_at(c, depth, civ3_form_destruct, self + 0x1674);
+	// Its two lists of names, at 0x1418 and 0x13e8: the list's vtables, its
+	// clear and its base's end, whose arena the global's again.
+	for (const uint32_t list : {self + 0x1418, self + 0x13e8}) {
+		rc::wr32(c.mem, list, globals::name_list_vtable);
+		rc::wr32(c.mem, list + 4 + rc::rd32(c.mem, rc::rd32(c.mem, list + 4) + 4), globals::name_list_vbase_vtable);
+		civ3::method_at(c, depth, civ3_name_list_clear, list);
+		rc::wr32(c.mem, list + 0x14, 0);
+		civ3::method_at(c, depth, civ3_name_list_base_destruct, list + 0x1c);
+		rc::wr32(c.mem, list + 0x28, globals::arena_object_vtable);
+		rc::wr32(c.mem, globals::object_arena, rc::rd32(c.mem, list + 0x2c));
+	}
+	rc::wr32(c.mem, self + 0x13a8, globals::sprite_vtable);
+	civ3::method_at(c, depth, civ3_sprite_release, self + 0x13a8);
+	for (const uint32_t button : {self + 0xcb0, self + 0x5dc}) {
+		set_vtables(c, button, globals::button_vtable, globals::button_part_vtable);
+		civ3::method_at(c, depth, civ3_button_destruct_members, button);
+		civ3::method_at(c, depth, civ3_button_base_destruct, button);
+	}
+	civ3::method_at(c, depth, civ3_arena_destruct, self + 0x5a4);
+	return civ3::method_at(c, depth, civ3_form_destruct, self);
+}
+CIV3_THISCALL(tutorial_popup_delete, 1) { return delete_with(c, civ3_tutorial_popup_destruct, c.ecx, A(0)); }

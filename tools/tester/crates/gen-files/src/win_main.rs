@@ -62,6 +62,10 @@ const FLAVOR_KEYS: [(&[u8], &[&[u8]]); 3] = [
     (b"FlavorTechBasePortion", &[b"0", b"30", b"100", b"7"]),
 ];
 
+// The dates' calendar (prefs_read_fdt, civ3/game/scenario_load.cpp): its four numbers and
+// others.
+const FDT_KEYS: [(&[u8], &[&[u8]]); 1] = [(b"FDTPrefs", &[b"3152", b"7594", b"3", b"9461", b"0", b"12", b"-1"])];
+
 // jgl's slots that WinMain calls (win_main.cpp's JglSlot), and their callbacks.
 const JGL_SLOTS: [(i64, &str); 7] = [
     (0x10, "thiscall0"),
@@ -106,7 +110,11 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             a + (name_end + skip) as i64
         }
         "win-prefs" => {
-            let keys: &[(&[u8], &[&[u8]])] = if param == "flavors" { &FLAVOR_KEYS } else { &MAIN_KEYS };
+            let keys: &[(&[u8], &[&[u8]])] = match param {
+                "flavors" => &FLAVOR_KEYS,
+                "fdt" => &FDT_KEYS,
+                _ => &MAIN_KEYS,
+            };
             let w = cx.world.as_deref_mut().expect("the preferences' kind has the stdio world");
             let fs = w.fs;
             let picked = cx.rng.sample_indices(keys.len(), (NPROFILE as usize).min(keys.len()));

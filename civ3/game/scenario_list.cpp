@@ -47,8 +47,8 @@ CIV3_HAND_WRITTEN(window_set_bounds);
 CIV3_RECOMPILED(window_set_font);
 CIV3_RECOMPILED(window_set_text_color);
 CIV3_RECOMPILED(font_get);
-CIV3_RECOMPILED(scenario_reload);
-CIV3_RECOMPILED(scenario_screen_describe);
+CIV3_HAND_WRITTEN(scenario_reload);
+CIV3_HAND_WRITTEN(scenario_screen_describe);
 
 namespace {
 

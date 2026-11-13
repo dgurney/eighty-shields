@@ -25,6 +25,8 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/game/biq/scenario_file.h"
 #include "civ3/game/game.h"
+#include "civ3/game/map_life.h"
+#include "civ3/game/scenario_load.h"
 #include "civ3/game/prefs.h"
 #include "civ3/game/start_up.h"
 #include "civ3/override.h"
@@ -46,11 +48,8 @@ CIV3_HAND_WRITTEN(string_pool_clear);
 CIV3_HAND_WRITTEN(engine_zero);
 CIV3_HAND_WRITTEN(combo_free_topbar);
 CIV3_HAND_WRITTEN(combo_free_buttons);
-CIV3_RECOMPILED(scenario_set_up);
 CIV3_RECOMPILED(map_renderer_construct);
 CIV3_RECOMPILED(map_renderer_destruct);
-CIV3_RECOMPILED(map_base_destruct);
-CIV3_RECOMPILED(map_free);
 CIV3_RECOMPILED(civilopedia_clear);
 
 namespace {
@@ -254,7 +253,7 @@ civ3::Scenario civ3::scenario::construct_base(Cpu& c, Scenario s) {
 	s.file().bytes()[0] = 0;
 	s.load_path().bytes()[0] = 0;
 	s.rules_file().bytes()[0] = 0;
-	civ3::call_method(c, civ3_scenario_set_up, s.addr);
+	direct<set_up>(c, s);
 	return s;
 }
 
@@ -288,13 +287,30 @@ void civ3::scenario::destruct(Cpu& c, Scenario s) {
 		landmasses.slots() = nullptr;
 	}
 	civ3::call_method(c, civ3_dataio_destruct, map.world_record().addr);
-	civ3::call_method(c, civ3_map_base_destruct, map.addr);
+	direct<civ3::map::base_destruct>(c, map);
+	// The base's destructor, which the original inlines.
+	base_destruct(c, s);
+}
+
+void civ3::scenario::base_destruct(Cpu& c, Scenario s) {
 	s.io().vtable() = globals::scenario_base_vtable;
-	civ3::call_method(c, civ3_scenario_set_up, s.addr);
+	direct<set_up>(c, s);
 	direct<biq::remove_temp_files>(c);
 	civ3::call_method(c, civ3_biq_rules_destruct, s.rules().addr);
 	civ3::call_method(c, civ3_biq_game_setup_destruct, s.game_setup().addr);
 	civ3::call_method(c, civ3_dataio_destruct, s.addr);
+}
+
+civ3::Scenario civ3::scenario::base_delete(Cpu& c, Scenario s, uint32_t flags) {
+	civ3::method_at(c, 4, civ3_scenario_base_destruct, s.addr);
+	if (flags & 1) direct_at<crt::operator_delete>(c, 4, gaddr<void>(s.addr));
+	return s;
+}
+
+civ3::Scenario civ3::scenario::scalar_deleting_destructor(Cpu& c, Scenario s, uint32_t flags) {
+	civ3::method_at(c, 4, civ3_scenario_destruct, s.addr);
+	if (flags & 1) direct_at<crt::operator_delete>(c, 4, gaddr<void>(s.addr));
+	return s;
 }
 
 void civ3::scenario::run(Cpu& c, Scenario s, int32_t width, int32_t height, int32_t quick_start) {
@@ -312,7 +328,7 @@ void civ3::scenario::run(Cpu& c, Scenario s, int32_t width, int32_t height, int3
 	direct<ui::improvement_art_free>(c);
 	direct<ui::combo_art_free>(c);
 	direct<ui::main_screen_save_scroll_speed>(c, MainScreen(c, globals::main_screen));
-	civ3::call_method(c, civ3_map_free, s.map().addr);
+	direct<civ3::map::free_all>(c, s.map());
 	if (const uint32_t palette = s.explosion_palette().get())
 		direct<crt::operator_delete>(c, gaddr<void>(palette));
 }
@@ -393,6 +409,9 @@ CIV3_ADAPTER(biq_version_set_title, civ3::scenario::set_title);
 CIV3_ADAPTER(scenario_base_construct, civ3::scenario::construct_base);
 CIV3_ADAPTER(scenario_construct, civ3::scenario::construct);
 CIV3_ADAPTER(scenario_destruct, civ3::scenario::destruct);
+CIV3_ADAPTER(scenario_base_destruct, civ3::scenario::base_destruct);
+CIV3_ADAPTER(scenario_base_delete, civ3::scenario::base_delete);
+CIV3_ADAPTER(scenario_delete, civ3::scenario::scalar_deleting_destructor);
 CIV3_ADAPTER(scenario_run, civ3::scenario::run);
 CIV3_ADAPTER(advisors_free_art, civ3::ui::advisors_free_art);
 CIV3_ADAPTER(main_screen_save_scroll_speed, civ3::ui::main_screen_save_scroll_speed);

@@ -45,7 +45,7 @@ CIV3_HAND_WRITTEN(dataio_set_block);
 CIV3_HAND_WRITTEN(dataio_write);
 CIV3_HAND_WRITTEN(dataio_read);
 CIV3_HAND_WRITTEN(dataio_record_size);
-CIV3_RECOMPILED(scenario_load);
+CIV3_HAND_WRITTEN(scenario_load);
 
 namespace {
 

@@ -677,7 +677,7 @@ void game_loop(rc::Cpu& c, int32_t mode) {
 				method_at(c, depth, civ3_main_screen_center_on, globals::main_screen, {u32(x) & 0xFFFF, u32(y) & 0xFFFF, 0, 0, 0});
 		}
 		if (!loading) {
-			if (Field<int32_t>(c.mem, globals::scenario_unknown_84c) && !multiplayer(c, depth))
+			if (Field<int32_t>(c.mem, globals::scenario_map_sections_loaded) && !multiplayer(c, depth))
 				direct_at<map::place_scenario_things>(c, depth, the_map(c));
 			direct_at<map::reveal>(c, depth, the_map(c), Field<uint8_t>(c.mem, globals::game_setup_map_visible) != 0);
 			if (Field<int32_t>(c.mem, globals::game_setup_debug_mode) && !multiplayer(c, depth))

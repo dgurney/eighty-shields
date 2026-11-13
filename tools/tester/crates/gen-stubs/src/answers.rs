@@ -356,6 +356,9 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("find_nearest_city", pointer("the nearest city, or null", true));
     d.insert("player_city_for_message", pointer("a city of the player, or null", true));
     d.insert("main_screen_unit_at", pointer("the unit shown at the tile, or null", true));
+    // The scenario's load sequence and BIQ write (civ3/game/biq/scenario_file.cpp's Load, and
+    // no_default_rules, 5; scenario_writer.cpp's cannot_open, 6): 0 where it loaded or wrote.
+    d.insert("scenario_load_sequence", one_of(&[0, 2, 3, 4, 5, 6, 7], "the load file's result, or no default rules (5)"));
     d.insert("animator_remove_animation", span(-(1 << 0x1f), MOST,
         "what its vector's erase leaves, an effect or a count of either sign, which one caller keeps in a local"));
     // Records' indices.
@@ -501,6 +504,7 @@ fn returns_1(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("unit_disembark_passengers", span(0, 0, "0 at both its returns"));
     d.insert("world_setup_run", span(-1, 1, "the screen's result, -1 cancelled (ui::world_setup_run)"));
     // And those that only some tests' worlds reach.
+    d.insert("scenario_write_file", one_of(&[0, 6], "0, or 6 where the file cannot be opened"));
     d.insert("get_popup_form", pointer("the popup form (0x009d9d48)", false));
     d.insert("map_resource_sprite", pointer("a sprite of its table", false));
     d.insert("map_message_rect", pointer("its rectangle, a member", false));

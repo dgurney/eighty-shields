@@ -58,6 +58,13 @@ Scenario construct(rc::Cpu& c, Scenario s);
 // and base, then the BIQ data's reset, its temporary files removed, RULE's
 // and GAME's ends and its DataIO's.
 void destruct(rc::Cpu& c, Scenario s);
+// The BIQ data's destructor (0x004c9340), which the destructor inlines: the
+// BIQ data's reset, its temporary files removed, RULE's and GAME's ends and
+// its DataIO's; and the deleting destructors of the BIQ data (0x004c94c0)
+// and of the whole object (0x004c94e0), slot 0 of their vtables.
+void base_destruct(rc::Cpu& c, Scenario s);
+Scenario base_delete(rc::Cpu& c, Scenario s, uint32_t flags);
+Scenario scalar_deleting_destructor(rc::Cpu& c, Scenario s, uint32_t flags);
 // The game's run (0x004c9170), WinMain's once the engine is up: the screen's
 // size kept, the start-up (scenario_start_up) and, unless it failed, the
 // game's loop from `quick_start`; then the interface's art and texts freed,
@@ -102,6 +109,9 @@ CIV3_NATIVE(thiscall, civ3::scenario::set_title, biq_version_set_title);
 CIV3_NATIVE(thiscall, civ3::scenario::construct_base, scenario_base_construct);
 CIV3_NATIVE(thiscall, civ3::scenario::construct, scenario_construct);
 CIV3_NATIVE(thiscall, civ3::scenario::destruct, scenario_destruct);
+CIV3_NATIVE(thiscall, civ3::scenario::base_destruct, scenario_base_destruct);
+CIV3_NATIVE(thiscall, civ3::scenario::base_delete, scenario_base_delete);
+CIV3_NATIVE(thiscall, civ3::scenario::scalar_deleting_destructor, scenario_delete);
 CIV3_NATIVE(thiscall, civ3::scenario::run, scenario_run);
 CIV3_NATIVE(thiscall, civ3::ui::advisors_free_art, advisors_free_art);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_save_scroll_speed, main_screen_save_scroll_speed);

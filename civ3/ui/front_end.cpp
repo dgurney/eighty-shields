@@ -67,7 +67,7 @@ CIV3_HAND_WRITTEN(sprintf);
 CIV3_HAND_WRITTEN(text_open);
 CIV3_HAND_WRITTEN(text_read_line);
 CIV3_HAND_WRITTEN(text_read_field);
-CIV3_RECOMPILED(scenario_set_up);
+CIV3_HAND_WRITTEN(scenario_set_up);
 CIV3_HAND_WRITTEN(labels_load);
 CIV3_RECOMPILED(sprite_draw);
 CIV3_RECOMPILED(font_table_get);
@@ -78,8 +78,8 @@ CIV3_RECOMPILED(sound_fade_out);
 CIV3_RECOMPILED(sound_play);
 CIV3_RECOMPILED(main_menu_music);
 CIV3_HAND_WRITTEN(main_menu_choose);
-CIV3_RECOMPILED(scenario_load_default);
-CIV3_RECOMPILED(scenario_load);
+CIV3_HAND_WRITTEN(scenario_load_default);
+CIV3_HAND_WRITTEN(scenario_load);
 CIV3_RECOMPILED(popup_construct);
 CIV3_RECOMPILED(form_construct);
 CIV3_RECOMPILED(form_destruct);
@@ -671,7 +671,7 @@ bool main_menu_new_game(rc::Cpu& c, int32_t mode) {
 	constexpr uint32_t depth = 0x3e4c;
 	const WorldSetup screen(c, c.esp - 0x3e40);
 	const bool interactive =
-	    mode == 1 || mode == 0 || (mode == 3 && rc::rd32(c.mem, globals::scenario_unknown_84c) == 0);
+	    mode == 1 || mode == 0 || (mode == 3 && rc::rd32(c.mem, globals::scenario_map_sections_loaded) == 0);
 	const WorldCharacteristics world = the_map(c).world();
 	const NewGame settings = the_new_game(c);
 	for (;;) {

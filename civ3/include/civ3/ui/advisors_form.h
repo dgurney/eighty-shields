@@ -58,6 +58,18 @@ struct AdvisorsForm : View<AdvisorsForm, AdvisorsFormLayout> {
 	// A screen's slot that makes it anew (advisor_reset's, Advisor's 0x184),
 	// which the form's start-up calls once it has given it its place.
 	static constexpr uint32_t screen_made = 0x184;
+	// A screen's slot that loads its own art, after the form's
+	// (ui::advisors_load_all).
+	static constexpr uint32_t load_art = 0x188;
+	// The art's paths that the form read last, of 0x104 bytes each, which it
+	// reads again only where they change (civ3/ui/scenario_art.cpp): the ten
+	// backgrounds', the six advisors' pictures', the science advisor's
+	// industrial background's, the tabs', the close button's and the labels'
+	// (Text\labels.txt's ADVISORS, the tabs' names, and ADVISOR_MOODS, four
+	// lines at `moods`); and the industrial background's sprite.
+	static constexpr uint32_t background_paths = 0x11c4, picture_paths = 0x1bec, industrial_path = 0x18e0,
+	                          tabs_path = 0x2204, close_path = 0x2308, labels_path = 0x240c, moods = 0xcb0,
+	                          industrial_background = 0x266c;
 };
 
 namespace ui {

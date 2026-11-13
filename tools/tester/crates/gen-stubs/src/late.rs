@@ -464,7 +464,6 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x005771d0, "unit_rows_out_of_range", 0, true),
     (0x005778e0, "unit_rows_reset", 0, true),
     (0x00577120, "unit_rows_erase", 2, true),
-    (0x0052d870, "int_vector_construct", 1, true),
     (0x005778a0, "unit_row_reset", 0, true),
     (0x005769d0, "unit_rows_resize", 2, true),
     (0x0058ac80, "int_vector_destruct", 0, true),
@@ -657,6 +656,45 @@ pub const START_UP_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x005049d0, "diplomacy_form_init", 0, true),
     (0x0042b260, "advisor_words_init", 0, true),
     (0x0052cf90, "flavors_reset", 0, true),
+];
+/// The scenario's loads (civ3/game/scenario_load.cpp): what they call that reads the install's
+/// files or plays the interface (the load sequence, the BIQ file's write, the folders, the scenario
+/// screen, the art's and texts' loaders), whose tests are their own. The call log has them with
+/// their objects and arguments.
+pub const LOAD_STUBS: &[(i64, &str, i64, bool)] = &[
+    // The game menu's tail jumps (0x0056c7f0), each tested apart.
+    (0x0056c980, "game_menu_show_main", 0, true),
+    (0x004e2a90, "main_screen_load_game", 0, true),
+    (0x004e0500, "main_screen_leave", 0, true),
+    (0x00473040, "mp_save_game", 0, true),
+    // The victory movie's play (0x004e2820), tested apart.
+    (0x0062ba10, "movie_player_play", 4, true),
+    (0x0059ab50, "scenario_load_sequence", 2, true),
+    (0x00597f00, "scenario_set_folder", 1, true),
+    (0x00597fe0, "scenario_find_folder", 1, true),
+    (0x00586fb0, "prefs_write_string", 2, false),
+    (0x0059cd50, "scenario_screen_destruct", 0, true),
+    (0x0059a760, "scenario_load_art", 1, true),
+    (0x0054d380, "scenario_set_script_path", 0, false),
+    (0x005366c0, "interface_sound_load", 0, true),
+    (0x0054b9f0, "interface_load_art", 0, false),
+    (0x00417520, "city_form_load_art", 0, true),
+    (0x004c9930, "civilopedia_read", 3, true),
+    (0x0053e4b0, "history_book_load_art", 0, true),
+    (0x00556670, "main_gui_load_art", 0, true),
+    (0x00406540, "unit_art_load_palettes", 0, true),
+    (0x004abc80, "citizen_art_load", 0, true),
+    (0x004ec400, "main_screen_load_leaders", 0, true),
+    (0x0049dc70, "advisors_load_all", 0, true),
+    (0x00505550, "diplomacy_form_load_tables", 0, true),
+    (0x00504da0, "diplomacy_form_load_art", 0, true),
+    (0x0059dd50, "scenario_lists_fill", 0, true),
+    (0x0059d220, "scenario_screen_list", 0, true),
+    (0x0059ce50, "scenario_screen_end", 0, true),
+    (0x0057a7f0, "minimap_draw", 3, false),
+    (0x0059eb70, "scenario_screen_load_labels", 0, true),
+    (0x0059dab0, "scenario_screen_load_art", 0, true),
+    (0x0059d150, "scenario_screen_make_buttons", 0, true),
 ];
 pub const POLICY_UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x0060cd50, "scroll_bar_reset", 0, true),
@@ -1709,6 +1747,37 @@ pub(crate) fn late(t: &mut Tables) {
 }
 
 fn start_up(t: &mut Tables) {
+    for (addr, name, n, this) in LOAD_STUBS {
+        t.stub(*addr, name);
+        let pops = if *this { 4 * n } else { 0 };
+        t.game(name, g(*n, rl(&[&ret_n(pops)])).this_if(*this).game());
+    }
+    // A vector of ints' constructor (0x0052d870), as the game's: the allocator's byte from its
+    // argument, and no storage.
+    t.stub(0x0052d870, "int_vector_construct");
+    t.game("int_vector_construct", g(1, l(&["push eax", "mov eax, dword ptr [esp+8]", "mov al, byte ptr [eax]", "mov byte ptr [ecx], al",
+        "mov dword ptr [ecx+4], 0", "mov dword ptr [ecx+8], 0", "mov dword ptr [ecx+0xc], 0", "pop eax", "mov eax, ecx", "ret 4"])).this().game());
+    // The scenario screen's run (0x0059ec50), as far as the load reads it after: the path of the file
+    // the person chose (+0x854, ScenarioScreen::path), which the list's choice copies there
+    // (scenario_screen_choose, 0x0059f6a0), here "a.biq".
+    t.stub(0x0059ec50, "scenario_screen_run");
+    t.game("scenario_screen_run", g(0, rl(&["mov dword ptr [ecx+0x854], 0x69622e61", "mov dword ptr [ecx+0x858], 0x71", "ret"])).this().game());
+    // The BIQ file's write (0x00597070), which the scenario's load and its art's load call: its
+    // result (0, or 6 where the file cannot be opened), and the file's bytes as the scenario's
+    // biq_size where the state names them (marks::biq_write), which the save to a stream copies; and
+    // the mask's first word (the rules'), which the save picks.
+    t.stub(0x00597070, "scenario_write_file");
+    t.game("scenario_write_file", g(2, rl(&[&format!("cmp dword ptr [{:#x}], {:#x}", biq_write::BIQ_WRITE_MARK, biq_write::BIQ_WRITE_MAGIC),
+        "jne 1f", "push edx", &format!("mov edx, dword ptr [{:#x}]", biq_write::BIQ_WRITE_SIZE), "mov dword ptr [ecx+0x124], edx", "pop edx",
+        "1:", "push eax", "mov eax, dword ptr [esp+12]", "mov eax, dword ptr [eax]",
+        &format!("mov dword ptr [{:#x}], eax", biq_write::BIQ_WRITE_RULES), "pop eax", "ret 8"])).this().game());
+    // The scenario screen's constructor (0x0059cc90), as far as the searches of its folders read it:
+    // the folders its argument picks (+0x2908, scenario_list.h's `scenarios`).
+    t.stub(0x0059cc90, "scenario_screen_construct");
+    t.game("scenario_screen_construct", g(1, l(&["mov eax, dword ptr [esp+4]", "mov dword ptr [ecx+0x2908], eax", "mov eax, ecx", "ret 4"])).this().game());
+    // Their bool arguments, which their callers push with what the register held above the byte.
+    t.game_mut("scenario_load_art").bytes = vec![0];
+    t.game_mut("civilopedia_read").bytes = vec![2];
     for (addr, name, n, this) in START_UP_STUBS {
         t.stub(*addr, name);
         let pops = if *this { 4 * n } else { 0 };

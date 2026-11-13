@@ -35,8 +35,11 @@ CIV3_HAND_WRITTEN(game_has_setup_kind);
 CIV3_RECOMPILED(initialize_map_music);
 CIV3_HAND_WRITTEN(map_prepare_generation);
 CIV3_RECOMPILED(message_log_begin_progress);
-CIV3_RECOMPILED(prefs_read_fdt);
-CIV3_RECOMPILED(scenario_set_up_leaders);
+CIV3_RECOMPILED(player_setup_screen_construct);
+CIV3_RECOMPILED(player_setup_screen_destruct);
+CIV3_RECOMPILED(player_setup_screen_run);
+CIV3_HAND_WRITTEN(prefs_read_fdt);
+CIV3_HAND_WRITTEN(scenario_set_up_leaders);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(rand);
 
@@ -167,7 +170,7 @@ int32_t set_up(Cpu& c, int32_t mode) {
 	const Game g = the_game(c);
 	const uint32_t civs = c.esp - civs_at, leader = c.esp - leader_at;
 	const auto civ_at = [&](int32_t k) { return Field<int32_t>(c.mem, civs + u32(k) * 4); };
-	const bool generated = !(mode == mode_scenario && Field<uint32_t>(c.mem, globals::scenario_unknown_84c) != 0);
+	const bool generated = !(mode == mode_scenario && Field<uint32_t>(c.mem, globals::scenario_map_sections_loaded) != 0);
 	for (uint32_t k = 0; k < 32; ++k) rc::wr32(c.mem, civs + 4 * k, 0xffffffff);
 	for (uint32_t k = 0; k < sizeof(CustomLeaderLayout); k += 4)
 		rc::wr32(c.mem, leader + k, rc::rd32(c.mem, ng.addr + offsetof(NewGame::Layout, leader_name) + k));
@@ -308,7 +311,7 @@ int32_t set_up(Cpu& c, int32_t mode) {
 	if (direct_at<prefs::read_int>(c, depth, gaddr<const char>(globals::str_grid_on), 0, 0) != 0 &&
 	    Field<int32_t>(c.mem, globals::map_grid_shown) == 0)
 		virtual_at(c, depth, globals::map_grid_object, MapRenderer::toggle_grid);
-	const uint32_t steps = u32(count + (Field<uint32_t>(c.mem, globals::scenario_unknown_84c) != 0 ? steps_scenario : steps_generated));
+	const uint32_t steps = u32(count + (Field<uint32_t>(c.mem, globals::scenario_map_sections_loaded) != 0 ? steps_scenario : steps_generated));
 	method_at(c, depth, civ3_message_log_begin_progress, globals::main_gui, {steps, 1, 0});
 	direct_at<start_players>(c, depth, count, gaddr<int32_t>(civs), screen_civ, by_value<CustomLeader>{CustomLeader(c, leader)},
 	                         false);

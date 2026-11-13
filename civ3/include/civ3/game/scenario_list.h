@@ -37,7 +37,7 @@ struct ScenarioScreenLayout {
 	uint8_t pad1[0x854 - 0x59c];
 	char path[0x104];                  // 0x0854, the chosen scenario's file
 	uint8_t pad2[0x1484 - 0x958];
-	int32_t previewed;                 // 0x1484, the chosen file loaded for its description
+	int32_t previewed;                 // 0x1484, 1 once the chosen file has loaded for its description, 2 with its map's picture
 	uint8_t pad3[0x2230 - 0x1488];
 	embed<ListBox> list;               // 0x2230
 	int32_t scenarios;                 // 0x2908, 0 for Conquests!' folder, else the Scenarios folders
