@@ -1961,6 +1961,7 @@ main_gui_create_command_buttons = { frame = [], registers = [] }
 main_gui_delete = { frame = [], registers = [] }
 main_gui_delete_from_surface = { frame = [], registers = [] }
 main_gui_destruct = { frame = [], registers = [] }
+main_gui_draw_messages = { frame = [], registers = [] }
 main_gui_draw_navigator = { frame = [], registers = [] }
 main_gui_draw_passengers = { frame = [], registers = [] }
 main_gui_draw_unit_picture = { frame = [], registers = [] }

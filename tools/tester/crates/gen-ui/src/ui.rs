@@ -1803,6 +1803,63 @@ fn main_gui(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
             cx.st.write32(players + 0x20E4 * p + 0x10F8, cx.rng.randrange_to(31));
         }
     }
+    if cx.ctx.function == "main_gui_draw_messages" {
+        // Its panel's third box, open or not with its 16-point font or none; its surface's and the turn window's
+        // jgl surfaces (their clear colours, its clip); the log: its thirteen slots' texts, the next slot, each
+        // message's time (small, as the queue's times often are, near the clock's or not) and its sender (a
+        // player) or colour (negative) or none; and the senders' palettes (each its jgl palette's entries, as
+        // diplomacy-colours' world).
+        let (bx, by) = (cx.rng.randrange_to(600), cx.rng.randrange_to(400));
+        cx.st.write(a + 0x14028, &words(&[bx, by, bx + 0x130, by + cx.rng.choice(&[40, 120, 300])]));
+        cx.st.write(a + 0x585, &[u8::from(cx.rng.random() < 0.85)]);
+        let font = if cx.rng.random() < 0.9 { civ3_gen_controls::ui_parts::font(cx)? } else { 0 };
+        cx.st.write32(a + 0x1061C, font);
+        // Its surface's font, which it puts back after, a font or none.
+        let own = if cx.rng.random() < 0.8 { civ3_gen_controls::ui_parts::font(cx)? } else { 0 };
+        cx.st.write32(a + 0x274 + 0x5C, own);
+        // Their jgl surfaces: the clear colour (0xc0), the clip copied out (0xc8) and the turn window's shading
+        // of its backing with the main screen's (0x54, surface_fill_pattern's), which has one too.
+        for at in [a + 0x278, cx.places["turn_window"] + 0x278, cx.places["main_screen"] + 0x278] {
+            let jgl = if cx.rng.random() < 0.85 {
+                let t = table(cx, &[(0x54, "thiscall4"), (0xC0, "surface_color_key"), (0xC8, "drawing_get_clip")])?;
+                // Its clip, which slot 0xc8 copies out from where its third word points (drawing_get_clip).
+                let clip = place_bytes(cx, &words(&[0, 0, 1024, 768]))?;
+                place_bytes(cx, &words(&[t, 0, clip]))?
+            } else {
+                0
+            };
+            cx.st.write32(at, jgl);
+        }
+        for k in 0..13 {
+            let text: &[u8] = cx.rng.choice(&[&b"A city grows\0"[..], &b"A unit moves a long way across the map\0"[..], &b"\0"[..]]);
+            cx.st.write(a + 0x590 + 0x100 * k, text);
+        }
+        cx.st.write32(a + 0x10630, cx.rng.randrange_to(12));
+        for k in 0..12 {
+            let time = *cx.rng.choice_ref(&[0, 1, 5, 12, 0x5000, 0x7FFF_0000]);
+            cx.st.write32(a + 0x106C0 + 4 * k, time);
+            let from = if cx.rng.random() < 0.5 { cx.rng.randrange(1, 9) } else { *cx.rng.choice_ref(&[-1, 0x8000FFFF_u32 as i32 as i64]) };
+            cx.st.write32(a + 0x106F0 + 4 * k, from);
+        }
+        let slots = table(cx, &[(0x20, "palette_entry")])?;
+        let mut palettes = Vec::with_capacity(32);
+        for _ in 0..32 {
+            let rgb: Vec<u8> = (0..3).map(|_| cx.rng.choice(&[0, 0x7F, 0xFF]) as u8).collect();
+            let entry = place_bytes(cx, &rgb)?;
+            let jgl_palette = place_bytes(cx, &words(&[slots, entry]))?;
+            palettes.push(place_bytes(cx, &words(&[0, jgl_palette]))?);
+        }
+        cx.st.write(cx.places["player_palettes"], &words(&palettes));
+        // The senders' colour schemes, and the leader's name player_leader_name's stub gives (HOF_LEADER):
+        // short, or long past the 90 pixels the name is cut to.
+        let players = cx.places["players"];
+        for p in 0..9 {
+            cx.st.write32(players + 0x20E4 * p + 0x10F8, cx.rng.randrange_to(31));
+        }
+        let name: &[u8] = *cx.rng.choice_ref(&[&b"Bob\0"[..], b"Abraham Lincoln of the United States\0"]);
+        let leader = place_bytes(cx, name)?;
+        cx.st.write32(civ3_gen_stubs::marks::hall_of_fame::HOF_LEADER, leader);
+    }
     if cx.ctx.function == "main_gui_start" {
         // Its map's and players' panel's boxes, as its boxes' layout (main_gui_place_boxes, stubbed) places
         // them on the screen, and whether it was open already.
@@ -2894,7 +2951,7 @@ pub fn set_map_word(cx: &mut Cx, w: i64, v: i64) {
 const LIST_GUESTS: &[&str] = &["thiscall0", "thiscall1", "thiscall2", "cdecl1"];
 
 fn kinds() -> Vec<KindDecl> {
-    let main_gui_guests: Vec<&'static str> = unit_commands::COMMAND_GUESTS.iter().map(|g| g.0).chain(["thiscall0", "thiscall1", "thiscall3", "cdecl1"]).collect();
+    let main_gui_guests: Vec<&'static str> = unit_commands::COMMAND_GUESTS.iter().map(|g| g.0).chain(["thiscall0", "thiscall1", "thiscall3", "thiscall4", "cdecl1", "palette_entry", "surface_color_key", "drawing_get_clip"]).collect();
     vec![
         KindDecl::new("popup-texts", 3),
         KindDecl::new("popup-choices", CHOICE_KINDS.len() as i64),

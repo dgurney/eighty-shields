@@ -454,7 +454,7 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x004c4ef0, "map_renderer_draw_fog", 3, true),
     (0x004f0cd0, "map_list_erase", 2, true),
     (0x00602360, "form_fill_area", 2, true),
-    (0x00553b40, "main_gui_animate", 0, true),
+    (0x00553b40, "main_gui_draw_messages", 0, true),
     (0x004e46c0, "main_screen_goto_path", 0, true),
     (0x004efb70, "animator_queue_animations", 1, true),
     (0x00405fc0, "animations_step", 4, true),

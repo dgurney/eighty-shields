@@ -18,7 +18,7 @@ CIV3_HAND_WRITTEN(map_renderer_draw_fog);
 CIV3_HAND_WRITTEN(map_list_erase);
 CIV3_RECOMPILED(form_clear);
 CIV3_RECOMPILED(form_fill_area);
-CIV3_RECOMPILED(main_gui_animate);
+CIV3_RECOMPILED(main_gui_draw_messages);
 CIV3_RECOMPILED(main_screen_goto_path);
 CIV3_RECOMPILED(main_screen_mode_path);
 CIV3_HAND_WRITTEN(animator_collect_units);
@@ -205,7 +205,7 @@ void animator_update(rc::Cpu& c, Animator self) {
 		method_at(c, depth, civ3_form_clear, map_form, {state});
 		self.keep_cursor() = 0;
 	}
-	method_at(c, depth, civ3_main_gui_animate, gui);
+	method_at(c, depth, civ3_main_gui_draw_messages, gui);
 	if (screen.mode() != 0 && screen.mode() != MainScreen::mode_7f00) {
 		if (screen.dragging() && (screen.mode() == 1 || screen.mode() == 0x12))
 			method_at(c, depth, civ3_main_screen_goto_path, screen.addr);

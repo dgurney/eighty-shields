@@ -1933,6 +1933,9 @@ str_fixing_corrupt_save = { address = 0x0072d894, size = 47 }
 # the arena's and operator new's messages.
 object_arena = { address = 0x00caa838 }
 temp_str = { address = 0x00cab2d8, size = 0x1000 }
+# What a chat message's sender's name is cut to with, as the log draws it
+# (main_gui_draw_messages).
+str_ellipsis_colon = { address = 0x0072c4f8, size = 6 }
 # A mark per player of the multiplayer players' panel, which its rows' clicks
 # toggle (main_gui_click_players_panel) and the network code reads
 # (0x0047b3b3) [what: not known]: the screen player's, and those of the
@@ -22937,9 +22940,13 @@ args = ["ecx=window-fill-target", "window-fill-rect", "surface-color"]
 globals = { window_debug_outline = "only-of:0", jgl = "window-jgl" }
 level = "readable"
 
-[main_gui_animate]
+[main_gui_draw_messages]
 address = 0x00553b40
-recompiled = true
+# Its callers: its paint in a network or hotseat game (main_gui.cpp) and the animator's redraw (animator.cpp).
+args = ["ecx=main-gui"]
+globals = { map = "map-world", jgl = "object:jgl_is_rgb565@0xb4", screen_player = "span:1,8" }
+returns = "none"
+level = "native"
 
 [main_screen_goto_path]
 address = 0x004e46c0

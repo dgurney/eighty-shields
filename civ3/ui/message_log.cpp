@@ -54,7 +54,7 @@ void message_log_add(rc::Cpu& c, MainGui self, gaddr<const char> text, int32_t x
 	const uint32_t slot = u32(self.next_message());
 	self.message_y()[0] = y;
 	import_at(c, depth, imports::lstrcpynA, {self.messages()[slot].addr, text.addr, 0x100});
-	self.message_colour()[u32(self.next_message())] = rgb565(c, depth) ? 0x8000ffffu : 0x80007fffu;
+	self.message_from()[u32(self.next_message())] = static_cast<int32_t>(rgb565(c, depth) ? 0x8000ffffu : 0x80007fffu);
 	self.message_time()[u32(self.next_message())] = import_at(c, depth, imports::timeGetTime);
 	self.next_message() += 1;
 	if (self.next_message() >= messages_kept) self.next_message() = 0;

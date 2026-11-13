@@ -106,7 +106,15 @@ CIV3_HAND_WRITTEN(feedback_on);
 CIV3_HAND_WRITTEN(feedback_play);
 CIV3_HAND_WRITTEN(main_gui_paint);
 CIV3_HAND_WRITTEN(main_gui_open_menu_buttons);
-CIV3_RECOMPILED(main_gui_animate);
+CIV3_HAND_WRITTEN(main_gui_draw_messages);
+CIV3_HAND_WRITTEN(surface_reset_links);
+CIV3_HAND_WRITTEN(surface_set_clip);
+CIV3_HAND_WRITTEN(surface_set_font);
+CIV3_HAND_WRITTEN(surface_set_style0);
+CIV3_HAND_WRITTEN(surface_text_width);
+CIV3_HAND_WRITTEN(surface_line_height);
+CIV3_HAND_WRITTEN(surface_draw_wrapped_at);
+CIV3_HAND_WRITTEN(surface_fill_pattern);
 CIV3_RECOMPILED(main_gui_draw_unit_box);
 CIV3_HAND_WRITTEN(main_gui_draw_navigator);
 CIV3_RECOMPILED(navigator_draw);
@@ -1016,6 +1024,113 @@ CIV3_THISCALL(main_gui_close, 1) {
 	return c.eax;
 }
 
+// (0x00553b40) Its log's messages drawn in its panel's third box, where it
+// is open and has its 16-point font: the box cleared and clipped to, then
+// from the oldest each message added in the last 14 seconds, below the one
+// before (8 apart) from the box's top and 10 in from its left: a chat
+// message's sender's leader name and ": " in the sender's colours (cut to
+// "...: " within 90 pixels), then the message in yellow; and, where it
+// ends above the box's bottom, the turn window's backing of it filled and
+// shaded. An older message is cleared from its slot (its box cleared on
+// both, where it had a time). The font, the style and the clip after.
+CIV3_THISCALL(main_gui_draw_messages, 0) {
+	// The two backings' boxes and the clip it saves, where the original's
+	// frame has them, as their addresses are passed on.
+	constexpr uint32_t depth = 0x58;
+	const uint32_t first_box = c.esp - 0x30, second_box = c.esp - 0x20, clip = c.esp - 0x10;
+	const uint32_t self = c.ecx;
+	const civ3::MainGui gui(c, self);
+	const uint32_t surface = self + civ3::Form::surface_at;
+	const uint32_t box = self + panel_boxes_at + 0x20;
+	const auto box_at = [&](uint32_t k) { return static_cast<int32_t>(rc::rd32(c.mem, box + 4 * k)); };
+	int32_t y = box_at(1) + 2;
+	const auto clear_of = [&](uint32_t jgl) { return jgl ? civ3::virtual_at(c, depth, jgl, civ3::jgl_surface::clear_colour) : 0xffu; };
+	const uint32_t turn_jgl = civ3::Surface(c, civ3::globals::turn_window + civ3::Form::surface_at).jgl_surface();
+	const uint32_t turn_clear = clear_of(turn_jgl);
+	civ3::method_at(c, depth, civ3_surface_reset_links, surface);
+	const auto own_jgl = [&] { return civ3::Surface(c, surface).jgl_surface(); };
+	civ3::method_at(c, depth, civ3_form_fill_area, self, {box, clear_of(own_jgl())});
+	if (const uint32_t jgl = own_jgl()) civ3::virtual_at(c, depth, jgl, civ3::jgl_surface::get_clip, {clip});
+	civ3::method_at(c, depth, civ3_surface_set_clip, surface, {box});
+	if (gui.open() && gui.font_16().get()) {
+		const uint32_t font = rc::rd32(c.mem, surface + 0x5c);
+		const uint32_t bold = civ3::call_at(c, depth + 4, civ3_font_get, {0x10, 2, 0});
+		const uint32_t italic = civ3::call_at(c, depth + 8, civ3_font_get, {0x10, 1, 0});
+		civ3::method_at(c, depth, civ3_surface_set_font, surface, {gui.font_16().get(), italic, bold, 0});
+		const auto width = [&](uint32_t text) { return static_cast<int32_t>(civ3::method_at(c, depth, civ3_surface_text_width, surface, {text})); };
+		const auto line = [&] { return static_cast<int32_t>(civ3::method_at(c, depth, civ3_surface_line_height, surface)); };
+		const auto draw = [&](uint32_t text, int32_t x, int32_t at, int32_t w) {
+			return static_cast<int32_t>(civ3::method_at(c, depth, civ3_surface_draw_wrapped_at, surface, {text, u32(x), u32(at), u32(w)}));
+		};
+		const auto backing = [&](uint32_t at, int32_t top, int32_t right, int32_t bottom) {
+			for (const auto [k, v] : {std::pair{0u, 0xa}, std::pair{1u, top}, std::pair{2u, right}, std::pair{3u, bottom}})
+				rc::wr32(c.mem, at + 4 * k, u32(v));
+			civ3::method_at(c, depth, civ3_form_fill_area, civ3::globals::turn_window, {at, turn_clear});
+			civ3::method_at(c, depth, civ3_surface_fill_pattern, civ3::globals::turn_window + civ3::Form::surface_at,
+			                {at, civ3::globals::main_screen + civ3::Form::surface_at, 0x28,
+			                 rc::rd32(c.mem, civ3::globals::explosion_shade_tables)});
+		};
+		const auto temp = [&] { return reinterpret_cast<char*>(c.mem + civ3::globals::temp_str); };
+		const int32_t next = gui.next_message();
+		for (int32_t k = next == 0xb ? 0 : next + 1; k != gui.next_message(); k = k == 0xb ? 0 : k + 1) {
+			const uint32_t time = gui.message_time()[u32(k)];
+			if (civ3::import_at(c, depth, civ3::imports::timeGetTime) - time > 0x36b0) {
+				if (static_cast<int32_t>(time) > 0) {
+					civ3::method_at(c, depth, civ3_form_fill_area, self, {box, clear_of(own_jgl())});
+					civ3::method_at(c, depth, civ3_form_fill_area, civ3::globals::turn_window, {box, turn_clear});
+				}
+				const auto none = reinterpret_cast<const char*>(c.mem + civ3::globals::str_none);
+				std::memcpy(c.mem + gui.messages()[u32(k)].addr, none, std::strlen(none) + 1);
+				gui.message_time()[u32(k)] = 0;
+				gui.message_from()[u32(k)] = -1;
+				continue;
+			}
+			int32_t x = box_at(0) + 10;
+			const int32_t top = y;
+			temp()[0] = 0;
+			if (const int32_t from = gui.message_from()[u32(k)]; from > -1) {
+				const civ3::Player p = civ3::player(c, u32(from));
+				const uint32_t text_colour = civ3::direct_at<civ3::players::text_color>(c, depth + 8, p);
+				const uint32_t dark = civ3::direct_at<civ3::players::dark_color>(c, depth + 0xc, p);
+				civ3::method_at(c, depth, civ3_surface_set_style0, surface, {dark, text_colour, 2, 2});
+				const auto name = reinterpret_cast<const char*>(c.mem + civ3::direct_at<civ3::players::leader_name>(c, depth, p).addr);
+				std::string s = std::string(name) + ": ";
+				std::memcpy(temp(), s.c_str(), s.size() + 1);
+				if (width(civ3::globals::temp_str) > 0x5a) {
+					// The width of "...: " is asked before the text's each time.
+					for (;;) {
+						const int32_t ellipsis = width(civ3::globals::str_ellipsis_colon);
+						if (width(civ3::globals::temp_str) <= 0x5a - ellipsis) break;
+						temp()[std::strlen(temp()) - 1] = 0;
+					}
+					std::memcpy(temp() + std::strlen(temp()), c.mem + civ3::globals::str_ellipsis_colon, 6);
+				}
+				draw(civ3::globals::temp_str, x, y, 0x5a);
+				x += width(civ3::globals::temp_str) < 0x5a ? width(civ3::globals::temp_str) : 0x5a;
+			}
+			const uint32_t yellow = civ3::virtual_at(c, depth, rc::rd32(c.mem, civ3::globals::jgl), 0xb4) == 1 ? 0x8000ffffu : 0x80007fffu;
+			civ3::method_at(c, depth, civ3_surface_set_style0, surface, {yellow, ~0u, 2, 2});
+			const int32_t bottom = draw(gui.messages()[u32(k)].addr, x, y, 0x118 - width(civ3::globals::temp_str));
+			if (bottom < line() + box_at(3)) {
+				if (top < bottom - line()) {
+					const int32_t from_top = top - 2;
+					backing(first_box, from_top, 0x122, from_top + (bottom - top - line() + 2));
+				}
+				const int32_t tall = line() + 2;
+				const int32_t right = static_cast<int32_t>(rc::rd32(c.mem, civ3::globals::last_text_x)) + 0xa;
+				const int32_t last = bottom - line() - 2;
+				backing(second_box, last, right, last + tall);
+			}
+			y = bottom + 8;
+		}
+		civ3::method_at(c, depth, civ3_surface_set_font, surface, {font, 0, 0, 0});
+		civ3::virtual_at(c, depth, rc::rd32(c.mem, civ3::globals::jgl), 0xb4);
+		civ3::method_at(c, depth, civ3_surface_set_style0, surface, {0x80000000, ~0u, 2, 2});
+	}
+	civ3::method_at(c, depth, civ3_surface_set_clip, surface, {clip});
+	return c.eax;
+}
+
 // (0x005587e0) Its constructor: its form; its advisors', menu's, map's and
 // Civilopedia's buttons, the navigator's eight and the screens' seven; the
 // navigator's map view; the notice window (a popup and a form after it, of
@@ -1120,7 +1235,7 @@ CIV3_THISCALL(main_gui_start, 0) {
 	const auto none = reinterpret_cast<const char*>(c.mem + civ3::globals::str_none);
 	for (uint32_t k = 0; k < 12; ++k) {
 		gui.message_time()[k] = 0;
-		gui.message_colour()[k] = 0xffffffff;
+		gui.message_from()[k] = -1;
 		std::memcpy(c.mem + gui.messages()[k].addr, none, std::strlen(none) + 1);
 		gui.message_x()[k] = -1;
 		gui.message_y()[k] = -1;
@@ -1541,7 +1656,7 @@ CIV3_THISCALL(main_gui_paint, 0) {
 	}
 	civ3::method_at(c, 8, civ3_main_gui_open_menu_buttons, self);
 	if (static_cast<uint8_t>(civ3::call_at(c, 8, civ3_is_multiplayer)) || civ3::the_game(c).is_offline_mp()) {
-		civ3::method_at(c, 8, civ3_main_gui_animate, self);
+		civ3::method_at(c, 8, civ3_main_gui_draw_messages, self);
 		civ3::method_at(c, 8, civ3_main_gui_draw_players_panel, self);
 	}
 	civ3::method_at(c, 0xc, civ3_main_gui_draw_unit_box, self);

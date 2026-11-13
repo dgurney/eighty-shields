@@ -412,13 +412,14 @@ struct MainGuiLayout {
 	int32_t unknown_10654;             // 0x10654, 1 as its navigator's buttons are made [what: not known]
 	int32_t unit_mode;                 // 0x10658, the navigator's units' mode, 0 or 1
 	// The places of the log's messages, the newest first, and the next of
-	// them that Shift-J jumps to (message_log_jump); by slot, their times
-	// and colours.
+	// them that Shift-J jumps to (message_log_jump); by slot, their times.
 	int32_t message_x[12];             // 0x1065c
 	int32_t message_y[12];             // 0x1068c
 	int32_t jump_at;                   // 0x106bc
 	uint32_t message_time[12];         // 0x106c0, timeGetTime's as it was added
-	uint32_t message_colour[12];       // 0x106f0
+	// By slot, the player who sent a chat message (0 to 31), or the colour
+	// of another (message_log_add's, negative); -1 for none.
+	int32_t message_from[12];          // 0x106f0
 	uint8_t navigator[0x11238 - 0x10720]; // 0x10720, the map's navigator (C3X's Navigator_Data), a map view (map_view.h): its 4 points at its 0x18 or its 0x2d0
 	uint8_t pad6a[0x1123c - 0x11238];
 	// The popup a notice's action is run with (main_gui_click_players_panel):
@@ -488,7 +489,7 @@ static_assert(offsetof(MainGuiLayout, players_marks) == 0x13f68);
 static_assert(offsetof(MainGuiLayout, players_rows) == 0x14058);
 static_assert(offsetof(MainGuiLayout, next_message) == 0x10630);
 static_assert(offsetof(MainGuiLayout, message_x) == 0x1065c);
-static_assert(offsetof(MainGuiLayout, message_colour) == 0x106f0);
+static_assert(offsetof(MainGuiLayout, message_from) == 0x106f0);
 static_assert(offsetof(MainGuiLayout, progress) == 0x138f0);
 static_assert(offsetof(MainGuiLayout, status_left) == 0x13fe8);
 static_assert(offsetof(MainGuiLayout, status_bottom) == 0x13ff4);
@@ -501,7 +502,7 @@ static_assert(offsetof(MainGuiLayout, command_buttons) == 0x16ce4);
 
 struct MainGui : View<MainGui, MainGuiLayout> {
 	using View::View;
-	CIV3_FIELDS(form, notice, notice_mood, notice_advisor, progress_open, toggle_hovered, players_expanded, boxes_placed, unknown_584, open, notice_shown, unknown_587, mark_hovered, units_control, messages, next_message, message_x, message_y, jump_at, message_time, message_colour, notice_window, progress, players_toggle, players_box_13f28, labels, loaded_cycle_buttons, loaded_next_turn, loaded_global_warming,
+	CIV3_FIELDS(form, notice, notice_mood, notice_advisor, progress_open, toggle_hovered, players_expanded, boxes_placed, unknown_584, open, notice_shown, unknown_587, mark_hovered, units_control, messages, next_message, message_x, message_y, jump_at, message_time, message_from, notice_window, progress, players_toggle, players_box_13f28, labels, loaded_cycle_buttons, loaded_next_turn, loaded_global_warming,
 	            loaded_boxes, loaded_menu_buttons, loaded_player_list_arrows, loaded_player_list_bar,
 	            loaded_player_list_parts, loaded_labels, loaded_buttons, unit_actions, advisors_button, menu_button,
 	            map_button, civilopedia_button, navigator_buttons, screen_buttons, button_ff44, font_12, font_16, fonts_12, saved_cursor, city_mode, painted_unit, unknown_10640, picture_unit, like_units, end_turn_hovered, end_turn_hover, unknown_10654, unit_mode, navigator, navigator_rect, unknown_13f58, players_marks, status_left, status_top, status_right, status_bottom, boxes, players_rows, game_end_image,
