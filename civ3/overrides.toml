@@ -1737,6 +1737,8 @@ game_base_vtable = { address = 0x0066cb04 }
 # The plague's (game.h's Plague), its FOURCC and the game's.
 plague_vtable = { address = 0x0066caf0, size = 0x14 }
 str_plgi = { address = 0x0072bc6c, size = 5 }
+# The main screen's record's fourcc (main_screen_construct).
+str_cnsl = { address = 0x00729488, size = 5 }
 str_game_fourcc = { address = 0x0072bc74, size = 5 }
 # The game's own, which game_construct stores over its base's.
 game_vtable = { address = 0x0066cb20, size = 0x14 }
@@ -34769,9 +34771,15 @@ globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null
 returns = "none"
 level = "readable"
 
+# The main screen's constructor, which its static initialiser runs on the
+# global (main_screen_initialize, 0x004d77ea) as the game starts, its
+# memory then the image's zeros.
 [main_screen_construct]
 address = 0x004df0d0
-recompiled = true
+args = ["ecx=main-screen-memory"]
+globals = { current_unit_holder_vtable = "image", unit_ids_vtable = "image", main_screen_vtable = "image", main_screen_part_vtable = "image", main_screen_cnsl_vtable = "image", str_cnsl = "image" }
+returns = "eax"
+level = "readable"
 
 [main_screen_destroy]
 address = 0x004d7800

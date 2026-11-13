@@ -94,6 +94,7 @@ pub const UI_ORDER: &[&str] = &[
     "names-player",
     "names-civilization",
     "names-government",
+    "main-screen-memory",
     "end-object",
     "end-flags",
     "end-records",

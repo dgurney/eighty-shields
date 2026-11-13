@@ -24,6 +24,11 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the cases 2 (CharUpperA) and 1 (toupper of the first): its callers, player_leader_pronoun's (0x0055a18d, 0x0055a1fd; civ3/game/player_names.cpp), push 0",
     },
     Unreachable {
+        name: "main_screen_construct",
+        blocks: &[0x004DF2C3],
+        reason: "the deletes of the selectable units' nodes: the constructor makes the list empty (0x004df186 to 0x004df192) and its unit holder's unit null (0x004df136), and the one call between, main_screen_select_unit(0, 0) (0x004df200), returns at once for the unit it already has (0x004dba7b, civ3/ui/main_screen.cpp), so the list's first is null at the loop's test (0x004df2bf)",
+    },
+    Unreachable {
         name: "main_screen_destruct",
         blocks: &[0x004DF3BF, 0x004DF3F6, 0x004DF3FB],
         reason: "the redraw list's erase's move of the elements after the range, a loop from its last to its last behind `cmp eax, eax` (0x004df3b1); and the vector's destructor's destroy of [first, last) (0x004df3ec), after the erase set its last to its first (0x004df3df): between them only the animator's destructor runs (0x004ee8c0), which frees the animator's vectors and destroys its animation (0x004023a0: the animation's sprites and owned object), and the list's only adder is main_screen_redraw_tile (0x004ed0c0)",

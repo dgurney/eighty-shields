@@ -2029,6 +2029,7 @@ main_screen_confirm_population_unit = { frame = [], registers = [] }
 main_screen_confirm_revolution = { frame = [], registers = [] }
 main_screen_confirm_sacrifice = { frame = [], registers = [] }
 main_screen_confirm_upgrade = { frame = [], registers = [] }
+main_screen_construct = { frame = [], registers = [] }
 main_screen_create_unit = { frame = [], registers = [] }
 main_screen_dataio_delete = { frame = [], registers = [] }
 main_screen_debug_key = { frame = [], registers = [] }

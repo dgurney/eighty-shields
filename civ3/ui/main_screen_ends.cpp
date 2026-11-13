@@ -1,9 +1,13 @@
-// The main screen's end (civ3/include/civ3/ui/main_screen.h), at the game's
-// exit (main_screen_destroy, main_screen_delete): its destructor, the main
-// interface's, the animator's and those of its members that have their own
-// code: the map's messages, the interface's command buttons, the redraw
-// list's points and the progress window's. Each member goes in the reverse
-// of its construction, as the compiler's destructors take them.
+// The main screen's ends (civ3/include/civ3/ui/main_screen.h): its
+// constructor, which the game's static initialisers run
+// (main_screen_initialize), and at the game's exit (main_screen_destroy,
+// main_screen_delete) its destructor, the main interface's, the animator's
+// and those of its members that have their own code: the map's messages,
+// the interface's command buttons, the redraw list's points and the
+// progress window's. Each member goes in the reverse of its construction,
+// as the compiler's destructors take them.
+#include <cstring>
+
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"
 #include "civ3/ui/animator.h"
@@ -11,6 +15,11 @@
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/main_screen.h"
 
+CIV3_HAND_WRITTEN(form_construct);
+CIV3_HAND_WRITTEN(dataio_construct);
+CIV3_HAND_WRITTEN(dataio_set_block);
+CIV3_HAND_WRITTEN(timer_construct);
+CIV3_HAND_WRITTEN(main_gui_construct);
 CIV3_HAND_WRITTEN(form_destruct);
 CIV3_HAND_WRITTEN(timer_destruct);
 CIV3_HAND_WRITTEN(sprite_release);
@@ -187,6 +196,88 @@ CIV3_THISCALL(animator_destruct, 0) {
 	civ3::call_method(c, civ3_animation_destruct, self + offsetof(civ3::AnimatorLayout, marker));
 	for (const uint32_t v : {units, effects, animations}) free_vector(c, v);
 	return c.eax;
+}
+
+// The main screen's constructor (0x004df0d0): its form, its CNSL record,
+// the map's 50 messages, the unit holder (its vtable, no unit), two timers,
+// the turn's window, the interface, the selectable units' list (empty), the
+// turn's timer, the redraw list (empty) and the animator; then its
+// vtables, no unit selected (main_screen_select_unit), its fields set, the
+// selectable units' nodes deleted (there are none) and the CNSL record's
+// fourcc and block, its 0x4dbc to 0x4e98.
+CIV3_THISCALL(main_screen_construct, 0) {
+	// Below the four registers it saves and its two locals.
+	constexpr uint32_t depth = 0x24;
+	const uint32_t self = c.ecx;
+	const civ3::MainScreen s(c, self);
+	civ3::method_at(c, depth, civ3_form_construct, self);
+	civ3::method_at(c, depth, civ3_dataio_construct, self + screen::cnsl);
+	civ3::direct_at<civ3::crt::eh_vector_constructor_iterator>(c, depth, gaddr<void>(self + screen::map_messages),
+	                                                          screen::map_message_size, int32_t{screen::map_message_count},
+	                                                          e::map_message_construct, e::map_message_destruct);
+	wr(c, self + screen::current_unit_holder, g::current_unit_holder_vtable);
+	s.current_unit() = 0;
+	civ3::method_at(c, depth, civ3_timer_construct, self + screen::timer_4d88);
+	civ3::method_at(c, depth, civ3_timer_construct, self + screen::timer_4e24);
+	civ3::method_at(c, depth, civ3_form_construct, self + screen::turn_window);
+	civ3::method_at(c, depth, civ3_main_gui_construct, self + screen::main_gui);
+	const civ3::UnitIdList units(c, self + screen::selectable);
+	units.vtable() = g::unit_ids_vtable;
+	units.first() = 0;
+	units.last() = 0;
+	units.count() = 0;
+	civ3::method_at(c, depth, civ3_timer_construct, self + screen::turn_timer);
+	// The redraw list's vector: its allocator, an empty class's byte that
+	// nothing reads, is 0 (the original copies a byte of its frame that
+	// nothing sets), and its pointers null.
+	const uint32_t list = self + screen::map_list;
+	rc::wr8(c.mem, list, 0);
+	civ3::dead_stack_copied(c, list, 1);
+	for (const uint32_t at : {4u, 8u, 0xcu}) wr(c, list + at, 0);
+	s.mouse_x() = 0;
+	s.mouse_y() = 0;
+	civ3::direct_at<civ3::ui::animator_construct>(c, depth, civ3::Animator(c, self + screen::animator));
+	s.vtable() = g::main_screen_vtable;
+	wr(c, self + screen::surface, g::main_screen_part_vtable);
+	wr(c, self + screen::cnsl, g::main_screen_cnsl_vtable);
+	civ3::direct_at<civ3::ui::main_screen_select_unit>(c, depth, s, 0, 0);
+	s.site_unit() = -1;
+	s.site_x() = -1;
+	s.site_y() = -1;
+	std::memset(c.mem + s.site_sides().addr, 0, 21 * 4);
+	s.left_held() = 0;
+	for (uint32_t k = 0; k < 4; ++k) s.drag()[k] = -1;
+	s.dragging() = 0;
+	s.turn_waiting() = 0;
+	s.loading() = 0;
+	s.blink() = 0;
+	s.mode_5() = 0;
+	s.unknown_4e94() = 0;
+	s.joining() = 0;
+	s.joining_ctrl() = 0;
+	s.goto_shown() = 0;
+	s.city_site_drawn() = 0;
+	s.double_clicked() = 0;
+	s.clicked_city() = 0;
+	s.clicked_unit() = 0;
+	s.clicked_box_part() = -1;
+	for (uint32_t k = 0; k < 4; ++k) s.dirty_area()[k] = -1;
+	s.mode() = 0;
+	for (uint32_t node = units.first(); node;) {
+		const uint32_t next = civ3::UnitIdNode(c, node).next();
+		civ3::virtual_at(c, depth, node, 0, {1});
+		node = next;
+	}
+	units.first() = 0;
+	units.last() = 0;
+	units.count() = 0;
+	s.cycle_cursor() = 0;
+	s.completed_unit_cycle() = 0;
+	civ3::DataIO(c, self + screen::cnsl).fourcc() =
+		civ3::import_at(c, depth, civ3::imports::mmioStringToFOURCCA, {g::str_cnsl, civ3::DataIO::mmio_toupper});
+	civ3::method_at(c, depth, civ3_dataio_set_block, self + screen::cnsl,
+	                {s.screen_player().addr, s.scroll_x().addr, 8});
+	return self;
 }
 
 // The main screen's destructor (0x004df360): its vtables; the redraw list

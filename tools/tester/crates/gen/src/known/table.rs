@@ -64,6 +64,18 @@ pub static KNOWN: &[Known] = &[
         states: 137,
     },
     Known {
+        pattern: "^override main_screen_construct \\| civ3_main_screen_construct against ",
+        reason: "the main screen's redraw list (its 0x2e19c): its vector's allocator, which the constructor copies from [esp+13h] (0x004df1a8, stored at 0x004df1b2), a byte of its frame that nothing set, an empty class's byte (std::allocator) that nothing reads, where the rewrite writes 0 (dead-copies.toml), and its animator's (at 0x2e1b8) three vectors' allocators (the animator's 0x18dc, 0x18ec and 0x18fc), which the animator's constructor copies from its frame's [esp+3] and [esp+0bh] (0x004ee7d8, 0x004ee7fe, 0x004ee81e), and the hand-written one writes 0 (animator_construct's known difference); the vectors' code takes only their pointers, and no record holds them: those four bytes only",
+        allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x2e19c, size: 0x1 }, Range { base: Base::Reg("ecx"), offset: 0x2e1b8 + 0x18dc, size: 0x1 }, Range { base: Base::Reg("ecx"), offset: 0x2e1b8 + 0x18ec, size: 0x1 }, Range { base: Base::Reg("ecx"), offset: 0x2e1b8 + 0x18fc, size: 0x1 }], ..NONE },
+        states: 82,
+    },
+    Known {
+        pattern: "^override main_screen_initialize \\| civ3_main_screen_initialize against ",
+        reason: "the main screen that the static initialiser constructs (main_screen, 0x009f8700, at 0x215f8700 in the tests): its redraw list's allocator (the screen's 0x2e19c), which the constructor copies from [esp+13h] (0x004df1a8, stored at 0x004df1b2), a byte of its frame that nothing set, an empty class's byte (std::allocator) that nothing reads, where the rewrite writes 0 (dead-copies.toml), and its animator's (at 0x2e1b8) three vectors' allocators (the animator's 0x18dc, 0x18ec and 0x18fc), which the animator's constructor copies from its frame's [esp+3] and [esp+0bh] (0x004ee7d8, 0x004ee7fe, 0x004ee81e), and the hand-written one writes 0 (animator_construct's known difference); the vectors' code takes only their pointers, and no record holds them: those four bytes only",
+        allow: Allow { ranges: &[Range { base: Base::Zero, offset: 0x2162689c, size: 0x1 }, Range { base: Base::Zero, offset: 0x21628194, size: 0x1 }, Range { base: Base::Zero, offset: 0x216281a4, size: 0x1 }, Range { base: Base::Zero, offset: 0x216281b4, size: 0x1 }], ..NONE },
+        states: 82,
+    },
+    Known {
         pattern: "^override player_spawn_unit \\| civ3_player_spawn_unit against ",
         reason: "the unit that the spawn makes: its escorters' vector's allocator (the unit's 0x21c), which its base constructor copies from [esp+13h] (0x005b289a, stored at 0x005b28a1), a byte of its frame that nothing set, an empty class's byte (std::allocator) that nothing reads, where the rewrite writes 0 (dead-copies.toml); the IDLS record is the vector's count and ids, and the escorters' code takes only the pointers: that byte of each unit only",
         allow: Allow { ranges: &[Range { base: Base::Vtable("unit_vtable"), offset: 0x21c, size: 0x1 }], ..NONE },

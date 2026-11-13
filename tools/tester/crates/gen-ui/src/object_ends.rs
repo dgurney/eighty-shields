@@ -360,6 +360,13 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
     if k.base == "end-records" {
         return records(cx);
     }
+    if k.base == "main-screen-memory" {
+        // The main screen's global as its static initialiser constructs it (main_screen_construct): the image's
+        // zeros, as the game starts.
+        let at = cx.places["main_screen"];
+        cx.st.write(at, &vec![0u8; 0x2FCA8]);
+        return int(at);
+    }
     if k.base == "game-menu-key" {
         // A key's character: the menus' letters in either case, and others.
         return int(cx.rng.choice(&[0x43, 0x47, 0x4C, 0x4D, 0x4E, 0x50, 0x51, 0x52, 0x53, 0x5A, 0x63, 0x6C, 0x71, 0x7A, 0x41, 0x20, 0x31]));
@@ -771,6 +778,7 @@ fn callbacks() -> Vec<(String, Guest)> {
 pub fn module() -> Module {
     let kinds = vec![
         // cdecl1 and cdecl2: the engine timers' callbacks (engine_windows::timer_at).
+        KindDecl::new("main-screen-memory", 1),
         KindDecl::new("end-object", 2).guests(&[("thiscall1", None), ("thiscall0", None), ("thiscall6", None), ("game_menu_script", None), ("cdecl1", None), ("cdecl2", None)]),
         KindDecl::new("end-flags", 2),
         KindDecl::new("end-records", 1),
