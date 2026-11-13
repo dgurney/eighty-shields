@@ -99,7 +99,7 @@ CIV3_HAND_WRITTEN(culture_advisor_destruct);
 CIV3_HAND_WRITTEN(demographics_destruct);
 CIV3_HAND_WRITTEN(domestic_advisor_destruct);
 CIV3_RECOMPILED(era_splash_destruct);
-CIV3_RECOMPILED(unused_form_destruct);
+CIV3_HAND_WRITTEN(unused_form_destruct);
 CIV3_HAND_WRITTEN(foreign_advisor_destruct);
 CIV3_HAND_WRITTEN(military_advisor_destruct);
 CIV3_HAND_WRITTEN(science_advisor_destruct);
@@ -657,6 +657,14 @@ CIV3_THISCALL(unused_form_draw, 0) {
 	const uint32_t jgl = rc::rd32(c.mem, self + civ3::Form::surface_at + 4);
 	civ3::call_method(c, civ3_form_clear, self, {jgl ? civ3::call_virtual(c, jgl, 0xc0) : 0xffu});
 	return civ3::call_method(c, civ3_advisor_draw, self);
+}
+// Its destructor (0x0052bcf0): its vtables, its sprite's, then its form's.
+CIV3_THISCALL(unused_form_destruct, 0) {
+	const uint32_t self = c.ecx;
+	set_vtables(c, self, globals::unused_form_vtable, globals::unused_form_part_vtable);
+	rc::wr32(c.mem, self + 0x580, globals::sprite_vtable);
+	civ3::call_method(c, civ3_sprite_release, self + 0x580);
+	return civ3::call_method(c, civ3_form_destruct, self);
 }
 CIV3_THISCALL(unused_form_delete, 1) { return delete_with(c, civ3_unused_form_destruct, c.ecx, A(0)); }
 CIV3_THISCALL(unused_form_delete_from_surface, 1) {

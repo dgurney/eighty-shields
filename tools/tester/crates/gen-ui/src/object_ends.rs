@@ -489,6 +489,15 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
         }
         // The Campaigns screen at the exit: its members' destructors are the stubs.
         "campaign_screen_destruct" => block(cx, 0x1BAC)?,
+        // The era's splash and the unused form at the exit: their members' destructors are the
+        // stubs.
+        // Its choices (0x694) a radio list whose vbtable places its virtual bases.
+        "era_splash_destruct" => {
+            let at = block(cx, 0x1AE0)?;
+            cx.st.write(at + 0x694, &d(cx.places["radio_list_vbtable"]));
+            at
+        }
+        "unused_form_destruct" => block(cx, 0x5AC)?,
         "history_book_destruct" | "history_book_delete" => history_book(cx, edge)?,
         "history_book_surface_delete" => history_book(cx, edge)? + 0x274,
         // An entry of the history book's lists: its block none or one of the heap.

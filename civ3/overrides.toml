@@ -702,6 +702,10 @@ era_splash = { address = 0x00a40820 }
 # The splash's vtables: its window's and its surface part's.
 era_splash_vtable = { address = 0x0066c418, size = 4 }
 era_splash_part_vtable = { address = 0x0066c404, size = 4 }
+# The scenario screen's (civ3/ui/scenario_screen.cpp), which its destructor
+# sets.
+scenario_screen_vtable = { address = 0x0066eab0, size = 4 }
+scenario_screen_part_vtable = { address = 0x0066ea98, size = 4 }
 # The diplomacy form's byte that it is open (the form's 0xea7), which
 # keeps the person's research and era popups away meanwhile.
 diplomacy_form_open = { address = 0x00a360a7, size = 1 }
@@ -33936,7 +33940,10 @@ level = "readable"
 
 [era_splash_destruct]
 address = 0x00522f50
-recompiled = true
+args = ["ecx=end-object"]
+globals = { radio_list_vbtable = "image" }
+returns = "none"
+level = "readable"
 
 [espionage_screen_initialize]
 address = 0x00528d80
@@ -33992,7 +33999,9 @@ level = "readable"
 
 [unused_form_destruct]
 address = 0x0052bcf0
-recompiled = true
+args = ["ecx=end-object"]
+returns = "none"
+level = "readable"
 
 [unused_form_draw]
 address = 0x0052bd60
@@ -36527,7 +36536,9 @@ recompiled = true
 
 [scenario_screen_destruct]
 address = 0x0059cd50
-recompiled = true
+args = ["ecx=scenario-screen"]
+returns = "none"
+level = "readable"
 
 [scenario_screen_run]
 address = 0x0059ec50
@@ -36613,7 +36624,8 @@ recompiled = true
 
 [scenario_screen_delete]
 address = 0x0059cd30
-recompiled = true
+args = ["ecx=scenario-screen", "one-of:0,1"]
+level = "readable"
 
 [minimap_draw]
 address = 0x0057a7f0

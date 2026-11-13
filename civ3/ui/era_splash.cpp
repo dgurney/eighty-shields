@@ -9,6 +9,8 @@
 #include "civ3/game/player.h"
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
+#include "civ3/ui/radio_list.h"
+#include "civ3/ui/game_popup.h"
 #include "civ3/ui/controls.h"
 
 #include <cstring>
@@ -376,7 +378,9 @@ CIV3_ADAPTER(era_splash_answer, civ3::ui::era_splash_answer);
 CIV3_HAND_WRITTEN(form_construct);
 CIV3_HAND_WRITTEN(radio_list_construct);
 CIV3_HAND_WRITTEN(operator_delete);
-CIV3_RECOMPILED(era_splash_destruct);
+CIV3_HAND_WRITTEN(era_splash_destruct);
+CIV3_HAND_WRITTEN(list_part_destruct);
+CIV3_HAND_WRITTEN(form_destruct);
 
 // The splash's constructor: its form, its choices and its two buttons, the
 // vtables of its window and surface, and no pictures.
@@ -391,6 +395,21 @@ CIV3_THISCALL(era_splash_construct, 0) {
 	self.picture() = 0;
 	self.next_picture() = 0;
 	return self.addr;
+}
+// Its destructor (0x00522f50): its vtables, its buttons (their destructors
+// inlined, the last first), then its choices' (the radio list's own, its
+// list part's and its form's) and its form.
+CIV3_THISCALL(era_splash_destruct, 0) {
+	const civ3::EraSplash self(c, c.ecx);
+	self.vtable() = civ3::globals::era_splash_vtable;
+	self.surface_vtable() = civ3::globals::era_splash_part_vtable;
+	for (const uint32_t at : {civ3::EraSplash::close_at, civ3::EraSplash::ok_at})
+		civ3::ui::destruct_popup_button<civ3::ui::Inline::once>(c, 0, civ3::Button(c, self.addr + at));
+	const uint32_t choices = self.addr + civ3::EraSplash::choices_at;
+	civ3::ui::radio_list_destruct(c, civ3::Form(c, choices + civ3::RadioList::form_at));
+	civ3::call_method(c, civ3_list_part_destruct, choices + civ3::RadioList::base_at);
+	civ3::call_method(c, civ3_form_destruct, choices + civ3::RadioList::form_at);
+	return civ3::call_method(c, civ3_form_destruct, self.addr);
 }
 // Its scalar deleting destructor, slot 0 of its vtable, and the same from
 // its surface's (slot 0xc), which `this` 0x274 into the form is.

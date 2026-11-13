@@ -15,6 +15,7 @@
 #include "civ3/game/map.h"
 #include "civ3/game/paths.h"
 #include "civ3/override.h"
+#include "civ3/ui/game_popup.h"
 #include "civ3/ui/scenario_screen.h"
 
 #include <string>
@@ -56,7 +57,12 @@ CIV3_RECOMPILED(text_spread);
 CIV3_RECOMPILED(_itoa);
 CIV3_RECOMPILED(minimap_draw);
 CIV3_RECOMPILED(scenario_screen_end);
-CIV3_RECOMPILED(scenario_screen_delete);
+CIV3_HAND_WRITTEN(scenario_screen_delete);
+CIV3_HAND_WRITTEN(scenario_screen_destruct);
+CIV3_HAND_WRITTEN(list_box_destruct);
+CIV3_HAND_WRITTEN(list_part_destruct);
+CIV3_HAND_WRITTEN(form_destruct);
+CIV3_HAND_WRITTEN(operator_delete);
 
 namespace {
 
@@ -428,6 +434,34 @@ void scenario_screen_select(Cpu& c, uint32_t self, uint32_t arg) {
 }
 
 } // namespace civ3::ui
+
+// The destructor (0x0059cd50): its vtables; its end (as its run's), its
+// list box (its own destructor's, its list part's, then its form's), its
+// two buttons (their destructors inlined), its surface
+// at 0x59c, then its form.
+CIV3_THISCALL(scenario_screen_destruct, 0) {
+	const uint32_t self = c.ecx;
+	rc::wr32(c.mem, self, civ3::globals::scenario_screen_vtable);
+	rc::wr32(c.mem, self + civ3::Form::surface_at, civ3::globals::scenario_screen_part_vtable);
+	civ3::call_method(c, civ3_scenario_screen_end, self);
+	// The list box's own destructor and its form's take its form part, 0x64
+	// into it, as the popup's choices' do (popup_choices_life.cpp).
+	const uint32_t list = self + list_at;
+	civ3::call_method(c, civ3_list_box_destruct, list + 0x64);
+	civ3::call_method(c, civ3_list_part_destruct, list + 0x5dc);
+	civ3::call_method(c, civ3_form_destruct, list + 0x64);
+	for (const uint32_t at : {ok_at, close_at})
+		civ3::ui::destruct_popup_button<civ3::ui::Inline::once>(c, 0, civ3::Button(c, self + at));
+	civ3::call_method(c, civ3_surface_destruct, self + 0x59c);
+	return civ3::call_method(c, civ3_form_destruct, self);
+}
+// Its deleting destructor (0x0059cd30).
+CIV3_THISCALL(scenario_screen_delete, 1) {
+	const uint32_t self = c.ecx;
+	civ3::call_method(c, civ3_scenario_screen_destruct, self);
+	if (A(0) & 1) civ3::call(c, civ3_operator_delete, {self});
+	return self;
+}
 
 // The surface part's deleting destructor: the screen's, `this` moved back
 // to it.

@@ -1304,6 +1304,7 @@ era_splash_construct = { frame = [], registers = [] }
 era_splash_delete = { frame = [], registers = [] }
 era_splash_delete_from_surface = { frame = [], registers = [] }
 era_splash_destroy = { frame = [], registers = [] }
+era_splash_destruct = { frame = [], registers = [] }
 era_splash_draw = { frame = [], registers = [] }
 era_splash_initialize = { frame = [], registers = [] }
 era_splash_key = { frame = [], registers = [] }
@@ -3150,7 +3151,9 @@ scenario_run = { frame = [], registers = [] }
 scenario_save_to_stream = { frame = [], registers = [] }
 scenario_screen_button = { frame = [], registers = [] }
 scenario_screen_choose = { frame = [], registers = [] }
+scenario_screen_delete = { frame = [], registers = [] }
 scenario_screen_describe = { frame = [], registers = [] }
+scenario_screen_destruct = { frame = [], registers = [] }
 scenario_screen_list = { frame = [], registers = [] }
 scenario_screen_load_art = { frame = [], registers = [] }
 scenario_screen_load_labels = { frame = [], registers = [] }
@@ -4291,6 +4294,7 @@ unused_form_delete = { frame = [], registers = [] }
 unused_form_delete_from_surface = { frame = [], registers = [] }
 unused_form_destroy = { frame = [], registers = [] }
 unused_form_draw = { frame = [], registers = [] }
+unused_form_destruct = { frame = [], registers = [] }
 unused_form_initialize = { frame = [], registers = [] }
 unused_game_popup_a_destroy = { frame = [], registers = [] }
 unused_game_popup_a_initialize = { frame = [], registers = [] }
