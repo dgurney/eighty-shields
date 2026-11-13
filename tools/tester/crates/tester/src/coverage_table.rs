@@ -39,6 +39,11 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the resize to 100 of a vector with storage, and its shrink: the constructor has just made the vector empty (first, last and end none), so its size is 0 and the resize only inserts",
     },
     Unreachable {
+        name: "luxury_list_reset",
+        blocks: &[0x00425C35, 0x00425CA2, 0x00425CA6, 0x00425CB1],
+        reason: "the inlined erase(begin, end)'s copy of [end, end), behind its test of the end against itself (0x00425c33); and the resize's shrink: the reset has just emptied the list (its last set to its first, 0x00425c5d), and its one caller, city_form_draw_luxuries (civ3/ui/city_form_methods.cpp), passes the GOOD count plus one, 1 at least, so the resize only inserts",
+    },
+    Unreachable {
         name: "luxury_list_at",
         blocks: &[0x00425E9B],
         reason: "the range error: its one caller, city_form_draw_luxuries (civ3/ui/city_form_methods.cpp), asks only for an index below the size of a list with entries",

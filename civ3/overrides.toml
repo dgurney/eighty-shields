@@ -22963,7 +22963,7 @@ level = "readable"
 
 [luxury_list_reset]
 address = 0x00425c20
-args = ["ecx=city-form-luxury-list", "span:0,60"]
+args = ["ecx=city-form-luxury-list", "span:1,60"]
 returns = "none"
 level = "readable"
 

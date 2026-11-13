@@ -5749,3 +5749,56 @@ why = "the main screen's map view's flags, 0 from its construction, which its wr
 ["text_spread:s3"]
 values = [1, 2]
 why = "the spaces after each character, the constants its callers push: 2 for the advisors' and screens' titles, 1 at 0x00497f91 and 0x0049800e"
+
+# #342's last part.
+["kind:popup-choices-chosen-x"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (the popup choices' dispatch and its thunks are their form's mouse slots, called only through its vtable, civ3/ui/popup_choices_dispatch.cpp)"
+
+["kind:popup-choices-chosen-y"]
+lo = -32768
+hi = 32767
+why = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, the pointer anywhere on the screen and the window anywhere on it, in the 16-bit signed words of the mouse messages (the popup choices' dispatch and its thunks are their form's mouse slots, called only through its vtable, civ3/ui/popup_choices_dispatch.cpp)"
+
+["kind:popup-choices-chosen-key"]
+mask = 0x700ff
+why = "a key slot's code: window_key_down (0x00605f10) and window_raw_key_down (0x00606000) pass the virtual key with the bits 0x10000, 0x20000 and 0x40000 of Shift, Ctrl and Alt held; any key the keyboard gives (the popup choices' key slot, 0x90, and its dispatch)"
+
+["popup_choices_refresh:s0"]
+values = [0, 1]
+why = "the focus slot's flag (slot 0xf0 of the choices' form): the focus's move tells the control losing it 0 and the one taking it 1 (0x006048cd, 0x006049e6; 0x00604a0d, 0x006050ed)"
+
+["popup_choices_slot_f0:s0"]
+values = [0, 1]
+why = "the focus slot's flag (slot 0xf0 of the choices' form): the focus's move tells the control losing it 0 and the one taking it 1 (0x006048cd, 0x006049e6; 0x00604a0d, 0x006050ed)"
+
+["method_zero_2:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "a folded body that many classes' vtables share (civ3/game/folded_methods.cpp), called through those vtables with each class's own arguments, which nothing bounds; the body reads none of them"
+
+["method_zero_2:s1"]
+lo = -2147483648
+hi = 2147483647
+why = "a folded body that many classes' vtables share (civ3/game/folded_methods.cpp), called through those vtables with each class's own arguments, which nothing bounds; the body reads none of them"
+
+["map_draw_tile_yields:s3"]
+lo = -32768
+hi = 32767
+why = "the tile's screen x of the city screen's yields (city_form_draw_yields, civ3/ui/city_form.cpp, and city_form_draw_highlighted_yields, civ3/ui/city_form_methods.cpp): main_screen_tile_to_point's x of the city's tile (civ3/ui/map_view.cpp), half a tile's width a step from the view's first tile the short way round a map of up to 362 tiles, plus half a tile a step of the tile's neighbour offset; nothing clips it to the screen"
+
+["map_draw_tile_yields:s4"]
+lo = -32768
+hi = 32767
+why = "the tile's screen y of the city screen's yields (city_form_draw_yields, civ3/ui/city_form.cpp, and city_form_draw_highlighted_yields, civ3/ui/city_form_methods.cpp): main_screen_tile_to_point's y of the city's tile (civ3/ui/map_view.cpp), half a tile's height a step from the view's first tile the short way round a map of up to 362 tiles, plus half a tile a step of the tile's neighbour offset; nothing clips it to the screen"
+
+["scenario_unit_art_path:s3"]
+lo = 0
+hi = 31
+why = "the city's owner, a player's index, which its one caller passes (load_animation_of, civ3/ui/city_form.cpp); the function reads it not"
+
+["luxury_list_reset:s0"]
+lo = 1
+hi = 2147483647
+why = "the scenario's GOOD count plus one, which its one caller passes (city_form_draw_luxuries, civ3/ui/city_form_methods.cpp), of a count the loader reads unchecked (g:scenario_good_count)"
