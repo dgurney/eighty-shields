@@ -640,7 +640,7 @@ unreachable = [0x004a0640, 0x0052ddb0, 0x0052de90, 0x005426b0, 0x0058bea0, 0x005
 [subsystems.scenario]
 title = "the scenario data: the rules' records and readers"
 issue = 81
-rest = [279, 321, 337, 338, 341, 342]
+rest = [279, 321, 337, 341, 342]
 entries = ["biq_*", "scenario_*", "terrain*", "unit_type*", "resource*", "int_list_*", "flavor_vector_*"]
 # The texts and art read again after a scenario loads, and the scenario
 # screen's list.
@@ -649,7 +649,7 @@ addresses = [0x0059a760, 0x0059fc70]
 [subsystems.map]
 title = "the map and its tiles"
 issue = 108
-rest = [337, 338, 341, 342]
+rest = [337, 341, 342]
 entries = ["map_*", "tile_*", "neighbor_offset", "city_owner_at", "building_owner_at", "combat_occupier_at",
            "occupier_at", "holder_at", "count_units_at", "count_units_at_unit", "find_nearest_city",
            "path_finder_*"]
@@ -698,7 +698,7 @@ entries = ["unit_move", "unit_step", "unit_can_perform_command", "unit_work_simp
 [subsystems.players]
 title = "players"
 issue = 108
-rest = [280, 283, 337, 338, 341]
+rest = [280, 283, 337, 341]
 entries = ["player_*", "race_player", "race_in_play", "government_leader_title", "palace_add_levels"]
 # The player's, but the AI's slots 0x1c, 0x54 and 0x58, and its base's.
 # The player setup screen's.
@@ -711,7 +711,7 @@ addresses = [0x00561440, 0x00561480, 0x0055a8d0, 0x0055aa10, 0x0055a7e0, 0x004a8
 [subsystems.cities]
 title = "cities and their turn"
 issue = 108
-rest = [234, 236, 337, 338, 341, 342]
+rest = [234, 236, 337, 341, 342]
 entries = ["city_*", "culture_building_points", "culture_opinion", "culture_add_turn"]
 # The city's, but the AI's slots 0x3c and 0x58, and its base's.
 vtables = [[0x0066dc78, 15], [0x0066dcb8, 6], [0x0066dcd4, 5], [0x00668fa8, 28]]
@@ -917,7 +917,7 @@ vtables = [[0x00670194, 4]]
 [subsystems.interface]
 title = "the interface: the game's screens"
 issue = 239
-rest = [58, 234, 236, 238, 279, 280, 283, 337, 338, 341, 342]
+rest = [58, 234, 236, 238, 279, 280, 283, 337, 341, 342]
 entries = ["main_screen_key_down", "main_screen_issue_command", "main_gui_button_press",
            "main_screen_right_click_tile", "animator_update", "city_form_show", "diplomacy_form_do_diplomacy",
            "popup_show", "game_start", "civilopedia_open",
@@ -1099,8 +1099,7 @@ addresses = [0x00538960, 0x00538d30, 0x00542330, 0x00542450]
 # The report's rows of the game's code that no subsystem's seeds dominate:
 # what only the subsystems' code reaches, and the rest.
 [shared]
-rest = [234, 236, 279, 280, 283, 322, 324, 325, 326, 337, 338, 341, 342]
+rest = [234, 236, 279, 280, 283, 322, 324, 325, 326, 337, 341, 342]
 
 [none]
-rest = [59, 234, 236, 237, 238, 279, 280, 283, 320, 321, 322, 324, 325, 326, 337, 338,
-        341, 342]
+rest = [59, 234, 236, 237, 238, 279, 280, 283, 320, 321, 322, 324, 325, 326, 337, 341, 342]
