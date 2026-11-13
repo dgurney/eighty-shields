@@ -4294,6 +4294,7 @@ unit_rows_reset = { frame = [], registers = [] }
 unit_rows_resize = { frame = [], registers = [] }
 unit_rows_size = { frame = [], registers = [] }
 unit_sacrifice = { frame = [], registers = [] }
+unit_sacrifice_culture = { frame = [], registers = [] }
 unit_score_kill = { frame = [], registers = [] }
 unit_seek_colony = { frame = [], registers = [] }
 unit_select = { frame = [], registers = [] }

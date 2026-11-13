@@ -24,7 +24,7 @@ CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(text_param_int);
 CIV3_RECOMPILED(animator_play_unit);
 CIV3_RECOMPILED(main_screen_tile_on_screen);
-CIV3_RECOMPILED(unit_sacrifice_culture);
+CIV3_HAND_WRITTEN(unit_sacrifice_culture);
 
 namespace civ3::ui {
 

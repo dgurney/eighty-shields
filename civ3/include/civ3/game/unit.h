@@ -836,6 +836,8 @@ void disband(rc::Cpu& c, Unit u);
 // network game, whose unit stays at full hit points; others go), the
 // owner's culture more by the same and the screen player told
 // SACRIFICE_REPORT. Whether it was.
+// The culture its sacrifice gives the city it stands in.
+int32_t sacrifice_culture(rc::Cpu& c, Unit u);
 bool sacrifice(rc::Cpu& c, Unit u);
 void join_city(rc::Cpu& c, Unit u, City city);
 void hurry_production(rc::Cpu& c, Unit u);
@@ -1058,6 +1060,7 @@ CIV3_NATIVE(thiscall, civ3::units::precision_strike, unit_precision_strike);
 CIV3_NATIVE(thiscall, civ3::units::try_flying_over_tile, unit_try_flying_over_tile);
 CIV3_NATIVE(thiscall, civ3::units::upgrade, unit_upgrade);
 CIV3_NATIVE(thiscall, civ3::units::disband, unit_disband);
+CIV3_NATIVE(thiscall, civ3::units::sacrifice_culture, unit_sacrifice_culture);
 CIV3_NATIVE(thiscall, civ3::units::sacrifice, unit_sacrifice);
 CIV3_NATIVE(thiscall, civ3::units::join_city, unit_join_city);
 CIV3_NATIVE(thiscall, civ3::units::hurry_production, unit_hurry_production);

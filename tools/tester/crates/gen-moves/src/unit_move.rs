@@ -3697,6 +3697,26 @@ pub fn value_of(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<i64> {
             if cx.ctx.function == "unit_ai_upgrade" {
                 leader_upgrade(cx, u);
             }
+            if cx.ctx.function == "unit_sacrifice_culture" {
+                // Mostly in a city, as unit_sacrifice asks it only there: the unit at one of the world's cities.
+                let cities = city_query(cx.ctx).cities.clone();
+                if !cities.is_empty() && cx.rng.random() < 0.8 {
+                    let (x, y) = read_shorts(cx.st, cx.rng.choice(&cities) + CITY_X);
+                    cx.st.write32(u + 0x24, x);
+                    cx.st.write32(u + 0x28, y);
+                }
+                // Now and then improvements of BLDG flag 0x20000000 (bit 29, a file's flag), which double a
+                // sacrifice's culture.
+                let records = read32(cx.st, cx.places["scenario_buildings"]);
+                let n = read32(cx.st, cx.places["scenario_building_count"]);
+                for i in 0..n {
+                    if cx.rng.random() < 0.3 {
+                        let at = records + cq::BUILDING_SIZE * i + cq::BUILDING_FLAGS;
+                        let flags = read32(cx.st, at) | 0x2000_0000;
+                        cx.st.write32(at, flags);
+                    }
+                }
+            }
             // The unit's list item, which the unit list's slots point to, where the item vtable's methods take it.
             return Ok(match base {
                 "move-game" => cx.places["game"],

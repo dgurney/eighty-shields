@@ -10,7 +10,9 @@
 
 #include "civ3/game/animation_queue.h"
 #include "civ3/game/biq/civilization.h"
+#include "civ3/game/biq/building.h"
 #include "civ3/game/biq/game_rules.h"
+#include "civ3/game/biq/government.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/city.h"
 #include "civ3/game/fighter.h"
@@ -62,7 +64,7 @@ CIV3_HAND_WRITTEN(unit_disembark);
 CIV3_HAND_WRITTEN(unit_despawn);
 CIV3_HAND_WRITTEN(unit_add_to_army);
 CIV3_HAND_WRITTEN(unit_update_sight);
-CIV3_RECOMPILED(unit_sacrifice_culture);
+CIV3_HAND_WRITTEN(city_nationals_share);
 CIV3_HAND_WRITTEN(city_recompute_cultural_level);
 
 namespace {
@@ -308,6 +310,37 @@ void disband(rc::Cpu& c, Unit u) {
 	despawn_unit(c, outer, u, {0, 1, 0, 0, 0, 0, 0});
 }
 
+// The culture a sacrifice of the unit gives the city it stands in: its
+// type's cost to its owner times sacrifice_culture_rate, over ten; none in
+// a city of a xenophobic government where less than 0.51 of the citizens
+// are of its owner's race (city_nationals_share, compared on the x87);
+// twice for each improvement the city has, not obsolete, of BLDG flag
+// 0x20000000.
+int32_t sacrifice_culture(rc::Cpu& c, Unit u) {
+	constexpr uint32_t depth = 0xc, loop = 0x10;
+	constexpr uint32_t doubles_sacrifice = 0x20000000;
+	const int32_t cost = direct_at<players::unit_cost>(c, depth, player_of(c, u.owner()), u.type(), false);
+	int32_t culture = static_cast<int32_t>(u32(cost) * u32(Field<int32_t>(c.mem, globals::sacrifice_culture_rate))) / 10;
+	const City city = direct_at<map::city_at>(c, depth, u.x(), u.y());
+	if (!city) return culture;
+	const biq::Government gov = Ptr<biq::Government>(c.mem, globals::scenario_governments)[u32(
+		of_player<int32_t>(c, globals::players_government, city.owner()))];
+	if (gov.xenophobic()) {
+		method_at(c, depth, civ3_city_nationals_share, city.addr);
+		rc::fcom(c, FST(0), rc::ldf32(c.mem, globals::float_0_51));
+		rc::fpop(c);
+		const uint32_t f = (c.fpu.sw >> 8) & 5;
+		if (f == 1 || f == 4) return 0;
+	}
+	for (int32_t b = 0; b < Field<int32_t>(c.mem, globals::scenario_building_count); ++b) {
+		if (!direct_at<cities::has_improvement>(c, loop, city, b, true)) continue;
+		if (direct_at<cities::improvement_obsolete>(c, loop, city, b)) continue;
+		if (Ptr<biq::Building>(c.mem, globals::scenario_buildings)[u32(b)].flags() & doubles_sacrifice)
+			culture = static_cast<int32_t>(u32(culture) * 2);
+	}
+	return culture;
+}
+
 // The frame's name of the unit is 0x104 below the entry esp, its calls
 // 0x128 deep before the first that the city's tile passes, 0x130 after.
 bool sacrifice(rc::Cpu& c, Unit u) {
@@ -319,7 +352,7 @@ bool sacrifice(rc::Cpu& c, Unit u) {
 	if (!direct_at<map::city_at>(c, outer, u.x(), u.y())) return false;
 	const int32_t x = u.x(), y = u.y(), owner = u.owner();
 	const City city = direct_at<map::city_at>(c, depth, x, y);
-	const auto worth = static_cast<int32_t>(method_at(c, depth, civ3_unit_sacrifice_culture, u.addr));
+	const auto worth = static_cast<int32_t>(direct_at<sacrifice_culture>(c, depth, u));
 	// Up to the culture of a city's victory (victory.cpp's
 	// city_culture_to_win).
 	const int32_t most = the_game(c).unknown_340()[1];
@@ -755,6 +788,7 @@ void leave_group(rc::Cpu& c, Unit u) {
 CIV3_ADAPTER(city_not_capped_or_starving, civ3::cities::not_capped_or_starving);
 CIV3_ADAPTER(unit_upgrade, civ3::units::upgrade);
 CIV3_ADAPTER(unit_disband, civ3::units::disband);
+CIV3_ADAPTER(unit_sacrifice_culture, civ3::units::sacrifice_culture);
 CIV3_ADAPTER(unit_sacrifice, civ3::units::sacrifice);
 CIV3_ADAPTER(unit_join_city, civ3::units::join_city);
 CIV3_ADAPTER(unit_hurry_production, civ3::units::hurry_production);

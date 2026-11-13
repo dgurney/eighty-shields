@@ -441,6 +441,9 @@ marketplace_luxury_faces = { address = 0x00665868, size = 0x30 }
 # The share of its race below which a xenophobic government's city gathers
 # no culture (0.51), and the key of the message of a city's pollution.
 float_0_51 = { address = 0x00669060, size = 4 }
+# The culture per ten gold of a unit's cost that its sacrifice gives (20 in
+# the image; unit_sacrifice_culture reads it, nothing writes it by name).
+sacrifice_culture_rate = { address = 0x0072edf4 }
 str_pollution = { address = 0x006861e0, size = 10 }
 # What a city's production shows and asks: the city screen (C3X's
 # p_city_form) and whether it is open [guess], the flag that zooms to a city
@@ -13053,7 +13056,9 @@ level = "native"
 # doubled by some of its city's improvements.
 [unit_sacrifice_culture]
 address = 0x005c2d60
-recompiled = true
+args = ["ecx=move-unit"]
+globals = { map = "map-world", sacrifice_culture_rate = "image", float_0_51 = "image" }
+level = "native"
 
 [unit_sacrifice]
 address = 0x005c2e80
