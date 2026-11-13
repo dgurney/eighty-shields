@@ -13,7 +13,7 @@
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(game_preferences_for);
 CIV3_RECOMPILED(main_screen_show_tile);
-CIV3_RECOMPILED(animator_start_battle);
+CIV3_RECOMPILED(animator_collect_units);
 CIV3_RECOMPILED(animator_run);
 CIV3_RECOMPILED(animator_wait);
 CIV3_RECOMPILED(animator_play_unit);

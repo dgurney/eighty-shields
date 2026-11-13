@@ -138,6 +138,14 @@ void animator_forget_unit(rc::Cpu& c, Animator self, Unit u);
 // list has none); placed by its view, its frame's rectangle (0x005cbc30)
 // added to `changed`, and drawn where its 400 is set (0x005cbf50).
 void animator_draw_units(rc::Cpu& c, Animator self, uint32_t changed, uint8_t x_wrap, uint8_t y_wrap);
+// The units to animate gathered anew (0x004ef410, which a battle's start
+// and the frame ask for): the old ones' and, in a network game, every
+// unit's 24d cleared; then from the screen's tiles, right to left and top
+// to bottom, the unit shown on each that moves, fights or is seen
+// (0x004f0d20), the one shown under a moving or fighting one where its
+// player sees it, but in a network game one whose 250 is set; up to 0x3ff;
+// and the battle's units of an id.
+void animator_collect_units(rc::Cpu& c, Animator self);
 // The map's list of tiles to redraw (main_screen.h's map_list, an MSVC
 // vector of their x and y words) with [first, last) erased: the rest moved
 // down, the freed places set to -1 (0x004f0cd0); gives `first`.
@@ -161,3 +169,4 @@ CIV3_NATIVE(thiscall, civ3::ui::animator_draw_deaths, animator_draw_deaths);
 CIV3_NATIVE(thiscall, civ3::ui::animator_remove_animation, animator_remove_animation);
 CIV3_NATIVE(thiscall, civ3::ui::animator_forget_unit, animator_forget_unit);
 CIV3_NATIVE(thiscall, civ3::ui::animator_draw_units, animator_draw_units);
+CIV3_NATIVE(thiscall, civ3::ui::animator_collect_units, animator_collect_units);

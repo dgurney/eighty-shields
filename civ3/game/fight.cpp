@@ -32,7 +32,7 @@ CIV3_RECOMPILED(fighter_animate_end);
 CIV3_RECOMPILED(fighter_animate_start);
 CIV3_RECOMPILED(main_screen_unit_on_screen);
 CIV3_RECOMPILED(main_screen_show_tile);
-CIV3_RECOMPILED(animator_start_battle);
+CIV3_RECOMPILED(animator_collect_units);
 CIV3_RECOMPILED(animator_run);
 CIV3_RECOMPILED(animator_wait);
 CIV3_RECOMPILED(animator_play_unit);
@@ -120,7 +120,7 @@ struct Battle {
 
 	void wait(uint32_t ms) { civ3::method_at(c, depth, civ3_animator_wait, civ3::globals::animator, {ms, 0}); }
 	void run() { civ3::method_at(c, depth, civ3_animator_run, civ3::globals::animator); }
-	void start_battle() { civ3::method_at(c, depth, civ3_animator_start_battle, civ3::globals::animator); }
+	void collect_units() { civ3::method_at(c, depth, civ3_animator_collect_units, civ3::globals::animator); }
 	void play(const Unit& u, int32_t kind) {
 		civ3::method_at(c, depth, civ3_animator_play_unit, civ3::globals::animator,
 		                {u.addr, static_cast<uint32_t>(kind), 0});
@@ -326,7 +326,7 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 			if (b.shows()) {
 				b.def().unknown_1dc() = 0;
 				bombarder.unknown_1dc() = 1;
-				b.start_battle();
+				b.collect_units();
 				if (b.sees(b.att(), b.def()))
 					method_at(c, depth, civ3_unit_play_attack_animation, bombarder.addr,
 					          {static_cast<uint32_t>(f.defence_direction().get())});
@@ -334,7 +334,7 @@ bool fight(rc::Cpu& c, Fighter f, Unit attacker, int32_t direction, Unit candida
 					b.sleep(no_animation);
 				bombarder.unknown_1dc() = 0;
 				b.def().unknown_1dc() = 1;
-				b.start_battle();
+				b.collect_units();
 			}
 			direct_at<defensive_bombard_damage>(c, depth, f, bombarder, b.att());
 		}

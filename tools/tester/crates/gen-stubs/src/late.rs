@@ -745,7 +745,7 @@ fn late_0(t: &mut Tables) {
         (0x004c1320, "city_bombard_building"), (0x004c1470, "city_naval_bombard_building"),
         (0x004a36c0, "fighter_air_bombard_targets"), (0x004e69f0, "main_screen_tile_on_screen"),
         (0x004ed220, "main_screen_map_message"), (0x004df6b0, "main_screen_show_tile"),
-        (0x004ef410, "animator_start_battle"), (0x004eeb20, "animator_run"), (0x004f0010, "animator_wait"),
+        (0x004ef410, "animator_collect_units"), (0x004eeb20, "animator_run"), (0x004f0010, "animator_wait"),
         (0x004f00f0, "animator_play_unit"), (0x004697b0, "mp_check_current_combat"),
         (0x005540d0, "message_log_add"),
         (0x00537700, "play_sound_effect"), (0x0046b9f0, "mp_send_unit_animation"),

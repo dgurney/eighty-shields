@@ -459,6 +459,11 @@ lo = 0
 hi = 1
 why = "a byte that unit_init sets to 1 (civ3/game/unit.cpp) and a strike's end clears (civ3/game/unit_strikes.cpp), which nothing else writes but through the whole unit's copy"
 
+["units[]|unknown_259"]
+lo = 0
+hi = 1
+why = "a byte that a unit's init and spawn clear (civ3/game/unit.cpp, unit_spawn.cpp) and a strike's animation sets to 1 (civ3/game/strike_animations.cpp, 0x005c928e), as a byte flag"
+
 ["units[]|animation.kind"]
 lo = 0
 hi = 18

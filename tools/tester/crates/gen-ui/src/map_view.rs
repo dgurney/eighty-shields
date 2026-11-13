@@ -580,6 +580,49 @@ fn units_animator(cx: &mut Cx) -> R<i64> {
     place_sparse(cx, &data)
 }
 
+/// The animator as its gathering of the units to animate finds it: a units' world's units animated now (its
+/// timers) and in the battle's units (a vector), their flags of moving and fighting and being animated (the
+/// 24d to 250, 259, 5d), their animations loaded or not (111); the screen's tiles (main_screen's 0x4e70 to
+/// 0x4e7c), a few columns and rows of the map, and the unit main_screen_unit_at's stub shows on them (the
+/// global screen's 0x5000), one of the world's or none.
+fn collect_animator(cx: &mut Cx) -> R<i64> {
+    use civ3_gen_units::unit_queries::{self as uq, Query};
+    cx.ctx.unit_kinds.insert("units-animator");
+    if cx.ctx.get::<Query>().is_none() {
+        uq::make_world(cx, None)?;
+    }
+    let q = cx.ctx.get::<Query>().cloned().expect("the world just made");
+    let m = cx.ctx.world_map.clone().expect("a units' world's map");
+    let all: Vec<i64> = [q.unit].iter().chain(&q.stack).chain(&q.near).copied().collect();
+    for u in &all {
+        for at in [0x24D, 0x24E, 0x24F, 0x250, 0x259, 0x5D] {
+            let v = u8::from(cx.rng.random() < 0.3);
+            cx.st.write(u + at, &[v]);
+        }
+        cx.st.write(u + 0x27C + 0x111, &[cx.rng.randrange_to(2) as u8]);
+    }
+    let n = cx.rng.randrange_to(all.len() as i64 + 1);
+    let timers: Vec<i64> = cx.rng.sample(&all, n as usize);
+    let mut data = Sparse::new(ANIMATOR_SIZE);
+    data.put(8, &words(&timers));
+    data.put_u32(0x1008, timers.len() as i64);
+    let battle: Vec<i64> = all.iter().filter(|_| cx.rng.random() < 0.3).copied().collect();
+    let room = battle.len() as i64 + 1;
+    let mut bytes = words(&battle);
+    bytes.extend_from_slice(&[0; 4]);
+    let items = place_bytes(cx, &bytes)?;
+    data.put(0x1900, &words(&[items, items + 4 * battle.len() as i64, items + 4 * room]));
+    let screen = cx.places["main_screen"];
+    let left = cx.rng.randrange_to(m.width.max(1));
+    let top = cx.rng.randrange_to(m.height.max(1));
+    let right = left + cx.rng.randrange(0, 4);
+    let bottom = top + cx.rng.randrange(-1, 3);
+    cx.st.write(screen + 0x4E70, &words(&[left, right, top, bottom]));
+    let shown = if cx.rng.random() < 0.8 { cx.rng.choice(&all) } else { 0 };
+    cx.st.write(screen + 0x5000, &d(shown));
+    place_sparse(cx, &data)
+}
+
 /// The map's list of tiles to redraw (main_screen.h's map_list, at its global): an MSVC vector of x and y words,
 /// a few of them in room for more; the range animator_update erases, the whole of it.
 fn map_list(cx: &mut Cx) -> R<i64> {
@@ -630,6 +673,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "effects-animator" => int(effects_animator(cx)?),
         "battle-animator" => int(battle_animator(cx)?),
         "units-animator" => int(units_animator(cx)?),
+        "collect-animator" => int(collect_animator(cx)?),
         "animated-unit" => {
             let BattleUnits(units) = cx.ctx.get::<BattleUnits>().cloned().expect("an animated-unit needs a battle-animator");
             int(cx.rng.choice(&units))
@@ -667,6 +711,7 @@ pub fn module() -> Module {
         KindDecl::new("view-animator", 1),
         KindDecl::new("effects-animator", 1),
         kind("units-animator", 1, &["thiscall1", "thiscall2"]).wide(),
+        kind("collect-animator", 1, &["thiscall1", "thiscall2"]).wide(),
         KindDecl::new("battle-animator", 1),
         KindDecl::new("animated-unit", 1),
         KindDecl::new("animator-effect", 1),

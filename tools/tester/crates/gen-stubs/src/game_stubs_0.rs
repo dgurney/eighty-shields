@@ -314,7 +314,7 @@ fn game_stubs_0_1(t: &mut Tables) {
     // (a capture's is a `sete al` above what eax held).
     t.game("main_screen_map_message", g(4, rl(&["ret 16"])).this().game().bytes(&[3]));
     t.game("main_screen_show_tile", g(2, rl(&["ret 8"])).this().game());
-    t.game("animator_start_battle", g(0, rl(&["ret"])).this().game());
+    t.game("animator_collect_units", g(0, rl(&["ret"])).this().game());
 }
 
 fn game_stubs_0_2(t: &mut Tables) {

@@ -21,7 +21,12 @@ CIV3_RECOMPILED(form_fill_area);
 CIV3_RECOMPILED(main_gui_animate);
 CIV3_RECOMPILED(main_screen_goto_path);
 CIV3_RECOMPILED(main_screen_mode_path);
-CIV3_RECOMPILED(animator_start_battle);
+CIV3_HAND_WRITTEN(animator_collect_units);
+CIV3_HAND_WRITTEN(map_wrap_x);
+CIV3_HAND_WRITTEN(map_wrap_y);
+CIV3_HAND_WRITTEN(main_screen_unit_at);
+CIV3_HAND_WRITTEN(player_sees_tile);
+CIV3_RECOMPILED(unit_seen_by);
 CIV3_RECOMPILED(animator_queue_units);
 CIV3_RECOMPILED(animations_step);
 CIV3_RECOMPILED(rect_set);
@@ -76,6 +81,10 @@ void end_message(Animator self, MapMessage m) {
 }
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
+
+// The debug bits (Game::debug_bits) that a network game clears, and the one
+// that shows everything (as unit_move.cpp's).
+constexpr uint32_t network_cleared = 0x0c, reveal_all = 0x08;
 
 // The map's form on the main screen (C3X's Units_Control, the screen's
 // 0x4ed8) and its surface, the screen's surface, and the interface.
@@ -182,7 +191,7 @@ void animator_update(rc::Cpu& c, Animator self) {
 		drawn = true;
 	}
 	if (!Field<int32_t>(c.mem, globals::animator_frames) || drawn) {
-		method_at(c, depth, civ3_animator_start_battle, self.addr);
+		method_at(c, depth, civ3_animator_collect_units, self.addr);
 		method_at(c, depth, civ3_animator_queue_units, self.addr, {self.animations().addr});
 	}
 	// The cursor's state by the mode, kept where the screen asks it to.
@@ -578,6 +587,69 @@ void animator_draw_units(rc::Cpu& c, Animator self, uint32_t changed, uint8_t x_
 	}
 }
 
+void animator_collect_units(rc::Cpu& c, Animator self) {
+	constexpr uint32_t depth = 0x24, early = 0x20;
+	for (int32_t k = 0; k < self.timer_count(); ++k) {
+		const Unit u(c, self.timers()[u32(k)]);
+		u.unknown_24d() = 0;
+		if (u.animation().unknown_111()) u.animation().unknown_12c() = 0;
+	}
+	const IdList units = the_unit_list(c);
+	if (static_cast<uint8_t>(call_at(c, early, civ3_is_multiplayer)))
+		for (int32_t id = 0; id <= units.last(); ++id)
+			if (const Unit u{c, units.object(id)}) u.unknown_24d() = 0;
+	self.timer_count() = 0;
+	const auto add = [&](const Unit& u) {
+		self.timers()[u32(self.timer_count())] = u.addr;
+		self.timer_count() = self.timer_count() + 1;
+	};
+	const Map map = the_map(c);
+	const MainScreen screen = the_main_screen(c);
+	const Game game = the_game(c);
+	for (int32_t y = screen.screen_tile_top(); y <= screen.screen_tile_bottom(); ++y) {
+		for (int32_t x = screen.screen_tile_right() - 1; x >= screen.screen_tile_left(); --x) {
+			const int32_t wx = static_cast<int32_t>(method_at(c, depth, civ3_map_wrap_x, globals::map, {u32(x)}));
+			const int32_t wy = static_cast<int32_t>(method_at(c, depth, civ3_map_wrap_y, globals::map, {u32(y)}));
+			if (wx < 0 || wx >= map.width() || wy < 0 || wy >= map.height() || ((wx ^ wy) & 1)) continue;
+			const Unit u(c, method_at(c, depth, civ3_main_screen_unit_at, screen.addr, {u32(wx), u32(wy), 0}));
+			if (!u || u.unknown_259()) continue;
+			if (!u.unknown_24f() && !u.unknown_24e() &&
+			    !static_cast<uint8_t>(method_at(c, depth, civ3_unit_seen_by, u.addr, {rc::rd32(c.mem, globals::screen_player), u32(wx), u32(wy)})))
+				continue;
+			if (self.timer_count() >= 0x3ff) continue;
+			if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) && u.unknown_250()) continue;
+			// The unit shown under a moving or fighting one, out of any
+			// container, where the screen's player sees its tile or has its
+			// owner's military map, or everything is shown.
+			if (u.unknown_5d() || u.unknown_24e()) {
+				const Unit under(c, method_at(c, depth, civ3_main_screen_unit_at, screen.addr, {u32(wx), u32(wy), u.addr}));
+				if (under && under.container() == -1) {
+					const int32_t p = static_cast<int32_t>(rc::rd32(c.mem, globals::screen_player));
+					if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer))) game.debug_bits() = game.debug_bits() & ~network_cleared;
+					bool shown = (game.debug_bits() & reveal_all) == reveal_all;
+					if (!shown) {
+						const int32_t ty = wy == -1 ? under.y() : wy, tx = wx == -1 ? under.x() : wx;
+						shown = static_cast<uint8_t>(method_at(c, depth, civ3_player_sees_tile, player(c, u32(p)).addr, {u32(tx), u32(ty)})) ||
+						        (Field<uint32_t>(c.mem, globals::players_contact + u32(p) * sizeof(PlayerLayout) + 4 * u32(under.owner())) &
+						         Player::military_map);
+					}
+					if (shown) {
+						add(under);
+						under.unknown_24d() = 1;
+					}
+				}
+			}
+			u.unknown_24d() = 1;
+			if (!u.unknown_24e()) add(u);
+		}
+	}
+	const biq::IntVector battle = self.battle_units();
+	for (uint32_t j = 0; battle.first() && j < u32(static_cast<int32_t>(battle.last().get() - battle.first().get()) >> 2); ++j) {
+		const Unit b(c, u32(battle.first()[j]));
+		if (b.id() >= 0) add(b);
+	}
+}
+
 uint32_t map_list_erase(rc::Cpu& c, uint32_t list, uint32_t first, uint32_t last) {
 	const uint32_t end = rc::rd32(c.mem, list + 8);
 	uint32_t to = first;
@@ -604,3 +676,4 @@ CIV3_ADAPTER(animator_draw_deaths, civ3::ui::animator_draw_deaths);
 CIV3_ADAPTER(animator_remove_animation, civ3::ui::animator_remove_animation);
 CIV3_ADAPTER(animator_forget_unit, civ3::ui::animator_forget_unit);
 CIV3_ADAPTER(animator_draw_units, civ3::ui::animator_draw_units);
+CIV3_ADAPTER(animator_collect_units, civ3::ui::animator_collect_units);

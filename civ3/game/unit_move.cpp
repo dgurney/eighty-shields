@@ -55,7 +55,7 @@ CIV3_RECOMPILED(main_screen_redraw_explored_tile);
 CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_RECOMPILED(main_screen_unit_on_screen);
 CIV3_RECOMPILED(animator_run);
-CIV3_RECOMPILED(animator_start_battle);
+CIV3_RECOMPILED(animator_collect_units);
 CIV3_HAND_WRITTEN(game_preferences_for);
 CIV3_HAND_WRITTEN(player_civ_adjective);
 CIV3_HAND_WRITTEN(player_civ_noun);
@@ -917,7 +917,7 @@ int32_t step(rc::Cpu& c, Unit u, int32_t direction, bool fast, uint32_t unused, 
 				u.unknown_250() = 1;
 			}
 			u.unknown_1dc() = 1;
-			method_at(c, depth, civ3_animator_start_battle, globals::animator);
+			method_at(c, depth, civ3_animator_collect_units, globals::animator);
 			if (!free) {
 				if (!multiplayer(c, depth))
 					method_at(c, depth, civ3_unit_animate_move, u.addr, {u32(x), u32(y), u32(direction), follow, 0});
@@ -960,7 +960,7 @@ int32_t step(rc::Cpu& c, Unit u, int32_t direction, bool fast, uint32_t unused, 
 				}
 				if (start) {
 					Field<uint8_t>(c.mem, globals::animating) = 1;
-					method_at(c, depth, civ3_animator_start_battle, globals::animator);
+					method_at(c, depth, civ3_animator_collect_units, globals::animator);
 					run = true;
 				}
 			}
@@ -1156,7 +1156,7 @@ int32_t teleport(rc::Cpu& c, Unit u, int32_t x, int32_t y, Unit telepad) {
 			u.unknown_250() = 1;
 		}
 		u.unknown_1dc() = 1;
-		method_at(c, inner, civ3_animator_start_battle, globals::animator);
+		method_at(c, inner, civ3_animator_collect_units, globals::animator);
 		u.unknown_1dc() = 0;
 		u.unknown_24f() = 0;
 		u.unknown_250() = 0;

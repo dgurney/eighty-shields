@@ -115,6 +115,7 @@ pub const UI_ORDER: &[&str] = &[
     "effects-animator",
     "battle-animator",
     "units-animator",
+    "collect-animator",
     "animated-unit",
     "animator-effect",
     "marker-animator",

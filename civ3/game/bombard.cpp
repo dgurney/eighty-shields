@@ -35,7 +35,7 @@ CIV3_HAND_WRITTEN(city_naval_bombard_building);
 CIV3_RECOMPILED(main_screen_tile_on_screen);
 CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_RECOMPILED(main_screen_show_tile);
-CIV3_RECOMPILED(animator_start_battle);
+CIV3_RECOMPILED(animator_collect_units);
 CIV3_RECOMPILED(animator_run);
 CIV3_RECOMPILED(animator_wait);
 CIV3_RECOMPILED(animator_play_unit);
@@ -316,7 +316,7 @@ void bombard_tile(rc::Cpu& c, Fighter f, Unit u, int32_t direction, int32_t x, i
 		if (!multiplayer(c))
 			call_method(c, civ3_main_screen_show_tile, globals::main_screen,
 			            {static_cast<uint32_t>(x), static_cast<uint32_t>(y)});
-		call_method(c, civ3_animator_start_battle, globals::animator);
+		call_method(c, civ3_animator_collect_units, globals::animator);
 		if (!multiplayer(c)) {
 			call_method(c, civ3_animator_run, globals::animator);
 			call_method(c, civ3_animator_wait, globals::animator, {start_pause, 0});
@@ -404,7 +404,7 @@ void missile_bombard(rc::Cpu& c, Fighter f, Unit u, int32_t direction) {
 			rc::wr8(c.mem, globals::animating, 1);
 			if (!multiplayer(c))
 				call_method(c, civ3_main_screen_show_tile, globals::main_screen, {static_cast<uint32_t>(x), static_cast<uint32_t>(y)});
-			call_method(c, civ3_animator_start_battle, globals::animator);
+			call_method(c, civ3_animator_collect_units, globals::animator);
 			call_method(c, civ3_animator_run, globals::animator);
 		}
 		// odds always returns 1..1023: the original's separate zero-odds
