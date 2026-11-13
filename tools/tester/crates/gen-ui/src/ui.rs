@@ -1731,6 +1731,24 @@ fn main_gui(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     for k in 0..65 {
         cx.st.write(a + GUI_TEXTS + 0x104 * k, format!("Command {k}\0").as_bytes());
     }
+    if matches!(cx.ctx.function.as_str(), "main_gui_left_up" | "main_gui_left_down" | "main_gui_right_up" | "main_gui_drop_hand_cursor") {
+        // Its boxes on the screen, which its mouse's slots test the pointer against: the status panel's (0x13fe8),
+        // the map's (0x13ff8), the panel's three (0x14008, by its mode at 0x58c, 0 to 2) and its 0x14038's and
+        // 0x14048's, each somewhere on the 1024 by 768 screen; and its cursor, the system's hand now and then.
+        let mut boxes = Vec::new();
+        for _ in 0..7 {
+            let (l, t) = (cx.rng.randrange_to(900), cx.rng.randrange_to(700));
+            boxes.extend([l, t, l + cx.rng.randrange(20, 400), t + cx.rng.randrange(20, 300)]);
+        }
+        cx.st.write(a + 0x13FE8, &words(&boxes));
+        cx.st.write32(a + 0x58C, cx.rng.randrange_to(3));
+        let image = if cx.rng.random() < 0.8 { 0 } else { cx.rng.getrandbits(32) };
+        let c214 = if cx.rng.random() < 0.8 { 0 } else { 1 };
+        let system = *cx.rng.choice_ref(&[0x7F89, 0x7F89, 0x7F00]);
+        cx.st.write32(a + 0x208, image);
+        cx.st.write32(a + 0x214, c214);
+        cx.st.write32(a + 0x218, system);
+    }
     if cx.ctx.function.starts_with("message_log_") {
         // The message log (main_screen.h's MainGui): its thirteen slots' texts, of a message or none, the next
         // slot (0 to 11), the places, on the world's map or off it (-1), newest first, the jump's next, 0 to 12

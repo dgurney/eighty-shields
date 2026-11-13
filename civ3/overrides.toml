@@ -38456,3 +38456,43 @@ args = ["ecx=main-gui-surface", "one-of:0,1"]
 globals = { map = "map-world" }
 returns = "eax"
 level = "readable"
+
+[main_gui_left_up]
+address = 0x00557f00
+args = ["ecx=main-gui", "span:0,1023", "span:0,767"]
+globals = { map = "map-world" }
+returns = "none"
+level = "readable"
+
+[main_gui_left_down]
+address = 0x00557fe0
+args = ["ecx=main-gui", "span:0,1023", "span:0,767"]
+globals = { map = "map-world" }
+returns = "none"
+level = "readable"
+
+[main_gui_right_up]
+address = 0x00558030
+args = ["ecx=main-gui", "span:0,1023", "span:0,767"]
+globals = { map = "map-world" }
+returns = "none"
+level = "readable"
+
+[main_gui_drop_hand_cursor]
+address = 0x005580a0
+args = ["ecx=main-gui", "span:0,1023", "span:0,767"]
+globals = { map = "map-world" }
+returns = "none"
+level = "readable"
+
+[main_gui_click_map]
+address = 0x00555ed0
+recompiled = true
+
+[main_gui_click_box_14038]
+address = 0x00555cc0
+recompiled = true
+
+[main_gui_draw_status_panel]
+address = 0x00552340
+recompiled = true

@@ -1954,12 +1954,16 @@ main_gui_create_command_buttons = { frame = [], registers = [] }
 main_gui_delete = { frame = [], registers = [] }
 main_gui_delete_from_surface = { frame = [], registers = [] }
 main_gui_destruct = { frame = [], registers = [] }
+main_gui_drop_hand_cursor = { frame = [], registers = [] }
 main_gui_job_icon = { frame = [], registers = [] }
+main_gui_left_down = { frame = [], registers = [] }
+main_gui_left_up = { frame = [], registers = [] }
 main_gui_load_art = { frame = [], registers = [] }
 main_gui_middle_up = { frame = [], registers = [] }
 main_gui_open_progress = { frame = [], registers = [] }
 main_gui_place_boxes = { frame = [], registers = [] }
 main_gui_reset_group_buttons = { frame = [], registers = [] }
+main_gui_right_up = { frame = [], registers = [] }
 main_gui_set_up_command_buttons = { frame = [], registers = [] }
 main_menu_choose = { frame = [], registers = [] }
 main_menu_click = { frame = [], registers = [] }

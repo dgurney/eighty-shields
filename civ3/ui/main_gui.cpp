@@ -17,7 +17,12 @@
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(operator_delete);
 CIV3_HAND_WRITTEN(main_gui_destruct);
-CIV3_RECOMPILED(tooltip_hide);
+CIV3_HAND_WRITTEN(tooltip_hide);
+CIV3_HAND_WRITTEN(window_set_cursor);
+CIV3_HAND_WRITTEN(window_blit);
+CIV3_RECOMPILED(main_gui_click_map);
+CIV3_RECOMPILED(main_gui_click_box_14038);
+CIV3_RECOMPILED(main_gui_draw_status_panel);
 CIV3_HAND_WRITTEN(timer_reset);
 CIV3_RECOMPILED(main_screen_confirm_disband);
 CIV3_RECOMPILED(mp_send_unit_command);
@@ -565,6 +570,91 @@ CIV3_ADAPTER(main_gui_job_icon, civ3::ui::main_gui_job_icon);
 CIV3_ADAPTER(main_gui_create_command_buttons, civ3::ui::main_gui_create_command_buttons);
 CIV3_ADAPTER(main_gui_place_boxes, civ3::ui::main_gui_place_boxes);
 CIV3_ADAPTER(main_gui_open_progress, civ3::ui::main_gui_open_progress);
+
+namespace {
+
+// A box (left, top, right, bottom) holds (x, y).
+bool within(rc::Cpu& c, uint32_t box, int32_t x, int32_t y) {
+	const auto at = [&](uint32_t k) { return static_cast<int32_t>(rc::rd32(c.mem, box + 4 * k)); };
+	return x >= at(0) && x <= at(2) && y <= at(3) && y >= at(1);
+}
+
+// Its boxes: the map's (0x13ff8), the panel's by its mode (0x14008, 0x10
+// each, by its 0x58c) and two more (0x14038 and 0x14048) [guess: the
+// panel's buttons].
+constexpr uint32_t map_box_at = 0x13ff8, panel_boxes_at = 0x14008, box_14038_at = 0x14038, box_14048_at = 0x14048,
+                   panel_mode_at = 0x58c;
+
+uint32_t panel_box(rc::Cpu& c, uint32_t self) { return self + panel_boxes_at + 0x10 * rc::rd32(c.mem, self + panel_mode_at); }
+
+// What each of its mouse's slots does first: its tooltip hidden and its
+// timer reset.
+void quiet(rc::Cpu& c, uint32_t depth, uint32_t self) {
+	civ3::method_at(c, depth, civ3_tooltip_hide, self);
+	civ3::method_at(c, depth, civ3_timer_reset, self + 0x16c80);
+}
+
+} // namespace
+
+// Its slot 0x74 (0x00557f00), the left button let go at (x, y): unknown_587
+// cleared; nothing on the panel's box or on its 0x14048; the status panel's
+// click (main_gui_click_status_panel) on the status panel, whose top is
+// taken 0x14 higher; its 0x14038's (main_gui_click_box_14038) on that.
+CIV3_THISCALL(main_gui_left_up, 2) {
+	constexpr uint32_t depth = 0x20;
+	const uint32_t self = c.ecx;
+	const auto x = static_cast<int32_t>(A(0)), y = static_cast<int32_t>(A(1));
+	civ3::MainGui(c, self).unknown_587() = 0;
+	quiet(c, depth, self);
+	const civ3::MainGui gui(c, self);
+	if (within(c, panel_box(c, self), x, y)) return c.eax;
+	if (x >= gui.status_left() && x <= gui.status_right() && y <= gui.status_bottom() && y >= gui.status_top() - 0x14) {
+		civ3::direct_at<civ3::ui::main_gui_click_status_panel>(c, depth, gui, x, y);
+		return c.eax;
+	}
+	if (within(c, self + box_14048_at, x, y)) return c.eax;
+	if (within(c, self + box_14038_at, x, y)) civ3::method_at(c, depth, civ3_main_gui_click_box_14038, self, {A(0), A(1)});
+	return c.eax;
+}
+
+// Its slot 0x78 (0x00557fe0), the left button pressed at (x, y): the map's
+// click (main_gui_click_map) on the map's box.
+CIV3_THISCALL(main_gui_left_down, 2) {
+	const uint32_t self = c.ecx;
+	quiet(c, 4, self);
+	if (within(c, self + map_box_at, static_cast<int32_t>(A(0)), static_cast<int32_t>(A(1))))
+		civ3::method_at(c, 4, civ3_main_gui_click_map, self, {A(0), A(1)});
+	return c.eax;
+}
+
+// Its slot 0x80 (0x00558030), the right button let go at (x, y):
+// unknown_587 cleared; off the map's box and on the panel's, the panel
+// box's top written over the x argument, which nothing reads after.
+CIV3_THISCALL(main_gui_right_up, 2) {
+	const uint32_t self = c.ecx;
+	const auto x = static_cast<int32_t>(A(0)), y = static_cast<int32_t>(A(1));
+	civ3::MainGui(c, self).unknown_587() = 0;
+	quiet(c, 4, self);
+	if (within(c, self + map_box_at, x, y)) return c.eax;
+	const uint32_t box = panel_box(c, self);
+	const auto at = [&](uint32_t k) { return static_cast<int32_t>(rc::rd32(c.mem, box + 4 * k)); };
+	if (x >= at(0) && x <= at(2) && y <= at(3)) rc::wr32(c.mem, c.esp + 4, static_cast<uint32_t>(at(1)));
+	return c.eax;
+}
+
+// Its slot 0x70 (0x005580a0), the mouse's at (x, y) [guess: as it leaves]:
+// a hand cursor of the system's (0x7f89, and no image) made the arrow
+// (0x7f00) again, the status panel drawn and the window blitted.
+CIV3_THISCALL(main_gui_drop_hand_cursor, 2) {
+	const uint32_t self = c.ecx;
+	quiet(c, 4, self);
+	const civ3::Window w(c, self);
+	if (w.cursor_214() || w.cursor_image() || w.system_cursor() != 0x7f89) return c.eax;
+	civ3::method_at(c, 4, civ3_window_set_cursor, self, {0x7f00});
+	civ3::method_at(c, 4, civ3_main_gui_draw_status_panel, self);
+	civ3::method_at(c, 4, civ3_window_blit, self);
+	return c.eax;
+}
 
 // Its vtable's (0x0066b570) slot 0x7c, the middle button let go at (x, y):
 // unknown_587 cleared.
