@@ -78,7 +78,7 @@ CIV3_RECOMPILED(message_log_progress);
 CIV3_RECOMPILED(window_shown);
 CIV3_RECOMPILED(cursor_refresh);
 CIV3_RECOMPILED(input_pause);
-CIV3_RECOMPILED(input_resume);
+CIV3_HAND_WRITTEN(input_resume);
 CIV3_HAND_WRITTEN(game_prepare_start);
 CIV3_HAND_WRITTEN(game_start_single);
 CIV3_RECOMPILED(timer_set);

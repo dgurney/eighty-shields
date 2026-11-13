@@ -28,7 +28,7 @@ CIV3_HAND_WRITTEN(form_clear);
 CIV3_HAND_WRITTEN(font_get);
 CIV3_HAND_WRITTEN(sound_wave_device_direct_sound);
 CIV3_HAND_WRITTEN(tile_set_unit);
-CIV3_RECOMPILED(request_redraw);
+CIV3_HAND_WRITTEN(request_redraw);
 
 namespace civ3::ui {
 

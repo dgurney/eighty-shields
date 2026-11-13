@@ -433,3 +433,11 @@ CIV3_ADAPTER(replay_turn_size, civ3::replay::turn_size);
 CIV3_ADAPTER(replay_entry_write, civ3::replay::write_entry);
 CIV3_ADAPTER(replay_entry_read, civ3::replay::read_entry);
 CIV3_ADAPTER(replay_entry_size, civ3::replay::entry_size);
+
+// ptr_list_begin(out): a std::list's first node, its head's next (the
+// replay's and the unit art's lists, and the network game's). Returns out.
+CIV3_THISCALL(ptr_list_begin, 1) {
+	const uint32_t head = rc::rd32(c.mem, c.ecx + 4);
+	rc::wr32(c.mem, A(0), civ3::ListNode(c.mem, head).next());
+	return A(0);
+}

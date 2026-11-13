@@ -5035,7 +5035,8 @@ level = "native"
 # A tile's effect's destructor: its animation's (0x004023a0).
 [tile_effect_destruct]
 address = 0x004efb60
-recompiled = true
+args = ["ecx=pointer:0x40"]
+level = "readable"
 
 # The players' scan for an enemy near a tile (civ3/game/enemy_scan.cpp), over
 # a world: a map of tiles whose vtable holds copies of the game's methods it
@@ -7032,7 +7033,9 @@ recompiled = true
 
 [main_screen_leave]
 address = 0x004e0500
-recompiled = true
+args = ["ecx=pointer:0x100"]
+globals = { quit_game = "one-of:0,0,1", back_to_menu = "image" }
+level = "readable"
 
 [mp_save_game]
 address = 0x00473040
@@ -14152,7 +14155,9 @@ level = "native"
 
 [input_resume]
 address = 0x004de6c0
-recompiled = true
+args = []
+returns = "none"
+level = "readable"
 
 # The Dawn of Man popup (civ3/game/game_start.cpp), at a game's start in
 # a world's players (phase-id) and the date's settings as the date's own
@@ -18513,7 +18518,9 @@ level = "readable"
 
 [color_red_byte]
 address = 0x005508d0
-recompiled = true
+args = ["int32"]
+globals = { jgl = "either-format-jgl" }
+level = "readable"
 
 # The static constructors of the interface's global art, in the C
 # runtime's table of initialisers (0x0068018c to 0x00680288), and the
@@ -20284,7 +20291,10 @@ level = "native"
 
 [request_redraw]
 address = 0x0056d030
-recompiled = true
+args = []
+globals = { map_view_flags = "one-of:0,1,2,3,0x80" }
+returns = "none"
+level = "readable"
 
 [game_resize_continents]
 address = 0x00538750
@@ -37254,3 +37264,24 @@ address = 0x0056c540
 args = []
 globals = { instance_mutex = "one-of:0,0x1234" }
 level = "readable"
+
+[color_green_byte]
+address = 0x0057b200
+args = ["int32"]
+globals = { jgl = "either-format-jgl" }
+level = "readable"
+
+[surface_bits16]
+address = 0x0057b230
+args = ["ecx=bits-surface"]
+level = "readable"
+
+[ptr_list_begin]
+address = 0x00406c90
+args = ["ecx=list-holder", "pointer:4"]
+level = "readable"
+
+# What input_resume sets the input timer to call: its tick.
+[input_tick]
+address = 0x004de5c0
+recompiled = true

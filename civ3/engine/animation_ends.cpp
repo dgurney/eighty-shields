@@ -10,6 +10,7 @@
 CIV3_HAND_WRITTEN(flc_player_release);
 CIV3_HAND_WRITTEN(sprite_release);
 CIV3_HAND_WRITTEN(animation_summary_destruct);
+CIV3_RECOMPILED(animation_destruct);
 
 namespace {
 namespace g = civ3::globals;
@@ -50,3 +51,7 @@ CIV3_THISCALL(animation_info_base_destruct, 0) {
 	wr(c, c.ecx, g::animation_info_base_vtable);
 	return c.eax;
 }
+
+// A tile's effect's destructor (0x004efb60): its animation's at 0xc, a tail
+// call.
+CIV3_THISCALL(tile_effect_destruct, 0) { return civ3::method_at(c, 0, civ3_animation_destruct, c.ecx + 0xc); }

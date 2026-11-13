@@ -301,3 +301,11 @@ CIV3_THISCALL(surface_width, 0) {
 	if (!surface.jgl_surface()) return 0;
 	return civ3::call_virtual(c, surface.jgl_surface(), civ3::jgl_surface::width);
 }
+
+// surface_bits16(): its jgl surface's 16-bit pixels (bits16, a tail call),
+// or null for a surface without one.
+CIV3_THISCALL(surface_bits16, 0) {
+	const uint32_t jgl_surface = rc::rd32(c.mem, c.ecx + 4);
+	if (!jgl_surface) return 0;
+	return civ3::virtual_at(c, 0, jgl_surface, civ3::jgl_surface::bits16);
+}

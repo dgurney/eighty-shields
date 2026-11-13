@@ -386,6 +386,40 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             cx.st.write(at, &bytes);
             int(at)
         }
+        "either-format-jgl" => {
+            // jgl, its screen's format RGB565 or RGB555 (its slot 0xb4, drawing_rgb565, reads its format's
+            // second word through the object's fourth), for the colours' bytes.
+            let slots = table(cx, &[(0xB4, "drawing_rgb565")])?;
+            let format = place(cx, 8)?;
+            cx.st.write(format, &[d(0), d(cx.rng.randrange_to(2))].concat());
+            let object = place(cx, 0x10)?;
+            cx.st.write(object, &[d(slots), d(0), d(0), d(format)].concat());
+            int(object)
+        }
+        "bits-surface" => {
+            // A surface (surface_bits16's `this`) whose 0x4 is its jgl surface, or none: one whose slot bits16
+            // (0x20) gives its pixels.
+            let at = place(cx, 8)?;
+            let jgl_surface = if cx.rng.random() < 0.3 {
+                0
+            } else {
+                let s = place(cx, 4)?;
+                write_table(cx, s, &[(0x20, "thiscall0")])?;
+                s
+            };
+            cx.st.write(at + 4, &d(jgl_surface));
+            int(at)
+        }
+        "list-holder" => {
+            // An object whose 0x4 is a std::list's head (ptr_list_begin's `this`): the head's next its first node,
+            // or itself for an empty list.
+            let head = place(cx, 0xC)?;
+            let first = if cx.rng.random() < 0.3 { head } else { place(cx, 0xC)? };
+            cx.st.write(head, &d(first));
+            let at = place(cx, 8)?;
+            cx.st.write(at + 4, &d(head));
+            int(at)
+        }
         "resource-index" => {
             // GOOD records of 0x5c bytes, each its type (0x3c) one of the three.
             let n = cx.rng.randrange(1, 9);
@@ -524,6 +558,9 @@ pub fn module() -> Module {
         KindDecl::new("rules-part", 1),
         KindDecl::new("sort-indices", 1),
         KindDecl::new("sort-values", 1),
+        KindDecl::new("list-holder", 1),
+        kind("bits-surface", 1, &["thiscall0"]),
+        kind("either-format-jgl", 1, &["drawing_rgb565"]),
         KindDecl::new("building-index", 1),
         KindDecl::new("foreign-leader", 1),
         KindDecl::new("advisor-line", 1),

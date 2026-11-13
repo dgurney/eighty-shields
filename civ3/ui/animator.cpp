@@ -56,7 +56,7 @@ CIV3_RECOMPILED(unit_draw);
 CIV3_HAND_WRITTEN(animator_draw_deaths);
 CIV3_RECOMPILED(int_vector_insert);
 CIV3_RECOMPILED(unit_animation_release);
-CIV3_RECOMPILED(tile_effect_destruct);
+CIV3_HAND_WRITTEN(tile_effect_destruct);
 CIV3_HAND_WRITTEN(operator_delete);
 CIV3_HAND_WRITTEN(map_tile);
 CIV3_HAND_WRITTEN(tile_is_volcano);

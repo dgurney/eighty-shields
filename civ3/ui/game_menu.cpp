@@ -19,7 +19,7 @@ CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(get_popup_form);
 CIV3_RECOMPILED(game_menu_show_main);
 CIV3_RECOMPILED(main_screen_load_game);
-CIV3_RECOMPILED(main_screen_leave);
+CIV3_HAND_WRITTEN(main_screen_leave);
 CIV3_RECOMPILED(main_screen_hall_of_fame);
 CIV3_RECOMPILED(main_screen_cancel);
 CIV3_RECOMPILED(mp_save_game);

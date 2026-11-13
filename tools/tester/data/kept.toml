@@ -899,6 +899,8 @@ colony_list_destroy = { frame = [], registers = [] }
 colony_list_initialize = { frame = [], registers = [] }
 colony_place = { frame = [], registers = [] }
 colony_remove = { frame = [], registers = [] }
+color_green_byte = { frame = [], registers = [] }
+color_red_byte = { frame = [], registers = [] }
 combat_occupier_at = { frame = [], registers = [] }
 combo_art_free = { frame = [], registers = [] }
 combo_free_buttons = { frame = [], registers = [] }
@@ -1800,6 +1802,7 @@ ini_file_path = { frame = [], registers = [] }
 ini_file_set_path = { frame = [], registers = [] }
 initialize_map_music = { frame = [], registers = [] }
 input_pause = { frame = [], registers = [] }
+input_resume = { frame = [], registers = [] }
 input_timer_destroy = { frame = [], registers = [] }
 input_timer_initialize = { frame = [], registers = [] }
 int_construct = { frame = [], registers = [] }
@@ -2012,6 +2015,7 @@ main_screen_join = { frame = [], registers = [] }
 main_screen_join_air = { frame = [], registers = [] }
 main_screen_join_city = { frame = [], registers = [] }
 main_screen_key_down = { frame = [], registers = [] }
+main_screen_leave = { frame = [], registers = [] }
 main_screen_left_double_click = { frame = [], registers = [] }
 main_screen_left_down = { frame = [], registers = [] }
 main_screen_left_up = { frame = [], registers = [] }
@@ -2967,6 +2971,7 @@ progress_window_paint = { frame = [], registers = [] }
 progress_window_reset = { frame = [], registers = [] }
 progress_window_step = { frame = [], registers = [] }
 progress_window_surface_delete = { frame = [], registers = [] }
+ptr_list_begin = { frame = [], registers = [] }
 ptw_folder = { frame = [], registers = [] }
 pump_discard_keys = { frame = [], registers = [] }
 pump_discard_mouse = { frame = [], registers = [] }
@@ -3068,6 +3073,7 @@ replay_turn_write = { frame = [], registers = [] }
 replay_vector_destroy = { frame = [], registers = [] }
 replay_vector_initialize = { frame = [], registers = [] }
 replay_write = { frame = [], registers = [] }
+request_redraw = { frame = [], registers = [] }
 reset_screens = { frame = [], registers = [] }
 resource_construct = { frame = [], registers = [] }
 resource_is_luxury = { frame = [], registers = [] }
@@ -3534,6 +3540,7 @@ surface_append_text_measure = { frame = [], registers = [] }
 surface_baseline_height = { frame = [], registers = [] }
 surface_begin_text_flow = { frame = [], registers = [] }
 surface_begin_text_measure = { frame = [], registers = [] }
+surface_bits16 = { frame = [], registers = [] }
 surface_clear = { frame = [], registers = [] }
 surface_construct = { frame = [], registers = [] }
 surface_copy_area = { frame = [], registers = [] }
@@ -3835,6 +3842,7 @@ tile_clear_rivers = { frame = [], registers = [] }
 tile_construct = { frame = [], registers = [] }
 tile_defence_bonus = { frame = [], registers = [] }
 tile_destruct = { frame = [], registers = [] }
+tile_effect_destruct = { frame = [], registers = [] }
 tile_first_unit_at = { frame = [], registers = [] }
 tile_get_art = { frame = [], registers = [] }
 tile_get_barbarian_tribe = { frame = [], registers = [] }

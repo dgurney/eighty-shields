@@ -773,6 +773,11 @@ uint8_t main_screen_player_sits_out(rc::Cpu& c, MainScreen self, int32_t player)
 void main_screen_reset_units(rc::Cpu& c, MainScreen self);
 void main_screen_hall_of_fame(rc::Cpu& c, MainScreen self);
 void input_pause(rc::Cpu& c);
+// The input timer started again; the main screen left for the menu; and the
+// map view to be drawn anew.
+void input_resume(rc::Cpu& c);
+uint32_t main_screen_leave(rc::Cpu& c, MainScreen self);
+void request_redraw(rc::Cpu& c);
 void main_screen_destroy(rc::Cpu& c);
 
 // What the clicks and keys have the units do (civ3/ui/main_screen_actions.cpp):
@@ -1028,6 +1033,9 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_player_sits_out, main_screen_player_
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_reset_units, main_screen_reset_units);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_hall_of_fame, main_screen_hall_of_fame);
 CIV3_NATIVE(cdecl, civ3::ui::input_pause, input_pause);
+CIV3_NATIVE(cdecl, civ3::ui::input_resume, input_resume);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_leave, main_screen_leave);
+CIV3_NATIVE(cdecl, civ3::ui::request_redraw, request_redraw);
 CIV3_NATIVE(cdecl, civ3::ui::main_screen_destroy, main_screen_destroy);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_center_on_tile, main_screen_center_on_tile);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_mode_reset, main_screen_mode_reset);

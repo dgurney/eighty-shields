@@ -17,6 +17,8 @@ CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(game_prepare_screens);
 CIV3_HAND_WRITTEN(timer_reset);
+CIV3_HAND_WRITTEN(timer_set);
+CIV3_RECOMPILED(input_tick);
 CIV3_HAND_WRITTEN(p_key_toggle);
 CIV3_HAND_WRITTEN(unit_skip_turn);
 CIV3_RECOMPILED(main_screen_destruct);
@@ -230,6 +232,24 @@ void main_screen_hall_of_fame(rc::Cpu& c, MainScreen self) {
 }
 
 void input_pause(rc::Cpu& c) { call_method(c, civ3_timer_reset, globals::input_timer); }
+// The input timer started again: input_tick each 0x42 milliseconds (its
+// user 1, its delay 0x42).
+void input_resume(rc::Cpu& c) {
+	method_at(c, 0, civ3_timer_set, globals::input_timer, {entries::input_tick, 1, 0x42, 0x42});
+}
+
+// The main screen left for the menu: its modes cancelled, and back to the
+// menu where the game is quitting. Returns what the original leaves: the
+// quit's flag.
+uint32_t main_screen_leave(rc::Cpu& c, MainScreen self) {
+	direct<main_screen_cancel>(c, self);
+	const uint32_t quitting = rc::rd32(c.mem, globals::quit_game);
+	if (quitting) rc::wr8(c.mem, globals::back_to_menu, 1);
+	return quitting;
+}
+
+// The map view to be drawn anew (its flags' bit 0).
+void request_redraw(rc::Cpu& c) { Field<uint32_t>(c.mem, globals::map_view_flags) |= 1; }
 
 void main_screen_destroy(rc::Cpu& c) { call_method(c, civ3_main_screen_destruct, globals::main_screen); }
 
@@ -247,4 +267,7 @@ CIV3_ADAPTER(main_screen_player_sits_out, civ3::ui::main_screen_player_sits_out)
 CIV3_ADAPTER(main_screen_reset_units, civ3::ui::main_screen_reset_units);
 CIV3_ADAPTER(main_screen_hall_of_fame, civ3::ui::main_screen_hall_of_fame);
 CIV3_ADAPTER(input_pause, civ3::ui::input_pause);
+CIV3_ADAPTER(input_resume, civ3::ui::input_resume);
+CIV3_ADAPTER(main_screen_leave, civ3::ui::main_screen_leave);
+CIV3_ADAPTER(request_redraw, civ3::ui::request_redraw);
 CIV3_ADAPTER(main_screen_destroy, civ3::ui::main_screen_destroy);

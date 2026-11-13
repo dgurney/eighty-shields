@@ -89,7 +89,7 @@ CIV3_RECOMPILED(message_log_begin_progress);
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_RECOMPILED(cursor_refresh);
 CIV3_HAND_WRITTEN(load_game_dialog);
-CIV3_RECOMPILED(input_resume);
+CIV3_HAND_WRITTEN(input_resume);
 CIV3_HAND_WRITTEN(campaign_screen_show);
 CIV3_RECOMPILED(main_screen_hall_of_fame);
 CIV3_RECOMPILED(credits_run);
