@@ -1045,7 +1045,7 @@ unit_icons = { address = 0x00b421c4 }
 # redraw (MainScreenLayout::map_list) and its flag, and the frames' count,
 # from 0 to 7.
 map_list = { address = 0x00a2689c, size = 0x10 }
-map_list_dirty = { address = 0x00a268ad, size = 1 }
+city_site_drawn = { address = 0x00a268ad, size = 1 }
 animator_frames = { address = 0x00a283bc }
 # The map's art (civ3/ui/map_renderer.cpp): the terrain's, the rivers' and
 # the low terrain's tables of files, the names of the rest
@@ -38268,4 +38268,8 @@ level = "native"
 
 [main_screen_draw_city_site]
 address = 0x004dd800
-recompiled = true
+# Its one caller, unit_draw (0x005cc2d4), calls it on the game's main screen for its selected unit.
+args = ["ecx=site-screen"]
+globals = { map = "map-world", map_zoomed = "map-view", map_screen_rect = "only-of:0", "map_screen_rect+4" = "only-of:0", "map_screen_rect+8" = "one-of:1024,1280", "map_screen_rect+0xc" = "one-of:768,1024" }
+returns = "none"
+level = "native"

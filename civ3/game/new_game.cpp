@@ -352,7 +352,7 @@ void reset(Cpu& c) {
 	call_method(c, civ3_id_list_clear, globals::radar_tower_list, {1});
 	call_method(c, civ3_id_list_clear, globals::outpost_list, {1});
 	call_method(c, civ3_main_screen_select_unit, globals::main_screen, {0, 0});
-	the_main_screen(c).unknown_4dc0() = -1;
+	the_main_screen(c).site_unit() = -1;
 	call_method(c, civ3_main_screen_reset_units, globals::main_screen);
 	for (uint32_t k = 0; k < 4; ++k) the_main_screen(c).dirty_area()[k] = -1;
 	const Game g = the_game(c);

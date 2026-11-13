@@ -451,7 +451,7 @@ void main_screen_select_unit(rc::Cpu& c, MainScreen self, uint32_t unit, uint32_
 	if (const uint32_t old = self.current_unit()) Unit(c, old).selected() = 0;
 	if (unit) Unit(c, unit).selected() = 1;
 	self.current_unit() = unit;
-	self.unknown_4dc0() = -1;
+	self.site_unit() = -1;
 	if (self.dragging()) {
 		self.dragging() = 0;
 		rc::wr8(c.mem, globals::keep_cursor, 1);

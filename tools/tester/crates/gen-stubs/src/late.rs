@@ -177,6 +177,11 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     // An army's drawing with its top defender's and the new city's tiles that a settler shows, which the unit's
     // drawing calls (unit_draw).
     (0x005cc430, "unit_draw_army", 5, true),
+    // The city site's checks (main_screen_draw_city_site): whether the unit can found a city, and the claims
+    // on the site's tiles and the holes in a territory that would be filled.
+    (0x005c1ad0, "unit_can_perform_command", 1, true),
+    (0x005d4290, "territory_claimant_at", 2, true),
+    (0x005d4370, "territory_hole_owner", 4, true),
     (0x004dd800, "main_screen_draw_city_site", 0, true),
     // And its oval under a unit and the selected unit's marker.
     (0x005f84b0, "sprite_draw_keyed_scaled", 8, true),

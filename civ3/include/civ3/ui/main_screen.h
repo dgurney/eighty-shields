@@ -142,8 +142,15 @@ struct MainScreenLayout {
 	uint8_t click_timer[0x30];         // 0x4d88, a Timer
 		int32_t scroll_speed;              // 0x4db8, 0 to 2, which + and - change (C3X's scroll_speed)
 	int32_t screen_player;             // 0x4dbc, the player whose screen it is
-	int32_t unknown_4dc0;              // 0x4dc0, -1 as a unit is selected and at a new game
-	uint8_t pad3[0x4e20 - 0x4dc4];
+	// The city site that a unit that can found a city shows
+	// (main_screen_draw_city_site): the unit and the tile its sides were
+	// worked out for, the unit -1 as a unit is selected and at a new game;
+	// and of each of the site's 21 tiles, by neighbour index, the sides of
+	// the four diagonal neighbours on which the site's border runs.
+	int32_t site_unit;                 // 0x4dc0
+	int32_t site_x;                    // 0x4dc4
+	int32_t site_y;                    // 0x4dc8
+	uint8_t site_sides[21][4];         // 0x4dcc
 	uint8_t units_listed;              // 0x4e20, set where the tile's menu lists units, which adds their types' Civilopedia items
 	// The left button held on a tile with a unit selected, and the timer
 	// after which the hold starts its go-to's drag.
@@ -227,7 +234,7 @@ struct MainScreenLayout {
 	uint8_t pad11[0x2e19c - 0x2e19a];
 	uint8_t map_list[0x10];            // 0x2e19c, the tiles to redraw (main_screen_redraw_tile adds them): an MSVC vector of their places, x and y words, its first, last and end at 4, 8 and 0xc
 	uint8_t goto_shown;                // 0x2e1ac, set where the go-to's mode is on for the selected unit [guess]
-	uint8_t map_list_dirty;            // 0x2e1ad
+	uint8_t city_site_drawn;           // 0x2e1ad, the city site drawn since the map was last drawn anew, which clears it
 	uint8_t pad11b[0x2e1b0 - 0x2e1ae];
 	int32_t mouse_x;                   // 0x2e1b0
 	int32_t mouse_y;                   // 0x2e1b4
@@ -237,6 +244,7 @@ static_assert(offsetof(MainScreenLayout, map_messages) == 0x590);
 static_assert(offsetof(MainScreenLayout, current_unit) == 0x4d74);
 static_assert(offsetof(MainScreenLayout, scroll_speed) == 0x4db8);
 static_assert(offsetof(MainScreenLayout, screen_player) == 0x4dbc);
+static_assert(offsetof(MainScreenLayout, site_sides) == 0x4dcc);
 static_assert(offsetof(MainScreenLayout, joining) == 0x4e95);
 static_assert(offsetof(MainScreenLayout, scroll_x) == 0x4e98);
 static_assert(offsetof(MainScreenLayout, main_gui_open) == 0x59d5);
@@ -267,14 +275,14 @@ static_assert(offsetof(MainScreenLayout, mouse_x) == 0x2e1b0);
 struct MainScreen : View<MainScreen, MainScreenLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, cnsl, map_messages, current_unit, double_clicked, clicked_city, clicked_box_part, clicked_unit,
-	            click_timer, scroll_speed, screen_player, unknown_4dc0, units_listed, left_held, hold_timer,
+	            click_timer, scroll_speed, screen_player, site_unit, site_x, site_y, site_sides, units_listed, left_held, hold_timer,
 	            dirty_area, screen_tile_left, screen_tile_right, screen_tile_top, screen_tile_bottom, dragging,
 	            drag, unknown_4e94, joining, joining_ctrl, scroll_x, scroll_y, debug_player, debug_type,
 	            debug_experience, mode_city, city_font, city_font_size, map_font, map_font_size, completed_unit_cycle, ambient_sound, blink, mode, mode_5,
 	            unknown_4ed4, turn_window, main_gui, cursor_busy_flag, main_gui_open, main_gui_units_control, turn_panel_3,
 	            turn_panel_2, turn_panel_1, cursor_handle, map_view, map_view_flags, cursor_object, selectable,
 	            cycle_cursor, turn_timer, main_menu_line, turn_waiting, loading, map_list, goto_shown,
-	            map_list_dirty, mouse_x, mouse_y, animator)
+	            city_site_drawn, mouse_x, mouse_y, animator)
 
 	static constexpr uint32_t main_gui_at = 0x5450, animator_at = 0x2e1b8, timer_at = 0x1c0d0, turn_timer_at = 0x2e164;
 	// Its DataIO base, after its Form: the part its saves' records go through.
@@ -645,6 +653,9 @@ void main_gui_click_status_panel(rc::Cpu& c, MainGui self, int32_t x, int32_t y)
 // C3X's Main_Screen_Form_tile_to_screen_coords), into `sx` and `sy`: half a
 // tile of the zoom a step from the first tile shown (the short way round
 // on a map that wraps), less the middle tile's place within its half tile.
+// The city site's border of the selected unit, once since the map was
+// last drawn anew (civ3/ui/main_screen_city_site.cpp).
+void main_screen_draw_city_site(rc::Cpu& c, MainScreen self);
 void main_screen_tile_to_point(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, gaddr<int32_t> sx,
                                gaddr<int32_t> sy);
 
@@ -1015,6 +1026,7 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_perform_action, main_screen_perform_
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_open_right_click_menu, main_screen_open_right_click_menu);
 CIV3_NATIVE(thiscall, civ3::ui::open_tile_info, open_tile_info);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_tile_to_point, main_screen_tile_to_point);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_draw_city_site, main_screen_draw_city_site);
 CIV3_NATIVE(cdecl, civ3::ui::screen_shake, screen_shake);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_unit_at, main_screen_unit_at);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_draw_city_hud, main_screen_draw_city_hud);

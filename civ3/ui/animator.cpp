@@ -153,7 +153,7 @@ void animator_update(rc::Cpu& c, Animator self) {
 			method_at(c, depth, civ3_map_renderer_draw_changed, renderer.addr, {u32(player), screen_surface});
 			flush();
 			self.sight_redraw() = 0;
-			Field<uint8_t>(c.mem, globals::map_list_dirty) = 0;
+			Field<uint8_t>(c.mem, globals::city_site_drawn) = 0;
 			drawn = true;
 		}
 	} else {
@@ -190,7 +190,7 @@ void animator_update(rc::Cpu& c, Animator self) {
 		flush();
 		self.map_redraw() = 0;
 		self.sight_redraw() = 0;
-		Field<uint8_t>(c.mem, globals::map_list_dirty) = 0;
+		Field<uint8_t>(c.mem, globals::city_site_drawn) = 0;
 		drawn = true;
 	}
 	if (!Field<int32_t>(c.mem, globals::animator_frames) || drawn) {

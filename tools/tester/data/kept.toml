@@ -2009,6 +2009,7 @@ main_screen_destroy = { frame = [], registers = [] }
 main_screen_destruct = { frame = [], registers = [] }
 main_screen_disorder_report = { frame = [], registers = [] }
 main_screen_draw_city_hud = { frame = [], registers = [] }
+main_screen_draw_city_site = { frame = [], registers = [] }
 main_screen_draw_colony_labels = { frame = [], registers = [] }
 main_screen_draw_goto_marker = { frame = [], registers = [] }
 main_screen_draw_goto_path = { frame = [], registers = [] }

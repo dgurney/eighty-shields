@@ -856,6 +856,38 @@ fn framed_unit(cx: &mut Cx, army: bool) -> R<i64> {
     Ok(unit)
 }
 
+/// The game's main screen as the city site's drawing meets it (main_screen_draw_city_site, which unit_draw calls
+/// for the selected unit): its selected unit of a player at a tile of the map-world; a go-to's drag that ends on
+/// the map or off it (none, -1); its screen's player, its id its own; the site worked out for that unit and
+/// tile or another, with sides of its tiles, and the site drawn since the map's redraw now and then.
+fn site_screen(cx: &mut Cx) -> R<i64> {
+    let m = world_map(cx, "site-screen");
+    let screen = cx.places["main_screen"];
+    let owner = cx.rng.randrange(1, 4);
+    let (x, y) = (cx.rng.randrange_to(m.width), cx.rng.randrange_to(m.height));
+    let mut unit = Sparse::new(0x404);
+    let id = cx.rng.randrange_to(64);
+    unit.put(0x20, &words(&[id, x, y]));
+    unit.put(0x34, &d(owner));
+    let unit = place_sparse(cx, &unit)?;
+    cx.st.write(screen + 0x4D74, &d(unit));
+    let (tx, ty) = match cx.rng.randrange_to(3) {
+        0 => (-1, -1),
+        1 => (cx.rng.randrange_to(m.width), cx.rng.randrange_to(m.height)),
+        _ => (cx.rng.randrange(-1, m.width + 1), cx.rng.randrange(-1, m.height + 1)),
+    };
+    cx.st.write(screen + 0x4E8C, &words(&[tx, ty]));
+    let viewer = cx.rng.randrange(1, 4);
+    cx.st.write(screen + 0x4DBC, &d(viewer));
+    cx.st.write32(cx.places["players"] + 0x20E4 * viewer + 0x1C, viewer);
+    let cached = if cx.rng.random() < 0.4 { [id, x, y] } else { [cx.rng.choice(&[-1, id]), x, cx.rng.randrange_to(m.height)] };
+    cx.st.write(screen + 0x4DC0, &words(&cached));
+    let sides: Vec<u8> = (0..21 * 4).map(|_| u8::from(cx.rng.random() < 0.3)).collect();
+    cx.st.write(screen + 0x4DCC, &sides);
+    cx.st.write(screen + 0x2E1AD, &[u8::from(cx.rng.random() < 0.1)]);
+    Ok(screen)
+}
+
 /// The animator as its gathering of the units to animate finds it: a units' world's units animated now (its
 /// timers) and in the battle's units (a vector), their flags of moving and fighting and being animated (the
 /// 24d to 250, spent (259), 5d), their animations loaded or not (111); the screen's tiles (main_screen's 0x4e70 to
@@ -1040,6 +1072,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "units-animator" => int(units_animator(cx)?),
         "framed-unit" => int(framed_unit(cx, false)?),
         "framed-army" => int(framed_unit(cx, true)?),
+        "site-screen" => int(site_screen(cx)?),
         "framed-palette" => {
             let FramedPalette(p) = cx.ctx.get::<FramedPalette>().cloned().expect("a framed-palette needs a framed-unit");
             int(p)
@@ -1098,6 +1131,7 @@ pub fn module() -> Module {
         kind("framed-unit", 1, &["palette_make", "thiscall3"]).wide(),
         kind("framed-army", 1, &["palette_make", "thiscall3"]).wide(),
         KindDecl::new("framed-palette", 1),
+        KindDecl::new("site-screen", 1),
         KindDecl::new("animator-effect", 1),
         kind("marker-animator", 1, &["drawing_ok6", "drawing_ok9"]),
         KindDecl::new("map-list", 1),
