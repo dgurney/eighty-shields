@@ -545,6 +545,41 @@ fn battle_animator(cx: &mut Cx) -> R<i64> {
     place_sparse(cx, &data)
 }
 
+/// The animator's animated units (its timers) of a units' world: units on its map mostly (the draw skips one off
+/// it), their animations of the kinds the game plays (Animation::Kind: none, idle, the attacks 3 to 5, a death),
+/// the 258 a unit's init sets and a strike clears, the 184 drawn ones have, their rectangles on the screen; an
+/// army's top defender one of the world's units, none (-1) or the id of a slot the list no longer fills (a
+/// unit since deleted).
+fn units_animator(cx: &mut Cx) -> R<i64> {
+    use civ3_gen_units::unit_queries::{self as uq, Query};
+    cx.ctx.unit_kinds.insert("units-animator");
+    if cx.ctx.get::<Query>().is_none() {
+        uq::make_world(cx, None)?;
+    }
+    let q = cx.ctx.get::<Query>().cloned().expect("the world just made");
+    let all: Vec<i64> = [q.unit].iter().chain(&q.stack).chain(&q.near).copied().collect();
+    let n = cx.rng.randrange_to(all.len() as i64 + 1);
+    let timers: Vec<i64> = cx.rng.sample(&all, n as usize);
+    for u in &timers {
+        cx.st.write(u + 0x27C + 0x24, &d(cx.rng.choice(&[0, 1, 1, 3, 4, 5, 6])));
+        cx.st.write(u + 0x258, &[cx.rng.randrange_to(2) as u8]);
+        cx.st.write(u + 0x27C + 0x184, &[cx.rng.randrange_to(2) as u8]);
+        let rect: Vec<i64> = (0..4).map(|_| cx.rng.randrange(-100, 1200)).collect();
+        cx.st.write(u + 0x25C, &words(&rect));
+        let free: Vec<i64> = (0..uq::UNIT_IDS).filter(|i| !q.ids.iter().any(|(_, id)| id == i)).collect();
+        let top = match cx.rng.randrange_to(4) {
+            0 => -1,
+            1 if !free.is_empty() => cx.rng.choice(&free),
+            _ => civ3_gen_units::read32(cx.st, cx.rng.choice(&all) + 0x20),
+        };
+        cx.st.write(u + 0x1D0, &d(top));
+    }
+    let mut data = Sparse::new(ANIMATOR_SIZE);
+    data.put(8, &words(&timers));
+    data.put_u32(0x1008, timers.len() as i64);
+    place_sparse(cx, &data)
+}
+
 /// The map's list of tiles to redraw (main_screen.h's map_list, at its global): an MSVC vector of x and y words,
 /// a few of them in room for more; the range animator_update erases, the whole of it.
 fn map_list(cx: &mut Cx) -> R<i64> {
@@ -594,6 +629,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "view-animator" => int(view_animator(cx)?),
         "effects-animator" => int(effects_animator(cx)?),
         "battle-animator" => int(battle_animator(cx)?),
+        "units-animator" => int(units_animator(cx)?),
         "animated-unit" => {
             let BattleUnits(units) = cx.ctx.get::<BattleUnits>().cloned().expect("an animated-unit needs a battle-animator");
             int(cx.rng.choice(&units))
@@ -630,6 +666,7 @@ pub fn module() -> Module {
         KindDecl::new("frame-animation", 1),
         KindDecl::new("view-animator", 1),
         KindDecl::new("effects-animator", 1),
+        kind("units-animator", 1, &["thiscall1", "thiscall2"]).wide(),
         KindDecl::new("battle-animator", 1),
         KindDecl::new("animated-unit", 1),
         KindDecl::new("animator-effect", 1),

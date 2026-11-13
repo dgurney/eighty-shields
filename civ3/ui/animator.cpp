@@ -35,7 +35,15 @@ CIV3_HAND_WRITTEN(volcano_offset);
 CIV3_HAND_WRITTEN(animator_draw_animation);
 CIV3_HAND_WRITTEN(flc_player_sprite);
 CIV3_RECOMPILED(animation_draw_extra);
-CIV3_RECOMPILED(animator_draw_effects);
+CIV3_HAND_WRITTEN(animator_draw_units);
+CIV3_HAND_WRITTEN(is_multiplayer);
+CIV3_HAND_WRITTEN(unit_has_ability);
+CIV3_HAND_WRITTEN(map_in_bounds);
+CIV3_HAND_WRITTEN(tile_at);
+CIV3_HAND_WRITTEN(tile_units_get);
+CIV3_HAND_WRITTEN(tile_base_set_resource);
+CIV3_RECOMPILED(unit_frame_rect);
+CIV3_RECOMPILED(unit_draw);
 CIV3_HAND_WRITTEN(animator_draw_deaths);
 CIV3_RECOMPILED(int_vector_insert);
 CIV3_RECOMPILED(unit_animation_release);
@@ -230,7 +238,7 @@ void animator_update(rc::Cpu& c, Animator self) {
 			method_at(c, depth, civ3_animation_draw_extra, a, {map_surface, rc::rd32(c.mem, at_x), rc::rd32(c.mem, at_y), 1});
 		import_at(c, depth, imports::UnionRect, {changed, changed, one});
 	}
-	method_at(c, depth, civ3_animator_draw_effects, self.addr, {changed, x_flag, y_flag});
+	method_at(c, depth, civ3_animator_draw_units, self.addr, {changed, x_flag, y_flag});
 	method_at(c, depth, civ3_animator_draw_deaths, self.addr, {changed, x_flag, y_flag, 1});
 	for (int32_t k = 0; k < self.message_count(); ++k) {
 		const uint32_t at = self.messages().addr + 4 * u32(k);
@@ -504,6 +512,72 @@ void animator_forget_unit(rc::Cpu&, Animator self, Unit u) {
 	self.timer_count() = self.timer_count() - 1;
 }
 
+void animator_draw_units(rc::Cpu& c, Animator self, uint32_t changed, uint8_t x_wrap, uint8_t y_wrap) {
+	// The frame's slots the callees write: the tile's chain's cursor and
+	// the view's corner.
+	constexpr uint32_t depth = 0x24;
+	const uint32_t cursor = c.esp - 0x14, view_x = c.esp - 8, view_y = c.esp - 0xc;
+	const Map map = the_map(c);
+	const IdList units = the_unit_list(c);
+	const TileUnits chains = the_tile_units(c);
+	const auto multiplayer = [&] { return static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) != 0; };
+	const auto has = [&](const Unit& u, uint32_t ability) {
+		return static_cast<uint8_t>(method_at(c, depth, civ3_unit_has_ability, u.addr, {ability})) != 0;
+	};
+	// An attack's animation (kinds 3 to 5) of a unit whose 258 is set.
+	const auto attacking = [](const Unit& u) {
+		const int32_t kind = u.animation().kind();
+		return (kind == 3 || kind == 4 || kind == 5) && u.unknown_258();
+	};
+	// The idle kind queued through the animation's folded 4-byte setter
+	// (its +4's +8, queued_kind).
+	const auto queue_idle = [&](const Unit& u) {
+		method_at(c, depth, civ3_tile_base_set_resource, u.animation().addr + uint32_t{offsetof(Animation::Layout, summary_vtable)}, {1});
+	};
+	for (int32_t k = 0; k < self.timer_count(); ++k) {
+		const Unit u(c, self.timers()[u32(k)]);
+		if (u.x() < 0 || u.x() >= map.width() || u.y() < 0 || u.y() >= map.height()) continue;
+		if (multiplayer() && has(u, biq::UnitType::army) && attacking(u)) {
+			// The army's units on its tile, by the tile's chain.
+			const int32_t x = u.x(), y = u.y();
+			int32_t id = -1;
+			if (static_cast<uint8_t>(method_at(c, depth, civ3_map_in_bounds, globals::map, {u32(x), u32(y)}))) {
+				const uint32_t tile = call_at(c, depth, civ3_tile_at, {u32(x), u32(y)});
+				const uint32_t first = virtual_at(c, depth + 4, tile, Tile::get_unit);
+				id = static_cast<int32_t>(method_at(c, depth, civ3_tile_units_get, globals::tile_units, {first, cursor}));
+			}
+			while (id != -1) {
+				const Unit member(c, units.object(id));
+				if (member && member.container() == u.id()) queue_idle(member);
+				const int32_t at = static_cast<int32_t>(rc::rd32(c.mem, cursor));
+				if (chains.slots().get() && at >= 0 && at <= chains.last()) {
+					const TileUnitSlot slot = chains.slots()[u32(at)];
+					rc::wr32(c.mem, cursor, u32(slot.next()));
+					id = slot.unit();
+				} else {
+					id = chains.no_unit();
+					rc::wr32(c.mem, cursor, 0xffffffff);
+				}
+			}
+		}
+		if (multiplayer() && attacking(u)) queue_idle(u);
+		method_at(c, depth, civ3_animation_advance, u.animation().addr, {0, 0xffffffff});
+		if (has(u, biq::UnitType::army)) {
+			const int32_t top = u.army_top_defender();
+			if (top != -1 && top >= 0 && top <= units.last()) {
+				if (const Unit defender{c, units.object(top)}) method_at(c, depth, civ3_animation_advance, defender.animation().addr, {0, 0xffffffff});
+				else u.army_top_defender() = -1;
+			}
+		}
+		method_at(c, depth, civ3_animator_place, self.addr, {view_x, view_y, u32(u.x()), u32(u.y()), x_wrap, y_wrap});
+		const uint32_t rect = method_at(c, depth, civ3_unit_frame_rect, u.addr, {rc::rd32(c.mem, view_x), rc::rd32(c.mem, view_y), 1});
+		if (u.animation().unknown_184())
+			method_at(c, depth, civ3_unit_draw, u.addr,
+			          {the_main_screen(c).turn_window().addr + Form::surface_at, rc::rd32(c.mem, view_x), rc::rd32(c.mem, view_y), 1});
+		import_at(c, depth, imports::UnionRect, {changed, changed, rect});
+	}
+}
+
 uint32_t map_list_erase(rc::Cpu& c, uint32_t list, uint32_t first, uint32_t last) {
 	const uint32_t end = rc::rd32(c.mem, list + 8);
 	uint32_t to = first;
@@ -529,3 +603,4 @@ CIV3_ADAPTER(animator_draw_marker, civ3::ui::animator_draw_marker);
 CIV3_ADAPTER(animator_draw_deaths, civ3::ui::animator_draw_deaths);
 CIV3_ADAPTER(animator_remove_animation, civ3::ui::animator_remove_animation);
 CIV3_ADAPTER(animator_forget_unit, civ3::ui::animator_forget_unit);
+CIV3_ADAPTER(animator_draw_units, civ3::ui::animator_draw_units);

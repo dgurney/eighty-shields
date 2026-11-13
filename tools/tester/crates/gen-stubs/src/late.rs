@@ -372,7 +372,7 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x005da590, "volcano_offset", 2, true),
     (0x004f0320, "animator_draw_animation", 4, true),
     (0x00403120, "animation_draw_extra", 4, true),
-    (0x004f08f0, "animator_draw_effects", 3, true),
+    (0x004f08f0, "animator_draw_units", 3, true),
     (0x004f0780, "animator_draw_deaths", 4, true),
     (0x004d7d40, "map_message_draw", 2, true),
     (0x005c6570, "unit_activate", 0, true),
@@ -1405,6 +1405,12 @@ fn late_4(t: &mut Tables) {
     // does at both its returns (0x004d7e07, 0x004d7e96).
     t.stub(0x004d7dc0, "map_message_rect");
     t.game("map_message_rect", g(0, l(&["lea eax, [ecx+0x28]", "ret"])).this().game());
+    // An animated unit's frame's rectangle at the view's corner, which gives the unit's rectangle on the
+    // screen (its 0x25c) as the unit's own code does (0x005cbd4d, 0x005cbf43); and its drawing.
+    t.stub(0x005cbc30, "unit_frame_rect");
+    t.game("unit_frame_rect", g(3, l(&["lea eax, [ecx+0x25c]", "ret 12"])).this().game());
+    t.stub(0x005cbf50, "unit_draw");
+    t.game("unit_draw", g(4, rl(&["ret 16"])).this().game());
     // The tooltip taken away (0x00609d60), which loads ecx with the shown
     // tip's text (window_tooltip_text) before it tests it, and calls on
     // where there is one: its callers' ecx is not theirs after it.
@@ -1542,7 +1548,7 @@ fn late_6(t: &mut Tables) {
         "cmp cl, 0x20", "jne 1b", "cmp byte ptr [eax], 0", "jne 8f", "9:", "xor eax, eax", "8:",
         "ret 12"])).this().game());
     t.game("surface_wrap_line", g(2, l(&["xor eax, eax", "ret 8"])).this().game());
-    t.game("animator_draw_effects", g(3, rl(&["ret 12"])).this().game().bytes(&[1, 2]));
+    t.game("animator_draw_units", g(3, rl(&["ret 12"])).this().game().bytes(&[1, 2]));
     t.game("animator_draw_deaths", g(4, rl(&["ret 16"])).this().game().bytes(&[1, 2]));
     // The table's constructor (a member of the surface and of the popup), the
     // pcx test's stub of it, which every test shares: it returns `this`.
@@ -1708,6 +1714,7 @@ fn late_8(t: &mut Tables) {
         t.game_mut(name).body = player_name(k, letter, pops);
     }
     t.game_mut("map_message_rect").body = l(&["lea eax, [ecx+0x28]", "ret"]);
+    t.game_mut("unit_frame_rect").body = l(&["lea eax, [ecx+0x25c]", "ret 12"]);
     for (name, r) in answers::returns().iter() {
         let stub = t.game_mut(name).clone();
         t.game(name, answering(stub, *r));

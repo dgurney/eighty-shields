@@ -131,6 +131,13 @@ uint32_t animator_remove_animation(rc::Cpu& c, Animator self, uint32_t effect, u
 // and, where it is one, out of `battle_units` (the later ones moved down,
 // the vector one shorter).
 void animator_forget_unit(rc::Cpu& c, Animator self, Unit u);
+// The animated units (`timers`) on the map drawn (0x004f08f0): in a network
+// game an army attacking (its animation's kind 3 to 5, with its 258 set)
+// has its units' animations and its own queue their idle one; each one's
+// animation stepped, an army's top defender's too (its id cleared where the
+// list has none); placed by its view, its frame's rectangle (0x005cbc30)
+// added to `changed`, and drawn where its 400 is set (0x005cbf50).
+void animator_draw_units(rc::Cpu& c, Animator self, uint32_t changed, uint8_t x_wrap, uint8_t y_wrap);
 // The map's list of tiles to redraw (main_screen.h's map_list, an MSVC
 // vector of their x and y words) with [first, last) erased: the rest moved
 // down, the freed places set to -1 (0x004f0cd0); gives `first`.
@@ -153,3 +160,4 @@ CIV3_NATIVE(thiscall, civ3::ui::animator_draw_marker, animator_draw_marker);
 CIV3_NATIVE(thiscall, civ3::ui::animator_draw_deaths, animator_draw_deaths);
 CIV3_NATIVE(thiscall, civ3::ui::animator_remove_animation, animator_remove_animation);
 CIV3_NATIVE(thiscall, civ3::ui::animator_forget_unit, animator_forget_unit);
+CIV3_NATIVE(thiscall, civ3::ui::animator_draw_units, animator_draw_units);

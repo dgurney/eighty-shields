@@ -454,6 +454,16 @@ lo = -1
 hi = 12
 why = "a worker's job, the map's index of it of the 13 TFRM records, or -1 for none (unit_set_state and unit_move set -1, 0x005b3227, 0x005bd27d)"
 
+["units[]|unknown_258"]
+lo = 0
+hi = 1
+why = "a byte that unit_init sets to 1 (civ3/game/unit.cpp) and a strike's end clears (civ3/game/unit_strikes.cpp), which nothing else writes but through the whole unit's copy"
+
+["units[]|animation.kind"]
+lo = 0
+hi = 18
+why = "the Animation::Kind a unit's animation plays: 0 from a drop's end (civ3/game/strike_animations.cpp's end_drop), the kinds set_state and the strikes set up to the record's 18"
+
 ["units[]|captive_race"]
 lo = -1
 hi = 31

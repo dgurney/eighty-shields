@@ -508,6 +508,7 @@ fn returns_1(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("get_popup_form", pointer("the popup form (0x009d9d48)", false));
     d.insert("map_resource_sprite", pointer("a sprite of its table", false));
     d.insert("map_message_rect", pointer("its rectangle, a member", false));
+    d.insert("unit_frame_rect", pointer("its rectangle on the screen, a member", false));
     d.insert("culture_compare_text", pointer("a text of its table", false));
     d.insert("government_leader_title", pointer("a government's leader title, a text of its record", false));
     d.insert("player_leader_possessive", pointer("a leader's possessive, a text of its record", false));

@@ -1218,7 +1218,8 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
     let uid = ids[0] as i64;
     let mut rest: Vec<i64> = ids[1..].iter().map(|i| *i as i64).collect();
     let animated = zoc(cx.ctx);
-    let size = if is_full || cx.ctx.unit_kinds.contains("command-unit") {
+    // The animator's draw of its units reads their animations whole (map_view.rs's units-animator).
+    let size = if is_full || cx.ctx.unit_kinds.contains("command-unit") || cx.ctx.unit_kinds.contains("units-animator") {
         FULL_UNIT_SIZE
     } else if animated {
         ZOC_UNIT_SIZE

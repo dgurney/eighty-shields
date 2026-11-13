@@ -22029,8 +22029,22 @@ level = "native"
 address = 0x00403120
 recompiled = true
 
-[animator_draw_effects]
+[animator_draw_units]
 address = 0x004f08f0
+args = ["ecx=units-animator", "drawing-rect", "one-of:0,1", "one-of:0,1"]
+globals = { map = "map-world", jgl = "drawing-jgl", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
+
+# An animated unit's frame's rectangle on the screen at the view's corner
+# (x, y), an army's with its units' [guess: what it is]; and its frame drawn
+# there with what goes over it, where its animation's 184 is set.
+[unit_frame_rect]
+address = 0x005cbc30
+recompiled = true
+
+[unit_draw]
+address = 0x005cbf50
 recompiled = true
 
 [animator_draw_deaths]
