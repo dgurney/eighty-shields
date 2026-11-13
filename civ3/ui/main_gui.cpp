@@ -80,6 +80,10 @@ CIV3_HAND_WRITTEN(main_gui_open_buttons);
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(window_close);
 CIV3_HAND_WRITTEN(main_gui_close);
+CIV3_HAND_WRITTEN(main_gui_make_menu_buttons);
+CIV3_HAND_WRITTEN(button_create);
+CIV3_HAND_WRITTEN(button_set_tooltip);
+CIV3_RECOMPILED(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(main_gui_mouse_move);
 CIV3_HAND_WRITTEN(feedback_on);
 CIV3_HAND_WRITTEN(feedback_play);
@@ -885,6 +889,41 @@ CIV3_THISCALL(main_gui_close, 1) {
 	for (const uint32_t b : {gui.map_button().addr, gui.civilopedia_button().addr, gui.menu_button().addr, gui.advisors_button().addr})
 		close(b);
 	civ3::virtual_at(c, depth, self, civ3::Window::refresh);
+	return c.eax;
+}
+
+// (0x00551a30) Its menu's, Civilopedia's and advisors' buttons made at its
+// top left (ids 0x31 to 0x33, 0x15, 0x39 and 0x5e across, 0xc down, 0x24 or
+// 0x22 by 0x1e), each with three of its images, a fourth and the main
+// screen's surface, and a label as its tooltip, kept in a buffer of its own
+// (the advisors' in the log's thirteenth slot, which no message takes),
+// and closed.
+CIV3_THISCALL(main_gui_make_menu_buttons, 0) {
+	constexpr uint32_t depth = 0x14;
+	const civ3::MainGui gui(c, c.ecx);
+	const auto make = [&](uint32_t button, uint32_t id, uint32_t x, uint32_t width, uint32_t first, uint32_t fourth,
+	                      uint32_t buffer, uint32_t label) {
+		civ3::method_at(c, depth, civ3_button_create, button, {0, id, x, 0xc, width, 0x1e, gui.addr, 0});
+		for (uint32_t k = 0; k < 3; ++k) rc::wr32(c.mem, button + 0x654 + 4 * k, gui.image(first + k));
+		rc::wr32(c.mem, button + 0x660, gui.image(fourth));
+		rc::wr32(c.mem, button + 0x664, civ3::globals::main_screen + civ3::Form::surface_at);
+		rc::wr8(c.mem, buffer, 0);
+		rc::wr8(c.mem, civ3::globals::temp_str, 0);
+		const uint32_t text = civ3::method_at(c, depth, civ3_text_buffer_check_ptr, civ3::globals::text_buffer,
+		                                      {rc::rd32(c.mem, rc::rd32(c.mem, civ3::globals::text_labels) + label)});
+		const auto copy = [&](uint32_t to, uint32_t from) {
+			const auto s = reinterpret_cast<const char*>(c.mem + from);
+			std::memcpy(c.mem + to, s, std::strlen(s) + 1);
+		};
+		copy(civ3::globals::temp_str, text);
+		copy(buffer, civ3::globals::temp_str);
+		civ3::method_at(c, depth, civ3_button_set_tooltip, button, {buffer});
+		rc::wr32(c.mem, button + 0x630, 0);
+		civ3::virtual_at(c, depth, button, civ3::Window::close);
+	};
+	make(gui.menu_button().addr, 0x31, 0x15, 0x24, 48, 45, gui.addr + 0x2cfc, 0x7cc);
+	make(gui.civilopedia_button().addr, 0x32, 0x39, 0x24, 51, 46, gui.addr + 0x2e00, 0x514);
+	make(gui.advisors_button().addr, 0x33, 0x5e, 0x22, 1, 47, gui.messages()[12].addr, 0x7c8);
 	return c.eax;
 }
 
