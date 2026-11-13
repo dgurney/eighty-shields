@@ -17,8 +17,8 @@
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(popup_show);
 CIV3_RECOMPILED(text_param_string);
-CIV3_RECOMPILED(city_entertainers_restore_order);
-CIV3_RECOMPILED(city_restore_order);
+CIV3_HAND_WRITTEN(city_can_add_specialist);
+CIV3_HAND_WRITTEN(city_restore_order);
 CIV3_RECOMPILED(mp_send_unit_name);
 
 namespace civ3::ui {
@@ -60,7 +60,7 @@ void main_screen_disorder_report(rc::Cpu& c, MainScreen self, City city, uint8_t
 	// The script's key: the report with entertainers to restore order or
 	// not, and of war weariness where the war's and the aggression's unhappy
 	// are at least half the city's unhappy citizens.
-	const bool entertainers = static_cast<uint8_t>(call_method(c, civ3_city_entertainers_restore_order, city.addr, {0}));
+	const bool entertainers = static_cast<uint8_t>(call_method(c, civ3_city_can_add_specialist, city.addr, {0}));
 	rc::wr8(c.mem, globals::temp_str, 0);
 	append(c, entertainers ? "DISORDER_REPORT_ENTERTAINERS" : "DISORDER_REPORT");
 	const int32_t war = int32_t{city.unhappiness()[City::unhappy_aggression]} + int32_t{city.unhappiness()[City::unhappy_war_weariness]};

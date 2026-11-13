@@ -159,6 +159,9 @@ pub const CITY_DRAFT_UNHAPPY_TURNS: i64 = 0x70;
 pub const GOV_HURRYING: i64 = 0x1A0;
 pub const GOV_DRAFT_LIMIT: i64 = 0x1A8;
 // The functions whose worlds have the governments' hurrying and draft limits and the cities' drafts.
+// The functions that make specialists of workers and ask the city for the tile it gives up first
+// (civ3/game/city_tiles.cpp).
+const SPECIALIST_FUNCTIONS: &[&str] = &["city_can_add_specialist", "city_add_specialists", "city_restore_order"];
 const HURRY_READERS: &[&str] = &["city_can_draft", "city_draft", "city_hurry_citizens", "city_can_hurry", "city_hurry", "city_hurry_price", "city_pay_hurry"];
 pub const CITY_PROPAGANDA_UNHAPPY: i64 = 0x1C0;
 pub const CITY_RUSH_UNHAPPY_TURNS: i64 = 0x1C4;
@@ -327,7 +330,8 @@ pub const FIRST: &[&str] = &[
 
 // The kinds' callbacks: the tables' key_index of a cities' world, the civilizations' has_trait, aggression
 // and free techs in every world, the player's slots that answer (PLAYER_TURN_SLOTS' and best_government)
-// and, in a phase's worlds, the player's slots of more arguments.
+// and the city's tile it gives up first (SPECIALIST_FUNCTIONS'), and, in a phase's worlds, the player's slots
+// of more arguments.
 const TURN_GUESTS: Guests = &[
     ("hash_key_index", None),
     ("thiscall1", None),
@@ -348,6 +352,7 @@ const TURN_GUESTS: Guests = &[
     ("thiscall0_type", None),
     ("thiscall2_type", None),
     ("city_defenders_wanted", None),
+    ("city_worst_worked_tile_slot", None),
 ];
 pub const PHASE_GUESTS: Guests = &[
     ("hash_key_index", None),
@@ -993,6 +998,10 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>, shown: bool) -> R<i64> {
         for slot in [0x14, 0x18] {
             words[slot / 4] = cx.guests["thiscall0"].entry();
         }
+    }
+    // The specialists' functions ask for the tile the city gives up first (City::worst_worked_tile).
+    if SPECIALIST_FUNCTIONS.contains(&cx.ctx.function.as_str()) {
+        words[0x34 / 4] = cx.guests["city_worst_worked_tile_slot"].entry();
     }
     t.city_vtable = place(cx, &le_words(words))?;
     for (i, a) in q.cities.iter().enumerate() {

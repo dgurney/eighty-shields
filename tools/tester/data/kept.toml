@@ -208,6 +208,7 @@ atexit = { frame = [], registers = [] }
 autosave = { frame = [], registers = [] }
 barracks_icon_destroy = { frame = [], registers = [] }
 barracks_icon_initialize = { frame = [], registers = [] }
+best_specialist = { frame = [], registers = [] }
 biq_building_init = { frame = [], registers = [] }
 biq_building_read = { frame = [], registers = [] }
 biq_building_write = { frame = [], registers = [] }
@@ -476,6 +477,7 @@ city_add_nationality_unhappiness = { frame = [], registers = [] }
 city_add_or_remove_improvement = { frame = [], registers = [] }
 city_add_or_remove_tile_yield = { frame = [], registers = [] }
 city_add_population = { frame = [], registers = [] }
+city_add_specialists = { frame = [], registers = [] }
 city_add_war_happiness = { frame = [], registers = [] }
 city_add_war_weariness = { frame = [], registers = [] }
 city_ai_choose_production = { frame = [], registers = [] }
@@ -516,6 +518,7 @@ city_buildings_record_size = { frame = [], registers = [] }
 city_buildings_resize = { frame = [], registers = [] }
 city_buildings_write = { frame = [], registers = [] }
 city_builds_for_mobilization = { frame = [], registers = [] }
+city_can_add_specialist = { frame = [], registers = [] }
 city_can_build_improvement = { frame = [], registers = [] }
 city_can_build_unit = { frame = [], registers = [] }
 city_can_conduct_espionage = { frame = [], registers = [] }
@@ -721,6 +724,7 @@ city_remove_population = { frame = [], registers = [] }
 city_requires_improvement_to_grow = { frame = [], registers = [] }
 city_reset_specialists = { frame = [], registers = [] }
 city_resisting_citizens = { frame = [], registers = [] }
+city_restore_order = { frame = [], registers = [] }
 city_sell_improvement = { frame = [], registers = [] }
 city_sell_replaced = { frame = [], registers = [] }
 city_set_base_moods = { frame = [], registers = [] }

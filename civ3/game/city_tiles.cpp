@@ -8,8 +8,10 @@
 // its frame has them.
 
 #include "civ3/crt/runtime.h"
+#include "civ3/game/biq/citizen.h"
 #include "civ3/game/city.h"
 #include "civ3/game/map.h"
+#include "civ3/game/player.h"
 #include "civ3/game/random.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/tile.h"
@@ -17,7 +19,6 @@
 
 #include <utility>
 
-CIV3_RECOMPILED(best_specialist);
 CIV3_RECOMPILED(dataio_construct);
 
 namespace {
@@ -153,13 +154,138 @@ int32_t reset_specialists(rc::Cpu& c, City city, int32_t count, int32_t first) {
 	return reset;
 }
 
+// The kind of specialist whose yield `k` (0 luxury, 1 research, 2 tax:
+// every caller's is 0) is the highest of those the owner has the tech of,
+// the default citizen's to begin with, which wins ties and needs no tech.
+int32_t best_specialist(rc::Cpu& c, City city, int32_t k) {
+	constexpr uint32_t depth = 0x18;
+	const auto kinds = [&] { return Ptr<biq::Citizen>(c.mem, globals::scenario_citizens); };
+	const auto yield = [&](int32_t kind) {
+		return Field<int32_t>(c.mem, kinds()[u32(kind)].luxury().addr + 4 * u32(k)).get();
+	};
+	const int32_t first = default_citizen(c);
+	int32_t best = first, most = yield(first);
+	for (int32_t kind = 0; kind < the_scenario(c).citizen_count(); ++kind) {
+		if (kind == default_citizen(c)) continue;
+		if (!direct_at<players::has_tech>(c, depth, player(c, city.owner()), kinds()[u32(kind)].required_tech())) continue;
+		if (yield(kind) > most) {
+			most = yield(kind);
+			best = kind;
+		}
+	}
+	return best;
+}
+
+// Whether a worker can be made a specialist: one that does not resist and
+// is no specialist; with `any`, that is enough; else one that also works no
+// tile, or the food of the tile the city gives up first (its slot
+// worst_worked_tile) no more than its surplus, at least 0. The offsets are
+// locals 4 and 8 below the entry esp.
+bool can_add_specialist(rc::Cpu& c, City city, bool any) {
+	constexpr uint32_t depth = 0x18;
+	const IdList zs = city.citizens();
+	const auto worker = [&](int32_t i) {
+		const Citizen z(c, zs.object(i));
+		return z && !z.status() && !direct_at<citizens::is_specialist>(c, depth, z) ? z : Citizen(c, 0);
+	};
+	bool found = false;
+	for (int32_t i = 0; i <= zs.last() && !found; ++i) found = static_cast<bool>(worker(i));
+	if (!found) return false;
+	if (any) return true;
+	if (zs.last() >= 0) {
+		int32_t idle = 0;
+		for (int32_t i = 0; i <= zs.last(); ++i) {
+			const Citizen z = worker(i);
+			if (z && !z.tile()) ++idle;
+		}
+		if (idle) return true;
+	}
+	const int32_t worst = static_cast<int32_t>(virtual_at(c, depth, city.addr, City::worst_worked_tile));
+	if (!worst) return false;
+	const uint32_t dx = c.esp - 4, dy = c.esp - 8;
+	direct_at<map::neighbor_offset>(c, depth, worst, gaddr<int32_t>(dx), gaddr<int32_t>(dy));
+	const Map map = the_map(c);
+	const uint8_t wraps = map.wrap_flags();
+	int32_t y = plus(city.y(), Field<int32_t>(c.mem, dy));
+	if (wraps & Map::wraps_y) y = y < 0 ? plus(map.height(), y) : y >= map.height() ? minus(y, map.height()) : y;
+	int32_t x = plus(city.x(), Field<int32_t>(c.mem, dx));
+	if (wraps & Map::wraps_x) x = x < 0 ? plus(x, map.width()) : x >= map.width() ? minus(x, map.width()) : x;
+	const int32_t surplus = city.yields()[City::food_surplus];
+	return direct_at<tile_yield_at>(c, depth, city, 0, x, y) <= (surplus > 0 ? surplus : 0);
+}
+
+// Up to `count` workers that do not resist made specialists of `kind` (the
+// best for -1, the first time; none for the default citizen): first those
+// that work no tile; else, without `any`, those that work the tile the city
+// gives up first (its slot worst_worked_tile, asked anew for each), whose
+// tile is let go of. The food and yields anew if any was. The offsets are
+// locals 0xc and 8 below the entry esp. Returns those made.
+int32_t add_specialists(rc::Cpu& c, City city, int32_t count, bool any, int32_t kind) {
+	constexpr uint32_t depth = 0x24;
+	const IdList zs = city.citizens();
+	const auto worker = [&](int32_t i) {
+		const Citizen z(c, zs.object(i));
+		return z && !z.status() && !direct_at<citizens::is_specialist>(c, depth, z) ? z : Citizen(c, 0);
+	};
+	int32_t made = 0;
+	if (count <= 0) return 0;
+	for (;;) {
+		Citizen z(c, 0);
+		for (int32_t i = 0; i <= zs.last() && !z; ++i)
+			if (const Citizen w = worker(i); w && !w.tile()) z = w;
+		if (!z) {
+			if (any) break;
+			const uint32_t worst = virtual_at(c, depth, city.addr, City::worst_worked_tile);
+			for (int32_t i = 0; i <= zs.last() && !z; ++i)
+				if (const Citizen w = worker(i); w && w.tile() == worst) z = w;
+			if (!z) break;
+		}
+		if (kind == -1) kind = direct_at<best_specialist>(c, depth, city, 0);
+		if (kind == default_citizen(c)) break;
+		z.worker_type() = kind;
+		if (kind != default_citizen(c)) z.mood() = Citizen::specialist;
+		const int32_t worked = z.tile();
+		if (worked) {
+			const auto [x, y] = around(c, depth, c.esp - 0xc, c.esp - 8, worked, city);
+			if (in_bounds(c, depth, x, y)) {
+				tile_there(c, depth, x, y).city_area() = -1;
+				direct_at<add_or_remove_tile_yield>(c, depth, city, worked, false);
+			}
+		}
+		z.tile() = 0;
+		city.population().specialists() = plus(city.population().specialists(), 1);
+		if (++made >= count) break;
+	}
+	if (made > 0) food_and_yields(c, city);
+	return made;
+}
+
+// While a worker can be made a specialist and the city's unhappy citizens
+// outnumber its happy ones, one is made an entertainer, the best specialist
+// of luxury, until none can be.
+void restore_order(rc::Cpu& c, City city) {
+	constexpr uint32_t depth = 0x10;
+	const IdList zs = city.citizens();
+	const auto in_mood = [&](int32_t mood) {
+		int32_t n = 0;
+		for (int32_t i = 0; i <= zs.last(); ++i)
+			if (const Citizen z(c, zs.object(i)); z && z.mood() == mood) ++n;
+		return n;
+	};
+	while (direct_at<can_add_specialist>(c, depth, city, false)) {
+		const int32_t happy = in_mood(Citizen::happy);
+		if (in_mood(Citizen::unhappy) <= happy) return;
+		if (!direct_at<add_specialists>(c, depth, city, 1, false, direct_at<best_specialist>(c, depth, city, 0))) return;
+	}
+}
+
 // A worker that does not resist made a specialist of a kind (the best for
 // -1) other than the default citizen, its tile let go of. The offsets are
 // the kind's argument slot and a local 8 below the entry esp.
 bool make_specialist(rc::Cpu& c, City city, Citizen z, int32_t kind) {
 	constexpr uint32_t depth = 8;
 	if (!z || z.status() || direct<citizens::is_specialist>(c, z)) return false;
-	if (kind == -1) kind = static_cast<int32_t>(method_at(c, depth, civ3_best_specialist, city.addr, {0}));
+	if (kind == -1) kind = static_cast<int32_t>(direct_at<best_specialist>(c, depth, city, 0));
 	if (kind == default_citizen(c)) return false;
 	z.worker_type() = kind;
 	z.mood() = Citizen::specialist;
@@ -344,6 +470,10 @@ CIV3_ADAPTER(city_add_or_remove_tile_yield, civ3::cities::add_or_remove_tile_yie
 CIV3_ADAPTER(city_update_food_consumption, civ3::cities::update_food_consumption);
 CIV3_ADAPTER(city_recompute_food_and_yields, civ3::cities::recompute_food_and_yields);
 CIV3_ADAPTER(city_reset_specialists, civ3::cities::reset_specialists);
+CIV3_ADAPTER(best_specialist, civ3::cities::best_specialist);
+CIV3_ADAPTER(city_can_add_specialist, civ3::cities::can_add_specialist);
+CIV3_ADAPTER(city_add_specialists, civ3::cities::add_specialists);
+CIV3_ADAPTER(city_restore_order, civ3::cities::restore_order);
 CIV3_ADAPTER(city_make_specialist, civ3::cities::make_specialist);
 CIV3_ADAPTER(city_start_working_tile, civ3::cities::start_working_tile);
 CIV3_ADAPTER(city_stop_working_tile, civ3::cities::stop_working_tile);

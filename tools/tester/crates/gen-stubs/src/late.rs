@@ -357,7 +357,7 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x004b6050, "city_production_menu", 1, true),
     (0x00471fb0, "mp_send_production", 3, true),
     (0x004c1d80, "city_restore_order", 0, true),
-    (0x004ba6d0, "city_entertainers_restore_order", 1, true),
+    (0x004ba6d0, "city_can_add_specialist", 1, true),
     (0x00474650, "mp_send_unit_name", 2, true),
     (0x004d9c40, "main_screen_rename_unit", 1, true),
     (0x004714c0, "mp_send_unit_command", 2, true),

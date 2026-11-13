@@ -642,6 +642,14 @@ void update_food_consumption(rc::Cpu& c, City city);
 void recompute_food_and_yields(rc::Cpu& c, City city);
 int32_t reset_specialists(rc::Cpu& c, City city, int32_t count, int32_t first);
 bool make_specialist(rc::Cpu& c, City city, Citizen z, int32_t kind);
+// The kind of specialist of the highest yield `k` (0 luxury) that its owner
+// has the tech of; whether a worker can be made one (with `any`, whether
+// one does not resist and is no specialist); up to `count` made, the
+// count made; and entertainers made while its unhappy outnumber its happy.
+int32_t best_specialist(rc::Cpu& c, City city, int32_t k);
+bool can_add_specialist(rc::Cpu& c, City city, bool any);
+int32_t add_specialists(rc::Cpu& c, City city, int32_t count, bool any, int32_t kind);
+void restore_order(rc::Cpu& c, City city);
 bool start_working_tile(rc::Cpu& c, City city, int32_t n);
 bool stop_working_tile(rc::Cpu& c, City city, int32_t n);
 void set_tile_worked(rc::Cpu& c, City city, int32_t n, bool worked);
@@ -938,6 +946,10 @@ CIV3_NATIVE(thiscall, civ3::cities::update_food_consumption, city_update_food_co
 CIV3_NATIVE(thiscall, civ3::cities::recompute_food_and_yields, city_recompute_food_and_yields);
 CIV3_NATIVE(thiscall, civ3::cities::reset_specialists, city_reset_specialists);
 CIV3_NATIVE(thiscall, civ3::cities::make_specialist, city_make_specialist);
+CIV3_NATIVE(thiscall, civ3::cities::best_specialist, best_specialist);
+CIV3_NATIVE(thiscall, civ3::cities::can_add_specialist, city_can_add_specialist);
+CIV3_NATIVE(thiscall, civ3::cities::add_specialists, city_add_specialists);
+CIV3_NATIVE(thiscall, civ3::cities::restore_order, city_restore_order);
 CIV3_NATIVE(thiscall, civ3::cities::start_working_tile, city_start_working_tile);
 CIV3_NATIVE(thiscall, civ3::cities::set_tile_worked, city_set_tile_worked);
 CIV3_NATIVE(thiscall, civ3::cities::stop_working_tile, city_stop_working_tile);

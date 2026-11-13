@@ -23,8 +23,8 @@
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(best_specialist);
-CIV3_RECOMPILED(city_add_specialists);
+CIV3_HAND_WRITTEN(best_specialist);
+CIV3_HAND_WRITTEN(city_add_specialists);
 CIV3_HAND_WRITTEN(player_find_enemy_near);
 
 namespace {

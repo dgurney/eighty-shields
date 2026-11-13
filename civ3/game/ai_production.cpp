@@ -32,7 +32,7 @@ CIV3_RECOMPILED(unit_has_escorters);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(city_on_sea);
 CIV3_HAND_WRITTEN(city_is_walled_town);
-CIV3_RECOMPILED(best_specialist);
+CIV3_HAND_WRITTEN(best_specialist);
 CIV3_HAND_WRITTEN(city_specialists_of);
 CIV3_HAND_WRITTEN(player_improvement_cost);
 CIV3_HAND_WRITTEN(player_unit_cost);

@@ -28,7 +28,7 @@ CIV3_HAND_WRITTEN(city_order_turns);
 CIV3_HAND_WRITTEN(city_shields_toward_order);
 CIV3_HAND_WRITTEN(city_citizens_in_state);
 CIV3_HAND_WRITTEN(city_reaches_capital);
-CIV3_RECOMPILED(best_specialist);
+CIV3_HAND_WRITTEN(best_specialist);
 CIV3_HAND_WRITTEN(city_specialists_of);
 CIV3_HAND_WRITTEN(player_strategy_units_on);
 CIV3_HAND_WRITTEN(player_unit_cost);

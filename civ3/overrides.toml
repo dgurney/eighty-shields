@@ -6257,13 +6257,20 @@ level = "native"
 
 # Whether entertainers would restore the city's order [guess] (#341's), and
 # the order restored so (#331's), which the disorder's report asks and offers.
-[city_entertainers_restore_order]
+# The disorder's report and city_restore_order ask with 0.
+[city_can_add_specialist]
 address = 0x004ba6d0
-recompiled = true
+args = ["ecx=turn-city", "bool"]
+globals = { map = "map-world" }
+returns = "al"
+level = "native"
 
 [city_restore_order]
 address = 0x004c1d80
-recompiled = true
+args = ["ecx=turn-city"]
+globals = { map = "map-world", float_100 = "image" }
+returns = "none"
+level = "native"
 
 # The network's message of a change of a city's citizens: a draft (kind,
 # citizens and flag -1, -1, -1, 0: city_form_button, main_screen's
@@ -10327,9 +10334,13 @@ globals = { map = "map-world", "game+0x24" = "one-of:0,0x4000,0x20000,0x24000" }
 returns = "al"
 level = "native"
 
+# Its callers' counts are 1 or a count of idle workers, their kinds -1 or a
+# CTZN record's index (city_restore_order, ai_city_slots.cpp).
 [city_add_specialists]
 address = 0x004ba850
-recompiled = true
+args = ["ecx=turn-city", "only-of:0,1,2,3", "bool", "only-of:0xffffffff,0,1,2"]
+globals = { map = "map-world", float_100 = "image" }
+level = "native"
 
 # A city's pollution and culture (civ3/game/city_pollution.cpp and
 # city_culture.cpp; C3X's names), of such a city; the tester keeps the
@@ -12600,9 +12611,13 @@ args = ["ecx=found-owner", "only-of:0,1,2,3"]
 globals = { map = "map-world" }
 level = "native"
 
+# Every caller's yield is 0 (city_make_specialist, city_add_specialists,
+# city_restore_order, ai_city_slots.cpp, ai_city_turn.cpp, ai_production.cpp).
 [best_specialist]
 address = 0x004baea0
-recompiled = true
+args = ["ecx=turn-city", "only-of:0"]
+globals = { map = "map-world" }
+level = "native"
 
 [city_luxury_faces]
 address = 0x004baf80
