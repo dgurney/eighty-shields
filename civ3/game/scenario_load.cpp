@@ -62,7 +62,7 @@ CIV3_HAND_WRITTEN(scenario_screen_run);
 CIV3_HAND_WRITTEN(biq_leader_reset);
 CIV3_HAND_WRITTEN(biq_leader_set_start_tech_count);
 CIV3_HAND_WRITTEN(biq_leader_set_start_unit_count);
-CIV3_RECOMPILED(biq_leader_assign);
+CIV3_HAND_WRITTEN(biq_leader_assign);
 
 namespace {
 

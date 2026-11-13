@@ -260,11 +260,13 @@ biq_government_destruct = { frame = [], registers = [] }
 biq_government_read = { frame = [], registers = [] }
 biq_government_set_relations = { frame = [], registers = [] }
 biq_government_write = { frame = [], registers = [] }
+biq_leader_assign = { frame = [], registers = [] }
 biq_leader_construct = { frame = [], registers = [] }
 biq_leader_destruct = { frame = [], registers = [] }
 biq_leader_read = { frame = [], registers = [] }
 biq_leader_reset = { frame = [], registers = [] }
 biq_leader_set_start_tech_count = { frame = [], registers = [] }
+biq_leader_set_start_unit = { frame = [], registers = [] }
 biq_leader_set_start_unit_count = { frame = [], registers = [] }
 biq_leader_write = { frame = [], registers = [] }
 biq_record_destruct = { frame = [], registers = [] }

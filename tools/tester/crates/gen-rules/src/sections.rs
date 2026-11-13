@@ -966,7 +966,22 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
                 cx.st.write_sparse(obj + at, &data);
                 obj + at
             }
-            None => record_object(cx.rng, cx.lay, cx.st, param, edge)?,
+            None => {
+                // The copy's arrays are allocated anew of the other's counts, as the game's heap gives them.
+                if cx.ctx.function == "biq_leader_assign" {
+                    cx.ctx.allocations_hold = true;
+                }
+                let obj = record_object(cx.rng, cx.lay, cx.st, param, edge)?;
+                // A start unit is set in an array of them its caller has just allocated (biq_leader_assign):
+                // one at least.
+                if cx.ctx.function == "biq_leader_set_start_unit" && cx.st.read_word32(obj + 0x54).unwrap_or(0) as i32 <= 0 {
+                    let units = cx.lay.place(cx.rng, 8, 0)?;
+                    cx.st.write(units, &[1, 0, 0, 0, 0xff, 0xff, 0xff, 0xff]);
+                    cx.st.write32(obj + 0x34, units);
+                    cx.st.write32(obj + 0x54, 1);
+                }
+                obj
+            }
         },
         "section-scenario" => {
             let (obj, version) = scenario_object(cx.rng, cx.lay, cx.st, edge)?;

@@ -11,6 +11,8 @@
 CIV3_HAND_WRITTEN(biq_leader_reset);
 CIV3_HAND_WRITTEN(biq_leader_set_start_tech_count);
 CIV3_HAND_WRITTEN(biq_leader_set_start_unit_count);
+CIV3_HAND_WRITTEN(biq_leader_set_start_unit);
+CIV3_HAND_WRITTEN(clamp_int);
 
 using civ3::biq::Leader;
 
@@ -79,6 +81,68 @@ CIV3_THISCALL(biq_leader_set_start_unit_count, 1) {
 		++i;
 	}
 	return static_cast<uint32_t>(i);
+}
+
+// set_start_unit(i, type, count): its i-th kind of start unit, `count`
+// (1 to 25) of `type`. Returns what the original leaves: the array.
+CIV3_THISCALL(biq_leader_set_start_unit, 3) {
+	const Leader r(c, c.ecx);
+	const auto count = static_cast<int32_t>(A(2));
+	const civ3::biq::StartUnit u = r.start_units()[A(0)];
+	u.count() = count < 1 ? 1 : count > 25 ? 25 : count;
+	u.unit_type() = static_cast<int32_t>(A(1));
+	return r.start_units().get();
+}
+
+// assign(other): its fields copied from other's but unknown_64 (the name at
+// most 39 characters, NUL-ended; the start cash clamped to 0 to 1000000
+// and the colour to 0 to 32, as clamp_int and the setters do) and its
+// arrays made anew of other's counts: the units' counts clamped to 1 to 25.
+// Returns this.
+CIV3_THISCALL(biq_leader_assign, 1) {
+	constexpr uint32_t depth = 0xc;
+	const Leader r(c, c.ecx), o(c, A(0));
+	r.unread() = o.unread().get();
+	r.custom_civ_data() = o.custom_civ_data().get();
+	r.human() = o.human().get();
+	r.name().set(o.name().get());
+	const int32_t units = o.start_unit_count();
+	if (const uint32_t old = r.start_units().get()) civ3::direct_at<civ3::crt::operator_delete>(c, depth, old);
+	r.start_units() = nullptr;
+	r.start_unit_count() = units;
+	if (units) {
+		r.start_units().set(civ3::direct_at<civ3::crt::operator_new>(c, depth, static_cast<uint32_t>(units) * 8).addr);
+		for (int32_t i = 0; i < r.start_unit_count(); ++i)
+			civ3::method_at(c, depth, civ3_biq_leader_set_start_unit, r.addr, {static_cast<uint32_t>(i), 0xffffffff, 1});
+	}
+	for (int32_t i = 0; i < r.start_unit_count(); ++i) {
+		const civ3::biq::StartUnit from = o.start_units()[static_cast<uint32_t>(i)];
+		const int32_t type = from.unit_type();
+		const auto count = civ3::call_at(c, depth + 4, civ3_clamp_int, {static_cast<uint32_t>(from.count().get()), 1, 25});
+		r.start_units()[static_cast<uint32_t>(i)].count() = static_cast<int32_t>(count);
+		r.start_units()[static_cast<uint32_t>(i)].unit_type() = type;
+	}
+	r.gender() = o.gender().get();
+	const int32_t techs = o.start_tech_count();
+	if (const uint32_t old = r.start_techs().get()) civ3::direct_at<civ3::crt::operator_delete>(c, depth, old);
+	r.start_techs() = nullptr;
+	r.start_tech_count() = techs;
+	if (techs) {
+		r.start_techs().set(civ3::direct_at<civ3::crt::operator_new>(c, depth, static_cast<uint32_t>(techs) * 4).addr);
+		for (int32_t i = 0; i < r.start_tech_count(); ++i) r.start_techs()[static_cast<uint32_t>(i)] = -1;
+	}
+	for (int32_t i = 0; i < r.start_tech_count(); ++i)
+		r.start_techs()[static_cast<uint32_t>(i)] = o.start_techs()[static_cast<uint32_t>(i)].get();
+	r.difficulty() = o.difficulty().get();
+	r.initial_era() = o.initial_era().get();
+	r.start_cash() = static_cast<int32_t>(civ3::call_at(c, depth, civ3_clamp_int, {static_cast<uint32_t>(o.start_cash().get()), 0, 1000000}));
+	r.government() = o.government().get();
+	r.civ() = o.civ().get();
+	const int32_t color = o.color();
+	r.color() = color < 0 ? 0 : color > 32 ? 32 : color;
+	r.skip_first_turn() = o.skip_first_turn().get();
+	r.start_embassies() = o.start_embassies().get();
+	return r.addr;
 }
 
 CIV3_THISCALL(biq_leader_construct, 0) {

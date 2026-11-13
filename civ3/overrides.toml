@@ -36678,9 +36678,19 @@ globals = { screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024"
 returns = "none"
 level = "native"
 
+# A LEAD record copied over another (scenario_swap_players' swap through a
+# copy of its frame).
 [biq_leader_assign]
 address = 0x005e4270
-recompiled = true
+args = ["ecx=section-object:leader", "section-object:leader"]
+level = "readable"
+
+# One of its start units set (biq_leader_assign's: each of its new array's,
+# -1 of 1).
+[biq_leader_set_start_unit]
+address = 0x005e4a40
+args = ["ecx=section-object:leader", "only-of:0", "int32", "span:-1,30"]
+level = "readable"
 
 # The tutorial's popup's destructor and deleting destructor, its vtable's
 # slot 0 (civ3/ui/screen_statics.cpp).
