@@ -61,7 +61,7 @@ CIV3_RECOMPILED(play_sound_effect);
 CIV3_HAND_WRITTEN(rand);
 CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(scroll_bar_defaults_small);
-CIV3_RECOMPILED(text_spread);
+CIV3_HAND_WRITTEN(text_spread);
 CIV3_HAND_WRITTEN(city_order_turns);
 CIV3_HAND_WRITTEN(surface_draw_text_right_with_font);
 CIV3_HAND_WRITTEN(surface_draw_text_right_width_with_font);

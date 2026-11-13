@@ -34,7 +34,7 @@ CIV3_HAND_WRITTEN(rand);
 CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(scroll_bar_defaults_small);
 CIV3_RECOMPILED(_stricmp);
-CIV3_RECOMPILED(text_spread);
+CIV3_HAND_WRITTEN(text_spread);
 CIV3_HAND_WRITTEN(button_create);
 CIV3_HAND_WRITTEN(button_set_tooltip);
 CIV3_HAND_WRITTEN(city_has_improvement);

@@ -77,7 +77,7 @@ CIV3_HAND_WRITTEN(player_leader_title);
 CIV3_HAND_WRITTEN(player_trade_route_to);
 CIV3_RECOMPILED(scroll_bar_defaults_large);
 CIV3_HAND_WRITTEN(player_text_color);
-CIV3_RECOMPILED(text_spread);
+CIV3_HAND_WRITTEN(text_spread);
 CIV3_HAND_WRITTEN(deal_item_text);
 CIV3_HAND_WRITTEN(advisor_mouse_move);
 CIV3_HAND_WRITTEN(advisor_click);

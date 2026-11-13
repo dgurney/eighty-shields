@@ -105,7 +105,7 @@ CIV3_HAND_WRITTEN(player_leader_title);
 CIV3_HAND_WRITTEN(player_research_turns_text);
 CIV3_HAND_WRITTEN(player_set_research);
 CIV3_HAND_WRITTEN(scenario_researcher_name);
-CIV3_RECOMPILED(text_spread);
+CIV3_HAND_WRITTEN(text_spread);
 
 namespace civ3::ui {
 

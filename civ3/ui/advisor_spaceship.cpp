@@ -36,7 +36,7 @@ CIV3_HAND_WRITTEN(city_zoom_to);
 CIV3_RECOMPILED(civilopedia_link);
 CIV3_RECOMPILED(civilopedia_open);
 CIV3_RECOMPILED(civilopedia_show_entry);
-CIV3_RECOMPILED(format_text);
+CIV3_HAND_WRITTEN(format_text);
 CIV3_RECOMPILED(get_popup_form);
 CIV3_RECOMPILED(is_multiplayer);
 CIV3_RECOMPILED(mp_message_make);

@@ -36,7 +36,7 @@ CIV3_HAND_WRITTEN(surface_set_font);
 CIV3_HAND_WRITTEN(surface_set_style0);
 CIV3_HAND_WRITTEN(surface_draw_text_at);
 CIV3_HAND_WRITTEN(surface_draw_text_in_rect);
-CIV3_RECOMPILED(text_spread);
+CIV3_HAND_WRITTEN(text_spread);
 CIV3_HAND_WRITTEN(window_move);
 CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_RECOMPILED(hall_of_fame_show);

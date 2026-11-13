@@ -42,7 +42,7 @@ CIV3_RECOMPILED(main_screen_confirm_disband);
 CIV3_RECOMPILED(main_screen_confirm_upgrade);
 CIV3_HAND_WRITTEN(city_has_unprotected_improvement);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
-CIV3_RECOMPILED(format_text);
+CIV3_HAND_WRITTEN(format_text);
 CIV3_HAND_WRITTEN(civilopedia_find_key);
 CIV3_HAND_WRITTEN(city_improvement_gold);
 CIV3_HAND_WRITTEN(city_improvement_shields);

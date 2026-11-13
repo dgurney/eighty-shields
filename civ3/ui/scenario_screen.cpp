@@ -53,7 +53,7 @@ CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(game_has_setup_kind);
 CIV3_HAND_WRITTEN(scenario_lists_fill);
 CIV3_HAND_WRITTEN(scenario_screen_list);
-CIV3_RECOMPILED(text_spread);
+CIV3_HAND_WRITTEN(text_spread);
 CIV3_RECOMPILED(_itoa);
 CIV3_RECOMPILED(minimap_draw);
 CIV3_HAND_WRITTEN(scenario_screen_delete);

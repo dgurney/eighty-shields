@@ -9451,9 +9451,14 @@ globals = { map = "map-world", screen_player = "only-of:1,2,3", city_sprites = "
 returns = "none"
 level = "native"
 
+# Its callers spread a title by 2 spaces (the advisors' and the screens'),
+# and read none of the arguments' slots, which the original walks its text
+# with.
 [text_spread]
 address = 0x005cda40
-recompiled = true
+args = ["case-text", "int32", "only-of:0x20", "only-of:2"]
+dead_args = true
+level = "readable"
 
 [demographics_rank_cities]
 address = 0x004fd3f0
@@ -20011,11 +20016,13 @@ level = "native"
 
 # What the start locations call: the sort of the tiles' indices by their
 # values (cdecl (count, indices, values, descending)): for each value from
-# the least (or the greatest), the entries of that value swapped to the end
-# of the part not yet sorted.
+# the greatest (with `descending`, the least), the entries of that value
+# swapped to the end of the part not yet sorted.
 [sort_by_values]
 address = 0x005cdcd0
-recompiled = true
+args = ["only-of:0,1,2,5,9,16", "sort-indices", "sort-values", "bool"]
+dead_args = true
+level = "readable"
 
 # Map generation's land terrain and its fixes (civ3/game/map_terrain.cpp;
 # #222): hills and mountains, the regions, the climate's terrain, forests and
@@ -22811,6 +22818,13 @@ level = "native"
 
 [format_text]
 address = 0x005cdcb0
+args = ["buffer:0x400", "printf-format", "printf-varargs"]
+globals = { _cfltcvt_tab = "cfltcvt-table", __lookuptable = "image", __nullstring = "image:strings", __wnullstring = "image:strings", str_wnull = "image", _pctype = "image:-2:0x202", _pow10pos = "image", _pow10neg = "image", str_qnan = "image", str_inf = "image", str_ind = "image", str_snan = "image", str_e000 = "image" }
+level = "readable"
+
+# What format_text calls: the C runtime's vsprintf.
+[vsprintf]
+address = 0x0064c69a
 recompiled = true
 
 [city_draw_production_income_icons]

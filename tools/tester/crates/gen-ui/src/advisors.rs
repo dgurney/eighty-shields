@@ -349,16 +349,6 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             cx.st.write(at, &bytes);
             int(at)
         }
-        "case-text" => {
-            // A text whose case text_change_case changes: the pronouns its callers pass (labels.txt's "his",
-            // "her", "he" and "she"), one already raised, none, and one of a byte above 0x7f first.
-            let words: &[u8] = cx.rng.choice(&[&b"his"[..], b"her", b"he", b"she", b"His", b"", b"\xe9t\xe9"]);
-            let mut bytes = words.to_vec();
-            bytes.resize(0x20, 0);
-            let at = place(cx, 0x20)?;
-            cx.st.write(at, &bytes);
-            int(at)
-        }
         "rules-part" => {
             // A scenario's rules part (scenario.h, its 0x1c on): the default rules' kind (0 others, 1
             // conquests.biq's, 2 civ3F.bix's), that loaded last, a byte, and the rules' file of its own or none.
@@ -367,6 +357,32 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             bytes.extend_from_slice(file);
             bytes.resize(0x107, 0);
             let at = place(cx, 0x108)?;
+            cx.st.write(at, &bytes);
+            int(at)
+        }
+        "sort-indices" | "sort-values" => {
+            // The arrays sort_by_values orders, room for the most its callers sort (9 causes of
+            // unhappiness, city_form_methods.cpp; a map's tiles, map_placement.cpp, more): indices 0 up, and
+            // values of a small span, some equal.
+            let n = 16;
+            let words: Vec<i64> = if base == "sort-indices" {
+                (0..n).collect()
+            } else {
+                (0..n).map(|_| cx.rng.choice(&[-3, -1, 0, 0, 1, 2, 2, 5, 9, 30])).collect()
+            };
+            let at = place(cx, 4 * n)?;
+            cx.st.write(at, &words.iter().flat_map(|w| d(*w)).collect::<Vec<u8>>());
+            int(at)
+        }
+        "case-text" => {
+            // A text whose case text_change_case changes, or text_spread spreads: the pronouns its callers'
+            // pass (labels.txt's "his", "her", "he" and "she"), one already raised, none, and one of a byte
+            // above 0x7f first. Its room is 0x104, as temp_str's.
+            let words: &[u8] = cx.rng.choice(&[&b"his"[..], b"her", b"he", b"she", b"His", b"", b"\xe9t\xe9"]);
+            let mut bytes = words.to_vec();
+            bytes.resize(0x104, 0);
+            let at = place(cx, 0x110)? + 8;
+            cx.st.write(at - 8, &[0x2A; 8]);
             cx.st.write(at, &bytes);
             int(at)
         }
@@ -506,6 +522,8 @@ pub fn module() -> Module {
         KindDecl::new("resource-index", 1),
         KindDecl::new("case-text", 1),
         KindDecl::new("rules-part", 1),
+        KindDecl::new("sort-indices", 1),
+        KindDecl::new("sort-values", 1),
         KindDecl::new("building-index", 1),
         KindDecl::new("foreign-leader", 1),
         KindDecl::new("advisor-line", 1),

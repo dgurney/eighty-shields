@@ -50,7 +50,7 @@ CIV3_RECOMPILED(surface_release);
 CIV3_RECOMPILED(surface_set_font);
 CIV3_RECOMPILED(surface_set_style0);
 CIV3_RECOMPILED(text_buffer_check_ptr);
-CIV3_RECOMPILED(text_spread);
+CIV3_HAND_WRITTEN(text_spread);
 CIV3_RECOMPILED(window_set_cursor);
 CIV3_RECOMPILED(window_set_cursor_image);
 

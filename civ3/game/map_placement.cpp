@@ -21,7 +21,7 @@
 #include <algorithm>
 
 CIV3_HAND_WRITTEN(map_largest_adjacent_sea);
-CIV3_RECOMPILED(sort_by_values);
+CIV3_HAND_WRITTEN(sort_by_values);
 CIV3_HAND_WRITTEN(resource_is_tradable);
 CIV3_HAND_WRITTEN(resource_is_luxury);
 CIV3_HAND_WRITTEN(resource_is_strategic);

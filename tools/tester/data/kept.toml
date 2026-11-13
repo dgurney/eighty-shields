@@ -1609,6 +1609,7 @@ form_redraw = { frame = [], registers = [] }
 form_resize_surface = { frame = [], registers = [] }
 form_slot_present = { frame = [], registers = [] }
 form_surface_delete = { frame = [], registers = [] }
+format_text = { frame = [], registers = [] }
 fread = { frame = [], registers = [] }
 free = { frame = [], registers = [] }
 fseek = { frame = [], registers = [] }
@@ -3316,6 +3317,7 @@ small_scroll_thumb_sprite_initialize = { frame = [], registers = [] }
 small_scroll_track_sprite_destroy = { frame = [], registers = [] }
 small_scroll_track_sprite_initialize = { frame = [], registers = [] }
 snippet_picker_text = { frame = [], registers = [] }
+sort_by_values = { frame = [], registers = [] }
 sound_amb_construct = { frame = [], registers = [] }
 sound_amb_delete = { frame = [], registers = [] }
 sound_amb_destroy = { frame = [], registers = [] }
@@ -3788,6 +3790,7 @@ text_reader_read_number = { frame = [], registers = [] }
 text_scan_draw_boundary = { frame = [], registers = [] }
 text_scan_dropdown_boundary = { frame = [], registers = [] }
 text_scan_link_boundary = { frame = [], registers = [] }
+text_spread = { frame = [], registers = [] }
 text_sprite_first_construct = { frame = [], registers = [] }
 text_sprite_first_destroy = { frame = [], registers = [] }
 text_sprite_first_initialize = { frame = [], registers = [] }

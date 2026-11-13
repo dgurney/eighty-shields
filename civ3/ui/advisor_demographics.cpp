@@ -42,7 +42,7 @@ CIV3_RECOMPILED(opengl_set_opacity);
 CIV3_RECOMPILED(opengl_set_color);
 CIV3_RECOMPILED(opengl_set_line_width);
 CIV3_RECOMPILED(opengl_draw_line);
-CIV3_RECOMPILED(text_spread);
+CIV3_HAND_WRITTEN(text_spread);
 CIV3_HAND_WRITTEN(cursor_refresh);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(close_popups);
