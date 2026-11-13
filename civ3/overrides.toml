@@ -2455,6 +2455,9 @@ palette_node_vbtable = { address = 0x006653e4, size = 8, alias = { of = "name_no
 # uses.
 text_reader = { address = 0x00cad530, size = 0x21c, container = { type = "civ3::TextReaderLayout", header = "civ3/engine/files.h", prefix = "text_reader_" } }
 text_reader_vtable = { address = 0x00666218 }
+# The engine's INI file's (civ3/engine/ini_file.cpp), which its destructor
+# sets.
+ini_file_vtable = { address = 0x00666a9c, size = 4 }
 text_index_vtable = { address = 0x006716e8 }
 string_pool_vtable = { address = 0x006716fc }
 text_label_count = { address = 0x00cadc10 }
@@ -19332,6 +19335,21 @@ level = "native"
 # The file's folder and name from a path. Its one caller, the file's
 # constructor (0x00427a00, at 0x00427a5a), passes its own argument on: its
 # caller 0x00404ab0's scenario_resolve result (0x00404ae0), never null.
+# Its destructor and deleting destructor, on a file as its reads leave it,
+# its folder and name none or blocks, its reader closed (an open one's close
+# is text_reader_close's test) and its base's destructor the stub's
+# (object_ends.rs).
+[ini_file_destruct]
+address = 0x00427a80
+args = ["ecx=end-object"]
+returns = "none"
+level = "native"
+
+[ini_file_delete]
+address = 0x004279e0
+args = ["ecx=end-object", "one-of:0,1"]
+level = "native"
+
 [ini_file_set_path]
 address = 0x00427590
 args = ["ecx=ini-file", "ini-file-path"]

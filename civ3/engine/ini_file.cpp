@@ -14,6 +14,9 @@
 #include "civ3/override.h"
 #include "platform/vfs.h"
 
+CIV3_HAND_WRITTEN(text_reader_close);
+CIV3_HAND_WRITTEN(text_reader_base_destruct);
+
 #include <cstring>
 #include <string>
 #include <string_view>
@@ -70,5 +73,23 @@ bool civ3::ini_file::path(rc::Cpu& c, IniFile file) {
 	return true;
 }
 
+void civ3::ini_file::destruct(rc::Cpu& c, IniFile file) {
+	constexpr uint32_t reader_at = 0x24c;
+	rc::wr32(c.mem, file.addr, globals::ini_file_vtable);
+	for (const uint32_t block : {file.folder().get(), file.name().get()})
+		if (block) direct<crt::operator_delete>(c, gaddr<void>(block));
+	call_method(c, civ3_text_reader_close, file.addr + reader_at);
+	rc::wr32(c.mem, file.addr + reader_at, globals::text_reader_vtable);
+	call_method(c, civ3_text_reader_base_destruct, file.addr + reader_at);
+}
+
+civ3::IniFile civ3::ini_file::scalar_deleting_destructor(rc::Cpu& c, IniFile file, uint32_t flags) {
+	direct<destruct>(c, file);
+	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(file.addr));
+	return file;
+}
+
 CIV3_ADAPTER(ini_file_path, civ3::ini_file::path);
+CIV3_ADAPTER(ini_file_destruct, civ3::ini_file::destruct);
+CIV3_ADAPTER(ini_file_delete, civ3::ini_file::scalar_deleting_destructor);
 CIV3_ADAPTER(ini_file_set_path, civ3::ini_file::set_path);

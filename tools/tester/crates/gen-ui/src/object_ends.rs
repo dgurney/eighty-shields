@@ -503,6 +503,15 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
         }
         "unused_form_destruct" => block(cx, 0x5AC)?,
         "tile_info_destruct" => block(cx, 0xC74)?,
+        "ini_file_destruct" | "ini_file_delete" => {
+            let at = block(cx, 0x468)?;
+            for field in [4, 8] {
+                let held = if edge == Some(0) || cx.rng.random() < 0.3 { 0 } else { block(cx, 0x20)? };
+                cx.st.write(at + field, &d(held));
+            }
+            cx.st.write32(at + 0x24C + 0x210, 0);
+            at
+        }
         // The victory status screen (its global, 0x8a18 bytes) as its key and button slots find it:
         // its list's vbtable (at 0x4e4c) placing its list part, and its flag at 0x208d.
         "victory_status_reset" => {

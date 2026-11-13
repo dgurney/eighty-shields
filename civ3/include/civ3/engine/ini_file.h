@@ -43,9 +43,17 @@ bool path(rc::Cpu& c, IniFile file);
 // and the folder kept; both copies on the heap. Nothing for a null path.
 void set_path(rc::Cpu& c, IniFile file, gaddr<char> path);
 
+// Its destructor (0x00427a80): its vtable, its folder and name freed, then
+// its text reader's close and base destructor (the reader at 0x24c).
+void destruct(rc::Cpu& c, IniFile file);
+// Its deleting destructor (0x004279e0, its vtable's slot 0).
+IniFile scalar_deleting_destructor(rc::Cpu& c, IniFile file, uint32_t flags);
+
 } // namespace ini_file
 
 } // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::ini_file::path, ini_file_path);
+CIV3_NATIVE(thiscall, civ3::ini_file::destruct, ini_file_destruct);
+CIV3_NATIVE(thiscall, civ3::ini_file::scalar_deleting_destructor, ini_file_delete);
 CIV3_NATIVE(thiscall, civ3::ini_file::set_path, ini_file_set_path);

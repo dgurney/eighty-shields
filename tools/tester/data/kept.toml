@@ -1765,6 +1765,8 @@ improvements_list_click = { frame = [], registers = [] }
 improvements_list_slot_74 = { frame = [], registers = [] }
 improvements_list_slot_80 = { frame = [], registers = [] }
 improvements_list_slot_84 = { frame = [], registers = [] }
+ini_file_delete = { frame = [], registers = [] }
+ini_file_destruct = { frame = [], registers = [] }
 ini_file_path = { frame = [], registers = [] }
 ini_file_set_path = { frame = [], registers = [] }
 initialize_map_music = { frame = [], registers = [] }
