@@ -8866,8 +8866,7 @@ level = "native"
 
 [dataio_assign]
 address = 0x004f4c80
-args = ["ecx=pointer:0x1c", "pointer:0x1c"]
-level = "readable"
+recompiled = true
 
 # The town's and the city's most citizens, a scenario's (RULE, which the
 # editor and the reset keep to 0..1000), around the turn world's cities'
@@ -13968,9 +13967,11 @@ globals = { str_invalid_vector_subscript = "image", str_none = "image", out_of_r
 returns = "none"
 level = "readable"
 
+# Its callers ask for 3 (world_climate, civ3/game/world_turn.cpp) and for
+# the size and 10 more (0x0058b900, at 0x0058b9c6 and 0x0058ba80).
 [lava_resize]
 address = 0x0058bf70
-args = ["ecx=vector-pairs", "vector-count", "vector-value"]
+args = ["ecx=vector-pairs", "span:3,40", "vector-value"]
 returns = "none"
 level = "readable"
 
@@ -16095,10 +16096,11 @@ level = "readable"
 
 # The list template's add (civ3/include/civ3/engine/list_template.h) of
 # the palette lists, the name lists and the choice grid's pictures: its
-# callers pass ids of their own, which nothing bounds.
+# callers pass ids of their own, which nothing bounds; the palette lists'
+# one caller, pcx_read (civ3/engine/surface.cpp), passes 0.
 [palette_list_add]
 address = 0x004017e0
-args = ["ecx=drawing-list", "int32"]
+args = ["ecx=drawing-list", "only-of:0"]
 globals = { object_arena = "only-of:0", palette_node_vbtable = "image", palette_item_vbtable = "image" }
 level = "readable"
 
@@ -28152,9 +28154,11 @@ recompiled = true
 address = 0x00593f00
 recompiled = true
 
+# Its callers push 0 and 1: unit_art_init_lists (civ3/game/win_main.cpp)
+# and 0x00404710 push 0 (0x00404a6d), 0x00404ab0 pushes 1 (0x00404db6).
 [dword_list_push]
 address = 0x00403aa0
-args = ["ecx=dword-list", "int32"]
+args = ["ecx=dword-list", "only-of:0,1"]
 globals = { unit_art_sheets_vtable = "image" }
 level = "readable"
 

@@ -671,7 +671,9 @@ pub fn list_add_arenas(cx: &mut Cx, list: &mut [u8], own_at: usize, base_at: usi
         _ => {
             let size = 0x400;
             let fixed = cx.rng.randrange_to(3) == 0;
-            let free = if fixed { cx.rng.choice(&[0, 0x10, 0x20, 0x40, 0x400]) } else { cx.rng.choice(&[0, 0x20, 0x400]) };
+            // A growable arena has room for the node and the item: one that grows moves its buffer
+            // and not its next block (arena_alloc, civ3/engine/memory.cpp), whose tests have it.
+            let free = if fixed { cx.rng.choice(&[0, 0x10, 0x20, 0x40, 0x400]) } else { cx.rng.choice(&[0x40, 0x100, 0x400]) };
             let buffer = place(cx, size)?;
             let mut obj = vec![0u8; ARENA_SIZE as usize];
             obj[ARENA_FLAGS as usize] = fixed as u8;

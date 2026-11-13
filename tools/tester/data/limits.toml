@@ -5173,3 +5173,115 @@ why = "the place to insert at: the table's end, which is null where the table ha
 lo = 1
 hi = 2147483647
 why = "the rows an insert adds: its callers insert the unit types less the rows where the table has fewer (military_advisor_construct, 0x00573dfb and 0x00573ebc; unit_rows_reset, 0x005779ca), at least one, the types' count being an index of the scenario's PRTO records, whose count the PRTO reader takes from the file unbounded"
+
+# The shared helpers of #341 (civ3/game/folded_methods.cpp, int_vector.cpp, civ3/ui/name_list.cpp).
+
+["method_zero_4:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "a folded body that many classes' vtables share (civ3/game/folded_methods.cpp), called through those vtables with each class's own arguments, which nothing bounds; the body reads none of them"
+
+["method_zero_4:s1"]
+lo = -2147483648
+hi = 2147483647
+why = "a folded body that many classes' vtables share (civ3/game/folded_methods.cpp), called through those vtables with each class's own arguments, which nothing bounds; the body reads none of them"
+
+["method_zero_4:s2"]
+lo = -2147483648
+hi = 2147483647
+why = "a folded body that many classes' vtables share (civ3/game/folded_methods.cpp), called through those vtables with each class's own arguments, which nothing bounds; the body reads none of them"
+
+["method_zero_4:s3"]
+lo = -2147483648
+hi = 2147483647
+why = "a folded body that many classes' vtables share (civ3/game/folded_methods.cpp), called through those vtables with each class's own arguments, which nothing bounds; the body reads none of them"
+
+["method_noop_3:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "a folded body that many classes' vtables share (civ3/game/folded_methods.cpp), called through those vtables with each class's own arguments, which nothing bounds; the body reads none of them"
+
+["method_noop_3:s1"]
+lo = -2147483648
+hi = 2147483647
+why = "a folded body that many classes' vtables share (civ3/game/folded_methods.cpp), called through those vtables with each class's own arguments, which nothing bounds; the body reads none of them"
+
+["method_noop_3:s2"]
+lo = -2147483648
+hi = 2147483647
+why = "a folded body that many classes' vtables share (civ3/game/folded_methods.cpp), called through those vtables with each class's own arguments, which nothing bounds; the body reads none of them"
+
+["method_zero_3:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "a folded body that many classes' vtables share (civ3/game/folded_methods.cpp), called through those vtables with each class's own arguments, which nothing bounds; the body reads none of them"
+
+["method_zero_3:s1"]
+lo = -2147483648
+hi = 2147483647
+why = "a folded body that many classes' vtables share (civ3/game/folded_methods.cpp), called through those vtables with each class's own arguments, which nothing bounds; the body reads none of them"
+
+["method_zero_3:s2"]
+lo = -2147483648
+hi = 2147483647
+why = "a folded body that many classes' vtables share (civ3/game/folded_methods.cpp), called through those vtables with each class's own arguments, which nothing bounds; the body reads none of them"
+
+["method_zero_1:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "a folded body that many classes' vtables share (civ3/game/folded_methods.cpp), called through those vtables with each class's own arguments, which nothing bounds; the body reads none of them"
+
+["method_noop_1:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "a folded body that many classes' vtables share (civ3/game/folded_methods.cpp), called through those vtables with each class's own arguments, which nothing bounds; the body reads none of them"
+
+["method_noop_2:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "a folded body that many classes' vtables share (civ3/game/folded_methods.cpp), called through those vtables with each class's own arguments, which nothing bounds; the body reads none of them; the int vectors' code (civ3/game/int_vector.cpp's callers, civ3/game/unit_escorters.cpp, civ3/game/biq/unit_type.cpp, civ3/ui/advisor_military_lists.cpp) calls it as the destroy of a range of ints, any two places of a vector"
+
+["method_noop_2:s1"]
+lo = -2147483648
+hi = 2147483647
+why = "a folded body that many classes' vtables share (civ3/game/folded_methods.cpp), called through those vtables with each class's own arguments, which nothing bounds; the body reads none of them; the int vectors' code (civ3/game/int_vector.cpp's callers, civ3/game/unit_escorters.cpp, civ3/game/biq/unit_type.cpp, civ3/ui/advisor_military_lists.cpp) calls it as the destroy of a range of ints, any two places of a vector"
+
+["name_list_add:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "the node's id: its callers pass ids of their own, from counters and their own arguments that nothing bounds (popup_add_text and popup_setters.cpp's 0, check_box.cpp's and list_part.cpp's row ids, text_field_group.cpp's count, scenario_list.cpp's index, name_list_first.cpp's argument, and the recompiled main_screen_go_to_city_popup and main_screen_l_key)"
+
+["picture_list_add:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "the picture's id: popup_picture_set (civ3/ui/choice_grid.cpp) passes its third argument, which its callers give as a tech's, a building's or a hut's index or 0 (civ3/game/player_research.cpp, player_techs.cpp, city_wonders.cpp, espionage_outcomes.cpp, civ3/ui/main_screen_hut.cpp, advisor_tree.cpp, city_form_production.cpp's group)"
+
+["name_node_delete:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "the scalar deleting destructor's flags, slot 0 of the nodes' virtual base's vtable, which any code that deletes an object of the arena may call through the vtable; the lists' clears pass 1 (name_list_clear, civ3/ui/name_list.cpp)"
+
+["name_item_delete:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "the scalar deleting destructor's flags, slot 0 of the items' virtual base's vtable, which any code that deletes an object of the arena may call through the vtable; the lists' clears pass 1 (name_list_clear, civ3/ui/name_list.cpp)"
+
+["lava_resize:s0"]
+lo = 3
+hi = 2147483647
+why = "the lava's size asked for: world_climate (civ3/game/world_turn.cpp) asks for its three tiles, and 0x0058b900 for the size it has and 10 more (0x0058b9c6, 0x0058ba80), which nothing bounds"
+
+["int_vector_insert:s1"]
+lo = 0
+hi = 2147483647
+why = "the count of copies: its callers pass counts they compute (city_set_up and city_read, civ3/game/city.cpp; the animator's and the flavours' recompiled inserts; the unit art's), an empty insert among them where the count is the size it already has"
+
+["int_construct:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "the element's place: the vectors' copies construct into a block that operator new gave, null where it failed, which the body tests (0x0052e064)"
+
+["dword_list_push:s0"]
+lo = 0
+hi = 1
+why = "the dword pushed: unit_art_init_lists (civ3/game/win_main.cpp) and 0x00404710 (0x00404a6d) push 0, 0x00404ab0 pushes 1 (0x00404db6)"

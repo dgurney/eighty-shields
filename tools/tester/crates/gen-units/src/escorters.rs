@@ -292,7 +292,12 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
         "int-elements" | "pair-elements" => {
             let size = if k.base == "int-elements" { 4 } else { 8 };
             let n = cx.rng.randrange_to(9);
-            let first = elements(cx, n.max(1), size)?;
+            // The run alone in a block, the room after it unwritten: callers pass the ends of
+            // vectors in objects of their own (unit_escorters_add's, civ3/game/unit_escorters.cpp).
+            let words: Vec<i64> = (0..n.max(1) * size / 4).map(|_| cx.rng.randrange(-1, 64)).collect();
+            let mut data = Sparse::new((n.max(1) * size + 0x400) as usize);
+            data.put(0, &le_words(words));
+            let first = place_sparse(cx, &data)?;
             cx.ctx.set(Shape { size, first, last: first + size * n, place: first, null_dest: false });
             Val::Int(first)
         }
