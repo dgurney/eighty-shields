@@ -81,6 +81,11 @@ DiplomacyForm diplomacy_form_surface_delete(rc::Cpu& c, uint32_t surface, uint32
 // (0x0051c8f0), which deletes its nodes.
 TripleNode message_node_delete(rc::Cpu& c, TripleNode self, uint32_t flags);
 TripleList message_list_delete(rc::Cpu& c, TripleList self, uint32_t flags);
+// The meeting ended (0x00517150): no longer meeting, and the deals between
+// the two that it left ended on both sides, or in a network game sent to
+// end.
+void diplomacy_form_end_meeting(rc::Cpu& c, DiplomacyForm self);
+
 // A choice appended to the list (0x0051c860): a node of the message, its
 // argument and its lines, of the screen's node class. A failed allocation
 // leaves no node, whose links the original writes even so.
@@ -129,6 +134,7 @@ CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_surface_delete, diplomacy_form_su
 CIV3_NATIVE(thiscall, civ3::ui::message_node_delete, message_node_delete);
 CIV3_NATIVE(thiscall, civ3::ui::message_list_delete, message_list_delete);
 CIV3_NATIVE(thiscall, civ3::ui::message_list_append, message_list_append);
+CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_end_meeting, diplomacy_form_end_meeting);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_show_drawn, diplomacy_form_show_drawn);
 CIV3_NATIVE(cdecl, civ3::ui::diplomacy_form_idle, diplomacy_form_idle);
 CIV3_NATIVE(cdecl, civ3::net::voice_transmit_to, voice_transmit_to);

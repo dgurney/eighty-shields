@@ -25874,11 +25874,17 @@ level = "native"
 
 [player_would_trade_tech]
 address = 0x00437f80
-recompiled = true
+args = ["ecx=phase-trader", "phase-tech-known", "phase-other"]
+globals = { map = "map-world" }
+returns = "al"
+level = "readable"
 
 [diplomacy_form_end_meeting]
 address = 0x00517150
-recompiled = true
+args = ["ecx=diplomacy-form"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7" }
+returns = "none"
+level = "readable"
 
 [diplomacy_form_assemble_tradable_items]
 address = 0x0050ec10

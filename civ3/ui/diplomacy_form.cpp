@@ -1,6 +1,7 @@
 // The diplomacy screen (civ3/include/civ3/ui/diplomacy_form.h).
 
 #include "civ3/ui/diplomacy_form.h"
+#include "civ3/ui/diplomacy_window.h"
 
 #include <algorithm>
 #include <cstring>
@@ -53,10 +54,10 @@ CIV3_RECOMPILED(diplomacy_form_print_tradable_item_name);
 CIV3_HAND_WRITTEN(resource_is_strategic);
 CIV3_HAND_WRITTEN(resource_is_luxury);
 CIV3_RECOMPILED(player_can_research);
-CIV3_RECOMPILED(player_would_trade_tech);
+CIV3_HAND_WRITTEN(player_would_trade_tech);
 CIV3_HAND_WRITTEN(player_can_import_from);
 CIV3_RECOMPILED(player_shares_landmass);
-CIV3_RECOMPILED(diplomacy_form_end_meeting);
+CIV3_HAND_WRITTEN(diplomacy_form_end_meeting);
 CIV3_RECOMPILED(message_log_add);
 CIV3_HAND_WRITTEN(get_popup_form);
 CIV3_HAND_WRITTEN(popup_show);
@@ -138,17 +139,7 @@ int32_t diplomacy_form_set_their_message(rc::Cpu& c, DiplomacyForm self, int32_t
 void diplomacy_form_close(rc::Cpu& c, DiplomacyForm self) {
 	const auto multiplayer = [&] { return static_cast<uint8_t>(call(c, civ3_is_multiplayer)) != 0; };
 	const auto me = [&] { return static_cast<int32_t>(rc::rd32(c.mem, globals::screen_player)); };
-	// The deals between the two that the meeting left, ended on both sides.
-	const auto end_deals = [&] {
-		self.meeting() = 0;
-		if (multiplayer()) {
-			call_method(c, civ3_mp_send_end_deals, globals::mp_object, {u32(me()), u32(self.other())});
-			return;
-		}
-		direct<players::end_deal_item>(c, player(c, me()), self.other(), 0, 0, 0);
-		direct<players::end_deal_item>(c, player(c, self.other()), me(), 0, 0, 0);
-	};
-	if (self.meeting()) end_deals();
+	if (self.meeting()) diplomacy_form_end_meeting(c, self);
 	if (self.outcome() == 5) {
 		if (multiplayer())
 			call_method(c, civ3_mp_send_war, globals::mp_object, {u32(me()), u32(self.other())});
@@ -189,7 +180,7 @@ void diplomacy_form_close(rc::Cpu& c, DiplomacyForm self) {
 			rc::wr32(c.mem, list + 0xc, 0);
 			rc::wr32(c.mem, list + 4, 0);
 		}
-		if (self.meeting()) end_deals();
+		if (self.meeting()) diplomacy_form_end_meeting(c, self);
 		self.first_their_offer() = 0;
 		self.first_our_offer() = 0;
 	}

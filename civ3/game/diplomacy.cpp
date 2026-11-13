@@ -9,10 +9,16 @@
 // as the tester keeps the two apart. The map's landmass count is read at
 // its fields' own addresses too.
 
+#include "civ3/game/biq/civilization.h"
+#include "civ3/game/biq/flavor.h"
+#include "civ3/game/biq/tech.h"
 #include "civ3/game/game.h"
+#include "civ3/game/scenario.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/override.h"
+
+CIV3_HAND_WRITTEN(flavors_affinity);
 
 namespace {
 
@@ -26,6 +32,10 @@ constexpr uint32_t player_size = sizeof(Player::Layout);
 // the communications.
 constexpr uint32_t tech_pact = 0x100, tech_passage = 0x200, tech_alliance = 0x400, tech_embargo = 0x800,
                    tech_maps = 0x8000, tech_communications = 0x10000;
+// The TECH flag of a tech that no player trades (would_trade_tech).
+constexpr uint32_t tech_untradable = 0x80000;
+// The affinity a person's side takes for any tech: the mean of no flavours.
+constexpr int32_t person_affinity = 0x32;
 // The treaties' bits: a mutual protection pact, a right of passage, and
 // the bit tested with the pact that no code sets.
 constexpr uint32_t treaty_pact = 1, treaty_passage = 2, treaty_4 = 4;
@@ -181,6 +191,25 @@ int32_t allies_against_count(Cpu& c, Player p, int32_t e) {
 	return n;
 }
 
+bool would_trade_tech(Cpu& c, Player p, int32_t tech, int32_t other) {
+	const civ3::Scenario s = civ3::the_scenario(c);
+	const auto record = [&] { return civ3::biq::Tech(c, s.techs().get() + u32(tech) * civ3::elem_size<civ3::biq::Tech>); };
+	if ((record().flags() & tech_untradable) == tech_untradable) return false;
+	// A side's affinity for the tech's flavours by its civilization's; a
+	// person's takes any.
+	const auto affinity = [&](int32_t id, int32_t race) {
+		if (civ3::the_game(c).human_players() & bit(id)) return person_affinity;
+		const uint32_t civ = s.civilizations().get() + u32(race) * civ3::elem_size<civ3::biq::Civilization>;
+		return static_cast<int32_t>(civ3::call_method(c, civ3_flavors_affinity, s.flavors().get(),
+		                                              {record().flavours(), civ3::biq::Civilization(c, civ).flavours()}));
+	};
+	const int32_t theirs = affinity(others<int32_t>(c, civ3::globals::players_id, other, 0).get(),
+	                                others<int32_t>(c, civ3::globals::players_race, other, 0).get());
+	const int32_t ours = affinity(p.id(), p.race());
+	const int32_t least = static_cast<int32_t>(rc::rd32(c.mem, civ3::globals::tech_trade_flavor_min));
+	return ours >= least && theirs >= least;
+}
+
 uint32_t has_treaty(Cpu&, Player p, int32_t q, uint32_t kinds) {
 	const uint32_t treaties = p.treaties()[static_cast<uint32_t>(q)];
 	if ((kinds == treaty_pact || kinds == treaty_4) && (treaties & treaty_4)) return 1;
@@ -204,6 +233,7 @@ bool item_lasts(Cpu&, int32_t kind, int32_t sub_kind, int32_t) {
 } // namespace civ3::diplomacy
 
 CIV3_ADAPTER(player_has_treaty, civ3::players::has_treaty);
+CIV3_ADAPTER(player_would_trade_tech, civ3::players::would_trade_tech);
 CIV3_ADAPTER(player_embassy_or_spy, civ3::players::embassy_or_spy);
 CIV3_ADAPTER(player_can_sign_pact, civ3::players::can_sign_pact);
 CIV3_ADAPTER(player_can_sign_passage, civ3::players::can_sign_passage);

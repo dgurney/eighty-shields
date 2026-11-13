@@ -153,15 +153,7 @@ void diplomacy_form_leave(rc::Cpu& c, DiplomacyForm self, uint8_t keep_art) {
 	self.their_proposal() = 0;
 	empty(c, self.their_offers()[u32(self.other())]);
 	empty(c, self.our_offers()[u32(self.other())]);
-	if (self.meeting()) {
-		self.meeting() = 0;
-		if (multiplayer(c)) {
-			call_method(c, civ3_mp_send_end_deals, globals::mp_object, {u32(screen_player(c)), u32(self.other())});
-		} else {
-			direct<players::end_deal_item>(c, player(c, screen_player(c)), self.other(), 0, 0, 0);
-			direct<players::end_deal_item>(c, player(c, self.other()), screen_player(c), 0, 0, 0);
-		}
-	}
+	if (self.meeting()) diplomacy_form_end_meeting(c, self);
 	self.first_their_offer() = 0;
 	self.first_our_offer() = 0;
 	direct<diplomacy_form_assemble_tradable_items>(c, self);
@@ -286,6 +278,16 @@ TripleList message_list_delete(rc::Cpu& c, TripleList self, uint32_t flags) {
 	return self;
 }
 
+void diplomacy_form_end_meeting(rc::Cpu& c, DiplomacyForm self) {
+	self.meeting() = 0;
+	if (multiplayer(c)) {
+		call_method(c, civ3_mp_send_end_deals, globals::mp_object, {u32(screen_player(c)), u32(self.other())});
+		return;
+	}
+	direct<players::end_deal_item>(c, player(c, screen_player(c)), self.other(), 0, 0, 0);
+	direct<players::end_deal_item>(c, player(c, self.other()), screen_player(c), 0, 0, 0);
+}
+
 void message_list_append(rc::Cpu& c, TripleList self, int32_t message, int32_t arg, int32_t lines) {
 	const TripleNode n{c.mem, direct<crt::operator_new>(c, sizeof(TripleNode::Layout)).addr};
 	if (n) {
@@ -387,6 +389,7 @@ CIV3_ADAPTER(diplomacy_form_surface_delete, civ3::ui::diplomacy_form_surface_del
 CIV3_ADAPTER(message_node_delete, civ3::ui::message_node_delete);
 CIV3_ADAPTER(message_list_delete, civ3::ui::message_list_delete);
 CIV3_ADAPTER(message_list_append, civ3::ui::message_list_append);
+CIV3_ADAPTER(diplomacy_form_end_meeting, civ3::ui::diplomacy_form_end_meeting);
 CIV3_ADAPTER(diplomacy_form_show_drawn, civ3::ui::diplomacy_form_show_drawn);
 CIV3_ADAPTER(diplomacy_form_idle, civ3::ui::diplomacy_form_idle);
 CIV3_ADAPTER(voice_transmit_to, civ3::net::voice_transmit_to);
