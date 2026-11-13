@@ -180,7 +180,7 @@ struct MainScreenLayout {
 	uint8_t completed_unit_cycle;      // 0x4ec0, set where the cycle went round
 	uint8_t pad6[0x4ec4 - 0x4ec1];
 	int32_t ambient_sound;             // 0x4ec4, the interface's sound the ambient timer played last, 0x37 to 0x3e
-	int32_t unknown_4ec8;              // 0x4ec8, 0 as it centres on a unit off the screen
+	int32_t blink;                     // 0x4ec8, the selected unit's blink, which input_tick flips each half second; 0 as it centres on a unit off the screen
 	int32_t mode;                      // 0x4ecc, the mode of a command that takes a tile (C3X's Mode_Action), or 0
 	uint8_t mode_5;                    // 0x4ed0, a mode that counts as 5 [guess]
 	uint8_t pad7[3];
@@ -250,7 +250,7 @@ static_assert(offsetof(MainScreenLayout, hold_timer) == 0x4e24);
 static_assert(offsetof(MainScreenLayout, unknown_4e94) == 0x4e94);
 static_assert(offsetof(MainScreenLayout, completed_unit_cycle) == 0x4ec0);
 static_assert(offsetof(MainScreenLayout, ambient_sound) == 0x4ec4);
-static_assert(offsetof(MainScreenLayout, unknown_4ec8) == 0x4ec8);
+static_assert(offsetof(MainScreenLayout, blink) == 0x4ec8);
 static_assert(offsetof(MainScreenLayout, mode) == 0x4ecc);
 static_assert(offsetof(MainScreenLayout, mode_5) == 0x4ed0);
 static_assert(offsetof(MainScreenLayout, unknown_4ed4) == 0x4ed4);
@@ -268,7 +268,7 @@ struct MainScreen : View<MainScreen, MainScreenLayout> {
 	            click_timer, scroll_speed, screen_player, unknown_4dc0, units_listed, left_held, hold_timer,
 	            dirty_area, screen_tile_left, screen_tile_right, screen_tile_top, screen_tile_bottom, dragging,
 	            drag, unknown_4e94, joining, joining_ctrl, center_x, center_y, debug_player, debug_type,
-	            debug_experience, mode_city, city_font, city_font_size, map_font, map_font_size, completed_unit_cycle, ambient_sound, unknown_4ec8, mode, mode_5,
+	            debug_experience, mode_city, city_font, city_font_size, map_font, map_font_size, completed_unit_cycle, ambient_sound, blink, mode, mode_5,
 	            unknown_4ed4, turn_window, main_gui, cursor_busy_flag, main_gui_open, main_gui_59dc, turn_panel_3,
 	            turn_panel_2, turn_panel_1, cursor_handle, map_view, map_view_flags, cursor_object, selectable,
 	            cycle_cursor, turn_timer, main_menu_line, turn_waiting, loading, map_list, goto_shown,
@@ -778,6 +778,10 @@ uint8_t main_screen_player_sits_out(rc::Cpu& c, MainScreen self, int32_t player)
 void main_screen_reset_units(rc::Cpu& c, MainScreen self);
 void main_screen_hall_of_fame(rc::Cpu& c, MainScreen self);
 void input_pause(rc::Cpu& c);
+// The map scrolled at its edges under the pointer (0x004de430), and the
+// input timer's tick (0x004de5c0), which input_resume sets it to call.
+void main_screen_edge_scroll(rc::Cpu& c, MainScreen self);
+void input_tick(rc::Cpu& c);
 // The input timer started again; the main screen left for the menu; and the
 // map view to be drawn anew.
 void input_resume(rc::Cpu& c);
@@ -1041,6 +1045,8 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_player_sits_out, main_screen_player_
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_reset_units, main_screen_reset_units);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_hall_of_fame, main_screen_hall_of_fame);
 CIV3_NATIVE(cdecl, civ3::ui::input_pause, input_pause);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_edge_scroll, main_screen_edge_scroll);
+CIV3_NATIVE(cdecl, civ3::ui::input_tick, input_tick);
 CIV3_NATIVE(cdecl, civ3::ui::input_resume, input_resume);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_leave, main_screen_leave);
 CIV3_NATIVE(cdecl, civ3::ui::request_redraw, request_redraw);

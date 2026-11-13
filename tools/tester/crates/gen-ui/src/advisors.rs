@@ -504,6 +504,33 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             reached_bytes(cx, at, "a tile's effect, an allocation of its own that the record took for the unit the last walk had at its address", 0x40);
             int(at)
         }
+        "edge-screen" => {
+            // The main screen as its edge scroll reads it (civ3/ui/main_screen_view.cpp): a window, at the
+            // top of its tree or not shown in its parent (flags without 0x20), at some place, whose pointer
+            // conversions cancel but for the host window's corner, and the tile in the middle of the map
+            // (0x4e98, 0x4e9c), which the centring keeps on the map.
+            let at = place(cx, 0x4EA0)?;
+            let flags = cx.rng.choice(&[0, 0x8000, 0x40000]);
+            cx.st.write(at + 0x9C, &d(flags));
+            for (o, choices) in [(0x1AC, [0, 4]), (0x1B0, [0, 0x14]), (0x1BC, [0, 0x30]), (0x1C0, [0, 0x18])] {
+                let v = cx.rng.choice(&choices);
+                cx.st.write(at + o, &d(v));
+            }
+            let x = cx.rng.randrange(0, 362);
+            let y = cx.rng.randrange(0, 362);
+            cx.st.write(at + 0x4E98, &words(&[x, y]));
+            int(at)
+        }
+        "refresh-table" => {
+            // A window's vtable at a global window (the main interface, main_gui), as input_tick refreshes it
+            // (slot 0x124).
+            int(table(cx, &[(0x124, "thiscall0")])?)
+        }
+        "perf-count" => {
+            // A performance count (QueryPerformanceCounter's, 64 bits): a machine's, the low dword any,
+            // the high one small.
+            Ok(Val::Words(vec![cx.rng.getrandbits(32), cx.rng.choice(&[0, 0, 1, 2])]))
+        }
         "labels-path" => {
             // The labels' file loaded last (loaded_labels_path, a global's bytes): none, the one the load
             // resolves (Text\labels.txt, which scenario_resolve's stub gives as is) in either case, or another.
@@ -680,6 +707,9 @@ pub fn module() -> Module {
         KindDecl::new("animation-summary", 1),
         KindDecl::new("animator-moving", 1),
         KindDecl::new("tile-effect", 1),
+        KindDecl::new("edge-screen", 1),
+        kind("refresh-table", 1, &["thiscall0"]),
+        KindDecl::new("perf-count", 1),
         kind("bits-surface", 1, &["thiscall0"]),
         kind("either-format-jgl", 1, &["drawing_rgb565"]),
         KindDecl::new("building-index", 1),

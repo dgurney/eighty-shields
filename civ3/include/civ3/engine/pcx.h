@@ -204,6 +204,7 @@ struct Surface : View<Surface, SurfaceLayout> {
 // surface of an owner (owner, flags), and the destruction of one (surface).
 namespace jgl_object {
 inline constexpr uint32_t window = 0x20;      // (): the game's window (an HWND), which keys are posted to
+inline constexpr uint32_t instance = 0x24;    // (): the game's module (an HINSTANCE), as a window's GWL_HINSTANCE gives it [likely]
 inline constexpr uint32_t new_surface = 0x7c;
 inline constexpr uint32_t destroy_surface = 0x8c;
 inline constexpr uint32_t is_rgb565 = 0xb4;   // (): 1 where colours are RGB565, else RGB555

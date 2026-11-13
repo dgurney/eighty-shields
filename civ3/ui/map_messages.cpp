@@ -95,7 +95,7 @@ void map_message_show(rc::Cpu& c, MapMessage self, int32_t x, int32_t y, gaddr<c
 		if (!multiplayer(c, line_depth)) {
 			// The map brought to the tile where it is off the screen.
 			if (!static_cast<uint8_t>(method_at(c, line_depth, civ3_main_screen_tile_on_screen, screen.addr, {u32(self.x()), u32(self.y()), 4, 6}))) {
-				screen.unknown_4ec8() = 0;
+				screen.blink() = 0;
 				method_at(c, line_depth, civ3_main_screen_center_on, screen.addr, {u32(self.x()), u32(self.y()), 0, 0, 0});
 				call_at(c, line_depth, civ3_game_prepare_screens);
 			}

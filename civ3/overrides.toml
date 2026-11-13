@@ -3030,6 +3030,10 @@ victory_location_list = { address = 0x00a52df0, size = 0x18 }
 # selected, and the tile it centres on without one [guess].
 menu_music = { address = 0xa51fe0, size = 0x6c }
 turn_waiting = { address = 0x00a26898, size = 1 }
+# The input timer's tick's performance counts (input_tick): the last, and the
+# one the selected unit's blink last flipped at.
+input_tick_now = { address = 0x009f64f8, size = 8 }
+input_blink_since = { address = 0x009f64f0, size = 8 }
 unit_id_node_vtable = { address = 0x00666b34, size = 4 }
 loading = { address = 0x00a26899, size = 1 }
 current_unit = { address = 0x009fd474 }
@@ -3685,7 +3689,8 @@ kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentS
             "GlobalAlloc", "GlobalLock", "GlobalUnlock", "CreateMutexA", "ReleaseMutex"]
 user32 = ["IntersectRect", "MapVirtualKeyA", "GetSystemMetrics", "GetForegroundWindow", "ClipCursor", "MessageBoxA", "GetCursor", "LoadCursorA", "SetCursor", "CharUpperA", "GetKeyState", "GetAsyncKeyState",
           "ReleaseCapture", "PostMessageA", "UnionRect", "PtInRect", "SetTimer", "KillTimer", "ShowCursor", "InflateRect", "OffsetRect", "DestroyWindow", "CreateWindowExA",
-          "OpenClipboard", "EmptyClipboard", "SetClipboardData", "GetClipboardData", "CloseClipboard", "MessageBeep"]
+          "OpenClipboard", "EmptyClipboard", "SetClipboardData", "GetClipboardData", "CloseClipboard", "MessageBeep",
+          "GetFocus", "GetWindowLongA"]
 winmm = ["mmioStringToFOURCCA", "timeGetTime", "timeSetEvent", "timeKillEvent"]
 gdi32 = ["StretchBlt", "ChoosePixelFormat", "SetPixelFormat"]
 ole32 = ["CoCreateGuid"]
@@ -37614,10 +37619,24 @@ address = 0x00406c90
 args = ["ecx=list-holder", "pointer:4"]
 level = "readable"
 
-# What input_resume sets the input timer to call: its tick.
+# What input_resume sets the input timer to call: its tick. Its callees
+# (the sound's stop, the animator's run and the map's scroll at its edges)
+# are stubs.
 [input_tick]
 address = 0x004de5c0
-recompiled = true
+args = []
+globals = { no_game_running = "one-of:0,0,0,1", quit_game = "one-of:0,0,0,1", multiplayer_state = "enum:7", turn_waiting = "bool", current_unit = "one-of:0,0,0x1234", "ui_defaults+0x90" = "one-of:0,0,1", input_blink_since = "perf-count", float_half = "image", main_gui = "refresh-table" }
+returns = "none"
+level = "readable"
+
+# The map's scroll at its edges under the pointer, which input_tick calls as
+# the turn waits; the tile's size and the centring are stubs.
+[main_screen_edge_scroll]
+address = 0x004de430
+args = ["ecx=edge-screen"]
+globals = { jgl = "object:jgl_cursor_pos@0x2c,jgl_instance@0x24,window_host_rect@0x38", window_host = "one-of:0", "map_screen_rect" = "one-of:0,0,8", "map_screen_rect+4" = "one-of:0,0x20", "map_screen_rect+8" = "one-of:1024,1016", "map_screen_rect+0xc" = "one-of:768,640" }
+returns = "none"
+level = "readable"
 
 # Its callers' `this` is an animation's summary, at 0x4 of a unit's
 # (unit_animate_move, 0x005bb0d9) or the animator's.

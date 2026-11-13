@@ -483,7 +483,7 @@ void main_screen_select_unit(rc::Cpu& c, MainScreen self, uint32_t unit, uint32_
 	if (!cur.addr) return;
 	const int32_t x = cur.x(), y = cur.y();
 	if (!static_cast<uint8_t>(call_method(c, civ3_main_screen_tile_on_screen, self.addr, {u32(x), u32(y), 4, 6}))) {
-		self.unknown_4ec8() = 0;
+		self.blink() = 0;
 		call_method(c, civ3_main_screen_center_on, self.addr, {u32(x), u32(y), 0, 0, 0});
 		call(c, civ3_game_prepare_screens);
 	}

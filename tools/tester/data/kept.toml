@@ -1810,6 +1810,7 @@ ini_file_set_path = { frame = [], registers = [] }
 initialize_map_music = { frame = [], registers = [] }
 input_pause = { frame = [], registers = [] }
 input_resume = { frame = [], registers = [] }
+input_tick = { frame = [], registers = [] }
 input_timer_destroy = { frame = [], registers = [] }
 input_timer_initialize = { frame = [], registers = [] }
 int_construct = { frame = [], registers = [] }
@@ -2005,6 +2006,7 @@ main_screen_draw_colony_labels = { frame = [], registers = [] }
 main_screen_draw_goto_marker = { frame = [], registers = [] }
 main_screen_draw_goto_path = { frame = [], registers = [] }
 main_screen_draw_tile = { frame = [], registers = [] }
+main_screen_edge_scroll = { frame = [], registers = [] }
 main_screen_end_mode = { frame = [], registers = [] }
 main_screen_extend_dirty = { frame = [], registers = [] }
 main_screen_fortify = { frame = [], registers = [] }

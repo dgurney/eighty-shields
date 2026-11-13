@@ -18,8 +18,11 @@ CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(game_prepare_screens);
 CIV3_HAND_WRITTEN(timer_reset);
 CIV3_HAND_WRITTEN(timer_set);
-CIV3_RECOMPILED(input_tick);
 CIV3_HAND_WRITTEN(p_key_toggle);
+CIV3_HAND_WRITTEN(window_from_pointer);
+CIV3_HAND_WRITTEN(window_to_screen);
+CIV3_HAND_WRITTEN(sound_stop);
+CIV3_RECOMPILED(animator_run);
 CIV3_HAND_WRITTEN(unit_skip_turn);
 CIV3_RECOMPILED(main_screen_destruct);
 
@@ -100,7 +103,7 @@ uint8_t main_screen_tile_from_point(rc::Cpu& c, MainScreen self, int32_t sx, int
 uint8_t main_screen_show_tile(rc::Cpu& c, MainScreen self, int32_t x, int32_t y) {
 	const uint8_t shown = direct<main_screen_tile_on_screen>(c, self, x, y, 4, 6);
 	if (!shown) {
-		self.unknown_4ec8() = 0;
+		self.blink() = 0;
 		direct<main_screen_center_on>(c, self, x, y, 0, 0, 0);
 		call(c, civ3_game_prepare_screens);
 	}
@@ -231,6 +234,76 @@ void main_screen_hall_of_fame(rc::Cpu& c, MainScreen self) {
 	if (self.main_gui_open()) call_virtual(c, self.addr + MainScreen::main_gui_at, Window::refresh);
 }
 
+// The map scrolled where the pointer is within 16 pixels of the map's edge
+// on the screen, and the game's window has the focus (its instance is
+// jgl's): each way by twice the tile's size over the distance to the edge
+// plus one, centred anew where that moved it. The pointer's place and the
+// tile's size are locals 0x1c and 0x18, 0x14 and 0x10 below the entry esp,
+// as the original's.
+void main_screen_edge_scroll(rc::Cpu& c, MainScreen self) {
+	constexpr uint32_t depth = 0x28;
+	const uint32_t window = import_at(c, depth, imports::GetFocus, {});
+	const uint32_t instance = import_at(c, depth, imports::GetWindowLongA, {window, u32(-6)});
+	if (instance != virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_object::instance)) return;
+	int32_t x = self.center_x(), y = self.center_y();
+	const gaddr<int32_t> px(c.esp - 0x1c), py(c.esp - 0x18), width(c.esp - 0x14), height(c.esp - 0x10);
+	method_at(c, depth, civ3_window_from_pointer, self.addr, {px.addr, py.addr});
+	method_at(c, depth, civ3_window_to_screen, self.addr, {px.addr, py.addr});
+	const auto rect = [&](uint32_t k) { return Field<int32_t>(c.mem, globals::map_screen_rect + 4 * k).get(); };
+	const int32_t mx = Field<int32_t>(c.mem, px.addr), my = Field<int32_t>(c.mem, py.addr);
+	if (mx < 0 || mx >= rect(2) - rect(0) || my < 0 || my >= rect(3) - rect(1)) return;
+	direct_at<main_screen_tile_size>(c, depth + 4, self, width, height);
+	const int32_t w = Field<int32_t>(c.mem, width.addr), h = Field<int32_t>(c.mem, height.addr);
+	const int32_t across = rect(2) - rect(0), down = rect(3) - rect(1);
+	if (mx >= 0 && mx < 0x10) x += -(w / (mx + 1)) * 2;
+	if (mx >= across - 0x10 && mx < across) x += w / (across - mx) * 2;
+	if (my >= 0 && my < 0x10) y += -(h / (my + 1)) * 2;
+	if (my >= down - 0x10 && my < down) y += h / (down - my) * 2;
+	if (x != self.center_x() || y != self.center_y()) direct_at<main_screen_center_on_tile>(c, depth, self, x, y, 1, 0);
+}
+
+// The input timer's tick, while a game runs, is not quitting and is no
+// network game: with the turn waiting for a person's orders and no unit
+// selected or modal window open, the selected unit's blink flipped and the
+// main interface refreshed each half second of the performance counter
+// (input_tick_now, input_blink_since); then the sound stopped [guess: an
+// ended one released], the animations run and, as the turn waits with no
+// modal window, the map scrolled at its edges. The counter's frequency is a
+// local 8 below the entry esp, as the original's.
+void input_tick(rc::Cpu& c) {
+	constexpr uint32_t depth = 0x14;
+	if (rc::rd32(c.mem, globals::no_game_running) || rc::rd32(c.mem, globals::quit_game)) return;
+	if (static_cast<uint8_t>(call_at(c, depth - 4, civ3_is_multiplayer))) return;
+	const uint32_t frequency = c.esp - 8;
+	import_at(c, depth, imports::QueryPerformanceFrequency, {frequency});
+	import_at(c, depth, imports::QueryPerformanceCounter, {globals::input_tick_now});
+	const auto waiting = [&] {
+		return rc::rd8(c.mem, globals::turn_waiting) &&
+		       !rc::rd32(c.mem, globals::ui_defaults + window_state::modal_count);
+	};
+	if (waiting() && !rc::rd32(c.mem, globals::current_unit)) {
+		const auto i64 = [&](uint32_t a) { return static_cast<int64_t>(rc::rd32(c.mem, a) | uint64_t{rc::rd32(c.mem, a + 4)} << 32); };
+		const int64_t since = i64(globals::input_tick_now) - i64(globals::input_blink_since);
+		// The quotient and its compare on the x87's stack, as the original's
+		// fild, fdivp and fcomp leave it.
+		rc::fpush(c, static_cast<double>(since));
+		rc::fpush(c, static_cast<double>(i64(frequency)));
+		rc::farith(c, 1, FST(0), '/', false);
+		rc::fpop(c);
+		rc::fcom(c, FST(0), rc::ldf32(c.mem, globals::float_half));
+		rc::fpop(c);
+		if (!(c.fpu.sw & 0x0100)) {
+			virtual_at(c, depth, globals::main_gui, Window::refresh);
+			const MainScreen screen = the_main_screen(c);
+			screen.blink() = screen.blink() == 0;
+			import_at(c, depth, imports::QueryPerformanceCounter, {globals::input_blink_since});
+		}
+	}
+	call_at(c, depth, civ3_sound_stop);
+	method_at(c, depth, civ3_animator_run, globals::animator);
+	if (waiting()) direct_at<main_screen_edge_scroll>(c, depth - 4, the_main_screen(c));
+}
+
 void input_pause(rc::Cpu& c) { call_method(c, civ3_timer_reset, globals::input_timer); }
 // The input timer started again: input_tick each 0x42 milliseconds (its
 // user 1, its delay 0x42).
@@ -266,6 +339,8 @@ CIV3_ADAPTER(main_screen_skip_units, civ3::ui::main_screen_skip_units);
 CIV3_ADAPTER(main_screen_player_sits_out, civ3::ui::main_screen_player_sits_out);
 CIV3_ADAPTER(main_screen_reset_units, civ3::ui::main_screen_reset_units);
 CIV3_ADAPTER(main_screen_hall_of_fame, civ3::ui::main_screen_hall_of_fame);
+CIV3_ADAPTER(main_screen_edge_scroll, civ3::ui::main_screen_edge_scroll);
+CIV3_ADAPTER(input_tick, civ3::ui::input_tick);
 CIV3_ADAPTER(input_pause, civ3::ui::input_pause);
 CIV3_ADAPTER(input_resume, civ3::ui::input_resume);
 CIV3_ADAPTER(main_screen_leave, civ3::ui::main_screen_leave);

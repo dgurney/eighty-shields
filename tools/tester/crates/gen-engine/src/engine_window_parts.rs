@@ -10,7 +10,7 @@ use civ3_gen::state::M32;
 use civ3_gen_core::registry::{KindDecl, Module};
 use civ3_gen_stubs::answers;
 use civ3_gen_stubs::consts::{TEXT_LEFT, TEXT_LINES, TEXT_LINE_AT};
-use civ3_gen_stubs::guest::{g, l, rl, Guest};
+use civ3_gen_stubs::guest::{cat, g, l, rl, Guest};
 use civ3_gen_stubs::tables::Contribution;
 use civ3_gen_world::cx::Cx;
 
@@ -853,6 +853,14 @@ fn callbacks() -> Vec<(String, Guest)> {
         ("window_host_rect".to_owned(), g(1, host).this().returns(answers::one_of(&[0, 1], "GetWindowRect's BOOL"))),
         ("window_modal_poll".to_owned(), g(0, rl(&["and eax, 1", "ret"])).returns(answers::one_of(&[0, 1], "a popup's poll: whether its loop goes on"))),
         ("window_modal_running".to_owned(), g(0, rl(&["and eax, 1", "ret"])).this().returns(answers::one_of(&[0, 1], "slot 0x118: whether the window still runs"))),
+        // jgl's GetCursorPos (slot 0x2c): the pointer's place on the screen, from a queue's value each,
+        // within 32 pixels of a 1024 by 768 screen's edges or at its middle; TRUE.
+        ("jgl_cursor_pos".to_owned(), g(2, cat(&[&l(&["push edx", "mov edx, dword ptr [esp+8]"]),
+            &rl(&["push ecx", "mov ecx, eax", "and eax, 0x1f", "test ecx, 0x20", "jz 7f", "add eax, 0x3e0", "7:", "test ecx, 0x40", "jz 8f", "mov eax, 0x1f4", "8:", "pop ecx", "mov dword ptr [edx], eax"]), &l(&["mov edx, dword ptr [esp+12]"]),
+            &rl(&["push ecx", "mov ecx, eax", "and eax, 0x1f", "test ecx, 0x20", "jz 7f", "add eax, 0x2e0", "7:", "test ecx, 0x40", "jz 8f", "mov eax, 0x1f4", "8:", "pop ecx", "mov dword ptr [edx], eax"]), &l(&["pop edx", "mov eax, 1", "ret 8"])]))
+            .this().returns(answers::one_of(&[1], "GetCursorPos's BOOL"))),
+        // jgl's module (slot 0x24), the game's instance.
+        ("jgl_instance".to_owned(), g(0, l(&["mov eax, 0x400000", "ret"])).this().returns(answers::one_of(&[0x400000], "the game's module"))),
         ("jgl_window_init".to_owned(), g(4, rl(&["and eax, 1", "ret 16"])).this().returns(answers::one_of(&[0, 1], "jgl's Init 0x1003b400: 0 or 1"))),
     ]
 }

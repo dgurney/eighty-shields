@@ -1127,7 +1127,16 @@ fn imports() -> Vec<(String, Guest)> {
         body.extend(l(&[&format!("cmp eax, {code}"), "jne 3f", &format!("mov eax, {character}"), "jmp 8f", "3:"]));
     }
     body.extend(l(&["9:", "xor eax, eax", "8:", "ret 8"]));
-    vec![("MapVirtualKeyA".to_owned(), g(2, body).returns(answers::span(0, 127, "the platform's US key-to-character mapping")))]
+    vec![
+        ("MapVirtualKeyA".to_owned(), g(2, body).returns(answers::span(0, 127, "the platform's US key-to-character mapping"))),
+        // The window with the focus (the HLE's main window while the game has it, else none), and a
+        // window's GWL_HINSTANCE, the one index the game asks (user32.cpp): the game's module, which
+        // jgl's slot 0x24 gives (jgl_instance), or another program's.
+        ("GetFocus".to_owned(), g(0, rl(&["and eax, 1", "imul eax, eax, 0x1234", "ret"]))
+            .returns(answers::one_of(&[0, 0x1234], "the HLE's focus window or none"))),
+        ("GetWindowLongA".to_owned(), g(2, rl(&["test al, 3", "mov eax, 0x400000", "jnz 1f", "mov eax, 0x10000000", "1:", "ret 8"]))
+            .returns(answers::one_of(&[0x400000, 0x10000000], "GWL_HINSTANCE: the game's module, or another's"))),
+    ]
 }
 
 fn callbacks() -> Vec<(String, Guest)> {
