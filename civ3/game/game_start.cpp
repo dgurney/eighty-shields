@@ -677,7 +677,7 @@ CIV3_CDECL(game_start_single) {
 		if (!has_trait(t)) continue;
 		append(c, globals::str_link_open);
 		any_trait = true;
-		civ3::method_at(c, depth, civ3_append_trait_name, civ3::the_scenario(c).flavors().addr, {u32(t)});
+		civ3::method_at(c, depth, civ3_append_trait_name, civ3::the_scenario(c).flavors().get(), {u32(t)});
 		append(c, globals::str_link_equals);
 		append(c, globals::str_gcon_strengths);
 		append(c, globals::str_link_close);
