@@ -144,11 +144,10 @@ example), as `hle/src/autotest.cpp` does for the `.data` section.
   enlarges, so the game runs there on a stack of its own (the size
   `hle::host_stack_for` gives other guest threads); and what the game writes
   goes to the app's Documents. The 4 GiB reservation needs no entitlement:
-  an iPad Pro (M1, iPadOS 27) gives it at 0x7000000000 to a
-  development-signed app, though Xcode refuses the
-  extended-virtual-addressing capability to individual teams. No real iPhone
-  has run it yet, only its simulator. A simulator gives SDL_GPU no device, so
-  it presents with SDL_Renderer.
+  an iPad Pro (M1, iPadOS 27) and an iPhone 18 Pro (iOS 27.3) give it at
+  0x7000000000 to a development-signed app, though Xcode refuses the
+  extended-virtual-addressing capability to individual teams. A simulator
+  gives SDL_GPU no device, so it presents with SDL_Renderer.
 
   Windows on ARM64 (Snapdragon X Elite, Visual Studio's clang with the MSVC
   ABI, `CMakePresets.json`) builds, passes the unit tests, loads the benchmark

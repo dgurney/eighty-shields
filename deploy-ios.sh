@@ -20,6 +20,8 @@ device=$(tools/ios-device.sh "$@")
 if [[ ! -f $build/build.ninja ]] || ! grep -qxF "CIV3_DIR:PATH=$game" "$build/CMakeCache.txt"; then
 	cmake --preset "$preset" -DCIV3_DIR="$game"
 fi
+# The device's, so that the app is signed with a profile that has it.
+[[ ${1:-} == --sim ]] || export IOS_DEVICE=$device
 ninja -C "$build" app
 if [[ ${1:-} == --sim ]]; then
 	xcrun simctl install "$device" "$build/Civ3Remaster.app"

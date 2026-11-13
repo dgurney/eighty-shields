@@ -9,7 +9,10 @@
 # Development identity and a provisioning profile for the app's bundle
 # identifier (IOS_BUNDLE_ID, dev.gurney.civ3remaster by default) that has the
 # entitlements of tools/ios/Civ3Remaster.entitlements; without one, Xcode
-# makes it (tools/ios/profile.sh). DEVELOPMENT_TEAM picks the team when the
+# makes it (tools/ios/profile.sh). IOS_DEVICE, the identifier of the device
+# it goes on (deploy-ios.sh sets it), must be in the profile; Xcode
+# registers it with the team when it makes a new one. DEVELOPMENT_TEAM picks
+# the team when the
 # keychain has identities of several.
 #
 #   tools/bundle-ios.sh <Civ3Remaster executable> <install directory> <app>
@@ -128,7 +131,8 @@ plutil -lint -s "$root/Info.plist"
 if [[ $supported == iPhoneSimulator ]]; then
 	codesign --force --sign - --timestamp=none "$root"
 else
-	# The newest profile for the bundle identifier, or Xcode's new one.
+	# The newest profile for the bundle identifier and the device, or
+	# Xcode's new one.
 	find_profile() {
 		local p best="" best_date="" id date
 		for p in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"/*.mobileprovision \
@@ -139,6 +143,10 @@ else
 			[[ $id == "$team.$bundle_id" ]] || continue
 			date=$(plutil -extract ExpirationDate raw "$tmp/profile.plist")
 			[[ $date > $(date -u +%Y-%m-%dT%H:%M:%SZ) ]] || continue
+			if [[ -n ${IOS_DEVICE:-} ]]; then
+				plutil -extract ProvisionedDevices json -o - "$tmp/profile.plist" 2>/dev/null |
+					grep -qF "\"$IOS_DEVICE\"" || continue
+			fi
 			if [[ -z $best || $date > $best_date ]]; then
 				best=$p
 				best_date=$date
@@ -165,11 +173,11 @@ else
 	fi
 	profile=$(find_profile)
 	if [[ -z $profile ]]; then
-		echo "bundle-ios.sh: no provisioning profile for $team.$bundle_id; asking Xcode for one"
-		"$tools/ios/profile.sh" "$team" "$bundle_id" "$tmp/profile-project"
+		echo "bundle-ios.sh: no provisioning profile for $team.$bundle_id${IOS_DEVICE:+ on $IOS_DEVICE}; asking Xcode for one"
+		"$tools/ios/profile.sh" "$team" "$bundle_id" "$tmp/profile-project" ${IOS_DEVICE:+"$IOS_DEVICE"}
 		profile=$(find_profile)
 		if [[ -z $profile ]]; then
-			echo "bundle-ios.sh: Xcode made no provisioning profile for $team.$bundle_id" >&2
+			echo "bundle-ios.sh: Xcode made no provisioning profile for $team.$bundle_id${IOS_DEVICE:+ on $IOS_DEVICE}" >&2
 			exit 1
 		fi
 	fi

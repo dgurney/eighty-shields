@@ -22,7 +22,7 @@ decision and quirk matches the original game.
 | Multiplayer (DirectPlay, GameSpy) | Not supported |
 
 **Hosts:** Linux x86-64 and ARM64; macOS on Apple silicon; Windows on ARM64 (x64
-untested); iPadOS; iOS (only in the simulator so far).
+untested); iPadOS and iOS.
 
 ## Game files
 
