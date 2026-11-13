@@ -321,7 +321,7 @@ struct MainGuiLayout {
 
 	embed<Form> form;                  // 0x00000
 	uint8_t pad0[0x580 - 0x574];
-	uint8_t progress_open;             // 0x00580, set as main_gui_open_progress opens its progress window
+	uint8_t progress_open;             // 0x00580, set as main_gui_open_progress opens its progress window, which message_log_progress steps
 	uint8_t pad0a[0x583 - 0x581];
 	uint8_t boxes_placed;              // 0x00583, set once main_gui_place_boxes placed its boxes
 	uint8_t unknown_584;               // 0x00584, the status panel's end of the turn is shown [guess]
@@ -333,7 +333,10 @@ struct MainGuiLayout {
 	// (units_control_toggle): 0 in rows of 14 on its third box, 1 in three
 	// columns of 14 at its fourth box's right; others make none.
 	int32_t units_control;             // 0x0058c
-	uint8_t pad1[0x1294 - 0x590];
+	// The message log: its texts by slot (twelve in turn, and a thirteenth
+	// that the check of the newest against the last reads for slot 0).
+	char messages[13][0x100];          // 0x00590
+	uint8_t pad1[0x1294 - 0x1290];
 	// The texts of its own buttons, Text\labels.txt's #INTERFACE_LABELS
 	// (main_gui_load_art), 0x104 bytes each.
 	char labels[26][0x104];            // 0x01294
@@ -371,7 +374,8 @@ struct MainGuiLayout {
 	embed<Button> navigator_buttons[8]; // 0x09fac: previous city, the cities' mode, next city, previous unit, the units' mode, next unit, the group's move, the like units' move
 	uint8_t pad3[0x1062c - 0xd64c];
 	uint32_t saved_cursor;             // 0x1062c, the cursor before main_gui_open_progress's wait cursor
-	uint8_t pad3a[0x10638 - 0x10630];
+	int32_t next_message;              // 0x10630, the slot of the log's next message, 0 to 11
+	uint8_t pad3a[0x10638 - 0x10634];
 	int32_t city_mode;                 // 0x10638, the navigator's cities' mode, 0 or 1
 	uint8_t pad4[0x10640 - 0x1063c];
 	int32_t unknown_10640;             // 0x10640, -1 as main_gui_create_command_buttons makes its buttons [what: not known]
@@ -379,7 +383,14 @@ struct MainGuiLayout {
 	int32_t like_units;                // 0x10648, the group's move takes the units of its type only
 	uint8_t pad5[0x10658 - 0x1064c];
 	int32_t unit_mode;                 // 0x10658, the navigator's units' mode, 0 or 1
-	uint8_t pad6[0x10720 - 0x1065c];
+	// The places of the log's messages, the newest first, and the next of
+	// them that Shift-J jumps to (message_log_jump); by slot, their times
+	// and colours.
+	int32_t message_x[12];             // 0x1065c
+	int32_t message_y[12];             // 0x1068c
+	int32_t jump_at;                   // 0x106bc
+	uint32_t message_time[12];         // 0x106c0, timeGetTime's as it was added
+	uint32_t message_colour[12];       // 0x106f0
 	uint8_t navigator[0x138f0 - 0x10720]; // 0x10720, the map's navigator (C3X's Navigator_Data): its 4 points at its 0x18 or its 0x2d0
 	// The progress window that main_gui_open_progress opens
 	// (civ3/engine/progress_window.cpp), 0x628 bytes.
@@ -427,6 +438,11 @@ static_assert(offsetof(MainGuiLayout, like_units) == 0x10648);
 static_assert(offsetof(MainGuiLayout, unit_mode) == 0x10658);
 static_assert(offsetof(MainGuiLayout, navigator) == 0x10720);
 static_assert(offsetof(MainGuiLayout, navigator_rect) == 0x13f38);
+static_assert(offsetof(MainGuiLayout, messages) == 0x590);
+static_assert(offsetof(MainGuiLayout, next_message) == 0x10630);
+static_assert(offsetof(MainGuiLayout, message_x) == 0x1065c);
+static_assert(offsetof(MainGuiLayout, message_colour) == 0x106f0);
+static_assert(offsetof(MainGuiLayout, progress) == 0x138f0);
 static_assert(offsetof(MainGuiLayout, status_left) == 0x13fe8);
 static_assert(offsetof(MainGuiLayout, status_bottom) == 0x13ff4);
 static_assert(offsetof(MainGuiLayout, game_end_image) == 0x140d8);
@@ -437,7 +453,7 @@ static_assert(offsetof(MainGuiLayout, command_buttons) == 0x16ce4);
 
 struct MainGui : View<MainGui, MainGuiLayout> {
 	using View::View;
-	CIV3_FIELDS(form, progress_open, boxes_placed, unknown_584, open, unknown_587, units_control, labels, loaded_cycle_buttons, loaded_next_turn, loaded_global_warming,
+	CIV3_FIELDS(form, progress_open, boxes_placed, unknown_584, open, unknown_587, units_control, messages, next_message, message_x, message_y, jump_at, message_time, message_colour, labels, loaded_cycle_buttons, loaded_next_turn, loaded_global_warming,
 	            loaded_boxes, loaded_menu_buttons, loaded_player_list_arrows, loaded_player_list_bar,
 	            loaded_player_list_parts, loaded_labels, loaded_buttons, unit_actions, advisors_button, menu_button,
 	            map_button, civilopedia_button, navigator_buttons, saved_cursor, city_mode, unknown_10640, like_units, unit_mode, navigator, progress,
@@ -621,6 +637,12 @@ void main_screen_upgrade_all_units(rc::Cpu& c, MainScreen self, int32_t type);
 // victory, spaceship screens, 0x558700 [guess: the game's menu], the
 // menu, the Civilopedia, the advisors, the navigator's cities and units
 // and their modes, and the group's moves.
+// The message log's (civ3/ui/message_log.cpp): a message at a place, the
+// jump to the places, and its progress window stepped and opened.
+void message_log_add(rc::Cpu& c, MainGui self, gaddr<const char> text, int32_t x, int32_t y);
+void message_log_jump(rc::Cpu& c, MainGui self);
+void message_log_progress(rc::Cpu& c, MainGui self, uint32_t step, uint32_t text);
+void message_log_begin_progress(rc::Cpu& c, MainGui self, uint32_t steps, int32_t where, uint32_t flags);
 void main_gui_button_press(rc::Cpu& c, MainGui self, int32_t button);
 
 // The command buttons set up for the selected unit (0x00550bb0,
@@ -1033,6 +1055,10 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_draw_city_hud, main_screen_draw_city
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_issue_command, main_screen_issue_command);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_upgrade_all_units, main_screen_upgrade_all_units);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_button_press, main_gui_button_press);
+CIV3_NATIVE(thiscall, civ3::ui::message_log_add, message_log_add);
+CIV3_NATIVE(thiscall, civ3::ui::message_log_jump, message_log_jump);
+CIV3_NATIVE(thiscall, civ3::ui::message_log_progress, message_log_progress);
+CIV3_NATIVE(thiscall, civ3::ui::message_log_begin_progress, message_log_begin_progress);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_set_up_command_buttons, main_gui_set_up_command_buttons);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_reset_group_buttons, main_gui_reset_group_buttons);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_place_boxes, main_gui_place_boxes);

@@ -890,7 +890,7 @@ fn site_screen(cx: &mut Cx) -> R<i64> {
 
 /// A map view (map_view.h) of the map-world: a few pixels across and down, each pixel's point, and its four
 /// surfaces, each with a jgl surface (map_view_lay_out makes them; the drawing reads their pixels unchecked) whose
-/// pixels are the view's and whose slots answer them (the jgl_* callbacks), copy (0x40) and clear (0x44); of each of
+/// pixels are the view's and whose slots answer them (the view_* callbacks), copy (0x40) and clear (0x44); of each of
 /// the map's tiles a record of its place, a few of the view's points and room for every one more (as the update
 /// lists them all), dirty or not; the surface it shows, its territory's mostly; its cities' dots' scale (0x848);
 /// and the map's tiles' owners, none or a player's, and a few cities, of the city list city_at looks them up in.
@@ -899,8 +899,8 @@ fn map_view_world(cx: &mut Cx) -> R<i64> {
     let m = world_map(cx, "map-view-world");
     let (w, h) = (cx.rng.randrange(2, 9), cx.rng.randrange(2, 7));
     let mut data = Sparse::new(SIZE);
-    let vtable = table(cx, &[(0x1C, "jgl_pixel_at"), (0x20, "jgl_pixels"), (0x40, "thiscall3"), (0x44, "thiscall2"),
-        (0xD4, "jgl_rect"), (0xD8, "jgl_width"), (0xDC, "jgl_height")])?;
+    let vtable = table(cx, &[(0x1C, "view_pixel_at"), (0x20, "view_pixels"), (0x40, "thiscall3"), (0x44, "thiscall2"),
+        (0xD4, "view_rect"), (0xD8, "view_width"), (0xDC, "view_height")])?;
     for at in [0x18usize, 0x2D0, 0x588, 0x858] {
         let pixels: Vec<u8> = (0..2 * w * h).map(|_| cx.rng.randrange_to(256) as u8).collect();
         let pixels = place_bytes(cx, &pixels)?;
@@ -1208,7 +1208,7 @@ pub fn module() -> Module {
         kind("framed-army", 1, &["palette_make", "thiscall3"]).wide(),
         KindDecl::new("framed-palette", 1),
         KindDecl::new("site-screen", 1),
-        kind("map-view-world", 1, &["jgl_pixel_at", "jgl_pixels", "thiscall3", "thiscall2", "jgl_rect", "jgl_width", "jgl_height"]).wide(),
+        kind("map-view-world", 1, &["view_pixel_at", "view_pixels", "thiscall3", "thiscall2", "view_rect", "view_width", "view_height"]).wide(),
         KindDecl::new("animator-effect", 1),
         kind("marker-animator", 1, &["drawing_ok6", "drawing_ok9"]),
         KindDecl::new("map-list", 1),

@@ -187,6 +187,10 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x0049f520, "game_popup_hide_head", 0, true),
     // The interface's destructor, which its deletions call.
     (0x004edf50, "main_gui_destruct", 0, true),
+    // The opening of its progress window, which the log's beginning of a progress calls.
+    (0x005584f0, "main_gui_open_progress", 3, true),
+    // And the step of its progress window, which the log's progress calls (no other hand-written code does).
+    (0x0062cb10, "progress_window_step", 2, true),
     (0x004dd800, "main_screen_draw_city_site", 0, true),
     // And its oval under a unit and the selected unit's marker.
     (0x005f84b0, "sprite_draw_keyed_scaled", 8, true),

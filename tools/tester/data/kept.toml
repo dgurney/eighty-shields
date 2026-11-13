@@ -2359,6 +2359,10 @@ menu_unit_items_resize = { frame = [], registers = [] }
 menu_units_before = { frame = [], registers = [] }
 message_list_append = { frame = [], registers = [] }
 message_list_delete = { frame = [], registers = [] }
+message_log_add = { frame = [], registers = [] }
+message_log_begin_progress = { frame = [], registers = [] }
+message_log_jump = { frame = [], registers = [] }
+message_log_progress = { frame = [], registers = [] }
 message_node_delete = { frame = [], registers = [] }
 method_first_argument = { frame = [], registers = [] }
 method_noop_1 = { frame = [], registers = [] }

@@ -1731,6 +1731,24 @@ fn main_gui(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     for k in 0..65 {
         cx.st.write(a + GUI_TEXTS + 0x104 * k, format!("Command {k}\0").as_bytes());
     }
+    if cx.ctx.function.starts_with("message_log_") {
+        // The message log (main_screen.h's MainGui): its thirteen slots' texts, of a message or none, the next
+        // slot (0 to 11), the places, on the world's map or off it (-1), newest first, the jump's next, 0 to 12
+        // (it starts again past the twelfth), and its progress window shown or not.
+        for k in 0..13 {
+            let text: &[u8] = cx.rng.choice(&[&b"A city grows\0"[..], &b"A unit moves\0"[..], &b"\0"[..]]);
+            cx.st.write(a + 0x590 + 0x100 * k, text);
+        }
+        cx.st.write32(a + 0x10630, cx.rng.randrange_to(12));
+        let (w, h) = cx.ctx.world_map.as_ref().map_or((16, 16), |m| (m.width, m.height));
+        for k in 0..12 {
+            let (x, y) = if cx.rng.random() < 0.8 { (cx.rng.randrange_to(w), cx.rng.randrange_to(h)) } else { (-1, -1) };
+            cx.st.write32(a + 0x1065C + 4 * k, x);
+            cx.st.write32(a + 0x1068C + 4 * k, y);
+        }
+        cx.st.write32(a + 0x106BC, cx.rng.randrange_to(13));
+        cx.st.write(a + 0x580, &[cx.rng.randrange_to(2) as u8]);
+    }
     let nav = a + 0x10720;
     let point = nav + cx.rng.choice(&[0x18, 0x2D0]);
     cx.st.write(nav + 4, &d(point));

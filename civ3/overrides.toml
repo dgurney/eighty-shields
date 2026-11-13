@@ -7086,7 +7086,10 @@ level = "native"
 
 [message_log_jump]
 address = 0x005541f0
-recompiled = true
+args = ["ecx=main-gui"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [main_screen_cities_popup]
 address = 0x004ecbd0
@@ -7514,11 +7517,10 @@ recompiled = true
 
 [message_log_add]
 address = 0x005540d0
-recompiled = true
-
-# The zone of control's free attack on a unit that moves from a place to a
-# neighbour (C3X's Fighter_apply_zone_of_control), of a unit of a world mostly
-# from its own place.
+args = ["ecx=main-gui", "string", "map-x", "map-y"]
+globals = { map = "map-world", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
 [fighter_apply_zone_of_control]
 address = 0x004a76b0
 args = ["ecx=fighter", "query-unit", "query-here-x", "query-here-y", "query-pass-x", "query-pass-y"]
@@ -17210,7 +17212,10 @@ level = "native"
 
 [message_log_progress]
 address = 0x00558700
-recompiled = true
+args = ["ecx=main-gui", "only-of:0,1", "string-or-null"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [units_set_animations]
 address = 0x0058ff50
@@ -20460,7 +20465,12 @@ level = "native"
 # a victory location added to the map.
 [message_log_begin_progress]
 address = 0x00558650
-recompiled = true
+# All its callers pass 1 for where (game_start.cpp, map_scenario.cpp, new_game.cpp, map_generate.cpp,
+# scenario_load.cpp, 0x0054e99d and the five others of the exe) and 0 for the flags.
+args = ["ecx=main-gui", "span:1,100", "only-of:1", "only-of:0"]
+globals = { map = "map-world", jgl = "object:jgl_width@0xa8,jgl_height@0xac" }
+returns = "none"
+level = "native"
 
 [map_alloc_resource_counts]
 address = 0x005f3ea0
