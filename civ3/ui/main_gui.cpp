@@ -82,6 +82,13 @@ CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(window_close);
 CIV3_HAND_WRITTEN(main_gui_close);
 CIV3_HAND_WRITTEN(main_gui_make_menu_buttons);
+CIV3_HAND_WRITTEN(main_gui_start);
+CIV3_HAND_WRITTEN(main_gui_place_boxes);
+CIV3_HAND_WRITTEN(main_gui_create_command_buttons);
+CIV3_RECOMPILED(map_view_lay_out);
+CIV3_HAND_WRITTEN(font_get);
+CIV3_HAND_WRITTEN(window_create);
+CIV3_HAND_WRITTEN(form_clear);
 CIV3_HAND_WRITTEN(main_gui_make_navigator_buttons);
 CIV3_HAND_WRITTEN(button_create);
 CIV3_HAND_WRITTEN(button_set_tooltip);
@@ -891,6 +898,69 @@ CIV3_THISCALL(main_gui_close, 1) {
 	for (const uint32_t b : {gui.map_button().addr, gui.civilopedia_button().addr, gui.menu_button().addr, gui.advisors_button().addr})
 		close(b);
 	civ3::virtual_at(c, depth, self, civ3::Window::refresh);
+	return c.eax;
+}
+
+// (0x005574d0) It started for a game: its fonts (12 points, 16, and three
+// more of 12), its window the screen's size (of the main screen) cleared,
+// its boxes and command buttons laid out, its log emptied, its menu's
+// buttons made, the map's button made at its box's corner (7, 0x3a; id
+// 0x2a, labels 0 and 8) and closed, its navigator's buttons and players'
+// panel made, the navigator laid out in its box; then the menu's buttons
+// opened, and it opened (refreshed where it was not yet), twice where it
+// was not open.
+CIV3_THISCALL(main_gui_start, 0) {
+	constexpr uint32_t depth = 0x14;
+	const uint32_t self = c.ecx;
+	const civ3::MainGui gui(c, self);
+	const auto font = [&](uint32_t size) {
+		return civ3::call_at(c, depth, civ3_font_get, {size, 0, 0});
+	};
+	gui.font_12().set(font(0xc));
+	gui.font_16().set(font(0x10));
+	for (uint32_t k = 0; k < 3; ++k) gui.fonts_12()[k].set(font(0xc));
+	civ3::method_at(c, depth, civ3_window_create, self,
+	                {0, 0, rc::rd32(c.mem, civ3::globals::screen_width), rc::rd32(c.mem, civ3::globals::screen_height), 0,
+	                 0x1000020, civ3::globals::main_screen, 0, 0});
+	const uint32_t jgl = civ3::Surface(c, self + civ3::Form::surface_at).jgl_surface();
+	civ3::method_at(c, depth, civ3_form_clear, self, {jgl ? civ3::virtual_at(c, depth, jgl, civ3::jgl_surface::clear_colour) : 0xff});
+	civ3::method_at(c, depth, civ3_main_gui_place_boxes, self);
+	civ3::method_at(c, depth, civ3_main_gui_create_command_buttons, self);
+	gui.next_message() = 0;
+	gui.jump_at() = 0;
+	const auto none = reinterpret_cast<const char*>(c.mem + civ3::globals::str_none);
+	for (uint32_t k = 0; k < 12; ++k) {
+		gui.message_time()[k] = 0;
+		gui.message_colour()[k] = 0xffffffff;
+		std::memcpy(c.mem + gui.messages()[k].addr, none, std::strlen(none) + 1);
+		gui.message_x()[k] = -1;
+		gui.message_y()[k] = -1;
+	}
+	civ3::method_at(c, depth, civ3_main_gui_make_menu_buttons, self);
+	gui.unknown_587() = 0;
+	const uint32_t map = gui.map_button().addr;
+	civ3::method_at(c, depth, civ3_button_create, map,
+	                {gui.labels()[0].addr, 0x2a, rc::rd32(c.mem, self + map_box_at) + 7, rc::rd32(c.mem, self + map_box_at + 4) + 0x3a,
+	                 0xf, 0xf, self, 0});
+	for (uint32_t k = 0; k < 3; ++k) rc::wr32(c.mem, map + 0x654 + 4 * k, gui.image(4 + k));
+	civ3::method_at(c, depth, civ3_button_set_tooltip, map, {gui.labels()[8].addr});
+	rc::wr32(c.mem, map + 0x630, 0);
+	civ3::virtual_at(c, depth, map, civ3::Window::close);
+	civ3::method_at(c, depth, civ3_main_gui_make_navigator_buttons, self);
+	civ3::method_at(c, depth, civ3_main_gui_lay_out_players_panel, self);
+	civ3::method_at(c, depth, civ3_map_view_lay_out, gui.navigator().addr, {0xffffffff, 0xffffffff, 1});
+	const auto open = [&] {
+		for (const uint32_t b : {gui.civilopedia_button().addr, gui.menu_button().addr, gui.advisors_button().addr})
+			civ3::virtual_at(c, depth, b, civ3::Window::open, {0});
+		if (!gui.open()) {
+			gui.open() = 1;
+			civ3::virtual_at(c, depth, self, civ3::Window::refresh);
+		} else {
+			civ3::method_at(c, depth, civ3_window_open, self, {0});
+		}
+	};
+	if (!gui.open()) open();
+	open();
 	return c.eax;
 }
 

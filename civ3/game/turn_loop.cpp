@@ -72,7 +72,7 @@ CIV3_RECOMPILED(game_start);
 CIV3_RECOMPILED(main_screen_start_turns);
 CIV3_RECOMPILED(map_view_lay_out);
 CIV3_RECOMPILED(history_book_start);
-CIV3_RECOMPILED(message_log_start);
+CIV3_HAND_WRITTEN(main_gui_start);
 CIV3_RECOMPILED(main_screen_debug_start);
 CIV3_RECOMPILED(message_log_progress);
 CIV3_RECOMPILED(window_shown);
@@ -669,7 +669,7 @@ void game_loop(rc::Cpu& c, int32_t mode) {
 			method_at(c, depth, civ3_window_open, globals::turn_window, {0});
 			virtual_at(c, depth, Field<uint32_t>(c.mem, globals::jgl), jgl_is_rgb565);
 			method_at(c, depth, civ3_form_clear, globals::main_screen, {window_hidden});
-			method_at(c, depth, civ3_message_log_start, globals::main_gui);
+			method_at(c, depth, civ3_main_gui_start, globals::main_gui);
 			const Unit selected{c.mem, Field<uint32_t>(c.mem, globals::current_unit)};
 			if (selected)
 				method_at(c, depth, civ3_main_screen_center_on, globals::main_screen, {u32(selected.x()), u32(selected.y()), 0, 0, 0});

@@ -1725,7 +1725,7 @@ fn main_gui(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     write_table(cx, a, &[(0x124, "thiscall0")])?;
     // Its advisors', menu's, map's and civilopedia's buttons and the navigator's; and its screens' and the one at
     // 0xff44 where it opens or closes them.
-    let buttons = if ["main_gui_open_buttons", "main_gui_close", "main_gui_make_navigator_buttons"].contains(&cx.ctx.function.as_str()) {
+    let buttons = if ["main_gui_open_buttons", "main_gui_close", "main_gui_make_navigator_buttons", "main_gui_start"].contains(&cx.ctx.function.as_str()) {
         19
     } else {
         12
@@ -1781,6 +1781,15 @@ fn main_gui(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         }
         cx.st.write32(a + 0x106BC, cx.rng.randrange_to(13));
         cx.st.write(a + 0x580, &[cx.rng.randrange_to(2) as u8]);
+    }
+    if cx.ctx.function == "main_gui_start" {
+        // Its map's and players' panel's boxes, as its boxes' layout (main_gui_place_boxes, stubbed) places
+        // them on the screen, and whether it was open already.
+        let (mx, my) = (cx.rng.randrange_to(800), cx.rng.randrange_to(600));
+        cx.st.write(a + 0x13FF8, &words(&[mx, my, mx + 0xE6, my + 0xA4]));
+        let (px, py) = (cx.rng.randrange_to(600), cx.rng.randrange_to(500));
+        cx.st.write(a + 0x14038, &words(&[px, py, px + 0x1D0, py + 0x100]));
+        cx.st.write(a + 0x585, &[cx.rng.randrange_to(2) as u8]);
     }
     if cx.ctx.function == "main_gui_mouse_move" {
         // The navigator's box (the map click's drag while it holds, its 0x587), the end of the turn's box hovered
@@ -1903,7 +1912,7 @@ fn main_gui(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         let (l, t) = (cx.rng.randrange_to(800), cx.rng.randrange_to(600));
         cx.st.write(a + 0x13FF8, &words(&[l, t, l + 200, t + 150]));
     }
-    if ["main_gui_clear_panel", "main_gui_paint"].contains(&cx.ctx.function.as_str()) {
+    if ["main_gui_clear_panel", "main_gui_paint", "main_gui_start"].contains(&cx.ctx.function.as_str()) {
         // Its panel's mode (0 to 2, its boxes at 0x14008 by it) and its surface's jgl surface, whose slot 0xc0
         // gives the colour it clears with, or none.
         cx.st.write32(a + 0x58C, cx.rng.randrange_to(3));
@@ -1972,7 +1981,7 @@ fn main_gui(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         cx.st.write32(cx.places["scenario_spaceship_part_count"], parts);
     }
     if cx.ctx.function == "main_gui_draw_unit_picture" {
-        // Its 12-point font, which message_log_start gets before the panel is drawn.
+        // Its 12-point font, which main_gui_start gets before the panel is drawn.
         let font = civ3_gen_controls::ui_parts::font(cx)?;
         cx.st.write32(a + 0x10618, font);
     }

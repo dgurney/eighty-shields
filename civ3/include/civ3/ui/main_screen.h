@@ -388,11 +388,11 @@ struct MainGuiLayout {
 	// 1 to 6).
 	embed<Button> screen_buttons[6];   // 0x0d64c
 	embed<Button> button_ff44;         // 0x0ff44, closed with them by main_gui_close [what: not known]
-	// Its fonts of 12 and 16 points (font_get's, as message_log_start
+	// Its fonts of 12 and 16 points (font_get's, as main_gui_start
 	// opens it).
 	gaddr<DrawingFont> font_12; // 0x10618
 	gaddr<DrawingFont> font_16; // 0x1061c
-	uint8_t pad3b[0x1062c - 0x10620];
+	gaddr<DrawingFont> fonts_12[3];    // 0x10620, three more of 12 points [what: not known]
 	uint32_t saved_cursor;             // 0x1062c, the cursor before main_gui_open_progress's wait cursor
 	int32_t next_message;              // 0x10630, the slot of the log's next message, 0 to 11
 	uint8_t pad3a[0x10638 - 0x10634];
@@ -504,7 +504,7 @@ struct MainGui : View<MainGui, MainGuiLayout> {
 	CIV3_FIELDS(form, notice, notice_mood, notice_advisor, progress_open, toggle_hovered, players_expanded, boxes_placed, unknown_584, open, notice_shown, unknown_587, mark_hovered, units_control, messages, next_message, message_x, message_y, jump_at, message_time, message_colour, notice_window, progress, players_toggle, players_box_13f28, labels, loaded_cycle_buttons, loaded_next_turn, loaded_global_warming,
 	            loaded_boxes, loaded_menu_buttons, loaded_player_list_arrows, loaded_player_list_bar,
 	            loaded_player_list_parts, loaded_labels, loaded_buttons, unit_actions, advisors_button, menu_button,
-	            map_button, civilopedia_button, navigator_buttons, screen_buttons, button_ff44, font_12, font_16, saved_cursor, city_mode, painted_unit, unknown_10640, picture_unit, like_units, end_turn_hovered, end_turn_hover, unknown_10654, unit_mode, navigator, navigator_rect, unknown_13f58, players_marks, status_left, status_top, status_right, status_bottom, boxes, players_rows, game_end_image,
+	            map_button, civilopedia_button, navigator_buttons, screen_buttons, button_ff44, font_12, font_16, fonts_12, saved_cursor, city_mode, painted_unit, unknown_10640, picture_unit, like_units, end_turn_hovered, end_turn_hover, unknown_10654, unit_mode, navigator, navigator_rect, unknown_13f58, players_marks, status_left, status_top, status_right, status_bottom, boxes, players_rows, game_end_image,
 	            player_list_divider, images, timer, notice_action, command_buttons)
 
 	// A sprite of `images`, by its index.

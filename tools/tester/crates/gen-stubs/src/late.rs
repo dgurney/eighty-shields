@@ -193,6 +193,9 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x00552340, "main_gui_draw_players_panel", 0, true),
     // And the unit's picture's: the units it carries and its still drawing.
     (0x00553830, "main_gui_draw_passengers", 0, true),
+    // And its start's layout of its boxes and command buttons.
+    (0x00557720, "main_gui_place_boxes", 0, true),
+    (0x005518c0, "main_gui_create_command_buttons", 0, true),
     // And the paint's drawing of its unit box and navigator.
     (0x00554860, "main_gui_draw_unit_box", 0, true),
     (0x005534c0, "main_gui_draw_navigator", 5, true),
@@ -1134,7 +1137,7 @@ fn late_0(t: &mut Tables) {
         (0x004eb8a0, "main_screen_start_turns"),
         (0x005780e0, "map_view_lay_out"),
         (0x0053e860, "history_book_start"),
-        (0x005574d0, "message_log_start"),
+        (0x005574d0, "main_gui_start"),
         (0x005d1ea0, "map_place_scenario_things"),
         (0x004e3210, "main_screen_debug_start"),
         (0x00609ba0, "window_shown"),

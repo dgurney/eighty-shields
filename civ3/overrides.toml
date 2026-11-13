@@ -14310,9 +14310,13 @@ recompiled = true
 address = 0x0053e860
 recompiled = true
 
-[message_log_start]
+[main_gui_start]
 address = 0x005574d0
-recompiled = true
+# Its callers start a game's interface (turn_loop.cpp, 0x00494e76, 0x00495064, 0x004f62f2).
+args = ["ecx=main-gui"]
+globals = { map = "map-world", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
 
 [main_screen_debug_start]
 address = 0x004e3210
@@ -38531,7 +38535,7 @@ globals = { map = "map-world", screen_player = "span:1,8" }
 returns = "none"
 level = "native"
 
-# Its one caller, message_log_start (0x0055764b).
+# Its one caller, main_gui_start (0x0055764b).
 [main_gui_make_navigator_buttons]
 address = 0x00551de0
 args = ["ecx=main-gui"]
@@ -38539,7 +38543,7 @@ globals = { map = "map-world" }
 returns = "none"
 level = "native"
 
-# Its one caller, message_log_start (0x005575cf).
+# Its one caller, main_gui_start (0x005575cf).
 [main_gui_make_menu_buttons]
 address = 0x00551a30
 args = ["ecx=main-gui"]
@@ -38547,7 +38551,7 @@ globals = { map = "map-world", text_labels = "label-table", text_buffer = "text-
 returns = "none"
 level = "native"
 
-# Its one caller, message_log_start (0x00557652).
+# Its one caller, main_gui_start (0x00557652).
 [main_gui_lay_out_players_panel]
 address = 0x00551d10
 args = ["ecx=main-gui"]
