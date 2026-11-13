@@ -1,0 +1,30 @@
+// MSVC 6's std::string (basic_string<char>), which the vectors' range
+// errors build their messages in (civ3/game/cxx_string.cpp): its
+// allocator, an empty class that takes a byte, and its text, length and
+// capacity. The text's block starts a byte before it, with the count of
+// the strings that share it besides the first (0xff: never shared again).
+#pragma once
+
+#include "civ3/native.h"
+#include "civ3/view.h"
+
+namespace civ3 {
+
+struct CxxStringLayout {
+	uint8_t allocator;                 // 0x00
+	uint8_t pad0[3];
+	gaddr<char> text;                  // 0x04, null for none
+	uint32_t size;                     // 0x08
+	uint32_t capacity;                 // 0x0c
+};
+static_assert(offsetof(CxxStringLayout, text) == 0x04);
+static_assert(offsetof(CxxStringLayout, size) == 0x08);
+static_assert(offsetof(CxxStringLayout, capacity) == 0x0c);
+static_assert(sizeof(CxxStringLayout) == 0x10);
+
+struct CxxString : View<CxxString, CxxStringLayout> {
+	using View::View;
+	CIV3_FIELDS(allocator, text, size, capacity)
+};
+
+} // namespace civ3

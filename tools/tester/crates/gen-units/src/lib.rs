@@ -9,6 +9,7 @@ pub mod city_queries;
 pub mod escorters;
 pub mod path_search;
 pub mod player_queries;
+pub mod strings;
 pub mod unit_commands;
 pub mod unit_queries;
 
@@ -26,6 +27,7 @@ pub fn modules() -> Vec<Module> {
         city_queries::module(),
         unit_commands::module(),
         escorters::module(),
+        strings::module(),
         build_kinds::module(),
     ]
 }

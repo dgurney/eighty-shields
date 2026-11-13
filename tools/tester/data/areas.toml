@@ -439,6 +439,38 @@ code = [[0x0041c7b0, 0x0041c7c3], [0x00425ee0, 0x00425fb5], [0x00426730, 0x00426
         [0x00426cd0, 0x00426ce7]]
 unreachable = [0x0041c7b0, 0x00425ee0, 0x00426730, 0x00426990, 0x00426cd0]
 
+# The members of the C++ library's logic_error and out_of_range that only the
+# runtime's handling of a throw would call: `what` (0x00425fc0), the copy
+# constructors (0x00425fd0, 0x004261e0), `_Doraise` (0x00426130, 0x004261c0),
+# the destructor (0x00426170) and the deleting destructor (0x00426150). Their
+# addresses are only in the two vtables (0x00666a7c, 0x00666a8c) and the
+# ThrowInfos' copy constructors and destructors (0x0067411c, 0x00674138,
+# 0x00674150, 0x006741bc); the copy constructors' and the destructor's only
+# callers are `_Doraise` and the deleting destructor. No code calls a slot of
+# those vtables, and the runtime never dispatches a throw: RaiseException
+# traps (docs/ARCHITECTURE.md, "Exceptions"), so nothing catches, copies or
+# destroys a thrown exception.
+[libraries.range_error_members]
+title = "The range errors' exception members"
+issue = 342
+code = [[0x00425fc0, 0x00425fcd], [0x00425fd0, 0x0042612b], [0x00426130, 0x0042614c], [0x00426150, 0x0042616e],
+        [0x00426170, 0x004261b9], [0x004261c0, 0x004261dc], [0x004261e0, 0x00426338]]
+unreachable = [0x00425fc0, 0x00425fd0, 0x00426130, 0x00426150, 0x00426170, 0x004261c0, 0x004261e0]
+
+# The C++ string's methods that civ3/game/cxx_string.cpp inlines: _Eos
+# (0x004265d0), max_size (0x004269d0), _Copy (0x004269e0), _Split
+# (0x00426af0) and _Xlen (0x004997f0). Their callers are the string's assignment and
+# _Grow, hand-written, and functions that are dropped or nothing reaches:
+# the range errors' members ([libraries.range_error_members]), the
+# luxuries' and the flak list's range errors (0x00425ee0, 0x005b2670) and
+# 0x005cd6b0. No code or data takes their addresses.
+[libraries.string_inlined]
+title = "The C++ string's inlined methods"
+issue = 342
+code = [[0x004265d0, 0x004265e1], [0x004269d0, 0x004269d6], [0x004269e0, 0x00426ae7], [0x00426af0, 0x00426bc5],
+        [0x004997f0, 0x00499808]]
+unreachable = [0x004265d0, 0x004269d0, 0x004269e0, 0x00426af0, 0x004997f0]
+
 # The engine's start options that its only caller's constant flags 0x9a87
 # (0x0056c30b) leave out: the cursor's sprite (0x400) and the sine table
 # (0x4000), whose builders only the start calls, and the table's two

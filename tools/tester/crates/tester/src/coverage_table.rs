@@ -44,6 +44,21 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the range error: its one caller, city_form_draw_luxuries (civ3/ui/city_form_methods.cpp), asks only for an index below the size of a list with entries",
     },
     Unreachable {
+        name: "string_assign",
+        blocks: &[0x00426393, 0x004263A7, 0x004263B1, 0x004263BD, 0x004263C2, 0x004263D3, 0x004263D9, 0x00426401, 0x0042640B, 0x0042640F, 0x0042641F, 0x00426421, 0x00426429, 0x00426453, 0x00426475, 0x00426487, 0x0042648F, 0x00426494, 0x0042649A, 0x004264B5, 0x004264DA, 0x004264E5, 0x004264EA, 0x004264F1, 0x004264F8, 0x004264FD, 0x00426501, 0x00426517, 0x0042651B, 0x0042652D, 0x00426535, 0x00426539, 0x00426542, 0x0042654A, 0x00426551, 0x00426556, 0x00426575],
+        reason: "every call is a range error's (vector_out_of_range and its copies, 0x0058c305 and alike): the whole of its text's string (at 0, npos), 27 characters in a block of its own that _Grow has just made, to the out_of_range's string, which _Tidy(0) has just emptied; so the strings differ and it shares the text's block, and the length errors, the assignment of a string to itself or of a part, and a copy into a block the string has or takes never run",
+    },
+    Unreachable {
+        name: "string_tidy",
+        blocks: &[0x0042658B, 0x00426592, 0x0042659A, 0x0042659F, 0x004265A5],
+        reason: "every call is a range error's _Tidy(0) of the out_of_range's string, which the exception's constructor leaves unset (0x0058c2f4 and alike): the release of a block, which only a true flag asks for, never runs",
+    },
+    Unreachable {
+        name: "string_grow",
+        blocks: &[0x004265FE, 0x0042660C, 0x00426613, 0x00426618, 0x00426620, 0x0042663E, 0x00426642, 0x00426646, 0x0042664E, 0x00426653, 0x00426668, 0x00426671, 0x00426682, 0x00426686, 0x0042668B, 0x004266A7, 0x004266AF, 0x004266B4, 0x004266D1, 0x004266F3, 0x004266F8, 0x00426700],
+        reason: "every call is a range error's _Grow(27, 1) of its text's string, which it has just made empty (0x0058c299 and alike): a string without a block, which takes a new one for the 27 characters; the length past max_size, a block it has or shares, a length of 0 and a call without the trim never come",
+    },
+    Unreachable {
         name: "popup_choices_destruct_members",
         blocks: &[0x00425905, 0x00425923, 0x00425941, 0x0042595C],
         reason: "the null tests of `this` less 0x20c that its casts to the members compile to: its `this` is the choices' form, 0x20c into the choices, never 0x20c: each of its 78 calls passes a member's address, the choices' form (popup_choices_destruct's 0x00425a3c, civ3/ui/popup_choices_life.cpp, and the deleting destructor's 0x00426d10) or a popup's member at 0x1674 of a popup in a global or in its caller's frame (popup_destruct's 0x00425abb, game_popup_destruct's 0x004273d0 and the inlined destructors of the popups that functions make on their stacks)",

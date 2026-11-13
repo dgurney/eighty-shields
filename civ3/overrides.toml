@@ -37033,19 +37033,32 @@ address = 0x0052e080
 args = ["ecx=vector-ints", "vector-ints-other"]
 level = "readable"
 
-# The C++ library's string's methods that the vectors' range error calls (#342's), and the C runtime's exception constructor and throw.
-[string_grow]
-address = 0x004265f0
-recompiled = true
+# The C++ string's methods that the vectors' range errors call
+# (civ3/game/cxx_string.cpp). Every caller is a range error
+# (vector_out_of_range and its copies 0x004edbe0, 0x004f72e0, 0x005771d0
+# and 0x0058c250), which makes its text's string empty and grows it to
+# the length of its literal, 27 ("invalid vector<T> subscript"), trimmed
+# (0x0058c299), takes the out_of_range's string, which its constructor
+# leaves unset, for unbuilt (_Tidy(0), 0x0058c2f4), and assigns it the
+# whole text (0, npos, 0x0058c305).
+[string_assign]
+address = 0x00426380
+args = ["ecx=range-error-message", "range-error-text", "only-of:0", "only-of:0xffffffff"]
+level = "readable"
 
 [string_tidy]
 address = 0x00426580
-recompiled = true
+args = ["ecx=range-error-message-unset", "only-of:0"]
+returns = "none"
+level = "readable"
 
-[string_assign]
-address = 0x00426380
-recompiled = true
+[string_grow]
+address = 0x004265f0
+args = ["ecx=range-error-text-empty", "only-of:27", "only-of:1"]
+returns = "al"
+level = "readable"
 
+# The C runtime's exception constructor, which the range errors call.
 [exception_construct]
 address = 0x0064a918
 recompiled = true

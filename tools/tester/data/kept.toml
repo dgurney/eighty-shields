@@ -3542,6 +3542,8 @@ stealth_target_candidates_destroy = { frame = [], registers = [] }
 stealth_target_candidates_initialize = { frame = [], registers = [] }
 stealth_target_popup_destroy = { frame = [], registers = [] }
 stealth_target_popup_initialize = { frame = [], registers = [] }
+string_assign = { frame = [], registers = [] }
+string_grow = { frame = [], registers = [] }
 string_pool_add = { frame = [], registers = [] }
 string_pool_clear = { frame = [], registers = [] }
 string_pool_construct = { frame = [], registers = [] }
@@ -3549,6 +3551,7 @@ string_pool_delete = { frame = [], registers = [] }
 string_pool_destruct = { frame = [], registers = [] }
 string_pool_reset = { frame = [], registers = [] }
 string_strip_newline = { frame = [], registers = [] }
+string_tidy = { frame = [], registers = [] }
 string_trim = { frame = [], registers = [] }
 string_trim_end = { frame = [], registers = [] }
 string_trim_start = { frame = [], registers = [] }
