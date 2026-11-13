@@ -28,6 +28,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/override.h"
 #include "civ3/ui/controls.h"
+#include "civ3/ui/game_popup.h"
 #include "civ3/ui/name_list.h"
 #include "civ3/ui/popup.h"
 #include "platform/file.h"
@@ -44,7 +45,6 @@
 #endif
 
 CIV3_HAND_WRITTEN(name_list_clear);
-CIV3_HAND_WRITTEN(popup_destruct);
 CIV3_RECOMPILED(text_param_string);
 CIV3_HAND_WRITTEN(string_trim);
 
@@ -288,7 +288,7 @@ void file_browser_accept(Cpu& c, FileBrowser self) {
 	}
 	if (!rd8(c, name)) {
 		say(globals::str_filewin_illegalchar, text_flags);
-		method_at(c, depth, civ3_popup_destruct, popup.addr);
+		destruct_popup<GamePopupInlines{.choices = Inline::once}>(c, depth, GamePopup(c, popup.addr));
 		return;
 	}
 	if (text(c, name) == "..") kind = 2;
@@ -391,7 +391,12 @@ void file_browser_accept(Cpu& c, FileBrowser self) {
 		break;
 	}
 	virtual_at(c, depth, window.addr, Window::focus, {typed ? field.addr : box.window().addr});
-	method_at(c, depth, civ3_popup_destruct, popup.addr);
+	// The popup's destructor as the original inlines it at each end: here
+	// the choices' list, its members and the name lists whole, the buttons
+	// a level (0x0062a817); above, the choices' list a level alone
+	// (0x0062a153).
+	destruct_popup<GamePopupInlines{Inline::whole, Inline::all, Inline::all, Inline::once, Inline::once}>(
+	    c, depth, GamePopup(c, popup.addr));
 }
 
 void file_browser_clicked(Cpu& c, FileBrowser self, int32_t id) {

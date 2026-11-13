@@ -52,7 +52,8 @@ void destroy_game_popup(rc::Cpu& c, uint32_t depth, GamePopup self);
 // vtables and the list's clear (the city screen's improvement's menu).
 enum class Inline : uint8_t { none, once, whole, all };
 struct GamePopupInlines {
-	// The choices' list: popup_choices_destruct, or its members' (once).
+	// The choices' list: popup_choices_destruct, its members' (once), or
+	// their steps (whole: destruct_popup_choices_members).
 	Inline choices = Inline::none;
 	// The name lists of its text and at 0x13e8: popup_list_destruct, their
 	// arena parts' (once), or their own and their bases' (whole).
@@ -60,6 +61,13 @@ struct GamePopupInlines {
 	// The buttons: button_destruct, or their members' and base's (once).
 	Inline cancel_button = Inline::none, ok_button = Inline::none;
 };
+
+// The choices' members' destructor (popup_choices_destruct_members,
+// 0x00425850) as an original inlines it, from the choices: its vtables,
+// then its members' destructors, the radio list's called
+// (radio_list_destruct, 0x004259d0) where the members' destructor inlines
+// it.
+void destruct_popup_choices_members(rc::Cpu& c, uint32_t depth, uint32_t choices);
 
 // The destructor's first steps, which every original inlines alike: the
 // head, then the popup's (destruct_popup_start).
@@ -137,7 +145,11 @@ void destruct_popup(rc::Cpu& c, uint32_t depth, GamePopup self) {
 	if constexpr (inlines.choices == Inline::none) {
 		method_at(c, depth, civ3_popup_choices_destruct, self.addr + Popup::choices_at);
 	} else {
-		method_at(c, depth, civ3_popup_choices_destruct_members, self.addr + choices_20c);
+		if constexpr (inlines.choices == Inline::once) {
+			method_at(c, depth, civ3_popup_choices_destruct_members, self.addr + choices_20c);
+		} else {
+			destruct_popup_choices_members(c, depth, self.addr + Popup::choices_at);
+		}
 		method_at(c, depth, civ3_list_part_destruct, self.addr + choices_784);
 		method_at(c, depth, civ3_form_destruct, self.addr + choices_20c);
 	}

@@ -48,27 +48,37 @@ void set_vbase(Cpu& c, uint32_t vbptr, uint32_t k, uint32_t extra, uint32_t valu
 	rc::wr32(c.mem, vbptr + rd(c, rd(c, vbptr) + 4 * k) + extra, value);
 }
 
-} // namespace
-
-// The members' destructor, `this` the choices' form: the class's vtables
-// and its virtual bases' with their vtordisps, then the text field's, the
-// picture grid's, the check box's, the radio list's (its vtables and its
-// reset inlined) and the list box's. Its first call, of the empty function
-// that the linker folded with debug_trace, is left out.
-CIV3_THISCALL(popup_choices_destruct_members, 0) {
-	const uint32_t self = c.ecx - form_at, vbptr = self + 4;
+// The members' destructor's steps: the class's vtables and its virtual
+// bases' with their vtordisps, then the text field's, the picture grid's,
+// the check box's, the radio list's (`radio_list` called, or inlined: its
+// vtables and its reset) and the list box's. Their first call, of the empty
+// function that the linker folded with debug_trace, is left out.
+template <bool inlined_radio_list>
+uint32_t destruct_members(Cpu& c, uint32_t depth, uint32_t self) {
+	const uint32_t vbptr = self + 4;
 	rc::wr32(c.mem, self, civ3::globals::popup_choices_vtable);
 	set_vbase(c, vbptr, 1, 0, civ3::globals::popup_choices_form_vtable);
 	set_vbase(c, vbptr, 1, Form::surface_at, civ3::globals::popup_choices_surface_vtable);
 	set_vbase(c, vbptr, 2, 0, civ3::globals::popup_choices_part_vtable);
 	set_vbase(c, vbptr, 1, static_cast<uint32_t>(-4), rd(c, rd(c, vbptr) + 4) - 0x208);
 	set_vbase(c, vbptr, 2, static_cast<uint32_t>(-4), rd(c, rd(c, vbptr) + 8) - 0x780);
-	civ3::call_method(c, civ3_text_field_form_destruct, self + 0x208);
-	civ3::call_method(c, civ3_choice_grid_destruct, self + 0x180);
-	civ3::call_method(c, civ3_check_box_form_part_destruct, self + 0xa4);
-	civ3::ui::radio_list_destruct(c, Form(c, self + 0x60 + civ3::RadioList::form_at));
-	return civ3::call_method(c, civ3_list_box_destruct, self + 0x64);
+	civ3::method_at(c, depth, civ3_text_field_form_destruct, self + 0x208);
+	civ3::method_at(c, depth, civ3_choice_grid_destruct, self + 0x180);
+	civ3::method_at(c, depth, civ3_check_box_form_part_destruct, self + 0xa4);
+	const Form radio_list(c, self + 0x60 + civ3::RadioList::form_at);
+	if constexpr (inlined_radio_list) civ3::ui::radio_list_destruct(c, radio_list);
+	else civ3::direct_at<civ3::ui::radio_list_destruct>(c, depth, radio_list);
+	return civ3::method_at(c, depth, civ3_list_box_destruct, self + 0x64);
 }
+
+} // namespace
+
+void civ3::ui::destruct_popup_choices_members(Cpu& c, uint32_t depth, uint32_t choices) {
+	destruct_members<false>(c, depth, choices);
+}
+
+// The members' destructor, `this` the choices' form.
+CIV3_THISCALL(popup_choices_destruct_members, 0) { return destruct_members<true>(c, 0, c.ecx - form_at); }
 
 CIV3_THISCALL(popup_choices_destruct, 0) {
 	destruct_choices(c, c.ecx);
