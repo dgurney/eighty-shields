@@ -669,6 +669,23 @@ fn queue_animator(cx: &mut Cx) -> R<i64> {
     let stale: Vec<i64> = (0..room).map(|_| cx.rng.getrandbits(32)).collect();
     let storage = if room > 0 { place_bytes(cx, &words(&stale))? } else { 0 };
     data.put(0x18E0, &words(&[storage, storage + 4 * old, storage + 4 * room]));
+    // The cities, of the list city_at looks up by the tiles' city words (each a pool tile's, which many of
+    // the map's tiles share): their animations' ids, none (0) where the city's record set up none.
+    let n = cx.rng.randrange(1, 4);
+    let mut slots = Vec::new();
+    for _ in 0..n {
+        let mut city = Sparse::new(0x3C0);
+        city.put_u32(0xA4, cx.rng.choice(&[0, 0, 3, 17]));
+        slots.extend_from_slice(&[-1, civ3_gen_units::place_sparse(cx, &city)? + 0x1C]);
+    }
+    let at = place_bytes(cx, &words(&slots))?;
+    let list = cx.places["city_list"];
+    cx.st.write(list + 4, &d(at));
+    cx.st.write(list + 0x10, &d(n - 1));
+    for t in m.pool.iter().chain([&m.dummy]) {
+        let id = if cx.rng.random() < 0.5 { -1 } else { cx.rng.randrange_to(n) };
+        cx.st.write(t + 0x1A, &(id as i16).to_le_bytes());
+    }
     let screen = cx.places["main_screen"];
     let left = cx.rng.randrange(-1, m.width + 1);
     let top = cx.rng.randrange(-1, m.height + 1);
