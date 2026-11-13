@@ -333,6 +333,7 @@ pub const UI_ORDER: &[&str] = &[
     "list-holder",
     "list-node",
     "sound-slots",
+    "palette-animation",
     "animation-summary",
     "animator-moving",
     "bits-surface",

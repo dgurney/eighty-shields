@@ -95,7 +95,7 @@ CIV3_RECOMPILED(luxury_list_destruct);
 CIV3_HAND_WRITTEN(atexit);
 CIV3_RECOMPILED(animation_advance);
 CIV3_HAND_WRITTEN(game_has_setup_kind);
-CIV3_RECOMPILED(animation_player_palette);
+CIV3_HAND_WRITTEN(animation_player_palette);
 CIV3_HAND_WRITTEN(flc_player_sprite);
 CIV3_HAND_WRITTEN(sprite_draw_filtered);
 CIV3_HAND_WRITTEN(sprite_draw_blended);

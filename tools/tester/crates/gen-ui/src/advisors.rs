@@ -435,6 +435,41 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             cx.st.write(anim, &words.iter().flat_map(|w| d(*w)).collect::<Vec<u8>>());
             int(anim + 4)
         }
+        "palette-animation" => {
+            // An animation (animation_player_palette's `this`) whose art's palette for its kind (its info's 0x13c
+            // table, the entry's 0x78) is a palette object with its jgl palette (0x4), as the art's load leaves it; and the players' colour schemes (players' 0x10f8, 0 to 30) of player_palettes, a table there, each a
+            // palette object whose jgl palette (0x4) gives its entries (slot 0x10).
+            let kinds = 4;
+            let kind_now = cx.rng.randrange_to(kinds);
+            let table = place(cx, 4 * kinds)?;
+            for k in 0..kinds {
+                let jgl_palette = place(cx, 4)?;
+                write_table(cx, jgl_palette, &[(0x14, "thiscall3")])?;
+                let palette = place(cx, 8)?;
+                write_table(cx, palette, &[(0, "thiscall0")])?;
+                cx.st.write(palette + 4, &d(jgl_palette));
+                let art = place(cx, 0x7C)?;
+                cx.st.write(art + 0x78, &d(palette));
+                cx.st.write(table + 4 * k, &d(art));
+            }
+            let info = place(cx, 0x140)?;
+            cx.st.write(info + 0x13C, &d(table));
+            let anim = place(cx, 0x188)?;
+            cx.st.write(anim + 0x24, &d(kind_now));
+            cx.st.write(anim + 0xE4, &d(info));
+            for k in 0..31 {
+                let j = place(cx, 4)?;
+                write_table(cx, j, &[(0x10, "thiscall3")])?;
+                let scheme = place(cx, 8)?;
+                cx.st.write(scheme + 4, &d(j));
+                cx.st.write(cx.places["player_palettes"] + 4 * k, &d(scheme));
+            }
+            for p in 0..32 {
+                let colour = cx.rng.randrange_to(31);
+                cx.st.write(cx.places["players"] + 0x20E4 * p + 0x10F8, &d(colour));
+            }
+            int(anim)
+        }
         "sound-slots" => {
             // An animation's art (animation_sounds_release's `this`): its 19 sounds at 0x138, none or a sound
             // whose slot 0 deletes it.
@@ -620,6 +655,7 @@ pub fn module() -> Module {
         KindDecl::new("list-holder", 1),
         KindDecl::new("list-node", 1),
         kind("sound-slots", 1, &["thiscall1"]),
+        kind("palette-animation", 1, &["thiscall0", "thiscall3"]),
         KindDecl::new("animation-summary", 1),
         KindDecl::new("animator-moving", 1),
         kind("bits-surface", 1, &["thiscall0"]),

@@ -37,7 +37,7 @@ CIV3_RECOMPILED(rect_set);
 CIV3_RECOMPILED(int_vector_size);
 CIV3_RECOMPILED(animation_advance);
 CIV3_HAND_WRITTEN(animator_place);
-CIV3_RECOMPILED(animation_player_palette);
+CIV3_HAND_WRITTEN(animation_player_palette);
 CIV3_HAND_WRITTEN(sprite_draw_blended);
 CIV3_HAND_WRITTEN(sprite_draw_blended_scaled);
 CIV3_HAND_WRITTEN(volcano_offset);

@@ -19,7 +19,7 @@ CIV3_HAND_WRITTEN(surface_draw_text_area_with_font);
 CIV3_HAND_WRITTEN(unit_can_perform_command);
 CIV3_HAND_WRITTEN(unit_max_move_points);
 CIV3_HAND_WRITTEN(font_get);
-CIV3_RECOMPILED(animation_player_palette);
+CIV3_HAND_WRITTEN(animation_player_palette);
 CIV3_RECOMPILED(animation_advance);
 CIV3_HAND_WRITTEN(flc_player_sprite);
 CIV3_HAND_WRITTEN(sprite_draw_blended);

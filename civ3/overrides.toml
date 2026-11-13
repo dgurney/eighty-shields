@@ -23129,10 +23129,13 @@ returns = "none"
 level = "native"
 
 # A unit's animation's art recoloured for a player, which answers the art's
-# palette object (an animation's, the city screen's unit's picture's).
+# palette object (an animation's, the city screen's unit's picture's). Its
+# callers' players are the screen's and a city's owner (animator.cpp,
+# city_form_methods.cpp, main_screen_goto.cpp).
 [animation_player_palette]
 address = 0x00403040
-recompiled = true
+args = ["ecx=palette-animation", "span:0,31"]
+level = "readable"
 
 [surface_draw_text_centered_in]
 address = 0x005fd750

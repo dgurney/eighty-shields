@@ -2,6 +2,7 @@
 // (civ3/include/civ3/engine/animation.h).
 
 #include "civ3/engine/animation.h"
+#include "civ3/game/player.h"
 #include "civ3/override.h"
 
 CIV3_RECOMPILED(unit_art_load_animation);
@@ -66,4 +67,27 @@ CIV3_THISCALL(animation_sounds_release, 0) {
 		rc::wr32(c.mem, at, 0);
 	}
 	return c.eax;
+}
+
+// animation_player_palette(player): the palette of the animation's art for
+// its kind (its info's 0x13c, its 0x78) given the player's colour scheme's
+// first 0x40 entries (made first where it has none, its slot 0), through a
+// buffer of RGB entries of the frame; returns that palette. A scheme's
+// palette always has its jgl palette, which palette_construct (0x005fbfa0)
+// gives it, so the buffer is always filled before it is used.
+CIV3_THISCALL(animation_player_palette, 1) {
+	constexpr uint32_t depth = 0x308;
+	const civ3::Animation self(c, c.ecx);
+	const uint32_t buffer = c.esp - 0x300;
+	const int32_t scheme = civ3::player(c, A(0)).colour();
+	const uint32_t entry = rc::rd32(c.mem, civ3::globals::player_palettes + 4 * static_cast<uint32_t>(scheme));
+	if (const uint32_t jgl_palette = rc::rd32(c.mem, entry + 4)) civ3::virtual_at(c, depth, jgl_palette, 0x10, {buffer, 0, 0x40});
+	const auto art = [&] {
+		const uint32_t table = rc::rd32(c.mem, self.info().get() + 0x13c);
+		return rc::rd32(c.mem, rc::rd32(c.mem, table + 4 * static_cast<uint32_t>(self.kind().get())) + 0x78);
+	};
+	const uint32_t palette = art();
+	if (!rc::rd32(c.mem, palette + 4)) civ3::virtual_at(c, depth, palette, 0);
+	civ3::virtual_at(c, depth, rc::rd32(c.mem, palette + 4), 0x14, {buffer, 0, 0x40});
+	return art();
 }
