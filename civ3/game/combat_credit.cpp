@@ -110,7 +110,7 @@ void score_kill(Cpu& c, Unit u, Unit loser, bool advancing) {
 		} else {
 			status(c, u, 2);
 		}
-	} else if (type_of(c, u.type()).unit_class() == UnitType::land && loser.owner() != 0 && !(u.status() & 0x20) &&
+	} else if (type_of(c, u.type()).unit_class() == UnitType::land && loser.owner() != 0 && !(u.status() & Unit::made_leader) &&
 	           (!container || !direct<has_ability>(c, container, 0x12))) {
 		const int32_t leader_type = Field<int32_t>(c.mem, globals::scenario_battle_created_unit);
 		const uint32_t counts = Field<uint32_t>(c.mem, globals::players_unit_type_counts + u32(u.owner()) * sizeof(PlayerLayout));
@@ -128,7 +128,7 @@ void score_kill(Cpu& c, Unit u, Unit loser, bool advancing) {
 					}
 					call_method(c, civ3_replay_add, globals::replay, {0xd, u32(leader.owner()), u32(leader.x()), u32(leader.y()), name_of(c, leader), 0});
 				}
-				status(c, u, 0x20);
+				status(c, u, Unit::made_leader);
 			}
 		}
 	}

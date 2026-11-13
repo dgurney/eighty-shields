@@ -428,14 +428,19 @@ fn regions(cx: &Cx) -> Vec<(i64, i64)> {
 /// is the dword's in its record (the caller's array is the address less it). `base` ("" for none)
 /// identifies the record to the range check when unused nominal bases coincide.
 pub fn place_strided(cx: &mut Cx, words: &[i64], stride: i64, offset: i64, base: &str) -> Result<i64, GenError> {
+    place_strided_spans(cx, words, stride, offset, base, 4)
+}
+
+/// place_strided with each record's first `length` bytes its own, the word at their start.
+pub fn place_strided_spans(cx: &mut Cx, words: &[i64], stride: i64, offset: i64, base: &str, length: i64) -> Result<i64, GenError> {
     let n = words.len() as i64;
     let mut found = None;
     for (lo, hi) in regions(cx) {
         let floor = if lo == DATA { FIXED_SLOTS_END } else { 0x100 };
-        let mut a = cx.lay.probe(cx.rng, lo + floor, hi - lo - 0x100 - stride * n - floor, 0, stride, n, 4, 1000);
+        let mut a = cx.lay.probe(cx.rng, lo + floor, hi - lo - 0x100 - stride * n - floor, 0, stride, n, length, 1000);
         if a.is_none() {
             // A crowded region: the first place that fits, if any.
-            a = cx.lay.scan(lo + floor, hi - 0x100 - stride * n, 0x10, stride, n, 4);
+            a = cx.lay.scan(lo + floor, hi - 0x100 - stride * n, 0x10, stride, n, length);
         }
         if a.is_some() {
             found = a;
@@ -445,10 +450,10 @@ pub fn place_strided(cx: &mut Cx, words: &[i64], stride: i64, offset: i64, base:
     let a = found.ok_or_else(|| no_room(words.len(), stride))?;
     for (i, v) in words.iter().enumerate() {
         let at = a + stride * i as i64;
-        cx.lay.push_span((at, at + 4));
-        cx.st.parts.push(vec![at, at + 4, at - offset]);
+        cx.lay.push_span((at, at + length));
+        cx.st.parts.push(vec![at, at + length, at - offset]);
         if !base.is_empty() {
-            cx.st.typed_parts.push(((base.to_owned(), at - offset), vec![(at, at + 4)]));
+            cx.st.typed_parts.push(((base.to_owned(), at - offset), vec![(at, at + length)]));
         }
         cx.st.write32(at, *v);
     }
@@ -699,7 +704,7 @@ pub fn escorters(cx: &mut Cx, unit: i64) -> Result<(), GenError> {
 
 /// A unit's barbarian tribe: none but for the barbarians' (player 0), whose units have a tribe's
 /// race or 0x4b, which the game gives a barbarian spawned without one (unit.h).
-fn tribe(rng: &mut Random, owner_: i64) -> i64 {
+pub fn tribe(rng: &mut Random, owner_: i64) -> i64 {
     if owner_ != 0 {
         return -1;
     }

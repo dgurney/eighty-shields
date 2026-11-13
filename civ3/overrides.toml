@@ -2263,6 +2263,11 @@ str_harvest_forest = { address = 0x00684ac4, size = 15 }
 # units whose flak an aircraft meets.
 str_disembark = { address = 0x0072f0d0, size = 10 }
 str_slash = { address = 0x0072953c, size = 2 }
+# A right-click menu's unit line's: the indent of each container it is in,
+# and the star of a unit that made a great leader.
+str_indent = { address = 0x00729544, size = 4 }
+str_star = { address = 0x00729540, size = 2 }
+str_comma = { address = 0x006850cc, size = 2 }
 str_airdrop_failed = { address = 0x0072f09c, size = 14 }
 str_select_assassin = { address = 0x0072ef30, size = 16 }
 str_they_took_flag = { address = 0x0072f080, size = 15 }
@@ -6109,7 +6114,10 @@ level = "native"
 
 [menu_unit_item_write_text]
 address = 0x004e7e30
-recompiled = true
+args = ["ecx=menu-unit-item-text"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,8,0xc", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "native"
 
 [context_menu_add_item_and_set_color]
 address = 0x0061a110

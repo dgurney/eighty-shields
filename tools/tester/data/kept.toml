@@ -2119,6 +2119,7 @@ menu_sound_initialize = { frame = [], registers = [] }
 menu_unit_item_assign = { frame = [], registers = [] }
 menu_unit_item_before = { frame = [], registers = [] }
 menu_unit_item_construct = { frame = [], registers = [] }
+menu_unit_item_write_text = { frame = [], registers = [] }
 menu_unit_items_construct = { frame = [], registers = [] }
 menu_unit_items_destroy = { frame = [], registers = [] }
 menu_unit_items_erase = { frame = [], registers = [] }

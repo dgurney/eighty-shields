@@ -156,7 +156,7 @@ CIV3_RECOMPILED(menu_unit_items_erase);
 CIV3_RECOMPILED(menu_unit_items_resize);
 CIV3_RECOMPILED(menu_unit_item_construct);
 CIV3_RECOMPILED(menu_unit_item_before);
-CIV3_RECOMPILED(menu_unit_item_write_text);
+CIV3_HAND_WRITTEN(menu_unit_item_write_text);
 CIV3_RECOMPILED(context_menu_make_window);
 CIV3_RECOMPILED(context_menu_add_item_and_set_color);
 CIV3_RECOMPILED(context_menu_disable_item);

@@ -127,6 +127,7 @@ pub const COMMAND_WORLDS: &[&str] = &[
     "main_screen_other_unit",
     "main_screen_name_unit",
     "menu_unit_item_construct",
+    "menu_unit_item_write_text",
     "menu_unit_item_before",
     "menu_unit_item_assign",
     "menu_units_before",

@@ -921,6 +921,9 @@ MenuUnitItems menu_unit_items_construct(rc::Cpu& c, MenuUnitItems self);
 uint32_t menu_unit_items_destroy(rc::Cpu& c);
 uint32_t menu_unit_items_erase(rc::Cpu& c, MenuUnitItems self, uint32_t from, uint32_t to);
 void menu_unit_items_resize(rc::Cpu& c, MenuUnitItems self, uint32_t n, MenuUnitItem value);
+// An item's line in the menu, written into the temporary string
+// (0x004e7e30).
+void menu_unit_item_write_text(rc::Cpu& c, MenuUnitItem self);
 
 } // namespace ui
 } // namespace civ3
@@ -1071,6 +1074,7 @@ CIV3_NATIVE(thiscall, civ3::ui::menu_unit_item_construct, menu_unit_item_constru
 CIV3_NATIVE(thiscall, civ3::ui::menu_unit_item_assign, menu_unit_item_assign);
 CIV3_NATIVE(cdecl, civ3::ui::menu_units_before, menu_units_before);
 CIV3_NATIVE(thiscall, civ3::ui::menu_unit_item_before, menu_unit_item_before);
+CIV3_NATIVE(thiscall, civ3::ui::menu_unit_item_write_text, menu_unit_item_write_text);
 CIV3_NATIVE(thiscall, civ3::ui::map_message_show, map_message_show);
 CIV3_NATIVE(thiscall, civ3::ui::map_message_draw, map_message_draw);
 CIV3_NATIVE(thiscall, civ3::ui::map_message_rect, map_message_rect);

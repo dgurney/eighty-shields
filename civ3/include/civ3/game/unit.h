@@ -206,6 +206,9 @@ struct Unit : View<Unit, UnitLayout> {
 	// The UNIT record's format that the game writes: from 2 on, the escorters
 	// follow it.
 	static constexpr int32_t current_record_version = 2;
+	// The flag of `status` that a unit which made a great military leader
+	// has (combat_credit.cpp), which keeps it from making another.
+	static constexpr uint32_t made_leader = 0x20;
 
 	// The orders in `state` that the code compares with. Its other values
 	// are workers' jobs, automation and the like.

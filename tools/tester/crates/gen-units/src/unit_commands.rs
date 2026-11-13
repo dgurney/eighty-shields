@@ -288,6 +288,11 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
     for v in &q.stack {
         if cx.rng.random() < 0.7 {
             cx.st.write32(v + uq::UNIT_OWNER, owner);
+            // Its tribe as its new owner's units have one (a barbarian's, none for another's).
+            if (read32(cx.st, v + uq::UNIT_BARBARIAN_TRIBE) == M32) != (owner != 0) {
+                let t = uq::tribe(cx.rng, owner);
+                cx.st.write32(v + uq::UNIT_BARBARIAN_TRIBE, t);
+            }
         }
     }
     // A rescue's tile has a captive mostly (ability 0xd), as its callers' can_rescue_captive asks (0x005c0960).
@@ -584,7 +589,32 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
         "command-y" => cx.ctx.get::<Target>().expect("a command-y needs a command-x before it").0 .1 & M32,
         "command-target" | "command-carried" => command_target(cx, base, edge)?,
         "menu-unit-item" => {
-            let item = menu_item(cx);
+            let item = menu_item(cx, false);
+            let at = cx.lay.place(cx.rng, 0xC, 4)?;
+            cx.st.write(at, &item);
+            at
+        }
+        // An item that the menu writes the line of: with a unit (main_screen_open_right_click_menu skips one
+        // without, 0x004e8d14). The barbarians' city names (the first RACE record's 0x14), which name the
+        // tribes of their units (city_capture.cpp's tribe_name): one for each tribe a unit has, a race's index
+        // or 0x4b (unit_queries.rs's tribe).
+        "menu-unit-item-text" => {
+            let mut names = Vec::new();
+            for _ in 0..TRIBE_NAMES {
+                let mut t = [0u8; 0x18];
+                let name = cx.rng.choice(&[&b"Huns"[..], b"Vandals", b"Goths"]);
+                t[..name.len()].copy_from_slice(name);
+                names.extend_from_slice(&t);
+            }
+            let at = place(cx, &names)?;
+            // The records anew, as the world's (their vtables) but with room for the names' pointer: the
+            // world's own leave the rest of a record to other objects.
+            let old = read32(cx.st, cx.places["scenario_civilizations"]);
+            let vtable = read32(cx.st, old);
+            let civs = uq::place_strided_spans(cx, &[vtable; uq::CIVS as usize], uq::CIV_SIZE, 0, "", 0x18)?;
+            uq::scenario_array(cx, "civilizations", civs, uq::CIVS);
+            cx.st.write32(civs + 0x14, at);
+            let item = menu_item(cx, true);
             let at = cx.lay.place(cx.rng, 0xC, 4)?;
             cx.st.write(at, &item);
             at
@@ -704,13 +734,17 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
 /// An item of the right-click menu's units (main_screen.h's MenuUnitItem) as menu_unit_item_construct makes
 /// it: one of the world's units, now and then none (the menu's empty items), the containers it is in, one in
 /// another, whether one is an army, whether its type has ability 0xd, and whether it has no orders.
-fn menu_item(cx: &mut Cx) -> [u8; 0xC] {
+// The barbarians' tribes' names that a unit's line can name (menu-unit-item-text).
+const TRIBE_NAMES: i64 = 0x4C;
+
+/// An item of one of the world's units, or (but `with_unit`) of none.
+pub fn menu_item(cx: &mut Cx, with_unit: bool) -> [u8; 0xC] {
     let q = cx.ctx.get::<Query>().expect("a command's world").clone();
     let types = cx.ctx.get::<UnitRules>().expect("a command's world").types;
     let mut units = vec![q.unit];
     units.extend_from_slice(&q.stack);
     units.extend_from_slice(&q.near);
-    let unit = if cx.rng.random() < 0.15 { 0 } else { cx.rng.choice(&units) };
+    let unit = if !with_unit && cx.rng.random() < 0.15 { 0 } else { cx.rng.choice(&units) };
     let mut item = [0u8; 0xC];
     item[0xA] = 1;
     if unit != 0 {
@@ -747,7 +781,7 @@ fn menu_items(cx: &mut Cx, at: Option<i64>) -> Result<i64, GenError> {
     } else {
         let room = cx.lay.place(cx.rng, 0xC * (n + spare).max(1), 4)?;
         for k in 0..n {
-            let item = menu_item(cx);
+            let item = menu_item(cx, false);
             cx.st.write(room + 0xC * k, &item);
         }
         (room, room + 0xC * n, room + 0xC * (n + spare))
@@ -850,6 +884,7 @@ pub fn module() -> Module {
             KindDecl::new("command-carried", 4),
             KindDecl::new("command-actor", 3),
             KindDecl::new("menu-unit-item", 1),
+            KindDecl::new("menu-unit-item-text", 1),
             KindDecl::new("menu-unit-items", 1),
             KindDecl::new("command-unit-id", 1),
             KindDecl::new("command-city-id", 1),
