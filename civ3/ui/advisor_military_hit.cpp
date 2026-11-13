@@ -171,8 +171,27 @@ void military_advisor_city_row_hit(rc::Cpu& c, uint32_t self, int32_t p, int32_t
 	constexpr uint32_t depth = 0x14;
 	put(c, out_unit, 0);
 	put(c, out_city, 0);
-	const uint32_t at = nth_city(c, p, page + row);
-	if (!at) {
+	// The row's city: the (page + row)th of p's. The row can be one past p's
+	// last city: the hit test (0x005701c0) bounds the row on the page by the
+	// list's count (0x0057055f, 0x005705fb), which military_advisor_draw_cities
+	// (0x00572190) writes as all the cities it counted from the list's first,
+	// or the player's city count once its page is full (0x005722c4 to
+	// 0x00572324), not as the rows past the page. Then the original takes the
+	// object the list's last slot holds (0x005707ca), and with no slots in use
+	// the row's own value (0x005707fb). Its only caller is the row's hit
+	// (0x00570680), whose only caller is the hit test, from the pointer's
+	// move, right click and left click (0x0056fbc0, 0x005710d0, 0x00571d00).
+	const IdList cities = the_city_list(c);
+	const int32_t target = page + row;
+	int32_t n = 0;
+	uint32_t at = u32(row);
+	for (int32_t id = 0, last = cities.last(); id <= last; ++id) {
+		at = cities.object(id);
+		if (!at || City(c, at).owner() != u32(p)) continue;
+		if (n == target) break;
+		++n;
+	}
+	if (n != target) {
 		put(c, out_city, 0);
 		put(c, out_unit, 0);
 		return;

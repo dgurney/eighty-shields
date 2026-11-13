@@ -314,16 +314,33 @@ fn form(cx: &mut Cx) -> R<i64> {
         pages[k] = cx.rng.choice(&[0, 0, 1, 6]);
         data.put(*at, &d(pages[k]));
     }
+    // Where the city list's last slot is empty, a row one past a player's last city would have the hit read
+    // through null (military_advisor_city_row_hit, 0x0057080d), as the original does: the lists' pages are
+    // their first, from which a row on the page never reaches past the cities (the hit's bound, 0x0057055f).
+    if !last_slot_held(cx) {
+        for k in [2, 3] {
+            pages[k] = 0;
+            data.put(PAGES[k], &d(0));
+        }
+    }
     let shown = cx.rng.choice(&[-1, 0, 1, 2, 3]);
     data.put(SHOWN, &d(shown));
-    // The rows the draw last drew of each list (0x35d0 and 0x35d4 by type, 0x35e0 and 0x35e4 by city):
-    // up to six from the page's first, of the player's cities and of the shown player's.
+    // The rows the draw last counted of each list (0x35d0 and 0x35d4 by type, 0x35e0 and 0x35e4 by city):
+    // military_advisor_draw_cities (0x00572190) writes the cities it counted from the list's first, or the
+    // player's city count (0x194) where it stopped past its page's six.
     if let Some(q) = cx.ctx.get::<CityQuery>().cloned() {
         let me = cx.ctx.screen_player.unwrap_or(1);
         let owners = listed_owners(cx, &q);
         let count = |p: i64| owners.iter().filter(|o| **o == p).count() as i64;
-        data.put(0x35E0, &d((count(me) - pages[2]).clamp(0, 6)));
-        data.put(0x35E4, &d(if shown < 0 { 0 } else { (count(shown) - pages[3]).clamp(0, 6) }));
+        let players = cx.places["players"];
+        let total = |cx: &mut Cx, p: i64, page: i64| {
+            let n = count(p);
+            if n > page + 6 { cx.st.read_word32(players + invariants::PLAYER_SIZE * p + 0x194).unwrap_or(n as u32 as i64) } else { n }
+        };
+        let mine = total(cx, me, pages[2]);
+        data.put(0x35E0, &d(mine));
+        let theirs = if shown < 0 { 0 } else { total(cx, shown, pages[3]) };
+        data.put(0x35E4, &d(theirs));
     }
     for at in [0x35D0, 0x35D4] {
         data.put(at, &d(cx.rng.randrange(0, 7)));
@@ -545,6 +562,15 @@ fn pointer_x(cx: &mut Cx) -> i64 {
     x
 }
 
+// Whether the city list's last slot holds an object, which a city row one past a player's last city takes.
+fn last_slot_held(cx: &mut Cx) -> bool {
+    let list = cx.places["city_list"];
+    match (cx.st.read_word32(list + 4), cx.st.read_word32(list + 0x10)) {
+        (Some(slots), Some(last)) if (last as u32 as i32) >= 0 => cx.st.read_word32(slots + 8 * last + 4).is_some_and(|i| i != 0 && i != 0x1C),
+        _ => false,
+    }
+}
+
 // The owners of the cities in the city list (its slots' ids), which the lists count.
 fn listed_owners(cx: &mut Cx, q: &CityQuery) -> Vec<i64> {
     let Some(slots) = cx.st.read_word32(cx.places["city_list"] + 4) else { return Vec::new() };
@@ -635,8 +661,11 @@ fn value(cx: &mut Cx, base: &str) -> R<Val> {
             int(page)
         }
         "military-city-row" => {
+            // Up to one past the player's last city, which the hit's bound allows (0x0057055f), where the list's
+            // last slot holds an object for the original to take; an empty last slot it would read through null.
             let CityRows(n, page) = *cx.ctx.get::<CityRows>().expect("a row needs its page");
-            int(cx.rng.randrange(0, (n - page).min(6)))
+            let past = i64::from(last_slot_held(cx));
+            int(cx.rng.randrange(0, (n - page + past).min(6)))
         }
         // A row of the lists and the list, of the form: a city's list only where that row holds a city
         // (its page's first plus the row, of the player's or the shown player's cities).
@@ -655,10 +684,12 @@ fn value(cx: &mut Cx, base: &str) -> R<Val> {
             let me = cx.ctx.screen_player.unwrap_or(1);
             let shown = field(cx, SHOWN as i64);
             let mut lists = vec![2, 3];
-            if field(cx, 0x35D8) + r < count(me) {
+            // Up to one past the last city, as the city's row lookup allows (military-city-row).
+            let past = i64::from(last_slot_held(cx));
+            if field(cx, 0x35D8) + r < count(me) + past {
                 lists.push(0);
             }
-            if shown >= 0 && field(cx, 0x35DC) + r < count(shown) {
+            if shown >= 0 && field(cx, 0x35DC) + r < count(shown) + past {
                 lists.push(1);
             }
             int(cx.rng.choice(&lists))
