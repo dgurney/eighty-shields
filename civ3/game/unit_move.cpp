@@ -394,7 +394,7 @@ void set_state(rc::Cpu& c, Unit u, int32_t state) {
 		if (u.unknown_24d()) {
 			u.animation().queued_kind() = kind_idle;
 		} else {
-			u.animation().unknown_24() = 1;
+			u.animation().kind() = Animation::idle;
 			u.animation().queued_kind() = kind_none;
 		}
 	}

@@ -76,6 +76,7 @@ pub const UI_ORDER: &[&str] = &[
     "game-menu-key",
     "arrays-player",
     "effect-tile",
+    "volcano-tile",
     "effect-list",
     "unit-id-list",
     "unit-id-after",

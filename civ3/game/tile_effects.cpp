@@ -72,7 +72,7 @@ void start_effect(rc::Cpu& c, Tile t, int32_t kind, int32_t x, int32_t y, uint8_
 	method_at(c, deeper, civ3_animation_set_target, a.addr, {u32(px), u32(py)});
 	a.direction() = effect_direction;
 	if (random_start) {
-		a.unknown_24() = static_cast<int32_t>(random_start_kind);
+		a.kind() = static_cast<int32_t>(random_start_kind);
 		const auto frames = static_cast<int32_t>(method_at(c, depth, civ3_animation_info_frame_count, a.info().get(), {random_start_kind}));
 		const auto r = static_cast<int32_t>(call_at(c, depth, civ3_rand));
 		if (frames == 0) divide_error(c, "tile_start_effect");
@@ -92,6 +92,20 @@ void start_effect(rc::Cpu& c, Tile t, int32_t kind, int32_t x, int32_t y, uint8_
 
 void stop_effect(rc::Cpu& c, Tile t) { remove(c, 0x4, t); }
 
+bool is_volcano(rc::Cpu& c, Tile t) { return t.call_virtual(c, Tile::terrain_type) == Tile::volcano; }
+
+void volcano_offset(rc::Cpu& c, Tile t, gaddr<int32_t> x, gaddr<int32_t>) {
+	// The effects' arts of the volcano's smoke and lava (effect_animation_load's kinds).
+	constexpr int32_t smoke = 9, lava = 10;
+	const uint32_t effect = t.effect();
+	if (!effect) return;
+	const int32_t kind = TileEffect(c, effect).kind();
+	if (kind != smoke && kind != lava) return;
+	if (t.call_virtual(c, Tile::terrain_type) != Tile::volcano) return;
+	const int32_t shake = static_cast<int32_t>(rc::rd32(c.mem, globals::volcano_shake + 4 * u32(t.unknown_38())));
+	rc::wr32(c.mem, x.addr, rc::rd32(c.mem, x.addr) + u32(shake));
+}
+
 } // namespace civ3::tile
 
 // The lava's list of (x, y) pairs (globals::lava, a std::vector): its i-th
@@ -108,3 +122,5 @@ CIV3_THISCALL(lava_at, 1) {
 
 CIV3_ADAPTER(tile_start_effect, civ3::tile::start_effect);
 CIV3_ADAPTER(tile_stop_effect, civ3::tile::stop_effect);
+CIV3_ADAPTER(tile_is_volcano, civ3::tile::is_volcano);
+CIV3_ADAPTER(volcano_offset, civ3::tile::volcano_offset);

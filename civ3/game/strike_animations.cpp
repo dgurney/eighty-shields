@@ -108,7 +108,7 @@ int32_t approach_y(const Cpu& c, int32_t from, int32_t to) {
 // +8 on the animation's +4), then the unit out of the battle's units and
 // what it sees from where it lands.
 void end_drop(Unit u) {
-	u.animation().unknown_24() = 0;
+	u.animation().kind() = 0;
 	u.animation().queued_kind() = Animation::idle;
 }
 void forget_drop(Cpu& c, uint32_t depth, Unit u, int32_t x, int32_t y) {

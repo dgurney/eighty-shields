@@ -19,7 +19,7 @@ struct AnimationLayout {
 	int32_t x;                         // 0x018, where it is drawn, in the map's pixels: the tile's x * 64 + 64
 	int32_t y;                         // 0x01c, the tile's y * 32 + 32
 	int32_t unknown_20;                // 0x020, a direction the camp's capture faces it in [guess]
-	int32_t unknown_24;                // 0x024, 1 from set_state's end of orders [guess: a redraw]
+	int32_t kind;                      // 0x024, the Animation::Kind it plays [C3X's AnimationType]
 	int32_t to_x;                      // 0x028, the same as x and y where a move puts it [guess: where it goes]
 	int32_t to_y;                      // 0x02c
 	uint8_t pad3[0x0e4 - 0x030];
@@ -57,13 +57,14 @@ static_assert(sizeof(AnimationLayout) == 0x188);
 
 struct Animation : View<Animation, AnimationLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, summary_vtable, direction, queued_kind, tile_x, tile_y, x, y, unknown_20, unknown_24, to_x, to_y, info, frame,
+	CIV3_FIELDS(vtable, summary_vtable, direction, queued_kind, tile_x, tile_y, x, y, unknown_20, kind, to_x, to_y, info, frame,
 	            unknown_111, unknown_12c, object, unknown_184, unknown_186)
 
 	// The kinds of animation, by C3X's AnimationType, of those the code plays.
 	enum Kind : int32_t {
 		idle = 1,     // C3X's AT_DEFAULT
 		attack = 3,   // AT_ATTACK1
+		death = 6,    // AT_DEATH
 		fortify = 7,  // AT_FORTIFY
 	};
 

@@ -324,6 +324,12 @@ namespace civ3::tile {
 void start_effect(rc::Cpu& c, Tile t, int32_t kind, int32_t x, int32_t y, uint8_t random_start, int32_t unread);
 // Its effect removed from the animator, and none.
 void stop_effect(rc::Cpu& c, Tile t);
+// Whether its terrain is a volcano (0x005da570); and a volcano's erupting
+// effect (its smoke's or lava's art, 9 or 10) shaking `x` sideways by the
+// shake's offset of the tile's unknown_38 (0x005da590). The animator draws
+// what is on the tile there.
+bool is_volcano(rc::Cpu& c, Tile t);
+void volcano_offset(rc::Cpu& c, Tile t, gaddr<int32_t> x, gaddr<int32_t> y);
 
 // The overlay bits a worker's job adds (civ3/game/worker_jobs.cpp): for kind
 // 0, an airfield's, outpost's or radar tower's makes its object (the unit's
@@ -335,6 +341,8 @@ void set_flags_by(rc::Cpu& c, Tile t, int32_t kind, uint32_t mask, int32_t x, in
 
 CIV3_NATIVE(thiscall, civ3::tile::start_effect, tile_start_effect);
 CIV3_NATIVE(thiscall, civ3::tile::stop_effect, tile_stop_effect);
+CIV3_NATIVE(thiscall, civ3::tile::is_volcano, tile_is_volcano);
+CIV3_NATIVE(thiscall, civ3::tile::volcano_offset, volcano_offset);
 CIV3_NATIVE(thiscall, civ3::buildings::remove_colony, colony_remove);
 CIV3_NATIVE(thiscall, civ3::buildings::add_colony, player_add_colony);
 CIV3_NATIVE(thiscall, civ3::buildings::place_colony, colony_place);

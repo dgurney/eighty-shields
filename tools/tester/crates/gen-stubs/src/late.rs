@@ -373,7 +373,7 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x004f0320, "animator_draw_animation", 4, true),
     (0x00403120, "animation_draw_extra", 4, true),
     (0x004f08f0, "animator_draw_effects", 3, true),
-    (0x004f0780, "animator_draw_messages", 4, true),
+    (0x004f0780, "animator_draw_deaths", 4, true),
     (0x004d7d40, "map_message_draw", 2, true),
     (0x005c6570, "unit_activate", 0, true),
     (0x004f04f0, "animator_end_message", 1, true),
@@ -1543,7 +1543,7 @@ fn late_6(t: &mut Tables) {
         "ret 12"])).this().game());
     t.game("surface_wrap_line", g(2, l(&["xor eax, eax", "ret 8"])).this().game());
     t.game("animator_draw_effects", g(3, rl(&["ret 12"])).this().game().bytes(&[1, 2]));
-    t.game("animator_draw_messages", g(4, rl(&["ret 16"])).this().game().bytes(&[1, 2]));
+    t.game("animator_draw_deaths", g(4, rl(&["ret 16"])).this().game().bytes(&[1, 2]));
     // The table's constructor (a member of the surface and of the popup), the
     // pcx test's stub of it, which every test shares: it returns `this`.
     t.stub(0x0060eff0, "table_construct");

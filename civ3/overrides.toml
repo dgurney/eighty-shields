@@ -2268,6 +2268,9 @@ str_slash = { address = 0x0072953c, size = 2 }
 str_indent = { address = 0x00729544, size = 4 }
 str_star = { address = 0x00729540, size = 2 }
 str_comma = { address = 0x006850cc, size = 2 }
+# The sideways shake of an erupting volcano's tile, in pixels, by the tile's
+# unknown_38 (volcano_offset).
+volcano_shake = { address = 0x0072f448, size = 64 }
 str_airdrop_failed = { address = 0x0072f09c, size = 14 }
 str_select_assassin = { address = 0x0072ef30, size = 16 }
 str_they_took_flag = { address = 0x0072f080, size = 15 }
@@ -21996,9 +21999,17 @@ globals = { map = "map-world", map_zoomed = "one-of:0,1", jgl = "drawing-jgl", e
 returns = "none"
 level = "native"
 
+[tile_is_volcano]
+address = 0x005da570
+args = ["ecx=object:tile_nibble0@0xc8"]
+returns = "al"
+level = "native"
+
 [volcano_offset]
 address = 0x005da590
-recompiled = true
+args = ["ecx=volcano-tile", "pointer:4:whole", "buffer:4"]
+returns = "none"
+level = "native"
 
 [animator_draw_animation]
 address = 0x004f0320
@@ -22014,9 +22025,12 @@ recompiled = true
 address = 0x004f08f0
 recompiled = true
 
-[animator_draw_messages]
+[animator_draw_deaths]
 address = 0x004f0780
-recompiled = true
+args = ["ecx=animator", "drawing-rect", "one-of:0,1", "one-of:0,1", "only-of:1"]
+globals = { map = "map-world", jgl = "drawing-jgl" }
+returns = "none"
+level = "native"
 
 [map_message_rect]
 address = 0x004d7dc0

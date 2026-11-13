@@ -169,17 +169,10 @@ CIV3_CDECL(is_single_player) {
     Plant { name: "calloc", bug: r#"asks for memory that is not zeroed"#, code: File("crt/heap.cpp", &[(r#"heap_zero_memory, size}"#, r#"0, size}"#, 1)]), fails: true },
     Plant { name: "_msize", bug: r#"passes HeapSize a flag"#, code: File("crt/heap.cpp", &[(r#"{rd(c, g::_crtheap), 0, A(0)}"#, r#"{rd(c, g::_crtheap), 1, A(0)}"#, 1)]), fails: true },
     Plant { name: "_heap_init", bug: r#"keeps another choice"#, code: File("crt/heap.cpp", &[(r#"wr(c, g::__active_heap, chosen);"#, r#"wr(c, g::__active_heap, 3);"#, 1)]), fails: true },
+    // A virtual call's, which the call log catches.
+    Plant { name: "tile_is_volcano", bug: r#"calls the method twice"#, code: File("game/tile_effects.cpp", &[(r#"bool is_volcano(rc::Cpu& c, Tile t) { return t.call_virtual(c, Tile::terrain_type) == Tile::volcano; }"#, r#"bool is_volcano(rc::Cpu& c, Tile t) { t.call_virtual(c, Tile::terrain_type); return t.call_virtual(c, Tile::terrain_type) == Tile::volcano; }"#, 1)]), fails: true },
+    Plant { name: "tile_is_volcano", bug: r#"passes the vtable as this"#, code: File("game/tile_effects.cpp", &[(r#"bool is_volcano(rc::Cpu& c, Tile t) { return t.call_virtual(c, Tile::terrain_type) == Tile::volcano; }"#, r#"bool is_volcano(rc::Cpu& c, Tile t) { const uint32_t vtable = rc::rd32(c.mem, t.addr); return civ3::call_thiscall(c, rc::rd32(c.mem, vtable + Tile::terrain_type), vtable) == Tile::volcano; }"#, 1)]), fails: true },
     // The test-only ones (tests/overrides), which the call log catches.
-    Plant { name: "virtual_c8_is_10", bug: r#"calls the method twice"#, code: Text(r#"CIV3_CDECL(virtual_c8_is_10) {
-	const uint32_t r = civ3::call_virtual(c, c.ecx, 0xC8);
-	civ3::call_virtual(c, c.ecx, 0xC8);
-	return (r & 0xFFFFFF00u) | (r == 10);
-}"#), fails: true },
-    Plant { name: "virtual_c8_is_10", bug: r#"passes the vtable as this"#, code: Text(r#"CIV3_CDECL(virtual_c8_is_10) {
-	const uint32_t vtable = rc::rd32(c.mem, c.ecx);
-	const uint32_t r = civ3::call_thiscall(c, rc::rd32(c.mem, vtable + 0xC8), vtable);
-	return (r & 0xFFFFFF00u) | (r == 10);
-}"#), fails: true },
     Plant { name: "dplay_cancel_connect", bug: r#"swaps the method's arguments"#, code: Text(r#"CIV3_CDECL(dplay_cancel_connect) {
 	const uint32_t peer = rc::rd32(c.mem, civ3::globals::dplay_peer);
 	return civ3::call_indirect(c, rc::rd32(c.mem, rc::rd32(c.mem, peer) + 0x14), {peer, 1, 0});

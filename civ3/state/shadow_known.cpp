@@ -103,7 +103,7 @@ constexpr FramePlace frame_places[] = {
 	 "which the stack audit's poison runs cover (docs/re/stack.md, \"What the reads change\"). Those past last, "
 	 "which the strikes' clears (last set to first) leave, are read by no one before an append overwrites them: "
 	 "the vectors' insert (0x0057aff0) reads only [first, last), the readers (animator_start_battle, "
-	 "animator_queue_units, animator_draw_messages, animator_forget_unit, the hand-written animator and strikes) "
+	 "animator_queue_units, animator_draw_deaths, animator_forget_unit, the hand-written animator and strikes) "
 	 "stop at last, and animator_remove_animation's shift (0x004efa66) reads the slot past last only into the last one, "
 	 "which its resize then drops"},
 	{FramePlace::Kind::vector, 0, 0x00a281a4, 0,

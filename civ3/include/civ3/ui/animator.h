@@ -114,6 +114,11 @@ void animator_place(rc::Cpu& c, Animator self, gaddr<int32_t> out_x, gaddr<int32
 // The animated marker drawn at the screen's (x, y), half its size zoomed out,
 // but while a battle is shown (0x004f03e0).
 void animator_draw_marker(rc::Cpu& c, Animator self, int32_t x, int32_t y);
+// The animations playing a death (Animation::kind), which animator_update
+// leaves to draw last over the others, or with `deaths` 0 the others
+// (0x004f0780): each stepped and placed as animator_update places them,
+// drawn, and its rectangle added to `changed`. The only caller passes 1.
+void animator_draw_deaths(rc::Cpu& c, Animator self, uint32_t changed, uint8_t x_wrap, uint8_t y_wrap, uint8_t deaths);
 // The map's list of tiles to redraw (main_screen.h's map_list, an MSVC
 // vector of their x and y words) with [first, last) erased: the rest moved
 // down, the freed places set to -1 (0x004f0cd0); gives `first`.
@@ -133,3 +138,4 @@ CIV3_NATIVE(thiscall, civ3::ui::animator_draw_animation, animator_draw_animation
 CIV3_NATIVE(thiscall, civ3::ui::map_list_erase, map_list_erase);
 CIV3_NATIVE(thiscall, civ3::ui::animator_place, animator_place);
 CIV3_NATIVE(thiscall, civ3::ui::animator_draw_marker, animator_draw_marker);
+CIV3_NATIVE(thiscall, civ3::ui::animator_draw_deaths, animator_draw_deaths);

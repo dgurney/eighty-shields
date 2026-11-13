@@ -18,10 +18,3 @@ CIV3_CDECL(dplay_cancel_connect) {
 	const uint32_t method = rc::rd32(c.mem, rc::rd32(c.mem, peer) + cancel_async_operation);
 	return civ3::call_indirect(c, method, {peer, 0, dpncancel_connect});
 }
-
-// The original sets only al (`sete cl; mov al, cl`): the rest of eax is the
-// method's result.
-CIV3_CDECL(virtual_c8_is_10) {
-	const uint32_t r = civ3::call_virtual(c, c.ecx, 0xC8);
-	return (r & 0xFFFFFF00u) | (r == 10);
-}

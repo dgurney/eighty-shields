@@ -31,12 +31,14 @@ CIV3_HAND_WRITTEN(animator_place);
 CIV3_RECOMPILED(animation_player_palette);
 CIV3_HAND_WRITTEN(sprite_draw_blended);
 CIV3_HAND_WRITTEN(sprite_draw_blended_scaled);
-CIV3_RECOMPILED(volcano_offset);
+CIV3_HAND_WRITTEN(volcano_offset);
 CIV3_HAND_WRITTEN(animator_draw_animation);
 CIV3_HAND_WRITTEN(flc_player_sprite);
 CIV3_RECOMPILED(animation_draw_extra);
 CIV3_RECOMPILED(animator_draw_effects);
-CIV3_RECOMPILED(animator_draw_messages);
+CIV3_HAND_WRITTEN(animator_draw_deaths);
+CIV3_HAND_WRITTEN(map_tile);
+CIV3_HAND_WRITTEN(tile_is_volcano);
 CIV3_RECOMPILED(map_message_rect);
 CIV3_RECOMPILED(map_message_draw);
 CIV3_RECOMPILED(animator_end_message);
@@ -225,7 +227,7 @@ void animator_update(rc::Cpu& c, Animator self) {
 		import_at(c, depth, imports::UnionRect, {changed, changed, one});
 	}
 	method_at(c, depth, civ3_animator_draw_effects, self.addr, {changed, x_flag, y_flag});
-	method_at(c, depth, civ3_animator_draw_messages, self.addr, {changed, x_flag, y_flag, 1});
+	method_at(c, depth, civ3_animator_draw_deaths, self.addr, {changed, x_flag, y_flag, 1});
 	for (int32_t k = 0; k < self.message_count(); ++k) {
 		const uint32_t at = self.messages().addr + 4 * u32(k);
 		const uint32_t rect = method_at(c, depth, civ3_map_message_rect, rc::rd32(c.mem, at));
@@ -393,6 +395,35 @@ void animator_draw_marker(rc::Cpu& c, Animator self, int32_t x, int32_t y) {
 	}
 }
 
+void animator_draw_deaths(rc::Cpu& c, Animator self, uint32_t changed, uint8_t x_wrap, uint8_t y_wrap, uint8_t deaths) {
+	// The frame's slots that the callees write, where the original has them:
+	// the drawn rectangle, the view's corner and its copy, which the
+	// volcano's shake moves.
+	constexpr uint32_t depth = 0x30;
+	const uint32_t drawn = c.esp - 0x10, view_x = c.esp - 0x18, view_y = c.esp - 0x14, at_x = c.esp - 0x20, at_y = c.esp - 0x24;
+	for (uint32_t k = 0; k < 4; ++k) rc::wr32(c.mem, drawn + 4 * k, 0);
+	const Map map = the_map(c);
+	const biq::IntVector animations = self.animations();
+	for (uint32_t k = 0; animations.first() && k < u32(static_cast<int32_t>(animations.last().get() - animations.first().get()) >> 2); ++k) {
+		const Animation a(c, u32(animations.first()[k]));
+		if (!a.info().get() || (a.kind() == Animation::death) != (deaths != 0)) continue;
+		// Its tile by its x and y's words, as the original indexes it.
+		const uint32_t index = (u32(static_cast<int32_t>(map.width()) >> 1) * u32(a.tile_y()) + (static_cast<uint16_t>(a.tile_x()) >> 1)) & 0xffff;
+		const uint32_t tile = method_at(c, depth, civ3_map_tile, globals::map, {index});
+		method_at(c, depth, civ3_animation_advance, a.addr, {0, 0xffffffff});
+		method_at(c, depth, civ3_animator_place, self.addr, {view_x, view_y, u32(a.tile_x()), u32(a.tile_y()), x_wrap, y_wrap});
+		rc::wr32(c.mem, at_x, rc::rd32(c.mem, view_x));
+		rc::wr32(c.mem, at_y, rc::rd32(c.mem, view_y));
+		if (static_cast<uint8_t>(method_at(c, depth, civ3_tile_is_volcano, tile)))
+			method_at(c, depth, civ3_volcano_offset, tile, {at_x, at_y});
+		method_at(c, depth, civ3_animator_draw_animation, self.addr, {a.addr, drawn, rc::rd32(c.mem, at_x), rc::rd32(c.mem, at_y)});
+		if (a.kind() != Animation::idle && a.unknown_184())
+			method_at(c, depth, civ3_animation_draw_extra, a.addr,
+			          {the_main_screen(c).turn_window().addr + Form::surface_at, rc::rd32(c.mem, at_x), rc::rd32(c.mem, at_y), 1});
+		import_at(c, depth, imports::UnionRect, {changed, changed, drawn});
+	}
+}
+
 uint32_t map_list_erase(rc::Cpu& c, uint32_t list, uint32_t first, uint32_t last) {
 	const uint32_t end = rc::rd32(c.mem, list + 8);
 	uint32_t to = first;
@@ -415,3 +446,4 @@ CIV3_ADAPTER(animator_draw_animation, civ3::ui::animator_draw_animation);
 CIV3_ADAPTER(map_list_erase, civ3::ui::map_list_erase);
 CIV3_ADAPTER(animator_place, civ3::ui::animator_place);
 CIV3_ADAPTER(animator_draw_marker, civ3::ui::animator_draw_marker);
+CIV3_ADAPTER(animator_draw_deaths, civ3::ui::animator_draw_deaths);

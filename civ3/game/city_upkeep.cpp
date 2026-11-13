@@ -173,7 +173,7 @@ void produce_units(rc::Cpu& c, City city) {
 // third argument is not read. The calls are below its two pushes.
 void animation_setup(rc::Cpu& c, City city, int32_t kind, bool random_start, uint32_t) {
 	constexpr uint32_t depth = 8;
-	constexpr int32_t facing = 5, unknown_24 = 3;
+	constexpr int32_t facing = 5;
 	const Animation a = city.animation();
 	if (a.unknown_111() && city.animation_id()) {
 		method_at(c, depth, civ3_unit_animation_release, globals::unit_art, {a.addr});
@@ -189,7 +189,7 @@ void animation_setup(rc::Cpu& c, City city, int32_t kind, bool random_start, uin
 	direct_at<animations::set_target>(c, depth, a, px(city.x(), 7), px(city.y(), 6));
 	a.direction() = facing;
 	if (!random_start) return;
-	a.unknown_24() = unknown_24;
+	a.kind() = Animation::attack;
 	const int32_t frames = direct_at<animations::info_frame_count>(c, depth, a.info().get(), int32_t{Animation::attack});
 	a.frame() = static_cast<int32_t>(call_at(c, depth, civ3_rand)) % frames;
 	// The original clears it through a 4-byte setter that the linker folded

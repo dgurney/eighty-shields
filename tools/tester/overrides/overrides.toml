@@ -21,10 +21,3 @@ dplay_other = { address = 0x009afd6c }
 address = 0x0049c600
 globals = { dplay_peer = "object:stdcall3@0x14", dplay_other = "object:stdcall3@0x14" }
 level = "faithful"
-
-# Whether a tile is a volcano: its terrain_type method (slot 0xc8)
-# returns 10, a thiscall virtual call.
-[virtual_c8_is_10]
-address = 0x005da570
-args = ["ecx=object:tile_nibble0@0xc8"]
-level = "faithful"

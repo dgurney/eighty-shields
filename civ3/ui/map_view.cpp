@@ -118,10 +118,10 @@ uint32_t main_screen_unit_at(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, 
 			if (!direct_at<units::is_visible_to>(c, depth, u, self.screen_player(), 1u)) {
 				const Game game = the_game(c);
 				if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer))) game.debug_bits() &= ~0x0cu;
-				const int32_t a = u.animation().unknown_24();
+				const int32_t a = u.animation().kind();
 				if ((game.debug_bits() & 8) != 8 && a != 3 && a != 4 && a != 6) continue;
 			}
-			const int32_t a = u.animation().unknown_24();
+			const int32_t a = u.animation().kind();
 			if ((a >= 3 && a <= 6) || a == 9) return u.addr;
 			if (u.addr == rc::rd32(c.mem, globals::current_unit) && u.owner() == self.screen_player() && !u.automated())
 				return u.addr;
