@@ -563,7 +563,21 @@ void append_to(Cpu& c, uint32_t to, uint32_t from) {
 }
 
 void research_turns_text(rc::Cpu& c, Player p, uint32_t text, int32_t t, bool left) {
-	const int32_t turns = direct<research_turns>(c, p, t, left);
+	// The turns, as research_turns gives them, which the original inlines
+	// with plain arithmetic: the bulbs past the cost and the quotient's
+	// product wrap.
+	const auto turns_to = [&] {
+		if (t == -1) return 0;
+		const int32_t sci = direct<research_income>(c, p);
+		if (sci == 0) return never;
+		int32_t cost = direct<research_cost>(c, p, t, false);
+		if (left && p.research() == t) cost = static_cast<int32_t>(u32(cost) - u32(p.research_bulbs()));
+		if (cost <= 0) return 1;
+		int32_t turns = cost / sci;
+		if (static_cast<int32_t>(u32(turns) * u32(sci)) < cost) ++turns;
+		return turns < 1 ? 1 : turns;
+	};
+	const int32_t turns = turns_to();
 	if (turns == never) {
 		append_to(c, text, globals::str_dash_dash);
 	} else {
