@@ -2182,6 +2182,7 @@ map_message_show = { frame = [], registers = [] }
 map_message_time_restart = { frame = [], registers = [] }
 map_military_owner_at = { frame = [], registers = [] }
 map_minimap_place = { frame = [], registers = [] }
+map_minimap_tile = { frame = [], registers = [] }
 map_music_custom = { frame = [], registers = [] }
 map_music_stop = { frame = [], registers = [] }
 map_near_fresh_water = { frame = [], registers = [] }

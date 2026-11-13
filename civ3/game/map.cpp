@@ -194,6 +194,38 @@ int32_t minimap_place(rc::Cpu& c, int32_t x, int32_t y, gaddr<int32_t> out_x, ga
 	return 0;
 }
 
+// The tile at (px, py) of a picture `width` by `height` of the game's map,
+// minimap_place's inverse: the picture's diagonal grid turned back to the
+// map's, x wrapped once by the map's width, and where asked the remainders
+// of the two sums (each of 2 * width * height, made not negative). Answers 1
+// for a tile off the map, which it still writes. The original keeps the
+// first quotient in width's slot, which no caller reads; it reads the
+// results back from their pointers, as this does.
+int32_t minimap_tile(rc::Cpu& c, int32_t px, int32_t py, gaddr<int32_t> out_x, gaddr<int32_t> out_y, int32_t width,
+                     int32_t height, gaddr<int32_t> rem_x, gaddr<int32_t> rem_y) {
+	const Map map = the_map(c);
+	const int32_t across = mul(mul(map.width(), px), height);
+	const int32_t down = mul(mul(sub(map.height(), 1), py), width);
+	const int32_t d = mul(mul(width, height), 2);
+	const int32_t half = d / 2;
+	if (!d) civ3::divide_error(c, "map_minimap_tile");
+	const auto quotient = [&](int32_t v, gaddr<int32_t> rem) {
+		if (rem.addr) rc::wr32(c.mem, rem.addr, static_cast<uint32_t>(v % d));
+		if (v < 0) v = sub(v, d);
+		return v / d;
+	};
+	const int32_t a = quotient(add(sub(across, down), half), rem_x);
+	const int32_t b = quotient(add(add(down, across), half), rem_y);
+	rc::wr32(c.mem, out_x.addr, static_cast<uint32_t>(add(b, a)));
+	rc::wr32(c.mem, out_y.addr, static_cast<uint32_t>(sub(b, a)));
+	const auto rd = [&](uint32_t at) { return static_cast<int32_t>(rc::rd32(c.mem, at)); };
+	if (rd(out_x.addr) >= map.width()) rc::wr32(c.mem, out_x.addr, static_cast<uint32_t>(sub(rd(out_x.addr), map.width())));
+	if (rem_x.addr && rd(rem_x.addr) < 0) rc::wr32(c.mem, rem_x.addr, static_cast<uint32_t>(add(rd(rem_x.addr), d)));
+	if (rem_y.addr && rd(rem_y.addr) < 0) rc::wr32(c.mem, rem_y.addr, static_cast<uint32_t>(add(rd(rem_y.addr), d)));
+	const int32_t x = rd(out_x.addr), y = rd(out_y.addr);
+	return x >= 0 && x < map.width() && y >= 0 && y < map.height() ? 0 : 1;
+}
+
 // The unit the tile units' list holds first at (x, y), its next in `next`
 // where that is not null; -1 off the map, which writes nothing.
 int32_t first_unit_at(rc::Cpu& c, int32_t x, int32_t y, gaddr<int32_t> next) {
@@ -236,6 +268,7 @@ CIV3_ADAPTER(city_at, civ3::map::city_at);
 CIV3_ADAPTER(map_distance_sum, civ3::map::distance_sum);
 CIV3_ADAPTER(map_neighbor_index, civ3::map::neighbor_index);
 CIV3_ADAPTER(map_minimap_place, civ3::map::minimap_place);
+CIV3_ADAPTER(map_minimap_tile, civ3::map::minimap_tile);
 CIV3_ADAPTER(tile_first_unit_at, civ3::map::first_unit_at);
 
 // neighbor_index_of_offset(dx, dy, count): the first n below count whose

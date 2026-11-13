@@ -24759,6 +24759,15 @@ args = []
 globals = { text_labels = "label-table", text_buffer = "text-buffer", date_calendar = "one-of:0,1,2,3,4", haab_months = "image:strings", tzolkin_days = "image:strings", days_per_year = "image", haab_day_offset = "image", haab_month_offset = "image", tzolkin_number_offset = "image", tzolkin_day_offset = "image", str_date_number_name = "image", str_date_long_count = "image", str_two_texts = "image", str_date = "image", game_setup_time_unit = "date-time-unit", temp_str = "date-temp-text", "game+0x54" = "span:0,540", date_long_count_text = "date-mayan-text", date_mayan_text = "date-mayan-text", date_haab_text = "date-mayan-text", date_tzolkin_text = "date-mayan-text" }
 level = "readable"
 
+# The tile at a point of the minimap or the navigator's map, which their
+# drawings and clicks ask (0x0057870c, 0x0057895c, 0x0057a86c, 0x0057afb6).
+[map_minimap_tile]
+address = 0x0057a660
+args = ["span:-2,428", "span:-2,204", "pointer:4", "pointer:4", "span:300,426", "span:145,202", "pointer-or-null:4", "pointer-or-null:4"]
+globals = { map = "map-world" }
+dead_args = true
+level = "native"
+
 [map_minimap_place]
 address = 0x0057a760
 args = ["minimap-x", "minimap-y", "pointer:4", "pointer:4", "span:300,426", "span:145,202"]

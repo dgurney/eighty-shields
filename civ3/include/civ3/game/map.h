@@ -519,6 +519,10 @@ int32_t neighbor_index(rc::Cpu& c, Map map, int32_t x, int32_t y, int32_t x2, in
 // maps); 1 for a place off the map, else 0.
 int32_t minimap_place(rc::Cpu& c, int32_t x, int32_t y, gaddr<int32_t> out_x, gaddr<int32_t> out_y, int32_t width,
                       int32_t height);
+// The tile at a point of such a picture, and the point's remainders where
+// asked (0x0057a660): 1 off the map.
+int32_t minimap_tile(rc::Cpu& c, int32_t px, int32_t py, gaddr<int32_t> out_x, gaddr<int32_t> out_y, int32_t width,
+                     int32_t height, gaddr<int32_t> rem_x, gaddr<int32_t> rem_y);
 // The first unit on (x, y) of the game's map in the tile units' list, and its
 // next; -1 off the map.
 int32_t first_unit_at(rc::Cpu& c, int32_t x, int32_t y, gaddr<int32_t> next);
@@ -578,6 +582,7 @@ CIV3_NATIVE(cdecl, civ3::map::city_at, city_at);
 CIV3_NATIVE(thiscall, civ3::map::distance_sum, map_distance_sum);
 CIV3_NATIVE(thiscall, civ3::map::neighbor_index, map_neighbor_index);
 CIV3_NATIVE(cdecl, civ3::map::minimap_place, map_minimap_place);
+CIV3_NATIVE(cdecl, civ3::map::minimap_tile, map_minimap_tile);
 CIV3_NATIVE(cdecl, civ3::map::first_unit_at, tile_first_unit_at);
 CIV3_NATIVE(cdecl, civ3::map::city_owner_at, city_owner_at);
 CIV3_NATIVE(cdecl, civ3::map::building_owner_at, building_owner_at);
