@@ -10,7 +10,20 @@
 //!   and size 8; with room after it for the ids the count says;
 //! - int-vector, int-vector-global: an int vector (biq/unit_type.h's IntVector) as the units' statics
 //!   and the advisors' rows hold one: empty as its constructor leaves it (and as a static's storage is
-//!   before its initialiser runs), or with a few ints; the global's its bytes in place.
+//!   before its initialiser runs), or with a few ints; the global's its bytes in place;
+//! - vector-ints, vector-pairs, vector-ints-other: a vector of ints or of pairs of ints (the lava's)
+//!   for the vectors' own methods (civ3/game/int_vector.cpp): none, storage with no elements, or a
+//!   few elements with room for more or none, as inserts, resizes and erases leave them; the other
+//!   vector of an assignment, now and then the same one; vector-pairs-resized: the lava's three pairs
+//!   after the climate's resize;
+//! - vector-place, vector-place-after: a place in the vector before them, from its first element to
+//!   its end, the second not before the first; vector-count: a count of elements; vector-value: an
+//!   element to copy;
+//! - int-elements, pair-elements, elements-end: a run of elements and its end; int-dest, pair-dest:
+//!   room for a copy or a fill, or none (a failed allocation); int-room: room that is never none;
+//! - dword-list: the unit art's lists (civ3/game/win_main.cpp): their array, room and count, full
+//!   or not; flavor-memory: a flavour (biq/flavor.h) of random bytes but its relations' vector, as
+//!   vector-ints makes one; flavor-vector: a vector of flavours, by its pointers.
 
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{game_place, GenError};
@@ -98,8 +111,160 @@ fn int_vector(cx: &mut Cx, edge: Option<usize>) -> Result<Sparse, GenError> {
     Ok(data)
 }
 
+/// What the vector kinds tell the kinds after them: the element size and the vector's or run's
+/// first and last element, and the last place given.
+#[derive(Clone, Copy)]
+struct Shape {
+    size: i64,
+    first: i64,
+    last: i64,
+    place: i64,
+    // A copy's or fill's place is none (a failed allocation), after which its places go on from
+    // address 0: a run of more than one element writes there and crashes the game.
+    null_dest: bool,
+}
+
+/// The vector of the test's `this`.
+struct Vectors(i64);
+
+fn elements(cx: &mut Cx, n: i64, size: i64) -> Result<i64, GenError> {
+    let words: Vec<i64> = (0..n * size / 4).map(|_| cx.rng.randrange(-1, 64)).collect();
+    place(cx, &le_words(words))
+}
+
+fn vector(cx: &mut Cx, edge: Option<usize>, size: i64) -> Result<i64, GenError> {
+    let n = match edge {
+        Some(e) => [0, 3][e],
+        None => cx.rng.choice(&[0, 1, 2, 3, 5, 8]),
+    };
+    vector_of(cx, n, size)
+}
+
+fn vector_of(cx: &mut Cx, n: i64, size: i64) -> Result<i64, GenError> {
+    let data = vector_bytes(cx, n, size)?;
+    place_sparse(cx, &data)
+}
+
+fn vector_bytes(cx: &mut Cx, n: i64, size: i64) -> Result<Sparse, GenError> {
+    // Its methods grow it by operator new unchecked (0x00576855, 0x0057b0ef, 0x0052e19b): only running
+    // out of memory fails them.
+    cx.ctx.allocations_hold = true;
+    let storage = n != 0 || cx.rng.random() < 0.5;
+    let room = if storage { cx.rng.choice(&[0, 0, 1, 2, 4, 8]) } else { 0 };
+    let mut data = Sparse::new(0x10);
+    data.put(0, &[cx.rng.randrange_to(256) as u8]);
+    let (first, last) = if storage && n + room != 0 {
+        let first = elements(cx, n + room, size)?;
+        data.put(4, &le_words([first, first + size * n, first + size * (n + room)]));
+        (first, first + size * n)
+    } else {
+        data.put(4, &[0; 12]);
+        (0, 0)
+    };
+    cx.ctx.set(Shape { size, first, last, place: first, null_dest: false });
+    Ok(data)
+}
+
+fn shape(cx: &mut Cx) -> Shape {
+    cx.ctx.get::<Shape>().copied().unwrap_or(Shape { size: 4, first: 0, last: 0, place: 0, null_dest: false })
+}
+
+fn vector_place(cx: &mut Cx, from: i64) -> i64 {
+    let s = shape(cx);
+    let at = if s.first == 0 { 0 } else { from + s.size * cx.rng.randrange_to((s.last - from) / s.size + 1) };
+    cx.ctx.set(Shape { place: at, ..s });
+    at
+}
+
+fn dest(cx: &mut Cx, size: i64, null: bool) -> Result<i64, GenError> {
+    let s = shape(cx);
+    // A copy's run is known by now; a fill's count comes after.
+    let short = s.first == 0 || (s.last - s.first) / size <= 1;
+    let none = null && short && cx.rng.random() < 0.2;
+    cx.ctx.set(Shape { size, null_dest: none, ..s });
+    if none {
+        return Ok(0);
+    }
+    elements(cx, 16, size)
+}
+
 fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
     Ok(match k.base {
+        "dword-list" => {
+            // The pushes grow it by operator new unchecked (0x00403ad1): only running out of memory
+            // fails them.
+            cx.ctx.allocations_hold = true;
+            let room = match edge {
+                Some(e) => [0, 20][e],
+                None => cx.rng.choice(&[0, 1, 4, 20, 0xAF]),
+            };
+            let count = if room != 0 && cx.rng.random() < 0.5 { room } else { cx.rng.randrange_to(room + 1) };
+            let data = if room != 0 { elements(cx, room, 4)? } else { 0 };
+            let vtable = cx.places["unit_art_sheets_vtable"];
+            Val::Int(place(cx, &le_words([vtable, data, room, count]))?)
+        }
+        "flavor-memory" => {
+            let n = cx.rng.choice(&[0, 2, 4, 5, 6, 7, 9]);
+            let relations = vector_bytes(cx, n, 4)?;
+            let mut data = Sparse::new(0x118);
+            data.put(0, &cx.rng.randbytes(0x108));
+            for (off, bytes) in relations.runs() {
+                data.put(0x108 + off, bytes);
+            }
+            Val::Int(place_sparse(cx, &data)?)
+        }
+        "flavor-vector" => {
+            let n = cx.rng.randrange_to(9);
+            let first = if n != 0 || cx.rng.random() < 0.5 { elements(cx, n.max(1) * 0x118, 1)? } else { 0 };
+            Val::Int(place(cx, &le_words([0, first, first + 0x118 * n, first + 0x118 * n]))?)
+        }
+        "vector-ints" => {
+            let a = vector(cx, edge, 4)?;
+            cx.ctx.set(Vectors(a));
+            Val::Int(a)
+        }
+        "vector-pairs" => Val::Int(vector(cx, edge, 8)?),
+        // The lava's after the climate's resize to its three tiles (0x004f44f2).
+        "vector-pairs-resized" => Val::Int(vector_of(cx, 3, 8)?),
+        "vector-ints-other" => {
+            let s = shape(cx);
+            if cx.rng.random() < 0.1 {
+                // The vector itself: its address, which the kind before it placed.
+                Val::Int(cx.ctx.get::<Vectors>().map_or(0, |v| v.0))
+            } else {
+                let v = vector(cx, edge, 4)?;
+                cx.ctx.set(s);
+                Val::Int(v)
+            }
+        }
+        "vector-place" => {
+            let first = shape(cx).first;
+            Val::Int(vector_place(cx, first))
+        }
+        "vector-place-after" => {
+            let from = shape(cx).place;
+            Val::Int(vector_place(cx, from))
+        }
+        "vector-count" => Val::Int(match edge {
+            _ if shape(cx).null_dest => cx.rng.randrange_to(2),
+            Some(e) => [0, 1, 9][e],
+            None => cx.rng.randrange_to(10),
+        }),
+        "vector-value" => {
+            let size = shape(cx).size;
+            Val::Int(elements(cx, 1, size)?)
+        }
+        "int-elements" | "pair-elements" => {
+            let size = if k.base == "int-elements" { 4 } else { 8 };
+            let n = cx.rng.randrange_to(9);
+            let first = elements(cx, n.max(1), size)?;
+            cx.ctx.set(Shape { size, first, last: first + size * n, place: first, null_dest: false });
+            Val::Int(first)
+        }
+        "elements-end" => Val::Int(shape(cx).last),
+        "int-dest" => Val::Int(dest(cx, 4, true)?),
+        "pair-dest" => Val::Int(dest(cx, 8, true)?),
+        "int-room" => Val::Int(dest(cx, 4, false)?),
         "unit-escorters" => Val::Int(escorters(cx, edge)?),
         "int-vector" => {
             let data = int_vector(cx, edge)?;
@@ -119,6 +284,23 @@ pub fn module() -> Module {
             KindDecl::new("escorters-record", COUNTS.len() as i64),
             KindDecl::new("int-vector", 2),
             KindDecl::new("int-vector-global", 2),
+            KindDecl::new("dword-list", 2),
+            KindDecl::new("flavor-memory", 1),
+            KindDecl::new("flavor-vector", 1),
+            KindDecl::new("vector-ints", 2),
+            KindDecl::new("vector-pairs", 2),
+            KindDecl::new("vector-pairs-resized", 1),
+            KindDecl::new("vector-ints-other", 2),
+            KindDecl::new("vector-place", 1),
+            KindDecl::new("vector-place-after", 1),
+            KindDecl::new("vector-count", 3),
+            KindDecl::new("vector-value", 1),
+            KindDecl::new("int-elements", 1),
+            KindDecl::new("pair-elements", 1),
+            KindDecl::new("elements-end", 1),
+            KindDecl::new("int-dest", 1),
+            KindDecl::new("pair-dest", 1),
+            KindDecl::new("int-room", 1),
         ],
         looping: Some(Loop::First(&[])),
         value: Some(value),

@@ -1148,7 +1148,9 @@ The report shows the snippet, the lifted C++ and the initial state of each
 failing case. `DIFFTEST_SHOW=<n>` shows up to n differing memory words of a
 state (4 by default), and `DIFFTEST_DUMP=<lo>:<hi>` prints both sides' words in
 that range after each state whose final states are compared. `DIFFTEST_REACHES`
-(addresses) notes the states whose reference reached one. A run with
+(addresses) notes the states whose reference reached one. `DIFFTEST_MISSED=1` lists each
+function's blocks that no state reached in the coverage section, for a coverage
+exception's list. A run with
 `--keep-specs` keeps each test's spec, `<build dir>/spec_<id>.bin`, its canonical
 text (lines, but the bytes of the `W` lines raw after their line; it checks that
 the lines say what the driver's typed test holds), and `civ3-tester replay <spec>

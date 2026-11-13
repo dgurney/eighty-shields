@@ -33,6 +33,18 @@ CIV3_THISCALL(dataio_construct, 0) {
 	return io.addr;
 }
 
+// operator=: the other's fields after the vtable. `this`.
+CIV3_THISCALL(dataio_assign, 1) {
+	const DataIO io(c, c.ecx), other(c, A(0));
+	io.last_error() = other.last_error().get();
+	io.fourcc() = other.fourcc().get();
+	io.size() = other.size().get();
+	io.reserved() = other.reserved().get();
+	io.block_begin().set(other.block_begin().get());
+	io.block_end().set(other.block_end().get());
+	return io.addr;
+}
+
 // The destructor, which only puts the base's vtable back; eax is the
 // caller's.
 CIV3_THISCALL(dataio_destruct, 0) {

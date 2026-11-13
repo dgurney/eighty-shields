@@ -1,12 +1,13 @@
 // The scenario's flavours, its FLAV section: the FLAV object's
 // constructor, destructors, reset, reads and write, the affinity of two sets
 // of flavours, and std::vector<Flavor>'s insert and erase (MSVC 6's, with
-// the flavour's copy constructor and assignment they inline). The writer
+// the flavour's copy constructor and assignment they inline), and a
+// flavour's defaults, destructor and the flavours' count. The writer
 // writes the section's tag, and the object the rest: no record's length, so
 // not RecordWriter's shape.
 //
-// The relations are MSVC 6's std::vector<int>, whose methods stay
-// recompiled and are called as the original calls them; an erase of ints
+// The relations are MSVC 6's std::vector<int>, whose methods
+// (civ3/game/int_vector.cpp) are called as the original calls them; an erase of ints
 // moves and destroys nothing, so it only sets `last`. Where the original
 // makes a vector without its constructor (the object's own, the reader's
 // default flavour's relations), its allocator byte is a leftover byte of the
@@ -18,6 +19,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/files.h"
 #include "civ3/game/biq/flavor.h"
+#include "civ3/game/int_vector.h"
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
 
@@ -434,3 +436,29 @@ CIV3_ADAPTER(flavors_read, civ3::biq::flavors::read);
 CIV3_ADAPTER(flavors_affinity, civ3::biq::flavors::affinity);
 CIV3_ADAPTER(flavor_vector_insert, civ3::biq::flavors::vector_insert);
 CIV3_ADAPTER(flavor_vector_erase, civ3::biq::flavors::vector_erase);
+
+// A flavour's defaults: version 1, no name, and its relations made the default
+// count of 0s, by the vector's resize (inlined), from a 0 of the frame.
+CIV3_THISCALL(flavor_set_defaults, 0) {
+	const Flavor f(c, c.ecx);
+	f.version() = Flavors::current_version;
+	std::memset(civ3::ptr(c, f.name().addr), 0, sizeof(Flavor::Layout::name));
+	f.relation_count() = Flavors::default_relation_count;
+	const uint32_t zero = c.esp - 0xc;
+	rc::wr32(c.mem, zero, 0);
+	civ3::int_vector::resize(c, f.relations(), static_cast<uint32_t>(Flavors::default_relation_count), zero, 0xc);
+	return c.eax;
+}
+
+// Its destructor: the relations' block given back, the vector emptied.
+CIV3_THISCALL(flavor_destruct, 0) {
+	const civ3::biq::IntVector relations = Flavor(c, c.ecx).relations();
+	civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(relations.first().get()));
+	relations.first().set(0);
+	relations.last().set(0);
+	relations.end().set(0);
+	return 0;
+}
+
+// The flavours' vector's size.
+CIV3_THISCALL(flavor_vector_size, 0) { return vector_size(FlavorVector(c, c.ecx)); }

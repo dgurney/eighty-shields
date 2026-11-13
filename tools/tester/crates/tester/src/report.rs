@@ -638,6 +638,11 @@ fn coverage_lines(rows: &[CoverageRow], listed: &HashMap<&str, &coverage::Unreac
                 if r.frontier.len() > 12 {
                     s.push_str(" ...");
                 }
+                // DIFFTEST_MISSED lists every block never reached, for a coverage exception's list.
+                if std::env::var_os("DIFFTEST_MISSED").is_some() {
+                    let all: Vec<String> = r.missed.iter().map(|a| format!("{a:08x}")).collect();
+                    let _ = write!(s, "; never reached: {}", all.join(" "));
+                }
             }
             s
         })

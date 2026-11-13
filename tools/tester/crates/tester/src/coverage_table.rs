@@ -18,6 +18,36 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "all but an erase of the flavours from the count's to the end: its three callers, FLAV's reset, reader and write (0x0052d03d, 0x0052d427, flavors_write's call in civ3/game/biq/flavor.cpp), erase (first + count, last) only where the size is above the count; so nothing after the range moves down (0x0052dcda to 0x0052dd32) and the range is never empty (0x0052dd67)",
     },
     Unreachable {
+        name: "flavor_set_defaults",
+        blocks: &[0x0052CB59, 0x0052CC1F, 0x0052CC3C, 0x0052CC40, 0x0052CC5A, 0x0052CC69, 0x0052CC72, 0x0052CC7F, 0x0052CC9A],
+        reason: "its inlined resize of the relations to seven, as int_vector_resize's: a capacity past 0x7fffffff (0x0052cb59); the insert at the end, whose move of the elements after the place (0x0052cc1f) and branch for elements after it (0x0052cc3c to 0x0052cc7f) never run; and the shrink's erase of [end, end) (0x0052cc9a)",
+    },
+    Unreachable {
+        name: "int_vector_resize",
+        blocks: &[0x005767DD, 0x005768AA, 0x005768CA, 0x005768CE, 0x005768E8, 0x005768F7, 0x00576900, 0x00576904, 0x0057690F, 0x0057693A],
+        reason: "a capacity past 0x7fffffff elements (0x005767dd), whose fill of so many ints would run past any block; and the inlined insert at the end and erase from it: the growth inserts at the end (0x00576865 compares the end with itself), so its move of the elements after the place never runs (0x005768aa) nor its branch for elements after it (0x005768ca to 0x0057690f, which also needs a count of 0 that the size's test before excludes), and the shrink's erase copies [end, end) (0x0057693a)",
+    },
+    Unreachable {
+        name: "lava_resize",
+        blocks: &[0x0058BFDD, 0x0058C0A6, 0x0058C0CC, 0x0058C0D4, 0x0058C0EE, 0x0058C103, 0x0058C10C, 0x0058C110, 0x0058C121, 0x0058C14C],
+        reason: "the same as int_vector_resize's for its pairs: a capacity past 0x7fffffff (0x0058bfdd); the inlined insert at the end, whose move of the elements after the place (0x0058c0a6) and branch for elements after it (0x0058c0cc to 0x0058c121) never run; and the shrink's erase of [end, end) (0x0058c14c)",
+    },
+    Unreachable {
+        name: "int_vector_assign",
+        blocks: &[0x0052E107, 0x0052E12B, 0x0052E171, 0x0052E1AD, 0x0052E1BD],
+        reason: "the other vector without storage, or this one, past the first test: an empty other vector has as few elements as any (0x0052e0b9), so the later paths always have one with storage (0x0052e107, 0x0052e171, 0x0052e1ad), and this one has more room than elements only with storage (0x0052e12b); and a count past 0x7fffffff (0x0052e1bd)",
+    },
+    Unreachable {
+        name: "lava_at",
+        blocks: &[0x004F72CB],
+        reason: "the range error: its one call, world_climate's (0x004f4525, civ3/game/world_turn.cpp), comes after the resize of the lava to its three tiles (0x004f44f2) and asks for one of them, and the resize's operator new fails only where the heap runs out",
+    },
+    Unreachable {
+        name: "vector_out_of_range",
+        blocks: &[0x00576DA5],
+        reason: "the return after the throw: _CxxThrowException (0x0064aa07, its call at 0x00576da0) raises the exception, which the game never catches (docs/ARCHITECTURE.md, \"Exceptions\"), and never returns",
+    },
+    Unreachable {
         name: "name_list_base_construct",
         blocks: &[0x00401051],
         reason: "a complete object's vbtable and arena object: its two callers construct their derived lists, whose constructors made the virtual base, and push 0 (main_screen_go_to_city_popup at 0x004eba13, main_screen_l_key at 0x004ecc25, ebx and ebp cleared at 0x004eb9e0 and 0x004ecbf1); file_browser_list, hand-written, inlines its calls",

@@ -311,6 +311,18 @@ issue = 341
 code = [[0x00401710, 0x0040171f], [0x00401720, 0x00401746], [0x00401750, 0x004017dd]]
 unreachable = [0x00401710, 0x00401720, 0x00401750]
 
+# The vectors' copies of their range error (vector_out_of_range,
+# civ3/game/int_vector.cpp), each the same code but for its unwind table,
+# whose callers are hand-written and call vector_out_of_range, which throws
+# the same out_of_range: the lava's (0x004f72e0), from lava_at
+# (0x004f72cd) and world_climate (0x004f450c). No code or data takes its
+# address.
+[libraries.vector_range_error_copies]
+title = "Copies of the vectors' range error"
+issue = 341
+code = [[0x004f72e0, 0x004f73b5]]
+unreachable = [0x004f72e0]
+
 # The name list's cursor's item (0x004016f0), whose only callers,
 # city_list_right_press (0x00426ff0), scenario_screen_list (0x0059d220),
 # scenario_screen_choose (0x0059f6a0) and check_box_draw_row (0x0061e6e0),

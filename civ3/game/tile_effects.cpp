@@ -15,7 +15,7 @@ CIV3_RECOMPILED(animation_set_position);
 CIV3_HAND_WRITTEN(animation_set_target);
 CIV3_HAND_WRITTEN(animation_info_frame_count);
 CIV3_HAND_WRITTEN(effect_animation_load);
-CIV3_RECOMPILED(lava_out_of_range);
+CIV3_HAND_WRITTEN(vector_out_of_range);
 CIV3_HAND_WRITTEN(tile_base_set_resource);
 CIV3_HAND_WRITTEN(rand);
 
@@ -96,13 +96,14 @@ void stop_effect(rc::Cpu& c, Tile t) { remove(c, 0x4, t); }
 
 // The lava's list of (x, y) pairs (globals::lava, a std::vector): its i-th
 // pair, by the vector's checked subscript, whose failure throws the range
-// error (lava_out_of_range, the list's copy of vector_out_of_range).
+// error: the original's copy of it (lava_out_of_range, 0x004f72e0) throws
+// the same exception as vector_out_of_range, which this calls.
 CIV3_THISCALL(lava_at, 1) {
 	const civ3::biq::IntVector v(c, c.ecx);
 	const uint32_t i = A(0);
 	const uint32_t first = v.first().get();
 	if (!first || static_cast<uint32_t>(static_cast<int32_t>(v.last().get() - first) >> 3) <= i)
-		civ3::method_at(c, 8, civ3_lava_out_of_range, v.addr);
+		civ3::method_at(c, 8, civ3_vector_out_of_range, v.addr);
 	return v.first().get() + i * 8;
 }
 

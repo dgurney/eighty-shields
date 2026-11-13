@@ -197,6 +197,24 @@ void append(Cpu& c, TripleList l, int32_t a, int32_t b, int32_t item) {
 	l.count() += 1;
 }
 
+// A node of the item at its start. A failed allocation leaves no node,
+// whose links the original writes even so.
+void prepend(Cpu& c, TripleList l, int32_t a, int32_t b, int32_t item) {
+	TripleNode n{c.mem, direct<crt::operator_new>(c, sizeof(TripleNode::Layout)).addr};
+	if (n) construct_node(c, n, a, b, item);
+	if (const TripleNode head{c.mem, l.head().get()}) {
+		head.prev() = n;
+		n.next() = TripleNode{c.mem, l.head().get()};
+		l.head() = n;
+	} else {
+		l.tail() = n;
+		l.head() = n;
+	}
+	l.count() += 1;
+}
+
+int32_t count(Cpu&, TripleList l) { return l.count(); }
+
 // A node taken out and deleted: the node after it, none for none.
 TripleNode remove(Cpu& c, TripleList l, TripleNode n) {
 	if (!n) return n;
@@ -637,6 +655,8 @@ CIV3_ADAPTER(triple_list_destruct, civ3::triple_list::destruct);
 CIV3_ADAPTER(triple_list_clear, civ3::triple_list::clear);
 CIV3_ADAPTER(triple_node_construct, civ3::triple_list::construct_node);
 CIV3_ADAPTER(triple_list_append, civ3::triple_list::append);
+CIV3_ADAPTER(triple_list_prepend, civ3::triple_list::prepend);
+CIV3_ADAPTER(triple_list_count, civ3::triple_list::count);
 CIV3_ADAPTER(triple_list_remove, civ3::triple_list::remove);
 CIV3_ADAPTER(player_deal_holds, civ3::players::deal_holds);
 CIV3_ADAPTER(player_reveal_map, civ3::players::reveal_map);

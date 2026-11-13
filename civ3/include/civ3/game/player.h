@@ -1055,6 +1055,8 @@ void destruct(rc::Cpu& c, TripleList l);
 void clear(rc::Cpu& c, TripleList l);
 TripleNode construct_node(rc::Cpu& c, TripleNode n, int32_t a, int32_t b, int32_t item);
 void append(rc::Cpu& c, TripleList l, int32_t a, int32_t b, int32_t item);
+void prepend(rc::Cpu& c, TripleList l, int32_t a, int32_t b, int32_t item);
+int32_t count(rc::Cpu& c, TripleList l);
 TripleNode remove(rc::Cpu& c, TripleList l, TripleNode n);
 } // namespace triple_list
 
@@ -1254,6 +1256,8 @@ CIV3_NATIVE(thiscall, civ3::triple_list::destruct, triple_list_destruct);
 CIV3_NATIVE(thiscall, civ3::triple_list::clear, triple_list_clear);
 CIV3_NATIVE(thiscall, civ3::triple_list::construct_node, triple_node_construct);
 CIV3_NATIVE(thiscall, civ3::triple_list::append, triple_list_append);
+CIV3_NATIVE(thiscall, civ3::triple_list::prepend, triple_list_prepend);
+CIV3_NATIVE(thiscall, civ3::triple_list::count, triple_list_count);
 CIV3_NATIVE(thiscall, civ3::triple_list::remove, triple_list_remove);
 CIV3_NATIVE(thiscall, civ3::players::deal_holds, player_deal_holds);
 CIV3_NATIVE(thiscall, civ3::players::reveal_map, player_reveal_map);

@@ -2837,6 +2837,11 @@ name_item_vtable = { address = 0x006653d4, size = 4 }
 scenario_extensions = { address = 0x0072e57c, size = 12 }
 str_latest_scenario = { address = 0x0072e56c, size = 16 }
 str_none = { address = 0x0073da38, size = 1 }
+# The vectors' range error's (vector_out_of_range): its message, and the
+# out_of_range's vtable and the throw's description of its type.
+str_invalid_vector_subscript = { address = 0x006841e8, size = 28 }
+out_of_range_vtable = { address = 0x00666a7c, size = 4 }
+out_of_range_throw_info = { address = 0x0067414c, size = 16 }
 scenario_pane_top_left = { address = 0x00c8e444, size = 0x2c }
 scenario_pane_top_right = { address = 0x00c8e414, size = 0x2c }
 scenario_pane_bottom_left = { address = 0x00c8e520, size = 0x2c }
@@ -8491,13 +8496,19 @@ globals = { map = "map-world", multiplayer_state = "only-of:0,4,5" }
 returns = "none"
 level = "native"
 
+# Its callers' indices are their loops' (sub_00570a70, military_advisor_list_by_type, unit_try_flying_over_tile), which the range error ends past the vector's end.
 [int_vector_at]
 address = 0x00576960
-recompiled = true
+args = ["ecx=vector-ints", "vector-count"]
+globals = { str_invalid_vector_subscript = "image", str_none = "image", out_of_range_vtable = "image", out_of_range_throw_info = "image" }
+level = "readable"
 
 [vector_out_of_range]
 address = 0x00576cd0
-recompiled = true
+args = ["ecx=vector-ints"]
+globals = { str_invalid_vector_subscript = "image", str_none = "image", out_of_range_vtable = "image", out_of_range_throw_info = "image" }
+returns = "none"
+level = "readable"
 
 [mp_send_unit_action]
 address = 0x00473f80
@@ -8855,7 +8866,8 @@ level = "native"
 
 [dataio_assign]
 address = 0x004f4c80
-recompiled = true
+args = ["ecx=pointer:0x1c", "pointer:0x1c"]
+level = "readable"
 
 # The town's and the city's most citizens, a scenario's (RULE, which the
 # editor and the reset keep to 0..1000), around the turn world's cities'
@@ -13950,21 +13962,20 @@ level = "native"
 
 [lava_resize]
 address = 0x0058bf70
-recompiled = true
+args = ["ecx=vector-pairs", "vector-count", "vector-value"]
+returns = "none"
+level = "readable"
 
 [lava_size]
 address = 0x004f7290
-recompiled = true
-
-[lava_out_of_range]
-address = 0x004f72e0
-recompiled = true
+args = ["ecx=vector-pairs"]
+level = "readable"
 
 # Its index is below 3: its one call, the climate's (world_turn.cpp; the
 # original's 0x004f4525), walks the eruption's three lava tiles.
 [lava_at]
 address = 0x004f72b0
-args = ["ecx=int-vector", "span:0,2"]
+args = ["ecx=vector-pairs-resized", "span:0,2"]
 level = "readable"
 
 [volcano_lava]
@@ -14540,24 +14551,31 @@ level = "readable"
 # expect, which the tester stubs.
 [int_vector_insert]
 address = 0x0057aff0
-recompiled = true
+args = ["ecx=vector-ints", "vector-place", "vector-count", "vector-value"]
+returns = "none"
+level = "readable"
 
 
 [int_copy]
 address = 0x0052dd80
-recompiled = true
+args = ["int-elements", "elements-end", "int-room"]
+level = "readable"
 
 [int_vector_resize]
 address = 0x00576770
-recompiled = true
+args = ["ecx=vector-ints", "vector-count", "vector-value"]
+returns = "none"
+level = "readable"
 
 [int_vector_erase]
 address = 0x004c1e50
-recompiled = true
+args = ["ecx=vector-ints", "vector-place", "vector-place-after"]
+level = "readable"
 
 [int_vector_size]
 address = 0x004f0cb0
-recompiled = true
+args = ["ecx=vector-ints"]
+level = "readable"
 
 [text_param_int]
 address = 0x0061c570
@@ -28114,7 +28132,9 @@ recompiled = true
 
 [dword_list_push]
 address = 0x00403aa0
-recompiled = true
+args = ["ecx=dword-list", "int32"]
+globals = { unit_art_sheets_vtable = "image" }
+level = "readable"
 
 [engine_cursor_metrics]
 address = 0x006340d0
@@ -31782,13 +31802,17 @@ args = ["ecx=diplomacy-click-network", "diplomacy-click-civ", "diplomacy-click-c
 returns = "none"
 level = "native"
 
+# Its callers' items are the AI's offers' (civ3/game/ai_offers.cpp), the hotseat offers' (civ3/game/diplomacy_hotseat.cpp) and 0x0051b730's (recompiled), which nothing bounds.
 [triple_list_prepend]
 address = 0x00441ce0
-recompiled = true
+args = ["ecx=triple-list", "int32", "int32", "int32"]
+returns = "none"
+level = "native"
 
 [triple_list_count]
 address = 0x0051c7e0
-recompiled = true
+args = ["ecx=triple-list"]
+level = "native"
 
 # The governor's dialog (civ3/ui/governor.cpp): its set-up, the city's
 # settings read, the settings applied, its drawing, its pointer, its keys,
@@ -35440,16 +35464,9 @@ globals = { text_labels = "label-table", text_buffer = "text-buffer", "text_buff
 heap = 0x8000
 level = "native"
 
-[flavor_set_defaults]
-address = 0x0052cac0
-recompiled = true
-
-[int_vector_assign]
-address = 0x0052e080
-recompiled = true
-
 [cxx_throw_exception]
 address = 0x0064aa07
+noreturn = true
 recompiled = true
 
 # The scenario's load and what it calls (civ3/game/scenario_load.cpp,
@@ -35729,4 +35746,70 @@ level = "readable"
 [form_poll_network]
 address = 0x004fd3e0
 args = []
+level = "readable"
+
+# The vectors' uninitialised copy and fill of ints and of pairs (civ3/game/int_vector.cpp), whose callers are the vectors' methods.
+[int_uninitialized_copy]
+address = 0x004c1e90
+args = ["int-elements", "elements-end", "int-dest"]
+level = "readable"
+
+[int_uninitialized_fill]
+address = 0x004c1ec0
+args = ["int-dest", "vector-count", "vector-value"]
+level = "readable"
+
+[lava_uninitialized_copy]
+address = 0x0058c330
+args = ["pair-elements", "elements-end", "pair-dest"]
+level = "readable"
+
+[lava_uninitialized_fill]
+address = 0x0058c360
+args = ["pair-dest", "vector-count", "vector-value"]
+level = "readable"
+
+[int_construct]
+address = 0x0052e060
+args = ["int-dest", "vector-value"]
+level = "readable"
+
+[int_vector_assign]
+address = 0x0052e080
+args = ["ecx=vector-ints", "vector-ints-other"]
+level = "readable"
+
+# The C++ library's string's methods that the vectors' range error calls (#342's), and the C runtime's exception constructor and throw.
+[string_grow]
+address = 0x004265f0
+recompiled = true
+
+[string_tidy]
+address = 0x00426580
+recompiled = true
+
+[string_assign]
+address = 0x00426380
+recompiled = true
+
+[exception_construct]
+address = 0x0064a918
+recompiled = true
+
+
+# A flavour's reset, destructor and the flavours' count (civ3/game/biq/flavor.cpp).
+[flavor_set_defaults]
+address = 0x0052cac0
+args = ["ecx=flavor-memory"]
+returns = "none"
+level = "readable"
+
+[flavor_destruct]
+address = 0x0052d290
+args = ["ecx=flavor-memory"]
+level = "readable"
+
+[flavor_vector_size]
+address = 0x0052d8d0
+args = ["ecx=flavor-vector"]
 level = "readable"

@@ -980,6 +980,7 @@ cursor_sprites_destroy = { frame = [], registers = [] }
 cursor_sprites_initialize = { frame = [], registers = [] }
 cursor_update = { frame = [], registers = [] }
 cursors_load_art = { frame = [], registers = [] }
+dataio_assign = { frame = [], registers = [] }
 dataio_construct = { frame = [], registers = [] }
 dataio_delete = { frame = [], registers = [] }
 dataio_destruct = { frame = [], registers = [] }
@@ -1177,6 +1178,7 @@ drop_list_slot_f0 = { frame = [], registers = [] }
 drop_list_surface_delete = { frame = [], registers = [] }
 dummy_tile_destroy = { frame = [], registers = [] }
 dummy_tile_initialize = { frame = [], registers = [] }
+dword_list_push = { frame = [], registers = [] }
 edit_field_caret_fits = { frame = [], registers = [] }
 edit_field_caret_point = { frame = [], registers = [] }
 edit_field_character = { frame = [], registers = [] }
@@ -1409,6 +1411,7 @@ find_nearest_city = { frame = [], registers = [] }
 flak_units_construct = { frame = [], registers = [] }
 flak_units_destroy = { frame = [], registers = [] }
 flak_units_initialize = { frame = [], registers = [] }
+flavor_destruct = { frame = [], registers = [] }
 flavor_prefs_read = { frame = [], registers = [] }
 flavor_read = { frame = [], registers = [] }
 flavor_vector_erase = { frame = [], registers = [] }
@@ -1419,6 +1422,8 @@ flavors_destruct = { frame = [], registers = [] }
 flavors_read = { frame = [], registers = [] }
 flavors_reset = { frame = [], registers = [] }
 flavors_scalar_deleting_destructor = { frame = [], registers = [] }
+flavor_set_defaults = { frame = [], registers = [] }
+flavor_vector_size = { frame = [], registers = [] }
 flavors_write = { frame = [], registers = [] }
 flc_black = { frame = [], registers = [] }
 flc_byte_run = { frame = [], registers = [] }
@@ -1684,12 +1689,22 @@ initialize_map_music = { frame = [], registers = [] }
 input_pause = { frame = [], registers = [] }
 input_timer_destroy = { frame = [], registers = [] }
 input_timer_initialize = { frame = [], registers = [] }
+int_construct = { frame = [], registers = [] }
+int_copy = { frame = [], registers = [] }
 int_list_contains = { frame = [], registers = [] }
 int_list_read = { frame = [], registers = [] }
 int_list_reset = { frame = [], registers = [] }
+int_uninitialized_copy = { frame = [], registers = [] }
+int_uninitialized_fill = { frame = [], registers = [] }
+int_vector_assign = { frame = [], registers = [] }
+int_vector_at = { frame = [], registers = [] }
 int_vector_construct = { frame = [], registers = [] }
 int_vector_construct_empty = { frame = [], registers = [] }
 int_vector_destruct = { frame = [], registers = [] }
+int_vector_erase = { frame = [], registers = [] }
+int_vector_insert = { frame = [], registers = [] }
+int_vector_resize = { frame = [], registers = [] }
+int_vector_size = { frame = [], registers = [] }
 integer_square_root = { frame = [], registers = [] }
 interface_art_free = { frame = [], registers = [] }
 interface_load_art = { frame = [], registers = [] }
@@ -1706,6 +1721,10 @@ language_set = { frame = [], registers = [] }
 lava_at = { frame = [], registers = [] }
 lava_destroy = { frame = [], registers = [] }
 lava_initialize = { frame = [], registers = [] }
+lava_resize = { frame = [], registers = [] }
+lava_size = { frame = [], registers = [] }
+lava_uninitialized_copy = { frame = [], registers = [] }
+lava_uninitialized_fill = { frame = [], registers = [] }
 leader_art_advance = { frame = [], registers = [] }
 leader_art_close = { frame = [], registers = [] }
 leader_art_construct = { frame = [], registers = [] }
@@ -3775,8 +3794,10 @@ trade_wheel = { frame = [], registers = [] }
 triple_list_append = { frame = [], registers = [] }
 triple_list_clear = { frame = [], registers = [] }
 triple_list_construct = { frame = [], registers = [] }
+triple_list_count = { frame = [], registers = [] }
 triple_list_delete = { frame = [], registers = [] }
 triple_list_destruct = { frame = [], registers = [] }
+triple_list_prepend = { frame = [], registers = [] }
 triple_list_remove = { frame = [], registers = [] }
 triple_node_construct = { frame = [], registers = [] }
 triple_node_delete = { frame = [], registers = [] }
@@ -4144,6 +4165,7 @@ unused_popup_sprite_8_destroy = { frame = [], registers = [] }
 unused_popup_sprite_8_initialize = { frame = [], registers = [] }
 unused_popup_sprite_9_destroy = { frame = [], registers = [] }
 unused_popup_sprite_9_initialize = { frame = [], registers = [] }
+vector_out_of_range = { frame = [], registers = [] }
 victory_location_item_delete = { frame = [], registers = [] }
 victory_location_list_delete = { frame = [], registers = [] }
 victory_location_list_destroy = { frame = [], registers = [] }

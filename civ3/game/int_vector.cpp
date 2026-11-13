@@ -1,0 +1,287 @@
+// The C++ library's vector of ints (civ3/include/civ3/game/biq/unit_type.h's
+// IntVector) and of pairs of ints (the lava's), as MSVC 6 instantiates
+// them: their size, checked subscript, insert, resize, assignment and
+// erase, the uninitialised copies and fills they use, and the range error
+// that every vector's check throws. Their storage comes from operator new
+// and goes back to operator delete; a failed allocation leaves a vector
+// without storage, whose elements' constructions skip the null places.
+#include "civ3/crt/runtime.h"
+#include "civ3/game/biq/unit_type.h"
+#include "civ3/game/int_vector.h"
+#include "civ3/override.h"
+
+#include <cstring>
+
+CIV3_RECOMPILED(string_grow);
+CIV3_RECOMPILED(string_tidy);
+CIV3_RECOMPILED(string_assign);
+CIV3_RECOMPILED(exception_construct);
+CIV3_RECOMPILED(cxx_throw_exception);
+CIV3_HAND_WRITTEN(vector_out_of_range);
+
+namespace {
+
+using civ3::biq::IntVector;
+
+uint32_t rd(const rc::Cpu& c, uint32_t at) { return rc::rd32(c.mem, at); }
+void wr(rc::Cpu& c, uint32_t at, uint32_t v) { rc::wr32(c.mem, at, v); }
+
+// A vector of elements of `Size` bytes: its count from its pointers, and
+// the uninitialised copy and fill of its elements, which skip the null
+// places of a failed allocation.
+template <uint32_t Shift>
+struct Elements {
+	static constexpr uint32_t Size = 1u << Shift;
+	// The elements from `a` to `b`, as the original's arithmetic shift and
+	// unsigned compares take them.
+	static uint32_t between(uint32_t a, uint32_t b) { return static_cast<uint32_t>(static_cast<int32_t>(b - a) >> Shift); }
+	static uint32_t count(const rc::Cpu&, IntVector v) {
+		const uint32_t first = v.first().get();
+		return first ? between(first, v.last().get()) : 0;
+	}
+	static void put(rc::Cpu& c, uint32_t to, uint32_t from) {
+		for (uint32_t k = 0; k < Size; k += 4) wr(c, to + k, rd(c, from + k));
+	}
+	// [first, last) copied to `to`: the end of the copy.
+	static uint32_t copy(rc::Cpu& c, uint32_t first, uint32_t last, uint32_t to) {
+		for (; first != last; first += Size, to += Size)
+			if (to) put(c, to, first);
+		return to;
+	}
+	// `n` copies of `*value` at `to`: the end of the fill, or 0 for none.
+	static uint32_t fill(rc::Cpu& c, uint32_t to, uint32_t n, uint32_t value) {
+		if (!n) return 0;
+		for (; n; --n, to += Size)
+			if (to) put(c, to, value);
+		return to;
+	}
+
+	// resize(n, value): elements of `*value` added up to `n`, in new storage
+	// where it has no room (twice its size, or what it needs if that is
+	// more), or the vector cut to `n`. Its calls go `depth` below c.esp, under
+	// a caller's frame that holds `value`.
+	static void resize(rc::Cpu& c, IntVector v, uint32_t n, uint32_t value, uint32_t depth = 0) {
+		const uint32_t first = v.first().get();
+		const uint32_t size = count(c, v);
+		if (size >= n) {
+			if (first && n < size) v.last().set(first + n * Size);
+			return;
+		}
+		const uint32_t last = v.last().get();
+		const uint32_t more = n - size;
+		if (between(last, v.end().get()) < more) {
+			const uint32_t grow = first && between(first, last) > more ? between(first, last) : more;
+			const int32_t capacity = static_cast<int32_t>(count(c, v) + grow);
+			const uint32_t block =
+				civ3::direct_at<civ3::crt::operator_new>(c, depth, static_cast<uint32_t>(capacity < 0 ? 0 : capacity) * Size).addr;
+			const uint32_t at = copy(c, first, last, block);
+			fill(c, at, more, value);
+			copy(c, last, v.last().get(), at + more * Size);
+			civ3::direct_at<civ3::crt::operator_delete>(c, depth, civ3::gaddr<void>(v.first().get()));
+			v.end().set(block + static_cast<uint32_t>(capacity) * Size);
+			const uint32_t kept = count(c, v);
+			v.first().set(block);
+			v.last().set(block + (kept + more) * Size);
+			return;
+		}
+		if (!more) return;
+		fill(c, v.last().get(), more - between(last, v.last().get()), value);
+		for (uint32_t p = last; p != v.last().get(); p += Size) put(c, p, value);
+		v.last().set(v.last().get() + more * Size);
+	}
+};
+
+using Ints = Elements<2>;
+using Pairs = Elements<3>;
+
+} // namespace
+
+void civ3::int_vector::resize(rc::Cpu& c, IntVector v, uint32_t n, uint32_t value, uint32_t depth) {
+	Ints::resize(c, v, n, value, depth);
+}
+
+CIV3_THISCALL(int_vector_size, 0) { return Ints::count(c, IntVector(c, c.ecx)); }
+CIV3_THISCALL(lava_size, 0) { return Pairs::count(c, IntVector(c, c.ecx)); }
+
+CIV3_STDCALL(int_uninitialized_copy, 3) { return Ints::copy(c, A(0), A(1), A(2)); }
+CIV3_STDCALL(int_uninitialized_fill, 3) { return Ints::fill(c, A(0), A(1), A(2)); }
+CIV3_STDCALL(lava_uninitialized_copy, 3) { return Pairs::copy(c, A(0), A(1), A(2)); }
+CIV3_STDCALL(lava_uninitialized_fill, 3) { return Pairs::fill(c, A(0), A(1), A(2)); }
+
+// The plain copy (std::copy), which writes every place: the end of the copy.
+CIV3_CDECL(int_copy) {
+	uint32_t first = A(0), to = A(2);
+	for (; first != A(1); first += 4, to += 4) wr(c, to, rd(c, first));
+	return to;
+}
+
+// An element made at a place, unless it is null: the place.
+CIV3_CDECL(int_construct) {
+	const uint32_t at = A(0);
+	if (at) wr(c, at, rd(c, A(1)));
+	return at;
+}
+
+// erase(from, to): [to, last) moved down to `from`, the end with it.
+// `from`.
+CIV3_THISCALL(int_vector_erase, 2) {
+	const IntVector v(c, c.ecx);
+	uint32_t at = A(0);
+	for (uint32_t p = A(1); p != v.last().get(); p += 4, at += 4) wr(c, at, rd(c, p));
+	v.last().set(at);
+	return A(0);
+}
+
+CIV3_THISCALL(int_vector_resize, 2) {
+	Ints::resize(c, IntVector(c, c.ecx), A(0), A(1));
+	return c.eax;
+}
+CIV3_THISCALL(lava_resize, 2) {
+	Pairs::resize(c, IntVector(c, c.ecx), A(0), A(1));
+	return c.eax;
+}
+
+// The checked subscript: the place of element `i`, after the range error
+// for one past the end.
+CIV3_THISCALL(int_vector_at, 1) {
+	const IntVector v(c, c.ecx);
+	const uint32_t i = A(0);
+	if (!v.first() || Ints::count(c, v) <= i) civ3::call_method(c, civ3_vector_out_of_range, v.addr);
+	return v.first().get() + i * 4;
+}
+
+// insert(at, n, value): `n` copies of `*value` at `at`, the elements after
+// it moved up, in new storage where it has no room (twice its size, or
+// what it needs if that is more).
+CIV3_THISCALL(int_vector_insert, 3) {
+	const IntVector v(c, c.ecx);
+	uint32_t at = A(0);
+	const uint32_t n = A(1), value = A(2);
+	const uint32_t last = v.last().get();
+	const auto between = Ints::between;
+	if (n <= between(last, v.end().get())) {
+		if (between(at, last) < n) {
+			// The elements from `at` go past the old end, into raw places.
+			Ints::copy(c, at, last, at + n * 4);
+			Ints::fill(c, v.last().get(), n - between(at, v.last().get()), value);
+			for (; at != v.last().get(); at += 4) wr(c, at, rd(c, value));
+		} else if (n) {
+			Ints::copy(c, last - n * 4, last, last);
+			for (uint32_t p = v.last().get() - n * 4, to = v.last().get(); p != at; p -= 4) {
+				to -= 4;
+				wr(c, to, rd(c, p - 4));
+			}
+			for (const uint32_t end = at + n * 4; at != end; at += 4) wr(c, at, rd(c, value));
+		} else {
+			return c.eax;
+		}
+		v.last().set(v.last().get() + n * 4);
+		return c.eax;
+	}
+	const uint32_t first = v.first().get();
+	const uint32_t grow = first && between(first, last) > n ? between(first, last) : n;
+	const int32_t capacity = static_cast<int32_t>((first ? between(first, last) : 0) + grow);
+	const uint32_t block = civ3::direct<civ3::crt::operator_new>(c, static_cast<uint32_t>(capacity < 0 ? 0 : capacity) * 4).addr;
+	const uint32_t to = Ints::copy(c, first, at, block);
+	Ints::fill(c, to, n, value);
+	Ints::copy(c, at, v.last().get(), to + n * 4);
+	civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(v.first().get()));
+	v.end().set(block + static_cast<uint32_t>(capacity) * 4);
+	const uint32_t old_first = v.first().get();
+	v.first().set(block);
+	v.last().set(old_first ? block + between(old_first, v.last().get()) * 4 + n * 4 : block + n * 4);
+	return c.eax;
+}
+
+// operator=: the other vector's elements, over this one's where it has as
+// many or room for them, else in new storage of their count. `this`.
+CIV3_THISCALL(int_vector_assign, 1) {
+	const IntVector v(c, c.ecx), other(c, A(0));
+	if (v.addr == other.addr) return v.addr;
+	const uint32_t from = other.first().get();
+	const uint32_t want = Ints::count(c, other);
+	uint32_t to = v.first().get();
+	const auto set_end = [&] {
+		v.last().set(other.first() ? v.first().get() + Ints::count(c, other) * 4 : v.first().get());
+	};
+	if (want <= Ints::count(c, v)) {
+		for (uint32_t p = from; p != other.last().get(); p += 4, to += 4) wr(c, to, rd(c, p));
+		set_end();
+		return v.addr;
+	}
+	if (want <= (to ? Ints::between(to, v.end().get()) : 0)) {
+		const uint32_t mid = from + Ints::count(c, v) * 4;
+		for (uint32_t p = from; p != mid; p += 4, to += 4) wr(c, to, rd(c, p));
+		Ints::copy(c, mid, other.last().get(), v.last().get());
+		set_end();
+		return v.addr;
+	}
+	civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(to));
+	const int32_t n = static_cast<int32_t>(Ints::count(c, other));
+	const uint32_t block = civ3::direct<civ3::crt::operator_new>(c, static_cast<uint32_t>(n < 0 ? 0 : n) * 4).addr;
+	v.first().set(block);
+	const uint32_t end = Ints::copy(c, other.first().get(), other.last().get(), block);
+	v.end().set(end);
+	v.last().set(end);
+	return v.addr;
+}
+
+// The unit art's lists' push (unit_art_sheets' and the others of
+// civ3/game/win_main.cpp): a dword at the end of the array at +4, of +8's
+// room and +0xc's count, grown first where it is full (to 20, else twice
+// its room), the old array copied and given back. 0.
+CIV3_THISCALL(dword_list_push, 1) {
+	const uint32_t list = c.ecx, value = A(0);
+	const uint32_t room = rd(c, list + 8), count = rd(c, list + 0xc);
+	if (room > count) {
+		wr(c, rd(c, list + 4) + count * 4, value);
+		wr(c, list + 0xc, count + 1);
+		return 0;
+	}
+	wr(c, list + 8, room ? room * 2 : 20);
+	const uint32_t block = civ3::direct<civ3::crt::operator_new>(c, rd(c, list + 8) * 4).addr;
+	if (const uint32_t old = rd(c, list + 4))
+		for (uint32_t k = 0; k < (count & 0x3fffffff); ++k) wr(c, block + 4 * k, rd(c, old + 4 * k));
+	wr(c, block + count * 4, value);
+	wr(c, list + 0xc, count + 1);
+	civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(rd(c, list + 4)));
+	wr(c, list + 4, block);
+	return 0;
+}
+
+// The vectors' range error (MSVC 6's _Xran): an out_of_range of "invalid
+// vector<T> subscript" built in the frame and thrown, which the game never
+// catches (docs/ARCHITECTURE.md, "Exceptions"). Its strings' allocators,
+// empty classes, take 0.
+CIV3_THISCALL(vector_out_of_range, 0) {
+	// The frame's objects, from the entry esp: the message's string, the
+	// pointer that the exception's constructor takes, and the out_of_range
+	// with its string at 0xc.
+	const uint32_t text = c.esp - 0x38, what = c.esp - 0x3c, error = c.esp - 0x28, message = error + 0xc;
+	constexpr uint32_t depth = 0x4c;
+	// Its exception registration, which the throw leaves in place: the
+	// thread's chain (fs:0) at the record 0xc below the entry esp, linked to
+	// the one before.
+	const uint32_t record = c.esp - 0xc;
+	wr(c, record, rd(c, c.fs_base));
+	wr(c, c.fs_base, record);
+	const uint32_t literal = civ3::globals::str_invalid_vector_subscript;
+	const uint32_t n = static_cast<uint32_t>(std::strlen(civ3::ptr(c, literal)));
+	rc::wr8(c.mem, text, 0);
+	wr(c, text + 4, 0);
+	wr(c, text + 8, 0);
+	wr(c, text + 0xc, 0);
+	if (civ3::method_at(c, depth, civ3_string_grow, text, {n, 1}) & 0xff) {
+		std::memcpy(civ3::ptr(c, rd(c, text + 4)), civ3::ptr(c, literal), n);
+		wr(c, text + 8, n);
+		rc::wr8(c.mem, rd(c, text + 4) + n, 0);
+	}
+	wr(c, what, civ3::globals::str_none);
+	civ3::method_at(c, depth, civ3_exception_construct, error, {what});
+	rc::wr8(c.mem, message, rc::rd8(c.mem, text));
+	civ3::method_at(c, depth, civ3_string_tidy, message, {0});
+	civ3::method_at(c, depth, civ3_string_assign, message, {text, 0, 0xffffffff});
+	wr(c, error, civ3::globals::out_of_range_vtable);
+	civ3::call_at(c, depth, civ3_cxx_throw_exception, {error, civ3::globals::out_of_range_throw_info});
+	rc::trap(c, rd(c, c.esp), "_CxxThrowException returned");
+}
