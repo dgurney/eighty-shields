@@ -55,7 +55,7 @@ CIV3_HAND_WRITTEN(city_largest_adjacent_sea);
 CIV3_HAND_WRITTEN(city_recompute_cultural_level);
 CIV3_HAND_WRITTEN(city_zoom_to);
 CIV3_HAND_WRITTEN(city_ctpg_construct);
-CIV3_RECOMPILED(dataio_assign);
+CIV3_HAND_WRITTEN(dataio_assign);
 CIV3_HAND_WRITTEN(citizen_update_resistance);
 CIV3_RECOMPILED(unit_animation_release);
 CIV3_HAND_WRITTEN(player_spawn_unit);

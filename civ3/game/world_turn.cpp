@@ -41,7 +41,7 @@ CIV3_HAND_WRITTEN(map_resource_count);
 CIV3_HAND_WRITTEN(map_set_resource_count);
 CIV3_HAND_WRITTEN(map_resource_site_ok);
 CIV3_HAND_WRITTEN(trade_net_recompute_resources);
-CIV3_RECOMPILED(dataio_assign);
+CIV3_HAND_WRITTEN(dataio_assign);
 CIV3_RECOMPILED(lava_resize);
 CIV3_RECOMPILED(lava_size);
 CIV3_RECOMPILED(lava_out_of_range);

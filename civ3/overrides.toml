@@ -9099,9 +9099,13 @@ args = ["ecx=turn-city"]
 globals = { map = "map-world", scenario_city_level_max_size = "only-of:1,2,6", "scenario_city_level_max_size+4" = "only-of:3,4,12" }
 level = "native"
 
+# Its callers copy a date of world_climate's frame into the game's date
+# (civ3/game/world_turn.cpp) and a city's CTPG into one of do_capture_city's
+# frame (civ3/game/city_capture.cpp).
 [dataio_assign]
 address = 0x004f4c80
-recompiled = true
+args = ["ecx=pointer:0x1c", "pointer:0x1c"]
+level = "readable"
 
 # The town's and the city's most citizens, a scenario's (RULE, which the
 # editor and the reset keep to 0..1000), around the turn world's cities'

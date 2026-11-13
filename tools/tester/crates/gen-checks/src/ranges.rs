@@ -1546,7 +1546,7 @@ struct PlanInput {
     // The pointees' bases, sorted and joined.
     games: String,
     // The object a pointer points to, where the games' pointers all point to
-    // one kind, at one offset.
+    // one kind, at one offset, and none to memory of no walked object.
     top: Option<(Option<u32>, i64)>,
 }
 
@@ -1613,7 +1613,10 @@ impl Plan {
                 Some(best) if best.1 >= p.1 => Some(best),
                 _ => Some(p),
             });
-            let top = top.filter(|p| p.1 == total).map(|p| {
+            // Only where every call's pointer was in that object: a pointer into
+            // none of the walks' objects (a caller's frame local, #353) is a kind
+            // the record does not know, so the inputs' other calls do not say it.
+            let top = top.filter(|p| p.1 == total && total == r.pointers).map(|p| {
                 let (base, off) = place(p);
                 (raw.base_id(base).map(|b| b as u32), off)
             });

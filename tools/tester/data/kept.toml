@@ -1051,6 +1051,7 @@ cursor_sprites_destroy = { frame = [], registers = [] }
 cursor_sprites_initialize = { frame = [], registers = [] }
 cursor_update = { frame = [], registers = [] }
 cursors_load_art = { frame = [], registers = [] }
+dataio_assign = { frame = [], registers = [] }
 dataio_construct = { frame = [], registers = [] }
 dataio_delete = { frame = [], registers = [] }
 dataio_destruct = { frame = [], registers = [] }
