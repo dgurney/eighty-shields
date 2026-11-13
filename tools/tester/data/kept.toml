@@ -4389,6 +4389,7 @@ unit_sacrifice = { frame = [], registers = [] }
 unit_sacrifice_culture = { frame = [], registers = [] }
 unit_score_kill = { frame = [], registers = [] }
 unit_seek_colony = { frame = [], registers = [] }
+unit_seen_by = { frame = [], registers = [] }
 unit_select = { frame = [], registers = [] }
 unit_select_transport = { frame = [], registers = [] }
 unit_set_escortee = { frame = [], registers = [] }

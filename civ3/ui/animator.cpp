@@ -26,7 +26,6 @@ CIV3_HAND_WRITTEN(map_wrap_x);
 CIV3_HAND_WRITTEN(map_wrap_y);
 CIV3_HAND_WRITTEN(main_screen_unit_at);
 CIV3_HAND_WRITTEN(player_sees_tile);
-CIV3_RECOMPILED(unit_seen_by);
 CIV3_HAND_WRITTEN(animator_queue_animations);
 CIV3_RECOMPILED(animation_construct);
 CIV3_RECOMPILED(int_vector_erase);
@@ -766,6 +765,34 @@ uint32_t map_list_erase(rc::Cpu& c, uint32_t list, uint32_t first, uint32_t last
 	return first;
 }
 
+// Whether `player` sees the unit at (x, y), its own place for -1: where the
+// game shows everything (debug_bits' 8, which a network game first clears
+// with 4), else where the tile is seen by the player (any of its visible
+// masks or its reconnaissance), else where the player has the owner's
+// military map. The tile is the map's of the diagonal index, asked anew for
+// each mask, as the original's.
+uint8_t unit_seen_by(rc::Cpu& c, Unit u, int32_t player, int32_t x, int32_t y) {
+	constexpr uint32_t depth = 0xc, player_size = 0x20e4;
+	Game game = the_game(c);
+	if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer))) game.debug_bits() = game.debug_bits() & ~0xcu;
+	if ((game.debug_bits() & 8) == 8) return 1;
+	if (y == -1) y = u.y();
+	if (x == -1) x = u.x();
+	const Map map = the_map(c);
+	const auto tile = [&] {
+		const uint32_t index = (static_cast<uint32_t>(map.width() >> 1) * static_cast<uint32_t>(y) + ((static_cast<uint32_t>(x) & 0xffff) >> 1)) & 0xffff;
+		return direct_at<map::tile>(c, depth + 8, map, static_cast<int32_t>(index));
+	};
+	uint32_t seen = tile().visible()[0];
+	seen |= tile().visible()[1];
+	seen |= tile().visible()[2];
+	seen |= tile().visible_by_recon();
+	const uint32_t id = rc::rd32(c.mem, globals::players_id + player_size * static_cast<uint32_t>(player));
+	if (seen & (1u << (id & 31))) return 1;
+	const uint32_t contact = rc::rd32(c.mem, globals::players_contact + 4 * (static_cast<uint32_t>(player) * (player_size / 4) + static_cast<uint32_t>(u.owner().get())));
+	return (contact & Player::military_map) ? 1 : 0;
+}
+
 } // namespace civ3::ui
 
 CIV3_ADAPTER(animator_update, civ3::ui::animator_update);
@@ -786,6 +813,7 @@ CIV3_ADAPTER(animator_draw_units, civ3::ui::animator_draw_units);
 CIV3_ADAPTER(animator_collect_units, civ3::ui::animator_collect_units);
 CIV3_ADAPTER(animator_queue_animations, civ3::ui::animator_queue_animations);
 CIV3_ADAPTER(animator_construct, civ3::ui::animator_construct);
+CIV3_ADAPTER(unit_seen_by, civ3::ui::unit_seen_by);
 
 // animator_add_moving(unit): the unit added to the units whose moves it
 // animates, while it has room for them (0x200).

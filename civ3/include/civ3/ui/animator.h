@@ -157,6 +157,9 @@ void animator_queue_animations(rc::Cpu& c, Animator self, biq::IntVector v);
 // allocators 0, its marker's animation constructed, no units, messages or
 // timers, its flags clear and its rectangle empty.
 Animator animator_construct(rc::Cpu& c, Animator self);
+// Whether `player` sees the unit at (x, y), its own place for -1
+// (0x004f0d20).
+uint8_t unit_seen_by(rc::Cpu& c, Unit u, int32_t player, int32_t x, int32_t y);
 // The map's list of tiles to redraw (main_screen.h's map_list, an MSVC
 // vector of their x and y words) with [first, last) erased: the rest moved
 // down, the freed places set to -1 (0x004f0cd0); gives `first`.
@@ -183,3 +186,4 @@ CIV3_NATIVE(thiscall, civ3::ui::animator_draw_units, animator_draw_units);
 CIV3_NATIVE(thiscall, civ3::ui::animator_collect_units, animator_collect_units);
 CIV3_NATIVE(thiscall, civ3::ui::animator_queue_animations, animator_queue_animations);
 CIV3_NATIVE(thiscall, civ3::ui::animator_construct, animator_construct);
+CIV3_NATIVE(thiscall, civ3::ui::unit_seen_by, unit_seen_by);

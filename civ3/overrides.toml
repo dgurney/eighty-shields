@@ -7463,10 +7463,14 @@ returns = "none"
 level = "native"
 
 # Whether `player` sees the unit at (x, y), its own place for -1: where
-# everything is shown, its tile seen, or its owner's military map had.
+# everything is shown, its tile seen, or its owner's military map had. Its
+# caller, the animator's units' draw (0x004ef56d), asks for the screen's
+# player at an animation's tile.
 [unit_seen_by]
 address = 0x004f0d20
-recompiled = true
+args = ["ecx=query-unit", "player-id", "one-of:0xffffffff,0,1,5,0x10", "one-of:0xffffffff,0,2,6,0x11"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,0,4,8,0xc" }
+level = "native"
 
 [animator_run]
 address = 0x004eeb20
