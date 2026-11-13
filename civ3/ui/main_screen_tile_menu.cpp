@@ -10,9 +10,12 @@
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
 #include "civ3/ui/animator.h"
+#include "civ3/ui/game_popup.h"
 #include "civ3/ui/main_screen.h"
+#include "civ3/ui/popup.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
+CIV3_HAND_WRITTEN(main_screen_box_action);
 CIV3_HAND_WRITTEN(tile_first_unit_at);
 CIV3_HAND_WRITTEN(unit_select);
 CIV3_HAND_WRITTEN(unit_set_state);
@@ -21,6 +24,11 @@ CIV3_HAND_WRITTEN(main_screen_tile_on_screen);
 CIV3_HAND_WRITTEN(map_tile);
 CIV3_HAND_WRITTEN(city_raze);
 CIV3_RECOMPILED(unit_activate);
+CIV3_HAND_WRITTEN(civilopedia_open);
+CIV3_HAND_WRITTEN(popup_show);
+CIV3_HAND_WRITTEN(popup_add_choice);
+CIV3_HAND_WRITTEN(text_buffer_check_ptr);
+CIV3_RECOMPILED(espionage_screen_open);
 CIV3_RECOMPILED(mp_check_current_combat);
 CIV3_RECOMPILED(mp_send_unit_moved);
 CIV3_RECOMPILED(mp_send_unit_animation);
@@ -174,9 +182,83 @@ void main_screen_abandon_city(rc::Cpu& c, MainScreen self, int32_t id, int32_t b
 	if (((recon | d) | b | a) & 1u << (seen & 31)) Animator(c, self.addr + MainScreen::animator_at).map_redraw() = 1;
 }
 
+namespace {
+
+// A city box's icons (City::hud_icons' kinds): the spy's, the capital's
+// and the embassy's; the mouse's buttons of an action on one.
+constexpr int32_t spy_icon = 0, capital_icon = 1, embassy_icon = 2, left_button = 0, right_button = 2;
+// The labels of the icons' choices: the espionage's and the embassy's, of
+// the screen's player's own city and of another's (Text\labels.txt).
+constexpr uint32_t espionage_own = 0x2ec, embassy_own = 0x2f0, espionage_other = 0x2f4, embassy_other = 0x2f8;
+
+constexpr GamePopupInlines icon_inlines{Inline::once, Inline::whole, Inline::whole, Inline::once, Inline::once};
+
+} // namespace
+
+void main_screen_box_action(rc::Cpu& c, MainScreen, City, int32_t icon, int32_t button) {
+	// The right button opens the icon's Civilopedia page; the left the
+	// espionage screen, but on the capital's icon.
+	if (button == right_button) {
+		if (icon == embassy_icon)
+			method_at(c, 0, civ3_civilopedia_open, globals::civilopedia, {globals::str_gcon_embassies, 1});
+		else if (icon == spy_icon)
+			method_at(c, 0, civ3_civilopedia_open, globals::civilopedia, {globals::str_gcon_espionage, 1});
+	} else if (button == left_button && icon != -1 && icon != capital_icon) {
+		method_at(c, 0, civ3_espionage_screen_open, globals::espionage_screen, {0xffffffff});
+	}
+}
+
+void city_espionage_menu(rc::Cpu& c, City self) {
+	// The box's icons but the capital's: one acted on at once; of more, the
+	// one the screen's player chooses in a popup, on the stack where the
+	// original has it.
+	constexpr uint32_t depth = 0x26e0, popup_at = 0x26c0;
+	int32_t n = 0, icon = -1;
+	for (uint32_t k = 0; k < 3; ++k) {
+		const int32_t kind = self.hud_icons()[3 * k];
+		if (kind > -1 && kind != capital_icon) {
+			++n;
+			icon = kind;
+		}
+	}
+	if (!n) return;
+	if (n > 1) {
+		const uint32_t popup = c.esp - popup_at;
+		construct_game_popup(c, depth, GamePopup(c, popup));
+		c.ecx = popup;
+		call_indirect_at(c, depth, rc::rd32(c.mem, globals::popup_vtable + Popup::text_slot),
+		                 {globals::script_path, globals::str_whichicon, 0xffffffff, 0, 0, 0});
+		const bool own = int32_t{self.owner()} == Field<int32_t>(c.mem, globals::screen_player);
+		for (uint32_t k = 0; k < 3; ++k) {
+			const int32_t kind = self.hud_icons()[3 * k];
+			if (kind <= -1 || kind == capital_icon) continue;
+			rc::wr8(c.mem, globals::temp_str, 0);
+			if (kind == spy_icon || kind == embassy_icon) {
+				const uint32_t label = kind == spy_icon ? (own ? espionage_own : espionage_other) : (own ? embassy_own : embassy_other);
+				const uint32_t text = method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer,
+				                                {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + label)});
+				uint32_t end = globals::temp_str;
+				while (rc::rd8(c.mem, end)) ++end;
+				for (uint32_t from = text;; ++from, ++end) {
+					const uint8_t b = rc::rd8(c.mem, from);
+					rc::wr8(c.mem, end, b);
+					if (!b) break;
+				}
+			}
+			method_at(c, depth, civ3_popup_add_choice, popup + Popup::choices_at, {globals::temp_str, u32(kind)});
+		}
+		icon = static_cast<int32_t>(method_at(c, depth, civ3_popup_show, popup, {0, 0}));
+		destruct_game_popup<icon_inlines>(c, depth, GamePopup(c, popup));
+	}
+	if (icon != -1)
+		method_at(c, depth, civ3_main_screen_box_action, globals::main_screen, {self.addr, u32(icon), u32(left_button)});
+}
+
 } // namespace civ3::ui
 
 CIV3_ADAPTER(main_screen_wake_transported, civ3::ui::main_screen_wake_transported);
 CIV3_ADAPTER(main_screen_wake_all, civ3::ui::main_screen_wake_all);
 CIV3_ADAPTER(main_screen_fortify_all, civ3::ui::main_screen_fortify_all);
 CIV3_ADAPTER(main_screen_abandon_city, civ3::ui::main_screen_abandon_city);
+CIV3_ADAPTER(main_screen_box_action, civ3::ui::main_screen_box_action);
+CIV3_ADAPTER(city_espionage_menu, civ3::ui::city_espionage_menu);

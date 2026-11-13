@@ -1481,6 +1481,15 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             if matches!(cx.ctx.function.as_str(), "city_base_destruct" | "city_base_delete" | "city_destruct" | "city_delete") {
                 citizen_items_deletable(cx, city)?;
             }
+            if cx.ctx.function == "city_espionage_menu" {
+                // The box's three icons that city_draw_hud_icon drew: none, the spy's, the capital's or the
+                // embassy's, each with its place.
+                for k in 0..3 {
+                    let kind = cx.rng.choice(&[-1, 0, 0, 1, 2, 2]);
+                    let (x, y) = (cx.rng.randrange_to(1000), cx.rng.randrange_to(700));
+                    cx.st.write(city + 0xF4 + 0xC * k, &le_words(vec![kind, x, y]));
+                }
+            }
             if matches!(cx.ctx.function.as_str(), "city_has_hud_icon" | "city_draw_hud_icon" | "city_can_conduct_espionage") {
                 // Each player's espionages' slot 0x14 (player.h's Espionage::can_act), a callback.
                 let entry = cx.guests["thiscall0"].entry();

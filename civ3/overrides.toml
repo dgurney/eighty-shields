@@ -2666,6 +2666,7 @@ unknown_0074cedc = { address = 0x0072ff68 }
 # cities' three icons, the units' movement LEDs, and the pointer to the
 # cities' icons' file name.
 explosion_shade_tables = { address = 0x009c7344 }
+str_whichicon = { address = 0x00686444 }
 str_consoledrag = { address = 0x007295a4 }
 str_gcon_embassies = { address = 0x00729594 }
 str_gcon_espionage = { address = 0x00729584 }
@@ -6201,7 +6202,10 @@ level = "native"
 
 [city_espionage_menu]
 address = 0x004c18f0
-recompiled = true
+args = ["ecx=turn-city"]
+globals = { map = "map-world", screen_player = "only-of:1,2,3", text_labels = "label-table", text_buffer = "text-buffer", "popup_vtable+0x170" = "callback:thiscall6" }
+returns = "none"
+level = "native"
 
 # The governor's dialog (civ3/ui/governor.cpp), which the city screen's
 # button and key and the main screen's city menu open on the city
@@ -36182,3 +36186,11 @@ recompiled = true
 [unit_activate]
 address = 0x005c6570
 recompiled = true
+
+# An action on a city box's icon (civ3/ui/main_screen_tile_menu.cpp).
+[main_screen_box_action]
+address = 0x004eaab0
+args = ["ecx=main-screen", "turn-city", "span:-1,2", "one-of:0,2,1"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"

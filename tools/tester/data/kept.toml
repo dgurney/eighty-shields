@@ -543,6 +543,7 @@ city_draw_hud_icon = { frame = [], registers = [] }
 city_draw_order_icon = { frame = [], registers = [] }
 city_draw_production_income_icons = { frame = [], registers = [] }
 city_draw_units = { frame = [], registers = [] }
+city_espionage_menu = { frame = [], registers = [] }
 city_force_resettlement = { frame = [], registers = [] }
 city_form_after_draft = { frame = [], registers = [] }
 city_form_building_icon = { frame = [], registers = [] }
@@ -1854,6 +1855,7 @@ main_screen_auto_save_tiles = { frame = [], registers = [] }
 main_screen_auto_trade_routes = { frame = [], registers = [] }
 main_screen_automate = { frame = [], registers = [] }
 main_screen_bombing = { frame = [], registers = [] }
+main_screen_box_action = { frame = [], registers = [] }
 main_screen_bracket_key = { frame = [], registers = [] }
 main_screen_build_airfield = { frame = [], registers = [] }
 main_screen_build_barricade = { frame = [], registers = [] }

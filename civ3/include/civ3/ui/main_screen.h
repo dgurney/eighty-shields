@@ -801,6 +801,12 @@ void main_screen_wake_transported(rc::Cpu& c, MainScreen self, int32_t transport
 void main_screen_wake_all(rc::Cpu& c, MainScreen self, int32_t of);
 void main_screen_fortify_all(rc::Cpu& c, MainScreen self, int32_t of);
 void main_screen_abandon_city(rc::Cpu& c, MainScreen self, int32_t id, int32_t by);
+// An action on the city box's icon `icon` by the mouse's `button`
+// (0x004eaab0): the right button's Civilopedia page, the left's espionage
+// screen; and the city's menu of its espionage icons (0x004c18f0), which
+// acts on the one the screen's player chooses.
+void main_screen_box_action(rc::Cpu& c, MainScreen self, City city, int32_t icon, int32_t button);
+void city_espionage_menu(rc::Cpu& c, City self);
 
 // The screen's mouse (civ3/ui/main_screen_mouse.cpp), its window's slots at
 // (sx, sy) on the screen: the middle button's release (0x7c, 0x004eb090),
@@ -1007,6 +1013,8 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_wake_transported, main_screen_wake_t
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_wake_all, main_screen_wake_all);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_fortify_all, main_screen_fortify_all);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_abandon_city, main_screen_abandon_city);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_box_action, main_screen_box_action);
+CIV3_NATIVE(thiscall, civ3::ui::city_espionage_menu, city_espionage_menu);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_middle_up, main_screen_middle_up);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_left_down, main_screen_left_down);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_left_up, main_screen_left_up);
