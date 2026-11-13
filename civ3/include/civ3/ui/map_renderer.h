@@ -27,7 +27,10 @@ struct MapRendererLayout {
 	uint32_t flags;                    // 0x2dc
 	uint32_t map_at;                   // 0x2e0, the map it draws
 	uint8_t pad3[0x3e94 - 0x2e4];
-	int32_t unknown_3e94;              // 0x3e94, cleared by its start-up
+	// The city of the open city screen (city_form_button sets the map's
+	// renderer's, 0x0041b7a4; city_form_close clears it, 0x00421bfd), or
+	// null: the fog leaves only the tiles it works lit.
+	uint32_t city;                     // 0x3e94
 	uint8_t pad4[0x3e9c - 0x3e98];
 	// Its place on the screen, right and bottom exclusive, which its
 	// start-up sets [guess: the map's area].
@@ -50,7 +53,7 @@ static_assert(offsetof(MapRendererLayout, unknown_2cc) == 0x2cc);
 static_assert(offsetof(MapRendererLayout, range) == 0x2d0);
 static_assert(offsetof(MapRendererLayout, range_y) == 0x2d8);
 static_assert(offsetof(MapRendererLayout, map_at) == 0x2e0);
-static_assert(offsetof(MapRendererLayout, unknown_3e94) == 0x3e94);
+static_assert(offsetof(MapRendererLayout, city) == 0x3e94);
 static_assert(offsetof(MapRendererLayout, area_left) == 0x3e9c);
 static_assert(offsetof(MapRendererLayout, area_bottom) == 0x3ea8);
 static_assert(offsetof(MapRendererLayout, resource_sprites) == 0x3eac);
@@ -59,7 +62,7 @@ static_assert(offsetof(MapRendererLayout, resource_shadow_sprites) == 0x3eb0);
 struct MapRenderer : View<MapRenderer, MapRendererLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, grid, range_shown, grid_color, unknown_2c4, range_color, unknown_2cc, range, range_x, range_y, flags, map_at,
-	            unknown_3e94, area_left, area_top, area_right, area_bottom, resource_sprites, resource_shadow_sprites)
+	            city, area_left, area_top, area_right, area_bottom, resource_sprites, resource_shadow_sprites)
 
 	Map map() const { return {mem, map_at()}; }
 
@@ -345,6 +348,25 @@ void map_renderer_toggle_grid(rc::Cpu& c, MapRenderer self);
 // labels on it where the clean map is not shown, and the changed rectangles
 // copied to `surface` within the area.
 void map_renderer_draw_screen(rc::Cpu& c, MapRenderer self, int32_t player, uint32_t surface, int32_t a2);
+// The animator's redraw of the tiles on the main screen's list to redraw
+// (0x004c4c50): with the debug bits showing everything, the whole of the
+// renderer copied to `surface`; else, where the list holds a tile, the
+// rectangle of its tiles (from an empty one: docs/re/departures.md, "The
+// map's changed tiles' rectangle"), within the renderer's surface, copied
+// and fogged.
+void map_renderer_draw_changed(rc::Cpu& c, MapRenderer self, int32_t player, uint32_t surface);
+// The fog over the tiles under `rect` on the main screen, or the screen's
+// tiles for none (0x004c4ef0), unless the debug bits show everything: each
+// tile of an odd x + y by its four neighbours' corners, explored and lit
+// (seen now, or explored under the clean map; with a city screen open, the
+// city's worked tiles alone lit); then the surface's jgl surface's slot
+// 0xc4.
+void map_renderer_draw_fog(rc::Cpu& c, MapRenderer self, int32_t player, uint32_t surface, gaddr<int32_t> rect);
+// A tile's fog (0x004c4e40) by its corners (top, left, right and bottom,
+// bits 0 to 3): a picture of FogOfWar.pcx's 81 by each corner's 0
+// (unexplored), 1 (explored) or 2 (lit), none for all lit.
+void map_renderer_draw_fog_tile(rc::Cpu& c, MapRenderer self, int32_t player, int32_t px, int32_t py, uint32_t surface,
+                                uint32_t explored, uint32_t lit, int32_t x, int32_t y);
 // Slot 3: the renderer destroyed (map_renderer_destruct), and deleted for
 // flag 1.
 MapRenderer map_renderer_delete(rc::Cpu& c, MapRenderer self, uint32_t flags);
@@ -414,3 +436,6 @@ CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_victory_point, map_renderer_dr
 CIV3_NATIVE(thiscall, civ3::ui::map_renderer_toggle_grid, map_renderer_toggle_grid);
 CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_screen, map_renderer_draw_screen);
 CIV3_NATIVE(thiscall, civ3::ui::map_renderer_delete, map_renderer_delete);
+CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_changed, map_renderer_draw_changed);
+CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_fog, map_renderer_draw_fog);
+CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_fog_tile, map_renderer_draw_fog_tile);

@@ -21,7 +21,6 @@
 #include "civ3/ui/map_renderer.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_RECOMPILED(main_screen_tile_from_point);
 CIV3_RECOMPILED(surface_set_clip);
 CIV3_RECOMPILED(surface_draw_line);
 CIV3_HAND_WRITTEN(map_distance_sum);
@@ -45,6 +44,12 @@ CIV3_RECOMPILED(city_draw_framed);
 CIV3_RECOMPILED(map_renderer_base_draw_layers);
 CIV3_RECOMPILED(map_renderer_base_forward);
 CIV3_RECOMPILED(map_renderer_destruct);
+CIV3_HAND_WRITTEN(sprite_draw_filtered_scaled);
+CIV3_HAND_WRITTEN(surface_copy_same_area);
+CIV3_HAND_WRITTEN(surface_copy_same_rect);
+CIV3_HAND_WRITTEN(main_screen_tile_to_point);
+CIV3_HAND_WRITTEN(main_screen_tile_from_point);
+CIV3_HAND_WRITTEN(city_controls_tile);
 
 namespace civ3::ui {
 
@@ -214,7 +219,7 @@ void map_renderer_draw_tiles(rc::Cpu& c, MapRenderer self, int32_t player, int32
 				} else {
 					neighbours = seen(c, player, wx, wy, depth);
 				}
-				const int32_t w = tile_width(c, map, depth), cx = screen.center_x(), cy = screen.center_y();
+				const int32_t w = tile_width(c, map, depth), cx = screen.scroll_x(), cy = screen.scroll_y();
 				const int32_t w2 = tile_width(c, map, depth);
 				sx = static_cast<int32_t>((u32(tx) - u32(screen.screen_tile_left()) - 1) * u32(w / 2) - u32(cx % (w2 / 2)));
 				const int32_t h = tile_height(c, map, depth), h2 = tile_height(c, map, depth);
@@ -1221,6 +1226,147 @@ void map_renderer_draw_screen(rc::Cpu& c, MapRenderer self, int32_t player, uint
 	method_at(c, depth, civ3_surface_copy_rects, self.addr, {surface, changed, area});
 }
 
+void map_renderer_draw_changed(rc::Cpu& c, MapRenderer self, int32_t player, uint32_t surface) {
+	// The tiles' rectangle, the place of each and its rectangle, where the
+	// original's frame has them, as their addresses are passed on.
+	constexpr uint32_t depth = 0x38;
+	const uint32_t joined = c.esp - 0x20, rect = c.esp - 0x10, px = c.esp - 0x2c, py = c.esp - 0x30;
+	if ((debug_bits(c, depth) & reveal_all) == reveal_all) {
+		method_at(c, depth, civ3_surface_copy_same_area, self.addr,
+		          {surface, 0, 0, rc::rd32(c.mem, globals::screen_width), rc::rd32(c.mem, globals::screen_height)});
+		return;
+	}
+	const uint32_t first = rc::rd32(c.mem, globals::map_list + 4);
+	if (!first || rc::rd32(c.mem, globals::map_list + 8) == first) return;
+	const uint32_t game_map = globals::map;
+	for (int32_t i = 0; i < 4; ++i) rc::wr32(c.mem, joined + 4 * u32(i), 0);
+	for (uint32_t at = first; at != rc::rd32(c.mem, globals::map_list + 8); at += 4) {
+		method_at(c, depth + 4, civ3_main_screen_tile_to_point, globals::main_screen,
+		          {rc::rd16(c.mem, at), rc::rd16(c.mem, at + 2), px, py});
+		const int32_t w = tile_width(c, game_map, depth + 4), h = tile_height(c, game_map, depth + 4) / 2;
+		const int32_t hw = tile_width(c, game_map, depth + 4) / 2, th = tile_height(c, game_map, depth + 4);
+		const int32_t left = static_cast<int32_t>(rc::rd32(c.mem, px)) - hw, top = static_cast<int32_t>(rc::rd32(c.mem, py)) - h;
+		rc::wr32(c.mem, rect, u32(left));
+		rc::wr32(c.mem, rect + 4, u32(top));
+		rc::wr32(c.mem, rect + 8, u32(left + w));
+		rc::wr32(c.mem, rect + 0xc, u32(top + th));
+		import_at(c, depth + 4, imports::UnionRect, {joined, joined, rect});
+	}
+	rc::wr32(c.mem, joined + 8, rc::rd32(c.mem, joined + 8) + u32(tile_width(c, game_map, depth)));
+	rc::wr32(c.mem, joined + 0xc, rc::rd32(c.mem, joined + 0xc) + u32(tile_height(c, game_map, depth)));
+	const uint32_t jgl = Surface(c, surface).jgl_surface();
+	const uint32_t bounds = jgl ? virtual_at(c, depth, jgl, 0xcc) : 0;
+	import_at(c, depth, imports::IntersectRect, {joined, joined, bounds});
+	method_at(c, depth, civ3_surface_copy_same_rect, self.addr, {surface, joined});
+	method_at(c, depth, civ3_map_renderer_draw_fog, self.addr, {u32(player), surface, joined});
+}
+
+void map_renderer_draw_fog(rc::Cpu& c, MapRenderer self, int32_t player, uint32_t surface, gaddr<int32_t> rect) {
+	if ((debug_bits(c, 0x48) & reveal_all) == reveal_all) return;
+	// The corners' tiles, where the original's frame has them, as their
+	// addresses are passed on.
+	constexpr uint32_t depth = 0x54;
+	const uint32_t x0_at = c.esp - 0x44, y0_at = c.esp - 0x30, x1_at = c.esp - 0x3c, y1_at = c.esp - 0x38;
+	const auto rd = [&](uint32_t at) { return static_cast<int32_t>(rc::rd32(c.mem, at)); };
+	const int32_t left = rd(globals::screen_tile_left), right = rd(globals::screen_tile_right);
+	const int32_t top = rd(globals::screen_tile_top), bottom = rd(globals::screen_tile_bottom);
+	int32_t x0 = left, x1 = right, y0 = top, y1 = bottom;
+	if (rect.addr) {
+		const auto corner = [&](uint32_t i) { return rc::rd32(c.mem, rect.addr + 4 * i); };
+		method_at(c, depth, civ3_main_screen_tile_from_point, globals::main_screen, {corner(0), corner(1), x0_at, y0_at});
+		method_at(c, depth, civ3_main_screen_tile_from_point, globals::main_screen, {corner(2), corner(3), x1_at, y1_at});
+		x0 = wrap_x(self.map(), rd(x0_at) - 1);
+		y0 = wrap_y(self.map(), rd(y0_at) - 1);
+		x1 = wrap_x(self.map(), rd(x1_at) + 1);
+		y1 = wrap_y(self.map(), rd(y1_at) + 1);
+		method_at(c, depth, civ3_surface_set_clip, surface, {rect.addr});
+		// A range that wraps is taken on the side the screen is.
+		const int32_t width = self.map().width(), height = self.map().height();
+		if (x0 > x1) {
+			if (((left + right) & ~1) > (width & ~1)) x1 += width;
+			else x0 -= width;
+		} else if (left > x1) {
+			x0 += width;
+			x1 += width;
+		}
+		if (y0 > y1) {
+			if (((top + bottom) & ~1) > (height & ~1)) y1 += height;
+			else y0 -= height;
+		} else if (top > y1) {
+			y0 += height;
+			y1 += height;
+		}
+	}
+	const Map game_map = the_map(c);
+	const auto bit = [&] { return 1u << (civ3::player(c, u32(player)).id() & 31); };
+	const auto index = [&](int32_t x, int32_t y) {
+		return static_cast<int32_t>((u32(game_map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff);
+	};
+	for (int32_t y = y0; y <= y1; ++y)
+		for (int32_t x = x0; x <= x1; ++x) {
+			const int32_t wx = direct_at<map::wrap_x>(c, depth, game_map, x);
+			if (!((wx + direct_at<map::wrap_y>(c, depth, game_map, y)) & 1)) continue;
+			uint32_t explored = 0, lit = 0;
+			// The neighbours on the tile's corners: above, left, right and
+			// below.
+			for (int32_t k = 0; k < 4; ++k) {
+				const int32_t nx = direct_at<map::wrap_x>(c, depth, game_map, x + (k >> 1) - (k & 1));
+				const int32_t ny = direct_at<map::wrap_y>(c, depth, game_map, (k + 1) / 2 + y - 1);
+				const Map map = self.map();
+				if (nx < 0 || nx >= map.width() || ny < 0 || ny >= map.height()) continue;
+				const uint32_t corner = 1u << k;
+				if (player <= 0) explored |= corner;
+				else if (direct_at<map::tile>(c, depth, game_map, index(nx, ny)).explored() & bit()) explored |= corner;
+				if (const City city{c, self.city()}) {
+					const auto n = static_cast<int32_t>(virtual_at(c, depth, map.addr, Map::neighbor_index_slot,
+					                                               {u32(city.x()), u32(city.y()), u32(nx), u32(ny), 0x15}));
+					if (n != -1 && direct_at<cities::controls_tile>(c, depth, city, n, false)) {
+						lit |= corner;
+						explored |= corner;
+					}
+				} else if (player <= 0) {
+					lit |= corner;
+				} else {
+					// Seen now by any of the tile's ways, or explored under the
+					// clean map.
+					uint32_t seen = direct_at<map::tile>(c, depth, game_map, index(nx, ny)).visible()[0];
+					seen |= direct_at<map::tile_at>(c, depth, nx, ny).visible()[1];
+					seen |= direct_at<map::tile_at>(c, depth + 8, nx, ny).visible()[2];
+					seen |= direct_at<map::tile_at>(c, depth + 0x10, nx, ny).visible_by_recon();
+					bool on = (seen & bit()) != 0;
+					if (!on && (debug_bits(c, depth) & 1) == 1)
+						on = (direct_at<map::tile>(c, depth, game_map, index(nx, ny)).explored() & bit()) != 0;
+					if (on) lit |= corner;
+				}
+			}
+			// Where the tile is on the renderer: by the main screen's scroll,
+			// a half tile at a time.
+			const MainScreen screen = the_main_screen(c);
+			const int32_t hw = tile_width(c, self.map(), depth) / 2, hw2 = tile_width(c, self.map(), depth) / 2;
+			const int32_t px = (x - left - 1) * hw - screen.scroll_x() % hw2;
+			const int32_t hh = tile_height(c, self.map(), depth) / 2, hh2 = tile_height(c, self.map(), depth) / 2;
+			const int32_t py = (y - top - 1) * hh - screen.scroll_y() % hh2;
+			method_at(c, depth, civ3_map_renderer_draw_fog_tile, self.addr,
+			          {u32(player), u32(px), u32(py), surface, explored, lit, u32(wrap_x(self.map(), x)),
+			           u32(wrap_y(self.map(), y))});
+		}
+	if (const uint32_t jgl = Surface(c, surface).jgl_surface()) virtual_at(c, 0x48, jgl, 0xc4);
+}
+
+void map_renderer_draw_fog_tile(rc::Cpu& c, MapRenderer self, int32_t, int32_t px, int32_t py, uint32_t surface,
+                                uint32_t explored, uint32_t lit, int32_t, int32_t) {
+	// Each corner a digit of base 3, the top's the lowest.
+	uint8_t picture = 0;
+	uint8_t weight = 1;
+	for (uint32_t k = 0; k < 4; ++k, weight *= 3) {
+		if (lit & (1u << k)) picture += 2 * weight;
+		else if (explored & (1u << k)) picture += weight;
+	}
+	if (picture >= 80) return;
+	method_at(c, 8, civ3_sprite_draw_filtered_scaled, sprite_at(self, 0x41f8, picture),
+	          {surface, u32(px), u32(py), rc::rd32(c.mem, globals::explosion_shade_tables), 1, 1, scale(c), 0});
+}
+
 MapRenderer map_renderer_delete(rc::Cpu& c, MapRenderer self, uint32_t flags) {
 	method_at(c, 4, civ3_map_renderer_destruct, self.addr);
 	if (flags & 1) direct_at<crt::operator_delete>(c, 4, gaddr<void>(self.addr));
@@ -1291,3 +1437,6 @@ CIV3_ADAPTER(map_renderer_draw_victory_point, civ3::ui::map_renderer_draw_victor
 CIV3_ADAPTER(map_renderer_toggle_grid, civ3::ui::map_renderer_toggle_grid);
 CIV3_ADAPTER(map_renderer_draw_screen, civ3::ui::map_renderer_draw_screen);
 CIV3_ADAPTER(map_renderer_delete, civ3::ui::map_renderer_delete);
+CIV3_ADAPTER(map_renderer_draw_changed, civ3::ui::map_renderer_draw_changed);
+CIV3_ADAPTER(map_renderer_draw_fog, civ3::ui::map_renderer_draw_fog);
+CIV3_ADAPTER(map_renderer_draw_fog_tile, civ3::ui::map_renderer_draw_fog_tile);

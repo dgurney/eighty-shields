@@ -1491,7 +1491,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 	}
 	if (import_at(c, depth, imports::GetKeyState, {0x90}) & 1) {
 		// Num Lock: the arrows move the map by a screen's tiles.
-		const int32_t x = self.center_x(), y = self.center_y();
+		const int32_t x = self.scroll_x(), y = self.scroll_y();
 		method_at(c, depth, civ3_main_screen_tile_size, self.addr, {tile_w, tile_h});
 		const int32_t w = static_cast<int32_t>(rc::rd32(c.mem, tile_w)), h = static_cast<int32_t>(rc::rd32(c.mem, tile_h));
 		int32_t to_x = x, to_y = y;

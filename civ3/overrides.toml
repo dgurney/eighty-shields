@@ -22741,15 +22741,27 @@ level = "readable"
 returns = "none"
 globals = { jgl = "drawing-jgl" }
 
-# The animator's callees (civ3/ui/animator.cpp) [guess: what each does, by
-# what it is passed].
+# The animator's redraws of the map (civ3/ui/map_renderer.cpp).
 [map_renderer_draw_changed]
 address = 0x004c4c50
-recompiled = true
+args = ["ecx=map-renderer", "only-of:1", "map-surface"]
+globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
 
-[map_renderer_draw_overlays]
+[map_renderer_draw_fog]
 address = 0x004c4ef0
-recompiled = true
+args = ["ecx=map-renderer", "only-of:1", "map-surface", "map-rect"]
+globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_fog_tile]
+address = 0x004c4e40
+args = ["ecx=map-renderer", "only-of:1", "span:-64,1088", "span:-32,800", "map-surface", "span:0,15", "span:0,15", "view-x", "view-y"]
+globals = { map_zoomed = "map-view" }
+returns = "none"
+level = "native"
 
 [map_list_erase]
 address = 0x004f0cd0

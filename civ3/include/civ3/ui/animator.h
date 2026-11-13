@@ -37,8 +37,8 @@ struct AnimatorLayout {
 	int32_t views[8];                  // 0x191c, the middle tile's places, and those a map's width or height back where the view wraps
 	embed<Animation> marker;           // 0x193c, the animated marker of a tile in the screen's player's colours: a dragged go-to's end's, and animator_draw_marker's
 	int32_t dirty[4];                  // 0x1ac4, the rectangle drawn since the last frame
-	int32_t center_x;                  // 0x1ad4, the middle tile it last drew the map at
-	int32_t center_y;                  // 0x1ad8
+	int32_t scroll_x;                  // 0x1ad4, the main screen's scroll_x it last drew the map at
+	int32_t scroll_y;                  // 0x1ad8
 	uint8_t pad5[0x1ae0 - 0x1adc];
 	int64_t last;                      // 0x1ae0, the counter at the last frame
 	int64_t now;                       // 0x1ae8
@@ -59,7 +59,7 @@ static_assert(offsetof(AnimatorLayout, animating) == 0x1918);
 static_assert(offsetof(AnimatorLayout, views) == 0x191c);
 static_assert(offsetof(AnimatorLayout, marker) == 0x193c);
 static_assert(offsetof(AnimatorLayout, dirty) == 0x1ac4);
-static_assert(offsetof(AnimatorLayout, center_x) == 0x1ad4);
+static_assert(offsetof(AnimatorLayout, scroll_x) == 0x1ad4);
 static_assert(offsetof(AnimatorLayout, last) == 0x1ae0);
 static_assert(offsetof(AnimatorLayout, now) == 0x1ae8);
 
@@ -67,7 +67,7 @@ struct Animator : View<Animator, AnimatorLayout> {
 	using View::View;
 	CIV3_FIELDS(frequency, timers, timer_count, moving, moving_count, messages, message_count, animations, battle_effects, battle_units, map_redraw,
 	            sight_redraw, keep_cursor, present_all, unknown_1910, battle_shown, animating, shaking, views, marker, dirty,
-	            center_x, center_y, last, now)
+	            scroll_x, scroll_y, last, now)
 };
 
 inline Animator the_animator(const rc::Cpu& c) { return {c, globals::animator}; }

@@ -13,8 +13,8 @@
 #include <cstring>
 
 CIV3_HAND_WRITTEN(window_refresh);
-CIV3_RECOMPILED(map_renderer_draw_changed);
-CIV3_RECOMPILED(map_renderer_draw_overlays);
+CIV3_HAND_WRITTEN(map_renderer_draw_changed);
+CIV3_HAND_WRITTEN(map_renderer_draw_fog);
 CIV3_HAND_WRITTEN(map_list_erase);
 CIV3_RECOMPILED(form_clear);
 CIV3_RECOMPILED(form_fill_area);
@@ -129,12 +129,12 @@ void animator_update(rc::Cpu& c, Animator self) {
 	const auto view = [&](uint32_t k) { return static_cast<int32_t>(rc::rd32(c.mem, renderer.addr + 0x3e9c + 4 * k)); };
 	bool x_wrap = false, y_wrap = false;
 	if (map.wrap_flags() & Map::wraps_x) {
-		const int32_t cx = screen.center_x(), width = map.width();
+		const int32_t cx = screen.scroll_x(), width = map.width();
 		x_wrap = cx > static_cast<int32_t>(u32((zoomed() ? 0x40 : 0x80) / 2) * u32(width) - u32(view(2)) + u32(view(0)));
 	}
 	rc::wr8(c.mem, frame - x_wrap_at, x_wrap);
 	if (map.wrap_flags() & Map::wraps_y) {
-		const int32_t cy = screen.center_y(), height = map.height();
+		const int32_t cy = screen.scroll_y(), height = map.height();
 		y_wrap = cy > static_cast<int32_t>(u32((zoomed() ? 0x20 : 0x40) / 2) * u32(height) - u32(view(3)) + u32(view(1)));
 	}
 	rc::wr8(c.mem, frame - y_wrap_at, y_wrap);
@@ -148,7 +148,7 @@ void animator_update(rc::Cpu& c, Animator self) {
 		          {rc::rd32(c.mem, globals::map_list + 4), rc::rd32(c.mem, globals::map_list + 8)});
 	};
 	const int32_t player = Field<int32_t>(c.mem, globals::screen_player);
-	if (!self.map_redraw() && self.center_x() == screen.center_x() && self.center_y() == screen.center_y()) {
+	if (!self.map_redraw() && self.scroll_x() == screen.scroll_x() && self.scroll_y() == screen.scroll_y()) {
 		if (self.sight_redraw()) {
 			method_at(c, depth, civ3_map_renderer_draw_changed, renderer.addr, {u32(player), screen_surface});
 			flush();
@@ -158,11 +158,11 @@ void animator_update(rc::Cpu& c, Animator self) {
 		}
 	} else {
 		method_at(c, depth, civ3_form_clear, map_form, {state});
-		self.center_x() = screen.center_x();
-		self.center_y() = screen.center_y();
+		self.scroll_x() = screen.scroll_x();
+		self.scroll_y() = screen.scroll_y();
 		// The middle tile's places a map's width or height back, where the
 		// view wraps.
-		const int32_t cx = screen.center_x(), cy = screen.center_y();
+		const int32_t cx = screen.scroll_x(), cy = screen.scroll_y();
 		const auto views = self.views();
 		// A place a map's width (a tile's width by the zoom) or height back.
 		const auto back_x = [&] { return static_cast<int32_t>(u32(cx) - u32((zoomed() ? 0x40 : 0x80) / 2) * u32(map.width())); };
@@ -186,7 +186,7 @@ void animator_update(rc::Cpu& c, Animator self) {
 			views[3] = back_y();
 		}
 		virtual_at(c, depth, renderer.addr, MapRenderer::draw_screen, {u32(player), screen_surface, 0});
-		method_at(c, depth, civ3_map_renderer_draw_overlays, renderer.addr, {u32(player), screen_surface, 0});
+		method_at(c, depth, civ3_map_renderer_draw_fog, renderer.addr, {u32(player), screen_surface, 0});
 		flush();
 		self.map_redraw() = 0;
 		self.sight_redraw() = 0;

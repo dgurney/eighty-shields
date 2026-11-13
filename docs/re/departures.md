@@ -30,6 +30,7 @@ differs from the original and isn't listed here is a bug.
 | [The file window's frame without a JGL surface](#the-file-windows-frame-without-a-jgl-surface) | The Save or Load dialog's file window, where its window's making made no JGL surface | No frame | The frame's drawing |
 | [The spaceship screen's parts past the scenario's](#the-spaceship-screens-parts-past-the-scenarios) | The spaceship screen opened in a scenario of one to nine kinds of part | Not built | The screen's parts built, their progress, and its closing sound |
 | [A map_center directive without a number](#a-map_center-directive-without-a-number) | A popup's script line `map_center` with no number after it | Nothing centred | Whether the map is centred, and on which city |
+| [The map's changed tiles' rectangle](#the-maps-changed-tiles-rectangle) | The map's redraw of its changed tiles, unless the debug bits show everything | An empty rectangle | The rectangle copied to the screen and fogged |
 
 ## Adding a case
 
@@ -475,3 +476,19 @@ reasons cite these sections by title, so a renamed section means updating them t
 - **Differs:** whether the map is centred, and on which city.
 - **Known:** none: the tester's states give the line a number (`map-center-number`), as the
   original's outcome there depends on what its stack holds; no session plays such a script.
+
+## The map's changed tiles' rectangle
+
+- **Where:** `map_renderer_draw_changed`, 0x004c4c50, the animator's redraw of the tiles on
+  the main screen's list to redraw (`map_list`).
+- **When:** the list holds a tile and the debug bits don't show everything (the check at
+  0x004c4c78). The loop (0x004c4ccf to 0x004c4d9f) joins each tile's rectangle into the
+  local at its esp+0x1c (`UnionRect`, 0x004c4d8f), which nothing set before the first.
+- **Original:** joins the leftover rectangle with the first tile's, where it isn't empty,
+  and copies and fogs the result (`surface_copy_same_rect`, 0x004c4e1d, and
+  `map_renderer_draw_fog`, 0x004c4e2f), clipped to the renderer's surface.
+- **Rewrite:** starts from an empty rectangle, so the result is the tiles' own.
+- **Differs:** the rectangle that is copied to the screen and fogged, so the pixels of the
+  screen surface outside the changed tiles; no game state.
+- **Known:** `map_renderer_draw_changed`: the states with a tile on the list and the debug
+  bits' 8 clear; the rectangle's 16 bytes at its esp+0x1c and the calls it is passed to.

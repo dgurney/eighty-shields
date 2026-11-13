@@ -79,7 +79,7 @@ uint8_t main_screen_unit_on_screen(rc::Cpu& c, MainScreen self, Unit u, int32_t 
 uint8_t main_screen_tile_from_point(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy, gaddr<int32_t> tile_x,
                                     gaddr<int32_t> tile_y) {
 	const int32_t hh = half(tile_height(c)), hw = half(tile_width(c));
-	const int32_t px = (self.center_x() + sx) * hh, py = (self.center_y() + sy) * hw;
+	const int32_t px = (self.scroll_x() + sx) * hh, py = (self.scroll_y() + sy) * hw;
 	const int32_t cell = 2 * hw * hh, mid = half(cell);
 	// Floor divisions of the point's two diagonals by a cell.
 	int32_t a = mid - py + px;
@@ -128,9 +128,9 @@ void main_screen_center_on(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, in
 }
 
 void main_screen_center_on_tile(rc::Cpu& c, MainScreen self, int32_t px, int32_t py, int32_t, uint8_t force) {
-	const int32_t old_x = self.center_x(), old_y = self.center_y();
-	self.center_x() = px;
-	self.center_y() = py;
+	const int32_t old_x = self.scroll_x(), old_y = self.scroll_y();
+	self.scroll_x() = px;
+	self.scroll_y() = py;
 	const Map map = the_map(c);
 	const Field<int32_t> left(c.mem, globals::map_screen_rect), top(c.mem, globals::map_screen_rect + 4);
 	const Field<int32_t> right(c.mem, globals::map_screen_rect + 8), bottom(c.mem, globals::map_screen_rect + 12);
@@ -145,32 +145,32 @@ void main_screen_center_on_tile(rc::Cpu& c, MainScreen self, int32_t px, int32_t
 		if (!(map.wrap_flags() & Map::wraps_x)) {
 			const int32_t last = left - right + map_width;
 			const int32_t edge = half(tile_width(c));
-			const int32_t x = self.center_x();
-			self.center_x() = last < edge || x < edge ? edge : x > last ? last : x;
-		} else if (self.center_x() < 0) {
-			self.center_x() += map_width;
-		} else if (self.center_x() > map_width) {
-			self.center_x() -= map_width;
+			const int32_t x = self.scroll_x();
+			self.scroll_x() = last < edge || x < edge ? edge : x > last ? last : x;
+		} else if (self.scroll_x() < 0) {
+			self.scroll_x() += map_width;
+		} else if (self.scroll_x() > map_width) {
+			self.scroll_x() -= map_width;
 		}
 		const uint32_t wraps = map.wrap_flags();
-		const int32_t y = self.center_y();
+		const int32_t y = self.scroll_y();
 		if (wraps & Map::wraps_y) {
 			if (y < 0)
-				self.center_y() = y + map_height;
+				self.scroll_y() = y + map_height;
 			else if (y > map_height)
-				self.center_y() = y - map_height;
+				self.scroll_y() = y - map_height;
 		} else if (wraps & 4) {
 			const int32_t last = half(tile_height(c)) - view_height + map_height;
-			self.center_y() = last < 0 || y < 0 ? 0 : y > last ? last : y;
+			self.scroll_y() = last < 0 || y < 0 ? 0 : y > last ? last : y;
 		} else {
 			const int32_t last = map_height - view_height;
 			const int32_t edge = half(tile_height(c));
-			self.center_y() = last < edge || y < edge ? edge : y > last ? last : y;
+			self.scroll_y() = last < edge || y < edge ? edge : y > last ? last : y;
 		}
 	}
-	if (!force && old_x == self.center_x() && old_y == self.center_y()) return;
+	if (!force && old_x == self.scroll_x() && old_y == self.scroll_y()) return;
 	// The tiles shown, one more around, and the map to be drawn anew.
-	const int32_t x = self.center_x(), y = self.center_y();
+	const int32_t x = self.scroll_x(), y = self.scroll_y();
 	const int32_t first_x = (left + x) / half(tile_width(c)) - 1;
 	const int32_t last_x = (right + x) / half(tile_width(c)) + 1;
 	const int32_t first_y = (top + y) / half(tile_height(c)) - 1;
@@ -245,7 +245,7 @@ void main_screen_edge_scroll(rc::Cpu& c, MainScreen self) {
 	const uint32_t window = import_at(c, depth, imports::GetFocus, {});
 	const uint32_t instance = import_at(c, depth, imports::GetWindowLongA, {window, u32(-6)});
 	if (instance != virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_object::instance)) return;
-	int32_t x = self.center_x(), y = self.center_y();
+	int32_t x = self.scroll_x(), y = self.scroll_y();
 	const gaddr<int32_t> px(c.esp - 0x1c), py(c.esp - 0x18), width(c.esp - 0x14), height(c.esp - 0x10);
 	method_at(c, depth, civ3_window_from_pointer, self.addr, {px.addr, py.addr});
 	method_at(c, depth, civ3_window_to_screen, self.addr, {px.addr, py.addr});
@@ -259,7 +259,7 @@ void main_screen_edge_scroll(rc::Cpu& c, MainScreen self) {
 	if (mx >= across - 0x10 && mx < across) x += w / (across - mx) * 2;
 	if (my >= 0 && my < 0x10) y += -(h / (my + 1)) * 2;
 	if (my >= down - 0x10 && my < down) y += h / (down - my) * 2;
-	if (x != self.center_x() || y != self.center_y()) direct_at<main_screen_center_on_tile>(c, depth, self, x, y, 1, 0);
+	if (x != self.scroll_x() || y != self.scroll_y()) direct_at<main_screen_center_on_tile>(c, depth, self, x, y, 1, 0);
 }
 
 // The input timer's tick, while a game runs, is not quitting and is no

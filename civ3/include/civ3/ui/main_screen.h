@@ -166,8 +166,10 @@ struct MainScreenLayout {
 	uint8_t joining;                   // 0x4e95, set while J or X issues its command [guess]
 	uint8_t joining_ctrl;              // 0x4e96, whether the key had Ctrl
 	uint8_t pad5;
-	int32_t center_x;                  // 0x4e98, the tile in the middle of the map [guess]
-	int32_t center_y;                  // 0x4e9c
+	// The view's top-left corner on the map, in pixels
+	// (main_screen_center_on_tile).
+	int32_t scroll_x;                  // 0x4e98
+	int32_t scroll_y;                  // 0x4e9c
 	// The unit that the debug key's mode creates where it is clicked.
 	int32_t debug_player;              // 0x4ea0
 	int32_t debug_type;                // 0x4ea4
@@ -236,7 +238,7 @@ static_assert(offsetof(MainScreenLayout, current_unit) == 0x4d74);
 static_assert(offsetof(MainScreenLayout, scroll_speed) == 0x4db8);
 static_assert(offsetof(MainScreenLayout, screen_player) == 0x4dbc);
 static_assert(offsetof(MainScreenLayout, joining) == 0x4e95);
-static_assert(offsetof(MainScreenLayout, center_x) == 0x4e98);
+static_assert(offsetof(MainScreenLayout, scroll_x) == 0x4e98);
 static_assert(offsetof(MainScreenLayout, main_gui_open) == 0x59d5);
 static_assert(offsetof(MainScreenLayout, main_gui_units_control) == 0x59dc);
 static_assert(offsetof(MainScreenLayout, main_menu_line) == 0x2e194);
@@ -267,7 +269,7 @@ struct MainScreen : View<MainScreen, MainScreenLayout> {
 	CIV3_FIELDS(vtable, cnsl, map_messages, current_unit, double_clicked, clicked_city, clicked_box_part, clicked_unit,
 	            click_timer, scroll_speed, screen_player, unknown_4dc0, units_listed, left_held, hold_timer,
 	            dirty_area, screen_tile_left, screen_tile_right, screen_tile_top, screen_tile_bottom, dragging,
-	            drag, unknown_4e94, joining, joining_ctrl, center_x, center_y, debug_player, debug_type,
+	            drag, unknown_4e94, joining, joining_ctrl, scroll_x, scroll_y, debug_player, debug_type,
 	            debug_experience, mode_city, city_font, city_font_size, map_font, map_font_size, completed_unit_cycle, ambient_sound, blink, mode, mode_5,
 	            unknown_4ed4, turn_window, main_gui, cursor_busy_flag, main_gui_open, main_gui_units_control, turn_panel_3,
 	            turn_panel_2, turn_panel_1, cursor_handle, map_view, map_view_flags, cursor_object, selectable,

@@ -975,7 +975,7 @@ entries = ["main_screen_key_down", "main_screen_issue_command", "main_gui_button
            "map_renderer_draw_tile", "map_renderer_draw_tiles", "map_renderer_load_images",
            "map_renderer_draw_terrain", "map_renderer_draw_forests", "map_renderer_draw_mountains",
            "map_renderer_draw_irrigation", "map_renderer_draw_rivers", "map_renderer_draw_grid",
-           "map_renderer_draw_range", "map_renderer_draw_changed", "map_renderer_draw_overlays",
+           "map_renderer_draw_range", "map_renderer_draw_changed", "map_renderer_draw_fog",
            "map_renderer_set_map", "map_renderer_construct", "map_renderer_destruct",
            # The city screen's functions (#316), each by its name, which the
            # cities' city_* would take too: its form's, its lists' and its

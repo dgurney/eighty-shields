@@ -465,7 +465,7 @@ int32_t civ3::save::load_game(rc::Cpu& c, gaddr<const char> path) {
 					          {static_cast<uint32_t>(unit.x().get()), static_cast<uint32_t>(unit.y().get()), 0, 1, 0});
 				else
 					method_at(c, frame, civ3_main_screen_center_on_tile, globals::main_screen,
-					          {static_cast<uint32_t>(the_main_screen(c).center_x()), static_cast<uint32_t>(the_main_screen(c).center_y()), 0, 1});
+					          {static_cast<uint32_t>(the_main_screen(c).scroll_x()), static_cast<uint32_t>(the_main_screen(c).scroll_y()), 0, 1});
 				call_at(c, frame, civ3_units_set_animations);
 				const int32_t id = Field<int32_t>(c.mem, globals::screen_player);
 				call_at(c, frame, civ3_initialize_map_music,

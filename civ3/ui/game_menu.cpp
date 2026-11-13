@@ -174,7 +174,7 @@ CIV3_THISCALL(game_menu_show_map, 0) {
 	case 5: {
 		rc::wr8(c.mem, civ3::globals::map_zoomed, rc::rd8(c.mem, civ3::globals::map_zoomed) == 0);
 		const civ3::MainScreen ms(c, screen);
-		return civ3::method_at(c, 0, civ3_main_screen_center_on_tile, screen, {static_cast<uint32_t>(ms.center_x().get()), static_cast<uint32_t>(ms.center_y().get()), 0, 1});
+		return civ3::method_at(c, 0, civ3_main_screen_center_on_tile, screen, {static_cast<uint32_t>(ms.scroll_x().get()), static_cast<uint32_t>(ms.scroll_y().get()), 0, 1});
 	}
 	default: return item;
 	}

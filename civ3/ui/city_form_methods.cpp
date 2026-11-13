@@ -266,7 +266,7 @@ void city_form_close(rc::Cpu& c, CityForm self) {
 	Field<uint32_t>(c.mem, globals::battle_shown) &= ~1u;
 	Field<uint32_t>(c.mem, globals::map_city_shown) = 0;
 	const MainScreen screen(c, globals::main_screen);
-	call_method(c, civ3_main_screen_center_on_tile, screen.addr, {u32(screen.center_x()), u32(screen.center_y()), 0, 1});
+	call_method(c, civ3_main_screen_center_on_tile, screen.addr, {u32(screen.scroll_x()), u32(screen.scroll_y()), 0, 1});
 	direct<window_refresh>(c, Form(c, globals::main_screen));
 	direct<window_refresh>(c, Form(c, globals::main_gui));
 	call_method(c, civ3_window_present, globals::main_screen, {0});

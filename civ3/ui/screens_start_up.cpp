@@ -345,7 +345,7 @@ void map_renderer_init(rc::Cpu& c, MapRenderer self, int32_t left, int32_t top, 
 	self.area_right() = left + width;
 	self.area_bottom() = top + height;
 	call_method(c, civ3_map_renderer_set_map, self.addr, {map.addr});
-	self.unknown_3e94() = 0;
+	self.city() = 0;
 }
 
 } // namespace civ3::ui

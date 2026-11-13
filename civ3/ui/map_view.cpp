@@ -81,13 +81,13 @@ void main_screen_tile_to_point(rc::Cpu& c, MainScreen self, int32_t x, int32_t y
 	// tile, by the zoom asked anew for each.
 	{
 		const int32_t w = zoomed(c) ? 0x40 : 0x80;
-		const int32_t cx = self.center_x();
+		const int32_t cx = self.scroll_x();
 		const int32_t w2 = zoomed(c) ? 0x40 : 0x80;
 		rc::wr32(c.mem, sx.addr, u32(w / 2) * (u32(dx) - 1) - u32(cx % (w2 / 2)));
 	}
 	{
 		const int32_t h = zoomed(c) ? 0x20 : 0x40;
-		const int32_t cy = self.center_y();
+		const int32_t cy = self.scroll_y();
 		const int32_t h2 = zoomed(c) ? 0x20 : 0x40;
 		rc::wr32(c.mem, sy.addr, u32(h / 2) * (u32(dy) - 1) - u32(cy % (h2 / 2)));
 	}
