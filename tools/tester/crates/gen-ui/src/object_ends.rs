@@ -460,9 +460,98 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
             buildings(cx, edge)?
         }
         "date_copy_record" => date(cx, edge)?,
+        "main_screen_destruct" => main_screen(cx, edge)?,
+        "main_gui_destruct" => main_gui(cx)?,
+        "animator_destruct" => animator(cx, edge)?,
+        // Their members' destructors are the tester's stubs.
+        "command_button_destruct" => block(cx, 0x6DC)?,
+        // A map message (0x170 bytes) and its timer at 0x38, made in place.
+        "map_message_destruct" | "map_message_delete" => {
+            let at = block(cx, 0x170)?;
+            timer_at(cx, at + 0x38)?;
+            at
+        }
+        "progress_window_destruct" => block(cx, 0x574)?,
         _ => id_list(cx, edge)?,
     };
     int(v)
+}
+
+/// An MSVC vector of 4-byte elements (main_screen.h's map_list, animator.h's): its allocator, then
+/// no storage, or a block with some elements and room past them.
+fn vector_words(cx: &mut Cx, edge: Option<usize>) -> R<Vec<i64>> {
+    if edge == Some(0) || cx.rng.random() < 0.2 {
+        return Ok(vec![cx.rng.getrandbits(8), 0, 0, 0]);
+    }
+    let room = cx.rng.randrange(1, 6);
+    let n = cx.rng.randrange_to(room + 1);
+    let first = block(cx, 4 * room)?;
+    Ok(vec![cx.rng.getrandbits(8), first, first + 4 * n, first + 4 * room])
+}
+
+/// The main screen's global (main_screen, a static) from `offset`, `size` bytes of it as the game
+/// left them: the screen and its interface are only ever that object, too large for the data region.
+fn global_block(cx: &mut Cx, offset: i64, size: i64) -> i64 {
+    let at = cx.places["main_screen"] + offset;
+    let bytes = cx.rng.randbytes(size as usize);
+    cx.st.write(at, &bytes);
+    at
+}
+
+/// An engine timer made in place at `at` (the main screen's and the interface's), whose destructor
+/// runs as it is.
+fn timer_at(cx: &mut Cx, at: i64) -> R<()> {
+    civ3_gen_engine::engine_windows::timer_at(cx, at, "engine-timer", None)
+}
+
+/// The main screen at the game's exit (main_screen_destruct): its redraw list a vector of points,
+/// its animator's and interface's ends the stubs', its timers made, its selectable units' nodes
+/// chained by their next pointers, each node's slot 0 (its deleting destructor) a callback.
+fn main_screen(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    let at = global_block(cx, 0, 0x2FCA8);
+    let list = vector_words(cx, edge)?;
+    cx.st.write(at + 0x2E19C, &words(&list));
+    for timer in [0x2E164, 0x4E24, 0x4D88] {
+        timer_at(cx, at + timer)?;
+    }
+    let node = table(cx, &[(0, "thiscall1")])?;
+    let n = edge_or_choice(cx, edge, &[0, 1, 3]);
+    let mut next = 0;
+    for _ in 0..n {
+        let id = cx.rng.randrange_to(16);
+        next = place_bytes(cx, &words(&[node, id, next, 0]))?;
+    }
+    cx.st.write(at + 0x2E158, &d(next));
+    Ok(at)
+}
+
+/// The main interface at its end (main_gui_destruct): its popup none or one of the reset's stub,
+/// its two timers made, and its game popup's name lists (0x1123c + 0x1418 and 0x13e8) as
+/// popup-destructed's, their destructor's run; the rest its members' stubs'.
+fn main_gui(cx: &mut Cx) -> R<i64> {
+    let at = global_block(cx, 0x5450, 0x28BFC);
+    let popup = if cx.rng.random() < 0.3 { 0 } else { block(cx, 0x40)? };
+    cx.st.write(at + 0x574, &d(popup));
+    for timer in [0x16CB0, 0x16C80] {
+        timer_at(cx, at + timer)?;
+    }
+    let game_popup = at + 0x1123C;
+    for list in [0x13E8, 0x1418] {
+        cx.st.write(game_popup + list + 4, &d(cx.places["name_list_vbtable"]));
+        cx.st.write32(game_popup + list + 0x2C, 0);
+    }
+    cx.st.write32(civ3_gen_stubs::consts::POPUP_ANCHOR, game_popup);
+    Ok(at)
+}
+
+/// The animator at its end (animator_destruct): its three vectors (0x18dc, 0x18ec, 0x18fc).
+fn animator(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    let at = block(cx, 0x1AF0)?;
+    for v in [0x18DC, 0x18EC, 0x18FC] {
+        let w = vector_words(cx, edge)?;
+        cx.st.write(at + v, &words(&w));
+    }
+    Ok(at)
 }
 
 /// The in-game menu's script (its slot 0x170, GMENU_MAIN): its seven items, 0 to 6, as popup_show's stub
@@ -483,7 +572,8 @@ fn callbacks() -> Vec<(String, Guest)> {
 
 pub fn module() -> Module {
     let kinds = vec![
-        KindDecl::new("end-object", 2).guests(&[("thiscall1", None), ("thiscall0", None), ("thiscall6", None), ("game_menu_script", None)]),
+        // cdecl1 and cdecl2: the engine timers' callbacks (engine_windows::timer_at).
+        KindDecl::new("end-object", 2).guests(&[("thiscall1", None), ("thiscall0", None), ("thiscall6", None), ("game_menu_script", None), ("cdecl1", None), ("cdecl2", None)]),
         KindDecl::new("end-flags", 2),
         KindDecl::new("end-records", 1),
         KindDecl::new("end-list", 2).guests(&[("thiscall1", None)]),

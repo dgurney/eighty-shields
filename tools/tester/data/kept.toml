@@ -178,6 +178,7 @@ animator_draw_marker = { frame = [], registers = [] }
 animator_draw_units = { frame = [], registers = [] }
 animator_drop_unit = { frame = [], registers = [] }
 animator_end_message = { frame = [], registers = [] }
+animator_destruct = { frame = [], registers = [] }
 animator_end_messages = { frame = [], registers = [] }
 animator_forget_unit = { frame = [], registers = [] }
 animator_init = { frame = [], registers = [] }
@@ -873,6 +874,7 @@ combo_free_topbar = { frame = [], registers = [] }
 combo_set_buttons = { frame = [], registers = [] }
 combo_set_topbar = { frame = [], registers = [] }
 command_button_construct = { frame = [], registers = [] }
+command_button_destruct = { frame = [], registers = [] }
 compress_file = { frame = [], registers = [] }
 conquests_scenario_find = { frame = [], registers = [] }
 conquests_scenario_list_destruct = { frame = [], registers = [] }
@@ -1877,6 +1879,7 @@ luxury_list_static_destroy = { frame = [], registers = [] }
 luxury_list_static_initialize = { frame = [], registers = [] }
 main_gui_button_press = { frame = [], registers = [] }
 main_gui_click_status_panel = { frame = [], registers = [] }
+main_gui_destruct = { frame = [], registers = [] }
 main_gui_job_icon = { frame = [], registers = [] }
 main_gui_load_art = { frame = [], registers = [] }
 main_gui_set_up_command_buttons = { frame = [], registers = [] }
@@ -1928,6 +1931,7 @@ main_screen_debug_key = { frame = [], registers = [] }
 main_screen_debug_start = { frame = [], registers = [] }
 main_screen_delete = { frame = [], registers = [] }
 main_screen_destroy = { frame = [], registers = [] }
+main_screen_destruct = { frame = [], registers = [] }
 main_screen_disorder_report = { frame = [], registers = [] }
 main_screen_draw_city_hud = { frame = [], registers = [] }
 main_screen_draw_colony_labels = { frame = [], registers = [] }
@@ -2078,6 +2082,7 @@ map_job_construct = { frame = [], registers = [] }
 map_lake_within = { frame = [], registers = [] }
 map_largest_adjacent_sea = { frame = [], registers = [] }
 map_list_erase = { frame = [], registers = [] }
+map_list_destroy_range = { frame = [], registers = [] }
 map_make_climate = { frame = [], registers = [] }
 map_make_coasts = { frame = [], registers = [] }
 map_make_continents = { frame = [], registers = [] }
@@ -2094,6 +2099,8 @@ map_message_first_second = { frame = [], registers = [] }
 map_message_rect = { frame = [], registers = [] }
 map_message_show = { frame = [], registers = [] }
 map_message_time_restart = { frame = [], registers = [] }
+map_message_delete = { frame = [], registers = [] }
+map_message_destruct = { frame = [], registers = [] }
 map_military_owner_at = { frame = [], registers = [] }
 map_minimap_place = { frame = [], registers = [] }
 map_music_custom = { frame = [], registers = [] }
@@ -2894,6 +2901,7 @@ progress_frame_background_destroy = { frame = [], registers = [] }
 progress_frame_background_initialize = { frame = [], registers = [] }
 progress_window_construct = { frame = [], registers = [] }
 progress_window_delete = { frame = [], registers = [] }
+progress_window_destruct = { frame = [], registers = [] }
 progress_window_draw_frame = { frame = [], registers = [] }
 progress_window_open = { frame = [], registers = [] }
 progress_window_paint = { frame = [], registers = [] }

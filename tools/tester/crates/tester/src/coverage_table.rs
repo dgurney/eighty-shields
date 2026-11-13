@@ -4,6 +4,16 @@ use super::Unreachable;
 
 pub static EXCEPTIONS: &[Unreachable] = &[
     Unreachable {
+        name: "animator_destruct",
+        blocks: &[0x004EE900, 0x004EE935, 0x004EE967],
+        reason: "the erases' moves of the elements after the erased range, the compiler's erase(begin(), end()) of each vector: loops from the vector's last to its last, behind `cmp eax, eax` (0x004ee8f2, 0x004ee92f, 0x004ee95e), which always jumps past them",
+    },
+    Unreachable {
+        name: "main_screen_destruct",
+        blocks: &[0x004DF3BF, 0x004DF3F6, 0x004DF3FB],
+        reason: "the redraw list's erase's move of the elements after the range, a loop from its last to its last behind `cmp eax, eax` (0x004df3b1); and the vector's destructor's destroy of [first, last) (0x004df3ec), after the erase set its last to its first (0x004df3df): between them only the animator's destructor runs (0x004ee8c0), which frees the animator's vectors and destroys its animation (0x004023a0: the animation's sprites and owned object), and the list's only adder is main_screen_redraw_tile (0x004ed0c0)",
+    },
+    Unreachable {
         name: "popup_choices_destruct_members",
         blocks: &[0x00425905, 0x00425923, 0x00425941, 0x0042595C],
         reason: "the null tests of `this` less 0x20c that its casts to the members compile to: its `this` is the choices' form, 0x20c into the choices, never 0x20c: each of its 78 calls passes a member's address, the choices' form (popup_choices_destruct's 0x00425a3c, civ3/ui/popup_choices_life.cpp, and the deleting destructor's 0x00426d10) or a popup's member at 0x1674 of a popup in a global or in its caller's frame (popup_destruct's 0x00425abb, game_popup_destruct's 0x004273d0 and the inlined destructors of the popups that functions make on their stacks)",

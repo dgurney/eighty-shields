@@ -251,6 +251,16 @@ main_screen = { address = 0x009f8700, size = 0x2fca8, container = { type = "civ3
 # The vtable of the main screen's member at 0x4d70 (civ3/ui/main_screen.cpp),
 # whose only slot is its deleting destructor.
 current_unit_holder_vtable = { address = 0x0066b548, size = 4 }
+# The main screen's ends' vtables (civ3/ui/main_screen_ends.cpp): the
+# screen's form and surface part's and its CNSL record's, the main
+# interface's and its surface part's, and the
+# selectable units' list's (UnitIdList).
+main_screen_vtable = { address = 0x0066b3d8, size = 4 }
+main_screen_part_vtable = { address = 0x0066b3c4, size = 4 }
+main_screen_cnsl_vtable = { address = 0x0066b3b0, size = 4 }
+main_gui_vtable = { address = 0x0066b570, size = 4 }
+main_gui_part_vtable = { address = 0x0066b558, size = 4 }
+unit_ids_vtable = { address = 0x00666b2c, size = 4 }
 main_gui = { address = 0x009fdb50 }
 map_redraw = { address = 0x00a281c4, size = 1 }
 # Bits of the main screen's map view [guess: what needs redrawing]: a
@@ -33656,10 +33666,65 @@ args = ["ecx=main-screen", "one-of:0,1"]
 returns = "eax"
 level = "native"
 
-# The main screen's destructor (#341's), which main_screen_destroy calls on the
-# global at the game's exit.
+# The main screen's ends (civ3/ui/main_screen_ends.cpp), which
+# main_screen_destroy calls on the global at the game's exit, on the objects
+# as their destructors find them (tools/tester/crates/gen-ui/src/object_ends.rs):
+# the members' destructors are the stubs, but for the timers', made in
+# place, and the name lists' of the interface's game popup.
 [main_screen_destruct]
 address = 0x004df360
+args = ["ecx=end-object"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[main_gui_destruct]
+address = 0x004edf50
+args = ["ecx=end-object"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image", name_list_vbtable = "image" }
+returns = "none"
+level = "readable"
+
+[animator_destruct]
+address = 0x004ee8c0
+args = ["ecx=end-object"]
+returns = "none"
+level = "readable"
+
+[command_button_destruct]
+address = 0x004ee430
+args = ["ecx=end-object"]
+returns = "none"
+level = "readable"
+
+[progress_window_destruct]
+address = 0x004ee420
+args = ["ecx=end-object"]
+returns = "none"
+level = "readable"
+
+[map_message_destruct]
+address = 0x004ee4d0
+args = ["ecx=end-object"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[map_message_delete]
+address = 0x004ee530
+args = ["ecx=end-object", "one-of:0,1"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image" }
+level = "readable"
+
+[map_list_destroy_range]
+address = 0x004ed380
+args = ["int-elements", "elements-end"]
+returns = "none"
+level = "readable"
+
+# The main interface's command buttons each reset (their slot 0x170).
+[main_gui_reset_commands]
+address = 0x00551890
 recompiled = true
 
 [menu_unit_items_initialize]

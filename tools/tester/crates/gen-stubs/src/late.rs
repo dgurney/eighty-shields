@@ -232,6 +232,13 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x00498a10, "gamespy_poll", 0, true),
     (0x0047f4a0, "mp_lobby_poll", 0, true),
     (0x0049fe20, "game_popup_center_on_city", 1, true),
+    // The main screen's members whose ends are tested apart (civ3/ui/main_screen_ends.cpp): the
+    // interface's, the animator's and the navigator's (a map view).
+    (0x004edf50, "main_gui_destruct", 0, true),
+    (0x004ee8c0, "animator_destruct", 0, true),
+    (0x00578000, "advisors_map_view_destruct", 0, true),
+    // The interface's command buttons' reset (their slot 0x170), each tested apart.
+    (0x00551890, "main_gui_reset_commands", 0, true),
     (0x0054ec40, "main_menu_pick", 1, false),
     (0x0054ee20, "main_menu_draw", 0, false),
     (0x0046a3e0, "mp_key_down", 2, true),
