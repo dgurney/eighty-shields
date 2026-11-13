@@ -289,7 +289,7 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x004de6f0, "main_screen_move_unit", 3, true),
     (0x004daa70, "main_screen_issue_command", 2, true),
     (0x004cbc20, "civilopedia_show_entry", 2, true),
-    (0x005541f0, "message_log_open", 0, true),
+    (0x005541f0, "message_log_jump", 0, true),
     (0x00592d90, "load_game_dialog", 1, false),
     (0x004ecbd0, "main_screen_cities_popup", 0, true),
     (0x0056c7f0, "game_menu_show", 0, true),

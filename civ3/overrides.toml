@@ -7084,7 +7084,7 @@ args = ["ecx=civilopedia", "only-of:0,1,2,3,5,7,19,450", "bool"]
 returns = "none"
 level = "native"
 
-[message_log_open]
+[message_log_jump]
 address = 0x005541f0
 recompiled = true
 

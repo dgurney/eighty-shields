@@ -122,7 +122,7 @@ constexpr uint32_t book_year = 0x2758;
 // two players (Player::hotseat_offers's head).
 constexpr uint32_t popup_flags_password = 0x44, password_size = 0xe4;
 constexpr uint32_t game_hotseat_player = 0x158, game_master_password = 0x15d;
-constexpr uint32_t window_hidden = 0x80000000u, jgl_is_rgb565 = 0xb4, message_log_open_slot = 0x124;
+constexpr uint32_t window_hidden = 0x80000000u, jgl_is_rgb565 = 0xb4;
 constexpr uint32_t list_head = 8;
 // The game loop's mode of a loaded game with none to load [guess].
 constexpr int32_t loaded_none = 0x521;
@@ -510,7 +510,7 @@ void people_turns(rc::Cpu& c) {
 		Field<uint8_t> log_shown{c.mem, globals::main_gui_open};
 		if (!log_shown) {
 			log_shown = 1;
-			virtual_at(c, depth, globals::main_gui, message_log_open_slot);
+			virtual_at(c, depth, globals::main_gui, Window::refresh);
 		} else {
 			method_at(c, depth, civ3_window_open, globals::main_gui, {0});
 		}

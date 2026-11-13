@@ -79,7 +79,7 @@ CIV3_RECOMPILED(civilopedia_show_entry);
 CIV3_HAND_WRITTEN(diplomacy_form_do_diplomacy);
 CIV3_HAND_WRITTEN(espionage_screen_open);
 CIV3_HAND_WRITTEN(main_screen_confirm_revolution);
-CIV3_RECOMPILED(message_log_open);
+CIV3_RECOMPILED(message_log_jump);
 CIV3_HAND_WRITTEN(load_game_dialog);
 CIV3_HAND_WRITTEN(game_prepare_start);
 CIV3_HAND_WRITTEN(prefs_read_int);
@@ -1641,7 +1641,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 	case 'j': case 'x':
 		return join();
 	case 'J': case 'X':
-		method_at(c, depth, civ3_message_log_open, globals::main_gui);
+		method_at(c, depth, civ3_message_log_jump, globals::main_gui);
 		return 1;
 	case 'l': {
 		if (ctrl) {
