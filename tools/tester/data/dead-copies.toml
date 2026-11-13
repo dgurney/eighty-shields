@@ -12,7 +12,7 @@ stores = [
 	0x0058b04b, # a replay turn's constructor: the allocator at 0x24, from [esp+13h] (0x0058b041)
 	0x0058b82a, # another (0x0058b7b0): the same, from [esp+13h] (0x0058b81f)
 	0x0058beab, # a replay turn's list's, from the byte its one caller, replay_add, points it to: its [esp+13h] (0x0058b63a)
-	0x00577662, # an advisor row's copy constructor (0x00577630): the allocator at 0, from the row it copies, whose own the row's constructor takes from a byte its caller never sets (military_advisor_show's, civ3/ui/advisors.cpp); an empty class's byte, which nothing reads whatever it holds
+	0x00577662, # an advisor row's copy constructor (0x00577630): the allocator at 0, from the row it copies, whose own the row's constructor (0x00577870) takes from the top byte of its `this`, and the rows' reset's blank row (0x00577945) from [esp+13h] (0x00577936), a byte of its frame it never writes; an empty class's byte, which nothing reads whatever it holds
 	0x005b28a1, # a unit's base constructor (0x005b2850): its escorters' vector's allocator at 0x24, from [esp+13h] (0x005b289a), a byte of its frame it never writes; an empty class's byte, which nothing reads (the escorters' code copies and compares only the vector's pointers)
 	[0x004edd2a, 3, 1], # a menu unit item's padding at 0xb, copied from the blank item that main_screen_open_right_click_menu makes on its stack (0x004e8ac0), whose constructor (0x004e7ae0) sets 0 to 0xa
 ]

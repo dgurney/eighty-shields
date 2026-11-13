@@ -7,6 +7,7 @@ pub mod advisor_inputs;
 pub mod advisor_spaceship;
 pub mod advisor_wonders;
 pub mod advisor_military;
+pub mod advisor_military_rows;
 pub mod advisor_culture;
 pub mod advisor_domestic;
 pub mod advisor_espionage;
@@ -54,6 +55,7 @@ pub fn modules() -> Vec<Module> {
         advisor_wonders::module(),
         advisor_spaceship::module(),
         advisor_military::module(),
+        advisor_military_rows::module(),
         advisor_culture::module(),
         advisor_domestic::module(),
         advisor_espionage::module(),

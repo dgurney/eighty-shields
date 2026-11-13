@@ -36,6 +36,11 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the erase of the whole vector and the shrink of the resize after it: the inlined erase(begin, end) copies [end, end), which its test of the end against itself (0x004a8847) skips, and leaves the size 0, never 10 or more, so the resize to ten never takes its shrinking path (0x004a8977 to 0x004a8998)",
     },
     Unreachable {
+        name: "unit_row_reset",
+        blocks: &[0x005778AD, 0x005778AE, 0x005778BC],
+        reason: "the inlined erase(begin, end) of the row's vector copies [end, end): its loop starts at the end it compares with (0x005778a7 moves the end into eax, 0x005778a9 compares eax with it), so it never runs",
+    },
+    Unreachable {
         name: "game_has_setup_kind",
         blocks: &[0x0053929B, 0x005392A4],
         reason: "the kind of bit 0, a map of more than eight civilizations: every call pushes 2 (0x00424a0f, 0x0049352c, 0x0049383d, 0x00493a37, 0x00493ae1, 0x004f1691, 0x0054e3d1, 0x00582f31, 0x00593453, 0x0059f03e, 0x005ba77c)",

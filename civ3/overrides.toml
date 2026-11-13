@@ -24645,21 +24645,119 @@ level = "native"
 address = 0x005701c0
 recompiled = true
 
+
+
+# The military advisor's unit rows (civ3/ui/advisor_military_rows.cpp):
+# MSVC 6's vector<UnitRow>, its rows' copy and assignment, and its range
+# helpers (std::uninitialized_copy and _fill_n, std::fill and
+# copy_backward), whose rows' vector<int> they copy as its operator=
+# (0x0052e080) does.
 [unit_row_make]
 address = 0x00577870
-recompiled = true
+args = ["ecx=unit-row-place"]
+returns = "eax"
+level = "native"
+
+[unit_row_reset]
+address = 0x005778a0
+args = ["ecx=unit-row"]
+returns = "none"
+level = "native"
+
+[unit_row_copy]
+address = 0x00577630
+args = ["unit-row-place-or-null", "unit-row"]
+returns = "none"
+level = "native"
+
+[unit_row_assign]
+address = 0x005776e0
+args = ["ecx=unit-row", "unit-row"]
+returns = "eax"
+level = "native"
+
+[unit_rows_size]
+address = 0x00576db0
+args = ["ecx=unit-rows"]
+returns = "eax"
+level = "native"
+
+[unit_rows_destroy]
+address = 0x005771a0
+args = ["ecx=unit-rows", "unit-rows-from", "unit-rows-to"]
+returns = "none"
+level = "native"
+
+[unit_rows_copy]
+address = 0x005772b0
+args = ["ecx=unit-rows", "unit-rows-from", "unit-rows-to", "unit-row-place"]
+returns = "eax"
+level = "native"
+
+[unit_rows_fill_n]
+address = 0x005772f0
+args = ["ecx=unit-rows", "unit-row-place", "unit-rows-count", "unit-row"]
+returns = "none"
+level = "native"
+
+[unit_rows_fill]
+address = 0x00577320
+args = ["unit-rows-first", "unit-rows-to", "unit-row"]
+returns = "none"
+dead_args = true
+level = "native"
+
+[unit_rows_copy_backward]
+address = 0x005774a0
+args = ["unit-rows-first", "unit-rows-to", "unit-rows-dest-end"]
+returns = "eax"
+dead_args = true
+level = "native"
+
+[unit_rows_erase]
+address = 0x00577120
+args = ["ecx=unit-rows", "unit-rows-from", "unit-rows-to"]
+returns = "eax"
+level = "native"
+
+[unit_rows_insert]
+address = 0x00576de0
+args = ["ecx=unit-rows", "unit-rows-at", "unit-rows-count", "unit-row"]
+returns = "none"
+level = "native"
+
+[unit_rows_resize]
+address = 0x005769d0
+args = ["ecx=unit-rows", "unit-rows-count", "unit-row"]
+returns = "none"
+level = "native"
+
+[unit_rows_free]
+address = 0x00576990
+args = ["ecx=unit-rows"]
+returns = "none"
+level = "native"
 
 [unit_rows_reset]
 address = 0x005778e0
+args = ["ecx=unit-rows"]
+globals = { scenario_unit_type_count = "only-of:0,1,5,17,24,31" }
+returns = "none"
+level = "native"
+
+# The rows' freeing in the unwinding of an exception through the advisor's
+# constructor or destructor: its only callers are their unwind funclets
+# (0x0065fc68 and 0x0065fc8e, of the constructor's frame, `this` at
+# ebp-0x30; 0x0065fec8 and 0x0065fed6, of the destructor's, at ebp-0x18),
+# which the hand-written ones have none of.
+[unit_rows_unwind_free]
+address = 0x00577f10
 recompiled = true
 
 [unit_rows_out_of_range]
 address = 0x005771d0
 recompiled = true
 
-[unit_rows_erase]
-address = 0x00577120
-recompiled = true
 
 # The units' static objects (civ3/game/unit_statics.cpp): the flak list's
 # constructor, and the destructors that atexit is given for it, the
@@ -24705,13 +24803,7 @@ address = 0x0052d870
 args = ["ecx=int-vector", "pointer:1"]
 level = "native"
 
-[unit_row_reset]
-address = 0x005778a0
-recompiled = true
 
-[unit_rows_resize]
-address = 0x005769d0
-recompiled = true
 
 [int_vector_destruct]
 address = 0x0058ac80

@@ -11,6 +11,79 @@
 
 namespace civ3::ui {
 
+// A row of the list by type: MSVC 6's vector<int> of its units' ids, then
+// its count of them, its unit type and whether it is listed.
+struct UnitRowLayout {
+	uint8_t allocator;                 // 0x00, an empty class's byte, which nothing reads
+	uint8_t pad1[3];
+	gaddr<int32_t> first;              // 0x04
+	gaddr<int32_t> last;               // 0x08
+	gaddr<int32_t> end;                // 0x0c
+	int32_t count;                     // 0x10, the ids used of the vector's
+	int32_t type;                      // 0x14, -1 for none
+	uint8_t listed;                    // 0x18
+	uint8_t pad19[3];
+};
+static_assert(offsetof(UnitRowLayout, first) == 0x04);
+static_assert(offsetof(UnitRowLayout, count) == 0x10);
+static_assert(offsetof(UnitRowLayout, type) == 0x14);
+static_assert(offsetof(UnitRowLayout, listed) == 0x18);
+static_assert(sizeof(UnitRowLayout) == 0x1c);
+
+struct UnitRow : View<UnitRow, UnitRowLayout> {
+	using View::View;
+	CIV3_FIELDS(allocator, first, last, end, count, type, listed)
+	static constexpr uint32_t size = sizeof(UnitRowLayout);
+	static constexpr uint32_t count_at = offsetof(UnitRowLayout, count), type_at = offsetof(UnitRowLayout, type),
+	                          listed_at = offsetof(UnitRowLayout, listed);
+};
+
+// The rows of the list by type (the screen's 0x5b8 for its player's, 0x5d4
+// for the other's): MSVC 6's vector<UnitRow>, then whether they are made,
+// how many are, and the player they list.
+struct UnitRowsLayout {
+	uint8_t allocator;                 // 0x00
+	uint8_t pad1[3];
+	gaddr<UnitRowLayout> first;        // 0x04
+	gaddr<UnitRowLayout> last;         // 0x08
+	gaddr<UnitRowLayout> end;          // 0x0c
+	uint8_t listed;                    // 0x10
+	uint8_t pad11[3];
+	int32_t row_count;                 // 0x14
+	int32_t player;                    // 0x18, -1 for none
+};
+static_assert(offsetof(UnitRowsLayout, listed) == 0x10);
+static_assert(offsetof(UnitRowsLayout, row_count) == 0x14);
+static_assert(offsetof(UnitRowsLayout, player) == 0x18);
+static_assert(sizeof(UnitRowsLayout) == 0x1c);
+
+struct UnitRows : View<UnitRows, UnitRowsLayout> {
+	using View::View;
+	CIV3_FIELDS(allocator, first, last, end, listed, row_count, player)
+};
+
+// The rows' operations, MSVC 6's vector<UnitRow>'s (0x00576db0 to
+// 0x005778e0): a row made and emptied; a row copied into new memory (none
+// at null) and assigned; the table's count, a range of it destroyed, copied
+// into new rows, filled with copies of a row, assigned a row and copied
+// backward; and the table's erase, insert, resize and free. The reset
+// empties it and makes as many rows as the scenario has unit types.
+UnitRow unit_row_make(rc::Cpu& c, UnitRow self);
+void unit_row_reset(rc::Cpu& c, UnitRow self);
+void unit_row_copy(rc::Cpu& c, uint32_t to, uint32_t from);
+uint32_t unit_row_assign(rc::Cpu& c, UnitRow self, uint32_t other);
+int32_t unit_rows_size(rc::Cpu& c, uint32_t self);
+void unit_rows_destroy(rc::Cpu& c, uint32_t self, uint32_t first, uint32_t last);
+uint32_t unit_rows_copy(rc::Cpu& c, uint32_t self, uint32_t first, uint32_t last, uint32_t to);
+void unit_rows_fill_n(rc::Cpu& c, uint32_t self, uint32_t to, uint32_t n, uint32_t value);
+void unit_rows_fill(rc::Cpu& c, uint32_t first, uint32_t last, uint32_t value);
+uint32_t unit_rows_copy_backward(rc::Cpu& c, uint32_t first, uint32_t last, uint32_t to);
+uint32_t unit_rows_erase(rc::Cpu& c, uint32_t self, uint32_t first, uint32_t last);
+void unit_rows_insert(rc::Cpu& c, uint32_t self, uint32_t at, uint32_t n, uint32_t value);
+void unit_rows_resize(rc::Cpu& c, uint32_t self, uint32_t n, uint32_t value);
+void unit_rows_free(rc::Cpu& c, uint32_t self);
+void unit_rows_reset(rc::Cpu& c, UnitRows self);
+
 // The player the screen shows (its 0x35c4), or -1.
 int32_t military_advisor_shown_player(rc::Cpu& c, uint32_t self);
 
@@ -110,6 +183,21 @@ void military_advisor_draw_cities(rc::Cpu& c, uint32_t self, int32_t player);
 
 } // namespace civ3::ui
 
+CIV3_NATIVE(thiscall, civ3::ui::unit_row_make, unit_row_make);
+CIV3_NATIVE(thiscall, civ3::ui::unit_row_reset, unit_row_reset);
+CIV3_NATIVE(cdecl, civ3::ui::unit_row_copy, unit_row_copy);
+CIV3_NATIVE(thiscall, civ3::ui::unit_row_assign, unit_row_assign);
+CIV3_NATIVE(thiscall, civ3::ui::unit_rows_size, unit_rows_size);
+CIV3_NATIVE(thiscall, civ3::ui::unit_rows_destroy, unit_rows_destroy);
+CIV3_NATIVE(thiscall, civ3::ui::unit_rows_copy, unit_rows_copy);
+CIV3_NATIVE(thiscall, civ3::ui::unit_rows_fill_n, unit_rows_fill_n);
+CIV3_NATIVE(cdecl, civ3::ui::unit_rows_fill, unit_rows_fill);
+CIV3_NATIVE(cdecl, civ3::ui::unit_rows_copy_backward, unit_rows_copy_backward);
+CIV3_NATIVE(thiscall, civ3::ui::unit_rows_erase, unit_rows_erase);
+CIV3_NATIVE(thiscall, civ3::ui::unit_rows_insert, unit_rows_insert);
+CIV3_NATIVE(thiscall, civ3::ui::unit_rows_resize, unit_rows_resize);
+CIV3_NATIVE(thiscall, civ3::ui::unit_rows_free, unit_rows_free);
+CIV3_NATIVE(thiscall, civ3::ui::unit_rows_reset, unit_rows_reset);
 CIV3_NATIVE(thiscall, civ3::ui::advisor_say_snippet, advisor_say_snippet);
 CIV3_NATIVE(thiscall, civ3::ui::military_advisor_lay_out_rows, military_advisor_lay_out_rows);
 CIV3_NATIVE(thiscall, civ3::ui::military_unit_captured, military_unit_captured);
