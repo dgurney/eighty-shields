@@ -359,6 +359,17 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             cx.st.write(at, &bytes);
             int(at)
         }
+        "rules-part" => {
+            // A scenario's rules part (scenario.h, its 0x1c on): the default rules' kind (0 others, 1
+            // conquests.biq's, 2 civ3F.bix's), that loaded last, a byte, and the rules' file of its own or none.
+            let file: &[u8] = cx.rng.choice(&[&b""[..], b"", b"Mod.biq"]);
+            let mut bytes = vec![cx.rng.randrange_to(3) as u8, cx.rng.randrange_to(3) as u8, cx.rng.randrange_to(2) as u8];
+            bytes.extend_from_slice(file);
+            bytes.resize(0x107, 0);
+            let at = place(cx, 0x108)?;
+            cx.st.write(at, &bytes);
+            int(at)
+        }
         "resource-index" => {
             // GOOD records of 0x5c bytes, each its type (0x3c) one of the three.
             let n = cx.rng.randrange(1, 9);
@@ -494,6 +505,7 @@ pub fn module() -> Module {
         KindDecl::new("text-room", 1),
         KindDecl::new("resource-index", 1),
         KindDecl::new("case-text", 1),
+        KindDecl::new("rules-part", 1),
         KindDecl::new("building-index", 1),
         KindDecl::new("foreign-leader", 1),
         KindDecl::new("advisor-line", 1),

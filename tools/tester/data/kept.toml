@@ -3175,6 +3175,7 @@ scenario_resize_worker_jobs = { frame = [], registers = [] }
 scenario_resize_world_sizes = { frame = [], registers = [] }
 scenario_resolve = { frame = [], registers = [] }
 scenario_row_draw = { frame = [], registers = [] }
+scenario_rules_file_name = { frame = [], registers = [] }
 scenario_run = { frame = [], registers = [] }
 scenario_save_to_stream = { frame = [], registers = [] }
 scenario_screen_button = { frame = [], registers = [] }
@@ -3270,6 +3271,7 @@ scroll_track_sprite_initialize = { frame = [], registers = [] }
 search_path_find = { frame = [], registers = [] }
 search_path_fopen = { frame = [], registers = [] }
 search_path_set_folder = { frame = [], registers = [] }
+section_mask_set_all = { frame = [], registers = [] }
 serialize_game_data = { frame = [], registers = [] }
 shade_tables_make = { frame = [], registers = [] }
 shortsort = { frame = [], registers = [] }

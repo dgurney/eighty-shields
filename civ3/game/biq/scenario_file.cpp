@@ -503,7 +503,8 @@ constexpr uint32_t idc_wait = 0x7f02;
 constexpr uint32_t none = 0xffffffff;
 
 // The file the default rules are taken from: the scenario's rules_file, or
-// that of its rules_kind (0x0059b650 with its argument set).
+// that of its rules_kind (scenario_rules_file_name, 0x0059b650, with its
+// argument set).
 uint32_t default_rules(const Scenario& s) {
 	if (s.rules_file().bytes()[0]) return s.rules_file().addr;
 	return s.rules_kind() == 2 ? civ3::globals::str_civ3f_bix : civ3::globals::str_conquests_biq;

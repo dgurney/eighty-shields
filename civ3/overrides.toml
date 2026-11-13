@@ -37095,3 +37095,19 @@ globals = { map = "map-world" }
 returns = "st0"
 precision = [24, 53]
 level = "readable"
+
+# Its callers' mask is a local of theirs (scenario_load_default, 0x0059b28a,
+# and scenario_load_sequence), which they hand-write inline.
+[section_mask_set_all]
+address = 0x0059b630
+args = ["ecx=pointer"]
+returns = "none"
+level = "readable"
+
+# Its callers' scenario's rules part (its 0x1c), with their flag
+# (scenario_load_default, scenario_load_sequence), which they hand-write
+# inline.
+[scenario_rules_file_name]
+address = 0x0059b650
+args = ["ecx=rules-part", "bool"]
+level = "readable"

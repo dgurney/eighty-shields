@@ -327,6 +327,7 @@ pub const UI_ORDER: &[&str] = &[
     "resource-index",
     "building-index",
     "case-text",
+    "rules-part",
     "text-room",
     "quip-advisor",
     "start-scenario",

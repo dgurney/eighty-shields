@@ -239,7 +239,8 @@ void load_art(Cpu& c, Scenario s, bool keep) {
 }
 
 // The default rules' file: the scenario's rules file where it names one,
-// else its rules kind's (0x0059b650 with its argument set).
+// else its rules kind's (scenario_rules_file_name, 0x0059b650, with its
+// argument set).
 int32_t load_default(Cpu& c, Scenario s, bool with_third) {
 	constexpr uint32_t depth = 0x24;
 	const uint32_t mask = c.esp - 0x14;
@@ -400,3 +401,18 @@ CIV3_ADAPTER(scenario_load_default, civ3::scenario::load_default);
 CIV3_ADAPTER(scenario_load, civ3::scenario::load);
 CIV3_ADAPTER(scenario_set_script_path, civ3::scenario::set_script_path);
 CIV3_ADAPTER(prefs_read_fdt, civ3::scenario::read_calendar);
+
+// The rules part of a scenario (its 0x1c on: rules_kind, then rules_file at
+// 3 into it). A loader's request mask of its five words, every section
+// asked (0x0059b630); and the file of its default rules (0x0059b650): with
+// `own`, its rules_file where it names one, else civ3F.bix's for a
+// rules_kind of 2 and conquests.biq's for any other. The scenario's loads
+// inline both.
+CIV3_THISCALL(section_mask_set_all, 0) {
+	for (uint32_t k = 0; k < 5; ++k) rc::wr32(c.mem, c.ecx + 4 * k, 0xffffffff);
+	return c.eax;
+}
+CIV3_THISCALL(scenario_rules_file_name, 1) {
+	if (static_cast<uint8_t>(A(0)) && rc::rd8(c.mem, c.ecx + 3)) return c.ecx + 3;
+	return rc::rd8(c.mem, c.ecx) == 2 ? globals::str_civ3f_bix : globals::str_conquests_biq;
+}
