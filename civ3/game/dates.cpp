@@ -20,7 +20,6 @@ CIV3_HAND_WRITTEN(date_haab);
 CIV3_HAND_WRITTEN(date_month_days);
 CIV3_HAND_WRITTEN(date_tzolkin);
 CIV3_HAND_WRITTEN(sprintf);
-CIV3_RECOMPILED(date_set_turn_weeks);
 CIV3_RECOMPILED(process_text_snippet);
 CIV3_RECOMPILED(text_buffer_check_ptr);
 CIV3_RECOMPILED(text_param_int);
@@ -205,6 +204,16 @@ int32_t units_at_turn(rc::Cpu& c, Date, uint32_t turn) {
 	return i32(units + turn);
 }
 
+// The date at `turn` of a scale of weeks (0x005df080): the time scale's
+// weeks then, from the start's week, as weeks (from 0) of years of 52 from
+// the start's year. Returns the week, from 1.
+uint32_t set_turn_weeks(rc::Cpu& c, Date d, uint32_t turn) {
+	const int32_t weeks = i32(u32(units_at_turn(c, d, turn)) + u32(field(c, globals::game_setup_start_week)) - 1);
+	d.year() = i32(u32(field(c, globals::game_setup_start_year)) + u32(weeks / 52));
+	d.week() = weeks % 52;
+	return u32(weeks % 52 + 1);
+}
+
 } // namespace civ3::date
 
 // The text of the game's date into `out` (format_current(out)): a date of
@@ -235,7 +244,7 @@ CIV3_CDECL(date_format_current) {
 		d.year() = i32(u32(i / 12) + u32(year));
 		break;
 	}
-	case Date::weeks: civ3::method_at(c, depth, civ3_date_set_turn_weeks, d.addr, {u32(turn)}); break;
+	case Date::weeks: civ3::direct_at<civ3::date::set_turn_weeks>(c, depth, d, u32(turn)); break;
 	default: break;
 	}
 	civ3::call_at(c, depth, civ3_date_format, {out, d.addr});
@@ -293,3 +302,4 @@ CIV3_THISCALL(date_copy_record, 1) {
 
 CIV3_ADAPTER(date_construct, civ3::date::construct);
 CIV3_ADAPTER(date_units_at_turn, civ3::date::units_at_turn);
+CIV3_ADAPTER(date_set_turn_weeks, civ3::date::set_turn_weeks);

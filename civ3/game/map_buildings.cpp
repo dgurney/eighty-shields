@@ -22,14 +22,14 @@
 
 CIV3_RECOMPILED(deferred_delete);
 CIV3_HAND_WRITTEN(trade_net_recompute_resources);
-CIV3_RECOMPILED(airfield_construct);
+CIV3_HAND_WRITTEN(airfield_construct);
 CIV3_HAND_WRITTEN(airfield_place);
-CIV3_RECOMPILED(radar_tower_construct);
+CIV3_HAND_WRITTEN(radar_tower_construct);
 CIV3_HAND_WRITTEN(radar_tower_place);
-CIV3_RECOMPILED(outpost_construct);
+CIV3_HAND_WRITTEN(outpost_construct);
 CIV3_HAND_WRITTEN(outpost_place);
-CIV3_RECOMPILED(colony_construct);
-CIV3_RECOMPILED(victory_location_construct);
+CIV3_HAND_WRITTEN(colony_construct);
+CIV3_HAND_WRITTEN(victory_location_construct);
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(victory_location_place);
 CIV3_HAND_WRITTEN(operator_new);

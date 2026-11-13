@@ -460,6 +460,8 @@ void set_turn(rc::Cpu& c, Date d, int32_t turn);
 // units `turn` turns come to (civ3/game/dates.cpp).
 uint32_t construct(rc::Cpu& c, Date d);
 int32_t units_at_turn(rc::Cpu& c, Date unread, uint32_t turn);
+// The date at `turn` of a scale of weeks: its week and year; the week from 1.
+uint32_t set_turn_weeks(rc::Cpu& c, Date d, uint32_t turn);
 } // namespace date
 
 // The history book's years since its last showing (thiscall on the book,
@@ -526,6 +528,7 @@ CIV3_NATIVE(thiscall, civ3::world::power_ranking, game_power_ranking);
 CIV3_NATIVE(thiscall, civ3::date::set_turn, date_set_turn);
 CIV3_NATIVE(thiscall, civ3::date::construct, date_construct);
 CIV3_NATIVE(thiscall, civ3::date::units_at_turn, date_units_at_turn);
+CIV3_NATIVE(thiscall, civ3::date::set_turn_weeks, date_set_turn_weeks);
 CIV3_NATIVE(thiscall, civ3::history::years_since, history_years_since);
 CIV3_NATIVE(cdecl, civ3::world::people_turns, game_people_turns);
 CIV3_NATIVE(cdecl, civ3::world::game_loop, game_loop);

@@ -162,6 +162,7 @@ airbase_list_delete = { frame = [], registers = [] }
 airbase_list_destroy = { frame = [], registers = [] }
 airbase_list_initialize = { frame = [], registers = [] }
 airbase_reset_airlift = { frame = [], registers = [] }
+airfield_construct = { frame = [], registers = [] }
 airfield_item_delete = { frame = [], registers = [] }
 airfield_place = { frame = [], registers = [] }
 airfield_remove = { frame = [], registers = [] }
@@ -889,6 +890,7 @@ civilopedia_worker_job_picture = { frame = [], registers = [] }
 clamp_int = { frame = [], registers = [] }
 close_button_sprites_destroy = { frame = [], registers = [] }
 close_button_sprites_initialize = { frame = [], registers = [] }
+colony_construct = { frame = [], registers = [] }
 colony_item_delete = { frame = [], registers = [] }
 colony_list_delete = { frame = [], registers = [] }
 colony_list_destroy = { frame = [], registers = [] }
@@ -1061,6 +1063,7 @@ date_month_days = { frame = [], registers = [] }
 date_read = { frame = [], registers = [] }
 date_record_size = { frame = [], registers = [] }
 date_set_turn = { frame = [], registers = [] }
+date_set_turn_weeks = { frame = [], registers = [] }
 date_tzolkin = { frame = [], registers = [] }
 date_units_at_turn = { frame = [], registers = [] }
 date_write = { frame = [], registers = [] }
@@ -2372,6 +2375,7 @@ opengl_stipple_off = { frame = [], registers = [] }
 opengl_stipple_on = { frame = [], registers = [] }
 operator_delete = { frame = [], registers = [] }
 operator_new = { frame = [], registers = [] }
+outpost_construct = { frame = [], registers = [] }
 outpost_item_delete = { frame = [], registers = [] }
 outpost_list_delete = { frame = [], registers = [] }
 outpost_list_destroy = { frame = [], registers = [] }
@@ -2971,6 +2975,7 @@ pump_paint_step = { frame = [], registers = [] }
 qsort = { frame = [], registers = [] }
 race_in_play = { frame = [], registers = [] }
 race_player = { frame = [], registers = [] }
+radar_tower_construct = { frame = [], registers = [] }
 radar_tower_item_delete = { frame = [], registers = [] }
 radar_tower_list_delete = { frame = [], registers = [] }
 radar_tower_list_destroy = { frame = [], registers = [] }
@@ -4386,6 +4391,7 @@ unused_popup_sprite_8_initialize = { frame = [], registers = [] }
 unused_popup_sprite_9_destroy = { frame = [], registers = [] }
 unused_popup_sprite_9_initialize = { frame = [], registers = [] }
 vector_out_of_range = { frame = [], registers = [] }
+victory_location_construct = { frame = [], registers = [] }
 victory_location_item_delete = { frame = [], registers = [] }
 victory_location_list_delete = { frame = [], registers = [] }
 victory_location_list_destroy = { frame = [], registers = [] }

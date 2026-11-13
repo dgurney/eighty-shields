@@ -320,9 +320,18 @@ colony_list = { address = 0x00a52e50, size = 0x18 }
 victory_location_vtable = { address = 0x00670300, size = 0x14 }
 victory_location_item_vtable = { address = 0x006702fc, size = 4 }
 colony_vtable = { address = 0x00670318, size = 0x14 }
+colony_item_vtable = { address = 0x00670314, size = 4 }
 airfield_vtable = { address = 0x00670330, size = 0x14 }
+airfield_item_vtable = { address = 0x0067032c, size = 4 }
 outpost_vtable = { address = 0x00670348, size = 0x14 }
+outpost_item_vtable = { address = 0x00670344, size = 4 }
 radar_tower_vtable = { address = 0x00670360, size = 0x14 }
+radar_tower_item_vtable = { address = 0x0067035c, size = 4 }
+# And their FOURCCs.
+str_clny = { address = 0x0072f63c, size = 5 }
+str_aibs = { address = 0x0072f644, size = 5 }
+str_outp = { address = 0x0072f64c, size = 5 }
+str_radt = { address = 0x0072f654, size = 5 }
 # A landmass's DataIO's vtable and its list item's, which its constructor
 # sets (civ3/game/continents.cpp), and its FOURCC.
 continent_vtable = { address = 0x0067050c, size = 0x14 }
@@ -8470,7 +8479,8 @@ level = "native"
 
 [airfield_construct]
 address = 0x005dad00
-recompiled = true
+args = ["ecx=pointer:0x34"]
+level = "readable"
 
 # The buildings' placement (civ3/game/map_buildings.cpp), as colony_place's:
 # its makers pass a new object, the id of its slot, a place of the map and
@@ -8484,7 +8494,8 @@ level = "native"
 
 [radar_tower_construct]
 address = 0x005db7d0
-recompiled = true
+args = ["ecx=pointer:0x30"]
+level = "readable"
 
 [radar_tower_place]
 address = 0x005db850
@@ -8495,7 +8506,8 @@ level = "native"
 
 [outpost_construct]
 address = 0x005db230
-recompiled = true
+args = ["ecx=pointer:0x30"]
+level = "readable"
 
 [outpost_place]
 address = 0x005db2b0
@@ -16904,11 +16916,13 @@ recompiled = true
 
 [colony_construct]
 address = 0x005da860
-recompiled = true
+args = ["ecx=pointer:0x30"]
+level = "readable"
 
 [victory_location_construct]
 address = 0x005dbce0
-recompiled = true
+args = ["ecx=pointer:0x30"]
+level = "readable"
 
 [tutorial_load]
 address = 0x005b0b50
@@ -35831,11 +35845,11 @@ args = ["only-of:0", "span:0,12", "span:-4000,2050"]
 globals = { text_labels = "label-table", text_buffer = "text-buffer", date_calendar = "one-of:0,1,2,3,4", haab_months = "image:strings", tzolkin_days = "image:strings", days_per_year = "image", haab_day_offset = "image", haab_month_offset = "image", tzolkin_number_offset = "image", tzolkin_day_offset = "image", str_date_number_name = "image", str_date_long_count = "image", str_two_texts = "image", date_long_count_text = "date-mayan-text", date_mayan_text = "date-mayan-text", date_haab_text = "date-mayan-text", date_tzolkin_text = "date-mayan-text" }
 level = "readable"
 
-# A date set to a turn's weeks (#341's 0x005df080), which the current
-# date's text calls.
+# A date set to a turn's weeks, which the current date's text calls.
 [date_set_turn_weeks]
 address = 0x005df080
-recompiled = true
+args = ["ecx=date", "turn"]
+level = "native"
 
 # The game's base's constructor (#336).
 [game_base_construct]
