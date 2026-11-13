@@ -2728,7 +2728,6 @@ game_setup_turn_limit = { address = 0x009c4110 }
 # rules' bits of its check boxes, in their order (the last, 0x20000, all of
 # them); its limits' popups (the default rules' and a scenario's) and each
 # limit's entry; and its custom leader's names and gender.
-str_leader_title_line = { address = 0x0072d07c, size = 12 }
 str_question_mark = { address = 0x0072d078, size = 2 }
 str_percent_s = { address = 0x00685334, size = 3 }
 player_setup_rule_bits = { address = 0x0066e290, size = 0x4c }

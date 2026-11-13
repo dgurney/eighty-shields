@@ -207,7 +207,7 @@ void player_setup_draw_leader_title(rc::Cpu& c, PlayerSetup self, int32_t limit)
 		const uint32_t name = own(custom.leader_name()) ? custom.leader_name().addr : of_civ(biq::Civilization::get_leader_name);
 		const uint32_t title =
 		    own(custom.leader_title()) ? custom.leader_title().addr : of_civ(biq::Civilization::get_leader_title);
-		call(c, civ3_format_text, {globals::temp_str, globals::str_leader_title_line, title, name, label(c, 0x398), noun});
+		call(c, civ3_format_text, {globals::temp_str, globals::str_four_texts, title, name, label(c, 0x398), noun});
 		// Its traits in brackets after it.
 		bool any = false;
 		for (int32_t k = 0; k < 8; ++k) {
@@ -226,7 +226,7 @@ void player_setup_draw_leader_title(rc::Cpu& c, PlayerSetup self, int32_t limit)
 		const auto or_unknown = [&](const auto& field) { return own(field) ? field.addr : globals::str_question_mark; };
 		const uint32_t noun = or_unknown(custom.noun()), name = or_unknown(custom.leader_name()),
 		               title = or_unknown(custom.leader_title());
-		call(c, civ3_format_text, {globals::temp_str, globals::str_leader_title_line, title, name, label(c, 0x398), noun});
+		call(c, civ3_format_text, {globals::temp_str, globals::str_four_texts, title, name, label(c, 0x398), noun});
 	}
 	set_font(c, self, self.heading_font().get());
 	const int32_t height =
