@@ -14168,9 +14168,7 @@ globals = { jgl = "drawing-jgl" }
 
 [button_destruct]
 address = 0x00416000
-args = ["ecx=city-production-button"]
-returns = "none"
-level = "native"
+recompiled = true
 
 [button_delete]
 address = 0x00416060
@@ -14396,27 +14394,27 @@ level = "native"
 # Every caller asks for 100 slots: the cities' (civ3/game/city.cpp), the start's (civ3/game/start_up.cpp) and the inserts' and puts' (civ3/game/id_list.cpp).
 [id_list_reset]
 address = 0x0056bc60
-args = ["ecx=id-list", "only-of:100"]
+args = ["ecx=slot-list", "only-of:100"]
 returns = "none"
 level = "native"
 
 # Every caller passes 1, its objects to the deferred deletion: the citizens' renewal (civ3/game/city.cpp), the new game's (civ3/game/new_game.cpp) and the start's (civ3/game/start_up.cpp).
 [id_list_clear]
 address = 0x004c9220
-args = ["ecx=id-list", "only-of:1"]
+args = ["ecx=slot-list", "only-of:1"]
 returns = "none"
 level = "native"
 
 [id_list_grow]
 address = 0x004c22c0
-args = ["ecx=id-list-with-slots"]
+args = ["ecx=slot-list-with-slots"]
 returns = "none"
 level = "native"
 
 [deferred_delete]
 address = 0x005b0380
 args = ["ecx=pointer:8"]
-globals = { deferred_deletions = "id-list-global" }
+globals = { deferred_deletions = "slot-list-global" }
 returns = "none"
 level = "native"
 
@@ -35734,19 +35732,18 @@ level = "readable"
 
 [surface_slot_init]
 address = 0x00414910
-args = ["ecx=pointer:0x300", "int32", "int32", "int32", "int32"]
+test = "pcx"
 level = "readable"
 
-# Callers reach the surface slots only through vtables, so nothing bounds
-# their arguments.
+# The surface's slots are tested in the pcx test's scripts.
 [surface_slot_create]
 address = 0x00414930
-args = ["ecx=pointer:0x300", "int32", "int32", "int32"]
+test = "pcx"
 level = "readable"
 
 [surface_slot_release]
 address = 0x00414940
-args = ["ecx=pointer:0x300"]
+test = "pcx"
 level = "readable"
 
 [form_slot_present]

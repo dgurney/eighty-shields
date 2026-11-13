@@ -1173,7 +1173,7 @@ fn late_0(t: &mut Tables) {
         (0x00597db0, "scenario_write_world_sizes"), (0x0059a5e0, "scenario_save_to_stream"),
         (0x0059a440, "scenario_load_from_stream"), (0x0059b030, "scenario_load"),
         (0x00598580, "scenario_resolve"), (0x004c59e0, "map_resource_sprite"), (0x005fc710, "surface_init"),
-        (0x005fc7b0, "surface_create"), (0x005fc5f0, "surface_release"),
+        (0x005fc5f0, "surface_release"),
         (0x005fc820, "pcx_read"), (0x005f8080, "sprite_copy_surface"), (0x005f7f90, "sprite_from_surface"),
         (0x006021e0, "window_set_rect"), (0x00609d90, "window_set_host"), (0x00607260, "window_show"),
         (0x0060b050, "button_create"), (0x0060b370, "button_set_tooltip"), (0x0055a270, "player_leader_name"),

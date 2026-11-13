@@ -61,9 +61,10 @@ use civ3_gen_world::files::one_file;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-pub const NAMES: [&str; 15] = [
+pub const NAMES: [&str; 18] = [
     "pcx_decode", "pcx_decode16", "pcx_decode8", "dotted_hline16", "dotted_vline16", "dotted_hline8", "dotted_vline8", "surface_construct", "surface_delete", "surface_destruct", "surface_release",
-    "surface_init", "surface_create", "pcx_read", "pcx_image_size",
+    "surface_init", "surface_create", "pcx_read", "pcx_image_size", "surface_slot_init", "surface_slot_create",
+    "surface_slot_release",
 ];
 
 // The world, at the start of BIG: what the stubs and guest methods read. The flc test's stubs, which
@@ -159,7 +160,12 @@ const OP_INIT: i64 = 13;
 const OP_CREATE: i64 = 14;
 const OP_READ: i64 = 15;
 const OP_IMAGE_SIZE: i64 = 16;
-const CALLS: [(i64, &str, i64); 15] = [
+// The surface's vtable slots 0 to 2 (civ3/game/folded_methods.cpp), which call init without flags, create
+// and release.
+const OP_SLOT_INIT: i64 = 17;
+const OP_SLOT_CREATE: i64 = 18;
+const OP_SLOT_RELEASE: i64 = 19;
+const CALLS: [(i64, &str, i64); 18] = [
     (OP_DECODE, "pcx_decode", 5),
     (OP_DECODE16, "pcx_decode16", 5),
     (OP_DECODE8, "pcx_decode8", 5),
@@ -175,6 +181,9 @@ const CALLS: [(i64, &str, i64); 15] = [
     (OP_CREATE, "surface_create", 3),
     (OP_READ, "pcx_read", 5),
     (OP_IMAGE_SIZE, "pcx_image_size", 3),
+    (OP_SLOT_INIT, "surface_slot_init", 4),
+    (OP_SLOT_CREATE, "surface_slot_create", 3),
+    (OP_SLOT_RELEASE, "surface_slot_release", 0),
 ];
 // The cdecl one, whose arguments the driver pops.
 const CDECL: &str = "pcx_image_size";
@@ -582,6 +591,18 @@ impl Script {
 
     fn create(self, width: i64, height: i64, bits: i64) -> Script {
         self.op(OP_CREATE, SURF_AT, &[width, height, bits])
+    }
+
+    fn slot_init(self, width: i64, height: i64, bits: i64, flags: i64) -> Script {
+        self.op(OP_SLOT_INIT, SURF_AT, &[width, height, bits, flags])
+    }
+
+    fn slot_create(self, width: i64, height: i64, bits: i64) -> Script {
+        self.op(OP_SLOT_CREATE, SURF_AT, &[width, height, bits])
+    }
+
+    fn slot_release(self) -> Script {
+        self.op(OP_SLOT_RELEASE, SURF_AT, &[])
     }
 
     fn read_full(mut self, path: Option<&[u8]>, flags: i64, palette: i64, first: i64, count: i64, obj: i64) -> Script {
@@ -1049,6 +1070,11 @@ fn surface_cases(rng: &mut Random) -> Vec<Case> {
         }
     }
     cases.push(Case::empty(Script::default().init(10, 10, 8, 0, 1, SURF_AT).init(300, 200, 16, 0, 2, SURF_AT).release(SURF_AT).create(5, 5, 8)));
+    // The surface's slots, as its vtable reaches them, with and without the delegate.
+    cases.push(Case::empty(Script::default().slot_init(10, 10, 8, 1).slot_create(5, 5, 16).slot_release()));
+    for delegate in [false, true] {
+        cases.push(Case { delegate, own_palette: PALETTE_AT, ..Case::empty(Script::default().slot_create(40, 30, 8).slot_release()) });
+    }
     cases
 }
 

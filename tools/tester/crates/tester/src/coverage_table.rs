@@ -38,11 +38,6 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the same as int_vector_resize's for its pairs: a capacity past 0x7fffffff (0x0058bfdd); the inlined insert at the end, whose move of the elements after the place (0x0058c0a6) and branch for elements after it (0x0058c0cc to 0x0058c121) never run; and the shrink's erase of [end, end) (0x0058c14c)",
     },
     Unreachable {
-        name: "int_vector_assign",
-        blocks: &[0x0052E107, 0x0052E12B, 0x0052E171, 0x0052E1AD, 0x0052E1BD],
-        reason: "the other vector without storage, or this one, past the first test: an empty other vector has as few elements as any (0x0052e0b9), so the later paths always have one with storage (0x0052e107, 0x0052e171, 0x0052e1ad), and this one has more room than elements only with storage (0x0052e12b); and a count past 0x7fffffff (0x0052e1bd)",
-    },
-    Unreachable {
         name: "lava_at",
         blocks: &[0x004F72CB],
         reason: "the range error: its one call, world_climate's (0x004f4525, civ3/game/world_turn.cpp), comes after the resize of the lava to its three tiles (0x004f44f2) and asks for one of them, and the resize's operator new fails only where the heap runs out",
