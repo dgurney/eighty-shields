@@ -708,6 +708,28 @@ impl Edge {
             let snip = with_deps(lines, vec![stub1.clone(), stub2.clone()]);
             self.test(snip, "call", code.join(" ; "), StateGen::new(cons)).nstates = 16;
         }
+        // A call that ends the state, as the tester's _exit does by reading the exit address
+        // (driver.rs, EXIT), then a jump to itself, as the copies of functions that end in a call
+        // that does not return have (generate.rs, seal). Lifted, the jump is a loop with no way
+        // out, which Clang deleted with every path into it (#354).
+        let faults = stub(lines!["mov eax, dword ptr [0x0e0e0000]", "ret"]);
+        let (l, d) = (t::label("l"), t::label("d"));
+        let lines = lines![
+            "popfd",
+            format!("mov byte ptr [{f}], 1"),
+            "test eax, eax",
+            format!("jz {d}"),
+            format!("mov byte ptr [{f}], 2"),
+            format!("{d}:"),
+            format!("call {}", faults.name),
+            format!("{l}:"),
+            format!("jmp {l}")
+        ];
+        let test = self.test(with_deps(lines, vec![faults]), "jump to itself", "call that faults ; jmp $", StateGen::new(Vec::new()));
+        test.nstates = 8;
+        test.traps = true;
+        // Unmapped, as the copies' tests have it, rather than filled on demand.
+        test.opts |= OPT_NO_DEMAND;
         // ret n
         for n in [0, 4, 8, 0x10] {
             let lines = if n != 0 { lines!["popfd", format!("ret {n}")] } else { lines!["popfd", "ret"] };

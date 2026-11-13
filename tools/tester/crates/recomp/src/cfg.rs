@@ -199,6 +199,28 @@ impl Function {
     pub fn insns(&self) -> impl Iterator<Item = &Insn> {
         self.blocks.iter().flat_map(|b| b.insns.iter())
     }
+
+    /// The blocks from which no path leaves the function (a `jmp $`, or a loop with no exit): only
+    /// a call that does not return or a non-local jump gets out of them.
+    pub fn endless(&self) -> FxSet<u32> {
+        let leaves = |b: &Block| {
+            !matches!(b.kind, Kind::Fall | Kind::Jmp | Kind::Jcc) || b.succs.iter().any(|s| !self.has_block(*s))
+        };
+        let mut preds: FxMap<u32, Vec<u32>> = FxMap::default();
+        for b in &self.blocks {
+            for s in &b.succs {
+                preds.entry(*s).or_default().push(b.start);
+            }
+        }
+        let mut out: FxSet<u32> = self.blocks.iter().map(|b| b.start).collect();
+        let mut todo: Vec<u32> = self.blocks.iter().filter(|b| leaves(b)).map(|b| b.start).collect();
+        while let Some(va) = todo.pop() {
+            if out.remove(&va) {
+                todo.extend(preds.get(&va).into_iter().flatten());
+            }
+        }
+        out
+    }
 }
 
 /// A table of a code section's instructions, decoded at every byte: the CFGs

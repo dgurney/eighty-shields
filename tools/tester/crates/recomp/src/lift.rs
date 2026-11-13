@@ -997,6 +997,7 @@ impl<'a> FunctionLifter<'a> {
             // Reads flags its caller set before the call (published in c.rflags).
             hdr.push("    rc::split_eflags(c, c.rflags, cf, pf, zf, sf, of);".to_string());
         }
+        let endless = f.endless();
         for (idx, b) in f.blocks.iter().enumerate() {
             let va = b.start;
             let next = f.blocks.get(idx + 1).map(|n| n.start);
@@ -1005,6 +1006,9 @@ impl<'a> FunctionLifter<'a> {
             self.tmp = 0;
             self.pending = 0;
             self.flushed = false;
+            if endless.contains(&va) {
+                self.w("rc::spin();");
+            }
             if let Err(LiftError(msg)) = self.lift_block(idx, b, next) {
                 let at = if self.ip != 0 { self.ip } else { va };
                 self.w("RC_SYNC_OUT;");

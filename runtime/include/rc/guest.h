@@ -416,6 +416,14 @@ RC_ATOMIC_OPS(32)
 void cpuid(uint32_t& eax, uint32_t& ebx, uint32_t& ecx, uint32_t& edx);
 void rdtsc(uint32_t& eax, uint32_t& edx);
 
+// Begins each block of a guest loop that has no way out (a `jmp $`). C++ lets a compiler
+// assume that a loop without volatile or atomic accesses, I/O or synchronisation ends
+// ([intro.progress]), and Clang deletes every path into one, the code before it included.
+inline void spin() {
+	volatile uint8_t pass = 0;
+	(void)pass;
+}
+
 // --------------------------------------------------- string instructions
 
 #define RC_STR_ARGS Cpu &c, uint8_t *m, uint32_t &eax, uint32_t &ecx, uint32_t &esi, uint32_t &edi

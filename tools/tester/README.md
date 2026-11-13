@@ -680,7 +680,7 @@ Like the main tester, the self-check requires `--long` for explicit tracing.
 - `edge` (`crates/gen/src/gen_edge.rs`): hand-written edge cases (counts, multiply/divide
   overflow and #DE, bit tests with far offsets, string instructions with
   `rep` and DF=1, atomics, also on unaligned addresses, high-byte registers,
-  lazy flags whose operands change before use, calls, `ret n`, loops, switch tables, also ones whose
+  lazy flags whose operands change before use, calls, `ret n`, loops, a jump to itself after a call that ends the state, switch tables, also ones whose
   bounding compare does not hold on every path to the jump, flags passed
   between functions, `popfd` of the system flags IF, IOPL, NT, AC and ID,
   the CPU probes' ID and AC toggles, jumps that resume a running function:
