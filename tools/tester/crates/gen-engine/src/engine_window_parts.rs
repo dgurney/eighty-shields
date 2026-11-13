@@ -110,9 +110,9 @@ fn window_jgl(cx: &mut Cx) -> R<()> {
 /// Rectangles of the screen the game presents: a control's, a form's, the whole screen.
 pub const SCREEN_RECTS: [[i64; 4]; 5] = [[0, 0, 1024, 768], [10, 20, 210, 44], [700, 600, 1020, 660], [0, 0, 0, 0], [-8, -8, 40, 40]];
 
-// The tester's reserved dword 0x17c (engine_windows' engine-jgl-loader uses it in
+// The tester's reserved dword 0xd8 (engine_windows' engine-jgl-loader uses it in
 // engine_load_jgl's own tests, which do not stub it).
-const ENGINE_START_JGL: i64 = DATA + 0x17C;
+const ENGINE_START_JGL: i64 = DATA + 0xD8;
 
 fn sprite(k: i64) -> i64 {
     // Where the tester keeps the image's array (an address of the image, as the callers' lea

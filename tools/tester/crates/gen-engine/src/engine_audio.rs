@@ -18,7 +18,7 @@ use crate::common::*;
 
 pub const CREATED: i64 = DATA + 0x168;
 pub const DEVICE: i64 = DATA + 0x16C;
-const FIRST_CELL: i64 = DATA + 0x174;
+const FIRST_CELL: i64 = DATA + 0xD4;
 const LAST_CELL: i64 = DATA + 0x178;
 
 pub const GUEST_NAMES: &[&str] = &[

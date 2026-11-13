@@ -264,7 +264,7 @@ pub mod ui {
     // The mark of a state whose world links the tiles' effects (the animator's queue's), in which the
     // stub of their removal gives the effect's next one of the list, as the removal does: elsewhere a
     // tile's effect is random bytes, which the stub must not read.
-    pub const EFFECTS_MARK: i64 = DATA + 0x128;
+    pub const EFFECTS_MARK: i64 = DATA + 0xC8;
     pub const EFFECTS_MAGIC: i64 = 0x54434645;
     // The choices' list's vbtable, as its constructor sets it (0x00671a9c): its virtual
     // bases' offsets from the vbtable's place, +4; and all five of the class's, by where
@@ -366,5 +366,59 @@ pub mod spaceship {
     use super::DATA;
     // The milliseconds that timeGetTime's stub gives in the spaceship screen's update's test, which each read
     // moves on by 0 to 63 of the queue's: the screen's loop refreshes it each 32.
-    pub const CLOCK: i64 = DATA + 0x128;
+    pub const CLOCK: i64 = DATA + 0xD0;
+}
+
+/// The fixed slots of the data region (below harness::FIXED_SLOTS_END, which no placement takes) are
+/// constants spread over the crates, `const NAME: i64 = DATA + 0x..;`, a dword each. Two names at one
+/// place let one test's mark pass for another's (MEASURED_MARK and POINT_TILE, BIQ_WRITE_MARK with
+/// EFFECTS_MARK and CLOCK, BIQ_WRITE_RULES and PUMP_CLEARS, BATTLE_PREFS_MARK and FIRST_CELL, POOL and
+/// ENGINE_START_JGL shared places); a name that two crates share is one slot and must have one place.
+#[cfg(test)]
+mod fixed_slots {
+    use std::collections::BTreeMap;
+    use std::path::Path;
+
+    fn sources(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
+        for e in std::fs::read_dir(dir).expect("a crates directory") {
+            let p = e.expect("an entry").path();
+            if p.is_dir() {
+                if p.file_name().is_some_and(|n| n != "tests" && n != "target") {
+                    sources(&p, out);
+                }
+            } else if p.extension().is_some_and(|x| x == "rs") {
+                out.push(p);
+            }
+        }
+    }
+
+    #[test]
+    fn no_two_slots_share_a_place() {
+        let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let mut files = Vec::new();
+        sources(&crates, &mut files);
+        let mut by_place: BTreeMap<i64, BTreeMap<String, String>> = BTreeMap::new();
+        let mut by_name: BTreeMap<String, i64> = BTreeMap::new();
+        for f in files {
+            for (n, line) in std::fs::read_to_string(&f).expect("a source").lines().enumerate() {
+                let Some(rest) = line.trim().trim_start_matches("pub ").strip_prefix("const ") else { continue };
+                let Some((name, value)) = rest.split_once(": i64 = DATA + 0x") else { continue };
+                let Some(hex) = value.strip_suffix(';') else { continue };
+                let place = i64::from_str_radix(hex, 16).expect("a hex offset");
+                let at = format!("{}:{}", f.display(), n + 1);
+                assert!(place % 4 == 0 && place < civ3_gen::harness::FIXED_SLOTS_END, "{at}: {name} is no fixed dword slot");
+                if let Some(&other) = by_name.get(name) {
+                    assert_eq!(other, place, "{at}: {name} has two places");
+                }
+                by_name.insert(name.to_owned(), place);
+                by_place.entry(place).or_default().insert(name.to_owned(), at);
+            }
+        }
+        let shared: Vec<String> = by_place
+            .iter()
+            .filter(|(_, names)| names.len() > 1)
+            .map(|(place, names)| format!("DATA + {place:#x}: {:?}", names))
+            .collect();
+        assert!(shared.is_empty(), "fixed slots shared: {shared:#?}");
+    }
 }

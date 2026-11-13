@@ -107,10 +107,10 @@ pub const SURFACE_BITS: i64 = OUT + 0x7C0;
 // The byte that pump_frame's stub clears, where a state has one (Ctx::pump_clears): a map message's
 // waiting byte, which its first second's timer callback (0x004ee500) clears in the game as the pump's
 // message loop runs it.
-pub const PUMP_CLEARS: i64 = DATA + 0x150;
+pub const PUMP_CLEARS: i64 = DATA + 0xCC;
 // The tile main_screen_tile_from_point's stub writes where its out pointers say, where a state has one
 // (Ctx::point_tile): x in the low half and y in the high, 0 for none, which leaves them as they are.
-pub const POINT_TILE: i64 = DATA + 0x6C;
+pub const POINT_TILE: i64 = DATA + 0xC4;
 pub const TEXT_LINES: i64 = DATA + 0xF0;
 pub const TEXT_LEFT: i64 = DATA + 0xF4;
 pub const TEXT_LINE_AT: i64 = DATA + 0xF8;
