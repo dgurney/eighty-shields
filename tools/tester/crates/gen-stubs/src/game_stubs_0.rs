@@ -703,7 +703,7 @@ fn game_stubs_0_6(t: &mut Tables) {
     t.game("city_show_production_done", g(2, rl(&["ret 8"])).this().game());
     t.game("game_wonder_built", g(1, rl(&["ret 4"])).this().game());
     t.game("city_do_production", g(0, rl(&["ret"])).this().game());
-    t.game("building_text_kind", g(1, rl(&["ret"])).game());
+    t.game("building_civilopedia_kind", g(1, rl(&["ret"])).game());
     t.game("civilopedia_link", g(2, rl(&["ret 8"])).this().game());
     t.game("civilopedia_find_key", g(1, rl(&["ret 4"])).this().game());
     // The foreign advisor's base class and what it shows.

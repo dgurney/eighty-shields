@@ -182,6 +182,22 @@ pub const JOB_TECH: i64 = 0x48;
 pub const JOB_RESOURCES: i64 = 0x4C;
 
 /// A real GAME record's object, each file's (real_biq::game_setup), once.
+/// The GAME section's start date and time scale, a real scenario's, which a turn's date reads.
+pub(super) fn real_time_scale(cx: &mut Cx) {
+    if GAMES.is_empty() {
+        return;
+    }
+    let g = cx.rng.choice_ref(&GAMES);
+    for (name, off, size) in [("game_setup_start_month", 0x30, 0xC), ("game_setup_time_units", 0x60, 0x1C)] {
+        if let Some(&at) = cx.places.get(name) {
+            cx.st.write(at, &g[off..off + size]);
+        }
+    }
+    if let Some(&at) = cx.places.get("game_setup_time_units") {
+        cx.st.write(at - 0x1C, &g[0x44..0x60]);
+    }
+}
+
 static GAMES: LazyLock<Vec<Vec<u8>>> = LazyLock::new(|| real_biq::file_records("GAME").iter().filter_map(|b| real_biq::game_setup(b)).map(|g| g.0).collect());
 /// The real TECH records in memory, and those of them with flags (a few techs of a scenario's have each
 /// one), once.
@@ -256,19 +272,8 @@ pub fn phase_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         let by: Vec<i64> = (0..32).map(|p| [0, 0, 0, 5, 40, 300][((mix >> (3 + p)) % 6) as usize]).collect();
         cx.st.write(city + CITY_CULTURE, &le_words(by));
     }
-    // The GAME section's start date and time scale, a real scenario's, which a turn's date reads (the history's
-    // turns).
-    if !GAMES.is_empty() {
-        let g = cx.rng.choice_ref(&GAMES);
-        for (name, off, size) in [("game_setup_start_month", 0x30, 0xC), ("game_setup_time_units", 0x60, 0x1C)] {
-            if let Some(&at) = cx.places.get(name) {
-                cx.st.write(at, &g[off..off + size]);
-            }
-        }
-        if let Some(&at) = cx.places.get("game_setup_time_units") {
-            cx.st.write(at - 0x1C, &g[0x44..0x60]);
-        }
-    }
+    // The GAME section's start date and time scale, which a turn's date reads (the history's turns).
+    real_time_scale(cx);
     // The barbarians, now and then, else the city's owner; but a spy's is a civilization's, as the barbarians
     // have none. In a world of deals now and then only, as the barbarians make none.
     let civilization = cx.ctx.get::<SpyWorld>().is_some() || cx.ctx.civ_world;

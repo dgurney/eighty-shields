@@ -188,3 +188,12 @@ int32_t civ3::biq::building::write(rc::Cpu& c, Building b, gaddr<CrtFile> file) 
 }
 
 CIV3_ADAPTER(biq_building_write, civ3::biq::building::write);
+
+// building_civilopedia_kind(b): the kind of b's Civilopedia entry
+// (Civilopedia::Kind), which its links name: a great wonder's, a small
+// wonder's, or an improvement's.
+CIV3_CDECL(building_civilopedia_kind) {
+	const uint32_t traits = civ3::Ptr<Building>(c.mem, civ3::globals::scenario_buildings)[A(0)].characteristics();
+	if (traits & Building::wonder) return 0xa;
+	return (traits & Building::small_wonder) ? 0xb : 5;
+}

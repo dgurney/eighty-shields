@@ -47,7 +47,7 @@ CIV3_HAND_WRITTEN(civilopedia_find_key);
 CIV3_HAND_WRITTEN(city_improvement_gold);
 CIV3_HAND_WRITTEN(city_improvement_shields);
 CIV3_HAND_WRITTEN(text_param_int);
-CIV3_RECOMPILED(building_text_kind);
+CIV3_HAND_WRITTEN(building_civilopedia_kind);
 CIV3_HAND_WRITTEN(button_show_tip_now);
 CIV3_RECOMPILED(mp_message_make);
 CIV3_RECOMPILED(mp_message_send);
@@ -475,7 +475,7 @@ void city_form_improvement_popup(rc::Cpu& c, CityForm self, int32_t building) {
 		}
 		case improvement_entry: {
 			call_at(c, depth, civ3_tooltip_hide);
-			const uint32_t kind = call_at(c, depth, civ3_building_text_kind, {b});
+			const uint32_t kind = call_at(c, depth, civ3_building_civilopedia_kind, {b});
 			const int32_t link = direct_at<civilopedia_link>(c, depth, pedia, building, s32(kind));
 			direct_at<civilopedia_show_entry>(c, depth, pedia, link, uint8_t{1});
 			break;

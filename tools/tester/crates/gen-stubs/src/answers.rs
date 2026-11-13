@@ -535,7 +535,7 @@ fn returns_1(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("calloc", pointer("a block, or null", true));
     d.insert("realloc", pointer("a block, or null", true));
     d.insert("operator_new", pointer("a block, or null", true));
-    d.insert("building_text_kind", one_of(&[5, 0xa, 0xb], "10 for a wonder, else 11, or 5 for a small wonder"));
+    d.insert("building_civilopedia_kind", one_of(&[5, 0xa, 0xb], "its Civilopedia entry kind: 10 for a wonder, 11 for a small wonder, else 5"));
     d.insert("foreign_advisor_next_word_kind", span(0, 2, "the foreign advisor's next word's kind (0x3754), 0 to 2"));
     d.insert("player_leader_gender", span(0, 1, "a leader's gender"));
     d.insert("player_color", span(0, 0xffffff, "a colour, three bytes of the palette's"));

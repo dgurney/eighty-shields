@@ -27,7 +27,7 @@
 CIV3_HAND_WRITTEN(player_civ_noun);
 CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(text_param_link);
-CIV3_RECOMPILED(building_text_kind);
+CIV3_HAND_WRITTEN(building_civilopedia_kind);
 CIV3_HAND_WRITTEN(civilopedia_link);
 CIV3_RECOMPILED(message_log_add_summary);
 CIV3_HAND_WRITTEN(advisors_open);
@@ -190,7 +190,7 @@ void show_production_done(rc::Cpu& c, City city, int32_t type, int32_t id) {
 	call_at(c, depth, civ3_text_param_string, {1, city.name().addr, none, none});
 	const Civilopedia pedia(c, globals::civilopedia);
 	const auto link = [&](int32_t t, int32_t k) { return direct_at<ui::civilopedia_link>(c, depth, pedia, t, k); };
-	const auto improvement_link = [&](int32_t b) { return link(b, s32(call_at(c, depth, civ3_building_text_kind, {u32(b)}))); };
+	const auto improvement_link = [&](int32_t b) { return link(b, s32(call_at(c, depth, civ3_building_civilopedia_kind, {u32(b)}))); };
 	const uint32_t unit_name = type == City::unit ? Ptr<biq::UnitType>(c.mem, globals::scenario_unit_types)[u32(id)].name().addr : 0;
 	if (type == City::improvement) {
 		const uint32_t name = ::building(c, id).name().addr;
@@ -246,7 +246,7 @@ void main_screen_wonder_started(rc::Cpu& c, MainScreen self, int32_t player, int
 	call_at(c, depth + 4, civ3_text_param_string, {0, noun, none, none});
 	const uint32_t name = ::building(c, b).name().addr;
 	call_at(c, depth + 4, civ3_text_param_string, {1, name, none, none});
-	const uint32_t kind = call_at(c, depth + 4, civ3_building_text_kind, {u32(b)});
+	const uint32_t kind = call_at(c, depth + 4, civ3_building_civilopedia_kind, {u32(b)});
 	const uint32_t link = method_at(c, depth + 4, civ3_civilopedia_link, globals::civilopedia, {u32(b), kind});
 	call_at(c, depth + 4, civ3_text_param_link, {0, name, link});
 	virtual_at(c, depth + 4, self.addr + main_screen_popup, Popup::text_slot,
@@ -387,7 +387,7 @@ void wonder_movie_play(rc::Cpu& c, uint32_t self, int32_t building, City city) {
 	const uint32_t title = method_at(c, depth, civ3_government_leader_title, globals::leader_titles, {u32(government), gender});
 	call_at(c, depth, civ3_text_param_string, {0, title, none, none});
 	call_at(c, depth, civ3_text_param_string, {1, city.name().addr, none, none});
-	const uint32_t kind = call_at(c, depth, civ3_building_text_kind, {u32(building)});
+	const uint32_t kind = call_at(c, depth, civ3_building_civilopedia_kind, {u32(building)});
 	const uint32_t link = method_at(c, depth, civ3_civilopedia_link, globals::civilopedia, {u32(building), kind});
 	call_at(c, depth, civ3_text_param_link, {0, ::building(c, building).name().addr, link});
 	const uint32_t script = resolve(rd(globals::script_file));
@@ -522,7 +522,7 @@ void wonder_movie_click(Cpu& c, uint32_t self, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 4;
 	if (!in_movie(c, self, x, y)) return;
 	const uint32_t building = rc::rd32(c.mem, self + splash_building);
-	const uint32_t kind = call_at(c, depth + 4, civ3_building_text_kind, {building});
+	const uint32_t kind = call_at(c, depth + 4, civ3_building_civilopedia_kind, {building});
 	const uint32_t link = method_at(c, depth + 4, civ3_civilopedia_link, globals::civilopedia, {building, kind});
 	method_at(c, depth, civ3_civilopedia_show_entry, globals::civilopedia, {link, 1});
 }

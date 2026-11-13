@@ -289,6 +289,7 @@ pub const CIV_COPYING: &[&str] = &["trader-screen", "phase-player", "phase-spawn
 pub const FIRST: &[&str] = &[
     "turn-city",
     "turn-city-item",
+    "turn-city-buildings",
     "metropolis-city",
     "turn-city-improvement",
     "turn-city-unit",
@@ -443,6 +444,34 @@ const TRIPLE_GUESTS: Guests = &[
     ("thiscall0_type", None),
     ("city_defenders_wanted", None),
 ];
+
+/// The first turn whose date's year is 0 (dates.cpp: the start year and the time scale's units), for a
+/// scale of years, if any of its first thousand turns has it.
+fn year_zero_turn(cx: &mut Cx) -> Option<i64> {
+    let get = |cx: &mut Cx, name: &str, at: i64| cx.places.get(name).and_then(|&g| cx.st.read_word32(g + at)).map(|v| v as i32 as i64);
+    if get(cx, "game_setup_time_unit", 0)? != 0 {
+        return None;
+    }
+    let start = get(cx, "game_setup_start_year", 0)?;
+    let mut parts = Vec::new();
+    for k in 0..7 {
+        parts.push((get(cx, "game_setup_time_units", 4 * k - 0x1C)?, get(cx, "game_setup_time_units", 4 * k)?));
+    }
+    let (mut year, mut turn) = (start, 0);
+    for (turns, units) in parts {
+        for _ in 0..turns.max(0) {
+            if year == 0 {
+                return Some(turn);
+            }
+            year += units;
+            turn += 1;
+            if turn > 1000 {
+                return None;
+            }
+        }
+    }
+    (year == 0).then_some(turn)
+}
 
 /// What this module adds to the city query, once its world has them.
 #[derive(Default)]
@@ -2950,6 +2979,20 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             citizen_items_deletable(cx, city)?;
             int(city + 0x1C)
         }
+        "turn-city-buildings" => {
+            // A city's buildings (BINF, 0xa8 into it), whose improvements' age city_building_age gives by the
+            // turn's date: a real scenario's time scale.
+            let city = make_world(cx, edge, true)?;
+            phase::real_time_scale(cx);
+            // Now and then the turn whose year is 0 where the scale counts years and passes it, which the age
+            // takes as 1.
+            if let Some(turn) = year_zero_turn(cx) {
+                if cx.rng.random() < 0.3 {
+                    cx.st.write32(cx.places["game"] + 0x54, turn);
+                }
+            }
+            int(city + 0xA8)
+        }
         "turn-unit-type" => {
             // A unit type of the world's, as city_upgrade_type's callers pass a unit's or the city's order's.
             let q = cx.ctx.get::<CityQuery>().expect("a turn-unit-type argument needs a turn-city before it");
@@ -3391,6 +3434,7 @@ pub fn module() -> Module {
             plain("turn-draftee", 2),
             plain("turn-unit-type", 2),
             turn("turn-city-item"),
+            turn("turn-city-buildings"),
             phase("phase-player", PHASE_EDGES),
             phase("phase-id", PHASE_EDGES),
             plain("phase-government", GOVERNMENT_EDGES),

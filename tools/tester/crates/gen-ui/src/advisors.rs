@@ -364,6 +364,23 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
                 None => cx.rng.randrange_to(n),
             })
         }
+        "building-index" => {
+            // BLDG records of 0x110 bytes, each its characteristics (0xf0) a file's dword, which the reader
+            // takes unchecked, with the wonders' bits (4 and 8) neither, either or both.
+            let n = cx.rng.randrange(1, 9);
+            let mut data = Sparse::new(0x110 * n as usize);
+            for k in 0..n as usize {
+                let traits = cx.rng.getrandbits(32) & !0xC | cx.rng.choice(&[0, 4, 8, 0xC]);
+                data.put(0x110 * k + 0xF0, &d(traits));
+            }
+            let at = place_sparse(cx, &data)?;
+            cx.st.write(cx.places["scenario_buildings"], &d(at));
+            cx.st.write(cx.places["scenario_building_count"], &d(n));
+            int(match edge {
+                Some(_) => n - 1,
+                None => cx.rng.randrange_to(n),
+            })
+        }
         "foreign-leader" => {
             let form = cx.ctx.get::<AdvisorForm>().expect("a foreign-leader needs an advisor-form before it").0;
             let me = cx.ctx.screen_player.expect("a foreign-leader needs a trader-screen before it");
@@ -466,6 +483,7 @@ pub fn module() -> Module {
         KindDecl::new("advisors-names", 1),
         KindDecl::new("text-room", 1),
         KindDecl::new("resource-index", 1),
+        KindDecl::new("building-index", 1),
         KindDecl::new("foreign-leader", 1),
         KindDecl::new("advisor-line", 1),
     ];

@@ -17,6 +17,7 @@
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/city.h"
+#include "civ3/game/game.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
 #include "civ3/game/tile.h"
@@ -45,7 +46,9 @@ CIV3_HAND_WRITTEN(map_river_within);
 CIV3_HAND_WRITTEN(map_lake_within);
 CIV3_HAND_WRITTEN(tile_resource_visible_to);
 CIV3_RECOMPILED(player_improvement_cost);
-CIV3_RECOMPILED(city_building_age);
+CIV3_HAND_WRITTEN(dataio_construct);
+CIV3_HAND_WRITTEN(dataio_destruct);
+CIV3_HAND_WRITTEN(city_building_age);
 
 namespace {
 
@@ -894,6 +897,24 @@ int32_t building_defence_bonus_at(rc::Cpu& c, int32_t x, int32_t y, int32_t play
 }
 
 } // namespace civ3::map
+
+// The years since improvement b was built: the year of the game's turn (1
+// for a year of 0) less its entry's year. The turn's DATE is a local whose
+// address goes to its methods.
+CIV3_THISCALL(city_building_age, 1) {
+	constexpr uint32_t depth = 0x84;
+	const civ3::CityBuildings buildings(c, c.ecx);
+	const int32_t turn = civ3::the_game(c).turn();
+	const civ3::Date now(c.mem, c.esp - 0x7c);
+	civ3::method_at(c, depth, civ3_dataio_construct, now.addr);
+	now.io().vtable() = civ3::globals::date_vtable;
+	civ3::direct_at<civ3::date::construct>(c, depth, now);
+	civ3::direct_at<civ3::date::set_turn>(c, depth, now, turn);
+	const int32_t year = now.year() == 0 ? 1 : now.year();
+	const int32_t built = buildings.entries()[A(0)].year();
+	civ3::method_at(c, depth, civ3_dataio_destruct, now.addr);
+	return static_cast<uint32_t>(year) - static_cast<uint32_t>(built);
+}
 
 CIV3_ADAPTER(bitmap_contains, civ3::bitmap::contains);
 CIV3_ADAPTER(bitmap_set, civ3::bitmap::set);

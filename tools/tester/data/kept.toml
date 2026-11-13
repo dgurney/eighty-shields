@@ -294,6 +294,7 @@ biq_world_size_write = { frame = [], registers = [] }
 bitmap_contains = { frame = [], registers = [] }
 bitmap_init = { frame = [], registers = [] }
 bitmap_set = { frame = [], registers = [] }
+building_civilopedia_kind = { frame = [], registers = [] }
 building_defence_bonus_at = { frame = [], registers = [] }
 building_owner_at = { frame = [], registers = [] }
 button_base_destruct = { frame = [], registers = [] }
@@ -510,6 +511,7 @@ city_best_worker_tile = { frame = [], registers = [] }
 city_bombard_building = { frame = [], registers = [] }
 city_bombard_defence = { frame = [], registers = [] }
 city_build_costliest = { frame = [], registers = [] }
+city_building_age = { frame = [], registers = [] }
 city_building_defence_bonus = { frame = [], registers = [] }
 city_buildings_delete = { frame = [], registers = [] }
 city_buildings_destruct = { frame = [], registers = [] }

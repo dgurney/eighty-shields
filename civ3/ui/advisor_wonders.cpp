@@ -15,7 +15,7 @@
 #include "civ3/ui/screen_lifetimes.h"
 #include "civ3/ui/scroll_bar.h"
 
-CIV3_RECOMPILED(building_text_kind);
+CIV3_HAND_WRITTEN(building_civilopedia_kind);
 CIV3_RECOMPILED(civilopedia_link);
 CIV3_RECOMPILED(civilopedia_show_entry);
 CIV3_RECOMPILED(cursor_refresh);
@@ -357,7 +357,7 @@ void wonders_screen_click(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 	if (k < 0) return;
 	const int32_t b = i32(c, self.addr + Screen::shown + 4 * u32(k));
 	if (b <= 0) return;
-	const uint32_t kind = call(c, civ3_building_text_kind, {u32(b)});
+	const uint32_t kind = call(c, civ3_building_civilopedia_kind, {u32(b)});
 	const uint32_t entry = call_method(c, civ3_civilopedia_link, globals::civilopedia, {u32(b), kind});
 	call_method(c, civ3_civilopedia_show_entry, globals::civilopedia, {entry, 1});
 }

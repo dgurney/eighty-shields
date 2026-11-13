@@ -21,7 +21,7 @@
 CIV3_HAND_WRITTEN(advisor_click);
 CIV3_HAND_WRITTEN(advisor_mouse_move);
 CIV3_HAND_WRITTEN(advisor_draw);
-CIV3_RECOMPILED(building_text_kind);
+CIV3_HAND_WRITTEN(building_civilopedia_kind);
 CIV3_HAND_WRITTEN(city_zoom_to);
 CIV3_RECOMPILED(civilopedia_link);
 CIV3_RECOMPILED(civilopedia_open);
@@ -669,7 +669,7 @@ void culture_advisor_right_up(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 	if (s32(n) >= static_cast<int32_t>(building_rows)) return;
 	const int32_t building = field(c, self, shown_buildings_at + 4 * n);
 	if (building == -1) return;
-	const uint32_t kind = call(c, civ3_building_text_kind, {u32(building)});
+	const uint32_t kind = call(c, civ3_building_civilopedia_kind, {u32(building)});
 	const uint32_t link = call_method(c, civ3_civilopedia_link, globals::civilopedia, {u32(building), kind});
 	call_method(c, civ3_civilopedia_show_entry, globals::civilopedia, {link, 1});
 }

@@ -12,7 +12,7 @@
 #include "civ3/ui/civilopedia.h"
 #include "civ3/ui/game_popup.h"
 
-CIV3_RECOMPILED(building_text_kind);
+CIV3_HAND_WRITTEN(building_civilopedia_kind);
 CIV3_RECOMPILED(close_popups);
 CIV3_RECOMPILED(play_sound_effect);
 CIV3_HAND_WRITTEN(atexit);
@@ -75,7 +75,7 @@ void arrow_back(rc::Cpu& c, AerialView self) {
 // The building's page of the Civilopedia, after its sound (a click's, which
 // a right click asks for as the left one does).
 void open_page(rc::Cpu& c, int32_t b) {
-	const uint32_t kind = call(c, civ3_building_text_kind, {u32(b)});
+	const uint32_t kind = call(c, civ3_building_civilopedia_kind, {u32(b)});
 	const Civilopedia pedia(c, globals::civilopedia);
 	const int32_t link = direct<civilopedia_link>(c, pedia, b, s32(kind));
 	direct<civilopedia_show_entry>(c, pedia, link, uint8_t{1});

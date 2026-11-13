@@ -52,7 +52,7 @@ CIV3_HAND_WRITTEN(city_show_production_done);
 CIV3_RECOMPILED(text_param_string);
 CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_HAND_WRITTEN(game_wonder_built);
-CIV3_RECOMPILED(building_text_kind);
+CIV3_HAND_WRITTEN(building_civilopedia_kind);
 CIV3_RECOMPILED(civilopedia_link);
 CIV3_RECOMPILED(text_param_link);
 CIV3_RECOMPILED(popup_show);
@@ -228,7 +228,7 @@ void city_produce_message(Cpu& c, uint32_t depth, const City& city, uint32_t nam
 // A building's or a unit type's text with its Civilopedia link.
 void link_param(Cpu& c, uint32_t depth, uint32_t index, int32_t b) {
 	const uint32_t name = building_name(c, b);
-	const uint32_t kind = civ3::call_at(c, depth, civ3_building_text_kind, {u32(b)});
+	const uint32_t kind = civ3::call_at(c, depth, civ3_building_civilopedia_kind, {u32(b)});
 	const uint32_t link = civ3::method_at(c, depth, civ3_civilopedia_link, civ3::globals::civilopedia, {u32(b), kind});
 	civ3::call_at(c, depth, civ3_text_param_link, {index, name, link});
 }

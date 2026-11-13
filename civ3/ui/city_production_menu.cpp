@@ -18,7 +18,7 @@
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(city_get_order);
 CIV3_HAND_WRITTEN(unit_icon_index);
-CIV3_RECOMPILED(building_text_kind);
+CIV3_HAND_WRITTEN(building_civilopedia_kind);
 CIV3_HAND_WRITTEN(picker_add);
 CIV3_HAND_WRITTEN(picker_select);
 
@@ -146,7 +146,7 @@ struct Menu {
 	void building(int32_t b) {
 		const biq::Building record = Ptr<biq::Building>(c.mem, globals::scenario_buildings)[u32(b)];
 		text(record.name().addr);
-		const uint32_t kind = call_at(c, depth, civ3_building_text_kind, {u32(b)});
+		const uint32_t kind = call_at(c, depth, civ3_building_civilopedia_kind, {u32(b)});
 		const int32_t link = direct_at<civilopedia_link>(c, depth, Civilopedia(c, globals::civilopedia), b, s32(kind));
 		turns(direct_at<cities::turns_to_build>(c, depth, city, int32_t{City::improvement}, b, true));
 		add(link, direct_at<city_form_building_icon>(c, depth, CityForm(c, globals::city_form), b, false).addr);
@@ -192,7 +192,7 @@ void city_production_picker(rc::Cpu& c, City city, Picker picker) {
 	};
 	const auto building = [&](int32_t b, bool spaced) {
 		item_text(c, Ptr<biq::Building>(c.mem, globals::scenario_buildings)[u32(b)].name().addr);
-		const uint32_t kind = call_at(c, depth, civ3_building_text_kind, {u32(b)});
+		const uint32_t kind = call_at(c, depth, civ3_building_civilopedia_kind, {u32(b)});
 		const int32_t link = direct_at<civilopedia_link>(c, depth, pedia, b, s32(kind));
 		item_turns(c, depth, direct_at<cities::turns_to_build>(c, depth, city, int32_t{City::improvement}, b, true), spaced);
 		add(link);

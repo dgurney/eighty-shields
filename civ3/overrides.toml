@@ -10004,9 +10004,13 @@ returns = "al"
 level = "native"
 
 # What they call: the years since a building was built (#341).
+# Its callers' indexes are improvements' (city_tourism and
+# culture_building_points, city_queries.cpp).
 [city_building_age]
 address = 0x004c2420
-recompiled = true
+args = ["ecx=turn-city-buildings", "turn-order-id"]
+globals = { map = "map-world" }
+level = "native"
 
 # The city's yields, corruption and happiness (civ3/game/city_yields.cpp;
 # C3X's names but for the first, City_calc_tile_yield_at, and the
@@ -10767,10 +10771,13 @@ globals = { map = "map-world", screen_player = "only-of:1,2,3" }
 returns = "none"
 level = "native"
 
-# a building's kind of Civilopedia text [guess].
-[building_text_kind]
+# Its callers' indexes are a BLDG record's (link_param, city_wonders.cpp, the
+# advisors' and the city screen's).
+[building_civilopedia_kind]
 address = 0x004c9860
-recompiled = true
+args = ["building-index"]
+globals = { scenario_buildings = "image", scenario_building_count = "image" }
+level = "readable"
 
 # the Civilopedia's link to an entry [guess].
 [civilopedia_link]

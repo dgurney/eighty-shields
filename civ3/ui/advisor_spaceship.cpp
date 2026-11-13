@@ -14,7 +14,7 @@
 #include "civ3/override.h"
 #include "civ3/ui/screen_lifetimes.h"
 
-CIV3_RECOMPILED(building_text_kind);
+CIV3_HAND_WRITTEN(building_civilopedia_kind);
 CIV3_HAND_WRITTEN(city_order_cost);
 CIV3_HAND_WRITTEN(city_shields_toward_order);
 CIV3_HAND_WRITTEN(cursor_refresh);
@@ -490,7 +490,7 @@ void spaceship_screen_click(rc::Cpu& c, Form self, int32_t x, int32_t y) {
 	// The parameters of its question: what it builds now, with its link and
 	// its name, how many turns' worth its queue holds, and the part's.
 	const int32_t order_id = city.order().id();
-	const int32_t kind = city.order().type() == 1 ? static_cast<int32_t>(call(c, civ3_building_text_kind, {u32(order_id)})) : 9;
+	const int32_t kind = city.order().type() == 1 ? static_cast<int32_t>(call(c, civ3_building_civilopedia_kind, {u32(order_id)})) : 9;
 	const uint32_t entry = call_method(c, civ3_civilopedia_link, globals::civilopedia, {u32(order_id), u32(kind)});
 	const auto entries = [&] { return rc::rd32(c.mem, globals::civilopedia + 0x9178); };
 	append_link(c, rc::rd32(c.mem, entries() + 4 * entry) + 4);
