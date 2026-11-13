@@ -266,6 +266,10 @@ pub mod ui {
     // tile's effect is random bytes, which the stub must not read.
     pub const EFFECTS_MARK: i64 = DATA + 0xC8;
     pub const EFFECTS_MAGIC: i64 = 0x54434645;
+    // The jgl palette that a palette's make (its slot 0, palette_make) gives, where a world makes palettes on
+    // the stack (the territory border's own, map_renderer_draw_border): the guest drawing_palette_make_marked
+    // puts it in the palette as jgl's new palette would be.
+    pub const MADE_PALETTE: i64 = DATA + 0xDC;
     // The choices' list's vbtable, as its constructor sets it (0x00671a9c): its virtual
     // bases' offsets from the vbtable's place, +4; and all five of the class's, by where
     // in the list each is.

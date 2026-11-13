@@ -102,6 +102,12 @@ pub static KNOWN: &[Known] = &[
         states: 29,
     },
     Known {
+        pattern: "^override map_renderer_draw_changed \\| civ3_map_renderer_draw_changed against ",
+        reason: "the changed tiles' rectangle: the original joins each tile's rectangle (UnionRect, 0x004c4d8f) into its local at esp+0x1c, which nothing set before the first, so the rectangle it copies and fogs takes in what the stack held where that is not empty; the rewrite starts from an empty one (docs/re/departures.md, \"The map's changed tiles' rectangle\"); only the calls after can change, the copy's and the fog's, with the rectangle they are passed",
+        allow: Allow { stub_traces: true, when: &[Ran { all: &[0x4c4d8f], none: &[], starts: &[] }], known_fill: true, ..NONE },
+        states: 762,
+    },
+    Known {
         pattern: "^override city_production_picker \\| civ3_city_production_picker against ",
         reason: "a city without an order (0x004b74fd to 0x004b77cc, which the AI's choice leaves where the city can build none of what it looks at): the original passes picker_select (0x004b77d8) the local its items' links are kept in, which nothing set yet, so the picker's choice is what the stack held; the rewrite chooses none, -1 (docs/re/departures.md, \"The production picker's choice without an order\"); only the choice's call and the picker's chosen (0x1c) can change",
         allow: Allow { ranges: &[Range { base: Base::Field("esp", -0x5ffc), offset: 0x1c, size: 0x4 }], stub_traces: true, when: &[Ran { all: &[0x4b77cc], none: &[], starts: &[] }], known_fill: true, ..NONE },

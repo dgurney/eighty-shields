@@ -3710,7 +3710,7 @@ kernel32 = ["EnterCriticalSection", "FreeEnvironmentStringsA", "FreeEnvironmentS
 user32 = ["IntersectRect", "MapVirtualKeyA", "GetSystemMetrics", "GetForegroundWindow", "ClipCursor", "MessageBoxA", "GetCursor", "LoadCursorA", "SetCursor", "CharUpperA", "GetKeyState", "GetAsyncKeyState",
           "ReleaseCapture", "PostMessageA", "UnionRect", "PtInRect", "SetTimer", "KillTimer", "ShowCursor", "InflateRect", "OffsetRect", "DestroyWindow", "CreateWindowExA",
           "OpenClipboard", "EmptyClipboard", "SetClipboardData", "GetClipboardData", "CloseClipboard", "MessageBeep",
-          "GetFocus", "GetWindowLongA"]
+          "GetFocus", "GetWindowLongA", "SetRectEmpty"]
 winmm = ["mmioStringToFOURCCA", "timeGetTime", "timeSetEvent", "timeKillEvent"]
 gdi32 = ["StretchBlt", "ChoosePixelFormat", "SetPixelFormat"]
 ole32 = ["CoCreateGuid"]
@@ -18433,10 +18433,6 @@ level = "native"
 # sets its colours and its map; and the flavours' reset to their defaults
 # (FLAV's, which the loader calls too).
 
-[map_renderer_set_map]
-address = 0x005f44b0
-recompiled = true
-
 [flavors_reset]
 address = 0x0052cf90
 args = ["ecx=biq-flavors"]
@@ -22394,7 +22390,7 @@ level = "native"
 [map_renderer_clean_map]
 address = 0x004c3170
 args = ["ecx=map-renderer"]
-globals = { multiplayer_state = "enum:7" }
+globals = { map = "map-world", multiplayer_state = "enum:7" }
 returns = "eax"
 level = "native"
 
@@ -22408,7 +22404,7 @@ level = "native"
 [map_renderer_draw_airfield]
 address = 0x004c46e0
 args = ["ecx=map-renderer", "only-of:1", "view-x", "view-y", "map-surface", "span:-64,1088", "span:-32,800"]
-globals = { map = "map-world", map_zoomed = "map-view" }
+globals = { map = "map-world", map_zoomed = "map-view", resource_shade = "drawing-lut-handle" }
 returns = "none"
 level = "native"
 
@@ -22428,7 +22424,7 @@ level = "native"
 
 [map_renderer_draw_city]
 address = 0x004c3780
-args = ["ecx=map-renderer", "only-of:1", "view-x", "view-y", "map-surface", "span:-64,1088", "span:-32,800"]
+args = ["ecx=map-renderer", "only-of:1", "city-at-x", "city-at-y", "map-surface", "span:-64,1088", "span:-32,800"]
 globals = { map = "map-world", map_zoomed = "map-view" }
 returns = "none"
 level = "native"
@@ -22534,7 +22530,7 @@ level = "native"
 [map_renderer_draw_resource]
 address = 0x004c4ac0
 args = ["ecx=map-renderer", "span:0,25", "only-of:1", "view-x", "view-y", "map-surface", "span:-64,1088", "span:-32,800"]
-globals = { map = "map-world", map_zoomed = "map-view" }
+globals = { map = "map-world", map_zoomed = "map-view", resource_shade = "drawing-lut-handle", scenario_good_count = "only-of:17,26" }
 returns = "none"
 level = "native"
 
@@ -22561,7 +22557,7 @@ level = "native"
 
 [map_renderer_draw_irrigation_picture]
 address = 0x004c4060
-args = ["ecx=map-renderer", "span:0,3", "span:0,15", "map-surface", "span:-64,1088", "span:-32,800"]
+args = ["ecx=map-renderer", "span:0,15", "span:0,15", "map-surface", "span:-64,1088", "span:-32,800"]
 globals = { map = "map-world", map_zoomed = "map-view" }
 returns = "none"
 level = "native"
@@ -22604,14 +22600,14 @@ level = "native"
 [map_renderer_draw_outpost]
 address = 0x004c48a0
 args = ["ecx=map-renderer", "only-of:1", "view-x", "view-y", "map-surface", "span:-64,1088", "span:-32,800"]
-globals = { map = "map-world", map_zoomed = "map-view" }
+globals = { map = "map-world", map_zoomed = "map-view", outpost_list = "image", resource_shade = "drawing-lut-handle" }
 returns = "none"
 level = "native"
 
 [map_renderer_draw_radar]
 address = 0x004c4770
 args = ["ecx=map-renderer", "only-of:1", "view-x", "view-y", "map-surface", "span:-64,1088", "span:-32,800"]
-globals = { map = "map-world", map_zoomed = "map-view" }
+globals = { map = "map-world", map_zoomed = "map-view", radar_tower_list = "image", resource_shade = "drawing-lut-handle" }
 returns = "none"
 level = "native"
 
@@ -22625,14 +22621,14 @@ level = "native"
 [map_renderer_draw_ruins]
 address = 0x004c4a10
 args = ["ecx=map-renderer", "span:0,2", "map-surface", "span:-64,1088", "span:-32,800"]
-globals = { map = "map-world", map_zoomed = "map-view" }
+globals = { map = "map-world", map_zoomed = "map-view", destroyed_city_sprites = "image" }
 returns = "none"
 level = "native"
 
 [map_renderer_draw_border]
 address = 0x004c3b40
 args = ["ecx=map-renderer", "only-of:1", "span:0,3", "bool", "view-x", "view-y", "map-surface", "span:-64,1088", "span:-32,800"]
-globals = { map = "map-world", map_zoomed = "map-view" }
+globals = { map = "map-world", map_zoomed = "map-view", jgl = "drawing-jgl", palette_vtable = "vtable:drawing_palette_make_marked@0x0", explosion_shade_tables = "drawing-lut-handle" }
 returns = "none"
 level = "native"
 
@@ -22653,49 +22649,49 @@ level = "native"
 [map_renderer_draw_landmark_terrain]
 address = 0x004c3d80
 args = ["ecx=map-renderer", "span:0,13", "map-surface", "span:-64,1088", "span:-32,800"]
-globals = { map = "map-world", map_zoomed = "map-view" }
+globals = { map = "map-world", map_zoomed = "map-view", "game+0x20" = "one-of:0,0x1000,0x1fff,0x7fffefff" }
 returns = "none"
 level = "native"
 
-[map_renderer_draw_yields_3]
+[map_renderer_draw_yields_desert]
 address = 0x004c3e40
 args = ["ecx=map-renderer", "span:0,2", "map-surface", "span:-64,1088", "span:-32,800", "only-of:0"]
-globals = { map = "map-world", map_zoomed = "map-view" }
+globals = { map = "map-world", map_zoomed = "map-view", "game+0x20" = "one-of:0,0x1000,0x1fff,0x7fffefff" }
 returns = "none"
 level = "native"
 
-[map_renderer_draw_yields_5]
+[map_renderer_draw_yields_flood_plain]
 address = 0x004c4010
 args = ["ecx=map-renderer", "span:0,2", "map-surface", "span:-64,1088", "span:-32,800"]
-globals = { map = "map-world", map_zoomed = "map-view" }
+globals = { map = "map-world", map_zoomed = "map-view", "game+0x20" = "one-of:0,0x1000,0x1fff,0x7fffefff" }
 returns = "none"
 level = "native"
 
-[map_renderer_draw_yields_0]
+[map_renderer_draw_yields_grassland]
 address = 0x004c3f70
 args = ["ecx=map-renderer", "span:0,2", "map-surface", "span:-64,1088", "span:-32,800", "only-of:0"]
-globals = { map = "map-world", map_zoomed = "map-view" }
+globals = { map = "map-world", map_zoomed = "map-view", "game+0x20" = "one-of:0,0x1000,0x1fff,0x7fffefff" }
 returns = "none"
 level = "native"
 
-[map_renderer_draw_yields_1]
+[map_renderer_draw_yields_shield_grassland]
 address = 0x004c3ee0
 args = ["ecx=map-renderer", "span:0,2", "map-surface", "span:-64,1088", "span:-32,800", "only-of:0"]
-globals = { map = "map-world", map_zoomed = "map-view" }
+globals = { map = "map-world", map_zoomed = "map-view", "game+0x20" = "one-of:0,0x1000,0x1fff,0x7fffefff" }
 returns = "none"
 level = "native"
 
-[map_renderer_draw_yields_2]
+[map_renderer_draw_yields_plains]
 address = 0x004c3e90
 args = ["ecx=map-renderer", "span:0,2", "map-surface", "span:-64,1088", "span:-32,800", "only-of:0"]
-globals = { map = "map-world", map_zoomed = "map-view" }
+globals = { map = "map-world", map_zoomed = "map-view", "game+0x20" = "one-of:0,0x1000,0x1fff,0x7fffefff" }
 returns = "none"
 level = "native"
 
-[map_renderer_draw_yields_4]
+[map_renderer_draw_yields_tundra]
 address = 0x004c3fc0
 args = ["ecx=map-renderer", "span:0,2", "map-surface", "span:-64,1088", "span:-32,800"]
-globals = { map = "map-world", map_zoomed = "map-view" }
+globals = { map = "map-world", map_zoomed = "map-view", "game+0x20" = "one-of:0,0x1000,0x1fff,0x7fffefff" }
 returns = "none"
 level = "native"
 
@@ -22709,21 +22705,126 @@ level = "native"
 [map_renderer_toggle_grid]
 address = 0x004c39a0
 args = ["ecx=map-renderer"]
-globals = { str_grid_on = "image" }
+globals = { map = "map-world", str_grid_on = "image" }
 returns = "none"
 level = "native"
 
 [map_renderer_draw_screen]
 address = 0x004c30e0
-args = ["ecx=map-renderer", "only-of:1", "map-surface", "only-of:0"]
-globals = { map = "map-world", map_zoomed = "map-view" }
+args = ["ecx=map-renderer", "only-of:1", "drawing-surface-live", "only-of:0"]
+globals = { map = "map-world", map_zoomed = "map-view", jgl = "drawing-jgl", city_form_open = "only-of:0,1" }
 returns = "none"
 level = "native"
 
 [map_renderer_delete]
 address = 0x004c7ac0
 args = ["ecx=map-renderer", "only-of:0,1"]
+globals = { map = "map-world" }
 returns = "eax"
+level = "native"
+
+# The renderer's layers of a tile, its slots 9, 7, 13, 12, 16, 14, 18 and
+# 17, its slots 69 and 70, and its constructor and destructor
+# (civ3/ui/map_renderer.cpp).
+[map_renderer_draw_resources]
+address = 0x005f7150
+args = ["ecx=map-renderer", "only-of:1", "view-x", "view-y", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_city_and_victory]
+address = 0x005f71e0
+args = ["ecx=map-renderer", "only-of:1", "view-x", "view-y", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_pollution]
+address = 0x005f6e70
+args = ["ecx=map-renderer", "only-of:1", "view-x", "view-y", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_buildings]
+address = 0x005f6b20
+args = ["ecx=map-renderer", "only-of:1", "view-x", "view-y", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_roads]
+address = 0x005f6780
+args = ["ecx=map-renderer", "only-of:1", "view-x", "view-y", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_railroads]
+address = 0x005f6950
+args = ["ecx=map-renderer", "only-of:1", "view-x", "view-y", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_yields]
+address = 0x005f5f80
+args = ["ecx=map-renderer", "view-x", "view-y", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_territory]
+address = 0x005f5110
+args = ["ecx=map-renderer", "view-x", "view-y", "map-surface", "span:-64,1088", "span:-32,800"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_set_map]
+address = 0x005f44b0
+args = ["ecx=map-renderer", "map-world"]
+globals = { map = "map-world", jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "none"
+level = "native"
+
+[map_renderer_draw_info_tile]
+address = 0x005f4520
+args = ["ecx=map-renderer", "only-of:1", "span:-64,1088", "span:-32,800", "map-surface", "view-x", "view-y"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_construct]
+address = 0x004c2980
+args = ["ecx=art-renderer"]
+globals = { map = "map-world", map_zoomed = "map-view", map_renderer_vtable = "image", map_renderer_base_vtable = "image", sprite_vtable = "image" }
+level = "native"
+
+[map_renderer_destruct]
+address = 0x004c7ae0
+args = ["ecx=art-renderer"]
+globals = { map = "map-world", map_zoomed = "map-view", map_renderer_vtable = "image", sprite_vtable = "image" }
+returns = "none"
+level = "native"
+
+# The renderer base's two slots that the renderer's own call directly (its
+# slot 20 at 0x004c31f0, its slot 71 at 0x004c311a): the tiles' layers in
+# passes, by slot 21 for each group of layers in turn, and slot 20 for all
+# the tiles (no rectangle).
+[map_renderer_base_draw_layers]
+address = 0x005f4570
+args = ["ecx=map-renderer", "only-of:0,1", "only-of:0xffffffff,128", "only-of:0xffffffff,55", "map-surface", "only-of:0", "around-x", "around-y"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
+level = "native"
+
+[map_renderer_base_forward]
+address = 0x005f4550
+args = ["ecx=map-renderer", "only-of:0,1", "map-surface", "only-of:0"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "none"
 level = "native"
 
 # The surface's clip to a rectangle (its jgl surface's slot 0x34, an error
@@ -22744,8 +22845,8 @@ globals = { jgl = "drawing-jgl" }
 # The animator's redraws of the map (civ3/ui/map_renderer.cpp).
 [map_renderer_draw_changed]
 address = 0x004c4c50
-args = ["ecx=map-renderer", "only-of:1", "map-surface"]
-globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7" }
+args = ["ecx=map-renderer", "only-of:1", "drawing-surface-live"]
+globals = { map = "map-world", map_zoomed = "map-view", jgl = "drawing-jgl", map_list = "map-list", "game+0x28" = "one-of:0,8,0xc,1", multiplayer_state = "enum:7" }
 returns = "none"
 level = "native"
 
@@ -22759,7 +22860,7 @@ level = "native"
 [map_renderer_draw_fog_tile]
 address = 0x004c4e40
 args = ["ecx=map-renderer", "only-of:1", "span:-64,1088", "span:-32,800", "map-surface", "span:0,15", "span:0,15", "view-x", "view-y"]
-globals = { map_zoomed = "map-view" }
+globals = { map = "map-world", map_zoomed = "map-view" }
 returns = "none"
 level = "native"
 
@@ -29260,14 +29361,6 @@ level = "native"
 # recompiled, the map's base's destructor and the map emptied of its tiles,
 # resource counts and landmasses (civ3/game/map_life.cpp), and the
 # destructor of an entry of the improvements' art.
-[map_renderer_construct]
-address = 0x004c2980
-recompiled = true
-
-[map_renderer_destruct]
-address = 0x004c7ae0
-recompiled = true
-
 [map_base_destruct]
 address = 0x005f3c10
 args = ["ecx=slot-map"]
@@ -37345,19 +37438,6 @@ recompiled = true
 
 [map_renderer_base_delete]
 address = 0x005f4490
-recompiled = true
-
-# The base's other two slots, which the renderer's own slots call directly
-# and #337 hand-writes with them: its forward to its slot 0x50 (0x11c),
-# which the renderer's slot 71 (0x004c30e0) calls at 0x004c311a, and its
-# draw of five layers (0x50), which the renderer's slot 20 (0x004c31a0)
-# calls at 0x004c31f0.
-[map_renderer_base_forward]
-address = 0x005f4550
-recompiled = true
-
-[map_renderer_base_draw_layers]
-address = 0x005f4570
 recompiled = true
 
 # FLAV's object's constructor, destructors and a flavour's read

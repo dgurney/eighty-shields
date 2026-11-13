@@ -44,6 +44,7 @@ use crate::ui::set_map_word;
 
 // The renderer's slots (map_renderer.h's MapRenderer::Slot) and the callbacks of their arguments.
 const RENDERER_SLOTS: Slots = &[
+    (0x14, "thiscall0"),
     (0x18, "thiscall6"),
     (0x1C, "thiscall6"),
     (0x20, "thiscall5"),
@@ -58,12 +59,15 @@ const RENDERER_SLOTS: Slots = &[
     (0x44, "thiscall5"),
     (0x48, "thiscall5"),
     (0x4C, "thiscall8"),
+    (0x50, "thiscall7"),
     (0x54, "thiscall8"),
     (0x60, "thiscall7"),
+    (0x64, "thiscall6"),
     (0x6C, "thiscall4"),
     (0x70, "thiscall6"),
     (0x74, "thiscall6"),
     (0x78, "thiscall6"),
+    (0x84, "thiscall7"),
     (0x8C, "thiscall5"),
     (0x90, "thiscall5"),
     (0x94, "thiscall6"),
@@ -80,6 +84,7 @@ const RENDERER_SLOTS: Slots = &[
     (0xE0, "thiscall6"),
     (0xE8, "thiscall4"),
     (0x104, "thiscall6"),
+    (0x108, "thiscall6"),
     (0x11C, "thiscall3"),
 ];
 const RENDERER_SIZE: usize = 0x3EB4;
@@ -162,6 +167,8 @@ fn renderer(cx: &mut Cx, edge: Option<usize>, at: Option<i64>) -> R<i64> {
         cx.ctx.world_map.as_mut().unwrap().flags = flags;
         set_map_word(cx, MAP_WRAP / 4, flags);
     }
+    // The players' eras, one of the four (players[].era's limit), which the buildings' pictures are of.
+    players_eras(cx);
     let vtable = table(cx, RENDERER_SLOTS)?;
     let mut data = Sparse::new(RENDERER_SIZE);
     data.put(0, &d(vtable));
@@ -186,11 +193,94 @@ fn renderer(cx: &mut Cx, edge: Option<usize>, at: Option<i64>) -> R<i64> {
     let mode = cx.rng.choice(&[0, 1, 2, 3, M32]);
     let flags = cx.rng.getrandbits(32);
     data.put(RENDERER_RANGE, &words(&[mode, rx, ry, flags, cx.places["map"]]));
+    // No city screen open (its city, which the fog reads), and the resources' arrays of sprites, which the
+    // resource's drawing only indexes (map_renderer_load_images allocates them).
+    data.put(0x3E94, &d(0));
+    // Its area on the screen, as its one start-up sets it (map_renderer_init, 0x004c3080: 0, 0 and the screen's
+    // size).
+    data.put(0x3E9C, &words(&[0, 0, 1024, 768]));
+    data.put(0x3EAC, &words(&[place_bytes(cx, &[0; 0x2C])?, place_bytes(cx, &[0; 0x2C])?]));
+    if cx.ctx.function == "map_renderer_draw_border" {
+        // The players' colours and the palettes by colour, as the foreign advisor's world has them: each its
+        // jgl palette at 4, whose slot 0x10 gives the entries asked for, or none.
+        let palette_table = table(cx, &[(0x10, "thiscall3")])?;
+        let jgl_palette = place_bytes(cx, &d(palette_table))?;
+        let with = place_bytes(cx, &words(&[0, jgl_palette]))?;
+        let without = place_bytes(cx, &words(&[0, 0]))?;
+        let palettes: Vec<i64> = (0..32).map(|_| cx.rng.choice(&[with, with, with, without])).collect();
+        cx.st.write(cx.places["player_palettes"], &words(&palettes));
+        // The border's own palette's jgl palette, which its make gives (marks::ui::MADE_PALETTE): its slot 0x14
+        // takes the two colours.
+        let made_table = table(cx, &[(0x14, "thiscall3")])?;
+        let made = place_bytes(cx, &d(made_table))?;
+        cx.st.write32(civ3_gen_stubs::marks::ui::MADE_PALETTE, made);
+        let players = cx.places["players"];
+        for p in 0..32 {
+            cx.st.write32(players + 0x20E4 * p + 0x10F8, cx.rng.randrange_to(31));
+        }
+    }
+    if let Some(list) = match cx.ctx.function.as_str() {
+        "map_renderer_draw_outpost" => Some("outpost_list"),
+        "map_renderer_draw_radar" => Some("radar_tower_list"),
+        _ => None,
+    } {
+        // The list of its buildings by id, each with its owner (tile.h's MapBuilding), none now and then a slot,
+        // and the tiles' buildings (the tile's 0x1c), none or one of the list or past it.
+        let n = cx.rng.randrange(1, 4);
+        let mut slots = Vec::new();
+        for _ in 0..n {
+            let mut b = vec![0u8; 0x40];
+            b[0x2C] = cx.rng.randrange_to(32) as u8;
+            let at = place_bytes(cx, &b)?;
+            slots.extend([M32, if cx.rng.random() < 0.05 { 0 } else { at + 0x1C }]);
+        }
+        let at = place_bytes(cx, &words(&slots))?;
+        let list = cx.places[list];
+        cx.st.write32(list + 4, at);
+        cx.st.write32(list + 0x10, n - 1);
+        let tiles: Vec<i64> = m.pool.iter().copied().chain([m.dummy]).collect();
+        for t in tiles {
+            let id = if cx.rng.random() < 0.3 { M32 } else { cx.rng.randrange_to(n + 1) };
+            cx.st.write(t + 0x1C, &(id as u16).to_le_bytes());
+        }
+    }
+    if matches!(cx.ctx.function.as_str(), "map_renderer_draw_screen" | "map_renderer_draw_changed") {
+        // Its surface part (it derives from a surface, its own fields from 0x2b8): a drawing world's live
+        // surface's, which its fill, its copies and its jgl surface's changed rectangles (slot 0xd4) take.
+        let surface = civ3_gen_engine::drawing::value_int(cx, "drawing-surface-live", None)?;
+        for k in 1..0x2B8 / 4 {
+            data.put(4 * k as usize, &d(read32(cx.st, surface + 4 * k)));
+        }
+    }
+    if cx.ctx.function == "map_renderer_draw_ruins" {
+        // The ruins' three sprites as the units' art cuts them (interface_art.cpp): a third of
+        // Art\Cities\destroy.pcx's width and its height, 501 by 95 in the install, a mod's own else.
+        let (w, h) = if cx.rng.random() < 0.8 { (167, 95) } else { (cx.rng.randrange(1, 300), cx.rng.randrange(1, 200)) };
+        let sprites = cx.places["destroyed_city_sprites"];
+        for k in 0..3 {
+            cx.st.write(sprites + 0x2C * k + 0x18, &words(&[w, h]));
+        }
+    }
     if let Some(at) = at {
         cx.st.write_sparse(at, &data);
         return Ok(at);
     }
     place_sparse(cx, &data)
+}
+
+/// Each player's era, 0 to 3, in its record and in the tester's own copy of the field where it keeps one.
+fn players_eras(cx: &mut Cx) {
+    const PLAYER_SIZE: i64 = 0x20E4;
+    const PLAYER_ERA: i64 = 0xF4;
+    let players = cx.places["players"];
+    let split = cx.places.get("players_era").copied().filter(|a| *a != players + PLAYER_ERA);
+    for p in 0..32 {
+        let era = cx.rng.randrange_to(4);
+        cx.st.write32(players + PLAYER_SIZE * p + PLAYER_ERA, era);
+        if let Some(a) = split {
+            cx.st.write32(a + PLAYER_SIZE * p, era);
+        }
+    }
 }
 
 /// A jgl surface of the slots that the drawing calls, or none now and then.
@@ -720,6 +810,18 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "map-renderer" => int(renderer(cx, edge, None)?),
         "art-renderer" => int(art_renderer(cx, edge)?),
         "map-surface" => int(surface(cx, edge)?),
+        // The fog's rectangle on the screen: none from the animator's redraw of the map (0x004eefde passes 0),
+        // or the changed tiles' that map_renderer_draw_changed joins, which may run past the screen's edges.
+        "map-rect" => {
+            if edge == Some(0) || (edge.is_none() && cx.rng.random() < 0.3) {
+                int(0)
+            } else {
+                let left = cx.rng.randrange(-64, 1024);
+                let top = cx.rng.randrange(-32, 768);
+                let (w, h) = (cx.rng.randrange(1, 300), cx.rng.randrange(1, 200));
+                int(place_bytes(cx, &words(&[left, top, left + w, top + h]))?)
+            }
+        }
         "map-layers" => int(edge_or_choice(cx, edge, &LAYERS)),
         "view-x" | "view-y" | "around-x" | "around-y" => {
             let m = world_map(cx, base);
@@ -777,6 +879,7 @@ pub fn module() -> Module {
         kind("map-renderer", 3, renderer).wide(),
         kind("art-renderer", 3, art).wide(),
         kind("map-surface", 2, &["thiscall0", "thiscall1", "thiscall3", "drawing_get_clip"]),
+        KindDecl::new("map-rect", 2),
         KindDecl::new("map-layers", 5),
         KindDecl::new("view-x", 3),
         KindDecl::new("view-y", 3),

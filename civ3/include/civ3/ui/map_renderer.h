@@ -31,7 +31,7 @@ struct MapRendererLayout {
 	// renderer's, 0x0041b7a4; city_form_close clears it, 0x00421bfd), or
 	// null: the fog leaves only the tiles it works lit.
 	uint32_t city;                     // 0x3e94
-	uint8_t pad4[0x3e9c - 0x3e98];
+	int32_t unknown_3e98;              // 0x3e98, 0 from its constructor
 	// Its place on the screen, right and bottom exclusive, which its
 	// start-up sets [guess: the map's area].
 	int32_t area_left;                 // 0x3e9c
@@ -62,7 +62,7 @@ static_assert(offsetof(MapRendererLayout, resource_shadow_sprites) == 0x3eb0);
 struct MapRenderer : View<MapRenderer, MapRendererLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, grid, range_shown, grid_color, unknown_2c4, range_color, unknown_2cc, range, range_x, range_y, flags, map_at,
-	            city, area_left, area_top, area_right, area_bottom, resource_sprites, resource_shadow_sprites)
+	            city, unknown_3e98, area_left, area_top, area_right, area_bottom, resource_sprites, resource_shadow_sprites)
 
 	Map map() const { return {mem, map_at()}; }
 
@@ -86,6 +86,7 @@ struct MapRenderer : View<MapRenderer, MapRendererLayout> {
 		territory = 0x044,             // 17 (x, y, surface, px, py)
 		tnt = 0x048,                   // 18 (x, y, surface, px, py)
 		tile = 0x04c,                  // 19 (player, px, py, surface, neighbours, x, y, layers)
+		draw_area = 0x050,             // 20 (player, px, py, surface, rect, x, y): the layers' passes, the player cleared where the debug bits show everything
 		tiles = 0x054,                 // 21 (player, px, py, surface, rect, x, y, layers)
 		terrain_images = 0x060,        // 24 (art's high bits, art's low byte, surface, px, py, neighbours, landmark)
 		flood_plains = 0x06c,          // 27 (sides, surface, px, py)
@@ -110,6 +111,30 @@ struct MapRenderer : View<MapRenderer, MapRendererLayout> {
 		layer_10000 = 0x104,           // 65 (player, x, y, surface, px, py)
 		toggle_grid = 0x110,           // 68 (): the grid flipped (0x004c39a0) and its preference written
 		set_map = 0x114,               // 69 (map): the grid's and the range's colours by jgl's pixels, and the map
+		airfield = 0x058,              // 22 (player, x, y, surface, px, py)
+		camp = 0x05c,                  // 23 (tribe, surface, px, py)
+		city_image = 0x064,            // 25 (player, x, y, surface, px, py)
+		colony = 0x068,                // 26 (player, x, y, surface, px, py)
+		fortress = 0x07c,              // 31 (player, x, y, surface, px, py)
+		barricade = 0x080,             // 32 (player, x, y, surface, px, py)
+		resource_icon = 0x084,         // 33 (icon, player, x, y, surface, px, py)
+		goody_hut = 0x088,             // 34 (picture, surface, px, py)
+		mine = 0x0a4,                  // 41 (surface, px, py)
+		outpost = 0x0b8,               // 46 (player, x, y, surface, px, py)
+		pollution_picture = 0x0c0,     // 48 (picture, surface, px, py)
+		craters = 0x0c4,               // 49 (picture, surface, px, py)
+		railroads_picture = 0x0c8,     // 50 (picture, surface, px, py)
+		roads_picture = 0x0d0,         // 52 (picture, surface, px, py)
+		ruins = 0x0d4,                 // 53 (picture, surface, px, py)
+		border = 0x0dc,                // 55 (player, side, outer, x, y, surface, px, py)
+		radar = 0x0e4,                 // 57 (player, x, y, surface, px, py)
+		yields_desert = 0x0ec,         // 59 (picture, surface, px, py, landmark)
+		yields_flood_plain = 0x0f0,    // 60 (picture, surface, px, py)
+		yields_grassland = 0x0f4,      // 61 (picture, surface, px, py, landmark)
+		yields_shield_grassland = 0x0f8, // 62
+		yields_plains = 0x0fc,         // 63
+		yields_tundra = 0x100,         // 64 (picture, surface, px, py)
+		victory_point = 0x108,         // 66 (player, x, y, surface, px, py)
 		draw_screen = 0x11c,           // 71 (player, surface, 0): the tiles the screen shows (C3X's Draw_Tiles)
 	};
 	// Where the renderer's own surface (it derives from one) keeps its jgl
@@ -323,21 +348,24 @@ void map_renderer_draw_layer_10000(rc::Cpu& c, MapRenderer self, int32_t, int32_
 // volcanoes, coast and ocean.
 void map_renderer_draw_landmark_terrain(rc::Cpu& c, MapRenderer self, int32_t terrain, uint32_t surface, int32_t px,
                                         int32_t py);
-// Slots 59 to 64: the yields' pictures (tnt.pcx's rows, named here by the
-// row each draws), where the map shows them; slot 62's draws its row 3
-// where it does not.
-void map_renderer_draw_yields_3(rc::Cpu& c, MapRenderer self, int32_t picture, uint32_t surface, int32_t px,
-                                int32_t py, int32_t unused);
-void map_renderer_draw_yields_5(rc::Cpu& c, MapRenderer self, int32_t picture, uint32_t surface, int32_t px,
-                                int32_t py);
-void map_renderer_draw_yields_0(rc::Cpu& c, MapRenderer self, int32_t picture, uint32_t surface, int32_t px,
-                                int32_t py, int32_t unused);
-void map_renderer_draw_yields_1(rc::Cpu& c, MapRenderer self, int32_t picture, uint32_t surface, int32_t px,
-                                int32_t py, int32_t unused);
-void map_renderer_draw_yields_2(rc::Cpu& c, MapRenderer self, int32_t picture, uint32_t surface, int32_t px,
-                                int32_t py, int32_t unused);
-void map_renderer_draw_yields_4(rc::Cpu& c, MapRenderer self, int32_t picture, uint32_t surface, int32_t px,
-                                int32_t py);
+// Slots 59 to 64: a picture of the yields (tnt.pcx's) of a terrain, by
+// the yields' layer (0x005f5f80): desert's (row 3), flood plains' (5),
+// grassland's (0), with its shield (1), plains' (2) and tundra's (4), where
+// the map shows them (Game::yields_shown); with the shield's slot drawing
+// desert's where it does not. `landmark` is whether the tile is one, which
+// they do not read.
+void map_renderer_draw_yields_desert(rc::Cpu& c, MapRenderer self, int32_t picture, uint32_t surface, int32_t px,
+                                     int32_t py, int32_t landmark);
+void map_renderer_draw_yields_flood_plain(rc::Cpu& c, MapRenderer self, int32_t picture, uint32_t surface, int32_t px,
+                                          int32_t py);
+void map_renderer_draw_yields_grassland(rc::Cpu& c, MapRenderer self, int32_t picture, uint32_t surface, int32_t px,
+                                        int32_t py, int32_t landmark);
+void map_renderer_draw_yields_shield_grassland(rc::Cpu& c, MapRenderer self, int32_t picture, uint32_t surface,
+                                               int32_t px, int32_t py, int32_t landmark);
+void map_renderer_draw_yields_plains(rc::Cpu& c, MapRenderer self, int32_t picture, uint32_t surface, int32_t px,
+                                     int32_t py, int32_t landmark);
+void map_renderer_draw_yields_tundra(rc::Cpu& c, MapRenderer self, int32_t picture, uint32_t surface, int32_t px,
+                                     int32_t py);
 // Slot 66: the victory point's marker.
 void map_renderer_draw_victory_point(rc::Cpu& c, MapRenderer self, int32_t player, int32_t x, int32_t y,
                                      uint32_t surface, int32_t px, int32_t py);
@@ -367,6 +395,54 @@ void map_renderer_draw_fog(rc::Cpu& c, MapRenderer self, int32_t player, uint32_
 // (unexplored), 1 (explored) or 2 (lit), none for all lit.
 void map_renderer_draw_fog_tile(rc::Cpu& c, MapRenderer self, int32_t player, int32_t px, int32_t py, uint32_t surface,
                                 uint32_t explored, uint32_t lit, int32_t x, int32_t y);
+// The renderer base's slot 20's body (0x005f4570): where the map has its
+// tiles, slot 21 for the layers 9, 4, 0x1fef0 and 2 in turn, each less the
+// renderer's flags where the clean map is shown, then 0x100 (the units).
+void map_renderer_base_draw_layers(rc::Cpu& c, MapRenderer self, int32_t player, int32_t px, int32_t py,
+                                   uint32_t surface, int32_t rect, int32_t x, int32_t y);
+// Slot 20 for all the tiles the screen shows (0x005f4550): no place, no
+// tile, -1s.
+void map_renderer_base_forward(rc::Cpu& c, MapRenderer self, int32_t player, uint32_t surface, int32_t a2);
+// The renderer's layers of a tile (the `layers` of slots 19 and 21), its
+// slots 9, 7, 13, 12, 16, 14, 18 and 17: the resource's icon of the tile's
+// GOOD record, where it has one (a resource of none taken off the tile);
+// the city and the victory point on a city's tile; craters and pollution,
+// each by its diagonal neighbours' or one of ten drawn; the buildings and
+// such (ruins, airfield, mine, barricade or fortress, goody hut, camp,
+// colony, radar, outpost and a victory point off a city); the roads and the
+// railroads by their eight neighbours'; the yields by the terrain; and the
+// territory's borders with the diagonal neighbours of other owners. Their
+// pictures' draws are of a generator seeded from the tile's index and the
+// map's seed.
+void map_renderer_draw_resources(rc::Cpu& c, MapRenderer self, int32_t player, int32_t x, int32_t y, uint32_t surface,
+                                 int32_t px, int32_t py);
+void map_renderer_draw_city_and_victory(rc::Cpu& c, MapRenderer self, int32_t player, int32_t x, int32_t y,
+                                        uint32_t surface, int32_t px, int32_t py);
+void map_renderer_draw_pollution(rc::Cpu& c, MapRenderer self, int32_t player, int32_t x, int32_t y, uint32_t surface,
+                                 int32_t px, int32_t py);
+void map_renderer_draw_buildings(rc::Cpu& c, MapRenderer self, int32_t player, int32_t x, int32_t y, uint32_t surface,
+                                 int32_t px, int32_t py);
+void map_renderer_draw_roads(rc::Cpu& c, MapRenderer self, int32_t player, int32_t x, int32_t y, uint32_t surface,
+                             int32_t px, int32_t py);
+void map_renderer_draw_railroads(rc::Cpu& c, MapRenderer self, int32_t player, int32_t x, int32_t y, uint32_t surface,
+                                 int32_t px, int32_t py);
+void map_renderer_draw_yields(rc::Cpu& c, MapRenderer self, int32_t x, int32_t y, uint32_t surface, int32_t px,
+                              int32_t py);
+void map_renderer_draw_territory(rc::Cpu& c, MapRenderer self, int32_t x, int32_t y, uint32_t surface, int32_t px,
+                                 int32_t py);
+// Slot 69 (0x005f44b0): the grid's and the range's colours by jgl's pixel
+// format (its slot 0xb4), each with its 1, and the map.
+void map_renderer_set_map(rc::Cpu& c, MapRenderer self, uint32_t map);
+// Slot 70 (0x005f4520, C3X's m70_Draw_Info_Dialog_Tile): slot 20 with no
+// rectangle.
+void map_renderer_draw_info_tile(rc::Cpu& c, MapRenderer self, int32_t player, int32_t px, int32_t py, uint32_t surface,
+                                 int32_t x, int32_t y);
+// The renderer made (0x004c2980): its base, its sprites and arrays of
+// sprites, no city, its area empty, no resources' arrays and the names of
+// the art it read last emptied; and destroyed (0x004c7ae0): the resources'
+// arrays deleted, its sprites destroyed in reverse, then its surface.
+MapRenderer map_renderer_construct(rc::Cpu& c, MapRenderer self);
+void map_renderer_destruct(rc::Cpu& c, MapRenderer self);
 // Slot 3: the renderer destroyed (map_renderer_destruct), and deleted for
 // flag 1.
 MapRenderer map_renderer_delete(rc::Cpu& c, MapRenderer self, uint32_t flags);
@@ -426,12 +502,12 @@ CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_border, map_renderer_draw_bord
 CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_none, map_renderer_draw_none);
 CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_layer_10000, map_renderer_draw_layer_10000);
 CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_landmark_terrain, map_renderer_draw_landmark_terrain);
-CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_yields_3, map_renderer_draw_yields_3);
-CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_yields_5, map_renderer_draw_yields_5);
-CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_yields_0, map_renderer_draw_yields_0);
-CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_yields_1, map_renderer_draw_yields_1);
-CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_yields_2, map_renderer_draw_yields_2);
-CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_yields_4, map_renderer_draw_yields_4);
+CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_yields_desert, map_renderer_draw_yields_desert);
+CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_yields_flood_plain, map_renderer_draw_yields_flood_plain);
+CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_yields_grassland, map_renderer_draw_yields_grassland);
+CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_yields_shield_grassland, map_renderer_draw_yields_shield_grassland);
+CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_yields_plains, map_renderer_draw_yields_plains);
+CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_yields_tundra, map_renderer_draw_yields_tundra);
 CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_victory_point, map_renderer_draw_victory_point);
 CIV3_NATIVE(thiscall, civ3::ui::map_renderer_toggle_grid, map_renderer_toggle_grid);
 CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_screen, map_renderer_draw_screen);
@@ -439,3 +515,17 @@ CIV3_NATIVE(thiscall, civ3::ui::map_renderer_delete, map_renderer_delete);
 CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_changed, map_renderer_draw_changed);
 CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_fog, map_renderer_draw_fog);
 CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_fog_tile, map_renderer_draw_fog_tile);
+CIV3_NATIVE(thiscall, civ3::ui::map_renderer_base_forward, map_renderer_base_forward);
+CIV3_NATIVE(thiscall, civ3::ui::map_renderer_base_draw_layers, map_renderer_base_draw_layers);
+CIV3_NATIVE(thiscall, civ3::ui::map_renderer_set_map, map_renderer_set_map);
+CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_info_tile, map_renderer_draw_info_tile);
+CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_resources, map_renderer_draw_resources);
+CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_city_and_victory, map_renderer_draw_city_and_victory);
+CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_pollution, map_renderer_draw_pollution);
+CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_buildings, map_renderer_draw_buildings);
+CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_roads, map_renderer_draw_roads);
+CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_railroads, map_renderer_draw_railroads);
+CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_yields, map_renderer_draw_yields);
+CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_territory, map_renderer_draw_territory);
+CIV3_NATIVE(thiscall, civ3::ui::map_renderer_construct, map_renderer_construct);
+CIV3_NATIVE(thiscall, civ3::ui::map_renderer_destruct, map_renderer_destruct);

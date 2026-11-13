@@ -24,7 +24,7 @@ pub const GUEST_NAMES: &[&str] = &[
     "drawing_ok0", "drawing_ok1", "drawing_ok2", "drawing_ok3", "drawing_ok4", "drawing_ok5", "drawing_ok6",
     "drawing_ok7", "drawing_ok8", "drawing_ok9", "drawing_width", "drawing_height", "drawing_pitch", "drawing_ascent",
     "drawing_font_height", "drawing_descent", "drawing_new_palette", "drawing_format", "drawing_clip", "drawing_pixels",
-    "drawing_palette_make", "drawing_get_clip", "drawing_lut555", "drawing_lut565", "drawing_pixel8", "drawing_pixel16",
+    "drawing_palette_make", "drawing_palette_make_marked", "drawing_get_clip", "drawing_lut555", "drawing_lut565", "drawing_pixel8", "drawing_pixel16",
     "drawing_new_sprite", "drawing_destroy_sprite", "drawing_sprite_create", "drawing_get_scale", "drawing_set_rgb",
     "drawing_clip_rect", "drawing_stretch_rects", "drawing_fill_rect", "drawing_tint_rect", "drawing_shade_rect",
     "drawing_free_palette_item", "drawing_text_out", "drawing_rgb565", "drawing_font_measure",
@@ -120,6 +120,11 @@ fn callbacks() -> Vec<(String, Guest)> {
     add(
         "drawing_palette_make",
         g(0, l(&["mov eax, dword ptr [ecx+0x58]", "mov dword ptr [ecx+4], eax", "xor eax, eax", "ret"])).this().returns(zero()),
+    );
+    add(
+        "drawing_palette_make_marked",
+        g(0, l(&[&format!("mov eax, dword ptr [{:#x}]", civ3_gen_stubs::marks::ui::MADE_PALETTE), "mov dword ptr [ecx+4], eax",
+            "xor eax, eax", "ret"])).this().returns(zero()),
     );
     add(
         "drawing_get_clip",
