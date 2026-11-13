@@ -5645,9 +5645,14 @@ why = "a byte of the network object (MpObject::session_flag_at): 0 from the stat
 ["trade_net|kept_steps"]
 lo = 0
 hi = 0
-why = "null before the net's first set-up, where its static initializer leaves it (civ3/game/game_statics.cpp, trade_net_initialize), as its exit's destroy finds it where no game was made, else a block of the heap that the set-up allocates (civ3/game/trade_net.cpp, set_up)"
+why = "null before the network's first set-up, where its static initializer leaves it (civ3/game/game_statics.cpp, trade_net_initialize) and as a process's first map finds it (the scenario's set-up, map_set_up_scenario, 0x005d1840, and the map's slot 0x50, map_prepare_generation, 0x005d8a90, are its only allocators, through trade_net_set_up), and as its exit's destroy finds it where no game was made; else a block of the heap"
 
 ["trade_net|kept_frontier"]
 lo = 0
 hi = 0
-why = "null before the net's first set-up, where its static initializer leaves it (civ3/game/game_statics.cpp, trade_net_initialize), as its exit's destroy finds it where no game was made, else a block of the heap that the set-up allocates (civ3/game/trade_net.cpp, set_up)"
+why = "null before the network's first set-up, where its static initializer leaves it (civ3/game/game_statics.cpp, trade_net_initialize) and as a process's first map finds it (the scenario's set-up, map_set_up_scenario, 0x005d1840, and the map's slot 0x50, map_prepare_generation, 0x005d8a90, are its only allocators, through trade_net_set_up), and as its exit's destroy finds it where no game was made; else a block of the heap"
+
+["civilization_has_trait:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "the trait's index, from callers through the civilization's vtable (its slot 0), which cannot be told apart to bound it: the hand-written ones pass 0 to 7 and the traits' constants, the recompiled ones are virtual calls; the shift's count is taken mod 32, so any int is defined"

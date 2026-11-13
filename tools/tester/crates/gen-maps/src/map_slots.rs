@@ -75,11 +75,11 @@
 use crate::map_generation::{dwords, place, place_big, place_bytes, vtable, CONTINENT_IS_LAND, CONTINENT_SIZE, CONTINENT_TILES, MAP_BYTES, MAP_CONTINENTS, MAP_COUNT, MAP_HEIGHT, MAP_HIGH, MAP_LOW, MAP_SLOTS, MAP_TILES, MAP_TILE_COUNT, MAP_WIDTH, VTABLE};
 use civ3_gen::args::{Kind, Val};
 use civ3_gen::harness::{GenError, M32};
-use civ3_gen::state::{Sparse, Where};
+use civ3_gen::state::Sparse;
 use civ3_gen_core::registry::{CopyRule, KindDecl, Loop, Module};
 use civ3_gen_world::cx::Cx;
 use civ3_gen_world::objects::map_side;
-use civ3_gen_checks::{ranges, real_biq};
+use civ3_gen_checks::real_biq;
 use civ3_gen_world::world::{Field, PLAYER, TILE, TILE_SLOTS};
 
 // The map's own vtable: its guests and the copies of the game's functions (overrides.toml's
@@ -527,11 +527,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
                 .ok_or_else(|| GenError::NoRoom(format!("no room in the BIG region for the trade network's {n:#x} bytes")))?;
             cx.lay.push_span((a, a + n));
             cx.st.write_sparse(a, &data);
-            if first {
-                for at in TRADE_NET_ARRAYS {
-                    ranges::reached(cx.st, Where::Address(a + at as i64), "the network's arrays before its first set-up (trade_net_initialize)", 4);
-                }
-            }
+            // Its arrays' null before the first set-up is their limits' (limits.toml, trade_net|*).
             return Ok(Val::Int(a));
         }
         "trade-net-arrays" => {

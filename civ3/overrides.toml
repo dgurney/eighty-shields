@@ -8070,12 +8070,11 @@ address = 0x0059c6e0
 args = ["ecx=biq-civilization"]
 level = "readable"
 
-# Its callers pass a trait's index of the eight (the traits' bits,
-# civilization.h: game_start.cpp's loops to 8, map_yields.cpp's,
-# city_yields.cpp's and new_game.cpp's constants).
+# A slot of the civilization's vtable, whose callers cannot be told apart
+# to bound its index (limits.toml): any int, the shift's count taken mod 32.
 [civilization_has_trait]
 address = 0x0053a080
-args = ["ecx=biq-civilization", "span:0,7"]
+args = ["ecx=biq-civilization", "int32"]
 level = "readable"
 
 # Its callers' indexes are below the free techs' count (player_start's, the
