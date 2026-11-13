@@ -134,7 +134,7 @@ struct Civilization : View<Civilization, CivilizationLayout> {
 		get_leader_title = 0x14,        // () -> &leader_title
 		get_noun = 0x18,                // () -> &noun
 		get_free_tech = 0x1c,           // (i) -> free_techs[i]
-		effective_aggression = 0x20,    // () -> aggression adjusted by the game's settings, -2 to 2 [guess]
+		effective_aggression = 0x20,    // () -> aggression adjusted by the game's difficulty and aggression setting, -2 to 2
 	};
 	static constexpr uint32_t base_slot_count = 8;
 	static constexpr uint32_t slot_count = 9;

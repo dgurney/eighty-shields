@@ -757,6 +757,7 @@ city_write = { frame = [], registers = [] }
 city_zoom_to = { frame = [], registers = [] }
 civ3_folder = { frame = [], registers = [] }
 civilization_color = { frame = [], registers = [] }
+civilization_effective_aggression = { frame = [], registers = [] }
 civilization_get_adjective = { frame = [], registers = [] }
 civilization_get_free_tech = { frame = [], registers = [] }
 civilization_get_leader_name = { frame = [], registers = [] }

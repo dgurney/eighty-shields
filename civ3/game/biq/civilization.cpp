@@ -416,6 +416,24 @@ CIV3_THISCALL(civilization_get_noun, 0) {
 CIV3_THISCALL(civilization_has_trait, 1) {
 	return (civ3::biq::Civilization(c, c.ecx).traits() & (1u << (A(0) & 31))) != 0 ? 1u : 0u;
 }
+// Its slot effective_aggression (0x0053a0b0): its aggression, plus half the
+// game's difficulty, less a sixth of the scenario's count of difficulties
+// (both divisions toward 0), then by the game's aggression setting: -2 for
+// 0, one less for 1, one more for 3, 2 for 4, as it is otherwise; clamped
+// to -2 to 2.
+CIV3_THISCALL(civilization_effective_aggression, 0) {
+	const civ3::Game game = civ3::the_game(c);
+	const int32_t difficulties = static_cast<int32_t>(rc::rd32(c.mem, civ3::globals::scenario_difficulty_count));
+	int32_t v = civ3::biq::Civilization(c, c.ecx).aggression() + game.difficulty() / 2 - difficulties / 6;
+	switch (game.aggression()) {
+	case 0: return static_cast<uint32_t>(-2);
+	case 1: --v; break;
+	case 3: ++v; break;
+	case 4: return 2;
+	default: break;
+	}
+	return static_cast<uint32_t>(v < -2 ? -2 : v > 2 ? 2 : v);
+}
 CIV3_THISCALL(civilization_get_free_tech, 1) {
 	return rc::rd32(c.mem, civ3::biq::Civilization(c, c.ecx).free_techs().addr + 4 * A(0));
 }

@@ -8077,6 +8077,16 @@ level = "readable"
 
 # Its callers' indexes are below the free techs' count (player_start's, the
 # four of default_free_techs in civ3/game/game_start.cpp).
+# The game's aggression setting is one of the setup's five (0 to 4), or any
+# other from a saved game's record, which its reader takes unchecked
+# (limits.toml); its difficulty a DIFF record, below the scenario's count of
+# them (six or more here, so that every difficulty is one of its records).
+[civilization_effective_aggression]
+address = 0x0053a0b0
+args = ["ecx=biq-civilization"]
+globals = { "game+0x2c" = "span:0,5", scenario_difficulty_count = "only-of:6,7,8", "game+0x4e8" = "span:-1,5" }
+level = "readable"
+
 [civilization_get_free_tech]
 address = 0x0053a0a0
 args = ["ecx=biq-civilization", "span:0,3"]
