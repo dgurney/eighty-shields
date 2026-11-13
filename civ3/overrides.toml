@@ -10995,6 +10995,43 @@ returns = "none"
 level = "native"
 
 # a wonder's movie [guess].
+# The splash's slots (civ3/game/city_wonders.cpp): its key, button, idle,
+# pointer's move and clicks.
+[wonder_movie_key]
+address = 0x005d0010
+args = ["ecx=wonder-splash-shown", "only-of:0", "only-of:0x1b,0xd,0x20"]
+globals = { map = "map-world", game_setup_unknown_1a72 = "one-of:0,0,1", "game+0x20" = "one-of:0,0x80000" }
+returns = "eax"
+level = "native"
+
+[wonder_movie_button]
+address = 0x005d00e0
+args = ["ecx=wonder-splash-shown", "only-of:0,1"]
+globals = { map = "map-world", game_setup_unknown_1a72 = "one-of:0,0,1", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+[wonder_movie_idle]
+address = 0x005d0160
+args = ["ecx=wonder-splash-shown"]
+globals = { map = "map-world", game_setup_unknown_1a72 = "one-of:0,0,1", "game+0x20" = "one-of:0,0x80000" }
+returns = "eax"
+level = "native"
+
+[wonder_movie_mouse_move]
+address = 0x005d01c0
+args = ["ecx=wonder-splash-shown", "splash-x", "splash-y"]
+globals = { map = "map-world", game_setup_unknown_1a72 = "one-of:0,0,1", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"
+
+[wonder_movie_click]
+address = 0x005d0250
+args = ["ecx=wonder-splash-shown", "splash-x", "splash-y"]
+globals = { map = "map-world", game_setup_unknown_1a72 = "one-of:0,0,1", "game+0x20" = "one-of:0,0x80000" }
+returns = "none"
+level = "native"
+
 [wonder_movie_play]
 address = 0x005cf640
 args = ["ecx=wonder-splash", "splash-wonder", "turn-city"]
@@ -33721,6 +33758,13 @@ level = "readable"
 [unused_form_destruct]
 address = 0x0052bcf0
 recompiled = true
+
+[unused_form_draw]
+address = 0x0052bd60
+args = ["ecx=science-self"]
+globals = { jgl = "object:jgl_is_rgb565@0xb4" }
+returns = "eax"
+level = "readable"
 
 [foreign_advisor_initialize]
 address = 0x0052e200

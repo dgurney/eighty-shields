@@ -77,6 +77,8 @@ CIV3_HAND_WRITTEN(tile_info_construct);
 CIV3_HAND_WRITTEN(tutorial_construct);
 CIV3_HAND_WRITTEN(science_advisor_construct);
 CIV3_HAND_WRITTEN(unused_form_construct);
+CIV3_HAND_WRITTEN(advisor_draw);
+CIV3_HAND_WRITTEN(form_clear);
 CIV3_HAND_WRITTEN(wonder_movie_construct);
 
 CIV3_HAND_WRITTEN(game_popup_destruct);
@@ -591,6 +593,14 @@ CIV3_THISCALL(unused_form_construct, 0) {
 	civ3::call_method(c, civ3_sprite_construct, self + 0x580);
 	set_vtables(c, self, globals::unused_form_vtable, globals::unused_form_part_vtable);
 	return self;
+}
+// Its draw (slot 0x58): the form cleared to its surface's colour key, or
+// 0xff without a surface, then the advisors' draw.
+CIV3_THISCALL(unused_form_draw, 0) {
+	const uint32_t self = c.ecx;
+	const uint32_t jgl = rc::rd32(c.mem, self + civ3::Form::surface_at + 4);
+	civ3::call_method(c, civ3_form_clear, self, {jgl ? civ3::call_virtual(c, jgl, 0xc0) : 0xffu});
+	return civ3::call_method(c, civ3_advisor_draw, self);
 }
 CIV3_THISCALL(unused_form_delete, 1) { return delete_with(c, civ3_unused_form_destruct, c.ecx, A(0)); }
 CIV3_THISCALL(unused_form_delete_from_surface, 1) {

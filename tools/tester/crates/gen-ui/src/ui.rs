@@ -1873,6 +1873,43 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             cx.ctx.pcx_reads_hold = cx.rng.random() < 0.8;
             int(at)
         }
+        "wonder-splash-shown" => {
+            // The splash as its play leaves it while it runs: its vtable's close (8), slot 0x114 and refresh
+            // (0x124); its pictures (the background at 0x574, the icon at 0x578), each a sprite of its own
+            // that its slot 0 deletes, or none already; its wonder and city; the movie's rectangle as its
+            // constructor sets it (0x1b5c); the eye's phase and time, and its flags.
+            let at = cx.places["wonder_movie"];
+            write_table(cx, at, &[(0x8, "thiscall0"), (0x114, "thiscall0"), (0x124, "thiscall0")])?;
+            for picture in [0x574, 0x578] {
+                let sprite = if cx.rng.random() < 0.8 {
+                    let s = civ3_gen_units::place(cx, &[0; 0x2C])?;
+                    write_table(cx, s, &[(0x0, "thiscall1")])?;
+                    s
+                } else {
+                    0
+                };
+                cx.st.write(at + picture, &d(sprite));
+            }
+            // A building's index, which only the Civilopedia's stubs take here.
+            let wonder = cx.rng.randrange_to(40);
+            cx.st.write(at + 0x700, &d(wonder));
+            cx.st.write(at + 0x704, &d(cx.rng.getrandbits(32)));
+            cx.st.write(at + 0x708, &[u8::from(cx.rng.random() < 0.2)]);
+            let phase = cx.rng.randrange_to(48) as f32 / 16.0;
+            cx.st.write(at + 0x70C, &phase.to_le_bytes());
+            cx.st.write(at + 0x710, &[cx.rng.randrange_to(2) as u8]);
+            cx.st.write(at + 0x1B58, &d(cx.rng.randrange_to(16)));
+            cx.st.write(at + 0x1B5C, &words(&[0x15F, 0x6D, 0x29F, 0x1AD]));
+            int(at)
+        }
+        "splash-x" => {
+            let any = cx.rng.randrange_to(1024);
+            int(cx.rng.choice(&[0x15F, 0x200, 0x29F, 0x2A0, 0x10, any]))
+        }
+        "splash-y" => {
+            let any = cx.rng.randrange_to(768);
+            int(cx.rng.choice(&[0x6D, 0x100, 0x1AD, 0x1AE, 0x10, any]))
+        }
         "splash-wonder" => int(splash_wonder(cx)?),
         "biq-great-wonder" => {
             // A great wonder of conquests.biq's BLDG records (biq-records:BLDG): its index.
@@ -2253,6 +2290,9 @@ fn kinds() -> Vec<KindDecl> {
         kind("timer-main-screen", 3, &["thiscall0", "thiscall1", "thiscall2", "popup_text", "thiscall3"]).wide(),
         KindDecl::new("main-screen-dataio", 3).wide(),
         kind("wonder-splash", 1, &["thiscall0", "thiscall1", "thiscall3"]),
+        kind("wonder-splash-shown", 1, &["thiscall0", "thiscall1"]),
+        KindDecl::new("splash-x", 1),
+        KindDecl::new("splash-y", 1),
         KindDecl::new("splash-wonder", 1),
         KindDecl::new("biq-great-wonder", 1),
         KindDecl::new("hut-kind", 8),

@@ -692,6 +692,13 @@ bool confirm_production_switch(rc::Cpu& c, City city, int32_t type, int32_t id);
 // The splash of wonder `building` built in `city` (civ3/game/city_wonders.cpp),
 // on the splash's window `self`.
 void wonder_movie_play(rc::Cpu& c, uint32_t self, int32_t building, City city);
+// The splash's key, button, idle, pointer's move and click (its vtable's
+// slots 0x8c, 0xd4, 0x118, 0x6c, 0x74 and 0x80).
+int32_t wonder_movie_key(rc::Cpu& c, uint32_t self, uint32_t modifiers, int32_t key);
+void wonder_movie_button(rc::Cpu& c, uint32_t self, int32_t id);
+int32_t wonder_movie_idle(rc::Cpu& c, uint32_t self);
+void wonder_movie_mouse_move(rc::Cpu& c, uint32_t self, int32_t x, int32_t y);
+void wonder_movie_click(rc::Cpu& c, uint32_t self, int32_t x, int32_t y);
 // The popup of (type, id) done and the choice of what the city builds next
 // (0x004b8740, civ3/game/city_wonders.cpp).
 void show_production_done(rc::Cpu& c, City city, int32_t type, int32_t id);
@@ -962,6 +969,11 @@ CIV3_NATIVE(thiscall, civ3::cities::ai_counts_unit, city_ai_counts_unit);
 CIV3_NATIVE(thiscall, civ3::cities::ai_flags, city_ai_flags);
 CIV3_NATIVE(thiscall, civ3::cities::confirm_production_switch, city_confirm_production_switch);
 CIV3_NATIVE(thiscall, civ3::cities::wonder_movie_play, wonder_movie_play);
+CIV3_NATIVE(thiscall, civ3::cities::wonder_movie_key, wonder_movie_key);
+CIV3_NATIVE(thiscall, civ3::cities::wonder_movie_button, wonder_movie_button);
+CIV3_NATIVE(thiscall, civ3::cities::wonder_movie_idle, wonder_movie_idle);
+CIV3_NATIVE(thiscall, civ3::cities::wonder_movie_mouse_move, wonder_movie_mouse_move);
+CIV3_NATIVE(thiscall, civ3::cities::wonder_movie_click, wonder_movie_click);
 CIV3_NATIVE(thiscall, civ3::cities::show_production_done, city_show_production_done);
 CIV3_NATIVE(thiscall, civ3::citizens::set_tip, citizen_set_tip);
 CIV3_NATIVE(thiscall, civ3::cities::can_draft, city_can_draft);

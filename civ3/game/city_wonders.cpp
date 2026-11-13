@@ -49,6 +49,12 @@ CIV3_HAND_WRITTEN(window_open);
 CIV3_HAND_WRITTEN(button_create);
 CIV3_HAND_WRITTEN(process_text_snippet);
 CIV3_HAND_WRITTEN(play_sound_effect);
+CIV3_HAND_WRITTEN(civilopedia_show_entry);
+CIV3_RECOMPILED(mp_poll);
+CIV3_HAND_WRITTEN(window_set_cursor);
+CIV3_HAND_WRITTEN(window_set_cursor_image);
+CIV3_HAND_WRITTEN(cursor_refresh);
+CIV3_HAND_WRITTEN(aerial_view_open);
 CIV3_HAND_WRITTEN(player_leader_gender);
 CIV3_HAND_WRITTEN(government_leader_title);
 CIV3_RECOMPILED(error_message);
@@ -282,11 +288,12 @@ void wonder_golden_age(rc::Cpu& c, Player p) {
 namespace {
 
 // The wonder splash (wonder_movie_play's `this`, a window): its wonder,
-// city and flags, its pictures (the background, the wonder's icon and the
+// city, the eye's animation (its phase, which the idle steps by a sixteenth
+// each 80 ms but while paused), whether the city cursor is set, its pictures (the background, the wonder's icon and the
 // eye's three), its text and the time it opened, and its two buttons, the
 // eye's and Close.
-constexpr uint32_t splash_building = 0x700, splash_started = 0x704, splash_flag_708 = 0x708, splash_70c = 0x70c,
-                   splash_flag_710 = 0x710, splash_city = 0x1b58, splash_background = 0x574, splash_icon = 0x578,
+constexpr uint32_t splash_building = 0x700, splash_started = 0x704, splash_paused = 0x708, splash_eye_phase = 0x70c,
+                   splash_cursor_set = 0x710, splash_city = 0x1b58, splash_background = 0x574, splash_icon = 0x578,
                    splash_eye = 0x57c, splash_text = 0x600, splash_eye_button = 0xdb0, splash_close_button = 0x1484;
 constexpr uint32_t sprite_size = sizeof(civ3::SpriteLayout);
 // The window's style, the eye's three frames on wondersEye.pcx (0x42 by
@@ -349,9 +356,9 @@ void wonder_movie_play(rc::Cpu& c, uint32_t self, int32_t building, City city) {
 	           globals::main_screen, 0, 0});
 	rc::wr32(c.mem, self + splash_city, city.addr);
 	rc::wr32(c.mem, self + splash_building, u32(building));
-	rc::wr32(c.mem, self + splash_70c, 0);
-	rc::wr8(c.mem, self + splash_flag_708, 0);
-	rc::wr8(c.mem, self + splash_flag_710, 0);
+	rc::wr32(c.mem, self + splash_eye_phase, 0);
+	rc::wr8(c.mem, self + splash_paused, 0);
+	rc::wr8(c.mem, self + splash_cursor_set, 0);
 	method_at(c, depth, civ3_pcx_read, surface, {resolve(globals::str_wonder_background), 0, 0, 0x100, 1});
 	rc::wr32(c.mem, self + splash_background, new_sprite());
 	whole(rd(self + splash_background));
@@ -427,7 +434,107 @@ void wonder_movie_play(rc::Cpu& c, uint32_t self, int32_t building, City city) {
 
 } // namespace civ3::cities
 
+namespace civ3::cities {
+
+namespace {
+
+// The splash's pictures deleted (the icon's, then the background's), the
+// window closed, its slot 0x114 called and the cursor put back.
+void close_splash(Cpu& c, uint32_t depth, uint32_t self) {
+	for (const uint32_t at : {splash_icon, splash_background}) {
+		if (const uint32_t sprite = rc::rd32(c.mem, self + at)) {
+			virtual_at(c, depth, sprite, 0, {1});
+			rc::wr32(c.mem, self + at, 0);
+		}
+	}
+	virtual_at(c, depth, self, Window::close);
+	virtual_at(c, depth, self, 0x114);
+	method_at(c, depth, civ3_cursor_refresh, self);
+}
+
+bool in_movie(Cpu& c, uint32_t self, int32_t x, int32_t y) {
+	const auto at = [&](uint32_t k) { return static_cast<int32_t>(rc::rd32(c.mem, self + 0x1b5c + 4 * k)); };
+	return at(0) <= x && x <= at(2) && y <= at(3) && at(1) <= y;
+}
+
+} // namespace
+
+// Its key (slot 0x8c): Escape closes it with sound 1, and Enter with sound
+// 0; where the start-up's byte 0x1a72 is set Enter closes it with both, the
+// second finding nothing left to delete.
+int32_t wonder_movie_key(Cpu& c, uint32_t self, uint32_t, int32_t key) {
+	constexpr uint32_t depth = 0xc;
+	if (key == 0x1b || (key == 0xd && rc::rd8(c.mem, globals::game_setup_unknown_1a72))) {
+		call_at(c, depth, civ3_play_sound_effect, {1});
+		close_splash(c, depth, self);
+	}
+	if (key == 0xd) {
+		call_at(c, depth, civ3_play_sound_effect, {0});
+		close_splash(c, depth, self);
+	}
+	return 1;
+}
+
+// Its button (slot 0xd4): the eye's (0) opens the city's view with sound 7;
+// either closes it.
+void wonder_movie_button(Cpu& c, uint32_t self, int32_t id) {
+	constexpr uint32_t depth = 4;
+	if (id == 0) {
+		call_at(c, depth, civ3_play_sound_effect, {7});
+		method_at(c, depth, civ3_aerial_view_open, globals::aerial_view, {rc::rd32(c.mem, self + splash_city)});
+	}
+	close_splash(c, depth, self);
+}
+
+// Its idle (slot 0x118): the network polled, and the eye's phase stepped and
+// the window refreshed each 80 ms but while paused.
+int32_t wonder_movie_idle(Cpu& c, uint32_t self) {
+	constexpr uint32_t depth = 8;
+	call_at(c, depth, civ3_mp_poll);
+	if (!rc::rd8(c.mem, self + splash_paused) &&
+	    import_at(c, depth, imports::timeGetTime) - rc::rd32(c.mem, self + splash_started) > 0x50) {
+		Field<float> phase(c.mem, self + splash_eye_phase);
+		phase = static_cast<float>(static_cast<double>(phase.get()) + 0.0625);
+		virtual_at(c, depth, self, Window::refresh);
+		rc::wr32(c.mem, self + splash_started, import_at(c, depth, imports::timeGetTime));
+	}
+	return 1;
+}
+
+// The pointer's move (slot 0x6c): the city cursor over the movie where the
+// preferences' 0x80000 has it, the arrow off it.
+void wonder_movie_mouse_move(Cpu& c, uint32_t self, int32_t x, int32_t y) {
+	constexpr uint32_t depth = 4;
+	if (in_movie(c, self, x, y)) {
+		if (!(the_game(c).preferences() & 0x80000) || rc::rd8(c.mem, self + splash_cursor_set)) return;
+		method_at(c, depth, civ3_window_set_cursor_image, self,
+		          {globals::city_cursor, rc::rd32(c.mem, globals::city_cursor_x), rc::rd32(c.mem, globals::city_cursor_y)});
+		rc::wr8(c.mem, self + splash_cursor_set, 1);
+		return;
+	}
+	if (!rc::rd8(c.mem, self + splash_cursor_set)) return;
+	method_at(c, depth, civ3_window_set_cursor, self, {0x7f00});
+	rc::wr8(c.mem, self + splash_cursor_set, 0);
+}
+
+// A click (slots 0x74 and 0x80) on the movie: the wonder's Civilopedia page.
+void wonder_movie_click(Cpu& c, uint32_t self, int32_t x, int32_t y) {
+	constexpr uint32_t depth = 4;
+	if (!in_movie(c, self, x, y)) return;
+	const uint32_t building = rc::rd32(c.mem, self + splash_building);
+	const uint32_t kind = call_at(c, depth + 4, civ3_building_text_kind, {building});
+	const uint32_t link = method_at(c, depth + 4, civ3_civilopedia_link, globals::civilopedia, {building, kind});
+	method_at(c, depth, civ3_civilopedia_show_entry, globals::civilopedia, {link, 1});
+}
+
+} // namespace civ3::cities
+
 CIV3_ADAPTER(wonder_movie_play, civ3::cities::wonder_movie_play);
+CIV3_ADAPTER(wonder_movie_key, civ3::cities::wonder_movie_key);
+CIV3_ADAPTER(wonder_movie_button, civ3::cities::wonder_movie_button);
+CIV3_ADAPTER(wonder_movie_idle, civ3::cities::wonder_movie_idle);
+CIV3_ADAPTER(wonder_movie_mouse_move, civ3::cities::wonder_movie_mouse_move);
+CIV3_ADAPTER(wonder_movie_click, civ3::cities::wonder_movie_click);
 CIV3_ADAPTER(city_confirm_production_switch, civ3::cities::confirm_production_switch);
 CIV3_ADAPTER(city_show_production_done, civ3::cities::show_production_done);
 CIV3_ADAPTER(main_screen_wonder_started, civ3::ui::main_screen_wonder_started);
