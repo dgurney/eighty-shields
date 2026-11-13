@@ -1062,11 +1062,11 @@ void tech_tree_draw_icons(rc::Cpu& c, uint32_t self, int32_t tech, gaddr<int32_t
 		const uint32_t path = method_at(c, depth, civ3_scenario_resolve, globals::scenario, {picture(), 1});
 		method_at(c, depth, civ3_pcx_read, surface, {path, 0, 0, 0x100, 1});
 		const uint32_t jgl = rd(c, surface + 4);
-		const uint32_t height = jgl ? call_virtual(c, jgl, 0xdc) : 0;
-		const uint32_t width = jgl ? call_virtual(c, rd(c, surface + 4), 0xd8) : 0;
+		const uint32_t height = jgl ? virtual_at(c, depth, jgl, 0xdc) : 0;
+		const uint32_t width = jgl ? virtual_at(c, depth, rd(c, surface + 4), 0xd8) : 0;
 		method_at(c, depth, civ3_sprite_copy_surface, sprite, {surface, 0, 0, width, height, 1, 1});
 		icon(sprite, false);
-		if (sprite) call_virtual(c, sprite, 0, {1});
+		if (sprite) virtual_at(c, depth, sprite, 0, {1});
 	}
 	// The buildings it allows, in the colours of the thief or the player.
 	const auto owner = [&] {

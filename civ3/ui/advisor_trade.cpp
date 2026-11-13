@@ -506,25 +506,28 @@ void open_resource(rc::Cpu& c, int32_t good) {
 
 // The tip of the item under the pointer at (x, y), its rectangle
 // invalidated, then the text `text` makes (sprintf's, in the caller's
-// frame, whose address it gives), its row kept at `kept_at`.
-template <class Text> void show_tip(rc::Cpu& c, uint32_t self, uint32_t kept_at, int32_t row, int32_t x, int32_t y, Text&& text) {
+// frame, whose address it gives), its row kept at `kept_at`; the calls go
+// below the caller's frame, `depth`, which may hold the text.
+template <class Text>
+void show_tip(rc::Cpu& c, uint32_t depth, uint32_t self, uint32_t kept_at, int32_t row, int32_t x, int32_t y, Text&& text) {
 	const uint32_t rect = self + tip_rect;
 	rc::wr32(c.mem, rect, u32(x - 0x14));
 	rc::wr32(c.mem, rect + 4, u32(y));
 	rc::wr32(c.mem, rect + 8, u32(x));
 	rc::wr32(c.mem, rect + 0xc, u32(y + 10));
-	call_method(c, civ3_window_invalidate, self, {rect});
+	method_at(c, depth, civ3_window_invalidate, self, {rect});
 	const uint32_t made = text();
 	rc::wr8(c.mem, self + tip_text, 0);
 	copy_str(c, self + tip_text, made);
-	call_method(c, civ3_window_show_tip, self, {self + tip_text, rect});
+	method_at(c, depth, civ3_window_show_tip, self, {self + tip_text, rect});
 	rc::wr32(c.mem, kept_at, u32(row));
 }
 
-// The city cursor, where the preferences' 0x80000 has it, once.
-void city_cursor(rc::Cpu& c, uint32_t self) {
+// The city cursor, where the preferences' 0x80000 has it, once; the call
+// goes below the caller's frame.
+void city_cursor(rc::Cpu& c, uint32_t depth, uint32_t self) {
 	if (!(the_game(c).preferences() & 0x80000) || rc::rd8(c.mem, self + F::cursor_set)) return;
-	call_method(c, civ3_window_set_cursor_image, self,
+	method_at(c, depth, civ3_window_set_cursor_image, self,
 	            {globals::city_cursor, rd(c, globals::city_cursor_x), rd(c, globals::city_cursor_y)});
 	rc::wr8(c.mem, self + F::cursor_set, 1);
 }
@@ -605,13 +608,13 @@ bool trade_explain_received(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, boo
 					return done(true);
 				}
 				if (rdi(c, self + F::hover + 4) != row) {
-					show_tip(c, self, self + F::hover + 4, row, x, y, [&] {
+					show_tip(c, 0x13c, self, self + F::hover + 4, row, x, y, [&] {
 						// Where the original's frame has it, below which the calls go.
 						const uint32_t text = c.esp - 0x100;
 						call_at(c, 0x13c, civ3_sprintf, {text, globals::str_two_texts, self + 0x1800, city + city_name});
 						return text;
 					});
-					city_cursor(c, self);
+					city_cursor(c, 0x13c, self);
 					pointer_sound(c);
 				}
 				return done(true);
@@ -659,7 +662,7 @@ bool trade_explain_spare(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool p
 					if (!passed[q] && x > row && x < row + step - 5) {
 						if (pressed) open_resource(c, g);
 						if (rdi(c, self + F::hover + 8) != row) {
-							show_tip(c, self, self + F::hover + 8, row, x, y, [&] {
+							show_tip(c, 0x148, self, self + F::hover + 8, row, x, y, [&] {
 								// Where the original's frame has it, below which the calls go.
 								const uint32_t text = c.esp - 0x100;
 								const uint32_t good = rd(c, globals::scenario_goods) + u32(g) * resource_record + 4;
@@ -669,7 +672,7 @@ bool trade_explain_spare(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool p
 							});
 							pointer_sound(c);
 						}
-						city_cursor(c, self);
+						city_cursor(c, 0x148, self);
 						return done(true);
 					}
 					passed[q] = true;
@@ -716,7 +719,7 @@ bool trade_explain_unused(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool 
 					if (!passed[q] && x > row && x < row + step - 5) {
 						if (pressed) open_resource(c, g);
 						if (rdi(c, self + F::hover + 0xc) != row) {
-							show_tip(c, self, self + F::hover + 0xc, row, x, y, [&] {
+							show_tip(c, 0x150, self, self + F::hover + 0xc, row, x, y, [&] {
 								// Where the original's frame has it, below which the calls go.
 								const uint32_t text = c.esp - 0x100;
 								const uint32_t good = rd(c, globals::scenario_goods) + u32(g) * resource_record + 4;
@@ -726,7 +729,7 @@ bool trade_explain_unused(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool 
 							});
 							pointer_sound(c);
 						}
-						city_cursor(c, self);
+						city_cursor(c, 0x150, self);
 						return done(true);
 					}
 					if (left_to_pass) {
@@ -778,10 +781,10 @@ bool trade_explain_city(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool pr
 		call_at(c, 0x11c, civ3_sprintf,
 		        {text, globals::str_four_texts, self + 0x15f8, self + (shared ? 0x13f0 : 0x14f4), self + 0x16fc, city + city_name});
 		if (rdi(c, self + F::hover + 0x10) != top) {
-			show_tip(c, self, self + F::hover + 0x10, top, x, y, [&] { return text; });
+			show_tip(c, 0x11c, self, self + F::hover + 0x10, top, x, y, [&] { return text; });
 			pointer_sound(c);
 		}
-		city_cursor(c, self);
+		city_cursor(c, 0x11c, self);
 		return true;
 	}
 	return false;
@@ -846,10 +849,10 @@ bool trade_explain_civ(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool pre
 			}
 			call_at(c, depth, civ3_sprintf,
 			        {text, globals::str_four_texts, self + 0x15f8, self + (shared ? 0x13f0 : 0x14f4), self + 0x16fc, theirs + city_name});
-			city_cursor(c, self);
+			city_cursor(c, depth, self);
 		}
 		if (rdi(c, self + F::hover + 0x18) == over || pressed) return true;
-		show_tip(c, self, self + F::hover + 0x18, over, x, y, [&] { return text; });
+		show_tip(c, depth, self, self + F::hover + 0x18, over, x, y, [&] { return text; });
 		return true;
 	}
 	// One with a route: the goods it can sell the player, an icon's step
@@ -876,8 +879,8 @@ bool trade_explain_civ(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool pre
 			const uint32_t good = rd(c, globals::scenario_goods) + u32(g) * resource_record + 4;
 			const uint32_t name = call_method(c, civ3_player_civ_formal_name, them.addr);
 			call_at(c, depth, civ3_sprintf, {text, globals::str_good_and_civ, self + 0x1904, good, name});
-			show_tip(c, self, self + F::hover + 0x14, row, x, y, [&] { return text; });
-			city_cursor(c, self);
+			show_tip(c, depth, self, self + F::hover + 0x14, row, x, y, [&] { return text; });
+			city_cursor(c, depth, self);
 		}
 		row += step;
 	}
