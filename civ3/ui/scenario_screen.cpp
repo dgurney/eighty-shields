@@ -56,12 +56,16 @@ CIV3_HAND_WRITTEN(scenario_screen_list);
 CIV3_RECOMPILED(text_spread);
 CIV3_RECOMPILED(_itoa);
 CIV3_RECOMPILED(minimap_draw);
-CIV3_RECOMPILED(scenario_screen_end);
 CIV3_HAND_WRITTEN(scenario_screen_delete);
 CIV3_HAND_WRITTEN(scenario_screen_destruct);
 CIV3_HAND_WRITTEN(list_box_destruct);
 CIV3_HAND_WRITTEN(list_part_destruct);
 CIV3_HAND_WRITTEN(form_destruct);
+CIV3_HAND_WRITTEN(sprite_release);
+CIV3_HAND_WRITTEN(list_box_clear);
+CIV3_HAND_WRITTEN(list_box_construct);
+CIV3_HAND_WRITTEN(button_construct);
+CIV3_HAND_WRITTEN(form_construct);
 CIV3_HAND_WRITTEN(operator_delete);
 
 namespace {
@@ -271,7 +275,7 @@ void scenario_screen_run(Cpu& c, uint32_t self) {
 	virtual_at(c, depth, self + close_at, 4, {0});
 	call_at(c, depth, civ3_close_popups, {0});
 	virtual_at(c, depth, self, 0x110, {0, 0, 0});
-	call_method(c, civ3_scenario_screen_end, self);
+	direct<scenario_screen_end>(c, self);
 }
 
 // The map's picture made for the chosen scenario where it has a map (the
@@ -433,6 +437,37 @@ void scenario_screen_select(Cpu& c, uint32_t self, uint32_t arg) {
 	virtual_at(c, 4, self, 0xd4, {0xffffffffu});
 }
 
+// The screen's end (0x0059ce50): its two buttons hidden (their slot
+// 0x170), its list box's rows cleared (the list's clear inlined) and the
+// box cleared, its art released, Conquests!'s three lists of scenarios
+// cleared (the same) with their cursors' index 0, and its surface at 0x59c
+// released, a tail call. Its result is the release's.
+uint32_t scenario_screen_end(Cpu& c, uint32_t self) {
+	constexpr uint32_t depth = 0x14;
+	virtual_at(c, depth, self + close_at, 0x170);
+	virtual_at(c, depth, self + ok_at, 0x170);
+	const ListBox box(c, self + list_at);
+	const ListBoxBase base = box.base();
+	name_list_clear(c, base.rows());
+	base.selected() = 0;
+	box.top() = 0;
+	box.lines() = 0;
+	direct_at<list_box_clear>(c, depth, box);
+	method_at(c, depth, civ3_surface_release, globals::scenario_pane_middle);
+	for (const uint32_t sprite :
+	     {globals::scenario_background, globals::scenario_pane_bottom, globals::scenario_pane_bottom_left,
+	      globals::scenario_pane_bottom_right, globals::scenario_pane_left, globals::scenario_pane_right,
+	      globals::scenario_pane_top, globals::scenario_pane_top_left, globals::scenario_pane_top_right,
+	      globals::scenario_icon_bic, globals::scenario_icon_bix})
+		method_at(c, depth, civ3_sprite_release, sprite);
+	for (const uint32_t list : {globals::scenario_list_bic, globals::scenario_list_bix, globals::scenario_list_biq}) {
+		const NameList l(c, list);
+		name_list_clear(c, l);
+		l.index() = 0;
+	}
+	return method_at(c, 0, civ3_surface_release, self + 0x59c);
+}
+
 } // namespace civ3::ui
 
 // The destructor (0x0059cd50): its vtables; its end (as its run's), its
@@ -443,7 +478,7 @@ CIV3_THISCALL(scenario_screen_destruct, 0) {
 	const uint32_t self = c.ecx;
 	rc::wr32(c.mem, self, civ3::globals::scenario_screen_vtable);
 	rc::wr32(c.mem, self + civ3::Form::surface_at, civ3::globals::scenario_screen_part_vtable);
-	civ3::call_method(c, civ3_scenario_screen_end, self);
+	civ3::direct<civ3::ui::scenario_screen_end>(c, self);
 	// The list box's own destructor and its form's take its form part, 0x64
 	// into it, as the popup's choices' do (popup_choices_life.cpp).
 	const uint32_t list = self + list_at;
@@ -479,3 +514,21 @@ CIV3_ADAPTER(scenario_screen_paint, civ3::ui::scenario_screen_paint);
 CIV3_ADAPTER(scenario_row_draw, civ3::ui::scenario_row_draw);
 CIV3_ADAPTER(scenario_screen_button, civ3::ui::scenario_screen_button);
 CIV3_ADAPTER(scenario_screen_select, civ3::ui::scenario_screen_select);
+CIV3_ADAPTER(scenario_screen_end, civ3::ui::scenario_screen_end);
+
+// The constructor (scenario_screen_construct): the form, its surface at
+// 0x59c, its two buttons and its list box (complete), then its argument at
+// 0x2908 and the screen's vtables. Its `this`.
+CIV3_THISCALL(scenario_screen_construct, 1) {
+	constexpr uint32_t depth = 0x14;
+	const uint32_t self = c.ecx, arg = A(0);
+	civ3::method_at(c, depth, civ3_form_construct, self);
+	civ3::method_at(c, depth, civ3_surface_construct, self + 0x59c);
+	civ3::method_at(c, depth, civ3_button_construct, self + close_at);
+	civ3::method_at(c, depth, civ3_button_construct, self + ok_at);
+	civ3::method_at(c, depth, civ3_list_box_construct, self + list_at, {1});
+	rc::wr32(c.mem, self + 0x2908, arg);
+	rc::wr32(c.mem, self, civ3::globals::scenario_screen_vtable);
+	rc::wr32(c.mem, self + civ3::Form::surface_at, civ3::globals::scenario_screen_part_vtable);
+	return self;
+}

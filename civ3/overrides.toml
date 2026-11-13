@@ -36676,9 +36676,12 @@ level = "native"
 address = 0x0053e4b0
 recompiled = true
 
+# Its callers' argument is scenario_load's own (0x0059b030, campaign_screen's
+# find), which the screen keeps unread here.
 [scenario_screen_construct]
 address = 0x0059cc90
-recompiled = true
+args = ["ecx=pointer:0x290c", "int32"]
+level = "readable"
 
 [scenario_screen_destruct]
 address = 0x0059cd50
@@ -36774,9 +36777,34 @@ args = ["ecx=scenario-screen-surface", "one-of:0,1"]
 returns = "eax"
 level = "readable"
 
+# The scenario screen's end, as its run and destructor call it: its list
+# box's rows and Conquests!'s three lists as the show leaves them, and its
+# art as the end before leaves it (the destructor's end follows the run's),
+# whose release sprite_release's own test has.
 [scenario_screen_end]
 address = 0x0059ce50
-recompiled = true
+args = ["ecx=slist-screen"]
+globals.scenario_list_biq = "slist-lists"
+globals.scenario_list_bix = "slist-lists"
+globals.scenario_list_bic = "slist-lists"
+globals.name_list_vtable = "slist-vtable"
+globals.name_list_vbtable = "image"
+globals.name_node_vbtable = "image"
+globals.name_item_vbtable = "image"
+globals.name_item_vtable = "vtable:thiscall1@0x0"
+globals.name_node_vtable = "vtable:thiscall1@0x0"
+globals.scenario_background = "image"
+globals.scenario_pane_bottom = "image"
+globals.scenario_pane_bottom_left = "image"
+globals.scenario_pane_bottom_right = "image"
+globals.scenario_pane_left = "image"
+globals.scenario_pane_right = "image"
+globals.scenario_pane_top = "image"
+globals.scenario_pane_top_left = "image"
+globals.scenario_pane_top_right = "image"
+globals.scenario_icon_bic = "image"
+globals.scenario_icon_bix = "image"
+level = "readable"
 
 [scenario_screen_delete]
 address = 0x0059cd30

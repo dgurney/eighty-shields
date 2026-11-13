@@ -181,6 +181,24 @@ fn screen(cx: &mut Cx, edge: Option<usize>, campaign: bool) -> Result<i64, GenEr
     s.put_u32(BASE, base_vtable);
     s.put(BASE + BASE_COUNT, &[0; 4]);
     s.put_u32(SCENARIOS, flag as i64);
+    if cx.ctx.function == "scenario_screen_end" {
+        // Its two buttons, which the end hides (their slot 0x170), and its list box's rows (a name list at
+        // 0xc0 of the box's base) as the show leaves them: some of the scenarios' names, or none.
+        let last = 0x174;
+        let buttons = cx.lay.place(cx.rng, last, 0)?;
+        cx.st.write32(buttons + 0x170, cx.guests["thiscall0"].entry());
+        for at in [0x1488usize, 0x1B5C] {
+            s.put_u32(at, buttons);
+        }
+        let mut rows = constructed(cx.rng, cx.places);
+        let n = cx.rng.randrange_to(4) as usize;
+        let entries: Vec<(i64, &[u8], i64)> = (0..n).map(|k| (k as i64, cx.rng.choice(&NAMES[0]), TAG_CONQUESTS)).collect();
+        nodes(cx.rng, cx.lay, cx.st, cx.places, &entries, &mut rows, None)?;
+        if n == 0 {
+            rows[L_CURSOR..L_CURSOR + 4].copy_from_slice(&d(0));
+        }
+        s.put(BASE + 0xC0, &rows);
+    }
     let a = cx.lay.place(cx.rng, SCREEN_SIZE as i64, 0)?;
     cx.st.write_sparse(a, &s);
     let lists = cx.ctx.get_or_insert_with(Lists::default);
@@ -240,6 +258,7 @@ pub fn nodes(rng: &mut Random, lay: &mut Layout, st: &mut State, places: &Places
 /// One of the screen's lists, the next of the three, as the fill leaves it; the last writes the
 /// list box's rows.
 fn filled(cx: &mut Cx, edge: Option<usize>, least: bool) -> Result<Vec<i64>, GenError> {
+    let own_rows = cx.ctx.function == "scenario_screen_end";
     let lists = cx.ctx.get_or_insert_with(Lists::default);
     let i = lists.index;
     lists.index = i + 1;
@@ -276,7 +295,8 @@ fn filled(cx: &mut Cx, edge: Option<usize>, least: bool) -> Result<Vec<i64>, Gen
     for (k, o) in order.iter().enumerate() {
         lists.files.push((i, ids[k], names[*o], tags[*o]));
     }
-    if i == 2 && lists.screen != 0 {
+    // The box's rows' count, which the show sets to all the lists' rows; the end's test has rows of its own.
+    if i == 2 && lists.screen != 0 && !own_rows {
         cx.st.write32(lists.screen + (BASE + BASE_COUNT) as i64, lists.ids);
     }
     Ok(words(&b))

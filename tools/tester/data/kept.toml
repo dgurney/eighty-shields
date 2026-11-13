@@ -3193,9 +3193,11 @@ scenario_run = { frame = [], registers = [] }
 scenario_save_to_stream = { frame = [], registers = [] }
 scenario_screen_button = { frame = [], registers = [] }
 scenario_screen_choose = { frame = [], registers = [] }
+scenario_screen_construct = { frame = [], registers = [] }
 scenario_screen_delete = { frame = [], registers = [] }
 scenario_screen_describe = { frame = [], registers = [] }
 scenario_screen_destruct = { frame = [], registers = [] }
+scenario_screen_end = { frame = [], registers = [] }
 scenario_screen_list = { frame = [], registers = [] }
 scenario_screen_load_art = { frame = [], registers = [] }
 scenario_screen_load_labels = { frame = [], registers = [] }
