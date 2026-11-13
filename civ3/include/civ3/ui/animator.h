@@ -3,6 +3,7 @@
 #pragma once
 
 #include "civ3/engine/animation.h"
+#include "civ3/game/tile_effect.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/native.h"
 #include "civ3/ui/main_screen.h"
@@ -119,6 +120,12 @@ void animator_draw_marker(rc::Cpu& c, Animator self, int32_t x, int32_t y);
 // (0x004f0780): each stepped and placed as animator_update places them,
 // drawn, and its rectangle added to `changed`. The only caller passes 1.
 void animator_draw_deaths(rc::Cpu& c, Animator self, uint32_t changed, uint8_t x_wrap, uint8_t y_wrap, uint8_t deaths);
+// A tile's effect removed (0x004ef9f0): its animation taken out of
+// `animations` with `from_animations` (the later ones moved down, the vector
+// one shorter); then, where the effects' list holds it, unlinked, its
+// animation released and destroyed and the effect deleted. Gives the next
+// effect of the list, or 0.
+uint32_t animator_remove_animation(rc::Cpu& c, Animator self, uint32_t effect, uint8_t from_animations);
 // The map's list of tiles to redraw (main_screen.h's map_list, an MSVC
 // vector of their x and y words) with [first, last) erased: the rest moved
 // down, the freed places set to -1 (0x004f0cd0); gives `first`.
@@ -139,3 +146,4 @@ CIV3_NATIVE(thiscall, civ3::ui::map_list_erase, map_list_erase);
 CIV3_NATIVE(thiscall, civ3::ui::animator_place, animator_place);
 CIV3_NATIVE(thiscall, civ3::ui::animator_draw_marker, animator_draw_marker);
 CIV3_NATIVE(thiscall, civ3::ui::animator_draw_deaths, animator_draw_deaths);
+CIV3_NATIVE(thiscall, civ3::ui::animator_remove_animation, animator_remove_animation);

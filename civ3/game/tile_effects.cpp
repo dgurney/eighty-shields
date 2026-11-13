@@ -9,7 +9,7 @@
 
 CIV3_HAND_WRITTEN(operator_new);
 
-CIV3_RECOMPILED(animator_remove_animation);
+CIV3_HAND_WRITTEN(animator_remove_animation);
 CIV3_RECOMPILED(animation_construct);
 CIV3_RECOMPILED(animation_set_position);
 CIV3_HAND_WRITTEN(animation_set_target);

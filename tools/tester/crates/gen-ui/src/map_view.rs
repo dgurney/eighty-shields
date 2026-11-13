@@ -480,6 +480,47 @@ fn marker_animator(cx: &mut Cx) -> R<i64> {
     Ok(a)
 }
 
+/// The tiles' effects (tile_effect.h), linked as tile_start_effect links them, at globals::tile_effects, and the
+/// animator whose animations hold theirs (tile_start_effect appends each effect's animation, its 0xc) among
+/// others, in room for more (the removal's shift reads the slot past the last, which its vector's storage
+/// holds where it has room); and the effect one removes: of the list (tile_stop_effect's tile's own,
+/// animator_queue_units' walk of the list), or one the list no longer holds, whose tile still names it:
+/// animator_queue_units removes a spent effect (0x004efe08) and leaves its tile's pointer (and its animation
+/// in the vector, as it removes it with from_animations 0), which the tile's stop, reset or destruction then
+/// passes.
+#[derive(Clone)]
+struct Effects(Vec<i64>, Vec<i64>);
+
+fn effects_animator(cx: &mut Cx) -> R<i64> {
+    const EFFECT_SIZE: i64 = 0x1A4;
+    let n = cx.rng.randrange(1, 5);
+    let effects: Vec<i64> = (0..n).map(|_| place(cx, EFFECT_SIZE)).collect::<R<_>>()?;
+    for (k, e) in effects.iter().enumerate() {
+        let next = effects.get(k + 1).copied().unwrap_or(0);
+        let prev = if k > 0 { effects[k - 1] } else { 0 };
+        cx.st.write(e + 0x198, &words(&[next, prev]));
+    }
+    cx.st.write(cx.places["tile_effects"], &d(effects[0]));
+    let gone: Vec<i64> = (0..cx.rng.randrange_to(3)).map(|_| place(cx, EFFECT_SIZE)).collect::<R<_>>()?;
+    for e in &gone {
+        cx.st.write(e + 0x198, &words(&[0, 0]));
+    }
+    let mut animations: Vec<i64> = effects.iter().chain(&gone).filter(|_| cx.rng.random() < 0.8).map(|e| e + 0xC).collect();
+    for _ in 0..cx.rng.randrange_to(3) {
+        let other = place(cx, ANIMATION_SIZE as i64)?;
+        let at = cx.rng.randrange_to(animations.len() as i64 + 1) as usize;
+        animations.insert(at, other);
+    }
+    let room = animations.len() as i64 + cx.rng.randrange(1, 4);
+    let mut bytes = words(&animations);
+    bytes.extend(std::iter::repeat_n(0u8, 4 * (room as usize - animations.len())));
+    let items = place_bytes(cx, &bytes)?;
+    let mut data = Sparse::new(ANIMATOR_SIZE);
+    data.put(0x18E0, &words(&[items, items + 4 * animations.len() as i64, items + 4 * room]));
+    cx.ctx.set(Effects(effects, gone));
+    place_sparse(cx, &data)
+}
+
 /// The map's list of tiles to redraw (main_screen.h's map_list, at its global): an MSVC vector of x and y words,
 /// a few of them in room for more; the range animator_update erases, the whole of it.
 fn map_list(cx: &mut Cx) -> R<i64> {
@@ -527,6 +568,11 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         }
         "frame-animation" => int(frame_animation(cx)?),
         "view-animator" => int(view_animator(cx)?),
+        "effects-animator" => int(effects_animator(cx)?),
+        "animator-effect" => {
+            let Effects(effects, gone) = cx.ctx.get::<Effects>().cloned().expect("an animator-effect needs an effects-animator");
+            int(if !gone.is_empty() && cx.rng.random() < 0.25 { cx.rng.choice(&gone) } else { cx.rng.choice(&effects) })
+        }
         "marker-animator" => int(marker_animator(cx)?),
         "map-list" => int(map_list(cx)?),
         "map-list-first" => int(read32(cx.st, cx.places["map_list"] + 4)),
@@ -554,6 +600,8 @@ pub fn module() -> Module {
         KindDecl::new("moving-unit", 1),
         KindDecl::new("frame-animation", 1),
         KindDecl::new("view-animator", 1),
+        KindDecl::new("effects-animator", 1),
+        KindDecl::new("animator-effect", 1),
         kind("marker-animator", 1, &["drawing_ok6", "drawing_ok9"]),
         KindDecl::new("map-list", 1),
         KindDecl::new("map-list-first", 1),

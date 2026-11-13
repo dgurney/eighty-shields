@@ -37,6 +37,10 @@ CIV3_HAND_WRITTEN(flc_player_sprite);
 CIV3_RECOMPILED(animation_draw_extra);
 CIV3_RECOMPILED(animator_draw_effects);
 CIV3_HAND_WRITTEN(animator_draw_deaths);
+CIV3_RECOMPILED(int_vector_insert);
+CIV3_RECOMPILED(unit_animation_release);
+CIV3_RECOMPILED(tile_effect_destruct);
+CIV3_HAND_WRITTEN(operator_delete);
 CIV3_HAND_WRITTEN(map_tile);
 CIV3_HAND_WRITTEN(tile_is_volcano);
 CIV3_RECOMPILED(map_message_rect);
@@ -424,6 +428,48 @@ void animator_draw_deaths(rc::Cpu& c, Animator self, uint32_t changed, uint8_t x
 	}
 }
 
+uint32_t animator_remove_animation(rc::Cpu& c, Animator self, uint32_t effect, uint8_t from_animations) {
+	constexpr uint32_t depth = 0x10;
+	const TileEffect e(c, effect);
+	if (from_animations) {
+		const biq::IntVector v = self.animations();
+		const auto size = [&] { return v.first() ? u32(static_cast<int32_t>(v.last().get() - v.first().get()) >> 2) : 0; };
+		for (uint32_t i = 0; v.first() && i < size(); ++i) {
+			if (u32(v.first()[i]) != e.animation().addr) continue;
+			// The later ones moved down, up to the slot past the last, as the
+			// original moves them; then the vector resized to one fewer, its
+			// resize's value (0) in the flag's slot.
+			const int32_t n = static_cast<int32_t>(size());
+			if (static_cast<int32_t>(i) < n - 1) {
+				int32_t j = static_cast<int32_t>(i);
+				do {
+					++j;
+					v.first()[u32(j - 1)] = v.first()[u32(j)].get();
+				} while (j < n);
+			}
+			const uint32_t to = u32(n - 1), zero = c.esp + 8;
+			rc::wr32(c.mem, zero, 0);
+			if (size() < to) {
+				method_at(c, depth, civ3_int_vector_insert, v.addr, {v.last().get(), to - size(), zero});
+			} else if (v.first() && to < size()) {
+				rc::wr32(c.mem, v.addr + 8, v.first().get() + to * 4);
+			}
+			break;
+		}
+	}
+	uint32_t at = rc::rd32(c.mem, globals::tile_effects);
+	while (at && at != effect) at = TileEffect(c, at).next();
+	if (!at) return 0;
+	const uint32_t next = e.next();
+	if (next) TileEffect(c, next).prev() = e.prev().get();
+	if (const uint32_t prev = e.prev()) TileEffect(c, prev).next() = next;
+	if (rc::rd32(c.mem, globals::tile_effects) == effect) rc::wr32(c.mem, globals::tile_effects, next);
+	method_at(c, depth, civ3_unit_animation_release, globals::unit_art, {e.animation().addr});
+	method_at(c, depth, civ3_tile_effect_destruct, effect);
+	call_at(c, depth, civ3_operator_delete, {effect});
+	return next;
+}
+
 uint32_t map_list_erase(rc::Cpu& c, uint32_t list, uint32_t first, uint32_t last) {
 	const uint32_t end = rc::rd32(c.mem, list + 8);
 	uint32_t to = first;
@@ -447,3 +493,4 @@ CIV3_ADAPTER(map_list_erase, civ3::ui::map_list_erase);
 CIV3_ADAPTER(animator_place, civ3::ui::animator_place);
 CIV3_ADAPTER(animator_draw_marker, civ3::ui::animator_draw_marker);
 CIV3_ADAPTER(animator_draw_deaths, civ3::ui::animator_draw_deaths);
+CIV3_ADAPTER(animator_remove_animation, civ3::ui::animator_remove_animation);

@@ -4962,6 +4962,12 @@ level = "native"
 
 [animator_remove_animation]
 address = 0x004ef9f0
+args = ["ecx=effects-animator", "animator-effect", "one-of:0,1"]
+level = "native"
+
+# A tile's effect's destructor: its animation's (0x004023a0).
+[tile_effect_destruct]
+address = 0x004efb60
 recompiled = true
 
 # The players' scan for an enemy near a tile (civ3/game/enemy_scan.cpp), over
