@@ -56,7 +56,7 @@ CIV3_RECOMPILED(feedback_on);
 CIV3_HAND_WRITTEN(spaceship_screen_close);
 CIV3_HAND_WRITTEN(spaceship_screen_fill);
 CIV3_RECOMPILED(spaceship_screen_load);
-CIV3_RECOMPILED(spaceship_screen_mark_hot_spots);
+CIV3_HAND_WRITTEN(sprite_draw_keyed);
 CIV3_HAND_WRITTEN(spaceship_screen_update);
 CIV3_RECOMPILED(sprite_draw);
 CIV3_RECOMPILED(sprite_draw_tinted);
@@ -617,6 +617,41 @@ void spaceship_screen_close(rc::Cpu& c, Form self) {
 	call_method(c, civ3_form_reset, f);
 }
 
+// The hot spots' map marked: the surface cleared to none, then each part's
+// pixels (of the art's 17, but the 12th and 13th, whose bits are a part's
+// one) keyed with the part's index where it is not built and its building
+// needs no tech or one the screen's player has; then the launch button's
+// area, the close box (where not all ten parts are built) and the info
+// button's, at their places on the art, which is centred on the screen.
+void spaceship_screen_mark_hot_spots(rc::Cpu& c, Form self) {
+	constexpr uint32_t depth = 0x1c, player_size = 0x20e4, building_size = 0x110;
+	const uint32_t f = self.addr, spots = f + Ship::hot_spots;
+	const int32_t sw = Field<int32_t>(c.mem, globals::screen_width), sh = Field<int32_t>(c.mem, globals::screen_height);
+	const int32_t x = sw / 2 - Field<int32_t>(c.mem, f + Ship::background + 0x18) / 2;
+	const int32_t y = sh / 2 - Field<int32_t>(c.mem, f + Ship::background + 0x1c) / 2;
+	method_at(c, depth, civ3_surface_fill, spots, {0, 0, u32(sw), u32(sh), u32(no_spot)});
+	for (uint32_t k = 0; k < 17; ++k) {
+		const uint32_t bit = part_bits[k];
+		if (!bit || (bit & (bit - 1)) || !((1u << k) & 0x1cfffu)) continue;
+		int32_t index = -1;
+		for (int32_t v = static_cast<int32_t>(bit); v; v >>= 1) ++index;
+		if (rc::rd32(c.mem, f + Ship::built) & bit) continue;
+		const uint32_t building = rc::rd32(c.mem, f + Ship::building + 4 * u32(index));
+		const int32_t tech = static_cast<int32_t>(
+			rc::rd32(c.mem, rc::rd32(c.mem, globals::scenario_buildings) + building * building_size + building_tech));
+		if (tech != -1) {
+			const uint32_t screen = rc::rd32(c.mem, globals::screen_player);
+			if (!static_cast<uint8_t>(method_at(c, depth, civ3_player_has_tech, globals::players + screen * player_size, {u32(tech)})))
+				continue;
+		}
+		method_at(c, depth, civ3_sprite_draw_keyed, f + Ship::parts + Sprite::size * k, {spots, u32(x), u32(y), u32(index), 0});
+	}
+	method_at(c, depth, civ3_surface_fill, spots, {u32(x + 0x30f), u32(y + 0x1d5), 0x97, 0x43, u32(launch_spot)});
+	if ((rc::rd32(c.mem, f + Ship::built) & all_parts) != all_parts)
+		method_at(c, depth, civ3_sprite_draw_keyed, globals::exit_box_sprite, {spots, u32(x + 0x3b8), u32(y + 0x2ce), u32(close_spot), 0});
+	method_at(c, depth, civ3_surface_fill, spots, {u32(x + 0x319), u32(y + 0x171), 0x97, 0x34, u32(info_spot)});
+}
+
 // The parts the screen's player has, and for the others the city of its
 // that builds each: the one whose order it is, with its progress, else the
 // last whose queue holds it, with its place there.
@@ -813,6 +848,7 @@ void mp_send_spaceship_choice(rc::Cpu& c, uint32_t self, int32_t city, int32_t f
 CIV3_ADAPTER(spaceship_screen_update, civ3::ui::spaceship_screen_update);
 CIV3_ADAPTER(spaceship_screen_close, civ3::ui::spaceship_screen_close);
 CIV3_ADAPTER(spaceship_screen_fill, civ3::ui::spaceship_screen_fill);
+CIV3_ADAPTER(spaceship_screen_mark_hot_spots, civ3::ui::spaceship_screen_mark_hot_spots);
 CIV3_ADAPTER(spaceship_screen_animate, civ3::ui::spaceship_screen_animate);
 CIV3_ADAPTER(spaceship_screen_draw, civ3::ui::spaceship_screen_draw);
 CIV3_ADAPTER(spaceship_screen_mouse_move, civ3::ui::spaceship_screen_mouse_move);

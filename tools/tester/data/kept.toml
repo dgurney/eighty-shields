@@ -3539,6 +3539,7 @@ spaceship_screen_draw = { frame = [], registers = [] }
 spaceship_screen_fill = { frame = [], registers = [] }
 spaceship_screen_initialize = { frame = [], registers = [] }
 spaceship_screen_key = { frame = [], registers = [] }
+spaceship_screen_mark_hot_spots = { frame = [], registers = [] }
 spaceship_screen_mouse_move = { frame = [], registers = [] }
 spaceship_screen_open_page = { frame = [], registers = [] }
 spaceship_screen_part_delete = { frame = [], registers = [] }

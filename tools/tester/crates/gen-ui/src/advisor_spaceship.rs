@@ -280,6 +280,17 @@ fn screen(cx: &mut Cx, some_parts: bool) -> R<i64> {
         let v = cx.rng.randrange_to(256);
         cx.st.write(colors + 4 * k, &d(v));
     }
+    // The art's background's size (its sprite's at 0x834) and its parts' 17 sprites (0x860), which the hot
+    // spots' marking keys the parts' pixels with; drawn for its tests alone.
+    if cx.ctx.function == "spaceship_screen_mark_hot_spots" {
+        let (bw, bh) = *cx.rng.choice_ref(&[(1024, 768), (1000, 740)]);
+        data.put(0x84C, &words(&[bw, bh]));
+        for k in 0..17 {
+            let sprite = drawing::value_int(cx, "drawing-sprite", None)?;
+            let bytes = read(cx, sprite, 0x2C);
+            data.put(0x860 + 0x2C * k, &bytes);
+        }
+    }
     // The buildings' techs, of the record's or none.
     let buildings = cx.places["scenario_buildings"];
     let at = word(cx, buildings);

@@ -10988,7 +10988,10 @@ recompiled = true
 # Its hot spots: the part each pixel shows, and the buttons'.
 [spaceship_screen_mark_hot_spots]
 address = 0x005a3b20
-recompiled = true
+args = ["ecx=spaceship-screen-parts"]
+globals = { map = "map-world", screen_player = "only-of:1,2", screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", exit_box_sprite = "image" }
+returns = "none"
+level = "native"
 
 [spaceship_screen_destruct]
 address = 0x005a32a0
