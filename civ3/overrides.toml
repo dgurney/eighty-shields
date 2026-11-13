@@ -22784,7 +22784,7 @@ level = "native"
 
 [map_renderer_set_map]
 address = 0x005f44b0
-args = ["ecx=map-renderer", "map-world"]
+args = ["ecx=map-renderer", "renderer-map"]
 globals = { map = "map-world", jgl = "object:jgl_is_rgb565@0xb4" }
 returns = "none"
 level = "native"

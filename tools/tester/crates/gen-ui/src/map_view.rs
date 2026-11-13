@@ -810,6 +810,8 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "map-renderer" => int(renderer(cx, edge, None)?),
         "art-renderer" => int(art_renderer(cx, edge)?),
         "map-surface" => int(surface(cx, edge)?),
+        // The game's map, which the renderer's start-up gives it (screens_start_up.cpp, its one call of set_map).
+        "renderer-map" => int(cx.places["map"]),
         // The fog's rectangle on the screen: none from the animator's redraw of the map (0x004eefde passes 0),
         // or the changed tiles' that map_renderer_draw_changed joins, which may run past the screen's edges.
         "map-rect" => {
@@ -880,6 +882,7 @@ pub fn module() -> Module {
         kind("art-renderer", 3, art).wide(),
         kind("map-surface", 2, &["thiscall0", "thiscall1", "thiscall3", "drawing_get_clip"]),
         KindDecl::new("map-rect", 2),
+        KindDecl::new("renderer-map", 1),
         KindDecl::new("map-layers", 5),
         KindDecl::new("view-x", 3),
         KindDecl::new("view-y", 3),

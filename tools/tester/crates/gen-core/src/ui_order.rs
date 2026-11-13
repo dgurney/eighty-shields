@@ -119,6 +119,7 @@ pub const UI_ORDER: &[&str] = &[
     "art-renderer",
     "map-surface",
     "map-rect",
+    "renderer-map",
     "map-layers",
     "view-x",
     "view-y",

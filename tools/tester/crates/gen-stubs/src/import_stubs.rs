@@ -98,6 +98,10 @@ fn import_stubs_1(t: &mut Tables) {
     // sides, and its clock, two results as the LARGE_INTEGER.
     t.import("StretchBlt", g(0xb, rl(&["ret 44"])));
     t.import("UnionRect", g(3, rl(&["ret 12"])));
+    // SetRectEmpty(rect) as Windows does it: all four sides 0, done (the map renderer's area, its
+    // constructor's).
+    t.import("SetRectEmpty", g(1, l(&["mov eax, dword ptr [esp+4]", "mov dword ptr [eax], 0", "mov dword ptr [eax+4], 0",
+        "mov dword ptr [eax+8], 0", "mov dword ptr [eax+12], 0", "mov eax, 1", "ret 4"])));
     // DestroyWindow(hwnd): done, logged with the window.
     t.import("DestroyWindow", g(1, l(&["mov eax, 1", "ret 4"])));
     // CreateWindowExA (the file browser's LISTBOX): a handle, or none where
