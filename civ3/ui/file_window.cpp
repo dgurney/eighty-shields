@@ -40,7 +40,7 @@ CIV3_HAND_WRITTEN(window_close);
 CIV3_HAND_WRITTEN(window_set_text_color);
 CIV3_HAND_WRITTEN(window_key_down);
 CIV3_HAND_WRITTEN(window_raw_key_down);
-CIV3_HAND_WRITTEN(cursor_refresh);
+CIV3_HAND_WRITTEN(form_reset);
 CIV3_HAND_WRITTEN(debug_trace);
 CIV3_HAND_WRITTEN(file_browser_open);
 CIV3_HAND_WRITTEN(file_window_row_icon);
@@ -275,7 +275,7 @@ void file_window_destruct(Cpu& c, FileWindow self) {
 	constexpr uint32_t depth = 0x2c;
 	self.form().window().vtable() = globals::file_window_vtable;
 	self.form().surface().vtable() = globals::file_window_surface_vtable;
-	method_at(c, depth, civ3_cursor_refresh, self.addr);
+	method_at(c, depth, civ3_form_reset, self.addr);
 	const ScrollBar bar = self.scroll_bar();
 	bar.form().window().vtable() = globals::scroll_bar_vtable;
 	bar.form().surface().vtable() = globals::scroll_bar_part_vtable;

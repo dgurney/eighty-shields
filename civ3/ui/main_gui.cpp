@@ -35,7 +35,7 @@ CIV3_HAND_WRITTEN(game_menu_show);
 CIV3_RECOMPILED(civilopedia_open);
 CIV3_HAND_WRITTEN(window_open);
 CIV3_RECOMPILED(advisors_refresh);
-CIV3_RECOMPILED(close_popups);
+CIV3_HAND_WRITTEN(close_popups);
 CIV3_RECOMPILED(main_screen_zoom_key);
 CIV3_RECOMPILED(main_screen_bracket_key);
 CIV3_RECOMPILED(main_screen_group_move);

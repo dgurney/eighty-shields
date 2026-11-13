@@ -60,7 +60,7 @@ CIV3_THISCALL(form_surface_delete, 1) {
 	return civ3::call_method(c, civ3_form_delete, self, {flags});
 }
 
-CIV3_THISCALL(cursor_refresh, 0) {
+CIV3_THISCALL(form_reset, 0) {
 	const civ3::Form form(c, c.ecx);
 	civ3::call_method(c, civ3_window_reset, form.addr);
 	civ3::call_method(c, civ3_surface_release, form.surface().addr);

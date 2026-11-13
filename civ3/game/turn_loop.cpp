@@ -76,7 +76,7 @@ CIV3_RECOMPILED(message_log_start);
 CIV3_RECOMPILED(main_screen_debug_start);
 CIV3_RECOMPILED(message_log_progress);
 CIV3_RECOMPILED(window_shown);
-CIV3_RECOMPILED(cursor_refresh);
+CIV3_RECOMPILED(form_reset);
 CIV3_RECOMPILED(input_pause);
 CIV3_HAND_WRITTEN(input_resume);
 CIV3_HAND_WRITTEN(game_prepare_start);
@@ -639,7 +639,7 @@ void game_loop(rc::Cpu& c, int32_t mode) {
 			import_at(c, depth, imports::SetCursor, {Field<uint32_t>(c.mem, globals::cursor_handle)});
 			busy = 0;
 		}
-		method_at(c, depth, civ3_cursor_refresh, globals::cursor_object);
+		method_at(c, depth, civ3_form_reset, globals::cursor_object);
 	};
 	const auto start = [&] {
 		Field<int32_t>(c.mem, globals::no_game_running) = 1;

@@ -29,7 +29,7 @@ CIV3_HAND_WRITTEN(region_map_clear);
 CIV3_HAND_WRITTEN(region_map_reset);
 CIV3_HAND_WRITTEN(region_map_add);
 CIV3_HAND_WRITTEN(region_map_at);
-CIV3_HAND_WRITTEN(cursor_refresh);
+CIV3_HAND_WRITTEN(form_reset);
 CIV3_HAND_WRITTEN(surface_set_style0);
 CIV3_HAND_WRITTEN(surface_set_style_braces);
 CIV3_HAND_WRITTEN(surface_set_style_brackets);
@@ -214,7 +214,7 @@ CIV3_THISCALL(choice_grid_construct, 1) {
 // regions cleared, and the default styles; no fonts.
 CIV3_THISCALL(choice_grid_reset, 0) {
 	const uint32_t grid = c.ecx;
-	civ3::call_method(c, civ3_cursor_refresh, form_of(c, grid));
+	civ3::call_method(c, civ3_form_reset, form_of(c, grid));
 	civ3::call_method(c, civ3_list_part_reset, part_of(c, grid));
 	wr32(c, grid + selected_frame, 0);
 	wr32(c, grid + scale_num, 1);

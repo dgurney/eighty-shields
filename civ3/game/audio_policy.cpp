@@ -53,7 +53,7 @@ CIV3_HAND_WRITTEN(check_box_reset);
 CIV3_HAND_WRITTEN(scroll_bar_set_position);
 CIV3_HAND_WRITTEN(sound_mixer_enable);
 CIV3_HAND_WRITTEN(prefs_write_setup);
-CIV3_HAND_WRITTEN(cursor_refresh);
+CIV3_HAND_WRITTEN(form_reset);
 CIV3_HAND_WRITTEN(tutorial_set_on);
 CIV3_HAND_WRITTEN(window_close);
 CIV3_HAND_WRITTEN(window_shown);
@@ -514,7 +514,7 @@ CIV3_THISCALL(preferences_close, 0) {
 	civ3::call_method(c, civ3_scroll_bar_reset, prefs.main_slider().addr);
 	civ3::call_method(c, civ3_scroll_bar_reset, prefs.effects_slider().addr);
 	civ3::call_method(c, civ3_scroll_bar_reset, prefs.music_slider().addr);
-	return civ3::call_method(c, civ3_cursor_refresh, prefs.addr);
+	return civ3::call_method(c, civ3_form_reset, prefs.addr);
 }
 
 CIV3_HAND_WRITTEN(surface_construct);
@@ -540,7 +540,7 @@ CIV3_RECOMPILED(font_get);
 CIV3_RECOMPILED(window_set_font);
 CIV3_RECOMPILED(surface_set_font);
 CIV3_RECOMPILED(window_open);
-CIV3_RECOMPILED(close_popups);
+CIV3_HAND_WRITTEN(close_popups);
 
 namespace {
 uint32_t preference_label(rc::Cpu& c, uint32_t offset) {

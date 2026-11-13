@@ -41,7 +41,7 @@ CIV3_HAND_WRITTEN(form_clear);
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(window_set_cursor);
 CIV3_HAND_WRITTEN(window_set_cursor_image);
-CIV3_HAND_WRITTEN(cursor_refresh);
+CIV3_HAND_WRITTEN(form_reset);
 CIV3_HAND_WRITTEN(scroll_bar_create);
 CIV3_HAND_WRITTEN(tooltip_hide);
 CIV3_HAND_WRITTEN(feedback_on);
@@ -50,7 +50,7 @@ CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_RECOMPILED(play_sound_effect);
 CIV3_RECOMPILED(font_get);
 CIV3_RECOMPILED(message_log_add);
-CIV3_RECOMPILED(close_popups);
+CIV3_HAND_WRITTEN(close_popups);
 CIV3_HAND_WRITTEN(scroll_bar_defaults_large);
 CIV3_HAND_WRITTEN(player_civ_formal_name);
 CIV3_HAND_WRITTEN(format_text);
@@ -548,7 +548,7 @@ void espionage_screen_close(rc::Cpu& c, uint32_t self) {
 	call_virtual(c, self + S::ok_button, 0x170);
 	call_virtual(c, self + S::close_button, 0x170);
 	call_method(c, civ3_sprite_release, self + S::background);
-	call_method(c, civ3_cursor_refresh, self);
+	call_method(c, civ3_form_reset, self);
 }
 
 void espionage_screen_on_button(rc::Cpu& c, uint32_t self, int32_t id) {

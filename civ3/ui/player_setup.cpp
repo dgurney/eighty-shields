@@ -21,7 +21,7 @@ CIV3_HAND_WRITTEN(surface_destruct);
 CIV3_HAND_WRITTEN(surface_release);
 CIV3_HAND_WRITTEN(surface_copy_at);
 CIV3_HAND_WRITTEN(surface_set_font);
-CIV3_HAND_WRITTEN(cursor_refresh);
+CIV3_HAND_WRITTEN(form_reset);
 CIV3_HAND_WRITTEN(picker_construct);
 CIV3_HAND_WRITTEN(picker_add);
 CIV3_HAND_WRITTEN(picker_create);
@@ -35,7 +35,7 @@ CIV3_HAND_WRITTEN(game_setup_is_playable);
 CIV3_HAND_WRITTEN(clamp_int);
 CIV3_HAND_WRITTEN(pump_messages_idle);
 CIV3_HAND_WRITTEN(rand);
-CIV3_RECOMPILED(close_popups);
+CIV3_HAND_WRITTEN(close_popups);
 CIV3_RECOMPILED(scenario_swap_players);
 
 namespace civ3::ui {
@@ -178,7 +178,7 @@ int32_t player_setup_screen_run(rc::Cpu& c, PlayerSetup self, gaddr<int32_t> civ
 	for (uint32_t k = 0; k < 3; ++k) call_method(c, civ3_sprite_release, self.description_box()[k].addr);
 	if (self.civilization() != civ_count(c)) direct<leader_art_close>(c, self.leader());
 	call_method(c, civ3_sprite_release, self.background().addr);
-	call_method(c, civ3_cursor_refresh, self.addr);
+	call_method(c, civ3_form_reset, self.addr);
 	Field<uint32_t>(c.mem, globals::player_setup_current) = 0;
 	return self.result() == 0 ? 1 : -1;
 }

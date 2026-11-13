@@ -629,9 +629,9 @@ code = [[0x004a0bd0, 0x004a0bf2], [0x004a87d0, 0x004a8816], [0x004aabb0, 0x004aa
 unreachable = [0x004a0bd0, 0x004a87d0, 0x004aabb0, 0x0052d890, 0x00540c80, 0x00540cc0, 0x0058bed0, 0x0059c130]
 
 # What hand-written callers inline or call past, whose only callers they
-# were: a tail jump to cursor_refresh (0x004a0640, from save_file_dialog's
+# were: a tail jump to form_reset (0x004a0640, from save_file_dialog's
 # 0x00592380 and load_game_dialog's 0x00592d90, civ3/game/save_dialogs.cpp,
-# which call cursor_refresh themselves); the history's bits of the players
+# which call form_reset themselves); the history's bits of the players
 # it has counted (0x005426b0, from game_end's 0x004f0e60,
 # civ3/game/victory.cpp, which reads History::players); the replay's list of turns, its construction, its
 # append of a turn and a node of it (0x0058bea0 and 0x0058bf20 from

@@ -23,7 +23,7 @@ CIV3_HAND_WRITTEN(form_destruct);
 CIV3_HAND_WRITTEN(sprite_release);
 CIV3_HAND_WRITTEN(sprite_construct);
 CIV3_HAND_WRITTEN(window_open);
-CIV3_RECOMPILED(close_popups);
+CIV3_HAND_WRITTEN(close_popups);
 CIV3_HAND_WRITTEN(opengl_init);
 CIV3_HAND_WRITTEN(opengl_set_opacity);
 CIV3_HAND_WRITTEN(opengl_set_line_width);

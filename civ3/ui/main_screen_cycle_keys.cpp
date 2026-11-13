@@ -18,7 +18,7 @@
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(popup_show);
 CIV3_HAND_WRITTEN(timer_stop);
-CIV3_RECOMPILED(close_popups);
+CIV3_HAND_WRITTEN(close_popups);
 CIV3_RECOMPILED(mp_send_mobilization);
 
 namespace civ3::ui {

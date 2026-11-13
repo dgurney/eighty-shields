@@ -32,7 +32,7 @@ CIV3_RECOMPILED(surface_set_style1);
 CIV3_RECOMPILED(window_create);
 CIV3_RECOMPILED(window_open);
 CIV3_HAND_WRITTEN(scroll_bar_create);
-CIV3_RECOMPILED(close_popups);
+CIV3_HAND_WRITTEN(close_popups);
 CIV3_HAND_WRITTEN(text_reader_construct);
 CIV3_HAND_WRITTEN(text_reader_init);
 CIV3_HAND_WRITTEN(text_reader_open);

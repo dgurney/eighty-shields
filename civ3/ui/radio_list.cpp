@@ -11,7 +11,7 @@
 #include "civ3/ui/radio_list.h"
 
 CIV3_HAND_WRITTEN(form_construct);
-CIV3_HAND_WRITTEN(cursor_refresh);
+CIV3_HAND_WRITTEN(form_reset);
 CIV3_HAND_WRITTEN(surface_set_style0);
 CIV3_HAND_WRITTEN(surface_set_style_braces);
 CIV3_HAND_WRITTEN(surface_set_style_brackets);
@@ -93,7 +93,7 @@ CIV3_THISCALL(radio_list_reset, 0) {
 	const uint32_t self = c.ecx;
 	radio_defaults(c, self);
 	civ3::call_method(c, civ3_list_part_reset, vbase(c, self, 8));
-	return civ3::call_method(c, civ3_cursor_refresh, vbase(c, self, 4));
+	return civ3::call_method(c, civ3_form_reset, vbase(c, self, 4));
 }
 
 // The list part's attach (its slot 4; 0x0061c910): the rows measured,

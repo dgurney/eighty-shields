@@ -167,7 +167,7 @@ CIV3_HAND_WRITTEN(map_commerce_yield_at);
 CIV3_HAND_WRITTEN(terrain_name);
 CIV3_RECOMPILED(terrain_landmark_name);
 CIV3_HAND_WRITTEN(tile_resource_visible_to);
-CIV3_RECOMPILED(close_popups);
+CIV3_HAND_WRITTEN(close_popups);
 CIV3_HAND_WRITTEN(player_sees_tile);
 CIV3_HAND_WRITTEN(operator_new);
 CIV3_HAND_WRITTEN(operator_delete);

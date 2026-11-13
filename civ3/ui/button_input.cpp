@@ -23,7 +23,7 @@ CIV3_HAND_WRITTEN(timer_configure_method);
 CIV3_HAND_WRITTEN(timer_start_window);
 CIV3_HAND_WRITTEN(timer_set_method);
 CIV3_HAND_WRITTEN(timer_set_window);
-CIV3_HAND_WRITTEN(cursor_refresh);
+CIV3_HAND_WRITTEN(form_reset);
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(window_to_screen);
 CIV3_HAND_WRITTEN(engine_primary_mouse_down);
@@ -158,7 +158,7 @@ CIV3_THISCALL(control_construct, 0) {
 // the text and tooltip freed.
 CIV3_THISCALL(control_reset, 0) {
 	const Control self(c, c.ecx);
-	civ3::call(c, civ3_cursor_refresh);
+	civ3::call(c, civ3_form_reset);
 	self.unknown_5ec() = rc::rd32(c.mem, civ3::globals::control_defaults);
 	self.unknown_5f0() = rc::rd32(c.mem, civ3::globals::control_defaults + 4);
 	self.unknown_574() = 0;

@@ -6,6 +6,7 @@
 #include "civ3/override.h"
 #include "civ3/ui/list_box.h"
 #include "civ3/ui/list_part.h"
+#include "civ3/ui/main_screen.h"
 #include "civ3/ui/popup.h"
 
 #include <cstring>
@@ -15,7 +16,7 @@ CIV3_RECOMPILED(check_box_reset);
 CIV3_RECOMPILED(radio_list_reset);
 CIV3_HAND_WRITTEN(choice_grid_reset);
 CIV3_HAND_WRITTEN(text_field_reset);
-CIV3_HAND_WRITTEN(cursor_refresh);
+CIV3_HAND_WRITTEN(form_reset);
 CIV3_HAND_WRITTEN(sprite_release);
 CIV3_HAND_WRITTEN(popup_set_choice_height);
 CIV3_HAND_WRITTEN(popup_set_choice_spacing);
@@ -27,6 +28,8 @@ CIV3_RECOMPILED(popup_choices_set_arena);
 CIV3_RECOMPILED(popup_choices_set_allocation);
 CIV3_HAND_WRITTEN(region_map_reset);
 CIV3_HAND_WRITTEN(popup_reset);
+CIV3_HAND_WRITTEN(window_shown);
+CIV3_HAND_WRITTEN(is_multiplayer);
 
 namespace civ3::ui {
 namespace {
@@ -155,7 +158,7 @@ void popup_reset(rc::Cpu& c, Popup self) {
 	call_method(c, civ3_radio_list_reset, self.addr + choices_list_at);
 	call_method(c, civ3_choice_grid_reset, self.addr + Popup::image_at);
 	call_method(c, civ3_text_field_reset, self.addr + text_field_at);
-	call_method(c, civ3_cursor_refresh, self.addr);
+	call_method(c, civ3_form_reset, self.addr);
 	self.unknown_1384() = 0;
 	const bool keep_look = self.unknown_574() != 0;
 	if (!keep_look) {
@@ -266,3 +269,30 @@ uint32_t popup_clear_choices(rc::Cpu& c, Popup self, uint32_t flags, int32_t byt
 
 CIV3_ADAPTER(popup_reset, civ3::ui::popup_reset);
 CIV3_ADAPTER(popup_clear_choices, civ3::ui::popup_clear_choices);
+
+// close_popups(force): where it is a network game or `force`, the popups
+// that are shown and close for it (their flag 0x4000) reset: the popup form,
+// the main screen's popup, the notice popup and the popup that runs; the
+// tile's information box's form reset where it is shown; and the network
+// game's popup [guess] reset where shown, and forgotten.
+CIV3_CDECL(close_popups) {
+	constexpr uint32_t depth = 4;
+	if (!static_cast<uint8_t>(civ3::call_at(c, 0, civ3_is_multiplayer)) && !static_cast<uint8_t>(A(0))) return c.eax;
+	constexpr uint32_t closes = 0x4000;
+	const auto shown = [&](uint32_t window, uint32_t at) { return civ3::method_at(c, at, civ3_window_shown, window) != 0; };
+	const auto close = [&](uint32_t popup) {
+		if (shown(popup, depth) && (civ3::Popup(c, popup).flags() & closes)) civ3::method_at(c, depth, civ3_popup_reset, popup);
+	};
+	close(civ3::globals::popup_form);
+	close(civ3::globals::main_screen + civ3::MainScreen::popup_at);
+	close(civ3::globals::notice_popup);
+	if (const uint32_t running = rc::rd32(c.mem, civ3::globals::popup_running)) close(running);
+	if (shown(civ3::globals::tile_info, depth)) civ3::method_at(c, 0, civ3_form_reset, civ3::globals::tile_info);
+	if (const uint32_t popup = rc::rd32(c.mem, civ3::globals::mp_popup)) {
+		if (shown(popup, 0)) {
+			civ3::method_at(c, 0, civ3_popup_reset, popup);
+			rc::wr32(c.mem, civ3::globals::mp_popup, 0);
+		}
+	}
+	return c.eax;
+}

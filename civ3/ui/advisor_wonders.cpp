@@ -18,7 +18,7 @@
 CIV3_HAND_WRITTEN(building_civilopedia_kind);
 CIV3_RECOMPILED(civilopedia_link);
 CIV3_RECOMPILED(civilopedia_show_entry);
-CIV3_RECOMPILED(cursor_refresh);
+CIV3_RECOMPILED(form_reset);
 CIV3_RECOMPILED(font_get);
 CIV3_RECOMPILED(form_clear);
 CIV3_RECOMPILED(form_fill_area);
@@ -112,7 +112,7 @@ int32_t row_at(rc::Cpu& c, uint32_t self, int32_t x, int32_t y) {
 void close_screen(rc::Cpu& c, uint32_t self) {
 	call_virtual(c, self, Window::end_modal);
 	call_virtual(c, self, Window::close);
-	call_method(c, civ3_cursor_refresh, self);
+	call_method(c, civ3_form_reset, self);
 }
 
 void set_font(rc::Cpu& c, uint32_t surface, uint32_t font) {

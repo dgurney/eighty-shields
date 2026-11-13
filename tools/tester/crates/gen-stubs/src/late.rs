@@ -1091,7 +1091,7 @@ fn late_0(t: &mut Tables) {
         (0x005d1ea0, "map_place_scenario_things"),
         (0x004e3210, "main_screen_debug_start"),
         (0x00609ba0, "window_shown"),
-        (0x00601f80, "cursor_refresh"),
+        (0x00601f80, "form_reset"),
         (0x004de6e0, "input_pause"),
         (0x004de6c0, "input_resume"),
         (0x0054d840, "game_start_single"),

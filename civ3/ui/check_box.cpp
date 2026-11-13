@@ -8,7 +8,7 @@ CIV3_HAND_WRITTEN(form_construct);
 CIV3_HAND_WRITTEN(form_destruct);
 CIV3_HAND_WRITTEN(check_box_form_part_destruct);
 CIV3_HAND_WRITTEN(list_part_destruct);
-CIV3_HAND_WRITTEN(cursor_refresh);
+CIV3_HAND_WRITTEN(form_reset);
 CIV3_RECOMPILED(list_part_construct);
 CIV3_RECOMPILED(list_part_reset);
 CIV3_HAND_WRITTEN(name_list_add);
@@ -76,7 +76,7 @@ void check_box_destruct(rc::Cpu& c, Form form) {
 void check_box_reset(rc::Cpu& c, CheckBox self) {
 	reset_fields(c, self);
 	call_method(c, civ3_list_part_reset, self.base().addr);
-	call_method(c, civ3_cursor_refresh, self.window().addr);
+	call_method(c, civ3_form_reset, self.window().addr);
 }
 
 int32_t check_box_set_text(rc::Cpu& c, CheckBox self, gaddr<const char> text, int32_t id, uint32_t checked) {

@@ -20,7 +20,7 @@
 CIV3_HAND_WRITTEN(form_construct);
 CIV3_HAND_WRITTEN(button_construct);
 CIV3_HAND_WRITTEN(button_create);
-CIV3_HAND_WRITTEN(cursor_refresh);
+CIV3_HAND_WRITTEN(form_reset);
 CIV3_HAND_WRITTEN(scroll_bar_reset);
 CIV3_HAND_WRITTEN(scroll_bar_create);
 CIV3_HAND_WRITTEN(scroll_bar_create_vertical);
@@ -157,7 +157,7 @@ CIV3_THISCALL(scroll_bar_reset, 0) {
 	set_defaults(c, self);
 	civ3::call_virtual(c, self.addr + first_at, 0x170);
 	civ3::call_virtual(c, self.addr + last_at, 0x170);
-	return civ3::call_method(c, civ3_cursor_refresh, self.addr);
+	return civ3::call_method(c, civ3_form_reset, self.addr);
 }
 
 // The destructor: its vtables, its reset, its two arrows' destructors

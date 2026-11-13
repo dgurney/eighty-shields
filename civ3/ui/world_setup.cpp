@@ -11,7 +11,7 @@
 #include "civ3/ui/game_popup.h"
 #include "civ3/ui/scroll_bar.h"
 
-CIV3_HAND_WRITTEN(cursor_refresh);
+CIV3_HAND_WRITTEN(form_reset);
 CIV3_HAND_WRITTEN(font_get);
 CIV3_HAND_WRITTEN(form_construct);
 CIV3_HAND_WRITTEN(form_destruct);
@@ -244,7 +244,7 @@ uint32_t world_setup_release_art(rc::Cpu& c, WorldSetup self) {
 		for (uint32_t state = 0; state < 3; ++state) release(self.age_buttons()[3 * state + k].addr);
 	}
 	release(self.background().addr);
-	return call_method(c, civ3_cursor_refresh, self.addr);
+	return call_method(c, civ3_form_reset, self.addr);
 }
 
 void world_setup_draw(rc::Cpu& c, WorldSetup self) {

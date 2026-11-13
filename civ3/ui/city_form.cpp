@@ -49,7 +49,7 @@ CIV3_RECOMPILED(main_screen_center_on);
 CIV3_HAND_WRITTEN(city_can_draft);
 CIV3_RECOMPILED(animator_run);
 CIV3_HAND_WRITTEN(tutorial_step);
-CIV3_RECOMPILED(close_popups);
+CIV3_HAND_WRITTEN(close_popups);
 CIV3_HAND_WRITTEN(tooltip_hide);
 CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_RECOMPILED(governor_open);

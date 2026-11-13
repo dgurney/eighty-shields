@@ -39,7 +39,7 @@ CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(text_param_int);
 CIV3_HAND_WRITTEN(window_shown);
-CIV3_HAND_WRITTEN(cursor_refresh);
+CIV3_HAND_WRITTEN(form_reset);
 CIV3_HAND_WRITTEN(flush_paint_messages);
 CIV3_HAND_WRITTEN(search_path_set_folder);
 CIV3_HAND_WRITTEN(advisor_close);
@@ -119,7 +119,7 @@ void restore_cursor(rc::Cpu& c, uint32_t depth) {
 		civ3::import_at(c, depth, civ3::imports::SetCursor, {rd32(c, globals::cursor_handle)});
 		wr8(c, globals::cursor_busy_flag, 0);
 	}
-	civ3::method_at(c, depth, civ3_cursor_refresh, globals::cursor_object);
+	civ3::method_at(c, depth, civ3_form_reset, globals::cursor_object);
 }
 
 // The game's popup's text set to the script's `key` (Popup::text_slot), not
@@ -132,11 +132,11 @@ void popup_text(rc::Cpu& c, uint32_t depth, civ3::Popup popup, uint32_t key) {
 // ------------------------------------------------------------ the file window's destructor
 
 // Its first steps, which every inlining has: its vtables, and its form reset
-// (0x004a0640, a jmp to cursor_refresh, which the form's own reset is).
+// (0x004a0640, a jmp to form_reset).
 void destruct_window_start(rc::Cpu& c, uint32_t depth, FileWindow window) {
 	window.form().window().vtable() = globals::file_window_vtable;
 	window.form().surface().vtable() = globals::file_window_surface_vtable;
-	civ3::method_at(c, depth, civ3_cursor_refresh, window.addr);
+	civ3::method_at(c, depth, civ3_form_reset, window.addr);
 }
 
 // A scroll bar, inlined whole: its vtables and reset, its buttons, then its
@@ -415,7 +415,7 @@ int32_t civ3::save::load_game_dialog(rc::Cpu& c, gaddr<char> path) {
 			file = direct_at<file_dialog::open>(c, depth, dialog, false, 1u);
 		} else {
 			file = direct_at<ui::file_window_load>(c, depth, window);
-			method_at(c, depth, civ3_cursor_refresh, window.addr);
+			method_at(c, depth, civ3_form_reset, window.addr);
 		}
 		call_at(c, depth, civ3_flush_paint_messages);
 		if (!file.addr) {

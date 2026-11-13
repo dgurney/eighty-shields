@@ -2276,6 +2276,9 @@ str_their_unit_captured = { address = 0x0072ef40, size = 18 }
 # that a capture on a city's tile clears on the host [guess: a city's
 # pending change].
 mp_city_flags = { address = 0x007c6d34, size = 0x200 }
+# A popup of the network game's [guess], which close_popups resets where it
+# is shown and forgets; nothing in the original writes it by its address.
+mp_popup = { address = 0x007c6f34 }
 # The workers' jobs' (#181): 1.5, the rate of a civilization of fast workers,
 # the forest's shields of the RULE section, the key of the warning of a job
 # that replaces an improvement, and the message of a forest's shields.
@@ -9290,7 +9293,10 @@ level = "native"
 # iterators are passed.
 [close_popups]
 address = 0x0049ff90
-recompiled = true
+args = ["bool"]
+globals = { multiplayer_state = "enum:7", "popup_form+0x1f80" = "one-of:0,0x4000,0x4010", "notice_popup+0x1f80" = "one-of:0,0x4000,0x4010", "main_screen+0x1860c" = "one-of:0,0x4000,0x4010", popup_running = "closing-popup-or-null", mp_popup = "closing-popup-or-null" }
+returns = "none"
+level = "readable"
 
 [timer_stop]
 address = 0x00620760
@@ -14188,7 +14194,7 @@ args = ["ecx=window-tree"]
 globals = { scroll_bar_width = "window-scroll-width" }
 level = "readable"
 
-[cursor_refresh]
+[form_reset]
 address = 0x00601f80
 args = ["ecx=engine-form"]
 globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "form-background-hook", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c" }

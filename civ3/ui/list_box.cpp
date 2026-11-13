@@ -11,7 +11,7 @@
 
 CIV3_RECOMPILED(surface_set_font);
 CIV3_RECOMPILED(surface_wrap);
-CIV3_RECOMPILED(cursor_refresh);
+CIV3_RECOMPILED(form_reset);
 CIV3_RECOMPILED(window_shown);
 CIV3_HAND_WRITTEN(list_part_reset);
 CIV3_HAND_WRITTEN(list_box_draw);
@@ -96,7 +96,7 @@ int32_t list_box_find(rc::Cpu& c, ListBox self, gaddr<const char> text) {
 
 void list_box_clear(rc::Cpu& c, ListBox self) {
 	const ListBoxBase b = self.base();
-	call_method(c, civ3_cursor_refresh, self.window().addr);
+	call_method(c, civ3_form_reset, self.window().addr);
 	call_method(c, civ3_list_part_reset, b.addr);
 	self.mouse_x() = -1;
 	self.mouse_y() = -1;

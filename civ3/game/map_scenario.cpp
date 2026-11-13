@@ -29,7 +29,7 @@
 
 CIV3_HAND_WRITTEN(city_recompute_cultural_level);
 CIV3_RECOMPILED(window_shown);
-CIV3_RECOMPILED(cursor_refresh);
+CIV3_RECOMPILED(form_reset);
 CIV3_HAND_WRITTEN(game_resize_continents);
 CIV3_HAND_WRITTEN(game_wonder_built);
 CIV3_HAND_WRITTEN(map_add_victory_location);
@@ -178,7 +178,7 @@ struct BusyCursor {
 				civ3::import_at(c, depth, civ3::imports::SetCursor, {Field<uint32_t>(c.mem, globals::cursor_handle)});
 				busy = 0;
 			}
-			civ3::method_at(c, depth, civ3_cursor_refresh, globals::cursor_object);
+			civ3::method_at(c, depth, civ3_form_reset, globals::cursor_object);
 		}
 		civ3::import_at(c, depth, civ3::imports::SetCursor, {saved});
 	}

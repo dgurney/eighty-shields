@@ -15,7 +15,7 @@ CIV3_HAND_WRITTEN(window_add_child);
 CIV3_HAND_WRITTEN(window_register_control);
 CIV3_HAND_WRITTEN(window_clear_caption_buttons);
 CIV3_HAND_WRITTEN(window_create_base);
-CIV3_HAND_WRITTEN(cursor_refresh);
+CIV3_HAND_WRITTEN(form_reset);
 CIV3_HAND_WRITTEN(form_measure_frame);
 CIV3_HAND_WRITTEN(window_inner_size);
 CIV3_HAND_WRITTEN(surface_construct);
@@ -210,7 +210,7 @@ CIV3_THISCALL(window_create_base, 9) {
 CIV3_THISCALL(window_create, 9) {
 	const Form form(c, c.ecx);
 	const uint32_t flags = A(5);
-	civ3::call_method(c, civ3_cursor_refresh, form.addr);
+	civ3::call_method(c, civ3_form_reset, form.addr);
 	if (flags & 0x30000000) {
 		// The defaults' order: the title's corners and edge, the bottom's,
 		// the sides', the top's.

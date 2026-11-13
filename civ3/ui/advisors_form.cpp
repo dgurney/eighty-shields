@@ -18,7 +18,7 @@ CIV3_RECOMPILED(sprite_draw);
 CIV3_RECOMPILED(font_get);
 CIV3_RECOMPILED(surface_set_font);
 CIV3_RECOMPILED(surface_text_width);
-CIV3_RECOMPILED(close_popups);
+CIV3_HAND_WRITTEN(close_popups);
 CIV3_RECOMPILED(button_destruct_members);
 CIV3_RECOMPILED(button_base_destruct);
 CIV3_RECOMPILED(form_destruct);

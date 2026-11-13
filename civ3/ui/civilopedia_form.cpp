@@ -14,7 +14,7 @@
 #include "civ3/ui/regions.h"
 
 CIV3_HAND_WRITTEN(button_construct);
-CIV3_HAND_WRITTEN(cursor_refresh);
+CIV3_HAND_WRITTEN(form_reset);
 CIV3_HAND_WRITTEN(form_clear);
 CIV3_HAND_WRITTEN(feedback_play);
 CIV3_HAND_WRITTEN(play_sound_effect);
@@ -402,7 +402,7 @@ void civilopedia_close(rc::Cpu& c, Civilopedia self) {
 	call_method(c, civ3_scroll_bar_reset, globals::civilopedia_column_scroll);
 	call_virtual(c, self.addr, Civilopedia::close_slot);
 	if (self.current() != -1) call_virtual(c, self.entry(self.current()).addr, Entry::leave_slot);
-	call_method(c, civ3_cursor_refresh, self.addr);
+	call_method(c, civ3_form_reset, self.addr);
 }
 
 namespace {

@@ -10,7 +10,7 @@
 
 CIV3_HAND_WRITTEN(form_construct);
 CIV3_HAND_WRITTEN(form_destruct);
-CIV3_HAND_WRITTEN(cursor_refresh);
+CIV3_HAND_WRITTEN(form_reset);
 CIV3_HAND_WRITTEN(window_close);
 CIV3_HAND_WRITTEN(font_text_width);
 CIV3_HAND_WRITTEN(font_text_width_n);
@@ -133,7 +133,7 @@ int32_t context_menu_create(rc::Cpu& c, ContextMenu self, uint32_t owner) {
 
 void context_menu_reset(rc::Cpu& c, ContextMenu self) {
 	direct<context_menu_clear_items>(c, self);
-	call_method(c, civ3_cursor_refresh, self.addr);
+	call_method(c, civ3_form_reset, self.addr);
 	self.chosen() = -1;
 	self.unknown_2178() = 0;
 	self.run_flag() = 0;

@@ -436,7 +436,7 @@ fn game_stubs_1_6(t: &mut Tables) {
     t.game("map_place_scenario_things", g(0, rl(&["ret"])).this().game());
     t.game("main_screen_debug_start", g(0, rl(&["ret"])).this().game());
     t.game("window_shown", g(0, rl(&["ret"])).this().game());
-    t.game("cursor_refresh", g(0, rl(&["ret"])).this().game());
+    t.game("form_reset", g(0, rl(&["ret"])).this().game());
     t.game("input_pause", g(0, rl(&["ret"])).game());
     t.game("input_resume", g(0, rl(&["ret"])).game());
     t.game("game_start_single", g(0, rl(&["ret"])).game());

@@ -84,7 +84,7 @@ CIV3_RECOMPILED(player_make_contact);
 CIV3_RECOMPILED(mp_send_diplomacy);
 CIV3_HAND_WRITTEN(player_hold_meeting);
 CIV3_RECOMPILED(mp_pump);
-CIV3_RECOMPILED(close_popups);
+CIV3_HAND_WRITTEN(close_popups);
 CIV3_HAND_WRITTEN(rand);
 CIV3_HAND_WRITTEN(player_leader_name);
 CIV3_HAND_WRITTEN(player_civ_adjective);

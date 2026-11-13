@@ -50,7 +50,7 @@ CIV3_HAND_WRITTEN(dataio_set_block);
 CIV3_HAND_WRITTEN(dataio_record_size);
 CIV3_HAND_WRITTEN(interface_sound_load);
 CIV3_HAND_WRITTEN(window_shown);
-CIV3_HAND_WRITTEN(cursor_refresh);
+CIV3_HAND_WRITTEN(form_reset);
 CIV3_HAND_WRITTEN(script_set_path);
 CIV3_RECOMPILED(message_log_begin_progress);
 CIV3_RECOMPILED(message_log_progress);
@@ -233,7 +233,7 @@ void load_art(Cpu& c, Scenario s, bool keep) {
 			import_at(c, depth, imports::SetCursor, {rd(c, globals::cursor_handle)});
 			rc::wr8(c.mem, globals::cursor_busy_flag, 0);
 		}
-		method_at(c, depth, civ3_cursor_refresh, globals::cursor_object);
+		method_at(c, depth, civ3_form_reset, globals::cursor_object);
 	}
 	import_at(c, depth, imports::SetCursor, {old_cursor});
 }

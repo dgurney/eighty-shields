@@ -37,7 +37,7 @@ CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(list_part_prepare);
 CIV3_HAND_WRITTEN(picker_field_refresh);
 CIV3_HAND_WRITTEN(scroll_bar_reset);
-CIV3_HAND_WRITTEN(cursor_refresh);
+CIV3_HAND_WRITTEN(form_reset);
 CIV3_HAND_WRITTEN(is_multiplayer_host);
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(dataio_destruct);
@@ -77,7 +77,7 @@ CIV3_HAND_WRITTEN(list_box_destruct);
 CIV3_HAND_WRITTEN(name_list_clear);
 CIV3_RECOMPILED(sprite_release);
 CIV3_HAND_WRITTEN(rand);
-CIV3_RECOMPILED(close_popups);
+CIV3_HAND_WRITTEN(close_popups);
 CIV3_RECOMPILED(timer_stop);
 CIV3_RECOMPILED(sound_play);
 CIV3_RECOMPILED(sound_fade_out);
@@ -1542,7 +1542,7 @@ CIV3_THISCALL(victory_status_reset, 0) {
 		if (all || rc::rd8(c.mem, self + 0x208d) || k == sp || (contact & 1)) ++listed;
 	}
 	if (listed > 16) civ3::call_method(c, civ3_scroll_bar_reset, self + 0x5f8);
-	civ3::call_method(c, civ3_cursor_refresh, self);
+	civ3::call_method(c, civ3_form_reset, self);
 	rc::wr8(c.mem, self + 0x208d, 0);
 	return c.eax;
 }

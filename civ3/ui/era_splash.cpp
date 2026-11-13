@@ -26,7 +26,7 @@ CIV3_HAND_WRITTEN(pcx_read);
 CIV3_HAND_WRITTEN(rand);
 CIV3_HAND_WRITTEN(window_create);
 CIV3_HAND_WRITTEN(window_set_bounds);
-CIV3_HAND_WRITTEN(cursor_refresh);
+CIV3_HAND_WRITTEN(form_reset);
 CIV3_RECOMPILED(sprite_construct);
 CIV3_RECOMPILED(sprite_copy_surface);
 CIV3_RECOMPILED(sprite_draw_direct);
@@ -47,7 +47,7 @@ CIV3_RECOMPILED(list_part_select_id);
 CIV3_RECOMPILED(list_box_selected_id);
 CIV3_RECOMPILED(button_create);
 CIV3_RECOMPILED(window_open);
-CIV3_RECOMPILED(close_popups);
+CIV3_HAND_WRITTEN(close_popups);
 CIV3_RECOMPILED(play_sound_effect);
 CIV3_RECOMPILED(advisors_open);
 CIV3_RECOMPILED(mp_poll);
@@ -114,7 +114,7 @@ void take(rc::Cpu& c, uint32_t depth, bool advisor) {
 }
 void take_and_clear(rc::Cpu& c, uint32_t depth, bool advisor) {
 	take(c, depth, advisor);
-	method_at(c, depth, civ3_cursor_refresh, globals::era_splash);
+	method_at(c, depth, civ3_form_reset, globals::era_splash);
 }
 bool advisor_chosen(rc::Cpu& c, uint32_t depth, EraSplash self) {
 	const uint32_t list = self.addr + EraSplash::choices_at;
@@ -329,7 +329,7 @@ uint32_t era_splash_key(rc::Cpu& c, EraSplash self, int32_t, int32_t key) {
 		delete_sprite(c, depth, self.picture().addr);
 		virtual_at(c, depth, self.addr, close_slot);
 		virtual_at(c, depth, self.addr, end_slot);
-		method_at(c, depth, civ3_cursor_refresh, self.addr);
+		method_at(c, depth, civ3_form_reset, self.addr);
 	} else if (key == key_return) {
 		take_and_clear(c, depth, advisor_chosen(c, depth, self));
 	}
@@ -363,7 +363,7 @@ void era_splash_answer(rc::Cpu& c, int32_t choice) {
 	constexpr uint32_t depth = 0;
 	take(c, depth, choice == 0);
 	// The original's tail jump, from its entry esp.
-	method_at(c, 0, civ3_cursor_refresh, globals::era_splash);
+	method_at(c, 0, civ3_form_reset, globals::era_splash);
 }
 
 } // namespace civ3::ui

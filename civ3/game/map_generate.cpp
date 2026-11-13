@@ -20,7 +20,7 @@
 #include "civ3/override.h"
 
 CIV3_RECOMPILED(window_shown);
-CIV3_RECOMPILED(cursor_refresh);
+CIV3_RECOMPILED(form_reset);
 CIV3_HAND_WRITTEN(game_resize_continents);
 CIV3_HAND_WRITTEN(map_refresh_tile);
 CIV3_RECOMPILED(message_log_begin_progress);
@@ -310,7 +310,7 @@ void generate_world(Cpu& c, Map map, int32_t seed, int32_t seafaring) {
 			import_at(c, depth, imports::SetCursor, {Field<uint32_t>(c.mem, globals::cursor_handle)});
 			busy = 0;
 		}
-		method_at(c, depth, civ3_cursor_refresh, globals::cursor_object);
+		method_at(c, depth, civ3_form_reset, globals::cursor_object);
 	}
 	import_at(c, depth, imports::SetCursor, {saved});
 }

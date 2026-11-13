@@ -897,6 +897,7 @@ civilopedia_worker_job_picture = { frame = [], registers = [] }
 clamp_int = { frame = [], registers = [] }
 close_button_sprites_destroy = { frame = [], registers = [] }
 close_button_sprites_initialize = { frame = [], registers = [] }
+close_popups = { frame = [], registers = [] }
 colony_construct = { frame = [], registers = [] }
 colony_item_delete = { frame = [], registers = [] }
 colony_list_delete = { frame = [], registers = [] }
@@ -1046,7 +1047,6 @@ culture_delete = { frame = [], registers = [] }
 culture_destruct = { frame = [], registers = [] }
 culture_opinion = { frame = [], registers = [] }
 current_unit_holder_delete = { frame = [], registers = [] }
-cursor_refresh = { frame = [], registers = [] }
 cursor_sprites_destroy = { frame = [], registers = [] }
 cursor_sprites_initialize = { frame = [], registers = [] }
 cursor_update = { frame = [], registers = [] }
@@ -1616,6 +1616,7 @@ form_fill_area = { frame = [], registers = [] }
 form_measure_frame = { frame = [], registers = [] }
 form_poll_network = { frame = [], registers = [] }
 form_redraw = { frame = [], registers = [] }
+form_reset = { frame = [], registers = [] }
 form_resize_surface = { frame = [], registers = [] }
 form_slot_present = { frame = [], registers = [] }
 form_surface_delete = { frame = [], registers = [] }

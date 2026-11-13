@@ -22,7 +22,7 @@
 #include <cstring>
 
 CIV3_HAND_WRITTEN(popup_read_script);
-CIV3_HAND_WRITTEN(cursor_refresh);
+CIV3_HAND_WRITTEN(form_reset);
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(window_set_cursor);
 CIV3_HAND_WRITTEN(window_set_rect);
@@ -87,7 +87,7 @@ constexpr uint32_t keeps_advisor = 0x40, no_right_click_close = 0x4000, closes_w
 void hide_head(rc::Cpu& c, GamePopup self) {
 	const uint32_t head = self.addr + GamePopup::head_at;
 	civ3::call_virtual(c, head, 8);
-	civ3::call_method(c, civ3_cursor_refresh, head);
+	civ3::call_method(c, civ3_form_reset, head);
 	wr(c, self.addr + focus_at, 0);
 	self.with_advisor() = 0;
 	rc::wr8(c.mem, g::keep_cursor, 1);

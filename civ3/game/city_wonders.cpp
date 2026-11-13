@@ -53,13 +53,13 @@ CIV3_HAND_WRITTEN(civilopedia_show_entry);
 CIV3_RECOMPILED(mp_poll);
 CIV3_HAND_WRITTEN(window_set_cursor);
 CIV3_HAND_WRITTEN(window_set_cursor_image);
-CIV3_HAND_WRITTEN(cursor_refresh);
+CIV3_HAND_WRITTEN(form_reset);
 CIV3_HAND_WRITTEN(aerial_view_open);
 CIV3_HAND_WRITTEN(player_leader_gender);
 CIV3_HAND_WRITTEN(government_leader_title);
 CIV3_HAND_WRITTEN(error_message);
 CIV3_RECOMPILED(main_screen_center_on);
-CIV3_RECOMPILED(close_popups);
+CIV3_HAND_WRITTEN(close_popups);
 CIV3_HAND_WRITTEN(text_param_int);
 CIV3_HAND_WRITTEN(player_unit_cost);
 CIV3_HAND_WRITTEN(player_improvement_cost);
@@ -449,7 +449,7 @@ void close_splash(Cpu& c, uint32_t depth, uint32_t self) {
 	}
 	virtual_at(c, depth, self, Window::close);
 	virtual_at(c, depth, self, 0x114);
-	method_at(c, depth, civ3_cursor_refresh, self);
+	method_at(c, depth, civ3_form_reset, self);
 }
 
 bool in_movie(Cpu& c, uint32_t self, int32_t x, int32_t y) {

@@ -43,7 +43,7 @@ CIV3_RECOMPILED(opengl_set_color);
 CIV3_RECOMPILED(opengl_set_line_width);
 CIV3_RECOMPILED(opengl_draw_line);
 CIV3_HAND_WRITTEN(text_spread);
-CIV3_HAND_WRITTEN(cursor_refresh);
+CIV3_HAND_WRITTEN(form_reset);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(close_popups);
 CIV3_HAND_WRITTEN(window_create);
@@ -565,7 +565,7 @@ int32_t demographics_key(rc::Cpu& c, D self, int32_t, int32_t key) {
 	if (self.background()) call_virtual(c, self.background(), 0, {1});
 	call_virtual(c, self.addr, Window::end_modal);
 	call_virtual(c, self.addr, Window::close);
-	call_method(c, civ3_cursor_refresh, self.addr);
+	call_method(c, civ3_form_reset, self.addr);
 	if (!leave) self.key_after() = key;
 	return 1;
 }
@@ -574,7 +574,7 @@ void demographics_button(rc::Cpu& c, D self, int32_t id) {
 	if (id) return;
 	call_virtual(c, self.addr, Window::end_modal);
 	call_virtual(c, self.addr, Window::close);
-	call_method(c, civ3_cursor_refresh, self.addr);
+	call_method(c, civ3_form_reset, self.addr);
 	if (self.background()) call_virtual(c, self.background(), 0, {1});
 }
 

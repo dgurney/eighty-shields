@@ -628,7 +628,7 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             // startup_init's startup_load_art) before any form is made; only where
             // labels_load fails does startup_init return first (0x004c8da3), and 0x004c9170 then
             // refreshes the palace view's form (0x004c91ae) and the exit destroys the forms.
-            if matches!(cx.ctx.function.as_str(), "cursor_refresh" | "form_destruct") && edge_zero_or_one_in(cx, edge, 4) {
+            if matches!(cx.ctx.function.as_str(), "form_reset" | "form_destruct") && edge_zero_or_one_in(cx, edge, 4) {
                 reached(cx, "g:popup_background_hook", "a failed labels_load returns from startup_init before title_load_art sets it; 0x004c91ae then refreshes the palace view and the exit destroys the forms");
                 return int(0);
             }

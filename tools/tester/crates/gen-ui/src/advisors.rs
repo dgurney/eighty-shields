@@ -531,6 +531,17 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             // the high one small.
             Ok(Val::Words(vec![cx.rng.getrandbits(32), cx.rng.choice(&[0, 0, 1, 2])]))
         }
+        "closing-popup-or-null" => {
+            // A popup that close_popups may reset (popup_running, mp_popup): none, or one whose flags
+            // (0x1f80) close it for the network game (0x4000) or not.
+            if cx.rng.random() < 0.25 {
+                return int(0);
+            }
+            let at = place(cx, 0x26B4)?;
+            let flags = cx.rng.choice(&[0, 0x4000, 0x4010]);
+            cx.st.write(at + 0x1F80, &d(flags));
+            int(at)
+        }
         "labels-path" => {
             // The labels' file loaded last (loaded_labels_path, a global's bytes): none, the one the load
             // resolves (Text\labels.txt, which scenario_resolve's stub gives as is) in either case, or another.
@@ -710,6 +721,7 @@ pub fn module() -> Module {
         KindDecl::new("edge-screen", 1),
         kind("refresh-table", 1, &["thiscall0"]),
         KindDecl::new("perf-count", 1),
+        KindDecl::new("closing-popup-or-null", 1),
         kind("bits-surface", 1, &["thiscall0"]),
         kind("either-format-jgl", 1, &["drawing_rgb565"]),
         KindDecl::new("building-index", 1),

@@ -17,7 +17,7 @@
 CIV3_HAND_WRITTEN(building_civilopedia_kind);
 CIV3_HAND_WRITTEN(city_order_cost);
 CIV3_HAND_WRITTEN(city_shields_toward_order);
-CIV3_HAND_WRITTEN(cursor_refresh);
+CIV3_HAND_WRITTEN(form_reset);
 CIV3_RECOMPILED(mp_poll);
 CIV3_HAND_WRITTEN(pump_keyboard);
 CIV3_HAND_WRITTEN(pump_mouse);
@@ -614,7 +614,7 @@ void spaceship_screen_close(rc::Cpu& c, Form self) {
 		method_at(c, depth, civ3_sprite_release, f + Ship::launched_sprites + Sprite::size * k);
 		method_at(c, depth, civ3_sprite_release, f + Ship::info_sprites + Sprite::size * k);
 	}
-	call_method(c, civ3_cursor_refresh, f);
+	call_method(c, civ3_form_reset, f);
 }
 
 // The parts the screen's player has, and for the others the city of its

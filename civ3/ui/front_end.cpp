@@ -87,7 +87,7 @@ CIV3_HAND_WRITTEN(popup_destruct);
 CIV3_RECOMPILED(popup_show);
 CIV3_RECOMPILED(message_log_begin_progress);
 CIV3_HAND_WRITTEN(window_shown);
-CIV3_RECOMPILED(cursor_refresh);
+CIV3_RECOMPILED(form_reset);
 CIV3_HAND_WRITTEN(load_game_dialog);
 CIV3_HAND_WRITTEN(input_resume);
 CIV3_HAND_WRITTEN(campaign_screen_show);
@@ -111,7 +111,7 @@ CIV3_RECOMPILED(gamespy_qr_shutdown);
 CIV3_HAND_WRITTEN(text_reader_construct);
 CIV3_HAND_WRITTEN(text_reader_base_destruct);
 CIV3_RECOMPILED(window_open);
-CIV3_RECOMPILED(close_popups);
+CIV3_HAND_WRITTEN(close_popups);
 CIV3_RECOMPILED(strtoul);
 CIV3_HAND_WRITTEN(world_setup_run);
 CIV3_HAND_WRITTEN(surface_get_pixel);
@@ -878,7 +878,7 @@ int32_t game_start(rc::Cpu& c, uint8_t quick) {
 				import_at(c, depth, imports::SetCursor, {rc::rd32(c.mem, globals::cursor_handle)});
 				rc::wr8(c.mem, globals::cursor_busy_flag, 0);
 			}
-			method_at(c, depth, civ3_cursor_refresh, globals::cursor_object);
+			method_at(c, depth, civ3_form_reset, globals::cursor_object);
 			break;
 		}
 		case 3:

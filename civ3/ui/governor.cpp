@@ -43,7 +43,7 @@ CIV3_HAND_WRITTEN(surface_draw_wrapped_at);
 CIV3_HAND_WRITTEN(surface_text_width);
 CIV3_HAND_WRITTEN(surface_draw_sprite_frame);
 CIV3_HAND_WRITTEN(sprite_draw);
-CIV3_HAND_WRITTEN(cursor_refresh);
+CIV3_HAND_WRITTEN(form_reset);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(operator_delete);
 CIV3_HAND_WRITTEN(form_construct);
@@ -54,7 +54,7 @@ CIV3_HAND_WRITTEN(picker_construct);
 CIV3_HAND_WRITTEN(picker_destruct);
 CIV3_HAND_WRITTEN(picker_close);
 CIV3_HAND_WRITTEN(atexit);
-CIV3_RECOMPILED(close_popups);
+CIV3_HAND_WRITTEN(close_popups);
 CIV3_RECOMPILED(mp_send_governor);
 
 namespace civ3::ui {
@@ -173,7 +173,7 @@ void finish(rc::Cpu& c, Governor self, bool apply) {
 	}
 	call_virtual(c, self.addr, Window::end_modal);
 	call_virtual(c, self.addr, Window::close);
-	call_method(c, civ3_cursor_refresh, self.addr);
+	call_method(c, civ3_form_reset, self.addr);
 	Field<uint8_t>(c.mem, globals::map_redraw) = 1;
 }
 
@@ -565,7 +565,7 @@ void governor_on_left(rc::Cpu& c, Governor self, int32_t x, int32_t y) {
 		each_field(c, self, civ3_picker_field_refresh);
 		call_virtual(c, self.addr, Window::end_modal);
 		call_virtual(c, self.addr, Window::close);
-		call_method(c, civ3_cursor_refresh, self.addr);
+		call_method(c, civ3_form_reset, self.addr);
 		Field<uint8_t>(c.mem, globals::map_redraw) = 1;
 	}
 }

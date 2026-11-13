@@ -41,7 +41,7 @@ CIV3_HAND_WRITTEN(biq_game_setup_destruct);
 CIV3_HAND_WRITTEN(biq_rules_reset);
 CIV3_HAND_WRITTEN(biq_rules_destruct);
 CIV3_HAND_WRITTEN(sprite_release);
-CIV3_HAND_WRITTEN(cursor_refresh);
+CIV3_HAND_WRITTEN(form_reset);
 CIV3_HAND_WRITTEN(window_reset);
 CIV3_HAND_WRITTEN(text_labels_free);
 CIV3_HAND_WRITTEN(string_pool_clear);
@@ -318,7 +318,7 @@ void civ3::scenario::run(Cpu& c, Scenario s, int32_t width, int32_t height, int3
 	s.screen_width() = width;
 	if (!direct<game::scenario_start_up>(c, s)) direct<world::game_loop>(c, quick_start);
 	direct<ui::advisors_free_art>(c, AdvisorsForm(c, globals::advisors));
-	civ3::call_method(c, civ3_cursor_refresh, globals::palace_view);
+	civ3::call_method(c, civ3_form_reset, globals::palace_view);
 	civ3::call_method(c, civ3_civilopedia_clear, globals::civilopedia);
 	civ3::call(c, civ3_text_labels_free);
 	civ3::call_method(c, civ3_string_pool_clear, globals::text_buffer);
@@ -346,7 +346,7 @@ void civ3::ui::advisors_free_art(Cpu& c, AdvisorsForm advisors) {
 		const uint32_t screen = advisors.screens()[i];
 		if (!screen) continue;
 		civ3::call_virtual(c, screen, free_art);
-		civ3::call_method(c, civ3_cursor_refresh, advisors.screens()[i]);
+		civ3::call_method(c, civ3_form_reset, advisors.screens()[i]);
 	}
 	civ3::call_method(c, civ3_window_reset, advisors.addr);
 }

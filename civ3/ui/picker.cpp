@@ -13,7 +13,7 @@
 
 #include <cstring>
 
-CIV3_HAND_WRITTEN(cursor_refresh);
+CIV3_HAND_WRITTEN(form_reset);
 CIV3_HAND_WRITTEN(form_construct);
 CIV3_HAND_WRITTEN(form_destruct);
 
@@ -76,7 +76,7 @@ CIV3_THISCALL(picker_field_close, 0) {
 
 // Its field's cursor refreshed; the refresh's result.
 CIV3_THISCALL(picker_field_refresh, 0) {
-	return civ3::call_method(c, civ3_cursor_refresh, Picker(c, c.ecx).field().addr);
+	return civ3::call_method(c, civ3_form_reset, Picker(c, c.ecx).field().addr);
 }
 
 // Its field's width, its jgl surface's (slot 0xd8), or 0 without one.
@@ -795,7 +795,7 @@ CIV3_THISCALL(picker_popup_surface_delete, 1) {
 CIV3_THISCALL(picker_destruct, 0) {
 	const Picker p(c, c.ecx);
 	p.vtable() = civ3::globals::engine_picker_vtable;
-	civ3::call_method(c, civ3_cursor_refresh, p.field().addr);
+	civ3::call_method(c, civ3_form_reset, p.field().addr);
 	const uint32_t drop = p.addr + Picker::drop_list_at, form = drop + 0x68;
 	civ3::direct<civ3::ui::list_box_clear>(c, civ3::ListBox(c, drop));
 	drop_list_vtables(c, drop);

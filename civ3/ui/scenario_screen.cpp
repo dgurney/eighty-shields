@@ -38,7 +38,7 @@ CIV3_HAND_WRITTEN(button_create);
 CIV3_HAND_WRITTEN(button_set_tooltip);
 CIV3_HAND_WRITTEN(window_create);
 CIV3_HAND_WRITTEN(window_open);
-CIV3_RECOMPILED(close_popups);
+CIV3_HAND_WRITTEN(close_popups);
 CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_HAND_WRITTEN(arena_list_destruct);
 CIV3_HAND_WRITTEN(font_get);
