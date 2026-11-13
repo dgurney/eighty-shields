@@ -11,6 +11,10 @@ namespace civ3::ui {
 // screen_rect, which it returns, joined with the rectangles around it.
 uint32_t unit_frame_rect(rc::Cpu& c, Unit self, int32_t dx, int32_t dy, int32_t rest);
 
+// The unit drawn on `surface`, less the view's (dx, dy), with its marks.
+void unit_draw(rc::Cpu& c, Unit self, uint32_t surface, int32_t dx, int32_t dy, uint32_t rest);
+
 } // namespace civ3::ui
 
 CIV3_NATIVE(thiscall, civ3::ui::unit_frame_rect, unit_frame_rect);
+CIV3_NATIVE(thiscall, civ3::ui::unit_draw, unit_draw);

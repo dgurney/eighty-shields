@@ -4347,6 +4347,7 @@ unit_destruct = { frame = [], registers = [] }
 unit_disband = { frame = [], registers = [] }
 unit_disembark = { frame = [], registers = [] }
 unit_disembark_passengers = { frame = [], registers = [] }
+unit_draw = { frame = [], registers = [] }
 unit_escort_released = { frame = [], registers = [] }
 unit_escort_strength = { frame = [], registers = [] }
 unit_escort_worth = { frame = [], registers = [] }

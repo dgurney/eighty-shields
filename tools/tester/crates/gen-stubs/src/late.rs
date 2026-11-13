@@ -174,6 +174,13 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x005f8940, "sprite_draw_blended_scaled", 9, true),
     (0x005f4570, "map_renderer_base_draw_layers", 7, true),
     (0x005f4550, "map_renderer_base_forward", 3, true),
+    // An army's drawing with its top defender's and the new city's tiles that a settler shows, which the unit's
+    // drawing calls (unit_draw).
+    (0x005cc430, "unit_draw_army", 5, true),
+    (0x004dd800, "main_screen_draw_city_site", 0, true),
+    // And its oval under a unit and the selected unit's marker.
+    (0x005f84b0, "sprite_draw_keyed_scaled", 8, true),
+    (0x004f03e0, "animator_draw_marker", 2, true),
     (0x004e5580, "main_screen_draw_city_hud", 1, true),
     (0x004e48d0, "main_screen_draw_colony_labels", 1, true),
     (0x004bfbf0, "city_draw_framed", 7, true),

@@ -157,6 +157,10 @@ fn callbacks_1(t: &mut Tables) {
     t.callback("civ_leader_title", g(0, l(&["lea eax, [ecx+0x3c]", "ret"])).this());
     // A sprite's art's palette (its slot 0x14): the object after the vtable.
     t.callback("sprite_palette_part", g(0, l(&["mov eax, dword ptr [ecx+4]", "ret"])).this());
+    // A palette's make (its slot 0, flc.h's Palette), which sets its jgl palette: the one a world keeps for it
+    // past the palette's own fields (+0x5c).
+    t.callback("palette_make", g(0, l(&["push eax", "mov eax, dword ptr [ecx+0x5c]", "mov dword ptr [ecx+4], eax",
+        "pop eax", "ret"])).this());
     t.callback("surface_dc", g(0, rl(&["ret"])).this());
     // IDirectPlayVoiceClient::SetTransmitTargets (the voice chat's client's slot 0x2c): its HRESULT.
     t.callback("voice_set_targets", g(4, rl(&["ret 16"])));

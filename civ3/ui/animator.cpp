@@ -51,7 +51,7 @@ CIV3_HAND_WRITTEN(tile_at);
 CIV3_HAND_WRITTEN(tile_units_get);
 CIV3_HAND_WRITTEN(tile_base_set_resource);
 CIV3_HAND_WRITTEN(unit_frame_rect);
-CIV3_RECOMPILED(unit_draw);
+CIV3_HAND_WRITTEN(unit_draw);
 CIV3_HAND_WRITTEN(animator_draw_deaths);
 CIV3_RECOMPILED(int_vector_insert);
 CIV3_RECOMPILED(unit_animation_release);

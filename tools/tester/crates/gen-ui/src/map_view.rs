@@ -791,11 +791,49 @@ fn framed_unit(cx: &mut Cx) -> R<i64> {
         };
         cx.st.write(u + 0x1D0, &d(top));
     }
+    // The art's palette of each unit's animation (in its info at 0x78, which animation_player_palette's stub
+    // answers): made or not yet (its vtable's slot 0 makes it), its jgl palette's slot 0x14 taking colours; and the players' colour schemes and the palettes by scheme, each its jgl palette at 4,
+    // whose slot 0x10 gives the entries asked for, or none (as map_renderer_draw_border's world has them).
+    let make = table(cx, &[(0, "palette_make")])?;
+    let set = table(cx, &[(0x14, "thiscall3")])?;
+    for &u in &all {
+        let jgl = place_bytes(cx, &d(set))?;
+        let mut info = Sparse::new(0x78 + 0x60);
+        info.put(0x78, &words(&[make, if cx.rng.random() < 0.8 { jgl } else { 0 }]));
+        info.put(0x78 + 0x5C, &d(jgl));
+        let info = place_sparse(cx, &info)?;
+        cx.st.write(u + 0x27C + 0xE4, &d(info));
+    }
+    let get = table(cx, &[(0x10, "thiscall3")])?;
+    let jgl_palette = place_bytes(cx, &d(get))?;
+    let with = place_bytes(cx, &words(&[0, jgl_palette]))?;
+    let without = place_bytes(cx, &words(&[0, 0]))?;
+    let palettes: Vec<i64> = (0..32).map(|_| cx.rng.choice(&[with, with, with, without])).collect();
+    cx.st.write(cx.places["player_palettes"], &words(&palettes));
+    let players = cx.places["players"];
+    for p in 0..32 {
+        cx.st.write32(players + 0x20E4 * p + 0x10F8, cx.rng.randrange_to(31));
+    }
+    let game = cx.places["game"];
+    // Units that move with their escorts now and then (its escorters as the world has them), a city on a few of
+    // the map's tiles (their city words, which has_city reads), and the debug bits of a clean map and of
+    // showing everything, each now and then, with the clean map's bit 0x10000 (clean_map_bits).
+    for &u in &all {
+        cx.st.write(u + 0x1E8, &[u8::from(cx.rng.random() < 0.3)]);
+    }
+    let m = world_map(cx, "framed-unit");
+    for t in m.pool.iter().chain([&m.dummy]) {
+        let id = if cx.rng.random() < 0.3 { cx.rng.randrange_to(8) } else { -1 };
+        cx.st.write(t + 0x1A, &(id as i16).to_le_bytes());
+    }
+    let bits = cx.st.read_word32(game + 0x28).unwrap_or(0) & !9 | cx.rng.choice(&[0, 0, 1, 8, 9]);
+    cx.st.write(game + 0x28, &d(bits));
+    let clean = cx.rng.choice(&[0, 0x10000]);
+    cx.st.write(cx.places["clean_map_bits"], &d(clean));
     let unit = cx.rng.choice(&all);
     let other = cx.rng.choice(&all);
     let selected = if cx.rng.random() < 0.3 { unit } else { cx.rng.choice(&[0, other]) };
     cx.st.write(cx.places["current_unit"], &d(selected));
-    let game = cx.places["game"];
     let prefs = cx.st.read_word32(game + 0x20).unwrap_or_else(|| cx.rng.getrandbits(32)) & !0x800
         | if cx.rng.random() < 0.3 { 0x800 } else { 0 };
     cx.st.write(game + 0x20, &d(prefs));
@@ -1038,7 +1076,7 @@ pub fn module() -> Module {
         KindDecl::new("queue-animations", 1),
         KindDecl::new("battle-animator", 1),
         KindDecl::new("animated-unit", 1),
-        KindDecl::new("framed-unit", 1),
+        kind("framed-unit", 1, &["palette_make", "thiscall3"]).wide(),
         KindDecl::new("animator-effect", 1),
         kind("marker-animator", 1, &["drawing_ok6", "drawing_ok9"]),
         KindDecl::new("map-list", 1),
