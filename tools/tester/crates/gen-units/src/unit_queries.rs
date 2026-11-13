@@ -1816,6 +1816,13 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
             let held: Vec<i64> = q.stack.iter().copied().filter(|s| q.ids.iter().any(|(_, id)| *id == read32(cx.st, s + UNIT_CONTAINER))).collect();
             if held.is_empty() || cx.rng.random() < 0.3 { u } else { cx.rng.choice(&held) }
         }
+        "query-unit" if cx.ctx.function == "unit_set_moving" => {
+            // Its moving flag (0x5d), in the animator's list or not.
+            let u = make_world(cx, edge)?;
+            let moving = cx.rng.randrange_to(2) as u8;
+            cx.st.write(u + 0x5D, &[moving]);
+            u
+        }
         "query-unit" if cx.ctx.function == "unit_is_scientific_leader" => {
             // Its leader kind: none, military or scientific, as unit_set_leader_kind's callers set it.
             let u = make_world(cx, edge)?;

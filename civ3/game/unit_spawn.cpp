@@ -107,7 +107,7 @@ void init(rc::Cpu& c, Unit u, int32_t id, int32_t type, int32_t owner, int32_t t
 	u.group_move() = 0;
 	u.unknown_24f() = 0;
 	u.unknown_250() = 0;
-	u.unknown_5d() = 0;
+	u.moving() = 0;
 	u.captive_race() = -1;
 	u.captive_type() = -1;
 	u.unknown_1ed() = 0;

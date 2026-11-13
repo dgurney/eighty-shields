@@ -68,7 +68,7 @@ struct UnitLayout {
 	int32_t job_progress;              // 0x054, a worker's turns of work on its job
 	int32_t job;                       // 0x058, a worker's job, the map's index of it, or -1
 	uint8_t selected;                  // 0x05c, the unit the player has selected
-	uint8_t unknown_5d;                // 0x05d
+	uint8_t moving;                    // 0x05d, in the animator's list of units whose moves it animates (unit_set_moving)
 	uint8_t pad0[0x60 - 0x5e];
 	int32_t container;                 // 0x060, the id of the army or transport it is in, or -1
 	int32_t state;                     // 0x064, its orders: Unit::State
@@ -142,7 +142,7 @@ static_assert(offsetof(UnitLayout, moves_used) == 0x050);
 static_assert(offsetof(UnitLayout, job_progress) == 0x054);
 static_assert(offsetof(UnitLayout, job) == 0x058);
 static_assert(offsetof(UnitLayout, selected) == 0x05c);
-static_assert(offsetof(UnitLayout, unknown_5d) == 0x05d);
+static_assert(offsetof(UnitLayout, moving) == 0x05d);
 static_assert(offsetof(UnitLayout, container) == 0x060);
 static_assert(offsetof(UnitLayout, state) == 0x064);
 static_assert(offsetof(UnitLayout, automated) == 0x068);
@@ -195,7 +195,7 @@ static_assert(sizeof(UnitLayout) == 0x404);
 struct Unit : View<Unit, UnitLayout> {
 	using View::View;
 	CIV3_FIELDS(io, item_vtable, id, x, y, previous_x, previous_y, owner, race, barbarian_tribe, type, experience,
-	            status, damage, moves_used, job_progress, job, selected, unknown_5d, container, state, automated,
+	            status, damage, moves_used, job_progress, job, selected, moving, container, state, automated,
 	            recon_x, recon_y, name, goto_x, goto_y, target_x, target_y, path, path_length, escortee, ai_city,
 	            unknown_1cc, army_top_defender, army_size, old_escorter, unknown_1dc, bombard_x, bombard_y,
 	            group_move, captive_type, captive_race, unknown_1ed, record_version, leader_kind, escorters,

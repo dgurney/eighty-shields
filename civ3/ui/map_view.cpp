@@ -114,7 +114,7 @@ uint32_t main_screen_unit_at(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, 
 			if (direct_at<units::containing_army>(c, depth, u)) continue;
 			if (u.group_move() && static_cast<uint8_t>(method_at(c, depth, civ3_unit_has_escorters, u.addr))) continue;
 			// One that moves or fights [guess] is the one shown.
-			if (u.unknown_24e() || u.unknown_1dc() || u.unknown_5d()) return u.addr;
+			if (u.unknown_24e() || u.unknown_1dc() || u.moving()) return u.addr;
 			if (!direct_at<units::is_visible_to>(c, depth, u, self.screen_player(), 1u)) {
 				const Game game = the_game(c);
 				if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer))) game.debug_bits() &= ~0x0cu;

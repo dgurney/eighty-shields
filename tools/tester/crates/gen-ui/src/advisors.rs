@@ -410,6 +410,51 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             cx.st.write(at + 4, &d(jgl_surface));
             int(at)
         }
+        "animation-summary" => {
+            // An animation's summary (its 0x4, animation_arrive's `this`): the animation's direction (1 to 8), its
+            // place, the kind queued and where its move goes, as a unit's has them.
+            let anim = place(cx, 0x30)?;
+            let words = [
+                0,
+                0,
+                cx.rng.randrange(1, 9),
+                cx.rng.randrange_to(4),
+                0,
+                0,
+                cx.rng.randrange(64, 4000),
+                cx.rng.randrange(32, 2000),
+                cx.rng.randrange(1, 9),
+                cx.rng.randrange_to(20),
+                cx.rng.randrange(64, 4000),
+                cx.rng.randrange(32, 2000),
+            ];
+            cx.st.write(anim, &words.iter().flat_map(|w| d(*w)).collect::<Vec<u8>>());
+            int(anim + 4)
+        }
+        "sound-slots" => {
+            // An animation's art (animation_sounds_release's `this`): its 19 sounds at 0x138, none or a sound
+            // whose slot 0 deletes it.
+            let at = place(cx, 0x184)?;
+            for k in 0..19 {
+                let sound = if cx.rng.random() < 0.5 {
+                    0
+                } else {
+                    let s = place(cx, 8)?;
+                    write_table(cx, s, &[(0, "thiscall1")])?;
+                    s
+                };
+                cx.st.write(at + 0x138 + 4 * k, &d(sound));
+            }
+            int(at)
+        }
+        "animator-moving" => {
+            // The animator's list of units whose moves it animates (0x100c, 0x200 of them) and its count, from
+            // none to full.
+            let at = place(cx, 0x1810)?;
+            let n = cx.rng.choice(&[0, 1, 7, 0x1FF, 0x200]);
+            cx.st.write(at + 0x180C, &d(n));
+            int(at)
+        }
         "list-holder" => {
             // An object whose 0x4 is a std::list's head (ptr_list_begin's `this`): the head's next its first node,
             // or itself for an empty list.
@@ -559,6 +604,9 @@ pub fn module() -> Module {
         KindDecl::new("sort-indices", 1),
         KindDecl::new("sort-values", 1),
         KindDecl::new("list-holder", 1),
+        kind("sound-slots", 1, &["thiscall1"]),
+        KindDecl::new("animation-summary", 1),
+        KindDecl::new("animator-moving", 1),
         kind("bits-surface", 1, &["thiscall0"]),
         kind("either-format-jgl", 1, &["drawing_rgb565"]),
         KindDecl::new("building-index", 1),

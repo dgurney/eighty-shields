@@ -625,7 +625,7 @@ void animator_collect_units(rc::Cpu& c, Animator self) {
 			// The unit shown under a moving or fighting one, out of any
 			// container, where the screen's player sees its tile or has its
 			// owner's military map, or everything is shown.
-			if (u.unknown_5d() || u.unknown_24e()) {
+			if (u.moving() || u.unknown_24e()) {
 				const Unit under(c, method_at(c, depth, civ3_main_screen_unit_at, screen.addr, {u32(wx), u32(wy), u.addr}));
 				if (under && under.container() == -1) {
 					const int32_t p = static_cast<int32_t>(rc::rd32(c.mem, globals::screen_player));
@@ -786,3 +786,14 @@ CIV3_ADAPTER(animator_draw_units, civ3::ui::animator_draw_units);
 CIV3_ADAPTER(animator_collect_units, civ3::ui::animator_collect_units);
 CIV3_ADAPTER(animator_queue_animations, civ3::ui::animator_queue_animations);
 CIV3_ADAPTER(animator_construct, civ3::ui::animator_construct);
+
+// animator_add_moving(unit): the unit added to the units whose moves it
+// animates, while it has room for them (0x200).
+CIV3_THISCALL(animator_add_moving, 1) {
+	const civ3::Animator a(c, c.ecx);
+	const int32_t n = a.moving_count();
+	if (n >= 0x200) return static_cast<uint32_t>(n);
+	a.moving()[static_cast<uint32_t>(n)] = A(0);
+	a.moving_count() = a.moving_count() + 1;
+	return static_cast<uint32_t>(a.moving_count().get());
+}

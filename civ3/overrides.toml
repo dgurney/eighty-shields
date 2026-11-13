@@ -37285,3 +37285,30 @@ level = "readable"
 [input_tick]
 address = 0x004de5c0
 recompiled = true
+
+# Its callers' `this` is an animation's summary, at 0x4 of a unit's
+# (unit_animate_move, 0x005bb0d9) or the animator's.
+[animation_arrive]
+address = 0x00403ca0
+args = ["ecx=animation-summary"]
+returns = "none"
+level = "readable"
+
+[animation_sounds_release]
+address = 0x004030e0
+args = ["ecx=sound-slots"]
+returns = "none"
+level = "readable"
+
+# Its callers' units are the world's (unit_set_moving).
+[animator_add_moving]
+address = 0x004f0290
+args = ["ecx=animator-moving", "pointer:4"]
+level = "readable"
+
+[unit_set_moving]
+address = 0x005ccb60
+args = ["ecx=query-unit", "bool"]
+globals = { map = "map-world" }
+returns = "none"
+level = "readable"

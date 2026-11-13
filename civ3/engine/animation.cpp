@@ -5,6 +5,7 @@
 #include "civ3/override.h"
 
 CIV3_RECOMPILED(unit_art_load_animation);
+CIV3_HAND_WRITTEN(sound_mixer_remove);
 
 namespace civ3::animations {
 
@@ -40,3 +41,29 @@ uint32_t load_effect(rc::Cpu& c, uint32_t art, Animation animation, int32_t kind
 CIV3_ADAPTER(animation_set_target, civ3::animations::set_target);
 CIV3_ADAPTER(animation_info_frame_count, civ3::animations::info_frame_count);
 CIV3_ADAPTER(effect_animation_load, civ3::animations::load_effect);
+
+// A move's end, a method of the animation's summary (its 0x4): the
+// animation where the move goes, no kind queued, and its unknown_20 its
+// direction.
+CIV3_THISCALL(animation_arrive, 0) {
+	const civ3::Animation a(c, c.ecx - offsetof(civ3::Animation::Layout, summary_vtable));
+	a.x() = a.to_x().get();
+	a.y() = a.to_y().get();
+	a.queued_kind() = 0;
+	a.unknown_20() = a.direction().get();
+	return static_cast<uint32_t>(a.direction().get());
+}
+
+// The animation's art's 19 sounds (0x138 on), each taken out of the sound
+// mixer and deleted (its slot 0), and cleared.
+CIV3_THISCALL(animation_sounds_release, 0) {
+	const uint32_t self = c.ecx;
+	for (uint32_t k = 0; k < 0x13; ++k) {
+		const uint32_t at = self + 0x138 + 4 * k;
+		if (!rc::rd32(c.mem, at)) continue;
+		civ3::method_at(c, 8, civ3_sound_mixer_remove, civ3::globals::sound_wave_manager, {rc::rd32(c.mem, at)});
+		if (const uint32_t sound = rc::rd32(c.mem, at)) civ3::virtual_at(c, 8, sound, 0, {1});
+		rc::wr32(c.mem, at, 0);
+	}
+	return c.eax;
+}

@@ -65,6 +65,7 @@ CIV3_HAND_WRITTEN(unit_despawn);
 CIV3_HAND_WRITTEN(unit_add_to_army);
 CIV3_HAND_WRITTEN(unit_update_sight);
 CIV3_HAND_WRITTEN(city_nationals_share);
+CIV3_HAND_WRITTEN(animator_add_moving);
 CIV3_HAND_WRITTEN(city_recompute_cultural_level);
 
 namespace {
@@ -629,9 +630,9 @@ void despawn(rc::Cpu& c, Unit u, int32_t killer, bool count_loss, bool lose_airc
 		method_at(c, depth, civ3_replay_add, globals::replay, {kind, who, u32(u.x()), u32(u.y()), what, 0});
 	};
 	if (!quiet && is_king && (game.flags() & king_games)) replay(replay_king, u32(u.owner()), name_of(c, u));
-	if (u.unknown_5d()) {
+	if (u.moving()) {
 		method_at(c, depth, civ3_animator_drop_unit, globals::animator, {u.addr});
-		u.unknown_5d() = 0;
+		u.moving() = 0;
 	}
 	if (u.group_move()) method_at(c, depth, civ3_unit_leave_group, u.addr);
 	const auto race_player = [&](int32_t race) {
@@ -813,3 +814,17 @@ int32_t add(rc::Cpu&, Culture self, int32_t n) {
 } // namespace civ3::culture
 
 CIV3_ADAPTER(culture_add, civ3::culture::add);
+
+// unit_set_moving(moving): the unit put in the animator's list of units
+// whose moves it animates, or taken out, as its flag changes.
+CIV3_THISCALL(unit_set_moving, 1) {
+	const civ3::Unit u(c, c.ecx);
+	const auto moving = static_cast<uint8_t>(A(0));
+	if (!u.moving() && moving) {
+		civ3::method_at(c, 8, civ3_animator_add_moving, civ3::globals::animator, {u.addr});
+	} else if (u.moving() && !moving) {
+		civ3::method_at(c, 8, civ3_animator_drop_unit, civ3::globals::animator, {u.addr});
+	}
+	u.moving() = moving;
+	return c.eax;
+}
