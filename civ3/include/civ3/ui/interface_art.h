@@ -97,6 +97,9 @@ void improvement_art_load(rc::Cpu& c, gaddr<const char> file);
 // scenario's eras and of the culture groups, null; an era's array is
 // allocated only where the scenario has eras.
 void improvement_art_init(rc::Cpu& c, ImprovementArt self, int32_t kind, int32_t number);
+// Its destructor (0x0054bac0): the names of its kind's arrays freed (one, the
+// scenario's eras' or the culture groups'), the arrays, then its sprite.
+void improvement_art_destruct(rc::Cpu& c, ImprovementArt self);
 
 // A record's icon for `player` (0x0054bde0): the picture its path for the
 // player's era or culture group names (improvement_art_path), the large
@@ -128,6 +131,7 @@ CIV3_NATIVE(cdecl, civ3::ui::cities_load_icons, cities_load_icons);
 CIV3_NATIVE(cdecl, civ3::ui::movement_leds_load, movement_leds_load);
 CIV3_NATIVE(cdecl, civ3::ui::improvement_art_load, improvement_art_load);
 CIV3_NATIVE(thiscall, civ3::ui::improvement_art_init, improvement_art_init);
+CIV3_NATIVE(thiscall, civ3::ui::improvement_art_destruct, improvement_art_destruct);
 CIV3_NATIVE(thiscall, civ3::ui::improvement_art_load_icon, improvement_art_load_icon);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_load_art, main_gui_load_art);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_job_icon, main_gui_job_icon);

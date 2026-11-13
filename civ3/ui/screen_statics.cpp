@@ -105,7 +105,7 @@ CIV3_HAND_WRITTEN(military_advisor_destruct);
 CIV3_HAND_WRITTEN(science_advisor_destruct);
 CIV3_HAND_WRITTEN(spaceship_screen_destruct);
 CIV3_HAND_WRITTEN(tech_tree_destruct);
-CIV3_RECOMPILED(tile_info_destruct);
+CIV3_HAND_WRITTEN(tile_info_destruct);
 CIV3_HAND_WRITTEN(trade_destruct);
 CIV3_RECOMPILED(tutorial_destruct);
 CIV3_RECOMPILED(wonder_movie_destruct);
@@ -680,6 +680,16 @@ CIV3_THISCALL(tile_info_construct, 0) {
 	civ3::direct<civ3::ui::button_construct>(c, civ3::Button(c, self + 0x5a0));
 	set_vtables(c, self, globals::tile_info_vtable, globals::tile_info_part_vtable);
 	return self;
+}
+// Its destructor (0x005aa780): its vtables, its button (its destructor
+// inlined), its sprite, then its form.
+CIV3_THISCALL(tile_info_destruct, 0) {
+	const uint32_t self = c.ecx;
+	set_vtables(c, self, globals::tile_info_vtable, globals::tile_info_part_vtable);
+	civ3::ui::destruct_popup_button<civ3::ui::Inline::once>(c, 0, civ3::Button(c, self + 0x5a0));
+	rc::wr32(c.mem, self + 0x574, globals::sprite_vtable);
+	civ3::call_method(c, civ3_sprite_release, self + 0x574);
+	return civ3::call_method(c, civ3_form_destruct, self);
 }
 CIV3_THISCALL(tile_info_delete_from_surface, 1) {
 	return civ3::call_method(c, civ3_tile_info_delete, c.ecx - civ3::Form::surface_at, {A(0)});

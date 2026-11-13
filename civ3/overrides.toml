@@ -18343,9 +18343,13 @@ globals = { loaded_cursor_pcx = "art-loaded:str_cursor_pcx", str_cursor_pcx = "i
 returns = "none"
 level = "native"
 
+# A record as its set-up and the load leave it, its names none or blocks,
+# of each kind and none, of a scenario of four eras (object_ends.rs).
 [improvement_art_destruct]
 address = 0x0054bac0
-recompiled = true
+args = ["ecx=end-object"]
+returns = "none"
+level = "readable"
 
 # The fonts' table's static constructor and the destructor it gives atexit
 # (civ3/ui/font_table.cpp).
@@ -34184,7 +34188,9 @@ level = "readable"
 
 [tile_info_destruct]
 address = 0x005aa780
-recompiled = true
+args = ["ecx=end-object"]
+returns = "none"
+level = "readable"
 
 [trade_advisor_initialize]
 address = 0x005ab2f0

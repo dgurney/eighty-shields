@@ -317,6 +317,30 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
                 let n = cx.rng.randrange(1, 4);
                 let a = cx.lay.place(cx.rng, 4 + 0x40 * n, 0)?;
                 cx.st.write32(a, n);
+                // Each entry as the load leaves it (civ3/include/civ3/ui/interface_art.h), which its
+                // destructor frees: single, by era or by culture group, its arrays of small and large
+                // pictures' names of five (the culture groups', more than the scenario's four eras,
+                // which are set where nothing else did), each name none or a block of the heap.
+                let eras = cx.places["scenario_era_count"];
+                if cx.st.read_written(eras, 4).is_none() {
+                    cx.st.write32(eras, 4);
+                }
+                for k in 0..n {
+                    let entry = a + 4 + 0x40 * k;
+                    cx.st.write32(entry, cx.rng.randrange_to(3));
+                    for array_at in [0x38, 0x3C] {
+                        let mut names = Vec::new();
+                        for _ in 0..5 {
+                            let name = if cx.rng.random() < 0.3 { 0 } else { cx.lay.place(cx.rng, 0x10, 0)? };
+                            names.push(name);
+                        }
+                        let array = cx.lay.place(cx.rng, 0x14, 0)?;
+                        for (j, name) in names.iter().enumerate() {
+                            cx.st.write32(array + 4 * j as i64, *name);
+                        }
+                        cx.st.write32(entry + array_at, array);
+                    }
+                }
                 a + 4
             }
         }

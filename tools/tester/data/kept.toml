@@ -1755,6 +1755,7 @@ id_list_object = { frame = [], registers = [] }
 id_list_reset = { frame = [], registers = [] }
 implode = { frame = [], registers = [] }
 improvement_art_construct = { frame = [], registers = [] }
+improvement_art_destruct = { frame = [], registers = [] }
 improvement_art_free = { frame = [], registers = [] }
 improvement_art_init = { frame = [], registers = [] }
 improvement_art_load = { frame = [], registers = [] }
@@ -3828,6 +3829,7 @@ tile_in_stage = { frame = [], registers = [] }
 tile_info_construct = { frame = [], registers = [] }
 tile_info_delete_from_surface = { frame = [], registers = [] }
 tile_info_destroy = { frame = [], registers = [] }
+tile_info_destruct = { frame = [], registers = [] }
 tile_info_initialize = { frame = [], registers = [] }
 tile_io_delete = { frame = [], registers = [] }
 tile_irrigation_bonus = { frame = [], registers = [] }

@@ -498,6 +498,8 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
             at
         }
         "unused_form_destruct" => block(cx, 0x5AC)?,
+        "tile_info_destruct" => block(cx, 0xC74)?,
+        "improvement_art_destruct" => improvement_art(cx, edge)?,
         "history_book_destruct" | "history_book_delete" => history_book(cx, edge)?,
         "history_book_surface_delete" => history_book(cx, edge)? + 0x274,
         // An entry of the history book's lists: its block none or one of the heap.
@@ -608,6 +610,34 @@ fn history_book(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     for cell in cells {
         let held = if edge == Some(0) || cx.rng.random() < 0.5 { 0 } else { block(cx, 0x10)? };
         cx.st.write(at + cell, &d(held));
+    }
+    Ok(at)
+}
+
+/// An improvement's art record at its end (interface_art.h, 0x40 bytes): of a kind (single, by era,
+/// by culture, or none, -1), its arrays of small and large pictures' names of one, the scenario's
+/// eras' (scenario_era_count, which the globals set) or the five culture groups', each name none or a
+/// block of the heap, or no arrays for none.
+fn improvement_art(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+    let at = block(cx, 0x40)?;
+    let kind = edge_or_choice(cx, edge, &[0, 1, 2, -1]);
+    // The scenario's eras (four), which the record's by-era arrays are of.
+    let eras = 4;
+    cx.st.write(cx.places["scenario_era_count"], &d(eras));
+    let n = match kind {
+        0 => 1,
+        1 => eras.max(0),
+        2 => 5,
+        _ => 0,
+    };
+    cx.st.write(at, &d(kind));
+    for array_at in [0x38, 0x3C] {
+        let array = if kind == -1 { 0 } else { block(cx, 4 * n.max(1))? };
+        for k in 0..n {
+            let name = if cx.rng.random() < 0.3 { 0 } else { block(cx, 0x10)? };
+            cx.st.write(array + 4 * k, &d(name));
+        }
+        cx.st.write(at + array_at, &d(array));
     }
     Ok(at)
 }

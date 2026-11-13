@@ -20,6 +20,7 @@
 #include "civ3/ui/control_art.h"
 #include "civ3/ui/front_end.h"
 
+CIV3_HAND_WRITTEN(sprite_release);
 CIV3_HAND_WRITTEN(surface_construct);
 CIV3_HAND_WRITTEN(surface_destruct);
 CIV3_HAND_WRITTEN(surface_release);
@@ -379,6 +380,28 @@ void improvement_art_init(rc::Cpu& c, ImprovementArt self, int32_t kind, int32_t
 	}
 }
 
+void improvement_art_destruct(rc::Cpu& c, ImprovementArt self) {
+	const auto free_names = [&](uint32_t n) {
+		for (uint32_t k = 0; k < n; ++k)
+			for (const uint32_t array : {self.small().get(), self.large().get()})
+				if (const uint32_t name = rc::rd32(c.mem, array + 4 * k)) direct<crt::operator_delete>(c, gaddr<void>(name));
+	};
+	switch (self.kind()) {
+	case ImprovementArt::single: free_names(1); break;
+	case ImprovementArt::by_era: {
+		const int32_t eras = static_cast<int32_t>(rc::rd32(c.mem, globals::scenario_era_count));
+		free_names(eras > 0 ? static_cast<uint32_t>(eras) : 0);
+		break;
+	}
+	case ImprovementArt::by_culture: free_names(ImprovementArt::cultures); break;
+	default: break;
+	}
+	for (const uint32_t array : {self.small().get(), self.large().get()})
+		if (array) direct<crt::operator_delete>(c, gaddr<void>(array));
+	self.sprite().vtable() = globals::sprite_vtable;
+	call_method(c, civ3_sprite_release, self.sprite().addr);
+}
+
 void main_gui_load_art(rc::Cpu& c, MainGui self) {
 	// The pictures' surface and the text reader, where the original's frame
 	// has them; the calls go below them.
@@ -532,6 +555,7 @@ CIV3_ADAPTER(movement_leds_load, civ3::ui::movement_leds_load);
 CIV3_ADAPTER(improvement_art_load, civ3::ui::improvement_art_load);
 CIV3_ADAPTER(main_gui_load_art, civ3::ui::main_gui_load_art);
 CIV3_ADAPTER(improvement_art_init, civ3::ui::improvement_art_init);
+CIV3_ADAPTER(improvement_art_destruct, civ3::ui::improvement_art_destruct);
 CIV3_ADAPTER(improvement_art_load_icon, civ3::ui::improvement_art_load_icon);
 
 // A building's art record as the vector constructor makes each (0x0054c820):

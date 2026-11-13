@@ -370,6 +370,20 @@ fn old_improvements(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let count = cx.rng.choice(&[1, 3, n]);
     let block = place(cx, RECORD_SIZE * count + 4)?;
     cx.st.write(block, &d(count));
+    // The records as an earlier load left them, which their destructor (improvement_art_destruct)
+    // frees, of the scenario's four eras where nothing else set them.
+    let mut records = Sparse::new((RECORD_SIZE * count) as usize);
+    for b in 0..count as usize {
+        // Its third word and its sprite as the set-up and the sprite's constructor leave them.
+        records.put(RECORD_SIZE as usize * b + 8, &[0xFF; 4]);
+        records.put(RECORD_SIZE as usize * b + 0xC, &[0; 0x2C]);
+        improvement_record(cx, &mut records, RECORD_SIZE as usize * b)?;
+    }
+    cx.st.write_sparse(block + 4, &records);
+    let eras = cx.places["scenario_era_count"];
+    if cx.st.read_written(eras, 4).is_none() {
+        cx.st.write(eras, &d(4));
+    }
     Ok(block + 4)
 }
 
