@@ -41,7 +41,7 @@ CIV3_HAND_WRITTEN(cursor_refresh);
 CIV3_HAND_WRITTEN(is_multiplayer_host);
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(dataio_destruct);
-CIV3_RECOMPILED(count_bits);
+CIV3_HAND_WRITTEN(count_bits);
 CIV3_RECOMPILED(get_popup_form);
 CIV3_HAND_WRITTEN(game_wonder_built);
 CIV3_RECOMPILED(mp_close);

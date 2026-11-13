@@ -47,7 +47,7 @@ CIV3_HAND_WRITTEN(player_can_import_from);
 CIV3_RECOMPILED(player_ai_map_value);
 CIV3_RECOMPILED(player_ai_tech_value);
 CIV3_HAND_WRITTEN(flavors_affinity);
-CIV3_RECOMPILED(count_bits);
+CIV3_HAND_WRITTEN(count_bits);
 CIV3_RECOMPILED(mp_send_end_deal_item);
 
 namespace {

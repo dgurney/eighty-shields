@@ -30,7 +30,7 @@
 #include <climits>
 
 CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_RECOMPILED(count_bits);
+CIV3_HAND_WRITTEN(count_bits);
 CIV3_HAND_WRITTEN(find_nearest_city);
 CIV3_HAND_WRITTEN(map_resource_count);
 CIV3_HAND_WRITTEN(player_imports_resource);

@@ -8,7 +8,7 @@
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(neighbor_index_of_offset);
+CIV3_HAND_WRITTEN(neighbor_index_of_offset);
 
 namespace {
 
@@ -237,3 +237,54 @@ CIV3_ADAPTER(map_distance_sum, civ3::map::distance_sum);
 CIV3_ADAPTER(map_neighbor_index, civ3::map::neighbor_index);
 CIV3_ADAPTER(map_minimap_place, civ3::map::minimap_place);
 CIV3_ADAPTER(tile_first_unit_at, civ3::map::first_unit_at);
+
+// neighbor_index_of_offset(dx, dy, count): the first n below count whose
+// neighbor_offset is (dx, dy), or -1. The offsets go into the arguments'
+// slots of count and dy, as the original's.
+CIV3_CDECL(neighbor_index_of_offset) {
+	constexpr uint32_t depth = 0x10;
+	const int32_t dx = static_cast<int32_t>(A(0)), dy = static_cast<int32_t>(A(1)), count = static_cast<int32_t>(A(2));
+	const civ3::gaddr<int32_t> ox(c.esp + 0xc), oy(c.esp + 8);
+	for (int32_t n = 0; n < count; ++n) {
+		civ3::direct_at<civ3::map::neighbor_offset>(c, depth, n, ox, oy);
+		if (dx == static_cast<int32_t>(rc::rd32(c.mem, ox.addr)) && dy == static_cast<int32_t>(rc::rd32(c.mem, oy.addr)))
+			return static_cast<uint32_t>(n);
+	}
+	return 0xffffffff;
+}
+
+// direction_of_offset(dx, dy): the direction toward an offset, 1 to 8
+// clockwise from the north-east as neighbor_offset's first ring: east (2)
+// or west (6) where |dx| is more than 1.5 |dy|, south (4) or north (8)
+// where |dy| is more than 1.5 |dx|, else the diagonal of the signs (0 as
+// positive), as the machine's integers wrap. The original keeps the sign of
+// dx in its argument's slot, which no caller reads.
+CIV3_CDECL(direction_of_offset) {
+	const auto dx = static_cast<int32_t>(A(0)), dy = static_cast<int32_t>(A(1));
+	const auto magnitude = [](int32_t v) {
+		const uint32_t s = static_cast<uint32_t>(v >> 31);
+		return static_cast<int32_t>((static_cast<uint32_t>(v) ^ s) - s);
+	};
+	const int32_t ax = magnitude(dx), ay = magnitude(dy);
+	const auto times = [](int32_t v, uint32_t k) { return static_cast<int32_t>(static_cast<uint32_t>(v) * k); };
+	const bool east = dx >= 0, south = dy >= 0;
+	if (ax > ay) {
+		if (times(ax, 2) > times(ay, 3)) return east ? 2 : 6;
+	} else if (times(ay, 2) > times(ax, 3)) {
+		return south ? 4 : 8;
+	}
+	if (east) return south ? 3 : 1;
+	return south ? 5 : 7;
+}
+
+// neighbor_direction(n): the direction of the n-th tile around one,
+// direction_of_offset's of its offset for the rings past the first, whose
+// n is its direction. The offset goes into a local and the argument's slot.
+CIV3_CDECL(neighbor_direction) {
+	constexpr uint32_t depth = 4;
+	const auto n = static_cast<int32_t>(A(0));
+	if (n < 9) return static_cast<uint32_t>(n);
+	const civ3::gaddr<int32_t> dx(c.esp - 4), dy(c.esp + 4);
+	civ3::direct_at<civ3::map::neighbor_offset>(c, depth, n, dx, dy);
+	return civ3::call_at(c, depth, civ3_direction_of_offset, {rc::rd32(c.mem, dx.addr), rc::rd32(c.mem, dy.addr)});
+}

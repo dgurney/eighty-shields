@@ -977,6 +977,7 @@ control_static_init = { frame = [], registers = [] }
 control_style_backgrounds_destroy = { frame = [], registers = [] }
 control_style_backgrounds_initialize = { frame = [], registers = [] }
 controls_load_art = { frame = [], registers = [] }
+count_bits = { frame = [], registers = [] }
 count_units_at = { frame = [], registers = [] }
 count_units_at_unit = { frame = [], registers = [] }
 cpu_info = { frame = [], registers = [] }
@@ -1170,6 +1171,7 @@ diplomacy_sounds_initialize = { frame = [], registers = [] }
 diplomat_can_act = { frame = [], registers = [] }
 direct_draw_release_clipper = { frame = [], registers = [] }
 direct_draw_shutdown = { frame = [], registers = [] }
+direction_of_offset = { frame = [], registers = [] }
 domestic_advisor_advice = { frame = [], registers = [] }
 domestic_advisor_arrange = { frame = [], registers = [] }
 domestic_advisor_city_advice = { frame = [], registers = [] }
@@ -2332,6 +2334,8 @@ name_list_seek = { frame = [], registers = [] }
 name_list_sort = { frame = [], registers = [] }
 name_list_vbase_delete = { frame = [], registers = [] }
 name_node_delete = { frame = [], registers = [] }
+neighbor_direction = { frame = [], registers = [] }
+neighbor_index_of_offset = { frame = [], registers = [] }
 neighbor_offset = { frame = [], registers = [] }
 noise_map_at = { frame = [], registers = [] }
 noise_map_carve = { frame = [], registers = [] }
@@ -3668,6 +3672,7 @@ tech_tree_static_init = { frame = [], registers = [] }
 tech_tree_sync_rows = { frame = [], registers = [] }
 telepad_popup_destroy = { frame = [], registers = [] }
 telepad_popup_initialize = { frame = [], registers = [] }
+temp_file_construct = { frame = [], registers = [] }
 temp_file_destruct = { frame = [], registers = [] }
 terrain_causes_disease = { frame = [], registers = [] }
 terrain_construct = { frame = [], registers = [] }

@@ -35,7 +35,7 @@ CIV3_RECOMPILED(play_sound_effect);
 CIV3_HAND_WRITTEN(find_nearest_city);
 CIV3_HAND_WRITTEN(map_resource_count);
 CIV3_HAND_WRITTEN(map_set_resource_count);
-CIV3_RECOMPILED(count_bits);
+CIV3_HAND_WRITTEN(count_bits);
 CIV3_RECOMPILED(game_city_site_value);
 CIV3_HAND_WRITTEN(player_spawn_unit);
 CIV3_RECOMPILED(player_can_build_unit);

@@ -263,6 +263,12 @@ civ3::gaddr<const char> civ3::save::decompress_file(rc::Cpu& c, TempFile temp, g
 	return out;
 }
 
+// Its 0x400 bytes zeroed (0x005f7800). Returns it.
+TempFile civ3::save::temp_file_construct(rc::Cpu& c, TempFile temp) {
+	for (uint32_t k = 0; k < 0x400; k += 4) rc::wr32(c.mem, temp.addr + k, 0);
+	return temp;
+}
+
 void civ3::save::temp_file_destruct(rc::Cpu& c, TempFile temp) {
 	if (rd8(c, temp.addr) && direct<crt::_access>(c, temp.addr, 0) == 0) direct<crt::remove>(c, temp.addr);
 }
@@ -614,6 +620,7 @@ CIV3_ADAPTER(dcl_read_file, civ3::save::dcl_read_file);
 CIV3_ADAPTER(dcl_write_file, civ3::save::dcl_write_file);
 CIV3_ADAPTER(compress_file, civ3::save::compress_file);
 CIV3_ADAPTER(decompress_file, civ3::save::decompress_file);
+CIV3_ADAPTER(temp_file_construct, civ3::save::temp_file_construct);
 CIV3_ADAPTER(temp_file_destruct, civ3::save::temp_file_destruct);
 CIV3_ADAPTER(save_size, civ3::save::save_size);
 CIV3_ADAPTER(save_game, civ3::save::save_game);

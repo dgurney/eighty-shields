@@ -108,7 +108,9 @@ uint32_t compress_file(rc::Cpu& c, TempFile temp, gaddr<const char> path, gaddr<
 // temporary file without one; `path` itself where it cannot be exploded, as
 // a file the game wrote uncompressed cannot.
 gaddr<const char> decompress_file(rc::Cpu& c, TempFile temp, gaddr<const char> path, gaddr<const char> out);
-// The temporary file deleted, if it has a name and is there.
+// The temporary file made, its bytes zeroed; and deleted, if it has a name
+// and is there.
+TempFile temp_file_construct(rc::Cpu& c, TempFile temp);
 void temp_file_destruct(rc::Cpu& c, TempFile temp);
 
 // The bytes a saved game of the game's state takes at most: the header's,
@@ -184,6 +186,7 @@ CIV3_NATIVE(cdecl, civ3::save::dcl_read_file, dcl_read_file);
 CIV3_NATIVE(cdecl, civ3::save::dcl_write_file, dcl_write_file);
 CIV3_NATIVE(thiscall, civ3::save::compress_file, compress_file);
 CIV3_NATIVE(thiscall, civ3::save::decompress_file, decompress_file);
+CIV3_NATIVE(thiscall, civ3::save::temp_file_construct, temp_file_construct);
 CIV3_NATIVE(thiscall, civ3::save::temp_file_destruct, temp_file_destruct);
 CIV3_NATIVE(cdecl, civ3::save::save_size, save_size);
 CIV3_NATIVE(cdecl, civ3::save::save_game, save_game);

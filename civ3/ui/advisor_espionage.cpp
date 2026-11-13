@@ -54,7 +54,7 @@ CIV3_RECOMPILED(close_popups);
 CIV3_RECOMPILED(scroll_bar_defaults_large);
 CIV3_HAND_WRITTEN(player_civ_formal_name);
 CIV3_RECOMPILED(format_text);
-CIV3_RECOMPILED(count_bits);
+CIV3_HAND_WRITTEN(count_bits);
 CIV3_HAND_WRITTEN(espionage_can_run);
 CIV3_HAND_WRITTEN(scroll_bar_destruct);
 CIV3_HAND_WRITTEN(civilopedia_find_key);

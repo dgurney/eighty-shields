@@ -22,7 +22,7 @@ CIV3_HAND_WRITTEN(tile_first_unit_at);
 CIV3_HAND_WRITTEN(unit_carried_count);
 CIV3_HAND_WRITTEN(unit_fortification_bonus);
 CIV3_HAND_WRITTEN(unit_moves_left);
-CIV3_RECOMPILED(neighbor_direction);
+CIV3_HAND_WRITTEN(neighbor_direction);
 CIV3_HAND_WRITTEN(path_finder_find);
 CIV3_HAND_WRITTEN(unit_owner_on_military_map_of);
 CIV3_RECOMPILED(unit_animate_move);

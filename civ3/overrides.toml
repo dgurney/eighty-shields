@@ -7498,9 +7498,12 @@ globals = { map = "map-world" }
 returns = "al"
 level = "native"
 
+# Its callers' numbers are of tiles around one (combat_units.cpp, the units'
+# moves' animations).
 [neighbor_direction]
 address = 0x005e6d70
-recompiled = true
+args = ["span:0,48"]
+level = "readable"
 
 [path_finder_find]
 address = 0x0052c720
@@ -8229,7 +8232,9 @@ level = "native"
 
 [count_bits]
 address = 0x005df900
-recompiled = true
+args = ["int32"]
+dead_args = true
+level = "readable"
 
 
 [player_hut_unit_type]
@@ -36122,11 +36127,14 @@ args = ["ecx=tile"]
 returns = "none"
 level = "native"
 
-# What map_neighbor_index calls that is recompiled (#341): the number of an
-# offset among the first n around a tile.
+# What map_neighbor_index calls: the number of an offset among the first n
+# around a tile. Its callers' offsets are two tiles' differences, their
+# counts map_neighbor_index's limit (9 to 45 in its callers) and one that
+# 0x004dd800 computes (0x004ddb13).
 [neighbor_index_of_offset]
 address = 0x005e6d20
-recompiled = true
+args = ["span:-6,6", "span:-6,6", "one-of:0,9,21,25,45"]
+level = "readable"
 
 # The map's queries of the tiles around a place (civ3/game/map_queries.cpp):
 # the slots of water within a ring (0x5c) and of a colony's site (0x68, and
@@ -36151,11 +36159,13 @@ args = ["ecx=game-map", "map-x", "map-y", "player-id", "only-of:1"]
 globals = { map = "map-world", "tile_units+0x18" = "only-of:0xffffffff", scenario_goods = "biq-records:GOOD", scenario_good_count = "only-of:26", scenario_terrains = "rule-terrains", scenario_terrain_count = "only-of:14" }
 level = "native"
 
-# What they call that is recompiled (#341): the direction of an offset, by
-# its octant.
+# What they call: the direction of an offset, by its octant. The original
+# keeps the sign of dx in its argument's low byte, which no caller reads.
 [direction_of_offset]
 address = 0x005e6da0
-recompiled = true
+args = ["int32", "int32"]
+dead_args = true
+level = "readable"
 
 
 [city_id_list_delete]
@@ -37111,3 +37121,8 @@ level = "readable"
 address = 0x0059b650
 args = ["ecx=rules-part", "bool"]
 level = "readable"
+
+[temp_file_construct]
+address = 0x005f7800
+args = ["ecx=saves-temp"]
+level = "native"

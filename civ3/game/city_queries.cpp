@@ -930,6 +930,10 @@ CIV3_THISCALL(city_building_age, 1) {
 	return static_cast<uint32_t>(year) - static_cast<uint32_t>(built);
 }
 
+// count_bits(v): the bits set in v. The original leaves the count in its
+// argument's slot too, which no caller reads (dead_args).
+CIV3_CDECL(count_bits) { return static_cast<uint32_t>(__builtin_popcount(A(0))); }
+
 CIV3_ADAPTER(bitmap_contains, civ3::bitmap::contains);
 CIV3_ADAPTER(bitmap_set, civ3::bitmap::set);
 CIV3_ADAPTER(bitmap_init, civ3::bitmap::init);
