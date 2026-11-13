@@ -1767,6 +1767,11 @@ fn main_gui(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         cx.st.write32(a + 0x106BC, cx.rng.randrange_to(13));
         cx.st.write(a + 0x580, &[cx.rng.randrange_to(2) as u8]);
     }
+    if cx.ctx.function == "main_gui_draw_unit_picture" {
+        // Its 12-point font, which message_log_start gets before the panel is drawn.
+        let font = civ3_gen_controls::ui_parts::font(cx)?;
+        cx.st.write32(a + 0x10618, font);
+    }
     let nav = a + 0x10720;
     let point = nav + cx.rng.choice(&[0x18, 0x2D0]);
     cx.st.write(nav + 4, &d(point));
@@ -2321,13 +2326,12 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             int(if keep { unit } else { 0 })
         }
         "gui-icons" => {
-            // Eight sprites, of which unit_icon_index's stub gives one: their widths at 0x18 and heights at
-            // 0x1c, never 0 (the icons' art cuts them at their size, which the panel's click divides by).
+            // Eight sprites, of which unit_icon_index's stub gives one, as the units' art cuts them: 32 by 32
+            // untrimmed (interface_art.cpp's units_load_art, its sprite_from_surface's trim 0), so their trimmed
+            // size the same and their origin none.
             let a = place(cx, 8 * 0x2C)?;
             for k in 0..8 {
-                let w = cx.rng.choice(&[32, 40, 48, 64]);
-                let h = cx.rng.choice(&[32, 40, 48, 64]);
-                cx.st.write(a + 0x2C * k + 0x18, &words(&[w, h]));
+                cx.st.write(a + 0x2C * k + 0x10, &words(&[32, 32, 32, 32, 0, 0]));
             }
             int(a)
         }

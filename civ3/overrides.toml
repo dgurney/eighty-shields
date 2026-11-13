@@ -7194,7 +7194,7 @@ args = ["ecx=main-gui", "gui-x", "gui-y"]
 globals = { map = "map-world", multiplayer_state = "enum:7", current_unit = "gui-unit", turn_waiting = "one-of:0,1", "game+0x28" = "one-of:0,2,0xe", unit_icons = "gui-icons" }
 returns = "none"
 level = "native"
-states = 512
+states = 768
 
 [mp_send_unit_command]
 address = 0x004714c0
@@ -38496,6 +38496,20 @@ recompiled = true
 [main_gui_draw_status_panel]
 address = 0x00552340
 recompiled = true
+
+[main_gui_draw_passengers]
+address = 0x00553830
+recompiled = true
+
+[main_gui_draw_unit_picture]
+address = 0x00554280
+# Its one caller, the status panel's drawing (0x00554a20), passes the selected unit, or the unit whose id it
+# keeps at 0x10644 where the unit list holds it (0x005548b8 to 0x005548ea), and returns before it where no
+# unit is selected (0x00554a0c).
+args = ["ecx=main-gui", "framed-unit"]
+globals = { map = "map-world", map_zoomed = "map-view", unit_icons = "gui-icons" }
+returns = "none"
+level = "native"
 
 [unit_draw_still]
 address = 0x005cca00

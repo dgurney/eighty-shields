@@ -1285,6 +1285,18 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
         }
         stack.push(other);
     }
+    // The status panel's row of the unit and the units it carries squeezes them together past the panel's
+    // width (main_gui_click_status_panel, 0x00556328), which a full transport makes: as many as 8, as the
+    // default rules' Transport holds, the scenario's capacity bounding it and no code.
+    if cx.ctx.function == "main_gui_click_status_panel" && cx.rng.random() < 0.3 {
+        let own = get_u32(unit(&units, uid), UNIT_OWNER);
+        for _ in 0..cx.rng.randrange(5, 9).min(rest.len() as i64) {
+            let other = rest.remove(0);
+            units.insert(other, new(cx.rng, other, ux, uy, uid));
+            put32(unit_mut(&mut units, other), UNIT_OWNER, own);
+            stack.push(other);
+        }
+    }
     let mut near = Vec::new();
     let fighting = cx.ctx.function == "fighter_fight";
     let mut defending_army = fighting && is_army && cx.rng.random() < 0.4;

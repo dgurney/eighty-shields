@@ -792,7 +792,9 @@ fn framed_unit(cx: &mut Cx, army: bool) -> R<i64> {
         let an = u + 0x27C;
         cx.st.write(an + 0x18, &words(&[cx.rng.randrange_to(0x2000), cx.rng.randrange_to(0x1000)]));
         cx.st.write(an + 0x20, &words(&[cx.rng.randrange(1, 9), cx.rng.choice(&[0, 1, 3, 3, 4, 5, 6])]));
-        cx.st.write(an + 0x111, &[1]);
+        // Its animation's 0x111, set or not where the unit's picture draws it still by it (else its icon).
+        let loaded = cx.ctx.function != "main_gui_draw_unit_picture" || cx.rng.random() < 0.6;
+        cx.st.write(an + 0x111, &[u8::from(loaded)]);
         cx.st.write(an + 0x58 + 4, &d(1));
         let (w, h) = (cx.rng.choice(&[40, 64, 128]), cx.rng.choice(&[40, 64, 96]));
         let (uw, uh) = (w + cx.rng.choice(&[0, 0, 8]), h + cx.rng.choice(&[0, 0, 6]));
@@ -853,7 +855,9 @@ fn framed_unit(cx: &mut Cx, army: bool) -> R<i64> {
     cx.st.write(cx.places["clean_map_bits"], &d(clean));
     let unit = cx.rng.choice(&all);
     let other = cx.rng.choice(&all);
-    let selected = if cx.rng.random() < 0.3 { unit } else { cx.rng.choice(&[0, other]) };
+    // The unit's picture's caller never draws it with none selected (0x00554a0c).
+    let none = if cx.ctx.function == "main_gui_draw_unit_picture" { other } else { 0 };
+    let selected = if cx.rng.random() < 0.3 { unit } else { cx.rng.choice(&[none, other]) };
     cx.st.write(cx.places["current_unit"], &d(selected));
     // A real game's preferences where no other kind set them.
     let prefs = cx.st.read_word32(game + 0x20).unwrap_or_else(|| world::preferences(cx.rng, &[])) & !0x800

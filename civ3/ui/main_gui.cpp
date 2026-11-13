@@ -13,6 +13,7 @@
 #include "civ3/override.h"
 #include "civ3/ui/interface_art.h"
 #include "civ3/ui/main_screen.h"
+#include "civ3/ui/unit_draw.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(operator_delete);
@@ -60,6 +61,10 @@ CIV3_HAND_WRITTEN(window_set_border);
 CIV3_HAND_WRITTEN(window_set_bottom_border);
 CIV3_HAND_WRITTEN(window_set_margin);
 CIV3_HAND_WRITTEN(flush_paint_messages);
+CIV3_HAND_WRITTEN(main_gui_draw_unit_picture);
+CIV3_RECOMPILED(main_gui_draw_passengers);
+CIV3_HAND_WRITTEN(flc_player_sprite);
+CIV3_HAND_WRITTEN(sprite_draw);
 
 namespace civ3::ui {
 
@@ -440,6 +445,42 @@ void main_gui_click_status_panel(rc::Cpu& c, MainGui self, int32_t x, int32_t y)
 	}
 }
 
+// (0x00554280) The selected unit's picture on its status panel, in a box
+// from the panel's left to 0x1b short of its right, from 0xb under its
+// middle to 0x1b and twice the 12-point font's baseline height above its
+// bottom: `unit` drawn still where its animation has its 0x111, else the selected
+// unit's icon centred in the box; after the units it carries
+// (main_gui_draw_passengers), where it carries any.
+void main_gui_draw_unit_picture(rc::Cpu& c, MainGui self, Unit unit) {
+	// The box, where the original's frame has it, as its address is passed
+	// on.
+	constexpr uint32_t depth = 0x20;
+	const uint32_t box = c.esp - 0x10;
+	if (method_at(c, depth, civ3_unit_carried_count, screen_unit(c).addr))
+		method_at(c, depth, civ3_main_gui_draw_passengers, self.addr);
+	const int32_t left = self.status_left(), top = self.status_top();
+	const int32_t right = self.status_right() - 0x1b;
+	const int32_t middle = (self.status_bottom() - top) / 2 + top + 0xb;
+	const int32_t bottom = self.status_bottom() - 2 * DrawingFont(c, self.font_12().get()).baseline_height() - 0x1b;
+	rc::wr32(c.mem, box, u32(left));
+	rc::wr32(c.mem, box + 4, u32(middle));
+	rc::wr32(c.mem, box + 8, u32(right));
+	rc::wr32(c.mem, box + 0xc, u32(bottom));
+	const uint32_t surface = self.addr + Form::surface_at;
+	if (unit.animation().unknown_111()) {
+		// Its sprite, which nothing reads.
+		method_at(c, depth, civ3_flc_player_sprite, unit.animation().addr + Animation::flc_at);
+		direct_at<unit_draw_still>(c, depth, unit, surface, gaddr<int32_t>(box));
+		return;
+	}
+	const auto icon = static_cast<int32_t>(
+	    call_at(c, depth, civ3_unit_icon_index, {u32(screen_unit(c).type()), u32(screen_player(c)), 0}));
+	const Sprite sprite(c, rc::rd32(c.mem, globals::unit_icons) + 0x2c * u32(icon));
+	const int32_t x = (right - left) / 2 - sprite.origin_x() - sprite.trimmed_width() / 2 + left;
+	const int32_t y = (bottom - middle) / 2 - sprite.origin_y() - sprite.trimmed_height() / 2 + middle;
+	method_at(c, depth, civ3_sprite_draw, sprite.addr, {surface, u32(x), u32(y), 0});
+}
+
 // The order of the jobs' sprites among its command buttons' differs from
 // the TFRM records'.
 uint32_t main_gui_job_icon(rc::Cpu&, MainGui self, int32_t job) {
@@ -570,6 +611,7 @@ CIV3_ADAPTER(main_gui_job_icon, civ3::ui::main_gui_job_icon);
 CIV3_ADAPTER(main_gui_create_command_buttons, civ3::ui::main_gui_create_command_buttons);
 CIV3_ADAPTER(main_gui_place_boxes, civ3::ui::main_gui_place_boxes);
 CIV3_ADAPTER(main_gui_open_progress, civ3::ui::main_gui_open_progress);
+CIV3_ADAPTER(main_gui_draw_unit_picture, civ3::ui::main_gui_draw_unit_picture);
 
 namespace {
 

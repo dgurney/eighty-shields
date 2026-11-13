@@ -3,6 +3,7 @@
 // the game's commands, and the messages it shows on the map.
 #pragma once
 
+#include "civ3/engine/drawing.h"
 #include "civ3/game/city.h"
 #include "civ3/game/player.h"
 #include "civ3/game/unit.h"
@@ -372,7 +373,12 @@ struct MainGuiLayout {
 	embed<Button> map_button;          // 0x09204
 	embed<Button> civilopedia_button;  // 0x098d8
 	embed<Button> navigator_buttons[8]; // 0x09fac: previous city, the cities' mode, next city, previous unit, the units' mode, next unit, the group's move, the like units' move
-	uint8_t pad3[0x1062c - 0xd64c];
+	uint8_t pad3[0x10618 - 0xd64c];
+	// Its fonts of 12 and 16 points (font_get's, as message_log_start
+	// opens it).
+	gaddr<DrawingFont> font_12; // 0x10618
+	gaddr<DrawingFont> font_16; // 0x1061c
+	uint8_t pad3b[0x1062c - 0x10620];
 	uint32_t saved_cursor;             // 0x1062c, the cursor before main_gui_open_progress's wait cursor
 	int32_t next_message;              // 0x10630, the slot of the log's next message, 0 to 11
 	uint8_t pad3a[0x10638 - 0x10634];
@@ -439,6 +445,7 @@ static_assert(offsetof(MainGuiLayout, unit_mode) == 0x10658);
 static_assert(offsetof(MainGuiLayout, navigator) == 0x10720);
 static_assert(offsetof(MainGuiLayout, navigator_rect) == 0x13f38);
 static_assert(offsetof(MainGuiLayout, messages) == 0x590);
+static_assert(offsetof(MainGuiLayout, font_12) == 0x10618);
 static_assert(offsetof(MainGuiLayout, next_message) == 0x10630);
 static_assert(offsetof(MainGuiLayout, message_x) == 0x1065c);
 static_assert(offsetof(MainGuiLayout, message_colour) == 0x106f0);
@@ -456,7 +463,7 @@ struct MainGui : View<MainGui, MainGuiLayout> {
 	CIV3_FIELDS(form, progress_open, boxes_placed, unknown_584, open, unknown_587, units_control, messages, next_message, message_x, message_y, jump_at, message_time, message_colour, labels, loaded_cycle_buttons, loaded_next_turn, loaded_global_warming,
 	            loaded_boxes, loaded_menu_buttons, loaded_player_list_arrows, loaded_player_list_bar,
 	            loaded_player_list_parts, loaded_labels, loaded_buttons, unit_actions, advisors_button, menu_button,
-	            map_button, civilopedia_button, navigator_buttons, saved_cursor, city_mode, unknown_10640, like_units, unit_mode, navigator, progress,
+	            map_button, civilopedia_button, navigator_buttons, font_12, font_16, saved_cursor, city_mode, unknown_10640, like_units, unit_mode, navigator, progress,
 	            navigator_rect, unknown_13f58, status_left, status_top, status_right, status_bottom, boxes, game_end_image,
 	            player_list_divider, images, timer, command_buttons)
 
@@ -670,6 +677,9 @@ void main_gui_set_up_command_buttons(rc::Cpu& c, MainGui self);
 // turn where the turn waits for it or in a network game, and a click
 // elsewhere centres the map on the selected unit.
 void main_gui_click_status_panel(rc::Cpu& c, MainGui self, int32_t x, int32_t y);
+// The selected unit's picture on its status panel, `unit` drawn still or
+// the selected unit's icon.
+void main_gui_draw_unit_picture(rc::Cpu& c, MainGui self, Unit unit);
 
 // Where the tile (x, y) is drawn on the screen (0x004e3b10,
 // C3X's Main_Screen_Form_tile_to_screen_coords), into `sx` and `sy`: half a
@@ -1065,6 +1075,7 @@ CIV3_NATIVE(thiscall, civ3::ui::main_gui_place_boxes, main_gui_place_boxes);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_create_command_buttons, main_gui_create_command_buttons);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_open_progress, main_gui_open_progress);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_click_status_panel, main_gui_click_status_panel);
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_draw_unit_picture, main_gui_draw_unit_picture);
 CIV3_NATIVE(thiscall, civ3::ui::unit_id_list_insert_after, unit_id_list_insert_after);
 CIV3_NATIVE(thiscall, civ3::ui::unit_id_list_insert, unit_id_list_insert);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_needs_improvement, main_screen_needs_improvement);

@@ -196,6 +196,9 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x00555ed0, "main_gui_click_map", 2, true),
     (0x00555cc0, "main_gui_click_box_14038", 2, true),
     (0x00552340, "main_gui_draw_status_panel", 0, true),
+    // And the unit's picture's: the units it carries and its still drawing.
+    (0x00553830, "main_gui_draw_passengers", 0, true),
+    (0x005cca00, "unit_draw_still", 2, true),
     (0x004dd800, "main_screen_draw_city_site", 0, true),
     // And its oval under a unit and the selected unit's marker.
     (0x005f84b0, "sprite_draw_keyed_scaled", 8, true),
