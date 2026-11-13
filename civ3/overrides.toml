@@ -17184,9 +17184,12 @@ args = ["ecx=terrain-map"]
 returns = "none"
 level = "native"
 
+# qsort's comparison of map_sort_continents' array of the landmasses'
+# numbers, on the map at landmass_sort_map.
 [map_compare_continents]
 address = 0x005ebd20
-recompiled = true
+args = ["sort-landmass-ref", "sort-landmass-ref"]
+level = "native"
 
 # The map's slot 0x14 (0x00670134 of map_vtable): the list's landmasses
 # copied into the map's records, made anew by map_make_continents (the old

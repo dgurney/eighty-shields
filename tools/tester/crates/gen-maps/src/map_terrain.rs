@@ -116,6 +116,8 @@ struct TerrainMap {
     count: i64,
     /// The place terrain-x and terrain-y share, once either has picked it.
     place: Option<(i64, i64)>,
+    /// Its landmasses (MAP_HIGH + 1 of them).
+    landmasses: i64,
 }
 
 /// A tile's terrain word (Tile's flags[1]): the type in bits 12 to 15 and the base in 8 to
@@ -228,7 +230,7 @@ fn terrain_map(rng: &mut Random, lay: &mut Layout, st: &mut State, guests: &Gues
     data.put_u32(MAP_HIGH, continents - 1);
     data.put_le(MAP_COUNT, 0, 2);
     let a = place(rng, lay, st, &data)?;
-    Ok((a, TerrainMap { width, height, places, land, count, place: None }))
+    Ok((a, TerrainMap { width, height, places, land, count, place: None, landmasses: continents }))
 }
 
 /// The map's landmasses as the CONT section's reader or the landmass search leaves them before the finish
@@ -318,6 +320,24 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
         cx.ctx.set(m);
         return Ok(Val::Int(a));
     }
+    if base == "sort-landmass-ref" {
+        // A landmass's number of the map that map_compare_continents compares on (landmass_sort_map, which
+        // map_sort_continents sets before its qsort), in a word of the qsort's array: the first of the two makes
+        // the map.
+        if cx.ctx.get::<TerrainMap>().is_none() {
+            let (a, m) = terrain_map(cx.rng, cx.lay, cx.st, cx.guests, edge)?;
+            cx.st.write32(cx.places["landmass_sort_map"], a);
+            cx.ctx.set(m);
+        }
+        let n = cx.ctx.get::<TerrainMap>().expect("made above").landmasses;
+        let number = match edge {
+            Some(_) => 0,
+            None => cx.rng.randrange_to(n),
+        };
+        let at = cx.lay.place(cx.rng, 4, 0)?;
+        cx.st.write32(at, number);
+        return Ok(Val::Int(at));
+    }
     let m = cx.ctx.get_mut::<TerrainMap>().unwrap_or_else(|| panic!("a {base} argument needs a terrain-map before it"));
     let rng = &mut *cx.rng;
     Ok(Val::Int(match base {
@@ -375,10 +395,11 @@ pub fn module() -> Module {
             KindDecl::new("terrain-region", 4),
             KindDecl::new("terrain-type", 6),
             KindDecl::new("terrain-visited", 2),
+            KindDecl::new("sort-landmass-ref", 1).guests(TERRAIN_MAP_GUESTS).wide(),
         ],
         looping: Some(Loop::First(&["terrain-map"])),
         value: Some(value),
-        copies: vec![CopyRule { slot: "map_terrain", names: &COPIED, bases: &["terrain-map"] }],
+        copies: vec![CopyRule { slot: "map_terrain", names: &COPIED, bases: &["terrain-map", "sort-landmass-ref"] }],
         ..Module::default()
     }
 }

@@ -9,7 +9,7 @@
 #include "civ3/override.h"
 
 CIV3_RECOMPILED(map_make_continents);
-CIV3_RECOMPILED(map_compare_continents);
+CIV3_HAND_WRITTEN(map_compare_continents);
 CIV3_RECOMPILED(deferred_delete);
 CIV3_HAND_WRITTEN(qsort);
 
@@ -89,3 +89,23 @@ void sort_continents(rc::Cpu& c, Map map) {
 
 CIV3_ADAPTER(map_finish_sorted_continents, civ3::map::finish_sorted_continents);
 CIV3_ADAPTER(map_sort_continents, civ3::map::sort_continents);
+
+// map_compare_continents(a, b): qsort's comparison of two landmasses'
+// numbers, of the map at landmass_sort_map (its slot continent_slot, asked
+// anew for each test): -1 where a's comes first (land before water, then
+// the larger), 1 where b's does, else 0.
+CIV3_CDECL(map_compare_continents) {
+	constexpr uint32_t depth = 0xc;
+	const auto continent = [&](uint32_t number_at) {
+		const uint32_t map = rc::rd32(c.mem, civ3::globals::landmass_sort_map);
+		return civ3::Continent(c, civ3::virtual_at(c, depth, map, civ3::Map::continent_slot, {rc::rd32(c.mem, number_at)}));
+	};
+	const uint32_t a = A(0), b = A(1);
+	{
+		const civ3::Continent x = continent(a), y = continent(b);
+		if (y.is_land() < x.is_land() || (y.is_land() == x.is_land() && y.tile_count() < x.tile_count())) return 0xffffffff;
+	}
+	const civ3::Continent x = continent(a), y = continent(b);
+	if (y.is_land() > x.is_land() || (y.is_land() == x.is_land() && y.tile_count() > x.tile_count())) return 1;
+	return 0;
+}

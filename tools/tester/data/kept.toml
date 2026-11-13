@@ -2098,6 +2098,7 @@ map_colony_block = { frame = [], registers = [] }
 map_colony_block_at = { frame = [], registers = [] }
 map_colony_blocked = { frame = [], registers = [] }
 map_commerce_yield_at = { frame = [], registers = [] }
+map_compare_continents = { frame = [], registers = [] }
 map_construct = { frame = [], registers = [] }
 map_continent = { frame = [], registers = [] }
 map_continent_count = { frame = [], registers = [] }
