@@ -44,7 +44,7 @@ CIV3_HAND_WRITTEN(trade_net_recompute_resources);
 CIV3_RECOMPILED(dataio_assign);
 CIV3_RECOMPILED(lava_resize);
 CIV3_RECOMPILED(lava_size);
-CIV3_HAND_WRITTEN(vector_out_of_range);
+CIV3_RECOMPILED(lava_out_of_range);
 CIV3_HAND_WRITTEN(lava_at);
 CIV3_HAND_WRITTEN(terrain_name);
 CIV3_HAND_WRITTEN(find_nearest_city);
@@ -556,7 +556,7 @@ void climate(rc::Cpu& c) {
 					const uint32_t lava = globals::lava;
 					method_at(c, depth, civ3_lava_resize, lava, {lava_tiles, fill});
 					for (uint32_t i = 0; i < lava_tiles; ++i) {
-						if (method_at(c, depth, civ3_lava_size, lava) <= i) method_at(c, depth, civ3_vector_out_of_range, lava);
+						if (method_at(c, depth, civ3_lava_size, lava) <= i) method_at(c, depth, civ3_lava_out_of_range, lava);
 						Field<int32_t>(c.mem, Field<uint32_t>(c.mem, lava + 4) + 8 * i + 4) = -1;
 						Field<int32_t>(c.mem, method_at(c, depth, civ3_lava_at, lava, {i})) = -1;
 					}

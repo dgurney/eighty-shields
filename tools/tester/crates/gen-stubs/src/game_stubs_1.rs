@@ -238,6 +238,7 @@ fn game_stubs_1_3(t: &mut Tables) {
     // tester cannot copy: the world has the vector at its size already) and
     // range error.
     t.game("lava_resize", g(2, rl(&["ret 8"])).this().game());
+    t.game("lava_out_of_range", g(0, rl(&["ret"])).this().game());
     // And the turn loop's (#197): a player's units' animations reset and
     // fortified, its start of turn and slot 0x3c's, the main screen's person
     // (a byte's result) and units, the units' orders, the message pump, the

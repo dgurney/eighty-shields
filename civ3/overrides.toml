@@ -13960,6 +13960,14 @@ globals = { animator = "image" }
 returns = "none"
 level = "native"
 
+# The lava's copy of the range error, as vector_out_of_range.
+[lava_out_of_range]
+address = 0x004f72e0
+args = ["ecx=vector-pairs"]
+globals = { str_invalid_vector_subscript = "image", str_none = "image", out_of_range_vtable = "image", out_of_range_throw_info = "image" }
+returns = "none"
+level = "readable"
+
 [lava_resize]
 address = 0x0058bf70
 args = ["ecx=vector-pairs", "vector-count", "vector-value"]

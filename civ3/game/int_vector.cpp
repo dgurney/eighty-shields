@@ -249,11 +249,14 @@ CIV3_THISCALL(dword_list_push, 1) {
 	return 0;
 }
 
+namespace {
+
 // The vectors' range error (MSVC 6's _Xran): an out_of_range of "invalid
 // vector<T> subscript" built in the frame and thrown, which the game never
 // catches (docs/ARCHITECTURE.md, "Exceptions"). Its strings' allocators,
-// empty classes, take 0.
-CIV3_THISCALL(vector_out_of_range, 0) {
+// empty classes, take 0. The lava's copy of it (lava_out_of_range) differs
+// only in its unwind table.
+[[noreturn]] void throw_out_of_range(rc::Cpu& c) {
 	// The frame's objects, from the entry esp: the message's string, the
 	// pointer that the exception's constructor takes, and the out_of_range
 	// with its string at 0xc.
@@ -285,3 +288,8 @@ CIV3_THISCALL(vector_out_of_range, 0) {
 	civ3::call_at(c, depth, civ3_cxx_throw_exception, {error, civ3::globals::out_of_range_throw_info});
 	rc::trap(c, rd(c, c.esp), "_CxxThrowException returned");
 }
+
+} // namespace
+
+CIV3_THISCALL(vector_out_of_range, 0) { throw_out_of_range(c); }
+CIV3_THISCALL(lava_out_of_range, 0) { throw_out_of_range(c); }

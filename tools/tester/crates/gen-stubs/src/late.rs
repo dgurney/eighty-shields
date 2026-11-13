@@ -1023,6 +1023,7 @@ fn late_0(t: &mut Tables) {
         (0x004f4040, "volcano_lava"),
         (0x005e8d00, "terrain_name"),
         (0x0058bf70, "lava_resize"),
+        (0x004f72e0, "lava_out_of_range"),
         (0x005f2df0, "map_camp_site_ok"),
         (0x00602230, "form_clear"),
         (0x00605010, "window_open"),

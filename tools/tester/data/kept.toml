@@ -1724,6 +1724,7 @@ language_set = { frame = [], registers = [] }
 lava_at = { frame = [], registers = [] }
 lava_destroy = { frame = [], registers = [] }
 lava_initialize = { frame = [], registers = [] }
+lava_out_of_range = { frame = [], registers = [] }
 lava_resize = { frame = [], registers = [] }
 lava_size = { frame = [], registers = [] }
 lava_uninitialized_copy = { frame = [], registers = [] }
