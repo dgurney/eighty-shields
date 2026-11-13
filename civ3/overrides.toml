@@ -7076,7 +7076,12 @@ level = "native"
 
 [unit_build_colony]
 address = 0x005b36e0
-recompiled = true
+# Its callers: a colony's turn at its site (unit_orders.cpp's colony_turn) and the main screen's command
+# (0x004db078), each for a unit on the map.
+args = ["ecx=query-unit"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [civilopedia_show_entry]
 address = 0x004cbc20

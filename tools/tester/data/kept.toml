@@ -4346,6 +4346,7 @@ unit_bombard_direction = { frame = [], registers = [] }
 unit_bombard_may_hit = { frame = [], registers = [] }
 unit_bombard_tile = { frame = [], registers = [] }
 unit_build_airfield = { frame = [], registers = [] }
+unit_build_colony = { frame = [], registers = [] }
 unit_build_outpost = { frame = [], registers = [] }
 unit_build_radar_tower = { frame = [], registers = [] }
 unit_can_airdrop = { frame = [], registers = [] }

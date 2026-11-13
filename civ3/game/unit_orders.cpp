@@ -32,7 +32,10 @@ CIV3_HAND_WRITTEN(unit_set_state);
 CIV3_HAND_WRITTEN(player_can_do_worker_job);
 CIV3_RECOMPILED(map_colony_blocked);
 CIV3_RECOMPILED(map_near_fresh_water);
-CIV3_RECOMPILED(unit_build_colony);
+CIV3_HAND_WRITTEN(unit_build_colony);
+CIV3_HAND_WRITTEN(player_add_colony);
+CIV3_HAND_WRITTEN(main_screen_unit_on_screen);
+CIV3_HAND_WRITTEN(unit_despawn);
 CIV3_RECOMPILED(find_nearest_city);
 CIV3_RECOMPILED(trade_net_tile_connected);
 CIV3_RECOMPILED(tile_resource_visible_to);
@@ -329,6 +332,22 @@ void road_to_tile(rc::Cpu& c, Unit u) {
 // a barricade's job, behind a test of the place that its way there never
 // passes (0x00462180, reached only where y is not the site's, asks that it
 // is).
+// (0x005b36e0) A colony of its owner's at its place (recomputed), the map
+// redrawn where the unit shows on the main screen and the screen's player
+// has explored its tile, and the unit gone.
+void build_colony(rc::Cpu& c, Unit u) {
+	constexpr uint32_t depth = 4;
+	method_at(c, depth, civ3_player_add_colony, player(c, u32(u.owner())).addr, {u32(u.x()), u32(u.y()), ~0u, 1});
+	if (static_cast<uint8_t>(method_at(c, depth, civ3_main_screen_unit_on_screen, globals::main_screen, {u.addr, 0, 0}))) {
+		const Map map = the_map(c);
+		const uint32_t index = (u32(map.width() >> 1) * u32(u.y()) + ((u32(u.x()) & 0xffff) >> 1)) & 0xffff;
+		const Tile tile = direct_at<map::tile>(c, depth + 4, map, static_cast<int32_t>(index));
+		const Player viewer = player(c, u32(Field<int32_t>(c.mem, globals::screen_player)));
+		if (tile.explored() & (1u << (u32(viewer.id()) & 0x1f))) rc::wr8(c.mem, globals::map_redraw, 1);
+	}
+	method_at(c, depth, civ3_unit_despawn, u.addr, {0, 1, 0, 0, 0, 0, 0});
+}
+
 void colony_turn(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 0x0c;
 	if (static_cast<int32_t>(method_at(c, depth, civ3_map_colony_blocked, globals::map,
@@ -337,7 +356,7 @@ void colony_turn(rc::Cpu& c, Unit u) {
 	if (u.x() == u.goto_x() && u.y() == u.goto_y()) {
 		if (!human(c, u.owner()) && (can_do_job(c, depth, u, fortress_job, u.x(), u.y()) || u.job() == fortress_job))
 			return direct_at<work_simple_job>(c, depth, u, fortress_job);
-		method_at(c, depth, civ3_unit_build_colony, u.addr);
+		direct_at<build_colony>(c, depth, u);
 		return;
 	}
 	if (can_do_job(c, depth, u, road_job, u.x(), u.y()) || u.job() == road_job)
@@ -1308,6 +1327,7 @@ void take_turn(rc::Cpu& c, Unit u) {
 } // namespace civ3::units
 
 CIV3_ADAPTER(unit_take_turn, civ3::units::take_turn);
+CIV3_ADAPTER(unit_build_colony, civ3::units::build_colony);
 CIV3_ADAPTER(unit_standing_orders, civ3::units::standing_orders);
 CIV3_ADAPTER(unit_go_to, civ3::units::go_to);
 CIV3_ADAPTER(unit_group_turn, civ3::units::group_turn);

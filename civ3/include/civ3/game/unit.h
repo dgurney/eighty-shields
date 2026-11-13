@@ -760,6 +760,8 @@ void go_to(rc::Cpu& c, Unit u);
 void group_turn(rc::Cpu& c, Unit u);
 void road_to_tile(rc::Cpu& c, Unit u);
 void colony_turn(rc::Cpu& c, Unit u);
+// A colony of its owner's built at its place, and the unit gone.
+void build_colony(rc::Cpu& c, Unit u);
 void auto_irrigate(rc::Cpu& c, Unit u);
 void auto_trade_routes(rc::Cpu& c, Unit u);
 void auto_clear_forest(rc::Cpu& c, Unit u);
@@ -968,6 +970,7 @@ CIV3_NATIVE(thiscall, civ3::units::go_to, unit_go_to);
 CIV3_NATIVE(thiscall, civ3::units::group_turn, unit_group_turn);
 CIV3_NATIVE(thiscall, civ3::units::road_to_tile, unit_road_to_tile);
 CIV3_NATIVE(thiscall, civ3::units::colony_turn, unit_colony_turn);
+CIV3_NATIVE(thiscall, civ3::units::build_colony, unit_build_colony);
 CIV3_NATIVE(thiscall, civ3::units::auto_irrigate, unit_auto_irrigate);
 CIV3_NATIVE(thiscall, civ3::units::auto_trade_routes, unit_auto_trade_routes);
 CIV3_NATIVE(thiscall, civ3::units::auto_clear_forest, unit_auto_clear_forest);
