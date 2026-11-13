@@ -34240,7 +34240,10 @@ level = "readable"
 
 [tutorial_destruct]
 address = 0x005b08d0
-recompiled = true
+args = ["ecx=end-object"]
+globals = { name_list_vbtable = "image", jgl = "drawing-jgl" }
+returns = "none"
+level = "readable"
 
 [wonder_movie_initialize]
 address = 0x005cf530
@@ -34276,7 +34279,10 @@ level = "readable"
 
 [wonder_movie_destruct]
 address = 0x005cfec0
-recompiled = true
+args = ["ecx=end-object"]
+globals = { radio_list_vbtable = "image" }
+returns = "none"
+level = "readable"
 
 [wonders_screen_initialize]
 address = 0x005d02c0

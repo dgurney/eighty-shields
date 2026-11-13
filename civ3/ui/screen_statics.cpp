@@ -16,6 +16,7 @@
 #include "civ3/ui/context_menu.h"
 #include "civ3/ui/credits.h"
 #include "civ3/ui/game_popup.h"
+#include "civ3/ui/radio_list.h"
 #include "civ3/ui/name_list.h"
 #include "civ3/ui/popup.h"
 #include "civ3/ui/replay_screen.h"
@@ -49,6 +50,7 @@ CIV3_HAND_WRITTEN(hall_of_fame_construct);
 CIV3_HAND_WRITTEN(hall_of_fame_destruct);
 CIV3_HAND_WRITTEN(hall_of_fame_delete);
 CIV3_HAND_WRITTEN(form_destruct);
+CIV3_HAND_WRITTEN(dataio_destruct);
 CIV3_HAND_WRITTEN(campaign_screen_construct);
 CIV3_HAND_WRITTEN(credits_construct);
 CIV3_HAND_WRITTEN(campaign_screen_destruct);
@@ -107,8 +109,8 @@ CIV3_HAND_WRITTEN(spaceship_screen_destruct);
 CIV3_HAND_WRITTEN(tech_tree_destruct);
 CIV3_HAND_WRITTEN(tile_info_destruct);
 CIV3_HAND_WRITTEN(trade_destruct);
-CIV3_RECOMPILED(tutorial_destruct);
-CIV3_RECOMPILED(wonder_movie_destruct);
+CIV3_HAND_WRITTEN(tutorial_destruct);
+CIV3_HAND_WRITTEN(wonder_movie_destruct);
 CIV3_HAND_WRITTEN(wonders_screen_destruct);
 
 namespace {
@@ -714,6 +716,22 @@ CIV3_THISCALL(wonder_movie_construct, 0) {
 	rc::wr32(c.mem, rect + 12, 0x1ad);
 	return self;
 }
+// Its destructor (0x005cfec0): its vtables, its buttons (their destructors
+// inlined, the last first), its choices' (the radio list's own, its list
+// part's and its form's), its sprites, then its form.
+CIV3_THISCALL(wonder_movie_destruct, 0) {
+	const uint32_t self = c.ecx;
+	set_vtables(c, self, globals::wonder_movie_vtable, globals::wonder_movie_part_vtable);
+	for (const uint32_t at : {0x1484u, 0xdb0u})
+		civ3::ui::destruct_popup_button<civ3::ui::Inline::once>(c, 0, civ3::Button(c, self + at));
+	const uint32_t choices = self + 0x714;
+	civ3::ui::radio_list_destruct(c, civ3::Form(c, choices + civ3::RadioList::form_at));
+	civ3::call_method(c, civ3_list_part_destruct, choices + civ3::RadioList::base_at);
+	civ3::call_method(c, civ3_form_destruct, choices + civ3::RadioList::form_at);
+	civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, gaddr<void>(self + 0x57c), Sprite::size, 3,
+	                                                       entries::sprite_destruct);
+	return civ3::call_method(c, civ3_form_destruct, self);
+}
 CIV3_THISCALL(wonder_movie_delete, 1) { return delete_with(c, civ3_wonder_movie_destruct, c.ecx, A(0)); }
 CIV3_THISCALL(wonder_movie_delete_from_surface, 1) {
 	return civ3::call_method(c, civ3_wonder_movie_delete, c.ecx - civ3::Form::surface_at, {A(0)});
@@ -740,6 +758,23 @@ CIV3_THISCALL(tutorial_construct, 0) {
 	io.fourcc() = civ3::call_import(c, civ3::imports::mmioStringToFOURCCA, {globals::str_tutr, civ3::DataIO::mmio_toupper});
 	io.set_block(c, self + 0x1c, self + 0x20, 0x58);
 	return self;
+}
+// Its destructor (0x005b08d0): its vtable; its four dwords' blocks freed
+// where its byte `on` is set, which it clears; its popup's destructor (the
+// game popup's, inlined as popup_destruct inlines its members), then its
+// DataIO's.
+CIV3_THISCALL(tutorial_destruct, 0) {
+	const uint32_t self = c.ecx;
+	civ3::DataIO(c, self).vtable() = globals::tutorial_vtable;
+	if (rc::rd8(c.mem, self + 0x1c)) {
+		for (uint32_t k = 0; k < 4; ++k) {
+			civ3::direct<civ3::crt::operator_delete>(c, gaddr<void>(rc::rd32(c.mem, self + 0x2784 + 4 * k)));
+			rc::wr32(c.mem, self + 0x2784 + 4 * k, 0);
+		}
+		rc::wr8(c.mem, self + 0x1c, 0);
+	}
+	civ3::ui::destruct_game_popup<civ3::ui::popup_destruct_inlines>(c, 0, civ3::GamePopup(c, self + 0xd0));
+	return civ3::call_method(c, civ3_dataio_destruct, self);
 }
 CIV3_THISCALL(tutorial_delete, 1) { return delete_with(c, civ3_tutorial_destruct, c.ecx, A(0)); }
 // The tutorial's popup's destructor and deleting destructor (its vtable's

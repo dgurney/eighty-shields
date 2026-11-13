@@ -3988,6 +3988,7 @@ trivial_static_initialize = { frame = [], registers = [] }
 tutorial_construct = { frame = [], registers = [] }
 tutorial_delete = { frame = [], registers = [] }
 tutorial_destroy = { frame = [], registers = [] }
+tutorial_destruct = { frame = [], registers = [] }
 tutorial_disorder_lesson = { frame = [], registers = [] }
 tutorial_initialize = { frame = [], registers = [] }
 tutorial_popup_delete = { frame = [], registers = [] }
@@ -4494,6 +4495,7 @@ wonder_movie_delete = { frame = [], registers = [] }
 wonder_movie_delete_from_surface = { frame = [], registers = [] }
 wonder_movie_destroy = { frame = [], registers = [] }
 wonder_movie_idle = { frame = [], registers = [] }
+wonder_movie_destruct = { frame = [], registers = [] }
 wonder_movie_initialize = { frame = [], registers = [] }
 wonder_movie_key = { frame = [], registers = [] }
 wonder_movie_mouse_move = { frame = [], registers = [] }

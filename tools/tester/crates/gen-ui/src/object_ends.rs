@@ -488,7 +488,11 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
             at
         }
         // The Campaigns screen at the exit: its members' destructors are the stubs.
-        "campaign_screen_destruct" => block(cx, 0x1BAC)?,
+        "campaign_screen_destruct" => {
+            let at = block(cx, 0x1BAC)?;
+            constructed_sprites(cx, at + 0x1348, 3);
+            at
+        }
         // The era's splash and the unused form at the exit: their members' destructors are the
         // stubs.
         // Its choices (0x694) a radio list whose vbtable places its virtual bases.
@@ -502,6 +506,27 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
         "improvement_art_destruct" => improvement_art(cx, edge)?,
         "history_book_destruct" | "history_book_delete" => history_book(cx, edge)?,
         "game_menu_destruct" => game_popup_end(cx, 0x26C0)?,
+        // The tutorial (0x2794 bytes): its popup at 0xd0 as a game popup's end, its byte `on` and its
+        // four dwords' blocks none or of the heap.
+        "tutorial_destruct" => {
+            let at = block(cx, 0x2794)?;
+            popup_lists_at(cx, at + 0xD0);
+            let on = edge_or_choice(cx, edge, &[0, 1]) as u8;
+            cx.st.write(at + 0x1C, &[on]);
+            for k in 0..4 {
+                let held = if cx.rng.random() < 0.3 { 0 } else { block(cx, 0x10)? };
+                cx.st.write(at + 0x2784 + 4 * k, &d(held));
+            }
+            at
+        }
+        // The wonder's movie (0x1b6c bytes): its choices (0x714) a radio list whose vbtable places its
+        // virtual bases.
+        "wonder_movie_destruct" => {
+            let at = block(cx, 0x1B6C)?;
+            cx.st.write(at + 0x714, &d(cx.places["radio_list_vbtable"]));
+            constructed_sprites(cx, at + 0x57C, 3);
+            at
+        }
         "history_book_surface_delete" => history_book(cx, edge)? + 0x274,
         // An entry of the history book's lists: its block none or one of the heap.
         "history_book_entry_destruct" => {
@@ -596,16 +621,31 @@ fn main_gui(cx: &mut Cx) -> R<i64> {
     Ok(at)
 }
 
+/// `n` sprites at `at` as their constructor leaves them (their vtable, the rest 0), which the array
+/// iterator's stub hands to their destructor (sprite_destruct).
+fn constructed_sprites(cx: &mut Cx, at: i64, n: i64) {
+    for k in 0..n {
+        let mut sprite = vec![0u8; 0x2C];
+        sprite[..4].copy_from_slice(&d(cx.places["sprite_vtable"]));
+        cx.st.write(at + 0x2C * k, &sprite);
+    }
+}
+
 /// A game popup of `size` bytes at its end, as popup-destructed's: its name lists' vbtables, their nodes
 /// none, and the stubs' popup anchor.
 fn game_popup_end(cx: &mut Cx, size: i64) -> R<i64> {
     let at = block(cx, size)?;
+    popup_lists_at(cx, at);
+    Ok(at)
+}
+
+/// The popup at `at`'s name lists as popup-destructed's, and the stubs' popup anchor at it.
+fn popup_lists_at(cx: &mut Cx, at: i64) {
     for list in [0x13E8, 0x1418] {
         cx.st.write(at + list + 4, &d(cx.places["name_list_vbtable"]));
         cx.st.write32(at + list + 0x2C, 0);
     }
     cx.st.write32(civ3_gen_stubs::consts::POPUP_ANCHOR, at);
-    Ok(at)
 }
 
 /// The history book at its end (0x2890 bytes): a game popup as popup-destructed's (its name lists'
