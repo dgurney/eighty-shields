@@ -212,13 +212,12 @@ constexpr uint32_t victory_point_flags = 0x26000;
 
 civ3::CampaignRecord civ3::hall_of_fame::record_construct(Cpu& c, CampaignRecord record) {
 	constexpr uint32_t depth = 0x6cc, mapped_at = 0x6b0, reader_at = 0x69c, fill_at = 0x354, empty_at = 0x69c;
-	// The vector's allocator, an empty class, is a byte of the frame that
-	// nothing writes: what the stack holds there on entry.
-	const uint8_t allocator = rc::rd8(c.mem, c.esp - 0x6b9);
+	// The vector's allocator, an empty class's byte that nothing reads, is 0
+	// (the original copies a byte of its frame that nothing writes).
 	method_at(c, depth, civ3_dataio_construct, record.addr);
 	const CampaignEntries entries = record.entries();
-	entries.allocator() = allocator;
-	dead_stack_copied(c, entries.allocator().addr, 1);
+	entries.allocator() = 0;
+	civ3::dead_stack_copied(c, entries.allocator().addr, 1);
 	entries.first().set(0);
 	entries.last().set(0);
 	entries.end().set(0);

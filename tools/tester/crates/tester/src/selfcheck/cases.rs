@@ -132,6 +132,24 @@ fn elements_test(desc: &str, offset: i64, by_register: bool) -> Test {
     x
 }
 
+/// The same with the vector a field of ecx's object (Base::FieldElements): the object at M1 + 0xF4,
+/// its vector at 0xC into it; and with the field's offset off by 4, which finds no element.
+fn field_elements_test(desc: &str, field: i64) -> Test {
+    let object = M1 + 0xF4;
+    let vector = object + 0xC;
+    let world = h::con(move |_, st| {
+        // The allocator's dword 0, so that the field off by 4 reads a vector from 0 to M1, far below it.
+        st.write32(vector, 0);
+        st.write32(vector + 4, M1);
+        st.write32(vector + 8, M1 + 0xC);
+        st.regs[ECX] = object;
+    });
+    let fst = format!("fst dword ptr [{}]", h::hb(M1));
+    let mut x = test(plain(&[&fst]), "x87", desc, state_gen(vec![world], Some(x87_fixed(1, &[0.1]))), OPT_X87, 4);
+    x.known = Some(known_of(Allow { ranges: leak(vec![Range { base: Base::FieldElements("ecx", field, 0xC), offset: 0, size: 4 }]), ..NO_ALLOW }));
+    x
+}
+
 fn shld_test(allow: Option<Allow>) -> Test {
     let desc = format!("shld r16 {} a trap allowed", if allow.is_some() { "with" } else { "without" });
     let mut x = test(plain(&["shld ax, bx, 3"]), "status", &desc, StateGen::new(Vec::new()), 0, 4);
@@ -272,6 +290,8 @@ fn known_cases() -> Vec<Case> {
         case(elements_test("fst m32 rounding down into a vector's element, its bytes allowed", 0, false), KNOWN4, false),
         case(elements_test("fst m32 rounding down into a vector's element, other bytes allowed", 4, false), FAIL4, false),
         case(elements_test("fst m32 rounding down into the element of ecx's vector, its bytes allowed", 0, true), KNOWN4, false),
+        case(field_elements_test("fst m32 rounding down into the element of a vector at ecx's 0xc, its bytes allowed", 0xC), KNOWN4, false),
+        case(field_elements_test("fst m32 rounding down into the element of a vector at ecx's 0xc, another field named", 0x8), FAIL4, false),
         case(nan_test(&format!("fstp dword ptr [{}]", h::hb(M1 + 9)), "NaN stored with fstp m32 (unaligned)"), PASS4, false),
         case(nan_test(&format!("fstp qword ptr [{}]", h::hb(M1 + 9)), "NaN stored with fstp m64 (unaligned)"), PASS4, false),
         // A subnormal product (from a game block): the x87 rounds it to 53 bits and then,

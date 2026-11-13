@@ -113,7 +113,7 @@ pub enum RangeBase {
     Items,
     /// The elements of the MSVC 6 vector at `at` (its first at 4, its last at 8), each `at_off` bytes.
     Elements,
-    /// The same of the vector that register `at` points to.
+    /// The same of the vector `vector_off` past where register `at` points.
     RegElements,
 }
 
@@ -124,6 +124,7 @@ pub struct MemRange {
     pub at_off: u32, // RegPtr: the pointer's offset from the register's value
     pub offset: u32,
     pub size: u32,
+    pub vector_off: u32, // RegElements: the vector's offset from the register's value
 }
 
 /// The code that a state's reference run must have run, and must not have,
@@ -327,7 +328,7 @@ pub fn head_line(t: &mut Test, tag: &str, f: &[&str], line: &str) -> bool {
         "x" => t.variants.last_mut().unwrap().allow.reg_bits[(hx(word(0)) & 7) as usize] = hx(word(1)) as u32,
         "m" => {
             let base = word(0);
-            let mut r = MemRange { base: RangeBase::Absolute, at: 0, at_off: 0, offset: 0, size: 0 };
+            let mut r = MemRange { base: RangeBase::Absolute, at: 0, at_off: 0, offset: 0, size: 0, vector_off: 0 };
             match base.as_bytes().first() {
                 Some(b'r') => {
                     r.base = RangeBase::Reg;
@@ -342,10 +343,17 @@ pub fn head_line(t: &mut Test, tag: &str, f: &[&str], line: &str) -> bool {
                     r.at = hx(&base[1..]) as u32;
                 }
                 Some(c @ (b'v' | b'w')) if base.contains(':') => {
-                    let (a, b) = base[1..].split_once(':').unwrap();
+                    let mut parts = base[1..].split(':');
                     r.base = if *c == b'v' { RangeBase::Elements } else { RangeBase::RegElements };
-                    r.at = hx(a) as u32;
-                    r.at_off = hx(b) as u32;
+                    r.at = hx(parts.next().unwrap()) as u32;
+                    r.at_off = hx(parts.next().unwrap()) as u32;
+                    // A register's vector may be a field of its object: its offset after the size.
+                    if let Some(off) = parts.next() {
+                        if *c == b'v' {
+                            die(format!("m line with a global's vector at an offset: {line}"));
+                        }
+                        r.vector_off = hx(off) as u32;
+                    }
                 }
                 Some(b'l') if base.contains(':') => {
                     let (a, b) = base[1..].split_once(':').unwrap();

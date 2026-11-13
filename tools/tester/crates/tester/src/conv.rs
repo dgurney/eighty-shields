@@ -81,14 +81,25 @@ fn allow(a: &known::Allow, places: &HashMap<String, i64>, copies: &[h::Snip]) ->
                 None if civ3_gen::harness::REG_NAMES.contains(&name) => (spec::RangeBase::RegElements, reg_index(name), size as u32),
                 None => continue,
             },
+            known::Base::FieldElements(reg, vector, size) => {
+                out.ranges.push(spec::MemRange {
+                    base: spec::RangeBase::RegElements,
+                    at: reg_index(reg),
+                    at_off: size as u32,
+                    offset: (r.offset & M32) as u32,
+                    size: r.size as u32,
+                    vector_off: vector as u32,
+                });
+                continue;
+            }
             known::Base::Reg(reg) => (spec::RangeBase::Reg, reg_index(reg), 0),
         };
-        out.ranges.push(spec::MemRange { base, at, at_off, offset: (r.offset & M32) as u32, size: r.size as u32 });
+        out.ranges.push(spec::MemRange { base, at, at_off, offset: (r.offset & M32) as u32, size: r.size as u32, vector_off: 0 });
     }
     if a.stub_traces {
         for (base, at, offset, size) in known::stub_trace_ranges() {
             let base = if base { spec::RangeBase::Ptr } else { spec::RangeBase::Absolute };
-            out.ranges.push(spec::MemRange { base, at: at as u32, at_off: 0, offset: (offset & M32) as u32, size: size as u32 });
+            out.ranges.push(spec::MemRange { base, at: at as u32, at_off: 0, offset: (offset & M32) as u32, size: size as u32, vector_off: 0 });
         }
     }
     for r in a.when {

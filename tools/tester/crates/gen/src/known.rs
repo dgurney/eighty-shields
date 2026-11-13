@@ -60,6 +60,9 @@ pub enum Base {
     /// run left it, the vector a game global or a register's object: (global or register, the
     /// element's size).
     Elements(&'static str, i64),
+    /// The same of a vector that is a field of a register's object: (register, the vector's
+    /// offset in the object, the element's size).
+    FieldElements(&'static str, i64, i64),
 }
 
 pub struct Range {
@@ -239,7 +242,7 @@ pub fn spec_lines(a: &Allow, places: &HashMap<String, i64>, copies: &[Snip]) -> 
             "a known fill needs exact initial bytes or a global's range and a path, and only named register/range outputs"
         );
         assert!(
-            !a.ranges.iter().any(|r| matches!(r.base, Base::Vtable(_) | Base::Items(..) | Base::Elements(..))),
+            !a.ranges.iter().any(|r| matches!(r.base, Base::Vtable(_) | Base::Items(..) | Base::Elements(..) | Base::FieldElements(..))),
             "a known fill names exact output ranges, not every object of a class"
         );
         out.push("f".to_owned());
@@ -290,6 +293,7 @@ pub fn spec_lines(a: &Allow, places: &HashMap<String, i64>, copies: &[Snip]) -> 
                 None if REG_NAMES.contains(&name) => format!("w{:x}:{}", reg_index(name), signed_hex(size)),
                 None => continue,
             },
+            Base::FieldElements(reg, vector, size) => format!("w{:x}:{}:{}", reg_index(reg), signed_hex(size), signed_hex(vector)),
             Base::Reg(reg) => format!("r{:x}", reg_index(reg)),
         };
         out.push(line(base, r.offset, r.size));

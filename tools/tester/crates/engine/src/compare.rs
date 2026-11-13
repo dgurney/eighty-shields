@@ -226,7 +226,7 @@ fn range_bytes(a: &Allow, s: &State, lm: &Side, rm: &Side, w: u32) -> u32 {
                 let page = |a: u32| rm.has_demand(a & !(PAGE - 1)) || rm.has_region(a & !(PAGE - 1));
                 (page(a) && page(a.wrapping_add(3))).then(|| rm.rd32(a))
             };
-            let vector = if r.base == RangeBase::Elements { r.at } else { s.regs[r.at as usize] as u32 };
+            let vector = if r.base == RangeBase::Elements { r.at } else { (s.regs[r.at as usize] as u32).wrapping_add(r.vector_off) };
             for object in vector_elements(readable, vector, r.at_off) {
                 for b in 0..4 {
                     if w.wrapping_add(b).wrapping_sub(object.wrapping_add(r.offset)) < r.size {

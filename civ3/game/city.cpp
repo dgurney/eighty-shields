@@ -128,13 +128,10 @@ int32_t size_level(rc::Cpu& c, City city) {
 // record's version. The other fields are left as they are: the new-city
 // set-up or a read writes them. Returns the city.
 CIV3_THISCALL(city_base_construct, 0) {
-	// Where in the original's frame the vector's allocator is, an empty
-	// class whose copy is a byte of a local
-	// nothing sets (what the stack holds there on entry), and the local the
-	// vector is filled with, below which the fill is called.
-	constexpr uint32_t allocator_at = 0x19, zero = 0x18;
+	// Where in the original's frame the local the vector is filled with is,
+	// below which the fill is called.
+	constexpr uint32_t zero = 0x18;
 	const City city(c, c.ecx);
-	const uint8_t allocator = rc::rd8(c.mem, c.esp - allocator_at);
 	civ3::call_method(c, civ3_dataio_construct, city.addr);
 	city.item_vtable() = civ3::globals::list_item_vtable;
 
@@ -180,7 +177,9 @@ CIV3_THISCALL(city_base_construct, 0) {
 	founded.io().vtable() = civ3::globals::date_vtable;
 	civ3::call_method(c, civ3_date_construct, founded.addr);
 
-	city.timers_allocator() = allocator;
+	// The vector's allocator, an empty class's byte that nothing reads, is 0
+	// (the original copies a byte of a local of its frame that nothing sets).
+	city.timers_allocator() = 0;
 	civ3::dead_stack_copied(c, city.timers_allocator().addr, 1);
 	city.timers().set(0);
 	city.timers_last().set(0);

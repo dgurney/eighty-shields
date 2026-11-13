@@ -436,7 +436,7 @@ pub fn compare_fills(
                 continue;
             }
             if matches!(r.base, RangeBase::Elements | RangeBase::RegElements) {
-                let vector = if r.base == RangeBase::Elements { r.at } else { s.regs[r.at as usize] as u32 };
+                let vector = if r.base == RangeBase::Elements { r.at } else { (s.regs[r.at as usize] as u32).wrapping_add(r.vector_off) };
                 for object in crate::compare::vector_elements(|a| Some(final_word(a)), vector, r.at_off) {
                     allowed.push((object.wrapping_add(r.offset), r.size));
                 }

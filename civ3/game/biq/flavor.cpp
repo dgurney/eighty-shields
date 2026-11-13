@@ -92,7 +92,11 @@ void throw_int_at(Cpu& c, uint32_t depth, uint32_t at, uint32_t value) {
 // The flavour's copy constructor and assignment, as the vector's insert and
 // erase inline them: the version, the name's bytes, the count, and the
 // relations, copied into a new block of as many ints (none for a negative
-// count), or assigned by the vector's own assignment.
+// count), or assigned by the vector's own assignment. The allocator, an
+// empty class's byte that nothing reads, is the copied flavour's: the
+// default flavour that the write, the reset and the read make in their
+// frames, where the original's is a byte of the frame that nothing set and
+// the rewrite's is 0.
 void construct_copy(Cpu& c, uint32_t to, uint32_t from) {
 	if (!to) return;
 	const Flavor t(c, to), f(c, from);
@@ -100,6 +104,7 @@ void construct_copy(Cpu& c, uint32_t to, uint32_t from) {
 	civ3::copy_forward(c, t.name().addr, f.name().addr, name_size);
 	t.relation_count() = f.relation_count().get();
 	t.relations().allocator() = f.relations().allocator().get();
+	civ3::dead_stack_copied(c, t.relations().allocator().addr, 1);
 	const int32_t n = f.relations().first()
 	                      ? static_cast<int32_t>(f.relations().last().get() - f.relations().first().get()) >> 2
 	                      : 0;
@@ -183,19 +188,18 @@ constexpr uint32_t construct_frame = 0x18, destruct_frame = 0x24, delete_frame =
 void civ3::biq::flavors::write(rc::Cpu& c, Flavors f, gaddr<CrtFile> file) {
 	// The default flavour and the 0 its relations' resize takes, whose
 	// addresses go to the vectors' methods, are in the frame, and the calls
-	// below them. Its allocator byte is the one the original copies from an
-	// uninitialised byte of its frame, which the insert copies to the new
-	// flavours.
+	// below them. Its allocator, an empty class's byte that nothing reads,
+	// is 0 (the original copies an uninitialised byte of its frame, which
+	// the insert copies to the new flavours).
 	constexpr uint32_t depth = flavor_size + 4;
 	const Flavor value(c, c.esp - flavor_size);
 	const uint32_t zero = c.esp - depth;
-	const uint8_t allocator = rc::rd8(c.mem, c.esp - 0x12d);
 	const auto put = [&](uint32_t at, uint32_t size) { direct_at<crt::fwrite>(c, depth, at, size, 1u, file); };
 	put(f.version().addr, 4);
 	put(f.count().addr, 4);
 	const civ3::biq::IntVector relations = value.relations();
-	relations.allocator() = allocator;
-	dead_stack_copied(c, relations.allocator().addr, 1);
+	relations.allocator() = 0;
+	civ3::dead_stack_copied(c, relations.allocator().addr, 1);
 	relations.first().set(0);
 	relations.last().set(0);
 	relations.end().set(0);

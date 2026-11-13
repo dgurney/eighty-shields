@@ -400,7 +400,8 @@ void destruct(rc::Cpu& c, Unit u);
 uint32_t delete_unit(rc::Cpu& c, Unit u, int32_t flags);
 
 // The units' static objects (civ3/game/unit_statics.cpp): an int vector made
-// empty with the allocator byte at `allocator`, and destroyed, its storage
+// empty, its allocator 0 (an empty class's byte that nothing reads, which
+// the original copies from the byte at `allocator`), and destroyed, its storage
 // freed (the advisors' rows of units are such vectors); and the flak list of
 // four slots of 0.
 biq::IntVector int_vector_construct(rc::Cpu& c, biq::IntVector v, gaddr<const uint8_t> allocator);

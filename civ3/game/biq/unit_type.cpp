@@ -175,15 +175,15 @@ CIV3_THISCALL(unit_type_reset, 0) {
 	return result;
 }
 
-// The constructor: the lists made empty, with the allocator byte that the
-// original copies from an uninitialised byte of its frame, then the reset.
+// The constructor: the lists made empty, their allocators 0 (an empty
+// class's byte that nothing reads, which the original copies from an
+// uninitialised byte of its frame), then the reset.
 CIV3_THISCALL(unit_type_construct, 0) {
 	const UnitType t(c, c.ecx);
-	const uint8_t allocator = rc::rd8(c.mem, c.esp - 0x15);
 	const IntList lists[3] = {t.unit_telepads(), t.stealth_targets(), t.building_telepads()};
 	for (const IntList& list : lists) {
 		const IntVector v = list.items();
-		v.allocator() = allocator;
+		v.allocator() = 0;
 		civ3::dead_stack_copied(c, v.allocator().addr, 1);
 		v.first().set(0);
 		v.last().set(0);

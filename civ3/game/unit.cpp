@@ -61,14 +61,14 @@ uint32_t oldest_last(const Cpu& c) {
 CIV3_THISCALL(unit_base_construct, 0) {
 	const Unit u(c, c.ecx);
 	const UnitEscorters e = u.escorters();
-	// The vector's allocator, an empty class, is the top byte of a local of
-	// the frame that nothing writes: what the stack holds there on entry.
-	const uint8_t allocator = rc::rd8(c.mem, c.esp - 0x15);
 	civ3::call_method(c, civ3_dataio_construct, u.addr);
 	u.item_vtable() = civ3::globals::list_item_vtable;
 	civ3::call_method(c, civ3_dataio_construct, e.addr);
 	e.first().set(0);
-	e.allocator() = allocator;
+	// The vector's allocator, an empty class's byte that nothing reads, is 0
+	// (the original copies the top byte of a local of its frame that
+	// nothing writes).
+	e.allocator() = 0;
 	civ3::dead_stack_copied(c, e.allocator().addr, 1);
 	e.last().set(0);
 	e.end().set(0);

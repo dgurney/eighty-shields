@@ -9,6 +9,17 @@
 # what it stored, as hand-written code does with civ3::dead_stack_copied,
 # so that a call whose runs call at other depths does not differ in it.
 stores = [
+	0x004f4367, # an int vector made empty (0x004f4360): its allocator at 0, from [esp+3] (0x004f4363), the top byte of its `push ecx`; an empty class's byte, which nothing reads
+	0x005b67da, # the stealth attack's candidates' static vector (0x005b67d0): its allocator, from [esp+3] (0x005b67d1); the same
+	0x004a8a0e, # a campaign record's constructor (0x004a89d0): its entries' vector's allocator at 0x24, from [esp+13h] (0x004a89fa); an empty class's byte, which nothing reads
+	0x004ac748, # a city's base constructor (0x004ac590): its timers' vector's allocator at 0x378, from [esp+13h] (0x004ac73e); the same
+	0x005b25b6, # the flak units' constructor (0x005b2590): its vector's allocator at 0, from [esp+3] (0x005b25a8); the same
+	0x0052d581, # the flavours' write (0x0052d530): its default flavour's relations' allocator, from [esp+3bh] (0x0052d578), which its insert copies to the new flavours; the same
+	0x0052de0a, # a flavour's copy constructor (0x0052ddb0, which only the flavours' vector's insert calls): its relations' allocator at 0x108, from the flavour it copies, whose own the write, the reset and the read set from their frames; the same
+	0x0052d87a, # an int vector made from an allocator (0x0052d870): the byte its argument points to, which each of its callers points at [esp+13h] of its own frame, a byte none sets; the same
+	0x0059c0a0, # a unit type's constructor (0x0059c070): its telepads' vector's allocator, from [esp+3] (0x0059c088); the same
+	0x0059c0cb, # the same constructor: its stealth targets', from [esp+0bh] (0x0059c0b5)
+	0x0059c0ef, # the same constructor: its building telepads', from [esp+0bh] (0x0059c0e1)
 	0x0058b04b, # a replay turn's constructor: the allocator at 0x24, from [esp+13h] (0x0058b041)
 	0x0058b82a, # another (0x0058b7b0): the same, from [esp+13h] (0x0058b81f)
 	0x0058beab, # a replay turn's list's, from the byte its one caller, replay_add, points it to: its [esp+13h] (0x0058b63a)

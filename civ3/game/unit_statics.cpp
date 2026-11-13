@@ -39,7 +39,9 @@ void destroy(Cpu& c, const IntVector& v) {
 namespace civ3::units {
 
 IntVector int_vector_construct(rc::Cpu& c, IntVector v, gaddr<const uint8_t> allocator) {
-	v.allocator() = rc::rd8(c.mem, allocator.addr);
+	(void)allocator;
+	v.allocator() = 0;
+	civ3::dead_stack_copied(c, v.allocator().addr, 1);
 	v.first().set(0);
 	v.last().set(0);
 	v.end().set(0);
@@ -57,12 +59,11 @@ uint32_t int_vector_destruct(rc::Cpu& c, IntVector v) {
 // whose failure, of a vector without storage after a failed allocation,
 // throws the range error that every vector's check throws
 // (vector_out_of_range's, which the original inlines). The allocator, an
-// empty class, is a byte of the frame that nothing writes: what the stack
-// holds there on entry.
+// empty class's byte that nothing reads, is 0 (the original copies a byte
+// of its frame that nothing writes).
 IntVector flak_units_construct(rc::Cpu& c, IntVector v) {
 	constexpr uint32_t depth = 0x40;
-	const uint8_t allocator = rc::rd8(c.mem, c.esp - 0x41);
-	v.allocator() = allocator;
+	v.allocator() = 0;
 	civ3::dead_stack_copied(c, v.allocator().addr, 1);
 	v.first().set(0);
 	v.last().set(0);

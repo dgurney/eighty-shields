@@ -220,11 +220,12 @@ CIV3_CDECL(trade_net_initialize) {
 	return at_exit(c, entries::trade_net_destroy);
 }
 // The stealth attack's candidates (unit_choose_stealth_target), an empty
-// vector. Its allocator, an empty class's byte, is copied from the top byte
-// of the dword that `push ecx` reserves: ecx's on entry, which nothing reads.
+// vector. Its allocator, an empty class's byte that nothing reads, is 0
+// (the original copies the top byte of the dword that `push ecx` reserves).
 CIV3_CDECL(stealth_target_candidates_initialize) {
 	const civ3::biq::IntVector v(c, globals::stealth_target_candidates);
-	v.allocator() = static_cast<uint8_t>(c.ecx >> 24);
+	v.allocator() = 0;
+	civ3::dead_stack_copied(c, v.allocator().addr, 1);
 	v.first().set(0);
 	v.last().set(0);
 	v.end().set(0);
@@ -405,11 +406,13 @@ CIV3_THISCALL(game_construct, 0) {
 	return self;
 }
 
-// An int vector with no storage. The allocator, an empty class, takes the
-// byte at esp+3 after the original's `push ecx`: the top byte of `this`.
+// An int vector with no storage. The allocator, an empty class's byte
+// that nothing reads, is 0 (the original takes the byte at esp+3 after its
+// `push ecx`: the top byte of `this`).
 CIV3_THISCALL(int_vector_construct_empty, 0) {
 	const civ3::biq::IntVector v(c, c.ecx);
-	v.allocator() = static_cast<uint8_t>(c.ecx >> 24);
+	v.allocator() = 0;
+	civ3::dead_stack_copied(c, v.allocator().addr, 1);
 	v.first().set(0);
 	v.last().set(0);
 	v.end().set(0);

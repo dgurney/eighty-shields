@@ -4,6 +4,66 @@ use super::*;
 
 pub static KNOWN: &[Known] = &[
     Known {
+        pattern: "^override (int_vector_construct_empty|lava_initialize|replay_vector_initialize) \\| civ3_(int_vector_construct_empty|lava_initialize|replay_vector_initialize) against ",
+        reason: "an int vector made empty (int_vector_construct_empty, 0x004f4360, and the lava's and the replay's static vectors that it makes, 0x004f4330, 0x0058ac50): its allocator, an empty class's byte (std::allocator<int>), which the original copies from the top byte of the dword that its `push ecx` reserves (0x004f4363, dead-copies.toml) and the rewrite writes 0; the vectors' code never reads it (civ3/game/int_vector.cpp's methods take only the pointers): that byte only",
+        allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x0, size: 0x1 }, Range { base: Base::Zero, offset: 0x216283cc, size: 0x1 }, Range { base: Base::Zero, offset: 0x218885b4, size: 0x1 }], ..NONE },
+        states: 230,
+    },
+    Known {
+        pattern: "^override stealth_target_candidates_initialize \\| civ3_stealth_target_candidates_initialize against ",
+        reason: "the stealth attack's static vector of candidates (0x00ca395c): its allocator, an empty class's byte (std::allocator<int>), which the original copies from the top byte of the dword that its `push ecx` reserves (0x005b67d1, dead-copies.toml) and the rewrite writes 0; the vectors' code never reads it (civ3/game/int_vector.cpp's methods take only the pointers): that byte only",
+        allow: Allow { ranges: &[Range { base: Base::Zero, offset: 0x218a395c, size: 0x1 }], ..NONE },
+        states: 41,
+    },
+    Known {
+        pattern: "^override campaign_record_construct \\| civ3_campaign_record_construct against ",
+        reason: "a campaign record's entries' vector (the record's 0x24): its allocator, which the original copies from [esp+13h] (0x004a89fa, stored at 0x004a8a0e), a byte of its frame that nothing set, an empty class's byte (std::allocator) that nothing reads, where the rewrite writes 0 (dead-copies.toml); the record's code and its DataIO record (the count and the entries) never read it: that byte only",
+        allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x24, size: 0x1 }], ..NONE },
+        states: 2173,
+    },
+    Known {
+        pattern: "^override city_base_construct \\| civ3_city_base_construct against ",
+        reason: "a city's timers' vector (the city's 0x378): its allocator, which the original copies from [esp+13h] (0x004ac73e, stored at 0x004ac748), a byte of its frame that nothing set, an empty class's byte (std::allocator) that nothing reads, where the rewrite writes 0 (dead-copies.toml); the vector's code takes only its pointers, and the city's save leaves it out: that byte only",
+        allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x378, size: 0x1 }], ..NONE },
+        states: 70,
+    },
+    Known {
+        pattern: "^override flak_units_construct \\| civ3_flak_units_construct against ",
+        reason: "the flak units' vector (at its object's 0): its allocator, which the original copies from [esp+3] after its `sub esp, 38h` (0x005b25a8, stored at 0x005b25b6), a byte of its frame that nothing set, an empty class's byte (std::allocator) that nothing reads, where the rewrite writes 0 (dead-copies.toml); the vector's code takes only its pointers: that byte only",
+        allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x0, size: 0x1 }], ..NONE },
+        states: 71,
+    },
+    Known {
+        pattern: "^override flavors_write \\| civ3_flavors_write against ",
+        reason: "the flavours that the write inserts up to the count: each one's relations' allocator (the flavour's 0x108), copied from the default flavour in the frame, whose allocator the original takes from [esp+3bh] (0x0052d578, stored at 0x0052d581), a byte of its frame that nothing set, an empty class's byte (std::allocator) that nothing reads, where the rewrite writes 0 (dead-copies.toml); the write saves only each flavour's version, name, relation count and relations, and the flavours' code takes only the vectors' pointers: that byte of each flavour only (Base::FieldElements: the vector at 0xc, flavours of 0x118 bytes)",
+        allow: Allow { ranges: &[Range { base: Base::FieldElements("ecx", 0xc, 0x118), offset: 0x108, size: 0x1 }], ..NONE },
+        states: 87,
+    },
+    Known {
+        pattern: "^override int_vector_construct \\| civ3_int_vector_construct against ",
+        reason: "an int vector made from an allocator (0x0052d870): the byte its argument points to, which every one of its ten callers (0x0052cfcc, 0x0056e727, 0x0056e795, 0x00571abe, 0x00571b27, 0x00571bac, 0x00571c1b, 0x00573dbb, 0x00573e77 and 0x0057411c) points at [esp+13h] of its own frame, a byte none of them sets, and which the original copies at 0x0052d87a, an empty class's byte (std::allocator) that nothing reads, where the rewrite writes 0 (dead-copies.toml); the vectors' code takes only the pointers: that byte only",
+        allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x0, size: 0x1 }], ..NONE },
+        states: 81,
+    },
+    Known {
+        pattern: "^override (unit_base_construct|unit_construct) \\| civ3_(unit_base_construct|unit_construct) against ",
+        reason: "a unit's escorters' vector (the unit's 0x21c): its allocator, which the base constructor copies from [esp+13h] (0x005b289a, stored at 0x005b28a1), a byte of its frame that nothing set, an empty class's byte (std::allocator) that nothing reads, where the rewrite writes 0 (dead-copies.toml); the IDLS record is the vector's count and ids, and the escorters' code takes only the pointers: that byte only",
+        allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x21c, size: 0x1 }], ..NONE },
+        states: 137,
+    },
+    Known {
+        pattern: "^override player_spawn_unit \\| civ3_player_spawn_unit against ",
+        reason: "the unit that the spawn makes: its escorters' vector's allocator (the unit's 0x21c), which its base constructor copies from [esp+13h] (0x005b289a, stored at 0x005b28a1), a byte of its frame that nothing set, an empty class's byte (std::allocator) that nothing reads, where the rewrite writes 0 (dead-copies.toml); the IDLS record is the vector's count and ids, and the escorters' code takes only the pointers: that byte of each unit only",
+        allow: Allow { ranges: &[Range { base: Base::Vtable("unit_vtable"), offset: 0x21c, size: 0x1 }], ..NONE },
+        states: 1629,
+    },
+    Known {
+        pattern: "^override unit_type_construct \\| civ3_unit_type_construct against ",
+        reason: "a unit type's three int lists (the telepads at 0xdc, the stealth targets at 0xf8 and the building telepads at 0x110): their vectors' allocators at 8 into each, which the original copies from [esp+3] and twice from [esp+0bh] (0x0059c088, 0x0059c0b5 and 0x0059c0e1, stored at 0x0059c0a0, 0x0059c0cb and 0x0059c0ef), bytes of its frame that nothing set, an empty class's byte (std::allocator) that nothing reads, where the rewrite writes 0 (dead-copies.toml); the lists' code and the PRTO reader take only the counts and pointers: those three bytes only",
+        allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0xe4, size: 0x1 }, Range { base: Base::Reg("ecx"), offset: 0x100, size: 0x1 }, Range { base: Base::Reg("ecx"), offset: 0x118, size: 0x1 }], ..NONE },
+        states: 68,
+    },
+    Known {
         pattern: "^override campaign_screen_key_close \\| civ3_campaign_screen_key_close against ",
         reason: "the original's tail jump to its vtable's slot 0xd4 (0x004aabaa) passes the button's 2 in its own argument's slot, which the slot's callee pops (ret 4 at 0x004aab5e, 0x004aab7d, 0x004aab92) and nothing reads after; the rewrite calls the slot with an argument of its own, so that slot of its caller's keeps the key",
         allow: Allow { ranges: &[Range { base: Base::Reg("esp"), offset: -0x5ffc, size: 0x4 }], ..NONE },
@@ -259,7 +319,7 @@ pub static KNOWN: &[Known] = &[
     },
     Known {
         pattern: "^override serialize_game_data \\| civ3_serialize_game_data against ",
-        reason: "the units a load makes: the unit's base constructor (unit_base_construct, 0x005b2850) copies a byte of its frame that nothing set into the escorters' vector's allocator (the unit's 0x21c), an empty class's byte that neither the game nor a save reads (the IDLS record is the vector's count and ids, and the value hash leaves the allocators out); the hand-written body calls the constructor from its entry esp, where the original's frame and its earlier calls' return addresses put other bytes: that byte of each unit only",
+        reason: "the units a load makes: the unit's base constructor (unit_base_construct, 0x005b2850) copies a byte of its frame that nothing set into the escorters' vector's allocator (the unit's 0x21c), an empty class's byte that neither the game nor a save reads (the IDLS record is the vector's count and ids, and the value hash leaves the allocators out); the hand-written constructor writes 0 (dead-copies.toml): that byte of each unit only",
         allow: Allow { ranges: &[Range { base: Base::Vtable("unit_vtable"), offset: 0x21c, size: 0x1 }], ..NONE },
         states: 566,
     },
