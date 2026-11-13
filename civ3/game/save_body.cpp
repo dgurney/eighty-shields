@@ -32,8 +32,10 @@
 #include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
 #include "civ3/game/palace.h"
+#include "civ3/game/paths.h"
 #include "civ3/game/player.h"
 #include "civ3/game/save.h"
+#include "civ3/game/scenario.h"
 #include "civ3/game/score.h"
 #include "civ3/game/tutorial.h"
 #include "civ3/game/unit.h"
@@ -50,7 +52,7 @@ CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(unit_base_construct);
 CIV3_HAND_WRITTEN(city_base_construct);
 CIV3_HAND_WRITTEN(deferred_deletions_flush);
-CIV3_RECOMPILED(message_log_progress);
+CIV3_HAND_WRITTEN(message_log_progress);
 CIV3_RECOMPILED(unit_animation_path);
 CIV3_RECOMPILED(unit_art_load_animation);
 CIV3_RECOMPILED(animation_set_position);
@@ -63,7 +65,12 @@ CIV3_HAND_WRITTEN(outpost_construct);
 CIV3_RECOMPILED(palace_reset);
 CIV3_RECOMPILED(palace_view_reset);
 CIV3_HAND_WRITTEN(history_clear);
-CIV3_RECOMPILED(tutorial_load);
+CIV3_HAND_WRITTEN(text_reader_construct);
+CIV3_HAND_WRITTEN(text_reader_init);
+CIV3_HAND_WRITTEN(text_reader_open);
+CIV3_HAND_WRITTEN(text_reader_read_line);
+CIV3_HAND_WRITTEN(text_reader_close);
+CIV3_HAND_WRITTEN(text_reader_base_destruct);
 CIV3_RECOMPILED(main_screen_start_turns);
 CIV3_HAND_WRITTEN(diplomacy_form_reset);
 CIV3_HAND_WRITTEN(player_recompute_auto_improvements);
@@ -332,7 +339,7 @@ uint32_t civ3::save::serialize_game_data(rc::Cpu& c, gaddr<uint8_t> at, bool wri
 		if (!r.add(call_method(c, civ3_dataio_read, tutorial.addr, {r.here()}))) return 0;
 		if (!multiplayer(c) && tutorial.on()) {
 			direct<tutorial::set_on>(c, tutorial, false);
-			call_method(c, civ3_tutorial_load, tutorial.addr);
+			direct<tutorial::load>(c, tutorial);
 		}
 		r.progress();
 	}
@@ -413,10 +420,45 @@ CIV3_ADAPTER(serialize_game_data, civ3::save::serialize_game_data);
 CIV3_ADAPTER(rebuild_trade_network, civ3::save::rebuild_trade_network);
 CIV3_ADAPTER(reset_screens, civ3::save::reset_screens);
 uint32_t civ3::tutorial::set_on(rc::Cpu& c, Tutorial self, bool on) {
-	if (on) return self.on() ? 0 : call_method(c, civ3_tutorial_load, self.addr);
+	if (on) return self.on() ? 0 : direct<load>(c, self);
 	direct<unload>(c, self);
 	return 0;
 }
 
+uint32_t civ3::tutorial::load(rc::Cpu& c, Tutorial self) {
+	// The reader is a local of the original's frame, below its saved ebx;
+	// the reads go on below the three registers more it saves.
+	constexpr uint32_t depth = 0x230, reading = 0x23c;
+	const uint32_t reader = c.esp - 0x228;
+	method_at(c, depth, civ3_text_reader_construct, reader);
+	const auto destruct = [&](uint32_t at) {
+		rc::wr32(c.mem, reader, globals::text_reader_vtable);
+		method_at(c, at, civ3_text_reader_base_destruct, reader);
+	};
+	if (self.on()) {
+		destruct(depth);
+		return 0;
+	}
+	method_at(c, depth, civ3_text_reader_init, reader, {0x104});
+	const gaddr<char> path = direct_at<paths::scenario_resolve>(c, depth, the_scenario(c),
+	                                                            gaddr<const char>(rc::rd32(c.mem, globals::tutorial_file)), true);
+	if (method_at(c, depth, civ3_text_reader_open, reader, {path.addr, globals::str_variables}) != 0) {
+		destruct(depth);
+		return 1;
+	}
+	for (uint32_t k = 0; k < 4; ++k) {
+		const uint32_t line = method_at(c, reading, civ3_text_reader_read_line, reader);
+		const uint32_t size = static_cast<uint32_t>(std::strlen(reinterpret_cast<const char*>(c.mem + line))) + 1;
+		const uint32_t text = direct_at<crt::operator_new>(c, reading, size).addr;
+		self.texts()[k] = text;
+		std::memcpy(c.mem + text, c.mem + line, size);
+	}
+	method_at(c, reading, civ3_text_reader_close, reader);
+	self.on() = 1;
+	destruct(reading);
+	return 0;
+}
+
 CIV3_ADAPTER(tutorial_unload, civ3::tutorial::unload);
+CIV3_ADAPTER(tutorial_load, civ3::tutorial::load);
 CIV3_ADAPTER(tutorial_set_on, civ3::tutorial::set_on);

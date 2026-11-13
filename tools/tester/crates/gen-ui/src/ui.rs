@@ -14,6 +14,7 @@ use civ3_gen_checks::memory::Memory;
 use civ3_gen_checks::real_biq;
 use civ3_gen_controls::ui_parts::{self, begin, font, list_box, list_box_parent, CHOICES_SIZE, CHOICES_VBTABLE, CHOICE_KINDS, LIST_NAMES};
 use civ3_gen_core::registry::{CopyRule, Hook, KindDecl, Module, Phase};
+use crate::interface_art::text_file;
 use civ3_gen_engine::common::{self, kind, *};
 use civ3_gen_files::scenario_list;
 use civ3_gen_rules::rules;
@@ -32,6 +33,8 @@ use civ3_gen_world::objects::{WorldMap, ARENA_BUFFER, ARENA_BYTES, ARENA_FLAGS, 
 use civ3_gen_world::world::{self, INT_LIST, TILE, UNIT_TYPE as UNIT_TYPE_STRUCT, UNIT_TYPE_LISTS};
 
 const POPUP_SIZE: i64 = 0x2134;
+// Where the resolver finds text\tutorial.txt (tutorial-file), short enough for a file system's name.
+const TUTORIAL_PATH: &[u8] = b"t\\tut.txt";
 const TEXTS: i64 = 0x1418;
 const CHOICES: i64 = 0x1468;
 // The text labels the label table has, as far as the bombard's message (0xd88) and beyond.
@@ -2450,6 +2453,52 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let counts: Vec<i64> = (0..11).map(|_| cx.rng.randrange_to(7)).collect();
             int(civ3_gen_units::place(cx, &words(&counts))?)
         }
+        "tutorial-file" => {
+            // The tutorial as its load finds it (tutorial_load): running, with its four texts (0), or not, with none
+            // (as its unload leaves it), and its file, text\tutorial.txt as the resolver finds it
+            // (marks::interface_art::RESOLVE_MARK): the game's, whose #Variables section has its four words (1), or
+            // a player's own, whose words are any or whose section is missing, or no such file at all (2). A
+            // section of fewer than four lines is left out: past its last line the read gives null, on which the
+            // original faults (0x005b0c34).
+            let at = cx.places["tutorial"];
+            let case = match edge {
+                Some(e) => e as i64,
+                None => *cx.rng.choice_ref(&[0, 1, 1, 1, 2]),
+            };
+            cx.st.write(at + 0x1C, &[(case == 0) as u8]);
+            let texts: Vec<i64> = if case == 0 {
+                (0..4).map(|_| civ3_gen_units::place(cx, b"river\0")).collect::<R<_>>()?
+            } else {
+                vec![0; 4]
+            };
+            cx.st.write(at + 0x2784, &words(&texts));
+            let words_of: [&[u8]; 6] = [b"river", b"lake", b"hill", b"mountain", b"", b"a much longer word"];
+            let mut text: Vec<u8> = b"#TUT_FIRST_MOVE\r\nMove your settler.\r\n".to_vec();
+            let (key, lines) = match case {
+                2 => (*cx.rng.choice_ref(&[None, Some(&b"#Other"[..])]), 0),
+                _ => (Some(*cx.rng.choice_ref(&[&b"#Variables"[..], b"#VARIABLES"])), 4),
+            };
+            let exists = case != 2 || key.is_some();
+            if let Some(key) = key {
+                text.extend_from_slice(key);
+                text.extend_from_slice(b"\r\n");
+                for k in 0..lines {
+                    let w = if cx.rng.random() < 0.8 { words_of[k as usize] } else { *cx.rng.choice_ref(&words_of) };
+                    text.extend_from_slice(w);
+                    if k + 1 < lines || cx.rng.random() < 0.5 {
+                        text.extend_from_slice(b"\r\n");
+                    }
+                }
+            }
+            if exists {
+                let path = string(cx, TUTORIAL_PATH)?;
+                cx.st.write(RESOLVE_MARK, &d(RESOLVE_MAGIC));
+                cx.st.write(RESOLVE_NAME, &d(cx.places["str_tutorial_txt"]));
+                cx.st.write(RESOLVE_PATH, &d(path));
+                text_file(cx, TUTORIAL_PATH, &text)?;
+            }
+            int(at)
+        }
         "tutorial-lessons" => {
             // The tutorial (0x00c9c440) as a game leaves it: running or not, its lesson of disorder given
             // or not yet, and its popup (0xd0), whose text slot (0x170) is a callback.
@@ -3003,6 +3052,7 @@ fn kinds() -> Vec<KindDecl> {
         KindDecl::new("hut-value", 1),
         KindDecl::new("animation-info", 1),
         kind("tutorial-lessons", 1, &["thiscall6", "thiscall3"]),
+        KindDecl::new("tutorial-file", 3),
         KindDecl::new("tutorial-unit", 1).wide(),
         KindDecl::new("tutorial-site", 1),
         kind("main-screen-units", 3, &["thiscall0", "thiscall1"]).wide(),

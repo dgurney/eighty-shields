@@ -4242,6 +4242,7 @@ tutorial_draw_pointer = { frame = [], registers = [] }
 tutorial_initialize = { frame = [], registers = [] }
 tutorial_irrigate_lesson = { frame = [], registers = [] }
 tutorial_key_check = { frame = [], registers = [] }
+tutorial_load = { frame = [], registers = [] }
 tutorial_luxury_lesson = { frame = [], registers = [] }
 tutorial_luxury_near = { frame = [], registers = [] }
 tutorial_mine_lesson = { frame = [], registers = [] }

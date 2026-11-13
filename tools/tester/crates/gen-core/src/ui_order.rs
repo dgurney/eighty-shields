@@ -58,6 +58,7 @@ pub const UI_ORDER: &[&str] = &[
     "tutorial-unit",
     "tutorial-site",
     "tutorial-lessons",
+    "tutorial-file",
     "main-screen-units",
     "main-screen-unit",
     "main-screen-keys",

@@ -62,7 +62,13 @@ namespace tutorial {
 // set_on(false) does; nothing where it does not.
 void unload(rc::Cpu& c, Tutorial self);
 
-// It started (its texts loaded, tutorial_load's result) where it does not
+// (0x005b0b50) Its texts loaded where it does not run yet: the four lines
+// after text\tutorial.txt's #VARIABLES (as the scenario's folders resolve
+// the name), each in a block of its own, and it running; 1 where the file
+// or the key is missing, which leaves it as it was, else 0.
+uint32_t load(rc::Cpu& c, Tutorial self);
+
+// It started (its texts loaded, load's result) where it does not
 // run yet, or stopped (unload), as the preferences' check box and the
 // game's start and load ask (0x005b0b00); 0 but for the load.
 uint32_t set_on(rc::Cpu& c, Tutorial self, bool on);
@@ -99,6 +105,7 @@ uint32_t popup_part_delete(rc::Cpu& c, uint32_t part, uint32_t flags);
 
 CIV3_NATIVE(thiscall, civ3::tutorial::unload, tutorial_unload);
 CIV3_NATIVE(thiscall, civ3::tutorial::set_on, tutorial_set_on);
+CIV3_NATIVE(thiscall, civ3::tutorial::load, tutorial_load);
 CIV3_NATIVE(thiscall, civ3::tutorial::disorder_lesson, tutorial_disorder_lesson);
 CIV3_NATIVE(thiscall, civ3::tutorial::city_screen_lessons, tutorial_city_screen_lessons);
 CIV3_NATIVE(thiscall, civ3::tutorial::show_lesson, tutorial_show_lesson);

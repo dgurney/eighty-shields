@@ -2179,6 +2179,9 @@ str_population_limit = { address = 0x00684b98, size = 17 }
 str_we_love_king = { address = 0x0068640c, size = 11 }
 str_we_love_king_over = { address = 0x006863fc, size = 15 }
 tutorial_file = { address = 0x0072eb88 }
+# Its file's name, and the key of its texts there (tutorial_load).
+str_tutorial_txt = { address = 0x0072edd8, size = 18 }
+str_variables = { address = 0x0072ebec, size = 10 }
 # The tutorial's lessons' keys of text\tutorial.txt, by lesson (Tutorial::Lesson), of which the next five are
 # named.
 tutorial_keys = { address = 0x0072eb90, size = 0x58, container = true }
@@ -17180,7 +17183,10 @@ level = "readable"
 
 [tutorial_load]
 address = 0x005b0b50
-recompiled = true
+args = ["ecx=tutorial-file"]
+globals = { tutorial_file = "image", str_tutorial_txt = "image", str_variables = "image", text_reader_vtable = "image", search_path_folder = "image", search_path_base = "image", search_path_last = "image", __pioinfo = "stdio-world" }
+returns = "eax"
+level = "native"
 
 [diplomacy_form_reset]
 address = 0x00505670
