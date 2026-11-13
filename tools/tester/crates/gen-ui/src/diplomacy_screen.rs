@@ -150,6 +150,9 @@ fn section(cx: &mut Cx) -> R<()> {
     Ok(())
 }
 
+#[derive(Clone, Copy)]
+struct LastForm(i64);
+
 pub fn form(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let at = place(cx, FORM_SIZE as i64)?;
     let data = form_data(cx, edge, at)?;
@@ -325,6 +328,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     match base {
         "diplomacy-form" => {
             let at = form(cx, edge)?;
+            cx.ctx.set(LastForm(at));
             // The other party's head (0x1bf4) as the screen holds it, which its destructor releases.
             if cx.ctx.function == "diplomacy_form_destruct" {
                 crate::leader_art::object_at(cx, None, at + 0x1BF4)?;
@@ -382,6 +386,16 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let at = cx.places["diplomacy_form"];
             Ok(Val::Bytes(form_data(cx, edge, at)?))
         }
+        // Either side's offers to the other party of the last form, the lists its words name.
+        "diplomacy-form-offers" => {
+            let at = cx.ctx.get::<LastForm>().expect("a form's offers need the form before them").0;
+            let other = read32(cx.st, at + OTHER as i64);
+            let base = match edge {
+                Some(e) => [THEIR_OFFERS, OUR_OFFERS][e],
+                None => cx.rng.choice(&[THEIR_OFFERS, OUR_OFFERS]),
+            };
+            int(at + base as i64 + 0x10 * other)
+        }
         // The player's choices of the form, a list the choices' reset fills.
         "diplomacy-choices" => int(form(cx, edge)? + CHOICES as i64),
         // A text the screen wraps line by line: none at its end, else words as the AI's and the
@@ -415,6 +429,7 @@ pub fn module() -> Module {
         kind("diplomacy-form-global", 5, &["thiscall0", "thiscall1", "thiscall3", "art_size"]).wide(),
         kind("diplomacy-choices", 5, &["thiscall0", "thiscall1", "thiscall3", "art_size"]).wide(),
         civ3_gen_core::registry::KindDecl::new("diplomacy-wrap-text", 2),
+        civ3_gen_core::registry::KindDecl::new("diplomacy-form-offers", 2),
         civ3_gen_core::registry::KindDecl::new("voice-peer", 4),
         civ3_gen_core::registry::KindDecl::new("diplomacy-x", 4),
         civ3_gen_core::registry::KindDecl::new("diplomacy-y", 4),

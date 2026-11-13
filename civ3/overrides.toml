@@ -23432,11 +23432,15 @@ globals = { map = "map-world", screen_player = "trader-screen", multiplayer_stat
 returns = "none"
 level = "native"
 
-# The offers of a list as a parameter of the AI's words, joined by commas
-# and "and" [guess].
+# The words' parameters 0 to 7 of a side's offers to the other party, as
+# the AI's and the player's words take them (diplomacy_form.cpp,
+# diplomacy_messages.cpp).
 [diplomacy_form_param_offers]
 address = 0x0050ea80
-recompiled = true
+args = ["ecx=diplomacy-form", "span:0,7", "diplomacy-form-offers", "bool"]
+globals = { map = "map-world", screen_player = "trader-screen", multiplayer_state = "enum:7", text_labels = "label-table", text_buffer = "text-buffer" }
+returns = "none"
+level = "readable"
 
 # The player's words (civ3/ui/diplomacy_messages.cpp), as the AI's above:
 # each of its messages, and the city that 0x43 names, which

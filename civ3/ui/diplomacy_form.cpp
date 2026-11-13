@@ -1,6 +1,7 @@
 // The diplomacy screen (civ3/include/civ3/ui/diplomacy_form.h).
 
 #include "civ3/ui/diplomacy_form.h"
+#include "civ3/ui/diplomacy_draw.h"
 #include "civ3/ui/diplomacy_window.h"
 
 #include <algorithm>
@@ -88,7 +89,7 @@ CIV3_HAND_WRITTEN(rand);
 CIV3_HAND_WRITTEN(player_leader_name);
 CIV3_HAND_WRITTEN(player_civ_adjective);
 CIV3_HAND_WRITTEN(player_best_unit);
-CIV3_RECOMPILED(diplomacy_form_param_offers);
+CIV3_HAND_WRITTEN(diplomacy_form_param_offers);
 CIV3_HAND_WRITTEN(player_mood_toward);
 CIV3_HAND_WRITTEN(text_open);
 CIV3_HAND_WRITTEN(text_read_line);
@@ -102,6 +103,36 @@ namespace {
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 } // namespace
+
+void diplomacy_form_param_offers(rc::Cpu& c, DiplomacyForm self, uint32_t index, TripleList list, uint8_t skip_peace) {
+	// The text, where the original's frame has it; the calls go below it.
+	constexpr uint32_t depth = 0x11c;
+	const uint32_t text = c.esp - 0x100;
+	const auto append = [&](uint32_t s) { copy_str(c, text + u32(std::strlen(ptr(c, text))), s); };
+	const auto peace = [&](TripleNode n) { return skip_peace && n.item()[0] == 0 && n.item()[1] == 0; };
+	rc::wr8(c.mem, text, 0);
+	int32_t count = list.count();
+	if (skip_peace)
+		for (TripleNode n{c.mem, list.head().get()}; n; n = TripleNode{c.mem, n.next().get()})
+			if (peace(n)) --count;
+	count = std::min(count, 6);
+	int32_t shown = 0;
+	for (TripleNode n{c.mem, list.head().get()}; n; n = TripleNode{c.mem, n.next().get()}) {
+		if (!peace(n)) {
+			direct_at<deal_item_text>(c, depth, self, gaddr<char>{text}, n.item()[0].get(), n.item()[1].get(), n.item()[2].get());
+			if (count > 2 && shown != count - 1) append(globals::str_comma_space);
+			if (count > 1 && shown == count - 2) {
+				if (count == 2) append(globals::str_space);
+				append(method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer,
+				                 {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + labels::and_word)}));
+				append(globals::str_space);
+			}
+			++shown;
+		}
+		if (shown == count) break;
+	}
+	call_at(c, depth, civ3_text_param_string, {index, text, ~0u, ~0u});
+}
 
 void diplomacy_form_print_any_message(rc::Cpu& c, DiplomacyForm self, int32_t message, int32_t arg) {
 	if (message < 0x35) direct<diplomacy_form_print_ai_message>(c, self, message, arg);
@@ -1316,6 +1347,7 @@ void diplomacy_form_print_ai_message(rc::Cpu& c, DiplomacyForm self, int32_t mes
 
 } // namespace civ3::ui
 
+CIV3_ADAPTER(diplomacy_form_param_offers, civ3::ui::diplomacy_form_param_offers);
 CIV3_ADAPTER(diplomacy_form_print_any_message, civ3::ui::diplomacy_form_print_any_message);
 CIV3_ADAPTER(surface_wrap_line, civ3::ui::surface_wrap_line);
 CIV3_ADAPTER(diplomacy_form_set_their_message, civ3::ui::diplomacy_form_set_their_message);

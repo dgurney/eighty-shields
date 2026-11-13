@@ -389,6 +389,7 @@ pub const UI_ORDER: &[&str] = &[
     "diplomacy-form-global",
     "diplomacy-choices",
     "diplomacy-wrap-text",
+    "diplomacy-form-offers",
     "voice-peer",
     "diplomacy-x",
     "diplomacy-y",

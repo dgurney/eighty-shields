@@ -342,6 +342,12 @@ void diplomacy_form_print_message(rc::Cpu& c, DiplomacyForm self, int32_t messag
 // debugging flag [guess] adds the section's name.
 constexpr uint32_t words_depth = 0x118;
 
+// The offers of `list` as the text parameter `index` (0x0050ea80): up to
+// six items' texts (deal_item_text), without peace's (kind 0, item 0) where
+// `skip_peace`, joined by commas and the label "and": "a and b", "a, b, and
+// c". The text is built in the frame's 0x100 bytes below the entry esp.
+void diplomacy_form_param_offers(rc::Cpu& c, DiplomacyForm self, uint32_t index, TripleList list, uint8_t skip_peace);
+
 // The other party's words or the player's by the message (0x005161a0):
 // the AI's below 0x35, the player's from it.
 void diplomacy_form_print_any_message(rc::Cpu& c, DiplomacyForm self, int32_t message, int32_t arg);
@@ -382,5 +388,6 @@ CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_do_diplomacy, diplomacy_form_do_d
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_print_ai_message, diplomacy_form_print_ai_message);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_print_message, diplomacy_form_print_message);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_print_any_message, diplomacy_form_print_any_message);
+CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_param_offers, diplomacy_form_param_offers);
 CIV3_NATIVE(thiscall, civ3::ui::surface_wrap_line, surface_wrap_line);
 CIV3_NATIVE(thiscall, civ3::ui::diplomacy_form_ai_mood, diplomacy_form_ai_mood);
