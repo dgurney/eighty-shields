@@ -48,7 +48,7 @@ CIV3_RECOMPILED(message_log_reset);
 CIV3_RECOMPILED(main_screen_center_on);
 CIV3_HAND_WRITTEN(city_can_draft);
 CIV3_RECOMPILED(animator_run);
-CIV3_HAND_WRITTEN(tutorial_step);
+CIV3_HAND_WRITTEN(tutorial_city_screen_lessons);
 CIV3_HAND_WRITTEN(close_popups);
 CIV3_HAND_WRITTEN(tooltip_hide);
 CIV3_HAND_WRITTEN(play_sound_effect);
@@ -408,7 +408,7 @@ void city_form_show(rc::Cpu& c, CityForm self, uint32_t city_addr, int32_t opene
 	direct<city_draw_citizens>(c, city, surface_of(self), UiRect(c, self.citizens_box().addr), uint8_t{0});
 	call_virtual(c, self.addr, Window::present);
 	if (!static_cast<uint8_t>(call(c, civ3_is_multiplayer)) && Field<uint8_t>(c.mem, globals::tutorial_on))
-		call_method(c, civ3_tutorial_step, globals::tutorial);
+		call_method(c, civ3_tutorial_city_screen_lessons, globals::tutorial);
 	// The buttons of the controls: their pictures under the mouse and
 	// pressed, and the sound of the mouse over them, for the player's
 	// city; the first picture alone and no sound for another's.

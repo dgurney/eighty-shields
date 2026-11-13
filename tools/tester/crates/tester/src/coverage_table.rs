@@ -339,7 +339,7 @@ pub static EXCEPTIONS: &[Unreachable] = &[
     Unreachable {
         name: "city_form_draw_citizens",
         blocks: &[0x0042492C],
-        reason: "a null screen's surface: its only callers, tutorial_step's three calls (0x005b1990, 0x005b1a2e, 0x005b1aa7), pass the global screen (mov ecx, 0x740a00)",
+        reason: "a null screen's surface: its only callers, tutorial_city_screen_lessons's three calls (0x005b1990, 0x005b1a2e, 0x005b1aa7), pass the global screen (mov ecx, 0x740a00)",
     },
     Unreachable {
         name: "city_citizen_menu",

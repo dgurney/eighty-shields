@@ -452,7 +452,7 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x00425730, "city_form_center", 0, true),
     (0x0049d2b0, "advisors_can_close", 0, true),
     (0x004bf660, "city_draw_citizens", 3, true),
-    (0x005b18c0, "tutorial_step", 0, true),
+    (0x005b18c0, "tutorial_city_screen_lessons", 0, true),
     (0x00421b20, "city_form_close", 0, true),
     (0x0041bce0, "city_form_previous_city", 0, true),
     (0x0041bae0, "city_form_next_city", 0, true),

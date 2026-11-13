@@ -4204,7 +4204,7 @@ tutorial_initialize = { frame = [], registers = [] }
 tutorial_popup_delete = { frame = [], registers = [] }
 tutorial_popup_destruct = { frame = [], registers = [] }
 tutorial_set_on = { frame = [], registers = [] }
-tutorial_step = { frame = [], registers = [] }
+tutorial_city_screen_lessons = { frame = [], registers = [] }
 tutorial_unload = { frame = [], registers = [] }
 ui_styles_init = { frame = [], registers = [] }
 unit_activate = { frame = [], registers = [] }

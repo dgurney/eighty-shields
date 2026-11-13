@@ -304,6 +304,6 @@ void celebration(rc::Cpu& c, City city) {
 } // namespace civ3::cities
 
 CIV3_ADAPTER(city_celebration, civ3::cities::celebration);
-CIV3_ADAPTER(tutorial_step, civ3::tutorial::city_screen_lessons);
+CIV3_ADAPTER(tutorial_city_screen_lessons, civ3::tutorial::city_screen_lessons);
 CIV3_ADAPTER(tutorial_disorder_lesson, civ3::tutorial::disorder_lesson);
 CIV3_ADAPTER(city_disorder, civ3::cities::disorder);

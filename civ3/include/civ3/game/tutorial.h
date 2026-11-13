@@ -71,4 +71,4 @@ bool city_screen_lessons(rc::Cpu& c, Tutorial self);
 CIV3_NATIVE(thiscall, civ3::tutorial::unload, tutorial_unload);
 CIV3_NATIVE(thiscall, civ3::tutorial::set_on, tutorial_set_on);
 CIV3_NATIVE(thiscall, civ3::tutorial::disorder_lesson, tutorial_disorder_lesson);
-CIV3_NATIVE(thiscall, civ3::tutorial::city_screen_lessons, tutorial_step);
+CIV3_NATIVE(thiscall, civ3::tutorial::city_screen_lessons, tutorial_city_screen_lessons);

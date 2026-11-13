@@ -2172,7 +2172,7 @@ str_we_love_king = { address = 0x0068640c, size = 11 }
 str_we_love_king_over = { address = 0x006863fc, size = 15 }
 tutorial_file = { address = 0x0072eb88 }
 tutorial_key_civil_disorder = { address = 0x0072ebcc }
-# The keys of the city screen's lessons (tutorial_step).
+# The keys of the city screen's lessons (tutorial_city_screen_lessons).
 tutorial_key_first_city_management = { address = 0x0072ebd8 }
 tutorial_key_production_button = { address = 0x0072ebdc }
 tutorial_key_shields = { address = 0x0072ebe0 }
@@ -9880,7 +9880,7 @@ level = "native"
 # The city screen's lessons (civ3/game/city_disorder.cpp), which its one
 # caller, city_form_show (civ3/ui/city_form.cpp), asks where the tutorial
 # runs outside a network game, with the global screen drawn as it shows.
-[tutorial_step]
+[tutorial_city_screen_lessons]
 address = 0x005b18c0
 args = ["ecx=tutorial-lessons"]
 globals = { map = "map-world", map_zoomed = "map-view", city_form = "city-form-at-global-lists", tutorial_file = "image", tutorial_key_first_city_management = "image", tutorial_key_production_button = "image", tutorial_key_shields = "image", tutorial_key_citizens = "image" }
@@ -24043,7 +24043,7 @@ level = "native"
 
 # The screen's methods that recompiled callers call: the network's change
 # of the city's order (0x00476d80) loads its unit's animation, and the
-# tutorial's steps (tutorial_step) draw the citizens.
+# tutorial's city screen lessons (tutorial_city_screen_lessons) draw the citizens.
 [city_form_load_unit_art]
 address = 0x00424950
 args = ["ecx=city-form", "city-form-unit-type"]

@@ -2051,7 +2051,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             cx.st.write(at + 0x1C, &[cx.rng.randrange_to(2) as u8]);
             cx.st.write32(at + 0x5C, *cx.rng.choice_ref(&[0, 0, 1, 3]));
             write_table(cx, at + 0xD0, &[(0x170, "thiscall6")])?;
-            if cx.ctx.function == "tutorial_step" {
+            if cx.ctx.function == "tutorial_city_screen_lessons" {
                 // The city screen's lessons: given or not yet, their counts and flags of what shows,
                 // and its popup's place and flags, which the shields' lesson moves the screen's
                 // window to and sets a bit of.
