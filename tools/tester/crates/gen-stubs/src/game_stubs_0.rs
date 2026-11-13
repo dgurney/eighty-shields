@@ -719,6 +719,11 @@ fn game_stubs_0_6(t: &mut Tables) {
     // Its vtable a table whose slot 0x170, which the text's setters call
     // (popup_set_text_key and popup_form_set_text, or their code inlined),
     // is a callback.
+    // A popup's check boxes' bits (popup_setters.cpp), of a popup that
+    // popup_construct's stub made, which holds none: the boxes the person
+    // checked, and their setting, which the call log has.
+    t.game("popup_checked", g(0, rl(&["ret"])).this().game());
+    t.game("popup_set_checked", g(1, rl(&["ret 4"])).this().game());
     t.game("popup_construct", g(0, cat(&[&l(&[&format!("mov dword ptr [{POPUP_ANCHOR:#x}], ecx"),
         &format!("mov dword ptr [ecx], {SLOT_POPUP_VTABLE:#x}"),
         &format!("mov dword ptr [{:#x}], offset C_popup_text", SLOT_POPUP_VTABLE + 0x170),

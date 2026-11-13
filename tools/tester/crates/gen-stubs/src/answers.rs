@@ -338,6 +338,7 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
     // The objects it makes or finds.
     d.insert("continent_construct", this(""));
     d.insert("popup_construct", this(""));
+    d.insert("popup_checked", span(0, 0x1FFFF, "the bits of the boxes checked, of up to 17"));
     d.insert("sprite_construct", this(""));
     d.insert("surface_construct", this(""));
     d.insert("font_get", pointer("a font of the table", false));

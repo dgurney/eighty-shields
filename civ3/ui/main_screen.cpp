@@ -89,7 +89,11 @@ CIV3_HAND_WRITTEN(player_count_wonders_with_small_flag);
 CIV3_RECOMPILED(main_screen_l_key);
 CIV3_HAND_WRITTEN(game_menu_show);
 CIV3_RECOMPILED(main_screen_m_key);
-CIV3_RECOMPILED(main_screen_n_key);
+CIV3_HAND_WRITTEN(main_screen_clean_map_popup);
+CIV3_HAND_WRITTEN(popup_form_set_text);
+CIV3_HAND_WRITTEN(popup_checked);
+CIV3_HAND_WRITTEN(popup_set_checked);
+CIV3_HAND_WRITTEN(prefs_write_setup);
 CIV3_RECOMPILED(p_key_toggle);
 CIV3_RECOMPILED(player_p_key);
 CIV3_HAND_WRITTEN(main_screen_retire);
@@ -1653,7 +1657,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 			method_at(c, depth, civ3_main_screen_m_key, self.addr);
 			return 1;
 		}
-		rc::wr32(c.mem, globals::unknown_009ea07c, rc::rd32(c.mem, globals::clean_map));
+		rc::wr32(c.mem, globals::clean_map_bits, rc::rd32(c.mem, globals::clean_map));
 		if (debug(1)) game.debug_bits() &= ~1u;
 		else game.debug_bits() |= 1;
 		refresh(self.addr);
@@ -1667,7 +1671,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 		}
 		return 1;
 	case 'N':
-		if (ctrl) method_at(c, depth, civ3_main_screen_n_key, self.addr);
+		if (ctrl) method_at(c, depth, civ3_main_screen_clean_map_popup, self.addr);
 		else issue(0x40010000);
 		return 1;
 	case 'o':
@@ -1882,6 +1886,61 @@ constexpr GamePopupInlines player_inlines{Inline::once, Inline::whole, Inline::o
 
 } // namespace
 
+namespace {
+
+// The clean map popup's destructor as the original inlines it: the choices'
+// list's members, both lists' arena parts and both buttons' members.
+constexpr GamePopupInlines clean_map_inlines{Inline::once, Inline::once, Inline::once, Inline::once, Inline::once};
+// Its check boxes in order, each with the clean map's bits it stands for
+// (the first the three of 1 to 3 together).
+constexpr uint32_t clean_map_boxes[] = {0xe, 0x10, 0x4000, 0x20, 0x80, 0x400, 0x800, 0x1000, 0x40, 0x8000, 0x200, 0x2000, 0x10000};
+// The debug bit of the clean map's being on.
+constexpr uint32_t clean_map_on = 1;
+
+} // namespace
+
+void main_screen_clean_map_popup(rc::Cpu& c, MainScreen self) {
+	// A popup on the stack where the original has it (CLEAN_MAP_PREFS),
+	// its boxes checked by the map's bits; what was chosen becomes the
+	// map's bits and the game's, which the setup's file keeps. With the
+	// clean map on, the map is drawn anew where they changed; else it is
+	// turned on and the screen redrawn.
+	constexpr uint32_t depth = 0x26d0, popup_at = 0x26c0;
+	const uint32_t popup = c.esp - popup_at;
+	construct_game_popup(c, depth, GamePopup(c, popup));
+	const uint32_t old = rc::rd32(c.mem, globals::clean_map_bits);
+	method_at(c, depth, civ3_popup_form_set_text, popup, {globals::script_path, globals::str_clean_map_prefs, 0xffffffff, 0, 0x41, 0});
+	for (uint32_t k = 0; k < std::size(clean_map_boxes); ++k) {
+		const uint32_t checked = method_at(c, depth, civ3_popup_checked, popup);
+		const uint32_t bit = 1u << k;
+		method_at(c, depth, civ3_popup_set_checked, popup, {old & clean_map_boxes[k] ? checked | bit : checked & ~bit});
+	}
+	if (static_cast<int32_t>(method_at(c, depth, civ3_popup_show, popup, {0, 0})) >= 0) {
+		uint32_t bits = old;
+		for (uint32_t k = 0; k < std::size(clean_map_boxes); ++k) {
+			const uint32_t checked = method_at(c, depth, civ3_popup_checked, popup);
+			bits = (checked >> k) & 1 ? bits | clean_map_boxes[k] : bits & ~clean_map_boxes[k];
+		}
+		rc::wr32(c.mem, globals::clean_map_bits, bits);
+		rc::wr32(c.mem, globals::clean_map, bits);
+		call_at(c, depth, civ3_prefs_write_setup);
+		const Game game = the_game(c);
+		const auto network = [&] {
+			if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer))) game.debug_bits() = game.debug_bits() & ~0x0cu;
+		};
+		network();
+		if (game.debug_bits() & clean_map_on) {
+			if (bits != old) Animator(c, self.addr + MainScreen::animator_at).map_redraw() = 1;
+		} else {
+			rc::wr32(c.mem, globals::clean_map_bits, rc::rd32(c.mem, globals::clean_map));
+			network();
+			game.debug_bits() = game.debug_bits() & clean_map_on ? game.debug_bits() & ~clean_map_on : game.debug_bits() | clean_map_on;
+			virtual_at(c, depth, self.addr, 0x124);
+		}
+	}
+	destruct_game_popup<clean_map_inlines>(c, depth, GamePopup(c, popup));
+}
+
 int32_t main_screen_choose_player(rc::Cpu& c, MainScreen, int32_t chosen, int32_t first) {
 	// A popup on the stack where the original has it ("EDITORWHO"), of the
 	// civilizations' nouns of the players in the game from `first` on,
@@ -1911,6 +1970,7 @@ int32_t main_screen_choose_player(rc::Cpu& c, MainScreen, int32_t chosen, int32_
 
 CIV3_ADAPTER(main_screen_map_message, civ3::ui::main_screen_map_message);
 CIV3_ADAPTER(main_screen_choose_player, civ3::ui::main_screen_choose_player);
+CIV3_ADAPTER(main_screen_clean_map_popup, civ3::ui::main_screen_clean_map_popup);
 CIV3_ADAPTER(main_screen_right_click_tile, civ3::ui::main_screen_right_click_tile);
 CIV3_ADAPTER(main_screen_next_unit, civ3::ui::main_screen_next_unit);
 CIV3_ADAPTER(main_screen_assemble_units, civ3::ui::main_screen_assemble_units);

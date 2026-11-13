@@ -1313,8 +1313,12 @@ map_zoomed = { address = 0x009c7340, size = 1 }
 # interface's menu button and Ctrl-M show (game_menu_show).
 game_menu = { address = 0x00b42a30 }
 p_key_object = { address = 0x00c728c8 }
+# The clean map's preferences (CLEAN_MAP_PREFS: what the map leaves out),
+# the game's, and the bits the map is drawn by, which take the game's as the
+# turns start and as Ctrl-M turns the clean map (debug bit 0) on or off.
 clean_map = { address = 0x00a52c44 }
-unknown_009ea07c = { address = 0x009c787c }
+clean_map_bits = { address = 0x009c787c }
+str_clean_map_prefs = { address = 0x007295f0, size = 16 }
 # The range of a mode around a tile that the map shows (main_screen_set_mode_range):
 # whether it is shown, the range and the tile.
 map_range_shown = { address = 0x009c785c }
@@ -6961,9 +6965,12 @@ globals = { map = "map-world", multiplayer_state = "enum:7", "popup_vtable+0x170
 returns = "none"
 level = "native"
 
-[main_screen_n_key]
+[main_screen_clean_map_popup]
 address = 0x004ec5a0
-recompiled = true
+args = ["ecx=main-screen-keys"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,8,9,0xc,0xd", clean_map_bits = "int32", clean_map = "int32" }
+returns = "none"
+level = "native"
 
 [p_key_toggle]
 address = 0x00588610
