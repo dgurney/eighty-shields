@@ -20,6 +20,8 @@
 CIV3_HAND_WRITTEN(resource_is_tradable);
 CIV3_HAND_WRITTEN(resource_is_luxury);
 CIV3_HAND_WRITTEN(resource_is_strategic);
+CIV3_HAND_WRITTEN(surface_fill);
+CIV3_HAND_WRITTEN(sprite_draw_keyed);
 
 namespace {
 
@@ -203,8 +205,39 @@ void add_levels(Cpu& c, Palace self, int32_t player) {
 	}
 }
 
+// The palace's view drawn with the parts its palace may build next, where it
+// has levels to build: its surface cleared (to colour 0xff), then each part
+// of the style shown that is not built at its place and whose places to be
+// built first all are, at its place on the picture, which is centred on the
+// screen. The style and the palace are read anew for each part, and the
+// style's arrays by it whatever it is, as the original's.
+void draw_choices(rc::Cpu& c, PalaceView self) {
+	constexpr uint32_t depth = 0x1c;
+	const int32_t sw = Field<int32_t>(c.mem, globals::screen_width), sh = Field<int32_t>(c.mem, globals::screen_height);
+	const int32_t ox = (sw - self.width()) / 2, oy = (sh - self.height()) / 2;
+	if (!Palace(c, self.palace()).levels_to_build()) return;
+	const uint32_t surface = self.addr + offsetof(PalaceViewLayout, surface);
+	method_at(c, depth, civ3_surface_fill, surface, {0, 0, static_cast<uint32_t>(sw), static_cast<uint32_t>(sh), 0xff});
+	const auto of_style = [&](uint32_t at) {
+		return rc::rd32(c.mem, self.addr + at + 4 * static_cast<uint32_t>(self.style().get()));
+	};
+	const auto rd = [&](uint32_t at) { return static_cast<int32_t>(rc::rd32(c.mem, at)); };
+	for (int32_t i = 0; i < static_cast<int32_t>(of_style(offsetof(PalaceViewLayout, part_counts))); ++i) {
+		const int32_t count = static_cast<int32_t>(of_style(offsetof(PalaceViewLayout, part_counts)));
+		const uint32_t built = Palace(c, self.palace()).built();
+		if (built & (1u << (static_cast<uint32_t>(i) & 31)) || i < 0 || i > count) continue;
+		const uint32_t needs = rc::rd32(c.mem, of_style(offsetof(PalaceViewLayout, part_needs)) + 4 * static_cast<uint32_t>(i));
+		if ((needs & built) != needs) continue;
+		const uint32_t place = self.places() + 8 * static_cast<uint32_t>(i);
+		const uint32_t sprite = of_style(offsetof(PalaceViewLayout, style_sprites)) + PalaceView::sprite_size * static_cast<uint32_t>(i);
+		method_at(c, depth, civ3_sprite_draw_keyed, sprite,
+		          {surface, static_cast<uint32_t>(rd(place) + ox), static_cast<uint32_t>(rd(place + 4) + oy), static_cast<uint32_t>(i), 0});
+	}
+}
+
 } // namespace civ3::palaces
 
 CIV3_ADAPTER(palace_stage, civ3::palaces::stage);
 CIV3_ADAPTER(palace_earn_upgrade, civ3::palaces::earn_upgrade);
 CIV3_ADAPTER(palace_add_levels, civ3::palaces::add_levels);
+CIV3_ADAPTER(palace_view_draw_choices, civ3::palaces::draw_choices);

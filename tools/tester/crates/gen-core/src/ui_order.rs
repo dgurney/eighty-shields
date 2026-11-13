@@ -349,6 +349,7 @@ pub const UI_ORDER: &[&str] = &[
     "closing-popup-or-null",
     "progress-gui",
     "command-gui",
+    "palace-view",
     "bits-surface",
     "either-format-jgl",
     "text-room",

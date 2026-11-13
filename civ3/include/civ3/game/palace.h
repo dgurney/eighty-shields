@@ -50,36 +50,53 @@ struct Palace : View<Palace, PalaceLayout> {
 
 inline Array<Palace, Palace::count> the_palaces(const rc::Cpu& c) { return {c.mem, globals::palaces}; }
 
-// The palace's view, as far as its start-up writes it: three rows of five
-// dwords [what: not known] and the dwords around the one its reset sets
-// (0x0057b540) to -1.
+// The palace's view, as far as its start-up and its drawing of the parts to
+// choose read it: the palace it shows, its picture's size, the five styles'
+// parts (sprites of 0x2c bytes, how many, and the places each needs built
+// first, a mask each), its surface, the parts' places on the picture, and
+// the style shown.
 struct PalaceViewLayout {
 	static constexpr bool partial = true;
 
-	uint8_t pad0[0x3140];
-	int32_t unknown_3140[5];           // 0x3140
-	uint8_t pad1[0x340c - 0x3154];
-	int32_t unknown_340c;              // 0x340c
-	int32_t unknown_3410;              // 0x3410, -1 from the reset
-	int32_t unknown_3414[5];           // 0x3414
-	int32_t unknown_3428[5];           // 0x3428
+	uint8_t pad0[0x574];
+	uint32_t palace;                   // 0x574, the Palace it shows
+	uint8_t pad0a[0x312c - 0x578];
+	int32_t width;                     // 0x312c, its picture's
+	int32_t height;                    // 0x3130
+	uint8_t pad0b[0x3140 - 0x3134];
+	uint32_t style_sprites[5];         // 0x3140, each style's parts' sprites, 0x2c bytes each
+	uint8_t surface[0x340c - 0x3154];  // 0x3154, the surface it draws on
+	uint32_t places;                   // 0x340c, the parts' places on the picture, an (x, y) each
+	int32_t style;                     // 0x3410, the style shown, -1 from the reset
+	int32_t part_counts[5];            // 0x3414, each style's parts
+	uint32_t part_needs[5];            // 0x3428, each style's parts' places to be built first, a mask each
 	int32_t unknown_343c;              // 0x343c
 	int32_t unknown_3440;              // 0x3440
 };
-static_assert(offsetof(PalaceViewLayout, unknown_3140) == 0x3140);
-static_assert(offsetof(PalaceViewLayout, unknown_340c) == 0x340c);
-static_assert(offsetof(PalaceViewLayout, unknown_3410) == 0x3410);
-static_assert(offsetof(PalaceViewLayout, unknown_3414) == 0x3414);
-static_assert(offsetof(PalaceViewLayout, unknown_3428) == 0x3428);
+static_assert(offsetof(PalaceViewLayout, palace) == 0x574);
+static_assert(offsetof(PalaceViewLayout, width) == 0x312c);
+static_assert(offsetof(PalaceViewLayout, style_sprites) == 0x3140);
+static_assert(offsetof(PalaceViewLayout, surface) == 0x3154);
+static_assert(offsetof(PalaceViewLayout, places) == 0x340c);
+static_assert(offsetof(PalaceViewLayout, style) == 0x3410);
+static_assert(offsetof(PalaceViewLayout, part_counts) == 0x3414);
+static_assert(offsetof(PalaceViewLayout, part_needs) == 0x3428);
 static_assert(offsetof(PalaceViewLayout, unknown_343c) == 0x343c);
 static_assert(offsetof(PalaceViewLayout, unknown_3440) == 0x3440);
 
 struct PalaceView : View<PalaceView, PalaceViewLayout> {
 	using View::View;
-	CIV3_FIELDS(unknown_3140, unknown_340c, unknown_3410, unknown_3414, unknown_3428, unknown_343c, unknown_3440)
+	CIV3_FIELDS(palace, width, height, style_sprites, surface, places, style, part_counts, part_needs, unknown_343c,
+	            unknown_3440)
+
+	static constexpr uint32_t sprite_size = 0x2c;
 };
 
 namespace palaces {
+
+// The palace's view drawn with the parts its palace may build next
+// (0x0057cb40).
+void draw_choices(rc::Cpu& c, PalaceView self);
 
 // The stage of the palace (0x0057d6c0), which the City View draws the city
 // of its owner's capital by: 3 with all of places 1 to 16 built, else 2
@@ -100,3 +117,4 @@ void add_levels(rc::Cpu& c, Palace self, int32_t player);
 CIV3_NATIVE(thiscall, civ3::palaces::stage, palace_stage);
 CIV3_NATIVE(thiscall, civ3::palaces::earn_upgrade, palace_earn_upgrade);
 CIV3_NATIVE(thiscall, civ3::palaces::add_levels, palace_add_levels);
+CIV3_NATIVE(thiscall, civ3::palaces::draw_choices, palace_view_draw_choices);

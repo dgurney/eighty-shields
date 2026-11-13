@@ -2424,6 +2424,7 @@ palace_add_levels = { frame = [], registers = [] }
 palace_construct = { frame = [], registers = [] }
 palace_earn_upgrade = { frame = [], registers = [] }
 palace_stage = { frame = [], registers = [] }
+palace_view_draw_choices = { frame = [], registers = [] }
 palace_view_init = { frame = [], registers = [] }
 palace_view_initialize = { frame = [], registers = [] }
 palaces_destroy = { frame = [], registers = [] }

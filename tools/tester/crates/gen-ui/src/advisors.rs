@@ -581,6 +581,46 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             }
             int(at)
         }
+        "palace-view" => {
+            // The palace's view as its drawing of the parts to choose reads it: its palace (0x574), with
+            // levels to build or none and some places built; its picture's size (0x312c); its surface
+            // (0x3154), the drawing world's; the style shown (0x3410) and that style's parts: their count,
+            // sprites (the drawing world's), places and the places each needs built first, of those
+            // before it. The other styles' arrays are none.
+            let at = place(cx, 0x3444)?;
+            let palace = place(cx, 0xB0)?;
+            let levels = cx.rng.choice(&[0, 1, 1, 2]);
+            let built = cx.rng.getrandbits(32) & cx.rng.choice(&[0, 0xFF, 0xFFFF, 0xFFFF_FFFF]);
+            cx.st.write(palace + 0xA8, &words(&[built, levels]));
+            cx.st.write(at + 0x574, &d(palace));
+            let (w, h) = *cx.rng.choice_ref(&[(1024, 768), (800, 600)]);
+            cx.st.write(at + 0x312C, &words(&[w, h]));
+            let surface = civ3_gen_engine::drawing::value_int(cx, "drawing-surface-live", None)?;
+            let bytes = read(cx, surface, 0x2B8);
+            cx.st.write(at + 0x3154, &bytes);
+            let style = cx.rng.randrange(0, 5);
+            let count = cx.rng.choice(&[0, 1, 5, 18, 24]);
+            let sprites = place(cx, (0x2C * count).max(4))?;
+            let places = place(cx, (8 * count).max(4))?;
+            let needs = place(cx, (4 * count).max(4))?;
+            for i in 0..count {
+                let s = civ3_gen_engine::drawing::value_int(cx, "drawing-sprite", None)?;
+                let bytes = read(cx, s, 0x2C);
+                cx.st.write(sprites + 0x2C * i, &bytes);
+                let (x, y) = (cx.rng.randrange(0, 900), cx.rng.randrange(0, 600));
+                cx.st.write(places + 8 * i, &words(&[x, y]));
+                let need = if i == 0 { 0 } else { cx.rng.getrandbits(32) & ((1i64 << i.min(31)) - 1) & cx.rng.choice(&[0, 0x3, 0xFFFF_FFFF]) };
+                cx.st.write(needs + 4 * i, &d(need));
+            }
+            cx.st.write(at + 0x340C, &words(&[places, style]));
+            for k in 0..5 {
+                let mine = k == style;
+                cx.st.write(at + 0x3140 + 4 * k, &d(if mine { sprites } else { 0 }));
+                cx.st.write(at + 0x3414 + 4 * k, &d(if mine { count } else { 0 }));
+                cx.st.write(at + 0x3428 + 4 * k, &d(if mine { needs } else { 0 }));
+            }
+            int(at)
+        }
         "labels-path" => {
             // The labels' file loaded last (loaded_labels_path, a global's bytes): none, the one the load
             // resolves (Text\labels.txt, which scenario_resolve's stub gives as is) in either case, or another.
@@ -763,6 +803,7 @@ pub fn module() -> Module {
         KindDecl::new("closing-popup-or-null", 1),
         kind("progress-gui", 1, &["thiscall1", "thiscall4"]).wide(),
         kind("command-gui", 1, &["thiscall0"]).wide(),
+        KindDecl::new("palace-view", 1),
         kind("bits-surface", 1, &["thiscall0"]),
         kind("either-format-jgl", 1, &["drawing_rgb565"]),
         KindDecl::new("building-index", 1),

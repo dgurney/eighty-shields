@@ -8202,6 +8202,15 @@ level = "native"
 
 # Its callers' achievements are a bit each (palace.cpp, unit_move.cpp,
 # player_techs.cpp, main_screen.cpp).
+# The palace's view's parts to choose drawn, as its screen shows and builds
+# (0x0057c788, 0x0057c930, 0x0057ca53).
+[palace_view_draw_choices]
+address = 0x0057cb40
+args = ["ecx=palace-view"]
+globals = { screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024", jgl = "drawing-jgl" }
+returns = "none"
+level = "readable"
+
 [palace_earn_upgrade]
 address = 0x0057ccd0
 args = ["ecx=palace", "one-of:1,2,4,0x80,0x8000000,0x40000000,0x80000000"]

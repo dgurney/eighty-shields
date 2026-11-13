@@ -116,11 +116,11 @@ void advisors_init(rc::Cpu& c, AdvisorsForm self) {
 
 void palace_view_init(rc::Cpu& c, PalaceView self) {
 	for (uint32_t k = 0; k < 5; ++k) {
-		self.unknown_3140()[k] = 0;
-		self.unknown_3428()[k] = 0;
-		self.unknown_3414()[k] = 0;
+		self.style_sprites()[k] = 0;
+		self.part_needs()[k] = 0;
+		self.part_counts()[k] = 0;
 	}
-	self.unknown_340c() = 0;
+	self.places() = 0;
 	// Each palace as palace_reset (0x0057cd70) resets it.
 	for (uint32_t p = 0; p < Palace::count; ++p) {
 		const Palace palace = the_palaces(c)[p];
@@ -131,7 +131,7 @@ void palace_view_init(rc::Cpu& c, PalaceView self) {
 		palace.built() = 0;
 	}
 	self.unknown_343c() = 0;
-	self.unknown_3410() = -1;
+	self.style() = -1;
 	self.unknown_3440() = -1;
 }
 
