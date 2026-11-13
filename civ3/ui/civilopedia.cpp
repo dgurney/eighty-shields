@@ -95,7 +95,7 @@ void drop_article(rc::Cpu& c, uint32_t name) {
 // Its entries and the kinds' tables of links freed: the tables of the first
 // sixteen kinds alone, at the entries' indexes.
 void civilopedia_clear(rc::Cpu& c, Civilopedia self) {
-	if (const uint32_t entries = self.entries()) {
+	if (self.entries()) {
 		for (int32_t k = 0; k < self.count(); ++k) {
 			if (k < 0x10 && self.links()[u32(k)]) {
 				direct<crt::operator_delete>(c, gaddr<void>(self.links()[u32(k)]));

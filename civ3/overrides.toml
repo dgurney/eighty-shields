@@ -36006,12 +36006,18 @@ level = "native"
 
 # The base's own slots: a toggle of its flag at 0x2b8 (0x110), its deleting
 # destructor (0xc), a forward to its slot 0x50 (0x11c) and its draw of
-# five layers (0x50). They are in no vtable but the base's, which only
-# map_renderer_base_construct stores (civ3/ui/map_renderer.cpp); its one
-# caller, map_renderer_construct (0x004c2980), stores map_renderer_vtable
-# over it (0x004c2f59) after its members' constructors and no virtual call,
-# and nothing takes the base vtable's address otherwise, so nothing calls
-# them.
+# five layers (0x50). They are in no vtable but the base's
+# (map_renderer_base_vtable, 0x00670868), whose address the image holds
+# once: map_renderer_base_construct's store (0x005f442a; its hand-written
+# copy in civ3/ui/map_renderer.cpp), after which it makes no call. Its one
+# caller, map_renderer_construct (0x004c2980), then runs only its members'
+# constructors (sprite_construct and eh_vector_constructor_iterator on
+# them, 0x004c29af to 0x004c2f4e) before it stores map_renderer_vtable
+# over it (0x004c2f59). No destructor installs it again: the derived one's
+# base destructor, map_renderer_base_destruct (0x004c8040), is a jump to
+# surface_destruct, which stores surface_vtable before its first call, and
+# that is also what an unwind of the constructor runs. So no virtual call
+# runs while the base's vtable is installed, and nothing calls them.
 [map_renderer_base_toggle]
 address = 0x005f4480
 recompiled = true
