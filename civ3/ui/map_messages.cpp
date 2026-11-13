@@ -33,6 +33,7 @@ CIV3_HAND_WRITTEN(main_screen_tile_to_point);
 CIV3_HAND_WRITTEN(main_screen_center_on);
 CIV3_HAND_WRITTEN(map_message_rect);
 CIV3_HAND_WRITTEN(animator_end_message);
+CIV3_HAND_WRITTEN(timer_construct);
 
 namespace civ3::ui {
 
@@ -177,6 +178,22 @@ uint32_t map_message_rect(rc::Cpu& c, MapMessage self) {
 	return self.rect().addr;
 }
 
+MapMessage map_message_construct(rc::Cpu& c, MapMessage self) {
+	method_at(c, 4, civ3_timer_construct, self.timer().addr);
+	self.vtable() = globals::map_message_vtable;
+	self.waiting() = 0;
+	self.lowered() = 0;
+	self.on_screen() = 0;
+	rc::wr8(c.mem, self.text().addr, 0);
+	self.font() = 0;
+	self.flags() = 0xffffffff;
+	self.back_color() = -1;
+	self.color() = 0xffffffff;
+	self.x() = -1;
+	self.y() = -1;
+	return self;
+}
+
 uint32_t map_message_first_second(rc::Cpu& c, uint32_t message) {
 	// The first second over, the timer starts its time again in four.
 	if (!message) return 0;
@@ -195,6 +212,7 @@ uint32_t map_message_time_restart(rc::Cpu& c, uint32_t message) {
 
 } // namespace civ3::ui
 
+CIV3_ADAPTER(map_message_construct, civ3::ui::map_message_construct);
 CIV3_ADAPTER(map_message_show, civ3::ui::map_message_show);
 CIV3_ADAPTER(map_message_draw, civ3::ui::map_message_draw);
 CIV3_ADAPTER(map_message_rect, civ3::ui::map_message_rect);

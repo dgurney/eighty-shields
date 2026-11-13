@@ -16,7 +16,7 @@ namespace civ3 {
 // above a tile, shown from shown_at for `duration` milliseconds of
 // timeGetTime's, and drawn by the animator while it is in its messages.
 struct MapMessageLayout {
-	uint8_t pad0[0x4];
+	uint32_t vtable;                   // 0x000, map_message_vtable
 	uint8_t waiting;                   // 0x004, set for its first second, which a waiting show waits out
 	uint8_t pad0a[0x8 - 0x5];
 	uint32_t font;                     // 0x008, the font its text is drawn in
@@ -47,7 +47,7 @@ static_assert(sizeof(MapMessageLayout) == 0x170);
 
 struct MapMessage : View<MapMessage, MapMessageLayout> {
 	using View::View;
-	CIV3_FIELDS(waiting, font, flags, back_color, color, x, y, index, lowered, on_screen, shown, rect, timer, text, shown_at, duration)
+	CIV3_FIELDS(vtable, waiting, font, flags, back_color, color, x, y, index, lowered, on_screen, shown, rect, timer, text, shown_at, duration)
 };
 
 // A list of unit ids (C3X's UnitIDList), 0x10 bytes, and its nodes, 0x10
@@ -449,6 +449,9 @@ namespace ui {
 // screen's surface `screen` (0x004d7d40); its place on the screen, which it gives
 // (0x004d7dc0); and its timer's callbacks, the first second's end
 // (0x004ee500) and its time's restart (0x004ee4e0).
+// A map message made (0x004ee490): its timer, no text, not shown, no font,
+// its colours, flags and tile -1.
+MapMessage map_message_construct(rc::Cpu& c, MapMessage self);
 void map_message_show(rc::Cpu& c, MapMessage self, int32_t x, int32_t y, gaddr<const char> key, uint8_t wait);
 void map_message_draw(rc::Cpu& c, MapMessage self, uint32_t surface, uint32_t screen);
 uint32_t map_message_rect(rc::Cpu& c, MapMessage self);
@@ -1084,6 +1087,7 @@ CIV3_NATIVE(thiscall, civ3::ui::menu_unit_item_assign, menu_unit_item_assign);
 CIV3_NATIVE(cdecl, civ3::ui::menu_units_before, menu_units_before);
 CIV3_NATIVE(thiscall, civ3::ui::menu_unit_item_before, menu_unit_item_before);
 CIV3_NATIVE(thiscall, civ3::ui::menu_unit_item_write_text, menu_unit_item_write_text);
+CIV3_NATIVE(thiscall, civ3::ui::map_message_construct, map_message_construct);
 CIV3_NATIVE(thiscall, civ3::ui::map_message_show, map_message_show);
 CIV3_NATIVE(thiscall, civ3::ui::map_message_draw, map_message_draw);
 CIV3_NATIVE(thiscall, civ3::ui::map_message_rect, map_message_rect);

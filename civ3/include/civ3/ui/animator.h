@@ -153,6 +153,10 @@ void animator_collect_units(rc::Cpu& c, Animator self);
 // removed (from the list only) and a finished one's time set 500 ms on; and
 // the battle's effects'.
 void animator_queue_animations(rc::Cpu& c, Animator self, biq::IntVector v);
+// The animator made (0x004ee7c0): its three vectors empty, their
+// allocators 0, its marker's animation constructed, no units, messages or
+// timers, its flags clear and its rectangle empty.
+Animator animator_construct(rc::Cpu& c, Animator self);
 // The map's list of tiles to redraw (main_screen.h's map_list, an MSVC
 // vector of their x and y words) with [first, last) erased: the rest moved
 // down, the freed places set to -1 (0x004f0cd0); gives `first`.
@@ -178,3 +182,4 @@ CIV3_NATIVE(thiscall, civ3::ui::animator_forget_unit, animator_forget_unit);
 CIV3_NATIVE(thiscall, civ3::ui::animator_draw_units, animator_draw_units);
 CIV3_NATIVE(thiscall, civ3::ui::animator_collect_units, animator_collect_units);
 CIV3_NATIVE(thiscall, civ3::ui::animator_queue_animations, animator_queue_animations);
+CIV3_NATIVE(thiscall, civ3::ui::animator_construct, animator_construct);

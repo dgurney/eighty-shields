@@ -2270,6 +2270,7 @@ str_slash = { address = 0x0072953c, size = 2 }
 str_indent = { address = 0x00729544, size = 4 }
 str_star = { address = 0x00729540, size = 2 }
 str_comma = { address = 0x006850cc, size = 2 }
+map_message_vtable = { address = 0x0066b6e0 }
 # The sideways shake of an erupting volcano's tile, in pixels, by the tile's
 # unknown_38 (volcano_offset).
 volcano_shake = { address = 0x0072f448, size = 64 }
@@ -22015,6 +22016,17 @@ address = 0x004f0b90
 args = ["ecx=view-animator", "buffer:4", "buffer:4", "map-x", "map-y", "one-of:0,1", "one-of:0,1"]
 globals = { map = "map-world" }
 returns = "none"
+level = "native"
+
+[animator_construct]
+address = 0x004ee7c0
+args = ["ecx=pointer:0x1af0"]
+level = "native"
+
+[map_message_construct]
+address = 0x004ee490
+args = ["ecx=pointer:0x170"]
+globals = { jgl = "object:jgl_hwnd@0x20,thiscall0@0x150", timer_vtable = "image" }
 level = "native"
 
 [animator_draw_marker]

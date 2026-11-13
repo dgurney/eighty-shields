@@ -240,6 +240,12 @@ pub static KNOWN: &[Known] = &[
         states: 82,
     },
     Known {
+        pattern: "^override animator_construct \\| ",
+        reason: "its three vectors' allocators (the animations' at 0x18dc, the battle effects' at 0x18ec, the battle units' at 0x18fc), an empty class's byte that the original copies from its frame's [esp+3] and [esp+0bh], which nothing set (0x004ee7d8, 0x004ee7fe, 0x004ee81e), and which nothing reads: the vectors' code (int_vector_erase, int_vector_insert, the animator's and the strikes' readers) copies and compares only their pointers, and the value hash and the saves leave the animator out; the hand-written one writes 0: those bytes only",
+        allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x18dc, size: 0x1 }, Range { base: Base::Reg("ecx"), offset: 0x18ec, size: 0x1 }, Range { base: Base::Reg("ecx"), offset: 0x18fc, size: 0x1 }], ..NONE },
+        states: 69,
+    },
+    Known {
         pattern: "^override menu_unit_items_resize \\| civ3_menu_unit_items_resize against ",
         reason: "an item's padding (0xb), which the original copies with the item's dword at 8 from the item it copies, and so from the blank items its constructor and main_screen_open_right_click_menu make on their stacks (0x004e8760, 0x004e8ac0) over bytes nothing set (dead-copies.toml's stores), and which nothing reads: the items' readers (menu_unit_item_construct, _assign, _before and _write_text, main_screen_open_right_click_menu) read 0 to 0xa only; the hand-written ones copy the item's fields: that byte of the list's items only",
         allow: Allow { ranges: &[Range { base: Base::Elements("ecx", 0xc), offset: 0xb, size: 0x1 }], ..NONE },

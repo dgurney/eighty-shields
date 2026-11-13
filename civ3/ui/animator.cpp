@@ -28,6 +28,7 @@ CIV3_HAND_WRITTEN(main_screen_unit_at);
 CIV3_HAND_WRITTEN(player_sees_tile);
 CIV3_RECOMPILED(unit_seen_by);
 CIV3_HAND_WRITTEN(animator_queue_animations);
+CIV3_RECOMPILED(animation_construct);
 CIV3_RECOMPILED(int_vector_erase);
 CIV3_HAND_WRITTEN(city_at);
 CIV3_RECOMPILED(animation_complete);
@@ -729,6 +730,33 @@ void animator_queue_animations(rc::Cpu& c, Animator self, biq::IntVector v) {
 		method_at(c, depth, civ3_int_vector_insert, v.addr, {v.last().get(), 1, effects.first().get() + 4 * j});
 }
 
+Animator animator_construct(rc::Cpu& c, Animator self) {
+	// The vectors empty, their allocators (an empty class's byte, which
+	// nothing reads) 0: the original's copy a byte of its frame that nothing
+	// set (a known difference).
+	constexpr uint32_t depth = 0x1c;
+	for (const biq::IntVector v : {self.animations(), self.battle_effects(), self.battle_units()}) {
+		v.allocator() = 0;
+		rc::wr32(c.mem, v.addr + 4, 0);
+		rc::wr32(c.mem, v.addr + 8, 0);
+		rc::wr32(c.mem, v.addr + 0xc, 0);
+	}
+	method_at(c, depth, civ3_animation_construct, self.marker().addr);
+	self.moving_count() = 0;
+	self.timer_count() = 0;
+	self.message_count() = 0;
+	self.battle_shown() = 0;
+	self.map_redraw() = 0;
+	self.sight_redraw() = 0;
+	self.keep_cursor() = 0;
+	self.present_all() = 0;
+	self.unknown_1910() = 0;
+	self.animating() = 0;
+	self.shaking() = 0;
+	for (uint32_t k = 0; k < 4; ++k) self.dirty()[k] = 0;
+	return self;
+}
+
 uint32_t map_list_erase(rc::Cpu& c, uint32_t list, uint32_t first, uint32_t last) {
 	const uint32_t end = rc::rd32(c.mem, list + 8);
 	uint32_t to = first;
@@ -757,3 +785,4 @@ CIV3_ADAPTER(animator_forget_unit, civ3::ui::animator_forget_unit);
 CIV3_ADAPTER(animator_draw_units, civ3::ui::animator_draw_units);
 CIV3_ADAPTER(animator_collect_units, civ3::ui::animator_collect_units);
 CIV3_ADAPTER(animator_queue_animations, civ3::ui::animator_queue_animations);
+CIV3_ADAPTER(animator_construct, civ3::ui::animator_construct);
