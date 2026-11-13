@@ -4369,6 +4369,7 @@ victory_status_construct = { frame = [], registers = [] }
 victory_status_destroy = { frame = [], registers = [] }
 victory_status_initialize = { frame = [], registers = [] }
 victory_status_picker_construct = { frame = [], registers = [] }
+victory_status_reset = { frame = [], registers = [] }
 voice_transmit_to = { frame = [], registers = [] }
 volcano_lava = { frame = [], registers = [] }
 volcano_offset = { frame = [], registers = [] }

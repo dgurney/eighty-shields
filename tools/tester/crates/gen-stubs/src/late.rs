@@ -239,6 +239,10 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x00578000, "advisors_map_view_destruct", 0, true),
     // The interface's command buttons' reset (their slot 0x170), each tested apart.
     (0x00551890, "main_gui_reset_commands", 0, true),
+    // The victory status screen's reset's (civ3/game/victory.cpp): its list part's preparation and
+    // its picker's field's refresh, each tested apart.
+    (0x0060c300, "list_part_prepare", 0, true),
+    (0x006214e0, "picker_field_refresh", 0, true),
     (0x0054ec40, "main_menu_pick", 1, false),
     (0x0054ee20, "main_menu_draw", 0, false),
     (0x0046a3e0, "mp_key_down", 2, true),

@@ -503,6 +503,30 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
         }
         "unused_form_destruct" => block(cx, 0x5AC)?,
         "tile_info_destruct" => block(cx, 0xC74)?,
+        // The victory status screen (its global, 0x8a18 bytes) as its key and button slots find it:
+        // its list's vbtable (at 0x4e4c) placing its list part, and its flag at 0x208d.
+        "victory_status_reset" => {
+            let at = cx.places["victory_status"];
+            let bytes = cx.rng.randbytes(0x8A18);
+            cx.st.write(at, &bytes);
+            let vbtable = block(cx, 0xC)?;
+            cx.st.write(vbtable, &words(&[0, 0x28, 0x5A0]));
+            cx.st.write(at + 0x4E4C, &d(vbtable));
+            let shown = edge_or_choice(cx, edge, &[0, 1]) as u8;
+            cx.st.write(at + 0x208D, &[shown]);
+            // Its two sprites as constructed, and the players' contacts (0xeb0 of each player, a
+            // dword by other, whose bit 0 is the contact), mutual as the game keeps them.
+            constructed_sprites(cx, at + 0x588, 2);
+            let players = cx.places["players"];
+            for player in 0..32 {
+                for other in player..32 {
+                    let contact = if player == other { 0 } else { *cx.rng.choice_ref(&[0, 0, 1]) };
+                    cx.st.write32(players + 0x20E4 * player + 0xEB0 + 4 * other, contact);
+                    cx.st.write32(players + 0x20E4 * other + 0xEB0 + 4 * player, contact);
+                }
+            }
+            at
+        }
         "improvement_art_destruct" => improvement_art(cx, edge)?,
         "history_book_destruct" | "history_book_delete" => history_book(cx, edge)?,
         "game_menu_destruct" => game_popup_end(cx, 0x26C0)?,

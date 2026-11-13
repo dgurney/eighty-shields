@@ -33566,6 +33566,16 @@ globals = { "__onexitend" = "onexit", "_locktable" = "table:0x30:pointer-or-null
 returns = "none"
 level = "readable"
 
+# Its reset (civ3/game/victory.cpp), which its key and button slots call,
+# on the screen as they find it (object_ends.rs), the history's players and
+# the screen player's contacts the world's.
+[victory_status_reset]
+address = 0x00542e70
+args = ["ecx=end-object"]
+globals = { multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,4,5,0xc", history = "image", screen_player = "only-of:0,1,7", "history+0x20" = "one-of:0,1,0x86,0xffffffff" }
+returns = "none"
+level = "readable"
+
 [victory_status_construct]
 address = 0x00541c20
 args = ["ecx=static-object:victory_status:0x8a18"]

@@ -34,6 +34,10 @@
 #include "civ3/ui/game_popup.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
+CIV3_HAND_WRITTEN(list_part_prepare);
+CIV3_HAND_WRITTEN(picker_field_refresh);
+CIV3_HAND_WRITTEN(scroll_bar_reset);
+CIV3_HAND_WRITTEN(cursor_refresh);
 CIV3_HAND_WRITTEN(is_multiplayer_host);
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(dataio_destruct);
@@ -1508,6 +1512,39 @@ CIV3_THISCALL(victory_screen_delete, 1) {
 CIV3_HAND_WRITTEN(victory_screen_delete);
 CIV3_THISCALL(victory_screen_part_delete, 1) {
 	return civ3::call_method(c, civ3_victory_screen_delete, c.ecx - screen_part_vtable, {A(0)});
+}
+
+// The victory status screen's reset (0x00542e70), which its key and button
+// slots call as they change its page: its list's part made ready (the list
+// at 0x4e4c, a virtual base's at its vbtable's 8), its picker's field
+// refreshed, its two sprites released and its 0x5f4 cleared; its scroll
+// bar (0x5f8) reset where it lists more than 16 players, those the
+// history has counted (but the barbarians) that the screen's player sees:
+// all where the debug bit 4 is set outside a network game, or the flag at
+// 0x208d is, else itself and those it has contact with; then the cursor
+// redrawn and that flag cleared.
+CIV3_THISCALL(victory_status_reset, 0) {
+	const uint32_t self = c.ecx;
+	const uint32_t list = self + 0x4e4c;
+	civ3::call_method(c, civ3_list_part_prepare, list + rc::rd32(c.mem, rc::rd32(c.mem, list) + 8));
+	civ3::call_method(c, civ3_picker_field_refresh, self + 0x2090);
+	civ3::call_method(c, civ3_sprite_release, self + 0x5b4);
+	civ3::call_method(c, civ3_sprite_release, self + 0x588);
+	rc::wr32(c.mem, self + 0x5f4, 0);
+	int32_t listed = 0;
+	for (uint32_t k = 1; k < 32; ++k) {
+		if (!(civ3::History(c, civ3::globals::history).players() & (1u << k))) continue;
+		const bool all = !static_cast<uint8_t>(civ3::call(c, civ3_is_multiplayer)) &&
+		                 civ3::direct<civ3::game::has_debug_bit>(c, civ3::the_game(c), 4u);
+		const uint32_t sp = rc::rd32(c.mem, civ3::globals::screen_player);
+		const uint32_t contact = rc::rd32(c.mem, civ3::globals::players + static_cast<uint32_t>(sizeof(civ3::PlayerLayout)) * sp +
+		                                             static_cast<uint32_t>(offsetof(civ3::PlayerLayout, contact)) + 4 * k);
+		if (all || rc::rd8(c.mem, self + 0x208d) || k == sp || (contact & 1)) ++listed;
+	}
+	if (listed > 16) civ3::call_method(c, civ3_scroll_bar_reset, self + 0x5f8);
+	civ3::call_method(c, civ3_cursor_refresh, self);
+	rc::wr8(c.mem, self + 0x208d, 0);
+	return c.eax;
 }
 
 CIV3_ADAPTER(game_check_victory, civ3::victory::check);
