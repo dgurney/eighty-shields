@@ -374,6 +374,8 @@ namespace units {
 bool escorters_add(rc::Cpu& c, UnitEscorters e, int32_t id);
 void escorters_reset(rc::Cpu& c, UnitEscorters e);
 int32_t escorters_next(rc::Cpu& c, UnitEscorters e, gaddr<int32_t> cursor, bool restart);
+// Whether a slot of them holds an id.
+bool escorters_any(rc::Cpu& c, UnitEscorters e);
 void escorters_destruct(rc::Cpu& c, UnitEscorters e);
 uint32_t escorters_delete(rc::Cpu& c, UnitEscorters e, int32_t flags);
 uint32_t escorters_record_size(rc::Cpu& c, UnitEscorters e);
@@ -705,6 +707,8 @@ void move(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 // cycle, after the one the cycle is on.
 void init(rc::Cpu& c, Unit u, int32_t id, int32_t type, int32_t owner, int32_t tribe);
 void set_leader_kind(rc::Cpu& c, Unit u, int32_t kind);
+// Whether it is a scientific leader (its type's ability 0x13 and its kind).
+bool is_scientific_leader(rc::Cpu& c, Unit u);
 // Its step to the neighbouring tile in a direction (C3X's
 // Unit_move_to_adjacent_tile, which slot 0x4c calls): 0 if it moved, 1 if not, 10
 // against an ally of the scenario's alliances or while a network game
@@ -894,6 +898,7 @@ CIV3_NATIVE(thiscall, civ3::units::ai_tile_value, unit_ai_tile_value);
 CIV3_NATIVE(thiscall, civ3::units::escorters_add, unit_escorters_add);
 CIV3_NATIVE(thiscall, civ3::units::escorters_reset, unit_escorters_reset);
 CIV3_NATIVE(thiscall, civ3::units::escorters_next, unit_escorters_next);
+CIV3_NATIVE(thiscall, civ3::units::escorters_any, unit_escorters_any);
 CIV3_NATIVE(thiscall, civ3::units::escorters_destruct, unit_escorters_destruct);
 CIV3_NATIVE(thiscall, civ3::units::escorters_delete, unit_escorters_delete);
 CIV3_NATIVE(thiscall, civ3::units::escorters_record_size, unit_escorters_record_size);
@@ -1023,6 +1028,7 @@ CIV3_NATIVE(thiscall, civ3::units::update_sight, unit_update_sight);
 CIV3_NATIVE(thiscall, civ3::units::attack, unit_attack);
 CIV3_NATIVE(thiscall, civ3::units::init, unit_init);
 CIV3_NATIVE(thiscall, civ3::units::set_leader_kind, unit_set_leader_kind);
+CIV3_NATIVE(thiscall, civ3::units::is_scientific_leader, unit_is_scientific_leader);
 CIV3_NATIVE(thiscall, civ3::units::move, unit_move);
 CIV3_NATIVE(thiscall, civ3::units::step, unit_step);
 CIV3_NATIVE(thiscall, civ3::units::can_pillage, unit_can_pillage);

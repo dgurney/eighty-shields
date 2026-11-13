@@ -134,6 +134,13 @@ int32_t escorters_next(rc::Cpu& c, UnitEscorters e, gaddr<int32_t> cursor, bool 
 	return -1;
 }
 
+// Whether a slot holds an id: the unit escorts any (0x005b21b0).
+bool escorters_any(rc::Cpu& c, UnitEscorters e) {
+	for (uint32_t i = 0; e.first().get() && i < size_of(e); ++i)
+		if (id_at(c, e, i) != free_slot) return true;
+	return false;
+}
+
 void escorters_destruct(rc::Cpu& c, UnitEscorters e) {
 	e.io().vtable() = globals::unit_escorters_vtable;
 	direct<crt::operator_delete>(c, gaddr<void>(e.first().get()));
@@ -298,6 +305,7 @@ uint32_t delete_unit(rc::Cpu& c, Unit u, int32_t flags) {
 CIV3_ADAPTER(unit_escorters_add, civ3::units::escorters_add);
 CIV3_ADAPTER(unit_escorters_reset, civ3::units::escorters_reset);
 CIV3_ADAPTER(unit_escorters_next, civ3::units::escorters_next);
+CIV3_ADAPTER(unit_escorters_any, civ3::units::escorters_any);
 CIV3_ADAPTER(unit_escorters_destruct, civ3::units::escorters_destruct);
 CIV3_ADAPTER(unit_escorters_delete, civ3::units::escorters_delete);
 CIV3_ADAPTER(unit_escorters_record_size, civ3::units::escorters_record_size);

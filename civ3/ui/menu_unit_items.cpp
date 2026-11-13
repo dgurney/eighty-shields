@@ -14,7 +14,7 @@
 #include "civ3/override.h"
 #include "civ3/ui/main_screen.h"
 
-CIV3_RECOMPILED(unit_is_scientific_leader);
+CIV3_HAND_WRITTEN(unit_is_scientific_leader);
 CIV3_RECOMPILED(_itoa);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);

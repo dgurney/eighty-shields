@@ -35958,11 +35958,13 @@ address = 0x005cd770
 args = ["ecx=unit-id-list", "span:0,40", "unit-id-after"]
 level = "native"
 
-# Whether a unit is a scientific leader (#341): ability 0x13 of its type,
-# or of its type's base, and bit 1 of its leader kind.
+# Whether a unit is a scientific leader: ability 0x13 of its type, or of
+# its army's units' type (unit_army_type), and bit 1 of its leader kind.
 [unit_is_scientific_leader]
 address = 0x005b6720
-recompiled = true
+args = ["ecx=query-unit"]
+globals = { map = "map-world" }
+level = "native"
 
 [colony_place]
 address = 0x005da900
@@ -37153,3 +37155,26 @@ level = "readable"
 address = 0x005f7800
 args = ["ecx=saves-temp"]
 level = "native"
+
+# Whether a unit's escorters hold an id (unit_draw's and the moves'
+# animations' test).
+[unit_escorters_any]
+address = 0x005b21b0
+args = ["ecx=unit-escorters"]
+returns = "al"
+level = "native"
+
+# A unit's network battle's other unit (civ3/game/unit_opponent.cpp): its
+# callers' part is a unit's at 0x22c (mp_fight, fighter_fight), and the
+# unit they set it to a unit of the list or none.
+[unit_opponent_set]
+address = 0x005b2800
+args = ["ecx=pointer:0x20", "query-unit-or-null"]
+globals = { map = "map-world" }
+level = "readable"
+
+[unit_opponent]
+address = 0x005b2820
+args = ["ecx=query-opponent-ref"]
+globals = { map = "map-world" }
+level = "readable"

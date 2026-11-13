@@ -28,7 +28,6 @@ CIV3_RECOMPILED(unit_art_load_animation);
 CIV3_RECOMPILED(animation_set_position);
 CIV3_RECOMPILED(animation_hold_position);
 CIV3_RECOMPILED(mp_forget_unit);
-CIV3_RECOMPILED(unit_is_scientific_leader);
 CIV3_HAND_WRITTEN(is_multiplayer);
 
 namespace {
@@ -59,9 +58,11 @@ constexpr uint32_t unit_size = 0x404;
 constexpr uint32_t person_strategies = 0x82, person_strategies_high = 0x20000;
 // The strategies the player counts its units by.
 constexpr int32_t counted_strategies = 20;
-// The abilities: a bombard's (3), the military (0x10), an army (0x12) and
-// a great leader's (0x1d).
-constexpr int32_t ability_bombard = 3, ability_military = 0x10, ability_army = 0x12, ability_leader = 0x1d;
+// The abilities: a bombard's (3), the military (0x10), an army (0x12), the
+// one a scientific leader's type has (0x13 [what it is: not known]) and a
+// great leader's (0x1d).
+constexpr int32_t ability_bombard = 3, ability_military = 0x10, ability_army = 0x12, ability_13 = 0x13,
+                  ability_leader = 0x1d;
 // IDC_WAIT.
 constexpr uint32_t idc_wait = 0x7f02;
 // A barbarian's tribe where it is spawned with none.
@@ -150,6 +151,16 @@ void init(rc::Cpu& c, Unit u, int32_t id, int32_t type, int32_t owner, int32_t t
 }
 
 void set_leader_kind(rc::Cpu&, Unit u, int32_t kind) { u.leader_kind() = kind; }
+
+// Whether it is a scientific leader: its type of ability 0x13 (or its
+// army's units' type, asked after its own's), and its leader kind's bit.
+bool is_scientific_leader(rc::Cpu& c, Unit u) {
+	constexpr uint32_t depth = 8;
+	const int32_t army = direct_at<army_type>(c, depth, u);
+	const auto has = [&](int32_t type) { return direct_at<biq::unit_type::has_ability>(c, depth, type_of(c, type), ability_13); };
+	const bool kind = has(u.type()) || (army != -1 && has(army));
+	return kind && (u.leader_kind() & Unit::scientific_leader) != 0;
+}
 
 } // namespace civ3::units
 
@@ -348,5 +359,6 @@ CIV3_ADAPTER(player_spawn_unit, civ3::players::spawn_unit);
 CIV3_ADAPTER(player_name_leader, civ3::players::name_leader);
 CIV3_ADAPTER(unit_init, civ3::units::init);
 CIV3_ADAPTER(unit_set_leader_kind, civ3::units::set_leader_kind);
+CIV3_ADAPTER(unit_is_scientific_leader, civ3::units::is_scientific_leader);
 CIV3_ADAPTER(unit_id_list_insert_after, civ3::ui::unit_id_list_insert_after);
 CIV3_ADAPTER(unit_id_list_insert, civ3::ui::unit_id_list_insert);

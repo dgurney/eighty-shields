@@ -291,7 +291,7 @@ pub const NEIGHBOURS: [(i64, i64); 8] = [(1, -1), (2, 0), (1, 1), (0, 2), (-1, 1
 // The callback the kinds' worlds use: the civilizations' has_trait.
 pub const CIV_GUEST: &[(&str, Option<i64>)] = &[("thiscall1", None)];
 // The kinds that make a world, before those that take from it.
-const FIRST: &[&str] = &["query-unit", "query-bombarder", "battle-unit", "query-unit-type", "query-game-setup", "query-at-x"];
+const FIRST: &[&str] = &["query-unit", "query-bombarder", "query-unit-or-null", "query-opponent-ref", "battle-unit", "query-unit-type", "query-game-setup", "query-at-x"];
 // The kinds of unit_move whose worlds are a move's.
 pub const MOVE_WORLDS: [&str; 28] = [
     "move-game", "move-unit", "move-unit-item", "strike-unit", "attack-unit", "air-defence-unit", "move-owner", "move-map",
@@ -1816,7 +1816,33 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
             let held: Vec<i64> = q.stack.iter().copied().filter(|s| q.ids.iter().any(|(_, id)| *id == read32(cx.st, s + UNIT_CONTAINER))).collect();
             if held.is_empty() || cx.rng.random() < 0.3 { u } else { cx.rng.choice(&held) }
         }
+        "query-unit" if cx.ctx.function == "unit_is_scientific_leader" => {
+            // Its leader kind: none, military or scientific, as unit_set_leader_kind's callers set it.
+            let u = make_world(cx, edge)?;
+            let kind = cx.rng.randrange_to(3);
+            cx.st.write32(u + 0x1F4, kind);
+            u
+        }
         "query-unit" | "battle-unit" => make_world(cx, edge)?,
+        "query-unit-or-null" => {
+            // A unit of the world's, or none, as the battles pass the other unit (unit_opponent_set's callers).
+            let u = make_world(cx, edge)?;
+            if cx.rng.random() < 0.3 { 0 } else { u }
+        }
+        "query-opponent-ref" => {
+            // A unit's part at 0x22c, whose 0x1c is its opponent's id: a unit's of the world's list, none (-1),
+            // or one past the list's last, which the lookup takes as none.
+            make_world(cx, edge)?;
+            let q = query(cx.ctx).clone();
+            let id = match cx.rng.randrange_to(4) {
+                0 => -1,
+                1 => q.ids.iter().map(|(_, id)| *id).max().unwrap_or(0) + 1,
+                _ => cx.rng.choice(&q.ids).1,
+            };
+            let part = cx.lay.place(cx.rng, 0x20, 0)?;
+            cx.st.write32(part + 0x1C, id);
+            part
+        }
         "query-bombarder" => {
             // A unit that bombards a defender's attacker: one with a bombard strength, as the game's pick
             // of it (fighter_defensive_bombarder) skips the units without one.
@@ -2138,6 +2164,8 @@ pub fn module() -> Module {
         kinds: vec![
             KindDecl::new("query-unit", worlds).guests(CIV_GUEST).wide(),
             KindDecl::new("query-bombarder", worlds).guests(CIV_GUEST).wide(),
+            KindDecl::new("query-unit-or-null", worlds).guests(CIV_GUEST).wide(),
+            KindDecl::new("query-opponent-ref", worlds).guests(CIV_GUEST).wide(),
             KindDecl::new("query-unit-type", 1).guests(CIV_GUEST).wide(),
             KindDecl::new("query-owner", OWNER_EDGES).wide(),
             KindDecl::new("query-mover", OWNER_EDGES).wide(),

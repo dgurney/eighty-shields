@@ -4192,6 +4192,7 @@ unit_escortee = { frame = [], registers = [] }
 unit_escorter_count = { frame = [], registers = [] }
 unit_escorter_here = { frame = [], registers = [] }
 unit_escorters_add = { frame = [], registers = [] }
+unit_escorters_any = { frame = [], registers = [] }
 unit_escorters_delete = { frame = [], registers = [] }
 unit_escorters_destruct = { frame = [], registers = [] }
 unit_escorters_next = { frame = [], registers = [] }
@@ -4232,6 +4233,7 @@ unit_is_enemy_of_player = { frame = [], registers = [] }
 unit_is_enemy_of_unit = { frame = [], registers = [] }
 unit_is_leader = { frame = [], registers = [] }
 unit_is_military_leader = { frame = [], registers = [] }
+unit_is_scientific_leader = { frame = [], registers = [] }
 unit_is_visible_to = { frame = [], registers = [] }
 unit_item_delete = { frame = [], registers = [] }
 unit_job_rate = { frame = [], registers = [] }
@@ -4253,6 +4255,8 @@ unit_next_escorter = { frame = [], registers = [] }
 unit_nuke = { frame = [], registers = [] }
 unit_nuke_blast = { frame = [], registers = [] }
 unit_nuke_intercepted = { frame = [], registers = [] }
+unit_opponent = { frame = [], registers = [] }
+unit_opponent_set = { frame = [], registers = [] }
 unit_oval_sprite_destroy = { frame = [], registers = [] }
 unit_oval_sprite_initialize = { frame = [], registers = [] }
 unit_oval_zoomed_out_sprite_destroy = { frame = [], registers = [] }
