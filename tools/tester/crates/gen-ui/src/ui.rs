@@ -1205,6 +1205,47 @@ fn main_screen_colonies(cx: &mut Cx) -> R<i64> {
     Ok(a)
 }
 
+/// The credits' screen as its loading leaves it (credits.h, 0x004f77b0): its stack's blocks, of malloc's, below
+/// its count, the rest none; its four sprites, each made or none, deleted by their slot 0; its entries, a list
+/// by their 0xac, each with a sprite at 0x80 that holds no jgl sprite, file or palette of its own [guess: the
+/// loading's copies hold none] (sprite_release reads those).
+fn credits_entry(cx: &mut Cx) -> R<i64> {
+    let e = place(cx, 0xB0)?;
+    cx.st.write(e + 0x80, &[0u8; 0x2C]);
+    Ok(e)
+}
+
+fn credits_loaded(cx: &mut Cx) -> R<i64> {
+    let at = cx.places["credits"];
+    let count = cx.rng.choice(&[0, 1, 5, 0x20]);
+    let mut stack = vec![0i64; 0x200];
+    for slot in stack.iter_mut().take(count as usize) {
+        *slot = place(cx, 0x20)?;
+    }
+    cx.st.write(at + 0xC74, &d(count));
+    cx.st.write(at + 0xC78, &words(&stack));
+    for k in 0..4 {
+        let sprite = if cx.rng.random() < 0.7 { write_new_object(cx)? } else { 0 };
+        cx.st.write(at + 0x574 + 4 * k, &d(sprite));
+    }
+    let n = cx.rng.randrange_to(4);
+    let mut next = 0;
+    for _ in 0..n {
+        let e = credits_entry(cx)?;
+        cx.st.write(e + 0xAC, &d(next));
+        next = e;
+    }
+    cx.st.write(at + 0x598, &d(next));
+    Ok(at)
+}
+
+fn write_new_object(cx: &mut Cx) -> R<i64> {
+    let o = place(cx, 0x2C)?;
+    let vtable = table(cx, &[(0, "thiscall1")])?;
+    cx.st.write(o, &d(vtable));
+    Ok(o)
+}
+
 fn main_screen_keys(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let a = main_screen(cx, None)?;
     // The map's renderer (map_grid_object, a global object), whose redraw of the whole map (its slot
@@ -1874,6 +1915,8 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "main-screen-keys" => int(main_screen_keys(cx, edge)?),
         "main-screen-goto" => int(main_screen_goto(cx, edge)?),
         "main-screen-colonies" => int(main_screen_colonies(cx)?),
+        "credits-loaded" => int(credits_loaded(cx)?),
+        "credits-entry" => int(credits_entry(cx)?),
         "goto-x" => int(cx.ctx.get::<GotoEnd>().expect("a go-to's end needs a main-screen-goto").0),
         "goto-y" => int(cx.ctx.get::<GotoEnd>().expect("a go-to's end needs a main-screen-goto").1),
         "goto-redrawn-x" | "goto-redrawn-y" => {
@@ -2199,6 +2242,8 @@ fn kinds() -> Vec<KindDecl> {
         kind("main-screen-keys", 2, &["thiscall0", "thiscall1", "thiscall2", "popup_text", "thiscall3"]).wide(),
         kind("main-screen-goto", 2, &["thiscall0", "thiscall1", "thiscall2", "popup_text", "thiscall3", "drawing_ok6", "drawing_ok9"]).wide(),
         kind("main-screen-colonies", 1, &["drawing_ok0"]).wide(),
+        kind("credits-loaded", 1, &["thiscall1"]),
+        KindDecl::new("credits-entry", 1),
         KindDecl::new("goto-x", 1),
         KindDecl::new("goto-y", 1),
         KindDecl::new("goto-redrawn-x", 1),

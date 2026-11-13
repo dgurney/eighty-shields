@@ -50,6 +50,8 @@ pub const UI_ORDER: &[&str] = &[
     "main-screen-keys",
     "main-screen-goto",
     "main-screen-colonies",
+    "credits-loaded",
+    "credits-entry",
     "goto-x",
     "goto-y",
     "goto-redrawn-x",

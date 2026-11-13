@@ -230,7 +230,7 @@ CIV3_THISCALL(credits_construct, 0) {
 	credits.form().window().vtable() = globals::credits_vtable;
 	credits.form().surface().vtable() = globals::credits_part_vtable;
 	for (uint32_t i = 0; i < decltype(credits.stack())::count; ++i) credits.stack()[i] = 0;
-	for (uint32_t i = 0; i < decltype(credits.unknown_574())::count; ++i) credits.unknown_574()[i] = 0;
+	for (uint32_t i = 0; i < decltype(credits.sprites())::count; ++i) credits.sprites()[i] = 0;
 	credits.count() = 0;
 	credits.top() = 0x54;
 	return credits.addr;

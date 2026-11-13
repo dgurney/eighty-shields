@@ -22023,6 +22023,20 @@ address = 0x004ee7c0
 args = ["ecx=pointer:0x1af0"]
 level = "native"
 
+[credits_free]
+address = 0x004f7580
+args = ["ecx=credits-loaded"]
+globals = { jgl = "drawing-jgl" }
+returns = "none"
+level = "native"
+
+[credits_entry_destruct]
+address = 0x004f7650
+args = ["ecx=credits-entry"]
+globals = { jgl = "drawing-jgl" }
+returns = "none"
+level = "native"
+
 [map_message_construct]
 address = 0x004ee490
 args = ["ecx=pointer:0x170"]

@@ -936,6 +936,8 @@ cpu_info = { frame = [], registers = [] }
 crc32 = { frame = [], registers = [] }
 credits_construct = { frame = [], registers = [] }
 credits_destroy = { frame = [], registers = [] }
+credits_entry_destruct = { frame = [], registers = [] }
+credits_free = { frame = [], registers = [] }
 credits_initialize = { frame = [], registers = [] }
 credits_sound_destroy = { frame = [], registers = [] }
 credits_sound_initialize = { frame = [], registers = [] }
