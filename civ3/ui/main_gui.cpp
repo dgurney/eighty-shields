@@ -902,13 +902,15 @@ bool within(rc::Cpu& c, uint32_t box, int32_t x, int32_t y) {
 	return x >= at(0) && x <= at(2) && y <= at(3) && y >= at(1);
 }
 
-// Its boxes: the map's (0x13ff8), the panel's by its mode (0x14008, 0x10
-// each, by its 0x58c), its multiplayer players' panel (0x14038) and one
-// more (0x14048) [what: not known].
-constexpr uint32_t map_box_at = 0x13ff8, panel_boxes_at = 0x14008, players_box_at = 0x14038, box_14048_at = 0x14048,
-                   panel_mode_at = 0x58c;
+// Its `boxes`, by index: the map's 0; the panel's 1 or 2 by its command
+// buttons' layout (units_control, unchecked as the original adds it); the
+// turn window's 3; its multiplayer players' panel 4; and 5 [what: not
+// known].
+uint32_t gui_box(rc::Cpu& c, uint32_t self, uint32_t k) { return civ3::MainGui(c, self).boxes()[k].addr; }
 
-uint32_t panel_box(rc::Cpu& c, uint32_t self) { return self + panel_boxes_at + 0x10 * rc::rd32(c.mem, self + panel_mode_at); }
+uint32_t panel_box(rc::Cpu& c, uint32_t self) {
+	return gui_box(c, self, 1) + 0x10 * static_cast<uint32_t>(civ3::MainGui(c, self).units_control());
+}
 
 // Its panel's box filled with its surface's clear colour (0xff without a
 // jgl surface); and its command buttons set up again where it is open or
@@ -919,7 +921,7 @@ void clear_panel(rc::Cpu& c, uint32_t depth, uint32_t self) {
 	const uint32_t colour = jgl ? civ3::virtual_at(c, depth, jgl, civ3::jgl_surface::clear_colour) : 0xff;
 	civ3::method_at(c, depth, civ3_form_fill_area, self, {panel_box(c, self), colour});
 	const civ3::MainGui gui(c, self);
-	const uint32_t mode = rc::rd32(c.mem, self + panel_mode_at);
+	const uint32_t mode = static_cast<uint32_t>(gui.units_control());
 	if (gui.open() || rc::rd8(c.mem, civ3::globals::interface_box_layout + 0x1c * (1 + mode) + 0x18))
 		civ3::direct_at<civ3::ui::main_gui_set_up_command_buttons>(c, depth, gui);
 }
@@ -944,7 +946,7 @@ void quiet(rc::Cpu& c, uint32_t depth, uint32_t self) {
 } // namespace
 
 // Its slot 0x74 (0x00557f00), the left button let go at (x, y): unknown_587
-// cleared; nothing on the panel's box or on its 0x14048; the status panel's
+// cleared; nothing on the panel's box or on its box 5; the status panel's
 // click (main_gui_click_status_panel) on the status panel, whose top is
 // taken 0x14 higher; the players' panel's click (main_gui_click_players_panel) on that.
 CIV3_THISCALL(main_gui_left_up, 2) {
@@ -959,8 +961,8 @@ CIV3_THISCALL(main_gui_left_up, 2) {
 		civ3::direct_at<civ3::ui::main_gui_click_status_panel>(c, depth, gui, x, y);
 		return c.eax;
 	}
-	if (within(c, self + box_14048_at, x, y)) return c.eax;
-	if (within(c, self + players_box_at, x, y)) civ3::method_at(c, depth, civ3_main_gui_click_players_panel, self, {A(0), A(1)});
+	if (within(c, gui_box(c, self, 5), x, y)) return c.eax;
+	if (within(c, gui_box(c, self, 4), x, y)) civ3::method_at(c, depth, civ3_main_gui_click_players_panel, self, {A(0), A(1)});
 	return c.eax;
 }
 
@@ -993,19 +995,18 @@ CIV3_THISCALL(main_gui_show_notice, 2) {
 	return c.eax;
 }
 
-// (0x005564b0) The turn window's box at the interface's 0x14028 (its
-// panel's third) filled with the turn window's clear colour (0xff without
-// a jgl surface); then, with `whole`, the interface closed (window_close),
-// else marked closed, its tooltip hidden, its timer reset, each of its
-// buttons closed (the 42 command buttons, the navigator's, the screens',
-// the one at 0xff44, and the map's, Civilopedia's, menu's and advisors'),
-// and it refreshed.
+// (0x005564b0) The turn window's box (its `boxes`' 3) filled with the
+// turn window's clear colour (0xff without a jgl surface); then, with
+// `whole`, the interface closed (window_close), else marked closed, its
+// tooltip hidden, its timer reset, each of its buttons closed (the 42
+// command buttons, the navigator's, the screens', the one at 0xff44, and
+// the map's, Civilopedia's, menu's and advisors'), and it refreshed.
 CIV3_THISCALL(main_gui_close, 1) {
 	constexpr uint32_t depth = 0xc;
 	const uint32_t self = c.ecx;
 	const uint32_t jgl = civ3::Surface(c, civ3::globals::turn_window + civ3::Form::surface_at).jgl_surface();
 	const uint32_t colour = jgl ? civ3::virtual_at(c, depth, jgl, civ3::jgl_surface::clear_colour) : 0xff;
-	civ3::method_at(c, depth, civ3_form_fill_area, civ3::globals::turn_window, {self + panel_boxes_at + 0x20, colour});
+	civ3::method_at(c, depth, civ3_form_fill_area, civ3::globals::turn_window, {gui_box(c, self, 3), colour});
 	if (static_cast<uint8_t>(A(0))) {
 		civ3::method_at(c, depth, civ3_window_close, self);
 		return c.eax;
@@ -1041,7 +1042,7 @@ CIV3_THISCALL(main_gui_draw_messages, 0) {
 	const uint32_t self = c.ecx;
 	const civ3::MainGui gui(c, self);
 	const uint32_t surface = self + civ3::Form::surface_at;
-	const uint32_t box = self + panel_boxes_at + 0x20;
+	const uint32_t box = gui_box(c, self, 3);
 	const auto box_at = [&](uint32_t k) { return static_cast<int32_t>(rc::rd32(c.mem, box + 4 * k)); };
 	int32_t y = box_at(1) + 2;
 	const auto clear_of = [&](uint32_t jgl) { return jgl ? civ3::virtual_at(c, depth, jgl, civ3::jgl_surface::clear_colour) : 0xffu; };
@@ -1183,12 +1184,12 @@ CIV3_THISCALL(main_gui_construct, 0) {
 	gui.notice_mood() = 0;
 	gui.notice_advisor() = 6;
 	gui.progress_open() = 0;
-	rc::wr8(c.mem, self + 0x583, 0);
+	gui.boxes_placed() = 0;
 	gui.unknown_584() = 0;
 	gui.open() = 1;
 	gui.notice_shown() = 0;
 	gui.unknown_587() = 0;
-	rc::wr32(c.mem, self + panel_mode_at, 0);
+	gui.units_control() = 0;
 	gui.notice().set(0);
 	// Its art's paths as loaded, so that its load reads every picture
 	// anew (main_gui_load_art).
@@ -1244,7 +1245,7 @@ CIV3_THISCALL(main_gui_start, 0) {
 	gui.unknown_587() = 0;
 	const uint32_t map = gui.map_button().addr;
 	civ3::method_at(c, depth, civ3_button_create, map,
-	                {gui.labels()[0].addr, 0x2a, rc::rd32(c.mem, self + map_box_at) + 7, rc::rd32(c.mem, self + map_box_at + 4) + 0x3a,
+	                {gui.labels()[0].addr, 0x2a, rc::rd32(c.mem, gui_box(c, self, 0)) + 7, rc::rd32(c.mem, gui_box(c, self, 0) + 4) + 0x3a,
 	                 0xf, 0xf, self, 0});
 	for (uint32_t k = 0; k < 3; ++k) rc::wr32(c.mem, map + 0x654 + 4 * k, gui.image(4 + k));
 	civ3::method_at(c, depth, civ3_button_set_tooltip, map, {gui.labels()[8].addr});
@@ -1371,8 +1372,8 @@ CIV3_THISCALL(main_gui_make_navigator_buttons, 0) {
 // rows 0x1c apart, a mark (0x102 to 0x114) and a box (0xd to 0x26).
 CIV3_THISCALL(main_gui_lay_out_players_panel, 0) {
 	const civ3::MainGui gui(c, c.ecx);
-	const int32_t x = static_cast<int32_t>(rc::rd32(c.mem, c.ecx + players_box_at)),
-	              y = static_cast<int32_t>(rc::rd32(c.mem, c.ecx + players_box_at + 4));
+	const int32_t x = static_cast<int32_t>(rc::rd32(c.mem, gui_box(c, c.ecx, 4))),
+	              y = static_cast<int32_t>(rc::rd32(c.mem, gui_box(c, c.ecx, 4) + 4));
 	gui.players_expanded() = 1;
 	gui.toggle_hovered() = 0;
 	const auto put = [&](auto box, int32_t l, int32_t t, int32_t r, int32_t b) {
@@ -1474,7 +1475,7 @@ CIV3_THISCALL(main_gui_click_map, 2) {
 CIV3_THISCALL(main_gui_left_down, 2) {
 	const uint32_t self = c.ecx;
 	quiet(c, 4, self);
-	if (within(c, self + map_box_at, static_cast<int32_t>(A(0)), static_cast<int32_t>(A(1))))
+	if (within(c, gui_box(c, self, 0), static_cast<int32_t>(A(0)), static_cast<int32_t>(A(1))))
 		civ3::method_at(c, 4, civ3_main_gui_click_map, self, {A(0), A(1)});
 	return c.eax;
 }
@@ -1487,7 +1488,7 @@ CIV3_THISCALL(main_gui_right_up, 2) {
 	const auto x = static_cast<int32_t>(A(0)), y = static_cast<int32_t>(A(1));
 	civ3::MainGui(c, self).unknown_587() = 0;
 	quiet(c, 4, self);
-	if (within(c, self + map_box_at, x, y)) return c.eax;
+	if (within(c, gui_box(c, self, 0), x, y)) return c.eax;
 	const uint32_t box = panel_box(c, self);
 	const auto at = [&](uint32_t k) { return static_cast<int32_t>(rc::rd32(c.mem, box + 4 * k)); };
 	if (x >= at(0) && x <= at(2) && y <= at(3)) rc::wr32(c.mem, c.esp + 4, static_cast<uint32_t>(at(1)));
@@ -1589,11 +1590,11 @@ CIV3_THISCALL(main_gui_draw_navigator, 5) {
 	if (surface == own) {
 		const uint32_t jgl = civ3::Surface(c, own).jgl_surface();
 		const uint32_t colour = jgl ? civ3::virtual_at(c, 8, jgl, civ3::jgl_surface::clear_colour) : 0xff;
-		civ3::method_at(c, 8, civ3_form_fill_area, self, {self + map_box_at, colour});
+		civ3::method_at(c, 8, civ3_form_fill_area, self, {gui_box(c, self, 0), colour});
 	}
 	if (!gui.open()) return c.eax;
 	if (static_cast<uint8_t>(A(4))) civ3::call_at(c, 8, civ3_request_redraw);
-	const auto map_box = [&](uint32_t k) { return static_cast<int32_t>(rc::rd32(c.mem, self + map_box_at + 4 * k)); };
+	const auto map_box = [&](uint32_t k) { return static_cast<int32_t>(rc::rd32(c.mem, gui_box(c, self, 0) + 4 * k)); };
 	auto nav = gui.navigator_rect();
 	nav[0] = map_box(0) + 0x1a;
 	nav[1] = map_box(1) + 0xc;
@@ -1662,7 +1663,7 @@ CIV3_THISCALL(main_gui_paint, 0) {
 	civ3::method_at(c, 0xc, civ3_main_gui_draw_unit_box, self);
 	clear_panel(c, 0xc, self);
 	civ3::method_at(c, depth, civ3_main_gui_draw_navigator, self,
-	                {self + civ3::Form::surface_at, rc::rd32(c.mem, self + map_box_at), rc::rd32(c.mem, self + map_box_at + 4), 0, 0});
+	                {self + civ3::Form::surface_at, rc::rd32(c.mem, gui_box(c, self, 0)), rc::rd32(c.mem, gui_box(c, self, 0) + 4), 0, 0});
 	return c.eax;
 }
 

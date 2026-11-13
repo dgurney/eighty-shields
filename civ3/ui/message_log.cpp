@@ -26,10 +26,6 @@ constexpr int32_t messages_kept = 12;
 // jgl's pixel format (its slot 0xb4), 1 for RGB565.
 bool rgb565(rc::Cpu& c, uint32_t depth) { return virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0xb4) == 1; }
 
-// A box of its own [guess: where its progress shows over the map]: its left,
-// top and right at 0x14008.
-constexpr uint32_t progress_box_at = 0x14008;
-
 } // namespace
 
 // (0x005540d0) A message at (x, y), unless the last one says the same: its
@@ -87,12 +83,12 @@ void message_log_progress(rc::Cpu& c, MainGui self, uint32_t step, uint32_t text
 }
 
 // (0x00558650) Its progress window opened (main_gui_open_progress) for
-// `steps`: over its own box where `where` is 0, else (as all its callers
-// pass 1) in the screen's middle, 200 by 24 pixels.
+// `steps`: over the second of its `boxes` where `where` is 0, else (as all
+// its callers pass 1) in the screen's middle, 200 by 24 pixels.
 void message_log_begin_progress(rc::Cpu& c, MainGui self, uint32_t steps, int32_t where, uint32_t flags) {
 	constexpr uint32_t depth = 0x18;
 	const uint32_t box = c.esp - 0x10;
-	const auto at = [&](uint32_t k) { return static_cast<int32_t>(rc::rd32(c.mem, self.addr + progress_box_at + 4 * k)); };
+	const auto at = [&](uint32_t k) { return int32_t{self.boxes()[1][k]}; };
 	const auto put = [&](int32_t left, int32_t top, int32_t right, int32_t bottom) {
 		rc::wr32(c.mem, box, u32(left));
 		rc::wr32(c.mem, box + 4, u32(top));
