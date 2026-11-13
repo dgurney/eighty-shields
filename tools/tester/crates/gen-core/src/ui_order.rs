@@ -350,6 +350,7 @@ pub const UI_ORDER: &[&str] = &[
     "progress-gui",
     "command-gui",
     "palace-view",
+    "grid-object",
     "bits-surface",
     "either-format-jgl",
     "text-room",

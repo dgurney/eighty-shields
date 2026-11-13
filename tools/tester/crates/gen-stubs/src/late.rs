@@ -255,6 +255,8 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x004de2a0, "main_screen_tile_size", 2, true),
     // The map's scroll at its edges, which input_tick calls as the turn waits.
     (0x004de430, "main_screen_edge_scroll", 0, true),
+    // The clean map's toggle (civ3/ui/main_screen_jobs.cpp), which the Map menu's item 2 is.
+    (0x004eb970, "main_screen_toggle_clean_map", 0, true),
     // The progress window's open (civ3/engine/progress_window.cpp), whose window the interface's
     // progress (main_gui_open_progress) makes.
     (0x0062ca60, "progress_window_open", 4, true),
@@ -707,7 +709,7 @@ pub const START_UP_STUBS: &[(i64, &str, i64, bool)] = &[
 /// their objects and arguments.
 pub const LOAD_STUBS: &[(i64, &str, i64, bool)] = &[
     // The game menu's tail jumps (0x0056c7f0), each tested apart.
-    (0x0056c980, "game_menu_show_main", 0, true),
+    (0x0056c980, "game_menu_show_map", 0, true),
     (0x004e2a90, "main_screen_load_game", 0, true),
     (0x004e0500, "main_screen_leave", 0, true),
     (0x00473040, "mp_save_game", 0, true),

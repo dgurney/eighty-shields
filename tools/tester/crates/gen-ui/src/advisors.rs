@@ -621,6 +621,12 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             }
             int(at)
         }
+        "grid-object" => {
+            // The map's renderer at map_grid_object, as the Map menu's grid item calls its slot 0x110: its
+            // vtable.
+            let vtable = table(cx, &[(0x110, "thiscall0")])?;
+            Ok(Val::Words(vec![vtable]))
+        }
         "labels-path" => {
             // The labels' file loaded last (loaded_labels_path, a global's bytes): none, the one the load
             // resolves (Text\labels.txt, which scenario_resolve's stub gives as is) in either case, or another.
@@ -804,6 +810,7 @@ pub fn module() -> Module {
         kind("progress-gui", 1, &["thiscall1", "thiscall4"]).wide(),
         kind("command-gui", 1, &["thiscall0"]).wide(),
         KindDecl::new("palace-view", 1),
+        kind("grid-object", 1, &["thiscall0"]),
         kind("bits-surface", 1, &["thiscall0"]),
         kind("either-format-jgl", 1, &["drawing_rgb565"]),
         KindDecl::new("building-index", 1),

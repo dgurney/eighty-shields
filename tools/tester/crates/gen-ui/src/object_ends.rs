@@ -417,7 +417,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
         // Their destructors are the tester's stubs: blocks of their sizes.
         "campaign_screen_delete" | "game_menu_delete" => block(cx, 0x300)?,
         "campaign_screen_part_delete" | "game_menu_part_delete" => block(cx, 0x300)? + 0x274,
-        "game_menu_show" => {
+        "game_menu_show" | "game_menu_show_map" => {
             // Its vtable's text slot (0x170), its list's vbtable (at 0x146c, as popup_construct's), and the
             // game's popup form that get_popup_form's stub gives (POPUP_FORM), with its text slot.
             let at = block(cx, 0x26C8)?;

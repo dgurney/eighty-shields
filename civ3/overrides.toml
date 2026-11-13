@@ -241,6 +241,7 @@ str_flavor_tech_base_portion = { address = 0x006849fc, size = 22 }
 mp_object = { address = 0x0074af60, size = 0x7a26c, container = true }
 # The in-game menu's script entries and its font size's key.
 str_gmenu_main = { address = 0x0072cdd0, size = 11 }
+str_gmenu_map = { address = 0x0072cddc, size = 10 }
 str_main_font_size = { address = 0x0072cdb4, size = 13 }
 str_mp_no_load = { address = 0x0072cdc4, size = 11 }
 # The main screen (C3X's p_main_screen_form) and its main interface
@@ -7086,9 +7087,14 @@ globals = { multiplayer_state = "enum:7", "game+0x339" = "bool", "game+0x15c" = 
 returns = "none"
 level = "readable"
 
-[game_menu_show_main]
+# The in-game menu's Map menu, as game_menu_show's world has the menu; its
+# items' calls are the tester's stubs.
+[game_menu_show_map]
 address = 0x0056c980
-recompiled = true
+args = ["ecx=end-object"]
+globals = { script_path = "image", str_gmenu_map = "image", str_main_font_size = "image", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", _pctype = "image:-2:0x202", text_labels = "label-table", text_buffer = "text-buffer", map_zoomed = "bool", current_unit = "gui-unit", map_grid_object = "grid-object", main_screen = "image" }
+returns = "none"
+level = "readable"
 
 [main_screen_load_game]
 address = 0x004e2a90
@@ -37691,7 +37697,7 @@ level = "readable"
 [input_tick]
 address = 0x004de5c0
 args = []
-globals = { no_game_running = "one-of:0,0,0,1", quit_game = "one-of:0,0,0,1", multiplayer_state = "enum:7", turn_waiting = "bool", current_unit = "one-of:0,0,0x1234", "ui_defaults+0x90" = "one-of:0,0,1", input_blink_since = "perf-count", float_half = "image", main_gui = "refresh-table" }
+globals = { map = "map-world", no_game_running = "one-of:0,0,0,1", quit_game = "one-of:0,0,0,1", multiplayer_state = "enum:7", turn_waiting = "bool", current_unit = "gui-unit", "ui_defaults+0x90" = "one-of:0,0,1", input_blink_since = "perf-count", float_half = "image", main_gui = "refresh-table" }
 returns = "none"
 level = "readable"
 
@@ -37733,7 +37739,7 @@ globals = { map = "map-world" }
 returns = "none"
 level = "readable"
 
-# Its callers' screen is the main screen (mp_key_down, game_menu_show_main).
+# Its callers' screen is the main screen (mp_key_down, game_menu_show_map).
 [main_screen_toggle_clean_map]
 address = 0x004eb970
 args = ["ecx=main-screen-keys"]
