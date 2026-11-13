@@ -10325,14 +10325,17 @@ args = ["ecx=turn-city", "span:0,20"]
 globals = { map = "map-world" }
 level = "native"
 
-# A citizen's head in the citizens' art (civ3/ui/scenario_art.cpp), which
-# reads nothing but the scenario's default citizen: its arithmetic wraps for
-# any era, mood and fourth argument. The kinds are CTZN indices, which the
-# code does not bound; the span is the shipped rules' five and a few more,
-# so that both branches of the default citizen's test are taken.
+# A citizen's head in the citizens' art (civ3/ui/scenario_art.cpp). Its
+# one caller, city_draw_citizens (civ3/ui/city_draw.cpp), passes its owner's
+# era, the citizen's kind, a mood of its loop from happy to specialist (0 to
+# 4), the citizen's unknown_12c (0, or the draw of two that citizen_init
+# keeps, civ3/game/city_tiles.cpp) and its civilization's culture group,
+# which the code clamps. The eras and kinds are the file's records' indices,
+# which nothing bounds (limits.toml); the spans hold the shipped rules' and
+# a few more, so that both branches of the default citizen's test are taken.
 [citizen_head_sprite]
 address = 0x004abc90
-args = ["ecx=pointer", "int32", "span:0,7", "int32", "int32", "int32"]
+args = ["ecx=pointer", "span:0,7", "span:0,7", "span:0,4", "only-of:0,1", "int32"]
 globals = { scenario_default_citizen = "span:0,7" }
 level = "readable"
 
@@ -19084,8 +19087,8 @@ returns = "al"
 level = "native"
 
 # The file's folder and name from a path. Its one caller, the file's
-# constructor (0x00427a00, at 0x00427a5a), passes its own argument on,
-# which its caller 0x00404ab0 does not check.
+# constructor (0x00427a00, at 0x00427a5a), passes its own argument on: its
+# caller 0x00404ab0's scenario_resolve result (0x00404ae0), never null.
 [ini_file_set_path]
 address = 0x00427590
 args = ["ecx=ini-file", "ini-file-path"]

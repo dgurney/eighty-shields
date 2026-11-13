@@ -5,8 +5,9 @@
 //!   or a folder, its name null, empty or a name, of lengths around the 0x200 bytes of its
 //!   path with the folder, its section empty or a name, and its path what an earlier read
 //!   left.
-//! - ini-file-path: the path the file is given its folder and name from: null, empty, a name, a
-//!   folder and a name, folders and a name, or a folder alone with its '\'.
+//! - ini-file-path: the path the file is given its folder and name from: empty, a name, a folder and
+//!   a name, folders and a name, or a folder alone with its '\'; never null, as its one caller's
+//!   caller passes scenario_resolve's result (0x00404ae0), which is the name where none is found.
 
 use crate::{put_string, string};
 use civ3_gen::args::{Kind, Val};
@@ -28,12 +29,9 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
         const PATHS: [&[u8]; 5] = [b"", b"Warrior.ini", b"Art\\Warrior.ini", b"Art\\Units\\Warrior\\Warrior.ini", b"Art\\"];
         let e = match edge {
             Some(e) => e,
-            None => cx.rng.randrange_to(PATHS.len() as i64 + 1) as usize,
+            None => cx.rng.randrange_to(PATHS.len() as i64) as usize,
         };
-        if e == 0 {
-            return Ok(Val::Int(0));
-        }
-        return Ok(Val::Int(string(cx.rng, cx.lay, cx.st, PATHS[e - 1])?));
+        return Ok(Val::Int(string(cx.rng, cx.lay, cx.st, PATHS[e])?));
     }
     // The path's copy is allocated unchecked.
     cx.ctx.allocations_hold = true;
@@ -68,7 +66,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
 pub fn module() -> Module {
     Module {
         name: "ini_file",
-        kinds: vec![KindDecl::new("ini-file", 7), KindDecl::new("ini-file-path", 6)],
+        kinds: vec![KindDecl::new("ini-file", 7), KindDecl::new("ini-file-path", 5)],
         looping: Some(Loop::First(&[])),
         value: Some(value),
         ..Module::default()

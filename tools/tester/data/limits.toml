@@ -75,6 +75,73 @@ why = "the world setup's seed: its number, or a hash of its text (h * 33 + c) th
 # 0x0054fbbc), and the load sequence makes the kind it loaded the default
 # one (scenario_load_sequence, 0x0059ab50, civ3/game/biq/scenario_file.cpp).
 
+# #342's first part, by its functions' call sites.
+["citizen_head_sprite:s0"]
+lo = 0
+hi = 2147483647
+why = "the owner's era (city_draw_citizens, civ3/ui/city_draw.cpp), which the era's advance raises along the scenario's ERAS records, of a count the file gives and nothing bounds"
+
+["citizen_head_sprite:s1"]
+lo = 0
+hi = 2147483647
+why = "the citizen's kind, a CTZN record's index (city_draw_citizens), of the section's count, which the file gives and nothing checks"
+
+["citizen_head_sprite:s4"]
+lo = -2147483648
+hi = 2147483647
+why = "the RACE record's culture group (city_draw_citizens), as the file gives it, unchecked; the function clamps it to 0 to 4"
+
+["g:scenario_default_citizen"]
+lo = 0
+hi = 2147483647
+why = "the scenario's load sets it to 0, then to the index of each CTZN record whose first field is set (scenario_load_file, 0x00594290; civ3/game/biq/scenario_file.cpp), of the section's count, which the file gives and nothing checks"
+
+["city_set_tile_worked:s0"]
+lo = 0
+hi = 20
+why = "a citizen's tile byte, one of the city's 21 (0 none), which only city_start_working_tile sets: city_toggle_tile's and city_citizen_menu's (civ3/ui/city_citizens.cpp), the menu's freed tile unchecked for 0"
+
+["city_set_tile_worked:s1"]
+values = [0, 1]
+why = "its two calls push 0 and 1 (civ3/ui/city_citizens.cpp)"
+
+["city_worker_of_tile:s0"]
+lo = 0
+hi = 20
+why = "its one caller, city_form_hover_tile (0x004205b0), leaves out a tile's number of 21 or more and below 0"
+
+["radio_list_part_attach:s1"]
+lo = 0
+hi = 600
+why = "the choices' size that the attach's callers compute (popup_show's layout), unchecked, as radio_list_attach's"
+
+["radio_list_part_attach:s2"]
+lo = 0
+hi = 500
+why = "the choices' size that the attach's callers compute (popup_show's layout), unchecked, as radio_list_attach's"
+
+["radio_list_part_attach:s3"]
+mask = 0x8002c
+why = "the attach's window flags, of its callers' (0x80000 from popup_choices_set_kind's call, 0x00619 attach's 0, 4, 8, 0x20), as radio_list_attach's"
+
+["radio_list_slot_90:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "the key the window's routing passes (window_route_key, 0x006088b0), a key message's code, through the slot (virtual calls)"
+
+["radio_list_slot_f0:s0"]
+values = [0, 1]
+why = "the focus slot's flag: the focus's move tells the control losing it 0 and the one taking it 1 (civ3/engine/text_field_thunks.cpp, civ3/ui/front_end.cpp)"
+
+["popup_slot_1ac:s0"]
+lo = -2147483648
+hi = 2147483647
+why = "a vtable slot's argument: its calls through the popups' vtables cannot be enumerated (virtual calls)"
+
+["sprite_vector_delete:s0"]
+values = [0, 1, 2, 3]
+why = "the vector deleting destructor's flags, which delete (1) and delete[] (3) pass through the sprite's vtable, and destruction in place 0 or 2 (virtual calls)"
+
 ["scenario|default_citizen"]
 lo = 0
 hi = 2147483647
