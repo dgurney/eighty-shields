@@ -22,8 +22,7 @@
 //! - int-elements, pair-elements, elements-end: a run of elements and its end; int-dest, pair-dest:
 //!   room for a copy or a fill, or none (a failed allocation); int-room: room that is never none;
 //! - dword-list: the unit art's lists (civ3/game/win_main.cpp): their array, room and count, full
-//!   or not; flavor-memory: a flavour (biq/flavor.h) of random bytes but its relations' vector, as
-//!   vector-ints makes one; flavor-vector: a vector of flavours, by its pointers;
+//!   or not;
 //! - slot-list, slot-list-with-slots, slot-list-global (its bytes in place): a list of objects by id (civ3/include/civ3/game/id_list.h) as its
 //!   inserts and removes leave it: slots in use below `last` and free ones on the free list, those
 //!   above `last` free and off it; or, for the first, a list without slots; each object's item base
@@ -254,21 +253,6 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             let vtable = cx.places["unit_art_sheets_vtable"];
             Val::Int(place(cx, &le_words([vtable, data, room, count]))?)
         }
-        "flavor-memory" => {
-            let n = cx.rng.choice(&[0, 2, 4, 5, 6, 7, 9]);
-            let relations = vector_bytes(cx, n, 4)?;
-            let mut data = Sparse::new(0x118);
-            data.put(0, &cx.rng.randbytes(0x108));
-            for (off, bytes) in relations.runs() {
-                data.put(0x108 + off, bytes);
-            }
-            Val::Int(place_sparse(cx, &data)?)
-        }
-        "flavor-vector" => {
-            let n = cx.rng.randrange_to(9);
-            let first = if n != 0 || cx.rng.random() < 0.5 { elements(cx, n.max(1) * 0x118, 1)? } else { 0 };
-            Val::Int(place(cx, &le_words([0, first, first + 0x118 * n, first + 0x118 * n]))?)
-        }
         "vector-ints" => {
             let a = vector(cx, edge, 4)?;
             cx.ctx.set(Vectors(a));
@@ -339,8 +323,6 @@ pub fn module() -> Module {
             KindDecl::new("slot-list-with-slots", 3).guests(&[("thiscall1", None)]),
             KindDecl::new("slot-list-global", 3).guests(&[("thiscall1", None)]),
             KindDecl::new("dword-list", 2),
-            KindDecl::new("flavor-memory", 1),
-            KindDecl::new("flavor-vector", 1),
             KindDecl::new("vector-ints", 2),
             KindDecl::new("vector-pairs", 2),
             KindDecl::new("vector-pairs-resized", 1),

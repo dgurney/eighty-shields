@@ -1414,16 +1414,16 @@ flak_units_initialize = { frame = [], registers = [] }
 flavor_destruct = { frame = [], registers = [] }
 flavor_prefs_read = { frame = [], registers = [] }
 flavor_read = { frame = [], registers = [] }
+flavor_set_defaults = { frame = [], registers = [] }
 flavor_vector_erase = { frame = [], registers = [] }
 flavor_vector_insert = { frame = [], registers = [] }
+flavor_vector_size = { frame = [], registers = [] }
 flavors_affinity = { frame = [], registers = [] }
 flavors_construct = { frame = [], registers = [] }
 flavors_destruct = { frame = [], registers = [] }
 flavors_read = { frame = [], registers = [] }
 flavors_reset = { frame = [], registers = [] }
 flavors_scalar_deleting_destructor = { frame = [], registers = [] }
-flavor_set_defaults = { frame = [], registers = [] }
-flavor_vector_size = { frame = [], registers = [] }
 flavors_write = { frame = [], registers = [] }
 flc_black = { frame = [], registers = [] }
 flc_byte_run = { frame = [], registers = [] }
@@ -4062,6 +4062,7 @@ unit_rows_fill = { frame = [], registers = [] }
 unit_rows_fill_n = { frame = [], registers = [] }
 unit_rows_free = { frame = [], registers = [] }
 unit_rows_insert = { frame = [], registers = [] }
+unit_rows_out_of_range = { frame = [], registers = [] }
 unit_rows_reset = { frame = [], registers = [] }
 unit_rows_resize = { frame = [], registers = [] }
 unit_rows_size = { frame = [], registers = [] }

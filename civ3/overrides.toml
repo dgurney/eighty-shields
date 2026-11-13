@@ -24920,9 +24920,14 @@ level = "native"
 address = 0x00577f10
 recompiled = true
 
+# The military advisor's unit rows' copy of the range error, as
+# vector_out_of_range (civ3/game/int_vector.cpp).
 [unit_rows_out_of_range]
 address = 0x005771d0
-recompiled = true
+args = ["ecx=vector-ints"]
+globals = { str_invalid_vector_subscript = "image", str_none = "image", out_of_range_vtable = "image", out_of_range_throw_info = "image" }
+returns = "none"
+level = "readable"
 
 
 # The units' static objects (civ3/game/unit_statics.cpp): the flak list's
@@ -28186,7 +28191,7 @@ level = "readable"
 # (0x0064a173 to 0x0064a192), and the game's static windows' and popups'
 # destructors, registered before the engine's and so run after them, reach
 # exit(3) on a failed arena allocation (window_reset, tooltip_hide,
-# window_present_rectangle, sprite_draw, pcx_read, palette_list_template_add,
+# window_present_rectangle, sprite_draw, pcx_read, palette_list_add,
 # 0x0040182d), which starts the walk again.
 [engine_cursor_sprite_destroy]
 address = 0x00634290
@@ -35816,13 +35821,13 @@ recompiled = true
 # A flavour's reset, destructor and the flavours' count (civ3/game/biq/flavor.cpp).
 [flavor_set_defaults]
 address = 0x0052cac0
-args = ["ecx=flavor-memory"]
+args = ["ecx=biq-flavor"]
 returns = "none"
 level = "readable"
 
 [flavor_destruct]
 address = 0x0052d290
-args = ["ecx=flavor-memory"]
+args = ["ecx=biq-flavor"]
 level = "readable"
 
 [flavor_vector_size]

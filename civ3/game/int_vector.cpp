@@ -254,8 +254,9 @@ namespace {
 // The vectors' range error (MSVC 6's _Xran): an out_of_range of "invalid
 // vector<T> subscript" built in the frame and thrown, which the game never
 // catches (docs/ARCHITECTURE.md, "Exceptions"). Its strings' allocators,
-// empty classes, take 0. The lava's copy of it (lava_out_of_range) differs
-// only in its unwind table.
+// empty classes, take 0. The lava's and the military advisor's unit rows'
+// copies of it (lava_out_of_range, unit_rows_out_of_range) differ only in
+// their unwind tables.
 [[noreturn]] void throw_out_of_range(rc::Cpu& c) {
 	// The frame's objects, from the entry esp: the message's string, the
 	// pointer that the exception's constructor takes, and the out_of_range
@@ -293,3 +294,4 @@ namespace {
 
 CIV3_THISCALL(vector_out_of_range, 0) { throw_out_of_range(c); }
 CIV3_THISCALL(lava_out_of_range, 0) { throw_out_of_range(c); }
+CIV3_THISCALL(unit_rows_out_of_range, 0) { throw_out_of_range(c); }

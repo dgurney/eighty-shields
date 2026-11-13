@@ -4,6 +4,11 @@ use super::Unreachable;
 
 pub static EXCEPTIONS: &[Unreachable] = &[
     Unreachable {
+        name: "unit_rows_out_of_range",
+        blocks: &[0x005772A5],
+        reason: "the return after the throw: _CxxThrowException (0x0064aa07, its call at 0x005772a0) raises the exception, which the game never catches (docs/ARCHITECTURE.md, \"Exceptions\"), and never returns",
+    },
+    Unreachable {
         name: "flavor_vector_insert",
         blocks: &[
             0x0052D97F, 0x0052DA14, 0x0052DA1C, 0x0052DA20, 0x0052DAF9, 0x0052DB01, 0x0052DB05, 0x0052DB1B, 0x0052DB5F,
