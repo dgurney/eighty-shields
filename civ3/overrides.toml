@@ -25870,7 +25870,7 @@ level = "native"
 
 [player_setup_command]
 address = 0x00583e10
-args = ["ecx=player-setup", "one-of:0xffffffff,0,1,2,2,2,2,3"]
+args = ["ecx=player-setup", "one-of:0xffffffff,0,1,2,2,2,2"]
 globals = { popup_vtable = "vtable:popup_text@0x170", game_setup_has_turn_limit = "one-of:0,1", entered_text = "setup-limit-entry", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", text_labels = "label-table", text_buffer = "text-buffer", game_setup = "setup-game-rules" }
 returns = "none"
 level = "native"

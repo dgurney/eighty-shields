@@ -4637,6 +4637,26 @@ lo = 0
 hi = 7
 why = "the click's y in the screen's window, which the window's mouse dispatch passes from 0 at its top edge"
 
+["player_setup_mouse_move:s0"]
+lo = 0
+hi = 7
+why = "the mouse's x in the screen's window, which the window's mouse dispatch passes from 0 at its left edge"
+
+["player_setup_mouse_move:s1"]
+lo = 0
+hi = 7
+why = "the mouse's y in the screen's window, which the window's mouse dispatch passes from 0 at its top edge"
+
+["player_setup_left_down:s0"]
+lo = 0
+hi = 7
+why = "the click's x in the screen's window, which the window's mouse dispatch passes from 0 at its left edge"
+
+["player_setup_left_down:s1"]
+lo = 0
+hi = 7
+why = "the click's y in the screen's window, which the window's mouse dispatch passes from 0 at its top edge"
+
 # The AI city's slots and the production's popups and wonders (#331).
 
 ["city_ai_counts_unit:s0"]
