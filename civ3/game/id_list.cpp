@@ -186,4 +186,23 @@ CIV3_ADAPTER(id_list_object, civ3::id_list::object);
 CIV3_ADAPTER(id_list_reset, civ3::id_list::reset);
 CIV3_ADAPTER(id_list_grow, civ3::id_list::grow);
 CIV3_ADAPTER(id_list_clear, civ3::id_list::clear);
+// deferred_deletions_flush(): each object handed to the deferred deletion
+// deleted (its slot 0 with 1, from its list-item base), its slot freed
+// first, as the turns and the saves' loads do between their steps.
+CIV3_CDECL(deferred_deletions_flush) {
+	const civ3::IdList list(c, civ3::globals::deferred_deletions);
+	for (int32_t i = 0; i <= list.last(); ++i) {
+		if (!list.slots().get()) continue;
+		const civ3::IdSlot slot = list.slots()[static_cast<uint32_t>(i)];
+		const uint32_t item = slot.item();
+		if (!item) continue;
+		slot.item() = 0;
+		slot.next_free() = list.free_head().get();
+		list.free_head() = i;
+		list.free_count() = list.free_count() + 1;
+		civ3::virtual_at(c, 4, item, 0, {1});
+	}
+	return c.eax;
+}
+
 CIV3_ADAPTER(deferred_delete, civ3::id_list::deferred_delete);

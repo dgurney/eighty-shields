@@ -1132,7 +1132,7 @@ fn late_0(t: &mut Tables) {
         (0x00538480, "game_update_score_averages"),
         (0x00542230, "history_record_turn"),
         (0x00406120, "unit_art_refresh"),
-        (0x005b04f0, "interface_update"),
+        (0x005b04f0, "deferred_deletions_flush"),
         (0x005604b0, "player_do_production_phase"),
         (0x004f5250, "world_plague"),
         (0x004f4380, "world_climate"),

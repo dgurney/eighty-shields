@@ -52,6 +52,15 @@ CIV3_THISCALL(animation_info_base_destruct, 0) {
 	return c.eax;
 }
 
+// An animation's info's destructor (0x00405c70): its vtable, its block at
+// 0x4 freed, then its base's.
+CIV3_THISCALL(animation_info_destruct, 0) {
+	const uint32_t self = c.ecx;
+	wr(c, self, g::animation_info_vtable);
+	if (const uint32_t held = rc::rd32(c.mem, self + 4)) civ3::direct_at<civ3::crt::operator_delete>(c, 0x14, civ3::gaddr<void>(held));
+	return civ3::method_at(c, 0x14, civ3_animation_info_base_destruct, self);
+}
+
 // A tile's effect's destructor (0x004efb60): its animation's at 0xc, a tail
 // call.
 CIV3_THISCALL(tile_effect_destruct, 0) { return civ3::method_at(c, 0, civ3_animation_destruct, c.ecx + 0xc); }

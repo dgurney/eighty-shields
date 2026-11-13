@@ -282,7 +282,7 @@ fn game_stubs_1_3(t: &mut Tables) {
     t.game("game_update_score_averages", g(0, rl(&["ret"])).this().game());
     t.game("history_record_turn", g(0, rl(&["ret"])).this().game());
     t.game("unit_art_refresh", g(0, rl(&["ret"])).this().game());
-    t.game("interface_update", g(0, rl(&["ret"])).game());
+    t.game("deferred_deletions_flush", g(0, rl(&["ret"])).game());
     t.game("player_do_production_phase", g(0, rl(&["ret"])).this().game());
     t.game("world_plague", g(0, rl(&["ret"])).game());
     t.game("world_climate", g(0, rl(&["ret"])).game());

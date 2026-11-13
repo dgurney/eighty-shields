@@ -45,7 +45,7 @@ CIV3_RECOMPILED(history_book_show);
 CIV3_HAND_WRITTEN(trade_net_recompute_city_connections);
 CIV3_HAND_WRITTEN(player_has_wonder);
 CIV3_RECOMPILED(unit_art_refresh);
-CIV3_RECOMPILED(interface_update);
+CIV3_HAND_WRITTEN(deferred_deletions_flush);
 CIV3_RECOMPILED(get_popup_form);
 CIV3_RECOMPILED(popup_show);
 CIV3_RECOMPILED(popup_form_set_text);
@@ -295,7 +295,7 @@ void interturn(rc::Cpu& c) {
 	method_at(c, depth, civ3_window_refresh, globals::main_gui);
 	Field<uint8_t>(c.mem, globals::map_redraw) = 1;
 	method_at(c, depth, civ3_unit_art_refresh, globals::unit_art);
-	call_at(c, depth, civ3_interface_update);
+	call_at(c, depth, civ3_deferred_deletions_flush);
 	done();
 }
 
@@ -743,7 +743,7 @@ void game_loop(rc::Cpu& c, int32_t mode) {
 				}
 				call_at(c, depth, civ3_pump_messages_idle);
 			}
-			call_at(c, depth, civ3_interface_update);
+			call_at(c, depth, civ3_deferred_deletions_flush);
 		}
 		method_at(c, depth, civ3_message_log_reset, globals::main_gui, {1});
 		const uint32_t focus = Form(c, globals::turn_window).surface().jgl_surface();

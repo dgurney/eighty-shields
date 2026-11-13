@@ -190,7 +190,7 @@ pub static EXCEPTIONS: &[Unreachable] = &[
     Unreachable {
         name: "continent_item_delete",
         blocks: &[0x005D8C5D, 0x005D8C77, 0x005D8C80],
-        reason: "the vector deleting destructor's array path (flags with bit 1), which the item's slot 0 never takes: its callers are the calls of a list item's slot 0, which all pass 1: the landmass list's destructor (0x004c96f5, civ3/game/map_life.cpp), the deferred deletion's sweep in interface_update (0x005b0529), and the save's and the scenario's lists' (civ3/game/save_body.cpp, civ3/game/scenario_life.cpp); a list's item is one object, never an element of new[]'s array",
+        reason: "the vector deleting destructor's array path (flags with bit 1), which the item's slot 0 never takes: its callers are the calls of a list item's slot 0, which all pass 1: the landmass list's destructor (0x004c96f5, civ3/game/map_life.cpp), the deferred deletion's sweep in deferred_deletions_flush (0x005b0529), and the save's and the scenario's lists' (civ3/game/save_body.cpp, civ3/game/scenario_life.cpp); a list's item is one object, never an element of new[]'s array",
     },
     Unreachable {
         name: "scenario_record",

@@ -49,7 +49,7 @@ CIV3_HAND_WRITTEN(rand);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(unit_base_construct);
 CIV3_HAND_WRITTEN(city_base_construct);
-CIV3_RECOMPILED(interface_update);
+CIV3_HAND_WRITTEN(deferred_deletions_flush);
 CIV3_RECOMPILED(message_log_progress);
 CIV3_RECOMPILED(unit_animation_path);
 CIV3_RECOMPILED(unit_art_load_animation);
@@ -249,7 +249,7 @@ void empty_units(Cpu& c) {
 		chains.slots()[u32(i)].next() = -1;
 		chains.slots()[u32(i)].unit() = 0;
 	}
-	civ3::call(c, civ3_interface_update);
+	civ3::call(c, civ3_deferred_deletions_flush);
 	civ3::direct<civ3::ui::main_screen_select_unit>(c, civ3::MainScreen(c, civ3::globals::main_screen), 0u, 0u);
 }
 
@@ -261,7 +261,7 @@ uint32_t civ3::save::serialize_game_data(rc::Cpu& c, gaddr<uint8_t> at, bool wri
 	Records r{c, at.addr, write};
 	const Game game = the_game(c);
 	const auto world = [&] { return r.serialize(the_map(c).world_record().addr); };
-	if (!write) call(c, civ3_interface_update);
+	if (!write) call(c, civ3_deferred_deletions_flush);
 	if (!r.serialize(globals::scenario)) return 0;
 	if (write)
 		game.save_nonce() = nonce(call(c, civ3_rand));

@@ -843,6 +843,7 @@ animation_base_vtable = { address = 0x0066547c, size = 4 }
 animation_list_vtable = { address = 0x00665484, size = 4 }
 animation_summary_vtable = { address = 0x00665494, size = 4 }
 animation_info_base_vtable = { address = 0x006654a0, size = 4 }
+animation_info_vtable = { address = 0x006654e8, size = 4 }
 # And those that the victory check's and the hotseat vote's inline
 # destructors store (civ3/game/victory.cpp): the popup's member at 0x1468's,
 # its virtual bases', and those of its part at 0x14c8; the vtables of a
@@ -13847,9 +13848,14 @@ level = "native"
 address = 0x00406120
 recompiled = true
 
-[interface_update]
+# The objects handed to the deferred deletion deleted (the turns' and the
+# saves' loads' steps call it).
+[deferred_deletions_flush]
 address = 0x005b04f0
-recompiled = true
+args = []
+globals = { deferred_deletions = "slot-list-global" }
+returns = "none"
+level = "readable"
 
 # The people's turns and the game loop (#197): the persons' turns of a
 # hotseat or play-by-email game and the screen player's, and the game's
@@ -25845,9 +25851,14 @@ globals = { labels_file = "image:strings", str_foreign_advisor = "image", str_fo
 returns = "al"
 level = "native"
 
+# Its callers' lines are the advisors' scripts' (advisors.cpp, the advisors'
+# advice), whose directives' line it moves past.
 [script_line_skip]
 address = 0x00517b10
-recompiled = true
+args = ["directive-line"]
+globals = { directive_texts = "image:strings" }
+returns = "al"
+level = "readable"
 
 [advisor_quip]
 address = 0x0042a9b0
@@ -37329,4 +37340,12 @@ level = "readable"
 [ptr_list_insert]
 address = 0x0058c200
 args = ["ecx=list-holder", "pointer:4", "list-node", "pointer:4"]
+level = "readable"
+
+# An animation's info's destructor: its block at 0x4 freed, then its base's
+# (the unit art's and its unwinding's).
+[animation_info_destruct]
+address = 0x00405c70
+args = ["ecx=end-object"]
+returns = "none"
 level = "readable"

@@ -302,6 +302,20 @@ CIV3_CDECL(script_line_condition) {
 	return u32(found);
 }
 
+// script_line_skip(line): whether a line of the advisors' scripts is a
+// directive's, which their words skip: none for a line of none; for
+// "advisor" (moved past it, in the argument's slot), the advisor and mood
+// it names evaluated into the frame, and the mood the advice's value.
+CIV3_STDCALL(script_line_skip, 1) {
+	constexpr uint32_t depth = 0xc;
+	const auto found = static_cast<int32_t>(civ3::call_at(c, depth, civ3_script_line_condition, {c.esp + 4}));
+	if (found == none) return 0;
+	if (found != advisor) return 1;
+	civ3::method_at(c, depth, civ3_advisors_evaluate, g::advisors, {A(0), c.esp - 4, c.esp - 8});
+	wr(c, g::advice_value, rd(c, c.esp - 8));
+	return 1;
+}
+
 // A directive at the start of the script's line: "advisor", its advisor and
 // mood and the popup's title, and its head made beside the text; "civ",
 // "power", "mood", "random" and "timer", nothing here; "popup_center", the

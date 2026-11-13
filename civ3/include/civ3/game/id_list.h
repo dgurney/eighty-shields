@@ -75,7 +75,7 @@ void grow(rc::Cpu& c, IdList list);
 // where `deferred`, handed to the deferred deletion; no free list.
 void clear(rc::Cpu& c, IdList list, bool deferred);
 
-// An object's list-item base put in the list that interface_update deletes
+// An object's list-item base put in the list that deferred_deletions_flush deletes
 // later (deferred_deletions): in a free slot, else after the last, the list
 // made at its first use and grown where it is full. None for null.
 void deferred_delete(rc::Cpu& c, uint32_t item);

@@ -587,6 +587,13 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
             at
         }
         "animation_info_base_destruct" => block(cx, 0x28)?,
+        // An animation's info at its end: its block at 0x4 none or one of the heap.
+        "animation_info_destruct" => {
+            let at = block(cx, 0x28)?;
+            let held = if edge == Some(0) || cx.rng.random() < 0.3 { 0 } else { block(cx, 0x40)? };
+            cx.st.write(at + 4, &d(held));
+            at
+        }
         // A map message (0x170 bytes) and its timer at 0x38, made in place.
         "map_message_destruct" | "map_message_delete" => {
             let at = block(cx, 0x170)?;

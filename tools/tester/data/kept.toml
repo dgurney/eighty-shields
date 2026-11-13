@@ -172,6 +172,7 @@ airport_icon_initialize = { frame = [], registers = [] }
 animation_arrive = { frame = [], registers = [] }
 animation_base_destruct = { frame = [], registers = [] }
 animation_info_base_destruct = { frame = [], registers = [] }
+animation_info_destruct = { frame = [], registers = [] }
 animation_info_frame_count = { frame = [], registers = [] }
 animation_set_target = { frame = [], registers = [] }
 animation_sounds_release = { frame = [], registers = [] }
@@ -1091,6 +1092,7 @@ decompress_file = { frame = [], registers = [] }
 deferred_delete = { frame = [], registers = [] }
 deferred_deletions_delete = { frame = [], registers = [] }
 deferred_deletions_destroy = { frame = [], registers = [] }
+deferred_deletions_flush = { frame = [], registers = [] }
 deferred_deletions_initialize = { frame = [], registers = [] }
 demographics_approval = { frame = [], registers = [] }
 demographics_button = { frame = [], registers = [] }
@@ -3265,6 +3267,7 @@ screen_pixel_format = { frame = [], registers = [] }
 screen_shake = { frame = [], registers = [] }
 script_keyword = { frame = [], registers = [] }
 script_line_condition = { frame = [], registers = [] }
+script_line_skip = { frame = [], registers = [] }
 script_set_path = { frame = [], registers = [] }
 scroll_arrow_sprites_destroy = { frame = [], registers = [] }
 scroll_arrow_sprites_initialize = { frame = [], registers = [] }
