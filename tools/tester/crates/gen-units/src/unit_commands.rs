@@ -288,11 +288,6 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
     for v in &q.stack {
         if cx.rng.random() < 0.7 {
             cx.st.write32(v + uq::UNIT_OWNER, owner);
-            // Its tribe as its new owner's units have one (a barbarian's, none for another's).
-            if (read32(cx.st, v + uq::UNIT_BARBARIAN_TRIBE) == M32) != (owner != 0) {
-                let t = uq::tribe(cx.rng, owner);
-                cx.st.write32(v + uq::UNIT_BARBARIAN_TRIBE, t);
-            }
         }
     }
     // A rescue's tile has a captive mostly (ability 0xd), as its callers' can_rescue_captive asks (0x005c0960).
@@ -615,6 +610,13 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
             uq::scenario_array(cx, "civilizations", civs, uq::CIVS);
             cx.st.write32(civs + 0x14, at);
             let item = menu_item(cx, true);
+            // A barbarian's tribe, as a barbarian's units have one (unit_queries.rs's tribe): the world's stack
+            // takes the actor's owner without its tribe.
+            let unit = i64::from(u32::from_le_bytes([item[0], item[1], item[2], item[3]]));
+            if read32(cx.st, unit + uq::UNIT_OWNER) == 0 && read32(cx.st, unit + uq::UNIT_BARBARIAN_TRIBE) == M32 {
+                let t = uq::tribe(cx.rng, 0);
+                cx.st.write32(unit + uq::UNIT_BARBARIAN_TRIBE, t);
+            }
             let at = cx.lay.place(cx.rng, 0xC, 4)?;
             cx.st.write(at, &item);
             at

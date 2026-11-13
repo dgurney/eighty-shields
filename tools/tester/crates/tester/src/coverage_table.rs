@@ -67,11 +67,6 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the inlined vector code of a battle unit it found: a found one is in [first, last), so the vector has storage (its two tests of none, 0x004ef7ec and 0x004ef825) and its size n is at least 1, so the resize to n - 1 never grows it (0x004ef839 to 0x004ef9ab, the inserts with and without new storage) and its shrink copies [last, last), which its test of the end against itself (0x004ef9c4) skips",
     },
     Unreachable {
-        name: "animator_remove_animation",
-        blocks: &[0x004EFA44, 0x004EFA81, 0x004EFA91, 0x004EFA95, 0x004EFA99, 0x004EFAA1, 0x004EFACF],
-        reason: "the inlined vector code of an animation it found: a found one is in [first, last), so the vector has storage (its two tests of none, 0x004efa44 and 0x004efa81) and its size n is at least 1, so the resize to n - 1 never grows it (the insert, 0x004efa91 to 0x004efab2) and its shrink copies [last, last), which its test of the end against itself (0x004efacb) skips",
-    },
-    Unreachable {
         name: "campaign_entries_resize",
         blocks: &[
             0x004AAC12, 0x004AAC3E, 0x004AAC84, 0x004AACB2, 0x004AAD72, 0x004AAD8D, 0x004AADF9, 0x004AAE01, 0x004AAE4E,
