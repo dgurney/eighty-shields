@@ -11710,11 +11710,15 @@ level = "readable"
 # large ones.
 [scroll_bar_defaults_small]
 address = 0x0054cb90
-recompiled = true
+args = []
+globals = { "small_scroll_thumb_sprite+0x18" = "only-of:12,16" }
+level = "readable"
 
 [scroll_bar_defaults_large]
 address = 0x0054caf0
-recompiled = true
+args = []
+globals = { "scroll_thumb_sprite+0x18" = "only-of:16,20" }
+level = "readable"
 
 [tech_picture]
 address = 0x005a67f0

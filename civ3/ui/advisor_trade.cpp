@@ -67,7 +67,7 @@ CIV3_HAND_WRITTEN(player_count_resource_offers);
 CIV3_HAND_WRITTEN(player_count_resource_spare);
 CIV3_HAND_WRITTEN(player_trade_route_to);
 CIV3_HAND_WRITTEN(player_uses_received_resource);
-CIV3_RECOMPILED(scroll_bar_defaults_small);
+CIV3_HAND_WRITTEN(scroll_bar_defaults_small);
 CIV3_HAND_WRITTEN(text_spread);
 
 namespace civ3::ui {

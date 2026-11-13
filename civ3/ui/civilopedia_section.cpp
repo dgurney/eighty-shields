@@ -21,7 +21,7 @@ CIV3_HAND_WRITTEN(window_scroll_v_to);
 CIV3_HAND_WRITTEN(window_set_font);
 CIV3_HAND_WRITTEN(window_set_margin);
 CIV3_HAND_WRITTEN(window_set_text_color);
-CIV3_RECOMPILED(scroll_bar_defaults_large);
+CIV3_HAND_WRITTEN(scroll_bar_defaults_large);
 
 namespace civ3::ui {
 

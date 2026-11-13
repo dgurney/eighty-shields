@@ -21,7 +21,7 @@ CIV3_HAND_WRITTEN(form_destruct);
 CIV3_HAND_WRITTEN(scroll_bar_construct);
 CIV3_HAND_WRITTEN(scroll_bar_reset);
 CIV3_HAND_WRITTEN(scroll_bar_create);
-CIV3_RECOMPILED(scroll_bar_defaults_large);
+CIV3_HAND_WRITTEN(scroll_bar_defaults_large);
 CIV3_HAND_WRITTEN(surface_construct);
 CIV3_HAND_WRITTEN(surface_destruct);
 CIV3_HAND_WRITTEN(surface_set_font);

@@ -15,7 +15,7 @@
 #include "civ3/ui/text_field.h"
 
 CIV3_HAND_WRITTEN(font_get);
-CIV3_RECOMPILED(scroll_bar_defaults_small);
+CIV3_HAND_WRITTEN(scroll_bar_defaults_small);
 CIV3_RECOMPILED(map_renderer_set_map);
 CIV3_HAND_WRITTEN(window_create);
 CIV3_HAND_WRITTEN(window_set_host);

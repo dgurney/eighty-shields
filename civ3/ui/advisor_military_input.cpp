@@ -34,7 +34,7 @@ CIV3_RECOMPILED(mp_unit_wake);
 CIV3_HAND_WRITTEN(feedback_play);
 CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_HAND_WRITTEN(player_civ_formal_name);
-CIV3_RECOMPILED(scroll_bar_defaults_small);
+CIV3_HAND_WRITTEN(scroll_bar_defaults_small);
 CIV3_HAND_WRITTEN(region_map_add);
 CIV3_HAND_WRITTEN(region_map_at);
 CIV3_HAND_WRITTEN(feedback_on);

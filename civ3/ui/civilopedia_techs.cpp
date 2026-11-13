@@ -9,7 +9,7 @@
 #include "civ3/ui/civilopedia_page.h"
 #include "civ3/ui/scroll_bar.h"
 
-CIV3_RECOMPILED(scroll_bar_defaults_large);
+CIV3_HAND_WRITTEN(scroll_bar_defaults_large);
 CIV3_HAND_WRITTEN(surface_draw_text_right_with_font);
 CIV3_HAND_WRITTEN(surface_draw_wrapped_right);
 CIV3_RECOMPILED(tech_picture);

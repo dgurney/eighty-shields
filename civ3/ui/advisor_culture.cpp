@@ -32,7 +32,7 @@ CIV3_HAND_WRITTEN(map_minimap_place);
 CIV3_RECOMPILED(play_sound_effect);
 CIV3_HAND_WRITTEN(rand);
 CIV3_RECOMPILED(text_param_string);
-CIV3_RECOMPILED(scroll_bar_defaults_small);
+CIV3_HAND_WRITTEN(scroll_bar_defaults_small);
 CIV3_RECOMPILED(_stricmp);
 CIV3_HAND_WRITTEN(text_spread);
 CIV3_HAND_WRITTEN(button_create);

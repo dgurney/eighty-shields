@@ -67,7 +67,7 @@ CIV3_HAND_WRITTEN(picker_construct);
 CIV3_HAND_WRITTEN(picker_set_parent);
 CIV3_HAND_WRITTEN(picker_destruct);
 CIV3_HAND_WRITTEN(text_param_list);
-CIV3_RECOMPILED(scroll_bar_defaults_large);
+CIV3_HAND_WRITTEN(scroll_bar_defaults_large);
 CIV3_RECOMPILED(unit_icon_index);
 CIV3_HAND_WRITTEN(popup_picture_set);
 CIV3_RECOMPILED(main_screen_show_tile);

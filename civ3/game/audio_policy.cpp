@@ -529,7 +529,7 @@ CIV3_RECOMPILED(form_clear);
 CIV3_HAND_WRITTEN(window_set_bounds);
 CIV3_RECOMPILED(button_create);
 CIV3_RECOMPILED(button_set_tooltip);
-CIV3_RECOMPILED(scroll_bar_defaults_large);
+CIV3_HAND_WRITTEN(scroll_bar_defaults_large);
 CIV3_HAND_WRITTEN(scroll_bar_create);
 CIV3_RECOMPILED(scroll_bar_set_range);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);

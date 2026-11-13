@@ -3279,6 +3279,8 @@ scroll_bar_create_child_horizontal = { frame = [], registers = [] }
 scroll_bar_create_child_vertical = { frame = [], registers = [] }
 scroll_bar_create_horizontal = { frame = [], registers = [] }
 scroll_bar_create_vertical = { frame = [], registers = [] }
+scroll_bar_defaults_large = { frame = [], registers = [] }
+scroll_bar_defaults_small = { frame = [], registers = [] }
 scroll_bar_delete = { frame = [], registers = [] }
 scroll_bar_destruct = { frame = [], registers = [] }
 scroll_bar_draw = { frame = [], registers = [] }

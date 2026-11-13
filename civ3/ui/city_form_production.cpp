@@ -41,7 +41,7 @@ CIV3_HAND_WRITTEN(resource_is_strategic);
 CIV3_HAND_WRITTEN(popup_picture_set);
 CIV3_HAND_WRITTEN(unit_icon_index);
 CIV3_HAND_WRITTEN(sprite_draw);
-CIV3_RECOMPILED(scroll_bar_defaults_small);
+CIV3_HAND_WRITTEN(scroll_bar_defaults_small);
 CIV3_HAND_WRITTEN(font_get);
 CIV3_HAND_WRITTEN(window_set_font);
 CIV3_HAND_WRITTEN(window_set_text_color);
