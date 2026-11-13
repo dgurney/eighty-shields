@@ -294,6 +294,34 @@ code = [[0x0059b4a0, 0x0059b4fd], [0x005e6e30, 0x005e6e50], [0x005e8c70, 0x005e8
 unreachable = [0x0059b4a0, 0x005e6e30, 0x005e8c70, 0x005e8c80, 0x005e8c90, 0x005e8ca0, 0x005e8cb0, 0x005e8cc0,
                0x005e8cd0, 0x005e8ce0]
 
+# Helpers of the lists that only exception unwinding funclets call, which run
+# only while a throw unwinds, and guest throws are fatal (docs/ARCHITECTURE.md,
+# "Exceptions"). No code or data takes their addresses. An arena object's
+# destructor (0x00401710: its vtable, and its arena made object_arena), from
+# the funclets 0x0065c420 and 0x0065c5d0 (of main_screen_go_to_city_popup and
+# main_screen_l_key), 0x006637d0 and 0x006637f8 (of file_browser_list) and
+# 0x006643b4, 0x006643df, 0x0066440d and 0x00664438 (of 0x00633090); the
+# placement delete of an arena object (0x00401720, which frees what malloc
+# made), from 0x00662f36 to 0x00662fa2 (of 0x006010c0) and 0x006643a0 to
+# 0x00664427 (of 0x00633090); and a palette list's base destructor
+# (0x00401750), from 0x00662e60 (of 0x005fc210).
+[libraries.list_unwind_destructs]
+title = "List helpers of unwinding only"
+issue = 341
+code = [[0x00401710, 0x0040171f], [0x00401720, 0x00401746], [0x00401750, 0x004017dd]]
+unreachable = [0x00401710, 0x00401720, 0x00401750]
+
+# The name list's cursor's item (0x004016f0), whose only callers,
+# city_list_right_press (0x00426ff0), scenario_screen_list (0x0059d220),
+# scenario_screen_choose (0x0059f6a0) and check_box_draw_row (0x0061e6e0),
+# are hand-written and read the cursor's item themselves. No code or data
+# takes its address.
+[libraries.list_inlined_helpers]
+title = "List helpers inlined by their callers"
+issue = 341
+code = [[0x004016f0, 0x00401701]]
+unreachable = [0x004016f0]
+
 # Two queries of the battle's whose only callers are hand-written and test
 # what they test themselves: whether a civilization is one of the 32 bits of
 # a mask of its record (0x004a8320, from fighter_odds' 0x004a0ed0, which

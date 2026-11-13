@@ -19,7 +19,7 @@ CIV3_HAND_WRITTEN(surface_copy_same_area);
 CIV3_HAND_WRITTEN(id_list_object);
 CIV3_RECOMPILED(int_copy);
 CIV3_RECOMPILED(int_vector_at);
-CIV3_RECOMPILED(int_vector_destroy);
+CIV3_HAND_WRITTEN(method_noop_2);
 CIV3_RECOMPILED(int_vector_resize);
 CIV3_HAND_WRITTEN(scroll_bar_set_position);
 CIV3_HAND_WRITTEN(scroll_bar_set_range);
@@ -276,7 +276,7 @@ void military_advisor_list_by_type(rc::Cpu& c, uint32_t self, int32_t p) {
 			{
 				const uint32_t row = row_at(c, depth, rows, u32(i));
 				const uint32_t emptied = call_at(c, depth, civ3_int_copy, {rc::rd32(c.mem, row + 8), rc::rd32(c.mem, row + 8), rc::rd32(c.mem, row + 4)});
-				method_at(c, depth, civ3_int_vector_destroy, row, {emptied, rc::rd32(c.mem, row + 8)});
+				method_at(c, depth, civ3_method_noop_2, row, {emptied, rc::rd32(c.mem, row + 8)});
 				rc::wr32(c.mem, row + 8, emptied);
 			}
 			for (int32_t id = 0; id <= units.last(); ++id) {

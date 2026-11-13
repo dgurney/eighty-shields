@@ -1,0 +1,44 @@
+// The game's folded methods: one-line bodies that the linker gave one copy
+// each, which the vtables of many classes share and some callers call
+// directly (the int vectors' destroy of a range). Each name says what the
+// code does, whoever's slot it fills; `_N` is the count of stack arguments
+// it pops. The engine's own copies are in civ3/engine/audio_helpers.cpp.
+#include "civ3/override.h"
+
+CIV3_HAND_WRITTEN(surface_init);
+CIV3_HAND_WRITTEN(surface_create);
+CIV3_HAND_WRITTEN(surface_release);
+CIV3_HAND_WRITTEN(window_present);
+CIV3_RECOMPILED(mp_poll);
+
+// The empty bodies leave eax as they find it.
+CIV3_STDCALL(method_noop_1, 1) { return c.eax; }
+CIV3_STDCALL(method_noop_2, 2) { return c.eax; }
+CIV3_STDCALL(method_noop_3, 3) { return c.eax; }
+
+CIV3_STDCALL(method_zero_1, 1) { (void)c; return 0; }
+CIV3_STDCALL(method_zero_3, 3) { (void)c; return 0; }
+CIV3_STDCALL(method_zero_4, 4) { (void)c; return 0; }
+CIV3_CDECL(method_one) { (void)c; return 1; }
+CIV3_STDCALL(method_one_2, 2) { (void)c; return 1; }
+CIV3_STDCALL(method_first_argument, 1) { return A(0); }
+CIV3_THISCALL(method_this, 0) { return c.ecx; }
+// The same from a form's surface part (0x274 into it): the form.
+CIV3_THISCALL(method_this_from_surface, 0) { return c.ecx - 0x274; }
+
+// The surface's slots 0 to 2, which the surface parts of the forms keep:
+// its making from a size with no flags, its making through jgl, and its
+// release.
+CIV3_THISCALL(surface_slot_init, 4) { return civ3::call_method(c, civ3_surface_init, c.ecx, {A(0), A(1), A(2), A(3), 0, 0}); }
+CIV3_THISCALL(surface_slot_create, 3) { return civ3::call_method(c, civ3_surface_create, c.ecx, {A(0), A(1), A(2)}); }
+CIV3_THISCALL(surface_slot_release, 0) { return civ3::call_method(c, civ3_surface_release, c.ecx); }
+
+// A form's slot that shows it at once (window_present without its flag).
+CIV3_THISCALL(form_slot_present, 0) { return civ3::call_method(c, civ3_window_present, c.ecx, {0}); }
+
+// A screen's poll that has nothing of its own: the network's messages
+// handled, and 1.
+CIV3_CDECL(form_poll_network) {
+	civ3::call(c, civ3_mp_poll);
+	return 1;
+}

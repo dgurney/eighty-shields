@@ -14,8 +14,8 @@ CIV3_HAND_WRITTEN(arena_construct);
 CIV3_HAND_WRITTEN(arena_reset);
 CIV3_HAND_WRITTEN(arena_destruct);
 CIV3_HAND_WRITTEN(arena_resize);
-CIV3_RECOMPILED(name_list_add);
-CIV3_RECOMPILED(name_list_clear);
+CIV3_HAND_WRITTEN(name_list_add);
+CIV3_HAND_WRITTEN(name_list_clear);
 
 namespace civ3::ui {
 namespace {

@@ -419,6 +419,10 @@ inline int32_t screen_height(rc::Cpu& c) {
 // defaults and colours (button_colors). Its `this`.
 Button button_construct(rc::Cpu& c, Button self);
 
+// The button's destructor: its own vtables put back over a derived
+// class's, then its members' and its base's destructors.
+void button_destruct(rc::Cpu& c, Button self);
+
 // Makes the button's window, of the given place and size in `parent` (none
 // is an error), with its text (copied into a block of the heap, or none),
 // its id, and its style, a toggle's if `toggle`; then its text's styles and
@@ -440,5 +444,6 @@ CIV3_NATIVE(thiscall, civ3::ui::window_end_modal, window_end_modal);
 CIV3_NATIVE(thiscall, civ3::ui::window_refresh, window_refresh);
 CIV3_NATIVE(thiscall, civ3::ui::window_focus, window_focus);
 CIV3_NATIVE(thiscall, civ3::ui::button_construct, button_construct);
+CIV3_NATIVE(thiscall, civ3::ui::button_destruct, button_destruct);
 CIV3_NATIVE(thiscall, civ3::ui::button_create, button_create);
 CIV3_NATIVE(thiscall, civ3::ui::button_set_tooltip, button_set_tooltip);

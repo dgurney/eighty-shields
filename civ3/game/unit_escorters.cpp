@@ -19,7 +19,7 @@ CIV3_HAND_WRITTEN(dataio_read);
 CIV3_HAND_WRITTEN(dataio_write);
 CIV3_HAND_WRITTEN(dataio_destruct);
 CIV3_RECOMPILED(int_vector_insert);
-CIV3_RECOMPILED(int_vector_destroy);
+CIV3_HAND_WRITTEN(method_noop_2);
 CIV3_RECOMPILED(int_copy);
 CIV3_RECOMPILED(animator_forget_unit);
 CIV3_RECOMPILED(unit_animation_release);
@@ -77,7 +77,7 @@ void resize(Cpu& c, uint32_t depth, const UnitEscorters& e, uint32_t n, bool by_
 		return;
 	}
 	const uint32_t end = civ3::call_at(c, depth, civ3_int_copy, {last, last, to});
-	civ3::method_at(c, depth, civ3_int_vector_destroy, vector, {end, last});
+	civ3::method_at(c, depth, civ3_method_noop_2, vector, {end, last});
 	e.last().set(end);
 }
 

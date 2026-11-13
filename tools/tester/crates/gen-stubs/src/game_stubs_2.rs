@@ -101,6 +101,7 @@ fn game_stubs_2_0(t: &mut Tables) {
         "lea eax, [eax+edx*2]", "cmp byte ptr [esp+8], 0", "je 2f", "mov ecx, dword ptr [ecx+0x3eb0]", "jmp 3f", "2:",
         "mov ecx, dword ptr [ecx+0x3eac]", "3:", "lea eax, [ecx+eax*4]", "ret 8"])).this().game());
     t.game("surface_init", g(6, rl(&["ret 24"])).this().game());
+    t.game("surface_create", g(3, rl(&["ret 12"])).this().game());
     t.game("surface_release", g(0, rl(&["ret"])).this().game());
     // A read decodes into the surface (its jgl surface the slot's image) only
     // where it succeeds; a failure leaves the surface as it was.

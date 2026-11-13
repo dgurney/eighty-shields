@@ -90,6 +90,11 @@ struct NameList : View<NameList, NameListLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, vbtable, first, cursor, count, index, arena, name, unknown_20, tag, base_vtable, base_arena)
 
+	// The base class (name_list_base_construct) ends here: a complete one
+	// has its virtual base, an arena object, at this offset, where the list
+	// has its staged fields.
+	static constexpr uint32_t base_size = 0x1c;
+
 	NameNode at_cursor() const { return {mem, cursor()}; }
 	// The cursor's item (name_list_current), which a list with nodes has.
 	NameItem current() const { return {mem, at_cursor().item().get()}; }
@@ -116,6 +121,20 @@ namespace ui {
 // vbtable and the arena object of its virtual base, which takes the arena
 // of the object being made (object_arena, then cleared). Its `this`.
 NameList name_list_construct(rc::Cpu& c, NameList self, int32_t complete);
+
+// The clear: each node's item given to the list's slot 4 (its free), then
+// each item and node deleted through its virtual base; the list then
+// empty. A list with no first node is left as it is.
+void name_list_clear(rc::Cpu& c, NameList self);
+
+// The base class's constructor (the list's fields but the staged ones,
+// and the base's vtables), with `complete` set for a complete object: then
+// also its vbtable and the arena object of its virtual base (at base_size),
+// which takes object_arena, then cleared. Its `this`.
+NameList name_list_base_construct(rc::Cpu& c, NameList self, int32_t complete);
+
+// The base's destructor: the base's vtables, the clear, and the index 0.
+void name_list_base_destruct(rc::Cpu& c, NameList self);
 
 // The destructor of its virtual base's arena object (popup_list_destruct):
 // the arena list's, then the object's vtable, and the arena it held made
@@ -159,6 +178,8 @@ void name_list_free_item(rc::Cpu& c, NameList self, NameItem item);
 } // namespace ui
 } // namespace civ3
 
+CIV3_NATIVE(thiscall, civ3::ui::name_list_clear, name_list_clear);
+CIV3_NATIVE(thiscall, civ3::ui::name_list_base_construct, name_list_base_construct);
 CIV3_NATIVE(thiscall, civ3::ui::name_list_construct, name_list_construct);
 CIV3_NATIVE(thiscall, civ3::ui::name_list_destruct_base, popup_list_destruct);
 CIV3_NATIVE(thiscall, civ3::ui::name_list_seek, name_list_seek);

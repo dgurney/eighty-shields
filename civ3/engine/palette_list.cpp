@@ -1,6 +1,7 @@
 // The palette list's template instance and static drawing resources.
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/drawing.h"
+#include "civ3/engine/list_template.h"
 #include "civ3/override.h"
 
 CIV3_HAND_WRITTEN(palette_construct);
@@ -46,6 +47,13 @@ void clear(rc::Cpu& c,PaletteList list) {
 	}
 	list.head()=0;list.last()=0;list.count()=0;
 }
+}
+
+// The template's add for the palette lists' items
+// (civ3/include/civ3/engine/list_template.h).
+CIV3_THISCALL(palette_list_add, 1) {
+	return civ3::list_template::add(c, c.ecx, A(0),
+	                                {0x10, civ3::globals::palette_item_vbtable, civ3::globals::palette_item_virtual_vtable});
 }
 
 CIV3_THISCALL(palette_list_construct,1) {

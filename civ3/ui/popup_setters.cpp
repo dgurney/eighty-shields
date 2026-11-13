@@ -8,7 +8,7 @@
 
 #include <cstring>
 
-CIV3_RECOMPILED(name_list_add);
+CIV3_HAND_WRITTEN(name_list_add);
 CIV3_RECOMPILED(check_box_set_checked);
 CIV3_HAND_WRITTEN(popup_set_ok_text);
 CIV3_HAND_WRITTEN(popup_set_cancel_text);

@@ -18,6 +18,11 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "all but an erase of the flavours from the count's to the end: its three callers, FLAV's reset, reader and write (0x0052d03d, 0x0052d427, flavors_write's call in civ3/game/biq/flavor.cpp), erase (first + count, last) only where the size is above the count; so nothing after the range moves down (0x0052dcda to 0x0052dd32) and the range is never empty (0x0052dd67)",
     },
     Unreachable {
+        name: "name_list_base_construct",
+        blocks: &[0x00401051],
+        reason: "a complete object's vbtable and arena object: its two callers construct their derived lists, whose constructors made the virtual base, and push 0 (main_screen_go_to_city_popup at 0x004eba13, main_screen_l_key at 0x004ecc25, ebx and ebp cleared at 0x004eb9e0 and 0x004ecbf1); file_browser_list, hand-written, inlines its calls",
+    },
+    Unreachable {
         name: "campaign_entries_resize",
         blocks: &[
             0x004AAC12, 0x004AAC3E, 0x004AAC84, 0x004AACB2, 0x004AAD72, 0x004AAD8D, 0x004AADF9, 0x004AAE01, 0x004AAE4E,

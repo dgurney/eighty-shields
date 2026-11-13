@@ -70,7 +70,7 @@ CIV3_HAND_WRITTEN(popup_15e8_destruct);
 CIV3_RECOMPILED(check_box_form_part_destruct);
 CIV3_RECOMPILED(radio_list_reset);
 CIV3_HAND_WRITTEN(list_box_destruct);
-CIV3_RECOMPILED(name_list_clear);
+CIV3_HAND_WRITTEN(name_list_clear);
 CIV3_RECOMPILED(sprite_release);
 CIV3_HAND_WRITTEN(rand);
 CIV3_RECOMPILED(close_popups);

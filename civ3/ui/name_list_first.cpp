@@ -5,7 +5,7 @@
 #include "civ3/override.h"
 #include "civ3/ui/name_list.h"
 
-CIV3_RECOMPILED(name_list_add);
+CIV3_HAND_WRITTEN(name_list_add);
 
 namespace {
 

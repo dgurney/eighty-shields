@@ -18,7 +18,7 @@ CIV3_RECOMPILED(form_construct);
 CIV3_RECOMPILED(arena_construct);
 CIV3_RECOMPILED(sprite_construct);
 CIV3_RECOMPILED(sprite_release);
-CIV3_RECOMPILED(name_list_add);
+CIV3_HAND_WRITTEN(name_list_add);
 CIV3_RECOMPILED(name_list_add_first);
 CIV3_RECOMPILED(popup_choices_construct);
 CIV3_RECOMPILED(table_construct);

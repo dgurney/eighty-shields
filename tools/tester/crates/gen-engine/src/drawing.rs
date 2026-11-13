@@ -15,6 +15,7 @@ use civ3_gen_stubs::guest::{g, l, rl, Guest};
 use civ3_gen_stubs::marks::ui::drawing::observe_rectangles;
 use civ3_gen_stubs::tables::Contribution;
 use civ3_gen_world::cx::Cx;
+use civ3_gen_world::objects::{ARENA_BUFFER, ARENA_BYTES, ARENA_FLAGS, ARENA_FREE, ARENA_NEXT, ARENA_SIZE};
 
 use crate::common::*;
 
@@ -446,7 +447,12 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         }
         "drawing-list" | "drawing-list-base" | "drawing-list-state" => {
             let mut data = vec![0u8; 0x28];
-            let t = table(cx, &[(4, "drawing_ok1")])?;
+            // The add's test also has the fill of an item (slot 0), which the list's adds call.
+            let t = if cx.ctx.function == "palette_list_add" {
+                table(cx, &[(0, "drawing_ok1"), (4, "drawing_ok1")])?
+            } else {
+                table(cx, &[(4, "drawing_ok1")])?
+            };
             pack_into("<II", &mut data, 0, &[t, cx.places["palette_list_vbtable"]]);
             let t = table(cx, &[(0, "drawing_ok1")])?;
             pack_into("<I", &mut data, 0x20, &[t]);
@@ -462,6 +468,9 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             }
             let first = nodes.first().copied().unwrap_or(0);
             pack_into("<IIiii", &mut data, 8, &[first, first, n as i64, 0, 0]);
+            if cx.ctx.function == "palette_list_add" {
+                list_add_arenas(cx, &mut data, 0x18, 0x24)?;
+            }
             if base == "drawing-list-state" {
                 return Ok(Val::Bytes(whole(&data)));
             }
@@ -649,4 +658,40 @@ pub fn module() -> Module {
         ..Contribution::default()
     });
     m
+}
+
+/// The list template's add (civ3/include/civ3/engine/list_template.h) makes its node and item in
+/// the list's arena (at `own`), else its virtual base's (at `base`), the object arena
+/// it was made in (name_list_construct), else with malloc: for its tests, either arena or none,
+/// a fixed arena sometimes too full for the node or the item (which ends the game, out of heap),
+/// and malloc failing at the node or the item.
+pub fn list_add_arenas(cx: &mut Cx, list: &mut [u8], own_at: usize, base_at: usize) -> R<()> {
+    let arena = match cx.rng.randrange_to(4) {
+        0 => 0,
+        _ => {
+            let size = 0x400;
+            let fixed = cx.rng.randrange_to(3) == 0;
+            let free = if fixed { cx.rng.choice(&[0, 0x10, 0x20, 0x40, 0x400]) } else { cx.rng.choice(&[0, 0x20, 0x400]) };
+            let buffer = place(cx, size)?;
+            let mut obj = vec![0u8; ARENA_SIZE as usize];
+            obj[ARENA_FLAGS as usize] = fixed as u8;
+            for (off, v) in [(ARENA_BUFFER, buffer), (ARENA_NEXT, buffer + size - free), (ARENA_BYTES, size), (ARENA_FREE, free)] {
+                obj[off as usize..off as usize + 4].copy_from_slice(&d(v));
+            }
+            let a = place(cx, ARENA_SIZE)?;
+            cx.st.write(a, &obj);
+            a
+        }
+    };
+    let (own, base) = match cx.rng.randrange_to(3) {
+        0 => (arena, 0),
+        1 => (0, arena),
+        _ => (arena, cx.rng.choice(&[0, arena])),
+    };
+    list[own_at..own_at + 4].copy_from_slice(&d(own));
+    list[base_at..base_at + 4].copy_from_slice(&d(base));
+    if own == 0 && base == 0 && cx.rng.randrange_to(3) == 0 {
+        cx.ctx.allocation_limit = Some(cx.rng.randrange_to(2));
+    }
+    Ok(())
 }

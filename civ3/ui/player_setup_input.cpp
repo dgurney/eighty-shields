@@ -37,7 +37,7 @@ CIV3_HAND_WRITTEN(popup_add_choice);
 CIV3_HAND_WRITTEN(text_field_init);
 CIV3_HAND_WRITTEN(text_param_int);
 CIV3_HAND_WRITTEN(text_param_string);
-CIV3_RECOMPILED(name_list_clear);
+CIV3_HAND_WRITTEN(name_list_clear);
 CIV3_HAND_WRITTEN(popup_1670_destruct);
 CIV3_HAND_WRITTEN(popup_15e8_destruct);
 CIV3_HAND_WRITTEN(check_box_form_part_destruct);

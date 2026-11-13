@@ -823,6 +823,7 @@ popup_14c8_vbase_part_vtable = { address = 0x00666764 }
 popup_14c8_vbase2_vtable = { address = 0x00666758 }
 name_list_vbase_vtable = { address = 0x00666220 }
 name_list_base_vtable = { address = 0x006653c0, size = 8 }
+name_list_base_vbtable = { address = 0x006653cc, size = 8 }
 name_list_base_vbase_vtable = { address = 0x006653bc }
 button_vtable = { address = 0x006656c0, size = 0x174 }
 button_part_vtable = { address = 0x006656a8 }
@@ -1558,6 +1559,10 @@ choice_grid_names_vtable = { address = 0x006718a4, size = 8 }
 choice_grid_names_vbase_vtable = { address = 0x006718a0 }
 name_list_base_vtable2 = { address = 0x00665424, size = 8 }
 name_list_base_vbase_vtable2 = { address = 0x00665420 }
+# The choice grid's pictures' list's items (picture_list_add): their vbtable
+# and their virtual base's vtable.
+picture_item_vbtable = { address = 0x00665430, size = 8 }
+picture_item_vtable = { address = 0x0066542c, size = 4 }
 choice_grid_frame_color = { address = 0x00cadfa8 }
 str_ok = { address = 0x00730308, size = 3 }
 str_cancel = { address = 0x00730300, size = 7 }
@@ -13658,11 +13663,58 @@ recompiled = true
 # their offsets in the popup.
 [name_list_clear]
 address = 0x004015d0
-recompiled = true
+args = ["ecx=name-list"]
+globals = { name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0" }
+returns = "none"
+level = "native"
 
+# Its callers pass the base's virtual base, 0x1c into the list: the popups'
+# destructors (civ3/include/civ3/ui/game_popup.h) and the recompiled ones
+# of the lists of names that the screens make.
 [name_list_base_destruct]
 address = 0x004010a0
-recompiled = true
+args = ["ecx=name-list-at-base"]
+globals = { name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0" }
+returns = "none"
+level = "readable"
+
+# Its two callers (main_screen_go_to_city_popup at 0x004eba13 and
+# main_screen_l_key at 0x004ecc25) push 0, in ebx and ebp that their
+# xors cleared (0x004eb9e0, 0x004ecbf1); file_browser_list's calls are
+# hand-written without it. Each has set its derived list's vbtable before
+# (0x004eb9f5), as the test's list has.
+[name_list_base_construct]
+address = 0x00401040
+args = ["ecx=name-list-being-made", "only-of:0"]
+globals = { name_list_vbtable = "image" }
+level = "native"
+
+# The scalar deleting destructor from its virtual base (slot 0 of
+# name_list_base_vbase_vtable), of a complete base whose virtual base is
+# at 0x1c.
+[name_list_base_delete]
+address = 0x00402020
+args = ["ecx=name-list-base-alone", "only-of:0,1"]
+globals = { name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0" }
+level = "readable"
+
+# The arena objects' scalar deleting destructors: one's alone (slot 0 of
+# arena_object_vtable), and the name lists' nodes' and items' virtual
+# bases' (slot 0 of name_node_vtable and of name_item_vtable).
+[arena_object_delete]
+address = 0x00401000
+args = ["ecx=arena-object", "only-of:0,1"]
+level = "readable"
+
+[name_node_delete]
+address = 0x00402170
+args = ["ecx=arena-object", "only-of:0,1"]
+level = "readable"
+
+[name_item_delete]
+address = 0x004021b0
+args = ["ecx=arena-object", "only-of:0,1"]
+level = "readable"
 
 [button_destruct_members]
 address = 0x0060a030
@@ -14105,7 +14157,19 @@ globals = { jgl = "drawing-jgl" }
 
 [button_destruct]
 address = 0x00416000
-recompiled = true
+args = ["ecx=city-production-button"]
+returns = "none"
+level = "native"
+
+[button_delete]
+address = 0x00416060
+args = ["ecx=city-production-button", "only-of:0,1"]
+level = "readable"
+
+[button_surface_delete]
+address = 0x004160a0
+args = ["ecx=city-production-button-surface", "only-of:0,1"]
+level = "readable"
 
 [arena_destruct]
 address = 0x005f78d0
@@ -14478,9 +14542,6 @@ level = "readable"
 address = 0x0057aff0
 recompiled = true
 
-[int_vector_destroy]
-address = 0x004c1e80
-recompiled = true
 
 [int_copy]
 address = 0x0052dd80
@@ -15997,9 +16058,14 @@ args = ["ecx=mapped-file-closed", "only-of:1"]
 globals = { mapped_file_vtable = "image" }
 level = "readable"
 
-[palette_list_template_add]
+# The list template's add (civ3/include/civ3/engine/list_template.h) of
+# the palette lists, the name lists and the choice grid's pictures: its
+# callers pass ids of their own, which nothing bounds.
+[palette_list_add]
 address = 0x004017e0
-recompiled = true
+args = ["ecx=drawing-list", "int32"]
+globals = { object_arena = "only-of:0", palette_node_vbtable = "image", palette_item_vbtable = "image" }
+level = "readable"
 
 # The game's preferences in conquests.ini (civ3/game/prefs.cpp), on the
 # platform's INI files. The value buffer is the text reader's line in the
@@ -17642,7 +17708,10 @@ level = "native"
 
 [name_list_add]
 address = 0x00401130
-recompiled = true
+args = ["ecx=name-list", "int32"]
+globals = { name_list_vtable = "slist-vtable", name_list_vbtable = "image", object_arena = "only-of:0", name_node_vbtable = "image", name_item_vbtable = "image" }
+heap = 0x3000
+level = "readable"
 
 
 
@@ -20863,9 +20932,14 @@ address = 0x00543290
 args = ["ecx=pointer", "int32", "int32"]
 level = "readable"
 
-[name_list_add_item]
+# Its test's list is a name list's, with the fill of the pictures' items a
+# callback (the grid's is text_list_fill_item).
+[picture_list_add]
 address = 0x00401bf0
-recompiled = true
+args = ["ecx=name-list", "int32"]
+globals = { name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbtable = "image", object_arena = "only-of:0", name_node_vbtable = "image", picture_item_vbtable = "image" }
+heap = 0x3000
+level = "readable"
 
 [popup_reset]
 address = 0x0060fdf0
@@ -35567,3 +35641,92 @@ recompiled = true
 [minimap_draw]
 address = 0x0057a7f0
 recompiled = true
+# The game's folded methods (civ3/game/folded_methods.cpp): bodies of one
+# or two instructions that the linker kept once and that many classes'
+# vtables share; some callers call them directly too.
+[method_noop_1]
+address = 0x00402010
+args = ["int32"]
+returns = "none"
+level = "readable"
+
+# The int vectors' destroy of a range of elements (their callers pass the
+# range) as well, which for ints does nothing.
+[method_noop_2]
+address = 0x004c1e80
+args = ["int32", "int32"]
+returns = "none"
+level = "readable"
+
+[method_noop_3]
+address = 0x00535b00
+args = ["int32", "int32", "int32"]
+returns = "none"
+level = "readable"
+
+[method_zero_1]
+address = 0x00402000
+args = ["int32"]
+level = "readable"
+
+[method_zero_3]
+address = 0x004115e0
+args = ["int32", "int32", "int32"]
+level = "readable"
+
+[method_zero_4]
+address = 0x00411600
+args = ["int32", "int32", "int32", "int32"]
+level = "readable"
+
+[method_one]
+address = 0x004123c0
+args = []
+level = "readable"
+
+[method_one_2]
+address = 0x00414f20
+args = ["int32", "int32"]
+level = "readable"
+
+[method_first_argument]
+address = 0x004115f0
+args = ["int32"]
+level = "readable"
+
+[method_this]
+address = 0x00415000
+args = ["ecx=pointer"]
+level = "readable"
+
+[method_this_from_surface]
+address = 0x00416080
+args = ["ecx=pointer"]
+level = "readable"
+
+[surface_slot_init]
+address = 0x00414910
+args = ["ecx=pointer:0x300", "int32", "int32", "int32", "int32"]
+level = "readable"
+
+# Callers reach the surface slots only through vtables, so nothing bounds
+# their arguments.
+[surface_slot_create]
+address = 0x00414930
+args = ["ecx=pointer:0x300", "int32", "int32", "int32"]
+level = "readable"
+
+[surface_slot_release]
+address = 0x00414940
+args = ["ecx=pointer:0x300"]
+level = "readable"
+
+[form_slot_present]
+address = 0x00414f10
+args = ["ecx=pointer:0x600"]
+level = "readable"
+
+[form_poll_network]
+address = 0x004fd3e0
+args = []
+level = "readable"

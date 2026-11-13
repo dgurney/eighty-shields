@@ -116,8 +116,7 @@ CIV3_THISCALL(arena_alloc, 1) {
 // in the arena, or malloc's for none (0 if it fails). It leaves the arena in
 // object_arena, for the constructor to keep in the object, or 0 for malloc's
 // block.
-CIV3_CDECL(arena_new) {
-	const uint32_t size = A(0), arena = A(1);
+uint32_t civ3::new_in_arena(rc::Cpu& c, uint32_t size, uint32_t arena) {
 	if (arena) {
 		const uint32_t block = civ3::call_method(c, civ3_arena_alloc, arena, {size});
 		if (!block) new_failed(c);
@@ -128,4 +127,6 @@ CIV3_CDECL(arena_new) {
 	if (block) rc::wr32(c.mem, civ3::globals::object_arena, 0);
 	return block;
 }
+
+CIV3_CDECL(arena_new) { return civ3::new_in_arena(c, A(0), A(1)); }
 

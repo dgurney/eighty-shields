@@ -22,7 +22,7 @@ CIV3_HAND_WRITTEN(popup_set_choice_spacing);
 CIV3_HAND_WRITTEN(popup_set_position);
 CIV3_HAND_WRITTEN(arena_reset);
 CIV3_HAND_WRITTEN(arena_resize);
-CIV3_RECOMPILED(name_list_clear);
+CIV3_HAND_WRITTEN(name_list_clear);
 CIV3_RECOMPILED(popup_choices_set_arena);
 CIV3_RECOMPILED(popup_choices_set_allocation);
 CIV3_HAND_WRITTEN(region_map_reset);

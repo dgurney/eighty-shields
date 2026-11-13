@@ -119,7 +119,7 @@ CIV3_RECOMPILED(palette_construct);
 
 
 CIV3_RECOMPILED(palette_destruct);
-CIV3_RECOMPILED(palette_list_template_add);
+CIV3_HAND_WRITTEN(palette_list_add);
 
 namespace {
 
@@ -268,7 +268,7 @@ CIV3_THISCALL(pcx_read, 5) {
 			// The palette list's add, but for the template's.
 			const PaletteList list(c, civ3::globals::palette_list);
 			list.made() = nullptr;
-			method_at(c, depth, civ3_palette_list_template_add, list.addr, {0});
+			method_at(c, depth, civ3_palette_list_add, list.addr, {0});
 			palette = list.made().get();
 			virtual_at(c, depth, palette, Palette::make);
 			wr32(c, civ3::globals::pcx_list_palette, palette);

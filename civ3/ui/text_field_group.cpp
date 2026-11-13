@@ -29,7 +29,7 @@ CIV3_HAND_WRITTEN(text_field_reset);
 CIV3_HAND_WRITTEN(text_field_layout);
 CIV3_HAND_WRITTEN(text_field_construct);
 CIV3_HAND_WRITTEN(text_field_create);
-CIV3_RECOMPILED(name_list_add);
+CIV3_HAND_WRITTEN(name_list_add);
 
 namespace {
 

@@ -21,7 +21,7 @@ CIV3_HAND_WRITTEN(unit_type_reset);
 CIV3_HAND_WRITTEN(unit_type_upgrade_actions);
 CIV3_HAND_WRITTEN(unit_types_resize);
 CIV3_RECOMPILED(int_vector_insert);
-CIV3_RECOMPILED(int_vector_destroy);
+CIV3_HAND_WRITTEN(method_noop_2);
 CIV3_RECOMPILED(int_copy);
 CIV3_RECOMPILED(int_vector_resize);
 CIV3_RECOMPILED(int_vector_erase);
@@ -88,7 +88,7 @@ CIV3_THISCALL(int_list_read, 2) {
 		if (!n) return first;
 		const uint32_t start = civ3::call(c, civ3_int_copy, {v.last().get(), v.last().get(), first});
 		const uint32_t last = v.last().get();
-		civ3::call_method(c, civ3_int_vector_destroy, v.addr, {start, last});
+		civ3::call_method(c, civ3_method_noop_2, v.addr, {start, last});
 		v.last().set(start);
 		// The destroy of ints does nothing, and leaves eax the end that the
 		// original loads for it.
@@ -103,7 +103,7 @@ CIV3_THISCALL(int_list_read, 2) {
 		civ3::call_method(c, civ3_int_vector_insert, v.addr, {v.last().get(), count - vector_size(v), slot});
 	} else if (v.first() && count < vector_size(v)) {
 		const uint32_t end = v.first().get() + count * 4;
-		civ3::call_method(c, civ3_int_vector_destroy, v.addr, {end, v.last().get()});
+		civ3::call_method(c, civ3_method_noop_2, v.addr, {end, v.last().get()});
 		v.last().set(end);
 	}
 	// Where the file ends before the record, fread reads short and the int

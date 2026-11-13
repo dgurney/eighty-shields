@@ -8,7 +8,7 @@ CIV3_HAND_WRITTEN(form_construct);
 CIV3_HAND_WRITTEN(cursor_refresh);
 CIV3_RECOMPILED(list_part_construct);
 CIV3_RECOMPILED(list_part_reset);
-CIV3_RECOMPILED(name_list_add);
+CIV3_HAND_WRITTEN(name_list_add);
 
 namespace civ3::ui {
 

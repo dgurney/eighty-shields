@@ -23,7 +23,7 @@ CIV3_HAND_WRITTEN(surface_construct);
 CIV3_HAND_WRITTEN(surface_destruct);
 CIV3_HAND_WRITTEN(scroll_bar_construct);
 CIV3_HAND_WRITTEN(scroll_bar_reset);
-CIV3_RECOMPILED(button_destruct);
+CIV3_HAND_WRITTEN(button_destruct);
 CIV3_RECOMPILED(animation_construct);
 CIV3_RECOMPILED(animation_destruct);
 CIV3_HAND_WRITTEN(is_multiplayer);
@@ -33,7 +33,7 @@ CIV3_HAND_WRITTEN(list_box_paint);
 CIV3_HAND_WRITTEN(list_box_mouse_move);
 CIV3_HAND_WRITTEN(list_box_mouse_down);
 CIV3_HAND_WRITTEN(engine_noop_argument);
-CIV3_RECOMPILED(int_vector_destroy);
+CIV3_HAND_WRITTEN(method_noop_2);
 CIV3_HAND_WRITTEN(improvements_list_click);
 
 namespace civ3::ui {
@@ -443,7 +443,7 @@ CIV3_THISCALL(tagged_list_box_key_down, 1) {
 // (0x004c1e80, which pops two), its 0x80 the improvement's popup
 // (improvements_list_click), its 0x84 the list box's notice of a press.
 CIV3_THISCALL(improvements_list_slot_74, 2) {
-	return civ3::call_method(c, civ3_int_vector_destroy, Form::of_vtordisp(c, c.ecx).addr, {A(0), A(1)});
+	return civ3::call_method(c, civ3_method_noop_2, Form::of_vtordisp(c, c.ecx).addr, {A(0), A(1)});
 }
 CIV3_THISCALL(improvements_list_slot_80, 2) {
 	return civ3::call_method(c, civ3_improvements_list_click, Form::of_vtordisp(c, c.ecx).addr, {A(0), A(1)});

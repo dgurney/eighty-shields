@@ -555,10 +555,14 @@ fn name_list(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         cx.st.write(arena, &obj);
     }
     b[0x18..0x1C].copy_from_slice(&d(arena));
+    if matches!(cx.ctx.function.as_str(), "name_list_add" | "picture_list_add") {
+        civ3_gen_engine::drawing::list_add_arenas(cx, &mut b, 0x18, 0x2C)?;
+    }
     let a = place(cx, b.len() as i64)?;
     cx.st.write(a, &b);
     Ok(a)
 }
+
 
 /// A control of a window's list, whose slot 0xf0 is a callback.
 pub fn control(cx: &mut Cx) -> R<i64> {
@@ -1446,6 +1450,34 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         }
         "ui-font" => int(font(cx)?),
         "name-list" => int(name_list(cx, edge)?),
+        // The base's virtual base's place in a list (name_list_base_destruct's `this`).
+        "name-list-at-base" => int(name_list(cx, edge)? + 0x1C),
+        // A complete base (name_list_base_construct's, 0x24 bytes), its virtual base an arena
+        // object at 0x1c of the arena it was made in, given at that place.
+        "name-list-base-alone" => {
+            let a = name_list(cx, edge)?;
+            cx.st.write(a + 4, &d(cx.places["name_list_base_vbtable"]));
+            let arena = if cx.rng.randrange_to(2) == 0 { 0 } else { place(cx, ARENA_SIZE)? };
+            cx.st.write(a + 0x1C, &words(&[cx.places["arena_object_vtable"], arena]));
+            int(a + 0x1C)
+        }
+        // A list being made, of random bytes but the vbtable its derived class's constructor has
+        // set (name_list_base_construct's callers, 0x004eb9f5).
+        "name-list-being-made" => {
+            let a = place(cx, 0x30)?;
+            let bytes = cx.rng.randbytes(0x30);
+            cx.st.write(a, &bytes);
+            cx.st.write(a + 4, &d(cx.places["name_list_vbtable"]));
+            int(a)
+        }
+        // An arena object (a list's, node's or item's virtual base: its vtable and the arena it
+        // was made in, or none) at the end of the object it is part of.
+        "arena-object" => {
+            let a = place(cx, 0x20)? + 0x18;
+            let arena = if cx.rng.randrange_to(2) == 0 { 0 } else { place(cx, ARENA_SIZE)? };
+            cx.st.write(a, &words(&[cx.places["arena_object_vtable"], arena]));
+            int(a)
+        }
         "list-box" => int(list_box(cx, edge)?),
         "list-box-base" => int(list_box(cx, edge)? + ui_parts::LIST_BOX_BASE as i64),
         "window" => int(window(cx, edge)?),
@@ -1816,6 +1848,10 @@ fn kinds() -> Vec<KindDecl> {
         kind("popup-form-mark", 1, &["thiscall0", "thiscall1", "popup_text"]),
         kind("dawn-civilizations", 1, &["civ_has_trait", "getter", "civ_free_tech"]).wide(),
         KindDecl::new("name-list", 5),
+        KindDecl::new("name-list-at-base", 5),
+        KindDecl::new("name-list-base-alone", 5),
+        KindDecl::new("arena-object", 1),
+        KindDecl::new("name-list-being-made", 1),
         KindDecl::new("name-item", 2),
         KindDecl::new("name-list-memory", 1),
         kind("text-field", 3, &["thiscall0"]),
