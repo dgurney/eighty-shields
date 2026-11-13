@@ -23004,7 +23004,12 @@ level = "native"
 # there with what goes over it, where its animation's 184 is set.
 [unit_frame_rect]
 address = 0x005cbc30
-recompiled = true
+# The view's place (dx, dy): an animator's view (animator_place's, animator_update's caller of it and
+# 0x004f0b34); the last argument 1 from both, 0 from its own call for the unit drawn over.
+args = ["ecx=framed-unit", "span:-8192,8191", "span:-8192,8191", "one-of:0,1"]
+globals = { map = "map-world", map_zoomed = "map-view" }
+returns = "eax"
+level = "native"
 
 [unit_draw]
 address = 0x005cbf50

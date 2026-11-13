@@ -756,6 +756,54 @@ fn units_animator(cx: &mut Cx) -> R<i64> {
     place_sparse(cx, &data)
 }
 
+/// A unit whose rectangle on the screen is asked (unit_frame_rect, animator_update's): one of a units' world's
+/// units, an army's or in one or neither (the world's), each with its animation's place on the map and kind, a
+/// direction, its art loaded with a frame of a size and origin (its FLC player at 0x58: the original reads the
+/// sprite unchecked, which none would fault on), and its flag of being drawn over another (0x12c bit 0); an
+/// army's top defender as units_animator has it; the selected unit, the preference that frames every unit
+/// (0x800) and the unit main_screen_unit_at's stub shows (the screen's 0x5000), each now and then.
+fn framed_unit(cx: &mut Cx) -> R<i64> {
+    use civ3_gen_units::unit_queries::{self as uq, Query};
+    cx.ctx.unit_kinds.insert("units-animator");
+    if cx.ctx.get::<Query>().is_none() {
+        uq::make_world(cx, None)?;
+    }
+    let q = cx.ctx.get::<Query>().cloned().expect("the world just made");
+    let all: Vec<i64> = [q.unit].iter().chain(&q.stack).chain(&q.near).copied().collect();
+    let free: Vec<i64> = (0..uq::UNIT_IDS).filter(|i| !q.ids.iter().any(|(_, id)| id == i)).collect();
+    for &u in &all {
+        let an = u + 0x27C;
+        cx.st.write(an + 0x18, &words(&[cx.rng.randrange_to(0x2000), cx.rng.randrange_to(0x1000)]));
+        cx.st.write(an + 0x20, &words(&[cx.rng.randrange(1, 9), cx.rng.choice(&[0, 1, 3, 3, 4, 5, 6])]));
+        cx.st.write(an + 0x111, &[1]);
+        cx.st.write(an + 0x58 + 4, &d(1));
+        let (w, h) = (cx.rng.choice(&[40, 64, 128]), cx.rng.choice(&[40, 64, 96]));
+        let (uw, uh) = (w + cx.rng.choice(&[0, 0, 8]), h + cx.rng.choice(&[0, 0, 6]));
+        let (ox, oy) = (cx.rng.randrange(-8, 9), cx.rng.randrange(-8, 9));
+        cx.st.write(an + 0x58 + 8, &[0; 0x2C]);
+        cx.st.write(an + 0x58 + 8 + 0x10, &words(&[uw, uh, w, h, ox, oy]));
+        cx.st.write(an + 0x12C, &d(i64::from(cx.rng.random() < 0.3)));
+        cx.st.write(u + 0x5D, &[u8::from(cx.rng.random() < 0.5)]);
+        let top = match cx.rng.randrange_to(4) {
+            0 => -1,
+            1 if !free.is_empty() => cx.rng.choice(&free),
+            _ => civ3_gen_units::read32(cx.st, cx.rng.choice(&all) + 0x20),
+        };
+        cx.st.write(u + 0x1D0, &d(top));
+    }
+    let unit = cx.rng.choice(&all);
+    let other = cx.rng.choice(&all);
+    let selected = if cx.rng.random() < 0.3 { unit } else { cx.rng.choice(&[0, other]) };
+    cx.st.write(cx.places["current_unit"], &d(selected));
+    let game = cx.places["game"];
+    let prefs = cx.st.read_word32(game + 0x20).unwrap_or_else(|| cx.rng.getrandbits(32)) & !0x800
+        | if cx.rng.random() < 0.3 { 0x800 } else { 0 };
+    cx.st.write(game + 0x20, &d(prefs));
+    let shown = if cx.rng.random() < 0.7 { cx.rng.choice(&all) } else { 0 };
+    cx.st.write(cx.places["main_screen"] + 0x5000, &d(shown));
+    Ok(unit)
+}
+
 /// The animator as its gathering of the units to animate finds it: a units' world's units animated now (its
 /// timers) and in the battle's units (a vector), their flags of moving and fighting and being animated (the
 /// 24d to 250, spent (259), 5d), their animations loaded or not (111); the screen's tiles (main_screen's 0x4e70 to
@@ -938,6 +986,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "effects-animator" => int(effects_animator(cx)?),
         "battle-animator" => int(battle_animator(cx)?),
         "units-animator" => int(units_animator(cx)?),
+        "framed-unit" => int(framed_unit(cx)?),
         "collect-animator" => int(collect_animator(cx)?),
         "queue-animator" => int(queue_animator(cx)?),
         "queue-animations" => {
@@ -989,6 +1038,7 @@ pub fn module() -> Module {
         KindDecl::new("queue-animations", 1),
         KindDecl::new("battle-animator", 1),
         KindDecl::new("animated-unit", 1),
+        KindDecl::new("framed-unit", 1),
         KindDecl::new("animator-effect", 1),
         kind("marker-animator", 1, &["drawing_ok6", "drawing_ok9"]),
         KindDecl::new("map-list", 1),

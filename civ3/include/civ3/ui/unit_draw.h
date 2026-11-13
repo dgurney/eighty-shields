@@ -1,0 +1,16 @@
+// A unit's drawing on the map (civ3/ui/unit_draw.cpp).
+
+#pragma once
+
+#include "civ3/game/unit.h"
+#include "civ3/native.h"
+
+namespace civ3::ui {
+
+// The unit's rectangle on the screen, less the view's (dx, dy): its
+// screen_rect, which it returns, joined with the rectangles around it.
+uint32_t unit_frame_rect(rc::Cpu& c, Unit self, int32_t dx, int32_t dy, int32_t rest);
+
+} // namespace civ3::ui
+
+CIV3_NATIVE(thiscall, civ3::ui::unit_frame_rect, unit_frame_rect);

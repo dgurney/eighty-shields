@@ -4374,6 +4374,7 @@ unit_flee = { frame = [], registers = [] }
 unit_form_army = { frame = [], registers = [] }
 unit_fortification_bonus = { frame = [], registers = [] }
 unit_found_city = { frame = [], registers = [] }
+unit_frame_rect = { frame = [], registers = [] }
 unit_go_heal = { frame = [], registers = [] }
 unit_go_to = { frame = [], registers = [] }
 unit_group_turn = { frame = [], registers = [] }

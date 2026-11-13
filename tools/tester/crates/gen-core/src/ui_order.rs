@@ -139,6 +139,7 @@ pub const UI_ORDER: &[&str] = &[
     "queue-animator",
     "queue-animations",
     "animated-unit",
+    "framed-unit",
     "animator-effect",
     "marker-animator",
     "map-list",
