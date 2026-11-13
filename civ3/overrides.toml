@@ -38540,6 +38540,23 @@ globals = { map = "map-world" }
 returns = "none"
 level = "native"
 
+[main_gui_paint]
+address = 0x00558400
+args = ["ecx=main-gui"]
+globals = { map = "map-world", multiplayer_state = "enum:7", current_unit = "gui-unit", "game+0x339" = "bool" }
+returns = "none"
+level = "native"
+
+# Its unit and tile box (areas.toml's main screen's).
+[main_gui_draw_unit_box]
+address = 0x00554860
+recompiled = true
+
+# (surface, x, y, a, redo): the navigator drawn in the map's box at (x, y).
+[main_gui_draw_navigator]
+address = 0x005534c0
+recompiled = true
+
 [main_gui_clear_panel]
 address = 0x00553450
 args = ["ecx=main-gui"]

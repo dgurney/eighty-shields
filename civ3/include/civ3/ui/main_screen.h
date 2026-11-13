@@ -391,9 +391,12 @@ struct MainGuiLayout {
 	int32_t next_message;              // 0x10630, the slot of the log's next message, 0 to 11
 	uint8_t pad3a[0x10638 - 0x10634];
 	int32_t city_mode;                 // 0x10638, the navigator's cities' mode, 0 or 1
-	uint8_t pad4[0x10640 - 0x1063c];
+	// The id of the selected unit as it last painted (-1 for none), and of
+	// the unit its status panel's picture shows: -1 from a change of the
+	// selected unit, which the picture's drawing sets again.
+	int32_t painted_unit;              // 0x1063c
 	int32_t unknown_10640;             // 0x10640, -1 as main_gui_create_command_buttons makes its buttons [what: not known]
-	uint8_t pad4a[0x10648 - 0x10644];
+	int32_t picture_unit;              // 0x10644
 	int32_t like_units;                // 0x10648, the group's move takes the units of its type only
 	uint8_t pad5[0x10658 - 0x1064c];
 	int32_t unit_mode;                 // 0x10658, the navigator's units' mode, 0 or 1
@@ -475,7 +478,7 @@ struct MainGui : View<MainGui, MainGuiLayout> {
 	CIV3_FIELDS(form, notice, progress_open, boxes_placed, unknown_584, open, notice_shown, unknown_587, units_control, messages, next_message, message_x, message_y, jump_at, message_time, message_colour, labels, loaded_cycle_buttons, loaded_next_turn, loaded_global_warming,
 	            loaded_boxes, loaded_menu_buttons, loaded_player_list_arrows, loaded_player_list_bar,
 	            loaded_player_list_parts, loaded_labels, loaded_buttons, unit_actions, advisors_button, menu_button,
-	            map_button, civilopedia_button, navigator_buttons, screen_buttons, button_ff44, font_12, font_16, saved_cursor, city_mode, unknown_10640, like_units, unit_mode, navigator, progress, navigator_rect, unknown_13f58, status_left, status_top, status_right, status_bottom, boxes, game_end_image,
+	            map_button, civilopedia_button, navigator_buttons, screen_buttons, button_ff44, font_12, font_16, saved_cursor, city_mode, painted_unit, unknown_10640, picture_unit, like_units, unit_mode, navigator, progress, navigator_rect, unknown_13f58, status_left, status_top, status_right, status_bottom, boxes, game_end_image,
 	            player_list_divider, images, timer, notice_action, command_buttons)
 
 	// A sprite of `images`, by its index.

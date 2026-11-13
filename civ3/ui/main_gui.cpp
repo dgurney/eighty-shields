@@ -76,6 +76,11 @@ CIV3_HAND_WRITTEN(main_gui_open_buttons);
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(window_close);
 CIV3_HAND_WRITTEN(main_gui_close);
+CIV3_HAND_WRITTEN(main_gui_paint);
+CIV3_HAND_WRITTEN(main_gui_open_menu_buttons);
+CIV3_RECOMPILED(main_gui_animate);
+CIV3_RECOMPILED(main_gui_draw_unit_box);
+CIV3_RECOMPILED(main_gui_draw_navigator);
 CIV3_HAND_WRITTEN(main_gui_show_notice);
 CIV3_HAND_WRITTEN(the_notice_popup);
 CIV3_HAND_WRITTEN(popup_set_position);
@@ -742,6 +747,20 @@ constexpr uint32_t map_box_at = 0x13ff8, panel_boxes_at = 0x14008, box_14038_at 
 
 uint32_t panel_box(rc::Cpu& c, uint32_t self) { return self + panel_boxes_at + 0x10 * rc::rd32(c.mem, self + panel_mode_at); }
 
+// Its panel's box filled with its surface's clear colour (0xff without a
+// jgl surface); and its command buttons set up again where it is open or
+// the first byte of the seventh dword of interface_box_layout's record 1
+// + its mode (not read by main_gui_place_boxes) is set [what: not known].
+void clear_panel(rc::Cpu& c, uint32_t depth, uint32_t self) {
+	const uint32_t jgl = civ3::Surface(c, self + civ3::Form::surface_at).jgl_surface();
+	const uint32_t colour = jgl ? civ3::virtual_at(c, depth, jgl, civ3::jgl_surface::clear_colour) : 0xff;
+	civ3::method_at(c, depth, civ3_form_fill_area, self, {panel_box(c, self), colour});
+	const civ3::MainGui gui(c, self);
+	const uint32_t mode = rc::rd32(c.mem, self + panel_mode_at);
+	if (gui.open() || rc::rd8(c.mem, civ3::globals::interface_box_layout + 0x1c * (1 + mode) + 0x18))
+		civ3::direct_at<civ3::ui::main_gui_set_up_command_buttons>(c, depth, gui);
+}
+
 // What each of its mouse's slots does first: its tooltip hidden and its
 // timer reset.
 void quiet(rc::Cpu& c, uint32_t depth, uint32_t self) {
@@ -892,20 +911,37 @@ CIV3_THISCALL(main_gui_drop_hand_cursor, 2) {
 	return c.eax;
 }
 
-// (0x00553450) The panel's box filled with its surface's clear colour
-// (0xff without a jgl surface); and its command buttons set up again
-// where it is open or the first byte of the seventh dword of
-// interface_box_layout's record 1 + its mode (not read by
-// main_gui_place_boxes) is set [what: not known].
+// (0x00553450) Its panel cleared (clear_panel).
 CIV3_THISCALL(main_gui_clear_panel, 0) {
+	clear_panel(c, 4, c.ecx);
+	return c.eax;
+}
+
+// Its slot 0x58 (0x00558400), its paint, where it shows: the selected
+// unit's id kept (and the picture's unit forgotten where it changed), the
+// menu's buttons opened, its animation and status panel drawn in a network
+// game or a hotseat one, the unit box drawn, the panel cleared (as
+// main_gui_clear_panel) and the navigator drawn in the map's box.
+CIV3_THISCALL(main_gui_paint, 0) {
+	constexpr uint32_t depth = 0x18;
 	const uint32_t self = c.ecx;
-	const uint32_t jgl = civ3::Surface(c, self + civ3::Form::surface_at).jgl_surface();
-	const uint32_t colour = jgl ? civ3::virtual_at(c, 4, jgl, civ3::jgl_surface::clear_colour) : 0xff;
-	civ3::method_at(c, 4, civ3_form_fill_area, self, {panel_box(c, self), colour});
+	if (!civ3::method_at(c, 8, civ3_window_shown, self)) return c.eax;
 	const civ3::MainGui gui(c, self);
-	const uint32_t mode = rc::rd32(c.mem, self + panel_mode_at);
-	if (gui.open() || rc::rd8(c.mem, civ3::globals::interface_box_layout + 0x1c * (1 + mode) + 0x18))
-		civ3::direct<civ3::ui::main_gui_set_up_command_buttons>(c, gui);
+	const uint32_t unit = rc::rd32(c.mem, civ3::globals::current_unit);
+	const int32_t id = unit ? civ3::Unit(c, unit).id() : -1;
+	if (id != gui.painted_unit()) {
+		gui.painted_unit() = id;
+		gui.picture_unit() = -1;
+	}
+	civ3::method_at(c, 8, civ3_main_gui_open_menu_buttons, self);
+	if (static_cast<uint8_t>(civ3::call_at(c, 8, civ3_is_multiplayer)) || civ3::the_game(c).is_offline_mp()) {
+		civ3::method_at(c, 8, civ3_main_gui_animate, self);
+		civ3::method_at(c, 8, civ3_main_gui_draw_status_panel, self);
+	}
+	civ3::method_at(c, 0xc, civ3_main_gui_draw_unit_box, self);
+	clear_panel(c, 0xc, self);
+	civ3::method_at(c, depth, civ3_main_gui_draw_navigator, self,
+	                {self + civ3::Form::surface_at, rc::rd32(c.mem, self + map_box_at), rc::rd32(c.mem, self + map_box_at + 4), 0, 0});
 	return c.eax;
 }
 

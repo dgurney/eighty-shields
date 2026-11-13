@@ -193,6 +193,9 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x00552340, "main_gui_draw_status_panel", 0, true),
     // And the unit's picture's: the units it carries and its still drawing.
     (0x00553830, "main_gui_draw_passengers", 0, true),
+    // And the paint's drawing of its unit box and navigator.
+    (0x00554860, "main_gui_draw_unit_box", 0, true),
+    (0x005534c0, "main_gui_draw_navigator", 5, true),
     // And the map click's of its navigator's view.
     (0x0057af90, "map_view_click", 2, true),
     // And the panel's clearing's setting up of its command buttons.

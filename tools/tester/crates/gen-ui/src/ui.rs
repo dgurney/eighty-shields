@@ -1801,7 +1801,16 @@ fn main_gui(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         };
         cx.st.write32(cx.places["turn_window"] + 0x278, jgl);
     }
-    if cx.ctx.function == "main_gui_clear_panel" {
+    if cx.ctx.function == "main_gui_paint" {
+        // The selected unit's id as it last painted, the world's unit's or another's (none, -1, among them),
+        // the picture's unit, its map's box (the navigator's corner) and what clear_panel reads (below).
+        let id = *cx.rng.choice_ref(&[-1, 0, 3, 7]);
+        cx.st.write32(a + 0x1063C, id);
+        cx.st.write32(a + 0x10644, *cx.rng.choice_ref(&[-1, 2]));
+        let (l, t) = (cx.rng.randrange_to(800), cx.rng.randrange_to(600));
+        cx.st.write(a + 0x13FF8, &words(&[l, t, l + 200, t + 150]));
+    }
+    if ["main_gui_clear_panel", "main_gui_paint"].contains(&cx.ctx.function.as_str()) {
         // Its panel's mode (0 to 2, its boxes at 0x14008 by it) and its surface's jgl surface, whose slot 0xc0
         // gives the colour it clears with, or none.
         cx.st.write32(a + 0x58C, cx.rng.randrange_to(3));
