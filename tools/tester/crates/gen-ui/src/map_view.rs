@@ -4,6 +4,9 @@
 //!   whose lookups of a tile are copies of the game's (map_tile_xy, map_tile_unchecked) and whose zoom
 //!   (slot 0x28) reads the map_zoomed byte as the game's does, which every drawing asks; it needs a
 //!   map-world before it;
+//! - map-view-wide: map-view whose vtable has copies of the game's neighbour index (slot 0x70, map_neighbor_index)
+//!   and scenario record accessor (0x8c, map_scenario_record) too, which the fog asks of a city screen's tiles and
+//!   the resources' layer of a resource's GOOD record;
 //! - map-renderer: the renderer (map_renderer.h), its vtable's slots that the hand-written ones call
 //!   callbacks of their arguments, of the map global, its grid and a mode's range shown or not, the range
 //!   small and around a tile on the map or off it;
@@ -61,28 +64,49 @@ const RENDERER_SLOTS: Slots = &[
     (0x4C, "thiscall8"),
     (0x50, "thiscall7"),
     (0x54, "thiscall8"),
+    (0x58, "thiscall6"),
+    (0x5C, "thiscall4"),
     (0x60, "thiscall7"),
     (0x64, "thiscall6"),
+    (0x68, "thiscall6"),
     (0x6C, "thiscall4"),
     (0x70, "thiscall6"),
     (0x74, "thiscall6"),
     (0x78, "thiscall6"),
+    (0x7C, "thiscall6"),
+    (0x80, "thiscall6"),
     (0x84, "thiscall7"),
+    (0x88, "thiscall4"),
     (0x8C, "thiscall5"),
     (0x90, "thiscall5"),
     (0x94, "thiscall6"),
     (0x98, "thiscall5"),
     (0x9C, "thiscall5"),
     (0xA0, "thiscall5"),
+    (0xA4, "thiscall3"),
     (0xA8, "thiscall6"),
     (0xAC, "thiscall5"),
     (0xB0, "thiscall5"),
     (0xB4, "thiscall5"),
+    (0xB8, "thiscall6"),
     (0xBC, "thiscall4"),
+    (0xC0, "thiscall4"),
+    (0xC4, "thiscall4"),
+    (0xC8, "thiscall4"),
     (0xCC, "thiscall5"),
+    (0xD0, "thiscall4"),
+    (0xD4, "thiscall4"),
     (0xD8, "thiscall6"),
+    (0xDC, "renderer_draw_border"),
     (0xE0, "thiscall6"),
+    (0xE4, "thiscall6"),
     (0xE8, "thiscall4"),
+    (0xEC, "thiscall5"),
+    (0xF0, "thiscall4"),
+    (0xF4, "thiscall5"),
+    (0xF8, "thiscall5"),
+    (0xFC, "thiscall5"),
+    (0x100, "thiscall4"),
     (0x104, "thiscall6"),
     (0x108, "thiscall6"),
     (0x11C, "thiscall3"),
@@ -98,6 +122,8 @@ const MAP_ZOOMED: i64 = 0x28;
 const MAP_TILE_XY: i64 = 0x30;
 const MAP_TILE_UNCHECKED: i64 = 0x34;
 const MAP_SLOTS: i64 = 0x38 / 4;
+const MAP_NEIGHBOR_INDEX: i64 = 0x70;
+const MAP_RECORD: i64 = 0x8C;
 // A surface, whole (pcx.h's Surface, whose text style the boxes set at 0x6c to 0x9c), and the slots of
 // its jgl surface that the drawing calls.
 const SURFACE_SIZE: usize = 0x2B8;
@@ -139,13 +165,18 @@ fn world_map(cx: &Cx, base: &str) -> WorldMap {
     cx.ctx.world_map.clone().unwrap_or_else(|| panic!("a {base} needs a map-world for its map"))
 }
 
-fn map_view(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
+fn map_view(cx: &mut Cx, edge: Option<usize>, wide: bool) -> R<i64> {
     // The centring of the map on a pixel reads only the map's size, wrap flags and zoom, of the plain map's
     // sizes and flags (objects::map_object), which a world's small maps and flags never reach.
     if cx.ctx.function != "main_screen_center_on_tile" {
         world_map(cx, "map-view");
     }
-    let mut slots: Vec<i64> = (0..MAP_SLOTS).map(|_| cx.rng.getrandbits(32)).collect();
+    let n = if wide { MAP_RECORD / 4 + 1 } else { MAP_SLOTS };
+    let mut slots: Vec<i64> = (0..n).map(|_| cx.rng.getrandbits(32)).collect();
+    if wide {
+        slots[(MAP_NEIGHBOR_INDEX / 4) as usize] = entry(cx, "copy:map_neighbor_index");
+        slots[(MAP_RECORD / 4) as usize] = entry(cx, "copy:map_scenario_record");
+    }
     slots[(MAP_ZOOMED / 4) as usize] = entry(cx, "map_zoom");
     cx.st.write(MAP_ZOOMED_AT, &d(cx.places["map_zoomed"]));
     slots[(MAP_TILE_XY / 4) as usize] = entry(cx, "copy:map_tile_xy");
@@ -193,8 +224,9 @@ fn renderer(cx: &mut Cx, edge: Option<usize>, at: Option<i64>) -> R<i64> {
     let mode = cx.rng.choice(&[0, 1, 2, 3, M32]);
     let flags = cx.rng.getrandbits(32);
     data.put(RENDERER_RANGE, &words(&[mode, rx, ry, flags, cx.places["map"]]));
-    // No city screen open (its city, which the fog reads), and the resources' arrays of sprites, which the
-    // resource's drawing only indexes (map_renderer_load_images allocates them).
+    // No city screen open (its city, which the fog reads; its test sets one below now and then), and the
+    // resources' arrays of sprites, which the resource's drawing only indexes (map_renderer_load_images
+    // allocates them).
     data.put(0x3E94, &d(0));
     // Its area on the screen, as its one start-up sets it (map_renderer_init, 0x004c3080: 0, 0 and the screen's
     // size).
@@ -243,6 +275,60 @@ fn renderer(cx: &mut Cx, edge: Option<usize>, at: Option<i64>) -> R<i64> {
             let id = if cx.rng.random() < 0.3 { M32 } else { cx.rng.randrange_to(n + 1) };
             cx.st.write(t + 0x1C, &(id as u16).to_le_bytes());
         }
+    }
+    let tiles: Vec<i64> = m.pool.iter().copied().chain([m.dummy]).collect();
+    if cx.ctx.function == "map_renderer_draw_fog" && cx.rng.random() < 0.6 {
+        // The rectangle's corners' tile (main_screen_tile_from_point's): at or past the map's far edges, which it
+        // wraps where the map does and else leaves off the map (main_screen_view.cpp).
+        let side = |cx: &mut Cx, size: i64, wraps: bool| {
+            let any = cx.rng.randrange_to(size);
+            cx.rng.choice(&[size - 1, if wraps { any } else { size }, any])
+        };
+        let x = side(cx, m.width, m.flags & 1 != 0);
+        let y = side(cx, m.height, m.flags & 2 != 0);
+        if x | y != 0 {
+            cx.ctx.point_tile = x | y << 16;
+        }
+    }
+    match cx.ctx.function.as_str() {
+        "map_renderer_draw_territory" => {
+            // Each tile's owner (tile.h's territory byte): none (0) or a player's (invariants::tile).
+            for &t in &tiles {
+                let any = cx.rng.randrange_to(32);
+                cx.st.write(t + 0x5, &[cx.rng.choice(&[0, 1, 2, any]) as u8]);
+            }
+        }
+        "map_renderer_draw_resources" => {
+            // Each tile's resource, none or one of the test's 26 GOOD records (invariants.rs, the_map).
+            for &t in &tiles {
+                let r = if cx.rng.random() < 0.4 { -1 } else { cx.rng.randrange_to(26) };
+                cx.st.write(t + 0x8, &d(r));
+            }
+        }
+        "map_renderer_draw_city_and_victory" => {
+            // Each tile's city and victory location (unknown_22), none (-1) or an id.
+            for &t in &tiles {
+                for at in [0x1A, 0x22] {
+                    let id = if cx.rng.random() < 0.5 { -1 } else { cx.rng.randrange_to(8) };
+                    cx.st.write(t + at, &(id as i16).to_le_bytes());
+                }
+            }
+        }
+        "map_renderer_draw_fog" if cx.rng.random() < 0.5 => {
+            // The city screen's city, which its form sets on the map's renderer (0x0041b7a4, 0x0041bb8f,
+            // 0x0041bd8d: the form's city at 0x19ec), on the map; and the tiles its owner holds or not, which
+            // the city controls.
+            let owner = cx.rng.randrange(1, 4);
+            let (x, y) = (cx.rng.randrange_to(m.width), cx.rng.randrange_to(m.height));
+            let id = cx.rng.randrange_to(8);
+            let city = civ3_gen_units::city_queries::city_object(cx.rng, id, x, y, owner, 0, 0);
+            let at = civ3_gen_units::place_sparse(cx, &city)?;
+            data.put(0x3E94, &d(at));
+            for &t in &tiles {
+                cx.st.write(t + 0x5, &[cx.rng.choice(&[0, owner]) as u8]);
+            }
+        }
+        _ => {}
     }
     if matches!(cx.ctx.function.as_str(), "map_renderer_draw_screen" | "map_renderer_draw_changed") {
         // Its surface part (it derives from a surface, its own fields from 0x2b8): a drawing world's live
@@ -806,7 +892,8 @@ fn map_list(cx: &mut Cx) -> R<i64> {
 
 fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     match base {
-        "map-view" => int(map_view(cx, edge)?),
+        "map-view" => int(map_view(cx, edge, false)?),
+        "map-view-wide" => int(map_view(cx, edge, true)?),
         "map-renderer" => int(renderer(cx, edge, None)?),
         "art-renderer" => int(art_renderer(cx, edge)?),
         "map-surface" => int(surface(cx, edge)?),
@@ -874,10 +961,11 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
 }
 
 pub fn module() -> Module {
-    let renderer = &["thiscall3", "thiscall4", "thiscall5", "thiscall6", "thiscall7", "thiscall8"];
-    let art = &["thiscall1", "thiscall3", "thiscall4", "thiscall5", "thiscall6", "thiscall7", "thiscall8", "art_pixels", "art_size"];
+    let renderer = &["thiscall3", "thiscall4", "thiscall5", "thiscall6", "thiscall7", "thiscall8", "renderer_draw_border"];
+    let art = &["thiscall1", "thiscall3", "thiscall4", "thiscall5", "thiscall6", "thiscall7", "thiscall8", "renderer_draw_border", "art_pixels", "art_size"];
     let kinds = vec![
         kind("map-view", 2, &["map_zoom"]),
+        kind("map-view-wide", 2, &["map_zoom"]),
         kind("map-renderer", 3, renderer).wide(),
         kind("art-renderer", 3, art).wide(),
         kind("map-surface", 2, &["thiscall0", "thiscall1", "thiscall3", "drawing_get_clip"]),
@@ -911,6 +999,10 @@ pub fn module() -> Module {
         begin(cx, k);
         value(cx, k.base, edge)
     });
-    m.copies = vec![CopyRule { slot: "territory", names: &[], bases: &["map-view"] }];
+    m.copies = vec![
+        CopyRule { slot: "territory", names: &[], bases: &["map-view", "map-view-wide"] },
+        CopyRule { slot: "map_rivers", names: &[], bases: &["map-view-wide"] },
+        CopyRule { slot: "map_slots", names: &[], bases: &["map-view-wide"] },
+    ];
     m
 }

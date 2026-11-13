@@ -297,6 +297,9 @@ fn callbacks_2(t: &mut Tables) {
     // TERR records, from the world's.
     t.callback("map_site_value", g(2, cat(&[&RESULT, &map_placement::SITE_VALUE, &l(&["ret 8"])])).this());
     t.callback("map_resource_site_slot", g(4, rl(&["ret 16"])).this().bytes(&[3]));
+    // The renderer's border of a tile's territory (slot 0xdc, 0x004c3b40), whose outer flag it reads by its low byte
+    // (0x004c3bfd, 0x004c3c5b): its caller pushes the byte's whole dword, the rest of it never set (0x005f5391).
+    t.callback("renderer_draw_border", g(8, rl(&["ret 32"])).this().bytes(&[2]));
     // And the hut's site check (its slot 0x48), a bool.
     t.callback("map_hut_site_ok", g(2, rl(&["ret 8"])).this());
     t.callback("map_site_record", g(3, map_placement::SITE_RECORD.clone()).this());

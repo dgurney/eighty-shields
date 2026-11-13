@@ -115,6 +115,7 @@ pub const UI_ORDER: &[&str] = &[
     "cursor-hot-spots",
     "sits-out-leaders",
     "map-view",
+    "map-view-wide",
     "map-renderer",
     "art-renderer",
     "map-surface",

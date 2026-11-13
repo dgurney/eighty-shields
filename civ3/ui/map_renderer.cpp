@@ -1563,8 +1563,8 @@ void map_renderer_draw_railroads(rc::Cpu& c, MapRenderer self, int32_t player, i
 		if (static_cast<uint8_t>(virtual_at(c, depth + 4, at(nx, ny), Tile::has_railroad, {u32(player)})))
 			joined |= 1u << (k - 1);
 	}
-	// A lone railroad shows only on a city's tile.
-	if (!joined && !direct_at<tile::has_city>(c, depth, Tile(c, at(x, y)))) return;
+	// A lone railroad shows but on a city's tile.
+	if (!joined && direct_at<tile::has_city>(c, depth, Tile(c, at(x, y)))) return;
 	{
 		const Map map = self.map();
 		const uint32_t index = (u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xffff) >> 1)) & 0xffff;
