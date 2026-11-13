@@ -1043,6 +1043,7 @@ void leader_pronoun(rc::Cpu& c, Player p, gaddr<char> out, int32_t size);
 // Its possessive, "his" or "her", in the same way (0x0055a130).
 void leader_possessive(rc::Cpu& c, Player p, gaddr<char> out, int32_t size);
 uint32_t civ_color(rc::Cpu& c, Player p);
+uint32_t dark_color(rc::Cpu& c, Player p);
 uint32_t color(rc::Cpu& c, Player p);
 uint32_t text_color(rc::Cpu& c, Player p);
 
@@ -1347,3 +1348,4 @@ CIV3_NATIVE(thiscall, civ3::players::leader_possessive, player_leader_possessive
 CIV3_NATIVE(thiscall, civ3::players::civ_color, player_civ_color);
 CIV3_NATIVE(thiscall, civ3::players::color, player_color);
 CIV3_NATIVE(thiscall, civ3::players::text_color, player_text_color);
+CIV3_NATIVE(thiscall, civ3::players::dark_color, player_dark_color);

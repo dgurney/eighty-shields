@@ -783,6 +783,7 @@ city_zoom_to = { frame = [], registers = [] }
 civ3_folder = { frame = [], registers = [] }
 civilization_civ_color = { frame = [], registers = [] }
 civilization_color = { frame = [], registers = [] }
+civilization_dark_color = { frame = [], registers = [] }
 civilization_effective_aggression = { frame = [], registers = [] }
 civilization_get_adjective = { frame = [], registers = [] }
 civilization_get_free_tech = { frame = [], registers = [] }
@@ -2715,6 +2716,7 @@ player_count_resource_spare = { frame = [], registers = [] }
 player_count_wonders_with_flag = { frame = [], registers = [] }
 player_count_wonders_with_small_flag = { frame = [], registers = [] }
 player_create_city = { frame = [], registers = [] }
+player_dark_color = { frame = [], registers = [] }
 player_deal_ends = { frame = [], registers = [] }
 player_deal_holds = { frame = [], registers = [] }
 player_declare_war = { frame = [], registers = [] }

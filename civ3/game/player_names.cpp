@@ -112,9 +112,11 @@ void leader_possessive(Cpu& c, Player p, gaddr<char> out, int32_t size) {
 	call(c, civ3_text_change_case, {out.addr, 0});
 }
 
-// Its colours: the civilization's (the scheme's entry 0x42), the bright one
-// (0x44) and the text's (0x45).
+// Its colours: the civilization's (the scheme's entry 0x42), the dark one
+// (0x43), the bright one (0x44) and the text's (0x45).
 uint32_t civ_color(Cpu& c, Player p) { return direct<biq::civilization::civ_color>(c, race_of(c, p), p.colour()); }
+
+uint32_t dark_color(Cpu& c, Player p) { return direct<biq::civilization::dark_color>(c, race_of(c, p), p.colour()); }
 
 uint32_t color(Cpu& c, Player p) { return direct<biq::civilization::color>(c, race_of(c, p), p.colour()); }
 
@@ -126,6 +128,7 @@ namespace civ3::biq::civilization {
 
 // The record's `this` is unread: the colours are the scheme's.
 uint32_t civ_color(Cpu& c, Civilization, int32_t scheme) { return scheme_pixel(c, scheme, 0x42); }
+uint32_t dark_color(Cpu& c, Civilization, int32_t scheme) { return scheme_pixel(c, scheme, 0x43); }
 uint32_t color(Cpu& c, Civilization, int32_t scheme) { return scheme_pixel(c, scheme, 0x44); }
 uint32_t text_color(Cpu& c, Civilization, int32_t scheme) { return scheme_pixel(c, scheme, 0x45); }
 
@@ -172,6 +175,8 @@ CIV3_ADAPTER(player_civ_color, civ3::players::civ_color);
 CIV3_ADAPTER(player_color, civ3::players::color);
 CIV3_ADAPTER(player_text_color, civ3::players::text_color);
 CIV3_ADAPTER(civilization_civ_color, civ3::biq::civilization::civ_color);
+CIV3_ADAPTER(player_dark_color, civ3::players::dark_color);
+CIV3_ADAPTER(civilization_dark_color, civ3::biq::civilization::dark_color);
 CIV3_ADAPTER(civilization_color, civ3::biq::civilization::color);
 CIV3_ADAPTER(civilization_text_color, civ3::biq::civilization::text_color);
 CIV3_ADAPTER(race_player, civ3::biq::civilization::player);

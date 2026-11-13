@@ -38294,3 +38294,13 @@ globals = { map = "map-world", jgl = "object:jgl_is_rgb565@0xb4", screen_player 
 returns = "none"
 level = "native"
 
+[player_dark_color]
+address = 0x0055a3d0
+args = ["ecx=diplomacy-colours"]
+level = "native"
+
+[civilization_dark_color]
+address = 0x00539e50
+args = ["ecx=diplomacy-colours", "span:0,31"]
+level = "native"
+
