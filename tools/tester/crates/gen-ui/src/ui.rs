@@ -131,6 +131,11 @@ struct Gui([i64; 4]);
 // The interface main-gui made, whose own surface main-gui-own-surface gives.
 #[derive(Clone)]
 struct GuiAt(i64);
+// The players' panel's corner, and the point a click on it chose.
+#[derive(Clone)]
+struct PlayersBox(i64, i64);
+#[derive(Clone)]
+struct PlayersClick(i64, i64);
 /// The controls of the window made in this state, which only window-control reads, and its one
 /// function has a window before it.
 struct WindowControls(Vec<i64>);
@@ -1773,6 +1778,42 @@ fn main_gui(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         cx.st.write32(a + 0x106BC, cx.rng.randrange_to(13));
         cx.st.write(a + 0x580, &[cx.rng.randrange_to(2) as u8]);
     }
+    if ["main_gui_click_players_panel", "main_gui_lay_out_players_panel"].contains(&cx.ctx.function.as_str()) {
+        // The players' panel's corner, and its boxes as its layout makes them (main_gui_lay_out_players_panel);
+        // its rows shown or not; the notice shown or not, its advisor (6 for none) and mood (0 to 3, the
+        // advisors' pictures' per era), the notice window or none, and its action: none or a function of one
+        // argument (main_gui_show_notice's callers'), which the notice window's showing is passed to.
+        let (x, y) = (cx.rng.randrange_to(600), cx.rng.randrange_to(500));
+        cx.ctx.set(PlayersBox(x, y));
+        cx.st.write(a + 0x14038, &words(&[x, y, x + 0x1d0, y + 0x100]));
+        cx.st.write(a + 0x13F28, &words(&[x + 0x194, y + 3, x + 0x1C4, y + 0x15]));
+        cx.st.write(a + 0x13F18, &words(&[x + 0x124, y + 7, x + 0x14C, y + 0x25]));
+        for k in 0..8 {
+            let row = y + 0x15 + 0x1C * k;
+            cx.st.write(a + 0x13F68 + 0x10 * k, &words(&[x + 0x102, row - 0x10, x + 0x114, row + 1]));
+            cx.st.write(a + 0x14058 + 0x10 * k, &words(&[x + 0xD, row - 0x11, x + 0x26, row]));
+        }
+        cx.st.write(a + 0x582, &[cx.rng.randrange_to(2) as u8]);
+        cx.st.write(a + 0x586, &[u8::from(cx.rng.random() < 0.5)]);
+        cx.st.write32(a + 0x578, cx.rng.randrange_to(4));
+        cx.st.write32(a + 0x57C, *cx.rng.choice_ref(&[0, 2, 5, 6]));
+        let notice = if cx.rng.random() < 0.7 { place(cx, 0x2134)? } else { 0 };
+        cx.st.write32(a + 0x574, notice);
+        let action = if cx.rng.random() < 0.6 { entry(cx, "cdecl1") } else { 0 };
+        cx.st.write32(a + 0x16CE0, action);
+        // The players' marks, each set or not.
+        let marks: Vec<u8> = (0..9).map(|_| cx.rng.randrange_to(2) as u8).collect();
+        cx.st.write(cx.places["mp_player_marks"], &marks);
+        // The players' eras (the screen player's picks the advisors' pictures) and the pictures' heights, as
+        // the advisors' art cuts them.
+        let players = cx.places["players"];
+        for p in 1..9 {
+            cx.st.write32(players + 0x20E4 * p + 0xF4, cx.rng.randrange_to(4));
+        }
+        for k in 0..0x60 {
+            cx.st.write32(cx.places["advisor_sprites"] + 0x2C * k + 0x1C, cx.rng.randrange(100, 400));
+        }
+    }
     if cx.ctx.function == "main_gui_click_map" {
         // Its navigator's box on the screen and its view laid out in it (map_view_lay_out, 0x005780e0): the
         // box's size, the map's width over its height, whole, and the part the map's shape fills (its height
@@ -2375,6 +2416,25 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "main-gui" => int(main_gui(cx, edge)?),
         // Its surface part (its 0x274), whose vtable's slot 0xc deletes it.
         "main-gui-surface" => int(main_gui(cx, edge)? + 0x274),
+        // A click on the players' panel (its left button's release, main_gui_left_up, within its box): in its
+        // toggle, in a row's mark, or anywhere in the box; the y of the same point.
+        "players-x" | "players-y" => {
+            let PlayersBox(x, y) = cx.ctx.get::<PlayersBox>().cloned().expect("a players-x needs the main-gui's players' panel");
+            if cx.ctx.get::<PlayersClick>().is_none() {
+                let (l, t, r, b) = match cx.rng.randrange_to(3) {
+                    0 => (x + 0x124, y + 7, x + 0x14C, y + 0x25),
+                    1 => {
+                        let row = y + 0x15 + 0x1C * cx.rng.randrange_to(8);
+                        (x + 0x102, row - 0x10, x + 0x114, row + 1)
+                    }
+                    _ => (x, y, x + 0x1D0, y + 0x100),
+                };
+                let point = (cx.rng.randrange(l, r + 1), cx.rng.randrange(t, b + 1));
+                cx.ctx.set(PlayersClick(point.0, point.1));
+            }
+            let PlayersClick(px, py) = cx.ctx.get::<PlayersClick>().cloned().unwrap();
+            int(if base == "players-x" { px } else { py })
+        }
         // The surface part of the interface the test's main-gui made: the navigator's drawing's one caller, the
         // paint (0x005584dd), passes its own.
         "main-gui-own-surface" => {
@@ -2729,7 +2789,7 @@ pub fn set_map_word(cx: &mut Cx, w: i64, v: i64) {
 const LIST_GUESTS: &[&str] = &["thiscall0", "thiscall1", "thiscall2", "cdecl1"];
 
 fn kinds() -> Vec<KindDecl> {
-    let main_gui_guests: Vec<&'static str> = unit_commands::COMMAND_GUESTS.iter().map(|g| g.0).chain(["thiscall0", "thiscall1", "thiscall3"]).collect();
+    let main_gui_guests: Vec<&'static str> = unit_commands::COMMAND_GUESTS.iter().map(|g| g.0).chain(["thiscall0", "thiscall1", "thiscall3", "cdecl1"]).collect();
     vec![
         KindDecl::new("popup-texts", 3),
         KindDecl::new("popup-choices", CHOICE_KINDS.len() as i64),
@@ -2799,6 +2859,8 @@ fn kinds() -> Vec<KindDecl> {
         kind("main-gui", 3, &main_gui_guests).wide(),
         kind("main-gui-surface", 3, &main_gui_guests).wide(),
         KindDecl::new("main-gui-own-surface", 1),
+        KindDecl::new("players-x", 1),
+        KindDecl::new("players-y", 1),
         KindDecl::new("gui-button", 4),
         KindDecl::new("gui-x", 5),
         KindDecl::new("gui-y", 5),

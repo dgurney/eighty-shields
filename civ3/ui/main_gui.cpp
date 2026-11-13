@@ -31,8 +31,12 @@ CIV3_HAND_WRITTEN(window_set_cursor);
 CIV3_HAND_WRITTEN(window_blit);
 CIV3_HAND_WRITTEN(main_gui_click_map);
 CIV3_HAND_WRITTEN(map_view_click);
-CIV3_RECOMPILED(main_gui_click_box_14038);
-CIV3_RECOMPILED(main_gui_draw_status_panel);
+CIV3_HAND_WRITTEN(main_gui_click_players_panel);
+CIV3_HAND_WRITTEN(main_gui_lay_out_players_panel);
+CIV3_HAND_WRITTEN(popup_reset);
+CIV3_HAND_WRITTEN(text_params_restore);
+CIV3_HAND_WRITTEN(advisors_open);
+CIV3_RECOMPILED(main_gui_draw_players_panel);
 CIV3_HAND_WRITTEN(timer_reset);
 CIV3_RECOMPILED(main_screen_confirm_disband);
 CIV3_RECOMPILED(mp_send_unit_command);
@@ -201,7 +205,7 @@ void main_gui_button_press(rc::Cpu& c, MainGui self, int32_t button) {
 	case 3:
 		if (!Field<uint8_t>(c.mem, globals::game_setup_unknown_1a72))
 			call_method(c, civ3_palace_view_show, globals::palace_view,
-			            {globals::palaces + 0xb0 * u32(screen_player(c))});
+			            {globals::palaces + 0xb0 * u32(civ3::Field<int32_t>(c.mem, civ3::globals::screen_player))});
 		return;
 	case 4: call_method(c, civ3_victory_status_show, globals::victory_status); return;
 	case 5: call_method(c, civ3_spaceship_screen_update, globals::spaceship_screen, {0}); return;
@@ -444,7 +448,7 @@ void main_gui_click_status_panel(rc::Cpu& c, MainGui self, int32_t x, int32_t y)
 	// side, whose click selects the one under it.
 	const Unit unit = screen_unit(c);
 	if (!unit) return;
-	const auto icon = static_cast<int32_t>(call(c, civ3_unit_icon_index, {u32(unit.type()), u32(screen_player(c)), 0}));
+	const auto icon = static_cast<int32_t>(call(c, civ3_unit_icon_index, {u32(unit.type()), u32(civ3::Field<int32_t>(c.mem, civ3::globals::screen_player)), 0}));
 	const int32_t left = self.status_left() + 0x1b;
 	const uint32_t sprite = rc::rd32(c.mem, globals::unit_icons) + 0x2c * u32(icon);
 	const auto height = static_cast<int32_t>(rc::rd32(c.mem, sprite + 0x1c));
@@ -509,7 +513,7 @@ void main_gui_draw_unit_picture(rc::Cpu& c, MainGui self, Unit unit) {
 		return;
 	}
 	const auto icon = static_cast<int32_t>(
-	    call_at(c, depth, civ3_unit_icon_index, {u32(screen_unit(c).type()), u32(screen_player(c)), 0}));
+	    call_at(c, depth, civ3_unit_icon_index, {u32(screen_unit(c).type()), u32(civ3::Field<int32_t>(c.mem, civ3::globals::screen_player)), 0}));
 	const Sprite sprite(c, rc::rd32(c.mem, globals::unit_icons) + 0x2c * u32(icon));
 	const int32_t x = (right - left) / 2 - sprite.origin_x() - sprite.trimmed_width() / 2 + left;
 	const int32_t y = (bottom - middle) / 2 - sprite.origin_y() - sprite.trimmed_height() / 2 + middle;
@@ -564,22 +568,22 @@ void main_gui_open_buttons(rc::Cpu& c, MainGui self) {
 		for (int32_t k = 0; k < 32; ++k) {
 			const Player other = player(c, u32(k));
 			if (in_game(other) && k != screen_player(c) && other.id() &&
-			    (player(c, u32(screen_player(c))).contact()[u32(k)] & 1))
+			    (player(c, u32(civ3::Field<int32_t>(c.mem, civ3::globals::screen_player))).contact()[u32(k)] & 1))
 				open(diplomacy);
 		}
 	if (!shown(espionage))
 		for (int32_t k = 0; k < 32; ++k) {
 			const Player other = player(c, u32(k));
 			if (k == screen_player(c) || !in_game(other) || !other.id()) continue;
-			const Player mine = player(c, u32(screen_player(c)));
+			const Player mine = player(c, u32(civ3::Field<int32_t>(c.mem, civ3::globals::screen_player)));
 			if (direct_at<players::knows_tech_with_flags>(c, depth, mine, 1u) ||
-			    direct_at<players::embassy_or_spy>(c, depth, player(c, u32(screen_player(c))), k) ||
-			    player(c, u32(screen_player(c))).spy()[u32(k)])
+			    direct_at<players::embassy_or_spy>(c, depth, player(c, u32(civ3::Field<int32_t>(c.mem, civ3::globals::screen_player))), k) ||
+			    player(c, u32(civ3::Field<int32_t>(c.mem, civ3::globals::screen_player))).spy()[u32(k)])
 				open(espionage);
 		}
 	const uint32_t palace = self.screen_buttons()[2].addr;
 	if (!shown(palace) && !Field<uint8_t>(c.mem, globals::game_setup_unknown_1a72)) {
-		const Palace own = the_palaces(c)[u32(screen_player(c))];
+		const Palace own = the_palaces(c)[u32(civ3::Field<int32_t>(c.mem, civ3::globals::screen_player))];
 		if (own.levels_built() > 0 || own.levels_to_build() > 0) open(palace);
 	}
 	const uint32_t victory = self.screen_buttons()[3].addr;
@@ -589,7 +593,7 @@ void main_gui_open_buttons(rc::Cpu& c, MainGui self) {
 		for (int32_t k = 0; k < Field<int32_t>(c.mem, globals::scenario_building_count); ++k) {
 			const biq::Building b = Ptr<biq::Building>(c.mem, globals::scenario_buildings)[u32(k)];
 			if (b.spaceship_part() == -1) continue;
-			if (direct_at<players::has_tech>(c, depth, player(c, u32(screen_player(c))), int32_t{b.required_tech()})) {
+			if (direct_at<players::has_tech>(c, depth, player(c, u32(civ3::Field<int32_t>(c.mem, civ3::globals::screen_player))), int32_t{b.required_tech()})) {
 				open(spaceship);
 				break;
 			}
@@ -745,9 +749,9 @@ bool within(rc::Cpu& c, uint32_t box, int32_t x, int32_t y) {
 }
 
 // Its boxes: the map's (0x13ff8), the panel's by its mode (0x14008, 0x10
-// each, by its 0x58c) and two more (0x14038 and 0x14048) [guess: the
-// panel's buttons].
-constexpr uint32_t map_box_at = 0x13ff8, panel_boxes_at = 0x14008, box_14038_at = 0x14038, box_14048_at = 0x14048,
+// each, by its 0x58c), its multiplayer players' panel (0x14038) and one
+// more (0x14048) [what: not known].
+constexpr uint32_t map_box_at = 0x13ff8, panel_boxes_at = 0x14008, players_box_at = 0x14038, box_14048_at = 0x14048,
                    panel_mode_at = 0x58c;
 
 uint32_t panel_box(rc::Cpu& c, uint32_t self) { return self + panel_boxes_at + 0x10 * rc::rd32(c.mem, self + panel_mode_at); }
@@ -778,7 +782,7 @@ void quiet(rc::Cpu& c, uint32_t depth, uint32_t self) {
 // Its slot 0x74 (0x00557f00), the left button let go at (x, y): unknown_587
 // cleared; nothing on the panel's box or on its 0x14048; the status panel's
 // click (main_gui_click_status_panel) on the status panel, whose top is
-// taken 0x14 higher; its 0x14038's (main_gui_click_box_14038) on that.
+// taken 0x14 higher; the players' panel's click (main_gui_click_players_panel) on that.
 CIV3_THISCALL(main_gui_left_up, 2) {
 	constexpr uint32_t depth = 0x20;
 	const uint32_t self = c.ecx;
@@ -792,7 +796,7 @@ CIV3_THISCALL(main_gui_left_up, 2) {
 		return c.eax;
 	}
 	if (within(c, self + box_14048_at, x, y)) return c.eax;
-	if (within(c, self + box_14038_at, x, y)) civ3::method_at(c, depth, civ3_main_gui_click_box_14038, self, {A(0), A(1)});
+	if (within(c, self + players_box_at, x, y)) civ3::method_at(c, depth, civ3_main_gui_click_players_panel, self, {A(0), A(1)});
 	return c.eax;
 }
 
@@ -856,6 +860,89 @@ CIV3_THISCALL(main_gui_close, 1) {
 	return c.eax;
 }
 
+// (0x00551d10) Its multiplayer players' panel laid out at its box's corner
+// (x, y), its rows shown: its toggle (0x124 to 0x14c across, 7 to 0x25
+// down), the box beside it (0x194 to 0x1c4, 3 to 0x15) and each of its eight
+// rows 0x1c apart, a mark (0x102 to 0x114) and a box (0xd to 0x26).
+CIV3_THISCALL(main_gui_lay_out_players_panel, 0) {
+	const civ3::MainGui gui(c, c.ecx);
+	const int32_t x = static_cast<int32_t>(rc::rd32(c.mem, c.ecx + players_box_at)),
+	              y = static_cast<int32_t>(rc::rd32(c.mem, c.ecx + players_box_at + 4));
+	gui.players_expanded() = 1;
+	gui.unknown_581() = 0;
+	const auto put = [&](auto box, int32_t l, int32_t t, int32_t r, int32_t b) {
+		box[0] = l;
+		box[1] = t;
+		box[2] = r;
+		box[3] = b;
+	};
+	put(gui.players_box_13f28(), x + 0x194, y + 3, x + 0x1c4, y + 0x15);
+	put(gui.players_toggle(), x + 0x124, y + 7, x + 0x14c, y + 0x25);
+	for (uint32_t k = 0; k < 8; ++k) {
+		const int32_t row = y + 0x15 + 0x1c * static_cast<int32_t>(k);
+		put(gui.players_marks()[k], x + 0x102, row - 0x10, x + 0x114, row + 1);
+		put(gui.players_rows()[k], x + 0xd, row - 0x11, x + 0x26, row);
+	}
+	return c.eax;
+}
+
+// (0x00555cc0) A click at (x, y) on its players' panel. A notice shown with
+// an advisor's picture is dismissed: below the picture its action (if any)
+// is run with what the notice window's showing gives, the text parameters
+// restored first; on the picture that advisor's screen opens. Then the
+// toggle shows or hides the rows (and the panel is refreshed); without the
+// rows the first row's mark marks the screen player, with them each row's
+// mark its player's (from player 1).
+CIV3_THISCALL(main_gui_click_players_panel, 2) {
+	constexpr uint32_t depth = 0x14;
+	const uint32_t self = c.ecx;
+	const auto x = static_cast<int32_t>(A(0)), y = static_cast<int32_t>(A(1));
+	const civ3::MainGui gui(c, self);
+	if (gui.notice_shown() && gui.notice_advisor() < 6) {
+		const uint32_t era = u32(civ3::player(c, u32(civ3::Field<int32_t>(c.mem, civ3::globals::screen_player))).era());
+		const uint32_t picture =
+		    civ3::globals::advisor_sprites + 0x2c * (u32(gui.notice_mood()) + (era + u32(gui.notice_advisor()) * 4) * 4);
+		const int32_t height = civ3::Sprite(c, picture).height();
+		gui.notice_shown() = 0;
+		const auto dismiss = [&] {
+			if (const uint32_t notice = gui.notice().get()) {
+				civ3::method_at(c, depth, civ3_popup_reset, notice);
+				gui.notice().set(0);
+			}
+		};
+		dismiss();
+		if (y > height) {
+			if (const uint32_t action = gui.notice_action()) {
+				civ3::call_at(c, depth, civ3_text_params_restore);
+				const uint32_t shown = civ3::method_at(c, depth, civ3_popup_show, gui.notice_window().addr, {0, 0});
+				civ3::call_indirect_at(c, depth, action, {shown});
+			}
+		} else {
+			civ3::method_at(c, depth, civ3_advisors_open, civ3::globals::advisors, {u32(gui.notice_advisor())});
+		}
+	}
+	const auto toggle = [&](uint32_t at) { rc::wr8(c.mem, at, rc::rd8(c.mem, at) == 0); };
+	if (within(c, gui.players_toggle().addr, x, y)) {
+		gui.players_expanded() = gui.players_expanded() == 0;
+		civ3::virtual_at(c, depth, self, civ3::Window::refresh);
+		return c.eax;
+	}
+	if (!gui.players_expanded()) {
+		if (within(c, gui.players_marks()[0].addr, x, y)) {
+			toggle(civ3::globals::mp_player_marks + u32(civ3::Field<int32_t>(c.mem, civ3::globals::screen_player)));
+			civ3::virtual_at(c, depth, self, civ3::Window::refresh);
+		}
+		return c.eax;
+	}
+	for (uint32_t k = 0; k < 8; ++k)
+		if (within(c, gui.players_marks()[k].addr, x, y)) {
+			toggle(civ3::globals::mp_player_marks + 1 + k);
+			civ3::virtual_at(c, depth, self, civ3::Window::refresh);
+			return c.eax;
+		}
+	return c.eax;
+}
+
 // (0x00555ed0) A click at (x, y) on its navigator: within the navigator's
 // box less the margins the map's shape leaves (above and below a map wider
 // than high, at the sides of one higher than wide), unknown_587 set and the
@@ -904,14 +991,14 @@ CIV3_THISCALL(main_gui_right_up, 2) {
 
 // Its slot 0x70 (0x005580a0), the mouse's at (x, y) [guess: as it leaves]:
 // a hand cursor of the system's (0x7f89, and no image) made the arrow
-// (0x7f00) again, the status panel drawn and the window blitted.
+// (0x7f00) again, the players' panel drawn and the window blitted.
 CIV3_THISCALL(main_gui_drop_hand_cursor, 2) {
 	const uint32_t self = c.ecx;
 	quiet(c, 4, self);
 	const civ3::Window w(c, self);
 	if (w.cursor_214() || w.cursor_image() || w.system_cursor() != 0x7f89) return c.eax;
 	civ3::method_at(c, 4, civ3_window_set_cursor, self, {0x7f00});
-	civ3::method_at(c, 4, civ3_main_gui_draw_status_panel, self);
+	civ3::method_at(c, 4, civ3_main_gui_draw_players_panel, self);
 	civ3::method_at(c, 4, civ3_window_blit, self);
 	return c.eax;
 }
@@ -924,7 +1011,7 @@ CIV3_THISCALL(main_gui_drop_hand_cursor, 2) {
 // end the map's shape (above and below a map wider than high, at the sides
 // of one higher than wide) in yellow, the navigator (navigator_draw, with
 // `a`) in it and its border's sprites over it, the map's button opened and
-// the status panel drawn; the sight drawn again where the navigator asks.
+// the players' panel drawn; the sight drawn again where the navigator asks.
 CIV3_THISCALL(main_gui_draw_navigator, 5) {
 	constexpr uint32_t depth = 0x20;
 	const uint32_t self = c.ecx, surface = A(0);
@@ -973,7 +1060,7 @@ CIV3_THISCALL(main_gui_draw_navigator, 5) {
 	                {gui.image(57), civ3::globals::main_screen + civ3::Form::surface_at, own, u32(x), u32(y), 0});
 	civ3::virtual_at(c, depth, gui.map_button().addr, civ3::Window::open, {0});
 	if (asks) rc::wr8(c.mem, civ3::globals::sight_redraw, 1);
-	civ3::method_at(c, 0x14, civ3_main_gui_draw_status_panel, self);
+	civ3::method_at(c, 0x14, civ3_main_gui_draw_players_panel, self);
 	return c.eax;
 }
 
@@ -985,7 +1072,7 @@ CIV3_THISCALL(main_gui_clear_panel, 0) {
 
 // Its slot 0x58 (0x00558400), its paint, where it shows: the selected
 // unit's id kept (and the picture's unit forgotten where it changed), the
-// menu's buttons opened, its animation and status panel drawn in a network
+// menu's buttons opened, its animation and players' panel drawn in a network
 // game or a hotseat one, the unit box drawn, the panel cleared (as
 // main_gui_clear_panel) and the navigator drawn in the map's box.
 CIV3_THISCALL(main_gui_paint, 0) {
@@ -1002,7 +1089,7 @@ CIV3_THISCALL(main_gui_paint, 0) {
 	civ3::method_at(c, 8, civ3_main_gui_open_menu_buttons, self);
 	if (static_cast<uint8_t>(civ3::call_at(c, 8, civ3_is_multiplayer)) || civ3::the_game(c).is_offline_mp()) {
 		civ3::method_at(c, 8, civ3_main_gui_animate, self);
-		civ3::method_at(c, 8, civ3_main_gui_draw_status_panel, self);
+		civ3::method_at(c, 8, civ3_main_gui_draw_players_panel, self);
 	}
 	civ3::method_at(c, 0xc, civ3_main_gui_draw_unit_box, self);
 	clear_panel(c, 0xc, self);

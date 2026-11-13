@@ -1083,8 +1083,8 @@ vtables = [[0x0066a508, 73], [0x0066b3b0, 5], [0x0066b3c4, 5], [0x0066b3d8, 92],
            # are button_part_vtable's (0x006656a8), its close button's.
            [0x00665520, 5], [0x00665538, 92]]
 # The main screen's constructor and its static constructor, the main GUI's
-# status panel and unit and tile box, the tutorial and the production menu;
-# and the map renderer's constructor, by its name (map_renderer_construct),
+# multiplayer players' panel and unit and tile box, the tutorial and the
+# production menu; and the map renderer's constructor, by its name (map_renderer_construct),
 # which is the map's pattern.
 addresses = [0x004df0d0, 0x004d77e0, 0x00552340, 0x00554860, 0x005b0b50, 0x004b6050]
 

@@ -325,9 +325,14 @@ struct MainGuiLayout {
 	// set as it shows, and what it runs [guess: on a click], 0 or a
 	// function.
 	gaddr<void> notice;                // 0x00574
-	uint8_t pad0[0x580 - 0x578];
+	// The advisor whose picture its players' panel shows with the notice
+	// (0 to 5, 6 for none), and that advisor's mood, which pick the picture
+	// of advisor_sprites by the screen player's era.
+	int32_t notice_mood;               // 0x00578
+	int32_t notice_advisor;            // 0x0057c
 	uint8_t progress_open;             // 0x00580, set as main_gui_open_progress opens its progress window, which message_log_progress steps
-	uint8_t pad0a[0x583 - 0x581];
+	uint8_t unknown_581;               // 0x00581, cleared as the players' panel is laid out [what: not known]
+	uint8_t players_expanded;          // 0x00582, the players' panel lists its rows (its toggle's)
 	uint8_t boxes_placed;              // 0x00583, set once main_gui_place_boxes placed its boxes
 	uint8_t unknown_584;               // 0x00584, the status panel's end of the turn is shown [guess]
 	uint8_t open;                      // 0x00585, set once it opened (C3X's is_enabled)
@@ -408,14 +413,25 @@ struct MainGuiLayout {
 	int32_t jump_at;                   // 0x106bc
 	uint32_t message_time[12];         // 0x106c0, timeGetTime's as it was added
 	uint32_t message_colour[12];       // 0x106f0
-	uint8_t navigator[0x138f0 - 0x10720]; // 0x10720, the map's navigator (C3X's Navigator_Data): its 4 points at its 0x18 or its 0x2d0
+	uint8_t navigator[0x11238 - 0x10720]; // 0x10720, the map's navigator (C3X's Navigator_Data), a map view (map_view.h): its 4 points at its 0x18 or its 0x2d0
+	uint8_t pad6a[0x1123c - 0x11238];
+	// The popup a notice's action is run with (main_gui_click_players_panel):
+	// a popup (popup_construct's, 0x2134 bytes) and a form after it at its
+	// 0x2138, of its own vtables (the constructor's 0x005588c1).
+	uint8_t notice_window[0x138f0 - 0x1123c]; // 0x1123c
 	// The progress window that main_gui_open_progress opens
-	// (civ3/engine/progress_window.cpp), 0x628 bytes.
-	uint8_t progress[0x13f38 - 0x138f0]; // 0x138f0
+	// (civ3/engine/progress_window.cpp; its last field at 0x618).
+	uint8_t progress[0x13f18 - 0x138f0]; // 0x138f0
+	// The players' panel's toggle of its rows and a box beside it [what:
+	// not known], each a RECT (main_gui_lay_out_players_panel).
+	int32_t players_toggle[4];         // 0x13f18
+	int32_t players_box_13f28[4];      // 0x13f28
 	int32_t navigator_rect[4];         // 0x13f38, where it draws it
 	uint8_t pad7[0x13f58 - 0x13f48];
 	int32_t unknown_13f58[4];          // 0x13f58, a square of 25 pixels inside its second box's corner, as main_gui_create_command_buttons sets it [what: not known]
-	uint8_t pad7a[0x13fe8 - 0x13f68];
+	// Its eight rows' marks, which a click toggles (mp_player_marks), each a
+	// RECT; their other boxes at 0x14058.
+	int32_t players_marks[8][4];       // 0x13f68
 	int32_t status_left;               // 0x13fe8, the unit's status panel (C3X's Unit_Status_Rect)
 	int32_t status_top;                // 0x13fec
 	int32_t status_right;              // 0x13ff0
@@ -423,7 +439,7 @@ struct MainGuiLayout {
 	// The other six of the seven boxes that main_gui_place_boxes places
 	// (the status panel is the first), each its left, top, right and bottom.
 	int32_t boxes[6][4];               // 0x13ff8
-	uint8_t pad8[0x140d8 - 0x14058];
+	int32_t players_rows[8][4];        // 0x14058, beside the marks [what: not known]
 	// The game's end's picture (Art\interface\gameEnd.pcx) and the player
 	// list's divider [guess: a line one pixel wide], sprites of 0x2c bytes.
 	uint8_t game_end_image[0x2c];      // 0x140d8
@@ -460,6 +476,10 @@ static_assert(offsetof(MainGuiLayout, navigator_rect) == 0x13f38);
 static_assert(offsetof(MainGuiLayout, messages) == 0x590);
 static_assert(offsetof(MainGuiLayout, screen_buttons) == 0xd64c);
 static_assert(offsetof(MainGuiLayout, font_12) == 0x10618);
+static_assert(offsetof(MainGuiLayout, notice_window) == 0x1123c);
+static_assert(offsetof(MainGuiLayout, players_toggle) == 0x13f18);
+static_assert(offsetof(MainGuiLayout, players_marks) == 0x13f68);
+static_assert(offsetof(MainGuiLayout, players_rows) == 0x14058);
 static_assert(offsetof(MainGuiLayout, next_message) == 0x10630);
 static_assert(offsetof(MainGuiLayout, message_x) == 0x1065c);
 static_assert(offsetof(MainGuiLayout, message_colour) == 0x106f0);
@@ -475,10 +495,10 @@ static_assert(offsetof(MainGuiLayout, command_buttons) == 0x16ce4);
 
 struct MainGui : View<MainGui, MainGuiLayout> {
 	using View::View;
-	CIV3_FIELDS(form, notice, progress_open, boxes_placed, unknown_584, open, notice_shown, unknown_587, units_control, messages, next_message, message_x, message_y, jump_at, message_time, message_colour, labels, loaded_cycle_buttons, loaded_next_turn, loaded_global_warming,
+	CIV3_FIELDS(form, notice, notice_mood, notice_advisor, progress_open, unknown_581, players_expanded, boxes_placed, unknown_584, open, notice_shown, unknown_587, units_control, messages, next_message, message_x, message_y, jump_at, message_time, message_colour, notice_window, progress, players_toggle, players_box_13f28, labels, loaded_cycle_buttons, loaded_next_turn, loaded_global_warming,
 	            loaded_boxes, loaded_menu_buttons, loaded_player_list_arrows, loaded_player_list_bar,
 	            loaded_player_list_parts, loaded_labels, loaded_buttons, unit_actions, advisors_button, menu_button,
-	            map_button, civilopedia_button, navigator_buttons, screen_buttons, button_ff44, font_12, font_16, saved_cursor, city_mode, painted_unit, unknown_10640, picture_unit, like_units, unit_mode, navigator, progress, navigator_rect, unknown_13f58, status_left, status_top, status_right, status_bottom, boxes, game_end_image,
+	            map_button, civilopedia_button, navigator_buttons, screen_buttons, button_ff44, font_12, font_16, saved_cursor, city_mode, painted_unit, unknown_10640, picture_unit, like_units, unit_mode, navigator, navigator_rect, unknown_13f58, players_marks, status_left, status_top, status_right, status_bottom, boxes, players_rows, game_end_image,
 	            player_list_divider, images, timer, notice_action, command_buttons)
 
 	// A sprite of `images`, by its index.

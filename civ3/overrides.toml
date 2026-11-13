@@ -1933,6 +1933,11 @@ str_fixing_corrupt_save = { address = 0x0072d894, size = 47 }
 # the arena's and operator new's messages.
 object_arena = { address = 0x00caa838 }
 temp_str = { address = 0x00cab2d8, size = 0x1000 }
+# A mark per player of the multiplayer players' panel, which its rows' clicks
+# toggle (main_gui_click_players_panel) and the network code reads
+# (0x0047b3b3) [what: not known]: the screen player's, and those of the
+# panel's eight rows from player 1.
+mp_player_marks = { address = 0x0074d092, size = 9 }
 # The dates' texts (civ3/game/dates.cpp): the preferences' FDT, the Mayan
 # calendar where 1 to 4 (prefs_read_fdt, 0x005dee10), and its texts of a
 # date's long count, of its tzolkin and haab dates and of the two; the days
@@ -38508,11 +38513,23 @@ globals = { map = "map-world" }
 returns = "none"
 level = "native"
 
-[main_gui_click_box_14038]
+[main_gui_click_players_panel]
 address = 0x00555cc0
-recompiled = true
+# Its one caller, its left button's release (0x00557f00), on the players' panel's box.
+args = ["ecx=main-gui", "players-x", "players-y"]
+globals = { map = "map-world", screen_player = "span:1,8" }
+returns = "none"
+level = "native"
 
-[main_gui_draw_status_panel]
+# Its one caller, message_log_start (0x00557652).
+[main_gui_lay_out_players_panel]
+address = 0x00551d10
+args = ["ecx=main-gui"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[main_gui_draw_players_panel]
 address = 0x00552340
 recompiled = true
 

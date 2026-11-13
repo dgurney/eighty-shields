@@ -189,8 +189,8 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     // The interface's clicks on the map and on its box at 0x14038, and its status panel's drawing, which its
     // mouse's slots call.
     (0x00555ed0, "main_gui_click_map", 2, true),
-    (0x00555cc0, "main_gui_click_box_14038", 2, true),
-    (0x00552340, "main_gui_draw_status_panel", 0, true),
+    (0x00555cc0, "main_gui_click_players_panel", 2, true),
+    (0x00552340, "main_gui_draw_players_panel", 0, true),
     // And the unit's picture's: the units it carries and its still drawing.
     (0x00553830, "main_gui_draw_passengers", 0, true),
     // And the paint's drawing of its unit box and navigator.

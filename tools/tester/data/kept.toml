@@ -1951,6 +1951,7 @@ luxury_list_static_initialize = { frame = [], registers = [] }
 main_gui_button_press = { frame = [], registers = [] }
 main_gui_clear_panel = { frame = [], registers = [] }
 main_gui_click_map = { frame = [], registers = [] }
+main_gui_click_players_panel = { frame = [], registers = [] }
 main_gui_click_status_panel = { frame = [], registers = [] }
 main_gui_close = { frame = [], registers = [] }
 main_gui_create_command_buttons = { frame = [], registers = [] }
@@ -1961,6 +1962,7 @@ main_gui_draw_navigator = { frame = [], registers = [] }
 main_gui_draw_unit_picture = { frame = [], registers = [] }
 main_gui_drop_hand_cursor = { frame = [], registers = [] }
 main_gui_job_icon = { frame = [], registers = [] }
+main_gui_lay_out_players_panel = { frame = [], registers = [] }
 main_gui_left_down = { frame = [], registers = [] }
 main_gui_left_up = { frame = [], registers = [] }
 main_gui_load_art = { frame = [], registers = [] }
