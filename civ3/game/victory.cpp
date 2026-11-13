@@ -43,7 +43,7 @@ CIV3_HAND_WRITTEN(game_wonder_built);
 CIV3_RECOMPILED(mp_close);
 CIV3_RECOMPILED(mp_un_election);
 CIV3_RECOMPILED(mp_request_end);
-CIV3_RECOMPILED(spaceship_screen_update);
+CIV3_HAND_WRITTEN(spaceship_screen_update);
 CIV3_HAND_WRITTEN(main_screen_victory_movie);
 CIV3_HAND_WRITTEN(game_cleanup);
 CIV3_HAND_WRITTEN(movie_player_construct);

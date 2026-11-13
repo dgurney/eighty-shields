@@ -29,7 +29,7 @@ CIV3_HAND_WRITTEN(diplomacy_form_do_diplomacy);
 CIV3_RECOMPILED(espionage_screen_open);
 CIV3_RECOMPILED(palace_view_show);
 CIV3_RECOMPILED(victory_status_show);
-CIV3_RECOMPILED(spaceship_screen_update);
+CIV3_HAND_WRITTEN(spaceship_screen_update);
 CIV3_HAND_WRITTEN(game_start_single);
 CIV3_HAND_WRITTEN(game_menu_show);
 CIV3_RECOMPILED(civilopedia_open);

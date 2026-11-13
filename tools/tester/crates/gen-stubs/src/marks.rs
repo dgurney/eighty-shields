@@ -357,3 +357,9 @@ pub mod population {
     pub const POPULATION_MAGIC: i64 = 0x504F_504C;
 }
 
+pub mod spaceship {
+    use super::DATA;
+    // The milliseconds that timeGetTime's stub gives in the spaceship screen's update's test, which each read
+    // moves on by 0 to 63 of the queue's: the screen's loop refreshes it each 32.
+    pub const CLOCK: i64 = DATA + 0x128;
+}

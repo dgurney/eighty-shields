@@ -162,6 +162,8 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x005f82e0, "sprite_draw", 4, true),
     (0x005a3a80, "spaceship_screen_close", 0, true),
     (0x005a3ce0, "spaceship_screen_fill", 0, true),
+    (0x005a3470, "spaceship_screen_load", 0, true),
+    (0x005a3b20, "spaceship_screen_mark_hot_spots", 0, true),
     (0x004affe0, "city_queue_set", 4, true),
     (0x004b3130, "city_queue_add", 4, true),
     (0x0047b490, "mp_message_send", 3, false),

@@ -185,6 +185,7 @@ pub const UI_ORDER: &[&str] = &[
     "wonders-x",
     "wonders-y",
     "spaceship-screen",
+    "spaceship-screen-parts",
     "spaceship-part",
     "spaceship-network",
     "military-form",

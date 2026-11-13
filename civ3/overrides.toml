@@ -10587,12 +10587,26 @@ level = "native"
 address = 0x005565b0
 recompiled = true
 
-# the spaceship's screen's update [guess].
-[spaceship_screen_update]
-address = 0x005a3910
-recompiled = true
 
 # The spaceship screen (civ3/ui/advisor_spaceship.cpp).
+[spaceship_screen_update]
+address = 0x005a3910
+args = ["ecx=spaceship-screen", "only-of:0,1"]
+globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x24" = "one-of:0,2,0x7f" }
+returns = "none"
+level = "native"
+
+# Its art's load: the background, the parts and the buttons cut from the
+# pictures, and the hot spots' surface made; 0xe54 set where all loaded.
+[spaceship_screen_load]
+address = 0x005a3470
+recompiled = true
+
+# Its hot spots: the part each pixel shows, and the buttons'.
+[spaceship_screen_mark_hot_spots]
+address = 0x005a3b20
+recompiled = true
+
 [spaceship_screen_destruct]
 address = 0x005a32a0
 args = ["ecx=spaceship-screen"]
@@ -10609,11 +10623,17 @@ level = "native"
 
 [spaceship_screen_close]
 address = 0x005a3a80
-recompiled = true
+args = ["ecx=spaceship-screen"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [spaceship_screen_fill]
 address = 0x005a3ce0
-recompiled = true
+args = ["ecx=spaceship-screen-parts"]
+globals = { map = "map-world", screen_player = "only-of:1,2" }
+returns = "none"
+level = "native"
 
 [spaceship_screen_draw]
 address = 0x005a3e80

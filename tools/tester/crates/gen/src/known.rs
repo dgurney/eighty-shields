@@ -75,6 +75,13 @@ pub enum InitialBase {
     Field(&'static str, i64),
 }
 
+/// A dword of a named global's, from `lo` to `hi` (unsigned) in the state.
+pub struct Within {
+    pub global: &'static str,
+    pub lo: i64,
+    pub hi: i64,
+}
+
 pub struct InitialBytes {
     pub base: InitialBase,
     pub data: &'static [u8],
@@ -94,6 +101,7 @@ pub struct Allow {
     pub stub_traces: bool,
     pub when: &'static [Ran],
     pub initial: &'static [InitialBytes],
+    pub within: &'static [Within],
     pub known_fill: bool,
 }
 
@@ -109,6 +117,7 @@ pub const NONE: Allow = Allow {
     stub_traces: false,
     when: &[],
     initial: &[],
+    within: &[],
     known_fill: false,
 };
 
@@ -222,8 +231,8 @@ pub fn spec_lines(a: &Allow, places: &HashMap<String, i64>, copies: &[Snip]) -> 
     let mut out = vec![format!("A {} {}", signed_hex(a.kinds), signed_hex(a.fsw))];
     if a.known_fill {
         assert!(
-            !a.initial.is_empty() && !a.when.is_empty() && a.kinds == 0 && a.fsw == 0 && a.st.is_empty() && a.mem.is_empty() && a.calls.is_empty(),
-            "a known fill needs exact initial bytes and a path, and only named register/range outputs"
+            !(a.initial.is_empty() && a.within.is_empty()) && !a.when.is_empty() && a.kinds == 0 && a.fsw == 0 && a.st.is_empty() && a.mem.is_empty() && a.calls.is_empty(),
+            "a known fill needs exact initial bytes or a global's range and a path, and only named register/range outputs"
         );
         assert!(
             !a.ranges.iter().any(|r| matches!(r.base, Base::Vtable(_) | Base::Items(..))),
@@ -252,6 +261,10 @@ pub fn spec_lines(a: &Allow, places: &HashMap<String, i64>, copies: &[Snip]) -> 
         };
         let hex: String = c.data.iter().map(|b| format!("{b:02x}")).collect();
         out.push(format!("b {base} {:x} {hex}", c.offset & M32));
+    }
+    for w in a.within {
+        let at = places.get(w.global).unwrap_or_else(|| panic!("a known range of {}, which the test has no place of", w.global));
+        out.push(format!("w {:x} {:x} {:x}", at & M32, w.lo & M32, w.hi & M32));
     }
     let line = |base: String, offset: i64, size: i64| format!("m {base} {:x} {}", offset & M32, signed_hex(size));
     for r in a.ranges {

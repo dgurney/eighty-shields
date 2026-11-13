@@ -28,6 +28,7 @@ differs from the original and isn't listed here is a bug.
 | [The City View's unnamed culture](#the-city-views-unnamed-culture) | A city whose civilization's culture group is past the editor's five | No file | The palace's staged pictures and the walls' pieces |
 | [A sentry's animation after a battle](#a-sentrys-animation-after-a-battle) | A shown battle against a sentry that the attacker loses or breaks off | Idle | The defender's next animation and its facing |
 | [The file window's frame without a JGL surface](#the-file-windows-frame-without-a-jgl-surface) | The Save or Load dialog's file window, where its window's making made no JGL surface | No frame | The frame's drawing |
+| [The spaceship screen's parts past the scenario's](#the-spaceship-screens-parts-past-the-scenarios) | The spaceship screen opened in a scenario of one to nine kinds of part | Not built | The screen's parts built, their progress, and its closing sound |
 
 ## Adding a case
 
@@ -436,3 +437,24 @@ reasons cite these sections by title, so a renamed section means updating them t
 - **Known:** `file_window_create` (`tools/tester/crates/gen/src/known/table.rs`): where the
   window's surface has no JGL surface, the stubs' calls and the icons' sizes and the list's row
   height that later stubs' answers set.
+
+## The spaceship screen's parts past the scenario's
+
+- **Where:** `spaceship_screen_fill`, 0x005a3ce0, called by `spaceship_screen_update`
+  (0x005a3992) and `spaceship_screen_click`.
+- **When:** the screen opened (F10, the advisors' button, a part's completion; the update
+  goes on where the rules allow a space race, 0x005a3936) in a scenario with one to nine
+  kinds of part: the RULE record's count, which its reader clamps to 0 to 100 and nothing
+  else bounds. The player's array of parts holds that many (`player_allocate_arrays`,
+  0x00567a17). The fill reads ten of it (0x005a3d19) before the art's load can refuse a
+  scenario that hasn't ten (`spaceship_screen_load`, 0x005a34bf).
+- **Original:** reads the words past the player's array, what the heap holds there, and
+  counts a part built where the word is above 0.
+- **Rewrite:** takes the parts past the scenario's count as not built. With no kinds of
+  part the array is null, which both fault on.
+- **Differs:** the screen's parts built (0xdb0) and their progress (0xe30 to 0xe53),
+  and so whether `spaceship_screen_close` plays the door's sound (0x005a3a95) as the update
+  closes the screen its load refused.
+- **Known:** `spaceship_screen_fill`: a scenario of one to nine kinds of part; the parts
+  built and the progress of the parts past the first only.
+

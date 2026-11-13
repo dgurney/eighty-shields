@@ -47,9 +47,21 @@ fn allow(a: &known::Allow, places: &HashMap<String, i64>, copies: &[h::Snip]) ->
                 known::InitialBase::Field(reg, offset) => (reg_index(reg), (offset & M32) as u32, true),
                 known::InitialBase::Reg(reg) => (reg_index(reg), 0, false),
             };
-            spec::InitialBytes { reg, pointer_offset, offset: (c.offset & M32) as u32, indirect, bytes: c.data.to_vec() }
+            spec::InitialBytes { reg, pointer_offset, offset: (c.offset & M32) as u32, indirect, absolute: false, bytes: c.data.to_vec(), within: None }
         })
         .collect();
+    for w in a.within {
+        let at = *places.get(w.global).unwrap_or_else(|| panic!("a known range of {}, which the test has no place of", w.global));
+        out.initial.push(spec::InitialBytes {
+            reg: 0,
+            pointer_offset: 0,
+            offset: (at & M32) as u32,
+            indirect: false,
+            absolute: true,
+            bytes: Vec::new(),
+            within: Some(((w.lo & M32) as u32, (w.hi & M32) as u32)),
+        });
+    }
     for r in a.ranges {
         let (base, at, at_off) = match r.base {
             known::Base::Zero => (spec::RangeBase::Absolute, 0, 0),

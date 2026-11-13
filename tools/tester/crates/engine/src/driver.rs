@@ -838,7 +838,7 @@ fn initial_matches(gl: &mut Globals, s: &State, c: &spec::InitialBytes) -> bool 
         gl.lifted.fill_range(&gl.fill, address, size, false);
         true
     };
-    let mut address = s.regs[c.reg as usize] as u32;
+    let mut address = if c.absolute { 0 } else { s.regs[c.reg as usize] as u32 };
     if c.indirect {
         address = address.wrapping_add(c.pointer_offset);
         if !readable(gl, address, 4) {
@@ -847,6 +847,9 @@ fn initial_matches(gl: &mut Globals, s: &State, c: &spec::InitialBytes) -> bool 
         address = gl.lifted.rd32(address);
     }
     address = address.wrapping_add(c.offset);
+    if let Some((lo, hi)) = c.within {
+        return readable(gl, address, 4) && (lo..=hi).contains(&gl.lifted.rd32(address));
+    }
     readable(gl, address, c.bytes.len()) && gl.lifted.bytes(address, c.bytes.len()) == &c.bytes[..]
 }
 

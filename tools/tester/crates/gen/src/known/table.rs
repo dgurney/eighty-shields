@@ -156,6 +156,12 @@ pub static KNOWN: &[Known] = &[
         states: 78,
     },
     Known {
+        pattern: "^override spaceship_screen_fill \\| civ3_spaceship_screen_fill against ",
+        reason: "a scenario of one to nine kinds of part (the RULE record's count, which its reader clamps to 0 to 100; the player's array holds that many, player_allocate_arrays, 0x00567a17): the original reads ten of the array (0x005a3d19), on into the heap past it, before the art's load refuses such a scenario (0x005a34bf), where the rewrite takes the parts past the count as not built (docs/re/departures.md, \"The spaceship screen's parts past the scenario's\"): the parts built (0xdb0) and the progress of the parts past the first (0xe30 to 0xe53) only",
+        allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0xdb0, size: 0x4 }, Range { base: Base::Reg("ecx"), offset: 0xe30, size: 0x24 }], when: &[Ran { all: &[0x5a3d48], none: &[], starts: &[] }], within: &[Within { global: "scenario_spaceship_part_count", lo: 1, hi: 9 }], known_fill: true, ..NONE },
+        states: 28,
+    },
+    Known {
         pattern: "^override replay_(construct|add|clear|add_first_turn) \\| civ3_replay_(construct|add|clear|add_first_turn) against ",
         reason: "the replay log's constructor and the turns that replay_add and the log's clear (its first turn's addition, 0x0058b000, through the clear's tail jump) make take a byte of the original's frame that nothing set (the log's 0x1c and each turn's 0x24, dead-copies.toml's stores), which neither the game nor a save reads (replay_write and replay_turn_write, 0x0058b3a0 and 0x0058ade0, save neither); the hand-written ones write 0: those bytes only",
         allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x1c, size: 0x1 }, Range { base: Base::Vtable("replay_turn_vtable"), offset: 0x24, size: 0x1 }], ..NONE },

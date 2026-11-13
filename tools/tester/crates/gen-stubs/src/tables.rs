@@ -161,6 +161,7 @@ impl Tables {
         self.join_callbacks(&mut c, "ui.advisor_spaceship");
         self.join_callbacks(&mut c, "ui.player_setup");
         self.join_callbacks(&mut c, "ui.object_ends");
+        self.join_test_imports(&mut c, "ui.advisor_spaceship");
         self.join_callbacks(&mut c, "ui.diplomacy_draw");
         self.join_callbacks(&mut c, "ui.engine_control_parts");
         // The window's draw (0x00602b30), which the popup's picture draw calls

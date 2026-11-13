@@ -5,6 +5,7 @@
 //!   to 0xfe for its buttons, 0xff for none; its surface's font; the parts built, their buildings (spaceship
 //!   parts of the world's records), the city and queue's place building each, their progress and fades, as
 //!   its fill and its mouse leave them; and what its popup needs of the world: the players' parts and spies;
+//! - spaceship-screen-parts: the same, in a scenario with some kinds of part, as the fill needs;
 //! - spaceship-part: the same screen's surface, which its second vtable's methods are called on;
 //! - spaceship-network: the network object, whose count of connections (0x2060) decides that a message goes
 //!   out.
@@ -19,7 +20,8 @@ use civ3_gen_engine::drawing;
 use civ3_gen::harness::SLOT_POPUP_CHOICES;
 use civ3_gen_stubs::consts::{POPUP_CHOICES_AT, POPUP_CHOICES_LIST, POPUP_FORM};
 use civ3_gen_stubs::guest::{g, rl, Guest};
-use civ3_gen_stubs::tables::Contribution;
+use civ3_gen_stubs::marks::spaceship::CLOCK;
+use civ3_gen_stubs::tables::{Contribution, ImportStub};
 use civ3_gen_cities::city_turn::{citizens, ctzn_records, CITY_CITIZENS, CTZNS};
 use civ3_gen_units::city_queries::{CityQuery, PLAYERS};
 use civ3_gen_units::unit_queries as uq;
@@ -46,6 +48,9 @@ const BUILDING: usize = 0xDB4;
 const CITY: usize = 0xDDC;
 const SLOT: usize = 0xE04;
 const PROGRESS: usize = 0xE2C;
+const KEPT_KEY: usize = 0xDA8;
+const LOADED: usize = 0xE54;
+const CLOSING: usize = 0xE55;
 const LOCKED: usize = 0xE57;
 
 const BUILDING_SIZE: i64 = 0x110;
@@ -54,6 +59,7 @@ const POPUP_TITLE: i64 = 0x5C8;
 const CITY_ORDER: i64 = 0x4C;
 const CITY_NAME: i64 = 0x1E0;
 const CITY_QUEUE_COUNT: i64 = 0x1F8;
+const CITY_QUEUE: i64 = 0x1FC;
 const PLAYER_PARTS: i64 = 0x15FC;
 const PLAYER_SPY: i64 = 0xD70;
 const SURFACE_PIXELS: i64 = 0x20;
@@ -74,7 +80,24 @@ fn callbacks() -> Vec<(String, Guest)> {
         "ret 24".to_owned(),
     ];
     let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
-    vec![("spaceship_question".to_owned(), g(6, rl(&lines)).this())]
+    // Its refresh (slot 0x124), in the update's loop: a click or a key closes the screen while the loop runs,
+    // here at its refresh, the key one of F1 to F8 now and then, which its key handler keeps (0x005a4a50).
+    let closes = [
+        format!("test eax, 0x100"), "jz 1f".to_owned(), "and eax, 7".to_owned(), "add eax, 0x70".to_owned(),
+        format!("mov dword ptr [ecx+{KEPT_KEY:#x}], eax"), "1:".to_owned(), format!("mov byte ptr [ecx+{CLOSING:#x}], 1"),
+        "ret".to_owned(),
+    ];
+    let closes: Vec<&str> = closes.iter().map(String::as_str).collect();
+    vec![("spaceship_question".to_owned(), g(6, rl(&lines)).this()), ("spaceship_refresh".to_owned(), g(0, rl(&closes)).this())]
+}
+
+/// The update's clock: from CLOCK, on by 0 to 63 ms each read, so that its loop's refresh comes.
+fn imports() -> Vec<(String, Vec<(String, ImportStub)>)> {
+    let clock = [
+        "and eax, 0x3f".to_owned(), format!("add eax, dword ptr [{CLOCK:#x}]"), format!("mov dword ptr [{CLOCK:#x}], eax"), "ret".to_owned(),
+    ];
+    let clock: Vec<&str> = clock.iter().map(String::as_str).collect();
+    vec![("spaceship_screen_update".to_owned(), vec![("timeGetTime".to_owned(), ImportStub::Fixed(g(0, rl(&clock))))])]
 }
 
 fn q(cx: &Cx) -> CityQuery {
@@ -90,7 +113,7 @@ fn font(cx: &mut Cx) -> R<i64> {
 
 /// What its methods read of the world: the cities' names, orders and queues, the players' parts and spies,
 /// the rules' parts needed.
-fn world(cx: &mut Cx) -> R<()> {
+fn world(cx: &mut Cx, some_parts: bool) -> R<()> {
     let w = q(cx);
     small_numbers(cx, &w);
     // Names that start with the label the row's prefix test reads (0x710) in some, as "SS " does the game's.
@@ -101,7 +124,9 @@ fn world(cx: &mut Cx) -> R<()> {
     }
     // The kinds of part: what the RULE reader's clamp allows (0 to 100, biq_rules_read, game_rules.cpp), no
     // array where it is 0.
-    let parts = cx.rng.choice(&[0, 1, 4, 10, 10, 10, 10, 100]);
+    // The fill's world has some: with none the player's array is null, which the fill reads at 0x005a3d19 and
+    // faults on, the original as the rewrite (#338).
+    let parts = if some_parts { cx.rng.choice(&[1, 4, 9, 10, 10, 10, 10, 100]) } else { cx.rng.choice(&[0, 1, 4, 10, 10, 10, 10, 100]) };
     cx.st.write(cx.places["scenario_spaceship_part_count"], &d(parts));
     // The parts needed of each: the same reader takes these dwords from the file with no check (limits.toml).
     let needs: Vec<i64> = (0..parts).map(|_| cx.rng.choice(&[1, 1, 1, 0, 2, 5, 100, -1, 0x7FFFFFFF, -0x80000000])).collect();
@@ -133,6 +158,12 @@ fn world(cx: &mut Cx) -> R<()> {
         cx.st.write(*city + CITY_ORDER, &words(&[if order == 1 { building } else { 0 }, order]));
         let queue = cx.rng.randrange_to(4);
         cx.st.write(*city + CITY_QUEUE_COUNT, &d(queue));
+        // Its queue's orders: improvements, of which spaceship parts, and units.
+        for k in 0..queue {
+            let kind = cx.rng.choice(&[1, 1, 2]);
+            let id = if kind == 1 { cx.rng.randrange_to(w.n) } else { cx.rng.randrange_to(w.types.max(1)) };
+            cx.st.write(*city + CITY_QUEUE + 8 * k, &words(&[id, kind]));
+        }
     }
     if let Some(last) = w.listed.last() {
         cx.st.write(cx.places["city_list"] + LIST_LAST, &d(*last));
@@ -180,16 +211,17 @@ fn world(cx: &mut Cx) -> R<()> {
     Ok(())
 }
 
-fn screen(cx: &mut Cx) -> R<i64> {
-    world(cx)?;
+fn screen(cx: &mut Cx, some_parts: bool) -> R<i64> {
+    world(cx, some_parts)?;
     let w = q(cx);
     let mut data = Sparse::new(FORM_SIZE);
-    data.put(0, &d(table(cx, &[(0x4, "thiscall1"), (0x8, "thiscall0"), (0x124, "thiscall0"), (0x128, "thiscall0"), (0xD4, "thiscall1")])?));
+    data.put(0, &d(table(cx, &[(0x4, "thiscall1"), (0x8, "thiscall0"), (0x124, "spaceship_refresh"), (0x128, "thiscall0"), (0xD4, "thiscall1")])?));
     // The hot spots: drawing's surface, of 8 bits a pixel, kept in the form, of what the fills leave.
     let surface = drawing::value_int(cx, "drawing-surface-pixels", Some(2))?;
-    // Drawing's world made its own jgl the global: the screen asks this one only for its pixels' format.
+    // Drawing's world made its own jgl the global: the screen asks this one for its pixels' format and, as it
+    // closes on a key, for the game's window.
     let jgl_object = place(cx, 0x40)?;
-    write_table(cx, jgl_object, &[(0xB4, "jgl_is_rgb565")])?;
+    write_table(cx, jgl_object, &[(0x20, "jgl_hwnd"), (0xB4, "jgl_is_rgb565")])?;
     cx.st.write(cx.places["jgl"], &d(jgl_object));
     let jgl = word(cx, surface + 4);
     let format = word(cx, jgl + SURFACE_FORMAT);
@@ -215,6 +247,18 @@ fn screen(cx: &mut Cx) -> R<i64> {
     let built = cx.rng.choice(&[0, 0, 0x3FF, some, some]);
     data.put(BUILT, &d(built));
     data.put(LOCKED, &[u8::from(cx.rng.random() < 0.2)]);
+    // Whether its art loaded (its load's stub leaves it as it was): the art of the install's, or of a mod
+    // that lacks a picture of it.
+    data.put(LOADED, &[u8::from(cx.rng.random() < 0.85)]);
+    // The right-click menu, which the update dismisses in a network game where it is open (its style's bit 1,
+    // of a window of its own): the end of its modal run, then its close.
+    let menu = cx.places["right_click_menu"];
+    write_table(cx, menu, &[(0x114, "thiscall0")])?;
+    cx.st.write(menu + 0xA0, &d(cx.rng.choice(&[0, 1])));
+    cx.st.write(menu + 0x130, &d(0));
+    // The milliseconds since Windows started, far enough below where they wrap that a test's reads don't.
+    let now = cx.rng.randrange_to(0xF000_0000);
+    cx.st.write(CLOCK, &d(now));
     // Each of the ten: its building, of the world's, and what its fill (0x005a3d0c) and mouse leave.
     let cities = w.listed.clone();
     for k in 0..10 {
@@ -249,8 +293,9 @@ fn screen(cx: &mut Cx) -> R<i64> {
 
 fn value(cx: &mut Cx, base: &str, _edge: Option<usize>) -> R<Val> {
     match base {
-        "spaceship-screen" => int(screen(cx)?),
-        "spaceship-part" => int(screen(cx)? + SURFACE as i64),
+        "spaceship-screen" => int(screen(cx, false)?),
+        "spaceship-screen-parts" => int(screen(cx, true)?),
+        "spaceship-part" => int(screen(cx, false)? + SURFACE as i64),
         "spaceship-network" => {
             let at = cx.places["mp_object"];
             let connections = cx.rng.randrange_to(5);
@@ -263,11 +308,12 @@ fn value(cx: &mut Cx, base: &str, _edge: Option<usize>) -> R<Val> {
 }
 
 pub fn module() -> Module {
-    let mut names: Vec<&'static str> = vec!["thiscall0", "thiscall1", "thiscall3", "popup_text", "spaceship_question", "jgl_is_rgb565", "hash_key_index"];
+    let mut names: Vec<&'static str> = vec!["thiscall0", "thiscall1", "thiscall3", "popup_text", "spaceship_question", "spaceship_refresh", "jgl_hwnd", "jgl_is_rgb565", "hash_key_index"];
     names.extend_from_slice(drawing::GUEST_NAMES);
     let names = distinct(&names);
     let kinds = vec![
         kind("spaceship-screen", 1, &names).wide(),
+        kind("spaceship-screen-parts", 1, &names).wide(),
         kind("spaceship-part", 1, &names).wide(),
         kind("spaceship-network", 1, &[]),
     ];
@@ -275,6 +321,6 @@ pub fn module() -> Module {
         begin(cx, k);
         value(cx, k.base, edge)
     });
-    m.stubs = Some(|| Contribution { module: "ui.advisor_spaceship", callbacks: callbacks(), ..Contribution::default() });
+    m.stubs = Some(|| Contribution { module: "ui.advisor_spaceship", callbacks: callbacks(), test_import_stubs: imports(), ..Contribution::default() });
     m
 }

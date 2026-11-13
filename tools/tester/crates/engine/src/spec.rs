@@ -46,6 +46,8 @@
 //!   b <base> <offset> <hex bytes>    exact initial bytes through register k (r<k>), or through the
 //!                                    initial pointer at register k plus d (i<k>:<d>); every b line must
 //!                                    match before either implementation runs
+//!   w <addr> <lo> <hi>               the initial dword at <addr> from <lo> to <hi>, unsigned (a global's
+//!                                    value); it must hold, as the b lines must
 //!   c <addr>... / <addr>...          the allowance holds only in states whose reference ran every address
 //!                                    before the slash and none after it (any c line of the variant;
 //!                                    without one, every state); =<addr> is one that a block started at,
@@ -136,7 +138,11 @@ pub struct InitialBytes {
     pub pointer_offset: u32,
     pub offset: u32,
     pub indirect: bool,
+    /// At `offset` itself rather than from a register (a global's place).
+    pub absolute: bool,
     pub bytes: Vec<u8>,
+    /// Instead of `bytes`: a dword there from the first to the second, unsigned.
+    pub within: Option<(u32, u32)>,
 }
 
 #[derive(Clone, Default, PartialEq, Eq, Debug)]
@@ -371,7 +377,25 @@ pub fn head_line(t: &mut Test, tag: &str, f: &[&str], line: &str) -> bool {
                 pointer_offset: if indirect { hx(&base[colon.unwrap() + 1..]) as u32 } else { 0 },
                 offset: hx(word(1)) as u32,
                 indirect,
+                absolute: false,
                 bytes: unhex(bytes),
+                within: None,
+            });
+        }
+        // A dword at an address, from one value to another: "w <address> <lo> <hi>".
+        "w" => {
+            let (lo, hi) = (hx(word(1)) as u32, hx(word(2)) as u32);
+            if lo > hi {
+                die(format!("invalid w line: {line}"));
+            }
+            t.variants.last_mut().unwrap().allow.initial.push(InitialBytes {
+                reg: 0,
+                pointer_offset: 0,
+                offset: hx(word(0)) as u32,
+                indirect: false,
+                absolute: true,
+                bytes: Vec::new(),
+                within: Some((lo, hi)),
             });
         }
         "c" => {

@@ -19,6 +19,7 @@ fn serialization_rejects_an_empty_match() {
         stub_traces: false,
         when: &[],
         initial: &[InitialBytes { base: InitialBase::Reg("eax"), data: b"", offset: 0 }],
+        within: &[],
         known_fill: false,
     };
     spec_lines(&allow, &HashMap::new(), &[]);

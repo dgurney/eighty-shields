@@ -600,7 +600,8 @@ its longer prefix-sharing versions must still compare exactly. The driver
 captures these conditions before either implementation can modify the inputs.
 For an original unset read that decides an output, `Allow::known_fill` can
 explicitly classify its fill difference too. This requires exact initial bytes
-and a `Ran` path, allows only the listed registers and exact memory ranges,
+or a global's range (`Allow::within`: a dword of a named global from one value
+to another) and a `Ran` path, allows only the listed registers and exact memory ranges,
 and still fails on every other differing output. It does not change the fill
 behavior of existing allowances; the report counts these departures separately.
 

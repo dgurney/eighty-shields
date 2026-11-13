@@ -68,7 +68,7 @@ CIV3_RECOMPILED(advisors_open);
 CIV3_RECOMPILED(wonders_screen_show);
 CIV3_RECOMPILED(victory_status_show);
 CIV3_RECOMPILED(palace_view_show);
-CIV3_RECOMPILED(spaceship_screen_update);
+CIV3_HAND_WRITTEN(spaceship_screen_update);
 CIV3_HAND_WRITTEN(demographics_show);
 CIV3_RECOMPILED(message_log_reset);
 CIV3_RECOMPILED(main_screen_tile_size);

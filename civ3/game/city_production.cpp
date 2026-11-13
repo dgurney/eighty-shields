@@ -69,7 +69,7 @@ CIV3_HAND_WRITTEN(text_reader_base_destruct);
 CIV3_HAND_WRITTEN(surface_construct);
 CIV3_HAND_WRITTEN(surface_destruct);
 CIV3_HAND_WRITTEN(dataio_destruct);
-CIV3_RECOMPILED(spaceship_screen_update);
+CIV3_HAND_WRITTEN(spaceship_screen_update);
 CIV3_HAND_WRITTEN(player_set_capital);
 CIV3_HAND_WRITTEN(date_construct_turn);
 CIV3_HAND_WRITTEN(game_set_wonder_city);
