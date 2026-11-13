@@ -37559,9 +37559,14 @@ globals = { screen_width = "one-of:1024,1280", screen_height = "one-of:768,1024"
 returns = "none"
 level = "readable"
 
+# The part of a city's box under the screen's point, which the main
+# screen's left down and right up ask (civ3/ui/main_screen_mouse.cpp); the
+# tile under the point is the stub's.
 [main_screen_city_box_at]
 address = 0x004eab10
-recompiled = true
+args = ["ecx=city-box-screen", "city-box-x", "city-box-y", "pointer:4"]
+globals = { map = "map-world", city_list = "image" }
+level = "native"
 
 # A unit's activation where it is not in a network battle: out of its
 # transport and its orders cleared, and the screen's player's selected, or

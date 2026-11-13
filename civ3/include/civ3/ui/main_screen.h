@@ -872,6 +872,9 @@ void city_espionage_menu(rc::Cpu& c, City self);
 // (0x004ee590), with the screen and the packed tile; and whether `self`
 // has explored the tile (x, y) (0x004eded0).
 void main_screen_middle_up(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy);
+// The part of a city's box under a point on the screen, and its city
+// (0x004eab10): -1 and none for no box.
+int32_t main_screen_city_box_at(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy, gaddr<uint32_t> city);
 void main_screen_left_down(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy);
 void main_screen_left_up(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy);
 void main_screen_right_up(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy);
@@ -1101,6 +1104,7 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_abandon_city, main_screen_abandon_ci
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_box_action, main_screen_box_action);
 CIV3_NATIVE(thiscall, civ3::ui::city_espionage_menu, city_espionage_menu);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_middle_up, main_screen_middle_up);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_city_box_at, main_screen_city_box_at);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_left_down, main_screen_left_down);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_left_up, main_screen_left_up);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_right_up, main_screen_right_up);

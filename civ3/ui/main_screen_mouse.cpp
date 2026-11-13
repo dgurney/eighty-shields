@@ -3,6 +3,7 @@
 // a tile's unit, open a city or a unit's report, carry out a mode's command
 // on a tile or start the go-to that a held button drags.
 
+#include "civ3/game/city.h"
 #include "civ3/game/game.h"
 #include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
@@ -42,7 +43,6 @@ CIV3_HAND_WRITTEN(window_set_cursor);
 CIV3_HAND_WRITTEN(cursor_update);
 CIV3_HAND_WRITTEN(feedback_on);
 CIV3_HAND_WRITTEN(feedback_play);
-CIV3_RECOMPILED(main_screen_city_box_at);
 CIV3_RECOMPILED(espionage_screen_open);
 
 namespace civ3::ui {
@@ -410,9 +410,63 @@ uint32_t player_has_explored_tile(rc::Cpu& c, Player self, uint32_t x, int32_t y
 	return (1u << (u32(self.id()) & 31) & Tile(c, tile).explored()) != 0;
 }
 
+// The part of a city's box under the screen's point (sx, sy) of the tile
+// it is on, and the city in `city`: for each city of the list in order, it
+// held in `city`, where it is within three tiles of the tile across and its
+// y three below to three above it (its first three by map_wrap_y, the rest
+// wrapped where the map wraps vertically), the HUD's icon under the point
+// where its HUD was drawn; the first icon found, else -1 and no city (none
+// for a point on no tile). The tile is locals 0x10 and 4 below the entry
+// esp, as the original's.
+int32_t main_screen_city_box_at(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy, gaddr<uint32_t> city) {
+	constexpr uint32_t depth = 0x1c;
+	const gaddr<int32_t> tx(c.esp - 0x10), ty(c.esp - 4);
+	const auto none = [&] {
+		rc::wr32(c.mem, city.addr, 0);
+		return -1;
+	};
+	if (method_at(c, depth, civ3_main_screen_tile_from_point, self.addr, {u32(sx), u32(sy), tx.addr, ty.addr})) return none();
+	const Map map = the_map(c);
+	const IdList cities = the_city_list(c);
+	const int32_t x = Field<int32_t>(c.mem, tx.addr);
+	int32_t found = -1;
+	for (int32_t i = 0; i <= cities.last(); ++i) {
+		uint32_t at = 0;
+		if (cities.slots().get() && i >= 0) {
+			const uint32_t item = cities.slots()[u32(i)].item();
+			at = item ? item - IdList::item_base : 0;
+		}
+		rc::wr32(c.mem, city.addr, at);
+		if (!at) continue;
+		const auto city_x = [&] { return static_cast<int32_t>(static_cast<int16_t>(rc::rd16(c.mem, rc::rd32(c.mem, city.addr) + 0x24))); };
+		const auto city_y = [&] { return static_cast<int32_t>(static_cast<int16_t>(rc::rd16(c.mem, rc::rd32(c.mem, city.addr) + 0x26))); };
+		bool across = false;
+		for (int32_t d = 3; d >= -3 && !across; --d) across = city_x() == direct_at<map::wrap_x>(c, depth, map, x + d);
+		if (!across) continue;
+		const int32_t y = Field<int32_t>(c.mem, ty.addr);
+		bool down = false;
+		for (int32_t d = 3; d >= 1 && !down; --d) down = city_y() == direct_at<map::wrap_y>(c, depth, map, y + d);
+		if (!down) {
+			const int32_t cy = city_y();
+			const bool wraps = (map.wrap_flags() & Map::wraps_y) != 0;
+			for (int32_t d = 0; d >= -3 && !down; --d) {
+				int32_t v = y + d;
+				if (wraps) v = v < 0 ? v + map.height() : v >= map.height() ? v - map.height() : v;
+				down = cy == v;
+			}
+			if (!down) continue;
+		}
+		const City hit(c, rc::rd32(c.mem, city.addr));
+		if (found == -1 && hit.hud_drawn()) found = direct_at<cities::hud_icon_at>(c, depth, hit, sx, sy, hit.addr);
+		if (found != -1) return found;
+	}
+	return none();
+}
+
 } // namespace civ3::ui
 
 CIV3_ADAPTER(main_screen_middle_up, civ3::ui::main_screen_middle_up);
+CIV3_ADAPTER(main_screen_city_box_at, civ3::ui::main_screen_city_box_at);
 CIV3_ADAPTER(main_screen_left_down, civ3::ui::main_screen_left_down);
 CIV3_ADAPTER(main_screen_hold_timer, civ3::ui::main_screen_hold_timer);
 CIV3_ADAPTER(main_screen_click_timer, civ3::ui::main_screen_click_timer);

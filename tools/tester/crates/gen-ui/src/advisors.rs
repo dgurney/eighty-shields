@@ -684,6 +684,53 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             };
             int(match base { "tint-view" => parts.0, "tint-target" => parts.1, _ => parts.2 })
         }
+        "city-box-screen" | "city-box-x" | "city-box-y" => {
+            // A point of the screen over a city's box (main_screen_city_box_at): the city list (city_list)
+            // of one to four cities near the tile the tile's stub gives (ctx.point_tile, on the map
+            // world), at most four tiles from it each way and some on it, each with its HUD drawn or not
+            // and its three icons (city_draw_hud_icon's: an index of city_icon_sprites or -1, and its
+            // place); and the point at one of the icons, at its edge or off it.
+            let parts = match cx.ctx.get::<BoxParts>() {
+                Some(p) => p.clone(),
+                None => {
+                    let list = cx.places["city_list"];
+                    let (tx, ty) = (cx.rng.randrange(4, 16), cx.rng.randrange(4, 16));
+                    cx.ctx.point_tile = tx | ty << 16;
+                    let n = cx.rng.randrange(1, 5);
+                    // The list's slots, 100 as the game's list grows by (a capacity of 100 to 400 in
+                    // real games), those past the cities empty.
+                    let slots = place(cx, 8 * 100)?;
+                    cx.st.write(slots, &vec![0u8; 8 * 100]);
+                    let (mut px, mut py) = (cx.rng.randrange_to(1024), cx.rng.randrange_to(768));
+                    for k in 0..n {
+                        let city = place(cx, 0x120)?;
+                        let near = cx.rng.random() < 0.6;
+                        let (dx, dy) = if near { (cx.rng.randrange(-3, 4), cx.rng.randrange(-3, 4)) } else { (cx.rng.randrange(-4, 5), cx.rng.randrange(-4, 5)) };
+                        let (x, y) = (tx + dx, ty + dy);
+                        cx.st.write(city + 0x24, &[x as u8, (x >> 8) as u8, y as u8, (y >> 8) as u8]);
+                        let drawn = cx.rng.choice(&[0u8, 1, 1]);
+                        cx.st.write(city + 0xA0, &[drawn]);
+                        for i in 0..3 {
+                            let kind = cx.rng.choice(&[-1, 0, 1, 2, 3, 5]);
+                            let (left, top) = (cx.rng.randrange_to(1000), cx.rng.randrange_to(740));
+                            cx.st.write(city + 0xF4 + 12 * i, &words(&[kind, left, top]));
+                            if cx.rng.random() < 0.3 {
+                                let edge = cx.rng.choice(&[0, 12, 25, 26]);
+                                px = left + edge;
+                                py = top + cx.rng.choice(&[0, 12, 25, 26]);
+                            }
+                        }
+                        cx.st.write(slots + 8 * k, &words(&[0, city + 0x1C]));
+                    }
+                    cx.st.write(list + 4, &d(slots));
+                    cx.st.write(list + 0x10, &words(&[n - 1, 100]));
+                    let parts = BoxParts(place(cx, 4)?, px, py);
+                    cx.ctx.set(parts.clone());
+                    parts
+                }
+            };
+            int(match base { "city-box-screen" => parts.0, "city-box-x" => parts.1, _ => parts.2 })
+        }
         "labels-path" => {
             // The labels' file loaded last (loaded_labels_path, a global's bytes): none, the one the load
             // resolves (Text\labels.txt, which scenario_resolve's stub gives as is) in either case, or another.
@@ -841,6 +888,10 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
 #[derive(Clone)]
 struct TintParts(i64, i64, i64);
 
+// The screen, x and y of the city box's test ("city-box-screen"), which its three kinds share.
+#[derive(Clone)]
+struct BoxParts(i64, i64, i64);
+
 pub fn module() -> Module {
     let kinds = vec![
         kind("advisor-form", 1, &["thiscall0", "thiscall1", "thiscall4", "advisor_kind", "art_size"]).wide(),
@@ -876,6 +927,9 @@ pub fn module() -> Module {
         kind("tint-view", 1, &["image_pixel"]),
         KindDecl::new("tint-target", 1),
         KindDecl::new("tint-tile", 1),
+        KindDecl::new("city-box-screen", 1),
+        KindDecl::new("city-box-x", 1),
+        KindDecl::new("city-box-y", 1),
         kind("bits-surface", 1, &["thiscall0"]),
         kind("either-format-jgl", 1, &["drawing_rgb565"]),
         KindDecl::new("building-index", 1),

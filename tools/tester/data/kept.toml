@@ -1991,6 +1991,7 @@ main_screen_center_on = { frame = [], registers = [] }
 main_screen_center_on_tile = { frame = [], registers = [] }
 main_screen_choose_player = { frame = [], registers = [] }
 main_screen_cities_popup = { frame = [], registers = [] }
+main_screen_city_box_at = { frame = [], registers = [] }
 main_screen_civ_destroyed = { frame = [], registers = [] }
 main_screen_clean_map_popup = { frame = [], registers = [] }
 main_screen_click_timer = { frame = [], registers = [] }
