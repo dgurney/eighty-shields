@@ -1281,6 +1281,9 @@ str_art_city_prod = { address = 0x00683dc8, size = 31 }
 str_art_city_pophead = { address = 0x00683da4, size = 34 }
 str_art_city_luxuries = { address = 0x00683d7c, size = 38 }
 str_labels_txt = { address = 0x00683d6c, size = 16 }
+# The labels' file loaded last (labels_load's), and its section's name.
+loaded_labels_path = { address = 0x00b422c0, size = 0x104 }
+str_labels = { address = 0x0072c4a8, size = 7 }
 str_cs_section_labels = { address = 0x00683d58, size = 18 }
 str_cs_city_name = { address = 0x00683d48, size = 13 }
 str_cs_culture_panel = { address = 0x00683d34, size = 17 }
@@ -18349,9 +18352,14 @@ args = ["int32"]
 globals = { language = "int32" }
 level = "readable"
 
+# The labels' load (the game's start, the start-up's and the scenario's art's):
+# the file loaded last its path or another's.
 [labels_load]
 address = 0x005506a0
-recompiled = true
+args = []
+globals = { loaded_labels_path = "labels-path", str_labels_txt = "image", str_labels = "image" }
+returns = "al"
+level = "readable"
 
 # The interface's art and texts loaded at the start and after a scenario
 # loads (civ3/ui/interface_art.cpp; 0x0059a760 calls interface_load_art

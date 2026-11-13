@@ -1837,6 +1837,7 @@ is_multiplayer = { frame = [], registers = ["ecx[16:31]"] }
 is_multiplayer_host = { frame = [], registers = [] }
 is_single_player = { frame = [], registers = ["ecx[16:31]"] }
 key_sequence_differs = { frame = [], registers = [] }
+labels_load = { frame = [], registers = [] }
 landmass_list_add = { frame = [], registers = [] }
 landmass_list_delete = { frame = [], registers = [] }
 landmass_list_destruct = { frame = [], registers = [] }

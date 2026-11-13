@@ -7,6 +7,7 @@
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/arena.h"
 #include "civ3/engine/files.h"
+#include "civ3/crt/strings.h"
 #include "civ3/override.h"
 
 #include <cstring>
@@ -43,6 +44,9 @@ CIV3_HAND_WRITTEN(arena_reset);
 CIV3_HAND_WRITTEN(arena_resize);
 CIV3_HAND_WRITTEN(arena_alloc);
 CIV3_HAND_WRITTEN(atexit);
+CIV3_HAND_WRITTEN(scenario_resolve);
+CIV3_HAND_WRITTEN(text_open);
+CIV3_HAND_WRITTEN(text_close);
 
 namespace {
 
@@ -358,6 +362,30 @@ CIV3_CDECL(text_labels_free) {
 	}
 	rc::wr32(c.mem, civ3::globals::text_label_count, 0);
 	return c.eax;
+}
+
+// labels_load(): Text\labels.txt's #LABELS (by the scenario's search), unless
+// it is the file loaded last (its path, case aside): the text buffer's
+// pool emptied, the old labels freed, and its 0x362 lines read into a new
+// array of them. 1 where the file or the array fails, else 0 (al).
+CIV3_CDECL(labels_load) {
+	constexpr uint32_t depth = 4, count = 0x362;
+	const uint32_t path = civ3::method_at(c, depth, civ3_scenario_resolve, civ3::globals::scenario, {civ3::globals::str_labels_txt, 1});
+	if (civ3::crt::same_ignoring_case(c, path, civ3::globals::loaded_labels_path)) return 0;
+	civ3::copy_str(c, civ3::globals::loaded_labels_path, path);
+	civ3::method_at(c, depth, civ3_string_pool_reset, civ3::globals::text_buffer, {0xc320});
+	civ3::call_at(c, depth, civ3_text_labels_free);
+	if (civ3::call_at(c, depth, civ3_text_open, {path, civ3::globals::str_labels})) return 1;
+	rc::wr32(c.mem, civ3::globals::text_label_count, count);
+	const uint32_t labels = civ3::direct_at<crt::operator_new>(c, depth, 4 * count).addr;
+	rc::wr32(c.mem, civ3::globals::text_labels, labels);
+	if (!labels) return 1;
+	for (uint32_t k = 0; k < rc::rd32(c.mem, civ3::globals::text_label_count); ++k) {
+		const uint32_t line = civ3::call_at(c, depth, civ3_text_read_line_pooled);
+		rc::wr32(c.mem, rc::rd32(c.mem, civ3::globals::text_labels) + 4 * k, line);
+	}
+	civ3::call_at(c, depth, civ3_text_close);
+	return 0;
 }
 
 // The text buffer's static constructor and its destructor at exit.

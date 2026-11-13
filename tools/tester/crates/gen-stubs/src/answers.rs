@@ -573,6 +573,8 @@ pub fn returns() -> OrdMap<&'static str, Returns> {
     returns_1(&mut d);
     returns_2(&mut d);
     for name in BOOLS {
+    d.insert("text_read_line_pooled", one_of(&[0], "the line's copy in the text buffer's pool: none from the stub, which the labels' load only stores"));
+    d.insert("string_pool_reset", span(0, 1, "1 where the pool's arena could not be resized, else 0"));
     d.insert("mp_local_player_slot", span(0, 8, "the local player's slot of the network game's nine records (the screen's player outside one, 1 to 8 in one, 0 for none found)"));
         d.insert(*name, boolean("a C++ bool, of which its callers read al"));
     }

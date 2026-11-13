@@ -494,6 +494,16 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             cx.st.write(at + 0x180C, &d(n));
             int(at)
         }
+        "labels-path" => {
+            // The labels' file loaded last (loaded_labels_path, a global's bytes): none, the one the load
+            // resolves (Text\labels.txt, which scenario_resolve's stub gives as is) in either case, or another.
+            let text: &[u8] = cx.rng.choice(&[&b""[..], b"Text\\labels.txt", b"TEXT\\LABELS.TXT", b"Scenarios\\x\\Text\\labels.txt"]);
+            // The labels' array's allocation, which only running out of memory fails.
+            cx.ctx.allocations_hold = true;
+            let mut bytes = text.to_vec();
+            bytes.resize(0x104, 0);
+            Ok(Val::Words(bytes.chunks(4).map(|w| i64::from(u32::from_le_bytes([w[0], w[1], w[2], w[3]]))).collect()))
+        }
         "list-holder" => {
             // An object whose 0x4 is a std::list's head (ptr_list_begin's `this`), its 0x8 its size: the head's
             // next and previous its node, or itself for an empty list.
@@ -653,6 +663,7 @@ pub fn module() -> Module {
         KindDecl::new("sort-indices", 1),
         KindDecl::new("sort-values", 1),
         KindDecl::new("list-holder", 1),
+        KindDecl::new("labels-path", 1),
         KindDecl::new("list-node", 1),
         kind("sound-slots", 1, &["thiscall1"]),
         kind("palette-animation", 1, &["thiscall0", "thiscall3"]),

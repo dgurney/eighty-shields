@@ -54,7 +54,7 @@ CIV3_HAND_WRITTEN(cursor_refresh);
 CIV3_HAND_WRITTEN(script_set_path);
 CIV3_RECOMPILED(message_log_begin_progress);
 CIV3_RECOMPILED(message_log_progress);
-CIV3_RECOMPILED(labels_load);
+CIV3_HAND_WRITTEN(labels_load);
 CIV3_RECOMPILED(history_book_load_art);
 CIV3_RECOMPILED(scenario_screen_construct);
 CIV3_HAND_WRITTEN(scenario_screen_destruct);

@@ -361,6 +361,11 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x0060bcd0, "feedback_shutdown", 0, false),
     (0x005f9cd0, "sound_shutdown", 0, false),
     (0x006204b0, "engine_shutdown", 0, false),
+    // The labels' load's: the text buffer's pool emptied, the old labels freed, and a line of the file read
+    // into the pool.
+    (0x0060f5f0, "string_pool_reset", 1, true),
+    (0x0060f6c0, "text_labels_free", 0, false),
+    (0x0060e6e0, "text_read_line_pooled", 0, false),
     // The animations' sounds taken out of the mixer, and a unit added to the animator's moves.
     (0x005f9260, "sound_mixer_remove", 1, true),
     (0x004f0290, "animator_add_moving", 1, true),

@@ -166,6 +166,9 @@ fn game_stubs_2_1(t: &mut Tables) {
         &format!("mov ecx, dword ptr [{TEXT_LINE_AT:#x}]"), "mov byte ptr [ecx], 0", "pop ecx", "ret", "5:",
         "xor eax, eax", "ret"])).game());
     t.game("text_close", g(0, rl(&["ret"])).game());
+    // A line read into the text buffer's pool, for the labels' load's 0x362 of them: none here, which the load
+    // only stores.
+    t.game("text_read_line_pooled", g(0, rl(&["xor eax, eax", "ret"])).game());
     t.game("language_set", g(1, rl(&["ret"])).game());
     t.game("labels_load", g(0, rl(&["ret"])).game());
     t.game("popup_set_cancel_text", g(1, rl(&["ret"])).game());
