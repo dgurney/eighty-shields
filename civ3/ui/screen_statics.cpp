@@ -51,7 +51,7 @@ CIV3_HAND_WRITTEN(hall_of_fame_delete);
 CIV3_HAND_WRITTEN(form_destruct);
 CIV3_HAND_WRITTEN(campaign_screen_construct);
 CIV3_HAND_WRITTEN(credits_construct);
-CIV3_RECOMPILED(campaign_screen_destruct);
+CIV3_HAND_WRITTEN(campaign_screen_destruct);
 CIV3_RECOMPILED(credits_destruct);
 CIV3_RECOMPILED(game_menu_destruct);
 CIV3_RECOMPILED(replay_screen_destruct);

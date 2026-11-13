@@ -8,6 +8,7 @@
 // addresses go to the callees.
 
 #include "civ3/crt/runtime.h"
+#include "civ3/ui/game_popup.h"
 #include "civ3/crt/strings.h"
 #include "civ3/game/biq/civilization.h"
 #include "civ3/game/biq/difficulty.h"
@@ -18,6 +19,8 @@
 #include <cstring>
 
 CIV3_HAND_WRITTEN(form_construct);
+CIV3_HAND_WRITTEN(form_destruct);
+CIV3_HAND_WRITTEN(sprite_release);
 CIV3_HAND_WRITTEN(sprite_construct);
 CIV3_HAND_WRITTEN(window_open);
 CIV3_RECOMPILED(close_popups);
@@ -117,6 +120,22 @@ CampaignScreen screen_construct(Cpu& c, CampaignScreen self) {
 	form.window().vtable() = globals::campaign_screen_vtable;
 	form.surface().vtable() = globals::campaign_screen_part_vtable;
 	return self;
+}
+
+// Its destructor at the exit: its vtables, then its members from the last,
+// the buttons' destructors inlined.
+void screen_destruct(Cpu& c, CampaignScreen self) {
+	const Form form(c, self.addr);
+	form.window().vtable() = globals::campaign_screen_vtable;
+	form.surface().vtable() = globals::campaign_screen_part_vtable;
+	ui::destruct_popup_button<ui::Inline::once>(c, 0, Button(c, self.next_button().addr));
+	direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>(self.next_images().addr), Sprite::size, 3,
+	                                           entries::sprite_destruct);
+	ui::destruct_popup_button<ui::Inline::once>(c, 0, Button(c, self.hall_of_fame_button().addr));
+	ui::destruct_popup_button<ui::Inline::once>(c, 0, Button(c, self.exit_button().addr));
+	rc::wr32(c.mem, self.addr + 0x574, globals::sprite_vtable);
+	call_method(c, civ3_sprite_release, self.addr + 0x574);
+	call_method(c, civ3_form_destruct, self.addr);
 }
 
 int32_t screen_show(Cpu& c, CampaignScreen self, uint8_t show_next) {
@@ -248,6 +267,7 @@ void screen_button(Cpu& c, CampaignScreen self, int32_t id) {
 CIV3_THISCALL(campaign_screen_key_close, 1) { return civ3::call_virtual(c, c.ecx, 0xd4, {2}); }
 
 CIV3_ADAPTER(campaign_screen_construct, civ3::hall_of_fame::screen_construct);
+CIV3_ADAPTER(campaign_screen_destruct, civ3::hall_of_fame::screen_destruct);
 CIV3_ADAPTER(campaign_screen_show, civ3::hall_of_fame::screen_show);
 CIV3_ADAPTER(campaign_screen_paint, civ3::hall_of_fame::screen_paint);
 CIV3_ADAPTER(campaign_screen_draw_table, civ3::hall_of_fame::screen_draw_table);

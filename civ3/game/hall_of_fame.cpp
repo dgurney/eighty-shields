@@ -210,6 +210,17 @@ constexpr uint32_t victory_point_flags = 0x26000;
 
 } // namespace
 
+void civ3::hall_of_fame::record_destruct(Cpu& c, CampaignRecord record) {
+	record.io().vtable() = globals::campaign_record_vtable;
+	const CampaignEntries entries = record.entries();
+	for (uint32_t e = entries.first().get(); e != entries.last().get(); e += CampaignEntry::size) call_virtual(c, e, 0, {0});
+	direct<crt::operator_delete>(c, gaddr<void>(entries.first().get()));
+	entries.first().set(0);
+	entries.last().set(0);
+	entries.end().set(0);
+	call_method(c, civ3_dataio_destruct, record.addr);
+}
+
 civ3::CampaignRecord civ3::hall_of_fame::record_construct(Cpu& c, CampaignRecord record) {
 	constexpr uint32_t depth = 0x6cc, mapped_at = 0x6b0, reader_at = 0x69c, fill_at = 0x354, empty_at = 0x69c;
 	// The vector's allocator, an empty class's byte that nothing reads, is 0
@@ -555,6 +566,7 @@ void civ3::hall_of_fame::scores_read(Cpu& c, HallOfFame hall) {
 }
 
 CIV3_ADAPTER(campaign_record_construct, civ3::hall_of_fame::record_construct);
+CIV3_ADAPTER(campaign_record_destruct, civ3::hall_of_fame::record_destruct);
 CIV3_ADAPTER(campaign_record_create, civ3::hall_of_fame::record_create);
 CIV3_ADAPTER(campaign_record_reload, civ3::hall_of_fame::record_reload);
 CIV3_ADAPTER(campaign_record_add, civ3::hall_of_fame::record_add);

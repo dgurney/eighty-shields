@@ -31,7 +31,7 @@ CIV3_HAND_WRITTEN(flak_units_construct);
 CIV3_HAND_WRITTEN(game_construct);
 CIV3_HAND_WRITTEN(game_base_construct);
 CIV3_HAND_WRITTEN(dataio_construct);
-CIV3_RECOMPILED(campaign_record_destruct);
+CIV3_HAND_WRITTEN(campaign_record_destruct);
 CIV3_HAND_WRITTEN(timer_destruct);
 CIV3_HAND_WRITTEN(history_construct);
 CIV3_RECOMPILED(unit_art_construct);

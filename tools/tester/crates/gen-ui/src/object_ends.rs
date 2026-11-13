@@ -474,6 +474,21 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
         }
         "animation_summary_destruct" => block(cx, 0x30)?,
         "check_box_complete_destruct" => block(cx, 0x694)?,
+        // The campaigns' record at the exit: its entries (0x348 bytes each) none, or a block of a few
+        // whose slot 0 (their deleting destructor, tested apart) is a callback.
+        "campaign_record_destruct" => {
+            let at = block(cx, 0x34)?;
+            let n = edge_or_choice(cx, edge, &[0, 1, 3]);
+            let first = if n == 0 && cx.rng.random() < 0.5 { 0 } else { block(cx, 0x348 * n.max(1))? };
+            let entry = table(cx, &[(0, "thiscall1")])?;
+            for k in 0..n {
+                cx.st.write(first + 0x348 * k, &d(entry));
+            }
+            cx.st.write(at + 0x24, &words(&[cx.rng.getrandbits(8), first, first + 0x348 * n, first + 0x348 * n.max(1)]));
+            at
+        }
+        // The Campaigns screen at the exit: its members' destructors are the stubs.
+        "campaign_screen_destruct" => block(cx, 0x1BAC)?,
         "history_book_destruct" | "history_book_delete" => history_book(cx, edge)?,
         "history_book_surface_delete" => history_book(cx, edge)? + 0x274,
         // An entry of the history book's lists: its block none or one of the heap.

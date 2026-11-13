@@ -35732,11 +35732,15 @@ level = "readable"
 # The destructors that the static destroyers call (#341, #279).
 [campaign_screen_destruct]
 address = 0x004a9cd0
-recompiled = true
+args = ["ecx=end-object"]
+returns = "none"
+level = "native"
 
 [campaign_record_destruct]
 address = 0x004a8c80
-recompiled = true
+args = ["ecx=end-object"]
+returns = "none"
+level = "native"
 
 [credits_destruct]
 address = 0x004f8b20

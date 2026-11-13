@@ -228,6 +228,9 @@ namespace hall_of_fame {
 // the campaigns' names read from text\Labels.txt's #CAMPAIGN_RECORD once,
 // and the file made where it cannot be opened (create), but not read.
 CampaignRecord record_construct(rc::Cpu& c, CampaignRecord record);
+// Its destructor at the exit: each entry destroyed through its slot 0 (with
+// 0), the entries' storage freed, then the record's DataIO.
+void record_destruct(rc::Cpu& c, CampaignRecord record);
 // The file made from what the folder of Conquests!' scenarios holds: an
 // entry for each BIQ file whose name starts with a campaign's, not won
 // yet, and the file written after each. Whether it added any.
@@ -251,6 +254,7 @@ bool screen_init(rc::Cpu& c, CampaignScreen screen, uint8_t show_next);
 // record it draws; the search of Conquests!' folder for the file of the
 // campaign `name` into next_path; and its buttons (slot 0xd4).
 CampaignScreen screen_construct(rc::Cpu& c, CampaignScreen self);
+void screen_destruct(rc::Cpu& c, CampaignScreen self);
 int32_t screen_show(rc::Cpu& c, CampaignScreen self, uint8_t show_next);
 void screen_paint(rc::Cpu& c, CampaignScreen self);
 void screen_draw_table(rc::Cpu& c, CampaignScreen self);
@@ -275,11 +279,13 @@ void scores_read(rc::Cpu& c, HallOfFame hall);
 } // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::hall_of_fame::record_construct, campaign_record_construct);
+CIV3_NATIVE(thiscall, civ3::hall_of_fame::record_destruct, campaign_record_destruct);
 CIV3_NATIVE(thiscall, civ3::hall_of_fame::record_create, campaign_record_create);
 CIV3_NATIVE(thiscall, civ3::hall_of_fame::record_reload, campaign_record_reload);
 CIV3_NATIVE(thiscall, civ3::hall_of_fame::record_add, campaign_record_add);
 CIV3_NATIVE(thiscall, civ3::hall_of_fame::screen_init, campaign_screen_init);
 CIV3_NATIVE(thiscall, civ3::hall_of_fame::screen_construct, campaign_screen_construct);
+CIV3_NATIVE(thiscall, civ3::hall_of_fame::screen_destruct, campaign_screen_destruct);
 CIV3_NATIVE(thiscall, civ3::hall_of_fame::screen_show, campaign_screen_show);
 CIV3_NATIVE(thiscall, civ3::hall_of_fame::screen_paint, campaign_screen_paint);
 CIV3_NATIVE(thiscall, civ3::hall_of_fame::screen_draw_table, campaign_screen_draw_table);

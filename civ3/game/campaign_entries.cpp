@@ -20,7 +20,7 @@ CIV3_HAND_WRITTEN(dataio_set_block);
 CIV3_HAND_WRITTEN(dataio_read);
 CIV3_HAND_WRITTEN(dataio_write);
 CIV3_HAND_WRITTEN(dataio_record_size);
-CIV3_RECOMPILED(campaign_record_destruct);
+CIV3_HAND_WRITTEN(campaign_record_destruct);
 CIV3_HAND_WRITTEN(campaign_entry_clear);
 CIV3_HAND_WRITTEN(campaign_entries_reset);
 

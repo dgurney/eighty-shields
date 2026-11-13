@@ -443,7 +443,7 @@ CIV3_THISCALL(player_hash_key_index, 1) { return rd(c, c.ecx + 0x10) & A(0); }
 
 // The campaign screen's deleting destructor, and its form part's (0x274
 // into it).
-CIV3_RECOMPILED(campaign_screen_destruct);
+CIV3_HAND_WRITTEN(campaign_screen_destruct);
 CIV3_THISCALL(campaign_screen_delete, 1) {
 	const uint32_t self = c.ecx;
 	call_method(c, civ3_campaign_screen_destruct, self);
