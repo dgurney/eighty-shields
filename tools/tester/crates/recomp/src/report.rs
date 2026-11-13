@@ -254,11 +254,12 @@ fn indirect(prog: &Program, f: &Function) -> bool {
     false
 }
 
-/// The function of each funclet at or after `start`: the handler stub that a
+/// The function of each funclet: the handler stub at or after `start` that a
 /// function's C++ exception frame registers (its prologue pushes it), which is
-/// `mov eax, offset FuncInfo; jmp`, and the unwind actions and catch blocks of
-/// its FuncInfo.
-fn funclet_parents(prog: &Program, start: u64) -> FxMap<u32, u32> {
+/// `mov eax, offset FuncInfo; jmp`, and the unwind actions of its FuncInfo
+/// there; and its catch blocks wherever they are, as MSVC places them after
+/// their function's code (`basic_string::_Copy`'s, 0x00426a39).
+pub fn funclet_parents(prog: &Program, start: u64) -> FxMap<u32, u32> {
     let mut out = FxMap::default();
     let img = &prog.img;
     let read = |va: u64| -> Option<u64> {
@@ -302,7 +303,7 @@ fn funclet_parents(prog: &Program, start: u64) -> FxMap<u32, u32> {
                     read(trymap + 20 * k + 16).unwrap_or(0),
                 );
                 for j in 0..ncatch {
-                    if let Some(h) = read(handlers + 16 * j + 12).filter(|v| *v != 0 && *v >= start)
+                    if let Some(h) = read(handlers + 16 * j + 12).filter(|v| *v != 0)
                     {
                         out.insert(h as u32, va);
                     }
@@ -420,7 +421,6 @@ struct Census<'a> {
     strays: &'a FxSet<u32>,
     gone: &'a Dropped,
     parents: &'a FxMap<u32, u32>,
-    funclets: i64,
     size: &'a FxMap<u32, i64>,
     refs: References,
     reachable: FxSet<u32>,
@@ -429,11 +429,7 @@ struct Census<'a> {
 impl Census<'_> {
     /// The function of a funclet.
     fn funclet_of(&self, va: u32) -> Option<u32> {
-        if va as i64 >= self.funclets {
-            self.parents.get(&va).copied()
-        } else {
-            None
-        }
+        self.parents.get(&va).copied()
     }
 
     fn recompiled(&self, va: u32) -> bool {
@@ -692,10 +688,8 @@ pub fn report(
         if crt.0 <= v && v < crt.1 {
             return "C runtime".into();
         }
-        if v >= funclets {
-            if let Some(p) = parents.get(&va) {
-                return area_of(*p, lib_of, hand, where_, parents, crt, engine, funclets);
-            }
+        if let Some(p) = parents.get(&va) {
+            return area_of(*p, lib_of, hand, where_, parents, crt, engine, funclets);
         }
         "game or engine".into()
     }
@@ -759,7 +753,7 @@ pub fn report(
     let mut common = shared(prog, &sub_of, &strays);
     for va in &game {
         // A funclet is its function's, as for the areas.
-        if *va as i64 >= funclets {
+        {
             if let Some(p) = parents.get(va) {
                 match sub_of.get(p).cloned() {
                     Some(s) => {
@@ -814,7 +808,6 @@ pub fn report(
         strays: &strays,
         gone: &gone,
         parents: &parents,
-        funclets,
         size: &size,
         refs: References::new(prog, &strays),
         reachable: reached(prog, &kept, &hand_set, &roots),

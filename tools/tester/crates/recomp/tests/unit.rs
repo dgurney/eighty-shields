@@ -476,8 +476,12 @@ fn setjmp_prog(code: Vec<u8>) -> Program {
 // push ebp; mov ebp, esp; push -1; push STUB; mov eax, fs:[0]; ret. STUB is mov
 // eax, FUNCINFO; jmp ___CxxFrameHandler; FUNCINFO has one try block with one catch block.
 fn cxx_prog(catch: Vec<u8>) -> Program {
-    let (stub, catch_at, cont, frame_handler) =
-        (TEXT + 0x40, TEXT + 0x50, TEXT + 0x60, TEXT + 0x70);
+    cxx_prog_at(TEXT + 0x50, catch)
+}
+
+// cxx_prog with its catch block at `catch_at`.
+fn cxx_prog_at(catch_at: u32, catch: Vec<u8>) -> Program {
+    let (stub, cont, frame_handler) = (TEXT + 0x40, TEXT + 0x60, TEXT + 0x70);
     let (fi, unwind, trymap, handlers) = (DATA + 0x20, DATA + 0x40, DATA + 0x50, DATA + 0x70);
     program_with(
         &[
@@ -512,6 +516,24 @@ fn cxx_prog(catch: Vec<u8>) -> Program {
         ],
         &[named(frame_handler, "___CxxFrameHandler")],
     )
+}
+
+mod funclets {
+    use super::*;
+    use civ3_recomp::report::funclet_parents;
+
+    #[test]
+    fn catch_block_before_the_funclets() {
+        // A catch block among the functions' code, as MSVC places one after its function, is its
+        // function's funclet, as one after `start` is.
+        for catch_at in [TEXT + 0x20, TEXT + 0x50] {
+            let mut prog = cxx_prog_at(catch_at, b"\xb8\x00\x00\x00\x00\xc3".to_vec());
+            prog.discover().unwrap();
+            let parents = funclet_parents(&prog, (TEXT + 0x40) as u64);
+            assert_eq!(parents.get(&catch_at), Some(&TEXT), "{catch_at:#x}");
+            assert_eq!(parents.get(&(TEXT + 0x40)), Some(&TEXT));
+        }
+    }
 }
 
 mod resume_points {
