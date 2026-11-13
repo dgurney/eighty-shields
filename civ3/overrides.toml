@@ -743,6 +743,13 @@ str_pedia_icons = { address = 0x007295dc, size = 20 }
 str_era_splash_prefix = { address = 0x0072a51c, size = 12 }
 str_tech_new_era = { address = 0x0072a4f0, size = 13 }
 str_pedia_icons_missing_entry = { address = 0x0072a500, size = 25 }
+# A unit type's animation (scenario_unit_art_path): its entry's prefix in
+# Text\PediaIcons.txt, its folder and its INI's extension, and the folders
+# of the holidays' kings and flags (The King, Santa, Zombie, Leprechaun).
+str_anim_name = { address = 0x0072e1bc, size = 10 }
+str_ini_extension = { address = 0x0072e1c8, size = 5 }
+str_art_units = { address = 0x0072e1d0, size = 11 }
+holiday_unit_folders = { address = 0x0072d9d0, size = 16 }
 str_art_science_nav = { address = 0x0066efd8, size = 0x104 }
 str_art_tech_boxes = { address = 0x0066f0dc, size = 0x104 }
 str_art_non_required = { address = 0x0066f1e0, size = 0x104 }
@@ -22552,9 +22559,15 @@ globals = { map = "map-world", city_form = "city-form-at-global-lists", city_for
 returns = "none"
 level = "native"
 
+# Its one caller, load_animation_of (civ3/ui/city_form.cpp), passes the
+# city's order's unit type, its owner's era, temp_str and the owner, which
+# it never reads.
 [scenario_unit_art_path]
 address = 0x00598a90
-recompiled = true
+args = ["ecx=unit-art-scenario", "unit-art-type", "only-of:0,1,2,3", "unit-art-path", "span:0,31"]
+globals = { text_reader = "text-reader-global", str_pedia_icons = "image", str_pedia_separator = "image", str_pedia_icons_missing_entry = "image", str_anim_name = "image", str_ini_extension = "image", str_art_units = "image", str_backslash = "image", holiday_unit_folders = "image:strings" }
+returns = "al"
+level = "readable"
 
 [unit_art_load_animation]
 address = 0x004062a0

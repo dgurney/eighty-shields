@@ -3242,6 +3242,7 @@ scenario_start_up = { frame = [], registers = [] }
 scenario_static_destroy = { frame = [], registers = [] }
 scenario_static_init = { frame = [], registers = [] }
 scenario_swap_players = { frame = [], registers = [] }
+scenario_unit_art_path = { frame = [], registers = [] }
 scenario_write_cities = { frame = [], registers = [] }
 scenario_write_civilizations = { frame = [], registers = [] }
 scenario_write_colonies = { frame = [], registers = [] }

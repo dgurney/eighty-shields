@@ -28,7 +28,7 @@
 #include "civ3/ui/controls.h"
 #include "civ3/ui/main_screen.h"
 
-CIV3_RECOMPILED(scenario_unit_art_path);
+CIV3_HAND_WRITTEN(scenario_unit_art_path);
 CIV3_RECOMPILED(unit_art_load_animation);
 CIV3_RECOMPILED(map_draw_tile_yields);
 CIV3_HAND_WRITTEN(sprite_draw);
