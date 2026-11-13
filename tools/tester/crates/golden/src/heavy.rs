@@ -84,10 +84,8 @@ pub fn acquire(what: &str) -> i32 {
         libc::fcntl(fd, libc::F_SETFD, flags & !libc::FD_CLOEXEC);
         std::env::set_var(ENV, fd.to_string());
         std::env::set_var(ENV_OWNER, libc::getpid().to_string());
-        // Nice is relative: this takes it to 19 from wherever it is.
-        *libc::__errno_location() = 0;
-        let now = libc::nice(0);
-        libc::nice(19 - now);
+        // Absolute, unlike nice(), whose -1 result needs errno (named differently on each libc) to tell from a nice of -1.
+        libc::setpriority(libc::PRIO_PROCESS as _, 0, 19);
         fd
     }
 }
