@@ -190,7 +190,8 @@ landmass_list_vtable = { address = 0x0066a668, size = 4 }
 map_renderer_vtable = { address = 0x0066a508, size = 4 }
 map_vtable = { address = 0x00670120, size = 4 }
 map_io_vtable = { address = 0x0067010c, size = 0x14 }
-map_base_vtable = { address = 0x006707d0, size = 4 }
+map_base_vtable = { address = 0x006707d0, size = 0x14 }
+map_renderer_base_vtable = { address = 0x00670868, size = 4 }
 str_wrld = { address = 0x0072f624, size = 5 }
 # The preferences' key of the map's scroll speed, which the main screen's
 # start-up reads (civ3/ui/screens_start_up.cpp) and the run's end saves.
@@ -16188,7 +16189,9 @@ recompiled = true
 
 [map_world_record_size]
 address = 0x005d9740
-recompiled = true
+args = ["ecx=world-record:size"]
+globals = { map = "map-world", tile_base_vtable = "vtable:thiscall1@0x2c,thiscall4@0xcc,tile_nibble0@0xc8,thiscall1@0xc,thiscall1@0x100,tile_bool0@0x60,thiscall1@0x4,thiscall1@0x8,tile_nibble0@0xc4", tile_map = "object:thiscall2@0x3c" }
+level = "native"
 
 [replay_record_size]
 address = 0x0058b580
@@ -27208,11 +27211,11 @@ globals = { improvement_art = "life-improvement-art" }
 returns = "none"
 level = "native"
 
-# What they call that stays recompiled: the start-up's initialisation
-# (hand-written in its own file), the map's renderer's constructor and
-# destructor, the map's base's destructor, the map emptied of its tiles,
-# resource counts and landmasses, and the destructor of an entry of the
-# improvements' art.
+# What they call: the start-up's initialisation (hand-written in its own
+# file), the map's renderer's constructor and destructor, which stay
+# recompiled, the map's base's destructor and the map emptied of its tiles,
+# resource counts and landmasses (civ3/game/map_life.cpp), and the
+# destructor of an entry of the improvements' art.
 [map_renderer_construct]
 address = 0x004c2980
 recompiled = true
@@ -27223,11 +27226,16 @@ recompiled = true
 
 [map_base_destruct]
 address = 0x005f3c10
-recompiled = true
+args = ["ecx=slot-map"]
+returns = "none"
+globals = { map_base_vtable = "vtable:thiscall0@0x10" }
+level = "native"
 
 [map_free]
 address = 0x005d8a70
-recompiled = true
+args = ["ecx=slot-map"]
+returns = "none"
+level = "native"
 
 # WinMain (civ3/game/win_main.cpp), which the C runtime's start-up calls
 # with the module, no previous instance, the command line after the
@@ -34543,3 +34551,33 @@ address = 0x0058a860
 args = ["string"]
 returns = "none"
 level = "readable"
+# The base map's slots 0x24 and 0x38 (map_base_vtable), its scalar
+# deleting destructor and its freeing of the resources' counts and the
+# tiles (civ3/game/map_life.cpp).
+[map_base_scalar_deleting_destructor]
+address = 0x005f3bc0
+args = ["ecx=slot-map", "enum:2"]
+globals = { map_base_vtable = "vtable:thiscall0@0x10" }
+level = "native"
+
+[map_base_free]
+address = 0x005f3b90
+args = ["ecx=slot-map"]
+returns = "none"
+level = "native"
+
+# The tile's DataIO's slot 0 (tile_dataio_vtable): the tile's scalar
+# deleting destructor, `this` moved back from the DataIO at 0x3c
+# (civ3/game/tile_methods.cpp).
+[tile_io_delete]
+address = 0x005dc210
+args = ["ecx=tile-io-delete", "enum:2"]
+level = "native"
+
+# The constructor of the map renderer's base class, which
+# map_renderer_construct calls first (civ3/ui/map_renderer.cpp).
+[map_renderer_base_construct]
+address = 0x005f4400
+args = ["ecx=pointer:0x2e4"]
+level = "native"
+

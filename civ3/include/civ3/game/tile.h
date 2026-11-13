@@ -162,6 +162,9 @@ void remove_improvement(rc::Cpu& c, Tile t, uint32_t which);
 
 // The tile's own methods, where the base has others (tile::base below).
 Tile scalar_deleting_destructor(rc::Cpu& c, Tile t, uint32_t flags);
+// The scalar deleting destructor of the tile whose DataIO is at `io` (the
+// DataIO's vtable's slot 0).
+Tile io_delete(rc::Cpu& c, uint32_t io, uint32_t flags);
 // The destructor: its effect released, the DataIO's destructor, then the
 // base's.
 void destruct(rc::Cpu& c, Tile t);
@@ -418,6 +421,7 @@ CIV3_NATIVE(thiscall, civ3::tile::terrain_rule_74, tile_terrain_rule_74);
 CIV3_NATIVE(thiscall, civ3::tile::add_improvement, tile_add_improvement);
 CIV3_NATIVE(thiscall, civ3::tile::remove_improvement, tile_remove_improvement);
 CIV3_NATIVE(thiscall, civ3::tile::scalar_deleting_destructor, tile_scalar_deleting_destructor);
+CIV3_NATIVE(thiscall, civ3::tile::io_delete, tile_io_delete);
 CIV3_NATIVE(thiscall, civ3::tile::destruct, tile_destruct);
 CIV3_NATIVE(thiscall, civ3::tile::has_units, tile_has_units);
 CIV3_NATIVE(thiscall, civ3::tile::mining_bonus, tile_mining_bonus);

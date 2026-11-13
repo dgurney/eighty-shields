@@ -57,6 +57,7 @@
 //!   sprites), with its renderer's resources' sprites as renderer-sprites has them; or its WRLD
 //!   record's DataIO;
 //! - landmass-array: a map's array of landmasses as new[] makes it, each with its vtables;
+//! - tile-io-delete: a tile's DataIO, for the tile's deleting destructor through it;
 //! - victory-new-id: a new victory location's id (-1), with the list of them none, full, with free
 //!   slots or neither;
 //! - landmass-order: a permutation of the game-map's landmasses, as their sort gives it, with the
@@ -83,8 +84,14 @@ use civ3_gen_world::world::{Field, PLAYER, TILE, TILE_SLOTS};
 
 // The map's own vtable: its guests and the copies of the game's functions (overrides.toml's
 // names).
-const MAP_GUESTS: [(i64, &str); 5] =
-    [(0x00, "thiscall1"), (0x04, "thiscall0"), (0x10, "thiscall0"), (0x4C, "thiscall1"), (0x88, "map_continent_count")];
+const MAP_GUESTS: [(i64, &str); 6] = [
+    (0x00, "thiscall1"),
+    (0x04, "thiscall0"),
+    (0x10, "thiscall0"),
+    (0x1C, "thiscall0"),
+    (0x4C, "thiscall1"),
+    (0x88, "map_continent_count"),
+];
 const MAP_COPIED: [(i64, &str); 3] = [(0x30, "map_tile_xy"), (0x34, "map_tile_unchecked"), (0x8C, "map_scenario_record")];
 // The tiles': the deleting destructor and the reset, and get_resource.
 const TILE_GUESTS: [(i64, &str); 2] = [(0x10, "thiscall1"), (0x12C, "thiscall1")];
@@ -150,6 +157,7 @@ const WORLD_RECORD_GUESTS: &[(&str, Option<i64>)] = &[
     ("thiscall1", None),
     ("save_record_write", None),
     ("save_record_skip", None),
+    ("record0", None),
 ];
 // The map's WRLD FOURCC, which its constructor gives its world_record and a save's records have.
 const WRLD: i64 = 0x444C5257;
@@ -158,9 +166,12 @@ const WRLD: i64 = 0x444C5257;
 const MAP_LARGEST_SEA: i64 = 0x150;
 const MAP_RENDERER: i64 = 0x234;
 const MAP_WORLD_RECORD: i64 = 0x1F4;
+// A tile's DataIO (TileLayout::io).
+const TILE_IO: i64 = 0x3C;
 // Through the renderer's last array of sprites (0x191a4, of 0x2d9).
 const MAP_SHELL: i64 = MAP_RENDERER + 0x191a4 + 0x2d9 * 0x2c;
 const TERRITORY: Field = TILE.f("territory");
+const EFFECT: Field = TILE.f("effect");
 
 // The trade network as far as its deleting destructor reads it (TradeNetLayout): its arrays.
 const TRADE_NET_HEAD: usize = 0x38;
@@ -227,12 +238,23 @@ fn world_record(cx: &mut Cx, map: i64, n: i64, continents: i64, records: usize, 
     // uses unchecked.
     cx.ctx.allocations_hold = true;
     cx.st.write32(io + 8, WRLD);
-    let io_vtable = vtable(cx.rng, cx.lay, cx.st, cx.guests, 5, &[], &[(0, "thiscall1"), (8, "save_record_write"), (0xC, "save_record_skip")])?;
+    let io_vtable = vtable(cx.rng, cx.lay, cx.st, cx.guests, 5, &[], &[(0, "thiscall1"), (8, "save_record_write"), (0xC, "save_record_skip"), (0x10, "record0")])?;
+    // The size's copy of the last tile releases that tile's effect, which an animation of it
+    // on the map holds now and then.
+    if cx.ctx.function == "map_world_record_size" && cx.rng.random() < 0.5 {
+        if let Some(&last) = cx.ctx.world_map.as_ref().and_then(|wm| wm.tiles.last()) {
+            let effect = place(cx.rng, cx.lay, cx.st, &Sparse::new(0x20))?;
+            cx.st.write32(last + EFFECT.off, effect);
+        }
+    }
     for t in pool {
         cx.st.write32(t + 0x3C, io_vtable);
     }
+    // Each landmass's DataIO as its constructor leaves it: its block's bytes (0x0c) is_land and
+    // tile_count's, 8 (continents.cpp's set_block), which its record's size adds to.
     for k in 0..records {
         cx.st.write32(continents + (CONTINENT_SIZE * k) as i64, io_vtable);
+        cx.st.write32(continents + (CONTINENT_SIZE * k) as i64 + 0xC, 8);
     }
     let goods = match cx.st.read_word32(cx.places["scenario_good_count"]) {
         Some(g) if (1..=26).contains(&g) => g,
@@ -352,7 +374,9 @@ fn slot_map(cx: &mut Cx, param: &str, edge: Option<usize>) -> Result<(i64, SlotM
         // failed.
         cx.ctx.allocations_hold = true;
     }
-    let counts_null = function == "map_alloc_resource_counts";
+    // The frees meet a map without counts too: the counts' allocation answers none for a
+    // scenario without GOOD records.
+    let counts_null = matches!(function, "map_alloc_resource_counts" | "map_free" | "map_base_destruct" | "map_base_free" | "map_base_scalar_deleting_destructor");
     let phase = match param {
         "building" => Phase::Building,
         "finished" => Phase::Finished,
@@ -636,6 +660,15 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             renderer_sprites(cx, map + MAP_RENDERER, edge)?;
             return Ok(Val::Int(if base == "map-shell" { map } else { map + MAP_WORLD_RECORD }));
         }
+        "tile-io-delete" => {
+            // A tile's DataIO (0x3c), of a tile as the tile kind has it, for its vtable's slot 0,
+            // which the tile's destructor's callees take down.
+            let mut data = civ3_gen_world::world::method_tile(cx.rng);
+            let word = cx.rng.getrandbits(32);
+            let table = place_bytes(cx.rng, cx.lay, cx.st, &dwords(&[word]))?;
+            VTABLE.set(&mut data, table);
+            return Ok(Val::Int(place(cx.rng, cx.lay, cx.st, &data)? + TILE_IO));
+        }
         "landmass-array" => {
             // A map's array of landmasses as new[] makes it, its count before it, each with its
             // vtables as the constructor leaves them; or one landmass alone (the vector deleting
@@ -884,6 +917,7 @@ pub fn module() -> Module {
             KindDecl::new("map-shell", 2).guests(&[("thiscall1", None)]).wide(),
             KindDecl::new("map-shell-io", 2).guests(&[("thiscall1", None)]).wide(),
             KindDecl::new("landmass-array", 2),
+            KindDecl::new("tile-io-delete", 1),
             KindDecl::new("minimap-x", 5),
             KindDecl::new("minimap-y", 5),
             KindDecl::new("nearest-landmass", 3),

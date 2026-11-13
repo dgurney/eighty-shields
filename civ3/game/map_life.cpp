@@ -1,6 +1,6 @@
 // The map's destructor (which inlines its renderer's), its deleting
-// destructor and its WRLD record's DataIO's, and the destructor of its list
-// of landmasses by id.
+// destructor and its WRLD record's DataIO's, its freeing, those of its base,
+// and the destructor of its list of landmasses by id.
 
 #include "civ3/crt/runtime.h"
 #include "civ3/engine/flc.h"
@@ -12,7 +12,6 @@ CIV3_HAND_WRITTEN(map_renderer_free_resource_sprites);
 CIV3_HAND_WRITTEN(dataio_destruct);
 CIV3_HAND_WRITTEN(sprite_release);
 CIV3_HAND_WRITTEN(surface_destruct);
-CIV3_RECOMPILED(map_base_destruct);
 
 namespace {
 
@@ -39,6 +38,12 @@ constexpr SpriteArray sprite_arrays[] = {
 // Its three sprites of its own, last to first.
 constexpr uint32_t sprites[] = {0x3f0c, 0x3ee0, 0x3eb4};
 
+void free_resource_counts(Cpu& c, const Map& self) {
+	if (!self.resource_counts()) return;
+	civ3::direct<civ3::crt::operator_delete>(c, gaddr<void>(self.resource_counts().get()));
+	self.resource_counts().set(0);
+}
+
 } // namespace
 
 namespace civ3::map {
@@ -58,7 +63,35 @@ void destruct(Cpu& c, Map self) {
 	direct<landmass_list::destruct>(c, self.landmasses());
 	// The DataIO of a null map is at 0; its callers never pass one.
 	call_method(c, civ3_dataio_destruct, self ? self.world_record().addr : 0);
-	call_method(c, civ3_map_base_destruct, self.addr);
+	direct<base_destruct>(c, self);
+}
+
+// The original's helper makes the counts anew, of a count it is given, after
+// freeing them; this, its only caller, gives it none.
+void free_all(Cpu& c, Map self) {
+	free_resource_counts(c, self);
+	self.call_virtual(c, Map::free_tiles_slot);
+	self.call_virtual(c, Map::clear_continents_slot);
+}
+
+void base_destruct(Cpu& c, Map self) {
+	self.vtable() = globals::map_base_vtable;
+	free_resource_counts(c, self);
+	self.call_virtual(c, Map::free_tiles_slot);
+}
+
+Map base_scalar_deleting_destructor(Cpu& c, Map self, uint32_t flags) {
+	// The base's destructor, which the original inlines.
+	self.vtable() = globals::map_base_vtable;
+	free_resource_counts(c, self);
+	self.call_virtual(c, Map::free_tiles_slot);
+	if (flags & 1) direct<crt::operator_delete>(c, gaddr<void>(self.addr));
+	return self;
+}
+
+void base_free(Cpu& c, Map self) {
+	free_resource_counts(c, self);
+	self.call_virtual(c, Map::free_tiles_slot);
 }
 
 Map scalar_deleting_destructor(Cpu& c, Map self, uint32_t flags) {
@@ -97,4 +130,8 @@ void destruct(Cpu& c, IdList self) {
 CIV3_ADAPTER(map_destruct, civ3::map::destruct);
 CIV3_ADAPTER(map_scalar_deleting_destructor, civ3::map::scalar_deleting_destructor);
 CIV3_ADAPTER(map_io_delete, civ3::map::io_delete);
+CIV3_ADAPTER(map_free, civ3::map::free_all);
+CIV3_ADAPTER(map_base_destruct, civ3::map::base_destruct);
+CIV3_ADAPTER(map_base_scalar_deleting_destructor, civ3::map::base_scalar_deleting_destructor);
+CIV3_ADAPTER(map_base_free, civ3::map::base_free);
 CIV3_ADAPTER(landmass_list_destruct, civ3::landmass_list::destruct);

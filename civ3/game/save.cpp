@@ -69,7 +69,7 @@ CIV3_HAND_WRITTEN(player_record_size);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_RECOMPILED(scenario_record_size);
 CIV3_RECOMPILED(game_record_size);
-CIV3_RECOMPILED(map_world_record_size);
+CIV3_HAND_WRITTEN(map_world_record_size);
 CIV3_RECOMPILED(history_record_size);
 CIV3_RECOMPILED(replay_record_size);
 CIV3_RECOMPILED(sound_is_playing);

@@ -1856,7 +1856,10 @@ map_alloc_resource_counts = { frame = [], registers = [] }
 map_allocate_tiles = { frame = [], registers = [] }
 map_allocate_tiles_for_size = { frame = [], registers = [] }
 map_base_construct = { frame = [], registers = [] }
+map_base_destruct = { frame = [], registers = [] }
+map_base_free = { frame = [], registers = [] }
 map_base_make_tiles = { frame = [], registers = [] }
+map_base_scalar_deleting_destructor = { frame = [], registers = [] }
 map_camp_site_ok = { frame = [], registers = [] }
 map_change_tile_terrain = { frame = [], registers = [] }
 map_choose_terrain_art = { frame = [], registers = [] }
@@ -1885,6 +1888,7 @@ map_finish_sorted_continents = { frame = [], registers = [] }
 map_fix_terrain = { frame = [], registers = [] }
 map_fix_tundra_and_coasts = { frame = [], registers = [] }
 map_food_yield_at = { frame = [], registers = [] }
+map_free = { frame = [], registers = [] }
 map_free_tiles = { frame = [], registers = [] }
 map_generate = { frame = [], registers = [] }
 map_generate_world = { frame = [], registers = [] }
@@ -1932,6 +1936,7 @@ map_progress_step = { frame = [], registers = [] }
 map_refresh_tile = { frame = [], registers = [] }
 map_remove_outpost = { frame = [], registers = [] }
 map_remove_radar_tower = { frame = [], registers = [] }
+map_renderer_base_construct = { frame = [], registers = [] }
 map_renderer_draw_forests = { frame = [], registers = [] }
 map_renderer_draw_grid = { frame = [], registers = [] }
 map_renderer_draw_irrigation = { frame = [], registers = [] }
@@ -1974,6 +1979,7 @@ map_tile_xy = { frame = [], registers = [] }
 map_tile_xy_forward = { frame = [], registers = [] }
 map_water_within = { frame = [], registers = [] }
 map_world_read = { frame = [], registers = [] }
+map_world_record_size = { frame = [], registers = [] }
 map_world_write = { frame = [], registers = [] }
 map_wrap_x = { frame = [], registers = [] }
 map_wrap_y = { frame = [], registers = ["ecx[16:31]", "edx[16:31]"] }
@@ -3483,6 +3489,7 @@ tile_info_construct = { frame = [], registers = [] }
 tile_info_delete_from_surface = { frame = [], registers = [] }
 tile_info_destroy = { frame = [], registers = [] }
 tile_info_initialize = { frame = [], registers = [] }
+tile_io_delete = { frame = [], registers = [] }
 tile_irrigation_bonus = { frame = [], registers = [] }
 tile_is_chokepoint = { frame = [], registers = [] }
 tile_is_hills_or_mountains = { frame = [], registers = [] }

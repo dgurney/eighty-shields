@@ -6,10 +6,18 @@
 #include "civ3/game/map.h"
 #include "civ3/game/map_save.h"
 #include "civ3/game/map_slots.h"
+#include "civ3/game/tile.h"
 #include "civ3/override.h"
 
 CIV3_HAND_WRITTEN(dataio_write);
 CIV3_HAND_WRITTEN(dataio_read);
+CIV3_HAND_WRITTEN(dataio_record_size);
+CIV3_HAND_WRITTEN(dataio_construct);
+CIV3_HAND_WRITTEN(tile_base_construct);
+CIV3_HAND_WRITTEN(tile_record_size);
+CIV3_HAND_WRITTEN(dataio_destruct);
+CIV3_RECOMPILED(animator_remove_animation);
+CIV3_RECOMPILED(tile_base_destruct);
 
 namespace {
 
@@ -111,7 +119,51 @@ uint32_t world_read(Cpu& c, DataIO io, uint32_t bytes) {
 	return n;
 }
 
+// Each tile's records are sized on a tile the original makes in its frame,
+// 0xe8 bytes above the entry's esp less its 0x100 of frame, into which it
+// copies each tile in turn; the tile's destructor at the end (inlined) releases the
+// effect it copied, the last tile's, which that tile still holds. Its size
+// does not depend on what the tile holds (its blocks' extents are fixed),
+// and nothing reads the rest of the copy.
+uint32_t world_record_size(Cpu& c, DataIO io) {
+	constexpr uint32_t frame = 0x100, copy_at = 0x18;
+	const Map m = map_of(c, io);
+	uint32_t n = 0;
+	for (const DataIO::Block& part : {count_part(), wmap_part(), own_part}) {
+		io.set_block(c, m.addr, part);
+		n += call_method(c, civ3_dataio_record_size, io.addr);
+	}
+	c.esp -= frame;
+	const Tile copy(c, c.esp + copy_at);
+	call_method(c, civ3_tile_base_construct, copy.addr);
+	call_method(c, civ3_dataio_construct, copy.io().addr);
+	copy.vtable() = globals::tile_vtable;
+	copy.io().vtable() = globals::tile_dataio_vtable;
+	copy.effect() = 0;
+	copy.io().fourcc() = call_import(c, imports::mmioStringToFOURCCA, {globals::str_tile, DataIO::mmio_toupper});
+	if (const uint16_t count = m.tile_count()) {
+		copy.effect() = tile_of(c, m, static_cast<uint16_t>(count - 1)).effect().get();
+		n += count * call_method(c, civ3_tile_record_size, copy.io().addr);
+	}
+	for (int32_t k = 0; k < static_cast<int32_t>(m.call_virtual(c, Map::continent_count_slot)); ++k) {
+		const Continent landmass(c, m.call_virtual(c, Map::continent_slot, {u32(k)}));
+		n += landmass.io().call_virtual(c, DataIO::record_size);
+	}
+	if (m.resource_counts()) n += good_count(c) * 4;
+	// The tile's destructor, inlined as the original's.
+	copy.vtable() = globals::tile_vtable;
+	copy.io().vtable() = globals::tile_dataio_vtable;
+	if (const uint32_t effect = copy.effect())
+		call_method(c, civ3_animator_remove_animation, globals::animator, {effect, 1});
+	copy.effect() = 0;
+	call_method(c, civ3_dataio_destruct, copy.io().addr);
+	call_method(c, civ3_tile_base_destruct, copy.addr);
+	c.esp += frame;
+	return n;
+}
+
 } // namespace civ3::map
 
 CIV3_ADAPTER(map_world_write, civ3::map::world_write);
 CIV3_ADAPTER(map_world_read, civ3::map::world_read);
+CIV3_ADAPTER(map_world_record_size, civ3::map::world_record_size);

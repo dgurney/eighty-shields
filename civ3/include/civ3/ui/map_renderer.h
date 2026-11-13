@@ -18,9 +18,9 @@ struct MapRendererLayout {
 	int32_t grid;                      // 0x2b8, the map's grid shown (C3X's MapGrid_Flag)
 	int32_t range_shown;               // 0x2bc, a mode's range around a tile shown (C3X's b_Action_Mode)
 	uint32_t grid_color;               // 0x2c0
-	uint8_t pad1[0x2c8 - 0x2c4];
+	int32_t unknown_2c4;               // 0x2c4, 1 from the base's constructor
 	uint32_t range_color;              // 0x2c8
-	uint8_t pad2[0x2d0 - 0x2cc];
+	int32_t unknown_2cc;               // 0x2cc, 1 from the base's constructor
 	int32_t range;                     // 0x2d0, the mode's range (C3X's Action_Mode_Range)
 	int32_t range_x;                   // 0x2d4, the tile it is around
 	int32_t range_y;                   // 0x2d8
@@ -43,7 +43,9 @@ struct MapRendererLayout {
 };
 static_assert(offsetof(MapRendererLayout, grid) == 0x2b8);
 static_assert(offsetof(MapRendererLayout, grid_color) == 0x2c0);
+static_assert(offsetof(MapRendererLayout, unknown_2c4) == 0x2c4);
 static_assert(offsetof(MapRendererLayout, range_color) == 0x2c8);
+static_assert(offsetof(MapRendererLayout, unknown_2cc) == 0x2cc);
 static_assert(offsetof(MapRendererLayout, range) == 0x2d0);
 static_assert(offsetof(MapRendererLayout, range_y) == 0x2d8);
 static_assert(offsetof(MapRendererLayout, map_at) == 0x2e0);
@@ -55,7 +57,7 @@ static_assert(offsetof(MapRendererLayout, resource_sprites) == 0x3eb0);
 
 struct MapRenderer : View<MapRenderer, MapRendererLayout> {
 	using View::View;
-	CIV3_FIELDS(vtable, grid, range_shown, grid_color, range_color, range, range_x, range_y, flags, map_at,
+	CIV3_FIELDS(vtable, grid, range_shown, grid_color, unknown_2c4, range_color, unknown_2cc, range, range_x, range_y, flags, map_at,
 	            unknown_3e94, area_left, area_top, area_right, area_bottom, resource_shadow_sprites, resource_sprites)
 
 	Map map() const { return {mem, map_at()}; }
@@ -118,6 +120,9 @@ namespace ui {
 uint32_t map_renderer_resource_sprite(rc::Cpu& c, MapRenderer self, int32_t icon, bool picture);
 // The arrays of the resources' sprites deleted (the map's destructor).
 void map_renderer_free_resource_sprites(rc::Cpu& c, MapRenderer self);
+// The constructor of the renderer's base class, which the renderer's own
+// calls first.
+MapRenderer map_renderer_base_construct(rc::Cpu& c, MapRenderer self);
 
 // A tile's layers drawn by `layers` (0x005f46e0, slot 19): the
 // renderer's slots of each layer the tile's parity leaves, in their order.
@@ -199,6 +204,7 @@ CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_tiles, map_renderer_draw_tiles
 CIV3_NATIVE(thiscall, civ3::ui::map_renderer_load_images, map_renderer_load_images);
 CIV3_NATIVE(thiscall, civ3::ui::map_renderer_resource_sprite, map_resource_sprite);
 CIV3_NATIVE(thiscall, civ3::ui::map_renderer_free_resource_sprites, map_renderer_free_resource_sprites);
+CIV3_NATIVE(thiscall, civ3::ui::map_renderer_base_construct, map_renderer_base_construct);
 CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_terrain, map_renderer_draw_terrain);
 CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_forests, map_renderer_draw_forests);
 CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_mountains, map_renderer_draw_mountains);

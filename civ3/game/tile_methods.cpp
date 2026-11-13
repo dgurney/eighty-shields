@@ -417,6 +417,10 @@ Tile scalar_deleting_destructor(Cpu& c, Tile t, uint32_t flags) {
 	return t;
 }
 
+Tile io_delete(Cpu& c, uint32_t io, uint32_t flags) {
+	return direct<scalar_deleting_destructor>(c, Tile(c, io - static_cast<uint32_t>(offsetof(Tile::Layout, io))), flags);
+}
+
 bool has_railroad(Cpu& c, Tile t, uint32_t player) {
 	return owners_way<base::has_railroad>(c, t, player, biq::WorkerJob::railroad);
 }
@@ -760,6 +764,7 @@ CIV3_ADAPTER(tile_terrain_rule_74, civ3::tile::terrain_rule_74);
 CIV3_ADAPTER(tile_add_improvement, civ3::tile::add_improvement);
 CIV3_ADAPTER(tile_remove_improvement, civ3::tile::remove_improvement);
 CIV3_ADAPTER(tile_scalar_deleting_destructor, civ3::tile::scalar_deleting_destructor);
+CIV3_ADAPTER(tile_io_delete, civ3::tile::io_delete);
 CIV3_ADAPTER(tile_has_railroad, civ3::tile::has_railroad);
 CIV3_ADAPTER(tile_has_road, civ3::tile::has_road);
 CIV3_ADAPTER(tile_get_overlays, civ3::tile::get_overlays);

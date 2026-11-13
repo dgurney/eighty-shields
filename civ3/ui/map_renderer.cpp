@@ -824,6 +824,25 @@ void map_renderer_free_resource_sprites(rc::Cpu& c, MapRenderer self) {
 	}
 }
 
+// A surface with the base's vtable, no grid nor range shown, both colours
+// none (-1), no tile to show the range around and no map.
+MapRenderer map_renderer_base_construct(rc::Cpu& c, MapRenderer self) {
+	call_method(c, civ3_surface_construct, self.addr);
+	self.vtable() = globals::map_renderer_base_vtable;
+	self.grid() = 0;
+	self.range_shown() = 0;
+	self.grid_color() = 0xffffffffu;
+	self.unknown_2c4() = 1;
+	self.range_color() = 0xffffffffu;
+	self.unknown_2cc() = 1;
+	self.range() = 0;
+	self.range_x() = -1;
+	self.range_y() = -1;
+	self.flags() = 0x1ae80;
+	self.map_at() = 0;
+	return self;
+}
+
 } // namespace civ3::ui
 
 CIV3_ADAPTER(map_renderer_draw_tile, civ3::ui::map_renderer_draw_tile);
@@ -838,3 +857,4 @@ CIV3_ADAPTER(map_renderer_draw_grid, civ3::ui::map_renderer_draw_grid);
 CIV3_ADAPTER(map_renderer_draw_range, civ3::ui::map_renderer_draw_range);
 CIV3_ADAPTER(map_resource_sprite, civ3::ui::map_renderer_resource_sprite);
 CIV3_ADAPTER(map_renderer_free_resource_sprites, civ3::ui::map_renderer_free_resource_sprites);
+CIV3_ADAPTER(map_renderer_base_construct, civ3::ui::map_renderer_base_construct);

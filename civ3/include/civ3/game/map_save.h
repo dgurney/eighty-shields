@@ -16,8 +16,11 @@ uint32_t world_write(rc::Cpu& c, DataIO io, uint32_t bytes);
 // so, the parts after the fields are not. The bytes read, or 0 where a part
 // failed.
 uint32_t world_read(rc::Cpu& c, DataIO io, uint32_t bytes);
+// The bytes the record's write would write.
+uint32_t world_record_size(rc::Cpu& c, DataIO io);
 
 } // namespace civ3::map
 
 CIV3_NATIVE(thiscall, civ3::map::world_write, map_world_write);
 CIV3_NATIVE(thiscall, civ3::map::world_read, map_world_read);
+CIV3_NATIVE(thiscall, civ3::map::world_record_size, map_world_record_size);

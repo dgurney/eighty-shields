@@ -237,7 +237,11 @@ pub fn function_info(
     let mut globals: OrdMap<i64, Vec<u8>> = OrdMap::default();
     for b in &func.blocks {
         let insns = prog.block_insns(b);
-        if b.kind == K::Jmpi && !b.switch.is_empty() {
+        // A jump through a vtable whose place the function has just written resolves to that
+        // slot's function, outside this one (map_base_destruct's tail jump): it is copied as the
+        // indirect jump it is.
+        let outside = b.switch.iter().all(|t| !(lo..hi).contains(&(*t as i64)));
+        if b.kind == K::Jmpi && !b.switch.is_empty() && !outside {
             // The table's entries in order, as far as they are the switch's
             // targets (the CFG resolved them, and keeps each target once).
             let last = prog.last(b);
