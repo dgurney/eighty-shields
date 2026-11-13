@@ -14052,9 +14052,14 @@ globals = { "sound_wave_manager" = "image", "sound_midi_manager" = "image", "sou
 returns = "none"
 level = "native"
 
-[message_log_reset]
+[main_gui_close]
 address = 0x005564b0
-recompiled = true
+# Its callers pass 0 or 1 (0x0046a772, 0x004e0bf1, 0x004f5633, 0x004f67a3, turn_loop.cpp, city_form.cpp,
+# main_screen.cpp) or a register (0x00421814, 0x004f64ec), of which it reads the low byte only.
+args = ["ecx=main-gui", "one-of:0,1"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [animator_end_messages]
 address = 0x004f0550

@@ -1112,7 +1112,7 @@ fn late_0(t: &mut Tables) {
         (0x005f2df0, "map_camp_site_ok"),
         (0x00602230, "form_clear"),
         (0x00605010, "window_open"),
-        (0x005564b0, "message_log_reset"),
+        (0x005564b0, "main_gui_close"),
         (0x004f0550, "animator_end_messages"),
         (0x0055a340, "player_civ_formal_name"),
         (0x00610b30, "popup_add_text"),

@@ -44,7 +44,7 @@ CIV3_HAND_WRITTEN(player_unit_cost);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(game_has_debug_bit);
 CIV3_HAND_WRITTEN(form_clear);
-CIV3_RECOMPILED(message_log_reset);
+CIV3_HAND_WRITTEN(main_gui_close);
 CIV3_RECOMPILED(main_screen_center_on);
 CIV3_HAND_WRITTEN(city_can_draft);
 CIV3_RECOMPILED(animator_run);
@@ -384,7 +384,7 @@ void city_form_show(rc::Cpu& c, CityForm self, uint32_t city_addr, int32_t opene
 		call_virtual(c, globals::advisors, Window::end_modal);
 		direct<window_close>(c, Window(c, globals::advisors));
 	}
-	call_method(c, civ3_message_log_reset, globals::main_gui, {0});
+	call_method(c, civ3_main_gui_close, globals::main_gui, {0});
 	const City city(c, self.city());
 	Field<uint32_t>(c.mem, globals::map_city_shown) = city.addr;
 	Field<uint8_t>(c.mem, globals::map_zoomed) = 0;

@@ -377,7 +377,7 @@ struct MainGuiLayout {
 	// status and spaceship screens and a new game (main_gui_button_press's
 	// 1 to 6).
 	embed<Button> screen_buttons[6];   // 0x0d64c
-	uint8_t pad3[0x10618 - 0xff44];
+	embed<Button> button_ff44;         // 0x0ff44, closed with them by main_gui_close [what: not known]
 	// Its fonts of 12 and 16 points (font_get's, as message_log_start
 	// opens it).
 	gaddr<DrawingFont> font_12; // 0x10618
@@ -468,7 +468,7 @@ struct MainGui : View<MainGui, MainGuiLayout> {
 	CIV3_FIELDS(form, progress_open, boxes_placed, unknown_584, open, unknown_587, units_control, messages, next_message, message_x, message_y, jump_at, message_time, message_colour, labels, loaded_cycle_buttons, loaded_next_turn, loaded_global_warming,
 	            loaded_boxes, loaded_menu_buttons, loaded_player_list_arrows, loaded_player_list_bar,
 	            loaded_player_list_parts, loaded_labels, loaded_buttons, unit_actions, advisors_button, menu_button,
-	            map_button, civilopedia_button, navigator_buttons, screen_buttons, font_12, font_16, saved_cursor, city_mode, unknown_10640, like_units, unit_mode, navigator, progress, navigator_rect, unknown_13f58, status_left, status_top, status_right, status_bottom, boxes, game_end_image,
+	            map_button, civilopedia_button, navigator_buttons, screen_buttons, button_ff44, font_12, font_16, saved_cursor, city_mode, unknown_10640, like_units, unit_mode, navigator, progress, navigator_rect, unknown_13f58, status_left, status_top, status_right, status_bottom, boxes, game_end_image,
 	            player_list_divider, images, timer, command_buttons)
 
 	// A sprite of `images`, by its index.

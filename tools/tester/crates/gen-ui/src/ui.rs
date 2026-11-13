@@ -1715,9 +1715,9 @@ fn main_gui(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     write_table(cx, cx.places["advisors"], &[(0x110, "window_run")])?;
     let a = place(cx, GUI_SIZE)?;
     write_table(cx, a, &[(0x124, "thiscall0")])?;
-    // Its advisors', menu's, map's and civilopedia's buttons and the navigator's; and its screens' where it opens
-    // them.
-    let buttons = if cx.ctx.function == "main_gui_open_buttons" { 18 } else { 12 };
+    // Its advisors', menu's, map's and civilopedia's buttons and the navigator's; and its screens' and the one at
+    // 0xff44 where it opens or closes them.
+    let buttons = if ["main_gui_open_buttons", "main_gui_close"].contains(&cx.ctx.function.as_str()) { 19 } else { 12 };
     for k in 0..buttons {
         button_at(cx, a + 0x845C + 0x6D4 * k)?;
     }
@@ -1789,6 +1789,17 @@ fn main_gui(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         let view = a + 0x10720;
         cx.st.write(view + 0x84C, &words(&[aspect, bw, bh]));
         cx.st.write(view + 0xB10, &words(&[w, h]));
+    }
+    if cx.ctx.function == "main_gui_close" {
+        // The turn window's surface's jgl surface, whose slot 0xc0 gives the colour it clears its box with, or
+        // none.
+        let jgl = if cx.rng.random() < 0.8 {
+            let t = table(cx, &[(0xC0, "surface_color_key")])?;
+            place_bytes(cx, &d(t))?
+        } else {
+            0
+        };
+        cx.st.write32(cx.places["turn_window"] + 0x278, jgl);
     }
     if cx.ctx.function == "main_gui_clear_panel" {
         // Its panel's mode (0 to 2, its boxes at 0x14008 by it) and its surface's jgl surface, whose slot 0xc0

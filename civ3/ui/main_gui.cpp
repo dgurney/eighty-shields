@@ -73,6 +73,8 @@ CIV3_HAND_WRITTEN(main_gui_draw_unit_picture);
 CIV3_HAND_WRITTEN(main_gui_unit_strengths);
 CIV3_HAND_WRITTEN(main_gui_open_buttons);
 CIV3_HAND_WRITTEN(window_shown);
+CIV3_HAND_WRITTEN(window_close);
+CIV3_HAND_WRITTEN(main_gui_close);
 CIV3_HAND_WRITTEN(form_fill_area);
 CIV3_HAND_WRITTEN(player_knows_tech_with_flags);
 CIV3_HAND_WRITTEN(player_embassy_or_spy);
@@ -760,6 +762,37 @@ CIV3_THISCALL(main_gui_left_up, 2) {
 	}
 	if (within(c, self + box_14048_at, x, y)) return c.eax;
 	if (within(c, self + box_14038_at, x, y)) civ3::method_at(c, depth, civ3_main_gui_click_box_14038, self, {A(0), A(1)});
+	return c.eax;
+}
+
+// (0x005564b0) The turn window's box at the interface's 0x14028 (its
+// panel's third) filled with the turn window's clear colour (0xff without
+// a jgl surface); then, with `whole`, the interface closed (window_close),
+// else marked closed, its tooltip hidden, its timer reset, each of its
+// buttons closed (the 42 command buttons, the navigator's, the screens',
+// the one at 0xff44, and the map's, Civilopedia's, menu's and advisors'),
+// and it refreshed.
+CIV3_THISCALL(main_gui_close, 1) {
+	constexpr uint32_t depth = 0xc;
+	const uint32_t self = c.ecx;
+	const uint32_t jgl = civ3::Surface(c, civ3::globals::turn_window + civ3::Form::surface_at).jgl_surface();
+	const uint32_t colour = jgl ? civ3::virtual_at(c, depth, jgl, civ3::jgl_surface::clear_colour) : 0xff;
+	civ3::method_at(c, depth, civ3_form_fill_area, civ3::globals::turn_window, {self + panel_boxes_at + 0x20, colour});
+	if (static_cast<uint8_t>(A(0))) {
+		civ3::method_at(c, depth, civ3_window_close, self);
+		return c.eax;
+	}
+	const civ3::MainGui gui(c, self);
+	gui.open() = 0;
+	quiet(c, depth, self);
+	const auto close = [&](uint32_t button) { civ3::virtual_at(c, depth, button, civ3::Window::close); };
+	for (uint32_t k = 0; k < 42; ++k) close(gui.command_buttons()[k].addr);
+	for (uint32_t k = 0; k < 8; ++k) close(gui.navigator_buttons()[k].addr);
+	for (uint32_t k = 0; k < 6; ++k) close(gui.screen_buttons()[k].addr);
+	close(gui.button_ff44().addr);
+	for (const uint32_t b : {gui.map_button().addr, gui.civilopedia_button().addr, gui.menu_button().addr, gui.advisors_button().addr})
+		close(b);
+	civ3::virtual_at(c, depth, self, civ3::Window::refresh);
 	return c.eax;
 }
 

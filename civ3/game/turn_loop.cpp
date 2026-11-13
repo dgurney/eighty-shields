@@ -56,7 +56,7 @@ CIV3_RECOMPILED(text_param_string);
 CIV3_RECOMPILED(text_param_int);
 CIV3_RECOMPILED(form_clear);
 CIV3_HAND_WRITTEN(window_open);
-CIV3_RECOMPILED(message_log_reset);
+CIV3_HAND_WRITTEN(main_gui_close);
 CIV3_HAND_WRITTEN(animator_end_messages);
 CIV3_HAND_WRITTEN(player_civ_formal_name);
 CIV3_RECOMPILED(main_screen_center_on);
@@ -454,7 +454,7 @@ void people_turns(rc::Cpu& c) {
 	const auto hotseat = [&]() -> bool {
 		const uint32_t popup = call_at(c, depth, civ3_get_popup_form);
 		hide_windows();
-		method_at(c, depth, civ3_message_log_reset, globals::main_gui, {0});
+		method_at(c, depth, civ3_main_gui_close, globals::main_gui, {0});
 		method_at(c, depth, civ3_animator_end_messages, globals::animator);
 		const uint32_t own = player(screen).password().addr;
 		if (game.turn() == 0 && same(c, own, globals::str_none)) {
@@ -703,7 +703,7 @@ void game_loop(rc::Cpu& c, int32_t mode) {
 					method_at(c, depth, civ3_form_clear, globals::main_screen, {window_hidden});
 					virtual_at(c, depth, Field<uint32_t>(c.mem, globals::jgl), jgl_is_rgb565);
 					method_at(c, depth, civ3_form_clear, globals::turn_window, {window_hidden});
-					method_at(c, depth, civ3_message_log_reset, globals::main_gui, {0});
+					method_at(c, depth, civ3_main_gui_close, globals::main_gui, {0});
 					virtual_at(c, depth, popup, Popup::text_slot,
 					           {globals::script_path, globals::str_mp_enter_admin_password, none, 0, popup_flags_password, 0});
 					const auto label = [&](uint32_t k) {
@@ -745,7 +745,7 @@ void game_loop(rc::Cpu& c, int32_t mode) {
 			}
 			call_at(c, depth, civ3_deferred_deletions_flush);
 		}
-		method_at(c, depth, civ3_message_log_reset, globals::main_gui, {1});
+		method_at(c, depth, civ3_main_gui_close, globals::main_gui, {1});
 		const uint32_t focus = Form(c, globals::turn_window).surface().jgl_surface();
 		const uint32_t state = focus ? virtual_at(c, depth, focus, 0xc0) : 0xffu;
 		method_at(c, depth, civ3_form_clear, globals::turn_window, {state});

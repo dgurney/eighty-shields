@@ -70,7 +70,7 @@ CIV3_RECOMPILED(victory_status_show);
 CIV3_RECOMPILED(palace_view_show);
 CIV3_HAND_WRITTEN(spaceship_screen_update);
 CIV3_HAND_WRITTEN(demographics_show);
-CIV3_RECOMPILED(message_log_reset);
+CIV3_HAND_WRITTEN(main_gui_close);
 CIV3_RECOMPILED(main_screen_tile_size);
 CIV3_RECOMPILED(main_screen_center_on_tile);
 CIV3_RECOMPILED(main_screen_move_unit);
@@ -1478,7 +1478,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 	if (key == 0x2e) {
 		const uint32_t control = self.addr + MainScreen::main_gui_at;
 		if (self.main_gui_open()) {
-			method_at(c, depth, civ3_message_log_reset, control, {0});
+			method_at(c, depth, civ3_main_gui_close, control, {0});
 		} else {
 			for (const uint32_t part : {0x98d8u, 0x8b30u, 0x845cu}) virtual_at(c, depth, control + part, Window::open, {0});
 			if (!self.main_gui_open()) {
