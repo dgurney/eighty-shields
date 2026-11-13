@@ -422,6 +422,23 @@ issue = 342
 code = [[0x0054bca0, 0x0054bca3]]
 unreachable = [0x0054bca0]
 
+# The luxuries' list's vector methods that its hand-written ones inline
+# (civ3/ui/city_form_methods.cpp): the pair's copy (0x0041c7b0, from
+# luxury_list_reset and 0x00426730) and construction (0x00426cd0, from
+# 0x00426730), the insert (0x00426730) and erase (0x00426990), from
+# luxury_list_construct and luxury_list_reset; and the list's copy of the
+# vectors' range error (0x00425ee0), whose callers, luxury_list_at and
+# city_form_draw_luxuries, throw through vector_out_of_range, which builds
+# and throws the same out_of_range ("invalid vector<T> subscript", ThrowInfo
+# 0x0067414c), and luxury_list_sort, whose hand-written code indexes only
+# its entries. No code or data takes their addresses.
+[libraries.luxury_list_inlined]
+title = "The luxuries' list's inlined vector methods"
+issue = 342
+code = [[0x0041c7b0, 0x0041c7c3], [0x00425ee0, 0x00425fb5], [0x00426730, 0x0042698e], [0x00426990, 0x004269c8],
+        [0x00426cd0, 0x00426ce7]]
+unreachable = [0x0041c7b0, 0x00425ee0, 0x00426730, 0x00426990, 0x00426cd0]
+
 # The engine's start options that its only caller's constant flags 0x9a87
 # (0x0056c30b) leave out: the cursor's sprite (0x400) and the sine table
 # (0x4000), whose builders only the start calls, and the table's two

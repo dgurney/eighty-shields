@@ -16,6 +16,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/game.h"
+#include "civ3/game/int_vector.h"
 #include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
@@ -86,12 +87,12 @@ CIV3_HAND_WRITTEN(date_format);
 CIV3_HAND_WRITTEN(date_append_text);
 CIV3_HAND_WRITTEN(city_count_improvements_with_flag);
 CIV3_HAND_WRITTEN(resource_is_luxury);
-CIV3_RECOMPILED(luxury_list_reset);
-CIV3_RECOMPILED(luxury_list_at);
-CIV3_RECOMPILED(luxury_list_out_of_range);
+CIV3_HAND_WRITTEN(luxury_list_reset);
+CIV3_HAND_WRITTEN(luxury_list_at);
+CIV3_RECOMPILED(vector_out_of_range);
 CIV3_RECOMPILED(lava_size);
-CIV3_RECOMPILED(luxury_list_construct);
-CIV3_RECOMPILED(luxury_list_destruct);
+CIV3_HAND_WRITTEN(luxury_list_construct);
+CIV3_HAND_WRITTEN(luxury_list_destruct);
 CIV3_HAND_WRITTEN(atexit);
 CIV3_RECOMPILED(animation_advance);
 CIV3_HAND_WRITTEN(game_has_setup_kind);
@@ -1093,7 +1094,7 @@ void city_form_draw_luxuries(rc::Cpu& c, CityForm self) {
 		if (!luxury(g)) continue;
 		const int32_t k = n++;
 		if (static_cast<int32_t>(method_at(c, depth, civ3_lava_size, list.addr)) <= k)
-			method_at(c, depth, civ3_luxury_list_out_of_range, list.addr);
+			method_at(c, depth, civ3_vector_out_of_range, list.addr);
 		direct_at<luxury_entry_set>(c, depth, list.first()[u32(k)], g);
 	}
 	direct_at<luxury_list_sort>(c, depth, list);
@@ -1259,4 +1260,90 @@ CIV3_CDECL(luxury_list_static_initialize) {
 }
 CIV3_CDECL(luxury_list_static_destroy) {
 	return civ3::call_method(c, civ3_luxury_list_destruct, civ3::globals::luxury_list);
+}
+
+// The luxuries' list's own methods, the C++ library's vector of pairs as
+// MSVC 6 instantiates it: its constructor (100 reset entries), destructor,
+// reset (to `n` reset entries) and checked subscript. The vector's insert
+// and erase are the lava's (civ3/game/int_vector.cpp), with the pair's
+// copy and construction (0x0041c7b0, 0x00426cd0) inlined, as the original
+// inlines them elsewhere. A reset entry is no good and the icon 1000.
+namespace {
+
+using civ3::biq::IntVector;
+constexpr int32_t reset_good = -1, reset_icon = 1000;
+
+// Every entry from first to last reset.
+void reset_all(rc::Cpu& c, IntVector v) {
+	for (uint32_t at = v.first().get(); at != v.last().get(); at += sizeof(civ3::LuxuryEntryLayout)) {
+		const civ3::LuxuryEntry e(c, at);
+		e.good() = reset_good;
+		e.icon() = reset_icon;
+	}
+}
+
+// The vector made `n` long by the original's resize: the reset entry at
+// `value` (a local of the caller's frame, its calls `depth` below c.esp)
+// added at the end, or the entries past `n` erased.
+void resize(rc::Cpu& c, IntVector v, uint32_t n, uint32_t value, uint32_t depth) {
+	const civ3::LuxuryEntry entry(c, value);
+	entry.good() = reset_good;
+	entry.icon() = reset_icon;
+	const uint32_t size = civ3::int_vector::pairs_count(c, v);
+	if (size < n) {
+		civ3::int_vector::pairs_insert(c, v, v.last().get(), n - size, value, depth);
+	} else if (v.first().get() && n < size) {
+		civ3::int_vector::pairs_erase(c, v, v.first().get() + n * sizeof(civ3::LuxuryEntryLayout), v.last().get());
+	}
+}
+
+} // namespace
+
+// The allocator's byte, an empty class's, which the original copies from
+// its frame where nothing set it ([esp+3] at 0x0041c868), is the empty
+// allocator's 0 (#350, dead-copies.toml).
+CIV3_THISCALL(luxury_list_construct, 0) {
+	constexpr uint32_t depth = 0x24, value = 0x14;
+	const IntVector v(c, c.ecx);
+	v.allocator() = 0;
+	civ3::dead_stack_copied(c, v.allocator().addr, 1);
+	v.first() = nullptr;
+	v.last() = nullptr;
+	v.end() = nullptr;
+	resize(c, v, 100, c.esp - value, depth);
+	reset_all(c, v);
+	return v.addr;
+}
+
+// Its entries' destruction (none to do), its storage freed and the vector
+// emptied.
+CIV3_THISCALL(luxury_list_destruct, 0) {
+	const IntVector v(c, c.ecx);
+	v.last().set(v.first().get());
+	civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(v.first().get()));
+	v.first() = nullptr;
+	v.last() = nullptr;
+	v.end() = nullptr;
+	return 0;
+}
+
+// The vector emptied, then made `n` reset entries long. Its one caller
+// reads nothing of eax.
+CIV3_THISCALL(luxury_list_reset, 1) {
+	constexpr uint32_t depth = 0x18, value = 8;
+	const IntVector v(c, c.ecx);
+	v.last().set(v.first().get());
+	resize(c, v, A(0), c.esp - value, depth);
+	reset_all(c, v);
+	return c.eax;
+}
+
+// The checked subscript: the place of entry `i`, after the vectors' range
+// error (which the original's copy of it, 0x00425ee0, throws alike) for one
+// past the end.
+CIV3_THISCALL(luxury_list_at, 1) {
+	const IntVector v(c, c.ecx);
+	const uint32_t i = A(0);
+	if (!v.first().get() || civ3::int_vector::pairs_count(c, v) <= i) civ3::call_method(c, civ3_vector_out_of_range, v.addr);
+	return v.first().get() + i * sizeof(civ3::LuxuryEntryLayout);
 }

@@ -17,6 +17,7 @@ CIV3_STDCALL(method_noop_2, 2) { return c.eax; }
 CIV3_STDCALL(method_noop_3, 3) { return c.eax; }
 
 CIV3_STDCALL(method_zero_1, 1) { (void)c; return 0; }
+CIV3_STDCALL(method_zero_2, 2) { (void)c; return 0; }
 CIV3_STDCALL(method_zero_3, 3) { (void)c; return 0; }
 CIV3_STDCALL(method_zero_4, 4) { (void)c; return 0; }
 CIV3_CDECL(method_one) { (void)c; return 1; }

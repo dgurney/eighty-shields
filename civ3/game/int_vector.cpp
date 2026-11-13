@@ -89,6 +89,51 @@ struct Elements {
 		for (uint32_t p = last; p != v.last().get(); p += Size) put(c, p, value);
 		v.last().set(v.last().get() + more * Size);
 	}
+
+	// insert(at, n, value): `n` copies of `*value` at `at`, the elements
+	// after it moved up, in new storage where it has no room (twice its
+	// size, or what it needs if that is more). Its calls go `depth` below
+	// c.esp, under a caller's frame that holds `value`.
+	static void insert(rc::Cpu& c, IntVector v, uint32_t at, uint32_t n, uint32_t value, uint32_t depth = 0) {
+		const uint32_t last = v.last().get();
+		if (n <= between(last, v.end().get())) {
+			if (between(at, last) < n) {
+				// The elements from `at` go past the old end, into raw places.
+				copy(c, at, last, at + n * Size);
+				fill(c, v.last().get(), n - between(at, v.last().get()), value);
+				for (; at != v.last().get(); at += Size) put(c, at, value);
+			} else if (n) {
+				copy(c, last - n * Size, last, last);
+				for (uint32_t p = v.last().get() - n * Size, to = v.last().get(); p != at; p -= Size) {
+					to -= Size;
+					put(c, to, p - Size);
+				}
+				for (const uint32_t end = at + n * Size; at != end; at += Size) put(c, at, value);
+			} else {
+				return;
+			}
+			v.last().set(v.last().get() + n * Size);
+			return;
+		}
+		const uint32_t first = v.first().get();
+		const uint32_t grow = first && between(first, last) > n ? between(first, last) : n;
+		const int32_t capacity = static_cast<int32_t>((first ? between(first, last) : 0) + grow);
+		const uint32_t block = civ3::direct_at<civ3::crt::operator_new>(c, depth, static_cast<uint32_t>(capacity < 0 ? 0 : capacity) * Size).addr;
+		const uint32_t to = copy(c, first, at, block);
+		fill(c, to, n, value);
+		copy(c, at, v.last().get(), to + n * Size);
+		civ3::direct_at<civ3::crt::operator_delete>(c, depth, civ3::gaddr<void>(v.first().get()));
+		v.end().set(block + static_cast<uint32_t>(capacity) * Size);
+		const uint32_t old_first = v.first().get();
+		v.first().set(block);
+		v.last().set(old_first ? block + between(old_first, v.last().get()) * Size + n * Size : block + n * Size);
+	}
+
+	// erase(from, to): [to, last) moved down to `from`, the end with it.
+	static void erase(rc::Cpu& c, IntVector v, uint32_t from, uint32_t to) {
+		for (; to != v.last().get(); to += Size, from += Size) put(c, from, to);
+		v.last().set(from);
+	}
 };
 
 using Ints = Elements<2>;
@@ -99,6 +144,11 @@ using Pairs = Elements<3>;
 void civ3::int_vector::resize(rc::Cpu& c, IntVector v, uint32_t n, uint32_t value, uint32_t depth) {
 	Ints::resize(c, v, n, value, depth);
 }
+uint32_t civ3::int_vector::pairs_count(rc::Cpu& c, IntVector v) { return Pairs::count(c, v); }
+void civ3::int_vector::pairs_insert(rc::Cpu& c, IntVector v, uint32_t at, uint32_t n, uint32_t value, uint32_t depth) {
+	Pairs::insert(c, v, at, n, value, depth);
+}
+void civ3::int_vector::pairs_erase(rc::Cpu& c, IntVector v, uint32_t from, uint32_t to) { Pairs::erase(c, v, from, to); }
 
 CIV3_THISCALL(int_vector_size, 0) { return Ints::count(c, IntVector(c, c.ecx)); }
 CIV3_THISCALL(lava_size, 0) { return Pairs::count(c, IntVector(c, c.ecx)); }
@@ -125,10 +175,7 @@ CIV3_CDECL(int_construct) {
 // erase(from, to): [to, last) moved down to `from`, the end with it.
 // `from`.
 CIV3_THISCALL(int_vector_erase, 2) {
-	const IntVector v(c, c.ecx);
-	uint32_t at = A(0);
-	for (uint32_t p = A(1); p != v.last().get(); p += 4, at += 4) wr(c, at, rd(c, p));
-	v.last().set(at);
+	Ints::erase(c, IntVector(c, c.ecx), A(0), A(1));
 	return A(0);
 }
 
@@ -154,42 +201,7 @@ CIV3_THISCALL(int_vector_at, 1) {
 // it moved up, in new storage where it has no room (twice its size, or
 // what it needs if that is more).
 CIV3_THISCALL(int_vector_insert, 3) {
-	const IntVector v(c, c.ecx);
-	uint32_t at = A(0);
-	const uint32_t n = A(1), value = A(2);
-	const uint32_t last = v.last().get();
-	const auto between = Ints::between;
-	if (n <= between(last, v.end().get())) {
-		if (between(at, last) < n) {
-			// The elements from `at` go past the old end, into raw places.
-			Ints::copy(c, at, last, at + n * 4);
-			Ints::fill(c, v.last().get(), n - between(at, v.last().get()), value);
-			for (; at != v.last().get(); at += 4) wr(c, at, rd(c, value));
-		} else if (n) {
-			Ints::copy(c, last - n * 4, last, last);
-			for (uint32_t p = v.last().get() - n * 4, to = v.last().get(); p != at; p -= 4) {
-				to -= 4;
-				wr(c, to, rd(c, p - 4));
-			}
-			for (const uint32_t end = at + n * 4; at != end; at += 4) wr(c, at, rd(c, value));
-		} else {
-			return c.eax;
-		}
-		v.last().set(v.last().get() + n * 4);
-		return c.eax;
-	}
-	const uint32_t first = v.first().get();
-	const uint32_t grow = first && between(first, last) > n ? between(first, last) : n;
-	const int32_t capacity = static_cast<int32_t>((first ? between(first, last) : 0) + grow);
-	const uint32_t block = civ3::direct<civ3::crt::operator_new>(c, static_cast<uint32_t>(capacity < 0 ? 0 : capacity) * 4).addr;
-	const uint32_t to = Ints::copy(c, first, at, block);
-	Ints::fill(c, to, n, value);
-	Ints::copy(c, at, v.last().get(), to + n * 4);
-	civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(v.first().get()));
-	v.end().set(block + static_cast<uint32_t>(capacity) * 4);
-	const uint32_t old_first = v.first().get();
-	v.first().set(block);
-	v.last().set(old_first ? block + between(old_first, v.last().get()) * 4 + n * 4 : block + n * 4);
+	Ints::insert(c, IntVector(c, c.ecx), A(0), A(1), A(2));
 	return c.eax;
 }
 

@@ -1036,8 +1036,13 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             // as its static constructor leaves it, or the last draw's, of the city's goods' luxuries by their
             // icons, with room to spare.
             let mut bytes = vec![0u8; 0x10];
-            if edge == Some(1) || edge.is_none() && cx.rng.random() < 0.7 {
+            // The subscript's caller indexes only a list with entries.
+            let indexed = cx.ctx.function == "luxury_list_at";
+            if indexed || edge == Some(1) || edge.is_none() && cx.rng.random() < 0.7 {
                 let n = cx.rng.randrange(1, 9);
+                if indexed {
+                    cx.ctx.set(LuxuryCount(n));
+                }
                 let room = n + cx.rng.randrange_to(4);
                 let mut entries = Vec::new();
                 for _ in 0..room {
@@ -1055,6 +1060,11 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             int(place_bytes(cx, &bytes)?)
         }
         "city-form-luxury-entry" => int(place(cx, 8)?),
+        // An index of the list's entries, below its count.
+        "city-form-luxury-index" => {
+            let n = cx.ctx.get::<LuxuryCount>().expect("a city-form-luxury-index needs a city-form-luxury-list before it").0;
+            int(edge_or_randrange(cx, edge, n) as i64)
+        }
         "city-form-luxury-memory" => {
             // The list's static as the C runtime's start-up finds it, zeros, where a failed allocation of its
             // constructor's would crash the game.
@@ -1533,6 +1543,9 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     }
 }
 
+/// The count of entries of the list that city-form-luxury-list made for the subscript's test.
+struct LuxuryCount(i64);
+
 pub fn module() -> Module {
     let mut lists = vec!["thiscall0", "thiscall1", "thiscall2", "thiscall3", "thiscall4", "thiscall6", "civ_has_trait", "art_size", "hash_key_index", "menu_surface_area", "surface_width", "surface_height"];
     lists.extend(civ3_gen_controls::engine_list_box::guests());
@@ -1558,6 +1571,7 @@ pub fn module() -> Module {
         KindDecl::new("city-form-improvement-art", 1),
         KindDecl::new("city-form-governments", 1),
         KindDecl::new("city-form-luxury-list", 2),
+        KindDecl::new("city-form-luxury-index", 1),
         KindDecl::new("city-form-luxury-vector", 2),
         KindDecl::new("city-form-luxury-entry", 1),
         KindDecl::new("city-form-luxury-memory", 1),

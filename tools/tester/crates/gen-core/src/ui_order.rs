@@ -159,6 +159,7 @@ pub const UI_ORDER: &[&str] = &[
     "city-form-improvement-art",
     "city-form-governments",
     "city-form-luxury-list",
+    "city-form-luxury-index",
     "city-form-luxury-vector",
     "city-form-luxury-entry",
     "city-form-luxury-memory",

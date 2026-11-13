@@ -1935,6 +1935,10 @@ list_set_selected_text_style = { frame = [], registers = [] }
 load_game = { frame = [], registers = [] }
 load_game_dialog = { frame = [], registers = [] }
 luxury_entry_set = { frame = [], registers = [] }
+luxury_list_at = { frame = [], registers = [] }
+luxury_list_construct = { frame = [], registers = [] }
+luxury_list_destruct = { frame = [], registers = [] }
+luxury_list_reset = { frame = [], registers = [] }
 luxury_list_sort = { frame = [], registers = [] }
 luxury_list_static_destroy = { frame = [], registers = [] }
 luxury_list_static_initialize = { frame = [], registers = [] }
@@ -2278,6 +2282,7 @@ method_one_2 = { frame = [], registers = [] }
 method_this = { frame = [], registers = [] }
 method_this_from_surface = { frame = [], registers = [] }
 method_zero_1 = { frame = [], registers = [] }
+method_zero_2 = { frame = [], registers = [] }
 method_zero_3 = { frame = [], registers = [] }
 method_zero_4 = { frame = [], registers = [] }
 military_advisor_advice = { frame = [], registers = [] }

@@ -22926,6 +22926,32 @@ globals = { scenario_good_count = "city-form-good-count", scenario_goods = "city
 returns = "none"
 level = "native"
 
+# The luxuries' list's own methods (civ3/ui/city_form_methods.cpp), on a
+# list as the screen leaves it. Its reset's one caller,
+# city_form_draw_luxuries, passes the scenario's GOOD count plus one, of a
+# count the file gives; its subscript's, an index of its loop below the
+# list's size, of a list with entries (civ3/ui/city_form_methods.cpp).
+[luxury_list_construct]
+address = 0x0041c850
+args = ["ecx=city-form-luxury-list"]
+level = "readable"
+
+[luxury_list_destruct]
+address = 0x0041c800
+args = ["ecx=city-form-luxury-list"]
+level = "readable"
+
+[luxury_list_reset]
+address = 0x00425c20
+args = ["ecx=city-form-luxury-list", "span:0,60"]
+returns = "none"
+level = "readable"
+
+[luxury_list_at]
+address = 0x00425e80
+args = ["ecx=city-form-luxury-list", "city-form-luxury-index"]
+level = "readable"
+
 [luxury_list_sort]
 address = 0x00425cf0
 args = ["ecx=city-form-luxury-list"]
@@ -22943,26 +22969,6 @@ address = 0x0041c7f0
 args = []
 globals = { luxury_list = "city-form-luxury-vector" }
 level = "readable"
-
-[luxury_list_reset]
-address = 0x00425c20
-recompiled = true
-
-[luxury_list_at]
-address = 0x00425e80
-recompiled = true
-
-[luxury_list_out_of_range]
-address = 0x00425ee0
-recompiled = true
-
-[luxury_list_construct]
-address = 0x0041c850
-recompiled = true
-
-[luxury_list_destruct]
-address = 0x0041c800
-recompiled = true
 
 [city_form_draw_luxuries]
 address = 0x0041c920
@@ -36928,6 +36934,11 @@ level = "readable"
 [method_zero_1]
 address = 0x00402000
 args = ["int32"]
+level = "readable"
+
+[method_zero_2]
+address = 0x0041d9a0
+args = ["int32", "int32"]
 level = "readable"
 
 [method_zero_3]

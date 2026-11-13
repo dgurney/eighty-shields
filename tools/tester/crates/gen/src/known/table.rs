@@ -246,6 +246,18 @@ pub static KNOWN: &[Known] = &[
         states: 65,
     },
     Known {
+        pattern: "^override luxury_list_construct \\| civ3_luxury_list_construct against ",
+        reason: "the luxuries' list's allocator, an empty class's byte that nothing reads: the original stores a byte of its frame it never writes there ([esp+3] at 0x0041c868, stored at 0x0041c876, dead-copies.toml), where the rewrite writes 0 (#350): that byte only",
+        allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x0, size: 0x1 }], ..NONE },
+        states: 73,
+    },
+    Known {
+        pattern: "^override luxury_list_static_initialize \\| civ3_luxury_list_static_initialize against ",
+        reason: "the luxuries' list's allocator, as luxury_list_construct's (its constructor, which the static initialiser calls on the global luxury_list, relocated to 0x213409e8): that byte only",
+        allow: Allow { ranges: &[Range { base: Base::Zero, offset: 0x213409e8, size: 0x1 }], ..NONE },
+        states: 73,
+    },
+    Known {
         pattern: "^override replay_(construct|add|clear|add_first_turn) \\| civ3_replay_(construct|add|clear|add_first_turn) against ",
         reason: "the replay log's constructor and the turns that replay_add and the log's clear (its first turn's addition, 0x0058b000, through the clear's tail jump) make take a byte of the original's frame that nothing set (the log's 0x1c and each turn's 0x24, dead-copies.toml's stores), which neither the game nor a save reads (replay_write and replay_turn_write, 0x0058b3a0 and 0x0058ade0, save neither); the hand-written ones write 0: those bytes only",
         allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x1c, size: 0x1 }, Range { base: Base::Vtable("replay_turn_vtable"), offset: 0x24, size: 0x1 }], ..NONE },

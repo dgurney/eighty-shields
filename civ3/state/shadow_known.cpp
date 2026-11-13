@@ -48,8 +48,15 @@ constexpr const char* mapped_view =
 	"scenario stream's, 0x0059a440 and 0x0059a5e0); and the FLC's file (its 0x54) is read by the hand-written FLC "
 	"functions alone, whose recompiled destructors (0x004c8c80, 0x004034e0) call flc_close and flc_player_release";
 
+constexpr const char* luxury_vector =
+	"its original calls the luxuries' list's vector methods (0x00426730, 0x00426990, 0x0041c7b0), which the build "
+	"drops as inlined ([libraries.luxury_list_inlined], tools/tester/data/areas.toml) and leaves only a body that "
+	"traps; the overrides suite compares it with them copied from the exe";
+
 constexpr Apart apart_table[] = {
 	{"mapped_file_close", mapped_view},
+	{"luxury_list_construct", luxury_vector},
+	{"luxury_list_reset", luxury_vector},
 };
 
 // Where the hand-written functions, at other depths than the originals,

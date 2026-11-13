@@ -1643,8 +1643,10 @@ fn late_7(t: &mut Tables) {
     // the menu indexes only its items.
     t.stub(0x004edbe0, "menu_unit_items_out_of_range");
     t.game("menu_unit_items_out_of_range", g(0, rl(&["ret"])).this().game());
-    // The city screen's luxuries' list's index out of range, which throws:
-    // never, as its draw and sort index only its entries.
+    // The luxuries' list's copy of the range error, which the originals of
+    // the list's subscript and draw call and the hand-written ones replace
+    // with vector_out_of_range's (both throw the same): never, as its draw
+    // and sort index only its entries.
     t.stub(0x00425ee0, "luxury_list_out_of_range");
     t.game("luxury_list_out_of_range", g(0, rl(&["ret"])).this().game());
     // A unit's animation's art recoloured for a player (0x00403040, thiscall,

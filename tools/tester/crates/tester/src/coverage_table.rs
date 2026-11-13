@@ -29,6 +29,21 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "the redraw list's erase's move of the elements after the range, a loop from its last to its last behind `cmp eax, eax` (0x004df3b1); and the vector's destructor's destroy of [first, last) (0x004df3ec), after the erase set its last to its first (0x004df3df): between them only the animator's destructor runs (0x004ee8c0), which frees the animator's vectors and destroys its animation (0x004023a0: the animation's sprites and owned object), and the list's only adder is main_screen_redraw_tile (0x004ed0c0)",
     },
     Unreachable {
+        name: "luxury_list_destruct",
+        blocks: &[0x0041C80F, 0x0041C810, 0x0041C824],
+        reason: "the inlined erase(begin, end)'s copy of [end, end): its test of the end against itself (0x0041c80b) always skips it",
+    },
+    Unreachable {
+        name: "luxury_list_construct",
+        blocks: &[0x0041C8A6, 0x0041C8B2, 0x0041C8BA, 0x0041C8D6, 0x0041C8D8],
+        reason: "the resize to 100 of a vector with storage, and its shrink: the constructor has just made the vector empty (first, last and end none), so its size is 0 and the resize only inserts",
+    },
+    Unreachable {
+        name: "luxury_list_at",
+        blocks: &[0x00425E9B],
+        reason: "the range error: its one caller, city_form_draw_luxuries (civ3/ui/city_form_methods.cpp), asks only for an index below the size of a list with entries",
+    },
+    Unreachable {
         name: "popup_choices_destruct_members",
         blocks: &[0x00425905, 0x00425923, 0x00425941, 0x0042595C],
         reason: "the null tests of `this` less 0x20c that its casts to the members compile to: its `this` is the choices' form, 0x20c into the choices, never 0x20c: each of its 78 calls passes a member's address, the choices' form (popup_choices_destruct's 0x00425a3c, civ3/ui/popup_choices_life.cpp, and the deleting destructor's 0x00426d10) or a popup's member at 0x1674 of a popup in a global or in its caller's frame (popup_destruct's 0x00425abb, game_popup_destruct's 0x004273d0 and the inlined destructors of the popups that functions make on their stacks)",
