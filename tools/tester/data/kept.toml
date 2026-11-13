@@ -762,8 +762,10 @@ civilopedia_building_link = { frame = [], registers = [] }
 civilopedia_building_page = { frame = [], registers = [] }
 civilopedia_building_picture = { frame = [], registers = [] }
 civilopedia_button = { frame = [], registers = [] }
+civilopedia_clear = { frame = [], registers = [] }
 civilopedia_click = { frame = [], registers = [] }
 civilopedia_close = { frame = [], registers = [] }
+civilopedia_compare = { frame = [], registers = [] }
 civilopedia_concept_delete = { frame = [], registers = [] }
 civilopedia_concept_destruct = { frame = [], registers = [] }
 civilopedia_concept_icon = { frame = [], registers = [] }
@@ -783,6 +785,7 @@ civilopedia_entry_read_text = { frame = [], registers = [] }
 civilopedia_entry_small_picture = { frame = [], registers = [] }
 civilopedia_entry_sort_allowed = { frame = [], registers = [] }
 civilopedia_find = { frame = [], registers = [] }
+civilopedia_find_key = { frame = [], registers = [] }
 civilopedia_follow = { frame = [], registers = [] }
 civilopedia_follow_key = { frame = [], registers = [] }
 civilopedia_good_construct = { frame = [], registers = [] }
@@ -1081,9 +1084,11 @@ destroyed_city_sprites_initialize = { frame = [], registers = [] }
 diplomacy_by_affinity = { frame = [], registers = [] }
 diplomacy_form_accept_deal = { frame = [], registers = [] }
 diplomacy_form_advise_trade = { frame = [], registers = [] }
+diplomacy_form_ai_answer = { frame = [], registers = [] }
 diplomacy_form_ai_mood = { frame = [], registers = [] }
 diplomacy_form_ask_peace = { frame = [], registers = [] }
 diplomacy_form_assemble_tradable_items = { frame = [], registers = [] }
+diplomacy_form_choose_player = { frame = [], registers = [] }
 diplomacy_form_close = { frame = [], registers = [] }
 diplomacy_form_confirm_war = { frame = [], registers = [] }
 diplomacy_form_construct = { frame = [], registers = [] }
@@ -1098,7 +1103,9 @@ diplomacy_form_draw_our_choices = { frame = [], registers = [] }
 diplomacy_form_draw_table = { frame = [], registers = [] }
 diplomacy_form_draw_their_message = { frame = [], registers = [] }
 diplomacy_form_draw_tradeable_items = { frame = [], registers = [] }
+diplomacy_form_end_meeting = { frame = [], registers = [] }
 diplomacy_form_handle_left_click = { frame = [], registers = [] }
+diplomacy_form_idle = { frame = [], registers = [] }
 diplomacy_form_init = { frame = [], registers = [] }
 diplomacy_form_initialize = { frame = [], registers = [] }
 diplomacy_form_key = { frame = [], registers = [] }
@@ -1108,16 +1115,21 @@ diplomacy_form_load_tables = { frame = [], registers = [] }
 diplomacy_form_mouse_move = { frame = [], registers = [] }
 diplomacy_form_open = { frame = [], registers = [] }
 diplomacy_form_other_is_person = { frame = [], registers = [] }
+diplomacy_form_param_offers = { frame = [], registers = [] }
 diplomacy_form_poll = { frame = [], registers = [] }
 diplomacy_form_print_ai_message = { frame = [], registers = [] }
+diplomacy_form_print_any_message = { frame = [], registers = [] }
 diplomacy_form_print_message = { frame = [], registers = [] }
+diplomacy_form_print_tradable_item_name = { frame = [], registers = [] }
 diplomacy_form_propose_deal = { frame = [], registers = [] }
+diplomacy_form_reset = { frame = [], registers = [] }
 diplomacy_form_reset_our_message_choices = { frame = [], registers = [] }
 diplomacy_form_right_click = { frame = [], registers = [] }
 diplomacy_form_route_key = { frame = [], registers = [] }
 diplomacy_form_run = { frame = [], registers = [] }
 diplomacy_form_send_chat = { frame = [], registers = [] }
 diplomacy_form_set_their_message = { frame = [], registers = [] }
+diplomacy_form_show_drawn = { frame = [], registers = [] }
 diplomacy_form_surface_delete = { frame = [], registers = [] }
 diplomacy_item_lasts = { frame = [], registers = [] }
 diplomacy_sound_destroy = { frame = [], registers = [] }
@@ -1747,6 +1759,7 @@ is_multiplayer_host = { frame = [], registers = [] }
 is_single_player = { frame = [], registers = ["ecx[16:31]"] }
 key_sequence_differs = { frame = [], registers = [] }
 landmass_list_add = { frame = [], registers = [] }
+landmass_list_delete = { frame = [], registers = [] }
 landmass_list_destruct = { frame = [], registers = [] }
 language_set = { frame = [], registers = [] }
 lava_at = { frame = [], registers = [] }
@@ -2090,6 +2103,7 @@ map_refresh_tile = { frame = [], registers = [] }
 map_remove_outpost = { frame = [], registers = [] }
 map_remove_radar_tower = { frame = [], registers = [] }
 map_renderer_base_construct = { frame = [], registers = [] }
+map_renderer_base_destruct = { frame = [], registers = [] }
 map_renderer_draw_forests = { frame = [], registers = [] }
 map_renderer_draw_grid = { frame = [], registers = [] }
 map_renderer_draw_irrigation = { frame = [], registers = [] }
@@ -2158,6 +2172,7 @@ menu_unit_items_erase = { frame = [], registers = [] }
 menu_unit_items_initialize = { frame = [], registers = [] }
 menu_unit_items_resize = { frame = [], registers = [] }
 menu_units_before = { frame = [], registers = [] }
+message_list_append = { frame = [], registers = [] }
 message_list_delete = { frame = [], registers = [] }
 message_node_delete = { frame = [], registers = [] }
 method_first_argument = { frame = [], registers = [] }
@@ -2537,6 +2552,7 @@ player_gold_paid = { frame = [], registers = [] }
 player_has_explored_tile = { frame = [], registers = [] }
 player_has_resources_for_job = { frame = [], registers = [] }
 player_has_tech = { frame = [], registers = [] }
+player_has_treaty = { frame = [], registers = [] }
 player_has_wonder = { frame = [], registers = [] }
 player_has_wonder_doubling_happiness_of = { frame = [], registers = [] }
 player_hash_allocate = { frame = [], registers = [] }
@@ -2709,6 +2725,7 @@ player_war_weariness = { frame = [], registers = [] }
 player_weakest_target_city = { frame = [], registers = [] }
 player_wonder_built = { frame = [], registers = [] }
 player_workers_at = { frame = [], registers = [] }
+player_would_trade_tech = { frame = [], registers = [] }
 player_would_yield_to_demand = { frame = [], registers = [] }
 player_write = { frame = [], registers = [] }
 players_destroy = { frame = [], registers = [] }
@@ -2820,6 +2837,9 @@ preferences_key = { frame = [], registers = [] }
 preferences_music = { frame = [], registers = [] }
 preferences_paint = { frame = [], registers = [] }
 preferences_poll = { frame = [], registers = [] }
+preferences_scrolled = { frame = [], registers = [] }
+preferences_speed_open = { frame = [], registers = [] }
+preferences_speed_picked = { frame = [], registers = [] }
 prefs_read_and_write_int = { frame = [], registers = [] }
 prefs_read_fdt = { frame = [], registers = [] }
 prefs_read_int = { frame = [], registers = [] }
@@ -3500,6 +3520,7 @@ surface_tint = { frame = [], registers = [] }
 surface_vline = { frame = [], registers = [] }
 surface_width = { frame = [], registers = [] }
 surface_wrap = { frame = [], registers = [] }
+surface_wrap_line = { frame = [], registers = [] }
 surface_wrap_text = { frame = [], registers = [] }
 swap = { frame = [], registers = [] }
 swap_dwords = { frame = [], registers = [] }
@@ -4215,6 +4236,7 @@ unused_form_construct = { frame = [], registers = [] }
 unused_form_delete = { frame = [], registers = [] }
 unused_form_delete_from_surface = { frame = [], registers = [] }
 unused_form_destroy = { frame = [], registers = [] }
+unused_form_draw = { frame = [], registers = [] }
 unused_form_initialize = { frame = [], registers = [] }
 unused_game_popup_a_destroy = { frame = [], registers = [] }
 unused_game_popup_a_initialize = { frame = [], registers = [] }
@@ -4400,11 +4422,16 @@ windows_append_drawing_order = { frame = [], registers = [] }
 windows_redraw = { frame = [], registers = [] }
 windows_refresh_clips = { frame = [], registers = [] }
 windows_update = { frame = [], registers = [] }
+wonder_movie_button = { frame = [], registers = [] }
+wonder_movie_click = { frame = [], registers = [] }
 wonder_movie_construct = { frame = [], registers = [] }
 wonder_movie_delete = { frame = [], registers = [] }
 wonder_movie_delete_from_surface = { frame = [], registers = [] }
 wonder_movie_destroy = { frame = [], registers = [] }
+wonder_movie_idle = { frame = [], registers = [] }
 wonder_movie_initialize = { frame = [], registers = [] }
+wonder_movie_key = { frame = [], registers = [] }
+wonder_movie_mouse_move = { frame = [], registers = [] }
 wonder_movie_play = { frame = [], registers = [] }
 wonder_splash_draw = { frame = [], registers = [] }
 wonders_screen_button = { frame = [], registers = [] }
