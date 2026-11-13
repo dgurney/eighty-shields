@@ -16,7 +16,7 @@
 #include "civ3/override.h"
 #include "civ3/ui/popup.h"
 
-CIV3_RECOMPILED(trade_net_free_arrays);
+CIV3_HAND_WRITTEN(trade_net_free_arrays);
 CIV3_RECOMPILED(resource_is_tradable);
 CIV3_RECOMPILED(resource_is_luxury);
 CIV3_RECOMPILED(resource_is_strategic);
@@ -61,6 +61,17 @@ bool connected(rc::Cpu&, TradeNet net, City a, City b, int32_t player) {
 	                                      : 1u << (static_cast<uint32_t>(player) & 31);
 	const auto row = static_cast<uint32_t>(a.id().get()), column = static_cast<uint32_t>(b.id().get());
 	return static_cast<uint32_t>(net.connections()[row][column].get()) & players;
+}
+
+// Its arrays freed, where it has them (0x0057f2c0): the visits', and the
+// two pairs of steps and frontiers.
+void free_arrays(rc::Cpu& c, TradeNet net) {
+	for (const uint32_t at : {net.per_tile().addr, net.kept_steps().addr, net.kept_frontier().addr, net.steps().addr,
+	                          net.frontier().addr})
+		if (const uint32_t block = rc::rd32(c.mem, at)) {
+			direct<crt::operator_delete>(c, gaddr<void>(block));
+			rc::wr32(c.mem, at, 0);
+		}
 }
 
 TradeNet scalar_deleting_destructor(rc::Cpu& c, TradeNet net, uint32_t flags) {
@@ -588,5 +599,6 @@ CIV3_ADAPTER(trade_net_join_connections, civ3::trade_net::join_connections);
 CIV3_ADAPTER(trade_net_tile_connected, civ3::trade_net::tile_connected);
 CIV3_ADAPTER(trade_net_recompute_city_connections, civ3::trade_net::recompute_city_connections);
 CIV3_ADAPTER(trade_net_recompute_player_connections, civ3::trade_net::recompute_player_connections);
+CIV3_ADAPTER(trade_net_free_arrays, civ3::trade_net::free_arrays);
 CIV3_ADAPTER(trade_net_scalar_deleting_destructor, civ3::trade_net::scalar_deleting_destructor);
 CIV3_ADAPTER(path_finder_scalar_deleting_destructor, civ3::trade_net::path_finder_scalar_deleting_destructor);

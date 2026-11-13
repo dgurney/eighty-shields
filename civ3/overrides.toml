@@ -35692,12 +35692,13 @@ address = 0x00441e50
 args = ["ecx=end-object", "end-flags"]
 level = "readable"
 
-# The recompiled ends that these call: the game's and the player's
-# destructors (#341's 0x00539860 and 0x005399b0), and the game's free of its
-# later arrays (#336's 0x00539170).
+# The game's destructor, the same code as its base's, and the player's
+# (#341's 0x005399b0), and the game's free of its later arrays (#336's
+# 0x00539170).
 [game_destruct]
 address = 0x00539860
-recompiled = true
+args = ["ecx=game"]
+level = "readable"
 
 [game_free_kind_arrays]
 address = 0x00539170
@@ -36010,7 +36011,9 @@ level = "native"
 
 [trade_net_free_arrays]
 address = 0x0057f2c0
-recompiled = true
+args = ["ecx=trade-net-arrays"]
+returns = "none"
+level = "native"
 
 [tile_base_destruct]
 address = 0x005e9890

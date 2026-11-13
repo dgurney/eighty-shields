@@ -39,7 +39,7 @@ CIV3_HAND_WRITTEN(int_vector_construct_empty);
 CIV3_RECOMPILED(victory_status_construct);
 CIV3_RECOMPILED(history_destruct);
 CIV3_RECOMPILED(victory_status_destruct);
-CIV3_RECOMPILED(trade_net_free_arrays);
+CIV3_HAND_WRITTEN(trade_net_free_arrays);
 CIV3_HAND_WRITTEN(palette_destruct);
 CIV3_HAND_WRITTEN(preferences_destruct);
 

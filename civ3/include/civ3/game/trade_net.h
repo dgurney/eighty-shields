@@ -131,6 +131,7 @@ int32_t set_unit_path(rc::Cpu& c, TradeNet net, int32_t x, int32_t y, int32_t to
 
 // The network's arrays freed, and the network deleted where bit 0 of
 // `flags` is set; and the path finder's (0x0066c8f8's slot 0).
+void free_arrays(rc::Cpu& c, TradeNet net);
 TradeNet scalar_deleting_destructor(rc::Cpu& c, TradeNet net, uint32_t flags);
 uint32_t path_finder_scalar_deleting_destructor(rc::Cpu& c, uint32_t finder, uint32_t flags);
 // The direction, 1 to 8, back from (x, y) toward its last search's start,
@@ -185,6 +186,7 @@ CIV3_NATIVE(thiscall, civ3::trade_net::set_unit_path, trade_net_set_unit_path);
 CIV3_NATIVE(thiscall, civ3::trade_net::back_direction, trade_net_back_direction);
 CIV3_NATIVE(thiscall, civ3::trade_net::remove_city, trade_net_remove_city);
 CIV3_NATIVE(thiscall, civ3::trade_net::add_city, trade_net_add_city);
+CIV3_NATIVE(thiscall, civ3::trade_net::free_arrays, trade_net_free_arrays);
 CIV3_NATIVE(thiscall, civ3::trade_net::scalar_deleting_destructor, trade_net_scalar_deleting_destructor);
 CIV3_NATIVE(thiscall, civ3::trade_net::set_up, trade_net_set_up);
 CIV3_NATIVE(thiscall, civ3::trade_net::road_changed, trade_net_road_changed);

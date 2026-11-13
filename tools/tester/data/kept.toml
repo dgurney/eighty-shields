@@ -1605,6 +1605,7 @@ game_construct = { frame = [], registers = [] }
 game_culture_to_win = { frame = [], registers = [] }
 game_delete = { frame = [], registers = [] }
 game_destroy = { frame = [], registers = [] }
+game_destruct = { frame = [], registers = [] }
 game_end = { frame = [], registers = [] }
 game_free_kind_arrays = { frame = [], registers = [] }
 game_has_debug_bit = { frame = [], registers = [] }
@@ -3949,6 +3950,7 @@ trade_net_back_direction = { frame = [], registers = [] }
 trade_net_connect_resource = { frame = [], registers = [] }
 trade_net_connected = { frame = [], registers = [] }
 trade_net_destroy = { frame = [], registers = [] }
+trade_net_free_arrays = { frame = [], registers = [] }
 trade_net_initialize = { frame = [], registers = [] }
 trade_net_join_connections = { frame = [], registers = [] }
 trade_net_movement_cost = { frame = [], registers = [] }

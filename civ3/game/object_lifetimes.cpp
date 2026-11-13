@@ -22,7 +22,7 @@ CIV3_HAND_WRITTEN(dataio_record_size);
 CIV3_HAND_WRITTEN(date_construct);
 CIV3_HAND_WRITTEN(date_set_turn);
 CIV3_RECOMPILED(player_destruct);
-CIV3_RECOMPILED(game_destruct);
+CIV3_HAND_WRITTEN(game_destruct);
 CIV3_HAND_WRITTEN(opengl_destruct);
 
 namespace {
@@ -330,9 +330,10 @@ CIV3_CDECL(opengl_renderer_destroy) { return call_method(c, civ3_opengl_destruct
 
 // The game's base class's destructor: its arrays by continent (with their
 // count), tech and building freed, the rest of its arrays, then its date's,
-// plague's and its records' DataIO destructors.
-CIV3_THISCALL(game_base_destruct, 0) {
-	const Game g(c, c.ecx);
+// plague's and its records' DataIO destructors. The game's own destructor
+// (0x00539860) is the same code.
+namespace {
+uint32_t destruct_game_base(Cpu& c, Game g) {
 	g.io().vtable() = globals::game_base_vtable;
 	if (g.per_continent().get()) {
 		free_block(c, g.per_continent().get());
@@ -350,6 +351,9 @@ CIV3_THISCALL(game_base_destruct, 0) {
 	call_method(c, civ3_dataio_destruct, g.date().addr);
 	return call_method(c, civ3_dataio_destruct, g.addr);
 }
+} // namespace
+CIV3_THISCALL(game_base_destruct, 0) { return destruct_game_base(c, Game(c, c.ecx)); }
+CIV3_THISCALL(game_destruct, 0) { return destruct_game_base(c, Game(c, c.ecx)); }
 
 CIV3_THISCALL(game_base_delete, 1) {
 	const uint32_t self = c.ecx;
