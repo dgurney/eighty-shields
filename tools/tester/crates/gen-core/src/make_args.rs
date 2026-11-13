@@ -150,6 +150,7 @@ pub const COMMAND_WORLDS: &[&str] = &[
     "main_screen_goto_path",
     "main_screen_choose_player",
     "main_screen_clean_map_popup",
+    "main_screen_cities_popup",
     "main_screen_draw_goto_path",
     "main_screen_draw_goto_marker",
 ];

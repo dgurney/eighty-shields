@@ -2274,6 +2274,13 @@ str_slash = { address = 0x0072953c, size = 2 }
 str_indent = { address = 0x00729544, size = 4 }
 str_star = { address = 0x00729540, size = 2 }
 str_comma = { address = 0x006850cc, size = 2 }
+# The cities' popup's (L): "[" and "] [(" and ")]" round another player's city
+# and its owner, "{" and "}" round a capital.
+str_open_bracket = { address = 0x00684228, size = 2 }
+str_open_brace = { address = 0x00728d4c, size = 2 }
+str_close_brace = { address = 0x0072960c, size = 2 }
+str_bracket_paren = { address = 0x00729604, size = 5 }
+str_paren_bracket = { address = 0x00729600, size = 3 }
 map_message_vtable = { address = 0x0066b6e0 }
 # The sideways shake of an erupting volcano's tile, in pixels, by the tile's
 # unknown_38 (volcano_offset).
@@ -6928,9 +6935,12 @@ level = "native"
 address = 0x005541f0
 recompiled = true
 
-[main_screen_l_key]
+[main_screen_cities_popup]
 address = 0x004ecbd0
-recompiled = true
+args = ["ecx=main-screen-cities"]
+globals = { map = "map-world", text_labels = "label-table", text_buffer = "text-buffer", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", arena_object_vtable = "image", name_list_vbase_vtable = "image", name_list_base_vtable = "image", name_list_base_vbase_vtable = "image" }
+returns = "none"
+level = "native"
 
 # The in-game menu (civ3/ui/game_menu.cpp), on the menu as its constructor
 # and its last show leave it (tools/tester/crates/gen-ui/src/object_ends.rs),

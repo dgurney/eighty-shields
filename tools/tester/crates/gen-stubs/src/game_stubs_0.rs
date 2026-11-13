@@ -726,6 +726,9 @@ fn game_stubs_0_6(t: &mut Tables) {
     t.game("popup_set_checked", g(1, rl(&["ret 4"])).this().game());
     t.game("popup_construct", g(0, cat(&[&l(&[&format!("mov dword ptr [{POPUP_ANCHOR:#x}], ecx"),
         &format!("mov dword ptr [ecx], {SLOT_POPUP_VTABLE:#x}"),
+        // Its title's cell none (the constructor's parent, 0x5c8: popup.cpp), which popup_set_title frees
+        // before it sets its copy.
+        "mov dword ptr [ecx+0x5c8], 0",
         &format!("mov dword ptr [{:#x}], offset C_popup_text", SLOT_POPUP_VTABLE + 0x170),
         "push dword ptr [{object_arena}]", "pop dword ptr [ecx+0x1418+0x2c]", "push dword ptr [{object_arena}]",
         "pop dword ptr [ecx+0x13e8+0x2c]", "push edx", "lea edx, [ecx+0x13f0]", "mov dword ptr [edx+4], 0x24",

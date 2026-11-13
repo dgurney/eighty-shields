@@ -86,7 +86,15 @@ CIV3_HAND_WRITTEN(prefs_read_int);
 CIV3_HAND_WRITTEN(prefs_write_int);
 CIV3_HAND_WRITTEN(unit_has_ability);
 CIV3_HAND_WRITTEN(player_count_wonders_with_small_flag);
-CIV3_RECOMPILED(main_screen_l_key);
+CIV3_HAND_WRITTEN(main_screen_cities_popup);
+CIV3_HAND_WRITTEN(name_list_base_construct);
+CIV3_HAND_WRITTEN(name_list_add);
+CIV3_HAND_WRITTEN(name_list_sort);
+CIV3_HAND_WRITTEN(name_list_next);
+CIV3_HAND_WRITTEN(name_list_clear);
+CIV3_HAND_WRITTEN(name_list_base_destruct);
+CIV3_HAND_WRITTEN(popup_add_text);
+CIV3_HAND_WRITTEN(popup_set_title);
 CIV3_HAND_WRITTEN(game_menu_show);
 CIV3_RECOMPILED(main_screen_m_key);
 CIV3_HAND_WRITTEN(main_screen_clean_map_popup);
@@ -1647,7 +1655,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 			issue(0x10000001);
 		return 1;
 	}
-	case 'L': method_at(c, depth, civ3_main_screen_l_key, self.addr); return 1;
+	case 'L': method_at(c, depth, civ3_main_screen_cities_popup, self.addr); return 1;
 	case 'm':
 		if (ctrl) method_at(c, depth, civ3_game_menu_show, globals::game_menu);
 		else if (cur) issue(0x20000020);
@@ -1941,6 +1949,92 @@ void main_screen_clean_map_popup(rc::Cpu& c, MainScreen self) {
 	destruct_game_popup<clean_map_inlines>(c, depth, GamePopup(c, popup));
 }
 
+void main_screen_cities_popup(rc::Cpu& c, MainScreen self) {
+	// A popup of the cities on tiles the screen's player has explored, by
+	// name (a name list on the stack sorts them), another player's within
+	// brackets and its owner after it, a capital's name within braces; or a
+	// text that there are none. The city picked is centred on. The list and
+	// the popup are where the original has them.
+	constexpr uint32_t depth = 0x2718, after = 0x2708, list_at = 0x26fc, popup_at = 0x26c0;
+	constexpr uint32_t no_cities = 0x7dc, title = 0x7d8;
+	const NameList list(c, c.esp - list_at);
+	const uint32_t popup = c.esp - popup_at;
+	list.vbtable() = globals::name_list_vbtable;
+	list.base_vtable() = globals::arena_object_vtable;
+	list.base_arena() = rc::rd32(c.mem, globals::object_arena);
+	rc::wr32(c.mem, globals::object_arena, 0);
+	method_at(c, depth, civ3_name_list_base_construct, list.addr, {0});
+	list.vtable() = globals::name_list_vtable;
+	rc::wr32(c.mem, list.addr + 4 + rc::rd32(c.mem, list.vbtable() + 4), globals::name_list_vbase_vtable);
+	construct_game_popup(c, depth, GamePopup(c, popup));
+	method_at(c, depth, civ3_popup_clear_choices, popup, {0x42, 0});
+	const IdList cities = the_city_list(c);
+	const auto label = [&](uint32_t at) {
+		return method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer, {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + at)});
+	};
+	bool none = true;
+	for (int32_t id = 0; id <= cities.last(); ++id) {
+		const City city(c, cities.object(id));
+		if (!city) continue;
+		const Tile t(c, call_at(c, depth, civ3_tile_at, {u32(city.x()), u32(city.y())}));
+		if (!(t.explored() & (1u << (player(c, u32(self.screen_player())).id() & 0x1f)))) continue;
+		list.name().set(city.name().addr);
+		list.unknown_20() = 0;
+		list.tag() = 0;
+		method_at(c, depth, civ3_name_list_add, list.addr, {u32(id)});
+		none = false;
+	}
+	if (none) {
+		method_at(c, depth, civ3_popup_add_text, popup, {label(no_cities), 0});
+	} else {
+		method_at(c, depth, civ3_name_list_sort, list.addr, {0});
+		if (list.count() - 1 >= 0) {
+			list.index() = 0;
+			list.cursor() = list.first().get();
+		}
+		const auto at_cursor = [&] { return list.first() ? static_cast<int32_t>(rc::rd32(c.mem, list.cursor() + 4)) : 0; };
+		const auto append = [&](uint32_t text) {
+			uint32_t end = globals::temp_str;
+			while (rc::rd8(c.mem, end)) ++end;
+			for (;; ++text, ++end) {
+				const uint8_t b = rc::rd8(c.mem, text);
+				rc::wr8(c.mem, end, b);
+				if (!b) break;
+			}
+		};
+		for (int32_t k = 0; k < list.count(); ++k) {
+			const City city(c, cities.object(at_cursor()));
+			rc::wr8(c.mem, globals::temp_str, 0);
+			const int32_t owner = city.owner();
+			const bool others = owner != self.screen_player();
+			const bool capital = city.id() == Field<int32_t>(c.mem, globals::players_capital + u32(owner) * sizeof(PlayerLayout));
+			if (others) append(globals::str_open_bracket);
+			if (capital) append(globals::str_open_brace);
+			append(city.name().addr);
+			if (capital) append(globals::str_close_brace);
+			if (others) {
+				append(globals::str_bracket_paren);
+				append(method_at(c, depth, civ3_player_civ_formal_name, player(c, u32(owner)).addr));
+				append(globals::str_paren_bracket);
+			}
+			method_at(c, depth, civ3_popup_add_choice, popup + Popup::choices_at, {globals::temp_str, u32(at_cursor())});
+			method_at(c, depth, civ3_name_list_next, list.addr);
+		}
+	}
+	method_at(c, depth, civ3_popup_set_title, popup, {label(title)});
+	const int32_t picked = static_cast<int32_t>(method_at(c, depth, civ3_popup_show, popup, {0, 0}));
+	if (picked >= 0)
+		if (const City city{c, cities.object(picked)})
+			method_at(c, after, civ3_main_screen_center_on, self.addr, {u32(city.x()), u32(city.y()), 0, 0, 0});
+	destroy_game_popup(c, after, GamePopup(c, popup));
+	list.vtable() = globals::name_list_vtable;
+	rc::wr32(c.mem, list.addr + 4 + rc::rd32(c.mem, list.vbtable() + 4), globals::name_list_vbase_vtable);
+	method_at(c, after, civ3_name_list_clear, list.addr);
+	list.index() = 0;
+	method_at(c, after, civ3_name_list_base_destruct, list.addr + 0x1c);
+	rc::wr32(c.mem, globals::object_arena, list.base_arena());
+}
+
 int32_t main_screen_choose_player(rc::Cpu& c, MainScreen, int32_t chosen, int32_t first) {
 	// A popup on the stack where the original has it ("EDITORWHO"), of the
 	// civilizations' nouns of the players in the game from `first` on,
@@ -1970,6 +2064,7 @@ int32_t main_screen_choose_player(rc::Cpu& c, MainScreen, int32_t chosen, int32_
 
 CIV3_ADAPTER(main_screen_map_message, civ3::ui::main_screen_map_message);
 CIV3_ADAPTER(main_screen_choose_player, civ3::ui::main_screen_choose_player);
+CIV3_ADAPTER(main_screen_cities_popup, civ3::ui::main_screen_cities_popup);
 CIV3_ADAPTER(main_screen_clean_map_popup, civ3::ui::main_screen_clean_map_popup);
 CIV3_ADAPTER(main_screen_right_click_tile, civ3::ui::main_screen_right_click_tile);
 CIV3_ADAPTER(main_screen_next_unit, civ3::ui::main_screen_next_unit);

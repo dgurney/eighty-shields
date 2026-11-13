@@ -79,7 +79,7 @@ constexpr FramePlace frame_places[] = {
 	{FramePlace::Kind::field, 0x00666224, 0x1c, 4,
 	 "a name list's name (NameList, civ3/include/civ3/ui/name_list.h), the string the adds take, often on their "
 	 "callers' stacks. Each of name_list_add's 25 calls in the exe sets it just before (0x004eb9c0's three and "
-	 "main_screen_l_key's a city's name, the hand-written callers their argument or a local), and its reader, the "
+	 "main_screen_cities_popup's a city's name, the hand-written callers their argument or a local), and its reader, the "
 	 "list's fill (0x0061b790, named only in the list's vtable), ran in the golden sessions only in the add "
 	 "(0x00401317, 0x0040151d). A fill elsewhere would read a stale one only through, as the stack's bytes, which "
 	 "the stack audit's poison runs cover (docs/re/stack.md, \"What the reads change\")"},

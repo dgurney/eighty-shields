@@ -1246,6 +1246,29 @@ fn write_new_object(cx: &mut Cx) -> R<i64> {
     Ok(o)
 }
 
+/// The screen as the L key's popup of the cities finds it: the world's cities each with its name as the city's
+/// record holds it (24 bytes, a text within), which the popup lists and sorts.
+fn main_screen_cities(cx: &mut Cx) -> R<i64> {
+    let a = main_screen_keys(cx, None)?;
+    let list = cx.places["city_list"];
+    let (slots, last) = (read32(cx.st, list + 4), read32(cx.st, list + 0x10) as i32 as i64);
+    let names = [&b"Rome"[..], b"Athens", b"Babylon", b"Thebes", b"Memphis"];
+    for id in 0..=last.max(-1) {
+        if slots == 0 {
+            break;
+        }
+        let item = read32(cx.st, slots + 8 * id + 4);
+        if item == 0 || item == 0x1C {
+            continue;
+        }
+        let mut name = [0u8; 24];
+        let n = cx.rng.choice(&names);
+        name[..n.len()].copy_from_slice(n);
+        cx.st.write(item - 0x1C + 0x1E0, &name);
+    }
+    Ok(a)
+}
+
 fn main_screen_keys(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let a = main_screen(cx, None)?;
     // The map's renderer (map_grid_object, a global object), whose redraw of the whole map (its slot
@@ -1915,6 +1938,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "main-screen-keys" => int(main_screen_keys(cx, edge)?),
         "main-screen-goto" => int(main_screen_goto(cx, edge)?),
         "main-screen-colonies" => int(main_screen_colonies(cx)?),
+        "main-screen-cities" => int(main_screen_cities(cx)?),
         "credits-loaded" => int(credits_loaded(cx)?),
         "credits-entry" => int(credits_entry(cx)?),
         "goto-x" => int(cx.ctx.get::<GotoEnd>().expect("a go-to's end needs a main-screen-goto").0),
@@ -2242,6 +2266,7 @@ fn kinds() -> Vec<KindDecl> {
         kind("main-screen-keys", 2, &["thiscall0", "thiscall1", "thiscall2", "popup_text", "thiscall3"]).wide(),
         kind("main-screen-goto", 2, &["thiscall0", "thiscall1", "thiscall2", "popup_text", "thiscall3", "drawing_ok6", "drawing_ok9"]).wide(),
         kind("main-screen-colonies", 1, &["drawing_ok0"]).wide(),
+        kind("main-screen-cities", 2, &["thiscall0", "thiscall1", "thiscall2", "popup_text", "thiscall3"]).wide(),
         kind("credits-loaded", 1, &["thiscall1"]),
         KindDecl::new("credits-entry", 1),
         KindDecl::new("goto-x", 1),
