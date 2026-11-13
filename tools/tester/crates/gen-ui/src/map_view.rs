@@ -883,13 +883,16 @@ fn framed_unit(cx: &mut Cx, army: bool) -> R<i64> {
 fn site_screen(cx: &mut Cx) -> R<i64> {
     let m = world_map(cx, "site-screen");
     let screen = cx.places["main_screen"];
-    let owner = cx.rng.randrange(1, 4);
-    let (x, y) = (cx.rng.randrange_to(m.width), cx.rng.randrange_to(m.height));
-    let mut unit = Sparse::new(0x404);
-    let id = cx.rng.randrange_to(64);
-    unit.put(0x20, &words(&[id, x, y]));
-    unit.put(0x34, &d(owner));
-    let unit = place_sparse(cx, &unit)?;
+    // The selected unit, the unit world's (its type's, whose founding ability unit_can_perform_command checks),
+    // on the map.
+    use civ3_gen_units::unit_queries::{self as uq, Query};
+    if cx.ctx.get::<Query>().is_none() {
+        uq::make_world(cx, None)?;
+    }
+    let q = cx.ctx.get::<Query>().cloned().expect("the world just made");
+    let unit = q.unit;
+    let (x, y) = (q.x, q.y);
+    let id = civ3_gen_units::read32(cx.st, unit + 0x20);
     cx.st.write(screen + 0x4D74, &d(unit));
     let (tx, ty) = match cx.rng.randrange_to(3) {
         0 => (-1, -1),

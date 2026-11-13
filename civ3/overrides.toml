@@ -38526,6 +38526,20 @@ globals = { map = "map-world" }
 returns = "none"
 level = "native"
 
+[main_gui_clear_panel]
+address = 0x00553450
+args = ["ecx=main-gui"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
+[main_gui_open_menu_buttons]
+address = 0x005537b0
+args = ["ecx=main-gui"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
+
 [unit_draw_still]
 address = 0x005cca00
 # Its one caller, the main GUI's box of the selected unit (0x00554319), passes its surface and the box. Its

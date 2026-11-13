@@ -1204,6 +1204,10 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
     if ["unit_take_turn", "unit_group_turn", "unit_standing_orders"].contains(&cx.ctx.function.as_str()) {
         on_map = true;
     }
+    // The city site is drawn for a unit that unit_draw draws on the map (0x005cc2d4).
+    if cx.ctx.function == "main_screen_draw_city_site" {
+        on_map = true;
+    }
     let (w, h) = (m.width, m.height);
     let (ux, uy) = if on_map {
         let x = cx.rng.randrange_to(w);

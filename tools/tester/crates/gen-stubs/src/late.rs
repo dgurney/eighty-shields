@@ -177,11 +177,6 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     // An army's drawing with its top defender's and the new city's tiles that a settler shows, which the unit's
     // drawing calls (unit_draw).
     (0x005cc430, "unit_draw_army", 5, true),
-    // The city site's checks (main_screen_draw_city_site): whether the unit can found a city, and the claims
-    // on the site's tiles and the holes in a territory that would be filled.
-    (0x005c1ad0, "unit_can_perform_command", 1, true),
-    (0x005d4290, "territory_claimant_at", 2, true),
-    (0x005d4370, "territory_hole_owner", 4, true),
     // The tutorial popup's text and the game popup's close, which its paint and its close end in.
     (0x00613bb0, "popup_draw_text", 0, true),
     (0x0049f520, "game_popup_hide_head", 0, true),
@@ -198,10 +193,8 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x00552340, "main_gui_draw_status_panel", 0, true),
     // And the unit's picture's: the units it carries and its still drawing.
     (0x00553830, "main_gui_draw_passengers", 0, true),
-    // And its buttons' opening's of what the screen's player knows.
-    (0x00561480, "player_knows_tech_with_flags", 1, true),
-    (0x00501910, "player_embassy_or_spy", 1, true),
-    (0x00561440, "player_has_tech", 1, true),
+    // And the panel's clearing's setting up of its command buttons.
+    (0x00550bb0, "main_gui_set_up_command_buttons", 0, true),
     (0x005cca00, "unit_draw_still", 2, true),
     (0x004dd800, "main_screen_draw_city_site", 0, true),
     // And its oval under a unit and the selected unit's marker.

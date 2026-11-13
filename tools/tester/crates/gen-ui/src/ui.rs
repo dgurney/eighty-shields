@@ -1770,11 +1770,25 @@ fn main_gui(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         cx.st.write32(a + 0x106BC, cx.rng.randrange_to(13));
         cx.st.write(a + 0x580, &[cx.rng.randrange_to(2) as u8]);
     }
+    if cx.ctx.function == "main_gui_clear_panel" {
+        // Its panel's mode (0 to 2, its boxes at 0x14008 by it) and its surface's jgl surface, whose slot 0xc0
+        // gives the colour it clears with, or none.
+        cx.st.write32(a + 0x58C, cx.rng.randrange_to(3));
+        let jgl = if cx.rng.random() < 0.8 {
+            let t = table(cx, &[(0xC0, "surface_color_key")])?;
+            place_bytes(cx, &d(t))?
+        } else {
+            0
+        };
+        cx.st.write32(a + 0x278, jgl);
+    }
     if cx.ctx.function == "main_gui_open_buttons" {
         // What its buttons open by: the players in the game (a bit each, the barbarians' 0 among them) and their
-        // own indexes, the screen's player's contacts (mutual) and spies with the others, its palace's levels built and
-        // to build (at most 32 together, palace.h), the turn, and the rules' spaceship parts: their count and
-        // buildings that are a part (0 to 9) or none, each of a tech or none.
+        // own indexes; the screen's player's contacts and wars (both mutual), embassies and spies with the others; the
+        // scenario's techs (the install's TECH records, their flags kept) and who knows each (game.h's
+        // per_tech_1); its palace's levels built and to build (at most 32 together, palace.h); the turn; and the
+        // buildings (the install's BLDG records), of which the spaceship's parts, the rules' count of them
+        // (none in a scenario without one).
         let sp = cx.rng.randrange(1, 32);
         cx.st.write32(cx.places["screen_player"], sp);
         let game = cx.places["game"];
@@ -1784,27 +1798,45 @@ fn main_gui(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         let players = cx.places["players"];
         for k in 0..32 {
             cx.st.write32(players + 0x20E4 * k + 0x1C, k);
-            // Contact is mutual (the state checks hold it).
             let met = if k != sp && cx.rng.random() < 0.3 { 1 } else { 0 };
             cx.st.write32(players + 0x20E4 * sp + 0xEB0 + 4 * k, met);
             cx.st.write32(players + 0x20E4 * k + 0xEB0 + 4 * sp, met);
-            cx.st.write(players + 0x20E4 * sp + 0xD70 + k, &[u8::from(cx.rng.random() < 0.1)]);
+            let mine = players + 0x20E4 * sp;
+            // War is mutual too.
+            let war = [u8::from(k != sp && cx.rng.random() < 0.2)];
+            cx.st.write(mine + 0xD30 + k, &war);
+            cx.st.write(players + 0x20E4 * k + 0xD30 + sp, &war);
+            cx.st.write(mine + 0xD50 + k, &[u8::from(cx.rng.random() < 0.2)]);
+            cx.st.write(mine + 0xD70 + k, &[u8::from(cx.rng.random() < 0.1)]);
         }
+        let techs: Vec<Vec<u8>> = real_biq::first_file_records("TECH").iter().map(|b| real_biq::memory("TECH", b)).collect();
+        let at = place_bytes(cx, &techs.concat())?;
+        cx.st.write32(cx.places["scenario_techs"], at);
+        cx.st.write32(cx.places["scenario_tech_count"], techs.len() as i64);
+        let share = *cx.rng.choice_ref(&[0.0, 0.1, 0.5, 0.9]);
+        let known: Vec<i64> = (0..techs.len()).map(|_| if cx.rng.random() < share { 1 << sp } else { 0 }).collect();
+        let known = place_bytes(cx, &words(&known))?;
+        cx.st.write32(game + 0x4F4, known);
         let built = *cx.rng.choice_ref(&[0, 0, 1, 5]);
         let to_build = *cx.rng.choice_ref(&[0, 0, 1, 2]);
         cx.st.write32(cx.places["palaces"] + 0xB0 * sp + 0xA4, built);
         cx.st.write32(cx.places["palaces"] + 0xB0 * sp + 0xAC, to_build);
         cx.st.write(cx.places["game_setup_unknown_1a72"], &[u8::from(cx.rng.random() < 0.3)]);
-        cx.st.write32(cx.places["scenario_spaceship_part_count"], *cx.rng.choice_ref(&[10, 10, 0, 9]));
-        let n = cx.rng.randrange_to(6);
-        let records = place(cx, 0x110 * n.max(1))?;
-        for k in 0..n {
-            let part = if cx.rng.random() < 0.5 { -1 } else { cx.rng.randrange_to(10) };
-            let tech = if cx.rng.random() < 0.2 { -1 } else { cx.rng.randrange_to(80) };
-            cx.st.write(records + 0x110 * k + 0xD8, &words(&[part, tech]));
+        let spaceship = cx.rng.random() < 0.8;
+        let mut buildings: Vec<Vec<u8>> = real_biq::first_file_records("BLDG").iter().map(|b| real_biq::memory("BLDG", b)).collect();
+        let mut parts = 0;
+        for b in buildings.iter_mut() {
+            if !spaceship {
+                b[0xD8..0xDC].copy_from_slice(&d(-1));
+            }
+            if i32::from_le_bytes(b[0xD8..0xDC].try_into().unwrap()) != -1 {
+                parts += 1;
+            }
         }
-        cx.st.write32(cx.places["scenario_buildings"], records);
-        cx.st.write32(cx.places["scenario_building_count"], n);
+        let at = place_bytes(cx, &buildings.concat())?;
+        cx.st.write32(cx.places["scenario_buildings"], at);
+        cx.st.write32(cx.places["scenario_building_count"], buildings.len() as i64);
+        cx.st.write32(cx.places["scenario_spaceship_part_count"], parts);
     }
     if cx.ctx.function == "main_gui_draw_unit_picture" {
         // Its 12-point font, which message_log_start gets before the panel is drawn.

@@ -71,6 +71,7 @@ CIV3_HAND_WRITTEN(main_gui_draw_unit_picture);
 CIV3_HAND_WRITTEN(main_gui_unit_strengths);
 CIV3_HAND_WRITTEN(main_gui_open_buttons);
 CIV3_HAND_WRITTEN(window_shown);
+CIV3_HAND_WRITTEN(form_fill_area);
 CIV3_HAND_WRITTEN(player_knows_tech_with_flags);
 CIV3_HAND_WRITTEN(player_embassy_or_spy);
 CIV3_HAND_WRITTEN(player_has_tech);
@@ -796,6 +797,37 @@ CIV3_THISCALL(main_gui_drop_hand_cursor, 2) {
 	civ3::method_at(c, 4, civ3_window_set_cursor, self, {0x7f00});
 	civ3::method_at(c, 4, civ3_main_gui_draw_status_panel, self);
 	civ3::method_at(c, 4, civ3_window_blit, self);
+	return c.eax;
+}
+
+// (0x00553450) The panel's box filled with its surface's clear colour
+// (0xff without a jgl surface); and its command buttons set up again
+// where it is open or the first byte of the seventh dword of
+// interface_box_layout's record 1 + its mode (not read by
+// main_gui_place_boxes) is set [what: not known].
+CIV3_THISCALL(main_gui_clear_panel, 0) {
+	const uint32_t self = c.ecx;
+	const uint32_t jgl = civ3::Surface(c, self + civ3::Form::surface_at).jgl_surface();
+	const uint32_t colour = jgl ? civ3::virtual_at(c, 4, jgl, civ3::jgl_surface::clear_colour) : 0xff;
+	civ3::method_at(c, 4, civ3_form_fill_area, self, {panel_box(c, self), colour});
+	const civ3::MainGui gui(c, self);
+	const uint32_t mode = rc::rd32(c.mem, self + panel_mode_at);
+	if (gui.open() || rc::rd8(c.mem, civ3::globals::interface_box_layout + 0x1c * (1 + mode) + 0x18))
+		civ3::direct<civ3::ui::main_gui_set_up_command_buttons>(c, gui);
+	return c.eax;
+}
+
+// (0x005537b0) Where it is open, its menu's, Civilopedia's and advisors'
+// buttons each opened where not shown, else refreshed.
+CIV3_THISCALL(main_gui_open_menu_buttons, 0) {
+	const civ3::MainGui gui(c, c.ecx);
+	if (!gui.open()) return c.eax;
+	for (const uint32_t button : {gui.menu_button().addr, gui.civilopedia_button().addr, gui.advisors_button().addr}) {
+		if (!civ3::method_at(c, 0xc, civ3_window_shown, button))
+			civ3::virtual_at(c, 0xc, button, civ3::Window::open, {0});
+		else
+			civ3::virtual_at(c, 0xc, button, civ3::Window::refresh);
+	}
 	return c.eax;
 }
 
