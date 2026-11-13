@@ -90,6 +90,25 @@ CIV3_THISCALL(sprite_destruct, 0) {
 	s.vtable() = civ3::globals::sprite_vtable;
 	return call_method(c, civ3_sprite_release, s.addr);
 }
+// The vector deleting destructor (slot 0): with the flags' bit 1 an array
+// of sprites, its count in the dword before it, destroyed by the iterator,
+// else the one sprite; then the block freed where bit 0 asks.
+CIV3_THISCALL(sprite_vector_delete, 1) {
+	const uint32_t self = c.ecx, flags = A(0);
+	uint32_t block = self;
+	if (flags & 2) {
+		block = self - 4;
+		civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, civ3::gaddr<void>(self), uint32_t{sizeof(civ3::SpriteLayout)},
+		                                                     static_cast<int32_t>(rc::rd32(c.mem, block)),
+		                                                     civ3::entries::sprite_destruct);
+	} else {
+		const Sprite s(c, self);
+		s.vtable() = civ3::globals::sprite_vtable;
+		call_method(c, civ3_sprite_release, s.addr);
+	}
+	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(block));
+	return block;
+}
 CIV3_THISCALL(sprite_release, 0) {
 	const Sprite s(c, c.ecx);
 	if (!jgl(c)) return c.eax;

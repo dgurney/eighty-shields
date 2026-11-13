@@ -15,6 +15,7 @@
 // 29 through their slot 0x1c.
 #include "civ3/override.h"
 #include "civ3/ui/scroll_bar.h"
+#include "civ3/ui/screen_lifetimes.h"
 
 CIV3_HAND_WRITTEN(form_construct);
 CIV3_HAND_WRITTEN(button_construct);
@@ -157,6 +158,13 @@ CIV3_THISCALL(scroll_bar_reset, 0) {
 	civ3::call_virtual(c, self.addr + first_at, 0x170);
 	civ3::call_virtual(c, self.addr + last_at, 0x170);
 	return civ3::call_method(c, civ3_cursor_refresh, self.addr);
+}
+
+// The destructor: its vtables, its reset, its two arrows' destructors
+// inlined, the last's first, and its form's.
+CIV3_THISCALL(scroll_bar_destruct, 0) {
+	civ3::ui::destruct_scroll_bar<true>(c, c.ecx);
+	return c.eax;
 }
 
 // create(x, y, width, height, parent, id, style): the bar's window in

@@ -10,11 +10,12 @@
 #include "civ3/ui/popup.h"
 
 CIV3_HAND_WRITTEN(popup_list_destruct);
-CIV3_RECOMPILED(popup_1468_destruct);
-CIV3_RECOMPILED(popup_1674_destruct);
+CIV3_HAND_WRITTEN(popup_destruct);
+CIV3_HAND_WRITTEN(popup_choices_destruct);
+CIV3_HAND_WRITTEN(popup_choices_destruct_members);
 CIV3_HAND_WRITTEN(list_part_destruct);
 CIV3_RECOMPILED(form_destruct);
-CIV3_RECOMPILED(arena_list_destruct);
+CIV3_HAND_WRITTEN(arena_list_destruct);
 CIV3_HAND_WRITTEN(name_list_clear);
 CIV3_HAND_WRITTEN(name_list_base_destruct);
 CIV3_HAND_WRITTEN(button_destruct);
@@ -41,7 +42,7 @@ void destroy_game_popup(rc::Cpu& c, uint32_t depth, GamePopup self);
 // vtables and the list's clear (the city screen's improvement's menu).
 enum class Inline : uint8_t { none, once, whole, all };
 struct GamePopupInlines {
-	// The choices' list: popup_1468_destruct, or its members' (once).
+	// The choices' list: popup_choices_destruct, or its members' (once).
 	Inline choices = Inline::none;
 	// The name lists of its text and at 0x13e8: popup_list_destruct, their
 	// arena parts' (once), or their own and their bases' (whole).
@@ -51,9 +52,11 @@ struct GamePopupInlines {
 };
 
 // The destructor's first steps, which every original inlines alike: the
-// head, the vtables of the popup's base, its base's destructor and its
-// table.
+// head, then the popup's (destruct_popup_start).
 void destruct_game_popup_start(rc::Cpu& c, uint32_t depth, GamePopup self);
+// The popup's destructor's first steps: the vtables of the popup's base,
+// its base's destructor and its table.
+void destruct_popup_start(rc::Cpu& c, uint32_t depth, Popup self);
 
 // A name list of the popup's (its text's or the one at 0x13e8).
 template <Inline how>
@@ -112,18 +115,19 @@ void destruct_game_popup_end(rc::Cpu& c, uint32_t depth, GamePopup self) {
 	destruct_game_popup_5a4(c, depth, self);
 }
 
-// The destructor, inlined as `inlines` says.
+// The popup's own destructor, as popup_destruct's steps, inlined as
+// `inlines` says.
 template <GamePopupInlines inlines>
-void destruct_game_popup(rc::Cpu& c, uint32_t depth, GamePopup self) {
-	// The members of the choices' list whose destructors popup_1468_destruct
+void destruct_popup(rc::Cpu& c, uint32_t depth, GamePopup self) {
+	// The members of the choices' list whose destructors popup_choices_destruct
 	// calls: one at 0x20c past it, whose form part the destructor ends with,
 	// and one at 0x784.
 	constexpr uint32_t choices_20c = Popup::choices_at + 0x20c, choices_784 = Popup::choices_at + 0x784;
-	destruct_game_popup_start(c, depth, self);
+	destruct_popup_start(c, depth, Popup(c, self.addr));
 	if constexpr (inlines.choices == Inline::none) {
-		method_at(c, depth, civ3_popup_1468_destruct, self.addr + Popup::choices_at);
+		method_at(c, depth, civ3_popup_choices_destruct, self.addr + Popup::choices_at);
 	} else {
-		method_at(c, depth, civ3_popup_1674_destruct, self.addr + choices_20c);
+		method_at(c, depth, civ3_popup_choices_destruct_members, self.addr + choices_20c);
 		method_at(c, depth, civ3_list_part_destruct, self.addr + choices_784);
 		method_at(c, depth, civ3_form_destruct, self.addr + choices_20c);
 	}
@@ -131,5 +135,19 @@ void destruct_game_popup(rc::Cpu& c, uint32_t depth, GamePopup self) {
 	destruct_popup_list<inlines.name_list>(c, depth, NameList(c, self.addr + Popup::name_list_13e8_at));
 	destruct_game_popup_end<inlines.cancel_button, inlines.ok_button>(c, depth, self);
 }
+
+// The game popup's destructor, inlined as `inlines` says: the head's,
+// then the popup's.
+template <GamePopupInlines inlines>
+void destruct_game_popup(rc::Cpu& c, uint32_t depth, GamePopup self) {
+	method_at(c, depth, civ3_form_destruct, self.addr + GamePopup::head_at);
+	destruct_popup<inlines>(c, depth, self);
+}
+
+// How popup_destruct (and game_popup_destruct, which inlines it) inlines
+// its members: the choices' list a level, the name lists whole and the
+// buttons a level.
+constexpr GamePopupInlines popup_destruct_inlines{Inline::once, Inline::whole, Inline::whole, Inline::once,
+                                                  Inline::once};
 
 } // namespace civ3::ui

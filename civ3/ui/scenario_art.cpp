@@ -338,6 +338,23 @@ void diplomacy_form_load_tables(Cpu& c, uint32_t self) {
 
 CIV3_ADAPTER(unit_art_load_palettes, civ3::ui::unit_art_load_palettes);
 CIV3_ADAPTER(citizen_art_load_heads, civ3::ui::citizen_art_load_heads);
+
+// A citizen's head among the art's sprites: by era, kind, mood, the
+// fourth argument [what: not known; the citizen's unknown_12c] and culture
+// group (0 out of 0 to 4). The default citizen's head is of its mood and
+// culture group; another kind's of the kind, four rows on, of no culture
+// group's.
+CIV3_THISCALL(citizen_head_sprite, 5) {
+	const uint32_t era = A(0), kind = A(1), mood = A(2), unknown = A(3);
+	const auto culture = static_cast<int32_t>(A(4));
+	uint32_t group = culture >= 0 && culture < 5 ? static_cast<uint32_t>(culture) : 0;
+	uint32_t row = mood;
+	if (static_cast<int32_t>(kind) != civ3::the_scenario(c).default_citizen()) {
+		row = kind + 4;
+		group = 0;
+	}
+	return c.ecx + civ3::CitizenArt::heads + uint32_t{sizeof(civ3::SpriteLayout)} * (era + 4 * (row + 13 * (5 * unknown + group)));
+}
 CIV3_ADAPTER(citizen_art_load_texts, civ3::ui::citizen_art_load_texts);
 CIV3_ADAPTER(citizen_art_load, civ3::ui::citizen_art_load);
 CIV3_ADAPTER(main_screen_load_leaders, civ3::ui::main_screen_load_leaders);

@@ -180,6 +180,7 @@ arena_construct = { frame = [], registers = [] }
 arena_delete = { frame = [], registers = [] }
 arena_destruct = { frame = [], registers = [] }
 arena_initialize = { frame = [], registers = ["ecx"] }
+arena_list_destruct = { frame = [], registers = [] }
 arena_new = { frame = [], registers = [] }
 arena_object_delete = { frame = [], registers = [] }
 arena_reset = { frame = [], registers = [] }
@@ -387,6 +388,7 @@ check_box_toggle_id = { frame = [], registers = [] }
 choice_grid_attach = { frame = [], registers = [] }
 choice_grid_attach_thunk = { frame = [], registers = [] }
 choice_grid_construct = { frame = [], registers = [] }
+choice_grid_destruct = { frame = [], registers = [] }
 choice_grid_draw_item = { frame = [], registers = [] }
 choice_grid_find = { frame = [], registers = [] }
 choice_grid_id_at = { frame = [], registers = [] }
@@ -434,6 +436,7 @@ citizen_art_load_texts = { frame = [], registers = [] }
 citizen_assimilate = { frame = [], registers = [] }
 citizen_delete = { frame = [], registers = [] }
 citizen_destruct = { frame = [], registers = [] }
+citizen_head_sprite = { frame = [], registers = [] }
 citizen_init = { frame = [], registers = [] }
 citizen_is_specialist = { frame = [], registers = [] }
 citizen_item_delete = { frame = [], registers = [] }
@@ -695,6 +698,7 @@ city_set_flip_grace = { frame = [], registers = [] }
 city_set_landmass_rally = { frame = [], registers = [] }
 city_set_production = { frame = [], registers = [] }
 city_set_shields = { frame = [], registers = [] }
+city_set_tile_worked = { frame = [], registers = [] }
 city_set_up = { frame = [], registers = [] }
 city_shields_toward_order = { frame = [], registers = [] }
 city_show_production_done = { frame = [], registers = [] }
@@ -721,6 +725,7 @@ city_update_culture = { frame = [], registers = [] }
 city_update_food_consumption = { frame = [], registers = ["ecx"] }
 city_upgrade_type = { frame = [], registers = [] }
 city_wealth_income = { frame = [], registers = [] }
+city_worker_of_tile = { frame = [], registers = [] }
 city_worst_worked_tile = { frame = [], registers = [] }
 city_write = { frame = [], registers = [] }
 city_zoom_to = { frame = [], registers = [] }
@@ -1555,6 +1560,7 @@ game_delete = { frame = [], registers = [] }
 game_destroy = { frame = [], registers = [] }
 game_end = { frame = [], registers = [] }
 game_free_kind_arrays = { frame = [], registers = [] }
+game_has_debug_bit = { frame = [], registers = [] }
 game_has_setup_kind = { frame = [], registers = [] }
 game_initialize = { frame = [], registers = [] }
 game_is_offline_mp = { frame = [], registers = [] }
@@ -1568,6 +1574,9 @@ game_menu_part_delete = { frame = [], registers = [] }
 game_menu_show = { frame = [], registers = [] }
 game_people_turns = { frame = [], registers = [] }
 game_popup_construct = { frame = [], registers = [] }
+game_popup_delete = { frame = [], registers = [] }
+game_popup_destruct = { frame = [], registers = [] }
+game_popup_surface_delete = { frame = [], registers = [] }
 game_power_ranking = { frame = [], registers = [] }
 game_preferences_for = { frame = [], registers = ["ecx[16:31]"] }
 game_prepare_screens = { frame = [], registers = [] }
@@ -1687,6 +1696,7 @@ improvements_list_slot_74 = { frame = [], registers = [] }
 improvements_list_slot_80 = { frame = [], registers = [] }
 improvements_list_slot_84 = { frame = [], registers = [] }
 ini_file_path = { frame = [], registers = [] }
+ini_file_set_path = { frame = [], registers = [] }
 initialize_map_music = { frame = [], registers = [] }
 input_pause = { frame = [], registers = [] }
 input_timer_destroy = { frame = [], registers = [] }
@@ -2182,6 +2192,7 @@ name_list_free_item = { frame = [], registers = [] }
 name_list_next = { frame = [], registers = [] }
 name_list_seek = { frame = [], registers = [] }
 name_list_sort = { frame = [], registers = [] }
+name_list_vbase_delete = { frame = [], registers = [] }
 name_node_delete = { frame = [], registers = [] }
 neighbor_offset = { frame = [], registers = [] }
 noise_map_at = { frame = [], registers = [] }
@@ -2644,8 +2655,6 @@ player_would_yield_to_demand = { frame = [], registers = [] }
 player_write = { frame = [], registers = [] }
 players_destroy = { frame = [], registers = [] }
 players_initialize = { frame = [], registers = [] }
-popup_15e8_destruct = { frame = [], registers = [] }
-popup_1670_destruct = { frame = [], registers = [] }
 popup_add_choice = { frame = [], registers = [] }
 popup_add_line = { frame = [], registers = [] }
 popup_add_text = { frame = [], registers = [] }
@@ -2675,17 +2684,24 @@ popup_border_top_right_initialize = { frame = [], registers = [] }
 popup_checked = { frame = [], registers = [] }
 popup_choices_construct = { frame = [], registers = [] }
 popup_choices_count = { frame = [], registers = [] }
+popup_choices_delete = { frame = [], registers = [] }
+popup_choices_destruct = { frame = [], registers = [] }
+popup_choices_destruct_members = { frame = [], registers = [] }
 popup_choices_measure = { frame = [], registers = [] }
+popup_choices_part_delete = { frame = [], registers = [] }
 popup_choices_set_allocation = { frame = [], registers = [] }
 popup_choices_set_arena = { frame = [], registers = [] }
 popup_choices_set_kind = { frame = [], registers = [] }
+popup_choices_surface_delete = { frame = [], registers = [] }
 popup_choices_value = { frame = [], registers = [] }
 popup_clear_choices = { frame = [], registers = [] }
 popup_click_region = { frame = [], registers = [] }
 popup_construct = { frame = [], registers = [] }
 popup_defaults_init = { frame = [], registers = [] }
 popup_defaults_release = { frame = [], registers = [] }
+popup_delete = { frame = [], registers = [] }
 popup_destroy = { frame = [], registers = [] }
+popup_destruct = { frame = [], registers = [] }
 popup_draw_picture = { frame = [], registers = [] }
 popup_draw_text = { frame = [], registers = [] }
 popup_form_destroy = { frame = [], registers = [] }
@@ -2730,6 +2746,8 @@ popup_set_text_style2 = { frame = [], registers = [] }
 popup_set_text_style3 = { frame = [], registers = [] }
 popup_set_title = { frame = [], registers = [] }
 popup_show = { frame = [], registers = [] }
+popup_slot_1ac = { frame = [], registers = [] }
+popup_surface_delete = { frame = [], registers = [] }
 popup_take_answer = { frame = [], registers = [] }
 preferences_close = { frame = [], registers = [] }
 preferences_command = { frame = [], registers = [] }
@@ -2805,6 +2823,8 @@ radar_tower_remove = { frame = [], registers = [] }
 radio_list_attach = { frame = [], registers = [] }
 radio_list_chosen = { frame = [], registers = [] }
 radio_list_construct = { frame = [], registers = [] }
+radio_list_delete = { frame = [], registers = [] }
+radio_list_destruct = { frame = [], registers = [] }
 radio_list_draw_row = { frame = [], registers = [] }
 radio_list_forget_hover = { frame = [], registers = [] }
 radio_list_key_down = { frame = [], registers = [] }
@@ -2812,8 +2832,19 @@ radio_list_measure = { frame = [], registers = [] }
 radio_list_mouse_down = { frame = [], registers = [] }
 radio_list_mouse_move = { frame = [], registers = [] }
 radio_list_paint = { frame = [], registers = [] }
+radio_list_part_attach = { frame = [], registers = [] }
+radio_list_part_delete = { frame = [], registers = [] }
+radio_list_part_paint = { frame = [], registers = [] }
 radio_list_refresh = { frame = [], registers = [] }
 radio_list_reset = { frame = [], registers = [] }
+radio_list_slot_58 = { frame = [], registers = [] }
+radio_list_slot_6c = { frame = [], registers = [] }
+radio_list_slot_70 = { frame = [], registers = [] }
+radio_list_slot_78 = { frame = [], registers = [] }
+radio_list_slot_90 = { frame = [], registers = [] }
+radio_list_slot_98 = { frame = [], registers = [] }
+radio_list_slot_f0 = { frame = [], registers = [] }
+radio_list_surface_delete = { frame = [], registers = [] }
 rand = { frame = [], registers = [] }
 random_int = { frame = [], registers = [] }
 random_step = { frame = [], registers = [] }
@@ -3054,6 +3085,7 @@ scroll_bar_create_child_vertical = { frame = [], registers = [] }
 scroll_bar_create_horizontal = { frame = [], registers = [] }
 scroll_bar_create_vertical = { frame = [], registers = [] }
 scroll_bar_delete = { frame = [], registers = [] }
+scroll_bar_destruct = { frame = [], registers = [] }
 scroll_bar_draw = { frame = [], registers = [] }
 scroll_bar_drop = { frame = [], registers = [] }
 scroll_bar_key = { frame = [], registers = [] }
@@ -3290,6 +3322,7 @@ sprite_temporary_construct = { frame = [], registers = [] }
 sprite_temporary_destroy = { frame = [], registers = [] }
 sprite_temporary_initialize = { frame = [], registers = [] }
 sprite_temporary_register = { frame = [], registers = [] }
+sprite_vector_delete = { frame = [], registers = [] }
 sprite_width = { frame = [], registers = [] }
 spy_can_act = { frame = [], registers = [] }
 startup_init = { frame = [], registers = [] }
@@ -3406,6 +3439,7 @@ surface_tile_masked = { frame = [], registers = [] }
 surface_tile_sprite = { frame = [], registers = [] }
 surface_tint = { frame = [], registers = [] }
 surface_vline = { frame = [], registers = [] }
+surface_width = { frame = [], registers = [] }
 surface_wrap = { frame = [], registers = [] }
 surface_wrap_text = { frame = [], registers = [] }
 swap = { frame = [], registers = [] }
@@ -3510,6 +3544,7 @@ text_field_delete = { frame = [], registers = [] }
 text_field_destroy = { frame = [], registers = [] }
 text_field_focus_next = { frame = [], registers = [] }
 text_field_focus_next_thunk = { frame = [], registers = [] }
+text_field_form_destruct = { frame = [], registers = [] }
 text_field_group_set_label = { frame = [], registers = [] }
 text_field_group_set_limits = { frame = [], registers = [] }
 text_field_init = { frame = [], registers = [] }
@@ -3556,6 +3591,7 @@ text_reader_base_destruct = { frame = [], registers = [] }
 text_reader_close = { frame = [], registers = [] }
 text_reader_construct = { frame = [], registers = [] }
 text_reader_construct_sized = { frame = [], registers = [] }
+text_reader_delete = { frame = [], registers = [] }
 text_reader_global_construct = { frame = [], registers = [] }
 text_reader_global_destruct = { frame = [], registers = [] }
 text_reader_global_init = { frame = [], registers = [] }
@@ -3813,6 +3849,7 @@ tutorial_initialize = { frame = [], registers = [] }
 tutorial_popup_delete = { frame = [], registers = [] }
 tutorial_popup_destruct = { frame = [], registers = [] }
 tutorial_set_on = { frame = [], registers = [] }
+tutorial_step = { frame = [], registers = [] }
 tutorial_unload = { frame = [], registers = [] }
 ui_styles_init = { frame = [], registers = [] }
 unit_add_escorter = { frame = [], registers = [] }

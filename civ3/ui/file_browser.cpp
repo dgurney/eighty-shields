@@ -44,7 +44,7 @@
 #endif
 
 CIV3_HAND_WRITTEN(name_list_clear);
-CIV3_RECOMPILED(popup_destruct);
+CIV3_HAND_WRITTEN(popup_destruct);
 CIV3_RECOMPILED(text_param_string);
 CIV3_HAND_WRITTEN(string_trim);
 

@@ -29,7 +29,7 @@ CIV3_HAND_WRITTEN(button_draw);
 CIV3_HAND_WRITTEN(font_get);
 CIV3_HAND_WRITTEN(surface_draw_text_fit_rect_with_font);
 CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_RECOMPILED(game_has_debug_bit);
+CIV3_HAND_WRITTEN(game_has_debug_bit);
 
 namespace {
 

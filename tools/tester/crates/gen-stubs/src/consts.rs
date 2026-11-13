@@ -181,10 +181,10 @@ pub const GAME_JOIN_AT: i64 = DATA + 0xEC;
 // runs as its code), which the stub of the popup's constructor makes the arena of its
 // lists, so that giving it back changes nothing.
 pub const POPUP_PARTS: [&str; 20] = [
-    "popup_destruct", "popup_reset", "table_destruct", "popup_1468_destruct", "popup_1674_destruct",
+    "popup_destruct", "popup_reset", "table_destruct", "popup_choices_destruct", "popup_choices_destruct_members",
     "list_part_destruct", "form_destruct", "name_list_clear", "name_list_base_destruct",
     "arena_list_destruct", "sprite_release", "button_destruct", "button_destruct_members",
-    "button_base_destruct", "arena_destruct", "popup_1670_destruct", "popup_15e8_destruct",
+    "button_base_destruct", "arena_destruct", "text_field_form_destruct", "choice_grid_destruct",
     "check_box_form_part_destruct", "radio_list_reset", "list_box_destruct",
 ];
 // The folders the HLE's registry answers: the install root under the key of

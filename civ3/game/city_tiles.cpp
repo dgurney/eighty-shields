@@ -200,6 +200,31 @@ bool start_working_tile(rc::Cpu& c, City city, int32_t n) {
 	return found;
 }
 
+// The n-th tile put to work (`worked`) or let go, nothing for 0: it joins
+// the city's area or leaves it, and the city's tiles' yields take its own
+// or give them up. The first offsets go to the argument n's slot and the
+// local 0xc below the entry esp, the original's wrap_y inlined; the second
+// to `worked`'s slot and the local 8 (worked) or 4.
+void set_tile_worked(rc::Cpu& c, City city, int32_t n, bool worked) {
+	constexpr uint32_t depth = 0x1c;
+	if (n == 0) return;
+	const Map map = the_map(c);
+	const uint32_t dx = c.esp + 4, dy = c.esp - 0xc;
+	direct_at<map::neighbor_offset>(c, depth, n, gaddr<int32_t>(dx), gaddr<int32_t>(dy));
+	const int32_t x = direct_at<map::wrap_x>(c, depth, map, plus(city.x(), Field<int32_t>(c.mem, dx)));
+	int32_t y = plus(city.y(), Field<int32_t>(c.mem, dy));
+	const int32_t height = map.height();
+	if (map.wrap_flags() & Map::wraps_y) {
+		if (y < 0) y = plus(height, y);
+		else if (y >= height) y = minus(y, height);
+	}
+	if (x < 0 || x >= map.width() || y < 0 || y >= height) return;
+	direct_at<map::tile>(c, depth, map, tile_index(map, x, y)).city_area() =
+	    worked ? static_cast<int16_t>(city.id().get()) : int16_t{-1};
+	const auto [x2, y2] = around(c, depth, c.esp + 8, c.esp - (worked ? 8 : 4), n, city);
+	if (x2 >= 0 && x2 < map.width() && y2 >= 0 && y2 < map.height()) add_yields(c, depth, city, x2, y2, worked);
+}
+
 // The worker of the n-th tile let go of it, which leaves its area; true
 // for none. The offsets are locals 8 and 4 below the entry esp.
 bool stop_working_tile(rc::Cpu& c, City city, int32_t n) {
@@ -322,5 +347,6 @@ CIV3_ADAPTER(city_reset_specialists, civ3::cities::reset_specialists);
 CIV3_ADAPTER(city_make_specialist, civ3::cities::make_specialist);
 CIV3_ADAPTER(city_start_working_tile, civ3::cities::start_working_tile);
 CIV3_ADAPTER(city_stop_working_tile, civ3::cities::stop_working_tile);
+CIV3_ADAPTER(city_set_tile_worked, civ3::cities::set_tile_worked);
 CIV3_ADAPTER(citizen_init, civ3::citizens::init);
 CIV3_ADAPTER(citizen_list_add, civ3::citizens::add_to);

@@ -535,7 +535,7 @@ fn popup_full(cx: &mut Cx, edge: Option<usize>, slots: Slots) -> R<i64> {
     let choices = obj + 0x1468;
     let form = choices + 0x20C;
     // The members' vbtables, which lead to the shared form and list part.
-    cx.st.write(choices, &words(&[cx.places["popup_1468_vtable"], cx.places["popup_choices_vbtable"]]));
+    cx.st.write(choices, &words(&[cx.places["popup_choices_vtable"], cx.places["popup_choices_vbtable"]]));
     cx.st.write(choices + 0x60, &d(cx.places["popup_choices_radio_vbtable"]));
     cx.st.write(choices + 0x84, &d(cx.places["popup_choices_check_vbtable"]));
     cx.st.write(choices + 0x17C, &d(cx.places["popup_choices_field_vbtable"]));
@@ -688,7 +688,7 @@ fn popup_laid(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     cx.st.write(obj + 0x5C4, &d(cx.rng.choice(&[-1, -1, 0, 1, 3])));
     let list = list_box_bytes(cx, edge.map(|e| e % 4), None, &[])?;
     let choices = obj + 0x1468;
-    cx.st.write(choices, &d(cx.places["popup_1468_vtable"]));
+    cx.st.write(choices, &d(cx.places["popup_choices_vtable"]));
     copy_set(cx, &list, 8, 0x58, choices + 8);
     cx.st.write(choices + 0x208, &d(0));
     copy_set(cx, &list, LIST_BOX_FORM, 0x574, choices + 0x20C);

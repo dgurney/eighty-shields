@@ -25,7 +25,7 @@
 #include <cstring>
 
 CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_RECOMPILED(game_has_debug_bit);
+CIV3_HAND_WRITTEN(game_has_debug_bit);
 CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_RECOMPILED(main_screen_center_on);
 CIV3_HAND_WRITTEN(tooltip_hide);

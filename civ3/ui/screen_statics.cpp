@@ -37,7 +37,7 @@ CIV3_HAND_WRITTEN(timer_construct);
 CIV3_HAND_WRITTEN(game_popup_construct);
 CIV3_RECOMPILED(right_click_menu_destruct);
 CIV3_RECOMPILED(history_book_destruct);
-CIV3_RECOMPILED(arena_list_destruct);
+CIV3_HAND_WRITTEN(arena_list_destruct);
 CIV3_RECOMPILED(diplomacy_form_destruct);
 CIV3_HAND_WRITTEN(diplomacy_form_construct);
 CIV3_HAND_WRITTEN(right_click_menu_construct);
@@ -79,10 +79,10 @@ CIV3_HAND_WRITTEN(science_advisor_construct);
 CIV3_HAND_WRITTEN(unused_form_construct);
 CIV3_HAND_WRITTEN(wonder_movie_construct);
 
-CIV3_RECOMPILED(game_popup_destruct);
+CIV3_HAND_WRITTEN(game_popup_destruct);
 CIV3_HAND_WRITTEN(popup_reset);
 CIV3_HAND_WRITTEN(table_destruct);
-CIV3_RECOMPILED(popup_1674_destruct);
+CIV3_HAND_WRITTEN(popup_choices_destruct_members);
 CIV3_HAND_WRITTEN(list_part_destruct);
 CIV3_RECOMPILED(name_list_clear);
 CIV3_RECOMPILED(name_list_base_destruct);
@@ -668,7 +668,7 @@ CIV3_THISCALL(tutorial_popup_destruct, 0) {
 	set_vtables(c, self, globals::popup_base_vtable, globals::popup_part_base_vtable);
 	civ3::method_at(c, depth, civ3_popup_reset, self);
 	civ3::method_at(c, depth, civ3_table_destruct, self + 0x1f1c);
-	civ3::method_at(c, depth, civ3_popup_1674_destruct, self + 0x1674);
+	civ3::method_at(c, depth, civ3_popup_choices_destruct_members, self + 0x1674);
 	civ3::method_at(c, depth, civ3_list_part_destruct, self + 0x1bec);
 	civ3::method_at(c, depth, civ3_form_destruct, self + 0x1674);
 	// Its two lists of names, at 0x1418 and 0x13e8: the list's vtables, its

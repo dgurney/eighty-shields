@@ -351,6 +351,40 @@ issue = 333
 code = [[0x005b2670, 0x005b27e1]]
 unreachable = [0x005b2670]
 
+# Destructors of unwinding only, in the city screen's object file: a button's
+# copy (0x00416800, of button_destruct's code), whose callers are the
+# funclets 0x00656d88 and 0x006570a8 (of city_form_construct, 0x00416170,
+# and city_form_destruct, 0x004168c0) and city_production_button_delete
+# (0x00416890), whose hand-written code (civ3/ui/city_form_life.cpp) calls
+# button_destruct; the destruction of the city screen's list form's members
+# (0x00416860), whose callers are six funclets of the screen's constructor
+# and destructor (0x00656fb3 to 0x006572b8); a thunk to tagged_list_box_destruct
+# (0x004168b0, `jmp 0x004235e0`), whose callers are 0x00416860 and the
+# lists' deleting destructors 0x00427080, 0x004270d0 and 0x004270f0, whose
+# hand-written code calls tagged_list_box_destruct itself; the text
+# reader's destructor (0x00419120), whose 38 callers are all funclets; and
+# the C++ library's string destructor (0x00426340), whose 7 callers are all
+# funclets of the functions that build an out_of_range (0x00425ee0 and the
+# range errors 0x004edbe0 to 0x005b2590). No code or data takes
+# their addresses. The funclets run only while a throw unwinds, and guest
+# throws are fatal (docs/ARCHITECTURE.md, "Exceptions").
+[libraries.city_screen_unwind_destructs]
+title = "City screen destructors of unwinding only"
+issue = 342
+code = [[0x00416800, 0x00416859], [0x00416860, 0x00416882], [0x004168b0, 0x004168b5], [0x00419120, 0x0041912b],
+        [0x00426340, 0x0042637d]]
+unreachable = [0x00416800, 0x00416860, 0x004168b0, 0x00419120, 0x00426340]
+
+# A building's art's kind (0x0054bca0, `mov eax, [ecx]`), whose only caller
+# was city_form_load_improvement_art (0x00425300), which
+# civ3/ui/city_form_methods.cpp reads the field in (ImprovementArt::kind).
+# No code or data takes its address.
+[libraries.improvement_art_inlined]
+title = "The building art's kind, inlined by its caller"
+issue = 342
+code = [[0x0054bca0, 0x0054bca3]]
+unreachable = [0x0054bca0]
+
 # The engine's start options that its only caller's constant flags 0x9a87
 # (0x0056c30b) leave out: the cursor's sprite (0x400) and the sine table
 # (0x4000), whose builders only the start calls, and the table's two
@@ -966,11 +1000,7 @@ vtables = [[0x0066a508, 73], [0x0066b3b0, 5], [0x0066b3c4, 5], [0x0066b3d8, 92],
 # status panel and unit and tile box, the tutorial and the production menu;
 # and the map renderer's constructor, by its name (map_renderer_construct),
 # which is the map's pattern.
-addresses = [0x004df0d0, 0x004d77e0, 0x00552340, 0x00554860, 0x005b0b50, 0x004b6050,
-             # The city screen's code that only its constructor's exception
-             # unwinding reaches (#316): the funclets' calls (0x00656d68,
-             # 0x00657088) of the destruction of its form's members.
-             0x00416800, 0x00416860, 0x004168b0]
+addresses = [0x004df0d0, 0x004d77e0, 0x00552340, 0x00554860, 0x005b0b50, 0x004b6050]
 
 # The game's sound choices and preferences (#275): era and map music,
 # sound setup and the preferences dialog. The engine's sound proxies are

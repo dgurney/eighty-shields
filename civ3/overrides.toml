@@ -814,13 +814,13 @@ sprite_vtable = { address = 0x0066544c }
 # its virtual bases', and those of its part at 0x14c8; the vtables of a
 # list's base and its virtual base, and of the base of name_list_vtable's
 # virtual base; and a button's and its part's.
-popup_1468_vtable = { address = 0x00666a78 }
-popup_1468_vbase_vtable = { address = 0x00666908 }
-popup_1468_vbase_part_vtable = { address = 0x006668f4 }
-popup_1468_vbase2_vtable = { address = 0x006668e8 }
-popup_14c8_vbase_vtable = { address = 0x00666778 }
-popup_14c8_vbase_part_vtable = { address = 0x00666764 }
-popup_14c8_vbase2_vtable = { address = 0x00666758 }
+popup_choices_vtable = { address = 0x00666a78 }
+popup_choices_form_vtable = { address = 0x00666908 }
+popup_choices_surface_vtable = { address = 0x006668f4 }
+popup_choices_part_vtable = { address = 0x006668e8 }
+radio_list_form_vtable = { address = 0x00666778 }
+radio_list_surface_vtable = { address = 0x00666764 }
+radio_list_part_vtable = { address = 0x00666758 }
 name_list_vbase_vtable = { address = 0x00666220 }
 name_list_base_vtable = { address = 0x006653c0, size = 8 }
 name_list_base_vbtable = { address = 0x006653cc, size = 8 }
@@ -1671,6 +1671,7 @@ scenario_base_unit_type_count = { address = 0x009c3d7c }
 scenario_building_count = { address = 0x009c3d80 }
 scenario_good_count = { address = 0x009c3da4 }
 scenario_citizen_count = { address = 0x009c3d88 }
+scenario_default_citizen = { address = 0x009c3d64 }
 scenario_unit_type_count = { address = 0x009c3db0 }
 scenario_biq_major = { address = 0x009c3de0 }
 scenario_biq_minor = { address = 0x009c3de4 }
@@ -2089,6 +2090,11 @@ str_we_love_king = { address = 0x0068640c, size = 11 }
 str_we_love_king_over = { address = 0x006863fc, size = 15 }
 tutorial_file = { address = 0x0072eb88 }
 tutorial_key_civil_disorder = { address = 0x0072ebcc }
+# The keys of the city screen's lessons (tutorial_step).
+tutorial_key_first_city_management = { address = 0x0072ebd8 }
+tutorial_key_production_button = { address = 0x0072ebdc }
+tutorial_key_shields = { address = 0x0072ebe0 }
+tutorial_key_citizens = { address = 0x0072ebe4 }
 # The cities' animations' INIs (effect_animation_load).
 str_animation_plague = { address = 0x00680734, size = 33 }
 str_animation_disorder = { address = 0x0068070c, size = 37 }
@@ -8717,10 +8723,6 @@ level = "native"
 # new city: the connections of the players in the game and not at war with its
 # owner, the owner among them, and the
 # resources recomputed.
-[game_has_debug_bit]
-address = 0x00427310
-recompiled = true
-
 [map_view_refresh]
 address = 0x00578e90
 recompiled = true
@@ -9284,6 +9286,14 @@ level = "readable"
 returns = "none"
 globals = { jgl = "drawing-jgl" }
 
+# The sprite's slot 0, which delete and delete[] call through its vtable
+# with any of the flags (virtual calls).
+[sprite_vector_delete]
+address = 0x00419160
+args = ["ecx=drawing-sprite-deleted", "drawing-sprite-delete-flags"]
+globals = { jgl = "drawing-jgl" }
+level = "readable"
+
 [flc_destruct]
 address = 0x004c8c80
 recompiled = true
@@ -9532,6 +9542,16 @@ level = "native"
 address = 0x005b1830
 args = ["ecx=tutorial-lessons", "turn-city"]
 globals = { map = "map-world", tutorial_file = "image", tutorial_key_civil_disorder = "image" }
+returns = "al"
+level = "native"
+
+# The city screen's lessons (civ3/game/city_disorder.cpp), which its one
+# caller, city_form_show (civ3/ui/city_form.cpp), asks where the tutorial
+# runs outside a network game, with the global screen drawn as it shows.
+[tutorial_step]
+address = 0x005b18c0
+args = ["ecx=tutorial-lessons"]
+globals = { map = "map-world", map_zoomed = "map-view", city_form = "city-form-at-global-lists", tutorial_file = "image", tutorial_key_first_city_management = "image", tutorial_key_production_button = "image", tutorial_key_shields = "image", tutorial_key_citizens = "image" }
 returns = "al"
 level = "native"
 
@@ -10296,6 +10316,26 @@ globals = { map = "map-world" }
 returns = "al"
 level = "native"
 
+# The citizen that works a tile: its one caller, city_form_hover_tile
+# (0x004205b0, civ3/ui/city_form_methods.cpp), passes the tile's index of
+# the city's 21 after it has left out the others (n >= 21 or n < 0).
+[city_worker_of_tile]
+address = 0x004bbe60
+args = ["ecx=turn-city", "span:0,20"]
+globals = { map = "map-world" }
+level = "native"
+
+# A citizen's head in the citizens' art (civ3/ui/scenario_art.cpp), which
+# reads nothing but the scenario's default citizen: its arithmetic wraps for
+# any era, mood and fourth argument. The kinds are CTZN indices, which the
+# code does not bound; the span is the shipped rules' five and a few more,
+# so that both branches of the default citizen's test are taken.
+[citizen_head_sprite]
+address = 0x004abc90
+args = ["ecx=pointer", "int32", "span:0,7", "int32", "int32", "int32"]
+globals = { scenario_default_citizen = "span:0,7" }
+level = "readable"
+
 [city_resisting_citizens]
 address = 0x004bb2a0
 args = ["ecx=turn-city", "only-of:0xffffffff"]
@@ -10380,6 +10420,17 @@ address = 0x004bb6f0
 args = ["ecx=turn-city", "city-neighbor"]
 globals = { map = "map-world", float_100 = "image" }
 returns = "al"
+level = "native"
+
+# A tile put to work or let go: its callers, city_toggle_tile and
+# city_citizen_menu (civ3/ui/city_citizens.cpp), pass a citizen's tile, one
+# of the city's 21, and 0 or 1. It keeps its offsets in its argument slots,
+# which it pops.
+[city_set_tile_worked]
+address = 0x004c2740
+args = ["ecx=turn-city", "city-neighbor", "only-of:0,1"]
+globals = { map = "map-world" }
+returns = "none"
 level = "native"
 
 [city_stop_working_tile]
@@ -10570,10 +10621,6 @@ args = ["ecx=engine-form"]
 globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "form-background-hook", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c" }
 returns = "none"
 level = "readable"
-
-[popup_destruct]
-address = 0x00425a60
-recompiled = true
 
 # the game's popup (C3X's get_popup_form).
 
@@ -13118,10 +13165,6 @@ level = "native"
 # use], a city's upkeep of a turn (its improvements, pollution, culture and
 # yields) [guess: its extent], and an airbase's airlift of the turn
 # cleared (its byte at 0x30, tools/tester/crates/gen-units/src/unit_commands.rs's).
-[popup_1468_destruct]
-address = 0x00425a30
-recompiled = true
-
 [mp_start_revolution]
 address = 0x004731e0
 recompiled = true
@@ -14146,14 +14189,6 @@ level = "native"
 # And the popup's destructor's, which it inlines: the popup's base's, its
 # members' at 0x1674, 0x1bec, 0x13a8 and 0x5a4 [their kinds not known], two
 # arena lists' (that restore the object arena), and two buttons' [guess].
-
-[popup_1674_destruct]
-address = 0x00425850
-recompiled = true
-
-[arena_list_destruct]
-address = 0x00423270
-recompiled = true
 
 [sprite_release]
 address = 0x005f7e80
@@ -15664,6 +15699,11 @@ address = 0x005fc710
 test = "pcx"
 level = "readable"
 
+[surface_width]
+address = 0x00421680
+args = ["ecx=drawing-surface"]
+level = "readable"
+
 [surface_create]
 address = 0x005fc7b0
 test = "pcx"
@@ -15780,6 +15820,11 @@ level = "readable"
 address = 0x0060e7f0
 args = ["ecx=text-reader-buffers"]
 returns = "none"
+level = "readable"
+
+[text_reader_delete]
+address = 0x00419130
+args = ["ecx=text-reader-buffers", "one-of:0,1"]
 level = "readable"
 
 [text_reader_construct_sized]
@@ -19038,6 +19083,15 @@ globals.str_backslash = "image"
 returns = "al"
 level = "native"
 
+# The file's folder and name from a path. Its one caller, the file's
+# constructor (0x00427a00, at 0x00427a5a), passes its own argument on,
+# which its caller 0x00404ab0 does not check.
+[ini_file_set_path]
+address = 0x00427590
+args = ["ecx=ini-file", "ini-file-path"]
+returns = "none"
+level = "native"
+
 # The engine's Windows file box (civ3/engine/file_dialog.cpp): the Save and
 # Load screens' dialogs where conquests.ini has WindowsFileBox, on the host's
 # dialogs. The tester's GetSaveFileNameA and GetOpenFileNameA answer as its
@@ -20064,6 +20118,16 @@ globals = { scenario_rules_choice = "one-of:0x10101,0x10202,0x10201,0x10102,0x10
 returns = "al"
 level = "native"
 
+# Every caller pushes 4 or 8 (the 17 calls of 0x00427310, 6 of 4 and 11 of 8,
+# such as 0x0041b6c0's and 0x004e8908's), and no code or data takes its
+# address.
+[game_has_debug_bit]
+address = 0x00427310
+args = ["ecx=game-debug-bits", "one-of:4,8"]
+globals = { multiplayer_state = "enum:7" }
+returns = "al"
+level = "native"
+
 # The civilization of every call is a RACE record's index, at most 32 records:
 # 0x00484b93's bit of the players' races, 0x0048e0d0's, 0x0054e4c4's,
 # 0x0054e5fa's and 0x0054e755's draws of 1 to the count less one,
@@ -20726,7 +20790,7 @@ globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_
 returns = "none"
 level = "readable"
 
-[popup_15e8_destruct]
+[choice_grid_destruct]
 address = 0x00614630
 args = ["ecx=control-grid-form"]
 globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", name_list_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "vtable:thiscall1@0x0", name_list_base_vtable2 = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable2 = "vtable:thiscall1@0x0", choice_grid_names_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", choice_grid_names_vbase_vtable = "vtable:thiscall1@0x0", object_arena = "only-of:0", list_part_image_defaults = "image", list_part_live_defaults = "control-list-live-defaults", choice_grid_frame_color = "one-of:0x80004200,0x80008400", jgl = "drawing-jgl", region_entry_vtable = "vtable:thiscall1@0x0", region_entries_moving = "only-of:0", region_map_vtable = "image" }
@@ -21071,7 +21135,7 @@ args = ["ecx=text-field-group-made"]
 returns = "none"
 level = "readable"
 
-[popup_1670_destruct]
+[text_field_form_destruct]
 address = 0x0061f540
 args = ["ecx=text-field-group-made-form"]
 returns = "none"
@@ -21154,6 +21218,67 @@ address = 0x004233d0
 args = ["ecx=name-list"]
 returns = "none"
 level = "native"
+
+# The popup's destructor and the game popup's, their deleting destructors
+# and the popup's slot 0x1ac (civ3/ui/game_popup.cpp).
+[popup_destruct]
+address = 0x00425a60
+args = ["ecx=popup-destructed"]
+globals = { name_list_vbtable = "image", jgl = "drawing-jgl" }
+returns = "none"
+level = "readable"
+
+[popup_delete]
+address = 0x00425ec0
+args = ["ecx=popup-destructed", "one-of:0,1"]
+globals = { name_list_vbtable = "image", jgl = "drawing-jgl" }
+level = "readable"
+
+[popup_surface_delete]
+address = 0x00427300
+args = ["ecx=popup-destructed-surface", "one-of:0,1"]
+globals = { name_list_vbtable = "image", jgl = "drawing-jgl" }
+level = "readable"
+
+[game_popup_destruct]
+address = 0x00427360
+args = ["ecx=popup-destructed"]
+globals = { name_list_vbtable = "image", jgl = "drawing-jgl" }
+returns = "none"
+level = "readable"
+
+[game_popup_delete]
+address = 0x00427340
+args = ["ecx=popup-destructed", "one-of:0,1"]
+globals = { name_list_vbtable = "image", jgl = "drawing-jgl" }
+level = "readable"
+
+[game_popup_surface_delete]
+address = 0x00426ec0
+args = ["ecx=popup-destructed-surface", "one-of:0,1"]
+globals = { name_list_vbtable = "image", jgl = "drawing-jgl" }
+level = "readable"
+
+[popup_slot_1ac]
+address = 0x00425eb0
+args = ["ecx=pointer", "int32"]
+returns = "al"
+level = "readable"
+
+# The destructor of a name list's arena part, its virtual base, and the
+# list's deleting destructor through that base (civ3/ui/name_list.cpp).
+[arena_list_destruct]
+address = 0x00423270
+args = ["ecx=name-list-arena"]
+globals = { name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "image" }
+returns = "none"
+level = "readable"
+
+[name_list_vbase_delete]
+address = 0x00423220
+args = ["ecx=name-list-arena", "one-of:0,1"]
+globals = { name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_list_vbase_vtable = "vtable:thiscall1@0x0", name_list_base_vtable = "vtable:thiscall1@0x0,thiscall1@0x4", name_list_base_vbase_vtable = "vtable:thiscall1@0x0", name_item_vtable = "vtable:thiscall1@0x0", name_node_vtable = "vtable:thiscall1@0x0", arena_object_vtable = "image" }
+level = "readable"
 
 # Its calls' indices: a sort's from 0 (0x0061bb15, 0x0061bb24), and
 # list_box_find's cursor index back (civ3/ui/list_box.cpp), which the list's
@@ -21923,10 +22048,6 @@ returns = "none"
 heap = 0x10000
 level = "native"
 
-[surface_width]
-address = 0x00421680
-recompiled = true
-
 [city_form_refresh]
 address = 0x0041c0b0
 args = ["ecx=city-form"]
@@ -21991,10 +22112,6 @@ args = ["ecx=city-draw-city", "drawing-surface", "city-draw-rect", "bool"]
 globals = { map = "map-world", map_zoomed = "map-view", jgl = "object:jgl_is_rgb565@0xb4", scenario_governments = "city-form-governments", unit_icons = "city-form-unit-icons" }
 returns = "none"
 level = "native"
-
-[tutorial_step]
-address = 0x005b18c0
-recompiled = true
 
 [city_form_close]
 address = 0x00421b20
@@ -22140,10 +22257,6 @@ level = "native"
 
 # The city's first worker of the `n`th tile of its area, of the citizens who
 # neither resist nor specialize (city_citizens.cpp inlines the same search).
-[city_worker_of_tile]
-address = 0x004bbe60
-recompiled = true
-
 [window_show_tip]
 address = 0x00609bf0
 args = ["ecx=window-tree", "window-tip-text", "window-tip-anchor"]
@@ -22231,10 +22344,6 @@ level = "native"
 # record's kind (0 the first column, 1 by era, 2 by culture group) and its
 # row, which the linker also folded into two vtables' slots (0x006654c4,
 # 0x00665500) that answer a dword at 4.
-[improvement_art_kind]
-address = 0x0054bca0
-recompiled = true
-
 [improvement_art_row]
 address = 0x0054bcb0
 recompiled = true
@@ -22364,6 +22473,13 @@ level = "readable"
 address = 0x0060cd50
 args = ["ecx=control-scroll-bar"]
 globals = { form_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", form_surface_vtable = "image", popup_background_hook = "only-of:0", window_vtable = "vtable:thiscall1@0,thiscall0@8,thiscall0@0x10,window_detach_bar@0x1c", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image" }
+returns = "none"
+level = "readable"
+
+# The destructor (civ3/ui/scroll_bar_input.cpp).
+[scroll_bar_destruct]
+address = 0x004243f0
+args = ["ecx=control-scroll-bar"]
 returns = "none"
 level = "readable"
 
@@ -23006,10 +23122,6 @@ returns = "none"
 level = "native"
 
 # A tile of the city's area (by its index) worked or let go.
-[city_set_tile_worked]
-address = 0x004c2740
-recompiled = true
-
 # The network's message of a specialist's new kind (the citizen, the city's
 # id, the kind).
 [mp_send_specialist_type]
@@ -23908,10 +24020,6 @@ returns = "eax"
 level = "native"
 
 # A sprite's vector deleting destructor (its vtable's slot 0).
-[sprite_vector_delete]
-address = 0x00419160
-recompiled = true
-
 # A network game's message of a change of the science (1) or luxury (0) rate.
 [mp_send_rate_change]
 address = 0x00471de0
@@ -24584,10 +24692,6 @@ recompiled = true
 
 # The head of a citizen (citizen_art's sprite) by its owner's era, its
 # worker type, its mood, its 0x12c and its race's culture group.
-[citizen_head_sprite]
-address = 0x004abc90
-recompiled = true
-
 [military_advisor_draw_maintenance]
 address = 0x0056e830
 args = ["ecx=military-form"]
@@ -25515,10 +25619,6 @@ address = 0x004a0090
 args = ["ecx=static-object:popup_form:0x26b4"]
 returns = "eax"
 level = "readable"
-
-[game_popup_destruct]
-address = 0x00427360
-recompiled = true
 
 [player_has_treaty]
 address = 0x0051c9a0
@@ -26713,10 +26813,6 @@ level = "native"
 # member at 0x14c8 (#342).
 [append_trait_name]
 address = 0x0052d820
-recompiled = true
-
-[popup_14c8_destruct]
-address = 0x004259d0
 recompiled = true
 
 # What the main menu calls (game_start): whether the Conquests screen's
@@ -30879,10 +30975,6 @@ recompiled = true
 
 
 
-[scroll_bar_destruct]
-address = 0x004243f0
-recompiled = true
-
 [engine_check_box_sprite_first_initialize]
 address = 0x0061dd10
 args = []
@@ -31317,6 +31409,83 @@ globals = { jgl = "drawing-jgl" }
 returns = "none"
 level = "readable"
 
+# The radio list's own destructor and the deleting destructors and slots of
+# its vtables (civ3/ui/radio_list.cpp): the form's (radio_list_form_vtable),
+# its surface's and its list part's.
+[radio_list_destruct]
+address = 0x004259d0
+args = ["ecx=radio-list-form"]
+returns = "none"
+level = "native"
+
+[radio_list_delete]
+address = 0x00427110
+args = ["ecx=radio-list-form", "one-of:0,1"]
+level = "readable"
+
+[radio_list_surface_delete]
+address = 0x00427210
+args = ["ecx=radio-list-surface", "one-of:0,1"]
+level = "readable"
+
+[radio_list_part_delete]
+address = 0x00427230
+args = ["ecx=radio-list-part", "one-of:0,1"]
+level = "readable"
+
+[radio_list_slot_58]
+address = 0x004271a0
+args = ["ecx=radio-list-drawn-form"]
+globals = { jgl = "drawing-jgl" }
+returns = "none"
+level = "readable"
+
+[radio_list_slot_6c]
+address = 0x004271b0
+args = ["ecx=radio-list-drawn-form", "choice-x", "choice-y"]
+returns = "none"
+level = "readable"
+
+[radio_list_slot_70]
+address = 0x004271c0
+args = ["ecx=radio-list-form", "span:-257,1280", "span:-257,1024"]
+level = "readable"
+
+[radio_list_slot_78]
+address = 0x004271d0
+args = ["ecx=radio-list-drawn-form", "choice-press-x", "choice-press-y"]
+globals = { jgl = "drawing-jgl" }
+returns = "none"
+level = "readable"
+
+[radio_list_slot_90]
+address = 0x004271e0
+args = ["ecx=radio-list-drawn-form", "choice-key"]
+globals = { jgl = "drawing-jgl" }
+level = "readable"
+
+[radio_list_slot_98]
+address = 0x004271f0
+args = ["ecx=radio-list-form", "int32", "int32"]
+level = "readable"
+
+[radio_list_slot_f0]
+address = 0x00427200
+args = ["ecx=radio-list-form", "only-of:0,1"]
+level = "readable"
+
+[radio_list_part_attach]
+address = 0x00427240
+args = ["ecx=radio-list-part", "control-parent-or-null", "span:0,600", "span:0,500", "one-of:0,4,8,0x20"]
+level = "readable"
+
+[radio_list_part_paint]
+address = 0x00427250
+args = ["ecx=radio-list-drawn-part"]
+globals = { jgl = "drawing-jgl" }
+returns = "none"
+level = "readable"
+
 [radio_list_mouse_down]
 address = 0x0061d440
 args = ["ecx=radio-list-drawn-form", "choice-press-x", "choice-press-y"]
@@ -31347,6 +31516,36 @@ level = "readable"
 [popup_choices_count]
 address = 0x00619b70
 args = ["ecx=popup-choices-full"]
+level = "readable"
+
+# The popup's choices' destructors and deleting destructors
+# (civ3/ui/popup_choices_life.cpp), from the form (its vtable 0x00666908),
+# its surface's (0x006668f4) and its list part's (0x006668e8).
+[popup_choices_destruct]
+address = 0x00425a30
+args = ["ecx=popup-choices-full"]
+returns = "none"
+level = "readable"
+
+[popup_choices_destruct_members]
+address = 0x00425850
+args = ["ecx=popup-choices-form"]
+returns = "none"
+level = "readable"
+
+[popup_choices_delete]
+address = 0x00426cf0
+args = ["ecx=popup-choices-form", "one-of:0,1"]
+level = "readable"
+
+[popup_choices_surface_delete]
+address = 0x00426e60
+args = ["ecx=popup-choices-surface", "one-of:0,1"]
+level = "readable"
+
+[popup_choices_part_delete]
+address = 0x00426e80
+args = ["ecx=popup-choices-part", "one-of:0,1"]
 level = "readable"
 
 [popup_choices_set_allocation]

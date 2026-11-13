@@ -624,9 +624,37 @@ pub fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             }
             int(at)
         }
+        // A sprite, or an array of them as new[] makes it (its count in the dword before it), which
+        // the vector deleting destructor is called with; its flags then of the array's (bit 1).
+        "drawing-sprite-deleted" => {
+            let n = match edge {
+                Some(0) => None,
+                Some(e) => Some([0, 1, 3][e - 1]),
+                None if cx.rng.random() < 0.6 => None,
+                None => Some(cx.rng.randrange_to(4)),
+            };
+            cx.ctx.set(SpriteArray(n.is_some()));
+            let Some(n) = n else { return Ok(Val::Int(value_int(cx, "drawing-sprite", None)?)) };
+            let a = place(cx, 4 + 0x2C * n.max(1))?;
+            cx.st.write(a, &d(n));
+            for k in 0..n {
+                let one = value_int(cx, "drawing-sprite", None)?;
+                let bytes = read(cx, one, 0x2C);
+                cx.st.write(a + 4 + 0x2C * k, &bytes);
+            }
+            int(a + 4)
+        }
+        "drawing-sprite-delete-flags" => {
+            let array = cx.ctx.get::<SpriteArray>().expect("the flags after drawing-sprite-deleted").0;
+            let free = edge_or_randrange(cx, edge, 2);
+            int(if array { 2 } else { 0 } | free as i64)
+        }
         _ => panic!("drawing: no kind {base}"),
     }
 }
+
+/// Whether drawing-sprite-deleted made an array.
+struct SpriteArray(bool);
 
 fn kinds() -> Vec<KindDecl> {
     const FOURS: [&str; 34] = [
@@ -640,6 +668,8 @@ fn kinds() -> Vec<KindDecl> {
     ];
     let mut out: Vec<KindDecl> = FOURS.iter().map(|b| kind(b, 4, GUEST_NAMES)).collect();
     out.push(kind("drawing-decode-target", 1, GUEST_NAMES));
+    out.push(kind("drawing-sprite-deleted", 4, GUEST_NAMES));
+    out.push(KindDecl::new("drawing-sprite-delete-flags", 2));
     out.push(kind("drawing-lut-handle", 1, GUEST_NAMES));
     out
 }

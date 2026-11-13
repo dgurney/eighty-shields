@@ -294,3 +294,10 @@ CIV3_THISCALL(pcx_read, 5) {
 	return r;
 }
 
+
+// The surface's width: its jgl surface's, or 0 without one.
+CIV3_THISCALL(surface_width, 0) {
+	const civ3::Surface surface(c, c.ecx);
+	if (!surface.jgl_surface()) return 0;
+	return civ3::call_virtual(c, surface.jgl_surface(), civ3::jgl_surface::width);
+}

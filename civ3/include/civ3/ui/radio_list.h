@@ -47,4 +47,13 @@ private:
 	uint32_t vbase(uint32_t entry) const { return addr + rc::rd32(mem, vbtable() + entry); }
 };
 
+namespace ui {
+
+// The destructor of the list's own part (0x004259d0), `this` its form: the
+// virtual bases' vtables and vtordisps, then the list's reset.
+void radio_list_destruct(rc::Cpu& c, Form form);
+
+} // namespace ui
 } // namespace civ3
+
+CIV3_NATIVE(thiscall, civ3::ui::radio_list_destruct, radio_list_destruct);

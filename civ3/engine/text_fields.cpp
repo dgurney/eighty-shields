@@ -108,6 +108,16 @@ CIV3_THISCALL(text_reader_base_destruct, 0) {
 	return 0;
 }
 
+// The deleting destructor (slot 0): the reader's vtable put back, its
+// release, then the block freed where the flags' bit 0 asks.
+CIV3_THISCALL(text_reader_delete, 1) {
+	const uint32_t self = c.ecx;
+	rc::wr32(c.mem, self, civ3::globals::text_reader_vtable);
+	civ3::call_method(c, civ3_text_reader_base_destruct, self);
+	if (A(0) & 1) civ3::direct<crt::operator_delete>(c, civ3::gaddr<void>(self));
+	return self;
+}
+
 // The constructor of a reader with buffers of `size` bytes: the global
 // reader's, which its static constructor makes.
 CIV3_THISCALL(text_reader_construct_sized, 1) {

@@ -27,7 +27,32 @@ void put(rc::Cpu& c, uint32_t to, std::string_view s) {
 	RC_AUDIT_WRITE(to, static_cast<uint32_t>(s.size() + 1));
 }
 
+// A copy of the string at `from` on the heap (operator new's), as the
+// original's strlen, new and copy loop make it.
+uint32_t copy_string(rc::Cpu& c, uint32_t from) {
+	const std::string_view text = civ3::ptr(c, from);
+	const uint32_t to = civ3::direct<civ3::crt::operator_new>(c, static_cast<uint32_t>(text.size() + 1)).addr;
+	put(c, to, text);
+	return to;
+}
+
 } // namespace
+
+void civ3::ini_file::set_path(rc::Cpu& c, IniFile file, gaddr<char> path) {
+	if (!path.addr) return;
+	if (file.name().get()) civ3::direct<crt::operator_delete>(c, gaddr<void>(file.name().get()));
+	char* const slash = std::strrchr(civ3::ptr(c, path.addr), '\\');
+	if (!slash) {
+		file.name().set(copy_string(c, path.addr));
+		return;
+	}
+	const uint32_t at = path.addr + static_cast<uint32_t>(slash - civ3::ptr(c, path.addr));
+	rc::wr8(c.mem, at, 0);
+	if (file.folder().get()) civ3::direct<crt::operator_delete>(c, gaddr<void>(file.folder().get()));
+	file.folder().set(copy_string(c, path.addr));
+	rc::wr8(c.mem, at, '\\');
+	file.name().set(copy_string(c, at + 1));
+}
 
 bool civ3::ini_file::path(rc::Cpu& c, IniFile file) {
 	if (!file.folder().get()) {
@@ -46,3 +71,4 @@ bool civ3::ini_file::path(rc::Cpu& c, IniFile file) {
 }
 
 CIV3_ADAPTER(ini_file_path, civ3::ini_file::path);
+CIV3_ADAPTER(ini_file_set_path, civ3::ini_file::set_path);

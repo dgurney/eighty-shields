@@ -41,7 +41,7 @@
 
 CIV3_RECOMPILED(get_popup_form);
 CIV3_RECOMPILED(popup_show);
-CIV3_RECOMPILED(game_has_debug_bit);
+CIV3_HAND_WRITTEN(game_has_debug_bit);
 CIV3_HAND_WRITTEN(unit_owner_on_military_map_of);
 CIV3_RECOMPILED(main_screen_show_tile);
 CIV3_RECOMPILED(main_screen_tile_on_screen);

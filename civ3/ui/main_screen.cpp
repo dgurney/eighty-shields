@@ -149,7 +149,7 @@ CIV3_HAND_WRITTEN(player_sees_tile);
 CIV3_HAND_WRITTEN(operator_new);
 CIV3_HAND_WRITTEN(operator_delete);
 CIV3_HAND_WRITTEN(string_trim);
-CIV3_RECOMPILED(game_has_debug_bit);
+CIV3_HAND_WRITTEN(game_has_debug_bit);
 CIV3_HAND_WRITTEN(tile_first_unit_at);
 CIV3_RECOMPILED(main_screen_hides_unit);
 CIV3_RECOMPILED(menu_unit_items_erase);

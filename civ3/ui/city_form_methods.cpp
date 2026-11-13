@@ -24,6 +24,7 @@
 #include "civ3/override.h"
 #include "civ3/ui/city_draw.h"
 #include "civ3/ui/city_form.h"
+#include "civ3/ui/interface_art.h"
 #include "civ3/ui/controls.h"
 #include "civ3/ui/list_part.h"
 #include "civ3/game/labels.h"
@@ -62,10 +63,9 @@ CIV3_HAND_WRITTEN(feedback_on);
 CIV3_HAND_WRITTEN(feedback_play);
 CIV3_RECOMPILED(main_screen_tile_from_point);
 CIV3_HAND_WRITTEN(map_neighbor_index);
-CIV3_RECOMPILED(city_worker_of_tile);
+CIV3_HAND_WRITTEN(city_worker_of_tile);
 CIV3_RECOMPILED(map_draw_tile_yields);
 CIV3_RECOMPILED(scroll_bar_defaults_small);
-CIV3_RECOMPILED(improvement_art_kind);
 CIV3_RECOMPILED(improvement_art_row);
 CIV3_HAND_WRITTEN(window_set_font);
 CIV3_HAND_WRITTEN(window_set_text_color);
@@ -768,7 +768,7 @@ void city_form_load_improvement_art(rc::Cpu& c, CityForm self) {
 	// A building's column in the art: of its era, of its culture group, or the
 	// first, by its art's kind; its row its art's.
 	const auto column = [&](uint32_t art) -> int32_t {
-		switch (static_cast<int32_t>(method_at(c, depth, civ3_improvement_art_kind, art))) {
+		switch (civ3::ImprovementArt(c, art).kind().get()) {
 		case 1: return self.era();
 		case 2: return self.culture_group();
 		default: return 0;

@@ -4,6 +4,16 @@ use super::Unreachable;
 
 pub static EXCEPTIONS: &[Unreachable] = &[
     Unreachable {
+        name: "popup_choices_destruct_members",
+        blocks: &[0x00425905, 0x00425923, 0x00425941, 0x0042595C],
+        reason: "the null tests of `this` less 0x20c that its casts to the members compile to: its `this` is the choices' form, 0x20c into the choices, never 0x20c: each of its 78 calls passes a member's address, the choices' form (popup_choices_destruct's 0x00425a3c, civ3/ui/popup_choices_life.cpp, and the deleting destructor's 0x00426d10) or a popup's member at 0x1674 of a popup in a global or in its caller's frame (popup_destruct's 0x00425abb, game_popup_destruct's 0x004273d0 and the inlined destructors of the popups that functions make on their stacks)",
+    },
+    Unreachable {
+        name: "arena_list_destruct",
+        blocks: &[0x0042334B, 0x00423354, 0x0042336C, 0x00423379, 0x00423386, 0x00423395, 0x004233A3],
+        reason: "the base's inlined clear of a list with a first node: the list's own clear before it (0x004232a9 to 0x0042331f) leaves the first node none whether it found one or not, and what it calls between (the list's slot 4, which frees an item's name, and the items' and nodes' deleting destructors) adds no node",
+    },
+    Unreachable {
         name: "flavor_vector_insert",
         blocks: &[
             0x0052D97F, 0x0052DA14, 0x0052DA1C, 0x0052DA20, 0x0052DAF9, 0x0052DB01, 0x0052DB05, 0x0052DB1B, 0x0052DB5F,
@@ -731,7 +741,7 @@ pub static EXCEPTIONS: &[Unreachable] = &[
         reason: "its one caller, popup_choices_construct, makes it a part of the choices and passes 0 for a complete object (0x0061920e): the construction of its virtual bases runs in no game",
     },
     Unreachable {
-        name: "popup_15e8_destruct",
+        name: "choice_grid_destruct",
         blocks: &[0x006146E0, 0x006146EB, 0x006146EC, 0x00614704, 0x00614714, 0x00614721, 0x0061472F, 0x00614745, 0x00614746],
         reason: "the reset it calls first (0x006146b7) clears the pictures' list (0x00614816), so the list's own destructor's inlined clear finds no node",
     },

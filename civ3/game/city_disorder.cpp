@@ -14,6 +14,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/game/tutorial.h"
 #include "civ3/override.h"
+#include "civ3/ui/city_form.h"
 #include "civ3/ui/popup.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
@@ -24,6 +25,9 @@ CIV3_RECOMPILED(main_screen_disorder_report);
 CIV3_RECOMPILED(main_screen_redraw_explored_tile);
 CIV3_RECOMPILED(unit_animation_release);
 CIV3_HAND_WRITTEN(popup_show);
+CIV3_HAND_WRITTEN(window_shown);
+CIV3_HAND_WRITTEN(window_refresh);
+CIV3_HAND_WRITTEN(window_move);
 CIV3_HAND_WRITTEN(rand);
 CIV3_HAND_WRITTEN(play_sound_effect);
 
@@ -76,6 +80,64 @@ bool disorder_lesson(rc::Cpu& c, Tutorial self, City city) {
 		method_at(c, depth, civ3_popup_show, popup, {0, 0});
 	}
 	self.disorder_lessons() += 1;
+	return true;
+}
+
+bool city_screen_lessons(rc::Cpu& c, Tutorial self) {
+	if (self.city_lessons()[0]) return false;
+	const CityForm form(c, globals::city_form);
+	const uint32_t popup = self.addr + Tutorial::popup_at;
+	// A lesson: its text from text\tutorial.txt shown where the tutorial
+	// runs, while its flag of what shows is set; `before` what it does
+	// before the show.
+	const auto lesson = [&](auto before) {
+		if (!self.on()) return;
+		const uint32_t file = rc::rd32(c.mem, globals::tutorial_file);
+		const gaddr<char> path = direct<paths::scenario_resolve>(c, the_scenario(c), gaddr<const char>(file), true);
+		before(path);
+		direct<ui::popup_show>(c, Popup(c, popup), 0, 0);
+	};
+	const auto text = [&](uint32_t key) {
+		return [&, key](gaddr<char> path) {
+			direct<ui::popup_set_text_key>(c, Popup(c, popup), gaddr<const char>(path.addr), gaddr<const char>(key), -1, 0, 0u);
+		};
+	};
+	// The screen drawn anew after a lesson: refreshed where it shows, and its
+	// citizens.
+	const auto redraw = [&] {
+		if (call_method(c, civ3_window_shown, form.addr)) call_method(c, civ3_window_refresh, form.addr);
+		direct<ui::city_form_draw_citizens>(c, form);
+	};
+	const uint32_t first = rc::rd32(c.mem, globals::tutorial_key_first_city_management);
+	lesson(text(first));
+	self.showing()[0] = 1;
+	self.city_lessons()[0] += 1;
+	self.city_lessons_given() = 1;
+	const uint32_t button = rc::rd32(c.mem, globals::tutorial_key_production_button);
+	lesson(text(button));
+	self.showing()[0] = 0;
+	self.city_lessons()[1] += 1;
+	redraw();
+	self.showing()[1] = 1;
+	const uint32_t shields = rc::rd32(c.mem, globals::tutorial_key_shields);
+	lesson([&](gaddr<char> path) {
+		text(shields)(path);
+		const Popup p(c, popup);
+		call_method(c, civ3_window_move, self.addr + 0x2208, {static_cast<uint32_t>(p.want_x().get()), static_cast<uint32_t>(p.want_y().get())});
+		p.flags() |= 1;
+	});
+	self.showing()[1] = 0;
+	self.city_lessons()[2] += 1;
+	redraw();
+	self.showing()[2] = 1;
+	const uint32_t citizens = rc::rd32(c.mem, globals::tutorial_key_citizens);
+	lesson([&](gaddr<char> path) {
+		direct<ui::popup_form_set_text>(c, Popup(c, popup), gaddr<const char>(path.addr), gaddr<const char>(citizens), -1,
+		                                0, 0u, 0);
+	});
+	self.showing()[2] = 0;
+	self.city_lessons()[3] += 1;
+	redraw();
 	return true;
 }
 
@@ -242,5 +304,6 @@ void celebration(rc::Cpu& c, City city) {
 } // namespace civ3::cities
 
 CIV3_ADAPTER(city_celebration, civ3::cities::celebration);
+CIV3_ADAPTER(tutorial_step, civ3::tutorial::city_screen_lessons);
 CIV3_ADAPTER(tutorial_disorder_lesson, civ3::tutorial::disorder_lesson);
 CIV3_ADAPTER(city_disorder, civ3::cities::disorder);

@@ -589,6 +589,9 @@ int32_t count_citizens_of_race(rc::Cpu& c, City city, int32_t race);
 int32_t specialists_of(rc::Cpu& c, City city, int32_t worker_type);
 int32_t citizens_in_mood(rc::Cpu& c, City city, int32_t mood);
 int32_t idle_workers(rc::Cpu& c, City city);
+// The citizen that works the city's tile `tile` (an index of its 21), one
+// of its workers that are no specialists, or none.
+Citizen worker_of_tile(rc::Cpu& c, City city, uint32_t tile);
 
 // More of its queries (civ3/game/city_queries.cpp): its improvements that
 // are not obsolete with a flag; whether it has an improvement that a
@@ -635,6 +638,7 @@ int32_t reset_specialists(rc::Cpu& c, City city, int32_t count, int32_t first);
 bool make_specialist(rc::Cpu& c, City city, Citizen z, int32_t kind);
 bool start_working_tile(rc::Cpu& c, City city, int32_t n);
 bool stop_working_tile(rc::Cpu& c, City city, int32_t n);
+void set_tile_worked(rc::Cpu& c, City city, int32_t n, bool worked);
 
 // The steps of its happiness (civ3/game/city_moods.cpp): its citizens'
 // first moods by its owner's difficulty; the content faces of the wars
@@ -887,6 +891,7 @@ CIV3_NATIVE(thiscall, civ3::cities::count_citizens_of_race, city_count_citizens_
 CIV3_NATIVE(thiscall, civ3::cities::specialists_of, city_specialists_of);
 CIV3_NATIVE(thiscall, civ3::cities::citizens_in_mood, city_citizens_in_state);
 CIV3_NATIVE(thiscall, civ3::cities::idle_workers, city_idle_workers);
+CIV3_NATIVE(thiscall, civ3::cities::worker_of_tile, city_worker_of_tile);
 CIV3_NATIVE(thiscall, civ3::citizens::is_specialist, citizen_is_specialist);
 CIV3_NATIVE(thiscall, civ3::citizens::update_resistance, citizen_update_resistance);
 CIV3_NATIVE(thiscall, civ3::citizens::assimilate, citizen_assimilate);
@@ -914,6 +919,7 @@ CIV3_NATIVE(thiscall, civ3::cities::recompute_food_and_yields, city_recompute_fo
 CIV3_NATIVE(thiscall, civ3::cities::reset_specialists, city_reset_specialists);
 CIV3_NATIVE(thiscall, civ3::cities::make_specialist, city_make_specialist);
 CIV3_NATIVE(thiscall, civ3::cities::start_working_tile, city_start_working_tile);
+CIV3_NATIVE(thiscall, civ3::cities::set_tile_worked, city_set_tile_worked);
 CIV3_NATIVE(thiscall, civ3::cities::stop_working_tile, city_stop_working_tile);
 CIV3_NATIVE(thiscall, civ3::citizens::init, citizen_init);
 CIV3_NATIVE(thiscall, civ3::citizens::add_to, citizen_list_add);

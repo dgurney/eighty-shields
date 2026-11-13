@@ -49,7 +49,7 @@ CIV3_HAND_WRITTEN(text_field_destroy);
 CIV3_HAND_WRITTEN(timer_destruct);
 CIV3_HAND_WRITTEN(sprite_release);
 CIV3_RECOMPILED(text_field_destruct);
-CIV3_RECOMPILED(scroll_bar_destruct);
+CIV3_HAND_WRITTEN(scroll_bar_destruct);
 CIV3_RECOMPILED(message_log_begin_progress);
 CIV3_RECOMPILED(message_log_progress);
 CIV3_RECOMPILED(mp_send_game_setup);

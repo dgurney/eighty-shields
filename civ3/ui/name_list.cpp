@@ -13,7 +13,7 @@
 
 CIV3_HAND_WRITTEN(name_list_add);
 CIV3_HAND_WRITTEN(name_list_clear);
-CIV3_RECOMPILED(arena_list_destruct);
+CIV3_HAND_WRITTEN(arena_list_destruct);
 CIV3_HAND_WRITTEN(arena_alloc);
 
 namespace civ3::ui {
@@ -261,6 +261,29 @@ CIV3_THISCALL(name_item_delete, 1) {
 
 CIV3_ADAPTER(name_list_clear, civ3::ui::name_list_clear);
 CIV3_ADAPTER(name_list_base_construct, civ3::ui::name_list_base_construct);
+
+// The destructor of a list's arena part (its virtual base, `this`): the
+// list's own destructor and its base's, each its vtables, the clear and the
+// index 0, all inlined.
+CIV3_THISCALL(arena_list_destruct, 0) {
+	const civ3::NameList list(c, c.ecx - offsetof(civ3::NameListLayout, base_vtable));
+	list.vtable() = civ3::globals::name_list_vtable;
+	rc::wr32(c.mem, list.addr + 4 + rc::rd32(c.mem, list.vbtable() + 4), civ3::globals::name_list_vbase_vtable);
+	civ3::ui::name_list_clear(c, list);
+	list.index() = 0;
+	civ3::ui::set_base_vtables(c, list);
+	civ3::ui::name_list_clear(c, list);
+	list.index() = 0;
+	return c.eax;
+}
+
+// The list's deleting destructor through its virtual base (that base's
+// slot 0): the arena part's destructor, then the arena object's.
+CIV3_THISCALL(name_list_vbase_delete, 1) {
+	const uint32_t base = c.ecx, list = base - offsetof(civ3::NameListLayout, base_vtable);
+	civ3::call_method(c, civ3_arena_list_destruct, base);
+	return civ3::ui::delete_arena_object(c, list, base, A(0), true);
+}
 CIV3_ADAPTER(name_list_construct, civ3::ui::name_list_construct);
 CIV3_ADAPTER(popup_list_destruct, civ3::ui::name_list_destruct_base);
 CIV3_ADAPTER(name_list_seek, civ3::ui::name_list_seek);

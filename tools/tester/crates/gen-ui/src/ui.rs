@@ -460,6 +460,25 @@ fn show(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     Ok(a)
 }
 
+/// A game popup as its destructors find it: its members are destroyed by stubs (consts::POPUP_PARTS)
+/// but for its two name lists' vbtables, which the inlined destructors read the lists' virtual
+/// bases by, as the constructor (name_list_construct) sets them, and their arena parts' arenas,
+/// which the destructors give back to object_arena: none, as the constructor takes object_arena,
+/// which no popup's construction holds; and the stubs' anchor of the popup made.
+fn popup_destructed(cx: &mut Cx) -> R<i64> {
+    let a = place(cx, 0x26B4)?;
+    let bytes = cx.rng.randbytes(0x26B4);
+    cx.st.write(a, &bytes);
+    for list in [0x13E8, 0x1418] {
+        cx.st.write(a + list + 4, &d(cx.places["name_list_vbtable"]));
+        cx.st.write32(a + list + 0x2C, 0);
+    }
+    // The popup the stub of its constructor anchors (helpers::DROP_POPUP), which the destructors'
+    // stubs drop.
+    cx.st.write32(civ3_gen_stubs::consts::POPUP_ANCHOR, a);
+    Ok(a)
+}
+
 pub fn game_popup(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let a = place(cx, 0x26B4)?;
     let mut obj = Sparse::new(0x26B4);
@@ -1478,6 +1497,9 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             cx.st.write(a, &words(&[cx.places["arena_object_vtable"], arena]));
             int(a)
         }
+        // A list from its arena part, its virtual base (+0x28), which that part's destructor and the
+        // list's deleting destructor through it are called with.
+        "name-list-arena" => int(name_list(cx, edge)? + 0x28),
         "list-box" => int(list_box(cx, edge)?),
         "list-box-base" => int(list_box(cx, edge)? + ui_parts::LIST_BOX_BASE as i64),
         "window" => int(window(cx, edge)?),
@@ -1569,6 +1591,18 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             cx.st.write(at + 0x1C, &[cx.rng.randrange_to(2) as u8]);
             cx.st.write32(at + 0x5C, *cx.rng.choice_ref(&[0, 0, 1, 3]));
             write_table(cx, at + 0xD0, &[(0x170, "thiscall6")])?;
+            if cx.ctx.function == "tutorial_step" {
+                // The city screen's lessons: given or not yet, their counts and flags of what shows,
+                // and its popup's place and flags, which the shields' lesson moves the screen's
+                // window to and sets a bit of.
+                let given = *cx.rng.choice_ref(&[0, 0, 1]);
+                let counts = [given, given, given, given];
+                cx.st.write(at + 0x68, &words(&counts));
+                cx.st.write(at + 0xC4, &words(&[0, 0, 0]));
+                let (x, y) = (cx.rng.randrange(0, 600), cx.rng.randrange(0, 400));
+                cx.st.write(at + 0xD0 + 0x1FD0, &words(&[x, y]));
+                cx.st.write32(at + 0xD0 + 0x1F80, cx.rng.getrandbits(32) & 0x00FF3FFF);
+            }
             int(at)
         }
         "animation-info" => {
@@ -1808,6 +1842,15 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             int(a)
         }
         "game-popup" => int(game_popup(cx, edge)?),
+        "popup-destructed" => int(popup_destructed(cx)?),
+        // The game object with its debug bits, as the cheats' menu and a network game's clear leave
+        // them: none, the reveal's 1, the sees-all 4 and 8, and combinations.
+        "game-debug-bits" => {
+            let at = civ3_gen_world::objects::game_object(cx.rng, cx.lay, cx.st)?;
+            cx.st.write32(at + 0x28, *cx.rng.choice_ref(&[0, 1, 4, 8, 0xC, 0xD]));
+            int(at)
+        }
+        "popup-destructed-surface" => int(popup_destructed(cx)? + 0x274),
         "button-tooltip" => {
             let a = place(cx, 0x6D4)?;
             let mut tip = 0;
@@ -1845,6 +1888,9 @@ fn kinds() -> Vec<KindDecl> {
         KindDecl::new("ui-font", 1),
         KindDecl::new("button-tooltip", 2),
         kind("game-popup", 4, &["thiscall0", "thiscall1"]),
+        KindDecl::new("popup-destructed", 1),
+        KindDecl::new("game-debug-bits", 1),
+        KindDecl::new("popup-destructed-surface", 1),
         kind("popup-form-mark", 1, &["thiscall0", "thiscall1", "popup_text"]),
         kind("dawn-civilizations", 1, &["civ_has_trait", "getter", "civ_free_tech"]).wide(),
         KindDecl::new("name-list", 5),
@@ -1852,6 +1898,7 @@ fn kinds() -> Vec<KindDecl> {
         KindDecl::new("name-list-base-alone", 5),
         KindDecl::new("arena-object", 1),
         KindDecl::new("name-list-being-made", 1),
+        KindDecl::new("name-list-arena", 5),
         KindDecl::new("name-item", 2),
         KindDecl::new("name-list-memory", 1),
         kind("text-field", 3, &["thiscall0"]),
@@ -1938,7 +1985,7 @@ pub fn module() -> Module {
         value(cx, k.base, edge)
     });
     // The kinds whose lists the name lists' copies are in.
-    m.copies = vec![CopyRule { slot: "scenario_list", names: &[], bases: &["popup-texts", "name-list", "list-box", "list-box-base"] }];
+    m.copies = vec![CopyRule { slot: "scenario_list", names: &[], bases: &["popup-texts", "name-list", "name-list-arena", "list-box", "list-box-base"] }];
     m.hooks = vec![Hook { slot: "map_cities", when: |name, _| matches!(name, "city_at" | "main_screen_right_click_tile"), run: map_cities }];
     m
 }

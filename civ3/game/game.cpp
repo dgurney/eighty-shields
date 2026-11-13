@@ -12,6 +12,7 @@
 #include <climits>
 
 CIV3_HAND_WRITTEN(is_single_player);
+CIV3_HAND_WRITTEN(is_multiplayer);
 
 namespace civ3::game {
 
@@ -60,6 +61,11 @@ bool has_setup_kind(rc::Cpu& c, Game, uint8_t kinds) {
 	const Scenario s = the_scenario(c);
 	if ((kinds & 2) && !(s.loaded() && s.rules_kind() && s.default_rules_kind() == s.rules_kind())) has = true;
 	return has;
+}
+
+bool has_debug_bit(rc::Cpu& c, Game self, uint32_t bits) {
+	if (static_cast<uint8_t>(call(c, civ3_is_multiplayer))) self.debug_bits() &= ~0xcu;
+	return (self.debug_bits() & bits) == bits;
 }
 
 // The preferences' bits that an air unit's battle in a network game leaves
@@ -123,5 +129,6 @@ CIV3_ADAPTER(game_set_wonder_built, civ3::game::set_wonder_built);
 CIV3_ADAPTER(game_ai_trade_margin, civ3::game::ai_trade_margin);
 CIV3_ADAPTER(game_wonder_built, civ3::game::wonder_built);
 CIV3_ADAPTER(game_has_setup_kind, civ3::game::has_setup_kind);
+CIV3_ADAPTER(game_has_debug_bit, civ3::game::has_debug_bit);
 CIV3_ADAPTER(game_preferences_for, civ3::game::preferences_for);
 CIV3_ADAPTER(game_ai_diplomacy, civ3::game::ai_diplomacy);

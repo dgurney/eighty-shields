@@ -37,8 +37,15 @@ namespace ini_file {
 // one byte into the section, as the original's does.
 bool path(rc::Cpu& c, IniFile file);
 
+// The file's folder and name from a path (0x00427590): its name freed, then
+// the path's part after its last '\' the name and the part before it the
+// folder (the old folder freed), or without a '\' the whole path the name
+// and the folder kept; both copies on the heap. Nothing for a null path.
+void set_path(rc::Cpu& c, IniFile file, gaddr<char> path);
+
 } // namespace ini_file
 
 } // namespace civ3
 
 CIV3_NATIVE(thiscall, civ3::ini_file::path, ini_file_path);
+CIV3_NATIVE(thiscall, civ3::ini_file::set_path, ini_file_set_path);

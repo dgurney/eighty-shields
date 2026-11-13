@@ -148,7 +148,7 @@ CIV3_THISCALL(text_field_reset, 0) {
 
 // Its form part's destructor (0x0061f540, `this` the form): its vtables
 // again, then the reset.
-CIV3_THISCALL(popup_1670_destruct, 0) {
+CIV3_THISCALL(text_field_form_destruct, 0) {
 	const uint32_t self = c.ecx - 0x8c;
 	set_vtables(c, self);
 	return civ3::call_method(c, civ3_text_field_reset, self);

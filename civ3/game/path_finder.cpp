@@ -21,7 +21,7 @@
 #include <algorithm>
 
 CIV3_RECOMPILED(tile_first_unit_at);
-CIV3_RECOMPILED(game_has_debug_bit);
+CIV3_HAND_WRITTEN(game_has_debug_bit);
 
 namespace {
 

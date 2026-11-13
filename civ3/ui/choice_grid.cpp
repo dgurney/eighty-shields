@@ -229,7 +229,7 @@ CIV3_THISCALL(choice_grid_reset, 0) {
 }
 
 // The destructor, entered at the form.
-CIV3_THISCALL(popup_15e8_destruct, 0) {
+CIV3_THISCALL(choice_grid_destruct, 0) {
 	const uint32_t grid = grid_at_form(c.ecx);
 	set_vtables(c, grid);
 	civ3::call_method(c, civ3_choice_grid_reset, grid);

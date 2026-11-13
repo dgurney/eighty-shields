@@ -173,12 +173,22 @@ int32_t idle_workers(rc::Cpu& c, City city) {
 	});
 }
 
+Citizen worker_of_tile(rc::Cpu& c, City city, uint32_t tile) {
+	const IdList zs = city.citizens();
+	for (int32_t i = 0; i <= zs.last(); ++i) {
+		const Citizen z(c, zs.object(i));
+		if (z && !z.status() && !direct<citizens::is_specialist>(c, z) && uint32_t{z.tile()} == tile) return z;
+	}
+	return Citizen(c, 0);
+}
+
 } // namespace civ3::cities
 
 CIV3_ADAPTER(citizen_update_resistance, civ3::citizens::update_resistance);
 CIV3_ADAPTER(citizen_set_tip, civ3::citizens::set_tip);
 CIV3_ADAPTER(citizen_assimilate, civ3::citizens::assimilate);
 CIV3_ADAPTER(citizen_is_specialist, civ3::citizens::is_specialist);
+CIV3_ADAPTER(city_worker_of_tile, civ3::cities::worker_of_tile);
 CIV3_ADAPTER(city_resisting_citizens, civ3::cities::resisting_citizens);
 CIV3_ADAPTER(city_citizen_count, civ3::cities::citizen_count);
 CIV3_ADAPTER(city_count_citizens_of_race, civ3::cities::count_citizens_of_race);

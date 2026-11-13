@@ -75,6 +75,11 @@ why = "the world setup's seed: its number, or a hash of its text (h * 33 + c) th
 # 0x0054fbbc), and the load sequence makes the kind it loaded the default
 # one (scenario_load_sequence, 0x0059ab50, civ3/game/biq/scenario_file.cpp).
 
+["scenario|default_citizen"]
+lo = 0
+hi = 2147483647
+why = "the scenario's load sets it to 0, then to the index of each CTZN record whose first field is set (scenario_load_file, 0x00594290; civ3/game/biq/scenario_file.cpp), of the section's count, which the file gives and nothing checks"
+
 ["scenario|rules_kind"]
 values = [0, 1, 2]
 why = "the new game's popup of the default rules sets 1 or 2 (game_start, 0x0054fbbc: setne cl; inc cl); a scenario of its own rules has 0 (scenario_load_sequence, 0x0059ab50)"

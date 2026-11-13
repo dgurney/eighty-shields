@@ -402,6 +402,10 @@ uint8_t wonder_built(rc::Cpu& c, Game g, int32_t building);
 // bit 0 a map of more than eight civilizations, bit 1 a scenario's rules of
 // its own (not the default rules that it loaded).
 bool has_setup_kind(rc::Cpu& c, Game unread, uint8_t kinds);
+
+// Whether the debug bits hold all of `bits`; in a network game the cheats'
+// bits 4 and 8 are cleared first (0x00427310).
+bool has_debug_bit(rc::Cpu& c, Game self, uint32_t bits);
 // The game's preferences for a unit of a class: without the battles'
 // animations and the like for an air unit (class 2) in a network game.
 uint32_t preferences_for(rc::Cpu& c, Game g, int32_t unit_class);
@@ -509,6 +513,7 @@ CIV3_NATIVE(thiscall, civ3::game::unit_type_kinds, game_unit_type_kinds);
 CIV3_NATIVE(thiscall, civ3::game::tech_kinds, game_tech_kinds);
 CIV3_NATIVE(thiscall, civ3::game::wonder_built, game_wonder_built);
 CIV3_NATIVE(thiscall, civ3::game::has_setup_kind, game_has_setup_kind);
+CIV3_NATIVE(thiscall, civ3::game::has_debug_bit, game_has_debug_bit);
 CIV3_NATIVE(thiscall, civ3::game::preferences_for, game_preferences_for);
 CIV3_NATIVE(thiscall, civ3::game::ai_diplomacy, game_ai_diplomacy);
 CIV3_NATIVE(cdecl, civ3::world::plague, world_plague);

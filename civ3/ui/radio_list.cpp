@@ -5,7 +5,10 @@
 // pictures and colours.
 
 #include "civ3/override.h"
+#include "civ3/crt/runtime.h"
 #include "civ3/ui/check_box.h"
+#include "civ3/ui/list_part.h"
+#include "civ3/ui/radio_list.h"
 
 CIV3_HAND_WRITTEN(form_construct);
 CIV3_HAND_WRITTEN(cursor_refresh);
@@ -18,6 +21,11 @@ CIV3_RECOMPILED(list_part_reset);
 CIV3_RECOMPILED(window_create);
 CIV3_RECOMPILED(radio_list_measure);
 CIV3_RECOMPILED(check_box_measure);
+CIV3_RECOMPILED(form_destruct);
+CIV3_HAND_WRITTEN(radio_list_paint);
+CIV3_HAND_WRITTEN(radio_list_mouse_move);
+CIV3_HAND_WRITTEN(radio_list_mouse_down);
+CIV3_HAND_WRITTEN(radio_list_key_down);
 
 namespace {
 
@@ -67,9 +75,9 @@ CIV3_THISCALL(radio_list_construct, 1) {
 		civ3::call_method(c, civ3_list_part_construct, self + radio_base);
 	}
 	const uint32_t form = vbase(c, self, 4), base = vbase(c, self, 8);
-	rc::wr32(c.mem, form, civ3::globals::popup_14c8_vbase_vtable);
-	rc::wr32(c.mem, form + civ3::Form::surface_at, civ3::globals::popup_14c8_vbase_part_vtable);
-	rc::wr32(c.mem, base, civ3::globals::popup_14c8_vbase2_vtable);
+	rc::wr32(c.mem, form, civ3::globals::radio_list_form_vtable);
+	rc::wr32(c.mem, form + civ3::Form::surface_at, civ3::globals::radio_list_surface_vtable);
+	rc::wr32(c.mem, base, civ3::globals::radio_list_part_vtable);
 	rc::wr32(c.mem, form - 4, form - self - radio_form);
 	rc::wr32(c.mem, base - 4, base - self - radio_base);
 	radio_defaults(c, self);
@@ -143,4 +151,65 @@ CIV3_THISCALL(radio_list_forget_hover, 2) {
 	rc::wr32(c.mem, base + 0xf4, u32(-1));
 	rc::wr32(c.mem, base + 0xf8, u32(-1));
 	return civ3::call_virtual(c, vbase(c, self, 4), civ3::Window::refresh);
+}
+
+void civ3::ui::radio_list_destruct(rc::Cpu& c, Form form) {
+	const uint32_t self = form.addr - radio_form;
+	const uint32_t window = vbase(c, self, 4), base = vbase(c, self, 8);
+	rc::wr32(c.mem, window, civ3::globals::radio_list_form_vtable);
+	rc::wr32(c.mem, window + civ3::Form::surface_at, civ3::globals::radio_list_surface_vtable);
+	rc::wr32(c.mem, base, civ3::globals::radio_list_part_vtable);
+	rc::wr32(c.mem, window - 4, rd(c, rd(c, self) + 4) - radio_form);
+	rc::wr32(c.mem, base - 4, rd(c, rd(c, self) + 8) - radio_base);
+	civ3::call_method(c, civ3_radio_list_reset, self);
+}
+
+CIV3_ADAPTER(radio_list_destruct, civ3::ui::radio_list_destruct);
+
+namespace {
+
+// The deleting destructor (0x00427120), `this` the form: the list's part,
+// then its virtual bases' destructors, the list part's and the form's.
+uint32_t delete_radio_list(rc::Cpu& c, uint32_t form, uint32_t flags) {
+	const uint32_t self = form - radio_form;
+	civ3::ui::radio_list_destruct(c, civ3::Form(c, form));
+	civ3::direct<civ3::ui::list_part_destruct>(c, ListBoxBase(c, self + radio_base));
+	civ3::call_method(c, civ3_form_destruct, form);
+	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(self));
+	return self;
+}
+
+// The thunks of the list's vtables: the form's slots, `this` less the
+// vtordisp before the form; from the surface and the list part, `this`
+// moved back to the form past their vtordisps and places.
+uint32_t form_thunk(rc::Cpu& c) { return c.ecx - rd(c, c.ecx - 4); }
+constexpr uint32_t part_from_form = radio_base - radio_form;
+
+} // namespace
+
+CIV3_THISCALL(radio_list_delete, 1) { return delete_radio_list(c, form_thunk(c), A(0)); }
+CIV3_THISCALL(radio_list_surface_delete, 1) {
+	return delete_radio_list(c, c.ecx - rd(c, c.ecx - civ3::Form::surface_at - 4) - civ3::Form::surface_at, A(0));
+}
+CIV3_THISCALL(radio_list_part_delete, 1) { return delete_radio_list(c, form_thunk(c) - part_from_form, A(0)); }
+CIV3_THISCALL(radio_list_slot_58, 0) { return civ3::call_method(c, civ3_radio_list_paint, form_thunk(c)); }
+CIV3_THISCALL(radio_list_slot_6c, 2) {
+	return civ3::call_method(c, civ3_radio_list_mouse_move, form_thunk(c), {A(0), A(1)});
+}
+CIV3_THISCALL(radio_list_slot_70, 2) {
+	return civ3::call_method(c, civ3_radio_list_forget_hover, form_thunk(c), {A(0), A(1)});
+}
+CIV3_THISCALL(radio_list_slot_78, 2) {
+	return civ3::call_method(c, civ3_radio_list_mouse_down, form_thunk(c), {A(0), A(1)});
+}
+CIV3_THISCALL(radio_list_slot_90, 1) { return civ3::call_method(c, civ3_radio_list_key_down, form_thunk(c), {A(0)}); }
+CIV3_THISCALL(radio_list_slot_98, 2) {
+	return civ3::call_method(c, civ3_radio_list_chosen, form_thunk(c), {A(0), A(1)});
+}
+CIV3_THISCALL(radio_list_slot_f0, 1) { return civ3::call_method(c, civ3_radio_list_refresh, form_thunk(c), {A(0)}); }
+CIV3_THISCALL(radio_list_part_attach, 4) {
+	return civ3::call_method(c, civ3_radio_list_attach, form_thunk(c), {A(0), A(1), A(2), A(3)});
+}
+CIV3_THISCALL(radio_list_part_paint, 0) {
+	return civ3::call_method(c, civ3_radio_list_paint, form_thunk(c) - part_from_form);
 }

@@ -14,7 +14,7 @@ CIV3_HAND_WRITTEN(form_destruct);
 CIV3_HAND_WRITTEN(operator_delete);
 CIV3_HAND_WRITTEN(text_field_paint);
 CIV3_HAND_WRITTEN(text_field_make);
-CIV3_HAND_WRITTEN(popup_1670_destruct);
+CIV3_HAND_WRITTEN(text_field_form_destruct);
 CIV3_RECOMPILED(list_part_destruct);
 
 namespace {
@@ -30,7 +30,7 @@ uint32_t adjusted(rc::Cpu& c, uint32_t at = 4, uint32_t base = 0) {
 // the form's, and the block freed where `flags` asks. Its object, at -0x8c.
 uint32_t destroy(rc::Cpu& c, uint32_t form, uint32_t flags) {
 	const uint32_t object = form - 0x8c;
-	civ3::call_method(c, civ3_popup_1670_destruct, form);
+	civ3::call_method(c, civ3_text_field_form_destruct, form);
 	civ3::call_method(c, civ3_list_part_destruct, object + 0x604);
 	civ3::call_method(c, civ3_form_destruct, form);
 	if (flags & 1) civ3::direct<civ3::crt::operator_delete>(c, object);

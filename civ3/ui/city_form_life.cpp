@@ -28,7 +28,7 @@ CIV3_RECOMPILED(animation_construct);
 CIV3_RECOMPILED(animation_destruct);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_RECOMPILED(mp_poll);
-CIV3_RECOMPILED(scroll_bar_destruct);
+CIV3_HAND_WRITTEN(scroll_bar_destruct);
 CIV3_HAND_WRITTEN(list_box_paint);
 CIV3_HAND_WRITTEN(list_box_mouse_move);
 CIV3_HAND_WRITTEN(list_box_mouse_down);

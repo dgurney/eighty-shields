@@ -83,7 +83,7 @@ CIV3_HAND_WRITTEN(scenario_load);
 CIV3_RECOMPILED(popup_construct);
 CIV3_RECOMPILED(form_construct);
 CIV3_RECOMPILED(form_destruct);
-CIV3_RECOMPILED(popup_destruct);
+CIV3_HAND_WRITTEN(popup_destruct);
 CIV3_RECOMPILED(popup_show);
 CIV3_RECOMPILED(message_log_begin_progress);
 CIV3_HAND_WRITTEN(window_shown);

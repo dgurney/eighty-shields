@@ -24,7 +24,7 @@ CIV3_RECOMPILED(int_vector_resize);
 CIV3_HAND_WRITTEN(scroll_bar_set_position);
 CIV3_HAND_WRITTEN(scroll_bar_set_range);
 CIV3_HAND_WRITTEN(surface_draw_text_right_with_font);
-CIV3_RECOMPILED(game_has_debug_bit);
+CIV3_HAND_WRITTEN(game_has_debug_bit);
 CIV3_RECOMPILED(unit_rows_out_of_range);
 CIV3_HAND_WRITTEN(unit_rows_reset);
 CIV3_HAND_WRITTEN(unit_type_has_ability);

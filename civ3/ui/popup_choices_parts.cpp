@@ -68,10 +68,10 @@ CIV3_THISCALL(popup_choices_construct, 1) {
 	civ3::call_method(c, civ3_text_field_base_construct, self + field, {0});
 	const uint32_t vbtable = rd(c, self + 4);
 	const uint32_t form = self + 4 + rd(c, vbtable + 4), base = self + 4 + rd(c, vbtable + 8);
-	rc::wr32(c.mem, self, civ3::globals::popup_1468_vtable);
-	rc::wr32(c.mem, form, civ3::globals::popup_1468_vbase_vtable);
-	rc::wr32(c.mem, form + civ3::Form::surface_at, civ3::globals::popup_1468_vbase_part_vtable);
-	rc::wr32(c.mem, base, civ3::globals::popup_1468_vbase2_vtable);
+	rc::wr32(c.mem, self, civ3::globals::popup_choices_vtable);
+	rc::wr32(c.mem, form, civ3::globals::popup_choices_form_vtable);
+	rc::wr32(c.mem, form + civ3::Form::surface_at, civ3::globals::popup_choices_surface_vtable);
+	rc::wr32(c.mem, base, civ3::globals::popup_choices_part_vtable);
 	rc::wr32(c.mem, form - 4, form - self - form_at);
 	rc::wr32(c.mem, base - 4, base - self - base_at);
 	return self;

@@ -296,6 +296,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "list-box-drawn-form" | "list-box-x" | "list-box-y" | "list-box-press-x" | "list-box-press-y" | "list-box-key" => list_value(cx, base, edge),
         "radio-list-drawn" => int(drawn(cx, edge, true)?),
         "radio-list-drawn-form" => int(drawn(cx, edge, true)? + cb::RADIO_FORM),
+        "radio-list-drawn-part" => int(drawn(cx, edge, true)? + cb::RADIO_BASE),
         "check-box-drawn" => int(drawn(cx, edge, false)?),
         "choice-row" => {
             let n = keys(cx).choice_count;
@@ -471,6 +472,7 @@ fn kinds() -> Vec<KindDecl> {
     vec![
         kind("radio-list-drawn", 6, &drawn),
         kind("radio-list-drawn-form", 6, &drawn),
+        kind("radio-list-drawn-part", 6, &drawn),
         kind("check-box-drawn", 6, &drawn),
         KindDecl::new("choice-row", 5),
         KindDecl::new("choice-x", 6),

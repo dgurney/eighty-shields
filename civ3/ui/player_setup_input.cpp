@@ -40,8 +40,10 @@ CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(name_list_clear);
 CIV3_HAND_WRITTEN(popup_1670_destruct);
 CIV3_HAND_WRITTEN(popup_15e8_destruct);
+CIV3_HAND_WRITTEN(text_field_form_destruct);
+CIV3_HAND_WRITTEN(choice_grid_destruct);
 CIV3_HAND_WRITTEN(check_box_form_part_destruct);
-CIV3_RECOMPILED(popup_14c8_destruct);
+CIV3_HAND_WRITTEN(radio_list_destruct);
 CIV3_HAND_WRITTEN(list_box_destruct);
 CIV3_HAND_WRITTEN(list_part_destruct);
 
@@ -251,18 +253,18 @@ void destruct_limit_popup(rc::Cpu& c, uint32_t depth, GamePopup p) {
 	};
 	destruct_game_popup_start(c, depth, p);
 	const uint32_t member = p.addr + Popup::choices_at, vbptr = member + 4;
-	rc::wr32(c.mem, member, globals::popup_1468_vtable);
-	set_vbase(vbptr, 1, 0, globals::popup_1468_vbase_vtable);
-	set_vbase(vbptr, 1, 0x274, globals::popup_1468_vbase_part_vtable);
-	set_vbase(vbptr, 2, 0, globals::popup_1468_vbase2_vtable);
+	rc::wr32(c.mem, member, globals::popup_choices_vtable);
+	set_vbase(vbptr, 1, 0, globals::popup_choices_form_vtable);
+	set_vbase(vbptr, 1, 0x274, globals::popup_choices_surface_vtable);
+	set_vbase(vbptr, 2, 0, globals::popup_choices_part_vtable);
 	set_vbase(vbptr, 1, u32(-4), vbase(vbptr, 1) - 0x208);
 	set_vbase(vbptr, 2, u32(-4), vbase(vbptr, 2) - 0x780);
 	// The member's first call, which the linker folded with debug_trace,
 	// does nothing and is left out.
-	method_at(c, depth, civ3_popup_1670_destruct, member + 0x208);
-	method_at(c, depth, civ3_popup_15e8_destruct, member + 0x180);
+	method_at(c, depth, civ3_text_field_form_destruct, member + 0x208);
+	method_at(c, depth, civ3_choice_grid_destruct, member + 0x180);
 	method_at(c, depth, civ3_check_box_form_part_destruct, member + 0xa4);
-	method_at(c, depth, civ3_popup_14c8_destruct, member + 0x88);
+	method_at(c, depth, civ3_radio_list_destruct, member + 0x88);
 	method_at(c, depth, civ3_list_box_destruct, member + 0x64);
 	method_at(c, depth, civ3_list_part_destruct, member + 0x784);
 	method_at(c, depth, civ3_form_destruct, member + 0x20c);

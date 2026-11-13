@@ -12,7 +12,7 @@
 
 CIV3_RECOMPILED(int_vector_insert);
 CIV3_RECOMPILED(vector_out_of_range);
-CIV3_RECOMPILED(game_popup_destruct);
+CIV3_HAND_WRITTEN(game_popup_destruct);
 
 namespace {
 

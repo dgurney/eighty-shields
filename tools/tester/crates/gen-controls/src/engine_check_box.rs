@@ -31,6 +31,9 @@ pub const BASE: i64 = 0x598;
 pub const RADIO_SIZE: i64 = 0x69C;
 pub const RADIO_FORM: i64 = 0x28;
 pub const RADIO_BASE: i64 = 0x5A0;
+// The popup's choices' form and list part, their virtual bases.
+const CHOICES_FORM: i64 = 0x20C;
+const CHOICES_PART: i64 = 0x784;
 pub const NAMES: [&[u8]; 6] = [b"Mute music", b"Show animations", b"Always renegotiate deals", b"x", b"Show animations|F2", b"|right"];
 
 /// The rows' ids, which the box's kinds read and engine_choice_draw counts.
@@ -189,6 +192,19 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         }
         "popup-choices-derived" => int(derived(cx).popup_choices),
         "popup-choices-full" => int(choices(cx, edge, false)?),
+        // The choices from their form, its surface and their list part, which their vtables' slots
+        // are called with: the vtordisps before the form and the list part 0, as the constructor
+        // sets them (0x00619266, 0x00619270).
+        "popup-choices-form" | "popup-choices-surface" | "popup-choices-part" => {
+            let a = choices(cx, edge, false)?;
+            cx.st.write(a + CHOICES_FORM - 4, &d(0));
+            cx.st.write(a + CHOICES_PART - 4, &d(0));
+            int(a + match base {
+                "popup-choices-form" => CHOICES_FORM,
+                "popup-choices-surface" => CHOICES_FORM + 0x274,
+                _ => CHOICES_PART,
+            })
+        }
         "popup-choices-kind" => {
             // popup_show passes the popup's kind (0x00611bc5, its +0x166c), which
             // popup_clear_choices and the script's reader set to 1, 2, 4 or 0x10
@@ -198,6 +214,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         }
         "radio-list" => int(make(cx, edge, RADIO_SIZE, RADIO_FORM, RADIO_BASE)?),
         "radio-list-form" => int(make(cx, edge, RADIO_SIZE, RADIO_FORM, RADIO_BASE)? + RADIO_FORM),
+        "radio-list-surface" => int(make(cx, edge, RADIO_SIZE, RADIO_FORM, RADIO_BASE)? + RADIO_FORM + 0x274),
         "radio-list-part" => int(make(cx, edge, RADIO_SIZE, RADIO_FORM, RADIO_BASE)? + RADIO_BASE),
         "check-box-part" => int(check_box(cx, edge)? + BASE),
         "control-parent-or-null" => {
@@ -287,11 +304,15 @@ fn kinds() -> Vec<KindDecl> {
         KindDecl::new("popup-choices-memory", 1),
         KindDecl::new("popup-choices-derived", 1),
         kind("popup-choices-full", 9, &g),
+        kind("popup-choices-form", 9, &g),
+        kind("popup-choices-surface", 9, &g),
+        kind("popup-choices-part", 9, &g),
         KindDecl::new("popup-choices-kind", 3),
         KindDecl::new("radio-list-memory", 2),
         KindDecl::new("radio-list-derived", 1),
         kind("radio-list", 4, &g),
         kind("radio-list-form", 4, &g),
+        kind("radio-list-surface", 4, &g),
         kind("radio-list-part", 4, &g),
         kind("check-box-part", 4, &g),
         KindDecl::new("control-parent-or-null", 3),

@@ -17,7 +17,7 @@
 #include "civ3/ui/city_form.h"
 
 CIV3_HAND_WRITTEN(clamp_int);
-CIV3_RECOMPILED(citizen_head_sprite);
+CIV3_HAND_WRITTEN(citizen_head_sprite);
 CIV3_HAND_WRITTEN(race_player);
 CIV3_HAND_WRITTEN(unit_is_leader);
 CIV3_RECOMPILED(unit_draw_health_bar);

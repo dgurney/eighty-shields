@@ -26,7 +26,7 @@ CIV3_RECOMPILED(main_screen_mode_target);
 CIV3_RECOMPILED(main_screen_mode_path);
 CIV3_RECOMPILED(main_screen_destruct);
 CIV3_RECOMPILED(right_click_menu_destruct);
-CIV3_RECOMPILED(game_popup_destruct);
+CIV3_HAND_WRITTEN(game_popup_destruct);
 CIV3_RECOMPILED(voice_transmit_start);
 CIV3_RECOMPILED(voice_transmit_stop);
 

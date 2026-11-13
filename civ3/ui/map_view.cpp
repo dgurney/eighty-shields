@@ -23,7 +23,7 @@ CIV3_HAND_WRITTEN(clamp_int);
 CIV3_RECOMPILED(unit_has_escorters);
 CIV3_HAND_WRITTEN(unit_fortification_bonus);
 CIV3_HAND_WRITTEN(window_shown);
-CIV3_RECOMPILED(game_has_debug_bit);
+CIV3_HAND_WRITTEN(game_has_debug_bit);
 CIV3_RECOMPILED(player_has_explored_tile);
 CIV3_RECOMPILED(main_screen_tile_on_screen);
 CIV3_HAND_WRITTEN(player_civ_adjective);

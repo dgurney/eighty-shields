@@ -25,7 +25,7 @@ CIV3_HAND_WRITTEN(popup_clear_choices);
 CIV3_HAND_WRITTEN(popup_set_title);
 CIV3_HAND_WRITTEN(citizen_is_specialist);
 CIV3_HAND_WRITTEN(city_make_specialist);
-CIV3_RECOMPILED(city_set_tile_worked);
+CIV3_HAND_WRITTEN(city_set_tile_worked);
 CIV3_HAND_WRITTEN(city_start_working_tile);
 CIV3_HAND_WRITTEN(city_reset_specialists);
 CIV3_HAND_WRITTEN(city_recompute_food_and_yields);
