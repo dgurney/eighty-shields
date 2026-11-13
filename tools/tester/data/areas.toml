@@ -311,11 +311,16 @@ issue = 341
 code = [[0x00401710, 0x0040171f], [0x00401720, 0x00401746], [0x00401750, 0x004017dd]]
 unreachable = [0x00401710, 0x00401720, 0x00401750]
 
-# The name list's cursor's item (0x004016f0), whose only callers,
-# city_list_right_press (0x00426ff0), scenario_screen_list (0x0059d220),
-# scenario_screen_choose (0x0059f6a0) and check_box_draw_row (0x0061e6e0),
-# are hand-written and read the cursor's item themselves. No code or data
-# takes its address.
+# The name list's cursor's item (0x004016f0). Its calls are all in
+# hand-written functions, which read the cursor's item themselves
+# (NameList::current, behind a test of the list's first node):
+# city_list_right_press (0x00426ff0, its call at 0x004246d4;
+# civ3/ui/city_form_controls.cpp), scenario_screen_list (0x0059d220, at
+# 0x0059d3d8 to 0x0059da49) and scenario_screen_choose (0x0059f6a0, at
+# 0x0059f74a to 0x0059f9db; civ3/game/scenario_list.cpp), and
+# check_box_draw_row (0x0061e6e0, at 0x0061e7ab; cursor_lines in
+# civ3/ui/choice_lists_draw.cpp). `recomp report --functions` lists no
+# function that takes its address and no data slot that holds it.
 [libraries.list_inlined_helpers]
 title = "List helpers inlined by their callers"
 issue = 341
