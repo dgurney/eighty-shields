@@ -57,7 +57,7 @@ CIV3_RECOMPILED(format_text);
 CIV3_RECOMPILED(count_bits);
 CIV3_HAND_WRITTEN(espionage_can_run);
 CIV3_HAND_WRITTEN(scroll_bar_destruct);
-CIV3_RECOMPILED(civilopedia_find_key);
+CIV3_HAND_WRITTEN(civilopedia_find_key);
 CIV3_HAND_WRITTEN(operator_delete);
 
 namespace civ3::ui {

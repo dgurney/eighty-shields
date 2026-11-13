@@ -443,6 +443,7 @@ pub const UI_ORDER: &[&str] = &[
     "setup-limit-entry",
     "civilopedia",
     "pedia-key",
+    "pedia-sort-entry",
     "pedia-name",
     "pedia-file",
     "pedia-row",

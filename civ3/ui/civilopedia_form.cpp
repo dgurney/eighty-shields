@@ -35,7 +35,7 @@ CIV3_HAND_WRITTEN(surface_set_style0);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(window_blit);
 CIV3_HAND_WRITTEN(window_set_cursor);
-CIV3_RECOMPILED(civilopedia_clear);
+CIV3_HAND_WRITTEN(civilopedia_clear);
 
 namespace civ3::ui {
 

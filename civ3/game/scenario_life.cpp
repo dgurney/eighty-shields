@@ -50,7 +50,7 @@ CIV3_HAND_WRITTEN(combo_free_topbar);
 CIV3_HAND_WRITTEN(combo_free_buttons);
 CIV3_RECOMPILED(map_renderer_construct);
 CIV3_RECOMPILED(map_renderer_destruct);
-CIV3_RECOMPILED(civilopedia_clear);
+CIV3_HAND_WRITTEN(civilopedia_clear);
 
 namespace {
 

@@ -1046,6 +1046,8 @@ str_mouseoverright = { address = 0x00684004, size = 15 }
 str_more_civs = { address = 0x0072ad88, size = 15 }
 str_gcon_agreements = { address = 0x00729d4c, size = 16 }
 str_gcon_trade = { address = 0x0072ae8c, size = 11 }
+# The article the Civilopedia's order drops from a name ("THE ").
+str_the = { address = 0x00728c1c, size = 5 }
 foreign_tab_sprite = { address = 0x00b3ee2c, size = 0x2c }
 foreign_deals_sprite = { address = 0x00b3f3d8, size = 0x2c }
 # The other party of the diplomacy form (the form's 0xe98).
@@ -13175,7 +13177,9 @@ level = "readable"
 
 [civilopedia_find_key]
 address = 0x004cbab0
-recompiled = true
+args = ["ecx=civilopedia", "pedia-key"]
+returns = "eax"
+level = "native"
 
 # The splash of a new era (civ3/ui/era_splash.cpp): its show, its vtable's
 # drawing, key, button and timer (0x58, 0x8c, 0xd4 and 0x118 of 0x0066c418),
@@ -26091,11 +26095,15 @@ level = "native"
 # (qsort's comparison).
 [civilopedia_clear]
 address = 0x004c98a0
-recompiled = true
+args = ["ecx=civilopedia"]
+returns = "none"
+level = "native"
 
 [civilopedia_compare]
 address = 0x004cb810
-recompiled = true
+args = ["pedia-sort-entry", "pedia-sort-entry"]
+returns = "eax"
+level = "native"
 
 # The Civilopedia's entries of techs, terrains and worker jobs
 # (civ3/ui/civilopedia_tech.cpp, civilopedia_terrain.cpp and

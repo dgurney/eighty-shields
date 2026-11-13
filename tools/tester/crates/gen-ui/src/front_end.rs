@@ -438,7 +438,8 @@ fn civilopedia(cx: &mut Cx) -> R<i64> {
         }
     }
     let count: i64 = cx.rng.choice(&[0, 1, 3, 5]);
-    let entry_vtable = table(cx, &[(0x8, "thiscall0"), (0x14, "thiscall0")])?;
+    // Its slots: the deleting destructor (0), which the clear calls, and two the screen's own calls.
+    let entry_vtable = table(cx, &[(0x0, "thiscall1"), (0x8, "thiscall0"), (0x14, "thiscall0")])?;
     let mut entries = Sparse::new(4 * (count as usize + 1));
     for k in 0..count as usize + 1 {
         let mut e = Sparse::new(0x134);
@@ -658,6 +659,23 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let name = cx.rng.choice(&names);
             int(string(cx, name)?)
         }
+        // A place holding an entry, as qsort passes the order's comparison two of the entries' array: an
+        // entry of its own, its name with the German letters the order spells out and an article it drops,
+        // or not, and a key.
+        "pedia-sort-entry" => {
+            let names: [&[u8]; 9] = [
+                b"Bronze Working", b"THE WHEEL", b"The Pyramids", b"Stra\xdfe", b"K\xe4se", b"K\xf6ln", b"M\xfcnchen",
+                b"Kase", b"",
+            ];
+            let keys: [&[u8]; 4] = [b"TECH_Bronze_Working", b"PRTO_Warrior", b"tech_bronze_working", b""];
+            let mut e = Sparse::new(0x134);
+            let name = cx.rng.choice(&names);
+            e.put(4, &[name, &[0]].concat());
+            let key = cx.rng.choice(&keys);
+            e.put(0x44, &[key, &[0]].concat());
+            let entry = place_sparse(cx, &e)?;
+            int(place_bytes(cx, &d(entry))?)
+        }
         "pedia-key" => {
             let mut keys = KEYS.to_vec();
             keys.push(b"NONE");
@@ -715,8 +733,9 @@ fn kinds() -> Vec<KindDecl> {
         kind("player-setup", 5, &common::distinct(&[screen, drawing::GUEST_NAMES, &["surface_height", "popup_text", "limits_script", "window_run"]].concat())).wide(),
         kind("player-setup-surface", 1, screen).wide(),
         kind("player-setup-picker", 5, &common::distinct(&[screen, drawing::GUEST_NAMES, &["surface_height", "popup_text", "limits_script", "window_run"]].concat())).wide(),
-        kind("civilopedia", 5, &["thiscall0", "thiscall2", "thiscall3", "art_size"]).wide(),
+        kind("civilopedia", 5, &["thiscall0", "thiscall1", "thiscall2", "thiscall3", "art_size"]).wide(),
         KindDecl::new("pedia-key", 5),
+        KindDecl::new("pedia-sort-entry", 1),
         KindDecl::new("pedia-name", 5),
         KindDecl::new("pedia-file", 5),
         KindDecl::new("pedia-row", PEDIA_ROWS.len() as i64),

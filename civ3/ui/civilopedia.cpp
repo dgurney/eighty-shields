@@ -44,7 +44,7 @@ CIV3_HAND_WRITTEN(qsort);
 CIV3_HAND_WRITTEN(surface_init);
 CIV3_RECOMPILED(surface_fill);
 CIV3_HAND_WRITTEN(terrain_name);
-CIV3_RECOMPILED(civilopedia_clear);
+CIV3_HAND_WRITTEN(civilopedia_clear);
 CIV3_HAND_WRITTEN(civilopedia_building_construct);
 CIV3_HAND_WRITTEN(civilopedia_good_construct);
 
@@ -55,6 +55,87 @@ namespace {
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 
 } // namespace
+
+namespace {
+
+// The bytes of two texts compared as strcmp does them, unsigned: -1, 0 or 1.
+int32_t compare_text(rc::Cpu& c, uint32_t a, uint32_t b) {
+	for (;; ++a, ++b) {
+		const uint8_t x = rc::rd8(c.mem, a), y = rc::rd8(c.mem, b);
+		if (x != y) return x < y ? -1 : 1;
+		if (!x) return 0;
+	}
+}
+
+// An entry's name for its order: copied with the German letters spelt out
+// (ß, ä, ö, ü as ss, ae, oe, ue), raised, and without a leading "THE ".
+void sorting_name(rc::Cpu& c, uint32_t to, uint32_t from) {
+	uint32_t at = to;
+	for (uint8_t ch; (ch = rc::rd8(c.mem, from)) != 0; ++from) {
+		const char* spelt = ch == 0xdf ? "ss" : ch == 0xe4 ? "ae" : ch == 0xf6 ? "oe" : ch == 0xfc ? "ue" : nullptr;
+		if (spelt) {
+			rc::wr8(c.mem, at++, static_cast<uint8_t>(spelt[0]));
+			rc::wr8(c.mem, at++, static_cast<uint8_t>(spelt[1]));
+		} else {
+			rc::wr8(c.mem, at++, ch);
+		}
+	}
+	rc::wr8(c.mem, at, 0);
+}
+
+void drop_article(rc::Cpu& c, uint32_t name) {
+	crt::upper_case(c, name);
+	const uint32_t n = static_cast<uint32_t>(std::strlen(ptr(c, globals::str_the)));
+	if (std::strncmp(ptr(c, globals::str_the), ptr(c, name), n) == 0)
+		std::memmove(ptr(c, name), ptr(c, name + n), std::strlen(ptr(c, name + n)) + 1);
+}
+
+} // namespace
+
+// Its entries and the kinds' tables of links freed: the tables of the first
+// sixteen kinds alone, at the entries' indexes.
+void civilopedia_clear(rc::Cpu& c, Civilopedia self) {
+	if (const uint32_t entries = self.entries()) {
+		for (int32_t k = 0; k < self.count(); ++k) {
+			if (k < 0x10 && self.links()[u32(k)]) {
+				direct<crt::operator_delete>(c, gaddr<void>(self.links()[u32(k)]));
+				self.links()[u32(k)] = 0;
+			}
+			if (const uint32_t entry = rc::rd32(c.mem, self.entries() + 4 * u32(k))) {
+				call_virtual(c, entry, 0, {1});
+				rc::wr32(c.mem, self.entries() + 4 * u32(k), 0);
+			}
+		}
+		direct<crt::operator_delete>(c, gaddr<void>(self.entries()));
+		self.entries() = 0;
+	}
+	self.count() = 0;
+}
+
+// The qsort order of the entries (civilopedia_read's): by their names as
+// sorting_name makes them, then by their keys raised. The two texts are
+// made where the original's frame has them, 0x48 bytes each.
+int32_t civilopedia_compare(rc::Cpu& c, gaddr<uint32_t> a, gaddr<uint32_t> b) {
+	const uint32_t first = c.esp - 0x48, second = c.esp - 0x90;
+	const uint32_t x = rc::rd32(c.mem, a.addr), y = rc::rd32(c.mem, b.addr);
+	sorting_name(c, first, x + offsetof(CivilopediaEntryLayout, name));
+	sorting_name(c, second, y + offsetof(CivilopediaEntryLayout, name));
+	drop_article(c, first);
+	drop_article(c, second);
+	if (const int32_t by_name = compare_text(c, first, second)) return by_name;
+	copy_str(c, first, x + offsetof(CivilopediaEntryLayout, key));
+	copy_str(c, second, y + offsetof(CivilopediaEntryLayout, key));
+	crt::upper_case(c, second);
+	crt::upper_case(c, first);
+	return compare_text(c, first, second);
+}
+
+// The index of the entry of `key`, or -1.
+int32_t civilopedia_find_key(rc::Cpu& c, Civilopedia self, uint32_t key) {
+	for (int32_t k = 0; k < self.count(); ++k)
+		if (compare_text(c, key, rc::rd32(c.mem, self.entries() + 4 * u32(k)) + offsetof(CivilopediaEntryLayout, key)) == 0) return k;
+	return -1;
+}
 
 int32_t civilopedia_link(rc::Cpu& c, Civilopedia self, int32_t index, int32_t kind) {
 	return static_cast<int32_t>(rc::rd32(c.mem, self.links()[u32(kind)] + u32(index) * 4));
@@ -556,6 +637,9 @@ void civilopedia_read(rc::Cpu& c, Civilopedia self, uint32_t texts, uint32_t ico
 
 } // namespace civ3::ui
 
+CIV3_ADAPTER(civilopedia_clear, civ3::ui::civilopedia_clear);
+CIV3_ADAPTER(civilopedia_compare, civ3::ui::civilopedia_compare);
+CIV3_ADAPTER(civilopedia_find_key, civ3::ui::civilopedia_find_key);
 CIV3_ADAPTER(civilopedia_find, civ3::ui::civilopedia_find);
 CIV3_ADAPTER(civilopedia_link, civ3::ui::civilopedia_link);
 CIV3_ADAPTER(civilopedia_link_record, civ3::ui::civilopedia_link_record);
