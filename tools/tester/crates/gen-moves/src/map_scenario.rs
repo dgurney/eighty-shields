@@ -348,9 +348,9 @@ fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<(), GenError> {
         data.put_le(CITY_X, x, 2);
         data.put_le(CITY_X + 2, y, 2);
         data.put(CITY_X + 4, &[cx.rng.randrange_to(PLAYERS + 1) as u8]);
-        // Its culture level (City::culture_level), which the map view's refresh of its tile takes: small, as
-        // the real games' cities have it.
-        put32(&mut data, CITY_LEVEL as i64, cx.rng.choice(&[0, 0, 1, 2, 3]));
+        // Its culture level (City::culture_level), which the map view's refresh of its tile takes: 1 to 6, a
+        // new city's 1 (city_founding.cpp) and the recompute's 1 to its 6 levels (city_culture.cpp).
+        put32(&mut data, CITY_LEVEL as i64, cx.rng.choice(&[1, 1, 2, 4, 6]));
         data.put(CITY_NAME, &name_field(cx.rng.choice(&CITY_NAMES), 24));
         cities.push(place_sparse(cx, &data)?);
         city_spots.push((x, y));
@@ -363,11 +363,11 @@ fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<(), GenError> {
     cx.st.write32(city_list + LIST_SLOTS, list);
     cx.st.write32(city_list + LIST_LAST, cities.len() as i64 - 1);
     // The city that the stub of a new city gives: as player_create_city leaves it, the next slot of
-    // the list, on a tile, named.
+    // the list, on a tile, named, of a new city's culture level (city_set_up's 1, city_founding.cpp).
     let mut hut = Sparse::new(CITY_OBJECT);
     put32(&mut hut, 0, city_vtable);
     put32(&mut hut, CITY_ID as i64, cities.len() as i64);
-    put32(&mut hut, CITY_LEVEL as i64, 0);
+    put32(&mut hut, CITY_LEVEL as i64, 1);
     let i = cx.rng.randrange_to(count);
     let (x, y) = spot(width, i);
     hut.put_le(CITY_X, x, 2);

@@ -1217,9 +1217,9 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let cities = city_query(cx.ctx).cities;
     for city in &cities {
         cx.st.write32(*city, vtable);
-        // Its culture level (City::culture_level, 1 in a new city), the radius of the tiles around it that the
-        // workers' search walks.
-        cx.st.write32(city + CITY_LEVEL, cx.rng.choice(&[1, 1, 0, 2]));
+        // Its culture level (City::culture_level, 1 to 6: a new city's 1, city_founding.cpp, and the recompute's
+        // 1 to its 6 levels, city_culture.cpp), the radius of the tiles around it that the workers' search walks.
+        cx.st.write32(city + CITY_LEVEL, cx.rng.choice(&[1, 2, 4, 6]));
     }
     // The cities a tile is connected to, by player (Tile::connected_city), which the raid's choice of a resource to
     // take asks of its holder's (unit_orders.cpp): one of the world's now and then, as a road to a city makes it.
@@ -3037,8 +3037,9 @@ fn capture(cx: &mut Cx, edge: Option<usize>) -> R<()> {
         cx.st.write32(base + TYPE_STRATEGIES, v | if cx.rng.random() < 0.3 { FLAG_STRATEGY } else { 0 });
     }
 
-    // The city: its level, size around the first, shields around the raid's ten, name and citizens.
-    cx.st.write32(city + CITY_LEVEL, cx.rng.choice(&[1, 1, 0, 2]));
+    // The city: its culture level (1 to 6, as above), size around the first, shields around the raid's ten,
+    // name and citizens.
+    cx.st.write32(city + CITY_LEVEL, cx.rng.choice(&[1, 2, 4, 6]));
     cx.st.write32(city + CITY_SIZE, cx.rng.choice(&[1, 1, 2, 5]));
     cx.st.write32(city + CITY_SHIELDS, cx.rng.choice(&[0, 5, 10, 11, 30]));
     // Every city's culture by player, mostly none of the taker's, as the taking of another reads it too.
