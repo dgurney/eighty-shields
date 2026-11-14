@@ -51,24 +51,31 @@ fn zeros(cx: &mut Cx, size: i64) -> R<i64> {
 fn id_list_words(cx: &mut Cx, edge: Option<usize>) -> R<Vec<i64>> {
     let item = table(cx, &[(0, "thiscall1")])?;
     let none = edge == Some(0) || (edge.is_none() && cx.rng.random() < 0.15);
-    let (slots, capacity) = if none {
-        (0, 0)
+    let (_, capacity, items) = if none {
+        (0, 0, Vec::new())
     } else {
         let capacity = cx.rng.randrange(1, ID_SLOTS + 1);
-        let mut pairs = Vec::new();
-        for i in 0..capacity {
-            if cx.rng.random() < 0.3 {
-                pairs.extend([M32, 0]);
-            } else {
-                let object = place_bytes(cx, &d(item))?;
-                pairs.extend([i, object]);
-            }
+        let mut items = Vec::new();
+        for _ in 0..capacity {
+            items.push(if cx.rng.random() < 0.3 { 0 } else { place_bytes(cx, &d(item))? });
         }
-        (place_bytes(cx, &words(&pairs))?, capacity)
+        (0, capacity, items)
     };
-    let last = if capacity == 0 { M32 } else { capacity - 1 };
+    // As id_list.h has them: a slot in use none's next free, and the free slots below the last in use chained
+    // from the free head; the slots past it on no chain.
+    let last = items.iter().rposition(|i| *i != 0).map_or(M32, |k| k as i64);
+    let free: Vec<i64> = (0..items.len() as i64).filter(|k| last != M32 && *k < last && items[*k as usize] == 0).collect();
+    let mut pairs = Vec::new();
+    for (k, object) in items.iter().enumerate() {
+        let next = match free.iter().position(|f| *f == k as i64) {
+            Some(p) => free.get(p + 1).copied().unwrap_or(M32),
+            None => M32,
+        };
+        pairs.extend([next & M32, *object]);
+    }
+    let slots = if none { 0 } else { place_bytes(cx, &words(&pairs))? };
     let vtable = cx.rng.getrandbits(32);
-    Ok(vec![vtable, slots, last, capacity, M32, capacity])
+    Ok(vec![vtable, slots, free.first().copied().unwrap_or(M32), free.len() as i64, last, capacity])
 }
 
 /// The list's global and its vtable's, by the destroyer's name.
