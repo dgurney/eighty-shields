@@ -474,6 +474,19 @@
 #   from the spaceship's screen.
 # - mayan: Quick Start under the Mayan calendar (FDTPrefs in the overlay's
 #   conquests.ini).
+# - sacrifice: saves/aztecs_captive_worker.SAV: a captured Mayan Worker
+#   sacrificed in Tenochtitlan.
+# - workerjobs: saves/rome_worker_jobs.SAV: the popups' choices pressed with
+#   each button, the left button held on the map, Wake Transported, a
+#   colony and a barricade.
+# - eraclick: saves/iroquois_new_era.SAV: the era splash's choices pressed
+#   with the pointer.
+# - spytheft, spyprop: the spyai save with other random states: an AI's
+#   spy steals a tech, and an AI spreads propaganda.
+# - railroad: saves/rome_double_your_pleasure.SAV: an AI's worker that
+#   cannot build roads yet asks for a railroad.
+# - campaignexit: the campaign session, then the main menu's Exit.
+# - popuplink: saves/idle_workers_gog.SAV: a link in a report's text clicked.
 
 # Main menu -> Load Game -> OK (on the preselected save) -> dismiss the
 # summary, then end the turn and sample the state while the AI moves. The
@@ -563,12 +576,13 @@ rotation = $load$(returns 3);hash;quit
 # ends; close the win's messages and the leaders' screen, skip to the end of
 # the replay, close the next three screens and the Campaigns screen, and
 # leave for the main menu ("Good! I'm done!").
-campaign = $load;hash;click 510 373 right;wait idle;click 600 450;wait idle;key g;wait idle
-campaign += ;move 575 405;wait idle;click 575 405;wait idle;click 660 244;wait idle$(returns 2);key ESCAPE;wait idle
-campaign += ;key shift+RETURN;wait idle;key shift+RETURN;wait idle$(returns 2);click 988 32;wait idle;wait 10000
-campaign += ;click 628 407;wait idle
-campaign += 3*{;click 988 742;wait idle;wait 10000}
-campaign += ;click 995 740;wait idle;wait 5000;key RETURN;wait idle;hash;quit
+campaigned = $load;hash;click 510 373 right;wait idle;click 600 450;wait idle;key g;wait idle
+campaigned += ;move 575 405;wait idle;click 575 405;wait idle;click 660 244;wait idle$(returns 2);key ESCAPE;wait idle
+campaigned += ;key shift+RETURN;wait idle;key shift+RETURN;wait idle$(returns 2);click 988 32;wait idle;wait 10000
+campaigned += ;click 628 407;wait idle
+campaigned += 3*{;click 988 742;wait idle;wait 10000}
+campaigned += ;click 995 740;wait idle;wait 5000;key RETURN;wait idle
+campaign = $campaigned;hash;quit
 # Civ-Content's list opens on its first file, 1 MP Mesopotamia.biq: choose
 # age of bronze.bix (Play the World's), the last file, UK.bic, then a page
 # up and two up, Earth (Huge).bic (Civilization III's), and Earth
@@ -1677,3 +1691,44 @@ session spacequeue 2 autosaves=0 save=saves/celts_space_race.SAV script=$spacequ
 # set-up reads, 0x005dee14), so that the dates are its long counts.
 mayan = wait idle;click 287 383;wait idle;click 287 383;wait idle;click 785 256;wait idle;hash;quit
 session mayan 1 ini=FDTPrefs=3 script=$mayan
+# sacrifice: Tenochtitlan's tile menu, its captured Mayan Worker, the
+# Sacrifice button and its confirmation.
+sacrifice = $load;hash;click 510 385 right;wait idle;click 620 469;wait idle;click 468 702;wait idle
+sacrifice += ;key RETURN;wait idle;wait 5000;wait idle;key RETURN;wait idle;hash;quit
+session sacrifice 2 autosaves=0 save=saves/aztecs_captive_worker.SAV script=$sacrifice
+# workerjobs: the quit popup's choices pressed with the right button, twice
+# for a double press, with the middle one and Tab, then No; the clean map's
+# popup, a box double-clicked, Escape; the left button held on Rome's tile
+# under its Fighter; a right press on the unit box; the Transport's tile
+# menu's Wake Transported; the Worker on the Iron's colony (b), and a Worker
+# on the fortress's barricade (Ctrl+F).
+workerjobs = $load;hash;key ESCAPE;wait idle;click 440 222 right;wait idle;click 440 222 right
+workerjobs += ;click 440 222 right;wait idle;click 440 222 middle;wait idle;key TAB;wait idle;click 450 196
+workerjobs += ;wait idle;key ctrl+shift+n;wait idle;click 340 195;click 340 195;wait idle;key ESCAPE;wait idle
+workerjobs += ;mouse down 510 375;wait 1500;wait idle;mouse up 510 375;wait idle;click 880 700 right;wait idle
+workerjobs += ;click 318 345 right;wait idle;click 400 439;wait idle4*{;key w;wait idle};key b;wait idle
+workerjobs += 17*{;key w;wait idle};key ctrl+f;wait idle;hash;quit
+session workerjobs 2 autosaves=0 save=saves/rome_worker_jobs.SAV script=$workerjobs
+# eraclick: the era splash's choices, the pointer over the first and away,
+# double presses below and beside them, then the second.
+eraclick = $load;hash;key shift+RETURN;wait idle;move 290 632;wait idle;move 600 300;wait idle
+eraclick += ;click 300 700;click 300 700;wait idle;click 440 690;click 440 690;wait idle;click 300 658;wait idle
+eraclick += $(returns 7);hash;quit
+session eraclick 2 save=saves/iroquois_new_era.SAV script=$eraclick
+# spytheft and spyprop: as spyai, other random states, in which an AI's spy
+# steals a tech and an AI spreads propaganda.
+session spytheft 2 save=saves/xerxes_rich_rivals_spies_theft.SAV script=$spyai
+session spyprop 2 autosaves=2 save=saves/xerxes_rich_rivals_spies_propaganda.SAV script=$spyai
+# railroad: two turns of Play the World's Double Your Pleasure, whose road
+# needs a tech, in which an AI's worker asks for a railroad instead.
+railroad = $load;hash4*{;key shift+RETURN;wait idle;key RETURN;wait idle;key RETURN;wait idle};hash;quit
+session railroad 2 autosaves=2 save=saves/rome_double_your_pleasure.SAV script=$railroad
+# campaignexit: the campaign session, then the main menu's Exit, which runs
+# the scenario list's destructor that the Campaigns screen registered.
+campaignexit = $campaigned;hash;click 252 719;wait idle;click 252 719;wait idle
+session campaignexit 2 autosaves=0 save=saves/huns_victory_point_limit.SAV script=$campaignexit
+# popuplink: the end of turn's first report, the domestic advisor's on
+# Akwesasne's Musketman, a click on its link to the Musketman and the
+# Civilopedia's page closed (Escape).
+popuplink = $load;hash;key RETURN;wait idle;click 822 203;wait idle;key ESCAPE;wait idle;hash;quit
+session popuplink 2 autosaves=0 save=saves/idle_workers_gog.SAV script=$popuplink
