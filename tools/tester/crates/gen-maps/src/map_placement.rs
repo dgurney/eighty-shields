@@ -167,7 +167,7 @@ const RESOURCE: Field = TILE.f("resource");
 const UNIT: Field = TILE.f("unit");
 const CITY: Field = TILE.f("city");
 const BUILDING: Field = TILE.f("building");
-const VICTORY_POINT: Field = TILE.f("unknown_22");
+const VICTORY_POINT: Field = TILE.f("victory_location");
 
 /// The site-map's map, for site-x and site-y.
 struct Site {
@@ -200,7 +200,7 @@ fn site_tile(rng: &mut Random, tile_vtable: i64, goods: i64, share: f64, clear: 
     CITY.set(&mut data, city);
     let building = if some(rng, clear, share) { rng.randrange_to(8) } else { -1 };
     BUILDING.set(&mut data, building);
-    // Its victory point's id (unknown_22), mostly none, whose low bits the world's
+    // Its victory point's id (victory_location), mostly none, whose low bits the world's
     // building_owner answers.
     let point = if some(rng, clear, share) { rng.randrange_to(4) } else { -1 };
     VICTORY_POINT.set(&mut data, point);

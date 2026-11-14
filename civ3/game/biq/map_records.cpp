@@ -44,7 +44,7 @@ int32_t civ3::biq::tile::write(rc::Cpu& c, Tile t, gaddr<CrtFile> file) {
 	t.version() = Tile::current_version;
 	RecordWriter w(c, file);
 	w.fields(t.rivers(), t.territory(), t.resource(), t.art(), t.old_flags(), t.barbarian_tribe(), t.city(),
-	         t.building(), t.landmass(), t.version(), t.unknown_22(), t.unknown_24(), t.flags(), t.unknown_34());
+	         t.building(), t.landmass(), t.version(), t.victory_location(), t.unknown_24(), t.flags(), t.unknown_34());
 	return w.finish();
 }
 

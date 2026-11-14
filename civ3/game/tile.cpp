@@ -99,12 +99,12 @@ void base::reset(Cpu& c, Tile t, int32_t type) {
 	t.city() = -1;
 	t.building() = -1;
 	t.landmass() = -1;
-	t.unknown_22() = -1;
+	t.victory_location() = -1;
 	t.unknown_24() = 0;
 	t.version() = Tile::current_version;
 	civ3::direct<base::set_terrain_at>(c, t, type, -1, -1);
 	civ3::call_virtual(c, t.addr, Tile::set_unknown_34, {0});
-	t.unknown_38() = 0;
+	t.shake() = 0;
 }
 
 // The tile's: the players' view of the tile cleared, its effect released,

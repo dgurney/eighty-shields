@@ -58,10 +58,10 @@ namespace tile {
 // remove_improvement take: what is on the tile, each one's has_ method (a
 // colony is a building that is none of the other three), and the field the
 // last two are. add_improvement adds none of the river, the colony, the
-// airfield, the radar tower, the outpost and unknown_22.
+// airfield, the radar tower, the outpost and victory_location.
 enum Improvement : int32_t {
 	river, goody_hut, camp, fortress, irrigation, mine, railroad, road, pollution, feature_19, colony, airfield,
-	radar, outpost, barricade, unknown_22, unknown_24, craters,
+	radar, outpost, barricade, victory_location, unknown_24, craters,
 };
 
 // The vtable's slots of both the tile and its base, in slot order. The
@@ -109,7 +109,7 @@ bool is_landmark(rc::Cpu& c, Tile t);
 void set_landmark(rc::Cpu& c, Tile t, bool on);
 bool has_feature_19(rc::Cpu& c, Tile t);
 bool has_radar(rc::Cpu& c, Tile t, uint32_t player);
-bool has_unknown_22(rc::Cpu& c, Tile t);
+bool has_victory_location(rc::Cpu& c, Tile t);
 bool is_water(rc::Cpu& c, Tile t);
 int32_t get_unknown_24(rc::Cpu& c, Tile t);
 uint8_t get_rivers(rc::Cpu& c, Tile t);
@@ -126,7 +126,7 @@ int16_t get_barbarian_tribe(rc::Cpu& c, Tile t);
 int16_t get_city(rc::Cpu& c, Tile t);
 int16_t get_landmass(rc::Cpu& c, Tile t);
 int16_t get_building(rc::Cpu& c, Tile t);
-int16_t get_unknown_22(rc::Cpu& c, Tile t);
+int16_t get_victory_location(rc::Cpu& c, Tile t);
 int32_t base_terrain(rc::Cpu& c, Tile t);
 int32_t terrain_type(rc::Cpu& c, Tile t);
 // The rivers' bits of `mask` cleared, and remove_river once none is left.
@@ -146,7 +146,7 @@ int32_t get_unknown_34(rc::Cpu& c, Tile t);
 void set_unknown_34(rc::Cpu& c, Tile t, int32_t v);
 void set_unit(rc::Cpu& c, Tile t, int32_t id);
 void set_territory(rc::Cpu& c, Tile t, uint8_t player);
-void set_unknown_22(rc::Cpu& c, Tile t, int16_t v);
+void set_victory_location(rc::Cpu& c, Tile t, int16_t v);
 // Whether it has the improvement (unsigned: none above craters), for player
 // 0: the byte that its has_ method leaves in al, or 0 or 1.
 uint8_t has_improvement(rc::Cpu& c, Tile t, uint32_t which);
@@ -327,7 +327,7 @@ void start_effect(rc::Cpu& c, Tile t, int32_t kind, int32_t x, int32_t y, uint8_
 void stop_effect(rc::Cpu& c, Tile t);
 // Whether its terrain is a volcano (0x005da570); and a volcano's erupting
 // effect (its smoke's or lava's art, 9 or 10) shaking `x` sideways by the
-// shake's offset of the tile's unknown_38 (0x005da590). The animator draws
+// shake's offset by the tile's shake (0x005da590). The animator draws
 // what is on the tile there.
 bool is_volcano(rc::Cpu& c, Tile t);
 void volcano_offset(rc::Cpu& c, Tile t, gaddr<int32_t> x, gaddr<int32_t> y);
@@ -395,7 +395,7 @@ CIV3_NATIVE(thiscall, civ3::tile::is_landmark, tile_is_landmark);
 CIV3_NATIVE(thiscall, civ3::tile::set_landmark, tile_set_landmark);
 CIV3_NATIVE(thiscall, civ3::tile::has_feature_19, tile_has_feature_19);
 CIV3_NATIVE(thiscall, civ3::tile::has_radar, tile_has_radar);
-CIV3_NATIVE(thiscall, civ3::tile::has_unknown_22, tile_has_unknown_22);
+CIV3_NATIVE(thiscall, civ3::tile::has_victory_location, tile_has_victory_location);
 CIV3_NATIVE(thiscall, civ3::tile::is_water, tile_is_water);
 CIV3_NATIVE(thiscall, civ3::tile::get_unknown_24, tile_get_unknown_24);
 CIV3_NATIVE(thiscall, civ3::tile::get_rivers, tile_get_rivers);
@@ -407,7 +407,7 @@ CIV3_NATIVE(thiscall, civ3::tile::get_barbarian_tribe, tile_get_barbarian_tribe)
 CIV3_NATIVE(thiscall, civ3::tile::get_city, tile_get_city);
 CIV3_NATIVE(thiscall, civ3::tile::get_landmass, tile_get_landmass);
 CIV3_NATIVE(thiscall, civ3::tile::get_building, tile_get_building);
-CIV3_NATIVE(thiscall, civ3::tile::get_unknown_22, tile_get_unknown_22);
+CIV3_NATIVE(thiscall, civ3::tile::get_victory_location, tile_get_victory_location);
 CIV3_NATIVE(thiscall, civ3::tile::base_terrain, tile_base_terrain);
 CIV3_NATIVE(thiscall, civ3::tile::terrain_type, tile_terrain_type);
 CIV3_NATIVE(thiscall, civ3::tile::clear_rivers, tile_clear_rivers);
@@ -423,7 +423,7 @@ CIV3_NATIVE(thiscall, civ3::tile::get_unknown_34, tile_get_unknown_34);
 CIV3_NATIVE(thiscall, civ3::tile::set_unknown_34, tile_set_unknown_34);
 CIV3_NATIVE(thiscall, civ3::tile::set_unit, tile_set_unit);
 CIV3_NATIVE(thiscall, civ3::tile::set_territory, tile_set_territory);
-CIV3_NATIVE(thiscall, civ3::tile::set_unknown_22, tile_set_unknown_22);
+CIV3_NATIVE(thiscall, civ3::tile::set_victory_location, tile_set_victory_location);
 CIV3_NATIVE(thiscall, civ3::tile::has_improvement, tile_has_improvement);
 CIV3_NATIVE(thiscall, civ3::tile::terrain_rule_70, tile_terrain_rule_70);
 CIV3_NATIVE(thiscall, civ3::tile::terrain_rule_74, tile_terrain_rule_74);

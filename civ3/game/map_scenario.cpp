@@ -388,7 +388,7 @@ void place_scenario_things(Cpu& c, Map map) {
 }
 
 // A camp's tile tells its tribe (get_barbarian_tribe's word) and the
-// victory point its victory location's id (get_unknown_22's); a victory
+// victory point its victory location's id (get_victory_location's); a victory
 // location of the list with that id at the tile's place, by the words of
 // its x and y, leaves it alone, else the tile's id is cleared and a new
 // victory location made on the game's map.
@@ -405,14 +405,14 @@ void place_scenario_camps(Cpu& c, Map map) {
 			direct_at<players::place_camp_units>(c, depth, player_at(c, 0), tribe, static_cast<int32_t>(word(p.x)),
 			                                     static_cast<int32_t>(word(p.y)));
 		}
-		if (!static_cast<uint8_t>(virtual_at(c, depth, t.addr, Tile::has_unknown_22))) continue;
+		if (!static_cast<uint8_t>(virtual_at(c, depth, t.addr, Tile::has_victory_location))) continue;
 		const Place p = place_of(c, map, i, "map_place_scenario_camps");
-		const int32_t id = static_cast<int16_t>(virtual_at(c, depth, t.addr, Tile::get_unknown_22));
+		const int32_t id = static_cast<int16_t>(virtual_at(c, depth, t.addr, Tile::get_victory_location));
 		const MapBuilding there(c, IdList(c, globals::victory_location_list).object(id));
 		if (there && static_cast<int16_t>(there.x()) == static_cast<int32_t>(word(p.x)) &&
 		    static_cast<int16_t>(there.y()) == static_cast<int32_t>(word(p.y)))
 			continue;
-		virtual_at(c, depth, t.addr, Tile::set_unknown_22, {~0u});
+		virtual_at(c, depth, t.addr, Tile::set_victory_location, {~0u});
 		method_at(c, depth, civ3_map_add_victory_location, globals::map, {word(p.x), word(p.y), ~0u});
 		debug(c, depth, globals::str_place_victory_point);
 	}

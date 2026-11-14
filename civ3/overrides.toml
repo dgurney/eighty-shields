@@ -2400,7 +2400,7 @@ str_bracket_paren = { address = 0x00729604, size = 5 }
 str_paren_bracket = { address = 0x00729600, size = 3 }
 map_message_vtable = { address = 0x0066b6e0 }
 # The sideways shake of an erupting volcano's tile, in pixels, by the tile's
-# unknown_38 (volcano_offset).
+# shake (Tile::shake, volcano_offset).
 volcano_shake = { address = 0x0072f448, size = 64 }
 str_airdrop_failed = { address = 0x0072f09c, size = 14 }
 str_select_assassin = { address = 0x0072ef30, size = 16 }
@@ -4753,7 +4753,7 @@ args = ["ecx=tile:tile_overlays_any@0xa8", "player-id"]
 returns = "al"
 level = "native"
 
-[tile_has_unknown_22]
+[tile_has_victory_location]
 address = 0x005eaa10
 args = ["ecx=tile:tile_word0@0xc0"]
 returns = "al"
@@ -4831,7 +4831,7 @@ args = ["ecx=tile"]
 returns = "ax"
 level = "native"
 
-[tile_get_unknown_22]
+[tile_get_victory_location]
 address = 0x005eab10
 args = ["ecx=tile"]
 returns = "ax"
@@ -4945,7 +4945,7 @@ args = ["ecx=tile", "player-id"]
 returns = "none"
 level = "native"
 
-[tile_set_unknown_22]
+[tile_set_victory_location]
 address = 0x005ead30
 args = ["ecx=tile", "span:-1,30"]
 returns = "none"

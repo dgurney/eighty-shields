@@ -90,7 +90,7 @@ const VICTORY_X: usize = 0x24;
 // The tile's fields (world::TILE) and the bits the code asks.
 const TILE_TRIBE: i64 = 0x18;
 const TILE_CITY: i64 = 0x1A;
-const TILE_UNKNOWN_22: i64 = 0x22;
+const TILE_VICTORY_LOCATION: i64 = 0x22;
 const TILE_OVERLAYS: i64 = 0x28;
 const TILE_FEATURES: i64 = 0x30;
 const CAMP: i64 = 1 << 7;
@@ -111,10 +111,10 @@ const MAP_GUESTS: [(i64, &str); 2] = [(0x0C, "thiscall0"), (0x88, "map_continent
 const TILE_COPIED: [(i64, &str); 4] = [
     (0x70, "copy:tile_has_feature_15"),
     (0x80, "copy:tile_has_feature_19"),
-    (0x88, "copy:tile_has_unknown_22"),
-    (0xC0, "copy:tile_get_unknown_22"),
+    (0x88, "copy:tile_has_victory_location"),
+    (0xC0, "copy:tile_get_victory_location"),
 ];
-const COPIED: &[&str] = &["map_tile_xy", "map_tile_unchecked", "tile_has_feature_15", "tile_has_feature_19", "tile_has_unknown_22", "tile_get_unknown_22"];
+const COPIED: &[&str] = &["map_tile_xy", "map_tile_unchecked", "tile_has_feature_15", "tile_has_feature_19", "tile_has_victory_location", "tile_get_victory_location"];
 const WORLDS: &[&str] = &["scen-map", "scen-scenario", "scen-barbarians"];
 const PLAYERS: i64 = 8;
 const NAMES: [&[u8]; 6] = [b"Aa", b"Bbb", b"Cc", b"Tokyo", b"Dd", b"Ee"];
@@ -315,7 +315,7 @@ fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<(), GenError> {
         };
         w16(cx.st, t + TILE_TRIBE, tribe);
         let v = if rng.random() < 0.7 { -1 } else { rng.randrange(-1, nvictories + 1) };
-        w16(cx.st, t + TILE_UNKNOWN_22, v);
+        w16(cx.st, t + TILE_VICTORY_LOCATION, v);
         let mut features = rng.getrandbits(32) & !(FEATURE_15 | FEATURE_19);
         if rng.random() < 0.4 {
             features |= FEATURE_15;
@@ -331,7 +331,7 @@ fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<(), GenError> {
     if !victories.is_empty() && cx.rng.random() < 0.7 {
         let k = cx.rng.randrange_to(nvictories);
         let (x, y) = victory_spots[k as usize];
-        w16(cx.st, tiles[((width >> 1) * y + (x >> 1)) as usize] + TILE_UNKNOWN_22, k);
+        w16(cx.st, tiles[((width >> 1) * y + (x >> 1)) as usize] + TILE_VICTORY_LOCATION, k);
     }
 
     // The cities, on tiles, with names of their own.

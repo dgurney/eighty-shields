@@ -63,7 +63,7 @@ constexpr int32_t treaty_pact = 1;
 // The BLDG characteristic of a wonder.
 constexpr uint32_t building_wonder = 4;
 // The game's flags under which the AI's targets weigh the units of
-// filters 0x12 and 0x13 and the tiles of unknown_22 [what: not known].
+// filters 0x12 and 0x13 and the tiles of a victory location.
 constexpr uint32_t game_flag_0800 = 0x800, game_flag_1000 = 0x1000, game_flags_22000 = 0x22000, game_flags_24000 = 0x24000;
 // The bits of a player's unknown_1600 by landmass: an enemy holds a tile of
 // its territory there, it has a target there (best_target_city), and it
@@ -594,7 +594,7 @@ void run_unit_orders(Cpu& c, Player p, bool first) {
 // by a tradable resource in the city's area (an eighth each) and a wonder
 // that works for it (a quarter each), and by the game's flags: units of
 // filter 0x12 in it (0x800: half, 0x1000: a quarter each up to four), a
-// tile of unknown_22 (0x22000: doubled), units of filter 0x13 (0x24000:
+// tile of victory_location (0x22000: doubled), units of filter 0x13 (0x24000:
 // doubled). The defence is defence_of in elite hit points, rounded and at
 // least one, or itself where none; the value is over it plus three. Its id,
 // or -1 for none.
@@ -663,7 +663,7 @@ int32_t best_target_city(Cpu& c, Player p, int32_t landmass) {
 			if (n > 0) value = static_cast<int32_t>(u32(std::min(n, 4) + 4) * u32(value)) / 4;
 		}
 		if ((the_game(c).flags() & game_flags_22000) &&
-		    static_cast<uint8_t>(virtual_at(c, depth, direct_at<map::tile>(c, depth, map, index_of(map, cx, cy)).addr, Tile::has_unknown_22)))
+		    static_cast<uint8_t>(virtual_at(c, depth, direct_at<map::tile>(c, depth, map, index_of(map, cx, cy)).addr, Tile::has_victory_location)))
 			value = plus(value, value);
 		if ((the_game(c).flags() & game_flags_24000) && here(0x13) > 0) value = plus(value, value);
 

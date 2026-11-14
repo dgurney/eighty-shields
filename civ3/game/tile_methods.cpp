@@ -254,7 +254,7 @@ void set_landmark(Cpu&, Tile t, bool on) {
 
 bool has_feature_19(Cpu& c, Tile t) { return feature_bit(c, t, feature_19_bit); }
 bool has_radar(Cpu& c, Tile t, uint32_t player) { return overlay_bit(c, t, player, Tile::radar); }
-bool has_unknown_22(Cpu& c, Tile t) { return word_of(c, t, Tile::get_unknown_22) != -1; }
+bool has_victory_location(Cpu& c, Tile t) { return word_of(c, t, Tile::get_victory_location) != -1; }
 bool is_water(Cpu& c, Tile t) { return terrain_type_of(c, t) >= Tile::coast && terrain_type_of(c, t) < Tile::any; }
 int32_t get_unknown_24(Cpu&, Tile t) { return t.unknown_24(); }
 uint8_t get_rivers(Cpu&, Tile t) { return t.rivers(); }
@@ -266,7 +266,7 @@ int16_t get_barbarian_tribe(Cpu&, Tile t) { return t.barbarian_tribe(); }
 int16_t get_city(Cpu&, Tile t) { return t.city(); }
 int16_t get_landmass(Cpu&, Tile t) { return t.landmass(); }
 int16_t get_building(Cpu&, Tile t) { return t.building(); }
-int16_t get_unknown_22(Cpu&, Tile t) { return t.unknown_22(); }
+int16_t get_victory_location(Cpu&, Tile t) { return t.victory_location(); }
 int32_t base_terrain(Cpu& c, Tile t) {
 	return static_cast<int32_t>(t.call_virtual(c, Tile::terrain_flags) >> base_shift & 0xF);
 }
@@ -310,7 +310,7 @@ int32_t get_unknown_34(Cpu&, Tile t) { return t.unknown_34(); }
 void set_unknown_34(Cpu&, Tile t, int32_t v) { t.unknown_34() = v; }
 void set_unit(Cpu&, Tile t, int32_t id) { t.unit() = id; }
 void set_territory(Cpu&, Tile t, uint8_t player) { t.territory() = player; }
-void set_unknown_22(Cpu&, Tile t, int16_t v) { t.unknown_22() = v; }
+void set_victory_location(Cpu&, Tile t, int16_t v) { t.victory_location() = v; }
 
 // The original inlines has_colony for the colony, and returns the byte
 // that the has_ methods it calls leave in al.
@@ -338,7 +338,7 @@ uint8_t has_improvement(Cpu& c, Tile t, uint32_t which) {
 	case radar: return al(Tile::has_radar, {0});
 	case outpost: return al(Tile::has_outpost, {0});
 	case barricade: return al(Tile::has_barricade, {0});
-	case unknown_22: return al(Tile::has_unknown_22, {});
+	case victory_location: return al(Tile::has_victory_location, {});
 	case unknown_24: return t.call_virtual(c, Tile::get_unknown_24) != 0;
 	case craters: return al(Tile::has_craters, {0});
 	default: return 0;
@@ -404,7 +404,7 @@ void remove_improvement(Cpu& c, Tile t, uint32_t which) {
 		drop_flags(c, t, Tile::overlays, Tile::outpost);
 		break;
 	case barricade: drop_flags(c, t, Tile::overlays, Tile::barricade); break;
-	case unknown_22: t.call_virtual(c, Tile::set_unknown_22, {0xFFFFFFFFu}); break;
+	case victory_location: t.call_virtual(c, Tile::set_victory_location, {0xFFFFFFFFu}); break;
 	case unknown_24: t.call_virtual(c, Tile::set_unknown_24, {0}); break;
 	case craters: drop_flags(c, t, Tile::overlays, Tile::craters); break;
 	default: break;
@@ -732,7 +732,7 @@ CIV3_ADAPTER(tile_is_landmark, civ3::tile::is_landmark);
 CIV3_ADAPTER(tile_set_landmark, civ3::tile::set_landmark);
 CIV3_ADAPTER(tile_has_feature_19, civ3::tile::has_feature_19);
 CIV3_ADAPTER(tile_has_radar, civ3::tile::has_radar);
-CIV3_ADAPTER(tile_has_unknown_22, civ3::tile::has_unknown_22);
+CIV3_ADAPTER(tile_has_victory_location, civ3::tile::has_victory_location);
 CIV3_ADAPTER(tile_is_water, civ3::tile::is_water);
 CIV3_ADAPTER(tile_get_unknown_24, civ3::tile::get_unknown_24);
 CIV3_ADAPTER(tile_get_rivers, civ3::tile::get_rivers);
@@ -744,7 +744,7 @@ CIV3_ADAPTER(tile_get_barbarian_tribe, civ3::tile::get_barbarian_tribe);
 CIV3_ADAPTER(tile_get_city, civ3::tile::get_city);
 CIV3_ADAPTER(tile_get_landmass, civ3::tile::get_landmass);
 CIV3_ADAPTER(tile_get_building, civ3::tile::get_building);
-CIV3_ADAPTER(tile_get_unknown_22, civ3::tile::get_unknown_22);
+CIV3_ADAPTER(tile_get_victory_location, civ3::tile::get_victory_location);
 CIV3_ADAPTER(tile_base_terrain, civ3::tile::base_terrain);
 CIV3_ADAPTER(tile_terrain_type, civ3::tile::terrain_type);
 CIV3_ADAPTER(tile_clear_rivers, civ3::tile::clear_rivers);
@@ -760,7 +760,7 @@ CIV3_ADAPTER(tile_get_unknown_34, civ3::tile::get_unknown_34);
 CIV3_ADAPTER(tile_set_unknown_34, civ3::tile::set_unknown_34);
 CIV3_ADAPTER(tile_set_unit, civ3::tile::set_unit);
 CIV3_ADAPTER(tile_set_territory, civ3::tile::set_territory);
-CIV3_ADAPTER(tile_set_unknown_22, civ3::tile::set_unknown_22);
+CIV3_ADAPTER(tile_set_victory_location, civ3::tile::set_victory_location);
 CIV3_ADAPTER(tile_has_improvement, civ3::tile::has_improvement);
 CIV3_ADAPTER(tile_terrain_rule_70, civ3::tile::terrain_rule_70);
 CIV3_ADAPTER(tile_terrain_rule_74, civ3::tile::terrain_rule_74);

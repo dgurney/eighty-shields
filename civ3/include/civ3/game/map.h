@@ -34,11 +34,11 @@ struct TileLayout {
 	int16_t landmass;                  // 0x1e, its CONT record's index
 	int8_t version;                    // 0x20, the record's: Tile::current_version as written
 	uint8_t unknown_21;                // 0x21, nothing of the tile's writes it; saved
-	int16_t unknown_22;                // 0x22, -1 from reset
+	int16_t victory_location;          // 0x22, the id of the victory location on it (map_buildings.cpp's placement), -1 from reset
 	int32_t unknown_24;                // 0x24, 0 from reset and wherever a city, building, camp or hut is added
 	uint32_t flags[3];                 // 0x28, by Tile::Flags: Tile::overlays, terrain and features
 	int32_t unknown_34;                // 0x34, 0 from reset and from the upgrade of a record before version 5
-	int32_t unknown_38;                // 0x38, 0 from reset; not saved
+	int32_t shake;                     // 0x38, an index of volcano_shake, the sideways shake of an erupting volcano (volcano_offset); 0 from reset; not saved
 	embed<DataIO> io;                  // 0x3c, "TILE": four records, 0x04 to 0x27, 0x28 to 0x33, 0x34 and 0x58 to 0xd7
 	uint32_t explored;                 // 0x58, a bit per player: has explored it (players::reveal_tile)
 	uint32_t visible[3];               // 0x5c, a bit per player in each: sees it now through its units, its
@@ -65,11 +65,11 @@ static_assert(offsetof(TileLayout, building) == 0x1c);
 static_assert(offsetof(TileLayout, landmass) == 0x1e);
 static_assert(offsetof(TileLayout, version) == 0x20);
 static_assert(offsetof(TileLayout, unknown_21) == 0x21);
-static_assert(offsetof(TileLayout, unknown_22) == 0x22);
+static_assert(offsetof(TileLayout, victory_location) == 0x22);
 static_assert(offsetof(TileLayout, unknown_24) == 0x24);
 static_assert(offsetof(TileLayout, flags) == 0x28);
 static_assert(offsetof(TileLayout, unknown_34) == 0x34);
-static_assert(offsetof(TileLayout, unknown_38) == 0x38);
+static_assert(offsetof(TileLayout, shake) == 0x38);
 static_assert(offsetof(TileLayout, io) == 0x3c);
 static_assert(offsetof(TileLayout, explored) == 0x58);
 static_assert(offsetof(TileLayout, visible) == 0x5c);
@@ -85,7 +85,7 @@ static_assert(sizeof(TileLayout) == 0xdc);
 struct Tile : View<Tile, TileLayout> {
 	using View::View;
 	CIV3_FIELDS(vtable, rivers, territory, unknown_06, resource, unit, art, old_flags, barbarian_tribe, city,
-	            building, landmass, version, unknown_21, unknown_22, unknown_24, flags, unknown_34, unknown_38, io,
+	            building, landmass, version, unknown_21, victory_location, unknown_24, flags, unknown_34, shake, io,
 	            explored, visible, sight_mask, city_area, connected_city, seen_overlays, visible_by_recon,
 	            radar_cover, effect)
 
@@ -162,7 +162,7 @@ struct Tile : View<Tile, TileLayout> {
 		set_landmark = 0x07c,            // (bool)
 		has_feature_19 = 0x080,          // () -> bool
 		has_radar = 0x084,               // (player) -> bool
-		has_unknown_22 = 0x088,          // () -> bool, unknown_22 is not -1
+		has_victory_location = 0x088,    // () -> bool, victory_location is not -1
 		is_water = 0x08c,                // () -> 0 or 1, coast, sea or ocean
 		get_unknown_24 = 0x090,          // () -> unknown_24
 		get_rivers = 0x094,              // () -> rivers, in al
@@ -176,7 +176,7 @@ struct Tile : View<Tile, TileLayout> {
 		get_city = 0x0b4,                // () -> city, in ax
 		get_landmass = 0x0b8,            // () -> landmass, in ax
 		get_building = 0x0bc,            // () -> building, in ax
-		get_unknown_22 = 0x0c0,          // () -> unknown_22, in ax
+		get_victory_location = 0x0c0,    // () -> victory_location, in ax
 		base_terrain = 0x0c4,            // () -> bits 8 to 11 of the terrain
 		terrain_type = 0x0c8,            // () -> bits 12 to 15 of the terrain
 		clear_flags = 0x0cc,             // (kind, mask, x, y); a tile's own updates the map's display at (x, y)
@@ -195,7 +195,7 @@ struct Tile : View<Tile, TileLayout> {
 		set_unknown_34 = 0x100,          // (v)
 		set_unit = 0x104,                // (id)
 		set_territory = 0x108,           // (player)
-		set_unknown_22 = 0x10c,          // (v)
+		set_victory_location = 0x10c,    // (v)
 		has_improvement = 0x110,         // (which, 0 to 0x11) -> bool, through the has_ methods for player 0
 		city_owner = 0x114,              // () -> the owner of the city on it, or -1; the base's -1
 		building_owner = 0x118,          // () -> the owner of the building on it, or -1; the base's -1

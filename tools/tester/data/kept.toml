@@ -4053,7 +4053,7 @@ tile_get_overlays = { frame = [], registers = [] }
 tile_get_resource = { frame = [], registers = [] }
 tile_get_rivers = { frame = [], registers = [] }
 tile_get_territory = { frame = [], registers = [] }
-tile_get_unknown_22 = { frame = [], registers = [] }
+tile_get_victory_location = { frame = [], registers = [] }
 tile_get_unknown_24 = { frame = [], registers = [] }
 tile_get_unknown_34 = { frame = [], registers = [] }
 tile_has_airfield = { frame = [], registers = [] }
@@ -4080,7 +4080,7 @@ tile_has_river = { frame = [], registers = [] }
 tile_has_road = { frame = [], registers = [] }
 tile_has_road_for = { frame = [], registers = [] }
 tile_has_units = { frame = [], registers = [] }
-tile_has_unknown_22 = { frame = [], registers = [] }
+tile_has_victory_location = { frame = [], registers = [] }
 tile_in_stage = { frame = [], registers = [] }
 tile_info_construct = { frame = [], registers = [] }
 tile_info_delete = { frame = [], registers = [] }
@@ -4125,7 +4125,7 @@ tile_set_terrain = { frame = [], registers = [] }
 tile_set_terrain_at = { frame = [], registers = [] }
 tile_set_territory = { frame = [], registers = [] }
 tile_set_unit = { frame = [], registers = [] }
-tile_set_unknown_22 = { frame = [], registers = [] }
+tile_set_victory_location = { frame = [], registers = [] }
 tile_set_unknown_24 = { frame = [], registers = [] }
 tile_set_unknown_34 = { frame = [], registers = [] }
 tile_set_water_base = { frame = [], registers = [] }

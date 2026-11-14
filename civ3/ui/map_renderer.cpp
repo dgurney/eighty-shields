@@ -1444,7 +1444,7 @@ void map_renderer_draw_city_and_victory(rc::Cpu& c, MapRenderer self, int32_t pl
 	if (!direct_at<tile::has_city>(c, depth, tile())) return;
 	const std::initializer_list<uint32_t> args{u32(player), u32(x), u32(y), surface, u32(px), u32(py)};
 	virtual_at(c, depth, self.addr, MapRenderer::city_image, args);
-	if (static_cast<uint8_t>(virtual_at(c, depth, tile().addr, Tile::has_unknown_22)))
+	if (static_cast<uint8_t>(virtual_at(c, depth, tile().addr, Tile::has_victory_location)))
 		virtual_at(c, depth, self.addr, MapRenderer::victory_point, args);
 }
 
@@ -1516,7 +1516,7 @@ void map_renderer_draw_buildings(rc::Cpu& c, MapRenderer self, int32_t player, i
 	if (direct_at<tile::has_colony>(c, depth, Tile(c, tile()))) building(MapRenderer::colony);
 	if (has(Tile::has_radar, 0)) building(MapRenderer::radar);
 	if (has(Tile::has_outpost, 0)) building(MapRenderer::outpost);
-	if (static_cast<uint8_t>(virtual_at(c, depth, tile(), Tile::has_unknown_22)) &&
+	if (static_cast<uint8_t>(virtual_at(c, depth, tile(), Tile::has_victory_location)) &&
 	    !direct_at<tile::has_city>(c, depth, Tile(c, tile())))
 		building(MapRenderer::victory_point);
 }

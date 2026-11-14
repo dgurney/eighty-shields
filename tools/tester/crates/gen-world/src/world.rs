@@ -244,9 +244,9 @@ pub const TILE: Struct = Struct {
         ("barbarian_tribe", Field::new(0x18, b'h', 1)), ("city", Field::new(0x1A, b'h', 1)),
         ("building", Field::new(0x1C, b'h', 1)), ("landmass", Field::new(0x1E, b'h', 1)),
         ("version", Field::new(0x20, b'b', 1)), ("unknown_21", Field::new(0x21, b'B', 1)),
-        ("unknown_22", Field::new(0x22, b'h', 1)), ("unknown_24", Field::new(0x24, b'i', 1)),
+        ("victory_location", Field::new(0x22, b'h', 1)), ("unknown_24", Field::new(0x24, b'i', 1)),
         ("flags", Field::new(0x28, b'I', 3)), ("unknown_34", Field::new(0x34, b'i', 1)),
-        ("unknown_38", Field::new(0x38, b'i', 1)), ("io", Field::new(0x3C, b'I', 7)),
+        ("shake", Field::new(0x38, b'i', 1)), ("io", Field::new(0x3C, b'I', 7)),
         ("explored", Field::new(0x58, b'I', 1)), ("visible", Field::new(0x5C, b'I', 3)),
         ("sight_mask", Field::new(0x68, b'I', 1)), ("city_area", Field::new(0x6C, b'h', 1)),
         ("connected_city", Field::new(0x6E, b'h', 0x20)), ("seen_overlays", Field::new(0xAE, b'B', 0x20)),
@@ -417,7 +417,7 @@ pub const TILE_WORLD_SLOTS: [(i64, &str); 38] = [
     (0x5C, "copy:tile_base_has_railroad"), (0x94, "copy:tile_get_rivers"), (0x78, "copy:tile_is_landmark"),
     (0xAC, "copy:tile_get_features"), (0x3C, "copy:tile_has_goody_hut"), (0x84, "copy:tile_has_radar"),
     (0x18, "copy:tile_has_airfield"), (0x4C, "copy:tile_has_outpost"), (0xBC, "copy:tile_get_building"),
-    (0x9C, "copy:tile_get_resource"), (0x88, "copy:tile_has_unknown_22"), (0xC0, "copy:tile_get_unknown_22"),
+    (0x9C, "copy:tile_get_resource"), (0x88, "copy:tile_has_victory_location"), (0xC0, "copy:tile_get_victory_location"),
     (0xB0, "copy:tile_get_barbarian_tribe"), (0xC4, "copy:tile_base_terrain"),
     (0x50, "copy:tile_has_pollution"), (0x54, "copy:tile_has_craters"),
     (0x58, "copy:tile_has_pollution_or_craters"), (0x00, "copy:tile_terrain_flags"),
@@ -437,7 +437,7 @@ pub const TILE_BUILDING_OWNER_SLOT: i64 = 0x118;
 pub const TILE_TERRAIN_TYPE_SLOT: i64 = 0xC8;
 // set_flags and clear_flags: the callback thiscall4; the setters of the
 // building, the camp's tribe, the resource, the landmark, unknown_24, the
-// city and unknown_22 (a victory location's id): thiscall1; the terrain a
+// city and victory_location (a victory location's id): thiscall1; the terrain a
 // job changes it to: thiscall0; and set_terrain_at: the guest
 // tile_set_terrain.
 pub const TILE_SET_FLAGS_SLOT: i64 = 0xE0;
@@ -486,7 +486,7 @@ fn players_share(rng: &mut Random, share: f64) -> i64 {
 /// A tile of a small world: on one of two landmasses, of one of the 14 terrains
 /// on its base, its overlays (a barbarian camp now and then), mostly no building,
 /// and what each player has explored and sees of it, as bits of a few players;
-/// no resource, unit, camp's tribe, city or city area nor unknown_22 (-1), which
+/// no resource, unit, camp's tribe, city or city area nor victory_location (-1), which
 /// the worlds that have them give their tiles (an id here would be one of none
 /// the world has); its features random, and the rest the reset's.
 pub fn world_tile(rng: &mut Random, vtable: i64) -> Sparse {
@@ -497,11 +497,11 @@ pub fn world_tile(rng: &mut Random, vtable: i64) -> Sparse {
     const CONNECTED_CITY: Field = TILE.f("connected_city");
     const NONE_FIELDS: [Field; 6] = [
         TILE.f("resource"), TILE.f("unit"), TILE.f("barbarian_tribe"), TILE.f("city_area"), TILE.f("city"),
-        TILE.f("unknown_22"),
+        TILE.f("victory_location"),
     ];
     const ZERO_FIELDS: [Field; 9] = [
         TILE.f("territory"), TILE.f("art"), TILE.f("old_flags"), TILE.f("unknown_24"), TILE.f("unknown_34"),
-        TILE.f("unknown_38"), TILE.f("sight_mask"), TILE.f("radar_cover"), TILE.f("effect"),
+        TILE.f("shake"), TILE.f("sight_mask"), TILE.f("radar_cover"), TILE.f("effect"),
     ];
     let mut data = Sparse::new(TILE.size as usize);
     VTABLE.set(&mut data, vtable);
@@ -613,11 +613,11 @@ pub fn method_tile(rng: &mut Random) -> Sparse {
     const CONNECTED_CITY: Field = TILE.f("connected_city");
     const SEEN_OVERLAYS: Field = TILE.f("seen_overlays");
     const SMALL_FIELDS: [Field; 6] = [
-        TILE.f("barbarian_tribe"), TILE.f("city"), TILE.f("building"), TILE.f("landmass"), TILE.f("unknown_22"),
+        TILE.f("barbarian_tribe"), TILE.f("city"), TILE.f("building"), TILE.f("landmass"), TILE.f("victory_location"),
         TILE.f("city_area"),
     ];
     const ZERO_FIELDS: [Field; 5] = [
-        TILE.f("unknown_06"), TILE.f("unknown_21"), TILE.f("unknown_38"), TILE.f("sight_mask"), TILE.f("effect"),
+        TILE.f("unknown_06"), TILE.f("unknown_21"), TILE.f("shake"), TILE.f("sight_mask"), TILE.f("effect"),
     ];
     let mut data = Sparse::new(TILE.size as usize);
     const { TILE.f("version") }.set(&mut data, rng.randrange(-1, 8));

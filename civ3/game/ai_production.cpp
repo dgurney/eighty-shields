@@ -1491,7 +1491,7 @@ int32_t defenders_wanted(Cpu& c, City city) {
 	}
 	if (rules & 0x2000) {
 		const Map map = the_map(c);
-		if (static_cast<uint8_t>(direct_at<map::tile>(c, rules_depth, map, index_of(map, city.x(), city.y())).call_virtual(c, Tile::has_unknown_22)))
+		if (static_cast<uint8_t>(direct_at<map::tile>(c, rules_depth, map, index_of(map, city.x(), city.y())).call_virtual(c, Tile::has_victory_location)))
 			n = times(n, 2);
 	}
 	if ((rules & 0x24000) && at(0x13) > 0) return times(n, 2);

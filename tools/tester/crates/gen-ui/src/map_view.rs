@@ -312,7 +312,7 @@ fn renderer(cx: &mut Cx, edge: Option<usize>, at: Option<i64>) -> R<i64> {
             }
         }
         "map_renderer_draw_city_and_victory" => {
-            // Each tile's city and victory location (unknown_22), none (-1) or an id.
+            // Each tile's city and victory location (victory_location), none (-1) or an id.
             for &t in &tiles {
                 for at in [0x1A, 0x22] {
                     let id = if cx.rng.random() < 0.5 { -1 } else { cx.rng.randrange_to(8) };

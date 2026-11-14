@@ -142,7 +142,7 @@ bool flag_place(Cpu& c, Unit u, int32_t x, int32_t y, uint32_t depth) {
 	if ((civ3::the_game(c).flags() & 0x1800) && civ3::direct_at<civ3::map::count_units_at>(c, depth, x, y, 0x12u, u.owner(), -1, -1) > 0)
 		return true;
 	if ((civ3::the_game(c).flags() & 0x2000) &&
-	    static_cast<uint8_t>(civ3::direct_at<civ3::map::tile>(c, depth, map, index_of(map, x, y)).call_virtual(c, Tile::has_unknown_22)))
+	    static_cast<uint8_t>(civ3::direct_at<civ3::map::tile>(c, depth, map, index_of(map, x, y)).call_virtual(c, Tile::has_victory_location)))
 		return true;
 	return (civ3::the_game(c).flags() & 0x24000) && civ3::direct_at<civ3::map::count_units_at>(c, depth, x, y, 0x13u, u.owner(), -1, -1) > 0;
 }
@@ -508,7 +508,7 @@ int32_t ai_airdrop_value(Cpu& c, Unit u, int32_t x, int32_t y) {
 	value = plus(value, worth);
 	const uint32_t flags = the_game(c).flags();
 	if (((flags & 0x1800) && direct_at<map::count_units_at>(c, depth, x, y, 0x12, u.owner(), -1, -1) > 0) ||
-	    ((flags & 0x2000) && direct_at<map::tile>(c, depth, map, index_of(map, x, y)).call_virtual(c, Tile::has_unknown_22) & 0xFF) ||
+	    ((flags & 0x2000) && direct_at<map::tile>(c, depth, map, index_of(map, x, y)).call_virtual(c, Tile::has_victory_location) & 0xFF) ||
 	    ((flags & 0x24000) && direct_at<map::count_units_at>(c, depth, x, y, 0x13, u.owner(), -1, -1) > 0))
 		value = plus(value, 0x100);
 	return value;

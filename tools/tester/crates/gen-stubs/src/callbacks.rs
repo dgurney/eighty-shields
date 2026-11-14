@@ -370,7 +370,7 @@ fn callbacks_2(t: &mut Tables) {
     // Whether a world's tile has a building, and the owners of its city and
     // building, for the queries of who holds a tile (civ3/game/occupancy.cpp):
     // -1 where it has none, else one of the first four players by a byte of
-    // it (unknown_21 for the city's, unknown_22 for the building's).
+    // it (unknown_21 for the city's, victory_location for the building's).
     t.callback("tile_has_building_guest", g(0, l(&["xor eax, eax", "cmp word ptr [ecx+0x1c], -1", "setne al",
         "ret"])).this().unrecorded());
     t.callback("tile_city_owner_guest", g(0, l(&["or eax, -1", "cmp word ptr [ecx+0x1a], -1", "je 5f",

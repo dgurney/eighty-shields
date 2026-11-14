@@ -3,7 +3,7 @@
 //! - effect-tile: a tile as far as the effects read it, its effect at 0xd8 (alone written) none or one of its own;
 //! - volcano-tile: a tile as a volcano's shake reads it: its terrain (the guest tile_terrain_type's bits 12 to
 //!   15 of its 0x2c), a volcano mostly, its effect none or one of the volcano's arts (9, smoke, 10, lava,
-//!   effect_animation_load's kinds) or another's, and its unknown_38, an index of the shake's offsets (0 from
+//!   effect_animation_load's kinds) or another's, and its shake, an index of the shake's offsets (0 from
 //!   its reset; its other writers write through pointers, so any of the table's 16);
 //! - effect-list: the map's list of effects (globals::tile_effects), none or one to four linked by their
 //!   next and prev, as tile_start_effect links them.

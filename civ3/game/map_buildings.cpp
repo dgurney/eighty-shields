@@ -497,7 +497,7 @@ MapBuilding add_victory_location(rc::Cpu& c, Map, int32_t x, int32_t y, int32_t 
 	the_game(c).victory_location_count() += 1;
 	const Map map = the_map(c);
 	const uint32_t index = (u32(map.width() >> 1) * u32(y) + ((u32(x) & 0xFFFF) >> 1)) & 0xFFFF;
-	virtual_at(c, depth, direct_at<tile>(c, depth, map, static_cast<int32_t>(index)).addr, Tile::set_unknown_22, {u32(id)});
+	virtual_at(c, depth, direct_at<tile>(c, depth, map, static_cast<int32_t>(index)).addr, Tile::set_victory_location, {u32(id)});
 	method_at(c, depth, civ3_victory_location_place, obj, {u32(id), u32(x), u32(y)});
 	return {c.mem, obj};
 }

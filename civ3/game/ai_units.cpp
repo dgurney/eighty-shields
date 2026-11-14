@@ -165,13 +165,13 @@ bool ai_can_sacrifice(Cpu& c, Unit u, uint32_t in_city) {
 
 // Whether (x, y) no longer needs the escort: for an attacker (strategy 0),
 // a city or, in a game of victory locations (flag 0x2000), a victory
-// location (the tile's has_unknown_22) with at most one defender's worth of
+// location (the tile's has_victory_location) with at most one defender's worth of
 // units (defenders twice, artillery and attackers once); for a defender
 // (strategy 1), a victory location with at most one defender, or else a
 // city with none.
 bool escort_released(Cpu& c, Unit u, int32_t x, int32_t y) {
 	const bool places = (the_game(c).flags() & 0x2000) != 0;
-	const auto place = [&] { return static_cast<uint8_t>(tile_there(c, x, y).call_virtual(c, Tile::has_unknown_22)) != 0; };
+	const auto place = [&] { return static_cast<uint8_t>(tile_there(c, x, y).call_virtual(c, Tile::has_victory_location)) != 0; };
 	if (strategy(c, u.type(), 0)) {
 		if (!direct<tile::has_city>(c, tile_there(c, x, y)) && (!places || !place())) return false;
 		const int32_t defenders = at(c, x, y, 3, 1, -1, -1);
@@ -1582,7 +1582,7 @@ bool bring_captive(Cpu& c, Unit u, uint32_t depth) {
 bool flag_place(Cpu& c, Unit u, int32_t x, int32_t y, uint32_t depth) {
 	const uint32_t flags = the_game(c).flags();
 	if ((flags & 0x1800) && direct_at<map::count_units_at>(c, depth, x, y, 0x12u, u.owner(), -1, -1) > 0) return true;
-	if ((the_game(c).flags() & 0x2000) && static_cast<uint8_t>(tile_there(c, x, y).call_virtual(c, Tile::has_unknown_22)))
+	if ((the_game(c).flags() & 0x2000) && static_cast<uint8_t>(tile_there(c, x, y).call_virtual(c, Tile::has_victory_location)))
 		return true;
 	return (the_game(c).flags() & 0x24000) && direct_at<map::count_units_at>(c, depth, x, y, 0x13u, u.owner(), -1, -1) > 0;
 }
@@ -1702,7 +1702,7 @@ void ai_army(Cpu& c, Unit u) {
 	const auto search = [&]() -> int32_t {
 		const Tile here = tile_at(u.x(), u.y());
 		if (direct_at<tile::has_city>(c, depth, here) ||
-		    ((flags() & 0x2000) && static_cast<uint8_t>(tile_at(u.x(), u.y()).call_virtual(c, Tile::has_unknown_22)))) {
+		    ((flags() & 0x2000) && static_cast<uint8_t>(tile_at(u.x(), u.y()).call_virtual(c, Tile::has_victory_location)))) {
 			const auto at = [&](int32_t kind) {
 				return direct_at<count_at>(c, depth, u, 3u, kind, -1, -1);
 			};
@@ -1918,7 +1918,7 @@ void ai_defence(Cpu& c, Unit u) {
 		return;
 	}
 	const auto search = [&]() -> int32_t {
-		if ((flags() & 0x2000) && static_cast<uint8_t>(here().call_virtual(c, Tile::has_unknown_22)) && defenders_here() <= 2)
+		if ((flags() & 0x2000) && static_cast<uint8_t>(here().call_virtual(c, Tile::has_victory_location)) && defenders_here() <= 2)
 			return fortify(c, u, depth), had_turn;
 		if (const City city = direct_at<map::city_at>(c, depth, u.x(), u.y()); city.addr) {
 			const bool capital = city.id() == others<int32_t>(c, globals::players_capital, int32_t{city.owner()});
@@ -2210,7 +2210,7 @@ void ai_offence(Cpu& c, Unit u) {
 	}
 	const auto search = [&]() -> int32_t {
 		if (direct_at<tile::has_city>(c, depth, here()) ||
-		    ((flags() & 0x2000) && static_cast<uint8_t>(here().call_virtual(c, Tile::has_unknown_22)))) {
+		    ((flags() & 0x2000) && static_cast<uint8_t>(here().call_virtual(c, Tile::has_victory_location)))) {
 			const int32_t defenders = at_unit(1), artillery = at_unit(4), attackers = at_unit(0);
 			if (plus(plus(artillery, times(defenders, 2)), attackers) <= 2) return fortify(c, u, depth), had_turn;
 		}

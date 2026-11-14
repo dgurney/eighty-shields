@@ -108,7 +108,7 @@ fn build_format(name: &str) -> Vec<Item> {
         // A landmass (CONT): land or water, and its tiles (continent_read).
         "continent" => f.extend([Dword, Dword]),
         // A tile (TILE, tile_read_biq): its rivers and territory, resource, art and old flags, its
-        // camp's tribe, city, building and landmass, version, unknown_22 and unknown_24, flags
+        // camp's tribe, city, building and landmass, version, victory_location and unknown_24, flags
         // and unknown_34.
         "tile" => f.extend([
             Bytes(1), Bytes(1), Dword, Dword, Dword, Bytes(2), Bytes(2), Bytes(2), Bytes(2), Bytes(1), Bytes(2), Dword,

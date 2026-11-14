@@ -104,12 +104,12 @@ pub const OWNER_EDGES: i64 = 4;
 pub const PLACE_EDGES: i64 = 6;
 pub const FIRST: &[&str] = &["claim-map", "bounce-player"];
 
-// The overlays' bits of what goes with a tile that changes hands, and the tile's building, resource and unknown_22, whose
+// The overlays' bits of what goes with a tile that changes hands, and the tile's building, resource and victory_location, whose
 // low bits the world's building_owner answers (tile_building_owner_guest).
 pub const TILE_OVERLAYS: i64 = 0x28;
 pub const TILE_RESOURCE: i64 = 0x08;
 pub const TILE_BUILDING: i64 = 0x1C;
-pub const TILE_UNKNOWN_22: i64 = 0x22;
+pub const TILE_VICTORY_LOCATION: i64 = 0x22;
 pub const CAMP: i64 = 1 << 7;
 pub const HUT: i64 = 1 << 5;
 pub const AIRFIELD: i64 = 1 << 29;
@@ -329,7 +329,7 @@ fn extras(cx: &mut Cx, m: &WorldMap) -> R<()> {
         let v = if cx.rng.random() < 0.4 { -1 } else { cx.rng.randrange_to(BUILDINGS) };
         cx.st.write_le(t + TILE_BUILDING, v, 2);
         let v = cx.rng.getrandbits(8);
-        cx.st.write(t + TILE_UNKNOWN_22, &[v as u8]);
+        cx.st.write(t + TILE_VICTORY_LOCATION, &[v as u8]);
         let v = if cx.rng.random() < 0.5 { M32 } else { cx.rng.randrange_to(GOODS) };
         cx.st.write32(t + TILE_RESOURCE, v);
     }

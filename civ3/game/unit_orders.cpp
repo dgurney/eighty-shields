@@ -208,7 +208,7 @@ int32_t turns_for(Cpu& c, uint32_t depth, const Unit& u, int32_t length) {
 bool holding_place(Cpu& c, uint32_t depth, const Unit& u, bool places) {
 	using namespace civ3;
 	if (!direct_at<tile::has_city>(c, depth, tile_there_unchecked(c, depth, u.x(), u.y())) &&
-	    !(places && static_cast<uint8_t>(virtual_at(c, depth, tile_there_unchecked(c, depth, u.x(), u.y()).addr, Tile::has_unknown_22))))
+	    !(places && static_cast<uint8_t>(virtual_at(c, depth, tile_there_unchecked(c, depth, u.x(), u.y()).addr, Tile::has_victory_location))))
 		return false;
 	if (type_of(c, u.type()).ai_strategies() & (1u << defence_strategy)) return direct_at<units::count_at>(c, depth, u, 3, 1, -1, -1) <= 1;
 	const int32_t defenders = direct_at<units::count_at>(c, depth, u, 3, 1, -1, -1);

@@ -102,7 +102,7 @@ void volcano_offset(rc::Cpu& c, Tile t, gaddr<int32_t> x, gaddr<int32_t>) {
 	const int32_t kind = TileEffect(c, effect).kind();
 	if (kind != smoke && kind != lava) return;
 	if (t.call_virtual(c, Tile::terrain_type) != Tile::volcano) return;
-	const int32_t shake = static_cast<int32_t>(rc::rd32(c.mem, globals::volcano_shake + 4 * u32(t.unknown_38())));
+	const int32_t shake = static_cast<int32_t>(rc::rd32(c.mem, globals::volcano_shake + 4 * u32(t.shake())));
 	rc::wr32(c.mem, x.addr, rc::rd32(c.mem, x.addr) + u32(shake));
 }
 
