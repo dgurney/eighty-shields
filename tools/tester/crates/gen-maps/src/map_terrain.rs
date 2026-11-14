@@ -236,7 +236,8 @@ fn terrain_map(rng: &mut Random, lay: &mut Layout, st: &mut State, guests: &Gues
 /// The map's landmasses as the CONT section's reader or the landmass search leaves them before the finish
 /// (map_finish_sorted_continents): the records an array of operator new[] (its count before them), whose first
 /// record's vtable deletes the array (its slot 0, a callback), and the list's slots, of the records' count or more,
-/// holding landmasses (their list items) and now and then a free slot; its last slot in use, none free.
+/// the first holding landmasses (their list items) and the rest empty on no free chain: nothing frees a landmass's
+/// slot (scenario_life.rs's landmasses, map_slots.rs); its last slot in use, none free.
 fn landmass_list(cx: &mut Cx, map: i64) -> Result<(), GenError> {
     let rd = |st: &mut State, at: i64| st.read_word32(at).expect("the map world's word");
     let entry = cx.guests["thiscall1"].entry();
@@ -256,7 +257,7 @@ fn landmass_list(cx: &mut Cx, map: i64) -> Result<(), GenError> {
     let capacity = n + cx.rng.choice(&[0, 0, 1, 3]);
     let mut slots = Vec::with_capacity(2 * capacity as usize);
     for k in 0..capacity {
-        let item = if k < n && cx.rng.random() < 0.9 {
+        let item = if k < n {
             let mut cont = Sparse::new(CONTINENT_SIZE);
             cont.put_u32(CONTINENT_IS_LAND, (k > 0) as i64);
             cont.put_u32(CONTINENT_TILES, cx.rng.randrange(1, 60));
@@ -264,7 +265,7 @@ fn landmass_list(cx: &mut Cx, map: i64) -> Result<(), GenError> {
         } else {
             0
         };
-        slots.extend([if item != 0 { -1 } else { cx.rng.randrange(-1, capacity) } & M32, item]);
+        slots.extend([M32, item]);
     }
     let at = place_bytes(cx.rng, cx.lay, cx.st, &dwords(&slots))?;
     cx.st.write32(map + 0x21C, at);
