@@ -11062,7 +11062,7 @@ address = 0x0055a240
 args = ["ecx=names-player"]
 level = "native"
 
-# a summary message of the log [guess].
+# The interface's notice, shown without waiting (main_screen.h's notice).
 [main_gui_show_notice]
 address = 0x005565b0
 # Its callers pass a script key and 0 or a function to run (main_screen.cpp's summary_open_foreign_advisor,
@@ -14356,8 +14356,9 @@ level = "native"
 [map_view_lay_out]
 address = 0x005780e0
 # (width, height, draw): its callers pass the main interface's navigator, at the navigator's box's size (-1,
-# -1; main_gui_start 0x00557663, 0x00494e86, 0x00495074), the advisors' view at 300 by 145 (0x00494fc3,
-# 0x004f6262) and another view at 426 by 202 (0x0058cbd1), on the main interface whose boxes
+# -1; main_gui_start 0x00557663, 0x00494e86, 0x00495074, load_game_dialog 0x005934f2), the advisors' view at
+# 300 by 145 (0x00494fc3, 0x004f6262, load_game_dialog 0x0059352e) and another view at 426 by 202 (0x0058cbd1),
+# on the main interface whose boxes
 # main_gui_place_boxes has placed: its second at (5, 637) to (286, 768) on a screen 768 high.
 args = ["ecx=map-view-unlaid", "lay-out-width", "lay-out-height", "bool"]
 # Its four surfaces' pixels and its points (2 and 4 bytes a pixel, 426 by 202 at most), and the records'
