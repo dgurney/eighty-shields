@@ -156,6 +156,7 @@ void first_turn(Cpu& c, Replay r, uint32_t entry) {
 	const uint32_t esp = c.esp;
 	c.esp = entry - first_turn_frame;
 	const ReplayTurn t = new_turn(c, 0);
+	dead_stack_copied(c, t.unset_24().addr, 1);
 	Field<uint8_t>(c.mem, t.addr + 0x20) = 1;
 	Field<int32_t>(c.mem, t.addr + 0x1c) = 0;
 	push_back(c, r.turns(), t.addr);
