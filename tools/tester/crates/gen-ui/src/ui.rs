@@ -2978,9 +2978,9 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         // The number after a script's "map_center" (game_popup_center_on_city): an entered
         // text's index (entered_text, 0x1000 bytes each, ten of them), with spaces before it or
         // not, and that text a city's name of a world of cities (city_queries::make_world), each
-        // named, another or empty. A text without a number is not among them: the original reads
-        // the number's local unset there (docs/re/departures.md, "A map_center directive without
-        // a number").
+        // named, another or empty; now and then an empty line, which a scenario's script may hold,
+        // where the original reads the number's local unset (docs/re/departures.md, "A map_center
+        // directive without a number", the known difference that it narrows to this line).
         "map-center-number" => {
             civ3_gen_units::city_queries::make_world(cx, None, false)?;
             let cities = cx.ctx.get::<CityQuery>().expect("make_world's query").cities.clone();
@@ -2999,10 +2999,28 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             };
             name.push(0);
             cx.st.write(cx.places["entered_text"] + 0x1000 * n, &name);
-            let text = match edge_or_randrange(cx, edge, 2) {
-                0 => format!("{n}"),
-                _ => format!("  {n} more"),
+            let shape = match edge {
+                Some(e) => e,
+                None if cx.rng.random() < 0.1 => 2,
+                None => cx.rng.randrange_to(2) as usize,
             };
+            let text = match shape {
+                0 => format!("{n}"),
+                1 => format!("  {n} more"),
+                _ => String::new(),
+            };
+            if shape == 2 {
+                // The number that the C runtime's sscanf leaves for a line without one comes from what the
+                // stack below the frame holds (docs/re/departures.md), which is the state's (make_args.rs's
+                // STALE_STACK): here each dword of the 0x400 below the entry esp is an index of a text just
+                // entered, so that whichever the original takes, it reads an entered text and runs to its end
+                // as it does in a game where the stack holds a small number there; any other value is an
+                // index past the entered texts, whose outcome the stack decides.
+                let below = civ3_gen::harness::ESP0 - civ3_gen::templates::ESP_SHIFT - 0x400;
+                for k in 0..0x100 {
+                    cx.st.write32(below + 4 * k, n);
+                }
+            }
             let a = place(cx, text.len() as i64 + 1)?;
             cx.st.write(a, &[text.as_bytes(), &[0]].concat());
             int(a)
@@ -3304,7 +3322,7 @@ fn kinds() -> Vec<KindDecl> {
         KindDecl::new("text-buffer", 1),
         KindDecl::new("popup-line", POPUP_LINES.len() as i64 + 1),
         kind("directive-line", DIRECTIVE_LINES.len() as i64, &[]),
-        KindDecl::new("map-center-number", 2).guests(civ3_gen_units::city_queries::TABLE_GUEST).wide(),
+        KindDecl::new("map-center-number", 3).guests(civ3_gen_units::city_queries::TABLE_GUEST).wide(),
         kind("directive-line-ref", DIRECTIVE_LINES.len() as i64, &[]),
         KindDecl::new("debug-unit-types", 1),
         KindDecl::new("debug-experience", 1),

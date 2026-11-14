@@ -114,6 +114,31 @@ pub static KNOWN: &[Known] = &[
         states: 29,
     },
     Known {
+        pattern: "^override date_format \\| civ3_date_format against ",
+        reason: "a date of no unit (none of years, months and weeks: the GAME record's base_time_unit, which its reader takes unchecked) with the Mayan calendar's FDT 1 to 4: the original jumps past every case (0x005df336 to 0x005df572) and appends its local text buffer (0x005df58f), which only the cases of years and months fill, so what the stack holds; the rewrite appends an empty text (docs/re/departures.md, \"A Mayan date of no unit\"): the text appended to the output only",
+        allow: Allow {
+            ranges: &[Range { base: Base::Field("esp", -0x5ffc), offset: 0, size: 0x200 }],
+            when: &[Ran { all: &[0x5df58f], none: &[], starts: &[0x5df572] }],
+            within: &[Within { global: "date_calendar", lo: 1, hi: 4 }],
+            known_fill: true,
+            ..NONE
+        },
+        states: 5,
+    },
+    Known {
+        pattern: "^override game_popup_center_on_city \\| civ3_game_popup_center_on_city against ",
+        reason: "a map_center line without a number (an empty one): its sscanf assigns nothing (0x0049fe3c), and the original takes what its frame holds at the number's local (0x104 below the entry esp, which the state gives as an earlier line left it) as an entered text's index, copies that text (0x0049fe5b to 0x0049fe7f) and centres the map on each explored city of its name (0x0049ff62); the rewrite centres nothing (docs/re/departures.md, \"A map_center directive without a number\"): the calls of the cities' search and centring only",
+        allow: Allow {
+            regs: &["eax"],
+            stub_traces: true,
+            when: &[Ran { all: &[0x49fe81], none: &[], starts: &[] }],
+            initial: &[InitialBytes { base: InitialBase::Field("esp", -0x5ffc), data: b"\x00", offset: 0x0 }],
+            known_fill: true,
+            ..NONE
+        },
+        states: 40,
+    },
+    Known {
         pattern: "^override map_renderer_draw_changed \\| civ3_map_renderer_draw_changed against ",
         reason: "the changed tiles' rectangle: the original joins each tile's rectangle (UnionRect, 0x004c4d8f) into its local at esp+0x1c, which nothing set before the first, so the rectangle it copies and fogs takes in what the stack held where that is not empty; the rewrite starts from an empty one (docs/re/departures.md, \"The map's changed tiles' rectangle\"); only the calls after can change, the copy's and the fog's, with the rectangle they are passed",
         allow: Allow { stub_traces: true, when: &[Ran { all: &[0x4c4d8f], none: &[], starts: &[] }], known_fill: true, ..NONE },

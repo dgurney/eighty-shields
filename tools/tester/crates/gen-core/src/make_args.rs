@@ -45,7 +45,7 @@ const FNV: i64 = 0x811C9DC5;
 // allocator and its items' padding (stack-reads.toml's 0x004e8778), bytes
 // that nothing reads.
 const STALE_HEAP: [&str; 2] = ["compress_file", "scenario_read_buildings"];
-const STALE_STACK: [&str; 4] = ["scenario_read_civilizations", "map_grow_region", "unit_ai_captive_home", "menu_unit_items_construct"];
+const STALE_STACK: [&str; 5] = ["scenario_read_civilizations", "map_grow_region", "unit_ai_captive_home", "menu_unit_items_construct", "game_popup_center_on_city"];
 const STALE_STACK_SIZE: i64 = 0x4000;
 // Functions that add 1 to a tally of players[-1], before the players' array,
 // where a unit's or citizen's race is one no player plays (0x00539d60 gives

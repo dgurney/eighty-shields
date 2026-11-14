@@ -1,8 +1,10 @@
 //! The dates' texts (civ3/game/dates.cpp):
 //!
 //! - texted-date: a Date (game.h) of years, months or weeks, as dates.rs's date kind makes them,
-//!   with its own text at 0x1c as the last formatting of it left it, and the GAME section's time
-//!   scale;
+//!   now and then of another unit, which a date takes from the GAME record's base_time_unit that
+//!   its reader takes unchecked (biq_game_setup_read, 0x005e26e0; docs/re/departures.md, "A Mayan
+//!   date of no unit"), with its own text at 0x1c as the last formatting of it left it, and the
+//!   GAME section's time scale;
 //! - date-out: the text a date's is appended to: empty or a few words, with room for the date's;
 //! - date-mayan-text: a global text of the Mayan calendar's, as a date's last formatting left it;
 //! - date-temp-text: temp_str before a date is appended to it;
@@ -49,7 +51,11 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
         return int(at);
     }
     let mut data = Sparse::new(DATE_SIZE);
-    let unit = edge_or_choice(cx, edge.map(|e| e % 3), &[0, 0, 1, 2]);
+    let unit = match edge {
+        Some(e) => [0, 1, 2][e % 3],
+        None if cx.rng.random() < 0.1 => cx.rng.choice(&[3, -1, 7]),
+        None => cx.rng.choice(&[0, 0, 1, 2]),
+    };
     let month = cx.rng.randrange_to(12);
     let week = cx.rng.randrange_to(52);
     let any = cx.rng.randrange(-4000, 2050);

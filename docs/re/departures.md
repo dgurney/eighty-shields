@@ -349,8 +349,8 @@ reasons cite these sections by title, so a renamed section means updating them t
   the stack holds there.
 - **Rewrite:** appends an empty text.
 - **Differs:** the text appended to the output.
-- **Known:** none: no tester state has a date of another unit (the kinds' are years, months
-  and weeks), and no session plays a scenario of one.
+- **Known:** `date_format`: states of a date of another unit (`texted-date`'s 3, -1 or 7)
+  with the FDT 1 to 4, which reach 0x005df58f by the jump to 0x005df572.
 
 ## The production picker's choice without an order
 
@@ -467,18 +467,21 @@ reasons cite these sections by title, so a renamed section means updating them t
 
 - **Where:** `game_popup_center_on_city`, 0x0049fe20, which `game_popup_read_directive`
   calls (0x0049fba1) for a line of a popup's script that starts with `map_center `.
-- **When:** the rest of the line has no number: its `sscanf` with `%d` (0x0049fe3c) assigns
-  nothing, and the function never looks at its result. The scripts are text files that a
+- **When:** the rest of the line has no number: its `sscanf` with `%d` (0x0049fe3c) reads
+  none, and the function never looks at its result. The scripts are text files that a
   scenario may bring (its `Text\script.txt`), which nothing checks; those of the install all
   give a number (`map_center 0` to `3`).
-- **Original:** takes what its frame holds at the number's local (`[esp+0x10]`) as the index
-  of an entered text (0x00cb8b38, 0x1000 bytes each), copies that text into its frame
-  (0x0049fe5b to 0x0049fe7f) and centres the map on each city of that name whose tile the
-  screen player has explored (`main_screen_center_on`, 0x0049ff62).
+- **Original:** takes the number's local (`[esp+0x1c]` at 0x0049fe41, 0x104 below the entry
+  esp) as the index of an entered text (0x00cb8b38, 0x1000 bytes each), copies that text into
+  its frame (0x0049fe5b to 0x0049fe7f) and centres the map on each city of that name whose
+  tile the screen player has explored (`main_screen_center_on`, 0x0049ff62). The local holds
+  what the C runtime's `sscanf` (0x0064addc) leaves in it, which comes from the stack below
+  the frame: the tester's states that set the local alone still differ with the fill below
+  it, and stop with a fault at 0x0049fe5b where it gives an index far past the texts.
 - **Rewrite:** centres nothing.
 - **Differs:** whether the map is centred, and on which city.
-- **Known:** none: the tester's states give the line a number (`map-center-number`), as the
-  original's outcome there depends on what its stack holds; no session plays such a script.
+- **Known:** `game_popup_center_on_city`: states of an empty line (`map-center-number`'s
+  edge 2), whose stack below the frame holds the index of an entered text in each dword.
 
 ## The map's changed tiles' rectangle
 
