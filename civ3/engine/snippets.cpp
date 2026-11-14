@@ -6,7 +6,7 @@
 #include <cstring>
 #include <string_view>
 
-CIV3_RECOMPILED(context_menu_find);
+CIV3_HAND_WRITTEN(context_menu_find);
 CIV3_HAND_WRITTEN(snippet_picker_text);
 
 namespace {

@@ -11,7 +11,7 @@ CIV3_HAND_WRITTEN(window_redraw_area);
 CIV3_HAND_WRITTEN(windows_redraw);
 CIV3_HAND_WRITTEN(form_redraw);
 CIV3_HAND_WRITTEN(surface_copy_area);
-CIV3_RECOMPILED(window_present_rectangle);
+CIV3_HAND_WRITTEN(window_present_rectangle);
 
 namespace {
 

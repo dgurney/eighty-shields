@@ -37,7 +37,7 @@ CIV3_HAND_WRITTEN(city_add_or_remove_tile_yield);
 CIV3_HAND_WRITTEN(city_tile_in_area);
 CIV3_HAND_WRITTEN(city_update_food_consumption);
 CIV3_HAND_WRITTEN(city_get_order);
-CIV3_RECOMPILED(deferred_delete);
+CIV3_HAND_WRITTEN(deferred_delete);
 CIV3_HAND_WRITTEN(find_nearest_city);
 CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_HAND_WRITTEN(map_view_refresh);
@@ -45,17 +45,17 @@ CIV3_RECOMPILED(mp_despawn);
 CIV3_HAND_WRITTEN(player_food_cost_factor);
 CIV3_HAND_WRITTEN(player_improvement_cost);
 CIV3_HAND_WRITTEN(player_improvement_is_plain);
-CIV3_RECOMPILED(player_recompute_landmasses);
+CIV3_HAND_WRITTEN(player_recompute_landmasses);
 CIV3_HAND_WRITTEN(player_remove_unit_strategies);
 CIV3_HAND_WRITTEN(player_unit_cost);
 CIV3_HAND_WRITTEN(race_player);
-CIV3_RECOMPILED(replay_add);
-CIV3_RECOMPILED(text_param_string);
+CIV3_HAND_WRITTEN(replay_add);
+CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(trade_net_recompute_player_connections);
 CIV3_HAND_WRITTEN(trade_net_recompute_resources);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(popup_show);
-CIV3_RECOMPILED(main_screen_show_tile);
+CIV3_HAND_WRITTEN(main_screen_show_tile);
 
 namespace {
 

@@ -45,9 +45,9 @@ CIV3_HAND_WRITTEN(preferences_music);
 CIV3_HAND_WRITTEN(preferences_effects);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(play_sound_effect);
-CIV3_RECOMPILED(picker_select);
-CIV3_RECOMPILED(picker_open);
-CIV3_RECOMPILED(name_list_clear);
+CIV3_HAND_WRITTEN(picker_select);
+CIV3_HAND_WRITTEN(picker_open);
+CIV3_HAND_WRITTEN(name_list_clear);
 CIV3_HAND_WRITTEN(sprite_release);
 CIV3_HAND_WRITTEN(check_box_reset);
 CIV3_HAND_WRITTEN(scroll_bar_set_position);
@@ -61,8 +61,8 @@ CIV3_HAND_WRITTEN(scroll_bar_reset);
 CIV3_RECOMPILED(mp_poll);
 CIV3_RECOMPILED(mp_send_preferences);
 CIV3_HAND_WRITTEN(advisor_close);
-CIV3_RECOMPILED(check_box_set_checked);
-CIV3_RECOMPILED(window_set_cursor);
+CIV3_HAND_WRITTEN(check_box_set_checked);
+CIV3_HAND_WRITTEN(window_set_cursor);
 CIV3_HAND_WRITTEN(initialize_map_music);
 
 namespace {
@@ -524,22 +524,22 @@ CIV3_HAND_WRITTEN(surface_release);
 CIV3_HAND_WRITTEN(surface_destruct);
 CIV3_HAND_WRITTEN(sprite_copy_surface);
 CIV3_HAND_WRITTEN(check_box_set_text);
-CIV3_RECOMPILED(window_set_rect);
-CIV3_RECOMPILED(form_clear);
+CIV3_HAND_WRITTEN(window_set_rect);
+CIV3_HAND_WRITTEN(form_clear);
 CIV3_HAND_WRITTEN(window_set_bounds);
-CIV3_RECOMPILED(button_create);
-CIV3_RECOMPILED(button_set_tooltip);
+CIV3_HAND_WRITTEN(button_create);
+CIV3_HAND_WRITTEN(button_set_tooltip);
 CIV3_HAND_WRITTEN(scroll_bar_defaults_large);
 CIV3_HAND_WRITTEN(scroll_bar_create);
-CIV3_RECOMPILED(scroll_bar_set_range);
+CIV3_HAND_WRITTEN(scroll_bar_set_range);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(picker_add);
 CIV3_HAND_WRITTEN(picker_create);
 CIV3_HAND_WRITTEN(picker_reset);
-CIV3_RECOMPILED(font_get);
-CIV3_RECOMPILED(window_set_font);
-CIV3_RECOMPILED(surface_set_font);
-CIV3_RECOMPILED(window_open);
+CIV3_HAND_WRITTEN(font_get);
+CIV3_HAND_WRITTEN(window_set_font);
+CIV3_HAND_WRITTEN(surface_set_font);
+CIV3_HAND_WRITTEN(window_open);
 CIV3_HAND_WRITTEN(close_popups);
 
 namespace {
@@ -781,16 +781,16 @@ CIV3_THISCALL(preferences_key, 2) {
 	return 1;
 }
 
-CIV3_RECOMPILED(form_construct);
-CIV3_RECOMPILED(form_destruct);
-CIV3_RECOMPILED(sprite_construct);
-CIV3_RECOMPILED(button_construct);
+CIV3_HAND_WRITTEN(form_construct);
+CIV3_HAND_WRITTEN(form_destruct);
+CIV3_HAND_WRITTEN(sprite_construct);
+CIV3_HAND_WRITTEN(button_construct);
 CIV3_HAND_WRITTEN(button_destruct);
 CIV3_HAND_WRITTEN(picker_construct);
 CIV3_HAND_WRITTEN(picker_destruct);
 CIV3_HAND_WRITTEN(scroll_bar_construct);
-CIV3_RECOMPILED(button_destruct_members);
-CIV3_RECOMPILED(button_base_destruct);
+CIV3_HAND_WRITTEN(button_destruct_members);
+CIV3_HAND_WRITTEN(button_base_destruct);
 CIV3_RECOMPILED(eh_vector_vb_constructor_iterator);
 CIV3_HAND_WRITTEN(preferences_destruct);
 CIV3_HAND_WRITTEN(operator_delete);
@@ -858,11 +858,11 @@ CIV3_THISCALL(preferences_delete_from_surface, 1) {
 	return civ3::call_method(c, civ3_preferences_delete, c.ecx - 0x274, {A(0)});
 }
 
-CIV3_RECOMPILED(sprite_draw);
-CIV3_RECOMPILED(surface_set_style0);
-CIV3_RECOMPILED(surface_draw_text);
-CIV3_RECOMPILED(surface_draw_text_centered);
-CIV3_RECOMPILED(surface_draw_text_centered_at);
+CIV3_HAND_WRITTEN(sprite_draw);
+CIV3_HAND_WRITTEN(surface_set_style0);
+CIV3_HAND_WRITTEN(surface_draw_text);
+CIV3_HAND_WRITTEN(surface_draw_text_centered);
+CIV3_HAND_WRITTEN(surface_draw_text_centered_at);
 namespace {
 void preference_text(rc::Cpu& c, uint32_t surface, uint32_t label, int32_t x, int32_t y, bool center = false) {
 	const uint32_t text = preference_label(c, label);

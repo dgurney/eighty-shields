@@ -8,7 +8,7 @@
 #include <charconv>
 #include <cstring>
 
-CIV3_RECOMPILED(font_get);
+CIV3_HAND_WRITTEN(font_get);
 CIV3_HAND_WRITTEN(font_text_width);
 CIV3_HAND_WRITTEN(surface_set_font);
 CIV3_HAND_WRITTEN(surface_set_style0);

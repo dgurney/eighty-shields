@@ -11,10 +11,10 @@
 #include "civ3/ui/advisor_military.h"
 #include "civ3/ui/advisor_military_text.h"
 
-CIV3_RECOMPILED(game_has_debug_bit);
-CIV3_RECOMPILED(int_vector_at);
-CIV3_RECOMPILED(main_screen_hides_unit);
-CIV3_RECOMPILED(unit_rows_out_of_range);
+CIV3_HAND_WRITTEN(game_has_debug_bit);
+CIV3_HAND_WRITTEN(int_vector_at);
+CIV3_HAND_WRITTEN(main_screen_hides_unit);
+CIV3_HAND_WRITTEN(unit_rows_out_of_range);
 CIV3_HAND_WRITTEN(map_in_bounds);
 CIV3_HAND_WRITTEN(map_tile);
 CIV3_HAND_WRITTEN(military_advisor_city_row_hit);

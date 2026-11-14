@@ -38,15 +38,15 @@ CIV3_HAND_WRITTEN(player_uses_received_resource);
 CIV3_HAND_WRITTEN(player_can_import_from);
 CIV3_HAND_WRITTEN(player_can_build_improvement);
 CIV3_HAND_WRITTEN(player_can_build_unit);
-CIV3_RECOMPILED(player_can_research);
+CIV3_HAND_WRITTEN(player_can_research);
 CIV3_HAND_WRITTEN(player_unit_cost);
 CIV3_HAND_WRITTEN(resource_is_tradable);
 CIV3_HAND_WRITTEN(resource_is_strategic);
 CIV3_HAND_WRITTEN(resource_is_luxury);
 CIV3_HAND_WRITTEN(city_count_citizens_of_race);
 CIV3_HAND_WRITTEN(city_count_improvements_with_flag);
-CIV3_RECOMPILED(player_ai_map_value);
-CIV3_RECOMPILED(player_ai_tech_value);
+CIV3_HAND_WRITTEN(player_ai_map_value);
+CIV3_HAND_WRITTEN(player_ai_tech_value);
 
 namespace {
 

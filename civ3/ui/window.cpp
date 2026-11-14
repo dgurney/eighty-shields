@@ -9,17 +9,17 @@
 #include "civ3/ui/controls.h"
 #include "civ3/ui/text_field.h"
 
-CIV3_RECOMPILED(window_shown);
-CIV3_RECOMPILED(window_blit);
-CIV3_RECOMPILED(window_register);
-CIV3_RECOMPILED(windows_update);
-CIV3_RECOMPILED(window_fit);
-CIV3_RECOMPILED(window_invalidate);
-CIV3_RECOMPILED(window_invalidate_child);
-CIV3_RECOMPILED(window_capture);
-CIV3_RECOMPILED(window_release_capture);
-CIV3_RECOMPILED(window_contains);
-CIV3_RECOMPILED(tooltip_hide);
+CIV3_HAND_WRITTEN(window_shown);
+CIV3_HAND_WRITTEN(window_blit);
+CIV3_HAND_WRITTEN(window_register);
+CIV3_HAND_WRITTEN(windows_update);
+CIV3_HAND_WRITTEN(window_fit);
+CIV3_HAND_WRITTEN(window_invalidate);
+CIV3_HAND_WRITTEN(window_invalidate_child);
+CIV3_HAND_WRITTEN(window_capture);
+CIV3_HAND_WRITTEN(window_release_capture);
+CIV3_HAND_WRITTEN(window_contains);
+CIV3_HAND_WRITTEN(tooltip_hide);
 
 namespace civ3::ui {
 

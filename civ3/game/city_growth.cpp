@@ -16,8 +16,8 @@
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(main_screen_map_message);
-CIV3_RECOMPILED(main_screen_tile_on_screen);
-CIV3_RECOMPILED(main_screen_redraw_explored_tile);
+CIV3_HAND_WRITTEN(main_screen_tile_on_screen);
+CIV3_HAND_WRITTEN(main_screen_redraw_explored_tile);
 CIV3_HAND_WRITTEN(get_popup_form);
 CIV3_HAND_WRITTEN(popup_show);
 CIV3_HAND_WRITTEN(player_leader_gender);

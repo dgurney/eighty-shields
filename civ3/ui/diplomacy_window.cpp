@@ -41,7 +41,7 @@ CIV3_RECOMPILED(mp_message_make);
 CIV3_RECOMPILED(mp_message_send);
 CIV3_HAND_WRITTEN(window_route_key);
 CIV3_RECOMPILED(voice_transmit_stop);
-CIV3_RECOMPILED(diplomacy_form_destruct);
+CIV3_HAND_WRITTEN(diplomacy_form_destruct);
 CIV3_HAND_WRITTEN(popup_show);
 CIV3_HAND_WRITTEN(popup_form_set_text);
 CIV3_HAND_WRITTEN(popup_add_choice);

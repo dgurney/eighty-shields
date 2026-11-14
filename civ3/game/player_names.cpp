@@ -11,8 +11,8 @@
 #include "civ3/game/player.h"
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(rand);
-CIV3_RECOMPILED(text_buffer_check_ptr);
+CIV3_HAND_WRITTEN(rand);
+CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(text_change_case);
 
 namespace {

@@ -8,7 +8,7 @@
 #include "civ3/override.h"
 
 CIV3_HAND_WRITTEN(int_vector_destruct);
-CIV3_RECOMPILED(int_vector_erase);
+CIV3_HAND_WRITTEN(int_vector_erase);
 CIV3_HAND_WRITTEN(operator_delete);
 CIV3_HAND_WRITTEN(operator_new);
 CIV3_HAND_WRITTEN(unit_rows_erase);

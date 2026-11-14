@@ -3,9 +3,9 @@
 // and to the window's frame.
 #include "civ3/ui/controls.h"
 
-CIV3_RECOMPILED(window_cursor_update);
-CIV3_RECOMPILED(window_present_rectangle);
-CIV3_RECOMPILED(window_draw_frame);
+CIV3_HAND_WRITTEN(window_cursor_update);
+CIV3_HAND_WRITTEN(window_present_rectangle);
+CIV3_HAND_WRITTEN(window_draw_frame);
 CIV3_HAND_WRITTEN(surface_fill);
 
 namespace {

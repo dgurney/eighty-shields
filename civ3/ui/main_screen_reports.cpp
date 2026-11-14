@@ -16,7 +16,7 @@
 
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(popup_show);
-CIV3_RECOMPILED(text_param_string);
+CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(city_can_add_specialist);
 CIV3_HAND_WRITTEN(city_restore_order);
 CIV3_RECOMPILED(mp_send_unit_name);

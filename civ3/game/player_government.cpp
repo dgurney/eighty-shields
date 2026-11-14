@@ -27,16 +27,16 @@
 #include "civ3/override.h"
 #include "civ3/ui/game_popup.h"
 
-CIV3_RECOMPILED(get_popup_form);
-CIV3_RECOMPILED(text_param_string);
-CIV3_RECOMPILED(popup_show);
-CIV3_RECOMPILED(popup_add_choice);
-CIV3_RECOMPILED(popup_form_set_text);
+CIV3_HAND_WRITTEN(get_popup_form);
+CIV3_HAND_WRITTEN(text_param_string);
+CIV3_HAND_WRITTEN(popup_show);
+CIV3_HAND_WRITTEN(popup_add_choice);
+CIV3_HAND_WRITTEN(popup_form_set_text);
 CIV3_HAND_WRITTEN(player_civ_noun);
 CIV3_HAND_WRITTEN(player_recompute_auto_improvements);
 CIV3_RECOMPILED(mp_start_revolution);
 CIV3_HAND_WRITTEN(main_gui_show_notice);
-CIV3_RECOMPILED(replay_add);
+CIV3_HAND_WRITTEN(replay_add);
 CIV3_HAND_WRITTEN(unit_has_military_ability);
 CIV3_HAND_WRITTEN(map_military_owner_at);
 CIV3_HAND_WRITTEN(city_do_upkeep);

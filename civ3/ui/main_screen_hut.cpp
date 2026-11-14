@@ -9,11 +9,11 @@
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/popup.h"
 
-CIV3_RECOMPILED(text_param_int);
-CIV3_RECOMPILED(text_param_string);
-CIV3_RECOMPILED(text_param_link);
-CIV3_RECOMPILED(get_popup_form);
-CIV3_RECOMPILED(popup_show);
+CIV3_HAND_WRITTEN(text_param_int);
+CIV3_HAND_WRITTEN(text_param_string);
+CIV3_HAND_WRITTEN(text_param_link);
+CIV3_HAND_WRITTEN(get_popup_form);
+CIV3_HAND_WRITTEN(popup_show);
 CIV3_HAND_WRITTEN(popup_picture_set);
 CIV3_HAND_WRITTEN(is_multiplayer);
 

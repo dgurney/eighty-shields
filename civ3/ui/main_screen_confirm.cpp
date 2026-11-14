@@ -20,10 +20,10 @@ CIV3_HAND_WRITTEN(popup_show);
 CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_HAND_WRITTEN(string_trim);
 CIV3_HAND_WRITTEN(date_append_text);
-CIV3_RECOMPILED(text_param_string);
-CIV3_RECOMPILED(text_param_int);
+CIV3_HAND_WRITTEN(text_param_string);
+CIV3_HAND_WRITTEN(text_param_int);
 CIV3_RECOMPILED(animator_play_unit);
-CIV3_RECOMPILED(main_screen_tile_on_screen);
+CIV3_HAND_WRITTEN(main_screen_tile_on_screen);
 CIV3_HAND_WRITTEN(unit_sacrifice_culture);
 
 namespace civ3::ui {

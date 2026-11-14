@@ -22,26 +22,26 @@
 #include "civ3/ui/screen_lifetimes.h"
 #include "civ3/ui/civilopedia.h"
 
-CIV3_RECOMPILED(font_get);
-CIV3_RECOMPILED(surface_set_font);
-CIV3_RECOMPILED(surface_set_style0);
-CIV3_RECOMPILED(surface_text_width);
-CIV3_RECOMPILED(surface_draw_text);
-CIV3_RECOMPILED(surface_draw_text_in_rect);
-CIV3_RECOMPILED(surface_draw_text_centered_at);
-CIV3_RECOMPILED(sprite_draw);
-CIV3_RECOMPILED(play_sound_effect);
+CIV3_HAND_WRITTEN(font_get);
+CIV3_HAND_WRITTEN(surface_set_font);
+CIV3_HAND_WRITTEN(surface_set_style0);
+CIV3_HAND_WRITTEN(surface_text_width);
+CIV3_HAND_WRITTEN(surface_draw_text);
+CIV3_HAND_WRITTEN(surface_draw_text_in_rect);
+CIV3_HAND_WRITTEN(surface_draw_text_centered_at);
+CIV3_HAND_WRITTEN(sprite_draw);
+CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_HAND_WRITTEN(player_color);
 CIV3_HAND_WRITTEN(city_has_hud_icon);
 CIV3_HAND_WRITTEN(city_draw_hud_icon);
 CIV3_HAND_WRITTEN(city_citizens_in_mood);
 CIV3_HAND_WRITTEN(player_food_cost_factor);
 CIV3_HAND_WRITTEN(player_gnp);
-CIV3_RECOMPILED(opengl_init);
-CIV3_RECOMPILED(opengl_set_opacity);
-CIV3_RECOMPILED(opengl_set_color);
-CIV3_RECOMPILED(opengl_set_line_width);
-CIV3_RECOMPILED(opengl_draw_line);
+CIV3_HAND_WRITTEN(opengl_init);
+CIV3_HAND_WRITTEN(opengl_set_opacity);
+CIV3_HAND_WRITTEN(opengl_set_color);
+CIV3_HAND_WRITTEN(opengl_set_line_width);
+CIV3_HAND_WRITTEN(opengl_draw_line);
 CIV3_HAND_WRITTEN(text_spread);
 CIV3_HAND_WRITTEN(form_reset);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);

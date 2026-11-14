@@ -39,7 +39,7 @@ CIV3_HAND_WRITTEN(player_ai_offer_alliance);
 CIV3_HAND_WRITTEN(player_ai_offer_embargo);
 CIV3_HAND_WRITTEN(player_queue_ai_contact);
 CIV3_HAND_WRITTEN(player_queue_ai_deal);
-CIV3_RECOMPILED(game_city_site_value);
+CIV3_HAND_WRITTEN(game_city_site_value);
 CIV3_HAND_WRITTEN(city_largest_adjacent_sea);
 CIV3_HAND_WRITTEN(city_reaches_capital);
 CIV3_HAND_WRITTEN(unit_upgrade_type);

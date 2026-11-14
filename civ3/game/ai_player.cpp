@@ -31,13 +31,13 @@
 
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(player_find_enemy_near);
-CIV3_RECOMPILED(clamp_int);
+CIV3_HAND_WRITTEN(clamp_int);
 CIV3_RECOMPILED(mp_unit_busy);
-CIV3_RECOMPILED(count_units_at_unit);
-CIV3_RECOMPILED(find_nearest_city);
-CIV3_RECOMPILED(map_distance_sum);
-CIV3_RECOMPILED(map_military_owner_at);
-CIV3_RECOMPILED(map_river_defence_bonus);
+CIV3_HAND_WRITTEN(count_units_at_unit);
+CIV3_HAND_WRITTEN(find_nearest_city);
+CIV3_HAND_WRITTEN(map_distance_sum);
+CIV3_HAND_WRITTEN(map_military_owner_at);
+CIV3_HAND_WRITTEN(map_river_defence_bonus);
 CIV3_HAND_WRITTEN(resource_is_tradable);
 
 namespace {

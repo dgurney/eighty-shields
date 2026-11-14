@@ -14,7 +14,7 @@ CIV3_HAND_WRITTEN(form_reset);
 CIV3_HAND_WRITTEN(window_close);
 CIV3_HAND_WRITTEN(font_text_width);
 CIV3_HAND_WRITTEN(font_text_width_n);
-CIV3_RECOMPILED(window_create);
+CIV3_HAND_WRITTEN(window_create);
 
 namespace civ3::ui {
 

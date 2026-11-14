@@ -20,9 +20,9 @@
 
 CIV3_HAND_WRITTEN(map_neighbor_index);
 CIV3_HAND_WRITTEN(tile_first_unit_at);
-CIV3_RECOMPILED(popup_set_text_key);
-CIV3_RECOMPILED(popup_add_choice);
-CIV3_RECOMPILED(popup_show);
+CIV3_HAND_WRITTEN(popup_set_text_key);
+CIV3_HAND_WRITTEN(popup_add_choice);
+CIV3_HAND_WRITTEN(popup_show);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 
 namespace {

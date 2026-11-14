@@ -13,7 +13,7 @@
 
 CIV3_HAND_WRITTEN(main_screen_redraw_tile);
 CIV3_HAND_WRITTEN(main_screen_extend_dirty);
-CIV3_RECOMPILED(advisor_close);
+CIV3_HAND_WRITTEN(advisor_close);
 CIV3_HAND_WRITTEN(unit_update_sight);
 CIV3_HAND_WRITTEN(window_refresh);
 

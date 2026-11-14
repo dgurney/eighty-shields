@@ -28,10 +28,10 @@
 #include "civ3/override.h"
 #include "civ3/ui/popup.h"
 
-CIV3_RECOMPILED(get_popup_form);
-CIV3_RECOMPILED(popup_form_set_text);
-CIV3_RECOMPILED(popup_add_choice);
-CIV3_RECOMPILED(popup_show);
+CIV3_HAND_WRITTEN(get_popup_form);
+CIV3_HAND_WRITTEN(popup_form_set_text);
+CIV3_HAND_WRITTEN(popup_add_choice);
+CIV3_HAND_WRITTEN(popup_show);
 CIV3_HAND_WRITTEN(tile_first_unit_at);
 CIV3_HAND_WRITTEN(unit_moves_left);
 CIV3_HAND_WRITTEN(unit_is_at);
@@ -41,11 +41,11 @@ CIV3_HAND_WRITTEN(unit_add_to_army);
 CIV3_HAND_WRITTEN(unit_despawn);
 CIV3_HAND_WRITTEN(map_neighbor_index);
 CIV3_HAND_WRITTEN(main_screen_map_message);
-CIV3_RECOMPILED(main_screen_watches_unit_at);
+CIV3_HAND_WRITTEN(main_screen_watches_unit_at);
 CIV3_RECOMPILED(animator_wait);
 CIV3_HAND_WRITTEN(player_is_enemy_unit);
 CIV3_HAND_WRITTEN(player_civ_adjective);
-CIV3_RECOMPILED(text_param_string);
+CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(city_air_defence);
 CIV3_HAND_WRITTEN(city_has_improvements);
 CIV3_HAND_WRITTEN(path_finder_in_range);
@@ -53,10 +53,10 @@ CIV3_RECOMPILED(unit_animate_interception);
 CIV3_RECOMPILED(unit_animate_strike);
 CIV3_HAND_WRITTEN(unit_animate_air_drop);
 CIV3_HAND_WRITTEN(unit_animate_paradrop);
-CIV3_RECOMPILED(int_vector_resize);
-CIV3_RECOMPILED(int_vector_size);
-CIV3_RECOMPILED(int_vector_at);
-CIV3_RECOMPILED(vector_out_of_range);
+CIV3_HAND_WRITTEN(int_vector_resize);
+CIV3_HAND_WRITTEN(int_vector_size);
+CIV3_HAND_WRITTEN(int_vector_at);
+CIV3_HAND_WRITTEN(vector_out_of_range);
 CIV3_RECOMPILED(mp_despawn);
 CIV3_RECOMPILED(mp_send_unit_action);
 CIV3_RECOMPILED(mp_send_rebase);

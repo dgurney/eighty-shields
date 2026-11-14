@@ -19,23 +19,23 @@
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(replay_add);
-CIV3_RECOMPILED(colony_remove);
-CIV3_RECOMPILED(player_capture_camp);
-CIV3_RECOMPILED(player_take_goody_hut);
+CIV3_HAND_WRITTEN(replay_add);
+CIV3_HAND_WRITTEN(colony_remove);
+CIV3_HAND_WRITTEN(player_capture_camp);
+CIV3_HAND_WRITTEN(player_take_goody_hut);
 CIV3_HAND_WRITTEN(find_nearest_city);
 CIV3_HAND_WRITTEN(unit_rebase);
 CIV3_HAND_WRITTEN(unit_despawn);
-CIV3_RECOMPILED(airfield_transfer);
-CIV3_RECOMPILED(airfield_remove);
-CIV3_RECOMPILED(radar_tower_remove);
-CIV3_RECOMPILED(outpost_remove);
+CIV3_HAND_WRITTEN(airfield_transfer);
+CIV3_HAND_WRITTEN(airfield_remove);
+CIV3_HAND_WRITTEN(radar_tower_remove);
+CIV3_HAND_WRITTEN(outpost_remove);
 CIV3_HAND_WRITTEN(trade_net_recompute_player_connections);
 CIV3_HAND_WRITTEN(trade_net_recompute_resources);
 CIV3_HAND_WRITTEN(unit_move);
 CIV3_HAND_WRITTEN(unit_set_state);
 CIV3_RECOMPILED(mp_despawn);
-CIV3_RECOMPILED(is_multiplayer);
+CIV3_HAND_WRITTEN(is_multiplayer);
 
 namespace {
 

@@ -110,15 +110,15 @@ CIV3_HAND_WRITTEN(pcx_decode);
 CIV3_HAND_WRITTEN(surface_destruct);
 CIV3_HAND_WRITTEN(surface_release);
 CIV3_HAND_WRITTEN(surface_init);
-CIV3_RECOMPILED(table_construct);
-CIV3_RECOMPILED(table_destruct);
-CIV3_RECOMPILED(surface_reset_links);
-CIV3_RECOMPILED(surface_reset_dropdowns);
-CIV3_RECOMPILED(surface_set_font);
-CIV3_RECOMPILED(palette_construct);
+CIV3_HAND_WRITTEN(table_construct);
+CIV3_HAND_WRITTEN(table_destruct);
+CIV3_HAND_WRITTEN(surface_reset_links);
+CIV3_HAND_WRITTEN(surface_reset_dropdowns);
+CIV3_HAND_WRITTEN(surface_set_font);
+CIV3_HAND_WRITTEN(palette_construct);
 
 
-CIV3_RECOMPILED(palette_destruct);
+CIV3_HAND_WRITTEN(palette_destruct);
 CIV3_HAND_WRITTEN(palette_list_add);
 
 namespace {

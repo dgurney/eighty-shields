@@ -9,7 +9,7 @@
 CIV3_HAND_WRITTEN(popup_reset);
 CIV3_HAND_WRITTEN(popup_clear_choices);
 CIV3_HAND_WRITTEN(window_shown);
-CIV3_RECOMPILED(text_field_group_set_label);
+CIV3_HAND_WRITTEN(text_field_group_set_label);
 CIV3_HAND_WRITTEN(text_open);
 CIV3_HAND_WRITTEN(text_read_line);
 CIV3_HAND_WRITTEN(text_close);
@@ -28,9 +28,9 @@ CIV3_HAND_WRITTEN(popup_set_cancel_button_text);
 CIV3_HAND_WRITTEN(popup_set_cancel_tooltip);
 CIV3_HAND_WRITTEN(string_trim);
 CIV3_RECOMPILED(crt_isdigit);
-CIV3_RECOMPILED(pcx_image_size);
+CIV3_HAND_WRITTEN(pcx_image_size);
 CIV3_HAND_WRITTEN(sprite_defer_file);
-CIV3_RECOMPILED(popup_choices_count);
+CIV3_HAND_WRITTEN(popup_choices_count);
 CIV3_HAND_WRITTEN(text_field_init);
 
 namespace civ3::ui {

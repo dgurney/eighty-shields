@@ -6,9 +6,9 @@
 #include "civ3/override.h"
 #include "civ3/ui/screen_lifetimes.h"
 
-CIV3_RECOMPILED(font_get);
-CIV3_RECOMPILED(surface_set_font);
-CIV3_RECOMPILED(surface_vline);
+CIV3_HAND_WRITTEN(font_get);
+CIV3_HAND_WRITTEN(surface_set_font);
+CIV3_HAND_WRITTEN(surface_vline);
 CIV3_HAND_WRITTEN(form_clear);
 CIV3_HAND_WRITTEN(window_shown);
 

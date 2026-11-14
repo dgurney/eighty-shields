@@ -30,7 +30,7 @@ CIV3_HAND_WRITTEN(surface_draw_sprite_frame);
 CIV3_HAND_WRITTEN(surface_draw_text_in);
 CIV3_HAND_WRITTEN(font_get);
 CIV3_HAND_WRITTEN(pcx_read);
-CIV3_RECOMPILED(sprite_from_surface);
+CIV3_HAND_WRITTEN(sprite_from_surface);
 CIV3_HAND_WRITTEN(sprite_release);
 CIV3_HAND_WRITTEN(window_create);
 CIV3_HAND_WRITTEN(window_center);

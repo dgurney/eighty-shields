@@ -30,18 +30,18 @@ CIV3_RECOMPILED(mp_send_unit_moved);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(unit_set_state);
 CIV3_HAND_WRITTEN(player_can_do_worker_job);
-CIV3_RECOMPILED(map_colony_blocked);
-CIV3_RECOMPILED(map_near_fresh_water);
+CIV3_HAND_WRITTEN(map_colony_blocked);
+CIV3_HAND_WRITTEN(map_near_fresh_water);
 CIV3_HAND_WRITTEN(unit_build_colony);
 CIV3_HAND_WRITTEN(player_add_colony);
 CIV3_HAND_WRITTEN(main_screen_unit_on_screen);
 CIV3_HAND_WRITTEN(unit_despawn);
-CIV3_RECOMPILED(find_nearest_city);
-CIV3_RECOMPILED(trade_net_tile_connected);
-CIV3_RECOMPILED(tile_resource_visible_to);
+CIV3_HAND_WRITTEN(find_nearest_city);
+CIV3_HAND_WRITTEN(trade_net_tile_connected);
+CIV3_HAND_WRITTEN(tile_resource_visible_to);
 CIV3_HAND_WRITTEN(resource_is_tradable);
 CIV3_HAND_WRITTEN(resource_is_luxury);
-CIV3_RECOMPILED(map_sea_direction);
+CIV3_HAND_WRITTEN(map_sea_direction);
 CIV3_HAND_WRITTEN(player_find_enemy_near);
 
 namespace {

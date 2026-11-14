@@ -38,7 +38,7 @@ CIV3_HAND_WRITTEN(player_set_capital);
 CIV3_HAND_WRITTEN(player_can_build_unit);
 CIV3_HAND_WRITTEN(player_spawn_unit);
 CIV3_HAND_WRITTEN(map_add_victory_location);
-CIV3_RECOMPILED(main_screen_center_on);
+CIV3_HAND_WRITTEN(main_screen_center_on);
 
 namespace {
 

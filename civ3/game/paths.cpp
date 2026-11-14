@@ -29,7 +29,7 @@
 #endif
 
 CIV3_HAND_WRITTEN(error_message);
-CIV3_RECOMPILED(text_param_string);
+CIV3_HAND_WRITTEN(text_param_string);
 
 namespace {
 

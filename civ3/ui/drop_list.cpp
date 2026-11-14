@@ -23,11 +23,11 @@ CIV3_HAND_WRITTEN(list_box_forget_hover);
 CIV3_HAND_WRITTEN(list_box_wheel);
 CIV3_HAND_WRITTEN(control_parent_slot_24);
 CIV3_HAND_WRITTEN(control_parent_slot_20);
-CIV3_RECOMPILED(list_part_destruct);
-CIV3_RECOMPILED(list_box_paint);
-CIV3_RECOMPILED(list_box_mouse_down);
-CIV3_RECOMPILED(list_box_key_down);
-CIV3_RECOMPILED(list_box_mouse_move);
+CIV3_HAND_WRITTEN(list_part_destruct);
+CIV3_HAND_WRITTEN(list_box_paint);
+CIV3_HAND_WRITTEN(list_box_mouse_down);
+CIV3_HAND_WRITTEN(list_box_key_down);
+CIV3_HAND_WRITTEN(list_box_mouse_move);
 
 namespace {
 

@@ -41,8 +41,8 @@ CIV3_HAND_WRITTEN(text_open);
 CIV3_HAND_WRITTEN(text_read_line);
 CIV3_HAND_WRITTEN(diplomacy_form_load_art);
 CIV3_HAND_WRITTEN(diplomacy_form_reset);
-CIV3_RECOMPILED(sprite_from_surface);
-CIV3_RECOMPILED(sprite_copy_surface);
+CIV3_HAND_WRITTEN(sprite_from_surface);
+CIV3_HAND_WRITTEN(sprite_copy_surface);
 
 namespace {
 

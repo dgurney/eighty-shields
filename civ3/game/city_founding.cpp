@@ -39,12 +39,12 @@
 #include <strings.h>
 #endif
 
-CIV3_RECOMPILED(get_popup_form);
-CIV3_RECOMPILED(popup_show);
+CIV3_HAND_WRITTEN(get_popup_form);
+CIV3_HAND_WRITTEN(popup_show);
 CIV3_HAND_WRITTEN(game_has_debug_bit);
 CIV3_HAND_WRITTEN(unit_owner_on_military_map_of);
-CIV3_RECOMPILED(main_screen_show_tile);
-CIV3_RECOMPILED(main_screen_tile_on_screen);
+CIV3_HAND_WRITTEN(main_screen_show_tile);
+CIV3_HAND_WRITTEN(main_screen_tile_on_screen);
 CIV3_RECOMPILED(animator_play_unit);
 CIV3_RECOMPILED(mp_despawn);
 CIV3_HAND_WRITTEN(map_neighbor_index);
@@ -55,12 +55,12 @@ CIV3_HAND_WRITTEN(city_add_or_remove_tile_yield);
 CIV3_HAND_WRITTEN(city_recompute_food_and_yields);
 CIV3_HAND_WRITTEN(citizen_list_add);
 CIV3_HAND_WRITTEN(citizen_init);
-CIV3_RECOMPILED(int_vector_insert);
-CIV3_RECOMPILED(int_vector_size);
-CIV3_RECOMPILED(int_vector_erase);
+CIV3_HAND_WRITTEN(int_vector_insert);
+CIV3_HAND_WRITTEN(int_vector_size);
+CIV3_HAND_WRITTEN(int_vector_erase);
 CIV3_HAND_WRITTEN(player_set_capital);
 CIV3_HAND_WRITTEN(player_spawn_unit);
-CIV3_RECOMPILED(replay_add);
+CIV3_HAND_WRITTEN(replay_add);
 CIV3_HAND_WRITTEN(tile_road_bonus);
 CIV3_HAND_WRITTEN(trade_net_add_city);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);

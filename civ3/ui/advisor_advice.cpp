@@ -15,8 +15,8 @@
 #include "civ3/ui/advisor_trade.h"
 #include "civ3/ui/controls.h"
 
-CIV3_RECOMPILED(text_param_int);
-CIV3_RECOMPILED(text_param_string);
+CIV3_HAND_WRITTEN(text_param_int);
+CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(clamp_int);
 
 namespace civ3::ui {

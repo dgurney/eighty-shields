@@ -20,7 +20,7 @@
 #include "civ3/game/trade_net.h"
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(deferred_delete);
+CIV3_HAND_WRITTEN(deferred_delete);
 CIV3_HAND_WRITTEN(trade_net_recompute_resources);
 CIV3_HAND_WRITTEN(airfield_construct);
 CIV3_HAND_WRITTEN(airfield_place);

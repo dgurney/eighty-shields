@@ -41,7 +41,7 @@ CIV3_HAND_WRITTEN(choice_grid_draw_item);
 CIV3_HAND_WRITTEN(choice_grid_find);
 CIV3_HAND_WRITTEN(choice_grid_names_clear);
 CIV3_HAND_WRITTEN(choice_grid_attach);
-CIV3_RECOMPILED(window_create);
+CIV3_HAND_WRITTEN(window_create);
 CIV3_HAND_WRITTEN(name_list_add);
 CIV3_HAND_WRITTEN(picture_list_add);
 CIV3_HAND_WRITTEN(surface_copy_area);

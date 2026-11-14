@@ -36,7 +36,7 @@ CIV3_HAND_WRITTEN(clamp_int);
 CIV3_HAND_WRITTEN(pump_messages_idle);
 CIV3_HAND_WRITTEN(rand);
 CIV3_HAND_WRITTEN(close_popups);
-CIV3_RECOMPILED(scenario_swap_players);
+CIV3_HAND_WRITTEN(scenario_swap_players);
 
 namespace civ3::ui {
 

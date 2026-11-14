@@ -33,22 +33,22 @@ CIV3_HAND_WRITTEN(text_read_line);
 CIV3_HAND_WRITTEN(text_read_number);
 CIV3_HAND_WRITTEN(text_close);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
-CIV3_RECOMPILED(text_param_int);
+CIV3_HAND_WRITTEN(text_param_int);
 CIV3_HAND_WRITTEN(error_message);
 CIV3_HAND_WRITTEN(language_set);
 CIV3_HAND_WRITTEN(labels_load);
 CIV3_HAND_WRITTEN(popup_set_cancel_text);
 CIV3_HAND_WRITTEN(popup_set_ok_text);
 CIV3_HAND_WRITTEN(script_set_path);
-CIV3_RECOMPILED(control_set_default_fonts);
+CIV3_HAND_WRITTEN(control_set_default_fonts);
 CIV3_HAND_WRITTEN(popup_set_heading_fonts);
 CIV3_HAND_WRITTEN(popup_set_default_fonts);
-CIV3_RECOMPILED(button_set_default_fonts);
-CIV3_RECOMPILED(font_table_create);
-CIV3_RECOMPILED(font_table_get);
-CIV3_RECOMPILED(font_set_default);
-CIV3_RECOMPILED(window_frame_set_defaults);
-CIV3_RECOMPILED(ui_styles_init);
+CIV3_HAND_WRITTEN(button_set_default_fonts);
+CIV3_HAND_WRITTEN(font_table_create);
+CIV3_HAND_WRITTEN(font_table_get);
+CIV3_HAND_WRITTEN(font_set_default);
+CIV3_HAND_WRITTEN(window_frame_set_defaults);
+CIV3_HAND_WRITTEN(ui_styles_init);
 
 namespace {
 

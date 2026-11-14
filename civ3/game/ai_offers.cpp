@@ -17,7 +17,7 @@
 #include "civ3/override.h"
 #include "civ3/ui/diplomacy_form.h"
 
-CIV3_RECOMPILED(triple_list_prepend);
+CIV3_HAND_WRITTEN(triple_list_prepend);
 
 namespace {
 

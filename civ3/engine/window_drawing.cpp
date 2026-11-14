@@ -19,7 +19,7 @@ CIV3_HAND_WRITTEN(surface_set_font);
 CIV3_HAND_WRITTEN(surface_set_clip);
 CIV3_HAND_WRITTEN(surface_draw_text_left_in_rect);
 CIV3_HAND_WRITTEN(surface_draw_text_right_in_rect);
-CIV3_RECOMPILED(surface_draw_text_in_rect);
+CIV3_HAND_WRITTEN(surface_draw_text_in_rect);
 CIV3_HAND_WRITTEN(surface_fill);
 CIV3_HAND_WRITTEN(surface_fill_rect);
 CIV3_HAND_WRITTEN(surface_copy_at);

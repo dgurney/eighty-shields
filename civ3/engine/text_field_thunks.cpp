@@ -15,7 +15,7 @@ CIV3_HAND_WRITTEN(operator_delete);
 CIV3_HAND_WRITTEN(text_field_paint);
 CIV3_HAND_WRITTEN(text_field_make);
 CIV3_HAND_WRITTEN(text_field_form_destruct);
-CIV3_RECOMPILED(list_part_destruct);
+CIV3_HAND_WRITTEN(list_part_destruct);
 
 namespace {
 

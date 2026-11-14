@@ -17,9 +17,9 @@ CIV3_HAND_WRITTEN(list_box_select_row);
 CIV3_HAND_WRITTEN(list_box_selected_id);
 CIV3_HAND_WRITTEN(window_scroll_v_to);
 CIV3_HAND_WRITTEN(window_scroll_h_to);
-CIV3_RECOMPILED(window_blit);
-CIV3_RECOMPILED(form_clear);
-CIV3_RECOMPILED(surface_draw_sprite_frame);
+CIV3_HAND_WRITTEN(window_blit);
+CIV3_HAND_WRITTEN(form_clear);
+CIV3_HAND_WRITTEN(surface_draw_sprite_frame);
 
 namespace {
 

@@ -12,17 +12,17 @@
 
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(game_preferences_for);
-CIV3_RECOMPILED(main_screen_show_tile);
-CIV3_RECOMPILED(animator_collect_units);
+CIV3_HAND_WRITTEN(main_screen_show_tile);
+CIV3_HAND_WRITTEN(animator_collect_units);
 CIV3_RECOMPILED(animator_run);
 CIV3_RECOMPILED(animator_wait);
 CIV3_RECOMPILED(animator_play_unit);
 CIV3_HAND_WRITTEN(animator_forget_unit);
-CIV3_RECOMPILED(sight_see_by_units);
+CIV3_HAND_WRITTEN(sight_see_by_units);
 CIV3_RECOMPILED(unit_update_strike_sight);
 CIV3_RECOMPILED(unit_animate_move);
 CIV3_HAND_WRITTEN(map_direction);
-CIV3_RECOMPILED(int_vector_insert);
+CIV3_HAND_WRITTEN(int_vector_insert);
 CIV3_RECOMPILED(animation_construct);
 CIV3_RECOMPILED(animation_destruct);
 CIV3_RECOMPILED(animation_has_launch);

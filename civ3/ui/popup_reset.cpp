@@ -12,8 +12,8 @@
 #include <cstring>
 
 CIV3_HAND_WRITTEN(list_box_clear);
-CIV3_RECOMPILED(check_box_reset);
-CIV3_RECOMPILED(radio_list_reset);
+CIV3_HAND_WRITTEN(check_box_reset);
+CIV3_HAND_WRITTEN(radio_list_reset);
 CIV3_HAND_WRITTEN(choice_grid_reset);
 CIV3_HAND_WRITTEN(text_field_reset);
 CIV3_HAND_WRITTEN(form_reset);
@@ -24,8 +24,8 @@ CIV3_HAND_WRITTEN(popup_set_position);
 CIV3_HAND_WRITTEN(arena_reset);
 CIV3_HAND_WRITTEN(arena_resize);
 CIV3_HAND_WRITTEN(name_list_clear);
-CIV3_RECOMPILED(popup_choices_set_arena);
-CIV3_RECOMPILED(popup_choices_set_allocation);
+CIV3_HAND_WRITTEN(popup_choices_set_arena);
+CIV3_HAND_WRITTEN(popup_choices_set_allocation);
 CIV3_HAND_WRITTEN(region_map_reset);
 CIV3_HAND_WRITTEN(popup_reset);
 CIV3_HAND_WRITTEN(window_shown);

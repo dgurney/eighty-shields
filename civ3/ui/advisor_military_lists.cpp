@@ -17,18 +17,18 @@ CIV3_HAND_WRITTEN(opengl_init);
 CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_HAND_WRITTEN(surface_copy_same_area);
 CIV3_HAND_WRITTEN(id_list_object);
-CIV3_RECOMPILED(int_copy);
-CIV3_RECOMPILED(int_vector_at);
+CIV3_HAND_WRITTEN(int_copy);
+CIV3_HAND_WRITTEN(int_vector_at);
 CIV3_HAND_WRITTEN(method_noop_2);
-CIV3_RECOMPILED(int_vector_resize);
+CIV3_HAND_WRITTEN(int_vector_resize);
 CIV3_HAND_WRITTEN(scroll_bar_set_position);
 CIV3_HAND_WRITTEN(scroll_bar_set_range);
 CIV3_HAND_WRITTEN(surface_draw_text_right_with_font);
 CIV3_HAND_WRITTEN(game_has_debug_bit);
-CIV3_RECOMPILED(unit_rows_out_of_range);
+CIV3_HAND_WRITTEN(unit_rows_out_of_range);
 CIV3_HAND_WRITTEN(unit_rows_reset);
 CIV3_HAND_WRITTEN(unit_type_has_ability);
-CIV3_RECOMPILED(vector_out_of_range);
+CIV3_HAND_WRITTEN(vector_out_of_range);
 CIV3_HAND_WRITTEN(window_shown);
 
 namespace civ3::ui {

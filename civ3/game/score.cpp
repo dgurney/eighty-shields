@@ -13,7 +13,7 @@
 #include "civ3/override.h"
 
 CIV3_HAND_WRITTEN(city_citizens_in_mood);
-CIV3_RECOMPILED(replay_add);
+CIV3_HAND_WRITTEN(replay_add);
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(dataio_destruct);
 CIV3_HAND_WRITTEN(date_construct);

@@ -10,12 +10,12 @@
 
 #include <cstring>
 
-CIV3_RECOMPILED(context_menu_find);
-CIV3_RECOMPILED(context_menu_measure);
-CIV3_RECOMPILED(context_menu_check);
-CIV3_RECOMPILED(context_menu_set_state);
-CIV3_RECOMPILED(window_resize);
-CIV3_RECOMPILED(window_move);
+CIV3_HAND_WRITTEN(context_menu_find);
+CIV3_HAND_WRITTEN(context_menu_measure);
+CIV3_HAND_WRITTEN(context_menu_check);
+CIV3_HAND_WRITTEN(context_menu_set_state);
+CIV3_HAND_WRITTEN(window_resize);
+CIV3_HAND_WRITTEN(window_move);
 CIV3_HAND_WRITTEN(window_close);
 CIV3_HAND_WRITTEN(menu_bar_choose);
 CIV3_HAND_WRITTEN(menu_bar_close);

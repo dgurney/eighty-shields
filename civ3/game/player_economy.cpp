@@ -27,9 +27,9 @@ CIV3_HAND_WRITTEN(city_specialist_commerce);
 CIV3_HAND_WRITTEN(city_recompute_food_and_yields);
 CIV3_HAND_WRITTEN(city_destroy_building);
 CIV3_RECOMPILED(player_in_game);
-CIV3_RECOMPILED(get_popup_form);
-CIV3_RECOMPILED(text_param_string);
-CIV3_RECOMPILED(popup_show);
+CIV3_HAND_WRITTEN(get_popup_form);
+CIV3_HAND_WRITTEN(text_param_string);
+CIV3_HAND_WRITTEN(popup_show);
 CIV3_RECOMPILED(mp_despawn);
 CIV3_HAND_WRITTEN(is_multiplayer);
 

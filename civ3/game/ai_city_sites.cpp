@@ -38,7 +38,7 @@ CIV3_HAND_WRITTEN(map_river_within);
 CIV3_HAND_WRITTEN(map_lake_within);
 CIV3_HAND_WRITTEN(resource_is_tradable);
 CIV3_HAND_WRITTEN(resource_is_luxury);
-CIV3_RECOMPILED(unit_set_escortee);
+CIV3_HAND_WRITTEN(unit_set_escortee);
 
 namespace {
 

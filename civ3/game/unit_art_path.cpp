@@ -16,7 +16,7 @@ CIV3_HAND_WRITTEN(text_open);
 CIV3_HAND_WRITTEN(text_read_line);
 CIV3_HAND_WRITTEN(text_close);
 CIV3_HAND_WRITTEN(text_param_string);
-CIV3_RECOMPILED(error_message);
+CIV3_HAND_WRITTEN(error_message);
 
 namespace {
 

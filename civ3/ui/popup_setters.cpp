@@ -9,7 +9,7 @@
 #include <cstring>
 
 CIV3_HAND_WRITTEN(name_list_add);
-CIV3_RECOMPILED(check_box_set_checked);
+CIV3_HAND_WRITTEN(check_box_set_checked);
 CIV3_HAND_WRITTEN(popup_set_ok_text);
 CIV3_HAND_WRITTEN(popup_set_cancel_text);
 
@@ -199,7 +199,7 @@ CIV3_CDECL(script_set_path) {
 namespace {
 constexpr uint32_t movable_flag = 0x4000, fixed_flag = 0x2000000;
 }
-CIV3_RECOMPILED(window_hit_frame);
+CIV3_HAND_WRITTEN(window_hit_frame);
 
 // Whether the popup can be dragged (no flag 0x4000), as its vtable's two
 // queries give it, of two arguments and of one.
@@ -277,7 +277,7 @@ CIV3_THISCALL(popup_click_region, 2) {
 
 // ------------------------------------------------------------ answers
 
-CIV3_RECOMPILED(popup_choices_count);
+CIV3_HAND_WRITTEN(popup_choices_count);
 
 namespace {
 
@@ -364,7 +364,7 @@ CIV3_CDECL(popup_answer_running) {
 
 // ------------------------------------------------------------ the picture
 
-CIV3_RECOMPILED(form_draw_frame_parts);
+CIV3_HAND_WRITTEN(form_draw_frame_parts);
 CIV3_HAND_WRITTEN(sprite_draw);
 
 // The draw (the window's, `part`), then the popup's picture (+0x13d4)

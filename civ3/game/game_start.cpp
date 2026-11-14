@@ -33,12 +33,12 @@
 
 CIV3_HAND_WRITTEN(game_setup_is_playable);
 CIV3_HAND_WRITTEN(count_bits);
-CIV3_RECOMPILED(window_shown);
-CIV3_RECOMPILED(form_reset);
+CIV3_HAND_WRITTEN(window_shown);
+CIV3_HAND_WRITTEN(form_reset);
 CIV3_HAND_WRITTEN(error_message);
 CIV3_HAND_WRITTEN(map_largest_adjacent_sea);
-CIV3_RECOMPILED(message_log_begin_progress);
-CIV3_RECOMPILED(message_log_progress);
+CIV3_HAND_WRITTEN(message_log_begin_progress);
+CIV3_HAND_WRITTEN(message_log_progress);
 CIV3_HAND_WRITTEN(race_in_play);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(rand);

@@ -9,8 +9,8 @@
 #include "civ3/override.h"
 #include "civ3/ui/city_form.h"
 
-CIV3_RECOMPILED(player_improvement_cost);
-CIV3_RECOMPILED(player_unit_cost);
+CIV3_HAND_WRITTEN(player_improvement_cost);
+CIV3_HAND_WRITTEN(player_unit_cost);
 
 namespace {
 

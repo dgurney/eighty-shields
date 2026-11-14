@@ -10,8 +10,8 @@
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(int_vector_insert);
-CIV3_RECOMPILED(vector_out_of_range);
+CIV3_HAND_WRITTEN(int_vector_insert);
+CIV3_HAND_WRITTEN(vector_out_of_range);
 CIV3_HAND_WRITTEN(game_popup_destruct);
 
 namespace {

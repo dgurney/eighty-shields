@@ -27,7 +27,7 @@
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(game_has_debug_bit);
 CIV3_HAND_WRITTEN(play_sound_effect);
-CIV3_RECOMPILED(main_screen_center_on);
+CIV3_HAND_WRITTEN(main_screen_center_on);
 CIV3_HAND_WRITTEN(tooltip_hide);
 CIV3_HAND_WRITTEN(city_hurry);
 CIV3_HAND_WRITTEN(city_can_draft);
@@ -49,7 +49,7 @@ CIV3_HAND_WRITTEN(list_set_selected_text_style);
 CIV3_HAND_WRITTEN(list_set_alternate_text_style);
 CIV3_HAND_WRITTEN(surface_draw_text_centered_in);
 CIV3_HAND_WRITTEN(surface_set_style0);
-CIV3_RECOMPILED(tutorial_key_check);
+CIV3_HAND_WRITTEN(tutorial_key_check);
 CIV3_HAND_WRITTEN(window_route_key);
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(surface_text_width);

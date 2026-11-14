@@ -36,13 +36,13 @@
 CIV3_HAND_WRITTEN(player_spawn_unit);
 CIV3_HAND_WRITTEN(map_sea_direction);
 CIV3_HAND_WRITTEN(main_gui_show_notice);
-CIV3_RECOMPILED(player_advance_research);
+CIV3_HAND_WRITTEN(player_advance_research);
 CIV3_HAND_WRITTEN(culture_add_turn);
 CIV3_RECOMPILED(palace_can_upgrade);
 CIV3_RECOMPILED(palace_upgrade);
 CIV3_RECOMPILED(palace_view_show);
-CIV3_RECOMPILED(play_sound_effect);
-CIV3_RECOMPILED(popup_show);
+CIV3_HAND_WRITTEN(play_sound_effect);
+CIV3_HAND_WRITTEN(popup_show);
 CIV3_RECOMPILED(player_in_game);
 CIV3_HAND_WRITTEN(is_multiplayer);
 

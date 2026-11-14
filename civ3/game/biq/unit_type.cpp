@@ -20,12 +20,12 @@ CIV3_HAND_WRITTEN(unit_type_read);
 CIV3_HAND_WRITTEN(unit_type_reset);
 CIV3_HAND_WRITTEN(unit_type_upgrade_actions);
 CIV3_HAND_WRITTEN(unit_types_resize);
-CIV3_RECOMPILED(int_vector_insert);
+CIV3_HAND_WRITTEN(int_vector_insert);
 CIV3_HAND_WRITTEN(method_noop_2);
-CIV3_RECOMPILED(int_copy);
-CIV3_RECOMPILED(int_vector_resize);
-CIV3_RECOMPILED(int_vector_erase);
-CIV3_RECOMPILED(int_vector_size);
+CIV3_HAND_WRITTEN(int_copy);
+CIV3_HAND_WRITTEN(int_vector_resize);
+CIV3_HAND_WRITTEN(int_vector_erase);
+CIV3_HAND_WRITTEN(int_vector_size);
 
 namespace {
 

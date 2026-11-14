@@ -17,12 +17,12 @@
 #include "civ3/ui/main_screen.h"
 #include "civ3/ui/popup.h"
 
-CIV3_RECOMPILED(text_param_int);
-CIV3_RECOMPILED(text_param_string);
-CIV3_RECOMPILED(popup_show);
+CIV3_HAND_WRITTEN(text_param_int);
+CIV3_HAND_WRITTEN(text_param_string);
+CIV3_HAND_WRITTEN(popup_show);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_RECOMPILED(mp_unit_wake);
-CIV3_RECOMPILED(main_screen_redraw_explored_tile);
+CIV3_HAND_WRITTEN(main_screen_redraw_explored_tile);
 CIV3_HAND_WRITTEN(text_open);
 CIV3_HAND_WRITTEN(text_read_line);
 CIV3_HAND_WRITTEN(text_read_number);

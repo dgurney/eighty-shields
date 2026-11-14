@@ -9,7 +9,7 @@ CIV3_HAND_WRITTEN(surface_copy_area);
 CIV3_HAND_WRITTEN(surface_outline);
 CIV3_HAND_WRITTEN(surface_clear);
 CIV3_HAND_WRITTEN(surface_fill_rect);
-CIV3_RECOMPILED(window_create);
+CIV3_HAND_WRITTEN(window_create);
 
 namespace {
 

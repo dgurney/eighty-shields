@@ -1,6 +1,6 @@
 #include "civ3/ui/controls.h"
 
-CIV3_RECOMPILED(windows_update);
+CIV3_HAND_WRITTEN(windows_update);
 
 CIV3_THISCALL(window_raise_child, 1) {
 	const civ3::Window window(c, c.ecx);

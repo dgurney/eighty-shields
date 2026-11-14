@@ -9,19 +9,19 @@
 
 #include <strings.h>
 
-CIV3_RECOMPILED(surface_set_font);
-CIV3_RECOMPILED(surface_wrap);
-CIV3_RECOMPILED(form_reset);
-CIV3_RECOMPILED(window_shown);
+CIV3_HAND_WRITTEN(surface_set_font);
+CIV3_HAND_WRITTEN(surface_wrap);
+CIV3_HAND_WRITTEN(form_reset);
+CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(list_part_reset);
 CIV3_HAND_WRITTEN(list_box_draw);
-CIV3_RECOMPILED(window_create);
-CIV3_RECOMPILED(window_scroll_v_to);
-CIV3_RECOMPILED(window_scroll_h_to);
-CIV3_RECOMPILED(window_scroll_v_range);
-CIV3_RECOMPILED(window_scroll_h_range);
-CIV3_RECOMPILED(window_scroll_v_page);
-CIV3_RECOMPILED(window_scroll_h_page);
+CIV3_HAND_WRITTEN(window_create);
+CIV3_HAND_WRITTEN(window_scroll_v_to);
+CIV3_HAND_WRITTEN(window_scroll_h_to);
+CIV3_HAND_WRITTEN(window_scroll_v_range);
+CIV3_HAND_WRITTEN(window_scroll_h_range);
+CIV3_HAND_WRITTEN(window_scroll_v_page);
+CIV3_HAND_WRITTEN(window_scroll_h_page);
 
 namespace civ3::ui {
 

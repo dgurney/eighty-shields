@@ -28,13 +28,13 @@ CIV3_HAND_WRITTEN(atexit);
 CIV3_HAND_WRITTEN(engine_cursor_sprite_release);
 CIV3_HAND_WRITTEN(engine_cursor_sprite_construct);
 CIV3_HAND_WRITTEN(engine_cursor_sprite_at_exit);
-CIV3_RECOMPILED(button_set_default_fonts);
+CIV3_HAND_WRITTEN(button_set_default_fonts);
 CIV3_HAND_WRITTEN(file_window_title_load);
 CIV3_HAND_WRITTEN(file_window_title_free);
 CIV3_HAND_WRITTEN(direct_draw_shutdown);
-CIV3_RECOMPILED(engine_radio_sprites_shutdown);
-CIV3_RECOMPILED(text_sprites_release);
-CIV3_RECOMPILED(popup_defaults_release);
+CIV3_HAND_WRITTEN(engine_radio_sprites_shutdown);
+CIV3_HAND_WRITTEN(text_sprites_release);
+CIV3_HAND_WRITTEN(popup_defaults_release);
 CIV3_HAND_WRITTEN(string_pool_clear);
 
 namespace {

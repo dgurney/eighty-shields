@@ -32,15 +32,15 @@
 #include "civ3/override.h"
 #include "civ3/ui/popup.h"
 
-CIV3_RECOMPILED(get_popup_form);
-CIV3_RECOMPILED(popup_show);
-CIV3_RECOMPILED(popup_form_set_text);
-CIV3_RECOMPILED(popup_set_text_key);
-CIV3_RECOMPILED(text_param_string);
-CIV3_RECOMPILED(text_param_int);
+CIV3_HAND_WRITTEN(get_popup_form);
+CIV3_HAND_WRITTEN(popup_show);
+CIV3_HAND_WRITTEN(popup_form_set_text);
+CIV3_HAND_WRITTEN(popup_set_text_key);
+CIV3_HAND_WRITTEN(text_param_string);
+CIV3_HAND_WRITTEN(text_param_int);
 CIV3_HAND_WRITTEN(government_leader_title);
 CIV3_HAND_WRITTEN(player_leader_gender);
-CIV3_RECOMPILED(play_city_sound);
+CIV3_HAND_WRITTEN(play_city_sound);
 CIV3_HAND_WRITTEN(main_screen_map_message);
 CIV3_HAND_WRITTEN(city_bombard_defence);
 CIV3_HAND_WRITTEN(city_bombard_building);
@@ -62,11 +62,11 @@ CIV3_HAND_WRITTEN(player_spawn_unit);
 CIV3_HAND_WRITTEN(player_set_capital);
 CIV3_RECOMPILED(player_set_relation);
 CIV3_HAND_WRITTEN(player_recompute_auto_improvements);
-CIV3_RECOMPILED(player_recompute_landmasses);
+CIV3_HAND_WRITTEN(player_recompute_landmasses);
 CIV3_HAND_WRITTEN(map_sea_direction);
 CIV3_HAND_WRITTEN(map_view_refresh);
 CIV3_HAND_WRITTEN(tile_road_bonus);
-CIV3_RECOMPILED(replay_add);
+CIV3_HAND_WRITTEN(replay_add);
 CIV3_RECOMPILED(mp_forget_city);
 CIV3_RECOMPILED(mp_send_city);
 CIV3_RECOMPILED(mp_send_city_owner);

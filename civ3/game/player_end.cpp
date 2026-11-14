@@ -24,7 +24,7 @@
 #include "civ3/ui/main_screen.h"
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(game_city_site_value);
+CIV3_HAND_WRITTEN(game_city_site_value);
 CIV3_RECOMPILED(mp_close);
 CIV3_RECOMPILED(mp_drop_player);
 CIV3_HAND_WRITTEN(player_spawn_unit);

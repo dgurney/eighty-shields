@@ -28,11 +28,11 @@
 #include "civ3/ui/scroll_bar.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_RECOMPILED(sprite_draw);
-CIV3_RECOMPILED(font_get);
-CIV3_RECOMPILED(surface_set_font);
-CIV3_RECOMPILED(surface_set_style0);
-CIV3_RECOMPILED(surface_draw_text);
+CIV3_HAND_WRITTEN(sprite_draw);
+CIV3_HAND_WRITTEN(font_get);
+CIV3_HAND_WRITTEN(surface_set_font);
+CIV3_HAND_WRITTEN(surface_set_style0);
+CIV3_HAND_WRITTEN(surface_draw_text);
 CIV3_HAND_WRITTEN(surface_draw_text_at);
 CIV3_HAND_WRITTEN(surface_draw_text_right);
 CIV3_HAND_WRITTEN(surface_draw_text_centered_in);
@@ -67,9 +67,9 @@ CIV3_HAND_WRITTEN(get_popup_form);
 CIV3_HAND_WRITTEN(popup_show);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(text_param_string);
-CIV3_RECOMPILED(play_sound_effect);
+CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_RECOMPILED(mp_poll);
-CIV3_RECOMPILED(check_box_set_checked);
+CIV3_HAND_WRITTEN(check_box_set_checked);
 CIV3_HAND_WRITTEN(player_civ_formal_name);
 CIV3_HAND_WRITTEN(player_civ_noun);
 CIV3_HAND_WRITTEN(player_leader_name);

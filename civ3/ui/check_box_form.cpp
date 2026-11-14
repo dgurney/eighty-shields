@@ -17,8 +17,8 @@ CIV3_HAND_WRITTEN(feedback_on);
 CIV3_HAND_WRITTEN(feedback_play);
 CIV3_HAND_WRITTEN(form_destruct);
 CIV3_HAND_WRITTEN(check_box_attach);
-CIV3_RECOMPILED(list_part_destruct);
-CIV3_RECOMPILED(check_box_draw_row);
+CIV3_HAND_WRITTEN(list_part_destruct);
+CIV3_HAND_WRITTEN(check_box_draw_row);
 
 namespace {
 

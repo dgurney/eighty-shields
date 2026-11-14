@@ -25,7 +25,7 @@ CIV3_RECOMPILED(crt_isprint);
 CIV3_HAND_WRITTEN(format_text);
 CIV3_HAND_WRITTEN(resource_is_luxury);
 CIV3_HAND_WRITTEN(resource_is_strategic);
-CIV3_RECOMPILED(sprite_copy_surface);
+CIV3_HAND_WRITTEN(sprite_copy_surface);
 CIV3_HAND_WRITTEN(pcx_read);
 CIV3_HAND_WRITTEN(sprite_construct);
 CIV3_HAND_WRITTEN(sprite_draw);

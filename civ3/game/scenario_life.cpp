@@ -48,8 +48,8 @@ CIV3_HAND_WRITTEN(string_pool_clear);
 CIV3_HAND_WRITTEN(engine_zero);
 CIV3_HAND_WRITTEN(combo_free_topbar);
 CIV3_HAND_WRITTEN(combo_free_buttons);
-CIV3_RECOMPILED(map_renderer_construct);
-CIV3_RECOMPILED(map_renderer_destruct);
+CIV3_HAND_WRITTEN(map_renderer_construct);
+CIV3_HAND_WRITTEN(map_renderer_destruct);
 CIV3_HAND_WRITTEN(civilopedia_clear);
 
 namespace {

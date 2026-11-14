@@ -16,7 +16,7 @@ CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(get_popup_form);
 CIV3_HAND_WRITTEN(popup_show);
 CIV3_HAND_WRITTEN(popup_set_position);
-CIV3_RECOMPILED(surface_line_height);
+CIV3_HAND_WRITTEN(surface_line_height);
 
 namespace civ3::ui {
 

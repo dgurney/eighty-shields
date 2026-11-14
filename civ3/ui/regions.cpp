@@ -12,8 +12,8 @@ CIV3_HAND_WRITTEN(timer_stop);
 CIV3_HAND_WRITTEN(timer_configure_method);
 CIV3_HAND_WRITTEN(timer_start_window);
 CIV3_HAND_WRITTEN(window_to_screen);
-CIV3_RECOMPILED(window_show_tip);
-CIV3_RECOMPILED(tooltip_hide);
+CIV3_HAND_WRITTEN(window_show_tip);
+CIV3_HAND_WRITTEN(tooltip_hide);
 CIV3_HAND_WRITTEN(region_map_show_tip);
 
 namespace civ3::ui {

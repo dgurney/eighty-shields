@@ -9,7 +9,7 @@
 #include <charconv>
 #include <cstring>
 
-CIV3_RECOMPILED(font_get);
+CIV3_HAND_WRITTEN(font_get);
 CIV3_HAND_WRITTEN(sprite_draw);
 CIV3_HAND_WRITTEN(surface_set_font);
 CIV3_HAND_WRITTEN(unit_icon_index);

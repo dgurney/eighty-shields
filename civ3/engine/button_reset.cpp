@@ -6,7 +6,7 @@
 #include "civ3/ui/controls.h"
 
 CIV3_HAND_WRITTEN(timer_reset);
-CIV3_RECOMPILED(control_reset);
+CIV3_HAND_WRITTEN(control_reset);
 
 CIV3_THISCALL(button_destruct_members, 0) {
 	const civ3::Button button(c, c.ecx);

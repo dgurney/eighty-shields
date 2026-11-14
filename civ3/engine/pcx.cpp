@@ -160,14 +160,14 @@ constexpr Axis vertical{left, right, top, bottom};
 
 } // namespace
 
-CIV3_RECOMPILED(screen_depth);
+CIV3_HAND_WRITTEN(screen_depth);
 CIV3_HAND_WRITTEN(surface_create);
-CIV3_RECOMPILED(palette_construct);
-CIV3_RECOMPILED(palette_destruct);
-CIV3_RECOMPILED(palette_assign);
-CIV3_RECOMPILED(palette_set_quads);
-CIV3_RECOMPILED(surface_set_palette);
-CIV3_RECOMPILED(fill16);
+CIV3_HAND_WRITTEN(palette_construct);
+CIV3_HAND_WRITTEN(palette_destruct);
+CIV3_HAND_WRITTEN(palette_assign);
+CIV3_HAND_WRITTEN(palette_set_quads);
+CIV3_HAND_WRITTEN(surface_set_palette);
+CIV3_HAND_WRITTEN(fill16);
 CIV3_HAND_WRITTEN(pcx_decode16);
 CIV3_HAND_WRITTEN(pcx_decode8);
 

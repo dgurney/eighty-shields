@@ -20,10 +20,10 @@ CIV3_HAND_WRITTEN(date_haab);
 CIV3_HAND_WRITTEN(date_month_days);
 CIV3_HAND_WRITTEN(date_tzolkin);
 CIV3_HAND_WRITTEN(sprintf);
-CIV3_RECOMPILED(process_text_snippet);
-CIV3_RECOMPILED(text_buffer_check_ptr);
-CIV3_RECOMPILED(text_param_int);
-CIV3_RECOMPILED(text_param_string);
+CIV3_HAND_WRITTEN(process_text_snippet);
+CIV3_HAND_WRITTEN(text_buffer_check_ptr);
+CIV3_HAND_WRITTEN(text_param_int);
+CIV3_HAND_WRITTEN(text_param_string);
 
 namespace {
 

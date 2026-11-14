@@ -25,7 +25,7 @@
 #include <utility>
 
 CIV3_HAND_WRITTEN(unit_skip_turn);
-CIV3_RECOMPILED(unit_set_escortee);
+CIV3_HAND_WRITTEN(unit_set_escortee);
 CIV3_HAND_WRITTEN(unit_carried_count);
 CIV3_HAND_WRITTEN(unit_fortification_bonus);
 CIV3_HAND_WRITTEN(unit_sacrifice);
@@ -49,11 +49,11 @@ CIV3_HAND_WRITTEN(map_near_fresh_water);
 CIV3_HAND_WRITTEN(unit_ai_offence);
 CIV3_HAND_WRITTEN(unit_teleport_by);
 CIV3_HAND_WRITTEN(unit_ai_airdrop_value);
-CIV3_RECOMPILED(player_contact_count);
+CIV3_HAND_WRITTEN(player_contact_count);
 CIV3_HAND_WRITTEN(unit_ai_defence);
 CIV3_HAND_WRITTEN(city_count_improvements_with_flag);
 CIV3_HAND_WRITTEN(unit_ai_move_artillery);
-CIV3_RECOMPILED(unit_release_escorters);
+CIV3_HAND_WRITTEN(unit_release_escorters);
 CIV3_HAND_WRITTEN(unit_ai_explore);
 CIV3_HAND_WRITTEN(unit_ai_army);
 CIV3_HAND_WRITTEN(unit_rescue_captive);

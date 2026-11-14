@@ -28,8 +28,8 @@ CIV3_HAND_WRITTEN(feedback_on);
 CIV3_HAND_WRITTEN(feedback_play);
 CIV3_HAND_WRITTEN(list_box_id_at);
 CIV3_HAND_WRITTEN(list_box_selected_id);
-CIV3_RECOMPILED(surface_draw_wrapped_text);
-CIV3_RECOMPILED(window_blit);
+CIV3_HAND_WRITTEN(surface_draw_wrapped_text);
+CIV3_HAND_WRITTEN(window_blit);
 CIV3_HAND_WRITTEN(radio_list_draw_row);
 
 namespace {

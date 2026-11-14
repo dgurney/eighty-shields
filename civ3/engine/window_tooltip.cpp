@@ -20,7 +20,7 @@ CIV3_HAND_WRITTEN(font_text_width);
 CIV3_HAND_WRITTEN(windows_redraw);
 CIV3_HAND_WRITTEN(window_present_rectangle);
 CIV3_HAND_WRITTEN(tooltip_hide);
-CIV3_RECOMPILED(surface_draw_text_in_rect);
+CIV3_HAND_WRITTEN(surface_draw_text_in_rect);
 
 namespace {
 

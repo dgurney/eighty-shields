@@ -25,10 +25,10 @@
 
 #include <cstring>
 
-CIV3_RECOMPILED(int_vector_resize);
-CIV3_RECOMPILED(int_vector_insert);
-CIV3_RECOMPILED(int_vector_assign);
-CIV3_RECOMPILED(flavor_set_defaults);
+CIV3_HAND_WRITTEN(int_vector_resize);
+CIV3_HAND_WRITTEN(int_vector_insert);
+CIV3_HAND_WRITTEN(int_vector_assign);
+CIV3_HAND_WRITTEN(flavor_set_defaults);
 CIV3_RECOMPILED(cxx_throw_exception);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 

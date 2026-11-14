@@ -9,11 +9,11 @@ CIV3_HAND_WRITTEN(dataio_write);
 CIV3_HAND_WRITTEN(dataio_read);
 CIV3_HAND_WRITTEN(dataio_record_size);
 CIV3_HAND_WRITTEN(dataio_size);
-CIV3_RECOMPILED(unit_escorters_reset);
-CIV3_RECOMPILED(unit_set_escortee);
-CIV3_RECOMPILED(unit_add_escorter);
+CIV3_HAND_WRITTEN(unit_escorters_reset);
+CIV3_HAND_WRITTEN(unit_set_escortee);
+CIV3_HAND_WRITTEN(unit_add_escorter);
 CIV3_RECOMPILED(animation_construct);
-CIV3_RECOMPILED(id_list_grow);
+CIV3_HAND_WRITTEN(id_list_grow);
 
 namespace {
 

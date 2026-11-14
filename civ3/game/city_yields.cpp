@@ -35,7 +35,7 @@ CIV3_HAND_WRITTEN(map_commerce_yield_at);
 CIV3_HAND_WRITTEN(city_tourism);
 CIV3_HAND_WRITTEN(city_wealth_income);
 CIV3_HAND_WRITTEN(city_resisting_citizens);
-CIV3_RECOMPILED(count_units_at);
+CIV3_HAND_WRITTEN(count_units_at);
 CIV3_HAND_WRITTEN(city_specialist_commerce);
 CIV3_HAND_WRITTEN(city_rate_commerce);
 CIV3_HAND_WRITTEN(resource_is_luxury);

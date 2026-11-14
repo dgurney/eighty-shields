@@ -71,7 +71,7 @@ CIV3_HAND_WRITTEN(fseek);
 CIV3_HAND_WRITTEN(rewind);
 CIV3_HAND_WRITTEN(fgets);
 CIV3_HAND_WRITTEN(text_index_find);
-CIV3_RECOMPILED(debug_trace);
+CIV3_HAND_WRITTEN(debug_trace);
 CIV3_HAND_WRITTEN(search_path_find);
 CIV3_HAND_WRITTEN(search_path_fopen);
 CIV3_HAND_WRITTEN(text_reader_close);

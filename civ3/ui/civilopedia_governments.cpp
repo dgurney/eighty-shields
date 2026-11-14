@@ -6,7 +6,7 @@
 #include "civ3/game/labels.h"
 #include "civ3/ui/civilopedia_page.h"
 
-CIV3_RECOMPILED(tech_picture);
+CIV3_HAND_WRITTEN(tech_picture);
 
 namespace civ3::ui {
 

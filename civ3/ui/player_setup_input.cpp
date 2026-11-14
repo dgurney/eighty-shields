@@ -18,7 +18,7 @@
 CIV3_HAND_WRITTEN(surface_get_pixel);
 CIV3_HAND_WRITTEN(feedback_on);
 CIV3_HAND_WRITTEN(feedback_play);
-CIV3_RECOMPILED(play_sound_effect);
+CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_HAND_WRITTEN(picker_add);
 CIV3_HAND_WRITTEN(picker_close);
 CIV3_HAND_WRITTEN(picker_create);
@@ -38,8 +38,6 @@ CIV3_HAND_WRITTEN(text_field_init);
 CIV3_HAND_WRITTEN(text_param_int);
 CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(name_list_clear);
-CIV3_HAND_WRITTEN(popup_1670_destruct);
-CIV3_HAND_WRITTEN(popup_15e8_destruct);
 CIV3_HAND_WRITTEN(text_field_form_destruct);
 CIV3_HAND_WRITTEN(choice_grid_destruct);
 CIV3_HAND_WRITTEN(check_box_form_part_destruct);

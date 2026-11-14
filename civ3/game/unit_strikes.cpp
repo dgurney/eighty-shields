@@ -17,9 +17,9 @@ CIV3_HAND_WRITTEN(player_sees_tile);
 CIV3_HAND_WRITTEN(player_declare_war);
 CIV3_HAND_WRITTEN(path_finder_find);
 CIV3_HAND_WRITTEN(path_finder_tile_defended);
-CIV3_RECOMPILED(main_screen_redraw_explored_tile);
-CIV3_RECOMPILED(main_screen_show_tile);
-CIV3_RECOMPILED(main_screen_watches_unit_at);
+CIV3_HAND_WRITTEN(main_screen_redraw_explored_tile);
+CIV3_HAND_WRITTEN(main_screen_show_tile);
+CIV3_HAND_WRITTEN(main_screen_watches_unit_at);
 CIV3_RECOMPILED(unit_animate_strike);
 CIV3_RECOMPILED(unit_play_attack_animation);
 CIV3_HAND_WRITTEN(map_neighbor_index);
@@ -29,7 +29,7 @@ CIV3_HAND_WRITTEN(unit_attack_tile);
 CIV3_RECOMPILED(mp_send_air_bombard);
 CIV3_RECOMPILED(mp_send_missile_tile);
 CIV3_RECOMPILED(mp_send_missile_bombard);
-CIV3_RECOMPILED(unit_disembark);
+CIV3_HAND_WRITTEN(unit_disembark);
 CIV3_HAND_WRITTEN(unit_despawn);
 
 namespace {

@@ -18,9 +18,9 @@
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(city_largest_adjacent_sea);
-CIV3_RECOMPILED(unit_next_escorter);
-CIV3_RECOMPILED(unit_ai_can_drop_at);
+CIV3_HAND_WRITTEN(city_largest_adjacent_sea);
+CIV3_HAND_WRITTEN(unit_next_escorter);
+CIV3_HAND_WRITTEN(unit_ai_can_drop_at);
 
 namespace {
 

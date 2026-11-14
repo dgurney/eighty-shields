@@ -30,7 +30,7 @@ CIV3_HAND_WRITTEN(surface_destruct);
 CIV3_HAND_WRITTEN(pcx_read);
 CIV3_HAND_WRITTEN(text_field_construct);
 CIV3_HAND_WRITTEN(text_field_destroy);
-CIV3_RECOMPILED(list_box_construct);
+CIV3_HAND_WRITTEN(list_box_construct);
 CIV3_HAND_WRITTEN(file_browser_folder_icon_construct);
 CIV3_HAND_WRITTEN(file_browser_folder_icon_register);
 CIV3_HAND_WRITTEN(file_browser_file_icon_construct);

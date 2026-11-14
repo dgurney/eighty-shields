@@ -2,8 +2,8 @@
 // host event queue; these wrappers decide which game events it dispatches.
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(debug_trace);
-CIV3_RECOMPILED(engine_poll_movies);
+CIV3_HAND_WRITTEN(debug_trace);
+CIV3_HAND_WRITTEN(engine_poll_movies);
 CIV3_HAND_WRITTEN(pump_messages_step);
 CIV3_HAND_WRITTEN(cursor_update);
 CIV3_HAND_WRITTEN(pump_paint_step);

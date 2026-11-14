@@ -25,7 +25,7 @@ CIV3_HAND_WRITTEN(popup_form_set_text);
 CIV3_HAND_WRITTEN(text_param_int);
 CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(window_shown);
-CIV3_RECOMPILED(player_spawn_unit);
+CIV3_HAND_WRITTEN(player_spawn_unit);
 CIV3_RECOMPILED(mp_send_hurry);
 
 namespace {

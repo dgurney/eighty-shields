@@ -17,8 +17,8 @@ CIV3_HAND_WRITTEN(window_right_down);
 CIV3_HAND_WRITTEN(window_right_up);
 CIV3_HAND_WRITTEN(window_middle_down);
 CIV3_HAND_WRITTEN(key_sequence_differs);
-CIV3_RECOMPILED(region_map_hover);
-CIV3_RECOMPILED(region_map_hide_tip);
+CIV3_HAND_WRITTEN(region_map_hover);
+CIV3_HAND_WRITTEN(region_map_hide_tip);
 
 namespace {
 

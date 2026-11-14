@@ -10,7 +10,7 @@ CIV3_HAND_WRITTEN(timer_configure_method);
 CIV3_HAND_WRITTEN(timer_start_periodic);
 CIV3_HAND_WRITTEN(timer_start_window);
 CIV3_HAND_WRITTEN(timer_destruct);
-CIV3_RECOMPILED(timer_flush_messages);
+CIV3_HAND_WRITTEN(timer_flush_messages);
 
 namespace {
 

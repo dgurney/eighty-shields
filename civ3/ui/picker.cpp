@@ -308,8 +308,8 @@ CIV3_HAND_WRITTEN(list_part_destruct);
 CIV3_HAND_WRITTEN(arena_list_destruct);
 CIV3_HAND_WRITTEN(name_list_clear);
 CIV3_HAND_WRITTEN(name_list_base_destruct);
-CIV3_RECOMPILED(button_destruct_members);
-CIV3_RECOMPILED(button_base_destruct);
+CIV3_HAND_WRITTEN(button_destruct_members);
+CIV3_HAND_WRITTEN(button_base_destruct);
 
 namespace {
 

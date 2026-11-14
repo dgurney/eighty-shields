@@ -20,11 +20,11 @@
 CIV3_HAND_WRITTEN(player_is_enemy_unit);
 CIV3_HAND_WRITTEN(city_is_walled_town);
 CIV3_RECOMPILED(animation_info_has);
-CIV3_RECOMPILED(main_screen_show_tile);
+CIV3_HAND_WRITTEN(main_screen_show_tile);
 CIV3_RECOMPILED(animator_run);
 CIV3_RECOMPILED(animator_wait);
 CIV3_RECOMPILED(animator_play_unit);
-CIV3_RECOMPILED(play_sound_effect);
+CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_RECOMPILED(mp_send_unit_animation);
 CIV3_HAND_WRITTEN(clamp_int);
 CIV3_HAND_WRITTEN(is_multiplayer);

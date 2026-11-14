@@ -25,8 +25,8 @@ CIV3_HAND_WRITTEN(terrain_set_disease_strength);
 CIV3_HAND_WRITTEN(terrain_set_disease_cured);
 CIV3_HAND_WRITTEN(terrain_read);
 CIV3_HAND_WRITTEN(terrains_resize);
-CIV3_RECOMPILED(text_param_int);
-CIV3_RECOMPILED(text_param_string);
+CIV3_HAND_WRITTEN(text_param_int);
+CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(error_message);
 
 namespace {

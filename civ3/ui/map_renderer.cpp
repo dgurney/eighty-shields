@@ -21,15 +21,15 @@
 #include "civ3/ui/map_renderer.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_RECOMPILED(surface_set_clip);
-CIV3_RECOMPILED(surface_draw_line);
+CIV3_HAND_WRITTEN(surface_set_clip);
+CIV3_HAND_WRITTEN(surface_draw_line);
 CIV3_HAND_WRITTEN(map_distance_sum);
 CIV3_HAND_WRITTEN(surface_construct);
 CIV3_HAND_WRITTEN(surface_destruct);
 CIV3_HAND_WRITTEN(surface_release);
 CIV3_HAND_WRITTEN(pcx_read);
-CIV3_RECOMPILED(sprite_from_surface);
-CIV3_RECOMPILED(surface_set_transparent);
+CIV3_HAND_WRITTEN(sprite_from_surface);
+CIV3_HAND_WRITTEN(surface_set_transparent);
 CIV3_HAND_WRITTEN(sprite_draw_scaled);
 CIV3_HAND_WRITTEN(sprite_draw_shaded_scaled);
 CIV3_HAND_WRITTEN(sprite_draw_blended);
@@ -40,11 +40,11 @@ CIV3_HAND_WRITTEN(surface_fill_rect);
 CIV3_HAND_WRITTEN(surface_copy_rects);
 CIV3_HAND_WRITTEN(main_screen_draw_city_hud);
 CIV3_HAND_WRITTEN(main_screen_draw_colony_labels);
-CIV3_RECOMPILED(city_draw_framed);
+CIV3_HAND_WRITTEN(city_draw_framed);
 CIV3_HAND_WRITTEN(map_renderer_base_draw_layers);
 CIV3_HAND_WRITTEN(map_renderer_base_forward);
-CIV3_RECOMPILED(sprite_construct);
-CIV3_RECOMPILED(sprite_release);
+CIV3_HAND_WRITTEN(sprite_construct);
+CIV3_HAND_WRITTEN(sprite_release);
 CIV3_HAND_WRITTEN(sprite_draw_filtered_scaled);
 CIV3_HAND_WRITTEN(surface_copy_same_area);
 CIV3_HAND_WRITTEN(surface_copy_same_rect);

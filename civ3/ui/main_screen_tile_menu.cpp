@@ -28,7 +28,7 @@ CIV3_HAND_WRITTEN(civilopedia_open);
 CIV3_HAND_WRITTEN(popup_show);
 CIV3_HAND_WRITTEN(popup_add_choice);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
-CIV3_RECOMPILED(espionage_screen_open);
+CIV3_HAND_WRITTEN(espionage_screen_open);
 CIV3_RECOMPILED(mp_check_current_combat);
 CIV3_RECOMPILED(mp_send_unit_moved);
 CIV3_RECOMPILED(mp_send_unit_animation);

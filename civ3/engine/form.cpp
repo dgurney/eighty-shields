@@ -4,9 +4,9 @@
 #include <algorithm>
 #include "civ3/crt/runtime.h"
 
-CIV3_RECOMPILED(window_construct);
-CIV3_RECOMPILED(window_destruct);
-CIV3_RECOMPILED(window_reset);
+CIV3_HAND_WRITTEN(window_construct);
+CIV3_HAND_WRITTEN(window_destruct);
+CIV3_HAND_WRITTEN(window_reset);
 CIV3_HAND_WRITTEN(surface_construct);
 CIV3_HAND_WRITTEN(surface_destruct);
 CIV3_HAND_WRITTEN(surface_release);

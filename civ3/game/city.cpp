@@ -21,15 +21,15 @@ CIV3_HAND_WRITTEN(date_construct);
 CIV3_HAND_WRITTEN(year_to_turn);
 CIV3_HAND_WRITTEN(city_ctpg_init);
 CIV3_RECOMPILED(animation_construct);
-CIV3_RECOMPILED(int_vector_resize);
-CIV3_RECOMPILED(int_vector_insert);
-CIV3_RECOMPILED(int_vector_size);
-CIV3_RECOMPILED(int_vector_erase);
+CIV3_HAND_WRITTEN(int_vector_resize);
+CIV3_HAND_WRITTEN(int_vector_insert);
+CIV3_HAND_WRITTEN(int_vector_size);
+CIV3_HAND_WRITTEN(int_vector_erase);
 CIV3_HAND_WRITTEN(city_animation_setup);
-CIV3_RECOMPILED(id_list_reset);
-CIV3_RECOMPILED(id_list_clear);
-CIV3_RECOMPILED(id_list_grow);
-CIV3_RECOMPILED(deferred_delete);
+CIV3_HAND_WRITTEN(id_list_reset);
+CIV3_HAND_WRITTEN(id_list_clear);
+CIV3_HAND_WRITTEN(id_list_grow);
+CIV3_HAND_WRITTEN(deferred_delete);
 
 namespace {
 

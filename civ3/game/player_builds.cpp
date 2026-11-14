@@ -19,7 +19,7 @@
 #include "civ3/game/scenario.h"
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(city_get_order);
+CIV3_HAND_WRITTEN(city_get_order);
 CIV3_HAND_WRITTEN(game_wonder_built);
 
 namespace {

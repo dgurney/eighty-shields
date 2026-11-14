@@ -29,13 +29,13 @@
 #include "civ3/ui/game_popup.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_RECOMPILED(get_popup_form);
-CIV3_RECOMPILED(popup_show);
-CIV3_RECOMPILED(popup_form_set_text);
-CIV3_RECOMPILED(popup_set_text_key);
-CIV3_RECOMPILED(popup_add_choice);
-CIV3_RECOMPILED(text_param_int);
-CIV3_RECOMPILED(text_param_string);
+CIV3_HAND_WRITTEN(get_popup_form);
+CIV3_HAND_WRITTEN(popup_show);
+CIV3_HAND_WRITTEN(popup_form_set_text);
+CIV3_HAND_WRITTEN(popup_set_text_key);
+CIV3_HAND_WRITTEN(popup_add_choice);
+CIV3_HAND_WRITTEN(text_param_int);
+CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(player_civ_formal_name);
 CIV3_HAND_WRITTEN(player_civ_adjective);

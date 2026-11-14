@@ -14,13 +14,13 @@ CIV3_HAND_WRITTEN(popup_destruct);
 CIV3_HAND_WRITTEN(popup_choices_destruct);
 CIV3_HAND_WRITTEN(popup_choices_destruct_members);
 CIV3_HAND_WRITTEN(list_part_destruct);
-CIV3_RECOMPILED(form_destruct);
+CIV3_HAND_WRITTEN(form_destruct);
 CIV3_HAND_WRITTEN(arena_list_destruct);
 CIV3_HAND_WRITTEN(name_list_clear);
 CIV3_HAND_WRITTEN(name_list_base_destruct);
 CIV3_HAND_WRITTEN(button_destruct);
-CIV3_RECOMPILED(button_destruct_members);
-CIV3_RECOMPILED(button_base_destruct);
+CIV3_HAND_WRITTEN(button_destruct_members);
+CIV3_HAND_WRITTEN(button_base_destruct);
 
 namespace civ3 {
 

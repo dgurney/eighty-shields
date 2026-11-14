@@ -58,7 +58,7 @@ CIV3_HAND_WRITTEN(aerial_view_open);
 CIV3_HAND_WRITTEN(player_leader_gender);
 CIV3_HAND_WRITTEN(government_leader_title);
 CIV3_HAND_WRITTEN(error_message);
-CIV3_RECOMPILED(main_screen_center_on);
+CIV3_HAND_WRITTEN(main_screen_center_on);
 CIV3_HAND_WRITTEN(close_popups);
 CIV3_HAND_WRITTEN(text_param_int);
 CIV3_HAND_WRITTEN(player_unit_cost);
@@ -68,9 +68,9 @@ CIV3_HAND_WRITTEN(picker_set_parent);
 CIV3_HAND_WRITTEN(picker_destruct);
 CIV3_HAND_WRITTEN(text_param_list);
 CIV3_HAND_WRITTEN(scroll_bar_defaults_large);
-CIV3_RECOMPILED(unit_icon_index);
+CIV3_HAND_WRITTEN(unit_icon_index);
 CIV3_HAND_WRITTEN(popup_picture_set);
-CIV3_RECOMPILED(main_screen_show_tile);
+CIV3_HAND_WRITTEN(main_screen_show_tile);
 
 namespace {
 

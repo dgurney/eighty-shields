@@ -20,17 +20,17 @@
 #include "civ3/ui/controls.h"
 
 CIV3_HAND_WRITTEN(window_shown);
-CIV3_RECOMPILED(play_sound_effect);
+CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_HAND_WRITTEN(civilopedia_show);
-CIV3_RECOMPILED(font_get);
+CIV3_HAND_WRITTEN(font_get);
 CIV3_HAND_WRITTEN(surface_construct);
 CIV3_HAND_WRITTEN(surface_destruct);
 CIV3_HAND_WRITTEN(surface_release);
 CIV3_HAND_WRITTEN(pcx_read);
-CIV3_RECOMPILED(sprite_copy_surface);
-CIV3_RECOMPILED(surface_set_style1);
-CIV3_RECOMPILED(window_create);
-CIV3_RECOMPILED(window_open);
+CIV3_HAND_WRITTEN(sprite_copy_surface);
+CIV3_HAND_WRITTEN(surface_set_style1);
+CIV3_HAND_WRITTEN(window_create);
+CIV3_HAND_WRITTEN(window_open);
 CIV3_HAND_WRITTEN(scroll_bar_create);
 CIV3_HAND_WRITTEN(close_popups);
 CIV3_HAND_WRITTEN(text_reader_construct);
@@ -42,7 +42,7 @@ CIV3_HAND_WRITTEN(text_reader_base_destruct);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(qsort);
 CIV3_HAND_WRITTEN(surface_init);
-CIV3_RECOMPILED(surface_fill);
+CIV3_HAND_WRITTEN(surface_fill);
 CIV3_HAND_WRITTEN(terrain_name);
 CIV3_HAND_WRITTEN(civilopedia_clear);
 CIV3_HAND_WRITTEN(civilopedia_building_construct);

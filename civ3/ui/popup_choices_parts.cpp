@@ -18,21 +18,21 @@ CIV3_HAND_WRITTEN(radio_list_reset);
 CIV3_HAND_WRITTEN(radio_list_construct);
 CIV3_HAND_WRITTEN(radio_list_attach);
 CIV3_HAND_WRITTEN(check_box_attach);
-CIV3_RECOMPILED(list_part_construct);
-CIV3_RECOMPILED(list_box_construct);
-CIV3_RECOMPILED(choice_grid_construct);
-CIV3_RECOMPILED(choice_grid_attach);
-CIV3_RECOMPILED(choice_grid_layout);
-CIV3_RECOMPILED(choice_grid_prepare);
-CIV3_RECOMPILED(choice_grid_set_arena);
+CIV3_HAND_WRITTEN(list_part_construct);
+CIV3_HAND_WRITTEN(list_box_construct);
+CIV3_HAND_WRITTEN(choice_grid_construct);
+CIV3_HAND_WRITTEN(choice_grid_attach);
+CIV3_HAND_WRITTEN(choice_grid_layout);
+CIV3_HAND_WRITTEN(choice_grid_prepare);
+CIV3_HAND_WRITTEN(choice_grid_set_arena);
 CIV3_HAND_WRITTEN(text_field_base_construct);
 CIV3_HAND_WRITTEN(text_field_make);
 CIV3_HAND_WRITTEN(text_field_layout);
 CIV3_HAND_WRITTEN(text_field_reset);
-CIV3_RECOMPILED(list_part_set_allocation);
-CIV3_RECOMPILED(list_part_set_arena);
-CIV3_RECOMPILED(radio_list_measure);
-CIV3_RECOMPILED(check_box_measure);
+CIV3_HAND_WRITTEN(list_part_set_allocation);
+CIV3_HAND_WRITTEN(list_part_set_arena);
+CIV3_HAND_WRITTEN(radio_list_measure);
+CIV3_HAND_WRITTEN(check_box_measure);
 
 namespace {
 

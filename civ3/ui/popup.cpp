@@ -14,35 +14,35 @@
 
 #include <cstring>
 
-CIV3_RECOMPILED(form_construct);
-CIV3_RECOMPILED(arena_construct);
-CIV3_RECOMPILED(sprite_construct);
-CIV3_RECOMPILED(sprite_release);
+CIV3_HAND_WRITTEN(form_construct);
+CIV3_HAND_WRITTEN(arena_construct);
+CIV3_HAND_WRITTEN(sprite_construct);
+CIV3_HAND_WRITTEN(sprite_release);
 CIV3_HAND_WRITTEN(name_list_add);
-CIV3_RECOMPILED(name_list_add_first);
-CIV3_RECOMPILED(popup_choices_construct);
-CIV3_RECOMPILED(table_construct);
+CIV3_HAND_WRITTEN(name_list_add_first);
+CIV3_HAND_WRITTEN(popup_choices_construct);
+CIV3_HAND_WRITTEN(table_construct);
 CIV3_HAND_WRITTEN(popup_set_choice_height);
 CIV3_HAND_WRITTEN(popup_set_choice_spacing);
 CIV3_HAND_WRITTEN(popup_set_position);
-CIV3_RECOMPILED(list_box_add);
+CIV3_HAND_WRITTEN(list_box_add);
 CIV3_HAND_WRITTEN(choice_list_add);
-CIV3_RECOMPILED(window_shown);
-CIV3_RECOMPILED(window_create);
-CIV3_RECOMPILED(window_set_title);
-CIV3_RECOMPILED(surface_set_font);
-CIV3_RECOMPILED(popup_choices_set_kind);
+CIV3_HAND_WRITTEN(window_shown);
+CIV3_HAND_WRITTEN(window_create);
+CIV3_HAND_WRITTEN(window_set_title);
+CIV3_HAND_WRITTEN(surface_set_font);
+CIV3_HAND_WRITTEN(popup_choices_set_kind);
 CIV3_HAND_WRITTEN(popup_choices_value);
-CIV3_RECOMPILED(button_set_text_style0);
-CIV3_RECOMPILED(button_set_text_style1);
-CIV3_RECOMPILED(button_set_text_style2);
-CIV3_RECOMPILED(text_param_string);
+CIV3_HAND_WRITTEN(button_set_text_style0);
+CIV3_HAND_WRITTEN(button_set_text_style1);
+CIV3_HAND_WRITTEN(button_set_text_style2);
+CIV3_HAND_WRITTEN(text_param_string);
 CIV3_RECOMPILED(screens_busy);
-CIV3_RECOMPILED(message_log_add);
-CIV3_RECOMPILED(window_frame_set_defaults);
-CIV3_RECOMPILED(window_set_margin);
-CIV3_RECOMPILED(play_sound_effect);
-CIV3_RECOMPILED(sprite_draw);
+CIV3_HAND_WRITTEN(message_log_add);
+CIV3_HAND_WRITTEN(window_frame_set_defaults);
+CIV3_HAND_WRITTEN(window_set_margin);
+CIV3_HAND_WRITTEN(play_sound_effect);
+CIV3_HAND_WRITTEN(sprite_draw);
 CIV3_HAND_WRITTEN(is_multiplayer);
 
 namespace civ3::ui {

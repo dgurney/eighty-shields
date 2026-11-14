@@ -9,15 +9,15 @@
 #include "civ3/ui/screen_lifetimes.h"
 #include "civ3/ui/advisors_form.h"
 
-CIV3_RECOMPILED(play_sound_effect);
+CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_RECOMPILED(mp_poll);
-CIV3_RECOMPILED(sprite_draw);
-CIV3_RECOMPILED(font_get);
-CIV3_RECOMPILED(surface_set_font);
-CIV3_RECOMPILED(surface_set_style0);
-CIV3_RECOMPILED(surface_draw_wrapped_at);
-CIV3_RECOMPILED(surface_text_width);
-CIV3_RECOMPILED(surface_draw_text);
+CIV3_HAND_WRITTEN(sprite_draw);
+CIV3_HAND_WRITTEN(font_get);
+CIV3_HAND_WRITTEN(surface_set_font);
+CIV3_HAND_WRITTEN(surface_set_style0);
+CIV3_HAND_WRITTEN(surface_draw_wrapped_at);
+CIV3_HAND_WRITTEN(surface_text_width);
+CIV3_HAND_WRITTEN(surface_draw_text);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(feedback_on);
 CIV3_HAND_WRITTEN(feedback_play);

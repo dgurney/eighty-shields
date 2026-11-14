@@ -86,12 +86,12 @@ CIV3_HAND_WRITTEN(biq_game_setup_read);
 CIV3_HAND_WRITTEN(scenario_find_lowest_culture_ratio);
 CIV3_HAND_WRITTEN(flavors_read);
 CIV3_HAND_WRITTEN(scenario_swap_players);
-CIV3_RECOMPILED(text_param_int);
-CIV3_RECOMPILED(text_param_string);
+CIV3_HAND_WRITTEN(text_param_int);
+CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(error_message);
-CIV3_RECOMPILED(get_popup_form);
-CIV3_RECOMPILED(popup_form_set_text);
-CIV3_RECOMPILED(popup_show);
+CIV3_HAND_WRITTEN(get_popup_form);
+CIV3_HAND_WRITTEN(popup_form_set_text);
+CIV3_HAND_WRITTEN(popup_show);
 
 namespace {
 

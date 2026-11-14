@@ -9,9 +9,9 @@
 
 #include <cstring>
 
-CIV3_RECOMPILED(control_construct);
-CIV3_RECOMPILED(window_create);
-CIV3_RECOMPILED(surface_set_font);
+CIV3_HAND_WRITTEN(control_construct);
+CIV3_HAND_WRITTEN(window_create);
+CIV3_HAND_WRITTEN(surface_set_font);
 CIV3_HAND_WRITTEN(button_destruct_members);
 CIV3_HAND_WRITTEN(button_base_destruct);
 CIV3_HAND_WRITTEN(operator_delete);

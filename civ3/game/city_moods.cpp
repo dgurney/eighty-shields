@@ -17,7 +17,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(race_player);
+CIV3_HAND_WRITTEN(race_player);
 
 namespace {
 

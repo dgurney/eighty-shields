@@ -21,9 +21,9 @@ CIV3_HAND_WRITTEN(window_inner_size);
 CIV3_HAND_WRITTEN(surface_construct);
 CIV3_HAND_WRITTEN(surface_init);
 CIV3_HAND_WRITTEN(surface_set_palette);
-CIV3_RECOMPILED(scroll_bar_construct);
-CIV3_RECOMPILED(scroll_bar_create_child_horizontal);
-CIV3_RECOMPILED(scroll_bar_create_child_vertical);
+CIV3_HAND_WRITTEN(scroll_bar_construct);
+CIV3_HAND_WRITTEN(scroll_bar_create_child_horizontal);
+CIV3_HAND_WRITTEN(scroll_bar_create_child_vertical);
 CIV3_RECOMPILED(exit);
 
 namespace {

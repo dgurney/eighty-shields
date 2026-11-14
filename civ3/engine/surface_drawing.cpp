@@ -35,7 +35,7 @@ CIV3_HAND_WRITTEN(surface_dotted_vline);
 CIV3_HAND_WRITTEN(surface_draw_frame);
 CIV3_HAND_WRITTEN(surface_draw_dotted_frame);
 CIV3_HAND_WRITTEN(surface_pixel_address);
-CIV3_RECOMPILED(region_map_reset);
+CIV3_HAND_WRITTEN(region_map_reset);
 
 CIV3_THISCALL(surface_copy_at, 3) {
 	return copy(c, Surface(c, c.ecx), Surface(c, A(0)), 0x84, {A(1), A(2)});

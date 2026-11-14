@@ -30,12 +30,12 @@ CIV3_HAND_WRITTEN(main_screen_clean_map_popup);
 CIV3_HAND_WRITTEN(main_screen_cities_popup);
 CIV3_HAND_WRITTEN(main_screen_load_game);
 CIV3_HAND_WRITTEN(main_screen_leave);
-CIV3_RECOMPILED(main_screen_hall_of_fame);
-CIV3_RECOMPILED(main_screen_cancel);
+CIV3_HAND_WRITTEN(main_screen_hall_of_fame);
+CIV3_HAND_WRITTEN(main_screen_cancel);
 CIV3_RECOMPILED(mp_save_game);
 CIV3_HAND_WRITTEN(main_screen_retire);
 CIV3_HAND_WRITTEN(save_game_dialog);
-CIV3_RECOMPILED(form_construct);
+CIV3_HAND_WRITTEN(form_construct);
 CIV3_HAND_WRITTEN(game_menu_destruct);
 CIV3_HAND_WRITTEN(popup_movable2);
 

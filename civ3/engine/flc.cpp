@@ -86,10 +86,10 @@ bool direction_of(rc::Cpu& c, const FlcHeader& header, int32_t& direction, int32
 
 } // namespace
 
-CIV3_RECOMPILED(flc_player_construct);
-CIV3_RECOMPILED(flc_player_attach);
-CIV3_RECOMPILED(sprite_copy);
-CIV3_RECOMPILED(palette_construct);
+CIV3_HAND_WRITTEN(flc_player_construct);
+CIV3_HAND_WRITTEN(flc_player_attach);
+CIV3_HAND_WRITTEN(sprite_copy);
+CIV3_HAND_WRITTEN(palette_construct);
 CIV3_HAND_WRITTEN(flc_close);
 CIV3_HAND_WRITTEN(flc_destruct);
 CIV3_HAND_WRITTEN(flc_player_release);
@@ -115,9 +115,9 @@ CIV3_THISCALL(flc_delta_fli, 3) {
 
 
 CIV3_HAND_WRITTEN(arena_new);
-CIV3_RECOMPILED(palette_destruct);
-CIV3_RECOMPILED(palette_list_node_construct);
-CIV3_RECOMPILED(palette_list_item_construct);
+CIV3_HAND_WRITTEN(palette_destruct);
+CIV3_HAND_WRITTEN(palette_list_node_construct);
+CIV3_HAND_WRITTEN(palette_list_item_construct);
 
 namespace {
 

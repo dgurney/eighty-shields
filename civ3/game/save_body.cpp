@@ -71,7 +71,7 @@ CIV3_HAND_WRITTEN(text_reader_open);
 CIV3_HAND_WRITTEN(text_reader_read_line);
 CIV3_HAND_WRITTEN(text_reader_close);
 CIV3_HAND_WRITTEN(text_reader_base_destruct);
-CIV3_RECOMPILED(main_screen_start_turns);
+CIV3_HAND_WRITTEN(main_screen_start_turns);
 CIV3_HAND_WRITTEN(diplomacy_form_reset);
 CIV3_HAND_WRITTEN(player_recompute_auto_improvements);
 CIV3_HAND_WRITTEN(trade_net_recompute_player_connections);

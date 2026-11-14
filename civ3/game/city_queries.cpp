@@ -32,7 +32,7 @@
 
 CIV3_HAND_WRITTEN(player_imports_resource);
 CIV3_HAND_WRITTEN(player_count_resource_offers);
-CIV3_RECOMPILED(player_in_science_age);
+CIV3_HAND_WRITTEN(player_in_science_age);
 CIV3_HAND_WRITTEN(player_is_enemy_unit);
 CIV3_HAND_WRITTEN(player_can_build_unit);
 CIV3_HAND_WRITTEN(sprite_draw);
@@ -45,7 +45,7 @@ CIV3_HAND_WRITTEN(map_has_fresh_water);
 CIV3_HAND_WRITTEN(map_river_within);
 CIV3_HAND_WRITTEN(map_lake_within);
 CIV3_HAND_WRITTEN(tile_resource_visible_to);
-CIV3_RECOMPILED(player_improvement_cost);
+CIV3_HAND_WRITTEN(player_improvement_cost);
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(dataio_destruct);
 CIV3_HAND_WRITTEN(city_building_age);

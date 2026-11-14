@@ -16,8 +16,8 @@ CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(tile_base_construct);
 CIV3_HAND_WRITTEN(tile_record_size);
 CIV3_HAND_WRITTEN(dataio_destruct);
-CIV3_RECOMPILED(animator_remove_animation);
-CIV3_RECOMPILED(tile_base_destruct);
+CIV3_HAND_WRITTEN(animator_remove_animation);
+CIV3_HAND_WRITTEN(tile_base_destruct);
 
 namespace {
 

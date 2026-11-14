@@ -28,8 +28,8 @@
 #include "civ3/override.h"
 
 CIV3_HAND_WRITTEN(city_recompute_cultural_level);
-CIV3_RECOMPILED(window_shown);
-CIV3_RECOMPILED(form_reset);
+CIV3_HAND_WRITTEN(window_shown);
+CIV3_HAND_WRITTEN(form_reset);
 CIV3_HAND_WRITTEN(game_resize_continents);
 CIV3_HAND_WRITTEN(game_wonder_built);
 CIV3_HAND_WRITTEN(map_add_victory_location);
@@ -37,15 +37,15 @@ CIV3_HAND_WRITTEN(map_alloc_resource_counts);
 CIV3_HAND_WRITTEN(map_refresh_tile);
 CIV3_HAND_WRITTEN(map_view_redraw_tiles);
 CIV3_HAND_WRITTEN(map_view_refresh);
-CIV3_RECOMPILED(message_log_begin_progress);
-CIV3_RECOMPILED(message_log_progress);
+CIV3_HAND_WRITTEN(message_log_begin_progress);
+CIV3_HAND_WRITTEN(message_log_progress);
 CIV3_RECOMPILED(mp_send_city);
 CIV3_HAND_WRITTEN(player_add_colony);
 CIV3_HAND_WRITTEN(player_recompute_auto_improvements);
 CIV3_HAND_WRITTEN(player_spawn_unit);
 CIV3_HAND_WRITTEN(race_in_play);
 CIV3_HAND_WRITTEN(race_player);
-CIV3_RECOMPILED(replay_add);
+CIV3_HAND_WRITTEN(replay_add);
 CIV3_HAND_WRITTEN(request_redraw);
 CIV3_HAND_WRITTEN(scenario_add_start_location);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);

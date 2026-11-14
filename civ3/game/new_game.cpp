@@ -19,25 +19,25 @@
 #include "civ3/ui/player_setup.h"
 #include "civ3/ui/map_renderer.h"
 
-CIV3_RECOMPILED(deferred_delete);
-CIV3_RECOMPILED(id_list_clear);
+CIV3_HAND_WRITTEN(deferred_delete);
+CIV3_HAND_WRITTEN(id_list_clear);
 CIV3_HAND_WRITTEN(main_screen_select_unit);
-CIV3_RECOMPILED(main_screen_reset_units);
+CIV3_HAND_WRITTEN(main_screen_reset_units);
 CIV3_RECOMPILED(palace_reset);
 CIV3_RECOMPILED(palace_view_reset);
 CIV3_HAND_WRITTEN(history_clear);
 CIV3_HAND_WRITTEN(game_reset_wonder_arrays);
 CIV3_HAND_WRITTEN(game_reset_tech_array);
 CIV3_HAND_WRITTEN(game_reset_building_arrays);
-CIV3_RECOMPILED(clamp_int);
+CIV3_HAND_WRITTEN(clamp_int);
 CIV3_HAND_WRITTEN(game_setup_is_playable);
 CIV3_HAND_WRITTEN(game_has_setup_kind);
-CIV3_RECOMPILED(initialize_map_music);
+CIV3_HAND_WRITTEN(initialize_map_music);
 CIV3_HAND_WRITTEN(map_prepare_generation);
-CIV3_RECOMPILED(message_log_begin_progress);
-CIV3_RECOMPILED(player_setup_screen_construct);
-CIV3_RECOMPILED(player_setup_screen_destruct);
-CIV3_RECOMPILED(player_setup_screen_run);
+CIV3_HAND_WRITTEN(message_log_begin_progress);
+CIV3_HAND_WRITTEN(player_setup_screen_construct);
+CIV3_HAND_WRITTEN(player_setup_screen_destruct);
+CIV3_HAND_WRITTEN(player_setup_screen_run);
 CIV3_HAND_WRITTEN(prefs_read_fdt);
 CIV3_HAND_WRITTEN(scenario_set_up_leaders);
 CIV3_HAND_WRITTEN(is_multiplayer);

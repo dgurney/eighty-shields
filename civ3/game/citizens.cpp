@@ -13,7 +13,7 @@
 
 #include <functional>
 
-CIV3_RECOMPILED(race_player);
+CIV3_HAND_WRITTEN(race_player);
 CIV3_HAND_WRITTEN(culture_opinion);
 CIV3_HAND_WRITTEN(player_civ_formal_name);
 CIV3_HAND_WRITTEN(process_text_snippet);

@@ -4,13 +4,13 @@
 #include "civ3/ui/game_popup.h"
 
 CIV3_HAND_WRITTEN(popup_construct);
-CIV3_RECOMPILED(form_construct);
+CIV3_HAND_WRITTEN(form_construct);
 CIV3_HAND_WRITTEN(popup_reset);
 CIV3_HAND_WRITTEN(operator_delete);
 CIV3_HAND_WRITTEN(game_popup_destruct);
-CIV3_RECOMPILED(table_destruct);
-CIV3_RECOMPILED(sprite_release);
-CIV3_RECOMPILED(arena_destruct);
+CIV3_HAND_WRITTEN(table_destruct);
+CIV3_HAND_WRITTEN(sprite_release);
+CIV3_HAND_WRITTEN(arena_destruct);
 
 namespace civ3::ui {
 

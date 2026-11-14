@@ -6,7 +6,7 @@
 
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(triple_list_prepend);
+CIV3_HAND_WRITTEN(triple_list_prepend);
 
 namespace civ3::players {
 

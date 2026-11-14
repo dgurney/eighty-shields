@@ -24,9 +24,9 @@
 
 #include <climits>
 
-CIV3_RECOMPILED(get_popup_form);
-CIV3_RECOMPILED(popup_show);
-CIV3_RECOMPILED(text_param_string);
+CIV3_HAND_WRITTEN(get_popup_form);
+CIV3_HAND_WRITTEN(popup_show);
+CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(main_gui_show_notice);
 CIV3_HAND_WRITTEN(player_civ_formal_name);
 CIV3_HAND_WRITTEN(player_civ_noun);

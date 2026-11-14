@@ -30,7 +30,7 @@ CIV3_HAND_WRITTEN(opengl_set_color);
 CIV3_HAND_WRITTEN(opengl_set_line_width);
 CIV3_HAND_WRITTEN(opengl_set_opacity);
 CIV3_HAND_WRITTEN(opengl_draw_line);
-CIV3_RECOMPILED(neighbor_index_of_offset);
+CIV3_HAND_WRITTEN(neighbor_index_of_offset);
 
 namespace civ3::ui {
 

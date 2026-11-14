@@ -12,16 +12,16 @@
 #include "civ3/ui/context_menu.h"
 
 CIV3_RECOMPILED(mp_poll);
-CIV3_RECOMPILED(play_sound_effect);
-CIV3_RECOMPILED(sound_play);
-CIV3_RECOMPILED(sprite_draw);
-CIV3_RECOMPILED(font_get);
-CIV3_RECOMPILED(surface_set_font);
-CIV3_RECOMPILED(surface_text_width);
+CIV3_HAND_WRITTEN(play_sound_effect);
+CIV3_HAND_WRITTEN(sound_play);
+CIV3_HAND_WRITTEN(sprite_draw);
+CIV3_HAND_WRITTEN(font_get);
+CIV3_HAND_WRITTEN(surface_set_font);
+CIV3_HAND_WRITTEN(surface_text_width);
 CIV3_HAND_WRITTEN(close_popups);
-CIV3_RECOMPILED(button_destruct_members);
-CIV3_RECOMPILED(button_base_destruct);
-CIV3_RECOMPILED(form_destruct);
+CIV3_HAND_WRITTEN(button_destruct_members);
+CIV3_HAND_WRITTEN(button_base_destruct);
+CIV3_HAND_WRITTEN(form_destruct);
 CIV3_HAND_WRITTEN(map_view_tile_destruct);
 CIV3_HAND_WRITTEN(surface_destruct);
 CIV3_HAND_WRITTEN(map_view_destruct);

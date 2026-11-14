@@ -28,7 +28,7 @@ CIV3_HAND_WRITTEN(city_reaches_capital);
 CIV3_HAND_WRITTEN(player_city_for_message);
 CIV3_HAND_WRITTEN(player_is_enemy_unit);
 CIV3_HAND_WRITTEN(find_nearest_city);
-CIV3_RECOMPILED(unit_has_escorters);
+CIV3_HAND_WRITTEN(unit_has_escorters);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(city_on_sea);
 CIV3_HAND_WRITTEN(city_is_walled_town);

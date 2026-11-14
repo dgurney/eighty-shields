@@ -34,14 +34,14 @@ CIV3_HAND_WRITTEN(sprite_draw_keyed_scaled);
 CIV3_HAND_WRITTEN(sprite_draw_blended);
 CIV3_HAND_WRITTEN(sprite_draw_blended_scaled);
 CIV3_HAND_WRITTEN(animator_draw_marker);
-CIV3_RECOMPILED(animation_player_palette);
-CIV3_RECOMPILED(unit_escorters_any);
+CIV3_HAND_WRITTEN(animation_player_palette);
+CIV3_HAND_WRITTEN(unit_escorters_any);
 CIV3_HAND_WRITTEN(unit_draw_army);
 CIV3_HAND_WRITTEN(unit_draw_still);
 CIV3_HAND_WRITTEN(flc_player_attach);
 CIV3_HAND_WRITTEN(flc_player_decode);
 CIV3_RECOMPILED(unit_draw_health_bar);
-CIV3_RECOMPILED(main_screen_draw_city_site);
+CIV3_HAND_WRITTEN(main_screen_draw_city_site);
 
 namespace civ3::ui {
 

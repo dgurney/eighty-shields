@@ -19,7 +19,7 @@
 
 #include <utility>
 
-CIV3_RECOMPILED(dataio_construct);
+CIV3_HAND_WRITTEN(dataio_construct);
 
 namespace {
 

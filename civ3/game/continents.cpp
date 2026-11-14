@@ -14,7 +14,7 @@
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(dataio_destruct);
 CIV3_HAND_WRITTEN(dataio_record_size);
-CIV3_RECOMPILED(deferred_delete);
+CIV3_HAND_WRITTEN(deferred_delete);
 
 namespace {
 

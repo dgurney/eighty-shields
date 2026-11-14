@@ -23,7 +23,7 @@ CIV3_HAND_WRITTEN(surface_copy_at);
 CIV3_HAND_WRITTEN(surface_copy_keyed);
 CIV3_HAND_WRITTEN(sprite_capture8);
 CIV3_HAND_WRITTEN(sprite_capture_scaled8);
-CIV3_RECOMPILED(screen_pixel_format);
+CIV3_HAND_WRITTEN(screen_pixel_format);
 
 namespace {
 using civ3::Sprite;

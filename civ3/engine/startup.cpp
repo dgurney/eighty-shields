@@ -4,7 +4,7 @@
 
 CIV3_HAND_WRITTEN(surface_construct);
 CIV3_HAND_WRITTEN(surface_destruct);
-CIV3_RECOMPILED(debug_trace);
+CIV3_HAND_WRITTEN(debug_trace);
 #include "platform/module.h"
 
 CIV3_HAND_WRITTEN(engine_release_jgl);

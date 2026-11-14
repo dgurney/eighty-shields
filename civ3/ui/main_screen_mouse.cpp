@@ -43,7 +43,7 @@ CIV3_HAND_WRITTEN(window_set_cursor);
 CIV3_HAND_WRITTEN(cursor_update);
 CIV3_HAND_WRITTEN(feedback_on);
 CIV3_HAND_WRITTEN(feedback_play);
-CIV3_RECOMPILED(espionage_screen_open);
+CIV3_HAND_WRITTEN(espionage_screen_open);
 
 namespace civ3::ui {
 

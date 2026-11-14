@@ -14,8 +14,8 @@ CIV3_HAND_WRITTEN(window_reset);
 CIV3_HAND_WRITTEN(window_destruct);
 CIV3_HAND_WRITTEN(window_unregister_control);
 CIV3_HAND_WRITTEN(window_remove_child);
-CIV3_RECOMPILED(window_unregister_root);
-CIV3_RECOMPILED(tooltip_hide);
+CIV3_HAND_WRITTEN(window_unregister_root);
+CIV3_HAND_WRITTEN(tooltip_hide);
 
 namespace {
 

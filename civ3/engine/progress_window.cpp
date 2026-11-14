@@ -12,7 +12,7 @@ CIV3_HAND_WRITTEN(form_destruct);
 CIV3_HAND_WRITTEN(surface_set_font);
 CIV3_HAND_WRITTEN(progress_window_reset);
 CIV3_HAND_WRITTEN(progress_window_delete);
-CIV3_RECOMPILED(window_set_rect);
+CIV3_HAND_WRITTEN(window_set_rect);
 CIV3_HAND_WRITTEN(window_draw_frame_parts);
 CIV3_HAND_WRITTEN(window_frame_surface);
 CIV3_HAND_WRITTEN(pump_paint_step);

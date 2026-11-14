@@ -23,10 +23,10 @@ CIV3_HAND_WRITTEN(feedback_on);
 CIV3_HAND_WRITTEN(feedback_play);
 CIV3_HAND_WRITTEN(game_prepare_screens);
 CIV3_HAND_WRITTEN(window_to_screen);
-CIV3_RECOMPILED(form_clear);
-CIV3_RECOMPILED(form_fill_area);
-CIV3_RECOMPILED(form_blit_rect);
-CIV3_RECOMPILED(menu_bar_hover);
+CIV3_HAND_WRITTEN(form_clear);
+CIV3_HAND_WRITTEN(form_fill_area);
+CIV3_HAND_WRITTEN(form_blit_rect);
+CIV3_HAND_WRITTEN(menu_bar_hover);
 CIV3_HAND_WRITTEN(context_menu_draw_item);
 
 namespace {

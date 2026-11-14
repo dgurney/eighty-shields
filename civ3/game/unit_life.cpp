@@ -25,32 +25,32 @@
 #include "civ3/game/unit.h"
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(main_screen_unit_on_screen);
+CIV3_HAND_WRITTEN(main_screen_unit_on_screen);
 CIV3_HAND_WRITTEN(main_screen_map_message);
-CIV3_RECOMPILED(main_screen_show_tile);
+CIV3_HAND_WRITTEN(main_screen_show_tile);
 CIV3_HAND_WRITTEN(main_screen_select_unit);
 CIV3_HAND_WRITTEN(main_gui_show_notice);
-CIV3_RECOMPILED(text_param_string);
-CIV3_RECOMPILED(text_param_int);
+CIV3_HAND_WRITTEN(text_param_string);
+CIV3_HAND_WRITTEN(text_param_int);
 CIV3_RECOMPILED(animator_play_unit);
-CIV3_RECOMPILED(animator_drop_unit);
+CIV3_HAND_WRITTEN(animator_drop_unit);
 CIV3_HAND_WRITTEN(animator_forget_unit);
 CIV3_RECOMPILED(unit_animation_release);
 CIV3_HAND_WRITTEN(game_preferences_for);
 CIV3_HAND_WRITTEN(city_can_take_outside_shields);
 CIV3_HAND_WRITTEN(city_order_cost);
 CIV3_HAND_WRITTEN(city_upgrade_type);
-CIV3_RECOMPILED(city_requires_improvement_to_grow);
-CIV3_RECOMPILED(city_add_population);
+CIV3_HAND_WRITTEN(city_requires_improvement_to_grow);
+CIV3_HAND_WRITTEN(city_add_population);
 CIV3_HAND_WRITTEN(city_count_improvements_with_flag);
 CIV3_HAND_WRITTEN(player_unit_cost);
 CIV3_HAND_WRITTEN(player_spawn_unit);
-CIV3_RECOMPILED(player_spawn_at_capital);
+CIV3_HAND_WRITTEN(player_spawn_at_capital);
 CIV3_HAND_WRITTEN(race_player);
-CIV3_RECOMPILED(replay_add);
-CIV3_RECOMPILED(deferred_delete);
-CIV3_RECOMPILED(int_vector_size);
-CIV3_RECOMPILED(int_vector_resize);
+CIV3_HAND_WRITTEN(replay_add);
+CIV3_HAND_WRITTEN(deferred_delete);
+CIV3_HAND_WRITTEN(int_vector_size);
+CIV3_HAND_WRITTEN(int_vector_resize);
 CIV3_HAND_WRITTEN(unit_fortification_bonus);
 CIV3_HAND_WRITTEN(unit_moves_left);
 CIV3_RECOMPILED(mp_unit_busy);

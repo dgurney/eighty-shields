@@ -17,9 +17,9 @@
 #include "civ3/ui/popup.h"
 
 CIV3_HAND_WRITTEN(trade_net_free_arrays);
-CIV3_RECOMPILED(resource_is_tradable);
-CIV3_RECOMPILED(resource_is_luxury);
-CIV3_RECOMPILED(resource_is_strategic);
+CIV3_HAND_WRITTEN(resource_is_tradable);
+CIV3_HAND_WRITTEN(resource_is_luxury);
+CIV3_HAND_WRITTEN(resource_is_strategic);
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(popup_show);

@@ -27,10 +27,10 @@
 #include "civ3/ui/game_popup.h"
 
 CIV3_HAND_WRITTEN(is_multiplayer);
-CIV3_RECOMPILED(get_popup_form);
-CIV3_RECOMPILED(popup_show);
+CIV3_HAND_WRITTEN(get_popup_form);
+CIV3_HAND_WRITTEN(popup_show);
 CIV3_HAND_WRITTEN(popup_picture_set);
-CIV3_RECOMPILED(text_param_string);
+CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(main_gui_show_notice);
 CIV3_HAND_WRITTEN(player_civ_adjective);
 CIV3_HAND_WRITTEN(player_civ_noun);
@@ -43,10 +43,10 @@ CIV3_HAND_WRITTEN(city_zoom_to);
 CIV3_HAND_WRITTEN(city_order_cost);
 CIV3_HAND_WRITTEN(city_count_improvements_with_flag);
 CIV3_HAND_WRITTEN(player_best_tech_from);
-CIV3_RECOMPILED(player_unlock_technology);
+CIV3_HAND_WRITTEN(player_unlock_technology);
 CIV3_RECOMPILED(mp_unlock_technology);
 CIV3_RECOMPILED(mp_send_diplomacy);
-CIV3_RECOMPILED(advisors_open);
+CIV3_HAND_WRITTEN(advisors_open);
 
 namespace {
 

@@ -8,9 +8,9 @@
 #include "civ3/game/tile.h"
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(map_make_continents);
+CIV3_HAND_WRITTEN(map_make_continents);
 CIV3_HAND_WRITTEN(map_compare_continents);
-CIV3_RECOMPILED(deferred_delete);
+CIV3_HAND_WRITTEN(deferred_delete);
 CIV3_HAND_WRITTEN(qsort);
 
 namespace {

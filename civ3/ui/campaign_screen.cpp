@@ -40,7 +40,7 @@ CIV3_HAND_WRITTEN(text_spread);
 CIV3_HAND_WRITTEN(window_move);
 CIV3_HAND_WRITTEN(play_sound_effect);
 CIV3_RECOMPILED(hall_of_fame_show);
-CIV3_RECOMPILED(scenario_screen_construct);
+CIV3_HAND_WRITTEN(scenario_screen_construct);
 CIV3_HAND_WRITTEN(scenario_screen_destruct);
 
 namespace {

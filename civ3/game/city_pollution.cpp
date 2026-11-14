@@ -15,7 +15,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/override.h"
 
-CIV3_RECOMPILED(text_param_string);
+CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(main_screen_map_message);
 
 namespace {

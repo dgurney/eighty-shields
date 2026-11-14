@@ -9,8 +9,8 @@ CIV3_HAND_WRITTEN(form_destruct);
 CIV3_HAND_WRITTEN(check_box_form_part_destruct);
 CIV3_HAND_WRITTEN(list_part_destruct);
 CIV3_HAND_WRITTEN(form_reset);
-CIV3_RECOMPILED(list_part_construct);
-CIV3_RECOMPILED(list_part_reset);
+CIV3_HAND_WRITTEN(list_part_construct);
+CIV3_HAND_WRITTEN(list_part_reset);
 CIV3_HAND_WRITTEN(name_list_add);
 
 namespace civ3::ui {

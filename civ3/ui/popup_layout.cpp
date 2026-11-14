@@ -23,15 +23,15 @@ CIV3_HAND_WRITTEN(popup_set_choice_spacing);
 CIV3_HAND_WRITTEN(popup_set_position);
 CIV3_HAND_WRITTEN(list_part_select_id);
 CIV3_HAND_WRITTEN(surface_wrap);
-CIV3_RECOMPILED(surface_begin_text_measure);
-CIV3_RECOMPILED(surface_append_text_measure);
-CIV3_RECOMPILED(surface_end_text_measure);
-CIV3_RECOMPILED(surface_draw_paragraphs);
-CIV3_RECOMPILED(popup_choices_measure);
-CIV3_RECOMPILED(picker_selected_text);
-CIV3_RECOMPILED(text_field_group_set_limits);
-CIV3_RECOMPILED(window_move);
-CIV3_RECOMPILED(form_clear);
+CIV3_HAND_WRITTEN(surface_begin_text_measure);
+CIV3_HAND_WRITTEN(surface_append_text_measure);
+CIV3_HAND_WRITTEN(surface_end_text_measure);
+CIV3_HAND_WRITTEN(surface_draw_paragraphs);
+CIV3_HAND_WRITTEN(popup_choices_measure);
+CIV3_HAND_WRITTEN(picker_selected_text);
+CIV3_HAND_WRITTEN(text_field_group_set_limits);
+CIV3_HAND_WRITTEN(window_move);
+CIV3_HAND_WRITTEN(form_clear);
 CIV3_HAND_WRITTEN(sprite_draw);
 
 namespace civ3::ui {

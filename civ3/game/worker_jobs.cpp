@@ -29,13 +29,13 @@
 #include "civ3/override.h"
 #include "civ3/ui/popup.h"
 
-CIV3_RECOMPILED(main_screen_unit_on_screen);
+CIV3_HAND_WRITTEN(main_screen_unit_on_screen);
 CIV3_HAND_WRITTEN(main_screen_map_message);
-CIV3_RECOMPILED(text_param_string);
-CIV3_RECOMPILED(text_param_int);
+CIV3_HAND_WRITTEN(text_param_string);
+CIV3_HAND_WRITTEN(text_param_int);
 CIV3_HAND_WRITTEN(text_buffer_check_ptr);
-CIV3_RECOMPILED(get_popup_form);
-CIV3_RECOMPILED(popup_show);
+CIV3_HAND_WRITTEN(get_popup_form);
+CIV3_HAND_WRITTEN(popup_show);
 CIV3_HAND_WRITTEN(city_can_take_outside_shields);
 CIV3_HAND_WRITTEN(city_order_cost);
 CIV3_HAND_WRITTEN(unit_despawn);

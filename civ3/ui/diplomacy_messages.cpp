@@ -19,9 +19,9 @@
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(text_open);
 CIV3_HAND_WRITTEN(text_read_line);
-CIV3_RECOMPILED(script_line_condition);
-CIV3_RECOMPILED(process_text_snippet);
-CIV3_RECOMPILED(text_param_string);
+CIV3_HAND_WRITTEN(script_line_condition);
+CIV3_HAND_WRITTEN(process_text_snippet);
+CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(player_leader_name);
 CIV3_HAND_WRITTEN(diplomacy_form_param_offers);
 

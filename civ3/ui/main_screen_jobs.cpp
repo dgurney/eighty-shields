@@ -16,9 +16,9 @@
 
 CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(window_to_screen);
-CIV3_RECOMPILED(main_screen_tile_from_point);
-CIV3_RECOMPILED(main_screen_mode_target);
-CIV3_RECOMPILED(main_screen_mode_path);
+CIV3_HAND_WRITTEN(main_screen_tile_from_point);
+CIV3_HAND_WRITTEN(main_screen_mode_target);
+CIV3_HAND_WRITTEN(main_screen_mode_path);
 CIV3_HAND_WRITTEN(context_menu_split);
 CIV3_RECOMPILED(mp_send_production);
 

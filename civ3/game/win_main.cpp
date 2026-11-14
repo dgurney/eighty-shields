@@ -42,7 +42,7 @@ CIV3_HAND_WRITTEN(feedback_initialize);
 CIV3_HAND_WRITTEN(feedback_shutdown);
 CIV3_RECOMPILED(srand);
 CIV3_HAND_WRITTEN(save_version_reset);
-CIV3_RECOMPILED(dword_list_push);
+CIV3_HAND_WRITTEN(dword_list_push);
 
 namespace {
 

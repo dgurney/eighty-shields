@@ -11,7 +11,7 @@ CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_HAND_WRITTEN(is_multiplayer_host);
 CIV3_HAND_WRITTEN(unit_despawn);
 CIV3_HAND_WRITTEN(main_screen_map_message);
-CIV3_RECOMPILED(main_screen_watches_unit_at);
+CIV3_HAND_WRITTEN(main_screen_watches_unit_at);
 CIV3_RECOMPILED(unit_animate_air_combat);
 CIV3_RECOMPILED(mp_send_unit_action);
 CIV3_RECOMPILED(mp_despawn);
