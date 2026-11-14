@@ -68,10 +68,8 @@ uint32_t rd(const rc::Cpu& c, uint32_t at) { return rc::rd32(c.mem, at); }
 void wr(rc::Cpu& c, uint32_t at, uint32_t v) { rc::wr32(c.mem, at, v); }
 
 // The popup's fields that popup.h does not name.
-constexpr uint32_t focus_at = 0x12c;         // the window that holds the focus, the head while shown
 constexpr uint32_t buttons_at = 0x328;       // its buttons' regions
 constexpr uint32_t links_at = 0x4c8;         // its links' regions
-constexpr uint32_t pressed_at = 0x208, held_at = 0x214, cursor_at = 0x218;
 constexpr uint32_t text_rows_at = 0x2090;    // the text's rows, whose line height is at +0x18
 constexpr uint32_t choice_text_hook_at = 0x56c;
 constexpr uint32_t answered_at = 0x166c;
@@ -80,9 +78,6 @@ constexpr uint32_t head_rect_at = 0x22e4;    // its rect: left, top, right, bott
 constexpr uint32_t head_surface_jgl_at = 0x23b0;
 // The cursors: the hand over a button or link, and the arrow.
 constexpr uint32_t hand_cursor = 0x7f89, arrow_cursor = 0x7f00;
-// The popup's flags (popup.h's Popup::flags) that its slots test.
-constexpr uint32_t keeps_advisor = 0x40, no_right_click_close = 0x4000, closes_with_head = 0x14000,
-                   no_text_rows = 0x10000;
 
 // The advisor's head put away: its window closed (its slot 8), the cursor
 // redrawn, the popup's focus and its advisor gone.
@@ -90,7 +85,7 @@ void hide_head(rc::Cpu& c, GamePopup self) {
 	const uint32_t head = self.addr + GamePopup::head_at;
 	civ3::call_virtual(c, head, 8);
 	civ3::call_method(c, civ3_form_reset, head);
-	wr(c, self.addr + focus_at, 0);
+	civ3::Window(c, self.addr).companion() = 0;
 	self.with_advisor() = 0;
 	rc::wr8(c.mem, g::keep_cursor, 1);
 }
@@ -140,10 +135,10 @@ int32_t directive(rc::Cpu& c, uint32_t& text) {
 } // namespace
 
 // The script read, with the right-click menu put away first unless the
-// flags keep it.
+// flags have Popup::not_now.
 CIV3_THISCALL(game_popup_read_script, 6) {
 	const uint32_t self = c.ecx;
-	if (!(A(4) & no_right_click_close) && civ3::call_method(c, civ3_window_shown, g::right_click_menu))
+	if (!(A(4) & Popup::not_now) && civ3::call_method(c, civ3_window_shown, g::right_click_menu))
 		civ3::direct<civ3::ui::window_dismiss>(c, civ3::Window(c, g::right_click_menu));
 	return civ3::call_method(c, civ3_popup_read_script, self, {A(0), A(1), A(2), A(3), A(4), A(5)});
 }
@@ -152,8 +147,8 @@ CIV3_THISCALL(game_popup_open_civilopedia, 2) { return open_civilopedia<civ3::ui
 CIV3_THISCALL(game_popup_show_civilopedia_entry, 2) { return open_civilopedia<civ3::ui::civilopedia_show_entry>(c, A(1)); }
 
 // An answer: Cancel's sound for -2, OK's for -1, the popup's answer, and the
-// head put away, but for a Cancel that keeps it (the flags' keeps_advisor
-// clear and an answer taken).
+// head put away, but for a -2 of a popup without a Cancel button (the flags'
+// Popup::cancel) whose answer was taken.
 CIV3_THISCALL(game_popup_answer, 1) {
 	const GamePopup self(c, c.ecx);
 	const int32_t answer = static_cast<int32_t>(A(0));
@@ -161,15 +156,17 @@ CIV3_THISCALL(game_popup_answer, 1) {
 	else if (answer == -1) civ3::call(c, civ3_play_sound_effect, {0});
 	civ3::call_method(c, civ3_popup_answer, self.addr, {u32(answer)});
 	if (self.with_advisor() &&
-	    (answer != -2 || (Popup(c, self.addr).flags() & keeps_advisor) || static_cast<int32_t>(rd(c, self.addr + answered_at)) == -1))
+	    (answer != -2 || (Popup(c, self.addr).flags() & Popup::cancel) || static_cast<int32_t>(rd(c, self.addr + answered_at)) == -1))
 		hide_head(c, self);
 	return c.eax;
 }
 
-// The popup closed with its head, where its flags ask for both.
+// The popup closed with its head, where its flags have both not_now and
+// no_ok.
 CIV3_THISCALL(game_popup_close_with_head, 2) {
 	const GamePopup self(c, c.ecx);
-	if (self.with_advisor() && (Popup(c, self.addr).flags() & closes_with_head) == closes_with_head) {
+	constexpr uint32_t both = Popup::not_now | Popup::no_ok;
+	if (self.with_advisor() && (Popup(c, self.addr).flags() & both) == both) {
 		hide_head(c, self);
 		civ3::call_virtual(c, self.addr, 8);
 	}
@@ -187,7 +184,8 @@ CIV3_THISCALL(game_popup_mouse_move, 2) {
 		civ3::direct<civ3::ui::region_map_at>(c, civ3::RegionMap(c, self + buttons_at), x, y, 0, civ3::gaddr<uint32_t>(0)) != -1 ||
 		(civ3::direct<civ3::ui::region_map_at>(c, civ3::RegionMap(c, self + links_at), x, y, 0, civ3::gaddr<uint32_t>(kind_slot)) != -1 &&
 		 rd(c, kind_slot) == 1);
-	const bool hand = !rd(c, self + held_at) && !rd(c, self + pressed_at) && rd(c, self + cursor_at) == hand_cursor;
+	const civ3::Window w(c, self);
+	const bool hand = !w.cursor_214() && !w.cursor_image() && w.system_cursor() == hand_cursor;
 	if (over) {
 		if (hand) return c.eax;
 		if (civ3::call(c, civ3_feedback_on)) civ3::call(c, civ3_feedback_play, {g::str_mouseoverleft});
@@ -262,14 +260,15 @@ CIV3_THISCALL(game_popup_hide_head, 0) {
 	return c.eax;
 }
 
-// The text's lowest y (`*out`): the surface's height less three of its
-// rows' lines, where it has rows and its flags draw them.
+// The text's lowest y (`*out`): the surface's width (as the original asks
+// it, its jgl surface's slot 0xd8) less three of its rows' lines, where it
+// has rows and its flags have no Popup::no_ok.
 CIV3_THISCALL(game_popup_text_limit, 3) {
 	const uint32_t self = c.ecx, rows = rd(c, self + text_rows_at);
-	if (rows && !(Popup(c, self).flags() & no_text_rows)) {
+	if (rows && !(Popup(c, self).flags() & Popup::no_ok)) {
 		const uint32_t jgl = rd(c, self + 0x278);
-		const int32_t height = jgl ? static_cast<int32_t>(civ3::call_virtual(c, jgl, civ3::jgl_surface::width)) : 0;
-		wr(c, A(0), u32(height - static_cast<int32_t>(rd(c, rows + 0x18)) * 3));
+		const int32_t width = jgl ? static_cast<int32_t>(civ3::call_virtual(c, jgl, civ3::jgl_surface::width)) : 0;
+		wr(c, A(0), u32(width - static_cast<int32_t>(rd(c, rows + 0x18)) * 3));
 	}
 	return c.eax;
 }
@@ -369,7 +368,7 @@ CIV3_THISCALL(game_popup_read_directive, 1) {
 		wr(c, rect + 8, rd(c, sprite + 0x18) + 0x352);
 		wr(c, rect + 0xc, rd(c, sprite + 0x1c));
 		civ3::method_at(c, depth, civ3_window_set_rect, head, {rect, 0, 0x1000800, 0, 0, 0});
-		wr(c, self.addr + focus_at, head);
+		civ3::Window(c, self.addr).companion() = head;
 		// The head's background: the colour that the main interface's surface
 		// clears with, or 0xff where it has no jgl surface.
 		const civ3::MainGui gui(c, g::main_screen + offsetof(civ3::MainScreenLayout, main_gui));
