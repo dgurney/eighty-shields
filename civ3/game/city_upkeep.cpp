@@ -191,7 +191,11 @@ void animation_setup(rc::Cpu& c, City city, int32_t kind, bool random_start, uin
 	if (!random_start) return;
 	a.kind() = Animation::attack;
 	const int32_t frames = direct_at<animations::info_frame_count>(c, depth, a.info().get(), int32_t{Animation::attack});
-	a.frame() = static_cast<int32_t>(call_at(c, depth, civ3_rand)) % frames;
+	const auto drawn = static_cast<int32_t>(call_at(c, depth, civ3_rand));
+	// The count is the art's info's (info_frame_count), which nothing here
+	// keeps above 0; the original divides in the guest.
+	if (frames == 0) civ3::divide_error(c, "city_animation_setup");
+	a.frame() = drawn % frames;
 	// The original clears it through a 4-byte setter that the linker folded
 	// with tile_base_set_resource (0x00403cc0), of the object at its 4.
 	a.queued_kind() = 0;
