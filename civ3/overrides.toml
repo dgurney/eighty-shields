@@ -13608,7 +13608,7 @@ level = "native"
 
 [era_splash_key]
 address = 0x005239c0
-args = ["ecx=era-splash", "span:0,255", "one-of:0xd,0x1b,0x20"]
+args = ["ecx=era-splash", "span:0,255", "key-code"]
 globals = { map = "map-world" }
 level = "native"
 
@@ -27973,7 +27973,7 @@ level = "native"
 
 [world_setup_key]
 address = 0x005ded50
-args = ["ecx=world-setup", "span:0,255", "one-of:0xd,0x1b,0x20,0x41"]
+args = ["ecx=world-setup", "span:0,255", "key-code"]
 level = "native"
 
 [world_setup_command]
