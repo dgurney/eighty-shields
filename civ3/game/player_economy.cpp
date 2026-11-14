@@ -53,11 +53,10 @@ constexpr uint32_t treasury_interest = 8;
 constexpr int32_t interest_divisor = 20, interest_cap = 50;
 // The commerce of a city's science and gold (city.h's net_commerce).
 constexpr int32_t science = 1, gold_kind = 2;
-// A city's order of an improvement, the BLDG flag that sets its status bit
-// 5 while it builds it [guess: an improvement whose build is wealth or
-// research], and the bit.
+// A city's order of an improvement, and the status bit that says it builds
+// capitalization (as city_set_production sets it).
 constexpr int32_t order_improvement = 1;
-constexpr uint32_t building_flag_80000 = 0x80000, status_20 = 0x20;
+constexpr uint32_t status_capitalizing = 0x20;
 // The rates' sum, in tenths.
 constexpr int32_t rates_total = 10;
 
@@ -198,8 +197,8 @@ void split_treasury(rc::Cpu& c, uint32_t depth, Field<int32_t> key, Field<int32_
 	rest = minus(total, k);
 }
 
-// While a city builds an improvement of BLDG flag 0x80000, its status bit 5
-// is set, else cleared; then its science goes to the research and its gold
+// While a city builds capitalization (BLDG flag 0x80000), its status bit
+// 0x20 is set, else cleared; then its science goes to the research and its gold
 // to the treasury.
 void collect_income(rc::Cpu& c, Player p) {
 	for (int32_t i = 0; i <= the_city_list(c).last(); ++i) {
@@ -207,8 +206,8 @@ void collect_income(rc::Cpu& c, Player p) {
 		if (!owns(p, city)) continue;
 		const auto buildings = Ptr<biq::Building>(c.mem, globals::scenario_buildings);
 		const bool flagged = city.order().type() == order_improvement &&
-		                     (buildings[u32(city.order().id())].flags() & building_flag_80000) != 0;
-		city.status() = flagged ? city.status() | status_20 : city.status() & ~status_20;
+		                     (buildings[u32(city.order().id())].flags() & biq::Building::capitalization) != 0;
+		city.status() = flagged ? city.status() | status_capitalizing : city.status() & ~status_capitalizing;
 		const int32_t bulbs = p.research_bulbs();
 		p.research_bulbs() = plus(direct<cities::net_commerce>(c, city, science, false), bulbs);
 		const int32_t income = direct<cities::net_commerce>(c, city, gold_kind, false);

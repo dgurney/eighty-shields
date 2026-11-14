@@ -48,17 +48,17 @@ enum Achievement : uint32_t {
 	capital_size_20 = 0x800,
 	capital_size_30 = 0x1000,
 	capital_wonders = 0x2000,        // five wonders in its capital
-	capital_status_2 = 0x4000,       // its capital of status bit 2 [what: not known]
+	capital_celebrating = 0x4000,    // its capital celebrating (City::celebrating)
 	city_size_10 = 0x8000,
 	city_size_20 = 0x10000,
 	city_size_30 = 0x20000,
 	city_wonders = 0x40000,          // five wonders in another city
 	many_wonders = 0x80000,          // more than ten great wonders
-	all_status_2 = 0x100000,         // more than five cities, all of status bit 2
-	capital_level_4 = 0x200000,      // its capital of level 4 (City::unknown_5c)
-	cities_level_2 = 0x400000,       // more than twenty cities of level 2
-	cities_level_3 = 0x800000,       // more than ten of level 3
-	cities_level_4 = 0x1000000,      // more than ten of level 4
+	all_celebrating = 0x100000,      // more than five cities, all celebrating
+	capital_level_4 = 0x200000,      // its capital of culture level 4 or more (City::culture_level)
+	cities_level_2 = 0x400000,       // more than twenty cities of culture level 2 or more
+	cities_level_3 = 0x800000,       // more than ten of level 3 or more
+	cities_level_4 = 0x1000000,      // more than ten of level 4 or more
 	culture_5000 = 0x2000000,
 	culture_10000 = 0x4000000,       // (also, with two cities, at the difficulty 2)
 	world_discovered = 0x20000000,   // every tile of the map discovered
@@ -124,7 +124,7 @@ void add_levels(Cpu& c, Palace self, int32_t player) {
 	if (culture >= 10000) earn(culture_10000);
 
 	int32_t cities = 0, great = 0, level_2 = 0, level_3 = 0, level_4 = 0;
-	bool all_of_status = true;
+	bool all_celebrate = true;
 	const IdList list = the_city_list(c);
 	for (int32_t id = 0; id <= list.last(); ++id) {
 		const City city{c.mem, list.object(id)};
@@ -132,7 +132,7 @@ void add_levels(Cpu& c, Palace self, int32_t player) {
 		++cities;
 		const int32_t size = city.population().size(), level = city.culture_level();
 		const auto capital_of = [&] { return city.id() == of<int32_t>(c, globals::players_capital, city.owner()); };
-		const bool status_2 = (city.status() & 2) != 0;
+		const bool celebrating = (city.status() & City::celebrating) != 0;
 		if (capital_of()) {
 			bool luxuries = true, has_luxuries = true, strategics = true, has_strategics = true;
 			for (int32_t g = 0; g < Field<int32_t>(c.mem, globals::scenario_good_count); ++g) {
@@ -149,13 +149,13 @@ void add_levels(Cpu& c, Palace self, int32_t player) {
 			if (size >= 20) earn(capital_size_20);
 			if (size >= 30) earn(capital_size_30);
 			if (level >= 4) earn(capital_level_4);
-			if (status_2) earn(capital_status_2);
+			if (celebrating) earn(capital_celebrating);
 		} else {
 			if (size >= 10) earn(city_size_10);
 			if (size >= 20) earn(city_size_20);
 			if (size >= 30) earn(city_size_30);
 		}
-		if (!status_2) all_of_status = false;
+		if (!celebrating) all_celebrate = false;
 		if (level >= 2) ++level_2;
 		if (level >= 3) ++level_3;
 		if (level >= 4) ++level_4;
@@ -170,7 +170,7 @@ void add_levels(Cpu& c, Palace self, int32_t player) {
 	}
 	if (cities >= 2 && of<int32_t>(c, globals::players_difficulty, player) == 2) earn(culture_10000);
 	if (great > 10) earn(many_wonders);
-	if (all_of_status && cities > 5) earn(all_status_2);
+	if (all_celebrate && cities > 5) earn(all_celebrating);
 	if (level_2 > 20) earn(cities_level_2);
 	if (level_3 > 10) earn(cities_level_3);
 	if (level_4 > 10) earn(cities_level_4);

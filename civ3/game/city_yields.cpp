@@ -55,10 +55,10 @@ using rc::Cpu;
 constexpr uint32_t player_size = sizeof(Player::Layout);
 // The tiles a city works, neighbor_offset's first 21.
 constexpr int32_t city_tiles = 21;
-// Two bits of a city's status [what: not known]: with the first its tiles'
-// food is all it eats, and its yields have no corruption where the caller
-// asks; with the second such a caller's corruption is less.
-constexpr uint32_t status_1 = 1, status_2 = 2;
+// A city's status (City::Status): in civil disorder its tiles' food is all it
+// eats, and its yields have no corruption where the caller asks; celebrating,
+// such a caller's corruption is less.
+constexpr uint32_t civil_disorder = City::civil_disorder, celebrating = City::celebrating;
 // The corruption a government of each kind has (GOVT corruption, C3X's
 // names): all of a yield is corrupted with catastrophic, and the distance to
 // the capital counts for nothing with communal.
@@ -219,7 +219,7 @@ void recompute_yields_and_happiness(rc::Cpu& c, City city) {
 		if (place(n, 0xc, 8, x, y)) add_yields(x, y);
 	}
 
-	if ((city.status() & status_1) == status_1) {
+	if ((city.status() & civil_disorder) == civil_disorder) {
 		city.yields()[City::food_eaten] = city.tile_yields()[food];
 	} else {
 		const int32_t size = city.population().size();
@@ -449,7 +449,7 @@ void recompute_happiness(rc::Cpu& c, City city) {
 int32_t corrupted_yield(rc::Cpu& c, City city, int32_t yield, bool reduced) {
 	const char* fn = "city_compute_corrupted_yield";
 	if (yield <= 0) return 0;
-	if (reduced && (city.status() & status_1) == status_1) return yield;
+	if (reduced && (city.status() & civil_disorder) == civil_disorder) return yield;
 	const City capital = city_of(c, owner_field<int32_t>(c, city, globals::players_capital));
 	if (!capital) return 0;
 	const int32_t gov = owner_field<int32_t>(c, city, globals::players_government);
@@ -465,7 +465,7 @@ int32_t corrupted_yield(rc::Cpu& c, City city, int32_t yield, bool reduced) {
 	const int32_t world = optimal_cities(c);
 	int32_t optimal = direct<players::optimal_city_count>(c, owner(c, city));
 	optimal = plus(optimal, times(world, reducers) / 4);
-	if (reduced && (city.status() & status_2)) optimal = plus(optimal, world / 4);
+	if (reduced && (city.status() & celebrating)) optimal = plus(optimal, world / 4);
 
 	const Map map = the_map(c);
 	const int32_t capital_distance = direct<map::distance>(c, map, capital.x(), capital.y(), city.x(), city.y());
@@ -507,7 +507,7 @@ int32_t corrupted_yield(rc::Cpu& c, City city, int32_t yield, bool reduced) {
 	const int32_t most = plus(map.height(), map.width()) / 4;
 	if (most < 2 || share < 2) share = 2;
 	else if (share > most) share = most;
-	if (reduced && (city.status() & status_2)) share = plus(share, 1) / 2;
+	if (reduced && (city.status() & celebrating)) share = plus(share, 1) / 2;
 	for (int32_t r = reducers; r > 0; --r) share = plus(share, 1) / 2;
 	const int32_t scaled = times(share, yield);
 

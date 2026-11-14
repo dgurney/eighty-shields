@@ -37,11 +37,10 @@ using civ3::biq::UnitType;
 using rc::Cpu;
 
 constexpr uint32_t none = 0xFFFFFFFFu;
-// A city's order of an improvement; the city statuses and the improvement
-// flag that make propaganda harder or easier [guess: civil disorder,
-// resistance, a courthouse-like flag].
+// A city's order of an improvement; the improvement flag that makes
+// propaganda harder [guess: a courthouse-like flag].
 constexpr int32_t order_improvement = 1;
-constexpr uint32_t status_1 = 0x1, status_2 = 0x2, propaganda_flag = 0x80;
+constexpr uint32_t propaganda_flag = 0x80;
 // The distance below which an uprising's camp is near a city; none found.
 constexpr int32_t camp_near = 10, far = 9999;
 
@@ -240,8 +239,8 @@ int32_t ai_sabotage_target(rc::Cpu& c, Player, int32_t target) {
 // The target's city most open to its propaganda: its citizens and those of
 // its race, by a thousand over the distance to its nearest city; more where
 // no unit is there and less the more units are; less for a capital, a city
-// with an improvement of flag 0x80 and status 2, more for status 1. -1 for
-// none above none.
+// with an improvement of flag 0x80 and one celebrating, more for one in
+// civil disorder. -1 for none above none.
 int32_t ai_propaganda_target(rc::Cpu& c, Player p, int32_t target) {
 	int32_t best = 0;
 	City found{c, 0};
@@ -261,8 +260,8 @@ int32_t ai_propaganda_target(rc::Cpu& c, Player p, int32_t target) {
 		if (city.id() == Field<int32_t>(c.mem, globals::players_capital + u32(city.owner()) * uint32_t{sizeof(Player::Layout)}))
 			v /= 2;
 		if (call_method(c, civ3_city_count_improvements_with_flag, city.addr, {propaganda_flag})) v = times(v, 2) / 3;
-		if (city.status() & status_2) v = times(v, 3) / 4;
-		if (city.status() & status_1) v = times(v, 3) / 2;
+		if (city.status() & City::celebrating) v = times(v, 3) / 4;
+		if (city.status() & City::civil_disorder) v = times(v, 3) / 2;
 		if (v > best) {
 			best = v;
 			found = city;
