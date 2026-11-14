@@ -698,7 +698,7 @@ addresses = [0x0059a760, 0x0059fc70]
 [subsystems.map]
 title = "the map and its tiles"
 issue = 108
-rest = [337]
+done = true
 entries = ["map_*", "tile_*", "neighbor_offset", "city_owner_at", "building_owner_at", "combat_occupier_at",
            "occupier_at", "holder_at", "count_units_at", "count_units_at_unit", "find_nearest_city",
            "path_finder_*"]
@@ -966,7 +966,7 @@ vtables = [[0x00670194, 4]]
 [subsystems.interface]
 title = "the interface: the game's screens"
 issue = 239
-rest = [58, 234, 236, 238, 279, 280, 283, 337]
+rest = [58, 234, 236, 238, 279, 280, 283]
 entries = ["main_screen_key_down", "main_screen_issue_command", "main_gui_button_press",
            "main_screen_right_click_tile", "animator_update", "city_form_show", "diplomacy_form_do_diplomacy",
            "popup_show", "game_start", "civilopedia_open",
