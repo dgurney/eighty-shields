@@ -1975,17 +1975,15 @@ CIV3_THISCALL(main_gui_left_down, 2) {
 }
 
 // Its slot 0x80 (0x00558030), the right button let go at (x, y):
-// unknown_587 cleared; off the map's box and on the panel's, the panel
-// box's top written over the x argument, which nothing reads after.
+// unknown_587 cleared. The original goes on to compare (x, y) with the map's
+// and the panel's boxes and, on the panel's, writes the box's top over its x
+// argument, which its `ret` pops: nothing reads that slot after (its one
+// caller, window_right_up's pointer_event in civ3/engine/window_input.cpp, is
+// hand-written; kept.toml lists no frame bytes), so the rewrite stops here.
 CIV3_THISCALL(main_gui_right_up, 2) {
 	const uint32_t self = c.ecx;
-	const auto x = static_cast<int32_t>(A(0)), y = static_cast<int32_t>(A(1));
 	civ3::MainGui(c, self).unknown_587() = 0;
 	quiet(c, 4, self);
-	if (within(c, gui_box(c, self, 0), x, y)) return c.eax;
-	const uint32_t box = panel_box(c, self);
-	const auto at = [&](uint32_t k) { return static_cast<int32_t>(rc::rd32(c.mem, box + 4 * k)); };
-	if (x >= at(0) && x <= at(2) && y <= at(3)) rc::wr32(c.mem, c.esp + 4, static_cast<uint32_t>(at(1)));
 	return c.eax;
 }
 
