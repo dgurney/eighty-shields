@@ -166,13 +166,9 @@ bool accepts_converted_city(Cpu& c, Player p, City city) {
 // whose people are of the owner's race where the owner has more than twice
 // its culture or the owner's people outnumber its own by two draws. Any
 // other it razes once it has twice the cities it is best off with.
-//
-// The original keeps its capital, then the wonders' offset in the city's
-// records, then its race and its people's count in the city's argument slot.
 bool razes_captured_city(Cpu& c, Player p, City city) {
 	constexpr uint32_t depth = 0x1c;
 	const uint32_t entry = c.esp;
-	Field<uint32_t> slot(c.mem, entry + 4);
 	const gaddr<int32_t> dx(entry - 8), dy(entry - 4);
 	const Map map = the_map(c);
 	const int32_t owner = city.owner();
@@ -183,7 +179,6 @@ bool razes_captured_city(Cpu& c, Player p, City city) {
 		return false;
 
 	if (const City capital{c.mem, the_city_list(c).object(p.capital())}) {
-		slot = capital.addr;
 		for (int32_t n = 0; n < city_area; ++n) {
 			direct_at<map::neighbor_offset>(c, depth, n, dx, dy);
 			const int32_t x = direct_at<map::wrap_x>(c, depth, map, plus(int32_t{city.x()}, Field<int32_t>(c.mem, dx.addr)));
@@ -198,13 +193,9 @@ bool razes_captured_city(Cpu& c, Player p, City city) {
 		}
 	}
 
-	// The walks over the wonders keep their offset in the slot.
 	const auto wonders = [&](auto stop) {
-		for (int32_t b = 0; b < building_count(c); ++b) {
-			slot = u32(b) * sizeof(BuildingEntry::Layout);
+		for (int32_t b = 0; b < building_count(c); ++b)
 			if (stop(wonder_of(c, depth, p, city, b))) return true;
-		}
-		if (building_count(c) > 0) slot = u32(building_count(c)) * sizeof(BuildingEntry::Layout);
 		return false;
 	};
 	if (wonders(counts)) return false;
@@ -216,11 +207,9 @@ bool razes_captured_city(Cpu& c, Player p, City city) {
 		if (direct_at<cities::count_citizens_of_race>(c, depth, city, owner_race) >= (city.population().size() + 1) / 2) {
 			const int32_t culture = p.culture().total();
 			if (others<int32_t>(c, globals::players_culture, owner, 0x20) > plus(culture, culture)) return true;
-			slot = u32(p.race());
 			const int32_t a = direct_at<random::draw>(c, depth, the_game(c).random(), foreign_draw) & 0xFFFF;
 			const int32_t b = direct_at<random::draw>(c, depth, the_game(c).random(), foreign_draw) & 0xFFFF;
 			const int32_t ours = direct_at<cities::count_citizens_of_race>(c, depth, city, p.race());
-			slot = u32(ours);
 			const int32_t theirs = direct_at<cities::count_citizens_of_race>(c, depth, city, owner_race);
 			if (static_cast<int32_t>(u32(theirs) - u32(ours)) >= a + b) return true;
 		}
@@ -237,15 +226,11 @@ bool razes_captured_city(Cpu& c, Player p, City city) {
 // no longer at war with its target; a resource it receives once it uses
 // it [guess: has its own]. And a resource it gives once it no longer
 // imports it [guess: has it].
-//
-// The original counts the walk of `theirs` in that argument's slot.
 bool deal_ends(Cpu& c, Player p, TripleNode theirs, TripleNode mine, int32_t other) {
 	constexpr uint32_t depth = 0x18;
-	Field<int32_t> walked(c.mem, c.esp + 4);
 	const int32_t count = theirs.item()[1];
 	uint32_t node = theirs.next().get();
-	walked = 0;
-	for (; walked < count; walked = walked + 1, node = TripleNode{c.mem, node}.next().get()) {
+	for (int32_t walked = 0; walked < count; ++walked, node = TripleNode{c.mem, node}.next().get()) {
 		const TripleNode n{c.mem, node};
 		const int32_t arg = n.item()[1];
 		switch (n.item()[0]) {
