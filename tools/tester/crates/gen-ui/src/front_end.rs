@@ -314,6 +314,9 @@ fn player_setup(cx: &mut Cx) -> R<i64> {
         // Its vtable: its run, its refresh, its present (its idle work's) and its buttons' open.
         data.put(0, &d(table(cx, &[(0x110, "window_run"), (0x124, "thiscall0"), (0x128, "thiscall0")])?));
         if matches!(cx.ctx.function.as_str(), "player_setup_screen_destruct" | "player_setup_delete" | "player_setup_delete_from_surface") {
+            // The engine's jgl global, live as the screen's run leaves it, which the release of its
+            // sprites reads (drawing's sprite release).
+            drawing::world(cx)?;
             let at = place_sparse(cx, &data)?;
             crate::leader_art::object_at(cx, None, at + 0xA30)?;
             return Ok(at);
@@ -807,7 +810,7 @@ fn kinds() -> Vec<KindDecl> {
         KindDecl::new("setup-point-y", 1),
         kind("world-setup-surface", 1, &common::distinct(&[screen, drawing::GUEST_NAMES].concat())).wide(),
         kind("player-setup", 5, &common::distinct(&[screen, drawing::GUEST_NAMES, &["surface_height", "popup_text", "limits_script", "window_run"]].concat())).wide(),
-        kind("player-setup-surface", 1, screen).wide(),
+        kind("player-setup-surface", 1, &common::distinct(&[screen, drawing::GUEST_NAMES].concat())).wide(),
         kind("player-setup-picker", 5, &common::distinct(&[screen, drawing::GUEST_NAMES, &["surface_height", "popup_text", "limits_script", "window_run"]].concat())).wide(),
         kind("civilopedia", 5, &["thiscall0", "thiscall1", "thiscall2", "thiscall3", "art_size"]).wide(),
         KindDecl::new("pedia-key", 5),

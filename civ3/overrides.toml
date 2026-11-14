@@ -36784,9 +36784,12 @@ address = 0x004bcb80
 args = ["ecx=end-object", "end-records"]
 level = "readable"
 
+# Room for the record of the most buildings its object holds (end-object's
+# 511, 12 bytes each, and the header), as the save sizes its buffer by the
+# record's size.
 [city_buildings_write]
 address = 0x004bcc30
-args = ["ecx=end-object", "pointer:0x200"]
+args = ["ecx=end-object", "pointer:0x1800"]
 level = "readable"
 
 [city_buildings_record_size]
