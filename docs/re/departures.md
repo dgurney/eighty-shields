@@ -33,6 +33,7 @@ differs from the original and isn't listed here is a bug.
 | [The map's changed tiles' rectangle](#the-maps-changed-tiles-rectangle) | The map's redraw of its changed tiles, unless the debug bits show everything | An empty rectangle | The rectangle copied to the screen and fogged |
 | [A city's order of no kind](#a-citys-order-of-no-kind) | A city's production of an order whose kind is none of 0, 1 and 2, from a save | A cost of 0 | The city's shields |
 | [A disease of a terrain past the records](#a-disease-of-a-terrain-past-the-records) | A city's area tile of terrain 14, from a scenario or save that gives it | No disease from it | Whether the original goes on at all |
+| [An advisor's title past its local](#an-advisors-title-past-its-local) | A popup's advisor directive whose two names make a title of more than 0x103 letters, from a scenario's labels | The title cut to 0x103 letters | Whether the original goes on at all |
 
 ## Adding a case
 
@@ -533,3 +534,26 @@ reasons cite these sections by title, so a renamed section means updating them t
 - **Differs:** the city's shields (0x44), and whether `city_order_cost` is called.
 - **Known:** `city_do_production`: the states whose order's kind is 3 (its exact bytes at the
   city's 0x50) and whose run reaches 0x004b9a6e; the city's shields and the calls.
+
+## An advisor's title past its local
+
+- **Where:** `game_popup_read_directive`, 0x0049f8e0, for a line of a popup's script that
+  starts with `advisor`.
+- **When:** the directive names one of the six advisors, and the title that joins its name and
+  the word after the tabs' names (0x0049f9a6 to 0x0049fa8f: the name, a space and the word, or
+  with language 4 a space, the word, `:  ` and the name) is longer than 0x103 letters. The
+  names are the labels' `#ADVISORS` lines, which `advisors_load_texts` (0x0049cb60,
+  civ3/ui/scenario_art.cpp) copies with `lstrcpynA` into buffers of 0x104 bytes: up to 0x103
+  letters each, so a title of up to 0x207. The labels' file is the scenario's where it brings
+  one (`scenario_resolve`), which nothing else bounds; the install's names are short.
+- **Original:** joins the title with `strcat`s into its local at the entry esp-0x104
+  (`[esp+30h]` under a frame of 0x134 bytes), so the letters past 0x103 and the NUL land on
+  its return address and its argument, then returns through what they made of the return
+  address (0x0049fb5a, 0x0049fb7f).
+- **Rewrite:** cuts the title to 0x103 letters, which the popup takes as its title.
+- **Differs:** the popup's title, and where the original's return goes, which no game
+  survives.
+- **Known:** none needed: a state whose title fits runs both alike, and one whose title does not
+  never runs the original to its end, which fails a tester state ("Reachable states",
+  tools/tester/README.md). The tester's long names (`advisor_names_at_global`) are 0x7f letters,
+  which fit.

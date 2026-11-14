@@ -351,7 +351,8 @@ CIV3_THISCALL(game_popup_read_directive, 1) {
 	// The title, a local of the frame whose address the popup copies from,
 	// with room for 0x103 letters below the return address: two names of
 	// the labels' 0x104 each can be longer, which the original writes over
-	// its return address, and the rewrite cuts.
+	// its return address, and the rewrite cuts (docs/re/departures.md, "An
+	// advisor's title past its local").
 	constexpr uint32_t title_room = 0x104;
 	const uint32_t title_at = c.esp - title_room;
 	const size_t letters = std::min<size_t>(title.size(), title_room - 1);
