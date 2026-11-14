@@ -435,7 +435,7 @@ CIV3_THISCALL(player_read, 1) {
 	p.landmass_count() = landmasses;
 	if (landmasses) {
 		const uint32_t size = 4 * static_cast<uint32_t>(landmasses);
-		for (const civ3::Ptr<civ3::Field<int32_t>> array :
+		for (const civ3::Ptr<civ3::Field<int32_t>>& array :
 		     {p.unknown_1600(), p.unknown_1604(), p.unknown_1608(), p.unknown_160c(), p.cities_on_landmass()})
 			array.set(civ3::direct<civ3::crt::operator_new>(c, size).addr);
 	}

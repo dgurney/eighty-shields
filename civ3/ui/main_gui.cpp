@@ -1556,7 +1556,7 @@ CIV3_THISCALL(main_gui_draw_messages, 0) {
 			return static_cast<int32_t>(civ3::method_at(c, depth, civ3_surface_draw_wrapped_at, surface, {text, u32(x), u32(at), u32(w)}));
 		};
 		const auto backing = [&](uint32_t at, int32_t top, int32_t right, int32_t bottom) {
-			for (const auto [k, v] : {std::pair{0u, 0xa}, std::pair{1u, top}, std::pair{2u, right}, std::pair{3u, bottom}})
+			for (const auto& [k, v] : {std::pair{0u, 0xa}, std::pair{1u, top}, std::pair{2u, right}, std::pair{3u, bottom}})
 				rc::wr32(c.mem, at + 4 * k, u32(v));
 			civ3::method_at(c, depth, civ3_form_fill_area, civ3::globals::turn_window, {at, turn_clear});
 			civ3::method_at(c, depth, civ3_surface_fill_pattern, civ3::globals::turn_window + civ3::Form::surface_at,
@@ -2095,7 +2095,7 @@ CIV3_THISCALL(main_gui_draw_navigator, 5) {
 	const uint32_t frame = c.esp - 0x10;
 	const int32_t left = x + 0x1a, top = y + 0xc;
 	const int32_t right = (int32_t{nav[2]} - int32_t{nav[0]}) + left, bottom = (int32_t{nav[3]} - int32_t{nav[1]}) + top;
-	for (const auto [k, v] : {std::pair{0u, left}, std::pair{1u, top}, std::pair{2u, right}, std::pair{3u, bottom}})
+	for (const auto& [k, v] : {std::pair{0u, left}, std::pair{1u, top}, std::pair{2u, right}, std::pair{3u, bottom}})
 		rc::wr32(c.mem, frame + 4 * k, u32(v));
 	const uint32_t jgl = rc::rd32(c.mem, civ3::globals::jgl);
 	civ3::virtual_at(c, depth, jgl, 0xb4);

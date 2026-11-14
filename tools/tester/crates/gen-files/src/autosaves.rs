@@ -24,7 +24,7 @@ use civ3_gen::random::Random;
 use civ3_gen::state::{Sparse, State};
 use civ3_gen_core::registry::{KindDecl, Loop, Module};
 use civ3_gen_rules::dates;
-use civ3_gen_stubs::files_stubs::{F_NAME, FILE_SIZE, NAME_MAX};
+use civ3_gen_stubs::files_stubs::{F_NAME, FILE_SIZE, NAME_CAPACITY};
 use civ3_gen_world::cx::Cx;
 use civ3_gen_world::files::World;
 
@@ -50,7 +50,7 @@ struct Made {
 
 /// Gives the world's record i the name `s`, which fits.
 fn name(st: &mut State, w: &mut World, i: usize, s: Vec<u8>) {
-    st.write(w.fs + i as i64 * FILE_SIZE + F_NAME, &ljust(&s, NAME_MAX));
+    st.write(w.fs + i as i64 * FILE_SIZE + F_NAME, &ljust(&s, NAME_CAPACITY));
     w.files[i].0 = s.into();
 }
 
@@ -62,7 +62,7 @@ fn held(w: &World) -> Vec<usize> {
 fn folder_files(rng: &mut Random, st: &mut State, w: &mut World, folder: &[u8]) {
     for i in held(w) {
         let n = w.files[i].0.to_vec();
-        if !n.contains(&b'.') || folder.is_empty() || (folder.len() + n.len()) as i64 >= NAME_MAX || rng.random() < 0.4 {
+        if !n.contains(&b'.') || folder.is_empty() || (folder.len() + n.len()) as i64 >= NAME_CAPACITY || rng.random() < 0.4 {
             continue;
         }
         let others: Vec<usize> = held(w).into_iter().filter(|k| *k != i).collect();
@@ -115,7 +115,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
             // The world's files at the paths of the autosaves of both letters, now and then.
             for date in DATES {
                 let path = [made.folder, made.prefix, label, b" ", date, EXTENSION].concat();
-                if (path.len() as i64) < NAME_MAX && !held(w).is_empty() && cx.rng.random() < 0.6 {
+                if (path.len() as i64) < NAME_CAPACITY && !held(w).is_empty() && cx.rng.random() < 0.6 {
                     let i = cx.rng.choice(&held(w));
                     name(cx.st, w, i, path);
                 }

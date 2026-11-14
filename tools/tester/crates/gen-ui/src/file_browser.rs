@@ -53,7 +53,7 @@ use civ3_gen_controls::ui_parts::{begin, list_box_bytes, Row, LIST_BOX_BASE, LIS
 use civ3_gen_core::registry::{KindDecl, Loop, Module};
 use civ3_gen_engine::common::*;
 use civ3_gen_engine::drawing;
-use civ3_gen_stubs::files_stubs::{ATTR_DIRECTORY, ATTR_NORMAL, CWD_MAGIC, CWD_PTR, FILE_SIZE, F_ATTR, F_NAME, NAME_MAX, NFILES};
+use civ3_gen_stubs::files_stubs::{ATTR_DIRECTORY, ATTR_NORMAL, CWD_MAGIC, CWD_PTR, FILE_SIZE, F_ATTR, F_NAME, NAME_CAPACITY, NFILES};
 use civ3_gen_stubs::marks::file_browser::FOLDER_MAX;
 use civ3_gen_stubs::marks::ini_file::GAME_FOLDER;
 use civ3_gen_units::ljust;
@@ -198,7 +198,7 @@ fn name_world(cx: &mut Cx) -> Vec<(&'static [u8], i64)> {
     let mut entries = Vec::with_capacity(picked.len());
     for (i, (name, folder)) in picked.into_iter().enumerate() {
         let rec = fs + i as i64 * FILE_SIZE;
-        cx.st.write(rec + F_NAME, &ljust(name, NAME_MAX as usize));
+        cx.st.write(rec + F_NAME, &ljust(name, NAME_CAPACITY as usize));
         let (_, mut attr, size) = w.files[i].clone();
         if folder {
             attr = ATTR_DIRECTORY;

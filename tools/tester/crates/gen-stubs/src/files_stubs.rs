@@ -35,7 +35,7 @@ pub const F_MTIME: i64 = 0x30;
 pub const F_TYPE: i64 = 0x38;
 pub const F_SIZE_HIGH: i64 = 0x3C;
 // With the NUL.
-pub const NAME_MAX: i64 = 16;
+pub const NAME_CAPACITY: i64 = 16;
 pub const FS_HANDLES: i64 = NFILES * FILE_SIZE;
 pub const NHANDLES: i64 = 24;
 pub const HANDLE_SIZE: i64 = 0x28;
@@ -140,7 +140,7 @@ pub fn header(last: i64) -> String {
         ("FS_PTR", FS_PTR), ("LAST_ERROR", last), ("NFILES", NFILES), ("FILE_SIZE", FILE_SIZE), ("F_NAME", F_NAME),
         ("F_ATTR", F_ATTR), ("F_SIZE", F_SIZE), ("F_DATA", F_DATA), ("F_CAP", F_CAP), ("F_CTIME", F_CTIME),
         ("F_ATIME", F_ATIME), ("F_MTIME", F_MTIME), ("F_TYPE", F_TYPE), ("F_SIZE_HIGH", F_SIZE_HIGH),
-        ("NAME_MAX", NAME_MAX), ("FS_HANDLES", FS_HANDLES), ("NHANDLES", NHANDLES), ("HANDLE_SIZE", HANDLE_SIZE),
+        ("NAME_CAPACITY", NAME_CAPACITY), ("FS_HANDLES", FS_HANDLES), ("NHANDLES", NHANDLES), ("HANDLE_SIZE", HANDLE_SIZE),
         ("H_FILE", H_FILE), ("H_POS", H_POS), ("H_ACCESS", H_ACCESS), ("H_KIND", H_KIND), ("H_NEXT", H_NEXT),
         ("H_PATTERN", H_PATTERN), ("FS_FAIL", FS_FAIL), ("FS_FAIL_ERROR", FS_FAIL_ERROR), ("HANDLE_BASE", HANDLE_BASE),
         ("FS_MAP_FAIL", FS_MAP_FAIL), ("FS_VIEW_FAIL", FS_VIEW_FAIL), ("FS_PROFILE", FS_PROFILE),
@@ -175,17 +175,17 @@ pub fn find_file(name_reg: &str) -> Vec<String> {
         "push ebx", &format!("mov eax, dword ptr [{FS_PTR:#x}]"), &format!("mov ecx, {NFILES}"),
         "40:", &format!("cmp dword ptr [eax+{F_ATTR}], 0"), "je 42f", "xor edx, edx",
         "41:", &format!("mov bl, byte ptr [{name_reg}+edx]"), "cmp bl, byte ptr [eax+edx]", "jne 42f", "test bl, bl",
-        "je 43f", "inc edx", &format!("cmp edx, {NAME_MAX}"), "jb 41b",
+        "je 43f", "inc edx", &format!("cmp edx, {NAME_CAPACITY}"), "jb 41b",
         "42:", &format!("add eax, {FILE_SIZE}"), "dec ecx", "jnz 40b", "xor eax, eax", "43:", "pop ebx",
     ])
 }
 
-/// Code that copies the name at esi into a record's name at edi: its bytes and NULs to NAME_MAX, as
+/// Code that copies the name at esi into a record's name at edi: its bytes and NULs to NAME_CAPACITY, as
 /// Windows keeps a name, so that the bytes past the NUL of the string it is given, which nothing
 /// reads, are not the file system's. Keeps all but eax, ecx and the flags.
 pub fn copy_name() -> Vec<String> {
     l(&[
-        "push esi", "push edi", &format!("mov ecx, {NAME_MAX}"),
+        "push esi", "push edi", &format!("mov ecx, {NAME_CAPACITY}"),
         "72:", "mov al, byte ptr [esi]", "mov byte ptr [edi], al", "inc edi", "test al, al", "jz 73f", "inc esi",
         "73:", "dec ecx", "jnz 72b", "pop edi", "pop esi",
     ])
@@ -288,7 +288,7 @@ pub fn free_search(reg: &str) -> Vec<String> {
 /// ecx. Keeps all but ecx and the flags.
 pub fn name_length(fail: &str) -> Vec<String> {
     l(&[
-        "xor ecx, ecx", "50:", "cmp byte ptr [esi+ecx], 0", "je 51f", "inc ecx", &format!("cmp ecx, {NAME_MAX}"),
+        "xor ecx, ecx", "50:", "cmp byte ptr [esi+ecx], 0", "je 51f", "inc ecx", &format!("cmp ecx, {NAME_CAPACITY}"),
         "jb 50b", &format!("mov ecx, {ERROR_INVALID_NAME}"), &format!("jmp {fail}"), "51:", "test ecx, ecx", "jnz 52f",
         &format!("mov ecx, {ERROR_PATH_NOT_FOUND}"), &format!("jmp {fail}"), "52:",
     ])
@@ -329,7 +329,7 @@ pub fn find_match() -> Vec<String> {
         &format!("mov ecx, dword ptr [eax+{F_SIZE_HIGH}]"), &format!("mov dword ptr [edi+{FD_SIZE_HIGH}], ecx"),
         &format!("mov ecx, dword ptr [eax+{F_SIZE}]"), &format!("mov dword ptr [edi+{FD_SIZE}], ecx"),
         &format!("mov byte ptr [edi+{FD_ALT_NAME}], 0"), "push edi", "mov esi, eax", &format!("add edi, {FD_NAME}"),
-        &format!("mov ecx, {NAME_MAX}"), "rep movsb", "pop edi", "pop esi", "mov eax, 1", "jmp 60f",
+        &format!("mov ecx, {NAME_CAPACITY}"), "rep movsb", "pop edi", "pop esi", "mov eax, 1", "jmp 60f",
     ]));
     out
 }
@@ -365,7 +365,7 @@ pub fn stub_bodies(last: i64, result: &[String]) -> OrdMap<&'static str, (Vec<St
         &format!("cmp edx, {TRUNCATE_EXISTING}"), "jne 26f", "24:", &format!("mov dword ptr [ebx+{F_SIZE}], 0"),
         "jmp 26f", "20:", &format!("cmp edx, {OPEN_EXISTING}"), "je 25f", &format!("cmp edx, {TRUNCATE_EXISTING}"),
         "je 25f", &format!("cmp edx, {CREATE_NEW}"), "jb 27f", &format!("cmp edx, {TRUNCATE_EXISTING}"), "ja 27f",
-        "xor ecx, ecx", "30:", "cmp byte ptr [esi+ecx], 0", "je 31f", "inc ecx", &format!("cmp ecx, {NAME_MAX}"),
+        "xor ecx, ecx", "30:", "cmp byte ptr [esi+ecx], 0", "je 31f", "inc ecx", &format!("cmp ecx, {NAME_CAPACITY}"),
         "jb 30b", &format!("mov ecx, {ERROR_INVALID_NAME}"), "jmp 29f", "31:", "test ecx, ecx", "jnz 32f",
         &format!("mov ecx, {ERROR_PATH_NOT_FOUND}"), "jmp 29f", "32:"]), &free_file(), &l(&["test eax, eax",
         "jnz 33f", &format!("mov ecx, {ERROR_DISK_FULL}"), "jmp 29f", "33:", "mov ebx, eax", "mov edi, ebx"]),

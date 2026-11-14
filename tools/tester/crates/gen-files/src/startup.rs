@@ -17,7 +17,7 @@ use civ3_gen::harness::GenError;
 use civ3_gen::random::Random;
 use civ3_gen::state::{Sparse, State};
 use civ3_gen_core::registry::{KindDecl, Loop, Module};
-use civ3_gen_stubs::files_stubs::{ATTR_ARCHIVE, ATTR_DIRECTORY, ATTR_NORMAL, ATTR_READONLY, F_ATTR, F_NAME, FILE_SIZE, NAME_MAX, NFILES};
+use civ3_gen_stubs::files_stubs::{ATTR_ARCHIVE, ATTR_DIRECTORY, ATTR_NORMAL, ATTR_READONLY, F_ATTR, F_NAME, FILE_SIZE, NAME_CAPACITY, NFILES};
 use civ3_gen_world::cx::Cx;
 use civ3_gen_world::files::World;
 
@@ -43,7 +43,7 @@ fn place(rng: &mut Random, st: &mut State, w: &mut World, taken: &mut Vec<i64>, 
     taken.push(i);
     let attr = rng.choice(attrs);
     let rec = w.fs + i * FILE_SIZE;
-    st.write(rec + F_NAME, &ljust(name, NAME_MAX));
+    st.write(rec + F_NAME, &ljust(name, NAME_CAPACITY));
     st.write(rec + F_ATTR, &[attr as u8]);
     let size = w.files[i as usize].2;
     w.files[i as usize] = (name.into(), attr, if attr & ATTR_DIRECTORY != 0 { 0 } else { size });

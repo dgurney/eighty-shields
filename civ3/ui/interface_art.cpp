@@ -177,7 +177,7 @@ void units_load_art(rc::Cpu& c) {
 		art.release();
 	}
 	// Six pictures in a row, 78 pixels apart, of each.
-	for (const auto [name, sprites] : {std::pair{globals::str_planes, globals::plane_sprites},
+	for (const auto& [name, sprites] : {std::pair{globals::str_planes, globals::plane_sprites},
 	                                   std::pair{globals::str_small_planes, globals::small_plane_sprites}}) {
 		art.read(art.resolve(name));
 		for (uint32_t k = 0; k < 6; ++k) art.cut(sprite(sprites, k), static_cast<int32_t>(k) * 0x4e + 1, 1, 0x4d, 0x47, 1);
@@ -459,7 +459,7 @@ void main_gui_load_art(rc::Cpu& c, MainGui self) {
 		art.release();
 	}
 	// The next turn's three states and their alpha, side by side.
-	for (const auto [name, which, first] :
+	for (const auto& [name, which, first] :
 	     {std::tuple{globals::str_next_turn_color, 0u, MainGui::next_turn_images},
 	      std::tuple{globals::str_next_turn_alpha, 1u, MainGui::next_turn_alpha_images}}) {
 		if (!load(name, self.loaded_next_turn()[which].addr)) continue;
@@ -469,7 +469,7 @@ void main_gui_load_art(rc::Cpu& c, MainGui self) {
 	}
 	// The commands' buttons, eight across and ten rows down, normal, under
 	// the mouse and highlighted.
-	for (const auto [name, which, first] :
+	for (const auto& [name, which, first] :
 	     {std::tuple{globals::str_norm_buttons, 0u, MainGui::command_images},
 	      std::tuple{globals::str_rollover_buttons, 2u, MainGui::command_images + MainGui::command_row},
 	      std::tuple{globals::str_highlighted_buttons, 3u, MainGui::command_images + 2 * MainGui::command_row}}) {
@@ -529,7 +529,7 @@ void main_gui_load_art(rc::Cpu& c, MainGui self) {
 		art.cut(list(11), 0, 1, 0x111, 0x18, 1);
 		art.release();
 	}
-	for (const auto [name, which, left, right, flag] :
+	for (const auto& [name, which, left, right, flag] :
 	     {std::tuple{globals::str_player_list_arrow_alpha, 0u, 10u, 9u, 0u},
 	      std::tuple{globals::str_player_list_arrows_rollover, 1u, 7u, 4u, 1u},
 	      std::tuple{globals::str_player_list_arrows_select, 2u, 8u, 5u, 1u}}) {

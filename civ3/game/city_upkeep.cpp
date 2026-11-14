@@ -44,7 +44,7 @@ using rc::Cpu;
 constexpr uint32_t player_size = sizeof(civ3::Player::Layout);
 // The units that quell resistance (count_units_at's filter 4), and the
 // pause of the map's messages.
-constexpr uint32_t quelling_units = 4, pause = 1;
+constexpr uint32_t quelling_units = 4, message_pause = 1;
 constexpr uint32_t none = 0xFFFFFFFFu;
 // The experience levels of a new unit: regular and veteran, of the EXPR
 // records 0 to 3.
@@ -122,7 +122,7 @@ void quell_resistance(rc::Cpu& c, City city) {
 	if (resisting <= 0 || ended <= 0 || !on_screen(c, city)) return;
 	call(c, civ3_text_param_int, {0, u32(ended)});
 	call_method(c, civ3_main_screen_map_message, globals::main_screen,
-	            {u32(city.x()), u32(city.y()), globals::str_resistancequelled, pause});
+	            {u32(city.x()), u32(city.y()), globals::str_resistancequelled, message_pause});
 }
 
 // Each building it has, not obsolete, that makes a unit counts its timer up
@@ -161,7 +161,7 @@ void produce_units(rc::Cpu& c, City city) {
 		call(c, civ3_text_param_string, {1, city.name().addr, none, none});
 		call(c, civ3_text_param_string, {2, record.name().addr, none, none});
 		call_method(c, civ3_main_screen_map_message, globals::main_screen,
-		            {u32(city.x()), u32(city.y()), globals::str_bldg_prods_unit, pause});
+		            {u32(city.x()), u32(city.y()), globals::str_bldg_prods_unit, message_pause});
 	}
 }
 

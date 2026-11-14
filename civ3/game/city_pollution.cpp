@@ -30,7 +30,7 @@ using rc::Cpu;
 // tile is taken, the chance in a hundred of pollution, and the message's
 // pause.
 constexpr int32_t area_tiles = 20, percent = 100;
-constexpr uint32_t pause = 1;
+constexpr uint32_t message_pause = 1;
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
 int32_t plus(int32_t a, int32_t b) { return static_cast<int32_t>(u32(a) + u32(b)); }
@@ -117,7 +117,7 @@ void spawn_pollution(rc::Cpu& c, City city) {
 		if (int32_t{city.owner()} != Field<int32_t>(c.mem, globals::screen_player)) return;
 		call(c, civ3_text_param_string, {0, city.name().addr, ~0u, ~0u});
 		call_method(c, civ3_main_screen_map_message, globals::main_screen,
-		            {u32(city.x()), u32(city.y()), globals::str_pollution, pause});
+		            {u32(city.x()), u32(city.y()), globals::str_pollution, message_pause});
 		return;
 	}
 }

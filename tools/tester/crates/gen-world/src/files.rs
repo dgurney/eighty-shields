@@ -259,7 +259,7 @@ pub fn text_read_boundary(rng: &mut Random, lay: &mut Layout, st: &mut State, w:
 /// places are the file system's place plus F_NAME, F_ATTR, F_SIZE and F_DATA.
 pub fn one_file(name: &[u8], data: i64, size: i64, exists: bool, map_fails: bool, view_fails: bool) -> [u8; FS_SIZE as usize] {
     let mut fs = [0u8; FS_SIZE as usize];
-    let n = name.len().min(NAME_MAX as usize - 1);
+    let n = name.len().min(NAME_CAPACITY as usize - 1);
     fs[F_NAME as usize..F_NAME as usize + n].copy_from_slice(&name[..n]);
     let fields = [
         (F_ATTR, if exists { ATTR_NORMAL } else { 0 }),

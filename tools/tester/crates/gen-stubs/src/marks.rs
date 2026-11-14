@@ -104,7 +104,7 @@ pub mod interface_art {
     use super::DATA;
     // Where RESOLVE_MARK holds RESOLVE_MAGIC, scenario_resolve's stub resolves the name at
     // RESOLVE_NAME to the path at RESOLVE_PATH, as the resolver gives the path where it found a file:
-    // one the tester's file system can name (at most 15 bytes, files_stubs::NAME_MAX), for a name that
+    // one the tester's file system can name (at most 15 bytes, files_stubs::NAME_CAPACITY), for a name that
     // is longer (Text\PediaIcons.txt, which the buildings' art reads).
     pub const RESOLVE_MARK: i64 = DATA + 0x144;
     pub const RESOLVE_NAME: i64 = DATA + 0x148;

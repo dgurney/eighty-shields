@@ -45,7 +45,7 @@ use civ3_gen::random::Random;
 use civ3_gen::state::{Sparse, State, Where};
 use civ3_gen_core::registry::{KindDecl, Loop, Module};
 use civ3_gen_stubs::consts::POPUP_FORM;
-use civ3_gen_stubs::files_stubs::{ATTR_ARCHIVE, ATTR_DIRECTORY, ATTR_NORMAL, ATTR_READONLY, F_ATTR, F_NAME, F_SIZE, F_SIZE_HIGH, FILE_SIZE, NAME_MAX, NFILES};
+use civ3_gen_stubs::files_stubs::{ATTR_ARCHIVE, ATTR_DIRECTORY, ATTR_NORMAL, ATTR_READONLY, F_ATTR, F_NAME, F_SIZE, F_SIZE_HIGH, FILE_SIZE, NAME_CAPACITY, NFILES};
 use civ3_gen_world::cx::{Ctx, Cx};
 use civ3_gen_world::files::{self, World};
 
@@ -199,7 +199,7 @@ pub fn set_file(st: &mut State, w: &mut World, i: usize, data: Option<&[u8]>, na
     }
     if let Some(name) = name {
         w.files[i].0 = name.into();
-        st.write(rec + F_NAME, &crate::ljust(name, NAME_MAX));
+        st.write(rec + F_NAME, &crate::ljust(name, NAME_CAPACITY));
     }
     if let Some(attr) = attr {
         a = attr;

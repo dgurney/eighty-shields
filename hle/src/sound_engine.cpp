@@ -41,6 +41,10 @@ std::unordered_map<std::string, uint32_t> g_wav_fail; // host path -> error
 std::unordered_map<std::string, std::weak_ptr<const Mp3Data>> g_mp3_cache;
 
 bool read_file(const std::filesystem::path& p, std::vector<uint8_t>& out) {
+	// ArcherRun.amb reaches its unit directory here; libstdc++ 13 reports
+	// INT64_MAX for that stream's length (#359).
+	std::error_code error;
+	if (!std::filesystem::is_regular_file(p, error)) return false;
 	std::ifstream in(p, std::ios::binary);
 	if (!in) return false;
 	in.seekg(0, std::ios::end);

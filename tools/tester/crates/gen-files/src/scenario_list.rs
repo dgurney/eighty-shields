@@ -46,7 +46,7 @@ use civ3_gen::layout::Layout;
 use civ3_gen::random::Random;
 use civ3_gen::state::{Sparse, State};
 use civ3_gen_core::registry::{CopyRule, KindDecl, Loop, Module};
-use civ3_gen_stubs::files_stubs::{ATTR_DIRECTORY, ATTR_NORMAL, F_ATTR, F_NAME, FILE_SIZE, FS_PROFILE, NAME_MAX, NFILES, NPROFILE, PROFILE_ENTRY, PROFILE_KEY, PROFILE_VALUE};
+use civ3_gen_stubs::files_stubs::{ATTR_DIRECTORY, ATTR_NORMAL, F_ATTR, F_NAME, FILE_SIZE, FS_PROFILE, NAME_CAPACITY, NFILES, NPROFILE, PROFILE_ENTRY, PROFILE_KEY, PROFILE_VALUE};
 use civ3_gen_world::cx::{Cx, Places};
 use civ3_gen_world::files::World;
 
@@ -142,7 +142,7 @@ fn name_world(rng: &mut Random, st: &mut State, w: &mut World, lists: &mut Lists
             continue;
         }
         let rec = w.fs + i as i64 * FILE_SIZE;
-        st.write(rec + F_NAME, &ljust(name, NAME_MAX));
+        st.write(rec + F_NAME, &ljust(name, NAME_CAPACITY));
         let mut attr = w.files[i].1;
         if attr == 0 || rng.random() < 0.1 {
             attr = if rng.random() < 0.5 { ATTR_DIRECTORY } else { ATTR_NORMAL };

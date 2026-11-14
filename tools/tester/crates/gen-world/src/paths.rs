@@ -37,7 +37,7 @@ use civ3_gen::harness::GenError;
 use civ3_gen::layout::Layout;
 use civ3_gen::random::Random;
 use civ3_gen::state::{Sparse, State};
-use civ3_gen_stubs::files_stubs::{FILE_SIZE, F_CAP, F_DATA, F_NAME, F_SIZE, NAME_MAX, NFILES};
+use civ3_gen_stubs::files_stubs::{FILE_SIZE, F_CAP, F_DATA, F_NAME, F_SIZE, NAME_CAPACITY, NFILES};
 use std::borrow::Cow;
 
 // The scenario's fields (civ3/include/civ3/game/scenario.h) and its size as far as the
@@ -167,7 +167,7 @@ fn push_roots(r: &[u8], tail: &[&[u8]], out: &mut Vec<Vec<u8>>) {
 /// Gives most of the world's files the names of candidates that fit (and the first
 /// `first`, mostly).
 fn name_world(rng: &mut Random, st: &mut State, w: &mut World, candidates: &[Vec<u8>], first: Option<&'static [u8]>) {
-    let fits = |c: &[u8]| !c.is_empty() && (c.len() as i64) < NAME_MAX;
+    let fits = |c: &[u8]| !c.is_empty() && (c.len() as i64) < NAME_CAPACITY;
     let fit: Vec<&Vec<u8>> = candidates.iter().filter(|c| fits(c)).collect();
     if fit.is_empty() {
         return;
@@ -180,7 +180,7 @@ fn name_world(rng: &mut Random, st: &mut State, w: &mut World, candidates: &[Vec
         } else {
             continue;
         };
-        let mut padded = [0u8; NAME_MAX as usize];
+        let mut padded = [0u8; NAME_CAPACITY as usize];
         padded[..name.len()].copy_from_slice(&name);
         st.write(w.fs + i as i64 * FILE_SIZE + F_NAME, &padded);
         w.files[i].0 = name;

@@ -84,7 +84,7 @@ uint32_t find_file(const rc::Cpu& c, uint32_t name) {
 	for (uint32_t i = 0; i < tf::NFILES; ++i) {
 		const uint32_t rec = fs(c) + i * tf::FILE_SIZE;
 		if (!rd(c, rec + tf::F_ATTR)) continue;
-		for (uint32_t k = 0; k < tf::NAME_MAX; ++k) {
+		for (uint32_t k = 0; k < tf::NAME_CAPACITY; ++k) {
 			const uint8_t ch = rd8(c, name + k);
 			if (ch != rd8(c, rec + tf::F_NAME + k)) break;
 			if (!ch) return rec;
@@ -119,8 +119,8 @@ uint32_t free_handle(const rc::Cpu& c, uint32_t& index) {
 // The error of a name that no record can take (1 to 15 bytes), or 0.
 uint32_t bad_name(const rc::Cpu& c, uint32_t name) {
 	uint32_t n = 0;
-	while (n < tf::NAME_MAX && rd8(c, name + n)) ++n;
-	if (n == tf::NAME_MAX) return error_invalid_name;
+	while (n < tf::NAME_CAPACITY && rd8(c, name + n)) ++n;
+	if (n == tf::NAME_CAPACITY) return error_invalid_name;
 	return n ? 0 : error_path_not_found;
 }
 
@@ -128,7 +128,7 @@ uint32_t bad_name(const rc::Cpu& c, uint32_t name) {
 // keep it (files.copy_name).
 void copy_name(rc::Cpu& c, uint32_t to, uint32_t from) {
 	bool end = false;
-	for (uint32_t k = 0; k < tf::NAME_MAX; ++k) {
+	for (uint32_t k = 0; k < tf::NAME_CAPACITY; ++k) {
 		const uint8_t ch = end ? 0 : rd8(c, from + k);
 		end = end || !ch;
 		rc::wr8(c.mem, to + k, ch);
@@ -180,7 +180,7 @@ bool next_match(rc::Cpu& c, uint32_t search, Entry& entry) {
 		if (!attr || !matches(c, search + tf::H_PATTERN, rec + tf::F_NAME)) continue;
 		const auto time = [&](uint32_t at) { return rd(c, rec + at) | uint64_t{rd(c, rec + at + 4)} << 32; };
 		entry.name.clear();
-		for (uint32_t k = 0; k < tf::NAME_MAX && rd8(c, rec + tf::F_NAME + k); ++k)
+		for (uint32_t k = 0; k < tf::NAME_CAPACITY && rd8(c, rec + tf::F_NAME + k); ++k)
 			entry.name += static_cast<char>(rd8(c, rec + tf::F_NAME + k));
 		entry.directory = attr & tf::ATTR_DIRECTORY;
 		entry.read_only = attr & tf::ATTR_READONLY;
