@@ -489,6 +489,9 @@ reasons cite these sections by title, so a renamed section means updating them t
   `map_renderer_draw_fog`, 0x004c4e2f), clipped to the renderer's surface.
 - **Rewrite:** starts from an empty rectangle, so the result is the tiles' own.
 - **Differs:** the rectangle that is copied to the screen and fogged, so the pixels of the
-  screen surface outside the changed tiles; no game state.
+  screen surface outside the changed tiles, and the row skip and width of the last blit that
+  jgl.dll keeps in its statics (0x10070e00, 0x10070e04), which every blit writes before it
+  reads them; no game state.
 - **Known:** `map_renderer_draw_changed`: the states with a tile on the list and the debug
-  bits' 8 clear; the rectangle's 16 bytes at its esp+0x1c and the calls it is passed to.
+  bits' 8 clear; the rectangle's 16 bytes at its esp+0x1c and the calls it is passed to. The
+  shadow check's (civ3/state/shadow_known.cpp): jgl.dll's two statics.

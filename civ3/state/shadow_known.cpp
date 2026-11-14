@@ -33,6 +33,11 @@ constexpr Known table[] = {
 	{"player_choose_research", Reg::none, 0x009b7550 + 0x13d8, 4,
 	 "the game popup's picture, where the original leaves its own sprite on the stack that is gone as it returns "
 	 "and the rewrite drops it (docs/re/departures.md, \"The game popup's picture after its caller\")"},
+	{"map_renderer_draw_changed", Reg::none, 0x10070e00, 8,
+	 "jgl's blitter's statics, the last blit's destination row skip and row width (0x10070e00, 0x10070e04), which "
+	 "the copy and the fog of the changed tiles' rectangle leave by its size, which the original takes leftover "
+	 "stack into (docs/re/departures.md, \"The map's changed tiles' rectangle\"); on every path of jgl.dll to "
+	 "each of their reads a write of them comes first (0x1000af8b and 0x1000af96, of one blit)"},
 	{"civilopedia_section_construct", Reg::ecx, 0x134, 4,
 	 "a head's chosen row, which the original's constructor (0x004d5c30) leaves as the heap had it and the "
 	 "rewrite's sets to none, -1 (docs/re/departures.md, \"A section's head's chosen row\")"},
