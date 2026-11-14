@@ -24,6 +24,7 @@
 #include <mutex>
 #include <thread>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace hle::gdi {
@@ -270,14 +271,29 @@ const auto rgb555_row = __builtin_cpu_supports("avx512bw") && __builtin_cpu_supp
 const auto rgb555_row = rgb555_row_plain;
 #endif
 
+// A copy's two rects with each axis whose extents are both negative put in
+// order, as GDI copies them; blit takes them so. Only opposite signs mirror,
+// which the game never asks for. The tutorial's pointer at the city screen's
+// citizens restores a box from beside the popup's middle to their middle,
+// right to left where they are left of it (0x005b1cd9).
+void order(Rect& d, Rect& s) {
+	if (d.width() < 0 && s.width() < 0) {
+		std::swap(d.left, d.right);
+		std::swap(s.left, s.right);
+	}
+	if (d.height() < 0 && s.height() < 0) {
+		std::swap(d.top, d.bottom);
+		std::swap(s.top, s.bottom);
+	}
+}
+
 // Copies (possibly stretching) src rect to dst rect, clipped to the dst
 // surface's clip. Rects are in each DC's own coordinates.
 void blit(const Surface& dst, Rect drect, const Surface& src, Rect srect) {
 	const int32_t dw = drect.width(), dh = drect.height();
 	const int32_t sw = srect.width(), sh = srect.height();
-	// Negative extents (GDI mirrors on opposite signs) never occur in the game.
 	if (dw < 0 || dh < 0 || sw < 0 || sh < 0)
-		rc::fatal("blit with negative extents (%dx%d from %dx%d) not implemented", dw, dh, sw, sh);
+		rc::fatal("blit with mirroring extents (%dx%d from %dx%d) not implemented", dw, dh, sw, sh);
 	const Rect clipped = drect.intersect(dst.clip);
 	if (clipped.empty()) return;
 
@@ -532,10 +548,12 @@ HLE_API("gdi32", BitBlt, 9) {
 	if (A(8) != SRCCOPY) rc::fatal("BitBlt raster operation %08x not implemented", A(8));
 	Surface ds, ss;
 	if (!dst || !src || !surface_of(*dst, &ds) || !surface_of(*src, &ss)) return 0;
-	blit(ds, {x, y, x + w, y + h}, ss, {sx, sy, sx + w, sy + h});
+	Rect drect{x, y, x + w, y + h}, srect{sx, sy, sx + w, sy + h};
+	order(drect, srect);
+	blit(ds, drect, ss, srect);
 	if (ds.screen) {
 		display::present();
-		charge_window_blit(ds, {x, y, x + w, y + h});
+		charge_window_blit(ds, drect);
 	}
 	return 1;
 }
@@ -550,10 +568,12 @@ HLE_API("gdi32", StretchBlt, 11) {
 	if (A(10) != SRCCOPY) rc::fatal("StretchBlt raster operation %08x not implemented", A(10));
 	Surface ds, ss;
 	if (!dst || !src || !surface_of(*dst, &ds) || !surface_of(*src, &ss)) return 0;
-	blit(ds, {x, y, x + w, y + h}, ss, {sx, sy, sx + sw, sy + sh});
+	Rect drect{x, y, x + w, y + h}, srect{sx, sy, sx + sw, sy + sh};
+	order(drect, srect);
+	blit(ds, drect, ss, srect);
 	if (ds.screen) {
 		display::present();
-		charge_window_blit(ds, {x, y, x + w, y + h});
+		charge_window_blit(ds, drect);
 	}
 	return 1;
 }
