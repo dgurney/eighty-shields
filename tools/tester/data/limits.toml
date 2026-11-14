@@ -2560,8 +2560,8 @@ why = "hit points lost, never below 0: below the unit's hit points, its EXPR rec
 
 ["date_set_turn:s0"]
 lo = 0
-hi = 1000
-why = "a turn of the game: the game's turn, a city's founding turn (or year_to_turn of the year an older save kept for it), the oldest autosave's turn, a history's turns or the turn limit (civ3/game/city.cpp, city_founding.cpp, save.cpp, world_turn.cpp, victory.cpp), none past the turn limit, which the GAME reset clamps to 1..1000 (scenario|game_setup.turn_limit)"
+hi = 2147483647
+why = "a turn of the game: the game's turn, which a save's GAME record gives back unchecked (g:game+0x54), a city's founding turn (or year_to_turn of the year an older save kept for it), the oldest autosave's turn, a history's turns or the turn limit, 1..1000 (civ3/game/city.cpp, city_founding.cpp, save.cpp, world_turn.cpp, victory.cpp)"
 
 ["scenario.colonies[]|owner_type"]
 lo = -2147483648
@@ -4620,13 +4620,13 @@ why = "the GAME record's base_time_unit, an int32 of the file that its reader ta
 
 ["date_construct_turn:s0"]
 lo = 0
-hi = 1000
-why = "the game's turn (Game::turn, 0x00a526ac, at 0x004ad133 and 0x0053ebbd), none past the turn limit, which the GAME reset clamps to 1..1000 (scenario|game_setup.turn_limit)"
+hi = 2147483647
+why = "the game's turn (Game::turn, 0x00a526ac, at 0x004ad133 and 0x0053ebbd), which each turn's end increments and a save's GAME record gives back unchecked (g:game+0x54): nothing keeps it within the turn limit"
 
 ["date_units_at_turn:s0"]
 lo = 0
-hi = 1000
-why = "the game's turn (Game::turn, at 0x004f0f9d and 0x004f11e7), the turn limit (Game::turn_limit, 0x00a528c4, at 0x004f0fd0 and 0x004f11fd) or date_set_turn's turn (0x005df682, date_set_turn:s0), none past the turn limit, which the GAME reset clamps to 1..1000"
+hi = 2147483647
+why = "the game's turn (Game::turn, at 0x004f0f9d and 0x004f11e7), which a save's GAME record gives back unchecked (g:game+0x54), the turn limit (Game::turn_limit, 0x00a528c4, at 0x004f0fd0 and 0x004f11fd), which the GAME reset clamps to 1..1000, or date_set_turn's turn (0x005df682, date_set_turn:s0)"
 
 ["civilization_color:s0"]
 lo = 0
@@ -4752,13 +4752,13 @@ why = "a new unit's id, which unit_init (unit_spawn.cpp; the original's 0x005bbb
 
 ["tile_start_effect:s1"]
 lo = 0
-hi = 99
-why = "the effect's tile's x, which the climate's three calls (world_turn.cpp; the original's 0x004f45a5, 0x004f476f, 0x004f47dc) pass for a volcano's tile or its lava's, any tile of the map: from 0 at its west edge to its width less one, which the world sizes make 99 and more"
+hi = 361
+why = "the effect's tile's x, which the climate's three calls (world_turn.cpp; the original's 0x004f45a5, 0x004f476f, 0x004f47dc) pass for a volcano's tile or its lava's, any tile of the map: from 0 at its west edge to its width less one, the width 16..362 (kind:map-x)"
 
 ["tile_start_effect:s2"]
 lo = 0
-hi = 99
-why = "the effect's tile's y, which the climate's three calls (world_turn.cpp; the original's 0x004f45a6, 0x004f4770, 0x004f47dd) pass for a volcano's tile or its lava's, any tile of the map: from 0 at its north edge to its height less one, which the world sizes make 99 and more"
+hi = 361
+why = "the effect's tile's y, which the climate's three calls (world_turn.cpp; the original's 0x004f45a6, 0x004f4770, 0x004f47dd) pass for a volcano's tile or its lava's, any tile of the map: from 0 at its north edge to its height less one, the height 16..362 (kind:map-x's setup clamps both)"
 
 ["unit_id_list_insert_after:s1"]
 values = [0]
