@@ -61,7 +61,7 @@ uint32_t temp(rc::Cpu& c, std::string_view text) {
 }
 
 // The map renderer's slot that loads its images (map_renderer_load_images),
-// of the map's renderer at globals::map_grid_object.
+// of the map's renderer at globals::map_renderer.
 constexpr uint32_t map_renderer_load_images_slot = 0x120;
 
 // lstrcpynA's: at most n - 1 bytes, and a NUL after them.
@@ -101,7 +101,7 @@ void interface_load_art(rc::Cpu& c) {
 	direct<movement_leds_load>(c);
 	direct<foreign_advisor_load_art>(c);
 	direct<improvement_art_load>(c, gaddr<const char>(0));
-	call_virtual(c, globals::map_grid_object, map_renderer_load_images_slot);
+	call_virtual(c, globals::map_renderer, map_renderer_load_images_slot);
 	direct<units_load_art>(c);
 }
 

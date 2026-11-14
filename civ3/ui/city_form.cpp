@@ -491,7 +491,7 @@ uint32_t city_form_key_down(rc::Cpu& c, CityForm self, uint32_t, uint32_t key) {
 		break;
 	case 'G':
 		if (ctrl) {
-			virtual_at(c, 0, globals::map_grid_object, MapRenderer::toggle_grid);
+			virtual_at(c, 0, globals::map_renderer, MapRenderer::toggle_grid);
 			Field<uint8_t>(c.mem, globals::map_redraw) = 1;
 			call_method(c, civ3_animator_run, globals::animator);
 			direct<city_draw_citizens>(c, City(c, self.city()), surface_of(self), UiRect(c, self.citizens_box().addr), uint8_t{0});
@@ -1389,7 +1389,7 @@ void city_form_draw(rc::Cpu& c, CityForm self) {
 	} else {
 		int32_t x = left + 6;
 		const auto icon = [&](int32_t g) {
-			return direct_at<map_renderer_resource_sprite>(c, depth, MapRenderer(c, globals::map_grid_object),
+			return direct_at<map_renderer_resource_sprite>(c, depth, MapRenderer(c, globals::map_renderer),
 			                                               goods()[u32(g)].icon().get(), false);
 		};
 		for (int32_t g = good_count() - 1; g >= 0; --g) {

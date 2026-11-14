@@ -1280,7 +1280,7 @@ fn main_screen_colonies(cx: &mut Cx) -> R<i64> {
     let goods_at = civ3_gen_units::place_sparse(cx, &goods)?;
     cx.st.write(cx.places["scenario_goods"], &d(goods_at));
     cx.st.write(cx.places["scenario_good_count"], &d(n_goods));
-    let grid = cx.places["map_grid_object"];
+    let grid = cx.places["map_renderer"];
     for at in [0x3EAC, 0x3EB0] {
         let mut sprites = Vec::new();
         for _ in 0..ICONS {
@@ -1389,9 +1389,9 @@ fn main_screen_cities(cx: &mut Cx) -> R<i64> {
 
 fn main_screen_keys(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let a = main_screen(cx, None)?;
-    // The map's renderer (map_grid_object, a global object), whose redraw of the whole map (its slot
+    // The map's renderer (map_renderer, a global object), whose redraw of the whole map (its slot
     // 0x110) a key asks for.
-    write_table(cx, cx.places["map_grid_object"], &[(0x110, "thiscall0")])?;
+    write_table(cx, cx.places["map_renderer"], &[(0x110, "thiscall0")])?;
     // The flak units' vector (a std::vector of unit ids, which an air action's flight over a tile
     // resizes): empty, as each flight leaves it, with its storage or none yet.
     let first = if cx.rng.random() < 0.7 { place(cx, 0x10)? } else { 0 };
@@ -2812,7 +2812,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let t = table(cx, &[(0x28, "thiscall0")])?;
             set_map_word(cx, 0, t);
             // The map's grid object, a global object whose vtable's slot 0x118 draws the tile.
-            write_table(cx, cx.places["map_grid_object"], &[(0x118, "thiscall6")])?;
+            write_table(cx, cx.places["map_renderer"], &[(0x118, "thiscall6")])?;
             int(a)
         }
         // A line of a popup's script (game_popup_read_directive, script_line_condition): each of

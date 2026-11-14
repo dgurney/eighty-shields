@@ -121,7 +121,7 @@ const NAMES: [&[u8]; 6] = [b"Aa", b"Bbb", b"Cc", b"Tokyo", b"Dd", b"Ee"];
 const CITY_NAMES: [&[u8]; 8] = [b"Aa", b"Bbb", b"Cc", b"Tokyo", b"Dd", b"Ee", b"Ff", b"Gg"];
 // NewGame's factions (game.h), 31 of them.
 const NEW_GAME_FACTIONS: i64 = 0x10;
-// The map's grid object (globals::map_grid_object) and its slot that turns its grid on.
+// The map's grid object (globals::map_renderer) and its slot that turns its grid on.
 const GRID_SLOTS: i64 = 0x114 / 4 + 1;
 const GRID_ON: i64 = 0x110;
 // The network game's player records (civ3/include/civ3/game/mp_player.h), nine of them, and their
@@ -537,7 +537,7 @@ fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<(), GenError> {
     cx.st.write32(cx.places["scenario_basic_barbarian"], a);
     if setup {
         let grid = vtable(cx, GRID_SLOTS, &[(GRID_ON, "thiscall0")])?;
-        cx.st.write32(cx.places["map_grid_object"], grid);
+        cx.st.write32(cx.places["map_renderer"], grid);
     }
 
     // The owner types that the readers' resets and the install's scenario files give each record

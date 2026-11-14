@@ -160,7 +160,7 @@ CIV3_THISCALL(game_menu_show_map, 0) {
 	const uint32_t screen = civ3::globals::main_screen;
 	switch (item) {
 	case 0:
-		civ3::virtual_at(c, 0, civ3::globals::map_grid_object, civ3::MapRenderer::toggle_grid);
+		civ3::virtual_at(c, 0, civ3::globals::map_renderer, civ3::MapRenderer::toggle_grid);
 		return civ3::method_at(c, 0, civ3_window_refresh, screen);
 	case 1:
 		if (const uint32_t unit = rc::rd32(c.mem, civ3::globals::current_unit)) {

@@ -511,7 +511,7 @@ fn world(cx: &mut Cx, class: i64, linking: bool) -> R<i64> {
     sprite_size(cx, cx.places["culture_icon"]);
     // What stands for a picture without a file: the map's sprites of the resources, the city screen's icon
     // of a building (the stub's) and the units' icons; and the governments' pictures by tech.
-    let grid = cx.places["map_grid_object"];
+    let grid = cx.places["map_renderer"];
     let mut sprites = Vec::new();
     for _ in 0..MAP_ICONS {
         sprites.extend_from_slice(&engine_menus::sprite(cx.rng.randrange(8, 49), cx.rng.randrange(8, 49), 0));

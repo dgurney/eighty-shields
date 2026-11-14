@@ -36,7 +36,7 @@ uint32_t allowed_heading(int32_t kind) {
 // The map's sprite of the resource, which stands for a picture it has no
 // file of.
 Sprite map_sprite(rc::Cpu& c, CivilopediaEntry self) {
-	return {c, direct<map_renderer_resource_sprite>(c, MapRenderer(c, globals::map_grid_object),
+	return {c, direct<map_renderer_resource_sprite>(c, MapRenderer(c, globals::map_renderer),
 	                                                resource(c, self.record()).icon().get(), false)};
 }
 

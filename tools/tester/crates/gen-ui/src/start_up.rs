@@ -198,7 +198,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "start-aerial-view" => int(aerial_view(cx)?),
         "start-city-form" => int(city_form(cx, edge)?),
         "start-diplomacy-form" => int(diplomacy_form(cx)?),
-        "start-renderer" => int(global(cx, "map_grid_object")),
+        "start-renderer" => int(global(cx, "map_renderer")),
         "start-map" => int(global(cx, "map")),
         _ => panic!("start_up: no kind {base}"),
     }

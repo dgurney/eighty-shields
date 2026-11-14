@@ -3389,7 +3389,7 @@ str_grid_on = { address = 0x00728468, size = 7 }
 # 0x2b8 (the map's 0x4ec) is 0 [likely: the grid shown]; and the main
 # screen's dword at 0x4dc0 and four at 0x4e5c, which the game's reset sets
 # to -1 [what: not known].
-map_grid_object = { address = 0x009c75a0 }
+map_renderer = { address = 0x009c75a0 }
 map_grid_shown = { address = 0x009c7858 }
 # A player's start (civ3/game/player_start.cpp): the GAME section's
 # auto_place_victory_locations (biq::GameSetup's 0x20), which it reads at its
@@ -7144,7 +7144,7 @@ level = "readable"
 [game_menu_show_map]
 address = 0x0056c980
 args = ["ecx=end-object"]
-globals = { script_path = "image", str_gmenu_map = "image", str_main_font_size = "image", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", _pctype = "image:-2:0x202", text_labels = "label-table", text_buffer = "text-buffer", map_zoomed = "bool", current_unit = "gui-unit", map_grid_object = "grid-object", main_screen = "image" }
+globals = { script_path = "image", str_gmenu_map = "image", str_main_font_size = "image", prefs_file = "image:strings", prefs_section = "image:strings", prefs_value = "prefs-text", "text_reader+0x214" = "prefs-line", _pctype = "image:-2:0x202", text_labels = "label-table", text_buffer = "text-buffer", map_zoomed = "bool", current_unit = "gui-unit", map_renderer = "grid-object", main_screen = "image" }
 returns = "none"
 level = "readable"
 
@@ -18589,7 +18589,7 @@ level = "native"
 [interface_load_art]
 address = 0x0054b9f0
 args = []
-globals = { explosion_shade_tables = "art-shade-tables", map_grid_object = "art-map-renderer", str_explosion_palette = "image" }
+globals = { explosion_shade_tables = "art-shade-tables", map_renderer = "art-map-renderer", str_explosion_palette = "image" }
 returns = "none"
 level = "native"
 

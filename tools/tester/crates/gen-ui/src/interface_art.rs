@@ -11,7 +11,7 @@
 //!   which each load leaves there. Its first in a state also gives the picture that pcx_read reads.
 //! - art-shade-tables: the explosions' shade tables, none yet at the start (startup_load_art's) and
 //!   those the start made after (interface_load_art's).
-//! - art-map-renderer: the map's renderer (map_grid_object, a global object), its slot 0x120 that loads its
+//! - art-map-renderer: the map's renderer (map_renderer, a global object), its slot 0x120 that loads its
 //!   images a callback.
 //! - art-unit-icons: the units' icons, none yet or those a load before made: a count before them, the
 //!   first sprite's vtable's deleting destructor (slot 0) a callback; and the picture pcx_read reads.

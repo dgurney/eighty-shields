@@ -624,7 +624,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             int(at)
         }
         "grid-object" => {
-            // The map's renderer at map_grid_object, as the Map menu's grid item calls its slot 0x110: its
+            // The map's renderer at map_renderer, as the Map menu's grid item calls its slot 0x110: its
             // vtable.
             let vtable = table(cx, &[(0x110, "thiscall0")])?;
             Ok(Val::Words(vec![vtable]))

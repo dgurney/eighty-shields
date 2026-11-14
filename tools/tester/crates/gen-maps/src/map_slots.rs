@@ -40,7 +40,7 @@
 //!   player's bit set in some.
 //! - map-object-item: a landmass's or a building's list item (its object's 0x1c), for its
 //!   item vtable's slot 0.
-//! - renderer-sprites: the map's renderer (map_grid_object, the only one, which every caller
+//! - renderer-sprites: the map's renderer (map_renderer, the only one, which every caller
 //!   passes) with its resources' and their shadows' sprites as its art's load leaves them:
 //!   new[]'s arrays of a scenario's GOOD count of sprites, each with its vtable, or none (before
 //!   the load, or where the scenario has no goods).
@@ -821,7 +821,7 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError> {
         }
         "map-object-item" => return Ok(Val::Int(cx.lay.place(cx.rng, CONTINENT_SIZE as i64, 0)? + LANDMASS_ITEM)),
         "renderer-sprites" => {
-            let renderer = cx.places["map_grid_object"];
+            let renderer = cx.places["map_renderer"];
             renderer_sprites(cx, renderer, edge)?;
             return Ok(Val::Int(renderer));
         }

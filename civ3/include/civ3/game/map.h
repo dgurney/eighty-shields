@@ -390,7 +390,7 @@ struct Map : View<Map, MapLayout> {
 	static constexpr uint32_t wraps_y = 1u << 1;
 
 	// Its renderer (civ3/include/civ3/ui/map_renderer.h), a member in place
-	// past the fields above, the global map_grid_object of the scenario's
+	// past the fields above, the global map_renderer of the scenario's
 	// map.
 	static constexpr uint32_t renderer_at = 0x234;
 

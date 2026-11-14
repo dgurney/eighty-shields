@@ -310,7 +310,7 @@ int32_t set_up(Cpu& c, int32_t mode) {
 	}
 	if (direct_at<prefs::read_int>(c, depth, gaddr<const char>(globals::str_grid_on), 0, 0) != 0 &&
 	    Field<int32_t>(c.mem, globals::map_grid_shown) == 0)
-		virtual_at(c, depth, globals::map_grid_object, MapRenderer::toggle_grid);
+		virtual_at(c, depth, globals::map_renderer, MapRenderer::toggle_grid);
 	const uint32_t steps = u32(count + (Field<uint32_t>(c.mem, globals::scenario_map_sections_loaded) != 0 ? steps_scenario : steps_generated));
 	method_at(c, depth, civ3_message_log_begin_progress, globals::main_gui, {steps, 1, 0});
 	direct_at<start_players>(c, depth, count, gaddr<int32_t>(civs), screen_civ, by_value<CustomLeader>{CustomLeader(c, leader)},

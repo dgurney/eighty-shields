@@ -137,7 +137,7 @@ fn form(cx: &mut Cx) -> R<i64> {
     let goods_at = place_sparse(cx, &goods_data)?;
     cx.st.write32(cx.places["scenario_goods"], goods_at);
     cx.st.write32(cx.places["scenario_good_count"], n_goods);
-    let grid = cx.places["map_grid_object"];
+    let grid = cx.places["map_renderer"];
     for at in [0x3EAC, 0x3EB0] {
         let mut sprites = Vec::new();
         for _ in 0..ICONS {

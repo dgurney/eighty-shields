@@ -191,10 +191,10 @@ void main_screen_draw_colony_labels(rc::Cpu& c, MainScreen self, uint32_t surfac
 		if (!rc::rd32(c.mem, record)) continue;
 		const int32_t fx = rd(c, flag_box), fy = rd(c, flag_box + 4);
 		const uint32_t art = rc::rd32(c.mem, rc::rd32(c.mem, record) + 0x48);
-		const uint32_t shaded = method_at(c, depth, civ3_map_resource_sprite, globals::map_grid_object, {art, 1});
+		const uint32_t shaded = method_at(c, depth, civ3_map_resource_sprite, globals::map_renderer, {art, 1});
 		method_at(c, depth, civ3_sprite_draw_shaded_scaled, shaded,
 		          {self.addr + Form::surface_at, u32(fx), u32(fy), rc::rd32(c.mem, globals::resource_shade), 1, 1, 2, 0});
-		const uint32_t plain = method_at(c, depth, civ3_map_resource_sprite, globals::map_grid_object, {rc::rd32(c.mem, rc::rd32(c.mem, record) + 0x48), 0});
+		const uint32_t plain = method_at(c, depth, civ3_map_resource_sprite, globals::map_renderer, {rc::rd32(c.mem, rc::rd32(c.mem, record) + 0x48), 0});
 		method_at(c, depth, civ3_sprite_draw_scaled, plain, {surface, u32(rd(c, flag_box)), u32(rd(c, flag_box + 4)), 1, 1, 2, 0});
 	}
 }

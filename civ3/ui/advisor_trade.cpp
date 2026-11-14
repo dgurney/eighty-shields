@@ -144,7 +144,7 @@ int32_t icon_step(int32_t count, int32_t width, int32_t inset) {
 
 uint32_t good_icon(rc::Cpu& c, uint32_t good, uint32_t style) {
 	const uint32_t record = rd(c, globals::scenario_goods) + good * resource_record + resource_icon;
-	return direct<map_renderer_resource_sprite>(c, MapRenderer(c, globals::map_grid_object), static_cast<int32_t>(rd(c, record)),
+	return direct<map_renderer_resource_sprite>(c, MapRenderer(c, globals::map_renderer), static_cast<int32_t>(rd(c, record)),
 	                                            static_cast<uint8_t>(style) != 0);
 }
 

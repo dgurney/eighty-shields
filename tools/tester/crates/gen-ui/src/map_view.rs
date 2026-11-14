@@ -388,9 +388,9 @@ fn jgl_surface(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
 }
 
 fn art_renderer(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
-    // The game's renderer, a global object (map_grid_object) larger than the data region, whose sprites
+    // The game's renderer, a global object (map_renderer) larger than the data region, whose sprites
     // its art's load cuts at offsets up to 0x21000 (map_renderer.cpp's runs).
-    let grid = cx.places["map_grid_object"];
+    let grid = cx.places["map_renderer"];
     let a = renderer(cx, edge, Some(grid))?;
     // Its pictures are the game's, which it reads unchecked (a failed read leaves no picture to copy
     // into): read as they are.
@@ -582,7 +582,7 @@ fn animator(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     data.put(0x1AD4, &words(&[x, y]));
     // The renderer, the main screen's global one: its slot that draws the screen's tiles a callback, and
     // its view's offsets.
-    let renderer = cx.places["map_grid_object"];
+    let renderer = cx.places["map_renderer"];
     write_table(cx, renderer, &[(0x11C, "thiscall3")])?;
     let offsets: Vec<i64> = (0..4).map(|_| cx.rng.choice(&[0, 0x40, 0x200, -0x40])).collect();
     cx.st.write(renderer + 0x3E9C, &words(&offsets));

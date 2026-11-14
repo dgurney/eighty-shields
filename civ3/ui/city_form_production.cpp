@@ -221,7 +221,7 @@ void city_form_button(rc::Cpu& c, CityForm self, int32_t id) {
 			const uint32_t spare = player(c, city().owner()).spare_resources().get();
 			append_decimal(c, globals::temp_str, rc::rd8(c.mem, spare + u32(g)) + 1);
 			const uint32_t sprite =
-				direct<map_renderer_resource_sprite>(c, MapRenderer(c, globals::map_grid_object), good.icon().get(), false);
+				direct<map_renderer_resource_sprite>(c, MapRenderer(c, globals::map_renderer), good.icon().get(), false);
 			popup.unknown_13d8() = s32(Field<uint32_t>(c.mem, popup.addr + Popup::no_image_at) ? 0 : sprite);
 			call_method(c, civ3_popup_picture_set, popup.addr + Popup::image_at, {sprite, globals::temp_str, u32(g)});
 		}

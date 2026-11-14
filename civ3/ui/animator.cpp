@@ -122,7 +122,7 @@ void animator_update(rc::Cpu& c, Animator self) {
 		return;
 	bool drawn = false;
 	const Map map = the_map(c);
-	const MapRenderer renderer(c, globals::map_grid_object);
+	const MapRenderer renderer(c, globals::map_renderer);
 	const auto zoomed = [&] { return static_cast<uint8_t>(virtual_at(c, depth, map.addr, Map::zoomed_slot)) != 0; };
 	// Whether the middle tile is past the map's end, where it wraps, by
 	// the renderer's offsets of its view.

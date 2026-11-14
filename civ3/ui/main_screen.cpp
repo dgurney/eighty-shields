@@ -1236,7 +1236,7 @@ void open_tile_info(rc::Cpu& c, uint32_t self, int32_t sx, int32_t sy, int32_t p
 	} else {
 		const uint8_t was_zoomed = rc::rd8(c.mem, globals::map_zoomed);
 		rc::wr8(c.mem, globals::map_zoomed, 0);
-		virtual_at(c, depth, globals::map_grid_object, 0x118,
+		virtual_at(c, depth, globals::map_renderer, 0x118,
 		           {rc::rd32(c.mem, globals::screen_player), 0x80, 0x37, self ? box : 0, u32(x), u32(y)});
 		rc::wr8(c.mem, globals::map_zoomed, was_zoomed);
 		method_at(c, depth, civ3_sprite_draw, sprite, {self ? box : 0, 0, 0, 0});
@@ -1617,7 +1617,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 		return 1;
 	case 'g':
 		if (ctrl) {
-			virtual_at(c, depth, globals::map_grid_object, MapRenderer::toggle_grid);
+			virtual_at(c, depth, globals::map_renderer, MapRenderer::toggle_grid);
 			refresh(self.addr);
 		} else if (cur) {
 			issue(0x10);

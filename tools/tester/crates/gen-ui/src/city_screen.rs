@@ -762,7 +762,7 @@ fn form_at(cx: &mut Cx, edge: Option<usize>, place_at: Option<i64>) -> R<i64> {
     // What the methods reach of the game.
     let advisors = cx.places["advisors"];
     write_table(cx, advisors, &[(0x114, "thiscall0")])?;
-    let grid = cx.places["map_grid_object"];
+    let grid = cx.places["map_renderer"];
     write_table(cx, grid, &[(0x110, "thiscall0")])?;
     // Its sprites of the resources (map_resource_sprite, 0x004cd290: those of the map at 0x3eac, the small
     // ones at 0x3eb0), one of each GOOD record, their widths and heights at 0x18 as cut.
