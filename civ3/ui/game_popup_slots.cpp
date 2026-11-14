@@ -19,7 +19,9 @@
 #include "civ3/ui/popup.h"
 #include "civ3/ui/regions.h"
 
+#include <algorithm>
 #include <cstring>
+#include <string>
 
 CIV3_HAND_WRITTEN(popup_read_script);
 CIV3_HAND_WRITTEN(form_reset);
@@ -134,8 +136,6 @@ int32_t directive(rc::Cpu& c, uint32_t& text) {
 	}
 	return found;
 }
-
-void append(rc::Cpu& c, char* buffer, uint32_t text) { std::strcat(buffer, civ3::ptr(c, text)); }
 
 } // namespace
 
@@ -339,25 +339,24 @@ CIV3_THISCALL(game_popup_read_directive, 1) {
 	const int32_t who = self.advisor();
 	const civ3::AdvisorsForm advisors(c, g::advisors);
 	const uint32_t names = advisors.tab_names().addr;
-	const auto name = [&](int32_t k) { return names + 0x104 * u32(k); };
-	char title[0x100] = {};
+	const auto name = [&](int32_t k) { return std::string(civ3::ptr(c, names + 0x104 * u32(k))); };
+	std::string title;
 	if (static_cast<int32_t>(rd(c, g::language)) == 4) {
-		if (who < GamePopup::no_advisor) {
-			std::strcat(title, " ");
-			append(c, title, name(GamePopup::no_advisor));
-			std::strcat(title, ":  ");
-		}
-		append(c, title, name(who));
+		if (who < GamePopup::no_advisor) title += " " + name(GamePopup::no_advisor) + ":  ";
+		title += name(who);
 	} else {
-		append(c, title, name(who));
-		if (who < GamePopup::no_advisor) {
-			std::strcat(title, " ");
-			append(c, title, name(GamePopup::no_advisor));
-		}
+		title += name(who);
+		if (who < GamePopup::no_advisor) title += " " + name(GamePopup::no_advisor);
 	}
-	// The title, a local of the frame whose address the popup copies from.
-	const uint32_t title_at = c.esp - 0x104;
-	std::memcpy(civ3::ptr(c, title_at), title, sizeof title);
+	// The title, a local of the frame whose address the popup copies from,
+	// with room for 0x103 letters below the return address: two names of
+	// the labels' 0x104 each can be longer, which the original writes over
+	// its return address, and the rewrite cuts.
+	constexpr uint32_t title_room = 0x104;
+	const uint32_t title_at = c.esp - title_room;
+	const size_t letters = std::min<size_t>(title.size(), title_room - 1);
+	std::memcpy(civ3::ptr(c, title_at), title.data(), letters);
+	rc::wr8(c.mem, title_at + u32(letters), 0);
 	civ3::method_at(c, depth, civ3_popup_set_title, self.addr, {title_at});
 	if (self.advisor() != GamePopup::no_advisor) {
 		const auto era = static_cast<int32_t>(

@@ -2922,7 +2922,8 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             let align = cx.rng.randrange_to(4);
             let a = cx.lay.place(cx.rng, text.len() as i64 + 1, align)?;
             cx.st.write(a, &[text, &[0]].concat());
-            crate::advisors::advisor_names_at_global(cx);
+            let long = cx.ctx.function == "game_popup_read_directive";
+            crate::advisors::advisor_names_at_global(cx, long);
             // The main interface's surface's jgl surface (main_screen + 0x5450's form, its 0x278),
             // whose clear colour the advisor's head takes, or none.
             let jgl = if cx.rng.randrange_to(4) == 0 {

@@ -247,11 +247,21 @@ const MOOD_NAMES: usize = 0xCB0;
 
 /// The advisors' form's tab and mood names at its global (`advisors`), as its reset reads them
 /// from the labels' file, for the game popups' advisor directive, which advisors_evaluate reads
-/// against them.
-pub fn advisor_names_at_global(cx: &mut Cx) {
+/// against them. A directive's title joins a tab's name and the word after them in a local of
+/// 0x104 bytes (game_popup_read_directive, 0x0049f9a6 to 0x0049fa8f): with `long`, the names are
+/// now and then as long as the labels' file may make them and the title still fits, 0x7f letters
+/// each.
+pub fn advisor_names_at_global(cx: &mut Cx, long: bool) {
     let at = cx.places["advisors"];
     for (k, name) in ADVISOR_NAMES.iter().enumerate() {
-        cx.st.write(at + (TAB_NAMES + 0x104 * k) as i64, &[*name, &[0]].concat());
+        let mut name = name.to_vec();
+        if long && cx.rng.random() < 0.5 {
+            while name.len() < 0x7F {
+                name.extend_from_slice(b" Long");
+            }
+            name.truncate(0x7F);
+        }
+        cx.st.write(at + (TAB_NAMES + 0x104 * k) as i64, &[&name[..], &[0]].concat());
     }
     for (k, name) in ADVISOR_MOODS.iter().enumerate() {
         cx.st.write(at + (MOOD_NAMES + 0x104 * k) as i64, &[*name, &[0]].concat());
