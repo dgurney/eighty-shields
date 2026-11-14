@@ -11869,7 +11869,7 @@ level = "readable"
 
 [picker_popup_chosen]
 address = 0x00621f40
-args = ["ecx=picker-shown-popup", "int32", "int32"]
+args = ["ecx=picker-shown-popup", "span:-257,1280", "span:-257,1024"]
 globals = { default_font = "engine-font" }
 level = "readable"
 
@@ -37823,7 +37823,7 @@ level = "native"
 
 [scenario_screen_select]
 address = 0x0059f670
-args = ["ecx=scenario-screen", "int32"]
+args = ["ecx=scenario-screen", "span:0,2147483647"]
 returns = "none"
 level = "native"
 
