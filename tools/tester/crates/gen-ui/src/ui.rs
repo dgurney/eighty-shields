@@ -1321,11 +1321,13 @@ fn main_screen_colonies(cx: &mut Cx) -> R<i64> {
 
 /// The credits' screen as its loading leaves it (credits.h, 0x004f77b0): its stack's blocks, of malloc's, below
 /// its count, the rest none; its four sprites, each made or none, deleted by their slot 0; its entries, a list
-/// by their 0xac, each with a sprite at 0x80 that holds no jgl sprite, file or palette of its own [guess: the
-/// loading's copies hold none] (sprite_release reads those).
+/// by their 0xac, each with a sprite at 0x80 that the loading copies from its surface (sprite_copy_surface,
+/// 0x004f7c35 to 0x004f7c3b), which its release (sprite_release) frees.
 fn credits_entry(cx: &mut Cx) -> R<i64> {
     let e = place(cx, 0xB0)?;
-    cx.st.write(e + 0x80, &[0u8; 0x2C]);
+    let sprite = civ3_gen_engine::drawing::value_int(cx, "drawing-sprite", None)?;
+    let bytes = civ3_gen_engine::common::read(cx, sprite, 0x2C);
+    cx.st.write(e + 0x80, &bytes);
     Ok(e)
 }
 
