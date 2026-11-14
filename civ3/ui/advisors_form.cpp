@@ -25,6 +25,7 @@ CIV3_RECOMPILED(form_destruct);
 CIV3_HAND_WRITTEN(map_view_tile_destruct);
 CIV3_HAND_WRITTEN(surface_destruct);
 CIV3_HAND_WRITTEN(map_view_destruct);
+CIV3_HAND_WRITTEN(surface_construct);
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(window_from_screen);
 CIV3_HAND_WRITTEN(window_invalidate);
@@ -320,6 +321,16 @@ CIV3_THISCALL(map_view_tile_destruct, 0) {
 	civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(rc::rd32(c.mem, record + 8)));
 	for (const uint32_t at : {8u, 0xcu, 0x10u}) rc::wr32(c.mem, record + at, 0);
 	return 0;
+}
+
+// The map view's constructor (0x00577f80): its four surfaces made, no
+// points and no tile records.
+CIV3_THISCALL(map_view_construct, 0) {
+	const uint32_t view = c.ecx;
+	for (const uint32_t at : {0x18u, 0x2d0u, 0x588u, 0x858u}) civ3::call_method(c, civ3_surface_construct, view + at);
+	rc::wr32(c.mem, view + 0x844, 0);
+	rc::wr32(c.mem, view + 0x840, 0);
+	return view;
 }
 
 // The map view's destructor (the advisors' form's at 0x41e0, the main

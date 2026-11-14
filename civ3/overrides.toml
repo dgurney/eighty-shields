@@ -35264,9 +35264,13 @@ globals = { sprite_vtable = "image" }
 returns = "eax"
 level = "readable"
 
+# Its callers construct the main interface's navigator (main_gui_construct) and the static views
+# (screen_statics.cpp) in memory as operator new or the image leaves it.
 [map_view_construct]
 address = 0x00577f80
-recompiled = true
+args = ["ecx=end-object"]
+returns = "eax"
+level = "readable"
 
 [replay_screen_destroy]
 address = 0x0058c480

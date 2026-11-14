@@ -589,6 +589,8 @@ fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {
         }
         // A record that map_view_lay_out's new[] gives its constructor: a block of what the heap held.
         "map_view_tile_construct" => block(cx, 0x18)?,
+        // A map view's memory before its constructor: what the heap or the image held.
+        "map_view_construct" => block(cx, 0xB1C)?,
         "map_view_tile_destruct" => {
             let at = block(cx, 0x18)?;
             let storage = if edge == Some(0) || cx.rng.random() < 0.3 { 0 } else { block(cx, 0x20)? };

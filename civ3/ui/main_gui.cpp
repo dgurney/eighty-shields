@@ -101,7 +101,7 @@ CIV3_HAND_WRITTEN(main_gui_start);
 CIV3_HAND_WRITTEN(main_gui_place_boxes);
 CIV3_HAND_WRITTEN(main_gui_create_command_buttons);
 CIV3_HAND_WRITTEN(main_gui_construct);
-CIV3_RECOMPILED(map_view_construct);
+CIV3_HAND_WRITTEN(map_view_construct);
 CIV3_HAND_WRITTEN(progress_window_construct);
 CIV3_HAND_WRITTEN(timer_construct);
 CIV3_RECOMPILED(main_gui_lay_out_boxes);

@@ -72,7 +72,7 @@ CIV3_HAND_WRITTEN(domestic_advisor_construct);
 CIV3_HAND_WRITTEN(military_advisor_construct);
 CIV3_RECOMPILED(palace_view_construct);
 CIV3_HAND_WRITTEN(replay_screen_construct);
-CIV3_RECOMPILED(map_view_construct);
+CIV3_HAND_WRITTEN(map_view_construct);
 CIV3_HAND_WRITTEN(list_box_construct);
 CIV3_HAND_WRITTEN(get_popup_form);
 CIV3_HAND_WRITTEN(trade_construct);
