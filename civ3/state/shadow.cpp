@@ -67,8 +67,9 @@
 // counts the calls that compare the same, the same but for known
 // differences, that differ, whose original's run did not finish within
 // CIV3R_SHADOW_TIMEOUT=<ms> (default 60000) of its processor time
-// (wait_for) and whose original's run crashed, of how many calls, with the
-// longest run of the original. Of a function's calls, the first
+// (wait_for), whose original's run crashed and that were still running when
+// the process ended (a session's quit in the middle of one), of how many
+// calls, with the longest run of the original. Of a function's calls, the first
 // CIV3R_SHADOW_DENSE=<n> are compared, then those whose indexes grow by
 // CIV3R_SHADOW_GROWTH=<x> times (1.5) each, so that a session's whole
 // length is looked at, CIV3R_SHADOW_LIMIT=<n> (1000) at most. With `all`,
@@ -138,6 +139,9 @@ namespace civ3::shadow {
 // A shadowed function's calls and how their comparisons went.
 struct Counts {
 	uint64_t same = 0, known = 0, differ = 0, unfinished = 0, crashed = 0;
+	// The calls chosen that have not ended: at the report, those the process
+	// ended in (a script's quit while the hand-written run waits for input).
+	uint64_t running = 0;
 	double longest_ms = 0;
 	uint64_t all = 0, next = 0; // the calls so far, and the next of them to compare past the dense ones
 	const rc::ShadowDesc* desc = nullptr;
@@ -1099,7 +1103,8 @@ void report() {
 		say("summary " + name + ": " + std::to_string(n.same) + " same, " + std::to_string(n.known) +
 		    " same but for known differences, " + std::to_string(n.differ) + " differ, " + std::to_string(n.unfinished) +
 		    " not compared (the original's run did not finish), " + std::to_string(n.crashed) +
-		    " where the original's run crashed, of " + std::to_string(n.all) + " calls; the longest original's run " +
+		    " where the original's run crashed, " + std::to_string(n.running) +
+		    " running as the process ended, of " + std::to_string(n.all) + " calls; the longest original's run " +
 		    longest + " ms");
 	}
 	if (s.log) std::fclose(s.log);
@@ -1265,6 +1270,7 @@ void run(rc::Cpu& c, Site& site, const char* name, rc::HostFn hand_written) {
 	}
 	const rc::ShadowDesc& d = *n.desc;
 	const uint32_t entry_esp = c.esp;
+	++n.running;
 	const std::vector<rc::MemRange> known_bytes = known_ranges(name, c);
 	const size_t depth = s.depths.size();
 	s.depths.emplace_back().copy = s.scratch / ("copy-" + std::to_string(depth));
@@ -1346,6 +1352,7 @@ void run(rc::Cpu& c, Site& site, const char* name, rc::HostFn hand_written) {
 	fs::remove_all(s.depths[depth].copy, ec);
 	fs::remove_all(removed_dir(s.depths[depth].copy), ec);
 	s.depths.pop_back();
+	--n.running;
 	if (jumped) std::rethrow_exception(jumped);
 }
 

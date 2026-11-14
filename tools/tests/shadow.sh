@@ -45,22 +45,25 @@ CIV3_DIR=$CIV3_DIR CIV3R_SHADOW=$names SHADOW_DIR=$out \
 mv "$out/golden.out" "$out/golden.hashes"
 grep -h '^apart ' "$out"/*.txt | sort -u || true
 # The summaries of the sessions, by function: same, same but for known
-# differences, differ, not finished and crashed, of how many calls, and the
-# longest run; then the compared calls and the calls of all of them.
+# differences, differ, not finished, crashed and running as the session
+# ended (which fails nothing: the session ended in the hand-written run, so
+# nothing went on with its outcome), of how many calls, and the longest run;
+# then the compared calls and the calls of all of them.
 awk '/^summary / {
 	name = $2; sub(/:$/, "", name)
 	counts = $0; sub(/^summary [^:]*: /, "", counts); sub(/;.*/, "", counts)
 	split(counts, n, ", ")
 	same[name] += n[1]; known[name] += n[2]; differ[name] += n[3]; unfinished[name] += n[4]; crashed[name] += n[5]
-	split(n[6], of, " "); calls[name] += of[2]
+	running[name] += n[6]
+	split(n[7], of, " "); calls[name] += of[2]
 	ms = $0; sub(/.* run /, "", ms); sub(/ ms$/, "", ms)
 	if (ms + 0 > longest[name]) longest[name] = ms + 0
 	if (n[3] + n[4] + n[5] > 0) bad = 1
 }
 END {
 	for (f in same)
-		printf "%s: %d same, %d same but for known differences, %d differ, %d not compared (the original'"'"'s run did not finish), %d where the original'"'"'s run crashed, of %d calls; the longest original'"'"'s run %.1f ms\n",
-			f, same[f], known[f], differ[f], unfinished[f], crashed[f], calls[f], longest[f] | "sort"
+		printf "%s: %d same, %d same but for known differences, %d differ, %d not compared (the original'"'"'s run did not finish), %d where the original'"'"'s run crashed, %d running as the process ended, of %d calls; the longest original'"'"'s run %.1f ms\n",
+			f, same[f], known[f], differ[f], unfinished[f], crashed[f], running[f], calls[f], longest[f] | "sort"
 	close("sort")
 	for (f in same) {
 		total += calls[f]
