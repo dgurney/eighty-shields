@@ -2070,9 +2070,17 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
                     Some(0) => half,
                     _ => cx.rng.randrange_to(half + 1),
                 };
+                // Distinct keys, each where the game's insert puts it (player_hash.cpp's insert): its bucket
+                // by key_index (the key and the mask, player_hash_key_index) or the first empty one after it,
+                // round to the start.
                 let mut keys = vec![M32; size as usize];
-                for i in cx.rng.sample_indices(size as usize, used as usize) {
-                    keys[i] = cx.rng.randrange_to(0x200);
+                let chosen = cx.rng.sample_indices(0x200, used as usize);
+                for key in chosen {
+                    let mut i = (key as i64 & (size - 1)) as usize;
+                    while keys[i] != M32 {
+                        i = (i + 1) % size as usize;
+                    }
+                    keys[i] = key as i64;
                 }
                 let mut pairs = Vec::with_capacity(2 * size as usize);
                 for k in keys {
