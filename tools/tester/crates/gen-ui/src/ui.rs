@@ -1128,7 +1128,7 @@ const MOUSE: [&str; 8] = [
 /// What the mouse's earlier presses left: a double click's flag, the click's city's box part (none, or one
 /// of its three), its city and unit (none, or the world's), the left button held, and the drag's tiles (-1s
 /// where none is, else the selected unit's and a tile near it).
-fn mouse_state(cx: &mut Cx, a: i64) {
+fn mouse_state(cx: &mut Cx, a: i64) -> R<()> {
     let q = cx.ctx.get::<Query>().cloned();
     let v = cx.rng.randrange_to(2) as u8;
     cx.st.write(a + 0x4D78, &[v]);
@@ -1159,7 +1159,7 @@ fn mouse_state(cx: &mut Cx, a: i64) {
         cx.st.write(a + at, &words(&[timer, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0]));
     }
     // The interface's mouse move (its slot 0x6c), which the screen's passes the mouse on to.
-    let _ = write_table(cx, a + 0x5450, &[(0x124, "thiscall0"), (0x6C, "thiscall2")]);
+    write_table(cx, a + 0x5450, &[(0x124, "thiscall0"), (0x6C, "thiscall2")])
 }
 
 /// The end of a dragged go-to (main_screen_goto), which main_screen_draw_goto_path's caller passes it.
@@ -1439,7 +1439,7 @@ fn main_screen_keys(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let v = cx.rng.randrange_to(2) as u8;
     cx.st.write(a + 0x4E80, &[v]);
     if MOUSE.contains(&cx.ctx.function.as_str()) {
-        mouse_state(cx, a);
+        mouse_state(cx, a)?;
     }
     cx.st.write(a + 0x2E150, &[0; 0x14]);
     let unit = cx.ctx.get::<Query>().map_or(0, |q| q.unit);

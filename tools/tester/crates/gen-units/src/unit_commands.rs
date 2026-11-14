@@ -640,11 +640,12 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
             let u = cx.rng.choice(&units);
             read32(cx.st, u + 0x20)
         }
-        // The player abandoning a city, the screen's (0 to 7), and each player's count of the cities it abandoned
-        // of their people (Player::relations[by][16], player.h's abandoned_cities), which the abandonment adds to.
+        // The player abandoning a city, the screen's (1 to 7: never the barbarians, whom the load never makes a
+        // person's, limits.toml's g:screen_player), and each player's count of the cities it abandoned of their
+        // people (Player::relations[by][16], player.h's abandoned_cities), which the abandonment adds to.
         "abandon-player" => {
             let players = cx.places["players"];
-            let by = cx.rng.randrange_to(8);
+            let by = cx.rng.randrange(1, 8);
             for k in 0..32 {
                 let n = cx.rng.choice(&[0, 0, 1, 3]);
                 cx.st.write32(players + k * 0x20E4 + 0x1B0 + by * 0x4C + 0x40, n);
