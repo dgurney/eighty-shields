@@ -111,14 +111,14 @@ hi = 20
 why = "its one caller, city_form_hover_tile (0x004205b0), leaves out a tile's number of 21 or more and below 0"
 
 ["radio_list_part_attach:s1"]
-lo = 0
-hi = 600
-why = "the choices' size that the attach's callers compute (popup_show's layout), unchecked, as radio_list_attach's"
+lo = -2147483648
+hi = 2147483647
+why = "the choices' left that popup_show passes to popup_choices_set_kind (civ3/ui/popup.cpp): popup_choices_left, which the layout (civ3/ui/popup_layout.cpp) writes as a sum of the popup's fields and, framed, its x, unclamped, or the popup's text_style where it is not negative"
 
 ["radio_list_part_attach:s2"]
-lo = 0
-hi = 500
-why = "the choices' size that the attach's callers compute (popup_show's layout), unchecked, as radio_list_attach's"
+lo = -2147483648
+hi = 2147483647
+why = "the choices' top that popup_show passes to popup_choices_set_kind (civ3/ui/popup.cpp): popup_choices_top, which the layout (civ3/ui/popup_layout.cpp) writes as a sum of the popup's fields and, framed, its y, unclamped, plus the popup's button_gap after a first row of buttons"
 
 ["radio_list_part_attach:s3"]
 mask = 0x8002c
@@ -3656,14 +3656,14 @@ values = [0]
 why = "the window its attach's callers pass, their own argument, which they do not test (the list part's attach slot)"
 
 ["radio_list_attach:s1"]
-lo = 0
-hi = 600
-why = "the choices' size that the attach's callers compute (popup_show's layout), unchecked"
+lo = -2147483648
+hi = 2147483647
+why = "the choices' left that popup_show passes to popup_choices_set_kind (civ3/ui/popup.cpp): popup_choices_left, which the layout (civ3/ui/popup_layout.cpp) writes as a sum of the popup's fields and, framed, its x, unclamped, or the popup's text_style where it is not negative"
 
 ["radio_list_attach:s2"]
-lo = 0
-hi = 500
-why = "the choices' size that the attach's callers compute (popup_show's layout), unchecked"
+lo = -2147483648
+hi = 2147483647
+why = "the choices' top that popup_show passes to popup_choices_set_kind (civ3/ui/popup.cpp): popup_choices_top, which the layout (civ3/ui/popup_layout.cpp) writes as a sum of the popup's fields and, framed, its y, unclamped, plus the popup's button_gap after a first row of buttons"
 
 ["radio_list_attach:s3"]
 mask = 0x8002c
