@@ -139,30 +139,16 @@ void main_screen_draw_city_site(rc::Cpu& c, MainScreen self) {
 		}
 		// Each side a line along the tile's edge toward its neighbour, from
 		// the middle of the tile's point (the tiles wrapped once, as the
-		// map's flags say). The original also keeps the lines' bounds, which
-		// nothing reads, in min and max macros that ask the map's zoom anew
-		// for each operand they take (its slot 0x28); the bounds are kept so
-		// that the zoom is asked as often.
+		// map's flags say), by the tile's size at the map's zoom (its slot
+		// 0x28). The original also keeps the lines' bounds, which nothing
+		// reads, in min and max macros that ask the zoom anew for each
+		// operand; the getter only reads the zoom, so the rewrite asks it
+		// once a line.
 		const auto wrap = [&](int32_t v, int32_t size, uint32_t flag) {
 			if (!(map.wrap_flags() & flag)) return v;
 			return v < 0 ? v + size : v >= size ? v - size : v;
 		};
 		const auto zoomed = [&] { return static_cast<uint8_t>(virtual_at(c, sides_depth, globals::map, Map::zoomed_slot)) != 0; };
-		const auto half_width = [&] { return (zoomed() ? 0x40 : 0x80) >> 1; };
-		const auto half_height = [&] { return (zoomed() ? 0x20 : 0x40) >> 1; };
-		int32_t least_x = rd(globals::map_screen_rect + 8) - rd(globals::map_screen_rect);
-		int32_t least_y = rd(globals::map_screen_rect + 12) - rd(globals::map_screen_rect + 4);
-		int32_t most_x = 0, most_y = 0;
-		// min(bound, min(at, end())) and max(bound, max(at, end())) as the
-		// macros take them: an operand chosen is asked again.
-		const auto least = [&](int32_t& bound, int32_t at, const auto& end) {
-			const auto inner = [&] { return at < end() ? at : end(); };
-			if (!(bound < inner())) bound = inner();
-		};
-		const auto most = [&](int32_t& bound, int32_t at, const auto& end) {
-			const auto inner = [&] { return at > end() ? at : end(); };
-			if (!(bound > inner())) bound = inner();
-		};
 		for (int32_t k = 0; k < site_tiles; ++k) {
 			direct_at<map::neighbor_offset>(c, sides_depth, k, gaddr<int32_t>(dx_at), gaddr<int32_t>(dy_at));
 			const int32_t sx = wrap(rd(dx_at) + x, map.width(), Map::wraps_x);
@@ -174,16 +160,9 @@ void main_screen_draw_city_site(rc::Cpu& c, MainScreen self) {
 				if (!self.site_sides()[k][j]) continue;
 				direct_at<main_screen_tile_to_point>(c, sides_depth, the_main_screen(c), sx, sy, gaddr<int32_t>(px_at),
 				                                     gaddr<int32_t>(py_at));
-				rc::wr32(c.mem, px_at, u32(rd(px_at) + half_width()));
-				rc::wr32(c.mem, py_at, u32(rd(py_at) + half_height()));
-				const int32_t px = rd(px_at), py = rd(py_at);
-				const auto end_x = [&] { return half_width() * ox + px; };
-				const auto end_y = [&] { return half_height() * oy + py; };
-				least(least_x, px, end_x);
-				most(most_x, px, end_x);
-				least(least_y, py, end_y);
-				most(most_y, py, end_y);
-				const int32_t across = half_width(), down = half_height();
+				const bool zoom = zoomed();
+				const int32_t across = (zoom ? 0x40 : 0x80) >> 1, down = (zoom ? 0x20 : 0x40) >> 1;
+				const int32_t px = rd(px_at) + across, py = rd(py_at) + down;
 				method_at(c, sides_depth, civ3_opengl_draw_line, lines, {u32(ox * across + px), u32(py), u32(px), u32(down * oy + py)});
 			}
 		}

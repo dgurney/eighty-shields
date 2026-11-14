@@ -200,8 +200,12 @@ fn callbacks_1(t: &mut Tables) {
     // The map's art's picture's pixels and size (map_view.rs's art-renderer).
     t.callback("art_pixels", g(0, l(&[&format!("mov eax, dword ptr [{ART_PIXELS:#x}]"), "ret"])).this());
     t.callback("art_size", g(0, l(&[&format!("mov eax, dword ptr [{ART_SIZE:#x}]"), "ret"])).this());
+    // The map's zoom (Map's slot 0x28), the map_zoomed byte, as the game's getter reads it (0x005d16d0, a
+    // load of the byte and a return); unrecorded, as the name getters above: it only reads, and how often a
+    // drawing asks it is its min and max macros' and sums' (the city site's lines, the colony labels), which
+    // the rewrites do not keep.
     t.callback("map_zoom", g(0, l(&["push edx", &format!("mov edx, dword ptr [{MAP_ZOOMED:#x}]"),
-        "mov al, byte ptr [edx]", "pop edx", "ret"])).this());
+        "mov al, byte ptr [edx]", "pop edx", "ret"])).this().unrecorded());
     // A slot that mostly succeeds (ui.rs's popup-show, its slot 0x184,
     // whose error ends the showing): 0, but the queue's value when its
     // three low bits are 0.

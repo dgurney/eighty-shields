@@ -80,12 +80,10 @@ void main_screen_draw_colony_labels(rc::Cpu& c, MainScreen self, uint32_t surfac
 	method_at(c, outer, civ3_opengl_set_color, gl, {0x80000000});
 	method_at(c, outer, civ3_opengl_set_line_width, gl, {1});
 	const Map map = the_map(c);
+	// The map's zoom (its slot 0x28), which the original asks anew for each
+	// operand of the frame's and the boxes' sums; the getter only reads it,
+	// so the rewrite asks it once a label.
 	const auto zoomed = [&] { return static_cast<uint8_t>(virtual_at(c, depth, globals::map, Map::zoomed_slot)) != 0; };
-	const auto width = [&] { return zoomed() ? 0x40 : 0x80; };
-	const auto height = [&] { return zoomed() ? 0x20 : 0x40; };
-	// A tile's height's seven eighths, halved: where the box starts below the
-	// tile's top.
-	const auto below = [&] { return (height() / 4 * 7) / 2; };
 	const auto rgb565 = [&](uint32_t at) { return virtual_at(c, at, rc::rd32(c.mem, globals::jgl), 0xb4) == 1; };
 	const auto tile = [&](int32_t i) { return Tile(c, method_at(c, depth, civ3_map_tile, globals::map, {u32(i)})); };
 	const auto fill = [&](uint32_t rect, uint32_t color, uint32_t percent) {
@@ -145,15 +143,15 @@ void main_screen_draw_colony_labels(rc::Cpu& c, MainScreen self, uint32_t surfac
 		const int32_t text_width =
 			static_cast<int32_t>(method_at(c, depth, civ3_surface_text_width, surface, {good_width > owner_width ? good_text : owner_text}));
 		const int32_t half = text_width / 2, x = rd(c, px);
-		// The frame: its top, its left and right sides and its bottom, the
-		// four asks of the map's zoom before each.
+		// The tile's size, and where the box starts below its top: its
+		// height's seven eighths, halved.
+		const bool zoom = zoomed();
+		const int32_t width = zoom ? 0x40 : 0x80, below = ((zoom ? 0x20 : 0x40) / 4 * 7) / 2;
+		// The frame: its top, its left and right sides and its bottom.
 		const auto edge = [&](bool left) { return left ? -half - 0x1c : half + 5; };
 		const auto frame = [&](bool left1, int32_t dy1, bool left2, int32_t dy2) {
-			const int32_t a = width(), b = height(), e = width(), d = height();
-			const int32_t y2 = (d / 4 * 7) / 2 + top + dy2;
-			const int32_t x2 = a / 2 + edge(left2) + x;
-			const int32_t y1 = (b / 4 * 7) / 2 + top + dy1;
-			const int32_t x1 = e / 2 + edge(left1) + x;
+			const int32_t y2 = below + top + dy2, x2 = width / 2 + edge(left2) + x;
+			const int32_t y1 = below + top + dy1, x1 = width / 2 + edge(left1) + x;
 			method_at(c, depth, civ3_opengl_draw_line, gl, {u32(x1), u32(y1), u32(x2), u32(y2)});
 		};
 		frame(true, 0, false, 0);
@@ -162,10 +160,10 @@ void main_screen_draw_colony_labels(rc::Cpu& c, MainScreen self, uint32_t surfac
 		frame(true, 0x15, false, 0x15);
 		// The owner's name on its background.
 		const auto box = [&](uint32_t rect, int32_t left, int32_t right, int32_t top_by, int32_t bottom_by) {
-			const int32_t l = width() / 2 + left + x;
-			const int32_t r = width() / 2 + right + x;
-			const int32_t t = below() + top + top_by;
-			const int32_t bt = below() + top + bottom_by;
+			const int32_t l = width / 2 + left + x;
+			const int32_t r = width / 2 + right + x;
+			const int32_t t = below + top + top_by;
+			const int32_t bt = below + top + bottom_by;
 			set_rect(rect, l, r, t, bt);
 		};
 		box(name_box, -half - 4, half + 4, 0, 0xa);
