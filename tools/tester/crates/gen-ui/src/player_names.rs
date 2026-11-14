@@ -59,6 +59,7 @@ fn civilizations(cx: &mut Cx, n: i64, getters: bool) -> R<i64> {
         None
     };
     let mut data = Sparse::new((CIV_SIZE * n) as usize);
+    let mut genders = Vec::new();
     for i in 0..n {
         let at = (CIV_SIZE * i) as usize;
         if let Some(v) = vtable {
@@ -69,14 +70,22 @@ fn civilizations(cx: &mut Cx, n: i64, getters: bool) -> R<i64> {
             t.push(0);
             data.put(at + off as usize, &t);
         }
-        // The leader's gender and the civilization's grammar, which the getters publish: its gender 0 as
-        // in every scenario's records, singular or plural.
+        // The leader's gender and the civilization's grammar, which the getters publish: its gender, which the
+        // RACE reader takes unchecked (civ3/game/biq/civilization.cpp; every install's record has 0), and
+        // singular or plural.
         data.put(at + CIV_LEADER_GENDER as usize, &d(cx.rng.randrange_to(2)));
-        data.put(at + CIV_GENDER as usize, &d(0));
+        let gender = cx.rng.choice(&[0, 0, 1, 2, 7]);
+        data.put(at + CIV_GENDER as usize, &d(gender));
+        if gender != 0 {
+            genders.push(at as i64 + CIV_GENDER);
+        }
         data.put(at + CIV_PLURALITY as usize, &d(cx.rng.randrange_to(2)));
         data.put(at + CIV_ID as usize, &d(i));
     }
     let at = place_sparse(cx, &data)?;
+    for off in genders {
+        reached_bytes(cx, at + off, "a RACE record's gender, which its reader takes unchecked", 4);
+    }
     cx.st.write(cx.places["scenario_civilizations"], &d(at));
     Ok(at)
 }
