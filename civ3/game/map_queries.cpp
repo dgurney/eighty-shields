@@ -443,6 +443,10 @@ int32_t military_owner_at(Cpu& c, int32_t x, int32_t y, int32_t player, bool by_
 	return owner;
 }
 
+} // namespace civ3::map
+
+namespace civ3::path_finder {
+
 // A unit on (x, y) with a defence, but of the land a unit of 1 hit point or
 // less unless `weak_land`, and of the sea unless `weak_sea`.
 bool tile_defended(Cpu& c, int32_t x, int32_t y, bool weak_land, bool weak_sea) {
@@ -472,6 +476,10 @@ bool tile_defended(Cpu& c, int32_t x, int32_t y, bool weak_land, bool weak_sea) 
 	}
 	return false;
 }
+
+} // namespace civ3::path_finder
+
+namespace civ3::map {
 
 // The defence bonus of (x, y)'s terrain, and the river bonus where a river
 // lies on its side toward (from_x, from_y): the side of the direction from
@@ -515,5 +523,5 @@ CIV3_ADAPTER(map_colony_block, civ3::map::colony_block);
 CIV3_ADAPTER(map_colony_blocked, civ3::map::colony_blocked);
 CIV3_ADAPTER(find_nearest_city, civ3::map::nearest_city);
 CIV3_ADAPTER(map_military_owner_at, civ3::map::military_owner_at);
-CIV3_ADAPTER(path_finder_tile_defended, civ3::map::tile_defended);
+CIV3_ADAPTER(path_finder_tile_defended, civ3::path_finder::tile_defended);
 CIV3_ADAPTER(map_river_defence_bonus, civ3::map::river_defence_bonus);

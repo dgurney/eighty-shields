@@ -67,7 +67,7 @@ CIV3_HAND_WRITTEN(surface_draw_text_right_with_font);
 CIV3_HAND_WRITTEN(surface_draw_text_right_width_with_font);
 CIV3_HAND_WRITTEN(surface_draw_text_centered_at_with_font);
 CIV3_HAND_WRITTEN(city_can_draft);
-CIV3_HAND_WRITTEN(city_citizens_in_state);
+CIV3_HAND_WRITTEN(city_citizens_in_mood);
 CIV3_HAND_WRITTEN(city_net_commerce);
 CIV3_HAND_WRITTEN(feedback_stop);
 CIV3_HAND_WRITTEN(form_clear);
@@ -1001,10 +1001,10 @@ void domestic_advisor_draw_cities(rc::Cpu& c, Form self) {
 		x += 0x32;
 		style_black(c, surface);
 		line_at(divider, f, x, y);
-		const int32_t content = s32(call_method(c, civ3_city_citizens_in_state, city, {0}));
+		const int32_t content = s32(call_method(c, civ3_city_citizens_in_mood, city, {0}));
 		style(c, surface, colour(c, 0x80004479, 0x80002239));
 		line_right(number(content), x, y);
-		line_at(number(s32(call_method(c, civ3_city_citizens_in_state, city, {1}))), rd(c, self.addr + 0x3eb4), x + 4, y);
+		line_at(number(s32(call_method(c, civ3_city_citizens_in_mood, city, {1}))), rd(c, self.addr + 0x3eb4), x + 4, y);
 		x += 0x2a;
 		style(c, surface, colour(c, 0x80009131, 0x80004891));
 		line_centered(number(s32(call_method(c, civ3_city_net_commerce, city, {1, 1}))), x, y);
@@ -1213,7 +1213,7 @@ void domestic_advisor_sort(rc::Cpu& c, Form self) {
 			case 2: by_field(0x254); break;
 			case 3: by_field(0x258); break;
 			case 4: by_field(0x2c); break;
-			case 5: by_call(civ3_city_citizens_in_state, {0}); break;
+			case 5: by_call(civ3_city_citizens_in_mood, {0}); break;
 			case 6: by_call(civ3_city_net_commerce, {1, 1}); break;
 			case 7: by_call(civ3_city_net_commerce, {2, 0}); break;
 			case 8: by_field(0x138); break;
@@ -1240,7 +1240,7 @@ void domestic_advisor_sort(rc::Cpu& c, Form self) {
 			case 0xb: by_field(0x244); break;
 			case 0xc: by_field(0x248); break;
 			case 0xd: by_field(0x24c); break;
-			case 0xe: by_call(civ3_city_citizens_in_state, {1}); break;
+			case 0xe: by_call(civ3_city_citizens_in_mood, {1}); break;
 			default: break;
 			}
 		}

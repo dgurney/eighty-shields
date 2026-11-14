@@ -538,4 +538,4 @@ CIV3_ADAPTER(wonder_movie_click, civ3::cities::wonder_movie_click);
 CIV3_ADAPTER(city_confirm_production_switch, civ3::cities::confirm_production_switch);
 CIV3_ADAPTER(city_show_production_done, civ3::cities::show_production_done);
 CIV3_ADAPTER(main_screen_wonder_started, civ3::ui::main_screen_wonder_started);
-CIV3_ADAPTER(player_wonder_built, civ3::players::wonder_golden_age);
+CIV3_ADAPTER(player_wonder_golden_age, civ3::players::wonder_golden_age);

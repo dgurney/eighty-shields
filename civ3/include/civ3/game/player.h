@@ -474,7 +474,7 @@ struct Player : View<Player, PlayerLayout> {
 		review_units = 0x3c,               // (): its units woken, disbanded and upgraded (players::review_units)
 		begin_turn = 0x40,                 // (): players::begin_turn
 		recompute_landmasses = 0x44,       // (targets): its landmasses' threats and targets (players::recompute_landmasses)
-		cities_method_4c = 0x48,           // (): each of its cities' virtual method 0x4c
+		cities_rush_unit = 0x48,           // (): each of its cities' rush_unit (players::cities_rush_unit)
 		weakest_target_city = 0x4c,        // (landmass) -> the id of its foes' weakest city on it, or -1 (players::weakest_target_city)
 		slot_50 = 0x50,                    // ()
 		tech_value = 0x54,                 // (tech, ai, noise) -> the AI's value of the tech (players::tech_value)
@@ -988,7 +988,7 @@ bool tech_reachable(rc::Cpu& c, Player p, int32_t tech);
 int32_t set_research(rc::Cpu& c, Player p, int32_t tech);
 uint8_t is_enemy_unit(rc::Cpu& c, Player p, Unit u);
 void set_capital(rc::Cpu& c, Player p, City city);
-void cities_method_4c(rc::Cpu& c, Player p);
+void cities_rush_unit(rc::Cpu& c, Player p);
 int32_t best_unit(rc::Cpu& c, Player p);
 int32_t strategy_units_on(rc::Cpu& c, Player p, int32_t strategy, int32_t landmass);
 int32_t best_tech_from(rc::Cpu& c, Player p, int32_t other);
@@ -1128,7 +1128,7 @@ CIV3_NATIVE(thiscall, civ3::players::has_tech, player_has_tech);
 CIV3_NATIVE(thiscall, civ3::players::count_aggression, player_count_aggression);
 CIV3_NATIVE(thiscall, civ3::players::unit_type_lost, player_unit_type_lost);
 CIV3_NATIVE(thiscall, civ3::players::hut_unit_type, player_hut_unit_type);
-CIV3_NATIVE(thiscall, civ3::players::tech_chain_depth, player_tech_depth);
+CIV3_NATIVE(thiscall, civ3::players::tech_chain_depth, player_tech_chain_depth);
 CIV3_NATIVE(thiscall, civ3::players::create_city, player_create_city);
 CIV3_NATIVE(thiscall, civ3::players::next_city_name, player_next_city_name);
 CIV3_NATIVE(thiscall, civ3::players::capture_city, player_capture_city);
@@ -1204,7 +1204,7 @@ CIV3_NATIVE(thiscall, civ3::players::start_revolution, player_start_revolution);
 CIV3_NATIVE(thiscall, civ3::players::war_weariness, player_war_weariness);
 CIV3_NATIVE(thiscall, civ3::players::update_war_weariness, player_update_war_weariness);
 CIV3_NATIVE(thiscall, civ3::players::start_golden_age, player_start_golden_age);
-CIV3_NATIVE(thiscall, civ3::players::wonder_golden_age, player_wonder_built);
+CIV3_NATIVE(thiscall, civ3::players::wonder_golden_age, player_wonder_golden_age);
 CIV3_NATIVE(thiscall, civ3::players::set_science_age, player_set_science_age);
 CIV3_NATIVE(thiscall, civ3::players::update_cities_and_units, player_update_cities_and_units);
 CIV3_NATIVE(thiscall, civ3::players::place_barbarian_camp, player_place_barbarian_camp);
@@ -1307,7 +1307,7 @@ CIV3_NATIVE(thiscall, civ3::players::tech_reachable, player_tech_reachable);
 CIV3_NATIVE(thiscall, civ3::players::set_research, player_set_research);
 CIV3_NATIVE(thiscall, civ3::players::is_enemy_unit, player_is_enemy_unit);
 CIV3_NATIVE(thiscall, civ3::players::set_capital, player_set_capital);
-CIV3_NATIVE(thiscall, civ3::players::cities_method_4c, player_cities_method_4c);
+CIV3_NATIVE(thiscall, civ3::players::cities_rush_unit, player_cities_rush_unit);
 CIV3_NATIVE(thiscall, civ3::players::best_unit, player_best_unit);
 CIV3_NATIVE(thiscall, civ3::players::strategy_units_on, player_strategy_units_on);
 CIV3_NATIVE(thiscall, civ3::players::best_tech_from, player_best_tech_from);

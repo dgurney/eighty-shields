@@ -12,7 +12,7 @@
 #include "civ3/game/tile.h"
 #include "civ3/override.h"
 
-CIV3_HAND_WRITTEN(city_citizens_in_state);
+CIV3_HAND_WRITTEN(city_citizens_in_mood);
 CIV3_RECOMPILED(replay_add);
 CIV3_HAND_WRITTEN(dataio_construct);
 CIV3_HAND_WRITTEN(dataio_destruct);
@@ -45,13 +45,13 @@ constexpr int32_t lake = 0xb;
 constexpr uint32_t location_points = 9;
 // The kinds of replay entries of a victory location: taken and lost.
 constexpr uint32_t replay_location_taken = 0xb, replay_location_lost = 0xc;
-// The citizens' moods that city_citizens_in_state counts.
+// The citizens' moods that city_citizens_in_mood counts.
 constexpr uint32_t mood_happy = 0, mood_unhappy = 2, mood_resisting = 3;
 // The players' loops of the history, all 32 slots.
 constexpr uint32_t player_slots = Player::count;
 
 int32_t citizens_in(Cpu& c, City city, uint32_t mood) {
-	return static_cast<int32_t>(civ3::call_method(c, civ3_city_citizens_in_state, city.addr, {mood}));
+	return static_cast<int32_t>(civ3::call_method(c, civ3_city_citizens_in_mood, city.addr, {mood}));
 }
 
 // Where the victories go to alliances: the scenario has alliances and an

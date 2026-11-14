@@ -34,7 +34,7 @@ CIV3_RECOMPILED(play_sound_effect);
 CIV3_HAND_WRITTEN(player_color);
 CIV3_HAND_WRITTEN(city_has_hud_icon);
 CIV3_HAND_WRITTEN(city_draw_hud_icon);
-CIV3_HAND_WRITTEN(city_citizens_in_state);
+CIV3_HAND_WRITTEN(city_citizens_in_mood);
 CIV3_HAND_WRITTEN(player_food_cost_factor);
 CIV3_HAND_WRITTEN(player_gnp);
 CIV3_RECOMPILED(opengl_init);
@@ -136,8 +136,8 @@ double demographics_approval(rc::Cpu& c, D, gaddr<int32_t> rank) {
 	each_city(c, [&](City city) {
 		const int32_t size = city.population().size();
 		citizens[city.owner()] += size;
-		const int32_t idle = static_cast<int32_t>(call_method(c, civ3_city_citizens_in_state, city.addr, {2}));
-		const int32_t content = static_cast<int32_t>(call_method(c, civ3_city_citizens_in_state, city.addr, {0}));
+		const int32_t idle = static_cast<int32_t>(call_method(c, civ3_city_citizens_in_mood, city.addr, {2}));
+		const int32_t content = static_cast<int32_t>(call_method(c, civ3_city_citizens_in_mood, city.addr, {0}));
 		float& r = rate[city.owner()];
 		r = static_cast<float>(static_cast<double>(size - idle + content) + r);
 	});

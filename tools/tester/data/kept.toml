@@ -545,7 +545,7 @@ city_cheapest_defender_order = { frame = [], registers = [] }
 city_citizen_at = { frame = [], registers = [] }
 city_citizen_count = { frame = [], registers = [] }
 city_citizen_menu = { frame = [], registers = [] }
-city_citizens_in_state = { frame = [], registers = [] }
+city_citizens_in_mood = { frame = [], registers = [] }
 city_compute_corrupted_yield = { frame = [], registers = [] }
 city_confirm_production_switch = { frame = [], registers = [] }
 city_construct = { frame = [], registers = [] }
@@ -2734,7 +2734,7 @@ player_choose_research = { frame = [], registers = [] }
 player_cities_corruption = { frame = [], registers = ["ecx"] }
 player_cities_gold = { frame = [], registers = [] }
 player_cities_luxury_upkeep = { frame = [], registers = [] }
-player_cities_method_4c = { frame = [], registers = [] }
+player_cities_rush_unit = { frame = [], registers = [] }
 player_cities_science = { frame = [], registers = ["ecx"] }
 player_city_for_message = { frame = [], registers = [] }
 player_city_value = { frame = [], registers = [] }
@@ -2933,7 +2933,7 @@ player_strategy_units_on = { frame = [], registers = [] }
 player_suggest_research = { frame = [], registers = [] }
 player_take_goody_hut = { frame = [], registers = [] }
 player_tech_cost = { frame = [], registers = [] }
-player_tech_depth = { frame = [], registers = [] }
+player_tech_chain_depth = { frame = [], registers = [] }
 player_tech_reachable = { frame = [], registers = [] }
 player_tech_to_make_up = { frame = [], registers = [] }
 player_text_color = { frame = [], registers = [] }
@@ -2964,7 +2964,7 @@ player_war_count = { frame = [], registers = [] }
 player_war_target_value = { frame = [], registers = [] }
 player_war_weariness = { frame = [], registers = [] }
 player_weakest_target_city = { frame = [], registers = [] }
-player_wonder_built = { frame = [], registers = [] }
+player_wonder_golden_age = { frame = [], registers = [] }
 player_workers_at = { frame = [], registers = [] }
 player_would_trade_tech = { frame = [], registers = [] }
 player_would_yield_to_demand = { frame = [], registers = [] }

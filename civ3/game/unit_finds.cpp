@@ -961,7 +961,7 @@ uint8_t capture_units(rc::Cpu& c, Unit u, int32_t x, int32_t y, int32_t player) 
 
 CIV3_ADAPTER(player_hut_kind, civ3::players::hut_kind);
 CIV3_ADAPTER(player_hut_unit_type, civ3::players::hut_unit_type);
-CIV3_ADAPTER(player_tech_depth, civ3::players::tech_chain_depth);
+CIV3_ADAPTER(player_tech_chain_depth, civ3::players::tech_chain_depth);
 CIV3_ADAPTER(player_hut_outcome, civ3::players::hut_outcome);
 CIV3_ADAPTER(player_take_goody_hut, civ3::players::take_goody_hut);
 CIV3_ADAPTER(player_capture_camp, civ3::players::capture_camp);

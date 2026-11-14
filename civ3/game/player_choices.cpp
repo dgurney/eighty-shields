@@ -126,8 +126,9 @@ void set_capital(rc::Cpu& c, Player p, City city) {
 	}
 }
 
-// Each of its cities' slot 0x4c, the list read anew after each.
-void cities_method_4c(rc::Cpu& c, Player p) {
+// Each of its cities' rush_unit (their slot 0x4c), the list read anew after
+// each.
+void cities_rush_unit(rc::Cpu& c, Player p) {
 	for (int32_t i = 0; i <= the_city_list(c).last(); ++i)
 		if (const City city = find_city(the_city_list(c), i); city && int32_t{city.owner()} == p.id())
 			call_virtual(c, city.addr, City::rush_unit);
@@ -286,7 +287,7 @@ CIV3_ADAPTER(player_tech_reachable, civ3::players::tech_reachable);
 CIV3_ADAPTER(player_set_research, civ3::players::set_research);
 CIV3_ADAPTER(player_is_enemy_unit, civ3::players::is_enemy_unit);
 CIV3_ADAPTER(player_set_capital, civ3::players::set_capital);
-CIV3_ADAPTER(player_cities_method_4c, civ3::players::cities_method_4c);
+CIV3_ADAPTER(player_cities_rush_unit, civ3::players::cities_rush_unit);
 CIV3_ADAPTER(player_best_unit, civ3::players::best_unit);
 CIV3_ADAPTER(player_strategy_units_on, civ3::players::strategy_units_on);
 CIV3_ADAPTER(player_best_tech_from, civ3::players::best_tech_from);

@@ -80,7 +80,7 @@ CIV3_HAND_WRITTEN(city_can_take_outside_shields);
 CIV3_HAND_WRITTEN(city_improvement_shields);
 CIV3_HAND_WRITTEN(wonder_movie_play);
 CIV3_RECOMPILED(popup_form_set_text);
-CIV3_HAND_WRITTEN(player_wonder_built);
+CIV3_HAND_WRITTEN(player_wonder_golden_age);
 CIV3_RECOMPILED(player_can_research);
 CIV3_RECOMPILED(mp_unlock_technology);
 CIV3_HAND_WRITTEN(trade_net_recompute_city_connections);
@@ -795,7 +795,7 @@ void add_or_remove_improvement(rc::Cpu& c, City city, int32_t b, uint32_t add, u
 				Field<int32_t> score_too = owner_field<int32_t>(c, city, globals::players_unknown_15b8);
 				score_too = plus(times(building(c, b).cost(), multiplier), score_too);
 			}
-			player_method(civ3_player_wonder_built, {});
+			player_method(civ3_player_wonder_golden_age, {});
 		}
 		if (building(c, b).wonder_flags() & Building::two_free_advances) {
 			int32_t last = -1;

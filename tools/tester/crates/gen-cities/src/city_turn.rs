@@ -302,7 +302,7 @@ pub const FIRST: &[&str] = &[
     "turn-culture",
     "phase-player",
     "phase-builder",
-    "phase-cities-4c",
+    "phase-cities-rush",
     "phase-auto",
     "phase-culture",
     "phase-spawner",
@@ -1862,8 +1862,8 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             builds_world(cx, id)?;
             int(player)
         }
-        "phase-cities-4c" => {
-            // The cities' slot 0x4c, which the player's slot 0x48 calls on each of its cities: a method of
+        "phase-cities-rush" => {
+            // The cities' rush_unit (slot 0x4c), which the player's slot 0x48 calls on each of its cities: a method of
             // theirs, here a callback.
             let player = phase_world(cx, edge)?;
             let q = query(cx.ctx).clone();
@@ -3530,7 +3530,7 @@ pub fn module() -> Module {
             phase("phase-embargoer", PHASE_EDGES),
             phase("phase-proposer", PHASE_EDGES),
             phase("phase-builder", PHASE_EDGES),
-            phase("phase-cities-4c", PHASE_EDGES),
+            phase("phase-cities-rush", PHASE_EDGES),
             phase("phase-auto", PHASE_EDGES),
             phase("phase-culture", PHASE_EDGES),
             phase("phase-spawner", PHASE_EDGES),

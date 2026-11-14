@@ -24,7 +24,7 @@ CIV3_HAND_WRITTEN(is_multiplayer);
 CIV3_RECOMPILED(advisor_close);
 CIV3_RECOMPILED(mp_send_diplomacy);
 CIV3_RECOMPILED(player_recompute_landmasses);
-CIV3_HAND_WRITTEN(player_cities_method_4c);
+CIV3_HAND_WRITTEN(player_cities_rush_unit);
 CIV3_HAND_WRITTEN(trade_net_recompute_player_connections);
 CIV3_HAND_WRITTEN(trade_net_recompute_resources);
 CIV3_HAND_WRITTEN(player_civ_formal_name);
@@ -359,8 +359,8 @@ void declare_war(Cpu& c, Player p, int32_t q, int32_t reason) {
 	const Player victim = player_at(c, q);
 	call_method(c, civ3_player_recompute_landmasses, victim.addr, {1});
 	call_virtual(c, p.addr, Player::recompute_landmasses, {1});
-	if (!human(c, player_id(c, q))) call_method(c, civ3_player_cities_method_4c, victim.addr);
-	if (!human(c, p.id())) call_virtual(c, p.addr, Player::cities_method_4c);
+	if (!human(c, player_id(c, q))) call_method(c, civ3_player_cities_rush_unit, victim.addr);
+	if (!human(c, p.id())) call_virtual(c, p.addr, Player::cities_rush_unit);
 }
 
 // Ends the deals between it and q: each of q's deals with it and its deals

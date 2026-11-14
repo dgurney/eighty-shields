@@ -193,7 +193,7 @@ CIV3_ADAPTER(city_resisting_citizens, civ3::cities::resisting_citizens);
 CIV3_ADAPTER(city_citizen_count, civ3::cities::citizen_count);
 CIV3_ADAPTER(city_count_citizens_of_race, civ3::cities::count_citizens_of_race);
 CIV3_ADAPTER(city_specialists_of, civ3::cities::specialists_of);
-CIV3_ADAPTER(city_citizens_in_state, civ3::cities::citizens_in_mood);
+CIV3_ADAPTER(city_citizens_in_mood, civ3::cities::citizens_in_mood);
 CIV3_ADAPTER(city_idle_workers, civ3::cities::idle_workers);
 
 // Its citizens of its owner's race (at the players_ globals, as the

@@ -21,7 +21,7 @@ fn game_stubs_1_0(t: &mut Tables) {
     t.game("wonder_movie_play", g(2, rl(&["ret 8"])).this().game());
     t.game("popup_form_set_text", g(6,
         l(&["jmp C_popup_text"])).this().unrecorded().game().callbacks(&["popup_text"]));
-    t.game("player_wonder_built", g(0, rl(&["ret"])).this().game());
+    t.game("player_wonder_golden_age", g(0, rl(&["ret"])).this().game());
     // Whether a player can research a tech: 0 or 1 in eax, as the game's
     // gives it, which its callers test whole (the AI's production choice); but in the
     // negotiations' world (marks::city_turn::IMPORTS_MARK_AT) never one it knows (the

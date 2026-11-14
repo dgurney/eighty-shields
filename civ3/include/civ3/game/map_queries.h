@@ -64,14 +64,20 @@ City nearest_city(rc::Cpu& c, int32_t x, int32_t y, int32_t owner, int32_t landm
 // The owner of the first unit of combat on (x, y) that `player` sees where
 // `by_sight`, or -1.
 int32_t military_owner_at(rc::Cpu& c, int32_t x, int32_t y, int32_t player, bool by_sight);
-// Whether a unit with a defence holds (x, y): of the land or the sea one of
-// more than a hit point unless `weak_land` or `weak_sea`.
-bool tile_defended(rc::Cpu& c, int32_t x, int32_t y, bool weak_land, bool weak_sea);
 // The terrain's defence bonus at (x, y), and the river bonus of a river on
 // its side toward (from_x, from_y).
 int32_t river_defence_bonus(rc::Cpu& c, int32_t from_x, int32_t from_y, int32_t x, int32_t y);
 
 } // namespace civ3::map
+
+namespace civ3::path_finder {
+
+// Whether a unit with a defence holds (x, y): of the land or the sea one of
+// more than a hit point unless `weak_land` or `weak_sea`. A method of the
+// path finder's that reads nothing of it.
+bool tile_defended(rc::Cpu& c, int32_t x, int32_t y, bool weak_land, bool weak_sea);
+
+} // namespace civ3::path_finder
 
 CIV3_NATIVE(stdcall, civ3::map::direction, map_direction);
 CIV3_NATIVE(thiscall, civ3::map::sea_direction, map_sea_direction);
@@ -87,5 +93,5 @@ CIV3_NATIVE(thiscall, civ3::map::colony_block, map_colony_block);
 CIV3_NATIVE(thiscall, civ3::map::colony_blocked, map_colony_blocked);
 CIV3_NATIVE(cdecl, civ3::map::nearest_city, find_nearest_city);
 CIV3_NATIVE(cdecl, civ3::map::military_owner_at, map_military_owner_at);
-CIV3_NATIVE(stdcall, civ3::map::tile_defended, path_finder_tile_defended);
+CIV3_NATIVE(stdcall, civ3::path_finder::tile_defended, path_finder_tile_defended);
 CIV3_NATIVE(cdecl, civ3::map::river_defence_bonus, map_river_defence_bonus);

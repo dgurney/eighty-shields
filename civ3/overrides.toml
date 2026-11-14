@@ -8211,11 +8211,11 @@ states = 2048
 returns = "none"
 level = "native"
 
-# Each of its cities' virtual method 0x4c: the player's slot 0x48, which
+# Each of its cities' rush_unit (their slot 0x4c): the player's slot 0x48, which
 # the declaration of war calls directly on an AI it declares war on.
-[player_cities_method_4c]
+[player_cities_rush_unit]
 address = 0x00448790
-args = ["ecx=phase-cities-4c"]
+args = ["ecx=phase-cities-rush"]
 globals = { map = "map-world" }
 returns = "none"
 level = "native"
@@ -8442,7 +8442,7 @@ level = "native"
 
 # A tech or a prerequisite of one, -1 for none, from the depth 1 that the
 # hut passes (civ3/game/unit_finds.cpp) and one more each step down.
-[player_tech_depth]
+[player_tech_chain_depth]
 address = 0x00561620
 args = ["ecx=move-owner", "one-of:-1,0,1,3,6", "one-of:1,2"]
 globals = { map = "map-world" }
@@ -10788,7 +10788,7 @@ args = ["ecx=turn-city", "only-of:0,1,2"]
 globals = { map = "map-world" }
 level = "native"
 
-[city_citizens_in_state]
+[city_citizens_in_mood]
 address = 0x004bdd90
 args = ["ecx=turn-city", "only-of:0,1,2,3"]
 globals = { map = "map-world" }
@@ -11530,7 +11530,7 @@ globals = { advisors = "image" }
 returns = "none"
 level = "readable"
 
-[player_wonder_built]
+[player_wonder_golden_age]
 address = 0x0055c9a0
 args = ["ecx=phase-player"]
 globals = { map = "map-world" }

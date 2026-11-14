@@ -26,7 +26,7 @@ CIV3_HAND_WRITTEN(city_draft);
 CIV3_HAND_WRITTEN(city_hurry);
 CIV3_HAND_WRITTEN(city_order_turns);
 CIV3_HAND_WRITTEN(city_shields_toward_order);
-CIV3_HAND_WRITTEN(city_citizens_in_state);
+CIV3_HAND_WRITTEN(city_citizens_in_mood);
 CIV3_HAND_WRITTEN(city_reaches_capital);
 CIV3_HAND_WRITTEN(best_specialist);
 CIV3_HAND_WRITTEN(city_specialists_of);
@@ -250,7 +250,7 @@ void ai_manage(Cpu& c, City city) {
 		    turns() > 3)
 			return hurry(5);
 		if (r().culture() > 0 && city.culture_income() <= times(r().culture(), 2) && turns() > 4) return hurry(4);
-		if (r().happy() > 0 && static_cast<int32_t>(method_at(c, depth, civ3_city_citizens_in_state, city.addr, {2})) > 0 && turns() > 4)
+		if (r().happy() > 0 && static_cast<int32_t>(method_at(c, depth, civ3_city_citizens_in_mood, city.addr, {2})) > 0 && turns() > 4)
 			return hurry(6);
 		const biq::Building b = r();
 		if (!(b.flags() & 0x16) && !(b.flags() & 0x3800500) && b.culture() <= 0 && b.production() <= 0 && b.happy() <= 0) return;

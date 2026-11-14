@@ -569,7 +569,7 @@ fn game_stubs_0_4(t: &mut Tables) {
         &format!("cmp dword ptr [{:#x}], {:#x}", unit_move::CITY_MADE, unit_move::CITY_MADE_MARK), "jne 5f", "4:"]),
         &world_object(unit_move::HUT_CITY), &l(&["5:", "ret 24"])])).this().game());
     t.game("player_hut_unit_type", g(2, rl(&["ret 8"])).this().game());
-    t.game("player_tech_depth", g(2, rl(&["ret 8"])).this().game());
+    t.game("player_tech_chain_depth", g(2, rl(&["ret 8"])).this().game());
     t.game("mp_send_city", g(2, rl(&["ret 8"])).this().game());
     t.game("mp_send_city_owner", g(2, rl(&["ret 8"])).this().game());
     t.game("mp_send_city_name", g(2, rl(&["ret 8"])).this().game());
@@ -694,9 +694,9 @@ fn game_stubs_0_6(t: &mut Tables) {
     t.game("player_trade_route_to", g(2, rl(&["ret 8"])).this().game());
     t.game("mp_send_diplomacy", g(4, rl(&["ret 16"])).this().game());
     // What contact, war and peace call (diplomacy_war.cpp): an AI's cities'
-    // method 0x4c and its end of its deals (the slots 0x48 and 0x70, called
+    // rush_unit and its end of its deals (the slots 0x48 and 0x70, called
     // directly).
-    t.game("player_cities_method_4c", g(0, rl(&["ret"])).this().game());
+    t.game("player_cities_rush_unit", g(0, rl(&["ret"])).this().game());
     t.game("player_expire_deals", g(0, rl(&["ret"])).this().game());
     t.game("game_end", g(2, rl(&["ret"])).game());
     t.game("mp_close", g(0, rl(&["ret"])).game());

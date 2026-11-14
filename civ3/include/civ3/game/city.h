@@ -920,7 +920,7 @@ CIV3_NATIVE(thiscall, civ3::cities::count_citizens_of_race, city_count_citizens_
 CIV3_NATIVE(thiscall, civ3::cities::has_barracks, city_has_barracks);
 CIV3_NATIVE(thiscall, civ3::cities::can_conduct_espionage, city_can_conduct_espionage);
 CIV3_NATIVE(thiscall, civ3::cities::specialists_of, city_specialists_of);
-CIV3_NATIVE(thiscall, civ3::cities::citizens_in_mood, city_citizens_in_state);
+CIV3_NATIVE(thiscall, civ3::cities::citizens_in_mood, city_citizens_in_mood);
 CIV3_NATIVE(thiscall, civ3::cities::idle_workers, city_idle_workers);
 CIV3_NATIVE(thiscall, civ3::cities::worker_of_tile, city_worker_of_tile);
 CIV3_NATIVE(thiscall, civ3::citizens::is_specialist, citizen_is_specialist);

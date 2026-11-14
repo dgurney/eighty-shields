@@ -438,7 +438,7 @@ fn returns_1(d: &mut OrdMap<&'static str, Returns>) {
         "a cost, at least 1: a PRTO's shield cost (1000 at most, data/limits.toml) times its difficulty's cost factor / 10 (20 at most in the install's files)"));
     d.insert("player_optimal_city_count", span(1, MOST, "at least 1 (players::optimal_city_count)"));
     d.insert("player_research_turns", span(0, 0x270f, "0 for no tech, else at least 1, 9999 without science"));
-    d.insert("player_tech_depth", count("a tech's depth"));
+    d.insert("player_tech_chain_depth", count("a tech's depth"));
     d.insert("player_anarchy_length", span(1, MOST, "the turns of anarchy"));
     d.insert("trade_net_resource_amount", count("a count of the resource"));
     d.insert("tile_mining_bonus", count("a TERR record's mining bonus"));
