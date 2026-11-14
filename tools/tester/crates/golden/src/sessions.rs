@@ -15,6 +15,8 @@ pub struct Session {
     pub seed: Option<String>,
     pub seeded: Vec<String>,
     pub removes: Option<String>,
+    /// Lines its overlay's conquests.ini has after Latest Save, as `Key=Value`.
+    pub ini: Vec<String>,
     pub script: String,
     /// Its arguments as written, expanded: `--list` prints them.
     pub args: Vec<(String, String)>,
@@ -150,7 +152,7 @@ fn repeats(text: &str) -> Result<String, String> {
     Ok(out)
 }
 
-const KEYS: [&str; 7] = ["save", "autosaves", "saved", "seed", "seeded", "removes", "script"];
+const KEYS: [&str; 8] = ["save", "autosaves", "saved", "seed", "seeded", "removes", "ini", "script"];
 
 /// The arguments of a session's line: ` key=` starts one, so a value may have spaces.
 fn session_args(text: &str) -> Vec<(&str, &str)> {
@@ -238,6 +240,7 @@ fn session(names: &Names, line: &str) -> Result<Session, String> {
             "seed" => s.seed = Some(value.clone()),
             "seeded" => s.seeded = value.split_whitespace().map(str::to_owned).collect(),
             "removes" => s.removes = Some(value.clone()),
+            "ini" => s.ini = value.split_whitespace().map(str::to_owned).collect(),
             _ => s.script = value.clone(),
         }
         s.args.push((key.to_owned(), value));
@@ -281,13 +284,14 @@ mod tests {
              a = hash$(twice b)\n\
              a += ;wait 3\n\
              for k in 1 2: a += ;key F$k\n\
-             session one 2 autosaves=0 saved=2 removes=Some file.SAV script=$a;save=not an argument\n",
+             session one 2 autosaves=0 saved=2 removes=Some file.SAV ini=A=1 B=2 script=$a;save=not an argument\n",
         )
         .unwrap();
         assert_eq!(s[0].script, "hash;key b;key b;wait 3;key F1;key F2;save=not an argument");
         assert_eq!(s[0].autosaves, 0);
         assert_eq!(s[0].saved, 2);
         assert_eq!(s[0].removes.as_deref(), Some("Some file.SAV"));
+        assert_eq!(s[0].ini, ["A=1", "B=2"]);
     }
 
     #[test]

@@ -1,8 +1,8 @@
 //! Plays sessions: each in its own overlay, in parallel, under the machine's lock.
 //!
 //! Nothing in the install is modified: the save and all of the game's writes live in
-//! the overlay. Its own conquests.ini keeps the install's preferences out of the run,
-//! and its "Latest Save" opens the Load dialog in a folder that holds only this save,
+//! the overlay. Its own conquests.ini keeps the install's preferences out of the run
+//! but for the lines the session names (`ini`), and its "Latest Save" opens the Load dialog in a folder that holds only this save,
 //! so the install's saves don't affect the hashes either. An empty Hall of Fame (a
 //! line per score) hides the install's, and an empty campaigns' record, which the
 //! game cannot map and so makes anew as it starts (#165), the install's. The overlay
@@ -84,15 +84,19 @@ fn set_up(s: &Session, o: &Options, overlay: &Path) -> Result<(), String> {
         let path = conquests.join(f);
         io(&path, std::fs::write(&path, b""))?;
     }
-    let ini = if let Some(sav) = &s.save {
+    let mut ini = if let Some(sav) = &s.save {
         let dir = conquests.join("Saves/Golden");
         io(&dir, std::fs::create_dir_all(&dir))?;
         let from = o.repo.join(sav);
         io(&from, std::fs::copy(&from, dir.join("golden.SAV")))?;
-        &b"[Conquests]\r\nLatest Save=C:\\Civ3\\Conquests\\Saves\\Golden\\golden\r\n"[..]
+        b"[Conquests]\r\nLatest Save=C:\\Civ3\\Conquests\\Saves\\Golden\\golden\r\n".to_vec()
     } else {
-        &b"[Conquests]\r\n"[..]
+        b"[Conquests]\r\n".to_vec()
     };
+    for line in &s.ini {
+        ini.extend_from_slice(line.as_bytes());
+        ini.extend_from_slice(b"\r\n");
+    }
     let path = conquests.join("conquests.ini");
     io(&path, std::fs::write(&path, ini))?;
     // The autosaves the overlay starts with, of these years AD.

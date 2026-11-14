@@ -1118,8 +1118,12 @@ functions and sites of the game's exe.
   `cityviewspy`), the main screen's orders, keys and menus that the others
   don't use (`orders`), the tutorial's lessons (`tutorial`), the Player
   Setup's controls and the Credits (`setup`), the military advisor's
-  captured and lost units (`militarytaken`, `militarylost`) and a wonder's
-  movie (`wondermovie`). It hashes the game's autosaves too, the saves made through the
+  captured and lost units (`militarytaken`, `militarylost`), a wonder's
+  movie (`wondermovie`), the tile menu's and the group's commands, the
+  advisors' founding sort and unused resources, a group rebase and leaving
+  the game (`commands`), an irrigation and a helicopter's unloading
+  (`unload`), a spaceship part queued (`spacequeue`) and the Mayan
+  calendar, which an overlay's preference turns on (`mayan`). It hashes the game's autosaves too, the saves made through the
   Save dialog, and the Hall of Fame's high
   scores and the campaigns' record that a session leaves, from empty files that hide
   the install's. The sessions are defined in `tools/tests/golden-sessions.txt`;

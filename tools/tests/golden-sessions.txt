@@ -6,7 +6,8 @@
 #   for v in a b c: line     the line for each word, with $v
 #   def name p q = text      a text with parameters, used as $(name 1 2)
 #   session <name> <hashes> [save=<save>] [autosaves=<n>] [saved=<n>]
-#           [seed=<save> seeded=<years>] [removes=<autosave>] script=<text>
+#           [seed=<save> seeded=<years>] [removes=<autosave>] [ini=<lines>]
+#           script=<text>
 #
 # In a text, $name and $(name args) are what they name so far, n*{text} is the
 # text n times, and $(world size barbarians land climate temperature age seed)
@@ -18,8 +19,9 @@
 # value and screen hashes, `autosaves` autosaves (one by default) and `saved`
 # saves that the Save dialog made in the Saves folder (none by default), from an
 # overlay that starts with copies of `seed` as the autosaves of the years AD
-# `seeded`, and fails where the autosave `removes` is still there at the end. The
-# sessions are reported in this order.
+# `seeded`, and fails where the autosave `removes` is still there at the end; its
+# overlay's conquests.ini has the `ini` lines (space-separated Key=Value) after
+# Latest Save. The sessions are reported in this order.
 #
 # A session's arguments, expanded, are all of this file that its results
 # depend on: the stack audit keeps each session's logs by them, the files they
@@ -462,6 +464,16 @@
 # - wondermovie: saves/rome_golden_ages.SAV: Sun Tzu's Art of War completes
 #   at the end of the turn, and the wonder's movie takes the mouse's moves
 #   and a click (its Civilopedia entry).
+# - commands: saves/xerxes_espionage.SAV: the tile menu's Wake All, a city's
+#   continental rally point, a foreign unit's entry, the group's go-to and
+#   rebase, the domestic advisor's sort by founding, the trade advisor's
+#   unused resources, a railroad's go-to and the game menu's New Game.
+# - unload: saves/rome_unit_actions.SAV: the units' control panel toggled, an
+#   irrigation, a Helicopter loaded and unloaded.
+# - spacequeue: saves/celts_space_race.SAV: a spaceship part queued in a city
+#   from the spaceship's screen.
+# - mayan: Quick Start under the Mayan calendar (FDTPrefs in the overlay's
+#   conquests.ini).
 
 # Main menu -> Load Game -> OK (on the preselected save) -> dismiss the
 # summary, then end the turn and sample the state while the AI moves. The
@@ -1625,3 +1637,43 @@ session militarylost 1 autosaves=0 save=saves/doomstack_almost_dead.sav script=$
 wondermovie = $load;hash;key shift+RETURN;wait idle;key RETURN;wait idle;move 500 200;wait idle;move 520 220
 wondermovie += ;wait idle;click 500 200;wait idle;key ESCAPE;wait idle9*{;key RETURN;wait idle};hash;quit
 session wondermovie 2 save=saves/rome_golden_ages.SAV script=$wondermovie
+
+# commands: Pasargadae's units woken (Wake All), its continental rally point
+# cleared and set; a Chinese Galleon's entry in a tile's menu (contact) and
+# Escape; the go-to's mode left by the next unit (g, w); Persepolis' units
+# woken, and its two Infantry sent by the group's button to a tile three away,
+# where the group ends its move; the domestic advisor sorted by founding, down
+# and up (Shift on Cities); the trade advisor's unused resources clicked; a
+# Bomber of Pasargadae's rebased with the group's button to Persepolis. The turn
+# ends: a captured Worker by Seville, picked from the military advisor and its
+# tile's menu, takes a railroad's go-to (Ctrl+Shift+R), and the game menu's New
+# Game leaves the game ("Yes, immediately!").
+commands = $load;hash;click 500 385 right;wait idle;click 540 469;wait idle;click 500 385 right;wait idle
+commands += ;click 603 690;wait idle;click 500 385 right;wait idle;click 597 673;wait idle;move 380 260
+commands += ;wait idle;click 380 260;wait idle;click 885 425 right;wait idle;click 820 468;wait idle
+commands += ;key ESCAPE;wait idle;key g;wait idle;key w;wait idle;click 380 190 right;wait idle;click 450 336
+commands += ;wait idle;click 868 627;wait idle;move 300 420;wait idle;click 300 420;wait idle;hash;key F1
+commands += ;wait idle;keydown shift;click 133 262;wait idle;click 133 262;wait idle;keyup shift;hash
+commands += ;key ESCAPE;wait idle;key F2;wait idle;move 400 270;wait idle;click 400 270;wait idle;hash
+commands += ;key ESCAPE;wait idle;click 615 578 right;wait idle;click 720 366;wait idle;click 868 627
+commands += ;wait idle;move 500 380;wait idle;click 500 380;wait idle;hash;key shift+RETURN;wait idle$(returns 24)
+commands += ;key F3;wait idle;click 158 692;wait idle;click 510 382 right;wait idle;click 600 492;wait idle
+commands += ;key ctrl+shift+r;wait idle;hash;key ctrl+m;wait idle;click 420 225;wait idle;click 644 362
+commands += ;wait idle;click 430 222;wait idle;click 644 252;wait idle;hash;quit
+session commands 7 save=saves/xerxes_espionage.SAV script=$commands
+# unload: the units' control panel toggled off and on (Backspace); a Worker by
+# the goody hut irrigates (the 14th unit of w); a Rifleman of Rome's boards the
+# Helicopter (l), which unloads it (l: the disembark's popup, Return).
+unload = $load;hash;key BACKSPACE;wait idle;key BACKSPACE;wait idle14*{;key w;wait idle};key i;wait idle;key RETURN;wait idle;click 505 385 right;wait idle
+unload += ;click 600 296;wait idle;key l;wait idle;click 505 385 right;wait idle;click 600 196;wait idle
+unload += ;key l;wait idle;key RETURN;wait idle;hash;quit
+session unload 2 autosaves=0 save=saves/rome_unit_actions.SAV script=$unload
+# spacequeue: the spaceship's screen (F10), its Stasis Chamber, a city of the
+# list (Osaka) to finish what it builds and then build it.
+spacequeue = $load;hash;key F10;wait idle;click 600 108;wait idle;click 420 244;wait idle;click 653 624
+spacequeue += ;wait idle;click 800 294;wait idle;click 948 352;wait idle;hash;quit
+session spacequeue 2 autosaves=0 save=saves/celts_space_race.SAV script=$spacequeue
+# mayan: Quick Start under the Mayan calendar (FDTPrefs, which the new game's
+# set-up reads, 0x005dee14), so that the dates are its long counts.
+mayan = wait idle;click 287 383;wait idle;click 287 383;wait idle;click 785 256;wait idle;hash;quit
+session mayan 1 ini=FDTPrefs=3 script=$mayan
