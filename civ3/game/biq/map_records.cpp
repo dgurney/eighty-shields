@@ -84,8 +84,9 @@ void civ3::biq::world_map::reset(rc::Cpu&, Map map) {
 }
 
 // The length is in the argument's slot and the count in the frame's dword
-// below the entry, which holds the map's address (the pushed ecx) where the
-// record is too short for the count; the calls are below five saved dwords.
+// below the entry, which the original's push of ecx sets to the map's
+// address (0x005f41b0): where the file ends inside the count, its bytes the
+// file lacks are the address's. The calls are below five saved dwords.
 int32_t civ3::biq::world_map::read(rc::Cpu& c, Map map, gaddr<CrtFile> file) {
 	constexpr uint32_t depth = 0x14;
 	const uint32_t count = c.esp - 4;

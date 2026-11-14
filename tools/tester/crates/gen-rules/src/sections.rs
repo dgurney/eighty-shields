@@ -820,9 +820,11 @@ fn record_file(rng: &mut Random, name: &str, edge: Option<usize>, small: bool) -
             }
             at += field.len();
         }
-        // Nor before WMAP's count, its first field: its reader then keeps what its frame's dword
-        // holds (the map's address) as the count and allocates for it unchecked, which no file
-        // whole to its count makes it do (world_map_read, civ3/game/biq/map_records.cpp).
+        // Nor before WMAP's count, its first field: the count's bytes the file lacks are then those
+        // of the local's push of ecx, the map's address (0x005f41b0), and the reader allocates and
+        // clears 4 bytes for each (0x005f4221 to 0x005f4246), some 41 MB for the game's map at
+        // 0x009c736c, which the tester's heap cannot hold ("Reachable states"; world_map_read,
+        // civ3/game/biq/map_records.cpp).
         if name == "world_map" && held < 4 {
             held = 4.min(full.len());
         }
