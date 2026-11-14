@@ -457,8 +457,11 @@ uint32_t animator_remove_animation(rc::Cpu& c, Animator self, uint32_t effect, u
 		for (uint32_t i = 0; v.first() && i < size(); ++i) {
 			if (u32(v.first()[i]) != e.animation().addr) continue;
 			// The later ones moved down, up to the slot past the last, as the
-			// original moves them; then the vector resized to one fewer, its
-			// resize's value (0) in the flag's slot.
+			// original moves them; then the vector resized to one fewer, which
+			// only shrinks it (a found animation is in [first, last)). The
+			// original's resize also writes its value, 0, over the flag's
+			// argument for its insert, which a shrink never calls; every
+			// caller is hand-written and reads nothing of its frame.
 			const int32_t n = static_cast<int32_t>(size());
 			if (static_cast<int32_t>(i) < n - 1) {
 				int32_t j = static_cast<int32_t>(i);
@@ -467,13 +470,7 @@ uint32_t animator_remove_animation(rc::Cpu& c, Animator self, uint32_t effect, u
 					v.first()[u32(j - 1)] = v.first()[u32(j)].get();
 				} while (j < n);
 			}
-			const uint32_t to = u32(n - 1), zero = c.esp + 8;
-			rc::wr32(c.mem, zero, 0);
-			if (size() < to) {
-				method_at(c, depth, civ3_int_vector_insert, v.addr, {v.last().get(), to - size(), zero});
-			} else if (v.first() && to < size()) {
-				rc::wr32(c.mem, v.addr + 8, v.first().get() + to * 4);
-			}
+			rc::wr32(c.mem, v.addr + 8, v.first().get() + u32(n - 1) * 4);
 			break;
 		}
 	}
