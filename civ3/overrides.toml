@@ -32750,7 +32750,7 @@ level = "readable"
 
 [radio_list_chosen]
 address = 0x0061d850
-args = ["ecx=radio-list-form", "int32", "int32"]
+args = ["ecx=radio-list-form", "span:-257,1280", "span:-257,1024"]
 level = "readable"
 
 [radio_list_refresh]
@@ -32853,7 +32853,7 @@ level = "readable"
 
 [radio_list_slot_98]
 address = 0x004271f0
-args = ["ecx=radio-list-form", "int32", "int32"]
+args = ["ecx=radio-list-form", "span:-257,1280", "span:-257,1024"]
 level = "readable"
 
 [radio_list_slot_f0]
@@ -33024,7 +33024,7 @@ level = "readable"
 # one call a tile's slot 0x98, its territory's test.
 [popup_choices_chosen]
 address = 0x006195d0
-args = ["ecx=popup-choices-chosen-form", "int32", "int32"]
+args = ["ecx=popup-choices-chosen-form", "span:-257,1280", "span:-257,1024"]
 returns = "none"
 level = "readable"
 
@@ -33128,7 +33128,7 @@ level = "readable"
 
 [popup_choices_slot_98]
 address = 0x00426e10
-args = ["ecx=popup-choices-chosen-form", "int32", "int32"]
+args = ["ecx=popup-choices-chosen-form", "span:-257,1280", "span:-257,1024"]
 returns = "none"
 level = "readable"
 
@@ -33280,7 +33280,7 @@ level = "readable"
 
 [check_box_chosen]
 address = 0x0061efd0
-args = ["ecx=check-box-shown", "int32", "int32"]
+args = ["ecx=check-box-shown", "span:-257,1280", "span:-257,1024"]
 level = "readable"
 
 [check_box_paint]
@@ -36214,7 +36214,7 @@ level = "readable"
 
 [game_popup_show_civilopedia_entry]
 address = 0x0049f150
-args = ["ecx=game-popup-slots", "int32", "only-of:0,1,2,3,5,7,19,450"]
+args = ["ecx=game-popup-slots", "span:0,39", "only-of:0,1,2,3,5,7,19,450"]
 level = "readable"
 
 [game_popup_answer]
