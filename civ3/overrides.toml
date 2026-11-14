@@ -11003,10 +11003,14 @@ level = "native"
 # A city's production's turn (civ3/game/city_production.cpp). Its callers
 # are the upkeep (city_do_upkeep, 0x004bebca) and an AI's city whose
 # wonder another built, after it chose anew (city_add_building_if_done).
+# The popup vtable's text slot is a callback, as in
+# city_add_building_if_done's tests: where another city built the wonder
+# first, a person's city is told through it (the game's slot is
+# game_popup_read_script, 0x0049f090, which the tests do not copy).
 [city_do_production]
 address = 0x004b9950
 args = ["ecx=turn-city"]
-globals = { map = "map-world", screen_player = "only-of:1,2,3" }
+globals = { map = "map-world", screen_player = "only-of:1,2,3", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
 
