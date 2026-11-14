@@ -92,7 +92,7 @@ namespace {
 // The screen's fields past its form.
 struct Ship {
 	static constexpr uint32_t regions = 0x328, hot_spots = 0x574;
-	static constexpr uint32_t font = 0x82c, bold_font = 0x830, background = 0x834, parts = 0x860, bar = 0xb4c;
+	static constexpr uint32_t font = 0x82c, underlined_font = 0x830, background = 0x834, parts = 0x860, bar = 0xb4c;
 	static constexpr uint32_t launch_sprites = 0xb78, launched_sprites = 0xbfc, info_sprites = 0xc80;
 	static constexpr uint32_t tick = 0xd04, started = 0xd08, state = 0xd30, alpha = 0xd58, color = 0xd80;
 	static constexpr uint32_t kept_key = 0xda8, hover = 0xdac, built = 0xdb0, building = 0xdb4, city = 0xddc, slot = 0xe04;
@@ -307,7 +307,7 @@ void spaceship_screen_draw(rc::Cpu& c, Form self) {
 	}
 	set_style(c, surface, either(c, 0x80004479, 0x80002239));
 	const uint32_t font = rc::rd32(c.mem, f + Ship::font);
-	call_method(c, civ3_surface_set_font, surface, {font, font, font, rc::rd32(c.mem, f + Ship::bold_font)});
+	call_method(c, civ3_surface_set_font, surface, {font, font, font, rc::rd32(c.mem, f + Ship::underlined_font)});
 	if (const uint32_t text = label(c, 0x6dc)) draw_centered(c, surface, text, left + 0xf1, top + 0x1ff);
 	if (const uint32_t text = label(c, 0x6e4)) draw_centered(c, surface, text, left + 0x2e0, top + 0x4d);
 	if (const uint32_t text = label(c, 0x6e0)) draw_centered(c, surface, text, left + 0x2e0, top + 0xff);
@@ -628,7 +628,7 @@ void spaceship_screen_close(rc::Cpu& c, Form self) {
 // Its art loaded, where the scenario's space race is the game's (its ten
 // parts, one of each; else not loaded): its window made the screen's size,
 // its hot spots' surface (8 bits a pixel) cleared to none, its fonts (14
-// plain and bold), its surface's text style, no part built or building
+// plain and underlined), its surface's text style, no part built or building
 // (the city, slot and progress of each cleared), the part each building
 // builds; then from art\Spaceship its background, its 17 parts' pictures,
 // the progress bar, the launch button's six (three each of launch and
@@ -668,7 +668,7 @@ void spaceship_screen_load(rc::Cpu& c, Form self) {
 	method_at(c, depth, civ3_surface_init, spots, {sw, sh, 8, 1, 0, 0});
 	method_at(c, depth, civ3_surface_fill, spots, {0, 0, sw, sh, u32(no_spot)});
 	rc::wr32(c.mem, f + Ship::font, call_at(c, depth, civ3_font_get, {0xe, 0, 0}));
-	rc::wr32(c.mem, f + Ship::bold_font, call_at(c, depth + 0xc, civ3_font_get, {0xe, 4, 0}));
+	rc::wr32(c.mem, f + Ship::underlined_font, call_at(c, depth + 0xc, civ3_font_get, {0xe, 4, 0}));
 	virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_object::is_rgb565);
 	method_at(c, depth, civ3_surface_set_style_brackets, f + Form::surface_at, {0x8000001f, 0xffffffffu, 2, 2});
 	rc::wr32(c.mem, f + Ship::built, 0);

@@ -79,7 +79,9 @@ constexpr uint32_t border = 0xc, initial_delay = 0x14, repeat_delay = 0x18, fill
 } // namespace
 
 // The font table's font of a size and a style (bits: 1 bold, 2 italic, 4
-// underlined); its callers push a third argument, which it does not read.
+// underlined, of which jgl's font makes the LOGFONT's weight 700, italic and
+// underline, 0x1003c2e1 to 0x1003c30e); its callers push a third argument,
+// which it does not read.
 CIV3_CDECL(font_get) { return civ3::call_method(c, civ3_font_table_get, globals::font_table, {A(0), A(1)}); }
 
 CIV3_CDECL(ui_styles_init) {
