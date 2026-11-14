@@ -1995,7 +1995,7 @@ main_menu_pick = { frame = [], registers = [] }
 main_screen_abandon_city = { frame = [], registers = [] }
 main_screen_ambient_sound = { frame = [], registers = [] }
 main_screen_assemble_units = { frame = [], registers = [] }
-main_screen_auto_40002000 = { frame = [], registers = [] }
+main_screen_auto_precision_strike = { frame = [], registers = [] }
 main_screen_auto_air_bombard = { frame = [], registers = [] }
 main_screen_auto_bombard = { frame = [], registers = [] }
 main_screen_auto_city_actions = { frame = [], registers = [] }

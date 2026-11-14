@@ -64,7 +64,7 @@ CIV3_RECOMPILED(main_screen_auto_clear_pollution);
 CIV3_RECOMPILED(main_screen_auto_city_actions);
 CIV3_RECOMPILED(main_screen_auto_save_tiles);
 CIV3_RECOMPILED(main_screen_auto_air_bombard);
-CIV3_RECOMPILED(main_screen_auto_40002000);
+CIV3_RECOMPILED(main_screen_auto_precision_strike);
 CIV3_RECOMPILED(main_screen_auto_save_city_tiles);
 CIV3_RECOMPILED(main_screen_go_to_city);
 CIV3_RECOMPILED(main_screen_rename_unit);
@@ -324,7 +324,7 @@ uint8_t main_screen_issue_command(rc::Cpu& c, MainScreen self, uint32_t command,
 		case 0x40000400: helper(civ3_main_screen_auto_city_actions); return 1;
 		case 0x40000800: helper(civ3_main_screen_auto_save_tiles); return 1;
 		case 0x40001000: helper(civ3_main_screen_auto_air_bombard); return 1;
-		case 0x40002000: helper(civ3_main_screen_auto_40002000); return 1;
+		case 0x40002000: helper(civ3_main_screen_auto_precision_strike); return 1;
 		case 0x40004000: helper(civ3_main_screen_auto_save_city_tiles); return 1;
 		case 0x40008000: helper(civ3_main_screen_go_to_city); return 1;
 		case 0x40010000: helper(civ3_main_screen_rename_unit); return 1;

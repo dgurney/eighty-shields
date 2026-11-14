@@ -405,7 +405,7 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     (0x004d9980, "main_screen_auto_city_actions", 1, true),
     (0x004d99b0, "main_screen_auto_save_tiles", 1, true),
     (0x004d99e0, "main_screen_auto_air_bombard", 1, true),
-    (0x004d9ae0, "main_screen_auto_40002000", 1, true),
+    (0x004d9ae0, "main_screen_auto_precision_strike", 1, true),
     (0x004d9be0, "main_screen_auto_save_city_tiles", 1, true),
     (0x004d9c10, "main_screen_go_to_city", 1, true),
     (0x004eb9c0, "main_screen_go_to_city_popup", 1, true),

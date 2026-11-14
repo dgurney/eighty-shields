@@ -394,13 +394,15 @@ void main_screen_auto_save_tiles(rc::Cpu& c, MainScreen, Unit u) {
 }
 
 // The automatic air missions over the tiles within the operational range:
-// the bombing's mode 0x10 and 0x40002000's 0x11 [guess: a recon].
+// the bombing's mode 0x10 and the precision strike's 0x11 (0x40002000,
+// which units::can_perform_command allows as it does the strike's
+// 0x30000010).
 void main_screen_auto_air_bombard(rc::Cpu& c, MainScreen self, Unit u) {
 	if (direct<units::can_perform_command>(c, u, 0x40001000))
 		enter_mode_range(c, self, 0x10, type_of(c, u).operational_range(), u.x(), u.y());
 }
 
-void main_screen_auto_40002000(rc::Cpu& c, MainScreen self, Unit u) {
+void main_screen_auto_precision_strike(rc::Cpu& c, MainScreen self, Unit u) {
 	if (direct<units::can_perform_command>(c, u, 0x40002000))
 		enter_mode_range(c, self, 0x11, type_of(c, u).operational_range(), u.x(), u.y());
 }
@@ -451,6 +453,6 @@ CIV3_ADAPTER(main_screen_auto_city_actions, civ3::ui::main_screen_auto_city_acti
 CIV3_ADAPTER(main_screen_auto_save_city_tiles, civ3::ui::main_screen_auto_save_city_tiles);
 CIV3_ADAPTER(main_screen_auto_save_tiles, civ3::ui::main_screen_auto_save_tiles);
 CIV3_ADAPTER(main_screen_auto_air_bombard, civ3::ui::main_screen_auto_air_bombard);
-CIV3_ADAPTER(main_screen_auto_40002000, civ3::ui::main_screen_auto_40002000);
+CIV3_ADAPTER(main_screen_auto_precision_strike, civ3::ui::main_screen_auto_precision_strike);
 CIV3_ADAPTER(main_screen_go_to_city, civ3::ui::main_screen_go_to_city);
 CIV3_ADAPTER(main_screen_rename_unit, civ3::ui::main_screen_rename_unit);

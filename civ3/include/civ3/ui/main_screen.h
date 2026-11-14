@@ -853,7 +853,7 @@ void main_screen_auto_city_actions(rc::Cpu& c, MainScreen self, Unit u);
 void main_screen_auto_save_city_tiles(rc::Cpu& c, MainScreen self, Unit u);
 void main_screen_auto_save_tiles(rc::Cpu& c, MainScreen self, Unit u);
 void main_screen_auto_air_bombard(rc::Cpu& c, MainScreen self, Unit u);
-void main_screen_auto_40002000(rc::Cpu& c, MainScreen self, Unit u);
+void main_screen_auto_precision_strike(rc::Cpu& c, MainScreen self, Unit u);
 void main_screen_go_to_city(rc::Cpu& c, MainScreen self, Unit u);
 void main_screen_rename_unit(rc::Cpu& c, MainScreen self, Unit u);
 // The automation of a worker of its nearest city's jobs (0x004e2f70): of a
@@ -1176,7 +1176,7 @@ CIV3_NATIVE(thiscall, civ3::ui::main_screen_auto_city_actions, main_screen_auto_
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_auto_save_city_tiles, main_screen_auto_save_city_tiles);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_auto_save_tiles, main_screen_auto_save_tiles);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_auto_air_bombard, main_screen_auto_air_bombard);
-CIV3_NATIVE(thiscall, civ3::ui::main_screen_auto_40002000, main_screen_auto_40002000);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_auto_precision_strike, main_screen_auto_precision_strike);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_go_to_city, main_screen_go_to_city);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_rename_unit, main_screen_rename_unit);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_auto_city_jobs, main_screen_auto_city_jobs);

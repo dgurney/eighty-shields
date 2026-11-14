@@ -88,7 +88,7 @@ pub const COMMAND_WORLDS: &[&str] = &[
     "main_screen_auto_save_city_tiles",
     "main_screen_auto_save_tiles",
     "main_screen_auto_air_bombard",
-    "main_screen_auto_40002000",
+    "main_screen_auto_precision_strike",
     "main_screen_go_to_city",
     "main_screen_rename_unit",
     "main_screen_auto_city_jobs",

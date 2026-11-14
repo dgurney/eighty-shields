@@ -7078,7 +7078,7 @@ globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-
 returns = "none"
 level = "native"
 
-[main_screen_auto_40002000]
+[main_screen_auto_precision_strike]
 address = 0x004d9ae0
 args = ["ecx=main-screen-keys", "command-actor"]
 globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6", cursor_hot_x = "cursor-hot-spots" }
