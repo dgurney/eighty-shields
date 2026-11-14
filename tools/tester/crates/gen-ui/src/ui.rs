@@ -1863,6 +1863,96 @@ fn main_gui(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         let leader = place_bytes(cx, name)?;
         cx.st.write32(civ3_gen_stubs::marks::hall_of_fame::HOF_LEADER, leader);
     }
+    if cx.ctx.function == "main_gui_draw_players_panel" {
+        // The players' panel's box on the 1024 by 768 screen, its rows' boxes and its clock's as its lay-out places them
+        // (main_gui_lay_out_players_panel); open or not yet, its rows shown or not, its toggle under the pointer
+        // or not; a notice shown or not with one of the six advisors (or none, 6) and a mood; its surface's and
+        // the main screen's jgl surfaces (the clear colour, the copy of a rectangle) or none.
+        let (bx, by) = (cx.rng.randrange_to(600), cx.rng.randrange(0x40, 500));
+        cx.st.write(a + 0x14038, &words(&[bx, by, bx + 0x1C8, by + 0x108]));
+        for k in 0..8 {
+            let row = by + 0x15 + 0x1C * k;
+            cx.st.write(a + 0x14058 + 0x10 * k, &words(&[bx + 0xD, row - 0x11, bx + 0x26, row]));
+        }
+        cx.st.write(a + 0x13F28, &words(&[bx + 0x194, by + 3, bx + 0x1C4, by + 0x15]));
+        cx.st.write(a + 0x585, &[u8::from(cx.rng.random() < 0.85)]);
+        cx.st.write(a + 0x586, &[u8::from(cx.rng.random() < 0.5)]);
+        cx.st.write(a + 0x582, &[u8::from(cx.rng.random() < 0.5)]);
+        cx.st.write(a + 0x581, &[u8::from(cx.rng.random() < 0.3)]);
+        cx.st.write(a + 0x578, &words(&[cx.rng.randrange_to(4), cx.rng.randrange_to(7)]));
+        for at in [a + 0x278, cx.places["main_screen"] + 0x278] {
+            let jgl = if cx.rng.random() < 0.85 {
+                let t = table(cx, &[(0x40, "thiscall3"), (0xC0, "surface_color_key")])?;
+                place_bytes(cx, &d(t))?
+            } else {
+                0
+            };
+            cx.st.write32(at, jgl);
+        }
+        // The screen player, one of 1 to 8; the game's players 1 to 8 (their indexes their ids, as a game's setup
+        // gives them), those in the game (the barbarians, the screen player and a few others) and the people
+        // among them; their scores and eras.
+        let sp = cx.rng.randrange(1, 9);
+        cx.st.write32(cx.places["screen_player"], sp);
+        let players = cx.places["players"];
+        let mut bits = 1 | 1 << sp;
+        let mut human = 1 << sp;
+        for k in 1..9 {
+            cx.st.write32(players + 0x20E4 * k + 0x1C, k);
+            let score = cx.rng.randrange_to(4000) as f32 + *cx.rng.choice_ref(&[0.0f32, 0.5, 0.75]);
+            cx.st.write(players + 0x20E4 * k + 0x4C, &score.to_le_bytes());
+            if cx.rng.random() < 0.5 {
+                bits |= 1 << k;
+                if cx.rng.random() < 0.4 {
+                    human |= 1 << k;
+                }
+            }
+        }
+        for k in 1..9 {
+            cx.st.write32(players + 0x20E4 * k + 0xF4, cx.rng.randrange_to(4));
+        }
+        let game = cx.places["game"];
+        cx.st.write(game + 0x64, &words(&[human, bits]));
+        // The network game's state: whose turn it is, the players' turns ended, its wait, the marks, a
+        // diplomacy waiting; its object's turn progress (none in a span of none), clock (running or not) and
+        // the players it shows dropped.
+        let other = cx.rng.randrange(1, 9);
+        cx.st.write32(cx.places["mp_turn_player"], *cx.rng.choice_ref(&[sp, sp, other]));
+        let done: Vec<u8> = (0..9).map(|_| u8::from(cx.rng.random() < 0.4)).collect();
+        cx.st.write(cx.places["mp_turn_done"], &done);
+        let marks: Vec<u8> = (0..9).map(|_| u8::from(cx.rng.random() < 0.3)).collect();
+        cx.st.write(cx.places["mp_player_marks"], &marks);
+        cx.st.write(cx.places["mp_waiting"], &[u8::from(cx.rng.random() < 0.3)]);
+        cx.st.write(cx.places["mp_diplomacy_busy"], &[u8::from(cx.rng.random() < 0.2)]);
+        let mp = cx.places["mp_object"];
+        let from = cx.rng.randrange_to(1000);
+        let to = from + *cx.rng.choice_ref(&[0, 1, 30, 1000]);
+        let now = from + cx.rng.randrange_to(to - from + 1);
+        cx.st.write32(mp + 0x20, now);
+        cx.st.write32(mp + 0x24, *cx.rng.choice_ref(&[0, 5000, 61000, 3_725_000, 40_000_000]));
+        cx.st.write(mp + 0x30, &words(&[from, to]));
+        cx.st.write(mp + 0x39, &[u8::from(cx.rng.random() < 0.5)]);
+        let dropped: Vec<u8> = (0..9).map(|_| u8::from(cx.rng.random() < 0.2)).collect();
+        cx.st.write(mp + 0x424, &dropped);
+        cx.st.write32(mp + 0x2078, *cx.rng.choice_ref(&[0, 0, 1000]));
+        // Its pictures of the panel (images 240 to 251) and the bar's divider as its art's load leaves them,
+        // each its jgl sprite, whose masked drawing (slot 0x58) is a callback, or none; its texts' widths 8 pixels
+        // a letter (MEASURED_MARK), and the leader's name player_leader_name's stub gives (HOF_LEADER), short or
+        // long past what the row has room for.
+        for at in (0..12).map(|k| a + 0x14130 + 0x2C * (240 + k)).chain([a + 0x14104]) {
+            let jgl = if cx.rng.random() < 0.8 {
+                let t = table(cx, &[(0x58, "thiscall5")])?;
+                place_bytes(cx, &d(t))?
+            } else {
+                0
+            };
+            cx.st.write32(at + 4, jgl);
+        }
+        cx.st.write32(MEASURED_MARK, MEASURED_MAGIC);
+        let name: &[u8] = *cx.rng.choice_ref(&[&b"Bob\0"[..], b"Abraham Lincoln of the United States\0"]);
+        let leader = place_bytes(cx, name)?;
+        cx.st.write32(civ3_gen_stubs::marks::hall_of_fame::HOF_LEADER, leader);
+    }
     if cx.ctx.function == "main_gui_draw_unit_box" {
         // The status panel's box and the map's somewhere on the 1024 by 768 screen; open or not yet; the unit its
         // picture is of, the selected one's own (-1) or its id as the picture drew it (main_gui_draw_unit_picture);
@@ -3083,7 +3173,7 @@ pub fn set_map_word(cx: &mut Cx, w: i64, v: i64) {
 const LIST_GUESTS: &[&str] = &["thiscall0", "thiscall1", "thiscall2", "cdecl1"];
 
 fn kinds() -> Vec<KindDecl> {
-    let main_gui_guests: Vec<&'static str> = unit_commands::COMMAND_GUESTS.iter().map(|g| g.0).chain(["thiscall0", "thiscall1", "thiscall3", "thiscall4", "cdecl1", "palette_entry", "surface_color_key", "drawing_get_clip"]).collect();
+    let main_gui_guests: Vec<&'static str> = unit_commands::COMMAND_GUESTS.iter().map(|g| g.0).chain(["thiscall0", "thiscall1", "thiscall3", "thiscall4", "thiscall5", "cdecl1", "palette_entry", "surface_color_key", "drawing_get_clip"]).collect();
     vec![
         KindDecl::new("popup-texts", 3),
         KindDecl::new("popup-choices", CHOICE_KINDS.len() as i64),

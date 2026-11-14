@@ -736,6 +736,10 @@ void main_gui_unit_strengths(rc::Cpu& c, MainGui self, gaddr<char> text, Unit un
 // Its screens' buttons and the navigator's opened where the game has them.
 void main_gui_open_buttons(rc::Cpu& c, MainGui self);
 void main_gui_draw_unit_box(rc::Cpu& c, MainGui self);
+// Its multiplayer players' panel (0x00552340): the notice's advisor, the
+// panel with the screen player's row or a row of each player in the game,
+// the turn's progress bar and the game's clock.
+void main_gui_draw_players_panel(rc::Cpu& c, MainGui self);
 
 // Where the tile (x, y) is drawn on the screen (0x004e3b10,
 // C3X's Main_Screen_Form_tile_to_screen_coords), into `sx` and `sy`: half a
@@ -1139,6 +1143,7 @@ CIV3_NATIVE(thiscall, civ3::ui::main_gui_draw_passengers, main_gui_draw_passenge
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_unit_strengths, main_gui_unit_strengths);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_open_buttons, main_gui_open_buttons);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_draw_unit_box, main_gui_draw_unit_box);
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_draw_players_panel, main_gui_draw_players_panel);
 CIV3_NATIVE(thiscall, civ3::ui::unit_id_list_insert_after, unit_id_list_insert_after);
 CIV3_NATIVE(thiscall, civ3::ui::unit_id_list_insert, unit_id_list_insert);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_needs_improvement, main_screen_needs_improvement);

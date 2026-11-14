@@ -25,7 +25,7 @@ CIV3_HAND_WRITTEN(player_leader_gender);
 CIV3_HAND_WRITTEN(government_leader_title);
 CIV3_HAND_WRITTEN(popup_show);
 CIV3_HAND_WRITTEN(main_screen_map_message);
-CIV3_RECOMPILED(map_view_refresh);
+CIV3_HAND_WRITTEN(map_view_refresh);
 CIV3_RECOMPILED(main_screen_tile_on_screen);
 
 namespace {

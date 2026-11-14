@@ -16,9 +16,11 @@
 #include "civ3/game/game.h"
 #include "civ3/game/id_list.h"
 #include "civ3/game/map.h"
+#include "civ3/game/mp_object.h"
 #include "civ3/game/palace.h"
 #include "civ3/game/player.h"
 #include "civ3/game/unit.h"
+#include "civ3/crt/strings.h"
 #include "civ3/engine/audio.h"
 #include "civ3/override.h"
 #include "civ3/ui/interface_art.h"
@@ -41,7 +43,15 @@ CIV3_HAND_WRITTEN(main_gui_lay_out_players_panel);
 CIV3_HAND_WRITTEN(popup_reset);
 CIV3_HAND_WRITTEN(text_params_restore);
 CIV3_HAND_WRITTEN(advisors_open);
-CIV3_RECOMPILED(main_gui_draw_players_panel);
+CIV3_HAND_WRITTEN(main_gui_draw_players_panel);
+CIV3_HAND_WRITTEN(sprite_draw_masked);
+CIV3_HAND_WRITTEN(surface_draw_text_right);
+CIV3_HAND_WRITTEN(surface_draw_text_in_rect);
+CIV3_HAND_WRITTEN(surface_copy_same_area);
+CIV3_HAND_WRITTEN(surface_copy_same_rect);
+CIV3_HAND_WRITTEN(surface_draw_text);
+CIV3_HAND_WRITTEN(player_leader_name);
+CIV3_HAND_WRITTEN(player_civ_noun);
 CIV3_HAND_WRITTEN(timer_reset);
 CIV3_RECOMPILED(main_screen_confirm_disband);
 CIV3_RECOMPILED(mp_send_unit_command);
@@ -96,7 +106,7 @@ CIV3_HAND_WRITTEN(progress_window_construct);
 CIV3_HAND_WRITTEN(timer_construct);
 CIV3_RECOMPILED(main_gui_lay_out_boxes);
 CIV3_RECOMPILED(main_gui_lay_out_command_buttons);
-CIV3_RECOMPILED(map_view_lay_out);
+CIV3_HAND_WRITTEN(map_view_lay_out);
 CIV3_HAND_WRITTEN(font_get);
 CIV3_HAND_WRITTEN(window_create);
 CIV3_HAND_WRITTEN(form_clear);
@@ -734,6 +744,229 @@ constexpr uint32_t terrain_size = 0xf0;
 // the date and its gold and income, and its golden age or war-time and
 // research (cut to 0xd2 pixels with "..."); and with the turns left of
 // the game's limit 1 to 20, "Turns Left:" and them on the map's box.
+// (0x00552340) Its players' panel: the box cleared; with the notice shown
+// and its advisor one of six, the advisor's picture by the screen player's
+// era and its mood. In a network or hotseat game, once it is open: the
+// panel's corner from the main screen's surface and its frame; its rows
+// (a row of each of players 1 to 8 in the game, in their colours) or the
+// screen player's alone; then the turn's progress bar and, but in hotseat,
+// the game's clock (or, while a diplomacy waits, its label) in its box.
+// A row: its score right-aligned, marked ready (picture 241) by the game's
+// kind (mp_game_type) and the player's state; its number, leader and
+// civilization, cut to fit before the score with "...)", in red where the
+// player is dropped; and its mark (picture 242) where mp_player_marks has
+// the player's.
+void main_gui_draw_players_panel(rc::Cpu& c, MainGui self) {
+	// Below its locals and the four registers it saves: the corner's
+	// rectangle at 0x84, and the numbers' buffers, whose addresses are
+	// passed on, where the original's frame has them.
+	constexpr uint32_t depth = 0x2c4;
+	const uint32_t base = c.esp - depth, corner = base + 0x84;
+	const uint32_t surface = self.addr + Form::surface_at;
+	const uint32_t screen_surface = globals::main_screen + Form::surface_at;
+	char* const temp = reinterpret_cast<char*>(c.mem + globals::temp_str);
+	const Game game = the_game(c);
+	const MpObject mp = the_mp_object(c);
+	const auto screen_player = [&] { return static_cast<int32_t>(rc::rd32(c.mem, globals::screen_player)); };
+	const auto length = [&] { return u32(static_cast<int32_t>(std::strlen(temp))); };
+	const auto append = [&](uint32_t text) { std::strcat(temp, reinterpret_cast<const char*>(c.mem + text)); };
+	const auto width = [&] { return static_cast<int32_t>(method_at(c, depth, civ3_surface_text_width, surface, {globals::temp_str})); };
+	const auto draw = [&](uint32_t sprite, int32_t x, int32_t y) {
+		method_at(c, depth, civ3_sprite_draw, sprite, {surface, u32(x), u32(y), 0});
+	};
+	const auto jgl_format = [&] { return virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_object::is_rgb565); };
+	const auto style = [&](uint32_t colour) {
+		method_at(c, depth, civ3_surface_set_style0, surface, {colour, 0xffffffffu, 2, 2});
+	};
+	// A number in the buffer at `at` of the frame, appended.
+	const auto append_number = [&](uint32_t at, int32_t v) {
+		crt::write_decimal(c, base + at, v);
+		append(base + at);
+	};
+	// A score truncated as _ftol does it.
+	const auto append_score = [&](uint32_t at, const Player& p) {
+		rc::fpush(c, static_cast<double>(p.score().get()));
+		append_number(at, static_cast<int32_t>(direct_at<crt::_ftol>(c, depth)));
+	};
+	const uint32_t box = self.boxes()[4].addr;
+	const uint32_t jgl = Surface(c, surface).jgl_surface();
+	method_at(c, depth, civ3_form_fill_area, self.addr, {box, jgl ? virtual_at(c, depth, jgl, jgl_surface::clear_colour) : 0xffu});
+	method_at(c, depth, civ3_surface_set_font, surface, {call_at(c, depth, civ3_font_get, {0xc, 0, 0}), 0, 0, 0});
+	if (self.open() && self.notice_shown() && self.notice_advisor() < 6) {
+		const uint32_t era = u32(player(c, u32(screen_player())).era());
+		if (const uint32_t picture =
+		        globals::advisor_sprites + 0x2c * (u32(self.notice_mood()) + (era + u32(self.notice_advisor()) * 4) * 4))
+			draw(picture, 0x352, 0);
+	}
+	const int32_t x = static_cast<int32_t>(rc::rd32(c.mem, box)), y = static_cast<int32_t>(rc::rd32(c.mem, box + 4));
+	// The left of the score's text, which a row's name must stop short of;
+	// the original's register keeps it from row to row.
+	int32_t name_end = x + 0xdb;
+	if (!static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) && !game.is_offline_mp()) return;
+	if (!self.open()) return;
+	rc::wr32(c.mem, corner, u32(x + 0x11e));
+	rc::wr32(c.mem, corner + 4, u32(y));
+	rc::wr32(c.mem, corner + 8, u32(x + 0x146));
+	rc::wr32(c.mem, corner + 0xc, u32(y + 0x28));
+	method_at(c, depth, civ3_surface_copy_same_rect, screen_surface, {surface, corner});
+	draw(self.image(MainGui::player_list_images), x, y);
+	// A row's score right-aligned at `right` from the buffer at `at`, ready
+	// (picture 241 to its right) or not, and where its name ends.
+	const auto score = [&](const Player& p, int32_t row_y, uint32_t at, bool ready, int32_t mark_y) {
+		const int32_t right = ready ? x + 0xdd : x + 0xf8;
+		if (ready) draw(self.image(MainGui::player_list_images + 1), x + 0xe0, mark_y);
+		append_score(at, p);
+		method_at(c, depth, civ3_surface_draw_text_right, surface, {globals::temp_str, u32(right), u32(row_y), length()});
+		name_end = x - width() + (ready ? 0xdb : 0xf6);
+	};
+	// "<n>. <leader> (<civilization>)", cut to end before the score with
+	// "...)" in place of its last characters.
+	const auto name = [&](int32_t k, const Player& p) {
+		temp[0] = 0;
+		append_number(0x34, k);
+		append(globals::str_dot_space);
+		append(method_at(c, depth, civ3_player_leader_name, p.addr));
+		append(globals::str_space_open_paren);
+		append(method_at(c, depth, civ3_player_civ_noun, p.addr));
+		append(globals::str_close_paren);
+		const int32_t room = name_end - x - 0x2e;
+		if (width() <= room) return;
+		const char* const cut = reinterpret_cast<const char*>(c.mem + globals::str_ellipsis_close_paren);
+		std::strcpy(temp + std::strlen(temp) - 1, cut);
+		while (width() > room) std::strcpy(temp + std::strlen(temp) - 5, cut);
+	};
+	// The player's mark where mp_player_marks has it: its place among the
+	// players in the game, from 1, of players 1 to 8.
+	const auto mark = [&](int32_t k, int32_t row_y) {
+		uint32_t n = 1;
+		for (int32_t i = 0; i < 8; ++i) {
+			if (!(game.player_bits() & (1u << (player(c, u32(i + 1)).id() & 31)))) continue;
+			if (k == i + 1) {
+				if (rc::rd8(c.mem, globals::mp_player_marks + n)) draw(self.image(MainGui::player_list_images + 2), x + 0x102, row_y);
+				return;
+			}
+			++n;
+		}
+	};
+	const auto human = [&](const Player& p) { return (game.human_players() & (1u << (p.id() & 31))) != 0; };
+	const int32_t kind = static_cast<int32_t>(rc::rd32(c.mem, globals::mp_game_type));
+	const bool waiting = rc::rd8(c.mem, globals::mp_waiting) != 0;
+	const int32_t bar_y = y + 5;
+	if (self.players_expanded()) {
+		int32_t row_y = y + 5;
+		uint32_t row_box = self.players_rows()[0].addr;
+		for (int32_t k = 1; k <= 8; ++k) {
+			const Player p = player(c, u32(k));
+			if (!(game.player_bits() & (1u << (p.id() & 31)))) continue;
+			if (k != 1) {
+				method_at(c, depth, civ3_surface_copy_same_area, screen_surface, {surface, u32(x + 8), u32(row_y - 5), 0x111, 0x18});
+				draw(self.image(MainGui::player_list_images + 11), x + 8, row_y - 5);
+			}
+			method_at(c, depth, civ3_form_fill_area, self.addr, {row_box, method_at(c, depth, civ3_player_civ_color, p.addr)});
+			const auto plain = [&](uint32_t at) {
+				temp[0] = 0;
+				score(p, row_y, at, false, 0);
+			};
+			const auto ready = [&](uint32_t at) {
+				temp[0] = 0;
+				score(p, row_y, at, true, row_y + 1);
+			};
+			if (kind == 1) {
+				const bool turn = static_cast<int32_t>(rc::rd32(c.mem, globals::mp_turn_player)) == k;
+				if (turn && !waiting) human(p) ? ready(0x224) : plain(0x274);
+				else if (!waiting) plain(0x274);
+				else human(p) ? plain(0x274) : ready(0x224);
+			} else if (kind == 0) {
+				const bool done = rc::rd8(c.mem, globals::mp_turn_done + u32(k)) != 0;
+				if (!done && human(p) && !waiting) ready(0x94);
+				else if (waiting && !human(p)) ready(0x94);
+				else plain(0x184);
+			} else if (kind == 3 || kind == 4) {
+				k == screen_player() ? ready(0x134) : plain(0x1d4);
+			} else if (kind == 2) {
+				plain(0xe4);
+			}
+			name(k, p);
+			if (rc::rd8(c.mem, globals::mp_object + offsetof(MpObjectLayout, dropped) + u32(k))) {
+				style(jgl_format() != 1 ? 0x80007c00u : 0x8000f800u);
+			} else {
+				jgl_format();
+				style(0x80000000u);
+			}
+			method_at(c, depth, civ3_surface_draw_text, surface, {globals::temp_str, u32(x + 0x2e), u32(row_y), length()});
+			temp[0] = 0;
+			jgl_format();
+			style(0x80000000u);
+			mark(k, row_y);
+			row_box += 0x10;
+			row_y += 0x1c;
+		}
+		const uint32_t sprite = self.image(MainGui::player_list_images + (self.toggle_hovered() ? 4 : 3));
+		method_at(c, depth, civ3_sprite_draw_masked, sprite,
+		          {self.image(MainGui::player_list_images + 9), surface, u32(x + 0x11e), u32(y), 0});
+	} else {
+		const Player me = player(c, u32(screen_player()));
+		method_at(c, depth, civ3_form_fill_area, self.addr, {self.players_rows()[0].addr, method_at(c, depth, civ3_player_civ_color, me.addr)});
+		const int32_t row_y = y + 5;
+		const auto plain = [&] {
+			temp[0] = 0;
+			score(me, row_y, 0x34, false, 0);
+		};
+		const auto ready = [&] {
+			temp[0] = 0;
+			score(me, row_y, 0x34, true, y + 6);
+		};
+		if (kind == 1) {
+			mp.unknown_39() ? ready() : plain();
+		} else if (kind == 0) {
+			rc::rd8(c.mem, globals::mp_turn_done + u32(screen_player())) ? plain() : ready();
+		} else if (kind == 3 || kind == 4) {
+			ready();
+		} else if (kind == 2) {
+			plain();
+		}
+		name(screen_player(), me);
+		method_at(c, depth, civ3_surface_draw_text, surface, {globals::temp_str, u32(x + 0x2e), u32(row_y), length()});
+		temp[0] = 0;
+		mark(screen_player(), row_y);
+		const uint32_t sprite = self.image(MainGui::player_list_images + (self.toggle_hovered() ? 7 : 6));
+		method_at(c, depth, civ3_sprite_draw_masked, sprite,
+		          {self.image(MainGui::player_list_images + 10), surface, u32(x + 0x11e), u32(y), 0});
+	}
+	// The bar: the progress's share of 48 pixels, none where it has no span.
+	const int32_t span = mp.progress_to() - mp.progress_from();
+	rc::fpush(c, span ? static_cast<double>(mp.progress() - mp.progress_from()) / static_cast<double>(span) * 48.0 : 0.0);
+	int32_t bar = static_cast<int32_t>(direct_at<crt::_ftol>(c, depth));
+	if (bar > 0x30) bar = 0x30;
+	for (int32_t i = 0; i < bar; ++i) draw(self.player_list_divider().addr, x + 0x151 + i, bar_y);
+	if (game.is_offline_mp()) return;
+	temp[0] = 0;
+	if (rc::rd8(c.mem, globals::mp_diplomacy_busy)) {
+		append(method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer,
+		                 {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + 0x88)}));
+	} else {
+		if (mp.clock_started()) {
+			mp.clock() = mp.clock() + static_cast<int32_t>(import_at(c, depth, imports::timeGetTime) - mp.clock_started());
+			mp.clock_started() = import_at(c, depth, imports::timeGetTime);
+		}
+		const int32_t total = mp.clock() / 1000;
+		const int32_t seconds = total % 60, hours = total / 60 / 60, minutes = total / 60 % 60;
+		if (hours || minutes) {
+			if (hours) {
+				append_number(0x34, hours);
+				append(globals::str_colon_short);
+			}
+			if (minutes < 10 && hours > 0) append_number(0x34, 0);
+			append_number(0x34, minutes);
+		}
+		append(globals::str_colon_short);
+		if (seconds < 10) append_number(0x34, 0);
+		append_number(0x34, seconds);
+	}
+	method_at(c, depth, civ3_surface_set_font, surface, {call_at(c, depth, civ3_font_get, {0xa, 0, 0}), 0, 0, 0});
+	method_at(c, depth, civ3_surface_draw_text_in_rect, surface, {globals::temp_str, self.players_box_13f28().addr, length()});
+}
+
 void main_gui_draw_unit_box(rc::Cpu& c, MainGui self) {
 	// Below its locals (the rectangle it clears at 0x20, whose address is
 	// passed on) and the four registers it saves.
@@ -1151,6 +1384,7 @@ CIV3_ADAPTER(main_gui_unit_strengths, civ3::ui::main_gui_unit_strengths);
 CIV3_ADAPTER(main_gui_draw_passengers, civ3::ui::main_gui_draw_passengers);
 CIV3_ADAPTER(main_gui_open_buttons, civ3::ui::main_gui_open_buttons);
 CIV3_ADAPTER(main_gui_draw_unit_box, civ3::ui::main_gui_draw_unit_box);
+CIV3_ADAPTER(main_gui_draw_players_panel, civ3::ui::main_gui_draw_players_panel);
 
 namespace {
 

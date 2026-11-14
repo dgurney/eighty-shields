@@ -1944,6 +1944,11 @@ temp_str = { address = 0x00cab2d8, size = 0x1000 }
 # What a chat message's sender's name is cut to with, as the log draws it
 # (main_gui_draw_messages).
 str_ellipsis_colon = { address = 0x0072c4f8, size = 6 }
+# The players' panel's row's parts (main_gui_draw_players_panel): ". " after its number, " (" before its
+# civilization, and "...)" in place of the end of a name too long.
+str_dot_space = { address = 0x0072c4f4, size = 3 }
+str_space_open_paren = { address = 0x0072c4f0, size = 3 }
+str_ellipsis_close_paren = { address = 0x0072c4e8, size = 5 }
 # A mark per player of the multiplayer players' panel, which its rows' clicks
 # toggle (main_gui_click_players_panel) and the network code reads
 # (0x0047b3b3) [what: not known]: the screen player's, and those of the
@@ -38661,7 +38666,10 @@ level = "native"
 
 [main_gui_draw_players_panel]
 address = 0x00552340
-recompiled = true
+args = ["ecx=main-gui"]
+globals = { map = "map-world", multiplayer_state = "enum:7", mp_game_type = "one-of:0,1,2,3,4", jgl = "object:jgl_is_rgb565@0xb4", text_labels = "label-table", text_buffer = "text-buffer", "game+0x339" = "bool", str_dot_space = "image", str_space_open_paren = "image", str_ellipsis_close_paren = "image", str_close_paren = "image", str_colon_short = "image" }
+returns = "none"
+level = "native"
 
 [main_gui_draw_passengers]
 address = 0x00553830

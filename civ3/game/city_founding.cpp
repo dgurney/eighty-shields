@@ -48,7 +48,7 @@ CIV3_RECOMPILED(main_screen_tile_on_screen);
 CIV3_RECOMPILED(animator_play_unit);
 CIV3_RECOMPILED(mp_despawn);
 CIV3_HAND_WRITTEN(map_neighbor_index);
-CIV3_RECOMPILED(map_view_refresh);
+CIV3_HAND_WRITTEN(map_view_refresh);
 CIV3_HAND_WRITTEN(city_stop_working_tile);
 CIV3_HAND_WRITTEN(city_reset_specialists);
 CIV3_HAND_WRITTEN(city_add_or_remove_tile_yield);
