@@ -14,6 +14,19 @@ namespace civ3::shadow {
 
 namespace {
 
+// The campaigns' entries (civ3/game/campaign_entries.cpp, CampaignEntry).
+constexpr uint32_t campaign_entry_vtable = 0x00668d98;
+constexpr const char* campaign_last_error =
+	"an entry's DataIO last_error, which the cleared entry that the record's read and the vector's reset fill the "
+	"vector with leaves as the original's frame held it (no constructor sets it) and the entries' copy constructor "
+	"copies into each new entry, and which the rewrite's cleared entry sets to 0. Nothing reads it: of DataIO's code "
+	"only dataio_fail (0x004fcc10) sets it and dataio_assign copies it, and every function that touches an entry is "
+	"hand-written (the record's and the entries' methods, campaign_entries.cpp, the vtable's slots, and the Hall of "
+	"Fame's and the Campaigns screen's code; in the exe only those functions' originals name the record, "
+	"campaign_record at 0x009b9c08); the record's file keeps the entries' blocks, none of the DataIO. The tester's "
+	"known difference of the same field (tools/tester/crates/gen/src/known/table.rs, stack-reads.toml's copy at "
+	"0x004ab7b5)";
+
 constexpr Known table[] = {
 	{"city_set_up", Reg::ecx, 0x36c, 4,
 	 "the city's teleports this turn, which neither the original's constructors nor its set-up (0x004ae2a0) set "
@@ -41,6 +54,8 @@ constexpr Known table[] = {
 	{"civilopedia_section_construct", Reg::ecx, 0x134, 4,
 	 "a head's chosen row, which the original's constructor (0x004d5c30) leaves as the heap had it and the "
 	 "rewrite's sets to none, -1 (docs/re/departures.md, \"A section's head's chosen row\")"},
+	{"campaign_record_read", Reg::none, 4, 4, campaign_last_error, campaign_entry_vtable},
+	{"campaign_entries_reset", Reg::none, 4, 4, campaign_last_error, campaign_entry_vtable},
 };
 
 // The mapped file's view and mapping (civ3/engine/files.cpp).
@@ -128,6 +143,20 @@ constexpr FramePlace frame_places[] = {
 } // namespace
 
 std::span<const Known> known() { return table; }
+
+bool known_field(const char* function, uint32_t a, const uint8_t* mem) {
+	for (const Known& k : table) {
+		if (!k.vtable || std::strcmp(k.function, function) != 0) continue;
+		for (uint32_t i = 0; i < k.size; ++i) {
+			const uint32_t into = static_cast<uint32_t>(k.offset) + i;
+			uint32_t v;
+			if (a < into) continue;
+			std::memcpy(&v, mem + (a - into), 4);
+			if (v == k.vtable) return true;
+		}
+	}
+	return false;
+}
 
 const FramePlace* frame_place_of(uint32_t a, const uint8_t* mem) {
 	const auto rd = [mem](uint32_t at) {

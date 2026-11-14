@@ -1334,7 +1334,8 @@ functions and sites of the game's exe.
   and the sound engine's); and where
   either run changed files, the overlay's files and those removed while
   open. The bytes of `civ3/state/shadow_known.cpp`'s table, each with its
-  evidence, are known differences: a call that differs in them alone is the
+  evidence, are known differences (a call's range, or a field of every object
+  of a class, by its vtable): a call that differs in them alone is the
   same but for known differences, as are two kinds of bytes that differ where
   the runs call their callees at other depths, as a hand-written function may:
   a dword that holds in both a pointer into the stack below the call's entry

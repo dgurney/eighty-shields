@@ -303,7 +303,7 @@ bool read_later(const rc::ShadowDesc& d, uint32_t entry_esp, uint32_t top, uint3
 std::vector<rc::MemRange> known_ranges(const char* name, const rc::Cpu& c) {
 	std::vector<rc::MemRange> out;
 	for (const Known& k : known()) {
-		if (std::strcmp(k.function, name) != 0) continue;
+		if (k.vtable || std::strcmp(k.function, name) != 0) continue;
 		const uint32_t regs[] = {c.eax, c.ecx, c.edx, c.ebx, c.esp, c.ebp, c.esi, c.edi};
 		const uint32_t base = k.base == Reg::none ? 0 : regs[static_cast<size_t>(k.base)];
 		out.push_back({base + static_cast<uint32_t>(k.offset), k.size});
@@ -401,7 +401,7 @@ void page_diff(const rc::ShadowDesc& d, uint32_t entry_esp, uint32_t top, uint32
                const uint8_t* o, const uint8_t* h, uint32_t& runs, uint32_t& bytes, Diff& out) {
 	enum Why { other, listed, dead_frame, unplaced_frame, dead_stack };
 	const auto why = [&](uint32_t k) {
-		if (in(known_bytes, at + k)) return listed;
+		if (in(known_bytes, at + k) || known_field(d.name, at + k, rc::mem())) return listed;
 		if (into_dead_frame(o, h, k, stack_low, entry_esp)) {
 			const uint32_t dword = k & ~3u;
 			return frame_place(at + dword, o + dword, h + dword, dead, free) ? dead_frame : unplaced_frame;

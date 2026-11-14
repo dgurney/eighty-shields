@@ -12,15 +12,24 @@ namespace civ3::shadow {
 // or none for an address.
 enum class Reg : uint8_t { eax, ecx, edx, ebx, esp, ebp, esi, edi, none };
 
+// An entry's bytes are `size` from `offset` past the register's value at the
+// call's entry, or, with a `vtable`, from `offset` into any object whose
+// first dword holds that vtable when the call returns (the field of a
+// class, in objects the call may make).
 struct Known {
 	const char* function;
 	Reg base;
 	int32_t offset;
 	uint32_t size;
 	const char* reason;
+	uint32_t vtable = 0;
 };
 
 std::span<const Known> known();
+
+// Whether the byte at `a` of `mem` is of a field that a by-class entry of
+// `function` allows.
+bool known_field(const char* function, uint32_t a, const uint8_t* mem);
 
 // A hand-written function whose original cannot run on what the hand-written
 // functions leave: they keep, by design, another representation of some
