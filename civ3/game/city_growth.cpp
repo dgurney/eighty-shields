@@ -68,7 +68,6 @@ void grow(rc::Cpu& c, City city) {
 	const uint32_t entry = c.esp;
 	const uint32_t first_id = entry - 0xc, second_id = entry - 4;
 	const gaddr<int32_t> dx(entry - 8), dy(entry - 4), own_dy(entry - 0xc);
-	const uint32_t y_at = entry - 0x14;
 	const uint8_t own = city.owner();
 	const Player owner = player(c, own);
 	const auto x = u32(int32_t{city.x()}), y = u32(int32_t{city.y()});
@@ -154,12 +153,11 @@ void grow(rc::Cpu& c, City city) {
 			direct_at<map::neighbor_offset>(c, depth, 0, dx, own_dy);
 			const int32_t tx = direct_at<map::wrap_x>(c, depth, map, static_cast<int32_t>(x + u32(Field<int32_t>(c.mem, dx.addr))));
 			const int32_t ty = direct_at<map::wrap_y>(c, depth, map, static_cast<int32_t>(y + u32(Field<int32_t>(c.mem, own_dy.addr))));
-			rc::wr32(c.mem, y_at, u32(ty));
 			if (direct_at<map::in_bounds>(c, depth, map, tx, ty))
 				for (int32_t k = 0; k < 3; ++k)
 					city.tile_yields()[u32(k)] = static_cast<int32_t>(
 						u32(city.tile_yields()[u32(k)]) +
-						u32(direct_at<tile_yield_at>(c, depth, city, k, tx, Field<int32_t>(c.mem, y_at).get())));
+						u32(direct_at<tile_yield_at>(c, depth, city, k, tx, ty)));
 			for (int32_t n = 1; n < area_tiles; ++n)
 				if (direct_at<tile_in_area>(c, depth, city, n)) direct_at<add_or_remove_tile_yield>(c, depth, city, n, true);
 			direct_at<update_food_consumption>(c, depth, city);
