@@ -7325,14 +7325,6 @@ globals = { screen_player = "one-of:1,2", science_advisor_page = "only-of:0,1,2,
 returns = "none"
 level = "native"
 
-# The original's test of a point in a rectangle, which its one caller,
-# advisors_hover_tabs (0x0049e430), calls; the hand-written one tests the
-# rectangles itself (civ3/ui/advisors_form.cpp), and nothing takes its address,
-# so nothing reaches it.
-[advisors_point_in_rect]
-address = 0x0049e830
-recompiled = true
-
 [advisors_hover_tabs]
 address = 0x0049e430
 args = ["ecx=advisors-window", "tab-x", "tab-y"]
