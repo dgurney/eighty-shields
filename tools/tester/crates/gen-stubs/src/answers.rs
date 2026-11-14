@@ -329,6 +329,7 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("font_text_width", count("a text's width in pixels, 0 without a font"));
     d.insert("surface_line_height", span(1, MOST, "a font's height: every font has one"));
     d.insert("window_contains", span(0, 1, "whether the point is in the window"));
+    d.insert("player_compute_income", span(-(1 << 0x1f), MOST, "a player's gold a turn, its income less its costs, of any sign"));
     d.insert("window_shown", span(0, 1, "whether the window is shown"));
     d.insert("popup_none_shown", boolean("whether no popup is shown"));
     d.insert("popup_read_script", status("0 or the script's error"));

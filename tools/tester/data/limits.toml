@@ -365,6 +365,11 @@ lo = -2147483648
 hi = 2147483647
 why = "the setup's five levels at a new game (0 to 4, 0x00581791), but a saved game's GAME record of version 5 on gives it unchecked (game_record_read, civ3/game/game_record.cpp: g.aggression() from the record's bytes); civilization_effective_aggression (0x0053a0b0) takes any other as no change"
 
+["game|warming_level"]
+lo = -2147483648
+hi = 2147483647
+why = "the world's climate sets 0 to 3 from the pollution (world_climate: 0x004f4957, 0x004f496a, 0x004f497d) and a new game 0 (new_game.cpp), but a saved game's GAME record gives it unchecked: its block runs from 0x1c, past it at 0x44 (game_record.cpp's set_block); the unit box draws a picture for 1 to 3 only (0x0055493c)"
+
 ["game|password[]"]
 lo = 0
 hi = 255

@@ -1739,6 +1739,12 @@ plague_vtable = { address = 0x0066caf0, size = 0x14 }
 str_plgi = { address = 0x0072bc6c, size = 5 }
 # The main screen's record's fourcc (main_screen_construct).
 str_cnsl = { address = 0x00729488, size = 5 }
+# The unit box's (main_gui_draw_unit_box): the mark of a unit that holds a
+# captive, the research's separator, and the byte it sets as it shows the
+# turns left, which nothing in the exe reads by its address.
+str_captive = { address = 0x0072c508, size = 4 }
+str_dashes = { address = 0x0072c500, size = 5 }
+turns_left_shown = { address = 0x00b4261c, size = 1 }
 str_game_fourcc = { address = 0x0072bc74, size = 5 }
 # The game's own, which game_construct stores over its base's.
 game_vtable = { address = 0x0066cb20, size = 0x14 }
@@ -1943,6 +1949,13 @@ str_ellipsis_colon = { address = 0x0072c4f8, size = 6 }
 # (0x0047b3b3) [what: not known]: the screen player's, and those of the
 # panel's eight rows from player 1.
 mp_player_marks = { address = 0x0074d092, size = 9 }
+# What the unit box asks of the network game (main_gui_draw_unit_box): in
+# a game of type 1, the player whose turn it is; in one of type 0, each
+# player's turn ended, the screen player's and those of players 1 to 8
+# [guess]; and the game waiting [guess: for the other players].
+mp_turn_player = { address = 0x0074cfdc }
+mp_turn_done = { address = 0x0074d089, size = 9 }
+mp_waiting = { address = 0x0074d0ca, size = 1 }
 # The dates' texts (civ3/game/dates.cpp): the preferences' FDT, the Mayan
 # calendar where 1 to 4 (prefs_read_fdt, 0x005dee10), and its texts of a
 # date's long count, of its tzolkin and haab dates and of the two; the days
@@ -38639,10 +38652,13 @@ globals = { map = "map-world", multiplayer_state = "enum:7", current_unit = "gui
 returns = "none"
 level = "native"
 
-# Its unit and tile box (areas.toml's main screen's).
+# Its unit and tile box (areas.toml's main screen's), which its paint draws (0x00558463).
 [main_gui_draw_unit_box]
 address = 0x00554860
-recompiled = true
+args = ["ecx=main-gui"]
+globals = { map = "map-world", multiplayer_state = "enum:7", mp_game_type = "one-of:0,1,2", current_unit = "gui-unit", scenario_terrains = "rule-terrains", scenario_governments = "city-form-governments", scenario_experience = "debug-experience", jgl = "object:jgl_is_rgb565@0xb4", text_labels = "label-table", text_buffer = "text-buffer", str_space = "image", str_open_paren = "image", str_close_paren = "image", str_star = "image", str_captive = "image", str_hyphen = "image", str_dot = "image", str_indent = "image", str_dashes = "image", str_ellipsis = "image", "game+0x44" = "span:0,3", "game+0x28" = "one-of:0,2,2,6,8,0xe", "game+0x54" = "span:0,540", "game+0x26c" = "one-of:540,540,30" }
+returns = "none"
+level = "native"
 
 # (surface, x, y, a, redo): the navigator drawn in the map's box at (x, y). Its one caller, the paint
 # (0x005584e0), passes its own surface, its map box's corner, 0 and 0.

@@ -9,6 +9,9 @@
 #include <string>
 
 #include "civ3/game/biq/building.h"
+#include "civ3/game/biq/civilization.h"
+#include "civ3/game/biq/experience.h"
+#include "civ3/game/biq/government.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/game.h"
 #include "civ3/game/id_list.h"
@@ -67,7 +70,7 @@ CIV3_RECOMPILED(main_screen_center_on);
 CIV3_HAND_WRITTEN(main_gui_command_at);
 CIV3_HAND_WRITTEN(main_gui_command_tooltip);
 CIV3_HAND_WRITTEN(unit_job_turns_left);
-CIV3_RECOMPILED(sprite_draw_for_hud);
+CIV3_HAND_WRITTEN(sprite_draw_for_hud);
 CIV3_HAND_WRITTEN(unit_icon_index);
 CIV3_HAND_WRITTEN(unit_carried_count);
 CIV3_HAND_WRITTEN(font_get);
@@ -115,7 +118,15 @@ CIV3_HAND_WRITTEN(surface_text_width);
 CIV3_HAND_WRITTEN(surface_line_height);
 CIV3_HAND_WRITTEN(surface_draw_wrapped_at);
 CIV3_HAND_WRITTEN(surface_fill_pattern);
-CIV3_RECOMPILED(main_gui_draw_unit_box);
+CIV3_HAND_WRITTEN(main_gui_draw_unit_box);
+CIV3_HAND_WRITTEN(surface_draw_text_right_in_width);
+CIV3_HAND_WRITTEN(surface_draw_text_centered);
+CIV3_HAND_WRITTEN(surface_draw_text_in);
+CIV3_HAND_WRITTEN(race_player);
+CIV3_HAND_WRITTEN(terrain_name);
+CIV3_HAND_WRITTEN(terrain_landmark_name);
+CIV3_HAND_WRITTEN(play_sound_effect);
+CIV3_HAND_WRITTEN(date_append_text);
 CIV3_HAND_WRITTEN(main_gui_draw_navigator);
 CIV3_RECOMPILED(navigator_draw);
 CIV3_HAND_WRITTEN(surface_draw_line);
@@ -700,6 +711,254 @@ void main_gui_unit_strengths(rc::Cpu& c, MainGui, gaddr<char> text, Unit unit) {
 	std::memcpy(c.mem + text.addr, s.c_str(), s.size() + 1);
 }
 
+// A TERR record's size.
+constexpr uint32_t terrain_size = 0xf0;
+
+// (0x00554860) The status panel's unit and turn box: the panel (from 10
+// above its top) cleared; with the interface open, its frame (picture
+// 54, its alpha 55), the buttons (main_gui_open_buttons) and the global
+// warming's picture (237 to 239 by its level). With a unit selected, the
+// unit's picture (main_gui_draw_unit_picture) of the unit the picture is
+// of (picture_unit, else the selected one), and its lines in the 12-point
+// font: its name (its own, else its type's) with its nation's formal name
+// in brackets where it is not its owner's; its experience, with "*" where
+// it made a leader and "!!!" where it holds a captive, where it has an
+// attack or a defence; its strengths (main_gui_unit_strengths); and the
+// city or terrain (or landmark) of its tile on the map; and the box's
+// picture 39. Without one, the end of the turn's line: "Please wait..."
+// (picture 39), or where the turn waits for its end (the game's debug
+// bit 2, or in a network game its player's turn not ended) the prompt
+// (picture 41, the first three times with sound 0x1b), off while the
+// selected unit's blink is (picture 40). Then the date alone where no
+// person plays, else the screen player's nation, government and rates,
+// the date and its gold and income, and its golden age or war-time and
+// research (cut to 0xd2 pixels with "..."); and with the turns left of
+// the game's limit 1 to 20, "Turns Left:" and them on the map's box.
+void main_gui_draw_unit_box(rc::Cpu& c, MainGui self) {
+	// Below its locals (the rectangle it clears at 0x20, whose address is
+	// passed on) and the four registers it saves.
+	constexpr uint32_t depth = 0x80;
+	const uint32_t rect = c.esp - 0x60, surface = self.addr + Form::surface_at;
+	const uint32_t part = globals::main_screen + Form::surface_at;
+	char* const temp = reinterpret_cast<char*>(c.mem + globals::temp_str);
+	const auto append = [&](uint32_t text) { std::strcat(temp, reinterpret_cast<const char*>(c.mem + text)); };
+	const auto append_s = [&](const std::string& s) { std::strcat(temp, s.c_str()); };
+	const auto label = [&](uint32_t offset) {
+		return method_at(c, depth, civ3_text_buffer_check_ptr, globals::text_buffer,
+		                 {rc::rd32(c.mem, rc::rd32(c.mem, globals::text_labels) + offset)});
+	};
+	const auto length = [&] { return u32(static_cast<int32_t>(std::strlen(temp))); };
+	const auto clear_colour = [&] {
+		const uint32_t jgl = Surface(c, surface).jgl_surface();
+		return jgl ? virtual_at(c, depth, jgl, jgl_surface::clear_colour) : 0xffu;
+	};
+	const auto fill = [&](int32_t l, int32_t t, int32_t r, int32_t b) {
+		rc::wr32(c.mem, rect, u32(l));
+		rc::wr32(c.mem, rect + 4, u32(t));
+		rc::wr32(c.mem, rect + 8, u32(r));
+		rc::wr32(c.mem, rect + 0xc, u32(b));
+		method_at(c, depth, civ3_form_fill_area, self.addr, {rect, clear_colour()});
+	};
+	// The surface's font set, and its baseline's height.
+	const auto font = [&](uint32_t f) {
+		method_at(c, depth, civ3_surface_set_font, surface, {f, 0, 0, 0});
+		return DrawingFont(c, f).baseline_height().get();
+	};
+	const auto hud = [&](uint32_t k) {
+		method_at(c, depth, civ3_sprite_draw_for_hud, self.image(k),
+		          {self.image(k + 3), part, surface, u32(self.status_left()),
+		           u32((self.status_bottom() - self.status_top()) / 2 + self.status_top()), 0});
+	};
+	const auto right_in = [&](int32_t y) {
+		method_at(c, depth, civ3_surface_draw_text_right_in_width, surface,
+		          {globals::temp_str, u32(self.status_left() + 0x1b), u32(y), 0xe6, length()});
+	};
+	const auto centred = [&](int32_t y) {
+		method_at(c, depth, civ3_surface_draw_text_centered, surface,
+		          {globals::temp_str, u32(self.status_left() + 0x20), u32(y), 0xf0, length()});
+	};
+	fill(self.status_left(), self.status_top() - 10, self.status_right(), self.status_bottom());
+	Unit unit = screen_unit(c);
+	if (self.picture_unit() != -1) unit = find_unit(the_unit_list(c), self.picture_unit());
+	if (self.open()) {
+		const int32_t middle = (self.status_bottom() - self.status_top()) / 2 + self.status_top();
+		method_at(c, depth, civ3_sprite_draw_for_hud, self.image(54),
+		          {self.image(55), part, surface, u32(self.status_left()), u32(middle), 0});
+		direct_at<main_gui_open_buttons>(c, depth, self);
+		const int32_t warming = the_game(c).warming_level();
+		if (warming >= 1 && warming <= 3)
+			method_at(c, depth, civ3_sprite_draw, self.image(236 + u32(warming)),
+			          {surface, u32(self.status_left() + 0x25), u32(middle + 0xe), 0});
+		int32_t height = font(self.font_12().get());
+		virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), 0xb4);
+		method_at(c, depth, civ3_surface_set_style0, surface, {0x80000000u, 0xffffffffu, 2, 2});
+		int32_t y = middle + 0x1b;
+		const Game game = the_game(c);
+		const Player me = player(c, u32(Field<int32_t>(c.mem, globals::screen_player).get()));
+		if (screen_unit(c)) {
+			direct_at<main_gui_draw_unit_picture>(c, depth, self, unit);
+			temp[0] = 0;
+			int32_t lines = 0;
+			const biq::UnitType type = Ptr<biq::UnitType>(c.mem, globals::scenario_unit_types)[u32(unit.type())];
+			append(rc::rd8(c.mem, unit.name().addr) ? unit.name().addr : type.name().addr);
+			if (player(c, u32(unit.owner())).race() != unit.race()) {
+				append(globals::str_space);
+				append(globals::str_open_paren);
+				const biq::Civilization civ = Ptr<biq::Civilization>(c.mem, globals::scenario_civilizations)[u32(unit.race())];
+				const uint32_t p = method_at(c, depth, civ3_race_player, civ.addr);
+				append(method_at(c, depth, civ3_player_civ_formal_name, player(c, p).addr));
+				append(globals::str_close_paren);
+			}
+			right_in(y - 7);
+			if (static_cast<int32_t>(method_at(c, depth, civ3_unit_attack_strength, screen_unit(c).addr)) > 0 ||
+			    static_cast<int32_t>(method_at(c, depth, civ3_unit_defence_strength, screen_unit(c).addr)) > 0) {
+				temp[0] = 0;
+				lines = 1;
+				append(Ptr<biq::Experience>(c.mem, globals::scenario_experience)[u32(unit.experience())].name().addr);
+				if ((unit.status() & Unit::made_leader) == Unit::made_leader) append(globals::str_star);
+				if (unit.captive_race() != -1) append(globals::str_captive);
+				right_in(y - 1 + height);
+			}
+			direct_at<main_gui_unit_strengths>(c, depth, self, gaddr<char>(globals::temp_str), unit);
+			height += 6;
+			right_in(height * (lines + 1) + y - 7);
+			const Unit cur = screen_unit(c);
+			if (method_at(c, depth, civ3_map_in_bounds, globals::map, {u32(cur.x()), u32(cur.y())}) & 0xff) {
+				temp[0] = 0;
+				lines += 2;
+				const uint32_t city = call_at(c, depth, civ3_city_at, {u32(cur.x()), u32(cur.y())});
+				if (city) {
+					append(City(c, city).name().addr);
+				} else {
+					const uint32_t index = (u32((the_map(c).width() >> 1) * cur.y()) + ((u32(cur.x()) & 0xffff) >> 1)) & 0xffff;
+					const uint32_t tile = method_at(c, depth, civ3_map_tile, globals::map, {index});
+					const bool landmark = virtual_at(c, depth, tile, Tile::is_landmark) & 0xff;
+					const uint32_t terrain = Field<uint32_t>(c.mem, globals::scenario_terrains) +
+					                         virtual_at(c, depth, tile, Tile::terrain_type) * terrain_size;
+					append(method_at(c, depth, landmark ? civ3_terrain_landmark_name : civ3_terrain_name, terrain));
+				}
+				right_in(height * lines + y - 0xa);
+			}
+			if (self.open()) hud(39);
+			self.end_turn_alerts() = 0;
+		} else {
+			temp[0] = 0;
+			// The prompt to end the turn, its first three times with sound.
+			const auto prompt = [&] {
+				if (self.end_turn_alerts() >= 0 && self.end_turn_alerts() <= 2) call_at(c, depth, civ3_play_sound_effect, {0x1b});
+				self.end_turn_alerts() += 1;
+				append(label(0x35c));
+				self.end_turn_picture() = 2;
+			};
+			bool shown = true;
+			if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer))) {
+				const int32_t type = Field<int32_t>(c.mem, globals::mp_game_type);
+				const uint32_t sp = u32(Field<int32_t>(c.mem, globals::screen_player).get());
+				shown = type == 1 ? Field<int32_t>(c.mem, globals::mp_turn_player) == int32_t(sp)
+				                  : type == 0 && rc::rd8(c.mem, globals::mp_turn_done + sp) == 0;
+				if (shown) {
+					self.unknown_584() = 1;
+					if (rc::rd8(c.mem, globals::mp_waiting)) append(label(0x358));
+					else if (Field<int32_t>(c.mem, globals::main_screen + offsetof(MainScreenLayout, blink)) == 0) self.end_turn_picture() = 1;
+					else prompt();
+				}
+			} else {
+				if (static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer))) game.debug_bits() &= ~0xcu;
+				if ((game.debug_bits() & 2) == 2) {
+					self.unknown_584() = 1;
+					if (Field<int32_t>(c.mem, globals::main_screen + offsetof(MainScreenLayout, blink)) == 0) self.end_turn_picture() = 1;
+					else prompt();
+				} else {
+					self.end_turn_alerts() = 0;
+					self.unknown_584() = 0;
+					append(label(0x358));
+					self.end_turn_picture() = 0;
+				}
+			}
+			if (shown) {
+				right_in(y);
+				if (self.open()) hud(39 + u32(self.end_turn_picture()));
+			}
+		}
+		if (game.human_players() == 0) {
+			const int32_t h = font(self.fonts_12()[0].get());
+			temp[0] = 0;
+			call_at(c, depth, civ3_date_append_text);
+			centred(y + 0x18 + h * 4);
+		} else {
+			int32_t h = font(self.fonts_12()[0].get());
+			temp[0] = 0;
+			append(method_at(c, depth, civ3_player_civ_formal_name, me.addr));
+			append(globals::str_space);
+			append(globals::str_hyphen);
+			append(globals::str_space);
+			append(Ptr<biq::Government>(c.mem, globals::scenario_governments)[u32(me.government())].name().addr);
+			append(globals::str_space);
+			append(globals::str_open_paren);
+			append_s(std::to_string(me.tax_rate()));
+			append(globals::str_dot);
+			append_s(std::to_string(me.science_rate()));
+			append(globals::str_dot);
+			append_s(std::to_string(me.luxury_rate()));
+			append(globals::str_close_paren);
+			centred(y + 0x18 + h * 4);
+			h = font(self.fonts_12()[2].get());
+			temp[0] = 0;
+			call_at(c, depth, civ3_date_append_text);
+			append(globals::str_indent);
+			append_s(std::to_string(me.gold_rest() + me.gold_key()));
+			append(globals::str_space);
+			append(label(0x360));
+			append(globals::str_space);
+			append(globals::str_open_paren);
+			const auto income = static_cast<int32_t>(method_at(c, depth, civ3_player_compute_income, me.addr));
+			if (income >= 0) append(label(0x7b8));
+			append_s(std::to_string(income));
+			append(globals::str_space);
+			append(label(0x384));
+			append(globals::str_close_paren);
+			centred(y + h * 5 + 0x1c);
+			h = font(self.fonts_12()[0].get());
+			temp[0] = 0;
+			const bool golden = game.turn() < me.golden_age_end();
+			if (golden) append(label(0x7c4));
+			else if (me.mobilized() == 1) append(label(0x30c));
+			if (me.research() != -1) {
+				if (game.turn() < me.golden_age_end() || me.mobilized() == 1) append(globals::str_dashes);
+				method_at(c, depth, civ3_player_research_name, me.addr, {globals::temp_str});
+				append(globals::str_space);
+				append(globals::str_open_paren);
+				method_at(c, depth, civ3_player_research_turns_text, me.addr, {globals::temp_str, u32(me.research()), 1});
+				append(globals::str_close_paren);
+			}
+			const uint32_t n = length();
+			if (static_cast<int32_t>(method_at(c, depth, civ3_surface_text_width, surface, {globals::temp_str})) > 0xd2) {
+				uint32_t at = n;
+				do {
+					temp[at] = 0;
+					--at;
+				} while (static_cast<int32_t>(method_at(c, depth, civ3_surface_text_width, surface, {globals::temp_str})) > 0xd2);
+				append(globals::str_ellipsis);
+			}
+			centred(y + h * 6 + 0x20);
+		}
+	}
+	// The turns left before the game's limit, on the map's box.
+	const int32_t x = self.boxes()[0][0] + 10, top = self.boxes()[0][1] - 0x3c;
+	const int32_t left = the_game(c).turn_limit() - the_game(c).turn();
+	fill(x, top, x + 0xff, top + 0x2e);
+	if (self.open() && left <= 0x14 && left > 0) {
+		temp[0] = 0;
+		append(label(0x680));
+		append(globals::str_space);
+		append_s(std::to_string(left));
+		method_at(c, depth, civ3_sprite_draw, self.game_end_image().addr, {surface, u32(x), u32(top), 0});
+		font(self.fonts_12()[2].get());
+		method_at(c, depth, civ3_surface_draw_text_in, surface, {globals::temp_str, u32(x), u32(top), 0xff, 0x2e, length()});
+		rc::wr8(c.mem, globals::turns_left_shown, 1);
+	}
+}
+
 // (0x005545d0) Its buttons opened where they are not shown and the game
 // has their screens for the screen's player: diplomacy for each other
 // player in the game it has met, espionage for each it has an embassy or
@@ -891,6 +1150,7 @@ CIV3_ADAPTER(main_gui_draw_unit_picture, civ3::ui::main_gui_draw_unit_picture);
 CIV3_ADAPTER(main_gui_unit_strengths, civ3::ui::main_gui_unit_strengths);
 CIV3_ADAPTER(main_gui_draw_passengers, civ3::ui::main_gui_draw_passengers);
 CIV3_ADAPTER(main_gui_open_buttons, civ3::ui::main_gui_open_buttons);
+CIV3_ADAPTER(main_gui_draw_unit_box, civ3::ui::main_gui_draw_unit_box);
 
 namespace {
 
@@ -1319,7 +1579,7 @@ CIV3_THISCALL(main_gui_make_navigator_buttons, 0) {
 	const int32_t left = gui.status_left();
 	gui.end_turn_hovered() = -1;
 	gui.end_turn_hover() = -1;
-	gui.unknown_10654() = 1;
+	gui.end_turn_picture() = 1;
 	gui.city_mode() = 0;
 	gui.unit_mode() = 0;
 	gui.like_units() = -1;

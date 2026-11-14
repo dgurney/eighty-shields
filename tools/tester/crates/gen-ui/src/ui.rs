@@ -21,7 +21,7 @@ use civ3_gen_rules::rules;
 use civ3_gen_units::place as place_bytes;
 use civ3_gen_stubs::consts::{POPUP_FORM, SPAWNED_UNIT};
 use civ3_gen_stubs::marks::interface_art::{RESOLVE_MAGIC, RESOLVE_MARK, RESOLVE_NAME, RESOLVE_PATH};
-use civ3_gen_stubs::marks::ui::{TEXT_BUFFER_MAGIC, TEXT_BUFFER_MARK};
+use civ3_gen_stubs::marks::ui::{MEASURED_MAGIC, MEASURED_MARK, TEXT_BUFFER_MAGIC, TEXT_BUFFER_MARK};
 use civ3_gen_stubs::marks::unit_move::HUT_CITY;
 use civ3_gen_stubs::marks::city_turn::NEAREST_CITY;
 use civ3_gen_units::city_queries::CityQuery;
@@ -1863,6 +1863,56 @@ fn main_gui(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
         let leader = place_bytes(cx, name)?;
         cx.st.write32(civ3_gen_stubs::marks::hall_of_fame::HOF_LEADER, leader);
     }
+    if cx.ctx.function == "main_gui_draw_unit_box" {
+        // The status panel's box and the map's somewhere on the 1024 by 768 screen; open or not yet; the unit its
+        // picture is of, the selected one's own (-1) or its id as the picture drew it (main_gui_draw_unit_picture);
+        // the end of the turn's prompts so far and its picture; its fonts of 12 points (font_12, and fonts_12's
+        // first and third, as main_gui_start makes them); and its surface's jgl surface, whose clear colour
+        // (slot 0xc0) clears the boxes, or none. Its texts' widths are 8 pixels a letter (MEASURED_MARK).
+        let (sx, sy) = (cx.rng.randrange_to(700), cx.rng.randrange(20, 600));
+        cx.st.write(a + 0x13FE8, &words(&[sx, sy, sx + 0x13A, sy + 0x8C]));
+        let (mx, my) = (cx.rng.randrange_to(800), cx.rng.randrange(0x40, 600));
+        cx.st.write(a + 0x13FF8, &words(&[mx, my, mx + 0xE6, my + 0xA4]));
+        let open = cx.rng.random() < 0.85;
+        cx.st.write(a + 0x585, &[u8::from(open)]);
+        let unit = cx.ctx.get::<Query>().map_or(0, |q| q.unit);
+        // The unit's id where the unit list holds it (its slot's object, 0x1c into the unit).
+        let list = cx.places["unit_list"];
+        let held = |cx: &mut Cx, id: i64| {
+            let slots = read32(cx.st, list + 4);
+            id >= 0 && id <= read32(cx.st, list + 0x10) && slots != 0 && read32(cx.st, slots + 8 * id + 4) == unit + 0x1C
+        };
+        let own = if unit != 0 { read32(cx.st, unit + 0x20) } else { -1 };
+        let mut id = if unit != 0 && held(cx, own) && cx.rng.random() < 0.5 { own } else { -1 };
+        if !open && cx.rng.random() < 0.0 {
+            // Closed, the picture's unit may be one that died since its passengers' row drew it (an id the
+            // list no longer holds), which the box looks up before it finds the interface closed.
+            id = cx.rng.randrange(0, read32(cx.st, list + 0x10) + 1);
+        }
+        cx.st.write32(a + 0x10644, id);
+        // In a network game whose turn it is, the players' turns ended and whether it waits; and the selected
+        // unit's blink.
+        let sp = read32(cx.st, cx.places["screen_player"]);
+        cx.st.write32(cx.places["mp_turn_player"], *cx.rng.choice_ref(&[sp, sp, 3]));
+        let done: Vec<u8> = (0..9).map(|_| u8::from(cx.rng.random() < 0.4)).collect();
+        cx.st.write(cx.places["mp_turn_done"], &done);
+        cx.st.write(cx.places["mp_waiting"], &[u8::from(cx.rng.random() < 0.3)]);
+        cx.st.write32(cx.places["main_screen"] + 0x4EC8, cx.rng.randrange_to(2));
+        cx.st.write32(a + 0x10634, *cx.rng.choice_ref(&[0, 1, 2, 3, 7]));
+        cx.st.write32(a + 0x10654, cx.rng.randrange_to(3));
+        for at in [0x10618, 0x10620, 0x10628] {
+            let font = civ3_gen_controls::ui_parts::font(cx)?;
+            cx.st.write32(a + at, font);
+        }
+        let jgl = if cx.rng.random() < 0.85 {
+            let t = table(cx, &[(0xC0, "surface_color_key")])?;
+            place_bytes(cx, &d(t))?
+        } else {
+            0
+        };
+        cx.st.write32(a + 0x278, jgl);
+        cx.st.write32(MEASURED_MARK, MEASURED_MAGIC);
+    }
     if cx.ctx.function == "main_gui_start" {
         // Its map's and players' panel's boxes, as its boxes' layout (main_gui_place_boxes, stubbed) places
         // them on the screen, and whether it was open already.
@@ -2695,6 +2745,39 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "gui-y" => int(gui_point(cx, 1, edge)),
         "gui-unit" => {
             let unit = cx.ctx.get::<Query>().map_or(0, |q| q.unit);
+            if cx.ctx.function == "main_gui_draw_unit_box" {
+                // Whether a person plays (the game's human_players), which picks the box's last lines: the screen
+                // player and now and then another, both among the players in the game (its player_bits).
+                let game = cx.places["game"];
+                let sp = read32(cx.st, cx.places["screen_player"]);
+                let humans = if cx.rng.random() < 0.15 { 0 } else { 1 << sp | if cx.rng.random() < 0.3 { 1 << 3 } else { 0 } };
+                let bits = cx.st.read_word32(game + 0x68).unwrap_or(0) | humans | 1;
+                cx.st.write32(game + 0x68, bits);
+                cx.st.write32(game + 0x64, humans);
+                // The screen player's lines: its government (one of the four records), its rates in tenths
+                // (summing to ten), its gold, the turn its golden age ends (none, past, or to come), whether it
+                // is mobilized, and its research (none, or one of the techs).
+                let p = cx.places["players"] + 0x20E4 * sp;
+                cx.st.write32(p + 0xA0, cx.rng.randrange_to(4));
+                let lux = cx.rng.randrange_to(11);
+                let sci = cx.rng.randrange_to(11 - lux);
+                cx.st.write(p + 0x1A4, &words(&[lux, sci, 10 - lux - sci]));
+                cx.st.write(p + 0x44, &words(&[cx.rng.randrange_to(2000), cx.rng.randrange_to(50)]));
+                cx.st.write32(p + 0x3C, *cx.rng.choice_ref(&[-1, 0, 10, 300]));
+                cx.st.write32(p + 0xA4, cx.rng.randrange_to(2));
+                cx.st.write32(p + 0xFC, *cx.rng.choice_ref(&[-1, 0, 3, 7]));
+                // The world's cities' names, one of which its tile's line shows.
+                let list = cx.places["city_list"];
+                if let (Some(slots), Some(last)) = (cx.st.read_word32(list + 4), cx.st.read_word32(list + 0x10)) {
+                    for id in 0..=last.clamp(-1, 0x3FF) {
+                        if let Some(slot) = cx.st.read_word32(slots + 8 * id + 4).filter(|s| *s != 0) {
+                            let name: &[u8] = cx.rng.choice(&[&b"Rome\0"[..], b"Constantinople\0"]);
+                            cx.st.write(slot - 0x1C + 0x1E0, name);
+                        }
+                    }
+                }
+
+            }
             // The passengers' row is drawn only for a selected unit (main_gui_draw_unit_picture, 0x0055428f).
             let keep = cx.ctx.function == "main_gui_draw_passengers"
                 || match edge {

@@ -196,6 +196,15 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     // And its start's layout of its boxes and command buttons.
     (0x00557720, "main_gui_place_boxes", 0, true),
     (0x005518c0, "main_gui_create_command_buttons", 0, true),
+    // And the unit box's picture of its unit, its buttons and its strengths, which only the unit box calls
+    // (main_gui_draw_unit_box), each with a test of its own.
+    (0x00554280, "main_gui_draw_unit_picture", 1, true),
+    (0x005545d0, "main_gui_open_buttons", 0, true),
+    (0x005543b0, "main_gui_unit_strengths", 2, true),
+    // And the screen player's income, its line's (the player's own test, phase-player, has its world).
+    (0x0055dd50, "player_compute_income", 0, true),
+    // And its lines, drawn right-aligned in a width (as the other text draws here).
+    (0x005ff3c0, "surface_draw_text_right_in_width", 5, true),
     // And the paint's drawing of its unit box and navigator.
     (0x00554860, "main_gui_draw_unit_box", 0, true),
     (0x005534c0, "main_gui_draw_navigator", 5, true),

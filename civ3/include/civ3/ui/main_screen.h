@@ -395,7 +395,7 @@ struct MainGuiLayout {
 	gaddr<DrawingFont> fonts_12[3];    // 0x10620, three more of 12 points [what: not known]
 	uint32_t saved_cursor;             // 0x1062c, the cursor before main_gui_open_progress's wait cursor
 	int32_t next_message;              // 0x10630, the slot of the log's next message, 0 to 11
-	uint8_t pad3a[0x10638 - 0x10634];
+	int32_t end_turn_alerts;           // 0x10634, the times the unit box prompted the end of the turn in a row, which sound the first three (main_gui_draw_unit_box)
 	int32_t city_mode;                 // 0x10638, the navigator's cities' mode, 0 or 1
 	// The id of the selected unit as it last painted (-1 for none), and of
 	// the unit its status panel's picture shows: -1 from a change of the
@@ -409,7 +409,7 @@ struct MainGuiLayout {
 	// changes.
 	int32_t end_turn_hovered;          // 0x1064c
 	int32_t end_turn_hover;            // 0x10650
-	int32_t unknown_10654;             // 0x10654, 1 as its navigator's buttons are made [what: not known]
+	int32_t end_turn_picture;          // 0x10654, the unit box's picture of the end of the turn, image 39 + it: 0 waiting, 1 the prompt off, 2 on (main_gui_draw_unit_box); 1 as its navigator's buttons are made
 	int32_t unit_mode;                 // 0x10658, the navigator's units' mode, 0 or 1
 	// The places of the log's messages, the newest first, and the next of
 	// them that Shift-J jumps to (message_log_jump); by slot, their times.
@@ -505,7 +505,7 @@ struct MainGui : View<MainGui, MainGuiLayout> {
 	CIV3_FIELDS(form, notice, notice_mood, notice_advisor, progress_open, toggle_hovered, players_expanded, boxes_placed, unknown_584, open, notice_shown, unknown_587, mark_hovered, units_control, messages, next_message, message_x, message_y, jump_at, message_time, message_from, notice_window, progress, players_toggle, players_box_13f28, labels, loaded_cycle_buttons, loaded_next_turn, loaded_global_warming,
 	            loaded_boxes, loaded_menu_buttons, loaded_player_list_arrows, loaded_player_list_bar,
 	            loaded_player_list_parts, loaded_labels, loaded_buttons, unit_actions, advisors_button, menu_button,
-	            map_button, civilopedia_button, navigator_buttons, screen_buttons, button_ff44, font_12, font_16, fonts_12, saved_cursor, city_mode, painted_unit, unknown_10640, picture_unit, like_units, end_turn_hovered, end_turn_hover, unknown_10654, unit_mode, navigator, navigator_rect, unknown_13f58, players_marks, status_left, status_top, status_right, status_bottom, boxes, players_rows, game_end_image,
+	            map_button, civilopedia_button, navigator_buttons, screen_buttons, button_ff44, font_12, font_16, fonts_12, saved_cursor, end_turn_alerts, city_mode, painted_unit, unknown_10640, picture_unit, like_units, end_turn_hovered, end_turn_hover, end_turn_picture, unit_mode, navigator, navigator_rect, unknown_13f58, players_marks, status_left, status_top, status_right, status_bottom, boxes, players_rows, game_end_image,
 	            player_list_divider, images, timer, notice_action, command_buttons)
 
 	// A sprite of `images`, by its index.
@@ -733,6 +733,7 @@ void main_gui_draw_passengers(rc::Cpu& c, MainGui self);
 void main_gui_unit_strengths(rc::Cpu& c, MainGui self, gaddr<char> text, Unit unit);
 // Its screens' buttons and the navigator's opened where the game has them.
 void main_gui_open_buttons(rc::Cpu& c, MainGui self);
+void main_gui_draw_unit_box(rc::Cpu& c, MainGui self);
 
 // Where the tile (x, y) is drawn on the screen (0x004e3b10,
 // C3X's Main_Screen_Form_tile_to_screen_coords), into `sx` and `sy`: half a
@@ -1135,6 +1136,7 @@ CIV3_NATIVE(thiscall, civ3::ui::main_gui_draw_unit_picture, main_gui_draw_unit_p
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_draw_passengers, main_gui_draw_passengers);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_unit_strengths, main_gui_unit_strengths);
 CIV3_NATIVE(thiscall, civ3::ui::main_gui_open_buttons, main_gui_open_buttons);
+CIV3_NATIVE(thiscall, civ3::ui::main_gui_draw_unit_box, main_gui_draw_unit_box);
 CIV3_NATIVE(thiscall, civ3::ui::unit_id_list_insert_after, unit_id_list_insert_after);
 CIV3_NATIVE(thiscall, civ3::ui::unit_id_list_insert, unit_id_list_insert);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_needs_improvement, main_screen_needs_improvement);
