@@ -5849,3 +5849,248 @@ why = "a player's civilization colour, 0x80000000 to 0x8000ffff: both callers (0
 ["g:popup_running"]
 mask = 0xFFFFFFFF
 why = "the popup that runs, or none: popup_show sets it to the popup for the whole of its run and back after (civ3/ui/popup.cpp; 0x00612a24), and the game popup's poll runs the network game's messages inside that run (game_popup_poll's mp_poll, 0x00495a70), which nothing shows cannot reach a close_popups caller; only its Civilopedia links clear it around the screen they open (civ3/ui/game_popup_slots.cpp, 0x0049f12b to 0x0049f1aa)"
+
+# The map renderer and the main interface (civ3/ui/map_renderer.cpp, main_gui.cpp, unit_draw.cpp).
+
+["kind:view-x"]
+lo = 0
+hi = 361
+why = "a tile's x that the renderer's slots draw: map_renderer_draw_tiles (civ3/ui/map_renderer.cpp) passes the tiles it draws wrapped onto the map, skipping those off it, and map_renderer_draw_tile and the layers pass them on; open_tile_info's tile is main_screen_tile_from_point's (civ3/ui/main_screen.cpp); the new game's setup makes a map 16..362 tiles (game_set_up, 0x0054e140, clamp_int)"
+
+["kind:view-y"]
+lo = 0
+hi = 361
+why = "a tile's y that the renderer's slots draw: map_renderer_draw_tiles (civ3/ui/map_renderer.cpp) passes the tiles it draws wrapped onto the map, skipping those off it, and map_renderer_draw_tile and the layers pass them on; open_tile_info's tile is main_screen_tile_from_point's (civ3/ui/main_screen.cpp); the new game's setup makes a map 16..362 tiles (game_set_up, 0x0054e140, clamp_int)"
+
+["kind:tile-px"]
+lo = -191
+hi = 8383
+why = "a tile's x on the surface that the renderer's slots draw it at: map_renderer_draw_tiles (civ3/ui/map_renderer.cpp) makes it (x - first - 1) times half a tile's width (32 or 64) less the scroll's x modulo that, for x from the screen's first tile (main_screen_center_on_tile: the scroll over half a width, less 1) to its last (the screen's right plus the scroll, over it, plus 1), the right up to 8192 (map_renderer_init's width, the run's): -127 to 8383; around a tile, the info box's 128 plus -128 to 64; the polar caps' less half a tile's width (map_renderer_draw_terrain), 64 at most"
+
+["kind:tile-py"]
+lo = -95
+hi = 8319
+why = "a tile's y on the surface that the renderer's slots draw it at: map_renderer_draw_tiles (civ3/ui/map_renderer.cpp) makes it (y - first - 1) times half a tile's height (16 or 32) less the scroll's y modulo that, for y from the screen's first tile row (main_screen_center_on_tile) to its last, the screen up to 8192 high (map_renderer_init's height, the run's): -63 to 8287; the polar caps' moved by half a tile's height (map_renderer_draw_terrain), 32 at most, and the forests', the mountains', the hills' and the volcano's raised by 12, 24, 8 and 24 (map_renderer_draw_forests, map_renderer_draw_mountains)"
+
+["map_renderer_draw_camp:s0"]
+mask = 0xFFFFFFFF
+why = "the camp's tribe, which the drawer never reads: map_renderer_draw_buildings (civ3/ui/map_renderer.cpp) passes eax of the tile's get_barbarian_tribe (0x005eaad0), which sets ax alone to the tile's word, the rest of eax what the call left there"
+
+["map_renderer_draw_landmark_terrain:s0"]
+lo = 0
+hi = 15
+why = "the landmark tile's terrain, its terrain_type (civ3/game/tile_methods.cpp, four bits of its flags), which map_renderer_draw_tile (civ3/ui/map_renderer.cpp) passes for any tile whose landmark feature is set"
+
+["map_renderer_draw_goody_hut:s0"]
+lo = 0
+hi = 7
+why = "the hut's picture, a draw of 8 of the tile's generator (random::draw, 0 to 7) that map_renderer_draw_buildings passes (civ3/ui/map_renderer.cpp)"
+
+["map_renderer_draw_rivers_picture:s0"]
+lo = 0
+hi = 15
+why = "the river's sides, four bits of the neighbours' rivers into the tile, which map_renderer_draw_rivers (civ3/ui/map_renderer.cpp) passes with none set where only a neighbour's feature bits 24 to 27 are (the drawer then draws nothing)"
+
+["map_renderer_draw_irrigation_picture:s0"]
+lo = 0
+hi = 15
+why = "the irrigated tile's base terrain, base_terrain's four bits of its flags (civ3/game/tile_methods.cpp), which map_renderer_draw_irrigation passes (civ3/ui/map_renderer.cpp); the drawer takes 4 and on as 2"
+
+["map_renderer_draw_forests_large:s0"]
+lo = -63
+hi = 8287
+why = "the pictures' kind that map_renderer_draw_forests passes (civ3/ui/map_renderer.cpp): plains 1, tundra 2, grassland, marsh and volcano 0, and for a desert or another base terrain the tile's y on the surface (the original's frame holds it there), -63 to 8287 (kind:tile-py)"
+
+["map_renderer_draw_forests_pines:s0"]
+lo = -63
+hi = 8287
+why = "the pictures' kind that map_renderer_draw_forests passes (civ3/ui/map_renderer.cpp): plains 1, tundra 2, grassland, marsh and volcano 0, and for a desert or another base terrain the tile's y on the surface (the original's frame holds it there), -63 to 8287 (kind:tile-py)"
+
+["map_renderer_draw_forests_small:s0"]
+lo = -63
+hi = 8287
+why = "the pictures' kind that map_renderer_draw_forests passes (civ3/ui/map_renderer.cpp): plains 1, tundra 2, grassland, marsh and volcano 0, and for a desert or another base terrain the tile's y on the surface (the original's frame holds it there), -63 to 8287 (kind:tile-py)"
+
+["map_renderer_draw_jungles_large:s0"]
+lo = -63
+hi = 8287
+why = "the pictures' kind that map_renderer_draw_forests passes (civ3/ui/map_renderer.cpp): plains 1, tundra 2, grassland, marsh and volcano 0, and for a desert or another base terrain the tile's y on the surface (the original's frame holds it there), -63 to 8287 (kind:tile-py)"
+
+["map_renderer_draw_jungles_small:s0"]
+lo = -63
+hi = 8287
+why = "the pictures' kind that map_renderer_draw_forests passes (civ3/ui/map_renderer.cpp): plains 1, tundra 2, grassland, marsh and volcano 0, and for a desert or another base terrain the tile's y on the surface (the original's frame holds it there), -63 to 8287 (kind:tile-py)"
+
+["map_renderer_draw_marsh_large:s0"]
+lo = -63
+hi = 8287
+why = "the pictures' kind that map_renderer_draw_forests passes (civ3/ui/map_renderer.cpp): plains 1, tundra 2, grassland, marsh and volcano 0, and for a desert or another base terrain the tile's y on the surface (the original's frame holds it there), -63 to 8287 (kind:tile-py)"
+
+["map_renderer_draw_marsh_small:s0"]
+lo = -63
+hi = 8287
+why = "the pictures' kind that map_renderer_draw_forests passes (civ3/ui/map_renderer.cpp): plains 1, tundra 2, grassland, marsh and volcano 0, and for a desert or another base terrain the tile's y on the surface (the original's frame holds it there), -63 to 8287 (kind:tile-py)"
+
+["map_renderer_draw_forests_large:s5"]
+values = [0, 1]
+why = "whether the tile is a landmark, is_landmark's byte (civ3/game/tile_methods.cpp, its landmark feature bit), which map_renderer_draw_forests passes (civ3/ui/map_renderer.cpp)"
+
+["map_renderer_draw_forests_pines:s5"]
+values = [0, 1]
+why = "whether the tile is a landmark, is_landmark's byte (civ3/game/tile_methods.cpp, its landmark feature bit), which map_renderer_draw_forests passes (civ3/ui/map_renderer.cpp)"
+
+["map_renderer_draw_forests_small:s5"]
+values = [0, 1]
+why = "whether the tile is a landmark, is_landmark's byte (civ3/game/tile_methods.cpp, its landmark feature bit), which map_renderer_draw_forests passes (civ3/ui/map_renderer.cpp)"
+
+["map_renderer_draw_hills:s5"]
+values = [0, 1]
+why = "whether the tile is a landmark, is_landmark's byte (civ3/game/tile_methods.cpp, its landmark feature bit), which map_renderer_draw_mountains passes (civ3/ui/map_renderer.cpp)"
+
+["map_renderer_draw_mountains_picture:s5"]
+values = [0, 1]
+why = "whether the tile is a landmark, is_landmark's byte (civ3/game/tile_methods.cpp, its landmark feature bit), which map_renderer_draw_mountains passes (civ3/ui/map_renderer.cpp)"
+
+["map_renderer_draw_volcano:s0"]
+lo = 0
+hi = 2
+why = "the volcano's pictures' kind that map_renderer_draw_mountains passes (civ3/ui/map_renderer.cpp): by its diagonal neighbours 0, 1 for more forests, 2 for more jungles, or a draw of 1 or 2 on a tie (3 is the snow-capped mountains' alone)"
+
+["map_renderer_draw_volcano:s1"]
+lo = 0
+hi = 15
+why = "the corners joined to the volcano's high diagonal neighbours, four bits that map_renderer_draw_mountains sets (civ3/ui/map_renderer.cpp), all four where the four are high and joined"
+
+["map_renderer_base_draw_layers:s0"]
+lo = 0
+hi = 31
+why = "the player who looks: map_renderer_draw_view (civ3/ui/map_renderer.cpp) passes 0 where the debug bits' 8 shows everything, which main_screen_debug_start sets at the start of a scenario with its debug flag (0x004e3210), else its player, the screen's (g:screen_player)"
+
+["unit_draw:s1"]
+lo = -97152
+hi = 93120
+why = "the view's x, the animator's view of the unit's tile (animator_place, civ3/ui/animator.cpp): the main screen's scroll, or that a map's width in pixels back where the map wraps (animator_update), so main_screen_center_on_tile's -73984 to 93120 (its limit) less up to 64 times 362"
+
+["unit_draw:s2"]
+lo = -50624
+hi = 46560
+why = "the view's y, the animator's view of the unit's tile (animator_place, civ3/ui/animator.cpp): the main screen's scroll, or that a map's height in pixels back where the map wraps (animator_update), so main_screen_center_on_tile's -39040 to 46560 (its limit) less up to 32 times 362"
+
+["unit_draw_army:s1"]
+lo = -97152
+hi = 93120
+why = "the view's x, the animator's view of the unit's tile (animator_place, civ3/ui/animator.cpp): the main screen's scroll, or that a map's width in pixels back where the map wraps (animator_update), so main_screen_center_on_tile's -73984 to 93120 (its limit) less up to 64 times 362, which unit_draw passes on"
+
+["unit_draw_army:s2"]
+lo = -50624
+hi = 46560
+why = "the view's y, the animator's view of the unit's tile (animator_place, civ3/ui/animator.cpp): the main screen's scroll, or that a map's height in pixels back where the map wraps (animator_update), so main_screen_center_on_tile's -39040 to 46560 (its limit) less up to 32 times 362, which unit_draw passes on"
+
+["unit_frame_rect:s0"]
+lo = -97152
+hi = 93120
+why = "the view's x, the animator's view of the unit's tile (animator_place, civ3/ui/animator.cpp): the main screen's scroll, or that a map's width in pixels back where the map wraps (animator_update), so main_screen_center_on_tile's -73984 to 93120 (its limit) less up to 64 times 362; unit_draw passes its own on"
+
+["unit_frame_rect:s1"]
+lo = -50624
+hi = 46560
+why = "the view's y, the animator's view of the unit's tile (animator_place, civ3/ui/animator.cpp): the main screen's scroll, or that a map's height in pixels back where the map wraps (animator_update), so main_screen_center_on_tile's -39040 to 46560 (its limit) less up to 32 times 362; unit_draw passes its own on"
+
+["main_gui_left_down:s0"]
+lo = 0
+hi = 8191
+why = "the mouse's x on the screen that the window's message gives the main interface's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
+
+["main_gui_left_down:s1"]
+lo = 0
+hi = 8191
+why = "the mouse's y on the screen that the window's message gives the main interface's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
+
+["main_gui_left_up:s0"]
+lo = 0
+hi = 8191
+why = "the mouse's x on the screen that the window's message gives the main interface's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
+
+["main_gui_left_up:s1"]
+lo = 0
+hi = 8191
+why = "the mouse's y on the screen that the window's message gives the main interface's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
+
+["main_gui_middle_up:s0"]
+lo = 0
+hi = 8191
+why = "the mouse's x on the screen that the window's message gives the main interface's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
+
+["main_gui_middle_up:s1"]
+lo = 0
+hi = 8191
+why = "the mouse's y on the screen that the window's message gives the main interface's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
+
+["main_gui_drop_hand_cursor:s0"]
+lo = 0
+hi = 8191
+why = "the mouse's x on the screen that the window's message gives the main interface's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
+
+["main_gui_drop_hand_cursor:s1"]
+lo = 0
+hi = 8191
+why = "the mouse's y on the screen that the window's message gives the main interface's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
+
+["main_gui_mouse_move:s0"]
+lo = 0
+hi = 8191
+why = "the mouse's x on the screen that the window's message gives the main interface's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 wide (civ3/game/win_main.cpp, bounded)"
+
+["main_gui_mouse_move:s1"]
+lo = 0
+hi = 8191
+why = "the mouse's y on the screen that the window's message gives the main interface's slot, which the platform clamps to the screen (hle/src/display.cpp, window_to_screen), a screen that WinMain makes up to 0x2000 high (civ3/game/win_main.cpp, bounded)"
+
+["main_gui_click_map:s0"]
+lo = 5
+hi = 286
+why = "the mouse's x on the map's box, which its callers test it is in (civ3/ui/main_gui.cpp: main_gui_left_down its second box, main_gui_mouse_move the navigator's inside it): main_gui_place_boxes' second box, of the image's layout (interface_box_layout), 5 to 286"
+
+["main_gui_click_map:s1"]
+lo = 637
+hi = 8192
+why = "the mouse's y on the map's box, which its callers test it is in (civ3/ui/main_gui.cpp: main_gui_left_down its second box, main_gui_mouse_move the navigator's inside it): main_gui_place_boxes' second box, of the image's layout (interface_box_layout), from the screen's height less 131 to the height, a height of 768 to 8192 (WinMain, civ3/game/win_main.cpp)"
+
+["map_view_click:s0"]
+lo = 0
+hi = 229
+why = "the click's x in the navigator: main_gui_click_map (civ3/ui/main_gui.cpp) passes the mouse's x less the navigator's left only where it is inside it, so 0 to the navigator's width, the map's box (main_gui_place_boxes' second, 281 wide) less 26 a side (main_gui_paint), 229"
+
+["map_view_click:s1"]
+lo = 0
+hi = 108
+why = "the click's y in the navigator: main_gui_click_map (civ3/ui/main_gui.cpp) passes the mouse's y less the navigator's top only where it is inside it, so 0 to the navigator's height, the map's box (main_gui_place_boxes' second, 131 high) less 12 above and 11 below (main_gui_paint), 108"
+
+["map_view_refresh:s2"]
+lo = 1
+hi = 7
+why = "the city's culture level: city_recompute_cultural_level's 1 to 6 (civ3/game/city_culture.cpp), a new city's 1 (city_founding.cpp), as the callers pass it, and the razing's level plus 1 (civ3/game/city_raze.cpp)"
+
+["main_gui_show_notice:s1"]
+values = [0, 5790224]
+why = "the function the notice runs, or none: main_screen_wonder_started passes 0x00585a10 (0x004dd514), the others 0 (main_gui_show_notice's callers in the report)"
+
+["main_gui_command_tooltip:s0"]
+lo = 0
+hi = 51
+why = "the command button's slot that main_gui_set_up_command_buttons passes (civ3/ui/main_gui.cpp): the three rows of 14 from 0, 14 and 28, the middle one past its row for a unit type of more than 14 of its commands (13 special actions, 17 workers', 5 air missions and three of the mix), up to 51"
+
+["message_log_begin_progress:s0"]
+lo = 5
+hi = 49
+why = "the progress's steps that its callers pass: 8, 0xd, 0xf, 0x16, 0x23 and 0x31 (map_place_scenario_things 0x005d1ee2, scenario_load.cpp, map_set_up_scenario, map_generate.cpp, front_end.cpp, save_dialogs.cpp) and a count of players plus 5 or 0xe (game_start.cpp, new_game.cpp, 0x0048e3dc, 0x005a0099), of at most 31 players"
+
+["g:game+0x44"]
+lo = -2147483648
+hi = 2147483647
+why = "the game's warming level, which the unit box draws a picture for 1 to 3 of (0x0055493c): the world's climate sets 0 to 3 (world_climate: 0x004f4957, 0x004f496a, 0x004f497d) and a new game 0 (new_game.cpp), but a saved game's GAME record gives it unchecked (game_record.cpp's set_block, as game|warming_level)"
+
+["map_renderer_draw_flood_plains:s0"]
+lo = 1
+hi = 15
+why = "the flood plains' sides, four bits that map_renderer_draw_rivers sets (civ3/ui/map_renderer.cpp), one for each neighbour whose river runs into the tile and that is a flood plain, all four where the four are, and passes only where one is set"

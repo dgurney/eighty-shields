@@ -21,6 +21,8 @@
 //! - view-x, view-y: a tile of the map-world to draw, as the renderer's slots are called with wrapped
 //!   places on the map: mostly any, else on an edge; around-x and around-y, the tile that slot 21 draws
 //!   around, the same or -1 for none, as the screen's drawing asks;
+//! - tile-px, tile-py: a tile's place on the surface that the renderer's slots draw it at, on a screen of
+//!   1024 by 768 or a tile past its edges (TILE_PX, TILE_PY);
 //! - city-hud: the main screen of the cities' boxes (map_view.cpp's main_screen_draw_city_hud) in a
 //!   city-world (city_queries), which it needs before it: its player one of the world's cities' owners
 //!   mostly, its fonts, the tiles it shows around the world's map; the world's cities named, their food,
@@ -1120,6 +1122,27 @@ fn map_list(cx: &mut Cx) -> R<i64> {
     Ok(list)
 }
 
+/// A tile's place on the surface (tile-px, tile-py), its least and greatest: map_renderer_draw_tiles
+/// starts a tile left of and above the screen and ends one past it (civ3/ui/map_renderer.cpp).
+const TILE_PX: (i64, i64) = (-64, 1088);
+const TILE_PY: (i64, i64) = (-32, 800);
+
+/// The ends of a place's range, the places next to them and its middle, as a span's edges.
+fn place_in(cx: &mut Cx, edge: Option<usize>, (lo, hi): (i64, i64)) -> i64 {
+    match edge {
+        Some(e) => [lo, lo + 1, (lo + hi).div_euclid(2), hi - 1, hi][e] & M32,
+        None => cx.rng.randint(lo, hi) & M32,
+    }
+}
+
+/// The map's list of tiles to redraw as its global holds it: the vector's allocator byte, 0 and its
+/// padding as the constructor leaves them, then its first, last and end.
+fn map_list_vector(cx: &mut Cx) -> R<Val> {
+    let list = map_list(cx)?;
+    let words = (1..4).map(|k| read32(cx.st, list + 4 * k)).collect::<Vec<_>>();
+    Ok(Val::Words([vec![0], words].concat()))
+}
+
 fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     match base {
         "map-view" => int(map_view(cx, edge, false)?),
@@ -1142,6 +1165,8 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             }
         }
         "map-layers" => int(edge_or_choice(cx, edge, &LAYERS)),
+        "tile-px" => int(place_in(cx, edge, TILE_PX)),
+        "tile-py" => int(place_in(cx, edge, TILE_PY)),
         "view-x" | "view-y" | "around-x" | "around-y" => {
             let m = world_map(cx, base);
             let size = if base.ends_with('x') { m.width } else { m.height };
@@ -1192,6 +1217,7 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         }
         "marker-animator" => int(marker_animator(cx)?),
         "map-list" => int(map_list(cx)?),
+        "map-list-vector" => map_list_vector(cx),
         "map-list-first" => int(read32(cx.st, cx.places["map_list"] + 4)),
         "map-list-last" => int(read32(cx.st, cx.places["map_list"] + 8)),
         _ => panic!("map_view: no kind {base}"),
@@ -1212,6 +1238,8 @@ pub fn module() -> Module {
         KindDecl::new("map-layers", 5),
         KindDecl::new("view-x", 3),
         KindDecl::new("view-y", 3),
+        KindDecl::new("tile-px", 5),
+        KindDecl::new("tile-py", 5),
         KindDecl::new("around-x", 4),
         KindDecl::new("around-y", 4),
         kind("city-hud", 3, &["thiscall0", "thiscall1", "thiscall3", "hash_key_index", "drawing_get_clip"]).wide(),
@@ -1235,6 +1263,7 @@ pub fn module() -> Module {
         KindDecl::new("animator-effect", 1),
         kind("marker-animator", 1, &["drawing_ok6", "drawing_ok9"]),
         KindDecl::new("map-list", 1),
+        KindDecl::new("map-list-vector", 1),
         KindDecl::new("map-list-first", 1),
         KindDecl::new("map-list-last", 1),
     ];
