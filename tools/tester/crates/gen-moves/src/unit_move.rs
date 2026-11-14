@@ -15,7 +15,7 @@ use civ3_gen_core::registry::{CopyRule, Hook, KindDecl, Loop, Module, Phase};
 use civ3_gen_rules::dates;
 use civ3_gen_stubs::marks::city_turn::{NEAREST_CITY, NO_OCCUPIERS, POPUP_FORM, SPAWNED_UNIT};
 use civ3_gen_stubs::marks::hall_of_fame::HOF_LEADER;
-use civ3_gen_stubs::marks::sea;
+use civ3_gen_stubs::marks::{sea, working};
 use civ3_gen_stubs::marks::unit_move::{CITY_MADE, CITY_MADE_MARK, HUT_CITY, TRANSPORT};
 use civ3_gen_units::city_queries::{self as cq, CityQuery};
 use civ3_gen_units::unit_commands;
@@ -3666,9 +3666,10 @@ fn scenario_city_name(cx: &mut Cx, name: &[u8]) -> R<i64> {
 /// default_citizen, 0x85c) makes no luxury, research or tax, as the specialists' choice takes the CTZN of
 /// the most and make_specialist refuses the default one. Now and then it has idle citizens (their tile
 /// byte 0) and no tile left to work (every tile of the world's pool another city's area or its own), as a
-/// city has whose area is full: the tester's stubs of city_start_working_tile and city_stop_working_tile
-/// change no citizen, so that idle citizens with a free tile would never end the assignment's loop of
-/// them (0x0043570b..0x004357f6), which only a real start_working_tile does.
+/// city has whose area is full, or tiles left that its start of work puts them on (marks::working): the
+/// tester's stubs of city_start_working_tile and city_stop_working_tile change no citizen otherwise, so
+/// that idle citizens with a free tile would never end the assignment's loop of them
+/// (0x0043570b..0x004357f6).
 fn assigned_city(cx: &mut Cx, city: i64) {
     if let (Some(&records), Some(&scenario)) = (cx.places.get("scenario_citizens"), cx.places.get("scenario")) {
         let records = read32(cx.st, records);
@@ -3682,8 +3683,13 @@ fn assigned_city(cx: &mut Cx, city: i64) {
     }
     let m = world_map(cx.ctx);
     let id = read32(cx.st, city + 0x20);
+    let working = cx.rng.random() < 0.5;
+    if working {
+        cx.st.write32(working::WORKING_MARK, working::WORKING_MAGIC);
+    }
     for t in m.pool.iter().chain([&m.dummy]) {
-        cx.st.write_le(*t + TILE_AREA, id, 2);
+        let area = if working && cx.rng.random() < 0.5 { M32 } else { id };
+        cx.st.write_le(*t + TILE_AREA, area, 2);
     }
     let slots = read32(cx.st, city + 0xE0);
     let last = read32(cx.st, city + 0xEC);

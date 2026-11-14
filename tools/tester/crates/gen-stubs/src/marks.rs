@@ -383,6 +383,16 @@ pub mod sea {
     pub const SEA_COUNT: i64 = DATA + 0x54;
 }
 
+pub mod working {
+    use super::DATA;
+    // Where WORKING_MARK holds WORKING_MAGIC, city_start_working_tile's stub puts the city's first citizen that
+    // resists nothing and works no tile (status 0, tile 0) on the tile it is given, as the game's start puts an
+    // idle citizen to work: the assignment's loop over its idle citizens (city_assign_citizens, 0x0043570b to
+    // 0x004357f6) then ends as its citizens run out.
+    pub const WORKING_MARK: i64 = DATA + 0x70;
+    pub const WORKING_MAGIC: i64 = 0x574F_524B;
+}
+
 pub mod population {
     use super::DATA;
     // Where POPULATION_MARK holds POPULATION_MAGIC, city_remove_population's stub takes its count off the city's

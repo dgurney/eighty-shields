@@ -1487,6 +1487,12 @@ fn late_4(t: &mut Tables) {
         let pops = if *this { 4 * n } else { 0 };
         t.game(name, g(*n, rl(&[&ret_n(pops)])).this_if(*this).game());
     }
+    // A city's start of work on a tile, where a state marks it (marks::working).
+    t.game("city_start_working_tile", g(1, cat(&[&l(&[&format!("cmp dword ptr [{:#x}], {:#x}", working::WORKING_MARK, working::WORKING_MAGIC),
+        "jne 9f", "push esi", "push edi", "push ebx", "mov esi, dword ptr [ecx+0xe0]", "mov edi, dword ptr [ecx+0xec]", "xor ebx, ebx",
+        "1:", "cmp ebx, edi", "jg 8f", "mov eax, dword ptr [esi+ebx*8+4]", "test eax, eax", "jz 2f", "cmp byte ptr [eax+4], 0", "jne 2f",
+        "cmp byte ptr [eax+5], 0", "jne 2f", "mov edx, dword ptr [esp+16]", "mov byte ptr [eax+5], dl", "jmp 8f", "2:", "inc ebx", "jmp 1b",
+        "8:", "pop ebx", "pop edi", "pop esi", "9:"]), &RESULT, &l(&["ret 4"])])).this().game());
     // A window's cursor takes the stack below its call as its original does: the four arguments and the call
     // of window_cursor_update (0x006044c2 to 0x006044dd) and that function's 0x18 bytes and three saves
     // (0x00606b74 to 0x00606b7e), 0x44 bytes, so that a caller's text there is overwritten as in the game.
