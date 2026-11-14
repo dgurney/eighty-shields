@@ -334,7 +334,7 @@ pub mod tutorial {
     use super::DATA;
     // The site's counts that game_city_site_value's stub writes to its record (its fifth argument) where a
     // world sets them (ui.rs's tutorial-unit): the address of 11 dwords, or 0 for none written.
-    pub const SITE_COUNTS: i64 = DATA + 0x170;
+    pub const SITE_COUNTS: i64 = DATA + 0xE0;
 }
 
 pub mod unit_queries {
