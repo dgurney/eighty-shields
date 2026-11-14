@@ -8,6 +8,7 @@
 // surface, _itoa's digits) are where the originals' frames have them, the
 // calls below the frame.
 
+#include "civ3/game/biq/game_rules.h"
 #include "civ3/game/scenario.h"
 #include "civ3/game/scenario_list.h"
 #include "civ3/game/scenario_load.h"
@@ -158,7 +159,7 @@ std::string itoa(Cpu& c, uint32_t depth, int32_t v, uint32_t digits) {
 void rules(Cpu& c, uint32_t surface, uint32_t bits, uint32_t first, uint32_t end, uint32_t x) {
 	uint32_t n = 0;
 	for (uint32_t k = first; k < end; k += 4) {
-		if (!(rd(c, globals::game_setup + 0x14) & rd(c, bits + k - first))) continue;
+		if (!(civ3::biq::GameSetup(c, globals::game_setup).rules() & rd(c, bits + k - first))) continue;
 		rc::wr8(c.mem, globals::temp_str, 0);
 		const uint32_t s = civ3::call_method(c, civ3_text_buffer_check_ptr, globals::text_buffer,
 		                                     {rd(c, rd(c, globals::text_labels) + k)});
@@ -340,14 +341,15 @@ void scenario_screen_draw_description(Cpu& c, uint32_t self) {
 	font(c, s, 0x12, 2, black);
 	const bool kind = static_cast<uint8_t>(call_method(c, civ3_game_has_setup_kind, globals::game, {2})) != 0;
 	centered(c, s, label(self, kind ? 6 : 7), 0x1f6, 0x140, 0x1c5);
-	if (rd(c, globals::game_setup + 4)) {
+	const civ3::biq::GameSetup setup(c, globals::game_setup);
+	if (setup.default_victory_conditions()) {
 		font(c, s, 0xe, 2, black);
 		at(c, s, label(self, 9), 0x1f6, 0x15d);
 	} else {
 		font(c, s, 0xe, 0, black);
 		rules(c, s, globals::victory_condition_bits, 0x89c, 0x8b4, 0x1eb);
 	}
-	if (rd(c, globals::game_setup)) {
+	if (setup.use_default_rules()) {
 		font(c, s, 0xe, 2, black);
 		at(c, s, label(self, 8), 0x2e7, 0x15d);
 	} else {

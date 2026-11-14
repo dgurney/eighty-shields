@@ -24,6 +24,12 @@ CIV3_NATIVE(thiscall, civ3::game::player_total_costs, player_total_costs);
 
 namespace civ3::ui {
 
+namespace domestic {
+// Its list's fields, by their places in the form: the first row shown, the
+// rows' count (16 bits each) and the cities' ids by row (16 bits each).
+inline constexpr uint32_t top_at = 0x401c, count_at = 0x401e, ids_at = 0x4080;
+} // namespace domestic
+
 // The screen's fields, after its window's constructor: its layout, its regions
 // and its scroll bar, then its arrangement (domestic_advisor_arrange).
 void domestic_advisor_init(rc::Cpu& c, Form self);

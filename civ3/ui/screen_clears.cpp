@@ -2,6 +2,8 @@
 
 #include "civ3/ui/screen_clears.h"
 
+#include "civ3/ui/advisor_domestic.h"
+
 #include "civ3/override.h"
 
 namespace civ3::ui {
@@ -18,11 +20,11 @@ void none(rc::Cpu& c, uint32_t at, uint32_t count) {
 } // namespace
 
 void domestic_advisor_reset_for_game(rc::Cpu& c, uint32_t self) {
-	// Its first row shown and its rows' count, and the ids by row (the
-	// names of advisor_domestic.cpp's top_at, count_at and ids_at).
-	rc::wr16(c.mem, self + 0x401c, 0);
-	rc::wr16(c.mem, self + 0x401e, 0);
-	none(c, self + 0x4080, 0x100);
+	// Its first row shown and its rows' count, and the ids by row, two to a
+	// dword.
+	rc::wr16(c.mem, self + domestic::top_at, 0);
+	rc::wr16(c.mem, self + domestic::count_at, 0);
+	none(c, self + domestic::ids_at, 0x100);
 }
 
 void trade_advisor_reset_for_game(rc::Cpu& c, uint32_t self) {
