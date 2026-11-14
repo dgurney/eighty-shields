@@ -30,9 +30,10 @@ bool rgb565(rc::Cpu& c, uint32_t depth) { return virtual_at(c, depth, rc::rd32(c
 
 // (0x005540d0) A message at (x, y), unless the last one says the same: its
 // text in the next slot, its place first among the places (the others
-// moved down one), its colour (yellow) and time; the jump starting again
-// at the newest, and the interface refreshed. The last one's slot before
-// slot 0 is the thirteenth, which no message is put in.
+// moved down one), its colour (white, in either pixel format) and time;
+// the jump starting again at the newest, and the interface refreshed. The
+// last one's slot before slot 0 is the thirteenth, which no message is put
+// in.
 void message_log_add(rc::Cpu& c, MainGui self, gaddr<const char> text, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 0xc;
 	const int32_t last = self.next_message() - 1 < 0 ? 12 : self.next_message() - 1;

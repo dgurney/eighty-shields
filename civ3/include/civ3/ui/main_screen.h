@@ -814,8 +814,9 @@ void main_screen_needs_improvement(rc::Cpu& c, MainScreen self, City city, int32
 // which MainScreen::mode_5 says and which keeps its own.
 void main_screen_mode_cursor(rc::Cpu& c, MainScreen self, int32_t mode, int32_t x, int32_t y);
 // A mode entered (0x004d8790), with its cursor, `target` [guess: the range
-// of its target, or -1] and the target of the tile under the mouse; or one
-// of a range around (x, y) (0x004d8690), which the map shows.
+// of its target, or -1] and the target of the tile under the mouse where it
+// is off the map (main_screen_tile_from_point's 1); or one of a range
+// around (x, y) (0x004d8690), which the map shows.
 void main_screen_set_mode(rc::Cpu& c, MainScreen self, int32_t mode, int32_t target);
 void main_screen_set_mode_range(rc::Cpu& c, MainScreen self, int32_t mode, int32_t range, int32_t x, int32_t y);
 
@@ -876,10 +877,10 @@ void main_screen_found_city(rc::Cpu& c, MainScreen self);
 // The view of the map (civ3/ui/main_screen_view.cpp): whether the tile (x, y)
 // of the diagonal grid (or the unit's) is shown, `margin` tiles inside the
 // tiles shown; the tile under the point (sx, sy) of the map into `tile_x`
-// and `tile_y`, and 1 where it is off the map; the tile shown, the map centred
-// on it where it was not (1 then); the map centred on a tile, but under a
-// network game's city screen unless `always`; and a scroll's step at the
-// scroll speed and zoom.
+// and `tile_y`, and 1 where it is off the map (0 on it, 0x004e3d69); the
+// tile shown, the map centred on it where it was not (1 then); the map
+// centred on a tile, but under a network game's city screen unless
+// `always`; and a scroll's step at the scroll speed and zoom.
 uint8_t main_screen_tile_on_screen(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, int32_t margin_x, int32_t margin_y);
 uint8_t main_screen_unit_on_screen(rc::Cpu& c, MainScreen self, Unit u, int32_t margin_x, int32_t margin_y);
 uint8_t main_screen_tile_from_point(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy, gaddr<int32_t> tile_x,
@@ -893,10 +894,11 @@ void main_screen_tile_size(rc::Cpu& c, MainScreen self, gaddr<int32_t> width, ga
 // it moved, or with `force`. Its third argument is not read.
 void main_screen_scroll_to(rc::Cpu& c, MainScreen self, int32_t px, int32_t py, int32_t unused, uint8_t force);
 // The mode ended (0x004df510): the arrow, the target of the tile under the
-// mouse and the range taken off the map; whether the mode's target is the
-// tile (x, y) for the selected unit, in goto_shown (0x004dc2a0, 0 without a
-// mode or unit); and the cursor of that, with the target's marker drawn on
-// the tile under the mouse (0x004dc480).
+// mouse where it is off the map (main_screen_tile_from_point's 1) and the
+// range taken off the map; whether the mode's target is the tile (x, y) for
+// the selected unit, in goto_shown (0x004dc2a0, 0 without a mode or unit);
+// and the cursor of that, with the target's marker drawn on the tile under
+// the mouse (0x004dc480).
 void main_screen_mode_reset(rc::Cpu& c, MainScreen self);
 uint8_t main_screen_mode_target(rc::Cpu& c, MainScreen self, int32_t x, int32_t y);
 void main_screen_mode_path(rc::Cpu& c, MainScreen self);
@@ -1052,9 +1054,9 @@ uint8_t main_screen_hides_unit(rc::Cpu& c, MainScreen self, Unit u);
 // A worker's job to a tile (civ3/ui/main_screen_jobs.cpp, 0x004e2c30): the
 // mode of a road (0x11), a railroad (0x12) or a colony that either leads to
 // (0x13), where `u`'s type and its owner's techs and resources allow it,
-// with its cursor and the target under the mouse; and the production menu of
-// `city` at (sx, sy), its choice the city's production (in a network game
-// sent).
+// with its cursor and the target under the mouse where it is off the map;
+// and the production menu of `city` at (sx, sy), its choice the city's
+// production (in a network game sent).
 void main_screen_job_to_tile(rc::Cpu& c, MainScreen self, Unit u, int32_t mode);
 void main_screen_production_menu(rc::Cpu& c, MainScreen self, City city, int32_t sx, int32_t sy);
 

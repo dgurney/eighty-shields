@@ -145,8 +145,8 @@ void clear_orders(rc::Cpu& c, Unit u) {
 }
 
 // Of a target that it cannot outfight, 1; else its cost in fifties of
-// shields, one for a transport and one, with a fifth, a quarter, a half and
-// a tenth of the target's attack or defence more for some of its special
+// shields, one for a transport and one, with 1.2, 1.5 or 1.25 times the
+// target's attack and 1.1 times its defence added for some of its special
 // actions, rounded down each step by _ftol, and three more for a telepad.
 int32_t ai_target_value(rc::Cpu& c, Unit u, Unit target) {
 	const UnitType t = type_of(c, target.type());

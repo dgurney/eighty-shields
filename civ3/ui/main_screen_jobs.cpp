@@ -72,7 +72,8 @@ void main_screen_job_to_tile(rc::Cpu& c, MainScreen self, Unit u, int32_t mode) 
 		direct<main_screen_mode_cursor>(c, self, cursor, hot(c, globals::cursor_hot_x, cursor), hot(c, globals::cursor_hot_y, cursor));
 	self.unknown_4ed4() = -1;
 	// The tile under the mouse, which the callee writes into the argument
-	// slots, where the original has them: x in `mode`'s, y in `u`'s.
+	// slots, where the original has them: x in `mode`'s, y in `u`'s. The
+	// target is set only where it is off the map, where the callee answers 1.
 	constexpr uint32_t depth = 0xc;
 	const uint32_t tile_x = c.esp + 8, tile_y = c.esp + 4;
 	if (!method_at(c, depth, civ3_main_screen_tile_from_point, self.addr, {u32(self.mouse_x()), u32(self.mouse_y()), tile_x, tile_y}))

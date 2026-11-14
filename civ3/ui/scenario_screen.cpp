@@ -384,7 +384,7 @@ void scenario_screen_draw_description(Cpu& c, uint32_t self) {
 }
 
 // A row's icon (the list box's draw callback): the file's of the row's id
-// in the first list that has it, BIQs', BIXs' then BICs', centred in the
+// in the first list that has it, BIQs', BICs' then BIXs', centred in the
 // row's height a quarter of the icon's width in. Each list's cursor is left
 // at its search's end.
 void scenario_row_draw(Cpu& c, uint32_t owner, int32_t id, uint32_t, int32_t x, int32_t y, int32_t height) {

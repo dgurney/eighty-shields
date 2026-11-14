@@ -148,9 +148,8 @@ namespace civ3::cities {
 // Its disorder's turn, by whether fewer of its citizens are happy than
 // unhappy (the tutorial's lesson the first time, where it runs and the game
 // is not a network game's):
-// - it goes on: where a draw below 100 is under the rule's chance (the one
-//   the file has as the hurry's turn penalty) and the city is not its
-//   owner's capital, a city larger than a town's or a city's size, or one
+// - it goes on: where a draw below 100 is under the rules' riot chance and
+//   the city is not its owner's capital, a city larger than a town's or a city's size, or one
 //   that draws under twice the chance, draws up to its size and 20 more
 //   buildings; the first it has that disorder may take is destroyed
 //   (CIVIL_DISORDER_INTENSIFIES). Else the screen's player hears it go on

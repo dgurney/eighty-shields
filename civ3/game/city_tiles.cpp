@@ -32,7 +32,8 @@ using civ3::IdSlot;
 using civ3::Map;
 using rc::Cpu;
 
-// The tiles of a city's area, and the slots a citizens' list starts with.
+// The yields a tile gives (food, shields and commerce), and the slots a
+// citizens' list starts with.
 constexpr int32_t yield_kinds = 3, first_capacity = 100;
 constexpr uint32_t citizen_size = sizeof(Citizen::Layout);
 

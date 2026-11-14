@@ -229,8 +229,9 @@ uint32_t world_setup_release_art(rc::Cpu& c, WorldSetup self) {
 		release(self.landmass_pictures()[k].addr);
 		for (uint32_t state = 0; state < 3; ++state) release(self.landmass_buttons()[9 * state + k].addr);
 	}
-	// The climate's buttons: the first of each state's three released three
-	// times, the others not at all; the temperature's the same.
+	// The climate's buttons (by 3 * state + choice, draw_row): the first
+	// state's three released three times each, the other states' not at
+	// all; the temperature's the same.
 	for (uint32_t k = 0; k < 3; ++k) {
 		release(self.climate_pictures()[k].addr);
 		for (uint32_t n = 0; n < 3; ++n) release(self.climate_buttons()[k].addr);

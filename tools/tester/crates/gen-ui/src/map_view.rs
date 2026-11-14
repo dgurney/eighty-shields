@@ -729,9 +729,10 @@ fn battle_animator(cx: &mut Cx) -> R<i64> {
 
 /// The animator's animated units (its timers) of a units' world: units on its map mostly (the draw skips one off
 /// it), their animations of the kinds the game plays (Animation::Kind: none, idle, the attacks 3 to 5, a death),
-/// its network_ready, which a unit's init sets and an air strike's sending clears, the 184 drawn ones have, their rectangles on the screen; an
-/// army's top defender one of the world's units, none (-1) or the id of a slot the list no longer fills (a
-/// unit since deleted).
+/// each unit's network_ready, which a unit's init sets and an air strike's sending clears, its animation's
+/// unknown_184, without which animator_draw_units does not draw it, and its rectangle on the screen; an army's
+/// top defender one of the world's units, none (-1) or the id of a slot the list no longer fills (a unit since
+/// deleted).
 fn units_animator(cx: &mut Cx) -> R<i64> {
     use civ3_gen_units::unit_queries::{self as uq, Query};
     cx.ctx.unit_kinds.insert("units-animator");

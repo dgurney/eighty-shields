@@ -1166,8 +1166,9 @@ void map_renderer_draw_layer_10000(rc::Cpu&, MapRenderer, int32_t, int32_t, int3
 
 void map_renderer_draw_landmark_terrain(rc::Cpu& c, MapRenderer self, int32_t terrain, uint32_t surface, int32_t px,
                                         int32_t py) {
-	// The marker of each land terrain but floodplains, marsh and
-	// volcanoes, and of the sea.
+	// The marker of each land terrain but tundra, floodplains, marsh and
+	// volcanoes, and of the sea (not the coast or the ocean): the original's
+	// table at 0x004c3e04.
 	int32_t marker;
 	switch (terrain) {
 	case Tile::desert: marker = 3; break;

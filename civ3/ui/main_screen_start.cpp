@@ -149,7 +149,8 @@ uint8_t main_screen_hides_unit(rc::Cpu& c, MainScreen self, Unit u) {
 	const Map map = the_map(c);
 	if (u.x() < 0 || u.x() >= map.width() || u.y() < 0 || u.y() >= map.height()) return 1;
 	if (direct<tile::has_city>(c, direct<map::tile_at>(c, u.x(), u.y()))) return 1;
-	// One in a transport or an army, but an army in a transport, shows.
+	// One in no transport or army shows, and one in an army that is in none;
+	// one in a transport, or in an army in one, does not.
 	if (u.container() == -1) return 0;
 	const Unit army = direct<units::containing_army>(c, u);
 	if (army && army.container() == -1) return 0;

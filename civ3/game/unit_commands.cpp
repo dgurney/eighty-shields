@@ -825,8 +825,9 @@ bool can_stealth_attack(rc::Cpu& c, Unit u, Unit target) {
 }
 
 // The candidates are in a vector kept for them (stealth_target_candidates),
-// grown to ten more than it holds when it is full; the original's resize
-// also shrinks one longer than that, which its growth alone never makes.
+// grown to ten more than it holds when it is full. The original's resize
+// also shrinks a vector at least that long (0x005b6a83), which it never
+// meets: it resizes only a full vector, whatever an earlier call left.
 // The walk's next slot is x's argument slot, as the original's, and the
 // growth's fill a local 4 below the entry esp.
 bool choose_stealth_target(rc::Cpu& c, Unit u, int32_t player, int32_t x, int32_t y, bool ask, gaddr<uint32_t> out) {

@@ -164,8 +164,8 @@ int32_t world_setup_run(rc::Cpu& c, WorldSetup self, WorldCharacteristics world,
 // deleting destructor (the vtable's slot 0, and the same from its
 // surface's vtable's slot 3), and the release of its art as its run ends
 // (its hit map and its sprites, the climate's and the temperature's
-// buttons but the first of each state released three times and the
-// others not at all; its cursor refreshed).
+// buttons but their first state's three released three times each and the
+// other states' not at all; its cursor refreshed).
 WorldSetup world_setup_construct(rc::Cpu& c, WorldSetup self);
 void world_setup_destruct(rc::Cpu& c, WorldSetup self);
 uint32_t world_setup_delete(rc::Cpu& c, WorldSetup self, int32_t flags);

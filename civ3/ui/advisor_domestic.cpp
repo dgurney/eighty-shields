@@ -736,12 +736,13 @@ uint32_t ruler_title(rc::Cpu& c) {
 } // namespace
 
 // The parameters of DOMESTICADVICECITYSIZE (0x005211f0) on a city of the
-// list's: its name, its food (much to spare, some, or too little: the
-// labels' lines 0x3060, 0x3164 and 0x3268 with their 0x2f5c or 0x1a08),
-// the ruler's title, and where its store would let it grow past its size
-// level, the improvement it needs (0x3b8c an aqueduct's kind, 0x3c90 the
-// rest). advice_value 2, or 0 where it has much to spare and nothing after.
-// Whether the list has a city.
+// list's: its name, its food (some to spare or too little: the labels' lines
+// 0x3164 and 0x3268, with 0x1a08), the ruler's title, and where its store
+// would let it grow past its size level, the improvement it needs (0x3b8c an
+// aqueduct's kind, 0x3c90 the rest). advice_value 2. A surplus over 1 first
+// sets the much-to-spare line 0x3060, with 0x2f5c, and advice_value 0, which
+// the original overwrites at once as for any surplus (0x005212c2 to
+// 0x005212e6). Whether the list has a city.
 bool domestic_advisor_city_advice(rc::Cpu& c, Form self) {
 	if (!rc::rd16(c.mem, self.addr + count_at)) return false;
 	const City city = advice_city(c, self);

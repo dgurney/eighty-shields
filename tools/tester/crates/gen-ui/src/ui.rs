@@ -2391,7 +2391,6 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "list-box" => int(list_box(cx, edge)?),
         "list-box-base" => int(list_box(cx, edge)? + ui_parts::LIST_BOX_BASE as i64),
         "window" => int(window(cx, edge)?),
-        // A timer's context: the screen, or none.
         // A screen timer's context: the screen, which both its timers are set with (0x004eb45e, 0x004eb6cc).
         "timer-main-screen" => int(main_screen_keys(cx, edge.filter(|e| *e < 2))?),
         // A held tile as the screen's timers pack it (0x004eb6b0, 0x004eb445): its row of the map's half width

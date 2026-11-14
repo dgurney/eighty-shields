@@ -70,8 +70,8 @@ constexpr uint32_t build_city = 0x20000002;
 
 // The unit's rectangle on the screen (0x005cbc30), its screen_rect: its
 // picture at its animation's place less the view's (dx, dy), halved zoomed
-// out; an army's a little aside, a unit in an army that shows at the
-// army's place; joined with its tile where it is the selected unit, the
+// out; an army's a little aside, a unit in an army whose move is animated
+// (Unit::moving) at the army's place; joined with its tile where it is the selected unit, the
 // preference 0x800 is set or it is in an army, with the strip of its marker
 // beside it, with the unit it was drawn over (its animation's 0x12c bit 0,
 // taken off) and with its army's top defender's.
@@ -147,9 +147,9 @@ uint32_t unit_frame_rect(rc::Cpu& c, Unit self, int32_t dx, int32_t dy, int32_t 
 }
 
 // The unit drawn on `surface` less the view's (dx, dy) (0x005cbf50): in its
-// owner's colours (or in none's, to another player, for an ability 0x11
-// unit), an army's with its owner's colours in the palette's 0x40 to 0x7f
-// and, with a top defender, as unit_draw_army draws it; none of a unit that
+// owner's colours (or in none's, to another player, for a hidden
+// nationality's unit), an army's with its owner's colours in the palette's
+// 0x40 to 0x7f and, with a top defender, as unit_draw_army draws it; none of a unit that
 // escorts others moving with it, nor one that the screen's player does not
 // see, nor (but where the preferences say) one on a city's tile that is not
 // the selected unit, unless it is fighting (kinds 3 to 6). Under it an oval
@@ -240,8 +240,8 @@ void unit_draw(rc::Cpu& c, Unit self, uint32_t surface, int32_t dx, int32_t dy, 
 	else
 		method_at(c, depth, civ3_sprite_draw_blended_scaled, sprite(depth + 0x24).addr,
 		          {screen, surface, u32(x - w / 4), u32(y - h / 4), 1, 1, 2, shades, palette});
-	// The health bar, framed for a unit asked to be that is neither in an
-	// army nor 0x24e's: the flag in the low byte of the frame's dword that
+	// The health bar, framed for a unit asked to be whose move is not being
+	// animated (Unit::moving, 0x005cc3b1) and that is not 0x24e's: the flag in the low byte of the frame's dword that
 	// holds the palette, the rest of it pushed with it.
 	const bool framed = (rest & 0xff) && !self.moving() && !self.unknown_24e();
 	const auto tile_size = [&](uint32_t at, bool width) {
@@ -254,13 +254,14 @@ void unit_draw(rc::Cpu& c, Unit self, uint32_t surface, int32_t dx, int32_t dy, 
 }
 
 // An army drawn with its top defender (0x005cc430), which unit_draw hands
-// it with the army's palette: the defender at the army's place (or its
-// own, unless the army is 0x5d's) and the army's flag a little aside; the
-// palette's 0x40 on given up to four times the first 16 colours of player
-// 0's scheme (not the owner's: the original reads the first player's), by
-// the army's size; the oval (in no one's colour to another player, for an
-// ability 0x11 army), the marker and the health bar at the defender's
-// place, and none of it where unit_draw draws no unit.
+// it with the army's palette: the defender at its own place, or at the
+// army's where the army's move is animated (Unit::moving), and the army's
+// flag a little aside; the palette's 0x40 on given up to four times the
+// first 16 colours of player 0's scheme (not the owner's: the original reads
+// the first player's), by the army's size; the oval (in no one's colour to
+// another player, for a hidden nationality's army), the marker and the
+// health bar at the defender's place, and none of it where unit_draw draws
+// no unit.
 void unit_draw_army(rc::Cpu& c, Unit self, uint32_t surface, int32_t dx, int32_t dy, uint32_t palette, uint32_t rest) {
 	// The colours, where the original's frame has them, as their address is
 	// passed on.

@@ -13,6 +13,7 @@
 #include "civ3/game/ai.h"
 #include "civ3/game/biq/unit_type.h"
 #include "civ3/game/biq/civilization.h"
+#include "civ3/game/biq/worker_job.h"
 #include "civ3/game/city.h"
 #include "civ3/game/fighter.h"
 #include "civ3/game/tile.h"
@@ -62,10 +63,12 @@ constexpr uint32_t M32 = 0xFFFFFFFFu;
 // The orders (Unit::State).
 constexpr int32_t no_orders = Unit::no_orders, fortified = Unit::fortified, sentry = Unit::sentry, road_to = Unit::road_to,
                   railroad_to = Unit::railroad_to, fleeing_1d = Unit::fleeing_1d;
-// The worker jobs (the TFRM records): irrigation, a fortress, a road, a
-// railroad, a barricade.
-constexpr int32_t irrigation_job = 1, fortress_job = 2, road_job = 3, railroad_job = 4, clear_forest_job = 6,
-                  clear_swamp_job = 7, clear_pollution_job = 8;
+// The worker jobs (the TFRM records, biq::WorkerJob::Job).
+constexpr int32_t irrigation_job = civ3::biq::WorkerJob::irrigation, fortress_job = civ3::biq::WorkerJob::fortress,
+                  road_job = civ3::biq::WorkerJob::road, railroad_job = civ3::biq::WorkerJob::railroad,
+                  clear_forest_job = civ3::biq::WorkerJob::clear_forest,
+                  clear_swamp_job = civ3::biq::WorkerJob::clear_wetlands,
+                  clear_pollution_job = civ3::biq::WorkerJob::clear_damage;
 // The terrains (Tile::terrain_type) of a forest, a jungle and a marsh.
 constexpr int32_t forest = 7, jungle = 8, marsh = 9;
 // The clearings' search of a tile.
@@ -183,9 +186,8 @@ uint32_t go_to_search(const Cpu& c, const Unit& u) { return go_to_flags | (by_ha
 bool can_do_job(Cpu& c, uint32_t depth, const Unit& u, int32_t job, int32_t x, int32_t y) {
 	return civ3::direct_at<civ3::players::can_do_worker_job>(c, depth, player_of(c, u.owner()), job, x, y, false);
 }
-// A step on a path to (x, y) searched with `flags`, after its path's next;
-// its orders cleared where there is none, or where it cannot step and
-// lives. Whether it stepped.
+// The step its path or a search gave it (0 or less for none) taken; its
+// orders cleared where there is none, or where it cannot take it and lives.
 void step_on(Cpu& c, uint32_t depth, const Unit& u, int32_t step) {
 	if (step > 0) {
 		if (static_cast<int32_t>(civ3::virtual_at(c, depth, u.addr, Unit::step, {u32(step), 0})) == 0) return;
@@ -1256,8 +1258,9 @@ void standing_orders(rc::Cpu& c, Unit u, int32_t pass) {
 // tile this turn start with its own; and while it has moves and hit points
 // left, its orders are carried out (or for one without, the AI's dispatch,
 // but a person's moved by hand), its escorters take their turns, and it
-// wakes on its second visit of a tile (its first for one moved by hand
-// with no orders), for at most 0x100 steps or five terraformers' turns.
+// wakes on its third visit of a tile, the one it started on counted as one
+// (its second for one moved by hand with no orders), for at most 0x101
+// rounds (0x00467571) or five terraformers' turns.
 void take_turn(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 0x1c;
 	const uint32_t first_cursor = c.esp - 8, cursor = c.esp - 4;

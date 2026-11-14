@@ -58,8 +58,6 @@ constexpr uint32_t flag_games = 0x24000;
 constexpr uint32_t offence_strategy = 1, defence_strategy = 2;
 // The small wonder flag of larger armies (Building's builds_larger_armies).
 constexpr uint32_t larger_armies = 1u << 2;
-// The citizens' moods citizens_in_mood counts: content and unhappy [likely].
-constexpr int32_t mood_happy = 0, mood_unhappy = 2;
 // The most swaps of a worked tile for a better one.
 constexpr int32_t most_swaps = 100;
 
@@ -133,12 +131,11 @@ int32_t room(Cpu& c, uint32_t depth, const Unit& u) {
 namespace civ3::cities {
 
 // The value of a tile (x, y) the city could work, the city short of
-// `food_needed` food: its food weighed the most where growth needs no
-// improvement (a quarter as much otherwise, more with the governor's food
-// emphasis), its shields toward an order that still costs more and its
-// commerce by the governor's emphases (none under a catastrophic
-// corruption's government); a starving city weighs the food that covers its
-// shortfall above all.
+// `food_needed` food: its food weighed only where growth needs no
+// improvement (four times as much with the governor's food emphasis), its
+// shields toward an order that still costs more and its commerce by the
+// governor's emphases (none under a catastrophic corruption's government);
+// a starving city weighs the food that covers its shortfall above all.
 int32_t ai_tile_value(rc::Cpu& c, City city, int32_t x, int32_t y, int32_t food_needed) {
 	constexpr uint32_t depth = 0x14;
 	int32_t left = static_cast<int32_t>(u32(city.yields()[City::food_surplus]) - u32(food_needed));
@@ -250,7 +247,7 @@ int32_t worst_worked_tile(rc::Cpu& c, City city) {
 // specialists go back and every tile it works is given up, else those it
 // no longer controls; its idle citizens work the best free tiles it controls
 // (ai_tile_value). A managed city then makes entertainers while it has more
-// unhappy citizens than content, and swaps its worst worked tile for a
+// unhappy citizens than happy, and swaps its worst worked tile for a
 // better free one, up to 100 times. Idle citizens left are made specialists
 // of the most luxury, science and tax that its owner's techs allow, science
 // or tax first by what its research wants, or of none.
@@ -315,8 +312,8 @@ void assign_citizens(rc::Cpu& c, City city, uint32_t keep) {
 		const auto entertainer = static_cast<uint32_t>(method_at(c, depth, civ3_best_specialist, city.addr, {0}));
 		const auto moods = [&](int32_t m) { return direct_at<citizens_in_mood>(c, depth, city, m); };
 		for (;;) {
-			const int32_t unhappy = moods(mood_unhappy);
-			if (moods(mood_happy) >= unhappy) break;
+			const int32_t unhappy = moods(Citizen::unhappy);
+			if (moods(Citizen::happy) >= unhappy) break;
 			if (!method_at(c, depth, civ3_city_add_specialists, city.addr, {1, 0, entertainer})) break;
 		}
 		for (int32_t swaps = 0;;) {

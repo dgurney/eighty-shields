@@ -852,9 +852,8 @@ void culture_advisor_sort(rc::Cpu& c, Form self) {
 
 // The text of how a culture compares with another's (0x004f8dc0): the
 // CULT record culture::opinion picks, and advice_value 0 where the first is
-// under three quarters of the second, 2 where it is between three quarters
-// and four thirds of it but not equal to the latter, else left. Its `this`
-// is unread.
+// over four thirds of the second (0x004f8dd4), else 2 where it is over three
+// quarters of it (0x004f8dee), else left. Its `this` is unread.
 uint32_t culture_compare_text(rc::Cpu& c, uint32_t, int32_t mine, int32_t theirs) {
 	Field<int32_t> value(c.mem, globals::advice_value);
 	// The products wrap, as the original's lea and shl do.

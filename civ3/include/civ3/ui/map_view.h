@@ -39,8 +39,9 @@ struct MapViewLayout {
 	// sets it, for the advisors' view too).
 	uint32_t target;                   // 0x00
 	uint32_t shown;                    // 0x04, the surface whose pixels are drawn: one of its own
-	// Its place on the target: the navigator's box (main_gui.h's) less the
-	// margins its map's shape leaves on the left and at the top.
+	// Its place on the target: the navigator's box (main_gui.h's), its left
+	// or its top moved in by half the margin its map's shape leaves (its
+	// right and bottom the box's).
 	int32_t place[4];                  // 0x08, left, top, right, bottom
 	uint8_t terrain[0x2b8];            // 0x18, a Surface
 	uint8_t territory[0x2b8];          // 0x2d0, a Surface

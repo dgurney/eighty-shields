@@ -35,8 +35,12 @@ const FNV: i64 = 0x811C9DC5;
 // whose format reads as 0 (a record cut short) have the old flavour bits ORed
 // into flavours, which neither the new building record nor the reader's
 // civilization on the stack sets (scenario_read_buildings); map_grow_region's
-// regions around a tile at the edge of a map that does not wrap are the words
-// an earlier call left (civ3/game/map_terrain.cpp); the menu unit items'
+// regions of the tiles around one at the edge of a map that does not wrap are
+// the words at the end of its frame that its last look left, in the same call
+// or an earlier one (civ3/game/map_terrain.cpp); unit_ai_captive_home's second
+// pass compares the path length an earlier search left there, which the
+// rewrite does not read (docs/re/departures.md, "The captive's victory
+// location"); the menu unit items'
 // constructor copies a byte of its frame it never writes into the list's
 // allocator and its items' padding (stack-reads.toml's 0x004e8778), bytes
 // that nothing reads.

@@ -149,21 +149,21 @@ int32_t unit_art_load_palettes(Cpu& c, uint32_t self) {
 }
 
 // Art\SmallHeads\popHeads.pcx, where its path differs from the last read:
-// the heads of the four eras' citizens of the sixteen kinds (rows by
-// kind, in the columns' order 1, 0, 3, 2 of each era's four) in ten moods,
-// and the citizens' specialists, two each, of every CTZN record but the
-// last, in four eras.
+// the heads of the citizens of four kinds in each of four eras (an era's
+// four rows hold its kinds 1, 0, 3 and 2) in ten moods across, and the
+// citizens' specialists, two each, of every CTZN record but the last, in
+// four eras.
 void citizen_art_load_heads(Cpu& c, uint32_t self) {
 	constexpr uint32_t depth = 0x2f8;
 	const uint32_t surface = c.esp - 0x2c4;
 	method_at(c, depth, civ3_surface_construct, surface);
-	constexpr uint32_t columns[4] = {1, 0, 3, 2};
+	constexpr uint32_t rows[4] = {1, 0, 3, 2};
 	const uint32_t file = resolve(c, depth, rd(c, globals::citizen_heads_file));
 	if (changed(c, file, self + CitizenArt::heads_path)) {
 		method_at(c, depth, civ3_pcx_read, surface, {file, 0, 0, 0x100, 2});
 		for (uint32_t era = 0; era < 16; era += 4) {
 			for (uint32_t j = 0; j < 4; ++j) {
-				const uint32_t y = (columns[j] + era) * 50 + 1;
+				const uint32_t y = (rows[j] + era) * 50 + 1;
 				uint32_t to = self + CitizenArt::heads + era / 4 * sprite_size + j * 0xb0;
 				for (uint32_t x = 1; x < 0x1f5; x += 50, to += 0x8f0) sprite(c, depth, to, surface, x, y, 0x31, 0x31);
 			}

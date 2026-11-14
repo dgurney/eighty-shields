@@ -45,7 +45,9 @@ int32_t hot_y(const rc::Cpu& c, int32_t mode) { return Field<int32_t>(c.mem, glo
 
 // The mode's target where the mouse is: the tile under it, which the callee
 // writes into the local below the return address and the slot of the first
-// argument, where the originals have them, and the mode's path to it.
+// argument, where the originals have them, and the mode's path to it. Both
+// only where the mouse is off the map: the callee answers 1 there, and the
+// originals go on only on 1.
 void target_under_mouse(rc::Cpu& c, MainScreen self) {
 	constexpr uint32_t depth = 4;
 	const uint32_t tile_x = c.esp - 4, tile_y = c.esp + 4;
@@ -102,8 +104,9 @@ void show_mode_cursor(rc::Cpu& c, MainScreen self, int32_t mode, int32_t x, int3
 	call(c, civ3_cursor_update);
 }
 
-// A mode entered, with the target of the tile under the mouse (or, for a
-// mode of a range around (x, y), that range shown on the map): what the
+// A mode entered, with the target of the tile under the mouse where it is
+// off the map (target_under_mouse; or, for a mode of a range around (x, y),
+// that range shown on the map): what the
 // commands' helpers do in their own frames, as the originals inline it, but
 // the bombardment's call of the cursor's method (`call_cursor`).
 void enter_mode(rc::Cpu& c, MainScreen self, int32_t mode, int32_t target, bool call_cursor = false) {
@@ -148,7 +151,8 @@ void main_screen_mode_reset(rc::Cpu& c, MainScreen self) {
 	}
 	self.unknown_4ed4() = -1;
 	// The tile under the mouse, where the original has it: x 4 bytes and y 8
-	// bytes below the return address.
+	// bytes below the return address. The target is set only where it is off
+	// the map, where the callee answers 1 (0x004df578).
 	constexpr uint32_t depth = 0x10;
 	const uint32_t tile_x = c.esp - 4, tile_y = c.esp - 8;
 	if (method_at(c, depth, civ3_main_screen_tile_from_point, self.addr,

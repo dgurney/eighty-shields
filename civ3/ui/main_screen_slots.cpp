@@ -108,7 +108,8 @@ int32_t main_screen_end_mode(rc::Cpu& c, MainScreen self) {
 	}
 	self.unknown_4ed4() = -1;
 	// The tile under the mouse, where the original has it: x 4 bytes and y 8
-	// bytes below the return address.
+	// bytes below the return address. The target is set only where it is off
+	// the map, where the callee answers 1.
 	constexpr uint32_t depth = 0x14;
 	const uint32_t tile_x = c.esp - 4, tile_y = c.esp - 8;
 	if (method_at(c, depth, civ3_main_screen_tile_from_point, self.addr,
