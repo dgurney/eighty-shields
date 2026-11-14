@@ -78,9 +78,9 @@ uint32_t by_565(Cpu& c, uint32_t on, uint32_t off) {
 }
 
 // The text field's destructor as both destructors inline it, with its
-// scroll bar's (`whole_first`: its first button's destructor inlined, as
-// the browser's has it).
-void destruct_field(Cpu& c, uint32_t depth, uint32_t field, bool whole_first) {
+// scroll bar's (`whole_last`: its last button's destructor inlined, the
+// first it destroys, as the browser's has it).
+void destruct_field(Cpu& c, uint32_t depth, uint32_t field, bool whole_last) {
 	const civ3::Form form(c, field);
 	form.window().vtable() = globals::edit_field_vtable;
 	form.surface().vtable() = globals::edit_field_surface_vtable;
@@ -90,7 +90,7 @@ void destruct_field(Cpu& c, uint32_t depth, uint32_t field, bool whole_first) {
 	bar.form().window().vtable() = globals::scroll_bar_vtable;
 	bar.form().surface().vtable() = globals::scroll_bar_part_vtable;
 	civ3::method_at(c, depth, civ3_scroll_bar_reset, bar.addr);
-	if (whole_first) civ3::ui::destruct_popup_button<civ3::ui::Inline::once>(c, depth, bar.last());
+	if (whole_last) civ3::ui::destruct_popup_button<civ3::ui::Inline::once>(c, depth, bar.last());
 	else civ3::ui::destruct_popup_button<civ3::ui::Inline::none>(c, depth, bar.last());
 	civ3::ui::destruct_popup_button<civ3::ui::Inline::none>(c, depth, bar.first());
 	civ3::method_at(c, depth, civ3_form_destruct, bar.addr);

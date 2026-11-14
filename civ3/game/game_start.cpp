@@ -643,9 +643,10 @@ void param(Cpu& c, uint32_t depth, uint32_t k, uint32_t text) {
 
 // The Dawn of Man popup at a single player's game's start (cdecl), where a
 // person plays: its date, the leader's name and title, the era's
-// researcher, its civilization's traits and the free techs (the four
-// cheapest to the screen player at most, by player_tech_cost, a list of
-// links each), and the script's DAWN_OF_MAN entry of what it has (a
+// researcher, its civilization's traits and the free techs (four at most,
+// a list of links each: the first four, each later one taking the place of
+// the first kept one that costs the screen player less, by
+// player_tech_cost), and the script's DAWN_OF_MAN entry of what it has (a
 // scenario's DAWN_OF_SCENARIO, with the civilization's adjective and noun,
 // where the setup's 1a72 is set), "only OK" in a network game; its title
 // the scenario's or the era's (none at 4000 BC).
@@ -701,23 +702,23 @@ CIV3_CDECL(game_start_single) {
 	if (listed >= most_listed) listed = most_listed;
 	rc::wr8(c.mem, globals::temp_str, 0);
 	bool any_tech = false;
-	struct Cheapest {
+	struct Kept {
 		int32_t tech, cost;
-	} cheapest[most_listed];
-	for (auto& e : cheapest) e = {-1, 0};
+	} kept[most_listed];
+	for (auto& e : kept) e = {-1, 0};
 	for (int32_t k = 0; k < free_techs; ++k) {
 		const int32_t tech = free_tech(k);
 		if (tech <= -1) continue;
 		const int32_t cost = static_cast<int32_t>(civ3::method_at(c, depth, civ3_player_tech_cost, p.addr, {u32(tech), 1}));
 		bool placed = false;
-		for (auto& e : cheapest)
+		for (auto& e : kept)
 			if (e.tech == -1) {
 				e = {tech, cost};
 				placed = true;
 				break;
 			}
 		if (placed) continue;
-		for (auto& e : cheapest)
+		for (auto& e : kept)
 			if (e.cost < cost) {
 				e = {tech, cost};
 				break;
@@ -725,7 +726,7 @@ CIV3_CDECL(game_start_single) {
 	}
 	const uint32_t digits = c.esp - dawn_date_at;
 	for (int32_t k = 0; k < most_listed && listed > 0; ++k) {
-		const int32_t tech = cheapest[k].tech;
+		const int32_t tech = kept[k].tech;
 		if (tech == -1) continue;
 		append(c, globals::str_link_open);
 		any_tech = true;
