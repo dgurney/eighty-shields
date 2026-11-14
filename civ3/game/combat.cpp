@@ -448,8 +448,9 @@ Unit bombard_defender(rc::Cpu& c, Fighter f, Unit attacker, int32_t x, int32_t y
 	return none;
 }
 
-// The classes as bombard_defender's but for a land unit, which counts only
-// ships, and only on water. The walk's next slot is the unit's argument's.
+// The classes as bombard_defender's (0x004a36ca to 0x004a3724). Its one
+// caller, fighter_bombard_tile (0x004a3e70), passes only aircraft. The
+// walk's next slot is the unit's argument's.
 int32_t air_bombard_targets(rc::Cpu& c, Fighter, Unit attacker, int32_t x, int32_t y) {
 	constexpr uint32_t depth = 0x54;
 	const UnitType type = type_of(c, attacker);
@@ -460,7 +461,7 @@ int32_t air_bombard_targets(rc::Cpu& c, Fighter, Unit attacker, int32_t x, int32
 		classes = {1, 2, 0};
 	else if (type.unit_class() == UnitType::land)
 		classes = is_water(c, tile_there(c, x, y)) ? std::array<int32_t, 3>{1, -1, -1}
-		                                           : std::array<int32_t, 3>{-1, -1, -1};
+		                                           : std::array<int32_t, 3>{0, -1, -1};
 	else if (type.unit_class() == UnitType::air)
 		classes = {2, 1, 0};
 	else
