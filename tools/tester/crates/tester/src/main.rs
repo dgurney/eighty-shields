@@ -367,7 +367,7 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
     civ3_gen_checks::ranges::preload();
 
     let keep = a.keep_specs.as_ref().map(|re| {
-        let mut layout = vec![layout_line(&assembled.code_path, &small)];
+        let mut layout = vec![layout_line(&assembled.code_path, &small, &big[small.len()..])];
         for (at, data) in &image {
             let path = build_dir.join(format!("image-{at:08x}.bin"));
             std::fs::write(&path, data).unwrap();
@@ -472,10 +472,14 @@ fn run(argv: &[String], selfcheck_only: bool) -> i32 {
     }
 }
 
-/// The spec's L line.
-fn layout_line(code: &Path, regions: &[(u32, u32)]) -> String {
+/// The spec's L line: the regions of every test, then after a `+` those that the
+/// tests of the BIG region (Test::big, a `Y` line) have more.
+fn layout_line(code: &Path, regions: &[(u32, u32)], big: &[(u32, u32)]) -> String {
     let mut parts = vec!["L".to_owned(), format!("{:x}", h::CODE_BASE), code.display().to_string(), format!("{:x}", h::FS_BASE)];
-    for (b, s) in regions {
+    for (k, (b, s)) in regions.iter().chain(big).enumerate() {
+        if k == regions.len() {
+            parts.push("+".to_owned());
+        }
         parts.push(format!("{b:x}"));
         parts.push(format!("{s:x}"));
     }

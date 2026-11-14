@@ -1052,14 +1052,19 @@ fn run_text(path: &str, max_print: u32) -> i32 {
             "L" => {
                 let code = std::fs::read(word(1)).unwrap_or_else(|_| die(&format!("cannot open {}", word(1))));
                 let (code_fd, code_size) = code_file(&code);
-                let regions: Vec<(u32, u32)> = f[3..].chunks_exact(2).map(|p| (hx(p[0]) as u32, hx(p[1]) as u32)).collect();
+                // Every test's regions, then after a `+` those that the BIG region's tests have more.
+                let split = f[3..].iter().position(|w| *w == "+").map_or(f.len(), |k| 3 + k);
+                let pairs = |w: &[&str]| -> Vec<(u32, u32)> { w.chunks_exact(2).map(|p| (hx(p[0]) as u32, hx(p[1]) as u32)).collect() };
+                let regions = pairs(&f[3..split]);
+                let mut big = regions.clone();
+                big.extend(pairs(f.get(split + 1..).unwrap_or(&[])));
                 setup(
                     Layout {
                         code_base: hx(word(0)) as u32,
                         code_fd,
                         code_size,
                         fs_base: hx(word(2)) as u32,
-                        regions: [regions.clone(), regions],
+                        regions: [regions, big],
                         image: std::mem::take(&mut image),
                         zones: None,
                     },
@@ -1088,8 +1093,9 @@ fn run_text(path: &str, max_print: u32) -> i32 {
                     die("a test starts from the image's data, which the spec has no R line of");
                 }
                 t.first = hx(if word(3).is_empty() { "0" } else { word(3) }) as usize;
-                g().files.clear();
+                begin_test(false);
             }
+            "Y" => begin_test(true),
             "S" => {
                 run_pending(&mut run, &mut state, &t, max_print);
                 let mut s = State::default();

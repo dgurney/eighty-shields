@@ -568,6 +568,10 @@ fn keep_spec(plan: &Plan, t: &Test, d: &civ3_engine::spec::Test) -> Option<std::
     for line in keep.layout.iter().chain(&head) {
         writeln!(f, "{line}").unwrap();
     }
+    // A test of the BIG region runs in the layout that has it (driver::begin_test).
+    if t.big {
+        writeln!(f, "Y").unwrap();
+    }
     Some(f)
 }
 
