@@ -1761,3 +1761,21 @@ session loadhover 2 autosaves=0 save=saves/idle_workers_gog.SAV script=$loadhove
 # the screen and ends the meeting.
 tradewar = $traded;key ESCAPE;wait idle;click 785 207;wait idle;key RETURN;wait idle;hash;quit
 session tradewar 27 autosaves=0 save=saves/benchmark_civ3complete.SAV script=$tradewar
+# vpreload: the game loaded again over itself (Ctrl+L, Return on its file,
+# its summary closed): the new game's reset clears the old one's lists,
+# whose victory locations are deleted through their list items' slot 0.
+vpreload = $load;hash;key ctrl+l;wait idle;key RETURN;wait idle;click 726 232;wait idle;hash;quit
+session vpreload 2 autosaves=0 save=saves/pacific_victory_points.SAV script=$vpreload
+# scenarioclick: Conquests!' list of scenarios, its second row (Fall of
+# Rome) chosen with a double click instead of OK, which list_box_chosen
+# gives the screen's slot 0x10c; the Player Setup that follows cancelled.
+scenarioclick = wait idle;click 290 467;wait idle;click 290 467;wait idle;click 180 157;click 180 157;wait idle
+scenarioclick += ;click 995 740;wait idle;hash;quit
+session scenarioclick 1 autosaves=0 script=$scenarioclick
+# productionpicker: the end of turn's first report, the domestic advisor's
+# on Akwesasne's Musketman with a picker of the next build: a click on the
+# picker's Temple opens its Civilopedia page (closed by its X), and its
+# list opened and Settler chosen plays the choice's click; Return.
+productionpicker = $load;hash;key RETURN;wait idle;click 830 237;wait idle;click 758 705;wait idle
+productionpicker += ;click 962 237;wait idle;click 737 313;wait idle;key RETURN;wait idle;hash;quit
+session productionpicker 2 autosaves=0 save=saves/idle_workers_gog.SAV script=$productionpicker
