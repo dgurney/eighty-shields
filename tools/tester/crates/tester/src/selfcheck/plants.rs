@@ -648,4 +648,6 @@ CIV3_ADAPTER(tile_at, planted_tile_at::tile_at);"#), fails: false },
     Plant { name: "player_find_enemy_near", bug: r#"calls city_owner_at lower"#, code: File("game/enemy_scan.cpp", &[(r#"civ3::direct<civ3::map::city_owner_at>(c, x_at, y_at)"#, r#"civ3::direct_at<civ3::map::city_owner_at>(c, 0x4c, x_at, y_at)"#, 1)]), fails: false },
     // Only the round pauses follow from the flag's first value.
     Plant { name: "fighter_fight", bug: r#"starts the attack's animation as not started"#, code: File("game/fight.cpp", &[(r#"bool started = began;"#, r#"bool started = false;"#, 1)]), fails: false },
+    // The trade routes' second searches take a target a worker already goes to (0x00462e5f, 0x004630a6).
+    Plant { name: "unit_auto_trade_routes", bug: r#"skips a target a worker goes to in its second searches too"#, code: File("game/unit_orders.cpp", &[(r#"step = resource_target(false);"#, r#"step = resource_target(true);"#, 1), (r#"step = city_target(false);"#, r#"step = city_target(true);"#, 1)]), fails: true },
 ];

@@ -433,11 +433,13 @@ void auto_irrigate(rc::Cpu& c, Unit u) {
 // path anew (in its owner's territory or not), or a target the city's
 // path reaches, by its length: a tile of its owner's territory on its
 // landmass with a tradable resource the owner sees, not connected to the
-// city, that no worker goes to, the length halved for a resource the city
-// lacks; else another of its owner's cities on its landmass on another
-// network. The original asks for the two again where both find nothing.
-// The unit goes to the target where it stands on the city's network, else
-// to the city.
+// city, the length halved for a resource the city lacks; else another of
+// its owner's cities on its landmass on another network. These first
+// searches skip a target that a worker of its owner builds a route to
+// (0x0046298f, 0x00462bec); where both find nothing, the original runs the
+// two again without that test (0x00462e2b to 0x00462e5f, 0x0046306b to
+// 0x004630a6). The unit goes to the target where it stands on the city's
+// network, else to the city.
 void auto_trade_routes(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 0x38;
 	const uint32_t length = c.esp - 0x28;
@@ -476,7 +478,7 @@ void auto_trade_routes(rc::Cpu& c, Unit u) {
 	const auto no_worker_goes = [&](int32_t x, int32_t y) {
 		return direct_at<players::route_workers_to>(c, depth, player_of(c, u.owner()), x, y) == 0;
 	};
-	const auto resource_target = [&]() -> int32_t {
+	const auto resource_target = [&](bool unrouted) -> int32_t {
 		int32_t best = most_points, bx = -1, by = -1;
 		for (int32_t i = 0; i < int32_t{map.tile_count()}; ++i) {
 			const int32_t half = map.width() >> 1;
@@ -494,7 +496,7 @@ void auto_trade_routes(rc::Cpu& c, Unit u) {
 			if (resource == -1) continue;
 			const uint32_t good = rc::rd32(c.mem, globals::scenario_goods) + u32(resource) * 0x5c;
 			if (!static_cast<uint8_t>(method_at(c, depth, civ3_resource_is_tradable, good))) continue;
-			if (!no_worker_goes(x, y)) continue;
+			if (unrouted && !no_worker_goes(x, y)) continue;
 			if (search(cx, cy, x, y, route_flags, length) <= 0) continue;
 			auto got = static_cast<int32_t>(rc::rd32(c.mem, length));
 			if (!direct_at<cities::has_resource>(c, depth, city, resource)) {
@@ -509,7 +511,7 @@ void auto_trade_routes(rc::Cpu& c, Unit u) {
 		if (!direct_at<map::in_bounds>(c, depth, map, bx, by)) return 0;
 		return go(bx, by);
 	};
-	const auto city_target = [&]() -> int32_t {
+	const auto city_target = [&](bool unrouted) -> int32_t {
 		const IdList cities = the_city_list(c);
 		int32_t best = most_points;
 		City found{c, 0};
@@ -522,7 +524,7 @@ void auto_trade_routes(rc::Cpu& c, Unit u) {
 			if (other.addr == city.addr || int32_t{other.owner()} != u.owner()) continue;
 			const int16_t here = tile_there_unchecked(c, depth, cx, cy).connected_city()[u32(u.owner())];
 			if (here == tile_there_unchecked(c, depth, other.x(), other.y()).connected_city()[u32(u.owner())]) continue;
-			if (!no_worker_goes(other.x(), other.y())) continue;
+			if (unrouted && !no_worker_goes(other.x(), other.y())) continue;
 			if (search(cx, cy, other.x(), other.y(), route_flags, length) <= 0) continue;
 			const auto got = static_cast<int32_t>(rc::rd32(c.mem, length));
 			if (got >= best) continue;
@@ -538,10 +540,10 @@ void auto_trade_routes(rc::Cpu& c, Unit u) {
 		                                                  Tile::get_territory)) == u.owner();
 		step = search(u.x(), u.y(), u.goto_x(), u.goto_y(), home ? home_flags : abroad_flags, 0);
 	}
-	if (step == 0) step = resource_target();
-	if (step == 0) step = city_target();
-	if (step == 0) step = resource_target();
-	if (step == 0) step = city_target();
+	if (step == 0) step = resource_target(true);
+	if (step == 0) step = city_target(true);
+	if (step == 0) step = resource_target(false);
+	if (step == 0) step = city_target(false);
 	step_on(c, depth, u, step);
 }
 

@@ -71,6 +71,8 @@ const TILE_BUILDING: i64 = 0x1C;
 const TILE_TERRITORY: i64 = 0x05;
 const TILE_AREA: i64 = 0x6C;
 const TILE_RESOURCE: i64 = 0x08;
+// The cities a tile is connected to, by player (Tile::connected_city).
+const TILE_CONNECTED: i64 = 0x6E;
 const TILE_TRIBE: i64 = 0x18;
 const HUT: i64 = 1 << 5;
 const CAMP: i64 = 1 << 7;
@@ -1511,10 +1513,134 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
             cx.st.write(other + 0xB8, &dwords(&[tx, ty]));
         }
     }
+    if function == "unit_auto_trade_routes" && cx.rng.random() < 0.5 {
+        routed_target(cx, &q, &m);
+    }
     if !["found-unit", "found-owner", "found-city"].iter().any(|k| cx.ctx.unit_kinds.contains(*k)) {
         ai_turn(cx);
     }
     Ok(u)
+}
+
+/// The trade routes' one target of a world where another worker is already on its way to it: the unit
+/// abroad, its owner's land on its landmass one tile, now and then the place of another city of its own, and
+/// a worker of its owner building a road or railroad to it (players::route_workers_to's states 0x11 to 0x13
+/// and 0x15). The automation's first passes skip a target a worker goes to and its second passes do not
+/// (0x0046298f and 0x00462bec against 0x00462e5f and 0x004630a6), which only a world whose every target has
+/// its worker shows. A worker builds its road to any tile of its owner's (unit_road_to_tile).
+fn routed_target(cx: &mut Cx, q: &Query, m: &WorldMap) {
+    let (ux, uy, owner) = (q.x, q.y, q.owner);
+    if owner == 0 || !on_map(m, ux, uy) {
+        return;
+    }
+    let here = uq::tile_of(m, ux, uy);
+    let nearest = read32(cx.st, NEAREST_CITY);
+    let cities = city_query(cx.ctx);
+    let city_at = |st: &mut State, a: i64| read_shorts(st, a + CITY_X);
+    let mut kept = vec![(ux, uy)];
+    let mut held = vec![here];
+    for a in &cities.cities {
+        let (x, y) = city_at(cx.st, *a);
+        kept.push((x, y));
+        if *a == nearest && on_map(m, x, y) {
+            held.push(uq::tile_of(m, x, y));
+        }
+    }
+    let free: Vec<i64> = m.pool.iter().copied().filter(|t| !held.contains(t)).collect();
+    if free.is_empty() {
+        return;
+    }
+    let target = cx.rng.choice(&free);
+    let others: Vec<i64> = m.pool.iter().copied().filter(|t| *t != target).collect();
+    // Its one place: a tile of the map that neither the unit nor a city is on.
+    let half = m.width >> 1;
+    let place_of = |i: i64| {
+        let y = i / half;
+        ((i % half) * 2 + (y & 1), y)
+    };
+    let spots: Vec<i64> = (0..m.tiles.len() as i64).filter(|i| !kept.contains(&place_of(*i))).collect();
+    if spots.is_empty() {
+        return;
+    }
+    let spot = cx.rng.choice(&spots);
+    let mut tiles = m.tiles.clone();
+    for (i, t) in tiles.iter_mut().enumerate() {
+        let i = i as i64;
+        let now = if i == spot {
+            target
+        } else if *t == target {
+            cx.rng.choice(&others)
+        } else {
+            continue;
+        };
+        *t = now;
+        cx.st.write32(m.array + 4 * i, now);
+    }
+    if let Some(map) = cx.ctx.world_map.as_mut() {
+        map.tiles = tiles;
+    }
+    // The rest of the land the others'.
+    let abroad: Vec<i64> = (0..PLAYERS).filter(|k| *k != owner).collect();
+    for t in m.pool.iter().chain([&m.dummy]) {
+        if *t != target {
+            let k = cx.rng.choice(&abroad);
+            cx.st.write(t + TILE_TERRITORY, &[k as u8]);
+        }
+    }
+    let landmass = read_u16(cx.st, here + TILE_LANDMASS);
+    w16(cx.st, target + TILE_LANDMASS, landmass);
+    cx.st.write(target + TILE_TERRITORY, &[owner as u8]);
+    for k in 0..32 {
+        w16(cx.st, target + TILE_CONNECTED + 2 * k, M32);
+    }
+    let (sx, sy) = place_of(spot);
+    // Another of its cities there, never a player's capital but its own (invariants: a capital is its owner's).
+    let players = cx.places["players"];
+    let capitals: Vec<i64> = (0..PLAYERS).filter(|k| *k != owner).map(|k| read32(cx.st, players + PLAYER_SIZE * k + 0x2C)).collect();
+    let movable: Vec<i64> = cities
+        .listed
+        .iter()
+        .copied()
+        .filter(|c| *c != cities.own && cities.cities[*c as usize] != nearest && !capitals.contains(c))
+        .collect();
+    if !movable.is_empty() && cx.rng.random() < 0.7 {
+        let cid = cx.rng.choice(&movable);
+        let a = cities.cities[cid as usize];
+        cx.st.write(a + CITY_OWNER, &[owner as u8]);
+        cx.st.write(a + CITY_X, &shorts(sx, sy));
+        w16(cx.st, target + uq::TILE_CITY, cid);
+        cx.st.write(target + 0x21, &[owner as u8]);
+        // The city's tile is on its own network.
+        w16(cx.st, target + TILE_CONNECTED + 2 * owner, cid);
+        let at = cx.ctx.get_mut::<CityQuery>().expect("the world's cities");
+        at.city_owners[cid as usize] = owner;
+        at.city_tiles[cid as usize] = target;
+    }
+    // Its worker, a unit of the list that the world has around the unit.
+    let list = cx.places["unit_list"];
+    let list_slots = read32(cx.st, list + uq::LIST_SLOTS);
+    let last = read32(cx.st, list + uq::LIST_LAST);
+    let workers: Vec<i64> = q
+        .stack
+        .iter()
+        .chain(&q.near)
+        .copied()
+        .filter(|v| {
+            let id = id_of(q, *v);
+            list_slots != 0 && last != M32 && id <= last && read32(cx.st, list_slots + 8 * id + 4) != 0
+        })
+        .collect();
+    if workers.is_empty() || cx.rng.random() < 0.15 {
+        return;
+    }
+    let v = cx.rng.choice(&workers);
+    cx.st.write32(v + uq::UNIT_OWNER, owner);
+    cx.st.write32(v + UNIT_STATE, cx.rng.choice(&[0x11, 0x12, 0x13, 0x15]));
+    cx.st.write(v + UNIT_GOTO, &dwords(&[sx, sy]));
+    let r = unit_rules(cx.ctx);
+    let t = r.types + uq::TYPE_SIZE * read32(cx.st, v + uq::UNIT_TYPE) + TYPE_STRATEGIES;
+    let strategies = read32(cx.st, t) | 1 << 12;
+    cx.st.write32(t, strategies);
 }
 
 /// Cancelling a human group's go-to walks from its lead unit back through its escorters, sending leave-group
