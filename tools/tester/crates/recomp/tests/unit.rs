@@ -3771,3 +3771,24 @@ mod install {
         check(0x0064b120, &[("maybe", &["ecx", "edx"])], None);
     }
 }
+
+mod endless_blocks {
+    use super::*;
+
+    // Function::endless: the blocks from which no path leaves the function. A `jmp $`
+    // behind a branch, a loop of two blocks with no exit, and a loop that exits.
+    #[test]
+    fn blocks_no_path_leaves() {
+        let mut prog = program(&[
+            // test eax, eax; jz +1; ret; jmp $
+            (TEXT, b"\x85\xc0\x74\x01\xc3\xeb\xfe".to_vec()),
+            // test eax, eax; jz +1; ret; inc eax; jmp -3 (to the inc)
+            (TEXT + 0x20, b"\x85\xc0\x74\x01\xc3\x40\xeb\xfd".to_vec()),
+            // dec eax; jnz -3; ret
+            (TEXT + 0x40, b"\x48\x75\xfd\xc3".to_vec()),
+        ]);
+        assert_eq!(prog.build_function(TEXT).unwrap().endless(), set_of(&[TEXT + 5]));
+        assert_eq!(prog.build_function(TEXT + 0x20).unwrap().endless(), set_of(&[TEXT + 0x25]));
+        assert!(prog.build_function(TEXT + 0x40).unwrap().endless().is_empty());
+    }
+}
