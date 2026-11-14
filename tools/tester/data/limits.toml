@@ -370,6 +370,11 @@ lo = -2147483648
 hi = 2147483647
 why = "the world's climate sets 0 to 3 from the pollution (world_climate: 0x004f4957, 0x004f496a, 0x004f497d) and a new game 0 (new_game.cpp), but a saved game's GAME record gives it unchecked: its block runs from 0x1c, past it at 0x44 (game_record.cpp's set_block); the unit box draws a picture for 1 to 3 only (0x0055493c)"
 
+# No field of text has a limit or a record: the walk hashes a text (a char
+# array, Text<N>) whole and records none of its bytes (civ3/state/value_hash.cpp,
+# its any of a Text), so the check has nothing of game|password[] or any other
+# text to compare a state's bytes with, and a limit of one is never read.
+
 ["game|difficulty"]
 lo = 0
 hi = 2147483646

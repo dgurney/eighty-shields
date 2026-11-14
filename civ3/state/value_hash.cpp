@@ -519,6 +519,8 @@ private:
 	template <class P, size_t N> void any(const Array<P, N>& a) {
 		for (size_t i = 0; i < N; ++i) at(static_cast<int64_t>(i), a[static_cast<uint32_t>(i)]);
 	}
+	// A text is hashed whole and goes to no field of the ranges: the overrides
+	// check has no record of its bytes (game|password[], tools/tester/data/limits.toml).
 	template <size_t N> void any(const Text<N>& t) {
 		const std::string_view s = t.get();
 		mix(s.data(), s.size());
