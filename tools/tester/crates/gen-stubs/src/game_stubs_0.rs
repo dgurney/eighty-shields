@@ -404,10 +404,12 @@ fn game_stubs_0_2(t: &mut Tables) {
     // culture is a BLDG record's, the editor's small number, doubled for an
     // old wonder: below 16, as the improvements' list draws an icon each.
     t.game("culture_building_points", g(2, rl(&["and eax, 0xf", "ret 8"])).this().game());
-    // The years since a city built a building (#341): the queue's, below 4096
-    // (a game's dates run from 4000 BC on), which takes every threshold of
-    // the tourism's and the culture's.
-    t.game("city_building_age", g(1, rl(&["and eax, 0xfff", "ret 4"])).this().game());
+    // The years since a city built a building (#341): the queue's, not
+    // negative, mostly below 4096, which takes every threshold of the
+    // tourism's and the culture's, and now and then any: nothing bounds a
+    // game's years above, as a scenario's dates are its file's.
+    t.game("city_building_age", g(1, rl(&["test eax, 0x1000", "jz 1f", "and eax, 0x7fffffff", "ret 4", "1:", "and eax, 0xfff",
+        "ret 4"])).this().game());
     // And its production's and growth's (civ3/game/city_production.cpp): the
     // costs of its orders, the screens and popups, the player's counts and
     // economy, the techs, the wonders and the replay. A player's new unit is

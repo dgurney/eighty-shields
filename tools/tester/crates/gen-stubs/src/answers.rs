@@ -411,7 +411,7 @@ fn returns_0(d: &mut OrdMap<&'static str, Returns>) {
     d.insert("city_wealth_income", count("the gold of building wealth"));
     d.insert("count_units_at", count("a count of units"));
     d.insert("culture_building_points", count("a building's culture"));
-    d.insert("city_building_age", span(0, 0xFFF, "the years since a building was built: a game's dates' difference, not negative"));
+    d.insert("city_building_age", span(0, 0x7FFF_FFFF, "the years since a building was built: a game's dates' difference, not negative, which nothing bounds above"));
     d.insert("date_units_at_turn", count("the date's time units at a turn"));
     d.insert("fighter_air_bombard_targets", count("a count of targets"));
     d.insert("game_ai_trade_margin", count("the difficulty's margin of the AI's trades"));
@@ -573,10 +573,10 @@ pub fn returns() -> OrdMap<&'static str, Returns> {
     returns_0(&mut d);
     returns_1(&mut d);
     returns_2(&mut d);
-    for name in BOOLS {
     d.insert("text_read_line_pooled", one_of(&[0], "the line's copy in the text buffer's pool: none from the stub, which the labels' load only stores"));
     d.insert("string_pool_reset", span(0, 1, "1 where the pool's arena could not be resized, else 0"));
-    d.insert("mp_local_player_slot", span(0, 8, "the local player's slot of the network game's nine records (the screen's player outside one, 1 to 8 in one, 0 for none found)"));
+    d.insert("mp_local_player_slot", span(0, 31, "the screen's player (0 to 31) outside a network game, else the slot of the network game's records (1 to 7, 0x0090fc44 on, 0x63c each) whose player is the local one, or 0 for none (0x00495ab0)"));
+    for name in BOOLS {
         d.insert(*name, boolean("a C++ bool, of which its callers read al"));
     }
     d
