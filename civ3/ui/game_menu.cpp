@@ -46,10 +46,11 @@ using civ3::Popup;
 using rc::Cpu;
 
 // Its form part, 0x274 into it as a game popup's; the screen it shows (0
-// the main menu, 7 the in-game menu [likely]) and its flags, of which bit 7
-// Escape clears outside screen 7 and the in-game menu's Q item sets.
+// the Map menu, game_menu_show_map's GMENU_MAP, and 7 the game's main menu,
+// game_menu_show's GMENU_MAIN) and its flags, of which bit 7 Escape clears
+// outside screen 7 and the main menu's Q item sets.
 constexpr uint32_t part_offset = 0x274, screen_at = 0x26b4, flags_at = 0x26b8, fonts_at = 0x26bc;
-constexpr int32_t main_menu = 0, in_game = 7;
+constexpr int32_t map_menu = 0, main_menu = 7;
 constexpr uint32_t escape = 0x1b, escape_flag = 0x80;
 
 // An item chosen: the menu closed, its result the item's.
@@ -90,18 +91,18 @@ CIV3_THISCALL(game_menu_delete, 1) {
 CIV3_HAND_WRITTEN(game_menu_delete);
 CIV3_THISCALL(game_menu_part_delete, 1) { return civ3::call_method(c, civ3_game_menu_delete, c.ecx - part_offset, {A(0)}); }
 
-// A key (its character, then its virtual key): on the main menu C, G, L, M
-// and Z (either case) choose items 1, 0, 4, 2 and 5; on the in-game menu L,
+// A key (its character, then its virtual key): on the Map menu C, G, L, M
+// and Z (either case) choose items 1, 0, 4, 2 and 5; on the main menu L,
 // M, N, P, Q, R and S choose 1, 0, 2, 3, 6, 4 and 5, Q setting the screen's
 // bit in the flags. Another key is the popup's (popup_movable2).
 CIV3_THISCALL(game_menu_key, 2) {
 	const uint32_t self = c.ecx, ch = A(0), vk = A(1);
 	const civ3::Field<int32_t> screen(c.mem, self + screen_at);
 	civ3::Field<uint32_t> flags(c.mem, self + flags_at);
-	if (vk == escape && screen != in_game) flags = flags & ~escape_flag;
+	if (vk == escape && screen != main_menu) flags = flags & ~escape_flag;
 	const uint32_t upper = ch >= 'a' && ch <= 'z' ? ch - ('a' - 'A') : ch;
 	const bool letter = (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z');
-	if (screen == main_menu && letter) {
+	if (screen == map_menu && letter) {
 		switch (upper) {
 		case 'C': return choose(c, self, 1);
 		case 'G': return choose(c, self, 0);
@@ -110,7 +111,7 @@ CIV3_THISCALL(game_menu_key, 2) {
 		case 'Z': return choose(c, self, 5);
 		default: break;
 		}
-	} else if (screen == in_game && letter) {
+	} else if (screen == main_menu && letter) {
 		switch (upper) {
 		case 'L': return choose(c, self, 1);
 		case 'M': return choose(c, self, 0);
@@ -131,7 +132,7 @@ CIV3_THISCALL(game_menu_key, 2) {
 	return civ3::call_method(c, civ3_popup_movable2, self, {ch, vk});
 }
 
-// The in-game menu's Map menu shown (its item 0, game_menu_show): its screen
+// The main menu's Map menu shown (its item 0, game_menu_show): its screen
 // 0, the title of the zoom it would change to (labels' 0x7d0 zoomed in, else
 // 0x7d4), the script's GMENU_MAP, its list's fonts as the menu's, and the
 // item chosen, but where its flags' bit 0 is set: 0 the map's grid toggled
@@ -142,7 +143,7 @@ CIV3_THISCALL(game_menu_key, 2) {
 CIV3_THISCALL(game_menu_show_map, 0) {
 	constexpr uint32_t depth = 8;
 	const uint32_t self = c.ecx;
-	rc::wr32(c.mem, self + screen_at, main_menu);
+	rc::wr32(c.mem, self + screen_at, map_menu);
 	const uint32_t label = rc::rd32(c.mem, rc::rd32(c.mem, civ3::globals::text_labels) + (rc::rd8(c.mem, civ3::globals::map_zoomed) ? 0x7d0 : 0x7d4));
 	const uint32_t title = civ3::method_at(c, depth, civ3_text_buffer_check_ptr, civ3::globals::text_buffer, {label});
 	civ3::call_at(c, depth, civ3_text_param_string, {0, title, 0xffffffffu, 0xffffffffu});
@@ -181,12 +182,12 @@ CIV3_THISCALL(game_menu_show_map, 0) {
 }
 CIV3_HAND_WRITTEN(game_menu_show_map);
 
-// The in-game menu shown (main_gui's, the menu button's, and Ctrl-M's,
+// The game's main menu shown (main_gui's, the menu button's, and Ctrl-M's,
 // main_screen_key_down): its screen 7 and flags cleared, the script's
 // GMENU_MAIN, its list's fonts of conquests.ini's MainFontSize (plain,
-// italic and bold [guess: font_get's styles]), and the item chosen, but
-// where its flags' bit 7 is set (the Q key's, game_menu_key): 0 the main
-// menu's menu (game_menu_show_map), 1 loading a game (the MP_NO_LOAD
+// underlined and italic: font_get's styles 0, 4 and 2), and the item chosen,
+// but where its flags' bit 7 is set (the Q key's, game_menu_key): 0 the Map
+// menu (game_menu_show_map), 1 loading a game (the MP_NO_LOAD
 // popup in a network or hotseat game), 2 leaving the game, 3 the Hall of
 // Fame, 4 retirement, 5 saving (the network game's save in one, none in a
 // play-by-email game), 6 quitting. Each but the popup's is the original's
@@ -194,7 +195,7 @@ CIV3_HAND_WRITTEN(game_menu_show_map);
 CIV3_THISCALL(game_menu_show, 0) {
 	constexpr uint32_t depth = 8;
 	const uint32_t self = c.ecx;
-	rc::wr32(c.mem, self + screen_at, in_game);
+	rc::wr32(c.mem, self + screen_at, main_menu);
 	rc::wr32(c.mem, self + flags_at, 0);
 	civ3::virtual_at(c, depth, self, Popup::text_slot, {civ3::globals::script_path, civ3::globals::str_gmenu_main, 0xffffffffu, 0, 0x40, 0});
 	const uint32_t size = civ3::call_at(c, depth, civ3_prefs_read_int, {civ3::globals::str_main_font_size, 0x10, 0});
