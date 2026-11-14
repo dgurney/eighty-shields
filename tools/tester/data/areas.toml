@@ -689,7 +689,7 @@ unreachable = [0x004a0640, 0x0052ddb0, 0x0052de90, 0x005426b0, 0x0058bea0, 0x005
 [subsystems.scenario]
 title = "the scenario data: the rules' records and readers"
 issue = 81
-rest = [279, 321, 337]
+rest = [279, 321]
 entries = ["biq_*", "scenario_*", "terrain*", "unit_type*", "resource*", "int_list_*", "flavor_vector_*"]
 # The texts and art read again after a scenario loads, and the scenario
 # screen's list.
@@ -747,7 +747,7 @@ entries = ["unit_move", "unit_step", "unit_can_perform_command", "unit_work_simp
 [subsystems.players]
 title = "players"
 issue = 108
-rest = [280, 283, 337]
+rest = [280, 283]
 entries = ["player_*", "race_player", "race_in_play", "government_leader_title", "palace_add_levels"]
 # The player's, but the AI's slots 0x1c, 0x54 and 0x58, and its base's.
 # The player setup screen's.
@@ -760,7 +760,7 @@ addresses = [0x00561440, 0x00561480, 0x0055a8d0, 0x0055aa10, 0x0055a7e0, 0x004a8
 [subsystems.cities]
 title = "cities and their turn"
 issue = 108
-rest = [234, 236, 337]
+rest = [234, 236]
 entries = ["city_*", "culture_building_points", "culture_opinion", "culture_add_turn"]
 # The city's, but the AI's slots 0x3c and 0x58, and its base's.
 vtables = [[0x0066dc78, 15], [0x0066dcb8, 6], [0x0066dcd4, 5], [0x00668fa8, 28]]
@@ -800,7 +800,7 @@ entries = ["unit_found_city", "player_create_city", "player_next_city_name", "ci
 [subsystems.turn]
 title = "the player's turn"
 issue = 190
-rest = [59, 279, 280, 283, 337]
+rest = [59, 279, 280, 283]
 entries = ["game_loop", "game_people_turns", "perform_interturn", "player_begin_turn", "player_review_units",
            "player_compute_income", "player_pay_unit_maintenance", "player_advance_research",
            "player_unlock_technology", "player_enter_new_era", "player_start_revolution",
@@ -1148,7 +1148,7 @@ addresses = [0x00538960, 0x00538d30, 0x00542330, 0x00542450]
 # The report's rows of the game's code that no subsystem's seeds dominate:
 # what only the subsystems' code reaches, and the rest.
 [shared]
-rest = [234, 236, 279, 280, 283, 322, 324, 325, 326, 337]
+rest = [234, 236, 279, 280, 283, 322, 324, 325, 326]
 
 [none]
-rest = [59, 234, 236, 237, 238, 279, 280, 283, 320, 321, 322, 324, 325, 326, 337]
+rest = [59, 234, 236, 237, 238, 279, 280, 283, 320, 321, 322, 324, 325, 326]
