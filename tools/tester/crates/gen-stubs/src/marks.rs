@@ -374,6 +374,15 @@ pub mod biq_write {
     pub const BIQ_WRITE_RULES: i64 = DATA + 0x150;
 }
 
+pub mod sea {
+    use super::DATA;
+    // Where SEA_MARK holds SEA_MAGIC, city_largest_adjacent_sea's stub answers a landmass below SEA_COUNT, the
+    // count of the owner's arrays by landmass: a ship's port, a city on the coast, is beside a sea of the map.
+    pub const SEA_MARK: i64 = DATA + 0x50;
+    pub const SEA_MAGIC: i64 = 0x5345_4153;
+    pub const SEA_COUNT: i64 = DATA + 0x54;
+}
+
 pub mod population {
     use super::DATA;
     // Where POPULATION_MARK holds POPULATION_MAGIC, city_remove_population's stub takes its count off the city's

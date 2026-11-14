@@ -258,7 +258,9 @@ fn game_stubs_0_1(t: &mut Tables) {
     t.game("player_can_build_unit", g(3, cat(&[&l(&[&format!("cmp dword ptr [esp+4], {}", unit_queries::STARTING),
         "jb 1f"]), &RESULT, &l(&["and eax, 1", "ret 0xc", "1:", "mov eax, 1", "ret 0xc"])])).this().game());
     t.game("player_can_build_improvement", g(2, rl(&["ret 8"])).this().game());
-    t.game("city_largest_adjacent_sea", g(0, cat(&[&RESULT, &OWNER, &l(&["ret"])])).this().game());
+    t.game("city_largest_adjacent_sea", g(0, cat(&[&RESULT, &l(&[&format!("cmp dword ptr [{:#x}], {:#x}", sea::SEA_MARK, sea::SEA_MAGIC),
+        "jne 8f", "push edx", "xor edx, edx", &format!("div dword ptr [{:#x}]", sea::SEA_COUNT), "mov eax, edx", "pop edx", "ret", "8:"]),
+        &OWNER, &l(&["ret"])])).this().game());
     t.game("city_resisting_citizens", g(1, rl(&["ret 4"])).this().game());
     t.game("map_largest_adjacent_sea", g(2, cat(&[&RESULT, &OWNER, &l(&["ret 8"])])).this().game());
     t.game("map_has_fresh_water", g(2, rl(&["ret 8"])).this().game());

@@ -15,6 +15,7 @@ use civ3_gen_core::registry::{CopyRule, Hook, KindDecl, Loop, Module, Phase};
 use civ3_gen_rules::dates;
 use civ3_gen_stubs::marks::city_turn::{NEAREST_CITY, NO_OCCUPIERS, POPUP_FORM, SPAWNED_UNIT};
 use civ3_gen_stubs::marks::hall_of_fame::HOF_LEADER;
+use civ3_gen_stubs::marks::sea;
 use civ3_gen_stubs::marks::unit_move::{CITY_MADE, CITY_MADE_MARK, HUT_CITY, TRANSPORT};
 use civ3_gen_units::city_queries::{self as cq, CityQuery};
 use civ3_gen_units::unit_commands;
@@ -94,6 +95,8 @@ const ITEM: i64 = 0x1C;
 // (unknown_340[10], gold_for_capture) and unknown_514.
 const PLAYER_SIZE: i64 = 0x20E4;
 const PLAYER_TREATIES: i64 = 0xF30;
+// Its count of the arrays by landmass (player.h's landmass_count).
+const PLAYER_LANDMASS_COUNT: i64 = 0x19C;
 const PLAYER_BUILDING_COUNTS: i64 = 0x15DC;
 const PLAYERS: i64 = 4;
 const GAME_PLAYERS: i64 = 0x68;
@@ -532,6 +535,11 @@ fn read_u8(st: &mut State, a: i64) -> i64 {
 fn read_u16(st: &mut State, a: i64) -> i64 {
     let b = read_bytes(st, a, 2);
     i64::from(u16::from_le_bytes([b[0], b[1]]))
+}
+
+fn read_i16(st: &mut State, a: i64) -> i64 {
+    let b = read_bytes(st, a, 2);
+    i64::from(i16::from_le_bytes([b[0], b[1]]))
 }
 
 fn read_shorts(st: &mut State, a: i64) -> (i64, i64) {
@@ -1111,16 +1119,22 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     // The carrying out of its orders branches on each of them alike.
     let state = if cx.ctx.function == "unit_carry_out_orders" { any } else { cx.rng.choice(&orders) };
     cx.st.write32(u + UNIT_STATE, state);
-    // No ship on land (in a city) of what explores: the exploration takes a ship's city's largest sea for its
-    // landmass (cities::largest_adjacent_sea), whose marks it reads in its owner's arrays by landmass, and the stub of
-    // map_largest_adjacent_sea answers any landmass or none, where a coastal city's is one of the map's, below the
-    // arrays' count.
+    // A ship on land of what explores is in a port: the exploration takes the city's largest sea for its landmass
+    // (cities::largest_adjacent_sea), whose marks it reads in its owner's arrays by landmass, so the stub answers
+    // one below their count (marks::sea), as a coastal city's sea is one of the map's. A ship on land with no city
+    // there, which no game has, or of an owner of no landmasses, is a land unit instead.
     if EXPLORE_TESTS.contains(&cx.ctx.function.as_str()) {
         let kind = read32(cx.st, u + uq::UNIT_TYPE);
         let sea = read32(cx.st, r.types + uq::TYPE_SIZE * kind + uq::TYPE_UNIT_CLASS) == uq::SEA;
         let on_land = on_map(&m, ux, uy) && read32(cx.st, uq::tile_of(&m, ux, uy) + TILE_TERRAIN) >> 12 & 15 < 11;
         let land: Vec<i64> = (0..r.n).filter(|t| read32(cx.st, r.types + uq::TYPE_SIZE * t + uq::TYPE_UNIT_CLASS) == 0).collect();
-        if sea && on_land && !land.is_empty() {
+        let port = on_land && city_query(cx.ctx).listed.contains(&read_i16(cx.st, uq::tile_of(&m, ux, uy) + uq::TILE_CITY));
+        let owner = read32(cx.st, u + uq::UNIT_OWNER);
+        let landmasses = cx.st.read_word32(cx.places["players"] + PLAYER_SIZE * owner + PLAYER_LANDMASS_COUNT).unwrap_or(0);
+        if sea && port && landmasses > 0 {
+            cx.st.write32(sea::SEA_MARK, sea::SEA_MAGIC);
+            cx.st.write32(sea::SEA_COUNT, landmasses);
+        } else if sea && on_land && !land.is_empty() {
             let t = cx.rng.choice(&land);
             cx.st.write32(u + uq::UNIT_TYPE, t);
         }
