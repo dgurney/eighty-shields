@@ -885,12 +885,12 @@ void spaceship_screen_parts_popup(rc::Cpu& c, Form) {
 	call_method(c, civ3_popup_show, popup, {0, 0});
 }
 
-// Its form, its surface (0x574), its sprites (0x834 and 0xb4c) and arrays
-// of sprites (17 at 0x860, 6 at 0xb78, 3 at 0xc80), and its vtables.
+// Its form, its hot spots' surface, its background's and its progress
+// bar's sprites, its 17 parts' pictures, the launch button's six (three
+// each of launch and launched, one array) and the info buttons' three, and
+// its vtables.
 namespace {
-constexpr uint32_t ship_surface_at = 0x574, ship_sprite_a = 0x834, ship_sprite_b = 0xb4c;
-constexpr uint32_t ship_parts_at = 0x860, ship_parts = 17, ship_arrows_at = 0xb78, ship_arrows = 6;
-constexpr uint32_t ship_icons_at = 0xc80, ship_icons = 3;
+constexpr uint32_t part_pictures = 17, launch_pictures = 6, info_pictures = 3;
 void construct_sprites(rc::Cpu& c, uint32_t at, uint32_t n) {
 	direct<crt::eh_vector_constructor_iterator>(c, gaddr<void>(at), Sprite::size, n, entries::sprite_construct,
 	                                            entries::sprite_destruct);
@@ -902,23 +902,23 @@ void destruct_sprites(rc::Cpu& c, uint32_t at, uint32_t n) {
 Form spaceship_screen_construct(rc::Cpu& c, Form self) {
 	const uint32_t a = self.addr;
 	call_method(c, civ3_form_construct, a);
-	call_method(c, civ3_surface_construct, a + ship_surface_at);
-	construct_sprite(c, a + ship_sprite_a);
-	construct_sprites(c, a + ship_parts_at, ship_parts);
-	construct_sprite(c, a + ship_sprite_b);
-	construct_sprites(c, a + ship_arrows_at, ship_arrows);
-	construct_sprites(c, a + ship_icons_at, ship_icons);
+	call_method(c, civ3_surface_construct, a + Ship::hot_spots);
+	construct_sprite(c, a + Ship::background);
+	construct_sprites(c, a + Ship::parts, part_pictures);
+	construct_sprite(c, a + Ship::bar);
+	construct_sprites(c, a + Ship::launch_sprites, launch_pictures);
+	construct_sprites(c, a + Ship::info_sprites, info_pictures);
 	set_form_vtables(c, a, globals::spaceship_screen_vtable, globals::spaceship_screen_part_vtable);
 	return self;
 }
 void spaceship_screen_destruct(rc::Cpu& c, Form self) {
 	const uint32_t a = self.addr;
-	destruct_sprites(c, a + ship_icons_at, ship_icons);
-	destruct_sprites(c, a + ship_arrows_at, ship_arrows);
-	destruct_sprite(c, a + ship_sprite_b);
-	destruct_sprites(c, a + ship_parts_at, ship_parts);
-	destruct_sprite(c, a + ship_sprite_a);
-	call_method(c, civ3_surface_destruct, a + ship_surface_at);
+	destruct_sprites(c, a + Ship::info_sprites, info_pictures);
+	destruct_sprites(c, a + Ship::launch_sprites, launch_pictures);
+	destruct_sprite(c, a + Ship::bar);
+	destruct_sprites(c, a + Ship::parts, part_pictures);
+	destruct_sprite(c, a + Ship::background);
+	call_method(c, civ3_surface_destruct, a + Ship::hot_spots);
 	call_method(c, civ3_form_destruct, a);
 }
 
