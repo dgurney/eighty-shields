@@ -71,7 +71,7 @@ void wr(rc::Cpu& c, uint32_t at, uint32_t v) { rc::wr32(c.mem, at, v); }
 constexpr uint32_t buttons_at = 0x328;       // its buttons' regions
 constexpr uint32_t links_at = 0x4c8;         // its links' regions
 constexpr uint32_t text_rows_at = 0x2090;    // the text's rows, whose line height is at +0x18
-constexpr uint32_t choice_text_hook_at = 0x56c;
+constexpr uint32_t title_hook_at = 0x56c;
 constexpr uint32_t answered_at = 0x166c;
 constexpr uint32_t head_shown_at = 0x21d8;   // the head's window's flags
 constexpr uint32_t head_rect_at = 0x22e4;    // its rect: left, top, right, bottom
@@ -196,9 +196,12 @@ CIV3_THISCALL(game_popup_mouse_move, 2) {
 	return c.eax;
 }
 
-// The choices' text drawer (the hook at 0x56c that the style sets): the
-// text, as long as it is, at the surface's bottom less 12.
-CIV3_CDECL(game_popup_draw_choice_text) {
+// The title's drawer (the form's hook at 0x56c, background_hook, which the
+// style sets and form_draw_frame_parts calls with the window's title and
+// its frame's top surface for a titled window): the title, as long as it
+// is, at the surface's bottom less 12. A popup's window is never titled
+// (popup_show's style bits), so nothing calls it.
+CIV3_CDECL(game_popup_draw_title) {
 	const uint32_t text = A(1), surface = A(2);
 	const uint32_t jgl = rd(c, surface + 4);
 	const int32_t height = jgl ? static_cast<int32_t>(civ3::call_virtual(c, jgl, civ3::jgl_surface::height)) : 0;
@@ -225,7 +228,7 @@ CIV3_THISCALL(game_popup_reset_style, 0) {
 	const bool rgb565_again = civ3::call_virtual(c, rd(c, g::jgl), civ3::jgl_object::is_rgb565) == 1;
 	civ3::call_method(c, civ3_popup_set_choices_word_14e4, self.addr, {rgb565_again ? 0x80000397u : 0x800001d7u});
 	self.centred() = 0;
-	wr(c, self.addr + choice_text_hook_at, civ3::entries::game_popup_draw_choice_text);
+	wr(c, self.addr + title_hook_at, civ3::entries::game_popup_draw_title);
 	return c.eax;
 }
 

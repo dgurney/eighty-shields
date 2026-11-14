@@ -18102,7 +18102,7 @@ args = ["ecx=campaign-form", "one-of:-2,-1,2,3,4"]
 returns = "none"
 level = "native"
 
-[campaign_screen_key_close]
+[campaign_screen_list_chosen]
 address = 0x004aaba0
 args = ["ecx=campaign-form", "int32"]
 returns = "eax"
@@ -36239,7 +36239,7 @@ globals = { region_map_vtable = "image", region_entry_vtable = "image", str_mous
 returns = "none"
 level = "readable"
 
-[game_popup_draw_choice_text]
+[game_popup_draw_title]
 address = 0x0049f360
 args = ["int32", "popup-line", "drawing-surface"]
 level = "readable"

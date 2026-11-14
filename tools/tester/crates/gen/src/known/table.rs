@@ -88,7 +88,7 @@ pub static KNOWN: &[Known] = &[
         states: 68,
     },
     Known {
-        pattern: "^override campaign_screen_key_close \\| civ3_campaign_screen_key_close against ",
+        pattern: "^override campaign_screen_list_chosen \\| civ3_campaign_screen_list_chosen against ",
         reason: "the original's tail jump to its vtable's slot 0xd4 (0x004aabaa) passes the button's 2 in its own argument's slot, which the slot's callee pops (ret 4 at 0x004aab5e, 0x004aab7d, 0x004aab92) and nothing reads after; the rewrite calls the slot with an argument of its own, so that slot of its caller's keeps the key",
         allow: Allow { ranges: &[Range { base: Base::Reg("esp"), offset: -0x5ffc, size: 0x4 }], ..NONE },
         states: 70,

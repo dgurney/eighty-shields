@@ -377,7 +377,7 @@ campaign_screen_draw_table = { frame = [], registers = [] }
 campaign_screen_find_next = { frame = [], registers = [] }
 campaign_screen_init = { frame = [], registers = [] }
 campaign_screen_initialize = { frame = [], registers = [] }
-campaign_screen_key_close = { frame = [], registers = [] }
+campaign_screen_list_chosen = { frame = [], registers = [] }
 campaign_screen_paint = { frame = [], registers = [] }
 campaign_screen_part_delete = { frame = [], registers = [] }
 campaign_screen_show = { frame = [], registers = [] }
@@ -1667,7 +1667,7 @@ game_popup_close_with_head = { frame = [], registers = [] }
 game_popup_construct = { frame = [], registers = [] }
 game_popup_delete = { frame = [], registers = [] }
 game_popup_destruct = { frame = [], registers = [] }
-game_popup_draw_choice_text = { frame = [], registers = [] }
+game_popup_draw_title = { frame = [], registers = [] }
 game_popup_hide_head = { frame = [], registers = [] }
 game_popup_mouse_move = { frame = [], registers = [] }
 game_popup_open_civilopedia = { frame = [], registers = [] }

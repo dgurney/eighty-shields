@@ -263,8 +263,10 @@ void screen_button(Cpu& c, CampaignScreen self, int32_t id) {
 
 } // namespace civ3::hall_of_fame
 
-// A key that closes it (its vtable's slot 0x10c): Exit's button.
-CIV3_THISCALL(campaign_screen_key_close, 1) { return civ3::call_virtual(c, c.ecx, 0xd4, {2}); }
+// A child list box's row chosen (its vtable's slot 0x10c, which only
+// list_box_chosen calls, on the box's parent): Exit's button. The screen
+// has no list box, so nothing calls it.
+CIV3_THISCALL(campaign_screen_list_chosen, 1) { return civ3::call_virtual(c, c.ecx, 0xd4, {2}); }
 
 CIV3_ADAPTER(campaign_screen_construct, civ3::hall_of_fame::screen_construct);
 CIV3_ADAPTER(campaign_screen_destruct, civ3::hall_of_fame::screen_destruct);
