@@ -873,12 +873,22 @@ fn main_screen(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
 /// player's era; the type's index.
 fn icon_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let mut all = Vec::new();
-    for _ in 0..3 {
-        // Their lists empty (rules' edge 0): the telepads' lists are null in every game's.
-        let t = rules::unit_type(cx.rng, cx.lay, cx.st, Some(0))?;
+    let mut telepads = Vec::new();
+    for k in 0..3 {
+        // Their lists of any shape (rules' unit_type); a telepad list with a block is a scenario's,
+        // which the sessions' default rules never have.
+        let t = rules::unit_type(cx.rng, cx.lay, cx.st, None)?;
+        for at in [UNIT_TYPE_LISTS[0], UNIT_TYPE_LISTS[2]] {
+            if t.get_u32((at + INT_LIST.offset("first", 0)) as usize) != 0 {
+                telepads.push(UNIT_TYPE_STRUCT.size * k + at);
+            }
+        }
         all.extend_from_slice(t.get(0, t.len()));
     }
     let types = place_bytes(cx, &all)?;
+    for at in telepads {
+        reached_bytes(cx, types + at, civ3_gen_units::unit_commands::TELEPADS, INT_LIST.size);
+    }
     cx.st.write(cx.places["scenario_unit_types"], &d(types));
     let records = real_biq::records(cx.rng, "ERAS", 4).unwrap_or_else(|| vec![vec![0u8; 0x10C]; 4]);
     let eras = place_bytes(cx, &records.concat())?;
@@ -911,18 +921,20 @@ fn hut_world(cx: &mut Cx) -> R<()> {
     civ[0x14..0x18].copy_from_slice(&d(list));
     let civs = place_bytes(cx, &civ)?;
     cx.st.write(cx.places["scenario_civilizations"], &d(civs));
-    // Their names, vtables and the levels and rates the real scenarios' GOVT records have.
+    // Their names and vtables, which the message reads, and their diplomats' and spies' levels and
+    // workers' rate, which it does not: the GOVT reader takes those from the file unclamped
+    // (limits.toml), mostly the install's values and now and then any.
     let gov_vtable = place_bytes(cx, &[0u8; 0x14])?;
     let mut governments = vec![0u8; 4 * 0x1E8];
     for (k, name) in [&b"Despotism"[..], b"Monarchy", b"Republic", b"Democracy"].iter().enumerate() {
         let at = k * 0x1E8;
         governments[at..at + 4].copy_from_slice(&d(gov_vtable));
         governments[at + 0x2C..at + 0x2C + name.len()].copy_from_slice(name);
-        governments[at + 0x194..at + 0x198].copy_from_slice(&d(1));
-        let spy = cx.rng.randrange(1, 3);
-        governments[at + 0x198..at + 0x19C].copy_from_slice(&d(spy));
-        let rate = cx.rng.randrange(1, 5);
-        governments[at + 0x1C0..at + 0x1C4].copy_from_slice(&d(rate));
+        let real = [1, cx.rng.randrange(1, 3), cx.rng.randrange(1, 5)];
+        for (field, v) in [0x194, 0x198, 0x1C0].into_iter().zip(real) {
+            let v = if cx.rng.random() < 0.15 { cx.rng.randrange(i32::MIN as i64, i32::MAX as i64 + 1) } else { v };
+            governments[at + field..at + field + 4].copy_from_slice(&d(v));
+        }
     }
     let governments = place_bytes(cx, &governments)?;
     cx.st.write(cx.places["scenario_governments"], &d(governments));
@@ -2710,9 +2722,12 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             int(at)
         }
         "animation-info" => {
-            // A unit's art (an animation's info, 0x0e4) as its INI's reader leaves it: its 0x1e4 vector of a
-            // value for each of the 21 kinds [guess: their frames' counts], at least 1.
-            let values: Vec<i64> = (0..21).map(|_| cx.rng.randrange(1, 40)).collect();
+            // A unit's art (an animation's info, 0x0e4) as its INI's reader leaves it: its array at 0x1e4 (C3X's
+            // Frame_Counts at 0x1e8) of a value for each of the 21 kinds, which the reader adds one by one: 1
+            // (0x00404db6), or the kind's FLC header's frames_per_direction, a word of the file zero-extended
+            // (0x00404ff1 to 0x0040500b), which neither flc_load nor flc_index checks, so 0 too.
+            let values: Vec<i64> =
+                (0..21).map(|_| if cx.rng.random() < 0.8 { cx.rng.randrange(1, 40) } else { cx.rng.randrange_to(0x10000) }).collect();
             let table = civ3_gen_units::place(cx, &words(&values))?;
             let mut art = Sparse::new(0x200);
             art.put(0x1E8, &words(&[table, table + 4 * 21, table + 4 * 21]));

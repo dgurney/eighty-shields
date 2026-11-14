@@ -121,10 +121,28 @@ pub fn world(cx: &mut Cx) -> SetupWorld {
     w
 }
 
-/// Victory conditions as a scenario's GAME section gives them (its 0x7c to 0xac), each of the values
-/// that real games' scenarios hold.
+/// Victory conditions as the screen holds them (its 0x2e30, the GAME section's 0x7c to 0xac, the victory
+/// point limit to the gold for a capture): a scenario's GAME record's, which its reader takes unchecked
+/// (biq_game_setup_read, 0x005e26e0: only the start date is clamped), mostly the values the install's
+/// scenarios hold and now and then any; or a person's, which the limits popup clamps to its table's
+/// range under the default rules (player_setup_input.cpp, limits).
 pub fn victory(cx: &mut Cx) -> Vec<i64> {
-    vec![
+    const TYPED: [(i64, i64); 13] = [
+        (1000, 1000000),
+        (1, 10),
+        (2000, 50000),
+        (5000, 500000),
+        (15, 100),
+        (15, 100),
+        (0, 100),
+        (0, 100),
+        (0, 100),
+        (0, 1000),
+        (0, 100),
+        (0, 10000),
+        (0, 10000),
+    ];
+    let real = [
         cx.rng.choice(&[0, 20000, 50000]),
         cx.rng.randrange(1, 11),
         cx.rng.choice(&[20000, 100000]),
@@ -138,7 +156,15 @@ pub fn victory(cx: &mut Cx) -> Vec<i64> {
         cx.rng.randrange_to(31),
         cx.rng.choice(&[0, 1000]),
         cx.rng.choice(&[0, 100]),
-    ]
+    ];
+    real.iter()
+        .zip(TYPED)
+        .map(|(&v, (lo, hi))| match cx.rng.randrange_to(10) {
+            0 => cx.rng.randrange(lo, hi + 1),
+            1 => cx.rng.randrange(i32::MIN as i64, i32::MAX as i64 + 1),
+            _ => v,
+        })
+        .collect()
 }
 
 fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> R<Val> {

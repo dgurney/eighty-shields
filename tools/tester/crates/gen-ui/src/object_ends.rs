@@ -276,8 +276,14 @@ fn buildings(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let at = zeros(cx, 0x24)?;
     let vtable = cx.places["city_buildings_vtable"];
     data_io(cx, at, vtable, b"BINF", 0x20, 0x20);
-    // The scenario's building count, as city_base_construct sizes them (0x004ac5f1), the install's 20 to 83.
-    let count = if edge == Some(0) { 20 } else { cx.rng.randrange(20, 84) };
+    // The scenario's building count, as city_base_construct sizes them (0x004ac5f1), any the BLDG reader
+    // takes from the file (scenario|building_count): mostly the install's 20 to 83, now and then any up to
+    // what the tester's heap holds.
+    let count = match edge {
+        Some(0) => 20,
+        _ if cx.rng.random() < 0.7 => cx.rng.randrange(20, 84),
+        _ => cx.rng.randrange(0, 512),
+    };
     let entries = building_entries(cx, count)?;
     cx.st.write(at + 0x1C, &words(&[entries, count]));
     Ok(at)

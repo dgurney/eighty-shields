@@ -1290,11 +1290,13 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
         stack.push(other);
     }
     // The status panel's row of the unit and the units it carries squeezes them together past the panel's
-    // width (main_gui_click_status_panel, 0x00556328), which a full transport makes: as many as 8, as the
-    // default rules' Transport holds, the scenario's capacity bounding it and no code.
+    // width (main_gui_click_status_panel, 0x00556328), which a full transport makes: as many as its type's
+    // capacity, which unit_type_reset clamps to 0..100 (scenario.unit_types[]|capacity), here up to all of
+    // the world's other units.
     if cx.ctx.function == "main_gui_click_status_panel" && cx.rng.random() < 0.3 {
         let own = get_u32(unit(&units, uid), UNIT_OWNER);
-        for _ in 0..cx.rng.randrange(5, 9).min(rest.len() as i64) {
+        let most = rest.len() as i64;
+        for _ in 0..if most <= 5 { most } else { cx.rng.randrange(5, most + 1) } {
             let other = rest.remove(0);
             units.insert(other, new(cx.rng, other, ux, uy, uid));
             put32(unit_mut(&mut units, other), UNIT_OWNER, own);

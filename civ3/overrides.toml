@@ -9814,18 +9814,21 @@ level = "native"
 # citizens have callbacks for their record methods, city-records the records
 # its read reads, for which it sets the saved game's format and the
 # scenario's building count, or room for its write. The new citizens' vtable
-# has a read that gives them their index from their record.
+# has a read that gives them their index from their record. The building
+# count, which the constructors size the city's buildings by, is any the BLDG
+# reader takes from the file (limits.toml's g:scenario_building_count), up to
+# what the tester's heap holds.
 
 [city_base_construct]
 address = 0x004ac590
 args = ["ecx=city-unbuilt"]
-globals = { scenario_building_count = "span:20,83" }
+globals = { scenario_building_count = "span:0,511" }
 level = "readable"
 
 [city_construct]
 address = 0x0056bd20
 args = ["ecx=city-unbuilt"]
-globals = { scenario_building_count = "span:20,83" }
+globals = { scenario_building_count = "span:0,511" }
 level = "readable"
 
 [city_record_size]

@@ -78,9 +78,9 @@ namespace animations {
 // as animation_set_position puts x and y: 64 and 32 more.
 void set_target(rc::Cpu& c, Animation self, int32_t x, int32_t y);
 
-// Its art's value of `kind` (0x004058b0): the art's 0x1e4 vector's
-// element, unchecked [guess: the kind's count of frames, below which a
-// city's animation starts at random].
+// Its art's value of `kind` (0x004058b0): the element of the art's array at
+// 0x1e4, unchecked: the kind's FLC header's frames_per_direction, or 1, as
+// the INI's reader adds them (0x00404ff3, 0x00404db6).
 int32_t info_frame_count(rc::Cpu& c, uint32_t info, int32_t kind);
 
 // The units' art's load (unit_art_load_animation) of an effect's animation

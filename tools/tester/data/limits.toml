@@ -2301,6 +2301,21 @@ lo = 0
 hi = 209715199
 why = "the target city's id, a slot of the city list (espionage_choose_level's city, 0x005240e0): the list starts with 100 slots (id_list.cpp's start_capacity) and id_list_grow (0x004c22c0) doubles them each time it is full, allocating 8 bytes a slot, so in the game's 2 GB of address space it holds at most 100 * 2^21 = 209715200"
 
+["scenario.governments[]|diplomat_level"]
+lo = -2147483648
+hi = 2147483647
+why = "a government's diplomats' level, which the GOVT reader reads as the file has it, unclamped (civ3/game/biq/government.cpp, read; the constructor's 1 is the only other write)"
+
+["scenario.governments[]|spy_level"]
+lo = -2147483648
+hi = 2147483647
+why = "a government's spies' level, which the GOVT reader reads as the file has it, unclamped (civ3/game/biq/government.cpp, read; the constructor's 1 is the only other write)"
+
+["scenario.governments[]|worker_rate"]
+lo = -2147483648
+hi = 2147483647
+why = "a government's workers' rate, which the GOVT reader reads as the file has it, unclamped (civ3/game/biq/government.cpp, read; the constructor's 2 is the only other write)"
+
 ["scenario.governments[]|rate_cap"]
 lo = -2147483648
 hi = 2147483647
@@ -2485,6 +2500,16 @@ why = "the distance find_nearest_city (0x0056d040) leaves for the city it found,
 lo = 0
 hi = 2147483647
 why = "the scenario's BLDG records, whose count the BLDG reader takes from the file unbounded"
+
+["g:scenario_building_count"]
+lo = 0
+hi = 2147483647
+why = "the scenario's BLDG records, whose count the BLDG reader takes from the file unbounded (scenario|building_count)"
+
+["cities[]|buildings.count"]
+lo = 0
+hi = 2147483647
+why = "a city's buildings' count, the scenario's BLDG count, by which city_base_construct sizes them (0x004ac5f1) and which the BLDG reader takes from the file unbounded (scenario|building_count)"
 
 ["kind:move-job"]
 lo = 0
@@ -5646,6 +5671,11 @@ why = "the scenario's count of DIFF records, which the section reader takes from
 lo = 0
 hi = 2147483647
 why = "the game's turn (game.h, from 0 at a new game), which each turn's end increments and a save's GAME record gives back"
+
+["game|turn"]
+lo = 0
+hi = 2147483647
+why = "the game's turn (game.h, from 0 at a new game), which each turn's end increments and a save's GAME record gives back unchecked (g:game+0x54)"
 
 ["g:mp_object+0x38"]
 lo = 0

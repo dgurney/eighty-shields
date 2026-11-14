@@ -3,8 +3,8 @@
 //!
 //! - build-kinds-building: a BLDG record's index, of the scenario's buildings: the install's
 //!   records, as many as one of its files has, each giving in every city and on its continent
-//!   none or a building that gives none (so that the recursion ends, as it must for the game not
-//!   to recurse without end), its building whose happiness it doubles one of them, and its tech
+//!   none or a building of the scenario's, in chains of any length but no cycle (over which the
+//!   recursion would not end), its building whose happiness it doubles one of them, and its tech
 //!   one of the scenario's;
 //! - build-kinds-unit-type: a PRTO record's index, of the install's records, whose AI strategies
 //!   the function reads;
@@ -19,7 +19,7 @@
 //!   vtable (trade_net_initialize's), and its five arrays by tile none (no game started) or
 //!   blocks of their own, which the free gives back;
 //! - diplomacy-game: the game object (its global) as the AI players' negotiations of a turn read
-//!   it (game_ai_diplomacy): its turn (to the real games' last, 541), the players that started
+//!   it (game_ai_diplomacy): its turn (any from 0, mostly to the turn limit's most), the players that started
 //!   it (the barbarians and up to 31 more, its last player their count less one, game_start.cpp)
 //!   of which some may have left it (their bits of the game's cleared), those of them that people
 //!   play, and each player's id its index;
@@ -39,10 +39,8 @@
 //! A building's flags, wonder flags and small wonder flags now and then have a flag more that
 //! the kinds test, as the editor sets any of them and the BLDG reader (biq_building_read,
 //! 0x005dff40) takes them from the file unchecked (but for the bits it moves, which none of
-//! these is), and its gains now and then a building of no gains among the first the real
-//! records give (7 in every city, 21 on the continent). A unit type's AI strategies now and
-//! then have a strategy more, as the editor sets any of
-//! them and the PRTO reader (unit_type_read, 0x005e54b0) takes them from the file unchecked;
+//! these is), and its gains now and then another building (buildings). A unit type's AI
+//! strategies now and then have a strategy more, as the editor sets any of them and the PRTO reader (unit_type_read, 0x005e54b0) takes them from the file unchecked;
 //! an era's researchers now and then none, as the ERAS reader (biq_era_read, 0x005e1790) takes
 //! their count unchecked and the record's clear (biq_era_clear_researchers) leaves 0.
 
@@ -155,26 +153,56 @@ fn put_array(cx: &mut Cx, records: &[Vec<u8>], size: i64, read: &[(usize, usize)
     Ok(a)
 }
 
-/// The scenario's buildings: a gain stays where it is a building of this scenario of no gains
-/// of its own, so that the recursion over them ends, and is none otherwise.
+/// Whether the building `to` is reached from `from` through the gains `gains` give.
+fn gains_reach(gains: &[[i64; 2]], from: i64, to: i64) -> bool {
+    let mut seen = vec![false; gains.len()];
+    let mut todo = vec![from];
+    while let Some(b) = todo.pop() {
+        if b == to {
+            return true;
+        }
+        if b < 0 || b as usize >= gains.len() || seen[b as usize] {
+            continue;
+        }
+        seen[b as usize] = true;
+        todo.extend(gains[b as usize].iter().copied().filter(|g| *g != -1));
+    }
+    false
+}
+
+/// The scenario's buildings. A gain is none or any building of this scenario, as the BLDG reader
+/// takes both from the file unchecked (biq_building_read, its freads at 0x005dffe9 and
+/// 0x005e000e) and the editor offers every building; building_kinds follows the gains as far as
+/// they chain, so a chain of any length is a game's, and only a cycle, over which it recurses
+/// without end, is not. A real record's gain stays where it is this scenario's and closes no
+/// cycle, and now and then a field gets another building that closes none.
 fn buildings(cx: &mut Cx, n: i64, techs: i64) -> R<()> {
     let mut recs = records(cx.rng, "BLDG", n, BUILDING_SIZE);
-    let leaf: Vec<bool> =
-        recs.iter().map(|r| get(r, BUILDING_GAIN_IN_EVERY_CITY) == -1 && get(r, BUILDING_GAIN_ON_CONTINENT) == -1).collect();
+    const GAINS: [i64; 2] = [BUILDING_GAIN_IN_EVERY_CITY, BUILDING_GAIN_ON_CONTINENT];
+    let mut gains = vec![[-1i64; 2]; n as usize];
     let mut more = Vec::new();
     for i in 0..n as usize {
-        for (at, most) in [(BUILDING_GAIN_IN_EVERY_CITY, 7), (BUILDING_GAIN_ON_CONTINENT, 21)] {
-            let v = get(&recs[i], at);
-            if v != -1 && !(0 <= v && v < n && leaf[v as usize]) {
-                set(&mut recs[i], at, -1);
+        for (f, at) in GAINS.iter().enumerate() {
+            let v = get(&recs[i], *at);
+            if 0 <= v && v < n && !gains_reach(&gains, v, i as i64) {
+                gains[i][f] = v;
             }
-            if cx.rng.random() < 0.1 && !leaf[i] {
-                let leaves: Vec<i64> = (0..n.min(most)).filter(|j| leaf[*j as usize]).collect();
-                if !leaves.is_empty() {
-                    let v = cx.rng.choice(&leaves);
-                    set(&mut recs[i], at, v);
+        }
+    }
+    for i in 0..n as usize {
+        for f in 0..2 {
+            if cx.rng.random() < 0.1 {
+                let open: Vec<i64> = (0..n).filter(|j| !gains_reach(&gains, *j, i as i64)).collect();
+                if !open.is_empty() {
+                    gains[i][f] = cx.rng.choice(&open);
+                    more.push(BUILDING_SIZE * i as i64 + GAINS[f]);
                 }
             }
+        }
+    }
+    for i in 0..n as usize {
+        for (f, at) in GAINS.iter().enumerate() {
+            set(&mut recs[i], *at, gains[i][f]);
         }
         for (at, bits) in [(BUILDING_FLAGS, BUILDING_FLAG_BITS), (BUILDING_SMALL_WONDER_FLAGS, SMALL_WONDER_BITS), (BUILDING_WONDER_FLAGS, WONDER_BITS)] {
             if cx.rng.random() < 0.2 {
@@ -192,7 +220,11 @@ fn buildings(cx: &mut Cx, n: i64, techs: i64) -> R<()> {
     }
     let a = put_array(cx, &recs, BUILDING_SIZE, BUILDING_READ, "scenario_buildings")?;
     for at in more {
-        let why = "the BLDG reader (biq_building_read, 0x005dff40) takes the flags from the file unchecked";
+        let why = if GAINS.iter().any(|g| at % BUILDING_SIZE == *g) {
+            "the BLDG reader (biq_building_read, 0x005dffe9 and 0x005e000e) takes the gains from the file unchecked, and the editor offers every building"
+        } else {
+            "the BLDG reader (biq_building_read, 0x005dff40) takes the flags from the file unchecked"
+        };
         ranges::reached(cx.st, Where::Address(a + at), why, 4);
     }
     cx.st.write32(cx.places["scenario_building_count"], n);
@@ -342,7 +374,10 @@ fn value(cx: &mut Cx, k: &Kind, _edge: Option<usize>) -> R<Val> {
                 }
             }
         }
-        cx.st.write32(game + GAME_TURN, cx.rng.randrange_to(542));
+        // Each turn's end adds one to the turn and a save's GAME record gives it back unchecked
+        // (g:game+0x54's limit), past the turn limit too, which the GAME reset clamps to 1000.
+        let turn = if cx.rng.random() < 0.8 { cx.rng.randrange_to(1001) } else { cx.rng.randrange(1001, i32::MAX as i64 + 1) };
+        cx.st.write32(game + GAME_TURN, turn);
         cx.st.write32(game + GAME_HUMANS, humans);
         cx.st.write32(game + GAME_PLAYER_BITS, bits);
         cx.st.write32(game + GAME_LAST_PLAYER, started - 1);
