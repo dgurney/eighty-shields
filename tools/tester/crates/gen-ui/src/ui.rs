@@ -6,7 +6,7 @@
 use std::sync::OnceLock;
 
 use civ3_gen::args::{Kind, Val};
-use civ3_gen::harness::GenError;
+use civ3_gen::harness::{game_place, GenError};
 use civ3_gen::pack::choice_bytes;
 use civ3_gen::state::{Sparse, M32};
 use civ3_gen_checks::invariants;
@@ -2639,6 +2639,13 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             }
             int(at)
         }
+        "tutorial-key" => {
+            // A lesson's key as the unit's lessons pass it (0x005b0f72, 0x005b0fcb): an entry of
+            // tutorial_keys (0x0072eb90), a string of the image's, the strategic resource's
+            // (TUT_STRATEGIC_RESOURCE, 0x0072eccc) or the connecting cities' (TUT_CONNECT_CITIES,
+            // 0x0072eca0), where the tester places the image.
+            int(game_place(*cx.rng.choice_ref(&[0x0072_ECCC, 0x0072_ECA0])))
+        }
         "tutorial-lessons" => {
             // The tutorial (0x00c9c440) as a game leaves it: running or not, its lesson of disorder given
             // or not yet, and its popup (0xd0), whose text slot (0x170) is a callback.
@@ -3225,6 +3232,7 @@ fn kinds() -> Vec<KindDecl> {
         KindDecl::new("hut-value", 1),
         KindDecl::new("animation-info", 1),
         kind("tutorial-lessons", 1, &["thiscall6", "thiscall3"]),
+        KindDecl::new("tutorial-key", 1),
         KindDecl::new("tutorial-file", 3),
         KindDecl::new("tutorial-unit", 1).wide(),
         KindDecl::new("tutorial-site", 1),

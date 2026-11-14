@@ -6357,7 +6357,7 @@ level = "native"
 # The disorder's report and city_restore_order ask with 0.
 [city_can_add_specialist]
 address = 0x004ba6d0
-args = ["ecx=turn-city", "bool"]
+args = ["ecx=turn-city", "only-of:0"]
 globals = { map = "map-world" }
 returns = "al"
 level = "native"
@@ -6472,7 +6472,7 @@ level = "native"
 
 [main_screen_mode_cursor]
 address = 0x004d8620
-args = ["ecx=main-screen-keys", "span:0,22", "span:0,31", "span:0,31"]
+args = ["ecx=main-screen-keys", "only-of:0,2,3,0xe,0xf", "span:0,31", "span:0,31"]
 globals = { map = "map-world", multiplayer_state = "enum:7", "game+0x28" = "one-of:0,1,0xc,0xf", tutorial_on = "one-of:0,1", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
@@ -6575,7 +6575,7 @@ recompiled = true
 # only 0x11 to 0x13 give an order.
 [main_screen_unit_target]
 address = 0x004e3100
-args = ["ecx=main-screen-keys", "command-actor", "command-x", "command-y", "span:0x10,0x14"]
+args = ["ecx=main-screen-keys", "command-actor", "command-x", "command-y", "only-of:0x11,0x12,0x13"]
 globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enum:7", "popup_vtable+0x170" = "callback:thiscall6" }
 returns = "none"
 level = "native"
@@ -32953,7 +32953,7 @@ level = "readable"
 
 [popup_choices_wheel]
 address = 0x00619bc0
-args = ["ecx=popup-choices-chosen-form", "int32", "int32", "int32"]
+args = ["ecx=popup-choices-chosen-form", "one-of:-120,120,240,-360", "span:-257,1280", "span:-257,1024"]
 returns = "none"
 level = "readable"
 
@@ -33071,7 +33071,7 @@ level = "readable"
 
 [popup_choices_slot_64]
 address = 0x00426d70
-args = ["ecx=popup-choices-chosen-form", "int32", "int32", "int32"]
+args = ["ecx=popup-choices-chosen-form", "one-of:-120,120,240,-360", "span:-257,1280", "span:-257,1024"]
 returns = "none"
 level = "readable"
 
@@ -34879,7 +34879,7 @@ level = "native"
 # notches (WHEEL_DELTA, 120) and the mouse's place.
 [right_click_menu_wheel]
 address = 0x004d7cf0
-args = ["ecx=right-click-menu", "one-of:-240,-120,0,120,240", "span:0,1023", "span:0,767"]
+args = ["ecx=right-click-menu", "one-of:-240,-120,120,240", "span:0,1023", "span:0,767"]
 returns = "none"
 level = "native"
 
@@ -38476,7 +38476,7 @@ level = "native"
 address = 0x005b0cf0
 # Its one caller, the unit's lessons, passes the keys of the strategic resource and of connecting cities with
 # the lessons' flag 0x4000 (0x005b0f72, 0x005b0fcb).
-args = ["ecx=tutorial-lessons", "only-of:0x0072eccc,0x0072eca0", "only-of:0x4000"]
+args = ["ecx=tutorial-lessons", "tutorial-key", "only-of:0x4000"]
 returns = "none"
 level = "native"
 
