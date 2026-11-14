@@ -78,6 +78,10 @@ output = [[0x00b42998, 0x98], [0x00cc3fd8, 0x8518], [0x00ccf768, 4]]
 # never happens, would call.
 unreachable = [0x0064226a, 0x006422e2]
 
+[[libraries.cpu_info.waivers]]
+at = [0x0064226a, 0x006422e2]
+why = "held only by the SSE probes' scope tables (0x00672b5c, 0x00672b6c), which only exception dispatch reads (above)"
+
 # The GameSpy SDK: its code, its entries that
 # game code reaches, by name, and those that it reaches only behind a test
 # that never passes (a peer object that the game never connects), which
@@ -95,6 +99,28 @@ unreachable = [0x006225e0, 0x006229a0, 0x006229c0, 0x006229e0, 0x00622a70, 0x006
                0x00622f40, 0x00622fb0, 0x00623030, 0x00623080, 0x006231a0, 0x00623210, 0x00623240, 0x00623250,
                0x00623320, 0x00623370, 0x006233b0, 0x00623480, 0x006234d0, 0x00623540, 0x00623620, 0x00625fc0,
                0x006266a0, 0x006266d0, 0x00626760, 0x006285e0]
+
+[[libraries.gamespy.waivers]]
+at = [0x00634ec0, 0x00634ed0, 0x00634f20, 0x00634f80, 0x00634fe0, 0x00634ff0, 0x006350a0, 0x006350f0,
+      0x00635100, 0x006351d0, 0x00635210, 0x00635220, 0x00635280, 0x006352d0, 0x00635310, 0x00635350,
+      0x006353c0, 0x00635440, 0x006354f0, 0x00635520, 0x006355b0, 0x006355d0, 0x00635630, 0x00635660,
+      0x006356d0, 0x00635740, 0x006357e0, 0x00635960, 0x00635b00, 0x00635b50, 0x00635bf0, 0x00635cb0,
+      0x00635d20, 0x00635da0, 0x00635e10, 0x00635e30, 0x00635ea0, 0x00635f40, 0x00636020, 0x0063615a,
+      0x006361c0, 0x00636220, 0x00636250, 0x006363f0, 0x00636450, 0x00636480, 0x006364c0, 0x00636544,
+      0x0063d8e0, 0x0063f340, 0x0063f4b0, 0x0063f580, 0x0063f650, 0x0063f720, 0x0063f740, 0x0063f890,
+      0x0063fa50, 0x0063fb60, 0x0063fd50, 0x0063fe30, 0x0063fe60, 0x0063fed0, 0x0063ffe0, 0x00640030,
+      0x00640080, 0x00640250, 0x00640390, 0x00640450, 0x00640510, 0x006405a0, 0x00640720, 0x006407e0,
+      0x00640990, 0x00640a10, 0x00640d40, 0x00640dd0, 0x00641220, 0x006412a0, 0x006412e0, 0x006414d0,
+      0x00641540, 0x00641660, 0x006417a0, 0x006418b0, 0x00641950, 0x00641a10, 0x00641a90, 0x00641af0,
+      0x00641b90, 0x00641c40, 0x00641cc0, 0x00641d40, 0x00641dc0, 0x00641e40, 0x00641ec0, 0x00641f40]
+why = "held only by the SDK's own tables (0x0067292c to 0x0073951c), which its code reads, all of it dropped but the entries above"
+
+[[libraries.gamespy.waivers]]
+at = [0x006225e0, 0x006229a0, 0x006229c0, 0x006229e0, 0x00622a70, 0x00622d50, 0x00622d80, 0x00622ee0,
+      0x00622f40, 0x00622fb0, 0x00623030, 0x00623080, 0x006231a0, 0x00623210, 0x00623240, 0x00623250,
+      0x00623320, 0x00623370, 0x006233b0, 0x00623480, 0x006234d0, 0x00623540, 0x00623620, 0x00625fc0,
+      0x006266a0, 0x006266d0, 0x00626760, 0x006285e0]
+why = "called only behind the SDK's test of a connected peer (gamespy_peer_is_connected), which never passes: the game never connects a peer object (above)"
 
 # The scan of the drives for the game's CD, which the
 # victory movies and the era music ask for only where the registry's
@@ -139,6 +165,10 @@ issue = 277
 code = [[0x004d71a0, 0x004d71c0]]
 unreachable = [0x004d71a0]
 
+[[libraries.civilopedia_base_delete.waivers]]
+at = [0x004d71a0]
+why = "held only by its vtable (0x0066b004), which no object keeps while it lives (above)"
+
 # The city base's list item's slot 0 (0x004c2330), which takes its object
 # 0x1c back to the base's deleting destructor. Its vtable (0x00668fa0)
 # holds its only address, and no item keeps that vtable while it is in a
@@ -152,6 +182,10 @@ title = "Unused city base list item destructor"
 issue = 332
 code = [[0x004c2330, 0x004c2338]]
 unreachable = [0x004c2330]
+
+[[libraries.city_base_item_delete.waivers]]
+at = [0x004c2330]
+why = "held only by its vtable (0x00668fa0), which no item keeps while it is in a list (above)"
 
 # What the player's start called before it was hand-written (0x00567c80,
 # civ3/game/player_start.cpp), which inlines them: a deal's gold item
@@ -285,6 +319,10 @@ issue = 332
 code = [[0x00503ce0, 0x005043bc], [0x005a5a40, 0x005a5fc5]]
 unreachable = [0x00503ce0, 0x005a5a40]
 
+[[libraries.espionage_menus.waivers]]
+at = [0x00503ce0, 0x005a5a40]
+why = "held only by the menus' vtables' slots (0x0066dc50, 0x0066dc6c), which nothing calls: the objects' code calls no slot of them but 0x8 to 0x14 (above)"
+
 # The older engine network/voice managers have no producer. The three
 # UI bridges and the poll callback retain their live zero-manager paths.
 # Their manager cell 0x00cccbc8 has no store, and the four unreachable
@@ -294,6 +332,10 @@ title = "Unused engine networking"
 issue = 301
 code = [[0x006306a0, 0x00633700], [0x00642500, 0x00642710]]
 unreachable = [0x00630780, 0x006307d0, 0x00630820, 0x00632ed0]
+
+[[libraries.legacy_network.waivers]]
+at = [0x00633690, 0x006336f0]
+why = "held only by the managers' vtable (0x006726c4, 0x006726c8), whose objects nothing makes: their manager cell 0x00cccbc8 has no store (above)"
 
 # The destructors of five classes of a buffer at +4 (vtables 0x006654cc to
 # 0x006654e0): their only callers are exception unwinding funclets, of
@@ -457,6 +499,10 @@ code = [[0x00425fc0, 0x00425fcd], [0x00425fd0, 0x0042612b], [0x00426130, 0x00426
         [0x00426170, 0x004261b9], [0x004261c0, 0x004261dc], [0x004261e0, 0x00426338]]
 unreachable = [0x00425fc0, 0x00425fd0, 0x00426130, 0x00426150, 0x00426170, 0x004261c0, 0x004261e0]
 
+[[libraries.range_error_members.waivers]]
+at = [0x00425fc0, 0x00425fd0, 0x00426130, 0x00426150, 0x00426170, 0x004261c0, 0x004261e0]
+why = "held only by the two vtables (0x00666a7c, 0x00666a8c) and the ThrowInfos' copy constructors and destructors, of which no code calls a slot and only a dispatched throw would use: RaiseException traps (above)"
+
 # The C++ string's methods that civ3/game/cxx_string.cpp inlines: _Eos
 # (0x004265d0), max_size (0x004269d0), _Copy (0x004269e0), _Split
 # (0x00426af0) and _Xlen (0x004997f0). Their callers are the string's assignment and
@@ -470,6 +516,10 @@ issue = 342
 code = [[0x004265d0, 0x004265e1], [0x004269d0, 0x004269d6], [0x004269e0, 0x00426ae7], [0x00426af0, 0x00426bc5],
         [0x004997f0, 0x00499808]]
 unreachable = [0x004265d0, 0x004269d0, 0x004269e0, 0x00426af0, 0x004997f0]
+
+[[libraries.string_inlined.waivers]]
+at = [0x00426a39]
+why = "_Copy's catch block, held only by its exception tables (0x00674208), which only a dispatched throw reads: RaiseException traps (docs/ARCHITECTURE.md, \"Exceptions\")"
 
 # The engine's start options that its only caller's constant flags 0x9a87
 # (0x0056c30b) leave out: the cursor's sprite (0x400) and the sine table
@@ -488,6 +538,10 @@ title = "Unused debug window paint"
 issue = 301
 code = [[0x006337d0, 0x00633e06]]
 unreachable = [0x006337d0]
+
+[[libraries.unused_debug_window.waivers]]
+at = [0x006337d0]
+why = "held only by the mdebug window's vtable's slot 0x58 (0x006727d8), and the window is never made (above)"
 
 # The buttons' radio group, behind a button's +0x620, which nothing sets.
 [libraries.unused_button_group]
@@ -551,6 +605,24 @@ unreachable = [
     0x005fbe00, 0x005fbe20,
 ]
 
+[[libraries.unused_exe_sound.waivers]]
+at = [0x005f8ff0, 0x005f9000, 0x005f9010, 0x005f9020, 0x005f9030, 0x005f9050, 0x005f9060, 0x005f9120,
+      0x005f9140, 0x005f9150, 0x005f9160, 0x005f9180, 0x005f9190, 0x005f91a0, 0x005f91c0, 0x005f91e0,
+      0x005f9590, 0x005f95a0, 0x005f95c0, 0x005f95e0, 0x005f9600, 0x005f9620, 0x005f9650, 0x005f9670,
+      0x005f9690, 0x005f96b0, 0x005f96d0, 0x005f96f0, 0x005f9710, 0x005f98c0, 0x005f98d0, 0x005f98e0,
+      0x005f99e0, 0x005f9a50, 0x005f9a70, 0x005f9a90, 0x005f9b00, 0x005fa1c0, 0x005fa2e0, 0x005fa350,
+      0x005fa3a0, 0x005fa520, 0x005fa580, 0x005fa6c0, 0x005fa780, 0x005fa7a0, 0x005fa7c0, 0x005fa8a0,
+      0x005fa970, 0x005fadc0, 0x005fade0, 0x005fae00, 0x005fae10, 0x005fae30, 0x005fae90, 0x005faea0,
+      0x005faeb0, 0x005faee0, 0x005faf00, 0x005faf20, 0x005faf40, 0x005faf90, 0x005fb170, 0x005fb300,
+      0x005fb320, 0x005fb340, 0x005fb360, 0x005fb380, 0x005fb3a0, 0x005fb3c0, 0x005fb3e0, 0x005fb400,
+      0x005fb420, 0x005fb440, 0x005fb460, 0x005fb480, 0x005fb4a0, 0x005fb4c0, 0x005fb4e0, 0x005fb500,
+      0x005fb520, 0x005fb540, 0x005fb560, 0x005fb580, 0x005fb5a0, 0x005fb5c0, 0x005fb5e0, 0x005fb600,
+      0x005fb620, 0x005fb640, 0x005fb660, 0x005fb720, 0x005fb740, 0x005fb7a0, 0x005fb7d0, 0x005fb880,
+      0x005fb8a0, 0x005fb8c0, 0x005fb8e0, 0x005fb900, 0x005fb920, 0x005fb940, 0x005fb960, 0x005fb980,
+      0x005fb9a0, 0x005fb9c0, 0x005fb9e0, 0x005fbc20, 0x005fbc40, 0x005fbce0, 0x005fbd50, 0x005fbd90,
+      0x005fbdb0, 0x005fbdc0, 0x005fbde0, 0x005fbe00]
+why = "held only by the exe's sound classes' vtables (0x00670a18 to 0x0067275c), whose slots nothing invokes: the sound DLL never receives an exe proxy or manager pointer (above)"
+
 # The IFC force-feedback project's precache and device-description file
 # choice: their one caller, the initializer, returns before them without an
 # IFC device.
@@ -567,6 +639,10 @@ title = "Picture grid as a complete object"
 issue = 299
 code = [[0x00614530, 0x0061454b], [0x00615b80, 0x00615bcc], [0x00615c90, 0x00615ca1], [0x00615cb0, 0x00615cbe]]
 unreachable = [0x00614530, 0x00615b80, 0x00615c90, 0x00615cb0]
+
+[[libraries.grid_complete.waivers]]
+at = [0x00615b80, 0x00615c90, 0x00615cb0]
+why = "held only by the radio group's vtable (0x00671710 to 0x00671730), whose objects nothing makes: a button's +0x620 is never set (above)"
 
 # The engine start's cut of its static check box sprites from jackal.pcx,
 # behind start flag 8, which the start's only caller (0x0056c30b) leaves

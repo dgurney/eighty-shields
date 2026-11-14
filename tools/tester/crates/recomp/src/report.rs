@@ -34,7 +34,11 @@
 //! functions; a hand-written function's original code no longer runs, so the
 //! walk stops at it. --functions writes a line for every function. Each row has
 //! `done` or `rest` in data/areas.toml, and --check, instead of the text, fails
-//! on a reached function of a done row and prints the rest's issues.
+//! on a reached function of a done row, on a dropped library's trap or dropped
+//! function that a reached recompiled function (but a funclet) calls or takes, or
+//! that a data slot holds, unless the library's `waivers` give the reason nothing
+//! reaches it so, and on a waiver of one that nothing does, and prints the rest's
+//! issues.
 //!
 //! The frontier is the recompiled functions whose direct callees are all
 //! hand-written: those that call nothing among them, and those whose indirect
@@ -812,6 +816,66 @@ pub fn report(
         refs: References::new(prog, &strays),
         reachable: reached(prog, &kept, &hand_set, &roots),
     };
+    // The dropped libraries' traps and dropped functions that a reached recompiled
+    // function calls or takes (but a funclet, which no guest exception runs), or that a
+    // data slot holds: an `unreachable` entry that something may reach after all,
+    // unless its library's `waivers` give the reason it cannot, as
+    // `{ at = [addresses], why = "..." }`.
+    let mut dropped_held: Vec<Value> = Vec::new();
+    let mut used: FxSet<u32> = FxSet::default();
+    let mut needless: Vec<Value> = Vec::new();
+    {
+        let mut out: Vec<u32> = gone.gone.iter().chain(&gone.traps).copied().collect();
+        out.sort_unstable();
+        for va in out {
+            let mut callers: Vec<u32> = census
+                .refs
+                .callers(va)
+                .iter()
+                .chain(census.refs.takers(va))
+                .copied()
+                .filter(|c| census.recompiled(*c) && census.reachable.contains(c) && census.funclet_of(*c).is_none())
+                .collect();
+            callers.sort_unstable();
+            callers.dedup();
+            let slots = census.refs.slots(va).to_vec();
+            if callers.is_empty() && slots.is_empty() {
+                continue;
+            }
+            let lib = lib_of.get(&va).map_or("", |l| l.name.as_str());
+            let why = table
+                .get("libraries")
+                .and_then(|l| l.get(lib))
+                .and_then(|l| l.get("waivers"))
+                .and_then(toml::Value::as_array)
+                .and_then(|w| {
+                    w.iter().find_map(|e| {
+                        let at = e.get("at")?.as_array()?;
+                        at.iter().any(|a| a.as_integer() == Some(i64::from(va))).then(|| e.get("why")?.as_str().map(str::to_owned)).flatten()
+                    })
+                });
+            used.insert(va);
+            dropped_held.push(map! {
+                "entry" => va,
+                "library" => lib.to_owned(),
+                "state" => census.state(va),
+                "callers" => callers,
+                "slots" => slots,
+                "waived" => why,
+            });
+        }
+    }
+    // A waiver of an address that nothing calls, takes or holds any more.
+    if let Some(libs) = table.get("libraries").and_then(toml::Value::as_table) {
+        for (name, lib) in libs {
+            let waivers = lib.get("waivers").and_then(toml::Value::as_array).map_or(&[][..], Vec::as_slice);
+            for a in waivers.iter().filter_map(|w| w.get("at")?.as_array()).flatten().filter_map(toml::Value::as_integer) {
+                if !used.contains(&(a as u32)) {
+                    needless.push(map! {"library" => name.clone(), "entry" => a});
+                }
+            }
+        }
+    }
     let mut all: Vec<u32> = prog.functions.keys().copied().collect();
     all.sort_unstable();
     let function_rows: Vec<Value> = all
@@ -1195,6 +1259,8 @@ pub fn report(
         "functions" => Value::List(function_rows),
         "apart" => Value::List(apart_rows),
         "leaks" => Value::Map(leaks),
+        "dropped_held" => Value::List(dropped_held),
+        "needless_waivers" => Value::List(needless),
         "frontier" => Value::List(frontier_rows),
         "hand_written" => hand.len(),
         "registers" => Value::List(held),
@@ -1728,9 +1794,39 @@ fn check(r: &Value) -> (Vec<String>, Vec<i64>) {
             }
         }
     }
+    for d in r["dropped_held"].list() {
+        if !d["waived"].is_null() {
+            continue;
+        }
+        let what = if d["state"].str() == "trap" { "an unreachable entry, a trap" } else { "dropped" };
+        let mut how = Vec::new();
+        if !d["callers"].list().is_empty() {
+            how.push(format!("called or taken by reached recompiled {}", hex_list(d["callers"].list())));
+        }
+        if !d["slots"].list().is_empty() {
+            how.push(format!("held by the data slots {}", hex_list(d["slots"].list())));
+        }
+        errors.push(format!(
+            "library {}'s {:08x} is {what}, but it is {}: give the reason nothing reaches it through them in its waivers (data/areas.toml)",
+            d["library"].str(),
+            d["entry"].int(),
+            how.join(" and ")
+        ));
+    }
+    for d in r["needless_waivers"].list() {
+        errors.push(format!(
+            "library {}'s waiver of {:08x} is needless: nothing reached calls or takes it, and no data slot holds it (data/areas.toml)",
+            d["library"].str(),
+            d["entry"].int()
+        ));
+    }
     rest.sort_unstable();
     rest.dedup();
     (errors, rest)
+}
+
+fn hex_list(v: &[Value]) -> String {
+    v.iter().map(|x| format!("{:08x}", x.int())).collect::<Vec<_>>().join(", ")
 }
 
 pub fn write_value(path: &str, v: &Value) -> Res<()> {
