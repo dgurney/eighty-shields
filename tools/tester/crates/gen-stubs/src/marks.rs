@@ -333,8 +333,11 @@ pub mod unit_move {
 pub mod map_view {
     use super::DATA;
     // The vtable of a map view's jgl surfaces (gen-ui's map_view.rs, map-view-unlaid), which surface_init's
-    // stub gives a surface it makes, of its size, as jgl's surface creation does; 0 for the stub's answer alone.
-    pub const VIEW_JGL: i64 = DATA + 0x48;
+    // stub gives a surface it makes, of its size, as jgl's surface creation does, where VIEW_JGL_MARK holds
+    // VIEW_JGL_MAGIC; else the stub's answer alone (the dedicated tests leave both random).
+    pub const VIEW_JGL_MARK: i64 = DATA + 0x48;
+    pub const VIEW_JGL: i64 = DATA + 0x4C;
+    pub const VIEW_JGL_MAGIC: i64 = 0x5649_4557;
 }
 
 pub mod tutorial {

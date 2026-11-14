@@ -100,12 +100,12 @@ fn game_stubs_2_0(t: &mut Tables) {
     t.game("map_resource_sprite", g(2, l(&["mov eax, dword ptr [esp+4]", "lea edx, [eax+eax*4]",
         "lea eax, [eax+edx*2]", "cmp byte ptr [esp+8], 0", "je 2f", "mov ecx, dword ptr [ecx+0x3eb0]", "jmp 3f", "2:",
         "mov ecx, dword ptr [ecx+0x3eac]", "3:", "lea eax, [ecx+eax*4]", "ret 8"])).this().game());
-    // Where a world marks its views' jgl surfaces (marks::map_view::VIEW_JGL), the surface given a jgl surface of
+    // Where a world marks its views' jgl surfaces (marks::map_view::VIEW_JGL_MARK), the surface given a jgl surface of
     // its (width, height): its vtable, its pixels (two bytes each, cleared), its size and its changed rectangle (all
     // of it), and 0; else the queue's answer.
     {
-        use crate::marks::map_view::VIEW_JGL;
-        let mut made = l(&[&format!("cmp dword ptr [{VIEW_JGL:#x}], 0"), "jne 1f"]);
+        use crate::marks::map_view::{VIEW_JGL, VIEW_JGL_MAGIC, VIEW_JGL_MARK};
+        let mut made = l(&[&format!("cmp dword ptr [{VIEW_JGL_MARK:#x}], {VIEW_JGL_MAGIC:#x}"), "je 1f"]);
         made.extend(rl(&["ret 24"]));
         made.extend(l(&["1:", "push esi", "push edi", "mov esi, ecx", "mov ecx, 0x20"]));
         made.extend(alloc(false));

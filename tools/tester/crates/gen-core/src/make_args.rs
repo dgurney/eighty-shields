@@ -1495,6 +1495,7 @@ fn state(m: &Made, rng: &mut Random, st: &mut State, index: i64) -> GenResult {
             (POINT_TILE, ctx.point_tile),
             (civ3_gen_stubs::marks::tutorial::SITE_COUNTS, ctx.site_counts),
             (civ3_gen_stubs::marks::map_view::VIEW_JGL, ctx.view_jgl),
+            (civ3_gen_stubs::marks::map_view::VIEW_JGL_MARK, if ctx.view_jgl != 0 { civ3_gen_stubs::marks::map_view::VIEW_JGL_MAGIC } else { 0 }),
             (LOG_HASH, FNV),
             (LOG_PTR, log),
             (LOG_END, log + LOG_SIZE),
