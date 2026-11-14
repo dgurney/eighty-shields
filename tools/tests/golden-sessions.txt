@@ -487,6 +487,14 @@
 #   cannot build roads yet asks for a railroad.
 # - campaignexit: the campaign session, then the main menu's Exit.
 # - popuplink: saves/idle_workers_gog.SAV: a link in a report's text clicked.
+# - tutorlink: saves/rome_city_fate.SAV in Tutorial Mode: a link to a name
+#   in a lesson's text clicked.
+# - reef: saves/pacific_turn_limit.SAV: the tile information of a landmark,
+#   the Great Barrier Reef.
+# - loadhover: saves/idle_workers_gog.SAV loaded by a double click on it;
+#   the foreign advisor's words while the pointer rests on a leader.
+# - tradewar: the trade session to the peace treaty renegotiated, then
+#   leaving the meeting by war.
 
 # Main menu -> Load Game -> OK (on the preselected save) -> dismiss the
 # summary, then end the turn and sample the state while the AI moves. The
@@ -1240,79 +1248,80 @@ session exit 1 autosaves=0 script=$exit
 def at x y = ;click $x $y;wait idle
 def right x y = ;click $x $y right;wait idle
 def amount n = 3*{;key BACKSPACE};type $n;wait idle;click 600 417;wait idle
-trade = $load;hash
+traded = $load;hash
 # Diplomacy, the Inca (the list's first), propose a deal
-trade += $(at 1001 665);key RETURN;wait idle$(at 420 492)
+traded += $(at 1001 665);key RETURN;wait idle$(at 420 492)
 # the advisor's More, and his face: the foreign advisor, closed
-trade += $(at 977 190)$(at 930 40)$(at 988 742)
+traded += $(at 977 190)$(at 930 40)$(at 988 742)
 # every category opened, from the bottom up
-trade += $(at 80 369)$(at 80 352)$(at 80 335)$(at 80 318)$(at 80 301)$(at 80 284)$(at 80 267)$(at 80 250)
-trade += $(at 80 233)
+traded += $(at 80 369)$(at 80 352)$(at 80 335)$(at 80 318)$(at 80 301)$(at 80 284)$(at 80 267)$(at 80 250)
+traded += $(at 80 233)
 # Maps closed and opened again
-trade += $(at 80 472);hash$(at 80 472)
+traded += $(at 80 472);hash$(at 80 472)
 # right clicks: the pact, an alliance, an embargo, the world map, Resources,
 # Coal, Luxuries, Silks, Gold, our Rubber
-trade += $(right 100 251)$(at 758 703)$(right 100 285)$(at 758 703)$(right 100 387)$(at 758 703)$(right 100 489)
-trade += $(right 80 523)$(at 758 703)$(right 100 540)$(at 758 703)$(right 80 557)$(at 758 703)$(right 100 574)
-trade += $(at 758 703)$(right 80 591)$(right 830 540);hash$(at 758 703)
+traded += $(right 100 251)$(at 758 703)$(right 100 285)$(at 758 703)$(right 100 387)$(at 758 703)$(right 100 489)
+traded += $(right 80 523)$(at 758 703)$(right 100 540)$(at 758 703)$(right 80 557)$(at 758 703)$(right 100 574)
+traded += $(at 758 703)$(right 80 591)$(right 830 540);hash$(at 758 703)
 # their list scrolled down to its techs and cities, a tech's and a city's
 # right click, and back up; ours down and up
-trade += 5*{$(at 275 601)}$(right 100 574);hash$(at 758 703)8*{$(at 275 601)};hash$(right 100 591)$(at 758 703)
-trade += $(at 275 578)6*{$(at 757 601)};hash$(at 757 578)
+traded += 5*{$(at 275 601)}$(right 100 574);hash$(at 758 703)8*{$(at 275 601)};hash$(right 100 591)$(at 758 703)
+traded += $(at 275 578)6*{$(at 757 601)};hash$(at 757 578)
 # both lists back to the top, the embargoes and the alliances closed
-trade += 12*{$(at 275 578)}5*{$(at 757 578)}$(at 80 369)$(at 80 267);hash
+traded += 12*{$(at 275 578)}5*{$(at 757 578)}$(at 80 369)$(at 80 267);hash
 # their Coal, their only source: what they want for it (it can't be done),
 # and demanded
-trade += $(at 100 369)$(at 400 664);hash$(at 400 647);hash
+traded += $(at 100 369)$(at 400 664);hash$(at 400 647);hash
 # the table cleared; their Silks: what they want for them (our Rubber),
 # which the player declines
-trade += $(at 414 735)$(at 100 403)$(at 400 664)$(at 400 664)
+traded += $(at 414 735)$(at 100 403)$(at 400 664)$(at 400 664)
 # our gold: a lump sum beyond the treasury (refused), the box cancelled, 100
 # gold, and 9999 gold a turn, which the box cuts down
-trade += $(at 830 403)$(amount 5000);key RETURN;wait idle$(at 830 403)$(at 627 417)$(at 830 403)$(amount 100)
-trade += $(at 830 386)$(amount 9999);hash
+traded += $(at 830 403)$(amount 5000);key RETURN;wait idle$(at 830 403)$(at 627 417)$(at 830 403)$(amount 100)
+traded += $(at 830 386)$(amount 9999);hash
 # the table's gold by right clicks: beyond the treasury, 50, the gold a turn
 # taken off with 0, the box cancelled
-trade += $(right 690 483)$(amount 9999);key RETURN;wait idle$(right 690 483)$(amount 50)$(right 650 500)
-trade += $(amount 0)$(right 690 483)$(at 627 417);hash
+traded += $(right 690 483)$(amount 9999);key RETURN;wait idle$(right 690 483)$(amount 50)$(right 650 500)
+traded += $(amount 0)$(right 690 483)$(at 627 417);hash
 # their gold: a lump sum beyond their treasury (refused), 100 gold and 3
 # gold a turn; right clicks make the lump sum 60 and take the gold a turn
 # off
-trade += $(at 100 437)$(amount 500);key RETURN;wait idle$(at 100 437)$(amount 100)$(at 100 420)$(amount 3);hash
-trade += $(right 360 483)$(amount 60)$(right 360 500)$(amount 0);hash
+traded += $(at 100 437)$(amount 500);key RETURN;wait idle$(at 100 437)$(amount 100)$(at 100 420)$(amount 3);hash
+traded += $(right 360 483)$(amount 60)$(right 360 500)$(amount 0);hash
 # more than the table shows of each side: their Flight, Tiwanaku and world
 # map, our Tenochtitlan, world map and 2 gold a turn, and a mutual
 # protection pact, which goes on both sides
-trade += $(at 100 454)$(at 100 505)$(at 100 318)$(at 830 420)$(at 830 318)$(at 830 369)$(amount 2)$(at 100 250)
-trade += ;hash
+traded += $(at 100 454)$(at 100 505)$(at 100 318)$(at 830 420)$(at 830 318)$(at 830 369)$(amount 2)$(at 100 250)
+traded += ;hash
 # the table's two sides scrolled down
-trade += 3*{$(at 294 512)}3*{$(at 739 512)};hash
+traded += 3*{$(at 294 512)}3*{$(at 739 512)};hash
 # an alliance against the Maya and an embargo against the Zulu too
-trade += $(at 80 250)$(at 100 267);hash$(at 80 336)$(at 100 370)
+traded += $(at 80 250)$(at 100 267);hash$(at 80 336)$(at 100 370)
 # the table back at its top
-trade += 3*{$(at 294 489)}3*{$(at 739 489)};hash
+traded += 3*{$(at 294 489)}3*{$(at 739 489)};hash
 # taken off the table by clicks on it: the embargo and the pact on their
 # side, the alliance on ours
-trade += $(at 360 500)$(at 690 483)$(at 360 466);hash
+traded += $(at 360 500)$(at 690 483)$(at 360 466);hash
 # their Tiwanaku, world map, Flight and gold; our world map, gold a turn,
 # Tenochtitlan and gold
-trade += $(at 360 517)$(at 360 517)$(at 360 500)$(at 360 483)$(at 690 517)$(at 690 517)$(at 690 500)$(at 690 483)
-trade += ;hash
+traded += $(at 360 517)$(at 360 517)$(at 360 500)$(at 360 483)$(at 690 517)$(at 690 517)$(at 690 500)$(at 690 483)
+traded += ;hash
 # Silks for Rubber, proposed and accepted
-trade += $(at 400 664);hash
+traded += $(at 400 664);hash
 # war threatened: the Military Advisor asks, and the player declines
-trade += $(at 400 526);hash;key RETURN;wait idle
+traded += $(at 400 526);hash;key RETURN;wait idle
 # the deals that run: Active
-trade += $(at 420 492)$(at 607 736);hash
+traded += $(at 420 492)$(at 607 736);hash
 # its table's arrows, the new deal's Silks, which 20 turns keep, and the
 # right of passage
-trade += $(at 739 512)$(at 739 489)$(at 294 512)$(at 294 489)$(at 360 500);hash$(at 360 483);hash
+traded += $(at 739 512)$(at 739 489)$(at 294 512)$(at 294 489)$(at 360 500);hash$(at 360 483);hash
 # which ends and goes on the table anew: what they need for it
-trade += $(at 400 664);hash
+traded += $(at 400 664);hash
 # the table cleared, the embargoes and alliances closed; among the active
 # deals the peace treaty: renegotiate it? No, then Yes
-trade += $(at 414 735)$(at 80 386)$(at 80 284)$(at 607 736)$(at 360 466);key RETURN;wait idle$(at 360 466)
-trade += $(at 740 226);key RETURN;wait idle;hash
+traded += $(at 414 735)$(at 80 386)$(at 80 284)$(at 607 736)$(at 360 466);key RETURN;wait idle$(at 360 466)
+traded += $(at 740 226);key RETURN;wait idle;hash
+trade = $traded
 # to leave now is war: Never mind, Clear Table, the treaty's two clicks on
 # the table and Escape each ask, and the player stays
 trade += $(at 350 681);key RETURN;wait idle$(at 414 735);key RETURN;wait idle$(at 360 466);key RETURN;wait idle
@@ -1732,3 +1741,23 @@ session campaignexit 2 autosaves=0 save=saves/huns_victory_point_limit.SAV scrip
 # Civilopedia's page closed (Escape).
 popuplink = $load;hash;key RETURN;wait idle;click 822 203;wait idle;key ESCAPE;wait idle;hash;quit
 session popuplink 2 autosaves=0 save=saves/idle_workers_gog.SAV script=$popuplink
+# tutorlink: as tutorial, Tutorial Mode turned on; the second unit's lesson
+# (the Worker's) and its link to Roads, whose Civilopedia page is closed.
+tutorlink = $load;key ctrl+p;wait idle;click 110 236;wait idle;click 412 148;wait idle;click 960 736;wait idle
+tutorlink += ;hash;key w;wait idle;key w;wait idle;click 675 196;wait idle;key ESCAPE;wait idle;hash;quit
+session tutorlink 2 autosaves=0 save=saves/rome_city_fate.SAV script=$tutorlink
+# reef: a right click on the Great Barrier Reef's tile (53, 99) east of
+# Rockhampton opens its tile information, which Escape closes.
+reef = $load;hash;click 577 118 right;wait idle;key ESCAPE;wait idle;hash;quit
+session reef 2 autosaves=0 save=saves/pacific_turn_limit.SAV script=$reef
+# loadhover: the Load dialog's file chosen with a double click instead of
+# OK; then the foreign advisor (F4) with the pointer on Alexander until the
+# advisor's next words (after 5 seconds).
+loadhover = wait idle;click 287 425;wait idle;click 287 425;wait idle;click 425 258;click 425 258;wait idle
+loadhover += ;click 726 232;wait idle;hash;key F4;wait idle;move 245 230;wait idle;wait 8000;wait idle;hash;quit
+session loadhover 2 autosaves=0 save=saves/idle_workers_gog.SAV script=$loadhover
+# tradewar: trade's steps to the peace treaty renegotiated, then Escape and
+# the Military Advisor's war ("You're right! They are scum!"), which closes
+# the screen and ends the meeting.
+tradewar = $traded;key ESCAPE;wait idle;click 785 207;wait idle;key RETURN;wait idle;hash;quit
+session tradewar 27 autosaves=0 save=saves/benchmark_civ3complete.SAV script=$tradewar
