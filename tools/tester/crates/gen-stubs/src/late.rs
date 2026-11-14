@@ -1485,6 +1485,9 @@ fn late_4(t: &mut Tables) {
         let pops = if *this { 4 * n } else { 0 };
         t.game(name, g(*n, rl(&[&ret_n(pops)])).this_if(*this).game());
     }
+    // The local player's slot, as a network game has it (1 to 7, or 0 for none: 0x00495ab0), the only game
+    // its one tested caller asks it in (error_message's is_multiplayer).
+    t.game("mp_local_player_slot", g(0, rl(&["and eax, 7", "ret"])).game());
     // A city's start of work on a tile, where a state marks it (marks::working).
     t.game("city_start_working_tile", g(1, cat(&[&l(&[&format!("cmp dword ptr [{:#x}], {:#x}", working::WORKING_MARK, working::WORKING_MAGIC),
         "jne 9f", "push esi", "push edi", "push ebx", "mov esi, dword ptr [ecx+0xe0]", "mov edi, dword ptr [ecx+0xec]", "xor ebx, ebx",
