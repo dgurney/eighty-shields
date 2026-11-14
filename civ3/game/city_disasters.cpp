@@ -184,8 +184,11 @@ void disease(rc::Cpu& c, City city) {
 		// nothing.
 		if (kind() < 0 || kind() > the_scenario(c).terrain_count()) continue;
 		if (!direct_at<biq::terrain::causes_disease>(c, depth, terrain(c, kind()))) continue;
-		if (kind() >= terrain_slots) continue;
-		++counts[kind()];
+		// One call for the bound and the count, as the original's one call
+		// for its count.
+		const int32_t counted = kind();
+		if (counted >= terrain_slots) continue;
+		++counts[counted];
 		++total;
 	}
 	if (direct_at<players::has_tech>(c, depth, player(c, city.owner()), disease_cure_tech)) {
