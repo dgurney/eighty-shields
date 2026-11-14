@@ -17015,7 +17015,7 @@ level = "readable"
 
 [file_window_ok]
 address = 0x004a07f0
-args = ["ecx=file-window-shown", "int32"]
+args = ["ecx=file-window-shown", "only-of:0,1,2"]
 globals = { _pctype = "image:-2:0x202", file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image", sprite_vtable = "image", list_box_look = "image", list_box_settings = "image", timer_vtable = "image", file_browser_vtable = "image", form_vtable = "image", form_surface_vtable = "image", window_vtable = "image", button_vtable = "image", button_part_vtable = "image", scroll_bar_vtable = "image", scroll_bar_part_vtable = "image", edit_field_vtable = "image", edit_field_surface_vtable = "image", file_window_vtable = "image", file_window_surface_vtable = "image", jgl = "drawing-jgl", file_browser_folder_icon = "image", file_browser_file_icon = "image", file_browser_up_icon = "image", scroll_bar_image_defaults = "image", scroll_bar_live_defaults = "image" }
 heap = 0x3000
 returns = "none"
@@ -22249,7 +22249,7 @@ level = "native"
 
 [file_browser_ok]
 address = 0x0062ac80
-args = ["ecx=file-browser", "int32"]
+args = ["ecx=file-browser", "only-of:0,1,2"]
 globals = { _pctype = "image:-2:0x202", file_browser_settings = "only-of:0x80020", name_list_vtable = "slist-vtable", name_list_vbtable = "image", name_node_vbtable = "image", name_item_vbtable = "image", str_dot_dot = "image", str_dot = "image", str_dot_star = "image", str_none = "image", str_backslash = "image", str_jackal = "image", str_illegal_name = "image", str_filewin_illegalchar = "image", str_filewin_load = "image", str_filewin_saveexists = "image" }
 heap = 0x3000
 returns = "none"
@@ -32642,7 +32642,7 @@ level = "native"
 
 [list_box_chosen]
 address = 0x006187e0
-args = ["ecx=list-box-form", "int32", "int32"]
+args = ["ecx=list-box-form", "span:-257,1280", "span:-257,1024"]
 globals = { list_box_notice = "only-of:0,1" }
 returns = "none"
 level = "native"
@@ -32703,7 +32703,7 @@ level = "readable"
 
 [list_box_slot_98]
 address = 0x006190b0
-args = ["ecx=list-box-form", "int32", "int32"]
+args = ["ecx=list-box-form", "span:-257,1280", "span:-257,1024"]
 returns = "none"
 level = "readable"
 
@@ -36212,7 +36212,7 @@ level = "readable"
 
 [game_popup_open_civilopedia]
 address = 0x0049f0e0
-args = ["ecx=game-popup-slots", "int32", "pedia-key"]
+args = ["ecx=game-popup-slots", "span:0,39", "pedia-key"]
 level = "readable"
 
 [game_popup_show_civilopedia_entry]
