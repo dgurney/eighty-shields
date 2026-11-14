@@ -146,11 +146,66 @@ fn values_of(text: &str) -> Res<Values> {
     }
 }
 
+/// What the sessions given now say of the code as it is: the fields they name and
+/// their layouts (kind, size, offset), the fields their walks walk apart (`declare`,
+/// named only under a condition), and the bases they walk, with their kind, parent,
+/// size, offset and dimensions' strides.
+#[derive(Default)]
+struct Current {
+    fields: std::collections::BTreeMap<(String, String), (u8, i64, i64)>,
+    declared: std::collections::BTreeSet<(String, String)>,
+    bases: std::collections::BTreeMap<String, (u8, String, i64, i64, Vec<i64>)>,
+}
+
+impl Current {
+    fn add(&mut self, text: &str) {
+        let mut base = String::new();
+        for line in text.lines() {
+            let f: Vec<&str> = line.split('\t').collect();
+            match f.as_slice() {
+                ["base", key, kind, parent, _, size, offset, _, dims] => {
+                    base = (*key).to_owned();
+                    let strides = dims_of(dims).unwrap_or_default().iter().map(|d| d.0).collect();
+                    self.bases.insert(base.clone(), (kind.as_bytes()[0], (*parent).to_owned(), size.parse().unwrap_or(0), offset.parse().unwrap_or(0), strides));
+                }
+                ["field", name, kind, size, offset, ..] => {
+                    let layout = (kind.as_bytes()[0], size.parse().unwrap_or(0), offset.parse().unwrap_or(0));
+                    self.fields.insert((base.clone(), (*name).to_owned()), layout);
+                }
+                ["declare", name] => {
+                    self.declared.insert((base.clone(), (*name).to_owned()));
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// Whether the code has the field: a session names it, a walk of its base walks
+    /// it apart (the declared name of a field or a group, or an element or field of
+    /// it), or it is the base's element itself (`""`, `[]`...), which a walk names
+    /// where an element is no object (a map's null tile).
+    fn has(&self, base: &str, name: &str) -> bool {
+        if name.is_empty() || name.starts_with('[') || self.fields.contains_key(&(base.to_owned(), name.to_owned())) {
+            return true;
+        }
+        self.declared.range((base.to_owned(), String::new())..).take_while(|(b, _)| b == base).any(|(_, d)| {
+            name.strip_prefix(d.as_str()).is_some_and(|rest| rest.is_empty() || rest.starts_with('[') || rest.starts_with('.'))
+        })
+    }
+
+    fn walks(&self, base: &str) -> bool {
+        self.bases.contains_key(base)
+    }
+}
+
 impl Record {
     /// Adds a session's record, line by line as value_hash.cpp writes it: the walks
     /// and calls; each base, with its fields after it; each function, with its inputs
-    /// and an input's pointees after it.
-    fn add(&mut self, text: &str) -> Res<()> {
+    /// and an input's pointees after it. A field whose layout differs from the one the
+    /// sessions given now have (`current`, its offset, size or type corrected) is the
+    /// old layout's, whose values are of other bytes: it is left out, and counted in
+    /// `stale`.
+    fn add(&mut self, text: &str, current: &Current, stale: &mut std::collections::BTreeSet<(String, String)>) -> Res<()> {
         self.sessions += 1;
         let (mut base, mut function, mut input) = (String::new(), String::new(), String::new());
         for line in text.lines() {
@@ -174,7 +229,19 @@ impl Record {
                     merge_dims(&mut o.dims, &dims_of(dims)?);
                 }
                 ["field", name, kind, size, offset, dims, n, rest @ ..] => {
-                    let of = self.bases.get_mut(&base).ok_or_else(|| RecompileError("a field before its base".into()))?.fields.entry((*name).to_owned()).or_insert_with(|| Field {
+                    let layout = (kind.as_bytes()[0], size.parse().unwrap_or(0), offset.parse().unwrap_or(0));
+                    let key = (base.clone(), (*name).to_owned());
+                    if current.fields.get(&key).is_some_and(|l| *l != layout) {
+                        stale.insert(key);
+                        continue;
+                    }
+                    let b = self.bases.get_mut(&base).ok_or_else(|| RecompileError("a field before its base".into()))?;
+                    if b.fields.get(*name).is_some_and(|f| (f.kind, f.size, f.offset) != layout) {
+                        // An older record's field of the old layout, which a session given now corrects.
+                        b.fields.remove(*name);
+                        stale.insert(key);
+                    }
+                    let of = b.fields.entry((*name).to_owned()).or_insert_with(|| Field {
                         kind: kind.as_bytes()[0],
                         size: size.parse().unwrap_or(0),
                         offset: offset.parse().unwrap_or(0),
@@ -195,6 +262,7 @@ impl Record {
                     i.pointers += number::<u64>(pointers)?;
                     add_input_range(i, number(scalars)?, rest)?;
                 }
+                ["declare", _] => {}
                 ["pointee", place, n] => {
                     let i = self.functions.get_mut(&function).and_then(|o| o.inputs.get_mut(&input)).ok_or_else(|| RecompileError("a pointee before its input".into()))?;
                     *i.pointees.entry((*place).to_owned()).or_default() += number::<u64>(n)?;
@@ -568,72 +636,140 @@ fn probes(exe: &str) -> Res<()> {
     Ok(())
 }
 
-/// The (base, field) pairs a session's record names.
-fn field_names(text: &str) -> Vec<(String, String)> {
-    let mut base = String::new();
-    let mut out = Vec::new();
-    for line in text.lines() {
-        let f: Vec<&str> = line.split('\t').collect();
-        match f.as_slice() {
-            ["base", key, ..] => base = (*key).to_owned(),
-            ["field", name, ..] => out.push((base.clone(), (*name).to_owned())),
-            _ => {}
-        }
-    }
-    out
-}
-
 impl Record {
     /// The arrays in place of the fields that drop_renamed found renamed, bases of
-    /// their own (`<base>.<field>[]`): where the new name's base is there, the older
-    /// name's goes and its count and fields join the new one's, and the inputs'
-    /// pointees into it take the new name.
+    /// their own (`<base>.<field>[]`), and their elements' bases: where the new name's
+    /// base is there, the older name's goes and its count and fields join the new one's;
+    /// where it is not, the older one takes the new name. The inputs' pointees into it
+    /// take the new name.
     fn join_renamed_arrays(&mut self, renamed: &[(String, String, String)]) {
         for (base, old, new) in renamed {
-            let (old, new) = (format!("{base}.{old}[]"), format!("{base}.{new}[]"));
-            if !self.bases.contains_key(&new) {
-                continue;
+            let (old, new) = (format!("{base}.{old}"), format!("{base}.{new}"));
+            let keys: Vec<String> = self.bases.keys().filter(|k| k.strip_prefix(old.as_str()).is_some_and(|r| r.starts_with('['))).cloned().collect();
+            for key in keys {
+                let to = format!("{new}{}", &key[old.len()..]);
+                self.rename_base(&key, &to);
             }
-            for i in self.functions.values_mut().flat_map(|f| f.inputs.values_mut()) {
-                let moved: Vec<String> = i.pointees.keys().filter(|k| k.strip_prefix(old.as_str()).is_some_and(|r| r.starts_with('+'))).cloned().collect();
-                for k in moved {
-                    let n = i.pointees.remove(&k).expect("the pointee");
-                    *i.pointees.entry(format!("{new}{}", &k[old.len()..])).or_default() += n;
-                }
+        }
+    }
+
+    /// The base `old` joined into `new`, or renamed `new` where there is none, with
+    /// the bases whose parent it is and the inputs' pointees into it.
+    fn rename_base(&mut self, old: &str, new: &str) {
+        for i in self.functions.values_mut().flat_map(|f| f.inputs.values_mut()) {
+            let moved: Vec<String> = i.pointees.keys().filter(|k| k.strip_prefix(old).is_some_and(|r| r.starts_with('+'))).cloned().collect();
+            for k in moved {
+                let n = i.pointees.remove(&k).expect("the pointee");
+                *i.pointees.entry(format!("{new}{}", &k[old.len()..])).or_default() += n;
             }
-            let Some(from) = self.bases.remove(&old) else { continue };
-            let into = self.bases.get_mut(&new).expect("its new name");
-            into.n += from.n;
-            merge_dims(&mut into.dims, &from.dims);
-            for (name, f) in from.fields {
-                match into.fields.get_mut(&name) {
-                    Some(g) => join_field(g, &f),
-                    None => {
-                        into.fields.insert(name, f);
-                    }
+        }
+        for b in self.bases.values_mut() {
+            if b.parent == old {
+                b.parent = new.to_owned();
+            }
+        }
+        let Some(from) = self.bases.remove(old) else { return };
+        let Some(into) = self.bases.get_mut(new) else {
+            self.bases.insert(new.to_owned(), from);
+            return;
+        };
+        into.n += from.n;
+        merge_dims(&mut into.dims, &from.dims);
+        for (name, f) in from.fields {
+            match into.fields.get_mut(&name) {
+                Some(g) => join_field(g, &f),
+                None => {
+                    into.fields.insert(name, f);
                 }
             }
         }
+    }
+
+    /// The bases of the record merged onto that the code has renamed since and that
+    /// no field names (an array in place walked apart, a group of a view's objects): a
+    /// base the sessions given now do not walk, whose name the code does not have in
+    /// its parent, which they walk, of the kind, size, offset and strides of the one
+    /// base of that parent that they walk and that the record has no other base like.
+    fn join_renamed_bases(&mut self, current: &Current) -> Vec<(String, String)> {
+        let strides = |d: &Dims| d.iter().map(|x| x.0).collect::<Vec<i64>>();
+        let mut pairs = Vec::new();
+        for (key, b) in &self.bases {
+            if current.walks(key) || !current.walks(&b.parent) || current.has(&b.parent, relative(key, &b.parent)) {
+                continue;
+            }
+            let like: Vec<&String> = current
+                .bases
+                .iter()
+                .filter(|(_, (kind, parent, size, offset, s))| *parent == b.parent && *kind == b.kind && *size == b.size && *offset == b.offset && *s == strides(&b.dims))
+                .map(|(k, _)| k)
+                .collect();
+            if let [new] = like.as_slice() {
+                pairs.push((key.clone(), (*new).clone()));
+            }
+        }
+        for (old, new) in &pairs {
+            self.rename_base(old, new);
+        }
+        pairs
+    }
+
+    /// The bases of the record merged onto whose name the code no longer has: of a
+    /// parent that the sessions given now walk, and that they do not walk, which an
+    /// array of a field `had` holds of the parent before drop_gone went over it and the
+    /// code no longer has (renamed and not joined, or removed). The names dropped.
+    fn drop_dead_bases(&mut self, current: &Current, had: &std::collections::BTreeSet<(String, String)>) -> Vec<String> {
+        let dead: Vec<String> = self
+            .bases
+            .iter()
+            .filter(|(key, b)| {
+                let head = relative(key, &b.parent).split('[').next().unwrap_or("");
+                !current.walks(key) && current.walks(&b.parent) && had.contains(&(b.parent.clone(), head.to_owned())) && !current.has(&b.parent, head)
+            })
+            .map(|(k, _)| k.clone())
+            .collect();
+        for key in &dead {
+            self.bases.remove(key);
+        }
+        // And the bases under them.
+        let mut under: Vec<String> = Vec::new();
+        loop {
+            let more: Vec<String> = self.bases.iter().filter(|(_, b)| dead.contains(&b.parent) || under.contains(&b.parent)).map(|(k, _)| k.clone()).collect();
+            if more.is_empty() {
+                break;
+            }
+            for k in &more {
+                self.bases.remove(k);
+            }
+            under.extend(more);
+        }
+        dead.into_iter().chain(under).collect()
     }
 
     /// The fields of the record merged onto that the code has renamed since: where
-    /// a session given now names a field of the same base, offset, size and
-    /// dimensions otherwise, the older name goes, and its values join the new
-    /// name's. The check lays a base's fields out by offset, and a field under its
-    /// old name would stand for the renamed one with the older sessions' values
-    /// alone; joined, a rename keeps what the older sessions saw.
-    fn drop_renamed(&mut self, current: &std::collections::BTreeSet<(String, String)>) -> Vec<(String, String, String)> {
+    /// a session given now names a field of the same base, type, offset, size and
+    /// dimensions' strides (their counts are the largest index a run saw, which differ
+    /// from walk to walk), the older name goes, and its values join the new name's.
+    /// The check lays a base's fields out by offset, and a field under its old name
+    /// would stand for the renamed one with the older sessions' values alone; joined,
+    /// a rename keeps what the older sessions saw.
+    fn drop_renamed(&mut self, current: &Current) -> Vec<(String, String, String)> {
+        let strides = |d: &Dims| d.iter().map(|x| x.0).collect::<Vec<i64>>();
         let mut done = Vec::new();
         for (key, b) in &mut self.bases {
-            let is_current = |name: &String| current.contains(&(key.clone(), name.clone()));
             let renamed: Vec<(String, String)> = b
                 .fields
                 .iter()
-                .filter(|(name, _)| !is_current(name))
+                .filter(|(name, _)| !current.has(key, name))
                 .filter_map(|(old, f)| {
                     b.fields
                         .iter()
-                        .find(|(name, g)| is_current(name) && g.offset == f.offset && g.size == f.size && g.dims == f.dims)
+                        .find(|(name, g)| {
+                            current.fields.contains_key(&(key.clone(), (*name).clone()))
+                                && g.kind == f.kind
+                                && g.offset == f.offset
+                                && g.size == f.size
+                                && strides(&g.dims) == strides(&f.dims)
+                        })
                         .map(|(name, _)| (old.clone(), name.clone()))
                 })
                 .collect();
@@ -647,24 +783,44 @@ impl Record {
     }
 
     /// The fields of the record merged onto that the code no longer has: the walk
-    /// names every field of a view it visits, so a field of a base that the
-    /// sessions given now walk, which none of them names and drop_renamed did not
-    /// join, was removed, or renamed into one that the walk does not record (a
-    /// text, which it hashes whole). Kept, the check would go on reading its bytes
-    /// as the old field's.
-    fn drop_gone(&mut self, current: &std::collections::BTreeSet<(String, String)>) -> usize {
-        let walked: std::collections::BTreeSet<&String> = current.iter().map(|(base, _)| base).collect();
-        let mut gone = 0;
+    /// names every field of a view it visits but those it walks apart, which it
+    /// declares, so a field of a base that the sessions given now walk, which none of
+    /// them names or declares and drop_renamed did not join, was removed, or renamed
+    /// into one that the walk does not record (a text, which it hashes whole). Kept,
+    /// the check would go on reading its bytes as the old field's. The names dropped,
+    /// as `<base>|<field>`.
+    fn drop_gone(&mut self, current: &Current) -> Vec<String> {
+        let mut gone = Vec::new();
         for (key, b) in &mut self.bases {
-            if !walked.contains(key) {
+            if !current.walks(key) {
                 continue;
             }
-            let before = b.fields.len();
-            b.fields.retain(|name, _| current.contains(&(key.clone(), name.clone())));
-            gone += before - b.fields.len();
+            b.fields.retain(|name, _| {
+                let keep = current.has(key, name);
+                if !keep {
+                    gone.push(format!("{key}|{name}"));
+                }
+                keep
+            });
         }
         gone
     }
+
+    /// The functions of the record merged onto that overrides.toml no longer has
+    /// (renamed or no longer hand-written), whose inputs no check reads.
+    fn drop_dead_functions(&mut self, names: &std::collections::BTreeSet<String>) -> Vec<String> {
+        let dead: Vec<String> = self.functions.keys().filter(|f| !names.contains(*f)).cloned().collect();
+        for f in &dead {
+            self.functions.remove(f);
+        }
+        dead
+    }
+}
+
+/// A base's name below its parent's: `cities[].citizen_objects[]` of `cities[]` is
+/// `citizen_objects[]`.
+fn relative<'a>(key: &'a str, parent: &str) -> &'a str {
+    key.strip_prefix(parent).map_or(key, |r| r.strip_prefix('.').unwrap_or(r))
 }
 
 /// Another record's values of a field joined to `into`'s, as add_field adds a
@@ -699,9 +855,10 @@ fn join_field(into: &mut Field, from: &Field) {
 
 fn merge(argv: &[String]) -> Res<()> {
     let mut out = data_dir().join("ranges.bin").to_string_lossy().into_owned();
-    let mut record = Record::default();
-    // The fields the sessions given now name, by base: those of the code as it is.
-    let mut current = std::collections::BTreeSet::new();
+    // The record merged onto and the sessions given now, read first: what the
+    // sessions say of the code as it is decides what of the older record stays.
+    let mut onto: Vec<(String, String, u64)> = Vec::new();
+    let mut sessions: Vec<(String, String)> = Vec::new();
     let mut k = 0;
     while k < argv.len() {
         if argv[k] == "--out" {
@@ -711,24 +868,67 @@ fn merge(argv: &[String]) -> Res<()> {
             k += 1;
             let path = argv.get(k).ok_or_else(|| RecompileError("--onto needs a record".into()))?;
             let data = std::fs::read(path).map_err(|e| RecompileError(format!("{path}: {e}")))?;
-            let (text, sessions) = unpack(&data).map_err(|e| RecompileError(format!("{path}: {}", e.0)))?;
-            record.add(&text).map_err(|e| RecompileError(format!("{path}: {}", e.0)))?;
-            record.sessions += sessions - 1;
+            let (text, n) = unpack(&data).map_err(|e| RecompileError(format!("{path}: {}", e.0)))?;
+            onto.push((path.clone(), text, n));
         } else {
             let text = std::fs::read_to_string(&argv[k]).map_err(|e| RecompileError(format!("{}: {e}", argv[k])))?;
-            record.add(&text).map_err(|e| RecompileError(format!("{}: {}", argv[k], e.0)))?;
-            current.extend(field_names(&text));
+            sessions.push((argv[k].clone(), text));
         }
         k += 1;
     }
-    let renamed = record.drop_renamed(&current);
-    record.join_renamed_arrays(&renamed);
-    let gone = record.drop_gone(&current);
-    if gone > 0 {
-        eprintln!("{out}: {gone} fields the code no longer has dropped");
+    let mut current = Current::default();
+    for (_, text) in &sessions {
+        current.add(text);
+    }
+    let mut record = Record::default();
+    let mut stale = std::collections::BTreeSet::new();
+    for (path, text, n) in &onto {
+        record.add(text, &current, &mut stale).map_err(|e| RecompileError(format!("{path}: {}", e.0)))?;
+        record.sessions += n - 1;
+    }
+    for (path, text) in &sessions {
+        record.add(text, &current, &mut stale).map_err(|e| RecompileError(format!("{path}: {}", e.0)))?;
+    }
+    let say = |what: &str, names: &[String]| {
+        if !names.is_empty() {
+            eprintln!("{out}: {} {what}: {}", names.len(), names.join(" "));
+        }
+    };
+    for (base, field) in &stale {
+        eprintln!("{out}: {base}|{field}: the older layout's values dropped, as the code's layout of it differs");
+    }
+    // Renamed fields, the arrays that go with them, and renamed bases, until no more
+    // are found: a joined base's own fields may have been renamed too.
+    loop {
+        let renamed = record.drop_renamed(&current);
+        record.join_renamed_arrays(&renamed);
+        let bases = record.join_renamed_bases(&current);
+        let names: Vec<String> = renamed.iter().map(|(b, o, n)| format!("{b}|{o}={n}")).chain(bases.iter().map(|(o, n)| format!("{o}={n}"))).collect();
+        say("renamed fields and bases joined", &names);
+        if renamed.is_empty() && bases.is_empty() {
+            break;
+        }
+    }
+    let had: std::collections::BTreeSet<(String, String)> = record.bases.iter().flat_map(|(k, b)| b.fields.keys().map(move |f| (k.clone(), f.clone()))).collect();
+    say("fields the code no longer has dropped", &record.drop_gone(&current));
+    say("bases of arrays the code no longer has dropped", &record.drop_dead_bases(&current, &had));
+    if !sessions.is_empty() {
+        let toml = repo_root().join("civ3/overrides.toml").to_string_lossy().into_owned();
+        let names: std::collections::BTreeSet<String> = overrides::load(&toml)?.values().map(|o| o.name.clone()).collect();
+        say("functions overrides.toml no longer has dropped", &record.drop_dead_functions(&names));
     }
     std::fs::write(&out, record.pack()).map_err(|e| RecompileError(format!("{out}: {e}")))?;
     eprintln!("{out}: {} sessions, {} walks, {} calls, {} functions, {} bases", record.sessions, record.walks, record.calls, record.functions.len(), record.bases.len());
+    Ok(())
+}
+
+/// A record's text, as the sessions write theirs, with its count of sessions first: to
+/// compare two records.
+fn text(path: &str) -> Res<()> {
+    let data = std::fs::read(path).map_err(|e| RecompileError(format!("{path}: {e}")))?;
+    let (text, sessions) = unpack(&data).map_err(|e| RecompileError(format!("{path}: {}", e.0)))?;
+    println!("sessions\t{sessions}");
+    print!("{text}");
     Ok(())
 }
 
@@ -736,7 +936,10 @@ pub fn main(argv: &[String]) -> i32 {
     let done = match argv {
         [c, exe] if c == "probes" => probes(exe),
         [c, rest @ ..] if c == "merge" => merge(rest),
-        _ => Err(RecompileError("usage: recomp ranges probes <exe>\n       recomp ranges merge [--out <file>] [--onto <record>] <session>...".into())),
+        [c, record] if c == "text" => text(record),
+        _ => Err(RecompileError(
+            "usage: recomp ranges probes <exe>\n       recomp ranges merge [--out <file>] [--onto <record>] <session>...\n       recomp ranges text <record>".into(),
+        )),
     };
     match done {
         Ok(()) => 0,
@@ -751,16 +954,25 @@ pub fn main(argv: &[String]) -> i32 {
 mod tests {
     use super::*;
 
+    /// The record of `old` merged onto, then `new`, the session given now, as merge does it.
+    fn merged(old: &str, new: &str) -> (Record, Current, Vec<String>) {
+        let mut current = Current::default();
+        current.add(new);
+        let mut r = Record::default();
+        let mut stale = std::collections::BTreeSet::new();
+        r.add(old, &current, &mut stale).unwrap();
+        r.add(new, &current, &mut stale).unwrap();
+        (r, current, stale.into_iter().map(|(b, f)| format!("{b}|{f}")).collect())
+    }
+
     // A field the code renamed keeps the older record's values under its new name.
     #[test]
     fn a_renamed_field_keeps_its_values() {
         let field = |name: &str, at: i64, n: u64, lo: i64, hi: i64| format!("field\t{name}\ti\t4\t{at}\t-\t{n}\t0\t{lo}\t{hi}\t{lo},{hi}");
         let old = format!("record\t1\t10\nbase\tgame\ts\t-\t0\t4096\t0\t1\t-\n{}\n{}\n", field("per_building_1", 0x4F8, 5, 1, 9), field("turn", 0x54, 1, 2, 2));
         let new = format!("record\t1\t10\nbase\tgame\ts\t-\t0\t4096\t0\t1\t-\n{}\n", field("wonder_cities", 0x4F8, 2, 3, 20));
-        let mut r = Record::default();
-        r.add(&old).unwrap();
-        r.add(&new).unwrap();
-        r.drop_renamed(&field_names(&new).into_iter().collect());
+        let (mut r, current, _) = merged(&old, &new);
+        r.drop_renamed(&current);
         let fields = &r.bases["game"].fields;
         assert!(!fields.contains_key("per_building_1"));
         let f = &fields["wonder_cities"];
@@ -768,7 +980,7 @@ mod tests {
         assert!(matches!(f.lo, Some(Num::Int(1))) && matches!(f.hi, Some(Num::Int(20))));
         assert_eq!(f.values, Some(Some(vec![1, 3, 9, 20])));
         // A field of another offset that the new sessions do not name is gone from the code.
-        assert_eq!(r.drop_gone(&field_names(&new).into_iter().collect()), 1);
+        assert_eq!(r.drop_gone(&current), vec!["game|turn".to_owned()]);
         assert!(!r.bases["game"].fields.contains_key("turn"));
     }
 
@@ -779,15 +991,68 @@ mod tests {
         let field = |name: &str, at: i64| format!("field\t{name}\tu\t1\t{at}\t-\t3\t0\t0\t0\t0");
         let old = format!("record\t1\t10\nbase\tgame\tr\t\t0\t1304\t0\t1\t-\n{}\n{}\nbase\tmap\tr\t\t0\t64\t0\t1\t-\n{}\n", field("unknown_15d", 349), field("is_pbem", 348), field("unknown_04", 4));
         let new = format!("record\t1\t10\nbase\tgame\tr\t\t0\t1304\t0\t1\t-\n{}\n", field("is_pbem", 348));
-        let mut r = Record::default();
-        r.add(&old).unwrap();
-        r.add(&new).unwrap();
-        let current = field_names(&new).into_iter().collect();
+        let (mut r, current, _) = merged(&old, &new);
         r.drop_renamed(&current);
-        assert_eq!(r.drop_gone(&current), 1);
+        assert_eq!(r.drop_gone(&current).len(), 1);
         assert!(!r.bases["game"].fields.contains_key("unknown_15d"));
         assert_eq!(r.bases["game"].fields["is_pbem"].n, 6);
         assert_eq!(r.bases["map"].fields["unknown_04"].n, 3);
+    }
+
+    // A field that the walk walks apart and names only under a condition (a go-to's path,
+    // a player's arrays) stays where the sessions given now named none of it.
+    #[test]
+    fn a_field_walked_under_a_condition_stays() {
+        let unit = |extra: &str| format!("record\t1\t10\nbase\tunits[]\th\t\t0\t1028\t0\t1\t-\nfield\tx\ti\t4\t36\t-\t1\t0\t3\t3\t3\n{extra}");
+        let old = unit("field\tpath[]\tu\t1\t0x20c\t1:256\t5\t0\t0\t7\t0,7\n");
+        let new = unit("declare\tpath\n");
+        let (mut r, current, _) = merged(&old, &new);
+        r.drop_renamed(&current);
+        assert!(r.drop_gone(&current).is_empty());
+        assert_eq!(r.bases["units[]"].fields["path[]"].n, 5);
+        // Without the declaration it would have gone.
+        let (mut r, current, _) = merged(&old, &unit(""));
+        r.drop_renamed(&current);
+        assert_eq!(r.drop_gone(&current), vec!["units[]|path[]".to_owned()]);
+    }
+
+    // A base's element itself, which a walk names only where it is no object, stays.
+    #[test]
+    fn an_element_named_under_a_condition_stays() {
+        let tiles = |extra: &str| format!("record\t1\t10\nbase\tscenario.map.tiles[]\th\tscenario\t0\t220\t0\t9\t-\nfield\tart\ti\t4\t16\t-\t9\t0\t1\t1\t1\n{extra}");
+        let (mut r, current, _) = merged(&tiles("field\t\tp\t4\t0\t-\t2\t2\n"), &tiles(""));
+        r.drop_renamed(&current);
+        assert!(r.drop_gone(&current).is_empty());
+        assert_eq!(r.bases["scenario.map.tiles[]"].fields[""].n, 2);
+    }
+
+    // A renamed array in place, walked to a run-time bound, is joined though its count
+    // differs; a field renamed and retyped at once is not joined.
+    #[test]
+    fn a_rename_matches_strides_and_type() {
+        let base = "record\t1\t10\nbase\tp\tr\t\t0\t256\t0\t1\t-\n";
+        let old = format!("{base}field\tunknown_10[]\ti\t2\t16\t2:5\t3\t0\t0\t4\t0,4\nfield\tunknown_40\ti\t4\t64\t-\t1\t0\t9\t9\t9\n");
+        let new = format!("{base}field\tcounts[]\ti\t2\t16\t2:9\t1\t0\t8\t8\t8\nfield\tweight\tf\t4\t64\t-\t1\t1.5\t1.5\t0\n");
+        let (mut r, current, _) = merged(&old, &new);
+        let renamed = r.drop_renamed(&current);
+        assert_eq!(renamed, vec![("p".to_owned(), "unknown_10[]".to_owned(), "counts[]".to_owned())]);
+        assert_eq!(r.bases["p"].fields["counts[]"].n, 4);
+        assert_eq!(r.drop_gone(&current), vec!["p|unknown_40".to_owned()]);
+        assert_eq!(r.bases["p"].fields["weight"].n, 1);
+    }
+
+    // A field that keeps its name while its offset is corrected keeps the new layout,
+    // without the older layout's values.
+    #[test]
+    fn a_corrected_layout_replaces_the_old() {
+        let base = "record\t1\t10\nbase\tp\tr\t\t0\t256\t0\t1\t-\n";
+        let old = format!("{base}field\tscore\ti\t4\t20\t-\t4\t0\t1\t5\t1,5\n");
+        let new = format!("{base}field\tscore\ti\t4\t24\t-\t1\t0\t9\t9\t9\n");
+        let (r, _, stale) = merged(&old, &new);
+        assert_eq!(stale, vec!["p|score".to_owned()]);
+        let f = &r.bases["p"].fields["score"];
+        assert_eq!((f.offset, f.n), (24, 1));
+        assert!(matches!(f.lo, Some(Num::Int(9))));
     }
 
     // An array in place that the code renamed, a base of its own, keeps the older record's values; the
@@ -799,10 +1064,8 @@ mod tests {
         let pointee = |place: &str| format!("function\tcity_tourism\t1\ninput\ts0\t1\t0\t1\t0\npointee\t{place}\t1");
         let old = format!("record\t1\t10\n{}\n{}\n{}\n{}\n", game("per_building_1"), array("per_building_1", 3, -1, 7), array("per_building_3", 4, 0, 1), pointee("game.per_building_1[]+0x4"));
         let new = format!("record\t1\t10\n{}\n{}\n{}\n{}\n", game("wonder_cities"), array("wonder_cities", 2, 0, 30), array("per_building_3", 1, 0, 0), pointee("game.wonder_cities[]+0x4"));
-        let mut r = Record::default();
-        r.add(&old).unwrap();
-        r.add(&new).unwrap();
-        let renamed = r.drop_renamed(&field_names(&new).into_iter().collect());
+        let (mut r, current, _) = merged(&old, &new);
+        let renamed = r.drop_renamed(&current);
         r.join_renamed_arrays(&renamed);
         assert!(!r.bases.contains_key("game.per_building_1[]"));
         let b = &r.bases["game.wonder_cities[]"];
@@ -815,5 +1078,51 @@ mod tests {
         let pointees = &r.functions["city_tourism"].inputs["s0"].pointees;
         assert_eq!(pointees.len(), 1);
         assert_eq!(pointees["game.wonder_cities[]+0x4"], 2);
+    }
+
+    // A renamed array whose new name the sessions given now did not walk takes the new name;
+    // a renamed group, which no field names, joins the one base of its parent like it; an
+    // element's field renamed in the same recording joins its new name.
+    #[test]
+    fn renamed_bases_join() {
+        let p = |field: &str| format!("base\tplayers[]\te\tplayers\t0\t8420\t0\t1\t-\nfield\t{field}\tp\t4\t5600\t-\t1\t0");
+        let old = format!(
+            "record\t1\t10\n{}\nbase\tplayers[].unknown_15e0[]\th\tplayers[]\t0\t2\t0\t5\t-\nfield\t\ti\t2\t0\t-\t5\t0\t0\t3\t0,3\nbase\tcities[]\th\t\t0\t1348\t0\t1\t-\nbase\tcities[].people[]\th\tcities[]\t0\t300\t0\t2\t-\nfield\tunknown_8\ti\t4\t8\t-\t2\t0\t1\t2\t1,2\n",
+            p("unknown_15e0")
+        );
+        let new = format!(
+            "record\t1\t10\n{}\nbase\tcities[]\th\t\t0\t1348\t0\t1\t-\nbase\tcities[].citizen_objects[]\th\tcities[]\t0\t300\t0\t1\t-\nfield\tmood\ti\t4\t8\t-\t1\t0\t2\t2\t2\n",
+            p("improvements_ordered")
+        );
+        let (mut r, current, _) = merged(&old, &new);
+        let renamed = r.drop_renamed(&current);
+        r.join_renamed_arrays(&renamed);
+        assert!(!r.bases.contains_key("players[].unknown_15e0[]"));
+        assert_eq!(r.bases["players[].improvements_ordered[]"].n, 5);
+        assert_eq!(r.join_renamed_bases(&current), vec![("cities[].people[]".to_owned(), "cities[].citizen_objects[]".to_owned())]);
+        assert_eq!(r.drop_renamed(&current), vec![("cities[].citizen_objects[]".to_owned(), "unknown_8".to_owned(), "mood".to_owned())]);
+        assert_eq!(r.bases["cities[].citizen_objects[]"].fields["mood"].n, 3);
+    }
+
+    // An array whose field the code no longer has goes with it, where its parent is walked.
+    #[test]
+    fn a_dead_array_goes() {
+        let old = "record\t1\t10\nbase\tp\tr\t\t0\t64\t0\t1\t-\nfield\tlist\tp\t4\t8\t-\t1\t0\nfield\tname\tp\t4\t12\t-\t1\t0\nbase\tp.list[]\th\tp\t0\t4\t0\t2\t-\nfield\t\ti\t4\t0\t-\t2\t0\t1\t2\t1,2\n";
+        let new = "record\t1\t10\nbase\tp\tr\t\t0\t64\t0\t1\t-\nfield\tname\tp\t4\t12\t-\t1\t0\n";
+        let (mut r, current, _) = merged(old, new);
+        let had: std::collections::BTreeSet<(String, String)> = r.bases.iter().flat_map(|(k, b)| b.fields.keys().map(move |f| (k.clone(), f.clone()))).collect();
+        r.drop_renamed(&current);
+        assert_eq!(r.drop_gone(&current), vec!["p|list".to_owned()]);
+        assert_eq!(r.drop_dead_bases(&current, &had), vec!["p.list[]".to_owned()]);
+    }
+
+    // The functions overrides.toml no longer names go.
+    #[test]
+    fn a_dead_function_goes() {
+        let mut r = Record::default();
+        r.add("record\t1\t10\nfunction\tmain_screen_auto_40002000\t3\nfunction\tcity_grow\t2\n", &Current::default(), &mut Default::default()).unwrap();
+        let names = ["city_grow".to_owned()].into_iter().collect();
+        assert_eq!(r.drop_dead_functions(&names), vec!["main_screen_auto_40002000".to_owned()]);
+        assert!(r.functions.contains_key("city_grow"));
     }
 }

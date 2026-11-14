@@ -9,12 +9,17 @@
 # writes them to the file of --merged=). It adds rather than replaces: a record is
 # a sample, and how many walks a session gets decides how much of it they see.
 # A field the code has renamed since keeps its old name's values: where a
-# session names a field of a base at the same offset, size and dimensions
-# otherwise, the merge joins the older name's values to the new one's, with
-# those of the array in place under it and the inputs' pointees into that
-# (recomp ranges merge). A field that no session names, of a base they walk,
-# is gone from the code (or now a text, which the walk does not record), and
-# the merge drops it.
+# session names a field of a base of the same type, offset, size and
+# dimensions' strides otherwise, the merge joins the older name's values to the
+# new one's, with those of the arrays under it and the inputs' pointees into
+# them, and so for a renamed base that no field names, the one like it of its
+# parent; a field whose offset, size or type the code corrected loses the older
+# layout's values (recomp ranges merge). A field that no session names or
+# declares (the walk declares what it names only under a condition, a go-to's
+# path, a player's arrays), of a base they walk, is gone from the code (or now
+# a text, which the walk does not record), and the merge drops it, with the
+# arrays of it, and the functions overrides.toml no longer has; it prints what
+# it drops and joins.
 #   tools/tests/ranges.sh <build> <out> [--sessions=<session>,...] [--merged=<file>]
 #
 # The walks of the game's state, which record its objects' fields, run at

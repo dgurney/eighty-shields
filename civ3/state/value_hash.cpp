@@ -72,6 +72,7 @@
 #include <cstdlib>
 #include <initializer_list>
 #include <map>
+#include <set>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -142,6 +143,11 @@ struct BaseStat {
 	std::vector<Dim> dims;
 	uint64_t n = 0;
 	std::map<std::string, ValueStat> fields;
+	// The fields a walk of it walks apart (fields()' `skip`) and its groups,
+	// which it may name only under a condition (a go-to's path, a player's
+	// arrays): the merge keeps their values where the sessions it is given
+	// name none.
+	std::set<std::string> declared;
 };
 // An object of the last walk, which a pointer argument can point into.
 struct Instance {
@@ -224,6 +230,7 @@ public:
 		any(p);
 	}
 	template <class F> void group(const char* name, F&& f) {
+		declare(name);
 		const Path path(*this, name);
 		f();
 	}
@@ -238,6 +245,7 @@ public:
 			for (const std::string_view s : skip) {
 				if (s == name) {
 					skipped |= uint64_t{1} << k;
+					declare(name);
 					return;
 				}
 				++k;
@@ -441,6 +449,16 @@ private:
 			d.count = std::max(d.count, static_cast<uint32_t>(indices_[k].index + 1));
 		}
 		return off;
+	}
+
+	// A field walked apart, by its name in the base it is a field of.
+	void declare(const char* field) {
+		if (!ranges_ || bases_.empty()) return;
+		const Base& b = bases_.back();
+		std::string name = pattern_.empty() ? field : pattern_ + "." + field;
+		name.erase(0, std::min(name.size(), b.key.size()));
+		if (!name.empty() && name[0] == '.') name.erase(0, 1);
+		b.stat->declared.insert(name);
 	}
 
 	// A field's value, for the ranges.
@@ -1007,8 +1025,9 @@ uint64_t value_hash(std::FILE* dump, uint64_t& elsewhere) {
 // CIV3R_RANGES_PROBES lists for it (lines of `<function> <name> <hex
 // address> <size>`); and at each value hash, and every CIV3R_RANGES_EVERY
 // calls (none by default) up to CIV3R_RANGES_WALKS times (100), each field
-// that the walk above reaches, by its base and place in it. The record is
-// written at exit.
+// that the walk above reaches, by its base and place in it, and the fields
+// of each base that the walk walks apart (a `declare` line each), which it
+// may reach only under a condition. The record is written at exit.
 constexpr int stack_args = 12;
 
 struct InputStat {
@@ -1115,6 +1134,7 @@ void write_record() {
 			}
 			std::fputs("\n", f);
 		}
+		for (const std::string& name : b.declared) std::fprintf(f, "declare\t%s\n", name.c_str());
 	}
 	for (const auto& [name, fs] : r.functions) {
 		std::fprintf(f, "function\t%s\t%" PRIu64 "\n", name.c_str(), fs.calls);
