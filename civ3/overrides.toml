@@ -17307,10 +17307,11 @@ globals = { map = "map-world", map_zoomed = "map-view", multiplayer_state = "enu
 returns = "none"
 level = "native"
 
-# The map centred on a pixel: main_screen_center_on's, a tile's place (up to
-# 362 tiles, the setup's clamp, by 64 pixels; half that down) less half the
-# map's part of the screen; its third and last arguments 0 or 1.
-[main_screen_center_on_tile]
+# The view's top left put at a pixel of the map: main_screen_center_on's, a
+# tile's place (up to 362 tiles, the setup's clamp, by 64 pixels; half that
+# down) less half the map's part of the screen; its third and last arguments
+# 0 or 1.
+[main_screen_scroll_to]
 address = 0x004df700
 args = ["ecx=main-screen", "span:-640,23200", "span:-512,11600", "one-of:0,1", "one-of:0,1"]
 globals = { map = "map", map_zoomed = "map-view", city_form_open = "only-of:0,1", map_screen_rect = "only-of:0", "map_screen_rect+4" = "only-of:0", "map_screen_rect+8" = "one-of:1024,1280", "map_screen_rect+0xc" = "one-of:768,1024" }

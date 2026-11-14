@@ -72,7 +72,7 @@ CIV3_HAND_WRITTEN(spaceship_screen_update);
 CIV3_HAND_WRITTEN(demographics_show);
 CIV3_HAND_WRITTEN(main_gui_close);
 CIV3_RECOMPILED(main_screen_tile_size);
-CIV3_RECOMPILED(main_screen_center_on_tile);
+CIV3_RECOMPILED(main_screen_scroll_to);
 CIV3_RECOMPILED(main_screen_move_unit);
 CIV3_RECOMPILED(civilopedia_link);
 CIV3_RECOMPILED(civilopedia_show_entry);
@@ -1506,7 +1506,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 		default: arrow = false;
 		}
 		if (arrow) {
-			method_at(c, depth, civ3_main_screen_center_on_tile, self.addr, {u32(to_x), u32(to_y), 1, 0});
+			method_at(c, depth, civ3_main_screen_scroll_to, self.addr, {u32(to_x), u32(to_y), 1, 0});
 			return 1;
 		}
 	}

@@ -175,7 +175,7 @@ struct MainScreenLayout {
 	uint8_t joining_ctrl;              // 0x4e96, whether the key had Ctrl
 	uint8_t pad5;
 	// The view's top-left corner on the map, in pixels
-	// (main_screen_center_on_tile).
+	// (main_screen_scroll_to).
 	int32_t scroll_x;                  // 0x4e98
 	int32_t scroll_y;                  // 0x4e9c
 	// The unit that the debug key's mode creates where it is clicked.
@@ -545,8 +545,8 @@ namespace ui {
 // screen's surface `screen` (0x004d7d40); its place on the screen, which it gives
 // (0x004d7dc0); and its timer's callbacks, the first second's end
 // (0x004ee500) and its time's restart (0x004ee4e0).
-// A map message made (0x004ee490): its timer, no text, not shown, no font,
-// its colours, flags and tile -1.
+// A map message made (0x004ee490): its timer, not waiting, lowered or on the
+// screen, no text, no font, its colours, flags and tile -1.
 MapMessage map_message_construct(rc::Cpu& c, MapMessage self);
 void map_message_show(rc::Cpu& c, MapMessage self, int32_t x, int32_t y, gaddr<const char> key, uint8_t wait);
 void map_message_draw(rc::Cpu& c, MapMessage self, uint32_t surface, uint32_t screen);
@@ -885,12 +885,13 @@ uint8_t main_screen_unit_on_screen(rc::Cpu& c, MainScreen self, Unit u, int32_t 
 uint8_t main_screen_tile_from_point(rc::Cpu& c, MainScreen self, int32_t sx, int32_t sy, gaddr<int32_t> tile_x,
                                     gaddr<int32_t> tile_y);
 uint8_t main_screen_show_tile(rc::Cpu& c, MainScreen self, int32_t x, int32_t y);
-void main_screen_center_on(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, int32_t a, int32_t b, uint8_t always);
+void main_screen_center_on(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, int32_t unread, int32_t force, uint8_t always);
 void main_screen_tile_size(rc::Cpu& c, MainScreen self, gaddr<int32_t> width, gaddr<int32_t> height);
-// The map's middle at the pixel (px, py) of the map (0x004df700), kept on it
+// The view's top left at the pixel (px, py) of the map, its scroll
+// (0x004df700, which stores them at 0x004df721 and 0x004df727), kept on it
 // but under the city screen; the tiles shown set and the map redrawn where
 // it moved, or with `force`. Its third argument is not read.
-void main_screen_center_on_tile(rc::Cpu& c, MainScreen self, int32_t px, int32_t py, int32_t unused, uint8_t force);
+void main_screen_scroll_to(rc::Cpu& c, MainScreen self, int32_t px, int32_t py, int32_t unused, uint8_t force);
 // The mode ended (0x004df510): the arrow, the target of the tile under the
 // mouse and the range taken off the map; whether the mode's target is the
 // tile (x, y) for the selected unit, in goto_shown (0x004dc2a0, 0 without a
@@ -1202,7 +1203,7 @@ CIV3_NATIVE(cdecl, civ3::ui::input_resume, input_resume);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_leave, main_screen_leave);
 CIV3_NATIVE(cdecl, civ3::ui::request_redraw, request_redraw);
 CIV3_NATIVE(cdecl, civ3::ui::main_screen_destroy, main_screen_destroy);
-CIV3_NATIVE(thiscall, civ3::ui::main_screen_center_on_tile, main_screen_center_on_tile);
+CIV3_NATIVE(thiscall, civ3::ui::main_screen_scroll_to, main_screen_scroll_to);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_mode_reset, main_screen_mode_reset);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_mode_target, main_screen_mode_target);
 CIV3_NATIVE(thiscall, civ3::ui::main_screen_mode_path, main_screen_mode_path);

@@ -78,7 +78,7 @@ fn game_stubs_1_0(t: &mut Tables) {
     t.game("initialize_map_music", g(3, rl(&["ret"])).game());
     t.game("main_screen_select_unit", g(2, rl(&["ret 8"])).this().game());
     t.game("main_screen_center_on", g(5, rl(&["ret 20"])).this().game());
-    t.game("main_screen_center_on_tile", g(4, rl(&["ret 16"])).this().game());
+    t.game("main_screen_scroll_to", g(4, rl(&["ret 16"])).this().game());
     t.game("message_log_progress", g(2, rl(&["ret 8"])).this().game());
     t.game("units_set_animations", g(0, rl(&["ret"])).game());
     t.game("flush_paint_messages", g(0, rl(&["ret"])).game());

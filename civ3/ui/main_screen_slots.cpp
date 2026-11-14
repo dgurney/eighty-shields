@@ -93,7 +93,7 @@ void main_screen_wheel(rc::Cpu& c, MainScreen self, int32_t delta, int32_t, int3
 		x += 2 * notches * Field<int32_t>(c.mem, width);
 	else
 		y += 2 * notches * Field<int32_t>(c.mem, height);
-	direct_at<main_screen_center_on_tile>(c, depth, self, x, y, 0, uint8_t{0});
+	direct_at<main_screen_scroll_to>(c, depth, self, x, y, 0, uint8_t{0});
 }
 
 int32_t main_screen_end_mode(rc::Cpu& c, MainScreen self) {

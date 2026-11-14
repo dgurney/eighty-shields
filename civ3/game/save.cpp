@@ -78,7 +78,7 @@ CIV3_RECOMPILED(map_music_stop);
 CIV3_RECOMPILED(initialize_map_music);
 CIV3_HAND_WRITTEN(main_screen_select_unit);
 CIV3_RECOMPILED(main_screen_center_on);
-CIV3_RECOMPILED(main_screen_center_on_tile);
+CIV3_RECOMPILED(main_screen_scroll_to);
 CIV3_RECOMPILED(message_log_progress);
 CIV3_RECOMPILED(units_set_animations);
 CIV3_RECOMPILED(flush_paint_messages);
@@ -464,7 +464,7 @@ int32_t civ3::save::load_game(rc::Cpu& c, gaddr<const char> path) {
 					method_at(c, frame, civ3_main_screen_center_on, globals::main_screen,
 					          {static_cast<uint32_t>(unit.x().get()), static_cast<uint32_t>(unit.y().get()), 0, 1, 0});
 				else
-					method_at(c, frame, civ3_main_screen_center_on_tile, globals::main_screen,
+					method_at(c, frame, civ3_main_screen_scroll_to, globals::main_screen,
 					          {static_cast<uint32_t>(the_main_screen(c).scroll_x()), static_cast<uint32_t>(the_main_screen(c).scroll_y()), 0, 1});
 				call_at(c, frame, civ3_units_set_animations);
 				const int32_t id = Field<int32_t>(c.mem, globals::screen_player);

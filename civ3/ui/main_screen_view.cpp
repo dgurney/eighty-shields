@@ -110,7 +110,7 @@ uint8_t main_screen_show_tile(rc::Cpu& c, MainScreen self, int32_t x, int32_t y)
 	return !shown;
 }
 
-void main_screen_center_on(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, int32_t a, int32_t b, uint8_t always) {
+void main_screen_center_on(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, int32_t unread, int32_t force, uint8_t always) {
 	// Not under the city screen of a network game, unless asked.
 	if (call_method(c, civ3_window_shown, globals::city_form) && static_cast<uint8_t>(call(c, civ3_is_multiplayer)) &&
 	    !always)
@@ -124,10 +124,10 @@ void main_screen_center_on(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, in
 	const int32_t py = (y + 1) * half(tile_height(c));
 	const Field<int32_t> left(c.mem, globals::map_screen_rect), top(c.mem, globals::map_screen_rect + 4);
 	const Field<int32_t> right(c.mem, globals::map_screen_rect + 8), bottom(c.mem, globals::map_screen_rect + 12);
-	direct<main_screen_center_on_tile>(c, self, px - half(right - left), py - half(bottom - top), a, static_cast<uint8_t>(b));
+	direct<main_screen_scroll_to>(c, self, px - half(right - left), py - half(bottom - top), unread, static_cast<uint8_t>(force));
 }
 
-void main_screen_center_on_tile(rc::Cpu& c, MainScreen self, int32_t px, int32_t py, int32_t, uint8_t force) {
+void main_screen_scroll_to(rc::Cpu& c, MainScreen self, int32_t px, int32_t py, int32_t, uint8_t force) {
 	const int32_t old_x = self.scroll_x(), old_y = self.scroll_y();
 	self.scroll_x() = px;
 	self.scroll_y() = py;
@@ -259,7 +259,7 @@ void main_screen_edge_scroll(rc::Cpu& c, MainScreen self) {
 	if (mx >= across - 0x10 && mx < across) x += w / (across - mx) * 2;
 	if (my >= 0 && my < 0x10) y += -(h / (my + 1)) * 2;
 	if (my >= down - 0x10 && my < down) y += h / (down - my) * 2;
-	if (x != self.scroll_x() || y != self.scroll_y()) direct_at<main_screen_center_on_tile>(c, depth, self, x, y, 1, 0);
+	if (x != self.scroll_x() || y != self.scroll_y()) direct_at<main_screen_scroll_to>(c, depth, self, x, y, 1, 0);
 }
 
 // The input timer's tick, while a game runs, is not quitting and is no
@@ -333,7 +333,7 @@ CIV3_ADAPTER(main_screen_unit_on_screen, civ3::ui::main_screen_unit_on_screen);
 CIV3_ADAPTER(main_screen_tile_from_point, civ3::ui::main_screen_tile_from_point);
 CIV3_ADAPTER(main_screen_show_tile, civ3::ui::main_screen_show_tile);
 CIV3_ADAPTER(main_screen_center_on, civ3::ui::main_screen_center_on);
-CIV3_ADAPTER(main_screen_center_on_tile, civ3::ui::main_screen_center_on_tile);
+CIV3_ADAPTER(main_screen_scroll_to, civ3::ui::main_screen_scroll_to);
 CIV3_ADAPTER(main_screen_tile_size, civ3::ui::main_screen_tile_size);
 CIV3_ADAPTER(main_screen_skip_units, civ3::ui::main_screen_skip_units);
 CIV3_ADAPTER(main_screen_player_sits_out, civ3::ui::main_screen_player_sits_out);

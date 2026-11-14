@@ -2017,7 +2017,7 @@ main_screen_build_outpost = { frame = [], registers = [] }
 main_screen_build_radar_tower = { frame = [], registers = [] }
 main_screen_cancel = { frame = [], registers = [] }
 main_screen_center_on = { frame = [], registers = [] }
-main_screen_center_on_tile = { frame = [], registers = [] }
+main_screen_scroll_to = { frame = [], registers = [] }
 main_screen_choose_player = { frame = [], registers = [] }
 main_screen_cities_popup = { frame = [], registers = [] }
 main_screen_city_box_at = { frame = [], registers = [] }

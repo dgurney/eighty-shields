@@ -1242,7 +1242,7 @@ fn late_0(t: &mut Tables) {
         (0x00542670, "history_record_size"), (0x0058b580, "replay_record_size"), (0x00591e20, "save_size"),
         (0x005fa8d0, "sound_is_playing"), (0x005fa500, "sound_fade_out"), (0x00535fb0, "map_music_stop"),
         (0x00536080, "initialize_map_music"), (0x004dba70, "main_screen_select_unit"),
-        (0x004df9e0, "main_screen_center_on"), (0x004df700, "main_screen_center_on_tile"),
+        (0x004df9e0, "main_screen_center_on"), (0x004df700, "main_screen_scroll_to"),
         (0x00558700, "message_log_progress"), (0x0058ff50, "units_set_animations"),
         (0x00626920, "flush_paint_messages"), (0x00592380, "save_file_dialog"), (0x00591bb0, "save_game"),
         (0x004a0180, "file_window_create"), (0x00629210, "file_browser_save"), (0x00629440, "file_browser_load"),

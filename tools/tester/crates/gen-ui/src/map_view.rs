@@ -173,7 +173,7 @@ fn world_map(cx: &Cx, base: &str) -> WorldMap {
 fn map_view(cx: &mut Cx, edge: Option<usize>, wide: bool) -> R<i64> {
     // The centring of the map on a pixel reads only the map's size, wrap flags and zoom, of the plain map's
     // sizes and flags (objects::map_object), which a world's small maps and flags never reach.
-    if cx.ctx.function != "main_screen_center_on_tile" {
+    if cx.ctx.function != "main_screen_scroll_to" {
         world_map(cx, "map-view");
     }
     let n = if wide { MAP_RECORD / 4 + 1 } else { MAP_SLOTS };

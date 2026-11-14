@@ -24,7 +24,7 @@ CIV3_HAND_WRITTEN(text_buffer_check_ptr);
 CIV3_HAND_WRITTEN(text_param_string);
 CIV3_HAND_WRITTEN(window_refresh);
 CIV3_HAND_WRITTEN(main_screen_center_on);
-CIV3_HAND_WRITTEN(main_screen_center_on_tile);
+CIV3_HAND_WRITTEN(main_screen_scroll_to);
 CIV3_HAND_WRITTEN(main_screen_toggle_clean_map);
 CIV3_HAND_WRITTEN(main_screen_clean_map_popup);
 CIV3_HAND_WRITTEN(main_screen_cities_popup);
@@ -175,7 +175,7 @@ CIV3_THISCALL(game_menu_show_map, 0) {
 	case 5: {
 		rc::wr8(c.mem, civ3::globals::map_zoomed, rc::rd8(c.mem, civ3::globals::map_zoomed) == 0);
 		const civ3::MainScreen ms(c, screen);
-		return civ3::method_at(c, 0, civ3_main_screen_center_on_tile, screen, {static_cast<uint32_t>(ms.scroll_x().get()), static_cast<uint32_t>(ms.scroll_y().get()), 0, 1});
+		return civ3::method_at(c, 0, civ3_main_screen_scroll_to, screen, {static_cast<uint32_t>(ms.scroll_x().get()), static_cast<uint32_t>(ms.scroll_y().get()), 0, 1});
 	}
 	default: return item;
 	}

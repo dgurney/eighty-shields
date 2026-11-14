@@ -106,7 +106,7 @@ void main_screen_debug_start(rc::Cpu& c, MainScreen self) {
 }
 
 void main_screen_start_turns(rc::Cpu& c, MainScreen self) {
-	direct<main_screen_center_on_tile>(c, self, 0, 0, 0, uint8_t{0});
+	direct<main_screen_scroll_to>(c, self, 0, 0, 0, uint8_t{0});
 	self.city_font_size() = 0xa;
 	self.map_font_size() = 0xc;
 	self.city_font() = static_cast<uint32_t>(call(c, civ3_font_get, {0xa, 0, 0}));

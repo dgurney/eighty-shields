@@ -5095,15 +5095,15 @@ lo = 768
 hi = 8192
 why = "the map renderer's bottom, which map_renderer_init (0x004c3080, its store at 0x004c30be) makes its top plus its height: its one call (scenario_start_up, civ3/game/start_up.cpp) passes 0 and the scenario's screen_height, the run's (g:screen_height)"
 
-["main_screen_center_on_tile:s0"]
+["main_screen_scroll_to:s0"]
 lo = -73984
 hi = 93120
-why = "the centre's x in pixels: main_screen_center_on's (0x004df9e0) a tile's (x + 1) times half a tile's width (64 at most, a map up to 362 wide) less half the screen's width (up to 8192), and the arrows' (main_screen_key_down) and the wheel's (main_screen_wheel, 0x004de3a0) the centre (kept on the map) moved by a screen or by two tile widths (128 at most) a notch, of WM_MOUSEWHEEL's 16-bit delta (273 notches at most)"
+why = "the view's left in pixels: main_screen_center_on's (0x004df9e0) a tile's (x + 1) times half a tile's width (64 at most, a map up to 362 wide) less half the screen's width (up to 8192), and the arrows' (main_screen_key_down) and the wheel's (main_screen_wheel, 0x004de3a0) the view (kept on the map) moved by a screen or by two tile widths (128 at most) a notch, of WM_MOUSEWHEEL's 16-bit delta (273 notches at most)"
 
-["main_screen_center_on_tile:s1"]
+["main_screen_scroll_to:s1"]
 lo = -39040
 hi = 46560
-why = "the centre's y in pixels: main_screen_center_on's (0x004df9e0) a tile's (y + 1) times half a tile's height (32 at most, a map up to 362 high) less half the screen's height (up to 8192), and the arrows' (main_screen_key_down) and the wheel's (main_screen_wheel, 0x004de3a0) the centre (kept on the map) moved by a screen or by two tile heights (64 at most) a notch, of WM_MOUSEWHEEL's 16-bit delta (273 notches at most)"
+why = "the view's top in pixels: main_screen_center_on's (0x004df9e0) a tile's (y + 1) times half a tile's height (32 at most, a map up to 362 high) less half the screen's height (up to 8192), and the arrows' (main_screen_key_down) and the wheel's (main_screen_wheel, 0x004de3a0) the view (kept on the map) moved by a screen or by two tile heights (64 at most) a notch, of WM_MOUSEWHEEL's 16-bit delta (273 notches at most)"
 
 ["main_screen_production_menu:s1"]
 lo = 0
@@ -5870,12 +5870,12 @@ why = "a tile's y that the renderer's slots draw: map_renderer_draw_tiles (civ3/
 ["kind:tile-px"]
 lo = -191
 hi = 8383
-why = "a tile's x on the surface that the renderer's slots draw it at: map_renderer_draw_tiles (civ3/ui/map_renderer.cpp) makes it (x - first - 1) times half a tile's width (32 or 64) less the scroll's x modulo that, for x from the screen's first tile (main_screen_center_on_tile: the scroll over half a width, less 1) to its last (the screen's right plus the scroll, over it, plus 1), the right up to 8192 (map_renderer_init's width, the run's): -127 to 8383; around a tile, the info box's 128 plus -128 to 64; the polar caps' less half a tile's width (map_renderer_draw_terrain), 64 at most"
+why = "a tile's x on the surface that the renderer's slots draw it at: map_renderer_draw_tiles (civ3/ui/map_renderer.cpp) makes it (x - first - 1) times half a tile's width (32 or 64) less the scroll's x modulo that, for x from the screen's first tile (main_screen_scroll_to: the scroll over half a width, less 1) to its last (the screen's right plus the scroll, over it, plus 1), the right up to 8192 (map_renderer_init's width, the run's): -127 to 8383; around a tile, the info box's 128 plus -128 to 64; the polar caps' less half a tile's width (map_renderer_draw_terrain), 64 at most"
 
 ["kind:tile-py"]
 lo = -95
 hi = 8319
-why = "a tile's y on the surface that the renderer's slots draw it at: map_renderer_draw_tiles (civ3/ui/map_renderer.cpp) makes it (y - first - 1) times half a tile's height (16 or 32) less the scroll's y modulo that, for y from the screen's first tile row (main_screen_center_on_tile) to its last, the screen up to 8192 high (map_renderer_init's height, the run's): -63 to 8287; the polar caps' moved by half a tile's height (map_renderer_draw_terrain), 32 at most, and the forests', the mountains', the hills' and the volcano's raised by 12, 24, 8 and 24 (map_renderer_draw_forests, map_renderer_draw_mountains)"
+why = "a tile's y on the surface that the renderer's slots draw it at: map_renderer_draw_tiles (civ3/ui/map_renderer.cpp) makes it (y - first - 1) times half a tile's height (16 or 32) less the scroll's y modulo that, for y from the screen's first tile row (main_screen_scroll_to) to its last, the screen up to 8192 high (map_renderer_init's height, the run's): -63 to 8287; the polar caps' moved by half a tile's height (map_renderer_draw_terrain), 32 at most, and the forests', the mountains', the hills' and the volcano's raised by 12, 24, 8 and 24 (map_renderer_draw_forests, map_renderer_draw_mountains)"
 
 ["map_renderer_draw_camp:s0"]
 mask = 0xFFFFFFFF
@@ -5974,32 +5974,32 @@ why = "the player who looks: map_renderer_draw_view (civ3/ui/map_renderer.cpp) p
 ["unit_draw:s1"]
 lo = -97152
 hi = 93120
-why = "the view's x, the animator's view of the unit's tile (animator_place, civ3/ui/animator.cpp): the main screen's scroll, or that a map's width in pixels back where the map wraps (animator_update), so main_screen_center_on_tile's -73984 to 93120 (its limit) less up to 64 times 362"
+why = "the view's x, the animator's view of the unit's tile (animator_place, civ3/ui/animator.cpp): the main screen's scroll, or that a map's width in pixels back where the map wraps (animator_update), so main_screen_scroll_to's -73984 to 93120 (its limit) less up to 64 times 362"
 
 ["unit_draw:s2"]
 lo = -50624
 hi = 46560
-why = "the view's y, the animator's view of the unit's tile (animator_place, civ3/ui/animator.cpp): the main screen's scroll, or that a map's height in pixels back where the map wraps (animator_update), so main_screen_center_on_tile's -39040 to 46560 (its limit) less up to 32 times 362"
+why = "the view's y, the animator's view of the unit's tile (animator_place, civ3/ui/animator.cpp): the main screen's scroll, or that a map's height in pixels back where the map wraps (animator_update), so main_screen_scroll_to's -39040 to 46560 (its limit) less up to 32 times 362"
 
 ["unit_draw_army:s1"]
 lo = -97152
 hi = 93120
-why = "the view's x, the animator's view of the unit's tile (animator_place, civ3/ui/animator.cpp): the main screen's scroll, or that a map's width in pixels back where the map wraps (animator_update), so main_screen_center_on_tile's -73984 to 93120 (its limit) less up to 64 times 362, which unit_draw passes on"
+why = "the view's x, the animator's view of the unit's tile (animator_place, civ3/ui/animator.cpp): the main screen's scroll, or that a map's width in pixels back where the map wraps (animator_update), so main_screen_scroll_to's -73984 to 93120 (its limit) less up to 64 times 362, which unit_draw passes on"
 
 ["unit_draw_army:s2"]
 lo = -50624
 hi = 46560
-why = "the view's y, the animator's view of the unit's tile (animator_place, civ3/ui/animator.cpp): the main screen's scroll, or that a map's height in pixels back where the map wraps (animator_update), so main_screen_center_on_tile's -39040 to 46560 (its limit) less up to 32 times 362, which unit_draw passes on"
+why = "the view's y, the animator's view of the unit's tile (animator_place, civ3/ui/animator.cpp): the main screen's scroll, or that a map's height in pixels back where the map wraps (animator_update), so main_screen_scroll_to's -39040 to 46560 (its limit) less up to 32 times 362, which unit_draw passes on"
 
 ["unit_frame_rect:s0"]
 lo = -97152
 hi = 93120
-why = "the view's x, the animator's view of the unit's tile (animator_place, civ3/ui/animator.cpp): the main screen's scroll, or that a map's width in pixels back where the map wraps (animator_update), so main_screen_center_on_tile's -73984 to 93120 (its limit) less up to 64 times 362; unit_draw passes its own on"
+why = "the view's x, the animator's view of the unit's tile (animator_place, civ3/ui/animator.cpp): the main screen's scroll, or that a map's width in pixels back where the map wraps (animator_update), so main_screen_scroll_to's -73984 to 93120 (its limit) less up to 64 times 362; unit_draw passes its own on"
 
 ["unit_frame_rect:s1"]
 lo = -50624
 hi = 46560
-why = "the view's y, the animator's view of the unit's tile (animator_place, civ3/ui/animator.cpp): the main screen's scroll, or that a map's height in pixels back where the map wraps (animator_update), so main_screen_center_on_tile's -39040 to 46560 (its limit) less up to 32 times 362; unit_draw passes its own on"
+why = "the view's y, the animator's view of the unit's tile (animator_place, civ3/ui/animator.cpp): the main screen's scroll, or that a map's height in pixels back where the map wraps (animator_update), so main_screen_scroll_to's -39040 to 46560 (its limit) less up to 32 times 362; unit_draw passes its own on"
 
 ["main_gui_left_down:s0"]
 lo = 0
