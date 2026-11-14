@@ -223,8 +223,11 @@ fn trade(cx: &mut Cx) -> R<Trade> {
 fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
     match base {
         "trade-form" => int(trade(cx)?.form),
+        // Now and then on the first icons of the spare and unused goods' rows (their boxes' left, 0x54, and
+        // 0x46 on, the explanations' first row), which a draw over the whole window seldom meets.
         "trade-x" => int(match edge {
             Some(e) => [0x60, 0x180, 0x300, 0xF4, 0x216, 0x3C0, 0x60, 0x180][e % 8],
+            None if cx.rng.random() < 0.3 => cx.rng.randrange(0x9A, 0x100),
             None => cx.rng.randrange(0, 0x400),
         }),
         // Among the edges, the lines of the first two of the cities' rows (the reset's boxes from 0x16b,
