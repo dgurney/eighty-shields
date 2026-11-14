@@ -82,7 +82,7 @@ const CITY_OBJECT: usize = 0x544;
 const CITY_ID: usize = 0x20;
 const CITY_X: usize = 0x24;
 const CITY_NAME: usize = 0x1E0;
-const CITY_5C: usize = 0x5C;
+const CITY_LEVEL: usize = 0x5C;
 const CITY_SLOTS: i64 = 0x70 / 4;
 // A victory location (a map building, tile.h): its x and y.
 const VICTORY_SIZE: usize = 0x30;
@@ -348,9 +348,9 @@ fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<(), GenError> {
         data.put_le(CITY_X, x, 2);
         data.put_le(CITY_X + 2, y, 2);
         data.put(CITY_X + 4, &[cx.rng.randrange_to(PLAYERS + 1) as u8]);
-        // Its unknown_5c, which the map view's refresh of its tile takes: small, as the real games'
-        // cities have it.
-        put32(&mut data, CITY_5C as i64, cx.rng.choice(&[0, 0, 1, 2, 3]));
+        // Its culture level (City::culture_level), which the map view's refresh of its tile takes: small, as
+        // the real games' cities have it.
+        put32(&mut data, CITY_LEVEL as i64, cx.rng.choice(&[0, 0, 1, 2, 3]));
         data.put(CITY_NAME, &name_field(cx.rng.choice(&CITY_NAMES), 24));
         cities.push(place_sparse(cx, &data)?);
         city_spots.push((x, y));
@@ -367,7 +367,7 @@ fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<(), GenError> {
     let mut hut = Sparse::new(CITY_OBJECT);
     put32(&mut hut, 0, city_vtable);
     put32(&mut hut, CITY_ID as i64, cities.len() as i64);
-    put32(&mut hut, CITY_5C as i64, 0);
+    put32(&mut hut, CITY_LEVEL as i64, 0);
     let i = cx.rng.randrange_to(count);
     let (x, y) = spot(width, i);
     hut.put_le(CITY_X, x, 2);

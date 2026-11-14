@@ -1203,7 +1203,8 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     let cities = city_query(cx.ctx).cities;
     for city in &cities {
         cx.st.write32(*city, vtable);
-        // Its unknown_5c (1 in a new city), the radius of the tiles around it that the workers' search walks.
+        // Its culture level (City::culture_level, 1 in a new city), the radius of the tiles around it that the
+        // workers' search walks.
         cx.st.write32(city + CITY_LEVEL, cx.rng.choice(&[1, 1, 0, 2]));
     }
     // The cities a tile is connected to, by player (Tile::connected_city), which the raid's choice of a resource to

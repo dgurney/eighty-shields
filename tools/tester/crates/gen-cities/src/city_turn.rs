@@ -2191,13 +2191,14 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
             diplomacy_world(cx)?;
             let id = phase_id(cx.ctx, base);
             dealer_world(cx, id)?;
-            // Its cities' sizes (of their citizens, some above the achievements' 10, 20 and 30), levels (City's
-            // unknown_5c, 0 to 4) and status bit 2, which its achievements count.
+            // Its cities' sizes (of their citizens, some above the achievements' 10, 20 and 30), culture levels
+            // (City's culture_level, 1 to 6: a new city's 1, city_founding.cpp, and the recompute's 1 to its 6
+            // levels, city_culture.cpp) and status bit 2, which its achievements count.
             let q = query(cx.ctx).clone();
             for city in &q.cities {
                 let size = cx.rng.choice(&[1, 4, 10, 12, 20, 25, 30]);
                 cx.st.write32(city + cq::CITY_CITIZENS, size);
-                cx.st.write32(city + 0x5C, cx.rng.randrange_to(5));
+                cx.st.write32(city + crate::territory::CITY_LEVEL, cx.rng.randrange(1, 7));
                 let status = read32(cx.st, city + cq::CITY_STATUS) & !2 | if cx.rng.random() < 0.7 { 2 } else { 0 };
                 cx.st.write32(city + cq::CITY_STATUS, status);
             }
