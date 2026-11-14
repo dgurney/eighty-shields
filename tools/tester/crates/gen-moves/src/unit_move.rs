@@ -95,8 +95,6 @@ const ITEM: i64 = 0x1C;
 // (unknown_340[10], gold_for_capture) and unknown_514.
 const PLAYER_SIZE: i64 = 0x20E4;
 const PLAYER_TREATIES: i64 = 0xF30;
-// Its count of the arrays by landmass (player.h's landmass_count).
-const PLAYER_LANDMASS_COUNT: i64 = 0x19C;
 const PLAYER_BUILDING_COUNTS: i64 = 0x15DC;
 const PLAYERS: i64 = 4;
 const GAME_PLAYERS: i64 = 0x68;
@@ -1121,19 +1119,19 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
     cx.st.write32(u + UNIT_STATE, state);
     // A ship on land of what explores is in a port: the exploration takes the city's largest sea for its landmass
     // (cities::largest_adjacent_sea), whose marks it reads in its owner's arrays by landmass, so the stub answers
-    // one below their count (marks::sea), as a coastal city's sea is one of the map's. A ship on land with no city
-    // there, which no game has, or of an owner of no landmasses, is a land unit instead.
+    // one below their count (marks::sea), as a coastal city's sea is one of the map's. Those arrays are found()'s,
+    // which come later, of LANDMASSES each: every explorer's test is of a found-unit. A city may be on water too,
+    // where a scenario's TERR record allows it (the founding asks only allow_cities: map_city_site_blocked). A
+    // ship on land with no city there, which no game has, is a land unit instead.
     if EXPLORE_TESTS.contains(&cx.ctx.function.as_str()) {
         let kind = read32(cx.st, u + uq::UNIT_TYPE);
         let sea = read32(cx.st, r.types + uq::TYPE_SIZE * kind + uq::TYPE_UNIT_CLASS) == uq::SEA;
         let on_land = on_map(&m, ux, uy) && read32(cx.st, uq::tile_of(&m, ux, uy) + TILE_TERRAIN) >> 12 & 15 < 11;
         let land: Vec<i64> = (0..r.n).filter(|t| read32(cx.st, r.types + uq::TYPE_SIZE * t + uq::TYPE_UNIT_CLASS) == 0).collect();
-        let port = on_land && city_query(cx.ctx).listed.contains(&read_i16(cx.st, uq::tile_of(&m, ux, uy) + uq::TILE_CITY));
-        let owner = read32(cx.st, u + uq::UNIT_OWNER);
-        let landmasses = cx.st.read_word32(cx.places["players"] + PLAYER_SIZE * owner + PLAYER_LANDMASS_COUNT).unwrap_or(0);
-        if sea && port && landmasses > 0 {
+        let port = on_map(&m, ux, uy) && city_query(cx.ctx).listed.contains(&read_i16(cx.st, uq::tile_of(&m, ux, uy) + uq::TILE_CITY));
+        if sea && port {
             cx.st.write32(sea::SEA_MARK, sea::SEA_MAGIC);
-            cx.st.write32(sea::SEA_COUNT, landmasses);
+            cx.st.write32(sea::SEA_COUNT, LANDMASSES);
         } else if sea && on_land && !land.is_empty() {
             let t = cx.rng.choice(&land);
             cx.st.write32(u + uq::UNIT_TYPE, t);
