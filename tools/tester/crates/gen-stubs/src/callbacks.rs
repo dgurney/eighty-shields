@@ -227,16 +227,18 @@ fn callbacks_1(t: &mut Tables) {
     // A unit's sea (unit.h's slot 0x34, which the AI's fleet indexes the
     // players' arrays by): one of the moves' world's four landmasses.
     t.callback("thiscall0_landmass", g(0, rl(&["and eax, 3", "ret"])).this());
+    // An AI's choice of research (player.h's choose_research, slot 0x58): a
+    // tech of the phase-player's world's five, its count or -1.
+    t.callback("player_choice_of_research", g(1, rl(&["and eax, 7", "cmp eax, 6", "jb 5f", "mov eax, -1", "5:",
+        "ret 4"])).this());
+    // The weakest city of its foes on a landmass (players::weakest_target_city,
+    // slot 0x4c, which the landmasses' recompute asks): a city id of the
+    // world's few, or -1.
+    t.callback("player_weakest_target_city", g(1, rl(&["and eax, 7", "cmp eax, 6", "jb 5f", "mov eax, -1", "5:",
+        "ret 4"])).this());
     // A player's choice of a unit to disband (player.h's slot_34, which a
     // player's maintenance asks): none or the world's unit (city_turn.rs's
     // SPAWNED_UNIT), as the queue's bit 0 says.
-    // An AI's choice of research (player.h's choose_research, slot 0x58): a
-    // tech of the phase-player's world's five, its count or -1. It stands for
-    // its weakest target city on a landmass too (weakest_target_city, slot
-    // 0x4c, which the landmasses' recompute asks): a city id of the world's
-    // few, or -1.
-    t.callback("player_choice_of_research", g(1, rl(&["and eax, 7", "cmp eax, 6", "jb 5f", "mov eax, -1", "5:",
-        "ret 4"])).this());
     t.callback("player_unit_to_disband", g(0, cat(&[&RESULT, &l(&["test al, 1", "mov eax, 0", "jnz 5f"]),
         &world_object(SPAWNED_UNIT), &l(&["5:", "ret"])])).this());
     // The tile methods that the TILE section's reader calls on each tile
