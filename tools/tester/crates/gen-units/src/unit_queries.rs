@@ -228,7 +228,7 @@ pub const PLAYER_FLAGS: i64 = 0x40;
 pub const SEA_TERRAIN: i64 = 12;
 pub const PLAYER_ID: i64 = 0x1C;
 pub const PLAYER_GOVERNMENT: i64 = 0xA0;
-pub const PLAYER_UNKNOWN_15E8: i64 = 0x15E8;
+pub const PLAYER_SMALL_WONDER_CITIES: i64 = 0x15E8;
 const MILITARY_MAP: i64 = 0x40;
 // The bits of a player's contact with another but for the contact that real games' players have
 // together (their values: 0 to 65, of the seven bits), and the military map, which they have with
@@ -889,7 +889,7 @@ pub fn players(cx: &mut Cx, buildings: i64) -> Result<(), GenError> {
         cx.st.write32(at + PLAYER_GOVERNMENT, government);
         let ids = city_ids(cx.rng, buildings);
         let small = place(cx, &ids)?;
-        cx.st.write32(at + PLAYER_UNKNOWN_15E8, small);
+        cx.st.write32(at + PLAYER_SMALL_WONDER_CITIES, small);
         // Its flags (player.h's 0x40), of the nine bits real games' players have, at its named global
         // too.
         let flags = cx.rng.getrandbits(9) & 0x1FC;

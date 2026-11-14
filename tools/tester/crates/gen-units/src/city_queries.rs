@@ -78,7 +78,7 @@ pub const PLAYER_GOLDEN_AGE_END: (i64, &str) = (0x3C, "players_golden_age_end");
 pub const PLAYER_GOVERNMENT: (i64, &str) = (0xA0, "players_government");
 pub const PLAYER_UNKNOWN_15D0: (i64, &str) = (0x15D0, "");
 pub const PLAYER_UNKNOWN_15D4: (i64, &str) = (0x15D4, "");
-pub const PLAYER_UNKNOWN_15E8: (i64, &str) = (0x15E8, "");
+pub const PLAYER_SMALL_WONDER_CITIES: (i64, &str) = (0x15E8, "");
 pub const PLAYER_HASH: i64 = 0x20D0;
 // The player's culture (player.h's Culture, its player at 0x28) and whether it is mobilized.
 pub const PLAYER_CULTURE: i64 = 0x181C;
@@ -693,7 +693,7 @@ pub fn make_world(cx: &mut Cx, edge: Option<usize>, units: bool) -> Result<i64, 
         set_player(cx, k, PLAYER_UNKNOWN_15D4, turns);
         let ids = unit_queries::city_ids(cx.rng, n);
         let small = place(cx, &ids)?;
-        set_player(cx, k, PLAYER_UNKNOWN_15E8, small);
+        set_player(cx, k, PLAYER_SMALL_WONDER_CITIES, small);
         let kind = if k == city_owner { table } else { cx.rng.choice(&[Table::Absent, Table::Keys]) };
         let data = hash_table(cx, kind, n, vtable)?;
         cx.st.write(cx.places["players"] + PLAYER_SIZE * k + PLAYER_HASH, &data);

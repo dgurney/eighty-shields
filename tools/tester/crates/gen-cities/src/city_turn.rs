@@ -1430,7 +1430,7 @@ fn upkeep_world(cx: &mut Cx, city: i64) -> R<()> {
             let wonders = read32(cx.st, building(b) + cq::BUILDING_WONDER_FLAGS) | 1 << 9;
             cx.st.write32(building(b) + cq::BUILDING_WONDER_FLAGS, wonders);
             let owner = cx.st.read_written(city + cq::CITY_OWNER, 1).map_or(0, |v| v[0] as i64);
-            let cities = read32(cx.st, cx.places["players"] + cq::PLAYER_SIZE * owner + cq::PLAYER_UNKNOWN_15E8.0);
+            let cities = read32(cx.st, cx.places["players"] + cq::PLAYER_SIZE * owner + cq::PLAYER_SMALL_WONDER_CITIES.0);
             let id = read32(cx.st, city + cq::CITY_ID);
             cx.st.write32(cities + 4 * b, id);
         }

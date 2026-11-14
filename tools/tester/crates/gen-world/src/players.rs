@@ -276,8 +276,8 @@ const RECORD_VERSION: Field = PLAYER.f("record_version");
 
 /// The arrays by their fields, in `array_sizes`' order.
 const ARRAYS: [Field; 16] = [
-    PLAYER.f("building_counts"), PLAYER.f("unknown_15e0"), PLAYER.f("unknown_15e4"), PLAYER.f("unknown_15e8"),
-    PLAYER.f("small_wonders_announced"), PLAYER.f("unit_type_counts"), PLAYER.f("unknown_15f4"), PLAYER.f("unknown_15f8"),
+    PLAYER.f("building_counts"), PLAYER.f("improvements_ordered"), PLAYER.f("improvement_weights"), PLAYER.f("small_wonder_cities"),
+    PLAYER.f("small_wonders_announced"), PLAYER.f("unit_type_counts"), PLAYER.f("units_ordered"), PLAYER.f("unit_weights"),
     PLAYER.f("spaceship_parts"), PLAYER.f("unknown_1614"), PLAYER.f("spare_resources"),
     PLAYER.f("unknown_1600"), PLAYER.f("unknown_1604"), PLAYER.f("unknown_1608"), PLAYER.f("unknown_160c"),
     PLAYER.f("cities_on_landmass"),

@@ -195,7 +195,7 @@ fn make_world(cx: &mut Cx, edge: Option<usize>) -> Result<PlayerWorld, GenError>
     let small = place(cx, &ids)?;
     cx.st.write32(player_at + PLAYER.offset("id", 0), pid);
     cx.st.write32(player_at + PLAYER.offset("government", 0), government);
-    cx.st.write32(player_at + PLAYER.offset("unknown_15e8", 0), small);
+    cx.st.write32(player_at + PLAYER.offset("small_wonder_cities", 0), small);
     invariants::register(cx.st, "player", player_at);
     let doubled = (0..nb).map(|i| get_i32(&data, BUILDING_SIZE * i + BUILDING_DOUBLES_HAPPINESS_OF)).collect();
     Ok(PlayerWorld { player: player_at, techs, nt, cities, doubled })
