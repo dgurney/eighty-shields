@@ -246,7 +246,7 @@ void city_form_draw_production_row(rc::Cpu& c, uint32_t form, int32_t id, int32_
 	const uint32_t type = rows.first() ? rows.current().unknown_8().get() : 0;
 	Sprite sprite(c, 0);
 	if (type == City::unit) {
-		const auto owner = [&] { return City(c, rc::rd32(c.mem, globals::city_form_city)).owner(); };
+		const auto owner = [&] { return City(c, rc::rd32(c.mem, globals::city_form_city)).owner().get(); };
 		const uint32_t icon = call_at(c, depth, civ3_unit_icon_index, {u32(id), owner(), 0});
 		sprite = Ptr<Sprite>(c.mem, globals::unit_icons)[icon];
 		recolour_icon(c, depth, player_palette(c, player(c, owner()).colour()), sprite, colours);
@@ -557,7 +557,7 @@ uint32_t city_form_key_up_down(rc::Cpu& c, CityForm self, uint32_t key, uint32_t
 
 void city_form_wheel(rc::Cpu& c, CityForm self, int32_t delta, int32_t x, int32_t y) {
 	// Over the units in the city, its rows scrolled by one.
-	const auto box = self.units_box();
+	const civ3::Array<civ3::Field<int32_t>, 4> box = self.units_box();
 	if (x < box[0] || x > box[2] || y > box[3] || y < box[1]) return;
 	if (delta > 0) {
 		if (self.first_unit_row() <= 0) return;

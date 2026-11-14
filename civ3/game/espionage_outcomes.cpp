@@ -488,7 +488,7 @@ void spread_propaganda(rc::Cpu& c, Espionage e) {
 	if ((city.status() & 2) == 2) base -= status_effect;
 	if ((city.status() & 1) == 1) base += status_effect;
 	const auto governments = Ptr<biq::Government>(c.mem, globals::scenario_governments);
-	const auto relations = governments[u32(of<int32_t>(c, globals::players_government, e.owner()))].relations();
+	const civ3::Ptr<civ3::biq::GovernmentRelation> relations = governments[u32(of<int32_t>(c, globals::players_government, e.owner()))].relations();
 	base = plus(base, Ptr<biq::GovernmentRelation>(c.mem, relations.addr)[u32(of<int32_t>(c, globals::players_government, city.owner()))]
 	                      .bribery_modifier());
 	int32_t won = 0;

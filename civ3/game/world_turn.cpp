@@ -489,7 +489,7 @@ void volcano_lava(rc::Cpu& c, int32_t x, int32_t y) {
 		}
 		const int32_t slot = Field<int32_t>(c.mem, next);
 		if (list.slots().get() && slot >= 0 && slot <= list.last()) {
-			const auto s = list.slots()[u32(slot)];
+			const civ3::TileUnitSlot s = list.slots()[u32(slot)];
 			Field<int32_t>(c.mem, next) = s.next();
 			id = s.unit();
 		} else {

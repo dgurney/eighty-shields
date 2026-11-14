@@ -163,7 +163,7 @@ void animator_update(rc::Cpu& c, Animator self) {
 		// The middle tile's places a map's width or height back, where the
 		// view wraps.
 		const int32_t cx = screen.scroll_x(), cy = screen.scroll_y();
-		const auto views = self.views();
+		const civ3::Array<civ3::Field<int32_t>, 8> views = self.views();
 		// A place a map's width (a tile's width by the zoom) or height back.
 		const auto back_x = [&] { return static_cast<int32_t>(u32(cx) - u32((zoomed() ? 0x40 : 0x80) / 2) * u32(map.width())); };
 		const auto back_y = [&] { return static_cast<int32_t>(u32(cy) - u32((zoomed() ? 0x20 : 0x40) / 2) * u32(map.height())); };

@@ -233,8 +233,8 @@ void map_view_click(rc::Cpu& c, MapView self, int32_t, int32_t) {
 void map_view_lay_out(rc::Cpu& c, MapView self, int32_t width, int32_t height, uint8_t draw) {
 	constexpr uint32_t depth = 0x1c;
 	const MainGui gui(c, globals::main_gui);
-	const auto box = gui.boxes()[0];
-	auto nav = gui.navigator_rect();
+	const civ3::Array<civ3::Field<int32_t>, 4> box = gui.boxes()[0];
+	civ3::Array<civ3::Field<int32_t>, 4> nav = gui.navigator_rect();
 	const auto from_box = [&] {
 		for (uint32_t k = 0; k < 4; ++k) nav[k] = int32_t{box[k]};
 		call_at(c, depth, civ3_rect_deflate, {nav.addr, 0x1a, 0xc});

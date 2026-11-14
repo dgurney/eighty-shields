@@ -1367,7 +1367,7 @@ bool foreign_advice_text(rc::Cpu& c, uint32_t self, int32_t which, int32_t kind)
 		// The strongest attack of the units of theirs that the player sees
 		// or knows of through an embassy or spy, kept by player.
 		Field<int32_t> best(c.mem, self + 0x3758 + 4 * u32(other));
-		const auto types = the_scenario(c).unit_types();
+		const civ3::Ptr<civ3::biq::UnitType> types = the_scenario(c).unit_types();
 		const Map map = the_map(c);
 		const IdList units = the_unit_list(c);
 		for (int32_t k = 0; k <= units.last(); ++k) {

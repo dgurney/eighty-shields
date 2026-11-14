@@ -236,7 +236,7 @@ void record_turn(Cpu& c, History h) {
 // rest moving down. A listed id whose city is gone reads the culture of the
 // object at 0, as the original does.
 void rank_cities(Cpu& c, History h) {
-	const auto top = h.top_cities();
+	const civ3::Array<civ3::Field<int32_t>, 5> top = h.top_cities();
 	for (uint32_t k = 0; k < 5; ++k) top[k] = -1;
 	const IdList cities = the_city_list(c);
 	for (int32_t id = 0; id <= cities.last(); ++id) {

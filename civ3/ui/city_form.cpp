@@ -235,7 +235,7 @@ void city_form_draw_food(rc::Cpu& c, CityForm self) {
 	// The food eaten, from the left.
 	{
 		const Sprite icon = self.icons()[CityForm::food_eaten_icon];
-		const auto box = self.eaten_box();
+		const civ3::Array<civ3::Field<int32_t>, 4> box = self.eaten_box();
 		const int32_t room = box[2] - box[0], w = width(icon), n = city().yields()[0];
 		int32_t step = w;
 		if (n > 1 && static_cast<int32_t>(u32(n) * u32(w)) > room)
@@ -246,7 +246,7 @@ void city_form_draw_food(rc::Cpu& c, CityForm self) {
 	// The surplus, from the right.
 	{
 		const Sprite icon = self.icons()[CityForm::food_icon];
-		const auto box = self.surplus_box();
+		const civ3::Array<civ3::Field<int32_t>, 4> box = self.surplus_box();
 		const int32_t y = ((box[3] - box[1]) >> 1) - (height(icon) >> 1) - 1;
 		const int32_t room = box[2] - box[0], w = width(icon), n = city().yields()[City::food_surplus];
 		int32_t step = w;
@@ -457,8 +457,8 @@ uint32_t city_form_key_down(rc::Cpu& c, CityForm self, uint32_t, uint32_t key) {
 	switch (key) {
 	case 0x2e: { // Delete
 		if (!call_method(c, civ3_window_shown, self.queue_list().box().window().addr)) break;
-		const auto rows = [&] { return self.queue_list().box().base().rows(); };
-		const auto selected = [&] { return self.queue_list().box().base().selected(); };
+		const auto rows = [&] () -> civ3::NameList { return self.queue_list().box().base().rows(); };
+		const auto selected = [&] { return self.queue_list().box().base().selected().get(); };
 		if ((call_import(c, imports::GetAsyncKeyState, {0x10}) >> 8) & 0xff) {
 			if (multiplayer()) {
 				direct<mp_send_clear_queue>(c, the_mp_object(c), city().id());
@@ -503,7 +503,7 @@ uint32_t city_form_key_down(rc::Cpu& c, CityForm self, uint32_t, uint32_t key) {
 		break;
 	case 'Q': {
 		if (!call_method(c, civ3_window_shown, self.queue_window().addr)) break;
-		const auto kept = [&](uint32_t n) { return player(c, rc::rd32(c.mem, globals::screen_player)).kept_queue()[n]; };
+		const auto kept = [&](uint32_t n) -> civ3::CityOrder { return player(c, rc::rd32(c.mem, globals::screen_player)).kept_queue()[n]; };
 		if (shift) {
 			// The city's queue kept as the player's, the rest of its nine
 			// emptied.
@@ -556,7 +556,7 @@ uint32_t city_form_key_down(rc::Cpu& c, CityForm self, uint32_t, uint32_t key) {
 		const int32_t y = (Field<int32_t>(c.mem, globals::screen_height) - self.background().height()) / 2;
 		int32_t heads = 1;
 		if (self.city()) heads = (city().population().size() > 15 ? 15 : city().population().size()) + 1;
-		const auto box = self.citizens_box();
+		const civ3::Array<civ3::Field<int32_t>, 4> box = self.citizens_box();
 		const int32_t left = x - 25 * heads + 0x200;
 		box[1] = y + 0x1b1;
 		box[0] = left;
@@ -1138,7 +1138,7 @@ void city_form_draw(rc::Cpu& c, CityForm self) {
 	const auto sprite = [&](Sprite s_, int32_t x, int32_t y) {
 		method_at(c, depth, civ3_sprite_draw, s_.addr, {surface, u32(x), u32(y), 0});
 	};
-	const auto icon_of = [&](CityForm::Icon k) { return self.icons()[k]; };
+	const auto icon_of = [&](CityForm::Icon k) -> civ3::Sprite { return self.icons()[k]; };
 	const auto stock = [&](uint32_t kind, uint32_t box, int32_t per, int32_t a, int32_t b, int32_t c_) {
 		direct_at<city_form_draw_stock>(c, depth, self, s32(kind), UiRect(c, box), per, a, b, c_);
 	};
@@ -1253,7 +1253,7 @@ void city_form_draw(rc::Cpu& c, CityForm self) {
 			text = self.section_labels()[turns > 1 ? CityForm::turns_label : CityForm::turn_label];
 		}
 		append(text);
-		const auto food = self.food_box();
+		const civ3::Array<civ3::Field<int32_t>, 4> food = self.food_box();
 		method_at(c, depth, civ3_surface_draw_text_fit, surface,
 		          {temp, u32(food[0] + 0xf), u32(self.eaten_box()[1] - 7), u32(food[2] - food[0] - 0x1e)});
 	}
@@ -1312,7 +1312,7 @@ void city_form_draw(rc::Cpu& c, CityForm self) {
 
 	// The commerce: its sum with what corruption takes, the corruption, then
 	// each of tax, science and luxury with its rate.
-	const auto commerce_box = self.commerce_box();
+	const civ3::Array<civ3::Field<int32_t>, 4> commerce_box = self.commerce_box();
 	heading_number(CityForm::commerce_label, commerce_box[0] + 0xc, commerce_box[1] + 8,
 	               city.yields()[City::commerce_net] + city.yields()[City::corruption], commerce_box[1] + 10);
 	if (city.yields()[City::corruption] > 0) {
@@ -1358,7 +1358,7 @@ void city_form_draw(rc::Cpu& c, CityForm self) {
 	}
 	// The corruption's, from the left, as far apart as the commerce's.
 	{
-		const auto box = self.corruption_box();
+		const civ3::Array<civ3::Field<int32_t>, 4> box = self.corruption_box();
 		int32_t x = box[0];
 		const int32_t y = box[1];
 		const int32_t step = step_of(city.yields()[City::corruption], icon_of(CityForm::commerce_icon).width(), box[2] - x);
@@ -1414,7 +1414,7 @@ void city_form_draw(rc::Cpu& c, CityForm self) {
 		rows = 0;
 		// The units' box, 0x10 below its heading.
 		const UiRect drawn(c, units_box);
-		const auto from = self.units_box();
+		const civ3::Array<civ3::Field<int32_t>, 4> from = self.units_box();
 		drawn.left() = from[0];
 		drawn.top() = from[1] + 0x10;
 		drawn.right() = from[2];
@@ -1454,7 +1454,7 @@ void city_form_draw(rc::Cpu& c, CityForm self) {
 	direct_at<city_form_draw_production_art>(c, depth, self, type, id, self.production_button().addr);
 	direct_at<city_form_print_production>(c, depth, self, gaddr<char>(production), 0x100);
 	{
-		const auto box = self.shields_stock_box();
+		const civ3::Array<civ3::Field<int32_t>, 4> box = self.shields_stock_box();
 		const int32_t y = box[1] - 9, x = box[0];
 		const int32_t w = box[2] - x;
 		const uint32_t f = call_at(c, depth, civ3_font_get, {0xa, 0, 0});

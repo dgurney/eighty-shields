@@ -149,7 +149,7 @@ void world_setup_load_art(rc::Cpu& c, WorldSetup self, WorldCharacteristics, uin
 	// the screen (none where that fails).
 	read(globals::str_world_setup_background);
 	{
-		const auto jgl = [&] { return Surface(c, surface).jgl_surface(); };
+		const auto jgl = [&] { return Surface(c, surface).jgl_surface().get(); };
 		const int32_t h = jgl() ? static_cast<int32_t>(virtual_at(c, depth, jgl(), jgl_surface::height)) : 0;
 		const int32_t w = jgl() ? static_cast<int32_t>(virtual_at(c, depth, jgl(), jgl_surface::width)) : 0;
 		cut(f + 0x580, 0, 0, w, h);
@@ -298,7 +298,7 @@ void player_setup_load_art(rc::Cpu& c, uint32_t self, uint8_t new_game) {
 		method_at(c, depth, civ3_sprite_copy_surface, sprite, {surface, u32(x), u32(y), u32(w), u32(h), 1, 1});
 	};
 	const auto whole = [&](uint32_t sprite) {
-		const auto jgl = [&] { return Surface(c, surface).jgl_surface(); };
+		const auto jgl = [&] { return Surface(c, surface).jgl_surface().get(); };
 		const int32_t h = jgl() ? static_cast<int32_t>(virtual_at(c, depth, jgl(), jgl_surface::height)) : 0;
 		const int32_t w = jgl() ? static_cast<int32_t>(virtual_at(c, depth, jgl(), jgl_surface::width)) : 0;
 		cut(sprite, 0, 0, w, h);

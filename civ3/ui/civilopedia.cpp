@@ -249,7 +249,7 @@ void civilopedia_show(rc::Cpu& c, Civilopedia self) {
 	// The whole picture, its height asked first (none without its jgl
 	// surface).
 	const auto whole = [&](uint32_t sprite) {
-		const auto jgl = [&] { return Surface(c, surface).jgl_surface(); };
+		const auto jgl = [&] { return Surface(c, surface).jgl_surface().get(); };
 		const int32_t h = jgl() ? static_cast<int32_t>(virtual_at(c, depth, jgl(), jgl_surface::height)) : 0;
 		const int32_t w = jgl() ? static_cast<int32_t>(virtual_at(c, depth, jgl(), jgl_surface::width)) : 0;
 		cut(sprite, 0, 0, w, h);

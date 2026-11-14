@@ -32,7 +32,7 @@ namespace civ3::ui {
 // Each bound becomes x or y where it is -1 (none yet), else the lesser or
 // the greater.
 void main_screen_extend_dirty(Cpu&, MainScreen self, int32_t x, int32_t y) {
-	const auto area = self.dirty_area();
+	const civ3::Array<civ3::Field<int32_t>, 4> area = self.dirty_area();
 	const auto extend = [&](uint32_t k, int32_t v, bool least) {
 		const int32_t now = area[k];
 		area[k] = now == -1 ? v : least ? (v < now ? v : now) : (v > now ? v : now);

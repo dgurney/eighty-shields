@@ -419,7 +419,7 @@ void recompute_happiness(rc::Cpu& c, City city) {
 		const Citizen z = citizen_at(c, city, i);
 		if (z && z.mood() == Citizen::unhappy) ++unhappy_citizens;
 	}
-	const auto causes = city.unhappiness();
+	const civ3::Array<civ3::Field<uint8_t>, 9> causes = city.unhappiness();
 	if (unhappy_citizens == 0) {
 		for (uint32_t k = 0; k < City::unhappy_causes; ++k) causes[k] = 0;
 		return;

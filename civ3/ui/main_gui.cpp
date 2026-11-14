@@ -1541,7 +1541,7 @@ CIV3_THISCALL(main_gui_draw_messages, 0) {
 	const uint32_t turn_jgl = civ3::Surface(c, civ3::globals::turn_window + civ3::Form::surface_at).jgl_surface();
 	const uint32_t turn_clear = clear_of(turn_jgl);
 	civ3::method_at(c, depth, civ3_surface_reset_links, surface);
-	const auto own_jgl = [&] { return civ3::Surface(c, surface).jgl_surface(); };
+	const auto own_jgl = [&] { return civ3::Surface(c, surface).jgl_surface().get(); };
 	civ3::method_at(c, depth, civ3_form_fill_area, self, {box, clear_of(own_jgl())});
 	if (const uint32_t jgl = own_jgl()) civ3::virtual_at(c, depth, jgl, civ3::jgl_surface::get_clip, {clip});
 	civ3::method_at(c, depth, civ3_surface_set_clip, surface, {box});
@@ -2085,7 +2085,7 @@ CIV3_THISCALL(main_gui_draw_navigator, 5) {
 	if (!gui.open()) return c.eax;
 	if (static_cast<uint8_t>(A(4))) civ3::call_at(c, 8, civ3_request_redraw);
 	const auto map_box = [&](uint32_t k) { return static_cast<int32_t>(rc::rd32(c.mem, gui_box(c, self, 0) + 4 * k)); };
-	auto nav = gui.navigator_rect();
+	civ3::Array<civ3::Field<int32_t>, 4> nav = gui.navigator_rect();
 	nav[0] = map_box(0) + 0x1a;
 	nav[1] = map_box(1) + 0xc;
 	nav[2] = map_box(2) - 0x1a;

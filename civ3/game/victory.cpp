@@ -771,7 +771,7 @@ struct Check {
 		for (int32_t p = 1; p < player_count; ++p) {
 			const Player pl = player_at(c, p);
 			if (!in_game(c, pl.id())) continue;
-			const auto needed = civ3::the_scenario(c).rules().spaceship_parts();
+			const civ3::Ptr<civ3::Field<int32_t>> needed = civ3::the_scenario(c).rules().spaceship_parts();
 			int32_t j = 0;
 			for (; j < parts; ++j) {
 				const int32_t have = pl.spaceship_parts()[u32(j)];

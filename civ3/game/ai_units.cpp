@@ -1673,7 +1673,7 @@ void ai_army(Cpu& c, Unit u) {
 	const int32_t land = direct_at<map::tile>(c, depth, map, index_of(map, u.x(), u.y())).landmass_of(c);
 	const gaddr<int32_t> dx(c.esp - 0x10), dy(c.esp - 0xc), near_length(c.esp - 0x14), far_length(c.esp - 4);
 	const civ3::TradeNet net(c, globals::trade_net);
-	const auto flags = [&] { return the_game(c).flags(); };
+	const auto flags = [&] { return the_game(c).flags().get(); };
 	const auto tile_at = [&](int32_t x, int32_t y) { return direct_at<map::tile>(c, depth, map, index_of(map, x, y)); };
 	const auto inside = [&](int32_t x, int32_t y) { return x >= 0 && x < map.width() && y >= 0 && y < map.height(); };
 	const auto path = [&](int32_t x, int32_t y, uint32_t how, gaddr<int32_t> out) {
@@ -1837,7 +1837,7 @@ void ai_defence(Cpu& c, Unit u) {
 	const gaddr<int32_t> dx(c.esp - 0x14), dy(c.esp - 0x10), near_length(c.esp - 4), length(c.esp - 0x2c);
 	const civ3::TradeNet net(c, globals::trade_net);
 	const Player owner = player_at(u.owner(), c);
-	const auto flags = [&] { return the_game(c).flags(); };
+	const auto flags = [&] { return the_game(c).flags().get(); };
 	const auto tile_at = [&](int32_t x, int32_t y) { return direct_at<map::tile>(c, depth, map, index_of(map, x, y)); };
 	const auto inside = [&](int32_t x, int32_t y) { return x >= 0 && x < map.width() && y >= 0 && y < map.height(); };
 	const auto path = [&](int32_t x, int32_t y, uint32_t how, gaddr<int32_t> out) {
@@ -2144,7 +2144,7 @@ void ai_offence(Cpu& c, Unit u) {
 	const gaddr<int32_t> dx(c.esp - 0xc), dy(c.esp - 8), length(c.esp - 0x28), far_length(c.esp - 0x10);
 	const civ3::TradeNet net(c, globals::trade_net);
 	const Player owner = player_at(u.owner(), c);
-	const auto flags = [&] { return the_game(c).flags(); };
+	const auto flags = [&] { return the_game(c).flags().get(); };
 	const auto tile_at = [&](int32_t x, int32_t y) { return direct_at<map::tile>(c, depth, map, index_of(map, x, y)); };
 	const auto here = [&] { return tile_at(u.x(), u.y()); };
 	const auto inside = [&](int32_t x, int32_t y) { return x >= 0 && x < map.width() && y >= 0 && y < map.height(); };

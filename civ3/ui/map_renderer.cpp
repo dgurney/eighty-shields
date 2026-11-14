@@ -238,7 +238,7 @@ void map_renderer_draw_terrain(rc::Cpu& c, MapRenderer self, int32_t x, int32_t 
 	// The generator of the polar caps' pictures, a local where the
 	// original's frame has it, 4 below the return address.
 	const Random rng(c, c.esp - 4);
-	const auto map = [&] { return self.map(); };
+	const auto map = [&] () -> civ3::Map { return self.map(); };
 	const int32_t below = wrap_y(map(), y + 1);
 	if (x >= 0 && x < map().width() && below >= 0 && below < map().height()) {
 		const uint32_t art = call_virtual(c, tile_xy(c, map(), x, wrap_y(map(), y + 1)), Tile::get_art);

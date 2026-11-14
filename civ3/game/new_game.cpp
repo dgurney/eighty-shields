@@ -178,7 +178,7 @@ int32_t set_up(Cpu& c, int32_t mode) {
 	if (!static_cast<uint8_t>(call_at(c, depth, civ3_is_multiplayer)) && Field<uint8_t>(c.mem, globals::tutorial_on))
 		ng.difficulty() = 0;
 	if (generated) {
-		const auto world_size = [&] { return s.world_sizes()[u32(map.world().world_size())]; };
+		const auto world_size = [&] () -> civ3::biq::WorldSize { return s.world_sizes()[u32(map.world().world_size())]; };
 		const auto clamp = [&](int32_t v, uint32_t lo, uint32_t hi) {
 			return static_cast<int32_t>(call_at(c, depth, civ3_clamp_int, {u32(v), lo, hi}));
 		};

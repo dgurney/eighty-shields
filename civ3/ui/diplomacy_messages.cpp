@@ -118,8 +118,8 @@ void diplomacy_form_print_message(rc::Cpu& c, DiplomacyForm self, int32_t messag
 	// of the other's list to the player (theirs) or the player's to it.
 	const auto leader = [&] { param(method_at(c, depth, civ3_player_leader_name, player(c, self.other()).addr)); };
 	const auto offers = [&](TripleList list) { method_at(c, depth, civ3_diplomacy_form_param_offers, self.addr, {0, list.addr, 0}); };
-	const auto theirs = [&] { return self.their_offers()[u32(self.other())]; };
-	const auto ours = [&] { return self.our_offers()[u32(self.other())]; };
+	const auto theirs = [&] () -> civ3::TripleList { return self.their_offers()[u32(self.other())]; };
+	const auto ours = [&] () -> civ3::TripleList { return self.our_offers()[u32(self.other())]; };
 	switch (message) {
 	case 0x35: name("USERACCEPT"); break;
 	case 0x36: name("USERREJECT"); break;

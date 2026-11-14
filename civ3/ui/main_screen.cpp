@@ -1316,7 +1316,7 @@ int32_t main_screen_key_down(rc::Cpu& c, MainScreen self, int32_t ch, int32_t ke
 	};
 	const auto refresh = [&](uint32_t form) { virtual_at(c, depth, form, Window::refresh); };
 	const auto strategy = [&](uint32_t unit, uint32_t bit) { return (type_of(c, Unit(c, unit)).ai_strategies() >> bit) & 1; };
-	const auto unit_class = [&](uint32_t unit) { return type_of(c, Unit(c, unit)).unit_class(); };
+	const auto unit_class = [&](uint32_t unit) { return type_of(c, Unit(c, unit)).unit_class().get(); };
 	// The tile of a unit, by map_tile's index.
 	const auto tile_of = [&](uint32_t unit) {
 		const Unit u(c, unit);

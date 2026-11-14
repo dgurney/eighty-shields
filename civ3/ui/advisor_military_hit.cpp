@@ -225,7 +225,7 @@ void military_advisor_city_row_hit(rc::Cpu& c, uint32_t self, int32_t p, int32_t
 			}
 			const int32_t slot = i32(rc::rd32(c.mem, next));
 			if (list.slots().get() && slot >= 0 && slot <= list.last()) {
-				const auto s = list.slots()[u32(slot)];
+				const civ3::TileUnitSlot s = list.slots()[u32(slot)];
 				rc::wr32(c.mem, next, u32(s.next()));
 				id = s.unit();
 			} else {

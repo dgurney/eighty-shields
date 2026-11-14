@@ -130,7 +130,7 @@ bool tile_connected(Cpu& c, TradeNet net, City city, int32_t x, int32_t y) {
 // b joined to a, and then every two cities joined to a joined to each other.
 void join_connections(Cpu& c, TradeNet net, int32_t player, int32_t a, int32_t b) {
 	const uint32_t bit = 1u << (u32(player) & 31);
-	const auto conn = [&](int32_t i, int32_t j) { return net.connections()[u32(i)][u32(j)]; };
+	const auto conn = [&](int32_t i, int32_t j) -> civ3::Field<int32_t> { return net.connections()[u32(i)][u32(j)]; };
 	const auto join = [&](int32_t i, int32_t j) { conn(i, j) = static_cast<int32_t>(u32(conn(i, j).get()) | bit); };
 	const auto joined = [&](int32_t i, int32_t j) { return (u32(conn(i, j).get()) & bit) != 0; };
 	join(a, b);

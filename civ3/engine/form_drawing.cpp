@@ -209,7 +209,7 @@ CIV3_THISCALL(form_draw_frame_parts, 1) {
 		civ3::call_method(c, civ3_window_draw_frame_parts, form.addr, {u(which)});
 		return c.eax;
 	}
-	auto sprite = [&](FrameSprite i) { return form.frame_sprites()[i]; };
+	auto sprite = [&](FrameSprite i) { return form.frame_sprites()[i].get(); };
 	auto sw = [&](uint32_t sp) { return Sprite(c, sp).width().get(); };
 	auto sh = [&](uint32_t sp) { return Sprite(c, sp).height().get(); };
 	if (const uint32_t f = w.frame_surfaces()[0]; f && part(which, 0)) {

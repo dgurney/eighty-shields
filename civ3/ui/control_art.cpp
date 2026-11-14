@@ -184,7 +184,7 @@ void controls_load_art(rc::Cpu& c) {
 	});
 	// The exit box's background, whole, and its three states.
 	load(art, globals::str_exit_box_background, globals::loaded_exit_box_background, [&] {
-		const auto jgl = [&] { return Surface(c, art.surface()).jgl_surface(); };
+		const auto jgl = [&] { return Surface(c, art.surface()).jgl_surface().get(); };
 		const int32_t h = jgl() ? static_cast<int32_t>(virtual_at(c, depth, jgl(), jgl_surface::height)) : 0;
 		const int32_t w = jgl() ? static_cast<int32_t>(virtual_at(c, depth, jgl(), jgl_surface::width)) : 0;
 		cut(art, globals::exit_box_sprite, 0, 0, w, h);
@@ -234,7 +234,7 @@ void popup_paint_background(rc::Cpu& c, uint32_t window, gaddr<const char> text,
 	constexpr uint32_t depth = 0x20;
 	const uint32_t rect = c.esp - 0x10;
 	const Window w(c, window);
-	const auto jgl = [&] { return Surface(c, surface).jgl_surface(); };
+	const auto jgl = [&] { return Surface(c, surface).jgl_surface().get(); };
 	if (jgl()) virtual_at(c, depth, jgl(), jgl_surface::get_bounds, {rect});
 	method_at(c, depth, civ3_surface_set_style0, surface,
 	          {u32(w.title_colors()[0]), u32(w.title_colors()[1]), u32(w.title_colors()[2]), u32(w.title_colors()[3])});

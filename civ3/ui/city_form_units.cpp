@@ -201,7 +201,7 @@ void city_form_mouse_down(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
 	rc::wr32(c.mem, screen_y, u32(y));
 	method_at(c, depth, civ3_window_to_screen, self.addr, {screen_x, screen_y});
 	if (direct_at<city_form_click_tile>(c, depth, self, x, y)) return;
-	const auto box = self.citizens_box();
+	const civ3::Array<civ3::Field<int32_t>, 4> box = self.citizens_box();
 	if (!in_rect(c, depth, box, x, y)) return;
 	const int32_t index = direct_at<city_citizen_at>(c, depth, City(c, self.city()), x, y, UiRect(c, box.addr));
 	const City city(c, self.city());
@@ -239,7 +239,7 @@ void city_form_right_click(rc::Cpu& c, CityForm self, int32_t x, int32_t y) {
 	case 12: return pedia(globals::str_gcon_happy_faces);
 	default: break;
 	}
-	const auto citizens = self.citizens_box();
+	const civ3::Array<civ3::Field<int32_t>, 4> citizens = self.citizens_box();
 	if (in_rect(c, depth, citizens, x, y)) {
 		const uint32_t index = u32(direct_at<city_citizen_at>(c, depth, City(c, self.city()), x, y, UiRect(c, citizens.addr)));
 		direct_at<id_list::object>(c, depth, city().citizens(), s32(index));

@@ -371,7 +371,7 @@ void Choice::count() {
 // computes the one it keeps again, calls included.
 void Choice::want() {
 	using namespace civ3;
-	const auto flags = [&] { return owner.unknown_1600()[u32(int32_t{land})]; };
+	const auto flags = [&] { return owner.unknown_1600()[u32(int32_t{land})].get(); };
 	const int32_t here_10 = here[10] > 0 ? 1 : 0;
 	const int32_t enemy = enemy_near ? 1 : 0;
 	{
@@ -433,7 +433,7 @@ void Choice::want() {
 			if (p.unknown_1604()[u32(int32_t{land})] == 0 && tiles_of(land) >= 0x4b)
 				wanted[3] = minus(player_at(city.owner(), c).cities_on_landmass()[u32(int32_t{land})] > 2 ? 1 : 0, on_land[3]);
 		}
-		const auto mine = [&] { return player_at(city.owner(), c).cities_on_landmass()[u32(int32_t{land})]; };
+		const auto mine = [&] { return player_at(city.owner(), c).cities_on_landmass()[u32(int32_t{land})].get(); };
 		if (rivals_on_land > 0 && mine() < on_land[0] && mine() < on_land[1]) wanted[4] = 2;
 		if (direct_at<cities::size_level>(c, depth, city) == 2) {
 			const int32_t capital = city.id() == others<int32_t>(c, globals::players_capital, int32_t{city.owner()}) ? 1 : 0;
@@ -507,7 +507,7 @@ void Choice::want() {
 	}
 	if (plus(here[1], wars == 0 && site ? here[0] : 0) > 0 &&
 	    plus(player_at(city.owner(), c).city_count(), all[13]) < optimal_twice && (player_at(city.owner(), c).flags() & 4)) {
-		const auto mine = [&] { return player_at(city.owner(), c).cities_on_landmass()[u32(int32_t{land})]; };
+		const auto mine = [&] { return player_at(city.owner(), c).cities_on_landmass()[u32(int32_t{land})].get(); };
 		const int32_t settlers = on_land[13];
 		do {
 			if (settlers >= plus(mine(), 1)) break;

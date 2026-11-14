@@ -417,8 +417,8 @@ void governor_apply(rc::Cpu& c, Governor self, int32_t city_id, int32_t player, 
 				change(city);
 		}
 	};
-	builds_of([](City of) { return of.build_never(); }, Governor::never);
-	builds_of([](City of) { return of.build_often(); }, Governor::often);
+	builds_of([](City of) -> civ3::Field<uint32_t> { return of.build_never(); }, Governor::never);
+	builds_of([](City of) -> civ3::Field<uint32_t> { return of.build_often(); }, Governor::often);
 
 	// Each of the player's cities arranged anew.
 	const IdList cities = the_city_list(c);

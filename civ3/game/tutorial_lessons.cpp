@@ -186,20 +186,20 @@ void draw_pointers(rc::Cpu& c, Tutorial self) {
 	};
 	const auto middle = [&] { return (popup.right() - popup.left()) / 2 + popup.left(); };
 	if (self.showing()[0]) {
-		const auto b = form.production_box();
+		const civ3::Array<civ3::Field<int32_t>, 4> b = form.production_box();
 		const int32_t x1 = middle(), y1 = popup.bottom();
 		const int32_t x2 = (b[2] - b[0]) / 2 + b[0], y2 = (b[3] - b[1]) / 2 + b[1];
 		put(x1 - 5, y1, x2, form.unknown_687c()[1]);
 		direct_at<draw_pointer>(c, depth + 4, self, x1, y1, x2, y2, form.addr, box);
 	}
 	if (self.showing()[1]) {
-		const auto b = form.shields_stock_box();
+		const civ3::Array<civ3::Field<int32_t>, 4> b = form.shields_stock_box();
 		const int32_t x1 = middle() + 0xf, y1 = popup.bottom();
 		put(x1 - 5, y1, b[0], form.unknown_687c()[1]);
 		direct_at<draw_pointer>(c, depth, self, x1, y1, b[0], b[1], form.addr, box);
 	}
 	if (self.showing()[2]) {
-		const auto b = form.citizens_box();
+		const civ3::Array<civ3::Field<int32_t>, 4> b = form.citizens_box();
 		const int32_t x1 = middle(), y1 = popup.bottom();
 		const int32_t x2 = (b[2] - b[0]) / 2 + b[0], y2 = b[1];
 		put(x1 - 5, y1, x2, y2);

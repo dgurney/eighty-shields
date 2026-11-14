@@ -319,7 +319,7 @@ void civ3::biq::read_terrains(Cpu& c, Scenario s, gaddr<CrtFile> stream) {
 	s.old_format() = 0;
 	direct_at<crt::fread>(c, depth, count_at, 4u, 1u, stream);
 	const int32_t count = static_cast<int32_t>(rc::rd32(c.mem, count_at));
-	const auto terrain = [&](uint32_t index) { return s.terrains()[index]; };
+	const auto terrain = [&](uint32_t index) -> civ3::biq::Terrain { return s.terrains()[index]; };
 	const auto read = [&](uint32_t index) {
 		method_at(c, depth, civ3_terrain_read, terrain(index).addr, {stream.addr});
 	};

@@ -438,7 +438,7 @@ uint32_t unit_to_disband(Cpu& c, Player p) {
 		if (direct_at<units::escortee>(c, depth, u) != -1 && !direct_at<tile::has_city>(c, depth, tile())) continue;
 		if (direct_at<units::has_ability>(c, depth, u, 0x1d) || direct_at<units::has_ability>(c, depth, u, 0xd)) continue;
 		const int32_t land = tile().landmass_of(c);
-		const auto landmass_bits = [&] { return p.unknown_1600()[u32(land)]; };
+		const auto landmass_bits = [&] { return p.unknown_1600()[u32(land)].get(); };
 		const biq::UnitType type = Ptr<biq::UnitType>(c.mem, globals::scenario_unit_types)[u32(u.type())];
 
 		int32_t v = 10000;
@@ -690,7 +690,7 @@ void recompute_landmasses(Cpu& c, Player p, bool targets) {
 	constexpr uint32_t depth = 0x1c;
 	const Map map = the_map(c);
 	const IdList units = the_unit_list(c);
-	const auto bits = [&](int32_t land) { return p.unknown_1600()[u32(land)]; };
+	const auto bits = [&](int32_t land) -> civ3::Field<int32_t> { return p.unknown_1600()[u32(land)]; };
 	for (int32_t land = 0; land < continent_count(map); ++land) {
 		bits(land) = bits(land) & ~landmass_threatened;
 		if (p.cities_on_landmass()[u32(land)] > 0) {

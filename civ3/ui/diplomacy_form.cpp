@@ -252,7 +252,7 @@ void diplomacy_form_reset_our_message_choices(rc::Cpu& c, DiplomacyForm self) {
 	};
 	const auto byte = [&](uint32_t at) { return rc::rd8(c.mem, self.addr + at) != 0; };
 	const auto me = [&] { return player(c, static_cast<int32_t>(rc::rd32(c.mem, globals::screen_player))); };
-	const auto other = [&] { return self.other(); };
+	const auto other = [&] { return self.other().get(); };
 	const auto offers = [&](uint32_t at) {
 		return self.addr + at + u32(other()) * DiplomacyForm::offer_list_size;
 	};

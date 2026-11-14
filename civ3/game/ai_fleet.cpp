@@ -376,7 +376,7 @@ void ai_cruise_missile(Cpu& c, Unit u) {
 	constexpr uint32_t depth = 0x24;
 	const auto [x, y] = best_in_range(
 	    c, depth, u.x(), u.y(), gaddr<int32_t>(c.esp - 8), gaddr<int32_t>(c.esp - 4),
-	    [&] { return type_of(c, u.type()).bombard_range(); },
+	    [&] { return type_of(c, u.type()).bombard_range().get(); },
 	    [&](int32_t tx, int32_t ty) { return direct_at<ai_strike_value>(c, depth, u, tx, ty); });
 	method_at(c, depth, civ3_unit_set_escortee, u.addr, {~0u});
 	if (x != -1) direct_at<units::bombard>(c, depth, u, x, y);
@@ -393,7 +393,7 @@ void ai_nuke(Cpu& c, Unit u) {
 	const Map map = the_map(c);
 	const auto [x, y] = best_in_range(
 	    c, depth, u.x(), u.y(), gaddr<int32_t>(c.esp - 8), gaddr<int32_t>(c.esp - 4),
-	    [&] { return type_of(c, u.type()).bombard_range(); },
+	    [&] { return type_of(c, u.type()).bombard_range().get(); },
 	    [&](int32_t tx, int32_t ty) {
 		    const City city = direct_at<map::city_at>(c, depth, tx, ty);
 		    if (!city || city.owner() == u.owner()) return 0;
@@ -547,7 +547,7 @@ void ai_air_transport(Cpu& c, Unit u) {
 	if (direct_at<can_airdrop>(c, depth, u)) {
 		const auto [x, y] = best_in_range(
 		    c, depth, u.x(), u.y(), gaddr<int32_t>(c.esp - 0xc), gaddr<int32_t>(c.esp - 8),
-		    [&] { return type_of(c, u.type()).operational_range(); },
+		    [&] { return type_of(c, u.type()).operational_range().get(); },
 		    [&](int32_t tx, int32_t ty) {
 			    if (direct_at<ai_air_danger_at>(c, depth, u, tx, ty)) return 0;
 			    return direct_at<ai_airdrop_value>(c, depth, u, tx, ty);
@@ -765,7 +765,7 @@ void ai_air_defence(Cpu& c, Unit u) {
 	if (threat(u.x(), u.y()) > guards) return air_guard(c, u, depth);
 	const auto [x, y] = best_in_range(
 	    c, depth, u.x(), u.y(), gaddr<int32_t>(c.esp - 8), gaddr<int32_t>(c.esp - 4),
-	    [&] { return type_of(c, u.type()).operational_range(); },
+	    [&] { return type_of(c, u.type()).operational_range().get(); },
 	    [&](int32_t bx, int32_t by) {
 		    const int32_t value = direct_at<ai_bombard_value>(c, depth, u, bx, by, 1u);
 		    const int32_t danger = direct_at<ai_air_danger_at>(c, depth, u, bx, by);
@@ -1383,7 +1383,7 @@ void ai_naval_power(Cpu& c, Unit u) {
 		const int32_t side = plus(times(range, 2), 1);
 		return times(side, side);
 	};
-	const auto bombard_range = [&] { return type_of(c, u.type()).bombard_range(); };
+	const auto bombard_range = [&] { return type_of(c, u.type()).bombard_range().get(); };
 	const auto bombards = [&] { return type_of(c, u.type()).bombard_strength() > 0 && !ability(3); };
 	const auto home_of = [&](int32_t k) {
 		return City{c.mem, cities.object(Field<int32_t>(c.mem, others<uint32_t>(c, globals::players_unknown_1608, u.owner()) + u32(k) * 4))};

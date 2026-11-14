@@ -430,7 +430,7 @@ void start_players(Cpu& c, int32_t count, gaddr<int32_t> civs, int32_t screen_ci
 
 	// Which players of the game have a start location and a civilization.
 	uint8_t placed[32] = {};
-	const auto start_at = [&](int32_t i) { return map.start_locations()[u32(i)]; };
+	const auto start_at = [&](int32_t i) -> civ3::Field<int32_t> { return map.start_locations()[u32(i)]; };
 	if (hotseat) {
 		// The people first (the last of them is the screen player), then
 		// the AIs of a chosen civilization, then those of a random one.

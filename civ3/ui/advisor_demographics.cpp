@@ -579,7 +579,7 @@ void demographics_button(rc::Cpu& c, D self, int32_t id) {
 }
 
 void demographics_rank_cities(rc::Cpu& c, Demographics self) {
-	const auto best = self.best_cities();
+	const civ3::Array<civ3::Field<int32_t>, 5> best = self.best_cities();
 	for (uint32_t k = 0; k < 5; ++k) best[k] = -1;
 	const IdList cities = the_city_list(c);
 	// Its owner's culture in it.

@@ -43,7 +43,7 @@ bool on_map(const Map& map, int32_t x, int32_t y) { return x >= 0 && x < map.wid
 // The original's tile_units_get inlined with `next` in a register.
 int32_t step(const TileUnits& list, int32_t slot, int32_t& next) {
 	if (list.slots().get() && slot >= 0 && slot <= list.last()) {
-		const auto s = list.slots()[static_cast<uint32_t>(slot)];
+		const civ3::TileUnitSlot s = list.slots()[static_cast<uint32_t>(slot)];
 		next = s.next();
 		return s.unit();
 	}

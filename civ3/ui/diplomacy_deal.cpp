@@ -84,7 +84,7 @@ void say_any(rc::Cpu& c, uint32_t depth, DiplomacyForm self, int32_t message, in
 // A count of a player's relations toward another raised to `value`: sent
 // in a network game, else set.
 void set_relation(rc::Cpu& c, uint32_t depth, int32_t from, int32_t to, uint32_t which, int32_t add) {
-	const auto count = [&] { return player(c, u32(from)).relations()[u32(to)][which]; };
+	const auto count = [&] () -> civ3::Field<int32_t> { return player(c, u32(from)).relations()[u32(to)][which]; };
 	const int32_t value = static_cast<int32_t>(u32(count()) + u32(add));
 	if (multiplayer(c, depth))
 		method_at(c, depth, civ3_mp_send_relation, globals::mp_object, {u32(from), u32(to), which, u32(value)});
