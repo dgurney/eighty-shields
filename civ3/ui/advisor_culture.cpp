@@ -857,8 +857,10 @@ void culture_advisor_sort(rc::Cpu& c, Form self) {
 // is unread.
 uint32_t culture_compare_text(rc::Cpu& c, uint32_t, int32_t mine, int32_t theirs) {
 	Field<int32_t> value(c.mem, globals::advice_value);
-	if (theirs * 4 < mine * 3) value = 0;
-	else if (mine * 4 - theirs * 3 != 0 && theirs * 3 <= mine * 4) value = 2;
+	// The products wrap, as the original's lea and shl do.
+	const auto times = [](int32_t v, uint32_t k) { return s32(u32(v) * k); };
+	if (times(theirs, 4) < times(mine, 3)) value = 0;
+	else if (s32(u32(times(mine, 4)) - u32(times(theirs, 3))) != 0 && times(theirs, 3) <= times(mine, 4)) value = 2;
 	const int32_t k = direct<culture::opinion>(c, mine, theirs);
 	return rc::rd32(c.mem, globals::scenario_cultures) + 4 + u32(k) * 0x5c;
 }

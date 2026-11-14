@@ -306,7 +306,7 @@ CIV3_THISCALL(campaign_record_read, 1) {
 	r.io().set_block(c, r.count().addr, r.count().addr, 4);
 	n += civ3::call_method(c, civ3_dataio_read, r.addr, {bytes + n});
 	const CampaignEntry fill = temporary(c, at);
-	const uint32_t target = static_cast<uint32_t>(r.count().get() + spare);
+	const uint32_t target = static_cast<uint32_t>(r.count().get()) + static_cast<uint32_t>(spare);
 	const CampaignEntries v = r.entries();
 	const uint32_t have = static_cast<uint32_t>(vector_size(v));
 	if (have < target) insert(c, v, v.last().get(), target - have, fill.addr);

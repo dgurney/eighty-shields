@@ -24,6 +24,7 @@ namespace civ3::ui {
 namespace {
 
 uint32_t u32(int32_t v) { return static_cast<uint32_t>(v); }
+int32_t s32(uint32_t v) { return static_cast<int32_t>(v); }
 
 // The frame of the words' functions: the line's parse position and
 // advisors_evaluate's two results, below the entry esp; the calls go
@@ -188,7 +189,9 @@ int32_t military_weight(rc::Cpu& c, Unit u) {
 	const int32_t defence = direct_at<units::defence_strength>(c, depth, u);
 	const int32_t bombard = the_scenario(c).unit_types()[u32(u.type())].bombard_strength();
 	const int32_t attack = direct_at<units::attack_strength>(c, depth, u);
-	return attack * attack_hp * 3 + bombard + (bonus + 100) * defence * defence_hp / 100 * 2;
+	// The products and sums wrap, as the original's imul and add do.
+	const int32_t fortified = s32((u32(bonus) + 100u) * u32(defence) * u32(defence_hp)) / 100;
+	return s32(u32(attack) * u32(attack_hp) * 3u + u32(bombard) + u32(fortified) * 2u);
 }
 } // namespace
 
@@ -222,12 +225,14 @@ bool military_advisor_advice(rc::Cpu& c, AdvisorWords self, uint32_t text) {
 		for (int32_t k = 0; k <= units.last(); ++k) {
 			const Unit u = find_unit(units, k);
 			if (!u) continue;
-			if (u.owner() == shown()) theirs += military_weight(c, u);
-			else if (u.owner() == static_cast<int32_t>(rc::rd32(c.mem, globals::screen_player))) mine += military_weight(c, u);
+			if (u.owner() == shown()) theirs = s32(u32(theirs) + u32(military_weight(c, u)));
+			else if (u.owner() == static_cast<int32_t>(rc::rd32(c.mem, globals::screen_player)))
+				mine = s32(u32(mine) + u32(military_weight(c, u)));
 		}
-		return skipping(mine < theirs * 4 / 5   ? globals::str_militaryadvicerank_weak
-		                : theirs < mine * 4 / 5 ? globals::str_militaryadvicerank_strong
-		                                        : globals::str_militaryadvicerank_average);
+		const auto four_fifths = [](int32_t v) { return s32(u32(v) * 4u) / 5; };
+		return skipping(mine < four_fifths(theirs)   ? globals::str_militaryadvicerank_weak
+		                : theirs < four_fifths(mine) ? globals::str_militaryadvicerank_strong
+		                                             : globals::str_militaryadvicerank_average);
 	}
 	case 1: {
 		const int32_t cities = me().city_count();
