@@ -536,10 +536,6 @@ int32_t can_move_to_adjacent_tile(rc::Cpu& c, Unit u, int32_t direction, bool am
 // The same of a teleport to (x, y) (0x005c40e0): without the direction, the
 // amphibious attack, a city's hidden nationality and its 0x0a.
 int32_t can_teleport_to(rc::Cpu& c, Unit u, int32_t x, int32_t y);
-// Whether `passenger` can board it, a transport of the same owner on the
-// passenger's tile: room for it and what it carries, its class against the
-// transport's restrictions (aircraft, foot units, tactical missiles), an army
-// only into an army.
 // The units it can carry: its type's capacity, one more for an army of an
 // owner with a small wonder of flag 4.
 int32_t capacity(rc::Cpu& c, Unit u);
@@ -559,6 +555,10 @@ bool terrain_impassable(rc::Cpu& c, Unit u, int32_t terrain);
 // Whether it can attack from a transport onto the land: an amphibious unit
 // with an attack, that has not attacked yet, has blitz, or `again` allows it.
 bool can_attack_ashore(rc::Cpu& c, Unit u, bool again);
+// Whether `passenger` can board it, a transport of the same owner on the
+// passenger's tile: room for it and what it carries, its class against the
+// transport's restrictions (aircraft, foot units, tactical missiles), an army
+// only into an army.
 bool can_load(rc::Cpu& c, Unit transport, Unit passenger);
 // A transport on (x, y) that it can board, or none: the first, or with `ask`
 // for the player at the screen the one the player picks among several.
@@ -834,6 +834,8 @@ bool try_flying_over_tile(rc::Cpu& c, Unit u, int32_t x, int32_t y);
 // home.
 Unit upgrade(rc::Cpu& c, Unit u, bool free);
 void disband(rc::Cpu& c, Unit u);
+// The culture its sacrifice gives the city it stands in.
+int32_t sacrifice_culture(rc::Cpu& c, Unit u);
 // Its sacrifice in the city it stands in (of a race not its owner's, a
 // unit not a flag's, with hit points left, of an owner but the barbarians
 // who knows a tech of flag 0x100000): the city's culture for its owner
@@ -842,8 +844,6 @@ void disband(rc::Cpu& c, Unit u);
 // network game, whose unit stays at full hit points; others go), the
 // owner's culture more by the same and the screen player told
 // SACRIFICE_REPORT. Whether it was.
-// The culture its sacrifice gives the city it stands in.
-int32_t sacrifice_culture(rc::Cpu& c, Unit u);
 bool sacrifice(rc::Cpu& c, Unit u);
 void join_city(rc::Cpu& c, Unit u, City city);
 void hurry_production(rc::Cpu& c, Unit u);

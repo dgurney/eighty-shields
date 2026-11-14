@@ -740,16 +740,13 @@ pub fn value(cx: &mut Cx, k: &Kind, edge: Option<usize>) -> Result<Val, GenError
     Ok(Val::Int(v))
 }
 
-/// A teleport from a city (city_can_teleport): the unit's type lists some of the world's buildings as its
-/// telepads and has the teleport action, as a scenario's PRTO record gives them (unit_type_read), and the city
-
-/// An item of the right-click menu's units (main_screen.h's MenuUnitItem) as menu_unit_item_construct makes
-/// it: one of the world's units, now and then none (the menu's empty items), the containers it is in, one in
-/// another, whether one is an army, whether its type has ability 0xd, and whether it has no orders.
 // The barbarians' tribes' names that a unit's line can name (menu-unit-item-text).
 const TRIBE_NAMES: i64 = 0x4C;
 
-/// An item of one of the world's units, or (but `with_unit`) of none.
+/// An item of the right-click menu's units (main_screen.h's MenuUnitItem) as menu_unit_item_construct makes
+/// it: one of the world's units, now and then none (the menu's empty items; never with `with_unit`), the
+/// containers it is in, one in another, whether one is an army, whether its type is a flag unit (ability
+/// 0xd), and whether it has no orders.
 pub fn menu_item(cx: &mut Cx, with_unit: bool) -> [u8; 0xC] {
     let q = cx.ctx.get::<Query>().expect("a command's world").clone();
     let types = cx.ctx.get::<UnitRules>().expect("a command's world").types;
@@ -817,6 +814,8 @@ struct MenuItems {
     last: i64,
 }
 
+/// A teleport from a city (city_can_teleport): the unit's type lists some of the world's buildings as its
+/// telepads and has the teleport action, as a scenario's PRTO record gives them (unit_type_read), and the city
 /// may have teleported a unit this turn (0x004c0ff0 counts it, the upkeep clears it at 0x004be999).
 pub fn city_telepads(cx: &mut Cx, city: i64) -> Result<(), GenError> {
     let q = cx.ctx.get::<Query>().expect("a command's world").clone();

@@ -106,8 +106,6 @@ void mp_send_goals(rc::Cpu& c, uint32_t self, int32_t p);
 // Slot 0x170: the science advisor's.
 int32_t tech_tree_advisor(rc::Cpu& c, uint32_t self);
 
-// The scalar deleting destructor (slot 0), and its second vtable's entry
-// (0x0066f408's slot 0xc), which holds the form's surface.
 // Its rows made anew for the player and era shown (0x005a71a0): each
 // tech's, off the chart unless of the era and reachable by the player, and
 // the player's goals numbered by their order in its ring, their count kept.
@@ -141,6 +139,8 @@ void tech_tree_draw_box(rc::Cpu& c, uint32_t self, int32_t tech);
 // Its constructor and destructor (the global tech_tree's).
 uint32_t tech_tree_construct(rc::Cpu& c, uint32_t self);
 void tech_tree_destruct(rc::Cpu& c, uint32_t self);
+// The scalar deleting destructor (slot 0), and its second vtable's entry
+// (0x0066f408's slot 0xc), which holds the form's surface.
 uint32_t tech_tree_delete(rc::Cpu& c, uint32_t self, uint32_t flags);
 uint32_t tech_tree_delete_from_surface(rc::Cpu& c, uint32_t surface, uint32_t flags);
 

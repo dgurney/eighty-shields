@@ -274,8 +274,6 @@ int32_t research_cost(rc::Cpu& c, Player p, int32_t t, bool full) {
 	return base > hi ? hi : base;
 }
 
-// The turns of research to a tech at its science (`left`: less the bulbs
-// it has, for the tech it researches), at least 1; 9999 without science.
 int32_t research_income(rc::Cpu& c, Player p) {
 	int32_t sci = 0;
 	for (int32_t i = 0; i <= the_city_list(c).last(); ++i) {
@@ -292,6 +290,8 @@ int32_t research_income(rc::Cpu& c, Player p) {
 	return sci;
 }
 
+// The turns of research to a tech at its science (`left`: less the bulbs
+// it has, for the tech it researches), at least 1; 9999 without science.
 int32_t research_turns(rc::Cpu& c, Player p, int32_t t, bool left) {
 	if (t == -1) return 0;
 	const int32_t sci = direct<research_income>(c, p);

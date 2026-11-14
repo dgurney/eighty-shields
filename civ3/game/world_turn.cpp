@@ -425,18 +425,6 @@ void resource_upkeep(rc::Cpu& c) {
 	}
 }
 
-// The volcanoes and global warming. Outside a network game, the years
-// since the game's date of the last volcanoes' turn (at most 50) give each
-// volcano its chance: a dormant one starts smoking at a draw of the GAME's
-// eruption period below them (1 to 4 stages), a smoking one goes on, the
-// fourth erupts, its lava flowing to up to three neighbours (likelier
-// beside a flow already), and the game's date becomes now's. Then the
-// world's pollution (its cities' and the game's 0x40 squared) sets the
-// warming level against its tiles, and as many times as a tenth of it
-// (and one), at a draw of the tiles below it, a random land tile turns to
-// the terrain it warms to, told where the person sees it. Now's date, the
-// lava's neighbours' offsets and a value for the lava's vector are locals
-// below the entry esp, at the original's places.
 // Lava over (x, y): its roads, railroads, mines, irrigation, fortress,
 // barricade and airbase, outpost and radar tower gone, pollution on land,
 // a city on it razed and the units on it lost, each told to the screen
@@ -499,6 +487,18 @@ void volcano_lava(rc::Cpu& c, int32_t x, int32_t y) {
 	}
 }
 
+// The volcanoes and global warming. Outside a network game, the years
+// since the game's date of the last volcanoes' turn (at most 50) give each
+// volcano its chance: a dormant one starts smoking at a draw of the GAME's
+// eruption period below them (1 to 4 stages), a smoking one goes on, the
+// fourth erupts, its lava flowing to up to three neighbours (likelier
+// beside a flow already), and the game's date becomes now's. Then the
+// world's pollution (its cities' and the game's 0x40 squared) sets the
+// warming level against its tiles, and as many times as a tenth of it
+// (and one), at a draw of the tiles below it, a random land tile turns to
+// the terrain it warms to, told where the person sees it. Now's date, the
+// lava's neighbours' offsets and a value for the lava's vector are locals
+// below the entry esp, at the original's places.
 void climate(rc::Cpu& c) {
 	constexpr uint32_t depth = 0xc0;
 	const uint32_t dx = c.esp - 0xa0, dy = c.esp - 0x9c;

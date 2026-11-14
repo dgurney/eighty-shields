@@ -848,8 +848,6 @@ void map_renderer_free_resource_sprites(rc::Cpu& c, MapRenderer self) {
 	}
 }
 
-// A surface with the base's vtable, no grid nor range shown, both colours
-// none (-1), no tile to show the range around and no map.
 // The base's destructor: its surface's, which it is (a jump to it).
 void map_renderer_base_destruct(rc::Cpu& c, MapRenderer self) { call_method(c, civ3_surface_destruct, self.addr); }
 
@@ -861,6 +859,8 @@ MapRenderer map_renderer_base_delete(rc::Cpu& c, MapRenderer self, uint32_t flag
 	return self;
 }
 
+// A surface with the base's vtable, no grid nor range shown, both colours
+// none (-1), no tile to show the range around and no map.
 MapRenderer map_renderer_base_construct(rc::Cpu& c, MapRenderer self) {
 	call_method(c, civ3_surface_construct, self.addr);
 	self.vtable() = globals::map_renderer_base_vtable;

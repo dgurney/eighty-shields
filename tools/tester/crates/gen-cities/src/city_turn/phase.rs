@@ -181,7 +181,6 @@ pub const JOB_SIZE: i64 = 0x74;
 pub const JOB_TECH: i64 = 0x48;
 pub const JOB_RESOURCES: i64 = 0x4C;
 
-/// A real GAME record's object, each file's (real_biq::game_setup), once.
 /// The GAME section's start date and time scale, a real scenario's, which a turn's date reads.
 pub(super) fn real_time_scale(cx: &mut Cx) {
     if GAMES.is_empty() {
@@ -198,6 +197,7 @@ pub(super) fn real_time_scale(cx: &mut Cx) {
     }
 }
 
+/// A real GAME record's object, each file's (real_biq::game_setup), once.
 static GAMES: LazyLock<Vec<Vec<u8>>> = LazyLock::new(|| real_biq::file_records("GAME").iter().filter_map(|b| real_biq::game_setup(b)).map(|g| g.0).collect());
 /// The real TECH records in memory, and those of them with flags (a few techs of a scenario's have each
 /// one), once.

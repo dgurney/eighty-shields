@@ -52,7 +52,6 @@ void culture_advisor_sort(rc::Cpu& c, Form self);
 // Which advisor it is (slot 0x170), and whether it keeps its art (0x31c9).
 int32_t culture_advisor_kind(rc::Cpu& c, Form self);
 uint8_t culture_advisor_keeps_art(rc::Cpu& c, Form self);
-// Its scalar deleting destructor, and the same from its surface's place.
 // How a culture compares with another's (its text), and the parameters of
 // the cultural advisor's words (CULTURALADVICEOPINION, WONDER,
 // IMPROVEMENT); whether each has something to speak of.
@@ -63,6 +62,7 @@ bool culture_advisor_improvement_advice(rc::Cpu& c, uint32_t self);
 // Its constructor and destructor (the global culture_advisor's).
 Form culture_advisor_construct(rc::Cpu& c, Form self);
 void culture_advisor_destruct(rc::Cpu& c, Form self);
+// Its scalar deleting destructor, and the same from its surface's place.
 uint32_t culture_advisor_delete(rc::Cpu& c, Form self, int32_t flags);
 uint32_t culture_advisor_delete_from_surface(rc::Cpu& c, uint32_t surface, int32_t flags);
 

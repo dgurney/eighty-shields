@@ -296,11 +296,6 @@ pub fn bits(label: &str) -> i64 {
         .unwrap_or_else(|| panic!("no mask of {label} in limits.toml"))
 }
 
-/// The record's names of an override's args, globals and thread fields
-/// (parse_args' order): eax, ecx or edx, s<n> for the n-th stack dword,
-/// g:<global> (overrides.toml's key), and None for what the record has not (the
-/// x87's, a 64-bit pair, the thread's). `args` are overrides.toml's texts,
-/// `globals` the globals' keys.
 /// The size each of `inputs`' values is recorded at (civ3/state/value_hash.cpp's
 /// ranges_call, which takes `recomp ranges probes`' sizes): a global's own size up to
 /// a dword, where its name has no offset, and a dword for the others, the registers'
@@ -312,6 +307,11 @@ pub fn input_sizes(args: usize, globals: &[&str], thread: usize, size: impl Fn(&
     out
 }
 
+/// The record's names of an override's args, globals and thread fields
+/// (parse_args' order): eax, ecx or edx, s<n> for the n-th stack dword,
+/// g:<global> (overrides.toml's key), and None for what the record has not (the
+/// x87's, a 64-bit pair, the thread's). `args` are overrides.toml's texts,
+/// `globals` the globals' keys.
 pub fn inputs(args: &[&str], globals: &[&str], thread: usize) -> Vec<Option<String>> {
     let mut out = Vec::with_capacity(args.len() + globals.len() + thread);
     let mut slot = 0;

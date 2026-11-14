@@ -33,10 +33,6 @@ void trade_reset(rc::Cpu& c, uint32_t self);
 // Slot 0xe8: a button: close (10).
 void trade_button(rc::Cpu& c, uint32_t self, int32_t id);
 
-// The three scroll bars set to what the lists hold.
-// The civilizations it may list (met, or any in debug mode outside a
-// network game) that trade no resource with the player and have a trade
-// route with it (0x005ad4c0), or none (0x005ad5b0).
 // What the pointer at (x, y) is over in the received resources' row
 // (0x005adb20): each good the player uses that it receives, each of its
 // tiles of it on the trade network past those it offers away, an icon's
@@ -72,8 +68,12 @@ bool trade_explain_city(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool pr
 // good and the seller), unless it is the one shown. Whether it was over a
 // box of a civilization with a route, or one without.
 bool trade_explain_civ(rc::Cpu& c, uint32_t self, int32_t x, int32_t y, bool pressed);
+// The counts of the civilizations it may list (met, or any in debug mode
+// outside a network game) that trade no resource with the player and have a
+// trade route with it (0x005ad4c0), or none (0x005ad5b0).
 int32_t trade_count_routed(rc::Cpu& c, uint32_t self);
 int32_t trade_count_no_route(rc::Cpu& c, uint32_t self);
+// The three scroll bars set to what the lists hold (0x005ab680).
 void trade_arrange(rc::Cpu& c, uint32_t self);
 
 // Slot 0x58: its own drawing.
@@ -118,8 +118,6 @@ void trade_wheel(rc::Cpu& c, uint32_t self, int32_t delta, int32_t x, int32_t y)
 // Slot 0x174: whether it holds the screen, for diplomacy.
 uint8_t trade_busy(rc::Cpu& c, uint32_t self);
 
-// The scalar deleting destructor (slot 0), and its second vtable's entry
-// (0x0066f73c's slot 0xc), which holds the form's surface.
 // The parameters of the trade advisor's words (TRADEADVICEMORE, ROUTE,
 // EMBARGO), and the condition of WEHAVENOTHING; and the copies of a good a
 // player has to spare for another (trade_net_resource_amount).
@@ -131,6 +129,8 @@ uint32_t trade_net_resource_amount(rc::Cpu& c, uint32_t self, int32_t good, int3
 // Its constructor and destructor (the global trade_advisor's).
 uint32_t trade_construct(rc::Cpu& c, uint32_t self);
 void trade_destruct(rc::Cpu& c, uint32_t self);
+// The scalar deleting destructor (slot 0), and its second vtable's entry
+// (0x0066f73c's slot 0xc), which holds the form's surface.
 uint32_t trade_delete(rc::Cpu& c, uint32_t self, uint32_t flags);
 uint32_t trade_delete_from_surface(rc::Cpu& c, uint32_t surface, uint32_t flags);
 

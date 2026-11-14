@@ -534,11 +534,6 @@ struct MainGui : View<MainGui, MainGuiLayout> {
 
 namespace ui {
 
-// A message of the script's `key` shown on the map at (`x`, `y`)
-// (0x004ed220), with the sound 0x17: in the first slot that
-// shows none or whose message has been shown its time (that one hidden
-// first); none where all 50 show one still. `flag` is the show's
-// (map_message_show) [guess: whether it centres the map on it].
 // A map message's methods (civ3/ui/map_messages.cpp): its show above
 // (x, y) of the script's text under `key`, waiting out its first second
 // where `wait` asks (0x004d7810); its drawing on `surface`, shaded from the
@@ -554,6 +549,11 @@ uint32_t map_message_rect(rc::Cpu& c, MapMessage self);
 uint32_t map_message_first_second(rc::Cpu& c, uint32_t message);
 uint32_t map_message_time_restart(rc::Cpu& c, uint32_t message);
 
+// A message of the script's `key` shown on the map at (`x`, `y`)
+// (0x004ed220), with the sound 0x17: in the first slot that
+// shows none or whose message has been shown its time (that one hidden
+// first); none where all 50 show one still. `flag` is the show's
+// (map_message_show) [guess: whether it centres the map on it].
 void main_screen_map_message(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, gaddr<const char> key,
                              int32_t flag);
 
@@ -679,6 +679,12 @@ uint8_t main_screen_issue_command(rc::Cpu& c, MainScreen self, uint32_t command,
 // outside a network game.
 void main_screen_upgrade_all_units(rc::Cpu& c, MainScreen self, int32_t type);
 
+// The message log's (civ3/ui/message_log.cpp): a message at a place, the
+// jump to the places, and its progress window stepped and opened.
+void message_log_add(rc::Cpu& c, MainGui self, gaddr<const char> text, int32_t x, int32_t y);
+void message_log_jump(rc::Cpu& c, MainGui self);
+void message_log_progress(rc::Cpu& c, MainGui self, uint32_t step, uint32_t text);
+void message_log_begin_progress(rc::Cpu& c, MainGui self, uint32_t steps, int32_t where, uint32_t flags);
 // A button of the main screen's interface pressed (0x005577f0,
 // C3X's Main_GUI_handle_button_press): below 0x2a a command
 // button, whose command is issued (in a network game sent for the commands
@@ -687,21 +693,8 @@ void main_screen_upgrade_all_units(rc::Cpu& c, MainScreen self, int32_t type);
 // victory, spaceship screens, 0x558700 [guess: the game's menu], the
 // menu, the Civilopedia, the advisors, the navigator's cities and units
 // and their modes, and the group's moves.
-// The message log's (civ3/ui/message_log.cpp): a message at a place, the
-// jump to the places, and its progress window stepped and opened.
-void message_log_add(rc::Cpu& c, MainGui self, gaddr<const char> text, int32_t x, int32_t y);
-void message_log_jump(rc::Cpu& c, MainGui self);
-void message_log_progress(rc::Cpu& c, MainGui self, uint32_t step, uint32_t text);
-void message_log_begin_progress(rc::Cpu& c, MainGui self, uint32_t steps, int32_t where, uint32_t flags);
 void main_gui_button_press(rc::Cpu& c, MainGui self, int32_t button);
 
-// The command buttons set up for the selected unit (0x00550bb0,
-// C3X's Main_GUI_set_up_unit_command_buttons): all 42 closed,
-// then those of its type's commands that it can carry out now, in three
-// rows of 14, each centred: the orders at the bottom, the special actions,
-// workers' actions and air missions above, and with the preferences' bit
-// 0x10000000 the automatic orders at the top; each with its command, text,
-// pictures and tooltip, opened.
 // The group's moves' buttons back to their own pictures.
 void main_gui_reset_group_buttons(rc::Cpu& c, MainGui self);
 // Its boxes placed on the screen (0x00557720), and its progress window
@@ -710,6 +703,13 @@ void main_gui_place_boxes(rc::Cpu& c, MainGui self);
 // Its command buttons made for its layout (0x005518c0).
 void main_gui_create_command_buttons(rc::Cpu& c, MainGui self);
 void main_gui_open_progress(rc::Cpu& c, MainGui self, int32_t steps, uint32_t rect, uint32_t font);
+// The command buttons set up for the selected unit (0x00550bb0,
+// C3X's Main_GUI_set_up_unit_command_buttons): all 42 closed,
+// then those of its type's commands that it can carry out now, in three
+// rows of 14, each centred: the orders at the bottom, the special actions,
+// workers' actions and air missions above, and with the preferences' bit
+// 0x10000000 the automatic orders at the top; each with its command, text,
+// pictures and tooltip, opened.
 void main_gui_set_up_command_buttons(rc::Cpu& c, MainGui self);
 // The command of a word of a unit type's actions and a bit index in it.
 uint32_t main_gui_command_at(rc::Cpu& c, MainGui self, uint32_t w, int32_t k);
@@ -741,13 +741,13 @@ void main_gui_draw_unit_box(rc::Cpu& c, MainGui self);
 // the turn's progress bar and the game's clock.
 void main_gui_draw_players_panel(rc::Cpu& c, MainGui self);
 
+// The city site's border of the selected unit, once since the map was
+// last drawn anew (civ3/ui/main_screen_city_site.cpp).
+void main_screen_draw_city_site(rc::Cpu& c, MainScreen self);
 // Where the tile (x, y) is drawn on the screen (0x004e3b10,
 // C3X's Main_Screen_Form_tile_to_screen_coords), into `sx` and `sy`: half a
 // tile of the zoom a step from the first tile shown (the short way round
 // on a map that wraps), less the middle tile's place within its half tile.
-// The city site's border of the selected unit, once since the map was
-// last drawn anew (civ3/ui/main_screen_city_site.cpp).
-void main_screen_draw_city_site(rc::Cpu& c, MainScreen self);
 void main_screen_tile_to_point(rc::Cpu& c, MainScreen self, int32_t x, int32_t y, gaddr<int32_t> sx,
                                gaddr<int32_t> sy);
 

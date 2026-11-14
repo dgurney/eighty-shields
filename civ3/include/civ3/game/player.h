@@ -648,10 +648,10 @@ int32_t cities_science(rc::Cpu& c, Player p);
 bool in_science_age(rc::Cpu& c, Player p);
 int32_t tech_cost(rc::Cpu& c, Player p, int32_t tech, bool full);
 int32_t research_cost(rc::Cpu& c, Player p, int32_t tech, bool full);
+int32_t research_turns(rc::Cpu& c, Player p, int32_t tech, bool left);
 // Its science a turn (0x0055d810): its cities' specialists' and their
 // science, a quarter more in a scientific age (truncated).
 int32_t research_income(rc::Cpu& c, Player p);
-int32_t research_turns(rc::Cpu& c, Player p, int32_t tech, bool left);
 // The turns to `tech` (research_turns) put after `text` (0x00566270): the
 // number, or "--" where it has no science, and "turn" or "turns".
 void research_turns_text(rc::Cpu& c, Player p, uint32_t text, int32_t tech, bool left);

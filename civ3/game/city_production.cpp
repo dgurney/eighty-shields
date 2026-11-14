@@ -530,20 +530,21 @@ void spawn_unit_if_done(rc::Cpu& c, City city) {
 	}
 }
 
-// The order's type and id are locals below the entry esp (0x26cc and
-// 0x26d0, then 0x26d4 and 0x26d8 or 0x26c4 and 0x26c8), and the popup the
-// original constructs on its stack at 0x26c0. A wonder another city built
-// first makes a person's city choose again (and its player told: the
-// changes' popup, or a network game's pending message), an AI's choose
-// again unless it already has; an improvement it has or cannot build waits
-// for the queue or a choice.
 // Its production's turn. Making capitalization, it keeps no shields (or
 // the negative cost of its order) and, its queue empty, the AI chooses its
 // next order where its owner is not a person or its governor lets it. Else
 // it adds its net shields toward its order, up to the order's cost; an
 // improvement also gets its citizens' construction, and what is done is
 // made. A city of no order has its extra shields dropped and the AI choose.
-// The order is read into the original's frame.
+// A wonder another city built first makes a person's city choose again (and
+// its player told: the changes' popup, or a network game's pending message),
+// an AI's choose again unless it already has; an improvement it has or
+// cannot build waits for the queue or a choice.
+//
+// The order is read into the original's frame: its type and id are locals
+// below the entry esp (0x26cc and 0x26d0, then 0x26d4 and 0x26d8 or 0x26c4
+// and 0x26c8), and the popup the original constructs on its stack is at
+// 0x26c0.
 void do_production(rc::Cpu& c, City city) {
 	constexpr uint32_t depth = 0x14;
 	const uint32_t entry = c.esp;

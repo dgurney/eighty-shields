@@ -158,10 +158,10 @@ pub const CITY_DRAFT_COUNT: i64 = 0x6C;
 pub const CITY_DRAFT_UNHAPPY_TURNS: i64 = 0x70;
 pub const GOV_HURRYING: i64 = 0x1A0;
 pub const GOV_DRAFT_LIMIT: i64 = 0x1A8;
-// The functions whose worlds have the governments' hurrying and draft limits and the cities' drafts.
 // The functions that make specialists of workers and ask the city for the tile it gives up first
 // (civ3/game/city_tiles.cpp).
 const SPECIALIST_FUNCTIONS: &[&str] = &["city_can_add_specialist", "city_add_specialists", "city_restore_order"];
+// The functions whose worlds have the governments' hurrying and draft limits and the cities' drafts.
 const HURRY_READERS: &[&str] = &["city_can_draft", "city_draft", "city_hurry_citizens", "city_can_hurry", "city_hurry", "city_hurry_price", "city_pay_hurry"];
 pub const CITY_PROPAGANDA_UNHAPPY: i64 = 0x1C0;
 pub const CITY_RUSH_UNHAPPY_TURNS: i64 = 0x1C4;
@@ -3209,9 +3209,6 @@ fn war_world(cx: &mut Cx) {
     }
 }
 
-/// Its buildings that make units veterans (BLDG flags' bits 1, 17 and 18, for land, sea and air) and that
-/// make units (bit 30, of a PRTO record or none, every 1 to 5 turns, with the GOOD records they need or none),
-/// and its timers toward their units (city.h's `timers`, a vector of one per building), as a game's.
 /// What the city's destructor ends of it beyond the turn's world: its citizens' list items' slot 0
 /// (their deleting destructor, which it calls with 1 for each slot up to the list's capacity) a
 /// callback, as the citizen's own is tested apart; and every city's timers' storage, of one per
@@ -3238,6 +3235,9 @@ fn citizen_items_deletable(cx: &mut Cx, city: i64) -> R<()> {
     Ok(())
 }
 
+/// Its buildings that make units veterans (BLDG flags' bits 1, 17 and 18, for land, sea and air) and that
+/// make units (bit 30, of a PRTO record or none, every 1 to 5 turns, with the GOOD records they need or none),
+/// and its timers toward their units (city.h's `timers`, a vector of one per building), as a game's.
 fn unit_buildings(cx: &mut Cx, city: i64) -> R<()> {
     let q = query(cx.ctx).clone();
     for b in 0..q.n {

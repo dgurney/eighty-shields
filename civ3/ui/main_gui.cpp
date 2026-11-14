@@ -722,26 +722,6 @@ void main_gui_unit_strengths(rc::Cpu& c, MainGui, gaddr<char> text, Unit unit) {
 // A TERR record's size.
 constexpr uint32_t terrain_size = 0xf0;
 
-// (0x00554860) The status panel's unit and turn box: the panel (from 10
-// above its top) cleared; with the interface open, its frame (picture
-// 54, its alpha 55), the buttons (main_gui_open_buttons) and the global
-// warming's picture (237 to 239 by its level). With a unit selected, the
-// unit's picture (main_gui_draw_unit_picture) of the unit the picture is
-// of (picture_unit, else the selected one), and its lines in the 12-point
-// font: its name (its own, else its type's) with its nation's formal name
-// in brackets where it is not its owner's; its experience, with "*" where
-// it made a leader and "!!!" where it holds a captive, where it has an
-// attack or a defence; its strengths (main_gui_unit_strengths); and the
-// city or terrain (or landmark) of its tile on the map; and the box's
-// picture 39. Without one, the end of the turn's line: "Please wait..."
-// (picture 39), or where the turn waits for its end (the game's debug
-// bit 2, or in a network game its player's turn not ended) the prompt
-// (picture 41, the first three times with sound 0x1b), off while the
-// selected unit's blink is (picture 40). Then the date alone where no
-// person plays, else the screen player's nation, government and rates,
-// the date and its gold and income, and its golden age or war-time and
-// research (cut to 0xd2 pixels with "..."); and with the turns left of
-// the game's limit 1 to 20, "Turns Left:" and them on the map's box.
 // (0x00552340) Its players' panel: the box cleared; with the notice shown
 // and its advisor one of six, the advisor's picture by the screen player's
 // era and its mood. In a network or hotseat game, once it is open: the
@@ -965,6 +945,26 @@ void main_gui_draw_players_panel(rc::Cpu& c, MainGui self) {
 	method_at(c, depth, civ3_surface_draw_text_in_rect, surface, {globals::temp_str, self.players_box_13f28().addr, length()});
 }
 
+// (0x00554860) The status panel's unit and turn box: the panel (from 10
+// above its top) cleared; with the interface open, its frame (picture
+// 54, its alpha 55), the buttons (main_gui_open_buttons) and the global
+// warming's picture (237 to 239 by its level). With a unit selected, the
+// unit's picture (main_gui_draw_unit_picture) of the unit the picture is
+// of (picture_unit, else the selected one), and its lines in the 12-point
+// font: its name (its own, else its type's) with its nation's formal name
+// in brackets where it is not its owner's; its experience, with "*" where
+// it made a leader and "!!!" where it holds a captive, where it has an
+// attack or a defence; its strengths (main_gui_unit_strengths); and the
+// city or terrain (or landmark) of its tile on the map; and the box's
+// picture 39. Without one, the end of the turn's line: "Please wait..."
+// (picture 39), or where the turn waits for its end (the game's debug
+// bit 2, or in a network game its player's turn not ended) the prompt
+// (picture 41, the first three times with sound 0x1b), off while the
+// selected unit's blink is (picture 40). Then the date alone where no
+// person plays, else the screen player's nation, government and rates,
+// the date and its gold and income, and its golden age or war-time and
+// research (cut to 0xd2 pixels with "..."); and with the turns left of
+// the game's limit 1 to 20, "Turns Left:" and them on the map's box.
 void main_gui_draw_unit_box(rc::Cpu& c, MainGui self) {
 	// Below its locals (the rectangle it clears at 0x20, whose address is
 	// passed on) and the four registers it saves.

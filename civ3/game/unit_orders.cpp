@@ -326,13 +326,6 @@ void road_to_tile(rc::Cpu& c, Unit u) {
 	give_orders(c, depth, u, no_orders);
 }
 
-// A colony's site: its orders cleared where the map blocks a colony there;
-// at the site, a computer's fortress where it may build one or it is its
-// job, else the colony; on the way, a road or railroad where it may build
-// one or it is its job, else a step. The original also tests the site for
-// a barricade's job, behind a test of the place that its way there never
-// passes (0x00462180, reached only where y is not the site's, asks that it
-// is).
 // (0x005b36e0) A colony of its owner's at its place (recomputed), the map
 // redrawn where the unit shows on the main screen and the screen's player
 // has explored its tile, and the unit gone.
@@ -349,6 +342,13 @@ void build_colony(rc::Cpu& c, Unit u) {
 	method_at(c, depth, civ3_unit_despawn, u.addr, {0, 1, 0, 0, 0, 0, 0});
 }
 
+// A colony's site: its orders cleared where the map blocks a colony there;
+// at the site, a computer's fortress where it may build one or it is its
+// job, else the colony; on the way, a road or railroad where it may build
+// one or it is its job, else a step. The original also tests the site for
+// a barricade's job, behind a test of the place that its way there never
+// passes (0x00462180, reached only where y is not the site's, asks that it
+// is).
 void colony_turn(rc::Cpu& c, Unit u) {
 	constexpr uint32_t depth = 0x0c;
 	if (static_cast<int32_t>(method_at(c, depth, civ3_map_colony_blocked, globals::map,
