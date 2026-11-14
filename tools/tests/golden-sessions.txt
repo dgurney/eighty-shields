@@ -437,6 +437,31 @@
 #   Greek (ROM) palaces, in the City Views of Kyoto and Athens that an
 #   embassy and investigations open; the era saves' Chinese and Roman
 #   capitals have none built.
+# - orders: saves/rome_unit_actions.SAV: the orders of the main screen's
+#   keys that no other session gives. The Stealth Bombers' automatic
+#   bombing and precision strikes (Shift+B, Shift+P), go to a city
+#   (Ctrl+G, Ctrl+Shift+G), a Rifleman's sentry until an enemy comes
+#   (Shift+Y), renamed (Shift+N); a Leader joins its army (b, j), the
+#   Workers' automation (Ctrl+I, Shift+F, Shift+W, Shift+D, Shift+I,
+#   Ctrl+Shift+I, Shift+A, Ctrl+N) and a road to a tile (Ctrl+R); Rome's
+#   right-click menu (wheel, rally point, fortify all, a Worker joining the
+#   city); the map's wheel, the M, L, Shift+J, zoom and bracket keys, the
+#   clean map and its popup, the password (Ctrl+Shift+P), the game menu's
+#   map items and Preferences' scroll speed. The turn ends.
+# - tutorial: saves/rome_city_fate.SAV with Preferences' Tutorial Mode
+#   ticked: the lessons of each unit selected (a city site, irrigation,
+#   mines, roads, resources, connecting cities), the city screen's lessons
+#   with their pointers, and the disorder lesson of a city that riots at
+#   the end of the turn.
+# - setup: the Player Setup's controls that the new games' sessions don't
+#   use: a civilization's Civilopedia entry (a right click), the leader
+#   renamed with its gender, a rival's picker, Escape; then the Credits.
+# - militarytaken, militarylost: saves/xerxes_war_few_turns_from_score_win.SAV
+#   and saves/doomstack_almost_dead.sav: the military advisor's captured
+#   units and lost units, each clicked.
+# - wondermovie: saves/rome_golden_ages.SAV: Sun Tzu's Art of War completes
+#   at the end of the turn, and the wonder's movie takes the mouse's moves
+#   and a click (its Civilopedia entry).
 
 # Main menu -> Load Game -> OK (on the preselected save) -> dismiss the
 # summary, then end the turn and sample the state while the AI moves. The
@@ -1552,3 +1577,51 @@ cityviewspy += ;click 840 118;wait idle;click 740 602;wait idle;click 740 652;wa
 for civ in 291 233: cityviewspy += $(investigate $civ)$view;key ESCAPE;wait idle
 cityviewspy += ;click 996 740;wait idle;hash;quit
 session cityviewspy 3 autosaves=0 save=saves/xerxes_espionage.SAV script=$cityviewspy
+
+# The main screen's orders, keys and menus that no other session uses
+# (the hand-written functions of #331 to #342 that no session reached).
+orders = $load;hash;key ctrl+g;wait idle;key ctrl+g;wait idle;key w;wait idle;key w;wait idle;key shift+p
+orders += ;wait idle;click 300 200 right;wait idle;key shift+b;wait idle;click 300 200 right;wait idle
+orders += 3*{;key w;wait idle};key shift+y;wait idle;key shift+n;wait idle;key ctrl+a;key BACKSPACE;type Huey
+orders += ;key RETURN;wait idle;key ctrl+shift+g;wait idle;key DOWN;wait idle;move 420 230;wheel -1;wait idle
+orders += ;key RETURN;wait idle;key b;wait idle4*{;key w;wait idle};key j;wait idle;click 496 362;wait idle
+orders += 16*{;key w;wait idle};key ctrl+i;wait idle;key shift+f;wait idle;key shift+w;wait idle;key shift+d
+orders += ;wait idle;key shift+i;wait idle;key ctrl+shift+i;wait idle;key shift+a;wait idle;key ctrl+n
+orders += ;wait idle25*{;key w;wait idle};key ctrl+r;wait idle;click 600 520;wait idle;key w;wait idle
+orders += ;key i;wait idle;key h;wait idle;click 496 395 right;wait idle;move 700 300;wheel -1;wait idle
+orders += ;click 600 348;wait idle;key b;wait idle;click 496 395 right;wait idle;click 600 570;wait idle
+orders += ;click 640 540;wait idle;click 496 395 right;wait idle;click 600 328;wait idle;click 496 395 right
+orders += ;wait idle;click 600 382;wait idle;move 500 300;wheel 1;wait idle;wheel -1;wait idle;key shift+m
+orders += ;wait idle;key RETURN;wait idle;key shift+l;wait idle;key DOWN;wait idle;key RETURN;wait idle
+orders += ;key ctrl+shift+n;wait idle;click 340 172;wait idle;key RETURN;wait idle;key shift+j;wait idle
+orders += ;key ,;wait idle;key .;wait idle;key shift+,;wait idle;key shift+.;wait idle;key [;wait idle
+orders += ;key ];wait idle;key shift+[;wait idle;key shift+];wait idle;key ctrl+shift+p;wait idle;key ctrl+m
+orders += ;wait idle;click 400 174;wait idle;click 420 226;wait idle;key RETURN;wait idle;key ctrl+m;wait idle
+orders += ;click 400 174;wait idle;click 420 226;wait idle;key RETURN;wait idle;key ctrl+m;wait idle;click 420 200
+orders += ;wait idle;key RETURN;wait idle;click 646 556;wait idle;key ctrl+m;wait idle;key p;wait idle
+orders += ;click 859 237;wait idle;click 735 296;wait idle;click 960 736;wait idle;hash;key shift+RETURN
+orders += ;wait idle;click 800 200;wait idle;key RETURN;wait idle;hash;quit
+session orders 3 save=saves/rome_unit_actions.SAV script=$orders
+# Preferences (Ctrl+P), Tutorial Mode, OK; every unit selected in turn (w),
+# a lesson each; the turn ends, Return answers the lessons and dialogs, and
+# the next ends with Veii in disorder.
+tutorial = $load;key ctrl+p;wait idle;click 110 236;wait idle;click 412 148;wait idle;click 960 736;wait idle
+tutorial += ;hash30*{;key w;wait idle};key shift+RETURN;wait idle21*{;key RETURN;wait idle};key ESCAPE;wait idle
+tutorial += ;key shift+RETURN;wait idle;key RETURN;wait idle;key RETURN;wait idle;hash;quit
+session tutorial 2 save=saves/rome_city_fate.SAV script=$tutorial
+# New Game, World Setup's OK; on the Player Setup Rome's Civilopedia entry,
+# Rome chosen, its leader renamed Brutus and made female, the first rival's
+# picker and a choice, Escape; the World Setup cancelled, the Credits.
+setup = wait idle;click 287 341;wait idle;click 287 341;wait idle;click 972 744;wait idle;hash;click 220 128 right
+setup += ;wait idle;key ESCAPE;wait idle;click 220 128;wait idle;click 512 326;wait idle;key ctrl+a;key BACKSPACE
+setup += ;type Brutus;key RETURN;wait idle;click 400 192;wait idle;click 924 130;wait idle;key RETURN
+setup += ;wait idle;click 924 130;wait idle;click 780 210;wait idle;key ESCAPE;wait idle;click 995 740
+setup += ;wait idle;click 287 677;wait idle;click 287 677;wait idle;wait 10000;click 986 740;wait idle;hash;quit
+session setup 2 autosaves=0 script=$setup
+militarytaken = $load;key F3;wait idle;click 170 700;wait idle;hash;quit
+session militarytaken 1 autosaves=0 save=saves/xerxes_war_few_turns_from_score_win.SAV script=$militarytaken
+militarylost = $load;key F3;wait idle;click 410 696;wait idle;hash;quit
+session militarylost 1 autosaves=0 save=saves/doomstack_almost_dead.sav script=$militarylost
+wondermovie = $load;hash;key shift+RETURN;wait idle;key RETURN;wait idle;move 500 200;wait idle;move 520 220
+wondermovie += ;wait idle;click 500 200;wait idle;key ESCAPE;wait idle9*{;key RETURN;wait idle};hash;quit
+session wondermovie 2 save=saves/rome_golden_ages.SAV script=$wondermovie

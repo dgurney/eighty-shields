@@ -55,6 +55,35 @@ pub fn kind(base: &str) -> Option<(Test, &'static str)> {
 /// not read.
 const TITLE_WHY: &str = "the title's pictures (Art\\Title, which scenario_resolve may take from a scenario's folder) cut through sprite_from_surface, which returns before its capture for a surface without a jgl surface, where pcx_read failed, or not of 8 bits (civ3/engine/sprites.cpp), leaving the static sprite's 0; the background's size is that surface's, 0 without one (civ3/ui/front_end.cpp, title_load_art)";
 
+/// A dword as the signed 32-bit number the code reads.
+fn signed(v: i64) -> i64 {
+    v as u32 as i32 as i64
+}
+
+/// WM_MOUSEWHEEL's delta, which the window manager's wheel slot passes on.
+fn wheel_delta(v: i64) -> bool {
+    let s = signed(v);
+    s != 0 && s % 120 == 0 && (-32768..=32767).contains(&s)
+}
+
+/// A window-local pointer position in a mouse message's 16-bit word.
+fn window_local(v: i64) -> bool {
+    (-32768..=32767).contains(&signed(v))
+}
+
+/// Any dword.
+fn any(_: i64) -> bool {
+    true
+}
+
+const WHEEL_WHY: &str = "the wheel's turn: engine_sink_wheel (0x006303c0) passes WM_MOUSEWHEEL's delta, the signed high word of its wParam, which the platform makes the wheel's notches times 120 (on_wheel, hle/src/user32.cpp), several at once where the wheel turns fast, never 0; the function is a window's wheel slot, called only through its vtable";
+const WHEEL_AT_WHY: &str = "a window-local pointer position: engine_sink_wheel (0x006303c0) passes the pointer's screen position less the window's origin (window_at_pointer, 0x00609110), unclipped, in the 16-bit signed words of the mouse message; the function is a window's wheel slot, called only through its vtable";
+const MOUSE_AT_WHY: &str = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, in the 16-bit signed words of the mouse messages; the function is a window's mouse slot, called only through its vtable";
+const KEY_CHARACTER_WHY: &str = "the key slot's first argument: window_key_down (0x00605f10) pushes its own ebp (0x00605fb4), which it never sets, as its caller left it: any dword";
+const KEY_CODE_WHY: &str = "a key slot's code: window_key_down (0x00605f10) passes the virtual key with the bits 0x10000, 0x20000 and 0x40000 of Shift, Ctrl and Alt held; any key the keyboard gives";
+const CLEAN_MAP_WHY: &str = "the clean map's bits: the setup's CleanMap, read from conquests.ini as 32 digits of bits unchecked (civ3/game/prefs.cpp, bits_key), and what the clean map's popup (0x004ec5a0) leaves of them, any of its 13 boxes' bits cleared, all of them where none is ticked";
+const SCENARIO_LEADERS_WHY: &str = "a scenario's LEAD records, which its sections' reader allocates (civ3/game/biq/sections.cpp, biq/resize.cpp) for a file with players, as Conquests' scenarios have; the Player Setup of such a scenario (the scenario and scenariolist sessions' Egypt) runs with them";
+
 /// One function's arguments of which some values are of games that the real
 /// games' sessions do not play: which values, and the caller that passes them.
 const ARGS: &[(&str, &str, Test, &str)] = &[
@@ -162,7 +191,54 @@ const ARGS: &[(&str, &str, Test, &str)] = &[
     ("unit_has_escorter", "s0", |v| (0..=209_715_199).contains(&v), "the id of the unit that joined the escortee (unit_ai_seek_escortee passes the seeker's, 0x0044f00c; civ3/game/ai_units.cpp): a slot of the unit list, which starts with 100 and id_list_grow (0x004c22c0) doubles, so below 100 * 2^21 in the game's 2 GB (limits.toml's g:unit_list+0x10)"),
     ("tile_is_landmass_city", "s0", |v| (1..=31).contains(&v), "unit_ai_offence passes its unit's owner (civ3/game/ai_units.cpp), any of the players 1 to 31 that the AI plays; the barbarians' units move by unit_ai_barbarian"),
     ("unit_ai_find_carrier", "s0", |v| (0..=361).contains(&v), "the unit's own x (unit_ai_offence and unit_ai_defence pass it, civ3/game/ai_units.cpp), below the map's width, which the new game's setup clamps to 16..362 (game_set_up, 0x0054e140); a scenario's WMAP reader (world_map_read, 0x005f41b0) takes it from the file unchecked, the bound limits.toml's units[]|x already rests on"),
-    ("unit_ai_find_carrier", "s1", |v| (0..=361).contains(&v), "the unit's own y, below the map's height, bounded as its x (limits.toml's units[]|y)"),
+    ("unit_ai_find_carrier", "s1", |v| (0..=361).contains(&v), "the unit's own y, below the map's height, bounded as its x (limits.toml's units[]|y)"),    ("main_screen_wheel", "s0", wheel_delta, WHEEL_WHY),
+    ("main_screen_wheel", "s1", window_local, WHEEL_AT_WHY),
+    ("main_screen_wheel", "s2", window_local, WHEEL_AT_WHY),
+    ("right_click_menu_wheel", "s0", wheel_delta, WHEEL_WHY),
+    ("right_click_menu_wheel", "s1", window_local, WHEEL_AT_WHY),
+    ("right_click_menu_wheel", "s2", window_local, WHEEL_AT_WHY),
+    ("popup_choices_slot_64", "s0", wheel_delta, WHEEL_WHY),
+    ("popup_choices_slot_64", "s1", window_local, WHEEL_AT_WHY),
+    ("popup_choices_slot_64", "s2", window_local, WHEEL_AT_WHY),
+    ("popup_choices_wheel", "s0", wheel_delta, "the wheel's turn that popup_choices_slot_64, its one caller, passes on (civ3/ui/popup_choices_dispatch.cpp): WM_MOUSEWHEEL's delta from engine_sink_wheel (0x006303c0), the wheel's notches times 120 (on_wheel, hle/src/user32.cpp), never 0"),
+    ("popup_choices_wheel", "s1", window_local, "the window-local pointer position that popup_choices_slot_64, its one caller, passes on (civ3/ui/popup_choices_dispatch.cpp): engine_sink_wheel's (0x006303c0), the pointer's screen position less the window's origin (window_at_pointer, 0x00609110), unclipped, in a mouse message's 16-bit signed words"),
+    ("popup_choices_wheel", "s2", window_local, "the window-local pointer position that popup_choices_slot_64, its one caller, passes on (civ3/ui/popup_choices_dispatch.cpp): engine_sink_wheel's (0x006303c0), the pointer's screen position less the window's origin (window_at_pointer, 0x00609110), unclipped, in a mouse message's 16-bit signed words"),
+    ("main_screen_clean_map_popup", "g:clean_map", any, CLEAN_MAP_WHY),
+    ("main_screen_clean_map_popup", "g:clean_map_bits", any, CLEAN_MAP_WHY),
+    ("main_screen_toggle_clean_map", "g:clean_map", any, CLEAN_MAP_WHY),
+    ("main_screen_toggle_clean_map", "g:clean_map_bits", any, CLEAN_MAP_WHY),
+    ("main_screen_mode_cursor", "s0", |v| [3, 0xe, 0xf].contains(&v), "the cursor of the mode entered: main_screen_job_to_tile (0x004e2c30) passes 2, 3 and 0xe for a road, a railroad and a colony to a tile, main_screen_auto_bombard (0x004d9620) 0xf, main_screen_select_unit (0x004dba70) and main_screen_right_up (0x004eb480) 0"),
+    ("main_screen_mode_cursor", "s1", |v| (0..=31).contains(&v), "the cursor's hot spot's x, which its callers take from cursor_hot_x: cursors_load_art (civ3/ui/control_art.cpp) sets each from the last mark of its 32 pixels in the cursors' picture, 0 to 31, or 0 without one"),
+    ("main_screen_mode_cursor", "s2", |v| (0..=31).contains(&v), "the cursor's hot spot's y, which its callers take from cursor_hot_y: cursors_load_art (civ3/ui/control_art.cpp) sets each from the last mark of its 32 pixels in the cursors' picture, 0 to 31, or 0 without one"),
+    ("main_screen_unit_target", "s3", |v| [0x12, 0x13].contains(&v), "the target's kind: main_screen_perform_action (0x004e6db0) passes 0x11, 0x12 and 0x13 for its modes 2, 3 and 14 (civ3/ui/main_screen.cpp)"),
+    ("main_screen_job_to_tile", "s1", |v| [0x12, 0x13].contains(&v), "the job's mode: main_screen_road_to_tile (0x004d97b0) passes 0x11, main_screen_railroad_to_tile (0x004d97e0) 0x12 and main_screen_issue_command (0x004daa70) 0x13 for a colony elsewhere (command 0x40000004)"),
+    ("main_screen_join", "s3", |v| v == 1, "the join's Ctrl: main_screen_perform_action (0x004e6db0) passes the screen's joining_ctrl, which main_screen_key_down (0x004e05f0) sets to whether Ctrl was held with the join's key (civ3/ui/main_screen.cpp)"),
+    ("military_advisor_taken_unit", "s1", |v| v == 1 || v == 2, "the captured units' column: military_advisor_panels_hit (0x00575ae0) passes 0, 1 or 2 by which of the panel's three columns of icons was clicked"),
+    ("military_advisor_lost_unit", "s1", |v| v == 0, "the lost units' column: military_advisor_panels_hit (0x00575ae0) passes 0 or 1 by which of the panel's two columns of icons was clicked"),
+    ("main_screen_fortify_all", "s0", |v| signed(v) >= 0, "a unit's id: main_screen_open_right_click_menu (0x004e8850) passes the id of the right-clicked tile's unit (civ3/ui/main_screen.cpp, its Fortify All), any unit's slot in the unit list"),
+    ("main_screen_disorder_report", "s1", |v| v == 0, "its deferral: main_screen_open_right_click_menu (0x004e8850) passes 0 for a city's disorder item, city_disorder (0x004bdff0) 1"),
+    ("main_screen_name_unit", "s1", |v| v == 1, "whether the unit is a leader: unit_score_kill (0x005bef00) passes 1 for the great leader a victory makes outside a network game (civ3/game/combat_credit.cpp), main_screen_rename_unit (0x004d9c40) 0"),
+    ("player_setup_right_down", "s0", window_local, MOUSE_AT_WHY),
+    ("player_setup_right_down", "s1", window_local, MOUSE_AT_WHY),
+    ("player_setup_right_down", "g:scenario_leaders", |v| v != 0, SCENARIO_LEADERS_WHY),
+    ("player_setup_name_leader", "g:scenario_leaders", |v| v != 0, SCENARIO_LEADERS_WHY),
+    ("player_setup_key_down", "g:scenario_leaders", |v| v != 0, SCENARIO_LEADERS_WHY),
+    ("player_setup_picker_open", "g:scenario_leaders", |v| v != 0, SCENARIO_LEADERS_WHY),
+    ("player_setup_picker_chosen", "g:scenario_leaders", |v| v != 0, SCENARIO_LEADERS_WHY),
+    ("player_setup_key_down", "s0", any, KEY_CHARACTER_WHY),
+    ("player_setup_key_down", "s1", |v| v & !0x700ff == 0, KEY_CODE_WHY),
+    ("game_menu_key", "s0", any, KEY_CHARACTER_WHY),
+    ("game_menu_key", "s1", |v| v & !0x700ff == 0, KEY_CODE_WHY),
+    ("main_screen_load_game", "g:start_pending", |v| v == 1, "the Load dialog's load sets it to strcmp's sign of the saved game's search folder against the one before (0x005932a5; civ3/game/save_dialogs.cpp), 1 where the new folder sorts after; nothing else sets it but the network game's clearing (0x005932bb), so a load later cancelled leaves it set"),
+    ("wonder_movie_click", "s0", window_local, MOUSE_AT_WHY),
+    ("wonder_movie_click", "s1", window_local, MOUSE_AT_WHY),
+    ("wonder_movie_mouse_move", "s0", window_local, MOUSE_AT_WHY),
+    ("wonder_movie_mouse_move", "s1", window_local, MOUSE_AT_WHY),
+    ("tutorial_unit_type_needing", "s0", |v| signed(v) >= 0, "a resource: tutorial_unit_lessons (0x005b0da0) passes what tutorial_strategic_resource_near (0x005b1e90) found, the resource of a tile near the unit, any of the scenario's GOOD records but -1, for which it does not call"),
+    ("tutorial_draw_pointer", "s0", any, "the pointer's start: the middle of the tutorial popup's bottom edge (0x005b1ba0), placed where its script entry's #x and #y ask (civ3/ui/popup_script.cpp, popup_set_position: the file's number unchecked; civ3/ui/popup.cpp, the placing, which takes a negative one from the screen's far edge)"),
+    ("tutorial_draw_pointer", "s1", any, "the pointer's start: the middle of the tutorial popup's bottom edge (0x005b1ba0), placed where its script entry's #x and #y ask (civ3/ui/popup_script.cpp, popup_set_position: the file's number unchecked; civ3/ui/popup.cpp, the placing, which takes a negative one from the screen's far edge)"),
+    ("tutorial_draw_pointer", "s2", any, "the pointer's end, in a box of the city screen (0x005b1ba0), which its layout places from half the screen's size less half its background's, the art's picture's (civ3/ui/city_form.cpp: left and top), so before the screen's edge where the picture is larger than the screen"),
+    ("tutorial_draw_pointer", "s3", any, "the pointer's end, in a box of the city screen (0x005b1ba0), which its layout places from half the screen's size less half its background's, the art's picture's (civ3/ui/city_form.cpp: left and top), so before the screen's edge where the picture is larger than the screen"),
 ];
 
 /// The entries of a function's input, of core's and of the modules'.
