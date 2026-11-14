@@ -395,8 +395,11 @@ void map_view_draw_city(rc::Cpu& c, MapView self, MapViewTile tile) {
 	const Map map = the_map(c);
 	const int32_t x = direct_at<map::wrap_x>(c, depth, map, int32_t{tile.x()});
 	const int32_t y = direct_at<map::wrap_y>(c, depth, map, int32_t{tile.y()});
-	// A record's place is on the map (map_view_lay_out makes one of each),
-	// which its wrap keeps.
+	// A record's place is on the map, which its wrap keeps, so the
+	// original's path for one off it (0x00579191 on) is left out: its four
+	// callers (0x00578b46, 0x00578bef, 0x005790d5, 0x0057aed0) call it only
+	// after city_at of the record's place gave a city, which city_at gives
+	// none for off the map (map::city_at's bounds).
 	const int32_t px = x * self.width() / map.width(), py = y * self.height() / (map.height() - 1);
 	const uint32_t territory = self.territory().addr;
 	const auto size = [&](uint32_t slot) {
