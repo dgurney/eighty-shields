@@ -6,8 +6,8 @@
 //!   (a read of a record of none), always with storage, which the constructor's reset gives it and
 //!   only the destructor frees; the count the vector's size, as every writer of the vector leaves it;
 //! - escorters-record: an IDLS record as a save holds it after its unit's (unit_escorters_write's):
-//!   FOURCC and size, unknown_1c and the count, then that many ids, mostly of the object's FOURCC
-//!   and size 8; with room after it for the ids the count says;
+//!   its FOURCC (IDLS) and size (8), unknown_1c and the count, then that many ids, as the game
+//!   writes it (RECORD_SIZE);
 //! - int-vector, int-vector-global: an int vector (biq/unit_type.h's IntVector) as the units' statics
 //!   and the advisors' rows hold one: empty as its constructor leaves it (and as a static's storage is
 //!   before its initialiser runs), or with a few ints; the global's its bytes in place;
@@ -48,9 +48,11 @@ const FIRST: usize = 0x28;
 const VTABLE: i64 = 0x0066FAC4;
 // The vectors of the edge cases.
 const EDGES: [Escorters; 3] = [Escorters::Free, Escorters::Ids, Escorters::Empty];
-// A record's sizes: the block's 8, and others a damaged save could hold, which the read takes as they
-// are; and its counts, up to more escorters than a reset's ten.
-const RECORD_SIZES: [i64; 4] = [8, 8, 4, 0x10];
+// A record's size, its block's 8 (unknown_1c and the count): unit_write writes the escorters after the
+// unit's record with escorters_write, through DataIO's write of the block set_block sets, and unit_read
+// reads them only after a record of today's version, of a save of first_major_with_escorters on
+// (civ3/game/unit.cpp), which that write made. Its counts, up to more escorters than a reset's ten.
+const RECORD_SIZE: i64 = 8;
 const COUNTS: [i64; 6] = [0, 1, 10, 12, 3, 0];
 
 fn escorters(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
@@ -78,18 +80,16 @@ fn escorters(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
 }
 
 fn record(cx: &mut Cx, edge: Option<usize>) -> Result<i64, GenError> {
-    let (size, count) = match edge {
-        Some(e) => (RECORD_SIZES[e % RECORD_SIZES.len()], COUNTS[e]),
-        None => (cx.rng.choice(&RECORD_SIZES), cx.rng.randrange_to(17)),
+    let count = match edge {
+        Some(e) => COUNTS[e],
+        None => cx.rng.randrange_to(17),
     };
-    let fourcc = if cx.rng.random() < 0.9 { IDLS_FOURCC } else { cx.rng.getrandbits(32) };
-    let mut words = vec![fourcc, size, 1, count];
+    // The FOURCC the constructor gives the record (unit_base_construct), which the write writes.
+    let mut words = vec![IDLS_FOURCC, RECORD_SIZE, 1, count];
     for _ in 0..count {
         let id = cx.rng.randrange_to(18);
         words.push(cx.rng.choice(&[-1, -1, id, id]));
     }
-    // The room after it, which a size above 8 copies into the fields after the count.
-    words.extend([cx.rng.getrandbits(32), cx.rng.getrandbits(32)]);
     place(cx, &le_words(words))
 }
 
