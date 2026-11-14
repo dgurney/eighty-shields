@@ -370,11 +370,6 @@ lo = -2147483648
 hi = 2147483647
 why = "the world's climate sets 0 to 3 from the pollution (world_climate: 0x004f4957, 0x004f496a, 0x004f497d) and a new game 0 (new_game.cpp), but a saved game's GAME record gives it unchecked: its block runs from 0x1c, past it at 0x44 (game_record.cpp's set_block); the unit box draws a picture for 1 to 3 only (0x0055493c)"
 
-["game|password[]"]
-lo = 0
-hi = 255
-why = "the game's password, which the game loop sets from the text its prompt was answered with (entered_text, 0x004f658a) or empties on a cancel (0x004f6575): any text a player types"
-
 ["game|difficulty"]
 lo = 0
 hi = 2147483646

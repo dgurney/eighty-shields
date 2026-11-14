@@ -645,6 +645,26 @@ impl Record {
         }
         done
     }
+
+    /// The fields of the record merged onto that the code no longer has: the walk
+    /// names every field of a view it visits, so a field of a base that the
+    /// sessions given now walk, which none of them names and drop_renamed did not
+    /// join, was removed, or renamed into one that the walk does not record (a
+    /// text, which it hashes whole). Kept, the check would go on reading its bytes
+    /// as the old field's.
+    fn drop_gone(&mut self, current: &std::collections::BTreeSet<(String, String)>) -> usize {
+        let walked: std::collections::BTreeSet<&String> = current.iter().map(|(base, _)| base).collect();
+        let mut gone = 0;
+        for (key, b) in &mut self.bases {
+            if !walked.contains(key) {
+                continue;
+            }
+            let before = b.fields.len();
+            b.fields.retain(|name, _| current.contains(&(key.clone(), name.clone())));
+            gone += before - b.fields.len();
+        }
+        gone
+    }
 }
 
 /// Another record's values of a field joined to `into`'s, as add_field adds a
@@ -703,6 +723,10 @@ fn merge(argv: &[String]) -> Res<()> {
     }
     let renamed = record.drop_renamed(&current);
     record.join_renamed_arrays(&renamed);
+    let gone = record.drop_gone(&current);
+    if gone > 0 {
+        eprintln!("{out}: {gone} fields the code no longer has dropped");
+    }
     std::fs::write(&out, record.pack()).map_err(|e| RecompileError(format!("{out}: {e}")))?;
     eprintln!("{out}: {} sessions, {} walks, {} calls, {} functions, {} bases", record.sessions, record.walks, record.calls, record.functions.len(), record.bases.len());
     Ok(())
@@ -743,8 +767,27 @@ mod tests {
         assert_eq!(f.n, 7);
         assert!(matches!(f.lo, Some(Num::Int(1))) && matches!(f.hi, Some(Num::Int(20))));
         assert_eq!(f.values, Some(Some(vec![1, 3, 9, 20])));
-        // A field of another offset that the new sessions do not name stays as it was.
-        assert_eq!(fields["turn"].n, 1);
+        // A field of another offset that the new sessions do not name is gone from the code.
+        assert_eq!(r.drop_gone(&field_names(&new).into_iter().collect()), 1);
+        assert!(!r.bases["game"].fields.contains_key("turn"));
+    }
+
+    // A field renamed into a text, which the walk does not record, goes; the fields of a
+    // base that the new sessions do not walk stay as they were.
+    #[test]
+    fn a_field_gone_from_the_code_goes() {
+        let field = |name: &str, at: i64| format!("field\t{name}\tu\t1\t{at}\t-\t3\t0\t0\t0\t0");
+        let old = format!("record\t1\t10\nbase\tgame\tr\t\t0\t1304\t0\t1\t-\n{}\n{}\nbase\tmap\tr\t\t0\t64\t0\t1\t-\n{}\n", field("unknown_15d", 349), field("is_pbem", 348), field("unknown_04", 4));
+        let new = format!("record\t1\t10\nbase\tgame\tr\t\t0\t1304\t0\t1\t-\n{}\n", field("is_pbem", 348));
+        let mut r = Record::default();
+        r.add(&old).unwrap();
+        r.add(&new).unwrap();
+        let current = field_names(&new).into_iter().collect();
+        r.drop_renamed(&current);
+        assert_eq!(r.drop_gone(&current), 1);
+        assert!(!r.bases["game"].fields.contains_key("unknown_15d"));
+        assert_eq!(r.bases["game"].fields["is_pbem"].n, 6);
+        assert_eq!(r.bases["map"].fields["unknown_04"].n, 3);
     }
 
     // An array in place that the code renamed, a base of its own, keeps the older record's values; the

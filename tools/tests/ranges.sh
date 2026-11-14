@@ -12,7 +12,9 @@
 # session names a field of a base at the same offset, size and dimensions
 # otherwise, the merge joins the older name's values to the new one's, with
 # those of the array in place under it and the inputs' pointees into that
-# (recomp ranges merge).
+# (recomp ranges merge). A field that no session names, of a base they walk,
+# is gone from the code (or now a text, which the walk does not record), and
+# the merge drops it.
 #   tools/tests/ranges.sh <build> <out> [--sessions=<session>,...] [--merged=<file>]
 #
 # The walks of the game's state, which record its objects' fields, run at
