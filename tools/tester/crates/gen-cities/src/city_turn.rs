@@ -630,6 +630,20 @@ pub fn treasury(cx: &mut Cx, j: i64) {
     cx.st.write32(cx.places[PHASE_GOLD_REST_NAMED] + cq::PLAYER_SIZE * j, gold - key);
 }
 
+/// The DIFF records' citizens a unit quells, which the reader takes from the file unchecked
+/// (civ3/game/biq/difficulty.cpp's read) and the quelling multiplies by the units there
+/// (civ3/game/city_upkeep.cpp): the install's scenarios' 1, and others a scenario may give.
+fn quelled(cx: &mut Cx, diffs: i64) {
+    for d in 0..DIFFS {
+        let at = diffs + DIFF_SIZE * d + DIFF_QUELLED;
+        let v = cx.rng.choice(&[1, 1, 0, 2, 3, -1, 100]);
+        cx.st.write32(at, v);
+        if v != 1 {
+            ranges::reached(cx.st, Where::Address(at), "a DIFF record's quelled citizens, which its reader takes unchecked", 4);
+        }
+    }
+}
+
 /// A city's fields of the turn, at its address.
 pub fn city_turn(cx: &mut Cx, a: i64, capital_edge: bool, most: i64, n: i64, types: i64) -> R<()> {
     let rng = &mut *cx.rng;
@@ -1429,13 +1443,11 @@ fn upkeep_world(cx: &mut Cx, city: i64) -> R<()> {
     }
     if cx.ctx.function == "city_do_upkeep" {
         // The whole turn: a culture flip's grace still running (a new city's 10 turns, city_culture_flip counts
-        // it down and returns; its own world tests the flip), and the DIFF records' citizens a unit quells, 1
-        // in all the install's scenarios (city_quell_resistance's).
+        // it down and returns; its own world tests the flip), and the DIFF records' citizens a unit quells
+        // (city_quell_resistance's).
         const CITY_FLIP_GRACE: i64 = 0x58;
         cx.st.write32(city + CITY_FLIP_GRACE, cx.rng.randrange(1, 11));
-        for d in 0..DIFFS {
-            cx.st.write32(diffs + DIFF_SIZE * d + DIFF_QUELLED, 1);
-        }
+        quelled(cx, diffs);
         // What its citizens' assimilation weighs (citizen_assimilate): each player's culture total, the same for
         // all (as at a game's start), so that none converts here and the game's random draws stay the turn's
         // (citizen_assimilate's own tests convert them), and the governments' chance (GOVT's 0x1a4, a per
@@ -1667,11 +1679,8 @@ fn kind_value(cx: &mut Cx, base: &'static str, edge: Option<usize>) -> R<Val> {
                 cx.st.write32(city + CITY_DRAFT_COUNT, drafted);
             }
             if cx.ctx.function == "city_quell_resistance" {
-                // The DIFF records' citizens a unit quells: 1 in all the install's scenarios.
                 let diffs = turn(cx.ctx).difficulties;
-                for d in 0..DIFFS {
-                    cx.st.write32(diffs + DIFF_SIZE * d + DIFF_QUELLED, 1);
-                }
+                quelled(cx, diffs);
             }
             if cx.ctx.function == "city_set_base_moods" {
                 // The DIFF records' content citizens, as the install's scenarios have them.
