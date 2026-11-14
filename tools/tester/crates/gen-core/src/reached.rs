@@ -78,7 +78,7 @@ fn any(_: i64) -> bool {
 
 const WHEEL_WHY: &str = "the wheel's turn: engine_sink_wheel (0x006303c0) passes WM_MOUSEWHEEL's delta, the signed high word of its wParam, which the platform makes the wheel's notches times 120 (on_wheel, hle/src/user32.cpp), several at once where the wheel turns fast, never 0; the function is a window's wheel slot, called only through its vtable";
 const WHEEL_AT_WHY: &str = "a window-local pointer position: engine_sink_wheel (0x006303c0) passes the pointer's screen position less the window's origin (window_at_pointer, 0x00609110), unclipped, in the 16-bit signed words of the mouse message; the function is a window's wheel slot, called only through its vtable";
-const DATE_YEAR_WHY: &str = "a date's year (none as 1), which date_format passes (civ3/game/dates.cpp, year_or_1): the default rules' dates run from 4000 BC to 2050 AD; a scenario's start year and time scale give others";
+const DATE_YEAR_WHY: &str = "a date's year, 0 as 1, which date_format passes (civ3/game/dates.cpp, year_or_1): the time scale's start year plus the units of its parts' turns up to the date's turn (civ3/game/dates.cpp, units_at_turn; civ3/game/turn_loop.cpp, date::set_turn), in 32-bit arithmetic, of the GAME record's start_year, turns_per_timescale_part and time_units_per_turn, which its reader takes from a scenario's file unchecked (biq_game_setup_read, 0x005e26e0, civ3/game/biq/game_rules.cpp): any int32 but 0";
 const MOUSE_AT_WHY: &str = "a window-local pointer position: the window manager's mouse slots (0x00605890..0x00605e40, the move 0x00630320) pass the window under the pointer (window_at_pointer, 0x00609110) or the window that holds the input (ui_defaults+0x68) the pointer's screen position less the window's origin, unclipped, in the 16-bit signed words of the mouse messages; the function is a window's mouse slot, called only through its vtable";
 const KEY_CHARACTER_WHY: &str = "the key slot's first argument: window_key_down (0x00605f10) pushes its own ebp (0x00605fb4), which it never sets, as its caller left it: any dword";
 const KEY_CODE_WHY: &str = "a key slot's code: window_key_down (0x00605f10) passes the virtual key with the bits 0x10000, 0x20000 and 0x40000 of Shift, Ctrl and Alt held; any key the keyboard gives";
@@ -244,9 +244,9 @@ const ARGS: &[(&str, &str, Test, &str)] = &[
     ("city_queue_add", "s0", |v| v == 2, "a network game's message: its handler 0x00478b80, which only the messages' dispatch 0x0046f8b0 calls, passes the message's fields at 0x3c and 0x34"),
     ("city_queue_add", "s2", any, "-1 from the spaceship screen's Enqueue (civ3/ui/advisor_spaceship.cpp); else a network game's message: its handler 0x00478b80, which only the messages' dispatch 0x0046f8b0 calls, passes the message's fields at 0x3c and 0x34"),
     ("date_haab", "s1", |v| (0..=12).contains(&v), "a month's date's month + 1, which date_format passes (civ3/game/dates.cpp, mayan_date), 0 for a year's"),
-    ("date_haab", "s2", |v| (-4000..=2050).contains(&signed(v)), DATE_YEAR_WHY),
+    ("date_haab", "s2", |v| v != 0, DATE_YEAR_WHY),
     ("date_tzolkin", "s1", |v| (0..=12).contains(&v), "a month's date's month + 1, which date_format passes (civ3/game/dates.cpp, mayan_date), 0 for a year's"),
-    ("date_tzolkin", "s2", |v| (-4000..=2050).contains(&signed(v)), DATE_YEAR_WHY),
+    ("date_tzolkin", "s2", |v| v != 0, DATE_YEAR_WHY),
     ("date_month_days", "s0", |v| (0..=12).contains(&v), "date_format passes a month's date's month + 1, date_haab and date_tzolkin month - 1 where it is 0 to 10 (civ3/game/dates.cpp)"),
     ("main_screen_group_move", "s1", |v| v == 1, "the main GUI's second group button, of the units like the unit (civ3/ui/main_gui.cpp, main_gui_button_press: like ? 1 : 0)"),
     ("main_screen_join_air", "s3", |v| v == 1, "the joining's Ctrl: 1 from the second group button through main_screen_group_move (civ3/ui/main_screen_cycle_keys.cpp) or from j with Ctrl (civ3/ui/main_screen.cpp)"),
