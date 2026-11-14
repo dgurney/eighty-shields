@@ -27965,13 +27965,13 @@ level = "native"
 # buttons, on a hit map of 8 by 8.
 [world_setup_mouse_move]
 address = 0x005deae0
-args = ["ecx=world-setup", "span:0,7", "span:0,7"]
+args = ["ecx=world-setup", "setup-point-x", "setup-point-y"]
 returns = "none"
 level = "native"
 
 [world_setup_left_down]
 address = 0x005deb50
-args = ["ecx=world-setup", "span:0,7", "span:0,7"]
+args = ["ecx=world-setup", "setup-point-x", "setup-point-y"]
 returns = "none"
 level = "native"
 
@@ -28096,14 +28096,14 @@ level = "native"
 
 [player_setup_mouse_move]
 address = 0x00583840
-args = ["ecx=player-setup", "span:0,7", "span:0,7"]
+args = ["ecx=player-setup", "setup-point-x", "setup-point-y"]
 globals = { scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", text_labels = "label-table", text_buffer = "text-buffer" }
 returns = "none"
 level = "native"
 
 [player_setup_left_down]
 address = 0x005838b0
-args = ["ecx=player-setup", "span:0,7", "span:0,7"]
+args = ["ecx=player-setup", "setup-point-x", "setup-point-y"]
 globals = { entered_text = "setup-entered-names", scenario_civilization_count = "setup-civ-count", map_civ_count = "setup-map-civs", scenario_leader_count = "setup-leader-count", scenario_human_leader = "setup-human", scenario_leaders = "setup-leader-list", scenario_civilizations = "setup-civilizations", scenario_difficulty_count = "setup-difficulty-count", text_labels = "label-table", text_buffer = "text-buffer", game_setup = "setup-game-rules" }
 returns = "none"
 level = "native"

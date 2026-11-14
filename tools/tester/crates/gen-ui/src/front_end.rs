@@ -39,7 +39,8 @@ use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
 use civ3_gen::args::{Kind, Val};
-use civ3_gen::harness::BIG;
+use civ3_gen::harness::{GenError, BIG};
+use civ3_gen::layout::WIDE_ROOM;
 use civ3_gen::state::{Sparse, M32};
 use civ3_gen_checks::real_biq;
 use civ3_gen_controls::ui_parts::{begin, font_with};
@@ -167,12 +168,15 @@ fn world_setup(cx: &mut Cx) -> R<i64> {
         data.put(0, &d(table(cx, &[(0x8, "thiscall0"), (0x110, "window_run"), (0x124, "thiscall0")])?));
         data.put(0x3c2c, &d(cx.rng.choice(&[-1, 0, 5, 12, 21, 25, 33])));
         let hit = drawing::value_int(cx, "drawing-surface-pixels", Some(2))?;
-        let jgl = word(cx, hit + 4);
-        let fmt = word(cx, jgl + 0x18);
-        cx.st.write(fmt, &d(8));
-        let pixels = word(cx, jgl + 0x20);
-        let spots: Vec<u8> = (0..0x100).map(|_| if cx.rng.random() < 0.2 { 0xFF } else { cx.rng.randrange_to(34) as u8 }).collect();
-        cx.st.write(pixels, &spots);
+        let spots = world_setup_spots();
+        let (x, y) = if cx.rng.random() < 0.8 {
+            let (sx, sy, w, h, _) = cx.rng.choice_ref(&spots).clone();
+            (sx + cx.rng.randrange_to(w), sy + cx.rng.randrange_to(h))
+        } else {
+            (cx.rng.randrange_to(SETUP_SCREEN.0), cx.rng.randrange_to(SETUP_SCREEN.1))
+        };
+        let spot = spots.iter().rev().find(|r| (r.0..r.0 + r.2).contains(&x) && (r.1..r.1 + r.3).contains(&y)).map_or(0xFF, |r| r.4);
+        hit_point(cx, hit, x, y, spot)?;
         data.put(0x3958, &read(cx, hit, SURFACE_SIZE));
     } else if WORLD_SETUP_DRAW.contains(&cx.ctx.function.as_str()) {
         // Its drawing's: its surface, one of drawing's with its font, its three fonts, the spot under the
@@ -200,6 +204,64 @@ const WORLD_SETUP_DRAW: &[&str] = &["world_setup_draw", "world_setup_draw_sizes"
 
 /// A surface's bytes (as drawing's surfaces have them).
 const SURFACE_SIZE: usize = 0x2B8;
+
+/// The point in a setup screen's window that a mouse event gives (setup-point-x and -y), which the event
+/// sink gives the window under the pointer in its own coordinates (civ3/engine/event_sink.cpp).
+#[derive(Clone, Copy)]
+struct SetupPoint(i64, i64);
+
+/// The screen's size, which the setup screens' art's load makes their hit maps (front_end.cpp's
+/// world_setup_load_art and player_setup_load_art), and the install's backgrounds' and so their windows'.
+const SETUP_SCREEN: (i64, i64) = (1024, 768);
+
+/// The world setup screen's spots as its drawing fills them into its hit map in the window's
+/// coordinates (civ3/ui/world_setup.cpp: draw_list, draw_row and the landmass's and the climate's
+/// buttons), in its order: (x, y, width, height, spot).
+fn world_setup_spots() -> Vec<(i64, i64, i64, i64, i64)> {
+    let mut out = Vec::new();
+    for k in 0..6 {
+        out.push((0x70, 0x7E + 0x16 * k, 0xA6, 0x16, k));
+    }
+    for k in 0..6 {
+        out.push((0x2E5, 0x7E + 0x16 * k, 0xA6, 0x16, 6 + k));
+    }
+    for k in 0..9 {
+        out.push((0x96 + 0x51 * k, 0x122, 0x4B, 0x32, 12 + k));
+    }
+    out.push((0x95, 0x16D, 0x2D5, 0x14, 21));
+    for k in 0..3 {
+        out.push((0x55 + 0x51 * k, 0x254, 0x4B, 0x32, 22 + k));
+    }
+    out.push((0x53, 0x2A1, 0x354, 0x14, 25));
+    for (first_x, first) in [(0x187, 26), (0x2B9, 30)] {
+        for k in 0..3 {
+            out.push((first_x + 0x51 * k, 0x254, 0x4B, 0x32, first + k));
+        }
+    }
+    out
+}
+
+/// A setup screen's hit map (a drawing-surface-pixels surface at `hit`) made the screen's size, of 8 bits a
+/// pixel, its art's load's fill of 255 under its drawing's spots, and the point (x, y) of the event, whose
+/// pixel holds `spot`: the input reads only that pixel (surface_get_pixel), so only it is the state's,
+/// the map's pixels placed so that it lands on it.
+fn hit_point(cx: &mut Cx, hit: i64, x: i64, y: i64, spot: i64) -> R<()> {
+    let (w, h) = SETUP_SCREEN;
+    let jgl = word(cx, hit + 4);
+    cx.st.write(jgl + 0xC, &words(&[w, h, w]));
+    let clip = word(cx, jgl + 8);
+    cx.st.write(clip, &words(&[0, 0, w, h]));
+    let fmt = word(cx, jgl + 0x18);
+    cx.st.write(fmt, &d(8));
+    // In the BIG region (the screens are wide kinds), so that the map's start stays in the state's memory as
+    // its pixels' address (drawing_pixels' answer) has to.
+    let pixel = cx.lay.first_fit(BIG, BIG + 2 * WIDE_ROOM, 1, 1).ok_or_else(|| GenError::NoRoom("a hit map's pixel".into()))?;
+    cx.lay.push_span((pixel, pixel + 1));
+    cx.st.write(pixel, &[spot as u8]);
+    cx.st.write(jgl + 0x20, &d(pixel - (y * w + x)));
+    cx.ctx.set(SetupPoint(x, y));
+    Ok(())
+}
 
 /// The world setup screen's input methods (civ3/ui/front_end.cpp), whose screen has a hit map.
 const WORLD_SETUP_INPUT: &[&str] = &["world_setup_mouse_move", "world_setup_left_down", "world_setup_key", "world_setup_command"];
@@ -314,12 +376,20 @@ fn player_setup_screen(cx: &mut Cx, data: &mut Sparse) -> R<()> {
     // its choices: the civilizations from 1 to the aggressions' last, the count + the difficulties + 0x1a.
     let last = w.count + w.difficulties + 0x1A;
     let hit = drawing::value_int(cx, "drawing-surface-pixels", Some(2))?;
-    let jgl = word(cx, hit + 4);
-    let fmt = word(cx, jgl + 0x18);
-    cx.st.write(fmt, &d(8));
-    let pixels = word(cx, jgl + 0x20);
-    let spots: Vec<u8> = (0..0x100).map(|_| if cx.rng.random() < 0.2 { 0xFF } else { cx.rng.randrange(1, last + 1) as u8 }).collect();
-    cx.st.write(pixels, &spots);
+    if matches!(cx.ctx.function.as_str(), "player_setup_mouse_move" | "player_setup_left_down") {
+        // The event's point is any in the window; its spot one of the screen's or 255, which the lists'
+        // layout by the counts (player_setup_draw.cpp) would decide and the state does not lay out.
+        let (x, y) = (cx.rng.randrange_to(SETUP_SCREEN.0), cx.rng.randrange_to(SETUP_SCREEN.1));
+        let spot = if cx.rng.random() < 0.2 { 0xFF } else { cx.rng.randrange(1, last + 1) };
+        hit_point(cx, hit, x, y, spot)?;
+    } else {
+        let jgl = word(cx, hit + 4);
+        let fmt = word(cx, jgl + 0x18);
+        cx.st.write(fmt, &d(8));
+        let pixels = word(cx, jgl + 0x20);
+        let spots: Vec<u8> = (0..0x100).map(|_| if cx.rng.random() < 0.2 { 0xFF } else { cx.rng.randrange(1, last + 1) as u8 }).collect();
+        cx.st.write(pixels, &spots);
+    }
     data.put(0x2B60, &read(cx, hit, SURFACE_SIZE));
     // The spot under the mouse: none (-1), a spot, or 255 off them, which the clicks keep (0x005838d6).
     let hovered = match cx.rng.randrange_to(5) {
@@ -586,6 +656,10 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
             int(world_setup(cx)?)
         }
         "world-setup-surface" => int(world_setup(cx)? + 0x274),
+        "setup-point-x" | "setup-point-y" => {
+            let p = cx.ctx.get::<SetupPoint>().copied().expect("a setup screen's point needs its screen before it");
+            int(if base == "setup-point-x" { p.0 } else { p.1 })
+        }
         // Its place on main_menu_new_game's stack before its constructor, which only that calls (0x0054ea95
         // in the original): what the stack held.
         "world-setup-memory" => int(place(cx, 0x3c34)?),
@@ -729,6 +803,8 @@ fn kinds() -> Vec<KindDecl> {
     let mut out = vec![
         kind("world-setup", 5, &common::distinct(&[screen, drawing::GUEST_NAMES].concat())).wide(),
         KindDecl::new("world-setup-memory", 1).wide(),
+        KindDecl::new("setup-point-x", 1),
+        KindDecl::new("setup-point-y", 1),
         kind("world-setup-surface", 1, &common::distinct(&[screen, drawing::GUEST_NAMES].concat())).wide(),
         kind("player-setup", 5, &common::distinct(&[screen, drawing::GUEST_NAMES, &["surface_height", "popup_text", "limits_script", "window_run"]].concat())).wide(),
         kind("player-setup-surface", 1, screen).wide(),

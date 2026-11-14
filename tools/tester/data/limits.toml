@@ -540,6 +540,36 @@ lo = -2147483648
 hi = 2147483647
 why = "the GAME record's domination_population_percent, an int32 of the file that its reader takes unchecked (biq_game_setup_read, 0x005e26e0: only the start date is clamped); the install's files are a sample of it"
 
+["scenario|game_setup.city_elimination_count"]
+lo = -2147483648
+hi = 2147483647
+why = "the GAME record's city_elimination_count, an int32 of the file that its reader takes unchecked (biq_game_setup_read, 0x005e26e0: only the start date is clamped); the install's files are a sample of it"
+
+["scenario|game_setup.wonder_vp"]
+lo = -2147483648
+hi = 2147483647
+why = "the GAME record's wonder_vp, an int32 of the file that its reader takes unchecked (biq_game_setup_read, 0x005e26e0: only the start date is clamped); the install's files are a sample of it"
+
+["scenario|game_setup.defeating_unit_vp"]
+lo = -2147483648
+hi = 2147483647
+why = "the GAME record's defeating_unit_vp, an int32 of the file that its reader takes unchecked (biq_game_setup_read, 0x005e26e0: only the start date is clamped); the install's files are a sample of it"
+
+["scenario|game_setup.advancement_vp"]
+lo = -2147483648
+hi = 2147483647
+why = "the GAME record's advancement_vp, an int32 of the file that its reader takes unchecked (biq_game_setup_read, 0x005e26e0: only the start date is clamped); the install's files are a sample of it"
+
+["scenario|game_setup.city_conquest_vp"]
+lo = -2147483648
+hi = 2147483647
+why = "the GAME record's city_conquest_vp, an int32 of the file that its reader takes unchecked (biq_game_setup_read, 0x005e26e0: only the start date is clamped); the install's files are a sample of it"
+
+["scenario|game_setup.victory_location_vp"]
+lo = -2147483648
+hi = 2147483647
+why = "the GAME record's victory_location_vp, an int32 of the file that its reader takes unchecked (biq_game_setup_read, 0x005e26e0: only the start date is clamped); the install's files are a sample of it"
+
 ["scenario|game_setup.capture_special_unit_vp"]
 lo = -2147483648
 hi = 2147483647
@@ -4922,43 +4952,43 @@ why = "the key the window's key dispatch passes to its slot 0x8c (civ3/engine/wi
 
 ["world_setup_mouse_move:s0"]
 lo = 0
-hi = 7
-why = "the mouse's x in the screen's window, which the window's mouse dispatch passes from 0 at its left edge"
+hi = 65535
+why = "the mouse's x in the screen's window, from 0 at its left edge, which the event sink gives the window under the pointer in its own coordinates (engine_sink_mouse_move and engine_sink_left_down's under_pointer, civ3/engine/event_sink.cpp): below the window's width, its background's (world_setup_load_art, civ3/ui/front_end.cpp, whose picture scenario_resolve may take from a scenario's folder), a PCX's of at most 65536 (pcx.cpp's width_of and height_of of its 16-bit bounds; the install's are 1024 by 768)"
 
 ["world_setup_mouse_move:s1"]
 lo = 0
-hi = 7
-why = "the mouse's y in the screen's window, which the window's mouse dispatch passes from 0 at its top edge"
+hi = 65535
+why = "the mouse's y in the screen's window, from 0 at its top edge, which the event sink gives the window under the pointer in its own coordinates (engine_sink_mouse_move and engine_sink_left_down's under_pointer, civ3/engine/event_sink.cpp): below the window's height, its background's (world_setup_load_art, civ3/ui/front_end.cpp, whose picture scenario_resolve may take from a scenario's folder), a PCX's of at most 65536 (pcx.cpp's width_of and height_of of its 16-bit bounds; the install's are 1024 by 768)"
 
 ["world_setup_left_down:s0"]
 lo = 0
-hi = 7
-why = "the click's x in the screen's window, which the window's mouse dispatch passes from 0 at its left edge"
+hi = 65535
+why = "the click's x in the screen's window, from 0 at its left edge, which the event sink gives the window under the pointer in its own coordinates (engine_sink_mouse_move and engine_sink_left_down's under_pointer, civ3/engine/event_sink.cpp): below the window's width, its background's (world_setup_load_art, civ3/ui/front_end.cpp, whose picture scenario_resolve may take from a scenario's folder), a PCX's of at most 65536 (pcx.cpp's width_of and height_of of its 16-bit bounds; the install's are 1024 by 768)"
 
 ["world_setup_left_down:s1"]
 lo = 0
-hi = 7
-why = "the click's y in the screen's window, which the window's mouse dispatch passes from 0 at its top edge"
+hi = 65535
+why = "the click's y in the screen's window, from 0 at its top edge, which the event sink gives the window under the pointer in its own coordinates (engine_sink_mouse_move and engine_sink_left_down's under_pointer, civ3/engine/event_sink.cpp): below the window's height, its background's (world_setup_load_art, civ3/ui/front_end.cpp, whose picture scenario_resolve may take from a scenario's folder), a PCX's of at most 65536 (pcx.cpp's width_of and height_of of its 16-bit bounds; the install's are 1024 by 768)"
 
 ["player_setup_mouse_move:s0"]
 lo = 0
-hi = 7
-why = "the mouse's x in the screen's window, which the window's mouse dispatch passes from 0 at its left edge"
+hi = 65535
+why = "the mouse's x in the screen's window, from 0 at its left edge, which the event sink gives the window under the pointer in its own coordinates (engine_sink_mouse_move and engine_sink_left_down's under_pointer, civ3/engine/event_sink.cpp): below the window's width, its background's (player_setup_load_art, civ3/ui/front_end.cpp, whose picture scenario_resolve may take from a scenario's folder), a PCX's of at most 65536 (pcx.cpp's width_of and height_of of its 16-bit bounds; the install's are 1024 by 768)"
 
 ["player_setup_mouse_move:s1"]
 lo = 0
-hi = 7
-why = "the mouse's y in the screen's window, which the window's mouse dispatch passes from 0 at its top edge"
+hi = 65535
+why = "the mouse's y in the screen's window, from 0 at its top edge, which the event sink gives the window under the pointer in its own coordinates (engine_sink_mouse_move and engine_sink_left_down's under_pointer, civ3/engine/event_sink.cpp): below the window's height, its background's (player_setup_load_art, civ3/ui/front_end.cpp, whose picture scenario_resolve may take from a scenario's folder), a PCX's of at most 65536 (pcx.cpp's width_of and height_of of its 16-bit bounds; the install's are 1024 by 768)"
 
 ["player_setup_left_down:s0"]
 lo = 0
-hi = 7
-why = "the click's x in the screen's window, which the window's mouse dispatch passes from 0 at its left edge"
+hi = 65535
+why = "the click's x in the screen's window, from 0 at its left edge, which the event sink gives the window under the pointer in its own coordinates (engine_sink_mouse_move and engine_sink_left_down's under_pointer, civ3/engine/event_sink.cpp): below the window's width, its background's (player_setup_load_art, civ3/ui/front_end.cpp, whose picture scenario_resolve may take from a scenario's folder), a PCX's of at most 65536 (pcx.cpp's width_of and height_of of its 16-bit bounds; the install's are 1024 by 768)"
 
 ["player_setup_left_down:s1"]
 lo = 0
-hi = 7
-why = "the click's y in the screen's window, which the window's mouse dispatch passes from 0 at its top edge"
+hi = 65535
+why = "the click's y in the screen's window, from 0 at its top edge, which the event sink gives the window under the pointer in its own coordinates (engine_sink_mouse_move and engine_sink_left_down's under_pointer, civ3/engine/event_sink.cpp): below the window's height, its background's (player_setup_load_art, civ3/ui/front_end.cpp, whose picture scenario_resolve may take from a scenario's folder), a PCX's of at most 65536 (pcx.cpp's width_of and height_of of its 16-bit bounds; the install's are 1024 by 768)"
 
 # The AI city's slots and the production's popups and wonders (#331).
 

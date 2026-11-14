@@ -506,6 +506,8 @@ pub const UI_ORDER: &[&str] = &[
     "player-setup-picker",
     "player-setup-memory",
     "player-setup-picker-memory",
+    "setup-point-x",
+    "setup-point-y",
     "setup-civ-count",
     "setup-map-civs",
     "setup-leader-count",
