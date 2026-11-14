@@ -120,6 +120,12 @@ pub static KNOWN: &[Known] = &[
         states: 762,
     },
     Known {
+        pattern: "^override city_do_production \\| civ3_city_do_production against ",
+        reason: "a city's order of a kind other than none, an improvement or a unit, which a save's city record gives (the tests' 3, its exact bytes at 0x50): the original's switch takes as its cost the local at its entry esp-4 (0x004b9a6e), which only the other kinds' cases write, so the stack's leftover decides whether the city keeps its shields or gets city_order_cost's (0x004b9a72 to 0x004b9a81); the rewrite takes a cost of 0 (docs/re/departures.md, \"A city's order of no kind\"); only the city's shields (0x44) and the city_order_cost call can change",
+        allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x44, size: 0x4 }], stub_traces: true, when: &[Ran { all: &[0x4b9a6e], none: &[], starts: &[] }], initial: &[InitialBytes { base: InitialBase::Reg("ecx"), data: b"\x03\0\0\0", offset: 0x50 }], known_fill: true, ..NONE },
+        states: 10,
+    },
+    Known {
         pattern: "^override city_production_picker \\| civ3_city_production_picker against ",
         reason: "a city without an order (0x004b74fd to 0x004b77cc, which the AI's choice leaves where the city can build none of what it looks at): the original passes picker_select (0x004b77d8) the local its items' links are kept in, which nothing set yet, so the picker's choice is what the stack held; the rewrite chooses none, -1 (docs/re/departures.md, \"The production picker's choice without an order\"); only the choice's call and the picker's chosen (0x1c) can change",
         allow: Allow { ranges: &[Range { base: Base::Field("esp", -0x5ffc), offset: 0x1c, size: 0x4 }], stub_traces: true, when: &[Ran { all: &[0x4b77cc], none: &[], starts: &[] }], known_fill: true, ..NONE },

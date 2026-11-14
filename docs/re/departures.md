@@ -31,6 +31,7 @@ differs from the original and isn't listed here is a bug.
 | [The spaceship screen's parts past the scenario's](#the-spaceship-screens-parts-past-the-scenarios) | The spaceship screen opened in a scenario of one to nine kinds of part | Not built | The screen's parts built, their progress, and its closing sound |
 | [A map_center directive without a number](#a-map_center-directive-without-a-number) | A popup's script line `map_center` with no number after it | Nothing centred | Whether the map is centred, and on which city |
 | [The map's changed tiles' rectangle](#the-maps-changed-tiles-rectangle) | The map's redraw of its changed tiles, unless the debug bits show everything | An empty rectangle | The rectangle copied to the screen and fogged |
+| [A city's order of no kind](#a-citys-order-of-no-kind) | A city's production of an order whose kind is none of 0, 1 and 2, from a save | A cost of 0 | The city's shields |
 | [A disease of a terrain past the records](#a-disease-of-a-terrain-past-the-records) | A city's area tile of terrain 14, from a scenario or save that gives it | No disease from it | Whether the original goes on at all |
 
 ## Adding a case
@@ -515,3 +516,20 @@ reasons cite these sections by title, so a renamed section means updating them t
 - **Known:** none needed: a state whose read flag is clear runs both alike, and one whose
   flag is set never runs the original to its end, which fails a tester state ("Reachable
   states", tools/tester/README.md).
+
+## A city's order of no kind
+
+- **Where:** `city_do_production`, 0x004b9950.
+- **When:** the city makes shields (its net above 0) and its order's kind is none of nothing (0),
+  an improvement (1) and a unit (2): the switch at 0x004b99f7 to 0x004b99ff goes to 0x004b9a6e
+  for every other kind. The game's own code sets only those three (`city_set_production`'s
+  callers, civ3/game/city_production.cpp), but a save's city record gives the order in its first
+  block, which `city_read` (0x004bbed0) reads unchecked.
+- **Original:** takes as the order's cost its local at the entry esp-4 (0x004b9a6e), which only
+  the improvement's and the unit's cases write (their owner's byte, 0x004b9a09 and 0x004b9a3d),
+  so what the stack held there: where the shields toward the order are below it the city keeps
+  them, else it gets `city_order_cost`'s (0x004b9a72 to 0x004b9a81).
+- **Rewrite:** takes a cost of 0, as for no order.
+- **Differs:** the city's shields (0x44), and whether `city_order_cost` is called.
+- **Known:** `city_do_production`: the states whose order's kind is 3 (its exact bytes at the
+  city's 0x50) and whose run reaches 0x004b9a6e; the city's shields and the calls.

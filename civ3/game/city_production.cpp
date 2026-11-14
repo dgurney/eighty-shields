@@ -560,14 +560,15 @@ void do_production(rc::Cpu& c, City city) {
 		read_order(c, depth, city, type_at, id_at);
 		// The original's switch takes none (0, cost 0: 0x004b9a6a), an
 		// improvement and a unit, and for any other kind reads a local nothing
-		// set (0x004b9a6e). No code makes another kind: the order's type is set
-		// only by the founding (0) and city_set_production, whose 19 callers
-		// pass 0, 1 or 2, another city's order (0x00436f78), the AI's choice
-		// (0x004371b3), the queue's next (0x004b0145, which queue_add and
-		// queue_set fill with 1 or 2), the city screen's and the main screen's
-		// rows (1 or 2: 0x0041bffa, 0x004e7a92) or a network game's order of
-		// another copy's (0x00476dfd); a save holds what these set. Such an
-		// order costs nothing here.
+		// set (0x004b9a6e). The game's own code makes no other kind: the
+		// order's type is set only by the founding (0) and city_set_production,
+		// whose 19 callers pass 0, 1 or 2, another city's order (0x00436f78),
+		// the AI's choice (0x004371b3), the queue's next (0x004b0145, which
+		// queue_add and queue_set fill with 1 or 2), the city screen's and the
+		// main screen's rows (1 or 2: 0x0041bffa, 0x004e7a92) or a network
+		// game's order of another copy's (0x00476dfd). But a save's city record
+		// gives it unchecked (city_read's first block), and such an order costs
+		// nothing here (docs/re/departures.md, "A city's order of no kind").
 		const int32_t type = Field<int32_t>(c.mem, type_at), id = Field<int32_t>(c.mem, id_at);
 		const int32_t cost = type == improvement || type == unit ? cost_of(c, depth, city, type, id, 0) : 0;
 		city.shields() = total < cost ? total : cost_now(c, depth, city);

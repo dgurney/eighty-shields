@@ -675,6 +675,22 @@ pub fn city_turn(cx: &mut Cx, a: i64, capital_edge: bool, most: i64, n: i64, typ
     ] {
         cx.st.write32(a + off, v);
     }
+    // Now and then an order of another kind, which only a save gives: its city record's first block, which
+    // city_read (civ3/game/city.cpp) reads unchecked, holds the order. The production's switch reads a local
+    // nothing set for it (docs/re/departures.md, "A city's order of no kind"), for every kind past 2 alike
+    // (0x004b99ff), so 3 stands for them, which the known difference's exact bytes name. The choice is a
+    // copy's of the draws, a few draws on, so that the other states' draws stay as they were.
+    let side = || {
+        let mut side = cx.rng.clone();
+        for _ in 0..7 {
+            side.getrandbits(32);
+        }
+        side.random()
+    };
+    if cx.ctx.function == "city_do_production" && side() < 0.1 {
+        cx.st.write32(a + CITY_ORDER_TYPE, 3);
+        ranges::reached(cx.st, Where::Address(a + CITY_ORDER_TYPE), "a save's city record gives the order unchecked (city_read's first block)", 4);
+    }
     // Its production queue, for the functions that work on it (the others' draws stay as they were): empty in
     // most games, orders of the world's up to the count, and past it the orders that it held before, or none.
     if QUEUE_READERS.contains(&cx.ctx.function.as_str()) {
