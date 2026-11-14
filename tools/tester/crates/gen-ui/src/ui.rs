@@ -1994,12 +1994,8 @@ fn main_gui(cx: &mut Cx, edge: Option<usize>) -> R<i64> {
             id >= 0 && id <= read32(cx.st, list + 0x10) && slots != 0 && read32(cx.st, slots + 8 * id + 4) == unit + 0x1C
         };
         let own = if unit != 0 { read32(cx.st, unit + 0x20) } else { -1 };
-        let mut id = if unit != 0 && held(cx, own) && cx.rng.random() < 0.5 { own } else { -1 };
-        if !open && cx.rng.random() < 0.0 {
-            // Closed, the picture's unit may be one that died since its passengers' row drew it (an id the
-            // list no longer holds), which the box looks up before it finds the interface closed.
-            id = cx.rng.randrange(0, read32(cx.st, list + 0x10) + 1);
-        }
+        // Never one the list no longer holds: the box reads such a unit through null (0x00554a37).
+        let id = if unit != 0 && held(cx, own) && cx.rng.random() < 0.5 { own } else { -1 };
         cx.st.write32(a + 0x10644, id);
         // In a network game whose turn it is, the players' turns ended and whether it waits; and the selected
         // unit's blink.
