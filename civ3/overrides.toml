@@ -2087,6 +2087,8 @@ str_mingapulco = { address = 0x0072cc90, size = 11 }
 scenario_start_unit_2 = { address = 0x009c72d0 }
 scenario_flag_unit = { address = 0x009c7314 }
 map_view = { address = 0x00a0e270 }
+# The main interface's second box, its map's (main_gui.h's boxes[0], main_gui+0x13ff8): left, top, right, bottom.
+main_gui_map_box = { address = 0x00a11b48, size = 16 }
 str_capture_barbarian = { address = 0x0072cc7c, size = 18 }
 # The taking of cities (#187, civ3/game/city_capture.cpp): the messages of a
 # barbarian raid, of a city taken, razed, destroyed or converted, of its
@@ -7350,15 +7352,15 @@ address = 0x0049e820
 args = ["ecx=advisors-surface", "one-of:0,1"]
 level = "native"
 
-[advisors_map_view_destruct]
+[map_view_destruct]
 address = 0x00578000
 args = ["ecx=advisors-map-view"]
 returns = "none"
 level = "readable"
 
-# Its rows' destructor [guess: a row of tiles]: the vector at 4 freed, on a
-# row whose storage is none or a block (object_ends.rs).
-[advisors_map_view_row_destruct]
+# Its tile records' destructor (MapViewTile, map_view.h): the vector at 4
+# freed, on a record whose storage is none or a block (object_ends.rs).
+[map_view_tile_destruct]
 address = 0x005780c0
 args = ["ecx=end-object"]
 level = "readable"
@@ -14332,8 +14334,17 @@ level = "native"
 
 [map_view_lay_out]
 address = 0x005780e0
-# (width, height, flag): a map view laid out at that size, or the main GUI's box where either is below 0.
-recompiled = true
+# (width, height, draw): its callers pass the main interface's navigator, at the navigator's box's size (-1,
+# -1; main_gui_start 0x00557663, 0x00494e86, 0x00495074), the advisors' view at 300 by 145 (0x00494fc3,
+# 0x004f6262) and another view at 426 by 202 (0x0058cbd1), on the main interface whose boxes
+# main_gui_place_boxes has placed: its second at (5, 637) to (286, 768) on a screen 768 high.
+args = ["ecx=map-view-unlaid", "lay-out-width", "lay-out-height", "bool"]
+# Its four surfaces' pixels and its points (2 and 4 bytes a pixel, 426 by 202 at most), and the records'
+# vectors that the listing grows, without the tester's heap coming round to blocks still held.
+heap = 0x800000
+globals = { map = "map-world", jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:1,2", main_gui_map_box = "only-of:5", "main_gui_map_box+4" = "only-of:637", "main_gui_map_box+8" = "only-of:286", "main_gui_map_box+0xc" = "only-of:768" }
+returns = "none"
+level = "native"
 
 [history_book_start]
 address = 0x0053e860
@@ -35232,7 +35243,7 @@ globals = { sprite_vtable = "image" }
 returns = "eax"
 level = "readable"
 
-[minimap_construct]
+[map_view_construct]
 address = 0x00577f80
 recompiled = true
 
@@ -37526,7 +37537,7 @@ returns = "none"
 level = "native"
 
 # Two of the base's own slots, a toggle of its flag at 0x2b8 (0x110) and
-# its deleting destructor (0xc), that nothing calls: no call or code
+# its deleting destructor (0xc), hand-written though nothing calls them: no call or code
 # address in the image names them (recomp report: no callers, no takers),
 # and they are in no vtable but the base's (map_renderer_base_vtable,
 # 0x00670868), whose address the image holds once:
@@ -37542,11 +37553,17 @@ level = "native"
 # runs while the base's vtable is installed.
 [map_renderer_base_toggle]
 address = 0x005f4480
-recompiled = true
+args = ["ecx=map-renderer"]
+globals = { map = "map-world" }
+returns = "none"
+level = "native"
 
 [map_renderer_base_delete]
 address = 0x005f4490
-recompiled = true
+args = ["ecx=map-renderer", "only-of:0,1"]
+globals = { map = "map-world" }
+returns = "eax"
+level = "native"
 
 # FLAV's object's constructor, destructors and a flavour's read
 # (civ3/game/biq/flavor.cpp), whose reset the constructor and the destructor
@@ -38376,10 +38393,40 @@ level = "native"
 
 [map_view_draw_city]
 address = 0x00579120
-recompiled = true
+args = ["ecx=map-view-world", "map-view-record"]
+globals = { map = "map-world", jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:1,2" }
+returns = "none"
+level = "native"
 
 [map_view_draw_territory]
 address = 0x00579e20
+# Its callers, map_view_lay_out and map_view_update, draw their own view.
+args = ["ecx=map-view-world"]
+globals = { map = "map-world", jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:1,2" }
+returns = "none"
+level = "native"
+
+# The view's surfaces made and its pixels listed (0x005784c0), which only
+# map_view_lay_out calls, on its view laid out.
+[map_view_make_surfaces]
+address = 0x005784c0
+args = ["ecx=map-view-world"]
+globals = { map = "map-world", jgl = "object:jgl_is_rgb565@0xb4", screen_player = "only-of:1,2" }
+returns = "none"
+level = "native"
+
+# A tile record's constructor (0x005784a0), which map_view_lay_out passes
+# to eh_vector_constructor_iterator for its records, new[]'s: a block.
+[map_view_tile_construct]
+address = 0x005784a0
+args = ["ecx=end-object"]
+returns = "eax"
+level = "native"
+
+# The rectangle shrunk by (dx, dy) on each side, which map_view_lay_out
+# calls on the main interface's navigator rectangle.
+[rect_deflate]
+address = 0x00553780
 recompiled = true
 
 [map_view_click]

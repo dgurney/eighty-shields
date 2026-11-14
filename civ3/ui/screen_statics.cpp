@@ -72,7 +72,7 @@ CIV3_HAND_WRITTEN(domestic_advisor_construct);
 CIV3_HAND_WRITTEN(military_advisor_construct);
 CIV3_RECOMPILED(palace_view_construct);
 CIV3_HAND_WRITTEN(replay_screen_construct);
-CIV3_RECOMPILED(minimap_construct);
+CIV3_RECOMPILED(map_view_construct);
 CIV3_HAND_WRITTEN(list_box_construct);
 CIV3_HAND_WRITTEN(get_popup_form);
 CIV3_HAND_WRITTEN(trade_construct);
@@ -259,7 +259,7 @@ CIV3_THISCALL(replay_screen_construct, 0) {
 	civ3::call_method(c, civ3_list_box_construct, screen.list_box().addr, {1});
 	civ3::direct<civ3::ui::button_construct>(c, civ3::Button(c, screen.button().addr));
 	civ3::direct<civ3::ui::check_box_construct>(c, civ3::CheckBox(c, screen.check_box().addr), 1u);
-	civ3::call_method(c, civ3_minimap_construct, screen.minimap().addr);
+	civ3::call_method(c, civ3_map_view_construct, screen.minimap().addr);
 	screen.form().window().vtable() = globals::replay_screen_vtable;
 	screen.form().surface().vtable() = globals::replay_screen_part_vtable;
 	screen.popup_form() = civ3::call(c, civ3_get_popup_form);

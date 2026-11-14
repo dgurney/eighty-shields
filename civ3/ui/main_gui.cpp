@@ -91,7 +91,7 @@ CIV3_HAND_WRITTEN(main_gui_start);
 CIV3_HAND_WRITTEN(main_gui_place_boxes);
 CIV3_HAND_WRITTEN(main_gui_create_command_buttons);
 CIV3_HAND_WRITTEN(main_gui_construct);
-CIV3_RECOMPILED(minimap_construct);
+CIV3_RECOMPILED(map_view_construct);
 CIV3_HAND_WRITTEN(progress_window_construct);
 CIV3_HAND_WRITTEN(timer_construct);
 CIV3_RECOMPILED(main_gui_lay_out_boxes);
@@ -1412,7 +1412,7 @@ CIV3_THISCALL(main_gui_construct, 0) {
 	};
 	array(gui.navigator_buttons().addr, civ3::Button::size, 8, civ3::entries::button_construct, civ3::entries::button_destruct);
 	array(gui.screen_buttons().addr, civ3::Button::size, 7, civ3::entries::button_construct, civ3::entries::button_destruct);
-	civ3::method_at(c, depth, civ3_minimap_construct, gui.navigator().addr);
+	civ3::method_at(c, depth, civ3_map_view_construct, gui.navigator().addr);
 	const uint32_t notice = gui.notice_window().addr;
 	civ3::direct_at<civ3::ui::popup_construct>(c, depth, civ3::Popup(c, notice));
 	civ3::method_at(c, depth, civ3_form_construct, notice + 0x2138);

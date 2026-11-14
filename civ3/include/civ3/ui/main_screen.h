@@ -224,7 +224,9 @@ struct MainScreenLayout {
 	uint32_t map_view_flags;           // 0x16688
 	uint8_t pad9i[0x18d40 - 0x1668c];
 	uint32_t cursor_object;            // 0x18d40
-	uint8_t pad9j[0x2e150 - 0x18d44];
+	uint8_t pad9j[0x19448 - 0x18d44];
+	int32_t main_gui_map_box[4];       // 0x19448, the interface's boxes[0], its map's
+	uint8_t pad9k[0x2e150 - 0x19458];
 	embed<UnitIdList> selectable;      // 0x2e150, the units that cycle, nearest first
 	uint32_t cycle_cursor;             // 0x2e160, the node the cycle is on, or null
 	uint32_t turn_timer;               // 0x2e164, the turn's timer (its vtable)

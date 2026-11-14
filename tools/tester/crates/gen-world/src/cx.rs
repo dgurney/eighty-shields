@@ -39,6 +39,9 @@ pub struct Ctx {
     /// The site's counts that game_city_site_value's stub writes to its record (marks::tutorial::SITE_COUNTS):
     /// their address, or 0 for none written.
     pub site_counts: i64,
+    /// The vtable that surface_init's stub gives the jgl surfaces it makes (marks::map_view::VIEW_JGL), or 0 for
+    /// none made.
+    pub view_jgl: i64,
     /// "first-results": a kind's own first results of the queue.
     pub first_results: Vec<i64>,
     /// "drawing": jgl's world is made.

@@ -100,7 +100,27 @@ fn game_stubs_2_0(t: &mut Tables) {
     t.game("map_resource_sprite", g(2, l(&["mov eax, dword ptr [esp+4]", "lea edx, [eax+eax*4]",
         "lea eax, [eax+edx*2]", "cmp byte ptr [esp+8], 0", "je 2f", "mov ecx, dword ptr [ecx+0x3eb0]", "jmp 3f", "2:",
         "mov ecx, dword ptr [ecx+0x3eac]", "3:", "lea eax, [ecx+eax*4]", "ret 8"])).this().game());
-    t.game("surface_init", g(6, rl(&["ret 24"])).this().game());
+    // Where a world marks its views' jgl surfaces (marks::map_view::VIEW_JGL), the surface given a jgl surface of
+    // its (width, height): its vtable, its pixels (two bytes each, cleared), its size and its changed rectangle (all
+    // of it), and 0; else the queue's answer.
+    {
+        use crate::marks::map_view::VIEW_JGL;
+        let mut made = l(&[&format!("cmp dword ptr [{VIEW_JGL:#x}], 0"), "jne 1f"]);
+        made.extend(rl(&["ret 24"]));
+        made.extend(l(&["1:", "push esi", "push edi", "mov esi, ecx", "mov ecx, 0x20"]));
+        made.extend(alloc(false));
+        made.extend(l(&["mov edi, eax", "mov ecx, dword ptr [esp+0xc]", "imul ecx, dword ptr [esp+0x10]", "add ecx, ecx"]));
+        // Cleared: the terrain's drawing (minimap_draw, the tests' stub) would write each of them.
+        made.extend(alloc(true));
+        made.extend(l(&[
+            &format!("mov edx, dword ptr [{VIEW_JGL:#x}]"), "mov dword ptr [edi], edx", "mov dword ptr [edi+4], eax",
+            "mov eax, dword ptr [esp+0xc]", "mov dword ptr [edi+8], eax", "mov dword ptr [edi+0x18], eax",
+            "mov eax, dword ptr [esp+0x10]", "mov dword ptr [edi+0xc], eax", "mov dword ptr [edi+0x1c], eax",
+            "mov dword ptr [edi+0x10], 0", "mov dword ptr [edi+0x14], 0", "mov dword ptr [esi+4], edi", "xor eax, eax",
+            "pop edi", "pop esi", "ret 24",
+        ]));
+        t.game("surface_init", g(6, made).this().game());
+    }
     t.game("surface_release", g(0, rl(&["ret"])).this().game());
     // A read decodes into the surface (its jgl surface the slot's image) only
     // where it succeeds; a failure leaves the surface as it was.

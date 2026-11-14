@@ -24,7 +24,7 @@ CIV3_HAND_WRITTEN(form_destruct);
 CIV3_HAND_WRITTEN(timer_destruct);
 CIV3_HAND_WRITTEN(sprite_release);
 CIV3_HAND_WRITTEN(dataio_destruct);
-CIV3_HAND_WRITTEN(advisors_map_view_destruct);
+CIV3_HAND_WRITTEN(map_view_destruct);
 CIV3_HAND_WRITTEN(popup_reset);
 CIV3_HAND_WRITTEN(table_destruct);
 CIV3_HAND_WRITTEN(arena_destruct);
@@ -143,7 +143,7 @@ CIV3_THISCALL(main_gui_destruct, 0) {
 	civ3::call_method(c, civ3_form_destruct, self + gui::form_138f0);
 	civ3::ui::destruct_game_popup<civ3::ui::GamePopupInlines{.choices = civ3::ui::Inline::once}>(
 		c, 0, civ3::GamePopup(c, self + gui::game_popup));
-	civ3::call_method(c, civ3_advisors_map_view_destruct, self + gui::navigator);
+	civ3::call_method(c, civ3_map_view_destruct, self + gui::navigator);
 	destroy_array(c, self + gui::buttons_7, gui::button_size, 7, e::button_destruct);
 	destroy_array(c, self + gui::navigator_buttons, gui::button_size, 8, e::button_destruct);
 	for (const uint32_t at : gui::own_buttons) destroy_button_inline(c, self + at);

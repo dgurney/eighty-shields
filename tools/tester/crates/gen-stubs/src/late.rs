@@ -290,7 +290,7 @@ pub const UI_STUBS: &[(i64, &str, i64, bool)] = &[
     // interface's, the animator's and the navigator's (a map view).
     (0x004edf50, "main_gui_destruct", 0, true),
     (0x004ee8c0, "animator_destruct", 0, true),
-    (0x00578000, "advisors_map_view_destruct", 0, true),
+    (0x00578000, "map_view_destruct", 0, true),
     // The interface's command buttons' reset (their slot 0x170), each tested apart.
     (0x00551890, "main_gui_reset_commands", 0, true),
     // The victory status screen's reset's (civ3/game/victory.cpp): its list part's preparation and

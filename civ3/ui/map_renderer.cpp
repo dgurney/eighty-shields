@@ -853,6 +853,14 @@ void map_renderer_free_resource_sprites(rc::Cpu& c, MapRenderer self) {
 // The base's destructor: its surface's, which it is (a jump to it).
 void map_renderer_base_destruct(rc::Cpu& c, MapRenderer self) { call_method(c, civ3_surface_destruct, self.addr); }
 
+void map_renderer_base_toggle(rc::Cpu&, MapRenderer self) { self.grid() = self.grid() ^ 1; }
+
+MapRenderer map_renderer_base_delete(rc::Cpu& c, MapRenderer self, uint32_t flags) {
+	method_at(c, 4, civ3_map_renderer_base_destruct, self.addr);
+	if (flags & 1) direct_at<crt::operator_delete>(c, 4, gaddr<void>(self.addr));
+	return self;
+}
+
 MapRenderer map_renderer_base_construct(rc::Cpu& c, MapRenderer self) {
 	call_method(c, civ3_surface_construct, self.addr);
 	self.vtable() = globals::map_renderer_base_vtable;
@@ -1743,6 +1751,8 @@ CIV3_ADAPTER(map_resource_sprite, civ3::ui::map_renderer_resource_sprite);
 CIV3_ADAPTER(map_renderer_free_resource_sprites, civ3::ui::map_renderer_free_resource_sprites);
 CIV3_ADAPTER(map_renderer_base_construct, civ3::ui::map_renderer_base_construct);
 CIV3_ADAPTER(map_renderer_base_destruct, civ3::ui::map_renderer_base_destruct);
+CIV3_ADAPTER(map_renderer_base_toggle, civ3::ui::map_renderer_base_toggle);
+CIV3_ADAPTER(map_renderer_base_delete, civ3::ui::map_renderer_base_delete);
 CIV3_ADAPTER(map_renderer_clean_map, civ3::ui::map_renderer_clean_map);
 CIV3_ADAPTER(map_renderer_draw_view, civ3::ui::map_renderer_draw_view);
 CIV3_ADAPTER(map_renderer_draw_airfield, civ3::ui::map_renderer_draw_airfield);

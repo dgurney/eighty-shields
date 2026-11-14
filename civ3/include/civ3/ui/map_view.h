@@ -35,15 +35,21 @@ struct MapViewTile : View<MapViewTile, MapViewTileLayout> {
 // screen, the one shown (one of its own), its pixels' points and its
 // tiles' records, and its size in pixels.
 struct MapViewLayout {
-	uint32_t unknown_00;               // 0x00
+	// The surface it is drawn on, the main interface's (map_view_lay_out
+	// sets it, for the advisors' view too).
+	uint32_t target;                   // 0x00
 	uint32_t shown;                    // 0x04, the surface whose pixels are drawn: one of its own
-	uint8_t pad0[0x18 - 0x08];
+	// Its place on the target: the navigator's box (main_gui.h's) less the
+	// margins its map's shape leaves on the left and at the top.
+	int32_t place[4];                  // 0x08, left, top, right, bottom
 	uint8_t terrain[0x2b8];            // 0x18, a Surface
 	uint8_t territory[0x2b8];          // 0x2d0, a Surface
 	uint8_t shaded[0x2b8];             // 0x588, a Surface
 	gaddr<uint32_t> points;            // 0x840, by pixel (row by row): its x and y words
-	gaddr<MapViewTileLayout> tiles;    // 0x844, by map tile (row by row, every place of the map's width)
-	uint8_t pad1[0x84c - 0x848];
+	// By map tile (row by row, every place of the map's width), new[]'s
+	// with its count the dword before it.
+	gaddr<MapViewTileLayout> tiles;    // 0x844
+	int32_t tile_pixels;               // 0x848, its width over the map's: the pixels across of a tile
 	// The map's width over its height, whole (map_view_lay_out's), and the
 	// size it was laid out at, of which its own (width, height) is the
 	// part the map's shape fills.
@@ -53,6 +59,7 @@ struct MapViewLayout {
 	uint8_t drawn[0x2b8];              // 0x858, a Surface
 	int32_t width;                     // 0xb10
 	int32_t height;                    // 0xb14
+	int32_t laid_out;                  // 0xb18, 1 once map_view_lay_out ran
 };
 static_assert(offsetof(MapViewLayout, terrain) == 0x18);
 static_assert(offsetof(MapViewLayout, territory) == 0x2d0);
@@ -61,10 +68,14 @@ static_assert(offsetof(MapViewLayout, points) == 0x840);
 static_assert(offsetof(MapViewLayout, aspect) == 0x84c);
 static_assert(offsetof(MapViewLayout, drawn) == 0x858);
 static_assert(offsetof(MapViewLayout, width) == 0xb10);
+static_assert(offsetof(MapViewLayout, place) == 0x08);
+static_assert(offsetof(MapViewLayout, tile_pixels) == 0x848);
+static_assert(offsetof(MapViewLayout, laid_out) == 0xb18);
 
 struct MapView : View<MapView, MapViewLayout> {
 	using View::View;
-	CIV3_FIELDS(unknown_00, shown, terrain, territory, shaded, points, tiles, aspect, box_width, box_height, drawn, width, height)
+	CIV3_FIELDS(target, shown, place, terrain, territory, shaded, points, tiles, tile_pixels, aspect, box_width, box_height, drawn,
+	            width, height, laid_out)
 };
 
 namespace ui {
@@ -79,6 +90,21 @@ void map_view_redraw_tiles(rc::Cpu& c, MapView self, uint8_t all);
 void map_view_refresh(rc::Cpu& c, MapView self, int32_t x, int32_t y, int32_t level);
 // The main screen centred on the tile at a pixel of the view, if any.
 void map_view_click(rc::Cpu& c, MapView self, int32_t x, int32_t y);
+// The view laid out at `width` by `height` (the navigator's box's size
+// where either is negative), its shape the map's, in the navigator's box:
+// its points, its tile records, its surfaces and pixels made, and with
+// `draw` its territory and tiles drawn.
+void map_view_lay_out(rc::Cpu& c, MapView self, int32_t width, int32_t height, uint8_t draw);
+// (0x005784c0) Its four surfaces made at its size and its pixels listed by
+// their tiles: as map_view_update, but for the territory and the tiles.
+void map_view_make_surfaces(rc::Cpu& c, MapView self);
+// (0x005784a0) A tile record made: its vector empty, its allocator 0.
+MapViewTile map_view_tile_construct(rc::Cpu& c, MapViewTile self);
+// A city's mark at its tile's place: a square of white pixels on the
+// territory's surface, copied to the drawn one where the territory shows.
+void map_view_draw_city(rc::Cpu& c, MapView self, MapViewTile tile);
+// The owned tiles' territory drawn in their owners' colours.
+void map_view_draw_territory(rc::Cpu& c, MapView self);
 
 } // namespace ui
 
@@ -88,3 +114,8 @@ CIV3_NATIVE(thiscall, civ3::ui::map_view_update, map_view_update);
 CIV3_NATIVE(thiscall, civ3::ui::map_view_redraw_tiles, map_view_redraw_tiles);
 CIV3_NATIVE(thiscall, civ3::ui::map_view_refresh, map_view_refresh);
 CIV3_NATIVE(thiscall, civ3::ui::map_view_click, map_view_click);
+CIV3_NATIVE(thiscall, civ3::ui::map_view_lay_out, map_view_lay_out);
+CIV3_NATIVE(thiscall, civ3::ui::map_view_make_surfaces, map_view_make_surfaces);
+CIV3_NATIVE(thiscall, civ3::ui::map_view_tile_construct, map_view_tile_construct);
+CIV3_NATIVE(thiscall, civ3::ui::map_view_draw_city, map_view_draw_city);
+CIV3_NATIVE(thiscall, civ3::ui::map_view_draw_territory, map_view_draw_territory);

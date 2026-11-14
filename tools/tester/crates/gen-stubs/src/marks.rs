@@ -330,6 +330,13 @@ pub mod unit_move {
     pub const TRANSPORT: i64 = DATA + 0x140;
 }
 
+pub mod map_view {
+    use super::DATA;
+    // The vtable of a map view's jgl surfaces (gen-ui's map_view.rs, map-view-unlaid), which surface_init's
+    // stub gives a surface it makes, of its size, as jgl's surface creation does; 0 for the stub's answer alone.
+    pub const VIEW_JGL: i64 = DATA + 0x48;
+}
+
 pub mod tutorial {
     use super::DATA;
     // The site's counts that game_city_site_value's stub writes to its record (its fifth argument) where a

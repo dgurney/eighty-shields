@@ -157,6 +157,11 @@ void map_renderer_free_resource_sprites(rc::Cpu& c, MapRenderer self);
 // calls first.
 MapRenderer map_renderer_base_construct(rc::Cpu& c, MapRenderer self);
 void map_renderer_base_destruct(rc::Cpu& c, MapRenderer self);
+// The base's own slots, which nothing calls (civ3/overrides.toml): its
+// flag at 0x2b8 flipped (0x110), and its deleting destructor (0xc), its
+// base destroyed and deleted for flag 1.
+void map_renderer_base_toggle(rc::Cpu& c, MapRenderer self);
+MapRenderer map_renderer_base_delete(rc::Cpu& c, MapRenderer self, uint32_t flags);
 
 // A tile's layers drawn by `layers` (0x005f46e0, slot 19): the
 // renderer's slots of each layer the tile's parity leaves, in their order.
@@ -457,6 +462,8 @@ CIV3_NATIVE(thiscall, civ3::ui::map_renderer_resource_sprite, map_resource_sprit
 CIV3_NATIVE(thiscall, civ3::ui::map_renderer_free_resource_sprites, map_renderer_free_resource_sprites);
 CIV3_NATIVE(thiscall, civ3::ui::map_renderer_base_construct, map_renderer_base_construct);
 CIV3_NATIVE(thiscall, civ3::ui::map_renderer_base_destruct, map_renderer_base_destruct);
+CIV3_NATIVE(thiscall, civ3::ui::map_renderer_base_toggle, map_renderer_base_toggle);
+CIV3_NATIVE(thiscall, civ3::ui::map_renderer_base_delete, map_renderer_base_delete);
 CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_terrain, map_renderer_draw_terrain);
 CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_forests, map_renderer_draw_forests);
 CIV3_NATIVE(thiscall, civ3::ui::map_renderer_draw_mountains, map_renderer_draw_mountains);

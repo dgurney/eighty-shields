@@ -264,6 +264,12 @@ pub static KNOWN: &[Known] = &[
         states: 65,
     },
     Known {
+        pattern: "^override map_view_tile_construct \\| civ3_map_view_tile_construct against ",
+        reason: "a map view's tile record's allocator, an empty class's byte that nothing reads: the original stores the top byte of `this` there, its frame's spill of ecx (0x005784a3, [esp+3] after the push of ecx, stored at 0x005784a7, dead-copies.toml), where the rewrite writes 0; the records' code takes only the vector's pointers (map_view_tile_destruct, int_vector_insert): that byte only",
+        allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x4, size: 0x1 }], ..NONE },
+        states: 70,
+    },
+    Known {
         pattern: "^override luxury_list_construct \\| civ3_luxury_list_construct against ",
         reason: "the luxuries' list's allocator, an empty class's byte that nothing reads: the original stores a byte of its frame it never writes there ([esp+3] at 0x0041c868, stored at 0x0041c876, dead-copies.toml), where the rewrite writes 0 (#350): that byte only",
         allow: Allow { ranges: &[Range { base: Base::Reg("ecx"), offset: 0x0, size: 0x1 }], ..NONE },

@@ -3,6 +3,7 @@
 
 #include "civ3/game/map.h"
 #include "civ3/game/player.h"
+#include "civ3/crt/runtime.h"
 #include "civ3/game/tile.h"
 #include "civ3/override.h"
 #include "civ3/ui/main_screen.h"
@@ -27,8 +28,17 @@ CIV3_RECOMPILED(color_red_byte);
 CIV3_RECOMPILED(color_from_rgb);
 CIV3_HAND_WRITTEN(map_minimap_tile);
 CIV3_HAND_WRITTEN(map_view_tint_land);
-CIV3_RECOMPILED(map_view_draw_city);
-CIV3_RECOMPILED(map_view_draw_territory);
+CIV3_HAND_WRITTEN(map_view_draw_city);
+CIV3_HAND_WRITTEN(map_view_draw_territory);
+CIV3_HAND_WRITTEN(map_view_lay_out);
+CIV3_HAND_WRITTEN(map_view_make_surfaces);
+CIV3_HAND_WRITTEN(map_view_tile_construct);
+CIV3_HAND_WRITTEN(map_view_tile_destruct);
+CIV3_HAND_WRITTEN(surface_init);
+CIV3_HAND_WRITTEN(surface_copy_same_area);
+CIV3_HAND_WRITTEN(map_wrap_x);
+CIV3_HAND_WRITTEN(map_wrap_y);
+CIV3_RECOMPILED(rect_deflate);
 
 namespace civ3::ui {
 
@@ -208,9 +218,234 @@ void map_view_click(rc::Cpu& c, MapView self, int32_t, int32_t) {
 	                                 static_cast<int32_t>(rc::rd32(c.mem, y_at)), 0, 0, uint8_t{0});
 }
 
+// (0x005780e0) Laid out at (width, height), or, where either is negative,
+// at the navigator's box's size: the main interface's navigator rectangle
+// its second box less 0x1a across and 0xc down (rect_deflate), the bottom
+// one lower for the height. The size cut to the map's shape (its height
+// over the aspect, a whole width over height, where that is 2 or more; its
+// width over the height over width where that is 0) and made even; its
+// place the navigator's box, which it sets less 0x1a, 0xc, 0x1a and 0xb,
+// moved by half what the shape leaves. Its target the interface's surface,
+// the territory shown; its points made anew and set; its tile records
+// destroyed and made anew (new[]'s), each its tile's place and dirty; its
+// pixels a tile; its surfaces made (map_view_make_surfaces), and with
+// `draw` its territory and tiles drawn.
+void map_view_lay_out(rc::Cpu& c, MapView self, int32_t width, int32_t height, uint8_t draw) {
+	constexpr uint32_t depth = 0x1c;
+	const MainGui gui(c, globals::main_gui);
+	const auto box = gui.boxes()[0];
+	auto nav = gui.navigator_rect();
+	const auto from_box = [&] {
+		for (uint32_t k = 0; k < 4; ++k) nav[k] = int32_t{box[k]};
+		call_at(c, depth, civ3_rect_deflate, {nav.addr, 0x1a, 0xc});
+	};
+	self.laid_out() = 1;
+	if (width < 0 || height < 0) {
+		from_box();
+		self.width() = nav[2] - nav[0];
+		self.box_width() = self.width();
+		from_box();
+		nav[3] = nav[3] + 1;
+		self.height() = nav[3] - nav[1];
+		self.box_height() = self.height();
+	} else {
+		self.width() = width;
+		self.box_width() = width;
+		self.height() = height;
+		self.box_height() = height;
+	}
+	const auto map = [&] { return the_map(c); };
+	const int32_t aspect = map().width() / map().height();
+	self.aspect() = aspect;
+	if (aspect > 1) self.height() = self.height() / aspect;
+	else if (aspect < 1) self.width() = self.width() / (map().height() / map().width());
+	if (self.width() & 1) self.width() = self.width() + 1;
+	int32_t dx = 0, dy = 0;
+	if (aspect > 1) dy = (self.box_height() - self.height()) / 2;
+	else if (aspect < 1) dx = (self.box_width() - self.width()) / 2;
+	nav[0] = int32_t{box[0]} + 0x1a;
+	nav[1] = int32_t{box[1]} + 0xc;
+	nav[2] = int32_t{box[2]} - 0x1a;
+	nav[3] = int32_t{box[3]} - 0xb;
+	self.place()[0] = nav[0] + dx;
+	self.place()[1] = nav[1] + dy;
+	self.place()[2] = int32_t{nav[2]};
+	self.place()[3] = int32_t{nav[3]};
+	self.target() = globals::main_gui + Form::surface_at;
+	self.shown() = self.territory().addr;
+	if (const uint32_t points = self.points().get()) {
+		direct_at<crt::operator_delete>(c, depth, gaddr<void>(points));
+		rc::wr32(c.mem, self.points().addr, 0);
+	}
+	rc::wr32(c.mem, self.points().addr,
+	         direct_at<crt::operator_new>(c, depth, u32(self.height() * self.width() * 4)).addr);
+	for (int32_t y = 0; y < self.height(); ++y)
+		for (int32_t x = 0; x < self.width(); ++x) {
+			const uint32_t point = self.points().get() + 4 * u32(self.width() * y + x);
+			rc::wr16(c.mem, point, static_cast<uint16_t>(x));
+			rc::wr16(c.mem, point + 2, static_cast<uint16_t>(y));
+		}
+	if (const uint32_t records = self.tiles().get()) {
+		direct_at<crt::eh_vector_destructor_iterator>(c, depth, gaddr<void>(records), 0x18, static_cast<int32_t>(rc::rd32(c.mem, records - 4)),
+		                                              entries::map_view_tile_destruct);
+		direct_at<crt::operator_delete>(c, depth, gaddr<void>(records - 4));
+		rc::wr32(c.mem, self.tiles().addr, 0);
+	}
+	const int32_t count = map().height() * map().width();
+	const uint32_t block = direct_at<crt::operator_new>(c, depth, u32(count * 0x18 + 4)).addr;
+	uint32_t records = 0;
+	if (block) {
+		rc::wr32(c.mem, block, u32(count));
+		records = block + 4;
+		direct_at<crt::eh_vector_constructor_iterator>(c, depth, gaddr<void>(records), 0x18, count, entries::map_view_tile_construct,
+		                                               entries::map_view_tile_destruct);
+	}
+	rc::wr32(c.mem, self.tiles().addr, records);
+	for (int32_t y = 0; y < map().height(); ++y)
+		for (int32_t x = 0; x < map().width(); ++x) {
+			const MapViewTile t = record(c, self, x, y);
+			t.x() = static_cast<uint16_t>(x);
+			t.y() = static_cast<uint16_t>(y);
+			t.dirty() = 1;
+		}
+	self.tile_pixels() = self.width() / map().width();
+	method_at(c, depth, civ3_map_view_make_surfaces, self.addr);
+	if (!draw) return;
+	method_at(c, depth, civ3_map_view_draw_territory, self.addr);
+	method_at(c, depth, civ3_map_view_redraw_tiles, self.addr, {0});
+}
+
+// (0x005784c0) Its four surfaces made at its size (surface_init, 16 bits),
+// its terrain drawn (minimap_draw) and copied to the shaded surface, each of
+// whose pixels goes halfway to a grey (0x39e7 in RGB565, 0x1ce7 in RGB555),
+// that copied to the territory's, the drawn surface cleared, and each of
+// its pixels listed first among its tile's (map_minimap_tile).
+void map_view_make_surfaces(rc::Cpu& c, MapView self) {
+	// Its locals that the original passes on: the pixel's tile and point.
+	constexpr uint32_t depth = 0x2c;
+	const uint32_t tx_at = c.esp - 0x4, ty_at = c.esp - 0x8, point_at = c.esp - 0xc;
+	const uint32_t shaded = self.shaded().addr, territory = self.territory().addr;
+	for (const uint32_t surface : {self.terrain().addr, territory, shaded, self.drawn().addr})
+		method_at(c, depth, civ3_surface_init, surface, {u32(self.width()), u32(self.height()), 0x10, 1, 0, 0});
+	call_at(c, depth, civ3_minimap_draw, {self.terrain().addr, u32(self.width()), u32(self.height())});
+	const auto changed = [&](uint32_t surface) {
+		const uint32_t jgl = jgl_of(c, surface);
+		return jgl ? virtual_at(c, depth, jgl, jgl_changed) : 0;
+	};
+	method_at(c, depth, civ3_surface_copy_same_rect, self.terrain().addr, {shaded, changed(shaded)});
+	const uint32_t grey = virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_format) != 1 ? 0x80001ce7u : 0x800039e7u;
+	const auto size = [&](uint32_t slot) {
+		const uint32_t jgl = jgl_of(c, shaded);
+		return jgl ? static_cast<int32_t>(virtual_at(c, depth, jgl, slot)) : 0;
+	};
+	const int32_t w = size(jgl_width);
+	const int32_t count = size(jgl_height) * w;
+	const uint32_t pixels = method_at(c, depth, civ3_surface_bits16, shaded);
+	const uint32_t grey_blue = (grey << 3) & 0xff;
+	for (int32_t i = 0; i < count; ++i) {
+		const uint32_t at = pixels + 2 * u32(i);
+		const auto pixel = [&] { return u32(rc::rd16(c.mem, at)); };
+		// The colour's parts as the original pushes them: the blue first,
+		// below the green's and the red's asking.
+		const uint32_t blue = ((((pixel() & 0xff) << 3) & 0xff) + grey_blue) >> 1;
+		const uint32_t g1 = call_at(c, depth + 4, civ3_color_green_byte, {pixel()}) & 0xff;
+		const uint32_t green = (g1 + (call_at(c, depth + 8, civ3_color_green_byte, {grey}) & 0xff)) >> 1;
+		const uint32_t r1 = call_at(c, depth + 8, civ3_color_red_byte, {pixel()}) & 0xff;
+		const uint32_t red = (r1 + (call_at(c, depth + 0xc, civ3_color_red_byte, {grey}) & 0xff)) >> 1;
+		rc::wr16(c.mem, at, static_cast<uint16_t>(call_at(c, depth, civ3_color_from_rgb, {red, green, blue})));
+	}
+	method_at(c, depth, civ3_surface_copy_same_rect, shaded, {territory, changed(territory)});
+	virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_format);
+	method_at(c, depth, civ3_surface_clear, self.drawn().addr, {0x80000000});
+	for (int32_t y = 0; y < self.height(); ++y)
+		for (int32_t x = 0; x < self.width(); ++x) {
+			call_at(c, depth, civ3_map_minimap_tile,
+			        {u32(x), u32(y), tx_at, ty_at, u32(self.width()), u32(self.height()), 0, 0});
+			rc::wr32(c.mem, point_at, self.points().get() + 4 * (u32(self.width()) * u32(y) + u32(x)));
+			const MapViewTile t =
+			    record(c, self, static_cast<int32_t>(rc::rd32(c.mem, tx_at)), static_cast<int32_t>(rc::rd32(c.mem, ty_at)));
+			method_at(c, depth, civ3_int_vector_insert, t.addr + 4, {t.first().get(), 1, point_at});
+		}
+}
+
+MapViewTile map_view_tile_construct(rc::Cpu& c, MapViewTile self) {
+	// The vector's allocator, an empty class's byte that nothing reads, is 0
+	// (the original copies the top byte of `this` from its spill of ecx).
+	rc::wr8(c.mem, self.allocator().addr, 0);
+	dead_stack_copied(c, self.allocator().addr, 1);
+	self.first().set(0);
+	self.last().set(0);
+	self.end().set(0);
+	return self;
+}
+
+// (0x00579120) The city's mark on the tile of `tile` (a record of the view,
+// or none): the tile's place, wrapped (map_wrap_x, map_wrap_y), at its
+// pixel in the view; a square of 2 * r + 1 pixels around it, r a quarter
+// of the tile's pixels from 1 to 4, at a quarter of them across and a
+// sixteenth down from it, white (0xffff, 0x7fff in RGB555) on the
+// territory's surface where inside it; and where the territory is shown,
+// the square copied from it to the drawn surface.
+void map_view_draw_city(rc::Cpu& c, MapView self, MapViewTile tile) {
+	constexpr uint32_t depth = 0x18;
+	int32_t r = self.tile_pixels() >> 2;
+	if (r < 1) r = 1;
+	else if (r > 4) r = 4;
+	if (!tile.addr) return;
+	const Map map = the_map(c);
+	const int32_t x = direct_at<map::wrap_x>(c, depth, map, int32_t{tile.x()});
+	const int32_t y = direct_at<map::wrap_y>(c, depth, map, int32_t{tile.y()});
+	// A record's place is on the map (map_view_lay_out makes one of each),
+	// which its wrap keeps.
+	const int32_t px = x * self.width() / map.width(), py = y * self.height() / (map.height() - 1);
+	const uint32_t territory = self.territory().addr;
+	const auto size = [&](uint32_t slot) {
+		const uint32_t jgl = jgl_of(c, territory);
+		return jgl ? static_cast<int32_t>(virtual_at(c, depth, jgl, slot)) : 0;
+	};
+	for (int32_t row = (self.tile_pixels() >> 4) - r + py; row < self.height(); ++row) {
+		if (row > (self.tile_pixels() >> 4) + py + r) break;
+		for (int32_t col = (self.tile_pixels() >> 2) - r + px; col < self.width(); ++col) {
+			if (col > (self.tile_pixels() >> 2) + px + r) break;
+			if (col <= 0 || row <= 0) continue;
+			if (col >= size(jgl_width) || row >= size(jgl_height)) continue;
+			const uint32_t white = virtual_at(c, depth, rc::rd32(c.mem, globals::jgl), jgl_format) != 1 ? 0x80007fffu : 0x8000ffffu;
+			const uint32_t jgl = jgl_of(c, territory);
+			const uint32_t at = jgl ? virtual_at(c, depth, jgl, jgl_pixel_at, {u32(col), u32(row)}) : 0;
+			rc::wr16(c.mem, at, static_cast<uint16_t>(white));
+		}
+	}
+	if (self.shown() != territory) return;
+	const int32_t side = 2 * r + 1;
+	method_at(c, depth - 4, civ3_surface_copy_same_area, territory,
+	          {self.drawn().addr, u32((self.tile_pixels() >> 2) - r + px), u32((self.tile_pixels() >> 4) - r + py), u32(side), u32(side)});
+}
+
+// (0x00579e20) Of each tile of the map (those of an even x + y), owned by
+// a player (its territory 1 to 31): its pixels on the territory's surface
+// in the owner's colour (map_view_tint_land).
+void map_view_draw_territory(rc::Cpu& c, MapView self) {
+	constexpr uint32_t depth = 0x14;
+	const Map map = the_map(c);
+	for (int32_t y = 0; y < map.height(); ++y)
+		for (int32_t x = 0; x < map.width(); ++x) {
+			if ((x + y) & 1) continue;
+			const Tile tile = direct_at<map::tile>(c, depth, map, static_cast<int32_t>(index_of(map, x, y)));
+			const uint8_t owner = static_cast<uint8_t>(tile.call_virtual(c, Tile::get_territory));
+			if (owner == 0 || owner >= 0x20) continue;
+			const uint32_t colour = method_at(c, depth, civ3_player_civ_color, civ3::player(c, owner).addr);
+			method_at(c, depth, civ3_map_view_tint_land, self.addr, {self.territory().addr, record(c, self, x, y).addr, colour});
+		}
+}
+
 } // namespace civ3::ui
 
 CIV3_ADAPTER(map_view_update, civ3::ui::map_view_update);
 CIV3_ADAPTER(map_view_redraw_tiles, civ3::ui::map_view_redraw_tiles);
 CIV3_ADAPTER(map_view_refresh, civ3::ui::map_view_refresh);
 CIV3_ADAPTER(map_view_click, civ3::ui::map_view_click);
+CIV3_ADAPTER(map_view_lay_out, civ3::ui::map_view_lay_out);
+CIV3_ADAPTER(map_view_make_surfaces, civ3::ui::map_view_make_surfaces);
+CIV3_ADAPTER(map_view_tile_construct, civ3::ui::map_view_tile_construct);
+CIV3_ADAPTER(map_view_draw_city, civ3::ui::map_view_draw_city);
+CIV3_ADAPTER(map_view_draw_territory, civ3::ui::map_view_draw_territory);

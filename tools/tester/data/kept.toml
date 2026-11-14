@@ -98,8 +98,6 @@ advisors_key = { frame = [], registers = [] }
 advisors_load = { frame = [], registers = [] }
 advisors_load_all = { frame = [], registers = [] }
 advisors_load_texts = { frame = [], registers = [] }
-advisors_map_view_destruct = { frame = [], registers = [] }
-advisors_map_view_row_destruct = { frame = [], registers = [] }
 advisors_mouse_down = { frame = [], registers = [] }
 advisors_mouse_move = { frame = [], registers = [] }
 advisors_mouse_up = { frame = [], registers = [] }
@@ -2243,9 +2241,11 @@ map_refresh_tile = { frame = [], registers = [] }
 map_remove_outpost = { frame = [], registers = [] }
 map_remove_radar_tower = { frame = [], registers = [] }
 map_renderer_base_construct = { frame = [], registers = [] }
+map_renderer_base_delete = { frame = [], registers = [] }
 map_renderer_base_destruct = { frame = [], registers = [] }
 map_renderer_base_draw_layers = { frame = [], registers = [] }
 map_renderer_base_forward = { frame = [], registers = [] }
+map_renderer_base_toggle = { frame = [], registers = [] }
 map_renderer_clean_map = { frame = [], registers = [] }
 map_renderer_construct = { frame = [], registers = [] }
 map_renderer_delete = { frame = [], registers = [] }
@@ -2350,8 +2350,15 @@ map_tile_unchecked = { frame = [], registers = [] }
 map_tile_xy = { frame = [], registers = [] }
 map_tile_xy_forward = { frame = [], registers = [] }
 map_view_click = { frame = [], registers = [] }
+map_view_destruct = { frame = [], registers = [] }
+map_view_draw_city = { frame = [], registers = [] }
+map_view_draw_territory = { frame = [], registers = [] }
+map_view_lay_out = { frame = [], registers = [] }
+map_view_make_surfaces = { frame = [], registers = [] }
 map_view_redraw_tiles = { frame = [], registers = [] }
 map_view_refresh = { frame = [], registers = [] }
+map_view_tile_construct = { frame = [], registers = [] }
+map_view_tile_destruct = { frame = [], registers = [] }
 map_view_tint_land = { frame = [], registers = [] }
 map_view_update = { frame = [], registers = [] }
 map_water_within = { frame = [], registers = [] }

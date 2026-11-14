@@ -21,6 +21,9 @@
 //! - view-x, view-y: a tile of the map-world to draw, as the renderer's slots are called with wrapped
 //!   places on the map: mostly any, else on an edge; around-x and around-y, the tile that slot 21 draws
 //!   around, the same or -1 for none, as the screen's drawing asks;
+//! - map-view-unlaid: a map view-world's view as its constructor leaves it (no points, no records) or an
+//!   earlier lay-out (its records new[]'s), for map_view_lay_out; map-view-record, one of a map-view-world's
+//!   tile records; lay-out-width and lay-out-height, the sizes its callers pass, in their pairs;
 //! - tile-px, tile-py: a tile's place on the surface that the renderer's slots draw it at, on a screen of
 //!   1024 by 768 or a tile past its edges (TILE_PX, TILE_PY);
 //! - city-hud: the main screen of the cities' boxes (map_view.cpp's main_screen_draw_city_hud) in a
@@ -919,13 +922,46 @@ fn site_screen(cx: &mut Cx) -> R<i64> {
 /// the map's tiles a record of its place, a few of the view's points and room for every one more (as the update
 /// lists them all), dirty or not; the surface it shows, its territory's mostly; its cities' dots' scale (0x848);
 /// and the map's tiles' owners, none or a player's, and a few cities, of the city list city_at looks them up in.
+/// What a map view's lay-out is asked for: its size, as its callers pass it in pairs (the navigator's box's
+/// at -1, the advisors' view's 300 by 145, 0x0058cbd1's 426 by 202).
+#[derive(Clone, Copy)]
+struct LayOutSize(i64, i64);
+
+/// A map view's tile records (map-view-world's), their address and count, for map-view-record.
+#[derive(Clone, Copy)]
+struct ViewRecords(i64, i64);
+const LAY_OUT_SIZES: [LayOutSize; 3] = [LayOutSize(-1, -1), LayOutSize(0x12C, 0x91), LayOutSize(0x1AA, 0xCA)];
+
+fn lay_out_size(cx: &mut Cx, edge: Option<usize>) -> LayOutSize {
+    if let Some(s) = cx.ctx.get::<LayOutSize>() {
+        return *s;
+    }
+    let s = edge_or_choice(cx, edge, &LAY_OUT_SIZES);
+    cx.ctx.set(s);
+    s
+}
+
+/// A map view as its constructor (map_view_construct, 0x00577f80) and earlier lay-outs leave it for
+/// another (map-view-unlaid), or laid out (map-view-world).
 fn map_view_world(cx: &mut Cx) -> R<i64> {
+    map_view_of(cx, false)
+}
+
+fn map_view_of(cx: &mut Cx, unlaid: bool) -> R<i64> {
     const SIZE: usize = 0xB18;
+    if unlaid {
+        // The lay-out allocates its points and records unchecked (operator_new's).
+        hold_allocations(cx);
+    }
+    let vtable = table(cx, &[(0x1C, "view_pixel_at"), (0x20, "view_pixels"), (0x40, "thiscall3"), (0x44, "thiscall2"),
+        (0xD4, "view_rect"), (0xD8, "view_width"), (0xDC, "view_height")])?;
+    if unlaid {
+        // Its surfaces' jgl surfaces made anew at its size, as surface_init makes them.
+        cx.ctx.view_jgl = vtable;
+    }
     let m = world_map(cx, "map-view-world");
     let (w, h) = (cx.rng.randrange(2, 9), cx.rng.randrange(2, 7));
     let mut data = Sparse::new(SIZE);
-    let vtable = table(cx, &[(0x1C, "view_pixel_at"), (0x20, "view_pixels"), (0x40, "thiscall3"), (0x44, "thiscall2"),
-        (0xD4, "view_rect"), (0xD8, "view_width"), (0xDC, "view_height")])?;
     for at in [0x18usize, 0x2D0, 0x588, 0x858] {
         let pixels: Vec<u8> = (0..2 * w * h).map(|_| cx.rng.randrange_to(256) as u8).collect();
         let pixels = place_bytes(cx, &pixels)?;
@@ -959,8 +995,19 @@ fn map_view_world(cx: &mut Cx) -> R<i64> {
             records.extend_from_slice(&r);
         }
     }
-    let tiles = place_bytes(cx, &records)?;
+    let (points, tiles) = if unlaid && cx.rng.random() < 0.4 {
+        // As its constructor leaves it: no points, no records.
+        (0, 0)
+    } else if unlaid {
+        // An earlier lay-out's: its records new[]'s, their count the dword before them.
+        let mut block = d(m.width * m.height).to_vec();
+        block.extend_from_slice(&records);
+        (points, place_bytes(cx, &block)? + 4)
+    } else {
+        (points, place_bytes(cx, &records)?)
+    };
     data.put(0x840, &words(&[points, tiles, cx.rng.randrange(4, 17)]));
+    cx.ctx.set(ViewRecords(tiles, m.width * m.height));
     data.put(0xB10, &words(&[w, h]));
     for t in m.pool.iter().chain([&m.dummy]) {
         let any = cx.rng.randrange_to(32);
@@ -1197,6 +1244,15 @@ fn value(cx: &mut Cx, base: &str, edge: Option<usize>) -> R<Val> {
         "framed-army" => int(framed_unit(cx, true)?),
         "site-screen" => int(site_screen(cx)?),
         "map-view-world" => int(map_view_world(cx)?),
+        "map-view-unlaid" => int(map_view_of(cx, true)?),
+        // One of the view's tile records: its callers pass a record of the view (map_view_redraw_tiles'
+        // and map_view_refresh's present, navigator_draw at 0x0057aecd), never none.
+        "map-view-record" => {
+            let ViewRecords(at, n) = cx.ctx.get::<ViewRecords>().copied().expect("a map-view-record needs a map-view-world");
+            int(at + 0x18 * cx.rng.randrange_to(n))
+        }
+        "lay-out-width" => int(lay_out_size(cx, edge).0 & M32),
+        "lay-out-height" => int(lay_out_size(cx, edge).1 & M32),
         "framed-palette" => {
             let FramedPalette(p) = cx.ctx.get::<FramedPalette>().cloned().expect("a framed-palette needs a framed-unit");
             int(p)
@@ -1260,6 +1316,10 @@ pub fn module() -> Module {
         KindDecl::new("framed-palette", 1),
         KindDecl::new("site-screen", 1),
         kind("map-view-world", 1, &["view_pixel_at", "view_pixels", "thiscall3", "thiscall2", "view_rect", "view_width", "view_height"]).wide(),
+        kind("map-view-unlaid", 1, &["view_pixel_at", "view_pixels", "thiscall3", "thiscall2", "view_rect", "view_width", "view_height"]).wide(),
+        KindDecl::new("map-view-record", 1),
+        KindDecl::new("lay-out-width", 3),
+        KindDecl::new("lay-out-height", 3),
         KindDecl::new("animator-effect", 1),
         kind("marker-animator", 1, &["drawing_ok6", "drawing_ok9"]),
         KindDecl::new("map-list", 1),

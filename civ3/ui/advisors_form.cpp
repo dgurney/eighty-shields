@@ -22,9 +22,9 @@ CIV3_HAND_WRITTEN(close_popups);
 CIV3_RECOMPILED(button_destruct_members);
 CIV3_RECOMPILED(button_base_destruct);
 CIV3_RECOMPILED(form_destruct);
-CIV3_HAND_WRITTEN(advisors_map_view_row_destruct);
+CIV3_HAND_WRITTEN(map_view_tile_destruct);
 CIV3_HAND_WRITTEN(surface_destruct);
-CIV3_HAND_WRITTEN(advisors_map_view_destruct);
+CIV3_HAND_WRITTEN(map_view_destruct);
 CIV3_HAND_WRITTEN(window_shown);
 CIV3_HAND_WRITTEN(window_from_screen);
 CIV3_HAND_WRITTEN(window_invalidate);
@@ -271,7 +271,7 @@ void advisors_destruct(rc::Cpu& c, F self) {
 		direct<crt::eh_vector_destructor_iterator>(c, gaddr<void>(self.addr + at), F::sprite_size, count,
 		                                           entries::sprite_destruct);
 	};
-	call_method(c, civ3_advisors_map_view_destruct, self.addr + F::map_view);
+	call_method(c, civ3_map_view_destruct, self.addr + F::map_view);
 	sprites(F::pictures, 0x60);
 	const Form button(c, self.addr + F::close_button);
 	button.window().vtable() = globals::button_vtable;
@@ -313,27 +313,27 @@ CIV3_ADAPTER(advisors_destruct, civ3::ui::advisors_destruct);
 CIV3_ADAPTER(advisors_delete, civ3::ui::advisors_delete);
 CIV3_ADAPTER(advisors_surface_delete, civ3::ui::advisors_surface_delete);
 
-// A row of the map view's (0x18 bytes) [guess: a row of tiles]: its vector
+// A map view's tile record (MapViewTile, map_view.h): its vector
 // at 4's storage freed and its first, last and end cleared.
-CIV3_THISCALL(advisors_map_view_row_destruct, 0) {
-	const uint32_t row = c.ecx;
-	civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(rc::rd32(c.mem, row + 8)));
-	for (const uint32_t at : {8u, 0xcu, 0x10u}) rc::wr32(c.mem, row + at, 0);
+CIV3_THISCALL(map_view_tile_destruct, 0) {
+	const uint32_t record = c.ecx;
+	civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(rc::rd32(c.mem, record + 8)));
+	for (const uint32_t at : {8u, 0xcu, 0x10u}) rc::wr32(c.mem, record + at, 0);
 	return 0;
 }
 
 // The map view's destructor (the advisors' form's at 0x41e0, the main
-// screen's and another's): its array of rows, new[]'s, and its tiles'
-// buffer freed, then its four surfaces, the last first.
-CIV3_THISCALL(advisors_map_view_destruct, 0) {
+// screen's and another's): its tile records' array, new[]'s, and its
+// pixels' points freed, then its four surfaces, the last first.
+CIV3_THISCALL(map_view_destruct, 0) {
 	const uint32_t view = c.ecx;
-	if (const uint32_t rows = rc::rd32(c.mem, view + 0x844)) {
-		const uint32_t block = rows - 4;
-		civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, civ3::gaddr<void>(rows), 0x18, rc::rd32(c.mem, block),
-		                                                       civ3::entries::advisors_map_view_row_destruct);
+	if (const uint32_t records = rc::rd32(c.mem, view + 0x844)) {
+		const uint32_t block = records - 4;
+		civ3::direct<civ3::crt::eh_vector_destructor_iterator>(c, civ3::gaddr<void>(records), 0x18, rc::rd32(c.mem, block),
+		                                                       civ3::entries::map_view_tile_destruct);
 		civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(block));
 	}
-	if (const uint32_t tiles = rc::rd32(c.mem, view + 0x840)) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(tiles));
+	if (const uint32_t points = rc::rd32(c.mem, view + 0x840)) civ3::direct<civ3::crt::operator_delete>(c, civ3::gaddr<void>(points));
 	for (const uint32_t at : {0x858u, 0x588u, 0x2d0u, 0x18u}) civ3::call_method(c, civ3_surface_destruct, view + at);
 	return c.eax;
 }

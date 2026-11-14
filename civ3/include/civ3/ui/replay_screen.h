@@ -23,7 +23,7 @@ struct ReplayScreenLayout {
 	uint8_t flag_51dc;                 // 0x51dc, 0 from the constructor [what: not known]
 	uint8_t pad0[3];
 	uint32_t popup_form;               // 0x51e0, get_popup_form's
-	uint8_t minimap[0x18];             // 0x51e4, minimap_construct's
+	uint8_t minimap[0x18];             // 0x51e4, map_view_construct's
 };
 static_assert(offsetof(ReplayScreenLayout, sprite_574) == 0x0574);
 static_assert(offsetof(ReplayScreenLayout, sprites_5a0) == 0x05a0);

@@ -84,6 +84,9 @@ fn limits_of(name: &str) -> Option<(i64, i64)> {
         // a network game, an exploration's search of the whole map at each of its moves (unit_orders.cpp).
         "unit_take_turn" | "unit_standing_orders" | "unit_group_turn" => (0x1000000, 30),
         "unit_carry_out_orders" => (0x4000000, 120),
+        // A map view's lay-out, which lists each of its pixels (up to 300 by 145, its callers' sizes) among its
+        // tile's records, an insertion at each vector's front (map_view_make_surfaces).
+        "map_view_lay_out" => (0x8000000, 120),
         _ => return None,
     })
 }
