@@ -1001,7 +1001,8 @@ functions and sites of the game's exe.
   [timeout]`, `wait change [timeout]` (until the screen differs from the
   last `shot`) and `wait stable [ms [timeout]]`. F12 saves a screenshot in
   the Conquests folder.
-  `mouse down|up <x> <y> [right]` holds or releases a button for dragging,
+  `mouse down|up <x> <y> [right|middle]` holds or releases a button for dragging
+  (`click` takes the same buttons),
   `wheel <notches>` scrolls (positive up), and `keydown`/`keyup` hold a key
   across steps (`shift`, `ctrl` and `alt` name the left modifier keys).
   Keep a modifier down through a wait when the control queries its

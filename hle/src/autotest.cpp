@@ -4,8 +4,8 @@
 //   shot /tmp/menu.png          save the game screen as PNG
 //   pshot /tmp/p.png [w h]      save the presented image (window or w x h pixels)
 //   move 300 400                move the mouse (game screen coordinates)
-//   click 300 400 [right]       click (left by default)
-//   mouse down|up 300 400 [right] hold or release a mouse button, for dragging
+//   click 300 400 [right|middle] click (left by default)
+//   mouse down|up 300 400 [right|middle] hold or release a mouse button, for dragging
 //   wheel -3                   scroll down three notches (positive: up)
 //   focus lost|gained          lose or regain the game's input focus
 //   touch down 1 300 400        put a finger (its id: any number) on a touch
@@ -182,12 +182,13 @@ std::string parse(const std::vector<std::string>& words, Step& st) {
 		if (a.size() == 3 && !(to_num(a[1], st.x) && to_num(a[2], st.y) && st.x > 0 && st.y > 0))
 			return "pshot: width and height must be positive integers";
 	} else if (st.cmd == "mouse") {
-		const char* usage = "usage: mouse down|up <x> <y> [left|right]";
+		const char* usage = "usage: mouse down|up <x> <y> [left|right|middle]";
 		if (a.size() < 3 || a.size() > 4 || (a[0] != "down" && a[0] != "up") ||
 		    !to_num(a[1], st.x) || !to_num(a[2], st.y)) return usage;
 		st.text = a[0];
 		if (a.size() == 4) {
 			if (a[3] == "right") st.button = SDL_BUTTON_RIGHT;
+			else if (a[3] == "middle") st.button = SDL_BUTTON_MIDDLE;
 			else if (a[3] != "left") return usage;
 		}
 	} else if (st.cmd == "wheel") {
@@ -200,10 +201,11 @@ std::string parse(const std::vector<std::string>& words, Step& st) {
 	} else if (st.cmd == "move" || st.cmd == "click") {
 		const size_t max = st.cmd == "click" ? 3 : 2;
 		if (a.size() < 2 || a.size() > max || !to_num(a[0], st.x) || !to_num(a[1], st.y))
-			return st.cmd == "click" ? "usage: click <x> <y> [left|right]" : "usage: move <x> <y>";
+			return st.cmd == "click" ? "usage: click <x> <y> [left|right|middle]" : "usage: move <x> <y>";
 		if (a.size() == 3) {
 			if (a[2] == "right") st.button = SDL_BUTTON_RIGHT;
-			else if (a[2] != "left") return "click: the button must be left or right";
+			else if (a[2] == "middle") st.button = SDL_BUTTON_MIDDLE;
+			else if (a[2] != "left") return "click: the button must be left, right or middle";
 		}
 	} else if (st.cmd == "touch") {
 		const char* usage = "usage: touch down|move|up <finger> <x> <y>";
