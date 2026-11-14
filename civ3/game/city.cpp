@@ -700,7 +700,16 @@ CIV3_THISCALL(city_buildings_resize, 1) {
 }
 
 // Its vtable's slots is_metropolis and is_city_or_larger: its size level
-// (size_level, inlined) at least 2, and at least 1.
+// (size_level, inlined) at least 2, and at least 1. The original's compares
+// leave ecx and edx, which these do not set: the exe holds the two
+// functions' addresses only in the city's vtable (0x0066dcd8, 0x0066dcdc),
+// so every call is an indirect call of game code through slot 0x60 or 0x64.
+// The recompiler's analysis of the original's callers (civ3_registers.bin)
+// finds no known read of ecx or edx after any call through either slot, of
+// any class, but three of edx's upper half, all on tiles: 0x004158bf and
+// 0x005d75a9 call map_tile's tile, and 0x0044c2a6 pushes an argument, which
+// these slots do not take. The reads it marks maybe there are those it
+// assumes of every indirect call's target, a later call's or the caller's.
 namespace {
 uint32_t level_at_least(Cpu& c, int32_t least) {
 	const City city(c, c.ecx);

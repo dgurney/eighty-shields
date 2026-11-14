@@ -152,6 +152,10 @@ void grow(rc::Cpu& c, City city) {
 		if (city.population().size() < largest_size && add_citizen(second_id)) {
 			direct_at<map::neighbor_offset>(c, depth, 0, dx, own_dy);
 			const int32_t tx = direct_at<map::wrap_x>(c, depth, map, static_cast<int32_t>(x + u32(Field<int32_t>(c.mem, dx.addr))));
+			// The original keeps ty in its frame, 0x14 below the entry esp
+			// (0x004b25d7), where only the loop's argument reads it
+			// (0x004b25e6): nothing takes the slot's address, and the
+			// function reads it no more before it returns.
 			const int32_t ty = direct_at<map::wrap_y>(c, depth, map, static_cast<int32_t>(y + u32(Field<int32_t>(c.mem, own_dy.addr))));
 			if (direct_at<map::in_bounds>(c, depth, map, tx, ty))
 				for (int32_t k = 0; k < 3; ++k)
