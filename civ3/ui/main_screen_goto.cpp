@@ -176,7 +176,11 @@ void main_screen_goto_path(rc::Cpu& c, MainScreen self) {
 		const int32_t left = static_cast<int32_t>(method_at(c, depth, civ3_unit_max_move_points, u.addr)) - used;
 		const int32_t now = left < 0 ? 0 : left > 9999 ? 9999 : left;
 		cost = static_cast<int32_t>(method_at(c, depth, civ3_unit_max_move_points, u.addr)) + (cost - now) - 1;
-		turns = cost / static_cast<int32_t>(method_at(c, depth, civ3_unit_max_move_points, u.addr)) + 1;
+		const auto moves = static_cast<int32_t>(method_at(c, depth, civ3_unit_max_move_points, u.addr));
+		// An army without units under a road rate of 1 has none
+		// (units::max_move_points), which the original divides by.
+		if (moves == 0 || (cost == INT32_MIN && moves == -1)) civ3::divide_error(c, "main_screen_goto_path");
+		turns = cost / moves + 1;
 	}
 	call_at(c, depth, civ3__itoa, {u32(turns), digits, 10});
 	uint32_t end = globals::temp_str;
