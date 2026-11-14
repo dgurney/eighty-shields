@@ -31,6 +31,7 @@ differs from the original and isn't listed here is a bug.
 | [The spaceship screen's parts past the scenario's](#the-spaceship-screens-parts-past-the-scenarios) | The spaceship screen opened in a scenario of one to nine kinds of part | Not built | The screen's parts built, their progress, and its closing sound |
 | [A map_center directive without a number](#a-map_center-directive-without-a-number) | A popup's script line `map_center` with no number after it | Nothing centred | Whether the map is centred, and on which city |
 | [The map's changed tiles' rectangle](#the-maps-changed-tiles-rectangle) | The map's redraw of its changed tiles, unless the debug bits show everything | An empty rectangle | The rectangle copied to the screen and fogged |
+| [A disease of a terrain past the records](#a-disease-of-a-terrain-past-the-records) | A city's area tile of terrain 14, from a scenario or save that gives it | No disease from it | Whether the original goes on at all |
 
 ## Adding a case
 
@@ -495,3 +496,22 @@ reasons cite these sections by title, so a renamed section means updating them t
 - **Known:** `map_renderer_draw_changed`: the states with a tile on the list and the debug
   bits' 8 clear; the rectangle's 16 bytes at its esp+0x1c and the calls it is passed to. The
   shadow check's (civ3/state/shadow_known.cpp): jgl.dll's two statics.
+
+## A disease of a terrain past the records
+
+- **Where:** `city_disease`, 0x004b45a0.
+- **When:** a tile of the city's area has terrain type 14. The TILE record's reader takes the
+  terrain's bits unchecked (`tile_read_biq`, 0x005ea1f0) and the editor writes only 0 to 13;
+  the bound at 0x004b474c skips only types above the scenario's count of terrains, which the
+  TERR reader always makes 14 (`terrains_read`'s resize, civ3/game/biq/terrain.cpp).
+- **Original:** asks TERR record 14, past the scenario's 14 (0x004b4768), whether it causes
+  disease: that is heap memory past the records' array, nothing a terrain set. Where its
+  flag is set, it adds the tile to its count at entry-0x38 + 4 * 14 (0x004b4784), which is
+  its own return address (the 14 counts at entry-0x38 that 0x004b45b4 clears), and so returns
+  one byte past where its caller goes on.
+- **Rewrite:** asks the record as the original does, and counts nothing past the 14.
+- **Differs:** where the flag is clear, nothing; where it is set, the original's return goes
+  astray, which no game survives.
+- **Known:** none needed: a state whose read flag is clear runs both alike, and one whose
+  flag is set never runs the original to its end, which fails a tester state ("Reachable
+  states", tools/tester/README.md).

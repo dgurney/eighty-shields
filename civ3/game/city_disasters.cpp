@@ -177,9 +177,14 @@ void disease(rc::Cpu& c, City city) {
 		const Tile t = direct_at<map::tile>(c, depth, map, index);
 		if (int32_t{direct_at<map::tile>(c, depth, map, index).city_area()} != city.id()) continue;
 		const auto kind = [&] { return static_cast<int32_t>(virtual_at(c, depth, t.addr, Tile::terrain_type)); };
-		// The original's bound passes one past the last terrain.
+		// The original's bound passes one past the last terrain, whose
+		// record it reads past the scenario's 14; where that counts, the
+		// original's count lands on its return address (docs/re/departures.md,
+		// "A disease of a terrain past the records"), and the rewrite counts
+		// nothing.
 		if (kind() < 0 || kind() > the_scenario(c).terrain_count()) continue;
 		if (!direct_at<biq::terrain::causes_disease>(c, depth, terrain(c, kind()))) continue;
+		if (kind() >= terrain_slots) continue;
 		++counts[kind()];
 		++total;
 	}
