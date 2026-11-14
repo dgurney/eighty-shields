@@ -700,22 +700,15 @@ CIV3_THISCALL(city_buildings_resize, 1) {
 }
 
 // Its vtable's slots is_metropolis and is_city_or_larger: its size level
-// (size_level, inlined) at least 2, and at least 1. They leave ecx and edx
-// as the original's compares do.
+// (size_level, inlined) at least 2, and at least 1.
 namespace {
 uint32_t level_at_least(Cpu& c, int32_t least) {
 	const City city(c, c.ecx);
 	const int32_t size = city.population().size();
-	const int32_t city_max = civ3::Field<int32_t>(c.mem, civ3::globals::scenario_city_level_max_size + 4);
-	int32_t level = 2;
-	if (size > city_max) {
-		c.ecx = static_cast<uint32_t>(city_max);
-	} else {
-		level = size > civ3::Field<int32_t>(c.mem, civ3::globals::scenario_city_level_max_size) ? 1 : 0;
-		c.ecx = static_cast<uint32_t>(level);
-	}
-	c.edx = level >= least ? 1 : 0;
-	return c.edx;
+	const int32_t level = size > civ3::Field<int32_t>(c.mem, civ3::globals::scenario_city_level_max_size + 4) ? 2
+	                      : size > civ3::Field<int32_t>(c.mem, civ3::globals::scenario_city_level_max_size) ? 1
+	                                                                                                     : 0;
+	return level >= least ? 1 : 0;
 }
 } // namespace
 
