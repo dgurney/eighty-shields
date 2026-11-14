@@ -116,7 +116,7 @@ CIV3_THISCALL(window_construct, 0) {
 	window.title().set(0);
 	for (uint32_t i = 0; i < 3; ++i) window.caption_buttons()[i] = 0;
 	for (uint32_t i = 0; i < 4; ++i) window.frame_surfaces()[i] = 0;
-	window.unknown_12c() = 0;
+	window.companion() = 0;
 	window.title_indent() = 0;
 	window.scroll_v() = 0;
 	window.scroll_h() = 0;

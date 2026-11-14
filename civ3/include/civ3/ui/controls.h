@@ -53,7 +53,7 @@ struct WindowLayout {
 	uint32_t routing_related[2];       // 0x0b4
 	embed<RegionMap> regions;           // 0x0bc, hit targets for pointer events
 	uint32_t frame_surfaces[4];        // 0x11c, owned drawing surfaces for the frame
-	uint32_t unknown_12c;              // 0x12c
+	uint32_t companion;                // 0x12c, a window moved with it, where its frame moves it (the game popup's head)
 	uint32_t parent;                   // 0x130, the window it is drawn in, or null for one of its own
 	embed<ControlList> controls;       // 0x134, the cursor on the one with the focus
 
@@ -146,7 +146,7 @@ static_assert(offsetof(WindowLayout, routing_args) == 0x0a4);
 static_assert(offsetof(WindowLayout, routing_root) == 0x0b0);
 static_assert(offsetof(WindowLayout, routing_related) == 0x0b4);
 static_assert(offsetof(WindowLayout, frame_surfaces) == 0x11c);
-static_assert(offsetof(WindowLayout, unknown_12c) == 0x12c);
+static_assert(offsetof(WindowLayout, companion) == 0x12c);
 static_assert(offsetof(WindowLayout, caption_buttons) == 0x150);
 static_assert(offsetof(WindowLayout, unknown_160) == 0x160);
 static_assert(offsetof(WindowLayout, title_font) == 0x164);
@@ -181,7 +181,7 @@ struct Window : View<Window, WindowLayout> {
 	CIV3_FIELDS(vtable, opened_hook, closed_hook, event_hooks, flags, style, regions, parent, controls, title, refreshed_with, frame_width,
 	            frame_top, frame_bottom, frame_margin, minimum_frame_width, minimum_frame_height, area_left, area_top, area_right, area_bottom, left, top, right,
 	            bottom, state, descendants, descendant_capacity, descendant_count, input_callbacks, scroll_v, scroll_h,
-	            routing_args, routing_root, routing_related, frame_surfaces, unknown_12c, caption_buttons, unknown_160, title_font, background_sprite, background_color, title_colors, frame_light, frame_dark, title_indent, unknown_19c, unknown_1a0, initial_area, clip_area, caption_hit_height, resize_hit_width, resize_parameters, cursor_flags, cursor_image, cursor_x, cursor_y, cursor_214, system_cursor, layout_state, resize_callback, unknown_234, unknown_238, unknown_268)
+	            routing_args, routing_root, routing_related, frame_surfaces, companion, caption_buttons, unknown_160, title_font, background_sprite, background_color, title_colors, frame_light, frame_dark, title_indent, unknown_19c, unknown_1a0, initial_area, clip_area, caption_hit_height, resize_hit_width, resize_parameters, cursor_flags, cursor_image, cursor_x, cursor_y, cursor_214, system_cursor, layout_state, resize_callback, unknown_234, unknown_238, unknown_268)
 
 	// `style`'s bits: open, drawn in its parent [guess] and made.
 	enum Style : uint32_t {
