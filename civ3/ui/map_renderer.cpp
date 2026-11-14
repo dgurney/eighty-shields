@@ -1144,7 +1144,7 @@ void map_renderer_draw_border(rc::Cpu& c, MapRenderer self, int32_t player, int3
 	// The palette and the two colours, where the original's frame has them,
 	// as their addresses are passed on.
 	constexpr uint32_t depth = 0x128;
-	const uint32_t palette = c.esp - 0x124, colours = c.esp - 0xc8;
+	const uint32_t palette = c.esp - 0x124, colours = c.esp - 0xcc;
 	method_at(c, depth, civ3_palette_construct, palette);
 	const Palette own(c, rc::rd32(c.mem, globals::player_palettes + 4 * u32(civ3::player(c, u32(player)).colour())));
 	if (const uint32_t jgl = own.jgl_palette()) virtual_at(c, depth, jgl, 0x10, {colours, 0x40, 2});
