@@ -85,8 +85,6 @@ inline bool debug_bit(rc::Cpu& c, uint32_t depth, uint32_t bit) {
 	return (game.debug_bits() & bit) == bit;
 }
 
-// The contact bit that lets the player see another's units and cities.
-inline constexpr uint32_t embassy = 0x40;
 
 inline uint32_t unit_icon(rc::Cpu& c, uint32_t depth, int32_t type, int32_t owner) {
 	return rc::rd32(c.mem, globals::unit_icons) +

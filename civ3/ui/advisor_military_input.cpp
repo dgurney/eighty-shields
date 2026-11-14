@@ -554,7 +554,7 @@ void military_advisor_left_click(rc::Cpu& c, uint32_t self, int32_t x, int32_t y
 	const uint32_t unit = rc::rd32(c.mem, unit_at);
 	if (unit) {
 		const int32_t owner = i32(c, unit + 0x34);
-		if (owner == me(c) || debug_bit(c, depth, 8) || (player(c, me(c)).contact()[u32(owner)] & embassy)) {
+		if (owner == me(c) || debug_bit(c, depth, 8) || (player(c, me(c)).contact()[u32(owner)] & Player::military_map)) {
 			close_advisors(c, depth);
 			center_on(c, depth, rc::rd32(c.mem, unit_at));
 			return;

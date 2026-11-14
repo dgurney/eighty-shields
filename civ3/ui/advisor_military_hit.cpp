@@ -46,16 +46,16 @@ int32_t field(rc::Cpu& c, uint32_t self, uint32_t at) { return i32(rc::rd32(c.me
 template <class T> Field<T> of(rc::Cpu& c, uint32_t global, int32_t q, uint32_t offset = 0) {
 	return {c.mem, global + u32(q) * uint32_t{sizeof(Player::Layout)} + offset};
 }
-bool contact(rc::Cpu& c, int32_t q) { return (of<uint8_t>(c, globals::players_contact, me(c), 4 * u32(q)) & embassy) != 0; }
+bool contact(rc::Cpu& c, int32_t q) { return (of<uint8_t>(c, globals::players_contact, me(c), 4 * u32(q)) & Player::military_map) != 0; }
 bool spy(rc::Cpu& c, int32_t q) { return of<uint8_t>(c, globals::players_spy, me(c), u32(q)) != 0; }
 int32_t race_of(rc::Cpu& c, int32_t q) { return of<int32_t>(c, globals::players_race, q); }
 bool debug_called(rc::Cpu& c, uint32_t depth) {
 	return static_cast<uint8_t>(method_at(c, depth, civ3_game_has_debug_bit, globals::game, {8})) != 0;
 }
-// The inline test of an embassy or the debug bit.
+// The inline test of the other's military map or the debug bit.
 bool sees_inline(rc::Cpu& c, uint32_t depth, int32_t q) { return debug_bit(c, depth, 8) || contact(c, q); }
-// The shown player's units and cities that the player may see by an
-// embassy, a spy or the debug bit, as the lists' lookups test them.
+// The shown player's units and cities that the player may see by its
+// military map, a spy or the debug bit, as the lists' lookups test them.
 bool sees_shown(rc::Cpu& c, uint32_t depth, uint32_t self) {
 	const int32_t q = shown(c, self);
 	return q == me(c) || debug_called(c, depth) || contact(c, q) || spy(c, shown(c, self));

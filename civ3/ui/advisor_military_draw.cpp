@@ -343,12 +343,12 @@ void military_advisor_draw_city_row(rc::Cpu& c, uint32_t self, City city, int32_
 	// `seen`, so the original's byte that `more` stands for (frame +0x13) is
 	// always set before it is read.
 	bool more = scroll > 0;
-	const auto seen = [&] { return mine() || debug_bit(c, depth, 8) || (player(c, me(c)).contact()[u32(owner())] & embassy); };
+	const auto seen = [&] { return mine() || debug_bit(c, depth, 8) || (player(c, me(c)).contact()[u32(owner())] & Player::military_map); };
 	if (seen())
 		more = direct_at<city_draw_units>(c, depth, city, surface, UiRect(c, rest), scroll, gaddr<int32_t>(drawn_at), 1, gaddr<int32_t>(more_at));
 	const auto sees_orders = [&] {
 		return mine() || static_cast<uint8_t>(method_at(c, depth, civ3_game_has_debug_bit, globals::game, {8})) ||
-		       (player(c, me(c)).contact()[u32(owner())] & embassy);
+		       (player(c, me(c)).contact()[u32(owner())] & Player::military_map);
 	};
 	bool over = false;
 	if (sees_orders() && rc::rd32(c.mem, city.addr + 0x50) == 2) {
@@ -397,7 +397,7 @@ void military_advisor_draw_cities(rc::Cpu& c, uint32_t self, int32_t p) {
 	for (int32_t id = 0; id <= cities.last(); ++id) {
 		const uint32_t city = cities.object(id);
 		if (!city || rc::rd8(c.mem, city + 0x28) != p) continue;
-		if (p != me(c) && !debug_bit(c, depth, 8) && !(player(c, me(c)).contact()[u32(p)] & embassy)) continue;
+		if (p != me(c) && !debug_bit(c, depth, 8) && !(player(c, me(c)).contact()[u32(p)] & Player::military_map)) continue;
 		if (row < first) {
 			++row;
 			continue;

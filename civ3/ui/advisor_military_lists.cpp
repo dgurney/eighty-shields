@@ -60,12 +60,12 @@ bool of_family(rc::Cpu& c, int32_t type, int32_t family) {
 	return type == family || static_cast<int32_t>(rc::rd32(c.mem, types(c) + u32(type) * type_size + type_family)) == family;
 }
 
-// Whether the player's units and cities may be listed: an embassy or spy,
-// or the debug bit; `debug` is how this caller tests the bit.
+// Whether the player's units and cities may be listed: its military map or
+// a spy, or the debug bit; `debug` is how this caller tests the bit.
 bool see_units(rc::Cpu& c, uint32_t depth, int32_t other, bool (*debug)(rc::Cpu&, uint32_t)) {
 	if (debug(c, depth)) return true;
 	const Player you = player(c, me(c));
-	return (you.contact()[u32(other)] & embassy) || you.spy()[u32(other)];
+	return (you.contact()[u32(other)] & Player::military_map) || you.spy()[u32(other)];
 }
 bool debug_inline(rc::Cpu& c, uint32_t depth) { return debug_bit(c, depth, 8); }
 bool debug_called(rc::Cpu& c, uint32_t depth) { return static_cast<uint8_t>(method_at(c, depth, civ3_game_has_debug_bit, globals::game, {8})) != 0; }
@@ -94,11 +94,11 @@ template <class T> Field<T> of(rc::Cpu& c, uint32_t global, int32_t q, uint32_t 
 	return {c.mem, global + u32(q) * uint32_t{sizeof(Player::Layout)} + offset};
 }
 
-// Whether the screen's player may see the other's units by an embassy or the
-// debug bit, as the original tests them inline.
+// Whether the screen's player may see the other's units by its military map
+// or the debug bit, as the original tests them inline.
 bool sees(rc::Cpu& c, uint32_t depth, int32_t other) {
 	if (debug_bit(c, depth, 8)) return true;
-	return (of<uint8_t>(c, globals::players_contact, me(c), 4 * u32(other)) & embassy) != 0;
+	return (of<uint8_t>(c, globals::players_contact, me(c), 4 * u32(other)) & Player::military_map) != 0;
 }
 
 // A list's bar: shown with the rows past its page's six where `more`, else
@@ -399,7 +399,7 @@ void military_advisor_draw(rc::Cpu& c, uint32_t self) {
 		text_add(c, self + 0x1228);
 		direct_at<advisor_say_snippet>(c, depth, AdvisorWords(c, globals::advisor_words), 2, temp);
 	};
-	const auto sees = [&](int32_t owner) { return owner == me(c) || debug_bit(c, depth, 8) || (player(c, me(c)).contact()[u32(owner)] & embassy); };
+	const auto sees = [&](int32_t owner) { return owner == me(c) || debug_bit(c, depth, 8) || (player(c, me(c)).contact()[u32(owner)] & Player::military_map); };
 	const auto map = [&](bool redraw, int32_t x, int32_t y) { direct_at<military_advisor_draw_map>(c, depth, self, redraw, x, y); };
 	const uint32_t unit = rc::rd32(c.mem, self + 0x35b4), city = rc::rd32(c.mem, self + 0x35bc);
 	const auto fire = [&](uint32_t last_at, uint32_t now) {
@@ -442,7 +442,7 @@ void military_advisor_draw(rc::Cpu& c, uint32_t self) {
 	const int32_t shown = shown_player(c, self);
 	if (rc::rd8(c.mem, self + 0x35f3)) {
 		if (shown > 0) {
-			if (shown == me(c) || debug_bit(c, depth, 8) || (player(c, me(c)).contact()[u32(shown)] & embassy)) {
+			if (shown == me(c) || debug_bit(c, depth, 8) || (player(c, me(c)).contact()[u32(shown)] & Player::military_map)) {
 				direct_at<military_advisor_draw_cities>(c, depth, self, shown_player(c, self));
 			} else {
 				get_font(c, depth, 0x14);
